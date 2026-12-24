@@ -500,12 +500,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">165</td>
 <td data-label="内容"><div class="cw xl">名前を差し込んだ所の前後に、余分な空白が残る</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済み（0.7.19）</div></td>
 </tr>
 <tr>
 <td data-label="番号">166</td>
 <td data-label="内容"><div class="cw xl">項目名が英語のまま案件の生成物に出る所がある</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済み（0.7.19）</div></td>
 </tr>
 <tr>
 <td data-label="番号">167</td>
@@ -873,6 +873,26 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
 </tr>
 <tr>
+<td data-label="番号">285</td>
+<td data-label="内容"><div class="cw xl">パワポを作り直すかの判定（指紋）に入らない生成器の部品があり、そこだけを直した同期ではパワポが古いまま残る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">286</td>
+<td data-label="内容"><div class="cw xl">決まった値が英字のまま生成物に出る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">287</td>
+<td data-label="内容"><div class="cw xl">ID を名前に置き換えると、呼び名・言葉が二重になる所がある</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">288</td>
+<td data-label="内容"><div class="cw xl">URL・パスの中の ID も名前に置き換わる</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
 <td data-label="番号">270</td>
 <td data-label="内容"><div class="cw xl">案件の CI の残り: 当たる文書が 0 件の組でも LibreOffice 等を入れる・ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい）</div></td>
@@ -1167,7 +1187,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><strong>139 雛形集</strong>（済。0.4.18）: 文書ごとの空の見本を <code class="nw">docs/templates/blank/</code> に置いた（案件には配らない。空の原本は <code class="nw">payload/templates/blank/原本/</code>）。目録に文書が増えたら <code class="nw">tools/blank_templates.py</code> を回し直す。残っていること:</li>
 <li>目録に文書を足すときは、原本の形（schemas.md の YAML の例）も足す。無いと章立てだけの見本になりテストが落ちる</li>
 <li>フォルダの名前の表を、構成の実装（<code class="nw">deliverable_paths</code>）に置き換える</li>
-<li><code class="nw">render.py</code> の見出しの表に無い項目（<code class="nw">functions_excluded</code>・<code class="nw">rule</code>・<code class="nw">system</code>・<code class="nw">usd_jpy</code>・<code class="nw">as_of</code> など）は、案件の HTML にも YAML の項目名のまま出る見込み（未確認）。雛形では道具が差し替えている</li>
 <li><strong>140 テーラリング</strong>: 「成果物一覧で作成する/作成する中でも顧客提示/内部管理まで選択出来るといいね　理想は案件種別を選択すると一覧からある程度テーラリングされた状態で一覧を出せる。そこから人間が意思いれして最終版を確定みたいな」。外した文書は生成・検査・WBS から外れる。124 の開発方式の選択とつなぐ。0.5.0 で原本（<code>docs/00-project/tailoring.yaml</code>）・道具（<code class="nw">tools/tailor.py</code>）・成果物一覧の列・生成と検査と WBS の W8 への反映まで入れた。0.6.1 で WBS の初版の案（<code class="nw">wbs_plan</code>）と W8 に、作らない文書と作業を効かせた。残りは、<code class="cc nw">/pm-team</code> が案を出して人が確定する流れと、開発方式の選択（124）とのつなぎ</li>
 <li><strong>141 見積</strong>: 「見積もりは金額（千円）段位で出したい」「工数は最低0.5人月単位かな人日出したうえで最終的には切り上げで0.5人月単位で換算したい」。切り上げは参画する人ごと（WBS の担当者ごとに人日を集める）、金額 = 切り上げた人月 × その人の人月単価、千円未満も切り上げ。0.6.1 で <code class="nw">estimate.py calc</code> に人ごとの集計を足した（担当の無い分は役割ごとの「未割当」、切り上げは人ごとに全体で 1 回、契約を工程で分ける案件は人 × 契約）。残りは P90 のスライドに出すこと</li>
 <li><strong>142 インデックス</strong>: 今は履歴の表に機械的に付けるものと属性の unique だけ。基本設計でデータ設計の標準に方針、詳細設計でテーブルごとに決める（列・一意か・目的 = どの画面の検索・API の絞り込み・バッチの抽出・外部キーか・想定件数）。候補を検索条件・外部キーから出す。gen_ddl が <code class="nw">CREATE INDEX</code> を出し、テーブル定義書に索引のシートを足す。検査: 外部キーに索引が無い・検索に使う列に索引が無い・更新の多い表に索引が多すぎる</li>
@@ -1382,12 +1401,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">165</td>
 <td data-label="確かめたこと"><div class="cw xl">例: 「FN-007 を通す」は ID の所が名前になり、前後の空白は残る（<code class="nw">tools/people.py</code> の <code class="nw">prose</code>）</div></td>
-<td data-label="未確認・案"><div class="cw xl">出る所の件数は数えていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.19）。詰めるのは、助詞か全角の記号の後ろと、平仮名か全角の記号の前だけ。名前の端が英数字の側と、名詞の隣の空白は残す</div></td>
 </tr>
 <tr>
 <td data-label="番号">166</td>
 <td data-label="確かめたこと"><div class="cw xl">139 の節で挙げた <code class="nw">functions_excluded</code>・<code class="nw">rule</code>・<code class="nw">system</code>・<code class="nw">usd_jpy</code>・<code class="nw">as_of</code> などは、<code class="nw">render.py</code> の見出しの表に無い</div></td>
-<td data-label="未確認・案"><div class="cw xl">案件の HTML に項目名のまま出るかは確かめていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.19）。原本の形の全部の項目名に見出しを持たせ、抜けはテストが落ちる。原本の形に無い項目を案件が足した場合は、項目名のまま出る</div></td>
 </tr>
 <tr>
 <td data-label="番号">167</td>
@@ -1914,6 +1933,40 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h3 id="s-285-288-表示の直し-165-166-で見つけた残り-2026-12-24">285〜288 表示の直し（165・166）で見つけた残り（2026-12-24）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>#</th>
+<th>中身</th>
+<th>次にすること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="#">285</td>
+<td data-label="中身"><div class="cw xl"><code>render_slides.generator_digest</code> は届く定義を調べるが、ハッシュに入れるのは手で並べたファイルだけ。<code class="nw">people.py</code>・<code class="nw">line_breaks.py</code>・<code class="nw">diagrams.py</code> などは、直してもパワポが作り直されない</div></td>
+<td data-label="次にすること"><div class="cw">案: 使う定義がある <code class="nw">tools/</code> の部品を全部ハッシュに入れる。全部の案件でパワポの作り直しになるので、単独の版で出す</div></td>
+</tr>
+<tr>
+<td data-label="#">286</td>
+<td data-label="中身"><div class="cw xl">例: 業務要件定義書の「手段: auto」「手段: screen」「種類: task」。項目名（166）でなく値</div></td>
+<td data-label="次にすること"><div class="cw">値の日本語の言い換えの表（<code class="nw">VALUE_TEXT</code>）に足す</div></td>
+</tr>
+<tr>
+<td data-label="#">287</td>
+<td data-label="中身"><div class="cw xl">例: 「開発側の PM SH-16」が「開発側の PM 開発側の PM」になる（<code class="nw">prose</code> は、呼び名が前にあれば ID を消すだけ、を持たない）。「経理への問合せ INQ-001」が「経理への問合せ 問合せ」になる</div></td>
+<td data-label="次にすること"><div class="cw">前の言葉と同じなら ID を消すだけにする</div></td>
+</tr>
+<tr>
+<td data-label="#">288</td>
+<td data-label="中身"><div class="cw xl">例: 「https://x/FN-007」の ID が名前になる</div></td>
+<td data-label="次にすること"><div class="cw">URL とパスの中は置き換えない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">
@@ -2056,6 +2109,41 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">282</td>
 <td data-label="確かめたこと"><div class="cw xl">「流れの書き方の値は引用符で包む」の 1 行が、担当の定義と決まりの 26 ファイルに重なって入っている。直すときは全部を直すことになる</div></td>
 <td data-label="未確認・案"><div class="cw xl">案: YAML の書き方の決まりを rules の 1 ファイル（<code class="nw">paths</code> に <code class="nw">project.yaml</code>・<code class="nw">docs/**</code>・<code class="nw">specs/**</code>）にまとめ、担当の定義からは参照する。同じ行の重なりを数える検査も候補</div></td>
+</tr>
+<tr>
+<td data-label="番号">303</td>
+<td data-label="確かめたこと"><div class="cw xl">部分の凍結で、凍結しない画面の原本の Y5（値がカンマで切れて読まれる）が対象外に下がった。原本の読み違いは、どの機能に響くかを読んだ結果からは言えない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.17）。Y の番号を足すときは、いつも止めるか指す先の検査かを決めないとテストが落ちる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-289-291-配るテストが案件の設定と原本に左右される-2026-12-24-72-と同じ型を-設定と原本を変えた写しで探した">289〜291 配るテストが案件の設定と原本に左右される（2026-12-24。#72 と同じ型を、設定と原本を変えた写しで探した）</h3>
+<p>写しの条件は、要件定義の原本が全部そろっている・案件の型がマイグレ・要件定義でない文書は全部「作成しない」・DB なし。案件の根を読むことがある 17 ファイルを回した。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">289</td>
+<td data-label="確かめたこと"><div class="cw"><code class="nw">test_lead_brief.py</code> の要件の確かめは、案件の原本を数えていて、原本がそろった案件で落ちた</div></td>
+<td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。同梱の目録だけを置いた仮の根で数える</div></td>
+</tr>
+<tr>
+<td data-label="番号">290</td>
+<td data-label="確かめたこと"><div class="cw"><code class="nw">test_docstruct.py</code> の位置づけの図の 3 件は、案件のテーラリングを重ねた目録を見ていた（1 件は落ち、2 件は通るが箱の減った図を確かめていた）</div></td>
+<td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。<code class="nw">_bundled_catalog</code> を使う</div></td>
+</tr>
+<tr>
+<td data-label="番号">291</td>
+<td data-label="確かめたこと"><div class="cw">写しで回したのは 17 ファイルで、ほかの配るテストは回していない。<code class="nw">test_wbs_sync.py</code> は案件の根の目録を読むが、結果は変わらなかった</div></td>
+<td data-label="未確認・案"><div class="cw">全部のファイルを毎晩、写しで回す案（未実装）</div></td>
 </tr>
 </tbody>
 </table>

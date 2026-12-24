@@ -315,6 +315,13 @@ documents:
         expects: [docs/01-requirements/01-requests/scope.yaml]
         figures:
           - {kind: scope, purpose: "システム化する範囲としない範囲", detail: "下の範囲の表"}
+      - part: "1.1"   # 範囲の直後に、業務の全体で誰がどのシステムを使うかを示す（機能・画面の章の前の地図）
+        name: システム化業務フロー
+        lead: "業務の全体を、誰がどのシステムで何をするかの流れで示す。特定の業務に絞らず端から端までを並べ、手順の粒度の図は業務ごとの基本設計書に置く。"
+        expects: [docs/01-requirements/02-business/business-requirements.yaml]   # 分けた版はこの原本の枚を除くので、機能要件は挙げない
+        flow_view: true   # 図と対の表だけを出す（原本の項目は他の章に出る。tools/system_flow.py）
+        figures:
+          - {kind: system_flow, table: system_flow, purpose: "どの業務で、誰が、どの画面・機能・データを使うか", detail: "下の対の表"}
       - part: "2"
         name: 機能要件
         lead: "システムが受け持つ機能を、種類（機能・帳票・外部 IF・データ）ごとに示す。外部とのやり取りは図で、機能ごとの処理と根拠は表で確かめる。"
@@ -493,8 +500,8 @@ documents:
   - id: DOC-P01
     formerly: [DOC-PLAN]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書
-    summary: "プロジェクトの進め方。PJ の目標と達成基準、目的とスコープ、大日程と上位の作業、体制と会議体、課題とリスクの管理の仕方（一覧は課題管理簿・リスク管理簿）、見積もり（開発・ランニング・総額）、PJ の運営（品質・障害・エスカレーション・運用保守・変更・連絡・構成・文書の管理）"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "プロジェクトをどう進めるか（開発側の PJ の目標と範囲・日程・体制と会議体・作業の分け方・リスク・費用・運営の決め事）を、発注元と開発側で合意するための計画書である。"
+    summary: "プロジェクトの進め方。PJ の目標と達成基準、目的とスコープ、大日程と上位の作業、体制と会議体、課題とリスクの管理の仕方（一覧は課題管理簿・リスク管理簿）、見積もり（開発・ランニング・総額）、PJ の運営（品質・障害・エスカレーション・運用保守・変更・連絡・構成・文書・レビューの管理）、開発計画（開発の方針・工程の入口と出口・進め方の決まり・標準・環境・変更の流れ・進捗・品質・引き渡し）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "プロジェクトをどう進めるか（開発側の PJ の目標と範囲・日程・体制と会議体・作業の分け方・リスク・費用・運営の決め事・開発の進め方）を、発注元と開発側で合意するための計画書である。"
     readers:
       - {who: 発注元の決裁者と PM, why: 日程・体制・費用を確かめ、プロジェクトの開始と進め方を承認する}
       - {who: 開発側の PM とチーム, why: 作業・担当・会議体・フェーズゲートを知り、計画どおりに進める}
@@ -515,7 +522,7 @@ documents:
         lead: "最初に開発側の PJ の目標と達成基準を、続けて発注元の業務の目的を示す。その後に範囲、大日程、体制、上位の作業（WBS の一番上の段）を示す。図で日程と体制をつかみ、表で作業ごとの担当と期間を確かめる。"
         expects: [docs/01-requirements/04-plan/plan.yaml]
         first_keys: [project_goals, purpose]   # 章の最初（図より前）に、開発側の PJ の目標と達成基準、続けて発注元の業務の目的（分けて並べる）
-        skip_keys: [wbs, management, change_control]   # 詳細な WBS（L2〜L5 と予実）は WBS の Excel（DOC-P02）だけ。運営と変更の決め事は 4 章
+        skip_keys: [wbs, management, change_control, development]   # 詳細な WBS（L2〜L5 と予実）は WBS の Excel（DOC-P02）だけ。運営と変更の決め事は 4 章、開発計画は 5 章
         levels: {schedule: 1}   # PJ 計画書の WBS は大日程の上位の作業（一番上の段）だけ（オーナー 2026-12-20）
         key_notes: {schedule: "大日程の上位の作業だけを載せる。下の段の作業・担当・予定と実績は WBS（DOC-P02 の Excel）を参照"}
         figures:
@@ -539,14 +546,25 @@ documents:
           - {kind: estimate, purpose: "見積の内訳。どの工程にどれだけの金額がかかるか", detail: "下の見積もりの表"}
       - part: "4"
         name: PJ の運営
-        lead: "開発側が PJ をどう運営するかを、品質管理・障害管理・エスカレーション・運用保守・変更管理・コミュニケーション・構成管理・文書管理・客先レビューの指摘の 9 つの節で決める（課題とリスクの管理は第 2 部）。各節は方針の文と表で示し、エスカレーションと文書のレビューの流れと客先の指摘の流れは図で示す。最後に決定の記録の要約を置く（全件は決定の記録の Excel）。"
+        lead: "開発側が PJ をどう運営するかを、品質管理・障害管理・エスカレーション・運用保守・変更管理・コミュニケーション・構成管理・文書管理・レビュー管理・客先レビューの指摘の 10 の節で決める（課題とリスクの管理は第 2 部）。各節は方針の文と表で示し、エスカレーション・版数の上げ方・レビューの流れ・客先の指摘の流れは図で示す。最後に決定の記録の要約を置く（全件は決定の記録の Excel）。"
         expects: [docs/01-requirements/04-plan/plan.yaml]
-        keys: [management]   # 品質管理・障害管理・エスカレーション・運用保守・変更管理・コミュニケーション・構成管理・文書管理・客先レビューの指摘（tools/pj_manage.py）
+        keys: [management]   # 品質管理・障害管理・エスカレーション・運用保守・変更管理・コミュニケーション・構成管理・文書管理・レビュー管理・客先レビューの指摘（tools/pj_manage.py）
         summaries: [decisions]   # 決定の記録は要約だけ（件数・分野ごと・主なもの）。全件は決定の記録（DOC-P14）の Excel
-        figures:   # inline: 節の中（エスカレーション・文書管理・客先レビューの指摘の節）に描く
+        figures:   # inline: 節の中（エスカレーション・文書管理・レビュー管理・客先レビューの指摘の節）に描く
           - {kind: escalation, inline: true, purpose: "誰から誰へ、どの基準で、どれだけの時間のうちに上げるか", detail: "エスカレーションの上げる段の表"}
-          - {kind: doc_review, inline: true, purpose: "文書がどのフォルダを通ってレビューを終えるか", detail: "文書管理のレビューの流れの表"}
+          - {kind: doc_versions, inline: true, purpose: "文書の版数の上げ方と、発注元の承認が要る版", detail: "文書管理の版数の付け方の表"}
+          - {kind: doc_review, inline: true, purpose: "文書がどのフォルダを通ってレビューを終えるか", detail: "レビュー管理の流れの表"}
           - {kind: review_flow, inline: true, purpose: "客先の指摘を起票してから閉じるまでの流れと、段ごとの連携の場", detail: "客先レビューの指摘の起票から完了までの表と、レビュー指摘表 DOC-P15"}
+      - part: "5"
+        name: 開発計画
+        lead: "作る作業をどう進め、どう管理するかを、開発の方針・工程と入口と出口・進め方の決まり・標準・環境・変更の流れ・進捗・品質・引き渡しの 9 つの節で決める（PJ 全体の管理は前の「PJ の運営」の章）。各節は方針の文と表で示し、工程・環境・変更の流れは図で示す。"
+        expects: [docs/01-requirements/04-plan/plan.yaml]
+        keys: [development]   # tools/pj_manage.py の SECTIONS の group development
+        always: true          # development が無くても plan.yaml があれば章を出す（方針のほかは既定の進め方が出る。空きは spec_check O3）
+        figures:
+          - {kind: dev_stages, inline: true, purpose: "開発の工程の順と、各工程の出口と承認", detail: "工程と入口・出口の表"}
+          - {kind: dev_environments, inline: true, purpose: "環境の分け方と、反映が進む順", detail: "開発環境とツールの環境の分け方の表"}
+          - {kind: dev_change_flow, inline: true, purpose: "ブランチを切ってから main に反映するまでの流れ", detail: "ソースの構成管理と変更の流れの表"}
 
   - id: DOC-P90
     name: 見積内訳（社内用）
@@ -655,7 +673,7 @@ documents:
 
   - id: DOC-D03
     name: 基本設計書
-    summary: "業務ごとの基本設計書（1 業務 1 ファイル）。機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外を言葉で。伝わりにくい所は処理の流れの図・状態が移るデータと画面とデータのつながりの表で補う）・業務の概要（機能・画面・帳票・バッチ・外部 IF・データの一覧と要件との対応）・機能（処理の概要・入出力・業務ルール）・バックエンドの処理（検査・業務ルール・計算・更新するテーブルと順・トランザクションの範囲・外部 IF・結果の返し方）・画面（入力と出力の項目・検索条件・並び順と件数・移る先・呼ぶ機能）・帳票・バッチ・外部 IF・データ（使うエンティティと CRUD）"
+    summary: "業務ごとの基本設計書（1 業務 1 ファイル）。機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外を言葉で。伝わりにくい所は処理の流れの図・状態が移るデータと画面とデータのつながりの表で補う）・業務の概要（機能・画面・帳票・バッチ・外部 IF・データの一覧と要件との対応）・システム化業務フロー（手順の粒度で、誰がどの画面・機能・データを使うかの図と対の表）・機能（処理の概要・入出力・業務ルール）・バックエンドの処理（検査・業務ルール・計算・更新するテーブルと順・トランザクションの範囲・外部 IF・結果の返し方）・画面（入力と出力の項目・検索条件・並び順と件数・移る先・呼ぶ機能）・帳票・バッチ・外部 IF・データ（使うエンティティと CRUD）"
     purpose: "1 つの業務（受注・在庫・医療機関マスタなど）について、システムが何をするか（機能・画面・帳票・バッチ・外部 IF・使うデータ）をまとめ、発注元と合意するための設計書である。入力のチェック・決定表・項目の型と桁などの詳しい中身は、1 件ごとの詳細設計書に任せる。"
     readers:
       - {who: 発注元の業務の担当, why: 自分の業務で、システムが何をするかを業務の単位で確かめ、承認する}
@@ -1926,6 +1944,9 @@ documents:
       - {part: "6.2", name: 制約条件, expects: [docs/01-requirements/01-requests/scope.yaml], key: constraints}
       - {part: "6.3", name: リスク, expects: [docs/01-requirements/04-plan/risks.yaml], key: items, where: {kind: リスク}}
       - {part: "7.1", name: 作業内容及びスケジュール, expects: [docs/01-requirements/04-plan/plan.yaml], key: [dates, schedule]}
+      - {part: "7.4.1", name: 開発方針, expects: [docs/01-requirements/04-plan/plan.yaml], dev_sections: [dev_approach]}
+      - {part: "7.4.2", name: 工程定義, expects: [docs/01-requirements/04-plan/plan.yaml], dev_sections: [dev_stages]}
+      - {part: "7.4.3", name: 標準化, expects: [docs/01-requirements/04-plan/plan.yaml], dev_sections: [dev_standards]}
       - {part: "8", name: 予算, expects: [docs/01-requirements/04-plan/estimate.yaml]}
       - {part: "9.1", name: 全体体制図, expects: [docs/01-requirements/02-business/stakeholders.yaml], key: [items, meetings], cols: [id, role, dept, decides, name, purpose, frequency, attendees]}
       - {part: "9.2", name: ＰＪＭＯの体制, expects: [docs/01-requirements/04-plan/plan.yaml], key: [team, meetings]}

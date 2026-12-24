@@ -1083,7 +1083,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="いつ">PR（コードを含む）</td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（3 組に分けて同時に）・<code class="nw">spec_check</code></div></td>
+<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（3 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）・<code class="nw">spec_check</code></div></td>
 </tr>
 <tr>
 <td data-label="いつ">PR（md と docs/ だけ）</td>
@@ -1128,7 +1128,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="目印"><code class="nw">needs_chromium</code></td>
 <td data-label="要るもの"><div class="cw">Playwright の Chromium</div></td>
-<td data-label="回る場所">nightly・手元</td>
+<td data-label="回る場所">PR（<code class="nw">html</code> の job）・nightly・手元</td>
 </tr>
 <tr>
 <td data-label="目印"><code class="nw">needs_trial</code></td>

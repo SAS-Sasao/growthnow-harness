@@ -17,7 +17,7 @@ def graded(results, release=None):
 # 環境に依るテストの目印。飛ばすかどうかは各テストの skipif・skip が決め、理由は pytest の -rs で出る
 ENV_MARKERS = {
     "needs_libreoffice": "LibreOffice と日本語のフォントが要る（汎用版の CI では nightly が回す。案件の CI の test では飛ぶ）",
-    "needs_chromium": "Playwright の Chromium が要る（汎用版の CI では nightly が回す。案件の CI の test では飛ぶ）",
+    "needs_chromium": "Playwright の Chromium が要る（汎用版の CI では PR の html の job と nightly が回す。案件の CI の test では飛ぶ）",
     "needs_office": "Windows の本物の Office（PowerPoint・Word・Excel）が要る（手元だけ。CI では回らない）",
     "needs_trial": "公開の試しの案件の clone（ホームの growthnow-trial-app）が要る（汎用版の CI では nightly が clone して回す。案件の CI では飛ぶ）",
 }
@@ -34,6 +34,26 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.get_closest_marker("e2e") or e2e_dir in item.path.parents:
             item.add_marker(pytest.mark.skip(reason=E2E_SKIP_WHY))
+
+
+@pytest.fixture(autouse=True)
+def _lint_every_figure(monkeypatch):
+    """テストで描いた図は全部、図の部品の検査（tools/figure_lint.py）に通す。箱の半端な重なりと、箱の中を通る矢印で落ちる。"""
+    try:
+        import diagrams
+        import figure_lint
+    except ImportError:   # 図の道具が要らないテスト
+        yield
+        return
+    render = diagrams.render_figure
+
+    def checked(kind, data, *a, **k):
+        html = render(kind, data, *a, **k)
+        assert figure_lint.lint_svg(html) == [], f"図（{kind}）の部品の決まり"
+        return html
+
+    monkeypatch.setattr(diagrams, "render_figure", checked)
+    yield
 
 
 def pytest_configure(config):

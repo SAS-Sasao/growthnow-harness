@@ -28,7 +28,6 @@ import zipfile
 
 import yaml
 
-import customer_words
 
 import doc_layout as DL
 import doc_style as ST
@@ -38,11 +37,11 @@ import revisions as REV
 
 FIXED_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 LIST_SPARE = 200    # プルダウンを付ける行: 表の最終行 + この行数（後から行を足しても選べるように）
-GENERATOR = "開発側"   # 文書のプロパティの作成者（客先も見られるので、道具の名前にしない）
+GENERATOR = ""   # 作成者・更新者の属性は空にする（発注元が読むファイルに道具の名前を残さない。人が直せば名前が入る: tools/doc_import.py）
 CATALOG = "docs/documents.yaml"
 LOCAL_CATALOG = "docs/templates/templates.yaml"
 NUM_RE = re.compile(r"\d+(\.\d+)*")
-VERSION_RE = re.compile(r"(?:req|spec)/v[\w.]+（承認済み?）|作業中（[^）]*）")
+VERSION_RE = re.compile(r"v\d+案?（承認(?:済|前)）|(?:req|spec)/v[\w.]+（承認済み?）|作業中（[^）]*）")
 DATE_RES = (re.compile(r"((?:原本の日付|更新日)(?:</dt><dd>|: |：)?)(?:\d{4}-\d{2}-\d{2}|未コミット)"),
             re.compile(r"(?:\d{4}年\d{1,2}月\d{1,2}日|未コミット)(?=（\{版\}）)"))
 
@@ -154,7 +153,7 @@ def human(text) -> str:
     """人が読む面に出す文字: 人の ID を呼び名に、YAML のファイル名を文書の中の名前に（知らないファイルは消す）。"""
     if text is None:
         return ""
-    s = customer_words.public_versions(PEOPLE.humanize(str(text)))
+    s = REV.gate_words(PEOPLE.humanize(str(text)))
     for a, b in YAML_PHRASES:
         s = s.replace(a, b)
     hit = ".yaml" in s or ".yml" in s or "templates/" in s
@@ -518,7 +517,27 @@ def _estimate_content(doc, key: str, val, src: dict, h) -> list | None:
     return els
 
 
+def _section_content(doc, part: dict, plan: dict, h) -> list:
+    """開発計画の節（tools/pj_manage.py。書いていない項目は既定）を様式の見出しの下に入れる。PJ 計画書の章と同じ中身。"""
+    import pj_manage
+    els = []
+    for skey in part.get("dev_sections") or []:
+        for p in pj_manage.section_parts(skey, plan, name=flat):
+            if p[0] in ("p", "note", "empty", "lead"):
+                if p[0] != "lead" and p[1]:
+                    els.append(_note(doc, str(p[1])))
+            elif p[0] == "h":
+                els.append(_note(doc, str(p[1]), True))
+            elif p[0] == "list":
+                els += [_note(doc, str(x)) for x in p[1] if x]
+            elif p[0] == "table" and p[2]:
+                els += _rows_table(doc, [dict(zip(p[1], r)) for r in p[2]], h)
+    return els
+
+
 def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> list:
+    if part.get("dev_sections"):
+        return _section_content(doc, part, next((s for r, s in rels if pathlib.PurePosixPath(r).name == "plan.yaml"), {}), h) if rels else []
     els = []
     for rel, src in rels:
         for key, val in pick(src, part):
@@ -649,7 +668,7 @@ def fill_docx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, n
             _append_revisions(doc, revs, h)
     note = human(fill_text(form.get("source_note", ""), ctx))
     p = doc.add_paragraph()
-    p.add_run("出典と生成").bold = True
+    p.add_run("出典").bold = True
     if note:
         doc.add_paragraph(note)
     doc.add_paragraph(f"更新日: {ctx['date']}。")
@@ -957,7 +976,7 @@ def source_sheet(wb, note: str, ctx: dict):
     ws = wb.create_sheet("出典と生成")
     width = 88
     ws.column_dimensions["A"].width = width
-    for i, t in enumerate(["出典と生成", human(note), f"更新日: {ctx['date']}。"], 1):
+    for i, t in enumerate(["出典", human(note), f"更新日: {ctx['date']}。"], 1):
         # 行は先に切っておく（字体の無い環境の LibreOffice で折り返しが紙の外へ出るため）。字の幅の違いに 2 割の余裕を見る
         c = ws.cell(row=i, column=1, value=DL.hard_wrap(t, width * 0.8) if t and i > 1 else (t or None))
         if i == 1:

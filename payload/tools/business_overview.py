@@ -88,6 +88,33 @@ def processes(data: dict) -> tuple[list[dict], list[dict]]:
     return [b for b in bps if b.get("on_overview") is not False], off
 
 
+DEFAULT_SYSTEM = "この案件で作るシステム"
+
+
+def system_name(data: dict) -> str:
+    """作るシステムの呼び名（overview.system）。業務全体図とシステム化業務フローで同じ名前にする。"""
+    return norm(config(data).get("system")) or DEFAULT_SYSTEM
+
+
+def party_key(name: str) -> str:
+    """外の相手の名前の照合の鍵（「倉庫管理のシステム」と「倉庫管理システム」は同じ相手）。"""
+    return re.sub(r"[\sの]", "", name)
+
+
+def external_names(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict[str, str]:
+    """外の相手の呼び名 {party_key: 業務全体図に出す名前}。同じ相手を別の書き方で出さないために、ほかの図もここから取る。"""
+    m = model(data, flow_model)
+    return {party_key(x["name"]): x["name"] for x in m["systems"] + m["orgs"]} if m else {}
+
+
+def excluded_note(excluded: list[tuple[str, str]]) -> str:
+    """図に描かない業務と理由の 1 文（無ければ空）。"""
+    if not excluded:
+        return ""
+    return "全体図に描かない業務: " + "、".join(
+        (f"{n}: {why}" if "（" in n else f"{n}（{why}）") if why else n for n, why in excluded)
+
+
 def fn_externals(data: dict) -> tuple[list[dict], list[tuple[str, str]]]:
     """機能要件の外部IF から (やり取り, 相手の分からない FN の (名前, ID))。
     やり取り: {system, procs, dir（書いていなければ None）, what, fn, name}。渡すものは名前から取る（業務の漢語）。"""
@@ -121,7 +148,7 @@ def model(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict | 
     org_of_sh: dict[str, str] = {}
 
     def skey(name: str) -> str:
-        return "sys:" + re.sub(r"[\sの]", "", name)
+        return "sys:" + party_key(name)
 
     declared = {norm(r.get("name")): r for r in _rows(cfg, "parties") if norm(r.get("name"))}
 
@@ -253,8 +280,7 @@ def model(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict | 
             del links[key]
 
     used = {x for ln in links.values() for x in (ln["a"], ln["b"])}
-    system_name = norm(cfg.get("system")) or "この案件で作るシステム"
-    return {"system": system_name, "named": bool(norm(cfg.get("system"))), "procs": procs,
+    return {"system": system_name(data), "named": bool(norm(cfg.get("system"))), "procs": procs,
             "orgs": [o for k, o in orgs.items() if k in used], "systems": [s for k, s in syss.items() if k in used],
             "links": list(links.values()),
             "excluded": [(norm(b.get("name") or b.get("id")), norm(b.get("on_overview_note"))) for b in off],

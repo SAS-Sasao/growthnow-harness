@@ -36,11 +36,19 @@ def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ち�
     assert MATRIX == list(range(1, len(MATRIX) + 1))
     assert f"ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)}" in runs(WORKFLOW["jobs"]["shard"])
     total = WORKFLOW["jobs"]["test"]
-    assert total["needs"] == ["changes", "shard"] and total["if"] == "always()"   # 組を飛ばしても必ず結果を返す
+    assert total["needs"] == ["changes", "shard", "html"] and total["if"] == "always()"   # 組を飛ばしても必ず結果を返す
     judge = total["steps"][0]["run"]
     assert 'test "$CHANGES" = success' in judge and 'test "$SHARD" = success' in judge
     assert WORKFLOW["jobs"]["shard"]["if"] == "needs.changes.outputs.docs_only != 'true'"
     assert "bin/ci_changes.py" in runs(WORKFLOW["jobs"]["changes"])
+
+
+def test_PR_の_CI_は_Chromium_が要るテストも回し_起動できないと落ちる():
+    """組の job には Chromium が無く、見た目のテストは飛んで緑になる。回す job が無いと、表の列の潰れは試しの案件で初めて見つかる。"""
+    job = WORKFLOW["jobs"]["html"]
+    assert "pytest -q -rs -m needs_chromium" in runs(job) and "chromium.launch()" in runs(job)
+    assert job["if"] == "needs.changes.outputs.docs_only != 'true'"
+    assert 'test "$HTML" = success' in WORKFLOW["jobs"]["test"]["steps"][0]["run"]
 
 
 def test_nightly_は組の全部と根のテストを回す():

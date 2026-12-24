@@ -188,6 +188,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-28-の詳細">0.7.28 の詳細</a></li>
+<li><a href="#s-0-7-27-の詳細">0.7.27 の詳細</a></li>
+<li><a href="#s-0-7-26-の詳細">0.7.26 の詳細</a></li>
+<li><a href="#s-0-7-25-の詳細">0.7.25 の詳細</a></li>
+<li><a href="#s-0-7-24-の詳細">0.7.24 の詳細</a></li>
+<li><a href="#s-0-7-23-の詳細">0.7.23 の詳細</a></li>
 <li><a href="#s-0-7-22-の詳細">0.7.22 の詳細</a></li>
 <li><a href="#s-0-7-21-の詳細">0.7.21 の詳細</a></li>
 <li><a href="#s-0-7-20-の詳細">0.7.20 の詳細</a></li>
@@ -330,7 +336,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>版の呼び方</td>
-<td><div class="cw xl">人が読む面では <code class="nw">req/v1</code>・<code class="nw">spec/v1</code> を出さない。大日程のフェーズゲートは「要件の承認（v1）」、名前の無い所は「要件定義 v1」。PJ 計画書の列は「承認済みの版・決める会議体」、成果物一覧の列は「承認済みの版」（凡例に「v1・v2 の形で示す。承認前の版は改版履歴に v2案」）。原本の gate の値は変えない</div></td>
+<td><div class="cw xl">plan.yaml の外の文に書かれた <code class="nw">req/v1</code>・<code class="nw">spec/v1</code> も、大日程と同じフェーズゲートの呼び名（要件の承認・設計の承認）にして出す（言い換えは <code class="nw">tools/revisions.py</code> の <code class="nw">gate_words</code> の 1 か所）。成果物一覧の列は「承認済みの版」（凡例に「v1・v2 の形で示す。承認前の版は改版履歴に v2案」）</div></td>
 </tr>
 <tr>
 <td>社内の語の原本</td>
@@ -382,6 +388,42 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.28</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#79</td>
+<td data-label="変更の概要"><div class="cw xl">システム化業務フローの対の表と業務全体図の表で、業務名の列が潰れるのを直した。汎用版の PR の CI でも、この種類の崩れが止まるようにした（下の「0.7.28 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.27</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#65</td>
+<td data-label="変更の概要"><div class="cw xl">PJ 計画書（DOC-P01）に第 5 部「開発計画」を足し、第 4 部の文書管理を書き直してレビューの話を「レビュー管理」に分けた（下の「0.7.27 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.26</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#67</td>
+<td data-label="変更の概要"><div class="cw xl">人が直した文書や当日の実績を原本に取り込むときに、新しい値を黙って古い値に戻さないようにした。書こうとしている項目が後から変わっていれば止まる。人が決める指定は、任せている間は道具が断る（下の「0.7.26 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.25</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">#64</td>
+<td data-label="変更の概要"><div class="cw xl">システム化業務フロー（誰が・どのシステムを使って・何をするか）を足した。システム要件定義書の 1.1 章に業務の全体、基本設計書の Excel に業務ごとの手順を出す（下の「0.7.25 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.24</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">案件の CI の見かけの検査（visual-check）を速くし、変換の失敗を合格にしないようにした。雛形の見本が古いまま残らないように CI で照合する（下の「0.7.24 の詳細」）</div></td>
+</tr>
+<tr>
+<td data-label="版">0.7.23</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">前に作った案件や、原本と設定を書き換えた案件で、配るテストが落ちるのを直した。道具の出力は変えない（下の「0.7.23 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.22</td>
 <td data-label="日付">2026-12-24</td>
@@ -691,6 +733,164 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-28-の詳細">0.7.28 の詳細</h2>
+<h3 id="s-対の表の業務名の列が潰れる-PR-79">対の表の業務名の列が潰れる（PR #79）</h3>
+<ul>
+<li>システム要件定義書の「図の対の表（業務 × 担当）」で、業務が多く名前が長い案件は、1 列目（業務名）が 2 文字幅に潰れていた。業務全体図の表も同じ指定を受けていた</li>
+<li>原因は、<code class="nw">render.py</code> の列の幅の指定が「何列目か」で書かれ、詳細の表向けの指定が別の表にも当たっていたこと。番号と作業の列は中身の class で、3・4・9・10 列目の幅は詳細の表だけに当てる</li>
+<li>汎用版の PR の CI に、Chromium が要るテストを回す job <code class="nw">html</code> を足した。業務 9 本の案件の出力を撮り、致命が 0 件であることを毎回確かめる</li>
+<li>見かけの残り（「誰が」の列の語の途中の折り返しなど）は後でやることの 334</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: HTML の表の列の幅が変わる。成果物が作り直される。</p>
+<h2 id="s-0-7-27-の詳細">0.7.27 の詳細</h2>
+<h3 id="s-PJ-計画書の開発計画と文書管理-backlog-143-PR-65">PJ 計画書の開発計画と文書管理（backlog 143、PR #65）</h3>
+<p>PJ 計画書（DOC-P01）に第 5 部「開発計画」を足した。開発の方針・工程の入口と出口・進め方の決まり・標準・環境・変更の流れ・進捗・品質・引き渡しの 9 節と図 3 つ。第 4 部の「文書管理」を、フォルダ構成と版数の付け方を主にした節に書き直し、レビューの話は「レビュー管理」の節に分けた。</p>
+<p>PJ 計画書に、作る作業をどう進めて管理するかの章を足した（オーナー依頼 2026-12-23）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>章</td>
+<td><div class="cw xl">DOC-P01 の第 5 部「開発計画」。開発の方針・工程と入口と出口・開発の進め方の決まり（担当の人数と呼び名は体制の表に書き、第 5 部には体制の表に無い役割を出さない）・開発の標準・開発環境とツール・ソースの構成管理と変更の流れ・進捗管理・開発の品質管理・リリースと移行への引き渡し。第 1〜4 部の番号は変えていない</div></td>
+</tr>
+<tr>
+<td>原本</td>
+<td><div class="cw xl"><code class="nw">plan.yaml</code> の <code class="nw">development</code>。開発の方針（方式・手法と理由）は案件が書く。ほかの節は書かなければハーネスが実際に行う進め方が出る。工程は大日程（<code class="nw">master_schedule</code>）のフェーズ、環境はインフラ方針（<code class="nw">infra-policy.yaml</code>）の環境から引く</div></td>
+</tr>
+<tr>
+<td>図</td>
+<td><div class="cw xl">工程の流れ・環境の分け方・変更の流れ（HTML とスライド）。箱が 7 つ以上の図は 2 段に分ける</div></td>
+</tr>
+<tr>
+<td>スライド</td>
+<td><div class="cw xl"><code class="nw">templates/slides/p01.yaml</code> に章「開発計画」と記載事項の置き場所の表を足した</div></td>
+</tr>
+<tr>
+<td>検査</td>
+<td><div class="cw xl">spec_check の O3（開発計画が無い・開発の方針の空き。中。要件の承認ではエラー）。記載事項は <code>templates/checklists/dev-plan.yaml</code>。書いた工程と環境が大日程・インフラ方針と食い違うときも O3（中）</div></td>
+</tr>
+<tr>
+<td>デジタル庁様式の Word</td>
+<td><div class="cw xl">DOC-P01-DS の 7.4.1 開発方針・7.4.2 工程定義・7.4.3 標準化に、第 5 部と同じ中身を入れる。Excel には第 5 部を出さない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>章立ては、デジタル庁の「設計・開発実施計画書」「設計・開発実施要領」テンプレート例を参考にした。PJ 全体の管理（第 4 部）と重なる所は、第 5 部から参照する。</p>
+<p>あわせて、第 4 部の「文書管理」を書き直した（backlog 143）。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>文書管理</td>
+<td><div class="cw xl">フォルダ構成と配置（どのフォルダにどの文書を置くか。置き場は <code class="nw">tools/deliverable_paths.py</code> と目録から作る。1 つのフォルダの文書は先の 3 つと件数）・版数の付け方・改版履歴・ファイル名・保管と廃棄・アクセス権・版を管理する対象の分担。版数の上げ方の図。表は <code class="nw">management.documents</code> の <code class="nw">layout</code>・<code class="nw">numbering</code>・<code class="nw">naming</code>・<code class="nw">retention</code>・<code class="nw">access</code>・<code class="nw">boundary</code> で差し替えられる。スライドは 6 枚</div></td>
+</tr>
+<tr>
+<td>レビュー管理（新しい節）</td>
+<td><div class="cw xl">前の文書管理の中身（レビューの依頼の場所・3 つのフォルダ・流れ・完了の後の改版）。原本の書き方（<code class="nw">management.documents</code> の <code class="nw">place</code>・<code class="nw">folders</code>・<code class="nw">flow</code>・<code class="nw">versioning</code>）は変えていない</div></td>
+</tr>
+<tr>
+<td>記載事項</td>
+<td><div class="cw xl"><code class="nw">pj-management.yaml</code> の M.9 を文書管理の 6 項目にし、レビューの 4 項目は M.13 に移した</div></td>
+</tr>
+<tr>
+<td>指摘の管理で定例が見るもの</td>
+<td><div class="cw xl">第 4 部の客先レビューの指摘の「定例で見る」文を、レビューの記録に発注元と開発側の工数を残し、回・人・所属ごとの集計と指摘の密度を見る形にした。台帳のヘッダの工数は定例で見る元にしない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>版の上げ方は道具の版の形（<code class="nw">vN</code> と <code class="nw">v(N+1)案</code>）に合わせ、違いは承認の経路で持つ。内容の改訂は発注元の承認、誤字・体裁だけの直しは開発側の PM の承認（発注元に知らせ、発注元は内容の改訂だと申し出られる）。2 版目からは改版の記録（<code>docs/00-project/revisions.yaml</code>）に改訂の種別 <code class="nw">kind</code>・理由 <code class="nw">reason</code>・承認者を書き、欠け・内容の改訂を発注元が承認していない版を spec_check の E4（作業中は警告・フェーズゲートはエラー）と render の警告で出す。誤字・体裁の版に行の増減や数字・ID の差があれば、作業中でもエラーにする。計画書の版の表と承認の経路の表は、道具と同じ定義（<code class="nw">tools/revisions.py</code>）から作る。保管と廃棄の表に、環境に置くデータ（移行データの写し・匿名にしたデータ）の行を足した。</p>
+<p>あわせて、客先が読む文から内部の語を外した（開発計画と文書管理の既定の文は PR・main・CI・タグ名を使わない言い方にした。生成するファイルの作成者と更新者の属性は空にし、様式の Word・Excel の末尾の道具の名前を消した）。</p>
+<p><strong>同期した案件への影響</strong>: PJ 計画書に章が 1 つ増え、第 4 部の節が 1 つ増える。<code class="nw">development</code> を書くまで spec_check に O3 の警告が 1 件出て、要件の承認（<code class="nw">--release req</code>）では通らない。開発の方針を書く。また、2 版目以降の承認（<code class="nw">req/v2</code>・<code class="nw">spec/v2</code> 以降）では、改版の記録に改訂の種別・理由・承認者が無いとフェーズゲートを通らない。</p>
+<h2 id="s-0-7-26-の詳細">0.7.26 の詳細</h2>
+<h3 id="s-取り込みで古い値に戻さない-backlog-185-PR-67">取り込みで古い値に戻さない（backlog 185、PR #67）</h3>
+<ul>
+<li>手で直した文書（<code class="nw">doc_import.py</code>）・議事録と問合せの回答（<code class="nw">intake.py</code>）・移行手順書の当日の実績（<code class="nw">runbook_sheet.py pull</code>）の取り込みは、書こうとしている項目が文書を作った後に変わった、または作った時の記録が無いときに、何も書かずに止まる。コメントや別の項目の直しでは止まらない。止まったときは、古い値に戻すおそれの差を 1 件ずつ出す</li>
+<li><code class="nw">render.py</code> は、Excel・HTML・Word・PowerPoint に、作った時の原本の項目の指紋を書く（項目の番号は書かない）</li>
+<li>上書きは人が <code class="nw">--accept-changed-base</code> を付けたときだけで、記録に残る。案を作った後に置いた文書が置き直されたときは、指定があっても書かない</li>
+<li>案件リードに任せている間は、人が決める指定（上の上書き・フェーズ完了の承認・テーラリング・単金・WBS の衝突の選択など）を道具が断る。これまでのコマンドの文字の照合は、引用符や変数で抜けられた</li>
+<li>この版より前に作った Excel・HTML・Word・PowerPoint には記録が無いので、作り直してから直す。同期すると案件の成果物が作り直される</li>
+<li>本物の Excel・Word・PowerPoint で保存し直して記録が残るかは確かめていない（LibreOffice で確かめた）</li>
+</ul>
+<h2 id="s-0-7-25-の詳細">0.7.25 の詳細</h2>
+<h3 id="s-システム化業務フロー-PR-64">システム化業務フロー（PR #64）</h3>
+<p>オーナーの指摘「業務とシステムを組み合わせたフローを、誰がどのシステムを使うかを縦の列にして記載してほしい。要件定義では業務の全体を、設計では業務の単位で起こしてほしい」への対応。道具は <code class="nw">tools/system_flow.py</code> の 1 本で、HTML・PowerPoint・Excel が同じ配置と線の引き直しを使う。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>置き場所</th>
+<th>粒度</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="置き場所"><div class="cw">システム要件定義書（DOC-R02）の 1.1 章（HTML とスライド）</div></td>
+<td data-label="粒度">業務の全体。1 業務 1 段</td>
+<td data-label="中身"><div class="cw xl">列は「業務・担当・作るシステム（画面・機能・帳票・データ）・外部のシステムと相手」。業務の間の矢印は次の業務。対の表は業務 × 担当</div></td>
+</tr>
+<tr>
+<td data-label="置き場所"><div class="cw">業務ごとの基本設計書（DOC-D03。Excel）の「システム化業務フロー」のシート</div></td>
+<td data-label="粒度">業務の手順</td>
+<td data-label="中身"><div class="cw xl">列は「担当・作るシステム・外部のシステムと相手」。開始・作業・システム作業・分岐・画面・システム機能・データ・メール・終了。下に図と同じ番号の対の表</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>手順と画面・機能・データの対応は、手順の <code class="nw">fn</code> から画面の機能とデータの機能（基本設計は画面一覧と CRUD）をたどる。足りない・違うときは手順に <code class="nw">screen</code>・<code class="nw">data</code> を書く（任意。知らない ID は <code class="nw">spec_check.py</code> の P1）</li>
+<li>図の形は図形（HTML は SVG、PowerPoint と Excel は図形）で、画像を貼らない。作業の流れは実線、情報の流れは点線で、凡例を右に出す</li>
+<li>作るシステムの呼び名（<code class="nw">overview.system</code>）、全体の図に出す業務（<code class="nw">on_overview</code>）、外部 IF の相手と向き、題の数え方は、業務全体図と同じ読み方にした。外部 IF の相手は列にして点線で結ぶ。向きの記載が無いものは矢じりを付けず、相手の分からないものは描かずに注に名前を出す。描かない業務と理由も注に出る</li>
+<li>外のシステムや相手の呼び名も業務全体図と同じにした（書き方の揺れた同じ相手は 1 列）。全体の図の注に、業務全体を見渡すときは業務全体図（DOC-R01）を見ると書いた（HTML は文書へのリンク）</li>
+<li>名前に「全体・横断・共通」を含む業務を名前だけで除くのはやめた。業務をまとめただけの業務がある案件は <code class="nw">on_overview: false</code> を書く</li>
+<li>担当は名前の列を隠さない。全体の図は、関わる業務と使うシステムが同じ担当だけを 1 列にまとめ、図の下に「この列に含む担当」を出す。1 枚の幅に入らないときは、業務の順に図を分ける（試しの案件では 7 枚。うち 1 枚は業務をまとめただけの業務）。縦に入らないときは頁を分け、同じ文字の丸でつなぐ。業務の図は担当をまとめず、入らないときは列を狭め、それでも入らなければ図の全体を縮める</li>
+<li>全体の図で、右にほかの担当の箱がある担当の線は、段の下の道を通してシステムの列へ入れる（右の辺から出すと、担当の箱どうしがつながった順番の流れに見える）</li>
+<li>頁をまたぐ丸は、行き先が同じなら同じ字にし、重ならないように横に並べる。条件の札は丸の手前に置く</li>
+<li>条件の札は形に重ねない（1 行で置けないときは 2 行にする）。分かれ目の下を 2 本以上が使うときは、横へ折れる線をすぐ下で離し、札がどちらの線のものか分かるようにする</li>
+<li>サブシステムごとに分けた版では 1.1 章を出さない（全体の版を参照する）</li>
+<li>同期すると、案件の DOC-R02 の HTML・PowerPoint と、基本設計書の Excel が「古い」になり作り直される</li>
+<li>帳票の機能は帳票の形で描き、表の列は「使う画面・帳票」。表の空欄は「未記載」（原本に書いていない）と「該当なし」（もともと無い）に分け、件数を注に出す</li>
+<li>手順の <code class="nw">data</code> にデータモデルに無い名前を書くと <code class="nw">spec_check.py</code> の P1</li>
+<li>機能要件の外部IF の <code class="nw">counterpart</code>（相手）に見出し「相手」を足し、形の例にも書いた（案件の頁に英字の項目名が出て、見た目の検査が落ちた）</li>
+<li>図の部品の検査 <code class="nw">tools/figure_lint.py</code> を足した（札と線の対応・入る線の無い箱・凡例に無い形・形の重なり・線の通り抜け）。テストで描く図は全部、箱の重なりと矢印の通り抜けを通す。テストの V 字で矢印が箱の中に入っていた所を直した</li>
+<li>本物の PowerPoint・Excel では確かめていない（LibreOffice で確かめた）</li>
+</ul>
+<h2 id="s-0-7-24-の詳細">0.7.24 の詳細</h2>
+<h3 id="s-案件の-CI-の見かけの検査を速くする">案件の CI の見かけの検査を速くする</h3>
+<ul>
+<li>当たる文書がある組だけを立てる（<code class="nw">visual_check.py --plan</code>）。HTML の組は LibreOffice を入れない</li>
+<li>道具は <code class="nw">tools/ci_apt.sh</code> が取得に時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（置き場の保存は main の push と週 1 回だけ）</li>
+<li>Excel の組は 3 つから 2 つにし、1 つの job の中で並べて撮る（<code class="nw">--jobs</code>）</li>
+<li>PDF への変換の失敗（D0）は致命にし、CI は撮る対象が 1 枚も撮れなければ落ちる（<code class="nw">--require-shots</code>）</li>
+<li>週 1 回は全部を撮り、落ちたら Issue を立てる</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: <code>.github/workflows/visual-check.yml</code> が変わる。まとめの job の名前 <code class="nw">visual-check</code> は変わらない。週 1 回の全部撮りが増える。</p>
+<h3 id="s-雛形の見本の照合">雛形の見本の照合</h3>
+<ul>
+<li>雛形の見本が道具の直しの後も古いまま残らないように、置いてある見本が今の道具で作り直したものと合っているかを CI で確かめる（WBS の見本の取込の基準の値が空のまま残っていた）</li>
+</ul>
+<h2 id="s-0-7-23-の詳細">0.7.23 の詳細</h2>
+<p>配るテスト（<code class="nw">tests/tools</code>）が、同期しない案件のファイル（<code class="nw">docs/lists.yaml</code>・<code class="nw">project.yaml</code>・<code>docs/00-project/lead/inbox.yaml</code>・<code class="nw">.gitignore</code>）の中身を確かめていて、前に作った案件や書き換えた案件で落ちていた（backlog 292）。</p>
+<ul>
+<li>案件の一覧を読んでいたテストは、配る既定の一覧の写し <code>tests/tools/fixtures/lists.yaml</code> を使う</li>
+<li>ひな形の中身の確かめは、汎用版のリポジトリでだけ行う</li>
+<li>汎用版の根のテストが回す案件の写しに、前に作った案件の状態（最初の版の一覧・後から足した原本が無い）を足した。回すテストのファイルは 3 から 11 になり、時間は約 75 秒から約 2 分 15 秒になる</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: 道具の出力は変わらない。テストのファイルと <code>tests/tools/fixtures/lists.yaml</code> が入る。</p>
 <h2 id="s-0-7-22-の詳細">0.7.22 の詳細</h2>
 <p>業務要件定義書の 3 章「業務要件と業務フロー」の最初の図に、<strong>業務全体図</strong>を足した版である（オーナー指示 2026-12-24）。業務の順に並べる図（業務の全体の流れ）はそのまま残し、その前に置く。1 章には図を置かない（2026-12-19 の決定のまま）。</p>
 <div class="tbl stack">

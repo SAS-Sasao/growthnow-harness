@@ -53,8 +53,6 @@ import sys
 
 import yaml
 
-import customer_words
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import wbs_sheet as WS  # noqa: E402
 
@@ -422,7 +420,7 @@ def gate_edges(plan: dict, all_: list[Node]) -> list[Edge]:
         for ref in as_list(top.raw.get("after")) + as_list(top.raw.get("depends_on")):
             g = gates.get(s(ref))
             if g:
-                out.append(Edge(g.id, n.id, f"フェーズ「{top.name}」は「{g.name}」（承認済みの版 {customer_words.public_versions(s(g.raw.get('gate')))}）の後に始める", False))
+                out.append(Edge(g.id, n.id, f"フェーズ「{top.name}」は「{g.name}」（承認のタグ {s(g.raw.get('gate'))}）の後に始める", False))
     return out
 
 

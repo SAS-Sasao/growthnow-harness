@@ -303,7 +303,7 @@ def test_フェーズをまたぐ文書のつながりとゲート_外部_IF_一
     errs = [m for lv, _, m in D.check(plan, None, CATALOG) if lv == "error"]
     # 元の文書は客先の承認と指摘の修正まで（r02 の終わり 05-21）を待つ（オーナー確認 2026-12-20）
     assert any("「外部 IF 一覧」は「システム要件定義書」を元にする" in m and "予定の終了 2027-05-21" in m and "客先の承認" in m and "d15" not in m for m in errs)
-    assert any("フェーズ「設計」は「フェーズゲート 1: 要件の承認」（承認済みの版 要件定義 v1）の後に始める" in m for m in errs)
+    assert any("フェーズ「設計」は「フェーズゲート 1: 要件の承認」（承認のタグ req/v1）の後に始める" in m for m in errs)
     assert not any("調べ" in m for m in errs)
     # 直す: 人が書いた日付を、ゲートの次の営業日へ（期間は保つ）
     fx = D.plan_fix(plan, None, CATALOG, move_human=True)

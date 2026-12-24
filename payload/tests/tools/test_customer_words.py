@@ -104,15 +104,10 @@ def test_担当の呼び名は_全部の担当の定義の名前を表が受け�
     assert agents and [a for a in agents if not CW.find(f"{a} が作る")] == []
 
 
-def test_版の略号は工程の名前で出す():
-    """req/・spec/ は作る側の版の付け方なので、人が読む面では工程の名前にする（PJ 計画書の大日程のフェーズゲートなど）。"""
+def test_スライドと様式の文の版の略号は_フェーズゲートの呼び名にする():
+    """言い換えは revisions.gate_words の 1 か所（plan.yaml の外の文に書かれた req/v1 も同じ呼び名にする）。"""
     import render_slides
-    assert CW.public_versions("req/v1 要件の承認") == "要件定義 v1 要件の承認"
-    assert CW.public_versions("版はspec/vNとする") == "版は設計 vNとする"
-    assert CW.public_versions("/api/req/v1/orders") == "/api/req/v1/orders"
-    assert CW.gate_label("req/v1", "要件の承認") == CW.gate_label("req/v1 要件の承認") == "要件の承認（v1）"
-    assert CW.gate_label("spec/v1") == "設計 v1" and CW.gate_label("受入") == "受入" and CW.gate_label("受入", "受入の判定") == "受入 受入の判定"
-    assert render_forms.human("spec/v1") == "設計 v1" and render_slides.human("req/v2") == "要件定義 v2"
+    assert render_forms.human("spec/v1") == "設計の承認" and render_slides.human("req/v2") == "要件の承認（第 2 版）"
 
 
 def test_成果物一覧の版の列は承認済みの版と呼び_凡例に形を書く():

@@ -59,26 +59,6 @@ def find(text: str, root: pathlib.Path | None = None, definition: bool = False) 
     return sorted(hits)
 
 
-# 版の略号（req/v1・spec/vN）は作る側の版の付け方。人が読む面では工程の名前にする（原本の値と照合の鍵は変えない）
-GATE_CODE = re.compile(r"(?<![A-Za-z0-9_./-])(req|spec)/v(\d+(?:\.\d+)*|N)(?![A-Za-z0-9_/])")
-STAGE_OF = {"req": "要件定義", "spec": "設計"}
-
-
-def public_versions(text: str) -> str:
-    return GATE_CODE.sub(lambda m: f"{STAGE_OF[m[1]]} v{m[2]}", str(text))
-
-
-def gate_label(gate, name: str = "") -> str:
-    """フェーズゲートの表示。名前があれば「要件の承認（v1）」、無ければ「要件定義 v1」。略号でないゲート（受入 等）はそのまま。"""
-    gate = str(gate or "").strip()
-    code, _, rest = gate.partition(" ")
-    name = str(name or rest).strip()
-    m = GATE_CODE.fullmatch(code)
-    if m and name and name != gate:
-        return f"{public_versions(name)}（v{m[2]}）"
-    return public_versions(gate if not name or name == gate or rest else f"{gate} {name}".strip())
-
-
 def text_of(path: pathlib.Path) -> str:
     """画面に出る文字。書式で分かれた語はつなげる。"""
     if path.suffix == ".html":

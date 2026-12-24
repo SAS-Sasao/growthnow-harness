@@ -37,7 +37,6 @@ import unicodedata
 
 import yaml
 
-import customer_words
 from lxml import etree
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -55,6 +54,7 @@ import people as PPL  # noqa: E402  （人の ID を呼び名に。オーナー�
 import doc_map  # noqa: E402  （成果物の関連の図。位置づけの枚）
 import refs as REFS  # noqa: E402  （根拠の ID を文書の名前と節・頁に）
 import revisions as REV  # noqa: E402  （改版履歴）
+import import_base as IB  # noqa: E402  （取り込みの前の確かめの記録）
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
@@ -958,11 +958,9 @@ def build_template(path: pathlib.Path = TEMPLATE) -> pathlib.Path:
 
 
 def _fix_props(prs, title):
-    import render_forms
     cp = prs.core_properties
     cp.title = title
-    cp.author = render_forms.GENERATOR
-    cp.last_modified_by = render_forms.GENERATOR
+    cp.author = cp.last_modified_by = ""   # 発注元が読むファイルに道具の名前を残さない
     fixed = datetime.datetime(2026, 12, 19, 0, 0, 0)
     cp.created = cp.modified = fixed
     cp.revision = 1
@@ -1191,7 +1189,7 @@ def human(t: str) -> str:
     """人が読む面に出す文: 人の ID は呼び名、原本の YAML の名前は記録の名前（配置の前に通して、長さの変わる分も高さに入れる）。
     文の中の ID は people.Names.prose で日本語に（名前のある ID は名前に、問合せ・RFP・未決などの参照の ID は消す）。
     ID だけの値（ID の列・根拠の列）はそのまま（人は呼び名）。"""
-    t = customer_words.public_versions(str(t))
+    t = REV.gate_words(str(t))
     if ID_ONLY.match(t):
         return PEOPLE.humanize(t) if SH_RE.search(t) else t
     if hasattr(PEOPLE, "prose"):
@@ -3625,6 +3623,8 @@ def load_yaml(root: pathlib.Path, rel: str):
         key = str(p)
     READ.add(key)
     data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    if p.name == "plan.yaml":   # フェーズゲートの版は呼び名で出す
+        data = REV.gate_words(data)
     if p.name == "inquiries.yaml":   # 内部の問合せは客先向けのスライドに出さない
         data = INQ.client_view(data)
     return VIEW(key, data) if VIEW else data
@@ -3717,6 +3717,14 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
         VIEW = None
 
 
+def cover_text(revs: list) -> str:
+    """表紙の版の行。改版履歴の最後の行と同じ版を出す（「案」は承認の前）。"""
+    if not revs:
+        return "版: 作業中（未承認）"
+    v = str(revs[-1][0])
+    return f"版: {v}（{'承認前' if v.endswith('案') else '承認済'}）"
+
+
 def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     global PEOPLE
     PEOPLE = PPL.load_names(root) if hasattr(PPL, "load_names") else PPL.load(root)   # 人の呼び名と、人以外の ID の名前（文の言い換え）
@@ -3743,15 +3751,16 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     proj = load_yaml(root, "project.yaml") or {}
     s = deck.add("表紙", doc["title"])
     pj = proj.get("project", proj) if isinstance(proj, dict) else {}
+    revs = (FRONT.get(doc["id"]) or {}).get("revisions")
+    cover = cover_text(revs or [])   # 版は render.py が渡す改版履歴の行から（原本が変わったかは render.py が知っている）
+    if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
+        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
-                                        "版: 作業中（未承認）", f"文書 ID: {doc['id']}"]
+                                        cover, f"文書 ID: {doc['id']}"]
                                        + (["社内用（客先と Pages には出さない）"] if str(doc.get("audience") or "") == "社内" else []))
     global REF
     cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
-    revs = (FRONT.get(doc["id"]) or {}).get("revisions")
-    if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
-        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
     front_pages(deck, root, cat, doc["id"], revs)
     toc_at = len(prs.slides)
     deck.front = False
@@ -4414,7 +4423,7 @@ def schedule_model(plan, today=None):
         for p in ms["phases"]:
             s_, e_ = _ym(p.get("start")), _ym(p.get("end"))
             phases.append({"id": str(p.get("id", "")), "name": str(p.get("name", "")), "label": str(p.get("label") or ""), "s": s_, "e": e_, "s_tbd": s_ is None, "e_tbd": e_ is None,
-                           "gate": customer_words.gate_label(p.get("gate")), "status": str(p.get("status") or ""), "inquiry": p.get("inquiry")})
+                           "gate": str(p.get("gate") or ""), "status": str(p.get("status") or ""), "inquiry": p.get("inquiry")})
         from_wbs = False
     else:
         rows = plan.get("schedule") or []
@@ -4429,12 +4438,12 @@ def schedule_model(plan, today=None):
             for r in kids:
                 g = GATE_RE.search(str(r.get("task", "")))
                 if g:
-                    gate = customer_words.gate_label(g[2], g[1])
+                    gate = f"{g[2]} {g[1].strip()}"
             phases.append({"id": f"WBS {k}", "name": re.sub(r"（.*", "", str(top.get("task", ""))).strip() or str(top.get("task", "")), "s": s_, "e": e_, "s_tbd": _ym(top.get("start")) is None,
                            "e_tbd": _ym(top.get("end")) is None, "gate": gate, "status": str(top.get("status") or ""), "inquiry": None})
         from_wbs = True
     # 里程標: milestones（name・date）と dates（what・date）。HTML の大日程と同じ
-    mils = [{"name": str(m.get("name") or m.get("what") or ""), "m": _ym(m.get("date")), "gate": customer_words.gate_label(m.get("gate")), "date": str(m.get("date") or "")}
+    mils = [{"name": str(m.get("name") or m.get("what") or ""), "m": _ym(m.get("date")), "gate": str(m.get("gate") or ""), "date": str(m.get("date") or "")}
             for m in list(plan.get("milestones") or []) + list(plan.get("dates") or []) if isinstance(m, dict)]
     known = [v for p in phases for v in (p["s"], p["e"]) if v is not None] + [m["m"] for m in mils if m["m"] is not None]
     t = today or datetime.date.today()
@@ -5621,12 +5630,12 @@ def r_gates(deck, root, sec):
             name = g[1].strip() if g else re.sub(r"（.*", "", str(r.get("task", "")))
             when = fmt_cell(r.get("end")) if r.get("end") else "—"
             raw = [*(r.get("inquiry") or []), *(r.get("question") or [])]
-            rows.append(["フェーズゲート", when, f"WBS {r['wbs']} {name}", f"{customer_words.public_versions(r['gate'])}・{_gate_meeting(pl, r['wbs'])}",
+            rows.append(["フェーズゲート", when, f"WBS {r['wbs']} {name}", f"{r['gate']}・{_gate_meeting(pl, r['wbs'])}",
                          ref_text(deck, raw) or fmt_cell(raw)])
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
     title = _msg(sec, f"里程標 {n_ms}・フェーズゲート {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
-    paged_table(deck, title, ["種類", "時期", "名前", "承認済みの版・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
+    paged_table(deck, title, ["種類", "時期", "名前", "承認・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
                 ["c", "l", "l", "l", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"), note=sec.get("note"),
                 source=sec.get("source_label"), emph_of=lambda ch: {(ri, 1) for ri, r in enumerate(ch) if "TBD" in r[1]})
 
@@ -5663,7 +5672,7 @@ def r_wbs(deck, root, sec):
             a = float(s_) if s_ is not None else (float(e_) if e_ is not None and e_ < ps else ps)
             b = float(e_ + 1) if e_ is not None else max(pe, a + 0.6)
             ph.append({"id": str(r["wbs"]), "name": human(r.get("task", "")), "s": s_, "e": e_, "s_tbd": s_ is None, "e_tbd": e_ is None,
-                       "gate": customer_words.gate_label(r.get("gate")), "status": str(r.get("status") or ""), "inquiry": None})
+                       "gate": str(r.get("gate") or ""), "status": str(r.get("status") or ""), "inquiry": None})
             sp.append((max(a, base["from"]), min(max(b, a + 0.6), base["to"] + 1)))
         groups.append((k, ph, sp))
     # 枚に分ける（グループごとにまとめ、1 枚に入らなければ割る）
@@ -6614,11 +6623,74 @@ PLAN_FIGS = {   # 対応表の figure → (要る高さ, 描く)。tools/plan_do
 }
 
 
+def dflow_layout(plan, kind, w, pt):
+    """開発計画の図（工程の流れ・環境の分け方・変更の流れ。HTML の diagrams._fig_dev と同じ並び）の寸法。"""
+    import pj_manage as PM
+    d = PM.dev_flow(kind, plan, name=lambda v: fmt_cell(named(v)))
+    boxes = d["boxes"]
+    n = max(1, len(boxes))
+    cols = n if n <= PM.DEV_ROW_MAX else (n + 1) // 2   # 2 段に分ける（HTML の diagrams._fig_dev と同じ）
+    gap = Inches(0.32 if cols <= 5 else 0.24)
+    bw = int((w - gap * (cols - 1)) / cols)
+    spt = max(MIN_PT, pt - 2)
+    h = max([text_h(b["head"], bw - Inches(0.1), pt) + (text_h(b["sub"], bw - Inches(0.1), spt) if b["sub"] else 0) + Inches(0.08)
+             for b in boxes] or [0])
+    h = max(h, Inches(0.6))
+    under = ["\n".join(b["under"]) for b in boxes]
+    uh = max([text_h(u, bw, spt) for u in under if u] or [0])
+    skip = Inches(0.26) if any(b["dashed"] for b in boxes) else 0
+    step = skip + h + Inches(0.06) + uh   # 1 段の高さ
+    rows = (n + cols - 1) // cols
+    total = step * rows + Inches(0.1) * (rows - 1)
+    return {"boxes": boxes, "cols": cols, "gap": gap, "bw": bw, "h": h, "under": under, "uh": uh, "spt": spt, "skip": skip,
+            "step": step + Inches(0.1), "total": total}
+
+
+def dflow_need(plan, kind, w, pt):
+    m = dflow_layout(plan, kind, w, pt)
+    return m["total"] if m["boxes"] else 0
+
+
+def draw_dflow(slide, plan, kind, x, y, w, pt):
+    """箱を左から右へ。必要なときだけ使う箱（破線）は本線から外し、本線の矢印はその上を通す。"""
+    m = dflow_layout(plan, kind, w, pt)
+    if not m["boxes"]:
+        return 0
+    shapes, cols = [], m["cols"]
+    xs = [x + (i % cols) * (m["bw"] + m["gap"]) for i in range(len(m["boxes"]))]
+    ys = [y + (i // cols) * m["step"] for i in range(len(m["boxes"]))]   # 段の上端
+    for i, b in enumerate(m["boxes"]):
+        top = ys[i] + m["skip"]
+        body = [{"t": b["head"], "pt": pt, "bold": True}] + ([{"t": b["sub"], "pt": m["spt"]}] if b["sub"] else [])
+        shapes.append(box(slide, xs[i], top, m["bw"], m["h"], body, pt=pt, fill=PAPER, line=MUTED if b["dashed"] else AI,
+                          dash=b["dashed"], line_w=1.5, name=f"{'版' if kind == 'doc_versions' else '開発'}の箱:{i + 1}"))
+        if m["under"][i]:
+            textbox(slide, xs[i], top + m["h"] + Inches(0.06), m["bw"], m["uh"], m["under"][i], pt=m["spt"], color=INK, name="箱の下の文")
+    main = [i for i, b in enumerate(m["boxes"]) if not b["dashed"]]
+    for a, b in zip(main, main[1:]):
+        if a // cols != b // cols:   # 段をまたぐ線は引かない（番号が順を示す）
+            continue
+        if b == a + 1:
+            _seg(slide, _site(shapes[a], "right"), _site(shapes[b], "left"), begin=(shapes[a], "right"), end=(shapes[b], "left"),
+                 arrow=True, name="次の箱へ")
+        else:
+            xa, xb, top = xs[a] + m["bw"] // 2, xs[b] + m["bw"] // 2, ys[a] + m["skip"]
+            _seg(slide, (xa, top), (xa, ys[a] + Inches(0.06)), name="次の箱へ")
+            _seg(slide, (xa, ys[a] + Inches(0.06)), (xb, ys[a] + Inches(0.06)), name="次の箱へ")
+            _seg(slide, (xb, ys[a] + Inches(0.06)), (xb, top), arrow=True, name="次の箱へ")
+    for i, b in enumerate(m["boxes"]):
+        if b["dashed"] and i % cols:
+            _seg(slide, _site(shapes[i - 1], "right"), _site(shapes[i], "left"), begin=(shapes[i - 1], "right"), end=(shapes[i], "left"),
+                 arrow=True, dash=True, color=MUTED, name="必要なときの道")
+    return m["total"]
+
+
 def r_manage(deck, root, sec):
     """PJ の目標と達成基準・PJ の運営の 1 つの節・決定の記録の要約を、文＋表（＋図）の枚にする。
     各枚の上に「何を言いたいか・どう読むか」の文（節の lead）を置く。入らない表は次の枚へ（続き）。"""
     import pj_manage as PM
     part = sec["part"]
+    PM.use_origins(root)   # 文書管理のフォルダ構成は案件の目録から、開発計画の環境はインフラ方針から
     src = load_yaml(root, sec["source"]) or {}
     PD = None
     if sec.get("module") == "plan_docs":   # 全体テスト計画・移行計画（tools/plan_docs.py。kind は test か migration）
@@ -6669,14 +6741,21 @@ def r_manage(deck, root, sec):
     room_bottom = TABLE_ROOM
     pages = []   # 各枚: [(上端の y, "text", 文, pt, 色) | (y, "fig") | (y, "table", 見出し, 列, 行, 列の幅, 見出しの高さ)]。置く所は割り付けで決め、描くときはそのまま使う
     lead_h = text_h(lead, min(width, cap_w(pt)) - Inches(0.08), pt, pad=Inches(0.06)) if lead else 0
-    fresh = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)   # 新しい枚で本文を置き始める高さ
+    with_lead_ = BODY_TOP + (lead_h + Inches(0.12) if lead else 0)
+    nxt = sec.get("lead_next") or lead   # 2 枚目からの冒頭の文（lead_next があれば短い 1 行にして、表を置く所を空ける）
+    next_h = text_h(nxt, min(width, cap_w(pt)) - Inches(0.08), pt, pad=Inches(0.06)) if nxt else 0
+    fresh = BODY_TOP + (next_h + Inches(0.12) if nxt else 0)   # 2 枚目から本文を置き始める高さ
+
+    heads_ = []   # 各枚の冒頭の文の行の数（0 か 1）
 
     def new_page():
-        pages.append([(BODY_TOP, "text", lead, pt, AI, False)] if lead else [])
-        return fresh
+        t, y = (nxt, fresh) if pages else (lead, with_lead_)
+        pages.append([(BODY_TOP, "text", t, pt, AI, False)] if t else [])
+        heads_.append(1 if t else 0)
+        return y
 
     def busy():
-        return len(pages[-1]) > (1 if lead else 0)
+        return len(pages[-1]) > heads_[-1]
     y = new_page()
     for bul, t in texts:
         h = text_h(t, min(width, cap_w(pt - 1)) - Inches(0.08) - (bullet_indent(pt - 1) if bul else 0), pt - 1, pad=Inches(0.06))
@@ -6698,6 +6777,8 @@ def r_manage(deck, root, sec):
         fh = doc_need(width, SIZES["box"]) if PM.has_management(src) else 0
     elif fig in ("issue_flow", "risk_flow", "review_flow"):   # 課題管理・リスク管理の流れ（オーナー指摘 98）
         fh = mflow_need(src, part, width, SIZES["box"])
+    elif fig in PM.DEV_FIGS:   # 開発計画の図（工程・環境・変更の流れ）
+        fh = dflow_need(src, fig, width, SIZES["box"])
     elif fig in PLAN_FIGS and PD:
         fh = PLAN_FIGS[fig][0](PD, src, width, SIZES["box"])
     else:
@@ -6732,7 +6813,7 @@ def r_manage(deck, root, sec):
             pages[-1].append((y, "table", head, cols, chunk, widths, hh, tpt_))
             y += need(chunk) + Inches(0.12)
             if rest:
-                head = (head or "") + "（続き）"
+                head = (head or "").removesuffix("（続き）") + "（続き）"
                 y = new_page()
     for i, pg in enumerate(pages):
         t = title if len(pages) == 1 else (f"{title}（{i + 1}/{len(pages)}）" if i == 0 else f"{title}（続き {i + 1}/{len(pages)}）")
@@ -6756,6 +6837,8 @@ def r_manage(deck, root, sec):
                     draw_doc_review(s, src, MARGIN, yy, width, SIZES["box"])
                 elif fig in ("issue_flow", "risk_flow", "review_flow"):
                     draw_mflow(s, src, part, MARGIN, yy, width, SIZES["box"])
+                elif fig in PM.DEV_FIGS:
+                    draw_dflow(s, src, fig, MARGIN, yy, width, SIZES["box"])
                 elif fig in PLAN_FIGS and PD:
                     PLAN_FIGS[fig][1](PD, s, src, MARGIN, yy, width, SIZES["box"])
             elif el[1] == "table":
@@ -6904,6 +6987,42 @@ RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_
              "money": r_money, "nfr_grade": r_nfr, "bullets": r_bullets, "appendix": r_appendix, "guide_map": r_guide_map,
              "points": r_points, "screens": r_screens, "states": r_states, "manage": r_manage}
 RENDERERS["screen_flow"] = r_screen_flow
+
+
+def r_system_flow(deck, root, sec):
+    """システム化業務フロー（誰が・どのシステムを使うか。全体 = 業務の単位。tools/system_flow.py）: 図の枚と、対の表の枚。"""
+    import diagrams as DG
+    import system_flow as SF
+    data = {pathlib.PurePosixPath(p).stem: load_yaml(root, p) or {} for p in [sec["source"], *(sec.get("with") or [])]}
+    DG.set_people(data)
+    m = SF.overview_model(data, SF.Refs(data, "req"))
+    lab = sec.get("label") or TYPE_LABEL[sec["type"]]
+    if not m:
+        s = deck.add("本文", lab, covers=sec.get("covers"), detail=sec.get("detail"))
+        box(s, MARGIN, BODY_TOP, W - 2 * MARGIN, Inches(1.2), "業務の手順の流れがまだ無い", dash=True)
+        return
+    width = W - 2 * MARGIN
+    avail = FIG_BOTTOM - BODY_TOP
+    pages = SF.layout(m, avail / Pt(1), width / Pt(1))
+    n = len(m["bands"])
+    for page in pages:
+        k = f"（{page['page']}/{page['pages']}）" if page["pages"] > 1 else ""
+        s = deck.add("図・表", f"{lab}: {count_of(n, '業務')}で、誰がどのシステムを使うか{k}", covers=sec.get("covers"), detail=sec.get("detail"))
+        scale = min(1.0, avail / Pt(page["h"]), width / Pt(page["w"]))
+        SF.draw_pptx(sys.modules[__name__], s, page, int(MARGIN + (width - Pt(page["w"]) * scale) / 2), BODY_TOP, scale)
+    cols = SF.cols_for(m)
+    wide = {"bp": 1.5, "who": 1.8, "step": 3.0, "screen": 1.9, "func": 2.4, "data": 1.6, "ext": 1.1}
+    table = SF.table_rows(data, m)
+    rows = [[r[k] for k, _ in cols] for r in table]
+    note = SF.missing_note(table)
+    lead_table(deck, f"{lab}の対の表（業務 × 担当）",
+               "図の箱を業務と担当ごとに 1 行にした。画面・帳票・機能・データは省かずに全部を並べた。" + (f"{note}。" if note else "")
+               + "".join(f"{x}。" for x in m["notes"]),
+               [t for _, t in cols], rows, [wide[k] for k, _ in cols], detail=sec.get("detail"), covers=sec.get("covers"))
+
+
+RENDERERS["system_flow"] = r_system_flow
+TYPE_LABEL["system_flow"] = "システム化業務フロー"
 RENDERERS["business_overview"] = r_business_overview
 TYPE_LABEL["screen_flow"] = "画面の遷移図"
 
@@ -7380,6 +7499,8 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
         files.append(here / "deliverable_spec.py")
     if any(isinstance(sl, dict) and sl.get("type") == "environments" for sl in m.get("slides") or []):
         files.append(pathlib.Path(__file__).resolve().parent / "infra_docs.py")   # 環境の全体像の枚（インフラ方針書・インフラ設計書だけ）
+    if any(isinstance(sl, dict) and sl.get("type") == "system_flow" for sl in m.get("slides") or []):
+        files.append(pathlib.Path(__file__).resolve().parent / "system_flow.py")   # システム化業務フローの枚（配置と描画）
     me = pathlib.Path(__file__).resolve()
     used = FP.reachable(me.parent, me.stem, (("subsystems", "slide_variant"),) if variant else ())
     h = hashlib.sha256()
@@ -7481,6 +7602,7 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
     write_stamp(out_file, {"generator": generator_digest(mapping_path, template, variant), "missing": missing,
                            "revisions": revisions_digest(res.get("revisions")), "revisions_strict": revisions_digest(res.get("revisions"), True),
                            "map": map_digest(root, res.get("catalog") or {}),
+                           "base": IB.item_base(root, [r for r in read if (pathlib.Path(root) / r).exists()]),   # 取り込みの前の確かめ（import_base）
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})
     return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit,
             "warnings": pptx_warnings(out_file, flow_fatal)}

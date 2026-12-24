@@ -50,6 +50,7 @@ levels:
   E1: {level: 中, from: req, what: 文書の目的か読む人が無い, why: なぜある文書か・誰が読むかが分からない}
   E2: {level: 中, from: req, what: HTML の章に冒頭の文が無い, why: 表と図だけで、どう読むかが分からない}
   E3: {level: 低, from: req, what: feeds の行き先が目録に無い, why: 成果物の関連の図に線が引けないだけで、本文は読める}
+  E4: {level: 高, from: req, what: 改版の記録の種別・承認者の欠けと食い違い, why: どの版を誰が承認したかが決まらず、承認していない内容が承認済に見える}
   # ── 見た目の検査（tools/visual_check.py。spec_check の番号と分けるために「VC.」を付ける） ──
   VC.P9: {level: 低, from: file, what: スライドの 1 行が横に長すぎる（本文 45 字・冒頭の文 55 字・表の升 30 字・題 32 字を超える）, why: 読みにくいが内容は変わらない。原本の文に読点を足すか文を分けると直る}
   VC.P10: {level: 低, from: file, what: 改行の決まり（句読点の後で改行する）に合わない行, why: 改行の位置の揃いの問題で、意味は読める}
@@ -65,6 +66,7 @@ levels:
   J2: {level: 中, from: req, what: 大日程の表の範囲の外・TBD に問合せが無い, why: 日程のどこが未定かを読み手が追えない}
   O1: {level: 中, from: req, what: PJ の目標の測る時・観点の欠け・TBD・目標の理由, why: 達成の判断の仕方が分からない}
   O2: {level: 中, from: req, what: PJ の運営の記載事項の空き, why: 進め方の説明が足りない}
+  O3: {level: 中, from: req, what: 開発計画が無い・開発の方針の空き, why: どう作るかの方針が読み手に分からない}
   Z1: {level: 中, from: req, what: 全体テスト計画の記載事項・段の欠け・品質の目標の根拠, why: テストの進め方の説明が足りない}
   Z1.原本: {level: 高, from: req, what: 全体テスト計画の原本が無い, why: テストの段と合否が決まらず、何を作れば通るかが分からない}
   Z2: {level: 中, from: req, what: 総合テストの観点の欠け・確かめない理由, why: どの要件をどう確かめるかが分からない}

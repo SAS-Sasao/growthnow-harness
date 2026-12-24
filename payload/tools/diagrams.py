@@ -44,8 +44,6 @@ import id_shapes
 
 import yaml
 
-import customer_words
-
 import org_layout as _org
 from naming import external_if
 import people as _people
@@ -1794,7 +1792,7 @@ def flow_table_html(data: dict, bp_id: str, *, caption: str | None = None, more:
             li += f'<br><span class="ft-more">他 {len(vals) - len(shown)} 件（元の行を見る）</span>'
         return li
 
-    head = "".join(f"<th>{esc(lab)}</th>" for _, lab in FLOW_COLS)
+    head = "".join(f'<th class="ft-seq">{esc(lab)}</th>' if k == "no" else f"<th>{esc(lab)}</th>" for k, lab in FLOW_COLS)
     body = []
     for r in rows:
         tds = [f'<td class="ft-no">{r["no"]}</td>', f'<td>{esc(r["phase"])}</td>', f'<td>{_linkify_html(r["who"])}</td>',
@@ -1816,7 +1814,7 @@ def flow_table_html(data: dict, bp_id: str, *, caption: str | None = None, more:
                      "「何で（手段）」は原本に無い")
     cap = esc(caption or f"{bp_id} の手順の表（番号は上の図の箱の番号と同じ）")
     cols = "".join(f'<col style="width:{w}%">' for w in (3, 6, 10, 12, 9, 11, 10, 10, 11, 12, 6))
-    return (f'<div class="ft-wrap"><table class="flow-table"><caption>{cap}</caption><colgroup>{cols}</colgroup>'
+    return (f'<div class="ft-wrap ft-detail"><table class="flow-table"><caption>{cap}</caption><colgroup>{cols}</colgroup>'
             f'<thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
             + "".join(f'<p class="fig-note">{_linkify_html(n)}</p>' for n in notes) + "</div>\n")
 
@@ -2083,8 +2081,7 @@ def business_overview_notes(m: dict, g: dict | None = None) -> list[str]:
         notes.append("図に引けなかったつながり・札（表にはある）: "
                      + "／".join(f"{nm.get(x['a'], x['a'])} → {nm.get(x['b'], x['b'])}" for x in g["missed"]))
     if m["excluded"]:
-        notes.append("全体図に描かない業務: " + "、".join(
-            (f"{n}: {why}" if "（" in n else f"{n}（{why}）") if why else n for n, why in m["excluded"]))
+        notes.append(BO.excluded_note(m["excluded"]))
     for _, head, items in BO.gaps(m):
         notes.append(head + (": " + "・".join(nid(n, i) if i else n for n, i in items) if items else ""))
     return notes
@@ -3301,7 +3298,8 @@ def fig_scope(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) ->
         oy += h + 8
     if qs:
         qy = top + frame_h - q_h / 2
-        f.add(rect(10, qy, W - 10, q_h, fill=f"color-mix(in srgb,{WARN} 8%,{BG})", stroke=WARN, sw=1.4, rx=10, dash=True))
+        f.add(rect(10, qy, W - 10, q_h, fill=f"color-mix(in srgb,{WARN} 8%,{BG})", stroke=WARN, sw=1.4, rx=10, dash=True,
+                   extra=' data-straddle="1"'))   # 枠の線の上にわざと置く（figure_lint は重なりと数えない）
         f.text(22, qy + 8, f"境目が決まっていないもの（未決 {len(qs)}）— 枠の線の上に置いている", size=11, weight=700, fill=WARN)
         yy = qy + 28
         for r, h in zip(qrows, qrh):
@@ -3659,7 +3657,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dy += f.text(x + w / 2, dy, when, size=9.5, fill=WARN if is_tbd(s, e) else M, width=w, anchor="middle") + 8
             gates = [g for g in rows if str(g["wbs"]).startswith(str(ph["wbs"]) + ".") and g.get("gate")]
             for g in gates:
-                gt = f"フェーズゲート {customer_words.public_versions(g.get('gate'))}（{g['wbs']}）"
+                gt = f"フェーズゲート {g.get('gate')}（{g['wbs']}）"
                 f.add(f'<path d="M{x + 10},{dy + 7} L{x + 17},{dy} L{x + 24},{dy + 7} L{x + 17},{dy + 14} Z" fill="{AC}"/>')
                 dy += max(f.text(x + 30, dy - 1, gt, size=9.5, weight=700, fill=AC, width=w - 34, link=False), 14) + 6
             for d in dels:
@@ -3674,7 +3672,7 @@ def fig_phases(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -
             dmax = max(dmax, dy - y)
         y += dmax + 20
     H = y
-    H += f.legend(0, H, [("diamond", "フェーズゲート（承認の節目）"), ("box", "成果物（plan の deliverables）")])
+    H += f.legend(0, H, [("diamond", "フェーズゲート"), ("box", "成果物（plan の deliverables）")])
     return f.wrap(W, H, "工程の流れ。" + "、".join(f"{p['wbs']} {label_of(p, 'task')}" for p in phases)
                   + " の順に進み、フェーズゲートと成果物を工程の下に示す。", purpose=purpose, detail=detail, fig_id="fig-phases")
 
@@ -3810,7 +3808,7 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
     for i, (p, (s, e)) in enumerate(zip(phases, pos)):
         tbd = p["s_tbd"] or p["e_tbd"]
         x1, x2 = X(s), X(e)
-        gl = customer_words.gate_label(p["gate"], p["gate_name"]) if p["gate"] else ""
+        gl = (f"{p['gate']} {p['gate_name']}" if p["gate_name"] and p["gate_name"] != p["gate"] else p["gate"]) if p["gate"] else ""
         gw = text_w(gl, 9.5) + 12 if gl else 0
         below = bool(gl) and x2 + 6 + gw > W - 2
         lab_h = text_h(p["name"], LW - 12, 10.5) + 12   # 行の見出しは名前だけ（フェーズの ID は読み手に要らない。ID を出すと名前に言い換えられて二重になる）
@@ -4044,7 +4042,7 @@ def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, ma
             if r.get("gate"):
                 gx = LW + e * sc
                 f.add(f'<path d="M{gx},{c - 8:.1f} L{gx + 8},{c:.1f} L{gx},{c + 8:.1f} L{gx - 8},{c:.1f} Z" fill="{AC}" stroke="{BG}"/>')
-                f.add(f'<text x="{gx + 11:.1f}" y="{c + 4:.1f}" font-size="9.5" font-weight="700" fill="{AC}">{esc(customer_words.public_versions(r["gate"]))}</text>')
+                f.add(f'<text x="{gx + 11:.1f}" y="{c + 4:.1f}" font-size="9.5" font-weight="700" fill="{AC}">{esc(r["gate"])}</text>')
             y += hgt
         H = bottom + 14
         H += f.legend(0, H, [("fill:" + AC, "作業（長さは工数）"), ("diamond", "里程標・フェーズゲート"), ("hatch", "工数 TBD")])
@@ -4600,13 +4598,78 @@ def fig_review_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=No
     return _fig_mgmt_flow("findings", data, doc_id=doc_id, purpose=purpose, detail=detail)
 
 
+def _fig_dev(kind: str, data: dict, *, doc_id: str, purpose=None, detail=None) -> str:
+    """開発計画の図（工程の流れ・環境の分け方・変更の流れ）。箱を左から右へ並べ、箱の下に出口や条件を書く。
+    必要なときだけ使う箱（破線）は本線から外し、本線の矢印はその上を通す。"""
+    import pj_manage as PM
+    d = PM.dev_flow(kind, data.get("plan") or {}, name=_who)
+    boxes = d["boxes"]
+    if not boxes:
+        return missing(d["title"], "開発計画の表に行が無い")
+    short = {"dev_stages": "dev-stages", "dev_environments": "dev-env", "dev_change_flow": "dev-change", "doc_versions": "doc-versions"}[kind]
+    f = Fig(short.replace("-", ""), doc_id)
+    W = 980
+    n = len(boxes)
+    cols = n if n <= PM.DEV_ROW_MAX else (n + 1) // 2   # 箱が多いときは 2 段に分ける（番号が順を示す。段をまたぐ線は引かない）
+    GAP = 30 if cols <= 5 else 22
+    BW = (W - GAP * (cols - 1)) / cols
+    f.text(0, 4, d["title"], size=14, weight=700)
+    skip = any(b["dashed"] for b in boxes)
+    h = max(box_need(b["head"], BW - 8, size=12.5, sub=b["sub"] or None) for b in boxes) + 8
+    xs = [(i % cols) * (BW + GAP) for i in range(n)]
+    bottom = 0
+    for start in range(0, n, cols):
+        row = list(range(start, min(n, start + cols)))
+        top = (58 if skip else 38) if not start else bottom + (36 if skip else 18)
+        for i in row:
+            b = boxes[i]
+            f.box(xs[i], top, BW, h, b["head"], sub=b["sub"] or None, size=12.5, fill=BG if b["dashed"] else BG2,
+                  stroke=M if b["dashed"] else AC, sw=1.6, dash=b["dashed"], shadow=False)
+        mid = top + h / 2
+        main = [i for i in row if not boxes[i]["dashed"]]
+        for a, b in zip(main, main[1:]):
+            if b == a + 1:
+                f.arrow([(xs[a] + BW, mid), (xs[b] - 2, mid)], color=AC, marker="aA", sw=1.8)
+            else:   # 間の破線の箱の上を通す
+                f.arrow([(xs[a] + BW / 2, top), (xs[a] + BW / 2, top - 16), (xs[b] + BW / 2, top - 16), (xs[b] + BW / 2, top - 2)],
+                        color=AC, marker="aA", sw=1.8)
+        for i in row[1:]:   # 破線の箱へは手前の箱から破線
+            if boxes[i]["dashed"]:
+                f.arrow([(xs[i - 1] + BW, mid), (xs[i] - 2, mid)], color=M, marker="aA", dash=True, sw=1.4)
+        bottom = top + h
+        for i in row:
+            yy = top + h + 10
+            for t in boxes[i]["under"]:
+                yy += f.text(xs[i] + 2, yy, t, size=10.5, width=BW - 4) + 4
+            bottom = max(bottom, yy)
+    H = bottom + 12
+    H += f.legend(0, H, d["legend"], width=W)
+    return f.wrap(W, H + 6, d["desc"], purpose=purpose, detail=detail, fig_id=f"fig-{short}")
+
+
+def fig_dev_stages(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_dev("dev_stages", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_dev_environments(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_dev("dev_environments", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_dev_change_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_dev("dev_change_flow", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
+def fig_doc_versions(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    return _fig_dev("doc_versions", data, doc_id=doc_id, purpose=purpose, detail=detail)
+
+
 def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
     import pj_manage as PM
     plan = data.get("plan") or {}
     m = plan.get("management") if isinstance(plan, dict) else None
     dconf = (m or {}).get("documents") if isinstance(m, dict) else None
     if not isinstance(dconf, dict):
-        return missing("文書のレビューの流れ", "PJ の運営に文書管理（レビューの依頼の場所）が無い")
+        return missing("文書のレビューの流れ", "PJ の運営にレビュー管理（レビューの依頼の場所）が無い")
     folders = PM.folders(dconf)
     steps = PM.doc_flow(plan)
     place = dconf.get("place") if isinstance(dconf.get("place"), dict) else {"name": dconf.get("place")}
@@ -4670,7 +4733,7 @@ def fig_doc_review(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
             nb += 1
     H = back_y + nb * 34 + 20
     H += f.legend(0, H, [("box", "フォルダ（文書がいまある段）"), ("sys", "レビューが済んだ版"), ("line", "文書を移す（番号は下の表の順）"),
-                         ("dashline", "完了の後に変えるとき（版数を上げる）")], width=W)
+                         ("dashline", "完了の後に内容を変えるとき（版数を上げる）")], width=W)
     return f.wrap(W, H, f"文書のレビューの流れ。{pname}の 3 つのフォルダ（{'・'.join(folders.values())}）を、"
                   "作成者とレビューアが番号の順に文書を移して回す。", purpose=purpose, detail=detail, fig_id="fig-doc-review")
 
@@ -4765,6 +4828,10 @@ KINDS: dict[str, tuple[str, Callable[..., str], tuple[str, ...]]] = {
     "risk_flow": ("リスク管理の流れ", fig_risk_flow, ("plan",)),
     "review_flow": ("客先レビューの指摘の流れ", fig_review_flow, ("plan",)),
     "subsystems": ("サブシステムの構成", fig_subsystems, ("architecture",)),
+    "dev_stages": ("開発の工程の流れ", fig_dev_stages, ("plan",)),
+    "dev_environments": ("開発の環境の分け方", fig_dev_environments, ("plan",)),
+    "dev_change_flow": ("変更の流れ", fig_dev_change_flow, ("plan",)),
+    "doc_versions": ("版数の上げ方", fig_doc_versions, ("plan",)),
 }
 # 基本設計の一覧の図（画面遷移図・ER 図・データフロー。tools/design_figs.py。オーナー 2026-12-20）
 from design_figs import KINDS as _DESIGN_KINDS  # noqa: E402
@@ -4772,6 +4839,15 @@ KINDS.update(_DESIGN_KINDS)
 # データモデル（概念）の図（主題領域の関係・主題領域ごと。tools/data_model.py。オーナー 2026-12-20）
 from data_model import KINDS as _DM_KINDS  # noqa: E402
 KINDS.update(_DM_KINDS)
+
+
+def fig_system_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    """システム化業務フロー（誰が・どのシステムを使うか。tools/system_flow.py）。of が無ければ業務の全体。"""
+    import system_flow
+    return system_flow.figure(data, doc_id=doc_id, of=of, purpose=purpose, detail=detail)
+
+
+KINDS["system_flow"] = ("システム化業務フロー", fig_system_flow, ("business-requirements",))
 
 
 
@@ -4814,8 +4890,8 @@ def fig_v_model(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) 
     lx_last, rx_last = X0 + (n - 1) * STEP, W - X0 - BW - (n - 1) * STEP
     bh = 46
     f.box(bx, y, bw, bh, m["bottom"], size=12, fill=BG2, stroke=T)
-    f.arrow([(lx_last + BW / 2, tops[-1] + hs[-1]), (bx + 10, y + bh / 2 - 2)], color=T, marker="aT", sw=1.4)
-    f.arrow([(bx + bw - 10, y + bh / 2 - 2), (rx_last + BW / 2, tops[-1] + hs[-1] + 2)], color=AC, marker="aA", sw=1.4)
+    f.arrow([(lx_last + BW / 2, tops[-1] + hs[-1]), (bx - 2, y + bh / 2)], color=T, marker="aT", sw=1.4)
+    f.arrow([(bx + bw + 2, y + bh / 2), (rx_last + BW / 2, tops[-1] + hs[-1] + 2)], color=AC, marker="aA", sw=1.4)
     H = y + bh + 20
     H += f.legend(0, H, [("box", "工程（文書を作る）"), ("sys", "テストの段（確かめる）"),
                          ("dashline", "左の工程で作った仕様で、右の段を確かめる")], width=W)

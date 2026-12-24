@@ -1181,6 +1181,7 @@ class Book:
         self.chapter = 0
         self.cover_ws = self.wb.active
         self.cover_ws.title = TOC_SHEET
+        self.drawings: dict = {}   # シート名 → system_flow.Drawing（保存した後に部品を足す）
 
     def _new(self, name: str, lead: str, sub: int = 0):
         """sub は 1 つの章を何枚かに分けるときの枝番（1 始まり。1 枚目で章の番号が進む）。"""
@@ -1235,6 +1236,48 @@ class Book:
             ws.merge_cells(start_row=last + 2, end_row=last + 2, start_column=1, end_column=min(len(cols), 8))
             ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
+
+    def system_flow(self, name: str, lead: str, pages: list[dict], cols: list[tuple[str, float]], rows: list[list]) -> None:
+        """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる）、下に図の手順と同じ番号の対の表。"""
+        import math
+
+        from openpyxl.styles import Alignment
+        from openpyxl.utils import get_column_letter
+        from openpyxl.worksheet.pagebreak import Break
+
+        import system_flow as SF
+        ws, lead = self._new(name, lead)
+        for j, (h, w) in enumerate(cols, 1):
+            ws.column_dimensions[get_column_letter(j)].width = w
+        ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))
+        self._lead(ws, lead, len(cols))
+        row_h = 15.0
+        ws.row_dimensions[1].height, ws.row_dimensions[3].height = 24.0, 8.0
+        y = 24.0 + ws.row_dimensions[2].height + 8.0
+        draw = SF.Drawing(ST.color("ink"), ST.color("indigo"), ST.color("indigo_light"), ST.color("rule"), ST.font())
+        r = 4
+        for page in pages:
+            if r > 4:
+                ws.row_breaks.append(Break(id=r - 1))
+            draw.page(page, 2.0, y)
+            n = math.ceil((page["h"] + 16) / row_h)
+            for i in range(r, r + n):
+                ws.row_dimensions[i].height = row_h
+            r += n
+            y += n * row_h
+        self.drawings[ws.title] = draw
+        ws.row_breaks.append(Break(id=r - 1))
+        head = r
+        for j, (h, _) in enumerate(cols, 1):
+            ws.cell(row=head, column=j, value=h)
+        for i, row in enumerate(rows, head + 1):
+            for j, v in enumerate(row, 1):
+                c = ws.cell(row=i, column=j, value=cell_text(v) or None)
+                c.alignment = Alignment(wrap_text=True, vertical="top", horizontal="center" if j == 1 else None)
+        last = head + max(len(rows), 1)
+        ST.excel_table(ws, head, 1, last, len(cols))
+        DL.fit_rows(ws, head + 1, last)
+        DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze=None)
 
     def stacked(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, float, str]], list[list]]], sub: int = 0) -> None:
         """1 枚のシートに、見出しの付いた表を縦に並べる（画面の型と共通部品の章）。列の幅はいちばん列の多い表で決め、
@@ -1377,6 +1420,9 @@ class Book:
         self.wb.properties.title = self.title
         path.parent.mkdir(parents=True, exist_ok=True)
         self.wb.save(path)
+        if self.drawings:
+            import system_flow
+            system_flow.add_drawings(path, self.drawings)
         render_forms.fix_zip(path, render_forms.stamp(today))
 
     def _cover(self, extra: list[str]) -> None:
@@ -2007,6 +2053,35 @@ def screen_io_pairs(m: Model, sc: dict) -> list[tuple[str, object]]:
     return pairs
 
 
+def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
+    """業務の単位のシステム化業務フロー（手順の粒度）。業務フローの手順が無い業務・業務横断（共通）はシートを作らない。"""
+    bp = s(g.get("bp"))
+    if not bp or bp == COMMON:
+        return
+    import diagrams
+    import system_flow as SF
+    data = {"business-requirements": m.y.get("req:business-requirements"), "stakeholders": m.y.get("req:stakeholders"),
+            "functional-requirements": m.y.get("req:functional-requirements"), "data-model": m.y.get("req:data-model"),
+            "functions": m.y.get("functions"), "screens": m.y.get("screens"), "crud": m.y.get("crud")}
+    found = sorted((m.root / "docs/01-requirements").rglob("architecture.yaml")) if m.root else []
+    data["architecture"] = m._yaml(found[0]) if found else None   # 担当が AR（新しいシステム・外部の部品）の手順の列を決める
+    diagrams.set_people(data)
+    fns = set(g["functions"]) if bp != g["id"] else None   # ○○マスタに分けた業務は、その機能を使う手順だけ
+    mm = SF.detail_model(data, SF.Refs(data, "design", m.entities), bp, fns)
+    if not mm:
+        return
+    keys = SF.cols_for(mm)
+    width = {"no": 6, "who": 18, "step": 40, "screen": 24, "func": 28, "data": 20, "ext": 16}
+    table = SF.table_rows(data, mm)
+    note = SF.missing_note(table)
+    bk.system_flow("システム化業務フロー",
+                   f"業務「{g['name']}」の流れを、誰がどの画面・機能・データを使うかで示す。作業の流れは実線、情報の流れは点線である。"
+                   "下の表は図の手順と同じ番号で、画面・帳票・機能・データを省かずに並べた。" + (f"{note}。" if note else "")
+                   + "".join(f"{x}。" for x in mm["notes"]),
+                   SF.layout(mm, max_h=600.0), [(t, width[k]) for k, t in keys],
+                   [[r[k] for k, _ in keys] for r in table])
+
+
 def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_name) -> None:
     """業務ごとの基本設計書（1 業務 1 ファイル）。この業務の機能・画面・帳票・バッチ・外部 IF・データを「何をするか」まで書く。
     入力のチェック・決定表・項目の型と桁・エラーの文言などの詳しい中身は、各行の詳細設計書（リンク）に任せる。該当の無いシートは作らない。"""
@@ -2053,6 +2128,7 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
     bk.table("業務の概要", f"業務「{g['name']}」で作る機能・画面・帳票・バッチ・外部 IF と、使うデータを示す。関わる要件の列で要件との対応を確かめ、"
              "詳しい設計は詳細設計書の列から開く。", [("種類", 9, "short"), ("名前", 30, "text"), ("何をするか", 46, "text"),
                                                 ("関わる要件", 30, "text"), ("詳細設計書", 30, "link")], rows, base=rel)
+    system_flow_sheet(bk, m, g)
     # 2. 機能: 機能ごとの節
     blocks = []
     for k, rid in enumerate(g["functions"], 1):

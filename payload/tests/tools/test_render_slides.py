@@ -356,7 +356,7 @@ def test_大日程は_WBS_の一番上の階層から作り_TBD_の端とフェ�
     assert m["from_wbs"] and [p["id"] for p in m["phases"]] == ["WBS 1", "WBS 2", "WBS 3"]
     p1, p2, p3 = m["phases"]
     assert (p1["s"], p1["e"], p1["s_tbd"], p1["e_tbd"]) == (rs._ym("2027-01"), rs._ym("2027-02"), False, True)
-    assert p2["s"] is None and p2["e"] is None and p2["gate"] == "req/v1 要件の承認"
+    assert p2["s"] is None and p2["e"] is None and p2["gate"] == "要件の承認（v1）"
     assert p3["s_tbd"] and p3["e"] == rs._ym("2028-03")
     assert m["to"] - m["from"] + 1 == 15
     assert any("WBS の一番上" in x for x in rs.schedule_notes(m))

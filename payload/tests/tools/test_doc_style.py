@@ -169,7 +169,7 @@ def test_PJ_計画書の_Word_は横向きの節に大日程の表_Excel_は大�
     head = [c.text for c in t.rows[0].cells]
     assert head[:3] == ["フェーズ", "期間", "フェーズゲート"] and head[3] == "2027\n3月" and len(head) == 3 + 8
     row = [c.text for c in t.rows[1].cells]
-    assert row[0] == "要件定義" and row[2] == "req/v1" and row[5] == "▶" and row[3] == ""
+    assert row[0] == "要件定義" and row[2] == "要件定義 v1" and row[5] == "▶" and row[3] == ""
     assert t.rows[1].cells[3]._tc.tcPr.find(f"{W}shd").get(f"{W}fill") == hexof("indigo_light")
     assert t.rows[1].cells[5]._tc.tcPr.find(f"{W}shd").get(f"{W}fill") == hexof("indigo")       # 矢羽根の先
     assert t.rows[2].cells[3 + 4].text == "未決"

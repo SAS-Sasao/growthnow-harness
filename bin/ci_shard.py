@@ -19,7 +19,7 @@ DEFAULT = 3
 SECONDS = {   # 目安（10 秒以上のファイル。2026-12-23 の CI の --durations の合計）
     "test_spec_check.py": 202, "test_render.py": 141, "test_design_books.py": 138, "test_roundtrip.py": 105,
     "test_cloud_figure.py": 90, "test_func_design.py": 86, "test_render_forms.py": 60, "test_subsystems.py": 40,
-    "test_data_std.py": 39, "test_doc_import.py": 38, "test_estimate.py": 36, "test_migrate.py": 29,
+    "test_blank_templates.py": 80, "test_data_std.py": 39, "test_doc_import.py": 38, "test_estimate.py": 36, "test_migrate.py": 29,
     "test_wbs_sheet.py": 28, "test_render_slides.py": 27, "test_relayout.py": 26, "test_design_trace.py": 24,
     "test_docstruct.py": 21, "test_render_human.py": 13, "test_infra_docs.py": 11,
 }

@@ -209,7 +209,7 @@ def test_決定の経緯の欠けに札を付け_置き換えられた決定は�
     _m, body = page()
     t = text(chapter(body, "決まったこと"))
     assert "DC-003" in t and "DC-001" in t
-    assert "DC-002" not in t   # DC-003 が置き換えた
+    assert "与信を超えた受注は保留にする" not in t   # DC-003 が置き換えた決定は行に出さない（DC-003 の「置き換えた決定」の列には出る。設計 3.1）
     assert t.index("DC-003") < t.index("DC-001")   # 新しい順
     files = dict(FILES)
     files["docs/00-project/decisions.yaml"] = "items: [{id: DC-009, decision: 根拠の無い決定, decided_on: 2027-05-01, decided_by: PM}]\n"

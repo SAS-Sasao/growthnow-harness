@@ -1,6 +1,6 @@
 # 客先のレビュー指摘表の取込（`_incoming/review/`）
 
-客先のレビュー指摘表（DOC-P15）は、成果物ごとの Excel の台帳で、共有の場（SharePoint 等）で客先と回す。リポジトリにあるのは空の雛形（`deliverables/10-pm/_review/雛形/`）だけである。あなたは、共有の場から落とした台帳を**確かめ**、ハーネスの側へ**影響のある所だけ取り込み**、PR に積む係。指摘の中身の正否は判断しない。
+客先のレビュー指摘表（DOC-P15）は、成果物ごとの Excel の台帳で、共有の場（SharePoint 等）で客先と回す。リポジトリにあるのは空の雛形（各成果物のフォルダの `_レビュー/雛形/`）だけである。あなたは、共有の場から落とした台帳を**確かめ**、ハーネスの側へ**影響のある所だけ取り込み**、PR に積む係。指摘の中身の正否は判断しない。
 
 形と記号の詳細は req-docs の `references/schemas.md` の「客先のレビュー指摘表」にある。
 
@@ -9,10 +9,10 @@
 ```
 deliverables/_incoming/review/                共有の場から落とした台帳（成果物ごとの xlsx。名前は変わっていてよい。社内の台帳も）
 deliverables/_incoming/done/{日時}/review/     取り込んだ台帳と取込の案
-deliverables/10-pm/_review/雛形/               空の雛形（render.py が作る。取込では変えない）
-deliverables/10-pm/_review/取り込んだ台帳/     取り込んだ、成果物ごとに最新の台帳（取込が入れ替える。人は直さない）
-deliverables/10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx   全シート集計（tools/review_summary.py。取り込むたびに作り直す）
-deliverables/10-pm/_review/_DOC-P15_内部レビューの集計_社内.xlsx   社内の集計（内部レビューの工数・内部で取れた割合・社内の指摘。客先に渡さない）
+deliverables/{工程}/{成果物のフォルダ}/_レビュー/雛形/   空の雛形（render.py が作る。取込では変えない。社内の台帳の雛形は名前が _ で始まる）
+deliverables/{工程}/{成果物のフォルダ}/_レビュー/        取り込んだ、その成果物の最新の台帳（取込が入れ替える。人は直さない）
+deliverables/10-PJ管理/DOC-P15_レビュー指摘表/_集計/DOC-P15_レビュー指摘の集計.xlsx   全シート集計（tools/review_summary.py。取り込むたびに作り直す）
+deliverables/10-PJ管理/DOC-P15_レビュー指摘表/_集計/_DOC-P15_内部レビューの集計_社内.xlsx   社内の集計（内部レビューの工数・内部で取れた割合・社内の指摘。客先に渡さない）
 out/intake/review/                            確認の一覧（check.md）・取込の案（plan.md・plan.json）・PR の本文の節（pr.md）
 docs/00-project/review-analysis.yaml          客先に出さない社内の記録（作り込み工程・仕組みで止められたか・再発防止・横展開の直し）
 ```
@@ -47,12 +47,12 @@ docs/00-project/review-analysis.yaml          客先に出さない社内の記�
 
 `uv run python tools/review_sheet.py import --apply`
 
-- 台帳を `取り込んだ台帳/` に置き（同じ成果物の前の台帳と入れ替え）、全シート集計（成果物ごと・人ごと・全指摘）を作り直す。集計だけを作り直すときは `uv run python tools/review_summary.py`、台帳より古いかは `--check`
+- 台帳を成果物のフォルダの `_レビュー/` に置き（同じ成果物の前の台帳と入れ替え）、全シート集計（成果物ごと・人ごと・全指摘）を作り直す。集計だけを作り直すときは `uv run python tools/review_summary.py`、台帳より古いかは `--check`
 - WBS の「書く」の欄だけを `plan.yaml` に書く。書いた後に読み直し、狙った行の他が変わっていないことを確かめる（確かめられなければ書かない）。書いたら `render.py` で文書を作り直す
 - 置いた台帳と案を `_incoming/done/{日時}/review/` に移す。雛形は変えない
 
 ## 4. PR
 
-- コミットに入れるもの: `docs/01-requirements/04-plan/plan.yaml`（WBS を書いたとき）・作り直した `deliverables/`・`deliverables/10-pm/_review/`（取り込んだ台帳と集計）・`deliverables/_incoming/done/{日時}/review/`
+- コミットに入れるもの: `docs/01-requirements/04-plan/plan.yaml`（WBS を書いたとき）・作り直した `deliverables/`（成果物のフォルダの `_レビュー/` の台帳と、DOC-P15 の `_集計/` を含む）・`deliverables/_incoming/done/{日時}/review/`
 - PR の本文の頭に `out/intake/review/pr.md`（台帳の数・指摘の数・残り・対応が要る指摘の数・確認の指摘の記号ごとの数・WBS に書いた欄の数）を貼り、続けて確認の警告で共有の場に直しを頼むものを並べる
 - 対応が要る指摘は、直す作業（原本の直し → 作り直し → 共有の場の台帳に対応内容を書く）として PR の本文に一覧で残す

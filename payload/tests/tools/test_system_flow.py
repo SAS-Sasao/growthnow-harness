@@ -320,7 +320,7 @@ def test_基本設計書のExcelに図形と対の表のシートがある(tmp_p
           - {id: FN-006, name: 出荷の指示の連携, business: 出荷指示}
     """})
     render.render(root, root / "deliverables", today="2026-01-01", office_fit="off")
-    book = next(p for p in (root / "deliverables/30-design/基本設計書").glob("*受注*.xlsx"))
+    book = next(p for p in (root / "deliverables").glob("30-設計/*基本設計書/*受注*.xlsx"))
     wb = load_workbook(book)
     name = next(n for n in wb.sheetnames if "システム化業務フロー" in n)
     ws = wb[name]
@@ -700,7 +700,7 @@ def test_外の相手の呼び名は業務全体図と全部同じ():
 
 
 def test_HTML_の注の文書の番号はその頁へのリンクにする(monkeypatch):
-    monkeypatch.setattr(render, "DOC_HTML", {"DOC-R01": "20-requirements/DOC-R01_業務要件定義書.html"})
-    monkeypatch.setattr(render.LINKS, "page", "20-requirements/DOC-R02_システム要件定義書.html")
+    monkeypatch.setattr(render, "DOC_HTML", {"DOC-R01": "20-要件定義/DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.html"})
+    monkeypatch.setattr(render.LINKS, "page", "20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書.html")
     html_, _ = render.figures_html({"figures": [{"kind": "system_flow"}]}, data(), "DOC-R02")
-    assert '（<a href="DOC-R01_業務要件定義書.html">DOC-R01</a>）' in html_, html_
+    assert '（<a href="../DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.html">DOC-R01</a>）' in html_, html_

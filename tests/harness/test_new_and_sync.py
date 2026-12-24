@@ -303,6 +303,18 @@ def test_作り直せなければ同期は進めて手の手順を出す(harness
     assert "に同期" in git(p, "log", "-1", "--format=%B")
 
 
+def test_置き場所を移したら件数と人がすることを_PR_の本文に出す(harness, tmp_path, capsys, monkeypatch):
+    render = FAKE_RENDER + ("pathlib.Path('deliverables/_移動の記録.yaml').write_text("
+                            "'items:\\n- {status: 済, moves: [{from: a, to: b}]}\\n', encoding='utf-8')\n")
+    p = with_deliverables(harness, tmp_path, monkeypatch, render)
+    monkeypatch.setattr(sync_projects, "REFS", [sys.executable, "-c", "print('前のパスを指している所: 0 件')"])
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    out = capsys.readouterr().out
+    assert "1 件を移した" in out and "前のパスを指している所: 0 件" in out and "人がすること" in out
+    assert git(p, "status", "--porcelain") == ""
+
+
 def test_道具が変わらなければ作り直さない(harness, tmp_path, monkeypatch):
     p = with_deliverables(harness, tmp_path, monkeypatch, "raise SystemExit('回してはいけない')\n")
     write(harness, "payload/.claude/agents/a.md", "agent a v2\n")

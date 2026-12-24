@@ -385,6 +385,49 @@ def test_HTML_の細すぎる列_固定されない見出し_薄い文字を見�
     assert fatal == []
 
 
+# 表の列の幅は、業務が多く名前が長い案件で初めて崩れる（見本の短い名前では通る）。その形の案件を汎用版の CI で毎回撮る
+LONG_BUSINESS = ["受注", "出荷指示・出荷実績", "物流センター在庫", "預託在庫・消費報告", "締め・請求", "回収", "マスタ管理",
+                 "返品・交換の受け付け", "販売実績の集計と分析"]
+
+
+def many_business_project(tmp: pathlib.Path) -> pathlib.Path:
+    """業務 9 本（1 本 4 手順）の案件。担当・機能・画面・データは対の表のどの列にも値が入るように持つ。"""
+    from test_render import make as make_project
+    from test_system_flow import BR_PATH, DATA_MODEL, FUNCTIONAL, STAKEHOLDERS, SYS_PATH
+    procs = []
+    for i, name in enumerate(LONG_BUSINESS, 1):
+        bp = f"BP-{i:02d}"
+        procs.append(f"""  - id: {bp}
+    name: {name}
+    trigger: 注文が届く
+    outcomes: [{{id: OC-{i}, label: {name}が終わる}}]
+    flow:
+      - {{id: {bp}-S01, kind: start, actor: SH-01, step: 医療機関の担当者が{name}の依頼を画面から送る, means: screen, fn: [FN-001]}}
+      - {{id: {bp}-S02, actor: SH-02, step: 依頼の内容を確かめて{name}を登録する, means: screen, fn: [FN-002]}}
+      - {{id: {bp}-S03, actor: system, step: {name}の結果を倉庫の管理システムへ送る, means: auto, fn: [FN-006]}}
+      - {{id: {bp}-S04, actor: SH-03, step: 月末にまとめて承認する, means: screen, fn: [FN-004], next: OC-{i}}}
+""")
+    business = "overview: {system: 販売管理システム}\nprocesses:\n" + "".join(procs)
+    return make_project(tmp, {f"{BR_PATH}/business-requirements.yaml": business, f"{BR_PATH}/stakeholders.yaml": STAKEHOLDERS,
+                              f"{SYS_PATH}/functional-requirements.yaml": FUNCTIONAL, f"{SYS_PATH}/data-model.yaml": DATA_MODEL})
+
+
+@pytest.mark.needs_chromium
+@pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
+def test_業務が多く名前が長い案件の_render_の表は列が潰れない(tmp_path):
+    root = many_business_project(tmp_path)
+    render.render(root, root / "deliverables", today="2026-12-19")
+    # 撮る物に、潰れる形の表が入っていること（入っていなければ、下の 0 件は何も確かめていない）
+    r02 = next((root / "deliverables").rglob("DOC-R02_*.html")).read_text(encoding="utf-8")
+    pair = r02[r02.index("図の対の表（業務 × 担当）"):]
+    pair = pair[:pair.index("</table>")]
+    assert all(f"<td>{n}</td>" in pair for n in LONG_BUSINESS)
+    assert 'class="flow-table bo-table"' in "".join(p.read_text(encoding="utf-8") for p in (root / "deliverables").rglob("DOC-R0*.html"))
+    rep = V.run(root, None, tmp_path / "shots", pdf=False)
+    fatal = [(f["file"], i["code"], i["msg"]) for f in rep["files"] for i in f["issues"] if i["level"] == "fatal"]
+    assert fatal == []
+
+
 @pytest.mark.needs_chromium
 @pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
 def test_HTML_の見出しやカードの項目名に_YAML_の項目名が出ると_T6_自分の行の_ID_は_T5_にしない(tmp_path):

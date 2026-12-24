@@ -1792,7 +1792,7 @@ def flow_table_html(data: dict, bp_id: str, *, caption: str | None = None, more:
             li += f'<br><span class="ft-more">他 {len(vals) - len(shown)} 件（元の行を見る）</span>'
         return li
 
-    head = "".join(f"<th>{esc(lab)}</th>" for _, lab in FLOW_COLS)
+    head = "".join(f'<th class="ft-seq">{esc(lab)}</th>' if k == "no" else f"<th>{esc(lab)}</th>" for k, lab in FLOW_COLS)
     body = []
     for r in rows:
         tds = [f'<td class="ft-no">{r["no"]}</td>', f'<td>{esc(r["phase"])}</td>', f'<td>{_linkify_html(r["who"])}</td>',
@@ -1814,7 +1814,7 @@ def flow_table_html(data: dict, bp_id: str, *, caption: str | None = None, more:
                      "「何で（手段）」は原本に無い")
     cap = esc(caption or f"{bp_id} の手順の表（番号は上の図の箱の番号と同じ）")
     cols = "".join(f'<col style="width:{w}%">' for w in (3, 6, 10, 12, 9, 11, 10, 10, 11, 12, 6))
-    return (f'<div class="ft-wrap"><table class="flow-table"><caption>{cap}</caption><colgroup>{cols}</colgroup>'
+    return (f'<div class="ft-wrap ft-detail"><table class="flow-table"><caption>{cap}</caption><colgroup>{cols}</colgroup>'
             f'<thead><tr>{head}</tr></thead><tbody>{"".join(body)}</tbody></table>'
             + "".join(f'<p class="fig-note">{_linkify_html(n)}</p>' for n in notes) + "</div>\n")
 

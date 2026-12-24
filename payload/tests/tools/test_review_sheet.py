@@ -729,6 +729,23 @@ def test_作業が空きの工数は対応に数えず_取込を止める(tmp_pa
     assert p["blocked"] == [f.name] and ("error", "RV3", "作業") in {(x["level"], x["code"], x["col"]) for x in p["findings"]}
 
 
+def test_所属の分からない人の工数は_取込を止めて行を示す(tmp_path):
+    """所属ごとの表は発注元と開発側の行だけ。所属の無い工数があると、行の和と計が合わない。"""
+    import datetime as dt
+    root = _case(tmp_path)
+    inc = root / RS.INCOMING
+    inc.mkdir(parents=True)
+    f = inc / "DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx"
+    _ledger(f, {"id": "DOC-R01", "name": "業務要件定義書"}, [_r(1)], log=[
+        {"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": 2},
+        {"round": 1, "rtype": "客先", "person": "外の人", "work": "確認", "hours": 0.5},        # 関係者に無い
+        {"round": 1, "rtype": "客先", "person": "もう一人", "work": "確認"}])                   # 工数が無ければ止めない
+    p = RS.plan_import(root, [f], today=dt.date(2027, 4, 20))
+    errors = [x for x in p["findings"] if x["level"] == "error"]
+    assert p["blocked"] == [f.name]
+    assert [(x["code"], x["col"], x["row"]) for x in errors] == [("RV3", "所属", RS.LOG_FIRST + 1)] and "外の人" in errors[0]["msg"]
+
+
 def test_回ごとと人ごとの合計が合わなければ_RV3_のエラー(tmp_path):
     rounds = {("DOC-R01", 1): {"review_h": 4.0, "fix_h": 0.0, "check_h": 0.0}}
     off = {"情シス": {"review_h": 4.75, "fix_h": 0.0, "check_h": 0.0}}

@@ -39,7 +39,7 @@
 内部レビュー（受託側の中）の指摘は客先と回す台帳に置かない（2026-12-24 の決め）。同じ形の社内の台帳（_DOC-P15_レビュー指摘表_社内_…）
 に分け、取込はファイル名で台帳の区分を見て、レビューの種類が違う行や回の分からない指摘があれば取り込まない（RV16）。
 客先と共有する集計・完了の判定は客先の台帳だけを数え、内部で取れた割合などの品質の指標は両方を数えて社内の集計に出す。
-工数は台帳に書き、共有の集計にも出す（review_summary.py）。回ごとと人ごとの合計が合わない・工数のある行の欄が空きは RV3 で取込を止める。
+工数は台帳に書き、共有の集計にも出す（review_summary.py）。回ごとと人ごとの合計が合わない・工数のある行の欄が空き・所属が分からないは RV3 で取込を止める。
 社内だけの欄（作り込み工程・仕組みで止められたか・再発防止の行き先・横展開の直しの済）は
 docs/00-project/review-analysis.yaml に持つ（tools/review_metrics.py。完了の判定と品質の指標もそこ）。
 """
@@ -1566,7 +1566,10 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
             if v and v not in vals:
                 add("warn", "RV10", f"{where}一覧に無い値: {v}（選べる値: {'・'.join(vals)}）", n, lb[k])
         p = _s(x.get("person"))
-        if p and p not in names:
+        if p and timed and x.get("role") not in (CUSTOMER, VENDOR):   # 所属ごとの工数の表は 2 つの所属の行だけ
+            add("error", "RV3", f"{where}{p} の所属（{CUSTOMER}・{VENDOR}）が分からないので、所属ごとの工数の合計が合わない"
+                                f"（「{PEOPLE_SHEET}」のシートに所属を入れるか、氏名を直す）", n, "所属")
+        elif p and p not in names:
             add("warn", "RV7", where + _person_msg(p), n, lb["person"])
         elif p and not x.get("role"):
             add("warn", "RV7", f"{where}{p} の側（発注元・開発側）が「{PEOPLE_SHEET}」のシートに無い", n, lb["person"])

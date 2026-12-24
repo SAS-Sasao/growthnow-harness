@@ -5254,13 +5254,18 @@ def r_money(deck, root, sec):
     tax = EST.tax_rate(e)
     title = _msg(sec, (f"見積: 開発の金額は {fmt_cell(tot, 'money')} 円（税抜）" + (f"。金額が未定の作業 {tbd} 件は含まない" if tbd else ""))
                  if price else f"見積: 開発の金額はまだ決まっていない（工程 {len(rows)} つ）")
-    s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
     data, emph, strong = money_rows(rows, tax)
     tot_w = sum(MONEY_W)
     need = HEAD_H + sum(row_height(r, [int((W - 2 * MARGIN) * k / tot_w) for k in MONEY_W], SIZES["table"]) for r in data) * ROW_SCALE
-    # 「仮」の札は表の上の隙間に置く（冒頭の文と重ねない）。隙間を取ると表が下の帯に届くときは、札を題の下の帯に置いて表を上げる
-    gap = Inches(0.3) if BODY_TOP + Inches(0.3) + need <= TABLE_ROOM else 0
-    table(s, MARGIN, BODY_TOP + gap, W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, emph=emph, strong_rows=strong)
+    if BODY_TOP + need <= TABLE_ROOM:
+        s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
+        # 「仮」の札は表の上の隙間に置く（冒頭の文と重ねない）。隙間を取ると表が下の帯に届くときは、札を題の下の帯に置いて表を上げる
+        gap = Inches(0.3) if BODY_TOP + Inches(0.3) + need <= TABLE_ROOM else 0
+        table(s, MARGIN, BODY_TOP + gap, W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, emph=emph, strong_rows=strong)
+    else:   # 工程が多くて 1 枚に入らない: ほかの長い表と同じく字を下げるか行で枚を分ける（見出しを繰り返し、合計の行は最後の枚）
+        gap = 0
+        s = paged_table(deck, title, MONEY_COLS, data, MONEY_W, MONEY_A, covers_of=lambda _c: sec.get("covers") or [], detail=sec.get("detail"), note=sec.get("note"),
+                        source=sec.get("source_label"), strong_last=True)[0]
     if meth.get("status"):
         draft_tag(s, (BODY_TOP + Inches(0.02)) if gap else TITLE_TOP + TITLE_H + Inches(0.14))
     if price and rows:

@@ -63,7 +63,7 @@ description: 汎用版（このリポジトリ）の Skill・担当の定義・�
 - コミット: `{type}: {概要} by <操作した人>` + 空行 + `Co-Authored-By:` の行（指示に従う）。区切りごとにコミットする（回線が切れても手元に残る）。止める: なし
 - add は明示のパスだけ（`__pycache__`・`.pytest_cache`・`out/`・`.venv`・画像を入れない）。止める: なし
 - push の前の検査だけを回すときは `bash .claude/skills/harness-dev/scripts/check-before-push.sh`（push しない。テストの後に続けて回してよい）。止める: check-before-push.sh
-- push は `bash .claude/skills/harness-dev/scripts/safe-push.sh <git push の引数>` で打つ。中で check-before-push.sh を回し、衝突の印・手元のパス・メール・公開しない語・build_docs --check・blank_templates --check・methods --check のどれかが落ちたら push しない。push はテストとは別の呼び出しで打つ。止める: safe-push.sh・tests/harness/test_conflict_markers.py::test_no_conflict_marker_is_left
+- push は `bash .claude/skills/harness-dev/scripts/safe-push.sh <git push の引数>` で打つ。中で check-before-push.sh を回し、衝突の印・手元のパス・メール・公開しない語・build_docs --check・blank_templates --check・methods --check のどれかが落ちたら push しない。案件のリポジトリ（`.harness/lock.yaml` がある）では build_docs の検査を飛ばしたと出す。汎用版でも案件でもない場所では push しない。push はテストとは別の呼び出しで打つ。止める: safe-push.sh・tests/harness/test_conflict_markers.py::test_no_conflict_marker_is_left
 - 公開リポジトリなので、個人名・メール・実在の顧客名・社内の事情・手元のパスを、コード・文書・コミット・PR 本文に書かない。止める: check-before-push.sh（パスとメールの形と、`HARNESS_PRIVATE_WORDS_FILE` に書いた語だけ。社内の事情は見ない）
 - push が回線で失敗したら待つ。force push・`git reset --hard`・作業場所の作り直しはしない。止める: なし（auto モードの規則が force push を止める環境はある）
 - 動いている台本（見張り等）を直すときは、別のファイルに書いてから `mv` で置き換える（同じファイルを書き換えると、走っている側が途中から読んで壊れる）。止める: なし

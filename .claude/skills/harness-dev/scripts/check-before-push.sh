@@ -1,16 +1,18 @@
 #!/usr/bin/env bash
 # push の前の軽い検査。1 つでも落ちたら終了 1。push はしない（push は safe-push.sh が、この検査の後に打つ）。
-# 汎用版の作業の場所（worktree の根）で回す。テストの後に続けて回してよい（書き換えも送り出しもしない）。
+# 汎用版の作業の場所（worktree）か、案件のリポジトリの clone で回す。テストの後に続けて回してよい（書き換えも送り出しもしない）。
 # 使い方: bash .claude/skills/harness-dev/scripts/check-before-push.sh
 #
 # 見るもの（基準は origin/main。HARNESS_BASE で変えられる）:
 #   1. 足した行に衝突の印（<<<<<<< ======= >>>>>>>）が無い
 #   2. 足した行に公開してはいけない文字が無い: 手元のパス（ホームや一時の置き場の絶対パス）・メールアドレス、
 #      と HARNESS_PRIVATE_WORDS_FILE（1 行 1 語。リポジトリの外に置く）に書いた語（個人名・社内の呼び名など）
-#   3. bin/build_docs.py があれば --check が通る（docs の md と HTML の食い違いが無い）
+#   3. bin/build_docs.py があれば --check が通る（docs の md と HTML の食い違いが無い）。無くて .harness/lock.yaml がある
+#      案件のリポジトリは飛ばしたと出す。どちらも無い場所（cd し忘れて別のリポジトリにいる）は落とす
 #   4. 雛形の元（payload/templates・payload/docs）を変えたときは blank_templates.py --check が通る
 #   5. payload/tools/methods.py があれば --check が通る（方法の台帳）
 set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"   # 下のフォルダから回しても、有無で飛ばす検査が黙って抜けないようにする
 base=${HARNESS_BASE:-origin/main}
 git fetch -q origin || echo "check-before-push: fetch できなかった。手元の $base で比べる" >&2
 ng=0
@@ -36,6 +38,10 @@ if [ -f bin/build_docs.py ]; then
   if ! uv run python bin/build_docs.py --check >"$log" 2>&1; then
     echo "check-before-push: build_docs が古い。uv run python bin/build_docs.py で作り直す" >&2; tail -3 "$log" >&2; ng=1
   fi
+elif [ -f .harness/lock.yaml ]; then
+  echo "check-before-push: 案件のリポジトリ（bin/build_docs.py が無い）なので build_docs の検査は飛ばした" >&2
+else
+  echo "check-before-push: 汎用版でも案件でもない場所（bin/build_docs.py も .harness/lock.yaml も無い）。作業の場所に cd して回し直す" >&2; ng=1
 fi
 if [ -f payload/tools/blank_templates.py ] && git diff --name-only "$base"...HEAD | grep -qE '^payload/(templates|docs)/|blank_templates'; then
   if ! timeout 580 uv --project payload run python payload/tools/blank_templates.py --check >"$log" 2>&1; then

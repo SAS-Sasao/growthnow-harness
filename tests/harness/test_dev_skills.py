@@ -110,10 +110,11 @@ def write(root: pathlib.Path, rel: str, text: str) -> None:
 
 @pytest.fixture
 def repo(tmp_path):
-    """origin（bare）と、main を持つ clone。汎用版の形（payload/tools・payload/tests・tests）だけ。"""
+    """origin（bare）と、main を持つ clone。汎用版の形（bin・payload/tools・payload/tests・tests）だけ。"""
     origin, work = tmp_path / "origin.git", tmp_path / "work"
     sh("git", "init", "-q", "--bare", "-b", "main", str(origin), cwd=tmp_path, check=True)
     sh("git", "clone", "-q", str(origin), str(work), cwd=tmp_path, check=True)
+    write(work, "bin/build_docs.py", "")   # 生成物の検査が通る汎用版の形
     write(work, "payload/tools/alpha.py", "X = 1\n")
     write(work, "payload/tools/beta.py", "Y = 1\n")
     write(work, "payload/tests/tools/test_alpha.py", "import alpha\n")
@@ -212,6 +213,30 @@ def test_safe_push_は検査が通れば_push_し_引数が無ければ_push_し
     r = push(repo, "-q", "origin", "HEAD:refs/heads/feat/x")
     assert r.returncode == 0, r.stderr
     assert "feat/x" in sh("git", "ls-remote", "origin", cwd=repo).stdout
+
+
+def test_safe_push_は案件のリポジトリでは生成物の検査を飛ばしたと出して_push_する(repo):
+    (repo / "bin/build_docs.py").unlink()
+    commit(repo, ".harness/lock.yaml", "harness_version: 0.0.0\n")
+    r = push(repo, "-q", "origin", "HEAD")
+    assert r.returncode == 0 and "build_docs の検査は飛ばした" in r.stderr, r.stderr
+    assert "feat/x" in sh("git", "ls-remote", "origin", cwd=repo).stdout
+
+
+def test_safe_push_は汎用版でも案件でもない場所では_push_しない(repo):
+    """作業の場所に cd し忘れて、別のリポジトリから送るのを止める。"""
+    (repo / "bin/build_docs.py").unlink()
+    commit(repo, "docs/a.md", "ふつうの文\n")
+    r = push(repo, "-q", "origin", "HEAD")
+    assert r.returncode == 1 and "汎用版でも案件でもない" in r.stderr, r.stderr
+    assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
+
+
+def test_safe_push_は下のフォルダから回しても生成物の検査を飛ばさない(repo):
+    commit(repo, "bin/build_docs.py", "import sys\nsys.exit(1)\n")
+    commit(repo, "docs/a.md", "ふつうの文\n")
+    r = sh("bash", str(SCRIPTS / "safe-push.sh"), "-q", "origin", "HEAD", cwd=repo / "docs")
+    assert r.returncode == 1 and "build_docs が古い" in r.stderr, r.stderr
 
 
 def test_check_before_push_は_push_を打たない():

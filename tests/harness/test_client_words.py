@@ -44,7 +44,8 @@ ALLOWED_LITERALS = {("diagrams.py", "AI"),   # 図で折らない英字の語の
 REQUEST_WORDS = re.compile(r"プル・?リクエスト|(?<![A-Za-z0-9_])PR(?![A-Za-z0-9_])")
 REQUEST_MAPPING = "変更の確認依頼（GitHub のプルリクエスト）"   # PJ 計画書の開発環境の節に 1 回だけ書く対応
 # 文字列が開発する側だけに届く道具（端末・実行の記録・案件リードの受け箱・PR の本文の材料）
-REQUEST_INTERNAL_TOOLS = {"intake.py", "lead_authority.py", "lead_merge.py", "lead_run.py"}
+REQUEST_INTERNAL_TOOLS = {"intake.py", "lead_authority.py", "lead_merge.py", "lead_run.py",
+                          "loop_check.py"}   # 二重の輪の検査（案件の CI の PR の段と端末の表示。客先の文書に出ない）
 
 
 def found(text: str, request_words: bool = True) -> list[str]:

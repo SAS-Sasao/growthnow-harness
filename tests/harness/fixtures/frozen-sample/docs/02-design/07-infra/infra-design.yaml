@@ -1,0 +1,13 @@
+meta: {title: インフラ設計, renders_to: [{doc: DOC-I02, part: "1"}]}
+environments:
+  - {id: ENV-01, name: 手元, purpose: 開発, region: —, url: "http://localhost:8000", deploy_mode: local, status: 決定}
+network: [{id: NW-01, env: ENV-01, name: 手元の網, cidr: 172.20.0.0/24}]
+traffic: [{id: TR-01, env: ENV-01, from: ブラウザ, to: API, port: "8000"}]
+services: [{id: SV-01, env: ENV-01, name: API, service: コンテナ, size: "1 vCPU・1 GB", units: "1"}]
+iam: [{id: IM-01, env: ENV-01, name: 開発者, allows: 手元のコンテナを起動する}]
+secrets: [{id: SK-01, name: DB の接続のパスワード, place: 手元の .env}]
+encryption: [{id: EC-01, of: 通信, method: 手元の中だけ}]
+monitoring: [{id: MN-01, env: ENV-01, item: 死活, threshold: 応答が無い, notify: 開発者}]
+backup: [{id: BK-01, env: ENV-01, of: DB, frequency: 取らない（手元の試しのデータ）, keep: —}]
+deploy_flow: [{id: DF-01, step: 手元で起動, action: compose を起動する}]
+costs: [{id: CS-01, env: ENV-01, item: 費用なし}]

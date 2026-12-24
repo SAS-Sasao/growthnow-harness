@@ -1,0 +1,40 @@
+meta: {title: 見本, renders_to: [{doc: DOC-D02, part: "1"}]}
+items:
+  - id: FN-001
+    name: 受注登録
+    summary: 営業事務が注文を受注として登録する
+    input: [{name: 受注日, type: 日付, required: true, from: 受注登録の画面}]
+    process: [受注日を確かめる, 受注を作る]
+    output: [{name: 受注番号, type: 文字列, to: 受注登録の画面}]
+    screens: [SC-01]
+    apis: [API-002]
+    module: MD-01
+    rules: [RL-01]
+    errors:
+      - {code: DATE_INVALID, when: 受注日が今日より後, message: 受注日を確かめてください, action: 入れ直す}
+    backend:
+      steps:
+        - {kind: 検査, what: 受注日が今日までか確かめる, detail: 今日より後は DATE_INVALID, on_error: DATE_INVALID を返す}
+        - {kind: 業務ルール, what: 受注日は今日までにする, rule: RL-01}
+        - {kind: 更新, what: 受注を作る, entity: 受注, op: C}
+        - {kind: 返す, what: 受注番号を返す。業務のエラーはコードで返す}
+      transaction: 受注の作成を 1 つのトランザクションにする
+      protection: [DP-01, DP-02, DP-06]
+      idempotency: 画面の受付の番号で二重の登録を弾く
+  - id: FN-002
+    name: 受注照会
+    summary: 営業事務が受注を日付で探す
+    input: [{name: 受注日, type: 日付, required: false, from: 受注一覧の画面}]
+    process: [受注日で受注を読む]
+    output: [{name: 受注番号, type: 文字列, to: 受注一覧の画面}]
+    screens: [SC-01]
+    apis: [API-001]
+    module: MD-01
+    errors:
+      - {code: DATE_FORMAT, when: 日付の形の誤り, message: 日付の形を確かめてください, action: 入れ直す}
+    backend:
+      steps:
+        - {kind: 検査, what: 受注日の形を確かめる}
+        - {kind: 読む, what: 受注日で受注を読む, entity: 受注}
+        - {kind: 業務ルール, what: 受注日で探す}
+        - {kind: 返す, what: 受注番号の一覧を返す}

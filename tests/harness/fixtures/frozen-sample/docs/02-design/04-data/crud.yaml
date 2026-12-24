@@ -1,0 +1,4 @@
+meta: {title: 見本, renders_to: [{doc: DOC-D02, part: "1"}]}
+items:
+  - {fn: FN-001, entity: 受注, ops: C}
+  - {fn: FN-002, entity: 受注, ops: R}

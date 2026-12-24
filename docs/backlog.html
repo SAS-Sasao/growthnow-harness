@@ -1023,9 +1023,24 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
 </tr>
 <tr>
+<td data-label="番号">351</td>
+<td data-label="内容"><div class="cw xl">凍結の検査に、凍結の後にしか作れない物（実装のコード・テストのコード・ビルドの成果）を求める検査が入っても、汎用版の CI で気づけなかった（345）。凍結の直前の形の見本の案件で、<code class="nw">spec_check --release spec</code> がエラー 0 件になることを確かめる（<code>tests/harness/test_frozen_sample.py</code>。見本に無い原本〈バッチ・帳票・外部 IF・移行〉だけに掛かる検査は分からない）</div></td>
+<td data-label="状態"><div class="cw xl">済（未リリースの変更）</div></td>
+</tr>
+<tr>
 <td data-label="番号">353</td>
 <td data-label="内容"><div class="cw xl">クラウドセッションでは GitHub の GraphQL が 403 で止まり、<code class="nw">gh pr</code>・<code class="nw">gh issue</code>・<code class="nw">gh project</code> が動かない。汎用版の道具・Skill・担当の定義・設定のうち、これらを使う 26 ファイル（統括の Skill・チームの Skill・レビューの担当の定義・<code class="nw">tools/lead_merge.py</code>・<code class="nw">tools/phase_close.py</code> など。docs・テスト・workflow を除いて数えた）を REST の <code class="nw">gh api</code> に直す。直すまでは統括が REST で PR を作り、CI を読み、マージする（<a href="./guide-cloud.html">クラウドで動かす</a>）</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">359</td>
+<td data-label="内容"><div class="cw xl">TDD と BDD の二重の輪を build の手順と検査に入れる（オーナー 2026-12-25「TDDの思想とBDDの思想は同居できると思っているし守ってほしい」）。試しの案件の build の枝で、単体テストをシナリオの手順より先にコミットし（内から外）、画面の実装が並んで入ったテストは赤を見ていなかった</div></td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）: <code class="nw">build-loop</code> の 2.5 節に二重の輪（外の輪の赤 → 内の輪の赤 → 確定 → 1 件ずつ緑とリファクタ → 外の輪の緑）とコミットの題の形を書き、<code class="nw">tools/loop_check.py</code>（DL1〜DL6: 外の輪が先・確定が実装より先・混ぜない・赤の記録・シナリオの結び付け・題の形）を案件の CI の PR で回す。<code class="nw">red_check.py --trailer</code> が赤の記録の行を出す。方法の台帳に MT-TS-14・MT-IM-06。残り: シナリオが宣言的か・ステップ定義の意味の重複（MT-TS-14 c）、リファクタを飛ばしたか（MT-IM-06 d）は見ない</div></td>
+</tr>
+<tr>
+<td data-label="番号">362</td>
+<td data-label="内容"><div class="cw xl">ヘッドレス（<code class="nw">claude -p</code>）で build-loop・design-team を回すと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の結果が捨てられる（試しの案件の実装の周 2026-12-25 で、API と画面 9 枚の担当 2 人が止まり、途中の変更 45 ファイルが残った）。公式の資料の headless「終了時のバックグラウンドタスク」と環境変数の頁に、既定 10 分の上限と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS</code>（0 で上限なし）が書いてある</div></td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）: 案件リードの起動の台本（<code class="nw">tools/lead_run.py</code>）・Actions の <code class="nw">build-loop</code>・<code class="nw">build-loop</code> と <code class="nw">design-team</code> の手順・<code class="nw">HARNESS.md</code>・手順書のコマンドに <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1</code> と <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0</code> を付けた。片方でも抜けると <code class="nw">test_headless_env.py</code>（payload と根の両方）が落ちる。全体の上限は外の <code class="nw">timeout</code> が持つ。残り: claude -p を人が手で打つときに付け忘れるのは止められない（手順書のコマンドを写す前提）</div></td>
 </tr>
 </tbody>
 </table>
@@ -2193,6 +2208,30 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">329</td>
 <td data-label="起きること"><div class="cw xl">原本の形の YAML の例に無く、説明の文だけに書いた項目名は <code class="nw">test_render_labels</code> が拾わず、案件の頁に英字のまま出る（<code class="nw">counterpart</code> が試しの案件の見た目の検査で落ちた）</div></td>
 <td data-label="直し方の案"><div class="cw">道具が原本の行から読む鍵（<code class="nw">fn.get(…)</code> など）か、説明の文の「<code class="nw">鍵</code>」を形の見本と照らし、例に無い鍵があれば落とす</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-357-358-貯めた知見を方法の洗い出しで引く-2026-12-25">357・358 貯めた知見を方法の洗い出しで引く（2026-12-25）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>起きること</th>
+<th>直し方の案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">357</td>
+<td data-label="起きること"><div class="cw xl">方法の洗い出しで「手元の日次ダイジェストを先に grep する」と決めたが、汎用版の担当はそれを引く道具も手順も持たず、クラウドのセッションには手元の蓄えが無い</div></td>
+<td data-label="直し方の案"><div class="cw xl">対応済み（未リリース）: <code class="nw">tools/knowledge.py</code>（語で引いて日付・題・URL を返す。源は project.yaml の <code class="nw">knowledge.sources</code> か環境変数 <code class="nw">HARNESS_KNOWLEDGE_SOURCES</code> で、索引のファイル・URL・読むだけで付けたリポジトリの写しのどれか。写しなら <code class="nw">--body</code> で文書の本文も引く。配る既定は空）と、HARNESS.md の「方法・実務の記事を調べるとき」。源が無いと終わりの値 2 で止まり、引かなかったことを結果に書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">358</td>
+<td data-label="起きること"><div class="cw xl">今の蓄えは AI 駆動開発・クラウド・小売のニュースが中心で、PJ 管理・移行の方法の記事がほぼ当たらない（2026-12-25 の実測: 「EVM」「出来高」「リハーサル」0 件。方法の台帳の実務の記事 165 本のうち蓄えに在ったのは 19 本）。蓄えの記事の URL のうちクラウドの許可の一覧の域は 29%</div></td>
+<td data-label="直し方の案"><div class="cw xl">未着手。蓄えの巡回の源に PJ 管理・テスト・移行の記事（Qiita・Zenn のタグ）を足すかを蓄えの持ち主と決める。許可の一覧に足す域（記事の多い順に dev.classmethod.jp など）は環境の持ち主が決める</div></td>
 </tr>
 </tbody>
 </table>

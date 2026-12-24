@@ -177,7 +177,7 @@ def test_段のフォルダの前の構成は_設計とテストの文書を段�
     assert dp().pending(out, yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))).startswith("前の構成のまま")
     assert migrate(root) == 0
     assert after(out) == {C.MOVES_FLAT.get(k, k): v for k, v in before.items()}
-    left = sorted(p.relative_to(out).as_posix() for p in (out / "30-設計").iterdir())
+    left = sorted(p.name for p in (out / "30-設計").iterdir())
     assert left == ["31-基本設計", "32-詳細設計"], left   # 前の文書のフォルダは空になって消える
     assert sorted(p.name for p in (out / "40-テスト").iterdir()) == ["41-単体テスト", "42-内部結合テスト"]
     assert migrate(root) == 0 and after(out) == {C.MOVES_FLAT.get(k, k): v for k, v in before.items()}   # 2 回目は何もしない

@@ -26,7 +26,7 @@ sets:   # 移すデータのまとまり。必須: plan・count。entities が�
   entities:
   - EN-001
   when: ここにいつを書く
-  load: ここに取り込みの方法を書く
+  load: ここに取込方法を書く
 rules:   # kind は 変換・クレンジング・洗い替え
 - id: MR-01
   name: ここに名前を書く

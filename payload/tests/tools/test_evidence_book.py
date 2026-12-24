@@ -471,8 +471,8 @@ def test_成績書の手順の行に画面とログと_DB_の別を出し_DB_は
     cells = {c.coordinate: c for row in ws.iter_rows() for c in row if c.value is not None}
     text = [str(c.value) for c in cells.values()]
     assert any("画面・ログ 1 行・DB 1 表" in t for t in text), text
-    flat = "".join(text).replace("\n", "")
-    assert "【ログ】手順 2 の間" in flat and "POST /api/orders 201" in flat
+    one = [t.replace("\n", "") for t in text]   # セルごとに見る（道具が入れた折り返しだけを外す。セルをまたいでつながない）
+    assert any("【ログ】手順 2 の間" in t for t in one) and any("POST /api/orders 201" in t for t in one)
     assert any("【DB】手順 2 の前後" in t and "受注ヘッダ（order_header）" in t for t in text)   # 発注元も読むので論理名を主に
     assert any(t == "状態（status）" for t in text) and any("受注番号=J0000001" in t for t in text)
     changed = [c for c in cells.values() if c.value == "確定" and c.fill is not None and c.fill.fgColor is not None

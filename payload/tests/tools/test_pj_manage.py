@@ -332,3 +332,14 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     p4 = next(p for d in cat["documents"] if d["id"] == "DOC-P01" for p in d["parts"] if p["part"] == "4")
     assert any(f["kind"] == "review_flow" and f.get("inline") for f in p4["figures"])
     assert any(d["id"] == "DOC-P15" for d in cat["documents"])                    # 計画書が指す台帳は目録にある
+
+
+def test_指摘の管理の定例で見るものは_レビューの記録の工数で_台帳のヘッダの工数ではない():
+    """レビューの工数は「レビューの記録」（1 行 = 1 人 × 1 回 × 1 作業）に残し、集計して見る。台帳のヘッダの工数は集計の元にしない。"""
+    plan = _plan()
+    plan["meetings"] = [{"name": "要件定義の定例"}]
+    text = pm.mgmt_default("findings", plan)["review"]
+    for t in ("レビューの記録に発注元と開発側の工数を残し", "要件定義の定例で回・人・所属ごとの集計と指摘の密度を見る", "残り（完了・対応しない以外）の件数"):
+        assert t in text, t
+    for t in ("ヘッダ", "レビュー工数", "対応工数"):
+        assert t not in text, t

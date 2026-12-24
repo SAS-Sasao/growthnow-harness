@@ -1461,6 +1461,19 @@ def src_link(root: pathlib.Path | None, rel: str) -> str:
     return f'<a href="{esc(base)}/{esc(rel)}"><code>{esc(rel)}</code></a>'
 
 
+NOTE_RE = re.compile(r'<p class="fig-note">.*?</p>', re.S)
+
+
+def link_doc_numbers(fig: str) -> str:
+    """図の注の文書の番号（（DOC-R01））を、その文書の頁へのリンクにする。頁を出さない文書は番号のまま。"""
+    here = posixpath.dirname(LINKS.page) or "."
+
+    def one(m: re.Match) -> str:
+        h = DOC_HTML.get(m.group(1))
+        return f'（<a href="{esc(posixpath.relpath(h, here))}">{m.group(1)}</a>）' if h else m.group(0)
+    return NOTE_RE.sub(lambda note: re.sub(r"（(DOC-[A-Z]\d{2})）", one, note.group(0)), fig)
+
+
 def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
     """章の図（見せる層）。figures の各行を diagrams.render_figure に渡す。swimlane で of が無ければ業務ごとに全部。
     table: flow なら図の直後に手順の表。返すのは (HTML, 描けた図の数)。"""
@@ -1478,6 +1491,8 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
             targets = design_figs.er_targets(kind, data)
         for of in targets:
             fig = diagrams.render_figure(kind, data, doc_id=doc_id, of=of, purpose=f.get("purpose"), detail=f.get("detail"))
+            if kind == "system_flow":
+                fig = link_doc_numbers(fig)
             n += fig.count('<figure class="fig"')
             out.append(fig)
             if f.get("table") == "flow" and of:

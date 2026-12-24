@@ -382,7 +382,7 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
              ("部署", _short(_uniq(lanes[k].get("org") or lanes[k]["role"] for k in lanes if lanes[k]["type"] == "user"), 3) or "—"),
              ("範囲", f"{bands[0][1]}〜{dict(bands)[_last(have, edges)]}（{_count(len(bands))}）")]
     off = [(_s(b.get("name") or b.get("id")), _s(b.get("on_overview_note"))) for b in BO.processes(data)[1]]
-    notes = ["業務全体の俯瞰は業務要件定義書（DOC-R01）の業務全体図で見る"]
+    notes = ["業務全体を見渡すときは、業務要件定義書（DOC-R01）の業務全体図を見る"]
     notes += ([BO.excluded_note(off)] if off else []) + _gap_notes(nodes, refs.unknown_if)
     return {"title": title, "nodes": nodes, "edges": edges, "lanes": lanes, "bands": bands, "system": refs.system, "notes": notes}
 
@@ -1475,7 +1475,8 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
         name = "業務の全体" if not of else page["title"][0][1]
         label = (f"システム化業務フロー（{name}）。列は " + "・".join(h[2] for h in page["heads"])
                  + "。上から下へ流れる。作業の流れは実線、情報の流れは点線。")
-        notes = ["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表", *m["notes"]]
+        notes = ["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表",
+                 *(n.replace("DOC-R01", DG.keep_ids("DOC-R01")) for n in m["notes"])]   # HTML は文書の番号を残してリンクにする
         if not of:
             notes.append("業務ごとに同じ担当の手順を 1 つにまとめた（分岐は業務ごとの図）。業務の間の矢印は次の業務のつながり")
             if len(pages) > 1:

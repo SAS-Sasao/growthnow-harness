@@ -134,7 +134,7 @@ def test_全体の図は業務ごとの段で_つなぎの業務は除く():
     assert [n for _, n in m["bands"]] == ["受注"]
     html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
     assert "全体図に描かない業務" in html and "出荷指示（移行のときだけ）" in html
-    assert "業務全体の俯瞰は" in html and "業務全体図で見る" in html
+    assert "業務全体を見渡すときは" in html and "DOC-R01" in html.split("業務全体を見渡すときは")[1].split("</p>")[0], html
 
 
 def test_作るシステムの呼び名は業務全体図と同じ所から取る():
@@ -697,3 +697,10 @@ def test_外の相手の呼び名は業務全体図と全部同じ():
             if r["who"].startswith("倉庫"):
                 got.add(r["who"])
     assert "倉庫管理システム" in got and got <= names, (got, names)
+
+
+def test_HTML_の注の文書の番号はその頁へのリンクにする(monkeypatch):
+    monkeypatch.setattr(render, "DOC_HTML", {"DOC-R01": "20-requirements/DOC-R01_業務要件定義書.html"})
+    monkeypatch.setattr(render.LINKS, "page", "20-requirements/DOC-R02_システム要件定義書.html")
+    html_, _ = render.figures_html({"figures": [{"kind": "system_flow"}]}, data(), "DOC-R02")
+    assert '（<a href="DOC-R01_業務要件定義書.html">DOC-R01</a>）' in html_, html_

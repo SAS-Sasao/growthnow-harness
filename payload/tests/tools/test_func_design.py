@@ -139,6 +139,7 @@ def test_そろった原本なら_D16_D17_D18_は出ない(tmp_path):
 
 
 def test_業務ごとの基本設計書に機能仕様とバックエンドの処理と画面の入出力が出る(tmp_path):
+    # 期待の根拠: references/schemas.md の節「機能仕様とバックエンドの処理」（言葉のシート 1-1 の後に図と表を 1 枚ずつ。表 1 は flow を行で書いたときだけ）
     root = make(tmp_path, _files())
     out = root / "deliverables"
     render.render(root, out, office_fit="off")

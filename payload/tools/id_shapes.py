@@ -14,7 +14,7 @@ CHECKED_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "N
                  "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "CE", "DA", "TL")
 # 原本にあるが、実在を Y3 が見ない接頭（定義の場所が ID の登録簿に無い。汎用版の backlog 272）
 UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CS", "CT", "DF", "EC", "ENV", "FL", "IM", "IP", "LA", "LS", "MAP", "MC", "MIG", "MN",
-                   "MP", "MR", "MS", "MSG", "MT", "NW", "OC", "PH", "SK", "SV", "TR")
+                   "MP", "MR", "MS", "MSG", "MT", "NW", "OC", "PH", "SK", "SS", "SV", "TR")
 KINDS = CHECKED_KINDS + UNCHECKED_KINDS
 
 
@@ -25,7 +25,7 @@ def of(*kinds: str, capture: bool = False) -> str:
 
 
 # 新しく振る番号の書式（桁を含む。合わなければ道具がエラーを出すので、黙って通ることはない）
-FORMAT = {"CE": r"CE-\d{3}", "DA": r"DA-\d{2}", "IB": r"IB-\d{4,}"}
+FORMAT = {"CE": r"CE-\d{3}", "DA": r"DA-\d{2}", "IB": r"IB-\d{4,}", "SS": r"SS-\d{2}"}
 
 # 参照の項目で読む ID。問合せの候補の番号（C-SC-NN）は画面の ID と読まない
 REF_RE = re.compile(rf"\b(?<!\bC-)((?:{'|'.join(CHECKED_KINDS)})-\d+)\b")
@@ -49,6 +49,11 @@ PROSE_RE = re.compile(r"\b(?!DOC-)[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})
 ONLY_IDS_RE = re.compile(r"^\s*[A-Z]{1,5}-[A-Z0-9]+(?:[-.][A-Z0-9]+)*(?:〜\d+)?"
                          r"(?:\s*[・、]\s*[A-Z]{1,5}-[A-Z0-9]+(?:[-.][A-Z0-9]+)*(?:〜\d+)?)*\s*$")   # ID（の並び）だけの文字
 PAREN_ID_RE = re.compile(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?")                                        # かっこで添えた ID
+ANY_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{1,4}(?![A-Za-z0-9_])")                     # 桁を問わない行の ID
+PREFIX_NUM = r"[A-Z]{1,6}(?:-[A-Z]{1,4})?-\d+"                                                   # 2 段の接頭（DOC-A-01 など）も
+PREFIXED_RE = re.compile(r"^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$")                                  # 接頭を組に取る
+# 値の全体が ID・章の番号（書式の値を空にするときに残す）
+VALUE_RE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[A-F](?:\.\d+)+|\d+(?:\.\d+)*)$")
 ACRONYM_NUMBER = r"[A-Z]{2,}-\d"                                                                   # 文に ID があるか
 TAG_ID = r"[A-Z]{2,3}-\d{2,3}"                                                                     # シナリオのタグの ID
 CANDIDATE = r"C-[A-Z]{2,3}-\d{2,3}"                                                                # 採番前の問合せの候補

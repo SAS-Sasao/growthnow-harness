@@ -93,39 +93,105 @@ def test_追跡表の行は_現行に無い新規の行も指せる(tmp_path):
 
 
 # ---------------------------------------------------------------- ID の形の定義は 1 か所（tools/id_shapes.py）
-# 自前の形とみなす書き方: 接頭の直後の「-数字の指定」（SH-\d{2,3}・(BT|IF)-\d+）と、大文字の区分の直後の「-数字の指定」（[A-Z]{1,4}-\d）
-_WORDS = "|".join(sorted({i.split("-")[0] for i in template_ids()} | set(id_shapes.KINDS) | {"IB", "HF"}, key=len, reverse=True))
-_HEAD = r"(?:(?<![A-Za-z])|(?<=\\b))"              # 接頭の前は英字でない（\b の b は数えない）
-_OPEN = r"(?:\((?:\?P<\w+>|\?:)?)*"                 # 「-」の後の組の開き（( ・ (?: ・ (?P<num>）
-HOMEMADE = re.compile(rf"{_HEAD}(?:{_WORDS})\)?-{_OPEN}(?:\\d|\[0-9)"
-                      rf"|\[A-Z[^\]]*\](?:\{{[\d,]*\}}|\+|\*)?\)?-{_OPEN}(?:\\d|\\w|\[)")
+# 書き方（字面）ではなく働きで見る。ソースの正規表現の定数を全部集め、ID の見本に当てる。当たれば自前の ID の形
+_KINDS = sorted({i.split("-")[0] for i in template_ids()} | set(id_shapes.KINDS) | {"IB", "HF", "SS", "ZZ"})
+_IDS = [f"{k}-{n}" for k in _KINDS for n in ("1", "01", "001", "0001")] + ["C-SC-01"]   # 最後は採番前の問合せの候補
+_NOT_IDS = ("word", "ABC", "ab-cd", "word 12", "受注")    # ここにも当たる形（.+ ・ [\w-]+ ・末尾の数字 など）は ID の形ではない
+_AROUND = ("{}", "@{}", "（{}）", " {} ")                # 前後に決まった字が要る形（タグ・かっこ書き）
+_LOOKS_REGEX = re.compile(r"\\[dwsbDWSB]|\[[^\]]+\]|\(\?|^\^|\$$")
+_JS_LITERAL = re.compile(r"(?<![\w<])/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[ ])+)/[gimsuy]*(?=[\s.,;)\]]|$)")   # JS の /…/
+
+
+def _parts(node, names: dict[str, str]) -> list:
+    """文字列の式を、定数の部分（str）と実行時に決まる部分（None）に分ける。id_shapes から読む部分は空にする。"""
+    if isinstance(node, ast.Constant):
+        return [node.value] if isinstance(node.value, str) else [None]
+    if isinstance(node, ast.JoinedStr):
+        return [x for v in node.values for x in _parts(v.value if isinstance(v, ast.FormattedValue) else v, names)]
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+        return _parts(node.left, names) + _parts(node.right, names)
+    if isinstance(node, ast.Name) and node.id in names:
+        return [names[node.id]]
+    return [""] if any(isinstance(n, ast.Name) and n.id == "id_shapes" for n in ast.walk(node)) else [None]
+
+
+def regex_constants(source: str) -> list[str]:
+    """ソースの中の正規表現の定数（組み立てる式は 1 本にし、JS の /…/ は取り出す）。説明の文字列は除く。"""
+    tree = ast.parse(source)
+    skip = {id(n.body[0].value) for n in ast.walk(tree)
+            if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
+    names = {n.targets[0].id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
+             and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)}
+    out = []
+    for node in ast.walk(tree):   # 外側の式を先にたどるので、組み立てた式の部品は 2 度見ない
+        if id(node) in skip or not isinstance(node, (ast.Constant, ast.JoinedStr, ast.BinOp)):
+            continue
+        parts = _parts(node, names)
+        fixed = "".join(x for x in parts if x)
+        if not fixed:
+            continue
+        skip |= {id(n) for n in ast.walk(node)}
+        if not _LOOKS_REGEX.search(fixed):
+            continue
+        fills = ("[A-Z]{1,4}", r"\d+") if None in parts else ("",)   # 実行時の部分は接頭か番号とみなす
+        out += ["".join(fill if x is None else x for x in parts) for fill in fills]
+        if "\n" in fixed:
+            out += _JS_LITERAL.findall(fixed)
+    return out
+
+
+def reads_id(pattern: str) -> bool:
+    """見本の ID を丸ごと読み、ID でない語は同じ所で読まない。"""
+    for flags in (0, re.I):
+        try:
+            rx = re.compile(pattern, flags)
+        except (re.error, OverflowError):
+            return False
+
+        def covers(around: str, word: str) -> bool:
+            at = around.index("{}")
+            return any(m.start() <= at and m.end() >= at + len(word) for m in rx.finditer(around.format(word)))
+
+        for around in _AROUND:
+            if any(covers(around, i) for i in _IDS) and not any(covers(around, w) for w in _NOT_IDS):
+                return True
+    return False
 
 
 def homemade_in(source: str) -> list[str]:
-    tree = ast.parse(source)
-    docs = {id(n.body[0].value) for n in ast.walk(tree)
-            if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
-    return [n.value for n in ast.walk(tree)
-            if isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in docs and HOMEMADE.search(n.value)]
+    return sorted({p for p in regex_constants(source) if reads_id(p)})
 
 
-@pytest.mark.parametrize("literal", [
-    r"\bSH-\d{2,3}\b", r"^(BT|IF)-\d+", r"(?<![A-Za-z0-9])(?:MS|MR|EN)-\d+", r"\bINQ-(\d{3})\b", r"[A-Z]{1,4}-\d+",
-    r"^(?P<head>[A-Z]{1,4})-(?P<num>[A-Z]{0,3}\d{1,4})$", r"C-[A-Z]{2,3}-\d{2,3}", r"[A-Z]{1,4}-\w+", r"LA-(\d+)",
+@pytest.mark.parametrize("code", [
+    r"X = re.compile(r'\bSH-\d{2,3}\b')", r"X = re.compile(r'^(BT|IF)-\d+')", r"X = re.compile(r'\bINQ-(\d{3})\b')",
+    r"X = re.compile(r'@([A-Z]{2,3}-\d{2,3})\b')", r"X = re.compile(r'[（(]?[A-Z]{1,4}-\d{2,4}[）)]?')",
+    r"X = re.compile(r'^SS-\d{2}$')", r"X = re.compile(r'^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+|\d+(?:\.\d+)*)$')",
+    r"X = re.compile(r'^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$')", r"X = re.compile(r'[A-Z]+[-]\d+')",
+    r"X = re.compile(r'[B-Z][A-Z]?-?[0-9][0-9]')", r"X = re.compile('(?:' + '|'.join(k) + r')-\d+')",
+    r"X = re.compile(rf'\b{prefix}-\d+\b')", 'JS = "const a = 1;\\nconst R = /\\\\b[A-Z]{1,4}-\\\\d+/g;\\n"',
 ])
-def test_自前の形の見つけ方は今までの書き方を拾う(literal):
-    assert homemade_in(f"import re\nX = re.compile(r'{literal}')\n") == [literal]
+def test_自前の形の見つけ方は書き方によらず拾う(code):
+    assert homemade_in(f"import re\n{code}\n")
 
 
-NOT_ID = {"tools/legacy.py": ["COBOL の変数名（ハイフンを含む）を読む形で、ID ではない"]}
+@pytest.mark.parametrize("code", [
+    r"X = re.compile(r'\d{4}-\d{2}-\d{2}')", r"X = re.compile(r'[\w.-]+')", r"X = re.compile(r'(\S+)')",
+    r"X = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')", r"X = re.compile(r'\b[A-F](?:\.\d+)+')",
+    """X = re.compile(rf'{id_shapes.of("SH", "AR")}$')""", r"X = f'IB-{n:04d}'", r"X = 'SC-01 の画面'",
+])
+def test_ID_でない形は拾わない(code):
+    assert homemade_in(f"import re\n{code}\n") == []
+
+
+NOT_ID: dict[tuple[str, str], str] = {}   # (ファイル, 正規表現): ID の形ではないと言える理由
 
 
 def test_ID_の形は_id_shapes_だけに書く():
     files = [p for base in ("tools", ".claude/hooks") for p in sorted((PAYLOAD / base).rglob("*.py")) if p.name != "id_shapes.py"]
     assert len(files) > 50
-    found = {p.relative_to(PAYLOAD).as_posix(): homemade_in(p.read_text(encoding="utf-8")) for p in files}
-    assert all(len(found[k]) == len(v) for k, v in NOT_ID.items()), "除外した書き方の数が変わった。ID の形なら id_shapes.py に移す"
-    assert {k: v for k, v in found.items() if v and k not in NOT_ID} == {}, "ID の形は tools/id_shapes.py に足して、そこから読む"
+    found = {(p.relative_to(PAYLOAD).as_posix(), rx) for p in files for rx in homemade_in(p.read_text(encoding="utf-8"))}
+    assert set(NOT_ID) <= found, "除外した正規表現が無くなった。NOT_ID から外す"
+    assert sorted(found - set(NOT_ID)) == [], "ID の形は tools/id_shapes.py に足して、そこから読む"
 
 
 # ---------------------------------------------------------------- 参照の種類 × 形の違い

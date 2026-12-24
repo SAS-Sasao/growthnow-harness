@@ -370,7 +370,7 @@ def answer_text(text: str) -> str:
 # ---------------------------------------------------------------- 案を作る
 class Seq:
     def __init__(self, text: str, prefix: str, width: int):
-        nums = [int(n) for n in re.findall(rf"\b{re.escape(prefix)}-(\d+)\b", text)]
+        nums = [int(n) for n in re.findall(rf"\b{id_shapes.of(prefix, capture=True)}\b", text)]
         self.n, self.prefix, self.width = max(nums, default=0), prefix, width
 
     def next(self) -> str:
@@ -379,7 +379,7 @@ class Seq:
 
 
 def width_of(text: str, prefix: str, default: int) -> int:
-    m = re.search(rf"\b{re.escape(prefix)}-(\d+)\b", text)
+    m = re.search(rf"\b{id_shapes.of(prefix, capture=True)}\b", text)
     return len(m.group(1)) if m else default
 
 

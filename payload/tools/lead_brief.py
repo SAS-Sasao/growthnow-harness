@@ -147,7 +147,7 @@ def _rows_for_write(root: pathlib.Path, path: str) -> list[dict]:
 
 
 def _next_id(rows: list[dict], prefix: str) -> str:
-    n = max((int(m[1]) for r in rows if (m := re.fullmatch(prefix + r"-(\d+)", str(r.get("id"))))), default=0)
+    n = max((int(m[1]) for r in rows if (m := re.fullmatch(id_shapes.of(prefix, capture=True), str(r.get("id"))))), default=0)
     return f"{prefix}-{n + 1:04d}"
 
 

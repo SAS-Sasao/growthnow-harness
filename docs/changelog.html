@@ -256,7 +256,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>なし</li>
+<li><code class="nw">spec_check.py --build</code> の U3 は、テストの抜けを「凍結の版の本文の <code class="nw">features</code> に入り、確定の一覧がある feature」が受け持つ機能の UT だけに言う（実装の周の途中で、まだ作らない分の全部を求めて CI が赤になっていた）。テストの名前の UT 番号は桁を決めずに読む（4 桁の UT を 3 桁に切っていた）</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

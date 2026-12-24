@@ -249,9 +249,37 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <p>汎用版（growthnow-harness）の変更の記録である。新しい版を上に書く。案件のリポジトリへは <code class="cc nw">/sync-projects</code> で配る。0.2.1〜0.2.4 は、改版履歴を始めた 2026-12-20 に後から振った番号である（その時点の harness.yaml は 0.2.0 のままだった）。</p>
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
-<ul>
-<li>なし</li>
-</ul>
+<h3 id="s-客先に出す見積の金額を千円の単位にする-backlog-338">客先に出す見積の金額を千円の単位にする（backlog 338）</h3>
+<p>指摘 141（金額は千円の単位で切り上げる）は「対応」と記録していたが、切り上げは <code class="nw">estimate.py calc</code> の人ごとの集計の画面にだけ入っていて、客先向けの出力には効いていなかった。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>開発の金額</td>
+<td><div class="cw xl">PJ 計画書の見積（HTML・図・スライド・様式の Word と Excel）と社内用の見積内訳の計画値を、工程ごとに千円で切り上げる。合計はその和。消費税は切り上げた税抜の合計に掛ける</div></td>
+</tr>
+<tr>
+<td>費用と総額</td>
+<td><div class="cw xl">費用の行ごとに千円で切り上げる。年の総額は月額 × 12 と年額の和（図とスライドで同じ数え方）。図の USD の行は為替の前提で円にする（これまで円として足していた）</div></td>
+</tr>
+<tr>
+<td>万円の字</td>
+<td><div class="cw xl">図とスライドの万円の字は、小数 1 桁まで出して表の円の数と同じ値にする</div></td>
+</tr>
+<tr>
+<td>テスト</td>
+<td><div class="cw xl"><code class="nw">test_estimate_amounts.py</code>: PJ 計画書の表・図・スライドの字を読み、金額が 1,000 の倍数で、合計が内訳の和であることを確かめる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><strong>同期した案件への影響</strong>: PJ 計画書の開発の金額と費用が、行ごとに最大 999 円ずつ増える。作り直すと反映される。見積の原本は変えない。</p>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
 <table class="n1 n2 n3">

@@ -65,3 +65,18 @@ def test_原本の形が_schemas_にあり_そのままで検査を通る():
     assert OP.check_handover(shapes["handover"], {"documents": [{"id": "DOC-D01", "name": "方式設計書"}]}, {"items": [{"id": "IS-01", "kind": "課題"}]}) == []
     plan = {"levels": [{"name": s["level"], "exit": ["a"] * len(s["exit"])} for s in shapes["test-results"]["stages"]]}
     assert [x for x in SR.check_doc(shapes["test-results"], plan, {}) if x[0] == "error"] == []
+
+
+def test_原本の例に_YAML_で真偽値に化けるキーが無い():
+    """on・no・yes・off をキーにすると True・False に読まれ、書いた値が黙って落ちる。"""
+    def keys(v):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                yield k
+                yield from keys(x)
+        elif isinstance(v, list):
+            for x in v:
+                yield from keys(x)
+    shapes = {name: s["data"] for (_, name), s in blank_templates.shapes(ROOT).items()}
+    for name in ("operations", "ops-procedures", "user-manual", "handover", "test-results"):
+        assert [k for k in keys(shapes.get(name, {})) if not isinstance(k, str)] == [], name

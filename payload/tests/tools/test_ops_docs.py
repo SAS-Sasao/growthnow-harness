@@ -66,7 +66,7 @@ def test_受け取りの記録が_一覧に無い物を指すと落ちる():
 
 
 def test_完了した引継ぎは_全件に受け取りの記録と理解度の確認が要る():
-    row = {"result": "受け取った", "on": "2028-04-28", "by": "運用の担当", "understood": "一人で手順を行えた"}
+    row = {"result": "受け取った", "received_on": "2028-04-28", "by": "運用の担当", "understood": "一人で手順を行えた"}
     assert hand(finished_on="2028-04-30") == [("error", "OM6")]
     assert hand(finished_on="2028-04-30", received=[{"ref": "DOC-R01", **row}]) == [("error", "OM6")]
     assert hand(finished_on="2028-04-30", received=[{"ref": r, **row} for r in ("DOC-R01", "IS-01")]) == []

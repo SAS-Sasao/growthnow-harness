@@ -401,7 +401,7 @@ def _figure_html(kind, data, **_):
             f'{html.escape(figure_text(kind))}</p></figure>')
 
 
-SLIDE_FIGURES = ("org", "arch", "flow", "states", "screen_flow", "master_schedule", "cloud_overview")
+SLIDE_FIGURES = ("org", "arch", "flow", "states", "screen_flow", "master_schedule", "cloud_overview", "system_flow")
 
 
 def _figure_slide(deck, root, sec):

@@ -150,6 +150,8 @@ FILE_LABELS["migration-runbook.yaml"] = {
 }
 # 2026-12-20 画面の遷移・共通の画面の点検（オーナー指摘）
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
+# 2026-12-24 システム化業務フロー（手順の screen・data の上書き）
+LABELS.update({"screen": "画面", "counterpart": "相手"})
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
 for _k, _v in infra_docs.LABELS.items():
     LABELS.setdefault(_k, _v)
@@ -1453,6 +1455,19 @@ def src_link(root: pathlib.Path | None, rel: str) -> str:
     return f'<a href="{esc(base)}/{esc(rel)}"><code>{esc(rel)}</code></a>'
 
 
+NOTE_RE = re.compile(r'<p class="fig-note">.*?</p>', re.S)
+
+
+def link_doc_numbers(fig: str) -> str:
+    """図の注の文書の番号（（DOC-R01））を、その文書の頁へのリンクにする。頁を出さない文書は番号のまま。"""
+    here = posixpath.dirname(LINKS.page) or "."
+
+    def one(m: re.Match) -> str:
+        h = DOC_HTML.get(m.group(1))
+        return f'（<a href="{esc(posixpath.relpath(h, here))}">{m.group(1)}</a>）' if h else m.group(0)
+    return NOTE_RE.sub(lambda note: re.sub(r"（(DOC-[A-Z]\d{2})）", one, note.group(0)), fig)
+
+
 def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
     """章の図（見せる層）。figures の各行を diagrams.render_figure に渡す。swimlane で of が無ければ業務ごとに全部。
     table: flow なら図の直後に手順の表。返すのは (HTML, 描けた図の数)。"""
@@ -1470,11 +1485,16 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
             targets = design_figs.er_targets(kind, data)
         for of in targets:
             fig = diagrams.render_figure(kind, data, doc_id=doc_id, of=of, purpose=f.get("purpose"), detail=f.get("detail"))
+            if kind == "system_flow":
+                fig = link_doc_numbers(fig)
             n += fig.count('<figure class="fig"')
             out.append(fig)
             if f.get("table") == "flow" and of:
                 out.append(diagrams.flow_table_html(data, str(of)))
-            if f.get("table") == "overview":
+            elif f.get("table") == "system_flow":
+                import system_flow
+                out.append(system_flow.table_html(data, of))
+            elif f.get("table") == "overview":
                 out.append(diagrams.business_overview_table_html(data))
     return "".join(out), n
 
@@ -1535,6 +1555,10 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             out.append(DB.view_html(DESIGN, str(p["view"]), at))
             continue
         if p.get("see_only"):     # 全サブシステムに共通の章: 注記（冒頭の文の代わり）だけ
+            continue
+        if p.get("flow_view"):   # システム化業務フロー: 図と対の表だけ（原本の項目は他の章に出る。tools/system_flow.py）
+            figs, n = figures_html(p, data or {}, d["id"]) if (data or {}).get("business-requirements") else ("", 0)
+            out.append(f'<div class="figs">{figs}</div>' if n else '<p class="empty">この章はまだ書いていない</p>')
             continue
         if p.get("dm_view"):   # データモデル（概念）の章: 図と、生成器が組む表（tools/data_model.py。オーナー 2026-12-20）
             import data_model as DMX

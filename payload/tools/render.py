@@ -47,6 +47,7 @@ import design_books as DB
 import mig_design
 import diagrams
 import doc_map
+import doc_map_grid as DMG
 import estimate
 import infra_docs
 import import_base as IB
@@ -396,6 +397,7 @@ CSS = (CSS.replace("@@LIGHT@@", _LIGHT).replace("@@DARK@@", _DARK).replace("@@FO
        .replace("@@MONO@@", ST.mono_css()).replace("@@INDIGO@@", ST.hex("indigo")))
 # 図の拡大・縮小（汎用版の手引きの頁と同じ部品。tools/fig_zoom.py）
 CSS += fig_zoom.css(button_bg="var(--bg2)", border="var(--border2)", bar=ST.hex("indigo"))
+CSS += DMG.CSS   # 成果物の関連の図: 触れた文書と前後だけを浮かせる（tools/doc_map_grid.py）
 
 JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
   var id = inp.getAttribute('data-filter');
@@ -413,6 +415,7 @@ JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
 """
 # 図の拡大・縮小は汎用版の手引きの頁（bin/build_docs.py）と同じ部品を読む（tools/fig_zoom.py）
 JS += fig_zoom.JS
+JS += DMG.JS
 JS += """
 // 機能要件の表（業務単位）: 業務を選ぶと、その業務に入る機能を全部出す（複数の業務にまたがる機能は、どの業務を選んでも出る）
 document.querySelectorAll('[data-pfilter]').forEach(function (bar) {
@@ -1613,35 +1616,45 @@ def about_html(d: dict) -> str:
     return f'<h2 id="about">この文書について</h2>{body}'
 
 
+def map_plan() -> dict:
+    """画面と Excel の関連の図の形（1 枚か、全体図と分野ごとの図か）。目録だけで決まり、どの文書の頁でも同じ。"""
+    if MAP_PLAN.get("of") is not MAP:
+        MAP_PLAN.clear()
+        MAP_PLAN.update(of=MAP, plan=DMG.plan(MAP, *DMG.WEB, DMG.WEB_MIN, most=DMG.MAX_PX / DMG.FONT))
+    return MAP_PLAN["plan"]
+
+
+MAP_PLAN: dict = {}
+MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。名前の後の「＋2」は、その箱に含める文書の数。"
+MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は下の分野ごとの図に示す。名前の後の「＋2」は、その箱に含める文書の数。"
+
+
 def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
-    """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。箱を押すとその文書の HTML へ。
-    focus なし: 成果物一覧の詳しい図（まとまりを開いた図。Excel の関連図と同じ）。
-    focus あり: 文書の位置づけ。全部の文書で同じまとめた図（doc_map.compact。スライドと同じ）で、違うのは focus の箱の強調だけ（103）。"""
+    """成果物の関連の図（SVG。拡大縮小は他の図と同じ .fig の仕組み）。画面の幅と高さの両方に収まる大きさで出す（tools/doc_map_grid.py）。
+    文書に触れると前後の文書だけが浮き、押すとその文書の HTML へ。成果物一覧でも各文書の位置づけでも同じ絵で、違うのは focus の強調だけ（103）。
+    文書が多くて字が下限を割るときは、線を束ねた全体図の後に分野ごとの図を並べる（位置づけでは focus の分野の図だけ）。"""
     if not MAP or not MAP.get("order"):
         return ""
-    tag = None
-    if focus:
-        mm = doc_map.compact(MAP)
-        box_ = mm["box_of"].get(focus, focus)
-        lay = doc_map.layout(mm, tags=True)
-        tag = doc_map.tag_lines(mm, box_, focus, lay["boxes"][box_]["w"]) if box_ in lay["boxes"] else None
-        focus = box_
-    else:
-        mm = MAP
-        lay = doc_map.layout(mm)
+    p = map_plan()
     here = posixpath.dirname(at) or "."
 
     def link(i):
         h = DOC_HTML.get(i)
         return posixpath.relpath(h, here) if h else None
-    svg = doc_map.svg(lay, mm, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=uid, tag=tag)
-    # 幅に合わせて縮めるが、字が読める大きさ（元の 0.8 倍）より小さくはしない（それより狭い画面では横にスクロールする）
-    svg = svg.replace(f'width="{lay["w"] + 16:.0f}" height="{lay["h"] + 16:.0f}" ',
-                      f'style="width:100%;min-width:{(lay["w"] + 16) * 0.8:.0f}px;height:auto;max-width:{(lay["w"] + 16) * 1.35:.0f}px;display:block;margin:6px auto" ', 1)
-    cap = ("この図で分かること: 成果物がどのフェーズで作られ、どの文書の内容がどの文書に引き継がれるか。"
-           + ("太い枠がこの文書。" if focus else "箱を押すとその文書を開く。"))
-    return (f'<figure class="fig"><div class="fig-scroll" style="overflow-x:auto">{svg}</div>'
-            f'<figcaption class="fig-purpose">{esc(cap)}</figcaption></figure>')
+
+    def figure(m, lay, k, cap, label):
+        svg = DMG.svg(lay, m, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=f"{uid}{k}", label=label)
+        return f'<figure class="fig"><div class="fig-scroll">{svg}</div><figcaption class="fig-purpose">{esc(cap)}</figcaption></figure>'
+    use = ("太い枠がこの文書。" if focus else "") + "文書に触れると前後の文書だけが浮き、押すとその文書を開く。"
+    out = figure(p["m"], p["lay"], "", "この図で分かること: 成果物がどのフェーズで作られ、どの文書の内容がどの文書に引き継がれるか。" + use
+                 + (MAP_KEY_ALL if p["bundle"] else MAP_KEY), "成果物の関連の図")
+    mine = p["m"]["docs"].get(DMG.box_of(p["m"], focus) or "", {}).get("area")
+    parts = [(a, d) for a, d in p["details"].items() if not focus or a == mine]
+    if parts:
+        out += "" if focus else "<h3>分野ごとの図</h3>"
+        for k, (a, d) in enumerate(parts):
+            out += figure(d["m"], d["lay"], k, f"この図で分かること: 「{a}」の分野の文書と、線でつながるほかの分野の文書（灰色の字）の引き継ぎ。", f"成果物の関連の図（{a}）")
+    return out
 
 
 def position_html(d: dict, at: str) -> str:
@@ -1653,11 +1666,10 @@ def position_html(d: dict, at: str) -> str:
         lid = MAP.get("box_of", {}).get(d["id"]) or (DB.partner(d) if DB.partner(d) in docs else "")
         if not lid:
             return ""
-        cm = doc_map.compact(MAP)
-        text = DB.position_of(DESIGN, d, MAP) + "".join(doc_map.figure_note("この文書", doc_map.box_label(cm, cm["box_of"].get(lid, lid))))
+        text = DB.position_of(DESIGN, d, MAP) + "".join(doc_map.figure_note("この文書", docs[lid]["name"]))
         focus = d["id"] if d["id"] in MAP.get("box_of", {}) else lid
         return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, focus, uid="dp")}'
-    text = "".join(doc_map.position_text(MAP, d["id"]))
+    text = "".join(doc_map.position_text(MAP, d["id"], note=False))   # 図の読み方は図の説明（figcaption）に書く
     return f'<h2 id="position">この文書の位置づけ</h2><p class="sec-lead">{esc(text)}</p>{map_figure_html(at, d["id"], uid="dp")}'
 
 
@@ -1670,10 +1682,9 @@ def map_rows() -> list[dict]:
             for e in MAP["edges"]]
 
 
-MAP_LEAD = ("成果物を、作るフェーズ（横軸）ごとに並べ、ある文書の内容がどの文書に引き継がれるかを矢印で示す。"
+MAP_LEAD = ("成果物を、作るフェーズ（横軸）と分野（縦軸）で並べ、ある文書の内容がどの文書に引き継がれるかを矢印で示す。"
             "フェーズをまたいで使う文書（用語集・問合せ・決定の記録など）は下の帯に並べた。"
-            "矢印は前のフェーズから後のフェーズへの流れと、同じフェーズの中の真下への流れだけで、"
-            "ほかのつながり（前のフェーズへ戻る流れなど）は図に線を引かず、図の下の表にだけ書いた。"
+            "矢印は左から右と真下への流れだけで、ほかのつながり（前のフェーズへ戻る流れなど）は図に線を引かず、図の下の表にだけ書いた。"
             "矢印の意味（何を引き継ぐか）も図の下の表にある。")
 
 
@@ -1716,16 +1727,22 @@ def map_sheet(wb, today: str) -> None:
         ws.column_dimensions[col].width = w
     lead = MAP_LEAD.replace("図の下の表にある", "次のシート「関連の一覧」の表にある")
     head(ws, "成果物の関連", lead, 100)
-    lay = doc_map.layout(MAP)
     colors = {k: ST.color(k) for k in ("white", "ink", "gray", "rule", "indigo", "indigo_light")}
     import io
-    data = doc_map.png(lay, MAP, colors, family=str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic"), scale=1.6)
-    if data:
+    p, row = map_plan(), 4
+    family = str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic")
+    for title, part in [("", p), *p["details"].items()]:   # 1 枚の図か、全体図の下に分野ごとの図
+        data = DMG.png(part["lay"], part["m"], colors, family=family)
+        if not data:
+            continue
+        if title:
+            ws.cell(row=row, column=1, value=f"分野ごとの図: {title}")
+            row += 1
         img = XLImage(io.BytesIO(data))
-        scale = min(1.0, 980 / img.width)   # 印刷の幅（A4 横）に収まる大きさ
-        img.width, img.height = int(img.width * scale), int(img.height * scale)
-        ws.add_image(img, "A4")
-        DL.hold_rows(ws, 4, img.height)
+        scale = 980 / img.width   # 印刷の幅（A4 横）に収まる大きさ
+        img.width, img.height = 980, int(img.height * scale)
+        ws.add_image(img, f"A{row}")
+        row = DL.hold_rows(ws, row, img.height)
     DL.print_setup(ws, None, {"orientation": "landscape"})
     rows = map_rows()
     if not rows:
@@ -2969,7 +2986,17 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links,
             "map_backward": [(MAP["docs"][e["from"]]["name"], MAP["docs"][e["to"]]["name"]) for e in doc_map.backward(MAP)],
-            "map_hidden": len(doc_map.layout(MAP)["hidden"]) if MAP.get("order") else 0}
+            "map_hidden": len(DMG.undrawn(map_plan())) if MAP.get("order") else 0,
+            "map_shape": map_shape() if MAP.get("order") else ""}
+
+
+def map_shape() -> str:
+    """関連の図の形と字の大きさ（render の最後に出す 1 行。文書を足して読みにくくなったことに気づけるように）。"""
+    p = map_plan()
+    pt = min(x["lay"]["scale"] for x in [p, *p["details"].values()]) * DMG.FONT
+    n = len(p["m"]["order"])
+    head = f"全体図と分野ごとの図 {len(p['details'])} 枚（文書の箱 {n}）" if p["bundle"] else f"1 枚（文書の箱 {n}）"
+    return head + f"・1366×768 の画面での字 {pt:.1f}px" + (f"（下限 {DMG.WEB_MIN:g}px を割る。目録の map: false と map_with で近い文書を 1 つの箱に含める）" if pt < DMG.WEB_MIN - 0.005 else "")
 
 
 def jdate(date: str) -> str:
@@ -3074,7 +3101,7 @@ def main(argv=None) -> int:
     # 関連の図に線を引かないつながり（表と位置づけの文には出る）。後ろ向きは目録の phase の誤りの印（親の決定 104）
     back = res.get("map_backward") or []
     print(f"  関連の図: 線にしないつながり {res.get('map_hidden', 0)} 件・うち後ろ向き {len(back)} 件"
-          + (f"（目録の phase を作る工程に直す: {'・'.join(f'{a} → {b}' for a, b in back)}）" if back else ""))
+          + (f"（目録の phase を作る工程に直す: {'・'.join(f'{a} → {b}' for a, b in back)}）" if back else "") + (f"・{res['map_shape']}" if res.get("map_shape") else ""))
     for k, v in res["forms"].items():
         print(f"  {k}: " + "・".join(f"{a} {b}" for a, b in v.items()))
     for w in res["warnings"]:

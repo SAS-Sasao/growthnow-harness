@@ -38,7 +38,7 @@ INTERNAL_FIELDS = [   # (キー, 見出し, 書くこと)
     ("spread_done", "横展開の直し", "横展開が「有」の指摘だけ。横展開先を直したら 済"),
 ]
 HEADER = ("# レビューの指摘の社内の記録。客先と回す台帳には出さない（管理の台帳の設計 2026-12-24）。\n"
-          "# 取込（tools/review_sheet.py import --apply）が行の枠と規模を足す。欄は人かハーネスが埋める。\n"
+          "# 取込（tools/review_sheet.py import --apply）が行の枠と規模を足す。欄は人か道具が埋める。\n"
           "#   injected_phase: 当工程 / 前工程   caught_by: 止められた（検査・観点） / 止められない\n"
           "#   prevention: backlog の番号・観点の ID   spread_done: 済（横展開先を直した）\n")
 

@@ -1,0 +1,298 @@
+"""案件概要（DOC-X05）: 途中から入る開発側の人が最初に読む 1 枚の HTML を、原本の YAML から決まった変換で作る（backlog 132）。
+
+設計は汎用版の docs/onboarding-design.md（3 章 目次・5 章 検査・7 章 見た目）。原本に無い事実を足さず、欠けは欠けと書く。
+"""
+import pathlib
+import re
+import textwrap
+
+import onboarding
+import yaml
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+CATALOG = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+
+CHAPTERS = ["この文書と読む順", "目的と目標", "範囲", "業務の全体", "システムの全体", "インフラの全体", "作るものの規模",
+            "体制と会議体", "日程と今の位置", "決まったこと", "まだ決まっていないこと", "最初に覚える言葉", "前回からの変化",
+            "どこに何があるか"]
+
+FILES = {
+    "project.yaml": """
+        project: {name: 試しの販売管理, domain: 医療機器の卸, project_type: standard}
+    """,
+    "docs/01-requirements/04-plan/plan.yaml": """
+        purpose:
+          - {text: 受注から請求までを一つにつなぐ, measure: 請求書の発行まで 5 営業日 → 2 営業日}
+        project_goals:
+          policy: 契約で約束した納期を守る
+          items:
+            - {aspect: 納期, goal: 2028-01-11 に稼働する, criteria: 稼働の日が動かない, when: 稼働の日}
+        team:
+          - {role: 開発側の PM, who: SH-16, duty: 計画と日程}
+        meetings:
+          - {name: ステアリング会議, frequency: 月 1 回, decides_here: 要件の承認}
+        milestones:
+          - {name: 要件の承認, date: 2027-05-28, gate: req/v1}
+          - {name: 稼働, date: 2028-01-11}
+        master_schedule:
+          from: "2027-03"
+          to: "2028-03"
+          phases:
+            - {id: PH-1, name: 要件定義, start: "2027-03", end: "2027-05", status: 確定}
+        onboarding:
+          contact: {who: SH-16, where: 案件の連絡の部屋}
+    """,
+    "docs/01-requirements/02-business/stakeholders.yaml": """
+        items:
+          - {id: SH-16, role: 開発側の PM, label: 開発側の PM, decides: [要件の承認を求める時期]}
+    """,
+    "docs/01-requirements/01-requests/scope.yaml": """
+        in_scope:
+          - {item: 受注の受け付けと登録の全部, label: 受注の登録}
+        out_of_scope:
+          - {item: 仕入と買掛, reason: 別の案件で扱う}
+        assumptions:
+          - {text: 取引はすべて企業間}
+        constraints:
+          - {text: フルスクラッチで作る}
+    """,
+    "docs/01-requirements/02-business/business-requirements.yaml": """
+        processes:
+          - {id: BP-01, name: 受注}
+          - {id: BP-02, name: 請求}
+        items:
+          - {id: BR-001, title: 受注を登録する, process: BP-01}
+          - {id: BR-002, title: 受注を確定する, process: BP-01}
+          - {id: BR-003, title: 請求を確定する, process: BP-02}
+    """,
+    "docs/01-requirements/03-system/functional-requirements.yaml": """
+        items:
+          - {id: FN-001, name: 受注の登録}
+          - {id: FN-002, name: 請求の確定}
+        screens:
+          - {id: SC-01, name: 受注の画面}
+    """,
+    "docs/01-requirements/03-system/architecture.yaml": """
+        items:
+          - {id: AR-01, layer: アプリ, choice: 1 つの Web のアプリ}
+    """,
+    "docs/00-project/decisions.yaml": """
+        items:
+          - {id: DC-001, decision: 大日程を決める, decided_on: 2027-03-05, decided_by: PM, basis: [RFP-002], area: 計画}
+          - {id: DC-002, decision: 与信を超えた受注は保留にする, decided_on: 2027-04-01, decided_by: PM, area: 業務}
+          - {id: DC-003, decision: 与信を超えた受注は経理が承認したら確定する, decided_on: 2027-04-20, decided_by: PM, basis: [INQ-005], supersedes: [DC-002], area: 業務}
+    """,
+    "docs/01-requirements/shared/inquiries.yaml": """
+        items:
+          - {id: INQ-001, question: 締めは月末ですか？, status: 下書き, due: 2027-04-10, blocks: [FN-001, BR-001]}
+          - {id: INQ-002, question: EDI の形式は何ですか？, status: 反映済, blocks: [FN-002]}
+          - {id: INQ-003, question: 社内の命名の決まりはどれか, status: 下書き, answer_by: 内部}
+    """,
+    "docs/01-requirements/04-plan/risks.yaml": """
+        items:
+          - {id: RK-01, kind: リスク, label: 与信の仮置きが外れる, impact: 中, status: 対応中}
+          - {id: RK-02, kind: リスク, label: EDI の形式が決まらない, impact: 高, status: 未着手}
+          - {id: RK-03, kind: リスク, label: 済んだリスク, impact: 高, status: 完了}
+    """,
+    "docs/00-project/runs/20270601-0900-design.yaml": """
+        run_id: 20270601-0900-design
+        design_issues: [受注の保留の扱いが要件と設計で食い違う]
+    """,
+    "docs/00-project/runs/20270602-0900-design.yaml": """
+        run_id: 20270602-0900-design
+    """,
+    "docs/01-requirements/shared/glossary.yaml": """
+        items:
+          - {id: TM-001, term: 受注, definition: 医療機関からの注文を登録した記録, avoid: [オーダー], status: 確定}
+          - {id: TM-002, term: 与信, definition: 取引先ごとの売掛の上限, status: 確定}
+          - {id: TM-003, term: 候補の語, definition: まだ決めていない, status: 候補}
+    """,
+    "docs/00-project/revisions.yaml": """
+        revisions:
+          - {version: req/v1, date: 2027-05-28, docs: [DOC-R01], summary: 要件定義の初版, approved_by: SH-16}
+    """,
+    "docs/00-project/impact-reviews.yaml": """
+        items:
+          - {id: "FN-001>docs/02-design/01-functions/functions.yaml", origin: FN-001, file: docs/02-design/01-functions/functions.yaml, stage: 設計, status: 要確認, fingerprint: a1}
+          - {id: "FN-001>docs/02-design/02-screens/screens.yaml", origin: FN-001, file: docs/02-design/02-screens/screens.yaml, stage: 設計, status: 確認済, fingerprint: a1, result: 直した, by: SH-16, on: 2027-06-03}
+    """,
+}
+
+
+def sources(files: dict[str, str]) -> tuple[dict, dict]:
+    srcs = {rel: yaml.safe_load(textwrap.dedent(body)) for rel, body in files.items() if rel != "project.yaml"}
+    project = (yaml.safe_load(textwrap.dedent(files.get("project.yaml", "project: {}"))) or {}).get("project") or {}
+    return srcs, project
+
+
+def page(files=FILES, **kw) -> tuple[dict, str]:
+    srcs, project = sources(files)
+    m = onboarding.model(srcs, CATALOG, project, "2027-06-05", **kw)
+    body, _toc = onboarding.body_html(m)
+    return m, body
+
+
+def chapter(body: str, name: str) -> str:
+    i = CHAPTERS.index(name)
+    start = body.index(f">{name}</h2>")
+    end = body.index(f">{CHAPTERS[i + 1]}</h2>") if i + 1 < len(CHAPTERS) else len(body)
+    return body[start:end]
+
+
+def text(fragment: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", fragment))
+
+
+def test_目録に社内向けの案件概要がある():
+    d = next(x for x in CATALOG["documents"] if x["id"] == "DOC-X05")
+    assert d["name"] == "案件概要"
+    assert d["audience"] == "社内" and d["builtin"] == "onboarding"
+    assert d["formats"] == ["html"] and d["map"] is False
+    assert d["purpose"] and d["readers"]
+    assert any("途中から" in r["who"] for r in d["readers"])
+
+
+def test_14の章を順に出し_原本の値をそのまま載せる():
+    _m, body = page()
+    heads = re.findall(r'<h2 id="[^"]+">(?:<span class="no">[^<]*</span>)?([^<]+)</h2>', body)
+    assert heads == CHAPTERS
+    t = text(body)
+    for want in ("試しの販売管理", "医療機器の卸", "受注から請求までを一つにつなぐ", "請求書の発行まで 5 営業日 → 2 営業日",
+                 "2028-01-11 に稼働する", "受注の登録", "仕入と買掛", "別の案件で扱う", "取引はすべて企業間", "フルスクラッチで作る",
+                 "ステアリング会議", "要件の承認", "案件の連絡の部屋"):
+        assert want in t, want
+    # 人は呼び名で出す（ID を見せない）
+    assert "開発側の PM" in text(chapter(body, "体制と会議体"))
+    assert "SH-16" not in text(chapter(body, "体制と会議体"))
+    # 業務ごとの業務要件の数（数えた値だけ）
+    biz = text(chapter(body, "業務の全体"))
+    assert re.search(r"受注 2", biz) and re.search(r"請求 1", biz)
+
+
+def test_作るものの規模は数えた値だけを出し_無い原本は0件と書かない():
+    _m, body = page()
+    t = text(chapter(body, "作るものの規模"))
+    assert re.search(r"業務 2", t) and re.search(r"業務要件 3", t) and re.search(r"機能要件 2", t) and re.search(r"想定の画面 1", t)
+    assert "—（まだ無い）" in t   # 設計の原本（画面一覧など）はまだ無い
+    assert not re.search(r"画面（設計） 0", t)
+
+
+def test_原本が無い章は欠けと書き_推測で埋めない():
+    _m, body = page({"project.yaml": "project: {name: 空の案件}"})
+    heads = re.findall(r'<h2 id="[^"]+">(?:<span class="no">[^<]*</span>)?([^<]+)</h2>', body)
+    assert heads == CHAPTERS   # 章は消さない
+    assert "まだ無い" in text(chapter(body, "目的と目標"))
+    assert "質問の窓口が決まっていない" in text(chapter(body, "体制と会議体"))
+    assert "0 件" in text(chapter(body, "まだ決まっていないこと"))
+    assert "最初の版" in text(chapter(body, "前回からの変化"))
+
+
+def test_範囲に対象外が無ければ_対象外の定めが無いと出す():
+    files = dict(FILES)
+    files["docs/01-requirements/01-requests/scope.yaml"] = "in_scope: [{item: 受注}]\n"
+    _m, body = page(files)
+    assert "対象外の定めが無い" in text(chapter(body, "範囲"))
+
+
+def test_雛形の空の原本でも落ちない():
+    blank = ROOT / "templates/blank/原本"
+    srcs = {p.relative_to(blank).as_posix(): yaml.safe_load(p.read_text(encoding="utf-8"))
+            for p in sorted(blank.rglob("*.yaml"))}
+    assert len(srcs) > 20
+    m = onboarding.model(srcs, CATALOG, {"name": "雛形"}, "2027-06-05")
+    body, toc = onboarding.body_html(m)
+    assert len(toc) >= len(CHAPTERS)
+    assert "Traceback" not in body and "None" not in text(body)
+
+
+def test_決定の経緯の欠けに札を付け_置き換えられた決定は出さない():
+    _m, body = page()
+    t = text(chapter(body, "決まったこと"))
+    assert "DC-003" in t and "DC-001" in t
+    assert "DC-002" not in t   # DC-003 が置き換えた
+    assert t.index("DC-003") < t.index("DC-001")   # 新しい順
+    files = dict(FILES)
+    files["docs/00-project/decisions.yaml"] = "items: [{id: DC-009, decision: 根拠の無い決定, decided_on: 2027-05-01, decided_by: PM}]\n"
+    _m, body = page(files)
+    assert "経緯が無い" in text(chapter(body, "決まったこと"))
+    assert re.search(r"計画 1", text(chapter(page()[1], "決まったこと")))   # 分野ごとの数（置き換えられた決定を除く）
+
+
+def test_まだ決まっていないことは_回答待ちの問合せと_対応中のリスクと_設計の課題():
+    _m, body = page()
+    t = text(chapter(body, "まだ決まっていないこと"))
+    assert "INQ-001" in t and "INQ-003" in t and "INQ-002" not in t   # 反映済は出さない
+    assert "内部" in t and "顧客" in t   # 回答する側を列に出す
+    assert "RK-02" in t and "RK-01" in t and "RK-03" not in t
+    assert t.index("RK-02") < t.index("RK-01")   # 影響の大きい順
+    assert "受注の保留の扱いが要件と設計で食い違う" in t   # 設計の課題を持つ最新の設計の実行の記録から
+    assert "20270601-0900-design" in t
+
+
+def test_用語は確定したものを原本で多く使われる順に():
+    _m, body = page()
+    t = text(chapter(body, "最初に覚える言葉"))
+    assert "受注" in t and "与信" in t and "候補の語" not in t
+    assert t.index("医療機関からの注文") < t.index("取引先ごとの売掛の上限")   # 受注の方が多く出る
+    assert "オーダー" in t   # 避ける言い方
+
+
+def test_前回からの変化は_要確認の組を文書ごとに数える():
+    m, body = page(doc_of_rel={"docs/02-design/01-functions/functions.yaml": ["DOC-D02"],
+                               "docs/02-design/02-screens/screens.yaml": ["DOC-D03"]})
+    t = text(chapter(body, "前回からの変化"))
+    assert "req/v1" in t or "要件定義の承認" in t
+    assert "要件定義の初版" in t
+    assert re.search(r"要確認の組: 1 件", t) and "確認済 1 件" in t
+    assert "DOC-D02" in t
+    assert m["stale_pairs"] == 1
+
+
+def test_冒頭に鮮度の札がある():
+    _m, body = page()
+    head = body[:body.index("</h2>")] if "</h2>" in body else body
+    band = re.search(r'<div class="fresh">(.*?)</div>', body, re.S)
+    assert band, head
+    b = text(band.group(1))
+    assert "2027-06-05" in b and "req/v1" in b and "要確認の組 1 件" in b
+
+
+def test_同じ原本からは同じ頁になる():
+    assert page()[1] == page()[1]
+
+
+def test_検査は欠けを警告し_フェーズゲートでは要確認の残りをエラーにする():
+    srcs, _ = sources({"project.yaml": "project: {}", "docs/00-project/impact-reviews.yaml": FILES["docs/00-project/impact-reviews.yaml"],
+                       "docs/00-project/decisions.yaml": "items: [{id: DC-009, decision: 根拠の無い決定, decided_on: 2027-05-01, decided_by: PM}]\n"})
+    found = onboarding.check(srcs)
+    codes = {(lv, code) for lv, code, _msg in found}
+    assert ("警告", "OB-C1") in codes and ("警告", "OB-C5") in codes
+    assert not any(lv == "エラー" for lv, _c, _m in found)
+    msgs = " ".join(msg for _lv, _c, msg in found)
+    assert "plan.yaml" in msgs and "DC-009" in msgs and "窓口" in msgs
+    gate = onboarding.check(srcs, gate=True)
+    assert ("エラー", "OB-C5") in {(lv, c) for lv, c, _ in gate}
+    assert ("エラー", "OB-C1") in {(lv, c) for lv, c, _ in gate}   # 2・3・8・9 章の欄が無いままのフェーズゲート
+    full, _ = sources(FILES)
+    full["docs/00-project/impact-reviews.yaml"] = {"items": []}
+    assert [x for x in onboarding.check(full, gate=True) if x[0] == "エラー"] == []
+    assert [c for _lv, c, msg in onboarding.check(full) if "DC-002" in msg] == ["OB-C1"]   # 根拠の無い決定は警告だけ
+
+
+def test_render_は案件概要を社内向けの名前で作り_成果物一覧とPJ計画書に窓口を出さない(tmp_path):
+    import render
+    from test_render import make
+    files = {k: v for k, v in FILES.items() if k != "project.yaml"}
+    root = make(tmp_path, files)
+    (root / "project.yaml").write_text(textwrap.dedent(FILES["project.yaml"]), encoding="utf-8")
+    out = tmp_path / "out"
+    render.render(root, out, today="2027-06-05")
+    hits = sorted(out.rglob("*DOC-X05_*.html"))
+    assert [h.name for h in hits] == ["_DOC-X05_案件概要.html"]   # 社内向け: 名前が _ で始まり Pages に出ない
+    x05 = hits[0].read_text(encoding="utf-8")
+    assert "案件の連絡の部屋" in x05 and '<figure class="fig"' in x05   # 図は既存の部品（範囲の図など）
+    assert "assets/doc.css" in x05   # 案件の文書と同じ頁の枠
+    assert "DOC-X05" not in (out / "index.html").read_text(encoding="utf-8")   # 成果物一覧に出さない
+    assert "DOC-X05" in (out / "_trace.html").read_text(encoding="utf-8")
+    for p in out.rglob("DOC-P01_*.html"):
+        assert "案件の連絡の部屋" not in p.read_text(encoding="utf-8")   # 受け入れの窓口は客先向けの PJ 計画書に出さない

@@ -77,7 +77,8 @@ def run_dir(root: pathlib.Path, name: str, records: list[dict], run: dict | None
 def good_records() -> list[dict]:
     t = "2028-02-15T10:0{}:00+09:00"
     return [
-        {"kind": "step", "it": "IT-01", "pattern": "P1", "no": 1, "image": "IT-01_P01_S01.png", "at": t.format(1)},
+        {"kind": "step", "it": "IT-01", "pattern": "P1", "no": 1, "image": "IT-01_P01_S01.png", "at": t.format(1),
+         "scenario": "営業事務が電話で受けた注文を登録すると受注が確定する"},
         {"kind": "step", "it": "IT-01", "pattern": "P1", "no": 2, "image": "IT-01_P01_S02_登録.png", "at": t.format(2)},
         {"kind": "step", "it": "IT-01", "pattern": "P1", "no": 3, "image": "IT-01_P01_S03.png", "at": t.format(3)},
         {"kind": "expect", "it": "IT-01", "pattern": "P1", "no": 1, "actual": "画面に「受注を登録しました（受注番号 J0000001）」",
@@ -238,7 +239,7 @@ def test_画像は表の下に置き_画像どうしも表とも重ならない(
     spans = []
     for im in ws._images:
         top = im.anchor._from.row + 1   # anchor は 0 始まり
-        h_pt, r, acc = im.height * 0.75, top, 0.0
+        h_pt, r, acc = im.anchor.ext.cy / 12700, top, 0.0   # 見せる高さ（EMU → pt）
         while acc < h_pt:
             acc += ws.row_dimensions[r].height or 15
             r += 1

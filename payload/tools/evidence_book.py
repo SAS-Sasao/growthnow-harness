@@ -48,7 +48,7 @@ VERDICTS = ("OK", "NG", "保留", "未実施")
 RUN_KEYS = ("spec_tag", "commit", "executor", "started")
 IMG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
 UT_RE = re.compile(r"UT_?(\d{3})", re.I)
-IMG_MAX_W = 760   # 画像の幅（px）。列の幅の合計（約 112 字）に収め、印刷で横に切れない
+IMG_KEEP_W = 1600   # 画像の画素はこの幅まで落とさずに持つ（Excel で拡大して読める）。超えるときだけ縮める
 ROW_PT = 15.0     # 画像を置く行の高さ（pt）。行の高さを固定して、画像の下端を行で数える
 DOCS = {
     "DOC-T06": {"name": "結合テスト成績書",
@@ -159,6 +159,23 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tupl
     return out
 
 
+def _order(k: tuple[str, str]) -> tuple:
+    """IT-01 P2 が IT-01 P10 より前に来る並び。"""
+    return tuple(int(x) if x.isdigit() else x for part in k for x in re.split(r"(\d+)", part))
+
+
+def when(v) -> str:
+    """ISO 8601 の時刻を人が読む形に（2028-02-15T10:05:00+09:00 → 2028-02-15 10:05:00）。"""
+    m = re.match(r"(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2})?)", str(v or ""))
+    return f"{m.group(1)} {m.group(2)}" if m else str(v or "")
+
+
+def first_at(r: dict) -> str:
+    """パターンの記録のうち、いちばん早い時刻（実施日時）。"""
+    ats = sorted(str(x.get("at")) for x in list(r["steps"].values()) + list(r["expects"].values()) if x.get("at"))
+    return when(ats[0]) if ats else ""
+
+
 def _int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and v >= 1
 
@@ -251,7 +268,7 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
         its = {str(it["id"]) for it in spec if names & set(map(str, _as_list(it.get("scenarios"))))}
         targets = {k for k in idx if k[0] in its}
     res = results(root, spec, runs)
-    miss = sorted(f"{a} {b}" for (a, b), r in res.items() if (a, b) in targets and r["verdict"] == "未実施")
+    miss = [f"{a} {b}" for (a, b), r in sorted(res.items(), key=lambda kv: _order(kv[0])) if (a, b) in targets and r["verdict"] == "未実施"]
     if miss:
         out.append(("error" if strict else "warn", EVIDENCE,
                     f"未実施のパターン {len(miss)} 件（対象 {len(targets)} 件）: " + "、".join(miss)))
@@ -302,19 +319,31 @@ def _nums(bk: DB.Book) -> None:
                 c.number_format = "#,##0"
 
 
-def _put_image(ws, path: pathlib.Path, row: int) -> int:
-    """row の行に画像を置き、画像の下端の次の行を返す。画像の範囲の行は高さを固定し、文字を置かない（表にかぶらない）。"""
+def _mark_ng(bk: DB.Book, col: int) -> None:
+    """直前に足した表のシートの判定の列の NG を赤の太字にする（色だけに頼らず、文字でも NG と書いてある）。"""
+    from openpyxl.styles import Font
+    ws = bk.wb[bk.toc[-1][1]]
+    for row in ws.iter_rows(min_row=5, min_col=col, max_col=col):
+        for c in row:
+            if c.value == "NG":
+                c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("ng"))
+
+
+def _put_image(ws, path: pathlib.Path, row: int, width_px: int) -> int:
+    """row の行に画像を置き、画像の下端の次の行を返す。画像の範囲の行は高さを固定し、文字を置かない（表にかぶらない）。
+    見せる幅は表の幅（width_px）に合わせ、画素は IMG_KEEP_W まで落とさない。"""
     from openpyxl.drawing.image import Image as XLImage
     from PIL import Image
     with Image.open(path) as im:
         im = im.convert("RGB")
         w, h = im.size
-        k = min(1.0, IMG_MAX_W / w)
-        if k < 1.0:
-            im = im.resize((int(w * k), int(h * k)), Image.LANCZOS)
+        if w > IMG_KEEP_W:
+            im = im.resize((IMG_KEEP_W, int(h * IMG_KEEP_W / w)), Image.LANCZOS)
         buf = io.BytesIO()
         im.save(buf, format="PNG", optimize=True)
     img = XLImage(io.BytesIO(buf.getvalue()))
+    k = min(1.0, width_px / w)
+    img.width, img.height = int(w * k), int(h * k)
     n = math.ceil(img.height * 0.75 / ROW_PT) + 1
     for r in range(row, row + n):
         ws.row_dimensions[r].height = ROW_PT
@@ -368,7 +397,7 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int) 
 
 
 # ---------------------------------------------------------------- 結合テスト成績書
-PAT_COLS = [("No.", 8), ("操作・期待値", 46), ("実際", 40), ("判定", 9), ("時刻・画面", 22)]
+PAT_COLS = [("No.", 14), ("操作・期待値", 46), ("実際", 40), ("判定", 9), ("時刻・画面", 22)]
 
 
 def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[str, str], sub: int) -> str:
@@ -383,12 +412,14 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     bk._lead(ws, bk.toc[-1][2], ncol)
     m = r["run"] or {}
     prev = f"{r['runs']} 回目（前の回の判定: {r['previous']}）" if r["runs"] > 1 else (f"{r['runs']} 回目" if r["runs"] else "—")
+    gherkin = sorted({str(x.get("scenario")) for x in list(r["steps"].values()) + list(r["expects"].values()) if x.get("scenario")})
     pairs = [("シナリオ No.", f"{it['id']}（結合テスト仕様書のシナリオ No.{no}）"), ("シナリオ", it.get("name", "")),
              ("パターン", f"{pid} {p.get('name', '')}"), ("観点", p.get("aspect", "")),
-             ("対応する機能", "\n".join(f"{fns.get(f, '')}（{f}）" if fns.get(f) else f for f in map(str, _as_list(it.get("fn"))))),
-             ("受け入れのシナリオ", "\n".join(map(str, _as_list(it.get("scenarios"))))),
-             ("前提", p.get("precondition") or it.get("precondition") or ""), ("入力", "\n".join(map(str, _as_list(p.get("input"))))),
-             ("判定", r["verdict"]), ("備考", r["note"]), ("実施日時", f"{m.get('started', '')}〜{m.get('finished', '')}" if m else ""),
+             ("対応する機能", "、".join(f"{fns.get(f, '')}（{f}）" if fns.get(f) else f for f in map(str, _as_list(it.get("fn")))))]
+    if gherkin:   # 実施の記録が指した受け入れのシナリオだけ（シナリオ全体の一覧は結合テスト仕様書の 3 章）
+        pairs.append(("受け入れのシナリオ", "\n".join(gherkin)))
+    pairs += [("前提", p.get("precondition") or it.get("precondition") or ""), ("入力", "\n".join(map(str, _as_list(p.get("input"))))),
+             ("判定", r["verdict"]), ("備考", r["note"]), ("実施日時", first_at(r) or "—"),
              ("実施者", m.get("executor", "")), ("版", _run_text([m]) if m else ""), ("実施の環境", m.get("env", "")), ("実施の回", prev)]
     row = _kv(ws, 4, pairs, ncol) + 1
     shots: list[tuple[str, pathlib.Path]] = []
@@ -399,7 +430,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         lab = f"【画面】手順 {i} の後（{img}）" if img else ""
         if img and r["dir"] is not None and (r["dir"] / img).is_file():
             shots.append((lab, r["dir"] / img))
-        steps.append([i, s, "", "", "\n".join(x for x in (rec.get("at", ""), "画面あり（下）" if img else "") if x) or "—"])
+        steps.append([i, s, "—", "—", "\n".join(x for x in (when(rec.get("at")), "画面あり（下）" if img else "") if x) or "—"])
     row = _grid(ws, row, "手順", [h for h, _ in PAT_COLS], steps, ncol)
     exps = []
     for i, e in enumerate(_as_list(p.get("expected")), 1):
@@ -408,17 +439,25 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         if img and r["dir"] is not None and (r["dir"] / img).is_file():
             shots.append((f"【画面】期待値 {i} の確かめ（{img}）", r["dir"] / img))
         exps.append([i, e, rec.get("actual", ""), rec.get("result", "未実施"),
-                     "\n".join(x for x in (rec.get("at", ""), "画面あり（下）" if img else "") if x) or "—"])
+                     "\n".join(x for x in (when(rec.get("at")), "画面あり（下）" if img else "") if x) or "—"])
     row = _grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
-    DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze=None)
+    DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A4")
+    from openpyxl.styles import Alignment
+    title = ws.cell(row=1, column=1)
+    if DL.dwidth(str(title.value)) * 1.4 > sum(w for _, w in PAT_COLS):   # 見出しの字は本文より大きいので、幅の 1.4 倍で折り返す
+        title.alignment = Alignment(wrap_text=True, vertical="top")
+        ws.row_dimensions[1].height = DL.row_height_pt(2, ST.pt("h3", "word"))
     from openpyxl.styles import Font
     from openpyxl.worksheet.pagebreak import Break
-    for lab, path in shots:
-        ws.row_breaks.append(Break(id=row - 1))   # 画像は 1 枚ずつ新しい頁から（頁の途中で切れない）
+    width_px = int(DL.used_width_pt(ws, ncol) / 0.75 * 0.98)   # 表の幅（pt → px）に合わせる
+    for i, (lab, path) in enumerate(shots):
+        if i % 2 == 0:   # 画像は A4 縦 1 頁に 2 枚。頁の途中で切れないよう、2 枚ごとに頁を改める
+            ws.row_breaks.append(Break(id=row - 1))
         c = ws.cell(row=row, column=1, value=lab)
         c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
-        row = _put_image(ws, path, row + 1) + 1
+        ws.row_dimensions[row].height = DL.row_height_pt(1, ST.pt("body", "excel")) + 6   # 見出しの字が画像の上端にかからない
+        row = _put_image(ws, path, row + 1, width_px) + 1
     return ws.title
 
 
@@ -451,11 +490,12 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
             r = rs[str(p["id"])]
             m = r["run"] or {}
             lst_rows.append([str(p["id"]), DB.Link(str(p.get("name", "")), f"#'{sheets[str(p['id'])]}'!A1"), p.get("aspect", ""), r["verdict"],
-                             m.get("started", "") or "—", m.get("executor", "") or "—", r["runs"] or "—", r["note"] or "—"])
+                             first_at(r) or "—", m.get("executor", "") or "—", r["runs"] or "—", r["note"] or "—"])
         bk.table("結果の一覧", f"パターンごとの判定を示す。{count_text(c)}。パターンの名前から各シートへ移る。",
                  [("No.", 7, "id"), ("パターン", 40, "link"), ("観点", 12, "short"), ("判定", 9, "short"), ("実施日時", 20, "text"),
-                  ("実施者", 20, "text"), ("回", 6, "num"), ("備考", 36, "text")], lst_rows)
+                  ("実施者", 20, "text"), ("実施の回", 8, "num"), ("備考", 36, "text")], lst_rows)
         _nums(bk)
+        _mark_ng(bk, 4)
         # 結果の一覧を先頭の章にする（シートと目次の順を 1 → 2-1… に並べ直す）
         wb = bk.wb
         lst = bk.toc.pop()

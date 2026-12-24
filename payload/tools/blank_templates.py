@@ -492,7 +492,7 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
         sources = write_sources(root, catalog, out / SOURCES)
         project_dir(root, catalog, tmp, sources)
         with patched():
-            res = R.render(tmp, out, today=TODAY, office_fit="off")
+            res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
     (out / R.TRACE).unlink(missing_ok=True)
     made = dict(res["documents"])
     lists = R.DL.load_lists(root)[0]

@@ -5,6 +5,7 @@ import textwrap
 
 import check_levels
 import customer_words as CW
+import deliverable_paths as DP
 import deliverable_spec as DS
 import openpyxl
 import pj_manage
@@ -324,7 +325,7 @@ def test_出来上がった定義書の全文で_目録と定義の_AI_の語を
         files[DS.PROJECT_FILE] = yaml.safe_dump({"documents": [{"id": "DOC-R01", "grain": text}]}, allow_unicode=True)
     root = make(tmp_path, files)
     (root / "docs/documents.yaml").write_text(yaml.safe_dump(cat, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    out = root / "deliverables/00-common"
+    out = root / DP.OUT / DP.STAGES["X"]
     out.mkdir(parents=True)
     render_slides.build(root, out / "DOC-X04_成果物定義書.pptx", render_slides.mappings()["DOC-X04"])
     rep = spec_check.Report()

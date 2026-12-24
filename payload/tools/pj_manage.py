@@ -589,7 +589,7 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         return "・".join(names) if len(names) <= 4 else f"{'・'.join(names[:3])} ほか {len(names) - 3} 件"
     rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(groups[k])} for k in sorted(groups)]
     if review is not None:
-        place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW) if hasattr(DP, "REVIEW") else DP.join(DP.OUT, DP.REVIEW_DIR)
+        place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW)
         rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル）"})
     return rows
 

@@ -50,7 +50,7 @@ def test_点検表の形_どの項目にも条件と言葉と問いと案があ�
     for want in ("パスワードを忘れたときの再設定", "パスワードの変更", "連続して失敗したときのロックと解除", "ログアウト", "多要素認証の要否",
                  "利用者の停止（退職・異動・取引の終わり）", "一覧の出力（CSV・Excel）", "取り込めなかったデータの扱い", "エラーのときの画面"):
         assert want in names, want
-    lists = yaml.safe_load((RM.HERE / "docs/lists.yaml").read_text(encoding="utf-8"))
+    lists = yaml.safe_load((RM.HERE / "tests/tools/fixtures/lists.yaml").read_text(encoding="utf-8"))
     assert "提案" in lists["lists"]["inquiry_kind"]["values"]
 
 

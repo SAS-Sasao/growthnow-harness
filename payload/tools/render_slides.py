@@ -6888,6 +6888,42 @@ RENDERERS = {"master_schedule": r_master_schedule, "tally": r_tally, "gates": r_
              "money": r_money, "nfr_grade": r_nfr, "bullets": r_bullets, "appendix": r_appendix, "guide_map": r_guide_map,
              "points": r_points, "screens": r_screens, "states": r_states, "manage": r_manage}
 RENDERERS["screen_flow"] = r_screen_flow
+
+
+def r_system_flow(deck, root, sec):
+    """システム化業務フロー（誰が・どのシステムを使うか。全体 = 業務の単位。tools/system_flow.py）: 図の枚と、対の表の枚。"""
+    import diagrams as DG
+    import system_flow as SF
+    data = {pathlib.PurePosixPath(p).stem: load_yaml(root, p) or {} for p in [sec["source"], *(sec.get("with") or [])]}
+    DG.set_people(data)
+    m = SF.overview_model(data, SF.Refs(data, "req"))
+    lab = sec.get("label") or TYPE_LABEL[sec["type"]]
+    if not m:
+        s = deck.add("本文", lab, covers=sec.get("covers"), detail=sec.get("detail"))
+        box(s, MARGIN, BODY_TOP, W - 2 * MARGIN, Inches(1.2), "業務の手順の流れがまだ無い", dash=True)
+        return
+    width = W - 2 * MARGIN
+    avail = FIG_BOTTOM - BODY_TOP
+    pages = SF.layout(m, avail / Pt(1), width / Pt(1))
+    n = len(m["bands"])
+    for page in pages:
+        k = f"（{page['page']}/{page['pages']}）" if page["pages"] > 1 else ""
+        s = deck.add("図・表", f"{lab}: {count_of(n, '業務')}で、誰がどのシステムを使うか{k}", covers=sec.get("covers"), detail=sec.get("detail"))
+        scale = min(1.0, avail / Pt(page["h"]), width / Pt(page["w"]))
+        SF.draw_pptx(sys.modules[__name__], s, page, int(MARGIN + (width - Pt(page["w"]) * scale) / 2), BODY_TOP, scale)
+    cols = SF.cols_for(m)
+    wide = {"bp": 1.5, "who": 1.8, "step": 3.0, "screen": 1.9, "func": 2.4, "data": 1.6, "ext": 1.1}
+    table = SF.table_rows(data, m)
+    rows = [[r[k] for k, _ in cols] for r in table]
+    note = SF.missing_note(table)
+    lead_table(deck, f"{lab}の対の表（業務 × 担当）",
+               "図の箱を業務と担当ごとに 1 行にした。画面・帳票・機能・データは省かずに全部を並べた。" + (f"{note}。" if note else "")
+               + "".join(f"{x}。" for x in m["notes"]),
+               [t for _, t in cols], rows, [wide[k] for k, _ in cols], detail=sec.get("detail"), covers=sec.get("covers"))
+
+
+RENDERERS["system_flow"] = r_system_flow
+TYPE_LABEL["system_flow"] = "システム化業務フロー"
 RENDERERS["business_overview"] = r_business_overview
 TYPE_LABEL["screen_flow"] = "画面の遷移図"
 
@@ -7237,6 +7273,8 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
         files.append(pathlib.Path(__file__).resolve().parent / "pj_manage.py")   # PJ の運営の枚（PJ 計画書だけ。運営の文が変われば作り直す）
     if any(isinstance(sl, dict) and sl.get("type") == "environments" for sl in m.get("slides") or []):
         files.append(pathlib.Path(__file__).resolve().parent / "infra_docs.py")   # 環境の全体像の枚（インフラ方針書・インフラ設計書だけ）
+    if any(isinstance(sl, dict) and sl.get("type") == "system_flow" for sl in m.get("slides") or []):
+        files.append(pathlib.Path(__file__).resolve().parent / "system_flow.py")   # システム化業務フローの枚（配置と描画）
     me = pathlib.Path(__file__).resolve()
     used = FP.reachable(me.parent, me.stem, (("subsystems", "slide_variant"),) if variant else ())
     h = hashlib.sha256()

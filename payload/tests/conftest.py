@@ -36,6 +36,26 @@ def pytest_collection_modifyitems(config, items):
             item.add_marker(pytest.mark.skip(reason=E2E_SKIP_WHY))
 
 
+@pytest.fixture(autouse=True)
+def _lint_every_figure(monkeypatch):
+    """テストで描いた図は全部、図の部品の検査（tools/figure_lint.py）に通す。箱の半端な重なりと、箱の中を通る矢印で落ちる。"""
+    try:
+        import diagrams
+        import figure_lint
+    except ImportError:   # 図の道具が要らないテスト
+        yield
+        return
+    render = diagrams.render_figure
+
+    def checked(kind, data, *a, **k):
+        html = render(kind, data, *a, **k)
+        assert figure_lint.lint_svg(html) == [], f"図（{kind}）の部品の決まり"
+        return html
+
+    monkeypatch.setattr(diagrams, "render_figure", checked)
+    yield
+
+
 def pytest_configure(config):
     for name, why in ENV_MARKERS.items():
         config.addinivalue_line("markers", f"{name}: {why}")

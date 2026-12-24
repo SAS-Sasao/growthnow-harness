@@ -1117,8 +1117,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="番号">373</td>
-<td data-label="内容"><div class="cw xl">設計書の Excel の表紙（列の幅 20・34・56）と「出典と生成」のシート（幅 88）は、本物の Excel 16.0 で A4 縦に刷ると本文が 5.76pt・7.32pt に縮む（2026-12-25 に成績書で測った。パターンのシートの幅 61 は 9.12pt）。成績書は子のクラスで幅を 61 にしたが、ほかの 60 余りの文書の既定は変えていない。既定を変えると全部の雛形と成果物が変わるので、判断の上で直す（<code class="nw">design_books.Book.COVER_COLS</code>・<code class="nw">SOURCE_WIDTH</code>）</div></td>
-<td data-label="状態"><div class="cw xl">未着手（判断が要る）</div></td>
+<td data-label="内容"><div class="cw xl">設計書の Excel の表紙（列の幅 20・34・56）と「出典と生成」のシート（幅 88）は、本物の Excel 16.0 で A4 縦に刷ると本文が 5.76pt・7.32pt に縮む（2026-12-25 に成績書で測った。パターンのシートの幅 61 は 9.12pt）。成績書は子のクラスで幅を 61 にしたが、ほかの 60 余りの文書の既定は変えていない。直し方は成績書と同じ幅の考え（A4 縦は列の幅の合計を 61 以下、列の多い表は 88 以下で A4 横）で、共通の書き出しの既定（<code class="nw">design_books.Book.COVER_COLS</code>・<code class="nw">SOURCE_WIDTH</code>）を 1 か所直す</div></td>
+<td data-label="状態"><div class="cw xl">直すと決めた（2026-12-25。客先が読む物で、読める字の下限を割っているため）。次の版（0.9.0 の後、フォルダ分けのマージの後の別の PR。全部の雛形が変わる）。測った値: 表紙 5.76pt・出典と生成 7.32pt・幅 61 のシート 9.12pt（Microsoft Excel 16.0 で PDF にして測った）</div></td>
 </tr>
 </tbody>
 </table>

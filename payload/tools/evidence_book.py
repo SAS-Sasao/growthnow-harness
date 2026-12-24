@@ -1008,18 +1008,21 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
 
 # ---------------------------------------------------------------- コマンド
 # ---------------------------------------------------------------- GitHub に置く前の確かめ（レビューの指摘 11）
-def attach_check(runner=None) -> tuple[bool, str]:
+def attach_check(run=None, root: pathlib.Path | None = None) -> tuple[bool, str]:
     """証跡（画面・ログ・DB の記録・成績書）を、このリポジトリの Release や Actions の成果物に置いてよいか。
     公開のリポジトリでは、Release の添付は誰でも、Actions の成果物はサインインした誰でも取れる（GitHub Docs「Downloading workflow
-    artifacts」: read access のある人）。非公開（PRIVATE・INTERNAL）と確かめられたときだけ置く。分からなければ止める。"""
-    run = runner or (lambda args: __import__("subprocess").run(args, check=True, capture_output=True, text=True).stdout)
+    artifacts」: read access のある人）。非公開（private・internal）と確かめられたときだけ置く。
+    公開の範囲は REST（gh_rest.api の repos/{repo} の visibility）で取る（GraphQL はクラウドのセッションで動かない）。
+    取れなかったとき（権限なし・通信の失敗・空）は公開とみなして置かない。"""
+    import gh_rest
     try:
-        vis = str(run(["gh", "repo", "view", "--json", "visibility", "-q", ".visibility"]) or "").strip().upper()
-    except Exception as e:   # gh が無い・認証が無い: 確かめられないので止める
-        return False, f"リポジトリの公開の範囲を確かめられない（{e}）。証跡は GitHub に添えない"
+        got = gh_rest.api(root or pathlib.Path("."), run or gh_rest.sh, "repos/{repo}")
+        vis = str((got or {}).get("visibility") or "").strip().upper() if isinstance(got, dict) else ""
+    except Exception as e:   # gh が無い・認証が無い・通信の失敗・リポジトリが分からない
+        return False, f"リポジトリの公開の範囲を確かめられない（{e}）。公開とみなし、証跡は GitHub に添えない"
     if vis in ("PRIVATE", "INTERNAL"):
         return True, f"リポジトリは {vis}。証跡を Release と Actions の成果物に置いてよい"
-    return False, (f"リポジトリの公開の範囲が {vis or '不明'}。証跡は Release にも Actions の成果物にも添えない"
+    return False, (f"リポジトリの公開の範囲が {vis or '不明（公開とみなす）'}。証跡は Release にも Actions の成果物にも添えない"
                    "（PJ 計画書の文書の置き場所 management.documents.place の、権限のある共有の場に置く）")
 
 
@@ -1039,7 +1042,7 @@ def main(argv: list[str] | None = None) -> int:
     out = pathlib.Path(a.out).resolve() if a.out else root / OUT
     today = a.date or __import__("datetime").date.today().isoformat()
     if a.cmd == "attach-check":
-        ok, msg = attach_check()
+        ok, msg = attach_check(root=root)
         print(msg)
         return 0 if ok else 1
     if a.cmd == "check":

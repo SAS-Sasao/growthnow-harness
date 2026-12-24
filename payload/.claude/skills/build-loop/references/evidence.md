@@ -30,7 +30,7 @@
 | 工程の関門（結合テストの完了） | 非公開のリポジトリの、その版のタグの GitHub Release に、成績書と記録を 1 つにまとめたファイルを添える | Release を消さない限り残る。1 ファイル 2 GiB 未満（出典: GitHub Docs「About releases」） |
 
 - 成績書の Excel・画像・ログ・DB の記録は **リポジトリにコミットしない**（画像で履歴が重くなり、伏せる前の値が混ざると履歴から消せない）
-- **公開のリポジトリでは、上の 2 つのどちらにも置かない**。Release の添付は誰でも、Actions の成果物はサインインした誰でも取れる（出典: GitHub Docs「Downloading workflow artifacts」: read access のある人が取れる）。置く前に `uv run python tools/evidence_book.py attach-check` を回す（`gh repo view --json visibility` が PRIVATE か INTERNAL のときだけ終了コード 0。公開・不明は 1）。公開のリポジトリの証跡は、PJ 計画書の文書の置き場所（`management.documents.place`）の、権限のある共有の場に置く。workflow で画面の画像や記録を成果物に上げる段は、`if: github.event.repository.private` を付けて非公開のときだけ動かす（案件に配る `visual-check.yml` の「PNG を残す」もそうしてある。付け忘れは `test_evidence_book` が止める）
+- **公開のリポジトリでは、上の 2 つのどちらにも置かない**。Release の添付は誰でも、Actions の成果物はサインインした誰でも取れる（出典: GitHub Docs「Downloading workflow artifacts」: read access のある人が取れる）。置く前に `uv run python tools/evidence_book.py attach-check` を回す（REST の `gh api repos/<owner>/<name>` の `visibility`（`tools/gh_rest.py` と同じ呼び方） が private か internal のときだけ終了コード 0。公開と、権限が無い・通信の失敗・空で取れなかったときは公開とみなして 1）。公開のリポジトリの証跡は、PJ 計画書の文書の置き場所（`management.documents.place`）の、権限のある共有の場に置く。workflow で画面の画像や記録を成果物に上げる段は、`if: github.event.repository.private` を付けて非公開のときだけ動かす（案件に配る `visual-check.yml` の「PNG を残す」もそうしてある。付け忘れは `test_evidence_book` が止める）
 - 関門で Release に添える手順（今は手で行う。道具にするのは backlog 356）:
   0. `uv run python tools/evidence_book.py attach-check` の終了コードが 0 であること（リポジトリの visibility が非公開。公開・不明なら添えない）
   1. 結合テストの完了を判定した回の `out/evidence/<回>/` と `out/evidence/成績書/` を、Actions の成果物から取り出す（`gh run download <run-id> -n <成果物の名前>`）

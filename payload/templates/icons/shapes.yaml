@@ -47,3 +47,20 @@ lanes:
   system:   {name: 新しいシステム, glyph: app}
   external: {name: 外部のシステム, glyph: external}
   tbd:      {name: 未定, glyph: unknown}
+
+# 業務全体図（business_overview）の拠点の印と、渡すものの印。どれも自前の線の絵（外部のアイコンは使わない）。
+# 拠点は名前の言葉で種類を当てる（tools/business_overview.py の PLACE_KINDS。上から順）
+places:
+  warehouse: {name: 倉庫・物流の拠点, glyph: warehouse}
+  hospital:  {name: 医療機関, glyph: hospital}
+  factory:   {name: 工場, glyph: factory}
+  store:     {name: 店舗・営業所・支店, glyph: store}
+  office:    {name: 本社・事務所, glyph: office}
+  place:     {name: その他の場所, glyph: place}
+carried:
+  data:  {name: データ, glyph: data}
+  paper: {name: 紙の書類, glyph: paper}
+  phone: {name: 電話, glyph: phone}
+  fax:   {name: FAX, glyph: fax}
+  email: {name: メール, glyph: email}
+  goods: {name: 物, glyph: goods}

@@ -165,3 +165,11 @@ def test_Excel_は判定を先頭に置き_未集計は未集計と出す(tmp_pa
 
 def test_使い方の文に原本の場所が出る():
     assert SR.FILE in textwrap.dedent(SR.__doc__) and SR.COUNTS in SR.__doc__
+
+
+@pytest.mark.parametrize("key", ["reason", "accepted_by", "accepted_on"])
+def test_満たさない基準を残して進めるには_理由と受け入れた人と日が要る(key):
+    row = {"num": 1, "result": "満たさない", "evidence": "記録", "reason": "次の段で確かめる", "accepted_by": "責任者", "accepted_on": "2028-03-10"}
+    base = [e for e in errs(verdict="条件付き合格", exit=[row]) if e.startswith("TR2")]
+    assert base == []
+    assert any(e.startswith("TR2") for e in errs(verdict="条件付き合格", exit=[{**row, key: ""}]))

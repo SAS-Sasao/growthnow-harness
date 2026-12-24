@@ -34,8 +34,8 @@ TITLE_H, HEAD_H = 32.0, 34.0
 TITLE_PARTS = (0.24, 0.3, 0.46)   # 上の見出しの 3 つの幅の割合   # 上の見出し（業務・部署・範囲）と列の見出し
 MAX_W = 888.0                  # 図の幅の上限（pt。スライドの本文の幅）
 NAMES_MAX = 3                  # 箱に並べる名前の数（残りは「ほか N」。全部は表）
-OTHER = {"user_ext": ("@other_ext", "その他の社外"), "user": ("@other_in", "その他の社内")}
-ALL_OTHER = {"@other_ext": "社外の担当", "@other_in": "社内の担当"}   # 同じ側の担当を全部まとめた列（「その他」と呼ぶ相手が無い）
+HUMAN_MIN = 64.0               # 担当の列が 1 枚に入らないときに、箱の幅を狭める下限
+MERGED = "merged-note"         # まとめた列に含む担当の 1 行
 FIT = 0.5                      # 幅の比べの許し（pt）。スライドの幅は EMU の丸めで 888 にわずかに足りない
 SYS = "SYS"
 
@@ -374,39 +374,51 @@ def _used(nodes: list[dict]) -> set[str]:
     return keys
 
 
-def group_lanes(m: dict, avail: float) -> dict:
-    """図の幅が avail を超えるとき、手順の少ない人の列を「その他の社内／社外」の列にまとめ、箱に役割の名前を添える。"""
-    use: dict[str, int] = {}
-    for n in m["nodes"]:
-        use[n["lane"]] = use.get(n["lane"], 0) + 1
+def merge_same_lanes(m: dict) -> dict:
+    """担当は、関わる業務と使うシステムが同じものだけを 1 列にまとめる（社内と社外は分ける）。ほかは名前の列を残す。
+    まとめた列は lanes の members に担当の名前を持ち、箱に自分の名前を添える。m の中身は書き換えず、新しい m を返す。"""
+    nodes = [dict(n) for n in m["nodes"]]
     lanes = dict(m["lanes"])
-    has_data = any(n["data"] for n in m["nodes"])
-    for few in range(1, max(use.values() or [0]) + 1):
-        keys = _order(lanes, {k for k in _used(m["nodes"]) if k in lanes or k == SYS})
-        if _width(lanes, keys, has_data) <= avail + FIT:
-            break
-        for typ, (okey, oname) in OTHER.items():
-            mem = [k for k in list(lanes) if k != okey and lanes[k]["type"] == typ and use.get(k, 0) <= few]
-            if len(mem) + (okey in lanes) < 2:
-                continue
-            lanes.setdefault(okey, {"key": okey, "type": typ, "org": "", "role": oname, "ref": None})
-            for n in m["nodes"]:
-                if n["lane"] in mem:
-                    n["role_note"] = lanes[n["lane"]]["role"]
-                    n["lane"] = okey
-                    use[okey] = use.get(okey, 0) + 1
-            for k in mem:
-                lanes.pop(k)
-    m["lanes"] = _name_others(lanes)
-    return m
+    same: dict[tuple, list[str]] = {}
+    for k, ln in lanes.items():
+        mine = [n for n in nodes if n["lane"] == k]
+        if ln["type"] not in ("user", "user_ext") or not mine:
+            continue
+        used = {e for n in mine for e in n["ext"]} | ({SYS} if any(n["screen"] or n["func"] or n["report"] for n in mine) else set())
+        same.setdefault((ln["type"], frozenset(n["bp"] for n in mine), frozenset(used)), []).append(k)
+    for mem in same.values():
+        if len(mem) < 2:
+            continue
+        names = {k: lanes[k]["role"] for k in mem}
+        label = "・".join(names.values()) if len(mem) == 2 else f"{names[mem[0]]} ほか {len(mem) - 1}"
+        orgs = "・".join(_uniq(lanes[k].get("org") for k in mem if lanes[k].get("org")))
+        lanes[mem[0]] = {**lanes[mem[0]], "role": label, "org": orgs, "members": list(names.values())}
+        for n in nodes:
+            if n["lane"] in mem:
+                n["notes"] = [names[n["lane"]]]
+                n["lane"] = mem[0]
+        for k in mem[1:]:
+            lanes.pop(k)
+    merged: dict[tuple, dict] = {}
+    for n in nodes:
+        g = merged.get((n["bp"], n["lane"]))
+        if g is None:
+            merged[(n["bp"], n["lane"])] = n
+            continue
+        for k in ("texts", "screen", "func", "report", "data", "ext", "notes", "miss"):
+            g[k] = _uniq(g.get(k, []) + n.get(k, []))
+        g["mail"] = g["mail"] or n["mail"]
+        g["recv"] = g.get("recv") or n.get("recv")
+    return {**m, "nodes": list(merged.values()), "lanes": lanes}
 
 
-def _name_others(lanes: dict) -> dict:
-    """同じ側の名前の列が残らないまとめの列は、「その他の社内／社外」でなく「社内／社外の担当」と呼ぶ。"""
-    for typ, (okey, _) in OTHER.items():
-        if okey in lanes and not any(k != okey and v["type"] == typ for k, v in lanes.items()):
-            lanes[okey] = {**lanes[okey], "role": ALL_OTHER[okey]}
-    return lanes
+def _narrow(lanes: dict, keys: list[str], lw: dict, avail: float, pad: float) -> dict:
+    """1 枚に入らないときは、担当の列を狭める（名前は隠さない）。下限より狭くはせず、残りは図の全体を縮めて入れる。"""
+    human = [k for k in keys if k != SYS and lanes[k]["type"] != "external"]
+    over = sum(lw.values()) - avail
+    if over <= FIT or not human:
+        return lw
+    return {**lw, **{k: max(HUMAN_MIN + 2 * pad, lw[k] - over / len(human)) for k in human}}
 
 
 def _forward(m: dict) -> tuple[list[str], list[tuple]]:
@@ -464,9 +476,9 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
     cx = lx[lane] + lw[lane] / 2
     shapes: list[dict] = []
     inner: list[tuple] = []
-    note = f"（{n['role_note']}）" if n.get("role_note") else ""
+    hw = min(HUMAN_W, lw[lane] - 2 * PAD) if lane != SYS else HUMAN_W
     no = f"{n['no']}. " if n["no"] else ""   # 対の表の番号
-    text = n["text"] + note
+    text = n["text"]
     y = 0.0
     if n["start"] or n["kind"] == "start":
         st = {"id": f"{key}-start", "shape": "start", "x": cx - 8, "y": y, "w": 16.0, "h": 16.0, "lines": [], "node": key}
@@ -482,7 +494,7 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
         e = {"id": key, "shape": "end", "x": ex - 9, "y": y, "w": 18.0, "h": 18.0, "lines": [], "node": key, "anchor": "both"}
         shapes.append(e)
         if n["end"] or no:
-            c = _box(f"{key}-result", "text", ex - HUMAN_W / 2, HUMAN_W, no + n["end"], min_h=14)
+            c = _box(f"{key}-result", "text", ex - hw / 2, hw, no + n["end"], min_h=14)
             c["y"] = y + 18
             shapes.append(c)
         return shapes, inner
@@ -508,10 +520,10 @@ def _items_of(n: dict, lx: dict, lw: dict, has_data: bool) -> tuple[list[dict], 
     if human:
         text = no + text
         if n["kind"] == "decision":
-            box = _box(key, "decision", cx - HUMAN_W / 2, HUMAN_W, text, text_w=HUMAN_W * 0.55, min_h=44)
+            box = _box(key, "decision", cx - hw / 2, hw, text, text_w=hw * 0.55, min_h=44)
             box["h"] = max(44.0, len(box["lines"]) * LH * 1.7 + 14)
         else:
-            box = _box(key, "syswork" if used else "work", cx - HUMAN_W / 2, HUMAN_W, text)
+            box = _box(key, "syswork" if used else "work", cx - hw / 2, hw, text)
         box["node"] = key
         h0 = used[0]["h"] if used else 0
         box["y"] = y + max(0.0, h0 - box["h"]) / 2
@@ -672,45 +684,26 @@ TRUNK_ROOM = 28.0              # 分岐の幹を丸の上で分ける高さ
 O_IN = 6.0                     # システムの列の左の、まとめた線が画面へ上る道の幅
 
 
-def _o_width(m: dict, keys: list[str]) -> float:
-    sysw = 2 * O_PAD + O_SCREEN + O_GAP + O_FUNC + O_GAP + O_DATA
-    return O_BAND + sum(sysw + O_IN if k == SYS else (O_EXT if m["lanes"][k]["type"] == "external" else O_HUMAN) + 2 * O_PAD for k in keys)
+def _o_lw(lanes: dict, keys: list[str]) -> dict:
+    sysw = 2 * O_PAD + O_IN + O_SCREEN + O_FUNC + O_DATA + 2 * O_GAP
+    return {k: sysw if k == SYS else (O_EXT if lanes[k]["type"] == "external" else O_HUMAN) + 2 * O_PAD for k in keys}
 
 
-def _o_group(m: dict, avail: float) -> dict:
-    """全体の図で列が入らないとき、業務の少ない担当を「その他の社内／社外」にまとめ、節を合わせる。"""
-    use: dict[str, int] = {}
-    for n in m["nodes"]:
-        use[n["lane"]] = use.get(n["lane"], 0) + 1
-    lanes = dict(m["lanes"])
-    for few in range(1, max(use.values() or [0]) + 1):
-        m["lanes"] = lanes
-        if _o_width(m, _order(lanes, {n["lane"] for n in m["nodes"]} | {SYS} | {e for n in m["nodes"] for e in n["ext"]})) <= avail + FIT:
-            break
-        for typ, (okey, oname) in OTHER.items():
-            mem = [k for k in list(lanes) if k != okey and lanes[k]["type"] == typ and use.get(k, 0) <= few]
-            if len(mem) + (okey in lanes) < 2:
-                continue
-            lanes.setdefault(okey, {"key": okey, "type": typ, "org": "", "role": oname, "ref": None})
-            for n in m["nodes"]:
-                if n["lane"] in mem:
-                    n["notes"] = [lanes[n["lane"]]["role"]]
-                    n["lane"] = okey
-                    use[okey] = use.get(okey, 0) + 1
-            for k in mem:
-                lanes.pop(k)
-    merged: dict[tuple, dict] = {}
-    for n in m["nodes"]:
-        g = merged.get((n["bp"], n["lane"]))
-        if g is None:
-            merged[(n["bp"], n["lane"])] = n
-            continue
-        for k in ("texts", "screen", "func", "report", "data", "ext", "notes", "miss"):
-            g[k] = _uniq(g.get(k, []) + n.get(k, []))
-        g["mail"] = g["mail"] or n["mail"]
-    m["nodes"] = list(merged.values())
-    m["lanes"] = _name_others(lanes)
-    return m
+def _o_keys(m: dict, bps: list[str]) -> list[str]:
+    """その業務の図に出る列。"""
+    mine = [n for n in m["nodes"] if n["bp"] in bps]
+    return _order(m["lanes"], {n["lane"] for n in mine} | {SYS} | {e for n in mine for e in n["ext"]})
+
+
+def _o_split(m: dict, bps: list[str], avail: float) -> list[list[str]]:
+    """担当の名前を隠さず 1 枚の幅に入るように、業務の順のまま図を分ける。"""
+    out: list[list[str]] = []
+    for bp in bps:
+        if out and O_BAND + sum(_o_lw(m["lanes"], _o_keys(m, out[-1] + [bp])).values()) <= avail + FIT:
+            out[-1].append(bp)
+        else:
+            out.append([bp])
+    return out
 
 
 def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list[dict], float]:
@@ -740,7 +733,7 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
         text = n["texts"][0] + (f" ほか {len(n['texts']) - 1}" if len(n["texts"]) > 1 else "")
         if n.get("notes"):
             text = f"{_short(n['notes'], 1)}: {text}"
-        w = O_EXT if ln["type"] == "external" else O_HUMAN
+        w = O_EXT if ln["type"] == "external" else min(O_HUMAN, lw[n["lane"]] - 2 * O_PAD)
         uses = n["screen"] or n["func"] or n["report"]
         shape = "ext" if ln["type"] == "external" else ("syswork" if uses else "work")
         b = _box(n["key"], shape, lx[n["lane"]] + lw[n["lane"]] / 2 - w / 2, w, text)
@@ -780,30 +773,39 @@ def _o_band(m: dict, lx: dict, lw: dict, bp: str, name: str) -> tuple[dict, list
 
 
 def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
-    m = _o_group(m, max_w - LEG_W)
-    keys = _order(m["lanes"], {n["lane"] for n in m["nodes"]} | {SYS} | {e for n in m["nodes"] for e in n["ext"]})
-    lx, lw, x = {}, {}, O_BAND
-    for k in keys:
-        lw[k] = (2 * O_PAD + O_IN + O_SCREEN + O_FUNC + O_DATA + 2 * O_GAP) if k == SYS else \
-            (O_EXT if m["lanes"][k]["type"] == "external" else O_HUMAN) + 2 * O_PAD
-        lx[k] = x
-        x += lw[k]
-    right = x
-    built = [_o_band(m, lx, lw, bp, name) for bp, name in m["bands"]]
+    m = merge_same_lanes(m)
     bps = [b for b, _ in m["bands"]]
     at = {b: i for i, b in enumerate(bps)}
+    names = dict(m["bands"])
+    groups = _o_split(m, bps, max_w - LEG_W)
+    cols, built = [], []
+    for g in groups:
+        keys = _o_keys(m, g)
+        lw = _narrow(m["lanes"], keys, _o_lw(m["lanes"], keys), max_w - LEG_W - O_BAND, O_PAD)
+        lx, x = {}, O_BAND
+        for k in keys:
+            lx[k] = x
+            x += lw[k]
+        cols.append((keys, lx, lw, x))
+        built += [_o_band(m, lx, lw, bp, names[bp]) for bp in g]
     # 隣でない業務との線がある段は、上（入る）・下（出る）に続きの丸を置く所を空ける（頁をまたがないときは使わない余白）
     above = [CONN_ROOM if any(at[b] == i and at[a] != i - 1 for a, b, _ in m["edges"]) and i else 0.0 for i in range(len(bps))]
     below = [CONN_ROOM if any(at[a] == i and at[b] != i + 1 for a, b, _ in m["edges"]) else 0.0 for i in range(len(bps))]
     top = TITLE_H + HEAD_H + 34   # 開始の印と、先頭の段に入る続きの丸を置く所
     heights = [h + above[i] + below[i] for i, (_, _, h) in enumerate(built)]
-    pages = [list(range(len(built)))] if max_h is None else paginate(heights, max_h - top - 26, O_ROW_GAP)
+    pages, col_of = [], []
+    for gi, g in enumerate(groups):
+        idx = [at[b] for b in g]
+        for pg in ([list(range(len(idx)))] if max_h is None else paginate([heights[i] for i in idx], max_h - top - 26, O_ROW_GAP)):
+            pages.append([idx[j] for j in pg])
+            col_of.append(gi)
     page_of = {bps[i]: p for p, pg in enumerate(pages) for i in pg}
     cross = [(a, b) for a, b, _ in m["edges"] if page_of[a] != page_of[b]]
     letters = {e: chr(ord("A") + i % 26) for i, e in enumerate(cross)}
     last = _last(bps, m["edges"])
     out = []
     for p, pg in enumerate(pages):
+        keys, lx, lw, right = cols[col_of[p]]
         shapes: dict[str, dict] = {}
         lines: list[dict] = []
         y = top
@@ -859,7 +861,20 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
             lines.append(_line(f"biz-{last}", "end", "bottom", "top", "work"))
             bottom = max(bottom, shapes["end"]["y"] + 24)
         heads = [(0.0, O_BAND, "業務", "")] + _heads(m, keys, lx, lw)
-        page = _page(m, shapes, lines, heads, right, bottom, p, len(pages))
+        title = m["title"]
+        if len(groups) > 1:   # 図を分けたときは、見出しの部署と範囲をその図の業務にする
+            mine = groups[col_of[p]]
+            orgs = _uniq(m["lanes"][k].get("org") or m["lanes"][k]["role"] for k in keys if k != SYS and m["lanes"][k]["type"] == "user")
+            title = [title[0], ("部署", _short(orgs, 3) or "—"),
+                     ("範囲", names[mine[0]] if len(mine) == 1 else f"{names[mine[0]]}〜{names[mine[-1]]}")]
+        for k in keys:
+            members = (m["lanes"].get(k) or {}).get("members")
+            if members:
+                note = _box(f"{MERGED}-{k}", "text", 4.0, right - 8, f"「{m['lanes'][k]['role']}」の列に含む担当: " + "・".join(members), min_h=14)
+                note["y"] = bottom
+                shapes[note["id"]] = note
+                bottom += note["h"] + 4
+        page = _page({**m, "title": title}, shapes, lines, heads, right, bottom, p, len(pages))
         # 始まりの箱（入る線が無くてよい）: 担当の箱と、前の業務が無い業務
         nexts = {b for _, b, _ in m["edges"]}
         page["entries"] = {s["id"] for s in page["shapes"] if s["shape"] == "start" or str(s["id"]).startswith("from-")
@@ -876,11 +891,11 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
     m = {**m, "nodes": [dict(n) for n in m["nodes"]]}
     if m["bands"]:
         return _layout_overview(m, max_h, max_w)
-    m = group_lanes(m, max_w - LEG_W)
     rowlist = rows(m)
     has_data = any(n["data"] for n in m["nodes"])
     keys = _order(m["lanes"], {k for k in _used(m["nodes"]) if k in m["lanes"] or k == SYS})
     lw = {k: _width(m["lanes"], [k], has_data) for k in keys}
+    lw = _narrow(m["lanes"], keys, lw, max_w - LEG_W, PAD)
     natural = sum(lw.values())
     if natural < 420:   # 列が少ないときは広げる（見出しが入る幅）
         lw = {k: v * 420 / natural for k, v in lw.items()}
@@ -1300,7 +1315,8 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
     if not m:
         return DG.missing("システム化業務フロー", "業務の手順の流れが無い")
     out = []
-    for page in layout(m):
+    pages = layout(m)
+    for i, page in enumerate(pages):
         f = DG.Fig("sysflow", doc_id)
         svg(page, f)
         name = "業務の全体" if not of else page["title"][0][1]
@@ -1309,8 +1325,11 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
         notes = ["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表"]
         if not of:
             notes.append("業務ごとに同じ担当の手順を 1 つにまとめた（分岐は業務ごとの図）。業務の間の矢印は次の業務のつながり")
-        out.append(f.wrap(page["w"], page["h"], label, purpose=purpose, detail=detail, notes=notes,
-                          fig_id=f"fig-sysflow{'-' + of if of else ''}", min_w=int(min(page["w"], 760))))
+            if len(pages) > 1:
+                notes.append(f"担当の名前の列が 1 枚の幅に入らないので、業務の順に {len(pages)} 枚に分けた（同じ文字の丸が図どうしのつながり）")
+        out.append(f.wrap(page["w"], page["h"], label, purpose=purpose if not i else None, detail=detail,
+                          notes=notes if i == len(pages) - 1 else None,   # 分けた図の説明は最初と最後に 1 回ずつ
+                          fig_id=f"fig-sysflow{'-' + of if of else ''}{f'-{i + 1}' if i else ''}", min_w=int(min(page["w"], 720))))
     return "".join(out)
 
 
@@ -1410,7 +1429,7 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
         sid, k, x, y, w, h = s["id"], s["shape"], s["x"], s["y"], s["w"], s["h"]
         text = "\n".join(s["lines"])
         if k == "text":   # 終了の結果
-            S.textbox(slide, X(x), Y(y), L(w), L(h), text, pt=PT, align=S.PP_ALIGN.CENTER, name="終了の結果")
+            S.textbox(slide, X(x), Y(y), L(w), L(h), text, pt=PT, align=S.PP_ALIGN.CENTER, name="列の担当" if sid.startswith(MERGED) else "終了の結果")
             continue
         shapes[sid] = draw(k, x, y, w, h, text, f"{prefix.get(k, '手順')}:{sid}", "アイコン")
     kinds = {s["id"]: s["shape"] for s in page["shapes"]}

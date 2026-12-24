@@ -183,16 +183,18 @@ def test_形と線の種類は凡例に出る():
     assert [v for _, v in page["title"]][0] == "受注"
 
 
-def test_列が多いときは手順の少ない担当をまとめる():
+def test_列が多くても業務の図は担当の名前の列を全部残す():
     d = data()
     sh = d["stakeholders"]["items"]
     flow = d["business-requirements"]["processes"][1]["flow"]
-    for i in range(10, 20):
+    for i in range(10, 16):
         sh.append({"id": f"SH-{i}", "role": f"部署の担当{i}", "dept": "本社", "side": "社内"})
         flow.insert(0, {"id": f"BP-02-S{i}", "actor": f"SH-{i}", "step": f"確認する{i}"})
     dg.set_people(d)
     page = sf.layout(sf.detail_model(d, sf.Refs(d), "BP-02"))[0]
-    assert page["w"] <= sf.MAX_W + 0.5 and "その他の社内" in [h[2] for h in page["heads"]]
+    heads = [h[2] for h in page["heads"]]
+    assert {f"部署の担当{i}" for i in range(10, 16)} <= set(heads), heads
+    assert not any("その他" in h for h in heads)
 
 
 # ---------------------------------------------------------------- 出力
@@ -309,17 +311,20 @@ def test_円柱と丸に貼る線の接続点は_線の端の辺を指す():
 
 def test_全体の図で右にほかの担当がある担当の線は下から出る():
     d = data()
+    d["stakeholders"]["items"][0]["side"] = "関係する外部"   # 社外の担当の列と、社内をまとめた列の 2 つにする
     dg.set_people(d)
-    page = sf.layout(sf.overview_model(d, sf.Refs(d)))[0]
-    boxes = {s["id"]: s for s in page["shapes"]}
-    human = [ln for ln in page["lines"] if ln["kind"] == "work" and boxes[ln["from"]]["shape"] in ("work", "syswork")]
-    assert human
-    for ln in human:
-        a = boxes[ln["from"]]
-        behind = any(o["shape"] in ("work", "syswork") and o["x"] > a["x"] and abs(o["y"] + o["h"] / 2 - a["y"] - a["h"] / 2) < 1
-                     for o in boxes.values())
-        assert (ln["from_side"] == "bottom") == behind, ln
-    assert any(ln["from_side"] == "bottom" for ln in human)
+    found = []
+    for page in sf.layout(sf.overview_model(d, sf.Refs(d))):
+        boxes = {s["id"]: s for s in page["shapes"]}
+        for ln in page["lines"]:
+            a = boxes[ln["from"]]
+            if ln["kind"] != "work" or a["shape"] not in ("work", "syswork"):
+                continue
+            behind = any(o["shape"] in ("work", "syswork") and o["x"] > a["x"] and abs(o["y"] + o["h"] / 2 - a["y"] - a["h"] / 2) < 1
+                         for o in boxes.values())
+            assert (ln["from_side"] == "bottom") == behind, ln
+            found.append(ln["from_side"])
+    assert "bottom" in found
 
 
 def test_頁をまたぐ続きの丸は重ならず_行き先が同じなら同じ字():
@@ -406,23 +411,49 @@ def _people(n_in: int, n_ext: int, main_steps: int = 3) -> dict:
             "stakeholders": {"items": [{"id": s, "role": r, "side": side} for s, r, side in persons]}}
 
 
-def _heads(data: dict, max_w: float) -> list:
+def _overview(data: dict, max_h: float | None = 345.0, max_w: float | None = None) -> list[dict]:
     dg.set_people(data)
-    m = sf.overview_model(data, sf.Refs(data, "req"))
-    return [h[2] for h in sf.layout(m, 345.0, max_w)[0]["heads"]]
+    return sf.layout(sf.overview_model(data, sf.Refs(data, "req")), max_h, max_w or sf.MAX_W)
 
 
-def test_幅がEMUの丸めでわずかに足りなくても担当の列をまとめすぎない():
-    data = _people(n_in=6, n_ext=4)
-    dg.set_people(data)
-    w = sf.layout(sf.overview_model(data, sf.Refs(data, "req")), 345.0, sf.MAX_W)[0]["w"]   # ちょうど収まる幅
-    assert _heads(data, w - 0.03) == _heads(data, w)
+def test_全体の図は担当の名前を隠さず業務で図を分ける():
+    pages = _overview(_people(n_in=6, n_ext=4))
+    heads = {h[2] for p in pages for h in p["heads"]}
+    assert not any("その他" in h or h.endswith("の担当") for h in heads), heads
+    assert "社内0" in heads
+    for p in pages:
+        assert p["w"] <= sf.MAX_W + 0.5 or len([x for x in p["shapes"] if x["shape"] == "biz"]) == 1, p["w"]
+        assert FL.check_overlap(p["shapes"]) == []
 
 
-def test_同じ側に名前の列が無いまとめ列はその他と呼ばない():
-    heads = _heads(_people(n_in=6, n_ext=4), sf.MAX_W)
-    assert "社内0" in heads and "その他の社内" in heads      # 社内は名前の列が残る
-    assert "社外の担当" in heads and "その他の社外" not in heads   # 社外は全部まとめた
+def test_関わる業務と使うシステムが同じ担当だけを_1_列にまとめて名前を出す():
+    d = _people(n_in=3, n_ext=2)   # 社内1・社内2 と 社外0・社外1 は BP-01 だけでシステムを使わない
+    pages = _overview(d, None)
+    heads = [h[2] for p in pages for h in p["heads"]]
+    assert "社内1・社内2" in heads and "社外0・社外1" in heads and "社内0" in heads, heads
+    texts = ["".join(s["lines"]) for p in pages for s in p["shapes"] if str(s["id"]).startswith("merged-note")]
+    assert any("列に含む担当: 社内1・社内2" in x for x in texts), texts
+    assert "社内1・社内2" in dg.render_figure("system_flow", d, doc_id="DOC-R02")
+
+
+def test_図を分けたときは業務がどの図にも_1_回だけ出る():
+    d = _people(n_in=2, n_ext=0, main_steps=4)
+    sh = d["stakeholders"]["items"]
+    procs = d["business-requirements"]["processes"]
+    for i, p in enumerate(procs):
+        p["next_process"] = [procs[i + 1]["id"]] if i + 1 < len(procs) else []
+        for j in range(2):
+            sh.append({"id": f"P{i}{j}", "role": f"業務{i}の担当{j}", "side": ("社内", "関係する外部")[j]})
+            p["flow"].append({"id": f"{p['id']}-S8{j}", "actor": f"P{i}{j}", "step": f"確認する{'あ' * (j + 1)}"})
+    pages = _overview(d, None)
+    assert len(pages) > 1
+    ids = [s["id"] for p in pages for s in p["shapes"] if s["shape"] == "biz"]
+    assert sorted(ids) == sorted(set(ids)) and len(ids) == 4, ids
+    for p in pages:
+        assert p["w"] <= sf.MAX_W + 0.5, p["w"]
+        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+    html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
+    assert html.count('id="fig-sysflow"') == 1 and 'id="fig-sysflow-2"' in html
 
 
 # ---------------------------------------------------------------- 図の決まり（tools/figure_lint.py）と読み手の区別

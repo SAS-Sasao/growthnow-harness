@@ -188,7 +188,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
-<li><a href="#s-0-8-6-の詳細">0.8.6 の詳細</a></li>
 <li><a href="#s-0-8-5-の詳細">0.8.5 の詳細</a></li>
 <li><a href="#s-0-8-4-の詳細">0.8.4 の詳細</a></li>
 <li><a href="#s-0-8-3-の詳細">0.8.3 の詳細</a></li>
@@ -276,12 +275,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
-<tr>
-<td data-label="版">0.8.6</td>
-<td data-label="日付">2026-12-25</td>
-<td data-label="PR">#90</td>
-<td data-label="変更の概要"><div class="cw xl">テストのエビデンスを、テスト仕様書の粒度の Excel（結合テスト成績書・単体テスト成績書）にした。画面・アプリのログ・DB の前後を道具が取り、シナリオ No.・手順の番号と対にする（下の「0.8.6 の詳細」）</div></td>
-</tr>
 <tr>
 <td data-label="版">0.8.5</td>
 <td data-label="日付">2026-12-25</td>
@@ -699,12 +692,6 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<h2 id="s-0-8-6-の詳細">0.8.6 の詳細</h2>
-<h3 id="s-テストのエビデンスを仕様書の粒度の-Excel-にした-PR-90">テストのエビデンスを仕様書の粒度の Excel にした（PR #90）</h3>
-<p><strong>案件は同期の後、成績書の道具（<code class="nw">tools/evidence_book.py</code>・<code class="nw">tools/evidence_capture.py</code>）と撮り方の約束（build-loop の <code class="nw">references/evidence.md</code>）が入る。作ってある成果物は変わらない。</strong></p>
-<ul>
-<li>テストのエビデンスを、テスト仕様書の粒度の Excel にした（<a href="./backlog.html">後でやること 350</a>）。結合テスト成績書（DOC-T06）はシナリオごとに 1 ファイルで、表紙・結果の一覧・パターンごとのシート（仕様書と同じ手順と期待値の文に、実際・判定・時刻と、手順・期待値の番号と対になる画面の画像）を持つ。単体テスト成績書（DOC-T07）は機能ごとのシートにケースの判定を並べる。道具は <code class="nw">tools/evidence_book.py</code>。撮り方の約束（置き場所・画像の名前・記録の形）は build-loop の <code class="nw">references/evidence.md</code>。記録の無いパターンは「未実施」と出し、<code class="nw">check --strict</code> で落とす。E2E は <code class="nw">tools/evidence_capture.py</code> で手順ごとに画面・アプリのログ（要求の ID で絞る）・DB の前後（読むだけの SELECT。個人の情報らしい列は伏せる）を道具が取り、成績書には変わった行を前後の表で出す（変わったセルに色）。どの手順で何を取るかは結合テスト仕様の原本のパターンの任意の欄 <code class="nw">evidence</code>（無ければ機能の CRUD で作る・直す表）。成績書は A4 縦に刷って本文が 9pt 以上になる幅で、物理名とログは「_」が見える等幅の字体で出す。画像と記録は実施の間は Actions の成果物、結合テストの完了で版のタグの Release に添え、リポジトリにはコミットしない（添える道具は <a href="./backlog.html">後でやること 356</a>）</li>
-</ul>
 <h2 id="s-0-8-5-の詳細">0.8.5 の詳細</h2>
 <h3 id="s-Excel-の設計書の図が表や注記にかぶるのを直した-PR-92">Excel の設計書の図が表や注記にかぶるのを直した（PR #92）</h3>
 <p><strong>案件は同期の後の作り直しで、基本設計書の機能仕様のシートの分かれ方が変わる（1-1 言葉、1-2 から図と表を 1 つ 1 枚）。</strong></p>

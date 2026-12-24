@@ -82,13 +82,13 @@ cd .. && uv run python bin/build_docs.py      # 手順書のサイトを作り�
 - 手順書の原本は `docs/*.md`。HTML は生成物で、手で直さない
 - サイトの頁の並び・区分・短い名前は `bin/build_docs.py` の先頭の表で決める
 - 案件から上がった要望は `uv run python bin/collect_feedback.py --all` で集める
-- 直したら `harness.yaml` の `version` を上げ、`/sync-projects` で配る
+- 直したら `docs/changes/` に改版履歴の断片を置く。版は区切りで `bin/release.py build` が上げる（[docs/changes/README.md](docs/changes/README.md)）。`/sync-projects` で配る
 
 ### リポジトリの中身
 
 ```text
 harness.yaml       何を配るか（sync: 同期で上書きする / template: 作るときに 1 度だけ写す）
-bin/               管理コマンド（new_project.py・sync_projects.py・collect_feedback.py・build_docs.py）
+bin/               管理コマンド（new_project.py・sync_projects.py・collect_feedback.py・build_docs.py・release.py）
 .claude/skills/    汎用版の Skill（new-project・sync-projects）
 payload/           案件（アプリ）のリポジトリに配るもの。チーム・Skill・生成器・検査・様式
 payload-infra/     インフラのリポジトリに配るもの（IaC は Terraform を仮置き）

@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-8-5-の詳細">0.8.5 の詳細</a></li>
 <li><a href="#s-0-8-4-の詳細">0.8.4 の詳細</a></li>
 <li><a href="#s-0-8-3-の詳細">0.8.3 の詳細</a></li>
 <li><a href="#s-0-8-2-の詳細">0.8.2 の詳細</a></li>
@@ -260,8 +261,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>build の周に TDD と BDD の二重の輪を入れた。手順（<code class="nw">build-loop</code> の 2.5 節）・担当の定義・案件の CI の検査（<code class="nw">tools/loop_check.py</code> の DL1〜DL6。PR で落ちる）・赤の記録の行（<code class="nw">red_check.py --trailer</code>）・方法の台帳（MT-TS-14・MT-IM-06）。案件は同期の後、build の枝のコミットを 2.5 節の形にする（後でやること 359）</li>
-<li>ヘッドレス（<code class="nw">claude -p</code>）で回すとき、裏の担当を 10 分で打ち切らせない環境変数 <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0</code> を <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1</code> と一緒に付けるようにした（案件リードの起動の台本・Actions の build-loop・build-loop と design-team の手順・手順書。後でやること 362）</li>
+<li>なし</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
@@ -275,6 +275,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.8.5</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#92</td>
+<td data-label="変更の概要"><div class="cw xl">Excel の設計書に貼った図が、後の表や注記にかぶるのを直した。機能仕様の図と表は 1 つ 1 枚のシートに分けた（下の「0.8.5 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.8.4</td>
 <td data-label="日付">2026-12-25</td>
@@ -686,6 +692,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-8-5-の詳細">0.8.5 の詳細</h2>
+<h3 id="s-Excel-の設計書の図が表や注記にかぶるのを直した-PR-92">Excel の設計書の図が表や注記にかぶるのを直した（PR #92）</h3>
+<p><strong>案件は同期の後の作り直しで、基本設計書の機能仕様のシートの分かれ方が変わる（1-1 言葉、1-2 から図と表を 1 つ 1 枚）。</strong></p>
+<ul>
+<li>図がかかる行の高さを指定する。本物の Excel の標準の行（12pt）は図を置く計算（15pt）より低く、印刷では図が行より大きく刷られるので、図の高さに 1 割の余りを足して取る</li>
+<li>機能仕様の図と表を別のシートにし、続きの頁に列の見出しを出す。図のシートは 1 頁に収める（図の字は前より小さく刷られる）</li>
+<li>見かけの検査にかぶりの検査 E7（致命）を足した。数えるだけなら <code>python tools/xlsx_figures.py &lt;ファイルかディレクトリ&gt;</code></li>
+<li>撮るときにシートを分けても図形（システム化業務フロー）が消えないようにした（backlog 347・331 の図形の分）</li>
+</ul>
 <h2 id="s-0-8-4-の詳細">0.8.4 の詳細</h2>
 <h3 id="s-客先に出す見積の金額を千円の単位にする-PR-81">客先に出す見積の金額を千円の単位にする（PR #81）</h3>
 <p>指摘 141（金額は千円の単位で切り上げる）は「対応」と記録していたが、切り上げは <code class="nw">estimate.py calc</code> の人ごとの集計の画面にだけ入っていて、客先向けの出力には効いていなかった。</p>

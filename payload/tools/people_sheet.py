@@ -25,7 +25,8 @@ STAKEHOLDER_COLS = [("_name", "呼び名", 24), ("_side", "側", 10), ("role", "
                     ("reports_to", "報告する先", 20), ("open", "未決", 40), ("note", "備考", 32)]   # 人の ID は出さない（呼び名で見せる。オーナー方針 2026-12-19。tests/tools/test_render_human.py）
 MEETING_COLS = [("name", "会議体", 26), ("purpose", "目的", 40), ("frequency", "頻度", 30), ("_phase", "時期", 24),
                 ("attendees", "出る人", 44), ("_decides", "ここで決めること", 50), ("materials", "資料", 30),
-                ("minutes", "議事録の置き場所", 30), ("note", "備考", 36)]
+                ("minutes", "議事録の置き場所", 30), ("_tool", "会議ツール", 20), ("_approval", "議事録の承認", 40),
+                ("note", "備考", 36)]   # 会議ツール・議事録の承認は PJ 開始前の取り決め（tools/kickoff.py）。会議体の原本の tool が勝つ
 ALWAYS = {"_name", "role", "influence", "interest", "name", "purpose", "frequency"}   # 空でも出す列（影響度・関心度は空なら原本に書く欄。プルダウンつき）
 KINDS = {"stakeholders": ("ステークホルダー一覧", STAKEHOLDER_COLS), "meetings": ("会議体一覧", MEETING_COLS)}
 
@@ -62,8 +63,12 @@ def stakeholder_rows(st: dict | None, side_of=None) -> list[dict]:
     return out
 
 
-def meeting_rows(st: dict | None, plan: dict | None) -> list[dict]:
-    """会議体の行。関係者の原本の meetings を先に、PJ 計画の meetings にだけある会議体を後に。時期・ここで決めることは PJ 計画から。"""
+def meeting_rows(st: dict | None, plan: dict | None, ko: dict | None = None) -> list[dict]:
+    """会議体の行。関係者の原本の meetings を先に、PJ 計画の meetings にだけある会議体を後に。時期・ここで決めることは PJ 計画から。
+    ko は PJ 開始前の取り決め（会議ツールの既定と議事録の承認。無ければ列は空で出ない）。"""
+    import kickoff
+    ko = ko if isinstance(ko, dict) else {}
+    tool, approval = kickoff.meeting_tool(ko), kickoff.approval_text(ko)
     sm = _rows((st or {}).get("meetings") if isinstance(st, dict) else None)
     pm = _rows((plan or {}).get("meetings") if isinstance(plan, dict) else None)
     by_plan = {str(m.get("name") or "").strip(): m for m in pm}
@@ -72,7 +77,8 @@ def meeting_rows(st: dict | None, plan: dict | None) -> list[dict]:
     for m in sm + [m for m in pm if str(m.get("name") or "").strip() not in names]:
         p = by_plan.get(str(m.get("name") or "").strip(), {})
         out.append({**p, **m, "_phase": p.get("phase"), "_decides": p.get("decides_here"),
-                    "frequency": m.get("frequency") or p.get("frequency")})
+                    "frequency": m.get("frequency") or p.get("frequency"),
+                    "_tool": m.get("tool") or tool, "_approval": approval})
     return out
 
 
@@ -86,7 +92,7 @@ def build(kind: str, data: dict, out: pathlib.Path, today: str = "", d: dict | N
     from openpyxl import Workbook
     from openpyxl.styles import Alignment
     st, plan = data.get("stakeholders"), data.get("plan")
-    rows = stakeholder_rows(st, side_of) if kind == "stakeholders" else meeting_rows(st, plan)
+    rows = stakeholder_rows(st, side_of) if kind == "stakeholders" else meeting_rows(st, plan, data.get("kickoff"))
     title, _ = KINDS[kind]
     if not rows:
         return [f"{title}の元になる行が原本に無い（stakeholders.yaml の {'items' if kind == 'stakeholders' else 'meetings'}）"]

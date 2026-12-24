@@ -207,6 +207,25 @@ def minutes_rows(doc: dict) -> list[dict]:
     return [{"item": lab, "rule": _join(m.get(k))} for k, lab in MINUTES if filled(m.get(k))]
 
 
+def meeting_tool(doc: dict) -> str:
+    """会議ツールの既定（会議体の原本の tool が無い会議体に使う）。"""
+    x = ((doc.get("tools") or {}).get("meeting") if isinstance(doc.get("tools"), dict) else None) or {}
+    return _join(x.get("name")) if isinstance(x, dict) else ""
+
+
+def approval_text(doc: dict) -> str:
+    """議事録の承認の 1 文（会議体一覧の列）。承認者と期限・再提出。決めていなければ空。"""
+    m = doc.get("minutes") if isinstance(doc.get("minutes"), dict) else {}
+    if not filled(m.get("approver")):
+        return ""
+    s = f"{_join(m.get('approver'))}が承認"
+    if filled(m.get("approve_within")):
+        s += f"（{_join(m.get('approve_within'))}）"
+    if filled(m.get("revise_within")):
+        s += f"。指摘は{_join(m.get('revise_within'))}に直して再提出"
+    return s
+
+
 def attach(srcs: dict) -> dict:
     """原本の読み込み（{相対パス: 中身}）で、取り決めがあれば PJ 計画の原本に ATTACH で添える（PJ 計画書の節が読む。原本は 1 つのまま）。"""
     k = srcs.get(FILE)

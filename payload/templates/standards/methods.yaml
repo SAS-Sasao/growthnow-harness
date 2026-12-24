@@ -7061,8 +7061,8 @@ methods:
   applied_to:
   - kind: agent
     ref: release-engineer
-  gap: 汎用版の CI は 10 分を目標に書く（`.github/workflows/ci.yml`）。案件の雛形は目標も上限も無い 1 本の job（`payload/.github/workflows/ci.yml`）。試しの案件は 17〜31 分（speedup-plan の実測）
-  plan: "未（266）。雛形に段ごとの `timeout-minutes` と所要を要約に書く段。実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）"
+  gap: 汎用版の CI は 10 分、案件の雛形は 12 分を目標に書く（`.github/workflows/ci.yml`・`payload/.github/workflows/ci.yml`）。雛形は job ごとの上限と、所要を要約に書く段（`payload/tools/ci_result.py`）を持つ。週ごとの集計は無い
+  plan: "未（266）。job ごとの所要の表と上限は入った。残り: 実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）"
   check_plan: '測定: 週ごとの中央値・90 パーセンタイル、10 分を超えた週の数'
   backlog:
   - 266
@@ -7086,7 +7086,7 @@ methods:
   applied_to:
   - kind: agent
     ref: release-engineer
-  gap: 汎用版は PR と毎晩に分ける（`.github/workflows/nightly.yml`）。案件はテストが 1 本の job
+  gap: 汎用版は PR と毎晩に分ける（`.github/workflows/nightly.yml`）。案件は道具の試験（組に分けて並列）と案件のテストの job に分ける。毎晩の段は無い
   plan: "未（266）。雛形を「段 1: 単体と spec_check --build」「段 2: ステップ定義・API（並列）」「段 3: E2E・全部の見かけの検査（毎晩とゲート）」に（新規 266）"
   check_plan: CI-01 の測定を段ごとに
   backlog:
@@ -7199,8 +7199,8 @@ methods:
   applied_to:
   - kind: agent
     ref: env-engineer
-  gap: 汎用版は 3 組 ＋ loadfile、目安の秒は手で写した値（`bin/ci_shard.py`）。案件の雛形は並列が無い
-  plan: "未（266）。雛形に汎用版と同じ分け方（S2）。目安の秒を毎晩の --durations から自動で書き直す（新規 266）"
+  gap: 汎用版と案件の雛形が同じ分け方（6 組 ＋ worksteal。`payload/tools/ci_shard.py`）。目安の秒は手で写した値
+  plan: "未（266）。分け方は入った。残り: 目安の秒を毎晩の --durations から自動で書き直す（新規 266）"
   check_plan: 組ごとの所要の最大 ÷ 最小（1.5 倍〈仮〉を超えたら分け直す）
   backlog:
   - 266

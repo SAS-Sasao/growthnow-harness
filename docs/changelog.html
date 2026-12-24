@@ -253,7 +253,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>テストのエビデンスを、テスト仕様書の粒度の Excel にした（<a href="./backlog.html">後でやること 350</a>）。結合テスト成績書（DOC-T06）はシナリオごとに 1 ファイルで、表紙・結果の一覧・パターンごとのシート（仕様書と同じ手順と期待値の文に、実際・判定・時刻と、手順・期待値の番号と対になる画面の画像）を持つ。単体テスト成績書（DOC-T07）は機能ごとのシートにケースの判定を並べる。道具は <code class="nw">tools/evidence_book.py</code>。撮り方の約束（置き場所・画像の名前・記録の形）は build-loop の <code class="nw">references/evidence.md</code>。記録の無いパターンは「未実施」と出し、<code class="nw">check --strict</code> で落とす</li>
+<li>テストのエビデンスを、テスト仕様書の粒度の Excel にした（<a href="./backlog.html">後でやること 350</a>）。結合テスト成績書（DOC-T06）はシナリオごとに 1 ファイルで、表紙・結果の一覧・パターンごとのシート（仕様書と同じ手順と期待値の文に、実際・判定・時刻と、手順・期待値の番号と対になる画面の画像）を持つ。単体テスト成績書（DOC-T07）は機能ごとのシートにケースの判定を並べる。道具は <code class="nw">tools/evidence_book.py</code>。撮り方の約束（置き場所・画像の名前・記録の形）は build-loop の <code class="nw">references/evidence.md</code>。記録の無いパターンは「未実施」と出し、<code class="nw">check --strict</code> で落とす。E2E は <code class="nw">tools/evidence_capture.py</code> で手順ごとに画面・アプリのログ（要求の ID で絞る）・DB の前後（読むだけの SELECT。個人の情報らしい列は伏せる）を道具が取り、成績書には変わった行を前後の表で出す（変わったセルに色）。どの手順で何を取るかは結合テスト仕様の原本のパターンの任意の欄 <code class="nw">evidence</code>（無ければ機能の CRUD で作る・直す表）</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

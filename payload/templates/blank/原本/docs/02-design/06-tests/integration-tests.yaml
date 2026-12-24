@@ -26,6 +26,12 @@ items:
     - ここに入力を書く
     expected:
     - ここに期待する結果を書く
+    evidence:   # 任意。手順ごとに取る物（書いた手順だけ）
+    - step: 2
+      db:
+      - table: ここにテーブル名を書く
+        where: ここに行を絞る条件を書く
+      log: true
   migration:
   - MIG-01
 patterns:

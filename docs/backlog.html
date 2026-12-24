@@ -2029,6 +2029,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="起きること"><div class="cw xl">業務フロー（スイムレーン）の図で、線が箱の左の縁の 2〜3pt 内側を走る所がある（<code class="nw">figure_lint.lint_svg</code> は縁の 3pt 以内を通り抜けと数えない）</div></td>
 <td data-label="直し方の案"><div class="cw">業務フローの線の引き直しで、箱の縁から離す。直したら許す幅を 2pt に戻す</div></td>
 </tr>
+<tr>
+<td data-label="番号">326</td>
+<td data-label="起きること"><div class="cw xl">業務ごとの図で、右端の列の分かれ目の条件の札が、真下の線と右の線の 2 本の間に入り、どちらの線の札か分かりにくい（試しの案件の出荷指示の「了承が無い」）。右の外に置く幅が無く、<code class="nw">figure_lint</code> の札の決まりは通る</div></td>
+<td data-label="直し方の案"><div class="cw">右端の列で右の辺を使う分かれ目は、列の右に札の幅の余白を取る。空けた後に「反対側のほかの線が近い」を検査に足す</div></td>
+</tr>
 </tbody>
 </table>
 </div>

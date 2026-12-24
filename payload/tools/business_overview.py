@@ -101,6 +101,12 @@ def party_key(name: str) -> str:
     return re.sub(r"[\sの]", "", name)
 
 
+def external_names(data: dict, flow_model: Callable[[dict, str], dict | None]) -> dict[str, str]:
+    """外の相手の呼び名 {party_key: 業務全体図に出す名前}。同じ相手を別の書き方で出さないために、ほかの図もここから取る。"""
+    m = model(data, flow_model)
+    return {party_key(x["name"]): x["name"] for x in m["systems"] + m["orgs"]} if m else {}
+
+
 def excluded_note(excluded: list[tuple[str, str]]) -> str:
     """図に描かない業務と理由の 1 文（無ければ空）。"""
     if not excluded:

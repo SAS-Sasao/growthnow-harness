@@ -7,6 +7,7 @@ import pathlib
 import re
 import zipfile
 
+import business_overview as BO
 import design_books as DB
 import diagrams as dg
 import figure_lint as FL
@@ -133,6 +134,7 @@ def test_全体の図は業務ごとの段で_つなぎの業務は除く():
     assert [n for _, n in m["bands"]] == ["受注"]
     html = dg.render_figure("system_flow", d, doc_id="DOC-R02")
     assert "全体図に描かない業務" in html and "出荷指示（移行のときだけ）" in html
+    assert "業務全体の俯瞰は" in html and "業務全体図で見る" in html
 
 
 def test_作るシステムの呼び名は業務全体図と同じ所から取る():
@@ -675,3 +677,23 @@ def test_条件の札は形に重ねず_入らなければ_2_行にする():
     (lb,) = sf._labels(shapes, lines, 320.0, 116.0)
     assert lb["rows"] == ["了承が", "無い"]
     assert FL.check_label_clear(list(shapes.values()), [lb]) == [] and FL.check_labels(lines, [lb]) == []
+
+
+def test_外の相手の呼び名は業務全体図と全部同じ():
+    d = _with_partners()
+    flow = d["business-requirements"]["processes"][1]["flow"]
+    flow[0]["next"] = "S02"
+    flow.append({"id": "BP-02-S02", "actor": "倉庫管理のシステム", "step": "倉庫で出荷する", "next": "OC-2"})
+    m = BO.model(d, dg.flow_model)
+    names = {x["name"] for x in m["systems"] + m["orgs"]}
+    assert "倉庫管理システム" in names, names
+    refs = sf.Refs(d)
+    models = [sf.overview_model(d, refs), sf.detail_model(d, refs, "BP-01"), sf.detail_model(d, refs, "BP-02")]
+    got = set()
+    for x in models:
+        got |= {h[2] for p in sf.layout(x) for h in p["heads"] if h[3] in ("外部のシステム", "外部の相手")}
+        for r in sf.table_rows(d, x):
+            got |= set(r["ext"].split("・")) - {"該当なし"}
+            if r["who"].startswith("倉庫"):
+                got.add(r["who"])
+    assert "倉庫管理システム" in got and got <= names, (got, names)

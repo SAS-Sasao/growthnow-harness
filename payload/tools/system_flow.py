@@ -120,18 +120,24 @@ class Refs:
         self.orgs = {BO.party_key(_s(r.get("name"))) for r in _list(BO.config(data).get("parties"))
                      if isinstance(r, dict) and _s(r.get("kind")) not in ("", "system", "システム")}
         self.ext_lanes: dict[str, tuple[str, dict]] = {}              # 相手の鍵 → 業務の流れに出る外部のシステムの列
+        self.called = BO.external_names(data, DG.flow_model)          # 相手の鍵 → 業務全体図の呼び名
         for b in _bps(data):
             model = DG.flow_model(data, str(b["id"])) or {"nodes": []}
             for n in model["nodes"]:
                 if n["lane"]["type"] == "external":
-                    self.ext_lanes.setdefault(BO.party_key(n["lane"]["role"]), (n["lane"]["key"], n["lane"]))
+                    lane = {**n["lane"], "role": self.call(n["lane"]["role"])}
+                    self.ext_lanes.setdefault(BO.party_key(n["lane"]["role"]), (lane["key"], lane))
                 for e in n["ext"]:
-                    self.ext_lanes.setdefault(BO.party_key(e), (e, _ext_lane(e, e)))
+                    self.ext_lanes.setdefault(BO.party_key(e), (e, _ext_lane(e, self.call(e))))
+
+    def call(self, name: str) -> str:
+        """外の相手の呼び名。業務全体図と同じにする（「倉庫管理のシステム」と「倉庫管理システム」を分けない）。"""
+        return self.called.get(BO.party_key(name), name)
 
     def party_lane(self, party: str) -> tuple[str, dict]:
         """外部 IF の相手の列。業務の流れに同じ相手がいればその列にする。"""
         k = BO.party_key(party)
-        return self.ext_lanes.get(k) or (f"if:{k}", _ext_lane(f"if:{k}", party, "外部の相手" if k in self.orgs else "外部のシステム"))
+        return self.ext_lanes.get(k) or (f"if:{k}", _ext_lane(f"if:{k}", self.call(party), "外部の相手" if k in self.orgs else "外部のシステム"))
 
     def screens_of(self, st: dict, human: bool, actor: str, bp: str) -> list[str]:
         if "screen" in st:
@@ -232,6 +238,8 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
     for n in model["nodes"]:
         st = n["src"] if isinstance(n.get("src"), dict) else {}
         lane = n["lane"]
+        if lane["type"] == "external":   # 同じ相手は 1 列にして、呼び名をそろえる
+            lane = refs.ext_lanes[BO.party_key(lane["role"])][1]
         lk = _lane_key(lane)
         lanes.setdefault(lk, lane)
         human = lane["type"] in ("user", "user_ext", "tbd")
@@ -253,8 +261,9 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
             x["data"] = refs.data_of(st)
             x["mail"] = _s(st.get("means")).lower() == "email"
             for e in n["ext"]:
-                lanes.setdefault(e, _ext_lane(e, e))
-                x["ext"].append(e)
+                k, other = refs.ext_lanes[BO.party_key(e)]
+                lanes.setdefault(k, other)
+                x["ext"].append(k)
             for f in DG._ids_in(st.get("fn")):
                 if f in refs.ifs and refs.party_lane(refs.ifs[f]["system"])[0] != lk:
                     _add_if(x, lanes, refs, refs.ifs[f])
@@ -373,7 +382,8 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
              ("部署", _short(_uniq(lanes[k].get("org") or lanes[k]["role"] for k in lanes if lanes[k]["type"] == "user"), 3) or "—"),
              ("範囲", f"{bands[0][1]}〜{dict(bands)[_last(have, edges)]}（{_count(len(bands))}）")]
     off = [(_s(b.get("name") or b.get("id")), _s(b.get("on_overview_note"))) for b in BO.processes(data)[1]]
-    notes = ([BO.excluded_note(off)] if off else []) + _gap_notes(nodes, refs.unknown_if)
+    notes = ["業務全体の俯瞰は業務要件定義書（DOC-R01）の業務全体図で見る"]
+    notes += ([BO.excluded_note(off)] if off else []) + _gap_notes(nodes, refs.unknown_if)
     return {"title": title, "nodes": nodes, "edges": edges, "lanes": lanes, "bands": bands, "system": refs.system, "notes": notes}
 
 

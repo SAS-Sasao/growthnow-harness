@@ -2433,6 +2433,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="確かめたこと"><div class="cw xl">非公開の 2 コアの runner（メモリ 8GB）で LibreOffice を 2 本並べたときのメモリの余裕を確かめていない</div></td>
 <td data-label="未確認・案"><div class="cw xl">未着手（#76 のレビュー）。足りなければ <code class="nw">--jobs</code> を下げる。変換の失敗は D0（致命）で止まる</div></td>
 </tr>
+<tr>
+<td data-label="番号">331</td>
+<td data-label="確かめたこと"><div class="cw xl">見かけの検査（<code class="nw">visual_check.py</code>）が Excel の図形を見ていない。シートごとのブックに分ける所（<code class="nw">sheet_copies</code>）が openpyxl で保存し直すため、図形で描いた図が消える（試しの案件で 11 冊・1185 個。ブック全体を PDF にすると描ける）。同じ根の穴に 330（各シートの 1 頁目しか撮らない）</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。直し方の案は 330 と共通の形にする: 「崩れ 0 件」と出す前に、見た数とある数（頁・図形）を報告に出し、見ていない物が 1 つでもあれば 0 件と言わない（致命にする）。図形は openpyxl を通さず、ブックの XML のシートの表示だけを書き換えて分けるか、ブック全体を PDF にして頁をシートに対応させる。分ける前と後の図形の数を突き合わせる</div></td>
+</tr>
+<tr>
+<td data-label="番号">334</td>
+<td data-label="確かめたこと"><div class="cw xl">対の表の列の幅の残り（表の潰れの直しの確かめの望ましい所）: (1) 「誰が」の列で「販売管理システム」が語の途中（「システ」と「ム」の間）で折れる (2) 業務名の列は 9.7 字幅あっても、長い業務名が 2 行に折れる (3) 列の幅の指定を Chromium なしで確かめる速いテストが無い（今は撮るテストだけで、案件の CI と手元の Chromium の無い所では飛ぶ）</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。案: 列の下限の幅をその列の一番長い語が入る幅にするか、語の切れ目で折る（<code class="nw">line_breaks.py</code> の切れ目を使う）。速いテストは、出力の見出しの class と CSS の指定の対応（番号の列・作業の列・詳細の表）を読んで確かめる</div></td>
+</tr>
 </tbody>
 </table>
 </div>

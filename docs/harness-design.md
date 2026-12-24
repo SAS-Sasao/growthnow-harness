@@ -357,7 +357,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 | いつ | workflow | 回すもの |
 |---|---|---|
-| PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（3 組に分けて同時に）・`spec_check` |
+| PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（3 組に分けて同時に）・Chromium が要るテスト（`html` の job）・`spec_check` |
 | PR（md と docs/ だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下を変えた PR は全部を回す |
 | 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント） |
 | 置き場所に関わる道具を触る PR と手で起動 | `relayout-e2e.yml` | 案件の写しに当てる E2E |
@@ -373,6 +373,6 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 | 目印 | 要るもの | 回る場所 |
 |---|---|---|
 | `needs_libreoffice` | LibreOffice と日本語のフォント | nightly・手元 |
-| `needs_chromium` | Playwright の Chromium | nightly・手元 |
+| `needs_chromium` | Playwright の Chromium | PR（`html` の job）・nightly・手元 |
 | `needs_trial` | 公開の試しの案件の clone（ホームの `growthnow-trial-app`） | nightly・手元 |
 | `needs_office` | Windows の本物の Office（PowerPoint・Word・Excel） | 手元だけ（CI と nightly では回らない） |

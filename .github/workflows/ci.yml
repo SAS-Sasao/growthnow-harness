@@ -4,9 +4,11 @@
 # - changes: 変わったのが md と docs/ だけなら、テストの組を飛ばして根の tests と手順書の HTML の確かめだけにする（決め方は bin/ci_changes.py）
 # - shard: payload のテストはファイル単位で 3 組に分けて同時に回す（分け方は bin/ci_shard.py）。組の中でも pytest-xdist で
 #   ファイル単位に並べる（同じファイルのテストは同じプロセス）。1 組目は根の tests と手順書の HTML の確かめも回す
+# - html: Chromium が要るテスト（HTML の見た目の確かめ）。表の列が潰れる等は、撮らないと分からないので PR で止める
 # - test: 結果をまとめる。どの場合も必ず結果を返す。組を飛ばしたときは、ここで根の tests と手順書の HTML の確かめを回す
 #
-# ここには LibreOffice・Chromium・試しの案件を入れていないので、それが要るテストは飛ぶ（理由は -rs で出る）。nightly.yml が回す
+# 組（shard）には LibreOffice・Chromium・試しの案件を入れていないので、それが要るテストは飛ぶ（理由は -rs で出る）。
+# Chromium が要るものは html の job が、残りは nightly.yml が回す
 name: ci
 
 on:
@@ -67,8 +69,30 @@ jobs:
         working-directory: payload
         run: uv run python tools/spec_check.py
 
+  html:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 日本語のフォント
+        run: bash payload/tools/ci_apt.sh fonts
+      - name: Chromium（Playwright）
+        working-directory: payload
+        run: |
+          set -euo pipefail
+          uv sync
+          uv run playwright install chromium
+          # 起動できないとテストは飛んで緑になるので、ここで落とす
+          uv run python -c "from playwright.sync_api import sync_playwright as p; c = p().start(); c.chromium.launch().close(); c.stop()"
+      - name: Chromium が要るテスト
+        working-directory: payload
+        run: uv run pytest -q -rs -m needs_chromium --durations=0 --durations-min=1 tests
+
   test:
-    needs: [changes, shard]
+    needs: [changes, shard, html]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -78,11 +102,12 @@ jobs:
           CHANGES: ${{ needs.changes.result }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
           SHARD: ${{ needs.shard.result }}
+          HTML: ${{ needs.html.result }}
         run: |
           set -euo pipefail
-          echo "changes=$CHANGES docs_only=$DOCS_ONLY shard=$SHARD"
+          echo "changes=$CHANGES docs_only=$DOCS_ONLY shard=$SHARD html=$HTML"
           test "$CHANGES" = success
-          if [ "$DOCS_ONLY" = true ]; then test "$SHARD" = skipped; else test "$SHARD" = success; fi
+          if [ "$DOCS_ONLY" = true ]; then test "$SHARD" = skipped; test "$HTML" = skipped; else test "$SHARD" = success; test "$HTML" = success; fi
       - uses: actions/checkout@v4
         if: needs.changes.outputs.docs_only == 'true'
       - uses: astral-sh/setup-uv@v6

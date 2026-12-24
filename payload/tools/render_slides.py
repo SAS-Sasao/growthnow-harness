@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime
 import fnmatch
 import hashlib
@@ -4655,6 +4656,7 @@ def draw_schedule(slide, model, x, y, w, h, pt=10):
                 break
         if choice:
             break
+    model["_fit"] = choice is not None   # 呼ぶ側（r_master_schedule）が、入らなければフェーズの行で枚を分ける
     if choice is None:   # どれでも入らない: 一番詰めた形で描く（崩れの検査で拾う）
         choice = (cands[-1], 0, False, 0, SCHED_ROW_FLOORS[-1])
     (name_w, gate_w), mlanes, list_here, lst_h, floor = choice
@@ -4851,6 +4853,30 @@ def schedule_title(model):
     return f"大日程: {_ym_text(model['from'])}〜{_ym_text(model['to'])}（{n} か月）。フェーズ {len(model['phases'])}、うち {tbd} の月が未決"
 
 
+def schedule_parts(deck, model) -> list[dict]:
+    """大日程を何枚に分けるか。1 枚の表に入れば [model]。入らなければ、フェーズの行を前から同じ数ずつ分けた枚（月の列は同じ。
+    里程標は最後の枚）。字は表の字のまま下げない（MIN_PT）。入るかは、同じ寸法の白紙の枚に描いて draw_schedule の判定で見る。"""
+    ph = model["phases"]
+
+    def fits(m) -> bool:
+        prs = Presentation()
+        prs.slide_width, prs.slide_height = deck.prs.slide_width, deck.prs.slide_height
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        m = copy.deepcopy(m)
+        draw_schedule(s, m, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+        return bool(m.get("_fit", True))
+
+    if len(ph) <= 1 or fits(model):
+        return [model]
+    for c in range(2, len(ph) + 1):
+        size = -(-len(ph) // c)
+        chunks = [ph[i:i + size] for i in range(0, len(ph), size)]
+        parts = [dict(model, phases=ch, milestones=model["milestones"] if j == len(chunks) - 1 else []) for j, ch in enumerate(chunks)]
+        if all(fits(p) for p in parts):
+            return parts
+    return [model]
+
+
 def r_master_schedule(deck, root, sec):
     plan = load_yaml(root, sec["source"]["plan"]) or {}
     model = schedule_model(plan)
@@ -4859,10 +4885,16 @@ def r_master_schedule(deck, root, sec):
                  note="PJ 計画に大日程も WBS の一番上の階層も無い", source=sec.get("source_label"))
         return
     note = "・".join(([sec["note"]] if sec.get("note") else []) + schedule_notes(model))
-    s = deck.add("図・表", _msg(sec, schedule_title(model)), covers=sec.get("covers"), detail=sec.get("detail"), note=note, source=sec.get("source_label"))
-    draw_schedule(s, model, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
-    if model.get("_ms_over"):   # 大日程の表の下に入らなかった里程標の名前と日付
-        ov = sorted(model["_ms_over"], key=lambda m_: m_["m"])
+    parts = schedule_parts(deck, model)
+    title = _msg(sec, schedule_title(model))
+    over = []
+    for k, part in enumerate(parts, 1):
+        s = deck.add("図・表", title + (f"（{k}/{len(parts)}）" if len(parts) > 1 else ""), covers=sec.get("covers"), detail=sec.get("detail"),
+                     note=note, source=sec.get("source_label"))
+        draw_schedule(s, part, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+        over += part.get("_ms_over") or []
+    if over:   # 大日程の表の下に入らなかった里程標の名前と日付
+        ov = sorted(over, key=lambda m_: m_["m"])
         paged_table(deck, f"里程標の一覧 {len(ov)} 件（大日程の続き。◆は大日程の月の列にある）", ["里程標", "日付"],
                     [[m["name"], m["date"] or _ym_text(m["m"])] for m in ov], widths=[4, 1.5], detail=sec.get("detail"), source=sec.get("source_label"))
 

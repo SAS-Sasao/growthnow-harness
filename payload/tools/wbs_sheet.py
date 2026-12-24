@@ -377,12 +377,15 @@ REQ_DOC = re.compile(r"^DOC-R\d")   # 要件定義の工程の文書（番号が
 
 def chapter_rows(wbs: dict, docs: dict[str, dict], root: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
     """W10: 同じ文書を章の範囲で分けた行が上限より多い（手で足した行も数える）。
-    要件定義の文書（R 系）は、同じフェーズの行を全部数え、上限を超えるか、2 行以上に分けた中に章の範囲でない行（業務ごとの
-    「（受注の章）」など）があれば止める（backlog 341: 業務ごとの行は章の範囲に読めず、前は数えずに通っていた）。
+    要件定義の文書（R 系）は、同じフェーズの行を全部数え、次のどれかがあれば止める（backlog 341。オーナー 2026-12-24「受注って
+    色んなページにまたがるから、どこを誰が担当か分けにくい」: 行ごとの担当の範囲が、文書の連続した頁＝章の範囲で切れていること）。
+    - 上限（MAX_DOC_ROWS）を超える
+    - 章の範囲でない分け方（業務・機能の名前の「（受注の章）」など。1 行でも）、2 行以上に分けた中の文書全体の行
+    - 1 行の中で章が続いていない（「1・4」）、行どうしで章が重なる、分けた行の全部で文書の全部の章を覆わない
     業務・サブシステムでファイルが分かれる文書（目録の each・split）の単位の行は W11 で見るので数えない（root が無ければ単位を
-    引けないので、括弧の対象を持つ行は数えない）。番号の誤りで章が読めない行は W7 で出すので、章の範囲でない分け方には数えない。
-    ほかの文書は、章の範囲で分けた行だけを文書ごとに数える（前のまま）。"""
-    got: dict[tuple[str, str], list[tuple[str, bool]]] = {}
+    引けないので、括弧の対象を持つ行は数えない）。番号の誤りで章が読めない行は W7 で出す（章の範囲でない分け方には数えない）。
+    行ごとの担当（チーム）の空は W2 で出す。ほかの文書は、章の範囲で分けた行だけを文書ごとに数える（前のまま）。"""
+    got: dict[tuple[str, str], list[dict]] = {}
     cache: dict = {"catalog": {"documents": list({id(d): d for d in docs.values()}.values())}}
     for it in wbs.get("items") or []:
         if not isinstance(it, dict):
@@ -390,8 +393,8 @@ def chapter_rows(wbs: dict, docs: dict[str, dict], root: pathlib.Path | None = N
         ref = deliverable_ref(it, docs)
         if ref["d"] is None or ref["unit"] or tailor.excluded(ref["d"]):
             continue
+        d = ref["d"]
         if REQ_DOC.match(ref["doc"]):
-            d = ref["d"]
             if ref["target"] and (d.get("each") or d.get("split")):
                 if root is None or any(ref["target"] in u for u in units_of(root, d, cache)[1]):
                     continue
@@ -399,19 +402,50 @@ def chapter_rows(wbs: dict, docs: dict[str, dict], root: pathlib.Path | None = N
             by_chapter = (bool(ref["parts"]) and not ref["target"]) or bad_no
             label = "章の番号の誤り" if bad_no else parts_label(ref["parts"], d) if by_chapter else \
                 "・".join(x for x in (parts_label(ref["parts"], d), ref["target"]) if x) or "全体"
-            got.setdefault((ref["doc"], _s(it.get("phase"))), []).append((label, by_chapter))
+            got.setdefault((ref["doc"], _s(it.get("phase"))), []).append(
+                {"label": label, "chapter": by_chapter, "target": bool(ref["target"]), "bad": bad_no, "at": _part_index(ref["parts"], d)})
         elif ref["parts"]:
-            got.setdefault((ref["doc"], ""), []).append((parts_label(ref["parts"], ref["d"]), True))
+            got.setdefault((ref["doc"], ""), []).append({"label": parts_label(ref["parts"], d), "chapter": True, "target": False,
+                                                         "bad": False, "at": None})
     out = []
     for (did, _), x in got.items():
-        odd = [label for label, ok in x if not ok] if len(x) > 1 else []
-        if len(x) <= MAX_DOC_ROWS and not odd:
+        why = []
+        if len(x) > MAX_DOC_ROWS:
+            why.append(f"章で分けた行が {len(x)} 行ある（上限 {MAX_DOC_ROWS} 行）")
+        odd = [r["label"] for r in x if r["target"] or (not r["chapter"] and len(x) > 1)]
+        if odd:
+            why.append(f"章の範囲でない分け方（{'・'.join(odd)}）がある")
+        if REQ_DOC.match(did) and len(x) > 1 and all(r["chapter"] for r in x) and not any(r["bad"] for r in x):
+            order = [str(p.get("part")) for p in docs[did].get("parts") or [] if isinstance(p, dict)]
+            gap = [r["label"] for r in x if r["at"] and r["at"] != list(range(r["at"][0], r["at"][-1] + 1))]
+            if gap:
+                why.append(f"章が続いていない行（{'・'.join(gap)}）がある")
+            seen: dict[int, int] = {}
+            for r in x:
+                for i in r["at"] or []:
+                    seen[i] = seen.get(i, 0) + 1
+            dup = [order[i] for i in sorted(seen) if seen[i] > 1]
+            if dup:
+                why.append(f"章 {'・'.join(dup)} が 2 つ以上の行に入っている")
+            miss = [n for i, n in enumerate(order) if i not in seen]
+            if miss:
+                why.append(f"章 {'・'.join(miss)} がどの行にも無い")
+        if not why:
             continue
-        why = (f"章で分けた行が {len(x)} 行ある（上限 {MAX_DOC_ROWS} 行）" if len(x) > MAX_DOC_ROWS else f" {len(x)} 行に分けている") \
-            + (f"。章の範囲でない分け方（{'・'.join(odd)}）がある" if odd else "")
-        out.append(("warn", "W10", f"WBS: {did} を{why}: {'・'.join(label for label, _ in x)}。"
-                                   f"目次の章の範囲（「1-3」の形）で {MAX_DOC_ROWS} 行以内にまとめる（分ける区切りが無ければ 1 行）"))
+        if len(x) > 1 and len(x) <= MAX_DOC_ROWS:
+            why.insert(0, f"{len(x)} 行に分けている")
+        text = "。".join(why)
+        out.append(("warn", "W10", f"WBS: {did} を{' ' if text[:1].isdigit() else ''}{text}: {'・'.join(r['label'] for r in x)}。"
+                                   f"目次の章の連続した範囲（「1-3」の形）で、重ならず全部の章を覆う {MAX_DOC_ROWS} 行以内にまとめる"
+                                   f"（分ける区切りが無ければ 1 行）"))
     return out
+
+
+def _part_index(nos: list[str], d: dict) -> list[int]:
+    """章の番号の並び → 目録の順の位置。章を指せば、その下の節（「2」なら「2.1」）も含める（章で切れば節も一緒に担当する）。"""
+    order = [str(p.get("part")) for p in d.get("parts") or [] if isinstance(p, dict)]
+    at = {i for i, n in enumerate(order) for x in nos if n == x or n.startswith(x + ".")}
+    return sorted(at)
 
 
 def units_of(root: pathlib.Path, d: dict, cache: dict) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:

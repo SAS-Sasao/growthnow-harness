@@ -160,7 +160,7 @@ def test_作らない文書と作業は設計の原本からの行にも出さ�
 
 def test_手で足した章の行が_4_行以上なら_W10(tmp_path):
     root = _root(tmp_path)
-    plan = {"wbs": {"items": [{"key": f"req:DOC-R01#{n}", "deliverable": f"DOC-R01 {n} 章"} for n in (1, 2, 3)]}}
+    plan = {"wbs": {"items": [{"key": f"req:DOC-R01#{n}", "deliverable": f"DOC-R01 {n} 章"} for n in ("1", "2", "3-7")]}}   # 全部の章を覆う 3 行
     assert not [x for x in wbs_sheet.check_docs(plan, _cat(root), root) if x[1] == "W10"]
     plan["wbs"]["items"].append({"deliverable": "DOC-R01 4 章"})
     hit = [x for x in wbs_sheet.check_docs(plan, _cat(root), root) if x[1] == "W10"]
@@ -183,9 +183,19 @@ def test_要件定義の文書を業務ごとに分けた行は章の範囲で�
     # 2 行でも、章の範囲でない分け方が混じれば止める
     hit = w10("DOC-R01 1〜2 章", "業務要件定義書（受注の章）")
     assert len(hit) == 1 and "章の範囲でない" in hit[0][2] and "受注の章" in hit[0][2]
-    # 章の範囲で 3 行まで・分けない 1 行は通す（1 行の「（受注の章）」は W7 だけ）
+    # 章の範囲で 3 行まで・分けない 1 行は通す
     assert w10("DOC-R01 1〜2 章", "DOC-R01 3 章", "DOC-R01 4〜7 章") == []
-    assert w10("業務要件定義書（受注の章）") == []
+    assert w10("DOC-R01") == [] and w10("業務要件定義書") == []
+    # 業務の名前の行は 1 行でも止める（その業務の話は文書の色々な頁にまたがり、行ごとの担当の範囲が頁で切れない。オーナー 2026-12-24）
+    hit = w10("業務要件定義書（受注の章）")
+    assert len(hit) == 1 and "受注の章" in hit[0][2]
+    # 行ごとの範囲は章の連続した範囲で、重ならず、全部の行で全部の章を覆う
+    assert "章 3 がどの行にも無い" in w10("DOC-R01 1〜2 章", "DOC-R01 4〜7 章")[0][2]
+    assert "章 3 が 2 つ以上の行に入っている" in w10("DOC-R01 1〜3 章", "DOC-R01 3〜7 章")[0][2]
+    assert "章が続いていない行（1・3 章）" in w10("DOC-R01 1・3 章", "DOC-R01 2 章", "DOC-R01 4〜7 章")[0][2]
+    # 章で切れば、その下の節も同じ行に入る（システム要件定義書の 2 章を指せば 2.1 も）
+    assert w10("DOC-R02 1〜2 章", "DOC-R02 3〜7 章") == []
+    assert "章 2.1 がどの行にも無い" not in str(w10("DOC-R02 1〜2 章", "DOC-R02 3〜7 章"))
     # 別のフェーズの行（要件の見直しなど）は別に数える
     assert w10({"phase": "2", "deliverable": "DOC-R01 1〜3 章"}, {"phase": "2", "deliverable": "DOC-R01 4〜7 章"},
                {"phase": "3", "deliverable": "DOC-R01 3 章"}) == []

@@ -84,10 +84,10 @@ model: opus
 ## 2. 改訂（要件が直った・設計への指摘が来た）
 
 0. 入口の確かめ（`spec_check.py --ready design`）を回す。足りなければ初回と同じく止まる
-1. `uv run python tools/impact.py --stage 設計 --record`（既定で、前回の設計チームの実行の記録の `read_versions.req` の SHA から今の原本までを比べる。`--from <SHA かタグ>` で指定もできる）で、変わった決定・要件の ID（起点）と、それを指す設計の後の文書（画面・API・エンティティ・決定表・シナリオ・UT）の組を出し、`docs/00-project/impact-reviews.yaml` に要確認として足す。根拠の参照はたどらず、注記だけの変更は組にしない
+1. `uv run python tools/impact.py --stage 設計 --record`（既定で、前回の設計チームの実行の記録の `read_versions.req` の SHA から今の原本までを比べる。`--from <SHA かタグ>` で指定もできる）で、変わった決定・要件の ID（起点）と、それを指す設計の後の文書（画面・API・エンティティ・決定表・シナリオ・UT）の組を出し、`docs/00-project/impact-reviews.yaml` に要確認として足す。根拠の参照はたどらず、注記だけの変更は組にしない。設計の行を経てだけ届く組（例: 機能 → 部品 → 単体テスト仕様）は「後の段で確かめる組」として記録に残る
 2. 出てきたファイルの担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる。担当は組ごとに、直したか直さなくてよいかを `uv run python tools/impact.py confirm <組の ID> --by <呼び名> --result 直した|直さなくてよい --note "…"` で残す
 3. spec-writer・test-designer は、Skill `spec-gen`・`test-plan` の「改訂のとき」に従う。期待値を変えたものは PR の本文に「前 → 後」の表を置く
-4. 段の終わりに要確認が 0 件であることを確かめる（`spec_check.py` の OB5。設計の承認 `--release spec` ではエラー）。残る組は PR の本文に組の ID と理由を書く
+4. 設計の行を直し終えたら `uv run python tools/impact.py --stage 単体テスト仕様 --record`（受け入れのシナリオも要るときは `--stage 受け入れ --record`）で後の段で確かめる組を要確認に出し、spec-writer・test-designer が 2 と同じく `confirm` で閉じる。段の終わりに要確認が 0 件であることを確かめる（`spec_check.py` の OB5。設計の承認 `--release spec` ではエラー）。残る組は PR の本文に組の ID と理由を書く
 5. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
 6. 案件概要（DOC-X05。社内向け。置き場所は成果物一覧の対応表 `_trace.html`）を `uv run python tools/render.py` で作り直し、13 章「前回からの変化」に要確認の組が残っていないこと、冒頭の札の作った日が今日であることを見る
 

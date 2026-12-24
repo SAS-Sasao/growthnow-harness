@@ -131,8 +131,34 @@ def figure_data(srcs: dict, design: bool = False) -> dict:
 
 
 # ---------------------------------------------------------------- 中身（モデル）
-def _missing(rel: str, what: str) -> str:
-    return f"原本（{rel}）がまだ無い。{what}"
+def _humanize(v: Any, ppl: "people.People") -> Any:
+    if isinstance(v, str):
+        return ppl.humanize(v)
+    if isinstance(v, list):
+        return [_humanize(x, ppl) for x in v]
+    if isinstance(v, tuple):
+        return tuple(_humanize(x, ppl) for x in v)
+    if isinstance(v, dict):
+        return {k: _humanize(x, ppl) for k, x in v.items()}
+    return v
+
+
+def owners(catalog: dict) -> list[tuple[str, str, str]]:
+    """(想定の原本のパス, 文書 ID, 文書の名前)。目録の章の expects から。人の頁では原本のファイル名でなく文書の名前で示す
+    （原本との対応は社内向けの対応表 _trace.html が持つ。tests/tools/test_render_human.py の決まり）。"""
+    out = []
+    for d in catalog.get("documents") or []:
+        if d.get("status") == "廃止" or d.get("supplement") or d.get("id") == DOC_ID:
+            continue
+        for part in d.get("parts") or []:
+            for e in (part.get("expects") or []) if isinstance(part, dict) else []:
+                out.append((_s(e), _s(d.get("id")), _s(d.get("name"))))
+    return out
+
+
+def owner(m: dict, tail: str) -> tuple[str, str] | None:
+    """末尾がこのパスの原本を元にする最初の文書（ID, 名前）。"""
+    return next(((i, n) for e, i, n in m.get("owners") or [] if e == tail or e.endswith("/" + tail)), None)
 
 
 def _latest_approval(revs: list[dict]) -> dict | None:
@@ -190,7 +216,7 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
     imp = _impact(srcs, doc_of_rel)
     m: dict[str, Any] = {"today": today, "project": project or {}, "catalog": catalog, "made": made,
                          "approval": approval, "revisions": revs[-5:], "impact": imp, "stale_pairs": imp["stale"],
-                         "n_sources": sum(1 for r in srcs if not r.startswith(RUNS))}
+                         "n_sources": sum(1 for r in srcs if not r.startswith(RUNS)), "owners": owners(catalog)}
     # 2 目的と目標
     purpose = plan.get("purpose")
     m["purpose"] = ([{"text": _s(p.get("text")), "measure": _s(p.get("measure"))} for p in _rows(purpose)]
@@ -242,6 +268,7 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
         rel, d = find(srcs, tail)
         n = len(d.get(key) or []) if isinstance(d, dict) and isinstance(d.get(key), list) else None
         m["size"].append({"stage": stage, "what": what, "count": n if rel else None, "rel": rel, "key": key,
+                          "field": {"processes": "業務の一覧の行", "screens": "想定の画面の行"}.get(key, "一覧の行"),
                           "docs": list(doc_of_rel.get(rel) or []) if rel else []})
     # 8 体制と会議体
     m["team"] = [{"role": _s(t.get("role")), "who": who(t.get("who")), "duty": _s(t.get("duty"))} for t in _rows(plan.get("team"))]
@@ -320,6 +347,10 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
         q.append(("1 日目", "次のマイルストーンは何か", f'{m["next_milestone"]["name"]}（{m["next_milestone"]["date"]}）', "ob-schedule"))
     q.append(("1 週目", "前回の承認から後の段の文書で確かめていない組は何件か", f'{imp["stale"]} 件', "ob-change"))
     m["questions"] = q
+    # 原本の文の中の人の ID（SH-NN）は呼び名にする（目録・案件の定義・文書の対応は人の文でないので触らない）
+    keep = {"catalog", "project", "owners", "made"}
+    for k in [k for k in m if k not in keep]:
+        m[k] = _humanize(m[k], ppl)
     return m
 
 
@@ -350,12 +381,13 @@ def _p(text: str, cls: str = "") -> str:
     return f'<p{f" class={chr(34)}{cls}{chr(34)}" if cls else ""}>{esc(text)}</p>'
 
 
+def _ph(html: str, cls: str = "") -> str:
+    """中身が HTML の段落（リンクを含む文）。"""
+    return f'<p{f" class={chr(34)}{cls}{chr(34)}" if cls else ""}>{html}</p>'
+
+
 def _list(items: list[str]) -> str:
     return "<ul>" + "".join(f"<li>{esc(x)}</li>" for x in items) + "</ul>"
-
-
-def _src(rel: str) -> str:
-    return f'<p class="meta">元の原本: <code>{esc(rel)}</code></p>'
 
 
 def _doc_links(ids: list[str], href: Callable[[str], str | None] | None) -> str:
@@ -391,6 +423,16 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
                f'<span>要確認の組 {m["stale_pairs"]} 件</span>'
                f'<span>元の原本 {m["n_sources"]} ファイル</span></div>')
 
+    def doc_of(tail: str, label: str) -> str:
+        o = owner(m, tail)
+        return f"{_doc_links([o[0]], href)} {esc(o[1])}" if o else esc(label)
+
+    def missing(tail: str, label: str, what: str, before: str = "") -> str:
+        return _ph(f"{esc(before)}{doc_of(tail, label)}の原本がまだ無い。{esc(what)}", "empty")
+
+    def src(tail: str, label: str, fields: str) -> str:
+        return _ph(f"元の文書: {doc_of(tail, label)}（{esc(fields)}）。原本のファイルは「原本との対応（社内向け）」にある", "meta")
+
     def chapter(i: int, body: str) -> None:
         anchor, name, lead = CHAPTERS[i]
         toc.append((1, str(i + 1), name, anchor))
@@ -410,22 +452,22 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
                 [["案件の名前", esc(_s(pj.get("name")))], ["業務の分野", esc(_s(pj.get("domain")))],
                  ["種別", esc({"standard": "スクラッチ", "migration": "マイグレ"}.get(_s(pj.get("project_type")), _s(pj.get("project_type"))))]])]
     if not m["has_plan"]:
-        b.append(_p(_missing("docs/01-requirements/04-plan/plan.yaml", "PJ 計画で作る。推測で埋めない"), "empty"))
+        b.append(missing("04-plan/plan.yaml", "PJ 計画", "PJ 計画で作る。推測で埋めない"))
     else:
         b.append("<h3>目的</h3>")
         b.append(_table("目的", [("目的", "text"), ("どう測るか", "text")], [[esc(p["text"]), esc(p["measure"])] for p in m["purpose"]])
-                 if m["purpose"] else _p("目的（plan.yaml の purpose）がまだ無い", "empty"))
+                 if m["purpose"] else _p("目的がまだ無い（PJ 計画の原本の目的の欄）", "empty"))
         b.append("<h3>目標</h3>")
         if m["goal_policy"]:
             b.append(_p(m["goal_policy"]))
         b.append(_table("目標", [("観点", "short"), ("目標", "text"), ("達成の基準", "text"), ("判定の時期", "mid")],
                         [[esc(g["aspect"]), esc(g["goal"]), esc(g["criteria"]), esc(g["when"])] for g in m["goals"]])
-                 if m["goals"] else _p("目標（plan.yaml の project_goals）がまだ無い", "empty"))
-        b.append(_src("docs/01-requirements/04-plan/plan.yaml（purpose・project_goals）"))
+                 if m["goals"] else _p("目標がまだ無い（PJ 計画の原本の PJ の目標の欄）", "empty"))
+        b.append(src("04-plan/plan.yaml", "PJ 計画", "目的と PJ の目標の欄"))
     chapter(1, "".join(b))
     # 3 範囲
     if not m["has_scope"]:
-        b = [_p(_missing("scope.yaml", "要件定義の範囲の整理で作る"), "empty")]
+        b = [missing("scope.yaml", "範囲の整理", "要件定義の範囲の整理で作る")]
     else:
         b = [_fig(figure, "scope", "システムで作る範囲と作らない範囲")]
         b.append("<h3>作るもの</h3>" + (_list(m["in_scope"]) if m["in_scope"] else _p("作るものの定めが無い", "empty")))
@@ -434,21 +476,21 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
                                            if m["out_scope"] else _p("対象外の定めが無い（作らないものが無いのは欠けと読む）", "tag")))
         b.append("<h3>前提と制約</h3>" + (_list(m["assumptions"] + m["constraints"]) if m["assumptions"] or m["constraints"]
                                           else _p("前提と制約の定めが無い", "empty")))
-        b.append(_src("scope.yaml（in_scope・out_of_scope・assumptions・constraints）"))
+        b.append(src("scope.yaml", "範囲の整理", "対象・対象外・前提・制約の欄"))
     chapter(2, "".join(b))
     # 4 業務の全体
     if not m["has_business"]:
-        b = [_p("業務要件定義の前。" + _missing("business-requirements.yaml", ""), "empty")]
+        b = [missing("business-requirements.yaml", "業務要件", "", before="業務要件定義の前。")]
     else:
         b = [_fig(figure, "business_overview", "誰がどこで何をしていて、どの業務をシステムが受け持つか"),
              _fig(figure, "process_map", "業務の並びと関わる人"),
              _table("業務ごとの業務要件", [("業務", "id"), ("名前", "mid"), ("業務要件の数", "num")],
                     [[_ids([p["id"]]), esc(p["name"]), str(p["count"])] for p in m["processes"]]),
-             _src("business-requirements.yaml（processes・items の process を数えた）")]
+             src("business-requirements.yaml", "業務要件", "業務の一覧と、業務要件の業務の欄を数えた")]
     chapter(3, "".join(b))
     # 5 システムの全体
     if not m["system_stage"]:
-        b = [_p(_missing("architecture.yaml", "要件定義のアーキテクチャの案で作る"), "empty")]
+        b = [missing("03-system/architecture.yaml", "アーキテクチャの案", "要件定義のアーキテクチャの案で作る")]
     else:
         b = [f'<p><span class="tag">{esc(m["system_stage"])}</span></p>',
              _fig(figure, "architecture", "利用者からデータまでの層と、各層の技術", design=m["system_stage"] == "設計の値"),
@@ -460,7 +502,7 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
     chapter(4, "".join(b))
     # 6 インフラの全体
     if not m["infra_stage"]:
-        b = [_p(_missing("infra-policy.yaml", "要件定義のインフラ方針で作る"), "empty")]
+        b = [missing("04-plan/infra-policy.yaml", "インフラ方針", "要件定義のインフラ方針で作る")]
     else:
         b = [f'<p><span class="tag">{esc(m["infra_stage"])}</span></p>',
              _fig(figure, "cloud_overview", "クラウドの中のどこに何を置き、どう通信するか",
@@ -470,23 +512,23 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
              if m["environments"] else _p("環境の一覧がまだ無い", "empty")]
     chapter(5, "".join(b))
     # 7 規模
-    b = [_table("作るものの規模", [("段", "short"), ("もの", "mid"), ("数", "num"), ("数えた原本と欄", "text"), ("文書", "mid")],
+    b = [_table("作るものの規模", [("段", "short"), ("もの", "mid"), ("数", "num"), ("数えた欄", "text"), ("文書", "mid")],
                 [[esc(r["stage"]), esc(r["what"]), esc(r["count"]) if r["count"] is not None else "—（まだ無い）",
-                  f'<code>{esc(r["rel"])}</code> の {esc(r["key"])}' if r["rel"] else "", _doc_links(r["docs"], href)] for r in m["size"]])]
+                  esc(r["field"]) if r["rel"] else "", _doc_links(r["docs"], href)] for r in m["size"]])]
     chapter(6, "".join(b))
     # 8 体制と会議体
     b = [_fig(figure, "org", "誰が何を決めるか")]
     b.append("<h3>役割と担当</h3>" + (_table("体制", [("役割", "mid"), ("担当", "mid"), ("受け持ち", "text")],
                                             [[esc(t["role"]), esc(t["who"]), esc(t["duty"])] for t in m["team"]])
-                                     if m["team"] else _p("体制（plan.yaml の team）がまだ無い", "empty")))
+                                     if m["team"] else _p("体制がまだ無い（PJ 計画の原本の体制の欄）", "empty")))
     b.append("<h3>会議体</h3>" + (_table("会議体", [("会議体", "mid"), ("頻度", "short"), ("ここで決めること", "text")],
                                         [[esc(x["name"]), esc(x["when"]), esc(x["decides"])] for x in m["meetings"]])
-                                 if m["meetings"] else _p("会議体（plan.yaml の meetings）がまだ無い", "empty")))
+                                 if m["meetings"] else _p("会議体がまだ無い（PJ 計画の原本の会議体の欄）", "empty")))
     if m["deciders"]:
         b.append("<h3>誰が何を決めるか</h3>" + _table("決める人", [("人", "mid"), ("決めること", "text")],
                                                     [[esc(x["who"]), esc(x["decides"])] for x in m["deciders"]]))
     b.append("<h3>質問の窓口</h3>" + (_p(f'{m["contact"]["who"]}' + (f'（{m["contact"]["where"]}）' if m["contact"]["where"] else ""))
-                                    if m["contact"] else _p("質問の窓口が決まっていない（plan.yaml の onboarding.contact）", "tag")))
+                                    if m["contact"] else _p("質問の窓口が決まっていない（PJ 計画の原本の受け入れの欄。客先向けの PJ 計画書には出ない）", "tag")))
     chapter(7, "".join(b))
     # 9 日程
     day = dt.date.fromisoformat(m["today"]) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", m["today"]) else None
@@ -495,11 +537,11 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
              if m["next_milestone"] else _p(f'今日（{m["today"]}）より後のマイルストーンが無い', "empty"))
     b.append(_table("マイルストーン", [("マイルストーン", "mid"), ("日付", "short"), ("承認のタグ", "short")],
                     [[esc(x["name"]), esc(x["date"]), esc(x["gate"])] for x in m["milestones"]])
-             if m["milestones"] else _p("マイルストーン（plan.yaml の milestones）がまだ無い", "empty"))
+             if m["milestones"] else _p("マイルストーンがまだ無い（PJ 計画の原本のマイルストーンの欄）", "empty"))
     chapter(8, "".join(b))
     # 10 決まったこと
     if not m["has_decisions"]:
-        b = [_p(_missing("docs/00-project/decisions.yaml", "決まったことは決定の記録に残す"), "empty")]
+        b = [missing("00-project/decisions.yaml", "決定の記録", "決まったことは決定の記録に残す")]
     else:
         areas = "・".join(f"{a} {n}" for a, n in sorted(m["decision_areas"].items(), key=lambda x: (-x[1], x[0])))
         b = [_p(f'決定 {m["n_decisions"]} 件（置き換えられた決定を除く）。分野ごと: {areas or "—"}'),
@@ -534,7 +576,7 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
     chapter(10, "".join(b))
     # 12 言葉
     if not m["has_glossary"]:
-        b = [_p("用語集の前。" + _missing("glossary.yaml", ""), "empty")]
+        b = [missing("shared/glossary.yaml", "用語集", "", before="用語集の前。")]
     else:
         b = [_table("最初に覚える言葉", [("用語", "short"), ("意味", "text"), ("避ける言い方", "mid"), ("原本に出る回数", "num")],
                     [[esc(t["term"]), esc(t["definition"]), esc(t["avoid"]), str(t["count"])] for t in m["terms"]])
@@ -552,10 +594,10 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
         b.append(_p("承認の記録が無い（最初の版）", "empty"))
     b.append(f'<h3>要確認の組: {imp["stale"]} 件（確認済 {imp["done"]} 件）</h3>')
     if not imp["recorded"]:
-        b.append(_p("影響の確かめの記録（docs/00-project/impact-reviews.yaml）がまだ無い。tools/impact.py --stage 設計 --record で作る", "empty"))
+        b.append(_p("影響の確かめの記録がまだ無い。設計チームの改訂の手順（影響の組を記録する）で作る", "empty"))
     elif imp["by_file"]:
-        b.append(_table("要確認の組（文書ごと）", [("文書", "mid"), ("下流のファイル", "text"), ("段", "short"), ("組", "num"), ("起点", "mid")],
-                        [[_doc_links(g["docs"], href), f'<code>{esc(g["file"])}</code>', esc(g["stage"]), str(g["count"]), _ids(g["origins"][:5])]
+        b.append(_table("要確認の組（文書ごと）", [("文書", "mid"), ("下流の原本の名前", "text"), ("段", "short"), ("組", "num"), ("起点", "mid")],
+                        [[_doc_links(g["docs"], href), esc(pathlib.PurePosixPath(g["file"]).stem), esc(g["stage"]), str(g["count"]), _ids(g["origins"][:5])]
                          for g in imp["by_file"]]))
     chapter(12, "".join(b))
     # 14 どこに何があるか

@@ -1645,7 +1645,7 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
     def figure(m, lay, k, cap, label):
         svg = DMG.svg(lay, m, focus=focus, font="font-family:" + ST.font_css().replace('"', "'"), link=link, uid=f"{uid}{k}", label=label)
         return f'<figure class="fig"><div class="fig-scroll">{svg}</div><figcaption class="fig-purpose">{esc(cap)}</figcaption></figure>'
-    use = ("太い枠がこの文書。" if focus else "") + "文書に触れると前後の文書だけが浮き、押すとその文書を開く。"
+    use = (DMG.key_of(p["m"], focus) if focus else "") + "文書に触れると前後の文書だけが浮き、押すとその文書を開く。"
     out = figure(p["m"], p["lay"], "", "この図で分かること: 成果物がどのフェーズで作られ、どの文書の内容がどの文書に引き継がれるか。" + use
                  + (MAP_KEY_ALL if p["bundle"] else MAP_KEY), "成果物の関連の図")
     mine = p["m"]["docs"].get(DMG.box_of(p["m"], focus) or "", {}).get("area")

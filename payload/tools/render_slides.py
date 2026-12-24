@@ -3933,14 +3933,14 @@ def front_pages(deck, root, cat, doc_id, revs):
         text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_, wide=True) + LEAD_GAP <= room), texts[-1])
         with with_lead(deck, text, wide=True):   # 位置づけの枚だけ冒頭の文を本文の幅いっぱいに置く（115 の文の幅の上限を当てると図が入らない）
             s = deck.add("図・表", "この文書の位置づけ")
-            doc_map_key(s, DOC_MAP_KEY_ALL if p["bundle"] else DOC_MAP_KEY)
+            doc_map_key(s, p["m"], doc_id, DOC_MAP_KEY_ALL if p["bundle"] else DOC_MAP_KEY)
             draw_doc_map(s, p["m"], p["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
         part = p["details"].get(p["m"]["docs"][p["m"]["box_of"].get(doc_id, doc_id)]["area"])
         if part and p["m"]["box_of"].get(doc_id, doc_id) in part["m"]["order"]:
             area = p["m"]["docs"][p["m"]["box_of"].get(doc_id, doc_id)]["area"]
             with with_lead(deck, f"「{area}」の分野の文書と、線でつながるほかの分野の文書（灰色の字）の引き継ぎを示す。", wide=True):
                 s = deck.add("図・表", "この文書の位置づけ（分野の図）")
-                doc_map_key(s, DOC_MAP_KEY)
+                doc_map_key(s, part["m"], doc_id, DOC_MAP_KEY)
                 draw_doc_map(s, part["m"], part["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
     with with_lead(deck, REV.lead(revs)):
         paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
@@ -3949,8 +3949,8 @@ def front_pages(deck, root, cat, doc_id, revs):
 
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
 DOC_MAP_LEADS = (4, 3, 2)   # 冒頭の文に見込む行数。図の字が 10pt 以上になる一番多い行数、無ければ図の字が一番大きくなる行数で配置を決める
-DOC_MAP_KEY = "太い枠はこの文書。太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。名前の後の「＋2」は、その箱に含める文書の数。"
-DOC_MAP_KEY_ALL = "太い枠はこの文書。線はフェーズと分野ごとに束ねた。1 冊ごとの線は次の枚の分野の図に示す。名前の後の「＋2」は、その箱に含める文書の数。"
+DOC_MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。名前の後の「＋2」は、その箱に含める文書の数。"
+DOC_MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は次の枚の分野の図に示す。名前の後の「＋2」は、その箱に含める文書の数。"
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 
 
@@ -3971,9 +3971,12 @@ def is_doc_map_shape(name: str) -> bool:
     return name.startswith(("文書:", "文書の", "線:")) or name in ("フェーズ", "分野", "帯の名前", "文書の無いフェーズ")
 
 
-def doc_map_key(slide, text):
-    """位置づけの図の読み方を、図の下の帯の所に置く。"""
-    textbox(slide, MARGIN, NOTE_TOP, min(W - 2 * MARGIN, cap_w(SIZES["note"])), Inches(0.46), text, pt=SIZES["note"], color=MUTED, name="詳細と注記", breaks="")
+def doc_map_key(slide, m, doc_id, text):
+    """位置づけの図の読み方を、図の下の帯の所に置く。自分の箱が無い文書（サブシステム別の版など）は、どの箱に含むかを言う。"""
+    gap = Inches(0.3)   # 左に箱の読み方、右に線の読み方（1 つにつなぐと 2 行に入らない文書がある）
+    half = int((W - 2 * MARGIN - gap) / 2)
+    for k, t in enumerate((DMG.key_of(m, doc_id), text)):
+        textbox(slide, MARGIN + k * (half + gap), NOTE_TOP, half, Inches(0.46), t, pt=SIZES["note"], color=MUTED, name="詳細と注記", breaks="")
 
 
 def _flat(c):

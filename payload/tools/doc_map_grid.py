@@ -1016,6 +1016,15 @@ def box_of(m: dict, doc_id: str | None) -> str | None:
     return m["box_of"].get(doc_id, doc_id) if doc_id else None
 
 
+def key_of(m: dict, doc_id: str) -> str:
+    """強調した箱の読み方の文。"""
+    at = box_of(m, doc_id)
+    if at == doc_id or at not in m["docs"]:
+        return "太い枠はこの文書。"
+    split = "（サブシステム別の版）" if str(doc_id).startswith(f"{at}-SS") else ""
+    return f"太い枠は、この文書{split}を含める「{m['docs'][at]['short']}」の箱。"
+
+
 CSS = (
     "svg.dm .dm-d a{cursor:pointer}svg.dm .dm-d,svg.dm .dm-e{transition:opacity .12s}\n"
     "svg.dm.on .dm-d,svg.dm.on .dm-e{opacity:.2}svg.dm.on .dm-f{stroke-opacity:.35}svg.dm.on .dm-d.near,svg.dm.on .dm-e.near{opacity:1}svg.dm.on .dm-e.near{stroke:var(--accent);stroke-width:2}\n"

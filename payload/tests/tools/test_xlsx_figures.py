@@ -182,3 +182,16 @@ def test_撮影のためにシートを分けても図形は残る(tmp_path):
         got = load_workbook(path)
         assert [w.title for w in got.worksheets if w.sheet_state == "visible"] == [name]
         assert got.active.title == name
+
+
+def test_図と別の表を下に足すシートは_先頭の表の見出しを各頁に繰り返さない(tmp_path):
+    """印刷タイトルはシートに 1 つだけ。「項目／内容」が図の頁と「ID・名前／内容」の表の頁の上にも刷られ、見出しが二重になった（本物の Excel の PDF）。"""
+    bk = DB.Book("基本設計書", [("案件", "試し")], [], "")
+    bk.kv("機能仕様", "業務の機能を示す。", [("目的", "受注を登録する")], repeat_head=False)
+    bk.kv("概要", "図を足さないシート。", [("目的", "受注を登録する")])
+    p = tmp_path / "t.xlsx"
+    bk.finish(p, "2026-12-24", "原本から作った。")
+    wb = load_workbook(p)
+    own = {n.split(".", 1)[-1]: wb[n] for n in wb.sheetnames}
+    assert not own["機能仕様"].print_title_rows
+    assert own["概要"].print_title_rows

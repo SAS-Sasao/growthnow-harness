@@ -1196,7 +1196,7 @@ class Book:
         return ws, lead
 
     def table(self, name: str, lead: str, cols: list[tuple[str, float, str]], rows: list[list], note: str = "",
-              base: str = "", freeze: bool = True, sub: int = 0) -> None:
+              base: str = "", freeze: bool = True, sub: int = 0, repeat_head: bool = True) -> None:
         """表のシート。1 行目 見出し・2 行目 冒頭の文・4 行目 表の見出し・5 行目から本体。base は deliverables/ からのこのブックのパス（リンクを相対にする）。"""
         from openpyxl.styles import Alignment, Font
         from openpyxl.utils import get_column_letter
@@ -1235,7 +1235,7 @@ class Book:
             ST.excel_note(nc)
             ws.merge_cells(start_row=last + 2, end_row=last + 2, start_column=1, end_column=min(len(cols), 8))
             ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
-        DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
+        DL.print_setup(ws, (4, 4) if repeat_head else None, {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
 
     def system_flow(self, name: str, lead: str, pages: list[dict], cols: list[tuple[str, float]], rows: list[list]) -> None:
         """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる）、下に図の手順と同じ番号の対の表。"""
@@ -1315,9 +1315,11 @@ class Book:
         DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze="A4")
         _break_before(ws, spans)
 
-    def kv(self, name: str, lead: str, pairs: list[tuple[str, object]], base: str = "") -> None:
-        """項目と内容の 2 列のシート（概要など。文で読む項目）。"""
-        self.table(name, lead, [("項目", 20, "label"), ("内容", 84, "text")], [[k, v] for k, v in pairs], base=base, freeze=False)
+    def kv(self, name: str, lead: str, pairs: list[tuple[str, object]], base: str = "", repeat_head: bool = True) -> None:
+        """項目と内容の 2 列のシート（概要など。文で読む項目）。下に図や別の表を足す（extras）シートは repeat_head=False にする。
+        印刷タイトルはシートに 1 つだけなので、付けたままだと図の頁と別の表の頁の上にも「項目／内容」が刷られる。"""
+        self.table(name, lead, [("項目", 20, "label"), ("内容", 84, "text")], [[k, v] for k, v in pairs], base=base, freeze=False,
+                   repeat_head=repeat_head)
         ws = self.wb[self.toc[-1][1]]
         for i in range(5, 5 + max(len(pairs), 1)):   # 項目の列は見出しの色（項目と内容の表）
             ST.excel_header(ws.cell(row=i, column=1))
@@ -2103,7 +2105,8 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
     bk.kv("機能仕様", f"業務「{g['name']}」の機能を、目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外の順に言葉で説明する。"
           + ("言葉で伝わりにくい所は、下の図と表で補う（処理の流れの F1… は図と表と同じ ID）。" if extras else "")
           + "1 つずつの機能・画面の中身は、この後のシートと詳細設計書にある。",
-          [(n, (FD.flow_lines(sp) if k == "flow" else FD.text_lines(sp.get(k))) or EMPTY) for k, n in FD.SPEC_ITEMS], base=rel)
+          [(n, (FD.flow_lines(sp) if k == "flow" else FD.text_lines(sp.get(k))) or EMPTY) for k, n in FD.SPEC_ITEMS], base=rel,
+          repeat_head=not extras)
     bk.extras(extras)
     # 2. 業務の概要: この業務に入るものの一覧と要件との対応
     rows = []

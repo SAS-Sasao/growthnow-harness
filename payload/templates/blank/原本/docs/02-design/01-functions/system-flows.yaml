@@ -1,0 +1,16 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: システム化業務フローの操作
+  renders_to:
+  - doc: DOC-D03
+    part: '1'
+items:
+- step: BP-01-S03   # 業務要件の業務フローの手順の ID
+  actions:
+  - screen: SC-01   # 画面の操作（screen・batch・interface はどれか 1 つ）。operation は画面の詳細の動き（trigger）かレイアウトの操作の名前
+    operation: ここにoperationを書く
+    fn: FN-001
+    batch: BT-01   # バッチの起動（時刻はバッチ一覧から引く）
+    interface: IF-01   # 外部の受け渡し（相手と向きは外部 IF 一覧から引く。fn を省くと一覧の fn）
+    writes:
+    - ここにwritesを書く

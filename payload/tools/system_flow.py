@@ -1049,6 +1049,64 @@ def overview_problems(data: dict, max_h: float = OVERVIEW_H) -> list[str]:
     return out
 
 
+def _texts(x) -> list[str]:
+    if isinstance(x, dict):
+        return [t for v in x.values() for t in _texts(v)]
+    if isinstance(x, list):
+        return [t for v in x for t in _texts(v)]
+    return [_s(x)]
+
+
+def operation_problems(data: dict, entities: list[dict], details: dict[str, dict]) -> list[tuple[str, str]]:
+    """基本設計のシステム化業務フローの、手順の操作（system-flows.yaml）の欠け（SF2）と食い違い（SF3）。
+    どの画面の操作でどのテーブルに書くかを、原本どうし（業務フロー・画面の詳細・機能の処理の段・CRUD）で突き合わせる。"""
+    refs = Refs(data, "design", entities)
+    steps = {_s(st.get("id")): st for b in _bps(data) for st in _list(b.get("flow")) if isinstance(st, dict) and st.get("id")}
+    out = [("SF3", f"{sid}: 業務フローに無い手順") for sid in refs.actions if sid not in steps]
+    missing, written, in_flow = [], set(), set()
+    for sid, st in steps.items():
+        in_flow.update(DG._ids_in(st.get("fn")))
+        actions = refs.actions.get(sid) or []
+        if not actions:
+            if DG._ids_in(st.get("fn")) or _s(st.get("means")).lower() == "screen":
+                missing.append(sid)
+            continue
+        for a in actions:
+            screen, src = _s(a.get("screen")), _s(a.get("batch") or a.get("interface"))
+            op = _s(a.get("operation"))
+            if screen:
+                if screen not in refs.screens:
+                    out.append(("SF3", f"{sid}: 画面一覧に無い画面 {screen}"))
+                elif not op:
+                    out.append(("SF2", f"{sid}: {screen} のどの操作（ボタンなど）かが無い"))
+                elif screen in details:
+                    d = details[screen]
+                    shown = [_s(e.get("trigger")) for e in _list(d.get("events")) if isinstance(e, dict)] + _texts(d.get("layout"))
+                    if not any(op in t for t in shown):
+                        out.append(("SF3", f"{sid}: 画面の詳細 {screen} に操作「{op}」が無い（動きの trigger か、レイアウトの操作の名前で書く）"))
+            elif src:
+                if src not in refs.triggers:
+                    out.append(("SF3", f"{sid}: バッチ一覧・外部 IF 一覧に無い {src}"))
+            else:
+                out.append(("SF3", f"{sid}: 操作に screen・batch・interface のどれも無い"))
+            fns = DG._ids_in(a.get("fn")) or DG._ids_in((refs.triggers.get(src) or {}).get("fn"))
+            in_flow.update(fns)
+            out += [("SF3", f"{sid}: 機能一覧に無い機能 {f}") for f in fns if f not in refs.funcs]
+            only = {refs.entity_name(x) for x in _list(a.get("writes"))} if "writes" in a else None
+            for name in sorted(only or ()):
+                if not any(name in refs.writes.get(f, {}) for f in fns):
+                    out.append(("SF3", f"{sid}: writes の {name} は、この操作の機能の処理の段（backend.steps）で書いていない"))
+            written.update((f, name) for f in fns for name in refs.writes.get(f, {}) if only is None or name in only)
+    if missing:
+        out.append(("SF2", f"システムに触れる手順 {len(missing)} 件に操作が無い（{'・'.join(missing[:8])}{'、ほか' if len(missing) > 8 else ''}）"))
+    pairs = {(_s(c.get("fn")), refs.entity_name(c.get("entity"))) for c in _items(data, "crud") if set(_s(c.get("ops")).upper()) & set("CUD")}
+    gap = sorted(p for p in pairs - written if p[0] in in_flow)
+    if gap and refs.actions:
+        shown = "・".join(f"{f} → {n}" for f, n in gap[:8]) + ("、ほか" if len(gap) > 8 else "")
+        out.append(("SF2", f"CRUD で作る・直す・消すのに、どの手順の操作にも出ない組 {len(gap)} 件（{shown}）"))
+    return out
+
+
 def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[dict]:
     """図の中身を座標（pt）にする。返す: 頁の並び。頁 = {w, h, title, heads, shapes, lines, labels, legend, …}。"""
     m = {**m, "nodes": [dict(n) for n in m["nodes"]]}

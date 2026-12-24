@@ -533,6 +533,47 @@ def test_全体の図が1枚に入らないときと業務が抜けるときは�
     assert ["棚卸"] in [s["lines"] for s in p["shapes"] if s["id"] == "biz-BP-90"]
 
 
+def _design_data() -> tuple[dict, list[dict], dict]:
+    d = data()
+    d["functions"] = {"items": [{"id": "FN-002", "name": "受注の登録", "backend": {"steps": [
+        {"kind": "更新", "what": "受注を作る", "entity": "受注", "op": "C"}]}}]}
+    d["screens"] = {"items": [{"id": "SC-02", "name": "受注登録", "fn": ["FN-002"]}]}
+    d["crud"] = {"items": [{"fn": "FN-002", "entity": "受注", "ops": "CR"}]}
+    d["system-flows"] = {"items": [{"step": "BP-01-S04", "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-002"}]}]}
+    dg.set_people(d)
+    return d, [{"id": "EN-001", "name": "受注", "table": "orders"}], {"SC-02": {"events": [{"trigger": "登録のボタン"}]}}
+
+
+def test_基本設計の図は画面の操作と書くテーブルを出し_表は読むテーブルも出す():
+    d, ents, _ = _design_data()
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    boxes = ["".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"]]
+    assert any("受注登録「登録」" in t for t in boxes), boxes
+    assert any("受注 C" in t and "orders" in t for t in boxes), boxes
+    row = next(r for r in sf.table_rows(d, m) if "「登録」" in r["screen"])
+    assert (row["data"], row["read"]) == ("受注（orders） C", "受注（orders）")
+
+
+def test_システムの手順の箱は手順の文で見分けられる():
+    d = data()
+    flow = d["business-requirements"]["processes"][1]["flow"]
+    flow[:] = [{"id": "BP-02-S01", "actor": "system", "step": "超過を受け付ける", "fn": ["FN-006"], "means": "auto", "next": "S02"},
+               {"id": "BP-02-S02", "actor": "system", "step": "超過を断る", "fn": ["FN-006"], "means": "auto"}]
+    dg.set_people(d)
+    boxes = ["".join(s["lines"]) for p in sf.layout(sf.detail_model(d, sf.Refs(d), "BP-02")) for s in p["shapes"] if s["shape"] == "func"]
+    assert len(boxes) == 2 and len(set(boxes)) == 2, boxes
+
+
+def test_操作の欠けと食い違いを知らせる():
+    d, ents, screens = _design_data()
+    got = sf.operation_problems({**d, "system-flows": None}, ents, screens)
+    assert got and {c for c, _ in got} == {"SF2"} and "操作が無い" in got[0][1], got
+    d["system-flows"]["items"][0]["actions"] = [{"screen": "SC-09", "operation": "登録", "fn": "FN-002"},
+                                                {"screen": "SC-02", "operation": "取消", "fn": "FN-999", "writes": ["出荷"]}]
+    msgs = " / ".join(m for c, m in sf.operation_problems(d, ents, screens) if c == "SF3")
+    assert all(x in msgs for x in ("SC-09", "取消", "FN-999", "出荷")), msgs
+
+
 def all_pages(d: dict):
     """全体と業務ごとの図を、いくつかの高さで分けた全部の頁。"""
     for of in (None, "BP-01", "BP-02"):

@@ -7,6 +7,8 @@
 ID は他の文書から外部キーとして引かれるので、**一度付けた ID は変えない・使い回さない**（消すときは `status: 削除` にする）。生きている行が削除にした行を指したまま（例: アーキテクチャの `fn`・見積の `fn`）だと spec_check が Y4 で警告する（履歴の項目 `replaced_by`・`affects`・`decided_by`・`blocks` などと決定の記録は見ない）。
 `tools/spec_check.py` がこの形を前提に検査する。
 
+**原本の文は客先がそのまま読む。** 値の文（理由・対応・決めた人・版の付け方など）に社内の語を書かない。担当の定義の名前（役割名の「設計の担当」などで書く）、道具や検査の名前、ハーネス、ファイル形式の名前（YAML）、版をタグや `req/vN` で呼ぶ言い方が当たる。語の原本は `templates/standards/customer-words.yaml` で、生成した文書にあると承認の検査で止まる（N5）。
+
 | 置き場所 | ファイル | 文書 | ID | 書く担当 | 元になる文書（meta.renders_to の既定） |
 |---|---|---|---|---|---|
 | `00-input/` | `rfp-items.yaml` | RFP 項目一覧 | `RFP-NNN` | req-elicitor | DOC-X03 1 |
@@ -598,7 +600,7 @@ master_schedule:                     # 大日程（フェーズ単位。月ご�
   # milestones は上の milestones をそのまま使う（date の月の列に◆）
 meetings: [{name: 定例, cadence: 週 1, members: [SH-01, SH-03], purpose: 進み具合と問合せの回答}]
 communication: {inquiries: 問合せ一覧（Excel）を週 1 で送る, minutes: "docs/00-project/minutes/"}
-quality: {reviews: 要件定義書は req-reviewer の 4 観点 + 人の読み合わせ}
+quality: {reviews: 要件定義書は内部レビューの 4 観点 + 客先との読み合わせ}
 change_control: ""
 assumptions: []
 # risks.yaml（source は全行に付ける。何から見つけたか）
@@ -1322,8 +1324,8 @@ management:
     channels: [{what: 週次の進み具合, means: メール, to: [SH-06], when: 毎週金曜}]
   configuration:                     # 構成管理
     policy: ""
-    versioning: フェーズゲートの版は req/vN のタグ   # 版の付け方（文）
-    items: [{target: 原本の YAML, where: リポジトリ, how: PR で変える, who: [SH-03]}]
+    versioning: 要件は「要件定義 v1」、設計は「設計 v1」の形で版を付け、承認の記録と結ぶ   # 版の付け方（文）
+    items: [{target: 原本, where: 案件のリポジトリ, how: 変更は確認と承認を経て反映する, who: [SH-03]}]
   documents:                         # 文書管理（図。レビューの流れ）
     policy: ""
     place: {name: SharePoint, where: PJ のサイトの「レビュー」ライブラリ, how: 文書ごとのフォルダに置く, notify: Teams で知らせる}   # 文字だけでもよい

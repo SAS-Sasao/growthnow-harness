@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html" aria-current="page">後でやること</a><div class="toc">
 <ul>
 <li><a href="#s-1-決めてある改善">1. 決めてある改善</a></li>
@@ -978,6 +978,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">未着手。列の幅・冒頭の文の高さ・長文の升の分け方（表を項目ごとの型にする）を見直す</div></td>
 </tr>
 <tr>
+<td data-label="番号">348</td>
+<td data-label="内容"><div class="cw xl">WBS（DOC-P02）のフェーズのシートは線表まで横 1 頁に縮めて印刷するため、試しの WBS で本文 10pt が印刷で 1.4〜5.8pt になる（縮み 0.14〜0.58。日付の 4 桁の年の直し（340）で測った）。左の表を各頁にくり返して線表を横の何頁かに分け、縮みの下限をテストで止める</div></td>
+<td data-label="状態"><div class="cw xl">未着手（340・341 の直しの後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">349</td>
+<td data-label="内容"><div class="cw xl">設計以降の文書の WBS の行にも、行ごとの担当の範囲が文書の連続した頁になっているかの検査が無い。試しの WBS では基本設計書（DOC-D03）の業務ごとの行（「受注の章」など）で W11 が 6 件出たまま。要件定義の文書（341）と同じ考えを当てる</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
 <td data-label="番号">270</td>
 <td data-label="内容"><div class="cw xl">案件の CI の残り: ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は未リリースの変更で対応）</div></td>
@@ -1011,6 +1021,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">345</td>
 <td data-label="内容"><div class="cw xl">設計の凍結の検査（<code class="nw">spec_check --release spec</code>。部分の凍結も）が、凍結の後にしか作らない共通の置き場（<code class="nw">src/web/shared</code>）と部品の見本の画面を UI11 で求め、凍結が打てなかった（実装は凍結の版が無いと始まらない）。この 2 つは実装の検査（<code class="nw">--build</code>）だけで言う。社内向けと社外向けの読み込みは、置き場が無くてもどの段でも止める</div></td>
 <td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
+</tr>
+<tr>
+<td data-label="番号">353</td>
+<td data-label="内容"><div class="cw xl">クラウドセッションでは GitHub の GraphQL が 403 で止まり、<code class="nw">gh pr</code>・<code class="nw">gh issue</code>・<code class="nw">gh project</code> が動かない。汎用版の道具・Skill・担当の定義・設定のうち、これらを使う 26 ファイル（統括の Skill・チームの Skill・レビューの担当の定義・<code class="nw">tools/lead_merge.py</code>・<code class="nw">tools/phase_close.py</code> など。docs・テスト・workflow を除いて数えた）を REST の <code class="nw">gh api</code> に直す。直すまでは統括が REST で PR を作り、CI を読み、マージする（<a href="./guide-cloud.html">クラウドで動かす</a>）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 </tbody>
 </table>

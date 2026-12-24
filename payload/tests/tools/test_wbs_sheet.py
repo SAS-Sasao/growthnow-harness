@@ -2,6 +2,7 @@
 render・spec_check・visual_check とのつながり。見本の原本は templates/sheets/sample-wbs.yaml。"""
 import datetime as dt
 import pathlib
+import re
 import shutil
 import textwrap
 
@@ -54,7 +55,7 @@ def test_行は_L1_から_L6_の段で_WBS_番号を持ち_シートはフェー
     assert set(m["areas"]) == {"アプリ", "インフラ", "共通"}
     assert "発注元の情報システム部" in m["owners"]
     # by はチーム、person は担当者（作成と指摘の修正に入り、レビューには入らない）。by が無ければ体制から担当者の所属を引く（8f）
-    jutyu = {r["L6"]: (r["by"], r.get("person")) for r in rows if r.get("L5") == "DOC-R01 業務要件定義書 3 章（受注）" and r["level"] == 6}
+    jutyu = {r["L6"]: (r["by"], r.get("person")) for r in rows if r.get("L5") == "DOC-R01 業務要件定義書（1〜2 章）" and r["level"] == 6}
     assert jutyu["作成"] == ("業務の SE 1", "見本 太郎") and jutyu["内部レビュー"] == ("アーキテクト", None)
     inq = [r for r in rows if r.get("L5", "").endswith(" 問合せ一覧") and r["level"] == 6]
     assert [(r["by"], r["person"]) for r in inq] == [("開発側の PMO", "見本 次郎")]
@@ -108,7 +109,7 @@ def test_Excel_はグループ無し_領域の段_まとめの数式_遅延の�
     assert not any(d.outline_level for d in ws.row_dimensions.values())
     # 領域の列は L4 と同じ狭い幅（106）
     assert ws.column_dimensions[L("L2")].width == ws.column_dimensions[L("L4")].width == 4.5
-    assert ws.column_dimensions[L("status")].width == 11
+    assert ws.column_dimensions[L("status")].width == 10   # 「レビュー中」が入る幅。日付を 4 桁で出す分 11 → 10（backlog 340）
     assert c["level"] == c["delay"] + 1 and W.G0 == c["order"] + 1
     rows = W.model(SAMPLE)["sheets"][0]["rows"]
     assert [r["level"] for r in rows[:4]] == [1, 2, 3, 4]
@@ -357,6 +358,14 @@ def test_数式のセルは式の文字の長さで崩れと見ない(tmp_path):
     assert [i for i in r.issues if i["code"] == "E1" and i["level"] == "fatal"]
 
 
+def test_見本の原本は要件定義の文書を章の範囲だけで分け_W10_を出さない():
+    """見本は案件の原本を書くときの手本になる。前の見本は業務要件定義書の 3 章を業務ごとに 3 行に分けており、
+    試しの案件はそれに倣って業務ごとの行（DOC-R01 が 5 行・DOC-R02 が 9 行）を書いていた（backlog 341）。"""
+    assert [x for x in W.check_docs(SAMPLE, W.default_catalog(), None) if x[1] == "W10"] == []
+    r01 = [it for it in SAMPLE["wbs"]["items"] if it.get("doc") == "DOC-R01"]
+    assert 1 < len(r01) <= W.MAX_DOC_ROWS and all(it.get("parts") and "（" not in it["deliverable"] for it in r01)
+
+
 def test_見本の原本は書き方の説明を持つ():
     text = (ROOT / "templates/sheets/sample-wbs.yaml").read_text(encoding="utf-8")
     assert "実在の案件の計画ではない" in text and textwrap.dedent(text).count("phase:") >= 20
@@ -371,25 +380,61 @@ def test_線表がフェーズの期間だけなので_端の短い月の札は�
     ws = load_workbook(p)["設計"]
     first = ws.cell(row=W.HEAD, column=W.G0).value.date()
     assert first == D(2027, 5, 31)                                    # 始まりの週の月曜から
-    assert ws.cell(row=W.HEAD - 2, column=W.G0).value in ("5月", None)   # 1 日しかない 5 月は「2027年5月」が入らない
+    assert ws.cell(row=W.HEAD - 2, column=W.G0).value in ("2027/5", None)   # 1 日しかない 5 月は「2027年5月」が入らない（年は落とさない）
     r = V.Rep(p, tmp_path)
     V.check_xlsx(p, r)
     assert [i for i in r.issues if i["level"] == "fatal"] == []
 
 
-def test_日付は短い形_年をまたがなければ見出しに年_またげば_yy_m_d(tmp_path):
+def test_日付は全部のシートで西暦_4_桁の年を出し_字はほかの列と同じ_値は日付のまま(tmp_path):
+    """backlog 340（オーナー 2026-12-24）: 年はシートごとに出たり出なかったりさせず、2027・2028 の形（2027/1/4）で出す。
+    前は 1 つの年のシートが「m/d」＋見出し「（2027）」、年をまたぐシートが「27/11/1」で、シートごとに年の出方が違った。
+    字は小さくせず、日付より左の列（L1・L3・L4・状況）を詰めて幅を作る（オーナー「左の列の幅調整も」）。
+    セルは日付の値のまま（文字にしない）なので、絞り込み・並べ替え・まとめの数式は前と同じに動く。"""
     p = tmp_path / "wbs.xlsx"
     W.build(SAMPLE, p, "2026-12-20")
     wb = load_workbook(p)
     c, f = W.C, W.FIRST
-    one = wb["基本設計"]   # 2027 年だけ
-    assert one.cell(row=W.HEAD, column=c["ps"]).value == "予定の\n開始\n（2027）"
-    assert one.cell(row=f, column=c["ps"]).number_format == "m/d" and one.column_dimensions[W.L("ps")].width == W.SHORT_DATE["m/d"]
-    two = wb["要件定義"]   # 2026〜2027 年
-    assert two.cell(row=W.HEAD, column=c["ps"]).value == "予定の\n開始"
-    assert two.cell(row=f + 5, column=c["ae"]).number_format == "yy/m/d"
-    leaf = next(r for r in range(f, two.max_row + 1) if two.cell(row=r, column=c["level"]).value == 6)
-    assert isinstance(two.cell(row=leaf, column=c["ps"]).value, dt.datetime)   # セルの値は日付のまま
+    date_cols = [c[k] for k in W.DATE_KEYS]
+    seen = set()
+    for ws in wb.worksheets:
+        for row in ws.iter_rows():
+            for cell in row:
+                v = cell.value
+                is_date = isinstance(v, (dt.date, dt.datetime)) or (isinstance(v, str) and v.startswith("=") and ("MIN(" in v or "MAX(" in v)
+                                                                       and cell.column in date_cols and cell.row >= f)
+                if not is_date:
+                    continue
+                if cell.row == W.HEAD and cell.column >= W.G0 and ws.title in [s["name"] for s in W.model(SAMPLE)["sheets"]]:
+                    continue   # 線表の日の行（「d」）。年は上の月の札に出す（下で見る）
+                assert "yyyy" in cell.number_format, (ws.title, cell.coordinate, cell.number_format)
+                seen.add(ws.title)
+    phases = [s["name"] for s in W.model(SAMPLE)["sheets"]]
+    assert set(phases) <= seen   # 年をまたぐ要件定義（2026〜2027）も、1 つの年の基本設計も
+    for name in phases:
+        ws = wb[name]
+        assert all("（20" not in str(ws.cell(row=W.HEAD, column=c[k]).value) for k in W.DATE_KEYS)   # 見出しには年を付けない
+        assert ws.cell(row=W.HEAD, column=c["ps"]).value == "予定の\n開始"
+        for k in W.DATE_KEYS:
+            assert ws.column_dimensions[W.L(k)].width == W.DATE_W
+            assert ws.cell(row=f, column=c[k]).font.sz == W.DATE_PT == ws.cell(row=f, column=c["L6"]).font.sz   # 日付の字はほかの列と同じ大きさ
+        months = [ws.cell(row=W.HEAD - 2, column=j).value for j in range(W.G0, ws.max_column + 1)]
+        assert [x for x in months if x] and all(re.fullmatch(r"\d{4}(年\d{1,2}月|/\d{1,2})", x) for x in months if x), months
+    for name in phases:   # L6 の日付は日付の値（文字にしない）、L1 はまとめの数式のまま
+        ws = wb[name]
+        for r in range(f, ws.max_row + 1):
+            lv = ws.cell(row=r, column=c["level"]).value
+            for k in W.DATE_KEYS:
+                v = ws.cell(row=r, column=c[k]).value
+                if lv == 6:
+                    assert v is None or isinstance(v, dt.datetime), (name, r, k, v)
+                elif lv == 1 and k in ("ps", "pe"):
+                    assert str(v).startswith("=") and ("MIN(" if k == "ps" else "MAX(") in str(v), (name, r, k, v)
+    # 集計のグラフの軸も年を出す
+    from openpyxl.chart import LineChart
+    lines = [ch for ws in wb.worksheets for ch in ws._charts if isinstance(ch, LineChart)]   # 日の軸のグラフ（残りの作業の推移）
+    assert lines and all(getattr(ch.x_axis.number_format, "formatCode", ch.x_axis.number_format) == W.DATE_FMT for ch in lines)   # 表と同じ「2027/1/4」
+
 
 
 def test_チームと担当者は短い呼び名_元の呼び名はコメント_長い呼び名は_W3(tmp_path):
@@ -499,11 +544,11 @@ def test_成果物の行は_doc_parts_か_key_か名前から文書_ID_と章と
         ref = W.deliverable_ref(it, docs)
         return W.deliverable_label(it, ref, say), ref["problems"]
 
-    assert shown({"doc": "DOC-R01", "parts": "1-3", "deliverable": "業務要件定義書"}) == ("DOC-R01 業務要件定義書 1〜3 章", [])
-    assert shown({"doc": "DOC-R01", "parts": "1・4"}) == ("DOC-R01 業務要件定義書 1・4 章", [])
-    assert shown({"key": "req:DOC-R01#1-3", "deliverable": "業務要件定義書"}) == ("DOC-R01 業務要件定義書 1〜3 章", [])
-    assert shown({"deliverable": "DOC-R02 2〜3 章"}) == ("DOC-R02 システム要件定義書 2〜3 章", [])
-    assert shown({"deliverable": "システム要件定義書（非機能要件）"}) == ("DOC-R02 システム要件定義書 3 章", [])
+    assert shown({"doc": "DOC-R01", "parts": "1-3", "deliverable": "業務要件定義書"}) == ("DOC-R01 業務要件定義書（1〜3 章）", [])
+    assert shown({"doc": "DOC-R01", "parts": "1・4"}) == ("DOC-R01 業務要件定義書（1・4 章）", [])
+    assert shown({"key": "req:DOC-R01#1-3", "deliverable": "業務要件定義書"}) == ("DOC-R01 業務要件定義書（1〜3 章）", [])
+    assert shown({"deliverable": "DOC-R02 2〜3 章"}) == ("DOC-R02 システム要件定義書（2〜3 章）", [])
+    assert shown({"deliverable": "システム要件定義書（非機能要件）"}) == ("DOC-R02 システム要件定義書（3 章）", [])
     assert shown({"deliverable": "画面詳細設計書（ログイン）"})[0].endswith(" 画面詳細設計書（ログイン）")
     assert shown({"deliverable": "ソースと単体テストの結果（受注）"}) == ("ソースと単体テストの結果（受注）", [])   # 文書でなければそのまま
     assert shown({"doc": "DOC-Z99", "deliverable": "何か"})[1] == ["文書 ID「DOC-Z99」が目録（documents.yaml）に無い"]
@@ -522,7 +567,7 @@ def test_成果物の行はコメントに章の名前とファイル_番号の�
                 {"phase": "1", "area": "アプリ", "scope": "受注", "task": "業務要件の作成", "doc": "DOC-R01", "parts": "1-3",
                  "deliverable": "業務要件定義書", "by": "設計", "start": "2027-01-04", "end": "2027-01-29"}]}}
     row = next(r for r in W.model(plan)["sheets"][0]["rows"] if r["level"] == 5)
-    assert row["L5"] == "DOC-R01 業務要件定義書 1〜3 章" and row["doc"] == "DOC-R01" and row["parts"] == "1〜3 章"
+    assert row["L5"] == "DOC-R01 業務要件定義書（1〜3 章）" and row["doc"] == "DOC-R01" and row["parts"] == "1〜3 章"
     assert "章: 1 目的と範囲／2 ステークホルダーと会議体／3 業務要件と業務フロー" in row["L5_full"]
     assert "ファイル: deliverables/20-要件定義/" in row["L5_full"]
     p = tmp_path / "wbs.xlsx"
@@ -531,6 +576,10 @@ def test_成果物の行はコメントに章の名前とファイル_番号の�
     head = [x.value for x in nl[4]]
     got = [dict(zip(head, r)) for r in nl.iter_rows(min_row=5, values_only=True) if r[head.index("段")] == 5]
     assert got[0]["文書 ID"] == "DOC-R01" and got[0]["章"] == "1〜3 章" and got[0]["ファイル"].startswith("deliverables/20-要件定義/")
+    # 客先が読む Excel のフェーズのシートでも、L5 は「名前（章の範囲）」の形（backlog 341）
+    ws = load_workbook(p).worksheets[0]
+    l5 = [ws.cell(row=r, column=W.C["L5"]).value for r in range(W.FIRST, ws.max_row + 1) if ws.cell(row=r, column=W.C["level"]).value == 5]
+    assert l5 == ["DOC-R01 業務要件定義書（1〜3 章）"]
 
 
 def test_検査_W7_目録に無い_W8_廃止の文書_W9_作成が終わったのにファイルが無い(tmp_path):
@@ -579,7 +628,7 @@ def test_検査_W8_テーラリングで作らない文書の行と_内部管理
     plan = {"wbs": {"items": [
         {**base, "doc": "DOC-R01"},
         {**base, "doc": "DOC-R02"},                               # 既定の 5 段には客先の作業がある
-        {**base, "doc": "DOC-R02", "steps": ["作成", "内部レビュー"]},
+        {**base, "phase": "2", "doc": "DOC-R02", "steps": ["作成", "内部レビュー"]},   # 同じフェーズに全体の行を 2 つ置くと W10
         {**base, "doc": "DOC-P01"},
     ]}}
     got = [(c, m) for _, c, m in W.check_docs(plan, cat, None)]

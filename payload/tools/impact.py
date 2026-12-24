@@ -312,7 +312,13 @@ def origins(old_snap: dict, new_snap: dict, stage: str, renames: list[tuple[str,
 
 
 def _fingerprint(rows: dict) -> str:
-    """起点の今の中身（注記の欄を除く）の指紋。確認済の組は、これが変わるまで出さない。"""
+    """起点の今の中身（注記の欄を除く）の指紋。確認済の組は、これが変わるまで出さない。
+    起点の ID がいちばん前の段で持つ行だけから作る。確かめる段で比べる範囲が変わっても（設計の段では要件の行だけ、
+    単体テスト仕様の段では設計の機能一覧の行も入る）同じ指紋にし、段を替えて回し直しても確認済を戻さない
+    （独立レビュー rev83 の指摘 3）。"""
+    if rows:
+        first = min(ORDER.get(stage_of(r), 99) for r in rows)
+        rows = {r: v for r, v in rows.items() if ORDER.get(stage_of(r), 99) == first}
     return hashlib.sha1(_canon({f: _strip(v) for f, v in sorted(rows.items())}).encode()).hexdigest()[:12]
 
 

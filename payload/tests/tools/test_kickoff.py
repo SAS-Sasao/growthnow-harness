@@ -162,6 +162,22 @@ def test_KO_UT_11_PJ計画書のHTMLは添えた取り決めを汎用の表で�
     assert kickoff.ATTACH not in html and "課題管理の共有の場" not in html
 
 
+def test_KO_UT_12_会議ツールは会議体の原本が勝ち無ければ既定(cl):
+    import people_sheet
+    st = {"meetings": [{"name": "定例"}, {"name": "課題検討会", "tool": "対面"}]}
+    rows = {r["name"]: r for r in people_sheet.meeting_rows(st, {}, _filled(cl))}
+    assert rows["定例"]["_tool"] == "オンライン会議" and rows["課題検討会"]["_tool"] == "対面"
+    assert rows["定例"]["_approval"] == kickoff.approval_text(_filled(cl))
+    assert "発注元の PM" in rows["定例"]["_approval"] and "2 営業日以内" in rows["定例"]["_approval"]
+
+
+def test_KO_UT_13_取り決めが無ければ会議ツールの列を出さない():
+    import people_sheet
+    rows = people_sheet.meeting_rows({"meetings": [{"name": "定例"}]}, {})
+    cols = [c[1] for c in people_sheet.columns("meetings", rows)]
+    assert "会議ツール" not in cols and "議事録の承認" not in cols
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load(SPEC.read_text(encoding="utf-8"))
     names = " ".join(n for n in globals() if n.startswith("test_"))

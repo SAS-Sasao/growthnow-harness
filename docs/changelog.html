@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-17-の詳細">0.7.17 の詳細</a></li>
 <li><a href="#s-0-7-16-の詳細">0.7.16 の詳細</a></li>
 <li><a href="#s-0-7-15-の詳細">0.7.15 の詳細</a></li>
 <li><a href="#s-0-7-14-の詳細">0.7.14 の詳細</a></li>
@@ -254,6 +255,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.17</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">部分の凍結で、原本の値がカンマで切れて読まれる指摘（Y5）が対象外に下がらないようにした（下の「0.7.17 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.16</td>
 <td data-label="日付">2026-12-24</td>
@@ -527,6 +534,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-17-の詳細">0.7.17 の詳細</h2>
+<p>部分の凍結の直しの版である。</p>
+<ul>
+<li>部分の凍結（<code class="nw">spec-release</code> の <code class="nw">features</code>）で、凍結しない画面などの原本の Y5（引用符の無い値がカンマで切れて読まれる）が対象外に下がっていた。原本が正しく読めない指摘なので、いつも止める（backlog 303）。同期した案件は、部分の凍結で Y5 があると止まるので、値を引用符で包む（<code class="nw">tools/quote_cuts.py</code>）</li>
+</ul>
 <h2 id="s-0-7-16-の詳細">0.7.16 の詳細</h2>
 <p>承認の検査を 2 件直した版である（backlog 153・158）。</p>
 <h3 id="s-部分の凍結は凍結する-feature-の分だけを止める-backlog-153">部分の凍結は凍結する feature の分だけを止める（backlog 153）</h3>

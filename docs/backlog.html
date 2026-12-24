@@ -978,6 +978,31 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は未リリースの変更で対応）</div></td>
 </tr>
 <tr>
+<td data-label="番号">283</td>
+<td data-label="内容"><div class="cw xl">成果物定義書の記載項目を原本の欄に対応づけ、成果物の中身が定義を満たすかを spec_check で自動で確かめる（人は差分だけを見る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（成果物定義書を足したときの提案）</div></td>
+</tr>
+<tr>
+<td data-label="番号">284</td>
+<td data-label="内容"><div class="cw xl">文書を 1 つ足すと、期待の表（生成の木・対応表の一覧・<code class="nw">--check</code> の除き・検査の優先度）を手で直す。目録から導いて 1 か所にする</div></td>
+<td data-label="状態"><div class="cw xl">未着手（成果物定義書を足したときの改善の種）</div></td>
+</tr>
+<tr>
+<td data-label="番号">306</td>
+<td data-label="内容"><div class="cw xl">成果物定義書の改版の手続き: 改版履歴が空のまま出る。成果物一覧と同じく決定の記録から版と変更の理由を埋める（GAO-20-195G の WBS 辞書は変更のたびに手続きで改める）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（定義書のレビュー）</div></td>
+</tr>
+<tr>
+<td data-label="番号">307</td>
+<td data-label="内容"><div class="cw xl">spec_check の N3 の指摘の場所が <code class="nw">deliverables/DOC-X04_…</code> で、実際の置き場 <code class="nw">deliverables/00-common/</code> と違う</div></td>
+<td data-label="状態"><div class="cw xl">未着手（定義書のレビュー）</div></td>
+</tr>
+<tr>
+<td data-label="番号">308</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">render.py</code> に指定した文書だけを作る口（例 <code class="nw">--only DOC-X04</code>）。定義書の見直し 1 回が全部の作り直し（約 10 分）を待たずに済む</div></td>
+<td data-label="状態"><div class="cw xl">未着手（全体の速さの改善でまとめる）</div></td>
+</tr>
+<tr>
 <td data-label="番号">345</td>
 <td data-label="内容"><div class="cw xl">設計の凍結の検査（<code class="nw">spec_check --release spec</code>。部分の凍結も）が、凍結の後にしか作らない共通の置き場（<code class="nw">src/web/shared</code>）と部品の見本の画面を UI11 で求め、凍結が打てなかった（実装は凍結の版が無いと始まらない）。この 2 つは実装の検査（<code class="nw">--build</code>）だけで言う。社内向けと社外向けの読み込みは、置き場が無くてもどの段でも止める</div></td>
 <td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>

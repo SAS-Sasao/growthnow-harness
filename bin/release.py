@@ -28,8 +28,8 @@ MANIFEST = "harness.yaml"
 KINDS = ("消した", "変えた", "足した", "直した", "文書")
 LEVELS = ("patch", "minor")   # 0.x の間は major を使わない。案件が同期の後に作り直し・移行を要する変更は minor
 KEYS = ("分類", "版", "pr")
-# 版を出す PR が変えてよいファイル（断片は消すだけ）。build_docs が改版履歴から作り直すものを含む
-RELEASE_FILES = {MANIFEST, CHANGELOG, "docs/changelog.html", "docs/search-index.json", "docs/index.html"}
+# 版を出す PR が変えてよい原本（断片は消すだけ）。生成物（generated）はどの PR でも数えない
+RELEASE_FILES = {MANIFEST, CHANGELOG}
 # 断片が要らない変更（ハーネスの中身を変えない。CLAUDE.md の「版を上げない」と同じ範囲）
 EXEMPT = ("docs/backlog.md", "docs/notes/", f"{FRAG_DIR}/README.md")
 UNRELEASED = ("版を上げていない変更は、`docs/changes/` に 1 件 1 ファイルの断片で置く（書き方は `docs/changes/README.md`）。"
@@ -262,9 +262,14 @@ def build(root: pathlib.Path, version: str | None = None, date: str | None = Non
 
 # ---------- PR の検査 ----------
 
+def generated(path: str) -> bool:
+    """build_docs.py の生成物（docs/*.html・検索の索引）。全部の頁が横の目次を持つので、頁を足すと changelog.html も変わる。
+    生成物が原本と合っているかは build_docs.py --check の受け持ちで、この検査は原本（docs/changelog.md・harness.yaml）だけで決める。"""
+    return (path.startswith("docs/") and path.count("/") == 1 and path.endswith(".html")) or path == "docs/search-index.json"
+
+
 def needs_fragment(path: str) -> bool:
-    generated = (path.startswith("docs/") and path.count("/") == 1 and path.endswith(".html")) or path == "docs/search-index.json"
-    return not generated and not any(path == e or (e.endswith("/") and path.startswith(e)) for e in EXEMPT)
+    return not generated(path) and not any(path == e or (e.endswith("/") and path.startswith(e)) for e in EXEMPT)
 
 
 def check(root: pathlib.Path, base: str, head: str) -> CheckResult:
@@ -275,7 +280,7 @@ def check(root: pathlib.Path, base: str, head: str) -> CheckResult:
     if v_base != v_head:
         if not newer(v_head, v_base):
             problems.append(f"版は下げない（{v_base} → {v_head}）")
-        others = [p for s, p in diff if p not in RELEASE_FILES and not (is_fragment(p) and s == "D")]
+        others = [p for s, p in diff if p not in RELEASE_FILES and not generated(p) and not (is_fragment(p) and s == "D")]
         if others:
             problems.append(f"版を出す PR に他の変更を混ぜない（{', '.join(others)}）。版を上げるのは bin/release.py build で作る版を出す PR だけで、"
                             f"普段の PR は {MANIFEST} の版と {CHANGELOG} を触らず {FRAG_DIR}/ に断片を置く")
@@ -297,9 +302,9 @@ def check(root: pathlib.Path, base: str, head: str) -> CheckResult:
         return CheckResult(problems, True)
     touched = False
     for s, p in diff:
-        if p in (CHANGELOG, "docs/changelog.html"):
+        if p == CHANGELOG:
             problems.append(f"{p} は直接直さない。変更は {FRAG_DIR}/<短い名>.md に断片で置く（版を出す PR が改版履歴へ移す。"
-                            f"前の運用で書いた未リリースの行は断片に移し、{p} は origin/main の形に戻す）")
+                            f"前の運用で書いた未リリースの行は断片に移し、{p} は origin/main の形に戻してから bin/build_docs.py で HTML を作り直す）")
         elif is_fragment(p):
             name = p.rsplit("/", 1)[1]
             if s == "D":

@@ -1,0 +1,3 @@
+meta: {title: 見本, renders_to: [{doc: DOC-D01, part: "1"}]}
+items:
+  - {id: TS-01, layer: API, choice: FastAPI, status: 確定, decided_by: [DC-001]}

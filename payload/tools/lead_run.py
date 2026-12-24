@@ -204,7 +204,10 @@ def command(root: pathlib.Path, cfg: dict, a: argparse.Namespace, record: str) -
 
 def environment(root: pathlib.Path) -> dict:
     env = {k: v for k, v in os.environ.items() if k not in ("GROWTHNOW_LOOP",)}
-    env.update(GROWTHNOW_LEAD="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", CLAUDE_PROJECT_DIR=str(root))
+    # 裏の担当を待たずに終わらせない（公式の headless「Background tasks at exit」: -p は最後の手番から 10 分で裏の作業を止めて捨てる。
+    # 上限を無くし、tick の全体の上限は外の timeout が持つ。backlog 362）
+    env.update(GROWTHNOW_LEAD="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="0",
+               CLAUDE_PROJECT_DIR=str(root))
     head = LB.sh(["git", "rev-parse", "HEAD"], root)
     env[LA.BASE_ENV] = head[1].strip() if head and head[0] == 0 else ""
     if env.get("GROWTHNOW_LEAD_TOKEN"):   # 案件のリポジトリだけに絞った token（人の gh auth を使わない）
@@ -409,7 +412,7 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
         failed = failed + 1 if result == "失敗" and killed not in ("signal", "plan", "cost", "denied") else 0
         waiting = waiting + 1 if result == "返事待ち" else 0
         if result == "失敗" and item and item == last_failed and killed != "denied":
-            LB.add_inbox(root, "止まったこと", f"{item} の tick が 2 回続けて失敗した。次の作業へ移る", refs=[run_id], blocks=[item])
+            LB.add_inbox(root, "止まったこと", f"作業 {item} の tick が 2 回続けて失敗した。次の作業へ移る", refs=[run_id], blocks=[item])
         last_failed = item if result == "失敗" else ""
         if unmet := check(root, env.get(LA.BASE_ENV, ""), trusted):
             end = ("records", f"記録が権限の表に合わない（{unmet[0]}）")

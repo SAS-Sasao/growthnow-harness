@@ -532,9 +532,9 @@ documents:
         summaries: [decisions]   # 決定の記録は要約だけ（件数・分野ごと・主なもの）。全件は決定の記録（DOC-P14）の Excel
         figures:   # inline: 節の中（エスカレーション・文書管理・レビュー管理・客先レビューの指摘の節）に描く
           - {kind: escalation, inline: true, purpose: "誰から誰へ、どの基準で、どれだけの時間のうちに上げるか", detail: "エスカレーションの上げる段の表"}
+          - {kind: change_flow, inline: true, purpose: "範囲・日程・費用を変える依頼を起票してから反映するまでの流れと、段ごとの連携の場", detail: "変更管理の依頼から反映までの表と、変更管理台帳 DOC-P18"}
           - {kind: doc_versions, inline: true, purpose: "文書の版数の上げ方と、発注元の承認が要る版", detail: "文書管理の版数の付け方の表"}
           - {kind: doc_review, inline: true, purpose: "文書がどのフォルダを通ってレビューを終えるか", detail: "レビュー管理の流れの表"}
-          - {kind: change_flow, inline: true, purpose: "範囲・日程・費用を変える依頼を起票してから反映するまでの流れと、段ごとの連携の場", detail: "変更管理の依頼から反映までの表と、変更管理台帳 DOC-P18"}
           - {kind: review_flow, inline: true, purpose: "客先の指摘を起票してから閉じるまでの流れと、段ごとの連携の場", detail: "客先レビューの指摘の起票から完了までの表と、レビュー指摘表 DOC-P15"}
       - part: "5"
         name: 開発計画

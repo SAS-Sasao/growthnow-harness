@@ -303,7 +303,22 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
         dated = {t: [k for n in ([v["up"]] if v["up"] else []) + v["kids"] for k in n.walk()
                      if not _is_mark(k.row) and _date(k.row.get("start")) and _date(k.row.get("end"))]
                  for t, v in buckets.items()}
-        even = any(not dated[t] for t in ts)
+        # 期間: 下の行があればその最初と最後。無ければ前後のフェーズの間の空き（束ねた行の期間の中）。
+        # 空きが無いとき（前後が詰まっている・どれにも下の行が無い）は束ねた行の期間を前から等分
+        span: dict[str, tuple] = {t: (min(_date(k.row["start"]) for k in dated[t]), max(_date(k.row["end"]) for k in dated[t]))
+                                  for t in ts if dated[t]}
+        gap: dict[str, tuple] = {}
+        for i, t in enumerate(ts):
+            if t in span or not (a and b):
+                continue
+            prev = [span[u][1] for u in ts[:i] if u in span]
+            nxt = [span[u][0] for u in ts[i + 1:] if u in span]
+            g0 = max(prev) + dt.timedelta(days=1) if prev else a
+            g1 = min(nxt) - dt.timedelta(days=1) if nxt else b
+            if prev or nxt:
+                if g0 <= g1:
+                    gap[t] = (g0, g1)
+        even = any(t not in span and t not in gap for t in ts)
         for i, t in enumerate(ts):
             v = buckets[t]
             up = v["up"]
@@ -316,13 +331,15 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
             else:
                 row = {"wbs": "", "task": t}
                 kids = v["kids"]
-                if even and a and b:
+                if t in span:
+                    st, en = span[t]
+                elif t in gap:
+                    st, en = gap[t]
+                elif even and a and b:
                     days = (b - a).days + 1
                     st, en = a + dt.timedelta(days=days * i // len(ts)), a + dt.timedelta(days=days * (i + 1) // len(ts) - 1)
                 else:
-                    ds = dated[t]
-                    st = min(_date(k.row["start"]) for k in ds) if ds else a
-                    en = max(_date(k.row["end"]) for k in ds) if ds else b
+                    st, en = a, b
                 row["start"], row["end"] = _iso(st, top.row.get("start")), _iso(en, top.row.get("end"))
                 if "status" in top.row:
                     row["status"] = top.row["status"]

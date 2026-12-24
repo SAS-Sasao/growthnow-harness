@@ -250,3 +250,10 @@ def test_W12_は確かめの段の表にある():
 def test_見本の_WBS_は原本のフェーズの単位で切れている():
     sample = yaml.safe_load((P.ROOT / "templates/sheets/sample-wbs.yaml").read_text(encoding="utf-8"))
     assert P.check(sample, P.load_phases()) == []
+
+
+def test_下の行の無いフェーズは期間を決め直すよう知らせる():
+    res = P.split(yaml.safe_load(PLAN), PHASES)
+    msg = [n for n in res.notes if "詳細設計" in n and "下の行が無い" in n]
+    assert msg and "2027-07-31" in msg[0] and "2027-08-27" in msg[0]
+    assert not [n for n in res.notes if "内部結合テスト" in n and "下の行が無い" in n]

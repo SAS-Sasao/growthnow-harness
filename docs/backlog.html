@@ -183,7 +183,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html" aria-current="page">後でやること</a><div class="toc">
 <ul>
 <li><a href="#s-1-決めてある改善">1. 決めてある改善</a></li>
@@ -208,7 +208,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td>作成日</td>
-<td><div class="cw xl">2026-12-20（2026-12-21 に 123〜127 を足した。2026-12-23 に 1 章の状態をそろえ、161〜171 を足した。2026-12-24 に SIer の目での点検から 190〜227 を、道具の不具合 228・229 を足した）</div></td>
+<td><div class="cw xl">2026-12-20（2026-12-21 に 123〜127 を足した。2026-12-23 に 1 章の状態をそろえ、161〜171 を足した。2026-12-24 に SIer の目での点検から 190〜227 を、道具の不具合 228・229 を、方法の台帳から 250〜269 を足した）</div></td>
 </tr>
 <tr>
 <td>読む人</td>
@@ -2146,6 +2146,211 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h3 id="s-250-269-方法の台帳-2026-12-24">250〜269 方法の台帳（2026-12-24）</h3>
+<p>オーナーの指示（2026-12-24）「役割を演じるのではなく、その分野のプロがどういう方法をしているかを先ず洗い出し、その方法を作業に適用する設計をし、実装に責任を持つ」から足した。分野の実務の方法（規格・公的な手引き・決まった測り方・点検表）を出典つきで <a href="./methods.html">方法の台帳</a> に持ち、担当・様式・検査がその ID を引く。出典は <a href="./sources.html">出典の一覧</a>。</p>
+<ul>
+<li>状態は宣言しない。方法の「求めること」の項目ごとに、確かめる検査と、その番号がわざと崩した見本で出ることを確かめる単体テストがあるかから、<code class="nw">payload/tools/methods.py</code> が計算する。</li>
+<li>当て率の実測は、台帳を入れた時点で <strong>1 / 106</strong>、複合の項目を分けた後で <strong>8 / 106</strong>（すべて 一部）。入れる前の見込みは 22〜27 / 106 前後だった。差の理由は 2 つ。求めることの項目が 1 文に複数の求めを詰めていて検査の粒度でなかったことと、今ある検査 10 件が項目の一部しか確かめないこと。今ある検査を項目ごとに見本のテストまで照らすと、項目の求めを丸ごと確かめる検査は 1 つ（MT-TS-02 の Z1）だった。複合の項目 8 件を検査の粒度に分けて結び、8 になった。定義で「当たっている」とした 4 件は、計算では 一部 1・未 3 になった。原本の丸ごとの欠けしか崩していない見本の 2 件（MT-PM-05・MT-MG-01）は <code class="nw">partial</code> に残し、数えていない。結ばなかった検査は理由つきで <code class="nw">not_bound</code> に残した。</li>
+<li>出典は規格・公的な手引きに加え、実務の記事 165 本（Zenn・Qiita・はてなブックマーク経由・note・会社の技術ブログ。会社 82・個人 83）を当てた。方法 57 件と慣習 22 件に、現場の手順・失敗・数（1 社・1 人の実例）として引く。慣習 24 件のうち、別々の書き手 2 人以上が同じことを言う「実務で広く見られる」は 9 件。議事録の「翌営業日」（記事 3 本はどれも当日中）や SPI の 0.9（1 社は 0.80）のように、記事が別の値を言う慣習もある。記事の数は既定にしない。</li>
+<li>各番号が当て率を何件上げるか（上限）は、着手の前に <code>uv run python tools/methods.py status --gaps</code> で数える。分ければ結べる項目・見本を足せば結べる項目・番号の無い 未 の方法も出す。252〜269 を全部終えたときの上がりの上限は +43、backlog の全番号では +98（方法の重なりを除く）。番号の無い 未 だった MT-RQ-02・MT-MG-01 は 293・294 を取った。方法の <code class="nw">plan</code> は「済」「未（番号）」「足さない（理由）」のどれかで始め、ME10 が計算した状態・backlog の番号と照らす（状態が 未・一部 なのに 済、番号の食い違い、足さないのに番号がある、はエラー）。MT-RQ-01 は 未 なのに 済 で始まっていたので直した。</li>
+<li>慣習のうち、数を持つ別々の書き手の記事が 2 本以上あるものは、D4 で会社ごとに 1 回聞くときの案を値の幅で持つ（<code class="nw">ask_hint</code>。CU-01 週 1 回・CU-06 20〜25%・CU-07 当日中・CU-18 2 回以上）。案は見せるだけで既定の値にしない。1 本の記事・1 人の書き手から案を作ると ME8 がエラーにする。CU-07 は記事 3 本がどれも慣習（翌営業日）と違う値を言うので、頁に「台帳の慣習の値と違う」と出す。</li>
+<li>「方法の ID」「既存とのつながり」の列の検査の番号（WB1・K6 など）は案で、まだ無い。</li>
+</ul>
+<div class="tbl">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>内容</th>
+<th>方法の ID</th>
+<th>既存とのつながり</th>
+<th>状態</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>250</td>
+<td><div class="cw xl">方法の台帳（<code class="nw">methods.yaml</code> に出典の一覧・方法 109 行・慣習 24 行・状態の計算・凍結の一覧・<code class="nw">tools/methods.py --check</code> の ME1〜ME7・ME9 と ME8 の一部・崩した見本の単体テスト・<code class="nw">docs/methods.md</code>・<code class="nw">docs/sources.md</code>）</div></td>
+<td><div class="cw">全部</div></td>
+<td>—</td>
+<td><div class="cw xl">済み（未リリースの変更）。当て率は 8 / 106（上の注）</div></td>
+</tr>
+<tr>
+<td>251</td>
+<td><div class="cw xl">担当・点検表・観点・検査の表から ID で引く（生成の節・<code class="nw">meta.method</code>・<code class="nw">method</code> の欄・ME4・ME5・<code class="nw">brief</code>）</div></td>
+<td><div class="cw">全部</div></td>
+<td>—</td>
+<td><div class="cw xl">一部済み（未リリースの変更）。担当 35 本の生成の節と ME5 は 250 と同じ PR で入れた。点検表の <code class="nw">meta.method</code>・検査の表の <code class="nw">method</code> の欄・観点の表の列・<code class="nw">brief</code> は未着手</div></td>
+</tr>
+<tr>
+<td>252</td>
+<td><div class="cw xl">日程の点検（クリティカルパス・全余裕・基準日程。WB1）</div></td>
+<td><div class="cw">PM-01</div></td>
+<td>198</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>253</td>
+<td><div class="cw xl">見積の幅と感度（K6）・工程比の目安（K7）・規模の変動率と式との比較（K8）・工程ごとの再見積り（K10）・規模の単位（FP1）</div></td>
+<td><div class="cw">PM-02・PM-04・PM-09・PM-13・PM-16</div></td>
+<td>198・196・193</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>254</td>
+<td><div class="cw xl">要求の優先順位（MoSCoW。R8）</div></td>
+<td><div class="cw">RQ-03</div></td>
+<td>190</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>255</td>
+<td><div class="cw xl">PJ 計画書の記載事項を DS-100 の管理要領 9 項目と照合（M.13・M.14）・会議体の機能の網羅（O3）・構成管理の基準線（CM1）・再委託の記録（SB1）</div></td>
+<td><div class="cw">PM-05・PM-10・PM-14・PM-15</div></td>
+<td>190・206・193・209</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>256</td>
+<td><div class="cw xl">工程レビューの型（完了見込みの自己点検・作った者と別の点検・了承／条件付き了承／要改善・条件の期限の管理 PC1）と振り返りをフェーズ完了の条件にする</div></td>
+<td><div class="cw">RV-07・KZ-03</div></td>
+<td>191・201・213</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>257</td>
+<td><div class="cw xl">方式の図と記録の点検（C4 の点検 F3・ADR の状態 D26・方式の記載事項 D27）と DS-120 の設計・開発時のチェックリスト 17 項・ジョブフロー（D32）</div></td>
+<td><div class="cw">DS-01・DS-02・DS-03・DS-10</div></td>
+<td>205・212</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>258</td>
+<td><div class="cw xl">データと API の形の検査（部分従属 D13.部分・OpenAPI の版と構造 D29・RFC 9457・メソッドと CRUD D30）</div></td>
+<td><div class="cw">DS-05〜DS-08</div></td>
+<td>共通部品の定義</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>259</td>
+<td><div class="cw xl">コードレビューの観点の書き直し（Google の項目と DS-930 の 9 観点）と磨きの区分</div></td>
+<td><div class="cw">IM-02・IM-05</div></td>
+<td>218</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>260</td>
+<td><div class="cw xl">ウェブのセキュリティの点検表（IPA 11 種・OWASP Top 10）と ASVS のレベル（SC1・SC3）</div></td>
+<td><div class="cw">IM-03・SC-01・SC-02</div></td>
+<td>209・211・216・217</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>261</td>
+<td><div class="cw xl">インフラ方針の点検表を Well-Architected の設問と照合（I6）</div></td>
+<td><div class="cw">SC-04</div></td>
+<td>208</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>262</td>
+<td><div class="cw xl">画面の評価（Nielsen の 10 の原則）・WCAG 2.2 AA の機械の検査（AX1）・利用時品質の目標と評価の計画（UX1）</div></td>
+<td><div class="cw">UI-01・UI-02・UI-05</div></td>
+<td>224・共通部品の定義</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>263</td>
+<td><div class="cw xl">全体テスト計画の記載事項（プロダクトリスク・技法・独立性・メトリクス・構築時診断 SC6）・リスクベースドテスト（Z6）・密度の下限と範囲</div></td>
+<td><div class="cw">TS-01・TS-04・TS-10・SC-08</div></td>
+<td>219・222</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>264</td>
+<td><div class="cw xl">テスト技法の数え方とカバレッジの率（境界値 2 値・同値分割・TC7）</div></td>
+<td><div class="cw">TS-03</div></td>
+<td>—</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>265</td>
+<td><div class="cw xl">移行の例外データの扱い（Z5.例外）・試験の前の移行データの用意（Z3.用意）・稼働後のリスク対策（Z3.並行）</div></td>
+<td><div class="cw">MG-04・MG-10・MG-11</div></td>
+<td>222・127・200</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>266</td>
+<td><div class="cw xl">案件の CI の雛形: 段の分け・並列・所要の測定（10 分）・壊れた main の扱い・SAST とシークレットと依存のスキャンと SBOM</div></td>
+<td><div class="cw">CI-01・CI-02・CI-05・CI-07・IM-05</div></td>
+<td>speedup の S2・S3・216・217</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>267</td>
+<td><div class="cw xl">テストの大きさ・影響から選ぶ・不安定なテストの記録</div></td>
+<td><div class="cw">CI-03・CI-04・CI-06</div></td>
+<td>speedup の S1・S3</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>268</td>
+<td><div class="cw xl">本文未確認の規格の確かめ（JIS の閲覧で 29119・25010・20246・X 0135-1 の目次を試す）、取れていない出典（個人情報保護委員会の PIA の手引き・JUAS の原本）と、読み残した実務の手引きの別紙（DS-200 別紙 2・5、DS-201 参考資料 D・E、DS-120 の様式例 2-2・7-2・7-3・9-1、DS-671.1、JUAS の原本）</div></td>
+<td><div class="cw">RQ-04・RV-01・TS-01・UI-04・SC-04・SC-06・SC-07 ほか</div></td>
+<td>5 章 D2</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>269</td>
+<td><div class="cw xl">合意の段と未確定事項（要件定義・外部設計の客先レビューを仕掛・充実・完成の 3 回に分ける・画面とバッチの合意の段と継続検討の完了予定日 V5・V6・未確定事項の書面 R9）</div></td>
+<td><div class="cw">RQ-06・DS-09・PM-11</div></td>
+<td>192</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>293</td>
+<td><div class="cw xl">非機能要求グレードの大項目ごとのレベルの選び漏れと重要項目の空きを出す検査と、それを崩した見本（L1 は値が一覧に無いことだけを見る）</div></td>
+<td><div class="cw">RQ-02</div></td>
+<td>—</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>294</td>
+<td><div class="cw xl">移行性 18 件の見本: Z3 に D の項目を 1 つ空けたもの・レベルを決めていないものを、Z5 に移行性（D.4.2・D.4.3）の欄を空けたものを足す</div></td>
+<td><div class="cw">MG-01</div></td>
+<td>265</td>
+<td><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td>301</td>
+<td><div class="cw xl">ME4 の対象を、凍結の日付より後に main へ入った担当・点検表・観点・検査に絞る（台帳の PR の間に main へ入った MG1・U6 のたびに凍結を取り直さない）。入った日は git の履歴から取る</div></td>
+<td><div class="cw">—</div></td>
+<td>250</td>
+<td><div class="cw xl">未着手。次の PR</div></td>
+</tr>
+<tr>
+<td>302</td>
+<td><div class="cw xl">301 のために CI の checkout を履歴つき（fetch-depth: 0）にする要否と、浅い clone で入った日を取れないときの扱いを先に確かめる</div></td>
+<td><div class="cw">—</div></td>
+<td>301・speedup</td>
+<td><div class="cw xl">未着手。次の PR</div></td>
+</tr>
+<tr>
+<td>339</td>
+<td><div class="cw xl">ME4 は担当・点検表・観点と検査の番号の表（check-levels.yaml）の検査だけを数える。道具の中だけで番号を持つ検査（変更管理台帳の CH1〜CH8・レビューの指標）と新しい道具は、方法の台帳の当て先の漏れとして出ない（0.7.29 の取込で、変更管理とレビューの指標を人が見つけて当てた）。新しい道具と、道具が出す番号を数え、方法の ID か no_method の区分を求める。道具の検査の番号を表に載せるかは検査の表の持ち主と決める</div></td>
+<td><div class="cw">PM-06・RV-02・DS-11</div></td>
+<td>250・301</td>
+<td><div class="cw xl">未着手。次の PR</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>既存の番号に「この方法で当てる」を足すもの（手を付けるときに、その番号の行に方法の ID を書く）: 86（RV-05・TS-06・TS-08・TS-09・TS-11）・220（PM-12・TS-12）・126（MG-06・MG-08・MG-09）・127（MG-10）・128（MG-07・MG-09）・134（IM-01）・190（PM-05・PM-10・KZ-02）・191（RV-07）・192（PM-11・RQ-06）・193（PM-06・PM-09・OP-02）・196（PM-03）・197（RV-04・RV-08・WR-01〜05）・198（PM-01・PM-04・PM-09・RV-08）・207（RV-01〜03・RV-05・DS-11・IM-04）・209（SC-01・SC-03・SC-06・SC-07・IM-03）・213（KZ-01・KZ-02・KZ-04・KZ-05・OP-07・IM-05）・219（TS-02・TS-05・TS-09・TS-10・TS-13・MG-09）ほか。全部は <a href="./methods.html">方法の台帳</a> の各行の backlog の列。</p>
+<ul>
+<li>未確認: 有料の規格（ISO/IEC/IEEE 29119-3・ISO/IEC 25010・ISO/IEC 20246・ISO 31000・ISO 9001・29148）の本文は読んでいない（台帳の本文の欄が 未確認 で、当てた にしない）。</li>
+<li>未確認: 案件の spec_check からは台帳の検査を回していない（汎用版の CI だけ）。案件で回すかは 251 で決める。</li>
+</ul>
 <h2 id="s-2-設計チームを回して出た指摘">2. 設計チームを回して出た指摘</h2>
 <p>設計チームの初回（2026-12-21、試しの PR #6）の独立レビュー（全体 0.65・致命 0・重い 10・軽い 15）。機械で見られるものは 0.4.3 で検査にした。</p>
 <div class="tbl stack">

@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 
 import pytest
+import yaml
 from pptx import Presentation
 
 import doc_map
@@ -433,18 +434,39 @@ def _plan_phases():
     return {"master_schedule": {"phases": phases, "from": "2027-01", "to": "2028-04"}, "milestones": ms}
 
 
-def test_見出しと冒頭の文のある大日程はフェーズの原本の段の数でも下の帯との間を空ける(deck, tmp_path):
-    model = rs.schedule_model(_plan_phases())
-    assert len(model["phases"]) >= 12
+def test_大日程は_1_枚に入らなければフェーズの行で枚を分け_どの枚も下の帯との間を空ける(deck, tmp_path):
+    """フェーズの原本の段（13）と長い冒頭の文では、字の下限（MIN_PT）でも 1 枚の表に入らない。
+    字を下限より下げず、フェーズの行を 2 枚以上に分ける（月の列は同じ。里程標は最後の枚）。"""
+    plan = _plan_phases()
+    (tmp_path / "plan.yaml").write_text(yaml.safe_dump(plan, allow_unicode=True), encoding="utf-8")
+    sec = {"source": {"plan": "plan.yaml"}, "lead": LONG_LEAD}
     deck.front = False
     deck.section("大日程")
+    n0 = len(deck.slides)
     with rs.with_lead(deck, LONG_LEAD):
-        s = deck.add("図・表", rs.schedule_title(model), note="未確認の注記")
-        rs.draw_schedule(s, model, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.BODY_BOTTOM - rs.BODY_TOP)
-    assert _band_slack(s) >= SLACK
+        rs.r_master_schedule(deck, tmp_path, sec)
+    made = [x for x in deck.slides[n0:] if any(y.name == "表:大日程" for y in x["slide"].shapes)]
+    assert len(made) >= 2
+    assert [x["title"].endswith(f"（{k}/{len(made)}）") for k, x in enumerate(made, 1)] == [True] * len(made)
+    rows = [len([y for y in x["slide"].shapes if y.name.startswith("矢羽根:")]) for x in made]
+    assert sum(rows) == len(plan["master_schedule"]["phases"]) and max(rows) - min(rows) <= 1
+    dia = [y for x in made for y in x["slide"].shapes if y.name.startswith("里程標:")]
+    assert len(dia) == 14 and all(y.name.startswith("里程標:") for y in made[-1]["slide"].shapes if y in dia)
+    for x in made:
+        assert _band_slack(x["slide"]) >= SLACK
     p = tmp_path / "s.pptx"
     deck.prs.save(p)
     assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
+
+
+def test_大日程は_1_枚に入れば分けない(deck, tmp_path):
+    (tmp_path / "plan.yaml").write_text(yaml.safe_dump(_plan10(), allow_unicode=True), encoding="utf-8")
+    deck.front = False
+    deck.section("大日程")
+    n0 = len(deck.slides)
+    rs.r_master_schedule(deck, tmp_path, {"source": {"plan": "plan.yaml"}})
+    made = [x for x in deck.slides[n0:] if any(y.name == "表:大日程" for y in x["slide"].shapes)]
+    assert len(made) == 1 and "（1/" not in made[0]["title"]
 
 def _cat(n_plan):
     docs = [{"id": f"DOC-P{k + 1:02d}", "name": f"計画の成果物 {k + 1}"} for k in range(n_plan)]

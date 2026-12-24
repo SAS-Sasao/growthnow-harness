@@ -60,7 +60,7 @@
 
 <div class="auto" markdown="1">
 
-環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を `tools/red_check.py` で分け、テストの誤り・未確認（足りない名前が設計と合いきらないもの）・実装の前から通るテストが無いことを確かめる。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
+環境の用意（`env-engineer`：Dockerfile・`compose.yaml`）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を `tools/red_check.py` で分け、テストの誤り・未確認（足りない名前が設計と合いきらないもの）・実装の前から通るテストが無いことを確かめる。ループは二重の輪で回す（受け入れのシナリオのステップ定義を先に書いて赤を見る → 単体テストの赤 → 確定 → 1 件ずつ緑とリファクタ → シナリオの緑。手順は Skill `build-loop` の 2.5 節）。順・赤の記録・テストと実装を混ぜないこと・シナリオの結び付けは、案件の CI が PR で `tools/loop_check.py` で見る。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる。
 
 </div>
 
@@ -87,8 +87,8 @@ Actions のフェーズゲート（`--ci`）は道具も見る: `poc` は Node.j
 <summary>補足: ターミナルから打つコマンド</summary>
 
 ```bash 案件のリポジトリ
-gh issue create --template build-loop.md --title "実装: {feature の名前}"
-gh issue edit {Issue 番号} --add-label loop:run    # Actions のループが動き出す
+uv run python tools/gh_rest.py issue-create --title "実装: {feature の名前}" --label team:build --body-file {.github/ISSUE_TEMPLATE/build-loop.md の --- の後を写して埋めたファイル}
+uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run    # Actions のループが動き出す
 uv run python tools/deploy_gate.py check --target aws      # 用意ができているか（止まれば終了コード 1）
 gh workflow run deploy -f target=poc                        # ループの後に人が起動する。疎通の後に成果物 deploy-evidence-poc（URL・アプリの版・インフラの版・応答）
 uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通とエビデンス

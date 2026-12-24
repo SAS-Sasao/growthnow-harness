@@ -12,8 +12,8 @@
 
 ## R2 版と改版履歴
 
-- PR の中では版を上げず、改版履歴の「未リリースの変更」の節に書く。main を取り込むときは harness.yaml を main の版にそろえる。止める: なし
-- 版はマージの直前に、マージする順に 1 つずつ決めて付ける。版を下げない・飛ばさない。付けた版で改版履歴の表の行と詳細の節を足し、`docs/backlog.md` の状態を直す。止める: なし
+- PR の中では版と改版履歴を触らず、変更の記録は `docs/changes/` に断片で置く（書き方は `docs/changes/README.md` を正とする）。main を取り込むときは harness.yaml と docs/changelog.md を main の形にそろえる。止める: release.py check（CI の changes の job）
+- 版は区切り（並べたマージが一段落したとき）に、main の CI が最後の push まで緑のときだけ、版を出す PR を 1 本出して上げる（`bin/release.py build`。手順は `docs/changes/README.md` の「版を出す」）。版を下げない。`docs/backlog.md` の状態を直す。止める: release.py check（版を下げる・断片を改版履歴に移さずに消す版を出す PR を落とす）
 
 ## R3 マージの順と待ち
 
@@ -24,7 +24,7 @@
 ## R4 push の前と後
 
 - push の前に、衝突の印・公開してはいけない文字（個人の情報・実在の顧客名・手元のパス）・`bin/build_docs.py --check` を確かめる。止める: test_conflict_markers.py::test_no_conflict_marker_is_left・test_build_docs.py::test_check_sees_missing_and_stale_index
-- push の後に `gh pr view N --json mergeable` で衝突を見る。衝突のままでは CI が始まらない。止める: なし
+- push の後に `python3 payload/tools/gh_rest.py pr-view N` の `mergeable` で衝突を見る。衝突のままでは CI が始まらない。止める: なし
 
 ## R5 同期と試しの案件
 
@@ -49,3 +49,4 @@
 - 守り（止める仕組み）を作る前に、誰の何を止めるか（うっかりの誤りか、わざと抜けようとする動きか）と、壁をどこに置くか（文字の照合か、鍵の置き場と人の承認か）を 3 行で書く。文字の照合はうっかりしか止めない。止める: なし
 - 新しい検査を足すときは、どの段（要件・凍結・実装・マージ）で効くかを、その段の手前の試しの案件で打って確かめる（後の段で作る物を前の段で求めると、段が進めなくなる）。止める: なし
 - 統括の道具は回線断・答えない gh・特殊な文字（「/」「&」「|」）で壊れないかを試してから使う。答えが取れないまま終わったら、取り返せない操作（マージ・消す）に進まない側に倒す。止める: なし
+- 汎用版の道具を直す担当にも二重の輪を守らせる。直す前に落ちるテストを先に書いて落ちるのを見せ（`test: 赤 …`）、実装を別のコミット（`feat: 緑 …`・`refactor: …`）にさせる。PR の本文に落ちた出力と通った出力を両方書かせる。止める: なし（汎用版の CI は自分の PR の順を見ない。案件の CI の `tools/loop_check.py` は案件の build の枝だけを見る）

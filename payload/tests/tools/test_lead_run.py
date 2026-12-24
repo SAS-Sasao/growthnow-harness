@@ -355,25 +355,40 @@ def gh(root, *, base="main", draft=False, checks=(("spec-check", "SUCCESS"),), f
     files = [*files, record_path] if review else list(files)
 
     def run(cmd, cwd, timeout=10):
+        """GitHub の REST（gh api）だけを答える偽物。gh pr・gh issue（GraphQL）は答えない（クラウドのセッションと同じ）。"""
         if calls is not None:
             calls.append(cmd)
+        if cmd[:3] == ["git", "remote", "get-url"]:
+            return 0, "https://github.com/o/r.git\n"
         if cmd[0] == "git":
             return LB.sh(cmd, cwd, timeout) if cmd[1] != "fetch" else (fetch, "")
-        head = cmd[1:3]
-        if head == ["repo", "view"]:
-            return 0, json.dumps({"defaultBranchRef": {"name": "main"}})
-        if head == ["pr", "view"]:
-            return 0, json.dumps({"number": 1, "title": "t", "state": "OPEN", "isDraft": draft, "isCrossRepository": False,
-                                  "baseRefName": base, "headRefName": "x", "headRefOid": "abcdef1234", "author": {"login": author}})
-        if head == ["pr", "checks"]:
-            return 1, json.dumps([{"name": n, "state": s} for n, s in checks])
-        if cmd[1] == "api" and cmd[2].endswith(("/reviews", "/comments")):
-            return 0, "\n".join(json.dumps(x) for x in (reviews if cmd[2].endswith("/reviews") else comments))
-        if cmd[1] == "api" and cmd[2].endswith("/files"):
-            return 0, "\n".join(files) + "\n"
-        if cmd[1] == "api" and "/contents/" in cmd[2]:
+        if cmd[1] != "api":
+            return 4, "GitHub GraphQL is not available from Claude Code sessions"
+        path, method = cmd[2], (cmd[cmd.index("-X") + 1] if "-X" in cmd else "GET")
+        bare = path.split("?")[0]
+        pr = {"number": 1, "title": "t", "state": "closed" if method == "PATCH" else "open", "draft": draft, "merged_at": None,
+              "mergeable": True, "html_url": "u", "user": {"login": author}, "labels": [],
+              "head": {"ref": "x", "sha": "abcdef1234", "repo": {"full_name": "o/r"}},
+              "base": {"ref": base, "repo": {"full_name": "o/r"}}}
+        if bare == "repos/o/r":
+            return 0, json.dumps({"default_branch": "main"})
+        if bare == "repos/o/r/pulls/1":
+            return 0, json.dumps(pr)
+        if bare == "repos/o/r/pulls/1/merge" and method == "PUT":
+            return 0, json.dumps({"merged": True})
+        if bare.endswith("/check-runs"):
+            return 0, json.dumps({"check_runs": [{"id": n, "name": c, "status": "completed" if s != "PENDING" else "queued",
+                                                  "conclusion": s.lower() if s != "PENDING" else None}
+                                                 for n, (c, s) in enumerate(checks)]})
+        if bare.endswith("/status"):
+            return 0, json.dumps({"statuses": []})
+        if bare.endswith(("/reviews", "/comments")):
+            return 0, json.dumps(list(reviews if bare.endswith("/reviews") else comments) if "page=1" in path else [])
+        if bare.endswith("/files"):
+            return 0, json.dumps([{"filename": f} for f in files] if "page=1" in path else [])
+        if "/contents/" in bare:
             return 0, yaml.safe_dump({"stages": [{"stage": 1, "review": "fail"}, {"stage": 2, "review": review}]})
-        if cmd[1:] == ["api", "user"]:
+        if bare == "user":
             return 0, json.dumps({"login": "lead"})
         return 0, ""
     return run
@@ -393,7 +408,7 @@ NOTIFY = {"approvers": ["Owner"], "ops": {"W12": {"level": "notify", "reason": "
 
 
 def merged(calls):
-    return [c for c in calls if c[1:3] == ["pr", "merge"]]
+    return [c for c in calls if c[:2] == ["gh", "api"] and c[2].endswith("/merge") and "PUT" in c]
 
 
 def test_main_へは既定では人を待つ(tmp_path, capsys):
@@ -405,9 +420,11 @@ def test_main_へは既定では人を待つ(tmp_path, capsys):
 def test_条件を満たせばマージして記録する(tmp_path):
     root, calls = repo(tmp_path, NOTIFY), []
     assert LM.main(["1", "--root", str(root)], gh(root, calls=calls)) == 0
-    assert merged(calls) == [["gh", "pr", "merge", "1", "--merge", "--match-head-commit", "abcdef1234"]]
-    names = [c[1:3] for c in calls]
-    assert names.index(["pr", "checks"]) < names.index(["pr", "merge"]), "CI の結果を先に読む"
+    assert merged(calls) == [["gh", "api", "repos/o/r/pulls/1/merge", "-X", "PUT", "-f", "sha=abcdef1234", "-f", "merge_method=merge"]]
+    paths = [c[2] if c[:2] == ["gh", "api"] else "" for c in calls]
+    first_check = next(n for n, x in enumerate(paths) if x.split("?")[0].endswith("/check-runs"))
+    assert first_check < paths.index("repos/o/r/pulls/1/merge"), "CI の結果を先に読む"
+    assert all(c[:2] == ["gh", "api"] for c in calls if c[0] == "gh"), "gh pr・gh issue（GraphQL）を呼ばない（backlog 353）"
     judgments = LB.items_of(root / LA.JUDGMENTS)
     assert judgments[0]["op"] == "W12" and LA.verify(root) == []
     summary = LB.items_of(root / LA.INBOX)[0]["summary"]
@@ -495,7 +512,7 @@ def test_閉じるのは自分が開いたドラフトだけ(tmp_path):
     for kw, code in (({"draft": True}, 0), ({"draft": False}, 1), ({"draft": True, "author": "human"}, 1)):
         calls = []
         assert LM.main(["1", "--root", str(root), "--close"], gh(root, calls=calls, **kw)) == code
-        assert bool([c for c in calls if c[1:3] == ["pr", "close"]]) is (code == 0)
+        assert bool([c for c in calls if c[:2] == ["gh", "api"] and "PATCH" in c and "state=closed" in c]) is (code == 0)
     summary = LB.items_of(root / LA.INBOX)[0]["summary"]
     assert summary.startswith("t ") and "PR #1" in summary and LA.verify(root) == []
 
@@ -539,3 +556,22 @@ def test_出どころの無い答えを_tick_の中で書いたら止めて未�
     rows = {r["id"]: r for r in LB.items_of(root / LA.INBOX)}
     assert rows["IB-0001"]["status"] == "回答済" and rows["IB-0002"]["status"] == "未読" and rows["IB-0002"]["answer"] is None
     assert record(root, done)["result"] == "止めた（人を呼ぶ）"
+
+
+@pytest.mark.parametrize("labels, stop", [(["loop:stop"], True), (["other"], False)])
+def test_止めのラベルは_REST_で読む(tmp_path, monkeypatch, labels, stop):
+    """クラウドのセッションでは GraphQL（gh pr list）が使えない（backlog 353）。"""
+    import lead_run as LR
+    seen = []
+
+    def fake(cmd, cwd, timeout=10):
+        seen.append(cmd)
+        if cmd[:3] == ["git", "remote", "get-url"]:
+            return 0, "https://github.com/o/r.git\n"
+        assert cmd[:2] == ["gh", "api"], cmd
+        rows = [{"number": 5, "labels": [{"name": n.replace("loop:stop", LR.STOP_LABEL)} for n in labels],
+                 "head": {"ref": LB.RECORDS_BRANCH}, "base": {}}]
+        return 0, json.dumps(rows if "page=1" in cmd[2] else [])
+    monkeypatch.setattr(LB, "sh", fake)
+    assert LR.stop_label(tmp_path) is stop
+    assert any(f"head=o:{LB.RECORDS_BRANCH}" in c[2] for c in seen if c[:2] == ["gh", "api"])

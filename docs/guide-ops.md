@@ -226,7 +226,7 @@ uv run playwright install chromium
 1. チームを回した PC で、案件のリポジトリを開く（対話の記録はその PC の `~/.claude/projects/` にある）。
 2. 費用を見せてよい相手を確かめる。Pages は誰でも開けることがある。出さないときは `gh variable set USAGE_PAGES --body off` を打つ。
 3. `/usage-report` を打つ。
-4. 出た PR の合計と「確かめていないこと」を読む。PR はドラフトなので、`gh pr ready {番号}` を打ってからマージする。
+4. 出た PR の合計と「確かめていないこと」を読む。PR はドラフトなので、GitHub の PR の画面で「Ready for review」を押してからマージする（ドラフトを外す口は GitHub の REST に無く、クラウドのセッションからは外せない）。
 5. 手元の `docs/00-project/usage/index.html` か、Pages の `usage/` を開く。
 
 </div>
@@ -275,7 +275,7 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 | Pages に文書が出ない | workflow `docs-pages` の実行を見る（`gh run list --workflow docs-pages.yml`）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる |
 | 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」 |
 | `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（[はじめに](./guide-start.md)の「手元」） |
-| ヘッドレスで回したら `git add`・`git commit` で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった | フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、`--allowedTools` に git と `gh pr create` を渡して回し直す（[はじめに](./guide-start.md)の「手元」）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい |
+| ヘッドレスで回したら `git add`・`git commit` で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった | フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、`--allowedTools` に git と `uv run python tools/*`（PR は `tools/gh_rest.py` で出す）を渡して回し直す（[はじめに](./guide-start.md)の「手元」）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい |
 | `[lead-guard]` で止められた | 人がいない間の守り。受け箱に聞くか、人が対話で打つ。対話のセッションで出るなら `.claude/state/lead/active` が残っている（`! rm .claude/state/lead/active` で消す） |
 | hooks に止められた | 止めた理由がメッセージに出る。担当ごとに書いてよい場所は `.claude/hooks/policy.json` |
 | 検査（spec-check）のエラー | 表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営。承認の検査で止まったら[下の節](#s-承認の検査で止まったとき) |
@@ -313,6 +313,7 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 </div>
 
 ```bash 案件のリポジトリ
+CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
 timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
   --permission-mode acceptEdits --max-turns 400
 ```

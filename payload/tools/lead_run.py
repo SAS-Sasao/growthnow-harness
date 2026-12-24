@@ -33,6 +33,7 @@ import time
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gh_rest as GR  # noqa: E402
 import lead_authority as LA  # noqa: E402
 import lead_brief as LB  # noqa: E402
 import usage_report as UR  # noqa: E402
@@ -204,7 +205,10 @@ def command(root: pathlib.Path, cfg: dict, a: argparse.Namespace, record: str) -
 
 def environment(root: pathlib.Path) -> dict:
     env = {k: v for k, v in os.environ.items() if k not in ("GROWTHNOW_LOOP",)}
-    env.update(GROWTHNOW_LEAD="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", CLAUDE_PROJECT_DIR=str(root))
+    # 裏の担当を待たずに終わらせない（公式の headless「Background tasks at exit」: -p は最後の手番から 10 分で裏の作業を止めて捨てる。
+    # 上限を無くし、tick の全体の上限は外の timeout が持つ。backlog 362）
+    env.update(GROWTHNOW_LEAD="1", CLAUDE_CODE_DISABLE_BACKGROUND_TASKS="1", CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS="0",
+               CLAUDE_PROJECT_DIR=str(root))
     head = LB.sh(["git", "rev-parse", "HEAD"], root)
     env[LA.BASE_ENV] = head[1].strip() if head and head[0] == 0 else ""
     if env.get("GROWTHNOW_LEAD_TOKEN"):   # 案件のリポジトリだけに絞った token（人の gh auth を使わない）
@@ -221,10 +225,9 @@ def linked_worktree(root: pathlib.Path) -> bool:
 
 
 def stop_label(root: pathlib.Path) -> bool:
-    got = LB.sh(["gh", "pr", "list", "--head", LB.RECORDS_BRANCH, "--state", "open", "--json", "labels"], root, 15)
-    try:
-        prs = json.loads(got[1]) if got and got[0] == 0 else []
-    except json.JSONDecodeError:
+    try:   # REST（クラウドのセッションでは GraphQL が使えない。backlog 353）
+        prs = GR.pr_list(root, lambda c, cwd, t=15: LB.sh(c, cwd, min(t, 15)), head=LB.RECORDS_BRANCH)
+    except GR.GhError:
         return False
     return any(l.get("name") == STOP_LABEL for p in prs for l in p.get("labels") or [])
 

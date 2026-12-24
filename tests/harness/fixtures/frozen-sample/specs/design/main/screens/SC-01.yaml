@@ -1,0 +1,28 @@
+id: SC-01
+purpose: 営業事務が受注を探し、登録する
+pattern: PT-01
+layout:
+  areas:
+    - {name: 見出し, items: [画面の名前]}
+    - {name: 検索条件, items: [受注日]}
+    - {name: 一覧, items: [受注番号, 受注日]}
+    - {name: 操作, items: [受注を登録]}
+fields:
+  - {name: 受注番号, io: 表示, type: string(12), maps_to: 受注.受注番号}
+  - {name: 受注日, io: 入力, type: date, required: true, maps_to: 受注.受注日}
+search:
+  - {name: 受注日, kind: 範囲, maps_to: 受注.受注日, type: date}
+  - {name: 受注番号, kind: 一致, maps_to: 受注.受注番号, type: string(12)}
+list:
+  columns: [受注番号, 受注日]
+  sort: [{by: 受注日, order: 降順}]
+  sortable: [受注日]
+actions:
+  - {label: 受注を登録, kind: 主}
+  - {label: メニューに戻る, kind: 戻る}
+events:
+  - {trigger: 画面を開く, action: 受注を探す, api: API-001, message: MSG-C10}
+  - {trigger: 登録のボタン, action: 受注を登録する, api: API-002, message: MSG-01}
+messages:
+  - {id: MSG-01, kind: 完了, text: 受注を登録しました, when: 登録できた}
+  - {ref: MSG-C10, vars: {対象: 受注}}

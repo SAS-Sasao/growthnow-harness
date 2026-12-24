@@ -13,7 +13,7 @@ PR の差分を観点「保守性と規約（依存の向き・名前が用語�
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
 ## 読むもの
-- PR の差分（`gh pr diff`）・`specs/`・`docs/02-design/`
+- PR の差分（`uv run python tools/gh_rest.py pr-diff <番号>`）・`specs/`・`docs/02-design/`
 
 ## 書くもの
 - 無し（結果は返答で返す）
@@ -36,7 +36,7 @@ PR の差分を観点「保守性と規約（依存の向き・名前が用語�
 
 ## 方法（tools/methods.py sync が台帳から作る。手で直さない）
 
-作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。
+作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。台帳に無い方法や実務の記事を調べるときは、先に知見の索引を引く（`.claude/HARNESS.md` の「方法・実務の記事を調べるとき」）。
 
 | ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |
 |---|---|---|---|---|

@@ -967,14 +967,13 @@ def revision_sheet(wb, rows: list[list[str]]):
     return ws
 
 
-def source_sheet(wb, note: str, ctx: dict):
+def source_sheet(wb, note: str, ctx: dict, width: float = 88):
     """末尾の「出典と生成」のシート（A4 縦の幅に収める）。様式に無いので足すシートなので、自前の様式の体裁（style.yaml）。
     その前に「改版履歴」のシートを足す（ctx の revisions か、render が入れた REVISIONS）。"""
     revs = ctx.get("revisions", REVISIONS) if isinstance(ctx, dict) else REVISIONS
     if revs is not None and "改版履歴" not in wb.sheetnames:
         revision_sheet(wb, revs)
     ws = wb.create_sheet("出典と生成")
-    width = 88
     ws.column_dimensions["A"].width = width
     for i, t in enumerate(["出典", human(note), f"更新日: {ctx['date']}。"], 1):
         # 行は先に切っておく（字体の無い環境の LibreOffice で折り返しが紙の外へ出るため）。字の幅の違いに 2 割の余裕を見る

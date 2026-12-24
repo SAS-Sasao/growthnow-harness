@@ -461,6 +461,23 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
 REVIEW_KEYS = (("確認者", "reviewer"), ("確認日", "reviewed_on"), ("承認（レビュー記録表の番号）", "review_no"))
 
 
+class Book(DB.Book):
+    """成績書の冊。表紙と出典のシートも、パターンのシート（PAT_COLS の幅 61）と同じく A4 縦で本文が 9pt 以上になる幅にする。
+    本物の Excel 16.0 で測った値（2026-12-25）: 幅 61 の縦のシートは 10pt の字が 9.12pt に刷れる。設計書の既定の表紙（幅 110）は 5.76pt。"""
+    COVER_COLS = (14, 20, 27)
+    SOURCE_WIDTH = 61
+
+
+WIDE = 88   # 横向きにする一覧の表の幅の上限（A4 横で 9pt 以上。縦の 61 の 734/487 倍から列の間の余白を引いた値）
+
+
+def _landscape(bk: "Book") -> None:
+    """直前に足した表のシートを A4 横で刷る（列の多い一覧。幅は WIDE 以下にしてある）。"""
+    ws = bk.wb[bk.toc[-1][1]]
+    ws.page_setup.orientation = "landscape"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+
+
 def _review(metas: list[dict]) -> list[tuple[str, str]]:
     """確認と承認の欄（レビューの指摘 6）。回の頭（run.json）の reviewer・reviewed_on・review_no の、新しい回の値。
     無ければ未記入と出す（承認はレビュー指摘表 DOC-P15 に記録し、その番号を回の頭に書いて作り直す）。"""
@@ -857,7 +874,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         c = counts(rs)
         metas = [r["run"] for r in rs.values() if r["run"]]
         name = f"DOC-T06_結合テスト成績書_{iid}_{_safe(str(it.get('name', '')))}.xlsx"
-        bk = DB.Book(f"結合テスト成績書　{it.get('name', '')}",
+        bk = Book(f"結合テスト成績書　{it.get('name', '')}",
                      _cover("DOC-T06", f"{iid}（シナリオ No.{no}）{it.get('name', '')}", _run_text(metas), _period(metas), c, today, project, metas),
                      _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）のシナリオごとに、テストの実施の結果を残す記録である。"
                                          "パターンと手順・期待値の番号は結合テスト仕様書と同じである。")
@@ -874,8 +891,9 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
                              first_at(r) or "—", m.get("executor", "") or "—", r["runs"] or "—", "、".join(r.get("defects") or []) or "—",
                              r["note"] or "—"])
         bk.table("結果の一覧", f"パターンごとの判定を示す。{count_text(c)}。パターンの名前から各シートへ移る。",
-                 [("No.", 7, "id"), ("パターン", 40, "link"), ("観点", 12, "short"), ("判定", 9, "short"), ("実施日時", 20, "text"),
-                  ("実施者", 20, "text"), ("実施の回", 8, "num"), ("不具合 No.", 14, "text"), ("備考", 36, "text")], lst_rows)
+                 [("No.", 5, "id"), ("パターン", 20, "link"), ("観点", 7, "short"), ("判定", 6, "short"), ("実施日時", 11, "text"),
+                  ("実施者", 10, "text"), ("実施の回", 5, "num"), ("不具合 No.", 8, "text"), ("備考", 16, "text")], lst_rows)
+        _landscape(bk)
         _nums(bk)
         _mark_ng(bk, 4)
         # 結果の一覧を先頭の章にする（シートと目次の順を 1 → 2-1… に並べ直す）
@@ -890,12 +908,13 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
                            _run_text(metas), _period(metas) or "—"])
     total = {v: sum(r[3 + i] for r in index_rows) for i, v in enumerate(VERDICTS)}
     metas = [r["run"] for r in res.values() if r["run"]]
-    bk = DB.Book("結合テスト成績書　一覧", _cover("DOC-T06", f"結合テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
+    bk = Book("結合テスト成績書　一覧", _cover("DOC-T06", f"結合テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
                                                total, today, project, metas),
                  _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）の全シナリオの実施の結果の一覧である。シナリオごとのファイルにリンクする。")
     bk.table("シナリオごとの結果", f"シナリオごとのパターンの判定の件数を示す。全体で {count_text(total)}。シナリオの名前からファイルを開く。",
-             [("No.", 8, "id"), ("シナリオ", 40, "link"), ("パターン", 9, "num"), ("OK", 7, "num"), ("NG", 7, "num"), ("保留", 7, "num"),
-              ("未実施", 8, "num"), ("版", 30, "text"), ("実施日", 18, "text")], index_rows)
+             [("No.", 6, "id"), ("シナリオ", 24, "link"), ("パターン", 6, "num"), ("OK", 5, "num"), ("NG", 5, "num"), ("保留", 5, "num"),
+              ("未実施", 6, "num"), ("版", 19, "text"), ("実施日", 12, "text")], index_rows)
+    _landscape(bk)
     _nums(bk)
     path = out / "DOC-T06_結合テスト成績書_00_一覧.xlsx"
     bk.finish(path, today, "本書は結合テスト仕様書の元と、テストの実行の記録から作った。")
@@ -953,7 +972,7 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
     c_all = {v: 0 for v in VERDICTS}
     for _, ut in units:
         c_all[(got.get(str(ut["id"])) or {}).get("result", "未実施")] += 1
-    bk = DB.Book("単体テスト成績書", _cover("DOC-T07", f"単体テスト仕様の全ケース（{len(units)} 件・{len(groups)} 機能）",
+    bk = Book("単体テスト成績書", _cover("DOC-T07", f"単体テスト仕様の全ケース（{len(units)} 件・{len(groups)} 機能）",
                                          _run_text([meta]) if meta else "—（回の頭が無い）", _period([meta]) if meta else "", c_all, today,
                                          _project_name(root), [meta] if meta else []),
                  _about("DOC-T07"), "この文書は、単体テスト仕様書（DOC-T04）のケースごとに、自動テストの実行の結果を残す記録である。ケースの番号は単体テスト仕様書と同じである。")
@@ -970,13 +989,14 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
                          str(ut.get("expected", "")), v, g.get("test", "") or "—（テストが無い）", g.get("message", "") or "—"])
         title = f"{stem} {fns.get(stem, '')}".strip()
         bk.table(title, f"{title} の単体テストのケースごとの結果を示す。{count_text(c)}。", [
-            ("ケース", 9, "id"), ("対象", 26, "text"), ("技法", 10, "short"), ("観点", 10, "short"), ("期待値", 34, "text"), ("判定", 8, "short"),
-            ("テスト", 30, "text"), ("不合格の内容", 40, "text")], rows, sub=i)
+            ("ケース", 7, "id"), ("対象", 13, "text"), ("技法", 6, "short"), ("観点", 6, "short"), ("期待値", 16, "text"), ("判定", 5, "short"),
+            ("テスト", 14, "text"), ("不合格の内容", 21, "text")], rows, sub=i)
+        _landscape(bk)
         sheets[stem] = bk.toc[-1][1]
         sums.append([stem, DB.Link(fns.get(stem, stem), f"#'{sheets[stem]}'!A1"), len(uts), c["OK"], c["NG"], c["未実施"]])
     bk.chapter = 0
     bk.table("機能ごとの結果", f"機能ごとのケースの判定の件数を示す。全体で {count_text(c_all)}。機能の名前から各シートへ移る。",
-             [("機能", 10, "id"), ("名前", 36, "link"), ("ケース", 8, "num"), ("OK", 7, "num"), ("NG", 7, "num"), ("未実施", 8, "num")], sums)
+             [("機能", 8, "id"), ("名前", 24, "link"), ("ケース", 6, "num"), ("OK", 5, "num"), ("NG", 5, "num"), ("未実施", 6, "num")], sums)
     _nums(bk)
     lst = bk.toc.pop()
     bk.toc.insert(0, lst)

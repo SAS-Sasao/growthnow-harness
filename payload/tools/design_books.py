@@ -1170,6 +1170,8 @@ def view_title(m: Model, view: str) -> str:
 class Book:
     """1 冊の Excel。表紙（この文書について・位置づけ・目次）を先頭に、番号つきのシートを順に足す。
     シートの名前は「1.概要」、1 行目の見出しは「1. 概要」で、表紙の目次の項目と同じ文字にする。"""
+    COVER_COLS = (20, 34, 56)   # 表紙の 3 列の幅（項目・値・値の続き）。狭く刷りたい文書は子のクラスで変える
+    SOURCE_WIDTH = 88           # 「出典と生成」のシートの幅
 
     def __init__(self, title: str, cover: list[tuple[str, str]], about: list[tuple[str, str]], position: str):
         from openpyxl import Workbook
@@ -1418,7 +1420,7 @@ class Book:
 
     def finish(self, path: pathlib.Path, today: str, note: str, lay: dict | None = None) -> None:
         import render_forms
-        render_forms.source_sheet(self.wb, note, {"date": today})   # 改版履歴（render が入れた行）と出典と生成
+        render_forms.source_sheet(self.wb, note, {"date": today}, self.SOURCE_WIDTH)   # 改版履歴（render が入れた行）と出典と生成
         extra = [n for n in ("改版履歴", "出典と生成") if n in self.wb.sheetnames]
         self._cover(extra)
         render_forms.finish_book(self.wb, lay or {})
@@ -1435,9 +1437,10 @@ class Book:
     def _cover(self, extra: list[str]) -> None:
         from openpyxl.styles import Alignment, Font
         ws = self.cover_ws
-        ws.column_dimensions["A"].width = 20
-        ws.column_dimensions["B"].width = 34
-        ws.column_dimensions["C"].width = 56
+        wa, wb_, wc = self.COVER_COLS
+        ws.column_dimensions["A"].width = wa
+        ws.column_dimensions["B"].width = wb_
+        ws.column_dimensions["C"].width = wc
         ST.excel_title(ws.cell(row=1, column=1, value=self.title))
         ws.merge_cells("A1:C1")   # 見出しは表の幅いっぱい（隣の空のセルへはみ出さない）
         r = 3
@@ -1460,7 +1463,7 @@ class Book:
             r += 1
             for k, v in pairs:
                 ws.cell(row=r, column=1, value=k)
-                c = ws.cell(row=r, column=2, value=DL.hard_wrap(v, 86))
+                c = ws.cell(row=r, column=2, value=DL.hard_wrap(v, round((wb_ + wc) * 86 / 90)))
                 c.alignment = Alignment(wrap_text=True, vertical="top")
                 ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=3)
                 ST.excel_header(ws.cell(row=r, column=1))
@@ -1480,7 +1483,7 @@ class Book:
             c = ws.cell(row=r, column=1, value=label)
             _hyperlink(c, f"#'{sheet}'!A1", "")
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
-            d = ws.cell(row=r, column=3, value=DL.hard_wrap(_first_sentence(lead), 54))
+            d = ws.cell(row=r, column=3, value=DL.hard_wrap(_first_sentence(lead), round(wc * 54 / 56)))
             d.alignment = Alignment(wrap_text=True, vertical="top")
             ws.row_dimensions[r].height = DL.row_height_pt(d.value.count("\n") + 1 if d.value else 1, ST.pt("body", "excel"))
             r += 1

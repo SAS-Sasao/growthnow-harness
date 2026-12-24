@@ -167,7 +167,8 @@ def test_PJ_計画書は_DS120_の見出しを網羅し_対象外は理由つき
 def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
     assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02", "DOC-D04",   # I01・I02 はインフラ・D04 は移行設計（2026-12-20）
-                       "DOC-P90"}   # 社内用の見積内訳（2026-12-20 決定 96）
+                       "DOC-P90",   # 社内用の見積内訳（2026-12-20 決定 96）
+                       "DOC-X04"}   # 成果物定義書（目録から作る）
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 
@@ -251,10 +252,12 @@ def test_Office_が無ければ使えないと返す(monkeypatch):
 
 
 def test_出力先は工程の置き場(tmp_path):
-    assert rs.deliverable_dir(tmp_path, "DOC-R03") == tmp_path / "deliverables/20-requirements"
-    assert rs.deliverable_dir(tmp_path, "DOC-P01-DS") == tmp_path / "deliverables/10-pm"
+    doc = {"id": "DOC-R03", "file_name": "業務の定義"}
+    assert rs.deliverable_dir(tmp_path, doc) == tmp_path / "deliverables" / rs.DP.doc_dir(doc)
+    assert rs.deliverable_dir(tmp_path, {"id": "DOC-P01-DS", "supplement": True, "file_name": "PJ計画書"}) == \
+        tmp_path / "deliverables" / rs.DP.SUPPLEMENT / "DOC-P01-DS_PJ計画書"
     with pytest.raises(ValueError):
-        rs.deliverable_dir(tmp_path, "DOC-Z01")
+        rs.deliverable_dir(tmp_path, {"id": "DOC-Z01"})
 
 
 def test_要件定義ガイドの記載項目は全て置き場所がある():

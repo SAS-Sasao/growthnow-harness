@@ -509,6 +509,33 @@ def test_UI11_コメントと文字列と共有の窓とテストは止めない
     assert found(root, "UI11") == []
 
 
+def _ui11(root, release=None, build=False, features=None):
+    rep = spec_check.run(root, release, build, **({"features": features} if features else {}))
+    return [(i["level"], i["msg"]) for i in rep.items if i["code"] == "UI11"]
+
+
+def test_UI11_共通の置き場と見本が無いことは実装の検査だけで言う(tmp_path):
+    """共通の置き場と見本は、凍結の後の実装の最初の周で作る。凍結の検査で求めると凍結が打てない。"""
+    skeleton = {f"src/web/{s}/main.tsx": "export default () => null\n" for s in ("internal", "portal")}
+    skeleton["specs/features/sales/order.feature"] = "@FN-001\nFeature: 受注\n  Scenario: 登録\n    Given 受注がある\n"
+    no_shared = project(tmp_path / "a", extra=skeleton)
+    no_catalog = project(tmp_path / "b", extra={**skeleton, "src/web/shared/ui.tsx": "export const ui = 1\n"})
+    for root, word in ((no_shared, "画面の共通の置き場所"), (no_catalog, "部品の見本の画面")):
+        assert _ui11(root) == []
+        assert _ui11(root, release="spec") == []
+        assert _ui11(root, release="spec", features=["sales/order"]) == []
+        assert _ui11(root, release="spec", build=True) == []
+        assert [(lv, word in m) for lv, m in _ui11(root, build=True)] == [("warn", True)]
+
+
+def test_UI11_社内と社外の読み込みは共通の置き場が無くても凍結で止める(tmp_path):
+    root = project(tmp_path, extra={"src/web/internal/a.tsx": "import X from '../portal/x'\nimport { Table } from 'antd'\n"})
+    for release, build in ((None, False), ("spec", False), (None, True)):
+        got = _ui11(root, release, build)
+        assert [m for lv, m in got if lv == "error" and "../portal/x" in m], (release, build)
+        assert not any("antd" in m for _, m in got), (release, build)   # 共有の部品を使う指摘は置き場ができてから
+
+
 def test_UI14_廃止にした型と部品と共通メッセージを使うと知らせ_文書に出さない(tmp_path):
     ui = yaml.safe_load(dump(STD))
     part = next(p for p in ui["parts"] if p["id"] == "PA-03")

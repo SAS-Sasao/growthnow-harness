@@ -43,6 +43,7 @@ WRITES = re.compile(r"\.write_text\(|\.write_bytes\(|\bswap\(|open\([^)]*[\"']w"
 EXEMPT = {   # 持ち帰ったファイルを読んで書くが、共通の確かめを呼ばないもの。理由を書く
     "import_base.py": "共通の確かめそのもの",
     "blank_templates.py": "空の見本を作るだけで、原本に書き戻さない",
+    "deliverable_paths.py": "持ち帰ったファイルは読まない（INCOMING は受け口の場所の定義だけ）。書くのは移し替えの記録と、案件の文書の中の前のパスの書き換え（refs --apply）",
     "visual_check.py": "生成物を読んで out/ に報告を書くだけで、原本に書かない",
     "wbs_sync.py": "Excel に持つ取込の基準と欄ごとに突き合わせ、衝突は人が選ぶ（自前の基準の確かめ）",
     "review_sheet.py": "未対応（backlog 300）。前の台帳を中身で比べずに入れ替える。別の作り直しとぶつかるので後で直す",

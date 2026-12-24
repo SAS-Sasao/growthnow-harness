@@ -5,7 +5,7 @@
 
 - 章の `view`: 一覧の HTML の表（VIEWS）。原本の YAML をそのまま並べず、名前を主にし、個別の設計書のファイルへのリンクの列を付ける
 - `xlsx: design`: 一覧の Excel。表紙（この文書について・位置づけ・目次）→ 章ごとのシート（HTML の章と同じ番号と名前）→ 改版履歴 → 出典と生成
-- `each: {of, list, folder}`: 1 件 1 ファイルの Excel（例 deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx）。
+- `each: {of, list, folder}`: 1 件 1 ファイルの Excel（例 deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx）。
   表紙・番号つきのシート・改版履歴・出典と生成。シートの 1 行目の見出しは表紙の目次の項目と同じ文字（toc_mismatches が確かめる）
 
 参照の表し方: 一覧と個別の設計書どうしは ID でなく「受注登録（機能一覧 No.1）」の形（名前 + 一覧の名前 + No.）。
@@ -83,8 +83,7 @@ def list_no(rid) -> str:
 
 def safe_file(name: str, n: int = 40) -> str:
     """ファイル名に使えない字と空白を除く（Windows でも開ける名前）。"""
-    t = re.sub(r'[\\/:*?"<>|\s]+', "", str(name or ""))
-    return t[:n] or "名前なし"
+    return DP.safe_name(name)[:n].rstrip(".") or "名前なし"
 
 
 def type_parts(t) -> tuple[str, str, str]:
@@ -1621,7 +1620,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
             cols = cols + [("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text")]
             rows = [r + ["", "", ""] for r in rows]
         bk.table(str(p["name"]), str(p.get("lead") or ""), cols, rows, note=note, base=rel)
-    bk.finish(path, today, f"本表は{d['name']}の原本（基本設計の YAML と詳細の設計書）から作った。個別の設計書はリンクの列から開く。")
+    bk.finish(path, today, f"本表（{d['name']}）は、基本設計と詳細の設計の内容から作った。個別の設計書はリンクの列から開く。")
     return []
 
 
@@ -1999,7 +1998,7 @@ def unit_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_na
              [("No.", 5, "short"), ("ケース", 28, "text"), ("対象の部品", 20, "text"), ("技法", 12, "text"), ("出どころ", 30, "text"),
               ("入力", 28, "text"), ("期待値", 24, "text"), ("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text"), ("ID", 9, "id")],
              rows, base=rel)
-    bk.finish(path, today, "本表は実装で使う単体テスト仕様（specs/unit）を人が読む形にした。中身は同じで、新しいケースは足さない。")
+    bk.finish(path, today, "本表は実装で使う単体テストの仕様を人が読む形にした。中身は同じで、新しいケースは足さない。")
 
 
 def _names_inline(m: Model, ids) -> str:

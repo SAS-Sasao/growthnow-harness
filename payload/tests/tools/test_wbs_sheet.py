@@ -289,7 +289,7 @@ def test_render_は_wbs_があれば_DOC_P02_を作り_成果物一覧に載せ_
     out = root / "deliverables"
     res = render.render(root, out, slides="plan")   # 日付は check と同じ決め方（原本の日付）
     files = dict(res["documents"])
-    assert files["DOC-P02"] == ["10-pm/DOC-P02_WBS.xlsx"]
+    assert files["DOC-P02"] == ["10-PJ管理/DOC-P02_WBS/DOC-P02_WBS.xlsx"]
     assert not any("DOC-P02:" in w for w in res["warnings"]), res["warnings"]
     row = next(r for r in res["deliverables"] if r["id"] == "DOC-P02")
     assert row["status"] == "作成中" and row["name"] == "WBS"
@@ -300,7 +300,8 @@ def test_render_は_wbs_があれば_DOC_P02_を作り_成果物一覧に載せ_
     word = "\n".join(c.text for t in Document(out / next(f for f in files["DOC-P01"] if f.endswith(".docx"))).tables
                      for row in t.rows for c in row.cells)
     assert "会議体の一覧と議事録の様式" not in word
-    assert render.check(root, out) == []
+    # slides="plan" はスライドを作らないので、目録だけで作る成果物定義書（pptx だけ）は「無い」になる
+    assert [d for d in render.check(root, out) if "DOC-X04" not in d] == []
 
 
 def test_render_は_wbs_が無ければ_DOC_P02_を作らず未着手(tmp_path):
@@ -555,9 +556,9 @@ def test_成果物の行は_doc_parts_か_key_か名前から文書_ID_と章と
     assert "読めない" in shown({"doc": "DOC-R01", "parts": "まえがき"})[1][0]
     assert "の章（目録の parts）に無い" in shown({"deliverable": "業務要件定義書（受注の章）"})[1][0]
     where = W.files_of(W.deliverable_ref({"doc": "DOC-R01"}, docs))[0]
-    assert where.startswith("deliverables/20-requirements/") and "DOC-R01" in where
+    assert where.startswith("deliverables/20-要件定義/") and "DOC-R01" in where
     where = W.files_of(W.deliverable_ref({"deliverable": "画面詳細設計書（ログイン）"}, docs))[0]
-    assert where.startswith("deliverables/30-design/") and where.endswith("/（ログイン）.xlsx")
+    assert where.startswith("deliverables/30-設計/") and where.endswith("/（ログイン）.xlsx")
 
 
 def test_成果物の行はコメントに章の名前とファイル_番号の一覧に文書_ID_と章とファイル(tmp_path):
@@ -568,13 +569,13 @@ def test_成果物の行はコメントに章の名前とファイル_番号の�
     row = next(r for r in W.model(plan)["sheets"][0]["rows"] if r["level"] == 5)
     assert row["L5"] == "DOC-R01 業務要件定義書（1〜3 章）" and row["doc"] == "DOC-R01" and row["parts"] == "1〜3 章"
     assert "章: 1 目的と範囲／2 ステークホルダーと会議体／3 業務要件と業務フロー" in row["L5_full"]
-    assert "ファイル: deliverables/20-requirements/" in row["L5_full"]
+    assert "ファイル: deliverables/20-要件定義/" in row["L5_full"]
     p = tmp_path / "wbs.xlsx"
     assert W.build(plan, p, "2026-12-20") == []
     nl = load_workbook(p)["WBS 番号の一覧"]
     head = [x.value for x in nl[4]]
     got = [dict(zip(head, r)) for r in nl.iter_rows(min_row=5, values_only=True) if r[head.index("段")] == 5]
-    assert got[0]["文書 ID"] == "DOC-R01" and got[0]["章"] == "1〜3 章" and got[0]["ファイル"].startswith("deliverables/20-requirements/")
+    assert got[0]["文書 ID"] == "DOC-R01" and got[0]["章"] == "1〜3 章" and got[0]["ファイル"].startswith("deliverables/20-要件定義/")
     # 客先が読む Excel のフェーズのシートでも、L5 は「名前（章の範囲）」の形（backlog 341）
     ws = load_workbook(p).worksheets[0]
     l5 = [ws.cell(row=r, column=W.C["L5"]).value for r in range(W.FIRST, ws.max_row + 1) if ws.cell(row=r, column=W.C["level"]).value == 5]
@@ -596,8 +597,8 @@ def test_検査_W7_目録に無い_W8_廃止の文書_W9_作成が終わった�
     got = codes()
     assert [c for c, _ in got] == ["W7", "W8"] and "章 9" in got[0][1] and "廃止" in got[1][1]
     assert [c for c, _ in codes(tmp_path)] == ["W7", "W8"]   # 生成前（deliverables が無い）は W9 を出さない
-    (tmp_path / "deliverables/10-pm").mkdir(parents=True)
-    (tmp_path / "deliverables/10-pm/DOC-P01_PJ 計画書.html").write_text("x", encoding="utf-8")
+    (tmp_path / "deliverables/10-PJ管理/DOC-P01_PJ計画書").mkdir(parents=True)
+    (tmp_path / "deliverables/10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ 計画書.html").write_text("x", encoding="utf-8")
     got = codes(tmp_path)
     w9 = [m for c, m in got if c == "W9"]
     assert len(w9) == 1 and "DOC-R01" in w9[0]   # 作成の終わっていない DOC-R02 は出さない

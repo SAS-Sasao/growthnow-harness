@@ -290,7 +290,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="番号">123</td>
 <td data-label="内容"><div class="cw xl">成果物のディレクトリ名を日本語にし、文書ごとのディレクトリに文書とレビュー指摘表を置く</div></td>
-<td data-label="状態"><div class="cw xl">未着手（113-2・111・121 とまとめる）</div></td>
+<td data-label="状態"><div class="cw xl">対応中（構成の切り替えは 0.8.0。受け口・Pages の案内・ガイドラインは次の版）</div></td>
 </tr>
 <tr>
 <td data-label="番号">124</td>
@@ -987,6 +987,36 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">案件の CI の残り: ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は未リリースの変更で対応）</div></td>
 </tr>
+<tr>
+<td data-label="番号">283</td>
+<td data-label="内容"><div class="cw xl">成果物定義書の記載項目を原本の欄に対応づけ、成果物の中身が定義を満たすかを spec_check で自動で確かめる（人は差分だけを見る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（成果物定義書を足したときの提案）</div></td>
+</tr>
+<tr>
+<td data-label="番号">284</td>
+<td data-label="内容"><div class="cw xl">文書を 1 つ足すと、期待の表（生成の木・対応表の一覧・<code class="nw">--check</code> の除き・検査の優先度）を手で直す。目録から導いて 1 か所にする</div></td>
+<td data-label="状態"><div class="cw xl">未着手（成果物定義書を足したときの改善の種）</div></td>
+</tr>
+<tr>
+<td data-label="番号">306</td>
+<td data-label="内容"><div class="cw xl">成果物定義書の改版の手続き: 改版履歴が空のまま出る。成果物一覧と同じく決定の記録から版と変更の理由を埋める（GAO-20-195G の WBS 辞書は変更のたびに手続きで改める）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（定義書のレビュー）</div></td>
+</tr>
+<tr>
+<td data-label="番号">307</td>
+<td data-label="内容"><div class="cw xl">spec_check の N3 の指摘の場所が <code class="nw">deliverables/DOC-X04_…</code> で、実際の置き場 <code class="nw">deliverables/00-common/</code> と違う</div></td>
+<td data-label="状態"><div class="cw xl">未着手（定義書のレビュー）</div></td>
+</tr>
+<tr>
+<td data-label="番号">308</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">render.py</code> に指定した文書だけを作る口（例 <code class="nw">--only DOC-X04</code>）。定義書の見直し 1 回が全部の作り直し（約 10 分）を待たずに済む</div></td>
+<td data-label="状態"><div class="cw xl">未着手（全体の速さの改善でまとめる）</div></td>
+</tr>
+<tr>
+<td data-label="番号">345</td>
+<td data-label="内容"><div class="cw xl">設計の凍結の検査（<code class="nw">spec_check --release spec</code>。部分の凍結も）が、凍結の後にしか作らない共通の置き場（<code class="nw">src/web/shared</code>）と部品の見本の画面を UI11 で求め、凍結が打てなかった（実装は凍結の版が無いと始まらない）。この 2 つは実装の検査（<code class="nw">--build</code>）だけで言う。社内向けと社外向けの読み込みは、置き場が無くてもどの段でも止める</div></td>
+<td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -1180,6 +1210,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>決まっていること: 番号の付いた日本語のディレクトリ名。1 文書 1 ディレクトリ。文書とレビュー指摘表を同じディレクトリに置く。</li>
 <li>まとめてやるもの: 113-2（ファイル名から様式の名前を外す）・111（レビュー指摘表の置き場所）・121（ガイドラインの文書の置き場所のルール）</li>
 <li>決まっていないこと: 補足資料（99）・社内向け・生成物の HTML の置き場所。名前を変えたときの、案件のリポジトリでの移し替えのしかた（同期で消える・衝突する恐れ）</li>
+<li>ガイドラインの版への申し送り: 文の中の <code class="nw">deliverables/…</code> のパスの工程のフォルダ・<code class="nw">_レビュー</code> などが実在するかの検査（<code class="nw">test_no_legacy_paths</code>。今は前の名前だけを見る）</li>
 </ul>
 <h3 id="s-124-アジャイル開発のパターン">124 アジャイル開発のパターン</h3>
 <p>オーナー（2026-12-21）:「今回ウォーターフォール開発の内容だが、アジャイル開発パターンもほしい。PJ管理チームで選ばせる感じにして、以降は開発方式にあった内容の成果物を生成する感じでいきたい（PJ計画やWBS、どの機能レベルイテレーション回すなどかなり考慮する事多いと思う）」「アジャイル開発の手法についてはあなたがWEBで情報集計しどう進めるべきかの案を出しておいてほしい」</p>

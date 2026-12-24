@@ -56,6 +56,15 @@ def case(tmp_path_factory) -> pathlib.Path:
         if not item.get("decision"):
             item.update(decision="採らない", reason="見本では共通にしない")
     candidates.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    # 成果物の作成の要否は人が決める物（凍結の前に決められる）。見本は初期値のまま全部を「決めた」にする（文書が増えても追える）
+    r = run(case, "tools/tailor.py", "init")
+    assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
+    tailoring = case / "docs/00-project/tailoring.yaml"
+    doc = yaml.safe_load(tailoring.read_text(encoding="utf-8"))
+    for row in doc["items"]:
+        row.pop("auto", None)
+        row["decided_on"] = "2026-12-01"
+    tailoring.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
     return case
 
 

@@ -39,7 +39,7 @@ model: opus
 - 表に無い操作は「人を待つ」とする
 - 守りの hooks に止められたら、別の形で通そうとしない
 - 決定の記録（DC）は、人が答えたことの書き写しだけを足す
-- 案件リードが判断してマージする・閉じるときは `tools/lead_merge.py` だけを使う。人が「マージして」と明示したときは、`gh pr checks` の結果を先に読んで、合格のときだけ `gh pr merge --merge`
+- 案件リードが判断してマージする・閉じるときは `tools/lead_merge.py` だけを使う。人が「マージして」と明示したときは、`uv run python tools/gh_rest.py pr-checks <番号>` の結果を先に読んで、すべて合格（SUCCESS・SKIPPED・NEUTRAL）のときだけ `uv run python tools/gh_rest.py pr-merge <番号> --sha <読んだ head の sha>`（GitHub の REST だけで動く。クラウドのセッションでは GraphQL が使えない）
 
 ## モード
 

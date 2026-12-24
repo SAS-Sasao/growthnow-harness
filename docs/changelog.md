@@ -6,7 +6,7 @@
 
 版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。
 
-- PR と Issue の操作を GitHub の REST だけで行う `tools/gh_rest.py` を足した（クラウドのセッションでは GraphQL を使う `gh pr`・`gh issue` が 403 になるため）。道具と手順の置き換えはまだ（後でやること 354）
+- PR と Issue の操作を GitHub の REST だけで行う `tools/gh_rest.py` を足し、道具（マージ・朝の要約・フェーズの締め・鍵の確かめ・同期・新規）、Skill と担当の定義の例、許可の表、手引きをそれに置き換えた（クラウドのセッションでは GraphQL を使う `gh pr`・`gh issue` が 403 になるため。後でやること 353）。案件リードの守りは `gh_rest.py` のマージ・閉じる・別のリポジトリを指す形も止める。人のセッションではマージと閉じるを毎回聞く（settings.json の ask）。GraphQL の呼び方が残れば `tests/harness/test_no_graphql.py` が落ちる
 
 ## 版の一覧
 

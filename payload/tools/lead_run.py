@@ -33,6 +33,7 @@ import time
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import gh_rest as GR  # noqa: E402
 import lead_authority as LA  # noqa: E402
 import lead_brief as LB  # noqa: E402
 import usage_report as UR  # noqa: E402
@@ -221,10 +222,9 @@ def linked_worktree(root: pathlib.Path) -> bool:
 
 
 def stop_label(root: pathlib.Path) -> bool:
-    got = LB.sh(["gh", "pr", "list", "--head", LB.RECORDS_BRANCH, "--state", "open", "--json", "labels"], root, 15)
-    try:
-        prs = json.loads(got[1]) if got and got[0] == 0 else []
-    except json.JSONDecodeError:
+    try:   # REST（クラウドのセッションでは GraphQL が使えない。backlog 353）
+        prs = GR.pr_list(root, lambda c, cwd, t=15: LB.sh(c, cwd, min(t, 15)), head=LB.RECORDS_BRANCH)
+    except GR.GhError:
         return False
     return any(l.get("name") == STOP_LABEL for p in prs for l in p.get("labels") or [])
 

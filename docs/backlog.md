@@ -170,7 +170,7 @@
 | 307 | spec_check の N3 の指摘の場所が `deliverables/DOC-X04_…` で、実際の置き場 `deliverables/00-common/` と違う | 未着手（定義書のレビュー） |
 | 308 | `render.py` に指定した文書だけを作る口（例 `--only DOC-X04`）。定義書の見直し 1 回が全部の作り直し（約 10 分）を待たずに済む | 未着手（全体の速さの改善でまとめる） |
 | 345 | 設計の凍結の検査（`spec_check --release spec`。部分の凍結も）が、凍結の後にしか作らない共通の置き場（`src/web/shared`）と部品の見本の画面を UI11 で求め、凍結が打てなかった（実装は凍結の版が無いと始まらない）。この 2 つは実装の検査（`--build`）だけで言う。社内向けと社外向けの読み込みは、置き場が無くてもどの段でも止める | 済（0.7.33） |
-| 354 | 汎用版の道具と手順をクラウドのセッションで動く形にする。クラウドの GitHub の代理は GraphQL を 403 で拒み、`gh pr`・`gh issue`・`gh repo view` が動かない（REST の `gh api` は通る）。PR と Issue の操作を REST だけで行う `tools/gh_rest.py` を足し、道具の呼び出し・Skill と担当の定義の例・許可の表・手引きを置き換え、GraphQL の呼び方が残れば落ちる試験を入れる。棚卸しは [docs/notes/2026-12-25/gh-rest-inventory.md](./notes/2026-12-25/gh-rest-inventory.md)（43 ファイル・109 行） | 作業中（道具まで。置き換えは 0.8.0 の後） |
+| 353 | 汎用版の道具と手順をクラウドのセッションで動く形にする。クラウドの GitHub の代理は GraphQL を 403 で拒み、`gh pr`・`gh issue`・`gh repo view` が動かない（REST の `gh api` は通る）。PR と Issue の操作を REST だけで行う `tools/gh_rest.py` を足し、道具の呼び出し・Skill と担当の定義の例・許可の表・手引きを置き換え、GraphQL の呼び方が残れば落ちる試験を入れる。棚卸しは [docs/notes/2026-12-25/gh-rest-inventory.md](./notes/2026-12-25/gh-rest-inventory.md)（43 ファイル・109 行。Actions の中・守りの形・記録を除いて置き換える）。案件リードの守りに `gh_rest.py` の pr-merge・pr-close と `GH_REPO=` を足し、見張りの試験は `tests/harness/test_no_graphql.py` | 作業中（置き換えまで済み。クラウドのセッションで回すのは未確認） |
 
 ### 121 PJ 運営ガイドラインを作る
 

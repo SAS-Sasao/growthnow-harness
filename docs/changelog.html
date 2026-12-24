@@ -256,7 +256,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>PR と Issue の操作を GitHub の REST だけで行う <code class="nw">tools/gh_rest.py</code> を足した（クラウドのセッションでは GraphQL を使う <code class="nw">gh pr</code>・<code class="nw">gh issue</code> が 403 になるため）。道具と手順の置き換えはまだ（後でやること 354）</li>
+<li>PR と Issue の操作を GitHub の REST だけで行う <code class="nw">tools/gh_rest.py</code> を足し、道具（マージ・朝の要約・フェーズの締め・鍵の確かめ・同期・新規）、Skill と担当の定義の例、許可の表、手引きをそれに置き換えた（クラウドのセッションでは GraphQL を使う <code class="nw">gh pr</code>・<code class="nw">gh issue</code> が 403 になるため。後でやること 353）。案件リードの守りは <code class="nw">gh_rest.py</code> のマージ・閉じる・別のリポジトリを指す形も止める。人のセッションではマージと閉じるを毎回聞く（settings.json の ask）。GraphQL の呼び方が残れば <code>tests/harness/test_no_graphql.py</code> が落ちる</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

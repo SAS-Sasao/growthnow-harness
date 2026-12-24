@@ -709,7 +709,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>チームを回した PC で、案件のリポジトリを開く（対話の記録はその PC の <code class="nw">~/.claude/projects/</code> にある）。</li>
 <li>費用を見せてよい相手を確かめる。Pages は誰でも開けることがある。出さないときは <code>gh variable set USAGE_PAGES --body off</code> を打つ。</li>
 <li><code class="cc nw">/usage-report</code> を打つ。</li>
-<li>出た PR の合計と「確かめていないこと」を読む。PR はドラフトなので、<code class="nw">gh pr ready {番号}</code> を打ってからマージする。</li>
+<li>出た PR の合計と「確かめていないこと」を読む。PR はドラフトなので、GitHub の PR の画面で「Ready for review」を押してからマージする（ドラフトを外す口は GitHub の REST に無く、クラウドのセッションからは外せない）。</li>
 <li>手元の <code>docs/00-project/usage/index.html</code> か、Pages の <code class="nw">usage/</code> を開く。</li>
 </ol>
 </div>
@@ -773,7 +773,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td><div class="cw">ヘッドレスで回したら <code class="nw">git add</code>・<code class="nw">git commit</code> で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった</div></td>
-<td><div class="cw xl">フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、<code class="nw">--allowedTools</code> に git と <code class="nw">gh pr create</code> を渡して回し直す（<a href="./guide-start.html">はじめに</a>の「手元」）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい</div></td>
+<td><div class="cw xl">フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、<code class="nw">--allowedTools</code> に git と <code class="nw">uv run python tools/*</code>（PR は <code class="nw">tools/gh_rest.py</code> で出す）を渡して回し直す（<a href="./guide-start.html">はじめに</a>の「手元」）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">[lead-guard]</code> で止められた</div></td>

@@ -1,4 +1,4 @@
-# GitHub の GraphQL を使う所の棚卸し（後でやること 354、2026-12-25）
+# GitHub の GraphQL を使う所の棚卸し（後でやること 353、2026-12-25）
 
 ## 1. なぜ
 
@@ -96,8 +96,19 @@
 - GraphQL を使う呼び方が残っていれば落ちる試験（3.6 の除く所を理由つきで持つ）
 - 0.8.0 のマージで場所が変わるファイルがあるので、置き換えは 0.8.0 の後の main を取り込んでから行う
 
+## 4.1 置き換えの結果（0.8.0 の後の main に当てた）
+
+- 道具: lead_merge・lead_brief・lead_run・lead_authority・phase_close・publish_keys・bin/sync_projects・bin/new_project（トピック）を `gh_rest` か `gh api` に置き換えた。`repos/{owner}/{repo}` は 0 件
+- 試験の偽物（test_lead_run・test_lead_brief・test_lead_authority・test_publish_keys）は `gh api` だけに答え、`gh pr`・`gh issue` を呼ぶと落ちる形にした
+- 守り: 権限の表の W07 に pr-close、W12 に pr-merge、W14 に `GH_REPO=` を足した（直す前に test_lead_hooks の 5 件が落ちることを確かめた）
+- 許可の表: settings.json の `gh pr`・`gh issue` の許可を外した（`uv run python tools/*` で通る）。マージと閉じるは ask。基盤の写し（payload-infra）は `payload/tools` を持たないので `tools/gh_rest.py` を写し、同じ中身かを試験で見る
+- `gh pr ready` は REST に口が無いので、手順は「人が GitHub の画面で Ready for review を押す」にした
+- 見張り: `tests/harness/test_no_graphql.py`（道具・Skill・担当の定義・設定・権限の表・手引き・根の決まりを見る。見ないファイルと行は理由つき）
+
 ## 5. 確かめていないこと
 
 - クラウドのセッションで `gh_rest.py` を回したこと。手元で読むだけの口（pr-view・pr-checks・pr-files・pr-list・pr-review-decision・default-branch）を汎用版の PR に当て、`gh pr checks` と同じ 7 件・同じ状態が返ることだけを確かめた
 - クラウドの origin の URL の形。代理の http の形（`http://…@127.0.0.1:…/git/{o}/{r}`）を想定して試験に入れた
 - `gh label`・`gh repo clone` が REST だけで動くか
+- settings.json の `ask` がヘッドレス（`claude -p`）でどう振る舞うか（案件リードの回では守りの hooks が先に止める）
+- bin/sync_projects.py の一覧を `user/repos`・`orgs/{owner}/repos` に変えた形を、本物の GitHub で回したこと（試験の偽物だけ）

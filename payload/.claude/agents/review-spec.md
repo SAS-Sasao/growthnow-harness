@@ -13,7 +13,7 @@ PR の差分を観点「仕様との一致（凍結したシナリオ・詳細�
 **最初に読むもの**: `CLAUDE.md`、YAML の形 `.claude/skills/design-docs/references/schemas.md`
 
 ## 読むもの
-- PR の差分（`gh pr diff`）・`specs/`・`docs/02-design/`
+- PR の差分（`uv run python tools/gh_rest.py pr-diff <番号>`）・`specs/`・`docs/02-design/`
 
 ## 書くもの
 - 無し（結果は返答で返す）

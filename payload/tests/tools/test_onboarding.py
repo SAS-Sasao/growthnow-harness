@@ -169,6 +169,15 @@ def test_14の章を順に出し_原本の値をそのまま載せる():
     assert re.search(r"受注 2", biz) and re.search(r"請求 1", biz)
 
 
+def test_読む順は_2_から_14_の章を_1_度ずつ_3_つの段に分けて引く():
+    _m, body = page()
+    first = chapter(body, CHAPTERS[0])
+    stages = re.findall(r"<h3>([^<]+)</h3><p>読む章: (.*?)</p>", first)
+    assert [s for s, _ in stages] == ["最初の 1 時間", "1 日目", "1 週目"]   # 設計 2 章 OB-4（Ju ほか V-B の週ごとの段）
+    nums = [int(n) for _, links in stages for n in re.findall(r'<a href="#ob-[a-z-]+">(\d+) ', links)]
+    assert sorted(nums) == list(range(2, len(CHAPTERS) + 1))
+
+
 def test_作るものの規模は数えた値だけを出し_無い原本は0件と書かない():
     _m, body = page()
     t = text(chapter(body, "作るものの規模"))
@@ -296,6 +305,9 @@ def test_render_は案件概要を社内向けの名前で作り_成果物一覧
     assert "DOC-X05" in (out / "_trace.html").read_text(encoding="utf-8")
     for p in out.rglob("DOC-P01_*.html"):
         assert "案件の連絡の部屋" not in p.read_text(encoding="utf-8")   # 受け入れの窓口は客先向けの PJ 計画書に出さない
+    import site_links
+    bad = [b for b in site_links.check(out) if "DOC-X05" in b]
+    assert bad == []   # 設計 5 章 OB-C4: 社内向けの頁もリンク切れの検査の対象（ファイル名の _ では外さない）
 
 
 def test_窓口が無いだけではフェーズゲートでも止めない():

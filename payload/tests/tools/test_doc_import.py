@@ -277,7 +277,7 @@ def test_init_は置き場所と説明を作り_置いた文書が無ければ�
 
 
 def test_Pages_に出さない文書の名前_先頭の下線_も読む(tmp_path):
-    fresh = tmp_path / "fresh/20-requirements"
+    fresh = tmp_path / "fresh/20-要件定義"
     fresh.mkdir(parents=True)
     (fresh / "_DOC-R04_データモデル.xlsx").write_bytes(b"x")
     (fresh / "DOC-R01_業務要件定義書.xlsx").write_bytes(b"x")

@@ -1,8 +1,8 @@
 """成果物のディレクトリの組み替え（backlog 123）の前の動きを留めるテスト: 生成の木・リンク・--check。
 
-構成を切り替える PR では、EXPECTED を新しい木に書き換える（差分で何が変わったかが分かるようにする）。
+EXPECTED は手で確かめた木（差分で何が変わったかが分かるようにする）。
 """
-import re
+import pathlib
 
 import customer_words
 import pytest
@@ -11,69 +11,69 @@ import render
 import site_links
 
 EXPECTED = """
-10-pm/DOC-P01_PJ計画書.html
-10-pm/DOC-P01_PJ計画書.pptx
-10-pm/DOC-P01_PJ計画書.xlsx
-10-pm/DOC-P11_問合せ一覧.html
-10-pm/DOC-P11_問合せ一覧.xlsx
-10-pm/DOC-P12-DS_課題管理簿.xlsx
-10-pm/DOC-P13-DS_リスク管理簿.xlsx
-10-pm/_DOC-P90_見積内訳_社内用.pptx
-10-pm/_review/README.md
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-D03_基本設計書_業務の一覧.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-D10_データ移行の対応表.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-D11_機能一覧.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-D13_画面一覧.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-D17_エンティティ一覧.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-D18_CRUDマトリックス.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-P01_PJ計画書.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-R02_システム要件定義書_全体.xlsx
-10-pm/_review/雛形/DOC-P15_レビュー指摘表_DOC-R12_ステークホルダー一覧.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D03_基本設計書_業務の一覧.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D10_データ移行の対応表.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D11_機能一覧.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D13_画面一覧.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D17_エンティティ一覧.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D18_CRUDマトリックス.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-P01_PJ計画書.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R01_業務要件定義書.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R02_システム要件定義書_全体.xlsx
-10-pm/_review/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R12_ステークホルダー一覧.xlsx
-20-requirements/DOC-R01_業務要件定義書.html
-20-requirements/DOC-R01_業務要件定義書.pptx
-20-requirements/DOC-R01_業務要件定義書.xlsx
-20-requirements/DOC-R02-SS01_システム要件定義書_受注.html
-20-requirements/DOC-R02-SS01_システム要件定義書_受注.pptx
-20-requirements/DOC-R02-SS01_システム要件定義書_受注.xlsx
-20-requirements/DOC-R02-SS02_システム要件定義書_請求.html
-20-requirements/DOC-R02-SS02_システム要件定義書_請求.pptx
-20-requirements/DOC-R02-SS02_システム要件定義書_請求.xlsx
-20-requirements/DOC-R02_システム要件定義書_全体.html
-20-requirements/DOC-R02_システム要件定義書_全体.pptx
-20-requirements/DOC-R11-IPA_非機能要求グレード活用シート.xlsx
-20-requirements/DOC-R12_ステークホルダー一覧.xlsx
-30-design/DOC-D02_モジュール設計書.html
-30-design/DOC-D03_基本設計書_業務の一覧.html
-30-design/DOC-D10_データ移行の対応表.html
-30-design/DOC-D11_機能一覧.html
-30-design/DOC-D11_機能一覧.xlsx
-30-design/DOC-D13_画面一覧.html
-30-design/DOC-D13_画面一覧.xlsx
-30-design/DOC-D17_エンティティ一覧.html
-30-design/DOC-D17_エンティティ一覧.xlsx
-30-design/DOC-D18_CRUDマトリックス.html
-30-design/DOC-D19_テーブル一覧.html
-30-design/DOC-D19_テーブル一覧.xlsx
-30-design/テーブル定義書/EN-001_受注.xlsx
-30-design/基本設計書/BP-01_受注.xlsx
-30-design/機能詳細設計書/FN-001_受注登録.xlsx
-30-design/画面詳細設計書/SC-01_受注登録.xlsx
-40-test/単体テスト仕様書/FN-001_受注登録.xlsx
-99-補足資料/DOC-P01-DS_PJ計画書.docx
-99-補足資料/DOC-P02-DS_WBS.xlsx
-99-補足資料/DOC-R00-DS_要件定義書.docx
-00-common/DOC-X04_成果物定義書.pptx
+00-共通/DOC-X04_成果物定義書/DOC-X04_成果物定義書.pptx
+10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.html
+10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.pptx
+10-PJ管理/DOC-P01_PJ計画書/DOC-P01_PJ計画書.xlsx
+10-PJ管理/DOC-P01_PJ計画書/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-P01_PJ計画書.xlsx
+10-PJ管理/DOC-P01_PJ計画書/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-P01_PJ計画書.xlsx
+10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.html
+10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.xlsx
+10-PJ管理/DOC-P12-DS_課題管理簿/DOC-P12-DS_課題管理簿.xlsx
+10-PJ管理/DOC-P13-DS_リスク管理簿/DOC-P13-DS_リスク管理簿.xlsx
+10-PJ管理/DOC-P15_レビュー指摘表/_集計/README.md
+10-PJ管理/DOC-P90_見積内訳_社内用/_DOC-P90_見積内訳_社内用.pptx
+20-要件定義/DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.html
+20-要件定義/DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.pptx
+20-要件定義/DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.xlsx
+20-要件定義/DOC-R01_業務要件定義書/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-R01_業務要件定義書.xlsx
+20-要件定義/DOC-R01_業務要件定義書/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R01_業務要件定義書.xlsx
+20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS01_システム要件定義書_受注.html
+20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS01_システム要件定義書_受注.pptx
+20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS01_システム要件定義書_受注.xlsx
+20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS02_システム要件定義書_請求.html
+20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS02_システム要件定義書_請求.pptx
+20-要件定義/DOC-R02_システム要件定義書/DOC-R02-SS02_システム要件定義書_請求.xlsx
+20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書_全体.html
+20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書_全体.pptx
+20-要件定義/DOC-R02_システム要件定義書/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-R02_システム要件定義書_全体.xlsx
+20-要件定義/DOC-R02_システム要件定義書/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R02_システム要件定義書_全体.xlsx
+20-要件定義/DOC-R11-IPA_非機能要求グレード活用シート/DOC-R11-IPA_非機能要求グレード活用シート.xlsx
+20-要件定義/DOC-R12_ステークホルダー一覧/DOC-R12_ステークホルダー一覧.xlsx
+20-要件定義/DOC-R12_ステークホルダー一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-R12_ステークホルダー一覧.xlsx
+20-要件定義/DOC-R12_ステークホルダー一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R12_ステークホルダー一覧.xlsx
+30-設計/DOC-D02_モジュール設計書/DOC-D02_モジュール設計書.html
+30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx
+30-設計/DOC-D03_基本設計書/DOC-D03_基本設計書_業務の一覧.html
+30-設計/DOC-D03_基本設計書/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D03_基本設計書_業務の一覧.xlsx
+30-設計/DOC-D03_基本設計書/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D03_基本設計書_業務の一覧.xlsx
+30-設計/DOC-D10_データ移行の対応表/DOC-D10_データ移行の対応表.html
+30-設計/DOC-D10_データ移行の対応表/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D10_データ移行の対応表.xlsx
+30-設計/DOC-D10_データ移行の対応表/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D10_データ移行の対応表.xlsx
+30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html
+30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.xlsx
+30-設計/DOC-D11_機能一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D11_機能一覧.xlsx
+30-設計/DOC-D11_機能一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D11_機能一覧.xlsx
+30-設計/DOC-D13_画面一覧/DOC-D13_画面一覧.html
+30-設計/DOC-D13_画面一覧/DOC-D13_画面一覧.xlsx
+30-設計/DOC-D13_画面一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D13_画面一覧.xlsx
+30-設計/DOC-D13_画面一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D13_画面一覧.xlsx
+30-設計/DOC-D17_エンティティ一覧/DOC-D17_エンティティ一覧.html
+30-設計/DOC-D17_エンティティ一覧/DOC-D17_エンティティ一覧.xlsx
+30-設計/DOC-D17_エンティティ一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D17_エンティティ一覧.xlsx
+30-設計/DOC-D17_エンティティ一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D17_エンティティ一覧.xlsx
+30-設計/DOC-D18_CRUDマトリックス/DOC-D18_CRUDマトリックス.html
+30-設計/DOC-D18_CRUDマトリックス/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D18_CRUDマトリックス.xlsx
+30-設計/DOC-D18_CRUDマトリックス/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D18_CRUDマトリックス.xlsx
+30-設計/DOC-D19_テーブル一覧/DOC-D19_テーブル一覧.html
+30-設計/DOC-D19_テーブル一覧/DOC-D19_テーブル一覧.xlsx
+30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx
+30-設計/DOC-D23_画面詳細設計書/SC-01_受注登録.xlsx
+30-設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx
+40-テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx
+99-補足資料/DOC-P01-DS_PJ計画書/DOC-P01-DS_PJ計画書.docx
+99-補足資料/DOC-P02-DS_WBS/DOC-P02-DS_WBS.xlsx
+99-補足資料/DOC-R00-DS_要件定義書/DOC-R00-DS_要件定義書.docx
 DOC-X01_成果物一覧.xlsx
 _trace.html
 assets/doc.css
@@ -130,9 +130,8 @@ def test_リンクの検査は_先の無いファイルとアンカーを見つ�
     assert site_links.main([str(tmp_path / "無い")]) == 1
 
 
-def test_移し替えの土台の前の構成は_生成の木と同じ():
-    """relayout_case.MOVES に固定した前の構成が、実際の生成と食い違わないこと（取り込んだ台帳・集計・_incoming は生成しない）。"""
-    made = {p for p in [*C.MOVES, *C.STAYS] if "取り込んだ台帳" not in p and "集計" not in p and not p.startswith("_incoming/")}
-    # 前の構成（0.7.3 まで）のファイル名は様式の名前を含む。0.7.4 で名前から外した（backlog 113-2）
-    # 0.7.7 で足した成果物定義書は前の構成に無い
-    assert {re.sub(r"_(デジタル庁|IPA)様式(?=\.)", "", p) for p in made} == set(EXPECTED) - {"00-common/DOC-X04_成果物定義書.pptx"}
+def test_移し替えた後の置き場所は_生成の木と同じ():
+    """relayout_case.MOVES に固定した移し先が、実際の生成と食い違わないこと（取り込んだ台帳・集計の Excel・_incoming は生成しない）。"""
+    made = {p for p in [*C.MOVES.values(), *C.STAYS] if pathlib.PurePosixPath(p).parent.name != "_レビュー"
+            and not (p.endswith(".xlsx") and "集計" in pathlib.PurePosixPath(p).name) and not p.startswith("_incoming/")}
+    assert made == set(EXPECTED)

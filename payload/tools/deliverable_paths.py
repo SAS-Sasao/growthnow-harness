@@ -1,31 +1,50 @@
-"""成果物の置き場所（deliverables/ の下）を 1 か所で決める（backlog 123）。
+#!/usr/bin/env python3
+"""deliverable_paths — 成果物の置き場所（deliverables/ の下）を 1 か所で決める（backlog 123）。
 
-ほかの道具は、工程のフォルダの名前・レビュー指摘表の置き場所・取り込みの置き場所を文字で書かず、ここの定数と関数から作る
+  deliverables/{工程}/{成果物 ID}_{短い名前}/{成果物 ID}_{名前}.{拡張子}    文書ごとに 1 つのフォルダ（成果物一覧だけは直下）
+  deliverables/{工程}/{文書のフォルダ}/_レビュー/                           客先のレビュー指摘表（取り込んだ台帳と 雛形/）
+
+ほかの道具は、工程のフォルダの名前・レビュー指摘表と取り込みの置き場所を文字で書かず、ここの定数と関数から作る
 （tests/tools/test_no_legacy_paths.py が確かめる）。パスは deliverables/ からの相対の文字列（区切りは /）で返す。
-引数の d は目録（docs/documents.yaml）の文書の項目。
+引数の d は目録（docs/documents.yaml）の文書の項目。工程のフォルダの名前は目録の legend.folders と同じ。
+
+前の構成（英語の工程のフォルダ・10-pm/_review）の案件は、render.py が最初に移す。手で回すときは:
+
+  uv run python tools/deliverable_paths.py migrate          # 移す（途中で止まっていれば続きから。何度回してもよい）
+  uv run python tools/deliverable_paths.py migrate --undo   # 移す前に戻す（作り直した後は戻せない。Git で戻す）
+  uv run python tools/deliverable_paths.py refs [--apply]   # 案件の文書が前のパスを指している所を出す（--apply で書き換える）
 """
 from __future__ import annotations
 
+import argparse
+import datetime as dt
+import hashlib
+import os
 import pathlib
 import re
+import shutil
+import subprocess
 import sys
 import unicodedata
+
+import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import tailor  # noqa: E402
 
+ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = "deliverables"
-# 工程の文字（成果物 ID の DOC- の次の字）→ フォルダ名
-STAGES = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test", "B": "50-build", "I": "60-infra"}
-SUPPLEMENT = "99-補足資料"   # 補足資料（目録の supplement: true）。工程のフォルダと同じ「番号-名前」の形
-OTHER = "90-other"           # 工程の文字が分からない文書
+# 工程の文字（成果物 ID の DOC- の次の字）→ フォルダ名。目録の legend.folders と同じ（テストで確かめる）
+STAGES = {"X": "00-共通", "P": "10-PJ管理", "R": "20-要件定義", "D": "30-設計", "T": "40-テスト", "B": "50-実装", "I": "60-インフラ"}
+SUPPLEMENT = "99-補足資料"   # 補足資料（目録の supplement: true）
+OTHER = "90-その他"          # 工程の文字が分からない文書
 
-# 客先のレビュー指摘表（DOC-P15）。全部の文書の分を 1 つのフォルダ（DOC-P15 のフォルダの下の REVIEW_FOLDER）に置く
-REVIEW_FOLDER = "_review"
-REVIEW_DIR = f"{STAGES['P']}/{REVIEW_FOLDER}"
+# 客先のレビュー指摘表（DOC-P15）。成果物ごとに、その文書のフォルダの REVIEW に置く
+REVIEW = "_レビュー"
 REVIEW_TEMPLATE = "雛形"
-REVIEW_LEDGERS = "取り込んだ台帳"
 REVIEW_PREFIX = "DOC-P15_レビュー指摘表_"
+SUMMARY = "_集計"
+REVIEW_SUMMARY_DIR = f"{STAGES['P']}/DOC-P15_レビュー指摘表/{SUMMARY}"   # 全シート集計と README
 REVIEW_INNER_PREFIX = f"_{REVIEW_PREFIX}社内_"   # 社内（受託側の中）のレビューの台帳。客先に渡さない
 REVIEW_INNER_SUMMARY = "_DOC-P15_内部レビューの集計_社内.xlsx"   # 社内の集計
 
@@ -33,32 +52,74 @@ REVIEW_INNER_SUMMARY = "_DOC-P15_内部レビューの集計_社内.xlsx"   # �
 INCOMING = "_incoming"
 DONE = "done"
 
+# ---------------------------------------------------------------- 前の構成（移し替えだけが使う）
+STAGES_V1 = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test", "B": "50-build", "I": "60-infra"}
+OTHER_V1 = "90-other"
+REVIEW_V1 = f"{STAGES_V1['P']}/_review"
+REVIEW_LEDGERS_V1 = "取り込んだ台帳"
+SUMMARY_FILES_V1 = ("DOC-P15_レビュー指摘の集計.xlsx", REVIEW_INNER_SUMMARY, "README.md")
+FORM_SUFFIX_V1 = re.compile(r"_(?:デジタル庁|IPA)様式(?=\.[A-Za-z]+$)")   # 0.7.3 まで、ファイル名に様式の名前があった
+LEGACY_NAMES = {"DOC-R00-DS": "要件定義書_デジタル庁様式", "DOC-P01-DS": "PJ計画書_デジタル庁様式", "DOC-P02-DS": "WBS_デジタル庁様式",
+                "DOC-P12-DS": "課題管理簿_デジタル庁様式", "DOC-P13-DS": "リスク管理簿_デジタル庁様式",
+                "DOC-R11-IPA": "非機能要求グレード活用シート_IPA様式"}
+
+MOVED = "_移動の記録.yaml"
+LIST_MAX = 30   # 一覧に出す件数の上限
+# 前のパスを書き換えない記録（そのときの名前として正しい）
+RECORDS = ("docs/00-project/runs/", "docs/00-project/gate-log.yaml", "docs/00-project/revisions.yaml",
+           "docs/00-project/harness-feedback.yaml")
+_UNSAFE = re.compile(r'[\\/:*?"<>|#%;&\s\x00-\x1f\x7f]+')
+
 
 def join(*parts: str) -> str:
     """空でない部分を / でつなぐ。"""
     return "/".join(p for p in parts if p)
 
 
+def safe_name(name) -> str:
+    """ファイルとフォルダの名前に使えない字（Windows・共有の場）を除き、NFC にする。末尾のピリオドも除く。"""
+    t = unicodedata.normalize("NFC", str(name or ""))
+    return _UNSAFE.sub("", t).replace("_vti_", "").lstrip("~$").rstrip(".")
+
+
 # ---------------------------------------------------------------- 文書
-def stage_dir(d: dict) -> str:
-    """工程のフォルダ。成果物一覧（builtin: deliverables）は直下なので空。"""
+def _stage(d: dict, stages: dict, other: str) -> str:
     if d.get("builtin") == "deliverables":
         return ""
     if d.get("supplement"):
         return SUPPLEMENT
     m = re.match(r"DOC-([A-Z])\d{2}", str(d.get("id", "")))
-    return STAGES.get(m.group(1), OTHER) if m else OTHER
+    return stages.get(m.group(1), other) if m else other
+
+
+def stage_dir(d: dict) -> str:
+    """工程のフォルダ。成果物一覧（builtin: deliverables）は直下なので空。"""
+    return _stage(d, STAGES, OTHER)
+
+
+def _bare_name(d: dict) -> str:
+    return str(d.get("file_name") or re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name") or "")))
+
+
+def short_name(d: dict) -> str:
+    """フォルダの名前の部分: 1 件 1 ファイルのフォルダ名（each.folder）→ file_name → 括弧を除いた name。"""
+    each = d.get("each") if isinstance(d.get("each"), dict) else {}
+    return safe_name(each.get("folder") or _bare_name(d)) or "文書"
+
+
+def dir_name(d: dict) -> str:
+    return f"{d['id']}_{short_name(d)}"
 
 
 def doc_dir(d: dict) -> str:
-    """文書のファイルを置くフォルダ（今は工程のフォルダの直下）。"""
-    return stage_dir(d)
+    """文書のファイルを置くフォルダ。サブシステム別の版（subsystems.expand が dir_name を持たせる）は元の文書のフォルダ。"""
+    stage = stage_dir(d)
+    return join(stage, str(d.get("dir_name") or dir_name(d))) if stage else ""
 
 
 def file_part(d: dict) -> str:
     """ファイル名の名前の部分。目録の file_name（無ければ name から括弧を除いたもの）から、ファイル名に使えない字を除く。"""
-    name = str(d.get("file_name") or re.sub(r"（.*?）|\(.*?\)", "", str(d.get("name") or "")))
-    return re.sub(r'[\\/:*?"<>|\s]+', "", name) or "文書"
+    return safe_name(_bare_name(d)) or "文書"
 
 
 def file_stem(d: dict) -> str:
@@ -73,15 +134,9 @@ def doc_file(d: dict, ext: str) -> str:
 
 
 # ---------------------------------------------------------------- 1 件 1 ファイル（目録の each）
-def item_folder(d: dict) -> str:
-    """1 件 1 ファイルの設計書を置くフォルダの名前。"""
-    each = d.get("each") if isinstance(d.get("each"), dict) else {}
-    return str(each.get("folder") or d.get("file_name") or d.get("name"))
-
-
 def item_file(d: dict, name: str, base: str | None = None) -> str:
-    """1 件のファイル。name は拡張子の前（{行の ID}_{名前}）。base は文書のフォルダを差し替えるとき（雛形の道具など）。"""
-    return join(doc_dir(d) if base is None else base, item_folder(d), f"{name}.xlsx")
+    """1 件のファイル（文書のフォルダの直下）。name は拡張子の前（{行の ID}_{名前}）。base は文書のフォルダを差し替えるとき（雛形の道具など）。"""
+    return join(doc_dir(d) if base is None else base, f"{name}.xlsx")
 
 
 # ---------------------------------------------------------------- レビュー指摘表
@@ -90,9 +145,33 @@ def review_name(d: dict) -> str:
     return f"{REVIEW_PREFIX}{d['id']}_{file_part(d)}.xlsx"
 
 
+def review_dir(d: dict) -> str:
+    return join(doc_dir(d), REVIEW)
+
+
+def review_file(d: dict) -> str:
+    """取り込んだ台帳。"""
+    return join(review_dir(d), review_name(d))
+
+
+def review_template(d: dict) -> str:
+    """空の雛形。"""
+    return join(review_dir(d), REVIEW_TEMPLATE, review_name(d))
+
+
 def review_inner_name(d: dict) -> str:
     """_DOC-P15_レビュー指摘表_社内_{成果物 ID}_{成果物のファイル名}.xlsx。"""
     return f"{REVIEW_INNER_PREFIX}{d['id']}_{file_part(d)}.xlsx"
+
+
+def review_ledgers(base: pathlib.Path, internal: bool = False) -> list[pathlib.Path]:
+    """base（deliverables/）の下の、取り込んだ台帳（各文書の REVIEW の直下。雛形と取り込みの受け口は含めない）。internal は社内のレビューの台帳。"""
+    base = pathlib.Path(base)
+    if not base.is_dir():
+        return []
+    prefix = REVIEW_INNER_PREFIX if internal else REVIEW_PREFIX
+    return sorted((p for p in base.rglob(f"{prefix}*.xlsx") if p.parent.name == REVIEW and not p.name.startswith("~$")
+                   and not any(x.startswith("_") for x in p.relative_to(base).parts[:-2])), key=lambda p: (p.name, p.as_posix()))
 
 
 # ---------------------------------------------------------------- 探す・受け口
@@ -125,3 +204,397 @@ def in_inbox(root: pathlib.Path, target: str, kinds: tuple[str, ...]) -> bool:
         return False
     path = path.parent.resolve() / path.name
     return any(path.is_relative_to(d.resolve()) and path != d.resolve() for k in kinds for d in inboxes(root, {}, k))
+
+
+# ---------------------------------------------------------------- 前の構成
+def legacy_stage(d: dict) -> str:
+    return _stage(d, STAGES_V1, OTHER_V1)
+
+
+def legacy_stem(d: dict) -> str:
+    name = LEGACY_NAMES.get(str(d.get("id")))
+    old = {**d, "file_name": name} if name else d
+    return f"{'' if tailor.published(d) else '_'}{d['id']}_{file_part(old)}"
+
+
+def formats_of(d: dict) -> list[str]:
+    """その文書が自分の名前で出すファイルの拡張子（P15 と、1 件 1 ファイルだけの文書は持たない）。"""
+    if d.get("builtin") == "review" or (d.get("each") and not d.get("parts")):
+        return []
+    form = d.get("form") if isinstance(d.get("form"), dict) else None
+    return [str(form.get("kind") or "docx")] if form else [str(x) for x in d.get("formats") or ["html"]]
+
+
+def legacy_paths(d: dict) -> dict[str, str]:
+    """前の構成での置き場所 {拡張子: パス}。"""
+    return {e: join(legacy_stage(d), f"{legacy_stem(d)}.{e}") for e in formats_of(d)}
+
+
+def legacy_item_dir(d: dict) -> str:
+    """前の構成で 1 件 1 ファイルを置いたフォルダ。"""
+    each = d.get("each") if isinstance(d.get("each"), dict) else {}
+    return join(legacy_stage(d), str(each.get("folder") or d.get("file_name") or d.get("name"))) if d.get("each") else ""
+
+
+# ---------------------------------------------------------------- 移し替え
+class MigrationError(Exception):
+    """移し替えを始められない・戻せない（1 件も動かしていない）。"""
+
+
+def _sha(p: pathlib.Path) -> str:
+    return hashlib.sha256(p.read_bytes()).hexdigest()
+
+
+def _records(out: pathlib.Path) -> list[dict]:
+    p = out / MOVED
+    if not p.is_file():
+        return []
+    return list((yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("items") or [])
+
+
+def _write_records(out: pathlib.Path, items: list[dict]) -> None:
+    head = {"title": "成果物の置き場所の移し替えの記録（tools/deliverable_paths.py が書く。手で直さない）"}
+    (out / MOVED).write_text(yaml.safe_dump({"meta": head, "items": items}, allow_unicode=True, sort_keys=False, width=1000),
+                             encoding="utf-8")
+
+
+def _catalog_docs(catalog: dict) -> dict[str, dict]:
+    return {str(d["id"]): d for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("id")}
+
+
+def _lookup(docs: dict[str, dict], token: str) -> dict | None:
+    """ファイル名の先頭の ID の文書（サブシステム別の版は元の文書）。"""
+    return docs.get(token) or docs.get(re.sub(r"-SS[0-9A-Za-z]+$", "", token))
+
+
+def _doc_of_file(docs: dict[str, dict], name: str) -> dict | None:
+    n = unicodedata.normalize("NFC", name).removeprefix("_")
+    return _lookup(docs, n.split("_", 1)[0]) if n.startswith("DOC-") and "_" in n else None
+
+
+def _new_name(name: str) -> str:
+    return FORM_SUFFIX_V1.sub("", unicodedata.normalize("NFC", name))
+
+
+def _legacy_dirs() -> list[str]:
+    return [*STAGES_V1.values(), OTHER_V1, SUPPLEMENT]
+
+
+def plan_moves(out: pathlib.Path, catalog: dict) -> tuple[list[tuple[str, str]], list[str]]:
+    """前の構成のファイルと移す先（deliverables/ からの相対）。([(前, 後)], [移せない理由])。"""
+    docs = _catalog_docs(catalog)
+    items = {legacy_item_dir(d): d for d in docs.values() if d.get("each")}
+    moves: list[tuple[str, str]] = []
+    bad: list[str] = []
+    for stage in _legacy_dirs():
+        base = out / stage
+        if not base.is_dir():
+            continue
+        for p in sorted(base.iterdir()):
+            if p.is_file():
+                d = _doc_of_file(docs, p.name)
+                if d is not None and doc_dir(d):
+                    moves.append((p.relative_to(out).as_posix(), join(doc_dir(d), _new_name(p.name))))
+            elif p.is_dir() and join(stage, p.name) in items:
+                d = items[join(stage, p.name)]
+                moves += [(x.relative_to(out).as_posix(), join(doc_dir(d), x.relative_to(p).as_posix()))
+                          for x in sorted(p.rglob("*")) if x.is_file() and not x.name.startswith("~$")]
+    review = out / REVIEW_V1
+    for sub, inner in ((REVIEW_TEMPLATE, REVIEW_TEMPLATE), (REVIEW_LEDGERS_V1, "")):
+        folder = review / sub
+        if not folder.is_dir():
+            continue
+        for p in sorted([*folder.glob(f"{REVIEW_PREFIX}*"), *folder.glob(f"{REVIEW_INNER_PREFIX}*")]):
+            if not p.is_file() or p.name.startswith("~$"):
+                continue
+            name = unicodedata.normalize("NFC", p.name)
+            token = name.removeprefix(REVIEW_INNER_PREFIX).removeprefix(REVIEW_PREFIX).split("_", 1)[0]
+            d = _lookup(docs, token)
+            if d is None:
+                bad.append(f"目録に無い成果物の台帳: {p.relative_to(out).as_posix()}（{token}）")
+                continue
+            moves.append((p.relative_to(out).as_posix(), join(review_dir(d), inner, _new_name(p.name))))
+    moves += [(f"{REVIEW_V1}/{n}", f"{REVIEW_SUMMARY_DIR}/{n}") for n in SUMMARY_FILES_V1 if (review / n).is_file()]
+    return moves, bad
+
+
+def _check_targets(out: pathlib.Path, moves: list[tuple[str, str]]) -> tuple[list[dict], list[str]]:
+    """移す前の検査。移す先に別の中身があれば止める理由に、同じ中身なら前のほうを消すだけ（same）にする。"""
+    rows, bad, taken = [], [], {}
+    for src, dst in moves:
+        sha = _sha(out / src)
+        row = {"from": src, "to": dst, "sha256": sha}
+        other = taken.get(dst) or (_sha(out / dst) if (out / dst).is_file() else None)
+        if (out / dst).is_dir() or (other is not None and other != sha):
+            bad.append(f"移す先に別の中身がある: {src} → {dst}")
+        elif other is not None:
+            row["same"] = True
+        taken[dst] = sha
+        rows.append(row)
+    return rows, bad
+
+
+def _remove_empty(dirs: list[pathlib.Path]) -> None:
+    for d in sorted(set(dirs), key=lambda x: len(x.parts), reverse=True):
+        if d.is_dir() and not any(d.iterdir()):
+            d.rmdir()
+
+
+def _run(out: pathlib.Path, rows: list[dict]) -> None:
+    """記録の行を移す（移し終えた行は飛ばすので、途中からでも回せる）。"""
+    for r in rows:
+        src, dst = out / r["from"], out / r["to"]
+        if not src.is_file():
+            continue
+        if dst.is_file():
+            if _sha(dst) != _sha(src):
+                raise MigrationError(f"移す先に別の中身がある: {r['from']} → {r['to']}")
+            src.unlink()
+        else:
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            os.replace(src, dst)
+    olds = []
+    for stage in _legacy_dirs():
+        base = out / stage
+        if base.is_dir():
+            olds += [x for x in base.rglob("*") if x.is_dir()]
+            if stage != SUPPLEMENT:
+                olds.append(base)
+    _remove_empty(olds)
+
+
+def harness_version(root: pathlib.Path) -> str:
+    p = root / ".harness/lock.yaml"
+    return str((yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("harness_version") or "") if p.is_file() else ""
+
+
+def load_catalog(root: pathlib.Path) -> dict:
+    import render_forms
+    return render_forms.load_catalog(root)[0]
+
+
+def migrate(root: pathlib.Path, catalog: dict | None = None, today: str | None = None) -> int:
+    """前の構成の deliverables/ を移す。移した件数を返す（移すものが無ければ 0）。始められなければ MigrationError（何も動かさない）。"""
+    root = pathlib.Path(root)
+    out = root / OUT
+    if not out.is_dir():
+        return 0
+    items = _records(out)
+    done = 0
+    if items and items[-1].get("status") == "途中":   # 前に止まった分を先に終える
+        _run(out, items[-1].get("moves") or [])
+        items[-1]["status"] = "済"
+        _write_records(out, items)
+        done = len(items[-1].get("moves") or [])
+    moves, bad = plan_moves(out, catalog or load_catalog(root))
+    rows, more = _check_targets(out, moves)
+    if bad or more:
+        raise MigrationError("成果物の置き場所を移せない（何も動かしていない）。どちらを残すかを決めてから、もう一度回す:\n"
+                             + "\n".join(f"  - {x}" for x in bad + more))
+    if not rows:
+        return done
+    items.append({"date": today or dt.date.today().isoformat(), "version": harness_version(root), "status": "途中",
+                  "count": len(rows), "moves": rows})
+    _write_records(out, items)
+    _run(out, rows)
+    items[-1]["status"] = "済"
+    _write_records(out, items)
+    return done + len(rows)
+
+
+def undo(root: pathlib.Path) -> int:
+    """最後の移し替えを戻す。戻した件数。移した後に中身が変わったもの（作り直し等）があれば MigrationError（何も動かさない）。"""
+    out = pathlib.Path(root) / OUT
+    items = _records(out)
+    last = next((x for x in reversed(items) if x.get("status") in ("済", "途中")), None)
+    if last is None:
+        return 0
+    todo, bad = [], []
+    for r in last.get("moves") or []:
+        src, dst = out / r["from"], out / r["to"]
+        if src.is_file():   # まだ移していない
+            continue
+        if not dst.is_file() or _sha(dst) != r["sha256"]:
+            bad.append(f"{r['to']}（移した後に変わった・無くなった）")
+            continue
+        todo.append(r)
+    if bad:
+        raise MigrationError("戻せない（何も動かしていない）。作り直した後は Git で戻す:\n" + "\n".join(f"  - {x}" for x in bad[:20]))
+    for r in reversed(todo):
+        src, dst = out / r["from"], out / r["to"]
+        src.parent.mkdir(parents=True, exist_ok=True)
+        if r.get("same"):
+            shutil.copy2(dst, src)
+        else:
+            os.replace(dst, src)
+    made = []
+    for r in todo:
+        d = (out / r["to"]).parent
+        while d != out:
+            made.append(d)
+            d = d.parent
+    _remove_empty(made)
+    last["status"] = "戻した"
+    _write_records(out, items)
+    return len(todo)
+
+
+def pending(root_out: pathlib.Path, catalog: dict) -> str:
+    """移し替えが残っているわけ（残っていなければ空）。render.py --check が使う。"""
+    out = pathlib.Path(root_out)
+    if not out.is_dir():
+        return ""
+    items = _records(out)
+    if items and items[-1].get("status") == "途中":
+        return "移し替えが途中（render.py を回すと続きを移す。戻すなら tools/deliverable_paths.py migrate --undo）"
+    moves, bad = plan_moves(out, catalog)
+    n = len(moves) + len(bad)
+    return f"前の構成のまま（{n} 件。render.py を回すと移る）" if n else ""
+
+
+def leftovers(base: pathlib.Path) -> list[str]:
+    """base（deliverables/）の前の構成の場所に残る、移す対象でないファイル（人が置いた図・前の構成の _ で始まるフォルダの中など）。"""
+    base = pathlib.Path(base)
+    found = [p for stage in (*STAGES_V1.values(), OTHER_V1) for p in (base / stage).rglob("*")]
+    # 補足資料のフォルダは名前が変わらないので、文書のフォルダの外だけを見る
+    found += [p for p in (base / SUPPLEMENT).rglob("*") if not p.relative_to(base / SUPPLEMENT).parts[0].startswith("DOC-")]
+    return sorted(p.relative_to(base).as_posix() for p in found if p.is_file() and not p.name.startswith(("~$", ".")))
+
+
+LEFTOVERS_HEAD = "前の構成のフォルダに、移さないファイルが残っている（目録の文書でないもの。要るものは新しいフォルダへ人が移し、空のフォルダは消す）"
+
+
+def _print_leftovers(root: pathlib.Path) -> None:
+    left = leftovers(root / OUT)
+    if left:
+        print(f"{LEFTOVERS_HEAD}: {len(left)} 件")
+        for x in left[:LIST_MAX]:
+            print(f"  - {OUT}/{x}")
+        if len(left) > LIST_MAX:
+            print(f"  - ほか {len(left) - LIST_MAX} 件")
+
+
+# ---------------------------------------------------------------- 前のパスを指している所
+def _project_files(root: pathlib.Path) -> list[pathlib.Path]:
+    r = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)
+    rels = [x for x in r.stdout.decode("utf-8", errors="replace").split("\0") if x] if r.returncode == 0 else \
+        [p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and ".git" not in p.relative_to(root).parts]
+    lock = root / ".harness/lock.yaml"
+    given = set((yaml.safe_load(lock.read_text(encoding="utf-8")) or {}).get("files") or {}) if lock.is_file() else set()
+    return [root / x for x in sorted(rels) if x not in given and not x.startswith(f"{OUT}/")
+            and pathlib.PurePosixPath(x).suffix in (".md", ".yaml", ".yml", ".html", ".txt", ".json")]
+
+
+def _moved_table(root: pathlib.Path) -> dict[str, str]:
+    """移し替えの記録からの {前のパス: 後のパス}。"""
+    table: dict[str, str] = {}
+    for item in _records(root / OUT):
+        if item.get("status") != "済":
+            continue
+        for r in item.get("moves") or []:
+            table[r["from"]] = r["to"]
+            old, new = r["from"].rsplit("/", 1)[0], r["to"].rsplit("/", 1)[0]
+            if old.count("/") == 1 and not old.startswith(REVIEW_V1):   # 1 件 1 ファイルのフォルダ（フォルダで指す書き方）
+                table[f"{old}/"] = f"{new}/"
+    return table
+
+
+def _table_rx(table: dict[str, str]) -> re.Pattern:
+    return re.compile("|".join(re.escape(k) for k in sorted(table, key=len, reverse=True)))
+
+
+def folder_refs(root: pathlib.Path) -> list[str]:
+    """前の工程のフォルダの名前だけを指している所（ファイルまでは決まらないので、一覧に出すだけで書き換えない）。
+    移し替えの記録が無ければ空。"""
+    root = pathlib.Path(root)
+    table = _moved_table(root)
+    if not table:
+        return []
+    rx = _table_rx(table)
+    old = re.compile(r"(?<![A-Za-z0-9_\-])(?:" + "|".join(map(re.escape, (*STAGES_V1.values(), OTHER_V1))) + r")/[^\s`'\")\]|]*")
+    found = []
+    for p in _project_files(root):
+        rel = p.relative_to(root).as_posix()
+        if rel.startswith(RECORDS):
+            continue
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        # ファイルまで分かるパス（refs が直す）を除いてから探す
+        found += [f"{rel}:{n}: {m.group(0)}" for n, line in enumerate(text.splitlines(), 1)
+                  for m in old.finditer(rx.sub(lambda x: table[x.group(0)], line))]
+    return found
+
+
+def refs(root: pathlib.Path, apply: bool = False) -> tuple[list[str], list[str]]:
+    """案件の Git 管理の文書（汎用版が配るファイルは除く）で、移した前のパスを指している所。(直す所, 記録なので残す所)。
+    apply なら直す所を新しいパスに書き換える。"""
+    root = pathlib.Path(root)
+    table = _moved_table(root)
+    if not table:
+        return [], []
+    rx = _table_rx(table)
+    hits, kept = [], []
+    for p in _project_files(root):
+        try:
+            text = p.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        rel = p.relative_to(root).as_posix()
+        found = [f"{rel}:{n}: {m.group(0)} → {table[m.group(0)]}" for n, line in enumerate(text.splitlines(), 1)
+                 for m in rx.finditer(line)]
+        if not found:
+            continue
+        if rel.startswith(RECORDS):
+            kept += found
+            continue
+        hits += found
+        if apply:
+            p.write_text(rx.sub(lambda m: table[m.group(0)], text), encoding="utf-8")
+    return hits, kept
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    m = sub.add_parser("migrate", help="前の構成を新しい置き場所に移す")
+    m.add_argument("--undo", action="store_true", help="最後の移し替えを戻す")
+    r = sub.add_parser("refs", help="前のパスを指している所を出す")
+    r.add_argument("--apply", action="store_true", help="書き換える（記録のファイルは書き換えない）")
+    for s in (m, r):
+        s.add_argument("--root", default=str(ROOT))
+    a = ap.parse_args(argv)
+    root = pathlib.Path(a.root).resolve()
+    if a.cmd == "refs":
+        _print_leftovers(root)   # 先に出す（同期の PR の本文は長いと後ろが切れる）
+        folders = folder_refs(root)
+        if folders:
+            print(f"前の工程のフォルダを指している所（書き換えない。人が直す）: {len(folders)} 件")
+            for x in folders[:LIST_MAX]:
+                print(f"  - {x}")
+            if len(folders) > LIST_MAX:
+                print(f"  - ほか {len(folders) - LIST_MAX} 件")
+        hits, kept = refs(root, a.apply)
+        print(f"前のパスを指している所: {len(hits)} 件" + ("（書き換えた）" if a.apply and hits else ""))
+        for x in hits:
+            print(f"  - {x}")
+        if kept:
+            print(f"記録なので書き換えない所: {len(kept)} 件")
+            for x in kept:
+                print(f"  - {x}")
+        return 0
+    try:
+        if a.undo:
+            print(f"deliverable_paths: {undo(root)} 件を前の置き場所に戻した")
+        else:
+            print(f"deliverable_paths: {migrate(root)} 件を移した")
+            _print_leftovers(root)
+    except MigrationError as e:
+        print(f"deliverable_paths: {e}")
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

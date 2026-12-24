@@ -133,6 +133,7 @@ def _files(old_dir: str, new_dir: str, stem: str, exts: str, new_stem: str = "")
         MOVES[f"{old_dir}/{stem}.{e}"] = f"{new_dir}/{new_stem or stem}.{e}"
 
 
+_files("00-common", "00-共通/DOC-X04_成果物定義書", "DOC-X04_成果物定義書", "pptx")
 _files("10-pm", f"{_P}/DOC-P01_PJ計画書", "DOC-P01_PJ計画書", "html pptx xlsx")
 _files("10-pm", f"{_P}/DOC-P11_問合せ一覧", "DOC-P11_問合せ一覧", "html xlsx")
 _files("10-pm", f"{_P}/DOC-P12-DS_課題管理簿", "DOC-P12-DS_課題管理簿_デジタル庁様式", "xlsx", "DOC-P12-DS_課題管理簿")
@@ -169,18 +170,24 @@ for _stem, _dir in TEMPLATES.items():
 RECEIVED = ["DOC-R01_業務要件定義書", "DOC-R12_ステークホルダー一覧"]   # 取り込んだ台帳を置く文書
 for _stem in RECEIVED:
     MOVES[f"10-pm/_review/取り込んだ台帳/{_RV}{_stem}.xlsx"] = f"{TEMPLATES[_stem]}/_レビュー/{_RV}{_stem}.xlsx"
+    MOVES[f"10-pm/_review/取り込んだ台帳/_{_RV}社内_{_stem}.xlsx"] = f"{TEMPLATES[_stem]}/_レビュー/_{_RV}社内_{_stem}.xlsx"
 _SUM = f"{_P}/DOC-P15_レビュー指摘表/_集計"
 MOVES["10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx"] = f"{_SUM}/DOC-P15_レビュー指摘の集計.xlsx"
+MOVES["10-pm/_review/_DOC-P15_内部レビューの集計_社内.xlsx"] = f"{_SUM}/_DOC-P15_内部レビューの集計_社内.xlsx"
 MOVES["10-pm/_review/README.md"] = f"{_SUM}/README.md"
 STAYS = ["DOC-X01_成果物一覧.xlsx", "_trace.html", "assets/doc.css", "assets/doc.js", "index.html",
          "_incoming/minutes/2027-01-01_定例.md", "_incoming/done/20270101-000000/plan.md"]
 
 
-def legacy_case(tmp: pathlib.Path) -> pathlib.Path:
+# 0.7.4 で作り直した案件は、前の構成のフォルダに、様式の名前を外した名前のファイルを持つ
+MOVES_074 = {re.sub(r"_(?:デジタル庁|IPA)様式(?=\.[a-z]+$)", "", k): v for k, v in MOVES.items()}
+
+
+def legacy_case(tmp: pathlib.Path, moves: dict[str, str] = MOVES) -> pathlib.Path:
     """原本と、前の構成の deliverables/（MOVES の前のパスと STAYS）を持つ案件。"""
     import review_sheet
     root = make(tmp)
-    for rel in [*MOVES, *STAYS]:
+    for rel in [*moves, *STAYS]:
         p = root / "deliverables" / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         if rel.startswith("10-pm/_review/") and rel.endswith(".xlsx") and "集計" not in rel:

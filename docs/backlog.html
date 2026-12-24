@@ -928,6 +928,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
 </tr>
 <tr>
+<td data-label="番号">332</td>
+<td data-label="内容"><div class="cw xl">レビュー指摘表の「集計」のシートが、人ごとの表の空き枠（20 行）で印刷が 2 頁に分かれる</div></td>
+<td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
+</tr>
+<tr>
+<td data-label="番号">333</td>
+<td data-label="内容"><div class="cw xl">側（発注元・開発側）の分からない人の工数があると、所属ごとの表の行の和と計が合わない</div></td>
+<td data-label="状態"><div class="cw xl">未着手（下の「228・229」の節）</div></td>
+</tr>
+<tr>
 <td data-label="番号">270</td>
 <td data-label="内容"><div class="cw xl">案件の CI の残り: ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
 <td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は未リリースの変更で対応）</div></td>
@@ -1982,6 +1992,18 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="見つけた所"><div class="cw">DOC-P15 の確かめ直し（2026-12-24）</div></td>
 <td data-label="起きること"><div class="cw xl"><code class="nw">visual_check.py</code> は Excel の各シートの 1 頁目だけを撮る。2 頁目より後の折れや切れは見ないまま「崩れ 0」と出る</div></td>
 <td data-label="直し方の案"><div class="cw">印刷の全部の頁を撮る。枚数が多いシートは、撮らなかった頁の数を結果に出す</div></td>
+</tr>
+<tr>
+<td data-label="番号">332</td>
+<td data-label="見つけた所"><div class="cw">DOC-P15 の確かめ直し（2026-12-24）</div></td>
+<td data-label="起きること"><div class="cw xl">「集計」のシートの人ごとの工数の表は空き枠を 20 行持つ。指摘対応者ごとの表にも空きの行が出て、印刷が 2 頁になる</div></td>
+<td data-label="直し方の案"><div class="cw">記録のある人の数に合わせて行を出す形（取込の時に作り直す）か、空き枠を減らす</div></td>
+</tr>
+<tr>
+<td data-label="番号">333</td>
+<td data-label="見つけた所"><div class="cw">DOC-P15 の確かめ直し（2026-12-24）</div></td>
+<td data-label="起きること"><div class="cw xl">側の分からない人の工数は確認の指摘（RV7）で通る。所属ごとの表は発注元と開発側の行だけなので、計との差が説明されない</div></td>
+<td data-label="直し方の案"><div class="cw">所属ごとの表に「（所属なし）」の行を足す</div></td>
 </tr>
 </tbody>
 </table>

@@ -117,6 +117,18 @@ def test_集計の回と工数は台帳のレビューの記録を数え_所属�
         assert not [i for i in r.issues if i["level"] == "fatal"]
 
 
+def test_右寄せの数のすぐ右に左寄せの文を置かない_台帳と集計の全シート(tmp_path):
+    """右寄せの数と左寄せの文が隣り合うと、間の余白が無く「1再レビュー」「0.05直した指摘の…」と読める。"""
+    f = _case(tmp_path)
+    data = SM.collect(f, DOCS)
+    books = [*sorted(f.glob("*.xlsx")), SM.build(data, tmp_path / "s.xlsx"), SM.build_internal(data, tmp_path / SM.INTERNAL_FILE)]
+    stuck = [f"{p.name}!{ws.title}!{a.coordinate}" for p in books for ws in load_workbook(p).worksheets for row in ws.iter_rows()
+             for a, b in zip(row, row[1:])
+             if a.value is not None and a.alignment.horizontal == "right"
+             and isinstance(b.value, str) and b.alignment.horizontal in (None, "general", "left")]
+    assert stuck == []
+
+
 def test_台帳が空でも作れる(tmp_path):
     f = tmp_path / "取り込んだ台帳"
     f.mkdir()

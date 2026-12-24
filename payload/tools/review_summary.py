@@ -198,24 +198,13 @@ def _heads(ws, r: int, heads: list[str], widths: list[float], start: int = 1) ->
 
 
 def _fmt(c, kind: str) -> None:
+    """数と日付は中央。右寄せにすると、右隣の左寄せの文と間が無くくっつく。"""
     from openpyxl.styles import Alignment
-    if kind == "date":
-        c.number_format = RS.DATE_FMT
+    formats = {"date": RS.DATE_FMT, "hours": "0.0#", "int": "0", "ratio": "0.00", "percent": "0%"}
+    if kind in formats:
+        c.number_format = formats[kind]
+    if kind in formats or kind == "center":
         c.alignment = Alignment(horizontal="center", vertical="top")
-    elif kind == "hours":
-        c.number_format = "0.0#"
-        c.alignment = Alignment(horizontal="right", vertical="top")
-    elif kind == "center":
-        c.alignment = Alignment(horizontal="center", vertical="top")
-    elif kind == "int":
-        c.number_format = "0"
-        c.alignment = Alignment(horizontal="right", vertical="top")
-    elif kind == "ratio":
-        c.number_format = "0.00"
-        c.alignment = Alignment(horizontal="right", vertical="top")
-    elif kind == "percent":
-        c.number_format = "0%"
-        c.alignment = Alignment(horizontal="right", vertical="top")
     else:
         c.alignment = Alignment(horizontal="left", vertical="top", wrap_text=True)
 

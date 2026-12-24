@@ -855,8 +855,8 @@ def summary_sheet(wb, d: dict, internal: bool = False) -> None:
         for x in range(h + 1, r + 1):
             for j, k in enumerate(kinds, 1):
                 c = ws.cell(row=x, column=j)
-                c.alignment = Alignment(horizontal={"int": "right", "hours": "right", "ratio": "right", "date": "center"}.get(k, "left"),
-                                        vertical="top", wrap_text=True)
+                # 数は中央。右寄せにすると、右隣の左寄せの文と間が無くくっつく
+                c.alignment = Alignment(horizontal="left" if k == "text" else "center", vertical="top", wrap_text=True)
                 c.number_format = {"date": DATE_FMT, "hours": "0.0#", "int": "0", "ratio": "0.00"}.get(k, "General")
         heads.append((h, len(cols)))
         return r + 2
@@ -914,7 +914,7 @@ def summary_sheet(wb, d: dict, internal: bool = False) -> None:
     for x in range(2, 5):
         c = ws.cell(row=r + x, column=2)
         c.number_format = DATE_FMT
-        c.alignment = Alignment(horizontal="right", vertical="top")
+        c.alignment = Alignment(horizontal="center", vertical="top")
     for hh, n in heads:
         for j in range(1, n + 1):
             ws.cell(row=hh, column=j).alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)

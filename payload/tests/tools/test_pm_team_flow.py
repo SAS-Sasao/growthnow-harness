@@ -231,3 +231,26 @@ def test_シナリオ6_アジャイルを選ぶと契約前の確認9項目が�
     t = next(p for p in pj_manage.section_parts("dev_approach", plan) if p[0] == "table")
     row = dict(zip(t[1], t[2][0]))
     assert row["項目"] == "開発方式" and row["選んだもの"] == "アジャイル" and "優先順位" in row["理由"]
+
+
+def test_シナリオ7_PJ運営ガイドラインの初版は社内向けHTMLでツールと文書の置き場所と議事録の章を持つ(tmp_path):
+    # 前提: 取り決めを合意で埋めた案件と、汎用版の目録
+    root = agreed_project(tmp_path)
+    cat = yaml.safe_load((ROOT / "docs" / "documents.yaml").read_text(encoding="utf-8"))
+    guide = next(d for d in cat["documents"] if d.get("name") == "PJ 運営ガイドライン")
+    # 結果: 目録の行は社内向けで、Pages に載せる印を持つ（載せるかは公開の範囲を見て決める）
+    assert guide["audience"] == "社内" and guide.get("pages") == "出す" and guide["formats"] == ["html"]
+    # 操作: 案件の原本から HTML の文書を作る
+    sys.path.insert(0, str(ROOT / "tools"))
+    import render
+    out = tmp_path / "out"
+    render.render(root, out, today="2027-01-10")
+    files = list(out.rglob("*.html"))
+    page = next(p for p in files if "PJ運営ガイドライン" in p.name)
+    html = page.read_text(encoding="utf-8")
+    # 結果: 社内向けの名前（_ で始まる）で、ツール・文書の置き場所・会議体と議事録の章があり、値は原本から引く
+    assert page.name.startswith("_")
+    for chap in ("使うツール", "文書の置き場所", "会議体と議事録"):
+        assert chap in html, chap
+    assert "課題管理の共有の場" in html and "文書の共有の場" in html and "発注元の PM" in html
+    assert "Git" in html   # 原本（Git）と共有の場のどちらが正かの線引き

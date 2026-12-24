@@ -582,7 +582,13 @@ def test_見積の金額の表はフェーズの原本の段の数と長い工�
     s = next(d["slide"] for d in deck.slides if d["title"].startswith("見積: 開発の金額"))
     tb = next(x for x in s.shapes if x.has_table)
     assert len(tb.table.rows) == len(names) + 4
-    assert _band_slack(s) >= SLACK
+    # 表の字の大きさで見積もった下端と、下の帯の間（_band_slack は既定の字で測るので、字を下げた表は表の字で測る）
+    pts = [x.font.size.pt for r in tb.table.rows for c in r.cells for q in c.text_frame.paragraphs for x in q.runs if x.font.size]
+    assert min(pts) >= rs.MIN_PT
+    cw = [c.width for c in tb.table.columns]
+    bot = tb.top + sum(max(rs.row_height([c.text for c in r.cells], cw, max(pts)), r.height) for r in tb.table.rows)
+    note = next((x.top for x in s.shapes if x.name == "詳細と注記"), rs.NOTE_TOP)
+    assert note - bot >= SLACK
     p = tmp_path / "s.pptx"
     deck.prs.save(p)
     assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []

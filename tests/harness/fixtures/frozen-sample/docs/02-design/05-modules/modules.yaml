@@ -1,0 +1,3 @@
+meta: {title: 見本, renders_to: [{doc: DOC-D01, part: "1"}]}
+items:
+  - {id: MD-01, name: order, layer: domain, depends_on: []}

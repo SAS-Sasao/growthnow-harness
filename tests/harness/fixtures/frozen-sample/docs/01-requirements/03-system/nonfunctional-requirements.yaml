@@ -1,0 +1,3 @@
+meta: {title: 見本, renders_to: [{doc: DOC-R02, part: "1"}]}
+items:
+  - {id: NF-01, category: セキュリティ, requirement: 操作の記録, target: 全操作, measure: 監査ログ, br: [BR-001]}

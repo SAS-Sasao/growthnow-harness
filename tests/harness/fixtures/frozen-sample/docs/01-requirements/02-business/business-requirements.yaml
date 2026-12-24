@@ -1,0 +1,18 @@
+meta: {title: 見本, renders_to: [{doc: DOC-R01, part: "1"}]}
+overview: {system: 受注システム}
+processes:
+  - id: BP-01
+    name: 受注
+    trigger: 注文が届く
+    outcomes: [{id: END1, name: 受注ができる}]
+    phases: [{id: PH1, name: 受注}]
+    flow:
+      - {step: 注文を受ける, by: SH-01, kind: 作業, phase: 受注, ref: BR-001}
+      - {step: 受注を登録する, by: SH-01, kind: 作業, phase: 受注, fn: [FN-001], ref: BR-001, next: END1}
+items:
+  - id: BR-001
+    title: 受注の登録
+    target_roles: [SH-01]
+    process: BP-01
+    requests: [RQ-001]
+    system_scope: [{step: 登録, by: システム}]

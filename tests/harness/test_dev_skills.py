@@ -292,3 +292,74 @@ def test_heavy_は並びの置き場が作業場所の中なら止める(repo):
                env={"HARNESS_LOCK_DIR": str(inner), "HEAVY_FAST": "1"})
         assert r.returncode == 4 and "作業場所の中" in r.stderr
     assert heavy(repo, "true", env={"HEAVY_FAST": "1"}).returncode == 0   # 外の置き場は通す
+
+
+# ---- 守りの hook（guard.py）: heavy.sh を通さない重い処理と、/tmp への書き込み・読み出しを止める ----
+GUARD = SCRIPTS / "guard.py"
+
+
+def guard(tool: str, tool_input: dict, tmp_path, env=None):
+    import json
+    payload = json.dumps({"tool_name": tool, "tool_input": tool_input, "cwd": str(tmp_path)})
+    e = {k: v for k, v in os.environ.items() if k != "HARNESS_SCRATCH_DIR"}
+    return subprocess.run(["python3", str(GUARD)], input=payload, capture_output=True, text=True,
+                          cwd=tmp_path, env={**e, **(env or {})})
+
+
+@pytest.mark.parametrize("command", [
+    "uv run python bin/build_docs.py --check",
+    "cd payload && uv run pytest -q tests/tools/test_x.py",
+    "HEAVY_FAST=1 timeout 60 uv run --with pytest-xdist pytest -q -n 2 tests/a.py",
+    "uv --project payload run python payload/tools/blank_templates.py --check",
+    "soffice --headless --convert-to pdf a.pptx",
+    "python3 -m pytest -q tests/a.py",
+])
+def test_guard_は_heavy_sh_を通さない重い処理を止める(command, tmp_path):
+    r = guard("Bash", {"command": command}, tmp_path)
+    assert r.returncode == 2 and "heavy.sh" in r.stderr, (command, r.returncode, r.stderr)
+
+
+@pytest.mark.parametrize("command", [
+    "bash .claude/skills/harness-dev/scripts/heavy.sh uv run pytest -q tests/a.py 2>&1 | tail -3",
+    "cd payload && HEAVY_FAST=1 bash ../.claude/skills/harness-dev/scripts/heavy.sh uv run python bin/build_docs.py --check",
+    "timeout 590 bash .claude/skills/harness-dev/scripts/heavy.sh uv run pytest -q tests/a.py",
+    "grep -n pytest pyproject.toml; cat bin/build_docs.py",
+    "git status && git log --oneline -3",
+    "mktemp -d -p out/scratch",
+    "TMPDIR=out/scratch mktemp -d",
+])
+def test_guard_は_heavy_sh_を通した処理と軽い処理を通す(command, tmp_path):
+    r = guard("Bash", {"command": command}, tmp_path)
+    assert r.returncode == 0, (command, r.stderr)
+
+
+@pytest.mark.parametrize("tool,tool_input", [
+    ("Bash", {"command": "mktemp -d"}),
+    ("Bash", {"command": "echo x > " + "/" + "tmp/a.txt"}),
+    ("Bash", {"command": "cp out/a.png " + "/" + "tmp/x/"}),
+    ("Read", {"file_path": "/" + "tmp/tmp.abc/pg1.png"}),
+    ("Write", {"file_path": "/" + "tmp/a.md", "content": "x"}),
+    ("Edit", {"file_path": "/" + "tmp/a.md", "old_string": "x", "new_string": "y"}),
+])
+def test_guard_は一時の置き場の外の_tmp_を止め_置き場を知らせる(tool, tool_input, tmp_path):
+    r = guard(tool, tool_input, tmp_path, env={"HARNESS_SCRATCH_DIR": str(tmp_path / "scratch")})
+    assert r.returncode == 2 and str(tmp_path / "scratch") in r.stderr, (tool, tool_input, r.stderr)
+
+
+def test_guard_は裏で回した処理の出力の読み出しを通す(tmp_path):
+    out = "/" + "tmp/claude-1000/-home-x/abc/tasks/b1.output"
+    assert guard("Read", {"file_path": out}, tmp_path).returncode == 0
+    assert guard("Bash", {"command": f"tail -5 {out}"}, tmp_path).returncode == 0
+
+
+def test_guard_は置き場の指定が無ければ作業場所の_out_scratch_を知らせる(tmp_path):
+    r = guard("Bash", {"command": "mktemp -d"}, tmp_path)
+    assert r.returncode == 2 and "out/scratch" in r.stderr
+
+
+def test_harness_dev_は守りの_hook_を持つ():
+    hooks = front(DEV / "SKILL.md").get("hooks", {}).get("PreToolUse", [])
+    matchers = {h.get("matcher", "") for h in hooks}
+    assert any("Bash" in m for m in matchers) and any("Read" in m and "Write" in m for m in matchers), matchers
+    commands = [x.get("command", "") for h in hooks for x in h.get("hooks", [])]
+    assert commands and all("scripts/guard.py" in c for c in commands), commands

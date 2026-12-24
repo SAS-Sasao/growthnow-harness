@@ -261,10 +261,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
 <p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
 <ul>
-<li>新しく参画する人の案件概要（1 つの HTML）と、原本が変わったときの影響を「起点 × 文書」の組で確かめる仕組みの設計を足した（<a href="./onboarding-design.html">設計の文書</a>。backlog 132）</li>
-<li>案件概要（DOC-X05。社内向け。<code class="nw">tools/onboarding.py</code>）を <code class="nw">render.py</code> が回すたびに作るようにした。14 章（目的と目標・範囲・業務とシステムとインフラの全体・規模・体制と会議体・日程・決まったこと・まだ決まっていないこと・言葉・前回からの変化・どこに何があるか）。<code>onboarding.py --check [--gate]</code> が原本の欄の欠けと要確認の残りを出す。原本の形に <code class="nw">plan.yaml</code> の <code class="nw">onboarding.contact</code>・<code class="nw">impact-reviews.yaml</code>・<code class="nw">onboarding-log.yaml</code> を足した（backlog 132）</li>
-<li><code class="nw">tools/impact.py</code> に段を選ぶ確かめ（<code class="nw">--stage 設計</code>）を足した。起点は前の段（決定・要件）の中身が変わった ID だけ（注記の欄だけ・言い換えだけの変更は除く）、たどるのは後の段へだけ、根拠の参照はたどらない。組（起点 × 下流のファイル）を <code class="nw">--record</code> で記録し、<code class="nw">confirm</code> で確認済にすると起点の中身がまた変わるまで出ない。試しの案件で 1,546 行が 251 組（文書 67）。原本の読みを libyaml と 1 回だけの読みにし、42.4 秒 → 2.4 秒（backlog 132）</li>
-<li><code class="nw">spec_check.py</code> に案件概要の検査を足した: OB1（2・3・8・9 章の元の欄の欠け。高）・OB2（質問の窓口と決定の根拠の欠け。低で止めない）・OB5（影響の要確認の組の残り。高）。方法の台帳に MT-PM-17（参画の受け入れ）・MT-PM-18（引継ぎ）・MT-RQ-07（影響の範囲と要確認の印）と出典 15 件を足した。設計・要件チームと統括の改訂の手順を、組の記録（<code class="nw">--stage 設計 --record</code>）・<code class="nw">confirm</code>・段の終わりの OB5 が 0 件の確かめに替えた（backlog 132）</li>
+<li>なし</li>
 </ul>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">

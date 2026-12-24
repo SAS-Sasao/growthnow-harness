@@ -27,13 +27,14 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 from spec_check import ID_RE, REF_KEYS, items_of  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PREFIXES = ("docs/00-project/decisions.yaml", "docs/01-requirements/", "docs/02-design/", "specs/design/", "specs/unit/")
 STAGES = [("docs/00-project/", "決定"), ("docs/01-requirements/", "要件"), ("docs/02-design/", "設計"),
           ("specs/design/", "設計"), ("specs/features/", "受け入れ"), ("specs/unit/", "単体テスト仕様")]
-TAG_RE = re.compile(r"@([A-Z]{2,3}-\d{2,3})\b")
+TAG_RE = re.compile(rf"@({id_shapes.TAG_ID})\b")
 
 
 def stage_of(path: str) -> str:

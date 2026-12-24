@@ -146,6 +146,34 @@ TAIL_RE = re.compile(r"\s*[（(][^（）()]*[）)]\s*$")
 WORD_RE = re.compile(r"^[一-龥々ァ-ヶーA-Za-zＡ-Ｚａ-ｚ0-9]{1,10}$")   # 1 語（漢字・カタカナ・英数だけ。「止まった受注」「営業事務による受注」のような句は見ない）
 
 
+_IF_NAME = re.compile(r"^(.+?)\s*(からの|への|との)\s*(.+)$")
+_IF_DIR = {"からの": "in", "への": "out", "との": "both"}
+_PARTY_TAIL = re.compile(r"(システム|EDI|サービス|サイト|基盤|サーバ|アプリ|ツール|銀行|会社|機関)$")
+
+
+def external_if(fn: dict, parties: tuple = ()) -> dict:
+    """外部IF の機能の行 → {party: 相手（分からなければ ""）, dir: in・out・both（書いていなければ None）, rest: 名前の残り}。
+
+    相手は counterpart、無ければ名前の「{相手}からの／への／との」か、末尾の括弧（「出荷指示連携（倉庫管理システム）」。
+    システム・銀行などの形か parties にある名前のときだけ）。向きは direction か、名前の「からの／への／との」。推して埋めない。
+    """
+    name = re.sub(r"\s+", " ", str(fn.get("name") or "")).strip()
+    party = str(fn.get("counterpart") or "").strip()
+    way = str(fn.get("direction") or "").strip().lower()
+    way = way if way in ("in", "out", "both") else None
+    rest = name
+    m = _IF_NAME.match(name)
+    if m:
+        party, way, rest = party or m.group(1).strip(), way or _IF_DIR[m.group(2)], m.group(3)
+    core, tail = split_tail(rest)
+    inner = tail[1:-1].strip()
+    if inner and core:
+        if not party and (_PARTY_TAIL.search(inner) or inner in parties):
+            party = inner
+        rest = core.strip()
+    return {"party": party, "dir": way, "rest": rest}
+
+
 def sumi(value) -> str:
     """状態の値の前の書き方（「回答済み」）を今の書き方（「回答済」）にそろえて比べる。案件の既存のデータを読めるようにする。"""
     v = "" if value is None else str(value).strip()
@@ -284,6 +312,10 @@ def named(repo) -> list[tuple[str, str, str, str]]:
                 if key == "processes":
                     for ph in _rows(r, "phases"):
                         out.append((repo.rp(fname), "業務の区分", f"{r.get('id')} の {ph.get('id') or ''}".strip(), ph.get("name")))
+    bdoc = repo.r("business-requirements.yaml")
+    ov = bdoc.get("overview") if isinstance(bdoc, dict) else None   # 業務全体図の札（渡すもの）
+    for ln in _rows(ov, "links"):
+        out.append((repo.rp("business-requirements.yaml"), "渡すもの", "", ln.get("what")))
     for t in _rows(repo.r("glossary.yaml"), "items"):   # 名前に使う用語そのもの
         out.append((repo.rp("glossary.yaml"), "用語", str(t.get("id") or ""), t.get("term")))
     for fname, kind in DESIGN_TARGETS.items():

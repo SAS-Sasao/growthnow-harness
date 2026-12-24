@@ -45,6 +45,7 @@ import sys
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import impact  # noqa: E402
 import import_base as IB  # noqa: E402
@@ -67,8 +68,8 @@ FILES = {
 }
 CAND_FILE = "docs/01-requirements/shared/candidates/intake.yaml"
 CAND_PREFIX = "C-TK"
-INQ_ID = re.compile(r"\bINQ-\d{3}\b")
-ANY_ID = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{2,4}(?![A-Za-z0-9_])")   # 画面の SC-NN（2 桁）も含める。原本に在る ID だけを使う
+INQ_ID = re.compile(rf"\b{id_shapes.of('INQ')}\b")
+ANY_ID = id_shapes.ROW_RE   # 画面の SC-NN（2 桁）も含める。原本に在る ID だけを使う
 DATE_RE = re.compile(r"(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})")
 ASK_RE = re.compile(r"[^。！？!?\n]*[？?]")
 # 議事録の見出しの種類（見出しの言葉 → 発言の種類）
@@ -372,7 +373,7 @@ def answer_text(text: str) -> str:
 # ---------------------------------------------------------------- 案を作る
 class Seq:
     def __init__(self, text: str, prefix: str, width: int):
-        nums = [int(n) for n in re.findall(rf"\b{re.escape(prefix)}-(\d+)\b", text)]
+        nums = [int(n) for n in re.findall(rf"\b{id_shapes.of(prefix, capture=True)}\b", text)]
         self.n, self.prefix, self.width = max(nums, default=0), prefix, width
 
     def next(self) -> str:
@@ -381,7 +382,7 @@ class Seq:
 
 
 def width_of(text: str, prefix: str, default: int) -> int:
-    m = re.search(rf"\b{re.escape(prefix)}-(\d+)\b", text)
+    m = re.search(rf"\b{id_shapes.of(prefix, capture=True)}\b", text)
     return len(m.group(1)) if m else default
 
 
@@ -787,7 +788,7 @@ def emit(key, v, ind: str) -> list[str]:
             out += emit(k, x, ind + "  ")
         return out
     if isinstance(v, list) and all(not isinstance(x, (dict, list)) for x in v):
-        return [f"{ind}{key}: [" + ", ".join(_q(x) if isinstance(x, str) and (not ANY_ID.fullmatch(x) and not re.fullmatch(r"C-[A-Z]{2,3}-\d{2,3}", x)) else str(x) for x in v) + "]"]
+        return [f"{ind}{key}: [" + ", ".join(_q(x) if isinstance(x, str) and (not ANY_ID.fullmatch(x) and not re.fullmatch(id_shapes.CANDIDATE, x)) else str(x) for x in v) + "]"]
     if isinstance(v, list):
         out = [f"{ind}{key}:"]
         for x in v:

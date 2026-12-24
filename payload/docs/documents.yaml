@@ -8,8 +8,9 @@
 #   （出力は deliverables/{工程のフォルダ}/。工程のフォルダは成果物 ID の工程の文字で決まる。Git で管理し、Pages で公開する）
 # - figures: HTML の章に載せる図（図で全体を掴ませる層。詳細は同じ章の表で押さえる）。tools/diagrams.py の render_figure に渡す
 #   - {kind: 図の種類, of: 対象の ID（省略可）, purpose: この図で分かること, detail: 省いたものの行き先, table: flow}
-#   - kind: swimlane・process_map・states・architecture・org・stakeholders・influence・scope・interfaces・phases・gantt・estimate・risks・rfp
+#   - kind: business_overview・swimlane・process_map・states・architecture・org・stakeholders・influence・scope・interfaces・phases・gantt・estimate・risks・rfp
 #   - swimlane で of を省くと業務ごとに全部描く。table: flow で図の直後に手順の表（図の箱の番号 = 表の No）を出す
+#   - business_overview は業務全体図（誰が・どこで・何を・どのシステムで）。table: overview で業務ごとの担当・拠点・システム・相手の表を出す
 #   - data_areas・data_area はデータモデル（概念）の図（tools/data_model.py）。data_area で of を省くと主題領域ごとに全部描く
 #   - 図が要らない章は figures: [] と no_figure: 理由。HTML の文書の章にどちらも無いと spec_check が警告する（F1）
 # - form: 様式のファイル（Word・Excel）に流し込む文書。公的な様式は templates/public/（出典と使用条件は templates/public/NOTICE.md）
@@ -129,7 +130,7 @@ layout:
   docs/02-design:
     00-architecture: [architecture.yaml, tech-stack.yaml]
     01-functions: [functions.yaml, batches.yaml, function-specs.yaml]
-    02-screens: [screens.yaml, reports.yaml]
+    02-screens: [screens.yaml, reports.yaml, ui-parts.yaml]
     03-interfaces: [interfaces.yaml]
     04-data: [crud.yaml]
     05-modules: [modules.yaml]
@@ -194,9 +195,10 @@ documents:
           - {kind: influence, purpose: "影響力と関心の高さで、関わり方を分ける"}
       - part: "3"
         name: 業務要件と業務フロー
-        lead: "業務の全体の流れと、業務ごとの手順・担当・分岐を図で示し、何に困っていてどう変えるか（業務要件）を表で示す。図の箱の番号は直後の手順の表の番号と同じ。"
+        lead: "初めに業務全体図で、誰がどこで何をどのシステムで行い、誰と何をやり取りするかをつかむ。続けて業務の全体の流れと、業務ごとの手順・担当・分岐を図で示し、何に困っていてどう変えるか（業務要件）を表で示す。フロー図の箱の番号は直後の手順の表の番号と同じ。"
         expects: [docs/01-requirements/02-business/business-requirements.yaml]
         figures:
+          - {kind: business_overview, purpose: "誰がどこで何をしていて、どの業務を作るシステムが受け持ち、外の誰と何をやり取りするか（線を引いた業務と相手が範囲の境目）", detail: "直後の表", table: overview}
           - {kind: process_map, purpose: "見積から請求まで、どの業務がどの順に並び、誰が関わるか（業務を押すとその業務フローへ）", detail: "下の業務ごとのフロー図と手順の表"}
           - {kind: swimlane, purpose: "この業務で誰が何をし、どこからシステムが受け持つか", detail: "直後の手順の表", table: flow}
           - {kind: states, purpose: "業務の中で、ものの状態がどう移るか", detail: "下の業務要件の表"}
@@ -692,8 +694,8 @@ documents:
   - id: DOC-D13
     map_group: 設計の一覧   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: 画面一覧
-    summary: "画面の一覧と画面遷移図。画面ごとの使う人・載る機能・次の画面と、画面詳細設計書へのリンク"
-    purpose: "作る画面をすべて並べ、画面どうしのつながり（遷移）を図で示し、画面ごとの設計書（画面詳細設計書）の入口にするための一覧である。"
+    summary: "画面の一覧と画面遷移図、画面の型と共通部品、共通メッセージ一覧。画面ごとの画面詳細設計書へのリンク"
+    purpose: "作る画面をすべて並べ、画面どうしのつながり（遷移）を図で示し、どの画面にも共通の作り（型・部品・知らせの文言）を決め、画面ごとの設計書（画面詳細設計書）の入口にするための一覧である。"
     readers:
       - {who: 発注元の業務の担当, why: 業務で使う画面がそろっているか、画面の行き来が業務の順と合っているかを確かめる}
       - {who: 開発の担当, why: 作る画面と、各画面の設計書の場所を知る}
@@ -714,6 +716,8 @@ documents:
         figures:
           - {kind: design_screen_flow, purpose: "画面がどの順につながるか（ログイン → メニュー → 各画面）", detail: "下の遷移の表"}
       - {part: "2", name: 画面一覧, lead: "画面を、使う人・載る機能・次の画面の組で示す。項目・ボタンの動き・メッセージは右の列の画面詳細設計書にある。", expects: [docs/02-design/02-screens/screens.yaml], view: screens, figures: [], no_figure: "画面の一覧。つながりは 1 章の図"}
+      - {part: "3", name: 画面の型と共通部品, lead: "画面をいくつかの型と共通の部品で組むための決めを示す。型と部品の決め事・既定の値・項目の表し方・見た目の方針を確かめ、合意する。", expects: [docs/02-design/02-screens/ui-parts.yaml], view: ui_design, figures: [], no_figure: "型・部品・書式の表"}
+      - {part: "4", name: 共通メッセージ一覧, lead: "どの画面でも同じ場面に出す知らせの文言を示す。文言と出る場面を確かめ、合意する。", expects: [docs/02-design/02-screens/ui-parts.yaml], view: ui_messages, figures: [], no_figure: "メッセージの表"}
 
   - id: DOC-D14
     name: 帳票一覧

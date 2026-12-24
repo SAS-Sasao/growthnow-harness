@@ -53,6 +53,10 @@ def test_案件では_tmp_の下に作り_Git_に入れない(tmp_path):
     pages = B.pages(root, {"documents": []})
     assert sorted(p.relative_to(root).as_posix() for p in pages) == ["tmp/blank/.gitignore", "tmp/blank/README.md"]
     assert pages[root / "tmp/blank/.gitignore"] == "*\n"
+
+
+@GENERIC
+def test_ひな形の_gitignore_は_tmp_を入れない():
     assert "/tmp/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
 
 

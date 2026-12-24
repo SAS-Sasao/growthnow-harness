@@ -46,6 +46,7 @@ import argparse
 import pathlib
 import re
 import sys
+import id_shapes
 
 import naming
 
@@ -54,14 +55,14 @@ TECHNIQUE_ASPECT = {"境界値": "境界値", "権限": "権限"}   # 単体テ�
 LEVELS = (("T02", "総合テスト"), ("T03", "結合テスト"), ("T04", "単体テスト"))
 VAGUE = re.compile(r"正しく|正常に|適切に?|問題なく|問題(が|は)?無い|問題ない|想定(どおり|通り)|仕様(どおり|通り)|期待(どおり|通り)|"
                    r"うまく|ちゃんと|きちんと|動作する|動くこと|エラーにならない|^\s*(OK|成功|可)\s*$")
-CONCRETE = re.compile(r"\d|「|『|架空|[A-Z]{2,}-\d")   # 数・名前（かぎ括弧）・架空のデータ・ID
+CONCRETE = re.compile(rf"\d|「|『|架空|{id_shapes.ACRONYM_NUMBER}")   # 数・名前（かぎ括弧）・架空のデータ・ID
 DB_WORDS = re.compile(r"状態|件数|\d+\s*件|行|記録|登録され|残る|残り|表に|履歴|消え|増え|減")
 OUT_WORDS = re.compile(r"ファイル|送|受け取|連携|取り込|届|出力|通知|メール")
 COMPARE = re.compile(r"<=|>=|<|>|以上|以下|未満|超え|を超|より(多|少|大|小)")
 CODE = {"cover": "TC1", "aspect": "TC2", "write": "TC3", "pending": "TC4", "conflict": "TC5", "unknown_error": "TC6"}
-PENDING_TEXT = re.compile(r"回答待ち|INQ-\d{3}\s*の(回答|推す案)|回答で(見直|変わ)")   # 期待値が問合せの回答待ちと書いた文
-INQ_ID = re.compile(r"\bINQ-\d{3}\b")
-PENDING_ID = re.compile(r"^(INQ-\d{3}|C-[A-Z]{2,}-\d+)$")   # 問合せか、採番前の問合せの候補（shared/candidates/）
+PENDING_TEXT = re.compile(rf"回答待ち|{id_shapes.of('INQ')}\s*の(回答|推す案)|回答で(見直|変わ)")   # 期待値が問合せの回答待ちと書いた文
+INQ_ID = re.compile(rf"\b{id_shapes.of('INQ')}\b")
+PENDING_ID = re.compile(rf"^({id_shapes.of('INQ')}|{id_shapes.CANDIDATE_LOOSE})$")   # 問合せか、採番前の問合せの候補（shared/candidates/）
 ANSWERED = {"回答済", "反映済"}   # 回答が出た問合せ（仮置きは回答待ちのまま扱う）
 ERR_CODE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")   # エラーのコード（英大文字とアンダースコア）
 SAME_WHEN = 0.5   # 語の重なり（2 文字の組の含まれる割合）がこれ以上なら、同じ条件と見る

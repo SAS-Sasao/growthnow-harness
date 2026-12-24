@@ -3728,7 +3728,7 @@ def _master_phases(data: dict) -> tuple[list[dict], bool]:
     return out, True
 
 
-def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, today=None) -> str:
+def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, today=None, dated=None) -> str:
     """大日程。列は 1 か月ごと（幅はそろえる）、行はフェーズで、期間を矢羽根で描く。
     日付が TBD の端は破線の矢羽根と「未決」の札。位置は並びの順で置いたもので期間を表さない。"""
     import datetime as _dt
@@ -3882,8 +3882,9 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
     tk = td.year * 12 + td.month - 1
     if has_axis and a0 <= tk <= a1:
         tx = X(tk) + colw / 2
-        f.add(f'<line x1="{tx:.1f}" y1="{top - 40:.1f}" x2="{tx:.1f}" y2="{y:.1f}" stroke="{NG}" stroke-width="1.6"/>')
-        f.add(tag(tx + text_w("今月", 9.5) / 2 + 5, top - 58, "今月", color=NG))
+        mark = dated or (lambda s: s)   # 作った日で変わる今月の線を囲む印（案件概要は作り直しの検査で比べない。tools/onboarding.py）
+        f.add(mark(f'<line x1="{tx:.1f}" y1="{top - 40:.1f}" x2="{tx:.1f}" y2="{y:.1f}" stroke="{NG}" stroke-width="1.6"/>'
+                   + tag(tx + text_w("今月", 9.5) / 2 + 5, top - 58, "今月", color=NG)))
     H = y + 8
     H += f.legend(0, H, [("box", "フェーズの期間（矢羽根）"), ("tbd", "日付が未決（破線・橙）"), ("dec", "フェーズゲート・里程標（◆）")], width=W)
     notes = []

@@ -595,7 +595,9 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
     chapter(7, "".join(b))
     # 9 日程
     day = dt.date.fromisoformat(m["today"]) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", m["today"]) else None
-    b = [_dated(_fig(figure, "master_schedule", "フェーズごとの大日程と今日の位置", **({"today": day} if day else {}))) if m["phases"] else ""]
+    # 比べないのは今月の線だけ（図の全体を囲むと、フェーズの日付の作り直し忘れが止まらない。見直し 4904f372 の B）
+    b = [_fig(figure, "master_schedule", "フェーズごとの大日程と今日の位置", dated=_dated, **({"today": day} if day else {}))
+         if m["phases"] else ""]
     b.append(_dated(_p(f'今日（{m["today"]}）の次のマイルストーン: {m["next_milestone"]["name"]}（{m["next_milestone"]["date"]}）')
                     if m["next_milestone"] else _p(f'今日（{m["today"]}）より後のマイルストーンが無い', "empty")))
     b.append(_table("マイルストーン", [("マイルストーン", "mid"), ("日付", "short"), ("承認のタグ", "short")],

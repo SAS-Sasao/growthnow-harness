@@ -427,8 +427,14 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
                 by_id[g["id"]] = row
     if record:
         _write_ledger(root, items)
+    # 決定の行の変更は下流の組に出ない（下流は決定を根拠の欄でしか指さず、根拠はたどらない）。affects の先を案内する
+    decided = {}
+    for o in content:
+        for rel, row in recs.get(o["id"], {}).items():
+            if stage_of(rel) == DECISION and isinstance(row, dict):
+                decided[o["id"]] = sorted(set(ID_RE.findall(json.dumps(row.get("affects") or [], ensure_ascii=False))))
     return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "stage": stage, "origins": orig,
-            "pairs": pairs, "confirmed": confirmed, "deferred": deferred}
+            "pairs": pairs, "confirmed": confirmed, "deferred": deferred, "decision_affects": decided}
 
 
 def run_base(root: pathlib.Path, ref_from: str | None) -> tuple[str, str]:
@@ -466,7 +472,13 @@ def stage_markdown(res: dict) -> str:
     lines = [f"## 影響の確かめ（{res['stage']}。{frm} → {res['to']}）", "",
              f"要確認の組: {len(res['pairs'])} 件（確認済 {len(res['confirmed'])} 件）・下流の文書: {len({p['file'] for p in res['pairs']})} 件",
              f"後の段で確かめる組: {len(res.get('deferred') or [])} 件（確かめる段の行を経てだけ届く組。その段を --stage で確かめるまで関門を止める）",
-             f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件（注記だけ・言い換えだけは要確認にしない）", ""]
+             f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件（注記だけ・言い換えだけは要確認にしない）",]
+    dec = res.get("decision_affects") or {}
+    if dec:
+        ids = sorted({i for v in dec.values() for i in v})
+        lines.append(f"決定の変更は下流の組に出ない。affects の先（{'・'.join(ids) or 'affects が空'}）を手で起点に足す"
+                     f"（変わった決定: {'・'.join(dec)}。下流は `python tools/impact.py --ids {','.join(ids) or '<ID>'}` で出す）")
+    lines.append("")
     if res["pairs"]:
         lines += ["### 要確認の組", "", "| 組の ID | 起点 | 下流の文書 | 段 | 内訳（行） |", "|---|---|---|---|---|"]
         for p in res["pairs"]:

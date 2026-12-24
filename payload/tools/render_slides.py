@@ -7107,7 +7107,7 @@ TYPE_LABEL["screen_flow"] = "画面の遷移図"
 # ---------------------------------------------------------------- 社内用の見積内訳（DOC-P90。オーナー指摘 2026-12-20「単金は内部の管理」）
 # PJ 計画書（客先向け）には開発の金額のサマリと前提だけを出し、ここに規模 × 作業日数 → 工数、単金 → 金額、工程・役割ごとの内訳、
 # 予備費・リスクの積み、計画値と算出の差と理由、前提と根拠を出す。原本は見積の原本 1 つ（tools/estimate.py の internal_model）。
-EST_INTERNAL_PARTS = ("sizes", "rates", "by_phase", "by_role", "reserves", "gap", "basis", "items")
+EST_INTERNAL_PARTS = ("sizes", "rates", "by_phase", "by_role", "reserves", "pricing", "gap", "basis", "items")
 
 
 def _yen(v) -> str:
@@ -7200,6 +7200,17 @@ def r_estimate_internal(deck, root, sec):
                     ["名前", "種類", "積み方", "金額（円）", "根拠", "関係するリスク"], rows, [2.6, 1.2, 2.2, 1.8, 3.2, 1.6],
                     ["l", "l", "l", "r", "l", "l"], detail=det, source=src,
                     note="積みは客先向けの見積（PJ 計画書）の金額に入れない。社内の見込みとして管理する")
+    elif part == "pricing":   # 利益率・原価・提示額の目安（PJ 開始前の取り決めの社内の見積。backlog 116）
+        pr = m.get("pricing") or []
+        if not pr:
+            s = deck.add("本文", "利益率と提示額の目安: まだ置いていない", covers=sec.get("covers"), detail=det, source=src)
+            body_text(s, ["見積の原本の社内の節 pricing に利益率の想定（margin_rate）と原価の割合（cost_ratio）を書くと、ここに原価・提示額の目安・今の金額との差を出す"])
+            return
+        rows = [[r["item"], _yen(r["amount"]) if r["amount"] is not None else "—", r["value"] or "—", r["note"]] for r in pr]
+        gap_ = next((r["amount"] for r in pr if r["item"].startswith("差")), 0) or 0
+        paged_table(deck, "利益率と提示額の目安: " + ("今の金額では想定の利益率に届かない" if gap_ > 0 else "今の金額で想定の利益率に届く"),
+                    ["項目", "金額（円・税抜）", "率", "求め方"], rows, [3.2, 2.2, 1.2, 5.4], ["l", "r", "r", "l"], detail=det, source=src,
+                    note="客先向けの金額（PJ 計画書）は変えない。差は社内で値付けを決めるための目安")
     elif part == "gap":
         rows = []
         for g in m["gap"]:

@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import datetime
 import pathlib
+import re
 import sys
 
 import yaml
@@ -247,6 +248,33 @@ def member_gaps(root: pathlib.Path) -> list[str]:
     return out
 
 
+def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
+    """PK4 社内だけの値（利益率の言い方・予備費・リスクの積み・原価・提示額の目安・利益の金額）が、客先向けの生成物
+    （deliverables/ の、名前が _ で始まるファイルとフォルダを除くもの）に出ている。見積の原本がある案件だけ。"""
+    import estimate
+    import spec_check
+    est = _read(root, "estimate.yaml")
+    if not isinstance(est, dict) or not est:
+        return []
+    base = sum(r["amount"] or 0 for r in estimate.plan_by_phase(est, _read(root, "plan.yaml") or {})) or None
+    values = estimate.internal_values(est, base)
+    out_dir = pathlib.Path(root) / "deliverables"
+    res = []
+    for p in sorted(out_dir.rglob("*")) if out_dir.is_dir() else []:
+        if not p.is_file() or p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or p.name.startswith(("_", "~$")):
+            continue
+        rel = p.relative_to(out_dir)
+        if any(x.startswith("_") for x in rel.parts[:-1]):
+            continue
+        text = spec_check._out_text(p)
+        hits = [w for w in estimate.PRICE_WORDS if w in text]
+        hits += [f"{v:,}" for v in sorted(values) if re.search(rf"(?<![\d,.])({re.escape(f'{v:,}')}|{v})(?![\d,])", text)]
+        if hits:
+            res.append(("error", "PK4", f"deliverables/{rel.as_posix()}: 客先向けの文書に社内だけの値が出ている（{'・'.join(dict.fromkeys(hits))}）。"
+                                        "利益率・原価・予備費とリスクの積みは社内用の見積内訳（DOC-P90）にだけ出す"))
+    return res
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cmd", choices=["init", "questions", "check", "show"])
@@ -273,7 +301,7 @@ def main(argv: list[str] | None = None) -> int:
             ag = _agreement(doc, g)
             print(f"{group_name(cl, g)}\t{ag.get('status', '')}\t{ag.get('agreed_on', '')}\t{ag.get('due', '')}\t{ag.get('inquiry', '')}")
         return 0
-    res = check(doc, cl, root, today=a.today or datetime.date.today().isoformat(), release=a.release)
+    res = (check(doc, cl, root, today=a.today or datetime.date.today().isoformat(), release=a.release) if doc else []) + exposure(root)
     for lv, code, msg in res:
         print(f"{'エラー' if lv == 'error' else '警告'}\t{code}\t{msg}")
     print(f"取り決めの検査: {len(res)} 件")

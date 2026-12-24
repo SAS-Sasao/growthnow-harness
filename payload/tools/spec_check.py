@@ -1802,8 +1802,10 @@ def _out_text(p: pathlib.Path) -> str:
 
 
 def check_kickoff(repo: "Repo", rep: Report, release):
-    """PK1〜PK5 PJ 開始前の取り決め（tools/kickoff.py）。取り決めの原本がある案件だけ見る。"""
+    """PK1〜PK5 PJ 開始前の取り決め（tools/kickoff.py）。PK4（社内だけの値の混入）はいつも、ほかは取り決めの原本がある案件だけ見る。"""
     import kickoff
+    for level, code, msg in kickoff.exposure(repo.root):
+        rep.err(code, msg.split(":")[0], msg)
     if not (repo.root / kickoff.FILE).exists():
         return
     doc = kickoff.load(repo.root)

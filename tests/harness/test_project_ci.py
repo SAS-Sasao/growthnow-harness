@@ -134,3 +134,14 @@ def test_案件の_CI_が全部を回す同期の枝の名前は_sync_projects_�
     ci_scope = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(ci_scope)
     assert f'branch = f"{ci_scope.SYNC_PREFIX}{{' in (ROOT / "bin/sync_projects.py").read_text(encoding="utf-8")
+
+
+def test_週_1_回の全部撮りが落ちたら_Issue_を立てる():
+    """schedule の回は書く先の PR が無い。赤くなるだけだと誰も気づかない。"""
+    job = load("visual-check.yml")["jobs"]["weekly-report"]
+    assert job["needs"] == ["plan", "shot"] and job["permissions"] == {"issues": "write"} and job["timeout-minutes"] <= 10
+    for word in ("always()", "github.event_name == 'schedule'", "needs.plan.result != 'success'", "needs.shot.result"):
+        assert word in job["if"], word
+    run = job["steps"][-1]["run"]
+    assert "set -euo pipefail" in run and "gh issue create" in run and "gh issue comment" in run and "--state open" in run
+    assert "|| true" not in run and "2>/dev/null" not in run

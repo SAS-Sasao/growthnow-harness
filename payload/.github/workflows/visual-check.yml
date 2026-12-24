@@ -8,7 +8,7 @@ name: visual-check
 # 時間の大半は LibreOffice の取得と描く時間。当たる文書がある組だけを立て（plan の job）、道具は tools/ci_apt.sh が
 # 時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（main の push と週 1 回で置き場を作る）。
 # 置き場の保存は main の push と週 1 回だけ（PR の範囲に保存しない）。週 1 回は全部を撮る（LibreOffice・フォント・
-# Chromium の版が変わっても、生成物を触らない限り PR では撮らないため）。
+# Chromium の版が変わっても、生成物を触らない限り PR では撮らないため）。週 1 回が落ちたら Issue を立てる。
 # HTML の組は LibreOffice を入れない。描くのは 1 つの job の中で並べる（--jobs）。撮れなければ落とす（--require-shots）。
 # 組の分け方は tools/visual_check.py の GROUPS。組を足すときは、結果をまとめる job の組の一覧も直す。
 on:
@@ -232,3 +232,35 @@ jobs:
           PLAN: ${{ needs.plan.result }}
           SHOT: ${{ needs.shot.result }}
         run: test "$PLAN" = success && { test "$SHOT" = success || test "$SHOT" = skipped; }
+
+  weekly-report:   # 週 1 回の回は書く先の PR が無い。落ちたら Issue にする（赤くなるだけでは誰も気づかない）
+    needs: [plan, shot]
+    if: always() && github.event_name == 'schedule' && (needs.plan.result != 'success' || (needs.shot.result != 'success' && needs.shot.result != 'skipped'))
+    name: visual-check (週 1 回の知らせ)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: Issue を立てる（同じ題の開いた Issue があればコメントを足す）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.result }}
+          SHOT: ${{ needs.shot.result }}
+        run: |
+          set -euo pipefail
+          title="週 1 回の見かけの検査（visual-check）が落ちた"
+          {
+            echo "実行: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+            echo
+            echo "撮る組を決める段: $PLAN / 撮る段: $SHOT"
+            echo
+            echo "致命の中身は実行のログと Artifacts で見る。手元では \`uv run python tools/visual_check.py --all\` で確かめる。"
+          } > body.md
+          number=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" -R "$GITHUB_REPOSITORY" --body-file body.md
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
+          fi

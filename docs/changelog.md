@@ -6,7 +6,7 @@
 
 版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。
 
-- 案件の CI の visual-check を速くする: 当たる文書がある組だけを立てる（`visual_check.py --plan`）。HTML の組は LibreOffice を入れない。道具は `tools/ci_apt.sh` が取得に時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（置き場の保存は main の push と週 1 回だけ）。Excel の組は 3 つから 2 つにし、1 つの job の中で並べて撮る（`--jobs`）。PDF への変換の失敗（D0）は致命にし、CI は撮る対象が 1 枚も撮れなければ落ちる（`--require-shots`）。週 1 回は全部を撮る
+- 案件の CI の visual-check を速くする: 当たる文書がある組だけを立てる（`visual_check.py --plan`）。HTML の組は LibreOffice を入れない。道具は `tools/ci_apt.sh` が取得に時間の上限と再試行を付けて入れ、取ったパッケージは actions/cache で次の回に使う（置き場の保存は main の push と週 1 回だけ）。Excel の組は 3 つから 2 つにし、1 つの job の中で並べて撮る（`--jobs`）。PDF への変換の失敗（D0）は致命にし、CI は撮る対象が 1 枚も撮れなければ落ちる（`--require-shots`）。週 1 回は全部を撮り、落ちたら Issue を立てる
 
 ## 版の一覧
 

@@ -345,7 +345,7 @@ items:
         outcomes: [BP-01#OC-1, BP-05#OC-1]
         steps:
           - {flow: BP-01-S04, who: SH-02, step: 電話の注文を受注登録の画面で登録する, expected: [受注が確定（受注ヘッダ 1 件・明細 2 行）]}
-          - {flow: BP-05-S03, who: SH-04, step: 月末に締める, expected: [請求書 1 通。金額は受注の合計と同じ 12,100 円]}
+          - {flow: BP-05-S03, who: SH-04, step: 月末に締める, expected: ["請求書 1 通。金額は受注の合計と同じ 12,100 円"]}
       - id: P2
         name: 与信を超えた注文を断る
         outcomes: [BP-01#OC-2]

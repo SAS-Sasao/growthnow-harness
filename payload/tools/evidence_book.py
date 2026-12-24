@@ -41,6 +41,7 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
 import evidence_capture as EC  # noqa: E402
+import revisions as REV  # noqa: E402
 import doc_layout as DL  # noqa: E402
 import doc_style as ST  # noqa: E402
 
@@ -56,6 +57,7 @@ DBJ_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.db\.json$", re.I)
 CRUD = "docs/02-design/04-data/crud.yaml"
 LOG_SHOW = 30     # 成績書に載せるログの行の上限（全文はファイル）
 UT_RE = re.compile(r"UT_?(\d{3})", re.I)
+WRAP = 1.3   # 折り返しの幅（字の数）= 列の幅 × これ。列の幅 1 は実際に約 10 px、半角の字は約 6.7 px（下の COL_PX の実測）
 IMG_KEEP_W = 1600   # 画像の画素はこの幅まで落とさずに持つ（Excel で拡大して読める）。超えるときだけ縮める
 ROW_PT = 15.0     # 画像を置く行の高さ（pt）。行の高さを固定して、画像の下端を行で数える
 ROW_SLACK = 1.1   # 本物の Excel の PDF で図が行より約 8% 大きく刷られる分の余り（backlog 347 の doc_layout.PIC_ROW_SLACK と同じ）
@@ -388,7 +390,11 @@ def _cover(did: str, target: str, run_text: str, period: str, c: dict, today: st
 def _run_text(metas: list[dict]) -> str:
     seen = []
     for m in metas:
-        t = f"仕様のタグ {m.get('spec_tag') or '—'}・コミット {m.get('commit') or '—'}"
+        parts = [f"設計は{REV.gate_words(str(m['spec_tag']))}の時点"] if m.get("spec_tag") else []   # spec/v3 → 設計の承認（第 3 版）
+        parts += [f"プログラムは版 {m['commit']}"] if m.get("commit") else []
+        t = "、".join(parts)
+        if not t:
+            continue
         if t not in seen:
             seen.append(t)
     return "\n".join(seen) or "—（実施の記録が無い）"
@@ -473,7 +479,7 @@ def _kv(ws, r: int, pairs: list[tuple[str, str]], ncol: int) -> int:
     width = sum(ws.column_dimensions[chr(65 + j)].width or 9 for j in range(1, ncol))
     for k, v in pairs:
         ws.cell(row=r, column=1, value=k)
-        c = ws.cell(row=r, column=2, value=DL.hard_wrap(str(v), width * 0.9) if v else "—")
+        c = ws.cell(row=r, column=2, value=DL.hard_wrap(str(v), width * WRAP) if v else "—")
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=ncol)
         ws.row_dimensions[r].height = DL.row_height_pt(str(c.value).count("\n") + 1, ST.pt("body", "excel"))
@@ -513,7 +519,31 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int) 
 
 
 # ---------------------------------------------------------------- 結合テスト成績書
-PAT_COLS = [("No.", 14), ("操作・期待値", 46), ("実際", 40), ("判定", 9), ("時刻・記録", 22)]
+# 列の幅の合計は 61（実際の画素で約 635 px）。A4 縦の印刷で縮みが 0.9 倍より大きく、本文の 10pt が刷って 9pt 以上になる
+# （2026-12-24 の見本は幅 131 で 0.48 倍・約 5pt、幅 67 では 0.84 倍・8.4pt で読みにくかった。幅 61 で 9.2pt を PDF で測った）
+PAT_COLS = [("No.", 8), ("操作・期待値", 20), ("実際", 17), ("判定", 6), ("時刻・記録", 10)]
+MONO = "BIZ UDゴシック"   # 物理名・ファイル名・ログの字体（等幅。「_」が見える。本文の BIZ UDPゴシック は「_」がほとんど見えない）
+IDENT_IN_TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*_[A-Za-z0-9_.\-]*")
+
+
+def _rich(text: str, name: str, sz: float, bold: bool = False, color: str | None = None, mono_all: bool = False):
+    """「_」を含む英数字の語（物理名・ファイル名）だけを等幅の字体にした文字列（openpyxl の CellRichText）。無ければそのままの文字列。"""
+    from openpyxl.cell.rich_text import CellRichText, TextBlock
+    from openpyxl.cell.text import InlineFont
+    kw = {"sz": sz, "b": bold or None, **({"color": color} if color else {})}
+    if mono_all:
+        return CellRichText([TextBlock(InlineFont(rFont=MONO, **kw), text)])
+    parts, at = [], 0
+    for m in IDENT_IN_TEXT.finditer(text):
+        if m.start() > at:
+            parts.append(TextBlock(InlineFont(rFont=name, **kw), text[at:m.start()]))
+        parts.append(TextBlock(InlineFont(rFont=MONO, **kw), m.group(0)))
+        at = m.end()
+    if not parts:
+        return text
+    if at < len(text):
+        parts.append(TextBlock(InlineFont(rFont=name, **kw), text[at:]))
+    return CellRichText(parts)
 
 
 def _read_log(path: pathlib.Path) -> list[str]:
@@ -541,11 +571,13 @@ def _kinds(rec: dict, d: pathlib.Path | None) -> str:
 
 def _head(ws, row: int, text: str, ncol: int) -> int:
     from openpyxl.styles import Alignment, Font
-    c = ws.cell(row=row, column=1, value=text)
+    width = sum(ws.column_dimensions[chr(65 + j)].width or 9 for j in range(ncol))
+    text = DL.hard_wrap(text, width * WRAP)
+    c = ws.cell(row=row, column=1, value=_rich(text, ST.font(), ST.pt("body", "excel"), True, ST.color("indigo")))
     c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
     c.alignment = Alignment(wrap_text=True, vertical="top")
     ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
-    ws.row_dimensions[row].height = DL.row_height_pt(1, ST.pt("body", "excel")) + 6
+    ws.row_dimensions[row].height = DL.row_height_pt(text.count("\n") + 1, ST.pt("body", "excel")) + 6
     return row + 1
 
 
@@ -558,10 +590,11 @@ def _log_block(ws, row: int, label: str, lines: list[str], fname: str, ncol: int
     if len(lines) > LOG_SHOW:
         show.append(f"…ほか {len(lines) - LOG_SHOW} 行（全文は {fname}）")
     for ln in show:
-        c = ws.cell(row=row, column=1, value=DL.hard_wrap(ln, width * 0.95))
+        t = DL.hard_wrap(ln, width * WRAP)
+        c = ws.cell(row=row, column=1, value=_rich(t, ST.font(), ST.pt("body", "excel"), mono_all=ln in lines))   # ログの行は等幅
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
-        ws.row_dimensions[row].height = DL.row_height_pt(str(c.value).count("\n") + 1, ST.pt("body", "excel"))
+        ws.row_dimensions[row].height = DL.row_height_pt(t.count("\n") + 1, ST.pt("body", "excel"))
         row += 1
     return row + 1
 
@@ -598,7 +631,7 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
         return row + 2
     fill = PatternFill(fill_type="solid", fgColor=ST.color("indigo_light"))
-    show = lambda v: "（空）" if v in (None, "") else ({True: "真", False: "偽"}[v] if isinstance(v, bool) else str(v))   # noqa: E731
+    show = lambda v: "（空）" if v in (None, "") else ({True: "はい", False: "いいえ"}[v] if isinstance(v, bool) else str(v))   # noqa: E731
     for nm, kind, b, a in changed:
         row = _head(ws, row, f"行 {nm}（{kind}）" if nm else kind, ncol)
         head = row
@@ -613,7 +646,7 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
             diff = "" if kind == "変わった行" and vb == va else {"新しい行": "追加", "消えた行": "削除"}.get(kind, "変更")
             cname = f"{lab[c]}（{c}）" if lab.get(c) else c   # 発注元も読むので論理名を主に、物理名を括弧で添える
             for j, v in enumerate((diff, cname, show(vb) if b else "—", show(va) if a else "—"), 1):
-                cell = ws.cell(row=row, column=j, value=v)
+                cell = ws.cell(row=row, column=j, value=_rich(v, ST.font(), ST.pt("body", "excel")) if j == 2 else v)
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
             ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
         ST.excel_table(ws, head, 1, row, ncol, id_col=1)
@@ -705,7 +738,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         if nimg % 2 == 0:   # 画像は A4 縦 1 頁に 2 枚。頁の途中で切れないよう、2 枚ごとに頁を改める
             ws.row_breaks.append(Break(id=row - 1))
         nimg += 1
-        c = ws.cell(row=row, column=1, value=lab)
+        c = ws.cell(row=row, column=1, value=_rich(lab, ST.font(), ST.pt("body", "excel"), True, ST.color("indigo")))
         c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
         ws.row_dimensions[row].height = DL.row_height_pt(1, ST.pt("body", "excel")) + 6   # 見出しの字が画像の上端にかからない

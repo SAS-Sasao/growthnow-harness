@@ -22,6 +22,21 @@
 - 1 回 = 1 つのフォルダ。再テストは新しいフォルダにする（前の回の画像を上書きしない）
 - 単体テストは `out/evidence/unit/`
 
+### 長く残す所（リポジトリに入れない）
+
+| 時期 | 置く所 | 残る長さ |
+|---|---|---|
+| 実施の間（回ごと） | Actions の成果物（`actions/upload-artifact`。保存の日数は指定しない） | GitHub の既定で 90 日（リポジトリの設定で変わる。出典: GitHub Docs「Removing workflow artifacts」） |
+| 工程の関門（結合テストの完了） | その版のタグの GitHub Release に、成績書と記録を 1 つにまとめたファイルを添える | Release を消さない限り残る。1 ファイル 2 GiB 未満（出典: GitHub Docs「About releases」） |
+
+- 成績書の Excel・画像・ログ・DB の記録は **リポジトリにコミットしない**（画像で履歴が重くなり、伏せる前の値が混ざると履歴から消せない）
+- 関門で Release に添える手順（今は手で行う。道具にするのは backlog 356）:
+  1. 結合テストの完了を判定した回の `out/evidence/<回>/` と `out/evidence/成績書/` を、Actions の成果物から取り出す（`gh run download <run-id> -n <成果物の名前>`）
+  2. `uv run python tools/evidence_book.py check --strict` が誤り 0 件であることを確かめる（未実施が残る回は添えない）
+  3. 2 つのフォルダを 1 つの zip にまとめる。名前は `evidence_<版のタグ>_<回>.zip`（例 `evidence_v1.2.0_order-20280215-1000.zip`）
+  4. `gh release upload <版のタグ> evidence_<版のタグ>_<回>.zip` で、その版の Release に添える（Release が無ければ、版の Release を先に作る）
+  5. 成績書（DOC-T06）の承認の記録に、Release の URL と zip の名前を書く
+
 ## 3. 回の頭 `run.json`
 
 ```json

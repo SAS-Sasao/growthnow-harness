@@ -18,6 +18,19 @@ UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CR", "CS", "CT", "DF", "EC", "ENV", 
                    "MP", "MR", "MS", "MSG", "MT", "NW", "OC", "PA", "PH", "PT", "SK", "SS", "SV", "TR")
 KINDS = CHECKED_KINDS + UNCHECKED_KINDS
 
+# ---------------------------------------------------------------- 方法の台帳（tools/methods.py）の ID
+# 方法の ID（MT-PM-01）は、移行の MT-数字 と別の種類で、接頭のあとに英字の分野を挟む。ほかの形がその中の一部（PM-01・RQ-04）を
+# 別の ID と読まないように、下の形はどれも NOT_IN_METHOD を頭に置く。方法の ID を丸ごと読むのは METHOD_RE だけ
+METHOD_DOMAINS = ("PM", "RQ", "DS", "IM", "TS", "RV", "SC", "MG", "OP", "WR", "UI", "KZ", "CI")
+METHOD_ID = r"MT-[A-Z]{2,3}-\d{2}"                                                                # 読む形（分野は 2〜3 字）
+METHOD_FORMAT = rf"MT-(?:{'|'.join(METHOD_DOMAINS)})-\d{{2}}"                                      # 振る書式（分野は決めた一覧）
+METHOD_RE = re.compile(rf"(?<![A-Za-z0-9_-]){METHOD_ID}(?![A-Za-z0-9_])")
+NOT_IN_METHOD = (rf"(?<!MT-)(?<!MT-[A-Z])(?<!MT-[A-Z]{{2}})(?!{METHOD_ID}(?![A-Za-z0-9_]))"
+                 r"(?!(?<=M)T-[A-Z]{2,3}-\d{2}(?![A-Za-z0-9_]))")                                   # 方法の ID の頭・中では読まない
+SOURCE_FORMAT = r"SRC-[A-Za-z0-9-]+"                                                                # 台帳の出典
+CUSTOM_FORMAT = r"CU-\d{2}"                                                                         # 台帳の出典の無い慣習
+WRITER_FORMAT = r"個人-\d{2,3}"                                                                     # 実務の記事の個人の書き手の番号
+
 
 def of(*kinds: str, capture: bool = False) -> str:
     """決まった接頭の参照を読む形（文字列）。of("SH") / of("BT", "IF")。capture は番号を組にする。"""
@@ -29,34 +42,34 @@ def of(*kinds: str, capture: bool = False) -> str:
 FORMAT = {"CE": r"CE-\d{3}", "CR": r"CR-\d{3,}", "DA": r"DA-\d{2}", "IB": r"IB-\d{4,}", "SS": r"SS-\d{2}"}
 
 # 参照の項目で読む ID。問合せの候補の番号（C-SC-NN）は画面の ID と読まない
-REF_RE = re.compile(rf"\b(?<!\bC-)((?:{'|'.join(CHECKED_KINDS)})-\d+)\b")
+REF_RE = re.compile(rf"\b(?<!\bC-){NOT_IN_METHOD}((?:{'|'.join(CHECKED_KINDS)})-\d+)\b")
 
 # 図の箱と文でリンクにする ID（図に出す種類だけ）
 FIGURE_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "BR", "BP", "FN", "NF", "AR", "INQ", "WBS", "RK", "IS", "ES", "DC", "TS", "Q", "MT", "CM")
-FIGURE_RE = re.compile(rf"\b(?:{'|'.join(FIGURE_KINDS)})-\d+\b")
+FIGURE_RE = re.compile(rf"\b{NOT_IN_METHOD}(?:{'|'.join(FIGURE_KINDS)})-\d+\b")
 
 # 接頭を決めない形
-_BODY = r"[A-Z]{1,4}-[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*"
+_BODY = NOT_IN_METHOD + r"[A-Z]{1,4}-[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*"
 BODY_RE = re.compile(_BODY)
 PARTS_RE = re.compile(r"^(?P<head>[A-Z]{1,4})-(?P<num>[A-Z]{0,3}\d{1,4}(?:-[A-Z0-9]{1,4})*)$")   # 接頭と番号に分ける
 TEXT_RE = re.compile(rf"(?<![A-Za-z0-9_-])({_BODY})(?![A-Za-z0-9_])")                             # 文の中の ID
 # リンクにする ID と文書の番号（HTML を作る側と、リンクの抜けを見る側で同じ形を使う）
 LINK_RE = re.compile(r"(?<![A-Za-z0-9_-])((?:DOC-[A-Z]\d{2}(?:-[A-Z0-9]+)?)|(?:[A-Z]{1,4}-\d{1,4}(?:\.\d+)*))(?![A-Za-z0-9_]|-\d)")
 ROW_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{2,4}(?![A-Za-z0-9_])")                     # 原本の行の ID
-NUMBERED_RE = re.compile(r"[A-Z]{1,4}-\d+")
-WORDED_RE = re.compile(r"[A-Z]{1,4}-\w+")
-PEOPLE_RE = re.compile(r"\b(?:[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})*)\b")
-PROSE_RE = re.compile(r"\b(?!DOC-)[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})*\b")
+NUMBERED_RE = re.compile(NOT_IN_METHOD + r"[A-Z]{1,4}-\d+")
+WORDED_RE = re.compile(NOT_IN_METHOD + r"[A-Z]{1,4}-\w+")
+PEOPLE_RE = re.compile(r"\b" + NOT_IN_METHOD + r"(?:[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})*)\b")
+PROSE_RE = re.compile(r"\b(?!DOC-)" + NOT_IN_METHOD + r"[A-Z]{1,4}-[A-Z]{0,3}\d{1,3}(?:-[A-Z0-9]{1,4})*\b")
 ONLY_IDS_RE = re.compile(r"^\s*[A-Z]{1,5}-[A-Z0-9]+(?:[-.][A-Z0-9]+)*(?:〜\d+)?"
                          r"(?:\s*[・、]\s*[A-Z]{1,5}-[A-Z0-9]+(?:[-.][A-Z0-9]+)*(?:〜\d+)?)*\s*$")   # ID（の並び）だけの文字
-PAREN_ID_RE = re.compile(r"[（(]?[A-Z]{1,4}-\d{2,4}[）)]?")                                        # かっこで添えた ID
+PAREN_ID_RE = re.compile(r"[（(]?" + NOT_IN_METHOD + r"[A-Z]{1,4}-\d{2,4}[）)]?")                                        # かっこで添えた ID
 ANY_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{1,4}(?![A-Za-z0-9_])")                     # 桁を問わない行の ID
 PREFIX_NUM = r"[A-Z]{1,6}(?:-[A-Z]{1,4})?-\d+"                                                   # 2 段の接頭（DOC-A-01 など）も
 PREFIXED_RE = re.compile(r"^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$")                                  # 接頭を組に取る
 # 値の全体が ID・章の番号（書式の値を空にするときに残す）
 VALUE_RE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[A-F](?:\.\d+)+|\d+(?:\.\d+)*)$")
-ACRONYM_NUMBER = r"[A-Z]{2,}-\d"                                                                   # 文に ID があるか
-TAG_ID = r"[A-Z]{2,3}-\d{2,3}"                                                                     # シナリオのタグの ID
+ACRONYM_NUMBER = NOT_IN_METHOD + r"[A-Z]{2,}-\d"                                                                   # 文に ID があるか
+TAG_ID = NOT_IN_METHOD + r"[A-Z]{2,3}-\d{2,3}"                                                                     # シナリオのタグの ID
 CANDIDATE = r"C-[A-Z]{2,3}-\d{2,3}"                                                                # 採番前の問合せの候補
 CANDIDATE_LOOSE = r"C-[A-Z]{2,}-\d+"
 
@@ -65,9 +78,9 @@ CANDIDATE_LOOSE = r"C-[A-Z]{2,}-\d+"
 NOT_A_REF = {"", "TBD", "—", "-", "－", "なし", "無し"}
 _KIND_ALT = "|".join(sorted(KINDS, key=len, reverse=True))
 _SEP = r"[\s\-‐‑‒–—―−ー_.]"
-SHAPE_RE = re.compile(rf"(?<![A-Za-z0-9_])(?:{CANDIDATE_LOOSE}|(?:{_KIND_ALT})-\d+)(?![A-Za-z0-9_])")
+SHAPE_RE = re.compile(rf"(?<![A-Za-z0-9_]){NOT_IN_METHOD}(?:{CANDIDATE_LOOSE}|(?:{_KIND_ALT})-\d+)(?![A-Za-z0-9_])")
 # ID の書き損じに見える形（区切りが無いものは 2 桁以上だけ。EC2・Q3 のような語を拾わない）
-LOOSE_RE = re.compile(rf"(?:C{_SEP}+)?(?:{_KIND_ALT})(?:{_SEP}+\d+|\d{{2,}})(?:[-_.]?[A-Za-z]{{1,3}})?", re.I)
+LOOSE_RE = re.compile(rf"{NOT_IN_METHOD}(?:C{_SEP}+)?(?:{_KIND_ALT})(?:{_SEP}+\d+|\d{{2,}})(?:[-_.]?[A-Za-z]{{1,3}})?", re.I)
 
 
 def malformed(value: str, id_only: bool) -> bool:

@@ -176,3 +176,26 @@ def test_シナリオ_CI_は_main_への_push_でも回り_PR_では断片の検
     changes = "\n".join(s.get("run", "") for s in wf["jobs"]["changes"]["steps"])
     assert "bin/release.py check --base HEAD^1 --head HEAD" in changes
     assert "release_only=true" in changes   # 版を出すだけの PR は payload のテストを飛ばす
+
+
+def test_シナリオ_頁を足して生成物の_changelog_html_の目次だけ変わった普段の_PR_は通る(repo):
+    """changelog.html は build_docs.py の生成物で、全部の頁が横の目次を持つ。頁を足すと目次の 1 行が必ず変わる（#83 で止まった）。"""
+    # Given: main に生成物の HTML がある
+    for name in ("changelog", "backlog"):
+        (repo / f"docs/{name}.html").write_text("<nav>目次 1</nav>\n", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "html")
+    # When: 頁を 1 つ足し、build_docs で作り直したので全部の頁の目次が 1 行変わる
+    open_pr(repo, "docs/new-page", {"docs/guide-new.md": "# 新しい頁\n", "docs/guide-new.html": "<nav>目次 2</nav>\n",
+                                    "docs/changelog.html": "<nav>目次 2</nav>\n", "docs/backlog.html": "<nav>目次 2</nav>\n",
+                                    "docs/changes/2026-12-25-new-page.md": fragment("文書", "新しい頁を足した。")})
+    # Then: 原本の改版履歴（changelog.md）は変えていないので通る
+    assert release.check(repo, "main", "docs/new-page").problems == []
+
+
+def test_シナリオ_改版履歴の原本を直接変えた普段の_PR_は_html_を戻しても止まる(repo):
+    open_pr(repo, "fix/md-only", {"payload/a.py": "a = 5\n", "docs/changelog.md": CHANGELOG.replace("- なし", "- 直した"),
+                                  "docs/changes/2026-12-25-md-only.md": fragment("直した", "直した。")})
+    problems = release.check(repo, "main", "fix/md-only").problems
+    assert any("docs/changelog.md" in p for p in problems)
+    assert not any("docs/changelog.html" in p for p in problems)

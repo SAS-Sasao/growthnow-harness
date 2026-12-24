@@ -117,7 +117,8 @@
      UI1 型が無い・区画が型に無い / UI2 共通メッセージの場面に文言を書いている・無い ref（エラー）/ UI3 一覧の上限と API の件数・並べ替えの引数 /
      UI4 呼ぶ API の共通のエラーの扱い / UI5 操作の帯と取り返せない操作の確認 / UI6 差し込みの書き方 / UI7 区分の値の写し /
      UI8 戻ると語尾の言い方 / UI10 共通の候補（common-candidates.yaml）の採否と理由 /
-     UI11 実装（src/web）で部品の元の道具を直接使う・社内向けと社外向けの読み込み（エラー）/ UI12 部品ごとの使いやすさの決まり /
+     UI11 実装（src/web）で部品の元の道具を直接使う・社内向けと社外向けの読み込み（エラー）。共通の置き場（src/web/shared）と
+     部品の見本の画面が無いことは、--build（--release なし）だけで言う（凍結の後の実装で作るので、凍結の検査では求めない）/ UI12 部品ごとの使いやすさの決まり /
      UI13 色と寸法のトークンと文字の対比（切れた参照はエラー）/ UI14 廃止の型・部品・共通メッセージを使う / UI15 目視の決め事の件数。
      UI9 は欠番（Y5 が受け持つ）
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
@@ -869,12 +870,12 @@ def check_screen_details(repo: Repo, rep: Report):
                 rep.err("D4", where, f"{sid} の動き「{e.get('trigger')}」のメッセージ {e['message']} が messages に無い")
 
 
-def check_common(repo: Repo, rep: Report):
-    """UI1〜UI15 画面の型と共通部品・共通の候補の採否（tools/common_scan.py）。"""
+def check_common(repo: Repo, rep: Report, build: bool = False):
+    """UI1〜UI15 画面の型と共通部品・共通の候補の採否（tools/common_scan.py）。build は実装の検査（UI11 の置き場の有無）。"""
     path = repo.root / common_scan.CANDIDATES
     recorded = load_yaml(path, rep) if path.is_file() else None
     found = common_scan.check(repo.screens, repo.d("ui-parts.yaml"), repo.openapi, list(repo.entities.values()), recorded)
-    found += common_scan.code_check(repo.root, repo.d("ui-parts.yaml"))
+    found += common_scan.code_check(repo.root, repo.d("ui-parts.yaml"), build)
     for level, code, where, msg in found:
         (rep.err if level == "error" else rep.warn)(code, where or repo.dp(common_scan.STEM + ".yaml"), msg)
 
@@ -2139,7 +2140,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
         check_release_spec_inquiries(repo, rep)
     check_design(repo, rep)
     check_screen_details(repo, rep)
-    check_common(repo, rep)
+    check_common(repo, rep, build and not release)   # 凍結の検査は、凍結の後に作る物を求めない
     check_interface_details(repo, rep)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)

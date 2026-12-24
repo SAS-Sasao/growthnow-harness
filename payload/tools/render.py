@@ -158,6 +158,10 @@ LABELS.update({"screen": "画面", "counterpart": "相手"})
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
 for _k, _v in infra_docs.LABELS.items():
     LABELS.setdefault(_k, _v)
+# 2026-12-25 案件概要（DOC-X05）の受け入れの窓口・影響の確かめの記録・参画の記録（schemas.md）
+LABELS.update({"onboarding": "受け入れ", "origin": "起点", "fingerprint": "起点の中身の指紋", "joined_on": "参画の日",
+               "first_task_on": "最初の作業の日", "answers": "1 週目の問いの値", "purpose_scope": "目的と範囲を説明できる",
+               "open_items": "まだ決まっていないことを知っている", "unclear": "分からなかったこと"})
 # 原本の形（各 Skill の references/schemas.md）の項目のうち、上の表に無いもの（backlog 166。無いと英字の項目名のまま出る）。
 # 上の表にある項目は変えない。項目を原本の形に足したら、ここにも足す（tests/tools/test_render_labels.py が見る）
 SCHEMA_LABELS = {

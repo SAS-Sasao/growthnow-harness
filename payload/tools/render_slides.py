@@ -5545,7 +5545,7 @@ def r_appendix(deck, root, sec):
 
 TYPE_LABEL = {"business_overview": "業務全体図", "org": "体制図", "arch": "アーキテクチャ全体図", "table": "表", "matrix": "会議体の表", "compare": "比較表", "flow": "業務フロー",
               "money": "見積・費用", "nfr_grade": "非機能要求グレード", "bullets": "本文", "master_schedule": "大日程", "tally": "件数の表",
-              "gates": "里程標とフェーズゲート", "wbs": "WBS", "points": "要点", "screens": "画面の図と表", "states": "状態の遷移", "manage": "PJ の運営"}
+              "gates": "里程標とフェーズゲート", "wbs": "WBS", "points": "要点", "screens": "画面の図と表", "states": "状態の遷移", "manage": "PJ の運営", "item_tables": "1 件ごとの表"}
 
 
 def group_mappings(mapping_path, file: str, group) -> list:

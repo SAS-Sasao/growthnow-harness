@@ -230,7 +230,7 @@ def build_handover(root: pathlib.Path, d: dict, path: pathlib.Path, today: str =
              [[label, who(plan.get(k)) if k in ("from", "to") else "。".join(_s(x) for x in _list(plan.get(k)))] for k, label in PLAN_KEYS.items()]
              + [["受け取りの状況", f"{len(rows)} 件のうち {done} 件を受け取った"], ["終えた日", _s(hand.get("finished_on"))]])
     bk.table("引き渡す物", "作る成果物・文書でない物・残っている課題の全件。鍵とアカウントは値を書かず、置き場所だけを示す。",
-             [("ID", 10, "id"), ("区分", 16, "short"), ("名前", 48, "text"), ("置き場所", 32, "text"), ("結果", 12, "short"), ("受け取った日", 13, "short"),
+             [("ID", 14, "id"), ("区分", 16, "short"), ("名前", 48, "text"), ("置き場所", 32, "text"), ("結果", 12, "short"), ("受け取った日", 13, "short"),
               ("受け取った人", 18, "text"), ("理解度の確認", 34, "text"), ("注", 30, "text")],
              [[r["id"], r["kind"], r["name"], r["place"], _s(g.get("result")), _s(g.get("received_on")), who(g.get("by")), _s(g.get("understood")), _s(g.get("note"))]
               for r in rows for g in [got.get(r["id"]) or {}]])

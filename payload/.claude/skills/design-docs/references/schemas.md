@@ -791,7 +791,9 @@ items:
 
 ```yaml
 meta: {title: 操作マニュアル, renders_to: [{doc: DOC-O03, part: "1"}, {doc: DOC-O03, part: "2"}, {doc: DOC-O03, part: "3"}]}
-intro: {text: この本で分かること, readers: [営業の担当], start: 画面の入り方, contact: 問い合わせの窓口}
+intro:                       # この本の使い方。項目は足してよい
+  - {what: 画面の入り方, text: 社内の入口の頁から「受注」を選ぶ}
+  - {what: 問い合わせの窓口, text: 情報システムの担当（平日 9:00〜17:00）}
 items:
   - id: UM-01
     name: 受注を登録する     # 利用者がしたいこと

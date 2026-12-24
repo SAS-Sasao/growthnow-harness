@@ -252,7 +252,7 @@ FILE_LABELS.setdefault("traceability.yaml", {}).update({"class": "現行の機�
 FILE_LABELS["deliverable-definitions.yaml"] = {"grain": "作成の単位"}
 # 運用保守の原本（docs/03-operations/）とテスト結果（docs/00-project/test-results.yaml）
 FILE_LABELS["operations.yaml"] = {
-    "parties": "受け持ち", "operation": "運用", "maintenance": "保守", "excluded": "対象外", "calendar": "サービスの時間", "hours": "使える時間", "stop": "計画停止",
+    "what": "内容", "parties": "受け持ち", "operation": "運用", "maintenance": "保守", "excluded": "対象外", "calendar": "サービスの時間", "hours": "使える時間", "stop": "計画停止",
     "org": "体制と連絡先", "means": "連絡の手段", "tasks": "作業の一覧", "area": "運用・保守", "kind": "区分", "when": "行うとき", "who": "行う人", "procedure": "手順書",
     "record": "記録を残す所", "refs": "関わる設計", "alerts": "監視と通知の後の対応", "threshold": "しきい値", "first": "最初に見る人", "action": "対応",
     "escalate": "上に上げる条件", "incident": "障害の連絡と復旧", "severity": "重さごとの目標", "level": "重さ", "first_report": "初報", "recover": "復旧の目標",
@@ -261,7 +261,7 @@ FILE_LABELS["operations.yaml"] = {
 FILE_LABELS["ops-procedures.yaml"] = {
     "task": "作業", "before": "事前条件", "done": "完了条件", "minutes": "目安の時間（分）", "caution": "注意", "do": "操作", "expect": "期待値", "danger": "取り返せない操作",
     "on_fail": "失敗のときの対応", "rehearsed_on": "通しで確かめた日", "rehearsed_by": "確かめた人"}
-FILE_LABELS["user-manual.yaml"] = {"intro": "はじめに", "readers": "読む人", "start": "画面の入り方", "contact": "問い合わせの窓口", "do": "操作", "expect": "画面の動き",
+FILE_LABELS["user-manual.yaml"] = {"intro": "はじめに", "what": "項目", "text": "内容", "do": "操作", "expect": "画面の動き",
                                    "faq": "よくある質問", "who": "行う人", "name": "したいこと", "question": "質問"}
 FILE_LABELS["handover.yaml"] = {"plan": "引継ぎの計画", "from": "渡す側", "to": "受け取る側", "how": "方法", "kind": "区分", "received": "受け取りの記録",
                                 "received_on": "受け取った日", "by": "受け取った人", "understood": "理解度の確認", "finished_on": "引継ぎを終えた日", "ref": "引き渡す物"}

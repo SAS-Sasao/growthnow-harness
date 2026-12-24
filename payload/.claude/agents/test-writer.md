@@ -49,5 +49,7 @@ color: blue
 
 | ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |
 |---|---|---|---|---|
-| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 一部（1/2） | G3 |
+| MT-IM-06 | Canon TDD（テストの一覧から 1 件ずつ 赤 → 緑 → リファクタ。コミットを分ける） | a. テストを先に書き、失敗するのを見てからコミットする（赤の記録を残す） / b. テストと実装を別のコミットにし、テストを確定してから実装する（実装の側でテストを変えない） / c. 1 件ずつ緑にし、緑のたびにコミットする（題に緑にした UT。そのテストが先にあること） / d. 緑にした後に、テストを全部緑のままリファクタを別に行う（緑にする途中で整えない） | 一部（3/4） | tests/tools/test_loop_check.py::test_テストと実装を同じコミットに混ぜると_DL3・tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2・tests/tools/test_loop_check.py::test_実装のコミットの題が緑かリファクタでないと_緑の_UT_の赤が先に無いと_DL6・tests/tools/test_loop_check.py::test_赤の確かめの記録の行を_red_check_が出し_loop_check_が読む・tests/tools/test_loop_check.py::test_赤の記録の無いテストのコミットと_赤を確かめられなかった記録は_DL4 |
+| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 当てた（2/2） | G3・tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2・tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1 |
+| MT-TS-14 | 二重の輪（受け入れのシナリオを先に赤にし、単体の 赤・緑・リファクタで中を作る。outside-in） | a. 受け入れのシナリオを先にテストにして失敗させてから、単体テストを書く（外の輪が先） / b. 凍結したシナリオを全部ステップ定義に結び付ける（結び付けないものは理由を残す） / c. シナリオは何をするか（業務の言葉）で書き、どう操作するかはステップ定義に閉じる。同じ意味の手順を二重に定義しない | 一部（2/3） | tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1・tests/tools/test_loop_check.py::test_外の輪の赤_内の輪の赤_確定_緑_リファクタ_外の輪の緑の順なら通る・tests/tools/test_loop_check.py::test_結び付いていないシナリオは_DL5_実行の記録に理由があれば許す |
 | MT-CI-03 | テストを大きさ（使ってよい資源）で分ける | a. small は 1 プロセス・I/O しない、medium は localhost まで。 / b. 「write the smallest possible test」 | 未（0/2） | まだ無い |

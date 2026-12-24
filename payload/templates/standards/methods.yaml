@@ -564,6 +564,74 @@ sources:
   copy: 第三者の転載
   via: 大学の講義資料の置き場にある写し。発行元の版ではない
   kind: public-guide
+- id: SRC-G35
+  title: Canon TDD
+  publisher: Kent Beck
+  edition: '2023-12-11'
+  url: https://newsletter.kentbeck.com/p/canon-tdd
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: public-guide
+- id: SRC-G36
+  title: テスト駆動開発の定義（Canon TDD の日本語訳と訳者の注）
+  publisher: Kent Beck（日本語訳）
+  edition: '2024-03-08'
+  url: https://t-wada.hatenablog.jp/entry/canon-tdd-by-kent-beck
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: public-guide
+- id: SRC-G37
+  title: Introducing BDD
+  publisher: Dan North
+  edition: '2006-09-20'
+  url: https://dannorth.net/blog/introducing-bdd/
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: public-guide
+- id: SRC-G38
+  title: Growing Object-Oriented Software, Guided by Tests（著者の頁の目次と図。二重の輪の図）
+  publisher: Steve Freeman・Nat Pryce
+  edition: 2009（本）。頁の版は未確認
+  url: http://www.growing-object-oriented-software.com/
+  url_note: ほか 2 頁（目次・図。図は CC BY-SA 4.0）
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: public-guide
+- id: SRC-G39
+  title: Cucumber のドキュメント（Behaviour-Driven Development・Anti-patterns・Writing better Gherkin）
+  publisher: Cucumber
+  edition: 未確認
+  url: https://cucumber.io/docs/bdd/
+  url_note: ほか 2 頁
+  fetched: 2026-12-25
+  copy: 原本
+  kind: public-guide
+- id: SRC-G40
+  title: pytest-bdd のドキュメント（Code generation helpers の節）
+  publisher: pytest-dev
+  edition: 9.0.1
+  url: https://pytest-bdd.readthedocs.io/en/stable/
+  fetched: 2026-12-25
+  copy: 原本
+  kind: public-guide
+- id: SRC-G41
+  title: Test Driven Development・Specification By Example（bliki）
+  publisher: Martin Fowler
+  edition: 2023-12-11（Test Driven Development）
+  url: https://martinfowler.com/bliki/TestDrivenDevelopment.html
+  url_note: ほか 1 頁（https://martinfowler.com/bliki/SpecificationByExample.html）
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: public-guide
+- id: SRC-G42
+  title: 'Claude Code Best Practices（Write tests, commit; code, iterate, commit の節）'
+  publisher: Anthropic
+  edition: 2025（写しは 2025-06-02）
+  url: https://www.anthropic.com/engineering/claude-code-best-practices
+  fetched: 2026-12-25
+  copy: 第三者の転載
+  via: Internet Archive の 2025-06-02 の写し（今の URL は Claude Code の手引きに移り、この節が無い）
+  kind: public-guide
 - id: SRC-ISO9241-110
   title: ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles
   publisher: ISO
@@ -2076,6 +2144,88 @@ sources:
   author_kind: 会社の技術ブログ
   site: 会社の技術ブログ
   chars: 4204
+- id: SRC-A-ts-36
+  title: なぜTDDでは、わざわざテストを失敗させるのか？
+  publisher: 個人
+  writer: 個人-80
+  edition: '2026-08-13'
+  url: https://zenn.dev/henyo245/articles/47e0a4d108553f
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 4511
+- id: SRC-A-ts-37
+  title: AI時代なのに、なぜ私たちは昔の開発手法に戻っているのか？
+  publisher: 個人
+  writer: 個人-81
+  edition: '2026-11-26'
+  url: https://qiita.com/figueiredoluiz/items/be77af87766215ef1055
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 9519
+- id: SRC-A-ts-38
+  title: 重複率0%でも安心できない？Cucumberのステップ定義に潜む重複を見つける
+  publisher: 個人
+  writer: 個人-81
+  edition: '2026-10-15'
+  url: https://qiita.com/figueiredoluiz/items/6337f9c909fe0f60e7c2
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 11051
+- id: SRC-A-ts-39
+  title: TDD を指示すると設計は良くなる説は本当か？Claude Code で実験してみた
+  publisher: 個人
+  writer: 個人-82
+  edition: '2026-12-06'
+  url: https://blog.kuniwak.com/entry/tdd-expt
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: 個人のブログ
+  chars: 12268
+- id: SRC-A-ts-40
+  title: 素のClaude CodeとTDDで初見のお題に挑む ― TDDBC仙台11thのセッションログを公開
+  publisher: 個人
+  writer: 個人-83
+  edition: '2026-10-28'
+  url: https://t-wada.hatenablog.jp/entry/red-green-tdd-with-claude-code-202610
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてなブログ
+  chars: 349794
+- id: SRC-A-ts-41
+  title: AI 駆動開発で「設計」はどこに書くのか ― 振る舞いをテストで検証できる「仕様」にしてみる
+  publisher: ソフトバンク
+  edition: '2026-09-29'
+  url: https://zenn.dev/softbank/articles/6f98cf7c4ebfd3
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 18091
+- id: SRC-A-ts-42
+  title: 1 行渡すと Claude Code が 1 時間自走する ─ E2E テスト駆動で新機能を作らせた話
+  publisher: カンリー
+  edition: '2026-05-28'
+  url: https://zenn.dev/canly/articles/c7da70a520d1b8
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4993
 - id: SRC-A-op-01
   title: 'AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita'
   publisher: 個人
@@ -4153,6 +4303,78 @@ methods:
   - 259
   - 266
   reviewed_on: 2026-12-24
+- id: MT-IM-06
+  domain: IM
+  name: Canon TDD（テストの一覧から 1 件ずつ 赤 → 緑 → リファクタ。コミットを分ける）
+  kind: 方法
+  source:
+    ref: SRC-G35
+    also:
+    - SRC-G36
+    - SRC-G41
+    - SRC-G42
+    read: Beck「Canon TDD」（◎）、日本語訳と訳者の注（◎）、Fowler bliki TDD・Specification By Example（◎）、Anthropic「Claude Code Best Practices」の Write tests, commit; code, iterate, commit（Internet Archive の写し、◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: テストを先に書き、失敗するのを見てからコミットする（赤の記録を残す）
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_赤の記録の無いテストのコミットと_赤を確かめられなかった記録は_DL4
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_赤の確かめの記録の行を_red_check_が出し_loop_check_が読む
+  - id: b
+    text: テストと実装を別のコミットにし、テストを確定してから実装する（実装の側でテストを変えない）
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_テストと実装を同じコミットに混ぜると_DL3
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2
+  - id: c
+    text: 1 件ずつ緑にし、緑のたびにコミットする（題に緑にした UT。そのテストが先にあること）
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_実装のコミットの題が緑かリファクタでないと_緑の_UT_の赤が先に無いと_DL6
+  - id: d
+    text: 緑にした後に、テストを全部緑のままリファクタを別に行う（緑にする途中で整えない）
+    verified_by: []
+  practice:
+    text: Beck の挙げる誤り「一覧の全部を先にテストにしてから通す」「assert を消して通ったことにする」「実際の値を期待値に写す」「緑にする途中でリファクタを混ぜる」。Fowler「TDD を崩す最も多いやり方は 3 つ目の段（リファクタ）を抜かすこと」。Anthropic の手引き「テストを書き、落ちるのを確かめ、テストをコミットし、テストを変えずに通すコードを書き、コミットする」。訳者の注「開発する本人以外の人が先にテストコードを書く場合はテスト駆動開発の構成要素にはなりません」（汎用版では test-writer の契約のテストは受け入れの約束として先に書き、implementer が設計の細部のテストを自分で先に書いて内の輪を回す）
+    source:
+    - SRC-G35
+    - SRC-G41
+    values: []
+    articles:
+    - ref: SRC-A-ts-36
+      says: 「テストが通ることと、テストが正しいことは別」。先に落として、テストが確かめたいことを確かめているかを見る。
+      kind: practice
+    - ref: SRC-A-ts-40
+      says: Claude Code との TDD の記録で、テストの追加 → 実装 → リファクタを別のコミットに交互に残す。書いた時に通るテストは、実装を一時壊して落ちることを確かめる。
+      kind: practice
+    - ref: SRC-A-ts-37
+      says: 「モデルが解釈する指示と、ツールが強制するチェックは区別されています」。手順を指示に書くだけでなく、検査で止める。
+      kind: practice
+    - ref: SRC-A-ts-39
+      says: TDD を指示すると費用は上がりやすい。
+      numbers:
+      - value: Sonnet 5.5 でトークンの費用 1.41 倍（Opus 5.5・Haiku 5.5 では差があるとは言えない）
+        context: 1 人の実験（同じお題を 3 つのモデルで比べた）
+      kind: value
+  applied_to:
+  - kind: agent
+    ref: implementer
+  - kind: agent
+    ref: test-writer
+  - kind: tool
+    ref: red_check.py#trailer
+  - kind: tool
+    ref: loop_check.py#check
+  gap: 赤の記録（DL4）・混ぜない（DL3）・確定が先（DL2）・題の形と緑の UT の赤が先（DL6）は `loop_check.py` が PR の CI で見る。リファクタを飛ばしたか・1 件ずつかは見ない（題の UT の数を数えるだけでは分からない）
+  plan: "未（359）。d はリファクタのコミットが 1 件も無い周を報告に出す（エビデンスの数え）を 359 の続きで考える"
+  check_plan: build の周の PR で、緑のコミットの数に対するリファクタのコミットの数を報告に出す。0 件なら理由を求める
+  backlog:
+  - 359
+  reviewed_on: 2026-12-25
 - id: MT-TS-01
   domain: TS
   name: テスト計画書の記載事項
@@ -4484,7 +4706,11 @@ methods:
       sample: tests/tools/test_spec_check.py::test_シナリオのタグと要件のシナリオ
   - id: b
     text: シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る
-    verified_by: []
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1
   practice:
     text: 受入テスト仕様を目的・シナリオ・組合せ・項目に分け、目的とシナリオは発注者が書く（DS-120 p.360）。詳しくは TS-12
     source:
@@ -4499,10 +4725,10 @@ methods:
     ref: review-spec
   - kind: tool
     ref: spec_check.py#check_gherkin
-  gap: Gherkin（`spec-writer.md`）・先に書いて落ちることを確かめる（`test-writer.md`）・G3
-  plan: "足さない（ID で引くだけ。b の Given/When/Then と先にテストを作ることは、検査の粒度にしない）"
-  check_plan: 既存の G3 とテストの固定（hooks）
-  reviewed_on: 2026-12-24
+  gap: Gherkin（`spec-writer.md`）・先に書いて落ちることを確かめる（`test-writer.md`）・G3。テストを実装より先に作る順は `loop_check.py`（DL1・DL2）が PR の CI で見る（二重の輪は MT-TS-14）
+  plan: "済（b の順は loop_check の DL1・DL2。中身まで書いたかは G3 の形まで）"
+  check_plan: 既存の G3 とテストの固定（hooks）・二重の輪の検査（loop_check）
+  reviewed_on: 2026-12-25
 - id: MT-TS-08
   domain: TS
   name: 確認テストと回帰テスト（影響分析で範囲）
@@ -4784,6 +5010,64 @@ methods:
   not_bound:
   - ref: U1
     why: 単体テストの仕様の数を見る。画面・バッチへの束ね、0 件と 100% の証跡、費用対効果の目標は見ない
+- id: MT-TS-14
+  domain: TS
+  name: 二重の輪（受け入れのシナリオを先に赤にし、単体の 赤・緑・リファクタで中を作る。outside-in）
+  kind: 方法
+  source:
+    ref: SRC-G38
+    also:
+    - SRC-G37
+    - SRC-G39
+    - SRC-G40
+    read: GOOS の著者の頁の二重の輪の図（Write a failing acceptance test → Write a failing unit test → Make the test pass → Refactor）と目次（Start Each Feature with an Acceptance Test・Watch the Test Fail）（◎。本の本文は未確認）、North「Introducing BDD」（◎）、Cucumber の BDD・Anti-patterns・Better Gherkin（◎）、pytest-bdd 9.0.1 の Code generation helpers（◎）
+    body: 一部
+  requires:
+  - id: a
+    text: 受け入れのシナリオを先にテストにして失敗させてから、単体テストを書く（外の輪が先）
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_外の輪の赤_内の輪の赤_確定_緑_リファクタ_外の輪の緑の順なら通る
+  - id: b
+    text: 凍結したシナリオを全部ステップ定義に結び付ける（結び付けないものは理由を残す）
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_loop_check.py::test_結び付いていないシナリオは_DL5_実行の記録に理由があれば許す
+  - id: c
+    text: シナリオは何をするか（業務の言葉）で書き、どう操作するかはステップ定義に閉じる。同じ意味の手順を二重に定義しない
+    verified_by: []
+  practice:
+    text: Cucumber は Discovery → Formulation → Automation で、例を 1 つずつテストにつなぎ、落ちるのを見てから下の層の例（単体）で実装を導く。失敗は「機能に縛られたステップ定義（使い回せない）」「and でつないだ手順」「画面の操作を並べたシナリオ」。試しの案件の build の枝では単体テストをシナリオの手順より先にコミットし（内から外）、画面の実装が並んで入ったテストは赤を見ていなかった
+    source:
+    - SRC-G39
+    values: []
+    articles:
+    - ref: SRC-A-ts-41
+      says: 「仕様は AI と一緒に書き、仕様とコードが一致しているかは決定的なプログラムで判定する」。振る舞いの仕様をテストとして持つ。
+      kind: practice
+    - ref: SRC-A-ts-42
+      says: 「テストケースを先に書く強制力は AI に対しても効きました」。E2E の PASS を完了の条件にし、繰り返しに上限を置く。
+      kind: practice
+    - ref: SRC-A-ts-38
+      says: 重複率 0% でもステップ定義に意味の重複が潜む。「検出結果ゼロは、問題ゼロを意味しません」。
+      kind: failure
+  applied_to:
+  - kind: agent
+    ref: test-writer
+  - kind: agent
+    ref: implementer
+  - kind: tool
+    ref: loop_check.py#check
+  - kind: tool
+    ref: loop_check.py#unbound
+  gap: 順（DL1）と結び付け（DL5）は `loop_check.py` が PR の CI で見る。シナリオが宣言的か・ステップ定義の意味の重複は道具が無い（G3 は Given/When/Then の形まで）
+  plan: "未（359）。c はステップ定義の重複と手順の文の命令形（押す・入れる）を数える検査を 359 の続きで考える"
+  check_plan: シナリオの手順に画面の操作の語（クリック・入力する・押す）が出たら警告。同じ正規表現・同じ本体のステップ定義を数える
+  backlog:
+  - 359
+  reviewed_on: 2026-12-25
 - id: MT-RV-01
   domain: RV
   name: レビューの種類と手順

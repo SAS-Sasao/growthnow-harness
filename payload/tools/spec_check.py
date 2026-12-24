@@ -210,6 +210,7 @@ ID_ONLY_KEYS = {"apis", "batches", "br", "depends_on", "fn", "inquiry", "interfa
 ALWAYS_EXISTS = {"BR-000"}
 REQ_DIR = "docs/01-requirements"
 DESIGN_DIR = "docs/02-design"
+OPS_DIR = "docs/03-operations"   # 運用保守の原本（tools/ops_docs.py）
 DECISIONS = "docs/00-project/decisions.yaml"
 CATALOG = "docs/documents.yaml"
 CANDIDATES = "docs/01-requirements/shared/candidates/"
@@ -307,6 +308,7 @@ class Repo:
         self.path: dict[tuple[str, str], str] = {}   # (req|design, ファイル名) → 相対パス
         self.req = self._load(REQ_DIR, "req")
         self.design = self._load(DESIGN_DIR, "design")
+        self.ops = self._load(OPS_DIR, "ops")
         self.decisions = load_yaml(root / DECISIONS, rep) if (root / DECISIONS).exists() else {}
         for p in sorted((sd / "entities").glob("*.yaml")):
             d = load_yaml(p, rep)
@@ -1230,6 +1232,8 @@ def doc_files(repo: Repo):
         yield "req", n, repo.rp(n), d
     for n, d in repo.design.items():
         yield "design", n, repo.dp(n), d
+    for n, d in repo.ops.items():
+        yield "ops", n, repo.path[("ops", n)], d
     if repo.decisions:
         yield "project", "decisions.yaml", DECISIONS, repo.decisions
 
@@ -1244,7 +1248,7 @@ def check_meta(repo: Repo, rep: Report):
         return
     docs = {d.get("id"): {str(p.get("part")) for p in d.get("parts") or []} for d in repo.catalog.get("documents") or []}
     alias = {str(o): d.get("id") for d in repo.catalog.get("documents") or [] for o in d.get("formerly") or []}
-    bases = {"req": REQ_DIR, "design": DESIGN_DIR, "project": "docs/00-project"}
+    bases = {"req": REQ_DIR, "design": DESIGN_DIR, "project": "docs/00-project", "ops": OPS_DIR}
     for area, name, rel, doc in files:
         exp = repo.expected_dir(bases[area], name)
         if exp is None:
@@ -2234,7 +2238,7 @@ def check_lists(repo: Repo, rep: Report):
         vals = v.get("values") if isinstance(v, dict) else v
         lists[str(name)] = {naming.sumi(x) for x in vals or []}   # 案件の一覧が前の「済み」でも通る
     files: dict[str, list[pathlib.Path]] = {}
-    for base in (REQ_DIR, DESIGN_DIR, "docs/00-project"):
+    for base in (REQ_DIR, DESIGN_DIR, "docs/00-project", OPS_DIR):
         for f in (repo.root / base).rglob("*.yaml") if (repo.root / base).exists() else []:
             files.setdefault(f.name, []).append(f)
     for c in conf.get("checks") or []:
@@ -2500,12 +2504,16 @@ def check_operation_docs(repo: "Repo", rep: Report):
     import doc_due
     import ops_docs
     import stage_report
-    try:
-        found = stage_report.check(repo.root) + ops_docs.check(repo.root, repo.catalog or {}) + doc_due.check(repo.root, repo.catalog or {})
-    except yaml.YAMLError:   # 読めない原本は Y1 が出す
-        return
-    for level, code, where, msg in found:
-        rep.add(level, code, where, msg)
+    cat = repo.catalog or {}
+    for source, look in ((stage_report.FILE, lambda: stage_report.check(repo.root)), (OPS_DIR, lambda: ops_docs.check(repo.root, cat)),
+                         (doc_due.PHASES, lambda: doc_due.check(repo.root, cat))):
+        try:
+            found = look()
+        except yaml.YAMLError as e:   # 誤りの文は原本の行を含むので出さない（鍵の値が混じりうる）
+            m = getattr(e, "problem_mark", None)
+            found = [("error", "Y1", source, f"YAML を読めず、検査できない（{f'{m.line + 1} 行目の近く' if m else '場所は不明'}）")]
+        for level, code, where, msg in found:
+            rep.add(level, code, where, msg)
 
 
 def check_tailoring(repo: "Repo", rep: Report):

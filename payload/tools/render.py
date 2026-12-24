@@ -65,7 +65,7 @@ import fig_zoom
 import render_forms
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE_DIRS = ("docs/00-project", "docs/01-requirements", "docs/02-design")
+SOURCE_DIRS = ("docs/00-project", "docs/01-requirements", "docs/02-design", "docs/03-operations")
 CATALOG = "docs/documents.yaml"
 TRACE = "_trace.html"   # 社内向け: 文書 → 章 → 元の YAML（人が読む面には原本の YAML を出さない）
 OUT = DP.OUT

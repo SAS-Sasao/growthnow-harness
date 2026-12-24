@@ -339,7 +339,7 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
     out: dict[str, str] = {}
     made, ids = {}, {}
     for rel, key in source_paths(catalog).items():
-        s = shp.get(key)
+        s = shp.get(key) or shp.get(("design" if key[0] == "req" else "req", key[1]))   # 置き場と、形を書いた Skill が違う原本（テスト結果・運用保守）
         if s:
             made[rel] = (blank(s["data"], "", s["comments"], fixed, pathlib.PurePosixPath(rel).name), s["comments"])
             defined_ids(made[rel][0], ids)

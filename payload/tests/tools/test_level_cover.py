@@ -584,3 +584,34 @@ def test_C1_tests_external_だけを変えたコミットでも_DL5_を見る(tm
     base = git(tmp_path, "rev-parse", "HEAD")
     commit(tmp_path, "test: 外部結合の結び付けを外す", {"tests/external/access/test_access_partner.py": "x = 1\n"})
     assert any(i["code"] == "DL5" for i in loop_check.check(tmp_path, base)["items"])   # この 1 本だけの範囲でも見る
+
+
+def test_B10_段の原本の前に凍結した仕様の_build_は止めず_後に凍結した仕様は止める(tmp_path, capsys):
+    """build の入口（--build）は、凍結した仕様（最後の spec/vN）に段の原本（外部結合・総合）が 1 つも無ければ、
+    この検査の入る前の作り方で凍結した仕様とみなし、数を出して進める。原本があれば設計の承認と同じ重さで止める。"""
+    from test_loop_check import commit, git
+    its = copy.deepcopy(ITS)
+    del its["items"][0]["patterns"][0]["links"]                        # 通るかは未確認が 2 行（設計の承認ではエラー）
+    root = make(tmp_path, **{f"{D}/06-tests/integration-tests.yaml": its,
+                             f"{D}/06-tests/external-tests.yaml": None, f"{D}/06-tests/system-tests.yaml": None})
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "docs: 凍結")
+    git(root, "tag", "spec/v1")
+    assert LC.main(["--root", str(root), "--check", "--build"]) == 0
+    out = capsys.readouterr().out
+    assert "spec/v1" in out and "止めない" in out and "LV1" in out
+    commit(root, "docs: 段の原本", {f"{D}/06-tests/external-tests.yaml": yaml.safe_dump(XTS, allow_unicode=True),
+                                   f"{D}/06-tests/system-tests.yaml": yaml.safe_dump(STS, allow_unicode=True)})
+    git(root, "tag", "spec/v2")
+    assert LC.main(["--root", str(root), "--check", "--build"]) == 1
+
+
+def test_中間の判断3_古い全体テスト計画は同期しただけでは止めず_計画の承認で止める():
+    """外部 IF のある案件で結合テストが 1 段のままの全体テスト計画は、ふだんは警告。計画の承認（--release req）でエラー。"""
+    import plan_docs
+    res = [(lv, c, "docs/01-requirements/04-plan/test-plan.yaml", m)
+           for lv, c, m in plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"), data=EXT_REQ)]
+    split = [r for r in res if "外部結合テスト" in r[3]]
+    assert split and all(lv == "warn" for lv, *_ in graded(split))
+    assert any(lv == "error" for lv, *_ in graded(split, "req"))

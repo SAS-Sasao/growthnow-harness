@@ -184,3 +184,20 @@ def test_シナリオ4_利益率とリスク費は客先向けの文書に出ず
     (out / "PJ計画書.html").rename(out / "_見積内訳_社内用.html")
     c = run(root, "check", "--today", "2027-01-10")
     assert "PK4" not in c.stdout
+
+
+def test_シナリオ5_合意の期限を過ぎた未合意の項目を知らせる(tmp_path):
+    # 前提: 議事録の承認を確認中のまま、合意の期限を 1 月 9 日にした案件
+    root = agreed_project(tmp_path)
+    kp = root / "docs/00-project/kickoff.yaml"
+    doc = yaml.safe_load(kp.read_text(encoding="utf-8"))
+    doc["agreements"]["minutes"].update({"status": "確認中", "due": "2027-01-09", "inquiry": "INQ-012"})
+    kp.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    # 操作: 期限の前の日と後の日に検査する
+    before = run(root, "check", "--today", "2027-01-08")
+    after = run(root, "check", "--today", "2027-01-10")
+    # 結果: 期限の前は知らせない。過ぎたら PK2 で、単位の名前・期限・問合せの番号を出す
+    assert "PK2" not in before.stdout
+    assert after.returncode == 1
+    line = next(x for x in after.stdout.splitlines() if "PK2" in x)
+    assert "議事録の承認フロー" in line and "2027-01-09" in line and "INQ-012" in line

@@ -279,7 +279,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>社内の語の原本</td>
-<td><div class="cw xl"><code>templates/standards/customer-words.yaml</code>（AI の語・担当の定義の名前とチームの呼び名・道具の名前と操作・版の管理の語。チームの呼び名は、案件の体制（ステークホルダーの役割と呼び名、PJ 計画書の体制）にある名前なら当てない。定義書だけは開発の手順の語（PR・プルリクエスト）・社内の管理の数字・道具と原本の名前も）。読むのは <code class="nw">tools/customer_words.py</code> の <code class="nw">find(text, root, definition)</code></div></td>
+<td><div class="cw xl"><code>templates/standards/customer-words.yaml</code>（AI の語・担当の定義の名前とチームの呼び名・道具の名前と操作・版の管理の語。チームの呼び名は、案件の体制（ステークホルダーの役割と呼び名、PJ 計画書の体制）にある名前なら当てない。定義書だけは開発の手順の語（PR・プルリクエスト）・道具と原本の名前も）。読むのは <code class="nw">tools/customer_words.py</code> の <code class="nw">find(text, root, definition)</code></div></td>
 </tr>
 </tbody>
 </table>
@@ -314,7 +314,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<p>版の呼び方と、社内の管理の数字（同じ PR）。</p>
+<p>版の呼び方と、工数の扱い（同じ PR）。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -338,7 +338,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>工数</td>
-<td><div class="cw xl">工数・指摘の密度・指摘効率は社内の管理とし、定義書に書かない（定義書の追加の語）。レビュー指摘表と変更管理台帳の定義に、客先と共有する範囲を書いた。レビュー指摘表の定義と目録の概要に「工数は社内用のシートで持ち、客先と共有するものには載せない」と書いた。決めは <code class="nw">docs/harness-design.md</code> の決めの表（レビュー指摘表と変更管理台帳の PR で足す）</div></td>
+<td><div class="cw xl">工数は台帳の項目として持ち、客先と共有する（発注元と開発側の両方の作業時間を入力して集計する。オーナー決定 2026-12-24）。レビュー指摘表の定義と目録の概要に、レビューの記録（所属＝発注元／開発側・氏名・作業・工数）と回・人・所属ごとの工数の集計を、変更管理台帳の定義に変更の影響（工数・期間・費用）を書いた。指摘の密度・指摘効率も社内の語にしない。レビュー指摘表の雛形の工数の欄は、レビュー指摘表と変更管理台帳の作業（#71）で発注元・開発側の両方になる。この変更はその後に入れる</div></td>
 </tr>
 </tbody>
 </table>
@@ -367,6 +367,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<p>試しの案件（架空）では N6 が 1 件、N5 が 14 件出た。14 件は全部がその案件の原本の文からで、汎用版の雛形と道具から来るものは 0 件。</p>
 <p>N5 は案件が原本に書いた文にも当たる。当たるのは主に、担当の定義の名前（<code class="nw">interface-designer</code> など）・道具の名前・版をタグで呼ぶ言い方である。</p>
 <p><strong>同期した案件への影響</strong>: 案件で <code class="nw">render.py --office-fit off</code> を回すと、<code>deliverables/00-common/DOC-X04_成果物定義書.pptx</code> が増える。作らないときは、テーラリングで <code class="nw">DOC-X04</code> を「作成しない」にする（理由を書く）。案件の定義の差分は任意（無ければ汎用版の既定で作る）。</p>
 <h2 id="s-版の一覧">版の一覧</h2>

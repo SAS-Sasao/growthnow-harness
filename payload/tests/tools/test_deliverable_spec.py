@@ -18,7 +18,7 @@ from pptx import Presentation
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "docs/documents.yaml"
 
-HOURS_LINE = "工数は社内用のシートで持ち、客先と共有するものには載せない"   # この断り書きだけは「工数」の語を含む
+HOURS_TOTAL = "回・人・所属ごとの工数の集計"
 
 
 def make(tmp: pathlib.Path, files: dict[str, str] | None = None) -> pathlib.Path:
@@ -169,7 +169,7 @@ def test_管理文書は納入物と分け_検収の基準でなく会議と頻�
         if DS.kind(defs, d) == DS.DELIVERABLE:
             assert DS.block_head(defs, d)[2].startswith("検収の基準: "), did
     d = docs["DOC-P15"]
-    assert "工数" not in ("".join(DS.block_head(defs, d)) + DS.purpose(defs, d) + str(DS.part_rows(defs, d))).replace(HOURS_LINE, "")
+    assert HOURS_TOTAL in str(DS.part_rows(defs, d))   # workload is kept in the ledger and shared with the customer
     assert all("発注元と共有する" in str(DS.part_rows(defs, docs[x])) for x in ("DOC-P12-DS", "DOC-P13-DS"))
 
 
@@ -344,23 +344,21 @@ def test_確定待ちは別の節に載せ_spec_check_は承認の関門でエ�
     assert graded[0]["level"] == "error", graded
 
 
-@pytest.mark.parametrize("did", ["DOC-P15", "DOC-P18"])
-def test_指摘表と変更管理台帳は客先と共有する範囲を書き_工数を書かない(did):
+@pytest.mark.parametrize("did, hours", [("DOC-P15", "作業と工数"), ("DOC-P18", "変更の影響（工数・期間・費用）")])
+def test_指摘表と変更管理台帳は客先と共有する範囲と工数を書く(did, hours):
     mine = DS.definitions(ROOT)[did]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
-    assert "客先と共有するのは" in text and "工数" not in (text + mine["grain"]).replace(HOURS_LINE, ""), did
+    assert "客先と共有するのは" in text and hours in text and "社内用" not in text, (did, text)
     assert mine["kind"] == DS.ADMIN and mine["meeting"] and mine["approval"]
 
 
-def test_レビュー指摘表は工数を社内用のシートで持つと1行書き_目録の概要も同じ形にする(tmp_path):
+def test_レビュー指摘表はレビューの記録と工数の集計を書き_目録の概要も同じ形にする(tmp_path):
     cat = catalog(make(tmp_path))
     d = next(d for d in cat["documents"] if d["id"] == "DOC-P15")
-    line = HOURS_LINE
     mine = DS.definitions(ROOT)["DOC-P15"]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
-    assert line in text and line in d["summary"]
-    for t in (text, d["summary"], d["purpose"], *(r["why"] for r in d["readers"])):
-        assert "工数" not in t.replace(line, ""), t
+    assert "所属（発注元か開発側か）と氏名" in text and HOURS_TOTAL in text
+    assert HOURS_TOTAL in d["summary"] and "社内用" not in d["summary"]
 
 
 def test_定義書そのものの承認する人は目録に書いてある(tmp_path):

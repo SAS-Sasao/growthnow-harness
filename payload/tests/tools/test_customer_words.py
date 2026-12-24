@@ -122,8 +122,8 @@ def test_成果物一覧の版の列は承認済みの版と呼び_凡例に形�
 
 
 @pytest.mark.parametrize("text", ["対応工数を書く", "指摘の密度", "指摘効率"])
-def test_定義書では社内の管理の数字も当てる(text):
-    assert CW.find(text, definition=True) and CW.find(text) == [], text
+def test_工数と指摘の指標は客先と共有する語なので当てない(text):
+    assert CW.find(text, definition=True) == [] and CW.find(text) == [], text
 
 
 def test_定義書だけは道具や原本の名前も当てる(tmp_path):

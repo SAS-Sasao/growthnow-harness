@@ -112,3 +112,8 @@ def test_読めない原本があっても_黙って検査を飛ばさない(tmp
     p.write_text("stages: [{level: a\nb: c: d\n", encoding="utf-8")
     got = {(i["code"], i["where"].split(" ")[0]) for i in spec_check.run(tmp_path, None, False).items if i["level"] == "error"}
     assert ("Y1", SR.FILE) in got and ("OM1", OP.OPERATIONS) in got
+
+
+def test_操作マニュアルが指す画面が無ければ_Y3(tmp_path):
+    put(tmp_path, "docs/03-operations/user-manual.yaml", {"items": [{"id": "UM-01", "name": "登録", "screens": ["SC-77"]}]})
+    assert [i["where"] for i in spec_check.run(tmp_path, None, False).items if i["code"] == "Y3"] == ["docs/03-operations/user-manual.yaml"]

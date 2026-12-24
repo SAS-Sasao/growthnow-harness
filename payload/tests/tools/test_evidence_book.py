@@ -598,17 +598,29 @@ def test_画像は刷ったときに表の幅いっぱいになる大きさで�
 
 
 # ---------------------------------------------------------------- Release に添える前の確かめ（レビューの指摘 11）
-@pytest.mark.parametrize("vis,ok", [("PUBLIC", False), ("PRIVATE", True), ("INTERNAL", True), ("", False)])
-def test_公開のリポジトリの_Release_には証跡を添えさせない(vis, ok):
-    """公開のリポジトリの Release は誰でも取れる。画面・ログ・DB の記録は、非公開と確かめられたときだけ添える（分からなければ止める）。"""
+@pytest.mark.parametrize("got,ok", [
+    ((0, '{"visibility": "public", "private": false}'), False),
+    ((0, '{"visibility": "private", "private": true}'), True),
+    ((0, '{"visibility": "internal", "private": true}'), True),
+    ((0, ""), False),                                           # 空の答え
+    ((0, '{"name": "x"}'), False),                              # visibility の無い答え
+    ((1, "HTTP 404: Not Found"), False),                        # 権限が無い・見つからない
+    (None, False),                                              # gh が起動できない・時間切れ
+])
+def test_公開のリポジトリの_Release_には証跡を添えさせない(monkeypatch, got, ok):
+    """公開のリポジトリの Release は誰でも取れる。画面・ログ・DB の記録は、非公開と確かめられたときだけ添える。
+    公開の範囲は REST（gh api repos/{owner}/{repo} の visibility）で取る（GraphQL を使う gh repo view はクラウドで動かない。#93）。
+    取れなかったとき（権限なし・通信の失敗・空）は公開とみなして添えない側に倒す。"""
+    monkeypatch.setenv("GH_REPO", "o/r")
     calls = []
 
-    def runner(args):
-        calls.append(args)
-        return vis + "\n"
-    got, msg = EB.attach_check(runner)
-    assert got is ok, msg
-    assert calls and calls[0][:3] == ["gh", "repo", "view"] and "visibility" in " ".join(calls[0])
+    def run(cmd, cwd, timeout=60):
+        calls.append(cmd)
+        return got
+    ok_, msg = EB.attach_check(run)
+    assert ok_ is ok, msg
+    assert calls and calls[0][:3] == ["gh", "api", "repos/o/r"], calls
+    assert not any(c[:3] == ["gh", "repo", "view"] for c in calls)
     if not ok:
         assert "添えない" in msg
 
@@ -616,6 +628,7 @@ def test_公開のリポジトリの_Release_には証跡を添えさせない(v
 def test_撮り方の約束の_Release_の手順は_添える前に非公開を確かめる():
     t = (ROOT / ".claude/skills/build-loop/references/evidence.md").read_text(encoding="utf-8")
     assert "evidence_book.py attach-check" in t and "visibility" in t and "公開" in t
+    assert "gh repo view" not in t and "gh api repos/" in t
 
 
 def test_テストの名前の_UT_番号は単語の頭からだけ読み_桁を切らない(tmp_path):

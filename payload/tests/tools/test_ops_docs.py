@@ -112,3 +112,16 @@ def test_運用手順書の_Excel_は_1作業1シートで_実測値と記録の
 def test_手順が無ければ作らない(tmp_path):
     out = tmp_path / "o02.xlsx"
     assert OP.build_procedures(tmp_path, {"id": "DOC-O02", "name": "運用手順書"}, out) and not out.exists()
+
+
+def test_失敗のときに指す手順は_手順の名前を先に出す(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    redo = {**ITEM, "id": "OP-02", "name": "取り込みをやり直す手順"}
+    look = {**ITEM, "steps": [{"do": "画面を開く", "expect": "完了と出る", "on_fail": "OP-02 を行う"}]}
+    for rel, d in ((OP.OPERATIONS, {"tasks": [TASK]}), (OP.PROCEDURES, {"items": [look, redo]})):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(yaml.safe_dump(d, allow_unicode=True), encoding="utf-8")
+    out = tmp_path / "o02.xlsx"
+    assert OP.build_procedures(tmp_path, {"id": "DOC-O02", "name": "運用手順書"}, out) == []
+    text = [str(c.value) for w in openpyxl.load_workbook(out) for r in w.iter_rows() for c in r if c.value]
+    assert "取り込みをやり直す手順（OP-02）を行う" in text

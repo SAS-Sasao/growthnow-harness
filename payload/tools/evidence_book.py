@@ -40,6 +40,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
+import id_shapes  # noqa: E402
 import evidence_capture as EC  # noqa: E402
 import revisions as REV  # noqa: E402
 import doc_layout as DL  # noqa: E402
@@ -56,7 +57,7 @@ LOG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)
 DBJ_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.db\.json$", re.I)
 CRUD = "docs/02-design/04-data/crud.yaml"
 LOG_SHOW = 30     # 成績書に載せるログの行の上限（全文はファイル）
-UT_RE = re.compile(r"UT_?(\d{3})", re.I)
+UT_RE = re.compile(id_shapes.TEST_NAME_UT, re.I)   # spec_check の U3 と同じ形（単語の頭の UT だけ。桁は切らない。レビューの指摘 13）
 WRAP = 1.3   # 折り返しの幅（字の数）= 列の幅 × これ。列の幅 1 は実際に約 10 px、半角の字は約 6.7 px（下の COL_PX の実測）
 IMG_KEEP_W = 1600   # 画像の画素はこの幅まで落とさずに持つ（Excel で拡大して読める）。超えるときだけ縮める
 ROW_PT = 15.0     # 画像を置く行の高さ（pt）。行の高さを固定して、画像の下端を行で数える

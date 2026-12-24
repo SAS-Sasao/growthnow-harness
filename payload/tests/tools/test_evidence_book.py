@@ -595,3 +595,24 @@ def test_画像は刷ったときに表の幅いっぱいになる大きさで�
     table_px = sum(w * EB.COL_PX + EB.COL_PAD_PX for _, w in EB.PAT_COLS)
     for im in ws._images:
         assert 0.95 * table_px <= im.anchor.ext.cx / 9525 <= table_px
+
+
+# ---------------------------------------------------------------- Release に添える前の確かめ（レビューの指摘 11）
+@pytest.mark.parametrize("vis,ok", [("PUBLIC", False), ("PRIVATE", True), ("INTERNAL", True), ("", False)])
+def test_公開のリポジトリの_Release_には証跡を添えさせない(vis, ok):
+    """公開のリポジトリの Release は誰でも取れる。画面・ログ・DB の記録は、非公開と確かめられたときだけ添える（分からなければ止める）。"""
+    calls = []
+
+    def runner(args):
+        calls.append(args)
+        return vis + "\n"
+    got, msg = EB.attach_check(runner)
+    assert got is ok, msg
+    assert calls and calls[0][:3] == ["gh", "repo", "view"] and "visibility" in " ".join(calls[0])
+    if not ok:
+        assert "添えない" in msg
+
+
+def test_撮り方の約束の_Release_の手順は_添える前に非公開を確かめる():
+    t = (ROOT / ".claude/skills/build-loop/references/evidence.md").read_text(encoding="utf-8")
+    assert "evidence_book.py attach-check" in t and "visibility" in t and "公開" in t

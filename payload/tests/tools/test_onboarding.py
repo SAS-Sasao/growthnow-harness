@@ -296,3 +296,30 @@ def test_render_は案件概要を社内向けの名前で作り_成果物一覧
     assert "DOC-X05" in (out / "_trace.html").read_text(encoding="utf-8")
     for p in out.rglob("DOC-P01_*.html"):
         assert "案件の連絡の部屋" not in p.read_text(encoding="utf-8")   # 受け入れの窓口は客先向けの PJ 計画書に出さない
+
+
+def test_窓口が無いだけではフェーズゲートでも止めない():
+    full, _ = sources(FILES)
+    full["docs/01-requirements/04-plan/plan.yaml"] = {k: v for k, v in full["docs/01-requirements/04-plan/plan.yaml"].items() if k != "onboarding"}
+    found = onboarding.check(full, gate=True)
+    assert [(lv, c) for lv, c, msg in found if "窓口" in msg] == [("警告", "OB-C1")]   # 設計 2 章 OB-8: 止めはしない
+
+
+def test_spec_check_は案件概要の欠けを出し_章の欄と要確認の残りはフェーズゲートで止め_窓口と根拠は止めない(tmp_path):
+    import test_spec_check as T
+    files = {
+        T.R("plan.yaml"): "team: [{role: PM, who: SH-01}]\n",   # purpose・project_goals・meetings・大日程・マイルストーン・窓口が無い
+        T.R("scope.yaml"): "in_scope: [{item: 受注}]\nout_of_scope: [{item: 仕入, reason: 別の案件}]\n",
+        "docs/00-project/decisions.yaml": "items: [{id: DC-009, decision: 根拠の無い決定, decided_on: 2027-05-01, decided_by: PM, affects: [FN-001]}]\n",
+        "docs/00-project/impact-reviews.yaml": FILES["docs/00-project/impact-reviews.yaml"],
+    }
+    root = T.make(tmp_path, files)
+
+    def items(release=None):
+        import spec_check
+        return {(i["level"], i["code"]) for i in spec_check.run(root, release, False).items if i["code"] in ("OB1", "OB2", "OB5")}
+    work = items()
+    assert {("warn", "OB1"), ("warn", "OB5")} <= work and ("info", "OB2") in work
+    gate = items("req")
+    assert {("error", "OB1"), ("error", "OB5"), ("info", "OB2")} <= gate
+    assert ("error", "OB2") not in gate

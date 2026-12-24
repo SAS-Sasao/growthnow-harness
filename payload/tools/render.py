@@ -3134,6 +3134,9 @@ def norm(text: str) -> str:
     # 原本へのリンクは比べない。ブランチ名は「req/2026-12-19-…」のように / を含み、CI は切り離した HEAD で作り、
     # remote の無い写しではリンク自体が付かない。リンクの文字（原本のパス）だけ比べる
     text = _re.sub(r'<a href="https://github\.com/[^"]*/blob/[^"]*">(.*?)</a>', r"\1", text)
+    # 作った日で変わる所（案件概要の次のマイルストーン・大日程の今日の線）は比べない。印は tools/onboarding.py の DATED_*
+    import onboarding as _ob
+    text = _re.sub(_re.escape(_ob.DATED_OPEN) + r".*?" + _re.escape(_ob.DATED_CLOSE), "", text, flags=_re.S)
     return _re.sub(r"\d{4}-\d{2}-\d{2}", "", text)
 
 

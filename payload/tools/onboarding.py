@@ -40,8 +40,12 @@ OPEN_RISK = {"未着手", "対応中"}
 IMPACT_ORDER = {"高": 0, "中": 1, "低": 2}
 GLOSSARY_TOP = 20
 INQUIRIES_TOP = 20   # 回答の無い問合せは期限の近い順にこの数まで。全部は問合せ一覧（DOC-P11）
+NEXT_Q = "次のマイルストーンは何か"
 SHORT = 80           # 問いの文はこの字数で切る（全文は問合せ一覧）
 DECISIONS_TOP = 10
+# 作った日で変わる所（次のマイルストーン・大日程の今日の線）の印。render.py --check は比べる前に印の間を除く
+# （日をまたいで回すと作り直しを求めて CI が落ちていた。独立レビュー rev83 の指摘 5）
+DATED_OPEN, DATED_CLOSE = "<!--dated-->", "<!--/dated-->"
 
 # 章: (アンカー, 名前, 冒頭の文)
 CHAPTERS = [
@@ -396,7 +400,7 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
     sent = sum(1 for i in m["inquiries"] if naming.sumi(i["status"]) == "送付済")
     q.append(("1 日目", "回答の無い問合せは何件で、そのうち送ってあるのは何件か", f'{len(m["inquiries"])} 件（送付済 {sent} 件）', "ob-open"))
     if m["next_milestone"]:
-        q.append(("1 日目", "次のマイルストーンは何か", f'{m["next_milestone"]["name"]}（{m["next_milestone"]["date"]}）', "ob-schedule"))
+        q.append(("1 日目", NEXT_Q, f'{m["next_milestone"]["name"]}（{m["next_milestone"]["date"]}）', "ob-schedule"))
     q.append(("1 週目", "前回の承認から後の段の文書で確かめていない組は何件か", impact_label(imp), "ob-change"))
     m["questions"] = q
     # 原本の文の中の人の ID（SH-NN）は呼び名にする（目録・案件の定義・文書の対応は人の文でないので触らない）
@@ -427,6 +431,10 @@ def _table(label: str, heads: list[tuple[str, str]], rows: list[list[str]]) -> s
 
 def _short(text: str, n: int = SHORT) -> str:
     return text if len(text) <= n else text[:n].rstrip() + "…"
+
+
+def _dated(fragment: str) -> str:
+    return f"{DATED_OPEN}{fragment}{DATED_CLOSE}" if fragment else ""
 
 
 def _p(text: str, cls: str = "") -> str:
@@ -495,8 +503,9 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
     b = []
     for st, chs in stages.items():
         links = "・".join(f'<a href="#{CHAPTERS[c - 1][0]}">{c} {esc(CHAPTERS[c - 1][1])}</a>' for c in chs)
-        qs = "".join(f'<li>{esc(qq)}<details><summary>答え</summary><p>{esc(a)}（<a href="#{anc}">{esc(CHAPTERS[[c[0] for c in CHAPTERS].index(anc)][1])}</a>）</p></details></li>'
-                     for s, qq, a, anc in m["questions"] if s == st)
+        qs = "".join((_dated if qq == NEXT_Q else str)(
+            f'<li>{esc(qq)}<details><summary>答え</summary><p>{esc(a)}（<a href="#{anc}">{esc(CHAPTERS[[c[0] for c in CHAPTERS].index(anc)][1])}</a>）</p></details></li>')
+            for s, qq, a, anc in m["questions"] if s == st)
         b.append(f'<h3>{esc(st)}</h3><p>読む章: {links}</p>' + (f"<p>確かめの問い:</p><ul>{qs}</ul>" if qs else ""))
     chapter(0, "".join(b))
     # 2 目的と目標
@@ -584,9 +593,9 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
     chapter(7, "".join(b))
     # 9 日程
     day = dt.date.fromisoformat(m["today"]) if re.fullmatch(r"\d{4}-\d{2}-\d{2}", m["today"]) else None
-    b = [_fig(figure, "master_schedule", "フェーズごとの大日程と今日の位置", **({"today": day} if day else {})) if m["phases"] else ""]
-    b.append(_p(f'今日（{m["today"]}）の次のマイルストーン: {m["next_milestone"]["name"]}（{m["next_milestone"]["date"]}）')
-             if m["next_milestone"] else _p(f'今日（{m["today"]}）より後のマイルストーンが無い', "empty"))
+    b = [_dated(_fig(figure, "master_schedule", "フェーズごとの大日程と今日の位置", **({"today": day} if day else {}))) if m["phases"] else ""]
+    b.append(_dated(_p(f'今日（{m["today"]}）の次のマイルストーン: {m["next_milestone"]["name"]}（{m["next_milestone"]["date"]}）')
+                    if m["next_milestone"] else _p(f'今日（{m["today"]}）より後のマイルストーンが無い', "empty")))
     b.append(_table("マイルストーン", [("マイルストーン", "mid"), ("日付", "short"), ("承認のタグ", "short")],
                     [[esc(x["name"]), esc(x["date"]), esc(x["gate"])] for x in m["milestones"]])
              if m["milestones"] else _p("マイルストーンがまだ無い（PJ 計画の原本のマイルストーンの欄）", "empty"))

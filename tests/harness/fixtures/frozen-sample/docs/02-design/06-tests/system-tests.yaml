@@ -1,0 +1,14 @@
+meta: {title: 総合テスト}
+items:
+  - id: ST-01
+    name: 電話の注文を受けて受注を登録する
+    processes: [BP-01]
+    roles: [SH-01]
+    environment: 総合テストの環境（本番と同じ構成を小さく）
+    data: 架空の利用者「営業事務 A」と、受注 0 件の状態
+    patterns:
+      - id: P1
+        name: 注文を受けて受注ができる
+        outcomes: [BP-01#END1]
+        steps:
+          - {who: SH-01, step: 注文を受け、受注の画面で受注日を入れて登録する, expected: [受注の表に 1 件でき、受注番号が出る]}

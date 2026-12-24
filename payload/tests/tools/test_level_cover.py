@@ -335,3 +335,15 @@ def test_外部結合の_tests_external_で結び付けたシナリオも数え_
     commit(tmp_path, "feat: 緑 UT-702 相手の口", {"tests/external/access/test_access_partner.py": ext + "\n# 相手の口\n",
                                               "src/app/access.py": "def login(who):\n    return None\n"}, RED)
     assert "DL3" in [i["code"] for i in LC.check(tmp_path, "main")["items"] if i["kind"] == "error"]
+
+
+def test_成果物の一覧に段の原本がまだ載っていない間は_原本の無いことを設計の承認で止めない(tmp_path):
+    """成果物の一覧（documents.yaml の layout）に載る前の原本は meta.renders_to を書けない（M2）。載ったら止める。"""
+    layout = {"layout": {"docs/02-design": {"06-tests": ["integration-tests.yaml"]}}, "documents": []}
+    root = make(tmp_path, **{f"{D}/06-tests/system-tests.yaml": None, "docs/documents.yaml": layout})
+    got = [(lv, c) for lv, c, w, m in LC.check(repo(root), "spec") if "system-tests.yaml" in m and "原本" in m]
+    assert got and all(lv == "info" for lv, _ in got)
+    layout["layout"]["docs/02-design"]["06-tests"].append("system-tests.yaml")
+    root = make(tmp_path, **{f"{D}/06-tests/system-tests.yaml": None, "docs/documents.yaml": layout})
+    got = [(lv, c) for lv, c, w, m in LC.check(repo(root), "spec") if "system-tests.yaml" in m and "原本" in m]
+    assert got and all(lv == "warn" and c == "LV3" for lv, c in got)

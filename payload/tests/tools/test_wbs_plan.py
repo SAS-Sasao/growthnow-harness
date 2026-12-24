@@ -203,3 +203,20 @@ def test_大日程に置くフェーズの無い工程の行は_黙って落と�
     assert W.run(root, "design", False) == 0
     out = capsys.readouterr().out
     assert "外部結合テスト" in out and "置くフェーズが無い" in out, out
+
+
+def test_前の版の_it_の行は_外部_IF_を通るシナリオなら_xt_の行と同じとみなし_key_を直す():
+    """切り直しの前に from-design --write を回しても、前の版の it: の行と新しい xt: の行が二重にならない（独立レビュー S1）。"""
+    old = {"key": "it:IT-01:P1", "from": "設計", "phase": "4", "area": "アプリ", "scope": "受注", "task": "注文から出荷指示まで", "deliverable": "与信の内"}
+    new = {**old, "key": "xt:IT-01:P1"}
+    d = W.diff({"wbs": {"items": [old]}}, [new], "design")
+    assert not d["add"] and not d["gone"] and d["rekey"] == [(old, new)]
+
+
+def test_古い名前の工程の対応と作業の段も効く():
+    plan = yaml.safe_load(PLAN)
+    plan["wbs"]["phase_kinds"] = {"4": ["結合テスト", "総合テスト"]}
+    plan["wbs"]["kind_steps"] = {"結合テスト": ["準備", "実施"]}
+    pk = W.phase_kinds(plan)
+    assert pk[W.INNER]["phase"] == pk[W.OUTER]["phase"] == "4" and "総合テスト" in pk
+    assert W.kind_steps(plan, W.INNER)[0] == ["準備", "実施"] and W.kind_steps(plan, W.OUTER)[0] == ["準備", "実施"]

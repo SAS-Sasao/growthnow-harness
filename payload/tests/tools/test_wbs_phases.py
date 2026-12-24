@@ -295,3 +295,78 @@ def test_W12_外部_IF_を通るシナリオがあるのに外部結合テスト
     assert got and got[0][:2] == ("warn", "W12") and "外部結合テスト" in got[0][2] and "1" in got[0][2], got   # F9: 行の数も出す
     ok = plan.replace('  - {wbs: "5", task: 総合テスト}', '  - {wbs: "5", task: 外部結合テスト}\n  - {wbs: "6", task: 総合テスト}')
     assert P.check_kinds(root, yaml.safe_load(ok)) == []
+
+
+# ---------------------------------------------------------------- 引き継ぎの漏れ（独立レビュー S1・F1・F2・F4）
+def test_切り直しは_wbs_の_phase_kinds_の番号と工程の名前も直す():
+    plan = yaml.safe_load(PLAN)
+    plan["wbs"]["phase_kinds"] = {"2": ["基本設計", "詳細設計"], "3": "実装", "4": ["結合テスト", "総合テスト"], "5": "移行"}
+    res = P.split(plan, PHASES)
+    tops = {r["wbs"]: r["task"] for r in res.schedule if "." not in r["wbs"]}
+    pk = res.phase_kinds
+    assert pk is not None
+    assert pk.get("4") == "実装" and pk.get("9") == "移行", pk        # 番号の変わった行は新しい番号
+    assert not {"2", "3", "5", "6", "7"} & {k for k in pk if pk[k] != tops.get(k)}, pk   # 分けた行は名前で引けるので外す
+    assert all(v in [p["name"] for p in PHASES] for vs in pk.values() for v in (vs if isinstance(vs, list) else [vs]))
+
+
+def test_全体テスト計画の段だけが束ねでも_書くと分ける(tmp_path):
+    plan = yaml.safe_load(PLAN)
+    fixed = P.split(plan, PHASES).as_plan(plan)
+    root = make(tmp_path, {"docs/01-requirements/04-plan/plan.yaml": yaml.safe_dump(fixed, allow_unicode=True, sort_keys=False),
+                           "docs/01-requirements/04-plan/test-plan.yaml": TEST_PLAN})
+    assert P.check_levels(_load(root, "docs/01-requirements/04-plan/test-plan.yaml"), PHASES)
+    assert P.run(root, True, PHASES) == 0
+    tp = _load(root, "docs/01-requirements/04-plan/test-plan.yaml")
+    assert [x["name"] for x in tp["levels"]] == ["単体テスト", "内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト"]
+    assert P.check_levels(tp, PHASES) == []
+
+
+LEDGER = """
+meta: {{title: フェーズ完了台帳}}
+phases:
+  - id: PH-3
+    name: 設計
+    status: {status}
+    gate: spec/v1
+conditions:
+  - {{id: PH-3-C1, phase: PH-3, check: ゲートの記録, text: フェーズゲートを通した記録がある, result: 未確認, evidence: ""}}
+"""
+
+
+def test_承認したフェーズを分けるときは_台帳を変えずに止める(tmp_path):
+    root = _root(tmp_path)
+    (root / "docs/00-project").mkdir(parents=True, exist_ok=True)
+    (root / "docs/00-project/phases.yaml").write_text(LEDGER.format(status="承認済"), encoding="utf-8")
+    before = (root / "docs/01-requirements/04-plan/plan.yaml").read_text(encoding="utf-8")
+    assert P.run(root, True, PHASES) == 1
+    assert (root / "docs/01-requirements/04-plan/plan.yaml").read_text(encoding="utf-8") == before
+
+
+def test_台帳は分けたフェーズの名前とゲートに合わせ_新しいフェーズの行を足す(tmp_path):
+    root = _root(tmp_path)
+    (root / "docs/00-project").mkdir(parents=True, exist_ok=True)
+    (root / "docs/00-project/phases.yaml").write_text(LEDGER.format(status="実施中"), encoding="utf-8")
+    assert P.run(root, True, PHASES) == 0
+    led = _load(root, "docs/00-project/phases.yaml")
+    rows = {r["id"]: r for r in led["phases"]}
+    assert rows["PH-3"]["name"] == "基本設計" and not rows["PH-3"].get("gate")
+    assert rows["PH-8"]["name"] == "詳細設計" and rows["PH-8"]["gate"] == "spec/v1"
+    c1 = next(c for c in led["conditions"] if c["id"] == "PH-3-C1")
+    assert c1["result"] == "対象外" and "PH-8" in c1["evidence"]                 # ゲートは詳細設計へ移った
+    assert any(c["phase"] == "PH-8" and c["check"] == "ゲートの記録" for c in led["conditions"])
+
+
+# ---------------------------------------------------------------- 期間（独立レビュー S3）
+def test_下の大日程の行が無いフェーズの期間は_そこに入る_WBS_の行の日付から決める():
+    plan = yaml.safe_load(PLAN)
+    for x in plan["wbs"]["items"]:
+        if x.get("key") == "dd:FN-001":
+            x["start"], x["end"] = "2027-07-01", "2027-08-20"
+        if x.get("key") == "bd:BP-01":
+            x["start"], x["end"] = "2027-06-01", "2027-08-10"
+    res = P.split(plan, PHASES)
+    by = {r["task"]: r for r in res.schedule}
+    assert (by["詳細設計"]["start"], by["詳細設計"]["end"]) == ("2027-07-01", "2027-08-27")   # 行の最初の日とゲートの日
+    assert (by["基本設計"]["start"], by["基本設計"]["end"]) == ("2027-06-01", "2027-08-10")   # 大日程の下の行と WBS の行の両方を覆う
+    assert not [n for n in res.notes if "詳細設計" in n and "下の行が無い" in n]

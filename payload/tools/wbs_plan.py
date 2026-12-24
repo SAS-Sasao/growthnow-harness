@@ -328,8 +328,10 @@ def unit_label(u: dict) -> str:
     return u["name"] if u["kind"] == "共通" else f"{u['name']}（{u['kind']}）"
 
 
-def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple[list[dict], dict, dict[str, int]]:
-    """行の案 [{key, from, phase, area, scope, task, deliverable, by, person?, start, end, steps?}]、使う L6 の比、規模。"""
+def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str,
+              missing: dict[str, int] | None = None) -> tuple[list[dict], dict, dict[str, int]]:
+    """行の案 [{key, from, phase, area, scope, task, deliverable, by, person?, start, end, steps?}]、使う L6 の比、規模。
+    missing を渡すと、大日程に置くフェーズが無くて作らなかった行の数を工程ごとに足す（黙って落とさない。独立レビュー F9）。"""
     src = Source(root, catalog, mode)
     pk = phase_kinds(plan)
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
@@ -347,7 +349,11 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
     fname = {f["id"]: f["name"] for f in src.functions()}
 
     def row(kind, key, area, scope, task, deliverable, note=None, each=""):
-        if kind not in pk or each in skip:
+        if each in skip:
+            return
+        if kind not in pk:
+            if missing is not None:
+                missing[kind] = missing.get(kind, 0) + 1
             return
         ph = pk[kind]
         steps, split = kind_steps(plan, kind)
@@ -657,7 +663,8 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
     if not pk:
         print("wbs_plan: 大日程（schedule の一番上の段）に設計以降の工程が見つからない。wbs.phase_kinds で番号と工程を対応させる", file=sys.stderr)
         return 1
-    rows, split_need, sizes = proposals(root, plan, catalog, mode)
+    missing: dict[str, int] = {}
+    rows, split_need, sizes = proposals(root, plan, catalog, mode, missing)
     d = diff(plan, rows, mode, catalog)
     print(f"wbs_plan {'from-design' if mode == 'design' else 'from-requirements'}: 元 = {'設計の原本' if mode == 'design' else '要件の想定（仮の行）'}")
     print("  工程とフェーズ: " + "・".join(f"{k} → {v['phase']} {v['name']}" for k, v in pk.items()))
@@ -667,6 +674,8 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
         by_kind[r["key"].split(":")[0]] = by_kind.get(r["key"].split(":")[0], 0) + 1
     rev = {v: k for k, v in PREFIX.items()}
     print("  行の案: " + "・".join(f"{rev[k]} {n}" for k, n in by_kind.items()) + f"（L5 の数。合計 {len(rows)}）")
+    for k, n in missing.items():
+        print(f"  作らない: {k} の行 {n} 行は、大日程の第 1 階層に置くフェーズが無い（第 1 階層に {k} を足すか、wbs.phase_kinds で置くフェーズを決める）")
     print(f"  足す {len(d['add'])}・仮の行を置き換える {len(d['replace'])}・同じ {d['same']}・人の行と違う {len(d['differ'])}・原本に無くなった {len(d['gone'])}")
     for old, new, ch in d["differ"][:30]:
         print(f"  違う（直さない）: {old.get('key')}: " + "・".join(f"{k} 「{a}」→「{b}」" for k, a, b in ch))

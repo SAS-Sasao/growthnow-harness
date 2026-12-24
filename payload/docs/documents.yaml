@@ -133,7 +133,7 @@ legend:
     - {name: 要件定義, letters: [R]}
     - {name: 基本設計, letters: [D, I], aliases: [外部設計, 方式設計], prefix: bd}
     - {name: 詳細設計, letters: [], aliases: [内部設計], prefix: dd}   # 単体テスト仕様書など、文書の phase で指す
-    - {name: 実装, letters: [B], aliases: [製造, プログラミング], prefix: impl}
+    - {name: 実装, letters: [B], aliases: [製造, プログラミング, 開発], prefix: impl}
     - name: テスト
       letters: [T]
       parts:

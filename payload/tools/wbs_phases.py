@@ -143,9 +143,29 @@ def _words(phases: list[dict]) -> list[tuple[str, str]]:
                   key=lambda x: len(x[0]), reverse=True)
 
 
+# 束ねの言葉の前に来てよい字（語の頭。「運用テスト」の「テスト」は束ねでない）。名前が別に当たった文では、並べる区切りの後だけ
+# （「設計・開発」は束ね、「実装（単体のテストを含む）」の「テスト」は実装の説明なので数えない）
+LIST_SEP = set(" \t・、,，/／と及")
+BOUND = LIST_SEP | set("\u3000（(「『【の")
+
+
+def _bundles(rest: str, gen: list[tuple[str, list[str]]], within: list[str] | None, bound=BOUND) -> list[str]:
+    """rest の中の束ねの言葉（語の頭にあるもの）が指すフェーズ。長い言葉から引き、引いた所は消す（「結合テスト」の中の「テスト」を数えない）。"""
+    out: list[str] = []
+    for w, ends in gen:
+        i = rest.find(w)
+        while i >= 0:
+            if i == 0 or rest[i - 1] in bound:
+                out += [e for e in ends if within is None or e in within]
+                rest = rest[:i] + "\u3000" * len(w) + rest[i + len(w):]
+            i = rest.find(w, i + 1)
+    return out
+
+
 def match(name, phases: list[dict], within: list[str] | None = None) -> list[str]:
     """名前 → 当たる WBS の第 1 階層のフェーズ（原本の順）。
-    原本の名前・別名が入っていればそのフェーズ。入っていなければ束ねの言葉（設計・テスト）で終わるフェーズを全部。
+    原本の名前・別名が入っていればそのフェーズ。束ねの言葉（設計・結合テスト・テスト）が語の頭にあれば、その言葉で終わるフェーズを全部
+    （「設計・開発」= 基本設計・詳細設計・実装。「運用テスト」「性能テスト」は前に別の語が付くので束ねでない）。
     「移行の設計」のように「フェーズの名前 + の + 束ねの言葉」なら後ろの言葉が主（設計）。
     within を渡すと、その候補の中だけで引き、候補の違いの言葉（外部・内部・受入 など）でも引く。"""
     text = s(name)
@@ -161,16 +181,14 @@ def match(name, phases: list[dict], within: list[str] | None = None) -> list[str
         for w, ends in gen:   # 「移行の設計」: 名前の後の「の + 束ねの言葉」が主
             if rest.endswith("\u3000の" + w) or re.search("\u3000の" + re.escape(w) + r"(?![^\s（(])", rest):
                 hits = list(ends)
+                rest = ""
                 break
     if within is not None:
         hits = [h for h in hits if h in within]
         if not hits:
             hits = [to for w, to in sorted(_weak(within, phases).items(), key=lambda x: len(x[0]), reverse=True) if w in rest]
-    if not hits:
-        for w, ends in gen:
-            if w in rest:
-                hits = [e for e in ends if within is None or e in within]
-                break
+    if within is None or not hits:
+        hits += _bundles(rest, gen, within, LIST_SEP if hits else BOUND)
     return _order(hits, phases)
 
 
@@ -274,12 +292,15 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
     dissolved: dict[str, list[str]] = {}   # 消える束ねの行の前の番号 → 分けた先のフェーズ
     split_of: dict[str, list[str]] = {}
     old_l1: dict[str, Node] = {}
-    for top in tree(plan.get("schedule") or []):
+    tops_all = tree(plan.get("schedule") or [])
+    taken = _singles(tops_all, phases)   # 第 1 階層にもうあるフェーズ（束ねた行から 2 度作らない）
+    for top in tops_all:
         old_l1[top.no] = top
-        ts = match(top.name, phases)
-        if len(ts) <= 1:
+        ts = _bundle_of(top.name, phases, taken)
+        if not ts:
             out.append((top.name, top, None, "", []))
             continue
+        taken |= set(ts)
         split_of[top.name] = ts
         dissolved[top.no] = ts
         buckets: dict[str, dict] = {t: {"up": None, "kids": []} for t in ts}
@@ -518,6 +539,17 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
     return Result(new_rows, items, new_ms, new_tp, new_est, renumber, expand, keys, notes, changed, split_of, level_src)
 
 
+def _singles(tops: list[Node], phases: list[dict]) -> set[str]:
+    """第 1 階層で 1 つのフェーズだけに当たる行のフェーズ。"""
+    return {m[0] for n in tops for m in [match(n.name, phases)] if len(m) == 1}
+
+
+def _bundle_of(name: str, phases: list[dict], taken: set[str]) -> list[str]:
+    """束ねた第 1 階層の行が分かれる先（ほかの行がもう持つフェーズを除く）。束ねでなければ []。"""
+    ts = match(name, phases)
+    return [t for t in ts if t not in taken] if len(ts) > 1 else []
+
+
 def _seq(no: str) -> tuple:
     return tuple(int(x) if x.isdigit() else 0 for x in no.split("."))
 
@@ -537,18 +569,43 @@ def check(plan: dict, phases: list[dict]) -> list[tuple[str, str, str]]:
     out = []
     last, last_name = -1, ""
     tg = targets(phases)
-    for top in tree(plan.get("schedule") or []) if isinstance(plan, dict) else []:
-        ts = match(top.name, phases)
-        if len(ts) > 1:
+    tops = tree(plan.get("schedule") or []) if isinstance(plan, dict) else []
+    taken = _singles(tops, phases)
+    for top in tops:
+        ts = _bundle_of(top.name, phases, taken)
+        taken |= set(ts)
+        if ts:
             out.append(("warn", "W12", f"大日程の第 1 階層の {top.no}「{top.name}」がフェーズの原本の {'・'.join(ts)} を束ねている。"
                                        f"フェーズごとの行に分ける（{CMD} で案を見る。--write で番号を指す所も直す）"))
             continue
+        ts = match(top.name, phases)
         if len(ts) == 1:
             i = tg.index(ts[0])
             if i < last:
                 out.append(("warn", "W12", f"大日程の第 1 階層の {top.no}「{top.name}」が「{last_name}」より後にあり、フェーズの原本の順でない"))
             else:
                 last, last_name = i, top.name
+    return out
+
+
+def check_kinds(root: pathlib.Path, plan: dict) -> list[tuple[str, str, str]]:
+    """W12（警告）: 結合テストのシナリオの段（内部結合・外部結合。外部 IF を通るかで決まる）の行を置くフェーズが大日程に無い。
+    そのシナリオの WBS の行は作られない（独立レビュー F9: 黙って落ちていた）。"""
+    import wbs_plan as WP
+    if not isinstance(plan, dict):
+        return []
+    try:
+        levels = WP.scenario_levels(pathlib.Path(root))
+    except Exception:   # noqa: BLE001  設計の原本が読めなければ確かめない
+        return []
+    pk = WP.phase_kinds(plan)
+    out = []
+    for kind in (WP.INNER, WP.OUTER):
+        n = sum(1 for v in levels.values() if v == kind)
+        if n and kind not in pk:
+            why = "外部 IF を通る" if kind == WP.OUTER else "システムの中で完結する"
+            out.append(("warn", "W12", f"{why}結合テストのシナリオが {n} 件あるが、その行を置くフェーズ（{kind}）が大日程の第 1 階層に無い。"
+                                       f"シナリオの WBS の行は作られない。第 1 階層に {kind} を足すか、wbs.phase_kinds で置くフェーズを決める"))
     return out
 
 

@@ -2060,6 +2060,8 @@ def check_wbs(repo: "Repo", rep: Report):
         (rep.err if level == "error" else rep.warn)(code, where, msg)
     for level, code, msg in wbs_phases.check_levels(repo.r("test-plan.yaml"), phs):
         (rep.err if level == "error" else rep.warn)(code, repo.rp("test-plan.yaml"), msg)
+    for level, code, msg in wbs_phases.check_kinds(repo.root, doc):   # 結合テストのシナリオの行を置くフェーズが無い（独立レビュー F9）
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
     if "wbs" not in doc:
         return
     # W3 Excel のチーム・担当者の列に出す呼び名が長い（全角 8 字超。列が広がり線表が右へ押される。2026-12-20 リードの判断 70-l）

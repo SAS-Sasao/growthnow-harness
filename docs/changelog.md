@@ -7,6 +7,7 @@
 版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。
 
 - build の周に TDD と BDD の二重の輪を入れた。手順（`build-loop` の 2.5 節）・担当の定義・案件の CI の検査（`tools/loop_check.py` の DL1〜DL6。PR で落ちる）・赤の記録の行（`red_check.py --trailer`）・方法の台帳（MT-TS-14・MT-IM-06）。案件は同期の後、build の枝のコミットを 2.5 節の形にする（後でやること 359）
+- ヘッドレス（`claude -p`）で回すとき、裏の担当を 10 分で打ち切らせない環境変数 `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` を `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` と一緒に付けるようにした（案件リードの起動の台本・Actions の build-loop・build-loop と design-team の手順・手順書。後でやること 362）
 
 ## 版の一覧
 

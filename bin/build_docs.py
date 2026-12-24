@@ -43,6 +43,7 @@ LOOKUP = (
     ("deliverable-specs", "成果物の形", "成果物の置き場所・形式・列・図の決まり"),
     ("templates", "雛形集", "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）と原本の YAML の形"),
     ("guide-ops", "同期・困ったとき", "汎用版の直しを取り込む手順、Skill の一覧、困ったときの対処"),
+    ("guide-cloud", "クラウドで動かす", "PC を閉じても運営を続ける。環境の分け方・統括の始め方・クラウドの制約と回り道"),
     ("methods", "方法の台帳", "AI のチームが照らす分野の実務の方法と、当たっているか（道具が計算した状態）"),
     ("sources", "出典の一覧", "方法の台帳が引く手引き・規格の題・版・URL・取得日"),
 )
@@ -568,6 +569,7 @@ SECTION = re.compile(r'<h[23] id="([^"]*)">(.*?)</h[23]>|<details id="([^"]*)"[^
 def plain(fragment: str) -> str:
     """HTML の断片を、検索に使う 1 行の文字にする。"""
     s = re.sub(r'<h1[^>]*>.*?</h1>|<div class="(?:term|file)-bar">.*?</div>', " ", fragment, flags=re.S)  # 題と枠の見出し（コピーの釦）は入れない
+    s = re.sub(r"<style[^>]*>.*?</style>|<svg[^>]*>.*?</svg>", " ", s, flags=re.S)  # 埋めた図の飾りと図の中の文字は入れない（図の下の説明の文は入れる）
     s = re.sub(r'<span class="ln|</t[dh]>|<br\s*/?>', r" \g<0>", s)  # 行と欄がつながらないようにする
     return re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", "", s))).strip()
 

@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>クラウドで動かす（PC を閉じても運営を続ける） — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
+*{box-sizing:border-box}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
+.side{position:sticky;top:1.5rem;align-self:start;min-width:0}
+nav{position:relative;font-size:.875rem;line-height:1.55;max-height:calc(100vh - 8rem);overflow-y:auto;overscroll-behavior:contain}
+.bar{display:none}
+.skip{position:absolute;left:-999rem;top:.5rem;z-index:30;background:var(--bg);border:2px solid var(--accent);border-radius:4px;padding:.4rem .9rem}
+.skip:focus{left:.5rem}
+.search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
+.search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
+.search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
+.search input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.search-panel{position:absolute;z-index:10;left:0;top:100%;width:min(28rem,calc(100vw - 3rem));max-height:70vh;overflow-y:auto;margin-top:.25rem;background:var(--bg);border:1px solid var(--muted);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.search-status{margin:0;padding:.4rem .75rem;color:var(--muted);font-size:.75rem}
+.search-panel ul{list-style:none;margin:0;padding:0}
+.search-panel li{margin:0;max-width:none;border-top:1px solid var(--rule)}
+.search-panel a{display:block;padding:.5rem .75rem;text-decoration:none;color:var(--text)}
+.search-panel a:hover,.search-panel a[aria-selected="true"]{background:var(--code)}
+.search-panel a[aria-selected="true"]{box-shadow:inset 3px 0 0 var(--accent)}
+.search-page{display:block;color:var(--muted);font-size:.75rem}
+.search-head{display:block;font-weight:700;color:var(--accent)}
+.search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
+.search mark{background:var(--mark);color:inherit;font-weight:700}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700}
+/* 左のメニュー。区分ごとの頁の一覧。今いる頁だけ開いて見出しを出す */
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:0;max-width:none}
+nav a{display:block;text-decoration:none;color:var(--text);padding:.2rem .5rem .2rem .7rem;border-left:3px solid transparent}
+nav a:hover{color:var(--accent);background:var(--head)}
+nav a:focus-visible{outline-offset:-2px}
+nav .home{font-weight:700}
+nav .group{margin-top:.9rem}
+nav .group-name{margin:0;padding:0 0 .2rem;font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent)}
+nav .sub{margin:.65rem 0 .1rem;padding-left:.7rem;font-size:.75rem;color:var(--muted)}
+nav .makers{margin-top:1.75rem}
+nav .makers .group-name{color:var(--muted);border-bottom-color:var(--rule);margin-bottom:.35rem}
+nav .makers a{color:var(--muted)}
+nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
+nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
+nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
+/* トップ頁の入口 */
+.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
+.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
+.pages a{font-weight:700;text-decoration:none}
+.pages a:hover{text-decoration:underline}
+.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
+.steps .entry{display:block;font-size:1.125rem;font-weight:700}
+.steps a.entry{text-decoration:none}
+.steps a.entry:hover{text-decoration:underline}
+.steps .pages{margin:.25rem 0 0}
+.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
+main{min-width:0}
+main:focus{outline:none}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0;overflow-wrap:normal}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps>ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+@media (max-width:52rem){
+.wrap{display:block;padding:0 1rem 4rem}
+.side{position:static;margin:0 -1rem 1.5rem;padding:0 1rem;background:var(--bg);border-bottom:1px solid var(--rule)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;height:3.25rem}
+.brand{font-weight:700;text-decoration:none;color:var(--text)}
+.menu-btn{display:none;font:inherit;font-size:.875rem;font-weight:700;color:var(--accent);background:var(--bg);border:1px solid var(--accent);border-radius:4px;padding:.3rem .9rem;min-height:2.5rem;cursor:pointer}
+.menu-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.search-panel{position:static;width:100%;max-height:none}
+nav{max-height:none;overflow:visible}
+nav .home{display:none}
+nav a{padding-top:.45rem;padding-bottom:.45rem}
+.pages li{grid-template-columns:minmax(0,1fr)}
+/* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
+.js{scroll-padding-top:4rem}
+.js .side{position:sticky;top:0;z-index:20}
+.js .menu-btn{display:block}
+.js .drawer{display:none;position:absolute;left:0;right:0;top:100%;max-height:calc(100vh - 3.25rem);max-height:calc(100dvh - 3.25rem);overflow-y:auto;overscroll-behavior:contain;padding:.75rem 1rem 1.5rem;background:var(--bg);border-bottom:2px solid var(--accent);box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.js .side.open .drawer{display:block}
+}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln,.file .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy,.search,.side,.skip{display:none}.wrap{display:block}}
+</style>
+<script>document.documentElement.className='js'</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移る</a>
+<div class="wrap">
+<div class="side">
+<div class="bar"><a class="brand" href="./index.html">GrowthNow ハーネス</a><button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu">メニュー・検索</button></div>
+<div class="drawer" id="menu">
+<div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
+<nav aria-label="サイトの目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html" aria-current="page">クラウドで動かす</a><div class="toc">
+<ul>
+<li><a href="#s-この頁でできること">この頁でできること</a></li>
+<li><a href="#s-全体の形">全体の形</a></li>
+<li><a href="#s-環境の分け方と理由">環境の分け方と理由</a></li>
+<li><a href="#s-統括の始め方と頼み方">統括の始め方と頼み方</a></li>
+<li><a href="#s-クラウドの制約と回り道">クラウドの制約と回り道</a></li>
+<li><a href="#s-汎用版の道具を-REST-に直したこと">汎用版の道具を REST に直したこと</a></li>
+<li><a href="#s-確かめていないこと">確かめていないこと</a></li>
+<li><a href="#s-出典">出典</a></li>
+</ul>
+</div>
+</li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+</nav>
+</div>
+</div>
+<main id="main" tabindex="-1">
+<h1 id="s-クラウドで動かす-PC-を閉じても運営を続ける">クラウドで動かす（PC を閉じても運営を続ける）</h1>
+<blockquote>
+<p><strong>汎用版 0.8.1。</strong> この頁は、汎用版の運営を Claude Code のクラウドセッションで回すときの考え方と分け方である。汎用版の道具と手順は、PR と Issue を GitHub の REST だけで扱う <code class="nw">tools/gh_rest.py</code> を使う（<a href="./backlog.html">後でやること</a> の 353）。クラウドのセッションで回したことはまだ無い（未確認）。</p>
+</blockquote>
+<p>クラウドセッションは、Anthropic の仮想のマシンで Claude Code を動かす仕組みである。デスクトップアプリやスマホで閉じても、PC を落としても、作業は仮想のマシンの上で続く。この頁は、統括（全体を回すセッション）と担当（統括が起こす Agent）をクラウドに置くときに、環境をどう分け、どこに何を置き、クラウドの制約をどう避けるかを書く。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>対象</td>
+<td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
+</tr>
+<tr>
+<td>読む人</td>
+<td>汎用版で複数の案件を回す人・統括を設定する人</td>
+</tr>
+<tr>
+<td>関連</td>
+<td><a href="./guide-lead.html">案件リード</a>・<a href="./guide-ops.html">同期・困ったとき</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-この頁でできること">この頁でできること</h2>
+<ul>
+<li>クラウドで運営するときの全体（端末・クラウドの環境・GitHub・CI の役目の分け方）を 1 枚で掴む</li>
+<li>環境を 3 つに分ける理由を知り、同じように作る</li>
+<li>統括のセッションを始め、作業を頼み、決めてほしいことに答える</li>
+<li>クラウドの制約（GitHub の GraphQL・枝の削除・hook・個人の設定・時間・仮想のマシンの停止）と、その避け方を知る</li>
+</ul>
+<h2 id="s-全体の形">全体の形</h2>
+<div class="cfig" id="fig-cloud-1"><style>.cfig{margin:1rem 0}.cfig svg.fig{display:block;width:100%;max-width:540px;height:auto;margin:0 auto}.cfig .bx{fill:var(--bg);stroke:var(--text);stroke-width:1}.cfig .bx.main{fill:var(--head);stroke:var(--accent);stroke-width:1.6}.cfig .bx.pcb{fill:var(--head);stroke:var(--muted);stroke-dasharray:5 3}.cfig .fr{fill:none;stroke:var(--muted);stroke-dasharray:6 4;stroke-width:1.2}.cfig .tb{fill:var(--text);font-weight:700}.cfig .tx{fill:var(--text)}.cfig .lb{fill:var(--muted)}.cfig .ic{color:var(--text)}.cfig .icc{color:var(--text)}.cfig .ar{fill:none;stroke:var(--muted);stroke-width:1.4}.cfig .ar.dash{stroke-dasharray:4 3}.cfig .ah{fill:var(--muted)}.cfig .lane0{fill:var(--head)}.cfig .lane1{fill:var(--bg)}.cfig .sep{stroke:var(--rule)}.cfig .sepd{stroke:var(--muted);stroke-dasharray:4 3}.cfig .cap{font-size:.9rem;color:var(--muted);text-align:center;margin:.4rem 0 0}</style><svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs><symbol id="ic-pc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="12.5" rx="1.5"/><path d="M12 16.5 V20 M8 20.5 H16"/></g></symbol><symbol id="ic-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="2.5" width="11" height="19" rx="2.2"/><path d="M10.8 18.5 H13.2"/></g></symbol><symbol id="ic-cloud" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 19 H17.5 A4 4 0 0 0 18 11.05 A6 6 0 0 0 6.4 10.1 A4.5 4.5 0 0 0 7 19 Z"/></g></symbol><symbol id="ic-person" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="3.8"/><path d="M4.5 21 C5.2 15.2 18.8 15.2 19.5 21"/></g></symbol><symbol id="ic-lead" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="7" width="11" height="8.5" rx="2.5"/><path d="M4.5 22 C5.5 17.6 18.5 17.6 19.5 22"/><path d="M7.5 5.2 L8.5 1.8 L10.6 3.8 L12 1.5 L13.4 3.8 L15.5 1.8 L16.5 5.2 Z"/></g><circle cx="10" cy="11.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="14" cy="11.2" r="1.1" fill="currentColor" stroke="none"/></symbol><symbol id="ic-member" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6.5" y="7" width="11" height="8.5" rx="2.5"/><path d="M4.5 22 C5.5 17.6 18.5 17.6 19.5 22"/><path d="M12 7 V3.8"/><circle cx="12" cy="2.8" r="1"/></g><circle cx="10" cy="11.2" r="1.1" fill="currentColor" stroke="none"/><circle cx="14" cy="11.2" r="1.1" fill="currentColor" stroke="none"/></symbol><symbol id="ic-book" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 V5 A2 2 0 0 1 7 3 H19 V17 H7 A2 2 0 0 0 5 19 A2 2 0 0 0 7 21 H19 V17"/><path d="M9 7.5 H15"/></g></symbol><symbol id="ic-key" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="7.5" cy="12" r="4"/><path d="M11.5 12 H21 M18 12 V15.5 M15 12 V14.5"/></g></symbol><symbol id="ic-gear" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12.00,3.00 L13.76,3.17 L14.60,5.72 L15.78,6.35 L18.36,5.64 L19.48,7.00 L18.28,9.40 L18.67,10.67 L21.00,12.00 L20.83,13.76 L18.28,14.60 L17.65,15.78 L18.36,18.36 L17.00,19.48 L14.60,18.28 L13.33,18.67 L12.00,21.00 L10.24,20.83 L9.40,18.28 L8.22,17.65 L5.64,18.36 L4.52,17.00 L5.72,14.60 L5.33,13.33 L3.00,12.00 L3.17,10.24 L5.72,9.40 L6.35,8.22 L5.64,5.64 L7.00,4.52 L9.40,5.72 L10.67,5.33 Z"/><circle cx="12" cy="12" r="2.8"/></g></symbol><symbol id="ic-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 6.8 V12 L15.8 14.3"/></g></symbol><symbol id="ic-shield" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.8 L19.5 5.8 V11.5 C19.5 16.2 16.3 19.6 12 21.2 C7.7 19.6 4.5 16.2 4.5 11.5 V5.8 Z"/><path d="M8.8 12.2 L11.2 14.6 L15.4 10"/></g></symbol><symbol id="ic-blocked" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M5.6 18.4 L18.4 5.6"/></g></symbol><symbol id="ic-github" viewBox="0 0 24 24"><path fill="currentColor" d="M10.226 17.284c-2.965-.36-5.054-2.493-5.054-5.256 0-1.123.404-2.336 1.078-3.144-.292-.741-.247-2.314.09-2.965.898-.112 2.111.36 2.83 1.01.853-.269 1.752-.404 2.853-.404 1.1 0 1.999.135 2.807.382.696-.629 1.932-1.1 2.83-.988.315.606.36 2.179.067 2.942.72.854 1.101 2 1.101 3.167 0 2.763-2.089 4.852-5.098 5.234.763.494 1.28 1.572 1.28 2.807v2.336c0 .674.561 1.056 1.235.786 4.066-1.55 7.255-5.615 7.255-10.646C23.5 6.188 18.334 1 11.978 1 5.62 1 .5 6.188.5 12.545c0 4.986 3.167 9.12 7.435 10.669.606.225 1.19-.18 1.19-.786V20.63a2.9 2.9 0 0 1-1.078.224c-1.483 0-2.359-.808-2.987-2.313-.247-.607-.517-.966-1.034-1.033-.27-.023-.359-.135-.359-.27 0-.27.45-.471.898-.471.652 0 1.213.404 1.797 1.235.45.651.921.943 1.483.943.561 0 .92-.202 1.437-.719.382-.381.674-.718.944-.943"/></symbol><symbol id="ic-cc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="16" rx="2.5"/><path d="M6.5 9.5 L9.5 12 L6.5 14.5 M11.5 15 H16"/></g></symbol></defs></svg><svg viewBox="0 0 350 884" role="img" aria-label="図 1 クラウドで運営するときの全体" class="fig"><defs><marker id="ah-cf1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs><use href="#ic-person" class="ic" x="8" y="4" width="28" height="28"/><text class="tb" x="42" y="24" font-size="15" text-anchor="start">オーナー</text><rect class="bx" x="8" y="40" width="100" height="84" rx="6"/><use href="#ic-phone" class="ic" x="14" y="48" width="26" height="26"/><text class="tb" x="42" y="66" font-size="13" text-anchor="start">② スマホ</text><text class="tx" x="16" y="94" font-size="13" text-anchor="start">（従）</text><text class="tx" x="16" y="112" font-size="13" text-anchor="start">様子を見る</text><rect class="bx main" x="116" y="40" width="226" height="84" rx="6"/><use href="#ic-pc" class="ic" x="124" y="48" width="28" height="28"/><text class="tb" x="158" y="67" font-size="14" text-anchor="start">① デスクトップアプリ</text><text class="tx" x="124" y="94" font-size="13" text-anchor="start">（主）環境を作る・頼む</text><text class="tx" x="124" y="112" font-size="13" text-anchor="start">答える・マージを許す</text><path class="ar" d="M40,124 V198" marker-end="url(#ah-cf1)"/><text class="lb" x="46" y="150" font-size="13" text-anchor="start">様子・</text><text class="lb" x="46" y="167" font-size="13" text-anchor="start">短い指示</text><path class="ar" d="M132,124 V198" marker-end="url(#ah-cf1)"/><text class="lb" x="138" y="150" font-size="13" text-anchor="start">指示</text><text class="lb" x="138" y="167" font-size="13" text-anchor="start">答え</text><path class="ar" d="M172,198 V126" marker-end="url(#ah-cf1)"/><text class="lb" x="178" y="150" font-size="13" text-anchor="start">報告と</text><text class="lb" x="178" y="167" font-size="13" text-anchor="start">問い</text><path class="ar" d="M228,124 V198" marker-end="url(#ah-cf1)"/><text class="lb" x="234" y="150" font-size="13" text-anchor="start">依頼文</text><text class="lb" x="234" y="167" font-size="13" text-anchor="start">を貼る</text><rect class="fr" x="4" y="200" width="342" height="314" rx="10"/><use href="#ic-cloud" class="ic" x="12" y="206" width="26" height="26"/><text class="tb" x="46" y="225" font-size="14" text-anchor="start">クラウドの仮想のマシン</text><use href="#ic-cc" class="icc" x="16" y="236" width="22" height="14.5"/><text class="tx" x="46" y="252" font-size="13" text-anchor="start">Claude Code が動く</text><g transform="translate(0,24)"><rect class="bx main" x="12" y="240" width="158" height="240" rx="6"/><use href="#ic-lead" class="ic" x="20" y="248" width="28" height="28"/><text class="tb" x="54" y="268" font-size="14" text-anchor="start">③ 統括</text><text class="tx" x="20" y="298" font-size="13" text-anchor="start">統括の環境</text><text class="tx" x="20" y="317" font-size="13" text-anchor="start">リポジトリ 複数</text><text class="tx" x="20" y="336" font-size="13" text-anchor="start">hook は効かない</text><use href="#ic-member" class="ic" x="22" y="352" width="26" height="26"/><text class="tx" x="35" y="394" font-size="13" text-anchor="middle">担当</text><use href="#ic-member" class="ic" x="72" y="352" width="26" height="26"/><text class="tx" x="85" y="394" font-size="13" text-anchor="middle">担当</text><use href="#ic-member" class="ic" x="122" y="352" width="26" height="26"/><text class="tx" x="135" y="394" font-size="13" text-anchor="middle">担当</text><use href="#ic-member" class="ic" x="22" y="402" width="26" height="26"/><text class="tx" x="35" y="444" font-size="13" text-anchor="middle">担当</text><use href="#ic-member" class="ic" x="72" y="402" width="26" height="26"/><text class="tx" x="85" y="444" font-size="13" text-anchor="middle">担当</text><text class="lb" x="20" y="474" font-size="13" text-anchor="start">担当は Agent</text><rect class="bx" x="178" y="240" width="78" height="240" rx="6"/><use href="#ic-book" class="ic" x="186" y="248" width="24" height="24"/><text class="tb" x="186" y="290" font-size="13" text-anchor="start">④ 案件の</text><text class="tb" x="186" y="308" font-size="13" text-anchor="start">セッション</text><text class="tx" x="186" y="340" font-size="13" text-anchor="start">案件の環境</text><text class="tx" x="186" y="358" font-size="13" text-anchor="start">リポジトリ</text><text class="tx" x="186" y="376" font-size="13" text-anchor="start">1 本だけ</text><use href="#ic-shield" class="ic" x="186" y="400" width="24" height="24"/><text class="tx" x="186" y="448" font-size="13" text-anchor="start">hook</text><text class="tx" x="186" y="466" font-size="13" text-anchor="start">が効く</text><rect class="bx" x="264" y="240" width="78" height="240" rx="6"/><use href="#ic-clock" class="ic" x="272" y="248" width="24" height="24"/><text class="tb" x="272" y="290" font-size="13" text-anchor="start">⑤ 毎時</text><text class="tb" x="272" y="308" font-size="13" text-anchor="start">の見張り</text><text class="tx" x="272" y="340" font-size="13" text-anchor="start">見張りの</text><text class="tx" x="272" y="358" font-size="13" text-anchor="start">環境</text><use href="#ic-blocked" class="ic" x="272" y="382" width="24" height="24"/><text class="tx" x="272" y="426" font-size="13" text-anchor="start">接続なし</text><text class="tx" x="272" y="444" font-size="13" text-anchor="start">PR・CI</text><text class="tx" x="272" y="462" font-size="13" text-anchor="start">を読む</text><path class="ar" d="M50,480 V568" marker-end="url(#ah-cf1)"/><text class="lb" x="56" y="512" font-size="13" text-anchor="start">push</text><text class="lb" x="56" y="529" font-size="13" text-anchor="start">PR</text><text class="lb" x="56" y="546" font-size="13" text-anchor="start">マージ</text><path class="ar" d="M140,570 V482" marker-end="url(#ah-cf1)"/><text class="lb" x="146" y="512" font-size="13" text-anchor="start">CI の</text><text class="lb" x="146" y="529" font-size="13" text-anchor="start">結果</text><path class="ar" d="M200,480 V568" marker-end="url(#ah-cf1)"/><text class="lb" x="206" y="512" font-size="13" text-anchor="start">push</text><text class="lb" x="206" y="529" font-size="13" text-anchor="start">PR</text><path class="ar" d="M290,480 V568" marker-end="url(#ah-cf1)"/><text class="lb" x="296" y="512" font-size="13" text-anchor="start">記録</text><rect class="fr" x="4" y="570" width="342" height="196" rx="10"/><use href="#ic-github" class="ic" x="12" y="578" width="24" height="24"/><text class="tb" x="44" y="596" font-size="14" text-anchor="start">GitHub</text><rect class="bx" x="12" y="608" width="158" height="72" rx="6"/><use href="#ic-book" class="ic" x="20" y="616" width="22" height="22"/><text class="tb" x="48" y="633" font-size="14" text-anchor="start">統括の</text><use href="#ic-key" class="ic" x="140" y="616" width="22" height="22"/><text class="tx" x="20" y="656" font-size="13" text-anchor="start">非公開のリポジトリ</text><text class="tx" x="20" y="673" font-size="13" text-anchor="start">決まり・台帳・記録</text><rect class="bx" x="180" y="608" width="158" height="72" rx="6"/><use href="#ic-book" class="ic" x="188" y="616" width="22" height="22"/><text class="tb" x="216" y="633" font-size="14" text-anchor="start">汎用版</text><text class="tx" x="188" y="656" font-size="13" text-anchor="start">main は保護</text><text class="tx" x="188" y="673" font-size="13" text-anchor="start">PR と CI が必須</text><rect class="bx" x="12" y="688" width="158" height="72" rx="6"/><use href="#ic-book" class="ic" x="20" y="696" width="22" height="22"/><text class="tb" x="48" y="713" font-size="14" text-anchor="start">案件</text><text class="tx" x="20" y="736" font-size="13" text-anchor="start">案件のリポジトリ</text><text class="tx" x="20" y="753" font-size="13" text-anchor="start">main は保護</text><rect class="bx" x="180" y="688" width="158" height="72" rx="6"/><use href="#ic-gear" class="ic" x="188" y="696" width="22" height="22"/><text class="tb" x="216" y="713" font-size="14" text-anchor="start">CI</text><text class="tx" x="188" y="736" font-size="13" text-anchor="start">GitHub Actions</text><text class="tx" x="188" y="753" font-size="13" text-anchor="start">全件の検査</text><path class="ar" d="M96,766 V808" marker-end="url(#ah-cf1)"/><text class="lb" x="102" y="790" font-size="13" text-anchor="start">依頼を読む</text><path class="ar" d="M236,810 V768" marker-end="url(#ah-cf1)"/><text class="lb" x="242" y="790" font-size="13" text-anchor="start">結果を push</text><rect class="bx pcb" x="8" y="810" width="334" height="46" rx="6"/><use href="#ic-pc" class="ic" x="16" y="820" width="26" height="26"/><text class="tb" x="50" y="832" font-size="13" text-anchor="start">⑥ PC（開いたときだけ）</text><text class="tx" x="50" y="849" font-size="13" text-anchor="start">PC でしかできない確かめ</text></g></svg><p class="cap">図 1 クラウドで運営するときの全体（①〜⑥ は下の表の番号）</p></div>
+
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>何か</th>
+<th>PC を閉じたら</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">①</td>
+<td data-label="何か"><div class="cw">デスクトップアプリ。環境を作り、統括のセッションを始め、頼み、答える主な場</div></td>
+<td data-label="PC を閉じたら">閉じてよい。開き直すと同じセッションが続いている</td>
+</tr>
+<tr>
+<td data-label="番号">②</td>
+<td data-label="何か"><div class="cw">スマホの Claude アプリの Code。同じ統括のセッションを開き、様子を見て短い指示を出す</div></td>
+<td data-label="PC を閉じたら">使える</td>
+</tr>
+<tr>
+<td data-label="番号">③</td>
+<td data-label="何か"><div class="cw">統括のセッション（統括の環境。リポジトリは複数）。担当は統括が起こす Agent で、同じ仮想のマシンの中で動く</div></td>
+<td data-label="PC を閉じたら">続く</td>
+</tr>
+<tr>
+<td data-label="番号">④</td>
+<td data-label="何か"><div class="cw">案件のセッション（案件の環境。案件のリポジトリ 1 本だけ）。案件の守りの hook が効く</div></td>
+<td data-label="PC を閉じたら">続く</td>
+</tr>
+<tr>
+<td data-label="番号">⑤</td>
+<td data-label="何か"><div class="cw">毎時の見張り（クラウドの定期実行。見張りの環境、接続なし）。PR と CI を読み、統括の非公開のリポジトリに記録を残す</div></td>
+<td data-label="PC を閉じたら">続く</td>
+</tr>
+<tr>
+<td data-label="番号">⑥</td>
+<td data-label="何か"><div class="cw">PC。PC でしかできない確かめ（本物の Office での見た目など）だけを、開いたときにまとめて行う</div></td>
+<td data-label="PC を閉じたら">止まる</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>図の描き方は C4 モデルのコンテキスト図に合わせた。中心に仕組み（クラウドの仮想のマシン）を置き、人（オーナーの端末）と外の仕組み（GitHub・PC）で囲み、線は 1 方向で流れる物を書いた。アイコンは同じ物をどの図でも同じ形にし、横に名前を書いた。</p>
+<h2 id="s-環境の分け方と理由">環境の分け方と理由</h2>
+<p>クラウドの「環境」は、ネットワーク・セットアップスクリプト・環境変数・ネットワークシークレットの組である。環境は「そのセッションに何を許すか」の単位なので、役目ごとに分ける。</p>
+<div class="tbl">
+<table class="n1 n4">
+<thead>
+<tr>
+<th>環境</th>
+<th>リポジトリ</th>
+<th>ネットワーク</th>
+<th>hook</th>
+<th>使う物</th>
+<th>分ける理由</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>統括の環境</td>
+<td><div class="cw">統括の非公開のリポジトリ・汎用版・案件のリポジトリ（複数）</div></td>
+<td>制限あり（既定の許可＋読む資料のサイト）</td>
+<td>効かない</td>
+<td>③ 統括のセッションと担当</td>
+<td><div class="cw">統括は複数のリポジトリを読み書きする。複数のリポジトリのセッションでは、リポジトリの <code class="nw">.claude/settings.json</code> の hook を読まない</div></td>
+</tr>
+<tr>
+<td>案件の環境</td>
+<td><div class="cw">案件のリポジトリ 1 本だけ</div></td>
+<td>制限あり</td>
+<td>効く</td>
+<td>④ 案件のセッション</td>
+<td><div class="cw">案件の守り（承認の検査・書いてよい所の制限）は hook で効く。hook が読まれるのは 1 本のリポジトリで始めたセッションだけである</div></td>
+</tr>
+<tr>
+<td>見張りの環境</td>
+<td><div class="cw">なし</div></td>
+<td>なし</td>
+<td>—</td>
+<td>⑤ 毎時の見張り</td>
+<td><div class="cw">人の見ていない所で外の文（PR・CI の記録）を読むので、外へ持ち出す経路を無くす。GitHub は別の代理を通るので、接続なしでも届く</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>許可するサイトは、既定の許可（パッケージの取得元・GitHub など）に、読む資料のサイト（公式の手引き・実務の記事のサイト）を 1 行ずつ足す。どれを足すかは組織で決める。許可していないサイトへの通信は 403 と <code>x-deny-reason: host_not_allowed</code> で止まる</li>
+<li>秘密（API の鍵など）は環境変数に置かない。環境変数とセットアップスクリプトは、その環境を使う人なら誰でも読める</li>
+<li>環境変数を変えても、動いているセッションには、仮想のマシンが次に戻るか作り直されるまで届かない</li>
+</ul>
+<h2 id="s-統括の始め方と頼み方">統括の始め方と頼み方</h2>
+<h3 id="s-統括のセッションを始める">統括のセッションを始める</h3>
+<div class="steps">
+<ol>
+<li>デスクトップアプリの Code タブで、新しいセッションの画面を開く。</li>
+<li>入力欄の下の「ゼロから開始 ▾」→「環境 ＞」で、統括の環境を選ぶ（画面の名前はアプリの日本語の表示）。</li>
+<li>最初の依頼で、統括の非公開のリポジトリの決まり（CLAUDE.md と作業の手順）を読ませる。</li>
+</ol>
+</div>
+<figure class="term term-claude" aria-label="Claude Code（統括のセッション）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">統括のセッション</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="統括の非公開のリポジトリの CLAUDE.md と再開の手順を読んで、今の状況を 1 枚にまとめてください。決めてほしいことは急ぐ順に、選択肢と推奨をつけてください。">統括の非公開のリポジトリの CLAUDE.md と再開の手順を読んで、今の状況を 1 枚にまとめてください。決めてほしいことは急ぐ順に、選択肢と推奨をつけてください。</span></code></pre></figure>
+
+<h3 id="s-頼む-答える">頼む・答える</h3>
+<div class="cfig" id="fig-cloud-2"><svg viewBox="0 0 350 820" role="img" aria-label="図 2 1 日の流れ" class="fig"><defs><marker id="ah-cf2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker></defs><rect class="lane0" x="20" y="0" width="66" height="820" rx="0"/><use href="#ic-person" class="ic" x="40.0" y="6" width="26" height="26"/><text class="tb" x="53.0" y="50" font-size="13" text-anchor="middle">オーナー</text><rect class="lane1" x="86" y="0" width="66" height="820" rx="0"/><use href="#ic-lead" class="ic" x="106.0" y="6" width="26" height="26"/><text class="tb" x="119.0" y="50" font-size="13" text-anchor="middle">統括</text><rect class="lane0" x="152" y="0" width="66" height="820" rx="0"/><use href="#ic-member" class="ic" x="172.0" y="6" width="26" height="26"/><text class="tb" x="185.0" y="50" font-size="13" text-anchor="middle">担当</text><rect class="lane1" x="218" y="0" width="66" height="820" rx="0"/><use href="#ic-clock" class="ic" x="238.0" y="6" width="26" height="26"/><text class="tb" x="251.0" y="50" font-size="13" text-anchor="middle">見張り</text><rect class="lane0" x="284" y="0" width="66" height="820" rx="0"/><use href="#ic-github" class="ic" x="304.0" y="6" width="26" height="26"/><text class="tb" x="317.0" y="50" font-size="13" text-anchor="middle">GitHub</text><line class="sep" x1="0" y1="60" x2="350" y2="60"/><text class="tb" x="10" y="180.0" font-size="13" text-anchor="middle">朝</text><line class="sepd" x1="0" y1="290" x2="350" y2="290"/><text class="tb" x="10" y="457.0" font-size="13" text-anchor="middle">日</text><text class="tb" x="10" y="474.0" font-size="13" text-anchor="middle">中</text><line class="sepd" x1="0" y1="630" x2="350" y2="630"/><text class="tb" x="10" y="730.0" font-size="13" text-anchor="middle">夜</text><rect class="bx" x="222" y="72" width="58" height="66" rx="5"/><text class="tb" x="251.0" y="93" font-size="13" text-anchor="middle">⑤ 毎時</text><text class="tx" x="251.0" y="111" font-size="13" text-anchor="middle">PR・CI</text><text class="tx" x="251.0" y="129" font-size="13" text-anchor="middle">を読む</text><rect class="bx" x="288" y="72" width="58" height="48" rx="5"/><text class="tx" x="317.0" y="93" font-size="13" text-anchor="middle">記録を</text><text class="tx" x="317.0" y="111" font-size="13" text-anchor="middle">残す</text><path class="ar" d="M280,96 H287" marker-end="url(#ah-cf2)"/><rect class="bx main" x="24" y="150" width="58" height="66" rx="5"/><text class="tb" x="53.0" y="171" font-size="13" text-anchor="middle">S1</text><text class="tx" x="53.0" y="189" font-size="13" text-anchor="middle">状況を</text><text class="tx" x="53.0" y="207" font-size="13" text-anchor="middle">聞く</text><rect class="bx" x="90" y="150" width="58" height="48" rx="5"/><text class="tx" x="119.0" y="171" font-size="13" text-anchor="middle">1 枚に</text><text class="tx" x="119.0" y="189" font-size="13" text-anchor="middle">まとめ</text><path class="ar" d="M82,174 H89" marker-end="url(#ah-cf2)"/><rect class="bx main" x="24" y="228" width="58" height="48" rx="5"/><text class="tb" x="53.0" y="249" font-size="13" text-anchor="middle">S3</text><text class="tx" x="53.0" y="267" font-size="13" text-anchor="middle">答える</text><path class="ar" d="M102,198 L80,230" marker-end="url(#ah-cf2)"/><rect class="bx main" x="24" y="302" width="58" height="48" rx="5"/><text class="tb" x="53.0" y="323" font-size="13" text-anchor="middle">S2</text><text class="tx" x="53.0" y="341" font-size="13" text-anchor="middle">頼む</text><rect class="bx" x="90" y="302" width="58" height="48" rx="5"/><text class="tx" x="119.0" y="323" font-size="13" text-anchor="middle">担当に</text><text class="tx" x="119.0" y="341" font-size="13" text-anchor="middle">分ける</text><path class="ar" d="M82,326 H89" marker-end="url(#ah-cf2)"/><rect class="bx" x="156" y="376" width="58" height="66" rx="5"/><text class="tx" x="185.0" y="397" font-size="13" text-anchor="middle">作業</text><text class="tx" x="185.0" y="415" font-size="13" text-anchor="middle">push</text><text class="tx" x="185.0" y="433" font-size="13" text-anchor="middle">PR</text><path class="ar" d="M136,350 L168,375" marker-end="url(#ah-cf2)"/><rect class="bx" x="288" y="376" width="58" height="48" rx="5"/><text class="tx" x="317.0" y="397" font-size="13" text-anchor="middle">CI</text><text class="tx" x="317.0" y="415" font-size="13" text-anchor="middle">test</text><path class="ar" d="M214,400 H287" marker-end="url(#ah-cf2)"/><rect class="bx" x="90" y="470" width="58" height="66" rx="5"/><text class="tx" x="119.0" y="491" font-size="13" text-anchor="middle">CI 合格</text><text class="tx" x="119.0" y="509" font-size="13" text-anchor="middle">を見て</text><text class="tx" x="119.0" y="527" font-size="13" text-anchor="middle">マージ</text><path class="ar" d="M317.0,424 V494 H149" marker-end="url(#ah-cf2)"/><rect class="bx main" x="24" y="378" width="58" height="66" rx="5"/><text class="tb" x="53.0" y="399" font-size="13" text-anchor="middle">S4</text><text class="tx" x="53.0" y="417" font-size="13" text-anchor="middle">スマホ</text><text class="tx" x="53.0" y="435" font-size="13" text-anchor="middle">で見る</text><path class="ar dash" d="M82,418 L100,469" marker-end="url(#ah-cf2)"/><rect class="bx main" x="24" y="556" width="58" height="66" rx="5"/><text class="tb" x="53.0" y="577" font-size="13" text-anchor="middle">S6</text><text class="tx" x="53.0" y="595" font-size="13" text-anchor="middle">案件を</text><text class="tx" x="53.0" y="613" font-size="13" text-anchor="middle">頼む</text><rect class="bx" x="156" y="562" width="104" height="30" rx="5"/><text class="tx" x="208.0" y="583" font-size="13" text-anchor="middle">④ で作業し PR</text><path class="ar" d="M82,580 H155" marker-end="url(#ah-cf2)"/><rect class="bx main" x="24" y="642" width="58" height="66" rx="5"/><text class="tb" x="53.0" y="663" font-size="13" text-anchor="middle">S5</text><text class="tx" x="53.0" y="681" font-size="13" text-anchor="middle">閉じる</text><text class="tx" x="53.0" y="699" font-size="13" text-anchor="middle">前に</text><rect class="bx" x="90" y="642" width="58" height="48" rx="5"/><text class="tx" x="119.0" y="663" font-size="13" text-anchor="middle">全部</text><text class="tx" x="119.0" y="681" font-size="13" text-anchor="middle">push</text><path class="ar" d="M82,666 H89" marker-end="url(#ah-cf2)"/><rect class="bx" x="288" y="642" width="58" height="48" rx="5"/><text class="tx" x="317.0" y="663" font-size="13" text-anchor="middle">記録が</text><text class="tx" x="317.0" y="681" font-size="13" text-anchor="middle">残る</text><path class="ar" d="M148,666 H287" marker-end="url(#ah-cf2)"/><rect class="bx" x="24" y="730" width="58" height="48" rx="5"/><text class="tx" x="53.0" y="751" font-size="13" text-anchor="middle">PC を</text><text class="tx" x="53.0" y="769" font-size="13" text-anchor="middle">閉じる</text><rect class="bx" x="222" y="730" width="58" height="48" rx="5"/><text class="tb" x="251.0" y="751" font-size="13" text-anchor="middle">⑤ 夜も</text><text class="tx" x="251.0" y="769" font-size="13" text-anchor="middle">毎時</text></svg><p class="cap">図 2 1 日の流れ（S1〜S6 は「統括の始め方と頼み方」の場面。点線の矢印は見るだけ。「④ で」は案件のセッションでの作業）</p></div>
+
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>場面</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1 状況を聞く</td>
+<td><div class="cw">統括のセッションで状況を聞く。統括は記録と開いている PR から 1 枚にまとめる</div></td>
+</tr>
+<tr>
+<td>S2 作業を頼む</td>
+<td><div class="cw">統括に頼む。統括は担当（Agent）に分け、方法と出典・確かめ方を渡す</div></td>
+</tr>
+<tr>
+<td>S3 答える</td>
+<td><div class="cw">統括が出した 1 枚の番号で答える。マージは CI の全部の合格を確かめてから統括が行う</div></td>
+</tr>
+<tr>
+<td>S4 様子を見る</td>
+<td><div class="cw">スマホで同じセッションを開いて見る（図の点線）。長い依頼と環境の設定はデスクトップで行う</div></td>
+</tr>
+<tr>
+<td>S5 閉じる前</td>
+<td><div class="cw">「全部 commit と push して、再開の手順を書き直して」と頼み、返事を見てから閉じる</div></td>
+</tr>
+<tr>
+<td>S6 案件を触る</td>
+<td><div class="cw">統括に依頼文を作らせ、案件の環境で新しいセッションを始めて貼る（hook が効くのはこのセッションだけ）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-クラウドの制約と回り道">クラウドの制約と回り道</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>制約</th>
+<th>中身（公式の資料）</th>
+<th>汎用版での回り道</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="制約">GitHub の GraphQL が使えない</td>
+<td data-label="中身（公式の資料）"><div class="cw xl">GraphQL の口への要求は 403（<code>GitHub GraphQL is not available from Claude Code sessions</code>）。<code class="nw">gh pr</code>・<code class="nw">gh issue</code> も同じ 403 になる</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">REST の <code>gh api repos/&lt;owner&gt;/&lt;name&gt;/...</code> か <code class="nw">tools/gh_rest.py</code> を使う。<code class="nw">{owner}/{repo}</code> の置き換え文字は gh が origin の URL から解くので、代理の URL では解けない見込み（未確認）。ドラフトを外す口は REST に無いので、人が GitHub の画面で押す（下の節）</div></td>
+</tr>
+<tr>
+<td data-label="制約">枝の削除とタグの push が拒まれる</td>
+<td data-label="中身（公式の資料）"><div class="cw xl">代理は枝の削除と、タグなど枝以外の push を拒む</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">枝はマージの後に GitHub の設定で消す。版のタグは PC か CI で打つ</div></td>
+</tr>
+<tr>
+<td data-label="制約">触れるリポジトリはセッションに結んだものだけ</td>
+<td data-label="中身（公式の資料）"><div class="cw xl">結んでいないリポジトリへの API は 403（<code>GitHub access to … is not enabled for this session</code>）</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">統括の環境に、使うリポジトリを全部結ぶ</div></td>
+</tr>
+<tr>
+<td data-label="制約">hook は 1 本のリポジトリのセッションだけ</td>
+<td data-label="中身（公式の資料）"><div class="cw xl">リポジトリの <code class="nw">.claude/settings.json</code> の hook と <code class="nw">deny</code>・<code class="nw">ask</code> の権限は、1 本のリポジトリで始めたセッションでだけ読まれる。<code class="nw">allow</code> の権限は読まれない</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">守りが要る作業（案件の成果物の書き換え）は案件の環境のセッションで行う。統括のセッションでは守りの hook を当てにせず、CI の検査で止める</div></td>
+</tr>
+<tr>
+<td data-label="制約">個人の設定（<code class="nw">~/.claude</code>）が無い</td>
+<td data-label="中身（公式の資料）"><div class="cw xl">手元の <code class="nw">~/.claude/CLAUDE.md</code>・skills・agents はクラウドに届かない。自動のメモリも <code class="nw">~/.claude</code> の下にあるので届かない（公式の表に自動のメモリの行は無い。未確認）</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">決まり・記憶・台帳は統括の非公開のリポジトリにコミットして置く。個人の決まりが要る環境は、セットアップスクリプトで <code class="nw">~/.claude/CLAUDE.md</code> を書き出す</div></td>
+</tr>
+<tr>
+<td data-label="制約">コマンドの時間</td>
+<td data-label="中身（公式の資料）"><div class="cw xl">1 つのコマンドは既定 2 分、最大 10 分</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">長いテスト（全件・E2E）は CI に回す。手元では変えた所に関わるテストだけを回す</div></td>
+</tr>
+<tr>
+<td data-label="制約">仮想のマシンの停止と回収</td>
+<td data-label="中身（公式の資料）"><div class="cw xl">操作が数分ないと仮想のマシンは止まり、そのうち回収されうる。回収されると push していない変更と動いていた処理は消える</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">区切りごとに commit と push をする。閉じる前に統括に push させる</div></td>
+</tr>
+<tr>
+<td data-label="制約">セットアップスクリプトの時間</td>
+<td data-label="中身（公式の資料）"><div class="cw xl">約 5 分を超えるとキャッシュされず、毎回走る。キャッシュはおよそ 2 日で切れる</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">入れる物を絞り、独立した導入は並べて回す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-汎用版の道具を-REST-に直したこと">汎用版の道具を REST に直したこと</h2>
+<p>2026-12-25 の main では、汎用版の道具・Skill・担当の定義・設定のうち、GraphQL を使う <code class="nw">gh</code> のサブコマンドを使うものが 26 ファイルあった（数え方: <code>grep -rlE "gh (pr|issue|project)|graphql"</code> から docs・テスト・GitHub Actions の workflow を除く）。これらを <code class="nw">tools/gh_rest.py</code>（REST だけ）か <code class="nw">gh api</code> に直した（<a href="./backlog.html">後でやること</a> の 353。棚卸しは <a href="./notes/2026-12-25/gh-rest-inventory.md">gh-rest-inventory</a>）。</p>
+<ul>
+<li>GitHub Actions の workflow は GitHub の実行環境で動くので、この制約を受けない（直していない）</li>
+<li>GraphQL の呼び方が戻れば <code>tests/harness/test_no_graphql.py</code> が落ちる</li>
+<li>ドラフトの PR を外す（Ready for review）口は REST に無い。人が GitHub の画面で押す</li>
+<li>基盤の案件（payload-infra）は <code class="nw">python3 tools/gh_rest.py</code> を使う（写し。中身の一致は試験で見る）</li>
+</ul>
+<h2 id="s-確かめていないこと">確かめていないこと</h2>
+<ul>
+<li>担当（Agent）を裏で動かしている間に、仮想のマシンが止まらないか</li>
+<li>デスクトップアプリで、クラウドの統括のセッションの担当の様子がペインに出るか</li>
+<li>見張りの環境（接続なし）で、定期実行が GitHub を読み、統括の非公開のリポジトリに push できるか</li>
+<li>案件リードの「任せる」（<code class="nw">claude -p</code> を回す）がクラウドのセッションで回るか</li>
+<li>統括のセッションから、案件の環境のセッションを起こせるか（今は人が起こす）</li>
+<li>担当を何人まで並べると利用枠がどれだけの速さで減るか</li>
+</ul>
+<h2 id="s-出典">出典</h2>
+<p>すべて 2026-12-25 に原文を読んだ。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>種別</th>
+<th>題</th>
+<th>使った所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="種別">公式の資料</td>
+<td data-label="題"><div class="cw xl">クラウド環境を設定する（https://code.claude.com/docs/ja/cloud-environments ）</div></td>
+<td data-label="使った所"><div class="cw xl">環境の組・ネットワーク・GitHub の代理（GraphQL・push・リポジトリの範囲）・読まれる設定の表・時間の制限・キャッシュ</div></td>
+</tr>
+<tr>
+<td data-label="種別">公式の資料</td>
+<td data-label="題"><div class="cw xl">クラウドで Claude Code を使用する（https://code.claude.com/docs/ja/claude-code-on-the-web ）</div></td>
+<td data-label="使った所"><div class="cw xl">クラウドセッションの始め方・アーカイブ・環境の期限切れ</div></td>
+</tr>
+<tr>
+<td data-label="種別">公式の資料</td>
+<td data-label="題"><div class="cw xl">デスクトップアプリ（https://code.claude.com/docs/ja/desktop ）</div></td>
+<td data-label="使った所"><div class="cw xl">デスクトップアプリから環境を選んで始める・閉じても続く</div></td>
+</tr>
+<tr>
+<td data-label="種別">公式の資料</td>
+<td data-label="題"><div class="cw xl">スケジュールタスクで作業を自動化する（https://code.claude.com/docs/ja/routines ）</div></td>
+<td data-label="使った所"><div class="cw xl">毎時の見張り（クラウドの定期実行）</div></td>
+</tr>
+<tr>
+<td data-label="種別">実務の記事</td>
+<td data-label="題"><div class="cw xl">Claude Code のクラウドセッション入門 ─ 最初にやる設定と使い分け（Zenn、2026-11-05、https://zenn.dev/takna/articles/claude-code-cloud-sessions-intro ）</div></td>
+<td data-label="使った所"><div class="cw xl">立場: 同じ。「環境は「権限の単位」です。」「依頼には「区切りごとにコミットして push」を入れます」。環境の分け方と push の勧めに当てた</div></td>
+</tr>
+<tr>
+<td data-label="種別">実務の記事</td>
+<td data-label="題"><div class="cw xl">Claude Code のクラウドセッション: セットアップスクリプトとキャッシュの仕組み（Zenn、2026-12-20、https://zenn.dev/systemdesignsim/articles/claude-code-cloud-environments-setup-script ）</div></td>
+<td data-label="使った所"><div class="cw xl">立場: 同じ。「複数のリポジトリがあるセッションでは、どのリポジトリの .claude/settings.json からもフックを読み込まない」。キャッシュの期限を約 7 日と書くが、公式の今の資料は約 2 日なので公式に従った</div></td>
+</tr>
+<tr>
+<td data-label="種別">実務の記事</td>
+<td data-label="題"><div class="cw xl">Claude Code クラウドセッション、使ってみて！（Zenn、2026-09-24、https://zenn.dev/goat_eat_any/articles/claude-code-cloud-sessions ）</div></td>
+<td data-label="使った所"><div class="cw xl">立場: 関係。「npm installのように手元でも走らせたいものは、セットアップスクリプトではなく「SessionStartフック」に設定します。」。案件の環境で hook を使う所の裏付けに読んだ</div></td>
+</tr>
+<tr>
+<td data-label="種別">図の方法</td>
+<td data-label="題"><div class="cw xl">C4 モデル「System context diagram」「Notation」（https://c4model.com ）</div></td>
+<td data-label="使った所"><div class="cw xl">図 1 の描き方。C4 は凡例を勧めるが、アイコンの横に名前を書いて代えた</div></td>
+</tr>
+<tr>
+<td data-label="種別">図の方法</td>
+<td data-label="題"><div class="cw xl">スイムレーン（https://en.wikipedia.org/wiki/Swimlane ）</div></td>
+<td data-label="使った所"><div class="cw xl">図 2 の描き方（人と仕組みごとの列、上から下へ時間）</div></td>
+</tr>
+<tr>
+<td data-label="種別">アイコン</td>
+<td data-label="題"><div class="cw xl">GitHub のマーク: Primer Octicons の mark-github（MIT、https://github.com/primer/octicons ）。使い方は GitHub のロゴの決まり（https://github.com/logos ）の「GitHub と連携していることを示す」に当て、色と形を変えていない</div></td>
+<td data-label="使った所"><div class="cw xl">図 1・図 2 の GitHub</div></td>
+</tr>
+<tr>
+<td data-label="種別">アイコン</td>
+<td data-label="題"><div class="cw xl">Claude Code: Anthropic の商標の決まり（https://www.anthropic.com/legal/trademark-guidelines ）は、許された使い方と事前に承認された資料でだけ使えるとするので、公式の形は使わず、中立の端末のアイコンに「Claude Code」と書いた</div></td>
+<td data-label="使った所"><div class="cw xl">図 1</div></td>
+</tr>
+<tr>
+<td data-label="種別">アイコン</td>
+<td data-label="題"><div class="cw xl">ほかのアイコン（PC・スマホ・雲・人・統括・担当・リポジトリ・鍵・歯車・時計・盾・接続なし）は自作</div></td>
+<td data-label="使った所"><div class="cw xl">図 1・図 2</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+
+(function () {
+  var box = document.querySelector('.search');
+  if (!box) return;
+  var input = box.querySelector('input'), panel = box.querySelector('.search-panel');
+  var status = box.querySelector('.search-status'), list = box.querySelector('ul');
+  var index = null, loading = null, active = -1, MAX = 20;
+  function fold(s) { return s.normalize('NFKC').toLowerCase(); }
+  function load() {
+    if (!loading) loading = fetch('./search-index.json')
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { index = d; render(); })
+      .catch(function () { loading = null; panel.hidden = false; status.textContent = '索引を読めない。公開の頁か、HTTP で開いた頁で使う。'; });
+  }
+  // text を el に入れ、q に当たる所を <mark> にする
+  function put(el, text, q) {
+    var i = fold(text).indexOf(q);
+    if (i < 0 || fold(text).length !== text.length) { el.textContent = text; return el; }
+    var m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length);
+    el.append(text.slice(0, i), m, text.slice(i + q.length));
+    return el;
+  }
+  function span(cls, text, q) { var s = document.createElement('span'); s.className = cls; return put(s, text, q); }
+  function around(text, q) {
+    var i = fold(text).indexOf(q), from = i > 30 ? i - 30 : 0;
+    return (from ? '…' : '') + text.slice(from, from + 90) + (text.length > from + 90 ? '…' : '');
+  }
+  function close() { panel.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+  function select(n) {
+    var links = list.querySelectorAll('a');
+    if (!links.length) return;
+    active = (n + links.length) % links.length;
+    links.forEach(function (a, i) { a.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
+    input.setAttribute('aria-activedescendant', links[active].id);
+    links[active].scrollIntoView({ block: 'nearest' });
+  }
+  function render() {
+    var q = fold(input.value.trim());
+    list.textContent = ''; active = -1;
+    if (!q || !index) { close(); return; }
+    var hits = [];
+    index.forEach(function (e, n) {
+      var rank = fold(e.h).indexOf(q) >= 0 ? 0 : fold(e.t).indexOf(q) >= 0 ? 1 : fold(e.x).indexOf(q) >= 0 ? 2 : -1;
+      if (rank >= 0) hits.push({ e: e, rank: rank, n: n });
+    });
+    // 使う人向けの頁（g が無い）を先に出す。作る人向けの当たりも 5 件までは残す
+    hits.sort(function (a, b) { return (a.e.g || 0) - (b.e.g || 0) || a.rank - b.rank || a.n - b.n; });
+    var users = hits.filter(function (h) { return !h.e.g; }), makers = hits.filter(function (h) { return h.e.g; });
+    users.slice(0, MAX - Math.min(makers.length, 5)).concat(makers).slice(0, MAX).forEach(function (h, i) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      li.setAttribute('role', 'presentation');
+      a.id = 'q-hit-' + i; a.setAttribute('role', 'option'); a.setAttribute('aria-selected', 'false');
+      a.href = './' + h.e.p + '.html' + (h.e.a ? '#' + encodeURIComponent(h.e.a) : '');
+      a.append(span('search-page', h.e.t + (h.e.g ? '（作る人・オーナー向け）' : ''), q), span('search-head', h.e.h || '（頁の冒頭）', q), span('search-text', around(h.e.x, q), q));
+      a.addEventListener('click', close);
+      li.append(a); list.append(li);
+    });
+    status.textContent = !hits.length ? '一致なし' : hits.length > MAX ? '一致 ' + hits.length + ' 件（' + MAX + ' 件を表示）' : '一致 ' + hits.length + ' 件';
+    panel.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  input.addEventListener('focus', function () { load(); render(); });
+  input.addEventListener('input', function () { load(); render(); });
+  input.addEventListener('keydown', function (ev) {
+    if (ev.isComposing || ev.keyCode === 229) return;  // 日本語の変換の確定では飛ばない
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); select(active + 1); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); select(active < 0 ? -1 : active - 1); }
+    else if (ev.key === 'Enter') { var links = list.querySelectorAll('a'); if (links.length) { ev.preventDefault(); links[active < 0 ? 0 : active].click(); } }
+    else if (ev.key === 'Escape') { if (!panel.hidden) ev.preventDefault(); close(); }
+  });
+  document.addEventListener('click', function (ev) { if (!box.contains(ev.target)) close(); });
+  box.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) close(); });
+})();
+// 折りたたみ（details）の中を指すアンカーで来たら開く
+(function () {
+  function openTarget() {
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+})();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
+
+(function () {
+  var side = document.querySelector('.side'), btn = side.querySelector('.menu-btn'), nav = side.querySelector('nav');
+  var here = nav.querySelector('a[aria-current="page"]');
+  function show() {
+    if (!here) return;
+    var li = here.closest('li');
+    if (!li) return;
+    var bottom = li.offsetTop + li.offsetHeight;
+    if (bottom > nav.clientHeight) nav.scrollTop = Math.min(li.offsetTop - 8, bottom - nav.clientHeight + 8);
+  }
+  function set(open) {
+    side.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = open ? '閉じる' : 'メニュー・検索';
+  }
+  btn.addEventListener('click', function () { set(!side.classList.contains('open')); });
+  side.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !ev.defaultPrevented && side.classList.contains('open')) { set(false); btn.focus(); }
+  });
+  side.addEventListener('click', function (ev) { if (ev.target.closest('a')) set(false); });
+  side.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !side.contains(ev.relatedTarget)) set(false); });
+  document.addEventListener('click', function (ev) { if (!side.contains(ev.target)) set(false); });
+  show();
+})();
+</script>
+</body>
+</html>

@@ -702,3 +702,36 @@ def test_成績書の画面の見出しに回の名前と撮った時刻を出�
     heads = [str(c.value) for row in ws.iter_rows() for c in row if c.value and str(c.value).startswith("【画面】")]
     assert heads and all("回 order" in h for h in heads), heads
     assert any("【画面】手順 2 の後" in h and "10:02:00" in h for h in heads), heads
+
+
+# ---------------------------------------------------------------- 不具合 No. と確認・承認の欄（レビューの指摘 6）
+def test_NG_の記録の不具合_No_をパターンのシートと結果の一覧に出す(tmp_path):
+    root = project(tmp_path)
+    recs = [dict(r, defect="BUG-012") if (r["pattern"] == "P3" and r["kind"] == "expect" and r["no"] == 1) else r for r in good_records()]
+    run_dir(root, "order", recs)
+    out = tmp_path / "book"
+    EB.build_it(root, out, today="2028-02-16")
+    wb = load_workbook(next(out.glob("DOC-T06_*_IT-01_*.xlsx")))
+    rows = list(wb["1.結果の一覧"].iter_rows(min_row=4, values_only=True))
+    col = list(rows[0]).index("不具合 No.")
+    body = {r[0]: r for r in rows[1:] if r[0] in ("P1", "P3")}
+    assert body["P3"][col] == "BUG-012" and body["P1"][col] in ("—", None)
+    kv = {r[0]: r[1] for r in wb["2-3.P3 数量 0 は登録しない"].iter_rows(values_only=True) if r and r[0] and len(r) > 1}
+    assert kv["不具合 No."] == "BUG-012"
+
+
+def test_表紙に確認者と確認日と承認のレビュー記録表の番号の欄があり_回の頭の値を出す(tmp_path):
+    root = project(tmp_path)
+    run_dir(root, "order", good_records(), dict(RUN, reviewer="品質の担当 1", reviewed_on="2028-02-17", review_no="RV-012"))
+    out = tmp_path / "book"
+    EB.build_it(root, out, today="2028-02-16")
+    cover = {r[0]: r[1] for r in load_workbook(next(out.glob("DOC-T06_*_IT-01_*.xlsx")))["表紙"].iter_rows(values_only=True)
+             if r and r[0] and len(r) > 1}
+    assert cover["確認者"] == "品質の担当 1" and cover["確認日"] == "2028-02-17" and cover["承認（レビュー記録表の番号）"] == "RV-012"
+    empty = tmp_path / "e"
+    root2 = project(empty)
+    run_dir(root2, "order", good_records())
+    EB.build_it(root2, empty / "book", today="2028-02-16")
+    cover2 = {r[0]: r[1] for r in load_workbook(next((empty / "book").glob("DOC-T06_*_IT-01_*.xlsx")))["表紙"].iter_rows(values_only=True)
+              if r and r[0] and len(r) > 1}
+    assert "未記入" in cover2["確認者"] and "未記入" in cover2["承認（レビュー記録表の番号）"]

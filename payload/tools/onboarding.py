@@ -45,6 +45,7 @@ GOLIVE_NAMES = ("稼働", "本稼働", "稼働開始")
 NOT_WRITTEN = "原本に書かれていない"
 SHORT = 80           # 問いの文はこの字数で切る（全文は問合せ一覧）
 DECISIONS_TOP = 10
+AFFECTS_TOP = 5      # 決定の表の影響する ID はこの数まで（表が枠をはみ出していた。独立レビュー rev83 の指摘 9）
 # 作った日で変わる所（次のマイルストーン・大日程の今日の線）の印。render.py --check は比べる前に印の間を除く
 # （日をまたいで回すと作り直しを求めて CI が落ちていた。独立レビュー rev83 の指摘 5）
 DATED_OPEN, DATED_CLOSE = "<!--dated-->", "<!--/dated-->"
@@ -607,10 +608,13 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
     else:
         areas = "・".join(f"{a} {n}" for a, n in sorted(m["decision_areas"].items(), key=lambda x: (-x[1], x[0])))
         b = [_p(f'決定 {m["n_decisions"]} 件（置き換えられた決定を除く）。分野ごと: {areas or "—"}'),
+             _ph(f'新しい順に {DECISIONS_TOP} 件まで、決めたことは {SHORT} 字までを出す。全文と全件は決定の記録'
+                 f'（{_doc_links(["DOC-P14"], href)}）にある。影響する ID は {AFFECTS_TOP} 件までと件数を出す。', "meta"),
              _table("新しい順の主な決定", [("ID", "id"), ("決めたこと", "text"), ("決めた日", "short"), ("決めた人", "mid"),
                                           ("根拠", "mid"), ("影響する ID", "mid"), ("置き換えた決定", "short")],
                     [[_ids([d["id"]]) + ("".join(f' <span class="tag">経緯が無い（{esc(x)}）</span>' for x in d["lacks"])),
-                      esc(d["decision"]), esc(d["on"]), esc(d["by"]), _ids(d["basis"]), _ids(d["affects"]), _ids(d["supersedes"])]
+                      esc(_short(d["decision"])), esc(d["on"]), esc(d["by"]), _ids(d["basis"]),
+                      (f'{len(d["affects"])} 件 ' + _ids(d["affects"][:AFFECTS_TOP])) if d["affects"] else "", _ids(d["supersedes"])]
                      for d in m["decisions"]])]
     chapter(9, "".join(b))
     # 11 まだ決まっていないこと

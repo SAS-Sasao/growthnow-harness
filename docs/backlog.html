@@ -914,8 +914,8 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td data-label="番号">270</td>
-<td data-label="内容"><div class="cw xl">案件の CI の残り: 当たる文書が 0 件の組でも LibreOffice 等を入れる・ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
-<td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい）</div></td>
+<td data-label="内容"><div class="cw xl">案件の CI の残り: ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
+<td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は未リリースの変更で対応）</div></td>
 </tr>
 </tbody>
 </table>
@@ -2220,6 +2220,16 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="番号">292</td>
 <td data-label="確かめたこと"><div class="cw xl">配るテストが、同期しない案件のファイル（<code class="nw">docs/lists.yaml</code>・<code class="nw">project.yaml</code>・<code class="nw">lead/inbox.yaml</code>・<code class="nw">.gitignore</code>）の中身を確かめていて、前に作った案件や書き換えた案件で落ちた（最初の版の状態の写しで 10 件）</div></td>
 <td data-label="未確認・案"><div class="cw xl">済み（0.7.23）。案件の一覧に後から足した選択肢が届かないこと（<code class="nw">docs/**</code> は同期しない）は残っていて、そういう案件では表の区分と移し方の L1 が出ない</div></td>
+</tr>
+<tr>
+<td data-label="番号">312</td>
+<td data-label="確かめたこと"><div class="cw xl">visual-check の plan の job は、置き場（cache）を作るだけなのに LibreOffice を入れる所（dpkg）まで行う。取得だけ（<code class="nw">--download-only</code>）で足りる</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手（#76 のレビュー）</div></td>
+</tr>
+<tr>
+<td data-label="番号">313</td>
+<td data-label="確かめたこと"><div class="cw xl">非公開の 2 コアの runner（メモリ 8GB）で LibreOffice を 2 本並べたときのメモリの余裕を確かめていない</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手（#76 のレビュー）。足りなければ <code class="nw">--jobs</code> を下げる。変換の失敗は D0（致命）で止まる</div></td>
 </tr>
 </tbody>
 </table>

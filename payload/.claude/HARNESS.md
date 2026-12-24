@@ -190,7 +190,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 | PR の変更 | 走る job |
 |---|---|
 | どの PR でも | `test`・`spec-check`（必須の検査） |
-| `docs/`・`deliverables/`・`templates/`・見る側の道具 | 上に加えて `visual-check`（変わった `deliverables/` の文書だけ。見る側の道具・`templates/` が変われば全部） |
+| `docs/`・`deliverables/`・`templates/`・見る側の道具 | 上に加えて `visual-check`（変わった `deliverables/` の文書だけ。見る側の道具・`templates/` が変われば全部。当たる文書がある組だけを立てる） |
 
 - `test` の案件のテスト（`tests/tools` の外）はいつも全部を回す。道具のテスト（`tests/tools`）は、ふだんの PR では重いファイルを外す。全部を回すのは、汎用版の同期の PR（枝 `chore/harness-sync-`）・ラベル `full-test`（`harness-sync` も同じ）・手で起動・道具の側のファイル（`tools/`・`templates/`・`.claude/`・`.github/`・`pyproject.toml` など。`tools/ci_scope.py`）が変わった PR
 - `@e2e` のシナリオと `tests/e2e/` は CI では飛ぶ。手元で回して、結果を PR に書く

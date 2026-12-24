@@ -55,7 +55,7 @@ model: opus
 
 1. `uv run python tools/spec_check.py` と `uv run python tools/render.py --office-fit off`。続けて Skill `visual-check` で PJ 計画書・会議体一覧・ステークホルダー一覧・見積内訳・PJ 運営ガイドラインを見る
 2. ブランチ `pm/{YYYY-MM-DD}-{要旨}` を切り、`git add docs/00-project docs/01-requirements deliverables` → commit → push
-3. `gh pr create --draft`。本文: 決めた取り決めと合意の状態・確認中の取り決め（問合せの番号と期限）・検査の結果・**確かめていないこと**・PM に決めてもらうこと
+3. `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`。本文: 決めた取り決めと合意の状態・確認中の取り決め（問合せの番号と期限）・検査の結果・**確かめていないこと**・PM に決めてもらうこと
 4. 実行の記録を `result: 完了` と PR の番号で閉じる
 
 ## しないこと

@@ -461,6 +461,7 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
     for x in out.rglob(DP.REVIEW):   # 成果物ごとのレビュー指摘表の雛形は置かない（DOC-P15 の 1 冊だけを置く）
         shutil.rmtree(x)
     (out / R.TRACE).unlink(missing_ok=True)
+    (out / R.PAGES_LIST).unlink(missing_ok=True)   # 案件の Pages に載せる社内向けの頁の一覧（空の見本の置き場には要らない）
     made = dict(res["documents"])
     lists = R.DL.load_lists(root)[0]
     rows = []

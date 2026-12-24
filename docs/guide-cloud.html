@@ -191,7 +191,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li><a href="#s-新しい案件を立ち上げたとき-環境の組">新しい案件を立ち上げたとき（環境の組）</a></li>
 <li><a href="#s-統括の始め方と頼み方">統括の始め方と頼み方</a></li>
 <li><a href="#s-クラウドの制約と回り道">クラウドの制約と回り道</a></li>
-<li><a href="#s-汎用版の道具でクラウドでは動かないもの">汎用版の道具でクラウドでは動かないもの</a></li>
+<li><a href="#s-汎用版の道具を-REST-に直したこと">汎用版の道具を REST に直したこと</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 <li><a href="#s-出典">出典</a></li>
 </ul>
@@ -204,7 +204,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <main id="main" tabindex="-1">
 <h1 id="s-クラウドで動かす-PC-を閉じても運営を続ける">クラウドで動かす（PC を閉じても運営を続ける）</h1>
 <blockquote>
-<p><strong>汎用版 0.8.1。</strong> この頁は、汎用版の運営を Claude Code のクラウドセッションで回すときの考え方と分け方である。汎用版の道具の一部（<code class="nw">gh pr</code>・<code class="nw">gh issue</code> を使うもの）は、まだクラウドでは動かない（<a href="./backlog.html">後でやること</a> の 353）。</p>
+<p><strong>汎用版 0.8.1。</strong> この頁は、汎用版の運営を Claude Code のクラウドセッションで回すときの考え方と分け方である。汎用版の道具と手順は、PR と Issue を GitHub の REST だけで扱う <code class="nw">tools/gh_rest.py</code> を使う（<a href="./backlog.html">後でやること</a> の 353）。クラウドのセッションで回したことはまだ無い（未確認）。</p>
 </blockquote>
 <p>クラウドセッションは、Anthropic の仮想のマシンで Claude Code を動かす仕組みである。デスクトップアプリやスマホで閉じても、PC を落としても、作業は仮想のマシンの上で続く。この頁は、統括（全体を回すセッション）と担当（統括が起こす Agent）をクラウドに置くときに、環境をどう分け、どこに何を置き、クラウドの制約をどう避けるかを書く。</p>
 <div class="tbl stack">
@@ -462,7 +462,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td data-label="制約">GitHub の GraphQL が使えない</td>
 <td data-label="中身（公式の資料）"><div class="cw xl">GraphQL の口への要求は 403（<code>GitHub GraphQL is not available from Claude Code sessions</code>）。<code class="nw">gh pr</code>・<code class="nw">gh issue</code> も同じ 403 になる</div></td>
-<td data-label="汎用版での回り道"><div class="cw xl">REST の <code>gh api repos/{owner}/{repo}/...</code> を使う。PR の作成・CI の結果・マージは REST で行う。汎用版の道具で <code class="nw">gh pr</code>・<code class="nw">gh issue</code> を使うものは、まだクラウドでは動かない（下の節）</div></td>
+<td data-label="汎用版での回り道"><div class="cw xl">REST の <code>gh api repos/&lt;owner&gt;/&lt;name&gt;/...</code> か <code class="nw">tools/gh_rest.py</code> を使う。<code class="nw">{owner}/{repo}</code> の置き換え文字は gh が origin の URL から解くので、代理の URL では解けない見込み（未確認）。ドラフトを外す口は REST に無いので、人が GitHub の画面で押す（下の節）</div></td>
 </tr>
 <tr>
 <td data-label="制約">枝の削除とタグの push が拒まれる</td>
@@ -502,11 +502,13 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
-<h2 id="s-汎用版の道具でクラウドでは動かないもの">汎用版の道具でクラウドでは動かないもの</h2>
-<p>汎用版の道具・Skill・担当の定義・設定のうち、<code class="nw">gh pr</code>・<code class="nw">gh issue</code>・<code class="nw">gh project</code>・GraphQL を使うものは 26 ファイルある（2026-12-25 の main で数えた。数え方: <code>grep -rlE "gh (pr|issue|project)|graphql"</code> から docs・テスト・GitHub Actions の workflow を除く）。統括の Skill（lead）・チームの Skill・レビューの担当の定義・マージの道具（<code class="nw">tools/lead_merge.py</code>）が含まれる。</p>
+<h2 id="s-汎用版の道具を-REST-に直したこと">汎用版の道具を REST に直したこと</h2>
+<p>2026-12-25 の main では、汎用版の道具・Skill・担当の定義・設定のうち、GraphQL を使う <code class="nw">gh</code> のサブコマンドを使うものが 26 ファイルあった（数え方: <code>grep -rlE "gh (pr|issue|project)|graphql"</code> から docs・テスト・GitHub Actions の workflow を除く）。これらを <code class="nw">tools/gh_rest.py</code>（REST だけ）か <code class="nw">gh api</code> に直した（<a href="./backlog.html">後でやること</a> の 353。棚卸しは <a href="./notes/2026-12-25/gh-rest-inventory.md">gh-rest-inventory</a>）。</p>
 <ul>
-<li>GitHub Actions の workflow は GitHub の実行環境で動くので、この制約を受けない</li>
-<li>REST に直すのは後でやる（<a href="./backlog.html">後でやること</a> の 353）。直すまでは、クラウドでは統括が REST で PR を作り、CI の結果を読み、マージする</li>
+<li>GitHub Actions の workflow は GitHub の実行環境で動くので、この制約を受けない（直していない）</li>
+<li>GraphQL の呼び方が戻れば <code>tests/harness/test_no_graphql.py</code> が落ちる</li>
+<li>ドラフトの PR を外す（Ready for review）口は REST に無い。人が GitHub の画面で押す</li>
+<li>基盤の案件（payload-infra）は <code class="nw">python3 tools/gh_rest.py</code> を使う（写し。中身の一致は試験で見る）</li>
 </ul>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>

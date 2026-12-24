@@ -605,7 +605,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <summary>補足: ターミナルから打つ場合</summary>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;">gh issue create --template build-loop.md --title &quot;実装: {feature の名前}&quot;</span><span class="ln cmd" data-text="gh issue edit {Issue 番号} --add-label loop:run">gh issue edit {Issue 番号} --add-label loop:run</span><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc</span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/gh_rest.py issue-create --title &quot;実装: {feature の名前}&quot; --label team:build --body-file {.github/ISSUE_TEMPLATE/build-loop.md の --- の後を写して埋めたファイル}">uv run python tools/gh_rest.py issue-create --title &quot;実装: {feature の名前}&quot; --label team:build --body-file {.github/ISSUE_TEMPLATE/build-loop.md の --- の後を写して埋めたファイル}</span><span class="ln cmd" data-text="uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run">uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run</span><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc</span></code></pre>
 </figure>
 </details>
 <p>次へ: 詳しくは<a href="./guide-build.html#s-実装">実装チーム</a>。デプロイのモードは同じ節にある。</p>

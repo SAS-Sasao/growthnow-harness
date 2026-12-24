@@ -40,4 +40,4 @@ model: opus
 
 ## 3. 終わり方
 
-ブランチ `poc/{YYYY-MM-DD}-{要旨}` で commit → push → `gh pr create --draft`。本文: 対象の FN・見せる筋書き・動かした結果・反映の URL（あれば）・**確かめていないこと**・本体へ持ち上げるかは人が決めること。
+ブランチ `poc/{YYYY-MM-DD}-{要旨}` で commit → push → `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`。本文: 対象の FN・見せる筋書き・動かした結果・反映の URL（あれば）・**確かめていないこと**・本体へ持ち上げるかは人が決めること。

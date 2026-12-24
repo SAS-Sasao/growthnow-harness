@@ -409,7 +409,7 @@ def loop(root: pathlib.Path, cfg: dict, a: argparse.Namespace, tick=run_tick, sl
         failed = failed + 1 if result == "失敗" and killed not in ("signal", "plan", "cost", "denied") else 0
         waiting = waiting + 1 if result == "返事待ち" else 0
         if result == "失敗" and item and item == last_failed and killed != "denied":
-            LB.add_inbox(root, "止まったこと", f"{item} の tick が 2 回続けて失敗した。次の作業へ移る", refs=[run_id], blocks=[item])
+            LB.add_inbox(root, "止まったこと", f"作業 {item} の tick が 2 回続けて失敗した。次の作業へ移る", refs=[run_id], blocks=[item])
         last_failed = item if result == "失敗" else ""
         if unmet := check(root, env.get(LA.BASE_ENV, ""), trusted):
             end = ("records", f"記録が権限の表に合わない（{unmet[0]}）")

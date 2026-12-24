@@ -69,6 +69,14 @@
 - 2026-12-21 までは「試しの PR はマージしない」約束だった。オーナーの決定で #6 → #2 の順に一度マージする（`docs/backlog.md` の次の進め方）。マージの後の汎用版の適用は別のブランチ・別の PR で行う
 - 案件の中で直せない指摘（生成器・様式・担当の定義）は、案件の `docs/00-project/harness-feedback.yaml` に書き、汎用版で直して同期で戻す
 
+## 統括の進め方（担当を回して PR をまとめるとき）
+
+案件の統括と同じ核の考えと進め方を守り、根だけの決め（版・マージ・同期・worktree・担当の起こし方）を足す。写さず、次の 3 つを正とする。
+
+- @payload/.claude/skills/lead/references/principles.md
+- @payload/.claude/skills/lead/references/conduct.md
+- @.claude/rules/root-lead.md
+
 ## AI のチームを回すとき
 
 - 設計チーム等をヘッドレス（`claude -p`）で回すとき、フォルダを信頼していないと `.claude/settings.json` の許可が効かない。`--allowedTools` に git add・commit・push と `uv run python tools/*`（PR は `tools/gh_rest.py`）を渡す（`docs/runbook.md` §2.1）

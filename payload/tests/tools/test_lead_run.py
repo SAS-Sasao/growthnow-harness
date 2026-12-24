@@ -427,6 +427,8 @@ def test_条件を満たせばマージして記録する(tmp_path):
     assert all(c[:2] == ["gh", "api"] for c in calls if c[0] == "gh"), "gh pr・gh issue（GraphQL）を呼ばない（backlog 353）"
     judgments = LB.items_of(root / LA.JUDGMENTS)
     assert judgments[0]["op"] == "W12" and LA.verify(root) == []
+    summary = LB.items_of(root / LA.INBOX)[0]["summary"]
+    assert summary.startswith("t ") and "（PR #1）" in summary, "人が読む行の主語は作業名（PR の題）。番号は括弧（346）"
 
 
 @pytest.mark.parametrize("kw, word", [
@@ -511,6 +513,8 @@ def test_閉じるのは自分が開いたドラフトだけ(tmp_path):
         calls = []
         assert LM.main(["1", "--root", str(root), "--close"], gh(root, calls=calls, **kw)) == code
         assert bool([c for c in calls if c[:2] == ["gh", "api"] and "PATCH" in c and "state=closed" in c]) is (code == 0)
+    summary = LB.items_of(root / LA.INBOX)[0]["summary"]
+    assert summary.startswith("t ") and "PR #1" in summary and LA.verify(root) == []
 
 
 @pytest.mark.parametrize("given,ok", [

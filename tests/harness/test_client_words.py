@@ -32,6 +32,7 @@ INTERNAL_TOOLS = {
     "deploy_gate.py",       # デプロイの前の端末の表示
     "doc_import.py",        # 取り込みの置き場所の説明（_ で始まるフォルダ）と端末の表示
     "gh_rest.py",           # GitHub の PR と Issue を REST で扱う端末の道具（案件の文書には出ない）
+    "feedback_ledger.py",   # 人の指摘の台帳の検査の端末の表示（案件の文書には出ない。案件から汎用版への要望を扱う）
     "lead_brief.py",        # 開いたときの表示
     "methods.py",           # 方法の台帳（汎用版の頁と担当の定義に出す。案件の文書には出ない）
     "publish_keys.py",      # 鍵の確かめの表示

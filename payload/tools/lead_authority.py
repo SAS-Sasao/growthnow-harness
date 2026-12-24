@@ -36,6 +36,10 @@ RECORDS_BRANCH = "lead/records"
 COMMENT_BY = re.compile(r"PR のコメント \S+#issuecomment-(\d+)")
 ORDER = {"self": 0, "notify": 1, "wait": 2}
 ANSWERED = ("回答済", "反映済")
+AGENTS = ".claude/agents"
+# 人が読む受け箱の行の書き出しに置かないもの（主語は作業名。番号は括弧で添える。backlog 346）
+NUMBER_SUBJECT = re.compile(r"(PR\s*[#＃-]?\s*\d+|[#＃]\d+)")
+SUBJECT_END = re.compile(r"[\s:：、。（(がはのをでにと]")
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 
@@ -234,7 +238,7 @@ def unproven(root: pathlib.Path, trusted: dict, run=_gh) -> dict[str, str]:
 
 def verify(root: pathlib.Path, base: str | None = None, trusted: dict | None = None, run=_gh) -> list[str]:
     """記録が権限の表に合わないところ。(1) notify の判断に受け箱の行がある (2) 新しい DC は人の答えに基づく (3) 表の外の操作が無い。
-    (4) 人がいない間に増えた答えは、承認者の PR のコメントで確かめられる。"""
+    (4) 人がいない間に増えた答えは、承認者の PR のコメントで確かめられる。(5)(6) 人が読む受け箱の書き方（inbox_wording）。(7) 人の指摘の台帳の流れ漏れ（feedback_ledger.py）。"""
     cfg = load(root)
     try:
         judgments = _items(_read(root, JUDGMENTS, None))
@@ -263,6 +267,8 @@ def verify(root: pathlib.Path, base: str | None = None, trusted: dict | None = N
             answered.discard(ib)
             fails.append(f"{ib}: 人の答えの出どころを確かめられない（{why}）。人がいない間に回答済にできるのは、"
                          "lead_brief.py collect が取り込む承認者の PR のコメントだけ。未読に戻す")
+    fails += inbox_wording(root, inbox, base if committed else None)
+    fails += _feedback_ledger().check(root)   # 人の指摘の台帳の流れ漏れ（feedback_ledger.py。FL1〜FL6）
     if not committed:
         return fails   # コミットがまだ無い。どれが新しい決定かは分からない
     old = {str(d.get("id")) for ref in (base, default_ref(root)) if ref
@@ -274,6 +280,38 @@ def verify(root: pathlib.Path, base: str | None = None, trusted: dict | None = N
         if not {str(x) for x in (b if isinstance(b, list) else [b])} & answered:
             fails.append(f"{d.get('id')}: 新しい決定の basis に、人が答えた受け箱の行（回答済の IB）が無い。"
                          "決定にせず、受け箱の「聞きたいこと」にする")
+    return fails
+
+
+def _feedback_ledger():
+    sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+    import feedback_ledger
+    return feedback_ledger
+
+
+def inbox_wording(root: pathlib.Path, inbox: list[dict], base: str | None) -> list[str]:
+    """人が読む受け箱の書き方。(5) 行の主語が PR の番号・担当の名前でない（作業名で書く）
+    (6) 答えの出た行を refs に持つ「聞きたいこと」は、聞き直す理由（reask）を持つ（承認済みの範囲を聞き直さない）。
+    前のコミット（base・既定の枝）にあった行は見ない（決まりが入る前の行で、動いている案件リードを止めない）。"""
+    old = {str(i.get("id")) for ref in (base, default_ref(root) if base else None) if ref
+           for i in _items(_git(root, "show", f"{ref}:./{INBOX}"))}
+    agents = {p.stem.lower() for p in (root / AGENTS).glob("*.md")}
+    status = {str(i.get("id")): str(i.get("status")) for i in inbox}
+    fails = []
+    for i in inbox:
+        iid = str(i.get("id"))
+        if iid in old or i.get("status") != "未読":
+            continue
+        text = " ".join(str(i.get("summary") or "").split())
+        head = SUBJECT_END.split(text, maxsplit=1)[0]
+        if NUMBER_SUBJECT.match(text) or head.lower() in agents:
+            fails.append(f"{iid}: 受け箱の行の書き出しが PR の番号か担当の名前（{head or text[:12]}）。"
+                         "作業名を主語にし、番号は括弧で添える（例: 設計書の 4 章の直し（PR #41）を入れた）")
+        if i.get("kind") == "聞きたいこと" and not str(i.get("reask") or "").strip():
+            again = [str(r) for r in i.get("refs") or [] if status.get(str(r)) in ANSWERED]
+            if again:
+                fails.append(f"{iid}: 答えの出ている {', '.join(again)} を指して聞き直している。答えの基準で決められるなら"
+                             "決めたこと（判断の記録）にする。聞き直すなら reask に、前の答えで決められない理由を書く")
     return fails
 
 

@@ -170,3 +170,55 @@ def test_tick_の始めに済んでいた答えは確かめ直さず_人のセ�
 
 def test_決定の記録は人を待つファイル():
     assert "docs/00-project/decisions.yaml" in TABLE["merge_always_wait_paths"]
+
+
+# ---- 人が読む受け箱の書き方（backlog 346。人の指摘「報告は作業名で」「承認したものを聞き直さない」を道具で止める）
+@pytest.mark.parametrize("summary,ok", [
+    ("#41 で設計書の 4 章を直した", False),
+    ("PR #41 を main へマージした", False),
+    ("PR-41 のレビューが不合格", False),
+    ("design-writer が設計書の 4 章を直した", False),
+    ("design-writer: 4 章を直した", False),
+    ("設計書の 4 章の直し（PR #41）を main へ入れた", True),
+    ("完了の文言は共通メッセージに寄せる（design-writer の試し）", True),
+])
+def test_verify_は受け箱の行の主語が_PR_の番号か担当の名前なら出す(tmp_path, monkeypatch, summary, ok):
+    monkeypatch.delenv(LA.BASE_ENV, raising=False)
+    root = project(tmp_path)
+    put(root, ".claude/agents/design-writer.md", "---\nname: design-writer\n---\n")
+    put(root, LA.INBOX, {"items": [{"id": "IB-0001", "kind": "決めたこと", "status": "未読", "summary": summary, "refs": []}]})
+    fails = LA.verify(root)
+    assert (fails == []) is ok, fails
+    if not ok:
+        assert "IB-0001" in fails[0] and "作業名" in fails[0]
+
+
+def test_verify_は答えの出た受け箱の行を指して聞き直すと出し_理由があれば通す(tmp_path, monkeypatch):
+    monkeypatch.delenv(LA.BASE_ENV, raising=False)
+    root = project(tmp_path)
+    done = {"id": "IB-0031", "kind": "聞きたいこと", "status": "回答済", "summary": "推す案 4 件で進めてよいか",
+            "answer": "この方針で進めて", "answered_by": "対話", "refs": []}
+    again = {"id": "IB-0032", "kind": "聞きたいこと", "status": "未読", "summary": "完了の文言は案 A と案 B のどちらにするか",
+             "refs": ["IB-0031"]}
+    put(root, LA.INBOX, {"items": [done, again]})
+    fails = "\n".join(LA.verify(root))
+    assert "IB-0032" in fails and "IB-0031" in fails and "reask" in fails
+    again["reask"] = "答えの基準（通りの少ない方）では 2 案が同じ 4 通りで決まらない"
+    put(root, LA.INBOX, {"items": [done, again]})
+    assert LA.verify(root) == []
+
+
+def test_verify_は前のコミットにあった受け箱の行を書き方で止めない(tmp_path, monkeypatch):
+    """同期で決まりが入る前に書かれた行で、動いている案件リードを止めない。新しく足した行だけを見る。"""
+    monkeypatch.delenv(LA.BASE_ENV, raising=False)
+    root = project(tmp_path)
+    old = {"id": "IB-0001", "kind": "決めたこと", "status": "未読", "summary": "PR #12 を main へマージした", "refs": []}
+    put(root, LA.INBOX, {"items": [old]})
+    git(root, "init", "-q")
+    git(root, "add", "-A")
+    git(root, "commit", "-qm", "base")
+    assert LA.verify(root) == []
+    new = {"id": "IB-0002", "kind": "決めたこと", "status": "未読", "summary": "PR #13 を main へマージした", "refs": []}
+    put(root, LA.INBOX, {"items": [old, new]})
+    fails = LA.verify(root)
+    assert len(fails) == 1 and "IB-0002" in fails[0]

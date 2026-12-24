@@ -171,7 +171,7 @@ def merge(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
         return f"PR #{pr} は条件を満たす（{ok['op']}）。--dry-run なのでマージしない"
     rest(GR.pr_merge, root, pr, run, sha=ok["head"])   # head が変わっていれば GitHub が断る
     jd, ib = LB.add_judgment(root, ok["op"], f"PR #{pr} を {ok['base']} へマージした（{ok['title']}）",
-                             f"PR #{pr} を {ok['base']} へマージした",
+                             f"{ok['title']} を {ok['base']} へマージした（PR #{pr}）",
                              basis=["CI 合格", "承認者の合格" if ok["op"] == "W12" else "レビュー合格の記録"],
                              undo=f"PR #{pr} のマージを戻す PR を出す", refs=[f"PR #{pr}"])
     return f"PR #{pr} をマージした（{jd}・{ib} に残した）"
@@ -193,7 +193,7 @@ def close(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
     if dry:
         return f"PR #{pr} は閉じられる。--dry-run なので閉じない"
     rest(GR.pr_close, root, pr, run)
-    jd, ib = LB.add_judgment(root, "N10", f"PR #{pr} を閉じた（{info['title']}）", f"ドラフトの PR #{pr} を閉じた（枝は残した）",
+    jd, ib = LB.add_judgment(root, "N10", f"PR #{pr} を閉じた（{info['title']}）", f"{info['title']} のドラフトを閉じた（PR #{pr}。枝は残した）",
                              undo=f"uv run python tools/gh_rest.py pr-reopen {pr}", refs=[f"PR #{pr}"])
     return f"PR #{pr} を閉じた（{jd}・{ib} に残した）"
 

@@ -284,11 +284,24 @@ def _int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and v >= 1
 
 
+def _has_evidence(r: dict) -> bool:
+    """手順の記録が、画面・ログ・DB のどれかを持つ（どれも無い記録は、確かめたことが後から分からない）。"""
+    return any(r.get(k) for k in ("image", "log", "db"))
+
+
+def missing_steps(p: dict, recs: list[dict]) -> list[int]:
+    """仕様の手順のうち、記録（画面・ログ・DB のどれかつき）が無い番号。"""
+    have = {int(r["no"]) for r in recs if r.get("kind") == "step" and _int(r.get("no")) and _has_evidence(r)}
+    return [i for i in range(1, len(_as_list(p.get("steps"))) + 1) if i not in have]
+
+
 def _verdict(p: dict, recs: list[dict]) -> tuple[str, str]:
+    """OK は、期待値が全部 OK で、かつ全部の手順に記録があるときだけ（レビューの指摘 1。期待値だけの OK を合格にしない）。"""
     n_exp = len(_as_list(p.get("expected")))
     got = {int(r["no"]): str(r.get("result") or "") for r in recs if r.get("kind") == "expect" and _int(r.get("no"))}
     missing = [i for i in range(1, n_exp + 1) if i not in got]
     ng = [i for i in range(1, n_exp + 1) if got.get(i) == "NG"]
+    no_step = missing_steps(p, recs)
     notes = []
     if p.get("pending"):
         notes.append(f"期待値は {'・'.join(map(str, _as_list(p['pending'])))} の回答待ち（合否から外す）")
@@ -296,11 +309,13 @@ def _verdict(p: dict, recs: list[dict]) -> tuple[str, str]:
         notes.append("NG の期待値: " + "・".join(map(str, ng)))
     if missing:
         notes.append("確かめの記録が無い期待値 " + "・".join(map(str, missing)))
+    if no_step:
+        notes.append("記録（画面・ログ・DB）が無い手順 " + "・".join(map(str, no_step)))
     if ng:
         return "NG", "。".join(notes)
     if p.get("pending"):
         return "保留", "。".join(notes)
-    if missing or not n_exp:
+    if missing or no_step or not n_exp:
         return "未実施", "。".join(notes) or "期待値が仕様に無い"
     return "OK", "。".join(notes)
 
@@ -374,6 +389,18 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
         its = {str(it["id"]) for it in spec if names & set(map(str, _as_list(it.get("scenarios"))))}
         targets = {k for k in idx if k[0] in its}
     res = results(root, spec, runs)
+    for run in runs:   # 記録のあるパターンで、記録の無い手順（strict でなくても止める。証跡の無い合格を出さない）
+        where = str(run["dir"].relative_to(root)) if run["dir"].is_relative_to(root) else str(run["dir"])
+        by: dict[tuple[str, str], list[dict]] = {}
+        for r in run["records"]:
+            k = (str(r.get("it")), str(r.get("pattern")))
+            if k in idx:
+                by.setdefault(k, []).append(r)
+        for k, recs in sorted(by.items(), key=lambda kv: _order(kv[0])):
+            gap = missing_steps(idx[k][1], recs)
+            if gap:
+                out.append(("error", f"{where}/results.jsonl",
+                            f"{k[0]} {k[1]} の手順 {'・'.join(map(str, gap))} に記録（画面・ログ・DB のどれか）が無い（手順を通した証跡の無い判定にしない）"))
     miss = [f"{a} {b}" for (a, b), r in sorted(res.items(), key=lambda kv: _order(kv[0])) if (a, b) in targets and r["verdict"] == "未実施"]
     if miss:
         out.append(("error" if strict else "warn", EVIDENCE,

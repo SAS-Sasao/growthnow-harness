@@ -43,10 +43,14 @@ from spec_check import ID_RE, REF_KEYS, items_of  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PREFIXES = ("docs/00-project/decisions.yaml", "docs/01-requirements/", "docs/02-design/", "specs/design/", "specs/unit/")
-STAGES = [("docs/00-project/", "決定"), ("docs/01-requirements/", "要件"), ("docs/02-design/", "設計"),
-          ("specs/design/", "設計"), ("specs/features/", "受け入れ"), ("specs/unit/", "単体テスト仕様")]
+# 段の名前と順はここだけに書く（フェーズの原本ができたら、そこから読む形に置き換える。ほかは STAGE_NAMES・ORDER から引く）
+STAGE_NAMES = ("決定", "要件", "設計", "受け入れ", "単体テスト仕様")
+DECISION, REQUIREMENT, DESIGN, ACCEPTANCE, UNIT = STAGE_NAMES
+STAGES = [("docs/00-project/", DECISION), ("docs/01-requirements/", REQUIREMENT), ("docs/02-design/", DESIGN),
+          ("specs/design/", DESIGN), ("specs/features/", ACCEPTANCE), ("specs/unit/", UNIT)]
 TAG_RE = re.compile(rf"@({id_shapes.TAG_ID})\b")
-ORDER = {"決定": 0, "要件": 1, "設計": 2, "受け入れ": 3, "単体テスト仕様": 4}
+ORDER = {n: i for i, n in enumerate(STAGE_NAMES)}
+STALE, DEFERRED, DONE = "要確認", "後の段で確かめる", "確認済"   # 記録の状態。DEFERRED は間接の組（後の段で出すまで関門を止める）
 REVIEWS = "docs/00-project/impact-reviews.yaml"   # 組ごとの確かめの記録（要確認 → 確認済）
 RENAMES = "docs/00-project/renames.yaml"           # 名前の対応表（旧 → 新）。案件にあれば言い換えの区別に使う
 # 注記の欄: ここだけが変わっても下流の作りは変わらない（問合せの状態・出典・反映先・札）
@@ -334,7 +338,7 @@ def forward(starts: list[str], snap: dict[str, str], recs: dict[str, dict[str, o
         for rel in sorted(recs.get(origin, {})):
             if level(rel) > at and (origin, origin, rel) not in seen:
                 seen.add((origin, origin, rel))
-                out.append({"origin": origin, "id": origin, "file": rel, "via": f"{origin} を引き継ぐ"})
+                out.append({"origin": origin, "id": origin, "file": rel, "via": f"{origin} を引き継ぐ", "from_level": at})
         visited = {origin}
         while queue:
             cur, cur_level = queue.pop(0)
@@ -342,7 +346,7 @@ def forward(starts: list[str], snap: dict[str, str], recs: dict[str, dict[str, o
                 if level(rel) <= cur_level or (origin, who, rel) in seen:   # 一歩ごとに後の段へだけ進む（同じ段の横の参照で 1 つの起点が 156 文書に広がった。2026-12-25 実測）
                     continue
                 seen.add((origin, who, rel))
-                out.append({"origin": origin, "id": who, "file": rel, "via": f"{cur} を {key} で参照"})
+                out.append({"origin": origin, "id": who, "file": rel, "via": f"{cur} を {key} で参照", "from_level": cur_level})
                 if ID_RE.fullmatch(who) and who not in visited:
                     visited.add(who)
                     queue.append((who, level(rel)))
@@ -362,8 +366,14 @@ def _write_ledger(root: pathlib.Path, items: list[dict]) -> None:
     p.write_text(head + yaml.safe_dump({"items": items}, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
 
 
-def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str | None, record: bool = False) -> dict:
-    """確かめる段（設計・受け入れ・単体テスト仕様）を選び、要確認の組を出す。record なら記録に足す。"""
+def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str | None, record: bool = False,
+              split: bool = True) -> dict:
+    """確かめる段（決定と要件の後の段）を選び、要確認の組を出す。record なら記録に足す。
+
+    split（既定）: 組の行のどれかが、確かめる段より前の段の ID から直に届くときだけ出す。確かめる段かその後の段の行を
+    経てだけ届く組（例: 要件の機能 → 設計の決定表 → 単体テスト仕様）は、間の行を直した後で確かめる「後の段で確かめる組」
+    （deferred。due は下流のファイルの段）に分ける。捨てずに記録に残し、その段で出して確かめるまで関門（OB5）を止める。
+    出す組と後の段の組の和は、split=False の組と同じ（試験で確かめる）。"""
     if stage not in ORDER or ORDER[stage] == 0:
         raise ValueError(f"確かめる段は {'・'.join(k for k, v in ORDER.items() if v)} のどれか（受けた値: {stage}）")
     base = run_base(root, ref_from)
@@ -378,20 +388,31 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     for r in rows:
         pid = f"{r['origin']}>{r['file']}"
         g = grouped.setdefault(pid, {"id": pid, "origin": r["origin"], "file": r["file"], "stage": stage_of(r["file"]),
-                                     "fingerprint": finger[r["origin"]], "rows": []})
+                                     "fingerprint": finger[r["origin"]], "rows": [], "direct": False})
         g["rows"].append({"id": r["id"], "via": r["via"]})
+        g["direct"] = g["direct"] or r["from_level"] < ORDER[stage]
     items = list(_ledger(root).get("items") or [])
     by_id = {i.get("id"): i for i in items if isinstance(i, dict)}
-    pairs, confirmed = [], []
+    pairs, confirmed, deferred = [], [], []
     for g in sorted(grouped.values(), key=lambda g: (g["origin"], ORDER.get(g["stage"], 99), g["file"])):
+        direct = g.pop("direct") or not split
         done = by_id.get(g["id"])
-        if done and done.get("status") == "確認済" and done.get("fingerprint") == g["fingerprint"]:
-            confirmed.append(g | {"status": "確認済", "result": done.get("result")})
+        if done and done.get("status") == DONE and done.get("fingerprint") == g["fingerprint"]:
+            confirmed.append(g | {"status": DONE, "result": done.get("result")})
             continue
-        pairs.append(g | {"status": "要確認"})
+        if not direct and not (done and done.get("status") == STALE and done.get("fingerprint") == g["fingerprint"]):
+            deferred.append(g | {"status": DEFERRED, "due": g["stage"]})   # 前に出して要確認のままの組は、要確認に留める
+            status = DEFERRED
+        else:
+            pairs.append(g | {"status": STALE})
+            status = STALE
         if record:
-            row = {"id": g["id"], "origin": g["origin"], "file": g["file"], "stage": g["stage"], "status": "要確認",
+            row = {"id": g["id"], "origin": g["origin"], "file": g["file"], "stage": g["stage"], "status": status,
                    "fingerprint": g["fingerprint"], "from": ref_from, "result": None, "by": None, "on": None, "note": None}
+            if status == DEFERRED:
+                row["due"] = g["stage"]
+            elif g["id"] in by_id:
+                by_id[g["id"]].pop("due", None)
             if g["id"] in by_id:
                 by_id[g["id"]].update(row)
             else:
@@ -400,7 +421,7 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     if record:
         _write_ledger(root, items)
     return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "stage": stage, "origins": orig,
-            "pairs": pairs, "confirmed": confirmed}
+            "pairs": pairs, "confirmed": confirmed, "deferred": deferred}
 
 
 def run_base(root: pathlib.Path, ref_from: str | None) -> tuple[str, str]:
@@ -426,7 +447,8 @@ def confirm(root: pathlib.Path, pair_id: str, by: str, result: str, note: str = 
     row = next((i for i in items if isinstance(i, dict) and i.get("id") == pair_id), None)
     if row is None:
         raise LookupError(f"記録に組 {pair_id} が無い（先に --stage … --record で足す）")
-    row.update({"status": "確認済", "result": result, "by": by, "on": today or dt.date.today().isoformat(), "note": note or None})
+    row.update({"status": DONE, "result": result, "by": by, "on": today or dt.date.today().isoformat(), "note": note or None})
+    row.pop("due", None)
     _write_ledger(root, items)
     return row
 
@@ -436,6 +458,7 @@ def stage_markdown(res: dict) -> str:
     kinds = {k: sum(1 for o in res["origins"] if o["kind"] == k) for k in ("中身", "注記だけ", "言い換えだけ")}
     lines = [f"## 影響の確かめ（{res['stage']}。{frm} → {res['to']}）", "",
              f"要確認の組: {len(res['pairs'])} 件（確認済 {len(res['confirmed'])} 件）・下流の文書: {len({p['file'] for p in res['pairs']})} 件",
+             f"後の段で確かめる組: {len(res.get('deferred') or [])} 件（確かめる段の行を経てだけ届く組。その段を --stage で確かめるまで関門を止める）",
              f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件（注記だけ・言い換えだけは要確認にしない）", ""]
     if res["pairs"]:
         lines += ["### 要確認の組", "", "| 組の ID | 起点 | 下流の文書 | 段 | 内訳（行） |", "|---|---|---|---|---|"]
@@ -443,6 +466,9 @@ def stage_markdown(res: dict) -> str:
             inner = "<br>".join(f"{r['id']}（{r['via']}）" for r in p["rows"][:5]) + (f"<br>ほか {len(p['rows']) - 5} 行" if len(p["rows"]) > 5 else "")
             lines.append(f"| {p['id']} | {p['origin']} | {p['file']} | {p['stage']} | {inner} |")
         lines += ["", "確かめたら: `python tools/impact.py confirm <組の ID> --by <呼び名> --result 直した|直さなくてよい --note \"…\"`"]
+    if res.get("deferred"):
+        lines += ["", "### 後の段で確かめる組", "", "| 組の ID | 起点 | 下流の文書 | 確かめる段 |", "|---|---|---|---|"]
+        lines += [f"| {p['id']} | {p['origin']} | {p['file']} | {p['due']} |" for p in res["deferred"]]
     if res["origins"]:
         lines += ["", "### 起点", "", "| 起点 | 変化 | 種類 | 変わった欄 |", "|---|---|---|---|"]
         lines += [f"| {o['id']} | {o['change']} | {o['kind']} | {'・'.join(o['fields']) or '—'} |" for o in res["origins"]]

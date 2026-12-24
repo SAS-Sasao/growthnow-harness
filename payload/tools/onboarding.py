@@ -29,10 +29,11 @@ import yaml
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import naming  # noqa: E402
 import people  # noqa: E402
+import impact as IMP  # noqa: E402  記録の状態の名前（要確認・後の段で確かめる・確認済）
 
 _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # 全部の原本を読むので libyaml を使う（tools/impact.py と同じ）
 DOC_ID = "DOC-X05"
-REVIEWS = "docs/00-project/impact-reviews.yaml"   # tools/impact.py の REVIEWS と同じ（試験で突き合わせる）
+REVIEWS = IMP.REVIEWS
 REVISIONS = "docs/00-project/revisions.yaml"
 RUNS = "docs/00-project/runs/"
 DONE_INQ = {"回答済", "反映済", "仮置き", "取り下げ"}   # spec_check.DONE_INQ に取り下げを足したもの（回答を待っていない）
@@ -168,17 +169,18 @@ def _latest_approval(revs: list[dict]) -> dict | None:
 
 def _impact(srcs: dict, doc_of_rel: dict) -> dict:
     items = _rows(_doc(srcs, REVIEWS).get("items"))
-    stale = [i for i in items if i.get("status") == "要確認"]
-    done = [i for i in items if i.get("status") == "確認済"]
+    stale = [i for i in items if i.get("status") == IMP.STALE]
+    later = [i for i in items if i.get("status") == IMP.DEFERRED]
+    done = [i for i in items if i.get("status") == IMP.DONE]
     by_file: dict[str, dict] = {}
-    for i in stale:
+    for i in stale + later:
         f = _s(i.get("file"))
         g = by_file.setdefault(f, {"file": f, "stage": _s(i.get("stage")), "docs": list(doc_of_rel.get(f) or []), "count": 0,
                                    "origins": []})
         g["count"] += 1
         if _s(i.get("origin")) not in g["origins"]:
             g["origins"].append(_s(i.get("origin")))
-    return {"recorded": bool(items), "stale": len(stale), "done": len(done),
+    return {"recorded": bool(items), "stale": len(stale) + len(later), "later": len(later), "done": len(done),
             "by_file": sorted(by_file.values(), key=lambda g: (-g["count"], g["file"]))}
 
 
@@ -592,7 +594,7 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
                          for r in reversed(m["revisions"])]))
     else:
         b.append(_p("承認の記録が無い（最初の版）", "empty"))
-    b.append(f'<h3>要確認の組: {imp["stale"]} 件（確認済 {imp["done"]} 件）</h3>')
+    b.append(f'<h3>要確認の組: {imp["stale"]} 件（うち後の段で確かめる組 {imp["later"]} 件。確認済 {imp["done"]} 件）</h3>')
     if not imp["recorded"]:
         b.append(_p("影響の確かめの記録がまだ無い。設計チームの改訂の手順（影響の組を記録する）で作る", "empty"))
     elif imp["by_file"]:
@@ -650,7 +652,9 @@ def findings(srcs: dict) -> list[tuple[str, str, str]]:
             out.append(("OB2", dec_rel or "", f"{_s(d.get('id'))} の経緯が無い（{'・'.join(lack)}。案件概要の 10 章に札が付く）"))
     stale = _impact(srcs, {})["stale"]
     if stale:
-        out.append(("OB5", REVIEWS, f"影響の要確認の組が {stale} 件残っている（tools/impact.py --stage で確かめ、confirm で確認済にする）"))
+        later = _impact(srcs, {})["later"]
+        out.append(("OB5", REVIEWS, f"影響の要確認の組が {stale} 件残っている（うち後の段で確かめる組 {later} 件。"
+                                    "tools/impact.py --stage で確かめ、confirm で確認済にする）"))
     return out
 
 

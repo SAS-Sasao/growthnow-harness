@@ -177,13 +177,13 @@ def test_工程のフォルダに置き_共通の_CSS_と_JS_を相対で読む(
     render.render(root, out, today="2026-12-19")
     files = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
     assert "index.html" in files and "assets/doc.css" in files and "assets/doc.js" in files
-    assert any(f.startswith("20-requirements/DOC-R02_") and f.endswith(".html") for f in files)
-    assert any(f.startswith("20-requirements/DOC-R02_") and f.endswith(".docx") for f in files)   # 同じ文書は同じフォルダ
-    assert any(f.startswith("10-pm/DOC-P11_") for f in files)
+    assert any(f.startswith("20-要件定義/DOC-R02_システム要件定義書/DOC-R02_") and f.endswith(".html") for f in files)
+    assert any(f.startswith("20-要件定義/DOC-R02_システム要件定義書/DOC-R02_") and f.endswith(".docx") for f in files)   # 同じ文書は同じフォルダ
+    assert any(f.startswith("10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_") for f in files)
     page = one(out, "DOC-R02", "html").read_text(encoding="utf-8")
-    assert 'href="../assets/doc.css"' in page and 'src="../assets/doc.js"' in page and "<style>" not in page
+    assert 'href="../../assets/doc.css"' in page and 'src="../../assets/doc.js"' in page and "<style>" not in page
     idx = (out / "index.html").read_text(encoding="utf-8")
-    assert 'href="assets/doc.css"' in idx and 'href="20-requirements/DOC-R02_' in idx   # 成果物一覧のファイルの列は相対
+    assert 'href="assets/doc.css"' in idx and 'href="20-要件定義/DOC-R02_システム要件定義書/DOC-R02_' in idx   # 成果物一覧のファイルの列は相対
 
 
 def test_行のアンカーと_文書をまたぐ_ID_のリンクは相対パスで_先が必ず在る(tmp_path):
@@ -193,8 +193,8 @@ def test_行のアンカーと_文書をまたぐ_ID_のリンクは相対パス
     r02 = one(out, "DOC-R02", "html").read_text(encoding="utf-8")
     p11 = one(out, "DOC-P11", "html").read_text(encoding="utf-8")
     assert 'id="id-FN-001"' in r02 and 'id="id-INQ-001"' in p11
-    assert re.search(r'href="DOC-R01_[^"#]+\.html#id-BR-001"', r02)                      # 同じフォルダの別の文書
-    assert re.search(r'href="\.\./20-requirements/DOC-R02_[^"#]+\.html#id-FN-001"', p11)  # 別のフォルダの文書
+    assert re.search(r'href="\.\./DOC-R01_業務要件定義書/DOC-R01_[^"#]+\.html#id-BR-001"', r02)   # 同じ工程の別の文書
+    assert re.search(r'href="\.\./\.\./20-要件定義/DOC-R02_システム要件定義書/DOC-R02_[^"#]+\.html#id-FN-001"', p11)  # 別のフォルダの文書
     assert 'href="#id-INQ-001"' not in p11 or "id-INQ-001" in anchors(p11)
     # 全部の頁の、全部の ID のリンクの先にアンカーがある（無いものはリンクにしない）
     pages = {p: p.read_text(encoding="utf-8") for p in out.rglob("*.html")}
@@ -321,14 +321,14 @@ def test_スライドが無い_古い_網羅の残りがあれば_check_がエ�
     render.render(root, out, office_fit="off")
     # 消すと「無い」
     one(out, "DOC-R02", "pptx").unlink()
-    assert any(d.startswith("無い: 20-requirements/DOC-R02_") and d.endswith(".pptx") for d in render.check(root, out))
+    assert any(d.startswith("無い: 20-要件定義/DOC-R02_システム要件定義書/DOC-R02_") and d.endswith(".pptx") for d in render.check(root, out))
     render.render(root, out, office_fit="off")
     assert render.check(root, out) == []
     # 原本を変えると「古い」
     p = root / "docs/01-requirements/04-plan/plan.yaml"
     p.write_text(p.read_text(encoding="utf-8") + "dates: [{what: 稼働, date: 2028-01}]\n", encoding="utf-8")
     diffs = render.check(root, out)
-    assert any(d.startswith("古い: 10-pm/DOC-P01_") and "plan.yaml" in d for d in diffs), diffs
+    assert any(d.startswith("古い: 10-PJ管理/DOC-P01_PJ計画書/DOC-P01_") and "plan.yaml" in d for d in diffs), diffs
     assert any("DOC-R01" in d for d in diffs)   # R01 も plan.yaml（目的）を読む
     # 必須の記載事項の一覧に残りがあれば、render.py はエラー（終了コード 1）・--check もエラー
     solo = tmp_path / "maps"
@@ -465,7 +465,7 @@ def test_Pages_に出さない文書は_下線の名前で作り_公開する頁
     tailoring(root, "items:\n  - {doc: DOC-R01, pages: 出さない}\n")
     render.render(root, out, today="2026-12-22")
     hidden = sorted(out.rglob("_DOC-R01_*"))
-    assert any(p.suffix == ".html" for p in hidden) and not sorted(out.rglob("DOC-R01_*"))
+    assert any(p.suffix == ".html" for p in hidden) and not sorted(p for p in out.rglob("DOC-R01_*") if p.is_file())
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert 'id="id-DOC-R01"' in idx and "（Pages に出さない）" in idx        # 一覧には残す
     for p in out.rglob("*.html"):
@@ -484,7 +484,7 @@ def test_作成しない文書は作らず_一覧に行と理由を残し_check_
     tailoring(root, "items:\n  - {doc: DOC-R01, create: ほかで代える, reason: 発注元の業務の説明書を使う}\n")
     res = render.render(root, out)
     assert not res["errors"] and res["orphans"] == []
-    assert not [p for p in out.rglob("*DOC-R01_*") if "_review" not in p.parts]   # 前に作ったものも消える（人が使うレビュー指摘表の雛形は残す）
+    assert not [p for p in out.rglob("*DOC-R01_*") if "_レビュー" not in p.parts]   # 前に作ったものも消える（人が使うレビュー指摘表の雛形は残す）
     idx = (out / "index.html").read_text(encoding="utf-8")
     row = idx[idx.index('id="id-DOC-R01"'):].split("</tbody>")[0]
     assert "ほかで代える" in row and "発注元の業務の説明書を使う" in row and "未着手" not in row
@@ -620,8 +620,8 @@ def test_現行仕様書は業務ルールが多ければ業務ごとに_1_フ�
     out = root / "deliverables"
     res = render.render(root, out)
     assert not res["errors"], res["errors"]
-    folder = next(out.rglob("現行仕様書"))
-    assert sorted(p.name for p in folder.iterdir()) == ["共通.xlsx", "受注登録.xlsx", "在庫引当.xlsx"]
+    folder = out / "20-要件定義/DOC-R05_現行仕様書"
+    assert sorted(p.name for p in folder.glob("*.xlsx")) == ["共通.xlsx", "受注登録.xlsx", "在庫引当.xlsx"]
     assert not list(out.rglob("DOC-R05_*.xlsx"))   # 1 冊の Excel は作らない
     from openpyxl import load_workbook
     sheets = lambda n: [s.split(".")[1] for s in load_workbook(folder / f"{n}.xlsx").sheetnames if "." in s]
@@ -699,7 +699,7 @@ def test_内部の問合せは客先向けの成果物に出さず_社内用の�
         if p.suffix in (".html", ".xlsx", ".pptx") and not p.name.startswith("_"):
             assert secret not in spec_check._plain(spec_check._out_text(p)), p.name
     r01 = " ".join(spec_check._out_text(p) for p in out.rglob("*") if "DOC-R01_業務要件" in p.name and p.suffix in (".html", ".pptx")
-                   and "_review" not in p.parts)
+                   and "_レビュー" not in p.parts)
     assert "INQ-002" not in r01 and "社内確認中" in r01                        # 他の文書から引いた内部の問合せの ID は出さない
     repo = spec_check.Repo(root, spec_check.Report())
     spec_check.check_internal_exposure(repo, repo.rep)
@@ -737,3 +737,19 @@ def test_作らない文書の中身の無いレビュー指摘表の雛形は�
     tailoring(root, "items:\n  - {doc: DOC-R01, create: 作成しない, reason: r}\n  - {doc: DOC-R02, create: 作成しない, reason: r}\n")
     render.render(root, out)
     assert not ledger("DOC-R01") and ledger("DOC-R02")
+
+
+def test_HTML_の本文も版の略号をフェーズゲートの呼び名で出す(tmp_path):
+    files = dict(FILES)
+    files["docs/01-requirements/04-plan/plan.yaml"] = """
+        meta: {title: PJ 計画, renders_to: [{doc: DOC-P01, part: "4"}]}
+        management:
+          configuration:
+            policy: "文書とコードの正を 1 か所に置く"
+            versioning: "要件は req/v1、設計は spec/v1 で版を付ける"
+    """
+    root = make(tmp_path, files)
+    out = tmp_path / "out"
+    render.render(root, out, today="2026-12-19")
+    html = one(out, "DOC-P01", "html").read_text(encoding="utf-8")
+    assert "要件は 要件の承認、設計は 設計の承認 で版を付ける" in html and "req/v" not in html and "spec/v" not in html

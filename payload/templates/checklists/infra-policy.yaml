@@ -17,7 +17,7 @@ items:
   - {id: IP.1.1, number: "1.1", level: 2, chapter: 環境の方針, name: 方針の全体（考え方）, key: principles}
   - {id: IP.1.2, number: "1.2", level: 2, chapter: 環境の方針, name: 環境ごとの役割と置き場所（本番・検証・開発・PoC）, key: environments, nfr: [C.4.1, C.4.2]}
   - {id: IP.1.3, number: "1.3", level: 2, chapter: 環境の方針, name: 環境の段階（いつ作り、どの順に反映するか）, key: environments, nfr: [C.4.1, C.4.2]}
-  - {id: IP.1.4, number: "1.4", level: 2, chapter: 環境の方針, name: 実装チームのデプロイのモードとの対応（ローカル・PoC・AWS）, key: environments}
+  - {id: IP.1.4, number: "1.4", level: 2, chapter: 環境の方針, name: 実装のデプロイのモードとの対応（ローカル・PoC・AWS）, key: environments}
   - {id: IP.2, number: "2", level: 1, chapter: クラウドとサービスの選定, name: クラウドとサービスの選定}
   - {id: IP.2.1, number: "2.1", level: 2, chapter: クラウドとサービスの選定, name: 選んだクラウドとサービスと、その理由, key: selection, nfr: [F.1.1, F.1.2]}
   - {id: IP.2.2, number: "2.2", level: 2, chapter: クラウドとサービスの選定, name: クラウドの構成図（サービスとサーバの置き場所と、それぞれがしていること）, key: components, nfr: [F.1.1]}

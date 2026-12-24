@@ -21,7 +21,8 @@
   UI8  戻る・ボタンの語尾の言い方が、決めた言い方と違う
   UI10 共通の候補に採否（decision）が無い・理由や行き先が無い
   UI11 実装（src/web）: 業務の画面が部品の元の道具（部品の wraps）を直接読み込む・表や確認の窓を作る・共通の文言を写す・
-       社内向けと社外向けの読み込み（エラー）。コメントと文字列は除いて読み、別名は tsconfig の paths から引く。言い換えの写しは見ない（目視）
+       社内向けと社外向けの読み込み（エラー）。コメントと文字列は除いて読み、別名は tsconfig の paths から引く。言い換えの写しは見ない（目視）。
+       共通の置き場（src/web/shared）と部品の見本の画面が無いことは、実装の検査（spec_check --build）だけで言う
   UI12 部品に使いやすさの決まり（a11y: WCAG 2.2 の基準の番号と決め事）が無い
   UI13 色と寸法のトークンが無い・意味の名前に値を直に書いている・参照が切れている・文字と地の対比が足りない（WCAG 1.4.3・1.4.11）
   UI14 廃止にした型・部品・共通メッセージ（status: 廃止。置き換え先は replaced_by）を使っている
@@ -1051,15 +1052,21 @@ def _wrapped(spec: str, names, wraps):
                 yield mod, name, part
 
 
-def code_check(root: pathlib.Path, ui_doc) -> list[tuple[str, str, str, str]]:
+def code_check(root: pathlib.Path, ui_doc, build: bool = False) -> list[tuple[str, str, str, str]]:
+    """UI11 実装（src/web）の検査。画面の置き場（SIDES）が無い案件では何も出さない。見るものは段で違う。
+      通常・凍結（--release）・実装（--build）のどれでも: 社内向けと社外向けの読み込み（エラー）。
+        共通の置き場があれば、部品の元の道具の直接の読み込み・表や確認の窓・共通の文言の写しも見る（警告）
+      実装（build=True）だけ: 共通の置き場（src/web/shared）と部品の見本の画面が無いこと。どちらも凍結の後の実装の
+        最初の周で作るので、凍結の検査で求めると凍結が打てず、実装に入れない"""
     web = root / "src/web"
     if not any((web / s).is_dir() for s in SIDES):
         return []
-    if not (web / "shared").is_dir():
-        return [("warn", "UI11", "src/web/shared", "画面の共通の置き場所（src/web/shared）が無い。共通部品を先に作る")]
     ui = UI(ui_doc)
     out: list[tuple[str, str, str, str]] = []
-    if not any(re.search(r"catalog|見本", p.name, re.I) for p in (web / "shared").rglob("*")):
+    shared = (web / "shared").is_dir()
+    if build and not shared:
+        out.append(("warn", "UI11", "src/web/shared", "画面の共通の置き場所（src/web/shared）が無い。共通部品を先に作る"))
+    elif build and not any(re.search(r"catalog|見本", p.name, re.I) for p in (web / "shared").rglob("*")):
         out.append(("warn", "UI11", "src/web/shared", "部品の見本の画面（名前に catalog を含むファイル）が無い。visual-check はここを撮る"))
     texts = [(cid, _s(m.get("text")).split("{")[0].rstrip("。")) for cid, m in ui.live.items()]
     texts = [(c, t) for c, t in texts if len(t) >= 8]
@@ -1080,7 +1087,7 @@ def code_check(root: pathlib.Path, ui_doc) -> list[tuple[str, str, str, str]]:
                 if side != "shared" and not type_only:
                     for mod, name, part in _wrapped(spec, names, wraps):
                         hits[f"部品の元の道具 {mod}{' の ' + name if name else ''} を直接読み込んでいる（{part}）"] = None
-            if side == "shared":
+            if side == "shared" or not shared:   # 「共有の部品を使う」は、置き場ができてから言う
                 continue
             for tag in dict.fromkeys(re.findall(r"<(table|dialog)\b", code)):
                 hits[f"<{tag}> を画面の中で作っている"] = None

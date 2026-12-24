@@ -143,9 +143,10 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
     wb = load_workbook(out / "30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
-    names = [n for n in wb.sheetnames if re.match(r"\d+\.", n)]
+    names = [n for n in wb.sheetnames if re.match(r"\d+(-\d+)?\.", n)]   # 章を分けた枝番（1-1）も拾う
     # 機能仕様は言葉のシートの後に、図と表を 1 つ 1 枚で置く（表ごとに列の見出しを続きの頁に出すため）
-    assert names[:5] == ["1-1.機能仕様", "1-2.図 1 処理の流れ", "1-3.表 1 手順ごとの担当", "1-4.表 2 状態が移るデータ", "1-5.表 3 画面と機能とデータ"]
+    # この見本の処理の流れは文字だけなので、表 1（flow を行で書いたときだけ出る）のシートは無い
+    assert names[:4] == ["1-1.機能仕様", "1-2.図 1 処理の流れ", "1-3.表 2 状態が移るデータ", "1-4.表 3 画面と機能とデータ"]
     assert "4.バックエンドの処理" in names
     spec = [str(c.value) for n in names if n.startswith("1-") for row in wb[n].iter_rows() for c in row if c.value]
     for label, _ in ((n, k) for k, n in FD.SPEC_ITEMS):
@@ -158,8 +159,8 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     assert any(v.startswith("図 1") for v in spec) and any(v.startswith("表 2") for v in spec) and any(v.startswith("表 3") for v in spec)
     assert "登録 → 確定" in spec                                              # 表 2 状態が移るデータ（エンティティの states）
     assert any(v.startswith("機能: 受注登録") and "受注（作る）" in v for v in spec)   # 表 3 画面と機能とデータ
-    assert any(str(c.value).startswith("表は次のシート「1-3. 表 1 手順ごとの担当」") for row in ws.iter_rows() for c in row)
-    for n in names[:5]:
+    assert any(str(c.value).startswith("表は次のシート「1-3. 表 2 状態が移るデータ」") for row in ws.iter_rows() for c in row)
+    for n in names[:4]:
         assert wb[n].print_title_rows or n == "1-2.図 1 処理の流れ", n
     be = [str(c.value) for row in wb["4.バックエンドの処理"].iter_rows() for c in row if c.value]
     assert [v for v in be if re.match(r"\d\. ", v) and "バックエンド" not in v] == ["1. 検査", "2. 業務ルール", "3. 計算", "4. 更新", "5. 外部 IF", "6. 返す"]

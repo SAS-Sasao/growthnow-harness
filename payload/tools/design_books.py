@@ -885,22 +885,31 @@ def level_rows(m: Model, view: str) -> tuple[list, list, str]:
         return cols, rows, note
     if view == "xt_patterns":
         cols = [("シナリオ", 22, "text"), ("パターン", 18, "text"), ("観点", 10, "short"), ("前提", 24, "text"), ("手順", 36, "text"), ("入力", 22, "text"),
-                ("期待値", 34, "text")]
+                ("期待値", 34, "text"), ("回した相手", 24, "text")]
         rows = []
         for t in m.items("external-tests"):
             for p in [p for p in t.get("patterns") or [] if isinstance(p, dict)]:
                 steps = "\n".join(f"{k}. {s(x)}" for k, x in enumerate(as_list(p.get("steps")), 1))
                 rows.append([f"{s(t.get('name'))}（No.{list_no(t.get('id'))}）", s(p.get("name") or p.get("id")), s(p.get("aspect")) or "—",
                              s(p.get("precondition") or t.get("precondition")) or "—", steps or "—", lines(p.get("input")) or "—",
-                             lines(p.get("expected")) or "（期待値が無い）"])
+                             lines(p.get("expected")) or "（期待値が無い）", _ran_cell(p)])
+        note = ("回した相手は、模擬（tools/partner_mock.py の相手の代わり）と本物の相手のそれぞれで回した結果。"
+                "模擬で通っても本物の相手で確かめたことにはならない。")
         return cols, rows, note
     if view == "xt_cover":
-        cols = [("外部 IF", 24, "text"), ("要る観点", 34, "text"), ("確かめる外部結合テスト", 30, "text"), ("足りない観点", 26, "text")]
+        cols = [("外部 IF", 24, "text"), ("要る観点", 34, "text"), ("確かめる外部結合テスト", 30, "text"), ("足りない観点", 26, "text"),
+                ("本物でまだ", 10, "num")]
         rows = []
+        import level_cover
+        pats_of = {}
+        for t in m.items("external-tests"):
+            for i in as_list(t.get("interfaces")):
+                pats_of.setdefault(s(i), []).extend(p for p in as_list(t.get("patterns")) if isinstance(p, dict))
         for r in _level_rows(m, "外部結合"):
             lack = "シナリオが無い" if "シナリオ" in r["lack"] else "・".join(r["lack"]) or "なし"
+            st = [level_cover.ran_state(p) for p in pats_of.get(r["target"], [])]
             rows.append([m.ref(r["target"]) or r["label"], "・".join(r.get("needs") or []), _cover_cell(m, r, "external-tests"),
-                         f"外した（{r['excluded']}）" if r["excluded"] else lack])
+                         f"外した（{r['excluded']}）" if r["excluded"] else lack, str(sum(1 for x in st if not x["real"] and not x["mock_only"]))])
         note = "要る観点は、外部 IF の設計（受け渡しの方式・形式・エラーの扱い・再送・向き）から導いた。"
         return cols, rows, note
     if view == "st_scenarios":
@@ -928,6 +937,18 @@ def level_rows(m: Model, view: str) -> tuple[list, list, str]:
         note = "対象は、業務要件の業務フローと業務の終わり、総合テストの観点表の観点から導いた。"
         return cols, rows, note
     return [], [], ""
+
+
+def _ran_cell(p: dict) -> str:
+    """外部結合のパターンの回した相手（模擬・本物）ごとの、最後の結果と日付。"""
+    ran = [x for x in as_list(p.get("ran")) if isinstance(x, dict)]
+    out = []
+    for w in ("模擬", "本物"):
+        mine = [x for x in ran if s(x.get("with")) == w]
+        out.append(f"{w} {s(mine[-1].get('result'))}（{s(mine[-1].get('on'))}）" if mine else f"{w} まだ")
+    if s(p.get("mock_only")):
+        out[-1] = f"本物は回さない（{s(p.get('mock_only'))}）"
+    return "\n".join(out)
 
 
 def _outcome_name(m: Model, key) -> str:

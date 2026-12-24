@@ -58,6 +58,8 @@ FILE_LIKE = re.compile(r"ファイル|CSV|TSV|固定長|XML|EDI|SFTP|FTP|全銀"
 ENCODING = re.compile(r"文字コード|Shift[_-]?JIS|SJIS|UTF-?8|EBCDIC|JIS ?X|EUC", re.I)
 VOLUME = re.compile(r"\d[\d,]*\s*(件|行)")
 ENVIRONMENTS = ("相手の検証環境", "本番の相手", "模擬")
+RAN_WITH = ("模擬", "本物")       # 外部結合のパターンを回した相手（ran の with）
+RAN_RESULT = ("合格", "不合格")
 ST_ROW = "観点「{}」"
 
 
@@ -317,8 +319,20 @@ def _check_external(repo) -> list[tuple[str, str, str, str]]:
             if a and a not in EXT_ASPECTS:
                 out.append(("error", "LV2", where, f"{tid} のパターン「{_s(p.get('name')) or _s(p.get('id'))}」の観点「{a}」は外部結合の観点に無い"
                                                    f"（{'・'.join(EXT_ASPECTS)}）"))
+            pn = _s(p.get("name")) or _s(p.get("id"))
             if not _list(p.get("expected")):
-                out.append(("error", "LV2", where, f"{tid} のパターン「{_s(p.get('name')) or _s(p.get('id'))}」に期待値が無い"))
+                out.append(("error", "LV2", where, f"{tid} のパターン「{pn}」に期待値が無い"))
+            for r in [x for x in _list(p.get("ran")) if isinstance(x, dict)]:
+                if _s(r.get("with")) not in RAN_WITH:
+                    out.append(("error", "LV2", where, f"{tid} のパターン「{pn}」の回した相手「{_s(r.get('with'))}」は {'・'.join(RAN_WITH)} のどれでもない"))
+                if _s(r.get("result")) not in RAN_RESULT:
+                    out.append(("error", "LV2", where, f"{tid} のパターン「{pn}」の結果「{_s(r.get('result'))}」は {'・'.join(RAN_RESULT)} のどれでもない"))
+            if "mock_only" in p and not _s(p.get("mock_only")):
+                out.append(("warn", "LV2", where, f"{tid} のパターン「{pn}」の mock_only（模擬だけで確かめる理由）が空。理由が無ければ本物の相手でまだに数える"))
+    rc = run_counts(repo)["外部結合"]
+    if rc["本物でまだ"] and (rc["模擬で済んだ"] or rc["本物で済んだ"]):   # 回し始めてから言う（設計の段では数の表だけ）
+        out.append(("info", "LV2", where, (f"外部結合: 本物の相手でまだ回していないパターンが {rc['本物でまだ']} 件（うち模擬で済んだ {rc['模擬で済んだ']} 件）。"
+                                           "模擬で通っても本物の相手で確かめたことにはならない（tools/level_cover.py --counts）")))
     partners = {_s(x.get("interface")): x for x in _list(doc.get("partners")) if isinstance(x, dict)}
     excluded = _exclusions(repo, "外部結合")
     for iid, itf in ifs.items():
@@ -402,7 +416,31 @@ def check_tags(repo) -> list[tuple[str, str, str, str]]:
     return out
 
 
+def ran_state(p: dict) -> dict:
+    """外部結合のパターン 1 つの回した記録。{real, mock, mock_only}。"""
+    ran = [x for x in _list(p.get("ran")) if isinstance(x, dict)]
+    ok = lambda w: any(_s(x.get("with")) == w and _s(x.get("result")) == "合格" for x in ran)  # noqa: E731
+    return {"real": ok("本物"), "mock": ok("模擬"), "mock_only": _s(p.get("mock_only"))}
+
+
+def run_counts(repo) -> dict:
+    """外部結合のパターンを、本物で済んだ・模擬で済んだ（本物でまだ）・模擬だけと決めた・本物でまだ に数える。"""
+    pats = [p for t in _items(repo.d(SOURCE["外部結合"])) for p in _list(t.get("patterns")) if isinstance(p, dict)]
+    st = [ran_state(p) for p in pats]
+    real = sum(1 for x in st if x["real"])
+    only = sum(1 for x in st if not x["real"] and x["mock_only"])
+    return {"外部結合": {"パターン": len(pats), "本物で済んだ": real, "模擬だけと決めた": only,
+                     "模擬で済んだ": sum(1 for x in st if x["mock"] and not x["real"] and not x["mock_only"]),
+                     "本物でまだ": len(pats) - real - only}}
+
+
 # ---------------------------------------------------------------- 人が読む表
+def run_table(repo) -> str:
+    c = run_counts(repo)["外部結合"]
+    return "\n".join(["| 外部結合のパターン | 本物で済んだ | 模擬で済んだ（本物でまだ） | 模擬だけと決めた | 本物でまだ |", "|---|---|---|---|---|",
+                      f"| {c['パターン']} | {c['本物で済んだ']} | {c['模擬で済んだ']} | {c['模擬だけと決めた']} | {c['本物でまだ']} |"])
+
+
 def counts(rows: list[dict]) -> str:
     lines = ["| 段 | 要る行 | 足りない | 外した |", "|---|---|---|---|"]
     for lv in LEVELS:
@@ -446,7 +484,7 @@ def main(argv=None) -> int:
         print(f"level_cover: エラー {sum(1 for r in res if r[0] == 'error')} 件 / 警告 {sum(1 for r in res if r[0] == 'warn')} 件")
         return 1 if any(r[0] == "error" for r in res) else 0
     rows = derive(repo)
-    print(counts(rows) if a.counts else markdown(rows, a.gaps))
+    print(counts(rows) + "\n\n" + run_table(repo) if a.counts else markdown(rows, a.gaps))
     return 0
 
 

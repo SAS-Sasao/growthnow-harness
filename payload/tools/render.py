@@ -591,6 +591,31 @@ def open_internal(d: dict) -> bool:
 
 
 INTERNAL_PAGES_HEAD = "社内向けの文書（Pages に出すと決めたもの）"
+INTERNAL_NOTE = "社内向けの文書（客先には出さない）"
+_NOTE_HTML = (f'<p role="note" class="internal-note" style="margin:0;padding:.4rem 1rem;background:#fff4d6;color:#4a3400;'
+              f'border-bottom:1px solid #d9b860;font-weight:bold">{INTERNAL_NOTE}</p>')
+
+
+def mark_internal_page(text: str) -> str:
+    """頁の上（body の直後）に「社内向けの文書（客先には出さない）」の 1 行を入れる。既に入っていれば変えない（統括 2026-12-25）。"""
+    if INTERNAL_NOTE in text:
+        return text
+    m = re.search(r"<body[^>]*>", text, re.I)
+    return text[: m.end()] + _NOTE_HTML + text[m.end():] if m else _NOTE_HTML + text
+
+
+def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]]) -> None:
+    """Pages に出すと決めた社内向けの文書の HTML に、頁の上の 1 行を入れる（作った道具に依らず、書いた後に入れる）。"""
+    for d, fs in written:
+        if not open_internal(d):
+            continue
+        for f in fs:
+            p = out / f
+            if f.endswith(".html") and p.is_file():
+                text = p.read_text(encoding="utf-8")
+                new = mark_internal_page(text)
+                if new != text:
+                    p.write_text(new, encoding="utf-8")
 
 
 def internal_pages_html(docs: list[tuple[dict, list[str]]]) -> str:
@@ -2962,6 +2987,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     links = resolve_links(pages, [n for n in pages if n not in ("index.html", TRACE)] + ["index.html", TRACE])
     for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）をフェーズゲートの呼び名にする
         (out / name).write_text(text if name == TRACE else REV.gate_words(text), encoding="utf-8")
+    mark_internal_files(out, written)
     keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
     for old in generated_files(out):   # 目録から消えた文書・置き場所の変わった古い生成物を消す（Git で管理するため）
         if old.relative_to(out).as_posix() not in keep:

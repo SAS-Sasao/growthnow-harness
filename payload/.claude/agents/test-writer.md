@@ -21,6 +21,8 @@ color: blue
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
+- **外の輪を先に**（Skill `build-loop` の 2.5 節）: 凍結した `.feature` のシナリオをステップ定義（`tests/steps/<feature>/`）に全部結び付けて赤を見てから、単体テスト（`tests/unit/<feature>/`）を書く。シナリオの手順は業務の言葉のまま、画面の操作の手順（押す・入れる）はステップ定義の中に閉じる。同じ意味の手順を別の文で二重に定義しない（既にある定義を探してから足す）。今の周で結び付けられないシナリオは、名前と理由を返す（オーケストレーターが実行の記録の `loop_allow` に書く）
+- 赤は `red_check.py <書いたテスト> --trailer` で見て、最後の行（`Red-Check: …`）を返す（コミットの本文に写す。`loop_check.py` の DL4）
 - 単体テストの名前に UT 番号を入れる（`test_UT_001_与信の残りちょうどは確定`）
 - 確定の一覧（`docs/00-project/test-locks/`）に載ったファイル（確定の時点で `tests/` の下にあったデータ・補助のモジュール・golden も）は直せない。新しい feature のテストとステップ定義は、新しいファイルに書く。`conftest.py`・`__init__.py`・テストの名前でない `.py`（補助のモジュール）は、確定したテストがあるディレクトリとその上には置けない（`tests/unit/<feature>/` の下に置く）。確定した補助のモジュールと同じ名前のパッケージも作れない。`tests/conftest.py` は書かない。pytest の設定のファイル（`pytest.ini`・`tox.ini` など）は書かない
 - 期待値は単体テスト仕様から写す。変えない
@@ -43,9 +45,11 @@ color: blue
 
 ## 方法（tools/methods.py sync が台帳から作る。手で直さない）
 
-作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。
+作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。台帳に無い方法や実務の記事を調べるときは、先に知見の索引を引く（`.claude/HARNESS.md` の「方法・実務の記事を調べるとき」）。
 
 | ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |
 |---|---|---|---|---|
-| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 一部（1/2） | G3 |
+| MT-IM-06 | Canon TDD（テストの一覧から 1 件ずつ 赤 → 緑 → リファクタ。コミットを分ける） | a. テストを先に書き、失敗するのを見てからコミットする（赤の記録を残す） / b. テストと実装を別のコミットにし、テストを確定してから実装する（実装の側でテストを変えない） / c. 1 件ずつ緑にし、緑のたびにコミットする（題に緑にした UT。そのテストが先にあること） / d. 緑にした後に、テストを全部緑のままリファクタを別に行う（緑にする途中で整えない） | 一部（3/4） | tests/tools/test_loop_check.py::test_テストと実装を同じコミットに混ぜると_DL3・tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2・tests/tools/test_loop_check.py::test_実装のコミットの題が緑かリファクタでないと_緑の_UT_の赤が先に無いと_DL6・tests/tools/test_loop_check.py::test_赤の確かめの記録の行を_red_check_が出し_loop_check_が読む・tests/tools/test_loop_check.py::test_赤の記録の無いテストのコミットと_赤を確かめられなかった記録は_DL4 |
+| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 当てた（2/2） | G3・tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2・tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1 |
+| MT-TS-14 | 二重の輪（受け入れのシナリオを先に赤にし、単体の 赤・緑・リファクタで中を作る。outside-in） | a. 受け入れのシナリオを先にテストにして失敗させてから、単体テストを書く（外の輪が先） / b. 凍結したシナリオを全部ステップ定義に結び付ける（結び付けないものは理由を残す） / c. シナリオは何をするか（業務の言葉）で書き、どう操作するかはステップ定義に閉じる。同じ意味の手順を二重に定義しない | 一部（2/3） | tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1・tests/tools/test_loop_check.py::test_外の輪の赤_内の輪の赤_確定_緑_リファクタ_外の輪の緑の順なら通る・tests/tools/test_loop_check.py::test_結び付いていないシナリオは_DL5_実行の記録に理由があれば許す |
 | MT-CI-03 | テストを大きさ（使ってよい資源）で分ける | a. small は 1 プロセス・I/O しない、medium は localhost まで。 / b. 「write the smallest possible test」 | 未（0/2） | まだ無い |

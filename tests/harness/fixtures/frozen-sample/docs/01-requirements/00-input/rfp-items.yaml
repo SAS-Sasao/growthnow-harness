@@ -1,0 +1,3 @@
+meta: {title: 見本, renders_to: [{doc: DOC-X03, part: "1"}]}
+items:
+  - {id: RFP-001, text: 受注を登録できること, kind: 要求, route: {to: [RQ-001]}}

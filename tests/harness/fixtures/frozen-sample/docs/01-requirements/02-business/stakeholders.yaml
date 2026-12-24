@@ -1,0 +1,3 @@
+meta: {title: 見本, renders_to: [{doc: DOC-R01, part: "1"}]}
+items:
+  - {id: SH-01, role: 営業事務}

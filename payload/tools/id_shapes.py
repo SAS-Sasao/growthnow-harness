@@ -40,6 +40,7 @@ def of(*kinds: str, capture: bool = False) -> str:
 
 # 新しく振る番号の書式（桁を含む。合わなければ道具がエラーを出すので、黙って通ることはない）
 FORMAT = {"CE": r"CE-\d{3}", "CR": r"CR-\d{3,}", "DA": r"DA-\d{2}", "IB": r"IB-\d{4,}", "SS": r"SS-\d{2}"}
+HF_RE = re.compile(r"\bHF-\d+\b")                                                     # 汎用版への要望（harness-feedback.yaml の HF-NNN）
 
 # 参照の項目で読む ID。問合せの候補の番号（C-SC-NN）は画面の ID と読まない
 REF_RE = re.compile(rf"\b(?<!\bC-){NOT_IN_METHOD}((?:{'|'.join(CHECKED_KINDS)})-\d+)\b")

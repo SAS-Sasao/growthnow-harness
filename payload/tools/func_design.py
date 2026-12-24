@@ -496,7 +496,7 @@ def flow_png(steps: list[dict], title: str, scale: float = 1.6) -> bytes | None:
 
 def spec_extras(m, g: dict, sp: dict) -> list[tuple]:
     """機能仕様のシートで言葉の説明の下に置く図と表: [("figure", 見出し, png か None, (幅, 高さ)) | ("table", 見出し, [(項目, 内容)])]。
-    表は 2 列（ID か名前 → 内容）。言葉の説明の処理の流れと同じ ID（F1…）で行と箱をつなぐ。"""
+    表は 2 列（ID か名前 → 内容）。末尾はシートの名前。言葉の説明の処理の流れと同じ ID（F1…）で行と箱をつなぐ。"""
     out: list[tuple] = []
     steps = flow_steps(sp)
     if steps and wants(sp, "flow", len(steps) >= 3):
@@ -508,7 +508,7 @@ def spec_extras(m, g: dict, sp: dict) -> list[tuple]:
                 import sys
                 print(f"func_design: 業務「{g['name']}」の処理の流れの図を作れなかった（日本語の字体か Pillow が無い）。"
                       "この環境で作った Excel はコミットしない", file=sys.stderr)
-            out.append(("figure", f"図 1　業務「{g['name']}」の処理の流れ（箱の F1… は上の処理の流れ・表 1 と同じ ID）", png, size))
+            out.append(("figure", f"図 1　業務「{g['name']}」の処理の流れ（箱の F1… は機能仕様の処理の流れ・表 1 と同じ ID）", png, size, "図 1 処理の流れ"))
         if any(isinstance(x, dict) and len(x) > 2 for x in steps):
             rows = []
             for x in steps:
@@ -516,7 +516,7 @@ def spec_extras(m, g: dict, sp: dict) -> list[tuple]:
                        "画面・機能: " + "・".join(m.ref(i) for i in as_list(x.get("screen")) + as_list(x.get("fn"))) if as_list(x.get("screen")) + as_list(x.get("fn")) else "",
                        f"扱うデータ: {'・'.join(s(d) for d in as_list(x.get('data')))}" if as_list(x.get("data")) else ""]
                 rows.append((x["id"], x["step"] + ("\n" + "\n".join(v for v in det if v) if any(det) else "")))
-            out.append(("table", "表 1　処理の流れの手順ごとの担当・画面・データ", rows))
+            out.append(("table", "表 1　処理の流れの手順ごとの担当・画面・データ", rows, "表 1 手順ごとの担当"))
     ents = m.entities_of(g)
     st_rows = []
     for en, _ops in ents:
@@ -529,7 +529,7 @@ def spec_extras(m, g: dict, sp: dict) -> list[tuple]:
                 return f"（{v}）" if v else ""
             st_rows.append((s(e.get("name")) or en, "\n".join(f"{s(t.get('from'))} → {s(t.get('to'))}{why(t)}" for t in tr)))
     if st_rows and wants(sp, "states", True):
-        out.append(("table", "表 2　この業務で状態が移るデータ（元の状態 → 先の状態）", st_rows))
+        out.append(("table", "表 2　この業務で状態が移るデータ（元の状態 → 先の状態）", st_rows, "表 2 状態が移るデータ"))
     sc_rows = []
     for sid in g["screens"]:
         sc = next((x for x in m.items("screens") if s(x.get("id")) == sid), {})
@@ -541,5 +541,5 @@ def spec_extras(m, g: dict, sp: dict) -> list[tuple]:
                 uses.append(f"{en}（{'・'.join(OP_NAMES.get(c, c) for c in o)}）")
         sc_rows.append((m.name(sid), "機能: " + ("・".join(m.name(f) for f in fns) or "—") + "\nデータ: " + ("・".join(uses) or "—")))
     if sc_rows and wants(sp, "screens_data", True):
-        out.append(("table", "表 3　画面と機能とデータのつながり", sc_rows))
+        out.append(("table", "表 3　画面と機能とデータのつながり", sc_rows, "表 3 画面と機能とデータ"))
     return out

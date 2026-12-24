@@ -1832,6 +1832,7 @@ def map_sheet(wb, today: str) -> None:
         scale = min(1.0, 980 / img.width)   # 印刷の幅（A4 横）に収まる大きさ
         img.width, img.height = int(img.width * scale), int(img.height * scale)
         ws.add_image(img, "A4")
+        DL.hold_rows(ws, 4, img.height)
     DL.print_setup(ws, None, {"orientation": "landscape"})
     rows = map_rows()
     if not rows:

@@ -1007,6 +1007,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">設計の凍結の検査（<code class="nw">spec_check --release spec</code>。部分の凍結も）が、凍結の後にしか作らない共通の置き場（<code class="nw">src/web/shared</code>）と部品の見本の画面を UI11 で求め、凍結が打てなかった（実装は凍結の版が無いと始まらない）。この 2 つは実装の検査（<code class="nw">--build</code>）だけで言う。社内向けと社外向けの読み込みは、置き場が無くてもどの段でも止める</div></td>
 <td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
 </tr>
+<tr>
+<td data-label="番号">355</td>
+<td data-label="内容"><div class="cw xl">成果物定義書の一覧の表を 1 行 1 件にして枚数を減らす（全 52 件で 1-1 が 13 枚。目的の全文と読み手が折り返して 1 枚 3〜6 行だった）</div></td>
+<td data-label="状態"><div class="cw xl">対応中（下書き PR）。要点の欄 <code class="nw">short_purpose</code> を定義に足し、列の幅を 1 行に収まる値にした。残り: 成果物ごとの定義の章は塊を分けないため枚の下が空く（分けると 1 成果物が 2 枚にまたがるので変えていない）</div></td>
+</tr>
 </tbody>
 </table>
 </div>

@@ -21,7 +21,7 @@ import yaml
 CATALOG = yaml.safe_load(C.CATALOG.read_text(encoding="utf-8"))
 DOCS = {d["id"]: d for d in CATALOG["documents"] if d.get("status") != "廃止"}
 TABLE = yaml.safe_load((pathlib.Path(__file__).parent / "data/deliverable_paths_expected.yaml").read_text(encoding="utf-8"))["documents"]
-SUBDIR = re.compile(r"^[0-9]{2}-[^/]+/(?:[0-9]{2}-[^/]+/)?DOC-[^/]+$")   # 設計とテストは工程の下に段のフォルダ
+SUBDIR = re.compile(r"^[0-9]{2}-[^/]+/(?:[0-9]{2}-[^/]+/|補足資料/)?DOC-[^/]+$")   # 設計とテストは工程の下に段のフォルダ。補足資料は 00-共通 の下
 ILLEGAL = re.compile(r'[\\:*?"<>|#%;&\s\x00-\x1f]')
 
 def dp():

@@ -22,6 +22,8 @@ color: green
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
+- **内の輪を 1 件ずつ**（Skill `build-loop` の 2.5 節。Kent Beck の Canon TDD）: 赤の UT を 1 件ずつ（同じ関数のパターンの組までは 1 回）選び、通す最小のコードを書いて緑にし、`git commit`（題 `feat: 緑 UT-012`。`src/` だけ）。次にテストを全部緑のまま整えて `refactor: …` でコミットする。緑にする途中で整えない。シナリオが通ったら題 `feat: 緑 シナリオ「<名前>」` でコミットする
+- 設計の細部に要るテスト（`tests/unit/internal/`）は、実装より先に書き、`red_check.py <そのファイル> --trailer` で赤を見て `test: 赤 内部 <名前>` でコミットしてから実装する。テストと実装を 1 つのコミットに混ぜない（`loop_check.py` の DL3）
 - テストを通すために期待値をコードに埋め込まない（固定の値を返さない）
 - 通らないテストがテストの誤りに見えても直さず、理由を返す
 - 画面を作るときは Skill `frontend-design` の指針と `.claude/rules/ui.md` に従う。画面の項目と動きは `specs/design/{業務}/screens/` が原本
@@ -36,6 +38,7 @@ color: green
 
 ## 終わりの条件
 - `uv run pytest -q` と `uv run python tools/spec_check.py --build` が通る
+- `uv run python tools/loop_check.py --base origin/main` の誤りが 0 件（二重の輪の順・赤の記録・題の形）
 
 ## 返し方
 - 何をどこに書いたか（ファイルと ID）、実行した検査のコマンドと結果、**確かめていないこと**を分けて返す

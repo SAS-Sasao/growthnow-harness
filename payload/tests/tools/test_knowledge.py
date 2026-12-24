@@ -140,8 +140,14 @@ def test_project_yaml_の源が空なら源なしとする(tmp_path):
     assert K.sources_from_project(tmp_path / "project.yaml") == []
 
 
+PAYLOAD = pathlib.Path(__file__).resolve().parents[2]
+GENERIC = pytest.mark.skipif(not (PAYLOAD.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
+
+
+@GENERIC
 def test_配る_project_yaml_の既定は源なしで_例だけを書く():
-    p = pathlib.Path(__file__).resolve().parents[2] / "project.yaml"
+    # project.yaml は案件を作るときだけ写す雛形（harness.yaml の template）。案件の側では案件が源を書くので見ない
+    p = PAYLOAD / "project.yaml"
     assert K.sources_from_project(p) == []
     assert "knowledge:" in p.read_text(encoding="utf-8")
 

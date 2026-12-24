@@ -69,3 +69,16 @@ def test_したいことごとの表の枚は_1件に1つの表を持ち_行う�
     assert cells[0] == ["番号", "操作", "画面の動き"] and [r[0] for r in cells[1:]] == ["1", "2"]
     assert any(sh.has_text_frame and "行う人: 営業の担当" in sh.text_frame.text for sh in first.shapes)
     assert rs.check_pptx(pathlib.Path(res["path"])) == []
+
+
+def test_1件に1つの表の枚も_目次に英語の種類の名前を出さない():
+    rs = pytest.importorskip("render_slides")
+    assert rs.sec_name({"type": "item_tables"}) == "1 件ごとの表"
+
+
+def test_引き渡す物の_ID_の列は_様式つきの成果物_ID_が折り返さない幅(case):
+    openpyxl = pytest.importorskip("openpyxl")
+    out = case / "out"
+    made = dict(R.render(case, out, today="2028-04-01")["documents"])
+    ws = next(w for w in openpyxl.load_workbook(out / made["DOC-O11"][0]) if "引き渡す物" in w.title)
+    assert ws.column_dimensions["A"].width >= 13

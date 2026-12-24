@@ -117,3 +117,24 @@ def test_読めない原本があっても_黙って検査を飛ばさない(tmp
 def test_操作マニュアルが指す画面が無ければ_Y3(tmp_path):
     put(tmp_path, "docs/03-operations/user-manual.yaml", {"items": [{"id": "UM-01", "name": "登録", "screens": ["SC-77"]}]})
     assert [i["where"] for i in spec_check.run(tmp_path, None, False).items if i["code"] == "Y3"] == ["docs/03-operations/user-manual.yaml"]
+
+
+OPS_LAYOUT = {"layout": {"docs/00-project": {".": ["test-results.yaml"]}, "docs/01-requirements": {"04-plan": ["test-plan.yaml"]},
+                         "docs/03-operations": {".": ["operations.yaml", "user-manual.yaml"]}}}
+
+
+def test_空の見本の運用と保守の作業は_区分ごとに_1_行ある(tmp_path):
+    made = blank_templates.write_sources(ROOT, OPS_LAYOUT, tmp_path)
+    rows = yaml.safe_load(made[OP.OPERATIONS])["tasks"]
+    assert [r["area"] for r in rows] == ["運用", "保守"] and len({r["id"] for r in rows}) == 2
+
+
+def test_空の見本の_書く内容の語が_助詞で終わらない(tmp_path):
+    made = blank_templates.write_sources(ROOT, OPS_LAYOUT, tmp_path)
+    assert "をを書く" not in made[OP.OPERATIONS] + made["docs/03-operations/user-manual.yaml"]
+
+
+def test_空の見本のテスト結果は_空の計画の段と同じ名前を指す(tmp_path):
+    made = blank_templates.write_sources(ROOT, OPS_LAYOUT, tmp_path)
+    plan = {x["name"] for x in yaml.safe_load(made[SR.PLAN])["levels"]}
+    assert {x["level"] for x in yaml.safe_load(made[SR.FILE])["stages"]} <= plan

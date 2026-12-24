@@ -350,6 +350,13 @@ items:
     volume: "1 日 300 件"
     roles: [営業]
     exceptions: [得意先が取引停止なら登録できない]
+  - id: FN-020
+    name: 入金明細の取込
+    kind: 外部IF
+    br: [BR-005]
+    description: 銀行の入金の明細を受け取る
+    counterpart: 銀行                 # 任意。相手（名前に「{相手}からの」や末尾の括弧が無いときに書く。図の列になる）
+    direction: in                     # 任意。in（相手から受ける）/ out（相手へ送る）/ both。無ければ名前から読み、読めなければ矢じりを付けない
 
 screens:                             # 想定の画面一覧（要件定義の段。2026-12-19 追記）
   - id: SC-01

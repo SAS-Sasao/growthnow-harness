@@ -17,6 +17,8 @@ items:
   - ここに使う人を書く
   exceptions:
   - ここに例外を書く
+  counterpart: ここに相手を書く   # 任意。相手（名前に「{相手}からの」や末尾の括弧が無いときに書く。図の列になる）
+  direction: ここに送受の区分を書く   # 任意。in（相手から受ける）/ out（相手へ送る）/ both。無ければ名前から読み、読めなければ矢じりを付けない
   common:   # 点検表の言葉と書き方が違うときに、どの項目を満たすかを書く（任意）
   - CF-17
   inquiry:   # 画面の有無・分け方が決まらないときの問合せ・未決（question も可）
@@ -38,6 +40,8 @@ items:
   - ここに使う人を書く
   exceptions:
   - ここに例外を書く
+  counterpart: ここに相手を書く
+  direction: ここに送受の区分を書く
   common:
   - CF-17
   inquiry:
@@ -59,6 +63,8 @@ items:
   - ここに使う人を書く
   exceptions:
   - ここに例外を書く
+  counterpart: ここに相手を書く
+  direction: ここに送受の区分を書く
   common:
   - CF-17
   inquiry:
@@ -80,6 +86,8 @@ items:
   - ここに使う人を書く
   exceptions:
   - ここに例外を書く
+  counterpart: ここに相手を書く
+  direction: ここに送受の区分を書く
   common:
   - CF-17
   inquiry:

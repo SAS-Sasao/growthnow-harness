@@ -627,6 +627,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <li>同期すると、案件の DOC-R02 の HTML・PowerPoint と、基本設計書の Excel が「古い」になり作り直される</li>
 <li>帳票の機能は帳票の形で描き、表の列は「使う画面・帳票」。表の空欄は「未記載」（原本に書いていない）と「該当なし」（もともと無い）に分け、件数を注に出す</li>
 <li>手順の <code class="nw">data</code> にデータモデルに無い名前を書くと <code class="nw">spec_check.py</code> の P1</li>
+<li>機能要件の外部IF の <code class="nw">counterpart</code>（相手）に見出し「相手」を足し、形の例にも書いた（案件の頁に英字の項目名が出て、見た目の検査が落ちた）</li>
 <li>図の部品の検査 <code class="nw">tools/figure_lint.py</code> を足した（札と線の対応・入る線の無い箱・凡例に無い形・形の重なり・線の通り抜け）。テストで描く図は全部、箱の重なりと矢印の通り抜けを通す。テストの V 字で矢印が箱の中に入っていた所を直した</li>
 <li>本物の PowerPoint・Excel では確かめていない（LibreOffice で確かめた）</li>
 </ul>

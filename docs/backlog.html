@@ -958,6 +958,21 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="状態"><div class="cw xl">済（工数のある行で所属が分からない台帳は取り込まない）</div></td>
 </tr>
 <tr>
+<td data-label="番号">337</td>
+<td data-label="内容"><div class="cw xl">パワポの表が図の直ぐ下から始まり、1〜2 行だけで次のスライドへ続くので読みにくい（オーナー指摘 2026-12-24）</div></td>
+<td data-label="状態"><div class="cw xl">済（0.7.32）。切れ目の前後に 3 行以上を残す。HTML の印刷も同じ形にした</div></td>
+</tr>
+<tr>
+<td data-label="番号">342</td>
+<td data-label="内容"><div class="cw xl">Excel の印刷で、最後の頁に 1〜2 行だけが残るシートがある（試しの案件で、行の高さと用紙からの概算で 113 シート。本物の Excel の改頁では数えていない）。Excel には端数を制御する指定が無い</div></td>
+<td data-label="状態"><div class="cw xl">未着手。手動の改ページは、実際の改頁の位置とずれると頁が増えるので、実際の改頁の位置を測る手段を先に決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">343</td>
+<td data-label="内容"><div class="cw xl">行が高い長文の表は、スライド 1 枚に 1〜2 行しか入らない（方式設計書の決め事・インフラ設計書の構成など。試しの案件で、3 行未満の切れ目が 72 か所）。行を回すだけでは直らない</div></td>
+<td data-label="状態"><div class="cw xl">未着手。列の幅・冒頭の文の高さ・長文の升の分け方（表を項目ごとの型にする）を見直す</div></td>
+</tr>
+<tr>
 <td data-label="番号">348</td>
 <td data-label="内容"><div class="cw xl">WBS（DOC-P02）のフェーズのシートは線表まで横 1 頁に縮めて印刷するため、試しの WBS で本文 10pt が印刷で 1.4〜5.8pt になる（縮み 0.14〜0.58。日付の 4 桁の年の直し（340）で測った）。左の表を各頁にくり返して線表を横の何頁かに分け、縮みの下限をテストで止める</div></td>
 <td data-label="状態"><div class="cw xl">未着手（340・341 の直しの後）</div></td>

@@ -387,6 +387,10 @@ nav.toc,.tbar,.fig-zoom,#figOverlay,#figBar{display:none !important}.layout{disp
 .table-wrap,.table-wrap.tall{overflow:visible;max-height:none;border:0}
 thead{display:table-header-group}thead th,tbody.rec>tr>td.c-id{position:static}
 tbody.rec,tr{break-inside:avoid}h2,h3{break-after:avoid}a{color:#000;text-decoration:none}
+/* 表の切れ目の前後に 3 行以上を残す（backlog 337）: 見出しの行と先頭の 3 行、末尾の 3 行をまとめる。行の単位は tr、記録の表は tbody.rec */
+thead{break-after:avoid}
+table>tbody:not(.rec)>tr:nth-child(-n+2),table>tbody.rec:nth-of-type(-n+2),table>tbody.rec:nth-of-type(-n+2)>tr{break-after:avoid}
+table>tbody:not(.rec)>tr:nth-last-child(-n+2),table>tbody.rec:nth-last-of-type(-n+2),table>tbody.rec:nth-last-of-type(-n+2)>tr:first-child{break-before:avoid}
 }
 """
 CSS += """

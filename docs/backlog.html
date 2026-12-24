@@ -2424,6 +2424,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <td data-label="内容"><div class="cw xl">build-loop の完了の条件に、新しい写しで立ち上げ方の手順どおりにログインしてメニューから画面を開く E2E を入れる。未実装の画面は押せない形で出す（人の指摘 2026-12-25「実装にメニュー画面も入れないと俺操作できなくね？」。完了の条件が機能ごとのテストで、人が操作する入口を通す確かめが無かった）</div></td>
 <td data-label="状態">未着手</td>
 </tr>
+<tr>
+<td data-label="番号">363</td>
+<td data-label="内容"><div class="cw xl">試験と実装を同じ commit に混ぜたら CI で止める検査（核の考え P5。外の輪のシナリオの赤の commit・内の輪の試験の赤の commit・実装の緑の commit を分ける）。今は <code class="nw">tools/red_check.py</code> が実装の前から通る試験を止めるだけで、commit の並びは統括が読んで確かめている</div></td>
+<td data-label="状態">未着手</td>
+</tr>
 </tbody>
 </table>
 </div>

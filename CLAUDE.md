@@ -63,8 +63,9 @@
 
 ## 統括の進め方（担当を回して PR をまとめるとき）
 
-案件の統括と同じ進め方を守り、根だけの決め（版・マージ・同期・worktree・担当の起こし方）を足す。進め方は写さず、次の 2 つを正とする。
+案件の統括と同じ核の考えと進め方を守り、根だけの決め（版・マージ・同期・worktree・担当の起こし方）を足す。写さず、次の 3 つを正とする。
 
+- @payload/.claude/skills/lead/references/principles.md
 - @payload/.claude/skills/lead/references/conduct.md
 - @.claude/rules/root-lead.md
 

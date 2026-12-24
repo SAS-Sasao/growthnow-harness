@@ -5256,12 +5256,17 @@ def r_money(deck, root, sec):
                  if price else f"見積: 開発の金額はまだ決まっていない（工程 {len(rows)} つ）")
     data, emph, strong = money_rows(rows, tax)
     tot_w = sum(MONEY_W)
-    need = HEAD_H + sum(row_height(r, [int((W - 2 * MARGIN) * k / tot_w) for k in MONEY_W], SIZES["table"]) for r in data) * ROW_SCALE
-    if BODY_TOP + need <= TABLE_ROOM:
+
+    def need_of(pt_):
+        return HEAD_H + sum(row_height(r, [int((W - 2 * MARGIN) * k / tot_w) for k in MONEY_W], pt_) for r in data) * ROW_SCALE
+    # 合計と同じ枚に置きたいので、1 枚に入らなければ先に字を下限（MIN_PT）まで下げてみる。それでも入らなければ行で枚を分ける
+    pt = next((p_ for p_ in range(int(SIZES["table"]), MIN_PT - 1, -1) if BODY_TOP + need_of(p_) <= TABLE_ROOM), None)
+    if pt is not None:
+        need = need_of(pt)
         s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
         # 「仮」の札は表の上の隙間に置く（冒頭の文と重ねない）。隙間を取ると表が下の帯に届くときは、札を題の下の帯に置いて表を上げる
         gap = Inches(0.3) if BODY_TOP + Inches(0.3) + need <= TABLE_ROOM else 0
-        table(s, MARGIN, BODY_TOP + gap, W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, emph=emph, strong_rows=strong)
+        table(s, MARGIN, BODY_TOP + gap, W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, pt=pt, emph=emph, strong_rows=strong)
     else:   # 工程が多くて 1 枚に入らない: ほかの長い表と同じく字を下げるか行で枚を分ける（見出しを繰り返し、合計の行は最後の枚）
         gap = 0
         s = paged_table(deck, title, MONEY_COLS, data, MONEY_W, MONEY_A, covers_of=lambda _c: sec.get("covers") or [], detail=sec.get("detail"), note=sec.get("note"),

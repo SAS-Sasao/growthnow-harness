@@ -49,7 +49,7 @@
      TC4 回答待ちのテスト（期待値が回答待ちなのに pending が無い・pending の問合せが無いか回答済・回答待ちの一覧）/
      TC5 同じ決定表の規則を引く単体テストどうしの期待する状態の食い違い / TC6 結合テストの期待するエラーが通る機能・API・バッチの
      errors に無い・バッチだけにある（TC4〜TC6 の重さは中か低。汎用版 0.4.3）
-  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / 以下は --build だけ: U3 UT とテストの対応 /
+  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
      U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
      U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.12）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
@@ -1112,22 +1112,93 @@ def check_test_trace(repo: Repo, rep: Report, release: str | None):
 
 
 def check_unit_tests(repo: Repo, rep: Report):
+    """U3 テストの名前の UT 番号（どのテストも）と、テストの無い UT（凍結して確定した feature の分だけ。unit_test_scope）。"""
     tdir = repo.root / "tests/unit"
-    files = [p for p in tdir.rglob("test_*.py") if "internal" not in p.parts]
-    if not files:
-        return
     spec_ids = {ut.get("id") for _, ut in repo.units}
     found: set[str] = set()
-    for p in files:
+    for p in tdir.rglob("test_*.py"):
+        if "internal" in p.parts:
+            continue
         for m in re.finditer(r"def (test_\w+)", p.read_text(encoding="utf-8")):
-            ids = {f"UT-{n}" for n in re.findall(r"UT_?(\d{3})", m.group(1), flags=re.I)}
+            ids = {f"UT-{n}" for n in re.findall(id_shapes.TEST_NAME_UT, m.group(1), flags=re.I)}
             if not ids:
                 rep.err("U3", str(p.relative_to(repo.root)), f"{m.group(1)} に UT 番号が無い（仕様の外のテストは tests/unit/internal/ に置く）")
             for i in ids - spec_ids:
                 rep.err("U3", str(p.relative_to(repo.root)), f"{m.group(1)} の {i} が単体テスト仕様に無い")
             found |= ids
-    for i in sorted(spec_ids - found):
+    if not repo.units:
+        return
+    for i in sorted(unit_test_scope(repo, rep) - found):
         rep.err("U3", "tests/unit/", f"{i} のテストが無い")
+
+
+def unit_test_scope(repo: Repo, rep: Report) -> set[str]:
+    """テストが要る UT の ID: 最新の凍結の版の本文の features に入っていて、確定の一覧（test_lock.py）がある feature の UT。
+    実装は feature ごとの周なので、まだ周の来ていない feature の分は求めない。
+    UT の機能は fn の列の先頭（無ければ出どころからたどる）。機能を受け持つ feature は、その @FN を一番多く付けている
+    feature（同じ数なら全部）。タグを付けた feature の全部にすると、ほかの feature の筋書きが 1 回触れただけの機能の分まで
+    1 周で求めることになる。どの feature も受け持たない UT は、全部の feature が対象になったときに求める。"""
+    import freeze_scope
+    import test_lock
+    base = repo.root / freeze_scope.FEATURES_DIR
+    features = [p.relative_to(base).with_suffix("").as_posix() for p in repo.features]
+    locks = test_lock.load(repo.root)[0]
+    tag = test_lock.latest_spec(repo.root)
+    if not tag:
+        if locks:
+            rep.warn("U3", test_lock.LOCKS, "確定の一覧はあるが、凍結の版のタグ spec/v* が手元に無いので、単体テストの抜けを見ていない"
+                                            "（浅い checkout なら git fetch --tags）")
+        return set()
+    body = test_lock.git(repo.root, "tag", "-l", "--format=%(contents)", tag).stdout
+    line = re.search(r"^features: (.*)$", body, re.M)
+    names = line[1].split() if line else ["all"]   # features の行の無い版は、部分の凍結より前の形（全部の凍結）
+    if names == ["all"]:
+        frozen = set(features)
+    else:
+        frozen = set()
+        for n in names:
+            try:
+                frozen |= {pathlib.PurePosixPath(f).relative_to(freeze_scope.FEATURES_DIR).with_suffix("").as_posix()
+                           for f in freeze_scope._feature_files(repo.root, [n])}
+            except ValueError:
+                pass   # 凍結の後で消えた feature
+    # 一覧の名前は feature の名前（sales/order）・フォルダ（sales）・重ならないファイル名（order）
+    stems = [f.rsplit("/", 1)[-1] for f in features]
+    locked: set[str] = set()
+    for lock in sorted(locks):
+        key = lock.removesuffix(".feature")
+        hit = set()
+        for f in features:
+            parts = f.split("/")
+            called = ["/".join(parts[:i]) for i in range(1, len(parts) + 1)]
+            called += [parts[-1]] if stems.count(parts[-1]) == 1 else []
+            if any(test_lock.path_of(repo.root, n).stem == key for n in called):
+                hit.add(f)
+        if not hit:
+            rep.warn("U3", f"{test_lock.LOCKS}/{lock}.json",
+                     f"確定の一覧 {lock} が {freeze_scope.FEATURES_DIR} のどれにも当たらない（その分の単体テストの抜けは見ていない）")
+        locked |= hit
+    target = frozen & locked
+    if target == set(features):
+        need = {ut.get("id") for _, ut in repo.units}
+    else:
+        owners: dict[str, dict[str, int]] = {}                     # 機能 → {feature: @FN を付けた回数}
+        for name, f in zip(features, repo.features):
+            for tags in freeze_scope._tag_blocks(f):
+                for t in tags:
+                    if t.startswith("FN-"):
+                        owners.setdefault(t, {})
+                        owners[t][name] = owners[t].get(name, 0) + 1
+        main = {fn: {n for n, k in c.items() if k == max(c.values())} for fn, c in owners.items()}
+        derived = freeze_scope.functions_by_id(repo) if any(not ut.get("fn") for _, ut in repo.units) else {}
+        need = set()
+        for _where, ut in repo.units:
+            own = [str(x) for x in as_list(ut.get("fn")) if str(x).startswith("FN-")][:1] or derived.get(str(ut.get("id")), set())
+            if any(main.get(fn, set()) & target for fn in own):
+                need.add(ut.get("id"))
+    rep.add("info", "U3", "tests/unit/", f"単体テストの抜けを見るのは、凍結して確定した feature {len(target)} 本の UT {len(need)} 件"
+                                         f"（単体テスト仕様は全部で {len(repo.units)} 件）")
+    return need
 
 
 def check_contract_tests(repo: Repo, rep: Report):

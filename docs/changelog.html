@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-8-2-の詳細">0.8.2 の詳細</a></li>
 <li><a href="#s-0-8-1-の詳細">0.8.1 の詳細</a></li>
 <li><a href="#s-0-8-0-の詳細">0.8.0 の詳細</a></li>
 <li><a href="#s-0-7-34-の詳細">0.7.34 の詳細</a></li>
@@ -271,6 +272,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.8.2</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR">#94</td>
+<td data-label="変更の概要"><div class="cw xl">実装の周の途中で、単体テストの検査（U3）がまだ作らない分の全部を求めて CI が赤になるのを直した。4 桁の UT 番号を 3 桁に切って読むのも直した（下の「0.8.2 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.8.1</td>
 <td data-label="日付">2026-12-25</td>
@@ -664,6 +671,15 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-8-2-の詳細">0.8.2 の詳細</h2>
+<h3 id="s-単体テストの検査-U3-の抜けを-凍結して確定した-feature-の分に絞った-PR-94">単体テストの検査（U3）の抜けを、凍結して確定した feature の分に絞った（PR #94）</h3>
+<p><strong>案件は同期で <code class="nw">spec_check.py --build</code> の U3 の求め方が変わる。</strong></p>
+<ul>
+<li>テストの抜けは「凍結の版の本文の <code class="nw">features</code> に入り、確定の一覧（<code class="nw">docs/00-project/test-locks/</code>）がある feature」の分の UT だけに言う。前は <code class="nw">tests/unit/</code> に 1 件でもあると、単体テスト仕様の全部の UT を求めていた</li>
+<li>UT がどの feature の分かは、<code class="nw">fn</code> の列の先頭の機能で決める。その機能は <code class="nw">@FN</code> を一番多く付けた feature が受け持つ。同じ回数の feature が複数あるときは、そのどれかが対象なら求める。全部の feature が対象になれば全部の UT を求める</li>
+<li>凍結の版のタグ <code class="nw">spec/v*</code> が手元に無いのに確定の一覧があるとき、一覧の名前がどの feature にも当たらないときは、U3 の警告（中）を出す</li>
+<li>テストの名前の UT 番号は桁を決めずに読む。前は 4 桁の UT を頭の 3 桁で読んでいた。番号の無いテスト・仕様に無い番号の指摘はこれまでどおり</li>
+</ul>
 <h2 id="s-0-8-1-の詳細">0.8.1 の詳細</h2>
 <h3 id="s-手順書に-クラウドで動かす-を足した-PR-91">手順書に「クラウドで動かす」を足した（PR #91）</h3>
 <p><strong>汎用版の道具は変えていない。手順書の頁と、その HTML を作る道具だけである。</strong></p>

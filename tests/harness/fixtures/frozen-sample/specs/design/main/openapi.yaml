@@ -1,0 +1,25 @@
+openapi: 3.1.0
+info: {title: 受注, version: "1"}
+components:
+  parameters:
+    page: {name: page, in: query, schema: {type: integer}}
+    size: {name: size, in: query, schema: {type: integer}}
+    sort: {name: sort, in: query, schema: {type: string, enum: [order_date, -order_date]}, x-enum-maps-to: {order_date: 受注.受注日}}
+paths:
+  /orders:
+    get:
+      x-id: API-001
+      x-fn: [FN-002]
+      parameters: [{$ref: "#/components/parameters/page"}, {$ref: "#/components/parameters/size"}, {$ref: "#/components/parameters/sort"}]
+      responses:
+        "200": {description: 受注の一覧}
+        "422": {description: 入力の誤り, x-error-codes: [DATE_FORMAT]}
+      x-error-codes: [DATE_FORMAT]
+    post:
+      x-id: API-002
+      x-fn: [FN-001]
+      requestBody: {content: {application/json: {schema: {type: object, properties: {order_date: {type: string, format: date, x-maps-to: 受注.受注日}}, required: [order_date]}}}}
+      responses:
+        "201": {description: 受注番号}
+        "422": {description: 入力の誤り, x-error-codes: [DATE_INVALID]}
+      x-error-codes: [DATE_INVALID]

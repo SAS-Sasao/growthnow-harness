@@ -36,9 +36,9 @@ PR の差分を観点「仕様との一致（凍結したシナリオ・詳細�
 
 ## 方法（tools/methods.py sync が台帳から作る。手で直さない）
 
-作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。
+作業はこの方法に照らして進める。求めることは台帳（`templates/standards/methods.yaml`）の requires、確かめ方の「まだ無い」は検査が無く、自分で照らして結果に書く。台帳に無い方法や実務の記事を調べるときは、先に知見の索引を引く（`.claude/HARNESS.md` の「方法・実務の記事を調べるとき」）。
 
 | ID | 方法 | 求めること | 状態（確かめた項目） | 確かめ方 |
 |---|---|---|---|---|
 | MT-IM-02 | コードレビューで見ることと承認の基準 | a. 設計・機能・複雑さ・テスト・名前・コメント・スタイル・文書。 / b. 「review every line」。 / c. 承認は「definitely improves the overall code health」、磨きは「Nit:」 | 未（0/3） | まだ無い |
-| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 一部（1/2） | G3 |
+| MT-TS-07 | 受け入れ基準と ATDD | a. 要件ごとに受け入れのシナリオを持つ / b. シナリオを Given/When/Then で中身まで書き、テストを実装より先に作る | 当てた（2/2） | G3・tests/tools/test_loop_check.py::test_テストを確定する前に実装すると_DL2・tests/tools/test_loop_check.py::test_単体のテストをシナリオの手順より先に書くと_DL1 |

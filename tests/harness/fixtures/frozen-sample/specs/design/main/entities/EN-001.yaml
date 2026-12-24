@@ -1,0 +1,8 @@
+id: EN-001
+name: 受注
+table: sales_order
+history: {way: 持たない, reason: 見本の表で、変更の記録は監査ログで足りる}
+tenant: false
+attributes:
+  - {name: 受注番号, column: order_no, type: string(12), pk: true}
+  - {name: 受注日, column: order_date, type: date, required: true}

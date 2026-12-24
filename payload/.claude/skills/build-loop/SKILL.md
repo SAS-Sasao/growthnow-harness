@@ -1,18 +1,20 @@
 ---
 name: build-loop
-description: 実装チームのオーケストレーター。凍結した仕様（spec/vN）の 1 つの feature について、環境を確かめ、テストを先に書き、実装し、レビューし、エビデンスをまとめる BDD のループを回す。デプロイのモード（local・poc・aws）で、ローカルで実施まで・Vercel + Neon の簡易デプロイまで・AWS へのデプロイまでを決める。仕様の改訂で直す feature にも使う。Issue のラベル loop:run で Actions が起動する。手元でも試せる。
+description: 実装チームのオーケストレーター。凍結した仕様（spec/vN）の 1 つの feature について、環境を確かめ、受け入れのシナリオ（BDD・外の輪）と単体テスト（TDD・内の輪）を先に書いて赤を見てから 1 件ずつ実装し、レビューし、エビデンスをまとめる二重の輪を回す。デプロイのモード（local・poc・aws）で、ローカルで実施まで・Vercel + Neon の簡易デプロイまで・AWS へのデプロイまでを決める。仕様の改訂で直す feature にも使う。Issue のラベル loop:run で Actions が起動する。手元でも試せる。
 argument-hint: "[Issue 番号] [feature のファイル] [--mode 初回|改訂|続き] [--deploy local|poc|aws] [--limit 分]"
 disable-model-invocation: true
 model: opus
 ---
 
-# BDD のループ（オーケストレーター）
+# 二重の輪（BDD の外の輪と TDD の内の輪。オーケストレーター）
 
 あなたはオーケストレーター。**自分ではコード・テスト・仕様を書かない**（Actions では hooks が止める）。担当の Subagent を順に呼び、止める条件を判定する。
 
 **モデル**: 統括（あなた）は opus で回し、担当は定義の `model` のまま呼ぶ。同じ検査に 3 回落ちたら段を上げる（`.claude/HARNESS.md`「担当のモデルと段上げ」。`model` を上書きして呼ぶのはこのときだけ）。
 
 入力: `$ARGUMENTS`（Issue 番号と、対象の feature）
+
+**ヘッドレス（`claude -p`）で回すとき**: `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 timeout 10800 claude -p …` のように 2 つの環境変数を付ける。付けないと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の変更が残る（2026-12-25 試しの案件の実装の周で、担当 2 人が止まり 45 ファイルが残った。公式の資料の headless「終了時のバックグラウンドタスク」と環境変数の頁）。待ちの上限を無くすので、全体の上限は外の `timeout` で持つ。終わったら stderr に `Background tasks still running` の行が無いかを見る
 
 ## 始める前に（必ず）
 
@@ -53,14 +55,35 @@ model: opus
 
 **依存を足すとき**: 依存の定義と lock を書けるのは `env-engineer` だけ。`implementer`・`test-writer` がライブラリを要ると返したら、確定した技術スタックにあるもの（とその部品）は `env-engineer` に版を固定して足させ、確かめてから元の担当に戻す。技術スタックに無いものは 4 節の「確定していない技術」として止める。
 
+## 2.5 二重の輪（オーナー 2026-12-25「TDDの思想とBDDの思想は同居できると思っているし守ってほしい」）
+
+BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファクタ）を、外と内の 2 つの輪として両方守る。順と記録は `tools/loop_check.py` が PR の CI で見て、崩れていれば落とす（方法の台帳 MT-TS-14・MT-IM-06）。
+
+1. **外の輪の赤**: 凍結した `.feature` のシナリオを全部ステップ定義（`tests/steps/<feature>/`）に結び付け、`red_check.py tests/steps/<feature> --trailer` で全部が赤（未実装）であることを見る。単体テストより先に書く（DL1）。今の周で結び付けないシナリオは、理由を実行の記録の `loop_allow`（`{rule: DL5, target: <シナリオの名前>, reason}`）に書く（DL5）
+2. **内の輪の赤**: 単体テスト仕様の UT を 1 パターン 1 テストに起こし（`tests/unit/<feature>/`）、`red_check.py … --trailer` で赤を見る。シナリオの赤と単体の赤がそろってから `test_lock.py lock` で確定する。確定より前に `src/` を変えない（DL2）
+3. **内の輪（1 件ずつ）**: implementer が赤の UT を 1 件ずつ（同じ関数のパターンの組までは 1 回）緑にし、緑のたびにコミットし、テストを全部緑のままリファクタしてコミットする。設計の細部に要るテストは `tests/unit/internal/` に先に書いて赤を見てからコミットする（同じ順）
+4. **外の輪の緑**: そのシナリオの UT がそろって緑になり、シナリオが通ったら、題にシナリオを書いてコミットする。残ったシナリオがあれば 3 に戻る
+
+**コミット**（テストと実装を 1 つのコミットに混ぜない。DL3）:
+
+| 段 | 題の形 | 中身 | 本文 |
+|---|---|---|---|
+| 外の輪の赤 | `test: 赤 シナリオ <feature>（N 本）` | `tests/steps/` だけ | `red_check.py … --trailer` の最後の行（`Red-Check: exit=0 …`。DL4） |
+| 内の輪の赤 | `test: 赤 UT-012・UT-013` | `tests/unit/` だけ（確定の一覧は同じコミットか次のコミット） | 同じ |
+| 緑 | `feat: 緑 UT-012` | `src/` だけ。題の UT のテスト（`test_UT_012_…`）は前のコミットにあること（DL6） | 通したテストのコマンドと件数の行 |
+| リファクタ | `refactor: <何を整えたか>` | `src/` だけ。テストは変えず全部緑のまま | 同じ |
+| 外の輪の緑 | `feat: 緑 シナリオ「<名前>」` | `src/` だけ | 同じ |
+
+依存の定義（`pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`）は env-engineer が別のコミットで変え、実装に数えない。崩してよい理由があるもの（改訂で名前だけ直した等）は、実行の記録の `loop_allow: [{rule, commit, reason}]` に書く（PR で人が読む。理由の無い行は数えない）。
+
 ## 3. 1 周
 
 **画面のある案件の最初の feature は共通部品**。`src/web/shared/` が無い、または `docs/02-design/02-screens/ui-parts.yaml` が前の版から変わっていたら（`git diff <前の spec/vN> -- docs/02-design/02-screens/ui-parts.yaml`）、業務の feature の前に、部品・書式・共通メッセージの表と部品の見本の画面（全部の状態: 0 件・上限・読み込み中・エラー・確認の窓）を作る周を回す。見本の画面は `visual-check` で 3 つの幅とライト・ダークを撮る。業務の feature の周は、この共有の部品だけで画面を組む（足りない部品は共有に足してから使う）。直した部品を使う画面は `uv run python tools/common_scan.py uses <ID>` で出し、その画面のテストも回す。
 
 | # | 段 | 呼ぶ担当 | 終わりの条件 |
 |---|---|---|---|
-| 1 | テストを先に書く | test-writer | `uv run python tools/red_check.py <この周で書いた・直したテストのファイル>` の終了コードが 0（テストの誤り 0 件・未確認 0 件・実装の前から通るテスト 0 件。未確認は、足りない名前が設計と合いきらないものと、テストの側の物で設計の名前を読んだもので、打ち間違いなら test-writer が直す。通ってよい理由があるもの・未確認のうち設計に無い呼び方で正しいと確かめたものは、実行の記録の `red_allow: [{test, reason}]` に書き `--allow <実行の記録>` を付ける。改訂では `-k` で変わった UT・シナリオに絞る）。終わったら期待値を確定する: `uv run python tools/test_lock.py lock --feature <feature の名前>` → 作業のブランチを切り、テストと一覧（`docs/00-project/test-locks/`）を一緒に commit して `git push origin <ブランチ>`（途中で止まっても確定が残る。「続き」はこのブランチで始める。載ったファイルは hooks が test-writer に書かせない） |
-| 2 | 実装する | implementer | `uv run pytest -q` と `uv run python tools/spec_check.py --build` が通る。画面を作るときは Skill `frontend-design` に従う（`.claude/rules/ui.md`） |
+| 1 | テストを先に書く（外の輪の赤 → 内の輪の赤。2.5 節） | test-writer | ステップ定義を先に、単体テストを後に、それぞれ `uv run python tools/red_check.py <この周で書いた・直したテストのファイル> --trailer` の終了コードが 0（テストの誤り 0 件・未確認 0 件・実装の前から通るテスト 0 件。未確認は、足りない名前が設計と合いきらないものと、テストの側の物で設計の名前を読んだもので、打ち間違いなら test-writer が直す。通ってよい理由があるもの・未確認のうち設計に無い呼び方で正しいと確かめたものは、実行の記録の `red_allow: [{test, reason}]` に書き `--allow <実行の記録>` を付ける。改訂では `-k` で変わった UT・シナリオに絞る）。終わったら期待値を確定する: `uv run python tools/test_lock.py lock --feature <feature の名前>` → 作業のブランチを切り、ステップ定義（`test: 赤 シナリオ …`）と単体テスト（`test: 赤 UT-…`）をこの順に別のコミットにし（本文に `--trailer` の行）、一覧（`docs/00-project/test-locks/`）を後のコミットに入れて `git push origin <ブランチ>`（途中で止まっても確定が残る。「続き」はこのブランチで始める。載ったファイルは hooks が test-writer に書かせない） |
+| 2 | 実装する（内の輪を 1 件ずつ。2.5 節） | implementer | 緑とリファクタのたびにコミットし（2.5 節の題の形）、`uv run python tools/loop_check.py --base origin/main` の誤りが 0 件。`uv run pytest -q` と `uv run python tools/spec_check.py --build` が通る。画面を作るときは Skill `frontend-design` に従う（`.claude/rules/ui.md`） |
 | 3 | レビュー | review-spec・review-security・review-quality | 3 つとも 0.85 以上。指摘があれば 2 へ戻る |
 | 4 | エビデンス | evidence-reporter | 要件 ↔ シナリオ ↔ テストの対応表に全ての要件がある。テストは撮り方の約束（`references/evidence.md`）どおりに `out/evidence/<回>/` に記録と画面を残し（E2E は結合テスト仕様書のシナリオ・パターン・手順の番号で撮る。画面・ログ・DB の前後は `tools/evidence_capture.py` の `Recorder` で道具が取り、手で貼らない）、`uv run python tools/evidence_book.py check --feature <feature>` の誤りが 0 件。`tools/evidence_book.py it`・`unit` で成績書（DOC-T06・DOC-T07）を `out/evidence/成績書/` に作る。未実施のパターンは数と一覧を PR に書く（全部そろえる周は `--strict` で 0 件） |
 | 5 | 見かけ | （自分で）Skill `visual-check` | 画面のある feature: Playwright の E2E で画面ごとにスクリーンショット（ライト・ダーク・スマホ幅）を撮り、`tools/visual_check.py --files <HTML か URL を保存したもの>` と PNG を Read で見る。見る観点は Skill `frontend-design`（文字の詰まり・揃え・余白・色の対比・はみ出し）。崩れは 2 へ戻す（この段のやり直しは 1 回まで。残りは PR に書く） |
@@ -80,9 +103,9 @@ model: opus
 
 ## 5. 終わり
 
-1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`（U4: 契約のテストの飛ばし・除外・収集の失敗が 0 件。U5・U6: 確定の一覧と合っていて、漏れが無い）
+1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`（U4: 契約のテストの飛ばし・除外・収集の失敗が 0 件。U5・U6: 確定の一覧と合っていて、漏れが無い）・`uv run python tools/loop_check.py --base origin/main`（DL1〜DL6: 二重の輪の順・赤の記録・シナリオの結び付け・題の形。PR の CI でも回る）
 2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → `gh pr create --draft`（マージは人）
-3. 本文: 仕様のタグとコミット・入口・**デプロイのモード**・周の数・テストの結果・レビューの点・エビデンスの対応表・成績書の件数（OK・NG・保留・未実施。`evidence_book.py check` の行）と置き場所（Actions の成果物）・見かけの検査の結果（残った崩れ）・**デプロイのエビデンス**（`poc`・`aws`: URL・アプリの版・インフラの版・疎通の結果。`local`: 「ローカルで実施まで」と、手元のテストのエビデンスの置き場所）・**確かめていないこと**
+3. 本文: 仕様のタグとコミット・入口・**デプロイのモード**・周の数・テストの結果・**二重の輪の検査の結果**（`loop_check.py` の表。許したものと理由も）・レビューの点・エビデンスの対応表・成績書の件数（OK・NG・保留・未実施。`evidence_book.py check` の行）と置き場所（Actions の成果物）・見かけの検査の結果（残った崩れ）・**デプロイのエビデンス**（`poc`・`aws`: URL・アプリの版・インフラの版・疎通の結果。`local`: 「ローカルで実施まで」と、手元のテストのエビデンスの置き場所）・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 
 ## しないこと

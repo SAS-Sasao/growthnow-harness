@@ -1,0 +1,6 @@
+id: RL-01
+name: 受注日の確認
+inputs: [受注日]
+rules:
+  - {id: R1, when: "受注日 <= 今日", then: 登録する}
+  - {id: R2, when: "受注日 > 今日", then: DATE_INVALID で拒否}

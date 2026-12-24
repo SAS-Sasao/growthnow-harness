@@ -125,3 +125,16 @@ def test_CLI_は原本から模擬を書き出す(tmp_path):
     out = root / "tests/external/mocks"
     assert (out / "compose.yaml").exists() and (out / "IF-03/normal.csv").exists()
     assert PM.main(["--root", str(root), "plan"]) == 0
+
+
+def test_文字コードが原本で決まっていないときは仮と出し_平均の件数を上限と読まない(tmp_path):
+    undecided = dict(FILE_RECV, id="IF-05", format="仮。文字コード・区切りは連携の口の仕様書に合わせる", frequency="15 分ごと。1 日平均 60 件")
+    limited = dict(FILE_RECV, id="IF-06", format="UTF-8 の CSV。1 回の上限 500 件")
+    got = {p["id"]: p for p in PM.plan([undecided, limited, FILE_RECV])}
+    assert got["IF-05"]["encoding"] == "utf-8" and not got["IF-05"]["encoding_decided"]
+    assert got["IF-03"]["encoding"] == "shift_jis" and got["IF-03"]["encoding_decided"]
+    PM.write(tmp_path, [undecided, limited])
+    assert len((tmp_path / "IF-05/many.csv").read_text(encoding="utf-8").splitlines()) - 1 == PM.OVER_LIMIT
+    assert len((tmp_path / "IF-06/many.csv").read_text(encoding="utf-8").splitlines()) - 1 == 501
+    readme = (tmp_path / "README.md").read_text(encoding="utf-8")
+    assert "IF-05" in readme and "文字コードが原本で決まっていない" in readme

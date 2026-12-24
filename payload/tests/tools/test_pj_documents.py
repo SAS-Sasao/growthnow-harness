@@ -65,7 +65,7 @@ def test_版数の図は発注元の承認を通さない版を破線にし_HTML
     d = pm.dev_flow("doc_versions", PLAN)
     assert [b["dashed"] for b in d["boxes"]] == [False, False, True, False]
     part = next(p for x in _catalog() if x["id"] == "DOC-P01" for p in x["parts"] if p["part"] == "4")
-    assert [f["kind"] for f in part["figures"]] == ["escalation", "doc_versions", "doc_review", "review_flow"]
+    assert [f["kind"] for f in part["figures"]] == ["escalation", "doc_versions", "doc_review", "change_flow", "review_flow"]
     for k in ("doc_versions", "doc_review"):
         svg = dg.render_figure(k, {"plan": PLAN}, doc_id="T")
         assert "fig-missing" not in svg and "…" not in svg, svg[:300]

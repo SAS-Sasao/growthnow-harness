@@ -212,10 +212,18 @@ def test_一覧表の成果物は成果物一覧の作成する成果物と同�
               and r[head.index("作成の要否")] not in ("作成しない", "ほかで代える") and r[head.index("状態")] != "廃止"]
     prs = deck(out)
     sure = overview_ids(prs)
-    wait = {sh.table.cell(i, 0).text: sh.table.cell(i, 2).text for sl in prs.slides for sh in sl.shapes
-            if sh.name == DS.PENDING_TABLE for i in range(1, len(sh.table.rows))}
-    both = set(sure) | {k for k, v in wait.items() if k.startswith("DOC-") and v == "作成する"}
-    assert both == set(listed) and "DOC-X02" not in listed and "DOC-X02" not in wait
+    wait = set(table_ids(prs, DS.PENDING_TABLE))
+    assert set(sure) | wait == set(listed) and "DOC-X02" not in listed and "DOC-X02" not in wait
+
+
+def test_定義書には作成しない成果物を案でも出さない(rendered):
+    """客先と合意する文書には作らないものを並べない（オーナー 2026-12-23）。要否の未決は成果物一覧と N6 に残る。"""
+    root, out, _ = rendered
+    skipped = {d["id"] for d in DS.pending(catalog(root)) if d not in DS.targets(catalog(root))}
+    assert skipped, "案が作成しないの未決の成果物が無いと確かめにならない"
+    prs = deck(out)
+    assert not skipped & set(table_ids(prs, DS.PENDING_TABLE) + overview_ids(prs))
+    assert "作成しない" not in deck_text(out)
 
 
 def deck_text(out: pathlib.Path) -> str:
@@ -234,7 +242,7 @@ def test_表紙_一覧表_成果物ごとの定義の表を持ち_社内の事�
     all_ = deck_text(out)
     assert "成果物定義書" in all_ and "記載項目" in all_ and "範囲と粒度" in all_
     assert "DOC-P01\nPJ 計画書" in all_ and "形式: HTML" in all_ and "検収の基準: " in all_ and "ステアリングコミッティ" in all_
-    assert "DOC-X02" not in all_   # 決めて作らない成果物は出さない（「作成しない」は確定待ちの案にだけ出る）
+    assert "DOC-X02" not in all_   # 決めて作らない成果物は出さない
     for bad in ("人の確定", "初期値のまま", "未定の", "原本", "表の列", "図「", "tailoring"):
         assert bad not in all_, bad
 
@@ -358,7 +366,7 @@ def test_レビュー指摘表はレビューの記録と工数の集計を書�
     mine = DS.definitions(ROOT)["DOC-P15"]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
     assert "所属（発注元か開発側か）と氏名" in text and HOURS_TOTAL in text
-    assert HOURS_TOTAL in d["summary"] and "社内用" not in d["summary"]
+    assert "工数" in d["purpose"] and "発注元と開発側" in d["purpose"] and "社内用" not in d["summary"] + d["purpose"]
 
 
 def test_定義書そのものの承認する人は目録に書いてある(tmp_path):

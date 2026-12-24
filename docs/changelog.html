@@ -266,7 +266,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 <tr>
 <td>対象</td>
-<td><div class="cw xl">作成の要否を人が決めて「作成する」とした顧客提示の成果物。人が決めていないものは「作成の要否の確定待ち」の節に分けて載せる。決めて作らない・ほかで代える、内部管理、廃止、社内向け、補足資料は載せない（件数も出さない）</div></td>
+<td><div class="cw xl">作成の要否を人が決めて「作成する」とした顧客提示の成果物。人が決めていないもののうち案が「作成する」のものは「作成の要否の確定待ち」の節に分けて載せる（案が「作成しない」のものは定義書に出さず、成果物一覧に残す）。決めて作らない・ほかで代える、内部管理、廃止、社内向け、補足資料は載せない（件数も出さない）</div></td>
 </tr>
 <tr>
 <td>全体の一覧表</td>
@@ -338,6 +338,10 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tr>
 <td>版の呼び方</td>
 <td><div class="cw xl">plan.yaml の外の文に書かれた <code class="nw">req/v1</code>・<code class="nw">spec/v1</code> も、大日程と同じフェーズゲートの呼び名（要件の承認・設計の承認）にして出す（言い換えは <code class="nw">tools/revisions.py</code> の <code class="nw">gate_words</code> の 1 か所）。成果物一覧の列は「承認済みの版」（凡例に「v1・v2 の形で示す。承認前の版は改版履歴に v2案」）</div></td>
+</tr>
+<tr>
+<td>既定の文</td>
+<td><div class="cw xl">PJ 計画書の変更管理とレビュー指摘の既定の文（0.7.29）に「ハーネス」（客先の文書に出る社内の語）があったので除いた</div></td>
 </tr>
 <tr>
 <td>社内の語の原本</td>

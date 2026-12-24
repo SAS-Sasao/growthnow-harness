@@ -7407,7 +7407,7 @@ def _definition_pages(deck, DS_, cat, defs, docs, suffix, sec):
 
 
 def r_deliverable_parts(deck, root, sec):
-    """作成することが決まった成果物の定義。続けて、確定待ちの節（一覧と、案が作成するの成果物の定義）。"""
+    """作成することが決まった成果物の定義。続けて、確定待ちの節（案が作成するの成果物の一覧と定義）。"""
     DS_, cat, approvers, defs, dates = _definition_inputs(root)
     global PART_COLS_SHOWN, PART_WIDTHS_SHOWN, PARTS_NAME
     PART_COLS_SHOWN, PART_WIDTHS_SHOWN, PARTS_NAME = DS_.PART_COLS, DS_.PART_WIDTHS, DS_.PARTS_TABLE
@@ -7415,12 +7415,11 @@ def r_deliverable_parts(deck, root, sec):
     cols, rows, widths = DS_.pending_rows(cat, approvers, defs, dates)
     if not rows:
         return
-    deck.chapter_slide("作成の要否の確定待ち", "作成の要否がまだ決まっていない成果物である。現時点の案を発注元と確認して決める。")
+    deck.chapter_slide("作成の要否の確定待ち", "次の成果物は作成する案で、まだ決まっていない。記載の定義と合わせて発注元と確認して決める。")
     deck.section("確定待ちの一覧")
     made = paged_table(deck, "作成の要否の確定待ちの一覧", cols, rows, widths, ["l"] * len(cols), detail=sec.get("detail"), pt=MIN_PT)
     _named_table(made, DS_.PENDING_TABLE)
-    waiting = [d for d in DS_.pending(cat) if d in DS_.targets(cat)]
-    _definition_pages(deck, DS_, cat, defs, waiting, "（確定待ち・案は作成する）", sec)
+    _definition_pages(deck, DS_, cat, defs, DS_.waiting(cat), "（確定待ち・案は作成する）", sec)
 
 
 PART_COLS_SHOWN: list = []

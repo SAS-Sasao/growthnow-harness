@@ -1256,16 +1256,15 @@ def check_definition_list(repo: Repo, rep: Report):
         listed = {r[at["ID"]] for r in rows[head + 1:]   # 要否の欄が空の行（成果物一覧そのもの）は、いつも作る
                   if r[at["ID"]].startswith("DOC-") and r[at["作成の要否"]] not in tailor.CREATE[1:] and r[at["顧客提示"]] != "内部管理"
                   and r[at["状態"]] != "廃止"}
-        sure, waiting = set(), set()   # 決まった成果物の一覧と、確定待ちのうち案が「作成する」の成果物
+        sure, waiting = set(), set()   # 決まった成果物の一覧と、確定待ち（案が作成する）の一覧
         for sl in Presentation(str(decks[0])).slides:
             for sh in sl.shapes:
                 if sh.name in (DS_.OVERVIEW_TABLE, DS_.PENDING_TABLE):
-                    plan = [c.text.strip() for c in sh.table.rows[0].cells].index(DS_.PLAN_COL) if sh.name == DS_.PENDING_TABLE else 0
                     for i in range(1, len(sh.table.rows)):
                         did = sh.table.cell(i, 0).text.strip()
                         if sh.name == DS_.OVERVIEW_TABLE:
                             sure.add(did)
-                        elif sh.table.cell(i, plan).text.strip() == tailor.CREATE[0]:
+                        else:
                             waiting.add(did)
         defined = {x for x in sure | waiting if x.startswith("DOC-")}   # 行が次の枚へ続くときの空の ID の升を除く
     except Exception as ex:   # 読めない生成物は黙って通さない

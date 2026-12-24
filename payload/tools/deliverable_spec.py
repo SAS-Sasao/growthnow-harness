@@ -2,7 +2,8 @@
 deliverable_overview・deliverable_parts の枚）。
 
 - 「作成する」に数えるのは、人が作成の要否を決めた成果物だけ（tailor.decided。成果物一覧と定義書そのものはいつも作る）。
-  決めていない顧客提示の成果物は「作成の要否の確定待ち」の節に分けて載せる（発注元と一緒に決める。spec_check の N6）。
+  決めていない顧客提示の成果物は、案が「作成する」のものだけを「作成の要否の確定待ち」の節に分けて載せる（発注元と一緒に決める）。
+  案が「作成しない」のものは定義書に出さない（客先と合意する文書。オーナー 2026-12-23）。未決の全件は成果物一覧と spec_check の N6 が持つ。
   決めて作らない・ほかで代える成果物、内部管理、廃止、社内向け、補足資料は載せない。件数も出さない。
   成果物一覧との食い違いは spec_check の N3 が生成物どうしを比べて止める
 - 納入物（検収の対象）と、発注元と共有して運用する管理文書を分ける。納入物は検収の基準、管理文書は確かめる会議・頻度・承認の要否を書く
@@ -27,8 +28,7 @@ DOC_ID = "DOC-X04"
 DEFAULT_FILE = "templates/standards/deliverable-definitions.yaml"
 PROJECT_FILE = "docs/00-project/deliverable-definitions.yaml"
 OVERVIEW_TABLE = "成果物定義の一覧表"   # 全体の一覧表の図形の名前（spec_check の N3 が ID を読む）
-PENDING_TABLE = "作成の要否の確定待ちの一覧"   # 確定待ちの一覧表の図形の名前（同じく N3 が ID と案の列を読む）
-PLAN_COL = "現時点の案"
+PENDING_TABLE = "作成の要否の確定待ちの一覧"   # 確定待ちの一覧表の図形の名前（同じく N3 が ID を読む）
 PARTS_TABLE = "成果物の記載の定義"   # 章の定義の表の図形の名前
 NONE = "—"
 UNKNOWN = "未定"
@@ -272,12 +272,17 @@ def overview(catalog: dict, approvers: dict[str, str], defs: dict, dates: dict[s
     return cols, rows, widths
 
 
+def waiting(catalog: dict) -> list[dict]:
+    """定義書の確定待ちの節に載せる成果物: 要否を人が決めておらず、案が「作成する」のもの。"""
+    return [d for d in targets(catalog) if not decided(d)]
+
+
 def pending_rows(catalog: dict, approvers: dict[str, str], defs: dict, dates: dict[str, str]) -> tuple[list[str], list[list[str]], list[float]]:
-    """作成の要否が確定していない成果物の (見出し, 行, 列の幅の比)。案は今の初期値。"""
-    cols = ["ID", "名前", PLAN_COL, "区分", "作成の時期", "目的", "承認する人"]
-    widths = [1.15, 2.2, 0.9, 0.85, 1.35, 5.6, 1.0]
-    rows = [[_s(d.get("id")), _s(d.get("name")), tailor.info(d).get("create") or "作成する", kind(defs, d),
-             when(defs, d, catalog, dates), purpose(defs, d), approver(d, approvers) or UNKNOWN] for d in pending(catalog)]
+    """確定待ちの成果物（waiting）の (見出し, 行, 列の幅の比)。"""
+    cols = ["ID", "名前", "区分", "作成の時期", "目的", "承認する人"]
+    widths = [1.15, 2.4, 0.85, 1.35, 6.3, 1.0]
+    rows = [[_s(d.get("id")), _s(d.get("name")), kind(defs, d),
+             when(defs, d, catalog, dates), purpose(defs, d), approver(d, approvers) or UNKNOWN] for d in waiting(catalog)]
     return cols, rows, widths
 
 

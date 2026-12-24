@@ -501,3 +501,83 @@ def test_OB1_は欄があるかでなく頁に出る値で判定する():
     msgs = [msg for code, _w, msg in onboarding.findings(srcs) if code == "OB1"]
     assert any("project_goals" in x for x in msgs) and any("team" in x for x in msgs) and any("master_schedule" in x for x in msgs)
     assert not any("purpose" in x or "meetings" in x or "milestones" in x for x in msgs)
+
+
+# ---------------------------------------------------------------- 見直し（4904f372）の B: 比べない所は今日の線だけ
+PLAN_REL = "docs/01-requirements/04-plan/plan.yaml"
+
+
+def test_大日程の図は今日の線だけを比べず_フェーズの月の直しは比べる():
+    srcs, project = sources(FILES)
+    fig = onboarding.default_figure(srcs, "2027-05-20")
+    import itertools
+    import diagrams
+    import render
+
+    def body(s, today):
+        diagrams._seq = itertools.count(1)   # 図の通し番号は 1 回の作りの中の数（別々に作った頁どうしで比べるため戻す）
+        return onboarding.body_html(onboarding.model(s, CATALOG, project, today), figure=onboarding.default_figure(s, today))[0]
+    a, b = body(srcs, "2027-05-20"), body(srcs, "2027-06-05")          # 月をまたぐ（今月の線が動く）
+    assert '<figure class="fig"' in a and fig is not None
+    assert render.norm(a) == render.norm(b)
+    moved = dict(FILES)
+    moved[PLAN_REL] = FILES[PLAN_REL].replace('end: "2027-05"', 'end: "2027-06"')
+    assert moved[PLAN_REL] != FILES[PLAN_REL]
+    srcs2, _ = sources(moved)
+    assert render.norm(body(srcs2, "2027-06-05")) != render.norm(b)    # フェーズの終わりの月を直したら違う
+
+
+def test_PJ計画書を作る案件も作らない案件も_フェーズの日付の作り直し忘れを止める(tmp_path):
+    import render
+    from test_render import make
+    for mode in ("作る", "作らない"):
+        files = {k: v for k, v in FILES.items() if k != "project.yaml"}
+        if mode == "作らない":
+            files["docs/00-project/tailoring.yaml"] = ("items:\n  - {doc: DOC-P01, create: 作成しない, show: 内部管理, "
+                                                       "reason: 発注元の様式を使う, decided_on: 2027-03-01}\n")
+        (tmp_path / mode).mkdir()
+        root = make(tmp_path / mode, files)
+        out = root / "deliverables"
+        render.render(root, out)
+        assert render.check(root, out) == [], mode
+        p = root / PLAN_REL
+        p.write_text(p.read_text(encoding="utf-8").replace('end: "2027-05"', 'end: "2027-06"'), encoding="utf-8")
+        diffs = render.check(root, out)
+        assert any("DOC-X05" in d for d in diffs), (mode, diffs)
+
+
+# ---------------------------------------------------------------- 見直し（4904f372）の C: 表が枠からはみ出さない
+@__import__("pytest").mark.needs_chromium
+def test_案件概要の表は_1280px_と_390px_で枠からはみ出さない(tmp_path):
+    import pytest
+    sync_api = pytest.importorskip("playwright.sync_api")
+    import render
+    from test_render import make
+    long = "与信を超えた受注は" + "経理が承認したら確定し、" * 12 + "それまでは保留にする"
+    by = "開発側の PM と発注元の業務の責任者と経理の担当（月末の締めの会議で合意）"
+    files = {k: v for k, v in FILES.items() if k != "project.yaml"}
+    files["docs/00-project/decisions.yaml"] = (
+        "items:\n"
+        f"  - {{id: DC-010, decision: {long}, decided_on: 2027-05-01, decided_by: {by}, basis: [INQ-005, RFP-002, INQ-001], "
+        f"affects: [{', '.join(f'FN-{i:03d}' for i in range(1, 9))}], supersedes: [DC-002, DC-003]}}\n"
+        "  - {id: DC-011, decision: 根拠の無い決定}\n")
+    root = make(tmp_path, files)
+    out = root / "deliverables"
+    render.render(root, out, today="2027-06-05")
+    page = next(out.rglob("_DOC-X05_*.html"))
+    with sync_api.sync_playwright() as pw:
+        try:
+            br = pw.chromium.launch()
+        except Exception as e:  # noqa: BLE001
+            pytest.skip(f"Chromium を起動できない: {e}")
+        bad = []
+        for w in (1280, 390):
+            pg = br.new_page(viewport={"width": w, "height": 900})
+            pg.goto(page.as_uri())
+            got = pg.evaluate("""() => [...document.querySelectorAll('.table-wrap')].map(e => ({
+                label: e.getAttribute('aria-label'), box: e.clientWidth, table: e.scrollWidth}))
+                .filter(x => x.table > x.box + 1)""")
+            bad += [(w, g["label"], g["box"], g["table"]) for g in got]
+            pg.close()
+        br.close()
+    assert not bad

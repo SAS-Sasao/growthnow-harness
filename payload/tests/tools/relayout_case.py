@@ -165,11 +165,14 @@ TEMPLATES = {   # 雛形（文書のファイル名 → 文書のディレクト
     "DOC-R02_システム要件定義書_全体": _R02, "DOC-R12_ステークホルダー一覧": f"{_R}/DOC-R12_ステークホルダー一覧"}
 for _stem, _dir in TEMPLATES.items():
     MOVES[f"10-pm/_review/雛形/{_RV}{_stem}.xlsx"] = f"{_dir}/_レビュー/雛形/{_RV}{_stem}.xlsx"
+    MOVES[f"10-pm/_review/雛形/_{_RV}社内_{_stem}.xlsx"] = f"{_dir}/_レビュー/雛形/_{_RV}社内_{_stem}.xlsx"   # 社内のレビューの台帳
 RECEIVED = ["DOC-R01_業務要件定義書", "DOC-R12_ステークホルダー一覧"]   # 取り込んだ台帳を置く文書
 for _stem in RECEIVED:
     MOVES[f"10-pm/_review/取り込んだ台帳/{_RV}{_stem}.xlsx"] = f"{TEMPLATES[_stem]}/_レビュー/{_RV}{_stem}.xlsx"
+    MOVES[f"10-pm/_review/取り込んだ台帳/_{_RV}社内_{_stem}.xlsx"] = f"{TEMPLATES[_stem]}/_レビュー/_{_RV}社内_{_stem}.xlsx"
 _SUM = f"{_P}/DOC-P15_レビュー指摘表/_集計"
 MOVES["10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx"] = f"{_SUM}/DOC-P15_レビュー指摘の集計.xlsx"
+MOVES["10-pm/_review/_DOC-P15_内部レビューの集計_社内.xlsx"] = f"{_SUM}/_DOC-P15_内部レビューの集計_社内.xlsx"
 MOVES["10-pm/_review/README.md"] = f"{_SUM}/README.md"
 STAYS = ["DOC-X01_成果物一覧.xlsx", "_trace.html", "assets/doc.css", "assets/doc.js", "index.html",
          "_incoming/minutes/2027-01-01_定例.md", "_incoming/done/20270101-000000/plan.md"]
@@ -187,8 +190,8 @@ def legacy_case(tmp: pathlib.Path, moves: dict[str, str] = MOVES) -> pathlib.Pat
         p = root / "deliverables" / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         if rel.startswith("10-pm/_review/") and rel.endswith(".xlsx") and "集計" not in rel:
-            did = rel.split(_RV)[1].split("_")[0]
-            review_sheet.build(p, {"id": did, "name": did}, [], None, TODAY)
+            did = re.search(r"DOC-[A-Z]\d+", rel.split(_RV)[1]).group(0)
+            review_sheet.build(p, {"id": did, "name": did}, [], None, TODAY, internal=review_sheet.is_internal(p))
         else:
             p.write_bytes(f"前の構成の仮の中身: {rel}\n".encode())
     return root

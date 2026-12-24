@@ -1231,7 +1231,7 @@ def check_doc_ids(repo: Repo, rep: Report):
 
 
 FIG_KINDS = ("business_overview", "swimlane", "process_map", "states", "architecture", "org", "stakeholders", "influence", "scope", "interfaces",
-             "phases", "master_schedule", "gantt", "dev_stages", "dev_environments", "dev_change_flow", "doc_versions", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "issue_flow", "risk_flow", "review_flow", "subsystems",
+             "phases", "master_schedule", "gantt", "dev_stages", "dev_environments", "dev_change_flow", "doc_versions", "screen_map", "screen_flow", "estimate", "risks", "rfp", "escalation", "doc_review", "change_flow", "issue_flow", "risk_flow", "review_flow", "subsystems",
              "v_model", "migration", "cutover", "design_screen_flow", "er", "er_physical", "data_flow",
              "environments", "data_areas", "data_area", "mig_tools", "cloud_overview", "system_flow")   # tools/diagrams.py の KINDS と同じ（tests で突き合わせる）
 

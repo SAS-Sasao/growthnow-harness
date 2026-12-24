@@ -80,7 +80,7 @@ TITLES = {
     "plan.yaml": "PJ 計画", "risks.yaml": "課題・リスク管理表", "estimate.yaml": "見積もり", "functions.yaml": "機能一覧",
     "screens.yaml": "画面一覧", "batches.yaml": "バッチ一覧", "reports.yaml": "帳票一覧", "interfaces.yaml": "外部 IF 一覧",
     "crud.yaml": "CRUD マトリックス", "modules.yaml": "モジュール構成", "decisions.yaml": "決定の記録",
-    "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書",
+    "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書", "changes.yaml": "変更管理台帳",
 }
 render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書の中の名前に置き換える（人が読む面に YAML を出さない）
 # 項目名の日本語の見出し（無いものはキーのまま出す）
@@ -94,7 +94,7 @@ LABELS = {
     "target": "目標値", "measure": "測り方", "layer": "層", "choice": "選んだもの", "rejected": "捨てた案",
     "candidates": "候補", "question": "問い", "proposal": "推す案", "blocks": "止まるもの", "stage": "段",
     "due": "期限", "status": "状態", "answer": "回答", "reflected_to": "反映先", "term": "用語",
-    "needed_by": "回答の要る時期", "answer_by": "回答する側",
+    "needed_by": "回答の要る時期", "answer_by": "回答する側", "scope_change": "範囲か費用が変わる", "cr": "変更管理の番号", "case": "場合", "meeting": "会議体",
     "definition": "定義", "avoid": "避ける言い方", "customer_terms": "発注元の言い方", "maps_to": "対応するもの",
     "role": "役割", "inquiry": "問合せ", "decided_by": "決定", "decision": "決めたこと", "decided_on": "決めた日",
     "basis": "根拠", "affects": "影響する ID", "supersedes": "置き換えた決定", "owner": "担当", "response": "対応",
@@ -215,6 +215,20 @@ SCHEMA_LABELS = {
     "v": "V 字への組み込み", "vars": "変数", "version": "版", "versioning": "版の管理", "viewpoint": "観点", "viewpoints": "観点",
     "way": "保持方式", "when_over": "超過時の扱い", "within": "期限", "work_days": "作業日数の標準",
 }
+# 変更管理台帳の欄・レビューの指標の基準値・レビュー指摘の社内の記録（2026-12-24）
+SCHEMA_LABELS.update({
+    "raised_on": "起票日", "requested_by": "依頼元", "requirements": "要件", "baseline": "基準にした版",
+    "schedule_effect": "日程の影響の有無", "cost_effect": "費用の影響の有無", "cost_amount": "費用の額",
+    "approved_vendor_by": "受託側の承認者", "approved_vendor_on": "受託側の承認日",
+    "approved_client_by": "発注元の承認者", "approved_client_on": "発注元の承認日",
+    "contract": "契約の扱い", "contract_change": "契約の変更の要否", "contract_signed_on": "変更契約の締結日",
+    "fixed_version": "反映した版", "deciders": "判断者と会議体", "review_criteria": "レビューの指標の基準値",
+    "finding_density_max": "指摘の密度の上限", "review_density_min": "レビューの密度の下限",
+    "internal_ratio_min": "内部で取れた割合の下限", "cause_share_max": "同じ原因の割合の上限",
+    "cause_min_count": "原因の偏りを見る最少の件数", "answer_days": "回答の目安の日数",
+    "round": "回", "injected_phase": "作り込み工程", "caught_by": "仕組みで止められたか",
+    "prevention": "再発防止の行き先", "spread_done": "横展開の直しの済",
+})
 for _k, _v in SCHEMA_LABELS.items():
     LABELS.setdefault(_k, _v)
 # 画面の型と共通部品（ui-parts.yaml）と画面の詳細の項目（オーナー指摘 2026-12-24）
@@ -518,6 +532,9 @@ document.querySelectorAll('[data-pfilter]').forEach(function (bar) {
 
 
 # ---------------------------------------------------------------- 読み込み
+REVIEW_ANALYSIS = "docs/00-project/review-analysis.yaml"   # tools/review_metrics.py の ANALYSIS と同じ（tests で突き合わせる）
+
+
 def load(path: pathlib.Path):
     try:
         return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
@@ -532,7 +549,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
         if base.exists():
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
-                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリングは文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
+                if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, REVIEW_ANALYSIS, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリング・レビュー指摘の社内の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
                     out[rel] = REV.gate_words(load(p)) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出す
     return out
 
@@ -2830,6 +2847,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "changes":   # 変更管理台帳（tools/change_log.py）
+            import change_log
+            name = f"{stem}.xlsx"
+            cdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
+            w = change_log.build(cdata, d, out / name, today, ver, project.get("name", ""), root=root)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
         elif "xlsx" in fmts and not form and d.get("xlsx") == "test_viewpoints":   # 総合テストの観点表（tools/test_sheet.py）
             import test_sheet
             name = f"{stem}.xlsx"
@@ -2932,12 +2957,13 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     if x.is_dir() and x != out and not any(x.iterdir()):
                         x.rmdir()
         ppl = review_sheet.people_list(doc_of("stakeholders.yaml"), doc_of("/plan.yaml"))
-        allp = [p for d in tg for p in review_sheet.ensure(folder_of(d), [d], ppl, lists, today)[0]]
+        sides = review_sheet.people_sides(doc_of("stakeholders.yaml"), doc_of("/plan.yaml"))
+        allp = [p for d in tg for p in review_sheet.ensure(folder_of(d), [d], ppl, lists, today, sides)[0]]
         summary_dir = out / place(review_doc) / DP.SUMMARY
         if tg and not (summary_dir / "README.md").exists():
             summary_dir.mkdir(parents=True, exist_ok=True)
             (summary_dir / "README.md").write_text(review_sheet.README, encoding="utf-8")
-        review_summary.refresh(out, summary_dir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today)
+        review_summary.refresh(out, summary_dir / review_sheet.SUMMARY_FILE, review_sheet.targets(catalog), today, root=root)
         made[review_doc["id"]] = [x.relative_to(out).as_posix() for x in allp]
     dl_rows = []
     if builtin is not None:

@@ -45,6 +45,8 @@ REVIEW_TEMPLATE = "雛形"
 REVIEW_PREFIX = "DOC-P15_レビュー指摘表_"
 SUMMARY = "_集計"
 REVIEW_SUMMARY_DIR = f"{STAGES['P']}/DOC-P15_レビュー指摘表/{SUMMARY}"   # 全シート集計と README
+REVIEW_INNER_PREFIX = f"_{REVIEW_PREFIX}社内_"   # 社内（受託側の中）のレビューの台帳。客先に渡さない
+REVIEW_INNER_SUMMARY = "_DOC-P15_内部レビューの集計_社内.xlsx"   # 社内の集計
 
 # 人が置くものの受け口（名前が _ で始まるので、作り直し・--check・Pages の外）
 INCOMING = "_incoming"
@@ -55,7 +57,7 @@ STAGES_V1 = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-de
 OTHER_V1 = "90-other"
 REVIEW_V1 = f"{STAGES_V1['P']}/_review"
 REVIEW_LEDGERS_V1 = "取り込んだ台帳"
-SUMMARY_FILES_V1 = ("DOC-P15_レビュー指摘の集計.xlsx", "README.md")
+SUMMARY_FILES_V1 = ("DOC-P15_レビュー指摘の集計.xlsx", REVIEW_INNER_SUMMARY, "README.md")
 FORM_SUFFIX_V1 = re.compile(r"_(?:デジタル庁|IPA)様式(?=\.[A-Za-z]+$)")   # 0.7.3 まで、ファイル名に様式の名前があった
 LEGACY_NAMES = {"DOC-R00-DS": "要件定義書_デジタル庁様式", "DOC-P01-DS": "PJ計画書_デジタル庁様式", "DOC-P02-DS": "WBS_デジタル庁様式",
                 "DOC-P12-DS": "課題管理簿_デジタル庁様式", "DOC-P13-DS": "リスク管理簿_デジタル庁様式",
@@ -157,12 +159,18 @@ def review_template(d: dict) -> str:
     return join(review_dir(d), REVIEW_TEMPLATE, review_name(d))
 
 
-def review_ledgers(base: pathlib.Path) -> list[pathlib.Path]:
-    """base（deliverables/）の下の、取り込んだ台帳（各文書の REVIEW の直下。雛形と取り込みの受け口は含めない）。"""
+def review_inner_name(d: dict) -> str:
+    """_DOC-P15_レビュー指摘表_社内_{成果物 ID}_{成果物のファイル名}.xlsx。"""
+    return f"{REVIEW_INNER_PREFIX}{d['id']}_{file_part(d)}.xlsx"
+
+
+def review_ledgers(base: pathlib.Path, internal: bool = False) -> list[pathlib.Path]:
+    """base（deliverables/）の下の、取り込んだ台帳（各文書の REVIEW の直下。雛形と取り込みの受け口は含めない）。internal は社内のレビューの台帳。"""
     base = pathlib.Path(base)
     if not base.is_dir():
         return []
-    return sorted((p for p in base.rglob(f"{REVIEW_PREFIX}*.xlsx") if p.parent.name == REVIEW and not p.name.startswith("~$")
+    prefix = REVIEW_INNER_PREFIX if internal else REVIEW_PREFIX
+    return sorted((p for p in base.rglob(f"{prefix}*.xlsx") if p.parent.name == REVIEW and not p.name.startswith("~$")
                    and not any(x.startswith("_") for x in p.relative_to(base).parts[:-2])), key=lambda p: (p.name, p.as_posix()))
 
 
@@ -296,10 +304,11 @@ def plan_moves(out: pathlib.Path, catalog: dict) -> tuple[list[tuple[str, str]],
         folder = review / sub
         if not folder.is_dir():
             continue
-        for p in sorted(folder.glob(f"{REVIEW_PREFIX}*")):
+        for p in sorted([*folder.glob(f"{REVIEW_PREFIX}*"), *folder.glob(f"{REVIEW_INNER_PREFIX}*")]):
             if not p.is_file() or p.name.startswith("~$"):
                 continue
-            token = unicodedata.normalize("NFC", p.name)[len(REVIEW_PREFIX):].split("_", 1)[0]
+            name = unicodedata.normalize("NFC", p.name)
+            token = name.removeprefix(REVIEW_INNER_PREFIX).removeprefix(REVIEW_PREFIX).split("_", 1)[0]
             d = _lookup(docs, token)
             if d is None:
                 bad.append(f"目録に無い成果物の台帳: {p.relative_to(out).as_posix()}（{token}）")

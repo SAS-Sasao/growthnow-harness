@@ -1,5 +1,6 @@
 """現行の引き継ぎの原本の検査（tools/mig_check.py の MG1: トレーサビリティマトリックス）。"""
 import pathlib
+import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -131,9 +132,14 @@ def test_D05_の原本があれば_incompat_の_ID_を見る(tmp_path):
     assert [(x[0], x[1]) for x in got] == [("error", "MG1")] and "IC-002" in got[0][2]
 
 
+def tm_lists(root: pathlib.Path):
+    """配る既定の一覧の写しを置く。案件の docs/lists.yaml は同期しないので、前に作った案件には区分と移し方の語が無い。"""
+    (root / "docs").mkdir(exist_ok=True)
+    shutil.copy(ROOT / "tests/tools/fixtures/lists.yaml", root / "docs/lists.yaml")
+
+
 def test_区分と移し方の語は_L1_で見る(tmp_path):
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs/lists.yaml").write_text((ROOT / "docs/lists.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    tm_lists(tmp_path)
     body = "items:\n  - {id: TL-001, business: 受注登録, function: 金額の計算, class: 継続, req: [FN-001], how: 自動}\n" \
            "  - {id: TL-002, business: 受注登録, function: 受注の一覧, class: 踏襲, req: [FN-001], how: 流用}\n"
     check(tmp_path, {TM: body})
@@ -143,8 +149,7 @@ def test_区分と移し方の語は_L1_で見る(tmp_path):
 
 
 def test_移し方の語は業務の漢語(tmp_path):
-    (tmp_path / "docs").mkdir()
-    (tmp_path / "docs/lists.yaml").write_text((ROOT / "docs/lists.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    tm_lists(tmp_path)
     body = "items:\n" + "".join(f"  - {{id: TL-00{n}, business: 受注登録, function: f{n}, class: 踏襲, req: [FN-001], how: {h}}}\n"
                                 for n, h in enumerate(("流用", "自動変換", "手修正", "再作成"), 1))
     check(tmp_path, {TM: body})

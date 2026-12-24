@@ -276,7 +276,7 @@ def make(tmp: pathlib.Path, plan: dict) -> pathlib.Path:
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     cat = (ROOT / "docs/documents.yaml").read_text(encoding="utf-8").replace("formats: [html, pptx, xlsx]", "formats: [html, docx, xlsx]")
     (tmp / "docs/documents.yaml").write_text(cat, encoding="utf-8")
-    shutil.copy(ROOT / "docs/lists.yaml", tmp / "docs/lists.yaml")
+    shutil.copy(ROOT / "tests/tools/fixtures/lists.yaml", tmp / "docs/lists.yaml")   # 案件の一覧は読まない（同期しないので古いことがある）
     p = tmp / "docs/01-requirements/04-plan/plan.yaml"
     p.parent.mkdir(parents=True)
     p.write_text(yaml.safe_dump(plan, allow_unicode=True, sort_keys=False), encoding="utf-8")

@@ -2242,18 +2242,23 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <tbody>
 <tr>
 <td data-label="番号">289</td>
-<td data-label="確かめたこと"><div class="cw"><code class="nw">test_lead_brief.py</code> の要件の確かめは、案件の原本を数えていて、原本がそろった案件で落ちた</div></td>
-<td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。同梱の目録だけを置いた仮の根で数える</div></td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">test_lead_brief.py</code> の要件の確かめは、案件の原本を数えていて、原本がそろった案件で落ちた</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（未リリースの変更）。同梱の目録だけを置いた仮の根で数える</div></td>
 </tr>
 <tr>
 <td data-label="番号">290</td>
-<td data-label="確かめたこと"><div class="cw"><code class="nw">test_docstruct.py</code> の位置づけの図の 3 件は、案件のテーラリングを重ねた目録を見ていた（1 件は落ち、2 件は通るが箱の減った図を確かめていた）</div></td>
-<td data-label="未確認・案"><div class="cw">済み（未リリースの変更）。<code class="nw">_bundled_catalog</code> を使う</div></td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">test_docstruct.py</code> の位置づけの図の 3 件は、案件のテーラリングを重ねた目録を見ていた（1 件は落ち、2 件は通るが箱の減った図を確かめていた）</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（未リリースの変更）。<code class="nw">_bundled_catalog</code> を使う</div></td>
 </tr>
 <tr>
 <td data-label="番号">291</td>
-<td data-label="確かめたこと"><div class="cw">写しで回したのは 17 ファイルで、ほかの配るテストは回していない。<code class="nw">test_wbs_sync.py</code> は案件の根の目録を読むが、結果は変わらなかった</div></td>
-<td data-label="未確認・案"><div class="cw">全部のファイルを毎晩、写しで回す案（未実装）</div></td>
+<td data-label="確かめたこと"><div class="cw xl">写しで回したのは 17 ファイルで、ほかの配るテストは回していない。<code class="nw">test_wbs_sync.py</code> は案件の根の目録を読むが、結果は変わらなかった</div></td>
+<td data-label="未確認・案"><div class="cw xl">全部のファイルを毎晩、写しで回す案（未実装）</div></td>
+</tr>
+<tr>
+<td data-label="番号">292</td>
+<td data-label="確かめたこと"><div class="cw xl">配るテストが、同期しない案件のファイル（<code class="nw">docs/lists.yaml</code>・<code class="nw">project.yaml</code>・<code class="nw">lead/inbox.yaml</code>・<code class="nw">.gitignore</code>）の中身を確かめていて、前に作った案件や書き換えた案件で落ちた（最初の版の状態の写しで 10 件）</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.23）。案件の一覧に後から足した選択肢が届かないこと（<code class="nw">docs/**</code> は同期しない）は残っていて、そういう案件では表の区分と移し方の L1 が出ない</div></td>
 </tr>
 </tbody>
 </table>

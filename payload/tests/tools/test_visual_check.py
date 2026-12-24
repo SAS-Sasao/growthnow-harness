@@ -16,7 +16,7 @@ from openpyxl.styles import Alignment
 
 REPO = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = REPO / "docs/documents.yaml"
-LISTS = REPO / "docs/lists.yaml"
+LISTS = REPO / "tests/tools/fixtures/lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
 
 def codes(rep: V.Rep, level: str | None = None) -> set[str]:

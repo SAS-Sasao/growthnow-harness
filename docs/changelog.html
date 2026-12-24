@@ -188,6 +188,7 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-7-23-の詳細">0.7.23 の詳細</a></li>
 <li><a href="#s-0-7-22-の詳細">0.7.22 の詳細</a></li>
 <li><a href="#s-0-7-21-の詳細">0.7.21 の詳細</a></li>
 <li><a href="#s-0-7-20-の詳細">0.7.20 の詳細</a></li>
@@ -295,6 +296,12 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="版">0.7.23</td>
+<td data-label="日付">2026-12-24</td>
+<td data-label="PR">—</td>
+<td data-label="変更の概要"><div class="cw xl">前に作った案件や、原本と設定を書き換えた案件で、配るテストが落ちるのを直した。道具の出力は変えない（下の「0.7.23 の詳細」）</div></td>
+</tr>
 <tr>
 <td data-label="版">0.7.22</td>
 <td data-label="日付">2026-12-24</td>
@@ -604,6 +611,14 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 </tbody>
 </table>
 </div>
+<h2 id="s-0-7-23-の詳細">0.7.23 の詳細</h2>
+<p>配るテスト（<code class="nw">tests/tools</code>）が、同期しない案件のファイル（<code class="nw">docs/lists.yaml</code>・<code class="nw">project.yaml</code>・<code>docs/00-project/lead/inbox.yaml</code>・<code class="nw">.gitignore</code>）の中身を確かめていて、前に作った案件や書き換えた案件で落ちていた（backlog 292）。</p>
+<ul>
+<li>案件の一覧を読んでいたテストは、配る既定の一覧の写し <code>tests/tools/fixtures/lists.yaml</code> を使う</li>
+<li>ひな形の中身の確かめは、汎用版のリポジトリでだけ行う</li>
+<li>汎用版の根のテストが回す案件の写しに、前に作った案件の状態（最初の版の一覧・後から足した原本が無い）を足した。回すテストのファイルは 3 から 11 になり、時間は約 75 秒から約 2 分 15 秒になる</li>
+</ul>
+<p><strong>同期した案件への影響</strong>: 道具の出力は変わらない。テストのファイルと <code>tests/tools/fixtures/lists.yaml</code> が入る。</p>
 <h2 id="s-0-7-22-の詳細">0.7.22 の詳細</h2>
 <p>業務要件定義書の 3 章「業務要件と業務フロー」の最初の図に、<strong>業務全体図</strong>を足した版である（オーナー指示 2026-12-24）。業務の順に並べる図（業務の全体の流れ）はそのまま残し、その前に置く。1 章には図を置かない（2026-12-19 の決定のまま）。</p>
 <div class="tbl stack">

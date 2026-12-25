@@ -203,8 +203,9 @@ def test_内部の問合せの番号を隠す処理は_人の物を書き換え�
 def test_置き場所を移したら_作った物の記録も移り_戻せば戻る(tmp_path):
     root = make(tmp_path, FILES)
     out = root / "deliverables"
-    moves = {"10-pm/DOC-P11_問合せ一覧.xlsx": "10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.xlsx",
-             "20-requirements/DOC-R02_システム要件定義書.html": f"{DOC}/DOC-R02_システム要件定義書.html"}
+    pm, req = DP.STAGES_V1["P"], DP.STAGES_V1["R"]
+    moves = {f"{pm}/DOC-P11_問合せ一覧.xlsx": "10-PJ管理/DOC-P11_問合せ一覧/DOC-P11_問合せ一覧.xlsx",
+             f"{req}/DOC-R02_システム要件定義書.html": f"{DOC}/DOC-R02_システム要件定義書.html"}
     for x in moves:
         (out / x).parent.mkdir(parents=True, exist_ok=True)
         (out / x).write_text(x, encoding="utf-8")

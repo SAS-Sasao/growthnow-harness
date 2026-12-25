@@ -3951,7 +3951,7 @@ def front_pages(deck, root, cat, doc_id, revs):
         me = p["m"]["box_of"].get(doc_id, doc_id)
         area = p["m"]["docs"][me]["area"] if me in p["m"]["docs"] else None
         part = p["details"].get(area)
-        if part and me in part["m"]["order"]:
+        if part and DMG.box_of(part["m"], me) in part["m"]["order"]:
             with with_lead(deck, f"「{area}」の分野の文書と、線でつながるほかの分野の文書（灰色の字）の引き継ぎを示す。", wide=True):
                 s = deck.add("図・表", "この文書の位置づけ（分野の図）")
                 doc_map_key(s, part, doc_id, DMG.legend(part["lay"], where))

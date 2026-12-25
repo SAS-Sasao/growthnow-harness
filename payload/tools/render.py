@@ -1668,7 +1668,8 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
     if parts:
         out += "" if focus else "<h3>分野ごとの図</h3>"
         for k, (a, d) in enumerate(parts):
-            out += figure(d["m"], d["lay"], k, f"この図で分かること: 「{a}」の分野の文書と、線でつながるほかの分野の文書（灰色の字）の引き継ぎ。", f"成果物の関連の図（{a}）")
+            out += figure(d["m"], d["lay"], k, f"この図で分かること: 「{a}」の分野の文書と、線でつながるほかの分野の文書（灰色の字）の引き継ぎ。"
+                          + DMG.legend(d["lay"], "触れると名前が出る"), f"成果物の関連の図（{a}）")
     return out
 
 

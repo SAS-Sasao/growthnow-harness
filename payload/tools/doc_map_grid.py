@@ -1102,6 +1102,9 @@ def _plan(m: dict, W: float, H: float | tuple, floor: float, most: float, part_h
                 details[a] = max(details.get(a, one), one, key=lambda d: d["lay"]["scale"])
                 if one["lay"]["scale"] * FONT >= floor:
                     break
+            else:   # 1 つの分野でも多すぎるときは、近い箱をまとめる
+                only = dict(sub, docs={i: m["docs"][i] for i in sub["order"]}, members={i: m["members"][i] for i in sub["order"]})
+                details[a] = _compact(only, W, part_h or H, floor, most) or details[a]
     small, folds = m, []   # 全体図も下限を割るときは、行を詰め、まとまりを 1 つの箱に含める（名前は分野ごとの図に出る）
     for g in groups(m):
         small, folds = D.fold(small, {i: g[0] for i in g[1:]}), [*folds, *g[1:]]

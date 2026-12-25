@@ -307,7 +307,7 @@ def _names(ids: list[str], name_of, key: str = "") -> str:
     """人の並びを名前に。承認者だけは、ID でない文字（前からの記録の役割の名前）を書いたまま出す。
     改版者とレビュー者の ID でない文字は出さない（道具や AI の名前が客先の文書に出るため。検査 E4 が止める）。"""
     keep = lambda x: not name_of or (key == "approver" and not IS_PERSON.fullmatch(x))   # noqa: E731
-    return "・".join(dict.fromkeys(x if keep(x) else name_of(x) for x in ids)) or UNSET
+    return "、".join(dict.fromkeys(x if keep(x) else name_of(x) for x in ids)) or UNSET
 
 
 def _joined(entries: list[dict], key: str) -> str:
@@ -316,9 +316,13 @@ def _joined(entries: list[dict], key: str) -> str:
 
 def _changes(entries: list[dict]) -> list[dict]:
     """版の記録から、直した件（改版者と改版した所の組）を書いた順に並べる。changes の無い前からの記録は、合わせて 1 件にする。"""
-    old = [r for r in entries if not r.get("changes")]
-    out = [{"summary": _joined(old, "summary")}] if old or not entries else []
-    return out + [c for r in entries for c in r.get("changes") or []]
+    made = [c for r in entries for c in r.get("changes") or []]
+    text = _joined(entries, "summary")
+    if not made:
+        return [{"summary": text}]
+    if text:   # 版の概要と両方あれば、最初の行の頭に出す
+        made[0] = {**made[0], "summary": "。".join(x for x in (text, str(made[0].get("summary") or "").strip()) if x)}
+    return made
 
 
 def _version_rows(version: str, date: str, approved: bool, entries: list[dict], name_of, git_note: str = "") -> list[dict]:

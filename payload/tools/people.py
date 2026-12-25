@@ -101,8 +101,11 @@ class People:
         r = self.by_id.get(key)
         if not r:
             return NO_NAME
-        name = str(r.get("name") or "").strip()
-        return self.name(key) + f"（{NO_NAME}）" if NOT_A_NAME.fullmatch(name) else name
+        name, role = str(r.get("name") or "").strip(), str(r.get("role") or r.get("label") or "").strip()
+        if NOT_A_NAME.fullmatch(name):
+            return f"{role}（{NO_NAME}）" if role else NO_NAME
+        same = sum(str(x.get("name") or "").strip() == name for x in self.by_id.values()) > 1
+        return f"{name}（{role}）" if same and role else name   # 名前がまったく同じ人は役割で見分ける
 
     def with_org(self, pid) -> str:
         """表紙に出す名前。所属（側と部署）を（ ）で添える。改版履歴の行は byname だけでよい。"""

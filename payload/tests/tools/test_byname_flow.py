@@ -310,3 +310,46 @@ def _stopped(case):
 def _errors(case):
     errs = [m for l, m in case["work"] if l == "error"]
     assert any("Claude" in m for m in errs) and any("SH-98" in m and "行を消さず" in m and "period" in m for m in errs), case["work"]
+
+
+# ---------------------------------------------------------------- Excel の人の行・20 行
+@then(parsers.re(r"PJ 計画書の Excel の「改版履歴」の 2 行目に、3 人の名前と所属が出る"))
+def _sheet_people(case):
+    from openpyxl import load_workbook
+    assert not case["res"]["errors"], case["res"]["errors"]
+    book = load_workbook(file_of(case, "DOC-P01", "xlsx"))
+    assert "表紙" not in book.sheetnames
+    case["sheet"] = book["改版履歴"]
+    assert case["sheet"]["A2"].value == ("作成者: 佐藤 一郎（開発側 開発 1 部）　レビュー者: 高橋 三郎（開発側 PM 部）　"
+                                         "承認者: 山田 花子（発注元 情報システム部）")
+
+
+@then("見出しは 3 行目のままで、印刷でも各頁に見出しが繰り返る")
+def _sheet_head(case):
+    ws = case["sheet"]
+    assert [c.value for c in ws[3]] == REV.HEAD and ws.print_title_rows.replace("$", "") == "3:3"
+
+
+@given("req/v1 の記録に、20 件の直しがある")
+def _twenty(case):
+    save_revisions(case, {"version": "req/v1", "approved_by": "SH-01", "changes": [
+        {"by": f"SH-1{1 + k % 2}", "place": f"{k + 1} 章・FR-{k + 1:03}", "reviewed_by": "SH-13",
+         "summary": f"{k + 1} 件目の直し。受注の取り消しの締め時刻と、取り消した後の在庫の戻し方を、業務の流れに合わせて書き直した"} for k in range(20)]})
+
+
+@then("PJ 計画書の PowerPoint の改版履歴は 2 枚以上で、どの枚にも見出しがあり、20 行が全部出る")
+def _pages(case):
+    from pptx import Presentation
+    assert not case["res"]["errors"], case["res"]["errors"]
+    case["tables"] = [sh.table for s in Presentation(str(file_of(case, "DOC-P01", "pptx"))).slides
+                      if s.shapes.title is not None and s.shapes.title.text.startswith("改版履歴") for sh in s.shapes if sh.has_table]
+    text = [[re.sub(r"\s", "", c.text) for c in r.cells] for t in case["tables"] for r in t.rows]
+    assert len(case["tables"]) >= 2 and text.count(REV.HEAD) == len(case["tables"])
+    assert [r[2] for r in text if r != REV.HEAD] == [f"{k + 1}章・FR-{k + 1:03}" for k in range(20)]
+
+
+@then("改版履歴の表の字は、決めた下限より小さくない")
+def _type_size(case):
+    import render_slides
+    sizes = {r.font.size.pt for t in case["tables"] for row in t.rows for c in row.cells for p in c.text_frame.paragraphs for r in p.runs if r.font.size}
+    assert sizes and min(sizes) >= render_slides.MIN_PT, sizes

@@ -378,6 +378,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                 # 日付が無いときだけ、中の行とゲートから決める
                 row = dict(up.row)
                 kids = up.kids + v["kids"]
+                _inherit(row, t, bundle_rows, notes, up=True)
                 if t in span and not (_date(row.get("start")) and _date(row.get("end"))):
                     row["start"], row["end"] = _iso(span[t][0], row.get("start")), _iso(span[t][1], row.get("end"))
             else:
@@ -598,28 +599,50 @@ REFS = [
 NUM_TOKEN = re.compile(r"(?<![\d.])\d+(?:\.\d+)*(?![\d.])")
 
 
-CARRY = ("by", "note")                                                  # 束ねた行から分けた行の全部へ写す（人の書いた担当と注記）
-KEEP_OUT = ("status", "actual_start", "actual_end", "progress", "done")   # 写さない（まだ始まっていないフェーズが実施中になる）
+KEEP_OUT = ("status", "actual_start", "actual_end", "progress", "done")   # 写さない（まだ始まっていないフェーズが実施中になる）。知らせる
+STRUCT = ("wbs", "task", "start", "end", "after", "depends_on", "not_after", "gate")   # 分けると決め直す項目（番号・名前・日付・先行・ゲート）
 
 
-def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str]) -> None:
-    """新しく作った第 1 階層の行（t）に、それを含む束ねの行の担当と注記を写す。状態と実績は写さずに知らせる（rev104 2 回目 K5）。"""
+def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = False) -> None:
+    """第 1 階層の行（t）に、それを含む束ねの行に人が書いた値を移す（rev104 2 回目 K5。統括の決め 2026-12-25）。黙って消さない。
+    - 行き先が 1 つに決まる（束ねの行の分けた先が t だけ）: 担当も注記もほかの項目も t の行へ移す（t の行に同じ項目があれば、その行の値を残して知らせる）
+    - 決まらない: 注記は分けた行の全部に写す。担当とほかの項目は写さず、新しく作った行の注記に「前の束ねた行の担当: ○○」と残して知らせる
+    - 状態と実績は写さず、知らせる。上げた行（人の行）は、行き先が 1 つのときのほかは変えない"""
     for src, ts in bundle_rows:
         if t not in ts:
             continue
-        for k in CARRY:
-            v = src.get(k)
-            if v in (None, "", []):
+        one, first, name = len(ts) == 1, t == ts[0], s(src.get("task"))
+        for k, v in src.items():
+            if k in STRUCT or k in KEEP_OUT or v in (None, "", []):
                 continue
-            if k == "by":
-                row["by"] = list(dict.fromkeys(as_list(row.get("by")) + as_list(v)))
+            if one:
+                if k == "note" and s(row.get("note")) and s(v) not in s(row.get("note")):
+                    row["note"] = f"{s(row['note'])}・{s(v)}"
+                elif k not in row or row.get(k) in (None, "", []):
+                    row[k] = v
+                elif row.get(k) != v:
+                    notes.append(f"束ねた行「{name}」の {k}「{_say(v)}」は、行き先の「{t}」に別の値があるので移さない。人が決める")
+                continue
+            if up:
+                continue
+            if k == "note":
+                add = s(v)
             else:
-                row["note"] = "・".join(x for x in dict.fromkeys([s(row.get("note")), s(v)]) if x)
-        if t == ts[0]:
+                add = f"前の束ねた行の{'担当' if k == 'by' else k}: {_say(v)}"
+            if add not in s(row.get("note")):
+                row["note"] = "・".join(x for x in (s(row.get("note")), add) if x)
+            if first and k != "note":
+                notes.append(f"束ねた行「{name}」の{'担当' if k == 'by' else ' ' + k + ' '}「{_say(v)}」は、分けた先（{'・'.join(ts)}）のどれか"
+                             f"決まらないので写さず、分けた行の注記に残した。人が決める")
+        if first:
             kept = [f"{k} {s(src[k])}" for k in KEEP_OUT if s(src.get(k))]
             if kept:
-                notes.append(f"束ねた行「{s(src.get('task'))}」の {'・'.join(kept)} は、分けた行（{'・'.join(ts)}）に写さない。"
+                notes.append(f"束ねた行「{name}」の {'・'.join(kept)} は、分けた行（{'・'.join(ts)}）に写さない。"
                              f"どのフェーズが始まっているかを人が決め直す")
+
+
+def _say(v) -> str:
+    return "・".join(s(x) for x in v) if isinstance(v, list) else s(v)
 
 
 def _new_of(old: str, expand: dict, renumber: dict) -> list[str]:

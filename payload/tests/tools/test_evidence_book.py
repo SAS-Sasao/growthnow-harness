@@ -1068,6 +1068,11 @@ def test_記録の行の知らないキーは注意に出す(tmp_path):
 
 
 # ---------------------------------------------------------------- 原本を読む入口を 1 か所にし、知らないキーは全部止める（最後の確かめ G1・G2）
+# 証跡の判定に使う欄（統括の決め J2）。ここの書き間違いは誤り、ほかの欄は注意
+JUDGE_KEYS = {"item": {"id", "patterns", "pending"}, "pattern": {"id", "steps", "expected", "pending", "evidence"},
+              "evidence": {"step", "db", "log", "screen"}, "db": {"table", "where"}}
+
+
 def _variants(key: str) -> list[str]:
     """キーの書き間違いの形: 1 字抜き・頭を大文字・余分な字。"""
     mid = len(key) // 2
@@ -1112,10 +1117,16 @@ def test_原本の知らないキーは段を問わず全部止め_成績書も�
     target = {"item": it, "pattern": p, "evidence": p["evidence"][0], "db": p["evidence"][0]["db"][0]}[stage]
     target[bad] = copy.deepcopy(target.get(key, True))
     (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    msgs = [m for lv, _, m in EB.check(root) if lv == "error" and bad in m]
-    assert msgs and any(f"{key} の書き間違いか" in m for m in msgs), (bad, msgs)
     r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
-    assert r["verdict"] == "未実施" and bad in r["note"], r   # check を回さずに成績書を作っても OK にしない
+    if key in JUDGE_KEYS[stage]:   # 証跡の判定に使う欄の書き間違いは誤り。check を回さずに成績書を作っても OK にしない
+        msgs = [m for lv, _, m in EB.check(root) if lv == "error" and bad in m]
+        assert msgs and any(f"{key} の書き間違いか" in m for m in msgs), (bad, msgs)
+        assert r["verdict"] == "未実施" and bad in r["note"], r
+    else:   # 判定に使わない欄は注意にとどめ、判定は変えない（J2 の決め。知らない欄で正しい原本を未実施にしない）
+        msgs = [m for lv, _, m in EB.check(root) if lv == "warn" and bad in m]
+        assert msgs and any(f"{key} の書き間違いか" in m for m in msgs), (bad, msgs)
+        assert not [m for lv, _, m in EB.check(root) if lv == "error" and bad in m]
+        assert r["verdict"] == "OK", r
 
 
 @pytest.mark.parametrize("step", ["2", True, 4, 0])
@@ -1259,3 +1270,136 @@ def test_手引きの結合テストの例に出るキーは全部キーの一�
 def test_雛形の結合テストの原本は_エンティティと合わせても入口の誤りが_0_件():
     root = ROOT / "templates/blank/原本"
     assert EB.load_spec(root) and EB.spec_problems(EB.load_spec(root), EC.entities(root)) == {}
+
+
+
+# ---------------------------------------------------------------- J1 id の重なり・J2 知らない欄は注意（判定に使う欄の書き間違いだけ誤り）
+def _raw_count(spec: dict) -> int:
+    """原本のパターンの数。パターンの list が無い・空・形の崩れたシナリオは 1 行（判定の行に「—」で出す）と数える。"""
+    n = 0
+    for it in spec["items"]:
+        pats = it.get("patterns") if isinstance(it, dict) else None
+        n += len(pats) if isinstance(pats, list) and pats else 1
+    return n
+
+
+def _mixed_spec(seed: int) -> dict:
+    """番号の無い・重なる・形の崩れたシナリオとパターンを混ぜた原本（種は固定）。"""
+    import random
+    rnd = random.Random(seed)
+    good = lambda pid: {"id": pid, "name": "通る", "steps": ["登録する"], "expected": ["確定になる"]}
+    kinds = ["good", "no_id", "dup_it", "dup_p", "str_it", "dict_pats", "str_p", "no_id_p", "empty_pats"]
+    items = []
+    for i in range(12):
+        k = rnd.choice(kinds)
+        it = {"id": f"IT-{i + 1:02d}", "name": f"流れ {i}", "patterns": [good("P1"), good("P2")]}
+        if k == "no_id":
+            it.pop("id")
+        elif k == "dup_it":
+            it["id"] = "IT-01"
+        elif k == "dup_p":
+            it["patterns"].append(good("P1"))
+        elif k == "str_it":
+            it = f"IT-{i + 1:02d} 文字だけのシナリオ"
+        elif k == "dict_pats":
+            it["patterns"] = {"P1": good("P1")}
+        elif k == "str_p":
+            it["patterns"].append("文字だけのパターン")
+        elif k == "no_id_p":
+            it["patterns"].append({"name": "番号なし", "steps": ["登録する"], "expected": ["確定"]})
+        elif k == "empty_pats":
+            it["patterns"] = []
+        items.append(it)
+    return {"meta": {"title": "結合テスト"}, "items": items}
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+def test_判定の行の数は_番号の無い_重なる_形の崩れた物を混ぜても原本のパターンの数と同じ(tmp_path, seed):
+    root = project(tmp_path)
+    spec = _mixed_spec(seed)
+    _put_spec(root, spec)
+    res = EB.results(root, EB.load_spec(root), [])
+    assert len(res) == _raw_count(spec), (len(res), _raw_count(spec), sorted(res))
+
+
+@pytest.mark.parametrize("where", ["scenario", "pattern"])
+def test_シナリオの_id_とパターンの_id_の重なりは誤りにし_両方を未実施で出す(tmp_path, where):
+    root = data_project(tmp_path)
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    if where == "scenario":
+        spec["items"][1]["id"] = "IT-01"
+        spec["items"][1]["patterns"][0]["id"] = "P1"
+    else:
+        spec["items"][0]["patterns"].append(copy.deepcopy(spec["items"][0]["patterns"][0]))
+    _put_spec(root, spec)
+    run_dir(root, "order", _p1_only(good_records()))
+    assert any(lv == "error" and "重なる" in m for lv, _, m in EB.check(root))
+    res = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))
+    assert len(res) == _raw_count(spec)
+    both = [r for k, r in res.items() if k[0].startswith("IT-01") and k[1].startswith("P1")]
+    assert len(both) == 2 and all(r["verdict"] == "未実施" and "重なる" in r["note"] for r in both), both
+
+
+def test_ほかの道具が読むパターンの欄と知らない欄は_判定を変えず_知らない欄は注意にとどめる(tmp_path):
+    root = data_project(tmp_path)
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    p = spec["items"][0]["patterns"][0]
+    p.update({"fn": ["FN-001"], "screens": ["SC-01"], "apis": ["API-01"], "batches": ["BT-01"], "interfaces": ["IF-01"], "memo": "見直す"})
+    _put_spec(root, spec)
+    run_dir(root, "order", _p1_only(good_records()))
+    out = EB.check(root)
+    assert not [m for lv, _, m in out if lv == "error" and ("memo" in m or "batches" in m)], out
+    assert any(lv == "warn" and "memo" in m for lv, _, m in out), out
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "OK", r
+
+
+def test_YAML_で真偽になったキーは_on_か_yes_の書き方を案内する(tmp_path):
+    root = data_project(tmp_path)
+    (root / EB.SPEC).write_text((root / EB.SPEC).read_text(encoding="utf-8").replace("  - id: P1\n", "  - id: P1\n    on: 画面\n", 1),
+                                encoding="utf-8")
+    msgs = [m for _, _, m in EB.check(root) if "True" in m or "on か yes" in m]
+    assert msgs and all("on か yes" in m for m in msgs), msgs
+
+
+def _tool_read_keys(path: pathlib.Path) -> dict[str, set[str]]:
+    """道具の関数のうち、結合テストの原本（integration-tests）を読むものが、シナリオとパターンで .get するキー。"""
+    import ast
+    src = path.read_text(encoding="utf-8")
+    out: dict[str, set[str]] = {"item": set(), "pattern": set()}
+    for fn in [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)]:
+        seg = lambda n: ast.get_source_segment(src, n) or ""
+        sources = {t.id for n in ast.walk(fn) if isinstance(n, ast.Assign) and "integration-tests" in seg(n.value)
+                   for t in n.targets if isinstance(t, ast.Name)}
+        scen: set[str] = set()
+        pat: set[str] = set()
+        consts: dict[str, set[str]] = {}
+        loops = [n for n in ast.walk(fn) if isinstance(n, (ast.For, ast.comprehension)) and isinstance(n.target, ast.Name)]
+        for _ in range(3):
+            for n in loops:
+                it, names, s = n.iter, {x.id for x in ast.walk(n.iter) if isinstance(x, ast.Name)}, seg(n.iter)
+                if isinstance(it, (ast.Tuple, ast.List)) and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in it.elts):
+                    consts[n.target.id] = {e.value for e in it.elts}
+                elif '"patterns"' in s and names & scen:
+                    pat.add(n.target.id)
+                elif "integration-tests" in s or names & sources:
+                    scen.add(n.target.id)
+        for n in ast.walk(fn):
+            if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and isinstance(n.func.value, ast.Name) and n.args:
+                kind = "item" if n.func.value.id in scen else "pattern" if n.func.value.id in pat else None
+                a = n.args[0]
+                if kind and isinstance(a, ast.Constant) and isinstance(a.value, str):
+                    out[kind].add(a.value)
+                elif kind and isinstance(a, ast.Name) and a.id in consts:
+                    out[kind] |= consts[a.id]
+    return out
+
+
+@pytest.mark.parametrize("tool", ["test_trace.py", "spec_check.py", "level_cover.py"])
+def test_原本を読むほかの道具がシナリオとパターンで読む欄は全部キーの一覧にある(tool):
+    path = ROOT / "tools" / tool
+    if not path.exists():
+        pytest.skip(f"{tool} はこの版に無い")
+    got = _tool_read_keys(path)
+    lack = {k: sorted(v - set(EB.ITEM_KEYS if k == "item" else EB.PATTERN_KEYS)) for k, v in got.items()}
+    assert not any(lack.values()), f"{tool} が読むのに evidence_book のキーの一覧に無い欄: {lack}"

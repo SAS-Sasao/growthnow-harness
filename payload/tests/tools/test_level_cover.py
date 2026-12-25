@@ -627,28 +627,28 @@ def _ran(xts, rec):
 
 
 def test_D1_済みに数えるのは日付と合格のある本物の記録だけ_不合格と記録の不足を別に出す(tmp_path, capsys):
-    # 日付のキーは on（外部結合の模擬の作業で schemas.md に先に決めた ran: [{with, on, result}] の形に合わせる）
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "on": "2027-09-10", "result": "不合格"})})
+    # 日付のキーは date（on は YAML 1.1 で真偽値の True に読まれるので使わない）
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "2027-09-10", "result": "不合格"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 0 本・不合格 9 本・記録の不足 0 本" in capsys.readouterr().out
     root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 0 本・不合格 0 本・記録の不足 9 本" in capsys.readouterr().out
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "on": "2027-09-10", "result": "合格"})})
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "2027-09-10", "result": "合格"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 0 本・不合格 0 本・記録の不足 0 本" in capsys.readouterr().out
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "模擬", "on": "2027-09-10", "result": "合格"})})
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "模擬", "date": "2027-09-10", "result": "合格"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 9 本" in capsys.readouterr().out                      # 模擬は済みに数えない
 
 
 def test_D1_回した記録の知らないキーと値は誤り(tmp_path):
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本番", "date": "2027-09-10", "result": "OK"})})
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本番", "on": "2027-09-10", "result": "OK"})})
     errs = [m for l, m in lv(root, "LV2", "error")]
     assert sum("ran" in m and "with" in m and "本番" in m for m in errs) == 9
     assert sum("ran" in m and "result" in m and "OK" in m for m in errs) == 9
-    assert sum("ran" in m and "知らないキー" in m and "date" in m for m in errs) == 9
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "on": "9 月 10 日", "result": "合格"})})
+    assert sum("ran" in m and "知らないキー" in m and "on" in m for m in errs) == 9
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "9 月 10 日", "result": "合格"})})
     assert sum("日付" in m and "9 月 10 日" in m for l, m in lv(root, "LV2", "error")) == 9
 
 
@@ -674,3 +674,30 @@ def test_E1_内部結合の数と表は_links_の申告であって手順との�
     from test_level_books import model
     _, _, note = DB.view_rows(model(), "it_links")
     assert "申告" in note and "手順との照合はしていない" in note
+
+
+def _hand_ran(tmp_path, ran_text: str) -> pathlib.Path:
+    """外部結合の原本を、人が手で書いた形の文字の YAML で置く（safe_dump を通さない。キーに引用符が付かず、日付は date 型で読まれる）。"""
+    xts = copy.deepcopy(XTS)
+    for x in xts["items"]:
+        for pat in x["patterns"]:
+            pat["ran"] = "RAN_HERE"
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts})
+    f = root / D / "06-tests/external-tests.yaml"
+    text = f.read_text(encoding="utf-8")
+    assert "ran: RAN_HERE" in text
+    f.write_text(text.replace("ran: RAN_HERE", f"ran: {ran_text}"), encoding="utf-8")
+    return root
+
+
+def test_D1_手で書いた原本の回した記録を読む_日付は_date_型でも済みに数える(tmp_path, capsys):
+    root = _hand_ran(tmp_path, "[{with: 本物, date: 2027-09-10, result: 合格, by: SH-12}]")
+    LC.main(["--root", str(root), "--counts"])
+    assert "外部結合 未実施 0 本・不合格 0 本・記録の不足 0 本" in capsys.readouterr().out
+    assert [m for l, m in lv(root, "LV2", "error") if "ran" in m] == []
+
+
+def test_D1_手で書いた原本の_on_は真偽値に化けると言って止める(tmp_path):
+    root = _hand_ran(tmp_path, "[{with: 本物, on: 2027-09-10, result: 合格}]")
+    errs = [m for l, m in lv(root, "LV2", "error") if "ran" in m]
+    assert len(errs) == 9 and all("真偽値" in m and "date" in m for m in errs)

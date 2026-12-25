@@ -45,6 +45,7 @@ COLUMNS = [("version", "版", 7), ("date", "日付", 12), ("place", "改版し�
            ("author", "改版者", 18), ("reviewer", "レビュー者", 18), ("approver", "承認者", 18)]   # 幅は Excel の列の字数
 HEAD = [c[1] for c in COLUMNS]
 UNSET = "未記入"
+NO_REVIEW = "—"   # 誤字・体裁だけの版のレビュー者（再びのレビューを求めない決まり。書き忘れの UNSET と見分ける）
 WHOLE = "全体"   # 初版の改版した所（書かなければ、文書の全体を作った行として出す）
 KIND_CONTENT, KIND_TYPO = "内容", "誤字・体裁"
 KINDS = {KIND_CONTENT: "内容の改訂", KIND_TYPO: "誤字・体裁の直し"}
@@ -88,6 +89,12 @@ def problems(root: pathlib.Path) -> list[str]:
             out.append(f"{i} 行目の version「{r['version']}」が小数の版（req/v2 の形にする。誤字・体裁だけの直しは kind: {KIND_TYPO}）")
         elif r.get("kind") and str(r["kind"]) not in KINDS:
             out.append(f"{i} 行目の kind「{r['kind']}」は {KIND_CONTENT} か {KIND_TYPO} にする")
+        elif "changes" in r:
+            c = r["changes"]
+            if not isinstance(c, list) or not c or not all(isinstance(x, dict) for x in c):
+                out.append(f"{i} 行目の changes が「- {{by: …, place: …, summary: …, reviewed_by: …}}」の並びになっていない")
+            elif any("approved_by" in x for x in c):
+                out.append(f"{i} 行目の changes の中に approved_by がある（承認は版に 1 つ。version と同じ段に書く）")
     return out
 
 
@@ -253,6 +260,36 @@ def kind_problems(root: pathlib.Path, recs: list[dict], prefix: str, n: int, doc
     return list(dict.fromkeys(out))
 
 
+PERSON_KEYS = [("by", "改版者"), ("place", "改版した所"), ("reviewed_by", "レビュー者")]
+WRONG = "誤り"   # いつもエラー
+
+
+def people_problems(root: pathlib.Path, recs: list[dict], people: dict | None, release: str | None = None,
+                    gate_name: str | None = None) -> list[tuple[str, str]]:
+    """改版の記録の人の欠けと誤りを (出し方, 文) で返す。出し方は WRONG（いつもエラー）か E4（作業中は警告・承認の直前はエラー）。
+    2 版目からは、改版者・改版した所・レビュー者の抜けと、同じ文書に付く記録の間の承認者の食い違いを言う（誤字・体裁だけの版は
+    レビュー者を求めない）。people: 人の ID → 行。空なら、参画者の表に有るかは見ない。"""
+    vers = {(str(r["version"]).split("/")[0], _ver(r["version"])) for r in recs}
+    out = []
+    for prefix, n in sorted((p, n) for p, n in vers if p in SOURCE_DIRS and n and (not release or p == release)):
+        name, ents = f"{prefix}/v{n}", _entries(recs, prefix, n, None)
+        changes = [(r, c) for r in ents for c in r.get("changes") or [{}]]
+        lack = [(k, w) for k, w in PERSON_KEYS if any(not c.get(k) for r, c in changes
+                                                 if not (k == "reviewed_by" and str(r.get("kind")) == KIND_TYPO))]
+        if lack and n > 1:
+            out.append(("E4", f"{name} の改版の記録に、{'・'.join(w for _, w in lack)}の無い行がある。"
+                              f"changes の {'・'.join(k for k, _ in lack)} に書く（書くまで改版履歴に「{UNSET}」と出る）"))
+        for x in dict.fromkeys(y for _, c in changes for y in _ids(c.get("by")) + _ids(c.get("reviewed_by")) if not IS_PERSON.fullmatch(y)):
+            out.append((WRONG, f"{name} の改版者かレビュー者「{x}」が参画者の ID（SH-…）でない。受け持つ人の ID を書く。道具の名前は書かない"))
+        used = [x for r, c in changes for x in _ids(c.get("by")) + _ids(c.get("reviewed_by")) + _who(r)]
+        for x in dict.fromkeys(y for y in used if people and IS_PERSON.fullmatch(y) and y not in people):
+            out.append((WRONG, f"{name} の {x} が参画者の表に無い。PJ を抜けた人も行を消さず、参加する期間（period の to）を終わらせる"))
+        docs = [(set(_ids(r.get("docs"))), set(_who(r))) for r in ents if _who(r)]
+        if any(a != b and (not d or not e or d & e) for i, (d, a) in enumerate(docs) for e, b in docs[i + 1:]):
+            out.append(("E4", f"{name} の承認者（approved_by）が、同じ文書に付く記録の間で違う。承認は版に 1 つにする"))
+    return out
+
+
 def _tag(root: pathlib.Path, name: str) -> str:
     """タグがあれば name、無ければ空。"""
     return name if _git(root, "rev-parse", "-q", "--verify", f"refs/tags/{name}") else ""
@@ -316,10 +353,11 @@ def _joined(entries: list[dict], key: str) -> str:
 
 def _changes(entries: list[dict]) -> list[dict]:
     """版の記録から、直した件（改版者と改版した所の組）を書いた順に並べる。changes の無い前からの記録は、合わせて 1 件にする。"""
-    made = [c for r in entries for c in r.get("changes") or []]
+    typo = bool(entries) and all(str(r.get("kind")) == KIND_TYPO for r in entries)
+    made = [{**c, "typo": str(r.get("kind")) == KIND_TYPO} for r in entries for c in r.get("changes") or []]
     text = _joined(entries, "summary")
     if not made:
-        return [{"summary": text}]
+        return [{"summary": text, "typo": typo}]
     if text:   # 版の概要と両方あれば、最初の行の頭に出す
         made[0] = {**made[0], "summary": "。".join(x for x in (text, str(made[0].get("summary") or "").strip()) if x)}
     return made
@@ -341,6 +379,8 @@ def _version_rows(version: str, date: str, approved: bool, entries: list[dict], 
                     "summary": head + (str(c.get("summary") or "").strip().rstrip("。") or UNSET) + tail,
                     "ids": {"author": _ids(c.get("by")), "reviewer": _ids(c.get("reviewed_by")), "approver": approvers}})
         out[-1].update({k: _names(v, name_of, k) for k, v in out[-1]["ids"].items()})
+        if c.get("typo") and not c.get("reviewed_by"):
+            out[-1]["reviewer"] = NO_REVIEW
     return out
 
 
@@ -352,9 +392,12 @@ def byline(revs: list[dict], pp) -> list[tuple[str, str]]:
     作成者は初版の改版者、レビュー者と承認者はいまの版の行の人。pp: people.People。版の行が無ければ空。"""
     if not revs:
         return []
-    of = {"author": revs[0]["version"]}   # ほかは最後の版
-    return [(head, _names([x for r in revs if r["version"] == of.get(k, revs[-1]["version"]) for x in r["ids"][k]], pp.with_org, k))
-            for k, head in BYLINE]
+    out = []
+    for k, head in BYLINE:
+        made = [r for r in revs if r["version"] == revs[0 if k == "author" else -1]["version"]]
+        ids = [x for r in made for x in r["ids"][k]]
+        out.append((head, _names(ids, pp.with_org, k) if ids else NO_REVIEW if all(r[k] == NO_REVIEW for r in made) else UNSET))
+    return out
 
 
 def _date(entries: list[dict], fallback: str) -> str:

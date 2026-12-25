@@ -198,7 +198,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
             after[ph] = base
         docs[i] = {"id": i, "name": str(d.get("name", i)), "short": short_name(d), "sub": i, "phase": ph, "base_phase": base,
                    "feeds": _feeds(d.get("feeds")), "input": False, "split_of": str(d.get("split_of") or ""),
-                   "group": str(d.get("map_group") or ""), "area": area_of(d, ars)}
+                   "group": str(d.get("map_group") or ""), "area": area_of(d, ars), "keep": bool(d.get("map_keep"))}
         order.append(i)
     box_of = {i: i for i in order}
     members = {i: [(i, docs[i]["name"])] for i in order}

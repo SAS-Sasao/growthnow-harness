@@ -991,6 +991,9 @@ def groups(m: dict) -> list[list[str]]:
     got = [g for g in by.values() if len(g) > 1]
     taken = {i for g in got for i in g}
     got += [x["items"] for x in _units(m)[0].values() if len(x["items"]) > 1 and not taken & set(x["items"])]
+    # 目録で map_keep の文書は隠さない: まとまりの名前の側に置く。2 冊以上あれば、残りはまとまりから外す
+    kept = lambda i: bool(m["docs"][i].get("keep"))   # noqa: E731
+    got = [g for g in ([*[i for i in g if kept(i)][:1], *[i for i in g if not kept(i)]] for g in got) if len(g) > 1]
     return sorted((g for g in got if not _loops(m, g)), key=lambda g: (len(g) == n[m["docs"][g[0]]["phase"]], sum((e["from"] in g) != (e["to"] in g) for e in m["edges"]), len(g), m["order"].index(g[0])))
 
 
@@ -1001,15 +1004,16 @@ def _good(lay: dict, floor: float) -> bool:
 
 def _merges(m: dict) -> list[dict[str, str]]:
     """まとまりの次にたためる 2 箱（同じフェーズ・同じ分野）: [{たたむ文書: 含める箱}]。つながりの多い方の名前を残す。
-    つながりが KEEP 本を超える文書（よくたどられる文書）と、発注元の資料はたたまない。"""
+    つながりが KEEP 本を超える文書（よくたどられる文書）、目録で map_keep の文書、発注元の資料はたたまない。"""
     deg = {i: sum(i in (e["from"], e["to"]) for e in m["edges"]) for i in m["order"]}
     cells: dict[tuple, list[str]] = {}
     for i in m["order"]:
         d = m["docs"][i]
         if d["phase"] != D.CROSS and not d.get("input"):
             cells.setdefault((d["phase"], d["area"]), []).append(i)
-    pairs = [(a, b) if deg[a] >= deg[b] else (b, a) for ids in cells.values() for a, b in itertools.combinations(ids, 2)]
-    return [{b: a} for a, b in pairs if deg[b] <= KEEP and not _loops(m, (a, b))]
+    keep = lambda i: (bool(m["docs"][i].get("keep")), deg[i])   # noqa: E731
+    pairs = [(a, b) if keep(a) >= keep(b) else (b, a) for ids in cells.values() for a, b in itertools.combinations(ids, 2)]
+    return [{b: a} for a, b in pairs if deg[b] <= KEEP and not m["docs"][b].get("keep") and not _loops(m, (a, b))]
 
 
 def _compact(m: dict, W: float, H: float, floor: float, most: float, like: dict | None = None) -> dict | None:
@@ -1260,7 +1264,9 @@ def box_of(m: dict, doc_id: str | None) -> str | None:
 def key_of(m: dict, doc_id: str) -> str:
     """強調した箱の読み方の文。"""
     at = box_of(m, doc_id)
-    if at == doc_id or at not in m["docs"]:
+    if at not in m["docs"]:   # 図に箱の無い文書（成果物定義書など）
+        return ""
+    if at == doc_id:
         return "太い枠はこの文書。"
     split = "（サブシステム別の版）" if str(doc_id).startswith(f"{at}-SS") else ""
     return f"太い枠は、この文書{split}を含める「{m['docs'][at]['short']}」の箱。"

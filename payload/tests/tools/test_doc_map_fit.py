@@ -283,7 +283,7 @@ def test_ほかの文書を含む箱は_どの図でも冊数を名前の後に�
         assert seen >= 5
 
 
-HELD = "位置づけの図の箱に含む文書"
+HELD = "図の箱に含む文書"
 
 
 def _front(deck, cat, tmp_path, did, monkeypatch):
@@ -332,8 +332,14 @@ def test_成果物定義書の図は_全部の文書で同じ絵で_太い枠の
     cat = case(tmp_path, "A")
     a = next(x["slide"] for x in _front(deck, cat, tmp_path, "DOC-X04", monkeypatch) if x["title"] == "成果物の関連の図")
     b = _slides(deck, cat, tmp_path, "DOC-R02", monkeypatch)[0]
-    at = lambda s: sorted((x.name, x.left, x.top, x.width, x.height) for x in _fig(s) if not x.name.startswith("線:"))   # noqa: E731
+
+    def at(s):   # 図の頭からの位置（冒頭の文の行数で、図の始まる高さは変わる）
+        fig = [x for x in _fig(s) if not x.name.startswith("線:")]
+        top = min(x.top for x in fig)
+        return sorted((x.name, round(x.left / 9525), round((x.top - top) / 9525), round(x.width / 9525), round(x.height / 9525)) for x in fig)
     assert at(a) == at(b) and "太い枠" not in _text(a)
+    deck.prs.save(tmp_path / "x.pptx")
+    assert rs.check_pptx(tmp_path / "x.pptx", toc=False) == []   # 図の字の下限（9pt）は、この枚にも効く
 
 
 @pytest.mark.parametrize("n", ["A", "B", "C"])

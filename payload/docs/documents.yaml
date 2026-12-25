@@ -46,6 +46,8 @@
 #   feeds はこの文書の内容を引き継ぐ次の文書（[DOC-R02] か [{to: DOC-R02, what: 何を引き継ぐか}]）。map: false は図に出さない
 #   （map_with か each.list の相手があれば相手の箱に含める）。map_group が同じ文書は、1 つの枠の中の小さな行に並べる。
 #   map_phase: 関連の図だけの置き場所（列の名前か「横断」= 下の帯）。無ければ phase。
+#   map_keep: true は、1 枚に入れるために箱をまとめるときも、ほかの箱に含めず自分の名前で出す。
+#   map_names: true は、図の箱に含む文書の名前の表をスライドに載せる資料（ほかの資料の凡例は、目録で先に出る方の名前を案内する）。
 #   図の縦は分野（既定は doc_map.DEFAULT_AREAS）。文書の map_area: 分野の名前 か、legend.map_areas: [{name, letters, ids, default}] で替えられる
 # - supplement: true は補足資料（デジタル庁様式など）。deliverables/00-共通/補足資料/ に出し、成果物一覧と関連の図には出さない（オーナー指摘 99）。
 #   -DS の付く文書でも、実際に使う台帳（課題管理簿 DOC-P12-DS・リスク管理簿 DOC-P13-DS）には付けない（一覧・図・工程のフォルダに出す）
@@ -468,6 +470,7 @@ documents:
   # 章ごとの記載項目と範囲・粒度は、記載の定義の原本（templates/standards/deliverable-definitions.yaml と
   # docs/00-project/deliverable-definitions.yaml）で決める。任意のキー approver（承認する人）は、無ければフェーズ完了台帳の会議体
   - id: DOC-X04
+    map_names: true   # 関連の図と、図の箱に含む文書の表を載せる（ほかの資料の凡例はここを案内する）
     name: 成果物定義書
     approver: 発注元の PM
     summary: "成果物一覧で作成する成果物ごとに、章に何を書くか（記載項目）と、どこまでをどの単位で書くか（範囲と粒度）を示す定義"   # 記載概要（成果物一覧の列。発注元にも見せる）
@@ -542,6 +545,7 @@ documents:
       - {part: "1", name: 用語, lead: "案件で使う言葉と、その定義・避ける言い方を示す。", expects: [docs/01-requirements/shared/glossary.yaml], figures: [], no_figure: "用語の定義の一覧"}
 
   - id: DOC-P01
+    map_names: true   # 図の箱に含む文書の表を載せる
     formerly: [DOC-PLAN]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書
     summary: "プロジェクトの進め方。PJ の目標と達成基準、目的とスコープ、大日程と上位の作業、体制と会議体、課題とリスクの管理の仕方（一覧は課題管理簿・リスク管理簿）、見積もり（開発・ランニング・総額）、PJ の運営（品質・障害・エスカレーション・運用保守・変更・連絡・構成・文書・レビューの管理）、開発計画（開発の方針・工程の入口と出口・進め方の決まり・標準・環境・変更の流れ・進捗・品質・引き渡し）"   # 記載概要（成果物一覧の列。発注元にも見せる）
@@ -2060,6 +2064,7 @@ documents:
       - {part: "9.2", name: ＰＪＭＯの体制, expects: [docs/01-requirements/04-plan/plan.yaml], key: [team, meetings]}
 
   - id: DOC-P02
+    map_keep: true   # 関連の図でほかの箱に含めない（発注元が一番見る成果物。2026-12-25）
     name: WBS
     summary: "作業の分解と予定・実績。フェーズごとのシートに、成果物ごとの作業（作成・レビュー・指摘の修正）・担当・状況・遅延と日単位の線表。別紙に状況・フェーズ・領域・担当別の集計とグラフ"   # 記載概要（成果物一覧の列。発注元にも見せる）
     purpose: "PJ 計画書の上位の作業を、成果物ごとの作業の段まで分け、担当と予定・実績で進み具合を追うための WBS である。"

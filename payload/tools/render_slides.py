@@ -55,6 +55,7 @@ import people as PPL  # noqa: E402  （人の ID を呼び名に。オーナー�
 import doc_map  # noqa: E402  （成果物の関連の図。位置づけの枚）
 import doc_map_grid as DMG  # noqa: E402  （関連の図を 1 枚に収める配置）
 import refs as REFS  # noqa: E402  （根拠の ID を文書の名前と節・頁に）
+import tailor  # noqa: E402  （作らないと決めた文書を案内しない）
 import revisions as REV  # noqa: E402  （改版履歴）
 import import_base as IB  # noqa: E402  （取り込みの前の確かめの記録）
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
@@ -3923,34 +3924,43 @@ def front_pages(deck, root, cat, doc_id, revs):
             p.space_after = Pt(10)
             _put_rich(p, [(h_ + "　", SIZES["body"], True, AI), (LB.end_maru(human(t_)), SIZES["body"], False, INK)], bw - Inches(0.2))
     m = doc_map.model(cat, REFS.load_inputs(root))
-    if doc_id in m["docs"]:
+    # 図の箱に含む文書の表は、成果物の全体を説明する資料（目録で map_names の文書）だけに出す。ほかの資料は、表のある資料を案内する
+    tables = [d for d in cat.get("documents") or [] if d.get("map_names") and not d.get("supplement") and d.get("status") != "廃止" and not tailor.excluded(d)]
+    whole = any(d.get("id") == doc_id for d in tables)
+    if doc_id in m["docs"] or (whole and m["edges"]):
         # 図は全部の文書で同じ絵（字と配置は目録だけで決める）で、違うのは太い枠だけ（オーナー指摘 103）。1 枚に下限（style.yaml の
         # size.doc_map.slide_min）以上の字で入らなければ、線を束ねた全体図の枚と、この文書の分野の図の枚に分ける（doc_map_grid.plan）。
         # 冒頭の文は引き継ぐものまで書き、図の上に入らなければ、フェーズの文、引き継ぐもの、相手の名前の順に省く
         p = doc_map_plan(m)
-        texts = ["".join(doc_map.position_text(m, doc_id, what=w_, names=n_, phase=p_, note=False))
-                 for w_, n_, p_ in ((True, True, True), (True, True, False), (False, True, True), (False, True, False), (False, False, False))]
+        title, texts = DOC_MAP_TITLES[0], ["".join(doc_map.position_text(m, doc_id, what=w_, names=n_, phase=p_, note=False))
+                                      for w_, n_, p_ in ((True, True, True), (True, True, False), (False, True, True), (False, True, False), (False, False, False))]
+        if doc_id not in m["docs"]:   # 自分の箱が無い資料（成果物定義書）
+            title, texts = DOC_MAP_TITLES[1], ["この案件で作る成果物と、どの成果物の内容をどの成果物が引き継ぐかを、フェーズと分野に分けて示す。"]
+        held = DMG.inside(p)
+        first = str(tables[0].get("name") or "") if tables else ""
+        first = (" " if first[:1].isascii() else "") + first if first else ""
+        where = "名前は次の枚" if whole and not p["details"] else "名前は後の表" if whole else "名前は" + first if first else "名前はノート"
         room = TABLE_ROOM - Pt(p["lay"]["h"] * p["lay"]["scale"])
         text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_, wide=True) + LEAD_GAP <= room), texts[-1])
         with with_lead(deck, text, wide=True):   # 位置づけの枚だけ冒頭の文を本文の幅いっぱいに置く（115 の文の幅の上限を当てると図が入らない）
-            s = deck.add("図・表", "この文書の位置づけ")
-            doc_map_key(s, p, doc_id, DMG.legend(p["lay"], DOC_MAP_HELD, "次の枚の"))
+            s = deck.add("図・表", title)
+            doc_map_key(s, p, doc_id, DMG.legend(p["lay"], where, "次の枚の"))
             draw_doc_map(s, p["m"], p["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
-        held = DMG.inside(p)
         if held:
             s.notes_slide.notes_text_frame.text = "図の箱に含む文書\n" + "\n".join(f"{n}＋{len(ns)}: {'、'.join(ns)}" for n, ns in held)
-        part = p["details"].get(p["m"]["docs"][p["m"]["box_of"].get(doc_id, doc_id)]["area"])
-        if part and p["m"]["box_of"].get(doc_id, doc_id) in part["m"]["order"]:
-            area = p["m"]["docs"][p["m"]["box_of"].get(doc_id, doc_id)]["area"]
+        me = p["m"]["box_of"].get(doc_id, doc_id)
+        area = p["m"]["docs"][me]["area"] if me in p["m"]["docs"] else None
+        part = p["details"].get(area)
+        if part and me in part["m"]["order"]:
             with with_lead(deck, f"「{area}」の分野の文書と、線でつながるほかの分野の文書（灰色の字）の引き継ぎを示す。", wide=True):
                 s = deck.add("図・表", "この文書の位置づけ（分野の図）")
-                doc_map_key(s, part, doc_id, DMG.legend(part["lay"], DOC_MAP_HELD))
+                doc_map_key(s, part, doc_id, DMG.legend(part["lay"], where))
                 draw_doc_map(s, part["m"], part["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
-        if held:   # 図では冊数だけになる文書の名前を、すぐ次の表で全部読めるようにする
+        if held and whole:
             with with_lead(deck, "前の図で名前の後に「＋2」のように冊数を付けた箱と、その箱に含む文書を示す。"):
                 cells = [[f"{n}＋{len(ns)}", "、".join(ns)] for n, ns in held]
                 half = (len(cells) + 1) // 2   # 1 枚に収めるため、左右 2 組に分けて並べる（左を上から下、次に右）
-                paged_table(deck, "位置づけの図の箱に含む文書", ["図の箱", "含む文書"] * 2,
+                paged_table(deck, "図の箱に含む文書", ["図の箱", "含む文書"] * 2,
                             [a + (cells[half + k] if half + k < len(cells) else ["", ""]) for k, a in enumerate(cells[:half])], [2.3, 3.8] * 2, ["l"] * 4)
     with with_lead(deck, REV.lead(revs)):
         paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
@@ -3958,8 +3968,8 @@ def front_pages(deck, root, cat, doc_id, revs):
 
 
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
+DOC_MAP_TITLES = ("この文書の位置づけ", "成果物の関連の図")   # 図の枚の題（字の下限を別にする検査も見る）
 DOC_MAP_LEADS = (4, 3, 2)   # 冒頭の文に見込む行数。図の字が 10pt 以上になる一番多い行数、無ければ図の字が一番大きくなる行数で配置を決める
-DOC_MAP_HELD = "名前は後の表とノート"
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 
 
@@ -3984,7 +3994,7 @@ def doc_map_key(slide, p, doc_id, text):
     """位置づけの図の読み方を、図の下の帯の所に置く。自分の箱が無い文書（サブシステム別の版など）は、どの箱に含むかを言う。"""
     gap = Inches(0.3)   # 左に箱の読み方、右に線の読み方（1 つにつなぐと 2 行に入らない文書がある）
     half = int((W - 2 * MARGIN - gap) / 2)
-    for k, t in enumerate((DMG.key_of(p["m"], doc_id) + DMG.empty_key(p["lay"]), text)):
+    for k, t in enumerate(x for x in (DMG.key_of(p["m"], doc_id) + DMG.empty_key(p["lay"]), text) if x):
         textbox(slide, MARGIN + k * (half + gap), NOTE_TOP, half, Inches(0.46), t, pt=SIZES["note"], color=MUTED, name="詳細と注記", breaks="")
 
 
@@ -8174,7 +8184,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
         out += [dict(x, slide=n) for x in line_crossings(s)]
         out += [dict(x, slide=n) for x in line_overlaps(s, flow_fatal=flow_fatal) if x["fatal"]]
         band = next((x.top for x in s.shapes if x.name == "詳細と注記"), NOTE_TOP) - Pt(2)   # PowerPoint で測る検査と同じ限り
-        pos = s.shapes.title is not None and s.shapes.title.text_frame.text.startswith("この文書の位置づけ")
+        pos = s.shapes.title is not None and s.shapes.title.text_frame.text.startswith(DOC_MAP_TITLES)
         cloud = any(x.name.startswith("構成:") for x in s.shapes)   # クラウドの構成図の枚
         out += [dict(x, slide=n) for x in doc_map_crossings(s)] if pos else []
         for shp in s.shapes:

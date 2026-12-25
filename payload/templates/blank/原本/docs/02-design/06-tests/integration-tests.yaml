@@ -14,31 +14,6 @@ items:
   - SC-01
   interfaces:
   - IF-01
-  level: 外部結合   # 内部結合 / 外部結合（任意。無ければ interfaces のあるものが外部結合）
-  precondition: ここに前提条件を書く
-  scenarios:
-  - ここにシナリオを書く
-  patterns:
-  - id: P1
-    name: ここに名前を書く
-    steps:
-    - ここに手順を書く
-    input:
-    - ここに入力を書く
-    expected:
-    - ここに期待する結果を書く
-  migration:
-  - MIG-01
-- id: IT-02
-  name: ここに名前を書く
-  kind: 画面
-  fn:
-  - FN-001
-  screens:
-  - SC-01
-  interfaces:
-  - IF-01
-  level: 内部結合
   precondition: ここに前提条件を書く
   scenarios:
   - ここにシナリオを書く

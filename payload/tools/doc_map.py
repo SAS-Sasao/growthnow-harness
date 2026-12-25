@@ -29,17 +29,19 @@ import tailor
 CROSS = "横断"
 INPUT = "提案"     # 案件の入力（RFP など）を置く列。提案のフェーズの成果物（見積・提案書）と同じ列
 SUB_MARK = "\x02"  # 分けた版の列（もとのフェーズ ＋ この印 ＋ split_label）。見出しはもとのフェーズとまとめる
-DEFAULT_PHASES = [
-    {"name": "提案", "letters": []},
-    {"name": "プロジェクト計画", "letters": ["P"]},
-    {"name": "要件定義", "letters": ["R"]},
-    {"name": "基本設計", "letters": ["D", "I"]},
-    {"name": "詳細設計", "letters": []},
-    {"name": "実装", "letters": ["B"]},
-    {"name": "テスト", "letters": ["T"]},
-    {"name": "移行", "letters": []},
-    {"name": "運用保守", "letters": []},
-]
+# 目録に legend.phases が無いときは、汎用版の目録の原本（フェーズの原本。tools/wbs_phases.py と同じ所）の列
+CATALOG_FILE = pathlib.Path(__file__).resolve().parent.parent / "docs/documents.yaml"
+
+
+def default_phases() -> list[dict]:
+    import yaml
+    if not CATALOG_FILE.exists():   # 道具だけを写した所（指紋の試験など）では目録が無い
+        return []
+    cat = yaml.safe_load(CATALOG_FILE.read_text(encoding="utf-8")) or {}
+    return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ((cat.get("legend") or {}).get("phases") or [])]
+
+
+DEFAULT_PHASES = default_phases()   # 目録に横軸が無いときの既定（汎用版の目録のフェーズの原本）
 
 # 図の縦（分野）。目録の legend.map_areas で替えられる。ids（名指し）→ letters（ID の工程の文字）→ default の順に当てる
 DEFAULT_AREAS = [
@@ -100,7 +102,7 @@ def phases(catalog: dict) -> list[dict]:
     ph = lg.get("phases")
     if isinstance(ph, list) and ph:
         return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ph]
-    return DEFAULT_PHASES
+    return default_phases()
 
 
 def areas(catalog: dict) -> list[dict]:

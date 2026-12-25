@@ -9,6 +9,7 @@ import subsystems as SS
 import yaml
 
 CATALOG = pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml"
+LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
 BR = """
 meta: {title: 業務要件, renders_to: [{doc: DOC-R01, part: "3"}]}
@@ -85,7 +86,7 @@ def make(tmp: pathlib.Path, *, arch: str = ARCH, fr: str | None = None, word: bo
         "project.yaml": "project: {name: 試しの案件, business: main}\n",
         "docs/documents.yaml": CATALOG.read_text(encoding="utf-8").replace("formats: [html, pptx, xlsx]", "formats: [html, docx, xlsx]")
         .replace("formats: [html, pptx]", "formats: [html, docx]") if word else CATALOG.read_text(encoding="utf-8"),
-        "docs/lists.yaml": (CATALOG.parent / "lists.yaml").read_text(encoding="utf-8"),
+        "docs/lists.yaml": LISTS.read_text(encoding="utf-8"),
         "docs/01-requirements/02-business/business-requirements.yaml": BR,
         "docs/01-requirements/02-business/stakeholders.yaml": "items: [{id: SH-01, role: 営業事務}, {id: SH-02, role: 経理}]\n",
         "docs/01-requirements/03-system/functional-requirements.yaml": assigned(FR) if fr is None else fr,

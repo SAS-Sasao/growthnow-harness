@@ -9,6 +9,7 @@ auto のときに全部を回すのは次のどれか。それ以外は HEAVY �
 - 手で起動した（workflow_dispatch）
 - 道具の側（TOOL_SIDE）のファイルが変わった。または、変わったファイルが分からない
 案件のテスト（tests/tools の外）は、ここで絞らない（workflow がいつも全部を回す）。
+配る ci.yml は tools/ci_shard.py --plan からこの判定を使う。上のコマンドの形は、ci.yml を自分で書き換えた案件のために残す。
 """
 from __future__ import annotations
 
@@ -67,11 +68,10 @@ def changed_files(root: pathlib.Path, event: str, payload: dict) -> list[str] | 
     return [x for x in r.stdout.split("\0") if x] if r.returncode == 0 else None
 
 
-def main() -> int:
+def decide(root: pathlib.Path) -> tuple[str | None, list[str]]:
+    """今の実行で全部を回す理由（絞ってよければ None）と、pytest に渡す --ignore。"""
     if os.environ.get("CI_SCOPE") != "auto":
-        print("ci_scope: CI_SCOPE=auto でないので全部を回す", file=sys.stderr)
-        print()
-        return 0
+        return "CI_SCOPE=auto でないので全部を回す", []
     event = os.environ.get("GITHUB_EVENT_NAME", "")
     try:
         payload = json.loads(pathlib.Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
@@ -79,9 +79,12 @@ def main() -> int:
         payload = {}
     labels = [str(x.get("name")) for x in (payload.get("pull_request") or {}).get("labels") or []]
     head = os.environ.get("GITHUB_HEAD_REF", "")
-    changed = changed_files(ROOT, event, payload)
-    why = full_reason(changed, head, labels, event)
-    args = pytest_args(ROOT, changed, head, labels, event)
+    changed = changed_files(root, event, payload)
+    return full_reason(changed, head, labels, event), pytest_args(root, changed, head, labels, event)
+
+
+def main() -> int:
+    why, args = decide(ROOT)
     print(f"ci_scope: {why or f'ふだんの範囲（重いテストの {len(args)} ファイルを外す）'}", file=sys.stderr)
     print(" ".join(args))
     return 0

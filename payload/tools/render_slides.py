@@ -21,6 +21,7 @@
 from __future__ import annotations
 
 import argparse
+import copy
 import datetime
 import fnmatch
 import hashlib
@@ -4654,6 +4655,7 @@ def draw_schedule(slide, model, x, y, w, h, pt=10):
                 break
         if choice:
             break
+    model["_fit"] = choice is not None   # 呼ぶ側（r_master_schedule）が、入らなければフェーズの行で枚を分ける
     if choice is None:   # どれでも入らない: 一番詰めた形で描く（崩れの検査で拾う）
         choice = (cands[-1], 0, False, 0, SCHED_ROW_FLOORS[-1])
     (name_w, gate_w), mlanes, list_here, lst_h, floor = choice
@@ -4850,6 +4852,30 @@ def schedule_title(model):
     return f"大日程: {_ym_text(model['from'])}〜{_ym_text(model['to'])}（{n} か月）。フェーズ {len(model['phases'])}、うち {tbd} の月が未決"
 
 
+def schedule_parts(deck, model) -> list[dict]:
+    """大日程を何枚に分けるか。1 枚の表に入れば [model]。入らなければ、フェーズの行を前から同じ数ずつ分けた枚（月の列は同じ。
+    里程標は最後の枚）。字は表の字のまま下げない（MIN_PT）。入るかは、同じ寸法の白紙の枚に描いて draw_schedule の判定で見る。"""
+    ph = model["phases"]
+
+    def fits(m) -> bool:
+        prs = Presentation()
+        prs.slide_width, prs.slide_height = deck.prs.slide_width, deck.prs.slide_height
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        m = copy.deepcopy(m)
+        draw_schedule(s, m, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+        return bool(m.get("_fit", True))
+
+    if len(ph) <= 1 or fits(model):
+        return [model]
+    for c in range(2, len(ph) + 1):
+        size = -(-len(ph) // c)
+        chunks = [ph[i:i + size] for i in range(0, len(ph), size)]
+        parts = [dict(model, phases=ch, milestones=model["milestones"] if j == len(chunks) - 1 else []) for j, ch in enumerate(chunks)]
+        if all(fits(p) for p in parts):
+            return parts
+    return [model]
+
+
 def r_master_schedule(deck, root, sec):
     plan = load_yaml(root, sec["source"]["plan"]) or {}
     model = schedule_model(plan)
@@ -4858,10 +4884,16 @@ def r_master_schedule(deck, root, sec):
                  note="PJ 計画に大日程も WBS の一番上の階層も無い", source=sec.get("source_label"))
         return
     note = "・".join(([sec["note"]] if sec.get("note") else []) + schedule_notes(model))
-    s = deck.add("図・表", _msg(sec, schedule_title(model)), covers=sec.get("covers"), detail=sec.get("detail"), note=note, source=sec.get("source_label"))
-    draw_schedule(s, model, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
-    if model.get("_ms_over"):   # 大日程の表の下に入らなかった里程標の名前と日付
-        ov = sorted(model["_ms_over"], key=lambda m_: m_["m"])
+    parts = schedule_parts(deck, model)
+    title = _msg(sec, schedule_title(model))
+    over = []
+    for k, part in enumerate(parts, 1):
+        s = deck.add("図・表", title + (f"（{k}/{len(parts)}）" if len(parts) > 1 else ""), covers=sec.get("covers"), detail=sec.get("detail"),
+                     note=note, source=sec.get("source_label"))
+        draw_schedule(s, part, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
+        over += part.get("_ms_over") or []
+    if over:   # 大日程の表の下に入らなかった里程標の名前と日付
+        ov = sorted(over, key=lambda m_: m_["m"])
         paged_table(deck, f"里程標の一覧 {len(ov)} 件（大日程の続き。◆は大日程の月の列にある）", ["里程標", "日付"],
                     [[m["name"], m["date"] or _ym_text(m["m"])] for m in ov], widths=[4, 1.5], detail=sec.get("detail"), source=sec.get("source_label"))
 
@@ -5221,13 +5253,23 @@ def r_money(deck, root, sec):
     tax = EST.tax_rate(e)
     title = _msg(sec, (f"見積: 開発の金額は {fmt_cell(tot, 'money')} 円（税抜）" + (f"。金額が未定の作業 {tbd} 件は含まない" if tbd else ""))
                  if price else f"見積: 開発の金額はまだ決まっていない（工程 {len(rows)} つ）")
-    s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
     data, emph, strong = money_rows(rows, tax)
     tot_w = sum(MONEY_W)
-    need = HEAD_H + sum(row_height(r, [int((W - 2 * MARGIN) * k / tot_w) for k in MONEY_W], SIZES["table"]) for r in data) * ROW_SCALE
-    # 「仮」の札は表の上の隙間に置く（冒頭の文と重ねない）。隙間を取ると表が下の帯に届くときは、札を題の下の帯に置いて表を上げる
-    gap = Inches(0.3) if BODY_TOP + Inches(0.3) + need <= TABLE_ROOM else 0
-    table(s, MARGIN, BODY_TOP + gap, W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, emph=emph, strong_rows=strong)
+
+    def need_of(pt_):
+        return HEAD_H + sum(row_height(r, [int((W - 2 * MARGIN) * k / tot_w) for k in MONEY_W], pt_) for r in data) * ROW_SCALE
+    # 合計と同じ枚に置きたいので、1 枚に入らなければ先に字を下限（MIN_PT）まで下げてみる。それでも入らなければ行で枚を分ける
+    pt = next((p_ for p_ in range(int(SIZES["table"]), MIN_PT - 1, -1) if BODY_TOP + need_of(p_) <= TABLE_ROOM), None)
+    if pt is not None:
+        need = need_of(pt)
+        s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
+        # 「仮」の札は表の上の隙間に置く（冒頭の文と重ねない）。隙間を取ると表が下の帯に届くときは、札を題の下の帯に置いて表を上げる
+        gap = Inches(0.3) if BODY_TOP + Inches(0.3) + need <= TABLE_ROOM else 0
+        table(s, MARGIN, BODY_TOP + gap, W - 2 * MARGIN, MONEY_COLS, data, MONEY_W, MONEY_A, pt=pt, emph=emph, strong_rows=strong)
+    else:   # 工程が多くて 1 枚に入らない: ほかの長い表と同じく字を下げるか行で枚を分ける（見出しを繰り返し、合計の行は最後の枚）
+        gap = 0
+        s = paged_table(deck, title, MONEY_COLS, data, MONEY_W, MONEY_A, covers_of=lambda _c: sec.get("covers") or [], detail=sec.get("detail"), note=sec.get("note"),
+                        source=sec.get("source_label"), strong_last=True)[0]
     if meth.get("status"):
         draft_tag(s, (BODY_TOP + Inches(0.02)) if gap else TITLE_TOP + TITLE_H + Inches(0.14))
     if price and rows:
@@ -6776,6 +6818,9 @@ def r_manage(deck, root, sec):
         parts = PM.decision_summary_parts(src)
     else:
         parts = PM.section_parts(part, src)
+    if part == "documents":   # フォルダ構成は段のフォルダを工程の 1 行にまとめる（段ごとの行は文書の表）
+        parts = [("table", p[1], PM.slide_layout_rows(p[2])) if p[0] == "table" and k and parts[k - 1] == ("h", "フォルダ構成と配置") else p
+                 for k, p in enumerate(parts)]
     # 読み方の文: 対応表の節に lead があれば、それを冒頭の文として描く（render の with_lead）ので、ここでは描かない（二重にしない）
     lead = "" if sec.get("lead") else next((p[1] for p in parts if p[0] == "lead"), "")
     lead = LB.end_maru(lead) if lead else ""   # 冒頭の文は「。」で終える（131）
@@ -7501,7 +7546,7 @@ TYPE_LABEL.update({"subsystems": "サブシステムの構成", "subsystem_card"
 def deliverable_dir(root: pathlib.Path, doc: dict) -> pathlib.Path:
     """文書（id と file_name を持つ項目）のフォルダ（tools/deliverable_paths.py の doc_dir）。"""
     m = re.match(r"^DOC-([A-Z])\d", str(doc.get("id", "")))
-    if not m or m.group(1) not in DP.STAGES:
+    if not m or m.group(1) not in DP.LETTERS:
         raise ValueError(f"工程の文字が分からない文書 ID: {doc.get('id')}")
     return root / DP.OUT / DP.doc_dir(doc)
 

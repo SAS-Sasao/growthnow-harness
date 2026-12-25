@@ -389,7 +389,18 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     orig = origins(old_snap, new_snap, stage, rename_pairs(root))
     content = [o for o in orig if o["kind"] == "中身"]
     recs = records(new_snap)
-    rows = forward([o["id"] for o in content], new_snap, recs, stage)
+    items = list(_ledger(root).get("items") or [])
+    by_id = {i.get("id"): i for i in items if isinstance(i, dict)}
+    # 記録の確認済の行は、起点に出たかに依らず、段を回すたびに今の原本から作り直した指紋と比べる（変更を取り下げて元に
+    # 戻すと比べる元と今が同じになり起点が 0 件になる。行を消す・ID を付け替えるも同じ。見直し 7eb0726f の F）
+    moved = {i["id"]: i for i in by_id.values()
+             if i.get("status") == DONE and i.get("origin") and i.get("file")
+             and _fingerprint(recs.get(str(i["origin"]), {}), stage_of(str(i["file"]))) != i.get("fingerprint")}
+    starts = [o["id"] for o in content]
+    extra = sorted({str(i["origin"]) for i in moved.values()} - set(starts))
+    rows = forward(starts, new_snap, recs, stage)
+    # 比べ直しだけで足した起点からは、記録の組だけを拾う（設計チームが自分で直した設計の行から新しい組を作らない）
+    rows += [r for r in forward(extra, new_snap, recs, stage) if f"{r['origin']}>{r['file']}" in moved]
     grouped: dict[str, dict] = {}
     for r in rows:
         pid = f"{r['origin']}>{r['file']}"
@@ -398,8 +409,11 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
                                      "rows": [], "direct": False})
         g["rows"].append({"id": r["id"], "via": r["via"]})
         g["direct"] = g["direct"] or r["from_level"] < ORDER[stage]
-    items = list(_ledger(root).get("items") or [])
-    by_id = {i.get("id"): i for i in items if isinstance(i, dict)}
+    for pid, i in moved.items():   # 今の原本からたどれない記録の組（起点の行を消した等）。回す段までは要確認、後の段は後の段で
+        if pid not in grouped:
+            grouped[pid] = {"id": pid, "origin": str(i["origin"]), "file": str(i["file"]), "stage": stage_of(str(i["file"])),
+                            "fingerprint": _fingerprint(recs.get(str(i["origin"]), {}), stage_of(str(i["file"]))),
+                            "rows": [], "direct": ORDER.get(stage_of(str(i["file"])), 99) <= ORDER[stage]}
     pairs, confirmed, deferred = [], [], []
     for g in sorted(grouped.values(), key=lambda g: (g["origin"], ORDER.get(g["stage"], 99), g["file"])):
         direct = g.pop("direct") or not split

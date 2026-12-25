@@ -1470,33 +1470,97 @@ def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None
 
 
 # ---------------------------------------------------------------- 体制図（配置）
-def layout_org(sides: dict, x, y, w, pt=SIZES["box"]):
-    """sides: {側の名前: [[(id, 文字, 未決か), ...] 段ごと]}。上が決める人、下が担当。
+ORG_HGAP = Inches(0.2)      # 体制図の箱の横の間
+ORG_VGAP = Inches(0.14)     # 同じ段の中の行の間（入らない段は行を折る）
+ORG_MIN_W = Inches(1.5)     # 箱の幅の下限（細く高い箱にしない）
+ORG_MAX_W = Inches(2.7)     # 1 行に並ぶ箱を広げる上限
+ORG_SUB_W = Inches(2.2)     # 2 行目（役割・部署）を 1 行に入れるために箱を広げる上限。越える分は折る
+ORG_PAD = Inches(0.14)      # 箱の左右の余白の合計（box の既定の 0.05in×2 と、字の幅のぶれの分）
 
-    箱の文字は切らない。段ごとに、全文が入る高さを左右の側をまたいでそろえる。返す: 図形の一覧（tree で親子を結ぶ）。
-    """
+
+def _org_lines(label):
+    return label if isinstance(label, list) else [{"t": ln} for ln in str(label).split("\n")]
+
+
+def org_box_w(label, pt=SIZES["box"]) -> int:
+    """箱の幅: 名前の行（太字）が途中で折れない幅。役割・部署の行は ORG_SUB_W までは 1 行に入れ、越える分は折る。"""
+    w = ORG_MIN_W
+    for ln in _org_lines(label):
+        t, p = str(ln["t"]), ln.get("pt", pt)
+        need = int(label_w(t, p) * (1.06 if ln.get("bold") else 1.0)) + ORG_PAD
+        if ln.get("muted"):
+            need = min(need, ORG_SUB_W)
+        else:   # 見積もり（est_lines）でも 1 行になるまで広げる
+            while est_lines(t, need - ORG_PAD, p) > 1:
+                need += Inches(0.05)
+        w = max(w, need)
+    return w
+
+
+def org_box_h(label, w, pt=SIZES["box"]) -> int:
+    return max(Inches(0.55), sum(text_h(ln["t"], w - ORG_PAD, ln.get("pt", pt), pad=0) for ln in _org_lines(label)) + Inches(0.16))
+
+
+def org_rows(boxes, avail):
+    """段の箱を、幅から 1 行に入る数で行に折る。返す: [[(箱, 幅), …] 行ごと]。
+    幅は名前が折れない幅（org_box_w）以上。行の中は一番広い箱にそろえ（入るとき）、1 行に収まる段は ORG_MAX_W まで広げる。"""
+    ws = [org_box_w(b[1]) for b in boxes]
+    rows, cur, used = [], [], 0
+    for b, w_ in zip(boxes, ws):
+        w_ = min(w_, avail)
+        if cur and used + ORG_HGAP + w_ > avail:
+            rows.append(cur)
+            cur, used = [], 0
+        used += (ORG_HGAP if cur else 0) + w_
+        cur.append((b, w_))
+    if cur:
+        rows.append(cur)
+    out = []
+    for r in rows:
+        wide = max(w_ for _, w_ in r)
+        if len(rows) == 1:
+            wide = max(wide, min(ORG_MAX_W, (avail - ORG_HGAP * (len(r) - 1)) // len(r)))
+        if wide * len(r) + ORG_HGAP * (len(r) - 1) <= avail:
+            r = [(b, wide) for b, _ in r]
+        out.append(r)
+    return out
+
+
+def _row_span(r):
+    return sum(w_ for _, w_ in r) + ORG_HGAP * (len(r) - 1)
+
+
+def layout_org(sides: dict, x, y, w, pt=SIZES["box"]):
+    """sides: {側の名前: [[(id, 文字, 未決か), ...] 段ごと]}。上が決める人、下が担当。文字は文字か、行ごとの {"t","pt","bold","muted"} の並び。
+
+    箱の文字は切らず、字も縮めない。箱の幅は名前が途中で折れない幅で、段に入らない数は行を折る（独立レビュー T2、2026-12-25）。
+    段の高さは左右の側をまたいでそろえる。行を折った段は「担当のまとまり」の枠で囲み、上の段の箱からその枠へ線を 1 本引く
+    （行をまたいで線が箱を横切らない）。返す: 図形の一覧（tree で親子を結ぶ）。"""
     items = []
     names = list(sides)
     gap = Inches(1.4)  # 左右の側の間。「問合せ・回答」の線の名前が枠線にかからない幅
     col_w = (w - gap * (len(names) - 1)) // len(names)
+    avail = col_w - Inches(0.3)
     levels = max(len(v) for v in sides.values())
     head = Inches(0.36)
+    plan = {}
     need = [Inches(0.55)] * levels
-    widths = {}
     for k, side in enumerate(names):
         for lv, row in enumerate(sides[side]):
-            n = len(row)
-            if not n:
+            if not row:
                 continue
-            bw = min(Inches(2.7), (col_w - Inches(0.3) - Inches(0.2) * (n - 1)) // n)
-            widths[(k, lv)] = bw
-            for _, label, _ in row:
-                need[lv] = max(need[lv], text_h(label, bw - Inches(0.12), pt))
+            rows = org_rows(row, avail)
+            hs = [max(org_box_h(b[1], w_, pt) for b, w_ in r) for r in rows]
+            grp = len(rows) > 1
+            plan[(k, lv)] = (rows, hs, grp)
+            need[lv] = max(need[lv], sum(hs) + ORG_VGAP * (len(rows) - 1) + (Inches(0.2) if grp else 0))
     lvl_gap = Inches(0.5)  # 段の間（木の線と「未決」の札の分）
+    used = [any(sides[sd][lv] for sd in names if lv < len(sides[sd])) for lv in range(levels)]   # どの側にも箱の無い段は高さを取らない
     tops, cur = [], y + head + Inches(0.22)
     for lv in range(levels):
         tops.append(cur)
-        cur += need[lv] + lvl_gap
+        if used[lv]:
+            cur += need[lv] + lvl_gap
     frame_h = cur - lvl_gap + Inches(0.2) - y
     for k, side in enumerate(names):
         x0 = x + k * (col_w + gap)
@@ -1506,18 +1570,24 @@ def layout_org(sides: dict, x, y, w, pt=SIZES["box"]):
         for lv, row in enumerate(sides[side]):
             if not row:
                 continue
-            bw = widths[(k, lv)]
-            total = bw * len(row) + Inches(0.2) * (len(row) - 1)
-            ids = []
-            for j, (nid, label, tbd) in enumerate(row):
-                bx = x0 + (col_w - total) // 2 + j * (bw + Inches(0.2))
-                items.append({"type": "node", "id": nid, "role": "体制", "x": bx, "y": tops[lv], "w": bw, "h": need[lv], "text": label, "pt": pt,
-                              "style": "tbd" if tbd else ("node_strong" if lv == 0 else "node")})
-                if tbd:
-                    items.append({"type": "tag", "x": bx + bw - Inches(0.55), "y": tops[lv] - Inches(0.28), "text": "未決"})
-                ids.append(nid)
+            rows, hs, grp = plan[(k, lv)]
+            ids, yy = [], tops[lv] + (Inches(0.1) if grp else 0)
+            if grp:
+                gid = f"grp{k}_{lv}"
+                items.append({"type": "node", "id": gid, "role": "担当のまとまり", "x": x0 + Inches(0.15), "y": tops[lv], "w": col_w - Inches(0.3),
+                              "h": need[lv], "style": "frame", "text": ""})
+            for r, hh in zip(rows, hs):
+                bx = x0 + (col_w - _row_span(r)) // 2
+                for (nid, label, tbd), bw in r:
+                    items.append({"type": "node", "id": nid, "role": "体制", "x": bx, "y": yy, "w": bw, "h": hh, "text": label, "pt": pt,
+                                  "style": "tbd" if tbd else ("node_strong" if lv == 0 else "node")})
+                    if tbd:
+                        items.append({"type": "tag", "x": bx + bw - Inches(0.55), "y": yy - Inches(0.28), "text": "未決"})
+                    ids.append(nid)
+                    bx += bw + ORG_HGAP
+                yy += hh + ORG_VGAP
             if prev:
-                items.append({"type": "tree", "parent": prev[0], "children": ids})
+                items.append({"type": "tree", "parent": prev[0], "children": [gid] if grp else ids})
             prev = ids
     return items
 
@@ -4315,62 +4385,175 @@ def _msg(sec, default):
     return sec.get("message") or default
 
 
-def _join_name(kickoff, it: dict) -> str:
-    """体制図の箱の 2 行目の名前（分からない人は「名前は未確認」。部署と役割は箱の 1 行目と色で読める）。"""
-    if kickoff.has_name(it):
-        return str(it.get("name")).strip()
-    return f"{it.get('count')} 人" if kickoff.is_group(it) else "名前は未確認"
+def org_member(kickoff, x: dict, role: str) -> str:
+    """名前の無い参画者の 1 行（小さく）。人数のある集まりは「部署・役割（N 人）」、1 人は「部署・役割（名前は未確認）」。
+    役割が組の役割と同じなら役割を省く（部署を落とさない。お試し案件の形）。"""
+    dept = str(x.get("dept") or "").strip()
+    dept = "" if dept in ("", "TBD") else dept
+    r = str(x.get("label") or x.get("role") or "").strip()
+    head = "・".join(v for v in (dept, "" if r == role else r) if v)
+    tail = f"{x.get('count')} 人" if kickoff.is_group(x) else "名前は未確認"
+    return f"{head}（{tail}）" if head else tail
 
 
-def r_org(deck, root, sec):
-    st = load_yaml(root, sec["source"]["stakeholders"]) or {}
-    pl = load_yaml(root, sec["source"]["plan"]) or {}
-    shs = {x["id"]: x for x in st.get("items", [])}
-    rules = sec.get("levels", {"決める人": "決裁|経営", "窓口と PM": "PM|窓口", "担当": "."})   # 名前はエスカレーションの図と同じ語（2026-12-20）
-    side_rule = sec.get("sides", {"開発側": {"dept": "GrowthNow"}, "発注元": {"dept": "."}})
-    sides = {k: [[] for _ in rules] for k in side_rule}
-    unassigned, tbd_n, mids = [], 0, {}
+def org_label(kickoff, t: dict, people: list[dict], pt, summary=False) -> list[dict]:
+    """体制図の箱の文字（2026-12-25 の決め: 名前が主、部署と PJ での役割を小さく添える。独立レビュー T2）。
+    名前の分かる人がいれば、1 行 1 人の名前（太字。何人もいれば先頭を責任者として「（責任者）」）、最後の行に役割・部署（小さく灰色）。
+    だれの名前も分からなければ、1 行目が役割（太字）、続く行（小さく）に 1 人なら「名前は未確認」と部署、
+    何人も・人数の集まりなら 1 行に 1 つずつ「部署・役割（N 人）」。
+    summary: 全体の枚の担当の組（1 人なら名前と役割、何人もなら役割と人数。部署と組の名前は続く枚に出す）。
+    summary="tight": それでも入らないときの全体の枚（どの組も役割と人数）。字は下限より小さくしない。"""
+    sub_pt = max(MIN_PT, pt - 2)
+    role = str(t.get("label") or t["role"])
+    depts = list(dict.fromkeys(str(x.get("dept") or "").strip() for x in people if str(x.get("dept") or "").strip() not in ("", "TBD")))
+    heads = sum(int(x.get("count")) if kickoff.is_group(x) else 1 for x in people) or 1
+    small = lambda txt: {"t": txt, "pt": sub_pt, "muted": True}
+    if summary:   # 全体の枚: 1 人の組は名前と役割、何人もの組は役割と人数（部署と組の名前は続く枚）
+        if summary != "tight" and len(people) == 1 and kickoff.has_name(people[0]):
+            return [{"t": str(people[0].get("name")).strip(), "pt": pt, "bold": True}, small(role)]
+        one_unknown = len(people) == 1 and not kickoff.is_group(people[0]) and not kickoff.has_name(people[0])
+        return [{"t": role, "pt": pt, "bold": True}, small("名前は未確認" if one_unknown else f"{heads} 人")]
+    if any(kickoff.has_name(x) for x in people):
+        out = []
+        for i, x in enumerate(people):
+            if kickoff.has_name(x):
+                out.append({"t": str(x.get("name")).strip() + ("（責任者）" if i == 0 and len(people) > 1 else ""), "pt": pt, "bold": True})
+            else:
+                out.append(small(org_member(kickoff, x, role)))
+        return out + [small("・".join([role] + depts))]
+    if len(people) == 1 and not kickoff.is_group(people[0]):
+        return [{"t": role, "pt": pt, "bold": True}, small("・".join(["名前は未確認"] + depts))]
+    return [{"t": role, "pt": pt, "bold": True}] + [small(org_member(kickoff, x, role)) for x in people]
+
+
+def _org_sides(kickoff, pl, shs, rules, summary=False):
+    """PJ 計画の役割を、参画者の表の side で側に、役割の文字で段に分ける。side は推さない（無い役割は unsided に返す）。"""
+    import org_layout
+    order = [s for s in org_layout.SIDES]
+    sides: dict[str, list] = {}
+    unassigned, unsided, tbd_n, mids = [], [], 0, {}
     for i, t in enumerate(pl.get("team", [])):
         who = t.get("who")
         ids = [w_ for w_ in (who if isinstance(who, list) else [who]) if w_]
         if not ids or ids == ["TBD"]:
             unassigned.append(t["role"])
             continue
-        dept = " ".join(str(shs.get(i_, {}).get("dept", "")) for i_ in ids)
-        side = next((n for n, r in side_rule.items() if re.search(r.get("dept", "$^"), dept) or re.search(r.get("role", "$^"), t["role"])), next(iter(sides)))
+        people = [shs[x] for x in ids if x in shs]
+        side = next((org_layout.side_of(p) for p in people if org_layout.side_of(p) != org_layout.UNSIDED), None)
+        if side is None:
+            unsided.append(str(t.get("label") or t["role"]))
+            continue
         lv = next(j for j, pat in enumerate(rules.values()) if re.search(pat, t["role"]))
-        tbd = "TBD" in str(t.get("duty", "")) or any(str(shs.get(i_, {}).get("dept", "")) == "TBD" for i_ in ids)
+        tbd = "TBD" in str(t.get("duty", "")) or any(str(p.get("dept", "")) == "TBD" for p in people)
         tbd_n += tbd
         nid = f"team{i}"
-        # 2 行目は参画者の名前（参画者の表 stakeholders.yaml の name。オーナー 2026-12-25「参画者はBYnameの記載する前提」）。
-        # 名前の分からない人は「名前は未確認」。人の ID は出さない
-        import kickoff
-        who_n = "・".join(_join_name(kickoff, shs[x]) for x in ids if x in shs)
-        sides[side][lv].append((nid, f"{t.get('label') or t['role']}" + (f"\n{who_n}" if who_n else ""), tbd))
+        last = lv == len(rules) - 1
+        sides.setdefault(side, [[] for _ in rules])
+        if last and summary == "drop":   # 担当の組は続く枚だけに出す（決める人・PM・窓口だけで 1 枚目がいっぱいのとき）
+            continue
+        label = org_label(kickoff, t, people, SIZES["box"], summary=summary if last else False)
+        sides[side][lv].append((nid, label, tbd))
         if lv == 1:
             mids.setdefault(side, []).append(nid)
-    order = [k for k in ("発注元", "開発側") if k in sides] + [k for k in sides if k not in ("発注元", "開発側")]
-    sides = {k: sides[k] for k in order}
+    sides = {k: sides[k] for k in sorted(sides, key=lambda s: order.index(s) if s in order else len(order))}
+    return sides, unassigned, unsided, tbd_n, mids
+
+
+def _org_items(sides, mids):
     items = layout_org(sides, MARGIN, BODY_TOP, W - 2 * MARGIN)
     # 問合せ・回答の矢印は向かい合う箱どうしを結ぶ（左の側は一番右の箱、ほかは一番左の箱。間の箱を矢印が通らない）
     ms = [(mids.get(k) or [None])[-1 if i == 0 else 0] for i, k in enumerate(sides)]
-    frames = [it for it in items if it.get("style") == "frame"]   # 左から順の側の枠
+    frames = [it for it in items if it.get("role") == "枠"]   # 左から順の側の枠
     for j, (a, b) in enumerate(zip(ms, ms[1:])):
         if a and b:
             gap = ((frames[j]["x"] + frames[j]["w"] + frames[j + 1]["x"]) // 2) if j + 1 < len(frames) else None   # 札は枠と枠の間の中央（枠の線にかけない）
             items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": "問合せ・回答", "label_x": gap})
+    return items
+
+
+def _org_notes(unassigned, unsided):
+    out = []
+    if unassigned:
+        out.append("担当が決まっていない役割: " + "・".join(unassigned))
+    if unsided:
+        out.append("所属が書かれていない役割: " + "・".join(unsided) + "（参画者の表に所属を書くと図に出る）")
+    return out
+
+
+def _org_team_pages(deck, sec, sides):
+    """全体の枚に入らないとき、続く枚に担当の組ごとの名前を出す（字は縮めない。入らなければ次の枚へ送る）。"""
+    import kickoff
+    for side, lvs in sides.items():
+        teams = lvs[-1]
+        if not teams:
+            continue
+        avail = W - 2 * MARGIN
+        rows = org_rows(teams, avail)
+        page, k = [], 0
+        def flush(page, k):
+            s = deck.add("図・表", f"体制: {side}の担当の組と名前" + (f"（{k}）" if k > 1 else ""), detail=sec.get("detail"), source=sec.get("source_label"))
+            items, yy = [], BODY_TOP
+            for r in page:
+                hh = max(org_box_h(b[1], w_) for b, w_ in r)
+                bx = MARGIN + (avail - _row_span(r)) // 2
+                for (nid, label, tbd), bw in r:
+                    items.append({"type": "node", "id": nid, "role": "体制", "x": bx, "y": yy, "w": bw, "h": hh, "text": label, "style": "tbd" if tbd else "node"})
+                    bx += bw + ORG_HGAP
+                yy += hh + ORG_VGAP
+            draw_layout(s, items)
+        yy = BODY_TOP
+        for r in rows:
+            hh = max(org_box_h(b[1], w_) for b, w_ in r)
+            if page and yy + hh > FIG_BOTTOM:
+                k += 1
+                flush(page, k)
+                page, yy = [], BODY_TOP
+            page.append(r)
+            yy += hh + ORG_VGAP
+        if page:
+            k += 1
+            flush(page, k if k > 1 else 0)
+
+
+def r_org(deck, root, sec):
+    import kickoff
+    st = load_yaml(root, sec["source"]["stakeholders"]) or {}
+    pl = load_yaml(root, sec["source"]["plan"]) or {}
+    shs = {x["id"]: x for x in st.get("items", [])}
+    rules = sec.get("levels", {"決める人": "決裁|経営", "窓口と PM": "PM|窓口", "担当": "."})   # 名前はエスカレーションの図と同じ語（2026-12-20）
+    # 左右は参画者の表の side だけで決める（部署の文字の会社名で分けない。side の無い役割は図の下に出し、検査 PK7 が知らせる。独立レビュー T2）
+    sides, unassigned, unsided, tbd_n, mids = _org_sides(kickoff, pl, shs, rules)
+    notes = _org_notes(unassigned, unsided)
+    note_h = sum(text_h(t, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04)) for t in notes)
+    items = _org_items(sides, mids) if sides else []
+    split = bool(items) and items_bottom(items) + note_h > FIG_BOTTOM
+    if split:   # 1 枚に入らない: 字を縮めず、1 枚目は全体（決める人・PM・窓口の名前と、担当の組の名前と人数）、続く枚に組ごとの名前
+        full = sides
+        for mode in (True, "tight", "drop"):   # tight: 担当の組をどれも役割と人数に。drop: 担当の組は続く枚だけ（長い名前で入らないとき）
+            sides, *_ = _org_sides(kickoff, pl, shs, rules, summary=mode)
+            items = _org_items(sides, mids)
+            if items_bottom(items) + note_h <= FIG_BOTTOM:
+                break
     meets = st.get("meetings", [])
-    n_role = sum(len(x) for v in sides.values() for x in v)
+    n_role = sum(len(x) for v in (full if split else sides).values() for x in v)   # 題の役割の数は、続く枚に送った組も数える
     title = _msg(sec, f"体制: 役割 {n_role} つを会議体 {len(meets)} つでつなぐ。未決の箱 {tbd_n}・担当未定の役割 {len(unassigned)}")
     s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
     draw_layout(s, items)
-    y = items_bottom(items) + Inches(0.08)
-    if unassigned:
-        txt = "担当が決まっていない役割: " + "・".join(unassigned)
+    y = (items_bottom(items) if items else BODY_TOP) + Inches(0.08)
+    for txt in notes:
         hh = text_h(txt, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
         textbox(s, MARGIN, y, W - 2 * MARGIN, hh, txt, pt=SIZES["note"], color=MUTED)
         y += hh
+    if split:
+        txt = "担当の組の名前は、続く枚に組ごとに示す。"
+        hh = text_h(txt, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
+        if y + hh <= FIG_BOTTOM:
+            textbox(s, MARGIN, y, W - 2 * MARGIN, hh, txt, pt=SIZES["note"], color=MUTED, name="続く枚の案内")
+            y += hh
     y += Inches(0.15)
+    if split:
+        _org_team_pages(deck, sec, full)
+        y = FIG_BOTTOM + 1   # 会議体の表は組の枚の後の枚へ
     # 会議体は名前・目的・頻度の要約だけ。出る人・時期・ここで決めることなどの詳細は会議体一覧の Excel（DOC-R13。オーナー指摘 101。2026-12-20）。
     # 出る人は「会議体の出席」の枚（役割 × 会議体）でも見られる
     carry = None   # 図の下に入らない注記は、次の枚（会議体の一覧）の表の上へ送る
@@ -4386,8 +4569,8 @@ def r_org(deck, root, sec):
     rows = [[x["name"], str(x.get("purpose", "—")), x.get("frequency", "—")] for x in meets]
     widths = [2.6, 6.2, 3.2]
     ws = col_ws(W - 2 * MARGIN, widths)
-    k = 0 if carry else split_rows([row_height(r, ws, SIZES["table"]) for r in rows], (TABLE_ROOM - BODY_TOP) / ROW_SCALE - HEAD_H,
-                                   first=(TABLE_ROOM - y) / ROW_SCALE - HEAD_H, can_skip=True)[0]
+    k = 0 if (carry or split) else split_rows([row_height(r, ws, SIZES["table"]) for r in rows], (TABLE_ROOM - BODY_TOP) / ROW_SCALE - HEAD_H,
+                                              first=(TABLE_ROOM - y) / ROW_SCALE - HEAD_H, can_skip=True)[0]
     fit_rows = rows[:k]
     if fit_rows:
         table(s, MARGIN, y, W - 2 * MARGIN, heads, fit_rows, widths)

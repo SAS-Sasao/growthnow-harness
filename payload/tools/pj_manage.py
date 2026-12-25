@@ -781,6 +781,15 @@ def esc_tier(text: str) -> int:
     return 2
 
 
+def esc_side(sh: dict, side_of) -> str:
+    """エスカレーションの図の側。所属（side）の無い人は、文字で書いた人と同じく役割の「開発側」の語で置く
+    （図は 2 つの側の並び。体制図は推さずに置かず、検査 PK7 が知らせる。台帳に残す）。"""
+    sd = _s(side_of(sh))
+    if sd == "所属が未記入":
+        sd = "開発側" if "開発側" in _s(sh.get("role")) else "発注元"
+    return sd
+
+
 def escalation_org(plan: dict, stakeholders, *, side_of, name=None) -> dict:
     """エスカレーションを体制図の配置に重ねる形にする（HTML と PowerPoint で同じ並び）。
     返り値: {"sides": [側], "tiers": [使う段の番号], "nodes": [{key, label, side, tier}], "edges": [{no, a, b, when, within}],
@@ -802,7 +811,7 @@ def escalation_org(plan: dict, stakeholders, *, side_of, name=None) -> dict:
             if k not in nodes:
                 sh = shs.get(k)
                 if sh is not None:
-                    nodes[k] = {"key": k, "label": _s(name(k)), "side": _s(side_of(sh)), "tier": esc_tier(_s(sh.get("role")))}
+                    nodes[k] = {"key": k, "label": _s(name(k)), "side": esc_side(sh, side_of), "tier": esc_tier(_s(sh.get("role")))}
                 else:
                     nodes[k] = {"key": k, "label": _s(name(k)), "side": "開発側" if "開発側" in k else "発注元", "tier": esc_tier(k)}
             keys.append(k)
@@ -819,7 +828,7 @@ def escalation_org(plan: dict, stakeholders, *, side_of, name=None) -> dict:
     sides = list(dict.fromkeys(sides))
     others: dict[tuple[str, int], list[str]] = {}
     for k, sh in shs.items():
-        sd = _s(side_of(sh))
+        sd = esc_side(sh, side_of)
         if k in nodes or sd not in sides:
             continue
         others.setdefault((sd, esc_tier(_s(sh.get("role")))), []).append(_s(name(k)))

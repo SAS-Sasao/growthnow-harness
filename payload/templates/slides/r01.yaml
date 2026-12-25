@@ -78,9 +78,6 @@ slides:
       plan: docs/01-requirements/04-plan/plan.yaml
     levels: {決める人: "決裁|経営", 窓口と PM: "PM|窓口", 担当: "."}
     meetings_note: 会議体は名前・目的・頻度だけを示す。出る人・時期・ここで決めることなどの詳細は、会議体一覧（Excel）で管理する。
-    sides:
-      発注元: {dept: "^(?!GrowthNow)"}
-      開発側: {dept: "GrowthNow"}
     detail: DOC-R01 第 2 部（ステークホルダーと会議体）
     source_label: plan.yaml の team・stakeholders.yaml
     covers: ["GUIDE:DD.2.1", "GUIDE:DD.2.1-*"]

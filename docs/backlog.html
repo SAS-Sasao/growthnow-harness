@@ -1143,7 +1143,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">433</td>
 <td data-label="内容"><div class="cw xl">影響の記録（<code>docs/00-project/impact-reviews.yaml</code>）の <code class="nw">file</code> を決まった置き場所の外に手で書くと、<code class="nw">impact.py --stage</code> が KeyError で落ちる。道具が書く記録では起きない（案件概要の見直し 205a8842）</div></td>
-<td data-label="状態"><div class="cw xl">未着手。次の版で、置き場所の外の行は「読めない行」として関門の未確認に回し、落とさない</div></td>
+<td data-label="状態"><div class="cw xl">済（同日の別の PR）。<code class="nw">--stage</code> は、<code class="nw">file</code> が決まった置き場所の外の行があれば、その行の id と <code class="nw">file</code> を全部言って終了コード 2 で止まり、記録を書き換えない（確認済の行も見る）。「読めない行」として関門の未確認に回す形にはせず、直すまで止める形にした</div></td>
 </tr>
 <tr>
 <td data-label="番号">442</td>
@@ -3178,62 +3178,62 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">407</td>
 <td data-label="確かめたこと"><div class="cw xl">外部とつながらない案件でも、切り直しは外部結合テストのフェーズ・大日程の行・テストの段を作り、期間は等分で内部結合と重なる。「作業の行を足して」とだけ知らせ、要らなければ消してよいとは言わない（消しても W12 は出ず、Z1 が「段の行を置いて理由を scope に書く」と知らせる）</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。外部 IF の無い案件では外部結合テストを作らないか、作るなら「行わない理由を書く」と知らせる</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。外部 IF の無い案件では外部結合テストを作らないか、作るなら「行わない理由を書く」と知らせる</div></td>
 </tr>
 <tr>
 <td data-label="番号">408</td>
 <td data-label="確かめたこと"><div class="cw xl">番号を文で書いた所（見積の <code class="nw">basis</code> の「3.1〜3.11 に含める」、決定の記録の <code class="nw">wbs</code>）は、切り直しで番号が変わっても書き換えない</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。書き換えないなら、切り直しの報告に人が見る所として出す</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。書き換えないなら、切り直しの報告に人が見る所として出す</div></td>
 </tr>
 <tr>
 <td data-label="番号">409</td>
 <td data-label="確かめたこと"><div class="cw xl">大日程の区切りの注記に人が書いた文（決定の記録の番号など）が、切り直しで消える</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。注記の人の文を残す</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。注記の人の文を残す</div></td>
 </tr>
 <tr>
 <td data-label="番号">410</td>
 <td data-label="確かめたこと"><div class="cw xl">PJ 計画書の工程の表で、基本設計の出口が「指摘が完了し」になり、何の指摘か分からない</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。「設計レビューの指摘が完了し」のように対象を書く</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。「設計レビューの指摘が完了し」のように対象を書く</div></td>
 </tr>
 <tr>
 <td data-label="番号">411</td>
 <td data-label="確かめたこと"><div class="cw xl">フェーズの原本にそろえる変更の最初の赤の試験は、読み込みの誤り（道具が無い）で落ちていて、どの期待が破れたかを赤で確かめていない</div></td>
-<td data-label="未確認・案"><div class="cw">記録のみ（後の赤の試験は期待の不一致で落ちることを確かめた）</div></td>
+<td data-label="未確認・案"><div class="cw xl">記録のみ（後の赤の試験は期待の不一致で落ちることを確かめた）</div></td>
 </tr>
 <tr>
 <td data-label="番号">412</td>
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">test_phase_outputs.py</code> の <code>set(DS.PHASE_WORDS) - {"PJ管理"} &lt;= 名前</code> は左が必ず空になり、何も確かめない</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。確かめたい中身（会議体の引き方が原本の名前で引けること）を直接書く</div></td>
+<td data-label="未確認・案"><div class="cw xl">済（同日の別の PR）。原本の全部の工程の名前と PJ 管理で承認する会議体が引けることと、目録の文書（工程をまたぐ文書を除く）の工程でどれも会議体が引けることを、直接確かめる。名前を 1 つ壊すと落ちるのを確かめた。食い違いは無かった</div></td>
 </tr>
 <tr>
 <td data-label="番号">443</td>
 <td data-label="確かめたこと"><div class="cw xl">名前の引き方の抜け: 「開発（設計・実装・テスト）」は設計を落とし、「基本/詳細設計」は詳細設計だけを引く。「各種テスト」「結合試験」「総合試験」はどれにも当たらない（独立レビュー rev104 2 回目 K8）</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。原本の別名に「試験」の言い方を足すか、括弧の中の並びを束ねとして読むかを決める</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。原本の別名に「試験」の言い方を足すか、括弧の中の並びを束ねとして読むかを決める</div></td>
 </tr>
 <tr>
 <td data-label="番号">444</td>
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">phases --write</code> の画面に、前後関係を直す前のエラーの件数（試しの案件で 6,756 件）が先に「エラー」として並び、直した後の件数は最後の行だけ（K10）</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。切り直しの中で回す前後関係の表示は、直した後の件数だけを出す</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。切り直しの中で回す前後関係の表示は、直した後の件数だけを出す</div></td>
 </tr>
 <tr>
 <td data-label="番号">445</td>
 <td data-label="確かめたこと"><div class="cw xl">切り直しの前に配った WBS の Excel は、切り直しの後に取り込めない見込み（<code class="nw">wbs_sync</code> は第 1〜5 階層の名前が違うと止める。読んだだけで未確認。K11）</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。切り直しの前に取り込みを済ませる手順を、同期の案内と W12 の文に足す</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。切り直しの前に取り込みを済ませる手順を、同期の案内と W12 の文に足す</div></td>
 </tr>
 <tr>
 <td data-label="番号">451</td>
 <td data-label="確かめたこと"><div class="cw xl">全体テスト計画の段を分けたとき、段の一覧の外（環境・テストのデータの used_by、automation.layers・品質の目標・成果物の level）の古い段の名前を、目録から引き直して書く（独立レビュー rev104 2 回目 K4。今は書き換えずに場所を知らせる）</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。統括の決め: 段の名前と番号は目録から引き直し、人が書き換えた文は動かさず一覧で知らせる</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。統括の決め: 段の名前と番号は目録から引き直し、人が書き換えた文は動かさず一覧で知らせる</div></td>
 </tr>
 <tr>
 <td data-label="番号">452</td>
 <td data-label="確かめたこと"><div class="cw xl">文の中の古い番号（「WBS 8.2」「WBS 2〜9」）を、付け替えの対応が 1 対 1 に決まる物だけ直し、1 対多は動かさずに一覧で知らせ、客先の文書に古い番号が残ったままなら検査で警告にする（K6。今は書き換えずに場所を知らせる）</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。古い番号を後から見分けるには、切り直しの対応表を残す所が要る</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。古い番号を後から見分けるには、切り直しの対応表を残す所が要る</div></td>
 </tr>
 <tr>
 <td data-label="番号">453</td>
 <td data-label="確かめたこと"><div class="cw xl">複数の段にまたがる成果物（「テストのエビデンス（結合・総合・E2E）」）が、名前の 1 語で 1 つの段（総合テスト）に決まり、知らせが出ない</div></td>
-<td data-label="未確認・案"><div class="cw">未着手。名前が複数の分けた先に当たるときは、決まらない扱いにして知らせる</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。名前が複数の分けた先に当たるときは、決まらない扱いにして知らせる</div></td>
 </tr>
 </tbody>
 </table>
@@ -3417,62 +3417,62 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">475</td>
 <td data-label="内容"><div class="cw xl">フェーズの切り直しで、束ねた行（「設計」など）の行き先が 1 つに決まるとき、束ねた行の表示の名前（<code class="nw">label</code>）も行き先の行へ移り、WBS の第 1 階層が古い名前（「設計」）で出る。起きるのは、束ねた行に <code class="nw">label</code> があり、しかも分けた先のフェーズの一部がすでに第 1 階層の別の行にあるとき（例: 第 1 階層に「基本設計」と「設計（label: 設計）」が並び、「設計」の下に「受注の詳細設計」だけがある計画）。<code class="nw">label</code> は名前なので、構造の項目（<code class="nw">STRUCT</code>）と同じく移さないようにする（独立レビュー rev104 3 回目 指摘 6。再現は回した）</div></td>
-<td data-label="状態"><div class="cw">未着手。次の版。値は「確かめる」と切り直しの記録には出ている</div></td>
+<td data-label="状態"><div class="cw xl">未着手。次の版。値は「確かめる」と切り直しの記録には出ている</div></td>
 </tr>
 <tr>
 <td data-label="番号">476</td>
 <td data-label="内容"><div class="cw xl">フェーズの切り直しの記録（<code>docs/00-project/runs/{日時}-phase-cutover.yaml</code>）が、案件リードの一覧（<code class="nw">lead_brief.py</code> の <code class="nw">stopped_runs</code>）の「新しい順の 3 件」に数えられ、中断や人を呼んで止めた実行が一覧から押し出される（中断した設計の実行の後に、別の実行 1 件と切り直し 2 回で一覧から消えるのを回して確かめた）。<code class="nw">-lead</code> と同じく切り直しの記録を数えから外す（独立レビュー rev104 3 回目 指摘 8）</div></td>
-<td data-label="状態"><div class="cw">未着手。次の版</div></td>
+<td data-label="状態"><div class="cw xl">済（同日の別の PR）。<code class="nw">-lead</code> と同じく <code class="nw">-phase-cutover</code> の記録を数えから外した</div></td>
 </tr>
 <tr>
 <td data-label="番号">478</td>
 <td data-label="内容"><div class="cw xl">影響の調べ（<code class="nw">impact.py</code>）が、<code class="nw">id</code> の無い大日程の行の出典（<code class="nw">source</code>）をたどらない。切り直しで束ねた行の出典を分けた行に写しても、要件の改訂から大日程の行への影響は出ない（出典を読むのは <code class="nw">spec_check</code> だけ）。切り直しの前からの限界で、フェーズの切り直しの直しが切った物ではない（独立レビュー rev104 3 回目 指摘 10。回して確かめた）</div></td>
-<td data-label="状態"><div class="cw">未着手。次の版</div></td>
+<td data-label="状態"><div class="cw xl">未着手。次の版</div></td>
 </tr>
 <tr>
 <td data-label="番号">483</td>
 <td data-label="内容"><div class="cw xl">フェーズの切り直しで、束ねた行の決定・出典を分けた行の一覧に足すとき、渡された元の計画の一覧も書き換える（今は害が無い）。一覧を新しく作って入れる。あわせて、切り直しの記録（<code>docs/00-project/runs/{日時}-phase-cutover.yaml</code>）に YAML の参照の印（<code class="nw">&amp;id002</code>・<code class="nw">*id002</code>）が出て、人に値が見えにくいので、印を出さない書き方にする（独立レビュー rev104 3 回目 指摘 11。印は回して確かめた）</div></td>
-<td data-label="状態"><div class="cw">未着手。次の版</div></td>
+<td data-label="状態"><div class="cw xl">未着手。次の版</div></td>
 </tr>
 <tr>
 <td data-label="番号">486</td>
 <td data-label="内容"><div class="cw xl">レビュアーの終わりの hook（<code class="nw">reviewer_stop.py</code>）は、部品が壊れると今も通る。止め続ける回数の上限が公式の説明で見つからず、終われなくなるおそれがあるため、起動口の受けに入れていない</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">488</td>
 <td data-label="内容"><div class="cw xl">体制図の題と案内の文。(1) 会議体が 0 のとき、題が「役割 8 つを会議体 0 つでつなぐ」と読みにくい。0 の語は題に出さない。(2) 所属が未記入の人がいるとき、客先の図に「参画者の表に所属を書くと、図の左右に出る」という作り手向けの案内が出る。案内は検査の知らせに出し、図には「所属は確認中」とだけ出す（2026-12-25 の体制図の見直し）</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">489</td>
 <td data-label="内容"><div class="cw xl">結合テストの段の分け（内部・外部）の検査（W12・Z1）は重さが「中」で、人が残す理由を書けば計画の承認を通る。分けは必須と決めているので、外部 IF がある案件では「高」（理由では通さない）に上げるか決める。ほかに 3 つ: (a) 大日程に外部結合のフェーズが無い案件で、前の版の形の結合テストに外部 IF のシナリオが残ると、WBS の外部結合の行が作られないのに W12 が何も言わない（数えたうえで「結合テストの原本に残る外部 IF のシナリオ N 件」と文を分けて出す） (b) <code class="nw">external-tests.yaml</code> を置いた後に、<code class="nw">level</code> の無い結合テストに残った本物の <code class="nw">ran</code> を、情報でなく警告で出す (c) 状態が「削除」の結合テストを、段の本数と実績に数えない</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">494</td>
 <td data-label="内容"><div class="cw xl">参画者の所属が未記入のときの見せ方をそろえる: (1) ステークホルダー一覧の「所属」の列は推した値を印なしで出し、体制図は「所属が未記入」と出すので、同じ人が 2 つの文書で食い違って見える (2) 所属の知らせの文が、書ける値を 4 つのうち 2 つしか言わない (3) <code class="nw">docs/guide-pj.md</code> の会議体の節に、指示の日付の注記が残っている</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">495</td>
 <td data-label="内容"><div class="cw xl">実装のループの終わりの検査（<code>payload/.claude/hooks/stop_check.py</code>）が <code class="nw">spec_check.py --build</code> を 480 秒、単体テストを 300 秒で打ち切り、hook の全体も 900 秒（<code class="nw">settings.json</code>）なので、機能が増えると CI は通るのに手元のループが終われない。確定したテストの上限を feature の組ごとにした直しと合わせ、3 つの上限をテストの本数に合わせて決める。次の機能の実装の前に直す</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">496</td>
 <td data-label="内容"><div class="cw xl">公開の道具・担当の定義・試験・文書に残る、指示の言葉の引用（69 ファイル・110 行）を、決めた中身だけの文に書き直す。あわせて、足した行に引用があれば CI で止める</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">498</td>
 <td data-label="内容"><div class="cw xl">案件への同期（<code class="nw">bin/sync_projects.py</code>）は、当てた後に必ず成果物を全部作り直す。続けて WBS の切り直しや main の取り込みをするときは、もう一度作り直すので 1 回目が無駄になる（お試し案件の写しで、同期 16 分の大半）。作り直しを後に回す指定を足し、回していないことを PR の本文に残す</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">499</td>
 <td data-label="内容"><div class="cw xl">体制の「どちらの側の人か」を推す所（<code class="nw">payload/tools/org_layout.py</code> の <code class="nw">side_of</code>）が、役割の文に「発注元の〜部」とある人も、「システムの持ち主」「別の案件」の語だけで「関係する外部」にする。体制図で発注元の人が外の帯に出る。役割か部署に発注元の部署があればそちらを先に見る形にし、推した値は体制の承認の前に人が確かめる一覧に出す</div></td>
-<td data-label="状態"><div class="cw">未着手</div></td>
+<td data-label="状態"><div class="cw xl">一部済み: 体制図は 0.9.0 で推すのをやめ、所属（side）の無い人は「所属が未記入」に出る（<code class="nw">side_of</code> では再現しない）。残り: 所属の無い人を推す <code class="nw">side_or_guess</code>（関係図の色・業務フローのレーン・会議体一覧・PK7.所属 の案など）では、同じ人が今も「関係する外部」になる。この関数は 0.9.0 の前と同じ見分けを保つと決めて残したものなので、直すかを決めてから直す</div></td>
 </tr>
 </tbody>
 </table>

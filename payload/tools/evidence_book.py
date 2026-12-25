@@ -114,11 +114,30 @@ def load_spec(root: pathlib.Path) -> list[dict]:
                 pt["_no_id"] = True
                 pt["id"] = f"番号の無いパターン {m}"
             fixed.append(pt)
-        if not fixed and (it.get("_not_dict") or it.get("_no_id") or it.get("_bad_patterns")):
-            fixed = [{"id": "—", "name": "（形の誤りで読めないシナリオ）", "_placeholder": True}]   # 判定の数から黙って消さない
+        if not fixed:   # パターンの無い・読めないシナリオも 1 行で残す（判定の数から黙って消さない）
+            it["_no_patterns"] = not (it.get("_not_dict") or it.get("_bad_patterns"))
+            fixed = [{"id": "—", "name": "（形の誤りで読めないシナリオ）", "_placeholder": True}]
+        _mark_dups(fixed)
         it["patterns"] = fixed
         out.append(it)
+    _mark_dups(out)
     return out
+
+
+def _mark_dups(rows: list[dict]) -> None:
+    """id の重なり（J1）。重なった全部に _dup（元の id と本数）を付け、2 つ目からは id を「P1（2 つ目）」にして、どれも判定の行に残す。"""
+    seen: dict[str, int] = {}
+    for r in rows:
+        if not r.get("_placeholder"):
+            seen[str(r["id"])] = seen.get(str(r["id"]), 0) + 1
+    k: dict[str, int] = {}
+    for r in rows:
+        i = str(r["id"])
+        if seen.get(i, 0) > 1:
+            k[i] = k.get(i, 0) + 1
+            r["_dup"] = (i, seen[i])
+            if k[i] > 1:
+                r["id"] = f"{i}（{k[i]} つ目）"
 
 
 def fn_names(root: pathlib.Path) -> dict[str, str]:
@@ -275,23 +294,41 @@ def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tup
 ITEM_KEYS = ("id", "name", "kind", "business", "fn", "screens", "apis", "batches", "interfaces", "migration", "scenarios",
              "precondition", "inquiry", "pending", "links", "patterns")
 PATTERN_KEYS = ("id", "name", "aspect", "error", "precondition", "steps", "input", "expected", "pending", "decided_by", "links",
-                "evidence")
+                "fn", "screens", "apis", "batches", "interfaces", "evidence")   # fn〜interfaces は test_trace がパターンでも読む
+# 証跡の判定に使う欄（J2 の決め）。この欄に近い名前の知らないキーは誤り（判定を未実施にする）。ほかの知らないキーは注意にとどめる
+JUDGE_ITEM_KEYS = ("id", "patterns", "pending")
+JUDGE_PATTERN_KEYS = ("id", "steps", "expected", "pending", "evidence")
 EVIDENCE_KEYS = ("step", "db", "log", "screen")
 DB_KEYS = ("table", "where")
 EVIDENCE_EXAMPLE = ("正しい書き方: evidence: [{step: 2, db: [{table: order_header, where: \"order_no = 'J0000001'\"}], log: true}, "
                     "{step: 3, screen: false}]")
 
 
-def _unknown(d: dict, known: tuple[str, ...], label: str) -> list[str]:
-    """段の知らないキー。近い名前（大文字小文字の違い・1〜2 字の違い）があれば書き間違いかと出す。"""
+def _unknown(d: dict, known: tuple[str, ...], label: str, judge: tuple[str, ...] | None = None) -> list[str]:
+    """段の知らないキーのうち、誤りにするもの。近い名前（大文字小文字の違い・1〜2 字の違い）があれば書き間違いかと出す。
+    judge を渡した段では、判定に使う欄（judge）に近い名前だけを誤りにし、ほかは _unknown_warns の注意にする。"""
+    return [m for m, err in _unknown_all(d, known, label, judge) if err]
+
+
+def _unknown_warns(d: dict, known: tuple[str, ...], label: str, judge: tuple[str, ...]) -> list[str]:
+    return [m for m, err in _unknown_all(d, known, label, judge) if not err]
+
+
+def _unknown_all(d: dict, known: tuple[str, ...], label: str, judge: tuple[str, ...] | None) -> list[tuple[str, bool]]:
     out = []
     for k in d:
         if k in known or str(k).startswith("_"):   # _ で始まるのは load_spec が付けた印
             continue
+        if isinstance(k, bool):   # YAML 1.1 では on・yes・off・no のキーが真偽になる
+            word = "on か yes" if k else "no か off"
+            out.append((f"{label}の {word} のキーは YAML で真偽（{k}）に読まれる。キーにするなら引用符で \"{'on' if k else 'off'}\" と囲む", True))
+            continue
         k = str(k)
         near = [x for x in known if x.lower() == k.lower()] or difflib.get_close_matches(k, known, n=1, cutoff=0.6)
         hint = f"{near[0]} の書き間違いか。" if near else ""
-        out.append(f"{label}の {k} は知らないキー（{hint}書けるのは {'・'.join(known)}）")
+        err = judge is None or bool(near and near[0] in judge)
+        tail = "" if err else "。判定には使わない欄なので、判定は変えない"
+        out.append((f"{label}の {k} は知らないキー（{hint}書けるのは {'・'.join(known)}）{tail}", err))
     return out
 
 
@@ -340,7 +377,7 @@ def _texts_problem(p: dict, key: str, label: str) -> list[str]:
     return []
 
 
-def spec_problems(spec: list[dict], ent: dict | None = None) -> dict[tuple[str, str], list[tuple[str, str]]]:
+def spec_problems(spec: list[dict], ent: dict | None = None, warns: dict | None = None) -> dict[tuple[str, str], list[tuple[str, str]]]:
     """結合テストの原本を読む入口（check も成績書もここを通る）。{(IT, P): [(誤りの文, 正しい書き方の案内)]}。
     シナリオ・パターン・手順・期待値・evidence・db の表の各段で、知っているキーの一覧に無いキーと、形・型・番号の誤りを拾う。
     シナリオの段の誤りは、そのシナリオの全部のパターンに付ける（パターンが無ければ P は空）。"""
@@ -356,7 +393,14 @@ def spec_problems(spec: list[dict], ent: dict | None = None) -> dict[tuple[str, 
             top.append((f"{pos} 番目のシナリオに id が無い（IT-NN で書く）", ""))
         if it.get("_bad_patterns"):
             top.append((f"{head}の patterns はパターンの list で書く（今は {it['_bad_patterns']}）", ""))
-        top += [(m, "") for m in _unknown(it, ITEM_KEYS, head)]
+        if it.get("_no_patterns"):
+            top.append((f"{head}にパターンが無い（patterns に 1 つ以上書く）", ""))
+        if it.get("_dup"):
+            top.append((f"シナリオの id {it['_dup'][0]} が重なる（{it['_dup'][1]} 本。1 本ずつ別の id にする）", ""))
+        top += [(m, "") for m in _unknown(it, ITEM_KEYS, head, JUDGE_ITEM_KEYS)]
+        if warns is not None:
+            for m in _unknown_warns(it, ITEM_KEYS, head, JUDGE_ITEM_KEYS):
+                warns.setdefault((iid, ""), []).append(m)
         pats = [p for p in it.get("patterns") or [] if isinstance(p, dict)]
         if top and not pats:
             out[(iid, "")] = top
@@ -371,8 +415,13 @@ def spec_problems(spec: list[dict], ent: dict | None = None) -> dict[tuple[str, 
                 got.append((f"{pp}が {{id, name, steps, expected, …}} の形でない（今は {p['_not_dict']}）", ""))
             elif p.get("_no_id"):
                 got.append((f"{pp}に id が無い（P1 のように書く）", ""))
+            if p.get("_dup"):
+                got.append((f"{iid} のパターンの id {p['_dup'][0]} が重なる（{p['_dup'][1]} つ。1 つずつ別の id にする）", ""))
             plabel = f"{pp}（{p.get('id')}）" if not (p.get("_no_id") or p.get("_not_dict")) else pp
-            got += [(m, "") for m in _unknown(p, PATTERN_KEYS, f"{plabel} ")]
+            got += [(m, "") for m in _unknown(p, PATTERN_KEYS, f"{plabel} ", JUDGE_PATTERN_KEYS)]
+            if warns is not None:
+                for m in _unknown_warns(p, PATTERN_KEYS, f"{plabel} ", JUDGE_PATTERN_KEYS):
+                    warns.setdefault((iid, str(p.get("id"))), []).append(m)
             got += [(m, "") for m in _texts_problem(p, "steps", "手順") + _texts_problem(p, "expected", "期待値")]
             got += [(m, EVIDENCE_EXAMPLE) for m in _evidence_problems(p, n, ent)]
             if got:
@@ -383,9 +432,12 @@ def spec_problems(spec: list[dict], ent: dict | None = None) -> dict[tuple[str, 
 def _plan_errors(root: pathlib.Path, spec: list[dict]) -> list[tuple[str, str, str]]:
     """原本の誤り（入口 spec_problems の全部）と、求める記録が 1 つも無いパターンの注意。"""
     out = []
-    for (iid, pid), probs in spec_problems(spec, EC.entities(root)).items():
+    warns: dict = {}
+    for (iid, pid), probs in spec_problems(spec, EC.entities(root), warns).items():
         for m, hint in probs:
             out.append(("error", f"{SPEC} {iid} {pid}".rstrip(), m + (f"。{hint}" if hint else "")))
+    for (iid, pid), ms in warns.items():
+        out += [("warn", f"{SPEC} {iid} {pid}".rstrip(), m) for m in ms]
     for it in spec:
         for p in it.get("patterns") or []:
             if isinstance(p, dict) and _as_list(p.get("steps")) and not any(step_needs(p).values()):

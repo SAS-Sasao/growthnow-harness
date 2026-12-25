@@ -586,20 +586,51 @@ def test_I_比べる元を進めた後の言い換えだけでは_確認済の�
     assert _open(root) == []
 
 
+# 試験の側の決め事（道具の式は写さない）: 組が見る行は、組の下流の段より前の置き場所の YAML にある起点 FN-001 の行。
+# 注記の欄（この試験で足すのは status・note）と、名前の対応表の言い換え（受注の登録 → 受注登録）は中身に数えない
+UP = {"設計": ("docs/00-project/", "docs/01-requirements/"),
+      "受け入れ": ("docs/00-project/", "docs/01-requirements/", "docs/02-design/", "specs/design/"),
+      "単体テスト仕様": ("docs/00-project/", "docs/01-requirements/", "docs/02-design/", "specs/design/", "specs/features/")}
+NOTE_FIELDS = {"status", "note"}
+
+
+def _plain(v):
+    if isinstance(v, dict):
+        return {k: _plain(x) for k, x in v.items() if k not in NOTE_FIELDS}
+    if isinstance(v, list):
+        return [_plain(x) for x in v]
+    return v.replace("受注の登録", "受注登録") if isinstance(v, str) else v
+
+
+def _upstream(root, pstage, origin="FN-001"):
+    """組の下流の段より前の段の YAML から、起点の行を原本の控えから直に拾う（ファイル → 注記と言い換えを除いた行）。"""
+    import yaml
+    out = {}
+    for f in sorted(root.rglob("*.yaml")):
+        rel = f.relative_to(root).as_posix()
+        if not rel.startswith(UP[pstage]) or rel == impact.REVIEWS:
+            continue
+        doc = yaml.safe_load(f.read_text(encoding="utf-8")) or {}
+        rows = doc.get("items") if isinstance(doc, dict) and isinstance(doc.get("items"), list) else [doc]
+        for r in rows:
+            if isinstance(r, dict) and r.get("id") == origin:
+                out[rel] = _plain(r)
+    return out
+
+
+STAGE_OF_PAIR = {pid: st for pid, st in PAIRS.values()}
+
+
 class _Seq:
-    """操作の並びを当てる小さな案件。model は試験の側で持つ起点 FN-001 の中身（注記と言い換えを除く）。"""
+    """操作の並びを当てる小さな案件。要件の FN-001 と設計の機能一覧の FN-001 を、試験の側の model から書く。"""
 
     def __init__(self, root):
         self.root, self.base, self.tags, self.n = root, "req/v1", 1, 0
-        self.model = {"present": True, "name": "受注登録", "note": False, "moved_id": False}
+        self.model = {"present": True, "name": "受注登録", "note": False, "moved_id": False, "design": True, "timeout": 0}
         self.base_model = dict(self.model)
-        self.out: dict[str, tuple] = {}        # 直前の回しで要確認に出た組 → そのときの中身
-        self.confirmed: dict[str, tuple] = {}  # 確認済にした組 → 確認したときの中身
+        self.out: dict[str, dict] = {}        # 直前の回しで要確認に出た組 → そのときの上流の行
+        self.confirmed: dict[str, dict] = {}  # 確認済にした組 → 確認したときの上流の行
         (root / RENAME_FILE).write_text("state_values:\n  - {old: 受注登録, new: 受注の登録}\n", encoding="utf-8")
-
-    def key(self):
-        m = self.model
-        return ("無い",) if not m["present"] or m["moved_id"] else ("行", m["name"].replace("受注の登録", "受注登録"))
 
     def write(self):
         m, rows = self.model, []
@@ -608,12 +639,18 @@ class _Seq:
             rows.append(f"  - {{id: {'FN-009' if m['moved_id'] else 'FN-001'}, name: {m['name']}{note}, br: [BR-001]}}\n")
         rows.append("  - {id: FN-002, name: 在庫照会, br: [BR-000]}\n")
         (self.root / FR).write_text("items:\n" + "".join(rows), encoding="utf-8")
+        t = f", timeout: {m['timeout']}" if m["timeout"] else ""
+        (self.root / FNS).write_text("items:\n" + (f"  - {{id: FN-001, screens: [SC-001], rules: [RL-01]{t}}}\n" if m["design"] else "  []\n"),
+                                     encoding="utf-8")
+
+    def snap(self, pid):
+        return _upstream(self.root, STAGE_OF_PAIR.get(pid, "単体テスト仕様"))
 
     def run(self, stages):
         self.out = {}
         for stage in stages:
             for p in impact.run_stage(self.root, stage, self.base, None, record=True)["pairs"]:
-                self.out[p["id"]] = self.key()
+                self.out[p["id"]] = self.snap(p["id"])
 
     def do(self, op, rng):
         m = self.model
@@ -630,6 +667,11 @@ class _Seq:
             m["name"] = m["name"].replace("受注登録", "受注の登録")
         elif op == "注記だけ":
             m["note"] = not m["note"]
+        elif op == "設計の行を変える":
+            self.n += 1
+            m.update(design=True, timeout=self.n)
+        elif op == "設計の行を消す":
+            m["design"] = False
         elif op == "比べる元を進める":
             self.tags += 1
             git(self.root, "add", "-A")
@@ -648,32 +690,63 @@ class _Seq:
         self.write()
 
 
-SEQ_OPS = ("変える", "元に戻す", "行を消す", "ID を付け替える", "言い換えだけ", "注記だけ", "比べる元を進める",
-           "段を 1 つ回す", "3 段を順に回す", "出た組を全部確認する")
+SEQ_OPS = ("変える", "元に戻す", "行を消す", "ID を付け替える", "言い換えだけ", "注記だけ", "設計の行を変える", "設計の行を消す",
+           "比べる元を進める", "段を 1 つ回す", "3 段を順に回す", "出た組を全部確認する")
+# 必ず入れる並び: 版の承認（比べる元を進める）→ 注記か言い換え → 設計の行の変更・削除（見直し 753a96ef の穴）
+SEQ_FIXED = [[a, b, c] for a in ("比べる元を進める",) for b in ("注記だけ", "言い換えだけ") for c in ("設計の行を変える", "設計の行を消す")]
+SEQ_FIXED += [["比べる元を進める", "注記だけ", "言い換えだけ", "設計の行を変える"], ["設計の行を変える", "比べる元を進める", "言い換えだけ", "設計の行を消す"]]
+SEQ_CHUNKS = 4
 
 
-def test_操作の並びのどれでも_行き止まりにならず_黙って通らない(tmp_path):
-    """要件を変えて 4 組を確認済にした後、操作を 4〜5 個並べる（種を決めた乱数で 80 並び。全部の操作が出る）。
-    並びの後に 3 段を順に回して出た組を全部確認したとき、(1) 関門が 0 件になる (2) 確認したときから中身
-    （注記と名前の対応表の言い換えを除く）が変わった組は、どこかの段の出力に出る。"""
+def _seqs():
     import random
     rng = random.Random(20261225)
-    seqs = [[rng.choice(SEQ_OPS) for _ in range(rng.choice((4, 5)))] for _ in range(80)]
-    assert set(SEQ_OPS) <= {op for s in seqs for op in s}
+    out = SEQ_FIXED + [[rng.choice(SEQ_OPS) for _ in range(rng.choice((4, 5)))] for _ in range(100)]
+    assert set(SEQ_OPS) <= {op for s in out for op in s}
+    return out
+
+
+def _check_seq(root, seq, rng):
+    """並びを当て、3 段を順に回して出た組を全部確認する。破れがあれば文を返す。"""
+    s = _Seq(root)
+    for op in ("変える", "3 段を順に回す", "出た組を全部確認する", *seq):
+        s.do(op, rng)
+    must = {pid for pid, k0 in s.confirmed.items() if k0 != s.snap(pid)}   # 確認した時から中身が変わった組
+    seen = _round(root, s.base)
     bad = []
-    for k, seq in enumerate(seqs):
-        root = _case_root(tmp_path, f"s{k}")
-        s = _Seq(root)
-        s.do("変える", rng)
-        s.do("3 段を順に回す", rng)
-        s.do("出た組を全部確認する", rng)
-        for op in seq:
-            s.do(op, rng)
-        now = s.key()
-        must = {pid for pid, k0 in s.confirmed.items() if k0 != now and _status(root).get(pid) == "確認済"}
-        seen = _round(root, s.base)
-        if not must <= seen:
-            bad.append(f"黙って通る: {' → '.join(seq)}。出なかった組 {sorted(must - seen)}")
-        if _open(root):
-            bad.append(f"行き止まり: {' → '.join(seq)}。残った組 {_open(root)}")
+    if not must <= seen:
+        bad.append(f"黙って通る: {' → '.join(seq)}。出なかった組 {sorted(must - seen)}")
+    if _open(root):
+        bad.append(f"行き止まり: {' → '.join(seq)}。残った組 {_open(root)}")
+    return bad
+
+
+@__import__("pytest").mark.parametrize("chunk", range(SEQ_CHUNKS))
+def test_操作の並びのどれでも_行き止まりにならず_黙って通らない(tmp_path, chunk):
+    """要件を変えて 4 組を確認済にした後、操作を並べる（必ず入れる並び 6 本と、種を決めた乱数で 4〜5 個の並び 100 本。
+    全部の操作が出る。4 つに分けて並べて回す）。並びの後に 3 段を順に回して出た組を全部確認したとき、
+    (1) 関門が 0 件になる (2) 確認した時から、組の下流の段より前の起点の行（注記と言い換えを除く。試験の側で原本から
+    直に拾う）が変わった組は、どこかの段の出力に出る。"""
+    import random
+    seqs = _seqs()
+    bad = []
+    for k in range(chunk, len(seqs), SEQ_CHUNKS):
+        bad += _check_seq(_case_root(tmp_path, f"s{k}"), seqs[k], random.Random(k))
     assert not bad, "\n".join(bad)
+
+
+def test_版の承認の後に要件は注記か言い換えだけ_設計の行は中身を変えると_受け入れと単体の組が出る(tmp_path):
+    for name, req in (("注記だけ", ("name: 受注登録（電話）,", "name: 受注登録（電話）, status: 確定,")),
+                      ("言い換えだけ", ("受注登録（電話）", "受注の登録（電話）"))):
+        root = _case_root(tmp_path, name)
+        _confirmed_after(root, (FR, "name: 受注登録,", "name: 受注登録（電話）,"))
+        git(root, "add", "-A")
+        git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "2")
+        git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "tag", "-a", "req/v2", "-m", "v2")
+        (root / RENAME_FILE).write_text("state_values:\n  - {old: 受注登録, new: 受注の登録}\n", encoding="utf-8")
+        edit(root, FR, *req)
+        edit(root, FNS, "rules: [RL-01]}", "rules: [RL-01], timeout: 30}")
+        seen = _round(root, "req/v2")
+        assert {PAIRS["受け入れ"][0], PAIRS["単体テスト仕様"][0]} <= seen, (name, seen)
+        assert PAIRS["設計の機能一覧"][0] not in seen   # 設計の組の見る行（要件の行）は注記か言い換えだけ
+        assert _open(root) == []

@@ -992,15 +992,20 @@ def split_types(estimate: dict | None, defaults: dict, phases: list[dict]) -> tu
 def write_types(path: pathlib.Path, plan: dict[str, list[dict]]) -> list[str]:
     """見積の原本の作業の行（1 行の flow）を、分けた作業の行に置き換える。書けなかった key を返す。"""
     lines = path.read_text(encoding="utf-8").splitlines()
+    # work_days の節（次の一番上の項目まで）の中だけを探す。calculated.by_type などにも同じ key の 1 行がある
+    top = re.compile(r"^[A-Za-z_][\w-]*:")
+    lo = next((i for i, ln in enumerate(lines) if ln.startswith("work_days:")), len(lines))
+    hi = next((i for i in range(lo + 1, len(lines)) if top.match(lines[i])), len(lines))
     left = []
     for key, rows in plan.items():
         pat = re.compile(rf"^(\s*)- \{{key:\s*['\"]?{re.escape(key)}['\"]?,")
-        at = next((i for i, ln in enumerate(lines) if pat.match(ln) and ln.rstrip().endswith("}")), None)
+        at = next((i for i in range(lo, hi) if pat.match(lines[i]) and lines[i].rstrip().endswith("}")), None)
         if at is None:
             left.append(key)
             continue
         ind = pat.match(lines[at]).group(1)
         lines[at:at + 1] = [f"{ind}- " + yaml.safe_dump(r, allow_unicode=True, default_flow_style=True, sort_keys=False, width=10**6).strip() for r in rows]
+        hi += len(rows) - 1
     path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
     return left
 

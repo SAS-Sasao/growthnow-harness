@@ -196,7 +196,7 @@ SCHEMA_LABELS = {
     "on_error": "異常時の処理", "on_fail": "失敗時の対応", "op": "操作", "open_inquiries": "未回答の問合せ",
     "open_issues": "残る課題", "ops": "操作", "options": "選択肢", "over": "超過時", "page": "ページ送り",
     "pairs_with": "対になる段", "paper": "紙の扱い", "parallel_run": "並行稼働", "partner": "相手先", "pass_rate": "合格率",
-    "path": "パス", "patterns": "テストのパターン", "pending": "回答待ちの問合せ", "per_unit": "単位工数", "period": "期間",
+    "path": "パス", "patterns": "テストのパターン", "pending": "回答待ちの問合せ", "per_unit": "単位工数", "split_from": "分けた元の作業", "period": "期間",
     "person": "担当者", "phase_kinds": "フェーズの種類", "pk": "主キー", "plan": "移行計画の行", "plan_end": "完了（予定）",
     "plan_start": "開始（予定）", "pr": "変更の確認依頼 No.", "precondition": "前提条件", "privacy": "個人情報の扱い",
     "project_goals": "PJ の目標", "protection": "データの保護", "rate": "単価", "rates": "単価", "ratio": "比率",

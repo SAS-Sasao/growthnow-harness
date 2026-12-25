@@ -1,0 +1,24 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 受入テスト
+  renders_to:
+  - doc: DOC-T09
+    part: '1'
+  - doc: DOC-T09
+    part: '2'
+policy:
+  who: ここに受入テストを行う人を書く   # 受入テストを行う人（発注元）
+  support: ここに開発側の支えを書く
+  accept: ここに受け入れの判定を書く   # 受け入れの判定（検収に進む条件）
+items:
+- id: AT-01
+  name: ここに名前を書く
+  process: BP-01   # 業務要件定義書の業務
+  br:   # 確かめる業務要件
+  - BR-001
+  actor: ここに行う人を書く   # 行う人（発注元の役割）
+  steps:
+  - ここに手順を書く
+  expected:
+  - ここに期待する結果を書く
+  criteria: ここに合否の基準を書く   # 合否の基準（数か、はい・いいえで決まる文）

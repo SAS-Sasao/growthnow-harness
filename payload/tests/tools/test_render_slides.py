@@ -375,8 +375,10 @@ def test_大日程の見本は表の格子に矢羽根を重ね_未決と仮の�
     assert gs.top + sum(r.height for r in t.rows) <= rs.TABLE_ROOM
     names = [sh.name for sh in s.shapes]
     arrows = [sh for sh in s.shapes if sh.name.startswith("矢羽根:")]
-    assert len(arrows) == 6 and arrows[0].auto_shape_type == rs.MSO_SHAPE.PENTAGON and arrows[1].auto_shape_type == rs.MSO_SHAPE.CHEVRON
-    assert names.count("印:終了 未決") == 1 and names.count("印:開始 未決") == 1 and names.count("印:仮") == 5
+    # 見本はフェーズの原本の単位（基本設計・詳細設計、内部結合・外部結合・総合・受入）で切る（CI の W12 の後に見本を切り直した）
+    assert [p["name"] for p in sm["phases"]][2:4] == ["基本設計", "詳細設計"], [p["name"] for p in sm["phases"]]
+    assert len(arrows) == 10 and arrows[0].auto_shape_type == rs.MSO_SHAPE.PENTAGON and arrows[1].auto_shape_type == rs.MSO_SHAPE.CHEVRON
+    assert names.count("印:終了 未決") == 1 and names.count("印:開始 未決") == 1 and names.count("印:仮") == 9
     assert sum(n.startswith("里程標:") for n in names) == 4 and "今月の線" in names
 
 

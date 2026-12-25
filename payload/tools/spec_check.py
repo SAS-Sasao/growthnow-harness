@@ -136,7 +136,7 @@
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）/
         2 版目からの改訂の種別（内容・誤字・体裁）か承認者が無い・内容の改訂を発注元が承認していない・誤字・体裁だけの版に行や数字の差がある
         （作業中は警告・フェーズゲートはエラー。--gate-name を渡すと、その版の記録が無いことも出す）
-  Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
+  Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID（同じファイルの中も）・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
      Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
      Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
@@ -332,6 +332,7 @@ class Repo:
 
         # ID の登録簿（定義する場所は 1 つ。functions.yaml と詳細の画面は既存の ID を広げるだけ）
         self.ids: dict[str, str] = {}
+        self.twice: set[tuple[str, str]] = set()   # 同じファイルの中で重なった（ID, ファイル）
         self.deleted: dict[str, str] = {}   # 削除にした行（status: 削除。ID は使い回さないので行は残す）の ID → 置き換え先（replaced_by）
         defs = [(self.rp(n), d, False) for n, d in self.req.items()]
         defs += [(self.dp(n), d, n in EXTENDS) for n, d in self.design.items()]
@@ -400,6 +401,9 @@ class Repo:
             return
         if i in self.ids and self.ids[i] != where:
             self.rep.err("Y2", where, f"{i} が 2 か所で定義されている（{self.ids[i]}）")
+        elif i in self.ids and (i, where) not in self.twice:
+            self.twice.add((i, where))   # 3 回目からは言わない
+            self.rep.err("Y2", where, f"{i} が同じファイルの中で 2 回定義されている")
         self.ids[i] = where
 
     def api_ops(self):
@@ -1134,16 +1138,69 @@ def check_unit_tests(repo: Repo, rep: Report):
             found |= ids
     if not repo.units:
         return
-    for i in sorted(unit_test_scope(repo, rep) - found):
-        rep.err("U3", "tests/unit/", f"{i} のテストが無い")
+    for i, why in sorted(unit_test_scope(repo, rep, found).items()):
+        if i not in found:
+            rep.err("U3", "tests/unit/", f"{i} （{why}）のテストが無い")
 
 
-def unit_test_scope(repo: Repo, rep: Report) -> set[str]:
-    """テストが要る UT の ID: 最新の凍結の版の本文の features に入っていて、確定の一覧（test_lock.py）がある feature の UT。
-    実装は feature ごとの周なので、まだ周の来ていない feature の分は求めない。
-    UT の機能は fn の列の先頭（無ければ出どころからたどる）。機能を受け持つ feature は、その @FN を一番多く付けている
-    feature（同じ数なら全部）。タグを付けた feature の全部にすると、ほかの feature の筋書きが 1 回触れただけの機能の分まで
-    1 周で求めることになる。どの feature も受け持たない UT は、全部の feature が対象になったときに求める。"""
+def unit_owners(repo: Repo, features: list[str]) -> dict[str, tuple[set[str], str]]:
+    """UT の ID → (受け持つ feature, その理由)。実装は feature ごとの周なので、UT はそれを作る feature に求める。
+    1. 機能を選ぶ: fn の列の先頭（無ければ出どころからたどった機能の全部）。ただし、作るモジュール（target.module）の機能
+       （modules.yaml の fn）に先頭が無く、fn の列の後ろにあれば、そちら（受注のデータを移行の道具で入れる UT は、移行が作る）
+    2. feature を選ぶ: その @FN を一番多く付けている feature。タグを付けた feature の全部にすると、ほかの feature の筋書きが
+       1 回触れただけの機能の分まで 1 周で求めることになる
+    3. 同じ数なら、その中で、作るモジュールの機能の @FN を一番多く付けている feature。絞れなければ全部（どの周でも求める）
+    どこかで手がかりが無ければ、手前の決め方に戻す。feature の無い UT は、全部の feature が対象になったときに求める。"""
+    import freeze_scope
+    tags: dict[str, dict[str, int]] = {}                           # 機能 → {feature: @FN を付けた回数}
+    for name, f in zip(features, repo.features):
+        for block in freeze_scope._tag_blocks(f):
+            for t in block:
+                if t.startswith("FN-"):
+                    tags.setdefault(t, {})
+                    tags[t][name] = tags[t].get(name, 0) + 1
+
+    def most(fns: list[str]) -> set[str]:
+        total: dict[str, int] = {}
+        for fn in fns:
+            for name, k in tags.get(fn, {}).items():
+                total[name] = total.get(name, 0) + k
+        return {n for n, k in total.items() if k == max(total.values())}
+
+    made = {str(m.get("id")): [str(x) for x in as_list(m.get("fn"))] for m in items_of(repo.d("modules.yaml"))}
+    derived = freeze_scope.functions_by_id(repo) if any(not ut.get("fn") for _, ut in repo.units) else {}
+    out: dict[str, tuple[set[str], str]] = {}
+    for _where, ut in repo.units:
+        uid = str(ut.get("id"))
+        written = [str(x) for x in as_list(ut.get("fn")) if str(x).startswith("FN-")]
+        fns = written[:1] or sorted(derived.get(uid, set()))
+        target = ut.get("target")
+        module = str(target.get("module")) if isinstance(target, dict) else ""
+        makes = made.get(module, [])
+        later = [fn for fn in written[1:] if fn in makes and fn in tags]
+        by = ""
+        if later and written[0] not in makes:
+            fns, by = later[:1], f"{module} が作る "
+        owners: set[str] = set()
+        why = []
+        for fn in fns:
+            top = most([fn])
+            note = f"{by}{fn} の @ が一番多い"
+            if len(top) > 1:
+                top = top & most(makes) or top
+                note = f"{by}{fn} の @ は同じ数で、" + (f"{module} の機能の @ が一番多い" if len(top) == 1 else "作るモジュールからも 1 つに絞れない")
+            if top:
+                owners |= top
+                why.append(note)
+        before = out.get(uid, (set(), ""))   # 番号の重なり（Y2）を直すまでの間も、どの行の受け持ちも落とさない
+        out[uid] = (before[0] | owners, "・".join(dict.fromkeys([x for x in [before[1], *why] if x])))
+    return out
+
+
+def unit_test_scope(repo: Repo, rep: Report, found: set[str]) -> dict[str, str]:
+    """テストが要る UT の ID → 受け持ちの feature とその理由: 最新の凍結の版の本文の features に入っていて、確定の一覧
+    （test_lock.py）がある feature の UT。まだ周の来ていない feature の分は求めない。受け持ちは unit_owners で決める。
+    feature ごとの UT の数と抜けの数（found に無い数）を情報の行に出す。"""
     import freeze_scope
     import test_lock
     base = repo.root / freeze_scope.FEATURES_DIR
@@ -1154,7 +1211,7 @@ def unit_test_scope(repo: Repo, rep: Report) -> set[str]:
         if locks:
             rep.warn("U3", test_lock.LOCKS, "確定の一覧はあるが、凍結の版のタグ spec/v* が手元に無いので、単体テストの抜けを見ていない"
                                             "（浅い checkout なら git fetch --tags）")
-        return set()
+        return {}
     body = test_lock.git(repo.root, "tag", "-l", "--format=%(contents)", tag).stdout
     line = re.search(r"^features: (.*)$", body, re.M)
     names = line[1].split() if line else ["all"]   # features の行の無い版は、部分の凍結より前の形（全部の凍結）
@@ -1185,25 +1242,19 @@ def unit_test_scope(repo: Repo, rep: Report) -> set[str]:
                      f"確定の一覧 {lock} が {freeze_scope.FEATURES_DIR} のどれにも当たらない（その分の単体テストの抜けは見ていない）")
         locked |= hit
     target = frozen & locked
-    if target == set(features):
-        need = {ut.get("id") for _, ut in repo.units}
-    else:
-        owners: dict[str, dict[str, int]] = {}                     # 機能 → {feature: @FN を付けた回数}
-        for name, f in zip(features, repo.features):
-            for tags in freeze_scope._tag_blocks(f):
-                for t in tags:
-                    if t.startswith("FN-"):
-                        owners.setdefault(t, {})
-                        owners[t][name] = owners[t].get(name, 0) + 1
-        main = {fn: {n for n, k in c.items() if k == max(c.values())} for fn, c in owners.items()}
-        derived = freeze_scope.functions_by_id(repo) if any(not ut.get("fn") for _, ut in repo.units) else {}
-        need = set()
-        for _where, ut in repo.units:
-            own = [str(x) for x in as_list(ut.get("fn")) if str(x).startswith("FN-")][:1] or derived.get(str(ut.get("id")), set())
-            if any(main.get(fn, set()) & target for fn in own):
-                need.add(ut.get("id"))
-    rep.add("info", "U3", "tests/unit/", f"単体テストの抜けを見るのは、凍結して確定した feature {len(target)} 本の UT {len(need)} 件"
-                                         f"（単体テスト仕様は全部で {len(repo.units)} 件）")
+    owners = unit_owners(repo, features)
+    whole = target == set(features)
+    need = {i: f"{'・'.join(sorted(o))} の受け持ち。{why}" if o else "受け持ちの feature は無いが、全部の feature が確定した"
+            for i, (o, why) in owners.items() if o & target or (whole and not o)}
+    groups = [(f, [i for i in need if f in owners[i][0]]) for f in sorted(target)]
+    groups.append(("受け持ちなし", [i for i in need if not owners[i][0]]))
+    counts = " / ".join(f"{name}: UT {len(ids)} 件・抜け {len(set(ids) - found)} 件" for name, ids in groups if ids)
+    rest = sorted(i for i, (o, _) in owners.items() if not o and i not in need)
+    rep.add("info", "U3", "tests/unit/",
+            f"単体テストの抜け {len(set(need) - found)} 件" + (f"（{counts}）" if counts else "")
+            + f"。見るのは、凍結して確定した feature {len(target)} 本の UT {len(need)} 件（単体テスト仕様は全部で {len(repo.units)} 件）"
+            + (f"。受け持ちなしの {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）は、全部の feature が確定したときに求める"
+               if rest else ""))
     return need
 
 
@@ -2062,7 +2113,8 @@ def check_wbs(repo: "Repo", rep: Report):
     W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）/
     W4 L1〜L5 の名前が長く、Excel の L6 の列を広げた（原本に短い名前 label を書く）/
     W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない文書（廃止・テーラリング）の行と内部管理の文書の客先の作業 /
-    W9 作成が終わったのに生成したファイルが無い / W10 章で分けた行が 3 行より多い・要件定義の文書を章の連続した範囲で重ならず全部の章を覆う形に分けていない / W11 分かれる文書の行とファイルが 1 対 1 でない。
+    W9 作成が終わったのに生成したファイルが無い / W10 章で分けた行が 3 行より多い・要件定義の文書を章の連続した範囲で重ならず全部の章を覆う形に分けていない / W11 分かれる文書の行とファイルが 1 対 1 でない /
+    W12 大日程の第 1 階層・全体テスト計画の段がフェーズの原本の複数のフェーズを束ねている・原本の順でない（tools/wbs_phases.py）。
     作業（L6）を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
     import wbs_sheet
     doc = repo.r("plan.yaml")
@@ -2079,6 +2131,15 @@ def check_wbs(repo: "Repo", rep: Report):
             statuses = None
     where = repo.rp("plan.yaml")
     for level, code, msg in wbs_sheet.check(doc, statuses):   # 詳細な WBS が無くても、フェーズの古い名前は知らせる（W2。指摘 107）
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+    # W12 大日程の第 1 階層・全体テスト計画の段がフェーズの原本の単位で切れているか（tools/wbs_phases.py。オーナー 2026-12-25）
+    import wbs_phases
+    phs = wbs_phases.load_phases(repo.root)
+    for level, code, msg in wbs_phases.check(doc, phs):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+    for level, code, msg in wbs_phases.check_levels(repo.r("test-plan.yaml"), phs):
+        (rep.err if level == "error" else rep.warn)(code, repo.rp("test-plan.yaml"), msg)
+    for level, code, msg in wbs_phases.check_kinds(repo.root, doc):   # 結合テストのシナリオの行を置くフェーズが無い（独立レビュー F9）
         (rep.err if level == "error" else rep.warn)(code, where, msg)
     if "wbs" not in doc:
         return

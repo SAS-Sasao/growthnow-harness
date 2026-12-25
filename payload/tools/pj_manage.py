@@ -378,8 +378,13 @@ STAGE_KINDS = [
                     "運用の手順・障害の記録", "発注元の確認")),
     (("受入",), ("発注元が業務の流れを通して確認する", "総合テストに合格", "受入の基準を満たし、残る欠陥の扱いを合意",
                 "受入の結果・E2E のエビデンス", "発注元の受入")),
-    (("総合",), ("業務の流れと非機能（性能・セキュリティ・復旧）を通して確認する", "結合テストに合格し、検証の環境がそろう",
+    (("総合",), ("業務のシナリオに近い形で全体を通し、非機能（性能・セキュリティ・復旧）も確認する", "外部結合テストに合格し、検証の環境がそろう",
                 "全体テスト計画の合格の基準を満たす", "総合テストの結果", "発注元の確認")),
+    (("外部結合",), ("作るシステムの外（外部のシステム・外部のサービス）との連携を、相手の試験の環境とつないで確認する",
+                  "内部結合テストに合格し、相手のシステムの試験の環境と日程がそろう", "全体テスト計画の合格の基準を満たす",
+                  "外部結合テストの結果", "開発側の PM の確認")),
+    (("内部結合",), ("作るシステムの内部で完結する機能どうし・業務のまとまりの間のつながりを確認する", "対象の機能が単体テストに合格し、確認して反映済",
+                  "全体テスト計画の合格の基準を満たす", "内部結合テストの結果", "開発側の PM の確認")),
     (("結合",), ("機能どうし、外部のシステムとのつながりを確認する", "対象の機能が単体テストに合格し、確認して反映済",
                 "全体テスト計画の合格の基準を満たす", "結合テストの結果", "開発側の PM の確認")),
     (("提案", "契約", "企画"), ("見積と提案をまとめ、範囲・費用・進め方を合意する", "発注元の要望（RFP・議事録など）がそろう",
@@ -387,7 +392,7 @@ STAGE_KINDS = [
     (("要件",), ("業務要件・機能要件・非機能要件・PJ の計画を決める", "発注元の要望（RFP・議事録など）がそろう",
                 "原本がそろい、自動の確認で誤りが 0 件", "要件定義書・PJ 計画書", "発注元の確認")),
     (("基本設計",), ("業務ごとの機能・画面・帳票・外部 IF・データを決める", "要件定義の入口の確認を通る",
-                  "レビューの指摘が完了し、要件との対応に抜けが無い", "基本設計書・結合テスト仕様書", "発注元の確認")),
+                  "指摘が完了し、要件との対応に抜けが無い", "基本設計書・内部結合と外部結合のテスト仕様書", "発注元の確認")),
     (("詳細設計",), ("実装できる粒度まで決め、仕様にする", "対象の業務の基本設計が確認済", "設計のレビューを通り、仕様を確定できる",
                   "詳細設計書・単体テスト仕様書・仕様", "仕様の確定の承認")),
     (("設計",), ("業務ごとの機能・画面・帳票・外部 IF・データを決め、実装できる粒度の仕様にする", "要件定義の入口の確認を通る",
@@ -396,7 +401,17 @@ STAGE_KINDS = [
                         "テストが全て成功し、レビューが基準以上", "ソースコード・テスト・エビデンス", "開発側の承認")),
     (("テスト",), ("全体テスト計画の観点で確認する", "前の工程の出口を満たす", "全体テスト計画の合格の基準を満たす", "テストの結果", "発注元の確認")),
 ]
-GENERIC_STAGES = ["要件定義", "基本設計", "詳細設計", "実装と単体テスト", "結合テストと総合テストと受入テスト", "移行とリリース"]
+# 大日程が無いときの工程の表: フェーズの原本の要件定義から移行まで（tools/wbs_phases.py。原本の順と名前）
+FIRST_STAGE, LAST_STAGE = "要件定義", "移行"
+
+
+def generic_stages() -> list[str]:
+    import wbs_phases
+    names = wbs_phases.targets(wbs_phases.load_phases())
+    return names[names.index(FIRST_STAGE):names.index(LAST_STAGE) + 1]
+
+
+GENERIC_STAGES = generic_stages()
 
 
 def _stage_row(name: str) -> dict:
@@ -567,8 +582,17 @@ def catalog_docs(root: pathlib.Path | None = None) -> list[dict]:
     return docs or render_forms.load_catalog(DP_ROOT)[0].get("documents") or []   # 目録の無い根は汎用版の目録
 
 
+def level_pairs() -> dict[str, str]:
+    """テストの段のフォルダ → V 字で対になる左の工程（フェーズの原本の pairs_with。tools/wbs_phases.py）。"""
+    import wbs_phases
+    folders = DP.LEVELS.get("T", ("", {}))[1]
+    return {folders.get(_s(p.get("name")), _s(p.get("name"))): _s(p.get("pairs_with"))
+            for p in wbs_phases.load_phases(DP_ROOT) if p.get("test") and _s(p.get("pairs_with"))}
+
+
 def layout_rows(docs: list[dict]) -> list[dict]:
-    """フォルダ構成と配置の行。置き場所は tools/deliverable_paths.py の関数から引く。発注元に見せる文書だけ（社内の文書・作らない文書・廃止は除く）。"""
+    """フォルダ構成と配置の行。置き場所は tools/deliverable_paths.py の関数から引く。発注元に見せる文書だけ（社内の文書・作らない文書・廃止は除く）。
+    設計とテストは段のフォルダ（31-基本設計・41-単体テスト…）ごとの行にし、テストの段には V 字で対になる工程を添える。"""
     groups: dict[str, list[str]] = {}
     review = None
     for d in docs:
@@ -582,16 +606,50 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         name = _s(d.get("name"))
         if d.get("supplement"):   # 公的な様式の写しは、様式の名前を省いて 1 行に収める
             name = re.sub(r"（[^）]*）", "", name) + "（公的な様式）"
-        groups.setdefault(DP.stage_dir(d), []).append((_s(d.get("id")), name))
+        groups.setdefault(DP.join(DP.stage_dir(d), DP.level_dir(d)), []).append((_s(d.get("id")), name))
+    own = {v: k for k, v in DP.STAGES.items()}
 
-    def some(docs_):   # 全部を並べると行が長くなり、表が何枚にも割れる。先の 3 つと件数だけを出し、全部は成果物一覧で見る
+    def some(folder, docs_):   # 全部を並べると行が長くなり、表が何枚にも割れる。先の 3 つと件数だけを出し、全部は成果物一覧で見る
         names = [n for _, n in sorted(docs_)]
-        return "・".join(names) if len(names) <= 4 else f"{'・'.join(names[:3])} ほか {len(names) - 3} 件"
-    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(groups[k])} for k in sorted(groups)]
+        if len(names) <= 4:
+            return "・".join(names)
+        # ID の工程の文字と違うフォルダに置く文書（インフラの文書を phase の工程に置く等）は、どこにあるか分かるよう名前を出す
+        letter = own.get(folder.split("/")[0], "")
+        guests = [n for i, n in sorted(docs_) if letter and not i.startswith(f"DOC-{letter}") and n not in names[:3]]
+        return f"{'・'.join(names[:3])} ほか {len(names) - 3} 件" + (f"（{'・'.join(guests)}を含む）" if guests else "")
+    pairs = level_pairs()
+
+    def pair(k):
+        left = pairs.get(k.split("/")[-1])
+        return f"（{left}と対）" if left else ""
+    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(k, groups[k]) + pair(k)} for k in sorted(groups)]
     if review is not None:
-        place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW)
-        rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル）"})
+        place = DP.join(DP.OUT, "{工程}", "{段}", "{文書のフォルダ}", DP.REVIEW)
+        rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル。{{段}} は設計とテストだけ）"})
     return rows
+
+
+def slide_layout_rows(rows: list) -> list[list[str]]:
+    """スライド用のフォルダ構成の行（[フォルダ, 置く文書]）。段のフォルダ（31-基本設計・41-単体テスト…）の行は、工程のフォルダの 1 行にまとめ、
+    段のフォルダの名前を並べる（スライドは要約。段ごとの行と置く文書は文書の表に残す。段ごとのままだと表が 3 枚に割れる）。"""
+    out: list[list[str]] = []
+    merged: dict[str, list[str]] = {}
+    head = DP.OUT + "/"
+    for r in rows:
+        folder, docs = str(r[0]), str(r[1])
+        parts = folder[len(head):].strip("/").split("/") if folder.startswith(head) else []
+        if len(parts) == 2 and parts[0] in {DP.STAGES[k] for k in DP.LEVELS}:
+            key = f"{head}{parts[0]}/"
+            if key not in merged:
+                merged[key] = []
+                out.append([key, ""])
+            merged[key].append(parts[1])
+            continue
+        out.append([folder, docs])
+    for r in out:
+        if r[0] in merged:
+            r[1] = "段ごとのフォルダ: " + "・".join(merged[r[0]])
+    return out
 
 
 def doc_control_default(plan: dict) -> dict:

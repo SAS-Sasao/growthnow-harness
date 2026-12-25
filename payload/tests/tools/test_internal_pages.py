@@ -305,6 +305,7 @@ def _x05_case(tmp_path, names: str | None = "fictional"):
     import textwrap
     import test_onboarding as O
     from test_render import make
+    tmp_path.mkdir(parents=True, exist_ok=True)
     files = {k: v for k, v in O.FILES.items() if k != "project.yaml"}
     root = make(tmp_path, files)
     (root / "project.yaml").write_text(textwrap.dedent(O.FILES["project.yaml"]), encoding="utf-8")

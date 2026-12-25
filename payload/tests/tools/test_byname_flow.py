@@ -146,7 +146,8 @@ def file_of(case, doc, ext):
 
 
 def squeeze(rows_):
-    return [[re.sub(r"\s+|〔原本の変更[^〕]*〕", "", str(c or "")) for c in r] for r in rows_]
+    """比べない違いを落とす: 折り返しと空白・文書ごとに違う〔原本の変更 N 件〕・スライドが文の終わりに付ける「。」（前からの書き方）。"""
+    return [[re.sub(r"\s+|〔原本の変更[^〕]*〕|。$", "", str(c or "")) for c in r] for r in rows_]
 
 
 def table_in(path) -> list[list[str]]:

@@ -67,6 +67,21 @@ def sha256(path: pathlib.Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def stop_mark(e: BaseException) -> dict:
+    """手順を止めた例外の印。NG（error）は Exception と pytest の Failed（pytest.fail）だけ。
+    KeyboardInterrupt・SystemExit などは中断（aborted）、pytest.skip・pytest.xfail は飛ばし（skipped）で、どちらも判定は未実施
+    （最後の見直し F1。飛ばした試験や Ctrl-C で止めた回を不合格と出さない）。"""
+    first = str(e).strip().splitlines()[0] if str(e).strip() else ""
+    text = f"{type(e).__name__}: {first}"[:300]
+    names = {c.__name__ for c in type(e).__mro__}   # pytest の例外は __module__ が builtins に見えるので、祖先の名前で見る
+    pytest_outcome = "OutcomeException" in names
+    if pytest_outcome and names & {"Skipped", "XFailed"}:   # XFailed は Failed の子なので先に見る
+        return {"skipped": text}
+    if isinstance(e, Exception) or (pytest_outcome and "Failed" in names):
+        return {"error": text}
+    return {"aborted": text}
+
+
 def is_personal(col: str, personal: list[str] | None = None) -> bool:
     return col in (personal or []) or bool(PII_RE.search(col) or PERSON_NAME_RE.search(col))
 
@@ -174,25 +189,27 @@ class Recorder:
                 raise ValueError(f"取る表の指定が正しくない: {d!r}")
         before = {i: self.select(str(d["table"]), str(d.get("where") or ""), d.get("newest")) for i, d in enumerate(db)}
         start = self.clock()
-        error = ""
+        mark: dict = {}
         try:
             yield rid or ""
-        except BaseException as e:   # 手順で止まっても、画面・ログ・DB の後と記録の行は残す（指摘 2）。pytest.fail（Failed）も。例外は投げ直す
-            first = str(e).strip().splitlines()[0] if str(e).strip() else ""
-            error = f"{type(e).__name__}: {first}"[:300]
+        except BaseException as e:   # 手順で止まっても記録の行は残す（指摘 2）。例外はどれも投げ直す
+            mark = stop_mark(e)
             raise
         finally:
-            self._after(it, pattern, no, name, rid, start, page, db, log, before, scenario, error, mask)
+            self._after(it, pattern, no, name, rid, start, page, db, log, before, scenario, mark, mask)
 
     def _after(self, it: str, pattern: str, no: int, name: str, rid: str | None, start: str, page, db: list[dict], log: bool,
-               before: dict, scenario: str, error: str, mask: list | None = None) -> None:
-        """手順の後に取る物。止まった手順（error あり）では、取るのに失敗しても元の例外を隠さず、失敗を記録に書く。"""
+               before: dict, scenario: str, mark: dict, mask: list | None = None) -> None:
+        """手順の後に取る物。止まった手順（error あり）では、取るのに失敗しても元の例外を隠さず、失敗を記録に書く。
+        中断（aborted）と飛ばし（skipped）では画面・ログ・DB を取りにいかない（Ctrl-C の後に待たせない）。印だけ残す。"""
         end = self.clock()
-        rec: dict = {"kind": "step", "it": it, "pattern": pattern, "no": no, "at": end}
+        rec: dict = {"kind": "step", "it": it, "pattern": pattern, "no": no, "at": end, **mark}
         if scenario:
             rec["scenario"] = scenario
-        if error:
-            rec["error"] = error
+        error = mark.get("error", "")
+        if mark and not error:
+            self._append(rec)
+            return
         try:
             self._take(rec, name, rid, start, end, page, db, log, before, mask)
         except Exception as e:

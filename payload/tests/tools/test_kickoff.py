@@ -107,7 +107,7 @@ def _filled(cl):
 
 
 def test_KO_UT_07_使うツールと議事録の承認の行を作る(cl):
-    doc = _filled(cl)
+    doc = _agreed(cl)   # 合意した値はそのまま出る（未合意の印は KO-UT-48）
     tools = kickoff.tool_rows(doc)
     assert [r["kind"] for r in tools] == ["PJ 管理ツール", "会議ツール"]
     assert tools[0]["name"] == "課題管理の共有の場" and "課題" in tools[0]["use"]
@@ -165,9 +165,9 @@ def test_KO_UT_11_PJ計画書のHTMLは添えた取り決めを汎用の表で�
 def test_KO_UT_12_会議ツールは会議体の原本が勝ち無ければ既定(cl):
     import people_sheet
     st = {"meetings": [{"name": "定例"}, {"name": "課題検討会", "tool": "対面"}]}
-    rows = {r["name"]: r for r in people_sheet.meeting_rows(st, {}, _filled(cl))}
+    rows = {r["name"]: r for r in people_sheet.meeting_rows(st, {}, _agreed(cl))}
     assert rows["定例"]["_tool"] == "オンライン会議" and rows["課題検討会"]["_tool"] == "対面"
-    assert rows["定例"]["_approval"] == kickoff.approval_text(_filled(cl))
+    assert rows["定例"]["_approval"] == kickoff.approval_text(_agreed(cl))
     assert "発注元の PM" in rows["定例"]["_approval"] and "2 営業日以内" in rows["定例"]["_approval"]
 
 
@@ -206,10 +206,12 @@ def test_KO_UT_16_客先向けの生成物の利益率と社内の金額はPK4(t
     out = root / "deliverables"
     out.mkdir()
     (out / "a.html").write_text("<p>この案件の提示は 7,000,000 円</p>", encoding="utf-8")
-    hits = kickoff.exposure(root)
-    assert hits and all(lv == "error" and c == "PK4" for lv, c, _ in hits)
+    hits = kickoff.exposure(root)   # 社内の金額だけ（語が同じ行に無い）は警告。エラーは語と同じ行のとき（KO-UT-45）
+    assert [(lv, c) for lv, c, _ in hits] == [("warn", "PK4.値")]
     (out / "a.html").write_text("<p>粗利率の見込み</p>", encoding="utf-8")
-    assert [c for _, c, _ in kickoff.exposure(root)] == ["PK4"]
+    assert [(lv, c) for lv, c, _ in kickoff.exposure(root)] == [("warn", "PK4.語")]
+    (out / "a.html").write_text("<p>粗利率の見込みと提示 7,000,000 円</p>", encoding="utf-8")
+    assert [(lv, c) for lv, c, _ in kickoff.exposure(root)] == [("error", "PK4")]
     (out / "a.html").rename(out / "_社内.html")
     assert kickoff.exposure(root) == []
 
@@ -248,7 +250,7 @@ def test_KO_UT_19_アジャイルの契約前の確認の空きはPK5(tmp_path, 
 
 def test_KO_UT_20_開発の方針の表の先頭に開発方式の行(cl):
     import pj_manage
-    ko = kickoff.blank(cl)
+    ko = _agreed(cl)   # 未合意の印は KO-UT-48
     ko["method"].update({"choice": "ウォーターフォール", "reason": "要件を先に固める"})
     plan = {"development": {"approach": {"items": [{"item": "テスト", "choice": "テスト駆動"}]}}, kickoff.ATTACH: ko}
     rows = pj_manage.section_rows("dev_approach", "items", plan)
@@ -331,7 +333,8 @@ def test_KO_UT_28_取り決めの条件はPK1の件数で決まる(tmp_path, cl)
     r, why = phase_close.assess(root, PHASES, req)["results"]["取り決め"]
     assert r == "満たさない" and "PK1" in why
     doc = _filled(cl)
-    doc["agreements"] = {g: {**a, "status": "対象外", "reason": "試し"} for g, a in doc["agreements"].items()}
+    doc["agreements"] = {g: {**a, "status": "対象外", "reason": "この試しの案件では取り決めを使わないため"}   # 短い理由は通らない（KO-UT-41）
+                         for g, a in doc["agreements"].items()}
     (root / kickoff.FILE).write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
     r, why = phase_close.assess(root, PHASES, req)["results"]["取り決め"]
     assert r == "満たす", why
@@ -377,6 +380,296 @@ def test_KO_UT_32_コミュニケーションの枚の題の数は連絡と報�
     assert render_slides.title_count("communication", plan, tables) == 1
     assert render_slides.title_count("communication", {kickoff.ATTACH: _filled(cl)}, tables[:2]) == 0
     assert render_slides.title_count("configuration", {}, [("x", ["a"], [["1"], ["2"]])]) == 2
+
+
+# ---------------------------------------------------------------- 独立レビューの指摘（S1〜S5・F1〜F6。2026-12-25）
+def _agreed(cl):
+    doc = _filled(cl)
+    doc["agreements"] = {g: {**a, "status": "合意", "agreed_on": "2026-12-01", "agreed_with": "発注元の PM", "due": "2027-01-15"}
+                         for g, a in doc["agreements"].items()}
+    return doc
+
+
+@pytest.mark.parametrize("place", [
+    {"name": "文書の共有の場", "where": "共有のフォルダ", "how": "版ごと", "notify": "チャット"},   # schemas.md の形
+    "文書の共有の場（共有のフォルダ）",
+    [{"name": "文書の共有の場", "where": "共有のフォルダ"}],
+])
+def test_KO_UT_33_文書の置き場所は辞書と文字と並びのどれでも読む(cl, place):
+    html = kickoff.guide_html(["documents"], _agreed(cl), {"plan": {"management": {"documents": {"place": place}}}}, _esc, _table)
+    assert "文書の共有の場" in html and "まだ決めていない" not in html
+
+
+def test_KO_UT_34_レビュー管理の節に取り決めのレビューの期限を出す(cl):
+    import pj_manage
+    doc = _agreed(cl)
+    doc["review"] = {"notify": "提出のチケット", "within": 5, "overdue": "期限の翌日の定例で扱いを決める"}
+    parts = pj_manage.section_parts("review", {kickoff.ATTACH: doc})
+    t = next(p for p in parts if p[0] == "table" and "提出の連絡" in str(p[2]))
+    got = {r[0]: r[1] for r in t[2]}
+    assert got == {"提出の連絡": "提出のチケット", "指摘を返す期限": "5 営業日以内", "期限を過ぎたとき": "期限の翌日の定例で扱いを決める"}
+    assert not any(p[0] == "table" and "提出の連絡" in str(p[2]) for p in pj_manage.section_parts("review", {}))
+
+
+# 参画者は名前で書く（オーナー 2026-12-25 10:00「参画者はBYnameの記載する前提」。前の「既定で名前を出さない」の指示は取り消し）
+ST2 = {"meta": {"names": "fictional"},
+       "items": [{"id": "SH-01", "role": "発注元の PM", "side": "発注元", "dept": "情報システム部", "name": "山田 花子",
+                  "decides": ["要件の確定"], "period": {"from": "2027-01", "to": "2027-06"}, "contact": "チャット"},
+                 {"id": "SH-02", "role": "業務の担当", "side": "発注元", "dept": "営業部"},
+                 {"id": "SH-03", "role": "開発側の PM", "side": "開発側", "dept": "開発部", "name": "Alexander Johnson-Smith",
+                  "decides": ["進め方"]}]}
+NAMED_DOCS = ("取り決めの原本", "ステークホルダー一覧", "PJ 計画書の体制", "会議体一覧", "レビュー記録表", "WBS の担当者", "案件概要",
+              "問合せ一覧", "課題の担当")
+
+
+def test_KO_UT_35_参画者は名前で書きステークホルダー一覧と体制と会議体一覧に名前が出る(tmp_path, cl):
+    import people_sheet
+    from openpyxl import load_workbook
+    st = {**ST2, "meetings": [{"name": "定例", "attendees": ["SH-01", "SH-02", "SH-03"]}]}
+
+    def sheet(kind):
+        out = tmp_path / f"{kind}.xlsx"
+        people_sheet.build(kind, {"stakeholders": st, "kickoff": _agreed(cl)}, out, TODAY)
+        ws = load_workbook(out).active
+        return [c.value for c in ws[1]], [[c.value for c in row] for row in ws.iter_rows(min_row=2)]
+    head, rows = sheet("stakeholders")
+    for col in ("名前", "所属", "部署", "役割", "決めること", "参加する期間", "連絡の手段"):
+        assert col in head, col
+    by = {r[head.index("役割")]: r for r in rows}
+    assert by["発注元の PM"][head.index("名前")] == "山田 花子"
+    assert by["発注元の PM"][head.index("参加する期間")] == "2027-01〜2027-06"
+    assert by["業務の担当"][head.index("名前")] == "営業部・業務の担当（名前は未確認）"   # 分からない人は空にしない
+    head, rows = sheet("meetings")
+    att = rows[0][head.index("出る人")]
+    assert "山田 花子" in att and "Alexander Johnson-Smith" in att and "名前は未確認" in att
+    srcs = {"docs/01-requirements/04-plan/plan.yaml": {"team": [{"role": "発注元の PM", "who": "SH-01"}, {"role": "業務", "who": "SH-02"}]},
+            "docs/01-requirements/02-business/stakeholders.yaml": st}
+    team = kickoff.attach(dict(srcs))["docs/01-requirements/04-plan/plan.yaml"]["team"]
+    assert [r.get("name") for r in team] == ["山田 花子", "営業部・業務の担当（名前は未確認）"]
+    # 名前を書く文書と書かない本文の決まりは 1 か所（security.md）。ほかの決まりと担当の定義はそこを指す
+    sec = (ROOT / ".claude/rules/security.md").read_text(encoding="utf-8")
+    assert "## 人の名前" in sec and all(d in sec for d in NAMED_DOCS) and "メールアドレス・電話番号はどこにも書かない" in sec
+    for f in [ROOT / ".claude/HARNESS.md", *sorted((ROOT / ".claude/agents").glob("*.md"))]:
+        for line in f.read_text(encoding="utf-8").splitlines():
+            if "個人の名前" in line:
+                assert "security.md" in line, f"{f.name}: 名前の決まりを自分で書いている（security.md を指す）: {line}"
+    ko8 = next(i for i in cl["items"] if i["id"] == "KO.8")
+    assert "名前" in ko8["question"] and "部署" in ko8["question"]
+
+
+@pytest.mark.parametrize("private,mark,err", [(False, "", True), (None, "", True), (False, "fictional", False), (True, "", False)])
+def test_KO_UT_36_公開のリポジトリで架空の印の無い名前はPK6(tmp_path, cl, private, mark, err):
+    root = _project(tmp_path)
+    st = {**ST2, "meta": {"names": mark} if mark else {}}
+    (root / "docs/01-requirements/02-business/stakeholders.yaml").write_text(yaml.safe_dump(st, allow_unicode=True), encoding="utf-8")
+    res = kickoff.check(_agreed(cl), cl, root, today=TODAY, private=private)   # None は確かめられなかった（公開とみなす）
+    assert (("error", "PK6") in [(lv, c) for lv, c, _ in res]) is err
+    assert kickoff.repo_private(root, run=lambda *a, **k: (1, "")) is None   # gh が答えないときは分からない
+
+
+def test_KO_UT_37_決める人と窓口に名前が無ければ警告ほかは知らせ(tmp_path, cl):
+    root = _project(tmp_path)
+    st = {"meta": {"names": "fictional"},
+          "items": [{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "decides": ["要件の確定"]},
+                    {"id": "SH-02", "role": "発注元の窓口", "dept": "情報システム部", "name": "P-07"},   # H13 の伏せ字
+                    {"id": "SH-03", "role": "業務の担当", "dept": "営業部"}]}
+    (root / "docs/01-requirements/02-business/stakeholders.yaml").write_text(yaml.safe_dump(st, allow_unicode=True), encoding="utf-8")
+    res = kickoff.check(_agreed(cl), cl, root, today=TODAY)
+    pk7 = {(lv, m.split(":")[0]) for lv, c, m in res if c == "PK7"}
+    assert ("warn", "KO.8 発注元の PM") in pk7 and ("warn", "KO.8 発注元の窓口") in pk7 and ("info", "KO.8 業務の担当") in pk7
+    assert any("伏せ字" in m for _, c, m in res if c == "PK7")
+
+
+@pytest.mark.parametrize("change", [{"agreed_with": ""}, {"agreed_with": "TBD"}, {"agreed_on": ""}, {"agreed_on": "2027-02-01"},
+                                    {"agreed_on": "先週"}])
+def test_KO_UT_38_合意には相手と今日までの日付が要る(tmp_path, cl, change):
+    root = _project(tmp_path)
+    doc = _agreed(cl)
+    doc["agreements"]["minutes"].update(change)
+    msgs = [m for _, c, m in kickoff.check(doc, cl, root, today=TODAY) if c == "PK1"]
+    assert any("議事録の承認フロー" in m and "合意" in m for m in msgs), msgs
+    doc["agreements"]["minutes"].update({"agreed_with": "発注元の PM", "agreed_on": TODAY})   # 当日はよい
+    assert not any("議事録の承認フロー" in m for _, c, m in kickoff.check(doc, cl, root, today=TODAY))
+
+
+@pytest.mark.parametrize("status", ["未確認", "確認中"])
+def test_KO_UT_39_未確認と確認中には期限が要る(tmp_path, cl, status):
+    root = _project(tmp_path)
+    doc = _agreed(cl)
+    doc["agreements"]["review"].update({"status": status, "due": ""})
+    msgs = [m for _, c, m in kickoff.check(doc, cl, root, today=TODAY) if c == "PK1"]
+    assert any("成果物のレビュー期限" in m and "期限" in m for m in msgs)
+    doc["agreements"]["review"]["due"] = "2027-01-20"
+    assert not any("成果物のレビュー期限" in m for _, c, m in kickoff.check(doc, cl, root, today=TODAY))
+
+
+@pytest.mark.parametrize("v", ["未定", "TBD", "tbd", "検討中", "-", "－", "  ", ["未定"], {"name": "TBD"}, [{"name": "-"}]])
+def test_KO_UT_40_未定などの語は空と同じ(v):
+    assert kickoff.filled(v) is False
+    assert kickoff.filled("オンライン会議") and kickoff.filled(["課題", ""]) and kickoff.filled(5)
+
+
+@pytest.mark.parametrize("reason,ok", [("なし", False), ("社内", False), ("試し", False), ("-", False),
+                                       ("発注元の決まりでメールだけを使う", True)])
+def test_KO_UT_41_対象外の理由は中身を見る(tmp_path, cl, reason, ok):
+    root = _project(tmp_path)
+    doc = _agreed(cl)
+    doc["agreements"]["pm_tool"].update({"status": "対象外", "reason": reason})
+    msgs = [m for _, c, m in kickoff.check(doc, cl, root, today=TODAY) if c == "PK1" and "PJ 管理ツール" in m]
+    assert (not msgs) is ok, msgs
+
+
+@pytest.mark.parametrize("result,ok", [("済", True), ("NG", False), ("未", False), ("", False)])
+def test_KO_UT_42_アジャイルの確認は済だけを満たす(tmp_path, cl, result, ok):
+    root = _project(tmp_path)
+    doc = _agreed(cl)
+    doc["method"] = {"choice": "アジャイル", "reason": "優先順位を毎回決めるため", "scope": "",
+                     "agile_checks": [{"no": a["no"], "result": result} for a in cl["agile_checks"]]}
+    assert ("PK5" not in _codes(kickoff.check(doc, cl, root, today=TODAY))) is ok
+
+
+@pytest.mark.parametrize("key,v,ok", [
+    ("review.within", 0, False), ("review.within", -3, False), ("review.within", 5, True), ("review.within", "提出の翌週の金曜", True),
+    ("estimate.yaml:pricing.margin_rate", 20, False), ("estimate.yaml:pricing.margin_rate", 0, False),
+    ("estimate.yaml:pricing.margin_rate", "20%", True), ("estimate.yaml:pricing.margin_rate", 0.2, True),
+    ("estimate.yaml:pricing.cost_ratio", 70, False), ("estimate.yaml:pricing.cost_ratio", 0.7, True)])
+def test_KO_UT_43_数の値の形(tmp_path, cl, key, v, ok):
+    root = _project(tmp_path)
+    doc = _agreed(cl)
+    est = {"reserves": [{"name": "予備費", "kind": "予備費", "ratio": 0.05}], "pricing": {"margin_rate": 0.2}}
+    if key.startswith("estimate.yaml:"):
+        est["pricing"][key.rsplit(".", 1)[1]] = v
+    else:
+        doc["review"]["within"] = v
+    (root / "docs/01-requirements/04-plan/estimate.yaml").write_text(yaml.safe_dump(est, allow_unicode=True), encoding="utf-8")
+    item = next(i["id"] for i in cl["items"] if i["key"] == key)
+    msgs = [m for _, c, m in kickoff.check(doc, cl, root, today=TODAY) if c == "PK1" and re.search(rf"{re.escape(item)}(?![\d.])", m)]
+    assert (not msgs) is ok, msgs
+
+
+def test_KO_UT_44_フェーズ完了の取り決めはPK1からPK6と未合意の数を見る(tmp_path, cl):
+    import phase_close
+    root = _project(tmp_path)
+    req = PHASES["master_schedule"]["phases"][0]
+    doc = _agreed(cl)
+    doc["agreements"] = {g: {**a, "status": "対象外", "reason": "この試しの案件では取り決めを使わないため"} for g, a in doc["agreements"].items()}
+    (root / kickoff.FILE).write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+    assert phase_close.assess(root, PHASES, req)["results"]["取り決め"][0] == "満たす"
+    doc["agreements"]["minutes"] = {"status": "確認中", "due": "2099-01-01", "agreed_on": "", "agreed_with": "", "inquiry": "", "reason": ""}
+    (root / kickoff.FILE).write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+    r, why = phase_close.assess(root, PHASES, req)["results"]["取り決め"]
+    assert r == "満たさない" and "未合意" in why   # 期限の前でも、未合意が残れば満たさない
+    assert "PK1〜PK6" in phase_close.CONDITIONS["取り決め"] and "未合意" in phase_close.CONDITIONS["取り決め"]
+
+
+def _est_project(tmp_path):
+    root = _project(tmp_path)
+    (root / "docs/01-requirements/04-plan/estimate.yaml").write_text(yaml.safe_dump({
+        "method": {"day_rate": 60000}, "items": [{"id": "ES-01", "wbs": "1", "effort_days": 100}],
+        "reserves": [{"name": "予備費", "kind": "予備費", "ratio": 0.05}], "pricing": {"margin_rate": 0.2}},
+        allow_unicode=True), encoding="utf-8")
+    out = root / "deliverables" / "20-要件定義"
+    out.mkdir(parents=True)
+    return root, out
+
+
+@pytest.mark.parametrize("body,want", [
+    ("<p>粗利率を出す</p><p>与信限度額 300,000 円</p>", {("warn", "PK4.語"), ("warn", "PK4.値")}),   # 業務の語と偶然同じ金額
+    ("<table><tr><td>予備費</td><td>300,000 円</td></tr></table>", {("error", "PK4")}),
+    ("<p>利益率は 20% を見込む</p>", {("error", "PK4")}),
+    ("<p>受注の画面を作る</p>", set()),
+])
+def test_KO_UT_45_語だけと値だけは警告で同じ行のときだけエラー(tmp_path, body, want):
+    root, out = _est_project(tmp_path)
+    (out / "DOC-R01_業務要件定義書.html").write_text(body, encoding="utf-8")
+    assert {(lv, c) for lv, c, _ in kickoff.exposure(root)} == want
+
+
+@pytest.mark.parametrize("body", ["<p>予備費 300 千円</p>", "<p>予備費は 30 万円</p>", "<p>マージンは 20%</p>", "<p>予備費は開発の金額の 5％</p>"])
+def test_KO_UT_46_金額の単位違いと率も見る(tmp_path, body):
+    root, out = _est_project(tmp_path)
+    (out / "DOC-P01_PJ計画書.html").write_text(body, encoding="utf-8")
+    assert ("error", "PK4") in {(lv, c) for lv, c, _ in kickoff.exposure(root)}
+
+
+def test_KO_UT_47_目録で社内向けの文書は名前に下線が無くても数えない(tmp_path):
+    root, out = _est_project(tmp_path)
+    (root / "docs/documents.yaml").write_text((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    (out / "DOC-P19_PJ運営ガイドライン.html").write_text("<p>利益率は 20% を見込む</p>", encoding="utf-8")
+    assert kickoff.exposure(root) == []
+    (out / "DOC-P01_PJ計画書.html").write_text("<p>利益率は 20% を見込む</p>", encoding="utf-8")
+    assert [c for _, c, _ in kickoff.exposure(root)] == ["PK4"]
+
+
+def test_KO_UT_48_未合意には印を付け対象外は出さない(cl):
+    import pj_manage
+    import people_sheet
+    doc = _filled(cl)   # 状態は未確認のまま
+    parts = pj_manage.section_parts("communication", {kickoff.ATTACH: doc})
+    assert "未合意" in str(parts) and "課題管理の共有の場" in str(parts)
+    assert "未合意" in kickoff.approval_text(doc)
+    html = kickoff.guide_html(["tools"], doc, {}, _esc, _table)
+    assert "未合意" in html
+    doc = _agreed(cl)
+    assert "未合意" not in str(pj_manage.section_parts("communication", {kickoff.ATTACH: doc}))
+    doc["agreements"]["meeting_tool"].update({"status": "対象外", "reason": "会議はすべて対面で行うため"})
+    doc["agreements"]["minutes"].update({"status": "対象外", "reason": "議事録は発注元の決まりの様式で書くため"})
+    text = str(pj_manage.section_parts("communication", {kickoff.ATTACH: doc}))
+    assert "オンライン会議" not in text and "2 営業日以内" not in text and "課題管理の共有の場" in text
+    rows = people_sheet.meeting_rows({"meetings": [{"name": "定例"}]}, {}, doc)
+    assert not rows[0]["_tool"] and not rows[0]["_approval"]
+
+
+@pytest.mark.parametrize("body", [None, "", "- a\n- b\n", "a: [\n"])
+def test_KO_UT_49_原本が無い空い並びYAMLでないときcheckは1で終わる(tmp_path, capsys, body):
+    root = _project(tmp_path)
+    if body is not None:
+        (root / kickoff.FILE).write_text(body, encoding="utf-8")
+    assert kickoff.main(["check", "--root", str(root), "--today", TODAY]) == 1
+    assert "PK1" in capsys.readouterr().out
+
+
+def test_KO_UT_50_見積内訳は20パーセントの書き方を読む():
+    import estimate
+    est = {"pricing": {"margin_rate": "20%", "cost_ratio": "70%"}}
+    rows = {r["item"]: r for r in estimate.pricing_rows(est, 6000000)}
+    assert rows["利益率の想定"]["value"] == "20%" and rows["原価"]["amount"] == 4200000
+
+
+def test_KO_UT_51_取り決めが無ければ次にすることはPJ管理チームが先(tmp_path):
+    import lead_brief as LB
+    from test_lead_brief import NOW, fake, project
+    root = project(tmp_path)
+    text = LB.brief(root, [], fake(offline=True), NOW)
+    assert "/pm-team" in text and text.index("/pm-team") < text.index("/req-team")
+    kickoff.init(root)
+    text = LB.brief(root, [], fake(offline=True), NOW)
+    assert "取り決めを決める（/pm-team" not in text
+
+
+def _choices(tool: str) -> set[str]:
+    import subprocess
+    import sys
+    out = subprocess.run([sys.executable, str(ROOT / "tools" / f"{tool}.py"), "--help"], capture_output=True, text=True,
+                         encoding="utf-8", timeout=60).stdout
+    pos = out.split("positional arguments:", 1)
+    m = re.search(r"\{([\w,-]+)\}", pos[1]) if len(pos) == 2 else None   # 位置の引数（サブコマンド）の選び方だけ（--release などの選び方は見ない）
+    return set(m.group(1).split(",")) if m else set()
+
+
+def test_KO_UT_52_Skillの手順はそのとおりに進められる():
+    skill = (ROOT / ".claude/skills/pm-team/SKILL.md").read_text(encoding="utf-8")
+    for tool in sorted(set(re.findall(r"tools/(\w+)\.py", skill))):
+        subs = _choices(tool)
+        if not subs:
+            continue
+        for m in re.finditer(rf"tools/{tool}\.py(?: (\S+))?", skill):
+            assert m.group(1) in subs, f"tools/{tool}.py の後にサブコマンドが無い（{m.group(0)}。{sorted(subs)}）"
+    assert "estimate.py init" in skill
+    stages = {int(x) for x in re.findall(r"^\| (\d+) ", skill, re.M)}
+    said = {int(x) for x in re.findall(r"段 (\d+)", skill)}
+    assert stages and said <= stages, f"表に無い段: {sorted(said - stages)}"
+    assert re.search(r"^#+ .*続き", skill, re.M), "続きのモードの節が無い"
 
 
 def test_仕様のidが全部試験にある():

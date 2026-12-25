@@ -5,6 +5,7 @@
 結合テスト仕様書（DOC-T03）の元の integration-tests.yaml のキー（IT-xx・Pn・手順の順番・期待値の順番）で、
 実行の記録（out/evidence/<回>/run.json・results.jsonl）と画面の画像を 1 対 1 に結ぶ。
 """
+import copy
 import json
 import pathlib
 import subprocess
@@ -1063,3 +1064,88 @@ def test_記録の行の知らないキーは注意に出す(tmp_path):
     recs[0] = dict(recs[0], defects="BUG-1")
     run_dir(root, "order", recs)
     assert any(lv == "warn" and "results.jsonl" in w and "defects" in m for lv, w, m in EB.check(root))
+
+
+# ---------------------------------------------------------------- 原本を読む入口を 1 か所にし、知らないキーは全部止める（最後の確かめ G1・G2）
+def _variants(key: str) -> list[str]:
+    """キーの書き間違いの形: 1 字抜き・頭を大文字・余分な字。"""
+    mid = len(key) // 2
+    return [key[:mid] + key[mid + 1:], key[:1].upper() + key[1:], key + key[-1]]
+
+
+def _db_ok_project(tmp: pathlib.Path) -> tuple[pathlib.Path, dict]:
+    """P1 の手順 2 に DB の表を求め、その表を取った記録のある案件（そのままなら OK）。"""
+    entry = {"step": 2, "db": [{"table": "order_header", "where": "order_no = 'J0000001'"}], "log": False, "screen": True}
+    root = data_project(tmp, evidence=[entry])
+    recs = _p1_only(good_records())
+    recs[1] = dict(recs[1], db="IT-01_P01_S02.db.json")
+    d = run_dir(root, "order", recs)
+    (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{"table": "order_header", "where": "", "key": ["order_no"],
+                                                                     "before": [], "after": [{"order_no": "J0000001"}]}], "masked": []}),
+                                             encoding="utf-8")
+    return root, entry
+
+
+def _cases() -> list[tuple[str, str, str]]:
+    out = []
+    for stage, name in (("item", "ITEM_KEYS"), ("pattern", "PATTERN_KEYS"), ("evidence", "EVIDENCE_KEYS"), ("db", "DB_KEYS")):
+        keys = getattr(EB, name, None)
+        if keys is None:   # 一覧が無ければ落ちる 1 件にする（集めの誤りでほかの試験を巻き込まない）
+            out.append((stage, name, name))
+            continue
+        for k in keys:
+            for v in _variants(k):
+                if v not in keys:
+                    out.append((stage, k, v))
+    return out
+
+
+@pytest.mark.parametrize("stage,key,bad", _cases())
+def test_原本の知らないキーは段を問わず全部止め_成績書も未実施にし_近い名前を出す(tmp_path, stage, key, bad):
+    root, entry = _db_ok_project(tmp_path)
+    before = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert before["verdict"] == "OK", before   # 書き間違いの前は合格する原本と記録
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    it = spec["items"][0]
+    p = it["patterns"][0]
+    target = {"item": it, "pattern": p, "evidence": p["evidence"][0], "db": p["evidence"][0]["db"][0]}[stage]
+    target[bad] = copy.deepcopy(target.get(key, True))
+    (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error" and bad in m]
+    assert msgs and any(f"{key} の書き間違いか" in m for m in msgs), (bad, msgs)
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and bad in r["note"], r   # check を回さずに成績書を作っても OK にしない
+
+
+@pytest.mark.parametrize("step", ["2", True, 4, 0])
+def test_evidence_の手順の番号の誤りは_成績書の側でも未実施にする(tmp_path, step):
+    root = data_project(tmp_path, evidence=[{"step": step, "log": True}])
+    run_dir(root, "order", _p1_only(good_records()))
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and "手順" in r["note"], r
+
+
+@pytest.mark.parametrize("field,value", [("steps", [{"text": "ログインする"}]), ("expected", [["入れ子"]]), ("steps", "ログインする")])
+def test_手順と期待値の段も文字の_list_でなければ止める(tmp_path, field, value):
+    root = data_project(tmp_path)
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    spec["items"][0]["patterns"][0][field] = value
+    (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run_dir(root, "order", _p1_only(good_records()))
+    assert any(lv == "error" and field in m for lv, _, m in EB.check(root))
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施", r
+
+
+def test_飛ばした回は判定に使い_前の回の_OK_を出さずに未実施にする(tmp_path):
+    root = data_project(tmp_path)
+    run_dir(root, "order-1", _p1_only(good_records()))
+    late = dict(RUN, started="2028-02-16T10:00:00+09:00", finished="2028-02-16T10:01:00+09:00")
+    run_dir(root, "order-2", [dict(_p1_only(good_records())[0]), dict(_p1_only(good_records())[1], image="", skipped="Skipped: 環境が無い")], late)
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and r["dir"].name == "order-2" and "飛ばした" in r["note"], r
+
+
+def test_雛形の結合テストの原本は_入口の検査で誤りが出ない():
+    spec = EB.load_spec(ROOT / "templates/blank/原本")
+    assert spec and EB.spec_problems(spec) == {}

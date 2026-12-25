@@ -35,12 +35,49 @@ TEST_FILE = "docs/01-requirements/04-plan/test-plan.yaml"
 MIG_FILE = "docs/01-requirements/04-plan/migration-plan.yaml"
 PLAN_FILE = "docs/01-requirements/04-plan/plan.yaml"
 
-# V 字の左側の工程の並び（上から）。levels の pairs_with はこのどれかか、案件の言い方（並びの外は最後に足す）
-V_LEFT = ["要求の定義", "要件定義", "基本設計", "詳細設計"]
+# テストの段・V 字の工程はフェーズの原本（目録の legend.phases。tools/wbs_phases.py）から読む
+import wbs_phases as WPH  # noqa: E402
+
 V_BOTTOM = "実装"
-STD_LEVELS = ("単体テスト", "結合テスト", "総合テスト", "受入テスト")   # これが欠けると Z1 の警告（無くてよい理由はその段の行に書く）
-# 品質の目標（オーナー 2026-12-20 昼）: 障害の割合・テストの合格率・非機能の品質。spec_check の Z4 が中身を見る
-RATE_LEVELS = ("結合テスト", "総合テスト")   # 障害の割合と合格率で判定する段（levels にあって defect_rate に無いと Z4 の警告）
+V_TOP = "要求の定義"   # V 字の一番上（発注元の要求。フェーズの原本の外）
+FIRST_PHASE = "要件定義"
+DEV_SIDE = "開発側"
+
+
+def _phases() -> list[dict]:
+    """原本のフェーズ（WBS で束ねる相手を外す。テストの段では単体テストも 1 つの段）。"""
+    return [{**p, "wbs_group": ""} for p in WPH.load_phases()]
+
+
+def v_left() -> list[str]:
+    """V 字の左側の工程の並び（上から）: 要求の定義・要件定義から実装の前まで。levels の pairs_with はこのどれかか、案件の言い方（並びの外は最後に足す）。"""
+    names = WPH.targets(_phases())
+    return [V_TOP] + names[names.index(FIRST_PHASE):names.index(V_BOTTOM)]
+
+
+def std_levels() -> list[str]:
+    """これが欠けると Z1 の警告（無くてよい理由はその段の行に書く）: 原本のテストの段の全部。"""
+    return [p["name"] for p in _phases() if p.get("test")]
+
+
+def rate_levels() -> list[str]:
+    """障害の割合と合格率で判定する段（levels にあって defect_rate に無いと Z4 の警告）: 開発側が行う、単体テストより後の段。
+    品質の目標（オーナー 2026-12-20 昼）: 障害の割合・テストの合格率・非機能の品質。spec_check の Z4 が中身を見る。"""
+    return [p["name"] for p in WPH.load_phases() if p.get("test") and not p.get("wbs_group") and s_(p.get("actor")) == DEV_SIDE]
+
+
+def level_kinds(name) -> list[str]:
+    """段の名前 → 原本のテストの段（「結合テスト」は内部結合テストと外部結合テストの両方）。"""
+    return [k for k in WPH.match(name, _phases()) if k in std_levels()]
+
+
+def s_(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+V_LEFT = v_left()
+STD_LEVELS = tuple(std_levels())
+RATE_LEVELS = tuple(rate_levels())
 DEFAULT_COUNT = [
     {"metric": "障害の割合", "numerator": "その段で見つけた障害の件数（障害として数えるもの。テストの誤り・操作の誤り・仕様どおり・再現しないと分かったものは除く）",
      "denominator": "その段で実行したテストケースの数", "unit": "%（件数 ÷ ケースの数 × 100）"},
@@ -532,6 +569,10 @@ def v_model(doc: dict | None) -> dict:
     return {"rows": rows, "bottom": V_BOTTOM}
 
 
+def have_levels_order(doc: dict) -> list[str]:
+    return [_s(lv.get("name")) for lv in _rows(doc.get("levels")) if _s(lv.get("name"))]
+
+
 def cutover_model(doc: dict | None) -> list[dict]:
     """切り替えのタイムライン: [{day, time, what, who, judge, criteria}]（原本の順）。"""
     out = []
@@ -667,7 +708,9 @@ def check_quality(doc: dict, data: dict | None, listed: set | None = None) -> li
     rows = _rows(q.get("defect_rate"))
     if rows:
         got = {_s(r.get("level")) for r in rows}
-        miss = [lv for lv in RATE_LEVELS if lv in have_levels and lv not in got]
+        got_k = {k for g in got for k in level_kinds(g)}
+        miss = [lv for lv in have_levels_order(doc) if set(level_kinds(lv)) & set(RATE_LEVELS)
+                and lv not in got and not set(level_kinds(lv)) & set(RATE_LEVELS) & got_k]
         if miss:
             out.append(("warn", "Z4", f"障害の割合に {'・'.join(miss)} の行が無い（段ごとに上限を置く）"))
         for r in rows:
@@ -762,7 +805,7 @@ def check(kind: str, doc, release: str | None = None, checklist: dict | None = N
         for i, lv in enumerate(levels, 1):
             if empty(lv.get("name")):
                 out.append(("error", code, f"テストの段の {i} 行目に段の名前（name）が無い"))
-        have = {_s(lv.get("name")) for lv in levels}
+        have = {k for lv in levels for k in ([_s(lv.get("name"))] + level_kinds(lv.get("name")))}
         miss = [n for n in STD_LEVELS if n not in have]
         if levels and miss:
             out.append(("warn", code, f"テストの段に {'・'.join(miss)} が無い（無くてよい理由があれば、その段の行を置いて scope に書く）"))

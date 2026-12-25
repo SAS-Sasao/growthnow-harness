@@ -38,7 +38,9 @@ def test_作業の段_L6_は省くと既定の_5_つを期間の比で割り振�
 
 def test_行は_L1_から_L6_の段で_WBS_番号を持ち_シートはフェーズの順():
     m = W.model(SAMPLE)
-    assert [s["name"] for s in m["sheets"]] == ["要件定義", "基本設計", "実装（開発・単体テスト）", "テスト", "移行"]
+    # L1 はフェーズの原本の単位（テストは内部結合・外部結合・総合・受入に分ける。オーナー 2026-12-25）
+    assert [s["name"] for s in m["sheets"]] == ["要件定義", "基本設計", "実装（開発・単体テスト）", "内部結合テスト", "外部結合テスト",
+                                                "総合テスト", "受入テスト", "移行"]
     rows = m["sheets"][0]["rows"]
     assert rows[0]["level"] == 1 and all(r["L1"] == "要件定義" for r in rows)
     assert [r["level"] for r in rows[:11]] == [1, 2, 3, 4, 5, 6, 6, 6, 6, 6, 4]
@@ -93,7 +95,8 @@ def test_Excel_はグループ無し_領域の段_まとめの数式_遅延の�
     p = tmp_path / "wbs.xlsx"
     assert W.build(SAMPLE, p, "2026-12-20") == []
     wb = load_workbook(p)
-    assert wb.sheetnames[:5] == ["要件定義", "基本設計", "実装（開発・単体テスト）", "テスト", "移行"]
+    assert wb.sheetnames[:8] == ["要件定義", "基本設計", "実装（開発・単体テスト）", "内部結合テスト", "外部結合テスト", "総合テスト",
+                                 "受入テスト", "移行"]   # L1 はフェーズの原本の単位（2026-12-25）
     assert {"WBS 番号の一覧", "集計", "休日", "出典と生成"} <= set(wb.sheetnames)
     ws = wb["要件定義"]
     head = [ws.cell(row=W.HEAD, column=j).value for j in range(1, len(W.COLS) + 1)]

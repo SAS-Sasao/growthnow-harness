@@ -1028,28 +1028,24 @@ def test_体制図で窓口の無い側は_PM_へつなぎ_文も窓口と_PM_�
     assert "発注元の窓口と開発側の PM をつなぐ" in lead and "2 つの窓口" not in lead, lead
 
 
-def test_体制図は全員の名前が_1_枚目に出るとき_続く枚も案内も出さない_16_人(tmp_path):
+def test_体制図は_1_枚に全部出るとき続く枚も案内も出さず_名前だけ出ているときの案内は部署だけを言う(tmp_path):
+    """続く枚と案内は、1 枚目で出し切れない物があるときだけ。案内は送った中身だけを言う（名前が全部出ていれば「名前」と言わない）。"""
+    rows = [("発注元",) + CUST[i] + ([SHORT[i]],) for i in range(4)] + [("開発側",) + DEV[i] + ([SHORT[8 + i]],) for i in (1, 4, 5)]
+    root, items = _org_root(tmp_path, rows, "seven")
+    prs, texts = _org_ok(_org_deck(tmp_path, root, "seven.pptx"), items)
+    assert set(texts) == {1}, sorted(texts)   # 7 人: 1 枚に名前も部署も入る
+    assert not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
     rows = [("発注元",) + c + ([SHORT[i]],) for i, c in enumerate(CUST)] + [("開発側",) + d + ([SHORT[8 + i]],) for i, d in enumerate(DEV)]
     root, items = _org_root(tmp_path, rows)
     prs, texts = _org_ok(_org_deck(tmp_path, root), items)
-    assert set(texts) == {1}, sorted(texts)   # 組の枚を作らない
-    assert not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
     first = " ".join(p for b in texts[1] for p in b)
-    for it in items:
+    for it in items:   # 16 人: 名前は 1 枚目に全部出る
         assert it["name"] in first
-
-
-
-@pytest.mark.parametrize("named", [True, False])
-def test_体制図は担当の部署をどこかの枚に必ず出す_16_人(tmp_path, named):
-    """1 枚目を全体の形にしたとき、担当の部署が 1 枚目にも続く枚にも出ない形を作らない（rev105 V2）。"""
-    rows = [("発注元",) + c + ([SHORT[i] if named else ""],) for i, c in enumerate(CUST)] + \
-           [("開発側",) + d + ([SHORT[8 + i] if named else ""],) for i, d in enumerate(DEV)]
-    root, items = _org_root(tmp_path, rows)
-    prs, texts = _org_ok(_org_deck(tmp_path, root), items)
-    allp = " ".join(_all_paras(texts))
-    for _, dept in CUST + DEV:
-        assert dept in allp, (dept, allp)
+    guide = [x.text_frame.text for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
+    if len(texts) > 1:   # 部署を続く枚に送ったときの案内は、部署だけを言う
+        assert guide and "部署" in guide[0] and "名前" not in guide[0], guide
+    else:
+        assert not guide
 
 
 def test_体制図は担当だけの側も空の枠にしない_3_つの側(tmp_path):

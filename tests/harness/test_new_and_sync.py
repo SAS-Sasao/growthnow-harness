@@ -382,6 +382,33 @@ def test_残ったファイルの案内は_作り直しの後の実際と合う(
     assert f'LEFTOVERS_HEAD = "{sync_projects.LEFT_HEAD}' in src   # 読む側と書く側の文がずれない
 
 
+@pytest.mark.parametrize("n", [3, 230])
+def test_作り直しで消した古い生成物は_全部の名前を_PR_の本文に出す(harness, tmp_path, capsys, monkeypatch, n):
+    """消した物に人の控えが混ざっていても、PR の差分を見なければ気づけなかった（#118 の再レビュー 1）。長いときは件数と、見るための命令を出す。"""
+    names = [f"30-設計/古い_{i}.xlsx" for i in range(1, n + 1)]
+    write(harness, "payload/tools/check.py", "print('v1')\n")
+    render = FAKE_RENDER + ("for p in pathlib.Path('deliverables').rglob('古い_*'): p.unlink()\n"
+                            f"print('  {sync_projects.GONE_HEAD} {n} 件')\nfor x in {names!r}: print('    - deliverables/' + x)\nprint('  図: 1 枚')\n")
+    p = with_deliverables(harness, tmp_path, monkeypatch, render)
+    for x in names:
+        write(p, f"deliverables/{x}", x)
+    git(p, "add", "-A")
+    git(p, "commit", "-q", "-m", "前の生成物")
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    note = capsys.readouterr().out.split("### 古い生成物を消した")[1]
+    shown = [x for x in names if f"- `deliverables/{x}`" in note]
+    assert f"{n} 件" in note and shown == names[:sync_projects.GONE_MAX] and "図: 1 枚" not in note
+    if n > sync_projects.GONE_MAX:
+        command = next(x for x in note.split("`") if x.startswith("git ") and "show" in x)
+        assert set(git(p, *command.split()[1:]).splitlines()) == {f"deliverables/{x}" for x in names}   # 書いた命令で全部出る
+    back = next(x for x in note.split("`") if x.startswith("git checkout "))
+    git(p, *back.replace("<パス>", f"deliverables/{names[0]}").split()[1:])                              # 書いた命令で戻る
+    assert (p / f"deliverables/{names[0]}").read_text(encoding="utf-8") == names[0]
+    src = (pathlib.Path(__file__).resolve().parents[2] / "payload/tools/made_files.py").read_text(encoding="utf-8")
+    assert f'GONE_HEAD = "{sync_projects.GONE_HEAD}"' in src
+
+
 def test_移した後に作り直せなくても_移した案内は本文に出す(harness, tmp_path, capsys, monkeypatch):
     p = moved_case(harness, tmp_path, monkeypatch, "raise SystemExit('依存が無い')\n", "print('前のパスを指している所: 0 件')")
     assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0

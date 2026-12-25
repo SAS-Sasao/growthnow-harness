@@ -2507,7 +2507,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h3 id="s-346-案件リードに人の指摘の進め方を持たせる-2026-12-24">346 案件リードに人の指摘の進め方を持たせる（2026-12-24）</h3>
 <p>オーナーの依頼「この先実案件を動かす際にオーケストレータの役割を担う claude は、今あなたが私から指摘されたりしている内容を同様に理解して活動するように準備して欲しい」「今後の指摘も同様に反映できるようにする必要がある」。汎用版を直す統括の記憶は作業フォルダごとに分かれ、案件で起動した案件リードには届かない。届く所（いつも読み込まれる HARNESS.md と Skill <code class="nw">lead</code>）に入れ、届いたかを試しの案件の写しで直す前と後を比べて測る。</p>
 <div class="tbl stack">
-<table class="n1 n3">
+<table class="n1">
 <thead>
 <tr>
 <th>番号</th>
@@ -2519,32 +2519,97 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">346</td>
 <td data-label="内容"><div class="cw xl">統括が人から受けた指摘のうち、どの案件の統括にも要る進め方を <code class="nw">lead/references/conduct.md</code>（L1〜L18。決めごとに「止める」）に置き、HARNESS の案件リードの節と SKILL.md から指す。受け箱の行の主語（PR の番号・担当の名前）と、答えの出た行を聞き直す「聞きたいこと」（理由 <code class="nw">reask</code> が無いもの）は <code class="nw">lead_authority.py verify</code> が止める。人の新しい指摘は Skill <code class="nw">feedback-intake</code> で指摘の台帳（<code>docs/00-project/lead/feedback.yaml</code>）に原文・目的・仕分け・行き先・止める検査を 1 行で残し、どの案件にも要るものは汎用版への要望（HF）に上げる（案件から汎用版へ戻る道）。流れ漏れ（欄の空き・要望に上げていない a・c・2 回目の印と上げた対策の無い行）は <code>tools/feedback_ledger.py check</code> が止め、案件リードの Stop の hook の verify も同じ検査を回す</div></td>
-<td data-label="状態">対応済み（未リリース）</td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）</div></td>
 </tr>
 <tr>
 <td data-label="番号">346-4</td>
 <td data-label="内容"><div class="cw xl">汎用版を直す統括と、汎用版から作る案件の統括が、同じ振る舞いをリポジトリから読めるようにする（オーナーの依頼 2026-12-25「汎用版のリポジトリのオーケストレータとそこから作成されるオーケストレータへはあなたと同様の振る舞いができる仕組みを作っておいて」）。統括の手元にだけあった決まり・記憶・改善の台帳・指摘の台帳を 1 行 1 件に割り、conduct の L との対応表を作った。抜けていた進め方を L12〜L18（マージの前と後・担当の回し方・自分で気づいた問題の台帳・取り返せない操作と再開の控え・言葉と記録・段上げとレビュー・人を待たずに進める）として足し、根だけの決め（版と改版履歴・マージの順・push の前後・同期と試しの案件・worktree・担当の起こし方・守りの作り方）を <code class="nw">.claude/rules/root-lead.md</code> の R1〜R8 に置いて根の CLAUDE.md から読ませる（conduct は写さない）。自分で気づいた問題の行（<code class="nw">by: self</code>）に実測と測り方が無いと <code class="nw">feedback_ledger.py</code> が止める（FL7）。源は非公開なので対応表は統括の手元に置き、源の行が行き先（L・R）か当てない理由を持たないと <code class="nw">bin/conduct_map.py check</code> が落とす</div></td>
-<td data-label="状態">対応済み（未リリース）</td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）</div></td>
 </tr>
 <tr>
 <td data-label="番号">346-2</td>
 <td data-label="内容"><div class="cw xl">conduct の決めのうち「止める: なし」の行（報告と PR の本文の主語・1 枚の要約の形・画像を自分で開く・決まりの食い違いの順）を道具で止める。報告と PR の本文は書いた後に読む検査が無く、画像の目視は道具の記録（Read の呼び出し）でしか見られない</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">346-3</td>
 <td data-label="内容"><div class="cw xl">案件リードの振る舞いの評価（試しの案件の写しで、場面ごとに直す前と後を <code class="nw">claude -p</code> で比べる台本と採点表）を汎用版に置き、conduct を変えるたびに回す。今回は手元で 8 場面×2 回×前後を回した</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">352</td>
 <td data-label="内容"><div class="cw xl">build-loop の完了の条件に、新しい写しで立ち上げ方の手順どおりにログインしてメニューから画面を開く E2E を入れる。未実装の画面は押せない形で出す（人の指摘 2026-12-25「実装にメニュー画面も入れないと俺操作できなくね？」。完了の条件が機能ごとのテストで、人が操作する入口を通す確かめが無かった）</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">363</td>
 <td data-label="内容"><div class="cw xl">試験と実装を同じ commit に混ぜたら CI で止める検査（核の考え P5。外の輪のシナリオの赤の commit・内の輪の試験の赤の commit・実装の緑の commit を分ける）。今は <code class="nw">tools/red_check.py</code> が実装の前から通る試験を止めるだけで、commit の並びは統括が読んで確かめている</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">365</td>
+<td data-label="内容"><div class="cw xl">WBS の案（<code class="nw">tools/wbs_plan.py</code>・<code class="nw">wbs_deps.py</code>）は結合テストを 1 つの段として扱い、行の名前も「結合テスト仕様書」のまま。シナリオの段（<code class="nw">design_books.it_level</code>）で内部結合テスト仕様書と外部結合テスト仕様書の行に分け、外部結合の行には相手のシステムの準備を前提に置く（2026-12-25。置き場所を段で分けた PR の残り）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">366</td>
+<td data-label="内容"><div class="cw xl">受入テスト仕様書（DOC-T09）は HTML だけ。結果・確認日・確認者を記入する Excel の版と、原本の検査（シナリオに確かめる業務要件 <code class="nw">br</code> と合否の基準 <code class="nw">criteria</code> が無い・業務要件のどれかを受入テストで確かめていない）を spec_check に足す。全体テスト計画の受入テストの段の入る条件・出る条件とのつなぎも見る</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">367</td>
+<td data-label="内容"><div class="cw xl">テストの成績書（PR #90 の <code class="nw">evidence_book.py</code>）の出し先を段ごとに分ける。<code>deliverable_paths.evidence_dir(段の名前)</code>（<code class="nw">out/evidence/成績書/41-単体テスト</code> など）を足したので、#90 が main に入った後に、単体テスト成績書・結合テスト成績書の出し先をここから引く形に直す（結合テスト成績書は内部結合と外部結合に分けるかも決める）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（#90 待ち）</div></td>
+</tr>
+<tr>
+<td data-label="番号">368</td>
+<td data-label="内容"><div class="cw xl">結合テストの検査（spec_check の D6・<code class="nw">test_trace.py</code> の TC3）と移行設計の Z5 の文言が「結合テスト仕様書」のまま。内部結合テスト仕様書・外部結合テスト仕様書のどちらに載るかを添える</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">403</td>
+<td data-label="内容"><div class="cw xl">結合テストのシナリオの <code class="nw">level</code> の書き間違い（例「外部」「内結」）を止める検査が無い。<code class="nw">design_books.it_level</code> は知らない値を黙って外部 IF の有無で振り分けるので、人が段を指定したつもりでも別の冊に入る（PR #106 の独立レビュー 12。読んだだけ）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。案: spec_check に「<code class="nw">level</code> は 内部結合・外部結合 のどちらか」の検査を足す（無いのはよい。書いたのに知らない値なら警告）</div></td>
+</tr>
+<tr>
+<td data-label="番号">404</td>
+<td data-label="内容"><div class="cw xl">目録の <code class="nw">legend.subfolders.T.pairs</code>（V 字の対）と、各テストの文書の <code class="nw">phase</code>（作る工程）がそろっていない。PJ 計画書は内部結合テスト仕様書を「詳細設計と対」とし、目録は基本設計で作る（<code class="nw">phase: 基本設計</code>）としている（PR #106 の独立レビュー 13。読んだだけ）</div></td>
+<td data-label="状態"><div class="cw xl">対応済み（未リリース）: V 字の対はフェーズの原本（<code class="nw">legend.phases</code> の parts の <code class="nw">pairs_with</code>。#104）だけに持ち、<code class="nw">legend.subfolders.T.pairs</code> は消した。PJ 計画書のフォルダ構成の「…と対」もフェーズの原本から引く（<code class="nw">pj_manage.level_pairs</code>）。対は「その段が確かめる左の工程」、文書の <code class="nw">phase</code> は「作る工程」で、意味が違う（内部結合テスト仕様書は基本設計で作り、詳細設計と対）ことは目録の凡例に書いてある</div></td>
+</tr>
+<tr>
+<td data-label="番号">405</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">deliverable_paths.py refs</code> は、パーセント符号化（<code class="nw">%E8…</code>）で書いた Pages の URL を前のパスとして拾わない（前から。PR #106 の独立レビュー 14 で実際に回した）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。断片には書いた。案: refs が URL を復号してから照らし、書き換えるときは元の書き方（符号化）で戻す</div></td>
+</tr>
+<tr>
+<td data-label="番号">406</td>
+<td data-label="内容"><div class="cw xl">手引きのチームの構成図（<code class="nw">docs/img/team-*.svg</code>。手で描いた SVG で、作る道具がリポジトリに無い）の文が、英語の工程のフォルダ（<code class="nw">30-design/</code>・<code class="nw">40-test/</code>・<code class="nw">60-infra/</code>・<code class="nw">10-pm/</code>）のまま。0.6 で日本語のフォルダにしたときから古い。0.9 でインフラの置き場所と移行の計画の置き場所も変わった</div></td>
+<td data-label="状態"><div class="cw xl">未着手。字の幅が変わると枠からはみ出すので、置き換えた後に画像にして見る。図を作る元（YAML）と道具を置き、手引きの木と同じ表から描くと、次の置き場所の変更で古くならない</div></td>
+</tr>
+<tr>
+<td data-label="番号">435</td>
+<td data-label="内容"><div class="cw xl">「フォルダは成果物 ID の工程の文字で決まる」という説明が <code>payload/.claude/skills/doc-render/SKILL.md</code>・<code class="nw">payload/docs/documents.yaml</code> の頭・<code class="nw">render_slides.py</code> に残る。インフラの文書（<code class="nw">phase</code> で決まる）と移行の文書（<code class="nw">folder</code> で決まる）には当たらない（PR #106 の 2 回目のレビュー 2-3。読んだだけ）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。案: 「インフラは phase、移行は folder で決まる」を足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">436</td>
+<td data-label="内容"><div class="cw xl">PJ 計画書のスライドの文書管理の頁に、インフラ設計書・環境一覧・パラメータシートの置き場所が出ない（設計の行は段の名前だけ）。HTML の表には出る（PR #106 の 2 回目のレビュー 2-4。画像と HTML を見た）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。案: 設計の行に「インフラ設計書は 31-基本設計」を足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">437</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">deliverable_paths.py</code> の <code class="nw">leftovers</code> は、60-インフラ の下の目録に無い文書を一覧に 2 回出し、件数も 1 多く数える（PR #106 の 2 回目のレビュー 2-5。実際に回した）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。案: 重なりを除く。試験を先に足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">438</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">doc_import.py</code> の <code class="nw">before_split</code> は、前の名前の T03 と今の名前の T03・T08 を同時に置くと、今の名前の物まで分ける前の形と比べ、余計な差を出す見込み（PR #106 の 2 回目のレビュー 2-6。読んだだけ。未確認）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。案: 前の名前の物だけ別に比べるか、同時に置いたら止める</div></td>
+</tr>
+<tr>
+<td data-label="番号">439</td>
+<td data-label="内容"><div class="cw xl">内部結合テスト仕様書（DOC-T03）に「次の成果物は、目録にまだ無い」と出る。客先向けの文書に出す文ではない（前から。PR #106 の 2 回目のレビュー 2-7。HTML で見た）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。PR #103 の担当に渡す。案: 総合テストへの引き継ぎを書くか、文を出さない</div></td>
 </tr>
 </tbody>
 </table>
@@ -2934,6 +2999,30 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">412</td>
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">test_phase_outputs.py</code> の <code>set(DS.PHASE_WORDS) - {"PJ管理"} &lt;= 名前</code> は左が必ず空になり、何も確かめない</div></td>
 <td data-label="未確認・案"><div class="cw">未着手。確かめたい中身（会議体の引き方が原本の名前で引けること）を直接書く</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-440-441-単体テストの受け持ち-U3-の残り-2026-12-25-PR-114-の独立レビューで-後でよいとしたもの">440・441 単体テストの受け持ち（U3）の残り（2026-12-25。PR #114 の独立レビューで、後でよいとしたもの）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">440</td>
+<td data-label="確かめたこと"><div class="cw xl">周の始めに、その feature が受け持つ単体テスト仕様（UT）の一覧を出す命令が無い。<code class="nw">build-loop</code> の 1 章の 4 は長い決め方を AI に手で当てさせ、答え合わせは確定の後の U3 になる</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。<code class="nw">spec_check.py</code> の <code class="nw">unit_owners</code> を使って一覧を出す命令を足し、Skill の文は「この命令の結果」にする</div></td>
+</tr>
+<tr>
+<td data-label="番号">441</td>
+<td data-label="確かめたこと"><div class="cw xl">受け持ちの feature が無い UT は、確定できない feature（載せるテストが無く <code class="nw">test_lock.py lock</code> が断る）が 1 本でもあると、求められないまま残る。U3 の情報の行に件数と番号は出る。試しの案件では 0 件</div></td>
+<td data-label="未確認・案"><div class="cw">決めは要らない。件数が出た案件で、UT の <code class="nw">fn</code> か feature のタグを足す</div></td>
 </tr>
 </tbody>
 </table>

@@ -33,7 +33,10 @@ import yaml
 import harness_lib as hl
 
 RENDER = ["uv", "run", "python", "tools/render.py", "--office-fit", "off"]
-REFS = ["uv", "run", "python", "tools/deliverable_paths.py", "refs", "--apply"]   # 置き場所を移した後に、前のパスを指す所を直す
+REFS = ["uv", "run", "python", "tools/deliverable_paths.py", "refs", "--apply"]
+# 作り直しの前に、置き場所を移すだけのコミットを作る（移すのと作り直しを 1 つにすると、中身の変わったファイルが削除と追加になり
+# git log --follow が切れる。独立レビュー 4）
+MIGRATE = ["uv", "run", "python", "tools/deliverable_paths.py", "migrate"]   # 置き場所を移した後に、前のパスを指す所を直す
 RENDER_TRIGGERS = ("tools/", "templates/", "docs/documents.yaml")   # ここが変われば成果物が古くなり得る
 RENDER_TIMEOUT = 1800
 IMPORTS_HARNESS = re.compile(r"(?<![`\w])@(?:\./)?\.claude/HARNESS\.md")   # バッククォートの中は読み込みにならない
@@ -255,9 +258,25 @@ def moved_note(project: pathlib.Path, before: int, env: dict) -> str:
     return (f"\n\n### 成果物の置き場所を変えた（backlog 123）\n{n} 件を移した（記録は `deliverables/_移動の記録.yaml`）。Git の差分は大半が移動。"
             "案件の文書のうち前のファイルのパスを指していた所は、記録のファイルを除いて書き換えた。工程のフォルダだけを指す所と、前のフォルダに残ったファイルがあれば、下の一覧に出る（どちらも人が直す）。\n\n"
             f"```\n{refs[:4000]}\n```\n\n人がすること:\n"
-            "1. 共有の場（SharePoint 等）のフォルダを同じ構成（工程 → 文書）にする\n"
+            "1. 共有の場（SharePoint 等）のフォルダを同じ構成（工程 → 文書。設計とテストは 工程 → 段 → 文書）にする\n"
             "2. 開いている文書の PR があれば、その枝で main を取り込み、`deliverables/` の衝突は main の側を採ってから作り直す（枝にだけある取り込んだレビュー指摘表は、先に退避して、文書のフォルダのレビュー指摘表の置き場所へ移す）\n"
             "3. Pages の前の URL は変わる。共有した URL があれば張り直す")
+
+
+def move_only(project: pathlib.Path, version: str, before: int, env: dict) -> str:
+    """置き場所を移すだけ（中身は変えない）を、作り直しの前の別のコミットにする。移すものが無い・道具が無ければ空。
+    PR の本文の節（moved_note）を返す。移せなければ空を返し、作り直し（render.py が最初に移す）に任せる。"""
+    if not (project / "tools/deliverable_paths.py").is_file() or not (project / "deliverables").is_dir():
+        return ""
+    r = subprocess.run(MIGRATE, cwd=project, env=env, capture_output=True, text=True, timeout=RENDER_TIMEOUT)
+    if r.returncode != 0 or len(move_records(project)) == before:
+        return ""
+    note = moved_note(project, before, env)   # 前のパスを指す案件の文書も、このコミットで書き換える
+    hl.run(["git", "add", "-A", "--", "deliverables"], cwd=project, step="git add")
+    hl.run(["git", "add", "-u"], cwd=project, step="git add")
+    msg = f"chore: 汎用版 {version} への同期で、成果物の置き場所を移す（中身は変えない）\n\n{hl.COAUTHOR}"
+    hl.run(["git", "commit", "-q", "-m", msg], cwd=project, step="git commit")
+    return note
 
 
 def rerender(project: pathlib.Path, version: str) -> str:
@@ -265,6 +284,7 @@ def rerender(project: pathlib.Path, version: str) -> str:
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}   # 汎用版の venv を案件に持ち込まない
     bad: list = []
     before = len(move_records(project))
+    moved_first = move_only(project, version, before, env)
     try:
         r = subprocess.run(RENDER, cwd=project, env=env, capture_output=True, text=True, timeout=RENDER_TIMEOUT)
         err = ""
@@ -285,7 +305,7 @@ def rerender(project: pathlib.Path, version: str) -> str:
     if hl.run(["git", "ls-files", "docs/rendered"], cwd=project, step="git ls-files"):   # 前の置き場所（render.py が移す）
         paths.append("docs/rendered")
     hl.run(["git", "add", "-A", "--", *paths], cwd=project, step="git add")
-    note = moved_note(project, before, env)
+    note = moved_first or moved_note(project, before, env)
     if note:
         hl.run(["git", "add", "-u"], cwd=project, step="git add")   # 前のパスを書き換えた案件の文書
     n = len(hl.run(["git", "diff", "--cached", "--name-only"], cwd=project, step="git diff").splitlines())

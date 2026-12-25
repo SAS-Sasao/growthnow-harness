@@ -1240,7 +1240,7 @@ sources:
   author_kind: 会社の技術ブログ
   site: はてブ経由（才流 採用ブログ）
   chars: 8050
-- id: SRC-A-pm-52
+- id: SRC-A-pm-90
   title: 【入門】システム開発工程の流れ、各工程の定義
   publisher: 個人
   writer: 個人-84
@@ -1252,7 +1252,7 @@ sources:
   author_kind: 個人
   site: Qiita
   chars: 6341
-- id: SRC-A-pm-53
+- id: SRC-A-pm-91
   title: 新人向け：実務で理解するウォーターフォール型システム開発プロセス
   publisher: 個人
   writer: 個人-85
@@ -3453,7 +3453,7 @@ methods:
   - 253
   - 268
   reviewed_on: 2026-12-24
-- id: MT-PM-17
+- id: MT-PM-30
   domain: PM
   name: 工程とテストレベルの切り方を 1 つの原本で決め、WBS・日程・テスト計画を同じ単位で出す
   kind: 方法
@@ -3486,11 +3486,11 @@ methods:
     - SRC-J2
     values: []
     articles:
-    - ref: SRC-A-pm-52
+    - ref: SRC-A-pm-90
       says: 自社の開発範囲を「システム内部」、範囲の外を「システム外部」として、内部結合テストと外部結合テストに工程を分けることがほとんど
       quote: "外部結合テストでは、前述の通り、自社開発範囲外のシステムと結合したテストを行います。"
       kind: practice
-    - ref: SRC-A-pm-53
+    - ref: SRC-A-pm-91
       says: 内部結合テストは複数の機能を業務の流れとしてつなぐ。外部結合テストは他のシステムと連携した状態で確かめる。受入テストは顧客が主体。V 字では外部設計に外部結合・内部結合の両方を対にしている（このハーネスは内部結合を詳細設計に対にする）
       quote: "外部結合テストでは、自分たちが開発したシステムだけでなく、他のシステムと連携した状態でテストします。"
       kind: practice

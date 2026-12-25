@@ -299,6 +299,30 @@ def test_スライドでは_箱に含めた文書の名前を_次の枚の表で
     assert len(inside) > 20 and [n for n in inside if re.sub(r"\s", "", n) not in re.sub(r"\s", "", cells)] == []
 
 
+def test_凡例は_その図に実際にある印だけを書く(deck, tmp_path, monkeypatch):
+    """統括の指摘 2026-12-25: 図に「＋2」が 1 つも無いのに、凡例が「＋2」を説明していた。"""
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    for x in (DMG.web_plan(m), rs.doc_map_plan(m)):
+        marks = {t for _, _, r in DMG.rows(x["lay"]) for t in re.findall(r"＋\d+$", r["lines"][-1])}
+        assert marks and set(re.findall(r"＋\d+", DMG.legend(x["lay"]))) <= marks and "＋" in DMG.legend(x["lay"])
+    small = {"legend": {"phases": [{"name": "要件定義", "letters": ["R"]}, {"name": "基本設計", "letters": ["D"]}]},
+             "documents": [{"id": "DOC-R01", "name": "要件", "feeds": ["DOC-D01"]}, {"id": "DOC-D01", "name": "設計"}]}
+    lay = DMG.web_plan(doc_map.model(small))["lay"]
+    assert "＋" not in DMG.legend(lay) and "太い線" in DMG.legend(lay) and "細い線" not in DMG.legend(lay)
+    monkeypatch.setattr(render, "MAP", doc_map.model(small))
+    assert "＋" not in re.search(r"<figcaption.*?</figcaption>", render.map_figure_html("index.html"), re.S).group(0)
+    s = _slides(deck, small, tmp_path, "DOC-R01", monkeypatch)[0]
+    assert not any("＋" in x.text_frame.text for x in s.shapes if x.has_text_frame)
+
+
+def test_箱に含めた文書の名前は_位置づけの枚の発表者ノートにも出す(deck, tmp_path, monkeypatch):
+    cat = case(tmp_path, "A")
+    s = _slides(deck, cat, tmp_path, "DOC-R02", monkeypatch)[0]
+    note = s.notes_slide.notes_text_frame.text if s.has_notes_slide else ""
+    p = rs.doc_map_plan(doc_map.model(cat, [RFP]))
+    assert [n for _, ns in DMG.inside(p) for n in ns if n not in note] == []
+
+
 def test_移行計画書は要件定義_移行手順書は移行の列で_移行設計書を通ってつながる(tmp_path):
     m = doc_map.model(case(tmp_path, "A"), [RFP])
     assert (m["docs"]["DOC-P03"]["phase"], m["docs"]["DOC-P06"]["phase"]) == ("要件定義", "移行")

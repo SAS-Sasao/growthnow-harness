@@ -297,6 +297,24 @@ def test_W12_外部_IF_を通るシナリオがあるのに外部結合テスト
     assert P.check_kinds(root, yaml.safe_load(ok)) == []
 
 
+def test_W12_大日程がまだ無ければ_シナリオの置き場を知らせない(tmp_path):
+    """大日程（plan.yaml の schedule）が無い案件（設計の凍結の直前の見本など）では、置くフェーズが無いとは言わない
+    （CI の test_frozen_sample で、plan.yaml の無い見本に W12 がエラーで出た）。"""
+    from test_design_books import DESIGN
+    root = make(tmp_path, dict(DESIGN))
+    assert P.check_kinds(root, {}) == []
+    assert P.check_kinds(root, {"wbs": {"items": []}}) == []
+
+
+def test_W12_束ねた第_1_階層でシナリオの置き場が無いときは_切り直しの道具を次の手として出す(tmp_path):
+    from test_design_books import DESIGN
+    plan = ("schedule:\n  - {wbs: \"1\", task: 設計}\n  - {wbs: \"2\", task: 実装}\n  - {wbs: \"3\", task: テスト}\nwbs:\n  items: []\n")
+    root = make(tmp_path, {**DESIGN, "docs/01-requirements/04-plan/plan.yaml": plan})
+    doc = yaml.safe_load(plan)
+    got = P.check(doc, P.load_phases(root)) + P.check_kinds(root, doc)
+    assert got and all(P.CMD in m for _, _, m in got), got   # 同期の後・切り直しの前に出る W12 は、どれも次の手（切り直しの道具）を出す
+
+
 # ---------------------------------------------------------------- 引き継ぎの漏れ（独立レビュー S1・F1・F2・F4）
 def test_切り直しは_wbs_の_phase_kinds_の番号と工程の名前も直す():
     plan = yaml.safe_load(PLAN)

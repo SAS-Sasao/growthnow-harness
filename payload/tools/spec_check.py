@@ -2043,7 +2043,8 @@ def check_wbs(repo: "Repo", rep: Report):
     W3 Excel のチーム・担当者の呼び名が 8 字を超える（stakeholders.yaml の abbr に短い呼び名を書く）/
     W4 L1〜L5 の名前が長く、Excel の L6 の列を広げた（原本に短い名前 label を書く）/
     W7 成果物の行の文書 ID・章の範囲が目録に無い / W8 作らない文書（廃止・テーラリング）の行と内部管理の文書の客先の作業 /
-    W9 作成が終わったのに生成したファイルが無い / W10 章で分けた行が 3 行より多い・要件定義の文書を章の連続した範囲で重ならず全部の章を覆う形に分けていない / W11 分かれる文書の行とファイルが 1 対 1 でない。
+    W9 作成が終わったのに生成したファイルが無い / W10 章で分けた行が 3 行より多い・要件定義の文書を章の連続した範囲で重ならず全部の章を覆う形に分けていない / W11 分かれる文書の行とファイルが 1 対 1 でない /
+    W12 大日程の第 1 階層・全体テスト計画の段がフェーズの原本の複数のフェーズを束ねている・原本の順でない（tools/wbs_phases.py）。
     作業（L6）を既定で展開した後の作業ごとに見る（tools/wbs_sheet.py の check。Excel と同じ展開）。"""
     import wbs_sheet
     doc = repo.r("plan.yaml")
@@ -2060,6 +2061,15 @@ def check_wbs(repo: "Repo", rep: Report):
             statuses = None
     where = repo.rp("plan.yaml")
     for level, code, msg in wbs_sheet.check(doc, statuses):   # 詳細な WBS が無くても、フェーズの古い名前は知らせる（W2。指摘 107）
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+    # W12 大日程の第 1 階層・全体テスト計画の段がフェーズの原本の単位で切れているか（tools/wbs_phases.py。オーナー 2026-12-25）
+    import wbs_phases
+    phs = wbs_phases.load_phases(repo.root)
+    for level, code, msg in wbs_phases.check(doc, phs):
+        (rep.err if level == "error" else rep.warn)(code, where, msg)
+    for level, code, msg in wbs_phases.check_levels(repo.r("test-plan.yaml"), phs):
+        (rep.err if level == "error" else rep.warn)(code, repo.rp("test-plan.yaml"), msg)
+    for level, code, msg in wbs_phases.check_kinds(repo.root, doc):   # 結合テストのシナリオの行を置くフェーズが無い（独立レビュー F9）
         (rep.err if level == "error" else rep.warn)(code, where, msg)
     if "wbs" not in doc:
         return

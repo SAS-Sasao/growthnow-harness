@@ -4,13 +4,18 @@
   deliverables/{工程}/{成果物 ID}_{短い名前}/{成果物 ID}_{名前}.{拡張子}    文書ごとに 1 つのフォルダ（成果物一覧だけは直下）
   deliverables/{工程}/{段}/{成果物 ID}_{短い名前}/…                          設計とテストは工程の下に段のフォルダ（設計は基本設計と詳細設計、
                                                                               テストはテストの段。設計は目録の phase、テストは test_level で決める）
-  deliverables/{工程}/{文書のフォルダ}/_レビュー/                           客先のレビュー指摘表（取り込んだ台帳と 雛形/）
+  deliverables/{工程}/（{段}/）{文書のフォルダ}/_レビュー/                   客先のレビュー指摘表（取り込んだ台帳と 雛形/）
+
+工程のフォルダはフェーズに沿う（オーナー 2026-12-25「フェーズ準拠で分ける。PJ 管理系と共通だけは専用のディレクトリ」）。
+成果物 ID の工程の文字に専用のフォルダが無い文書（インフラの I）は目録の phase の工程に置き、目録の folder（migration・operation）は
+専用のフォルダ（60-移行・70-運用保守）を選ぶ。補足資料は 00-共通/補足資料。
 
 ほかの道具は、工程のフォルダの名前・レビュー指摘表と取り込みの置き場所を文字で書かず、ここの定数と関数から作る
 （tests/tools/test_no_legacy_paths.py が確かめる）。パスは deliverables/ からの相対の文字列（区切りは /）で返す。
 引数の d は目録（docs/documents.yaml）の文書の項目。工程のフォルダの名前は目録の legend.folders と同じ。
 
-前の構成（英語の工程のフォルダ・10-pm/_review と、段のフォルダの前の 30-設計/{文書のフォルダ}）の案件は、render.py が最初に移す。手で回すときは:
+前の構成（英語の工程のフォルダ・10-pm/_review と、0.8 の 30-設計/{文書のフォルダ}・60-インフラ・99-補足資料）の案件は、render.py が最初に移す。
+どちらの構成からも 1 回で今の置き場所へ移す。手で回すときは:
 
   uv run python tools/deliverable_paths.py migrate          # 移す（途中で止まっていれば続きから。何度回してもよい）
   uv run python tools/deliverable_paths.py migrate --undo   # 移す前に戻す（作り直した後は戻せない。Git で戻す）
@@ -37,7 +42,12 @@ import tailor  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT = "deliverables"
 # 工程の文字（成果物 ID の DOC- の次の字）→ フォルダ名。目録の legend.folders と同じ（テストで確かめる）
-STAGES = {"X": "00-共通", "P": "10-PJ管理", "R": "20-要件定義", "D": "30-設計", "T": "40-テスト", "B": "50-実装", "I": "60-インフラ"}
+STAGES = {"X": "00-共通", "P": "10-PJ管理", "R": "20-要件定義", "D": "30-設計", "T": "40-テスト", "B": "50-実装"}
+# 目録の folder で選ぶ専用のフォルダ（移行の計画と手順・運用保守）。legend.folders の同じ名前と同じ
+AREAS = {"migration": "60-移行", "operation": "70-運用保守"}
+# 工程の文字に専用のフォルダが無い文書（インフラの I）は、目録の phase → 工程の文字（legend.by_phase と同じ）
+BY_PHASE = {"要件定義": "R", "基本設計": "D", "詳細設計": "D", "実装": "B"}
+LETTERS = "XPRDTBI"   # 目録が使う工程の文字
 # 工程のフォルダの下の段のフォルダ: 工程の文字 → (段を決める目録の項目, {項目の値: フォルダ名})。目録の legend.subfolders と同じ（テストで確かめる）。
 # オーナー 2026-12-25「設計ディレクトリは基本設計と詳細設計で分けてほしい。テストも単体テスト/内結テスト/外結/総合テスト/受入テストとかで分けてほしい」
 LEVELS = {
@@ -47,7 +57,7 @@ LEVELS = {
                          "移行テスト": "46-移行テスト"}),
 }
 EVIDENCE_BOOKS = "out/evidence/成績書"   # テストの成績書の出し先（Git に入れない）。下はテストの段のフォルダ
-SUPPLEMENT = "99-補足資料"   # 補足資料（目録の supplement: true）
+SUPPLEMENT = "00-共通/補足資料"   # 補足資料（目録の supplement: true）
 OTHER = "90-その他"          # 工程の文字が分からない文書
 
 # 客先のレビュー指摘表（DOC-P15）。成果物ごとに、その文書のフォルダの REVIEW に置く
@@ -65,6 +75,9 @@ DONE = "done"
 
 # ---------------------------------------------------------------- 前の構成（移し替えだけが使う）
 STAGES_V1 = {"X": "00-common", "P": "10-pm", "R": "20-requirements", "D": "30-design", "T": "40-test", "B": "50-build", "I": "60-infra"}
+# 0.8 の構成（工程のフォルダの直下に文書のフォルダ。インフラは 60-インフラ、補足資料は 99-補足資料、移行の計画と手順は 10-PJ管理）
+STAGES_V2 = {**STAGES, "I": "60-インフラ"}
+SUPPLEMENT_V2 = "99-補足資料"
 OTHER_V1 = "90-other"
 REVIEW_V1 = f"{STAGES_V1['P']}/_review"
 REVIEW_LEDGERS_V1 = "取り込んだ台帳"
@@ -94,28 +107,63 @@ def safe_name(name) -> str:
 
 
 # ---------------------------------------------------------------- 文書
-def _stage(d: dict, stages: dict, other: str) -> str:
+def _letter(d: dict) -> str:
+    m = re.match(r"DOC-([A-Z])\d{2}", str(d.get("id", "")))
+    return m.group(1) if m else ""
+
+
+def _stage(d: dict, stages: dict, other: str, supplement: str = "") -> str:
+    """前の構成の工程のフォルダ（成果物 ID の工程の文字だけで決めていた）。"""
     if d.get("builtin") == "deliverables":
         return ""
     if d.get("supplement"):
-        return SUPPLEMENT
-    m = re.match(r"DOC-([A-Z])\d{2}", str(d.get("id", "")))
-    return stages.get(m.group(1), other) if m else other
+        return supplement or SUPPLEMENT_V2
+    return stages.get(_letter(d), other)
+
+
+def stage_key(d: dict) -> str:
+    """文書を置く工程の文字（STAGES の鍵）か、専用のフォルダの名前（AREAS の鍵）。決まらなければ空（90-その他）。
+    工程の文字に専用のフォルダが無い文書（インフラの I）は目録の phase の工程。"""
+    if str(d.get("folder") or "") in AREAS:
+        return str(d["folder"])
+    letter = _letter(d)
+    if letter in STAGES:
+        return letter
+    return BY_PHASE.get(str(d.get("phase") or ""), "") if letter in LETTERS else ""
 
 
 def stage_dir(d: dict) -> str:
     """工程のフォルダ。成果物一覧（builtin: deliverables）は直下なので空。"""
-    return _stage(d, STAGES, OTHER)
+    if d.get("builtin") == "deliverables":
+        return ""
+    if d.get("supplement"):
+        return SUPPLEMENT
+    k = stage_key(d)
+    return STAGES.get(k) or AREAS.get(k) or OTHER
 
 
 def level_dir(d: dict) -> str:
     """工程のフォルダの下の段のフォルダ（設計は目録の phase、テストは test_level で決める）。段を持たない工程・補足資料・
-    段の項目が無いか知らない値の文書は空（工程のフォルダの直下に置く）。"""
+    段の項目が無いか知らない値の文書は空（工程のフォルダの直下に置く。undecided が知らせる）。"""
     if d.get("builtin") == "deliverables" or d.get("supplement"):
         return ""
-    m = re.match(r"DOC-([A-Z])\d{2}", str(d.get("id", "")))
-    key, folders = LEVELS.get(m.group(1), ("", {})) if m else ("", {})
+    key, folders = LEVELS.get(stage_key(d), ("", {}))
     return folders.get(str(d.get(key) or ""), "") if key else ""
+
+
+def undecided(catalog: dict) -> list[str]:
+    """段のある工程（設計・テスト）に置くのに段が決まらない文書と、工程が決まらない文書（「ID: わけ」）。案件が足した文書で起きる。"""
+    out = []
+    for d in catalog.get("documents") or []:
+        if not isinstance(d, dict) or d.get("status") == "廃止" or d.get("builtin") or d.get("supplement"):
+            continue
+        k = stage_key(d)
+        if not k and _letter(d) in LETTERS:
+            out.append(f"{d.get('id')}: 工程が決まらない（目録の phase を {'・'.join(BY_PHASE)} のどれかにする）。90-その他 に置く")
+        elif k in LEVELS and not level_dir(d):
+            key, folders = LEVELS[k]
+            out.append(f"{d.get('id')}: 段が決まらない（目録の {key} を {'・'.join(folders)} のどれかにする）。{STAGES[k]} の直下に置く")
+    return out
 
 
 def test_level_dir(level: str) -> str:
@@ -248,11 +296,13 @@ def _former(d: dict) -> dict:
 
 
 def flat_dir(d: dict) -> str:
-    """段のフォルダの前の構成（2026-12-25 まで）の文書のフォルダ。段のフォルダを持たない文書は空（移さない）。"""
-    if not level_dir(d):
+    """0.8 の構成（2026-12-25 まで。工程の文字のフォルダの直下に文書のフォルダ）の文書のフォルダ。今と同じ場所の文書
+    （要件定義の文書など。移さない）と成果物一覧は空。"""
+    stage = _stage(d, STAGES_V2, OTHER, SUPPLEMENT_V2)
+    if not stage:
         return ""
-    old = _former(d)
-    return join(stage_dir(d), f"{d['id']}_{short_name(old) if d.get('former_file_name') else short_name(d)}")
+    old = join(stage, f"{d['id']}_{short_name(_former(d)) if d.get('former_file_name') else short_name(d)}")
+    return "" if old == doc_dir(d) else old
 
 
 def _renamed(name: str, d: dict) -> str:
@@ -328,7 +378,14 @@ def _new_name(name: str, d: dict | None = None) -> str:
 
 
 def _legacy_dirs() -> list[str]:
-    return [*STAGES_V1.values(), OTHER_V1, SUPPLEMENT]
+    """英語の構成の工程のフォルダ（直下にファイル）と、0.8 まで補足資料を置いた 99-補足資料。"""
+    return [*STAGES_V1.values(), OTHER_V1, SUPPLEMENT_V2]
+
+
+def _v2_only() -> list[str]:
+    """0.8 にあって今は無い工程のフォルダ（60-インフラ・99-補足資料）。"""
+    now = {*STAGES.values(), *AREAS.values(), OTHER}
+    return [x for x in dict.fromkeys([*STAGES_V2.values(), SUPPLEMENT_V2]) if x not in now]
 
 
 def plan_moves(out: pathlib.Path, catalog: dict) -> tuple[list[tuple[str, str]], list[str]]:
@@ -366,7 +423,7 @@ def plan_moves(out: pathlib.Path, catalog: dict) -> tuple[list[tuple[str, str]],
                 continue
             moves.append((p.relative_to(out).as_posix(), join(review_dir(d), inner, _new_name(p.name, d))))
     moves += [(f"{REVIEW_V1}/{n}", f"{REVIEW_SUMMARY_DIR}/{n}") for n in SUMMARY_FILES_V1 if (review / n).is_file()]
-    # 段のフォルダの前の構成（2026-12-25 まで）: 設計とテストの文書のフォルダを、中身ごと段のフォルダの下へ
+    # 0.8 の構成（2026-12-25 まで）: 文書のフォルダを、中身ごと今の置き場所へ（段のフォルダ・phase の工程・専用のフォルダ・共通の下の補足資料）
     for d in docs.values():
         old = flat_dir(d)
         base = out / old if old else None
@@ -377,9 +434,14 @@ def plan_moves(out: pathlib.Path, catalog: dict) -> tuple[list[tuple[str, str]],
     return moves, bad
 
 
-def _flat_dirs(out: pathlib.Path) -> list[pathlib.Path]:
-    """段のフォルダの前の構成の文書のフォルダ（段を持つ工程のフォルダの直下の DOC- で始まるフォルダ）。"""
-    return [p for k in LEVELS for p in sorted((out / STAGES[k]).glob("DOC-*")) if p.is_dir()]
+def _flat_dirs(out: pathlib.Path, catalog: dict | None = None) -> list[pathlib.Path]:
+    """0.8 の構成の文書のフォルダ（0.8 の工程のフォルダの直下の DOC- で始まるフォルダ）。catalog を渡すと、今の置き場所でもあるもの
+    （段の無い工程の文書・段の決まらない案件の文書）を除く。"""
+    found = [p for x in dict.fromkeys([*STAGES_V2.values(), SUPPLEMENT_V2]) for p in sorted((out / x).glob("DOC-*")) if p.is_dir()]
+    if catalog is None:
+        return found
+    now = {doc_dir(d) for d in _catalog_docs(catalog).values()}
+    return [p for p in found if p.relative_to(out).as_posix() not in now]
 
 
 def _check_targets(out: pathlib.Path, moves: list[tuple[str, str]]) -> tuple[list[dict], list[str]]:
@@ -418,13 +480,11 @@ def _run(out: pathlib.Path, rows: list[dict]) -> None:
             dst.parent.mkdir(parents=True, exist_ok=True)
             os.replace(src, dst)
     olds = []
-    for stage in _legacy_dirs():
+    for stage in [*_legacy_dirs(), *_v2_only()]:
         base = out / stage
         if base.is_dir():
-            olds += [x for x in base.rglob("*") if x.is_dir()]
-            if stage != SUPPLEMENT:
-                olds.append(base)
-    for base in _flat_dirs(out):
+            olds += [base, *(x for x in base.rglob("*") if x.is_dir())]
+    for base in _flat_dirs(out):   # 空になった文書のフォルダだけを消す（今の置き場所でもあるフォルダは中身があるので残る）
         olds += [base, *(x for x in base.rglob("*") if x.is_dir())]
     _remove_empty(olds)
 
@@ -518,13 +578,17 @@ def pending(root_out: pathlib.Path, catalog: dict) -> str:
     return f"前の構成のまま（{n} 件。render.py を回すと移る）" if n else ""
 
 
-def leftovers(base: pathlib.Path) -> list[str]:
-    """base（deliverables/）の前の構成の場所に残る、移す対象でないファイル（人が置いた図・前の構成の _ で始まるフォルダの中など）。"""
+def leftovers(base: pathlib.Path, catalog: dict | None = None) -> list[str]:
+    """base（deliverables/）の前の構成の場所に残る、移す対象でないファイル（人が置いた図・前の構成の _ で始まるフォルダの中など）。
+    catalog（無ければ案件の目録）で今の置き場所になる文書のフォルダは数えない（段の決まらない案件の文書は工程の直下が今の置き場所）。"""
     base = pathlib.Path(base)
-    found = [p for stage in (*STAGES_V1.values(), OTHER_V1) for p in (base / stage).rglob("*")]
-    # 補足資料のフォルダは名前が変わらないので、文書のフォルダの外だけを見る
-    found += [p for p in (base / SUPPLEMENT).rglob("*") if not p.relative_to(base / SUPPLEMENT).parts[0].startswith("DOC-")]
-    found += [p for d in _flat_dirs(base) for p in d.rglob("*")]   # 段のフォルダの前の文書のフォルダに残るもの（目録に無い文書など）
+    if catalog is None:
+        try:
+            catalog = load_catalog(base.parent)
+        except Exception:   # 目録の読めない案件（render が先に知らせる）は、前の構成のフォルダの全部を見る
+            catalog = {}
+    found = [p for stage in (*STAGES_V1.values(), OTHER_V1, *_v2_only()) for p in (base / stage).rglob("*")]
+    found += [p for d in _flat_dirs(base, catalog) for p in d.rglob("*")]   # 0.8 の文書のフォルダに残るもの（目録に無い文書など）
     return sorted(p.relative_to(base).as_posix() for p in found if p.is_file() and not p.name.startswith(("~$", ".")))
 
 
@@ -552,8 +616,16 @@ def _project_files(root: pathlib.Path) -> list[pathlib.Path]:
             and pathlib.PurePosixPath(x).suffix in (".md", ".yaml", ".yml", ".html", ".txt", ".json")]
 
 
+def _doc_folder(path: str) -> str:
+    """パスの中の文書のフォルダ（DOC- で始まるフォルダ）まで。無ければ空。"""
+    parts = path.split("/")[:-1]
+    i = next((n for n, x in enumerate(parts) if x.startswith("DOC-")), None)
+    return "/".join(parts[:i + 1]) if i is not None else ""
+
+
 def _moved_table(root: pathlib.Path) -> dict[str, str]:
-    """移し替えの記録からの {前のパス: 後のパス}。"""
+    """移し替えの記録からの {前のパス: 今のパス}。何度か移した案件では、行き先が後の移し替えの移す前なら最後までたどる
+    （英語の構成 → 0.8 → 今。たどらないと、もう無い 0.8 のパスへ書き換えてしまう。独立レビュー 3）。"""
     table: dict[str, str] = {}
     for item in _records(root / OUT):
         if item.get("status") != "済":
@@ -561,12 +633,18 @@ def _moved_table(root: pathlib.Path) -> dict[str, str]:
         for r in item.get("moves") or []:
             table[r["from"]] = r["to"]
             old, new = r["from"].rsplit("/", 1)[0], r["to"].rsplit("/", 1)[0]
-            if old.count("/") == 1 and not old.startswith(REVIEW_V1):   # 1 件 1 ファイルのフォルダ（フォルダで指す書き方）
-                table[f"{old}/"] = f"{new}/"
-            a, b = r["from"].split("/"), r["to"].split("/")
-            if len(a) >= 3 and len(b) >= 4 and a[0] == b[0] and a[0] in (STAGES[k] for k in LEVELS) and a[1].startswith("DOC-"):
-                table[f"{a[0]}/{a[1]}/"] = f"{b[0]}/{b[1]}/{b[2]}/"   # 段のフォルダの前の文書のフォルダ（フォルダで指す書き方）
-    return table
+            if old.count("/") == 1 and not old.startswith(REVIEW_V1) and not old.split("/")[1].startswith("DOC-"):
+                table.setdefault(f"{old}/", f"{new}/")   # 英語の構成の 1 件 1 ファイルのフォルダ（フォルダで指す書き方）
+            a, b = _doc_folder(r["from"]), _doc_folder(r["to"])
+            if a and b and a != b:
+                table[f"{a}/"] = f"{b}/"   # 0.8 の文書のフォルダ（フォルダで指す書き方）
+    for k in list(table):
+        seen, v = {k}, table[k]
+        while v in table and v not in seen:
+            seen.add(v)
+            v = table[v]
+        table[k] = v
+    return {k: v for k, v in table.items() if k != v}
 
 
 def _table_rx(table: dict[str, str]) -> re.Pattern:
@@ -581,8 +659,9 @@ def folder_refs(root: pathlib.Path) -> list[str]:
     if not table:
         return []
     rx = _table_rx(table)
-    flat = "|".join(re.escape(f"{STAGES[k]}/DOC-") for k in LEVELS)   # 段のフォルダの前の文書のフォルダ
-    old = re.compile(r"(?<![A-Za-z0-9_\-])(?:(?:" + "|".join(map(re.escape, (*STAGES_V1.values(), OTHER_V1))) + r")/|" + flat + r")[^\s`'\")\]|]*")
+    flat = "|".join(re.escape(f"{STAGES[k]}/DOC-") for k in LEVELS)   # 0.8 の設計とテストの文書のフォルダ
+    olds = (*STAGES_V1.values(), OTHER_V1, *_v2_only())
+    old = re.compile(r"(?<![A-Za-z0-9_\-])(?:(?:" + "|".join(map(re.escape, olds)) + r")/|" + flat + r")[^\s`'\")\]|]*")
     found = []
     for p in _project_files(root):
         rel = p.relative_to(root).as_posix()

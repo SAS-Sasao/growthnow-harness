@@ -603,8 +603,8 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         return f"（{left}と対）" if left else ""
     rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(groups[k]) + pair(k)} for k in sorted(groups)]
     if review is not None:
-        place = DP.join(DP.OUT, "{工程}", "{文書のフォルダ}", DP.REVIEW)
-        rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル）"})
+        place = DP.join(DP.OUT, "{工程}", "{段}", "{文書のフォルダ}", DP.REVIEW)
+        rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル。{{段}} は設計とテストだけ）"})
     return rows
 
 
@@ -617,7 +617,7 @@ def slide_layout_rows(rows: list) -> list[list[str]]:
     for r in rows:
         folder, docs = str(r[0]), str(r[1])
         parts = folder[len(head):].strip("/").split("/") if folder.startswith(head) else []
-        if len(parts) == 2 and not parts[0].startswith("{"):
+        if len(parts) == 2 and parts[0] in {DP.STAGES[k] for k in DP.LEVELS}:
             key = f"{head}{parts[0]}/"
             if key not in merged:
                 merged[key] = []

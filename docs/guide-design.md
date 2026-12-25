@@ -213,7 +213,7 @@ uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から�
 | 機能・バッチ・画面・帳票・外部 IF・CRUD・モジュール | `docs/02-design/01-functions/`〜`05-modules/` |
 | AI が読む設計書（エンティティ・API・画面・決定表） | `specs/design/main/` |
 | シナリオ（Gherkin）と単体テスト仕様 | `specs/features/`・`specs/unit/` |
-| インフラ設計（`infra-planner`。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積） | `docs/02-design/07-infra/infra-design.yaml` → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（`deliverables/60-infra/`） |
+| インフラ設計（`infra-planner`。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積） | `docs/02-design/07-infra/infra-design.yaml` → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（`deliverables/30-設計/31-基本設計/`） |
 
 文書（`deliverables/`）では、次を作る。
 

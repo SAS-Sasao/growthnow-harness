@@ -603,6 +603,7 @@ VIEW_SOURCES.update(MIG.VIEW_SOURCES)   # 現行の引き継ぎの章（tools/mi
 
 
 IT_LEVELS = ("内部結合", "外部結合")   # 結合テストの段（目録の DOC-T03・T08 の view の「:段」。オーナー 2026-12-25）
+ALL_LEVELS = False   # 真の間は段で絞らない（段で分ける前の 1 冊の形。tools/doc_import.py が前の名前の文書と比べるときだけ立てる）
 
 
 def view_base(view: str) -> str:
@@ -613,7 +614,7 @@ def view_base(view: str) -> str:
 def view_level(view: str) -> str:
     """段で分けた表の view の段（内部結合・外部結合）。分けていなければ空。"""
     lv = str(view).split(":", 1)[1] if ":" in str(view) else ""
-    return lv if lv in IT_LEVELS else ""
+    return lv if lv in IT_LEVELS and not ALL_LEVELS else ""
 
 
 def it_level(t: dict) -> str:

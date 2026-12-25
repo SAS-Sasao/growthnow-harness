@@ -37,6 +37,7 @@ import unicodedata
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import made_files  # noqa: E402
 import tailor  # noqa: E402
 
@@ -673,8 +674,13 @@ class MadePlaces:
             return True
         if p.suffix != ".xlsx" or p.parent.as_posix() not in self._items or p.name.startswith(("DOC-", "_")):
             return False
-        # 1 件 1 ファイルの名前（{行の ID}_{名前}）は原本の行で決まり、目録からは分からない。道具は名前を表題に書くので、中身と合わせる
-        name = p.stem.partition("_")[2] or p.stem
+        # 1 件 1 ファイルの名前（{行の ID}_{名前}）は原本の行で決まり、目録からは分からない。道具は名前を表題に書くので、中身と合わせる。
+        # ID は中身に出ない文書があるので、形だけを見る（「控え_」「2026-12-25_」のように頭を変えた写しと、ID を外した写しは人の物）
+        head, _, name = p.stem.partition("_")
+        if not name and head == "共通":   # ID の無い業務
+            name = head
+        elif not name or not id_shapes.FILE_HEAD_RE.fullmatch(head):
+            return False
         return any(safe_name(x).endswith(name) for x in made_files.cells(path))
 
     def __call__(self, rel: str, path: pathlib.Path) -> bool:

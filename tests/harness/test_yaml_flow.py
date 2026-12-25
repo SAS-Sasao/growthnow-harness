@@ -63,11 +63,12 @@ def test_yaml_examples_in_md_keys_are_strings():
     for f in subprocess.run(["git", "ls-files", "-z", "*.md"], cwd=ROOT, capture_output=True, text=True,
                             check=True).stdout.split("\0"):
         for m in FENCE.finditer((ROOT / f).read_text(encoding="utf-8-sig")) if f else []:
-            try:
-                data = yaml.safe_load(textwrap.dedent(m.group(1)))
-            except yaml.YAMLError:
-                continue   # 読めない見本は test_yaml_examples_in_md_can_be_read が言う
-            fences += 1
             line = (ROOT / f).read_text(encoding="utf-8-sig")[:m.start(1)].count("\n") + 1
-            found += [f"{f}: {line} 行からの見本: {k}" for k in _non_str_keys(data)]
+            try:   # --- で区切った複数の文書の見本も読む。読めない見本は飛ばさず落とす
+                docs = list(yaml.safe_load_all(textwrap.dedent(m.group(1))))
+            except yaml.YAMLError as e:
+                found.append(f"{f}: {line} 行からの見本が読めない: {str(e).splitlines()[0]}")
+                continue
+            fences += 1
+            found += [f"{f}: {line} 行からの見本: {k}" for d in docs for k in _non_str_keys(d)]
     assert fences > 10 and found == []

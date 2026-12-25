@@ -744,3 +744,17 @@ def test_回した記録の並びを乱数で作り_最後の本物が合格で�
         assert (LC.run_state({"ran": rows}) == "済み") == want, rows
         done += want
     assert done > 50     # 済みになる並びも十分に出ている
+
+
+def test_回した記録_引用符の無い時刻つきの日付は行の誤りにし_日付だけの行と混ざっても落ちない(tmp_path, capsys):
+    root = _hand_ran(tmp_path, "[{with: 本物, date: 2027-09-10, result: 合格}, {with: 本物, date: 2027-09-10 10:00:00, result: 合格}]")
+    errs = [m for l, m in lv(root, "LV2", "error") if "ran" in m]
+    assert len(errs) == 9 and all("ran の 2 行目" in m and "時刻" in m for m in errs)
+    assert LC.main(["--root", str(root), "--counts"]) == 0
+    assert "記録の不足 9 本" in capsys.readouterr().out
+
+
+def test_回した記録_真偽値に化けたキーは元の字を言う(tmp_path):
+    root = _hand_ran(tmp_path, "[{with: 本物, on: 2027-09-10, result: 合格, no: 1}]")
+    errs = [m for l, m in lv(root, "LV2", "error") if "ran" in m]
+    assert any("「on か yes」" in m for m in errs) and any("「no か off」" in m for m in errs) and not any("True" in m or "False" in m for m in errs)

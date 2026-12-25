@@ -64,6 +64,9 @@ def test_番号の列の見出しは原本の種類ごとに引く_用語集の�
     from docx import Document
     root = make(tmp_path, {"docs/02-design/08-migration/migration-design.yaml": MIGRATION,
                            "docs/01-requirements/shared/glossary.yaml": GLOSSARY})   # 目録を Word で出す形にする
+    cat = root / "docs/documents.yaml"
+    cat.write_text(cat.read_text(encoding="utf-8").replace("formats: [html]\n    template: 仮の様式", "formats: [html, docx]\n    template: 仮の様式"),
+                   encoding="utf-8")   # 用語集も Word で出す
     render.render(root, root / "deliverables", today="2026-12-25")
     tables = [[[c.text for c in r.cells] for r in t.rows] for t in Document(one(root / "deliverables", "DOC-D04", "docx")).tables]
     steps = next(t for t in tables if any("旧のデータを読み込む" in r for r in t))

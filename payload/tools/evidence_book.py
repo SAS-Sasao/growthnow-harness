@@ -52,6 +52,9 @@ EVIDENCE = "out/evidence"
 OUT = "out/evidence/成績書"
 VERDICTS = ("OK", "NG", "保留", "未実施")
 RUN_KEYS = ("spec_tag", "commit", "executor", "started")
+RUN_ALL_KEYS = RUN_KEYS + ("feature", "env", "finished", "reviewer", "reviewed_on", "review_no")   # これ以外は書き間違いとして注意に出す
+REC_KEYS = ("kind", "it", "pattern", "no", "at", "image", "log", "db", "error", "capture_error", "aborted", "skipped", "scenario",
+            "sha256", "action", "expected", "actual", "result", "defect", "_line")
 IMG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
 LOG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)
 DBJ_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.db\.json$", re.I)
@@ -538,8 +541,15 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
         for k in RUN_KEYS:
             if not run["meta"].get(k):
                 out.append(("error", f"{where}/run.json", f"回の頭に {k} が無い（版・コミット・実施者・時刻が分からないエビデンスにしない）"))
+        odd = sorted(set(run["meta"]) - set(RUN_ALL_KEYS))
+        if odd:
+            out.append(("warn", f"{where}/run.json", f"回の頭の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら表紙に出ない。"
+                                                    f"書けるのは {'・'.join(RUN_ALL_KEYS)}）"))
         for r in run["records"]:
             w = f"{where}/results.jsonl:{r['_line']}"
+            odd = sorted(set(r) - set(REC_KEYS))
+            if odd:
+                out.append(("warn", w, f"記録の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら成績書に出ない。不具合の番号は defect）"))
             it, pat, kind, no = str(r.get("it")), str(r.get("pattern")), r.get("kind"), r.get("no")
             if kind not in ("step", "expect"):
                 out.append(("error", w, f"kind が step か expect でない（{kind}）"))

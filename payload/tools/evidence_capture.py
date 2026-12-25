@@ -185,6 +185,8 @@ class Recorder:
         rid = name if rid == "auto" else rid
         db = list(db or [])
         for d in db:   # 取る前に形を確かめる（途中で落ちて前だけの記録を残さない）
+            if not isinstance(d, dict) or set(d) - {"table", "where", "newest"}:   # wher と書いて表全体を取らない
+                raise ValueError(f"取る表の指定は table・where・newest で書く: {d!r}")
             if not IDENT_RE.match(str(d.get("table") or "")) or (d.get("where") and BAD_WHERE_RE.search(str(d["where"]))):
                 raise ValueError(f"取る表の指定が正しくない: {d!r}")
         before = {i: self.select(str(d["table"]), str(d.get("where") or ""), d.get("newest")) for i, d in enumerate(db)}

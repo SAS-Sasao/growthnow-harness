@@ -155,6 +155,33 @@ def test_WBS_の見出しの上の線は_左の表の全部の列で途切れな
         assert {s.style for s in (side.left, side.right) if s is not None} <= {None, "hair", "thin"}, (ws.title, j, side.left, side.right)
 
 
+def test_WBS_の色の凡例は_全部の札の字が同じ高さに並ぶ(tmp_path):
+    """本物の Excel は、結合したセルの字を縮尺によらず 0.48pt 上に置く（2026-12-25 に PDF で測った）。2 割ほどに縮めて刷る WBS では
+    字の高さの 4 分の 1 に当たり、結合した札だけ字が上に寄って端が欠ける。凡例は結合せず「選択範囲内で中央」で置く。"""
+    import wbs_sheet as W
+    names = {t for _, items in W.LEGEND for _, t, _ in items}
+    for ws in _phase_sheets(load_workbook(_wbs(tmp_path / "w.xlsx"))):
+        rows = range(3, W.HEAD)
+        assert [str(m) for m in ws.merged_cells.ranges if m.min_row in rows and m.min_col <= len(W.COLS)] == [], ws.title
+        chips = [c for r in rows for c in ws[r][:len(W.COLS)] if c.value in names]
+        assert {c.value for c in chips} == names, ws.title
+        assert {(c.alignment.horizontal, c.alignment.vertical) for c in chips} == {("centerContinuous", "center")}, ws.title
+
+
+# ---------------------------------------------------------------- 内の輪: wbs_sheet.legend
+def test_凡例の札は_入る幅だけ列をまたいで中央に置き_隣の札の範囲に入らない():
+    """widths は 1 列 5。「あいうえ」（幅 8 + 余白）は 2 列をまたぐ。またいだ列は空のまま同じ置き方・同じ塗りにする。"""
+    import wbs_sheet as W
+    from openpyxl import Workbook
+    ws = Workbook().active
+    assert W.legend(ws, 3, [5] * 8, [("組", [("chip0", "あいうえ", "white"), ("chip1", "か", "white")])]) == 0
+    a, b, c = ws["B3"], ws["C3"], ws["D3"]
+    assert (a.value, b.value, c.value) == ("あいうえ", None, "か")
+    assert {x.alignment.horizontal for x in (a, b, c)} == {"centerContinuous"}
+    assert a.fill.fgColor.rgb == b.fill.fgColor.rgb != c.fill.fgColor.rgb
+    assert not ws.merged_cells.ranges and ws["A3"].alignment.horizontal == "left"
+
+
 # ---------------------------------------------------------------- 内の輪: doc_layout.date_width
 @pytest.mark.parametrize(("pt", "measured"), [(10, 10.75), (9.5, 9.75), (9, 9.25)])
 def test_日付の要る幅は_本物の_Excel_で測った入る幅より広く_広げすぎない(pt, measured):

@@ -1,5 +1,6 @@
 """tools/blank_templates.py（雛形集）のテスト。道具と空の原本だけを見る（生成した見本は汎用版のルートのテストで見る）。"""
 import pathlib
+import warnings
 
 import pytest
 import yaml
@@ -91,6 +92,184 @@ def test_結合テストの空の原本は_内部結合と外部結合の段ご�
     assert len({x["id"] for x in items}) == len(items)
 
 
+# ---------------------------------------------------------------- 比べ方（置いてある見本が古いかを、字と体裁の両方で見る）
+def _xlsx(path: pathlib.Path, change=None) -> pathlib.Path:
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["項目", "中身"])
+    ws.append(["名前", "ここに名前を書く"])
+    if change:
+        change(ws)
+    wb.save(path)
+    return path
+
+
+def _pptx(path: pathlib.Path, change=None) -> pathlib.Path:
+    from pptx import Presentation
+    from pptx.util import Pt
+    deck = Presentation()
+    box = deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(Pt(10), Pt(10), Pt(200), Pt(40))
+    box.text_frame.text = "ここに題を書く"
+    if change:
+        change(box)
+    deck.save(str(path))
+    return path
+
+
+def _docx(path: pathlib.Path, change=None) -> pathlib.Path:
+    from docx import Document
+    doc = Document()
+    run = doc.add_paragraph().add_run("ここに本文を書く")
+    if change:
+        change(run)
+    doc.save(str(path))
+    return path
+
+
+def _set(obj, name, value):
+    setattr(obj, name, value)
+
+
+def _looks():
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from pptx.util import Pt
+    return {
+        "行の高さ": (_xlsx, lambda ws: _set(ws.row_dimensions[1], "height", 21)),
+        "列の幅": (_xlsx, lambda ws: _set(ws.column_dimensions["A"], "width", 30)),
+        "字の大きさ": (_xlsx, lambda ws: _set(ws["A1"], "font", Font(sz=14))),
+        "字の位置": (_xlsx, lambda ws: _set(ws["A1"], "alignment", Alignment(vertical="center"))),
+        "結合": (_xlsx, lambda ws: ws.merge_cells("A3:B3")),
+        "罫線": (_xlsx, lambda ws: _set(ws["A1"], "border", Border(top=Side(style="medium")))),
+        "塗り": (_xlsx, lambda ws: _set(ws["A1"], "fill", PatternFill("solid", fgColor="FFDDEEFF"))),
+        "図形の位置": (_pptx, lambda box: _set(box, "left", Pt(50))),
+        "図形の字の大きさ": (_pptx, lambda box: _set(box.text_frame.paragraphs[0].font, "size", Pt(30))),
+        "Word の字の大きさ": (_docx, lambda run: _set(run.font, "size", Pt(20))),
+    }
+
+
+def test_体裁だけが変わった見本を_古いと知らせ_作り直しで書き換える(tmp_path):
+    """体裁の道具を直しても字は変わらない。字だけを比べると、作り直しても「書き換え 0 件」で古い体裁の見本が置かれ続ける。"""
+    fresh, dest = tmp_path / "fresh", tmp_path / "docs/blank"
+    fresh.mkdir()
+    dest.mkdir(parents=True)
+    _xlsx(fresh / "a.xlsx", lambda ws: _set(ws.row_dimensions[1], "height", 21))
+    _xlsx(dest / "a.xlsx")
+    assert [x.split(":")[0] for x in B.sync_dir(fresh, dest, tmp_path, write=False)] == ["体裁が違う"]
+    B.sync_dir(fresh, dest, tmp_path, write=True)
+    assert B.sync_dir(fresh, dest, tmp_path, write=False) == []
+    assert (dest / "a.xlsx").read_bytes() == (fresh / "a.xlsx").read_bytes()
+
+
+@pytest.mark.parametrize("name", list(_looks()))
+def test_体裁の違いを_1_つずつ見分ける(tmp_path, name):
+    make, change = _looks()[name]
+    suffix = {_xlsx: ".xlsx", _pptx: ".pptx", _docx: ".docx"}[make]
+    a, b = make(tmp_path / f"a{suffix}"), make(tmp_path / f"b{suffix}", change)
+    assert B.text_of(a) == B.text_of(b)   # 字は同じ
+    assert not B.same(a, b)
+
+
+@pytest.mark.parametrize("make", [_xlsx, _pptx, _docx])
+def test_作った時刻と文書情報だけの違いは_同じとみなす(tmp_path, make):
+    """毎回「違う」になると、作り直すたびに全部の見本が書き換わり、本当に変わった物が分からなくなる。"""
+    import zipfile
+    a = make(tmp_path / f"a.{make.__name__[1:]}")
+    b = tmp_path / f"b.{make.__name__[1:]}"
+    with zipfile.ZipFile(a) as src, zipfile.ZipFile(b, "w") as out:
+        for n in src.namelist():
+            data = src.read(n)
+            if n == "docProps/core.xml":
+                data = data.replace(b"</cp:coreProperties>", b"<cp:category>x</cp:category></cp:coreProperties>")
+            out.writestr(zipfile.ZipInfo(n, (2030, 1, 2, 3, 4, 6)), data)
+    assert a.read_bytes() != b.read_bytes()
+    assert B.same(a, b)
+
+
+def _png(width: int, height: int, ink: str) -> bytes:
+    import io
+
+    from PIL import Image
+    buf = io.BytesIO()
+    Image.new("RGB", (width, height), ink).save(buf, "PNG")
+    return buf.getvalue()
+
+
+def _figure(path: pathlib.Path, image: bytes | None, change=None) -> pathlib.Path:
+    """図を貼った Excel（image が None なら、字体が無くて図を作れなかった形）。"""
+    import io
+
+    from openpyxl.drawing.image import Image as XLImage
+
+    def put(ws):
+        if image is not None:
+            ws.add_image(XLImage(io.BytesIO(image)), "A5")
+        if change:
+            change(ws)
+    return _xlsx(path, put)
+
+
+def _dirs(tmp_path) -> tuple[pathlib.Path, pathlib.Path]:
+    fresh, dest = tmp_path / "fresh", tmp_path / "docs/blank"
+    fresh.mkdir()
+    dest.mkdir(parents=True)
+    return fresh, dest
+
+
+def _font(monkeypatch, found: bool) -> None:
+    monkeypatch.setattr(B.doc_map, "_font_file", lambda family: ("/fonts/ja.ttf", 0) if found else None)
+
+
+@pytest.mark.parametrize(("size", "ink", "same"), [((40, 30), "black", True), ((40, 31), "white", False), ((41, 30), "white", False)])
+def test_貼った画像は_画素でなく縦横の大きさで比べる(tmp_path, size, ink, same):
+    """字体の違う PC では、同じ図でも画素が変わる。"""
+    a = _figure(tmp_path / "a.xlsx", _png(40, 30, "white"))
+    b = _figure(tmp_path / "b.xlsx", _png(*size, ink))
+    assert B.same(a, b) is same
+
+
+def test_字体が無くて図を作れないときは_字だけを比べ_体裁を見ていないファイルの名前を返す(tmp_path, monkeypatch):
+    _font(monkeypatch, False)
+    fresh, dest = _dirs(tmp_path)
+    _figure(fresh / "a.xlsx", None)
+    _figure(dest / "a.xlsx", _png(40, 30, "white"))
+    unseen: list[str] = []
+    assert B.sync_dir(fresh, dest, tmp_path, write=False, unseen=unseen) == []
+    assert unseen == ["a.xlsx"]
+    assert B.unseen_note(unseen) == "字体が無いので体裁は見ていない: 1 冊（a.xlsx）"
+
+
+def test_字体があるのに図が消えた見本は_違うと知らせる(tmp_path, monkeypatch):
+    _font(monkeypatch, True)
+    fresh, dest = _dirs(tmp_path)
+    _figure(fresh / "a.xlsx", None)
+    _figure(dest / "a.xlsx", _png(40, 30, "white"))
+    unseen: list[str] = []
+    assert [x.split(":")[0] for x in B.sync_dir(fresh, dest, tmp_path, write=False, unseen=unseen)] == ["体裁が違う"]
+    assert unseen == []
+
+
+def test_字体が無くても_図の無いファイルは体裁まで比べる(tmp_path, monkeypatch):
+    _font(monkeypatch, False)
+    fresh, dest = _dirs(tmp_path)
+    _xlsx(fresh / "a.xlsx", lambda ws: _set(ws.row_dimensions[1], "height", 21))
+    _xlsx(dest / "a.xlsx")
+    unseen: list[str] = []
+    assert [x.split(":")[0] for x in B.sync_dir(fresh, dest, tmp_path, write=False, unseen=unseen)] == ["体裁が違う"]
+    assert unseen == []
+
+
+def test_字体が無いときに字が違えば知らせ_作り直しでも図の入った見本を上書きしない(tmp_path, monkeypatch):
+    _font(monkeypatch, False)
+    fresh, dest = _dirs(tmp_path)
+    _figure(fresh / "a.xlsx", None, lambda ws: _set(ws["A1"], "value", "別の項目"))
+    before = _figure(dest / "a.xlsx", _png(40, 30, "white")).read_bytes()
+    for write in (False, True):
+        diffs = B.sync_dir(fresh, dest, tmp_path, write=write, unseen=[])
+        assert [x.split(":")[0] for x in diffs] == ["字体が無いので作り直せない" if write else "中身が違う"]
+        assert (dest / "a.xlsx").read_bytes() == before
+
+
 @GENERIC
 def test_置いてある空の原本が_目録と原本の形に合っている(tmp_path):
     B.write_sources(ROOT, catalog(), tmp_path)
@@ -103,5 +282,7 @@ def test_置いてある空の原本が_目録と原本の形に合っている(
 @GENERIC
 def test_置いてある見本が_今の道具で作り直したものと合っている():
     """render などの道具を直して見本を作り直し忘れると、古い形の見本が置かれ続ける（`blank_templates.py --check` と同じ判定）。"""
-    diffs, _ = B.run(ROOT, write=False)
+    diffs, result = B.run(ROOT, write=False)
+    if result["unseen"]:
+        warnings.warn(B.unseen_note(result["unseen"]), stacklevel=1)   # 合格でも試験の最後の一覧に出る
     assert diffs == [], "`uv run python tools/blank_templates.py` で作り直してコミットする"

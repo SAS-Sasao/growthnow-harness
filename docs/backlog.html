@@ -3147,6 +3147,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="確かめたこと"><div class="cw xl">タスクの完了を見る hook（H8。<code class="nw">task_completed.py</code>）は、<code class="nw">spec_check.py</code> が 120 秒で終わらないと、止めずに完了を通し、直す所の文も出さない。時間切れの例外を受けておらず、終了コードは 1 になる（時間を 1 秒に縮めた写しで確かめた）。公式の説明では、完了を止めるのは終了コード 2 か <code class="nw">decision: "block"</code> だけで、hook の設定の <code class="nw">timeout</code>（同じ 120 秒）で打ち切られたときは出力を捨てて完了を通す。<code class="nw">onFailure: "block"</code> は TaskCompleted には効かない。<code class="nw">spec_check.py</code> の出力が JSON として読めないときも、終了コード 0 で黙って通す</div></td>
 <td data-label="未確認・案"><div class="cw xl">済（同日の別の PR）。中の打ち切りを 100 秒にし、時間切れ・例外・読めない出力を「確かめられなかった」と書いて止める。検査は 4 つの区分だけの <code class="nw">spec_check.py --basics</code> に替えた。書き込み・Bash・MCP の守りと、セッションの終わりの確かめも、例外で落ちたら止める形にした。Claude Code の上で実際に時間切れにして見てはいない</div></td>
 </tr>
+<tr>
+<td data-label="番号">482</td>
+<td data-label="確かめたこと"><div class="cw xl">CI で見本を比べる組には日本語の字体が無く、図を貼った見本 2 冊（DOC-R04・DOC-X01）は字だけを比べ、体裁は見ていない（名前は試験の最後に出る）</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。字体を入れる html の組で、この 2 冊だけ体裁まで比べる。テストの棚卸しで決める</div></td>
+</tr>
 </tbody>
 </table>
 </div>

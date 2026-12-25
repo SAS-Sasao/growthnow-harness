@@ -276,6 +276,7 @@ class Result:
     plan_changed: bool = False        # plan.yaml を書き直す所がある
     deliverables: list | None = None  # 付け替えた plan.yaml の deliverables（成果物 → フェーズの番号）
     split_level_names: dict = dataclasses.field(default_factory=dict)   # 分けた全体テスト計画の段の前の名前 → 分けた先
+    record: list = dataclasses.field(default_factory=list)              # 束ねた行に人が書いていた値と、その行き先
 
     def as_plan(self, plan: dict) -> dict:
         out = dict(plan)
@@ -304,6 +305,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
     assign = {s(k): s(v) for k, v in (assign or {}).items()}
     key_kind = key_kind or _kind_of_key
     notes: list[str] = []
+    record: list[dict] = []   # 束ねた行に人が書いていた値（切り直しの記録 docs/00-project/runs/ に残す）
     # (フェーズの名前, 残す木 | None, 新しい第 1 階層の行, 上げた行の前の番号, 下の行)
     out: list[tuple[str, Node | None, dict | None, str, list[Node]]] = []
     dissolved: dict[str, list[str]] = {}   # 消える束ねの行の前の番号 → 分けた先のフェーズ
@@ -321,6 +323,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
         split_of[top.name] = ts
         dissolved[top.no] = ts
         bundle_rows: list[tuple[dict, list[str]]] = [(top.row, ts)]   # 消える束ねの行（人の書いた担当・注記を分けた行へ写す）
+        made: set[str] = set()                                        # 新しく作った第 1 階層の行（人の行でない）
         buckets: dict[str, dict] = {t: {"up": None, "kids": []} for t in ts}
 
         def place(nodes: list[Node], cands: list[str]):
@@ -404,6 +407,9 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                         row[k] = top.row[k]
             kids.sort(key=lambda n: _seq(n.no))
             out.append((t, None, row, up.no if up else "", kids))
+            if up is None:
+                made.add(t)
+        _report_bundles(bundle_rows, made, notes, record)
     # 番号を振り直す
     renumber: dict[str, str] = {}
     new_rows: list[dict] = []
@@ -579,7 +585,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
     plan_changed = bool(renumber or keys or pk_changed)
     changed = plan_changed or bool(levels_changed)
     return Result(new_rows, items, new_ms, new_tp, new_est, renumber, expand, keys, notes, changed, split_of, level_src,
-                  pk if pk_changed else None, bool(levels_changed), plan_changed, new_dl, split_levels)
+                  pk if pk_changed else None, bool(levels_changed), plan_changed, new_dl, split_levels, record)
 
 
 # 番号（WBS の行の番号）を持つ所の台帳（rev104 指摘 3）。(ファイル, キーの道, 扱い)。
@@ -604,14 +610,14 @@ STRUCT = ("wbs", "task", "start", "end", "after", "depends_on", "not_after", "ga
 
 
 def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = False) -> None:
-    """第 1 階層の行（t）に、それを含む束ねの行に人が書いた値を移す（rev104 2 回目 K5。統括の決め 2026-12-25）。黙って消さない。
+    """第 1 階層の行（t）に、それを含む束ねの行に人が書いた値を移す（rev104 2 回目 K5。統括の決め 2026-12-25）。知らせは _report_bundles。
     - 行き先が 1 つに決まる（束ねの行の分けた先が t だけ）: 担当も注記もほかの項目も t の行へ移す（t の行に同じ項目があれば、その行の値を残して知らせる）
-    - 決まらない: 注記は分けた行の全部に写す。担当とほかの項目は写さず、新しく作った行の注記に「前の束ねた行の担当: ○○」と残して知らせる
-    - 状態と実績は写さず、知らせる。上げた行（人の行）は、行き先が 1 つのときのほかは変えない"""
+    - 決まらない: 新しく作った行には、注記を写し、担当とほかの項目は注記に「前の束ねた行の担当: ○○」と残す。人の行（上げた行）は書き換えない
+    - 状態と実績は写さない"""
     for src, ts in bundle_rows:
         if t not in ts:
             continue
-        one, first, name = len(ts) == 1, t == ts[0], s(src.get("task"))
+        one, name = len(ts) == 1, s(src.get("task"))
         for k, v in src.items():
             if k in STRUCT or k in KEEP_OUT or v in (None, "", []):
                 continue
@@ -621,24 +627,40 @@ def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = 
                 elif k not in row or row.get(k) in (None, "", []):
                     row[k] = v
                 elif row.get(k) != v:
-                    notes.append(f"束ねた行「{name}」の {k}「{_say(v)}」は、行き先の「{t}」に別の値があるので移さない。人が決める")
+                    notes.append(f"束ねた行「{name}」の {_label(k)}「{_say(v)}」は、行き先の「{t}」に別の値があるので移さない。人が決める")
                 continue
             if up:
                 continue
-            if k == "note":
-                add = s(v)
-            else:
-                add = f"前の束ねた行の{'担当' if k == 'by' else k}: {_say(v)}"
+            add = s(v) if k == "note" else f"前の束ねた行の{_label(k)}: {_say(v)}"
             if add not in s(row.get("note")):
                 row["note"] = "・".join(x for x in (s(row.get("note")), add) if x)
-            if first and k != "note":
-                notes.append(f"束ねた行「{name}」の{'担当' if k == 'by' else ' ' + k + ' '}「{_say(v)}」は、分けた先（{'・'.join(ts)}）のどれか"
-                             f"決まらないので写さず、分けた行の注記に残した。人が決める")
-        if first:
-            kept = [f"{k} {s(src[k])}" for k in KEEP_OUT if s(src.get(k))]
-            if kept:
-                notes.append(f"束ねた行「{name}」の {'・'.join(kept)} は、分けた行（{'・'.join(ts)}）に写さない。"
-                             f"どのフェーズが始まっているかを人が決め直す")
+
+
+def _label(k: str) -> str:
+    return {"by": "担当", "note": "注記"}.get(k, k)
+
+
+def _report_bundles(bundle_rows: list, made: set[str], notes: list[str], record: list[dict]) -> None:
+    """束ねた行に人が書いていた値を、束ねた行ごと・項目ごとに 1 回ずつ「確かめる」に出し、記録に残す（行の名前・欄・値・移す先の候補）。
+    分けた先が全部人の行（上げた行）のときは、人の行を書き換えないので、値はこの知らせと記録にだけ残る（rev104 #117 の止める指摘）。"""
+    for src, ts in bundle_rows:
+        name = s(src.get("task"))
+        news = [t for t in ts if t in made]
+        for k, v in src.items():
+            if k in STRUCT or v in (None, "", []):
+                continue
+            if k in KEEP_OUT:
+                how = f"分けた行（{'・'.join(ts)}）に写さない。どのフェーズが始まっているかを人が決め直す"
+            elif len(ts) == 1:
+                how = f"行き先の「{ts[0]}」へ移した"
+            elif news:
+                how = (f"分けた行のうち新しく作った {'・'.join(news)} の注記に{'写した' if k == 'note' else '残した（写していない）'}"
+                       + ("" if len(news) == len(ts) else f"。人の行（{'・'.join(t for t in ts if t not in made)}）は書き換えない")
+                       + "。どこに置くか人が決める")
+            else:
+                how = "分けた先が全部人の行なので、どこにも写していない（人の行は書き換えない）。どこに置くか人が決める"
+            notes.append(f"束ねた行「{name}」の{_label(k)}「{_say(v)}」は、{how}。移す先の候補: {'・'.join(ts)}")
+            record.append({"row": name, "field": k, "value": v, "candidates": list(ts), "kept": news if len(ts) > 1 else list(ts)})
 
 
 def _say(v) -> str:
@@ -658,7 +680,12 @@ def _fit_dates(items: list, moved: list[int], new_rows: list[dict], plan: dict, 
         w0, w1, name = win.get(s(x.get("phase")), (None, None, ""))
         if not (a and b and w0 and w1) or (w0 <= a and b <= w1):
             continue
-        if s(x.get("from")) in TOOL_FROM:
+        import wbs_deps
+        if s(x.get("from")) in TOOL_FROM and (wbs_deps.has_actual(x) or wbs_deps.has_step_dates(x)):
+            # 実績か工程ごとの日付のある行は、道具の行でも予定を動かさない（wbs_deps の fixed と同じ見分け。rev104 #117 指摘 1）
+            notes.append(f"WBS の行「{s(x.get('key'))} {s(x.get('task'))} / {s(x.get('deliverable'))}」は実績か工程ごとの日付があるので、"
+                         f"予定（{_iso(a, '')}〜{_iso(b, '')}）を動かさない。入ったフェーズ「{name}」の期間（{_iso(w0, '')}〜{_iso(w1, '')}）の外（人が直す）")
+        elif s(x.get("from")) in TOOL_FROM:
             na = min(max(a, w0), w1)
             nb = max(min(b, w1), w0)
             x["start"], x["end"] = _iso(min(na, nb), x["start"]), _iso(nb, x["end"])
@@ -1155,6 +1182,9 @@ def _load(p: pathlib.Path):
         return None
 
 
+DOTTED = re.compile(r"(?<![\d.])\d+\.\d+(?:\.\d+)*(?![\d.])")   # 文の中の「数字.数字」（WBS の番号の候補）
+NUM = re.compile(r"^\d+(?:\.\d+)*$")
+TEXT_SKIP = {"meetings/phase"}   # _record_notes が別に知らせる
 WBS_TEXT = re.compile(r"WBS\s*(\d+(?:\.\d+)*(?:\s*[〜~・、,]\s*\d+(?:\.\d+)*)*)")
 
 
@@ -1164,6 +1194,7 @@ def stale_texts(root: pathlib.Path, res: Result) -> list[str]:
     - 全体テスト計画の段の一覧（levels）の外で、分けた段の古い名前を使う所（環境・テストのデータ・自動化・品質の目標・成果物）"""
     out: list[str] = []
     olds = set(res.renumber) | set(res.expand)
+    news = {o: _new_of(o, res.expand, res.renumber) for o in olds}
 
     def walk(x, path, hits, test):
         if isinstance(x, dict):
@@ -1183,10 +1214,23 @@ def stale_texts(root: pathlib.Path, res: Result) -> list[str]:
         hits: list[tuple[str, str]] = []
         walk(doc, (), hits, rel == TEST_PLAN)
         for path, text in hits:
+            wbs_spans = []
             for m in WBS_TEXT.finditer(text):
+                wbs_spans.append(m.span())
                 nums = re.findall(r"\d+(?:\.\d+)*", m.group(1))
                 if any(n in olds for n in nums):
                     out.append(f"{rel} の {path} の文「{m.group(0)}」の番号は切り直しで変わる（文なので書き換えない。人が直す）")
+            if NUM.fullmatch(text.strip()) or path in TEXT_SKIP:
+                continue   # 番号そのものの値（REFS が付け替える）と、別に知らせる所
+            for m in DOTTED.finditer(text):
+                tok = m.group(0)
+                if tok not in olds or any(a <= m.start() < b for a, b in wbs_spans):
+                    continue
+                head, tail = text[max(0, m.start() - 4):m.start()], text[m.end():m.end() + 2]
+                if re.search(r"(§|RFP)\s*$", head) or re.match(r"\s*倍", tail):
+                    continue   # 章の番号・RFP の項番・倍率は WBS の番号でない
+                out.append(f"{rel} の {path} の文の「{tok}」は、切り直しで番号が変わる候補（{tok} → {'・'.join(news.get(tok, []))}）。"
+                           f"文なので書き換えない。WBS の番号なら人が直す")
             if rel == TEST_PLAN:
                 for old_name in res.split_level_names:
                     if text == old_name:   # 段の名前を値に持つ所（used_by・level など）
@@ -1317,7 +1361,8 @@ def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assig
         print(f"  全体テスト計画の段を分ける（{TEST_PLAN}）")
     if res.phase_kinds is not None:
         print(f"  wbs.phase_kinds を直す: {_flow(res.phase_kinds)}")
-    for n in stale_texts(root, res):
+    stale = stale_texts(root, res)
+    for n in stale:
         print(f"  確かめる: {n}")
     led_changes, stop = ledger_plan(root, plan, res)
     for pid, f in led_changes:
@@ -1330,13 +1375,29 @@ def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assig
     if stop:
         print("wbs_plan phases: 承認したフェーズの台帳を変えることになるので書かない", file=sys.stderr)
         return 1
-    return _write_all(root, plan, tp, est, res, types, led_changes, phases)
+    return _write_all(root, plan, tp, est, res, types, led_changes, phases, res.notes + type_notes + stale)
 
 
 FILES = (PLAN, TEST_PLAN, ESTIMATE, LEDGER)   # 切り直しが書くファイル
 
 
-def _write_all(root, plan, tp, est, res, types, led_changes, phases) -> int:
+RUNS_DIR = "docs/00-project/runs"   # 実行の記録（文書の元ではない。render は読まない）
+
+
+def _record(root: pathlib.Path, res: Result, notices: list[str]) -> tuple[str, bytes]:
+    """切り直しの記録（画面を閉じても後から読めるように。統括の決め 2026-12-25）: 分けた行・番号の対応・束ねた行に人が書いていた値・知らせ。"""
+    today = dt.date.today().isoformat()
+    rel = f"{RUNS_DIR}/{today}-phase-cutover.yaml"
+    old = _load(root / rel)
+    runs = list(old.get("runs") or []) if isinstance(old, dict) else []
+    runs.append({"at": today, "split": {k: list(v) for k, v in res.split_of.items()}, "renumber": dict(res.renumber),
+                 "bundle_values": res.record, "notices": list(dict.fromkeys(notices))})
+    head = ("# フェーズの切り直し（tools/wbs_plan.py phases --write）の記録。束ねた行に人が書いていた値と、その行き先の候補を残す。\n"
+            "# 道具が書く。人は「bundle_values」を見て、値を置く行を plan.yaml に書く\n")
+    return rel, (head + yaml.safe_dump({"runs": runs}, allow_unicode=True, sort_keys=False, width=1000)).encode("utf-8")
+
+
+def _write_all(root, plan, tp, est, res, types, led_changes, phases, notices=()) -> int:
     """全部のファイルの新しい中身を先に作り（写しの場所で書く）、読み直して確かめてから、まとめて置き換える（rev104 指摘 2）。
     どこかで失敗したら、置き換え済みのファイルも元に戻して 1 で終わる（半端なまま残さない。もう 1 回回せば正しく終わる）。"""
     import tempfile
@@ -1361,10 +1422,16 @@ def _write_all(root, plan, tp, est, res, types, led_changes, phases) -> int:
                 write_ledger(stage, plan, res, led_changes)
             _verify(stage, plan, res, types, phases)
             new = {rel: (stage / rel).read_bytes() for rel in orig if (stage / rel).exists()}
+            if res.plan_changed:
+                rec, data = _record(root, res, list(notices))
+                yaml.safe_load(data.decode("utf-8"))
+                new[rec] = data
+                if (root / rec).exists():
+                    orig.setdefault(rec, (root / rec).read_bytes())
         except Exception as e:   # noqa: BLE001  どこで落ちても、案件のファイルはまだ触っていない
             print(f"wbs_plan phases: 書かない（{e}）。ファイルは前のまま", file=sys.stderr)
             return 1
-    changed = [rel for rel, data in new.items() if data != orig[rel]]
+    changed = [rel for rel, data in new.items() if data != orig.get(rel)]
     done: list[str] = []
     temps: list[pathlib.Path] = []
     try:
@@ -1372,17 +1439,24 @@ def _write_all(root, plan, tp, est, res, types, led_changes, phases) -> int:
             p = root / rel
             q = p.with_name(p.name + ".wbs-phases.new")
             temps.append(q)
+            p.parent.mkdir(parents=True, exist_ok=True)
             q.write_bytes(new[rel])
         for rel, q in zip(changed, temps):
             os.replace(q, root / rel)
             done.append(rel)
-    except Exception as e:   # noqa: BLE001
+    except BaseException as e:   # noqa: BLE001  中断（Ctrl+C）でも戻してから投げ直す（rev104 #117 指摘 3）
         for rel in done:
-            (root / rel).write_bytes(orig[rel])
+            if rel in orig:
+                (root / rel).write_bytes(orig[rel])
+            elif (root / rel).exists():
+                (root / rel).unlink()   # 新しく作った記録
         for q in temps:
             if q.exists():
                 q.unlink()
-        print(f"wbs_plan phases: 置き換えの途中で失敗した（{e}）。全部を前の中身に戻した", file=sys.stderr)
+        print(f"wbs_plan phases: 置き換えの途中で{'失敗した' if isinstance(e, Exception) else '止められた'}（{e!r}）。全部を前の中身に戻した",
+              file=sys.stderr)
+        if not isinstance(e, Exception):
+            raise
         return 1
     print("  書いた: " + ("・".join(changed) if changed else "直すところは無かった"))
     return 0

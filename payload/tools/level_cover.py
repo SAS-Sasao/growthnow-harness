@@ -49,6 +49,7 @@ build の入口（--check --build）: 凍結した仕様（最後の spec/vN）�
 from __future__ import annotations
 
 import argparse
+import datetime
 import pathlib
 import re
 import sys
@@ -468,32 +469,52 @@ RAN_RESULT = ("合格", "不合格")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def ran_problems(rec) -> list[str]:
-    """回した記録の 1 行の誤り（知らないキー・知らない値・日付の形）。"""
-    if not isinstance(rec, dict):
-        return [f"ran の行が {{with, date, result}} の形でない（{_s(rec)}）"]
-    out = [f"ran のキー「{k}」は YAML で真偽値に化けた on・yes・no・off（回した日は date と書く）" if isinstance(k, bool) else
-           f"ran の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if not isinstance(k, str) or k not in RAN_KEYS]
-    if _s(rec.get("with")) and _s(rec.get("with")) not in RAN_WITH:
-        out.append(f"ran の with「{_s(rec.get('with'))}」は {'・'.join(RAN_WITH)} のどれでもない")
-    if _s(rec.get("result")) and _s(rec.get("result")) not in RAN_RESULT:
-        out.append(f"ran の result「{_s(rec.get('result'))}」は {'・'.join(RAN_RESULT)} のどれでもない")
-    if _s(rec.get("date")) and not DATE.match(_s(rec.get("date"))):   # 引用符の無い日付は date 型で来る。str にすると YYYY-MM-DD
-        out.append(f"ran の date（回した日付）「{_s(rec.get('date'))}」は YYYY-MM-DD の形でない")
+def _day(v):
+    """回した日（引用符の無い日付は date 型、引用符つきは文字で来る）。実在しない日・形の違う日は None。"""
+    if isinstance(v, datetime.date):
+        return v
+    try:
+        return datetime.date.fromisoformat(_s(v)) if DATE.match(_s(v)) else None
+    except ValueError:
+        return None
+
+
+def ran_problems(ran) -> list[str]:
+    """回した記録（書いた順の並び）の誤り。行ごとに 知らないキー・値・日付と結果の欠け・実在しない日付・前の行より戻る日付。
+    「ran の N 行目」を頭に付ける（N は ran の並びの何番目か）。"""
+    out, prev = [], None
+    for i, rec in enumerate(_list(ran), 1):
+        at = f"ran の {i} 行目"
+        if not isinstance(rec, dict):
+            out.append(f"{at}が {{with, date, result}} の形でない（{_s(rec)}）")
+            continue
+        flipped = [k for k in rec if isinstance(k, bool)]
+        out += [f"{at}のキー「{k}」は YAML で真偽値に化けた on・yes・no・off（回した日は date と書く）" for k in flipped]
+        out += [f"{at}の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if not isinstance(k, bool) and k not in RAN_KEYS]
+        if _s(rec.get("with")) not in RAN_WITH:
+            out.append(f"{at}の with「{_s(rec.get('with'))}」は {'・'.join(RAN_WITH)} のどれでもない")
+        if _s(rec.get("result")) not in RAN_RESULT:
+            out.append(f"{at}の result「{_s(rec.get('result'))}」は {'・'.join(RAN_RESULT)} のどれでもない（結果の無い記録は書かない）")
+        day = _day(rec.get("date"))
+        if day is None and not (flipped and _empty(rec.get("date"))):
+            out.append(f"{at}の date（回した日付）「{_s(rec.get('date'))}」が無いか、実在する YYYY-MM-DD でない")
+        if day is not None and prev is not None and day < prev:
+            out.append(f"{at}の date {day} が前の行の {prev} より戻る（記録は回した順に下へ足す）")
+        prev = day or prev
     return out
 
 
 def run_state(p: dict) -> str:
-    """外部結合のパターン 1 つの状態: 済み・不合格・記録の不足・未実施。相手（本物）と回した記録だけを見る（模擬は済みに数えない）。
-    日付と結果のそろった最後の記録が合格なら済み、不合格なら不合格。本物の記録があっても日付か結果が無ければ記録の不足。"""
-    real = [r for r in _list(p.get("ran")) if isinstance(r, dict) and _s(r.get("with")) == REAL]
+    """外部結合のパターン 1 つの状態: 済み・不合格・記録の不足・未実施。
+    回した記録は書いた順の並びで、いちばん下の本物の記録が今の状態（同じ日に何度も回すので日付で並べ替えない）。
+    どの行かに誤り（ran_problems）があれば済みに数えず「記録の不足」。模擬で回した分は済みに数えない。"""
+    rows = _list(p.get("ran"))
+    real = [r for r in rows if isinstance(r, dict) and _s(r.get("with")) == REAL]
     if not real:
         return "未実施"
-    full = [r for r in real if DATE.match(_s(r.get("date"))) and _s(r.get("result")) in RAN_RESULT]
-    if not full:
+    if ran_problems(rows):
         return "記録の不足"
-    last = max(full, key=lambda r: _s(r.get("date")))
-    return "済み" if _s(last.get("result")) == "合格" else "不合格"
+    return "済み" if _s(real[-1].get("result")) == "合格" else "不合格"
 
 
 def run_states(repo) -> dict[str, list[str]]:
@@ -513,7 +534,7 @@ def not_run(repo) -> list[str]:
 def run_line(repo) -> str:
     n = run_states(repo)
     return (f"外部結合 未実施 {len(n['未実施'])} 本・不合格 {len(n['不合格'])} 本・記録の不足 {len(n['記録の不足'])} 本"
-            "（相手〈本物〉と回した記録で数える。済みは日付と合格のある記録だけ。模擬で回した分は済みに数えない）")
+            "（相手〈本物〉と回した記録で数える。記録は書いた順で、いちばん下の本物の記録が今の状態。どの行かに日付・結果の欠けや誤りがあれば済みに数えない。模擬で回した分は済みに数えない）")
 
 
 def _not_needed(repo, level: str) -> list[dict]:
@@ -659,9 +680,8 @@ def _check_external(repo) -> list[tuple[str, str, str, str]]:
             for x in _vague(p.get("expected")):
                 out.append(("warn", "LV2", where, f"{tid} のパターン「{pname}」の期待値「{x}」が具体的でない"
                                                   "（相手の取込の件数・ファイルの中身・画面の表示・データの状態を値で書く）"))
-            for rec in _list(p.get("ran")):
-                for x in ran_problems(rec):
-                    out.append(("error", "LV2", where, f"{tid} のパターン「{pname}」の {x}"))
+            for x in ran_problems(p.get("ran")):
+                out.append(("error", "LV2", where, f"{tid} のパターン「{pname}」の {x}"))
             if not _filled(p.get("steps")) and not _filled(p.get("input")):
                 out.append(("warn", "LV2", where, f"{tid} のパターン「{pname}」に手順も入力も無い"))
             pre = _text([t.get("precondition"), p.get("precondition")])

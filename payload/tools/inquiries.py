@@ -50,12 +50,20 @@ items:
 
 
 # ---------------------------------------------------------------- merge
+def check_candidates(root: pathlib.Path) -> None:
+    """候補のファイルに、前の版の道具で化けた見込みのキーが残っていれば ValueError（一覧へ写すと跡が消える）。
+    merge の前にほかの原本を書く道具（tools/intake.py）は、何も書く前に呼ぶ。"""
+    for p in sorted((root / CAND_DIR).glob("*.yaml")):
+        text = p.read_text(encoding="utf-8")
+        yaml.check_keys(text, yaml.safe_dump(yaml.safe_load(text), allow_unicode=True), p.relative_to(root).as_posix())
+
+
 def merge(root: pathlib.Path, dry: bool) -> int:
+    check_candidates(root)
     cands = sorted((root / CAND_DIR).glob("*.yaml"))
     new: list[dict] = []
     for p in cands:
         doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
-        yaml.check_keys(p.read_text(encoding="utf-8"), yaml.safe_dump(doc, allow_unicode=True), p.relative_to(root).as_posix())   # 化けたままのキーを一覧へ写さない
         rows = spec_check.items_of(doc) if isinstance(doc, dict) else (doc or [])
         for it in rows:
             if isinstance(it, dict) and CAND_RE.fullmatch(str(it.get("id", ""))):

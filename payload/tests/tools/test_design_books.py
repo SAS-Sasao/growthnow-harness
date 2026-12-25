@@ -175,7 +175,7 @@ def test_表紙の目次とシートの見出しが合い_改版履歴と出典�
     _, out, _ = _render(tmp_path)
     books = [p for p in out.rglob("*.xlsx") if p.parent.name.startswith("DOC-")   # {工程}/{段}/{文書}/{ID}_{名前}.xlsx
              and not p.name.startswith(("DOC-", "_"))]   # 1 件 1 ファイルの設計書（_レビュー の下の台帳は 1 段深い）
-    books += list(out.rglob("DOC-D1*_*.xlsx")) + list(out.rglob("DOC-T08_*.xlsx"))
+    books += list(out.rglob("DOC-D1*_*.xlsx")) + list(out.rglob("DOC-T08_*.xlsx")) + list(out.rglob("DOC-T03_*.xlsx"))
     assert len(books) >= 10
     for p in books:
         assert DB.toc_mismatches(p) == [], p.name
@@ -194,7 +194,10 @@ def test_表紙の目次とシートの見出しが合い_改版履歴と出典�
     assert [n for n in sc.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.レイアウト", "3.項目定義", "4.動き", "5.メッセージ", "6.関わる機能"]
     vals = [str(c.value) for row in sc["3.項目定義"].iter_rows(min_row=5) for c in row if c.value]
     assert "数量" in vals and "1 〜 9999" in vals and "受注.数量" in vals
-    it = load_workbook(out / "40-テスト/43-外部結合テスト/DOC-T08_外部結合テスト仕様書/DOC-T08_外部結合テスト仕様書.xlsx")["2.パターンと期待値"]
+    # 外部結合テスト仕様書は 1 章が相手と環境、記録の列に相手の確認者がある。内部結合テスト仕様書は記録の 3 列（決め 2026-12-25）
+    xt = load_workbook(out / "40-テスト/43-外部結合テスト/DOC-T08_外部結合テスト仕様書/DOC-T08_外部結合テスト仕様書.xlsx")["3.パターンと期待値"]
+    assert [c.value for c in xt[4]][-4:] == ["結果", "確認日", "確認者", "相手の確認者"]
+    it = load_workbook(out / "40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書/DOC-T03_内部結合テスト仕様書.xlsx")["2.パターンと期待値"]
     assert [c.value for c in it[4]][-3:] == ["結果", "確認日", "確認者"]
 
 

@@ -1,5 +1,5 @@
 # 汎用版のテスト（PR と main への push で回す。毎晩の nightly.yml が全件を回す）。
-# 目標: 普段の PR は 10 分以内に終わる。超えてきたら --durations の重いものを直すか、bin/ci_shard.py の目安の秒と組の数を見直す。
+# 目標: 普段の PR は 10 分以内に終わる。超えてきたら --durations の重いものを直すか、payload/tools/ci_shard.py の目安の秒と組の数を見直す。
 #
 # PR は取り込み直さずに並べてマージする（main の守りは strict でない）。PR ごとの CI は他の PR と合わせた形を見ていないので、
 # main への push でも同じものを回して、合わせて初めて落ちるもの（意味の衝突）を拾う。main の実行は打ち切らない
@@ -7,8 +7,8 @@
 #
 # - changes: 改版履歴の断片と版の決まりを見る（bin/release.py check。docs/changes/README.md）。
 #   変わったのが md と docs/ だけ、または版を出すだけの PR なら、テストの組を飛ばして根の tests と手順書の HTML の確かめだけにする（決め方は bin/ci_changes.py）
-# - shard: payload のテストはファイル単位で 3 組に分けて同時に回す（分け方は bin/ci_shard.py）。組の中でも pytest-xdist で
-#   ファイル単位に並べる（同じファイルのテストは同じプロセス）。1 組目は根の tests と手順書の HTML の確かめも回す
+# - shard: payload のテストはファイル単位で 6 組に分けて同時に回す（分け方は payload/tools/ci_shard.py。案件へ配る CI と同じ物）。組の中でも pytest-xdist で
+#   テスト単位に並べる（手の空いたプロセスが残りを取る）。1 組目は根の tests と手順書の HTML の確かめも回す
 # - html: Chromium が要るテスト（HTML の見た目の確かめ）。表の列が潰れる等は、撮らないと分からないので PR で止める
 # - test: 結果をまとめる。どの場合も必ず結果を返す。組を飛ばしたときは、ここで根の tests と手順書の HTML の確かめを回す
 #
@@ -58,7 +58,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -74,8 +74,10 @@ jobs:
         run: |
           set -euo pipefail
           uv sync
-          files=$(python3 ../bin/ci_shard.py ${{ matrix.shard }} 3)
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 $files
+          files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 6)
+          # -n logical: auto は psutil があると物理コアの数になり、GitHub の実行環境（4 vCPU）で 2 本しか並ばない
+          # worksteal: loadfile は重いファイル 1 本が最後に残り、組の時間を決めてしまう
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files
       - name: 配るもの（payload）の検査
         if: matrix.shard == 1
         working-directory: payload

@@ -213,7 +213,8 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 | どの PR でも | `test`・`spec-check`（必須の検査） |
 | `docs/`・`deliverables/`・`templates/`・見る側の道具 | 上に加えて `visual-check`（変わった `deliverables/` の文書だけ。見る側の道具・`templates/` が変われば全部。当たる文書がある組だけを立てる） |
 
-- `test` の案件のテスト（`tests/tools` の外）はいつも全部を回す。道具のテスト（`tests/tools`）は、ふだんの PR では重いファイルを外す。全部を回すのは、汎用版の同期の PR（枝 `chore/harness-sync-`）・ラベル `full-test`（`harness-sync` も同じ）・手で起動・道具の側のファイル（`tools/`・`templates/`・`.claude/`・`.github/`・`pyproject.toml` など。`tools/ci_scope.py`）が変わった PR
+- `test` は前の job のまとめで、`plan`（範囲と組の数）・`tools`（道具のテスト。全部のときは組に分けて同時に）・`app`（案件のテストと `spec_check --build` など）のどれかが失敗・打ち切りなら落ちる。組ごとの時間と時間切れは実行の頁の要約に出る。案件で段を足すときは `app` に足す（job を足すなら `test` の `needs` にも足す）
+- 案件のテスト（`tests/tools` の外）はいつも全部を回す。道具のテスト（`tests/tools`）は、ふだんの PR では重いファイルを外す。全部を回すのは、汎用版の同期の PR（枝 `chore/harness-sync-`）・ラベル `full-test`（`harness-sync` も同じ）・手で起動・道具の側のファイル（`tools/`・`templates/`・`.claude/`・`.github/`・`pyproject.toml` など。`tools/ci_scope.py`）が変わった PR
 - `@e2e` のシナリオと `tests/e2e/` は CI では飛ぶ。手元で回して、結果を PR に書く
 
 ## 終わり方と完了の言い方

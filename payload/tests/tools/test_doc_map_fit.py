@@ -359,3 +359,45 @@ def test_Excel_の関連図も同じ配置で_画像の中に全部の文書の�
     data = grid.png(lay, m, colors)
     assert data is None or data[:4] == b"\x89PNG"   # 字体が無い機械では画像を作らない
     assert {r["id"] for b in itertools.chain(lay["boxes"].values(), lay["band"]["boxes"].values()) for r in b["rows"]} == set(m["order"])
+
+
+# ---------------------------------------------------------------- 箱を持たない文書のつながり
+def _held():
+    """乙（甲の箱に含める）→ 丙、甲 → 丙、丙 → 台帳（横断）、乙 → 甲（同じ箱）。"""
+    f = lambda *xs: [{"to": t, "what": w} for t, w in xs]
+    return {"legend": {"phases": [{"name": "基本設計", "letters": ["D"]}, {"name": "運用保守", "letters": ["O"]}]},
+            "documents": [{"id": "DOC-D11", "name": "甲"}, {"id": "DOC-D12", "name": "バッチ一覧", "map": False, "map_with": "DOC-D11",
+                                                         "feeds": f(("DOC-O01", "運用で見るバッチ"), ("DOC-D11", "まとめ"))},
+                          {"id": "DOC-O01", "name": "丙", "feeds": f(("DOC-X01", "完了の根拠"))}, {"id": "DOC-X01", "name": "台帳", "phase": "横断"},
+                          {"id": "DOC-D13", "name": "廃止した一覧", "status": "廃止", "feeds": f(("DOC-O01", "昔の内容"))}]}
+
+
+def test_箱に含めた文書のつながりは_位置づけの文では自分の名前で_図では含める箱から引く():
+    m = doc_map.model(_held())
+    text = "".join(doc_map.position_text(m, "DOC-O01"))
+    assert "この文書は、バッチ一覧（運用で見るバッチ）を受けて作る。" in text and "廃止した一覧" not in text
+    assert [(e["from"], e["to"]) for e in m["edges"]] == [("DOC-D11", "DOC-O01")]   # 同じ箱の中と、下の帯の文書への線は引かない
+
+
+def test_下の帯の文書へのつながりも_位置づけの文に書く():
+    m = doc_map.model(_held())
+    assert "内容は、台帳（完了の根拠）へ引き継ぐ。" in "".join(doc_map.position_text(m, "DOC-O01"))
+    assert "丙（完了の根拠）を受けて作る。" in "".join(doc_map.position_text(m, "DOC-X01"))
+
+
+def test_同じ箱から同じ相手への線は_1_本にまとめ_引き継ぐものを両方残す():
+    cat = _held()
+    cat["documents"][0]["feeds"] = [{"to": "DOC-O01", "what": "業務の流れ"}]
+    m = doc_map.model(cat)
+    assert [(e["from"], e["to"], e["what"]) for e in m["edges"]] == [("DOC-D11", "DOC-O01", "業務の流れ・運用で見るバッチ")]
+    assert "この文書は、甲（業務の流れ）、バッチ一覧（運用で見るバッチ）を受けて作る。" in "".join(doc_map.position_text(m, "DOC-O01"))
+
+
+def test_関連の一覧の表に_目録のつながりが_1_本も落ちずに_文書の名前で載る(tmp_path, monkeypatch):
+    cat = _bundled(tmp_path)
+    monkeypatch.setattr(render, "MAP", doc_map.model(cat))
+    by = {d["id"]: d for d in cat["documents"]}
+    inside = set(render.MAP["box_of"])   # 廃止・補足資料のほかの文書
+    want = {(by[a]["name"], by[f["to"]]["name"]) for a in by for f in doc_map._feeds(by[a].get("feeds")) if a in inside and f["to"] in inside}
+    assert {(r["from"], r["to"]) for r in render.map_rows()} == want
+    assert ("現行資産一覧", "非互換の一覧") in want

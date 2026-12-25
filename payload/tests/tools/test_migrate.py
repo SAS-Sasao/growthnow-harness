@@ -4,6 +4,7 @@
 道具の呼び方: `deliverable_paths.py migrate --root <案件>`（続きから・べき等）・`migrate --undo`（移す前に戻す）。
 """
 import hashlib
+import re
 import importlib
 import pathlib
 
@@ -288,3 +289,60 @@ def test_案件が足した段の無い文書は工程の直下が今の置き�
     assert m.leftovers(root / "deliverables", cat) == []
     assert [x.split(":")[0] for x in m.undecided(cat)] == ["DOC-T50"]
     assert "test_level" in m.undecided(cat)[0]
+
+
+# ---------------------------------------------------------------- 目録に段の表が無い（同期で前の目録が衝突として残った案件）
+# 案件が docs/documents.yaml を直していると、同期は目録を上書きせず .harness/conflicts/ に置く。前の目録には段の表
+# （legend.by_phase・legend.subfolders）が無いので、道具の表が空になる。そのまま移すとインフラの文書が 90-その他 へ入る（#106 の 3 回目のレビュー 3-1）
+GAP_SAYS = ("legend.by_phase", "legend.subfolders", ".harness/conflicts/docs/documents.yaml", "目録の衝突を先に解いてから",
+            "tools/render.py")
+
+
+@pytest.fixture
+def no_tables(monkeypatch):
+    monkeypatch.setattr(dp(), "BY_PHASE", {})
+    monkeypatch.setattr(dp(), "LEVELS", {})
+
+
+def test_目録に段の表が無いと_1_件も移さずに止め_解く所と打つ命令を出す(tmp_path, capsys, no_tables):
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert migrate(root) != 0
+    assert snapshot(out) == before   # 移動の記録も書かない
+    said = capsys.readouterr().out
+    assert all(x in said for x in GAP_SAYS), said
+    assert dp().pending(out, yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))).startswith(dp().LEGEND_GAP)
+
+
+def test_目録に段の表が無いと_作り直しは何も作らずに止まり_check_も同じ案内を出す(tmp_path, capsys, no_tables):
+    import render
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert render.main(["--root", str(root)]) == 1
+    assert snapshot(out) == before
+    said = capsys.readouterr().out
+    assert all(x in said for x in GAP_SAYS) and not any(x.startswith("render: ") for x in said.splitlines()), said
+    elsewhere = tmp_path / "別の出し先"
+    assert render.main(["--root", str(root), "--out", str(elsewhere)]) == 1 and not elsewhere.exists()   # 移さない出し先でも作らない
+    capsys.readouterr()
+    assert render.main(["--check", "--root", str(root)]) == 1
+    said = capsys.readouterr().out
+    assert all(x in said for x in GAP_SAYS), said
+
+
+def test_段の表が無いまま移して_90_その他_に入った文書も_表を戻した後に正しい所へ移る(tmp_path):
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    for p in sorted((out / "60-インフラ").glob("DOC-I*")):   # 表の無いまま前の道具で移した形（文書のフォルダごと 90-その他 へ）
+        (out / "90-その他").mkdir(exist_ok=True)
+        p.rename(out / "90-その他" / p.name)
+    (out / "60-インフラ").rmdir()
+    before = snapshot(out)
+    assert any(k.startswith("90-その他/DOC-I") for k in before)
+    assert migrate(root) == 0
+    want = {C.MOVES_FLAT.get(re.sub(r"^90-その他/", "60-インフラ/", k), k): v for k, v in before.items()}
+    assert after(out) == want
+    assert not (out / "90-その他").exists() and not (out / "60-インフラ").exists()
+    assert dp().leftovers(out) == []

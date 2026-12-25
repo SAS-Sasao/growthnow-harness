@@ -130,9 +130,12 @@ def test_段のフォルダの番号は工程のフォルダの十の位に続�
         assert len(set(v["folders"].values())) == len(v["folders"])
 
 
-def test_V_字の対は目録の_legend_subfolders_にある():
-    """テストの段と、それが確かめる左の工程（要件定義 ↔ 総合・受入、基本設計 ↔ 外部結合、詳細設計 ↔ 内部結合、実装 ↔ 単体）。"""
-    pairs = CATALOG["legend"]["subfolders"]["T"]["pairs"]
+def test_V_字の対はフェーズの原本の_pairs_with_だけに持ち_段のフォルダの表には持たない():
+    """テストの段と、それが確かめる左の工程（要件定義 ↔ 総合・受入、基本設計 ↔ 外部結合、詳細設計 ↔ 内部結合、実装 ↔ 単体）。
+    対を 2 か所に持つとずれる（独立レビュー 13）。原本は目録の legend.phases の parts の pairs_with（tools/wbs_phases.py）。"""
+    import wbs_phases
+    assert "pairs" not in CATALOG["legend"]["subfolders"]["T"]
+    pairs = {p["name"]: p["pairs_with"] for p in wbs_phases.load_phases() if p.get("pairs_with")}
     assert pairs == {"単体テスト": "実装", "内部結合テスト": "詳細設計", "外部結合テスト": "基本設計", "総合テスト": "要件定義", "受入テスト": "要件定義"}
 
 

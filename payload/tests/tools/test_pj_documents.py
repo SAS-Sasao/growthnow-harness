@@ -75,6 +75,15 @@ def test_フォルダ構成は設計とテストを段のフォルダごとに�
     assert not any(k.startswith((f"{DP.OUT}/{DP.STAGES_V2['I']}", f"{DP.OUT}/{DP.SUPPLEMENT_V2}")) for k in by)   # 0.8 の置き場所
 
 
+def test_フォルダ構成の_V_字の対はフェーズの原本から引く(monkeypatch):
+    """段のフォルダの表（legend.subfolders）は置き場所だけを持ち、対はフェーズの原本の pairs_with から引く（独立レビュー 13）。"""
+    import wbs_phases
+    phases = [dict(p, pairs_with="要件定義") if p.get("name") == "内部結合テスト" else p for p in wbs_phases.load_phases()]
+    monkeypatch.setattr(wbs_phases, "load_phases", lambda *a, **k: [dict(p) for p in phases])
+    assert pm.level_pairs()["42-内部結合テスト"] == "要件定義"
+    assert pm.level_pairs()["43-外部結合テスト"] == "基本設計"
+
+
 def test_スライドのフォルダ構成は段のフォルダを工程の1行にまとめ_段の名前を全部出す():
     """スライドは要約なので、段のフォルダ（31-基本設計・41-単体テスト…）は工程ごとに 1 行にまとめる。段ごとの行は文書（HTML）の表に残す。
     段ごとの行のままだと表が 3 枚に割れ、文書管理が 7 枚になった（2026-12-25）。"""

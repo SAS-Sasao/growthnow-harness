@@ -217,3 +217,56 @@ def test_どの_feature_の受け持ちにもならない_UT_は_求めていな
     [msg] = u3(project(tmp_path, frozen="sales/order", locks=["sales/order"]), "info")
     assert msg.startswith("単体テストの抜け 1 件（sales/order: UT 3 件・抜け 1 件）")
     assert "受け持ちなしの 1 件（UT-003）" in msg
+
+
+# ---- 決め方の条件を 1 つずつ壊すと落ちる試験（受け持ちの理由の文も含む）
+BOTH = {"docs/02-design/05-modules/modules.yaml": "items:\n  - {id: MD-01, fn: [FN-001, FN-002, FN-003]}\n"}
+
+
+def test_先頭の機能も作るモジュールの機能なら_後ろに移さず先頭で決める(tmp_path):
+    ut = "{id: UT-010, target: {module: MD-01, function: f}, fn: [FN-001, FN-002], expected: a}"
+    assert owned(tmp_path, [ut], "sales/order", BOTH)[0] == ["UT-010"]
+    assert owned(tmp_path, [ut], "sales/billing", BOTH)[0] == []
+
+
+def test_後ろに作るモジュールの機能が_2_つあれば_先に書いた方だけで決める(tmp_path):
+    ut = "{id: UT-011, target: {module: MD-01, function: f}, fn: [FN-044, FN-001, FN-002], expected: a}"
+    assert owned(tmp_path, [ut], "sales/order", BOTH)[0] == ["UT-011"]
+    assert owned(tmp_path, [ut], "sales/billing", BOTH)[0] == []
+
+
+def test_同じ回数のときは_モジュールの機能の_タグの回数の合計で比べる(tmp_path):
+    def feature(name, *tags):
+        return f"# language: ja\n機能: {name}\n" + "".join(f"\n  @{t}\n  シナリオ: s{i}\n" for i, t in enumerate(tags))
+    more = BOTH | {"specs/features/sales/order.feature": feature("受注", "FN-001", "FN-001", "FN-002", "FN-002"),
+                   "specs/features/sales/billing.feature": feature("請求", "FN-001", "FN-001", "FN-003")}
+    ut = "{id: UT-012, target: {module: MD-01, function: f}, fn: [FN-001], expected: a}"
+    assert owned(tmp_path, [ut], "sales/order", more)[0] == ["UT-012"]
+    assert owned(tmp_path, [ut], "sales/billing", more)[0] == []
+
+
+def test_モジュールの機能でも同じ数なら_絞れないと理由に書く(tmp_path):
+    ut = "{id: UT-013, target: {module: MD-01, function: f}, fn: [FN-001], expected: a}"
+    _, root = owned(tmp_path, [ut], "sales/order", TIE)
+    [msg] = u3(root)
+    assert "sales/billing・sales/order の受け持ち" in msg and "1 つに絞れない" in msg
+
+
+def test_同じ番号の_UT_が_2_行あれば_どちらの行の_feature_でも求める(tmp_path):
+    units = ["{id: UT-014, target: {module: MD-01, function: f}, fn: [FN-001], expected: a}",
+             "{id: UT-014, target: {module: MD-02, function: g}, fn: [FN-002], expected: b}"]
+    for name in ("sales/order", "sales/billing"):
+        assert owned(tmp_path, units, name)[0] == ["UT-014"]
+
+
+def test_同じファイルの中の番号の重なりは誤り(tmp_path):
+    def y2(root):
+        rep = spec_check.Report()
+        spec_check.Repo(root, rep)
+        return [(i["level"], i["where"], i["msg"]) for i in rep.items if i["code"] == "Y2"]
+    row = "{id: UT-014, fn: [FN-001], expected: a}"
+    _, root = owned(tmp_path, [row, row, row], "sales/order")
+    [(level, where, msg)] = y2(root)                                    # 3 行あっても、番号ごとに 1 件
+    assert level == "error" and where == "specs/unit/sales/FN-001.yaml" and "UT-014" in msg and "同じファイル" in msg
+    _, root = owned(tmp_path, [row], "sales/billing")
+    assert y2(root) == []

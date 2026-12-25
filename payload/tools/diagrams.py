@@ -2795,8 +2795,9 @@ def fig_architecture(data: dict, *, doc_id: str, of=None, purpose=None, detail=N
 # 3. 体制図・ステークホルダーの関係図・影響力 × 関心の地図
 # ════════════════════════════════════════════════════════════
 def side_of(sh: dict) -> str:
-    """人の側（体制図と関係図で同じ推し方。tools/org_layout.py）。"""
-    return _org.side_of(sh)
+    """人の側。side が無ければ 0.9.0 の前と同じく部署と役割から推す（業務フローのレーン・関係図の色・画面の地図・
+    エスカレーション・会議体一覧）。推さないのは体制図だけ（fig_org と render_slides の体制図は org_layout.side_of）。"""
+    return _org.side_or_guess(sh)
 
 
 def _chips(f: Fig, x0: float, y0: float, width: float, ids: list[str], shs: dict, size: float = 9.5) -> float:
@@ -2834,7 +2835,7 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
     W = 980
     groups: dict[str, list[dict]] = {}
     for sh in shs:
-        groups.setdefault(side_of(sh), []).append(sh)
+        groups.setdefault(_org.side_of(sh), []).append(sh)   # 体制図は推さない
     col_def = [("発注元", 0, 470, 2), ("開発側", 492, 220, 1), ("発注元の取引先", 734, 246, 1), ("関係する外部", 734, 246, 1),
                (_org.UNSIDED, 734, 246, 1)]   # 所属（side）の無い人は推さずに右の帯の最後に置く（独立レビュー T2）
     pos: dict[str, tuple[float, float, float, float]] = {}

@@ -461,12 +461,12 @@ def plan_moves(out: pathlib.Path, catalog: dict) -> tuple[list[tuple[str, str]],
                       for x in sorted(base.rglob("*")) if x.is_file() and not x.name.startswith("~$")]
         for old in _other_dirs(out, d):   # 90-その他 からは道具の物だけ（人の控え・直した物・メモは残し、残りの知らせに出す）
             if not seen:   # 作った物の記録と、名前を比べるほかのファイル（初めて要るときに 1 回だけ読む）
-                seen.update(record=made_files.read(out.parent), names={p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()})
+                seen.update(record=made_files.read(out.parent), possible=MadePlaces([catalog]))
             base = out / old
             for x in sorted(base.rglob("*")):
                 rel = x.relative_to(out).as_posix()
                 dst = join(now, *[_renamed(t, d) for t in x.relative_to(base).parts])
-                if x.is_file() and not x.name.startswith("~$") and not (out / dst).exists() and _tool_made(out, rel, d, old, seen):
+                if x.is_file() and not x.name.startswith("~$") and not (out / dst).exists() and _tool_made(out, rel, d, old, seen, dst):
                     moves.append((rel, dst))   # 今の置き場所に作り直した物があれば動かさない（古い物は作り直しが片付ける）
     return moves, bad
 
@@ -480,13 +480,14 @@ def _other_dirs(out: pathlib.Path, d: dict) -> list[str]:
     return [join(OTHER, n) for n in names if (out / OTHER / n).is_dir()]
 
 
-def _tool_made(out: pathlib.Path, rel: str, d: dict, folder: str, seen: dict) -> bool:
+def _tool_made(out: pathlib.Path, rel: str, d: dict, folder: str, seen: dict, dst: str) -> bool:
     """90-その他 の文書のフォルダの中の rel が道具の物か。レビュー指摘表の置き場所の台帳と雛形（取り込みと render が置く名前）と、
-    作った物の記録で道具の物と分かる物（made_files.own。render.py の split_others と同じ呼び方）。"""
+    作った物の記録か、文書の中の印と道具の作り得る置き場所と名前で道具の物と分かる物（made_files.own と MadePlaces。render.py の split_others と同じ見分け）。"""
     ledgers = {f(x) for f in (review_name, review_inner_name) for x in (d, _former(d))}
     if rel in {join(folder, REVIEW, *sub, n) for n in ledgers for sub in ((), (REVIEW_TEMPLATE,))}:
         return True
-    return made_files.own(out, rel, seen["record"], seen["names"])
+    # 記録の無い案件は「道具が作り得る置き場所と名前か」を移す先（dst）のパスで聞く（90-その他 のパスのままでは道具の物も道具の物と分からない）
+    return made_files.own(out, rel, seen["record"], lambda _rel, path: seen["possible"](dst, path))
 
 
 def _flat_dirs(out: pathlib.Path, catalog: dict | None = None) -> list[pathlib.Path]:

@@ -197,7 +197,8 @@ def test_前の目録にだけある文書の古い物は_記録が無くても�
 
 
 def test_1件1ファイルの文書は_行が無くなった古い物だけを消し_写しは残す(tmp_path):
-    """名前は原本の行で決まるので目録からは分からない。文書のフォルダの中で、名前の ID が中身にもある物だけを道具の物とする。"""
+    """名前は原本の行で決まるので目録からは分からない。文書のフォルダの中で、頭が行の ID の形（ID の無い業務は「共通」だけ）で、
+    残りが中身の表題と合う物だけを道具の物とする。頭を変えた写し・ID を外した写しは人の物。"""
     import datetime as dt
 
     import openpyxl
@@ -205,18 +206,21 @@ def test_1件1ファイルの文書は_行が無くなった古い物だけを�
     cat = {"documents": [{"id": "DOC-D14", "name": "画面設計書", "phase": "基本設計", "each": {"kind": "screens", "folder": "画面設計書"}}]}
     d = DP.doc_dir(cat["documents"][0])
 
-    def book(rel: str, rid: str) -> str:
+    def book(rel: str, rid: str, name: str = "受注登録") -> str:
         p = tmp_path / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         wb = openpyxl.Workbook()
-        wb.active["A1"], wb.active["A2"] = rid, "画面設計書 受注登録"
+        wb.active["A1"], wb.active["A2"] = rid, f"画面設計書 {name}"
         wb.properties.creator = wb.properties.lastModifiedBy = ""
         wb.save(p)
         render_forms.fix_zip(p, dt.datetime(2026, 12, 19))
         return rel
     import made_files
     names = {book(f"{d}/SC-01_受注登録.xlsx", "SC-01"): True, book(f"{d}/SC-01_受注登録_提出版.xlsx", "SC-01"): False,
-             book(f"{d}/SC-99_渡した版.xlsx", "SC-01"): False, book(f"{d}/控え/SC-01_受注登録.xlsx", "SC-01"): False}
+             book(f"{d}/SC-99_渡した版.xlsx", "SC-01"): False, book(f"{d}/控え/SC-01_受注登録.xlsx", "SC-01"): False,
+             book(f"{d}/BP-01-02_受注登録.xlsx", "BP-01-02"): True, book(f"{d}/共通.xlsx", "", "共通"): True,
+             **{book(f"{d}/{x}.xlsx", "SC-01"): False for x in ("控え_受注登録", "2026-12-25_受注登録", "客先確認済_受注登録", "受注登録",
+                                                               "SC-01-旧_受注登録", "控え_SC-01_受注登録", "SC-01_受注登録 - コピー")}}
     possible = DP.MadePlaces([cat])
     assert {x: made_files.own(tmp_path, x, None, possible) for x in names} == names
 

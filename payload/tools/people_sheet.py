@@ -76,11 +76,11 @@ def meeting_rows(st: dict | None, plan: dict | None, ko: dict | None = None) -> 
     import kickoff
     ko = ko if isinstance(ko, dict) else {}
     tool, approval = kickoff.meeting_tool(ko), kickoff.approval_text(ko)
-    who = {}   # 出る人は「呼び名（名前）」。名前の分からない人は「呼び名（名前は未確認）」、人数のある集まりは呼び名だけ
+    who = {}   # 出る人は「名前（呼び名）」で名前が主。名前の分からない人は「呼び名（名前は未確認）」、人数のある集まりは呼び名だけ
     for it in kickoff._items(st if isinstance(st, dict) else {}):
         call = str(it.get("label") or it.get("role") or it.get("id") or "")
         if it.get("id"):
-            who[str(it["id"])] = (f"{call}（{kickoff.person_name(it)}）" if kickoff.has_name(it) else call if kickoff.is_group(it)
+            who[str(it["id"])] = (f"{kickoff.person_name(it)}（{call}）" if kickoff.has_name(it) else call if kickoff.is_group(it)
                                   else f"{call}（名前は未確認）")
     sm = _rows((st or {}).get("meetings") if isinstance(st, dict) else None)
     pm = _rows((plan or {}).get("meetings") if isinstance(plan, dict) else None)
@@ -99,6 +99,9 @@ def meeting_rows(st: dict | None, plan: dict | None, ko: dict | None = None) -> 
 
 def columns(kind: str, rows: list[dict]) -> list[tuple[str, str, int]]:
     return [c for c in KINDS[kind][1] if c[0] in ALWAYS or any(not empty(r.get(c[0])) for r in rows)]
+
+
+FICTIONAL_NOTE = "この一覧の人の名前は架空である（公開の見本。実在の人ではない）"
 
 
 def build(kind: str, data: dict, out: pathlib.Path, today: str = "", d: dict | None = None, lists: dict | None = None,
@@ -136,6 +139,10 @@ def build(kind: str, data: dict, out: pathlib.Path, today: str = "", d: dict | N
     warns = DL.apply_col_widths(ws, lay, (1, 1))
     DL.print_setup(ws, (1, 1), ST.excel_page(lay), freeze="B2")
     warns += render_forms.apply_lists(wb, ws, d.get("lists"), (1, 1), 2, last, {"lists": lists or {}})
+    meta = (st or {}).get("meta") if isinstance(st, dict) else None
+    if isinstance(meta, dict) and str(meta.get("names") or "").strip() == "fictional":   # 架空の印は作った一覧にも出す（独立レビュー G6）
+        ws.cell(row=last + 2, column=1, value=FICTIONAL_NOTE)
+        ws.oddHeader.center.text = FICTIONAL_NOTE
     if render_forms.REVISIONS is not None:   # 改版履歴のシート（全部の Excel の成果物に）
         render_forms.revision_sheet(wb, render_forms.REVISIONS)
     render_forms.finish_book(wb, lay)

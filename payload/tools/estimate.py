@@ -1161,18 +1161,10 @@ RESERVE_WORDS = ("予備費", "リスク費", "リスクの積み")   # 社内�
 
 
 def ratio(v) -> float | None:
-    """率。0.2 も "20%" も 0.2 と読む（"20%" を黙って捨てない。独立レビュー F3）。20 のような書き方は読まない（取り決めの検査 PK1 が止める）。"""
-    if isinstance(v, bool):
-        return None
-    if isinstance(v, (int, float)):
-        return float(v)
-    t = str(v or "").strip().replace("％", "%")
-    if not t.endswith("%"):
-        return None
-    try:
-        return float(t[:-1]) / 100
-    except ValueError:
-        return None
+    """率。取り決めの検査（kickoff.rate）と同じ読み方の 1 つの関数（0.2・"0.2"・"20%" は 0.2。独立レビュー F3・G1）。
+    20 のような 1 以上の書き方は値の形の検査（PK1）が止め、ここでは範囲を見る呼ぶ側が外す。"""
+    import kickoff
+    return kickoff.rate(v)
 
 
 def pricing_rows(est: dict, base: float | None) -> list[dict]:

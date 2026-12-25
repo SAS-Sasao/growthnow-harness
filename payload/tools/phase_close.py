@@ -16,7 +16,7 @@ approve は条件をその時点の原本で確かめ直す。基準の commit �
                 要件定義、ほかは設計。フェーズは、ゲートの種類、無ければ大日程の並びで 提案・要件定義・設計 に当てる）
   課題          残る課題（課題管理簿の kind: 課題で、完了・取り下げでない）のすべてに担当と期限がある
   WBS           このフェーズの WBS の作業がすべて完了
-  取り決め      要件定義のフェーズだけ: PJ 開始前の取り決め（docs/00-project/kickoff.yaml）の指摘（spec_check の PK1〜PK6）が 0 件で、未合意の単位が無い
+  取り決め      要件定義のフェーズだけ: PJ 開始前の取り決め（docs/00-project/kickoff.yaml）の指摘（spec_check の PK1〜PK6・PK8）が 0 件で、未合意の単位が無い
 check を書かない条件の行は人が確かめる（結果は手で書く）。
 """
 from __future__ import annotations
@@ -52,10 +52,10 @@ CONDITIONS = {   # 大日程のフェーズごとに init が足す条件（chec
     "問合せ": "このフェーズに関わる未回答の問合せが無い",
     "課題": "残る課題のすべてに担当と期限がある",
     "WBS": "このフェーズの WBS の作業がすべて完了している",
-    "取り決め": "PJ 開始前の取り決めに指摘が無く（spec_check の PK1〜PK6 が 0 件）、未合意の単位が無い",   # 要件定義のフェーズだけ（tools/kickoff.py）
+    "取り決め": "PJ 開始前の取り決めに指摘が無く（spec_check の PK1〜PK6・PK8 が 0 件）、未合意の単位が無い",   # 要件定義のフェーズだけ（tools/kickoff.py）
 }
 REQ_ONLY = {"取り決め"}
-GATE_CODES = {"PK1", "PK2", "PK3", "PK4", "PK5", "PK6"}   # フェーズ完了の「取り決め」が見る指摘（PK4 の語だけ・値だけの警告 PK4.語・PK4.値と、PK7 の名前の無い人は見ない）   # 大日程の並びで要件定義に当たるフェーズにだけ足す条件
+GATE_CODES = {"PK1", "PK2", "PK3", "PK4", "PK5", "PK6", "PK8"}   # フェーズ完了の「取り決め」が見る指摘（PK4 の語だけ・値だけの警告 PK4.語・PK4.値と、PK7 の名前の無い人は見ない）   # 大日程の並びで要件定義に当たるフェーズにだけ足す条件
 HEAD = """# フェーズ完了台帳の原本（DOC-P16）。tools/phase_close.py が作り、数と結果を書き込む。承認は人が行い、approve で記録する。
 # 承認する会議体（approver）・報告（report）と、check を書かない条件の行は人が書く。
 """
@@ -155,7 +155,7 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -
     left = [r for r in leaves if r["status"] != "完了"]
     res["WBS"] = ((RESULTS[3], "詳細な WBS にこのフェーズの作業が無い") if not leaves
                   else (MET, f"作業 {len(leaves)} 件がすべて完了") if not left else (UNMET, f"作業 {len(leaves)} 件のうち {len(left)} 件が未完了"))
-    if phase_level(plan, phase) == 1:   # 要件定義のフェーズ: PJ 開始前の取り決めの指摘と未合意（tools/kickoff.py の PK1〜PK6）
+    if phase_level(plan, phase) == 1:   # 要件定義のフェーズ: PJ 開始前の取り決めの指摘と未合意（tools/kickoff.py の PK1〜PK6・PK8）
         import kickoff
         if not (pathlib.Path(root) / kickoff.FILE).exists():   # PJ 管理チームを回していない案件は止めない
             res["取り決め"] = (RESULTS[3], f"取り決めの原本 {kickoff.FILE} が無い（PJ 管理チーム /pm-team を回していない）")

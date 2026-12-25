@@ -451,8 +451,32 @@ def repo_private(root: pathlib.Path, run=None, env=None) -> bool | None:
     return visibility(root, run, env)[0]
 
 
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+PHONE = re.compile(r"(?<![\w.-])(?:\+81[- ]?\d{1,4}|0\d{1,4})[-‐－ ]\d{1,4}[-‐－ ]\d{3,4}(?![\w.-])|(?<!\d)0[5-9]0\d{8}(?!\d)|(?<!\d)0\d{9}(?!\d)")
+
+
+def contact_findings(root: pathlib.Path) -> list[tuple[str, str, str]]:
+    """PK8 参画者の表と取り決めの原本にメールアドレス・電話番号がある（いつもエラー。指摘の文に番号を写さない）。"""
+    out = []
+
+    def walk(v, path):
+        if isinstance(v, dict):
+            for k, x in v.items():
+                yield from walk(x, path + [str(k)])
+        elif isinstance(v, list):
+            for i, x in enumerate(v):
+                yield from walk(x, path + [str(x.get("id")) if isinstance(x, dict) and x.get("id") else str(i)])
+        elif isinstance(v, str) and (EMAIL.search(v) or PHONE.search(v)):
+            yield ".".join(path)
+    for name in ("stakeholders.yaml", FILE.split("/")[-1]):
+        doc = _read(root, name)
+        for where in walk(doc if isinstance(doc, (dict, list)) else {}, []):
+            out.append(("error", "PK8", f"{name} の {where}: メールアドレスか電話番号が書いてある。連絡の手段の名前（会議ツール・課題管理簿など）だけにする"))
+    return out
+
+
 def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]]:
-    """PK6 公開のリポジトリで架空の印の無い名前（いつもエラー）・PK7 決める人と窓口の名前が無い・伏せ字（警告）、ほかの人は知らせ。"""
+    """PK6 公開のリポジトリで架空の印の無い名前（いつもエラー）・PK7 決める人と窓口の名前が無い・伏せ字・所属（side）が無い（警告）、ほかの人は知らせ。PK8 メールアドレス・電話番号（いつもエラー）。"""
     st = _read(root, "stakeholders.yaml") or {}
     items = _items(st)
     out: list[tuple[str, str, str]] = []
@@ -464,6 +488,12 @@ def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]
         elif not has_name(it) and not is_group(it):
             out.append(("warn" if key else "info", "PK7",
                         f"KO.8 {who}: 名前が無い（{'決める人・窓口は名前が要る。問合せに起こし、期限を決める' if key else '部署と役割で出る'}）"))
+    out += contact_findings(root)
+    import org_layout
+    for it in items:   # 所属は推さない（体制図・関係図の左右は side だけで決める。独立レビュー T2）
+        if org_layout.side_of(it) == org_layout.UNSIDED:
+            who = _join(it.get("label")) or _join(it.get("role")) or _join(it.get("id"))
+            out.append(("warn", "PK7", f"KO.8 {who}: 所属（side）が無い（体制図のどちらの側にも出ない。参画者の表に side: 発注元 か 開発側 などを書く）"))
     meta = st.get("meta") if isinstance(st, dict) and isinstance(st.get("meta"), dict) else {}
     if any(has_name(it) for it in items) and str(meta.get("names") or "").strip() != NAMES_MARK:
         priv, how = visibility(root) if private == AUTO else (private, "呼び出しの指定")
@@ -569,7 +599,7 @@ DOC_ID = re.compile(r"DOC-[A-Z]+\d+(?:-[A-Z]+)?")
 def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
     """PK4 社内だけの値（利益率の言い方・予備費・リスクの積み・原価・提示額の目安・利益の金額と率）が、客先向けの生成物
     （deliverables/ の、名前が _ で始まるファイルとフォルダと、目録で社内向けの文書を除くもの）に出ている。見積の原本がある案件だけ。
-    語と社内の値が同じ行（表の同じ行・同じ段落）にあればエラー（PK4）。語だけ（PK4.語）・社内の金額だけ（PK4.値）は警告
+    語と社内の値が同じ行（表の同じ行・同じ段落）にあればエラー（PK4。率はその率の語と並ぶときだけ）。語だけ（PK4.語）・社内の金額と率だけ（PK4.値）は警告
     （販売管理の案件では粗利が業務の語で、金額は偶然同じになりうる。独立レビュー S5）。"""
     import estimate
     est = _read(root, "estimate.yaml")
@@ -578,13 +608,19 @@ def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
     base = sum(r["amount"] or 0 for r in estimate.plan_by_phase(est, _read(root, "plan.yaml") or {})) or None
     values = sorted(estimate.internal_values(est, base))
     pr = est.get("pricing") if isinstance(est.get("pricing"), dict) else {}
-    rates = [r for r in (rate(pr.get("margin_rate")), rate(pr.get("cost_ratio"))) if r and 0 < r < 1]
-    rates += [r for x in est.get("reserves") or [] if isinstance(x, dict) and (r := rate(x.get("ratio"))) and 0 < r < 1]
+    # 率はその率の語と組で見る（予備費の率と同じ数が「粗利率 5% 未満は承認」のような業務の規則に出ても止めない。独立レビュー G2）
+    rate_words: dict[float, set[str]] = {}
+    for r, ws_ in ((rate(pr.get("margin_rate")), ("利益率", "粗利率", "粗利", "マージン")), (rate(pr.get("cost_ratio")), ("原価の割合", "原価"))):
+        if r and 0 < r < 1:
+            rate_words.setdefault(r, set()).update(ws_)
+    for x in est.get("reserves") or []:
+        if isinstance(x, dict) and (r := rate(x.get("ratio"))) and 0 < r < 1:
+            rate_words.setdefault(r, set()).update(list(estimate.RESERVE_WORDS) + [str(x.get("name") or "").strip()])
     words = list(estimate.PRICE_WORDS) + list(estimate.RESERVE_WORDS)
     words += [str(x.get("name")).strip() for x in est.get("reserves") or [] if isinstance(x, dict) and filled(x.get("name"))]
     words = list(dict.fromkeys(w for w in words if w))
     amount_res = [(v, _amount_res(v)) for v in values]
-    rate_res = [(r, _rate_res(r)) for r in dict.fromkeys(rates)]
+    rate_res = [(r, _rate_res(r), {w for w in ws_ if w}) for r, ws_ in rate_words.items()]
     internal = _internal_docs(root)
     out_dir = pathlib.Path(root) / "deliverables"
     res = []
@@ -598,12 +634,13 @@ def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
         for seg in _segments(p):
             ws = [w for w in words if w in seg]
             vs = [f"{v:,}" for v, rs in amount_res if any(r.search(seg) for r in rs)]
-            vs += [f"{r * 100:g}%" for r, rr in rate_res if rr.search(seg)]
-            if ws and vs:
-                both.append(f"「{seg[:40]}」（{'・'.join(dict.fromkeys(ws + vs))}）")
+            rs_hit = [(r, own) for r, rr, own in rate_res if rr.search(seg)]
+            paired = [f"{r * 100:g}%" for r, own in rs_hit if any(w in seg for w in own)]   # 率とその率の語が同じ行
+            if (ws and vs) or paired:
+                both.append(f"「{seg[:40]}」（{'・'.join(dict.fromkeys(ws + vs + paired))}）")
             else:
                 only_w += [w for w in ws if w in estimate.PRICE_WORDS]
-                only_v += [x for x in vs if not x.endswith("%")]
+                only_v += vs + [f"{r * 100:g}%" for r, _ in rs_hit]
         where = f"deliverables/{rel.as_posix()}"
         if both:
             res.append(("error", "PK4", f"{where}: 客先向けの文書に社内だけの値が出ている（{'・'.join(dict.fromkeys(both))}）。"
@@ -613,7 +650,7 @@ def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
             res.append(("warn", "PK4.語", f"{where}: 社内の値付けの語（{'・'.join(dict.fromkeys(only_w))}）が出ている。業務の語なら"
                                           "フェーズゲートの前に残す理由を書く（社内の値は同じ行に無い）"))
         if only_v:
-            res.append(("warn", "PK4.値", f"{where}: 社内だけの金額と同じ数（{'・'.join(dict.fromkeys(only_v))}）が出ている。偶然なら"
+            res.append(("warn", "PK4.値", f"{where}: 社内だけの金額・率と同じ数（{'・'.join(dict.fromkeys(only_v))}）が出ている。偶然なら"
                                           "フェーズゲートの前に残す理由を書く（社内の値付けの語は同じ行に無い）"))
     return res
 

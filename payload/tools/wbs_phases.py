@@ -275,6 +275,7 @@ class Result:
     levels_changed: bool = False      # 全体テスト計画の段を分けた
     plan_changed: bool = False        # plan.yaml を書き直す所がある
     deliverables: list | None = None  # 付け替えた plan.yaml の deliverables（成果物 → フェーズの番号）
+    split_level_names: dict = dataclasses.field(default_factory=dict)   # 分けた全体テスト計画の段の前の名前 → 分けた先
 
     def as_plan(self, plan: dict) -> dict:
         out = dict(plan)
@@ -522,7 +523,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                 lst.append(q)
         new_ms = {**ms, "phases": lst}
     # 全体テスト計画の段: 束ねた段は分け、V 字の相手は原本
-    new_tp, level_src = None, []
+    new_tp, level_src, split_levels = None, [], {}
     pairs = {p["name"]: s(p.get("pairs_with")) for p in phases}
     if isinstance(test_plan, dict):
         lv = []
@@ -538,6 +539,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                     lv.append(q)
                     level_src.append(i)
                 notes.append(f"全体テスト計画の段「{s(x.get('name'))}」を {'・'.join(ts)} に分けた。目的・範囲・入る条件は元の段の写しなので書き分ける")
+                split_levels[s(x.get("name"))] = ts
             else:
                 q = dict(x) if isinstance(x, dict) else x
                 if isinstance(q, dict) and "wbs" in q:
@@ -576,7 +578,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
     plan_changed = bool(renumber or keys or pk_changed)
     changed = plan_changed or bool(levels_changed)
     return Result(new_rows, items, new_ms, new_tp, new_est, renumber, expand, keys, notes, changed, split_of, level_src,
-                  pk if pk_changed else None, bool(levels_changed), plan_changed, new_dl)
+                  pk if pk_changed else None, bool(levels_changed), plan_changed, new_dl, split_levels)
 
 
 # 番号（WBS の行の番号）を持つ所の台帳（rev104 指摘 3）。(ファイル, キーの道, 扱い)。
@@ -1130,6 +1132,45 @@ def _load(p: pathlib.Path):
         return None
 
 
+WBS_TEXT = re.compile(r"WBS\s*(\d+(?:\.\d+)*(?:\s*[〜~・、,]\s*\d+(?:\.\d+)*)*)")
+
+
+def stale_texts(root: pathlib.Path, res: Result) -> list[str]:
+    """書き換えない文の中で、切り直しで古くなる所の場所（rev104 2 回目 K4・K6）。
+    - 原本の YAML の文の「WBS 2〜9」「WBS 8.2」の番号（番号が変わる・束ねの行を指す）
+    - 全体テスト計画の段の一覧（levels）の外で、分けた段の古い名前を使う所（環境・テストのデータ・自動化・品質の目標・成果物）"""
+    out: list[str] = []
+    olds = set(res.renumber) | set(res.expand)
+
+    def walk(x, path, hits, test):
+        if isinstance(x, dict):
+            for k, v in x.items():
+                if not (test and not path and k == "levels"):
+                    walk(v, path + (str(k),), hits, test)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v, path, hits, test)
+        elif isinstance(x, str):
+            hits.append(("/".join(path), x))
+    for p in sorted((root / "docs").rglob("*.yaml")):
+        rel = str(p.relative_to(root))
+        doc = _load(p)
+        if doc is None:
+            continue
+        hits: list[tuple[str, str]] = []
+        walk(doc, (), hits, rel == TEST_PLAN)
+        for path, text in hits:
+            for m in WBS_TEXT.finditer(text):
+                nums = re.findall(r"\d+(?:\.\d+)*", m.group(1))
+                if any(n in olds for n in nums):
+                    out.append(f"{rel} の {path} の文「{m.group(0)}」の番号は切り直しで変わる（文なので書き換えない。人が直す）")
+            if rel == TEST_PLAN:
+                for old_name in res.split_level_names:
+                    if text == old_name:   # 段の名前を値に持つ所（used_by・level など）
+                        out.append(f"{rel} の {path} が分けた段の古い名前「{old_name}」を使う（段は {'・'.join(res.split_level_names[old_name])} に分けた。人が書き分ける）")
+    return list(dict.fromkeys(out))
+
+
 def _catalog_phases(root: pathlib.Path) -> list[tuple[str, str]]:
     """目録の文書の [(名前, WBS で置く工程)]（成果物の行き先を決める。wbs_phase の無い文書は数えない）。"""
     cat = _load(root / CATALOG) or _load(ROOT / CATALOG)
@@ -1253,6 +1294,8 @@ def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assig
         print(f"  全体テスト計画の段を分ける（{TEST_PLAN}）")
     if res.phase_kinds is not None:
         print(f"  wbs.phase_kinds を直す: {_flow(res.phase_kinds)}")
+    for n in stale_texts(root, res):
+        print(f"  確かめる: {n}")
     led_changes, stop = ledger_plan(root, plan, res)
     for pid, f in led_changes:
         print(f"  フェーズ完了台帳の {pid} を直す: " + "・".join(f"{k} 「{v}」" for k, v in f.items()))

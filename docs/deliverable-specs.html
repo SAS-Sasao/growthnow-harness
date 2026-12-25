@@ -453,7 +453,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>字が下限を割るとき</td>
-<td><div class="cw xl">1 枚のまま、次の順で足りる所まで場所を作る。(1) 成果物一覧は、左右の余白まで広げた枠に置く（各文書の頁は左に目次があり、余白が無い）。(2) <code class="nw">map_group</code> が同じ文書と、線の無い台帳を 1 つの箱に含める。(3) 行の高さを詰める。(4) 同じフェーズ・同じ分野の箱を 4 組まで 1 つにする（つながりが 3 本以上の文書は名前を残す）。それでも割るときの備えが、全体図と分野ごとの図。含めた文書の頁では、含める箱を太い枠にし、図の説明に箱の名前を書く</div></td>
+<td><div class="cw xl">1 枚のまま、次の順で足りる所まで場所を作る。(1) 成果物一覧は、左右の余白まで広げた枠に置く（各文書の頁は左に目次があり、余白が無い）。(2) <code class="nw">map_group</code> が同じ文書と、線の無い台帳を 1 つの箱に含める（フェーズの文書を全部隠すまとまりは最後）。(3) 行の高さを詰める。(4) 同じフェーズ・同じ分野の箱を 4 組まで 1 つにする（つながりが 3 本以上の文書は名前を残す）。それでも割るときの備えが、全体図と分野ごとの図。含めた文書の頁では、含める箱を太い枠にし、図の説明に箱の名前を書く</div></td>
 </tr>
 <tr>
 <td>強調</td>
@@ -461,7 +461,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>関連の書き方</td>
-<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める）</div></td>
+<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める。図の線は相手の箱から引き、位置づけの文と「関連の一覧」の表には、その文書の名前でつながりを書く）</div></td>
 </tr>
 </tbody>
 </table>

@@ -616,3 +616,19 @@ def test_大日程の行の見出しは名前だけ_フェーズの_ID_を_2_行
     assert not re.search(r"PH-\d", t)                                   # ID の行が無い
     assert t.count("要件定義") <= 2                                     # 行の見出しと矢羽根の中だけ（言い換えの二重が無い）
     assert "PH-1" not in "".join(re.findall(r"<title>([^<]*)</title>", svg_str(html)))
+
+
+def test_体制図の_HTML_も_side_だけで分け_名前が主で_分からなければ役割が主():
+    """独立レビュー T2（2026-12-25）: スライドと同じ原本・同じ決め。部署の会社名で分けない。side の無い人は「所属が未記入」に置く。"""
+    data = {"stakeholders": {"items": [
+        {"id": "SH-01", "role": "営業", "dept": "GrowthNow 営業部", "side": "発注元", "name": "佐藤 一郎"},
+        {"id": "SH-02", "role": "開発側の PM", "dept": "開発部", "side": "開発側", "name": ""},
+        {"id": "SH-03", "role": "倉庫", "dept": "GrowthNow"}]}}
+    html = dg.render_figure("org", data, doc_id="T")
+    _check_fig(html)
+    main = re.findall(r'font-weight="600" text-anchor="middle"><tspan[^>]*>([^<]+)</tspan>', html)
+    sub = re.findall(r'font-weight="400" text-anchor="middle"><tspan[^>]*>([^<]+)</tspan>', html)
+    assert "佐藤 一郎" in main and "開発側の PM" in main and "倉庫" in main
+    assert any(s.startswith("名前は未確認") for s in sub)
+    assert "発注元（1）" in html and "開発側（1）" in html and "所属が未記入（1）" in html
+    assert "部署と役割から推した" not in html

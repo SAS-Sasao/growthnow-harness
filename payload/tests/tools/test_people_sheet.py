@@ -69,3 +69,11 @@ def test_業務要件定義書の_2_章は要約の列だけで_詳細は_Excel(
     for t in ("営業本部", "単価の誤りが無くなること"):   # 部署・関心事は Excel だけ
         assert t not in text, t
     assert 'id="id-SH-01"' in html   # 他の文書からのリンクの行き先は残る
+
+
+def test_会議体一覧の出る人は名前が先で役割を括弧に_分からなければ役割に名前は未確認():
+    """独立レビュー T2（2026-12-25）: 名前が主。人数のある集まりは呼び名だけ。"""
+    st = {"items": [{"id": "SH-01", "role": "営業", "name": "佐藤 一郎"}, {"id": "SH-02", "role": "開発側の PM"},
+                    {"id": "SH-03", "role": "倉庫", "count": 5}],
+          "meetings": [{"name": "定例", "attendees": ["SH-01", "SH-02", "SH-03"]}]}
+    assert ps.meeting_rows(st, {})[0]["attendees"] == "佐藤 一郎（営業）・開発側の PM（名前は未確認）・倉庫"

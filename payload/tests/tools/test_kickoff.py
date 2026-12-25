@@ -753,3 +753,14 @@ def test_KO_UT_54_検査を呼ぶworkflowの段は全部GH_TOKENを渡す():
                     env = {**top, **(job.get("env") or {}), **(st.get("env") or {})}
                     assert "GH_TOKEN" in env, f"{f.name} {jn} の段「{st.get('name')}」に GH_TOKEN が無い（公開か非公開かを聞けない）"
     assert found >= 4
+
+
+def test_KO_UT_55_所属の無い人は推さずにPK7の警告(tmp_path):
+    root = tmp_path
+    _wst = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    _wst.parent.mkdir(parents=True, exist_ok=True)
+    _wst.write_text(yaml.safe_dump({"meta": {"names": "fictional"}, "items": [
+        {"id": "SH-01", "role": "決裁者", "name": "佐藤 一郎", "side": "発注元"},
+        {"id": "SH-02", "role": "開発側の PM", "name": "鈴木 花子", "dept": "GrowthNow"}]}, allow_unicode=True), encoding="utf-8")
+    got = [x for x in kickoff.name_findings(root, private=True) if "所属" in x[2]]
+    assert len(got) == 1 and got[0][:2] == ("warn", "PK7") and "開発側の PM" in got[0][2] and "side" in got[0][2]

@@ -292,7 +292,7 @@ def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tup
 # これに無いキーは、段を問わず全部誤りにする（書き間違いが黙って「求めない」側に倒れないように。最後の確かめ G2）
 # links はテストの段の作業（内部結合で通すつなぎ SC-01→SC-02・FN-001→FN-003。level_cover がシナリオとパターンで読む）
 ITEM_KEYS = ("id", "name", "kind", "business", "fn", "screens", "apis", "batches", "interfaces", "migration", "scenarios",
-             "precondition", "inquiry", "pending", "links", "patterns")
+             "precondition", "inquiry", "pending", "links", "level", "patterns")   # level は結合テストの段（内部結合・外部結合。#106）
 PATTERN_KEYS = ("id", "name", "aspect", "error", "precondition", "steps", "input", "expected", "pending", "decided_by", "links",
                 "fn", "screens", "apis", "batches", "interfaces", "evidence")   # fn〜interfaces は test_trace がパターンでも読む
 # 証跡の判定に使う欄（J2 の決め）。この欄に近い名前の知らないキーは誤り（判定を未実施にする）。ほかの知らないキーは注意にとどめる

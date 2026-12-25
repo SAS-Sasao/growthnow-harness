@@ -567,3 +567,16 @@ def test_比べてから書くまでの間に保存が入れば_消さずに止�
     text = (root / INQ_REL).read_text(encoding="utf-8")
     assert "締めは 25 日ですか？" in text and "返品と交換" not in text
     assert "書く直前に変わった" in capsys.readouterr().out
+
+
+def test_段で分ける前の名前の結合テスト仕様書は_分ける前の形_全部のシナリオ_と比べる(tmp_path):
+    """前の「結合テスト仕様書」（内部結合と外部結合の 1 冊）を今の内部結合テスト仕様書と比べると、外部結合の行がずれて
+    人が直していない所まで「取り込める差」になる（2026-12-25 の試しで、直した 2 か所に対し取り込める差 76 件・取り込めない差 1,479 件）。"""
+    import design_books as B
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    old = tmp_path / "DOC-T03_結合テスト仕様書.xlsx"
+    now = tmp_path / "DOC-T03_内部結合テスト仕様書.xlsx"
+    assert [d["id"] for d in di.former_named(catalog, [old, now])] == ["DOC-T03"]
+    with di.before_split(["DOC-T03"]):
+        assert B.view_level("it_scenarios:内部結合") == ""   # 段で絞らない
+    assert B.view_level("it_scenarios:内部結合") == "内部結合"   # 抜けたら元に戻る

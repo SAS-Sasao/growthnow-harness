@@ -263,7 +263,8 @@ def point_refs(value, ids: dict[str, str]):
 
 # 種類ごとに別の表・別の枚になる項目は、種類ごとに 1 行の例を置く（(原本, 並び, 項目, 足す値)）
 ROWS_PER_KIND = (("functional-requirements", "items", "kind", ("帳票", "データ", "外部IF")),
-                 ("nonfunctional-requirements", "items", "category", ("移行性",)))
+                 ("nonfunctional-requirements", "items", "category", ("移行性",)),
+                 ("integration-tests", "items", "level", ("内部結合", "外部結合")))   # 段で 2 冊に分かれる（内部結合・外部結合テスト仕様書）
 
 
 def rows_per_kind(stem: str, data: dict) -> dict:
@@ -380,7 +381,7 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに業務フローを書く", "ここに処理の手順を書く"))
         if rel.endswith(("/legacy-spec.yaml", "/traceability.yaml")):   # function は設計では関数、現行の引き継ぎの原本では機能
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに関数の名前を書く", "ここに機能を書く"))
-        if rel.startswith("docs/01"):
+        if rel.startswith(("docs/01", "docs/02-design/06-tests")):
             data = rows_per_kind(pathlib.PurePosixPath(rel).stem, data)
         out[rel] = dump(data, comments)
     out[f"specs/design/{BIZ}/openapi.yaml"] = OPENAPI

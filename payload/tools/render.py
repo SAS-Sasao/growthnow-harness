@@ -11,10 +11,11 @@
 
 - どの YAML がどの文書のどの章になるかは、各 YAML の meta.renders_to が決める（harness-design §5）
 - meta の無い YAML は、目録の expects（想定）で章に入れ、目次に「meta なし」と出す
-- 置き場所: deliverables/ の直下に入口（index.html = 成果物一覧）と DOC-X01 の Excel。各文書は成果物 ID の工程の文字で
-  00-共通（X）・10-PJ管理（P）・20-要件定義（R）・30-設計（D）・40-テスト（T）・50-実装（B）・60-インフラ（I）の下の
-  文書ごとのフォルダ {成果物 ID}_{短い名前}/ に置く（決まりは tools/deliverable_paths.py）。
-  補足資料（目録の `supplement: true`。デジタル庁の様式に流し込んだ文書）は 99-補足資料 に置き、成果物一覧と関連の図には出さない（オーナー指摘 99）
+- 置き場所: deliverables/ の直下に入口（index.html = 成果物一覧）と DOC-X01 の Excel。各文書はフェーズに沿う工程のフォルダ
+  00-共通（X）・10-PJ管理（P）・20-要件定義（R）・30-設計（D）・40-テスト（T）・50-実装（B）・60-移行（目録の folder: migration）の下の
+  文書ごとのフォルダ {成果物 ID}_{短い名前}/ に置く。インフラ（I）は目録の phase の工程。設計とテストは工程の下に段のフォルダ
+  （31-基本設計・41-単体テスト…）を挟む（決まりは tools/deliverable_paths.py）。
+  補足資料（目録の `supplement: true`。デジタル庁の様式に流し込んだ文書）は 00-共通/補足資料 に置き、成果物一覧と関連の図には出さない（オーナー指摘 99）
   同じ文書の HTML・Word・Excel は同じフォルダ。共通の CSS・JS は deliverables/assets/
 - 入口（deliverables/index.html）には、成果物一覧と逆向きの目次（文書 → 章 → 元の YAML）を出す
 - 表の ID は、定義のある行（id="id-{ID}"）へのリンクにする（同じ文書か、他の文書の HTML）
@@ -83,6 +84,7 @@ TITLES = {
     "screens.yaml": "画面一覧", "batches.yaml": "バッチ一覧", "reports.yaml": "帳票一覧", "interfaces.yaml": "外部 IF 一覧",
     "crud.yaml": "CRUD マトリックス", "modules.yaml": "モジュール構成", "decisions.yaml": "決定の記録",
     "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書", "changes.yaml": "変更管理台帳",
+    "acceptance-tests.yaml": "受入テスト",
 }
 render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書の中の名前に置き換える（人が読む面に YAML を出さない）
 # 項目名の日本語の見出し（無いものはキーのまま出す）
@@ -136,6 +138,10 @@ LABELS.update({"work": "作業", "maker": "作る担当がすること", "checke
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
 FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"},
                "integration-tests.yaml": {"where": "行を絞る条件", "evidence": "手順ごとに取る記録", "db": "前後を取る DB の表", "log": "ログを取るか"}}   # evidence の DB の欄（backlog 350）
+# 受入テスト仕様書（DOC-T09。docs/02-design/06-tests/acceptance-tests.yaml）
+FILE_LABELS["acceptance-tests.yaml"] = {"policy": "受入テストの進め方", "who": "受入テストを行う人", "support": "開発側の支え",
+                                        "accept": "受け入れの判定", "items": "シナリオ", "process": "業務", "actor": "行う人",
+                                        "criteria": "合否の基準"}
 FILE_LABELS["plan.yaml"] = {"development": "開発計画", "stages": "工程", "progress": "進捗管理", "delay": "遅れと行き詰まりの扱い", "escalate": "上に上げる基準", "release": "引き渡し", "merge": "反映の条件", "optional": "必要なときだけ"}
 # フェーズ完了台帳（tools/phase_close.py）。phases は業務要件では「業務の区分」なので、このファイルでは別の見出し
 FILE_LABELS["phases.yaml"] = {
@@ -3055,8 +3061,11 @@ def main(argv=None) -> int:
             print(f"render --check: {OUT}/ がまだ無い（各チームの最後の段で render.py を回してコミットする）。照合しない")
             return 0
         diffs = check(root, out)
-        for x in DP.leftovers(out):   # 知らせるだけ（人が置いた物なので、失敗にはしない）
+        cat = render_forms.load_catalog(root)[0]
+        for x in DP.leftovers(out, cat):   # 知らせるだけ（人が置いた物なので、失敗にはしない）
             print(f"  警告: {DP.LEFTOVERS_HEAD}: {OUT}/{x}")
+        for x in DP.undecided(cat):   # 案件が足した設計・テストの文書に段の項目が無い（独立レビュー 9）
+            print(f"  警告: {x}")
         if diffs:
             print(f"render --check: {out.relative_to(root) if out.is_relative_to(root) else out} が原本と合わない（{len(diffs)} 件）。"
                   "`uv run python tools/render.py --office-fit off` で作り直してコミットする")
@@ -3082,6 +3091,8 @@ def main(argv=None) -> int:
     for k, v in res["forms"].items():
         print(f"  {k}: " + "・".join(f"{a} {b}" for a, b in v.items()))
     for w in res["warnings"]:
+        print(f"  警告: {w}")
+    for w in DP.undecided(res["catalog"]):
         print(f"  警告: {w}")
     if res["moved"]:
         print(f"  前の置き場所の生成物 {len(res['moved'])} 件を消した（{OUT}/ に移した。git add -A {OLD_OUTS[0]} {OUT} で記録する）")

@@ -587,16 +587,18 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
     return REV.label(n + 1, draft=True), "作成中", latest
 
 
-LEVEL_SOURCES = {"内部結合テスト": "integration-tests.yaml", "外部結合テスト": "external-tests.yaml", "総合テスト": "system-tests.yaml"}
-
-
 def level_state(root: pathlib.Path, d: dict, status: str) -> str:
     """テストの段の仕様書（test_level がある文書）の成果物一覧の状態。
 
     シナリオの原本が無いか 0 本なら、外部 IF 一覧や業務要件が承認の時から変わっていなくても「未着手」
     （それらを段の仕様書の承認の根拠にしない）。外部結合で、前の版の形として結合テストから外部結合に数えた分があれば「作成中」。
     """
-    src = LEVEL_SOURCES.get(str(d.get("test_level") or ""))
+    import level_cover
+    if not d.get("test_level"):
+        return status
+    names = set(level_cover.SOURCE.values())   # 段のシナリオの原本（段を返す所の表。2 つ目を作らない）
+    src = next((posixpath.basename(str(e)) for p in d.get("parts") or [] if isinstance(p, dict)
+                for e in p.get("expects") or [] if posixpath.basename(str(e)) in names), "")   # 目録の文書が持つ原本から引く
     if not src:
         return status
     tests = root / "docs/02-design/06-tests"
@@ -612,9 +614,8 @@ def level_state(root: pathlib.Path, d: dict, status: str) -> str:
 
     if live(doc(src)):
         return status
-    if src == "external-tests.yaml":
-        import level_cover
-        its = doc("integration-tests.yaml")
+    if src == level_cover.SOURCE["外部結合"]:
+        its = doc(level_cover.SOURCE["内部結合"])
         if level_cover.scenario_levels({"items": live(its)}, None)["moved"]:
             return "作成中"
     return "未着手"

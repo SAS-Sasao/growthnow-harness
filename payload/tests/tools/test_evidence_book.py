@@ -1480,3 +1480,11 @@ def test_雛形の結合テスト成績書も段のフォルダに分ける():
         names = [p.name for p in (blanks / folder).rglob("DOC-T06_*_IT-*.xlsx")]
         ids = [re.search(r"_(IT-\d+)_", n).group(1) for n in names]
         assert ids and all(level[i] == want for i in ids), (folder, names)
+
+
+def test_段で分けても_シナリオ_No_は結合テスト仕様書の通しの番号のまま(tmp_path):
+    root = _two_levels(tmp_path)
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    p = next((root / "out/evidence/成績書/43-外部結合テスト").glob("DOC-T06_*_IT-02_*.xlsx"))
+    cover = {r[0]: r[1] for r in load_workbook(p)["表紙"].iter_rows(values_only=True) if r and r[0] and len(r) > 1}
+    assert "No.2" in cover["対象"], cover["対象"]

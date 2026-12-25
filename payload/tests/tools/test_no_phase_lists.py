@@ -21,13 +21,19 @@ ALLOW = {
 }
 
 
+BUNDLE = "（束ね）"
+
+
 def phase_of() -> dict[str, str]:
-    """名前・別名 → フェーズの名前（WBS で束ねる相手があれば相手）。"""
+    """名前・別名 → フェーズの名前（WBS で束ねる相手があれば相手）。束ねの言葉（設計・結合テスト・テスト）も数える（独立レビュー F7 の (b)）。"""
     out = {}
-    for p in P.load_phases():
+    phases = P.load_phases()
+    for p in phases:
         to = p.get("wbs_group") or p["name"]
         for n in [p["name"], *(p.get("aliases") or [])]:
             out[n] = to
+    for w in P._generic(phases):
+        out.setdefault(w, w + BUNDLE)
     return out
 
 
@@ -62,7 +68,7 @@ def scan(path: pathlib.Path, names: dict[str, str]) -> list[tuple[str, int, list
         if id(n) in unpack:
             continue
         if isinstance(n, (ast.List, ast.Tuple, ast.Set)):
-            vals = n.elts
+            vals = n.elts + [y for x in n.elts if isinstance(x, (ast.List, ast.Tuple, ast.Set)) for y in x.elts]   # 組の中の組も（F7 の (a)）
         elif isinstance(n, ast.Dict):
             vals = [k for k in n.keys if k is not None]
         else:
@@ -71,7 +77,18 @@ def scan(path: pathlib.Path, names: dict[str, str]) -> list[tuple[str, int, list
         hit = list(dict.fromkeys(hit))
         if len(hit) >= 2:
             out.append((owner.get(id(n), ""), n.lineno, hit))
-    return out
+    # 組の中の組は、外の組で数えたら内の組では数えない
+    seen = {}
+    for o, ln, hit in out:
+        seen.setdefault((o, ln), hit)
+    return [(o, ln, h) for (o, ln), h in seen.items()]
+
+
+def test_組の中の組と束ねの言葉も数える(tmp_path):
+    p = tmp_path / "x.py"
+    p.write_text('LEVELS = (("T02", "総合テスト"), ("T03", "結合テスト"), ("T04", "単体テスト"))\nW = ("設計", "実装")\n', encoding="utf-8")
+    got = [(o, ln) for o, ln, _ in scan(p, phase_of())]
+    assert got == [("LEVELS", 1), ("W", 2)]
 
 
 def test_探し方は並びだけを数え_言い換えとタプルへの代入は数えない(tmp_path):
@@ -97,3 +114,50 @@ def test_例外の表に使っていない行が無い():
     names = phase_of()
     used = {f"{path.name}:{o}" for path in TOOLS.glob("*.py") for o, _, _ in scan(path, names)}
     assert not set(ALLOW) - used, f"直したので外す: {sorted(set(ALLOW) - used)}"
+
+
+# ---------------------------------------------------------------- 文の中の並び（担当の定義・Skill・雛形・目録。F7 の (c)・F5・F8）
+# 文の中で「単体・結合・総合・受入」「要件定義・設計・実装・テスト」のように、束ねの言葉（結合・設計・テスト）を含むフェーズの並びを書くと、
+# 原本の段（内部結合・外部結合、基本設計・詳細設計）と食い違う。文書: ファイル → (当たった並び, 直さない理由)
+TEXT_ALLOW = {
+    ("templates/standards/methods.yaml", "要件定義・方式設計・実装・結合"): "出典（共通フレーム 2013）の工程の名前の引用",
+    ("templates/standards/methods.yaml", "単体・結合・総合"): "出典（DS-120）の文の引用",
+    ("docs/documents.yaml", "要件定義・設計・テスト"): "担当の分野の言い方（読み手の欄）で、フェーズの並びでない",
+    ("docs/documents.yaml", "設計・テスト・移行"): "対応表がつなぐ先の分野の言い方で、フェーズの並びでない",
+    (".claude/skills/req-docs/references/schemas.md", "設計・実装・テスト"): "体制の役割から担当のチームを引く言葉（wbs_plan の TEAM_WORDS）で、フェーズの並びでない",
+    (".claude/skills/req-docs/references/schemas.md", "設計・実装・テスト・移行"): "deps の説明（作業の分野）で、フェーズの並びでない",
+}
+TEXT_FILES = [".claude/agents/*.md", ".claude/skills/**/*.md", "templates/**/*.yaml", "docs/documents.yaml"]
+
+
+def text_runs(text: str) -> list[str]:
+    """文の中の、束ねの言葉を含むフェーズの並び（3 つ以上を「・」「、」でつないだもの）。"""
+    import re
+    names = phase_of()
+    short = {n[:-3] for n in names if n.endswith("テスト") and len(n) > 3}
+    toks = sorted(set(names) | short, key=len, reverse=True)
+    tok = "(?:" + "|".join(re.escape(x) for x in toks) + ")"
+    bad = {w for w, v in names.items() if v.endswith(BUNDLE)} | {w[:-3] for w, v in names.items() if v.endswith(BUNDLE) and w.endswith("テスト") and len(w) > 3}
+    out = []
+    for m in re.finditer(rf"{tok}(?:[・、]{tok}){{2,}}", text):
+        if any(x in bad for x in re.split("[・、]", m.group(0))):
+            out.append(m.group(0))
+    return out
+
+
+def test_文の並びの探し方():
+    assert text_runs("テストの段は単体・結合・総合・受入の 4 つ") == ["単体・結合・総合・受入"]
+    assert text_runs("単体・内部結合・外部結合・総合・受入") == []
+    assert text_runs("フェーズ（要件定義・設計・実装・テスト・移行）") == ["要件定義・設計・実装・テスト・移行"]
+
+
+def test_担当の定義と雛形と目録の文はフェーズの古い分け方の並びを書かない():
+    found = []
+    for pat in TEXT_FILES:
+        for path in sorted(ROOT.glob(pat)):
+            rel = path.relative_to(ROOT).as_posix()
+            for i, ln in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for run in text_runs(ln):
+                    if (rel, run) not in TEXT_ALLOW:
+                        found.append(f"{rel}:{i} {run}")
+    assert not found, "フェーズの段は原本の単位で書く（単体・内部結合・外部結合・総合・受入。docs/documents.yaml の legend.phases）:\n" + "\n".join(found)

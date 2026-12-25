@@ -8075,6 +8075,7 @@ no_method:
 - {target_kind: check, target: PK6, category: オーナー指摘, ref: 参画者は名前で書くが、公開のリポジトリには架空の名前と印だけを置く（オーナーの決め 2026-12-25 10:00・公開のリポジトリに個人の情報を書かない）}
 - {target_kind: check, target: PK7, category: オーナー指摘, ref: 発注元の人は分かる名前を書き、決める人と窓口の名前の欠けを知らせる（オーナーの決め 2026-12-25 10:00。発注元の人も分かっている分は書く）}
 - {target_kind: check, target: PK8, category: オーナー指摘, ref: メールアドレス・電話番号はどこにも書かず、連絡の手段の名前だけを書く（2026-12-25 の決め）}
+- {target_kind: check, target: PK7.所属, category: オーナー指摘, ref: 体制図の左右は参画者の表の所属だけで決め、所属の無い人は推さずに知らせて埋め方の案を出す（2026-12-25 の決め）}
 - {target_kind: check, target: N4, category: 内部の整合, ref: 成果物定義書の定義の形・指す先・章の抜け（改版履歴 0.7.34）}
 - {target_kind: check, target: N5, category: オーナー指摘, ref: 客先向けの文書に社内の語を出さない（改版履歴 0.7.34）}
 - {target_kind: check, target: N6, category: オーナー指摘, ref: 作るかどうかは人が決めて客先と合意する（改版履歴 0.7.34）}

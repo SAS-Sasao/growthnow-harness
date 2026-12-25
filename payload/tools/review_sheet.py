@@ -450,7 +450,7 @@ def _people(stakeholders: dict | None, plan: dict | None) -> dict[str, tuple[str
             continue
         shown = next((str(r[k]).strip() for k in ("abbr", "label", "role", "name") if r.get(k) and str(r[k]).strip()), str(r["id"]))
         full = next((str(r[k]).strip() for k in ("role", "label", "name") if r.get(k) and str(r[k]).strip()), "")
-        out.setdefault(shown, (full if full != shown else "", VENDOR if org_layout.side_of(r) == VENDOR else CUSTOMER))
+        out.setdefault(shown, (full if full != shown else "", VENDOR if org_layout.side_or_guess(r) == VENDOR else CUSTOMER))   # 所属が無ければ前と同じ見分け
     for row in (plan or {}).get("team") or [] if isinstance((plan or {}).get("team"), list) else []:
         ws = row.get("who") if isinstance(row, dict) else None
         for w in ws if isinstance(ws, list) else [ws]:

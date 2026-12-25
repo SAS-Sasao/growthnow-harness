@@ -807,7 +807,7 @@ def cmd_calc(root, a) -> int:
     import org_layout
     import people
     who = people.load(root).by_id
-    persons = by_person(est, load(find(root, "plan.yaml")), {k for k, v in who.items() if org_layout.side_of(v) != "開発側"})
+    persons = by_person(est, load(find(root, "plan.yaml")), {k for k, v in who.items() if org_layout.side_or_guess(v) != "開発側"})
     if a.json:
         print(json.dumps({**res, "by_person": persons}, ensure_ascii=False, default=str))
     else:

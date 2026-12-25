@@ -496,8 +496,9 @@ def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]
     for it in items:   # 所属は推さない（体制図・関係図の左右は side だけで決める。独立レビュー T2）
         if org_layout.side_of(it) == org_layout.UNSIDED:
             who = _join(it.get("label")) or _join(it.get("role")) or _join(it.get("id"))
-            out.append(("warn", "PK7", f"KO.8 {who}: 所属（side）が無い。{SH_FILE} の items の {_join(it.get('id')) or who} の行に "
-                                       "side: 発注元 か side: 開発側 を書く（無いと体制図の左右に出ず、図の下の「所属が未記入」の枠に出る）"))
+            out.append(("warn", "PK7.所属", f"KO.8 {who}: 所属（side）が無い。{SH_FILE} の items の {_join(it.get('id')) or who} の行に "
+                                          f"side: 発注元 か side: 開発側 を書く（案: side: {org_layout.side_or_guess(it)}。部署と役割から推した。"
+                                          "無いと体制図の左右に出ず、図の下の「所属が未記入」の枠に出る）"))
     meta = st.get("meta") if isinstance(st, dict) and isinstance(st.get("meta"), dict) else {}
     if any(has_name(it) for it in items) and str(meta.get("names") or "").strip() != NAMES_MARK:
         priv, how = visibility(root) if private == AUTO else (private, "呼び出しの指定")

@@ -26,6 +26,23 @@ def tier_of(role: str) -> int:
     return next(i for i, (_, pat) in enumerate(LEVELS) if re.search(pat, str(role or "")))
 
 
+def side_or_guess(sh: dict) -> str:
+    """人の側。所属（side）があれば所属、無ければ 0.9.0 の前と同じ見分け（部署と役割）で推す。
+    レビュー記録表・見積の人の割当など、工数を顧客側と開発側に分けて数える所だけが使う（前からの案件の数を変えない）。
+    体制図・関係図は推さない（side_of）。所属の無い人の知らせ（PK7.所属）の「案」にも使う。"""
+    s = sh.get("side")
+    if s:
+        return str(s)
+    dept, role = str(sh.get("dept", "")), str(sh.get("role", ""))
+    if "GrowthNow" in dept or role.startswith("開発側"):
+        return "開発側"
+    if re.search(r"医療機関|病院|顧客の顧客", dept):
+        return "発注元の取引先"
+    if re.search(r"システムの持ち主|別の案件|保守の担当|保守の会社", role) or re.search(r"外部の会社", dept):
+        return "関係する外部"
+    return "発注元"
+
+
 def side_of(sh: dict) -> str:
     """人の側。参画者の表の side だけ（diagrams.side_of もここを使う）。無ければ推さずに UNSIDED。"""
     s = str(sh.get("side") or "").strip() if isinstance(sh, dict) else ""

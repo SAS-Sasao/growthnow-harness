@@ -4408,7 +4408,7 @@ def org_member(kickoff, x: dict, role: str) -> str:
 
 def org_label(kickoff, t: dict, people: list[dict], pt, summary=False) -> list[dict]:
     """体制図の箱の文字（2026-12-25 の決め: 名前が主、部署と PJ での役割を小さく添える。独立レビュー T2）。
-    名前の分かる人がいれば、1 行 1 人の名前（太字。何人もいれば先頭を責任者として「（責任者）」）、最後の行に役割・部署（小さく灰色）。
+    名前の分かる人がいれば、1 行 1 人の名前（太字。責任者の印は付けない: 参画者の表に責任者の欄が無く、並びの先頭が責任者とは限らない）、最後の行に役割・部署（小さく灰色）。
     だれの名前も分からなければ、1 行目が役割（太字）、続く行（小さく）に 1 人なら「名前は未確認」と部署、
     何人も・人数の集まりなら 1 行に 1 つずつ「部署・役割（N 人）」。
     summary: 全体の枚の担当の組（1 人なら名前と役割、何人もなら役割と人数。部署と組の名前は続く枚に出す）。
@@ -4427,7 +4427,7 @@ def org_label(kickoff, t: dict, people: list[dict], pt, summary=False) -> list[d
         out = []
         for i, x in enumerate(people):
             if kickoff.has_name(x):
-                out.append({"t": str(x.get("name")).strip() + ("（責任者）" if i == 0 and len(people) > 1 else ""), "pt": pt, "bold": True})
+                out.append({"t": str(x.get("name")).strip(), "pt": pt, "bold": True})
             else:
                 out.append(small(org_member(kickoff, x, role)))
         return out + [small("・".join([role] + depts))]
@@ -4508,7 +4508,7 @@ def _org_names_shown(full, sides, hidden) -> bool:
         for nid, label, _ in v[-1]:
             if nid not in hidden:
                 continue
-            names = [ln["t"].replace("（責任者）", "") for ln in _org_lines(label) if ln.get("bold")]
+            names = [ln["t"] for ln in _org_lines(label) if ln.get("bold")]
             shown = " ".join(ln["t"] for ln in _org_lines(first.get(nid, [])))
             if any(nm not in shown for nm in names):
                 return False
@@ -4539,7 +4539,9 @@ def _org_unsided(kickoff, unsided, y):
                 continue
             seen.add(x.get("id"))
             n += int(x.get("count")) if kickoff.is_group(x) else 1
-            ents.append(f"{str(x.get('name')).strip()}（{role}）" if kickoff.has_name(x) else org_member(kickoff, x, ""))
+            dept = str(x.get("dept") or "").strip()
+            ents.append(f"{str(x.get('name')).strip()}（{'・'.join(v for v in (role, dept) if v and v != 'TBD')}）" if kickoff.has_name(x)
+                        else org_member(kickoff, x, ""))
     sub = max(MIN_PT, SIZES["box"] - 2)
     label = [{"t": f"所属が未記入（{n} 人）", "pt": SIZES["box"], "bold": True}, {"t": "、".join(ents), "pt": sub},
              {"t": "参画者の表に所属（発注元か開発側）を書くと、図の左右に出る。", "pt": sub, "muted": True}]
@@ -4560,8 +4562,6 @@ def _org_team_pages(deck, sec, sides, hidden):
         page, k = [], 0
         def flush(page, k):
             lead = f"{side}の担当の組ごとに、名前と役割・部署を示す。"   # 矢印の無い枚で矢印を説明しない
-            if any(str(ln.get("t", "")).endswith("（責任者）") for r in page for (_, label, _), _w in r for ln in _org_lines(label)):
-                lead += "何人もいる組は先頭を責任者とした。"
             keep, deck.lead_text = deck.lead_text, lead
             s = deck.add("図・表", f"体制: {side}の担当の組と名前" + (f"（{k}）" if k > 1 else ""), detail=sec.get("detail"), source=sec.get("source_label"))
             items, yy = [], BODY_TOP

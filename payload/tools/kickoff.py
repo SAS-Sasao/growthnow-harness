@@ -494,6 +494,12 @@ def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]
     out += contact_findings(root)
     import org_layout
     for it in items:   # 所属は推さない（体制図・関係図の左右は side だけで決める。独立レビュー T2）
+        v = str(it.get("side") or "").strip()
+        if v and v not in org_layout.SIDES:   # 決まった 4 つの外の値（体制図・関係図のどの側にも置けない。backlog 466 の一部）
+            who = _join(it.get("label")) or _join(it.get("role")) or _join(it.get("id"))
+            out.append(("warn", "PK7", f"KO.8 {who}: 所属（side）の値「{v}」は書ける値でない。{SH_FILE} の items の {_join(it.get('id')) or who} の行の "
+                                       f"side を {'・'.join(org_layout.SIDES)} のどれかにする"))
+            continue
         if org_layout.side_of(it) == org_layout.UNSIDED:
             who = _join(it.get("label")) or _join(it.get("role")) or _join(it.get("id"))
             out.append(("warn", "PK7.所属", f"KO.8 {who}: 所属（side）が無い。{SH_FILE} の items の {_join(it.get('id')) or who} の行に "

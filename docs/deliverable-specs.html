@@ -239,7 +239,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>人が読む成果物の置き場所・形式・列・図の決まりである。手順は<a href="./guide-req.html">要件定義チーム</a>、文章の書き方は<a href="./rules.html">書き方の決まり</a>にある。</p>
 <h2 id="s-置き場所とファイル名">置き場所とファイル名</h2>
 <p>人が読む成果物は、原本の YAML（<code class="nw">docs/</code>）とは分けて <code class="nw">deliverables/</code> に出る。Git で管理し、GitHub Pages でブラウザから読む。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。</p>
-<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              横断（用語集・RFP 対応表）">  00-common/              横断（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        要件定義（業務要件・システム要件・IPA 活用シート）">  20-requirements/        要件定義（業務要件・システム要件・IPA 活用シート）</span><span class="ln" data-text="  30-design/              設計">  30-design/              設計</span><span class="ln" data-text="  40-test/                テスト">  40-test/                テスト</span><span class="ln" data-text="  50-build/               実装（受入のエビデンス）">  50-build/               実装（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               インフラ">  60-infra/               インフラ</span><span class="ln" data-text="  99-補足資料/            補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）">  99-補足資料/            補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-共通/                横断（用語集・RFP 対応表）">  00-共通/                横断（用語集・RFP 対応表）</span><span class="ln" data-text="    補足資料/             補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）">    補足資料/             補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）</span><span class="ln" data-text="  10-PJ管理/              PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-PJ管理/              PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-要件定義/            要件定義（業務要件・システム要件・IPA 活用シート・全体テスト計画の元・インフラ方針書）">  20-要件定義/            要件定義（業務要件・システム要件・IPA 活用シート・全体テスト計画の元・インフラ方針書）</span><span class="ln" data-text="  30-設計/                設計">  30-設計/                設計</span><span class="ln" data-text="    31-基本設計/          方式設計書・業務ごとの基本設計書・一覧・インフラ設計書・環境一覧・パラメータシート">    31-基本設計/          方式設計書・業務ごとの基本設計書・一覧・インフラ設計書・環境一覧・パラメータシート</span><span class="ln" data-text="    32-詳細設計/          機能・画面・帳票・バッチ・IF の詳細設計書・テーブル定義書">    32-詳細設計/          機能・画面・帳票・バッチ・IF の詳細設計書・テーブル定義書</span><span class="ln" data-text="  40-テスト/              テスト（40-テスト計画・41-単体テスト・42-内部結合テスト・43-外部結合テスト・44-総合テスト・45-受入テスト・46-移行テスト）">  40-テスト/              テスト（40-テスト計画・41-単体テスト・42-内部結合テスト・43-外部結合テスト・44-総合テスト・45-受入テスト・46-移行テスト）</span><span class="ln" data-text="  50-実装/                実装（受入のエビデンス）">  50-実装/                実装（受入のエビデンス）</span><span class="ln" data-text="  60-移行/                移行計画書・移行手順書（移行の設計とテストは設計・テストの段）">  60-移行/                移行計画書・移行手順書（移行の設計とテストは設計・テストの段）</span><span class="ln" data-text="  70-運用保守/            運用と保守の文書のために空けてある">  70-運用保守/            運用と保守の文書のために空けてある</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
 
 <div class="tbl stack">
 <table class="n1">
@@ -252,7 +252,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>フォルダ</td>
-<td><div class="cw xl">成果物 ID の工程の文字で決まる（<code class="nw">DOC-R…</code> は <code class="nw">20-requirements/</code>）。同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ</div></td>
+<td><div class="cw xl">フェーズに沿う（オーナー 2026-12-25「フェーズ準拠で分ける。PJ 管理系と共通だけは専用のディレクトリ」）。成果物 ID の工程の文字で決まり（<code class="nw">DOC-R…</code> は <code class="nw">20-要件定義/</code>）、その下は 1 文書 1 フォルダ。インフラ（<code class="nw">DOC-I…</code>）は目録の <code class="nw">phase</code> の工程、移行計画書・移行手順書は目録の <code class="nw">folder: migration</code> で <code class="nw">60-移行/</code>。設計は <code class="nw">phase</code>、テストは <code class="nw">test_level</code> で段のフォルダに入る。同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ。決まりは <code class="nw">tools/deliverable_paths.py</code></div></td>
 </tr>
 <tr>
 <td>ファイル名</td>
@@ -260,11 +260,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>補足資料</td>
-<td><div class="cw xl">目録で <code class="nw">supplement: true</code> の文書（デジタル庁様式の <code class="nw">DOC-R00-DS</code>・<code class="nw">DOC-P01-DS</code>・<code class="nw">DOC-P02-DS</code>）は <code class="nw">99-補足資料/</code> に出し、成果物一覧・関連の図・位置づけの図には出さない。作る仕組みは残す。前の置き場所に残った生成物は <code class="nw">render.py</code> が消し、<code class="nw">--check</code> は「原本に無い（古い）」と出す</div></td>
+<td><div class="cw xl">目録で <code class="nw">supplement: true</code> の文書（デジタル庁様式の <code class="nw">DOC-R00-DS</code>・<code class="nw">DOC-P01-DS</code>・<code class="nw">DOC-P02-DS</code>）は <code class="nw">00-共通/補足資料/</code> に出し、成果物一覧・関連の図・位置づけの図には出さない。作る仕組みは残す。前の置き場所に残った生成物は <code class="nw">render.py</code> が消し、<code class="nw">--check</code> は「原本に無い（古い）」と出す</div></td>
 </tr>
 <tr>
 <td>補足資料にしない台帳</td>
-<td><div class="cw xl">課題管理簿 <code class="nw">DOC-P12-DS</code>・リスク管理簿 <code class="nw">DOC-P13-DS</code> は、様式はデジタル庁でも実際に使う台帳なので <code class="nw">supplement</code> を付けず、<code class="nw">10-pm/</code> と一覧・図に出す</div></td>
+<td><div class="cw xl">課題管理簿 <code class="nw">DOC-P12-DS</code>・リスク管理簿 <code class="nw">DOC-P13-DS</code> は、様式はデジタル庁でも実際に使う台帳なので <code class="nw">supplement</code> を付けず、<code class="nw">10-PJ管理/</code> と一覧・図に出す</div></td>
 </tr>
 <tr>
 <td>成果物の一覧</td>
@@ -309,7 +309,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw xl">業務ごとの基本設計書（基本設計。受注・在庫・○○マスタ・共通の単位）</div></td>
-<td><div class="cw xl">Excel（1 業務 1 ファイル。業務の概要・機能・画面・帳票・バッチ・外部 IF・データのシートで「何をするか」まで。該当の無いシートは作らない。<code>deliverables/30-design/基本設計書/BP-01_受注.xlsx</code> の形。成果物一覧には「基本設計書（N 件）」の 1 行で、業務の一覧の HTML へ）</div></td>
+<td><div class="cw xl">Excel（1 業務 1 ファイル。業務の概要・機能・画面・帳票・バッチ・外部 IF・データのシートで「何をするか」まで。該当の無いシートは作らない。<code>deliverables/30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx</code> の形。成果物一覧には「基本設計書（N 件）」の 1 行で、業務の一覧の HTML へ）</div></td>
 </tr>
 <tr>
 <td><div class="cw xl">基本設計の一覧（機能・バッチ・画面・帳票・外部 IF・API・エンティティ・CRUD）と内部結合・外部結合テスト仕様書</div></td>
@@ -317,7 +317,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw xl">詳細設計書（機能詳細設計書・バッチ詳細設計書・画面詳細設計書・帳票詳細設計書・IF 詳細設計書・テーブル定義書・移行ツール詳細設計書）と単体テスト仕様書</div></td>
-<td><div class="cw xl">Excel（詳細設計。1 件 1 ファイル。<code>deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx</code> の形。成果物一覧には「機能詳細設計書（N 件）」の 1 行）</div></td>
+<td><div class="cw xl">Excel（詳細設計。1 件 1 ファイル。<code>deliverables/30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx</code> の形。成果物一覧には「機能詳細設計書（N 件）」の 1 行）</div></td>
 </tr>
 <tr>
 <td><div class="cw xl">WBS（自前の様式。DOC-P02）</div></td>
@@ -1457,8 +1457,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td><div class="cw">補足資料（<code class="nw">99-補足資料/</code>）</div></td>
-<td><div class="cw xl">オーナー指摘 99</div></td>
+<td><div class="cw">補足資料（0.4.0 は <code class="nw">99-補足資料/</code>、0.9 から <code class="nw">00-共通/補足資料/</code>）</div></td>
+<td><div class="cw xl">オーナー指摘 99・オーナー 2026-12-25</div></td>
 </tr>
 <tr>
 <td><div class="cw">関係図は体制図の配置</div></td>

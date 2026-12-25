@@ -29,13 +29,10 @@ def test_結果の無い_job_があれば落ちる(job):
     assert any(job in e for e in R.judge(data))
 
 
-def test_道具の試験を飛ばしてよいのは_範囲の判定が_0_組と言ったときだけ():
-    assert R.judge(needs(tools="skipped", count="0")) == []
-    for count in ("4", "1", "", None):
-        assert R.judge(needs(tools="skipped", count=count))
-    assert R.judge(needs(plan="failure", tools="skipped", count="0"))      # 判定が落ちていれば、0 組も信じない
-    assert R.judge(needs(tools="skipped", app="skipped", count="0"))       # 案件のテストはいつも要る
-    assert R.judge(needs(tools="failure", count="0"))
+@pytest.mark.parametrize("count", ["0", "4", "", None])
+def test_道具の試験が飛んでいれば_組の数が_0_でも落ちる(count):
+    """tests/tools は汎用版が必ず配る。0 組は、消したか名前を変えたとき。"""
+    assert R.judge(needs(tools="skipped", count=count)) == ["tools: 飛ばした"]
 
 
 def test_後から足した_job_も落ちれば落ちる():

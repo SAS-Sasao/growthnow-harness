@@ -6,6 +6,7 @@ import sys
 import tomllib
 
 import pytest
+import workflow_masks
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -65,6 +66,11 @@ def test_nightly_は組の全部と根のテストを回す():
 @pytest.mark.parametrize("workflow", [WORKFLOW, NIGHTLY], ids=["ci", "nightly"])
 def test_全部の_job_に時間の上限がある(workflow):
     assert all(job.get("timeout-minutes") for job in workflow["jobs"].values())
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda p: p.name)
+def test_失敗を握りつぶす書き方が無い(path):
+    assert workflow_masks.masks(path.name, yaml.safe_load(path.read_text(encoding="utf-8"))) == []
 
 
 @pytest.mark.parametrize("paths, expected", [

@@ -87,9 +87,20 @@ def test_全部を回すときは組に分け_ふだんの_PR_は絞って_1_組
     assert (light["scope"], light["count"]) == ("light", "1")
 
 
-def test_組の数はファイルの数を超えず_ファイルが無ければ_0_組(project, monkeypatch, capsys):
+def test_組の数はファイルの数を超えない(project, monkeypatch, capsys):
     assert S.files(project, "tests/tools") == ["tests/tools/sub/b_test.py", "tests/tools/test_a.py", "tests/tools/test_render.py"]
     assert plan(monkeypatch, capsys, "auto", None)["count"] == "3"
+
+
+@pytest.mark.parametrize("changed", [None, ["docs/a.yaml"]], ids=["全部", "ふだんの PR"])
+def test_道具の試験のファイルが_1_つも無ければ_範囲の判定が落ちる(project, monkeypatch, capsys, changed):
+    """0 組で成功を返すと、道具の試験が 1 本も回らないまま必須の検査が緑になる。"""
     for p in (project / "tests/tools").rglob("*.py"):
         p.unlink()
-    assert plan(monkeypatch, capsys, "auto", None)["count"] == "0"
+    monkeypatch.setenv("CI_SCOPE", "auto")
+    monkeypatch.setenv("GITHUB_EVENT_NAME", "pull_request")
+    monkeypatch.setenv("GITHUB_HEAD_REF", "work")
+    monkeypatch.setattr(ci_scope, "changed_files", lambda root, event, payload: changed)
+    assert S.main(["--plan", "--under", "tests/tools"]) == 1
+    got = capsys.readouterr()
+    assert not got.out and "tests/tools にテストのファイルが無い" in got.err

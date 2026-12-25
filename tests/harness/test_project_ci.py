@@ -1,11 +1,13 @@
 """案件へ配る CI（payload/.github/workflows）の形を守るテスト。必須の検査の名前・どの PR でも結果が返ること・時間の上限。"""
 from __future__ import annotations
 
+import copy
 import importlib.util
 import json
 import pathlib
 
 import pytest
+import workflow_masks
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -48,7 +50,7 @@ def test_CI_は範囲と組の数を道具に聞き_道具の試験を組に分�
     step = next(s for s in plan["steps"] if s.get("id") == "plan")
     assert step["env"] == {"CI_SCOPE": "auto"} and "tools/ci_shard.py --plan --under tests/tools" in step["run"]
     assert plan["outputs"] == {k: f"${{{{ steps.plan.outputs.{k} }}}}" for k in ("scope", "count", "shards")}
-    assert tools["needs"] == "plan" and tools["if"] == "needs.plan.outputs.count != '0'"
+    assert tools["needs"] == "plan" and "if" not in tools         # 道具の試験を飛ばしてよい PR は無い
     assert tools["strategy"] == {"fail-fast": False, "matrix": {"shard": "${{ fromJSON(needs.plan.outputs.shards) }}"}}
     assert tools["env"] == {"SHARD": "${{ matrix.shard }}", "SHARDS": "${{ needs.plan.outputs.count }}",
                             "SCOPE": "${{ needs.plan.outputs.scope }}", "CI_SKIP_E2E": "1"}
@@ -81,6 +83,47 @@ def test_まとめの_job_は_全部の_job_の結果を道具に渡し_時間�
     assert step["env"]["NEEDS"] == "${{ toJSON(needs) }}" and "if" not in step and "continue-on-error" not in step
     assert json.loads(step["env"]["LIMITS"]) == {k: j["timeout-minutes"] for k, j in jobs.items() if k != "test"}
     assert max(j["timeout-minutes"] for j in jobs.values()) <= 30   # 上限を延ばして直したことにしない
+
+
+def test_まとめの道具が壊れても_前の_job_が成功でなければ_test_は落ちる():
+    """合否を決める道具も PR で変えられる。道具を使わない段が、同じ結果を別に見る。"""
+    steps = load("ci.yml")["jobs"]["test"]["steps"]
+    (guard,) = [s for s in steps if "contains(needs.*.result" in str(s.get("if", ""))]
+    assert guard["if"].startswith("always() && (") and "||" in guard["if"]     # まとめの段が落ちても・通っても回る
+    for result in ("failure", "cancelled", "skipped"):
+        assert f"contains(needs.*.result, '{result}')" in guard["if"], result
+    assert guard["run"].splitlines()[-1] == "exit 1" and "tools/" not in guard["run"] and set(guard) == {"name", "if", "env", "run"}
+    assert guard["env"] == {"RESULTS": "${{ join(needs.*.result, ' ') }}"}      # 式があるので、手元で run を回す写しの E2E は拾わない
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_失敗を握りつぶす書き方が無い(path):
+    assert workflow_masks.masks(path.name, load(path.name)) == []
+
+
+def test_失敗を握りつぶすと見つかる():
+    """job・段の continue-on-error と、行の終わりの || true。CI の合否を決める所を 1 つずつ壊した見本。"""
+    good = load("ci.yml")
+    assert workflow_masks.masks("ci.yml", good) == []
+    for job in ("tools", "app", "test"):
+        bad = copy.deepcopy(good)
+        bad["jobs"][job]["continue-on-error"] = True
+        assert workflow_masks.masks("ci.yml", bad), job
+        for i, step in enumerate(good["jobs"][job]["steps"]):
+            bad = copy.deepcopy(good)
+            bad["jobs"][job]["steps"][i]["continue-on-error"] = True
+            assert workflow_masks.masks("ci.yml", bad), (job, i)
+            for tail in (" || true", " ||true", " || :", " || exit 0"):
+                if "run" in step:
+                    bad = copy.deepcopy(good)
+                    bad["jobs"][job]["steps"][i]["run"] = step["run"].rstrip() + tail
+                    assert workflow_masks.masks("ci.yml", bad), (job, i, tail)
+
+
+def test_握りつぶしを許す一覧は_今ある行だけを_理由つきで挙げる():
+    texts = {p.name: p.read_text(encoding="utf-8") for p in [*WORKFLOWS, *(ROOT / ".github/workflows").glob("*.yml")]}
+    for (name, part), why in workflow_masks.ALLOWED.items():
+        assert part in texts.get(name, "") and why, f"{name} にもう無い。ALLOWED から消す: {part}"
 
 
 def test_案件のテストの_job_は_PostgreSQL_17_を立てて接続先を_PG_の環境変数で渡し_e2e_を飛ばす():

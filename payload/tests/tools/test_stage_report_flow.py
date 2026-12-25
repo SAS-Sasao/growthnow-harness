@@ -140,3 +140,18 @@ def test_シナリオ_手で書いた件数は_集計した件数と見分けが
     assert all(x in counts for x in ("総合テスト仕様書の結果の列", "2028-03-20", "検証の担当"))
     bugs = next(v for k, v in text["結合テスト"].items() if k.endswith("不具合"))
     assert "手で記入" in bugs and "2028-03-09" in bugs and "開発側のテストの担当" in bugs, "外部の台帳を数えた件数も、手で書いたと言う"
+
+
+def test_シナリオ_右寄せの数字と右隣の字が_1_つの語に見えない(case, tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    # When 結合テストの報告書を作る
+    files, _ = SR.build(case, DOC, tmp_path / "out", "2028-03-10", "v1", "試し")
+    # Then 終了基準・実施と合格の数・不具合の表で、右寄せの値（見出しも）は右に 1 字分の余白を持つ（「3 実行の記録から集計」が続いて見えない）
+    seen = 0
+    for ws in openpyxl.load_workbook(files[0]):
+        if not ws.title.endswith(("終了基準", "実施と合格の数", "不具合")):
+            continue
+        right = [c for r in ws.iter_rows(min_row=4) for c in r if c.value not in (None, "") and c.alignment.horizontal == "right"]
+        assert right and all(c.alignment.indent >= 1 for c in right), (ws.title, [(c.coordinate, c.value) for c in right if c.alignment.indent < 1])
+        seen += 1
+    assert seen == 3

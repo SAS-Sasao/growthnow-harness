@@ -366,3 +366,23 @@ def test_束ねた行の担当と注記は分けた行の全部に写し_状態�
         assert "実装の済んだまとまりから始める" in str(by[t].get("note")), by[t]
     assert not [t for t, r in by.items() if r.get("status") == "実施中" or r.get("actual_start")], "状態と実績を分けた行に写した"
     assert any("テスト" in n and "実施中" in n and "決め直す" in n for n in res.notes), res.notes
+
+
+# ---------------------------------------------------------------- 書き換えない文の中の名前と番号（rev104 2 回目 K4・K6）
+def test_文の中の古い番号と_分けた段の古い名前は_書き換えずに場所を知らせる(tmp_path, capsys):
+    files = dict(FILES)
+    files[P.ESTIMATE] = ESTIMATE.replace("meta: {title: 見積}", "meta: {title: 見積}\nscope_note: 開発（WBS 2〜4）の合計。引き継ぎは WBS 5.1")
+    files[P.TEST_PLAN] = TEST_PLAN + """
+environments:
+  - {id: ENV-1, name: 結合の環境, used_by: [結合テスト, 総合テスト]}
+quality:
+  defect_rate:
+    - {level: 結合テスト, target: 0.5}
+"""
+    root = make(tmp_path, files)
+    assert P.run(root, True) == 0
+    out = capsys.readouterr().out
+    assert "WBS 2〜4" in out and "WBS 5.1" in out, out[-2000:]
+    assert "environments" in out and "defect_rate" in out and "結合テスト" in out, out[-2000:]
+    est = (root / P.ESTIMATE).read_text(encoding="utf-8")
+    assert "開発（WBS 2〜4）の合計" in est   # 文は書き換えない

@@ -1,6 +1,7 @@
 """様式（Word・Excel のファイル）への流し込み: 公的な様式（templates/public/）と、案件が docs/templates/ に置いた任意の様式。"""
 import pathlib
 import re
+import shutil
 import textwrap
 
 import render
@@ -126,9 +127,11 @@ def test_公的な様式の文書は補足資料のフォルダに出し_成果�
     例外: 実際に使う台帳（課題管理簿 DOC-P12-DS・リスク管理簿 DOC-P13-DS）は -DS でも補足資料にしない（目録に supplement を付けない）。"""
     root = make(tmp_path)
     out = root / "out"
-    old = out / "10-PJ管理/DOC-P02-DS_WBS/DOC-P02-DS_WBS.xlsx"   # 前の置き場所に残った生成物
+    render.render(root, out)
+    made = next(p for p in out.rglob("DOC-P02-DS_*.xlsx"))
+    old = out / "10-PJ管理/DOC-P02-DS_WBS" / made.name   # 前の置き場所に残った生成物（道具が作った本物の写し）
     old.parent.mkdir(parents=True, exist_ok=True)
-    old.write_bytes(b"old")
+    shutil.copy2(made, old)
     render.render(root, out)
     ds = sorted(p.relative_to(out).as_posix() for p in out.rglob("DOC-*-DS*") if p.is_file())
     cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
@@ -144,8 +147,15 @@ def test_公的な様式の文書は補足資料のフォルダに出し_成果�
     assert not sup & set(render.MAP["docs"]) and {"DOC-P12-DS", "DOC-P13-DS"} <= set(render.MAP["docs"])
     assert render.check(root, out) == []
     old.parent.mkdir(parents=True, exist_ok=True)
-    old.write_bytes(b"old")
+    shutil.copy2(made, old)
     assert any("古い" in x and "10-PJ管理/DOC-P02-DS_WBS" in x for x in render.check(root, out))
+    # 同じ場所・同じ名前でも、道具が作ったと分からない物は消さず、名前を知らせる（tools/made_files.py）
+    old.write_bytes(b"old")
+    rel, kept = old.relative_to(out).as_posix(), []
+    assert render.check(root, out, kept) == [] and kept == [rel]
+    res = render.render(root, out)
+    assert old.read_bytes() == b"old" and res["kept"] == [rel]
+    assert any(x.endswith(rel) for x in render.kept_lines(root, out, res["kept"]))
 
 
 # ---------------------------------------------------------------- 案件の様式（docs/templates/）

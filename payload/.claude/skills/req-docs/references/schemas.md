@@ -713,6 +713,8 @@ master_schedule:                     # 大日程（フェーズ単位。月ご�
     - {id: PH-2, name: 設計, start: "2027-06", end: TBD, wbs: ["3"], gate: spec/v1, status: 仮, inquiry: INQ-027}   # 決まっていない月は TBD（破線の矢羽根と「未決」の札）
   # milestones は上の milestones をそのまま使う（date の月の列に◆）
 meetings: [{name: 定例, cadence: 週 1, members: [SH-01, SH-03], purpose: 進み具合と問合せの回答}]
+onboarding:                          # 任意。途中から入る開発側の人の受け入れ（案件概要 DOC-X05 の 8 章。2026-12-25 追記）
+  contact: {who: SH-16, where: "案件の連絡の場（チャットの部屋の名前など）"}   # 質問の窓口。who は人の ID か役割。無いと案件概要に「質問の窓口が決まっていない」と出る
 communication: {inquiries: 問合せ一覧（Excel）を週 1 で送る, minutes: "docs/00-project/minutes/"}
 quality: {reviews: 要件定義書は内部レビューの 4 観点 + 客先との読み合わせ}
 change_control: ""
@@ -957,6 +959,41 @@ revisions:
 - タグの行の変更の概要には、前のタグからその文書の原本が変わったコミットの数を「〔原本の変更 N 件〕」と添える（git log）
 - `render.py --check` は版・日付・「案」・原本の変更の数を比べない（タグを打っても作り直しを求めない）
 - YAML として読めない・`revisions` が並びでない・`version` の無い行があると、黙って空にせず render がエラーを出し（改版履歴は空で続ける）、spec_check が E4（エラー）にする
+
+## impact-reviews.yaml（影響の確かめの記録。`docs/00-project/`。任意。2026-12-25 追記）
+
+`tools/impact.py --stage 設計 --record` が足し、人が `tools/impact.py confirm` で確認済にする。手で行を足さない。どの文書の章にも入らない（`meta` は要らない）。
+
+```yaml
+items:
+  - id: "FN-001>docs/02-design/01-functions/functions.yaml"   # 組の ID。「起点の ID>下流のファイル」
+    origin: FN-001            # 起点: 前の段（決定・要件）のファイルの中で中身が変わった ID
+    file: docs/02-design/01-functions/functions.yaml   # 下流: 後の段の文書のファイル
+    stage: 設計               # 下流の段（設計 / 受け入れ / 単体テスト仕様）
+    status: 要確認            # 要確認 / 確認済
+    fingerprint: 3f2a…        # 起点の中身の指紋。中身がまた変わると確認済の組も要確認に戻る
+    from: 1a2b3c4             # 比べた前の版（コミット）
+    result: 直した            # 確認済のとき: 直した / 直さなくてよい
+    by: SH-16                 # 確かめた人（人の ID か役割。名前は書かない）
+    on: 2026-12-25            # 確かめた日
+    note: "画面の項目名だけ直した"   # 任意
+```
+
+- 注記の欄（`note`・`status` 等）だけの変更と、`renames.yaml` の言い換えだけの変更は起点にしない。根拠の参照（`basis`・`inquiry`・`decided_by` 等）はたどらない
+- 案件概要（DOC-X05）の 13 章が文書ごとの要確認の組の数を出す。凍結とフェーズゲートの前に要確認の組を 0 件にする
+
+## onboarding-log.yaml（参画の記録。`docs/00-project/`。任意。2026-12-25 追記）
+
+途中から入った開発側の人ごとに 1 行。案件概要が効いたかを数えるための記録である。どの文書の章にも入らない。
+
+```yaml
+items:
+  - joined_on: 2027-06-02     # 参画の日
+    role: 設計の担当          # 役割（呼び名。名前は書かない）
+    first_task_on: 2027-06-03 # 最初の作業に入った日
+    answers: {where: 7, purpose_scope: 8, open_items: 6}   # 1 週目の終わりに 1〜10: どこに何があるか分かる／目的と範囲を説明できる／まだ決まっていないことを知っている
+    unclear: "設計の課題の置き場所が分からなかった"   # 任意。分からなかったこと。PM が案件概要の欠けか原本の欠けかを振り分ける
+```
 
 ## 目録の文書の項目（`docs/documents.yaml`。2026-12-20 追記）
 

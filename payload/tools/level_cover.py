@@ -699,7 +699,7 @@ def _check_internal(repo) -> list[tuple[str, str, str, str]]:
         out.append(("error", "LV1", where, e))
     if lv_of["mock"]:
         ids = "・".join(i for i, _ in lv_of["mock"])
-        out.append(("info", "LV1", where, f"外部 IF（interfaces）を持つ結合テスト {len(lv_of['mock'])} 本（{ids}）を内部結合に数えた。"
+        out.append(("info", "LV1.模擬", where, f"外部 IF（interfaces）を持つ結合テスト {len(lv_of['mock'])} 本（{ids}）を内部結合に数えた。"
                                           f"模擬でつなぐ内部結合なら、このままでよい。相手〈本物〉とつなぐなら {SOURCE['外部結合']} へ ran ごと移す"))
     for t in lv_of["内部結合"]:
         tid = _s(t.get("id"))

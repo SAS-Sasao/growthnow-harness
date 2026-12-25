@@ -1,0 +1,9 @@
+# 改版履歴と表紙の名前の単体の仕様（内の輪）。試験は tests/tools/test_byname.py。id を試験の名前に入れる（最後の試験が突き合わせる）
+# 外の輪のシナリオは tests/tools/features/byname.feature。scenario はシナリオの題の頭
+target: tools/people.py・tools/revisions.py
+items:
+  - {id: BN-UT-01, scenario: 1 つの版を 2 人, what: 名前を引く入口は byname の 1 つ。参画者の表の name を返す（呼び名 name() は今までどおり役割が先）}
+  - {id: BN-UT-02, scenario: 1 つの版を 2 人, what: 改版履歴の列は 版・日付・改版した所・変更の概要・改版者・レビュー者・承認者 の順で、表の行も同じ順}
+  - {id: BN-UT-03, scenario: 1 つの版を 2 人, what: changes の 1 件が 1 行。版と日付と承認者はどの行も同じ値で、版の順の中では書いた順に並ぶ}
+  - {id: BN-UT-04, scenario: 1 つの版を 2 人, what: 改訂の種別は版のどの行の概要の頭にも出し、版の理由と〔原本の変更 N 件〕は版の最初の行だけに出す}
+  - {id: BN-UT-05, scenario: 1 つの版を 2 人, what: レビュー者が何人かいれば「・」でつなぐ}

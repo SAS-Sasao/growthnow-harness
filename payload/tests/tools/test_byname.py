@@ -1,0 +1,60 @@
+"""改版履歴と表紙の名前の単体の試験（内の輪）。仕様は specs/byname.yaml。人の名前は全部架空。"""
+import pathlib
+import subprocess
+
+import pytest
+import yaml
+
+import people
+import revisions as REV
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROWS = [{"id": "SH-01", "name": "山田 花子", "role": "発注元の責任者", "dept": "情報システム部", "side": "発注元"},
+        {"id": "SH-11", "name": "佐藤 一郎", "role": "要件定義の担当", "dept": "開発 1 部", "side": "開発側"},
+        {"id": "SH-12", "name": "鈴木 次郎", "role": "画面の担当", "dept": "開発 1 部", "side": "開発側"},
+        {"id": "SH-13", "name": "高橋 三郎", "role": "開発側の PM", "dept": "PM 部", "side": "開発側"}]
+PP = people.People(ROWS)
+V1 = {"version": "req/v1", "date": "2027-01-10", "approved_by": "SH-01", "changes": [{"by": "SH-11", "summary": "初版", "reviewed_by": "SH-13"}]}
+V2 = {"version": "req/v2", "date": "2027-02-01", "kind": "内容", "reason": "レビューの指摘", "approved_by": "SH-01",
+      "changes": [{"by": "SH-12", "place": "画面一覧", "summary": "画面を足した", "reviewed_by": ["SH-13", "SH-11"]},
+                  {"by": "SH-11", "place": "3 章", "summary": "業務の流れを足した", "reviewed_by": "SH-13"}]}
+
+
+def rows(tmp_path, *recs, working=("v2案", "作成中")):
+    """タグの無い案件の改版履歴（recs の版と、いまの版の案）。"""
+    if not (tmp_path / ".git").exists():
+        subprocess.run(["git", "-C", str(tmp_path), "init", "-q"], check=True)
+    return REV.rows(tmp_path, "DOC-R01", "req", [], working, "2027-03-01", PP.byname, list(recs))
+
+
+def test_BN_UT_01_名前を引く入口は参画者の表の名前を返す():
+    assert PP.byname("SH-01") == "山田 花子" and PP.name("SH-01") == "発注元の責任者"
+
+
+def test_BN_UT_02_列の順と表の行の順(tmp_path):
+    assert [c[1] for c in REV.COLUMNS] == ["版", "日付", "改版した所", "変更の概要", "改版者", "レビュー者", "承認者"]
+    t = REV.table_rows(rows(tmp_path, V1, working=None))
+    assert t == [["v1", "2027-01-10", "全体", "初版", "佐藤 一郎", "高橋 三郎", "山田 花子"]]
+
+
+def test_BN_UT_03_直した件ごとに1行で版と日付と承認者は同じ(tmp_path):
+    r = rows(tmp_path, V1, V2)
+    assert [(x["version"], x["author"], x["place"]) for x in r] == [
+        ("v1", "佐藤 一郎", "全体"), ("v2案", "鈴木 次郎", "画面一覧"), ("v2案", "佐藤 一郎", "3 章")]
+    assert {(x["date"], x["approver"]) for x in r[1:]} == {("2027-02-01", "山田 花子")}
+
+
+def test_BN_UT_04_種別はどの行にも出し理由は版の最初の行だけ(tmp_path):
+    a, b = rows(tmp_path, V1, V2)[1:]
+    assert a["summary"] == "（内容の改訂）画面を足した（理由: レビューの指摘）"
+    assert b["summary"] == "（内容の改訂）業務の流れを足した"
+
+
+def test_BN_UT_05_レビュー者が何人かいればつなぐ(tmp_path):
+    assert rows(tmp_path, V1, V2)[1]["reviewer"] == "高橋 三郎・佐藤 一郎"
+
+
+def test_仕様の行には全部試験がある():
+    items = yaml.safe_load((HERE / "specs/byname.yaml").read_text(encoding="utf-8"))["items"]
+    have = " ".join(n for n in globals() if n.startswith("test_"))
+    assert not [i["id"] for i in items if i["id"].replace("-", "_") not in have]

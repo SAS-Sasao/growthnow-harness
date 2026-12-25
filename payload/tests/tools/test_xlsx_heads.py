@@ -17,11 +17,17 @@ ONE_LINE = 1.9   # 1 行の見出しの行の高さ ÷ 字の大きさの下限�
 
 
 def low_rows(path: pathlib.Path) -> list[tuple[str, int, float | None, str]]:
-    """見出し（表の見出しの体裁）と題（題の字の大きさで藍の太字）の行のうち、高さの指定が無いか低い行。様式の体裁のシートは対象にしない。"""
+    """見出し（網と上下の太い罫のセルが、行の全部か 2 つ以上隣り合う）と題（題の字の大きさで藍の太字）の行のうち、高さの指定が無いか低い行。
+    見出しの網は薄い藍・藍・罫の灰の 3 色（レビュー指摘表は側ごとに色を分ける）。様式の体裁の行は対象にしない。"""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         wb = load_workbook(path)
-    title, fill, indigo = ST.pt("h3", "word"), ST.color("indigo_light"), ST.color("indigo")
+    title, indigo = ST.pt("h3", "word"), ST.color("indigo")
+    fills = {ST.color(x) for x in ("indigo_light", "indigo", "rule")}
+
+    def head(c) -> bool:
+        return bool(c.font.b) and c.fill.fill_type == "solid" and str(c.fill.fgColor.rgb)[-6:] in fills and all(
+            x is not None and x.style == "medium" for x in (c.border.top, c.border.bottom))
     out = []
     for ws in wb.worksheets:
         if ws.sheet_state != "visible":
@@ -31,12 +37,15 @@ def low_rows(path: pathlib.Path) -> list[tuple[str, int, float | None, str]]:
             if not cs:
                 continue
             is_title = any(c.font.b and c.font.sz == title and str(c.font.color.rgb)[-6:] == indigo for c in cs if c.font.color)
-            is_head = all(c.fill.fill_type == "solid" and str(c.fill.fgColor.rgb)[-6:] == fill
-                          and all(x is not None and x.style == "medium" for x in (c.border.top, c.border.bottom)) for c in cs)
+            hs = {c.column for c in cs if head(c)}
+            lone = len(hs) == len(cs) == 1 and not any(c.column not in hs and c.border.bottom and c.border.bottom.style for c in row)
+            is_head = lone or any(x + 1 in hs for x in hs)   # 1 つだけで右に罫のある欄が続くセルは、項目名（値が空の行）
             if not (is_title or is_head):
                 continue
-            h, sz = ws.row_dimensions[row[0].row].height, max(c.font.sz for c in cs)
-            if h is None or h < sz * ONE_LINE:
+            h = ws.row_dimensions[row[0].row].height
+            lines = max((str(c.value).count("\n") + 1 for c in cs if head(c)), default=1)
+            need = max(c.font.sz for c in cs) * (ONE_LINE + (lines - 1) * DL.LINE)
+            if h is None or h < need:
                 out.append((ws.title, row[0].row, h, str(cs[0].value)[:20]))
     return out
 
@@ -55,6 +64,14 @@ def test_文書一式を作ると_どの_Excel_の見出しの行と題の行も
     assert len(books) >= 10
     low = {p.relative_to(out).as_posix(): x for p in books if (x := low_rows(p))}
     assert low == {}
+
+
+def test_自前の_WBS_も_線表の日付が右に並ぶ見出しの行まで_字の大きさと行数に足りる高さを持つ(tmp_path):
+    import wbs_sheet as W
+    import yaml
+    plan = yaml.safe_load((pathlib.Path(__file__).resolve().parents[2] / "templates/sheets/sample-wbs.yaml").read_text(encoding="utf-8"))
+    assert W.build(plan, tmp_path / "w.xlsx", "2026-12-20") == []
+    assert low_rows(tmp_path / "w.xlsx") == []
 
 
 # ---------------------------------------------------------------- 内の輪: doc_layout.fit_heads
@@ -110,6 +127,8 @@ def test_低い指定は伸ばし_高い指定は縮めない():
 def test_本体の行と_項目名の列だけが見出しの体裁の行は変えない():
     ws = _sheet([("項目", 10), ("内容", 40)])
     ST.excel_header(ws.cell(row=4, column=1))   # 左の項目名だけ見出しの体裁（右は本体）
+    ST.excel_header(ws.cell(row=5, column=1))
+    ws["B5"] = None                             # 値がまだ空の行も同じ
     DL.fit_heads(ws)
     assert ws.row_dimensions[4].height is None and ws.row_dimensions[5].height is None
 
@@ -133,3 +152,19 @@ def test_様式の体裁の見出しは変えない():
     c.font, c.fill = Font(bold=True, sz=12), PatternFill("solid", fgColor="FFFF00")
     DL.fit_heads(ws)
     assert ws.row_dimensions[10].height is None
+
+
+def test_見出しの右に見出しでない値が並ぶ行も_見出しが_2_つ以上隣り合えば伸ばす():
+    ws = _sheet([("開始", 10), ("終了", 10)])
+    ws.cell(row=3, column=3, value=45000)   # 線表の日付（見出しの体裁でない）
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[3].height >= ST.pt("table_head", "excel") * ONE_LINE
+
+
+@pytest.mark.parametrize("fill", ["indigo", "rule"])
+def test_側ごとに色を分けた見出しも伸ばす(fill):
+    from openpyxl.styles import PatternFill
+    ws = _sheet([("発注元", 10), ("開発側", 10)])
+    ws["A3"].fill = PatternFill("solid", fgColor=ST.color(fill))
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[3].height >= ST.pt("table_head", "excel") * ONE_LINE

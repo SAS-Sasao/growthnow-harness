@@ -402,6 +402,18 @@ def test_画面でも多すぎれば_全体図の後に分野ごとの図を並�
     assert boxes <= set(m["order"]) and [i for i in m["order"] if i not in boxes and m["docs"][i]["name"] not in first] == []   # 全体図の箱か、箱に触れると出る名前に全部ある
 
 
+def test_分野の図でも多すぎるときは_近い箱をまとめて下限を守り_まとめた文書の頁にも出す(deck, tmp_path, monkeypatch):
+    """2026-12-25: 写す文書の組が 1 冊ずれると、1 つの分野に 32 箱が入り 8.8pt になった。"""
+    cat = case(tmp_path, "C")
+    m = doc_map.model(cat, [RFP])
+    p = rs.doc_map_plan(m)
+    assert p["bundle"] and all(x["lay"]["scale"] * DMG.FONT >= 8.995 and DMG.problems(x["lay"]) == [] for x in p["details"].values())
+    held = [(a, i) for a, x in p["details"].items() for i in x.get("folded") or [] if m["docs"][i]["area"] == a]
+    assert held   # この目録では、分野の図でもまとめている
+    s = _slides(deck, cat, tmp_path, held[0][1], monkeypatch)
+    assert len(s) == 2 and min(_pts(s[1])) >= 9.0
+
+
 def test_画面のフェーズも_全部の工程の矢羽根で_名前は目録のものを使う(tmp_path, monkeypatch):
     cat = case(tmp_path, "A")
     names = _phase_names(cat)
@@ -550,8 +562,13 @@ def test_分野ごとの図は_その分野の線を全部と_つながる相手
     m = doc_map.model(case(tmp_path, "C"), [RFP])
     p = grid.plan(m, 888, 329, 9.0, part_h=344)
     assert p["bundle"] and set(p["details"]) <= set(m["areas"])
-    drawn = {(e["from"], e["to"]) for d in p["details"].values() for x in d["lay"]["edges"] for e in x["of"]}
-    assert drawn == {(e["from"], e["to"]) for e in m["edges"]}   # 全体図で束ねた線は、どれかの分野の図に 1 本ずつある
+    left, want = {(e["from"], e["to"]) for e in m["edges"]}, set()
+    for d in p["details"].values():   # 全体図で束ねた線は、どれかの分野の図に 1 本ずつある（まとめた箱の文書の線は、その箱から出る）
+        at = d["m"]["box_of"]
+        drawn = {(e["from"], e["to"]) for x in d["lay"]["edges"] for e in x["of"]}
+        left -= {(a, b) for a, b in left if (at.get(a, a), at.get(b, b)) in drawn or at.get(a, a) == at.get(b, b)}
+        want |= drawn - {(at.get(e["from"], e["from"]), at.get(e["to"], e["to"])) for e in m["edges"]}
+    assert left == set() and want == set()
     for d in p["details"].values():
         assert grid.problems(d["lay"]) == [] and d["lay"]["scale"] * grid.FONT >= 9.0
 

@@ -215,10 +215,8 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
             "areas": [str(a["name"]) for a in ars], "cross": [i for i in order if docs[i]["phase"] == CROSS]}
 
 
-def folded(m: dict) -> dict:
-    """図に描く形: 分けた版（サブシステム別の版）を、もとの版の箱に含める（分ける数だけ箱が増えて 1 枚に入らなくなるのを防ぐ）。
-    線はもとの版の箱につなぐ（同じ箱どうしの線と、重なる線は 1 本にする）。"""
-    to = {i: d["split_of"] for i, d in m["docs"].items() if d.get("split_of") in m["docs"]}
+def fold(m: dict, to: dict[str, str]) -> dict:
+    """to の文書（左）を、相手の箱（右）に含めた中身。線は相手の箱につなぐ（同じ箱どうしの線と、重なる線は 1 本にする）。"""
     if not to:
         return m
     at = lambda i: to.get(i, i)
@@ -233,7 +231,13 @@ def folded(m: dict) -> dict:
             edges.append({"from": k[0], "to": k[1], "what": e["what"]})
     return dict(m, docs={i: dict(d, multi=len(members[i]) > 1) for i, d in m["docs"].items() if i not in to}, members=members, edges=edges,
                 order=[i for i in m["order"] if i not in to], cross=[i for i in m["cross"] if i not in to],
-                box_of={a: at(b) for a, b in m["box_of"].items()}, phases=[p for p in m["phases"] if SUB_MARK not in p])
+                box_of={a: at(b) for a, b in m["box_of"].items()})
+
+
+def folded(m: dict) -> dict:
+    """図に描く形: 分けた版（サブシステム別の版）を、もとの版の箱に含める（分ける数だけ箱が増えて 1 枚に入らなくなるのを防ぐ）。"""
+    to = {i: d["split_of"] for i, d in m["docs"].items() if d.get("split_of") in m["docs"]}
+    return dict(fold(m, to), phases=[p for p in m["phases"] if SUB_MARK not in p]) if to else m
 
 
 def backward(m: dict) -> list[dict]:

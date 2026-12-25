@@ -3968,7 +3968,7 @@ def doc_map_room(lines: int) -> float:
 
 def is_doc_map_shape(name: str) -> bool:
     """位置づけの図（draw_doc_map）の図形の名前か。字の下限を別にする検査で使う。"""
-    return name.startswith(("文書:", "文書の", "線:")) or name in ("フェーズ", "フェーズの列", "フェーズの列の上", "分野", "帯の名前")
+    return name.startswith(("文書:", "文書の", "線:")) or name in ("フェーズ", "分野", "帯の名前")
 
 
 def doc_map_key(slide, p, doc_id, text):
@@ -3994,17 +3994,10 @@ def doc_map_plan(m) -> dict:
     """位置づけの図の形（doc_map_grid.plan）。字の大きさは 0.1pt 刻みに切り下げる。"""
     key = json.dumps({k: m[k] for k in ("phases", "docs", "order", "edges", "members", "areas")}, ensure_ascii=False, sort_keys=True, default=str)
     if key not in _DOC_MAP_PLANS:
-        avail, best = (W - 2 * MARGIN) / Pt(1), None
-        for n in DOC_MAP_LEADS:
-            p = DMG.plan(m, avail, doc_map_room(n), DOC_MAP_MIN_PT, part_h=doc_map_room(1))
-            rank = (not p["bundle"], round(p["lay"]["scale"], 2))
-            if best is None or rank > best[0]:
-                best = (rank, p)
-            if rank >= (True, 1.0):
-                break
-        for x in [best[1], *best[1]["details"].values()]:
+        p = DMG.plan(m, (W - 2 * MARGIN) / Pt(1), tuple(doc_map_room(n) for n in DOC_MAP_LEADS), DOC_MAP_MIN_PT, part_h=doc_map_room(1))
+        for x in [p, *p["details"].values()]:
             x["lay"]["scale"] = math.floor(x["lay"]["scale"] * DMG.FONT * 10 + 0.05) / 10 / DMG.FONT
-        _DOC_MAP_PLANS[key] = best[1]
+        _DOC_MAP_PLANS[key] = p
     return _DOC_MAP_PLANS[key]
 
 
@@ -4032,17 +4025,6 @@ def draw_doc_map(slide, m, lay, doc_id, x0, y0, w):
         if len(lay["areas"]) > 1:
             box(slide, *P(0, a["y"] + 0.5), Q(doc_map.text_w(a["name"], DMG.FONT) * 1.08 + 4), Q(DMG.LABEL_H), words([a["name"]], bold=True), fill=None, line=None,
                 align=PP_ALIGN.LEFT, color=AI, inset=(Q(2), 0, 0, 0), name="分野")
-    for h in lay["heads"]:
-        if h["span"]:   # 矢羽根と、そのフェーズの列をつなぐ台形
-            q = [P(*v) for v in DMG.join(h)]
-            f = slide.shapes.build_freeform(*q[0], scale=1.0)
-            f.add_line_segments(q[1:], close=True)
-            j = _flat(f.convert_to_shape())
-            j.name = "フェーズの列"
-            j.fill.solid()
-            j.fill.fore_color.rgb = AI_TINT
-            j.line.fill.background()
-            _flat(_seg(slide, P(h["span"][0], DMG.HEAD_H), P(h["span"][1], DMG.HEAD_H), color=AI, name="フェーズの列の上")).line.width = Pt(1.5)
     for h in lay["heads"]:   # 全部のフェーズを切れ目なく続く矢羽根で。文書の無いフェーズは枠だけ
         box(slide, *P(h["x"], 0), Q(h["w"] + (0 if h["last"] else DMG.TIP)), Q(h["h"]), words([h["name"]], bold=bool(h["span"]), muted=not h["span"]),
             shape=MSO_SHAPE.PENTAGON if h["first"] else MSO_SHAPE.CHEVRON, adj=[DMG.TIP / h["h"]], fill=AI if h["span"] else PAPER, color=PAPER,
@@ -4078,7 +4060,7 @@ def draw_doc_map(slide, m, lay, doc_id, x0, y0, w):
             align=PP_ALIGN.LEFT, anchor=MSO_ANCHOR.TOP, inset=(Q(tx - x), Q(ty - y), 0, 0), name=f"文書:{i}", dash=bool(m["docs"][i].get("input")) or ext)
     bd = lay.get("band")
     if bd:
-        box(slide, *P(0, bd["y"] + 1), Q(bd["label_w"]), Q(DMG.BAND_H), words([bd["label"]], muted=True), fill=None, line=None, align=PP_ALIGN.LEFT, inset=(0, 0, 0, 0),
+        box(slide, *P(0, bd["y"] + 1), Q(bd["label_w"]), Q(bd["row_h"]), words([bd["label"]], muted=True), fill=None, line=None, align=PP_ALIGN.LEFT, inset=(0, 0, 0, 0),
             name="帯の名前")
 
 

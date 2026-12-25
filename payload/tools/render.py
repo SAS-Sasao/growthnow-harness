@@ -1616,12 +1616,15 @@ def about_html(d: dict) -> str:
     return f'<h2 id="about">この文書について</h2>{body}'
 
 
-def map_plan() -> dict:
-    """画面と Excel の関連の図の形（1 枚か、全体図と分野ごとの図か）。目録だけで決まり、どの文書の頁でも同じ。"""
+def map_plan(wide: bool = False) -> dict:
+    """画面と Excel の関連の図の形（1 枚か、全体図と分野ごとの図か）。目録だけで決まり、どの文書の頁でも同じ。
+    wide: 左に目次の無い頁（成果物一覧）の広い枠に置く。"""
     if MAP_PLAN.get("of") is not MAP:
         MAP_PLAN.clear()
-        MAP_PLAN.update(of=MAP, plan=DMG.plan(MAP, *DMG.WEB, DMG.WEB_MIN, most=DMG.MAX_PX / DMG.FONT))
-    return MAP_PLAN["plan"]
+        MAP_PLAN["of"] = MAP
+    if wide not in MAP_PLAN:
+        MAP_PLAN[wide] = DMG.plan(MAP, *(DMG.WEB_WIDE if wide else DMG.WEB), DMG.WEB_MIN, most=DMG.MAX_PX / DMG.FONT)
+    return MAP_PLAN[wide]
 
 
 MAP_PLAN: dict = {}
@@ -1635,7 +1638,7 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
     文書が多くて字が下限を割るときは、線を束ねた全体図の後に分野ごとの図を並べる（位置づけでは focus の分野の図だけ）。"""
     if not MAP or not MAP.get("order"):
         return ""
-    p = map_plan()
+    p = map_plan(wide=focus is None)
     here = posixpath.dirname(at) or "."
 
     def link(i):

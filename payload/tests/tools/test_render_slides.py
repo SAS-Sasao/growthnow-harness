@@ -960,6 +960,20 @@ def test_体制図は_7_人_16_人_30_人で崩れず_名前が主で途中で�
         assert any(b[0] == "佐藤 一郎" for b in first)   # 決める人・PM・窓口は 1 枚目に名前で
 
 
+
+def test_体制図を分けたとき_1_枚目に続く枚の案内を必ず出す_30_人(tmp_path):
+    """1 枚目が全体の形（組を人数で示す）になったら、組ごとの名前が続く枚にあることを 1 枚目の図の下に必ず書く（場所が無いからと落とさない）。"""
+    cnt, cnt2 = [1, 1, 1, 3, 3, 3, 2, 1], [1, 1, 1, 1, 3, 3, 2, 3]
+    rows = [("発注元",) + c + ([SHORT[(i + j) % 10] for j in range(cnt[i])],) for i, c in enumerate(CUST)]
+    rows += [("開発側",) + d + ([SHORT[(i + j + 5) % 10] for j in range(cnt2[i])],) for i, d in enumerate(DEV)]
+    root, items = _org_root(tmp_path, rows)
+    prs = Presentation(str(_org_deck(tmp_path, root)))
+    assert len({n for n, _ in _org_boxes(prs)}) >= 2
+    first = prs.slides[0]
+    guide = [sh for sh in first.shapes if sh.name == "続く枚の案内"]
+    assert guide and "続く枚" in guide[0].text_frame.text
+    assert guide[0].top + guide[0].height <= rs.FIG_BOTTOM
+
 def test_体制図は_20_字の名前でも折れず_全員の名前が分からなければ役割が_1_行目(tmp_path):
     rows = [("発注元",) + c + ([NAME20 if i in (0, 3) else SHORT[i]],) for i, c in enumerate(CUST)] + \
            [("開発側",) + d + ([NAME20 if i == 1 else SHORT[i]],) for i, d in enumerate(DEV)]

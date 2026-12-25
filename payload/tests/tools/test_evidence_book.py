@@ -1403,3 +1403,80 @@ def test_原本を読むほかの道具がシナリオとパターンで読む�
     got = _tool_read_keys(path)
     lack = {k: sorted(v - set(EB.ITEM_KEYS if k == "item" else EB.PATTERN_KEYS)) for k, v in got.items()}
     assert not any(lack.values()), f"{tool} が読むのに evidence_book のキーの一覧に無い欄: {lack}"
+
+
+# ---------------------------------------------------------------- 成績書の置き場所はテストの段のフォルダ（#106 の取り込みの後。統括の決め 2026-12-25）
+def _two_levels(tmp: pathlib.Path, by_interfaces: bool = False) -> pathlib.Path:
+    """IT-01 が内部結合、IT-02 が外部結合の原本。by_interfaces なら level を書かず、外部 IF の有無で段を決めさせる。"""
+    root = project(tmp)
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    for it in spec["items"]:
+        it.pop("interfaces", None)
+    if by_interfaces:
+        spec["items"][1]["interfaces"] = ["IF-01"]
+    else:
+        spec["items"][0]["level"], spec["items"][1]["level"] = "内部結合", "外部結合"
+    (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run_dir(root, "order", good_records())
+    return root
+
+
+def _names(d: pathlib.Path) -> list[str]:
+    return sorted(p.name for p in d.glob("*.xlsx"))
+
+
+@pytest.mark.parametrize("by_interfaces", [False, True])
+def test_結合テスト成績書は段のフォルダに分けて出し_内部結合と外部結合を混ぜない(tmp_path, by_interfaces):
+    root = _two_levels(tmp_path, by_interfaces)
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    base = root / "out/evidence/成績書"
+    assert _names(base) == []   # 段のフォルダの外（前の既定の置き場所）には出さない
+    inner, outer = _names(base / "42-内部結合テスト"), _names(base / "43-外部結合テスト")
+    assert "DOC-T06_結合テスト成績書_00_一覧.xlsx" in inner and "DOC-T06_結合テスト成績書_00_一覧.xlsx" in outer
+    assert any("_IT-01_" in n for n in inner) and not any("_IT-02_" in n for n in inner), inner
+    assert any("_IT-02_" in n for n in outer) and not any("_IT-01_" in n for n in outer), outer
+    ws = load_workbook(base / "43-外部結合テスト/DOC-T06_結合テスト成績書_00_一覧.xlsx")["1.シナリオごとの結果"]
+    assert [r[0] for r in ws.iter_rows(min_row=5, values_only=True) if r[0]] == ["IT-02"]
+
+
+def test_出し先を渡しても_その下を段のフォルダに分ける(tmp_path):
+    root = _two_levels(tmp_path)
+    out = tmp_path / "books"
+    assert EB.main(["it", "--root", str(root), "--out", str(out), "--date", "2028-02-16"]) == 0
+    assert _names(out) == []
+    assert any("_IT-01_" in n for n in _names(out / "42-内部結合テスト"))
+    assert any("_IT-02_" in n for n in _names(out / "43-外部結合テスト"))
+
+
+def test_単体テスト成績書は単体テストの段のフォルダに出す(tmp_path):
+    root = project(tmp_path)
+    u = root / "specs/unit"
+    u.mkdir(parents=True)
+    (u / "FN-001.yaml").write_text(yaml.safe_dump({"items": [{"id": "UT-001", "fn": ["FN-001"], "expected": "201 を返す"}]},
+                                                  allow_unicode=True), encoding="utf-8")
+    assert EB.main(["unit", "--root", str(root), "--date", "2028-02-16"]) == 0
+    base = root / "out/evidence/成績書"
+    assert _names(base) == [] and _names(base / "41-単体テスト") == ["DOC-T07_単体テスト成績書.xlsx"]
+
+
+def test_前の置き場所に残った成績書は消さずに_段のフォルダへ移ったことを知らせる(tmp_path, capsys):
+    """#106 の移し替え（deliverables/ の文書）は、Git に入れない out/evidence/ を見ない。作り直した後、古い物が残ったと知らせる。"""
+    root = _two_levels(tmp_path)
+    old = root / "out/evidence/成績書/DOC-T06_結合テスト成績書_IT-01_前の版.xlsx"
+    old.parent.mkdir(parents=True)
+    old.write_bytes(b"old")
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    err = capsys.readouterr().out
+    assert old.exists() and "前の置き場所" in err and old.name in err, err
+
+
+def test_雛形の結合テスト成績書も段のフォルダに分ける():
+    blanks = ROOT.parent / "docs/templates/blank/40-テスト"
+    if not blanks.is_dir():
+        pytest.skip("汎用版の雛形が無い（案件の側）")
+    spec = yaml.safe_load((ROOT / "templates/blank/原本" / EB.SPEC).read_text(encoding="utf-8"))
+    level = {str(it["id"]): DB.it_level(it) for it in spec["items"]}
+    for folder, want in (("42-内部結合テスト", "内部結合"), ("43-外部結合テスト", "外部結合")):
+        names = [p.name for p in (blanks / folder).rglob("DOC-T06_*_IT-*.xlsx")]
+        ids = [re.search(r"_(IT-\d+)_", n).group(1) for n in names]
+        assert ids and all(level[i] == want for i in ids), (folder, names)

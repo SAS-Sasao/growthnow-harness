@@ -568,3 +568,8 @@ def test_段の仕様書の目録は段ごとの原本と章を持つ():
 
 def test_結合テストの原本の段の欄と_外部_IF_で段を振る道は無い():
     assert not hasattr(DB, "it_level") and not hasattr(DB, "view_level") and not hasattr(DB, "ALL_LEVELS")
+    import yaml   # 空の原本も段の行を持たない（外部結合と総合は、それぞれの空の原本がある）
+    blank = pathlib.Path(DB.__file__).resolve().parents[1] / "templates/blank/原本/docs/02-design/06-tests"
+    its = yaml.safe_load((blank / "integration-tests.yaml").read_text(encoding="utf-8"))["items"]
+    assert not any("level" in t for t in its)
+    assert (blank / "external-tests.yaml").exists() and (blank / "system-tests.yaml").exists()

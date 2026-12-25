@@ -1051,6 +1051,7 @@ def test_体制図は所属の無い参画者を黙って空にせず_図の下�
     for want in (SHORT[0], SHORT[1], "情報システム部・発注の窓口（9 人）", "営業本部・営業（80 人）"):
         assert want in t, (want, t)
     assert fr[0].top + fr[0].height <= rs.FIG_BOTTOM
+    assert s.shapes.title.text.startswith("体制: 役割 4 つ"), s.shapes.title.text   # 題の役割の数は、所属が未記入の役割も数える
     f = [x for x in kickoff.name_findings(root, private=True) if x[1] == "PK7" and "所属" in x[2]]
     assert len(f) == 4 and all("stakeholders.yaml" in x[2] for x in f)
 

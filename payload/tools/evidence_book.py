@@ -47,8 +47,11 @@ import revisions as REV  # noqa: E402
 import doc_layout as DL  # noqa: E402
 import doc_style as ST  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
+import level_cover as LC  # noqa: E402
 
-SPEC = "docs/02-design/06-tests/integration-tests.yaml"
+TESTS = "docs/02-design/06-tests"
+SPEC = f"{TESTS}/{LC.SOURCE[LC.DEFAULT_LEVEL]}"   # 内部結合テストの原本（検査と撮る物の計画はこれを見る）
+IT_LEVELS = tuple(lv for lv in LC.LEVELS if lv.endswith("結合"))   # 結合テスト成績書が持つ段（段と原本のファイルは level_cover が持つ。総合の成績書はまだ無い）
 FUNCS = "docs/02-design/01-functions/functions.yaml"
 EVIDENCE = "out/evidence"
 OUT = DP.EVIDENCE_BOOKS   # 成績書の出し先の根。この下をテストの段のフォルダで分ける（#106。直下には出さない）
@@ -90,14 +93,27 @@ def _yaml(p: pathlib.Path):
     return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
-def load_spec(root: pathlib.Path) -> list[dict]:
-    """結合テストのシナリオ（items）。無ければ空。形の誤ったシナリオとパターンも捨てない（入口より前で消すと、検査にも成績書にも
+def level_items(root: pathlib.Path, level: str | None = None) -> list:
+    """その段のシナリオ（原本の items のまま）。段を渡さなければ結合テストの原本（integration-tests.yaml）の全部（検査と撮る物の計画）。
+    段を決めるのは level_cover.scenario_levels だけ（ここはそれを呼ぶ 1 か所。成績書・雛形はここを呼ぶ）。"""
+    its = _yaml(root / SPEC)
+    if level is None:
+        raw = its.get("items") if isinstance(its, dict) else None
+        return raw if isinstance(raw, list) else []
+    return list(level_split(root).get(level) or [])
+
+
+def level_split(root: pathlib.Path) -> dict:
+    """level_cover.scenario_levels の返り値（段ごとのシナリオ・外部結合に数えた前の版のシナリオ moved・誤り errors）。"""
+    return LC.scenario_levels(_yaml(root / SPEC), _yaml(root / f"{TESTS}/{LC.SOURCE['外部結合']}"))
+
+
+def load_spec(root: pathlib.Path, level: str | None = None) -> list[dict]:
+    """結合テストのシナリオ（items。level の段のもの。渡さなければ結合テストの原本の全部。level_items）。無ければ空。形の誤ったシナリオとパターンも捨てない（入口より前で消すと、検査にも成績書にも
     出なくなる。H2）。id の無いもの・dict でないものは「番号の無いシナリオ N」「番号の無いパターン M」の仮の番号で残し、
     元の形の誤りを _ で始まるキーに残す（spec_problems が誤りにし、成績書は未実施で出す）。"""
-    y = _yaml(root / SPEC) or {}
-    raw = y.get("items") if isinstance(y, dict) else None
     out = []
-    for n, it in enumerate(raw if isinstance(raw, list) else [], 1):
+    for n, it in enumerate(level_items(root, level), 1):
         it = dict(it) if isinstance(it, dict) else {"_not_dict": type(it).__name__}
         it["_pos"] = n
         if not str(it.get("id") or "").strip():
@@ -1195,10 +1211,10 @@ def doc_level(did: str) -> str:
 
 
 def build_it_levels(root: pathlib.Path, base: pathlib.Path, today: str = "", evdir: pathlib.Path | None = None) -> list[pathlib.Path]:
-    """結合テスト成績書を、シナリオの段（内部結合・外部結合。DB.it_level）ごとに base の下の段のフォルダへ出す（混ぜない）。"""
+    """結合テスト成績書を、段（内部結合・外部結合）ごとに、その段の原本から base の下の段のフォルダへ出す（混ぜない）。
+    原本の無い・シナリオの無い段は出さない。"""
     made = []
-    present = {DB.it_level(it) for it in load_spec(root)}
-    for lv in [x for x in DB.IT_LEVELS if x in present]:
+    for lv in [x for x in IT_LEVELS if load_spec(root, x)]:
         made += build_it(root, base / (level_folder(lv) or lv), today, evdir, level=lv)
     return made
 
@@ -1206,19 +1222,15 @@ def build_it_levels(root: pathlib.Path, base: pathlib.Path, today: str = "", evd
 def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: pathlib.Path | None = None,
              level: str | None = None) -> list[pathlib.Path]:
     """結合テスト成績書: シナリオ 1 件 1 ファイル（表紙・結果の一覧・パターン 1 件 1 シート）と、全シナリオの一覧のファイル。
-    level（内部結合・外部結合）を渡すと、その段のシナリオだけで作る。"""
-    spec_all = load_spec(root)
+    level（内部結合・外部結合）を渡すと、その段の原本から作る（渡さなければ内部結合）。"""
+    spec = load_spec(root, level)
     runs = load_runs(evdir or root / EVIDENCE)
-    res = results(root, spec_all, runs)
-    spec = [it for it in spec_all if level is None or DB.it_level(it) == level]
-    if level is not None:
-        ids = {str(it["id"]) for it in spec}
-        res = {k: v for k, v in res.items() if k[0] in ids}
+    res = results(root, spec, runs)
     fns = fn_names(root)
     ent = EC.entities(root)
     project = _project_name(root)
     made, index_rows = [], []
-    nos = {id(it): n for n, it in enumerate(spec_all, 1)}   # シナリオ No. は結合テスト仕様書の通しの番号（段で分けても変えない）
+    nos = {id(it): n for n, it in enumerate(spec, 1)}   # シナリオ No. はその段の仕様書の通しの番号
     for it in spec:
         no = nos[id(it)]
         iid = str(it["id"])
@@ -1409,6 +1421,12 @@ def main(argv: list[str] | None = None) -> int:
     old = sorted(p.name for p in out.glob("DOC-T0*.xlsx")) if out.is_dir() else []
     if a.cmd == "it":
         made = build_it_levels(root, out, today, ev)
+        split = level_split(root)
+        for tid, ifs in split.get("moved") or []:   # 前の版の形。止めない
+            print(f"注意: {SPEC} の {tid} は外部 IF（{'・'.join(ifs)}）を通るので、外部結合の成績書に入れた"
+                  f"（{TESTS}/{LC.SOURCE['外部結合']} に移すとよい）")
+        for m in split.get("errors") or []:
+            print(f"注意: {m}")
     else:
         made = build_unit(root, out / (level_folder(doc_level("DOC-T07")) or "単体"), today, pathlib.Path(a.junit) if a.junit else None)
     for p in made:

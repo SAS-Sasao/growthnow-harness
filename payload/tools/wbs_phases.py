@@ -319,6 +319,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
         taken |= set(ts)
         split_of[top.name] = ts
         dissolved[top.no] = ts
+        bundle_rows: list[tuple[dict, list[str]]] = [(top.row, ts)]   # 消える束ねの行（人の書いた担当・注記を分けた行へ写す）
         buckets: dict[str, dict] = {t: {"up": None, "kids": []} for t in ts}
 
         def place(nodes: list[Node], cands: list[str]):
@@ -331,6 +332,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                     buckets[m[0]]["up"] = c          # フェーズの名前そのものの行は第 1 階層に上がる
                 elif len(m) > 1 and c.kids:
                     dissolved[c.no] = m              # 束ねの行（結合テスト）は消して、下の行を振り分ける
+                    bundle_rows.append((c.row, m))
                     place(c.kids, m)
                 else:
                     cand = m or cands
@@ -393,8 +395,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                 if t not in span:
                     notes.append(f"「{t}」は大日程の下の行が無い。期間（{row['start']}〜{row['end']}）は"
                                  f"{'前後のフェーズの間の空き' if t in gap else '束ねた行の期間の等分'}なので、作業の行を足して決め直す")
-                if "status" in top.row:
-                    row["status"] = top.row["status"]
+                _inherit(row, t, bundle_rows, notes)
             if i == 0:
                 for k in ("after", "depends_on", "not_after"):
                     if k in top.row and k not in row:
@@ -593,6 +594,30 @@ REFS = [
     (DECISIONS, "items/schedule/wbs", "知らせる"),
 ]
 NUM_TOKEN = re.compile(r"(?<![\d.])\d+(?:\.\d+)*(?![\d.])")
+
+
+CARRY = ("by", "note")                                                  # 束ねた行から分けた行の全部へ写す（人の書いた担当と注記）
+KEEP_OUT = ("status", "actual_start", "actual_end", "progress", "done")   # 写さない（まだ始まっていないフェーズが実施中になる）
+
+
+def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str]) -> None:
+    """新しく作った第 1 階層の行（t）に、それを含む束ねの行の担当と注記を写す。状態と実績は写さずに知らせる（rev104 2 回目 K5）。"""
+    for src, ts in bundle_rows:
+        if t not in ts:
+            continue
+        for k in CARRY:
+            v = src.get(k)
+            if v in (None, "", []):
+                continue
+            if k == "by":
+                row["by"] = list(dict.fromkeys(as_list(row.get("by")) + as_list(v)))
+            else:
+                row["note"] = "・".join(x for x in dict.fromkeys([s(row.get("note")), s(v)]) if x)
+        if t == ts[0]:
+            kept = [f"{k} {s(src[k])}" for k in KEEP_OUT if s(src.get(k))]
+            if kept:
+                notes.append(f"束ねた行「{s(src.get('task'))}」の {'・'.join(kept)} は、分けた行（{'・'.join(ts)}）に写さない。"
+                             f"どのフェーズが始まっているかを人が決め直す")
 
 
 def _new_of(old: str, expand: dict, renumber: dict) -> list[str]:

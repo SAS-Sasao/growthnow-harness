@@ -1677,12 +1677,12 @@ def position_html(d: dict, at: str) -> str:
 
 
 def map_rows() -> list[dict]:
-    """関連の一覧（前の文書・次の文書・引き継ぐもの）。図と同じ中身を表で（Excel の関連図のシートと index.html）。"""
+    """関連の一覧（前の文書・次の文書・引き継ぐもの）。目録のつながりの全部（図で 1 つの箱に含めた文書も、自分の名前で）を表で（Excel の関連図のシートと index.html）。"""
     if not MAP:
         return []
-    return [{"from": MAP["docs"][e["from"]]["name"], "to": MAP["docs"][e["to"]]["name"], "what": e["what"] or "—",
-             "phase": f'{doc_map.head_name(MAP["docs"][e["from"]]["phase"])} → {doc_map.head_name(MAP["docs"][e["to"]]["phase"])}'}
-            for e in MAP["edges"]]
+    return [{"from": MAP["names"][e["from"]], "to": MAP["names"][e["to"]], "what": e["what"] or "—",
+             "phase": f'{doc_map.head_name(MAP["phase_of"][e["from"]])} → {doc_map.head_name(MAP["phase_of"][e["to"]])}'}
+            for e in MAP["links"]]
 
 
 MAP_LEAD = ("成果物を、作るフェーズ（横軸）と分野（縦軸）で並べ、ある文書の内容がどの文書に引き継がれるかを矢印で示す。"

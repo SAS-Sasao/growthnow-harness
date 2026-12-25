@@ -7603,7 +7603,7 @@ def revisions_digest(rows, strict: bool = False) -> str:
 def map_digest(root: pathlib.Path, cat: dict) -> str:
     """成果物の関連の図（位置づけの枚）の中身の指紋。目録に文書が増える（サブシステムごとに分けた版など）と変わる。"""
     m = doc_map.model(cat or {}, REFS.load_inputs(root))
-    t = json.dumps({"phases": m["phases"], "docs": m["docs"], "edges": m["edges"], "areas": m["areas"]}, ensure_ascii=False, sort_keys=True, default=str)
+    t = json.dumps({"phases": m["phases"], "docs": m["docs"], "edges": m["edges"], "links": m["links"], "names": m["names"], "areas": m["areas"]}, ensure_ascii=False, sort_keys=True, default=str)
     return hashlib.sha256(t.encode()).hexdigest()[:16]
 
 

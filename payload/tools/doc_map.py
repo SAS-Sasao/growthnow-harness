@@ -166,7 +166,8 @@ def _partner(d: dict) -> str:
 
 def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     """図の中身。{phases: [列], docs: {ID: {...}}, order: [ID], edges: [{from, to, what}], cross: [ID],
-    members: {箱: [(ID, 名前)]}, box_of: {ID: 箱}, areas: [分野]}。
+    members: {箱: [(ID, 名前)]}, box_of: {ID: 箱}, areas: [分野], links: [{from, to, what}], names: {ID: 名前}, phase_of: {ID: フェーズ}}。
+    links は目録のつながりの全部（文と一覧の表に使う。箱に含めた文書も自分の ID）、edges は図に引く線（箱どうし。同じ相手へは 1 本）。
     廃止・map: false・補足資料（supplement）の文書は箱にしない。map: false で相手（map_with・each.list）のある文書は、相手の箱に含める
     （箱の数に数え、2 冊以上の箱は重ねた書類の形）。列は目録のフェーズ全部。"""
     phs, ars = phases(catalog), areas(catalog)
@@ -179,7 +180,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
                        "sub": str(x.get("name") or "") if x.get("label") else "", "phase": INPUT,
                        "feeds": _feeds(x.get("feeds")), "input": True, "area": area_of(x, ars)}
             order.append(i)
-    hidden = []
+    hidden, held = [], {}
     for d in (catalog or {}).get("documents") or []:
         if not isinstance(d, dict) or not d.get("id"):
             continue
@@ -201,17 +202,28 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
         p = _partner(d)
         if d.get("map") is False and not d.get("supplement") and d.get("status") != "廃止" and not tailor.excluded(d) and p in docs:
             box_of[str(d["id"])] = p
+            held[str(d["id"])] = d
             members[p].append((str(d["id"]), str(d.get("name", d["id"]))))
     for i in order:
         docs[i]["multi"] = len(members[i]) > 1
-    edges = [{"from": a, "to": f["to"], "what": f["what"]} for a in order for f in docs[a]["feeds"]
-             if f["to"] in docs and docs[a]["phase"] != CROSS and docs[f["to"]]["phase"] != CROSS]
+    feeds = {**{i: docs[i]["feeds"] for i in order}, **{i: _feeds(d.get("feeds")) for i, d in held.items()}}
+    links = [{"from": a, "to": f["to"], "what": f["what"]} for a, fs in feeds.items() for f in fs if f["to"] in box_of]
+    lines: dict[tuple, list[str]] = {}
+    for e in links:
+        a, b = box_of[e["from"]], box_of[e["to"]]
+        if a != b and CROSS not in (docs[a]["phase"], docs[b]["phase"]):
+            got = lines.setdefault((a, b), [])
+            if e["what"] and e["what"] not in got:
+                got.append(e["what"])
+    edges = [{"from": a, "to": b, "what": "・".join(w)} for (a, b), w in lines.items()]
     names = [p["name"] for p in phs]
     used = {docs[i]["phase"] for i in order}
     split_cols = {n: sorted(c for c, b in after.items() if b == n and c in used) for n in names}
     cols = ([INPUT] if INPUT in used and INPUT not in names else []) + [c for n in names for c in [n] + split_cols[n]]
     cols += sorted(used - set(cols) - {INPUT, CROSS})
     return {"phases": cols, "docs": docs, "order": order, "edges": edges, "members": members, "box_of": box_of,
+            "links": links, "names": {**{i: docs[i]["name"] for i in order}, **{i: str(d.get("name", i)) for i, d in held.items()}},
+            "phase_of": {**{i: docs[i]["phase"] for i in order}, **{i: phase_of(d, phs) for i, d in held.items()}},
             "areas": [str(a["name"]) for a in ars], "cross": [i for i in order if docs[i]["phase"] == CROSS]}
 
 
@@ -249,8 +261,8 @@ def backward(m: dict) -> list[dict]:
 
 def neighbors(m: dict, doc_id: str) -> tuple[list[dict], list[dict]]:
     """(この文書が受け取る元, この文書が渡す先)。各 {id, name, what}。"""
-    prev = [{"id": e["from"], "name": m["docs"][e["from"]]["name"], "what": e["what"]} for e in m["edges"] if e["to"] == doc_id]
-    nxt = [{"id": e["to"], "name": m["docs"][e["to"]]["name"], "what": e["what"]} for e in m["edges"] if e["from"] == doc_id]
+    prev = [{"id": e["from"], "name": m["names"][e["from"]], "what": e["what"]} for e in m["links"] if e["to"] == doc_id]
+    nxt = [{"id": e["to"], "name": m["names"][e["to"]], "what": e["what"]} for e in m["links"] if e["from"] == doc_id]
     return prev, nxt
 
 

@@ -758,3 +758,34 @@ def test_回した記録_真偽値に化けたキーは元の字を言う(tmp_pa
     root = _hand_ran(tmp_path, "[{with: 本物, on: 2027-09-10, result: 合格, no: 1}]")
     errs = [m for l, m in lv(root, "LV2", "error") if "ran" in m]
     assert any("「on か yes」" in m for m in errs) and any("「no か off」" in m for m in errs) and not any("True" in m or "False" in m for m in errs)
+
+
+# ---------------------------------------------------------------- 段を返す所（1 つ。design_books・wbs_plan・test_trace・level_cover と証跡が呼ぶ）
+def test_段を返す所_外部結合の原本がある案件では_結合テストの原本は全部内部結合():
+    lv = LC.scenario_levels(ITS, XTS)
+    assert [t["id"] for t in lv["内部結合"]] == ["IT-01"]   # 外部 IF は模擬でつなぐ
+    assert [t["id"] for t in lv["外部結合"]] == ["XT-01", "XT-02"] and lv["moved"] == [] and lv["errors"] == []
+
+
+def test_段を返す所_前の版の形_外部結合の原本が無ければ_外部_IF_を通る結合テストを外部結合に数え_移すよう知らせる():
+    its = {"items": [ITS["items"][0], {"id": "IT-02", "name": "受注の確定", "fn": ["FN-001"], "patterns": []}]}
+    lv = LC.scenario_levels(its, None)
+    assert [t["id"] for t in lv["内部結合"]] == ["IT-02"] and [t["id"] for t in lv["外部結合"]] == ["IT-01"]
+    assert lv["moved"] == [("IT-01", ["IF-01"])] and lv["errors"] == []
+
+
+def test_段を返す所_同じ_ID_が両方の原本にあれば外部結合の原本を採り_誤りで知らせる():
+    xts = copy.deepcopy(XTS)
+    xts["items"].append({"id": "IT-01", "name": "移した", "interfaces": ["IF-01"], "patterns": []})
+    lv = LC.scenario_levels(ITS, xts)
+    assert "IT-01" not in [t["id"] for t in lv["内部結合"]] and lv["外部結合"][-1]["name"] == "移した"
+    assert any("IT-01" in e and "external-tests.yaml" in e for e in lv["errors"])
+
+
+def test_前の版の形の案件は_外部_IF_の行を前の結合テストで覆い_移す先を警告で言う(tmp_path):
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": None})
+    rows = LC.derive(repo(root))
+    r = next(r for r in rows if r["level"] == "外部結合" and r["target"] == "IF-01")
+    assert r["covered_by"] == ["IT-01"]
+    msgs = [m for l, m in lv(root, "LV2", "warn")]
+    assert any("IT-01" in m and "external-tests.yaml" in m and "移す" in m for m in msgs), msgs

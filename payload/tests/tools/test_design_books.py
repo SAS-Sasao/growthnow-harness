@@ -573,3 +573,15 @@ def test_結合テストの原本の段の欄と_外部_IF_で段を振る道は
     its = yaml.safe_load((blank / "integration-tests.yaml").read_text(encoding="utf-8"))["items"]
     assert not any("level" in t for t in its)
     assert (blank / "external-tests.yaml").exists() and (blank / "system-tests.yaml").exists()
+
+
+def test_前の版の形_外部結合の原本が無い案件は_外部_IF_を通る結合テストを外部結合テスト仕様書に載せる(tmp_path):
+    """上げた途端に外部結合が内部結合に混ざらない（段を返す所は level_cover.scenario_levels の 1 つ）。"""
+    root = make(tmp_path, {**DESIGN, "docs/02-design/06-tests/integration-tests.yaml": IT_LEVELS})
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-20", office_fit="off")
+    assert res["errors"] == [], res["errors"]
+    inner = _level_book(out, "42-内部結合テスト", "DOC-T03", "内部結合テスト仕様書").read_text(encoding="utf-8")
+    outer = _level_book(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書").read_text(encoding="utf-8")
+    assert "注文から出荷指示まで（倉庫は模擬）" in outer and "注文から出荷指示まで（倉庫は模擬）" not in inner
+    assert "受注の登録と確定" in inner and "受注の登録と確定" not in outer

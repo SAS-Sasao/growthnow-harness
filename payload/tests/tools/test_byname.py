@@ -115,6 +115,20 @@ def test_BN_UT_12_表紙の人が変わるとスライドの指紋が変わる()
     assert RS.revisions_digest([ROW], True, byline=a) != RS.revisions_digest([ROW], True, byline=b)
 
 
+@pytest.mark.parametrize("name", [None, "", " ", "P-07", "未定", "TBD", "未確認"])
+def test_BN_UT_13_名前が分からない人は役割と未確認(name):
+    pp = people.People([{"id": "SH-21", "role": "業務の担当", "dept": "営業部", "side": "発注元", "name": name}])
+    assert pp.byname("SH-21") == "業務の担当（名前は未確認）"
+    assert pp.with_org("SH-21") == "業務の担当（名前は未確認）（発注元 営業部）"
+    assert pp.byname("SH-99") == "名前は未確認"
+
+
+def test_BN_UT_14_ID_でない文字は改版者とレビュー者に出さない(tmp_path):
+    r = rows(tmp_path, {**V1, "approved_by": "開発側の PM", "changes": [{"by": "Claude", "summary": "初版", "reviewed_by": "AI のレビュー"}]},
+             working=("v1案", "作成中"))[0]
+    assert (r["author"], r["reviewer"], r["approver"]) == ("名前は未確認", "名前は未確認", "開発側の PM")
+
+
 def test_仕様の行には全部試験がある():
     items = yaml.safe_load((HERE / "specs/byname.yaml").read_text(encoding="utf-8"))["items"]
     have = " ".join(n for n in globals() if n.startswith("test_"))

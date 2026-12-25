@@ -269,18 +269,22 @@ def walk(obj, key=None):
         yield key, obj
 
 
-def id_lines(path: pathlib.Path, keys: set[str], i) -> list[int]:
-    """ファイルの一番上の欄 keys（items など）の行のうち、id が i の行番号（1 から）。API の定義（paths）は x-id を見る。"""
+def id_lines(path: pathlib.Path) -> dict[tuple[str, str], set[int]]:
+    """（一番上の欄の名前（items など）, id）→ その id の行の番号（1 から）。API の定義（paths）は x-id を見る。
+    ファイルを 1 回だけ読んで全部の id の表を作る（id ごとに読み直すと、重なりが多いときに何分も掛かる）。"""
     def pairs(node):
         return [(k.value, v) for k, v in node.value] if isinstance(node, yaml.MappingNode) else []
 
-    rows = []
+    out: dict[tuple[str, str], set[int]] = {}
     for key, v in pairs(yaml.compose(path.read_text(encoding="utf-8"), Loader=yaml.SafeLoader)):
-        if key == "paths" and key in keys:
-            rows += [("x-id", op) for _, ops in pairs(v) for _, op in pairs(ops)]
-        elif key in keys and isinstance(v, yaml.SequenceNode):
-            rows += [("id", x) for x in v.value]
-    return sorted({v.start_mark.line + 1 for name, row in rows for k, v in pairs(row) if k == name and v.value == str(i)})
+        name, rows = "id", v.value if isinstance(v, yaml.SequenceNode) else []
+        if key == "paths":
+            name, rows = "x-id", [op for _, ops in pairs(v) for _, op in pairs(ops)]
+        for row in rows:
+            for k, x in pairs(row):
+                if k == name and isinstance(x, yaml.ScalarNode):
+                    out.setdefault((key, x.value), set()).add(x.start_mark.line + 1)
+    return out
 
 
 def as_list(v) -> list:
@@ -375,11 +379,15 @@ class Repo:
             self.define(api_id, str((sd / "openapi.yaml").relative_to(root)), "paths")
         for where, ut in self.units:
             self.define(ut.get("id"), where)
+        at: dict[str, dict[tuple[str, str], set[int]]] = {}   # 重なりのあるファイル → id の行番号の表
         for (i, where), keys in self.rows.items():
             if len(keys) > 1:
-                lines = "・".join(map(str, id_lines(root / where, set(keys), i)))
+                if where not in at:
+                    at[where] = id_lines(root / where)
+                lines = "・".join(map(str, sorted(set().union(*[at[where].get((k, str(i)), set()) for k in keys]))))
                 rep.err("Y2", where, f"{i} が同じファイルの中に {len(keys)} 回ある{f'（{lines} 行目）' if lines else ''}。同じ物なら 1 つにまとめ、"
-                                     "別の物なら 1 つを残してほかを使っていない番号に付け直す（確定したテストの名前にある番号は変えない）")
+                                     "別の物なら 1 つを残してほかを使っていない番号に付け直す（確定したテストの名前にある番号は変えない）。"
+                                     "付け直したら、その番号を指している所（ほかの原本・feature のタグ）も直す")
         # 要件の段の想定の画面（functional-requirements.yaml の screens）。指してよい ID。定義の場所は設計の画面一覧なので ids に入れない
         screens = self.req.get("functional-requirements.yaml", {}).get("screens")
         self.assumed_screens = {str(x["id"]) for x in screens or [] if isinstance(x, dict) and x.get("id")}

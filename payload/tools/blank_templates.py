@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """blank_templates — 文書ごとの空の見本（雛形集）を作る。
 
-  uv run python tools/blank_templates.py           # 作り直す（中身の文字が変わったファイルだけを書き換える）
+  uv run python tools/blank_templates.py           # 作り直す（字か体裁が変わったファイルだけを書き換える）
   uv run python tools/blank_templates.py --check   # 汎用版: 書かずに、置いてある雛形が今の目録・原本の形・生成器と合うかを見る
 
 出力先は、回す場所で決まる。
@@ -29,6 +29,7 @@ import re
 import shutil
 import sys
 import tempfile
+import zipfile
 
 import yaml
 
@@ -544,7 +545,7 @@ def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
 
 # ---------------------------------------------------------------- 照合と書き込み
 def text_of(p: pathlib.Path) -> str:
-    """比べるための文字列（Office のファイルは作るたびにバイトが変わるため、中の文字で比べる）。"""
+    """ファイルの字だけを取り出した文字列（Office のファイルの体裁は same_office で比べる）。"""
     if p.suffix == ".pptx":
         from pptx import Presentation
         out = []
@@ -559,10 +560,34 @@ def text_of(p: pathlib.Path) -> str:
     return R.norm(R.render_forms.text_of_file(p))
 
 
+OFFICE = (".xlsx", ".pptx", ".docx")
+
+
+def _plain(data: bytes) -> str:
+    """部品の中身から、版と日付（タグとコミットで変わる）を外した文字列。openpyxl は日本語を文字参照で書くので、先に戻す。"""
+    t = html.unescape(data.decode("utf-8", errors="replace"))
+    for rx, to in ((R.render_forms.VERSION_RE, "{版}"), (R.render_forms.DATE_RES[0], r"\g<1>{日付}"), (R.render_forms.DATE_RES[1], "{日付}")):
+        t = rx.sub(to, t)
+    return R.norm(t)
+
+
+def same_office(a: pathlib.Path, b: pathlib.Path) -> bool:
+    """Office のファイルの中の部品（XML）を全部比べる。字だけでなく、行の高さ・列の幅・字の大きさ・結合・罫線・塗り・図形の位置も違えば「違う」。
+    見る属性を並べないのは、並べ忘れた体裁が古いまま残るため。圧縮の時刻と文書情報（docProps/。画面に出ない）は比べない。"""
+    with zipfile.ZipFile(a) as x, zipfile.ZipFile(b) as y:
+        names = [{n for n in z.namelist() if not n.startswith("docProps/")} for z in (x, y)]
+        if names[0] != names[1]:
+            return False
+        pairs = ((x.read(n), y.read(n)) for n in sorted(names[0]))
+        return all(u == v or _plain(u) == _plain(v) for u, v in pairs)
+
+
 def same(a: pathlib.Path, b: pathlib.Path) -> bool:
     if filecmp.cmp(a, b, shallow=False):
         return True
-    return a.suffix in (".html", ".xlsx", ".pptx", ".docx") and text_of(a) == text_of(b)
+    if a.suffix in OFFICE:
+        return same_office(a, b)
+    return a.suffix == ".html" and text_of(a) == text_of(b)   # HTML は体裁も字として書いてあるので、これで両方を見ている
 
 
 def files_under(base: pathlib.Path) -> dict[str, pathlib.Path]:
@@ -571,7 +596,7 @@ def files_under(base: pathlib.Path) -> dict[str, pathlib.Path]:
 
 
 def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write: bool) -> list[str]:
-    """fresh と dest を突き合わせる。write なら dest を fresh にそろえる（文字の中身が同じファイルは書き換えない）。"""
+    """fresh と dest を突き合わせる。write なら dest を fresh にそろえる（字も体裁も同じファイルは書き換えない）。"""
     want, have = files_under(fresh), files_under(dest)
     base = root.parent if generic(root) else root
     diffs = []
@@ -584,7 +609,8 @@ def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write:
             continue
         if n in have and same(want[n], have[n]):
             continue
-        diffs.append(f"{'中身が違う' if n in have else '無い'}: {shown}")
+        what = "無い" if n not in have else "体裁が違う" if want[n].suffix in OFFICE and text_of(want[n]) == text_of(have[n]) else "中身が違う"
+        diffs.append(f"{what}: {shown}")
         if write:
             (dest / n).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(want[n], dest / n)

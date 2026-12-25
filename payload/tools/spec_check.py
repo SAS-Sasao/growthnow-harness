@@ -2396,7 +2396,8 @@ def check_customer_words(repo: Repo, rep: Report):
     import customer_words
     import tailor
     internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
-                if tailor.info(d).get("show") == "内部管理" or tailor.internal(d)}   # 社内向けは Pages に出すと決めても社内向け（統括 2026-12-25）
+                if (tailor.info(d).get("show") == "内部管理" or tailor.internal(d))
+                and not (tailor.internal(d) and tailor.published(d))}   # 公開に出す社内向けの文書は語を見る（rev107 の (f)）
     for rel, words in customer_words.scan(out, internal, repo.root).items():
         rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す")
 

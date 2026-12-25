@@ -596,7 +596,7 @@ def layout_rows(docs: list[dict]) -> list[dict]:
     groups: dict[str, list[str]] = {}
     review = None
     for d in docs:
-        if not isinstance(d, dict) or d.get("status") == "廃止" or tailor.excluded(d) or not tailor.published(d):
+        if not isinstance(d, dict) or d.get("status") == "廃止" or tailor.excluded(d) or not tailor.published(d) or tailor.internal(d):   # Pages に出すと決めた社内向けも除く
             continue
         if d.get("builtin") == "review":
             review = d

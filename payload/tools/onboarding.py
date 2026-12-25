@@ -277,7 +277,7 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
     revs = _rows(_doc(srcs, REVISIONS).get("revisions"))
     approval = _latest_approval(revs)
     imp = _impact(srcs, doc_of_rel)
-    m: dict[str, Any] = {"today": today, "project": project or {}, "catalog": catalog, "made": made,
+    m: dict[str, Any] = {"today": today, "project": project or {}, "catalog": catalog, "made": made, "public": public,
                          "approval": approval, "revisions": revs[-5:], "impact": imp, "stale_pairs": imp["stale"],
                          "n_sources": sum(1 for r in srcs if not r.startswith(RUNS)), "owners": owners(catalog)}
     # 2 目的と目標
@@ -412,7 +412,7 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
     q.append(("1 週目", "前回の承認から後の段の文書で確かめていない組は何件か", impact_label(imp), "ob-change"))
     m["questions"] = q
     # 原本の文の中の人の ID（SH-NN）は呼び名にする（目録・案件の定義・文書の対応は人の文でないので触らない）
-    keep = {"catalog", "project", "owners", "made"}
+    keep = {"catalog", "project", "owners", "made", "public"}
     for k in [k for k in m if k not in keep]:
         m[k] = _humanize(m[k], ppl)
     return m
@@ -499,7 +499,8 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
         return _ph(f"{esc(before)}{doc_of(tail, label)}の原本がまだ無い。{esc(what)}", "empty")
 
     def src(tail: str, label: str, fields: str) -> str:
-        return _ph(f"元の文書: {doc_of(tail, label)}（{esc(fields)}）。原本のファイルは「原本との対応（社内向け）」にある", "meta")
+        trace = "" if m.get("public") else "。原本のファイルは「原本との対応（社内向け）」にある"   # 公開の版は公開の木に無い頁を案内しない
+        return _ph(f"元の文書: {doc_of(tail, label)}（{esc(fields)}）{trace}", "meta")
 
     def chapter(i: int, body: str) -> None:
         anchor, name, lead = CHAPTERS[i]

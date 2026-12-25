@@ -621,6 +621,9 @@ def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = 
         for k, v in src.items():
             if k in STRUCT or k in KEEP_OUT or v in (None, "", []):
                 continue
+            if k in LINKS:
+                _add_link(row, k, v, name, t, notes)
+                continue
             if one:
                 if k == "note" and s(row.get("note")) and s(v) not in s(row.get("note")):
                     row["note"] = f"{s(row['note'])}・{s(v)}"
@@ -634,6 +637,23 @@ def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = 
             add = s(v) if k == "note" else f"前の束ねた行の{_label(k)}: {_say(v)}"
             if add not in s(row.get("note")):
                 row["note"] = "・".join(x for x in (s(row.get("note")), add) if x)
+
+
+LINKS = ("decision", "source")   # 分けたどの行にも当てはまる根拠。分けた行の全部（人の行も）に項目のまま足す（統括の決め 2026-12-25。source は spec_check・impact が読む）
+
+
+def _add_link(row: dict, k: str, v, name: str, t: str, notes: list[str]) -> None:
+    """決定・出典を、分けた行に項目のまま足す。行に別の値があれば消さずに足す。行の値が 1 つしか持てない形（一覧でない）で違えば、
+    その行は変えずに知らせる。"""
+    add = list(v) if isinstance(v, list) else [v]
+    cur = row.get(k)
+    if cur in (None, "", []):
+        row[k] = list(add) if isinstance(v, list) else v
+    elif isinstance(cur, list):
+        cur.extend(x for x in add if x not in cur)
+    elif [cur] != add:
+        notes.append(f"束ねた行「{name}」の {k}「{_say(v)}」は、分けた行「{t}」に別の値「{_say(cur)}」があり、1 つしか書けない形なので"
+                     f"その行は変えない。人が決める")
 
 
 def _label(k: str) -> str:
@@ -651,6 +671,8 @@ def _report_bundles(bundle_rows: list, made: set[str], notes: list[str], record:
                 continue
             if k in KEEP_OUT:
                 how = f"分けた行（{'・'.join(ts)}）に写さない。どのフェーズが始まっているかを人が決め直す"
+            elif k in LINKS:
+                how = f"分けた行の全部（{'・'.join(ts)}）に項目のまま写した（別の値のある行には足した）"
             elif len(ts) == 1:
                 how = f"行き先の「{ts[0]}」へ移した"
             elif news:
@@ -660,7 +682,8 @@ def _report_bundles(bundle_rows: list, made: set[str], notes: list[str], record:
             else:
                 how = "分けた先が全部人の行なので、どこにも写していない（人の行は書き換えない）。どこに置くか人が決める"
             notes.append(f"束ねた行「{name}」の{_label(k)}「{_say(v)}」は、{how}。移す先の候補: {'・'.join(ts)}")
-            record.append({"row": name, "field": k, "value": v, "candidates": list(ts), "kept": news if len(ts) > 1 else list(ts)})
+            record.append({"row": name, "field": k, "value": v, "candidates": list(ts),
+                           "kept": list(ts) if (k in LINKS or len(ts) == 1) else news})
 
 
 def _say(v) -> str:

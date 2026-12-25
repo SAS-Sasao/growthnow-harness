@@ -1540,7 +1540,7 @@ def _row_span(r):
     return sum(w_ for _, w_ in r) + ORG_HGAP * (len(r) - 1)
 
 
-def layout_org(sides: dict, x, y, w, pt=SIZES["box"]):
+def layout_org(sides: dict, x, y, w, pt=SIZES["box"], parents=frozenset()):
     """sides: {側の名前: [[(id, 文字, 未決か), ...] 段ごと]}。上が決める人、下が担当。文字は文字か、行ごとの {"t","pt","bold","muted"} の並び。
 
     箱の文字は切らず、字も縮めない。箱の幅は名前が途中で折れない幅で、段に入らない数は行を折る（独立レビュー T2、2026-12-25）。
@@ -1596,8 +1596,8 @@ def layout_org(sides: dict, x, y, w, pt=SIZES["box"]):
                     ids.append(nid)
                     bx += bw + ORG_HGAP
                 yy += hh + ORG_VGAP
-            if prev:
-                items.append({"type": "tree", "parent": prev[0], "children": [gid] if grp else ids})
+            if prev:   # parents: 下の段をつなぐ箱（体制図では PM。無ければ先頭の箱）
+                items.append({"type": "tree", "parent": next((i for i in prev if i in parents), prev[0]), "children": [gid] if grp else ids})
             prev = ids
     return items
 
@@ -4470,6 +4470,7 @@ def _org_sides(kickoff, pl, shs, rules, summary=False):
         if lv == 1:
             kind[nid] = "窓口" if "窓口" in str(t["role"]) else "PM" if "PM" in str(t["role"]) else str(t.get("label") or t["role"])
     sides = {k: sides[k] for k in sorted(sides, key=lambda s: order.index(s) if s in order else len(order))}
+    mids["_pm"] = frozenset(k for k, v in kind.items() if v == "PM")
     for i, (side, lvs) in enumerate(sides.items()):   # 窓口を内側に（問合せ・回答の線は窓口どうし。窓口の無い側だけ PM）
         if len(lvs) > 1 and lvs[1]:
             lvs[1].sort(key=lambda b: (kind.get(b[0]) == "窓口") if i == 0 else (kind.get(b[0]) != "窓口"))
@@ -4479,7 +4480,7 @@ def _org_sides(kickoff, pl, shs, rules, summary=False):
 
 
 def _org_items(sides, mids):
-    items = layout_org(sides, MARGIN, BODY_TOP, W - 2 * MARGIN)
+    items = layout_org(sides, MARGIN, BODY_TOP, W - 2 * MARGIN, parents=mids.get("_pm", frozenset()))   # 担当は PM の下につなぐ
     # 問合せ・回答の矢印は向かい合う箱どうしを結ぶ（左の側は一番右の箱、ほかは一番左の箱。間の箱を矢印が通らない）
     ms = [(mids.get(k) or (None,))[0] for k in sides]
     frames = [it for it in items if it.get("role") == "枠"]   # 左から順の側の枠
@@ -4536,6 +4537,7 @@ def _org_team_pages(deck, sec, sides, hidden):
         rows = org_rows(teams, avail)
         page, k = [], 0
         def flush(page, k):
+            keep, deck.lead_text = deck.lead_text, f"{side}の担当の組ごとに、名前と役割・部署を示す。何人もいる組は先頭を責任者とした。"   # 矢印の無い枚で矢印を説明しない
             s = deck.add("図・表", f"体制: {side}の担当の組と名前" + (f"（{k}）" if k > 1 else ""), detail=sec.get("detail"), source=sec.get("source_label"))
             items, yy = [], BODY_TOP
             for r in page:
@@ -4546,6 +4548,7 @@ def _org_team_pages(deck, sec, sides, hidden):
                     bx += bw + ORG_HGAP
                 yy += hh + ORG_VGAP
             draw_layout(s, items)
+            deck.lead_text = keep
         yy = BODY_TOP
         for r in rows:
             hh = max(org_box_h(b[1], w_) for b, w_ in r)
@@ -4630,8 +4633,10 @@ def r_org(deck, root, sec):
     if fit_rows:
         table(s, MARGIN, y, W - 2 * MARGIN, heads, fit_rows, widths)
     rest = rows[len(fit_rows):]
-    if rest:
+    if rest:   # 会議体の枚の冒頭の文は会議体を言う（矢印の無い枚で矢印を説明しない）
+        keep, deck.lead_text = deck.lead_text, "発注元と開発側をつなぐ会議体の名前・目的・頻度を示す。"
         paged_table(deck, "体制: 会議体の一覧" + ("の残り" if fit_rows else ""), heads, rest, widths, detail=sec.get("detail"), top_note=carry)
+        deck.lead_text = keep
 
 
 def id_span(ids):

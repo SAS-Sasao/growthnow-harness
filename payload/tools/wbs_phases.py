@@ -33,6 +33,7 @@ WBS（plan.yaml の schedule の一番上の段）の 1 行が原本の複数の
 from __future__ import annotations
 
 import argparse
+import copy
 import dataclasses
 import datetime as dt
 import os
@@ -324,6 +325,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
         dissolved[top.no] = ts
         bundle_rows: list[tuple[dict, list[str]]] = [(top.row, ts)]   # 消える束ねの行（人の書いた担当・注記を分けた行へ写す）
         made: set[str] = set()                                        # 新しく作った第 1 階層の行（人の行でない）
+        links: dict = {}                                              # (束ねた行, 項目) → 決定・出典を足した行ごとの結果
         buckets: dict[str, dict] = {t: {"up": None, "kids": []} for t in ts}
 
         def place(nodes: list[Node], cands: list[str]):
@@ -381,7 +383,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                 # 日付が無いときだけ、中の行とゲートから決める
                 row = dict(up.row)
                 kids = up.kids + v["kids"]
-                _inherit(row, t, bundle_rows, notes, up=True)
+                _inherit(row, t, bundle_rows, notes, up=True, links=links)
                 if t in span and not (_date(row.get("start")) and _date(row.get("end"))):
                     row["start"], row["end"] = _iso(span[t][0], row.get("start")), _iso(span[t][1], row.get("end"))
             else:
@@ -400,7 +402,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                 if t not in span:
                     notes.append(f"「{t}」は大日程の下の行が無い。期間（{row['start']}〜{row['end']}）は"
                                  f"{'前後のフェーズの間の空き' if t in gap else '束ねた行の期間の等分'}なので、作業の行を足して決め直す")
-                _inherit(row, t, bundle_rows, notes)
+                _inherit(row, t, bundle_rows, notes, links=links)
             if i == 0:
                 for k in ("after", "depends_on", "not_after"):
                     if k in top.row and k not in row:
@@ -409,7 +411,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
             out.append((t, None, row, up.no if up else "", kids))
             if up is None:
                 made.add(t)
-        _report_bundles(bundle_rows, made, notes, record)
+        _report_bundles(bundle_rows, made, notes, record, links)
     # 番号を振り直す
     renumber: dict[str, str] = {}
     new_rows: list[dict] = []
@@ -609,7 +611,7 @@ KEEP_OUT = ("status", "actual_start", "actual_end", "progress", "done")   # 写�
 STRUCT = ("wbs", "task", "start", "end", "after", "depends_on", "not_after", "gate")   # 分けると決め直す項目（番号・名前・日付・先行・ゲート）
 
 
-def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = False) -> None:
+def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = False, links: dict | None = None) -> None:
     """第 1 階層の行（t）に、それを含む束ねの行に人が書いた値を移す（rev104 2 回目 K5。統括の決め 2026-12-25）。知らせは _report_bundles。
     - 行き先が 1 つに決まる（束ねの行の分けた先が t だけ）: 担当も注記もほかの項目も t の行へ移す（t の行に同じ項目があれば、その行の値を残して知らせる）
     - 決まらない: 新しく作った行には、注記を写し、担当とほかの項目は注記に「前の束ねた行の担当: ○○」と残す。人の行（上げた行）は書き換えない
@@ -622,7 +624,9 @@ def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = 
             if k in STRUCT or k in KEEP_OUT or v in (None, "", []):
                 continue
             if k in LINKS:
-                _add_link(row, k, v, name, t, notes)
+                got = _add_link(row, k, v, t, up)
+                if links is not None:
+                    links.setdefault((id(src), k), []).append(got)
                 continue
             if one:
                 if k == "note" and s(row.get("note")) and s(v) not in s(row.get("note")):
@@ -639,28 +643,32 @@ def _inherit(row: dict, t: str, bundle_rows: list, notes: list[str], up: bool = 
                 row["note"] = "・".join(x for x in (s(row.get("note")), add) if x)
 
 
-LINKS = ("decision", "source")   # 分けたどの行にも当てはまる根拠。分けた行の全部（人の行も）に項目のまま足す（統括の決め 2026-12-25。source は spec_check・impact が読む）
+LINKS = ("decision", "source")   # 分けたどの行にも当てはまる根拠。分けた行の全部（人の行も）に項目のまま足す（統括の決め 2026-12-25。source は spec_check が読む）
 
 
-def _add_link(row: dict, k: str, v, name: str, t: str, notes: list[str]) -> None:
-    """決定・出典を、分けた行に項目のまま足す。行に別の値があれば消さずに足す。行の値が 1 つしか持てない形（一覧でない）で違えば、
-    その行は変えずに知らせる。"""
+def _add_link(row: dict, k: str, v, t: str, human: bool) -> dict:
+    """決定・出典を、分けた行に項目のまま足し、行ごとの結果を返す（rev104 #117 指摘 9）。
+    結果: 写した（行に値が無かった）・足した（一覧に足した）・前からある（同じ値がある）・変えない（1 つしか書けない形で別の値。人が決める）"""
     add = list(v) if isinstance(v, list) else [v]
     cur = row.get(k)
-    if cur in (None, "", []):
+    before = copy.deepcopy(cur) if cur not in (None, "", []) else None
+    if before is None:
         row[k] = list(add) if isinstance(v, list) else v
+        how = "写した"
     elif isinstance(cur, list):
-        cur.extend(x for x in add if x not in cur)
-    elif [cur] != add:
-        notes.append(f"束ねた行「{name}」の {k}「{_say(v)}」は、分けた行「{t}」に別の値「{_say(cur)}」があり、1 つしか書けない形なので"
-                     f"その行は変えない。人が決める")
+        more = [x for x in add if x not in cur]
+        cur.extend(more)
+        how = "足した" if more else "前からある"
+    else:
+        how = "前からある" if [cur] == add else "変えない"
+    return {"phase": t, "row": s(row.get("task")), "human": bool(human), "before": before, "result": how}
 
 
 def _label(k: str) -> str:
     return {"by": "担当", "note": "注記"}.get(k, k)
 
 
-def _report_bundles(bundle_rows: list, made: set[str], notes: list[str], record: list[dict]) -> None:
+def _report_bundles(bundle_rows: list, made: set[str], notes: list[str], record: list[dict], links: dict | None = None) -> None:
     """束ねた行に人が書いていた値を、束ねた行ごと・項目ごとに 1 回ずつ「確かめる」に出し、記録に残す（行の名前・欄・値・移す先の候補）。
     分けた先が全部人の行（上げた行）のときは、人の行を書き換えないので、値はこの知らせと記録にだけ残る（rev104 #117 の止める指摘）。"""
     for src, ts in bundle_rows:
@@ -672,7 +680,18 @@ def _report_bundles(bundle_rows: list, made: set[str], notes: list[str], record:
             if k in KEEP_OUT:
                 how = f"分けた行（{'・'.join(ts)}）に写さない。どのフェーズが始まっているかを人が決め直す"
             elif k in LINKS:
-                how = f"分けた行の全部（{'・'.join(ts)}）に項目のまま写した（別の値のある行には足した）"
+                rows = (links or {}).get((id(src), k), [])
+                done = {x["phase"] for x in rows}
+                parts = [f"{x['row']}（{'人の行' if x['human'] else '新しい行'}"
+                         + (f"。前の値「{_say(x['before'])}」" if x["before"] is not None else "") + ("）には同じ値が前からある" if x["result"] == "前からある" else f"）に{x['result']}")
+                         if x["result"] != "変えない" else
+                         f"{x['row']}（{'人の行' if x['human'] else '新しい行'}。前の値「{_say(x['before'])}」）は 1 つしか書けない形なので変えない（人が決める）"
+                         for x in rows] + [f"{t2} には写していない" for t2 in ts if t2 not in done]
+                how = "分けた行に項目のまま写す: " + "・".join(parts)
+                notes.append(f"束ねた行「{name}」の{_label(k)}「{_say(v)}」は、{how}。移す先の候補: {'・'.join(ts)}")
+                record.append({"row": name, "field": k, "value": v, "candidates": list(ts),
+                               "kept": [x["row"] for x in rows if x["result"] != "変えない"], "rows": rows})
+                continue
             elif len(ts) == 1:
                 how = f"行き先の「{ts[0]}」へ移した"
             elif news:

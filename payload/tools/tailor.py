@@ -27,6 +27,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import pathlib
+import re
 import sys
 
 import yaml
@@ -139,10 +140,31 @@ def private_items(d: dict, fictional: bool = False) -> list[str]:
     return [x for x in holds_private(d) if not (fictional and x == NAME_ITEM)]
 
 
+UNDECIDED = re.compile(r"(TBD|未定|未決|-|ー|―|なし|無し|N/?A)", re.I)   # 原本の決まりで「決まっていない」語。理由がこれだけなら欠けと同じ
+
+
+def reason_ok(v) -> bool:
+    """理由が書いてあるか（文字で、空白や「決まっていない」語だけでない）。"""
+    return isinstance(v, str) and bool(v.strip()) and not UNDECIDED.fullmatch(v.strip())
+
+
+def date_ok(v, today: dt.date | None = None) -> bool:
+    """決めた日が本当にある日付（YYYY-MM-DD）で、今日より後でないか。"""
+    if isinstance(v, dt.datetime):
+        v = v.date()
+    if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v.strip()):
+        try:
+            v = dt.date.fromisoformat(v.strip())
+        except ValueError:
+            return False
+    return isinstance(v, dt.date) and v <= (today or dt.date.today())
+
+
 def open_internal(row: dict | None) -> bool:
-    """社内向けの文書を Pages に出すと決めた行か（pages: 出す と理由・決めた日の両方がある）。"""
+    """社内向けの文書を Pages に出すと決めた行か（pages: 出す と、理由・決めた日の両方が決まっている。TBD・未定・先の日は欠けと同じ。
+    独立レビュー rev107 の指摘 2）。"""
     row = decided(row)
-    return row is not None and _s(row.get("pages")) == "出す" and bool(_s(row.get("reason"))) and bool(_s(row.get("decided_on")))
+    return row is not None and _s(row.get("pages")) == "出す" and reason_ok(row.get("reason")) and date_ok(row.get("decided_on"))
 
 
 def decided(row: dict | None) -> dict | None:
@@ -322,8 +344,8 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
                     out.append(("warn", "Q4", f"{name} の {k} が「{_s(r.get(k))}」（{'・'.join(vals)}）"))
             d = docs.get(name, {})
             if internal(d) and _s(r.get("pages")) == "出す" and not open_internal(r):
-                out.append(("error", "Q4", f"{name} は社内向けの文書なので、Pages に出すには理由（reason）と決めた日（decided_on）の"
-                                           "両方が要る（無いうちは出さない）"))
+                out.append(("error", "Q4", f"{name} は社内向けの文書なので、Pages に出すには理由（reason）と決めた日（decided_on。YYYY-MM-DD で今日まで）の"
+                                           "両方が要る（無いうち・TBD や未定のうちは出さない）"))
             elif internal(d) and open_internal(r) and info(d).get("holds_private", holds_private(d)):
                 out.append(("warn", "Q4", f"{name} は{'・'.join(info(d).get('holds_private', holds_private(d)))}を持つので、リポジトリと Pages のサイトが非公開と"
                                           "確かめられたときだけ載る（公開のとき・確かめられないときは Pages の組み立てが止まる）"))
@@ -467,7 +489,7 @@ def set_values(root: pathlib.Path, name: str, values: dict[str, str], today: str
     lst = list(data.get(key) or [])
     row = next((r for r in lst if isinstance(r, dict) and _s(r.get(field)) == name), None)
     if is_doc and internal(docs.get(name, {})) and new.get("pages") == "出す" and not open_internal({**(decided(row) or {}), **new}):
-        raise ValueError(f"{name} は社内向けの文書なので、Pages に出すには 理由= と 決めた日= の両方が要る")
+        raise ValueError(f"{name} は社内向けの文書なので、Pages に出すには 理由= と 決めた日=（YYYY-MM-DD で今日まで）の両方が要る（TBD・未定は欠けと同じ）")
     if row is None:
         row = {field: name}
         lst.append(row)

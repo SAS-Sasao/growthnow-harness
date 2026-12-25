@@ -89,6 +89,11 @@ class People:
                 return str(v).strip()
         return key
 
+    def byname(self, pid) -> str:
+        """人の ID を名前に（表紙・改版履歴・担当の欄だけで使う。本文の文は name() の呼び名）。
+        名前を引く入口はここ 1 か所。参画者の表の持ち方が変わったら、ここだけを直す。"""
+        return str((self.by_id.get(str(pid or "").strip()) or {}).get("name") or "").strip()
+
     def abbr(self, pid) -> str:
         """表の狭い列（WBS のチーム・担当者）の呼び名: abbr → label → role → name の順。知らない ID はそのまま。"""
         key = str(pid or "").strip()

@@ -3115,7 +3115,36 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">470</td>
 <td data-label="確かめたこと"><div class="cw xl">タスクの完了を見る hook（H8。<code class="nw">task_completed.py</code>）は、<code class="nw">spec_check.py</code> が 120 秒で終わらないと、止めずに完了を通し、直す所の文も出さない。時間切れの例外を受けておらず、終了コードは 1 になる（時間を 1 秒に縮めた写しで確かめた）。公式の説明では、完了を止めるのは終了コード 2 か <code class="nw">decision: "block"</code> だけで、hook の設定の <code class="nw">timeout</code>（同じ 120 秒）で打ち切られたときは出力を捨てて完了を通す。<code class="nw">onFailure: "block"</code> は TaskCompleted には効かない。<code class="nw">spec_check.py</code> の出力が JSON として読めないときも、終了コード 0 で黙って通す</div></td>
-<td data-label="未確認・案"><div class="cw xl">未着手。中の時間切れを設定の <code class="nw">timeout</code> より短くし、時間切れと出力が読めないときは「確かめられなかった」と書いて止める（終わりの hook の <code class="nw">stop_check.py</code> は、時間切れを通ったことにしない形になっている）。Claude Code の上で実際に時間切れにして見てはいない</div></td>
+<td data-label="未確認・案"><div class="cw xl">済（同日の別の PR）。中の打ち切りを 100 秒にし、時間切れ・例外・読めない出力を「確かめられなかった」と書いて止める。検査は 4 つの区分だけの <code class="nw">spec_check.py --basics</code> に替えた。書き込み・Bash・MCP の守りと、セッションの終わりの確かめも、例外で落ちたら止める形にした。Claude Code の上で実際に時間切れにして見てはいない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-472-474-hook-が落ちたときの残りと-全体の検査の時間-2026-12-25-470-を直したときの数え上げで分かった">472〜474 hook が落ちたときの残りと、全体の検査の時間（2026-12-25。470 を直したときの数え上げで分かった）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">472</td>
+<td data-label="確かめたこと"><div class="cw xl">MCP の出力の個人情報を伏せる hook（H13。<code class="nw">mask_mcp.py</code>）は、入力か対応表（<code class="nw">GROWTHNOW_MASK_DICT</code> の JSON）が読めないと、伏せる前の出力をそのまま通す（コードを読んだ。動かしていない）。止める役でなく置き換える役なので、470 と同じ形では直せない</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。落ちたときは、出力の全体を「伏せられなかったので渡さない」の文に置き換える</div></td>
+</tr>
+<tr>
+<td data-label="番号">473</td>
+<td data-label="確かめたこと"><div class="cw xl">守りの hook（PreToolUse）は、台本の中の例外では止まるが、hook が起動できないとき（Python が無いなど）と、設定の <code class="nw">timeout</code>（既定 600 秒）に達したときは操作を通す。公式の説明では <code class="nw">onFailure: "block"</code> で止められる（Claude Code v2.1.295 以降）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。それより古い版が、知らない項目のある設定をどう読むかは未確認。確かめてから付ける</div></td>
+</tr>
+<tr>
+<td data-label="番号">474</td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">spec_check.py</code> の全体は、試しの案件で CPU 198 秒・実時間 223 秒かかった（負荷 18〜20 の混んだ PC。空いた PC では測っていない）。上位は、客先向けの文書の社内の語（N5）62 秒・WBS 34 秒・社内の値の露出 30 秒。N5 は、文書 1 本ごとに語の表と体制の原本を読み直している（別の測定では、体制の原本の読み直しが 34 回あった）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。N5 は語の表と体制を 1 回だけ読む。YAML の読み込みを libyaml（<code class="nw">CSafeLoader</code>）に替える案は、効きを測ってから決める</div></td>
 </tr>
 </tbody>
 </table>

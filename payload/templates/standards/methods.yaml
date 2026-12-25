@@ -7994,6 +7994,10 @@ customs:
     stance: related
 no_method:
 - {target_kind: check, target: PK4, category: オーナー指摘, ref: 社内の見積の前提（リスク費・利益率）は客先向けの文書に出さない（backlog 116。K5 と同じ探し方）}
+- {target_kind: check, target: PK4.語, category: 内部の整合, ref: PK4 を語と値の同じ行で見るようにした残り。語だけの出現は業務の語のこともあるので警告にとどめる（PR 105 の独立レビュー S5）}
+- {target_kind: check, target: PK4.値, category: 内部の整合, ref: PK4 を語と値の同じ行で見るようにした残り。社内の金額と同じ数だけの出現は偶然のこともあるので警告にとどめる（PR 105 の独立レビュー S5）}
+- {target_kind: check, target: PK6, category: オーナー指摘, ref: 参画者は名前で書くが、公開のリポジトリには架空の名前と印だけを置く（オーナーの決め 2026-12-25 10:00・公開のリポジトリに個人の情報を書かない）}
+- {target_kind: check, target: PK7, category: オーナー指摘, ref: 発注元の人は分かる名前を書き、決める人と窓口の名前の欠けを知らせる（オーナーの決め 2026-12-25 10:00。発注元の人も分かっている分は書く）}
 - {target_kind: check, target: N4, category: 内部の整合, ref: 成果物定義書の定義の形・指す先・章の抜け（改版履歴 0.7.34）}
 - {target_kind: check, target: N5, category: オーナー指摘, ref: 客先向けの文書に社内の語を出さない（改版履歴 0.7.34）}
 - {target_kind: check, target: N6, category: オーナー指摘, ref: 作るかどうかは人が決めて客先と合意する（改版履歴 0.7.34）}

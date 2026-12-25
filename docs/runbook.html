@@ -316,7 +316,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>ドラフトの PR を読む。</li>
 <li>問合せ一覧（Excel）を客先に出し、用語の候補を確定する。</li>
 <li>PR をマージする。</li>
-<li>客先の承認を記録するときだけ、<code class="nw">revisions.yaml</code> に変更の概要と承認者を書き、承認の検査とゲートの記録（<a href="#s-設計を承認して-仕様書を凍結する">設計の承認</a>と同じ手順で <code class="nw">req</code>）を済ませて、Actions の <code class="nw">req-release</code> を実行する（任意）。</li>
+<li>客先の承認を記録するときだけ、<code class="nw">revisions.yaml</code> に変更の概要と、改版者・レビュー者・承認者を書き、承認の検査とゲートの記録（<a href="#s-設計を承認して-仕様書を凍結する">設計の承認</a>と同じ手順で <code class="nw">req</code>）を済ませて、Actions の <code class="nw">req-release</code> を実行する（任意）。</li>
 </ol>
 </div>
 <div class="auto">
@@ -471,7 +471,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="いつ（読む節）"><a href="./guide-req.html#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認">客先の承認を記録するとき（任意）</a></td>
 <td data-label="何を見るか"><div class="cw">版の変更の概要</div></td>
-<td data-label="何を決めるか"><div class="cw">変更の概要と承認者（<code class="nw">revisions.yaml</code>）</div></td>
+<td data-label="何を決めるか"><div class="cw">変更の概要と、改版者・レビュー者・承認者（<code class="nw">revisions.yaml</code>）</div></td>
 <td data-label="コマンド・操作"><div class="cw"><code>gh workflow run req-release -f version=1</code></div></td>
 </tr>
 <tr>

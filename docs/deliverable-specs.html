@@ -391,7 +391,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="順">2</td>
 <td data-label="頁">この文書について</td>
-<td data-label="中身と元"><div class="cw xl">目的・概要・読む人・根拠の表し方を文で。元は目録（<code class="nw">docs/documents.yaml</code>）の各文書の <code class="nw">purpose</code>・<code class="nw">summary</code>・<code class="nw">readers</code> と、<code class="nw">project.yaml</code> の <code class="nw">inputs</code>（RFP などの入力の文書）</div></td>
+<td data-label="中身と元"><div class="cw xl">目的・概要・読む人・作成者とレビュー者と承認者（名前と所属）・根拠の表し方を文で。人は改版履歴の行から引く。元は目録（<code class="nw">docs/documents.yaml</code>）の各文書の <code class="nw">purpose</code>・<code class="nw">summary</code>・<code class="nw">readers</code> と、<code class="nw">project.yaml</code> の <code class="nw">inputs</code>（RFP などの入力の文書）</div></td>
 </tr>
 <tr>
 <td data-label="順">3</td>
@@ -401,7 +401,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="順">4</td>
 <td data-label="頁">改版履歴</td>
-<td data-label="中身と元"><div class="cw xl">版・日付・変更の概要・承認者。元は <code>docs/00-project/revisions.yaml</code> と承認のタグ</div></td>
+<td data-label="中身と元"><div class="cw xl">版・日付・改版した所・変更の概要・改版者・レビュー者・承認者。同じ版を何人かで直したら人と所ごとに 1 行。元は <code>docs/00-project/revisions.yaml</code> と承認のタグ</div></td>
 </tr>
 <tr>
 <td data-label="順">5</td>
@@ -511,7 +511,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>版と日付</td>
-<td><div class="cw xl">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。2 版目からは改訂の種別（内容 / 誤字・体裁）・理由・承認者を <code class="nw">revisions.yaml</code> に書く。小さい版（vN.M の形）は作らない。内容の改訂は発注元、誤字・体裁だけの直しは開発側の PM が承認する（行の追加・削除と数字・ID の変更がある版は誤字・体裁にできない）</div></td>
+<td><div class="cw xl">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と、改版者・レビュー者・承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。2 版目からは改訂の種別（内容 / 誤字・体裁）・理由・承認者を <code class="nw">revisions.yaml</code> に書く。小さい版（vN.M の形）は作らない。内容の改訂は発注元、誤字・体裁だけの直しは開発側の PM が承認する（行の追加・削除と数字・ID の変更がある版は誤字・体裁にできない）</div></td>
 </tr>
 <tr>
 <td>根拠の ID の出し方</td>

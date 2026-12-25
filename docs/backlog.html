@@ -1018,7 +1018,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">270</td>
 <td data-label="内容"><div class="cw xl">案件の CI の残り: ラベル <code class="nw">harness-sync</code> を付ける所が無い・道具のテストが落ちると案件のテストが回らない・e2e の手元の結果が PR に無くても止まらない・定期の全件の実行が無い</div></td>
-<td data-label="状態"><div class="cw xl">未着手（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は未リリースの変更で対応）</div></td>
+<td data-label="状態"><div class="cw xl">一部対応（0.7.9 のレビューの望ましい。「当たる文書が 0 件の組でも道具を入れる」は対応済み。「道具のテストが落ちると案件のテストが回らない」は枝 <code>fix/2026-12-25-project-ci-shards</code> で job を分けて対応）。残り: ラベル <code class="nw">harness-sync</code>・e2e の手元の結果・定期の全件</div></td>
 </tr>
 <tr>
 <td data-label="番号">283</td>
@@ -1079,6 +1079,31 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">360</td>
 <td data-label="内容"><div class="cw xl">Pages の PJ 管理の表示が今の実装より古い。左の目次は「PJ 管理（未実装）」、一言は「今は案で、あるのは見積の算出などの一部」、全体の図（<code>docs/img/harness-overview.svg</code>）は「PJ 管理チーム（案）: 計画・WBS と見積・見直し・フェーズ完了」。今の main には、PJ 計画書（DOC-P01。第 5 部「開発計画」まで）・WBS の Excel（DOC-P02）・見積（<code class="cc nw">/estimate</code>）・フェーズ完了台帳（DOC-P16）・成果物定義書（DOC-X04）を作る道具と、担当の pm-planner・estimator・risk-manager がある。未実装なのはチームの入口（<code class="cc nw">/pm-team</code>）と段の並び・提案書・PJ 運営ガイドライン・計画の見直しである（2026-12-25 図の拡大の作業のときに確かめた）</div></td>
 <td data-label="状態"><div class="cw xl">未着手。案: 目次の名前を「PJ 管理（一部実装）」にし、一言を「PJ 計画書・WBS・見積・フェーズ完了は作れる。チームの入口と提案書は未実装」にする。全体の図は、作れる成果物を実線、チームの入口と見直しを破線に分ける。同じ型を止める案: メニューの名前と図の「案」「未実装」を、目録（<code class="nw">documents.yaml</code>）と Skill の有無から道具が出す</div></td>
+</tr>
+<tr>
+<td data-label="番号">396</td>
+<td data-label="内容"><div class="cw xl">案件に同期した形で CI を回す測定を毎晩に入れる。試しの案件に main を同期した形を一時の場所に作り、配る <code class="nw">ci.yml</code> と同じ組で全部のテストを回して、案件でだけ落ちるテストと所要を、同期の PR を出す前に見つける。合わせて「同期しないファイルを読むテスト」を実行中に数える（ファイルを開く・一覧にする・有無を見るたびに、テストの名前を付けて記録する）仕組みを入れ、新しく増えたら知らせる。きっかけは、案件の CI を測るために同期した形を手で作って回したら、汎用版では緑の 1 件が落ちたこと（2026-12-25）。今の見張り（<code>tests/harness/test_shipped_tests_project.py</code>）は、選んだファイルだけを回す（291 の「全部のファイルを毎晩、写しで回す案」を、同期した形と案件の <code class="nw">ci.yml</code> まで広げる）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">420</td>
+<td data-label="内容"><div class="cw xl">汎用版の CI で、根の <code class="nw">tests</code> を 1 組目から出して別の job にする。1 組目が payload の組と根の <code class="nw">tests</code> を続けて回すので、一番長い組になる（実行 51698213757: 全体 13 分 40 秒・1 組目 12 分 57 秒・ほかの組は 8 分以内。根の <code class="nw">tests</code> は 2 分 43 秒 → 5 分 18 秒に延びた）。<code class="nw">ci.yml</code> の目標は 10 分</div></td>
+<td data-label="状態"><div class="cw xl">未着手（枝 <code>fix/2026-12-25-project-ci-shards</code> の見直し）</div></td>
+</tr>
+<tr>
+<td data-label="番号">421</td>
+<td data-label="内容"><div class="cw xl">案件が選択肢の一覧（<code class="nw">docs/lists.yaml</code>）を空にしたら <code class="nw">spec_check</code> で警告する。今は <code class="nw">lists: {}</code> でも指摘が増えず、Excel のプルダウンが黙って消える（読めない YAML は L1 のエラーで落ちる）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（同上）</div></td>
+</tr>
+<tr>
+<td data-label="番号">422</td>
+<td data-label="内容"><div class="cw xl">workflow の外の action を、版のタグ（<code class="nw">checkout@v4</code>・<code class="nw">setup-uv@v6</code>）でなくコミットの SHA で固定するかを決める。汎用版と案件へ配る全部の workflow が対象。固定するなら、版を上げる手順（自動の更新の PR など）も一緒に決める</div></td>
+<td data-label="状態"><div class="cw xl">未着手（同上）</div></td>
+</tr>
+<tr>
+<td data-label="番号">423</td>
+<td data-label="内容"><div class="cw xl">非公開の案件での CI の所要を測り、組の数と範囲を見直す。実行環境が 2 CPU なので、ふだんの PR は道具の試験だけで約 14 分の見積もり（実測ではない）。<code class="nw">ci.yml</code> の目安の 12 分を超えうる</div></td>
+<td data-label="状態"><div class="cw xl">未着手（同上）</div></td>
 </tr>
 </tbody>
 </table>
@@ -2413,7 +2438,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">案件の CI の雛形: 段の分け・並列・所要の測定（10 分）・壊れた main の扱い・SAST とシークレットと依存のスキャンと SBOM</div></td>
 <td><div class="cw">CI-01・CI-02・CI-05・CI-07・IM-05</div></td>
 <td>speedup の S2・S3・216・217</td>
-<td><div class="cw xl">未着手</div></td>
+<td><div class="cw xl">一部対応（枝 <code>fix/2026-12-25-project-ci-shards</code>。段の分け・並列・job ごとの時間の表）。残り: 週ごとの所要の集計・壊れた main の扱い・スキャンと SBOM</div></td>
 </tr>
 <tr>
 <td>267</td>
@@ -2944,6 +2969,50 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </li>
 </ul>
+<h3 id="s-407-412-フェーズの切り直しの残り-2026-12-25-フェーズの原本にそろえる変更の独立レビューで-後でよいとしたもの">407〜412 フェーズの切り直しの残り（2026-12-25。フェーズの原本にそろえる変更の独立レビューで、後でよいとしたもの）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">407</td>
+<td data-label="確かめたこと"><div class="cw xl">外部とつながらない案件でも、切り直しは外部結合テストのフェーズ・大日程の行・テストの段を作り、期間は等分で内部結合と重なる。「作業の行を足して」とだけ知らせ、要らなければ消してよいとは言わない（消しても W12 は出ず、Z1 が「段の行を置いて理由を scope に書く」と知らせる）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。外部 IF の無い案件では外部結合テストを作らないか、作るなら「行わない理由を書く」と知らせる</div></td>
+</tr>
+<tr>
+<td data-label="番号">408</td>
+<td data-label="確かめたこと"><div class="cw xl">番号を文で書いた所（見積の <code class="nw">basis</code> の「3.1〜3.11 に含める」、決定の記録の <code class="nw">wbs</code>）は、切り直しで番号が変わっても書き換えない</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。書き換えないなら、切り直しの報告に人が見る所として出す</div></td>
+</tr>
+<tr>
+<td data-label="番号">409</td>
+<td data-label="確かめたこと"><div class="cw xl">大日程の区切りの注記に人が書いた文（決定の記録の番号など）が、切り直しで消える</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。注記の人の文を残す</div></td>
+</tr>
+<tr>
+<td data-label="番号">410</td>
+<td data-label="確かめたこと"><div class="cw xl">PJ 計画書の工程の表で、基本設計の出口が「指摘が完了し」になり、何の指摘か分からない</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。「設計レビューの指摘が完了し」のように対象を書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">411</td>
+<td data-label="確かめたこと"><div class="cw xl">フェーズの原本にそろえる変更の最初の赤の試験は、読み込みの誤り（道具が無い）で落ちていて、どの期待が破れたかを赤で確かめていない</div></td>
+<td data-label="未確認・案"><div class="cw">記録のみ（後の赤の試験は期待の不一致で落ちることを確かめた）</div></td>
+</tr>
+<tr>
+<td data-label="番号">412</td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">test_phase_outputs.py</code> の <code>set(DS.PHASE_WORDS) - {"PJ管理"} &lt;= 名前</code> は左が必ず空になり、何も確かめない</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。確かめたい中身（会議体の引き方が原本の名前で引けること）を直接書く</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 </main>
 </div>
 <script>

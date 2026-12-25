@@ -1,16 +1,21 @@
 # 大日程の見本の原本（plan.yaml の master_schedule と milestones の書き方の例）。様式の「大日程の型」の枚はこれから作る
 # 月は YYYY-MM。決まっていない端は TBD と、止めている問合せ（inquiry）。status: 仮 は「仮」の札
 # 値は書き方の見本で、実在の案件の日程ではない
+# フェーズはフェーズの原本（docs/documents.yaml の legend.phases）の単位。前の版の「設計」「テスト」の行を切り直しの道具（tools/wbs_phases.py の split）で分けた
 master_schedule:
   from: "2026-10"
   to: "2027-12"
   phases:
     - {id: PH-1, name: 提案と契約, start: "2026-10", end: "2026-12", wbs: ["1"], gate: "", status: 確定}
     - {id: PH-2, name: 要件定義, start: "2027-01", end: "2027-03", wbs: ["2"], gate: req/v1 要件の承認, status: 仮}
-    - {id: PH-3, name: 設計, start: "2027-04", end: "2027-06", wbs: ["3"], gate: spec/v1 設計の承認, status: 仮}
-    - {id: PH-4, name: 実装, start: "2027-07", end: "2027-09", wbs: ["4"], gate: "", status: 仮}
-    - {id: PH-5, name: テスト, start: "2027-09", end: TBD, wbs: ["5"], gate: 受入の承認, status: 仮, inquiry: INQ-027}
-    - {id: PH-6, name: 移行と切り替え, start: TBD, end: "2027-12", wbs: ["6", "7"], gate: 稼働の判定, status: 仮, inquiry: INQ-031}
+    - {id: PH-3, name: 基本設計, start: "2027-04", end: "2027-05", wbs: ["3"], status: 仮}
+    - {id: PH-7, name: 詳細設計, start: "2027-05", end: "2027-06", wbs: ["4"], gate: spec/v1 設計の承認, status: 仮}
+    - {id: PH-4, name: 実装, start: "2027-07", end: "2027-09", wbs: ["5"], gate: "", status: 仮}
+    - {id: PH-5, name: 内部結合テスト, start: "2027-09", end: "2027-09", wbs: ["6"], status: 仮, inquiry: INQ-027}
+    - {id: PH-8, name: 外部結合テスト, start: "2027-10", end: "2027-10", wbs: ["7"], status: 仮, inquiry: INQ-027}
+    - {id: PH-9, name: 総合テスト, start: "2027-11", end: "2027-11", wbs: ["8"], status: 仮, inquiry: INQ-027}
+    - {id: PH-10, name: 受入テスト, start: "2027-12", end: "TBD", wbs: ["9"], gate: 受入の承認, status: 仮, inquiry: INQ-027}
+    - {id: PH-6, name: 移行と切り替え, start: "TBD", end: "2027-12", wbs: ["10", "11"], gate: 稼働の判定, status: 仮, inquiry: INQ-031}
 milestones:
   - {name: 契約, date: "2026-12", gate: ""}
   - {name: 要件の承認, date: "2027-03", gate: req/v1}

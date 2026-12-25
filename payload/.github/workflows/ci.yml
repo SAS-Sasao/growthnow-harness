@@ -1,9 +1,12 @@
 name: ci
 # 単体テスト・ステップ定義・検査のスクリプトのテストと、単体テスト仕様（UT）との対応
-# 目安: ふだんの PR は 10 分以内、汎用版の同期の PR は 30 分以内。超えてきたら --durations の重いものを直すか、tools/ci_scope.py の HEAVY を見直す。
-# 汎用版の道具のテスト（tests/tools）は、同期の PR（枝 chore/harness-sync-）・ラベル full-test・手で起動・道具の側のファイルが変わったときは全部を回し、
-# ほかは重いものを外す（決め方は tools/ci_scope.py）。案件のテスト（tests/tools の外）はいつも全部を回す。
-# test は必須の検査の名前なので変えない。paths で絞らない（絞ると結果が返らず、PR が待ち続ける）
+# - plan: 道具の試験（tests/tools）の範囲と組の数を決める（tools/ci_shard.py --plan。範囲の決め方は tools/ci_scope.py）。
+#   汎用版の同期の PR（枝 chore/harness-sync-）・ラベル full-test・手で起動・道具の側のファイルが変わったときは全部を組に分け、ほかは重いものを外して 1 組
+# - tools: 道具の試験。組ごとに別の実行環境で同時に回す。飛ばしてよい PR は無い（試験のファイルが 1 つも無ければ plan が落ちる）
+# - app: 案件のテスト（tests/tools の外。DB つき）と、仕様・確定・二重の輪の検査。いつも全部を回し、道具の試験を待たない
+# - test: 上の全部をまとめる。どれかが失敗・打ち切り・飛ばしなら落ちる（tools/ci_result.py と、その後の道具を使わない段）。組ごとの結果と時間は、実行の頁の要約に出る
+# 目安: どの PR も 12 分以内。超えてきたら要約の表で重い組を見て、tools/ci_shard.py の SECONDS（目安の秒）と SHARDS（組の数）を見直す。
+# test は必須の検査の名前なので変えない。paths で絞らない（絞ると結果が返らず、PR が待ち続ける）。job を足したら test の needs にも足す
 # DB: PostgreSQL 17 をサービスで立て、接続先は PG* の環境変数で渡す（手元の compose.yaml の api と同じ名前）。表は db/schema.sql があれば流す。
 # 画面を通す結合（@e2e と tests/e2e/）はここでは回さず手元だけ（CI_SKIP_E2E。飛ばした理由は -rs で出る）
 on:
@@ -18,7 +21,53 @@ concurrency:
   group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
-  test:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      scope: ${{ steps.plan.outputs.scope }}
+      count: ${{ steps.plan.outputs.count }}
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # 変わったファイルを base（push は前の先端）と比べるため
+      - name: 道具の試験の範囲と組の数を決める
+        id: plan
+        env:
+          CI_SCOPE: auto
+        run: |
+          set -euo pipefail
+          python3 tools/ci_shard.py --plan --under tests/tools | tee -a "${GITHUB_OUTPUT:-/dev/null}"
+
+  tools:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false   # 1 組が落ちても、ほかの組の結果を見る
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    env:
+      SHARD: ${{ matrix.shard }}
+      SHARDS: ${{ needs.plan.outputs.count }}
+      SCOPE: ${{ needs.plan.outputs.scope }}
+      CI_SKIP_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 道具の試験
+        run: |
+          set -euo pipefail
+          files=$(python3 tools/ci_shard.py "${SHARD:-1}" "${SHARDS:-1}" --under tests/tools --scope "${SCOPE:-full}")
+          # -n logical: auto は psutil があると物理コアの数になり、GitHub の実行環境（4 vCPU）で 2 本しか並ばない
+          # worksteal: loadfile は重いファイル 1 本が最後に残り、組の時間を決めてしまう
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files
+
+  app:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     services:
@@ -46,7 +95,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0   # 変わったファイルを base（push は前の先端）と比べるため
+          fetch-depth: 0   # 確定の一覧と二重の輪を base と比べるため
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
       - name: DB に表を作る
@@ -55,13 +104,9 @@ jobs:
           if [ -n "${PGHOST:-}" ] && [ -f db/schema.sql ]; then
             psql -X -q -v ON_ERROR_STOP=1 -f db/schema.sql
           fi
-      - name: テスト
-        env:
-          CI_SCOPE: auto
+      - name: 案件のテスト
         run: |
           set -euo pipefail
-          args=$(uv run python tools/ci_scope.py)
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 tests/tools $args
           uv run pytest -q -rs --durations=0 --durations-min=1 --ignore=tests/tools || [ $? -eq 5 ]   # 5 は案件のテストが無いとき
       - name: 単体テストと単体テスト仕様の対応
         run: uv run python tools/spec_check.py --build
@@ -74,3 +119,32 @@ jobs:
       - name: 二重の輪（シナリオの赤が先・確定が実装より先・赤の記録・テストと実装を混ぜない・シナリオの結び付け）
         if: github.event_name == 'pull_request'
         run: uv run python tools/loop_check.py --base FETCH_HEAD   # FETCH_HEAD は上の step で取った base の先端
+
+  test:
+    needs: [plan, tools, app]
+    if: always()   # 前の job が落ちても飛ばさず、必ず結果を返す
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read   # 組ごとの時間を読む
+    steps:
+      - uses: actions/checkout@v4
+      - name: 結果をまとめる
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEEDS: ${{ toJSON(needs) }}
+          LIMITS: '{"plan": 5, "tools": 30, "app": 30}'   # 上の timeout-minutes と同じ値（時間切れを見分ける）
+        run: |
+          set -euo pipefail
+          jobs="$RUNNER_TEMP/jobs.json"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$jobs" \
+            || echo "::warning::job の一覧を読めなかった。時間は出さない（合否は変わらない）"
+          python3 tools/ci_result.py --jobs "$jobs"
+      - name: 前の job が全部成功したことを、道具を使わずに確かめる   # 上の道具は PR で変えられる。壊れて合格と言っても、ここで落ちる
+        if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped'))
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "::error title=CI::成功していない job がある（$RESULTS）"
+          exit 1

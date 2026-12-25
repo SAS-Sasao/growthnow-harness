@@ -1240,6 +1240,30 @@ sources:
   author_kind: 会社の技術ブログ
   site: はてブ経由（才流 採用ブログ）
   chars: 8050
+- id: SRC-A-pm-90
+  title: 【入門】システム開発工程の流れ、各工程の定義
+  publisher: 個人
+  writer: 個人-84
+  edition: '2024-07-28'
+  url: https://qiita.com/otomaru97/items/1b87a921a573cb2b1bd7
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 6341
+- id: SRC-A-pm-91
+  title: 新人向け：実務で理解するウォーターフォール型システム開発プロセス
+  publisher: 個人
+  writer: 個人-85
+  edition: '2026-07-25'
+  url: https://qiita.com/ikkei002/items/0820e9bb4bfef72a6b17
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4534
 - id: SRC-A-ds-01
   title: システム構造をどう決めるか ── アーキテクチャ設計の意思決定プロセス
   publisher: 個人
@@ -3543,6 +3567,58 @@ methods:
   - 253
   - 268
   reviewed_on: 2026-12-24
+- id: MT-PM-30
+  domain: PM
+  name: 工程とテストレベルの切り方を 1 つの原本で決め、WBS・日程・テスト計画を同じ単位で出す
+  kind: 方法
+  source:
+    ref: SRC-J12
+    also:
+    - SRC-J2
+    - SRC-G25
+    read: 共通フレーム 2013 第 3 部 2.3（システム開発プロセスの要件定義・方式設計・実装・結合・適格性確認テスト・導入・受入れ支援）と 2.4、1.1.6 受入れ（◎）。DS-120 第 3 編 p.67・p.291-292（WBS は成果物ベース、テスト工程の名称を羅列しただけの WBS は「手抜き」、単体・結合・総合の関係が分かること）・p.313・p.315 工程名の言い換えの表（◎）。JSTQB FL シラバス 2023V4.0.J02 2.2.1 p.29 テストレベル（コンポーネント・コンポーネント統合・システム・システム統合・受け入れ）（◎）。PMBOK の WBS の分け方は PMI の頁が取れず未確認
+    body: 読んだ
+  requires:
+  - id: a
+    text: 工程とテストレベルの順と名前を 1 か所で決め、日程の第 1 階層とテストの段をその単位で切る（束ねた工程を残さない）
+    verified_by:
+    - kind: check
+      ref: W12
+      sample: tests/tools/test_wbs_phases.py::test_W12_束ねた第_1_階層と原本の順でない並びを知らせる
+  - id: b
+    text: システムの中の結合（コンポーネント統合）と、他システム・外部サービスとの結合（システム統合）を別の段にする
+    verified_by:
+    - kind: check
+      ref: W12
+      sample: tests/tools/test_wbs_phases.py::test_W12_束ねた第_1_階層と原本の順でない並びを知らせる
+  - id: c
+    text: 受入れは取得者（発注元）が行い、供給者（開発側）は支援する。WBS に両方の作業を持つ
+    verified_by: []
+  practice:
+    text: V 字で設計の工程とテストの段を対にし、自社の作る範囲の中の結合を内部結合テスト、範囲の外のシステムとの結合を外部結合テストとして工程を分ける。総合テスト（システムテスト）は新しい業務の流れを通し、非機能も見る。受入テストは顧客が主体
+    source:
+    - SRC-J2
+    values: []
+    articles:
+    - ref: SRC-A-pm-90
+      says: 自社の開発範囲を「システム内部」、範囲の外を「システム外部」として、内部結合テストと外部結合テストに工程を分けることがほとんど
+      quote: "外部結合テストでは、前述の通り、自社開発範囲外のシステムと結合したテストを行います。"
+      kind: practice
+    - ref: SRC-A-pm-91
+      says: 内部結合テストは複数の機能を業務の流れとしてつなぐ。外部結合テストは他のシステムと連携した状態で確かめる。受入テストは顧客が主体。V 字では外部設計に外部結合・内部結合の両方を対にしている（このハーネスは内部結合を詳細設計に対にする）
+      quote: "外部結合テストでは、自分たちが開発したシステムだけでなく、他のシステムと連携した状態でテストします。"
+      kind: practice
+  applied_to:
+  - kind: tool
+    ref: wbs_phases.py#check
+  - kind: tool
+    ref: wbs_plan.py#proposals
+  - kind: tool
+    ref: wbs_deps.py#test_edges
+  gap: 原本は目録の legend.phases（`payload/docs/documents.yaml`）。受入テストの発注元の実施と開発側の支援の行は `wbs_plan.py` が作るが、発注元の行の担当の空きを止める検査は W2（担当の抜け）だけ
+  plan: "足さない（受入の実施と支援の行は wbs_plan が作り、担当の空きは W2 が知らせる。分けた検査を足す必要は無い）"
+  check_plan: W12 が束ねた第 1 階層とテストの段を知らせる
+  reviewed_on: 2026-12-25
 - id: MT-RQ-01
   domain: RQ
   name: 要件定義の記載項目の網羅
@@ -7277,8 +7353,8 @@ methods:
   applied_to:
   - kind: agent
     ref: release-engineer
-  gap: 汎用版の CI は 10 分を目標に書く（`.github/workflows/ci.yml`）。案件の雛形は目標も上限も無い 1 本の job（`payload/.github/workflows/ci.yml`）。試しの案件は 17〜31 分（speedup-plan の実測）
-  plan: "未（266）。雛形に段ごとの `timeout-minutes` と所要を要約に書く段。実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）"
+  gap: 汎用版の CI は 10 分、案件の雛形は 12 分を目標に書く（`.github/workflows/ci.yml`・`payload/.github/workflows/ci.yml`）。雛形は job ごとの上限と、所要を要約に書く段（`payload/tools/ci_result.py`）を持つ。週ごとの集計は無い
+  plan: "未（266）。job ごとの所要の表と上限は入った。残り: 実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）"
   check_plan: '測定: 週ごとの中央値・90 パーセンタイル、10 分を超えた週の数'
   backlog:
   - 266
@@ -7302,7 +7378,7 @@ methods:
   applied_to:
   - kind: agent
     ref: release-engineer
-  gap: 汎用版は PR と毎晩に分ける（`.github/workflows/nightly.yml`）。案件はテストが 1 本の job
+  gap: 汎用版は PR と毎晩に分ける（`.github/workflows/nightly.yml`）。案件は道具の試験（組に分けて並列）と案件のテストの job に分ける。毎晩の段は無い
   plan: "未（266）。雛形を「段 1: 単体と spec_check --build」「段 2: ステップ定義・API（並列）」「段 3: E2E・全部の見かけの検査（毎晩とゲート）」に（新規 266）"
   check_plan: CI-01 の測定を段ごとに
   backlog:
@@ -7415,8 +7491,8 @@ methods:
   applied_to:
   - kind: agent
     ref: env-engineer
-  gap: 汎用版は 3 組 ＋ loadfile、目安の秒は手で写した値（`bin/ci_shard.py`）。案件の雛形は並列が無い
-  plan: "未（266）。雛形に汎用版と同じ分け方（S2）。目安の秒を毎晩の --durations から自動で書き直す（新規 266）"
+  gap: 汎用版と案件の雛形が同じ分け方（6 組 ＋ worksteal。`payload/tools/ci_shard.py`）。目安の秒は手で写した値
+  plan: "未（266）。分け方は入った。残り: 目安の秒を毎晩の --durations から自動で書き直す（新規 266）"
   check_plan: 組ごとの所要の最大 ÷ 最小（1.5 倍〈仮〉を超えたら分け直す）
   backlog:
   - 266

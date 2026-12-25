@@ -146,8 +146,10 @@ def test_layout_の上書き_シートごと_向き_用紙_列幅():
 
 
 # ---------------------------------------------------------------- 選択肢のプルダウン
-def test_プルダウンは隠しシートのリストを名前で指す():
-    lists, notes = DL.load_lists(REPO)
+def test_プルダウンは隠しシートのリストを名前で指す(tmp_path):
+    (tmp_path / "docs").mkdir()
+    shutil.copy(LISTS, tmp_path / "docs/lists.yaml")
+    lists, notes = DL.load_lists(tmp_path)
     assert notes == [] and "未着手" in lists["deliverable_status"]["values"]
     wb = Workbook()
     ws = wb.active

@@ -302,7 +302,7 @@ def test_段のタグを_pytest_の目印に登録する():
     assert {"内部結合", "外部結合", "総合"} <= {m.split(":")[0].strip() for m in marks}
 
 
-# ── 全体テスト計画の段: 結合テストは内部結合テストと外部結合テストに分ける（Z1） ──
+# ── 全体テスト計画の段: 分けた段は欠けと言わない（1 段に束ねたら分けよと言うのはフェーズの原本の W12。同じ検査を 2 つ持たない） ──
 def _levels(*names):
     return {"levels": [{"name": n, "purpose": "p", "scope": "s", "pairs_with": "基本設計", "owner": "o", "entry": "e", "exit": "x"} for n in names]}
 
@@ -311,20 +311,6 @@ def test_全体テスト計画_内部結合と外部結合に分けていれば�
     import plan_docs
     res = plan_docs.check("test", _levels("単体テスト", "内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト"))
     assert not any("テストの段に" in m for _, _, m in res)
-
-
-EXT_REQ = {"functional-requirements": {"items": [{"id": "FN-005", "name": "EDI 注文受信", "kind": "外部IF"}]}}
-
-
-def test_全体テスト計画_外のシステムとつなぐ案件で結合テストが_1_段だけなら分けるよう言う():
-    """外部 IF の機能要件がある案件だけ（つなぐ相手が無ければ外部結合の段は要らない）。"""
-    import plan_docs
-    res = plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"), data=EXT_REQ)
-    assert any(c == "Z1" and "内部結合テスト" in m and "外部結合テスト" in m for _, c, m in res)
-    res = plan_docs.check("test", _levels("単体テスト", "内部結合テスト", "総合テスト", "受入テスト"), data=EXT_REQ)
-    assert any(c == "Z1" and "外部結合テスト" in m for _, c, m in res)
-    res = plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"))
-    assert not any("外部結合テスト" in m for _, _, m in res)
 
 
 # ── build の二重の輪の検査（loop_check）: 外部結合のステップ定義（tests/external）も結び付けと混ぜないの対象 ──
@@ -606,16 +592,6 @@ def test_B10_段の原本の前に凍結した仕様の_build_は止めず_後�
                                    f"{D}/06-tests/system-tests.yaml": yaml.safe_dump(STS, allow_unicode=True)})
     git(root, "tag", "spec/v2")
     assert LC.main(["--root", str(root), "--check", "--build"]) == 1
-
-
-def test_中間の判断3_古い全体テスト計画は同期しただけでは止めず_計画の承認で止める():
-    """外部 IF のある案件で結合テストが 1 段のままの全体テスト計画は、ふだんは警告。計画の承認（--release req）でエラー。"""
-    import plan_docs
-    res = [(lv, c, "docs/01-requirements/04-plan/test-plan.yaml", m)
-           for lv, c, m in plan_docs.check("test", _levels("単体テスト", "結合テスト", "総合テスト", "受入テスト"), data=EXT_REQ)]
-    split = [r for r in res if "外部結合テスト" in r[3]]
-    assert split and all(lv == "warn" for lv, *_ in graded(split))
-    assert any(lv == "error" for lv, *_ in graded(split, "req"))
 
 
 # ── 2 回目の独立のレビュー（D1・D2・E1） ──

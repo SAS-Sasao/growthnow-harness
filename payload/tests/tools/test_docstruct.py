@@ -5,6 +5,7 @@ import pathlib
 import subprocess
 
 import pytest
+import yaml
 from pptx import Presentation
 
 import doc_map
@@ -422,6 +423,51 @@ def test_見出しと冒頭の文のある大日程はフェーズ_10_と里程�
     assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
 
 
+
+def _plan_phases():
+    """フェーズの原本の段ごとの大日程（試しの案件の切り直し後と同じ 12 フェーズ）＋ 里程標 14。"""
+    import wbs_phases
+    names = [p["name"] for p in wbs_phases.load_phases()]
+    phases = [{"id": f"PH-{k + 1:02d}", "name": n, "start": f"2027-{k % 12 + 1:02d}", "end": f"2027-{min(k + 2, 12):02d}"} for k, n in enumerate(names)]
+    phases[2]["gate"], phases[4]["gate"] = "req/v1 要件の承認", "spec/v1 設計の承認"
+    ms = [{"name": f"里程標の名前 {k + 1}", "date": f"{2027 + (k + 1) // 12}-{(k + 1) % 12 + 1:02d}-15"} for k in range(14)]
+    return {"master_schedule": {"phases": phases, "from": "2027-01", "to": "2028-04"}, "milestones": ms}
+
+
+def test_大日程は_1_枚に入らなければフェーズの行で枚を分け_どの枚も下の帯との間を空ける(deck, tmp_path):
+    """フェーズの原本の段（13）と長い冒頭の文では、字の下限（MIN_PT）でも 1 枚の表に入らない。
+    字を下限より下げず、フェーズの行を 2 枚以上に分ける（月の列は同じ。里程標は最後の枚）。"""
+    plan = _plan_phases()
+    (tmp_path / "plan.yaml").write_text(yaml.safe_dump(plan, allow_unicode=True), encoding="utf-8")
+    sec = {"source": {"plan": "plan.yaml"}, "lead": LONG_LEAD}
+    deck.front = False
+    deck.section("大日程")
+    n0 = len(deck.slides)
+    with rs.with_lead(deck, LONG_LEAD):
+        rs.r_master_schedule(deck, tmp_path, sec)
+    made = [x for x in deck.slides[n0:] if any(y.name == "表:大日程" for y in x["slide"].shapes)]
+    assert len(made) >= 2
+    assert [x["title"].endswith(f"（{k}/{len(made)}）") for k, x in enumerate(made, 1)] == [True] * len(made)
+    rows = [len([y for y in x["slide"].shapes if y.name.startswith("矢羽根:")]) for x in made]
+    assert sum(rows) == len(plan["master_schedule"]["phases"]) and max(rows) - min(rows) <= 1
+    dia = [y for x in made for y in x["slide"].shapes if y.name.startswith("里程標:")]
+    assert len(dia) == 14 and all(y.name.startswith("里程標:") for y in made[-1]["slide"].shapes if y in dia)
+    for x in made:
+        assert _band_slack(x["slide"]) >= SLACK
+    p = tmp_path / "s.pptx"
+    deck.prs.save(p)
+    assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
+
+
+def test_大日程は_1_枚に入れば分けない(deck, tmp_path):
+    (tmp_path / "plan.yaml").write_text(yaml.safe_dump(_plan10(), allow_unicode=True), encoding="utf-8")
+    deck.front = False
+    deck.section("大日程")
+    n0 = len(deck.slides)
+    rs.r_master_schedule(deck, tmp_path, {"source": {"plan": "plan.yaml"}})
+    made = [x for x in deck.slides[n0:] if any(y.name == "表:大日程" for y in x["slide"].shapes)]
+    assert len(made) == 1 and "（1/" not in made[0]["title"]
+
 def _cat(n_plan):
     docs = [{"id": f"DOC-P{k + 1:02d}", "name": f"計画の成果物 {k + 1}"} for k in range(n_plan)]
     docs[0]["feeds"] = [{"to": f"DOC-P{k + 1:02d}", "what": "計画"} for k in range(1, n_plan)] + [{"to": "DOC-R01", "what": "体制"}]
@@ -515,6 +561,74 @@ def test_見積の前提の_2_段は冒頭の文の下から始め_仮の札は�
     assert any(d["title"].startswith("見積の前提") for d in deck.slides)
     assert any(x.name == "印:仮（数字は案）" for d in deck.slides for x in d["slide"].shapes)
 
+
+
+def test_見積の金額の表はフェーズの原本の段の数と長い工程の名前でも下の帯にはみ出さない(deck, tmp_path):
+    """試しの案件でフェーズを原本の段に分けたら、工程ごとの金額の表（工程 + 合計・税の 3 行）が下へはみ出した（7.5pt）。
+    1 枚に入らなければ、ほかの長い表と同じく字を下限（MIN_PT）まで下げるか、行で枚を分ける（見出しの行を繰り返し、
+    合計の行は最後の枚）。12 工程と 16 行は 10pt でも 1 枚に入らない（1 行 0.30in × 倍率 1.12）。"""
+    import wbs_phases
+    names = [p["name"] for p in wbs_phases.load_phases() if p["name"] != "単体テスト"]
+    names[-1] = "プロジェクト管理（会議体の運営・問合せと未決の管理・変更の管理・品質と進捗の報告）"
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/plan.yaml").write_text(yaml.safe_dump({"schedule": [{"wbs": str(k), "task": n} for k, n in enumerate(names, 1)]},
+                                                            allow_unicode=True), encoding="utf-8")
+    (tmp_path / "docs/estimate.yaml").write_text(yaml.safe_dump(
+        {"method": {"day_rate": 50000, "status": "仮"}, "items": [{"wbs": f"{k}.1", "effort_days": 10 * k} for k in range(1, len(names) + 1)]},
+        allow_unicode=True), encoding="utf-8")
+    deck.front = False
+    deck.section("見積")
+    n0 = len(deck.slides)
+    with rs.with_lead(deck, "開発の金額を工程ごとに示し、何画面・何機能分の見積かという前提と、含めないものを示す。"):
+        rs.r_money(deck, tmp_path, {"source": {"estimate": "docs/estimate.yaml", "plan": "docs/plan.yaml"}})
+    made = [d for d in deck.slides[n0:] if d["title"].startswith("見積: 開発の金額")]
+    body = []
+    for d in made:
+        s = d["slide"]
+        tb = next(x for x in s.shapes if x.has_table)
+        assert [c.text for c in tb.table.rows[0].cells] == rs.MONEY_COLS      # どの枚も見出しの行がある
+        body += [r.cells[0].text for r in list(tb.table.rows)[1:]]
+        # 表の字の大きさで見積もった下端と、下の帯の間（_band_slack は既定の字で測るので、字を下げた表は表の字で測る）
+        pts = [x.font.size.pt for r in tb.table.rows for c in r.cells for q in c.text_frame.paragraphs for x in q.runs if x.font.size]
+        assert min(pts) >= rs.MIN_PT
+        cw = [c.width for c in tb.table.columns]
+        bot = tb.top + sum(max(rs.row_height([c.text for c in r.cells], cw, max(pts)), r.height) for r in tb.table.rows)
+        note = next((x.top for x in s.shapes if x.name == "詳細と注記"), rs.NOTE_TOP)
+        assert note - bot >= SLACK, d["title"]
+    assert [b.replace("\x0b", "") for b in body][:len(names)] == names
+    assert len(body) == len(names) + 3 and body[-1] == "合計（税込）"
+    assert any(x.name == "印:仮（数字は案）" for x in made[0]["slide"].shapes)
+    p = tmp_path / "s.pptx"
+    deck.prs.save(p)
+    assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
+
+
+def test_見積の金額の表は字を下げれば_1_枚に入るなら分けない(deck, tmp_path):
+    """9 工程 + 合計・税の 3 行は、11pt では入らず 10pt なら入る（1 行 0.36in と 0.34in。倍率 1.12 込み）。客先向けの金額の表は
+    合計と同じ枚に置きたいので、分ける前に字を下限（MIN_PT）まで下げてみる。"""
+    import wbs_phases
+    names = [p["name"] for p in wbs_phases.load_phases() if p["name"] not in ("単体テスト", "提案")][:8]
+    names.append("プロジェクト管理（会議体の運営・問合せと未決の管理・変更の管理・品質と進捗の報告）")
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/plan.yaml").write_text(yaml.safe_dump({"schedule": [{"wbs": str(k), "task": n} for k, n in enumerate(names, 1)]},
+                                                            allow_unicode=True), encoding="utf-8")
+    (tmp_path / "docs/estimate.yaml").write_text(yaml.safe_dump(
+        {"method": {"day_rate": 50000, "status": "仮"}, "items": [{"wbs": f"{k}.1", "effort_days": 10 * k} for k in range(1, len(names) + 1)]},
+        allow_unicode=True), encoding="utf-8")
+    deck.front = False
+    deck.section("見積")
+    n0 = len(deck.slides)
+    with rs.with_lead(deck, "開発の金額を工程ごとに示し、何画面・何機能分の見積かという前提と、含めないものを示す。"):
+        rs.r_money(deck, tmp_path, {"source": {"estimate": "docs/estimate.yaml", "plan": "docs/plan.yaml"}})
+    made = [d for d in deck.slides[n0:] if d["title"].startswith("見積: 開発の金額")]
+    assert len(made) == 1 and "（1/" not in made[0]["title"]
+    tb = next(x for x in made[0]["slide"].shapes if x.has_table)
+    assert len(tb.table.rows) == len(names) + 4
+    pts = {x.font.size.pt for r in tb.table.rows for c in r.cells for q in c.text_frame.paragraphs for x in q.runs if x.font.size}
+    assert min(pts) >= rs.MIN_PT
+    p = tmp_path / "s.pptx"
+    deck.prs.save(p)
+    assert [x for x in rs.check_pptx(p, toc=False) if "下" in x["kind"]] == []
 
 # ---------------------------------------------------------------- 試しの案件の指摘（2026-12-20 夜）
 def test_見積は客先向けなので金額のサマリだけ_人日と単価を出さず_合計の範囲は前提の側(deck, tmp_path):

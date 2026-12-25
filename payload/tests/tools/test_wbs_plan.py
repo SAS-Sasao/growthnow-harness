@@ -48,8 +48,8 @@ def test_工程はフェーズの名前から推し_設計は基本と詳細に�
     assert W.kinds_of_name("設計") == ["基本設計", "詳細設計"]
     assert W.kinds_of_name("基本設計") == ["基本設計"]
     assert W.kinds_of_name("要件定義") == []
-    assert W.kinds_of_name("テスト") == ["結合テスト", "総合テスト"]
-    assert W.kinds_of_name("受入テスト") == []
+    assert W.kinds_of_name("テスト") == ["内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト"]   # 原本の工程（2026-12-25）
+    assert W.kinds_of_name("受入テスト") == ["受入テスト"]   # 受入テストも WBS の行を持つ（発注元の実施と開発側の支援）
     assert W.kinds_of_name("実装と単体テスト") == ["実装"]
     pk = W.phase_kinds(yaml.safe_load(PLAN))
     assert pk["基本設計"]["phase"] == pk["詳細設計"]["phase"] == "2"
@@ -86,7 +86,8 @@ def test_基本設計は業務ごと_詳細設計と実装は_L3_が画面_L4_�
     assert by["dd:ER:BP-01"]["deliverable"] == "物理 ER 図（受注）" and by["dd:ER:BP-01"]["task"] == "データ（受注）"
     assert by["dd:DDL"]["deliverable"] == "DDL（表の作成の文）" and by["dd:DDL"]["phase"] == by["dd:EN-001"]["phase"]
     assert "bd:DOC-D17" in by and "bd:DOC-D19" not in by                            # テーブル一覧は詳細設計（物理 ER 図の行）
-    assert by["it:IT-01:P1"]["task"] == "注文から出荷指示まで" and by["it:IT-01:P1"]["deliverable"] == "与信の内"
+    # 外部 IF（IF-01）を通るシナリオは外部結合テストの行（xt:。オーナー 2026-12-25「外部結合：アプリの外のシステムと連携するテスト」）
+    assert by["xt:IT-01:P1"]["task"] == "注文から出荷指示まで" and by["xt:IT-01:P1"]["deliverable"] == "与信の内"
     # 業務は基本設計書と同じ分け方（マスタは画面ごと）。ログインとメニューの画面は共通
     assert by["impl:FN-004"]["scope"] == "医療機関マスタ" and by["impl:SC-01"]["scope"] == "共通"
     assert by["impl:SC-03"]["deliverable"] == "画面の表示と入力"
@@ -192,3 +193,30 @@ def test_総合テストの名前は観点と要件の_label_が先_問いの文
     m = wbs_sheet.model(plan)
     l5 = [r for sh in m["sheets"] for r in sh["rows"] if r["level"] == 5 and r.get("L5") == "誤りを登録の前に止める"]
     assert l5 and l5[0]["L5_full"] == "誤りの注文を登録の前に止められるか"
+
+
+def test_大日程に置くフェーズの無い工程の行は_黙って落とさず知らせる(tmp_path, capsys):
+    """第 1 階層に内部結合テストはあるが外部結合テストが無いと、外部 IF を通るシナリオの行は置く所が無い。黙って落とさず数を出す（独立レビュー F9）。"""
+    root = _case(tmp_path)
+    text = (root / W.PLAN).read_text(encoding="utf-8").replace("label: テスト,", "label: 内部結合テスト,")
+    (root / W.PLAN).write_text(text, encoding="utf-8")
+    assert W.run(root, "design", False) == 0
+    out = capsys.readouterr().out
+    assert "外部結合テスト" in out and "置くフェーズが無い" in out, out
+
+
+def test_前の版の_it_の行は_外部_IF_を通るシナリオなら_xt_の行と同じとみなし_key_を直す():
+    """切り直しの前に from-design --write を回しても、前の版の it: の行と新しい xt: の行が二重にならない（独立レビュー S1）。"""
+    old = {"key": "it:IT-01:P1", "from": "設計", "phase": "4", "area": "アプリ", "scope": "受注", "task": "注文から出荷指示まで", "deliverable": "与信の内"}
+    new = {**old, "key": "xt:IT-01:P1"}
+    d = W.diff({"wbs": {"items": [old]}}, [new], "design")
+    assert not d["add"] and not d["gone"] and d["rekey"] == [(old, new)]
+
+
+def test_古い名前の工程の対応と作業の段も効く():
+    plan = yaml.safe_load(PLAN)
+    plan["wbs"]["phase_kinds"] = {"4": ["結合テスト", "総合テスト"]}
+    plan["wbs"]["kind_steps"] = {"結合テスト": ["準備", "実施"]}
+    pk = W.phase_kinds(plan)
+    assert pk[W.INNER]["phase"] == pk[W.OUTER]["phase"] == "4" and "総合テスト" in pk
+    assert W.kind_steps(plan, W.INNER)[0] == ["準備", "実施"] and W.kind_steps(plan, W.OUTER)[0] == ["準備", "実施"]

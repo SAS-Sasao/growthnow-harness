@@ -2613,13 +2613,48 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="番号">431</td>
-<td data-label="内容"><div class="cw xl">業務フローの並ぶ分岐の受け渡しを導かない: 試しの案件の写しで <code class="nw">FN-006→FN-008</code>（EDI 注文取込が販売許可確認の結果を受ける）と <code class="nw">FN-032→FN-036</code>（登録した医療機関を契約単価の登録が読む）が要る行に無い。前か後の機能が業務の表に書かない組を要る行に残す直しの後も出ない（独立のレビュー 2 回目、2026-12-25）</div></td>
-<td data-label="状態"><div class="cw xl">未着手。分岐（判断の手順の <code class="nw">branch</code>）の先ごとに、次の機能のある手順への受け渡しを導く</div></td>
+<td data-label="内容"><div class="cw xl">業務フローの受け渡しのうち、隣り合わない機能どうしと並ぶ分岐の先を導かない: 試しの案件の写しで <code class="nw">FN-006→FN-008</code>（EDI 注文取込 → 単価適用 FN-007 → 販売許可確認の直列で、FN-007 を飛ぶ組）と <code class="nw">FN-032→FN-036</code>（並ぶ分岐の先どうし）が要る行に無い。導くのは機能のある手順の隣どうしだけ（独立のレビュー 2・3 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。飛ぶ組は CRUD のデータの受け渡し（定義と使用）で拾えるかを先に確かめ、並ぶ分岐は分岐の先ごとに次の機能のある手順への受け渡しを導く。数は 454</div></td>
 </tr>
 <tr>
 <td data-label="番号">432</td>
 <td data-label="内容"><div class="cw xl">移行リハーサルを段として持たない。決定（2026-12-25）: 移行・切替の業務フローは総合テストに入れない。標準のガイドライン（DS-100・DS-110）は総合テストと移行リハーサルを別の節に置くので、移行リハーサルとして別に確かめる。今は総合の <code class="nw">not_needed</code> で外す（388）</div></td>
 <td data-label="状態"><div class="cw xl">未着手。移行リハーサルの段（原本・導き方・LV の検査・仕様書）を足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">454</td>
+<td data-label="内容"><div class="cw xl">内部結合の <code class="nw">--counts</code> の「足りない 0」が、要る行を全部導いたと読める。導けない並び（並ぶ分岐の先どうし・隣り合わない機能どうし。431）は数えていない（独立のレビュー 3 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。導けない並びの数を同じ行に出す（431 と一緒に）</div></td>
+</tr>
+<tr>
+<td data-label="番号">455</td>
+<td data-label="内容"><div class="cw xl">引用符の無い実在しない日付（<code class="nw">2027-13-45</code>）は YAML を読む所で落ち、level_cover は Traceback、spec_check はどのファイルかを言わずに止まる。引用符つきは行の誤りになる（独立のレビュー 4 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。原本を読む所で日付の ValueError も「読めない」にし、ファイルの名前を言う</div></td>
+</tr>
+<tr>
+<td data-label="番号">456</td>
+<td data-label="内容"><div class="cw xl">同じキーを 1 行に 2 回書くと、後ろの値が黙って勝つ（<code class="nw">ran</code> の <code class="nw">result: 不合格, result: 合格</code> は済み）。<code class="nw">ran</code> に限らず原本の読み方の全体の穴（独立のレビュー 4 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。原本を読む所で重なるキーを誤りにする。成績書の側の同じ番号の重なりの直しと揃える</div></td>
+</tr>
+<tr>
+<td data-label="番号">457</td>
+<td data-label="内容"><div class="cw xl">外部結合の回した記録で、先の日付（2099-01-01）の合格も済みに数える（独立のレビュー 4 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。今日より後の日付を行の誤りにするかを決める（回す前に予定を書く使い方が要るかと合わせて）</div></td>
+</tr>
+<tr>
+<td data-label="番号">458</td>
+<td data-label="内容"><div class="cw xl">外部結合テストの原本の中身が文字だけ（表の形でない）だと、level_cover が AttributeError で落ちる。黙っては通らない（独立のレビュー 4 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。原本の形の誤りとして「読めない」と同じ扱いにする</div></td>
+</tr>
+<tr>
+<td data-label="番号">459</td>
+<td data-label="内容"><div class="cw xl">md の YAML の見本のキーの試験が拾わない囲み: 言語なし・大文字の YAML・「<code class="nw">yaml」（空白）・`~~~`・4 連・「-</code>yaml」・引用の中・閉じない囲み・行の中の例。今の md に当たる物は 0（独立のレビュー 3 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。囲みの拾い方を広げる（test_yaml_flow の FENCE）</div></td>
+</tr>
+<tr>
+<td data-label="番号">460</td>
+<td data-label="内容"><div class="cw xl">「つなぎを申告した（手順との照合はしていない）」の列名が、外部結合（観点 <code class="nw">aspect</code>）と総合（業務の終わり <code class="nw">outcomes</code>）の行にも同じ言い方で出る。外部結合と総合は links でなく観点と業務の終わりの申告。<code class="nw">with</code> の無い回した記録の扱いも手引きに無い（独立のレビュー 3 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。段ごとの言い方に分け、<code class="nw">with</code> の無い行を誤りにするかを決めて schemas.md に書く</div></td>
 </tr>
 </tbody>
 </table>

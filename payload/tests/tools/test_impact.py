@@ -539,3 +539,141 @@ def test_決定の案内は決定ごとに件数と先頭_3_件だけを出す(t
     assert "決定 DC-002 の変更は下流の組に出ない。affects の先 5 件（FN-101・FN-102・FN-103 ほか 2 件）を手で起点に足す" in md
     assert "FN-104" not in md and "FN-105" not in md   # 先頭 3 件だけ（全部は --json の decision_affects）
     assert "--ids FN-101,FN-102,FN-103" in md
+
+
+# ---------------------------------------------------------------- 見直し（205a8842）の H・I: 操作の並びで固定する
+STAGE3 = ("設計", "受け入れ", "単体テスト仕様")
+RENAME_FILE = "docs/00-project/renames.yaml"
+
+
+def _round(root, base):
+    """3 段を順に --record で回し、各段で出た組を全部確認する。出た組（要確認・後の段）の ID を返す。"""
+    seen = set()
+    for stage in STAGE3:
+        res = impact.run_stage(root, stage, base, None, record=True)
+        seen |= {p["id"] for p in res["pairs"]} | {p["id"] for p in res["deferred"]}
+        for p in res["pairs"]:
+            impact.confirm(root, p["id"], by="担当", result="直した", today="2026-12-25")
+    return seen
+
+
+def _open(root):
+    return sorted(i for i, s in _status(root).items() if s != "確認済")
+
+
+def test_H_取り下げて段を順に回し出た組を全部確認すると_関門は開く(tmp_path):
+    for name, then in (("取り下げ", (FR, "受注登録（電話）", "受注登録")), ("行を消す", (FR, REQ_ROW, ""))):
+        root = _case_root(tmp_path, name)
+        _confirmed_after(root, (FR, "name: 受注登録,", "name: 受注登録（電話）,"))
+        edit(root, *then)
+        seen = _round(root, "req/v1")
+        assert {pid for pid, _ in PAIRS.values()} <= seen, (name, seen)   # 4 組ともどこかの段の出力に出る
+        assert _open(root) == [], (name, _open(root))                     # 行き止まりにならない（OB5 が 0 件）
+
+
+def test_I_比べる元を進めた後の言い換えだけでは_確認済の組は戻らない(tmp_path):
+    root = _case_root(tmp_path, "rn")
+    _confirmed_after(root, (FR, "name: 受注登録,", "name: 受注登録（電話）,"))
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "2")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "tag", "-a", "req/v2", "-m", "v2")
+    (root / RENAME_FILE).write_text("state_values:\n  - {old: 受注登録, new: 受注の登録}\n", encoding="utf-8")
+    edit(root, FR, "受注登録（電話）", "受注の登録（電話）")
+    for stage in STAGE3:
+        res = impact.run_stage(root, stage, "req/v2", None, record=True)
+        assert [o["kind"] for o in res["origins"] if o["id"] == "FN-001"] == ["言い換えだけ"]
+        assert res["pairs"] == [] and res["deferred"] == [], stage
+    assert _open(root) == []
+
+
+class _Seq:
+    """操作の並びを当てる小さな案件。model は試験の側で持つ起点 FN-001 の中身（注記と言い換えを除く）。"""
+
+    def __init__(self, root):
+        self.root, self.base, self.tags, self.n = root, "req/v1", 1, 0
+        self.model = {"present": True, "name": "受注登録", "note": False, "moved_id": False}
+        self.base_model = dict(self.model)
+        self.out: dict[str, tuple] = {}        # 直前の回しで要確認に出た組 → そのときの中身
+        self.confirmed: dict[str, tuple] = {}  # 確認済にした組 → 確認したときの中身
+        (root / RENAME_FILE).write_text("state_values:\n  - {old: 受注登録, new: 受注の登録}\n", encoding="utf-8")
+
+    def key(self):
+        m = self.model
+        return ("無い",) if not m["present"] or m["moved_id"] else ("行", m["name"].replace("受注の登録", "受注登録"))
+
+    def write(self):
+        m, rows = self.model, []
+        if m["present"]:
+            note = ", status: 確定" if m["note"] else ""
+            rows.append(f"  - {{id: {'FN-009' if m['moved_id'] else 'FN-001'}, name: {m['name']}{note}, br: [BR-001]}}\n")
+        rows.append("  - {id: FN-002, name: 在庫照会, br: [BR-000]}\n")
+        (self.root / FR).write_text("items:\n" + "".join(rows), encoding="utf-8")
+
+    def run(self, stages):
+        self.out = {}
+        for stage in stages:
+            for p in impact.run_stage(self.root, stage, self.base, None, record=True)["pairs"]:
+                self.out[p["id"]] = self.key()
+
+    def do(self, op, rng):
+        m = self.model
+        if op == "変える":
+            self.n += 1
+            m.update(present=True, moved_id=False, name=f"受注登録{self.n}")
+        elif op == "元に戻す":
+            self.model = m = dict(self.base_model)
+        elif op == "行を消す":
+            m["present"] = False
+        elif op == "ID を付け替える":
+            m["moved_id"] = m["present"]
+        elif op == "言い換えだけ":
+            m["name"] = m["name"].replace("受注登録", "受注の登録")
+        elif op == "注記だけ":
+            m["note"] = not m["note"]
+        elif op == "比べる元を進める":
+            self.tags += 1
+            git(self.root, "add", "-A")
+            git(self.root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", op)
+            git(self.root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "tag", "-a", f"req/v{self.tags}", "-m", op)
+            self.base, self.base_model = f"req/v{self.tags}", dict(m)
+        elif op == "段を 1 つ回す":
+            self.run([rng.choice(STAGE3)])
+        elif op == "3 段を順に回す":
+            self.run(STAGE3)
+        elif op == "出た組を全部確認する":
+            for pid, k in self.out.items():
+                impact.confirm(self.root, pid, by="担当", result="直した", today="2026-12-25")
+                self.confirmed[pid] = k
+            self.out = {}
+        self.write()
+
+
+SEQ_OPS = ("変える", "元に戻す", "行を消す", "ID を付け替える", "言い換えだけ", "注記だけ", "比べる元を進める",
+           "段を 1 つ回す", "3 段を順に回す", "出た組を全部確認する")
+
+
+def test_操作の並びのどれでも_行き止まりにならず_黙って通らない(tmp_path):
+    """要件を変えて 4 組を確認済にした後、操作を 4〜5 個並べる（種を決めた乱数で 80 並び。全部の操作が出る）。
+    並びの後に 3 段を順に回して出た組を全部確認したとき、(1) 関門が 0 件になる (2) 確認したときから中身
+    （注記と名前の対応表の言い換えを除く）が変わった組は、どこかの段の出力に出る。"""
+    import random
+    rng = random.Random(20261225)
+    seqs = [[rng.choice(SEQ_OPS) for _ in range(rng.choice((4, 5)))] for _ in range(80)]
+    assert set(SEQ_OPS) <= {op for s in seqs for op in s}
+    bad = []
+    for k, seq in enumerate(seqs):
+        root = _case_root(tmp_path, f"s{k}")
+        s = _Seq(root)
+        s.do("変える", rng)
+        s.do("3 段を順に回す", rng)
+        s.do("出た組を全部確認する", rng)
+        for op in seq:
+            s.do(op, rng)
+        now = s.key()
+        must = {pid for pid, k0 in s.confirmed.items() if k0 != now and _status(root).get(pid) == "確認済"}
+        seen = _round(root, s.base)
+        if not must <= seen:
+            bad.append(f"黙って通る: {' → '.join(seq)}。出なかった組 {sorted(must - seen)}")
+        if _open(root):
+            bad.append(f"行き止まり: {' → '.join(seq)}。残った組 {_open(root)}")
+    assert not bad, "\n".join(bad)

@@ -458,7 +458,7 @@ def test_決定を変えても下流の組は出ないので_affects_の先を�
     res = impact.run_stage(root, "設計", "req/v1", None)
     assert [o["id"] for o in res["origins"]] == ["DC-001"] and res["pairs"] == []   # 今の決まり: 根拠の参照はたどらない
     md = impact.stage_markdown(res)
-    assert "決定の変更は下流の組に出ない。affects の先（FN-001）を手で起点に足す" in md
+    assert "決定 DC-001 の変更は下流の組に出ない。affects の先 1 件（FN-001）を手で起点に足す" in md
     assert "--ids FN-001" in md
     other = _case_root(tmp_path, "fr")
     edit(other, FR, "name: 受注登録,", "name: 受注登録（電話）,")
@@ -521,3 +521,21 @@ def test_取り下げ_削除_付け替え_設計だけの変更でも_確認済�
                     bad.append((change, stage, key, f"確認した段 {at.get(pid)}", f"期待 {want}", f"実際 {got.get(pid)}", why))
     assert n == len(CHANGES_F) * 3 * len(PAIRS) == 48
     assert not bad, "\n".join(map(str, bad))
+
+
+def test_決定の案内は決定ごとに件数と先頭_3_件だけを出す(tmp_path):
+    root = _case_root(tmp_path, "dc5")
+    many = ", ".join(f"FN-{i:03d}" for i in range(101, 106))
+    (root / DEC).write_text("items:\n  - {id: DC-001, decision: 締めは月末, decided_on: 2026-12-01, decided_by: PM, affects: [FN-001]}\n"
+                            f"  - {{id: DC-002, decision: 単位は個, decided_on: 2026-12-01, decided_by: PM, affects: [{many}]}}\n", encoding="utf-8")
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "2")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "tag", "-a", "req/v2", "-m", "v2")
+    edit(root, DEC, "締めは月末", "締めは 20 日")
+    edit(root, DEC, "単位は個", "単位はケース")
+    md = impact.stage_markdown(impact.run_stage(root, "設計", "req/v2", None))
+    lines = [line for line in md.splitlines() if line.startswith("決定 ")]
+    assert len(lines) == 2   # 決定ごとに 1 行
+    assert "決定 DC-002 の変更は下流の組に出ない。affects の先 5 件（FN-101・FN-102・FN-103 ほか 2 件）を手で起点に足す" in md
+    assert "FN-104" not in md and "FN-105" not in md   # 先頭 3 件だけ（全部は --json の decision_affects）
+    assert "--ids FN-101,FN-102,FN-103" in md

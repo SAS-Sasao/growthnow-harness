@@ -92,6 +92,7 @@ def merge(root: pathlib.Path, dry: bool) -> int:
         print(f"merge（dry-run）: {len(mapping)} 件。書いていない")
         return 0
     yaml.safe_load(out)  # 壊していないか
+    yaml.check_keys(text, out, INQ_FILE)
     inq.parent.mkdir(parents=True, exist_ok=True)
     inq.write_text(out, encoding="utf-8")
     replaced = 0

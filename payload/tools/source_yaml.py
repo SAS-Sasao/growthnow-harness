@@ -7,11 +7,14 @@ YAML 1.2 では `no`・`yes`・`on`・`off` は文字なので、ここではキ
 - 値の `true`・`false`・`yes`・`no` は今までと同じく真偽値になる。数・日付のキーも今までと同じ
 - safe_load は Python の読み手で読む。C の読み手（CSafeLoader）は 5 倍ほど速いが、Python の読み手が誤りにする書き方の一部
   （`|# 注記` を空の文にする・1 行の書き方のキーの中の `?` など）を黙って通すので、大きい台帳を読む道具が名指しで使うだけにする
+- 原本へ書く道具は、書く前に check_keys を通す（tools/import_base.py の swap は中で通す）。前の版で書き換わった原本は spec_check の Y7 が知らせる
 - 使う名前は PyYAML と同じ（safe_load・safe_dump・compose・YAMLError など）。ここに無い名前が要るときは、下の import に足す
 
 直の読み込みが増えたら汎用版の tests/harness/test_source_yaml_entry.py が落とす。
 """
 from __future__ import annotations
+
+import re
 
 import yaml as _yaml
 from yaml import (CollectionEndEvent, CollectionStartEvent, MappingNode, NodeEvent, ScalarEvent, ScalarNode,  # noqa: F401
@@ -46,3 +49,35 @@ else:   # libyaml の無い環境
 
 def safe_load(stream):
     return load(stream, Loader=SafeLoader)
+
+
+# ---------------------------------------------------------------- 書き換わったキーを見つける
+_MAYBE = re.compile(r"\b(?:true|false)[ \t]*:", re.I)   # 読む前のふるい（組み立ては遅いので、当たるファイルだけ読む）
+
+
+def bool_keys(text: str) -> list[tuple[int, str]]:
+    """引用符の無い true・false のキーの (行, 書かれた字)。`yes:`・`no:` を前の読み方で読んで書き戻すと、この形になる。"""
+    if not _MAYBE.search(text):
+        return []
+    out, stack, seen = [], [compose(text, Loader=SafeLoader)], set()
+    while stack:
+        node = stack.pop()
+        if node is None or id(node) in seen or isinstance(node, ScalarNode):
+            continue
+        seen.add(id(node))
+        if isinstance(node, MappingNode):
+            out += [(k.start_mark.line + 1, k.value) for k, _ in node.value if k.tag == _BOOL and k.value.lower() in ("true", "false")]
+            stack += [x for pair in node.value for x in pair]
+        else:
+            stack += node.value
+    return sorted(out)
+
+
+def check_keys(before: str, after: str, name: str) -> None:
+    """原本へ書く前の確かめ。書く前に無かった true・false のキーが増えていたら ValueError（呼ぶ側は書かない）。
+    読む入口が直っていれば起きない。書く側が読み直して比べても、同じ読み方では気づけないので、書かれた字で見る。"""
+    now = bool_keys(after)
+    if len(now) > len(bool_keys(before)):
+        where = "・".join(f"{line} 行の {key}:" for line, key in now[:5])
+        raise ValueError(f"{name}: 書いた後の YAML に、前に無かった true・false のキーがある（{where}）。"
+                         "原本の yes・no・on・off のキーが化けたので書かなかった")

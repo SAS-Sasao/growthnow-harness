@@ -167,6 +167,8 @@ def swap(path: pathlib.Path, read: str, new: str) -> None:
     """読んだ時の中身のままなら new に入れ替える（compare-and-swap）。比べた後に入った別の保存を消さないために、書く直前にもう一度比べる。
     別の名前に書いてから置き換えるので、書きかけは残らない。比べると置き換えるの間の瞬間は、ファイルでは塞げない。"""
     path = pathlib.Path(path)
+    if path.suffix in (".yaml", ".yml"):
+        yaml.check_keys(read, new, path.name)
     tmp = path.with_name(path.name + ".importing")
     tmp.write_text(new, encoding="utf-8")
     shutil.copymode(path, tmp)

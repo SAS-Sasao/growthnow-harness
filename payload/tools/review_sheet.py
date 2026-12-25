@@ -1879,6 +1879,7 @@ def write_wbs(text: str, new_items: dict[int, dict]) -> str:
     行に steps があれば steps の値だけを、無ければ行が流れの形 {…} なら行ごと、塊の形なら steps の 1 行を足す。
     書いた後に読み直し、狙った行の他が変わっていないことを確かめる（確かめられなければ ValueError）。"""
     import source_yaml as yaml
+    before = text
     want = yaml.safe_load(text)
     for i, it in new_items.items():
         want["wbs"]["items"][i] = it
@@ -1904,6 +1905,7 @@ def write_wbs(text: str, new_items: dict[int, dict]) -> str:
             text = text[:k] + f"\n{ind}steps: {_flow(new_items[i]['steps'])}" + text[k:]
     if yaml.safe_load(text) != want:
         raise ValueError("WBS を書いた後の plan.yaml が、狙った行の他も変わっている（書かない）")
+    yaml.check_keys(before, text, "plan.yaml")
     return text
 
 

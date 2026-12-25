@@ -32,6 +32,7 @@ levels:
   B1: {level: 低, from: file, what: 問合せの blocks と行の inquiry・question が片方だけ, why: tools/inquiries.py link でそろう記録の揃え}
   Y4: {level: 高, from: file, what: 生きている行が削除にした行を指す, why: 参照先が無い}
   Y6: {level: 中, from: file, what: 参照の項目の値が ID の形でない, why: 参照として読まれず、実在が確かめられない}
+  Y7: {level: 高, from: file, what: キーが true・false に書き換わっている, why: 元のキー（yes・no など）で読まれず、番号や例が文書から消える}
   # ── 原本の置き場所・決定・様式・文書の目録 ──
   M1: {level: 中, from: file, what: 原本に meta（どの文書の元か）が無い, why: 人が読む文書に中身が出ず、読み手が見られない}
   M2: {level: 高, from: file, what: meta.renders_to が空・目録に無い文書や章を指す, why: 参照先が無い}

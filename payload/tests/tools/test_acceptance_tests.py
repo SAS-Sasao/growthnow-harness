@@ -65,6 +65,19 @@ def test_外部_IF_一覧の引き継ぎ先は外部結合テスト仕様書():
     assert "DOC-T08" in to and "DOC-T03" not in to, to
 
 
+def test_外部_IF_一覧の位置づけの文は_組の箱に含めた外部結合テスト仕様書への引き継ぎを書く():
+    """外部結合テスト仕様書は関連の図で外部 IF 一覧の箱に含める（map_with）。箱の中の引き継ぎを落とすと、両方の客先向けの
+    位置づけに「内容を受ける次の成果物は、目録にまだ無い」と出る（2026-12-25 に作り直した雛形で見つけた）。"""
+    import design_books
+    import doc_map
+    m = doc_map.model(CATALOG)
+    d15 = "".join(doc_map.position_text(m, "DOC-D15"))
+    assert "外部結合テスト仕様書（外部 IF をまたぐ流れを外部結合テストのシナリオにする）へ引き継ぐ" in d15, d15
+    assert "目録にまだ無い" not in d15, d15
+    t08 = design_books.position_of(design_books.Model(catalog=CATALOG), _doc("DOC-T08"), m)
+    assert "外部 IF 一覧の内容は、外部結合テスト仕様書" in t08 and "目録にまだ無い" not in t08, t08
+
+
 def test_全体テスト計画書の目的は今の仕様書の名前で書く():
     purpose = str(_doc("DOC-T01").get("purpose"))
     assert "内部結合" in purpose and "外部結合" in purpose

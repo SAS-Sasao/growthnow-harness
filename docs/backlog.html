@@ -1140,6 +1140,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="内容"><div class="cw xl">影響の記録（<code>docs/00-project/impact-reviews.yaml</code>）の <code class="nw">file</code> を決まった置き場所の外に手で書くと、<code class="nw">impact.py --stage</code> が KeyError で落ちる。道具が書く記録では起きない（案件概要の見直し 205a8842）</div></td>
 <td data-label="状態"><div class="cw xl">未着手。次の版で、置き場所の外の行は「読めない行」として関門の未確認に回し、落とさない</div></td>
 </tr>
+<tr>
+<td data-label="番号">442</td>
+<td data-label="内容"><div class="cw xl">影響の道具（<code class="nw">impact.py</code>）の確認済の戻し方の直しが 4 回続けて別の穴を作った（案件概要の見直しの F・H・I・753a96ef）。原因は、言い換えだけか・注記だけかを、確認した時点でなく比べる元の版との差で決めていること</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の版）。名前を対応表で一番古い名前に戻し、注記を除いた形の指紋を確認の時に記録に持つ。比べる元が要らなくなり、戻すかどうかは「確認した時の指紋と今の指紋が同じか」の 1 つで決まる。操作の並びの試験（<code class="nw">test_impact.py</code>）はそのまま使う</div></td>
+</tr>
 </tbody>
 </table>
 </div>

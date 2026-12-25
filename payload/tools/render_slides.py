@@ -4588,7 +4588,7 @@ def r_org(deck, root, sec):
                 break
         split = bool(hidden)   # 全員の名前が 1 枚目に出たなら、続く枚も案内も要らない
     meets = st.get("meetings", [])
-    n_role = sum(len(x) for v in (full if split else sides).values() for x in v)   # 題の役割の数は、続く枚に送った組も数える
+    n_role = sum(len(x) for v in (full if split else sides).values() for x in v) + len(unsided)   # 題の役割の数は、続く枚に送った組と所属が未記入の役割も数える
     title = _msg(sec, f"体制: 役割 {n_role} つを会議体 {len(meets)} つでつなぐ。未決の箱 {tbd_n}・担当未定の役割 {len(unassigned)}")
     s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
     y = (items_bottom(items) if items else BODY_TOP) + Inches(0.08)

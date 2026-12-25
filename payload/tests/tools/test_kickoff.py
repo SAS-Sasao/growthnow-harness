@@ -663,7 +663,7 @@ def test_KO_UT_52_Skillの手順はそのとおりに進められる():
         subs = _choices(tool)
         if not subs:
             continue
-        for m in re.finditer(rf"tools/{tool}\.py(?: (\S+))?", skill):
+        for m in re.finditer(rf"python tools/{tool}\.py(?: ([\w-]+))?", skill):   # 呼び出し（uv run python …）だけ。道具の名前を挙げた所は見ない
             assert m.group(1) in subs, f"tools/{tool}.py の後にサブコマンドが無い（{m.group(0)}。{sorted(subs)}）"
     assert "estimate.py init" in skill
     stages = {int(x) for x in re.findall(r"^\| (\d+) ", skill, re.M)}

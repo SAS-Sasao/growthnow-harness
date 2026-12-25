@@ -982,7 +982,7 @@ def revision_sheet(wb, rows: list[list[str]], by: list[tuple[str, str]] | None =
     ST.excel_table(ws, 3, 1, 3 + len(body), n, id_col=1)
     DL.fit_rows(ws, 4, 3 + len(body), list(range(1, n + 1)))
     for i, r in enumerate(body, 4):   # 英字の名前は語の途中で折れないので、字の数で見た高さでは足りないことがある
-        need = max(_word_lines(str(r[j]), REV.COLUMNS[j][2]) for j in range(n) if REV.COLUMNS[j][0] in ("author", "reviewer", "approver"))
+        need = max([1, *(_word_lines(str(v), c[2]) for v, c in zip(r, REV.COLUMNS) if c[0] in ("author", "reviewer", "approver"))])
         ws.row_dimensions[i].height = max(ws.row_dimensions[i].height or 0, DL.row_height_pt(need, DL.font_size(ws.cell(row=i, column=5))))
     DL.print_setup(ws, (3, 3), {"orientation": "landscape"})
     return ws

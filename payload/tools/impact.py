@@ -58,6 +58,7 @@ NOTE_KEYS = {"status", "inquiry", "source", "decided_by", "open", "blocks", "ans
 # 根拠の参照: 後の段が前の段を根拠に挙げるだけの参照。たどると要件の中・前の段へ広がる（試しの案件で 612 件）
 BASIS_KEYS = {"basis", "inquiry", "blocks", "source", "decided_by", "affects", "supersedes", "question", "decision", "decisions"}
 RESULTS = ("直した", "直さなくてよい")
+DECISION_TOP = 3   # 決定の案内に出す affects の先の数（試しの案件で 100 件近くが 1 行に並んだ）
 _LOADER = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # libyaml があれば 10 倍ほど速い（結果は同じ）。時間の 9 割は YAML を読む所だった
 
 
@@ -487,11 +488,11 @@ def stage_markdown(res: dict) -> str:
              f"要確認の組: {len(res['pairs'])} 件（確認済 {len(res['confirmed'])} 件）・下流の文書: {len({p['file'] for p in res['pairs']})} 件",
              f"後の段で確かめる組: {len(res.get('deferred') or [])} 件（確かめる段の行を経てだけ届く組。その段を --stage で確かめるまで関門を止める）",
              f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件（注記だけ・言い換えだけは要確認にしない）",]
-    dec = res.get("decision_affects") or {}
-    if dec:
-        ids = sorted({i for v in dec.values() for i in v})
-        lines.append(f"決定の変更は下流の組に出ない。affects の先（{'・'.join(ids) or 'affects が空'}）を手で起点に足す"
-                     f"（変わった決定: {'・'.join(dec)}。下流は `python tools/impact.py --ids {','.join(ids) or '<ID>'}` で出す）")
+    for dc, ids in (res.get("decision_affects") or {}).items():   # 決定ごとに 1 行。affects の先は件数と先頭 3 件（全部は --json）
+        top = ids[:DECISION_TOP]
+        more = f" ほか {len(ids) - len(top)} 件" if len(ids) > len(top) else ""
+        lines.append(f"決定 {dc} の変更は下流の組に出ない。affects の先 {len(ids)} 件（{'・'.join(top) or 'affects が空'}{more}）を手で起点に足す"
+                     f"（下流は `python tools/impact.py --ids {','.join(top) or '<ID>'}` で出す。全部は --json の decision_affects）")
     lines.append("")
     if res["pairs"]:
         lines += ["### 要確認の組", "", "| 組の ID | 起点 | 下流の文書 | 段 | 内訳（行） |", "|---|---|---|---|---|"]

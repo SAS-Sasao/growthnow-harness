@@ -979,6 +979,9 @@ def test_体制図を分けたとき_1_枚目に続く枚の案内を必ず出�
     root, items = _org_root(tmp_path, rows)
     prs = Presentation(str(_org_deck(tmp_path, root)))
     assert len({n for n, _ in _org_boxes(prs)}) >= 2
+    for page in list(prs.slides)[1:]:   # 組の枚の冒頭の文は、その枚の中身を言う（矢印の無い枚で矢印を説明しない）
+        lead = next(x for x in page.shapes if x.name == "冒頭の文").text_frame.text
+        assert "矢印" not in lead and "担当の組" in lead, lead
     first = prs.slides[0]
     guide = [sh for sh in first.shapes if sh.name == "続く枚の案内"]
     assert guide and "続く枚" in guide[0].text_frame.text
@@ -1006,6 +1009,8 @@ def test_体制図の問合せの矢印は両向きで_窓口を内側に置い�
     cs = _edge(s, cust_win, dev_win)
     assert cs and _ends(cs) == (True, True)   # 問合せと回答なので両向き
     assert not _edge(s, cust_win, dev_pm)
+    names = [x.name for x in s.shapes]
+    assert any(n.startswith("線:team9") for n in names) and not any(n.startswith("線:team10") for n in names)   # 担当は PM の下につなぐ（窓口の下にしない）
     lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text
     assert "2 つの窓口をつなぐ" in lead and "{" not in lead
 

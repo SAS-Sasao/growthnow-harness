@@ -470,7 +470,9 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
 def _day(v):
-    """回した日（引用符の無い日付は date 型、引用符つきは文字で来る）。実在しない日・形の違う日は None。"""
+    """回した日（引用符の無い日付は date 型、引用符つきは文字で来る）。実在しない日・形の違う日・時刻つきは None。"""
+    if isinstance(v, datetime.datetime):   # 引用符の無い時刻つき（2027-09-10 10:00:00）。date と比べられないので行の誤りにする
+        return None
     if isinstance(v, datetime.date):
         return v
     try:
@@ -489,14 +491,16 @@ def ran_problems(ran) -> list[str]:
             out.append(f"{at}が {{with, date, result}} の形でない（{_s(rec)}）")
             continue
         flipped = [k for k in rec if isinstance(k, bool)]
-        out += [f"{at}のキー「{k}」は YAML で真偽値に化けた on・yes・no・off（回した日は date と書く）" for k in flipped]
+        out += [f"{at}のキー「{'on か yes' if k else 'no か off'}」は YAML で真偽値に化ける（回した日は date と書く）" for k in flipped]
         out += [f"{at}の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if not isinstance(k, bool) and k not in RAN_KEYS]
         if _s(rec.get("with")) not in RAN_WITH:
             out.append(f"{at}の with「{_s(rec.get('with'))}」は {'・'.join(RAN_WITH)} のどれでもない")
         if _s(rec.get("result")) not in RAN_RESULT:
             out.append(f"{at}の result「{_s(rec.get('result'))}」は {'・'.join(RAN_RESULT)} のどれでもない（結果の無い記録は書かない）")
         day = _day(rec.get("date"))
-        if day is None and not (flipped and _empty(rec.get("date"))):
+        if isinstance(rec.get("date"), datetime.datetime):
+            out.append(f"{at}の date「{_s(rec.get('date'))}」に時刻がある（回した日だけを YYYY-MM-DD で書く）")
+        elif day is None and not (flipped and _empty(rec.get("date"))):
             out.append(f"{at}の date（回した日付）「{_s(rec.get('date'))}」が無いか、実在する YYYY-MM-DD でない")
         if day is not None and prev is not None and day < prev:
             out.append(f"{at}の date {day} が前の行の {prev} より戻る（記録は回した順に下へ足す）")

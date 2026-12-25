@@ -269,6 +269,36 @@ def test_同梱の目録のどの箱にも線があるか_下の帯にある(tmp
     assert [d["name"] for i, d in m["docs"].items() if d["phase"] != doc_map.CROSS and i not in linked] == []   # 箱に含めた文書も
 
 
+def test_ほかの文書を含む箱は_どの図でも冊数を名前の後に出す(tmp_path, monkeypatch):
+    """統括の指摘 2026-12-25「重ねた箱は、何冊入っているかが今は見えない」。"""
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    monkeypatch.setattr(render, "MAP", m)
+    for p in (render.map_plan(), rs.doc_map_plan(m)):
+        seen = 0
+        for _, _, r in DMG.rows(p["lay"]):
+            n = len({i for i, _ in p["m"]["members"][r["id"]]} - {r["id"]})
+            text = "".join(r["lines"])
+            assert text.endswith(f"＋{n}") if n else "＋" not in text, (r["id"], n, text)
+            seen += bool(n)
+        assert seen >= 5
+
+
+def test_スライドでは_箱に含めた文書の名前を_次の枚の表で全部読める(deck, tmp_path, monkeypatch):
+    cat = case(tmp_path, "A")
+    monkeypatch.setattr(rs.REFS, "load_inputs", lambda root: [RFP])
+    rs.REF = REFS.Refs()
+    n0 = len(deck.slides)
+    rs.front_pages(deck, tmp_path, cat, "DOC-R02", [])
+    titles = [x["title"] for x in deck.slides[n0:]]
+    at = titles.index("この文書の位置づけ")
+    assert titles[at + 1].startswith("位置づけの図の箱に含む文書")
+    cells = "".join(c.text for x in deck.slides[n0 + at + 1:] if x["title"].startswith("位置づけの図の箱に含む文書")
+                    for y in x["slide"].shapes if y.has_table for row in y.table.rows for c in row.cells)
+    p = rs.doc_map_plan(doc_map.model(cat, [RFP]))
+    inside = [n for b, ms in p["m"]["members"].items() for i, n in ms if i != b]
+    assert len(inside) > 20 and [n for n in inside if re.sub(r"\s", "", n) not in re.sub(r"\s", "", cells)] == []
+
+
 def test_移行計画書は要件定義_移行手順書は移行の列で_移行設計書を通ってつながる(tmp_path):
     m = doc_map.model(case(tmp_path, "A"), [RFP])
     assert (m["docs"]["DOC-P03"]["phase"], m["docs"]["DOC-P06"]["phase"]) == ("要件定義", "移行")

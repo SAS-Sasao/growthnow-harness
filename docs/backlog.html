@@ -3043,6 +3043,30 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<h3 id="s-440-441-単体テストの受け持ち-U3-の残り-2026-12-25-PR-114-の独立レビューで-後でよいとしたもの">440・441 単体テストの受け持ち（U3）の残り（2026-12-25。PR #114 の独立レビューで、後でよいとしたもの）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">440</td>
+<td data-label="確かめたこと"><div class="cw xl">周の始めに、その feature が受け持つ単体テスト仕様（UT）の一覧を出す命令が無い。<code class="nw">build-loop</code> の 1 章の 4 は長い決め方を AI に手で当てさせ、答え合わせは確定の後の U3 になる</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。<code class="nw">spec_check.py</code> の <code class="nw">unit_owners</code> を使って一覧を出す命令を足し、Skill の文は「この命令の結果」にする</div></td>
+</tr>
+<tr>
+<td data-label="番号">441</td>
+<td data-label="確かめたこと"><div class="cw xl">受け持ちの feature が無い UT は、確定できない feature（載せるテストが無く <code class="nw">test_lock.py lock</code> が断る）が 1 本でもあると、求められないまま残る。U3 の情報の行に件数と番号は出る。試しの案件では 0 件</div></td>
+<td data-label="未確認・案"><div class="cw">決めは要らない。件数が出た案件で、UT の <code class="nw">fn</code> か feature のタグを足す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 </main>
 </div>
 <script>

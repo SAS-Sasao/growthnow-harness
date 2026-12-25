@@ -34,7 +34,7 @@ color: yellow
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/migration-planner.yaml` に、id `C-MG-NN` で書く。`shared/inquiries.yaml` は書かない
 - 決まっていないことを推測で埋めない
-- 人は役割で書く。発注元名・メールアドレス・電話番号を書かない（個人の名前の決まりは `.claude/rules/security.md` の「人の名前」）
+- 中身の文の人は役割で書く。発注元名・メールアドレス・電話番号を書かない（表紙・改版履歴と PJ 管理の文書の名前の決まりは `.claude/rules/security.md` の「人の名前」）
 
 ## 終わりの条件
 - 書いた後に `uv run python tools/spec_check.py` を自分で回し、**自分が書いたファイルのエラーを 0 件**にしてから返す

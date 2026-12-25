@@ -35,7 +35,7 @@ PJ 計画書とスケジュールを書く。体制は役割で書く。**WBS（
 - 問合せの候補は `docs/01-requirements/shared/candidates/pm-planner.yaml` に、id `C-PM-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない。自分の文書から候補を指すときも `C-PM-NN` で書いてよい。番号（`INQ-NNN`）はリードが `tools/inquiries.py merge` で振り、参照も置き換える
 - コード（`src/`）・仕様書（`specs/`）・テストは書かない
 - 決まっていないことを推測で埋めない。`TBD` と書き、問合せの候補（`INQ`）か未決（`Q`）にしてリードに回す
-- 要件・計画の本文の人は役割で書き、参画者の表（stakeholders.yaml の items）には名前で書く。メールアドレス・電話番号は書かない（個人の名前の決まりは `.claude/rules/security.md` の「人の名前」）
+- 要件・計画の中身の文の人は役割で書き、参画者の表（stakeholders.yaml の items）には名前で書く。メールアドレス・電話番号は書かない（表紙・改版履歴と PJ 管理の文書の名前の決まりは `.claude/rules/security.md` の「人の名前」）
 - 用語集で確定した用語だけで書く。無い言葉は自分で定義せず、候補としてリードに回す
 
 ## 終わりの条件

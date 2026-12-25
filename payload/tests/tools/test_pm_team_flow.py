@@ -67,8 +67,8 @@ def agreed_project(tmp_path: pathlib.Path) -> pathlib.Path:
                                                "notify": "提出のチケット"}}}})
     write(root, STAKE, {
         "meta": {"title": "関係者", "renders_to": [{"doc": "DOC-R01", "part": "2"}], "names": "fictional"},   # 公開のリポジトリの試しは架空の名前と印
-        "items": [{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "name": "発注 花子", "decides": ["要件の確定"]},
-                  {"id": "SH-02", "role": "開発側の PM", "dept": "開発部", "name": "開発 太郎", "decides": ["進め方"]}],
+        "items": [{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "side": "発注元", "name": "発注 花子", "decides": ["要件の確定"]},
+                  {"id": "SH-02", "role": "開発側の PM", "dept": "開発部", "side": "開発側", "name": "開発 太郎", "decides": ["進め方"]}],
         "meetings": [{"name": "定例", "purpose": "進み具合の確認", "frequency": "週 1 回", "attendees": ["SH-01", "SH-02"],
                       "minutes": "文書の共有の場"}]})
     write(root, EST, {
@@ -335,8 +335,8 @@ FLOW = {
     "KO.6.2": ("印-期限を過ぎた扱い", "印-期限を過ぎた扱い", ["P01.review", "P19.review"]),
     "KO.7": ([{"name": "印-会議体", "purpose": "進み具合の確認", "frequency": "週 1 回", "attendees": ["SH-01", "SH-02"]}],
              "印-会議体", ["R13", "P19.meetings"]),
-    "KO.8": ([{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "name": "印-発注元の名前", "decides": ["要件の確定"]},
-              {"id": "SH-02", "role": "開発側の PM", "dept": "開発部", "name": "開発 太郎", "decides": ["進め方"]}],
+    "KO.8": ([{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "side": "発注元", "name": "印-発注元の名前", "decides": ["要件の確定"]},
+              {"id": "SH-02", "role": "開発側の PM", "dept": "開発部", "side": "開発側", "name": "開発 太郎", "decides": ["進め方"]}],
              "印-発注元の名前", ["R12", "P01.team", "R13"]),   # 参画者は名前で書く（オーナー 12-25 10:00）
     "KO.9": ([{"name": "印-リスクの積み", "kind": "リスク", "ratio": 0.05, "basis": "過去の案件の実績"}], "印-リスクの積み", ["P90"]),
     "KO.9.1": (0.23, "23%", ["P90"]),
@@ -464,7 +464,7 @@ def empty_value(item_id: str, v):
             "KO.2.1": [v],
             "KO.4": {"name": v, "where": v, "how": v, "notify": v},
             "KO.7": [{"name": v, "frequency": v}],
-            "KO.8": [{"id": "SH-01", "role": "発注元の PM", "dept": v, "decides": ["要件の確定"]}],
+            "KO.8": [{"id": "SH-01", "role": "発注元の PM", "dept": v, "side": "発注元", "decides": ["要件の確定"]}],
             "KO.9": [{"name": v, "kind": v, "ratio": v}]}.get(item_id, v)
 
 

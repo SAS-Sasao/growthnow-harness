@@ -156,3 +156,135 @@ def test_refs_はフォルダだけの前のパスを一覧に出し_書き換�
     assert "docs/templates/README.md:1: 20-requirements/" in folders
     assert "README.md:2:" not in folders and "README.md:3:" not in folders   # 3 行目はファイルのパスとして直す
     assert doc.read_text(encoding="utf-8") == text + f"[計画書](deliverables/{C.MOVES['10-pm/DOC-P01_PJ計画書.html']})\n"
+
+
+# ---------------------------------------------------------------- 段のフォルダの前の構成（2026-12-25 まで）から移す
+def flat_case(tmp_path: pathlib.Path) -> pathlib.Path:
+    return C.legacy_case(tmp_path, C.MOVES_FLAT, C.STAYS_FLAT)
+
+
+def test_段のフォルダの前の土台は_移す先と_1_対_1(tmp_path):
+    root = flat_case(tmp_path)
+    assert C.tree(root / "deliverables") == sorted([*C.MOVES_FLAT, *C.STAYS_FLAT])
+    assert len(set(C.MOVES_FLAT.values())) == len(C.MOVES_FLAT) and not set(C.MOVES_FLAT) & set(C.MOVES_FLAT.values())
+    assert not set(C.MOVES_FLAT.values()) & set(C.STAYS_FLAT)
+
+
+def test_段のフォルダの前の構成は_設計とテストの文書を段のフォルダへ移し_名前を変えた文書は名前も変える(tmp_path):
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert dp().pending(out, yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))).startswith("前の構成のまま")
+    assert migrate(root) == 0
+    assert after(out) == {C.MOVES_FLAT.get(k, k): v for k, v in before.items()}
+    left = sorted(p.name for p in (out / "30-設計").iterdir())
+    assert left == ["31-基本設計", "32-詳細設計"], left   # 前の文書のフォルダは空になって消える
+    assert sorted(p.name for p in (out / "40-テスト").iterdir()) == ["41-単体テスト", "42-内部結合テスト"]
+    assert not (out / "60-インフラ").exists() and not (out / "99-補足資料").exists()   # フェーズに無いフォルダは空になって消える
+    assert not any(p.name.startswith("DOC-P03") for p in (out / "10-PJ管理").iterdir())
+    assert migrate(root) == 0 and after(out) == {C.MOVES_FLAT.get(k, k): v for k, v in before.items()}   # 2 回目は何もしない
+
+
+def test_段のフォルダの前の構成も_戻せる(tmp_path):
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert migrate(root) == 0
+    assert migrate(root, "--undo") == 0
+    assert after(out) == before
+
+
+def test_段のフォルダの前の構成を指すパスを_refs_が書き換え_フォルダで指す書き方も直す(tmp_path, capsys):
+    root = flat_case(tmp_path)
+    assert migrate(root) == 0
+    doc = root / "docs/notes.md"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text("[機能一覧](deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html)\n"
+                   "機能詳細設計書は deliverables/30-設計/DOC-D21_機能詳細設計書/ の下\n"
+                   "結合テスト: deliverables/40-テスト/DOC-T03_結合テスト仕様書/DOC-T03_結合テスト仕様書.xlsx\n"
+                   "知らない: 30-設計/DOC-D99_知らない/x.html\n", encoding="utf-8")
+    capsys.readouterr()
+    assert dp().main(["refs", "--apply", "--root", str(root)]) == 0
+    said = capsys.readouterr().out
+    assert doc.read_text(encoding="utf-8").splitlines()[:3] == [
+        "[機能一覧](deliverables/30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html)",
+        "機能詳細設計書は deliverables/30-設計/32-詳細設計/DOC-D21_機能詳細設計書/ の下",
+        "結合テスト: deliverables/40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書/DOC-T03_内部結合テスト仕様書.xlsx"]
+    folders = said.split("前のパスを指している所")[0]
+    assert "docs/notes.md:4: 30-設計/DOC-D99_知らない/x.html" in folders   # 行き先の決まらない前のパスは一覧に出すだけ
+
+
+def test_英語の工程のフォルダの構成からも_段のフォルダへ直に移す(tmp_path):
+    """0.7 の前の構成（30-design・40-test）は、段のフォルダの前の構成を通らずに今の置き場所へ移す。"""
+    root = C.legacy_case(tmp_path)
+    out = root / "deliverables"
+    (out / "40-test/DOC-T03_結合テスト仕様書.html").write_text("前の結合テスト仕様書", encoding="utf-8")
+    assert migrate(root) == 0
+    assert (out / "40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書/DOC-T03_内部結合テスト仕様書.html").read_text(
+        encoding="utf-8") == "前の結合テスト仕様書"
+    assert (out / "30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx").is_file()
+    assert (out / "40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx").is_file()
+    assert not any(p.name.startswith("DOC-") for p in (out / "30-設計").iterdir())
+
+
+# ---------------------------------------------------------------- どちらの構成からも 1 回で移り、数と中身が変わらない（オーナー 2026-12-25「フェーズ準拠で分ける」）
+NEW_TOP = {"00-共通", "10-PJ管理", "20-要件定義", "30-設計", "40-テスト", "50-実装", "60-移行", "70-運用保守", "90-その他",
+           "DOC-X01_成果物一覧.xlsx", "_trace.html", "assets", "index.html", "_incoming", "_移動の記録.yaml"}
+
+
+@pytest.mark.parametrize("case", ["英語の構成", "1 つ前の構成"])
+def test_どちらの構成からも_1_回で今の木に移り_移す前と後で数と中身のハッシュが一致する(tmp_path, case):
+    import collections
+    root = C.legacy_case(tmp_path) if case == "英語の構成" else flat_case(tmp_path)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert migrate(root) == 0
+    got = after(out)
+    assert len(got) == len(before)
+    assert collections.Counter(got.values()) == collections.Counter(before.values())
+    assert {p.name for p in out.iterdir()} <= NEW_TOP, sorted(p.name for p in out.iterdir())
+    assert dp().pending(out, yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))) == ""
+    assert migrate(root) == 0 and after(out) == got   # 2 回目は何もしない
+
+
+def test_2_回移した案件の英語のパスも_refs_が今の置き場所まで_1_回で書き換える(tmp_path, capsys):
+    """英語の構成 → 1 つ前の構成（前の版の移し替えの記録）→ 今の構成。行き先が別の行の移す前なら、最後までたどる（独立レビュー 3）。"""
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    first = [{"from": k, "to": C.v08(v), "sha256": "0" * 64} for k, v in C.MOVES.items()]
+    (out / "_移動の記録.yaml").write_text(yaml.safe_dump({"meta": {"title": "前の版"}, "items": [
+        {"date": "2026-12-20", "version": "0.8.2", "status": "済", "count": len(first), "moves": first}]},
+        allow_unicode=True, sort_keys=False), encoding="utf-8")
+    assert migrate(root) == 0
+    doc = root / "docs/notes.md"
+    doc.parent.mkdir(parents=True, exist_ok=True)
+    doc.write_text("[機能一覧](deliverables/30-design/DOC-D11_機能一覧.html)\n"
+                   "方針: deliverables/60-infra/DOC-I01_インフラ方針書.html\n"
+                   "計画: deliverables/10-pm/DOC-P03_移行計画書.pptx\n"
+                   "機能詳細設計書は deliverables/30-design/機能詳細設計書/ の下\n", encoding="utf-8")
+    capsys.readouterr()
+    assert dp().main(["refs", "--apply", "--root", str(root)]) == 0
+    lines = doc.read_text(encoding="utf-8").splitlines()
+    assert lines == ["[機能一覧](deliverables/30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html)",
+                     "方針: deliverables/20-要件定義/DOC-I01_インフラ方針書/DOC-I01_インフラ方針書.html",
+                     "計画: deliverables/60-移行/DOC-P03_移行計画書/DOC-P03_移行計画書.pptx",
+                     "機能詳細設計書は deliverables/30-設計/32-詳細設計/DOC-D21_機能詳細設計書/ の下"]
+    for x in lines:   # 書き換えた先は、どれも今あるファイルかフォルダ
+        path = x.split("deliverables/", 1)[1].split(")")[0].split(" ")[0]
+        assert (out / path).exists(), path
+
+
+def test_案件が足した段の無い文書は工程の直下が今の置き場所で_残りものとは言わず_段が決まらないと出す(tmp_path):
+    """目録に phase・test_level の無い設計とテストの文書は、工程のフォルダの直下に置く。そこを前の構成の残りとは言わない（独立レビュー 9）。"""
+    m = dp()
+    root = C.make(tmp_path)
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    cat["documents"].append({"id": "DOC-T50", "name": "性能テスト仕様書", "stage": "テスト", "formats": ["html"]})
+    (root / "docs/documents.yaml").write_text(yaml.safe_dump(cat, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    f = root / "deliverables/40-テスト/DOC-T50_性能テスト仕様書/DOC-T50_性能テスト仕様書.html"
+    f.parent.mkdir(parents=True)
+    f.write_text("案件の文書", encoding="utf-8")
+    assert m.doc_dir(cat["documents"][-1]) == "40-テスト/DOC-T50_性能テスト仕様書"
+    assert m.leftovers(root / "deliverables", cat) == []
+    assert [x.split(":")[0] for x in m.undecided(cat)] == ["DOC-T50"]
+    assert "test_level" in m.undecided(cat)[0]

@@ -122,7 +122,7 @@ def test_毎回同じバイト列になり_check_は原本の変化を見つけ�
 
 
 def test_公的な様式の文書は補足資料のフォルダに出し_成果物一覧と関連の図には出さず_古い置き場所は消す(tmp_path):
-    """オーナー指摘 99: 作る仕組みは残し、deliverables/99-補足資料/ に入れる。成果物一覧・関連の図・位置づけの図には出さない。
+    """オーナー指摘 99: 作る仕組みは残し、deliverables/00-共通/補足資料/ に入れる。成果物一覧・関連の図・位置づけの図には出さない。
     例外: 実際に使う台帳（課題管理簿 DOC-P12-DS・リスク管理簿 DOC-P13-DS）は -DS でも補足資料にしない（目録に supplement を付けない）。"""
     root = make(tmp_path)
     out = root / "out"
@@ -134,7 +134,8 @@ def test_公的な様式の文書は補足資料のフォルダに出し_成果�
     cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
     sup = {d["id"] for d in cat["documents"] if d.get("supplement")}
     assert sup >= {"DOC-R00-DS", "DOC-P01-DS", "DOC-P02-DS"} and not sup & {"DOC-P12-DS", "DOC-P13-DS"}
-    assert ds and all(x.startswith(render.DP.SUPPLEMENT + "/") == (x.split("/")[1].split("_")[0] in sup) for x in ds), ds
+    doc_id = lambda x: next(t for t in x.split("/") if t.startswith("DOC-")).split("_")[0]   # 補足資料は 00-共通/補足資料/ の下で 1 段深い
+    assert ds and all(x.startswith(render.DP.SUPPLEMENT + "/") == (doc_id(x) in sup) for x in ds), ds
     assert any(x.startswith("10-PJ管理/DOC-P12-DS_") for x in ds) and any(x.startswith("10-PJ管理/DOC-P13-DS_") for x in ds)
     assert not old.exists()
     index = re.sub(r'(?s)<details class="legend-box">.*?</details>', "", (out / "index.html").read_text(encoding="utf-8"))   # 凡例の ID の例は除く

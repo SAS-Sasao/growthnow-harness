@@ -429,7 +429,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>横（列）</td>
-<td><div class="cw xl">フェーズの名前（目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。上の帯に、フェーズの全部を左から右へ切れ目なく続く矢羽根で並べる。文書のあるフェーズは塗った矢羽根で、下の列と台形でつなぐ。文書の無いフェーズは列にせず、名前だけの細い矢羽根（枠だけ）にする。同じフェーズの中で引き継ぎが続くときは、フェーズの中を左右の列に分ける</div></td>
+<td><div class="cw xl">フェーズの名前（目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。上の帯に、フェーズの全部を左から右へ切れ目なく続く矢羽根で並べる。どの矢羽根も、自分のフェーズの列の真上に置く。文書のあるフェーズは塗り、文書の無いフェーズは枠だけの細い矢羽根にして、列の側にも同じ幅の空きを取る。同じフェーズの中で引き継ぎが続くときは、フェーズの中を左右の列に分ける</div></td>
 </tr>
 <tr>
 <td>縦（帯）</td>
@@ -450,6 +450,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>引かない線</td>
 <td><div class="cw xl">斜め・後ろ向きの線は引かず、成果物一覧の「関連の一覧」の表と位置づけの文に書く。後ろ向きのつながりは目録の <code class="nw">phase</code> の誤りの印として、<code class="nw">render.py</code> が件数と一覧を出す</div></td>
+</tr>
+<tr>
+<td>字が下限を割るとき</td>
+<td><div class="cw xl">1 枚のまま、次の順で足りる所まで場所を作る。(1) 成果物一覧は、左右の余白まで広げた枠に置く（各文書の頁は左に目次があり、余白が無い）。(2) <code class="nw">map_group</code> が同じ文書と、線の無い台帳を 1 つの箱に含める。(3) 行の高さを詰める。(4) 同じフェーズ・同じ分野の箱を 4 組まで 1 つにする（つながりが 3 本以上の文書は名前を残す）。それでも割るときの備えが、全体図と分野ごとの図。含めた文書の頁では、含める箱を太い枠にし、図の説明に箱の名前を書く</div></td>
 </tr>
 <tr>
 <td>強調</td>

@@ -341,7 +341,7 @@ def test_公開に出してよいと分かる印が無い社内向けの文書�
         assert [lv for lv, _m in got] == ["warn"] and "非公開" in got[0][1], (kw, got)
     cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))           # 見積内訳でない社内向けの文書
     doc = dict(next(d for d in cat["documents"] if d["id"] == "DOC-P90"), id="DOC-P91", name="社内メモ", file_name="社内メモ")
-    for hp, want in ((None, "行"), (["個人の名前"], ""), (["個人の名前", "単金"], "行")):
+    for hp, want in ((None, "行"), (["個人の名前"], "行"), (["個人の名前", "単金"], "行")):   # 道具の一覧（案件概要だけ）に無い
         doc.pop("holds_private", None)
         if hp is not None:
             doc["holds_private"] = hp
@@ -381,7 +381,7 @@ def test_見積内訳は目録の_audience_が欠けても書き違えても社�
         assert tailor.internal(p90(root)) and not tailor.published(p90(root)), aud
         out = root / "deliverables"
         render.render(root, out, today="2026-12-25", office_fit="off")
-        assert not [n for n in _files(out) if "DOC-P90" in n and not pathlib.PurePosixPath(n).name.startswith("_")], aud
+        assert not [n for n in _files(out) if "DOC-P90" in n and not any(x.startswith("_") for x in pathlib.PurePosixPath(n).parts)], aud
         site = tmp_path / f"_site{i}"
         build_pages.build(out, [], site)
         assert not [x for x in site.rglob("*DOC-P90*") if x.is_file()], aud

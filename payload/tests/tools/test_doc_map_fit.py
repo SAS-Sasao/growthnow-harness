@@ -13,6 +13,7 @@ from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE
 
 import doc_map
+import doc_map_grid as DMG
 import refs as REFS
 import render
 import render_forms
@@ -178,24 +179,98 @@ def _html(monkeypatch, cat, focus=None):
     return render.map_figure_html("index.html", focus)
 
 
-@pytest.mark.parametrize("at,width", [(None, 1265), ("DOC-R01", 990)])   # 成果物一覧と、左に目次のある各文書の頁
 @pytest.mark.parametrize("n,figs", [("A", 1), ("B", 1)])
-def test_画面の図は_1366x768_で_12px_以上になる縦横で_全体が_1_画面に入る(tmp_path, monkeypatch, n, figs, at, width):
-    h = _html(monkeypatch, case(tmp_path, n), at)
+def test_画面の図は_1366x768_で_12px_以上になる縦横で_全体が_1_画面に入る(tmp_path, monkeypatch, n, figs):
+    h = _html(monkeypatch, case(tmp_path, n))
     svgs = re.findall(r"<svg.*?</svg>", h, re.S)
     assert len(svgs) == figs
     w, hh = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svgs[0]).groups())
-    k = min(width / w, 650 / hh)
+    k = min(1265 / w, 650 / hh)
     assert min(float(x) for x in re.findall(r'font-size="([\d.]+)"', svgs[0])) * k >= 12.0
     assert "100vh" in svgs[0] and "min-width" not in svgs[0]   # 画面の高さに合わせて縮む
 
 
-def test_成果物一覧の図は_目次の無い頁の左右の余白まで使う(tmp_path, monkeypatch):
-    """1366 幅で左右に 170px ほど空いていた。各文書の頁は左に目次があり、空きが無い。"""
-    cat = case(tmp_path, "A")
-    size = [tuple(map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', _html(monkeypatch, cat, f)).groups())) for f in (None, "DOC-R01")]
-    assert size[0][0] / size[0][1] > size[1][0] / size[1][1] * 1.1
-    assert min(1265 / size[0][0], 650 / size[0][1]) > min(1010 / size[1][0], 650 / size[1][1])
+def _geometry(h):
+    """図の配置（箱・線・字の位置）。強調の色と太さは見ない。"""
+    svg = re.search(r"<svg.*?</svg>", h, re.S).group(0)
+    return re.search(r'viewBox="([^"]+)"', svg).group(1), sorted(re.findall(r' d="([^"]+)"', svg)), sorted(re.findall(r'<text[^>]* x="([\d.]+)" y="([\d.]+)"', svg))
+
+
+@pytest.mark.parametrize("n", ["A", "B"])
+def test_各文書の頁の図は_成果物一覧と同じ配置(tmp_path, monkeypatch, n):
+    """統括の決め 2026-12-25: 一覧と各文書の頁で同じ絵にする。違うのは強調だけ。"""
+    cat = case(tmp_path, n)
+    want = _geometry(_html(monkeypatch, cat))
+    assert want[1] and want[2]
+    for did in ("DOC-R01", "DOC-D01", "DOC-P06"):
+        assert _geometry(_html(monkeypatch, cat, did)) == want, did
+
+
+def test_各文書の頁の図は_目次の上に横いっぱいで置く(monkeypatch):
+    """目次の右に置くと幅が 990px になり、一覧と同じ大きさで出せない。"""
+    h = render.page("題", "<h2>1. 本文</h2>", "<nav class=\"toc\">目次</nav>", "a/b.html", top="<h1>題</h1><svg></svg>")
+    assert h.index("<svg") < h.index("<nav") < h.index("1. 本文")
+    assert h.index('<header class="page-top">') < h.index("<svg") < h.index("</header>") < h.index('<div class="layout">')
+
+
+# ---------------------------------------------------------------- 画面とスライドの並び・計算の時間・浮いた箱
+def _order(p):
+    """図に出ている文書 → (列の左端, 上端)。"""
+    return {r["id"]: (round(b["x"], 1), round(b["y"] + r["dy"], 1)) for _, b, r in DMG.rows(p["lay"])}
+
+
+@pytest.mark.parametrize("n", ["A", "B"])
+def test_スライドの箱の並びは_画面と同じ(tmp_path, monkeypatch, n):
+    """縦横比と字の下限が違うので大きさと含める数は変わってよいが、両方に出ている箱の上下・左右の順は変えない。"""
+    m = doc_map.model(case(tmp_path, n), [RFP])
+    monkeypatch.setattr(render, "MAP", m)
+    web, sld = render.map_plan(), rs.doc_map_plan(m)
+    a, b = _order(web), _order(sld)
+    assert set(web["folded"]) <= set(sld["folded"])   # 画面で含めた文書は、スライドでも同じように含める
+    for x, y in itertools.combinations(sorted(set(a) & set(b)), 2):
+        dx, dy = m["docs"][x], m["docs"][y]
+        if (dx["phase"], dx["area"]) != (dy["phase"], dy["area"]) or doc_map.CROSS in (dx["phase"], dy["phase"]):
+            continue
+        for k in (0, 1):
+            if k == 1 and (a[x][0] != a[y][0] or b[x][0] != b[y][0]):
+                continue   # 上下は、どちらの図でも同じ列にある箱どうしで比べる
+            assert (a[x][k] - a[y][k]) * (b[x][k] - b[y][k]) >= 0, (x, y, a[x], a[y], b[x], b[y])
+
+
+def test_配置を組む回数は_スライドと画面を合わせて_300_回まで(grid, tmp_path, monkeypatch):
+    """時間は機械で変わるので回数で止める（1 回 10〜35 ミリ秒。2026-12-25 に 887 回で 30 秒かかった）。文書の数だけ繰り返しても増えない。"""
+    m = doc_map.model(case(tmp_path, "B"), [RFP])
+    n, real = [0], grid._build
+
+    def count(*a, **k):
+        n[0] += 1
+        return real(*a, **k)
+    monkeypatch.setattr(grid, "_build", count)
+    monkeypatch.setattr(render, "MAP", m)
+    monkeypatch.setattr(rs, "_DOC_MAP_PLANS", {})
+    for _ in range(5):
+        render.map_plan()
+        rs.doc_map_plan(m)
+    assert 0 < n[0] <= 300
+
+
+def test_同梱の目録のどの箱にも線があるか_下の帯にある(tmp_path, monkeypatch):
+    """統括の指摘 2026-12-25「今の画像で移行計画書がどことも線でつながらず浮いている」。"""
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    monkeypatch.setattr(render, "MAP", m)
+    for p in (render.map_plan(), rs.doc_map_plan(m)):
+        on = {i for e in p["lay"]["edges"] for x in e["of"] for i in (x["from"], x["to"])}
+        band = set((p["lay"]["band"] or {}).get("boxes") or {})
+        assert [m["docs"][r["id"]]["name"] for _, _, r in DMG.rows(p["lay"]) if r["id"] not in on | band] == []
+    linked = {i for e in m["links"] for i in (e["from"], e["to"])}
+    assert [d["name"] for i, d in m["docs"].items() if d["phase"] != doc_map.CROSS and i not in linked] == []   # 箱に含めた文書も
+
+
+def test_移行計画書は要件定義_移行手順書は移行の列で_移行設計書を通ってつながる(tmp_path):
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    assert (m["docs"]["DOC-P03"]["phase"], m["docs"]["DOC-P06"]["phase"]) == ("要件定義", "移行")
+    got = {(e["from"], e["to"]) for e in m["links"]}
+    assert {("DOC-P03", "DOC-T01"), ("DOC-P03", "DOC-D04"), ("DOC-D04", "DOC-P06")} <= got
 
 
 def test_画面でも多すぎれば_全体図の後に分野ごとの図を並べる(tmp_path, monkeypatch):

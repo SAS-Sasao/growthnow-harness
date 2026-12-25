@@ -126,6 +126,32 @@ def _items(doc) -> list[dict]:
     return [i for i in (doc.get("items") or [] if isinstance(doc, dict) else []) if isinstance(i, dict)]
 
 
+def scenario_levels(its_doc, xts_doc) -> dict:
+    """テストの段を返す所（ここ 1 つ。design_books・wbs_plan・test_trace・level_cover と証跡が呼ぶ）。
+
+    its_doc・xts_doc は integration-tests.yaml・external-tests.yaml の読んだ中身（ファイルが無ければ None か {}）。
+    外部結合の原本がある案件では、結合テストの原本は全部が内部結合（interfaces の外部 IF は模擬でつなぐ）。
+    外部結合の原本が無い案件（前の版の形。外部 IF を通るシナリオも integration-tests.yaml にあった）では、
+    外部 IF を通る結合テストを外部結合に数え、移すシナリオを moved に返す（止めない）。同じ ID が両方にあれば外部結合の原本を採る。
+    返す: {"内部結合": [IT], "外部結合": [XT と前の版の IT], "moved": [(IT の ID, [外部 IF])], "errors": [文]}"""
+    its, xts = _items(its_doc), _items(xts_doc)
+    legacy = not xts_doc   # 無いか空のファイル（原本の口は無いファイルを {} で返す）
+    xids = {_s(x.get("id")) for x in xts}
+    inner, old, moved, errors = [], [], [], []
+    for it in its:
+        tid = _s(it.get("id"))
+        ifs = [_s(x) for x in _list(it.get("interfaces")) if _s(x)]
+        if tid in xids:
+            errors.append(f"{tid} が {SOURCE['内部結合']} と {SOURCE['外部結合']} の両方にある（{SOURCE['外部結合']} の方を採る。"
+                          f"{SOURCE['内部結合']} から消す）")
+        elif legacy and ifs:
+            old.append(it)
+            moved.append((tid, ifs))
+        else:
+            inner.append(it)
+    return {"内部結合": inner, "外部結合": xts + old, "moved": moved, "errors": errors}
+
+
 def _text(v) -> str:
     if isinstance(v, dict):
         return " ".join(_text(x) for x in v.values())
@@ -326,7 +352,8 @@ def _uses_system(bp: dict) -> bool:
 
 def derive(repo) -> list[dict]:
     """段ごとに要るシナリオの行。{level, kind, target, label, needs, covered_by, got, lack, excluded}。"""
-    its, xts, sts = (_items(repo.d(SOURCE[lv])) for lv in LEVELS)
+    lv_of = scenario_levels(repo.d(SOURCE["内部結合"]), repo.d(SOURCE["外部結合"]))
+    its, xts, sts = lv_of["内部結合"], lv_of["外部結合"], _items(repo.d(SOURCE["総合"]))
     rows: list[dict] = []
     # 内部結合
     screens = {_s(s.get("id")): s for s in _items(repo.d("screens.yaml"))}
@@ -572,9 +599,14 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
             continue
         if not repo.design.get(SOURCE[lv]):
             lacks = [r for r in mine if not r["excluded"] and not r.get("optional")]
+            moved = scenario_levels(repo.d(SOURCE["内部結合"]), repo.d(SOURCE["外部結合"]))["moved"] if lv == "外部結合" else []
+            old = (f"。前の版の形として、外部 IF を通る結合テスト {len(moved)} 本（{'・'.join(i for i, _ in moved)}）を"
+                   f"外部結合に数えた。docs/02-design/06-tests/{SOURCE[lv]} へ移す（観点 aspect と相手と環境 partners を足す）") if moved else ""
+            if moved and not lacks:
+                out.append(("warn", code, where, f"{lv}テストの原本（{SOURCE[lv]}）が無い" + old))
             if lacks:
                 msg = (f"{lv}テストの原本（{SOURCE[lv]}）が無い。設計から{lv}のシナリオが {len(lacks)} 行要る"
-                       "（uv run python tools/level_cover.py --gaps で一覧）")
+                       "（uv run python tools/level_cover.py --gaps で一覧）" + old)
                 if not _listed(repo, SOURCE[lv]):   # 一覧に載る前は meta.renders_to を書けない（M2）。載ったら止める
                     out.append(("info", code, where, msg + "。成果物の一覧（documents.yaml の layout）にまだ載っていないので、設計の承認では止めない"))
                 else:
@@ -645,7 +677,10 @@ def _check_internal(repo) -> list[tuple[str, str, str, str]]:
     """IT の links の両端が、その IT の screens・fn に書いてあるか。"""
     out = []
     where = repo.dp(SOURCE["内部結合"])
-    for t in _items(repo.d(SOURCE["内部結合"])):
+    lv_of = scenario_levels(repo.d(SOURCE["内部結合"]), repo.d(SOURCE["外部結合"]))
+    for e in lv_of["errors"]:
+        out.append(("error", "LV1", where, e))
+    for t in lv_of["内部結合"]:
         tid = _s(t.get("id"))
         have = {_s(x) for k in ("screens", "fn") for x in _list(t.get(k))}
         for ln in sorted(_it_links(t)):

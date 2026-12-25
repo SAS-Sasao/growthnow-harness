@@ -19,6 +19,9 @@ from openpyxl import load_workbook
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import evidence_book as EB  # noqa: E402
+import design_books as DB  # noqa: E402
+import doc_layout as DL  # noqa: E402
+import doc_style as ST  # noqa: E402
 
 SPEC = {
     "meta": {"title": "結合テスト", "renders_to": [{"doc": "DOC-T03", "part": "1"}]},
@@ -1585,3 +1588,145 @@ def test_作り直しは成績書と画面の画像を消さない_成果物の�
 def DP_doc_dir(d: dict) -> str:
     import deliverable_paths as DP
     return DP.doc_dir(d)
+
+
+# ---------------------------------------------------------------- 本物の Excel で開いた見た目の 6 点（backlog 448）
+def _look_book(tmp: pathlib.Path, run_name: str = "order") -> pathlib.Path:
+    """DB の前後とログのある見本（手順 2 に画面・ログ・DB）。統括が本物の Excel で見た見本と同じ形。"""
+    root = data_project(tmp / "p")
+    d = _db_run(root)
+    if run_name != "order":
+        d.rename(d.parent / run_name)
+    made = EB.build_it(root, tmp / "book", today="2028-02-16")
+    return next(p for p in made if "_IT-01_" in p.name)
+
+
+def _block_rows(ws, title: str) -> tuple[int, int]:
+    """見出し title の行から、その下の表の最後の行まで。"""
+    top = next(c.row for row in ws.iter_rows() for c in row if c.value == title)
+    last = top
+    for r in range(top + 1, ws.max_row + 1):
+        if any(ws.cell(row=r, column=j).value is not None for j in range(1, 4)):
+            last = r
+    return top, last
+
+
+def test_表紙の目次は頁で割らない_入るなら目次ごと次の頁から始める(tmp_path):
+    """見た目の 1。目次の最後の 1 行（出典と生成）だけが次の頁に送られ、ほぼ白紙の頁になった。"""
+    ws = load_workbook(_look_book(tmp_path))["表紙"]
+    top, last = _block_rows(ws, "目次")
+    room = DL.page_room_pt(ws, EB.PRINT_SCALE)
+    assert DL.rows_pt(ws, 1, last) > room   # 見本の表紙は 1 頁を超える（直しの効く場合）
+    starts = DL.page_starts(ws, last, room)
+    assert not [s for s in starts if top < s <= last], (starts, top, last)
+
+
+@pytest.mark.parametrize("n_toc", [3, 12, 40, 80])
+def test_設計書の表紙の目次も_最後の頁に_1_2_行だけ残さない(tmp_path, n_toc):
+    """共通の部品（design_books.Book の表紙）で直す。目次が 1 頁に入るなら割らず、入らない長さなら最後の頁に 3 行以上を残す。"""
+    bk = DB.Book("見本の設計書", [("案件", "見本")] * 6, [("目的", "あ" * 300), ("概要", "い" * 300)], "う" * 200)
+    for i in range(n_toc):
+        bk.table(f"章 {i + 1}", "この章の中身を示す。" * 3, [("項目", 20, "label"), ("内容", 84, "text")], [["a", "b"]])
+    path = tmp_path / "b.xlsx"
+    bk.finish(path, "2028-02-16", "見本")
+    ws = load_workbook(path)[DB.TOC_SHEET]
+    top, last = _block_rows(ws, "目次")
+    room = DL.page_room_pt(ws, DB.Book.COVER_SCALE)
+    inside = [s for s in DL.page_starts(ws, last, room) if top < s <= last]
+    if DL.rows_pt(ws, top, last) <= room:
+        assert not inside, (inside, top, last)
+    else:
+        assert inside and last - inside[-1] + 1 > DL.ORPHAN_ROWS, (inside, last)
+
+
+def test_結果の一覧の見出しは_1_行に収まり_実施の回は中央に置く(tmp_path):
+    """見た目の 2。「実施の回」が 2 行に折れ、右寄せの数字が隣の不具合 No. の「—」と詰まって見えた。"""
+    ws = load_workbook(_look_book(tmp_path))["1.結果の一覧"]
+    from openpyxl.utils import get_column_letter
+    for j in range(1, ws.max_column + 1):
+        h = ws.cell(row=4, column=j).value
+        w = ws.column_dimensions[get_column_letter(j)].width
+        assert DL.dwidth(str(h)) <= w * EB.WRAP, (h, w)   # 成績書の字の幅の決め（列の幅 1 に半角 1.3 字。本物の Excel で測った値）
+    j = next(j for j in range(1, ws.max_column + 1) if ws.cell(row=4, column=j).value == "実施の回")
+    assert ws.cell(row=5, column=j).alignment.horizontal == "center"
+
+
+def test_1_つの手順の画面とログと_DB_は同じ頁に置き_画像は_1_頁に_2_枚まで並べる(tmp_path):
+    """見た目の 3。手順 2 のログの 2 行目が頁をまたぎ、DB の表が次の頁に行った。"""
+    ws = load_workbook(_look_book(tmp_path))["2-1.P1 通常の受注が確定する"]
+    room = DL.page_room_pt(ws, EB.PRINT_SCALE)
+    starts = DL.page_starts(ws, ws.max_row, room)
+    page = lambda r: sum(1 for s in starts if s <= r)   # noqa: E731
+    heads = {str(c.value).split("（")[0].replace("\n", ""): c.row for row in ws.iter_rows() for c in row
+             if isinstance(c.value, str) and c.value.startswith("【")}
+    step2 = [r for k, r in heads.items() if "手順 2" in k]
+    assert len(step2) == 3 and len({page(r) for r in step2}) == 1, heads
+    _, db_last = _block_rows(ws, next(c.value for row in ws.iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("【DB】")))
+    assert page(db_last) == page(step2[0])
+    assert page(heads["【画面】手順 3 の後"]) == page(heads["【画面】期待値 1 の確かめ"])   # 画像だけの手順は 2 枚で 1 頁
+
+
+def test_画像の見出しは長くても折り返して全部見せる(tmp_path):
+    """見た目の 4。期待値の確かめの見出しが長く、日時が「11:47:」で切れた。"""
+    ws = load_workbook(_look_book(tmp_path, "order-20280215-1000-ほか長い回の名前"))["2-1.P1 通常の受注が確定する"]
+    width = sum(w for _, w in EB.PAT_COLS)
+    heads = [c for row in ws.iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("【画面】")]
+    assert heads
+    for c in heads:
+        lines = c.value.split("\n")
+        assert all(DL.dwidth(ln) <= width * EB.WRAP for ln in lines), c.value
+        assert ws.row_dimensions[c.row].height >= DL.row_height_pt(len(lines), 10), (c.value, ws.row_dimensions[c.row].height)
+    assert any("ほか長い回の名前" in c.value and "10:" in c.value for c in heads)
+
+
+def test_DB_の前と後の値は同じ字体と太さで_変わった所は色と差の列で示す(tmp_path):
+    """見た目の 5。「後」の値だけ太字にしていて、太字の英数字が大きく見えた。"""
+    ws = load_workbook(_look_book(tmp_path))["2-1.P1 通常の受注が確定する"]
+    fonts, filled = set(), 0
+    for row in ws.iter_rows():
+        if row[0].value in ("追加", "変更", "削除", None) and row[1].value and "（" in str(row[1].value) and row[0].row > 30:
+            for c in row[2:4]:
+                if c.value not in (None, ""):
+                    fonts.add((c.font.name, c.font.sz, bool(c.font.b)))
+                    filled += c.fill.fgColor.rgb not in (None, "00000000")
+    assert fonts and len(fonts) == 1, fonts
+    assert filled > 0
+
+
+def test_手順の表は判定の欄を持たず_実施したかと止まった所を実施の結果に書く(tmp_path):
+    """見た目の 6。手順の「実際」と「判定」が全部「—」だった。実務の成績書は合否を期待結果ごとに 1 つ付け、手順には付けない。
+    手順の表は「実施の結果」1 つの欄にし、見出しに判定は期待値の表で行うと書く。"""
+    root = data_project(tmp_path / "p")
+    recs = good_records()
+    recs[1] = dict(recs[1], error="TimeoutError: 登録のボタンが押せない")
+    run_dir(root, "order", recs)
+    made = EB.build_it(root, tmp_path / "book", today="2028-02-16")
+    ws = load_workbook(next(p for p in made if "_IT-01_" in p.name))["2-1.P1 通常の受注が確定する"]
+    top = next(c.row for row in ws.iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("手順（"))
+    assert "期待値と結果" in ws.cell(row=top, column=1).value
+    head = [ws.cell(row=top + 1, column=j).value for j in range(1, 6)]
+    assert head == ["No.", "操作", "実施の結果", None, "時刻・記録"], head
+    assert any(str(m) == f"C{top + 1}:D{top + 1}" for m in ws.merged_cells.ranges)
+    got = [ws.cell(row=top + 1 + i, column=3).value for i in (1, 2, 3)]
+    assert got[0] == "実施した" and got[1].startswith("NG（ここで止まった。TimeoutError"), got
+    assert ws.cell(row=top + 3, column=3).font.color.rgb.endswith(ST.color("ng").lstrip("#").upper()[-6:])
+
+
+@pytest.mark.needs_office
+@pytest.mark.skipif(not __import__("office_export").available("Excel")[0], reason="Windows の Excel が無い（本物の Office が要るものは手元だけ。CI では飛ぶ）")
+def test_本物の_Excel_で刷ると_ほぼ白紙の頁が無く_手順_2_の証跡は_1_頁に収まる(tmp_path):
+    import office_export
+    import pymupdf
+    got = office_export.export(_look_book(tmp_path), tmp_path / "pdf", pngs=False)
+    assert got.get("pdf"), got
+    blank, where = [], {}
+    for pg in pymupdf.open(got["pdf"]):
+        spans = [sp for b in pg.get_text("dict")["blocks"] for ln in b.get("lines", []) for sp in ln["spans"] if sp["text"].strip()]
+        text = "".join(sp["text"] for sp in spans)
+        if spans and not text.startswith("出典") and max(sp["bbox"][3] for sp in spans) < pg.rect.height * 0.2:
+            blank.append(f"{pg.number + 1} 頁: {text[:30]}")
+        for k in ("【画面】手順 2", "【ログ】手順 2", "【DB】手順 2"):
+            if k in text.replace(" ", " "):
+                where.setdefault(k, pg.number)
+    assert blank == [], blank
+    assert len(where) == 3 and len(set(where.values())) == 1, where

@@ -11,6 +11,7 @@ from docx import Document
 from openpyxl import Workbook, load_workbook
 
 CATALOG = pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml"
+LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
 
 def one(out: pathlib.Path, doc_id: str, ext: str) -> pathlib.Path:
@@ -49,7 +50,7 @@ def make(tmp: pathlib.Path, files: dict[str, str] = FILES, catalog: str | None =
     (tmp / "project.yaml").write_text("project: {name: 試しの案件, customer: 発注元 A, business: main}\n", encoding="utf-8")
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     (tmp / "docs/documents.yaml").write_text(catalog or CATALOG.read_text(encoding="utf-8"), encoding="utf-8")
-    (tmp / "docs/lists.yaml").write_text((CATALOG.parent / "lists.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp / "docs/lists.yaml").write_text(LISTS.read_text(encoding="utf-8"), encoding="utf-8")
     for rel, body in files.items():
         p = tmp / rel
         p.parent.mkdir(parents=True, exist_ok=True)

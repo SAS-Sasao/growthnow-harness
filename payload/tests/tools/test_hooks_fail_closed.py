@@ -159,3 +159,61 @@ def test_案件リードの終わりは_記録を確かめられなければ続�
 
 def test_ループの終わりは_例外で落ちても続けさせる(case):
     assert blocked(hook(case, "stop_check.py", root=case / "missing", GROWTHNOW_LOOP="1"))
+
+
+# ---------------------------------------------------------------- 起動口（run.sh）: 台本が動かないとき
+STOPPERS = ["guard_write.py", "guard_bash.py", "guard_mcp.py", "task_completed.py", "stop_check.py"]
+
+
+def launch(case, script, payload="{}", **env):
+    e = {k: v for k, v in os.environ.items() if k not in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD", "GROWTHNOW_LEAD_BASE")}
+    return subprocess.run([shutil.which("bash"), str(case / ".claude/hooks/run.sh"), script], input=payload, capture_output=True,
+                          text=True, env=e | {"CLAUDE_PROJECT_DIR": str(case)} | env, timeout=60)
+
+
+def assert_not_run(p):
+    assert p.returncode == 2, (p.returncode, p.stdout, p.stderr)
+    assert "確かめられなかった" in p.stderr and "人を呼ぶ" in p.stderr
+    assert not UNSEEN.search(p.stderr), p.stderr
+
+
+@pytest.mark.parametrize("script", STOPPERS)
+@pytest.mark.parametrize("broken", ["<<<<<<< HEAD\n", "raise FileNotFoundError(2, 'No such file or directory')\n", None])
+def test_止める役の_hook_は_部品が壊れて動かなければ止める(case, script, broken):
+    path = case / ".claude/hooks/_common.py"
+    path.unlink() if broken is None else path.write_text(broken, encoding="utf-8")
+    assert_not_run(launch(case, script))
+
+
+@pytest.mark.parametrize("script", STOPPERS)
+def test_止める役の_hook_は_Python_が無くても台本が無くても止める(case, script, tmp_path):
+    (case / "bin").mkdir()
+    (case / "bin/dirname").symlink_to(shutil.which("dirname"))
+    assert_not_run(launch(case, script, PATH=str(case / "bin")))
+    (case / ".claude/hooks" / script).unlink()
+    assert_not_run(launch(case, script))
+
+
+def test_起動口は_動いた_hook_の答えをそのまま渡す(case):
+    assert denied(launch(case, "guard_mcp.py", "{"))
+    p = launch(case, "guard_bash.py", json.dumps({"tool_name": "Bash", "tool_input": {"command": "git push --force"}}))
+    assert p.returncode == 0 and json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    p = launch(case, "guard_bash.py", json.dumps({"tool_name": "Bash", "tool_input": {"command": "ls"}}))
+    assert (p.returncode, p.stdout, p.stderr) == (0, "", "")
+    tool(case, "spec_check.py", "print('{\"errors\": [{\"code\": \"Y1\", \"where\": \"a.yaml\", \"msg\": \"x\"}]}')")
+    p = launch(case, "task_completed.py")
+    assert p.returncode == 2 and "Y1 a.yaml" in p.stderr
+
+
+def test_知らせる役の_hook_は動かなくても止めない(case):
+    (case / ".claude/hooks/_common.py").write_text("<<<<<<< HEAD\n", encoding="utf-8")
+    assert launch(case, "prompt_guard.py").returncode not in (0, 2)
+
+
+def test_案件が変えた_common_が残っても_守りは動く(case):
+    """同期は、案件が変えた _common.py を残して、ほかの hook だけを新しくする。この直しで足した部品を _common.py に求めない。"""
+    path = case / ".claude/hooks/_common.py"
+    text = path.read_text(encoding="utf-8")
+    assert not re.search(r"fail_closed|deny_unsure|strict", text)
+    for script in ("guard_write.py", "guard_bash.py", "guard_mcp.py"):
+        assert denied(launch(case, script, "{"))

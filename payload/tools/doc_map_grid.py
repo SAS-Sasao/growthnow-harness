@@ -1266,6 +1266,17 @@ def key_of(m: dict, doc_id: str) -> str:
     return f"太い枠は、この文書{split}を含める「{m['docs'][at]['short']}」の箱。"
 
 
+def legend(lay: dict, where: str = "", split: str = "") -> str:
+    """線と「＋2」の読み方の文。その図に実際にある印だけを書く。where: 含めた文書の名前が読める所。split: 分野ごとの図の置き場所（全体図のとき）。"""
+    kinds = {e["main"] for e in lay["edges"]}
+    line = [t for k, t in ((True, "太い線は同じ分野の中の引き継ぎ"), (False, "細い線は分野をまたぐ引き継ぎ")) if k in kinds]
+    if lay["bundle"]:
+        line = [f"線はフェーズと分野ごとに束ねた。1 冊ごとの線は{split}分野ごとの図に示す"]
+    n = next((t[0][1:] for _, _, r in rows(lay) for t in [re.search(r"＋\d+$", r["lines"][-1])] if t), "")
+    more = f"「＋{n}」は、ほかに {n} 冊を含む箱" + (f"（{where}）" if where else "") + "。" if n else ""
+    return ("、".join(line) + "。" if line else "") + more
+
+
 def empty_key(lay: dict) -> str:
     """文書の無いフェーズの読み方の文（全部のフェーズに文書があれば空）。"""
     return "枠だけの矢羽根は、文書の無いフェーズ。" if any(not h["span"] for h in lay["heads"]) else ""

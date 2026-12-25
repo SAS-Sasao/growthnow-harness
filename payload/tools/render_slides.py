@@ -3933,16 +3933,18 @@ def front_pages(deck, root, cat, doc_id, revs):
         text = next((t_ for t_ in texts if BODY_TOP + lead_box(t_, wide=True) + LEAD_GAP <= room), texts[-1])
         with with_lead(deck, text, wide=True):   # 位置づけの枚だけ冒頭の文を本文の幅いっぱいに置く（115 の文の幅の上限を当てると図が入らない）
             s = deck.add("図・表", "この文書の位置づけ")
-            doc_map_key(s, p, doc_id, DOC_MAP_KEY_ALL if p["bundle"] else DOC_MAP_KEY)
+            doc_map_key(s, p, doc_id, DMG.legend(p["lay"], DOC_MAP_HELD, "次の枚の"))
             draw_doc_map(s, p["m"], p["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
+        held = DMG.inside(p)
+        if held:
+            s.notes_slide.notes_text_frame.text = "図の箱に含む文書\n" + "\n".join(f"{n}＋{len(ns)}: {'、'.join(ns)}" for n, ns in held)
         part = p["details"].get(p["m"]["docs"][p["m"]["box_of"].get(doc_id, doc_id)]["area"])
         if part and p["m"]["box_of"].get(doc_id, doc_id) in part["m"]["order"]:
             area = p["m"]["docs"][p["m"]["box_of"].get(doc_id, doc_id)]["area"]
             with with_lead(deck, f"「{area}」の分野の文書と、線でつながるほかの分野の文書（灰色の字）の引き継ぎを示す。", wide=True):
                 s = deck.add("図・表", "この文書の位置づけ（分野の図）")
-                doc_map_key(s, part, doc_id, DOC_MAP_KEY)
+                doc_map_key(s, part, doc_id, DMG.legend(part["lay"], DOC_MAP_HELD))
                 draw_doc_map(s, part["m"], part["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
-        held = DMG.inside(p)
         if held:   # 図では冊数だけになる文書の名前を、すぐ次の表で全部読めるようにする
             with with_lead(deck, "前の図で名前の後に「＋2」のように冊数を付けた箱と、その箱に含む文書を示す。"):
                 cells = [[f"{n}＋{len(ns)}", "、".join(ns)] for n, ns in held]
@@ -3956,8 +3958,7 @@ def front_pages(deck, root, cat, doc_id, revs):
 
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
 DOC_MAP_LEADS = (4, 3, 2)   # 冒頭の文に見込む行数。図の字が 10pt 以上になる一番多い行数、無ければ図の字が一番大きくなる行数で配置を決める
-DOC_MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。「＋2」は、ほかに 2 冊を含む箱（名前は後の表）。"
-DOC_MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は次の枚の分野の図に示す。「＋2」は、ほかに 2 冊を含む箱（名前は後の表）。"
+DOC_MAP_HELD = "名前は後の表とノート"
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 
 

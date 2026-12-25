@@ -1630,8 +1630,6 @@ def map_plan() -> dict:
 
 
 MAP_PLAN: dict = {}
-MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。名前の後の「＋2」は、ほかに 2 冊を含む箱（触れると名前が出る）。"
-MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は下の分野ごとの図に示す。名前の後の「＋2」は、ほかに 2 冊を含む箱（触れると名前が出る）。"
 
 
 def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
@@ -1652,7 +1650,7 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
         return f'<figure class="fig"><div class="fig-scroll">{svg}</div><figcaption class="fig-purpose">{esc(cap)}</figcaption></figure>'
     use = (DMG.key_of(p["m"], focus) if focus else "") + "文書に触れると前後の文書だけが浮き、押すとその文書を開く。"
     out = figure(p["m"], p["lay"], "", "この図で分かること: 成果物がどのフェーズで作られ、どの文書の内容がどの文書に引き継がれるか。" + use
-                 + (MAP_KEY_ALL if p["bundle"] else MAP_KEY) + DMG.empty_key(p["lay"]), "成果物の関連の図")
+                 + DMG.legend(p["lay"], "触れると名前が出る", "下の") + DMG.empty_key(p["lay"]), "成果物の関連の図")
     mine = p["m"]["docs"].get(DMG.box_of(p["m"], focus) or "", {}).get("area")
     parts = [(a, d) for a, d in p["details"].items() if not focus or a == mine]
     if parts:

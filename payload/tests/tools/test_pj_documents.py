@@ -72,7 +72,7 @@ def test_フォルダ構成は設計とテストを段のフォルダごとに�
     assert "移行計画書" in by[f"{DP.OUT}/60-移行/"] and "移行計画書" not in by[f"{DP.OUT}/10-PJ管理/"]
     assert f"{DP.OUT}/00-共通/補足資料/" in by
     assert any("{段}" in k and k.endswith(f"{DP.REVIEW}/") for k in by), list(by)   # 設計とテストは工程 → 段 → 文書（独立レビュー 8）
-    assert not any(k.startswith((f"{DP.OUT}/60-インフラ", f"{DP.OUT}/99-")) for k in by)
+    assert not any(k.startswith((f"{DP.OUT}/{DP.STAGES_V2['I']}", f"{DP.OUT}/{DP.SUPPLEMENT_V2}")) for k in by)   # 0.8 の置き場所
 
 
 def test_スライドのフォルダ構成は段のフォルダを工程の1行にまとめ_段の名前を全部出す():

@@ -3956,7 +3956,7 @@ def front_pages(deck, root, cat, doc_id, revs, by=None):
         paged_table(deck, "改版履歴", REV.HEAD, revs or REV.EMPTY, REV_WIDTHS, ["c", "c", "l", "l", "l", "l", "l"])
 
 
-REV_WIDTHS = [0.8, 1.25, 2.1, 4.2, 1.35, 1.35, 1.25]   # 改版履歴の列の幅（in。revisions.COLUMNS の順。計 12.3 で本文の幅）
+REV_WIDTHS = [0.8, 1.2, 1.5, 4.1, 1.75, 1.75, 1.2]   # 改版履歴の列の幅（in。revisions.COLUMNS の順。計 12.3 で本文の幅）
 DOC_MAP_GAPS = (doc_map.V_GAP, 6.0)             # 関連の図の行の間（pt）。縦に入らなければ詰める（真下の矢印の長さが要るので 6pt まで）
 DOC_MAP_LEAD_LINES = 4   # 図の字と配置を決めるときに見込む冒頭の文の行数（文ごとに改行する。入らない文書は文を省く。131）
 DOC_MAP_DENSE_PAD = 3.0   # 下限の字でも 1 枚に入らないときに詰める、箱の中の余白（pt。いつもは doc_map.PAD。backlog 167）

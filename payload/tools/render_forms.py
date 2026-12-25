@@ -136,6 +136,7 @@ REVISIONS: list[list[str]] | None = None   # いま作っている文書の改�
 BYLINE: list[tuple[str, str]] = []   # 同じ文書の表紙の人（revisions.byline）。表紙の無い Excel の改版履歴のシートに出す
 REF = None                        # 根拠の ID → 文書の名前と節（refs.Refs。render が入れる）
 REV_HEAD = REV.HEAD
+WORD_WIDTHS = [1.0, 2.5, 2.3, 4.6, 2.2, 2.2, 1.9]   # Word の末尾に足す改版履歴の表の列の幅の比（revisions.COLUMNS の順）
 SAY_FIELDS = {"description", "purpose", "problem", "change", "as_is", "to_be", "detail", "summary", "text", "task",
               "requirement", "proposal", "answer", "reason", "effect", "action", "mitigation", "note", "notes",
               "rules", "rule", "exceptions", "exception", "conditions", "risk", "issue", "title", "what"}
@@ -949,6 +950,17 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
     return {**counts, "warnings": warnings}
 
 
+def _word_lines(text: str, width: float) -> int:
+    """幅 width（Excel の列の幅の単位）で、空白とハイフンの後ろでだけ折れる英字の語を数えに入れた行の数。"""
+    lines, w = 1, 0.0
+    for tok in re.findall(r"[!-,.-~]+-?|-|\s|[^!-~\s]", text):
+        k = DL.dwidth(tok)
+        if w and w + k > width - 1:
+            lines, w = lines + 1, 0.0
+        w += k
+    return lines
+
+
 def revision_sheet(wb, rows: list[list[str]], by: list[tuple[str, str]] | None = None):
     """「改版履歴」のシート（列は revisions.COLUMNS）。A4 の横。表紙のシートが無ければ、題と表の間の行に
     作成者・レビュー者・承認者を出す（by。省くと BYLINE。もとから空いている行なので、見出しの行は動かない）。全部の Excel の成果物に付ける（オーナー 2026-12-20）。"""
@@ -969,6 +981,9 @@ def revision_sheet(wb, rows: list[list[str]], by: list[tuple[str, str]] | None =
             ws.cell(row=i, column=j, value=v).alignment = Alignment(vertical="top", wrap_text=True)
     ST.excel_table(ws, 3, 1, 3 + len(body), n, id_col=1)
     DL.fit_rows(ws, 4, 3 + len(body), list(range(1, n + 1)))
+    for i, r in enumerate(body, 4):   # 英字の名前は語の途中で折れないので、字の数で見た高さでは足りないことがある
+        need = max(_word_lines(str(r[j]), REV.COLUMNS[j][2]) for j in range(n) if REV.COLUMNS[j][0] in ("author", "reviewer", "approver"))
+        ws.row_dimensions[i].height = max(ws.row_dimensions[i].height or 0, DL.row_height_pt(need, DL.font_size(ws.cell(row=i, column=5))))
     DL.print_setup(ws, (3, 3), {"orientation": "landscape"})
     return ws
 
@@ -1019,6 +1034,17 @@ def _form_column(head: str) -> str:
     return "summary"
 
 
+def _rows_across_pages(tb) -> None:
+    """Word の表: 見出しの行を次の頁でも繰り返し、1 行を頁の間で切らない。"""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    for i, row in enumerate(tb.rows):
+        pr = row._tr.get_or_add_trPr()
+        for tag in ("w:cantSplit", *(["w:tblHeader"] if i == 0 else [])):
+            if pr.find(qn(tag)) is None:
+                pr.append(OxmlElement(tag))
+
+
 def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
     """様式の改版履歴の表（見出しの行に「版」と「改訂」か「変更」を含む最初の表）に行を入れる。見つからなければ False。"""
     import copy
@@ -1057,6 +1083,7 @@ def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
                     para.runs[0].text = str(v[keys[j]])
                 else:
                     para.add_run(str(v[keys[j]]))
+        _rows_across_pages(tb)
         return True
     return False
 
@@ -1076,6 +1103,15 @@ def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
     for i, vals in enumerate(body, 1):
         for j, x in enumerate(vals):
             tb.rows[i].cells[j].text = str(x)
+    s = doc.sections[-1]
+    room = s.page_width - s.left_margin - s.right_margin
+    tb.autofit = False
+    for j, k in enumerate(WORD_WIDTHS):
+        w = int(room * k / sum(WORD_WIDTHS))
+        tb.columns[j].width = w
+        for row in tb.rows:
+            row.cells[j].width = w
+    _rows_across_pages(tb)
 
 
 def fill(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_meta: set,

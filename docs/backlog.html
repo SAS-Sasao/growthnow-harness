@@ -2549,42 +2549,42 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">380</td>
 <td data-label="内容"><div class="cw xl">汎用版の道具（<code class="nw">payload/tools/</code>・<code class="nw">payload/tests/tools/</code>）の変更に、二重の輪（シナリオの赤 → 単体の赤 → 緑）の順を見る検査が無い。<code class="nw">tools/loop_check.py</code> は案件の <code class="nw">src/</code>・<code class="nw">tests/steps</code>・<code class="nw">tests/unit</code> だけを見る。汎用版の PR の並びは統括が読んで確かめている（363 とつなぐ）</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">381</td>
 <td data-label="内容"><div class="cw xl">方法の台帳の MT-PM-25（PJ 開始前の取り決め）の出典が実務の記事だけで、状態が「一部」に留まる。IPA のモデル契約（第二版）の連絡協議会の条項（会議体・議事録の確定）の原文を読んで、公的な出典として足す</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">382</td>
 <td data-label="内容"><div class="cw xl">PJ 管理チームの構成図（<code class="nw">docs/img/team-pj.svg</code>）を <code class="cc nw">/pm-team</code> に合わせて描き直す（取り決めの段・<code class="nw">kickoff.py</code>・PJ 運営ガイドライン・フェーズ完了の取り決めの条件。今の図は Skill を足す前の時点）</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">414</td>
-<td data-label="内容"><div class="cw xl">参画者の名前を WBS の担当者（WBS の Excel のチーム・担当者の列）に出す。参画者の表（<code class="nw">stakeholders.yaml</code> の <code class="nw">items</code> の <code class="nw">name</code>）から引き、WBS に名前を書き直さない（オーナー 2026-12-25「参画者はBYnameの記載する前提」。PR #105 で、ステークホルダー一覧・PJ 計画書の体制・会議体一覧の出る人・体制図には出した）</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="内容"><div class="cw xl">参画者の名前を WBS の担当者（WBS の Excel のチーム・担当者の列）に出す。参画者の表（<code class="nw">stakeholders.yaml</code> の <code class="nw">items</code> の <code class="nw">name</code>）から引き、WBS に名前を書き直さない（オーナーの決め 2026-12-25。PR #105 で、ステークホルダー一覧・PJ 計画書の体制・会議体一覧の出る人・体制図には出した）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">415</td>
 <td data-label="内容"><div class="cw xl">参画者の名前を問合せ一覧（回答する人・聞く人）と課題の担当に出す（参画者の表から引く。分からない人は「部署・役割（名前は未確認）」）</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">416</td>
 <td data-label="内容"><div class="cw xl">参画者の名前をレビュー記録表に出す。入れ替わりは参画者の表の参加する期間（<code class="nw">period</code>）で持ち、過去のレビュー記録の名前は変えない（記録した時点の人を残す）</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">417</td>
 <td data-label="内容"><div class="cw xl">案件概要（<code class="nw">onboard</code>。PR #83 の側）の体制の章に、参画者の表の名前を出す（ほかの文書と同じく参画者の表から引く）</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">418</td>
 <td data-label="内容"><div class="cw xl">PR #105 の独立レビューの「後でよい」の指摘: (1) 連絡と報告が 0 種のときの題の言い方 (2) 会議体一覧の小さい字 (3) 社内用の見積内訳（DOC-P90）の注 (4) 方法の台帳 MT-PM-25・26 の記事の文を原文と照らす</div></td>
-<td data-label="状態">未着手</td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
 <td data-label="番号">363</td>
@@ -3068,6 +3068,60 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">441</td>
 <td data-label="確かめたこと"><div class="cw xl">受け持ちの feature が無い UT は、確定できない feature（載せるテストが無く <code class="nw">test_lock.py lock</code> が断る）が 1 本でもあると、求められないまま残る。U3 の情報の行に件数と番号は出る。試しの案件では 0 件</div></td>
 <td data-label="未確認・案"><div class="cw">決めは要らない。件数が出た案件で、UT の <code class="nw">fn</code> か feature のタグを足す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-461-468-体制図と取り決めの検査の残り-2026-12-25-PR-105-の独立レビューで-次の版に回したもの">461〜468 体制図と取り決めの検査の残り（2026-12-25。PR #105 の独立レビューで、次の版に回したもの）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">461</td>
+<td data-label="確かめたこと"><div class="cw xl">取り決め（kickoff.yaml）で合意の後に値を変えても、状態が「合意」のまま出る（G4）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。合意の時の値の控えを持ち、違えば「合意の後に変わった」と知らせる</div></td>
+</tr>
+<tr>
+<td data-label="番号">462</td>
+<td data-label="確かめたこと"><div class="cw xl">参画者の名前に「不明」「仮」「担当者」のような置きの語を書くと、名前の検査（PK7）を通る（G5）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。置きの語の一覧を持ち、名前の無い扱いにする</div></td>
+</tr>
+<tr>
+<td data-label="番号">463</td>
+<td data-label="確かめたこと"><div class="cw xl">合意の日付と相手が空の取り決めでも、合意として通る</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。合意には日付と相手を必須にし、空ならエラーにする</div></td>
+</tr>
+<tr>
+<td data-label="番号">464</td>
+<td data-label="確かめたこと"><div class="cw xl">エスカレーションの図は 2 つの側の並びのため、所属（side）の無い人を役割の語で「開発側」に置く（<code class="nw">pj_manage.esc_side</code>）。体制図は推さないのに、ここだけ推す</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。所属の無い人は図の下に出し、PK7 と同じく知らせる</div></td>
+</tr>
+<tr>
+<td data-label="番号">465</td>
+<td data-label="確かめたこと"><div class="cw xl">業務フローのレーンの左右は、まだ部署の文字から推している（<code class="nw">render_slides</code> の side_guess）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。参画者の表の所属を引く形にそろえる</div></td>
+</tr>
+<tr>
+<td data-label="番号">466</td>
+<td data-label="確かめたこと"><div class="cw xl">所属（side）の値は発注元・開発側の 2 つだけで、協力会社（開発側の下請けなど）を書く値が無い</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。値を足すか、開発側の中の部署で書くかを決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">467</td>
+<td data-label="確かめたこと"><div class="cw xl">公開・非公開の見分けで、<code class="nw">workflow_dispatch</code> の event に <code class="nw">repository.private</code> が入るかは未確認（入らなければ gh で引く側に回る）</div></td>
+<td data-label="未確認・案"><div class="cw">未確認。手で起こした CI の記録で確かめる</div></td>
+</tr>
+<tr>
+<td data-label="番号">468</td>
+<td data-label="確かめたこと"><div class="cw xl">お試し案件の参画者 22 人に所属（side）が 1 つも無い。今の道具では体制図の左右が空になり、PK7 の警告が 22 件出る</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。お試し案件の参画者の表に side を足す</div></td>
 </tr>
 </tbody>
 </table>

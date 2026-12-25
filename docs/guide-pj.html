@@ -416,11 +416,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>PK6</td>
-<td><div class="cw xl">公開のリポジトリ（非公開と確かめられないときも）で、参画者の表に架空の印（<code class="nw">meta.names: fictional</code>）の無い名前がある（エラー）</div></td>
+<td><div class="cw xl">公開のリポジトリ（非公開と確かめられないときも）で、参画者の表に架空の印（<code class="nw">meta.names: fictional</code>）の無い名前がある（エラー）。印は架空の人にだけ付ける。CI では event の <code class="nw">repository.private</code>、無ければ gh（段に <code class="nw">GH_TOKEN</code>）で確かめ、分からなければ理由と次の手を出す</div></td>
 </tr>
 <tr>
 <td>PK7</td>
-<td><div class="cw xl">決める人・窓口の名前が無いか、hooks H13 の伏せ字のまま（警告。ほかの人は知らせだけ。人数のある集まりは見ない）</div></td>
+<td><div class="cw xl">決める人・窓口の名前が無いか、hooks H13 の伏せ字のまま（警告。ほかの人は知らせだけ。人数のある集まりは見ない）。参画者に所属（<code class="nw">side</code>）が無い（警告。体制図は所属だけで左右に分け、無い人は推さない）</div></td>
+</tr>
+<tr>
+<td>PK8</td>
+<td><div class="cw xl">参画者の表か取り決めの原本にメールアドレス・電話番号がある（エラー）。連絡の手段は手段の名前（会議ツール・課題管理簿など）だけを書く</div></td>
 </tr>
 </tbody>
 </table>

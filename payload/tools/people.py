@@ -94,6 +94,12 @@ class People:
         名前を引く入口はここ 1 か所。参画者の表の持ち方が変わったら、ここだけを直す。"""
         return str((self.by_id.get(str(pid or "").strip()) or {}).get("name") or "").strip()
 
+    def with_org(self, pid) -> str:
+        """表紙に出す名前。所属（側と部署）を（ ）で添える。改版履歴の行は byname だけでよい。"""
+        r = self.by_id.get(str(pid or "").strip()) or {}
+        org = " ".join(str(r[k]).strip() for k in ("side", "dept") if str(r.get(k) or "").strip())
+        return self.byname(pid) + (f"（{org}）" if org else "")
+
     def abbr(self, pid) -> str:
         """表の狭い列（WBS のチーム・担当者）の呼び名: abbr → label → role → name の順。知らない ID はそのまま。"""
         key = str(pid or "").strip()

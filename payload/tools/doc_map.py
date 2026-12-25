@@ -344,7 +344,7 @@ def head_lines(name: str, w: float) -> list[str]:
 
 
 def about_sentences(d: dict, inputs=()) -> list[tuple[str, str]]:
-    """冒頭の「この文書について」の段落: [(見出し, 文)]。目録の purpose（目的）・summary（概要）・readers（読む人）と、
+    """冒頭の「この文書について」の段落: [(見出し, 文)]。目録の purpose（目的）・summary（概要）・readers（読む人）、作成者・レビュー者・承認者と、
     根拠の表し方（入力の文書の短い名前が何を指すか）。HTML・PowerPoint で同じ文。"""
     out = []
     if d.get("purpose"):
@@ -354,6 +354,7 @@ def about_sentences(d: dict, inputs=()) -> list[tuple[str, str]]:
     rd = [r for r in d.get("readers") or [] if isinstance(r, dict) and r.get("who")]
     if rd:
         out.append(("読む人", "".join(f"{r['who']}は、{str(r.get('why') or '内容を確かめる').rstrip('。')}ために読む。" for r in rd)))
+    out += [(str(h), str(t)) for h, t in d.get("byline") or []]   # 作成者・レビュー者・承認者（revisions.byline。生成器が入れる）
     ins = [x for x in inputs if isinstance(x, dict) and x.get("name")]
     if ins:
         out.append(("根拠の表し方", "根拠は文書の名前と節・頁で示す。決定の記録・問合せ一覧などの一覧は「No.」（その一覧の ID の番号）で示す。"

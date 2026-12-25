@@ -324,16 +324,29 @@ def _version_rows(version: str, date: str, approved: bool, entries: list[dict], 
     kinds = [] if first else list(dict.fromkeys(KINDS[str(r["kind"])] for r in entries if str(r.get("kind")) in KINDS))
     head = f"（{'・'.join(kinds)}）" if kinds else ""
     reason = "" if first else _joined(entries, "reason")
-    approver = _names([x for r in entries for x in _who(r)], name_of)
+    approvers = [x for r in entries for x in _who(r)]
     out = []
     for i, c in enumerate(_changes(entries)):
         tail = (f"（理由: {reason}）" if reason and i == 0 else "") + (git_note if i == 0 else "")
         out.append({"version": version, "date": date, "approved": approved,
                     "place": str(c.get("place") or "").strip() or (WHOLE if first else UNSET),
                     "summary": head + (str(c.get("summary") or "").strip().rstrip("。") or UNSET) + tail,
-                    "author": _names(_ids(c.get("by")), name_of), "reviewer": _names(_ids(c.get("reviewed_by")), name_of),
-                    "approver": approver})
+                    "ids": {"author": _ids(c.get("by")), "reviewer": _ids(c.get("reviewed_by")), "approver": approvers}})
+        out[-1].update({k: _names(v, name_of) for k, v in out[-1]["ids"].items()})
     return out
+
+
+BYLINE = [("author", "作成者"), ("reviewer", "レビュー者"), ("approver", "承認者")]   # 表紙に出す人と見出し
+
+
+def byline(revs: list[dict], pp) -> list[tuple[str, str]]:
+    """表紙（この文書について）の人: [(見出し, 名前（所属）)]。原本に別に書かせず、改版履歴の行から引く。
+    作成者は初版の改版者、レビュー者と承認者はいまの版の行の人。pp: people.People。版の行が無ければ空。"""
+    if not revs:
+        return []
+    of = {"author": revs[0]["version"]}   # ほかは最後の版
+    return [(head, _names([x for r in revs if r["version"] == of.get(k, revs[-1]["version"]) for x in r["ids"][k]], pp.with_org))
+            for k, head in BYLINE]
 
 
 def _date(entries: list[dict], fallback: str) -> str:

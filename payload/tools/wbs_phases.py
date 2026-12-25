@@ -937,6 +937,68 @@ def scenario_kind(root: pathlib.Path):
     return f
 
 
+# ---------------------------------------------------------------- 見積の作業の工程（独立レビュー F6）
+TYPE_KEYS = {"key", "name", "phase", "size", "per_unit", "role", "roles"}
+
+
+def _same_units(a, b) -> bool:
+    if isinstance(a, dict) and isinstance(b, dict):
+        return set(a) == set(b) and all(round(float(a[k] or 0), 1) == round(float(b[k] or 0), 1) for k in a)
+    try:
+        return round(float(a), 1) == round(float(b), 1)
+    except (TypeError, ValueError):
+        return False
+
+
+def split_types(estimate: dict | None, defaults: dict, phases: list[dict]) -> tuple[dict[str, list[dict]], list[str]]:
+    """見積の作業の種類（work_days.types）のうち、束ねた工程の名前（設計・テスト）を持つ行を、既定の分けた作業（split_from）に置き換える案。
+    置き換えるのは前の版の既定のまま（規模の単位・役割・L6 ごとの日数が、分けた作業の和と同じ）の行だけ。人が直した行は分けずに知らせる。
+    返り値: (前の key → 置き換える行の並び, 知らせる文)"""
+    if not isinstance(estimate, dict) or not isinstance(estimate.get("work_days"), dict):
+        return {}, []
+    parts: dict[str, list[dict]] = {}
+    for d in (defaults.get("work_days") or {}).get("types") or []:
+        if isinstance(d, dict) and s(d.get("split_from")):
+            parts.setdefault(s(d["split_from"]), []).append(d)
+    out, notes = {}, []
+    for t in estimate["work_days"].get("types") or []:
+        if not isinstance(t, dict) or len(match(s(t.get("phase")), phases)) < 2:
+            continue
+        key, ps = s(t.get("key")), parts.get(s(t.get("key")), [])
+        whole = {}
+        for d in ps:
+            pu = d.get("per_unit")
+            if isinstance(pu, dict):
+                for k, v in pu.items():
+                    whole[k] = round(whole.get(k, 0.0) + float(v or 0), 1)
+            else:
+                whole = round(float(whole or 0) + float(pu or 0), 1)
+        same = bool(ps) and set(t) <= TYPE_KEYS and all(s(t.get(k)) == s(ps[0].get(k)) for k in ("size",)) \
+            and t.get("role") == ps[0].get("role") and t.get("roles") == ps[0].get("roles") and _same_units(t.get("per_unit"), whole)
+        if same:
+            out[key] = [{k: v for k, v in d.items()} for d in ps]
+        else:
+            notes.append(f"見積の作業 {key} は束ねた工程（{s(t.get('phase'))}）のまま。前の版の既定から人が変えた作業なので分けない"
+                         f"（{'・'.join(targets([p for p in phases if p['name'] in match(s(t.get('phase')), phases)]))} に分けて phase を人が書く）")
+    return out, notes
+
+
+def write_types(path: pathlib.Path, plan: dict[str, list[dict]]) -> list[str]:
+    """見積の原本の作業の行（1 行の flow）を、分けた作業の行に置き換える。書けなかった key を返す。"""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    left = []
+    for key, rows in plan.items():
+        pat = re.compile(rf"^(\s*)- \{{key:\s*['\"]?{re.escape(key)}['\"]?,")
+        at = next((i for i, ln in enumerate(lines) if pat.match(ln) and ln.rstrip().endswith("}")), None)
+        if at is None:
+            left.append(key)
+            continue
+        ind = pat.match(lines[at]).group(1)
+        lines[at:at + 1] = [f"{ind}- " + yaml.safe_dump(r, allow_unicode=True, default_flow_style=True, sort_keys=False, width=10**6).strip() for r in rows]
+    path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+    return left
+
+
 def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assign: dict[str, str] | None = None) -> int:
     phases = phases if phases is not None else load_phases(root)
     plan = _load(root / PLAN)
@@ -949,10 +1011,16 @@ def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assig
     except Exception:   # noqa: BLE001  設計の原本が読めなければ key の頭で決める
         kk = None
     res = split(plan, phases, tp if isinstance(tp, dict) else None, est if isinstance(est, dict) else None, assign, kk)
+    import estimate as E
+    types, type_notes = split_types(est if isinstance(est, dict) else None, E.defaults(root), phases)
     print(f"wbs_plan phases: フェーズの原本 = {'・'.join(targets(phases))}")
-    if not res.changed:
+    for n in type_notes:
+        print(f"  確かめる: {n}")
+    if not res.changed and not types:
         print("  束ねた第 1 階層は無い（直すものは無い）")
         return 0
+    for k, rows in types.items():
+        print(f"  見積の作業を分ける: {k} → {'・'.join(s(r.get('key')) for r in rows)}（日数の和は同じ）")
     for name, ts in res.split_of.items():
         print(f"  分ける: 「{name}」→ {'・'.join(ts)}")
     print("  第 1 階層: " + "・".join(f"{r['wbs']} {s(r.get('label') or r.get('task'))}" for r in res.schedule if "." not in s(r["wbs"])))
@@ -984,9 +1052,12 @@ def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assig
         write_levels(root / TEST_PLAN, res, tp)
     if isinstance(est, dict) and res.estimate and res.plan_changed:
         write_estimate(root / ESTIMATE, res, est)
+    if types:
+        for k in write_types(root / ESTIMATE, types):
+            print(f"wbs_plan phases: 見積の作業 {k} を書けなかった（1 行の形でない。分けた作業を人が書く）", file=sys.stderr)
     done = write_ledger(root, plan, res, led_changes) if (led_changes or (root / LEDGER).exists()) and res.plan_changed else []
     print(f"  書いた: " + "・".join([PLAN] * res.plan_changed + [TEST_PLAN] * bool(res.test_plan and (res.levels_changed or res.plan_changed))
-                                     + [ESTIMATE] * bool(res.estimate and res.plan_changed) + ([LEDGER] if done or (res.plan_changed and (root / LEDGER).exists()) else [])))
+                                     + [ESTIMATE] * bool((res.estimate and res.plan_changed) or types) + ([LEDGER] if done or (res.plan_changed and (root / LEDGER).exists()) else [])))
     return 0
 
 

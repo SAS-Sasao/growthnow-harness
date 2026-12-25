@@ -17,7 +17,7 @@ items:
   - {id: T.1.1, number: "1.1", level: 2, chapter: 全体方針, name: 方針の文（何を確かめ、どの順で確かめるか）, key: policy.text}
   - {id: T.1.2, number: "1.2", level: 2, chapter: 全体方針, name: 守ること, key: policy.principles}
   - {id: T.2, number: "2", level: 1, chapter: テストの段, name: テストの段と V 字}
-  - {id: T.2.1, number: "2.1", level: 2, chapter: テストの段, name: 段の一覧（フェーズの原本の段。単体・内部結合・外部結合・総合・受入。必要なら運用テスト・移行リハーサル）, key: levels}
+  - {id: T.2.1, number: "2.1", level: 2, chapter: テストの段, name: 段の一覧（単体・内部結合・外部結合・総合・受入。必要なら運用テスト・移行リハーサル）, key: levels}
   - {id: T.2.2, number: "2.2", level: 2, chapter: テストの段, name: 各段の目的, key: levels, field: purpose, field_label: 目的}
   - {id: T.2.3, number: "2.3", level: 2, chapter: テストの段, name: 各段の範囲, key: levels, field: scope, field_label: 範囲}
   - {id: T.2.4, number: "2.4", level: 2, chapter: テストの段, name: 対になる工程（V 字の左）, key: levels, field: pairs_with, field_label: 対になる工程}

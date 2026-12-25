@@ -130,11 +130,11 @@ def test_CLI_初期化_単金_作業日数_前提_算出_差(tmp_path, monkeypat
     roles = {r["role"]: r for r in est_of(root)["rates"]["roles"]}
     assert roles["SE"] == {"role": "SE", "rate": 1300000, "basis": "DC-011"} and roles["保守"]["rate"] == 1200000
 
-    assert run(root, "days", "set", "設計-画面", "--step", "作成=4", monkeypatch=monkeypatch) == 0
-    t = next(x for x in est_of(root)["work_days"]["types"] if x["key"] == "設計-画面")
+    assert run(root, "days", "set", "基本設計-画面", "--step", "作成=4", monkeypatch=monkeypatch) == 0
+    t = next(x for x in est_of(root)["work_days"]["types"] if x["key"] == "基本設計-画面")
     assert t["per_unit"]["作成"] == 4 and list(t["per_unit"]) == estimate.STEPS
     with pytest.raises(SystemExit):
-        run(root, "days", "set", "設計-画面", "--step", "読み合わせ=1", monkeypatch=monkeypatch)   # L6 に無い名前
+        run(root, "days", "set", "基本設計-画面", "--step", "読み合わせ=1", monkeypatch=monkeypatch)   # L6 に無い名前
 
     assert run(root, "sizes", "set", "移行データ", "4", "--reason", "移すデータ 4 種", monkeypatch=monkeypatch) == 0
     assert run(root, "sizes", "set", "画面", "5", "--reason", "メニューが増える見込み", monkeypatch=monkeypatch) == 0

@@ -944,7 +944,10 @@ def _loops(m: dict, ids) -> bool:
 
 def groups(m: dict) -> list[list[str]]:
     """1 つの箱にたためるまとまり: 同じフェーズ・同じ分野の、目録の map_group が同じ文書と、1 つの枠に並ぶ文書（線の無い台帳など）。
-    外とのつながりが少ないものから（図から名前が消えて困りにくい順）。"""
+    外とのつながりが少ないものから（図から名前が消えて困りにくい順）。フェーズの文書を全部 1 箱に隠すものは最後。"""
+    n = {}
+    for i in m["order"]:
+        n[m["docs"][i]["phase"]] = n.get(m["docs"][i]["phase"], 0) + 1
     by: dict[tuple, list[str]] = {}
     for i in m["order"]:
         d = m["docs"][i]
@@ -953,7 +956,7 @@ def groups(m: dict) -> list[list[str]]:
     got = [g for g in by.values() if len(g) > 1]
     taken = {i for g in got for i in g}
     got += [x["items"] for x in _units(m)[0].values() if len(x["items"]) > 1 and not taken & set(x["items"])]
-    return sorted((g for g in got if not _loops(m, g)), key=lambda g: (sum((e["from"] in g) != (e["to"] in g) for e in m["edges"]), len(g), m["order"].index(g[0])))
+    return sorted((g for g in got if not _loops(m, g)), key=lambda g: (len(g) == n[m["docs"][g[0]]["phase"]], sum((e["from"] in g) != (e["to"] in g) for e in m["edges"]), len(g), m["order"].index(g[0])))
 
 
 def _good(lay: dict, floor: float) -> bool:

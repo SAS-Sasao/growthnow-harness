@@ -62,6 +62,7 @@ def test_工程はフェーズの名前から推し_設計は基本と詳細に�
 def test_基本設計は業務ごと_詳細設計と実装は_L3_が画面_L4_が機能名(tmp_path):
     """基本設計は 1 業務 1 行（業務ごとの基本設計書）。詳細設計は実装と同じ単位で、1 件ごとの詳細設計書と単体テスト仕様書（オーナー指摘 2026-12-20）。"""
     files = _biz_files()
+    files[XT_FILE] = XT_TEXT   # 外部結合の原本がある今の形（無い前の版の形は test_phase_cases）
     files["docs/01-requirements/04-plan/plan.yaml"] = PLAN
     root = make(tmp_path, files)
     rows, split, sizes = W.proposals(root, _plan(root), W.load(root / W.CATALOG), "design")
@@ -86,7 +87,7 @@ def test_基本設計は業務ごと_詳細設計と実装は_L3_が画面_L4_�
     assert by["dd:ER:BP-01"]["deliverable"] == "物理 ER 図（受注）" and by["dd:ER:BP-01"]["task"] == "データ（受注）"
     assert by["dd:DDL"]["deliverable"] == "DDL（表の作成の文）" and by["dd:DDL"]["phase"] == by["dd:EN-001"]["phase"]
     assert "bd:DOC-D17" in by and "bd:DOC-D19" not in by                            # テーブル一覧は詳細設計（物理 ER 図の行）
-    # 結合テストの原本のシナリオは、外部 IF（IF-01）を通っても内部結合テストの行（外の相手は模擬。外部結合の行は external-tests.yaml から。決め 2026-12-25）
+    # 外部結合の原本がある案件では、結合テストの原本のシナリオは外部 IF（IF-01）を通っても内部結合テストの行（外の相手は模擬。決め 2026-12-25）
     assert by["it:IT-01:P1"]["task"] == "注文から出荷指示まで" and by["it:IT-01:P1"]["deliverable"] == "与信の内" and "xt:IT-01:P1" not in by
     # 業務は基本設計書と同じ分け方（マスタは画面ごと）。ログインとメニューの画面は共通
     assert by["impl:FN-004"]["scope"] == "医療機関マスタ" and by["impl:SC-01"]["scope"] == "共通"

@@ -659,8 +659,8 @@ def check_kinds(root: pathlib.Path, plan: dict) -> list[tuple[str, str, str]]:
     """W12（警告）: 結合テストのシナリオの段（内部結合・外部結合。外部 IF を通るかで決まる）の行を置くフェーズが大日程に無い。
     そのシナリオの WBS の行は作られない（独立レビュー F9: 黙って落ちていた）。"""
     import wbs_plan as WP
-    if not isinstance(plan, dict):
-        return []
+    if not isinstance(plan, dict) or not any(isinstance(r, dict) for r in plan.get("schedule") or []):
+        return []   # 大日程がまだ無い（置くフェーズを決める前）。大日程を作れば知らせる
     try:
         levels = WP.scenario_levels(pathlib.Path(root))
     except Exception:   # noqa: BLE001  設計の原本が読めなければ確かめない

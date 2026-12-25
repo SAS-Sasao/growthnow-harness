@@ -320,7 +320,7 @@ def test_基本設計書のExcelに図形と対の表のシートがある(tmp_p
           - {id: FN-006, name: 出荷の指示の連携, business: 出荷指示}
     """})
     render.render(root, root / "deliverables", today="2026-01-01", office_fit="off")
-    book = next(p for p in (root / "deliverables").glob("30-設計/*基本設計書/*受注*.xlsx"))
+    book = next(p for p in (root / "deliverables").glob("30-設計/31-基本設計/*基本設計書/*受注*.xlsx"))
     wb = load_workbook(book)
     name = next(n for n in wb.sheetnames if "システム化業務フロー" in n)
     ws = wb[name]

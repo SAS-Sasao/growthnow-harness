@@ -764,3 +764,71 @@ def test_KO_UT_55_所属の無い人は推さずにPK7の警告(tmp_path):
         {"id": "SH-02", "role": "開発側の PM", "name": "鈴木 花子", "dept": "GrowthNow"}]}, allow_unicode=True), encoding="utf-8")
     got = [x for x in kickoff.name_findings(root, private=True) if "所属" in x[2]]
     assert len(got) == 1 and got[0][:2] == ("warn", "PK7") and "開発側の PM" in got[0][2] and "side" in got[0][2]
+
+
+def test_KO_UT_56_率の読み方は取り決めと見積で同じ():
+    import estimate
+    for v in (0.2, "0.2", "20%", "20％", 20, "x", None, True, ""):
+        assert estimate.ratio(v) == kickoff.rate(v), v
+    assert estimate.ratio("0.2") == 0.2 and estimate.pricing_rows({"pricing": {"margin_rate": "0.2"}}, 1000000)
+
+
+@pytest.mark.parametrize("body,want", [
+    ("<p>粗利率 5% 未満の受注は承認が要る</p>", {("warn", "PK4.語"), ("warn", "PK4.値")}),   # 業務の規則（予備費の率と同じ数というだけ）
+    ("<p>受注の 5% を見込む</p>", {("warn", "PK4.値")}),
+    ("<p>予備費は開発の金額の 5%</p>", {("error", "PK4")}),
+    ("<p>粗利率は 20% を見込む</p>", {("error", "PK4")}),
+])
+def test_KO_UT_57_率はその率の語と並ぶときだけエラー(tmp_path, body, want):
+    root, out = _est_project(tmp_path)
+    (out / "DOC-R01_業務要件定義書.html").write_text(body, encoding="utf-8")
+    assert {(lv, c) for lv, c, _ in kickoff.exposure(root)} == want
+
+
+@pytest.mark.parametrize("contact,bad", [("taro.yamada@example.com", True), ("03-1234-5678", True), ("09012345678", True),
+                                         ("会議ツール", False), ("課題管理簿", False), ("2027-01-31 から", False)])
+def test_KO_UT_58_メールアドレスと電話番号はPK8のエラー(tmp_path, contact, bad):
+    st = tmp_path / "docs/01-requirements/02-business/stakeholders.yaml"
+    st.parent.mkdir(parents=True, exist_ok=True)
+    st.write_text(yaml.safe_dump({"meta": {"names": "fictional"}, "items": [
+        {"id": "SH-01", "role": "決裁者", "name": "佐藤 一郎", "side": "発注元", "contact": contact}]}, allow_unicode=True), encoding="utf-8")
+    got = [x for x in kickoff.name_findings(tmp_path, private=True) if x[1] == "PK8"]
+    assert bool(got) == bad and all(x[0] == "error" for x in got)
+    if bad:
+        assert contact not in got[0][2]   # 指摘の文に番号そのものを写さない
+    ko = tmp_path / "docs/00-project/kickoff.yaml"
+    ko.parent.mkdir(parents=True, exist_ok=True)
+    ko.write_text(yaml.safe_dump({"tools": {"pm": {"name": f"課題管理簿（{contact}）"}}}, allow_unicode=True), encoding="utf-8")
+    got = [x for x in kickoff.name_findings(tmp_path, private=True) if x[1] == "PK8"]
+    assert len(got) == (2 if bad else 0)
+
+
+def test_KO_UT_59_架空の印は作った一覧にも出る(tmp_path):
+    import people_sheet as ps
+    from openpyxl import load_workbook
+    st = {"meta": {"names": "fictional"}, "items": [{"id": "SH-01", "role": "営業", "name": "佐藤 一郎", "side": "発注元"}],
+          "meetings": [{"name": "定例", "attendees": ["SH-01"]}]}
+    for kind, title in (("stakeholders", "ステークホルダー一覧"), ("meetings", "会議体一覧")):
+        out = tmp_path / f"{kind}.xlsx"
+        ps.build(kind, {"stakeholders": st, "plan": {}}, out, "2026-12-25")
+        ws = load_workbook(out)[title]
+        cells = " ".join(str(c.value) for row in ws.iter_rows() for c in row if c.value)
+        assert "架空" in cells, kind
+    st.pop("meta")
+    ps.build("stakeholders", {"stakeholders": st, "plan": {}}, tmp_path / "real.xlsx", "2026-12-25")
+    ws = load_workbook(tmp_path / "real.xlsx")["ステークホルダー一覧"]
+    assert "架空" not in " ".join(str(c.value) for row in ws.iter_rows() for c in row if c.value)
+
+
+def test_KO_UT_60_原本の説明の参画者の例は貼ると名前の検査が0件(tmp_path):
+    text = (ROOT / ".claude/skills/req-docs/references/schemas.md").read_text(encoding="utf-8")
+    block = text.split("\n## stakeholders.yaml\n", 1)[1].split("```yaml\n", 1)[1].split("```", 1)[0]
+    doc = yaml.safe_load(block)
+    assert doc["meta"]["names"] == "fictional" and doc["meta"].get("renders_to") and doc["meta"].get("title")
+    st = tmp_path / "docs/01-requirements/02-business/stakeholders.yaml"
+    st.parent.mkdir(parents=True, exist_ok=True)
+    st.write_text(block, encoding="utf-8")
+    got = [x for x in kickoff.name_findings(tmp_path, private=False) if x[0] != "info"]
+    assert got == []
+    ids = {it["id"] for it in doc["items"]}
+    assert all(a in ids for m in doc.get("meetings") or [] for a in m.get("attendees") or [])   # 出る人は表にいる人

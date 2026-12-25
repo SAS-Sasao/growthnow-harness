@@ -401,3 +401,15 @@ def test_関連の一覧の表に_目録のつながりが_1_本も落ちずに_
     want = {(by[a]["name"], by[f["to"]]["name"]) for a in by for f in doc_map._feeds(by[a].get("feeds")) if a in inside and f["to"] in inside}
     assert {(r["from"], r["to"]) for r in render.map_rows()} == want
     assert ("現行資産一覧", "非互換の一覧") in want
+
+
+def test_箱を持たない文書の頁も_自分の渡し先と受け取る元を言う():
+    import design_books as DB
+    cat = _held()
+    cat["documents"].append({"id": "DOC-D14", "name": "つながりの無い一覧", "map": False, "map_with": "DOC-D11"})
+    mm = doc_map.model(cat)
+    by = {d["id"]: d for d in cat["documents"]}
+    text = DB.position_of(DB.Model(catalog=cat), by["DOC-D12"], mm)
+    assert "この文書の内容は、甲（まとめ）、丙（運用で見るバッチ）へ引き継ぐ。" in text or "この文書の内容は、丙（運用で見るバッチ）、甲（まとめ）へ引き継ぐ。" in text
+    assert "この文書は、案件の最初に作る" not in text   # 受け取る元が目録に無いだけで、最初とは限らない
+    assert "この文書の内容は" not in DB.position_of(DB.Model(catalog=cat), by["DOC-D14"], mm)

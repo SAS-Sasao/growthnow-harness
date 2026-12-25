@@ -1110,6 +1110,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="内容"><div class="cw xl">決定（<code class="nw">decisions.yaml</code> の DC）の行を変えても、影響の組は出ない。下流は決定を根拠の欄（<code class="nw">affects</code>・<code class="nw">decision</code> など）でしか指さず、根拠の参照はたどらない決まりのため。今は <code class="nw">impact.py --stage</code> の出力に affects の先を手で起点に足すよう 1 行出すだけ（案件概要の見直しの A・統括の決め 2026-12-25）</div></td>
 <td data-label="状態"><div class="cw xl">未着手。決定の affects の先を起点に足して組を出す。根拠をたどらない決まりで要件の側に 612 件が出ていた問題を戻さないよう、affects だけをたどる</div></td>
 </tr>
+<tr>
+<td data-label="番号">433</td>
+<td data-label="内容"><div class="cw xl">影響の記録（<code>docs/00-project/impact-reviews.yaml</code>）の <code class="nw">file</code> を決まった置き場所の外に手で書くと、<code class="nw">impact.py --stage</code> が KeyError で落ちる。道具が書く記録では起きない（案件概要の見直し 205a8842）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。次の版で、置き場所の外の行は「読めない行」として関門の未確認に回し、落とさない</div></td>
+</tr>
 </tbody>
 </table>
 </div>

@@ -168,6 +168,9 @@ FILE_LABELS["migration-runbook.yaml"] = {
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
 # 2026-12-24 システム化業務フロー（手順の screen・data の上書き）
 LABELS.update({"screen": "画面", "counterpart": "相手"})
+LABELS.update({"on": "確かめた日"})   # 影響の確かめの記録（impact-reviews の on。YAML 1.1 で真偽値に化けないよう引用符で囲む）
+LABELS.update({"ran": "回した記録", "with": "回した相手"})   # 外部結合のパターンの回した記録（ran の with・on・result）
+LABELS.update({"partners": "相手と環境", "window": "相手の窓口", "ready": "相手の準備"})   # 外部結合テストの原本（external-tests.yaml）
 LABELS.update({"short_purpose": "目的の要点"})   # 成果物定義書の記載の定義（tools/deliverable_spec.py）
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
 for _k, _v in infra_docs.LABELS.items():
@@ -548,7 +551,7 @@ def source_date(root: pathlib.Path) -> str:
 
 def cover_version(ver: str, status: str) -> str:
     """表紙の版。成果物一覧の版・改版履歴と同じ doc_version の結果から作る（タグ名は出さない）。"""
-    return f"{ver}（{'承認済' if status == '承認済' else '承認前'}）"
+    return f"{ver}（{status if status in ('承認済', '未着手') else '承認前'}）"
 
 
 def git_lines(root: pathlib.Path, *a) -> list[str] | None:
@@ -573,6 +576,8 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
     """
     pf = tag_prefix(d)
     tags = [t for t in (git_lines(root, "tag", "-l", f"{pf}/v*", "--sort=-v:refname") or []) if t.strip()]
+    src = level_source(d)
+    lv = _level_state(root, src) if src else ""   # 段の仕様書: シナリオの原本が無いか 0 本なら、ほかの原本が承認の時のままでも承認済にしない
     latest = tags[0] if tags else ""
     n = 0
     if latest:
@@ -580,6 +585,9 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
             n = int(latest.split("/v", 1)[1].split(".")[0])
         except ValueError:
             n = 0
+    if lv:
+        return REV.label(n + 1, draft=True), lv, latest
+    rels = history_rels(d, rels)   # 段のシナリオの原本も承認のタグの時点に有り、変わっていないときだけ承認済
     if latest and rels:
         inside = all(git_lines(root, "cat-file", "-e", f"{latest}:{r}") is not None for r in rels)
         diff = git_lines(root, "diff", "--name-only", latest, "--", *rels)
@@ -587,6 +595,44 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
         if inside and diff is not None and not any(x.strip() for x in diff) and not any(x.strip() for x in (dirty or [])):
             return REV.label(n), "承認済", latest
     return REV.label(n + 1, draft=True), "作成中", latest
+
+
+def level_source(d: dict) -> str:
+    """テストの段の仕様書（test_level がある文書）の、段のシナリオの原本（root からの相対パス）。段の仕様書でなければ空。
+    目録の文書の parts の expects のうち、段を返す所（level_cover.SOURCE）にあるファイルを引く（2 つ目の表を作らない）。"""
+    import level_cover
+    if not d.get("test_level"):
+        return ""
+    names = set(level_cover.SOURCE.values())
+    return next((str(e) for p in d.get("parts") or [] if isinstance(p, dict)
+                 for e in p.get("expects") or [] if posixpath.basename(str(e)) in names), "")
+
+
+def _level_state(root: pathlib.Path, src: str) -> str:
+    """段のシナリオの原本 src に生きたシナリオがあれば ""（版の決め方のとおり）。無いか 0 本なら「未着手」。
+    外部結合で、前の版の形として結合テストから外部結合に数えた分があれば「作成中」。"""
+    import level_cover
+
+    def live(rel):
+        try:
+            x = yaml.safe_load((root / rel).read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            return []
+        return [i for i in (x.get("items") or []) if isinstance(i, dict) and i.get("status") != "削除"] if isinstance(x, dict) else []
+
+    if live(src):
+        return ""
+    if posixpath.basename(src) == level_cover.SOURCE["外部結合"]:
+        inner = posixpath.join(posixpath.dirname(src), level_cover.SOURCE["内部結合"])
+        if level_cover.scenario_levels({"items": live(inner)}, None)["moved"]:
+            return "作成中"
+    return "未着手"
+
+
+def history_rels(d: dict, rels: list[str]) -> list[str]:
+    """改版履歴の行を決める原本。段の仕様書は段のシナリオの原本も足す（その原本がまだ無かったタグの版の行を出さない）。"""
+    src = level_source(d)
+    return rels + [src] if src and src not in rels else rels
 
 
 def file_stem(d: dict, ver: str) -> str:
@@ -2701,7 +2747,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         if tag_ and rels:   # 2 版目からの版に、改版の記録（種別・承認者）の欠けや食い違いがあれば黙らず出す
             warnings += [f"{d['id']}: {m}" for m in REV.doc_problems(root, rev_recs, tag_.split("/")[0], int(re.findall(r"\d+", tag_)[0]),
                                                                     d["id"], rels, PEOPLE.by_id, status_ == "承認済")]
-        revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
+        revs = REV.rows(root, d["id"], tag_prefix(d), history_rels(d, rels), (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
         cover = cover_version(ver, status_)
         fmts = d.get("formats") or ["html"]

@@ -907,22 +907,26 @@ def check(plan: dict, phases: list[dict]) -> list[tuple[str, str, str]]:
 
 
 def check_kinds(root: pathlib.Path, plan: dict) -> list[tuple[str, str, str]]:
-    """W12（警告）: 結合テストのシナリオの段（内部結合・外部結合。外部 IF を通るかで決まる）の行を置くフェーズが大日程に無い。
+    """W12（警告）: 内部結合・外部結合テストのシナリオ（段は原本で決まる。integration-tests は内部結合、external-tests は外部結合）の行を置くフェーズが大日程に無い。
     そのシナリオの WBS の行は作られない（独立レビュー F9: 黙って落ちていた）。"""
     import wbs_plan as WP
     if not isinstance(plan, dict) or not any(isinstance(r, dict) for r in plan.get("schedule") or []):
         return []   # 大日程がまだ無い（置くフェーズを決める前）。大日程を作れば知らせる
     try:
         levels = WP.scenario_levels(pathlib.Path(root))
+        src = WP.Source(pathlib.Path(root), WP.load(pathlib.Path(root) / WP.CATALOG) or {}, "design")
+        moved = {str(i) for i, _ in src.m.levels()["moved"]}
     except Exception:   # noqa: BLE001  設計の原本が読めなければ確かめない
         return []
     pk = WP.phase_kinds(plan)
     out = []
     for kind in (WP.INNER, WP.OUTER):
-        n = sum(1 for v in levels.values() if v == kind)
+        # 外部結合は external-tests.yaml に書いたシナリオだけを数える（前の版の形で外部結合に数えた結合テストは、移し残しの知らせが言う。
+        # 文が「external-tests.yaml のシナリオが N 件」と言うので、数えると事実と違う文になる）。WBS の行と追跡の段は変えない
+        n = sum(1 for k, v in levels.items() if v == kind and not (kind == WP.OUTER and k in moved))
         if n and kind not in pk:
-            why = "外部 IF を通る" if kind == WP.OUTER else "システムの中で完結する"
-            out.append(("warn", "W12", f"{why}結合テストのシナリオが {n} 件あるが、その行を置くフェーズ（{kind}）が大日程の第 1 階層に無い。"
+            why = "外部結合テストの原本（external-tests.yaml）の" if kind == WP.OUTER else "内部結合テストの原本（integration-tests.yaml）の"
+            out.append(("warn", "W12", f"{why}シナリオが {n} 件あるが、その行を置くフェーズ（{kind}）が大日程の第 1 階層に無い。"
                                        f"シナリオの WBS の行は作られない。第 1 階層に {kind} を足すか、wbs.phase_kinds で置くフェーズを決める"))
     return out
 

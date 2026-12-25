@@ -266,8 +266,7 @@ def point_refs(value, ids: dict[str, str]):
 
 # 種類ごとに別の表・別の枚になる項目は、種類ごとに 1 行の例を置く（(原本, 並び, 項目, 足す値)）
 ROWS_PER_KIND = (("functional-requirements", "items", "kind", ("帳票", "データ", "外部IF")),
-                 ("nonfunctional-requirements", "items", "category", ("移行性",)),
-                 ("integration-tests", "items", "level", ("内部結合", "外部結合")))   # 段で 2 冊に分かれる（内部結合・外部結合テスト仕様書）
+                 ("nonfunctional-requirements", "items", "category", ("移行性",)))
 
 
 def rows_per_kind(stem: str, data: dict) -> dict:

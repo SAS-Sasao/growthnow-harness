@@ -231,7 +231,7 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 | `DOC-D11`〜`DOC-D18` | 機能一覧・バッチ一覧・画面一覧・帳票一覧・外部 IF 一覧・API 一覧・エンティティ一覧・CRUD マトリックス |
 | `DOC-D19` | テーブル一覧 |
 | `DOC-D21`〜`DOC-D26` | 機能・バッチ・画面・帳票・IF の詳細設計書・テーブル定義書（1 件 1 ファイル） |
-| `DOC-T03`・`DOC-T08` | 内部結合テスト仕様書・外部結合テスト仕様書（シナリオの `level`、無ければ外部 IF の有無で分かれる） |
+| `DOC-T03`・`DOC-T08`・`DOC-T10` | 内部結合テスト仕様書・外部結合テスト仕様書・総合テスト仕様書（段は原本で決まる: `integration-tests.yaml`・`external-tests.yaml`・`system-tests.yaml`） |
 | `DOC-T09` | 受入テスト仕様書（原本 `06-tests/acceptance-tests.yaml` があるときだけ） |
 | 単体テスト仕様書 | 1 機能 1 ファイル（`DOC-T04`） |
 | `DOC-I02`・`DOC-I11`・`DOC-I12` | インフラ設計書・環境一覧・パラメータシート |

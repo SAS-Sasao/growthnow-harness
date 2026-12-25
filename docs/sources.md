@@ -66,7 +66,7 @@
 | SRC-G22 | The NIST Cybersecurity Framework 2.0（CSWP 29） | 2024-02 | NIST | <https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-SC-05 | — |
 | SRC-G23 | 10 Usability Heuristics for User Interface Design | 1994・2020 更新 | Nielsen Norman Group | <https://www.nngroup.com/articles/ten-usability-heuristics/> | 2026-12-24 | 著者の頁 | 公的な手引き・方法の原典 | MT-UI-01 | — |
 | SRC-G24 | WCAG 2.2 | W3C 勧告 2024-12-12 | W3C | <https://www.w3.org/TR/WCAG22/> | 2026-12-24 | 原本 | 規格 | MT-UI-02・MT-WR-03 | — |
-| SRC-G25 | テスト技術者資格制度 Foundation Level シラバス | 2023V4.0.J02（2023-04-12） | JSTQB（ISTQB CTFL v4.0 の日本語版） | <https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-03・MT-CI-06・MT-PM-30・MT-RQ-07・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08 | — |
+| SRC-G25 | テスト技術者資格制度 Foundation Level シラバス | 2023V4.0.J02（2023-04-12） | JSTQB（ISTQB CTFL v4.0 の日本語版） | <https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-03・MT-CI-06・MT-PM-30・MT-RQ-07・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08・MT-TS-15 | — |
 | SRC-G27 | Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture） | 2016（Web 版） | Google | <https://sre.google/sre-book/embracing-risk/> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-KZ-02・MT-OP-03・MT-OP-05・MT-OP-07 | ほか 3 頁 |
 | SRC-G28 | Continuous Integration | 2024-01 | Martin Fowler | <https://martinfowler.com/articles/continuousIntegration.html> | 2026-12-24 | 著者の頁 | 公的な手引き・方法の原典 | MT-CI-01・MT-CI-02・MT-CI-07 | — |
 | SRC-G29 | DORA Capabilities: Continuous integration・Test automation | 未確認 | DORA（Google Cloud） | <https://dora.dev/capabilities/continuous-integration/> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-01・MT-CI-07 | — |
@@ -246,6 +246,16 @@
 | SRC-A-ts-40 | 素のClaude CodeとTDDで初見のお題に挑む ― TDDBC仙台11thのセッションログを公開 | 2026-10-28 | 個人-83 | 個人 | はてなブログ | <https://t-wada.hatenablog.jp/entry/red-green-tdd-with-claude-code-202610> | 2026-12-25 | MT-IM-06 |
 | SRC-A-ts-41 | AI 駆動開発で「設計」はどこに書くのか ― 振る舞いをテストで検証できる「仕様」にしてみる | 2026-09-29 | ソフトバンク | 会社の技術ブログ | Zenn | <https://zenn.dev/softbank/articles/6f98cf7c4ebfd3> | 2026-12-25 | MT-TS-14 |
 | SRC-A-ts-42 | 1 行渡すと Claude Code が 1 時間自走する ─ E2E テスト駆動で新機能を作らせた話 | 2026-05-28 | カンリー | 会社の技術ブログ | Zenn | <https://zenn.dev/canly/articles/c7da70a520d1b8> | 2026-12-25 | MT-TS-14 |
+| SRC-A-ts-50 | システムテスト（総合テスト）とは？その目的・観点・種類、実務で使える手順について解説 | 2026-12-18 | SHIFT | 会社の技術ブログ | 会社の技術ブログ | <https://service.shiftinc.jp/column/4740/> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-51 | 結合テストとは｜その意味や目的、種類、実施方式などを紹介 | 2023-03-07 | AGEST | 会社の技術ブログ | 会社の技術ブログ | <https://agest.co.jp/column/2021-10-29/> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-52 | テストレベルを正しく理解しよう 〜何をどのレベルでテストすべきなのか？〜 | 2026-12-20 | 個人-90 | 個人 | note | <https://note.com/yumotsuyo/n/nb23c3140ac3e> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-53 | 【技術屋の思考ログ | 2026-03-17 | 個人-91 | 個人 | Zenn | <https://zenn.dev/uragasumi25/articles/36df63371706f4> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-54 | 外部パートナーとのAPI連携時に気をつけるポイント | 2022-09-13 | 10X | 会社の技術ブログ | 会社の技術ブログ | <https://product.10x.co.jp/entry/partner-api-development-guide> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-55 | 複数システムにまたがる結合テストを自動化した話 | 2026-12-13 | 個人-92 | 個人 | Zenn | <https://zenn.dev/tasuku_lab280/articles/38d9d0288f7d2c> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-56 | シナリオテストとは？業務をどうやって分解していくの？ | 2023-06-23 | SHIFT | 会社の技術ブログ | 会社の技術ブログ | <https://service.shiftinc.jp/column/8498/> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-57 | LocalStackとWireMockで段階的な結合テストをする | 2026-06-18 | 個人-93 | 個人 | Zenn | <https://zenn.dev/tonbi_attack/articles/627ddc237e94f6> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-58 | ウォーターフォールを見直して自チームに最適化した開発フローを構築する | 2024-08-14 | カンム | 会社の技術ブログ | 会社の技術ブログ | <https://tech.kanmu.co.jp/entry/2024/08/14/153933> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-59 | テスト種別カタログ（テスト種別＆テスト観点カタログ 第1.3版） | 2022-03-31 | TIS | 会社の技術ブログ | 会社の技術ブログ | <https://raw.githubusercontent.com/Fintan-contents/testing-viewpoint/master/docs/テスト種別カタログ.pdf> | 2026-12-25 | MT-TS-15 |
 | SRC-A-op-01 | AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita | 2026-11-12 | 個人-70 | 個人 | Qiita | <https://qiita.com/ntaka329/items/012ad27328ecaae1c469> | 2026-12-24 | MT-SC-01 |
 | SRC-A-op-02 | 個人開発でOWASP ASVS L1の全70件を評価した。「適合」と言うまでが難しかった | 2026-12-23 | 個人-71 | 個人 | Zenn | <https://zenn.dev/suna/articles/4b1a0c3009efbc> | 2026-12-24 | MT-SC-01 |
 | SRC-A-op-03 | AIエージェントにセキュリティ要件をどこまで任せられるか — ASVSで仕分けたら3種類しかなかった | 2026-09-09 | クロステック・マネジメント | 会社の技術ブログ | Zenn | <https://zenn.dev/xtm_blog/articles/asvs-agent-security-decision-triage> | 2026-12-24 | MT-SC-01 |

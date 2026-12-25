@@ -83,13 +83,19 @@ def test_現行の引き継ぎの原本の_function_は機能と書く(tmp_path)
         assert "ここに機能を書く" in body and "関数" not in body, name
 
 
-def test_結合テストの空の原本は_内部結合と外部結合の段ごとに1行の例を置く(tmp_path):
-    """結合テスト仕様書は段（level）で内部結合と外部結合の 2 冊に分かれる。例が 1 行だと片方の見本が空になる（2026-12-25）。"""
+def test_テストの段ごとに空の原本を置き_結合テストの原本は段の欄を持たない(tmp_path):
+    """段は原本で決まる: 内部結合 integration-tests・外部結合 external-tests・総合 system-tests（2026-12-25 の決め）。
+    前の版の、結合テストの原本の段（level）で 2 冊に分ける形の例は置かない。"""
     B.write_sources(ROOT, catalog(), tmp_path)
-    body = next(p for n, p in B.files_under(tmp_path).items() if n.endswith("/integration-tests.yaml")).read_text(encoding="utf-8")
-    items = yaml.safe_load(body)["items"]
-    assert sorted(str(x.get("level")) for x in items) == ["内部結合", "外部結合"], items
-    assert len({x["id"] for x in items}) == len(items)
+    files = B.files_under(tmp_path)
+
+    def body(stem):
+        return yaml.safe_load(next(p for n, p in files.items() if n.endswith(f"/06-tests/{stem}.yaml")).read_text(encoding="utf-8"))
+    its = body("integration-tests")["items"]
+    assert its and not any("level" in x for x in its) and len({x["id"] for x in its}) == len(its)
+    xts = body("external-tests")
+    assert xts["items"] and xts["partners"] and all(p.get("aspect") for x in xts["items"] for p in x["patterns"])
+    assert body("system-tests")["items"]
 
 
 # ---------------------------------------------------------------- 比べ方（置いてある見本が古いかを、字と体裁の両方で見る）

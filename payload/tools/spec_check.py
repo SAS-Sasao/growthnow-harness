@@ -49,7 +49,7 @@
      TC4 回答待ちのテスト（期待値が回答待ちなのに pending が無い・pending の問合せが無いか回答済・回答待ちの一覧）/
      TC5 同じ決定表の規則を引く単体テストどうしの期待する状態の食い違い / TC6 結合テストの期待するエラーが通る機能・API・バッチの
      errors に無い・バッチだけにある（TC4〜TC6 の重さは中か低。汎用版 0.4.3）
-  LV テストの段ごとのシナリオの網羅（tools/level_cover.py。オーナー 2026-12-25「内部と外部結合の分けは必須」）:
+  LV テストの段ごとのシナリオの網羅（tools/level_cover.py。結合テストは内部結合と外部結合に分ける）:
      LV1 内部結合（画面の遷移・業務フローの機能の受け渡し）/ LV2 外部結合（外部 IF ごとのシナリオと要る観点・相手と環境）/
      LV3 総合（業務フロー・終わり・総合テストの観点）/ LV4 Gherkin の段のタグ（@外部結合・@総合）と仕様の段の食い違い
   U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
@@ -1147,7 +1147,7 @@ def check_test_trace(repo: Repo, rep: Report, release: str | None):
 
 
 def check_level_cover(repo: Repo, rep: Report, release: str | None):
-    """LV1〜LV4 テストの段（内部結合・外部結合・総合）ごとのシナリオの網羅と段のタグ（tools/level_cover.py。オーナー 2026-12-25）。"""
+    """LV1〜LV4 テストの段（内部結合・外部結合・総合）ごとのシナリオの網羅と段のタグ（tools/level_cover.py）。"""
     import level_cover
     for level, code, where, msg in level_cover.check(repo, release):
         rep.add(level, code, where, msg)

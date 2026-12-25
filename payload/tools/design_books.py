@@ -589,7 +589,7 @@ VIEW_SOURCES = {
     "adr": (("architecture",), ()), "tech_stack": (("tech-stack",), ()),
     "it_scenarios": (("integration-tests",), ()), "it_patterns": (("integration-tests",), ()),
     "it_gherkin": (("integration-tests",), ("features",)),
-    "it_links": (("integration-tests", "screens", "functions"), ()),   # テストの段ごとの仕様書（tools/level_cover.py の導き方。オーナー 2026-12-25）
+    "it_links": (("integration-tests", "screens", "functions"), ()),   # テストの段ごとの仕様書（tools/level_cover.py の導き方）
     "xt_partners": (("external-tests", "interfaces"), ()), "xt_scenarios": (("external-tests", "integration-tests"), ()),
     "xt_patterns": (("external-tests", "integration-tests"), ()),   # 前の版の形（外部 IF を通る結合テスト）も外部結合（level_cover.scenario_levels）
     "xt_cover": (("external-tests", "interfaces", "integration-tests"), ()),
@@ -834,7 +834,7 @@ def _fk(a: dict) -> tuple[str, str]:
     return en, col
 
 
-# ---------------------------------------------------------------- テストの段ごとの仕様書（内部結合 T03・外部結合 T08・総合 T10。オーナー 2026-12-25）
+# ---------------------------------------------------------------- テストの段ごとの仕様書（内部結合 T03・外部結合 T08・総合 T10）
 _RECORD = [("結果", 8, "short"), ("確認日", 11, "short"), ("確認者", 12, "text")]
 RECORD_COLS = {"it_patterns": _RECORD, "xt_patterns": _RECORD + [("相手の確認者", 12, "text")], "st_steps": _RECORD}
 LEVEL_VIEWS = ("it_links", "xt_partners", "xt_scenarios", "xt_patterns", "xt_cover", "st_scenarios", "st_steps", "st_cover")

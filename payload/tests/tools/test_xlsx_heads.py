@@ -38,7 +38,7 @@ def low_rows(path: pathlib.Path) -> list[tuple[str, int, float | None, str]]:
                 continue
             is_title = any(c.font.b and c.font.sz == title and str(c.font.color.rgb)[-6:] == indigo for c in cs if c.font.color)
             hs = {c.column for c in cs if head(c)}
-            lone = len(hs) == len(cs) == 1 and not any(c.column not in hs and c.border.bottom and c.border.bottom.style for c in row)
+            lone = len(hs) == len(cs) == 1 and not any(c.column > max(hs) and c.border.bottom and c.border.bottom.style for c in row)
             is_head = lone or any(x + 1 in hs for x in hs)   # 1 つだけで右に罫のある欄が続くセルは、項目名（値が空の行）
             if not (is_title or is_head):
                 continue

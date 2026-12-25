@@ -123,7 +123,8 @@ def test_スライドの図はどの文書でも同じ絵で_この文書だけ�
     seen = []
     for did in ("DOC-R01", "DOC-P12-DS", "DOC-X02"):   # 1 冊の箱・枠の中の行・下の帯
         s = _slides(deck, cat, tmp_path, did, monkeypatch)[0]
-        assert [x.name for x in _fig(s) if x.name.startswith("文書") and x.line.fill.type and x.line.width == rs.Pt(2.25)] == [f"文書:{did}"]
+        at = DMG.box_of(rs.doc_map_plan(doc_map.model(cat, [RFP]))["m"], did)   # ほかの箱に含めた文書は、含める箱
+        assert [x.name for x in _fig(s) if x.name.startswith("文書") and x.line.fill.type and x.line.width == rs.Pt(2.25)] == [f"文書:{at}"]
         seen.append(sorted((x.name, x.left, x.top, x.width, x.height) for x in _fig(s)))
     assert seen[0] == seen[1] == seen[2]
 
@@ -137,7 +138,9 @@ def test_スライドのフェーズは_全部の工程を切れ目なく続く�
     """オーナー 2026-12-25「上のフェーズは矢羽根形式であらわしたほうがよくね？」「テストフェーズの成果物とか運用保守フェーズに成果物ないんだっけ？」"""
     cat = case(tmp_path, n)
     used = {d["phase"] for d in doc_map.model(cat, [RFP])["docs"].values()}
-    for s in _slides(deck, cat, tmp_path, "DOC-R02", monkeypatch):
+    slides = _slides(deck, cat, tmp_path, "DOC-R02", monkeypatch)
+    first = slides[0]
+    for s in slides:
         hs = [x for x in s.shapes if x.name == "フェーズ"]
         assert [x.text_frame.text for x in hs] == _phase_names(cat)
         assert [x.auto_shape_type for x in hs] == [MSO_SHAPE.PENTAGON] + [MSO_SHAPE.CHEVRON] * (len(hs) - 1)   # 編集できる図形
@@ -145,7 +148,7 @@ def test_スライドのフェーズは_全部の工程を切れ目なく続く�
             tip = a.adjustments[0] * min(a.width, a.height)
             assert abs(a.left + a.width - tip - b.left) <= rs.Pt(0.5) and a.top == b.top and a.height == b.height   # 前の先が次の切り込みに入る
         fill = {x.text_frame.text: str(x.fill.fore_color.rgb) for x in hs}
-        for p in _phase_names(cat):
+        for p in _phase_names(cat) if s is first else ():   # 分野の図では、その分野に文書の無い工程も枠だけになる
             assert (fill[p] == str(rs.PAPER)) == (p not in used), p
         assert not any("文書の無いフェーズ:" in x.text_frame.text for x in s.shapes if x.has_text_frame)
 
@@ -275,7 +278,7 @@ def test_移行計画書は要件定義_移行手順書は移行の列で_移行
 
 def test_画面でも多すぎれば_全体図の後に分野ごとの図を並べる(tmp_path, monkeypatch):
     cat = case(tmp_path, "C")
-    monkeypatch.setattr(render.DMG, "WEB_WIDE", (800.0, 500.0))
+    monkeypatch.setattr(render.DMG, "WEB", (800.0, 500.0))
     h = _html(monkeypatch, cat)
     assert h.count("<svg") >= 3 and "分野ごとの図" in h
     first = re.search(r"<svg.*?</svg>", h, re.S).group(0)
@@ -287,7 +290,8 @@ def test_画面のフェーズも_全部の工程の矢羽根で_名前は目録
     cat = case(tmp_path, "A")
     names = _phase_names(cat)
     svg = re.search(r"<svg.*?</svg>", _html(monkeypatch, cat), re.S).group(0)
-    assert re.findall(r'data-phase="([^"]+)"', svg) == names and svg.count('class="dm-p') == len(names)
+    at = {p: float(x) for p, x in re.findall(r'data-phase="([^"]+)"><path d="M ?([\d.]+)', svg)}   # 描く順でなく、左から右の順
+    assert sorted(at, key=at.get) == names and svg.count('class="dm-p') == len(names)
     assert "文書の無いフェーズ:" not in svg
     cat["legend"] = dict(cat.get("legend") or {}, phases=[{"name": "開発" if x == "実装" else x, "letters": []} for x in names])
     svg = re.search(r"<svg.*?</svg>", _html(monkeypatch, cat), re.S).group(0)
@@ -346,7 +350,7 @@ def test_字が下限を割るときは_まとまりを1つの箱にたたみ_�
     assert not free["bundle"] and free["folded"] == [] and not free["tight"]        # 足りていれば何もしない
     got = grid.plan(m, 888, 329, 9.0)
     assert not got["bundle"] and got["lay"]["scale"] * grid.FONT >= 8.995 and (got["folded"] or got["tight"])
-    got = grid.plan(m, *grid.WEB, grid.WEB_MIN, 1.6)
+    got = grid.plan(m, 985, 645, grid.WEB_MIN, 1.6)   # 画面の枠より狭い所（前の、目次の右の枠）
     assert not got["bundle"] and got["lay"]["scale"] * grid.FONT >= 11.995 and got["folded"]
     assert grid.problems(got["lay"]) == [] and len(got["lay"]["hidden"]) == got["lay"]["back"]
     for i in got["folded"]:   # たたんだ文書は、同じ工程・同じ分野の箱に数えられ、どの箱かを言える

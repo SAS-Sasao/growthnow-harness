@@ -736,7 +736,7 @@ HTML_JS = r"""
   // 定義のある ID（この頁のアンカー）がリンクになっていない
   const anchors = new Set([...document.querySelectorAll('[id^="id-"]')].map(e => e.id.slice(3)));
   const re = /__ID_LINK__/g;
-  const walker = document.createTreeWalker(document.querySelector('main') || document.body, NodeFilter.SHOW_TEXT);
+  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);   // 題と位置づけは main の上（.page-top）にある。目次は下で除く
   const useen = new Set();
   while (walker.nextNode()) {
     const n = walker.currentNode, p = n.parentElement;
@@ -750,7 +750,7 @@ HTML_JS = r"""
   out.keyhead = [];
   const kre = /(?<![A-Za-z])[a-z][a-z_]{2,}(?![A-Za-z])/;
   const kseen = new Set();
-  const heads = [...document.querySelectorAll('main th, main dt')].map(e => e.textContent.trim())
+  const heads = [...document.querySelectorAll('main th, main dt, .page-top dt')].map(e => e.textContent.trim())
     .concat([...document.querySelectorAll('main [data-label]')].map(e => e.getAttribute('data-label').trim()));
   for (const h of heads) {
     const m = h.match(kre);

@@ -264,6 +264,8 @@ a{color:var(--accent);text-underline-offset:2px}
 a:focus-visible,input:focus-visible,summary:focus-visible,.table-wrap:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .layout{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:0 2.5rem;max-width:1440px;margin:0 auto;padding:0 1.5rem}
 .layout.solo{grid-template-columns:minmax(0,1fr)}
+.page-top{max-width:1440px;margin:0 auto;padding:1.75rem 1.5rem 0}   /* 題と位置づけの図。図を成果物一覧と同じ大きさで出すため、目次の上に頁の幅いっぱいで置く */
+.page-top h2{margin-top:1.5rem}.page-top~.layout{margin-top:1.5rem}
 nav.toc{position:sticky;top:0;align-self:start;max-height:100vh;overflow:auto;padding:1.75rem 0 2rem;font-size:13.5px;line-height:1.55}
 nav.toc .doc{font-weight:700;margin:0 0 .75rem}
 nav.toc ol{list-style:none;margin:0;padding:0;border-left:2px solid var(--rule)}
@@ -344,7 +346,7 @@ a.ref:not([href]){background:transparent;box-shadow:inset 0 0 0 1px var(--border
 dl.legend{display:grid;grid-template-columns:10em 1fr;gap:2px 12px;margin:0;font-size:13px}dl.legend dt{color:var(--muted)}
 code{font-family:@@MONO@@;font-size:.9em;background:var(--bg2);padding:.05rem .3rem;border-radius:3px;overflow-wrap:anywhere}
 @media (max-width:900px){
-.layout{grid-template-columns:minmax(0,1fr);padding:0 1rem}
+.layout{grid-template-columns:minmax(0,1fr);padding:0 1rem}.page-top{padding:1rem 1rem 0}
 nav.toc{position:static;max-height:none;padding:1rem 0 .5rem;border-bottom:1px solid var(--border)}
 nav.toc ol{display:flex;flex-wrap:wrap;gap:.35rem .4rem;border-left:0}
 nav.toc li a{padding:.1rem .6rem;border:1px solid var(--border);border-radius:999px;margin:0;font-size:12.5px}
@@ -369,7 +371,7 @@ tr.sub>td{padding-left:.8rem}
 @media print{
 @page{size:A4 landscape;margin:12mm}
 body{font-size:10pt;background:#fff;color:#000}
-nav.toc,.tbar,.fig-zoom,#figOverlay,#figBar{display:none !important}.layout{display:block;padding:0}
+nav.toc,.tbar,.fig-zoom,#figOverlay,#figBar{display:none !important}.layout{display:block;padding:0}.page-top{padding:0}
 .table-wrap,.table-wrap.tall{overflow:visible;max-height:none;border:0}
 thead{display:table-header-group}thead th,tbody.rec>tr>td.c-id{position:static}
 tbody.rec,tr{break-inside:avoid}h2,h3{break-after:avoid}a{color:#000;text-decoration:none}
@@ -1337,14 +1339,15 @@ def _figure(kind: str) -> str:
     return diagrams.render_figure(kind, _FIG_DATA, doc_id=_FIG_DOC)
 
 
-def page(title: str, body: str, nav: str = "", at: str = "index.html") -> str:
-    """1 枚の HTML。CSS と JS は deliverables/assets/ を相対で読む（at は deliverables/ からのこの頁のパス）。"""
+def page(title: str, body: str, nav: str = "", at: str = "index.html", top: str = "") -> str:
+    """1 枚の HTML。CSS と JS は deliverables/assets/ を相対で読む（at は deliverables/ からのこの頁のパス）。
+    top: 目次と本文の上に、頁の幅いっぱいで置く部分（各文書の題と位置づけの図）。"""
     up = "../" * (len(pathlib.PurePosixPath(at).parts) - 1)
     lay = "layout" if nav else "layout solo"
     return ('<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width,initial-scale=1">'
             f'<title>{esc(title)}</title><link rel="stylesheet" href="{up}assets/doc.css"></head>'
-            f'<body><div class="{lay}">{nav}<main>{body}</main></div>'
+            f'<body>{f'<header class="page-top">{top}</header>' if top else ""}<div class="{lay}">{nav}<main>{body}</main></div>'
             f'<script src="{up}assets/doc.js"></script></body></html>')
 
 
@@ -1456,9 +1459,11 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         out.append(about)
         toc.append((1, "", "この文書について", "about"))
     pos = position_html(d, at)
-    if pos:     # この文書の位置づけ（成果物の関連の図でこの文書を強調）
+    top = ""
+    if pos:     # この文書の位置づけ（成果物の関連の図でこの文書を強調）。ここまでを目次の上に、頁の幅いっぱいで置く
         out.append(pos)
         toc.append((1, "", "この文書の位置づけ", "position"))
+        top, out = "".join(out), []
     next_sec: dict[str, int] = {}   # 章ごとに、次に振る節の番号（章の原本の見出し・「2.1」の部が同じ番号の並びを使う）
     for p in d.get("parts") or []:
         no = part_no(p["part"])
@@ -1560,7 +1565,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         toc.append((1, "", "改版履歴", "revisions"))
     nav = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>{toc_html(toc)}'
            f'<p class="back"><a href="{up}index.html">成果物一覧へ</a></p></nav>')
-    return page(f'{d["id"]} {d["name"]}', "".join(out), nav, at)
+    return page(f'{d["id"]} {d["name"]}', "".join(out), nav, at, top)
 
 
 # ---------------------------------------------------------------- 文書の作り（冒頭の説明・位置づけ・改版履歴・目次の番号。オーナー 2026-12-20）
@@ -1616,15 +1621,12 @@ def about_html(d: dict) -> str:
     return f'<h2 id="about">この文書について</h2>{body}'
 
 
-def map_plan(wide: bool = False) -> dict:
-    """画面と Excel の関連の図の形（1 枚か、全体図と分野ごとの図か）。目録だけで決まり、どの文書の頁でも同じ。
-    wide: 左に目次の無い頁（成果物一覧）の広い枠に置く。"""
+def map_plan() -> dict:
+    """画面と Excel の関連の図の形（1 枚か、全体図と分野ごとの図か）。目録だけで決まり、成果物一覧でもどの文書の頁でも同じ。"""
     if MAP_PLAN.get("of") is not MAP:
         MAP_PLAN.clear()
-        MAP_PLAN["of"] = MAP
-    if wide not in MAP_PLAN:
-        MAP_PLAN[wide] = DMG.plan(MAP, *(DMG.WEB_WIDE if wide else DMG.WEB), DMG.WEB_MIN, most=DMG.MAX_PX / DMG.FONT)
-    return MAP_PLAN[wide]
+        MAP_PLAN.update(of=MAP, plan=DMG.web_plan(MAP))
+    return MAP_PLAN["plan"]
 
 
 MAP_PLAN: dict = {}
@@ -1638,7 +1640,7 @@ def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
     文書が多くて字が下限を割るときは、線を束ねた全体図の後に分野ごとの図を並べる（位置づけでは focus の分野の図だけ）。"""
     if not MAP or not MAP.get("order"):
         return ""
-    p = map_plan(wide=focus is None)
+    p = map_plan()
     here = posixpath.dirname(at) or "."
 
     def link(i):

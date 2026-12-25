@@ -7,7 +7,8 @@
 - フェーズは文書の `phase`。無ければ成果物 ID の工程の文字から（目録の legend.phases の `letters`）。
   横軸はフェーズの名前（提案 → プロジェクト計画 → 要件定義 → 基本設計 → 詳細設計 → 実装 → テスト → 移行 → 運用保守。オーナー 2026-12-20）。
   上の帯に全部のフェーズを矢羽根で並べ、文書の無いフェーズは列にしない。分けた版（`split_of` を持つ文書。サブシステム別の版）は、もとの版の箱に含める
-  `phase: 横断` の文書（用語集・問合せ一覧・決定の記録など）は列に置かず、図の下の帯に並べる（矢印は引かない）
+  `phase: 横断` の文書（用語集・問合せ一覧・決定の記録など）は列に置かず、図の下の帯に並べる（矢印は引かない）。
+  作る工程は決まっているが終わりまで直して使う一覧は、`map_phase: 横断` で図の置き場所だけを帯にする
 - 案件の入力の文書（RFP など）は project.yaml の `inputs`（`{id, label, name, file, feeds}`）。「提案」の列に点線の箱で置く
 - 図は 1 種類（tools/doc_map_grid.py）。横 = フェーズ、縦 = 分野の升目に置き、画面・スライド・Excel の画像のどれでも全体が 1 枚に入る。
   各文書の位置づけでも同じ絵で、違うのはその文書の強調だけ（103）
@@ -124,8 +125,9 @@ def area_of(d: dict, ars: list[dict]) -> str:
 
 
 def phase_of(d: dict, phs: list[dict]) -> str:
-    if d.get("phase"):
-        return str(d["phase"])
+    """図での置き場所。map_phase は図だけに効く（phase はレビュー指摘表や承認者の欄も見る）。"""
+    if d.get("map_phase") or d.get("phase"):
+        return str(d.get("map_phase") or d["phase"])
     m = re.match(r"DOC-([A-Z])", str(d.get("id", "")))
     letter = m.group(1) if m else ""
     for p in phs:

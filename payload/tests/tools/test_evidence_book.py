@@ -1488,3 +1488,45 @@ def test_段で分けても_シナリオ_No_は結合テスト仕様書の通し
     p = next((root / "out/evidence/成績書/43-外部結合テスト").glob("DOC-T06_*_IT-02_*.xlsx"))
     cover = {r[0]: r[1] for r in load_workbook(p)["表紙"].iter_rows(values_only=True) if r and r[0] and len(r) > 1}
     assert "No.2" in cover["対象"], cover["対象"]
+
+
+# ---------------------------------------------------------------- 作り直し（render.py）と成績書（#118 の取り込みの後）
+@pytest.mark.parametrize("record", [True, False], ids=["記録あり", "記録の無い最初の1回"])
+def test_作り直しは成績書と画面の画像を消さない_成果物のフォルダに人が置いた成績書の写しも残す(tmp_path, capsys, record):
+    """成績書は render.py でなく evidence_book.py が out/evidence/ に作る（作った物の記録 .harness/made-files.txt は deliverables/ だけ）。
+    納品のために人が成果物のフォルダへ写した成績書と画像は、道具の印と名前の形を持っていても、render.py の物ではないので残る。"""
+    import test_keep_human_files as K
+    ev = project(tmp_path / "ev")
+    run_dir(ev, "order", good_records())
+    books = EB.build_it_levels(ev, ev / "out/evidence/成績書", today="2028-02-16")
+    (tmp_path / "pj").mkdir()
+    root = K.make(tmp_path / "pj", K.FILES)
+    out = root / "deliverables"
+    K.run(root, capsys)
+    if not record:
+        (root / K.RECORD).unlink(missing_ok=True)
+    t06 = next(d for d in yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))["documents"]
+               if isinstance(d, dict) and d.get("id") == "DOC-T06")
+    folder = out / DP_doc_dir(t06)
+    folder.mkdir(parents=True, exist_ok=True)
+    put = []
+    for b in books[:2]:
+        put.append(folder / b.name)
+        put[-1].write_bytes(b.read_bytes())
+    shot = next((ev / "out/evidence/order").glob("*.png"))
+    put.append(folder / shot.name)
+    put[-1].write_bytes(shot.read_bytes())
+    ours = {p: p.read_bytes() for p in list(ev.rglob("out/evidence/**/*")) if p.is_file()}
+    before = {p: p.read_bytes() for p in put}
+    for _ in range(2):
+        said = K.run(root, capsys)
+        assert [p.name for p in put if not p.is_file() or p.read_bytes() != before[p]] == [], said
+        assert all(f"deliverables/{p.relative_to(out).as_posix()}\n" in said for p in put), said   # 残した物として名前を知らせる
+    rec = (root / K.RECORD).read_text(encoding="utf-8") if (root / K.RECORD).exists() else ""
+    assert not [p for p in put if p.relative_to(out).as_posix() in rec]   # 人が写した物は、道具が作った物の記録に載らない
+    assert all(p.is_file() and p.read_bytes() == v for p, v in ours.items())   # out/evidence/ の成績書と画像は作り直しで変わらない
+
+
+def DP_doc_dir(d: dict) -> str:
+    import deliverable_paths as DP
+    return DP.doc_dir(d)

@@ -137,3 +137,90 @@ def test_直しを用語集の当てはまらない例へ書き戻せる():
     import doc_import as DI
     new = DI.set_values(GLOSSARY, [(["items", 0, "examples", "no"], "取り消した注文")])
     assert new == GLOSSARY.replace("送っていない注文", "取り消した注文")
+
+
+# ---------------------------------------------------------------- 書いた後の確かめ。読む入口がまた壊れても、化けたキーを原本に残さない
+@pytest.fixture
+def old_reader(monkeypatch):
+    """読む入口が元に戻った（キーが真偽値になる）とき。1 段めの守りを外し、書く前の確かめだけで止まるかを見る。"""
+    import source_yaml
+    monkeypatch.setattr(source_yaml, "safe_load", yaml.safe_load)
+
+
+def test_書く前と比べて_true_false_のキーが増えたら断る():
+    import source_yaml
+    ok = "items:\n  - {no: 1, done: true, 'false': x}   # false: は注記\n"
+    source_yaml.check_keys(ok, ok.replace("no: 1", "no: 2"), "a.yaml")
+    source_yaml.check_keys("false: 1\n", "false: 2\n", "a.yaml")   # 前からあるキーは、直す別の仕事
+    for key in ("false", "False", "true", "TRUE"):
+        with pytest.raises(ValueError, match="a.yaml.*2 行"):
+            source_yaml.check_keys(ok, ok.replace("no: 1", f"{key}: 1"), "a.yaml")
+
+
+def test_レビューの社内の記録_化けた行は書かない(tmp_path, old_reader):
+    import review_metrics as RM
+    p = tmp_path / RM.ANALYSIS
+    p.parent.mkdir(parents=True)
+    p.write_text("sizes: {}\nitems:\n  - {doc: DOC-D04, round: 1, no: 2}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="false"):
+        RM.analysis_text(tmp_path, [{"did": "DOC-D04", "rows": []}], {"DOC-D04": (3, "頁")})
+
+
+def test_問合せの候補_化けた行は書かず候補も消さない(tmp_path, old_reader):
+    import inquiries as INQ
+    p = tmp_path / INQ.CAND_DIR / "a.yaml"
+    p.parent.mkdir(parents=True)
+    p.write_text("items:\n  - {id: C-XX-01, question: 数えるか, examples: {no: 数えない}}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="false"):
+        INQ.merge(tmp_path, False)
+    assert p.exists() and not (tmp_path / INQ.INQ_FILE).exists()
+
+
+def test_WBS_の行_化けた行は書かない(old_reader):
+    import review_sheet as RS
+    text = "wbs:\n  items:\n    - {key: A, no: 3}\n"
+    with pytest.raises(ValueError, match="false"):
+        RS.write_wbs(text, {0: {**yaml.safe_load(text)["wbs"]["items"][0], "steps": [{"name": "直す"}]}})
+
+
+def test_見積の節_化けた節は書かない(tmp_path, old_reader):
+    import estimate as E
+    p = tmp_path / "plan.yaml"
+    text = "meta: {title: 見積もり}\nrates:\n  no: 3\n"
+    p.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="False"):
+        E.write_sections(p, {"rates": E.load(p)["rates"]})
+    assert p.read_text(encoding="utf-8") == text
+
+
+def test_案から書き戻す道具の共通の置き換えも_化けた原本を書かない(tmp_path):
+    import import_base as IB
+    p = tmp_path / "a.yaml"
+    p.write_text("no: 1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="false"):
+        IB.swap(p, "no: 1\n", "false: 1\n")
+    assert p.read_text(encoding="utf-8") == "no: 1\n" and list(tmp_path.iterdir()) == [p]
+
+
+# ---------------------------------------------------------------- 前の版で書き換わった原本を見つける（Y7）
+def y7(tmp_path, text: str) -> list[dict]:
+    import spec_check
+    from test_spec_check import OK_REQ, R
+    from test_spec_check import make as project
+    root = project(tmp_path, {**OK_REQ, R("glossary.yaml"): text})
+    return [i for i in spec_check.run(root, None, False).items if i["code"] == "Y7"]
+
+
+def test_前の版で書き換わったキーを_行と元のキーの見込みつきで知らせ_書き戻さない(tmp_path):
+    text = "items:\n  - id: TM-001\n    term: 受注\n    examples:\n      true: 数える\n      false: 数えない\n"
+    got = y7(tmp_path, text)
+    assert [i["level"] for i in got] == ["warn", "warn"]
+    assert "5 行" in got[0]["msg"] and "yes か on" in got[0]["msg"]
+    assert "6 行" in got[1]["msg"] and "no か off" in got[1]["msg"]
+    assert got[0]["where"].endswith("glossary.yaml")
+    assert next(tmp_path.rglob("glossary.yaml")).read_text(encoding="utf-8") == text
+
+
+def test_値や注記や引用符の付いたキーの_true_false_は知らせない(tmp_path):
+    assert y7(tmp_path, 'items:\n  - {id: TM-001, term: 受注, done: true, "false": x, no: y}   # true: 注記\n'
+                        "    # false: 注記\n") == []

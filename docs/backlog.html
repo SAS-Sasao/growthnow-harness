@@ -3045,6 +3045,36 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">test_phase_outputs.py</code> の <code>set(DS.PHASE_WORDS) - {"PJ管理"} &lt;= 名前</code> は左が必ず空になり、何も確かめない</div></td>
 <td data-label="未確認・案"><div class="cw">未着手。確かめたい中身（会議体の引き方が原本の名前で引けること）を直接書く</div></td>
 </tr>
+<tr>
+<td data-label="番号">443</td>
+<td data-label="確かめたこと"><div class="cw xl">名前の引き方の抜け: 「開発（設計・実装・テスト）」は設計を落とし、「基本/詳細設計」は詳細設計だけを引く。「各種テスト」「結合試験」「総合試験」はどれにも当たらない（独立レビュー rev104 2 回目 K8）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。原本の別名に「試験」の言い方を足すか、括弧の中の並びを束ねとして読むかを決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">444</td>
+<td data-label="確かめたこと"><div class="cw xl"><code class="nw">phases --write</code> の画面に、前後関係を直す前のエラーの件数（試しの案件で 6,756 件）が先に「エラー」として並び、直した後の件数は最後の行だけ（K10）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。切り直しの中で回す前後関係の表示は、直した後の件数だけを出す</div></td>
+</tr>
+<tr>
+<td data-label="番号">445</td>
+<td data-label="確かめたこと"><div class="cw xl">切り直しの前に配った WBS の Excel は、切り直しの後に取り込めない見込み（<code class="nw">wbs_sync</code> は第 1〜5 階層の名前が違うと止める。読んだだけで未確認。K11）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。切り直しの前に取り込みを済ませる手順を、同期の案内と W12 の文に足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">451</td>
+<td data-label="確かめたこと"><div class="cw xl">全体テスト計画の段を分けたとき、段の一覧の外（環境・テストのデータの used_by、automation.layers・品質の目標・成果物の level）の古い段の名前を、目録から引き直して書く（独立レビュー rev104 2 回目 K4。今は書き換えずに場所を知らせる）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。統括の決め: 段の名前と番号は目録から引き直し、人が書き換えた文は動かさず一覧で知らせる</div></td>
+</tr>
+<tr>
+<td data-label="番号">452</td>
+<td data-label="確かめたこと"><div class="cw xl">文の中の古い番号（「WBS 8.2」「WBS 2〜9」）を、付け替えの対応が 1 対 1 に決まる物だけ直し、1 対多は動かさずに一覧で知らせ、客先の文書に古い番号が残ったままなら検査で警告にする（K6。今は書き換えずに場所を知らせる）</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。古い番号を後から見分けるには、切り直しの対応表を残す所が要る</div></td>
+</tr>
+<tr>
+<td data-label="番号">453</td>
+<td data-label="確かめたこと"><div class="cw xl">複数の段にまたがる成果物（「テストのエビデンス（結合・総合・E2E）」）が、名前の 1 語で 1 つの段（総合テスト）に決まり、知らせが出ない</div></td>
+<td data-label="未確認・案"><div class="cw">未着手。名前が複数の分けた先に当たるときは、決まらない扱いにして知らせる</div></td>
+</tr>
 </tbody>
 </table>
 </div>

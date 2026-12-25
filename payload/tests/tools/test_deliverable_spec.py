@@ -386,6 +386,7 @@ def test_定義書そのものの承認する人は目録に書いてある(tmp_
     assert DS.approver(d, {}) == "発注元の PM"
 
 
+@pytest.mark.listing
 def test_一覧の要点は全成果物にあり_どの列も1行に収まる(tmp_path):
     """行が折り返すと 1 枚に載る数が減り、読む人が頁をめくり続ける。要点を書き忘れた定義もここで止める。"""
     cat = catalog(make(tmp_path))

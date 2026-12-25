@@ -22,6 +22,9 @@ ENV_MARKERS = {
     "needs_trial": "公開の試しの案件の clone（ホームの growthnow-trial-app）が要る（汎用版の CI では nightly が clone して回す。案件の CI では飛ぶ）",
 }
 
+# 新しい項目・文書・番号を足したときの、一覧への載せ忘れを見る速いテストの目印。汎用版の push の前の検査が、これだけを回す（全部で 30 秒以内）
+LISTING_WHY = "一覧への載せ忘れ（見出しの表・置き場所の表・ID の形・要点の欄・方法の ID）を見る速いテスト。汎用版の push の前の検査が回す"
+
 
 E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は手元だけで回す（案件の CI はアプリの起動とブラウザを用意しない）"
 
@@ -59,3 +62,4 @@ def _lint_every_figure(monkeypatch):
 def pytest_configure(config):
     for name, why in ENV_MARKERS.items():
         config.addinivalue_line("markers", f"{name}: {why}")
+    config.addinivalue_line("markers", f"listing: {LISTING_WHY}")

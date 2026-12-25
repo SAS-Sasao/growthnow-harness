@@ -11,6 +11,8 @@
 #      案件のリポジトリは飛ばしたと出す。どちらも無い場所（cd し忘れて別のリポジトリにいる）は落とす
 #   4. 雛形の元（payload/templates・payload/docs）を変えたときは blank_templates.py --check が通る
 #   5. payload/tools/methods.py があれば --check が通る（方法の台帳）
+#   6. payload を変えたときは、新しい項目・文書・番号の一覧への載せ忘れが無い。回すのは印 @pytest.mark.listing の付いたテストだけ
+#      （足すときはテストに印を付ける。この台本は直さない）。目安の 30 秒（HARNESS_LISTING_SECONDS）を超えたら知らせる（止めない）
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"   # 下のフォルダから回しても、有無で飛ばす検査が黙って抜けないようにする
 base=${HARNESS_BASE:-origin/main}
@@ -51,6 +53,23 @@ fi
 if [ -f payload/tools/methods.py ]; then
   if ! uv --project payload run python payload/tools/methods.py --check >"$log" 2>&1; then
     echo "check-before-push: methods --check が通らない" >&2; tail -5 "$log" >&2; ng=1
+  fi
+fi
+if ! git diff --quiet "$base"...HEAD -- payload; then
+  # 印のあるファイルだけを渡す（全部のテストを読み込むと、それだけで時間がかかる）
+  mapfile -t listing < <(cd payload && grep -rl --include='test_*.py' 'pytest\.mark\.listing' tests/tools 2>/dev/null | sort)
+  if [ ${#listing[@]} -gt 0 ]; then
+    limit=${HARNESS_LISTING_SECONDS:-30}; start=$SECONDS
+    if ! (cd payload && timeout 300 uv run pytest -q -rfE -p no:cacheprovider -m listing "${listing[@]}") >"$log" 2>&1; then
+      echo "check-before-push: 一覧への載せ忘れがある（か、一覧のテストを回せなかった）。落ちたテストの文が、足す場所を書いている" >&2
+      grep -E '^(E  +[A-Za-z]*(Error|Exception)|FAILED|ERROR)' "$log" | cut -c1-400 | head -12 >&2 || tail -5 "$log" >&2
+      ng=1
+    else
+      echo "check-before-push: 一覧への載せ忘れは無い（$((SECONDS - start)) 秒）" >&2
+    fi
+    if [ $((SECONDS - start)) -gt "$limit" ]; then
+      echo "check-before-push: 一覧のテストが $((SECONDS - start)) 秒かかり、目安の $limit 秒を超えた。PC が混んでいなければ、重いテストの印 listing を外して CI に任せる" >&2
+    fi
   fi
 fi
 [ $ng -eq 0 ] || { echo "check-before-push: 落ちた。直してから回し直す（push しない）" >&2; exit 1; }

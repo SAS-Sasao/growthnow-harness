@@ -10,6 +10,7 @@ import re
 import id_shapes
 import pytest
 
+pytestmark = pytest.mark.listing   # 一覧への載せ忘れは push の前に見つける（目印の説明は tests/conftest.py）
 PAYLOAD = pathlib.Path(__file__).resolve().parents[2]
 def _shapes() -> dict[str, re.Pattern]:
     """id_shapes の全部の形。道具が組み立てて使う文字列の形も、正規表現として読めるものは入れる（新しく足した形も自動で入る）。"""

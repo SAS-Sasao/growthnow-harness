@@ -24,7 +24,7 @@ STAKEHOLDER_COLS = [("_name", "呼び名", 24), ("_person", "名前", 24), ("_si
                     ("interests", "関心事", 60), ("influence", "影響度", 9), ("interest", "関心度", 9), ("meetings", "出る会議体", 30),
                     ("contact", "連絡の手段", 20), ("_contact", "会議体の外の連絡", 44), ("reports_to", "報告する先", 20), ("open", "未決", 40),
                     ("note", "備考", 32)]   # 人の ID は出さない（呼び名で見せる。オーナー方針 2026-12-19。tests/tools/test_render_human.py）
-# 名前は参画者の表（stakeholders.yaml の items の name）から引く。分からない人は「部署・役割（名前は未確認）」（オーナー 2026-12-25 10:00）。
+# 名前は参画者の表（stakeholders.yaml の items の name）から引く。分からない人は「部署・役割（名前は未確認）」。
 # 連絡の手段は種類だけ（チャット・メール など）。メールアドレス・電話番号は書かない（.claude/rules/security.md の「人の名前」）
 MEETING_COLS = [("name", "会議体", 26), ("purpose", "目的", 40), ("frequency", "頻度", 30), ("_phase", "時期", 24),
                 ("attendees", "出る人", 44), ("_decides", "ここで決めること", 50), ("materials", "資料", 30),

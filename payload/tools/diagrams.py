@@ -2852,7 +2852,7 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
 
         import kickoff
 
-        def main_of(sh: dict) -> str:   # 箱の主: 名前（参画者の表の name。2026-12-25 の決め）。名前が無ければ役割
+        def main_of(sh: dict) -> str:   # 箱の主: 名前（参画者の表の name）。名前が無ければ役割
             if kickoff.has_name(sh):
                 return str(sh.get("name")).strip()
             return nid(_role_short(sh), sh.get("id"))

@@ -51,7 +51,7 @@ def test_Excel_を作る(tmp_path, monkeypatch):
             assert "ID" not in row and row["呼び名"] == "営業" and row["関心事"] == "単価の誤りが無くなること"
         else:
             row = {h: c.value for h, c in zip(head, ws[2])}
-            assert row["出る人"] == "営業・開発側の PM（名前は未確認）"   # 出る人は名前で（オーナーの決め 2026-12-25）。人数のある集まりは呼び名だけ
+            assert row["出る人"] == "営業・開発側の PM（名前は未確認）"   # 出る人は名前で。人数のある集まりは呼び名だけ
     assert ps.build("meetings", {"stakeholders": {}, "plan": {}}, tmp_path / "x.xlsx")   # 行が無ければ作らず警告
     assert not (tmp_path / "x.xlsx").exists()
 

@@ -378,7 +378,7 @@ def place_rows(place) -> list[dict]:
     return [{"name": str(place).strip()}] if filled(place) else []
 
 
-# ---------------------------------------------------------------- 参画者の名前（オーナーの決め 2026-12-25 10:00・10:10）
+# ---------------------------------------------------------------- 参画者の名前
 # 参画者の表は stakeholders.yaml の items の 1 か所（name・side・dept・role・decides・period・meetings・contact）。
 # ステークホルダー一覧・PJ 計画書の体制・会議体一覧の出る人はここから引く。決まりの文は .claude/rules/security.md の「人の名前」
 NAMES_MARK = "fictional"   # 公開のリポジトリの試しの案件は架空の名前にし、stakeholders.yaml の meta.names にこの印を付ける

@@ -925,6 +925,23 @@ def _pack(m: dict) -> dict:
     return dict(m, docs={i: dict(d, group="ほかの分野") if i in m["ext"] else d for i, d in m["docs"].items()})
 
 
+def _loops(m: dict, ids) -> bool:
+    """ids を 1 つの箱にすると、引き継ぎが輪になるか（外へ出た線が、ほかの箱を通って戻る）。"""
+    ids, dst = set(ids), {}
+    for e in m["edges"]:
+        dst.setdefault(e["from"], []).append(e["to"])
+    todo = [t for i in ids for t in dst.get(i, []) if t not in ids]
+    seen = set(todo)
+    while todo:
+        for t in dst.get(todo.pop(), []):
+            if t in ids:
+                return True
+            if t not in seen:
+                seen.add(t)
+                todo.append(t)
+    return False
+
+
 def groups(m: dict) -> list[list[str]]:
     """1 つの箱にたためるまとまり: 同じフェーズ・同じ分野の、目録の map_group が同じ文書と、1 つの枠に並ぶ文書（線の無い台帳など）。
     外とのつながりが少ないものから（図から名前が消えて困りにくい順）。"""
@@ -936,7 +953,7 @@ def groups(m: dict) -> list[list[str]]:
     got = [g for g in by.values() if len(g) > 1]
     taken = {i for g in got for i in g}
     got += [x["items"] for x in _units(m)[0].values() if len(x["items"]) > 1 and not taken & set(x["items"])]
-    return sorted(got, key=lambda g: (sum((e["from"] in g) != (e["to"] in g) for e in m["edges"]), len(g), m["order"].index(g[0])))
+    return sorted((g for g in got if not _loops(m, g)), key=lambda g: (sum((e["from"] in g) != (e["to"] in g) for e in m["edges"]), len(g), m["order"].index(g[0])))
 
 
 def _good(lay: dict, floor: float) -> bool:
@@ -954,7 +971,7 @@ def _merges(m: dict) -> list[dict[str, str]]:
         if d["phase"] != D.CROSS and not d.get("input"):
             cells.setdefault((d["phase"], d["area"]), []).append(i)
     pairs = [(a, b) if deg[a] >= deg[b] else (b, a) for ids in cells.values() for a, b in itertools.combinations(ids, 2)]
-    return [{b: a} for a, b in pairs if deg[b] <= KEEP]
+    return [{b: a} for a, b in pairs if deg[b] <= KEEP and not _loops(m, (a, b))]
 
 
 def _compact(m: dict, W: float, H: float, floor: float, most: float) -> dict | None:
@@ -966,7 +983,11 @@ def _compact(m: dict, W: float, H: float, floor: float, most: float) -> dict | N
         return {"m": fm, "lay": fit(fm, W, H, most, tight=tight), "bundle": False, "details": {}, "folded": folds, "tight": tight}
 
     def by_group(n, tight):
-        return at(D.fold(m, {i: g[0] for g in gs[:n] for i in g[1:]}), [i for g in gs[:n] for i in g[1:]], tight)
+        fm, done = m, []
+        for g in gs[:n]:
+            if not _loops(fm, g):   # 1 組ずつなら良くても、合わせると輪になることがある
+                fm, done = D.fold(fm, {i: g[0] for i in g[1:]}), [*done, *g[1:]]
+        return at(fm, done, tight)
     for tight in (False, True):
         lo, hi, best = (0 if tight else 1), len(gs), by_group(len(gs), tight)
         if not _good(best["lay"], floor):

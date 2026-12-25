@@ -3949,8 +3949,8 @@ def front_pages(deck, root, cat, doc_id, revs):
 
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
 DOC_MAP_LEADS = (4, 3, 2)   # 冒頭の文に見込む行数。図の字が 10pt 以上になる一番多い行数、無ければ図の字が一番大きくなる行数で配置を決める
-DOC_MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。名前の後の「＋2」は、その箱に含める文書の数。"
-DOC_MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は次の枚の分野の図に示す。名前の後の「＋2」は、その箱に含める文書の数。"
+DOC_MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。重ねた箱と、名前の後の「＋2」は、ほかの文書も含む箱。"
+DOC_MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は次の枚の分野の図に示す。重ねた箱と、名前の後の「＋2」は、ほかの文書も含む箱。"
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 
 

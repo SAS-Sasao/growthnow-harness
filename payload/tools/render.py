@@ -1628,8 +1628,8 @@ def map_plan(wide: bool = False) -> dict:
 
 
 MAP_PLAN: dict = {}
-MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。名前の後の「＋2」は、その箱に含める文書の数。"
-MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は下の分野ごとの図に示す。名前の後の「＋2」は、その箱に含める文書の数。"
+MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。重ねた箱と、名前の後の「＋2」は、ほかの文書も含む箱。"
+MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は下の分野ごとの図に示す。重ねた箱と、名前の後の「＋2」は、ほかの文書も含む箱。"
 
 
 def map_figure_html(at: str, focus: str | None = None, uid: str = "dm") -> str:
@@ -2998,7 +2998,7 @@ def map_shape() -> str:
     p = map_plan()
     pt = min(x["lay"]["scale"] for x in [p, *p["details"].values()]) * DMG.FONT
     n = len(p["m"]["order"])
-    head = f"全体図と分野ごとの図 {len(p['details'])} 枚（文書の箱 {n}）" if p["bundle"] else f"1 枚（文書の箱 {n}）"
+    head = f"全体図と分野ごとの図 {len(p['details'])} 枚（文書の箱 {n}）" if p["bundle"] else f"1 枚（文書の箱 {n}" + (f"・ほかの箱に含めた文書 {len(p['folded'])}" if p["folded"] else "") + "）"
     return head + f"・1366×768 の画面での字 {pt:.1f}px" + (f"（下限 {DMG.WEB_MIN:g}px を割る。目録の map: false と map_with で近い文書を 1 つの箱に含める）" if pt < DMG.WEB_MIN - 0.005 else "")
 
 

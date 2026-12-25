@@ -53,6 +53,9 @@ import pathlib
 import re
 import sys
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
+
 LEVELS = ("内部結合", "外部結合", "総合")
 SOURCE = {"内部結合": "integration-tests.yaml", "外部結合": "external-tests.yaml", "総合": "system-tests.yaml"}
 PREFIX = {"内部結合": "IT", "外部結合": "XT", "総合": "ST"}
@@ -637,7 +640,7 @@ def _check_external(repo) -> list[tuple[str, str, str, str]]:
             v = _s(pt.get(key))
             if not v:
                 out.append(("warn", "LV2", where, f"外部結合: {iid} の{label}（partners の {key}）が決まっていない"))
-            elif UNDECIDED.search(v) and not re.search(r"INQ-\d+", v):
+            elif UNDECIDED.search(v) and not re.search(id_shapes.of("INQ"), v):
                 out.append(("warn", "LV2", where, f"外部結合: {iid} の{label}「{v}」が未定のまま。相手に聞く問合せの番号（INQ-NNN）を書く"))
         if env == "模擬" and not reason_ok(pt.get("reason")):
             out.append(("warn", "LV2", where, f"外部結合: {iid} を模擬でつなぐ理由（reason）が無いか、理由になっていない（「{_s(pt.get('reason'))}」）"

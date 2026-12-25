@@ -68,10 +68,13 @@ def split(n: int, paths: list[str]) -> list[list[str]]:
 
 
 def plan(under: str) -> list[str]:
-    """workflow の前の job が使う。scope（範囲）・count（組の数）・shards（matrix に渡す番号）。ファイルが無ければ 0 組。"""
+    """workflow の前の job が使う。scope（範囲）・count（組の数）・shards（matrix に渡す番号）。ファイルが無ければ空。"""
     why, _ = ci_scope.decide(ROOT)
     scope = "full" if why else "light"
     count = min(SHARDS if why else 1, len(in_scope(files(ROOT, under), scope)))
+    if not count:   # tests/tools は必ず配る。0 組で成功を返すと、1 本も回らないまま必須の検査が緑になる
+        print(f"ci_shard: {under} にテストのファイルが無い。消したか、名前を変えていないか確かめる", file=sys.stderr)
+        return []
     print(f"ci_shard: {why or 'ふだんの範囲（重いテストを外す）'}。{count} 組で回す", file=sys.stderr)
     return [f"scope={scope}", f"count={count}", f"shards={json.dumps(list(range(1, count + 1)))}"]
 
@@ -85,8 +88,10 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--plan", action="store_true", help="範囲と組の数を決めて出す")
     a = ap.parse_args(argv)
     if a.plan:
-        print("\n".join(plan(a.under)))
-        return 0
+        out = plan(a.under)
+        if out:
+            print("\n".join(out))
+        return 0 if out else 1
     paths = in_scope(files(ROOT, a.under), a.scope)
     groups = split(a.count, paths) if a.count > 0 else []
     if a.index is None:

@@ -130,7 +130,7 @@ def test_台帳の道具は_台帳が無くても_雛形のままでも_行が�
 
 
 def test_feedback_intake_の_Skill_があり_案件リードの手引きが指す():
-    """この案件の台帳の中身は見ない（雛形の中身は、汎用版の tests/harness/test_project_shapes.py が見る）。"""
+    """この案件の台帳の中身は見ない（雛形の中身は、汎用版の tests/harness/test_shipped_tests_project.py が見る）。"""
     skill = (ROOT / ".claude/skills/feedback-intake/SKILL.md").read_text(encoding="utf-8")
     assert skill.startswith("---\nname: feedback-intake\n")
     for word in ("原文", "目的", "仕分け", "行き先", "止める", "2 回目", FL.LEDGER, FL.HF):

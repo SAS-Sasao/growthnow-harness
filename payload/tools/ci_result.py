@@ -3,8 +3,7 @@
 
     NEEDS='${{ toJSON(needs) }}' LIMITS='{"tools": 30}' python3 tools/ci_result.py --jobs jobs.json
 
-合否は NEEDS（前の job の結果）だけで決める。成功でない job が 1 つでもあれば終了コード 1。飛ばしてよいのは、
-道具の試験（tools）を範囲の判定（plan）が 0 組と言ったときだけ。
+合否は NEEDS（前の job の結果）だけで決める。成功でない job が 1 つでもあれば終了コード 1。飛ばしてよい job は無い。
 jobs.json（GitHub の API が返す、この実行の job の一覧）は、組ごとの結果と時間を要約に出すためだけに使う。GitHub は
 時間の上限に達した job も、新しい push で止めた job も同じ「cancelled」で返すので、かかった時間を上限（LIMITS。分）と比べて分ける。
 """
@@ -23,14 +22,11 @@ WORDS = {"success": "成功", "failure": "失敗", "cancelled": "打ち切り", 
 
 def judge(needs: dict) -> list[str]:
     """落とす理由。空なら合格。"""
-    plan = needs.get("plan") or {}
-    no_tools = plan.get("result") == "success" and (plan.get("outputs") or {}).get("count") == "0"
     out = []
     for name in [*REQUIRED, *(n for n in needs if n not in REQUIRED)]:
         result = (needs.get(name) or {}).get("result")
-        if result == "success" or (name == "tools" and result == "skipped" and no_tools):
-            continue
-        out.append(f"{name}: {WORDS.get(result) or result or '結果が無い'}")
+        if result != "success":
+            out.append(f"{name}: {WORDS.get(result) or result or '結果が無い'}")
     return out
 
 

@@ -2,9 +2,9 @@ name: ci
 # 単体テスト・ステップ定義・検査のスクリプトのテストと、単体テスト仕様（UT）との対応
 # - plan: 道具の試験（tests/tools）の範囲と組の数を決める（tools/ci_shard.py --plan。範囲の決め方は tools/ci_scope.py）。
 #   汎用版の同期の PR（枝 chore/harness-sync-）・ラベル full-test・手で起動・道具の側のファイルが変わったときは全部を組に分け、ほかは重いものを外して 1 組
-# - tools: 道具の試験。組ごとに別の実行環境で同時に回す
+# - tools: 道具の試験。組ごとに別の実行環境で同時に回す。飛ばしてよい PR は無い（試験のファイルが 1 つも無ければ plan が落ちる）
 # - app: 案件のテスト（tests/tools の外。DB つき）と、仕様・確定・二重の輪の検査。いつも全部を回し、道具の試験を待たない
-# - test: 上の全部をまとめる。どれかが失敗・打ち切り・想定外の飛ばしなら落ちる（tools/ci_result.py）。組ごとの結果と時間は、実行の頁の要約に出る
+# - test: 上の全部をまとめる。どれかが失敗・打ち切り・飛ばしなら落ちる（tools/ci_result.py と、その後の道具を使わない段）。組ごとの結果と時間は、実行の頁の要約に出る
 # 目安: どの PR も 12 分以内。超えてきたら要約の表で重い組を見て、tools/ci_shard.py の SECONDS（目安の秒）と SHARDS（組の数）を見直す。
 # test は必須の検査の名前なので変えない。paths で絞らない（絞ると結果が返らず、PR が待ち続ける）。job を足したら test の needs にも足す
 # DB: PostgreSQL 17 をサービスで立て、接続先は PG* の環境変数で渡す（手元の compose.yaml の api と同じ名前）。表は db/schema.sql があれば流す。
@@ -42,7 +42,6 @@ jobs:
 
   tools:
     needs: plan
-    if: needs.plan.outputs.count != '0'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -142,3 +141,10 @@ jobs:
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT/jobs?per_page=100" > "$jobs" \
             || echo "::warning::job の一覧を読めなかった。時間は出さない（合否は変わらない）"
           python3 tools/ci_result.py --jobs "$jobs"
+      - name: 前の job が全部成功したことを、道具を使わずに確かめる   # 上の道具は PR で変えられる。壊れて合格と言っても、ここで落ちる
+        if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped'))
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "::error title=CI::成功していない job がある（$RESULTS）"
+          exit 1

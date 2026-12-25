@@ -310,8 +310,10 @@ def test_書き込みのどこで失敗しても_全部のファイルが前と�
     n_text = _count_calls(good, monkeypatch, "write_text", pathlib.Path)
     want = _snap(good)
     n_rep = _count_calls(_root(tmp_path / "count"), monkeypatch, "replace", os)
-    assert n_text >= 4 and n_rep >= 1, (n_text, n_rep)
-    cases = [("write_text", pathlib.Path, i) for i in range(1, n_text + 1)] + [("replace", os, i) for i in range(1, n_rep + 1)]
+    n_bytes = _count_calls(_root(tmp_path / "count-b"), monkeypatch, "write_bytes", pathlib.Path)
+    assert n_text >= 4 and n_rep >= 1 and n_bytes >= 1, (n_text, n_rep, n_bytes)
+    cases = ([("write_text", pathlib.Path, i) for i in range(1, n_text + 1)] + [("replace", os, i) for i in range(1, n_rep + 1)]
+             + [("write_bytes", pathlib.Path, i) for i in range(1, n_bytes + 1)])
     for name, obj, at in cases:
         root = _root(tmp_path / f"{name}-{at}")
         before = _snap(root)
@@ -331,6 +333,29 @@ def test_書き込みのどこで失敗しても_全部のファイルが前と�
         assert _snap(root) == before, f"{name} の {at} 回目で失敗した後、ファイルが前と違う"
         assert P.run(root, True) == 0, (name, at)
         assert _snap(root) == {k.replace(str(good), str(root)): v for k, v in want.items()}, f"{name} の {at} 回目の後の回し直しが、失敗の無い回と違う"
+
+
+# ---------------------------------------------------------------- 書き込みの途中の中断（rev104 #117 指摘 3）
+def test_置き換えの途中で中断されても_全部を前の中身に戻してから投げ直す(tmp_path, monkeypatch):
+    import pytest
+    n_rep = _count_calls(_root(tmp_path / "count"), monkeypatch, "replace", os)
+    for at in range(1, n_rep + 1):
+        root = _root(tmp_path / f"int-{at}")
+        before = _snap(root)
+        orig, n = os.replace, [0]
+
+        def stop(*a, _at=at, _n=n, _orig=orig, **k):
+            _n[0] += 1
+            if _n[0] == _at:
+                raise KeyboardInterrupt
+            return _orig(*a, **k)
+        monkeypatch.setattr(os, "replace", stop)
+        try:
+            with pytest.raises(KeyboardInterrupt):
+                P.run(root, True)
+        finally:
+            monkeypatch.setattr(os, "replace", orig)
+        assert _snap(root) == before, f"置き換えの {at} 回目で中断した後、ファイルが前と違う"
 
 
 # ---------------------------------------------------------------- 4 案内の手順の後
@@ -403,7 +428,7 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
     fields = ["by", "note", "status", "actual_start", "decision", "source", "memo", "label"]
     for seed in range(40):
         rnd = random.Random(seed)
-        plan = yaml.safe_load(PLAN)
+        plan = yaml.safe_load(PLAN if seed % 2 else ALL_HUMAN)   # 分けた先が全部人の行の束ねも材料にする（rev104 #117 の指摘）
         put = []
         rows = [r for r in plan["schedule"]] + [x for x in plan["wbs"]["items"] if not x.get("from")]
         for i, r in enumerate(rnd.sample(rows, rnd.randint(1, len(rows)))):
@@ -415,6 +440,8 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
             put.append((r.get("task"), k, v))
         res = P.split(plan, phases)
         after = res.as_plan(plan)
+        if seed % 2 == 0:
+            assert res.split_of, "前提: 束ねの行がある"
         have = " ".join(_values_of({k: v for k, v in after.items()})) + " " + " ".join(res.notes)
         lost = [p for p in put if p[2] not in have]
         assert not lost, f"seed {seed}: 人の値が消えた {lost}"
@@ -439,3 +466,83 @@ quality:
     assert "environments" in out and "defect_rate" in out and "結合テスト" in out, out[-2000:]
     est = (root / P.ESTIMATE).read_text(encoding="utf-8")
     assert "開発（WBS 2〜4）の合計" in est   # 文は書き換えない
+
+
+# ---------------------------------------------------------------- 分けた先が全部人の行の束ね（rev104 #117 の止める指摘）
+ALL_HUMAN = """
+schedule:
+  - {wbs: "1", task: 要件定義, start: "2027-03-01", end: "2027-05-31"}
+  - {wbs: "2", task: 設計, start: "2027-06-01", end: "2027-08-27", by: [SH-18], note: 設計の取りまとめ, decision: [DC-9]}
+  - {wbs: "2.1", task: 基本設計, start: "2027-06-01", end: "2027-07-30"}
+  - {wbs: "2.2", task: 詳細設計, start: "2027-07-15", end: "2027-08-27"}
+  - {wbs: "3", task: 実装, start: "2027-08-28", end: "2027-09-30"}
+  - {wbs: "4", task: テスト, start: "2027-10-01", end: "2027-12-20", by: [SH-20], note: テストの取りまとめ, status: 実施中}
+  - {wbs: "4.1", task: 内部結合テスト, start: "2027-10-01", end: "2027-10-30"}
+  - {wbs: "4.2", task: 外部結合テスト, start: "2027-11-01", end: "2027-11-15"}
+  - {wbs: "4.3", task: 総合テスト, start: "2027-11-16", end: "2027-12-05"}
+  - {wbs: "4.4", task: 受入テスト, start: "2027-12-06", end: "2027-12-20", by: [SH-99]}
+wbs:
+  items:
+    - {phase: "2", area: 共通, scope: 共通, task: 設計の取りまとめ, deliverable: 設計の進め方}
+"""
+
+
+def test_分けた先が全部人の行の束ねの値は_人の行を書き換えず_全部を確かめるに出し_記録に残す(tmp_path, capsys):
+    root = make(tmp_path, {P.PLAN: ALL_HUMAN})
+    plan = _y(root, P.PLAN)
+    res = P.split(plan, P.load_phases(root))
+    by = {r["task"]: r for r in res.schedule}
+    assert by["基本設計"] == {"wbs": "2", "task": "基本設計", "start": "2027-06-01", "end": "2027-07-30"}   # 人の行は書き換えない
+    assert by["受入テスト"].get("by") == ["SH-99"]
+    text = " ".join(res.notes)
+    for name, field, value in (("設計", "担当", "SH-18"), ("設計", "注記", "設計の取りまとめ"), ("設計", "decision", "DC-9"),
+                               ("テスト", "担当", "SH-20"), ("テスト", "注記", "テストの取りまとめ"), ("テスト", "status", "実施中")):
+        hit = [n for n in res.notes if f"「{name}」" in n and field in n and value in n]
+        assert hit, (name, field, value, text[:1500])
+    assert any("基本設計" in n and "詳細設計" in n and "SH-18" in n for n in res.notes)       # 移す先の候補
+    assert P.run(root, True) == 0
+    recs = sorted((root / "docs/00-project/runs").glob("*-phase-cutover.yaml"))
+    assert recs, "切り直しの記録が無い"
+    rec = recs[-1].read_text(encoding="utf-8")
+    for v in ("SH-18", "設計の取りまとめ", "DC-9", "SH-20", "テストの取りまとめ", "実施中"):
+        assert v in rec, v
+
+
+def test_最初の分けた先だけが人の行でも_束ねの値を確かめるに出す(tmp_path):
+    plan = {"schedule": [
+        {"wbs": "1", "task": "設計", "start": "2027-06-01", "end": "2027-08-27", "by": ["SH-18"], "note": "人の注記"},
+        {"wbs": "1.1", "task": "基本設計", "start": "2027-06-01", "end": "2027-07-30"},
+        {"wbs": "1.2", "task": "受注の詳細の設計書", "start": "2027-07-15", "end": "2027-08-27"},
+    ]}
+    res = P.split(plan, P.load_phases(make(tmp_path, {})))
+    assert any("「設計」" in n and "SH-18" in n for n in res.notes), res.notes
+
+
+# ---------------------------------------------------------------- 実績のある道具の行（rev104 #117 指摘 1）
+def test_実績か工程の日付のある道具の行は_予定を動かさず_外れを知らせる(tmp_path):
+    plan = yaml.safe_load(PLAN)
+    for x in plan["wbs"]["items"]:
+        if x.get("key") == "st:BR-001":
+            x["actual_start"] = "2027-11-10"
+        if x.get("key") == "it:IT-01:P1":
+            x["start"], x["end"] = "2027-09-20", "2027-10-20"
+            x["steps"] = [{"name": "仕様", "start": "2027-09-20", "end": "2027-09-30"}]
+    res = P.split(plan, P.load_phases(make(tmp_path, {})))
+    got = {x.get("key"): x for x in res.items}
+    assert (got["st:BR-001"]["start"], got["st:BR-001"]["end"]) == ("2027-11-01", "2027-12-20")
+    assert (got["it:IT-01:P1"]["start"], got["it:IT-01:P1"]["end"]) == ("2027-09-20", "2027-10-20")
+    assert any("st:BR-001" in n or "注文を登録できるか" in n for n in res.notes), res.notes
+
+
+# ---------------------------------------------------------------- 「WBS」の語の無い文の番号（rev104 #117 指摘 2）
+def test_WBS_の語の無い文の古い番号も候補として知らせ_書き換えない(tmp_path, capsys):
+    files = dict(FILES)
+    files[P.PLAN] = PLAN.replace("  - {name: 開発の定例, frequency: 週 1 回, phase: \"4\"}",
+                                 "  - {name: 開発の定例, frequency: 週 1 回, phase: \"4\", decides_here: \"設計の承認（2.2）・受入（4.4）\"}")
+    files[P.ESTIMATE] = ESTIMATE.replace("meta: {title: 見積}", "meta: {title: 見積}\nmethod: {note: \"要件定義書 §2.2 と RFP 4.1 による。1.5 倍で見る\"}")
+    root = make(tmp_path, files)
+    assert P.run(root, True) == 0
+    out = capsys.readouterr().out
+    assert "2.2" in out and "4.4" in out and "decides_here" in out, out[-3000:]
+    assert "§2.2" not in out and "RFP 4.1" not in out and "1.5 倍" not in out, out[-3000:]   # 番号でない物は拾わない
+    assert "設計の承認（2.2）・受入（4.4）" in (root / P.PLAN).read_text(encoding="utf-8")   # 書き換えない

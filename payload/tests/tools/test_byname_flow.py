@@ -11,6 +11,7 @@ from pytest_bdd import given, parsers, scenarios, then, when
 import people
 import render
 import revisions as REV
+import spec_check
 
 HERE = pathlib.Path(__file__).resolve().parent
 scenarios(str(HERE / "features/byname.feature"))
@@ -267,3 +268,45 @@ def _four_authors(case):
 @then(parsers.re(r"改版者は順に(?P<who>「.+」)である"))
 def _quoted_authors(case, who):
     assert [r["author"] for r in case["rows"]] == re.findall(r"「([^」]+)」", who)
+
+
+# ---------------------------------------------------------------- 検査 E4
+@given("req/v1 は前からの形の記録のまま承認されている")
+def _approved_old(case):
+    save_revisions(case, {"version": "req/v1", "summary": "初版", "approved_by": "SH-01"})
+    tag(case, "req/v1")
+
+
+@given("req/v2 の記録に、改版者もレビュー者も改版した所も無い")
+def _blank_v2(case):
+    write(case["root"], SRC, "processes: [{id: BP-01, name: 受注}]\n")
+    save_revisions(case, {"version": "req/v2", "kind": "内容", "reason": "レビューの指摘", "summary": "受注を足した", "approved_by": "SH-01"})
+
+
+@given("req/v1 の改版者が「Claude」、レビュー者が表に無い SH-98 である")
+def _not_people(case):
+    save_revisions(case, {"version": "req/v1", "approved_by": "SH-01", "changes": [{"by": "Claude", "summary": "初版", "reviewed_by": "SH-98"}]})
+
+
+@when("改版の記録を検査する")
+def _check(case):
+    def e4(release=None, gate=None):
+        return [(i["level"], i["msg"]) for i in spec_check.run(case["root"], release, False, gate).items if i["code"] == "E4"]
+    case["work"], case["gate"] = e4(), e4("req", "req/v2")
+
+
+@then(parsers.re(r"作業中は「(?P<what>.+)」の抜けが警告で出る"))
+def _warned(case, what):
+    case["what"] = what
+    assert [l for l, m in case["work"] if "req/v2" in m and what in m] == ["warn"], case["work"]
+
+
+@then("req/v2 の承認の直前は同じ抜けがエラーになる")
+def _stopped(case):
+    assert [l for l, m in case["gate"] if "req/v2" in m and case["what"] in m] == ["error"], case["gate"]
+
+
+@then("作業中でも「Claude」と「SH-98」がエラーになり、行を消さずに期間を終わらせる案内が付く")
+def _errors(case):
+    errs = [m for l, m in case["work"] if l == "error"]
+    assert any("Claude" in m for m in errs) and any("SH-98" in m and "行を消さず" in m and "period" in m for m in errs), case["work"]

@@ -1123,6 +1123,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">419</td>
 <td data-label="内容"><div class="cw xl">WBS の日付の 4 列（予定・実績の開始と終了）の幅が、本物の Excel で足りず「#######」になる行がある（<code class="nw">tools/wbs_sheet.py</code> の <code class="nw">DATE_W</code> = 10。LibreOffice でだけ確かめた値。2026-12-25 に Excel の PDF で見つけた。見出しの行の高さを直す前の版でも同じ）。幅を広げ、10 月〜12 月の 2 桁の日の行を本物の Excel の画像で確かめる</div></td>
+<td data-label="状態"><div class="cw xl">している（別の PR <code>fix/2026-12-25-xlsx-header-height</code>。幅を 10 → 11 にし、本物の Excel で 34 件 → 0 件）</div></td>
+</tr>
+<tr>
+<td data-label="番号">434</td>
+<td data-label="内容"><div class="cw xl">WBS（DOC-P02）の色の凡例のうち、「未着手」「超過の実績」「L1 フェーズ」など一部の札の字が上に寄り、上の端が欠ける（本物の Excel の PDF で 2026-12-25 に見つけた。見出しの高さを直す前の版でも同じ。原因は未確認）。<code class="nw">tools/wbs_sheet.py</code> の <code class="nw">legend</code> を、札の結合の範囲と行の高さから調べ、本物の Excel の画像で確かめる</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 </tbody>

@@ -5,14 +5,16 @@ import pathlib
 import re
 import shlex
 
-from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy,
-                     read_input, rel, root, test_locks, who)
+from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, deny_unsure, fail_closed, lead_config, lead_session, local_source, match,
+                     policy, read_input, rel, root, test_locks, who)
+
+fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
 from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, gh_reason, main_git, move, moved, plan_reason,
                         root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason, unwrap)
 from _project_guards import (approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
                              publish_reason, tunnel_reason, user_config_write, writes_git_record)
 
-inp = read_input()
+inp = read_input(strict=True)
 cmd = (inp.get("tool_input") or {}).get("command", "")
 agent = who(inp)
 

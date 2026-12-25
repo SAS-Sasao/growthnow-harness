@@ -3,12 +3,14 @@
 道具の名前で見分けるため漏れは残る。人と話しているふつうのセッションは止めない。"""
 import re
 
-from _common import LEAD_MARK, deny, lead_session, read_input
+from _common import LEAD_MARK, deny, deny_unsure, fail_closed, lead_session, read_input
+
+fail_closed(deny_unsure)
 
 SEND = {"send", "post", "reply", "share", "forward", "publish", "upload", "invite", "respond", "comment"}
 READ = {"get", "list", "read", "search", "fetch", "query", "describe"}
 
-inp = read_input()
+inp = read_input(strict=True)
 if not lead_session(inp):
     raise SystemExit(0)
 tool = str(inp.get("tool_name", "")).split("__")[-1]

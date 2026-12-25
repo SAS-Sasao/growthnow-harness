@@ -463,8 +463,8 @@ def branches(repo) -> list[dict]:
     return out
 
 
-RAN_KEYS = ("with", "date", "result", "by", "note")   # 回した記録 ran の 1 行に書いてよいキー
-RAN_WITH = (REAL, "模擬")
+RAN_KEYS = ("with", "on", "result", "by", "note")   # 回した記録 ran の 1 行に書いてよいキー（on は回した日）
+RAN_WITH = ("模擬", REAL)       # 外部結合のパターンを回した相手（ran の with）
 RAN_RESULT = ("合格", "不合格")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -472,14 +472,14 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def ran_problems(rec) -> list[str]:
     """回した記録の 1 行の誤り（知らないキー・知らない値・日付の形）。"""
     if not isinstance(rec, dict):
-        return [f"ran の行が {{with, date, result}} の形でない（{_s(rec)}）"]
+        return [f"ran の行が {{with, on, result}} の形でない（{_s(rec)}）"]
     out = [f"ran の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if str(k) not in RAN_KEYS]
     if _s(rec.get("with")) and _s(rec.get("with")) not in RAN_WITH:
         out.append(f"ran の with「{_s(rec.get('with'))}」は {'・'.join(RAN_WITH)} のどれでもない")
     if _s(rec.get("result")) and _s(rec.get("result")) not in RAN_RESULT:
         out.append(f"ran の result「{_s(rec.get('result'))}」は {'・'.join(RAN_RESULT)} のどれでもない")
-    if _s(rec.get("date")) and not DATE.match(_s(rec.get("date"))):
-        out.append(f"ran の date「{_s(rec.get('date'))}」は YYYY-MM-DD の形でない")
+    if _s(rec.get("on")) and not DATE.match(_s(rec.get("on"))):
+        out.append(f"ran の on（回した日付）「{_s(rec.get('on'))}」は YYYY-MM-DD の形でない")
     return out
 
 
@@ -489,14 +489,14 @@ def run_state(p: dict) -> str:
     real = [r for r in _list(p.get("ran")) if isinstance(r, dict) and _s(r.get("with")) == REAL]
     if not real:
         return "未実施"
-    full = [r for r in real if DATE.match(_s(r.get("date"))) and _s(r.get("result")) in RAN_RESULT]
+    full = [r for r in real if DATE.match(_s(r.get("on"))) and _s(r.get("result")) in RAN_RESULT]
     if not full:
         return "記録の不足"
-    last = max(full, key=lambda r: _s(r.get("date")))
+    last = max(full, key=lambda r: _s(r.get("on")))
     return "済み" if _s(last.get("result")) == "合格" else "不合格"
 
 
-def run_counts(repo) -> dict[str, list[str]]:
+def run_states(repo) -> dict[str, list[str]]:
     """外部結合のパターンを状態ごとに（{状態: [XT-01 P1, …]}）。"""
     out: dict[str, list[str]] = {k: [] for k in ("済み", "不合格", "記録の不足", "未実施")}
     for t in _items(repo.d(SOURCE["外部結合"])):
@@ -507,11 +507,11 @@ def run_counts(repo) -> dict[str, list[str]]:
 
 def not_run(repo) -> list[str]:
     """外部結合: 相手（本物）と回した記録の無いパターン。"""
-    return run_counts(repo)["未実施"]
+    return run_states(repo)["未実施"]
 
 
 def run_line(repo) -> str:
-    n = run_counts(repo)
+    n = run_states(repo)
     return (f"外部結合 未実施 {len(n['未実施'])} 本・不合格 {len(n['不合格'])} 本・記録の不足 {len(n['記録の不足'])} 本"
             "（相手〈本物〉と回した記録で数える。済みは日付と合格のある記録だけ。模擬で回した分は済みに数えない）")
 

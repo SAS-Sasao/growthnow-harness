@@ -3842,7 +3842,7 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     revs = (FRONT.get(doc["id"]) or {}).get("revisions")
     cover = cover_text(revs or [])   # 版は render.py が渡す改版履歴の行から（原本が変わったかは render.py が知っている）
     if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
-        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
+        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PPL.load(root).byname))
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
                                         cover, f"文書 ID: {doc['id']}"]
                                        + (["社内用（客先と Pages には出さない）"] if str(doc.get("audience") or "") == "社内" else []))
@@ -3879,7 +3879,7 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
 # ---------------------------------------------------------------- 文書の作り（オーナー 2026-12-20）
 # 表紙 → この文書について → この文書の位置づけ → 改版履歴 → 目次 → 本編。本編の枚は題の上に目次の項目と同じ見出し。
 REF = REFS.Refs()   # 根拠の ID → 文書の名前と節・頁（render が案件で入れ替える）
-FRONT: dict = {}    # 文書 ID → {"revisions": [[版, 日付, 変更の概要, 承認者]], "catalog": 目録}。render.py が承認の状態と、分けた版を含む目録を入れる
+FRONT: dict = {}    # 文書 ID → {"revisions": 改版履歴の行（revisions.COLUMNS の順）, "catalog": 目録}。render.py が承認の状態と、分けた版を含む目録を入れる
 
 
 def sec_name(sec) -> str:
@@ -3944,10 +3944,10 @@ def front_pages(deck, root, cat, doc_id, revs):
             s = deck.add("図・表", "この文書の位置づけ")
             draw_doc_map(s, cm, lay, focus, tag, MARGIN, BODY_TOP, W - 2 * MARGIN, scale=sc)
     with with_lead(deck, REV.lead(revs)):
-        paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
-                    revs or [["—", "—", REV.NONE_YET, "—"]], [1.0, 1.3, 7.6, 2.4], ["c", "c", "l", "l"])
+        paged_table(deck, "改版履歴", REV.HEAD, revs or REV.EMPTY, REV_WIDTHS, ["c", "c", "l", "l", "l", "l", "l"])
 
 
+REV_WIDTHS = [0.8, 1.25, 2.1, 4.2, 1.35, 1.35, 1.25]   # 改版履歴の列の幅（in。revisions.COLUMNS の順。計 12.3 で本文の幅）
 DOC_MAP_GAPS = (doc_map.V_GAP, 6.0)             # 関連の図の行の間（pt）。縦に入らなければ詰める（真下の矢印の長さが要るので 6pt まで）
 DOC_MAP_LEAD_LINES = 4   # 図の字と配置を決めるときに見込む冒頭の文の行数（文ごとに改行する。入らない文書は文を省く。131）
 DOC_MAP_DENSE_PAD = 3.0   # 下限の字でも 1 枚に入らないときに詰める、箱の中の余白（pt。いつもは doc_map.PAD。backlog 167）

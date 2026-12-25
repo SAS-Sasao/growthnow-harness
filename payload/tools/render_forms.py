@@ -132,9 +132,9 @@ def field(row: dict, path: str):
 
 PEOPLE = people.People()          # fill / render が原本の stakeholders.yaml から読み込む
 NAMES = people.Names()            # 文の列の ID を日本語に（render が people.load_names で入れる）
-REVISIONS: list[list[str]] | None = None   # いま作っている文書の改版履歴の行（版・日付・変更の概要・承認者）。render が文書ごとに入れる
+REVISIONS: list[list[str]] | None = None   # いま作っている文書の改版履歴の行（revisions.COLUMNS の順）。render が文書ごとに入れる
 REF = None                        # 根拠の ID → 文書の名前と節（refs.Refs。render が入れる）
-REV_HEAD = ["版", "日付", "変更の概要", "承認者"]
+REV_HEAD = REV.HEAD
 SAY_FIELDS = {"description", "purpose", "problem", "change", "as_is", "to_be", "detail", "summary", "text", "task",
               "requirement", "proposal", "answer", "reason", "effect", "action", "mitigation", "note", "notes",
               "rules", "rule", "exceptions", "exception", "conditions", "risk", "issue", "title", "what"}
@@ -949,21 +949,22 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
 
 
 def revision_sheet(wb, rows: list[list[str]]):
-    """「改版履歴」のシート（版・日付・変更の概要・承認者）。全部の Excel の成果物に付ける（オーナー 2026-12-20）。"""
+    """「改版履歴」のシート（列は revisions.COLUMNS）。A4 の横。全部の Excel の成果物に付ける（オーナー 2026-12-20）。"""
     from openpyxl.styles import Alignment
     ws = wb.create_sheet("改版履歴")
-    for j, w in enumerate([10, 12, 64, 20], 1):
+    n = len(REV.COLUMNS)
+    for j, (_, _, w) in enumerate(REV.COLUMNS, 1):
         ws.column_dimensions[chr(64 + j)].width = w
     ST.excel_title(ws.cell(row=1, column=1, value="改版履歴"))
     for j, h in enumerate(REV_HEAD, 1):
         ws.cell(row=3, column=j, value=h)
-    body = rows or [["—", "—", REV.NONE_YET, "—"]]
+    body = rows or REV.EMPTY
     for i, r in enumerate(body, 4):
         for j, v in enumerate(r, 1):
             ws.cell(row=i, column=j, value=v).alignment = Alignment(vertical="top", wrap_text=True)
-    ST.excel_table(ws, 3, 1, 3 + len(body), 4, id_col=1)
-    DL.fit_rows(ws, 4, 3 + len(body), [1, 2, 3, 4])
-    DL.print_setup(ws, (3, 3), {"orientation": "portrait"})
+    ST.excel_table(ws, 3, 1, 3 + len(body), n, id_col=1)
+    DL.fit_rows(ws, 4, 3 + len(body), list(range(1, n + 1)))
+    DL.print_setup(ws, (3, 3), {"orientation": "landscape"})
     return ws
 
 
@@ -1004,6 +1005,15 @@ def finish_book(wb, lay: dict) -> None:
     wb.active = next(i for i, w in enumerate(wb.worksheets) if w.sheet_state == "visible")
 
 
+def _form_column(head: str) -> str:
+    """様式の改訂の表の見出し → 改版履歴の列（revisions.COLUMNS の名前）。"""
+    for key, words in (("approver", ("承認",)), ("reviewer", ("レビュー", "確認", "照査")), ("author", ("者", "担当")),
+                       ("place", ("箇所", "した所")), ("version", ("版",)), ("date", ("日",))):
+        if any(w in head for w in words):
+            return key
+    return "summary"
+
+
 def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
     """様式の改版履歴の表（見出しの行に「版」と「改訂」か「変更」を含む最初の表）に行を入れる。見つからなければ False。"""
     import copy
@@ -1014,13 +1024,14 @@ def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
         if not (any("版" in x for x in head) and any(("改訂" in x or "変更" in x or "改版" in x) for x in head)):
             continue
         cols = len(head)
-        order = []   # 見出しの列 → 行の値の位置（版・日付・概要・承認者）
-        for x in head:
-            order.append(0 if "版" in x else 1 if "日" in x else 3 if ("者" in x or "承認" in x) else 2)
+        keys = [_form_column(x) for x in head]
         tr0 = tb.rows[1]._tr if len(tb.rows) > 1 else None
         for r_ in list(tb.rows)[1:]:
             r_._tr.getparent().remove(r_._tr)
-        for vals in rows or [["—", "—", REV.NONE_YET, "—"]]:
+        for vals in rows or REV.EMPTY:
+            v = dict(zip([k for k, *_ in REV.COLUMNS], vals))
+            if "place" not in keys and rows:   # 様式に改版した所の欄が無ければ、改訂内容の頭に添える
+                v["summary"] = f"［{v['place']}］{v['summary']}"
             if tr0 is not None:
                 tr = copy.deepcopy(tr0)
                 tb._tbl.append(tr)
@@ -1035,9 +1046,9 @@ def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
                 for r in para.runs[1:]:
                     r._r.getparent().remove(r._r)
                 if para.runs:
-                    para.runs[0].text = str(vals[order[j]])
+                    para.runs[0].text = str(v[keys[j]])
                 else:
-                    para.add_run(str(vals[order[j]]))
+                    para.add_run(str(v[keys[j]]))
         return True
     return False
 
@@ -1046,8 +1057,8 @@ def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
     """様式に改版履歴の欄が無いときは、末尾（出典と生成の前）に見出しと表を足す。"""
     p = doc.add_paragraph()
     p.add_run("改版履歴").bold = True
-    body = rows or [["—", "—", REV.NONE_YET, "—"]]
-    tb = doc.add_table(rows=1 + len(body), cols=4)
+    body = rows or REV.EMPTY
+    tb = doc.add_table(rows=1 + len(body), cols=len(REV.COLUMNS))
     try:
         tb.style = "Table Grid"
     except Exception:   # 様式に「表 (格子)」が無い

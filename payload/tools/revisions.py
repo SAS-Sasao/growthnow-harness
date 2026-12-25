@@ -382,6 +382,7 @@ def rows(root: pathlib.Path, doc_id: str, prefix: str, rels: list[str], working:
 
 
 NONE_YET = "改版の記録はまだ無い"   # 版が無いときの表の升（客先が読むので、文書の状態だけを書く）
+EMPTY = [[NONE_YET if k == "summary" else "—" for k, *_ in COLUMNS]]   # 版が無いときの表の行
 
 
 def table_rows(revs: list[dict]) -> list[list[str]]:

@@ -2052,6 +2052,14 @@ def plan_source(rels: list[str], srcs: dict) -> dict | None:
     return None
 
 
+def review_log(out: pathlib.Path, doc_id: str) -> list[dict]:
+    """取り込んだレビュー記録表（客先と社内）の、この文書のレビューの記録の行。"""
+    import review_sheet as RS
+    made = [p for inner in (False, True) for p in RS.DP.review_ledgers(out, inner)
+            if doc_id in [x for x in RS.LEDGER_RE.findall(p.name) if x != RS.DOC_ID]]
+    return [x for p in made for x in RS.parse(p)["log"]]
+
+
 def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict, ver: str, today: str, path: pathlib.Path) -> None:
     from docx import Document
     doc = Document()
@@ -2652,6 +2660,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         render_forms.REVISIONS = REV.table_rows(revs)
         render_forms.BYLINE = REV.byline(revs, PEOPLE)
         d = {**d, "byline": render_forms.BYLINE}   # 表紙の 作成者・レビュー者・承認者（doc_map.about_sentences が出す）
+        if any(r["ids"]["reviewer"] for r in revs):
+            warnings += [f"{d['id']}: 改版履歴の {v} のレビュー者 {n} が、同じ版のレビュー記録表にいない。どちらかを直す"
+                         for v, n in REV.not_in_ledger(revs, review_log(out, d["id"]), PEOPLE)]
         cover = cover_version(ver, status_)
         fmts = d.get("formats") or ["html"]
         vs = views.get(d["id"], srcs)   # サブシステムごとに分けた版は、その版の行に絞った原本で作る

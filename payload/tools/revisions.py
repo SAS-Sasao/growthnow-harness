@@ -400,6 +400,19 @@ def byline(revs: list[dict], pp) -> list[tuple[str, str]]:
     return out
 
 
+def not_in_ledger(revs: list[dict], log: list[dict], pp) -> list[tuple[str, str]]:
+    """改版履歴のレビュー者のうち、レビュー記録表の同じ版で「レビュー」をした人にいない人: [(版, 名前)]。
+    log: 記録表の行（version・person・work）。その版の記録が無ければ言わない。記録表にだけいる人も言わない（レビューには何人も出るため）。"""
+    seen: dict[int, set] = {}
+    for x in log:
+        n = _num("x/" + str(x.get("version") or "").strip())
+        if n and str(x.get("work") or "").strip() == "レビュー" and x.get("person"):
+            seen.setdefault(n, set()).add(re.sub(r"\s+", "", str(x["person"])))
+    out = [(r["version"], pp.byname(i)) for r in revs for i in r["ids"]["reviewer"]
+           if seen.get(_num("x/" + r["version"])) and not pp.known_as(i) & seen[_num("x/" + r["version"])]]
+    return list(dict.fromkeys(out))
+
+
 def _date(entries: list[dict], fallback: str) -> str:
     return next((str(r["date"]) for r in entries if r.get("date")), fallback)
 

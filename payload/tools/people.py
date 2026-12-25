@@ -107,6 +107,11 @@ class People:
         same = sum(str(x.get("name") or "").strip() == name for x in self.by_id.values()) > 1
         return f"{name}（{role}）" if same and role else name   # 名前がまったく同じ人は役割で見分ける
 
+    def known_as(self, pid) -> set[str]:
+        """その人を指す書き方（名前・役割・短い名前・部署。空白は落とす）。人が手で書いた記録と突き合わせるときに使う。"""
+        r = self.by_id.get(str(pid or "").strip()) or {}
+        return {re.sub(r"\s+", "", str(x)) for x in (self.byname(pid), *(r.get(k) for k in ("name", "role", "label", "abbr", "dept"))) if x}
+
     def with_org(self, pid) -> str:
         """表紙に出す名前。所属（側と部署）を（ ）で添える。改版履歴の行は byname だけでよい。"""
         r = self.by_id.get(str(pid or "").strip()) or {}

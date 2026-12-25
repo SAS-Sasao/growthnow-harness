@@ -16,7 +16,7 @@ approve は条件をその時点の原本で確かめ直す。基準の commit �
                 要件定義、ほかは設計。フェーズは、ゲートの種類、無ければ大日程の並びで 提案・要件定義・設計 に当てる）
   課題          残る課題（課題管理簿の kind: 課題で、完了・取り下げでない）のすべてに担当と期限がある
   WBS           このフェーズの WBS の作業がすべて完了
-  取り決め      要件定義のフェーズだけ: PJ 開始前の取り決め（docs/00-project/kickoff.yaml）の未記入（spec_check の PK1）が 0 件
+  取り決め      要件定義のフェーズだけ: PJ 開始前の取り決め（docs/00-project/kickoff.yaml）の指摘（spec_check の PK1〜PK6）が 0 件で、未合意の単位が無い
 check を書かない条件の行は人が確かめる（結果は手で書く）。
 """
 from __future__ import annotations
@@ -52,9 +52,10 @@ CONDITIONS = {   # 大日程のフェーズごとに init が足す条件（chec
     "問合せ": "このフェーズに関わる未回答の問合せが無い",
     "課題": "残る課題のすべてに担当と期限がある",
     "WBS": "このフェーズの WBS の作業がすべて完了している",
-    "取り決め": "PJ 開始前の取り決めに未記入が無い（spec_check の PK1 が 0 件）",   # 要件定義のフェーズだけ（tools/kickoff.py）
+    "取り決め": "PJ 開始前の取り決めに指摘が無く（spec_check の PK1〜PK6 が 0 件）、未合意の単位が無い",   # 要件定義のフェーズだけ（tools/kickoff.py）
 }
-REQ_ONLY = {"取り決め"}   # 大日程の並びで要件定義に当たるフェーズにだけ足す条件
+REQ_ONLY = {"取り決め"}
+GATE_CODES = {"PK1", "PK2", "PK3", "PK4", "PK5", "PK6"}   # フェーズ完了の「取り決め」が見る指摘（PK4 の語だけ・値だけの警告 PK4.語・PK4.値と、PK7 の名前の無い人は見ない）   # 大日程の並びで要件定義に当たるフェーズにだけ足す条件
 HEAD = """# フェーズ完了台帳の原本（DOC-P16）。tools/phase_close.py が作り、数と結果を書き込む。承認は人が行い、approve で記録する。
 # 承認する会議体（approver）・報告（report）と、check を書かない条件の行は人が書く。
 """
@@ -154,14 +155,23 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -
     left = [r for r in leaves if r["status"] != "完了"]
     res["WBS"] = ((RESULTS[3], "詳細な WBS にこのフェーズの作業が無い") if not leaves
                   else (MET, f"作業 {len(leaves)} 件がすべて完了") if not left else (UNMET, f"作業 {len(leaves)} 件のうち {len(left)} 件が未完了"))
-    if phase_level(plan, phase) == 1:   # 要件定義のフェーズ: PJ 開始前の取り決めの未記入（tools/kickoff.py の PK1）
+    if phase_level(plan, phase) == 1:   # 要件定義のフェーズ: PJ 開始前の取り決めの指摘と未合意（tools/kickoff.py の PK1〜PK6）
         import kickoff
-        ko = kickoff.load(root)
-        if not ko:   # PJ 管理チームを回していない案件は止めない
+        if not (pathlib.Path(root) / kickoff.FILE).exists():   # PJ 管理チームを回していない案件は止めない
             res["取り決め"] = (RESULTS[3], f"取り決めの原本 {kickoff.FILE} が無い（PJ 管理チーム /pm-team を回していない）")
         else:
-            pk1 = [m for _, c, m in kickoff.check(ko, kickoff.load_checklist(root), root) if c == "PK1"]
-            res["取り決め"] = (MET, "PK1 は 0 件") if not pk1 else (UNMET, f"PK1 が {len(pk1)} 件（{pk1[0][:60]}）")
+            ko, cl = kickoff.load(root), kickoff.load_checklist(root)
+            found = [(c, m) for lv, c, m in kickoff.check(ko, cl, root) + kickoff.exposure(root) if lv != "info" and c in GATE_CODES]
+            ag = ko.get("agreements") if isinstance(ko.get("agreements"), dict) else {}
+            open_ = [kickoff.group_name(cl, g) for g in cl.get("groups") or {} if (ag.get(g) or {}).get("status") not in kickoff.DONE]
+            if not found and not open_:
+                res["取り決め"] = (MET, "PK1〜PK6 の指摘は 0 件。合意の単位はすべて合意か対象外")
+            else:
+                by = {}
+                for c, _ in found:
+                    by[c] = by.get(c, 0) + 1
+                parts = [f"{c} {n} 件" for c, n in sorted(by.items())] + ([f"未合意 {len(open_)} 単位（{'・'.join(open_[:3])}）"] if open_ else [])
+                res["取り決め"] = (UNMET, "・".join(parts) + (f"。{found[0][1][:60]}" if found else ""))
     starts = [r["as"] for r in leaves if r.get("as")]
     ends = [r["ae"] for r in leaves if r.get("ae")]
     return {"results": res, "open_inquiries": len(inq), "open_issues": len(iss),

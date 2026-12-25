@@ -269,7 +269,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>移行手順書（<code class="nw">DOC-P06</code>）の手順の表と時刻の線表を作る（<code class="nw">tools/runbook_sheet.py</code>。当日に Excel に書いた実績は <code class="nw">pull</code> で原本に戻す。0.5.1）</li>
 <li>PJ を始める前の取り決め（開発方式・PJ 管理ツール・会議ツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制の参画者・社内の見積の前提）を、PM と壁打ちで決めて合意の状態つきで原本に持つ（<code class="cc nw">/pm-team</code>・<code class="nw">tools/kickoff.py</code>。下の「PJ 開始前の取り決め」）</li>
 <li>取り決めから PJ 運営ガイドライン（<code class="nw">DOC-P19</code>。社内向けの HTML）を作り、PJ 計画書のコミュニケーションの節・開発の方針の表、会議体一覧の列、見積内訳（社内用）の利益の行に流す</li>
-<li>要件定義のフェーズ完了の条件に、取り決めの未記入が無いこと（PK1 が 0 件）を足した</li>
+<li>要件定義のフェーズ完了の条件に、取り決めの指摘が無く（PK1〜PK6 が 0 件）、未合意の単位が無いことを足した</li>
+<li>参画者は名前で書く（オーナー 2026-12-25）。名前は参画者の表（<code class="nw">stakeholders.yaml</code> の <code class="nw">items</code>）に 1 回だけ書き、ステークホルダー一覧・PJ 計画書の体制と体制図・会議体一覧の出る人はそこから引く。要件・設計・コード・コミットには書かない。メールアドレス・電話番号はどこにも書かない。決まりは <code class="nw">.claude/rules/security.md</code> の「人の名前」</li>
 </ul>
 <p>決まっている案（まだ無い）:</p>
 <ul>
@@ -293,7 +294,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>次へ進む条件</td>
-<td><div class="cw xl"><code>uv run python tools/kickoff.py check</code> の PK1・PK3・PK5 が 0 件。客先と合意していない取り決めは、合意の期限と問合せの番号を持つ（期限を過ぎると PK2）</div></td>
+<td><div class="cw xl"><code>uv run python tools/kickoff.py check</code> が 0 件で終わる（知らせは数えない）。合意にした単位は相手と合意した日を持ち、客先と合意していない取り決めは合意の期限と問合せの番号を持つ（期限を過ぎると PK2）</div></td>
 </tr>
 <tr>
 <td>PM が判断する所</td>
@@ -382,7 +383,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版ができたら、変更の確認依頼で中身を見る。</li>
 </ol>
 </div>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/kickoff.py init">uv run python tools/kickoff.py init       <span class="cm"> # 空の見本を置く（ある原本は上書きしない）</span></span><span class="ln cmd" data-text="uv run python tools/kickoff.py questions">uv run python tools/kickoff.py questions  <span class="cm"> # 決めていない問い（--all で全部）</span></span><span class="ln cmd" data-text="uv run python tools/kickoff.py check">uv run python tools/kickoff.py check      <span class="cm"> # PK1〜PK5（--release で警告もエラーにする）</span></span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/kickoff.py init">uv run python tools/kickoff.py init       <span class="cm"> # 空の見本を置く（ある原本は上書きしない）</span></span><span class="ln cmd" data-text="uv run python tools/kickoff.py questions">uv run python tools/kickoff.py questions  <span class="cm"> # 決めていない問い（--all で全部）</span></span><span class="ln cmd" data-text="uv run python tools/kickoff.py check">uv run python tools/kickoff.py check      <span class="cm"> # PK1〜PK7（--release で警告もエラーにする。原本が無い・空・読めないときも 1 で終わる）</span></span></code></pre></figure>
 
 <div class="tbl stack">
 <table class="n1">
@@ -395,23 +396,31 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>PK1</td>
-<td><div class="cw">必須の問いの未記入・理由の無い対象外・開発方式の値・合意の期限の形・決めることのある参画者に名前も部署も無い</div></td>
+<td><div class="cw xl">必須の問いの未記入（未定・TBD・検討中・- も未記入）・値の形（レビューの返す期限は正の数、利益率と原価の割合は 0〜1 か "20%"）・合意の相手と日の無い合意・期限の無い未確認と確認中・中身の無い対象外の理由・決めることのある参画者に名前も部署も無い・原本が無いか読めない</div></td>
 </tr>
 <tr>
 <td>PK2</td>
-<td><div class="cw">合意の期限を過ぎた未合意（期限と問合せの番号を出す）</div></td>
+<td><div class="cw xl">合意の期限を過ぎた未合意（期限と問合せの番号を出す）</div></td>
 </tr>
 <tr>
 <td>PK3</td>
-<td><div class="cw">取り決めが指すほかの原本（PJ 計画・関係者・見積）が無い</div></td>
+<td><div class="cw xl">取り決めが指すほかの原本（PJ 計画・関係者・見積）が無い</div></td>
 </tr>
 <tr>
 <td>PK4</td>
-<td><div class="cw">客先向けの文書に、利益率の言い方か社内だけの金額が出ている（エラー）</div></td>
+<td><div class="cw xl">客先向けの文書の同じ行（表の行・段落）に、社内の値付けの語と社内だけの金額か率が出ている（エラー）。語だけは PK4.語、金額だけは PK4.値 の警告。社内向けの文書（目録の audience 社内）と名前が <code class="nw">_</code> で始まる生成物は見ない</div></td>
 </tr>
 <tr>
 <td>PK5</td>
-<td><div class="cw">アジャイル・混在で、契約前の確認の 9 項目に結果の無い番号がある</div></td>
+<td><div class="cw xl">アジャイル・混在で、契約前の確認の 9 項目に結果が済でない番号がある（NG・未も数える）</div></td>
+</tr>
+<tr>
+<td>PK6</td>
+<td><div class="cw xl">公開のリポジトリ（非公開と確かめられないときも）で、参画者の表に架空の印（<code class="nw">meta.names: fictional</code>）の無い名前がある（エラー）</div></td>
+</tr>
+<tr>
+<td>PK7</td>
+<td><div class="cw xl">決める人・窓口の名前が無いか、hooks H13 の伏せ字のまま（警告。ほかの人は知らせだけ。人数のある集まりは見ない）</div></td>
 </tr>
 </tbody>
 </table>

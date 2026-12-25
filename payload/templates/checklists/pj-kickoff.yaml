@@ -20,15 +20,15 @@ meta:
   source: オーナーの指摘（backlog 116・124・125）と DS-100・DS-120・IPA モデル契約（第二版・アジャイル開発版）・実務の記事
   status: 採用
   method: [MT-PM-25, MT-PM-26, MT-PM-05, MT-PM-10, MT-PM-11]
-groups:
-  method: {name: 開発方式, feeds: [PJ 計画書の開発の方針]}
-  pm_tool: {name: PJ 管理ツール, feeds: [PJ 計画書のコミュニケーション, PJ 運営ガイドラインのツール]}
-  meeting_tool: {name: 会議ツール, feeds: [会議体一覧, PJ 計画書のコミュニケーション]}
-  documents: {name: 文書管理ツール, feeds: [PJ 計画書のレビュー管理, PJ 運営ガイドラインの文書管理]}
-  minutes: {name: 議事録の承認フロー, feeds: [PJ 計画書のコミュニケーション, 会議体一覧, PJ 運営ガイドライン]}
-  review: {name: 成果物のレビュー期限, feeds: [PJ 計画書の客先レビューの指摘]}
-  meetings: {name: 会議体の種類と頻度, feeds: [会議体一覧, PJ 計画書の体制と会議体]}
-  members: {name: 体制の参画者, feeds: [ステークホルダー一覧, PJ 計画書の体制]}
+groups:   # feeds は値が流れる文書の節（tests/tools/test_pm_team_flow.py のシナリオ 9 が、項目ごとの行き先の表と突き合わせる）
+  method: {name: 開発方式, feeds: [PJ 計画書の開発の方針, PJ 運営ガイドラインの開発方式と進め方]}
+  pm_tool: {name: PJ 管理ツール, feeds: [PJ 計画書のコミュニケーション, PJ 運営ガイドラインの使うツール]}
+  meeting_tool: {name: 会議ツール, feeds: [PJ 計画書のコミュニケーション, PJ 運営ガイドラインの使うツール, PJ 運営ガイドラインの会議体と議事録, 会議体一覧]}
+  documents: {name: 文書管理ツール, feeds: [PJ 計画書のレビュー管理, PJ 運営ガイドラインの文書の置き場所]}
+  minutes: {name: 議事録の承認フロー, feeds: [PJ 計画書のコミュニケーション, PJ 運営ガイドラインの会議体と議事録, 会議体一覧]}
+  review: {name: 成果物のレビュー期限, feeds: [PJ 計画書のレビュー管理, PJ 運営ガイドラインの成果物のレビュー]}
+  meetings: {name: 会議体の種類と頻度, feeds: [会議体一覧, PJ 運営ガイドラインの会議体と議事録]}
+  members: {name: 体制の参画者, feeds: [ステークホルダー一覧, PJ 計画書の体制, 会議体一覧]}
   internal_estimate: {name: 見積のリスク費と利益率（社内）, internal: true, feeds: [見積内訳（社内用）]}
 items:
   - {id: KO.1, group: method, required: true, key: method.choice, question: "開発方式はどれにするか（ウォーターフォール・アジャイル・混在）", hint: "要件を最初に固定できるか、費用を最初に算出できるか、発注元が継続して優先順位を決められるかで選ぶ"}
@@ -51,7 +51,7 @@ items:
   - {id: KO.6.1, group: review, required: true, key: review.within, question: "提出から何営業日以内にレビューの指摘を返してもらうか"}
   - {id: KO.6.2, group: review, required: true, key: review.overdue, question: "期限までに指摘が返らないときどう扱うか"}
   - {id: KO.7, group: meetings, required: true, key: "stakeholders.yaml:meetings", question: "会議体の種類と頻度・出る人を、開始の前に客先と確かめたか"}
-  - {id: KO.8, group: members, required: true, key: "stakeholders.yaml:items", question: "体制の参画者を名前で確かめたか（名前が分からない人は所属部署で書く）"}
+  - {id: KO.8, group: members, required: true, key: "stakeholders.yaml:items", question: "体制の参画者を名前で確かめたか（開発側も発注元も名前で書く。発注元で名前の分からない人は名前を空にし、部署と役割で書く。決める人と窓口は名前が要る。所属・参加する期間・連絡の手段の種類も書き、メールアドレス・電話番号は書かない）"}
   - {id: KO.9, group: internal_estimate, required: true, internal: true, key: "estimate.yaml:reserves", question: "見積のリスク費・予備費をどう積むか（社内）"}
   - {id: KO.9.1, group: internal_estimate, required: true, internal: true, key: "estimate.yaml:pricing.margin_rate", question: "利益率の想定はいくつか（社内。利益 ÷ 提示額）"}
   - {id: KO.9.2, group: internal_estimate, required: false, internal: true, key: "estimate.yaml:pricing.cost_ratio", question: "開発の金額に対する原価の割合はいくつか（社内。無ければ開発の金額を原価として見る）"}

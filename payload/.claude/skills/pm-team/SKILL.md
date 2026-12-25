@@ -28,11 +28,13 @@ model: opus
 | 段 | 立てる担当 | すること・出すもの | 段の終わりに見ること |
 |---|---|---|---|
 | 1 壁打ち（管理項目を決める） | リード（PM と対話） | `uv run python tools/kickoff.py init` → `uv run python tools/kickoff.py questions` の問いを、点検表 `templates/checklists/pj-kickoff.yaml` の順に PM と決める。開発方式（ウォーターフォール・アジャイル・混在）と理由を先に決める。アジャイル・混在なら契約前の確認の 9 項目を 1 つずつ確かめる。問いの出典と聞き方は `references/questions.md` | 問いが全部、値か「対象外（理由）」か「確認中（期限・相手）」のどれかになった |
-| 2 取り決めを原本に書く | pm-planner・stakeholder-analyst・estimator | `kickoff.yaml`（ツール・議事録の承認・レビューの返す期限・開発方式・合意の状態）・`plan.yaml` の文書の置き場所・`stakeholders.yaml` の会議体（会議ごとに違うツールは `tool`）と参画者（名前か部署）・`estimate.yaml` の `reserves` と `pricing`（社内） | `uv run python tools/kickoff.py check` の PK1・PK3・PK5 が 0 件。客先と合意していない取り決めは問合せの候補 `C-PK-NN` にし、合意の期限（`agreements.*.due`）と番号を書く |
+| 2 取り決めを原本に書く | pm-planner・stakeholder-analyst・estimator | `kickoff.yaml`（ツール・議事録の承認・レビューの返す期限・開発方式・合意の状態）・`plan.yaml` の文書の置き場所（`management.documents.place` は `{name, where, how, notify}`）・`stakeholders.yaml` の会議体（会議ごとに違うツールは `tool`）と参画者の表（`items`。**名前で書く**。分からない発注元の人は名前を空にし部署と役割を書く。所属 `side`・参加する期間 `period`・連絡の手段の種類 `contact`。決まりは `.claude/rules/security.md` の「人の名前」）・`estimate.yaml` の `reserves` と `pricing`（社内。率は 0.2 か "20%"） | `uv run python tools/kickoff.py check` が 0 件で終わる（知らせは数えない）。合意にした単位は相手と合意した日、未確認・確認中の単位は期限（`agreements.*.due`）を書く。客先と合意していない取り決めは問合せの候補 `C-PK-NN` にし、`inquiries.py merge` の後の番号（`INQ-NNN`）を書く。PK6（公開のリポジトリの名前）・PK7（決める人・窓口の名前が無い）を PM に見せる |
 | 3 PJ 計画書と PJ 運営ガイドラインの初版 | pm-planner・risk-manager | PJ 計画書（DOC-P01）の運営の節・課題とリスク。PJ 運営ガイドライン（DOC-P19。社内向け HTML）は取り決めの原本から `render.py` が作る（手で書かない） | O1〜O3 の残りを PM に見せる。PK4 が 0 件（利益率・予備費の金額が客先向けの文書に出ていない） |
-| 4 WBS と見積の初版 | pm-planner・estimator | WBS は `uv run python tools/wbs_plan.py`（成果物の目録から）を呼ぶだけ、見積は `uv run python tools/estimate.py` を呼ぶだけ（数え方は道具が持つ） | W・K の検査の残りを PM に見せる。社内用の見積内訳（DOC-P90）に利益率と提示額の目安が出る |
+| 4 WBS と見積の初版 | pm-planner・estimator | WBS は `uv run python tools/wbs_plan.py from-catalog`（成果物の目録から L5 の粗い行）を呼ぶだけ。見積は `uv run python tools/estimate.py init`（無い節を既定値で足す）→ `uv run python tools/estimate.py calc --write` を呼ぶだけ（数え方は道具が持つ。単金・作業日数は Skill `/estimate`） | W・K の検査の残りを PM に見せる。社内用の見積内訳（DOC-P90）に利益率と提示額の目安が出る |
 
-段 5 の終わり方は「4. 終わり方」。PJ 計画書の後の要件の段（業務要件・システム要件・テストと移行とインフラの計画）は要件定義チーム（`/req-team`）が受け持ち、段 4 の計画の担当はこのチームが作った原本を直す。
+参画者の名前（段 2）: 議事録やチャットを MCP で読むと、hooks H13 が名前を `P-07` のような記号に伏せる。AI は伏せ字を元に戻さず、参画者の表に伏せ字を書かない（PK7 が止める）。名前の欄は空にして部署と役割を書き、名前を書いてほしい人の一覧（役割・部署・伏せ字の記号）を PM に見せる。PM が参画者の表の `name` に書く。公開のリポジトリの試しの案件は架空の名前にし、`meta: {names: fictional}` を付ける（PK6）。
+
+段 4 の後は「5. 終わり方」。PJ 計画書の後の要件の段（業務要件・システム要件・テストと移行とインフラの計画）は要件定義チーム（`/req-team`）が受け持ち、段 4 の計画の担当はこのチームが作った原本を直す。
 
 各段で:
 1. 担当には、担当・書くファイル・読むもの・段の目的と、使う方法の出典（`docs/methods.md` の MT-PM-25・MT-PM-26・MT-PM-05・MT-PM-10・MT-PM-11）を渡す。YAML の形は `.claude/skills/req-docs/references/schemas.md` をパスで渡す
@@ -47,11 +49,15 @@ model: opus
 
 フェーズの終わりに `--mode フェーズ完了 --phase PH-n` で呼ぶ。
 
-1. `uv run python tools/phase_close.py check PH-n`（`--pr N`）で完了の条件を確かめる。要件定義のフェーズには、取り決めの未記入（PK1）が 0 件の条件「取り決め」がある
+1. `uv run python tools/phase_close.py check PH-n`（`--pr N`）で完了の条件を確かめる。要件定義のフェーズには、取り決めの指摘（PK1〜PK6）が 0 件で未合意の単位が無いという条件「取り決め」がある
 2. 満たしていない条件を PM に見せ、直す担当を呼ぶ。満たしたら `--apply` で台帳に書く（状態は承認待ち）
 3. **承認は人が行う**。人が承認した後に、人の指示で `uv run python tools/phase_close.py approve PH-n --by 会議体` を打つ（AI の判断で打たない）
 
-## 4. 終わり方（必ず PR まで出す）
+## 4. 続き
+
+前回の実行が途中で止まったとき（`--mode 続き`）。`docs/00-project/runs/` の最後の `*-pm.yaml` の `stages` で終わった段を見て、次の段から始める。始める前に `uv run python tools/kickoff.py check` を回し、前の段の終わりの条件を満たしているかを確かめる（満たしていなければその段からやり直す）。
+
+## 5. 終わり方（必ず PR まで出す）
 
 1. `uv run python tools/spec_check.py` と `uv run python tools/render.py --office-fit off`。続けて Skill `visual-check` で PJ 計画書・会議体一覧・ステークホルダー一覧・見積内訳・PJ 運営ガイドラインを見る
 2. ブランチ `pm/{YYYY-MM-DD}-{要旨}` を切り、`git add docs/00-project docs/01-requirements deliverables` → commit → push

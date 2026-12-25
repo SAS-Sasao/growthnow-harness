@@ -175,7 +175,7 @@ escalations:
 - `db/schema.sql`・`db/migrations/` を手で書く（`tools/gen_ddl.py` が作る）
 - タグ `req/*`・`spec/*` を手で打つ。force push。main へ直接 push する
 - クラウドへの反映・削除を手元で打つ（`terraform apply`・`vercel --prod` など。反映は Actions だけ）
-- 発注元名・個人の名前・メールアドレスを要件や仕様に書く（記号か役割で書く）
+- 発注元名・個人の名前を要件・設計・仕様に書く（役割で書く）。メールアドレス・電話番号をどこかに書く。PJ 管理の文書の参画者は名前で書く（個人の名前の決まりは `.claude/rules/security.md` の「人の名前」）
 - 決まっていないことを推測で埋める。**問合せ一覧（`INQ-NNN`）か未決（`Q-NN`）にする**
 - 確定していない技術を持ち込む（`.claude/rules/tech-stack.md`）
 - 待つために `sleep` で時間を使う。一時のファイル・スクリプトを `/tmp`・`out/`・リポジトリの管理下に置く（**一時のファイルは `.claude/state/tmp/` に置く。Git に入らない**）

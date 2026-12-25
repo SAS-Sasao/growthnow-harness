@@ -16,17 +16,17 @@ meta:
     part: '6'
 agreements:   # 合意の単位ごと（点検表の groups。method・pm_tool・meeting_tool・documents・minutes・review・meetings・members・internal_estimate）
   minutes:   # 議事録の承認フロー
-    status: 確認中   # 未確認 / 確認中 / 合意 / 対象外（対象外は reason が要る）
-    agreed_on: ''   # 合意した日
-    agreed_with: ここに合意した相手を書く   # 合意した相手（役割）
-    due: '2027-01-15'   # 合意の期限（過ぎた未合意は PK2）
+    status: 確認中   # 未確認 / 確認中 / 合意 / 対象外（対象外は reason が要る。中身の無い理由「なし」「不要」などは PK1）
+    agreed_on: ''   # 合意した日（合意なら要る。今日より後は PK1）
+    agreed_with: ここに合意した相手を書く   # 合意した相手（合意なら要る。役割か名前）
+    due: '2027-01-15'   # 合意の期限（未確認・確認中なら要る。過ぎた未合意は PK2）
     inquiry: INQ-001   # 問合せの番号（未合意を問合せに起こしたとき）
     reason: ''   # 対象外の理由
 method:
   choice: ウォーターフォール   # ウォーターフォール / アジャイル / 混在
   reason: ここに理由を書く
   scope: ''   # 混在のとき、アジャイルで進める範囲
-  agile_checks: []   # アジャイル・混在のとき: [{no: 1〜9, result: 済, note: ""}]（IPA アジャイル開発版モデル契約の契約前チェックリスト）
+  agile_checks: []   # アジャイル・混在のとき: [{no: 1〜9, result: 済, note: ""}]（IPA アジャイル開発版モデル契約の契約前チェックリスト。済の項目だけ満たすと数える。NG・未は PK5）
 tools:
   pm:   # PJ 管理ツール
     name: ここに名前を書く
@@ -38,7 +38,7 @@ tools:
     note: ''
 minutes:
   author: ここに作成者を書く
-  within: ここに期限を書く   # 指摘を返す期限（営業日）
+  within: ここに期限を書く   # 指摘を返す期限（正の営業日の数か期限の文。0 や負は PK1）
   attach: ここに置き場所と知らせ方を書く
   approver: ここに承認者を書く
   approve_within: ここに承認の期限を書く

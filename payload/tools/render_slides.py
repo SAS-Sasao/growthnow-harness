@@ -749,7 +749,7 @@ def draw_layout(slide, items):
                   pts=it.get("pts"))
             if it.get("label"):
                 a, b = shapes[it["from"]], shapes[it["to"]]
-                mx = (a.left + a.width + b.left) // 2
+                mx = it.get("label_x") or (a.left + a.width + b.left) // 2   # label_x: 札の中心の横の位置（枠の線をまたがせないとき）
                 lw = label_w(it["label"], SIZES["note"])
                 my = min(a.top + a.height // 2, b.top + b.height // 2)
                 textbox(slide, mx - lw // 2, my - Inches(0.32), lw, Inches(0.28), it["label"], pt=SIZES["note"], color=MUTED, align=PP_ALIGN.CENTER, name="線の名前")
@@ -4315,6 +4315,13 @@ def _msg(sec, default):
     return sec.get("message") or default
 
 
+def _join_name(kickoff, it: dict) -> str:
+    """体制図の箱の 2 行目の名前（分からない人は「名前は未確認」。部署と役割は箱の 1 行目と色で読める）。"""
+    if kickoff.has_name(it):
+        return str(it.get("name")).strip()
+    return f"{it.get('count')} 人" if kickoff.is_group(it) else "名前は未確認"
+
+
 def r_org(deck, root, sec):
     st = load_yaml(root, sec["source"]["stakeholders"]) or {}
     pl = load_yaml(root, sec["source"]["plan"]) or {}
@@ -4335,18 +4342,23 @@ def r_org(deck, root, sec):
         tbd = "TBD" in str(t.get("duty", "")) or any(str(shs.get(i_, {}).get("dept", "")) == "TBD" for i_ in ids)
         tbd_n += tbd
         nid = f"team{i}"
-        # 2 行目は、役割に複数の人が入るときだけ呼び名の並び（1 人なら役割の名前で足りる。ID は出さない）
-        who_n = "・".join(PEOPLE.name(x, short=True) for x in ids if PEOPLE.is_person(x) and PEOPLE.name(x, short=True) != (t.get("label") or t["role"])) if len(ids) > 1 else ""
+        # 2 行目は参画者の名前（参画者の表 stakeholders.yaml の name。オーナー 2026-12-25「参画者はBYnameの記載する前提」）。
+        # 名前の分からない人は「名前は未確認」。人の ID は出さない
+        import kickoff
+        who_n = "・".join(_join_name(kickoff, shs[x]) for x in ids if x in shs)
         sides[side][lv].append((nid, f"{t.get('label') or t['role']}" + (f"\n{who_n}" if who_n else ""), tbd))
         if lv == 1:
-            mids.setdefault(side, nid)
+            mids.setdefault(side, []).append(nid)
     order = [k for k in ("発注元", "開発側") if k in sides] + [k for k in sides if k not in ("発注元", "開発側")]
     sides = {k: sides[k] for k in order}
     items = layout_org(sides, MARGIN, BODY_TOP, W - 2 * MARGIN)
-    ms = [mids.get(k) for k in sides]
-    for a, b in zip(ms, ms[1:]):
+    # 問合せ・回答の矢印は向かい合う箱どうしを結ぶ（左の側は一番右の箱、ほかは一番左の箱。間の箱を矢印が通らない）
+    ms = [(mids.get(k) or [None])[-1 if i == 0 else 0] for i, k in enumerate(sides)]
+    frames = [it for it in items if it.get("style") == "frame"]   # 左から順の側の枠
+    for j, (a, b) in enumerate(zip(ms, ms[1:])):
         if a and b:
-            items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": "問合せ・回答"})
+            gap = ((frames[j]["x"] + frames[j]["w"] + frames[j + 1]["x"]) // 2) if j + 1 < len(frames) else None   # 札は枠と枠の間の中央（枠の線にかけない）
+            items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": "問合せ・回答", "label_x": gap})
     meets = st.get("meetings", [])
     n_role = sum(len(x) for v in sides.values() for x in v)
     title = _msg(sec, f"体制: 役割 {n_role} つを会議体 {len(meets)} つでつなぐ。未決の箱 {tbd_n}・担当未定の役割 {len(unassigned)}")

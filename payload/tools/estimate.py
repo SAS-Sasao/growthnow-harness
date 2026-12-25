@@ -1156,23 +1156,40 @@ def reserve_rows(est: dict, base: float) -> list[dict]:
     return out
 
 
-PRICE_WORDS = ("利益率", "粗利率", "粗利", "原価の割合")   # 客先向けの文書に出てはいけない言い方（spec_check PK4。tools/kickoff.py）
+PRICE_WORDS = ("利益率", "粗利率", "粗利", "原価の割合", "マージン")   # 客先向けの文書に出てはいけない言い方（spec_check PK4。tools/kickoff.py）
+RESERVE_WORDS = ("予備費", "リスク費", "リスクの積み")   # 社内の金額と同じ行にあれば PK4（語だけなら見ない。予備費は客先にも言う語のため）
+
+
+def ratio(v) -> float | None:
+    """率。0.2 も "20%" も 0.2 と読む（"20%" を黙って捨てない。独立レビュー F3）。20 のような書き方は読まない（取り決めの検査 PK1 が止める）。"""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    t = str(v or "").strip().replace("％", "%")
+    if not t.endswith("%"):
+        return None
+    try:
+        return float(t[:-1]) / 100
+    except ValueError:
+        return None
 
 
 def pricing_rows(est: dict, base: float | None) -> list[dict]:
     """社内用の見積内訳の利益の行（pricing.margin_rate があるときだけ）。[{item, amount, value, note}]。
     原価 = 開発の金額（base。客先向け）× 原価の割合（pricing.cost_ratio。無ければ 1）。提示額の目安 = (原価 + 積み) ÷ (1 − 利益率)。"""
     pr = est.get("pricing") if isinstance(est.get("pricing"), dict) else {}
-    margin = num(pr.get("margin_rate"))
+    margin = ratio(pr.get("margin_rate"))
     if margin is None or base is None or not 0 <= margin < 1:
         return []
-    ratio = num(pr.get("cost_ratio"))
-    cost = base * (ratio if ratio is not None else 1.0)
+    cr = ratio(pr.get("cost_ratio"))
+    cr = cr if cr is not None and 0 < cr <= 1 else None
+    cost = base * (cr if cr is not None else 1.0)
     add = sum(r["amount"] or 0 for r in reserve_rows(est, base))
     target = ceil_yen((cost + add) / (1 - margin))
     profit = base - cost - add
     return [
-        {"item": "原価", "amount": round(cost), "value": "", "note": f"開発の金額の {ratio * 100:g}%" if ratio is not None else "開発の金額を原価として見る（原価の割合が無い）"},
+        {"item": "原価", "amount": round(cost), "value": "", "note": f"開発の金額の {cr * 100:g}%" if cr is not None else "開発の金額を原価として見る（原価の割合が無い）"},
         {"item": "予備費・リスクの積み", "amount": round(add), "value": "", "note": "予備費・リスクの積みの合計"},
         {"item": "利益率の想定", "amount": None, "value": f"{margin * 100:g}%", "note": "利益 ÷ 提示額"},
         {"item": "提示額の目安", "amount": target, "value": "", "note": "(原価 + 積み) ÷ (1 − 利益率)。千円で切り上げ"},

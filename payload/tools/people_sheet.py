@@ -19,15 +19,18 @@ import people
 import doc_style as ST
 import render_forms
 
-STAKEHOLDER_COLS = [("_name", "呼び名", 24), ("_side", "側", 10), ("role", "役割", 22), ("dept", "部署", 22), ("location", "場所", 22),
-                    ("count", "人数", 8), ("decides", "決めること", 48), ("interests", "関心事", 60), ("influence", "影響度", 9),
-                    ("interest", "関心度", 9), ("meetings", "出る会議体", 30), ("_contact", "会議体の外の連絡", 44),
-                    ("reports_to", "報告する先", 20), ("open", "未決", 40), ("note", "備考", 32)]   # 人の ID は出さない（呼び名で見せる。オーナー方針 2026-12-19。tests/tools/test_render_human.py）
+STAKEHOLDER_COLS = [("_name", "呼び名", 24), ("_person", "名前", 24), ("_side", "所属", 10), ("role", "役割", 22), ("dept", "部署", 22),
+                    ("location", "場所", 22), ("count", "人数", 8), ("decides", "決めること", 48), ("_period", "参加する期間", 18),
+                    ("interests", "関心事", 60), ("influence", "影響度", 9), ("interest", "関心度", 9), ("meetings", "出る会議体", 30),
+                    ("contact", "連絡の手段", 20), ("_contact", "会議体の外の連絡", 44), ("reports_to", "報告する先", 20), ("open", "未決", 40),
+                    ("note", "備考", 32)]   # 人の ID は出さない（呼び名で見せる。オーナー方針 2026-12-19。tests/tools/test_render_human.py）
+# 名前は参画者の表（stakeholders.yaml の items の name）から引く。分からない人は「部署・役割（名前は未確認）」（オーナー 2026-12-25 10:00）。
+# 連絡の手段は種類だけ（チャット・メール など）。メールアドレス・電話番号は書かない（.claude/rules/security.md の「人の名前」）
 MEETING_COLS = [("name", "会議体", 26), ("purpose", "目的", 40), ("frequency", "頻度", 30), ("_phase", "時期", 24),
                 ("attendees", "出る人", 44), ("_decides", "ここで決めること", 50), ("materials", "資料", 30),
                 ("minutes", "議事録の置き場所", 30), ("_tool", "会議ツール", 20), ("_approval", "議事録の承認", 40),
                 ("note", "備考", 36)]   # 会議ツール・議事録の承認は PJ 開始前の取り決め（tools/kickoff.py）。会議体の原本の tool が勝つ
-ALWAYS = {"_name", "role", "influence", "interest", "name", "purpose", "frequency"}   # 空でも出す列（影響度・関心度は空なら原本に書く欄。プルダウンつき）
+ALWAYS = {"_name", "_person", "role", "influence", "interest", "name", "purpose", "frequency"}   # 空でも出す列（影響度・関心度は空なら原本に書く欄。プルダウンつき）
 KINDS = {"stakeholders": ("ステークホルダー一覧", STAKEHOLDER_COLS), "meetings": ("会議体一覧", MEETING_COLS)}
 
 
@@ -45,6 +48,7 @@ def empty(v) -> bool:
 
 def stakeholder_rows(st: dict | None, side_of=None) -> list[dict]:
     """関係者の行。呼び名は label → role。会議体の外の連絡は communication で from・to に出る行（相手と何を）。"""
+    import kickoff
     st = st if isinstance(st, dict) else {}
     comm = _rows(st.get("communication"))
     out = []
@@ -58,7 +62,10 @@ def stakeholder_rows(st: dict | None, side_of=None) -> list[dict]:
                 contact.append(f"→ {render_forms.flat(to)}: {what}")
             if sid and sid in to:
                 contact.append(f"← {render_forms.flat(frm)}: {what}")
-        out.append({**it, "_name": it.get("label") or it.get("role") or sid, "_side": side_of(it) if side_of else "",
+        per = it.get("period") if isinstance(it.get("period"), dict) else {}
+        span = "〜".join(str(per.get(k) or "") for k in ("from", "to")) if per else ""
+        out.append({**it, "_name": it.get("label") or it.get("role") or sid, "_person": kickoff.person_name(it),
+                    "_side": it.get("side") or (side_of(it) if side_of else ""), "_period": span if span.strip("〜") else "",
                     "_contact": contact})
     return out
 
@@ -69,6 +76,12 @@ def meeting_rows(st: dict | None, plan: dict | None, ko: dict | None = None) -> 
     import kickoff
     ko = ko if isinstance(ko, dict) else {}
     tool, approval = kickoff.meeting_tool(ko), kickoff.approval_text(ko)
+    who = {}   # 出る人は「呼び名（名前）」。名前の分からない人は「呼び名（名前は未確認）」、人数のある集まりは呼び名だけ
+    for it in kickoff._items(st if isinstance(st, dict) else {}):
+        call = str(it.get("label") or it.get("role") or it.get("id") or "")
+        if it.get("id"):
+            who[str(it["id"])] = (f"{call}（{kickoff.person_name(it)}）" if kickoff.has_name(it) else call if kickoff.is_group(it)
+                                  else f"{call}（名前は未確認）")
     sm = _rows((st or {}).get("meetings") if isinstance(st, dict) else None)
     pm = _rows((plan or {}).get("meetings") if isinstance(plan, dict) else None)
     by_plan = {str(m.get("name") or "").strip(): m for m in pm}
@@ -76,7 +89,9 @@ def meeting_rows(st: dict | None, plan: dict | None, ko: dict | None = None) -> 
     out = []
     for m in sm + [m for m in pm if str(m.get("name") or "").strip() not in names]:
         p = by_plan.get(str(m.get("name") or "").strip(), {})
-        out.append({**p, **m, "_phase": p.get("phase"), "_decides": p.get("decides_here"),
+        att = m.get("attendees") if "attendees" in m else p.get("attendees") or p.get("members")
+        att = "・".join(str(who.get(str(x), x)) for x in att) if isinstance(att, list) else att   # 並びは「・」でつなぐ（前からの見せ方）
+        out.append({**p, **m, "attendees": att, "_phase": p.get("phase"), "_decides": p.get("decides_here"),
                     "frequency": m.get("frequency") or p.get("frequency"),
                     "_tool": m.get("tool") or tool, "_approval": approval})
     return out

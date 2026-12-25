@@ -52,7 +52,7 @@ items:
 ## 共通
 
 - `source`: 出典。`{file: samples/rfp/medical-sales-rfp.md, loc: "§3.2"}` のように、元の場所を指す。会議・チャットなら `{system: Teams, ref: "...", at: "2026-12-19"}`
-- 人は**記号か役割**で書く（`SH-02`・「営業」）。名前・メールアドレスは書かない
+- 人は**記号か役割**で書く（`SH-02`・「営業」）。名前は参画者の表（`stakeholders.yaml` の `items` の `name`）にだけ書き、ほかの原本は SH の ID で指す。メールアドレス・電話番号はどこにも書かない（決まりは `.claude/rules/security.md` の「人の名前」）
 - 決まっていない値は空にせず `TBD` と書き、`inquiry: INQ-NNN` か `question: Q-NN` を添える
 - 人が決めて変えた行には `decided_by: [DC-NNN]` を付け、決定の記録（`docs/00-project/decisions.yaml`）を指す
 - **ID を指す項目は常にリストで書く**（`inquiry: [INQ-003]`・`question: [Q-02]`・`blocks: [FN-001]`。1 つでもリスト）。`tools/inquiries.py link` と検査が同じ形で読むため
@@ -117,25 +117,25 @@ conditions:
 
 ## kickoff.yaml（PJ 開始前の取り決め。PJ 運営ガイドライン DOC-P19。`docs/00-project/`）
 
-PJ 管理チーム（`/pm-team`）が PM と壁打ちで書く。`tools/kickoff.py init` が空の見本を置き、`questions` が決めていない問い（点検表 `templates/checklists/pj-kickoff.yaml`）を出し、`check` が検査する（spec_check の PK1〜PK5）。
+PJ 管理チーム（`/pm-team`）が PM と壁打ちで書く。`tools/kickoff.py init` が空の見本を置き、`questions` が決めていない問い（点検表 `templates/checklists/pj-kickoff.yaml`）を出し、`check` が検査する（spec_check の PK1〜PK7。原本が無い・空・読めないときも PK1 で止まる）。
 **値の正は 1 か所**: 文書の置き場所は `plan.yaml` の `management.documents.place`、会議体と体制は `stakeholders.yaml`、社内の見積の前提は `estimate.yaml` の `reserves`・`pricing` に書き、ここには合意の状態（`agreements`）だけを持つ。
-PJ 計画書のコミュニケーションの節に「使うツール」「議事録の承認」の表、開発の方針の表の先頭に「開発方式」の行（開発計画に書いた行が勝つ）、会議体一覧に会議ツール・議事録の承認の列が出る。
+PJ 計画書のコミュニケーションの節に「使うツール」「議事録の承認」の表、レビュー管理の節に「客先レビューの期限」の表、開発の方針の表の先頭に「開発方式」の行（開発計画に書いた行が勝つ）、会議体一覧に会議ツール・議事録の承認の列が出る。
 
 ```yaml
 meta: {title: PJ 開始前の取り決め, renders_to: [{doc: DOC-P19, part: "1"}, {doc: DOC-P19, part: "2"}, {doc: DOC-P19, part: "3"}, {doc: DOC-P19, part: "4"}, {doc: DOC-P19, part: "5"}, {doc: DOC-P19, part: "6"}]}
 agreements:                  # 合意の単位ごと（点検表の groups。method・pm_tool・meeting_tool・documents・minutes・review・meetings・members・internal_estimate）
   minutes:
-    status: 確認中           # 未確認 / 確認中 / 合意 / 対象外（対象外は reason が要る）
-    agreed_on: ""            # 合意した日
-    agreed_with: 発注元の PM # 合意した相手（役割）
-    due: "2027-01-15"        # 合意の期限（過ぎた未合意は PK2）
+    status: 確認中           # 未確認 / 確認中 / 合意 / 対象外（対象外は reason が要る。中身の無い理由「なし」「不要」などは PK1）
+    agreed_on: ""            # 合意した日（合意なら要る。今日より後は PK1）
+    agreed_with: 発注元の PM # 合意した相手（合意なら要る。役割か名前）
+    due: "2027-01-15"        # 合意の期限（未確認・確認中なら要る。過ぎた未合意は PK2）
     inquiry: INQ-012         # 問合せの番号（未合意を問合せに起こしたとき）
     reason: ""               # 対象外の理由
 method:
   choice: ウォーターフォール # ウォーターフォール / アジャイル / 混在
   reason: 要件を要件定義で固め、請負で費用を最初に決めるため
   scope: ""                  # 混在のとき、アジャイルで進める範囲
-  agile_checks: []           # アジャイル・混在のとき: [{no: 1〜9, result: 済, note: ""}]（IPA アジャイル開発版モデル契約の契約前チェックリスト）
+  agile_checks: []           # アジャイル・混在のとき: [{no: 1〜9, result: 済, note: ""}]（IPA アジャイル開発版モデル契約の契約前チェックリスト。済の項目だけ満たすと数える。NG・未は PK5）
 tools:
   pm: {name: 課題管理の共有の場, use: [課題, 宿題, 提出の連絡], owner: 開発側}   # PJ 管理ツール
   meeting: {name: オンライン会議, note: ""}                                      # 会議ツールの既定（会議ごとに違うものは stakeholders.yaml の meetings の tool）
@@ -149,7 +149,7 @@ minutes:                     # 議事録の承認フロー
   actions: 宿題は担当・期限・チケットの番号を書く
 review:                      # 成果物のレビュー期限
   notify: 提出のチケット
-  within: 5                  # 指摘を返す期限（営業日）
+  within: 5                  # 指摘を返す期限（正の営業日の数か期限の文。0 や負は PK1）
   overdue: 期限の翌日の定例で扱いを決める
 ```
 
@@ -244,9 +244,12 @@ items:
 ## stakeholders.yaml
 
 ```yaml
-items:
+items:                               # 参画者の表（同じ人はここに 1 回だけ書く。ほかの文書は SH の ID で指し、名前はここから引く）
   - id: SH-01
-    role: 営業                       # 役割で書く
+    role: 営業                       # PJ での役割
+    name: 営業 一郎                  # 名前（開発側も発注元も。分からなければ空にし、文書には「部署・役割（名前は未確認）」と出る。所属は下の図のための項目の side）
+    period: {from: "2027-01", to: "2027-06"}   # 参加する期間（入れ替わりは行を消さず新しい行を足す）
+    contact: チャット                # 連絡の手段の種類（メールアドレス・電話番号は書かない）
     abbr: 営業                       # 任意。8 字までの略した呼び名（WBS の Excel のチーム・担当者の狭い列だけに使う。無ければ label → role）
     dept: 営業部
     count: 30                        # 人数（分かれば）
@@ -263,7 +266,7 @@ meetings:                            # 会議体
     tool: 対面                       # 任意。会議ツール（無ければ PJ 開始前の取り決め kickoff.yaml の tools.meeting）
 ```
 
-- 体制の参画者は名前で書ける（`name`。分からなければ `dept`）。決めること（`decides`）のある人に名前も部署も無いと、取り決めの検査が PK1 を出す（`tools/kickoff.py`）
+- 参画者は名前で書く（`name`。オーナー 2026-12-25）。公開のリポジトリの案件（試しの案件など）は架空の名前にし、ファイルの先頭に `meta: {names: fictional}` を書く（印が無く名前があり、非公開と確かめられなければ PK6 のエラー。空の見本には入れない）。協力会社の人は所属を開発側にし、部署に会社の区分を書く。名前はステークホルダー一覧（名前・所属・部署・役割・決めること・参加する期間・連絡の手段の列）・PJ 計画書の体制・会議体一覧の出る人に出る。決めること（`decides`）のある人に名前も部署も無いと PK1、決める人・窓口に名前が無いか伏せ字（hooks H13 の `P-07` など）なら PK7 の警告、ほかの人は知らせだけ（`tools/kickoff.py`）。伏せ字は AI が戻さない。名前は PM が書く
 
 - 業務要件定義書（DOC-R01）の 2 章には、体制図・関係図と要約の表（関係者は役割と決めること、会議体は名前・目的・頻度）だけを出す。部署・場所・人数・関心事・影響度・出る会議体・会議体の外の連絡・未決などの詳細はステークホルダー一覧（DOC-R12。Excel）、会議体の出る人・時期・ここで決めること・資料・議事録の置き場所は会議体一覧（DOC-R13。Excel）に出る（`tools/people_sheet.py`。オーナー指摘 101。2026-12-20）。原本はこのファイルのまま（Excel は生成物）。会議体の時期・ここで決めることは `plan.yaml` の `meetings` から名前で合わせる
 

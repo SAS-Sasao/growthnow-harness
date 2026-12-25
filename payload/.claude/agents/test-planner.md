@@ -38,7 +38,7 @@ color: yellow
 - 問合せの候補は `docs/01-requirements/shared/candidates/test-planner.yaml` に、id `C-TP-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない
 - 結合テスト・単体テストのケースは書かない（設計チームの仕事）
 - 決まっていないことを推測で埋めない。`TBD` と書き、問合せの候補か未決にしてリードに回す
-- 人は記号か役割で書く。発注元名・個人の名前・メールアドレスを書かない
+- 人は役割で書く。発注元名・メールアドレス・電話番号を書かない（個人の名前の決まりは `.claude/rules/security.md` の「人の名前」）
 
 ## 終わりの条件
 - 書いた後に `uv run python tools/spec_check.py` を自分で回し、**自分が書いたファイルのエラーを 0 件**にしてから返す

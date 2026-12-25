@@ -2849,10 +2849,12 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
                                              1 if re.search(r"窓口|PM", str(s.get("role"))) else 2))
         bw = (w - 16 - (ncol - 1) * 8) / ncol
 
-        def sub_of(sh: dict) -> str:
+        def sub_of(sh: dict) -> str:   # 2 行目: 名前（参画者の表の name。オーナー 2026-12-25）・部署・人数
+            import kickoff
             cnt = f"{sh.get('count')} 人" if isinstance(sh.get("count"), int) else ""
             dept = "部署 TBD" if is_tbd(sh.get("dept")) else norm(sh.get("dept"))
-            return "・".join(v for v in (dept, cnt) if v)
+            person = (str(sh.get("name")).strip() if kickoff.has_name(sh) else "" if kickoff.is_group(sh) else "名前は未確認")
+            return "・".join(v for v in (person, dept, cnt) if v)
 
         rows = [items[i:i + ncol] for i in range(0, len(items), ncol)]
         rh = [max(box_need(nid(_role_short(s), s.get('id')), bw, size=10, sub=sub_of(s), lpad=24) for s in r) + 2

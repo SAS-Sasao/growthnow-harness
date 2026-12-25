@@ -89,7 +89,7 @@ render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書�
 # 項目名の日本語の見出し（無いものはキーのまま出す）
 LABELS = {
     "subsystem": "サブシステム",   # tools/subsystems.py（分けた版では名前で出す）
-    "id": "ID", "name": "名前", "title": "題名", "text": "本文", "kind": "種類", "source": "出典", "route": "行き先",
+    "id": "ID", "name": "名前", "names": "名前の扱い（架空の印）", "title": "題名", "text": "本文", "kind": "種類", "source": "出典", "route": "行き先",
     "handling": "扱い", "reason": "理由", "requests": "要望", "target_roles": "対象", "process": "業務フロー",
     "problem": "課題", "change": "変えること", "as_is": "今", "to_be": "これから", "system_scope": "システムの範囲",
     "br": "業務要件", "fn": "機能要件", "nf": "非機能要件", "inputs": "入力", "outputs": "出力", "rules": "決まり",

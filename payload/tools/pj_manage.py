@@ -648,11 +648,12 @@ def mgmt_conf(skey: str, plan: dict) -> dict:
         sec = sec if isinstance(sec, dict) else {}
         out = {**dev_default(spec["conf"], plan), **{k: v for k, v in sec.items() if not empty(v)}}
         ko = plan.get("_kickoff") if isinstance(plan, dict) else None   # PJ 開始前の取り決めの開発方式（tools/kickoff.py。書いた行が勝つ）
-        m = (ko or {}).get("method") if isinstance(ko, dict) else None
-        if spec["conf"] == "approach" and isinstance(m, dict) and _s(m.get("choice")) \
+        if spec["conf"] == "approach" and isinstance(ko, dict) \
                 and not any(_s(r.get("item")) == "開発方式" for r in _rows(out.get("items"))):
-            out["items"] = [{"item": "開発方式", "choice": _s(m.get("choice")), "reason": _s(m.get("reason")),
-                             "scope": _s(m.get("scope")) or "全体"}] + _rows(out.get("items"))
+            import kickoff
+            row = kickoff.method_row(ko)   # 合意していなければ未合意の印、対象外なら出さない
+            if row:
+                out["items"] = [row] + _rows(out.get("items"))
         return out
     m = plan.get("management") if isinstance(plan, dict) else None
     sec = (m or {}).get((spec or {}).get("data", skey)) if isinstance(m, dict) else None
@@ -968,6 +969,12 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
         out.append(("h", title))
         out.append(("table", [c[1] for c in cols_],
                     [[name(r.get(k)) if name and k in PERSON_COLS and not empty(r.get(k)) else r.get(k) for k, _ in cols_] for r in rows]))
+    if skey == "review" and isinstance(plan.get("_kickoff"), dict):   # 取り決めのレビューの期限（客先と合意する期限。独立レビュー S2）
+        import kickoff
+        rr = kickoff.review_rows(plan["_kickoff"])
+        if rr:
+            out.append(("h", "客先レビューの期限"))
+            out.append(("table", ["項目", "決め"], [[r["item"], r["rule"]] for r in rr]))
     if skey == "quality" and len(out) > (1 if with_read else 0):   # 書いてあるときだけ（空の節の「まだ書いていない」を消さない）
         out.append(("note", QUALITY_FINDINGS_NOTE))
     if spec.get("note") and len(out) > (1 if with_read else 0):

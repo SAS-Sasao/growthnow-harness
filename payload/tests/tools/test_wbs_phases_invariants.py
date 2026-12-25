@@ -462,10 +462,13 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
         after = res.as_plan(plan)
         if res.split_of:
             made[form] += 1
+        gone = {r["task"] for r in plan["schedule"]} - {r["task"] for r in res.schedule}   # 消えた大日程の行（束ねの行）
         notes = " ".join(res.notes)
         kept = " ".join(_values_of({k: v for k, v in after.items()}))
         for task, k, v in put:
             ts = res.split_of.get(task)
+            if ts is None and task in gone and len(P.match(task, phases)) > 1:
+                ts = P.match(task, phases)   # 束ねの下の束ね（「テスト」の下の「結合テスト」）は split_of に出ない
             if ts is None:
                 assert v in kept, f"seed {seed}: 束ねでない行「{task}」の {k} が計画から消えた"
                 continue

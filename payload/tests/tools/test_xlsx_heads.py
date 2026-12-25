@@ -115,24 +115,44 @@ def test_全部の_Excel_の日付の列は_一番幅を取る日付が入る幅
     assert {p.name: x for p in books if (x := narrow_dates(p))} == {}
 
 
-def test_WBS_の左の表の全体の幅は_日付の列を広げても前と同じ(tmp_path):
-    """日付の列に足す分は、余っている列から回す。左の表が広がると線表が右へ押される（オーナー指摘 8d）。"""
+def _phase_sheets(wb) -> list:
+    """WBS のフェーズのシート（左の表の見出しを持つシート）。フェーズの名前は案件とフェーズの表で変わるので、名前では選ばない。"""
     import wbs_sheet as W
-    wb = load_workbook(_wbs(tmp_path / "w.xlsx"))
-    before = {"要件定義": 127.9, "基本設計": 125.8, "実装（開発・単体テスト）": 116.0, "テスト": 124.0, "移行": 124.0}
-    assert {n: round(sum(wb[n].column_dimensions[W.L(k)].width for k, _, _ in W.COLS), 1) for n in before} == before
+    return [ws for ws in wb.worksheets if ws.cell(row=W.HEAD, column=W.C["L1"]).value == "L1" and ws.cell(row=W.HEAD, column=W.C["status"]).value]
+
+
+def _left_width_before(ws) -> float:
+    """日付の列を広げる前の決め方で出した、左の表の全体の幅: 字の長さで決まる 3 列は「一番長い値（全角 2・半角 0.9）+ 1.5」、
+    ほかは固定（L1〜L5 = 22.5、状況と日付の 4 列 = 各 10、遅延 = 6）。"""
+    import wbs_sheet as W
+    total = 22.5 + 10 * 5 + 6
+    for k, low in (("L6", 15.5), ("by", 6.5), ("person", 6.5)):
+        vals = [str(ws.cell(row=r, column=W.C[k]).value or "") for r in range(W.FIRST, ws.max_row + 1)]
+        total += min(28, max([low] + [DL.dwidth(v) + 1.5 for v in vals]))
+    return round(total, 1)
+
+
+def test_WBS_の左の表の全体の幅は_日付の列を広げても前より広がらない(tmp_path):
+    """日付の列に足す分は、余っている列から回す。左の表が広がると、線表が右へ押される。"""
+    import wbs_sheet as W
+    sheets = _phase_sheets(load_workbook(_wbs(tmp_path / "w.xlsx")))
+    assert len(sheets) >= 5
+    wide = {ws.title: (now, was) for ws in sheets
+            if (now := round(sum(ws.column_dimensions[W.L(k)].width for k, _, _ in W.COLS), 1)) > (was := _left_width_before(ws))}
+    assert wide == {}
 
 
 def test_WBS_の見出しの上の線は_左の表の全部の列で途切れない(tmp_path):
     """線は見出しのセルの上の罫。すぐ上の行のセルが下の罫（凡例の札の白い枠）を持つと、Excel は太いほうを描いて線が隠れる。"""
     import wbs_sheet as W
-    ws = load_workbook(_wbs(tmp_path / "w.xlsx")).worksheets[0]
-    for j in range(1, len(W.COLS) + 1):
+    cells = [(ws, j) for ws in _phase_sheets(load_workbook(_wbs(tmp_path / "w.xlsx"))) for j in range(1, len(W.COLS) + 1)]
+    assert cells
+    for ws, j in cells:
         up, head = ws.cell(row=W.HEAD - 1, column=j).border.bottom, ws.cell(row=W.HEAD, column=j).border.top
-        assert head.style == "medium" and (up is None or up.style is None), (j, up and up.style)
+        assert head.style == "medium" and (up is None or up.style is None), (ws.title, j, up and up.style)
         # 縦の枠も、見出しの線と同じか太いと、角で線を切る（本物の Excel の画像で見つけた）
         side = ws.cell(row=W.HEAD - 1, column=j).border
-        assert {s.style for s in (side.left, side.right) if s is not None} <= {None, "hair", "thin"}, (j, side.left, side.right)
+        assert {s.style for s in (side.left, side.right) if s is not None} <= {None, "hair", "thin"}, (ws.title, j, side.left, side.right)
 
 
 # ---------------------------------------------------------------- 内の輪: doc_layout.date_width

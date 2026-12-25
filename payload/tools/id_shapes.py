@@ -68,6 +68,7 @@ PAREN_ID_RE = re.compile(r"[（(]?" + NOT_IN_METHOD + r"[A-Z]{1,4}-\d{2,4}[）)]
 ANY_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{1,4}(?![A-Za-z0-9_])")                     # 桁を問わない行の ID
 PREFIX_NUM = r"[A-Z]{1,6}(?:-[A-Z]{1,4})?-\d+"                                                   # 2 段の接頭（DOC-A-01 など）も
 PREFIXED_RE = re.compile(r"^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$")                                  # 接頭を組に取る
+FILE_HEAD_RE = re.compile(r"^[A-Z]+[0-9]*(?:-[0-9]+)+$")                                           # 1 件 1 ファイルの文書の名前の頭（SC-01・BP-01-02。枝番も）
 # 値の全体が ID・章の番号（書式の値を空にするときに残す）
 VALUE_RE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[A-F](?:\.\d+)+|\d+(?:\.\d+)*)$")
 ACRONYM_NUMBER = NOT_IN_METHOD + r"[A-Z]{2,}-\d"                                                                   # 文に ID があるか

@@ -59,6 +59,28 @@ def test_手で書いた用語集の_当てはまる例と当てはまらない�
     assert re.search(r"当てはまらない例\W{0,5}送っていない注文", text)
 
 
+def test_番号の列の見出しは原本の種類ごとに引く_用語集の例の見出しを番号に使わない(tmp_path):
+    import render
+    from docx import Document
+    root = make(tmp_path, {"docs/02-design/08-migration/migration-design.yaml": MIGRATION,
+                           "docs/01-requirements/shared/glossary.yaml": GLOSSARY})   # 目録を Word で出す形にする
+    render.render(root, root / "deliverables", today="2026-12-25")
+    tables = [[[c.text for c in r.cells] for r in t.rows] for t in Document(one(root / "deliverables", "DOC-D04", "docx")).tables]
+    steps = next(t for t in tables if any("旧のデータを読み込む" in r for r in t))
+    assert steps[0][0] == "段" and [r[0] for r in steps[1:]] == ["1", "2"]
+    words = Document(one(root / "deliverables", "DOC-X02", "docx"))
+    text = "\n".join([p.text for p in words.paragraphs] + [c.text for t in words.tables for r in t.rows for c in r.cells])
+    assert "当てはまる例: 電話で受けた注文" in text and "当てはまらない例: 送っていない注文" in text
+    assert render.LABELS["no"] == "番号"   # ほかの原本の no
+
+
+def test_見出しから用語集の当てはまらない例を取り込める(tmp_path):
+    import doc_import as DI
+    root = make(tmp_path, {"docs/01-requirements/shared/glossary.yaml": GLOSSARY})
+    heads = DI.Mapper(root).head_keys
+    assert "no" in heads["当てはまらない例"] and "yes" in heads["当てはまる例"]
+
+
 def test_キーは書かれた字のまま文字で読む():
     import source_yaml
     text = "no: 1\nYes: 2\non: 3\nOFF: 4\ntrue: 5\nrow: {no: 6, 'yes': 7}\nlist:\n  - no: 8\n"
@@ -157,6 +179,42 @@ def test_書く前と比べて_true_false_のキーが増えたら断る():
             source_yaml.check_keys(ok, ok.replace("no: 1", f"{key}: 1"), "a.yaml")
 
 
+def test_前の版で化けたキーが残る原本は_跡を消さずに断り_先に直すよう言う():
+    """引用符なしの false は、読んで書き戻すと 'false'（文字）になる。元のキーに戻らないまま、Y7 の知らせだけが消える。"""
+    import source_yaml
+    for after in ("'false': 1\n", "a: 1\n"):
+        with pytest.raises(ValueError, match="a.yaml.*1 行の false.*先に.*Y7"):
+            source_yaml.check_keys("false: 1\n", after, "a.yaml")
+
+
+def test_レビューの社内の記録に化けた番号が残っていれば書かない(tmp_path):
+    import review_metrics as RM
+    p = tmp_path / RM.ANALYSIS
+    p.parent.mkdir(parents=True)
+    p.write_text("sizes: {}\nitems:\n  - {doc: DOC-D04, round: 1, false: 2, injected_phase: 前工程}\n", encoding="utf-8")
+    rows = [{"round": 1, "no": 2, "what": "番号が無い", "policy": "修正する", "spread": "無"}]
+    with pytest.raises(ValueError, match="Y7"):
+        RM.analysis_text(tmp_path, [{"did": "DOC-D04", "rows": rows}], {"DOC-D04": (3, "頁")})
+
+
+def test_WBS_の行に化けたキーが残っていれば書かない():
+    import review_sheet as RS
+    import source_yaml
+    text = "wbs:\n  items:\n    - {key: A, false: 3}\n"
+    with pytest.raises(ValueError, match="Y7"):
+        RS.write_wbs(text, {0: {**source_yaml.safe_load(text)["wbs"]["items"][0], "steps": [{"name": "直す"}]}})
+
+
+def test_問合せの候補に化けたキーが残っていれば_書かず候補も消さない(tmp_path):
+    import inquiries as INQ
+    p = tmp_path / INQ.CAND_DIR / "a.yaml"
+    p.parent.mkdir(parents=True)
+    p.write_text("items:\n  - {id: C-XX-01, question: 数えるか, examples: {false: 数えない}}\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="a.yaml.*2 行の false.*先に"):
+        INQ.merge(tmp_path, False)
+    assert p.exists() and not (tmp_path / INQ.INQ_FILE).exists()
+
+
 def test_レビューの社内の記録_化けた行は書かない(tmp_path, old_reader):
     import review_metrics as RM
     p = tmp_path / RM.ANALYSIS
@@ -218,6 +276,7 @@ def test_前の版で書き換わったキーを_行と元のキーの見込み�
     assert "5 行" in got[0]["msg"] and "yes か on" in got[0]["msg"]
     assert "6 行" in got[1]["msg"] and "no か off" in got[1]["msg"]
     assert got[0]["where"].endswith("glossary.yaml")
+    assert "同じ番号の空の行" in got[1]["msg"] and "同じ番号" not in got[0]["msg"]   # no を直すと、取り込みが足した行と番号が重なる
     assert next(tmp_path.rglob("glossary.yaml")).read_text(encoding="utf-8") == text
 
 

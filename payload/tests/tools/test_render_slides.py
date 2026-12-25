@@ -984,3 +984,25 @@ def test_体制図は_1_つの役割の_3_人を_1_つの箱に_1_行_1_人で�
     prs, texts = _org_ok(_org_deck(tmp_path, root), items)
     b = next(b for b in texts[1] if b[0].startswith("田中 三郎"))
     assert b[:3] == ["田中 三郎（責任者）", "伊藤 四郎", "渡辺 五郎"] and b[3] == "営業・営業部"
+
+
+def test_体制図は人数の集まりを部署と役割と人数で出し_部署を落とさない_お試し案件の形(tmp_path):
+    """お試し案件と同じ形: 個人の名前が無く、人数のある集まり（count）が 1 つの役割に並ぶ。"""
+    root = tmp_path / "trial"
+    groups = [("営業", "営業本部", 80), ("営業事務", "営業本部の業務課", 25), ("倉庫", "物流部", 40), ("経理", "経理", 8), ("品質", "品質保証の部署", 4)]
+    items = [{"id": "SH-07", "role": "経営層・決裁者", "dept": "経営層", "side": "発注元"},
+             {"id": "SH-06", "role": "情報システム部（発注の窓口）", "dept": "情報システム部", "count": 9, "side": "発注元"},
+             {"id": "SH-16", "role": "開発側の PM", "dept": "開発部", "side": "開発側"},
+             {"id": "SH-17", "role": "開発側の要件定義チーム", "dept": "開発部", "count": 6, "side": "開発側"}]
+    items += [{"id": f"SH-{i:02d}", "role": r, "dept": d, "count": c, "side": "発注元"} for i, (r, d, c) in enumerate(groups, 1)]
+    _w(root, "docs/01-requirements/02-business/stakeholders.yaml", {"meta": {"names": "fictional"}, "items": items, "meetings": []})
+    _w(root, "docs/01-requirements/04-plan/plan.yaml", {"team": [
+        {"role": "経営層・決裁者", "who": "SH-07"}, {"role": "情報システム部（発注の窓口）", "who": "SH-06"},
+        {"role": "業務の担当", "who": [f"SH-{i:02d}" for i in range(1, 6)]},
+        {"role": "開発側の PM", "who": "SH-16"}, {"role": "開発側の要件定義チーム", "who": "SH-17"}]})
+    prs, texts = _org_ok(_org_deck(tmp_path, root, "trial.pptx"), items)
+    paras = _all_paras(texts)
+    for r, d, c in groups:
+        assert f"{d}・{r}（{c} 人）" in paras, (r, paras)
+    assert not any(re.fullmatch(r"[\d 人・]+", p) for p in paras), paras   # 人数だけの行を出さない
+    assert "情報システム部（9 人）" in " ".join(paras) and "開発部（6 人）" in " ".join(paras)

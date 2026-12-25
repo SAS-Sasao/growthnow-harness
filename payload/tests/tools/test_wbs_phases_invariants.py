@@ -97,7 +97,17 @@ def _root(tmp_path: pathlib.Path) -> pathlib.Path:
 
 
 def _snap(root: pathlib.Path) -> dict[str, bytes]:
-    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+    """ファイルの中身の一覧。切り直しの記録（runs/ の *-phase-cutover.yaml）は名前と中身に回した時刻が入るので、時刻を除いて比べる。"""
+    out = {}
+    for p in sorted(root.rglob("*")):
+        if not p.is_file():
+            continue
+        rel, data = str(p.relative_to(root)), p.read_bytes()
+        if re.search(r"runs/\d{8}-\d{6}-phase-cutover\.yaml$", rel):
+            rel = re.sub(r"\d{8}-\d{6}-", "", rel)
+            data = re.sub(rb"(?m)^(run_id|started): .*$", b"", data)
+        out[rel] = data
+    return out
 
 
 def _y(root, rel):

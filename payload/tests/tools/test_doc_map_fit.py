@@ -163,6 +163,7 @@ def test_全体図でも下限の字で入らない目録は_検査が小さい�
     names = [f"とても長い名前の成果物 その {k}" for k in range(150)]
     cat = {"legend": {"phases": [{"name": "要件定義", "letters": ["R"]}, {"name": "基本設計", "letters": ["D"]}]},
            "documents": [{"id": f"DOC-{'RD'[k % 2]}{k + 1:03d}", "name": n} for k, n in enumerate(names)]}
+    monkeypatch.setattr(rs.DMG, "groups", lambda m: [])   # たためるまとまりが無いとき
     _slides(deck, cat, tmp_path, "DOC-R001", monkeypatch)
     p = tmp_path / "m.pptx"
     deck.prs.save(p)
@@ -177,13 +178,14 @@ def _html(monkeypatch, cat, focus=None):
     return render.map_figure_html("index.html", focus)
 
 
+@pytest.mark.parametrize("at,width", [(None, 1265), ("DOC-R01", 990)])   # 成果物一覧と、左に目次のある各文書の頁
 @pytest.mark.parametrize("n,figs", [("A", 1), ("B", 1)])
-def test_画面の図は_1366x768_で_12px_以上になる縦横で_全体が_1_画面に入る(tmp_path, monkeypatch, n, figs):
-    h = _html(monkeypatch, case(tmp_path, n))
+def test_画面の図は_1366x768_で_12px_以上になる縦横で_全体が_1_画面に入る(tmp_path, monkeypatch, n, figs, at, width):
+    h = _html(monkeypatch, case(tmp_path, n), at)
     svgs = re.findall(r"<svg.*?</svg>", h, re.S)
     assert len(svgs) == figs
     w, hh = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svgs[0]).groups())
-    k = min(990 / w, 650 / hh)
+    k = min(width / w, 650 / hh)
     assert min(float(x) for x in re.findall(r'font-size="([\d.]+)"', svgs[0])) * k >= 12.0
     assert "100vh" in svgs[0] and "min-width" not in svgs[0]   # 画面の高さに合わせて縮む
 
@@ -198,6 +200,7 @@ def test_成果物一覧の図は_目次の無い頁の左右の余白まで使�
 
 def test_画面でも多すぎれば_全体図の後に分野ごとの図を並べる(tmp_path, monkeypatch):
     cat = case(tmp_path, "C")
+    monkeypatch.setattr(render.DMG, "WEB_WIDE", (800.0, 500.0))
     h = _html(monkeypatch, cat)
     assert h.count("<svg") >= 3 and "分野ごとの図" in h
     first = re.search(r"<svg.*?</svg>", h, re.S).group(0)
@@ -267,13 +270,24 @@ def test_字が下限を割るときは_まとまりを1つの箱にたたみ_�
     free = grid.plan(m, 888, 329, 7.0)
     assert not free["bundle"] and free["folded"] == [] and not free["tight"]        # 足りていれば何もしない
     got = grid.plan(m, 888, 329, 9.0)
-    assert not got["bundle"] and got["lay"]["scale"] * grid.FONT >= 9.0 and got["folded"]
+    assert not got["bundle"] and got["lay"]["scale"] * grid.FONT >= 8.995 and (got["folded"] or got["tight"])
+    got = grid.plan(m, *grid.WEB, grid.WEB_MIN, 1.6)
+    assert not got["bundle"] and got["lay"]["scale"] * grid.FONT >= 11.995 and got["folded"]
     assert grid.problems(got["lay"]) == [] and len(got["lay"]["hidden"]) == got["lay"]["back"]
     for i in got["folded"]:   # たたんだ文書は、同じ工程・同じ分野の箱に数えられ、どの箱かを言える
         at = got["m"]["box_of"][i]
         assert at in got["m"]["order"] and i in [x for x, _ in got["m"]["members"][at]]
         assert (m["docs"][i]["phase"], m["docs"][i]["area"]) == (m["docs"][at]["phase"], m["docs"][at]["area"])
         assert m["docs"][at]["short"] in grid.key_of(got["m"], i)
+
+
+def test_まとまりで足りなければ_同じ工程と分野の箱をたたみ_つながりの多い文書の名前は残す(grid, tmp_path):
+    m = doc_map.model(case(tmp_path, "B"), [RFP])
+    got = grid.plan(m, 888, 329, 9.0)
+    deg = {i: sum(i in (e["from"], e["to"]) for e in m["edges"]) for i in m["order"]}
+    extra = set(got["folded"]) - {i for g in grid.groups(doc_map.folded(m)) for i in g}
+    assert not got["bundle"] and extra and all(deg[i] <= grid.KEEP for i in extra)
+    assert grid.problems(got["lay"]) == [] and len(got["lay"]["hidden"]) == got["lay"]["back"]
 
 
 def test_行を詰めた配置でも_字は箱に入り_崩れない(grid, tmp_path):

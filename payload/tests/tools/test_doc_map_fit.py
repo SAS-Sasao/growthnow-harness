@@ -290,6 +290,17 @@ def test_まとまりで足りなければ_同じ工程と分野の箱をたた�
     assert grid.problems(got["lay"]) == [] and len(got["lay"]["hidden"]) == got["lay"]["back"]
 
 
+def test_たたむと引き継ぎが輪になる組は_たたまない(grid):
+    """甲 → 乙 → 丙 の甲と丙を 1 つの箱にすると、甲 ⇄ 乙 の輪になり、左から右へ並べられない。"""
+    cat = {"legend": {"phases": [{"name": "要件定義", "letters": ["R"]}]},
+           "documents": [{"id": "DOC-R01", "name": "甲", "map_group": "組", "feeds": [{"to": "DOC-R02", "what": "内容"}]},
+                         {"id": "DOC-R02", "name": "乙", "feeds": [{"to": "DOC-R03", "what": "内容"}]},
+                         {"id": "DOC-R03", "name": "丙", "map_group": "組"}]}
+    m = doc_map.model(cat)
+    assert grid.groups(m) == []
+    assert {frozenset([*t, *t.values()]) for t in grid._merges(m)} == {frozenset(["DOC-R01", "DOC-R02"]), frozenset(["DOC-R02", "DOC-R03"])}
+
+
 def test_行を詰めた配置でも_字は箱に入り_崩れない(grid, tmp_path):
     m = doc_map.model(case(tmp_path, "A"), [RFP])
     a, b = grid.fit(m, 888, 329), grid.fit(m, 888, 329, tight=True)

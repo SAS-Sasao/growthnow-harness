@@ -358,7 +358,7 @@ def test_道具が変わらなければ作り直さない(harness, tmp_path, mon
 
 # ---------------------------------------------------------------- 案件が目録を直している案件の同期（#106 の 3 回目のレビュー 3-1）
 PAYLOAD = pathlib.Path(__file__).resolve().parents[2] / "payload"
-UV = ["uv", "--project", str(PAYLOAD), "run", "--frozen", "python"]   # 案件の道具を、汎用版の payload の依存で回す
+UV = ["uv", "--project", str(PAYLOAD), "run", "python"]   # 案件の道具を、汎用版の payload の依存で回す
 INFRA_08 = {   # 0.8 の置き場所 → 今の置き場所（インフラの文書は phase の工程へ。設計の工程は段のフォルダの下）
     "60-インフラ/DOC-I01_インフラ方針書": "20-要件定義/DOC-I01_インフラ方針書",
     "60-インフラ/DOC-I02_インフラ設計書": "30-設計/31-基本設計/DOC-I02_インフラ設計書",
@@ -375,7 +375,7 @@ def _infra_files(folder: str) -> list[str]:
 def test_案件が目録を直していると_同期は移さずに止めて案内し_衝突を解いてもう一度で正しい所へ移る(tmp_path, capsys, monkeypatch):
     import shutil
     h = tmp_path / "harness"
-    write(h, "harness.yaml", MANIFEST.replace("          - tools/**\n", "          - tools/**\n          - docs/documents.yaml\n"))
+    write(h, "harness.yaml", MANIFEST.replace("- tools/**\n", "- tools/**\n      - docs/documents.yaml\n"))
     shutil.copytree(PAYLOAD / "tools", h / "payload/tools", ignore=shutil.ignore_patterns("__pycache__"))
     now = (PAYLOAD / "docs/documents.yaml").read_text(encoding="utf-8")
     old = yaml.safe_load(now)

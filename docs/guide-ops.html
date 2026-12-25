@@ -444,7 +444,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </figure>
 <figure aria-label="ターミナル（案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/render.py --office-fit off">uv run python tools/render.py --office-fit off</span><span class="ln cmd" data-text="git add -A deliverables">git add -A deliverables</span><span class="ln cmd" data-text="git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;">git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;</span><span class="ln cmd" data-text="git push">git push</span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/render.py --office-fit off">uv run python tools/render.py --office-fit off</span><span class="ln cmd" data-text="git add -A deliverables .harness/made-files.txt">git add -A deliverables .harness/made-files.txt</span><span class="ln cmd" data-text="git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;">git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;</span><span class="ln cmd" data-text="git push">git push</span></code></pre>
 </figure>
 <figure aria-label="ターミナル（案件のリポジトリ（同期のブランチで、画像の確かめ））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（同期のブランチで、画像の確かめ）</span><button type="button" class="term-copy" data-copy>コピー</button></div>

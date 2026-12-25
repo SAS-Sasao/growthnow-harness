@@ -35,10 +35,13 @@ import harness_lib as hl
 RENDER = ["uv", "run", "python", "tools/render.py", "--office-fit", "off"]
 REFS = ["uv", "run", "python", "tools/deliverable_paths.py", "refs", "--apply"]   # 置き場所を移した後に、前のパスを指す所を直す
 RENDER_TRIGGERS = ("tools/", "templates/", "docs/documents.yaml")   # ここが変われば成果物が古くなり得る
+MADE = ".harness/made-files.txt"   # 作った成果物の記録（payload/tools/made_files.py の RECORD と同じ）。成果物と同じコミットに入れる
+KEPT_HEAD = "道具が作った物ではないので残したファイル"   # payload/tools/made_files.py の KEPT_HEAD と同じ（試験で確かめる）
+KEPT_MAX = 300   # PR の本文の長さの上限（65,536 字）を超えないため
 RENDER_TIMEOUT = 1800
 IMPORTS_HARNESS = re.compile(r"(?<![`\w])@(?:\./)?\.claude/HARNESS\.md")   # バッククォートの中は読み込みにならない
 MANUAL = ("このブランチで次を打ち、差分をこの PR に足す（`render.py --check` が落ちなければ足すものは無い）。\n\n"
-          "```bash\nuv run python tools/render.py --office-fit off\ngit add -A deliverables\n"
+          "```bash\nuv run python tools/render.py --office-fit off\ngit add -A deliverables .harness/made-files.txt\n"
           'git commit -m "docs: 同期の後の成果物の作り直し"\ngit push\n```')
 
 
@@ -260,6 +263,23 @@ def moved_note(project: pathlib.Path, before: int, env: dict) -> str:
             "3. Pages の前の URL は変わる。共有した URL があれば張り直す")
 
 
+def kept_note(stdout: str) -> str:
+    """作り直しで残した人のファイル（render.py の知らせ。tools/made_files.py の listing の形）を、全部の名前で PR の本文の節にする。"""
+    names, on = [], False
+    for line in stdout.splitlines():
+        if KEPT_HEAD in line:
+            on = True
+        elif on and line.startswith("    - "):
+            names.append(line[6:].strip())
+        else:
+            on = False
+    if not names:
+        return ""
+    return (f"\n\n### 人が置いたファイルを残した\n道具が作った物ではないファイルが {len(names)} 件ある。作り直しでは消さず、前の場所に残した。"
+            "要る物は合うフォルダへ人が移し、要らない物は人が消す。\n\n" + "\n".join(f"- `{x}`" for x in names[:KEPT_MAX])
+            + (f"\n- ほか {len(names) - KEPT_MAX} 件（`uv run python tools/render.py --check` で全部出る）" if len(names) > KEPT_MAX else ""))
+
+
 def rerender(project: pathlib.Path, version: str) -> str:
     """案件で成果物を作り直してコミットする（Office は使わない）。失敗しても同期は止めず、手の手順を返す。"""
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}   # 汎用版の venv を案件に持ち込まない
@@ -277,11 +297,14 @@ def rerender(project: pathlib.Path, version: str) -> str:
     except (FileNotFoundError, subprocess.TimeoutExpired) as e:
         err = str(e)
     errors = "".join(f"\n- {x[:200]}" for x in bad[:10])
+    kept = "" if err else kept_note(r.stdout)
     if errors:
         errors = f"\n\nrender.py が残したエラー（{len(bad)} 件。PowerPoint を使わない見積もりを含む。人が見る）" + errors
     if err:
         return f"**自動で作り直せなかった**（{err}）。{MANUAL}"
     paths = ["deliverables"]
+    if (project / MADE).is_file():
+        paths.append(MADE)
     if hl.run(["git", "ls-files", "docs/rendered"], cwd=project, step="git ls-files"):   # 前の置き場所（render.py が移す）
         paths.append("docs/rendered")
     hl.run(["git", "add", "-A", "--", *paths], cwd=project, step="git add")
@@ -290,11 +313,11 @@ def rerender(project: pathlib.Path, version: str) -> str:
         hl.run(["git", "add", "-u"], cwd=project, step="git add")   # 前のパスを書き換えた案件の文書
     n = len(hl.run(["git", "diff", "--cached", "--name-only"], cwd=project, step="git diff").splitlines())
     if not n:
-        return "`render.py --office-fit off` を回した。成果物の差は無い" + errors + note
+        return "`render.py --office-fit off` を回した。成果物の差は無い" + errors + note + kept
     msg = f"docs: 汎用版 {version} への同期の後の成果物の作り直し\n\n{hl.COAUTHOR}"
     hl.run(["git", "commit", "-q", "-m", msg], cwd=project, step="git commit")
     return (f"`render.py --office-fit off` で作り直し、{n} ファイルを別のコミットにした。"
-            "作った日だけが変わるファイル（Excel 等）も含む。PowerPoint で高さを測っていないので、表の重なりは人が開いて見る" + errors + note)
+            "作った日だけが変わるファイル（Excel 等）も含む。PowerPoint で高さを測っていないので、表の重なりは人が開いて見る" + errors + note + kept)
 
 
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:

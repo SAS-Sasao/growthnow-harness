@@ -13,6 +13,7 @@ import doc_import as di
 import render
 
 CATALOG = pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml"
+LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
 FR = """\
 # 機能要件（コメントは書き戻しで消えない）
@@ -47,7 +48,7 @@ def make(tmp: pathlib.Path) -> pathlib.Path:
     (root / "docs").mkdir(parents=True)
     (root / "project.yaml").write_text("project: {name: 試しの案件, business: main}\n", encoding="utf-8")
     shutil.copy(CATALOG, root / "docs/documents.yaml")
-    shutil.copy(CATALOG.parent / "lists.yaml", root / "docs/lists.yaml")
+    shutil.copy(LISTS, root / "docs/lists.yaml")
     for rel, body in {"docs/01-requirements/03-system/functional-requirements.yaml": FR,
                       "docs/01-requirements/shared/inquiries.yaml": INQ}.items():
         p = root / rel

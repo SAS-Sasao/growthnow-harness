@@ -1103,7 +1103,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </div>
 </details>
 <h2 id="s-13-汎用版のテスト-CI">13. 汎用版のテスト（CI）</h2>
-<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、<code class="nw">--durations</code> の出力で重いテストを直すか、<code class="nw">bin/ci_shard.py</code> の目安の秒と組の数を見直す。</p>
+<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、<code class="nw">--durations</code> の出力で重いテストを直すか、<code class="nw">payload/tools/ci_shard.py</code> の目安の秒（SECONDS）と組の数（SHARDS）を見直す。案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。</p>
 <div class="tbl stack">
 <table class="n2">
 <thead>
@@ -1117,7 +1117,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="いつ"><div class="cw">PR（コードを含む）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（3 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）・<code class="nw">spec_check</code></div></td>
+<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（6 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）・<code class="nw">spec_check</code></div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">PR（md と docs/ だけ）</div></td>

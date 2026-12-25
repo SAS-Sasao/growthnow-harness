@@ -356,11 +356,11 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 ## 13. 汎用版のテスト（CI）
 
-目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、`--durations` の出力で重いテストを直すか、`bin/ci_shard.py` の目安の秒と組の数を見直す。
+目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、`--durations` の出力で重いテストを直すか、`payload/tools/ci_shard.py` の目安の秒（SECONDS）と組の数（SHARDS）を見直す。案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。
 
 | いつ | workflow | 回すもの |
 |---|---|---|
-| PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（3 組に分けて同時に）・Chromium が要るテスト（`html` の job）・`spec_check` |
+| PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（6 組に分けて同時に）・Chromium が要るテスト（`html` の job）・`spec_check` |
 | PR（md と docs/ だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下を変えた PR は全部を回す |
 | main への push（PR のマージ） | `ci.yml` | PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる |
 | 版を出すだけの PR（版・改版履歴・断片の削除だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす（中身は前の main への push で回っている） |

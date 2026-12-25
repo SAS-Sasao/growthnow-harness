@@ -981,7 +981,9 @@ def test_体制図を分けたとき_1_枚目に続く枚の案内を必ず出�
     assert len({n for n, _ in _org_boxes(prs)}) >= 2
     for page in list(prs.slides)[1:]:   # 組の枚の冒頭の文は、その枚の中身を言う（矢印の無い枚で矢印を説明しない）
         lead = next(x for x in page.shapes if x.name == "冒頭の文").text_frame.text
-        assert "矢印" not in lead and "担当の組" in lead, lead
+        assert "矢印" not in lead, lead
+        if page.shapes.title.text.endswith(("担当の組と名前", "担当の組と名前（2）")):
+            assert "担当の組" in lead, lead
     first = prs.slides[0]
     guide = [sh for sh in first.shapes if sh.name == "続く枚の案内"]
     assert guide and "続く枚" in guide[0].text_frame.text

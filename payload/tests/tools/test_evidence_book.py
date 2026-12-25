@@ -1254,3 +1254,8 @@ def test_手引きの結合テストの例に出るキーは全部キーの一�
     lists = {"item": EB.ITEM_KEYS, "pattern": EB.PATTERN_KEYS, "evidence": EB.EVIDENCE_KEYS, "db": EB.DB_KEYS}
     lack = {k: sorted(v - set(lists[k])) for k, v in keys.items() if v - set(lists[k])}
     assert not lack, f"手引き（schemas.md）の例にあって、evidence_book のキーの一覧に無いキー: {lack}"
+
+
+def test_雛形の結合テストの原本は_エンティティと合わせても入口の誤りが_0_件():
+    root = ROOT / "templates/blank/原本"
+    assert EB.load_spec(root) and EB.spec_problems(EB.load_spec(root), EC.entities(root)) == {}

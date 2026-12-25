@@ -1,5 +1,7 @@
 """改版履歴と表紙の名前のシナリオ（外の輪。features/byname.feature）。人の名前は全部架空。"""
+import html
 import pathlib
+import re
 import subprocess
 
 import pytest
@@ -7,11 +9,13 @@ import yaml
 from pytest_bdd import given, parsers, scenarios, then, when
 
 import people
+import render
 import revisions as REV
 
 HERE = pathlib.Path(__file__).resolve().parent
 scenarios(str(HERE / "features/byname.feature"))
 
+CATALOG = HERE.parents[1] / "docs/documents.yaml"
 SRC = "docs/01-requirements/02-business/business-requirements.yaml"
 WHO = {"山田 花子": {"id": "SH-01", "role": "発注元の責任者", "dept": "情報システム部", "side": "発注元"},
        "佐藤 一郎": {"id": "SH-11", "role": "要件定義の担当", "dept": "開発 1 部", "side": "開発側"},
@@ -78,6 +82,8 @@ def _two(case, a, pa, b, pb, rv, ap):
                                 {"by": i[b], "place": pb, "summary": "画面を 1 つ足した", "reviewed_by": i[rv]}]})
     tag(case, "req/v1")
     write(case["root"], SRC, "processes: [{id: BP-01, name: 受注}]\n")
+    if (case["root"] / PLAN).exists():
+        write(case["root"], PLAN, plan("2027-04-30"))
     tag(case, "req/v2")
 
 
@@ -103,3 +109,80 @@ def _places(case, ver, places):
 @then(parsers.re(r"(?P<ver>v\d+) のどの行も、レビュー者は (?P<rv>.+?)、承認者は (?P<ap>.+?)、日付は (?P<day>[\d-]+) である"))
 def _same(case, ver, rv, ap, day):
     assert {(r["reviewer"], r["approver"], r["date"]) for r in of(case, ver)} == {(rv, ap, day)}
+
+
+# ---------------------------------------------------------------- 成果物を作って、4 つの形式から読む
+PLAN = "docs/01-requirements/04-plan/plan.yaml"
+
+
+def plan(end):
+    return {"schedule": [{"wbs": "1", "task": "要件定義", "start": "2027-01-10", "end": end}]}
+
+
+def add_sources(case, *ids):
+    """目録を ids の文書だけにして、原本を置く。"""
+    cat = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    cat["documents"] = [d for d in cat["documents"] if d["id"] in ids]
+    write(case["root"], "docs/documents.yaml", cat)
+    write(case["root"], "project.yaml", {"project": {"name": "試しの案件", "customer": "発注元 A", "business": "main"}})
+
+
+@given("PJ 計画書と要件定義書の様式の原本がある")
+def _plan(case):
+    add_sources(case, "DOC-P01", "DOC-R00-DS")
+    write(case["root"], PLAN, plan("2027-03-31"))
+
+
+@when("成果物を全部作る")
+def _render(case):
+    case["out"] = case["root"] / "deliverables"
+    case["res"] = render.render(case["root"], case["out"], today="2027-03-01", office_fit="off")
+
+
+def file_of(case, doc, ext):
+    hits = sorted(p for p in case["out"].rglob(f"{doc}_*.{ext}") if "_レビュー" not in str(p))
+    assert len(hits) == 1, f"{doc}.{ext}: {hits}"
+    return hits[0]
+
+
+def squeeze(rows_):
+    return [[re.sub(r"\s+|〔原本の変更[^〕]*〕", "", str(c or "")) for c in r] for r in rows_]
+
+
+def table_in(path) -> list[list[str]]:
+    """改版履歴の表（見出しの行から）。空白と〔原本の変更 N 件〕は文書ごとに違ってよいので落とす。"""
+    if path.suffix == ".html":
+        t = re.search(r'(?s)<table class="rt rev">(.*?)</table>', path.read_text(encoding="utf-8")).group(1)
+        return squeeze([[html.unescape(re.sub(r"<[^>]+>", "", c)) for c in re.findall(r"(?s)<t[hd][^>]*>(.*?)</t[hd]>", r)]
+                        for r in re.findall(r"(?s)<tr>(.*?)</tr>", t)])
+    if path.suffix == ".xlsx":
+        from openpyxl import load_workbook
+        return squeeze([[c.value for c in r] for r in load_workbook(path)["改版履歴"].iter_rows(min_row=3)])
+    if path.suffix == ".docx":
+        from docx import Document
+        t = next(t for t in reversed(Document(str(path)).tables) if t.rows[0].cells[0].text == "版")
+        return squeeze([[c.text for c in r.cells] for r in t.rows])
+    from pptx import Presentation
+    out = []
+    for s in Presentation(str(path)).slides:
+        if s.shapes.title is not None and s.shapes.title.text.startswith("改版履歴"):
+            for sh in s.shapes:
+                if sh.has_table:
+                    got = [[c.text for c in r.cells] for r in sh.table.rows]
+                    out += got if not out else got[1:]
+    return squeeze(out)
+
+
+@then(parsers.re(r"PJ 計画書の HTML・PowerPoint・Excel と、要件定義書の様式の Word の改版履歴が、同じ (?P<n>\d+) 行である"))
+def _four(case, n):
+    assert not case["res"]["errors"], case["res"]["errors"]
+    case["tables"] = {x: table_in(file_of(case, d, x)) for d, x in (("DOC-P01", "html"), ("DOC-P01", "pptx"), ("DOC-P01", "xlsx"),
+                                                                    ("DOC-R00-DS", "docx"))}
+    first = case["tables"]["html"][1:]
+    assert len(first) == int(n) and [r[4] for r in first] == ["佐藤一郎", "佐藤一郎", "鈴木次郎"]
+    assert {k: v[1:] for k, v in case["tables"].items()} == {k: first for k in case["tables"]}
+
+
+@then(parsers.re(r"どの形式の見出しも (?P<cols>.+) である"))
+def _head(case, cols):
+    assert {k: v[0] for k, v in case["tables"].items()} == {k: names(cols) for k in case["tables"]}

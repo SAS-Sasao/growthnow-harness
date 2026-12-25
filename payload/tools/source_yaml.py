@@ -74,10 +74,16 @@ def bool_keys(text: str) -> list[tuple[int, str]]:
 
 
 def check_keys(before: str, after: str, name: str) -> None:
-    """原本へ書く前の確かめ。書く前に無かった true・false のキーが増えていたら ValueError（呼ぶ側は書かない）。
-    読む入口が直っていれば起きない。書く側が読み直して比べても、同じ読み方では気づけないので、書かれた字で見る。"""
-    now = bool_keys(after)
-    if len(now) > len(bool_keys(before)):
-        where = "・".join(f"{line} 行の {key}:" for line, key in now[:5])
-        raise ValueError(f"{name}: 書いた後の YAML に、前に無かった true・false のキーがある（{where}）。"
+    """原本へ書く前の確かめ。引用符の無い true・false のキーの数が、書く前と後で違えば ValueError（呼ぶ側は書かない）。
+    - 増える: 読む入口が壊れて yes・no・on・off が化けた。書く側が読み直して比べても、同じ読み方では気づけないので、書かれた字で見る
+    - 減る: 前の版で化けたキーが残る原本を書き戻した。'false'（文字）になり、元のキーに戻らないまま spec_check の Y7 の知らせだけが消える"""
+    was, now = bool_keys(before), bool_keys(after)
+
+    def where(keys):
+        return "・".join(f"{line} 行の {key}:" for line, key in keys[:5])
+    if len(now) > len(was):
+        raise ValueError(f"{name}: 書いた後の YAML に、前に無かった true・false のキーがある（{where(now)}）。"
                          "原本の yes・no・on・off のキーが化けたので書かなかった")
+    if len(now) < len(was):
+        raise ValueError(f"{name}: 前の版の道具で化けた見込みのキーが残っている（{where(was)}）。このまま書くと跡が消えるので書かなかった。"
+                         "先に spec_check の Y7 が知らせる行を直してから、もう一度行う")

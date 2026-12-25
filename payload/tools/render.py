@@ -30,6 +30,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import html
 import itertools
@@ -118,7 +119,7 @@ LABELS = {
     "common_assumptions": "共通の前提", "assumed_total": "仮の合計", "dates": "日付", "decides_here": "ここで決めること",
     "deliverables": "成果物", "milestones": "マイルストーン", "quality": "品質", "subject": "状態を持つ単位",
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
-    "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "yes": "当てはまる例", "no": "当てはまらない例",
+    "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "no": "番号",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
     "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
@@ -136,6 +137,8 @@ LABELS.update({"work": "作業", "maker": "作る担当がすること", "checke
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
 FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"}}
 FILE_LABELS["plan.yaml"] = {"development": "開発計画", "stages": "工程", "progress": "進捗管理", "delay": "遅れと行き詰まりの扱い", "escalate": "上に上げる基準", "release": "引き渡し", "merge": "反映の条件", "optional": "必要なときだけ"}
+FILE_LABELS["glossary.yaml"] = {"yes": "当てはまる例", "no": "当てはまらない例"}   # no は、ほかの原本では番号
+FILE_LABELS["migration-design.yaml"] = {"no": "段"}
 # フェーズ完了台帳（tools/phase_close.py）。phases は業務要件では「業務の区分」なので、このファイルでは別の見出し
 FILE_LABELS["phases.yaml"] = {
     "phases": "フェーズ", "conditions": "完了の条件", "phase": "フェーズ", "status": "状態", "gate": "フェーズゲート",
@@ -1243,19 +1246,26 @@ def screen_flow_note(screens: list) -> str:
             f'<th class="c-long" scope="col">行き先の画面</th></tr></thead>{rows_}</table></div>')
 
 
-def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
-    """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
+@contextlib.contextmanager
+def file_labels(rel: str):
+    """この原本を描く間だけ、原本ごとの見出し（FILE_LABELS）に替える。HTML と Word の両方で使う。"""
     over = FILE_LABELS.get(pathlib.PurePosixPath(rel).name, {})
     saved = {k: LABELS.get(k) for k in over}
     LABELS.update(over)
     try:
-        return _body_html(rel, doc, old_figure, part)
+        yield
     finally:
         for k, v in saved.items():
             if v is None:
                 LABELS.pop(k, None)
             else:
                 LABELS[k] = v
+
+
+def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
+    """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
+    with file_labels(rel):
+        return _body_html(rel, doc, old_figure, part)
 
 
 def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
@@ -2098,43 +2108,44 @@ def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
                 continue
             if p.get("figures") or (pathlib.PurePosixPath(rel).name == "architecture.yaml" and diagram_model(src)):
                 doc.add_paragraph("この章の図は HTML 版にある（Word には入れていない）")
-            for key, val in src.items():
-                if key in ("meta", "diagram", "master_schedule") or key in (p.get("skip_keys") or []):   # 大日程は部の先頭の表に出した
-                    continue
-                if key == "overview" and pathlib.PurePosixPath(rel).name == "business-requirements.yaml":   # 業務全体図の設定
-                    continue
-                if key != "items":
-                    doc.add_heading(LABELS.get(key, key), level=3)
-                if isinstance(val, list) and val and all(isinstance(x, dict) for x in val) and prose_mode(key, val, p, src):
-                    prose_docx(doc, val)   # 前提・制約・目的など: 箇条書きの文（HTML と同じ判断）
-                elif isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
-                    cols = columns(val)
-                    if len(cols) <= int(lay.get("max_table_cols", 6)):
-                        t = doc.add_table(rows=1, cols=len(cols))
-                        labels = [LABELS.get(c, c) for c in cols]
-                        for j, c in enumerate(cols):
-                            t.rows[0].cells[j].text = labels[j]
-                            for run in t.rows[0].cells[j].paragraphs[0].runs:
-                                run.bold = True
-                        for r in val:
-                            cells = t.add_row().cells
+            with file_labels(rel):
+                for key, val in src.items():
+                    if key in ("meta", "diagram", "master_schedule") or key in (p.get("skip_keys") or []):   # 大日程は部の先頭の表に出した
+                        continue
+                    if key == "overview" and pathlib.PurePosixPath(rel).name == "business-requirements.yaml":   # 業務全体図の設定
+                        continue
+                    if key != "items":
+                        doc.add_heading(LABELS.get(key, key), level=3)
+                    if isinstance(val, list) and val and all(isinstance(x, dict) for x in val) and prose_mode(key, val, p, src):
+                        prose_docx(doc, val)   # 前提・制約・目的など: 箇条書きの文（HTML と同じ判断）
+                    elif isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
+                        cols = columns(val)
+                        if len(cols) <= int(lay.get("max_table_cols", 6)):
+                            t = doc.add_table(rows=1, cols=len(cols))
+                            labels = [LABELS.get(c, c) for c in cols]
                             for j, c in enumerate(cols):
-                                cells[j].text = text_of(r.get(c))
-                        DL.fit_table(doc, t, layout=lay, labels=labels)
-                        ST.word_table(t, id_col=cols.index("id") if "id" in cols else None, size=lay.get("font_size"))
-                    else:   # 列が多いと Word では読めないので、1 件ずつ「項目 | 値」の表にする
-                        for r in val:
-                            doc.add_paragraph(str(r.get("id", "")), style="Heading 4")
-                            t = doc.add_table(rows=0, cols=2)
-                            for c in cols:
-                                if c != "id" and r.get(c) not in (None, "", []):
-                                    cells = t.add_row().cells
-                                    cells[0].text, cells[1].text = LABELS.get(c, c), text_of(r.get(c))
-                            if t.rows:
-                                DL.fit_table(doc, t, layout=lay, header=False)
-                                ST.word_table(t, header=False, label_col=True, size=lay.get("font_size"))
-                else:
-                    doc.add_paragraph(text_of(val))
+                                t.rows[0].cells[j].text = labels[j]
+                                for run in t.rows[0].cells[j].paragraphs[0].runs:
+                                    run.bold = True
+                            for r in val:
+                                cells = t.add_row().cells
+                                for j, c in enumerate(cols):
+                                    cells[j].text = text_of(r.get(c))
+                            DL.fit_table(doc, t, layout=lay, labels=labels)
+                            ST.word_table(t, id_col=cols.index("id") if "id" in cols else None, size=lay.get("font_size"))
+                        else:   # 列が多いと Word では読めないので、1 件ずつ「項目 | 値」の表にする
+                            for r in val:
+                                doc.add_paragraph(str(r.get("id", "")), style="Heading 4")
+                                t = doc.add_table(rows=0, cols=2)
+                                for c in cols:
+                                    if c != "id" and r.get(c) not in (None, "", []):
+                                        cells = t.add_row().cells
+                                        cells[0].text, cells[1].text = LABELS.get(c, c), text_of(r.get(c))
+                                if t.rows:
+                                    DL.fit_table(doc, t, layout=lay, header=False)
+                                    ST.word_table(t, header=False, label_col=True, size=lay.get("font_size"))
+                    else:
+                        doc.add_paragraph(text_of(val))
     cp = doc.core_properties
     cp.title, cp.author, cp.last_modified_by = d["name"], render_forms.GENERATOR, render_forms.GENERATOR
     cp.created = cp.modified = cp.last_printed = render_forms.stamp(today)

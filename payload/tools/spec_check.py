@@ -561,10 +561,12 @@ def check_bool_keys(repo: "Repo", rep: Report):
         except yaml.YAMLError:   # Y1 が受け持つ
             continue
         for line, key in hits:
-            was = "yes か on" if key.lower() == "true" else "no か off"
+            yes = key.lower() == "true"
+            was = "yes か on" if yes else "no か off"
+            twin = "" if yes else "。番号の no に直すときは、取り込みが足した同じ番号の空の行があれば消す"   # 残すと道具は後ろの空の行を読む
             rep.warn("Y7", p.relative_to(repo.root).as_posix(),
                      f"{line} 行: キーが {key} になっている。前の版の道具が {was} のキーを書き換えて保存した見込み。"
-                     f"元のキーに直す（ほんとうに {key} というキーなら引用符で包む）")
+                     f"元のキーに直す（ほんとうに {key} というキーなら引用符で包む）{twin}")
 
 
 # ---------------------------------------------------------------- 検査

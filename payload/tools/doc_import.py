@@ -583,6 +583,9 @@ class Mapper:
         self.head_keys: dict[str, set] = {}
         for k, lab in render.LABELS.items():
             self.head_keys.setdefault(str(lab), set()).add(str(k))
+        for labs in render.FILE_LABELS.values():   # 原本ごとの見出し（用語集の「当てはまらない例」・移行設計書の「段」など）
+            for k, lab in labs.items():
+                self.head_keys.setdefault(str(lab), set()).add(str(k))
         try:
             import render_slides
             for mp in render_slides.mappings().values():

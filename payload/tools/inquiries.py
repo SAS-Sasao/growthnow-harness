@@ -55,6 +55,7 @@ def merge(root: pathlib.Path, dry: bool) -> int:
     new: list[dict] = []
     for p in cands:
         doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        yaml.check_keys(p.read_text(encoding="utf-8"), yaml.safe_dump(doc, allow_unicode=True), p.relative_to(root).as_posix())   # 化けたままのキーを一覧へ写さない
         rows = spec_check.items_of(doc) if isinstance(doc, dict) else (doc or [])
         for it in rows:
             if isinstance(it, dict) and CAND_RE.fullmatch(str(it.get("id", ""))):

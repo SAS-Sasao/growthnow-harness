@@ -9,8 +9,12 @@
 | 基本設計   | 業務（共通）         | 業務。共通は方式・一覧・結合テスト仕様書       | 業務ごとの基本設計書。共通は方式設計書・一覧・結合テスト仕様書（シナリオごと） |
 | 詳細設計   | 業務（共通）         | 実装と同じ単位（画面・帳票・バッチ・外部 IF・モジュール）。共通は「データ（主題領域）」・モジュール設計書 | 詳細設計書（画面・機能・帳票・バッチ・IF）・単体テスト仕様書（機能ごと）・モジュールの章。データは物理 ER 図（主題領域ごと）・テーブル定義書・DDL |
 | 実装       | 業務（共通）         | 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール） | 機能名（画面・帳票は「画面の表示と入力」「帳票の出力」も） |
-| 結合テスト | 業務                 | 結合テストのシナリオ                           | パターン                                   |
+| 内部結合テスト・外部結合テスト | 業務 | 結合テストのシナリオ（外部 IF を通るシナリオは外部結合テスト） | パターン                   |
 | 総合テスト | 業務（非機能）       | 要件                                           | 観点                                       |
+| 受入テスト | 業務（共通）         | 受入テストの実施（発注元）・受入テストの支援（開発側） | 受入テストのシナリオ・問合せと不具合の記録 |
+
+工程の並び・名前・key の頭はフェーズの原本（目録の legend.phases）から読む。大日程の第 1 階層が原本の複数のフェーズを束ねていれば
+（「設計」「テスト」）、phases で原本のフェーズごとに分ける（tools/wbs_phases.py。spec_check の W12 が知らせる）。
 
 L6 は工程ごとの既定の並び（KIND_STEPS。plan.yaml の wbs.kind_steps で変えられる）。WBS の Excel（tools/wbs_sheet.py）は変えずに済むよう、
 既定と違う並びは行の steps に書き、比は wbs.split に足りない名前だけ足す。
@@ -25,6 +29,8 @@ L6 は工程ごとの既定の並び（KIND_STEPS。plan.yaml の wbs.kind_steps
   uv run python tools/wbs_plan.py from-design          # 設計の原本から。差を見せるだけ
   uv run python tools/wbs_plan.py from-design --write  # plan.yaml の wbs に書く
   uv run python tools/wbs_plan.py from-requirements    # 要件の想定の画面・機能要件から仮の行（要件の承認の後）
+  uv run python tools/wbs_plan.py phases               # 大日程の第 1 階層を原本のフェーズの単位で切り直す案（tools/wbs_phases.py）
+  uv run python tools/wbs_plan.py phases --write       # plan.yaml・全体テスト計画・見積の番号を一緒に直して書く
   uv run python tools/wbs_plan.py deps                 # 作業の前後関係の破れを見せる（tools/wbs_deps.py）
   uv run python tools/wbs_plan.py deps --write         # 並べ替えと日付のずらしを plan.yaml に書く（人が書いた日付は知らせるだけ）
   uv run python tools/wbs_plan.py deps --write --move-human   # 人が書いた日付の行も後ろへずらす
@@ -44,29 +50,55 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
 import estimate  # noqa: E402
 import tailor  # noqa: E402
+import wbs_phases as WPH  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+
+def s_(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
 PLAN = "docs/01-requirements/04-plan/plan.yaml"
 TEST_PLAN = "docs/01-requirements/04-plan/test-plan.yaml"
 CATALOG = "docs/documents.yaml"
-KINDS = ["基本設計", "詳細設計", "実装", "結合テスト", "総合テスト", "移行"]
-PREFIX = {"基本設計": "bd", "詳細設計": "dd", "実装": "impl", "結合テスト": "it", "総合テスト": "st", "移行": "mig"}
+ACCEPT = "docs/02-design/06-tests/acceptance-tests.yaml"   # 受入テストのシナリオの原本（DOC-T09）
+# 工程（設計以降で、この道具が行を作るもの）の並び・名前・key の頭はフェーズの原本（目録の legend.phases の prefix）から読む
+PHASES = WPH.load_phases()
+KINDS = [p["name"] for p in PHASES if p.get("prefix")]
+PREFIX = {p["name"]: s_(p["prefix"]) for p in PHASES if p.get("prefix")}
+_BY = {v: k for k, v in PREFIX.items()}
+INNER, OUTER, ACCEPT_KIND = _BY["it"], _BY["xt"], _BY["at"]   # 内部結合テスト・外部結合テスト・受入テスト（行の作り方が違う）
 MIG_PLAN = "docs/01-requirements/04-plan/migration-plan.yaml"
 DEFAULT_STEPS = ["作成", "内部レビュー", "内部指摘の修正", "客先レビュー", "客先指摘の修正"]   # wbs_sheet.DEFAULT_STEPS と同じ
-KIND_STEPS = {
-    "基本設計": {"steps": DEFAULT_STEPS, "split": {}},
-    "詳細設計": {"steps": ["作成", "内部レビュー", "内部指摘の修正"], "split": {}},
-    "実装": {"steps": ["実装", "単体テスト作成", "単体テスト実施", "コードレビュー", "指摘の修正"],
+_TEST_STEPS = {"steps": ["テストの準備", "テスト実施", "不具合の修正", "再テスト", "結果のレビュー"],
+               "split": {"テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1, "結果のレビュー": 1}}
+# 工程の既定の作業の段（L6）。key の頭で持ち、工程の名前は原本から引く（原本に工程が増えたら test_wbs_plan_levels が止める）
+STEPS_BY_PREFIX = {
+    "bd": {"steps": DEFAULT_STEPS, "split": {}},
+    "dd": {"steps": ["作成", "内部レビュー", "内部指摘の修正"], "split": {}},
+    "impl": {"steps": ["実装", "単体テスト作成", "単体テスト実施", "コードレビュー", "指摘の修正"],
              "split": {"実装": 4, "単体テスト作成": 2, "単体テスト実施": 2, "コードレビュー": 1, "指摘の修正": 1}},
-    "結合テスト": {"steps": ["テストの準備", "テスト実施", "不具合の修正", "再テスト", "結果のレビュー"],
-                   "split": {"テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1, "結果のレビュー": 1}},
-    "総合テスト": {"steps": ["テストの準備", "テスト実施", "不具合の修正", "再テスト", "内部レビュー", "客先レビュー"],
-                   "split": {"テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1}},
-    "移行": {"steps": ["リハーサルの準備", "リハーサルの実施", "照合と差の調べ", "手順の直し"],
-             "split": {"リハーサルの準備": 1, "リハーサルの実施": 2, "照合と差の調べ": 2, "手順の直し": 1}},
+    "it": _TEST_STEPS,
+    "xt": {"steps": ["相手のシステムとの日程の調整", "テストの準備", "テスト実施", "不具合の修正", "再テスト", "結果のレビュー"],
+           "split": {"相手のシステムとの日程の調整": 1, "テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1, "結果のレビュー": 1}},
+    "st": {"steps": ["テストの準備", "テスト実施", "不具合の修正", "再テスト", "内部レビュー", "客先レビュー"],
+           "split": {"テストの準備": 1, "テスト実施": 3, "不具合の修正": 2, "再テスト": 1}},
+    # 受入テストの開発側の支援（実施は発注元。IPA 共通フレーム 2013 の 2.3.8 システム受入れ支援）
+    "at": {"steps": ["環境とデータの準備", "操作の説明", "問合せへの回答", "不具合の修正", "再テストの支援"],
+           "split": {"環境とデータの準備": 2, "操作の説明": 1, "問合せへの回答": 2, "不具合の修正": 2, "再テストの支援": 1}},
+    "mig": {"steps": ["リハーサルの準備", "リハーサルの実施", "照合と差の調べ", "手順の直し"],
+            "split": {"リハーサルの準備": 1, "リハーサルの実施": 2, "照合と差の調べ": 2, "手順の直し": 1}},
 }
-TEAM_WORDS = {"要件定義": ("要件",), "基本設計": ("設計",), "詳細設計": ("設計", "実装"), "実装": ("実装", "開発", "製造"),
-              "結合テスト": ("テスト", "実装", "開発"), "総合テスト": ("テスト", "実装", "開発"), "移行": ("移行", "テスト", "実装")}
+KIND_STEPS = {k: STEPS_BY_PREFIX[PREFIX[k]] for k in KINDS if PREFIX[k] in STEPS_BY_PREFIX}
+# 受入テストの行: 発注元の実施（1 シナリオ 1 行）と、開発側の支援（業務ごとに 1 行）
+ACCEPT_DO, ACCEPT_SUPPORT = "受入テストの実施", "受入テストの支援"
+ACCEPT_DO_STEPS = ["テスト実施", "結果の判定", "受入の判断"]
+# 工程を受け持つチームを体制の役割から引く言葉（先の語が当たらなければ次の語）。key の頭で持つ
+_TEST_TEAM = ("テスト", "実装", "開発")   # テストのチームが無ければ実装のチーム
+_WORDS_BY_PREFIX = {"bd": ("設計",), "dd": ("設計", "実装"), "impl": ("実装", "開発", "製造"), "it": _TEST_TEAM,
+                    "xt": _TEST_TEAM, "st": _TEST_TEAM, "at": _TEST_TEAM, "mig": ("移行", *_TEST_TEAM[:2])}
+TEAM_WORDS = {"要件定義": ("要件",), **{k: _WORDS_BY_PREFIX[PREFIX[k]] for k in KINDS if PREFIX[k] in _WORDS_BY_PREFIX}}
 FROM_DESIGN, FROM_REQ, FROM_CATALOG = "設計", "要件の想定", "目録"
 DRAFT = "（仮）"
 HUB = ("ログイン・認証", "メニュー", "ログイン", "認証")
@@ -86,26 +118,9 @@ def load(p: pathlib.Path):
 
 # ---------------------------------------------------------------- フェーズ → 工程
 def kinds_of_name(name: str) -> list[str]:
-    """フェーズの名前から、設計以降のどの工程を含むかを推す（「設計」だけなら基本設計と詳細設計、「テスト」だけなら結合と総合）。"""
-    out = []
-    if "基本設計" in name or "外部設計" in name:
-        out.append("基本設計")
-    if "詳細設計" in name or "内部設計" in name:
-        out.append("詳細設計")
-    if not out and "設計" in name and "要件" not in name:
-        out += ["基本設計", "詳細設計"]
-    if any(w in name for w in ("実装", "開発", "製造", "プログラミング")):
-        out.append("実装")
-    if "結合テスト" in name or "連結テスト" in name:
-        out.append("結合テスト")
-    if "総合テスト" in name or "システムテスト" in name:
-        out.append("総合テスト")
-    rest = re.sub(r"(単体|受入|受け入れ|運用|移行の?)テスト", "", name)   # 単体テストは実装、受入・運用テストはこの道具の外
-    if not any(k.endswith("テスト") for k in out) and "テスト" in rest:
-        out += ["結合テスト", "総合テスト"]
-    if "移行" in name and "設計" not in name:   # 移行のリハーサル（移行計画書の rehearsals。オーナー 2026-12-20 昼）
-        out.append("移行")
-    return out
+    """フェーズの名前から、設計以降のどの工程を含むかを推す（フェーズの原本の名前・別名で引く。「設計」だけなら基本設計と詳細設計、
+    「テスト」だけなら内部結合・外部結合・総合・受入。単体テストは実装。tools/wbs_phases.py の match）。"""
+    return [k for k in WPH.match(name, PHASES) if k in KINDS]
 
 
 def phase_kinds(plan: dict) -> dict[str, dict]:
@@ -118,7 +133,9 @@ def phase_kinds(plan: dict) -> dict[str, dict]:
     for r in tops:
         no, name = s(r.get("wbs")), s(r.get("label") or r.get("task"))
         v = given.get(no, given.get(name)) if (no in given or name in given) else None
-        ks = [k for k in (v if isinstance(v, list) else [v] if v else kinds_of_name(name)) if k in KINDS]
+        vals = v if isinstance(v, list) else [v] if v else None
+        # 工程の古い名前（結合テスト = 内部結合と外部結合）も原本の名前で引く（独立レビュー F1: 黙って捨てていた）
+        ks = list(dict.fromkeys(y for x in vals for y in ([s(x)] if s(x) in KINDS else kinds_of_name(s(x))))) if vals else kinds_of_name(name)
         a, b = estimate_date(r.get("start")), estimate_date(r.get("end"))
         for i, k in enumerate(ks):
             if k in out:
@@ -145,7 +162,10 @@ def estimate_date(v):
 
 def kind_steps(plan: dict, kind: str) -> tuple[list[str], dict]:
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
-    ks = (wbs.get("kind_steps") or {}).get(kind) if isinstance(wbs.get("kind_steps"), dict) else None
+    given = wbs.get("kind_steps") if isinstance(wbs.get("kind_steps"), dict) else {}
+    ks = given.get(kind)
+    if ks is None:   # 工程の古い名前の鍵（結合テスト）は、その名前が束ねる工程に効く（独立レビュー F1）
+        ks = next((v for k, v in given.items() if s(k) not in KINDS and kind in kinds_of_name(s(k))), None)
     base = KIND_STEPS[kind]
     if isinstance(ks, list):
         return [s(x) for x in ks], dict(base["split"])
@@ -293,12 +313,30 @@ class Source:
                 "結合テストのシナリオ": len(self.m.items("integration-tests"))}
 
 
+def scenario_level(it: dict) -> str:
+    """結合テストのシナリオの段。シナリオに書いてあればその段（level か test_level）、無ければ外部 IF を通るシナリオは外部結合テスト、
+    ほかは内部結合テスト（内部結合: 作るシステムの中で完結する結合 / 外部結合: システムの外との連携。オーナー 2026-12-25）。"""
+    for k in ("level", "test_level"):
+        got = [x for x in WPH.match(s(it.get(k)), PHASES) if x in (INNER, OUTER)]
+        if len(got) == 1:
+            return got[0]
+    return OUTER if DB.as_list(it.get("interfaces")) else INNER
+
+
+def scenario_levels(root: pathlib.Path) -> dict[str, str]:
+    """結合テストのシナリオの ID → 段（設計の原本から）。"""
+    cat = load(pathlib.Path(root) / CATALOG) or {}
+    return {s(it.get("id")): scenario_level(it) for it in Source(pathlib.Path(root), cat, "design").scenarios()}
+
+
 def unit_label(u: dict) -> str:
     return u["name"] if u["kind"] == "共通" else f"{u['name']}（{u['kind']}）"
 
 
-def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple[list[dict], dict, dict[str, int]]:
-    """行の案 [{key, from, phase, area, scope, task, deliverable, by, person?, start, end, steps?}]、使う L6 の比、規模。"""
+def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str,
+              missing: dict[str, int] | None = None) -> tuple[list[dict], dict, dict[str, int]]:
+    """行の案 [{key, from, phase, area, scope, task, deliverable, by, person?, start, end, steps?}]、使う L6 の比、規模。
+    missing を渡すと、大日程に置くフェーズが無くて作らなかった行の数を工程ごとに足す（黙って落とさない。独立レビュー F9）。"""
     src = Source(root, catalog, mode)
     pk = phase_kinds(plan)
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
@@ -316,7 +354,11 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
     fname = {f["id"]: f["name"] for f in src.functions()}
 
     def row(kind, key, area, scope, task, deliverable, note=None, each=""):
-        if kind not in pk or each in skip:
+        if each in skip:
+            return
+        if kind not in pk:
+            if missing is not None:
+                missing[kind] = missing.get(kind, 0) + 1
             return
         ph = pk[kind]
         steps, split = kind_steps(plan, kind)
@@ -404,13 +446,13 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         row("実装", s(t.get("id")), "アプリ", "共通", "移行ツール", s(t.get("name")))
     if mig and not tools and mode != "design" and "migration_tools" not in skip:   # 要件の想定: 移行ツールの中身はまだ無いので 1 行
         row("実装", "MIG", "アプリ", "共通", "移行ツール", "移行ツール（抽出・変換・投入・照合）")
-    # 結合テスト: L4 = シナリオ・L5 = パターン
+    # 結合テスト: L4 = シナリオ・L5 = パターン。シナリオの段（内部結合テストか外部結合テストか）は scenario_level
     for it in src.scenarios():
         fns = [s(x) for x in DB.as_list(it.get("fn"))]
         sc = next((src.business(f) for f in fns if src.business(f) != "共通"), "共通")
         for p in it.get("patterns") or []:
             if isinstance(p, dict):
-                row("結合テスト", f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))
+                row(scenario_level(it), f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))
     # 総合テスト: L4 = 要件・L5 = 観点（全体テスト計画の system_test.viewpoints）
     # 名前は短い名前（要件・観点の label）が先。観点の label があれば、問いの文は行の note（Excel の L5 のセルのコメント）へ。
     # 非機能要件は ID のまま書き、Excel が名前（label → requirement）に言い換える
@@ -428,6 +470,30 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str) -> tuple
         row("総合テスト", k if seen[k] == 1 else f"{k}#{seen[k]}", "アプリ" if not r0.startswith("NF-") else "共通", sc,
             s((src.m.br.get(r0) or {}).get("label")) or src.m.name(r0) or r0 or "要件", s(v.get("label")) or s(v.get("viewpoint")),
             s(v.get("viewpoint")) if s(v.get("label")) else None)
+    # 受入テスト: 発注元の実施（1 シナリオ 1 行。担当は全体テスト計画の受入テストの段の owner）と、開発側の支援（業務ごとに 1 行）。
+    # 受入テストのシナリオ（DOC-T09）が無ければ、全体テスト計画の受入テストの段から 1 行ずつ（DS-120: 受入テストは職員自らが実施）
+    if ACCEPT_KIND in pk:
+        lv = next((x for x in (tp.get("levels") or [] if isinstance(tp, dict) else [])
+                   if isinstance(x, dict) and ACCEPT_KIND in WPH.match(s(x.get("name")), PHASES)), None)
+        acc = load(root / ACCEPT) if mode == "design" else None
+        scen = [x for x in (acc.get("items") or [] if isinstance(acc, dict) else []) if isinstance(x, dict) and s(x.get("id"))]
+        owner = [s(x) for x in DB.as_list((lv or {}).get("owner")) if s(x)]
+        scopes: list[str] = []
+        for x in scen or ([{"id": "", "name": "受入テストの結果"}] if lv else []):
+            sc = s((src.m.bp.get(s(x.get("process"))) or {}).get("name")) or src.business_of_br(x.get("br")) or "共通"
+            scopes.append(sc)
+            before = len(rows)
+            row(ACCEPT_KIND, f"DO:{s(x['id'])}" if s(x.get("id")) else "DO", "アプリ" if s(x.get("id")) else "共通", sc,
+                ACCEPT_DO, s(x.get("name")) or s(x.get("id")))
+            if len(rows) > before:
+                r = rows[-1]
+                r.pop("person", None)
+                r["by"] = owner[0] if len(owner) == 1 else owner
+                r["steps"] = list(ACCEPT_DO_STEPS)
+                if not owner:
+                    r.pop("by")
+        for sc in dict.fromkeys(scopes):
+            row(ACCEPT_KIND, f"SUP:{sc}", "アプリ" if scen else "共通", sc, ACCEPT_SUPPORT, "問合せと不具合の記録")
     # 移行のリハーサル: L4 = 移行のリハーサル・L5 = 回（移行計画書の rehearsals）
     rehearsals = [x for x in (mig.get("rehearsals") or []) if isinstance(x, dict)] if isinstance(mig, dict) else []
     for i, r in enumerate([] if "移行リハーサル" in off else rehearsals, 1):
@@ -476,11 +542,22 @@ def diff(plan: dict, rows: list[dict], mode: str, catalog: dict | None = None) -
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
     have = {s(x.get("key")): x for x in wbs.get("items") or [] if isinstance(x, dict) and s(x.get("key"))}
     new_keys = {r["key"] for r in rows}
-    out = {"add": [], "replace": [], "drop": coarse_rows(have, rows, catalog) if catalog else [], "differ": [], "gone": [], "same": 0}
+    out = {"add": [], "replace": [], "drop": coarse_rows(have, rows, catalog) if catalog else [], "differ": [], "gone": [], "same": 0,
+           "rekey": []}
     covered = {m[1]: x for k, x in have.items() for m in [WHOLE_DOC.match(k)] if m}   # 文書の行（key の工程が違ってもよい）
+    rekeyed: set[str] = set()
     for r in rows:
         old = have.get(r["key"])
         if old is None:
+            # 結合テストの行は、前の版で全部 it:（内部結合テスト）だった。外部 IF を通るシナリオは xt: になるので、同じ行として key を直す
+            # （独立レビュー S1: 切り直しの前に from-design --write を回すと二重になっていた）
+            head, _, rest = r["key"].partition(":")
+            twin = {PREFIX[INNER]: PREFIX[OUTER], PREFIX[OUTER]: PREFIX[INNER]}.get(head)
+            prev = have.get(f"{twin}:{rest}") if twin else None
+            if prev is not None and is_tool_line(prev) and f"{twin}:{rest}" not in new_keys:
+                out["rekey"].append((prev, r))
+                rekeyed.add(f"{twin}:{rest}")
+                continue
             m = WHOLE_DOC.match(r["key"])
             if m and m[1] in covered:   # 移行のフェーズに置いた文書の行などを、工程の行として重ねて足さない
                 out["same"] += 1
@@ -495,7 +572,7 @@ def diff(plan: dict, rows: list[dict], mode: str, catalog: dict | None = None) -
         else:
             out["differ"].append((old, r, ch))
     for k, old in have.items():
-        if k not in new_keys and is_tool_line(old) and k.split(":")[0] in PREFIX.values():
+        if k not in new_keys and k not in rekeyed and is_tool_line(old) and k.split(":")[0] in PREFIX.values():
             out["gone"].append(old)
     # 人が書いた行（key が無い）で、設計以降のフェーズにあるもの: 細かい行と重なっていないかを人が確かめる
     phases = {r["phase"] for r in rows}
@@ -529,6 +606,15 @@ def write(path: pathlib.Path, d: dict, split_need: dict) -> tuple[int, int]:
     while end - 1 > at and (not lines[end - 1].strip() or lines[end - 1].startswith("#")):
         end -= 1
     replaced = 0
+    for old, new in d.get("rekey") or []:   # 前の版の it: の行の key を xt: に（行のほかの所は変えない）
+        pat = re.compile(rf"(\bkey:\s*)(['\"]?){re.escape(old['key'])}\2(?=[,}}\s]|$)")
+        for i in range(at, end):
+            if pat.search(lines[i]):
+                lines[i] = pat.sub(lambda m, v=new["key"]: f'{m.group(1)}"{v}"', lines[i], count=1)
+                break
+        for i in range(at, end):   # 先行（after）に書いた key も
+            if "after:" in lines[i] and old["key"] in lines[i]:
+                lines[i] = re.sub(rf"(['\"]?){re.escape(old['key'])}\1(?=[,\]\s])", f'"{new["key"]}"', lines[i])
     for old, new, _ in d["replace"]:
         pat = re.compile(r"^(\s*)- \{.*\bkey: (['\"]?)" + re.escape(old["key"]) + r"\2[,}]")
         for i in range(at, end):
@@ -602,7 +688,8 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
     if not pk:
         print("wbs_plan: 大日程（schedule の一番上の段）に設計以降の工程が見つからない。wbs.phase_kinds で番号と工程を対応させる", file=sys.stderr)
         return 1
-    rows, split_need, sizes = proposals(root, plan, catalog, mode)
+    missing: dict[str, int] = {}
+    rows, split_need, sizes = proposals(root, plan, catalog, mode, missing)
     d = diff(plan, rows, mode, catalog)
     print(f"wbs_plan {'from-design' if mode == 'design' else 'from-requirements'}: 元 = {'設計の原本' if mode == 'design' else '要件の想定（仮の行）'}")
     print("  工程とフェーズ: " + "・".join(f"{k} → {v['phase']} {v['name']}" for k, v in pk.items()))
@@ -612,6 +699,11 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
         by_kind[r["key"].split(":")[0]] = by_kind.get(r["key"].split(":")[0], 0) + 1
     rev = {v: k for k, v in PREFIX.items()}
     print("  行の案: " + "・".join(f"{rev[k]} {n}" for k, n in by_kind.items()) + f"（L5 の数。合計 {len(rows)}）")
+    for k, n in missing.items():
+        print(f"  作らない: {k} の行 {n} 行は、大日程の第 1 階層に置くフェーズが無い（第 1 階層に {k} を足すか、wbs.phase_kinds で置くフェーズを決める）")
+    if d["rekey"]:
+        print(f"  key を直す（前の版の結合テストの行を外部結合テスト・内部結合テストの key に）: {len(d['rekey'])} 行（例 "
+              + "・".join(f"{o['key']}→{n['key']}" for o, n in d["rekey"][:5]) + "）")
     print(f"  足す {len(d['add'])}・仮の行を置き換える {len(d['replace'])}・同じ {d['same']}・人の行と違う {len(d['differ'])}・原本に無くなった {len(d['gone'])}")
     for old, new, ch in d["differ"][:30]:
         print(f"  違う（直さない）: {old.get('key')}: " + "・".join(f"{k} 「{a}」→「{b}」" for k, a, b in ch))
@@ -637,11 +729,18 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["from-catalog", "from-design", "from-requirements", "deps"])
+    ap.add_argument("cmd", choices=["from-catalog", "from-design", "from-requirements", "deps", "phases"])
     ap.add_argument("--root", default=str(ROOT))
     ap.add_argument("--write", "--apply", action="store_true", help="plan.yaml の wbs に書く（無ければ差を見せるだけ）")
     ap.add_argument("--move-human", action="store_true", help="deps: 人が書いた日付の行も後ろへずらす（無ければ知らせるだけ）")
+    ap.add_argument("--assign", action="append", default=[], help="phases: 束ねた行の下の行の入り先（番号=フェーズの名前）")
     a = ap.parse_args(argv)
+    if a.cmd == "phases":   # 大日程の第 1 階層をフェーズの原本の単位で切り直す（オーナー 2026-12-25）
+        rc = WPH.run(pathlib.Path(a.root), a.write, assign=dict(x.split("=", 1) for x in a.assign if "=" in x))
+        if rc == 0 and a.write:   # 切り直した行の日付を前後関係の矛盾なく置き直す（独立レビュー S3: 書いた直後は W5 が落ちていた）
+            import wbs_deps
+            return wbs_deps.run(pathlib.Path(a.root), True, PLAN)
+        return rc
     if a.cmd == "deps":   # 作業の前後関係を確かめて直す（tools/wbs_deps.py。オーナー指摘 110）
         import wbs_deps
         return wbs_deps.run(pathlib.Path(a.root), a.write, PLAN, a.move_human)

@@ -54,7 +54,7 @@ def test_BN_UT_04_種別はどの行にも出し理由は版の最初の行だ�
 
 
 def test_BN_UT_05_レビュー者が何人かいればつなぐ(tmp_path):
-    assert rows(tmp_path, V1, V2)[1]["reviewer"] == "高橋 三郎・佐藤 一郎"
+    assert rows(tmp_path, V1, V2)[1]["reviewer"] == "高橋 三郎、佐藤 一郎"
 
 
 ROW = ["v2", "2027-02-01", "3 章", "業務の流れを足した", "佐藤 一郎", "高橋 三郎", "山田 花子"]
@@ -92,7 +92,7 @@ def test_BN_UT_09_表紙の作成者は初版の改版者でレビュー者と�
     v1 = {**V1, "approved_by": "SH-12", "changes": [*V1["changes"], {"by": "SH-12", "place": "4 章", "summary": "初版の画面"}]}
     got = dict(REV.byline(rows(tmp_path, v1, V2), PP))
     assert list(got) == ["作成者", "レビュー者", "承認者"]
-    assert [x.split("（")[0] for x in got["作成者"].split("・")] == ["佐藤 一郎", "鈴木 次郎"]
+    assert [x.split("（")[0] for x in got["作成者"].split("、")] == ["佐藤 一郎", "鈴木 次郎"]
     assert "高橋 三郎" in got["レビュー者"] and "佐藤 一郎" in got["レビュー者"]
     assert got["承認者"].startswith("山田 花子") and "鈴木" not in got["承認者"]
 
@@ -127,6 +127,31 @@ def test_BN_UT_14_ID_でない文字は改版者とレビュー者に出さな�
     r = rows(tmp_path, {**V1, "approved_by": "開発側の PM", "changes": [{"by": "Claude", "summary": "初版", "reviewed_by": "AI のレビュー"}]},
              working=("v1案", "作成中"))[0]
     assert (r["author"], r["reviewer"], r["approver"]) == ("名前は未確認", "名前は未確認", "開発側の PM")
+
+
+def test_BN_UT_15_前からの記録は未記入で1行(tmp_path):
+    old = [{"version": "req/v1", "summary": "初版", "approved_by": "SH-01"},
+           {"version": "req/v2", "kind": "内容", "summary": "画面を足した", "approved_by": "SH-01"},
+           {"version": "req/v2", "kind": "内容", "summary": "帳票を足した", "approved_by": "SH-01"}]
+    assert [(r["place"], r["summary"], r["author"], r["reviewer"], r["approver"]) for r in rows(tmp_path, *old)] == [
+        ("全体", "初版", "未記入", "未記入", "山田 花子"),
+        ("未記入", "（内容の改訂）画面を足した。帳票を足した", "未記入", "未記入", "山田 花子")]
+
+
+def test_BN_UT_16_概要と_changes_の両方があれば概要を落とさない(tmp_path):
+    r = rows(tmp_path, V1, {**V2, "summary": "レビューの指摘 5 件を直した"})[1:]
+    assert r[0]["summary"].startswith("（内容の改訂）レビューの指摘 5 件を直した。画面を足した") and "5 件" not in r[1]["summary"]
+
+
+def test_BN_UT_17_名前が同じ人だけ役割を添える():
+    pp = people.People([{"id": "SH-33", "name": "佐藤", "role": "帳票の担当"}, {"id": "SH-34", "name": "佐藤", "role": "試験の担当"},
+                        {"id": "SH-31", "name": "佐藤 一郎", "role": "要件定義の担当"}])
+    assert [pp.byname(i) for i in ("SH-33", "SH-34", "SH-31")] == ["佐藤（帳票の担当）", "佐藤（試験の担当）", "佐藤 一郎"]
+
+
+@pytest.mark.parametrize("row", [{}, {"name": "P-07"}])
+def test_BN_UT_18_名前も役割も無い人は_ID_を出さない(row):
+    assert people.People([{"id": "SH-21", **row}]).byname("SH-21") == "名前は未確認"
 
 
 def test_仕様の行には全部試験がある():

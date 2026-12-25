@@ -215,3 +215,26 @@ def _cover(case, datatable):
         t = about_in(file_of(case, "DOC-P01", ext))
         for head, name, org in datatable[1:]:
             assert re.sub(r"\s+", "", f"{head}{name}（{org}）") in t, (ext, head, t)
+
+
+# ---------------------------------------------------------------- 名前が分からない人
+@given(parsers.re(r"参画者の表に (?P<who>.+) と、名前の分からない「(?P<role>.+)」がいる"))
+def _unknown(case, who, role):
+    save_people(case, [{**WHO[n], "name": n} for n in names(who)] + [{"id": "SH-21", "role": role, "dept": "営業部", "side": "発注元"}])
+    case["ids"][role] = "SH-21"
+
+
+@when("業務要件定義書の改版履歴の案を作る")
+def _draft(case):
+    case["rows"] = history(case, working=("v1案", "作成中"))
+
+
+@then(parsers.re(r"レビュー者の欄は「(?P<text>.+)」である"))
+def _reviewer(case, text):
+    assert [r["reviewer"] for r in case["rows"]] == [text]
+
+
+@then("改版履歴のどの欄も空でなく、人の ID も出ない")
+def _no_blank(case):
+    cells = [c for r in REV.table_rows(case["rows"]) for c in r]
+    assert all(c.strip() for c in cells) and not any("SH-" in c for c in cells), cells

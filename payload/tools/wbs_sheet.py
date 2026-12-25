@@ -1872,7 +1872,9 @@ def dxf(key: str):
 
 def legend(ws, first: int, widths: list[float], groups: list | None = None) -> int:
     """色の凡例（見出しの上の行。固定の範囲に入るので、スクロールしても見え、印刷の各ページにも出る）。
-    1 行 1 組: 左に組の名前、右に色の札（色で塗ったセルの中に意味の字）を並べる。札は入る幅だけセルを結合し、白い縦の線で区切る。
+    1 行 1 組: 左に組の名前、右に色の札（色で塗ったセルの中に意味の字）を並べる。札は入る幅だけ列をまたぎ、白い縦の線で区切る。
+    セルは結合しない: 本物の Excel は結合したセルの字を縮尺によらず 0.48pt 上に置くので、2 割ほどに縮めて刷ると字が上に寄って欠ける。
+    代わりに「選択範囲内で中央」（centerContinuous）で、またいだ列の真ん中に置く。
     widths = 左の表の列の幅（見える列だけ）。置けなかった項目の数を返す。"""
     from openpyxl.styles import Alignment, Border, Side
     sz = ST.pt("note", "excel")
@@ -1883,7 +1885,7 @@ def legend(ws, first: int, widths: list[float], groups: list | None = None) -> i
         r = first + n
         col = 1
 
-        def put(value, need, fill, color, bold=False, align="center"):
+        def put(value, need, fill, color, bold=False, align="centerContinuous"):
             nonlocal col
             span, j = 0.0, col - 1
             while j < len(widths) and span < need:
@@ -1893,7 +1895,8 @@ def legend(ws, first: int, widths: list[float], groups: list | None = None) -> i
                 return False
             c = ws.cell(row=r, column=col, value=value)
             c.font = _font(bold=bold, color=ST.color(color), sz=sz)
-            c.alignment = Alignment(horizontal=align, vertical="center", wrap_text=False)
+            for k in range(col, j + 1):
+                ws.cell(row=r, column=k).alignment = Alignment(horizontal=align, vertical="center", wrap_text=False)
             if fill:
                 last = r == HEAD - 1   # 見出しのすぐ上の行: 太い白い枠は見出しの上の線を隠し、角で切る。下は引かず、縦は細くする
                 side, under = (Side(style="thin", color=_argb("white")), None) if last else (gap, gap)
@@ -1901,8 +1904,6 @@ def legend(ws, first: int, widths: list[float], groups: list | None = None) -> i
                     x = ws.cell(row=r, column=k)
                     x.fill = _fill(fill)
                     x.border = Border(left=side if k == col else None, right=side if k == j else None, top=gap, bottom=under)
-            if j > col:
-                ws.merge_cells(start_row=r, end_row=r, start_column=col, end_column=j)
             col = j + 1
             return True
 

@@ -616,7 +616,7 @@ def _four_places(out, folder, doc, name):
     heads = sorted(set(re.findall(r"v\d+案?（(?:承認済|承認前|未着手)）", h)))
     wb = load_workbook(_level_book(out, folder, doc, name, "xlsx"))
     cover = [str(c.value) for r in wb["表紙"].iter_rows() for c in r if c.value is not None]
-    revs = [str(r[0]) for r in wb["改版履歴"].iter_rows(min_row=4, values_only=True) if r and r[0]]
+    revs = [str(r[0]) for r in wb["改版履歴"].iter_rows(min_row=4, values_only=True) if r and re.match(r"v\d", str(r[0] or ""))]   # 行が無い表は「—」の 1 行
     return row["状態"], row["承認済みの版"], heads, cover, revs
 
 

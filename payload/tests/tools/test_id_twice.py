@@ -1,4 +1,5 @@
 """Y2 同じファイルの中の番号の重なり: 検査の文だけで直せるように、何行目に何回あるかと直し方を出す。"""
+import pathlib
 import textwrap
 
 import pytest
@@ -78,3 +79,23 @@ def test_要件の行を広げるファイルの中の重なりも言う(tmp_pat
 
 def test_要件の行を_1_回ずつ広げるのは誤りでない(tmp_path):
     assert y2(tmp_path, {REQ_FN: "items:\n  - {id: FN-001, name: a}\n", FN: "items:\n  - {id: FN-001}\n  - {id: FN-002}\n"}) == []
+
+
+def test_付け直した番号を指している所も直すと書く(tmp_path):
+    [(_, msg)] = y2(tmp_path, {UT: "items:\n  - {id: UT-001}\n  - {id: UT-001}\n"})
+    assert "指している所（ほかの原本・feature のタグ）も直す" in msg
+
+
+def test_重なりが増えても_ファイルを読む回数は増えない(tmp_path, monkeypatch):
+    reads = []
+    read = pathlib.Path.read_text
+    monkeypatch.setattr(pathlib.Path, "read_text", lambda p, *a, **k: reads.append(p.name) or read(p, *a, **k))
+    counts = []
+    for n in (1, 30):
+        reads.clear()
+        rows = "".join(f"  - {{id: UT-{i:03d}}}\n" for i in range(1, n + 1))
+        root = tmp_path / str(n)
+        root.mkdir()
+        assert len(y2(root, {UT: "items:\n" + rows * 2})) == n
+        counts.append(reads.count("a.yaml"))
+    assert counts[0] == counts[1]

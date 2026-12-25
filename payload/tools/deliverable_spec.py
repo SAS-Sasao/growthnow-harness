@@ -217,15 +217,23 @@ def block_head(defs: dict, d: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- 承認する人
-# 工程 → フェーズの名前に含む言葉（先の語が当たらなければ次の語。大日程のフェーズの名前は案件ごとに違う）
-PHASE_WORDS = {"要件定義": ("要件",), "基本設計": ("基本設計", "設計"), "詳細設計": ("詳細設計", "設計"), "移行": ("移行",),
-               "PJ管理": ("PJ 管理", "PJ管理", "プロジェクト管理")}
+# 工程 → フェーズの名前に含む言葉。フェーズの原本に無い工程（PJ 管理）だけを持つ。原本の工程はフェーズの原本の名前・別名で引く
+# （「設計」のフェーズは基本設計と詳細設計の両方に当たる。tools/wbs_phases.py の match）
+PHASE_WORDS = {"PJ管理": ("PJ 管理", "PJ管理", "プロジェクト管理")}
 
 
 def phase_approvers(phases_doc: dict) -> dict[str, str]:
-    """工程 → その工程のフェーズを承認する会議体（フェーズ完了台帳の approver）。名前が当たるフェーズの最初の行。"""
+    """工程 → その工程のフェーズを承認する会議体（フェーズ完了台帳の approver）。名前が当たるフェーズの最初の行
+    （その工程だけの名前のフェーズが先。無ければ束ねた名前のフェーズ）。"""
+    import wbs_phases
     rows = _dicts((phases_doc or {}).get("phases"))
+    phs = wbs_phases.load_phases()
+    hit = [(r, wbs_phases.match(_s(r.get("name")), phs)) for r in rows]
     out = {}
+    for kind in wbs_phases.targets(phs):
+        row = next((r for r, ks in hit if ks == [kind]), None) or next((r for r, ks in hit if kind in ks), None)
+        if row is not None and _s(row.get("approver")):
+            out[kind] = _s(row.get("approver"))
     for kind, words in PHASE_WORDS.items():
         row = next((r for w in words for r in rows if w in _s(r.get("name"))), None)
         if row is not None and _s(row.get("approver")):

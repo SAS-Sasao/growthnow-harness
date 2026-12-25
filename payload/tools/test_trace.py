@@ -52,7 +52,17 @@ import naming
 
 ASPECTS = ("正常", "入力の誤り", "境界値", "排他の衝突", "途中で止まったときの戻し", "二重登録", "権限")
 TECHNIQUE_ASPECT = {"境界値": "境界値", "権限": "権限"}   # 単体テストの技法のうち、観点の種類として数えるもの
-LEVELS = (("T02", "総合テスト"), ("T03", "結合テスト"), ("T04", "単体テスト"))
+def _levels() -> tuple:
+    """テストの側の段（文書 → 段の名前）。名前はフェーズの原本から引く（T03 の結合テストのシナリオは内部結合テストと外部結合テストの両方。
+    独立レビュー F7: 文字で書いた「結合テスト」が原本の段と食い違っていた）。"""
+    import wbs_phases
+    ph = wbs_phases.load_phases()
+    by = {p.get("prefix"): p["name"] for p in ph if p.get("prefix")}
+    unit = next(p["name"] for p in ph if p.get("wbs_group"))
+    return (("T02", by["st"]), ("T03", f"{by['it']}・{by['xt']}"), ("T04", unit))
+
+
+LEVELS = _levels()
 VAGUE = re.compile(r"正しく|正常に|適切に?|問題なく|問題(が|は)?無い|問題ない|想定(どおり|通り)|仕様(どおり|通り)|期待(どおり|通り)|"
                    r"うまく|ちゃんと|きちんと|動作する|動くこと|エラーにならない|^\s*(OK|成功|可)\s*$")
 CONCRETE = re.compile(rf"\d|「|『|架空|{id_shapes.ACRONYM_NUMBER}")   # 数・名前（かぎ括弧）・架空のデータ・ID
@@ -612,7 +622,7 @@ def _cell(ts: list[dict]) -> str:
 
 def markdown(rows: list[dict], gaps_only: bool = False) -> str:
     names = dict(LEVELS)
-    lines = ["| 区分 | 確かめる対象 | 総合テスト | 結合テスト | 単体テスト | 足りないもの |", "|---|---|---|---|---|---|"]
+    lines = ["| 区分 | 確かめる対象 | " + " | ".join(n for _, n in LEVELS) + " | 足りないもの |", "|---|---|---|---|---|---|"]
     for r in rows:
         lack = [("どのテストも無い" if lv == "any" else f"{names[lv]}が無い") for lv in r["lack_levels"] if lv not in r.get("quiet", set())]
         lack += [f"「{a}」が無い" for a in r["lack_aspects"]]

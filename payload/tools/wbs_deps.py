@@ -316,7 +316,7 @@ def phase_rank(plan: dict) -> dict[str, int]:
 
 
 def stage_of(n: Node) -> int | None:
-    """wbs_plan が作った行の工程の順（基本設計 0・詳細設計 1・実装 2・結合テスト 3・総合テスト 4・移行 5）。人の行は None。"""
+    """wbs_plan が作った行の工程の順（wbs_plan.KINDS の順。フェーズの原本の順）。人の行は None。"""
     import wbs_plan as WP
     k = s(n.raw.get("key"))
     vals = list(WP.PREFIX.values())
@@ -384,26 +384,39 @@ def doc_edges(plan: dict, catalog: dict, all_: list[Node]) -> tuple[list[Edge], 
 
 
 def test_edges(all_: list[Node]) -> list[Edge]:
-    """テストの段（単体 → 結合 → 総合）: 結合テストの行は、同じ業務（作業範囲）の実装の行（単体テストの実施まで）の後。
-    総合テストの行は、同じ業務の結合テストの行の後（同じ業務の結合テストが無ければ、全部の結合テストの後）。wbs_plan が作った行で見る。"""
+    """テストの段（実装と単体テスト → 内部結合 → 外部結合 → 総合 → 受入。順はフェーズの原本）: 実装の次の段の行は、同じ業務（作業範囲）の
+    実装の行（単体テストの実施まで）の後。その先の段の行は、同じ業務の前の段の行の後（同じ業務の行が無ければ、前の段の全部の行の後）。
+    行の無い段は飛ばす。wbs_plan が作った行で見る。"""
+    import wbs_phases as WPH
     import wbs_plan as WP
     by_stage: dict[str, list[Node]] = {}
     for n in all_:
         if n.kind == "item" and s(n.raw.get("from")) in TOOL_FROM and ":" in s(n.raw.get("key")):
             by_stage.setdefault(s(n.raw["key"]).split(":")[0], []).append(n)
-    impl, it, st = (by_stage.get(WP.PREFIX[k], []) for k in ("実装", "結合テスト", "総合テスト"))
+    impl = WP._BY["impl"]
+    tests = {p["name"] for p in WPH.load_phases() if p.get("test")}
+    chain = [k for k in WP.KINDS if k == impl or k in tests]
 
     def scope(n):
         return s(n.raw.get("scope"))
 
     out = []
-    for q in it:
-        for p in [p for p in impl if scope(p) == scope(q)]:
-            out.append(Edge(p.id, q.id, f"結合テスト（{scope(q)}）は、同じ業務の実装と単体テストが終わってから", False))
-    for q in st:
-        ps = [p for p in it if scope(p) == scope(q)] or it
-        for p in ps:
-            out.append(Edge(p.id, q.id, "総合テストは、" + (f"同じ業務（{scope(q)}）の" if scope(p) == scope(q) else "") + "結合テストが終わってから", False))
+    prev, prev_kind = [], ""
+    for k in chain:
+        cur = by_stage.get(WP.PREFIX[k], [])
+        if not cur:
+            continue
+        if prev_kind == impl:
+            for q in cur:
+                for p in [p for p in prev if scope(p) == scope(q)]:
+                    out.append(Edge(p.id, q.id, f"{k}（{scope(q)}）は、同じ業務の実装と単体テストが終わってから", False))
+        elif prev:
+            for q in cur:
+                ps = [p for p in prev if scope(p) == scope(q)] or prev
+                for p in ps:
+                    out.append(Edge(p.id, q.id, f"{k}は、" + (f"同じ業務（{scope(q)}）の" if scope(p) == scope(q) else "")
+                                    + f"{prev_kind}が終わってから", False))
+        prev, prev_kind = cur, k
     return out
 
 
@@ -801,7 +814,14 @@ def weights(nodes: list[Node], root: pathlib.Path | None, plan: dict) -> dict[st
         v = sum(float(y) for y in u.values() if isinstance(y, (int, float))) if isinstance(u, dict) else (float(u) if isinstance(u, (int, float)) else 0)
         if v > 0:
             per[(s(x.get("phase")), s(x.get("size")))] = v
-    group = {"基本設計": "設計", "詳細設計": "設計", "実装": "実装", "結合テスト": "テスト", "総合テスト": "テスト", "移行": "移行"}
+    import wbs_phases as WPH
+    phs = WPH.load_phases()
+    tnames = list(dict.fromkeys(x for x, _ in per))
+    hits = {x: WPH.match(x, phs) for x in tnames}
+
+    def kind_of_type(kind: str) -> str:
+        """行の工程 → 見積の工程の種類の名前（「設計」「テスト」のように束ねた名前でもよい。フェーズの原本で引く。同じ名前が先）。"""
+        return kind if kind in hits else next((x for x in tnames if kind in hits[x]), "")
     size = {"FN": "機能", "SC": "画面", "RP": "帳票", "IF": "外部IF", "BT": "機能", "EN": "データ"}
     rev = {v: k for k, v in WP.PREFIX.items()}
     out = {}
@@ -809,7 +829,7 @@ def weights(nodes: list[Node], root: pathlib.Path | None, plan: dict) -> dict[st
         if n.kind != "item":
             continue
         parts = s(n.raw.get("key")).split(":")
-        kind = group.get(rev.get(parts[0], ""), "")
+        kind = kind_of_type(rev.get(parts[0], ""))
         unit = next((size[x.split("-")[0]] for x in parts[1:] if x.split("-")[0] in size), "")
         out[n.id] = per.get((kind, unit), 1.0) if per else 1.0
     return out

@@ -1,0 +1,334 @@
+"""切り直し（tools/wbs_phases.py）で、いつも成り立つ事（独立レビュー rev104 の 3 件。統括 2026-12-25 の決め）。
+
+1 件ずつの見本でなく、どの行・どの番号・どの失敗の位置でも成り立つ事として確かめる。
+- 人の書いた日付・名前・日数・担当は、切り直しの前後で 1 字も変わらない（仮の日付で人の日付を動かさない。仮の側をフェーズの期間に収める）
+- 番号で指す所は全部、前と同じ名前のフェーズ（か、その分かれた先）を指す。番号を持つのに道具が知らないキーがあれば落ちる
+- 書き込みのどこで失敗しても、全部のファイルが前と同じ。もう 1 回回すと正しく終わる
+- 案内の手順（phases --write。中で前後関係の並べ直しまで回る）を最後まで回した後、W5・W12 が 0 件
+フェーズの原本は目録（docs/documents.yaml の legend.phases）のものを使う。
+"""
+import datetime as dt
+import os
+import pathlib
+import re
+
+import yaml
+
+import wbs_deps
+import wbs_phases as P
+from test_render import make
+from test_wbs_phases import PLAN as BASE_PLAN, TEST_PLAN
+
+TOOL_FROM = ("設計", "要件の想定", "目録")
+NUM = re.compile(r"^\d+(\.\d+)*$")
+REF_KEYS = {"wbs", "phase", "phases", "after", "depends_on", "not_after"}
+HUMAN_FIELDS = ("start", "end", "task", "days", "owner", "by")
+
+# 人の書いた総合テストの行（4.2）の下に、道具が仮に置いた行の日付が広く入っている（rev104 指摘 1 の形）。
+# 人の書いた日付どうしは前後関係が合う形にしてある（W5 の 0 件を確かめる前提）
+PLAN = (BASE_PLAN
+        .replace('{key: "st:BR-001", from: 設計, phase: "4",',
+                 '{key: "st:BR-001", from: 設計, phase: "4", start: "2027-11-01", end: "2027-12-20",')
+        .replace('task: 受入テストの支援, deliverable: 受入テストの記録,',
+                 'task: 受入テストの支援, deliverable: 受入テストの記録, start: "2027-12-13", end: "2027-12-17", days: 3, owner: SH-01,')
+        .replace('{wbs: "4.1.2", task: 外部 IF の接続のテスト, start: "2027-10-18"', '{wbs: "4.1.2", task: 外部 IF の接続のテスト, start: "2027-11-15"')
+        .replace('{wbs: "5.1", task: 移行の予行, start: "2027-11-08"', '{wbs: "5.1", task: 移行の予行, start: "2027-12-01"')
+        + """
+deliverables:
+  - {what: 要件定義書一式, wbs: "1", gate: req/v1}
+  - {what: 基本設計書と詳細設計書, wbs: "2", gate: spec/v1}
+  - {what: 受注の基本設計書, wbs: "2"}
+  - {what: 結合テストの記録, wbs: "4.1"}
+  - {what: 移行の結果, wbs: "5"}
+meetings:
+  - {name: 開発の定例, frequency: 週 1 回, phase: "4"}
+""")
+
+ESTIMATE = """
+meta: {title: 見積}
+items:
+  - {id: E-1, wbs: "2.1", task: 受注の設計, days: 10}
+  - {id: E-2, wbs: "4.2", task: 総合テスト, days: 8}
+  - id: E-3
+    wbs: "4.1.2"
+    task: 外部 IF の接続のテスト
+    days: 5
+contracts:
+  - {name: 準委任（要件定義）, phases: ["1"]}
+  - {name: 請負（設計から受入まで）, phases: ["2", "3", "4"]}
+"""
+
+DECISIONS = """
+meta: {title: 決定の記録}
+items:
+  - id: DC-001
+    title: 日程の決め
+    schedule:
+      - {phase: 設計, wbs: '2', note: 設計の承認 2027-08-27}
+      - {phase: 総合テスト, wbs: '4.2'}
+      - {phase: 移行, wbs: '5'}
+"""
+
+LEDGER = """
+meta: {title: フェーズ完了台帳}
+phases:
+  - id: PH-3
+    name: 設計
+    status: 実施中
+    gate: spec/v1
+conditions:
+  - {id: PH-3-C1, phase: PH-3, check: ゲートの記録, text: フェーズゲートを通した記録がある, result: 未確認, evidence: ""}
+"""
+
+FILES = {P.PLAN: PLAN, P.TEST_PLAN: TEST_PLAN, P.ESTIMATE: ESTIMATE,
+         "docs/00-project/decisions.yaml": DECISIONS, "docs/00-project/phases.yaml": LEDGER}
+
+
+def _root(tmp_path: pathlib.Path) -> pathlib.Path:
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    return make(tmp_path, FILES)
+
+
+def _snap(root: pathlib.Path) -> dict[str, bytes]:
+    return {str(p.relative_to(root)): p.read_bytes() for p in sorted(root.rglob("*")) if p.is_file()}
+
+
+def _y(root, rel):
+    return yaml.safe_load((root / rel).read_text(encoding="utf-8"))
+
+
+def _human(plan: dict, gone: set[str]) -> dict:
+    """人の書いた行（分けて消える束ねの行 gone と、道具の作った行を除く）→ 日付・名前・日数・担当。"""
+    out = {}
+    for r in plan.get("schedule") or []:
+        if isinstance(r, dict) and str(r.get("task")) not in gone:
+            out[("schedule", str(r.get("task")))] = {k: r.get(k) for k in HUMAN_FIELDS if k in r}
+    for x in (plan.get("wbs") or {}).get("items") or []:
+        if isinstance(x, dict) and str(x.get("from") or "") not in TOOL_FROM:
+            out[("item", str(x.get("task")), str(x.get("deliverable")))] = {k: x.get(k) for k in HUMAN_FIELDS if k in x}
+    return out
+
+
+def _gone(plan: dict, res) -> set[str]:
+    """切り直しで消える束ねの行の名前（第 1 階層の束ねと、その下の束ね）。"""
+    return set(res.split_of) | {str(r.get("task")) for r in plan.get("schedule") or [] if str(r.get("wbs")) in res.expand}
+
+
+def _d(v):
+    return dt.date.fromisoformat(str(v)[:10]) if v else None
+
+
+def _walk(x, path=()):
+    """(キーの道, 値) を、番号を持ちうるキー（REF_KEYS）の文字の値ごとに返す。"""
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if str(k) in REF_KEYS:
+                for y in (v if isinstance(v, list) else [v]):
+                    if isinstance(y, (str, int, float)) and NUM.match(str(y)):
+                        yield "/".join(path + (str(k),)), str(y)
+            yield from _walk(v, path + (str(k),))
+    elif isinstance(x, list):
+        for v in x:
+            yield from _walk(v, path)
+
+
+# ---------------------------------------------------------------- 1 人の日付を動かさない
+def test_人の書いた日付_名前_日数_担当は_切り直しの前後で_1_字も変わらない(tmp_path):
+    root = _root(tmp_path)
+    before = _y(root, P.PLAN)
+    res = P.split(before, P.load_phases(root))
+    assert P.run(root, True) == 0
+    after = _y(root, P.PLAN)
+    gone = _gone(before, res)
+    old, new = _human(before, gone), _human(after, gone)
+    assert set(old) <= set(new), f"人の行が消えた: {sorted(set(old) - set(new))}"
+    changed = {k: (old[k], new[k]) for k in old if old[k] != new[k]}
+    assert not changed, f"人の行が変わった: {changed}"
+
+
+def test_道具が仮に置いた行の日付は_入ったフェーズの期間に収める(tmp_path):
+    root = _root(tmp_path)
+    assert P.run(root, True) == 0
+    plan = _y(root, P.PLAN)
+    tops = {str(r["wbs"]): r for r in plan["schedule"] if "." not in str(r["wbs"])}
+    out = []
+    for x in plan["wbs"]["items"]:
+        top = tops.get(str(x.get("phase")))
+        if str(x.get("from") or "") in TOOL_FROM and top and x.get("start") and x.get("end"):
+            if _d(x["start"]) < _d(top["start"]) or _d(x["end"]) > _d(top["end"]):
+                out.append((x.get("key"), x["start"], x["end"], top["task"], top["start"], top["end"]))
+    assert not out, f"フェーズの期間からはみ出す仮の行: {out}"
+
+
+def test_人の書いた日付どうしが合わないときは_直さずに知らせる(tmp_path):
+    plan = yaml.safe_load(PLAN)
+    for x in plan["wbs"]["items"]:
+        if x.get("task") == "受入テストの支援":   # 人の行が、人の書いた受入テスト（4.3 12-01〜12-17）の期間を越える
+            x["end"] = "2027-12-24"
+    res = P.split(plan, P.load_phases(make(tmp_path, {})))
+    by = {r["task"]: r for r in res.schedule}
+    assert (by["受入テスト（発注元が行う）"]["start"], by["受入テスト（発注元が行う）"]["end"]) == ("2027-12-01", "2027-12-17")
+    assert any("受入テストの支援" in n and "人" in n for n in res.notes), res.notes
+
+
+# ---------------------------------------------------------------- 2 番号で指す所
+def test_番号を持つキーは全部_道具の台帳にある():
+    """番号を持ちうるキーの所（見本・雛形・この試験の原本）が、道具の台帳（P.REFS）に全部ある。知らないキーがあれば落ちる。"""
+    known = {path for _, path, _ in P.REFS}
+    root = pathlib.Path(P.ROOT)
+    srcs = {f"fixture:{rel}": yaml.safe_load(body) for rel, body in FILES.items()}
+    for p in sorted((root / "templates").rglob("*.yaml")):
+        try:
+            srcs[str(p.relative_to(root))] = yaml.safe_load(p.read_text(encoding="utf-8"))
+        except yaml.YAMLError:
+            continue
+    unknown = sorted({(src, path) for src, d in srcs.items() for path, _ in _walk(d) if path not in known})
+    assert not unknown, f"番号を持つのに道具が知らないキー: {unknown}"
+
+
+def _name_of(plan: dict) -> dict[str, str]:
+    return {str(r["wbs"]): str(r.get("task")) for r in plan.get("schedule") or [] if isinstance(r, dict)}
+
+
+# 並びの行を前後で突き合わせる鍵（行の並びの道 → 鍵の項目）
+IDENT = {"schedule": ("task",), "wbs/items": ("task", "deliverable"), "master_schedule/phases": ("name",), "levels": ("name",),
+         "items": ("id",), "contracts": ("name",), "deliverables": ("what",)}
+
+
+def _rows(doc, path: str) -> dict[tuple, list[str]]:
+    """path（例 wbs/items/phase）の所の値を、並びの行の鍵ごとに（番号の並び）。"""
+    keys = path.split("/")
+    base, field = "/".join(keys[:-1]), keys[-1]
+    rows = [doc]
+    for k in keys[:-1]:
+        nxt = []
+        for r in rows:
+            v = r.get(k) if isinstance(r, dict) else None
+            nxt += v if isinstance(v, list) else ([v] if v is not None else [])
+        rows = nxt
+    out = {}
+    for r in rows:
+        if isinstance(r, dict) and field in r:
+            v = r[field]
+            out[tuple(str(r.get(k)) for k in IDENT[base])] = [str(y) for y in (v if isinstance(v, list) else [v]) if NUM.match(str(y))]
+    return out
+
+
+def test_番号で指す所は全部_前と同じ名前のフェーズか_その分かれた先を指す(tmp_path):
+    root = _root(tmp_path)
+    phases = P.load_phases(root)
+    before = {rel: _y(root, rel) for rel in FILES}
+    assert P.run(root, True) == 0
+    after = {rel: _y(root, rel) for rel in FILES}
+    old_names, new_names = _name_of(before[P.PLAN]), _name_of(after[P.PLAN])
+
+    def to(name):   # 前の名前の行が、切り直しの後に指してよい名前（同じ名前か、分かれた先）
+        return {name} | set(P.match(name, phases))
+    bad, seen = [], 0
+    for rel, path, how in P.REFS:
+        if rel not in before or path == "schedule/wbs":
+            continue
+        if how == "知らせる":       # 記録・文の番号は書き換えない（知らせる）
+            if list(_walk(before[rel])) != list(_walk(after[rel])) and rel != P.PLAN:
+                bad.append((rel, path, "書き換えた"))
+            continue
+        olds, news = _rows(before[rel], path), _rows(after[rel], path)
+        for ident, nv in news.items():
+            ov = olds.get(ident)
+            if ov is None:      # 分けてできた行（全体テスト計画の段・大日程のフェーズ）は、自分の名前の行を指す
+                src = next((o for o in olds if ident[0] in to(o[0]) - {o[0]}), None)
+                if src is None:
+                    continue
+                ov, allowed = olds[src], {ident[0]}
+            else:
+                allowed = set().union(*(to(old_names.get(o, "?")) for o in ov)) if ov else set()
+            seen += len(nv)
+            for n in nv:
+                if new_names.get(n) not in allowed:
+                    bad.append((rel, path, ident, ov, nv, n, new_names.get(n), sorted(allowed)))
+            for o in ov:            # 前に指していた名前は、後でも（分かれた先のどれかで）指している
+                if not {new_names.get(n) for n in nv} & to(old_names.get(o, "?")) and ident in olds:
+                    bad.append((rel, path, ident, "指さなくなった", o, old_names.get(o)))
+    assert seen > 20, seen
+    assert not bad, f"番号の付け替えが名前と合わない: {bad}"
+
+
+def test_分けた行の成果物は_名前か目録かゲートで行き先を決め_決まらなければ知らせる(tmp_path):
+    root = _root(tmp_path)
+    res = P.split(_y(root, P.PLAN), P.load_phases(root))
+    assert P.run(root, True) == 0
+    plan = _y(root, P.PLAN)
+    names = _name_of(plan)
+    by = {d["what"]: names.get(str(d["wbs"])) for d in plan["deliverables"]}
+    assert by["要件定義書一式"] == "要件定義"
+    assert by["受注の基本設計書"] == "基本設計"                 # 名前で 1 つに決まる
+    assert by["基本設計書と詳細設計書"] == "詳細設計"           # 名前で決まらず、ゲート spec/v1 のフェーズ
+    assert by["結合テストの記録"] in ("内部結合テスト", "外部結合テスト")
+    assert by["移行の結果"] == "移行"
+    assert any("結合テストの記録" in n for n in res.notes), res.notes          # 決まらなかったので知らせる
+
+
+def test_決定の記録と会議の番号は書き換えず_読み替えを知らせる(tmp_path):
+    root = _root(tmp_path)
+    res = P.split(_y(root, P.PLAN), P.load_phases(root), decisions=_y(root, "docs/00-project/decisions.yaml"))
+    assert any("DC-001" in n and "読み替え" in n for n in res.notes), res.notes
+    assert any("開発の定例" in n for n in res.notes), res.notes
+    assert P.run(root, True) == 0
+    assert (root / "docs/00-project/decisions.yaml").read_text(encoding="utf-8") == DECISIONS.lstrip("\n")
+
+
+# ---------------------------------------------------------------- 3 書き込みの一括と巻き戻し
+def _count_calls(root, monkeypatch, name, obj):
+    calls = []
+    orig = getattr(obj, name)
+
+    def spy(*a, **k):
+        calls.append(a[0] if a else None)
+        return orig(*a, **k)
+    monkeypatch.setattr(obj, name, spy)
+    assert P.run(root, True) == 0
+    monkeypatch.setattr(obj, name, orig)
+    return len(calls)
+
+
+def test_書き込みのどこで失敗しても_全部のファイルが前と同じで_もう_1_回回すと正しく終わる(tmp_path, monkeypatch):
+    good = _root(tmp_path / "good")
+    n_text = _count_calls(good, monkeypatch, "write_text", pathlib.Path)
+    want = _snap(good)
+    n_rep = _count_calls(_root(tmp_path / "count"), monkeypatch, "replace", os)
+    assert n_text >= 4 and n_rep >= 1, (n_text, n_rep)
+    cases = [("write_text", pathlib.Path, i) for i in range(1, n_text + 1)] + [("replace", os, i) for i in range(1, n_rep + 1)]
+    for name, obj, at in cases:
+        root = _root(tmp_path / f"{name}-{at}")
+        before = _snap(root)
+        orig, n = getattr(obj, name), [0]
+
+        def boom(*a, _orig=orig, _at=at, _n=n, **k):
+            _n[0] += 1
+            if _n[0] == _at:
+                raise OSError(f"試しの失敗（{_at} 回目）")
+            return _orig(*a, **k)
+        monkeypatch.setattr(obj, name, boom)
+        try:
+            rc = P.run(root, True)
+        finally:
+            monkeypatch.setattr(obj, name, orig)
+        assert rc == 1, (name, at)
+        assert _snap(root) == before, f"{name} の {at} 回目で失敗した後、ファイルが前と違う"
+        assert P.run(root, True) == 0, (name, at)
+        assert _snap(root) == {k.replace(str(good), str(root)): v for k, v in want.items()}, f"{name} の {at} 回目の後の回し直しが、失敗の無い回と違う"
+
+
+# ---------------------------------------------------------------- 4 案内の手順の後
+def test_案内の手順を最後まで回した後_W5_と_W12_が_0_件(tmp_path):
+    import wbs_plan
+    root = _root(tmp_path)
+    plan0 = _y(root, P.PLAN)
+    w5_before = [m for lv, c, m in wbs_deps.check(plan0, root) if lv == "error" and c == "W5"]
+    assert not w5_before, f"前提: 切り直しの前に人の日付どうしの破れが無い {w5_before[:3]}"
+    assert wbs_plan.main(["phases", "--write", "--root", str(root)]) == 0
+    plan = _y(root, P.PLAN)
+    w5 = [m for lv, c, m in wbs_deps.check(plan, root) if lv == "error" and c == "W5"]
+    w12 = P.check(plan, P.load_phases(root)) + P.check_kinds(root, plan)
+    assert not w5, w5[:5]
+    assert not w12, w12

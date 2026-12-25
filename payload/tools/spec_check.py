@@ -1888,12 +1888,7 @@ def check_rate_exposure(repo: "Repo", rep: Report):
     where = repo.rp("estimate.yaml")
     doc = repo.r("estimate.yaml")
     est = doc if isinstance(doc, dict) else {}
-    values = estimate.rate_values(est)
-    shown: set[float] = set()
-    for c in estimate.mask_costs(est.get("costs") or []):
-        if isinstance(c, dict):
-            shown |= {round(v) for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
-    values -= shown
+    values = estimate.public_values(est)   # 公開の関門（tools/tailor.py の public_gate）と同じ判定
     for w, t in estimate.customer_texts(est):
         hits = estimate.rate_hits(t, values)
         if hits:
@@ -1903,11 +1898,12 @@ def check_rate_exposure(repo: "Repo", rep: Report):
     if not out.is_dir():
         return
     import tailor
-    inner = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if isinstance(d, dict) and tailor.internal(d)}
+    inner = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []   # 公開に出すと決めた社内向けの文書は単金を見る（rev107 の指摘 3）
+             if isinstance(d, dict) and tailor.internal(d) and not tailor.published(d)}
     for p in sorted(out.rglob("*")):
         if not p.is_file() or p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or p.name.startswith(("_", "~$")):
             continue
-        if p.name.split("_")[0] in inner:   # Pages に出すと決めた社内向けの文書（名前に _ が無い）も社内向け（統括 2026-12-25）
+        if p.name.split("_")[0] in inner:   # 公開に出ない社内向けの文書（非公開のサイトでだけ載るものを含む）は外す
             continue
         rel = p.relative_to(out)
         if any(x.startswith("_") for x in rel.parts[:-1]):

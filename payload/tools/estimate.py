@@ -1116,6 +1116,26 @@ def customer_texts(est: dict) -> list[tuple[str, str]]:
     return out
 
 
+def public_values(est: dict) -> set[float]:
+    """客先向けの文書で単金とみなす数（spec_check の K5 と公開の関門 tailor.public_gate が同じ判定を使う）。客先にも出している
+    費用の数と同じ数は見分けられないので除く。"""
+    values = rate_values(est)
+    shown: set[float] = set()
+    for c in mask_costs(est.get("costs") or []):
+        if isinstance(c, dict):
+            shown |= {round(v) for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    return values - shown
+
+
+def text_rate_hits(root: pathlib.Path, text: str) -> list[str]:
+    """案件の見積の原本の単金が text に出ているか（出ていればその言い方）。原本が無い・読めないときは空。"""
+    try:
+        est = yaml.safe_load(est_path(root).read_text(encoding="utf-8")) if est_path(root).is_file() else None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        est = None
+    return rate_hits(text, public_values(est)) if isinstance(est, dict) else []
+
+
 def rate_hits(text: str, values: set[float]) -> list[str]:
     """文の中の単金らしいもの（言い方と数）。"""
     hits = [w for w in RATE_WORDS if w in text]

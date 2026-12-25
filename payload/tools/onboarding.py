@@ -27,6 +27,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import naming  # noqa: E402
+import tailor  # noqa: E402
 import people  # noqa: E402
 import impact as IMP  # noqa: E402  記録の状態の名前（要確認・後の段で確かめる・確認済）
 
@@ -262,8 +263,10 @@ def _design_issues(srcs: dict) -> tuple[str | None, list[str]]:
 
 
 def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | None = None,
-          doc_of_rel: dict | None = None) -> dict:
-    """頁の中身（章ごとの値）。原本に無い値は None か空のまま持ち、欠けの書き方は body_html が決める。"""
+          doc_of_rel: dict | None = None, public: bool = False) -> dict:
+    """頁の中身（章ごとの値）。原本に無い値は None か空のまま持ち、欠けの書き方は body_html が決める。
+    public: 公開のサイトに出す版。「どこに何があるか」から、公開に載らない社内向けの文書の行を外す（統括 2026-12-25。
+    見積内訳の説明の「単金」などを公開に出さない。社内のサイトに出す版は全部載せる）。"""
     doc_of_rel = doc_of_rel or {}
     plan = _doc(srcs, "04-plan/plan.yaml")
     scope = _doc(srcs, "scope.yaml")
@@ -382,9 +385,11 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
     for d in catalog.get("documents") or []:
         if d.get("status") == "廃止" or d.get("supplement") or d.get("id") == DOC_ID:
             continue
+        if public and tailor.internal(d) and not tailor.published(d):
+            continue
         files = (made or {}).get(d["id"])
         docs.append({"id": d["id"], "name": _s(d.get("name")), "stage": _s(d.get("stage")) or "—", "summary": _s(d.get("summary")),
-                     "internal": _s(d.get("audience")) == "社内",
+                     "internal": tailor.internal(d),
                      "state": None if made is None else ("作った" if files else "まだ無い")})
     m["documents"] = docs
     # 1 読む順の問い（答えは 2〜11 章の原本の欄から。無ければ問いを出さない）

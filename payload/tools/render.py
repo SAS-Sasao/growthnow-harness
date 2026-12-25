@@ -594,7 +594,7 @@ def internal_doc(d: dict) -> bool:
     成果物一覧（index.html・DOC-X01）に出さない。社内向けの _trace.html にだけ載せる。オーナー指摘 2026-12-20（単金は内部の管理）。
     テーラリングで Pages に出すと決めた社内向けの文書（open_internal）は、名前の _ を外し、成果物一覧の頁（index.html）の一番上と表に
     出す。客先に渡す成果物一覧の Excel（DOC-X01）には載せない（統括 2026-12-25）"""
-    return str(d.get("audience") or "") == "社内"
+    return tailor.internal(d)   # 見積内訳は audience に依らず社内向け（独立レビュー rev107 の指摘 4）
 
 
 def open_internal(d: dict) -> bool:
@@ -609,9 +609,40 @@ def on_pages(d: dict) -> bool:
 
 
 INTERNAL_PAGES_HEAD = "社内向けの文書（Pages に出すと決めたもの）"
-INTERNAL_NOTE = "社内向けの文書（客先には出さない）"
+INTERNAL_NOTE = tailor.INTERNAL_NOTE
 _NOTE_HTML = (f'<p role="note" class="internal-note" style="margin:0;padding:.4rem 1rem;background:#fff4d6;color:#4a3400;'
               f'border-bottom:1px solid #d9b860;font-weight:bold">{INTERNAL_NOTE}</p>')
+
+
+def block_public(d: dict, why: str) -> None:
+    """公開に載せないと決める（名前を _ に戻し、成果物一覧の頁からリンクせず、非公開のサイトでだけ載り、公開のサイトでは Pages の
+    組み立てを止める）。テーラリングの効いている値を書き換えるので、後で読む成果物一覧・案件概要・build_pages の一覧が同じ結果を読む。"""
+    d["tailoring"] = {**tailor.info(d), "pages": "出さない", "private_only": "行", "gate": why}
+
+
+def decide_public(root: pathlib.Path, catalog: dict, srcs: dict, project: dict, today: str) -> list[str]:
+    """公開に載せる社内向けの文書を最初に 1 回決める（統括 2026-12-25）。テーラリングで通った文書（tools/tailor.py の public_gate）の
+    うち、案件概要は公開に出す版の本文を先に作り、単金・見積（spec_check の K5 と同じ判定）が無いかを見る。落とした文書は
+    block_public。知らせ（警告）の一覧を返す。"""
+    notes = []
+    fictional = tailor.fictional_names(root)
+    for d in catalog.get("documents") or []:
+        if not (isinstance(d, dict) and tailor.internal(d) and tailor.published(d)):
+            continue
+        hits: list[str] = []
+        why = ""
+        if d.get("builtin") == "onboarding":
+            import onboarding as OB_
+            try:
+                m_ = OB_.model({**srcs, **OB_.extra_sources(root)}, catalog, project, today, public=True)
+                hits = estimate.text_rate_hits(root, re.sub(r"<[^>]+>", " ", OB_.body_html(m_)[0]))
+            except Exception as ex:   # noqa: BLE001  確かめられないなら載せない
+                why = f"公開に出す版の本文を確かめられない（{type(ex).__name__}）"
+        why = why or tailor.public_gate(d, fictional, hits)
+        if why:
+            block_public(d, why)
+            notes.append(f"{d['id']}: 公開に載せない（{why}）。非公開のサイトでだけ載る")
+    return notes
 
 
 def mark_internal_page(text: str) -> str:
@@ -2711,6 +2742,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     base_data["_design"] = DESIGN   # 設計の図（画面遷移図・ER 図・データフロー）が読む
     base_data["_entities"] = mig_design.load_entities(root)   # 移行設計書の対応の表（tools/mig_design.py）
     figs: dict[str, int] = {}
+    warnings += decide_public(root, catalog, srcs, project, today)   # 公開に載せる社内向けの文書を、置き場所を決める前に 1 回決める
     # 置き場所を決める（ID のリンクは、全部の頁を作った後で resolve_links が張る）
     slide_maps = {}
     if any("pptx" in (d.get("formats") or []) and d.get("status") != "廃止" for d in catalog.get("documents") or []):
@@ -3023,7 +3055,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         try:   # 案件概要が作れなくても他の文書は作り、作れない理由をエラーに残す（独立レビュー rev83 の指摘 4）
             here = posixpath.dirname(name) or "."
             LINKS.start(name)
-            m_ = OB_.model(ob_srcs, catalog, project, today, made=made, doc_of_rel=doc_of_rel)
+            m_ = OB_.model(ob_srcs, catalog, project, today, made=made, doc_of_rel=doc_of_rel, public=tailor.published(d))
             fig_ = OB_.default_figure(ob_srcs, today)
             body_, toc_ = OB_.body_html(m_, figure=lambda kind, **kw: link_doc_numbers(fig_(kind, **kw)), map_figure=map_figure_html(name),
                                         href=lambda did: posixpath.relpath(DOC_HTML[did], here) if did in DOC_HTML else None)
@@ -3033,6 +3065,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     f'{toc_html(([(1, "", "この文書について", "about")] if about_ else []) + toc_)}'
                     + (f'<p class="back"><a href="{up_}index.html">成果物一覧へ</a></p></nav>' if on_pages(d) else   # Pages に _trace.html は載らない
                        f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>'))
+            hits_ = estimate.text_rate_hits(root, re.sub(r"<[^>]+>", " ", body_)) if tailor.published(d) else []
+            if hits_:   # 最初に決めた一覧（decide_public）を通ったのに、作った本文に単金・見積がある。載せず、エラーで止める
+                block_public(d, f"本文に単金・見積の数がある（{'・'.join(list(dict.fromkeys(hits_))[:4])}）")
+                name = posixpath.join(posixpath.dirname(name), "_" + posixpath.basename(name))
+                errors.append(f"{d['id']}: 公開に出す版の本文に単金・見積がある（最初の確かめと食い違う）。{name} に作り、公開に載せない")
             pages[name] = page(f'{d["id"]} {d["name"]}', f'<h1>{esc(d["name"])}</h1><p class="lead">{esc(project.get("name", ""))}</p>'
                                + about_ + body_, nav_, name)
         except Exception as ex:   # noqa: BLE001  原本の書き方の揺れで落ちた。--check と CI は errors で止まる

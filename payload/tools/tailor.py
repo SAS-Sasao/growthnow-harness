@@ -109,12 +109,18 @@ def initial(key: str, name: str, project: dict, tbl: dict, internal: bool = Fals
     return out
 
 
-def internal(d: dict) -> bool:
-    return _s(d.get("audience")) == "社内"
-
-
 PRIVATE_WORDS = ("単金", "見積", "個人の名前")   # 目録の holds_private に書ける語
-FIXED_PRIVATE = {"DOC-P90": ("単金", "見積")}    # 目録の印に依らず道具の側でも持つとみなす（見積内訳。独立レビュー rev107 の指摘 1）
+AUDIENCES = ("社内", "客先")   # 目録の audience に書ける値（書かなければ客先向け）
+FIXED_PRIVATE = {"DOC-P90": ("単金", "見積")}    # 目録の印・audience に依らず道具の側でも持つとみなす（見積内訳。独立レビュー rev107 の指摘 1・4）
+
+
+def internal(d: dict) -> bool:
+    """社内向けの文書か（目録の audience: 社内）。audience が無い文書は客先向け。知らない値（社内用・内部など）は社内向けとみなして
+    公開に載せず、Q4 が名前を出す。見積内訳は audience に依らず社内向け（独立レビュー rev107 の指摘 4・統括 2026-12-25）。"""
+    a = _s(d.get("audience"))
+    return a == "社内" or (bool(a) and a not in AUDIENCES) or _s(d.get("id")) in FIXED_PRIVATE
+
+
 NO_MARK = "公開に出してよいと分かる印が無い中身"   # 印が無い・空・形が違う・知らない語のとき（載せない側に倒す）
 
 
@@ -145,6 +151,38 @@ def fictional_names(root: pathlib.Path) -> bool:
     return isinstance(meta, dict) and isinstance(meta.get("names"), str) and meta["names"].strip() == NAMES_MARK
 
 
+PUBLIC_INTERNAL = ("DOC-X05",)   # 公開のサイトに載せられる社内向けの文書（道具の中の一覧。目録の印は載せない側に倒すことだけができる）
+INTERNAL_NOTE = "社内向けの文書（客先には出さない）"   # 社内向けの HTML の頁の上の 1 行（tools/render.py が入れる）
+
+
+def public_gate(d: dict, fictional: bool = False, hits: list[str] | tuple = ()) -> str:
+    """公開の関門（公開のサイト、または公開か非公開か分からないサイトに載せてよいか。統括 2026-12-25）。載せてよければ空、
+    だめなら理由。テーラリング（成果物一覧の頁のリンク・ファイル名）と tools/render.py（載せる直前の本文の単金・見積）と
+    tools/build_pages.py（公開の木に入るファイル。public_file_gate）が使う。
+    1. 道具の一覧（PUBLIC_INTERNAL）に無い社内向けの文書は載せない（見積内訳は一覧に無いので、目録が欠けても書き違えても載らない）
+    2. 目録の holds_private の中身のうち架空の名前の印で外れないものがあれば載せない（印が無い・空・形違い・知らない語も載せない）
+    3. 本文に単金・見積の数（spec_check の K5 と同じ判定）があれば載せない"""
+    if _s(d.get("id")) not in PUBLIC_INTERNAL:
+        return "公開に載せられる社内向けの文書の一覧に無い"
+    left = private_items(d, fictional)
+    if left:
+        return f"{'・'.join(left)}を持つ"
+    if hits:
+        return f"本文に単金・見積の数がある（{'・'.join(list(dict.fromkeys(hits))[:4])}）"
+    return ""
+
+
+def public_file_gate(rel: str, text: str = "") -> str:
+    """公開の木に入るファイル 1 つの関門（tools/build_pages.py）。名前の先頭の成果物 ID が見積内訳、または社内向けの頁の印があるのに
+    道具の一覧に無いなら、理由を返す（目録やテーラリングが壊れても、公開の木に社内向けの文書を入れない）。"""
+    did = pathlib.PurePosixPath(rel).name.split("_")[0]
+    if did in FIXED_PRIVATE:
+        return "見積内訳は公開に載せない"
+    if INTERNAL_NOTE in text and did not in PUBLIC_INTERNAL:
+        return "社内向けの頁で、公開に載せられる社内向けの文書の一覧に無い"
+    return ""
+
+
 def private_items(d: dict, fictional: bool = False) -> list[str]:
     """公開のサイトに載せない中身のうち、この案件で効くもの。架空の印のある案件では個人の名前だけを外す（単金・見積は外さない）。"""
     return [x for x in holds_private(d) if not (fictional and x == NAME_ITEM)]
@@ -158,7 +196,13 @@ def reason_ok(v) -> bool:
     return isinstance(v, str) and bool(v.strip()) and not UNDECIDED.fullmatch(v.strip())
 
 
-def date_ok(v, today: dt.date | None = None) -> bool:
+def today() -> dt.date:
+    """日本の今日（CI の UTC で、日本の朝に書いた今日の日付を先の日と読まない。独立レビュー rev107 の (c)）。"""
+    from zoneinfo import ZoneInfo
+    return dt.datetime.now(ZoneInfo("Asia/Tokyo")).date()
+
+
+def date_ok(v, today_: dt.date | None = None) -> bool:
     """決めた日が本当にある日付（YYYY-MM-DD）で、今日より後でないか。"""
     if isinstance(v, dt.datetime):
         v = v.date()
@@ -167,7 +211,7 @@ def date_ok(v, today: dt.date | None = None) -> bool:
             v = dt.date.fromisoformat(v.strip())
         except ValueError:
             return False
-    return isinstance(v, dt.date) and v <= (today or dt.date.today())
+    return isinstance(v, dt.date) and not isinstance(v, bool) and v <= (today_ or today())
 
 
 def open_internal(row: dict | None) -> bool:
@@ -209,13 +253,13 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None, fictional: b
         # - 行が無く、目録で既定で載せる（pages: 出す）: 非公開のサイトでだけ載る（既定）。「出さない」の行で止まる
         # - 個人の名前は、参画者の表に架空の印（meta.names: fictional）がある案件では公開でも載せてよい（印が無い・読めないときは載せない）
         closed = mine is not None and _s(mine.get("pages")) == "出さない"
-        priv = private_items(d, fictional)
-        out["holds_private"] = priv
+        gate = public_gate(d, fictional)
+        out["holds_private"], out["gate"] = private_items(d, fictional), gate
         if open_internal(mine):
-            out["private_only"] = "行" if priv else ""
+            out["private_only"] = "行" if gate else ""
         elif _s(d.get("pages")) == "出す" and not closed:
             out["private_only"] = "既定"
-        out["pages"] = "出す" if open_internal(mine) and not priv else "出さない"
+        out["pages"] = "出す" if open_internal(mine) and not gate else "出さない"
     out["pages"] = out["pages"] if out["pages"] in PAGES else "出す"
     out["parts"] = base["parts"] if out["only"] == base["only"] else {}   # 章の名前の差し替えは、初期値と同じ節に絞るときだけ
     out["initial"] = base["create"]
@@ -313,6 +357,15 @@ def activity_keys(tbl: dict, name: str, mine: dict | None = None) -> list[str]:
 
 
 def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
+    """_check に、目録の audience の知らない値の知らせを足す（落とさず名前を出す。見積内訳だけは決め打ちで社内向け）。"""
+    odd = [("warn", "Q4", f"{d['id']} の audience が「{_s(d.get('audience'))}」（書けるのは {'・'.join(AUDIENCES)}。書かなければ客先向け）。"
+                          + "社内向けとみなし、公開のサイトに載せない")
+           for d in (catalog or {}).get("documents") or [] if isinstance(d, dict) and d.get("id")
+           and _s(d.get("audience")) and _s(d.get("audience")) not in AUDIENCES]
+    return odd + _check(root, catalog)
+
+
+def _check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
     """[(level, code, msg)]。Q4 原本の形の誤り / Q4.理由 作らない・初期値から変えた文書に理由が無い /
     Q4.初期値 人が決めた値が今の初期値と違う / Q4.写し auto: true の行に書いてある値が今の初期値と違う。"""
     p = pathlib.Path(root) / FILE
@@ -356,8 +409,8 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
             if internal(d) and _s(r.get("pages")) == "出す" and not open_internal(r):
                 out.append(("error", "Q4", f"{name} は社内向けの文書なので、Pages に出すには理由（reason）と決めた日（decided_on。YYYY-MM-DD で今日まで）の"
                                            "両方が要る（無いうち・TBD や未定のうちは出さない）"))
-            elif internal(d) and open_internal(r) and info(d).get("holds_private", holds_private(d)):
-                out.append(("warn", "Q4", f"{name} は{'・'.join(info(d).get('holds_private', holds_private(d)))}を持つので、リポジトリと Pages のサイトが非公開と"
+            elif internal(d) and open_internal(r) and info(d).get("gate", public_gate(d)):
+                out.append(("warn", "Q4", f"{name} は公開に載せられない（{info(d).get('gate', public_gate(d))}）。リポジトリと Pages のサイトが非公開と"
                                           "確かめられたときだけ載る（公開のとき・確かめられないときは Pages の組み立てが止まる）"))
             if r.get("only") is not None:
                 have = {s for part in d.get("parts") or [] for s in part.get("sections") or []}

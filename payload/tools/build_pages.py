@@ -105,6 +105,21 @@ def _copy_listed(src: Path, dst: Path, private: bool) -> tuple[list[str], list[s
     return copied, stops
 
 
+def gate_files(out: Path) -> list[tuple[str, str]]:
+    """公開の木（名前が _ で始まらないファイル）に入った社内向けの文書を外す。(外したファイル, 理由)。"""
+    import tailor
+    hits = []
+    for p in sorted(out.rglob("*")):
+        if not p.is_file() or p.name.startswith("_") or any(x.startswith("_") for x in p.relative_to(out).parts[:-1]):
+            continue
+        text = p.read_text(encoding="utf-8", errors="ignore") if p.suffix == ".html" else ""
+        why = tailor.public_file_gate(p.relative_to(out).as_posix(), text)
+        if why:
+            p.unlink()
+            hits.append((p.relative_to(out).as_posix(), why))
+    return hits
+
+
 def private_bar(files: list[str]) -> str:
     if not files:
         return ""
@@ -135,6 +150,7 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
             depth = len(page.relative_to(dst).parts) - 1
             _inject(page, preview_bar(number, title, "../" * (depth + 2)))
         listed.append((number, title))
+    blocked = gate_files(out)   # 公開の関門（tools/tailor.py の public_file_gate）。非公開のサイトでも、名前が _ で無い物は公開の扱いで見る
     index = out / "index.html"
     if not index.exists():
         index.write_text('<!doctype html><html lang="ja"><head><meta charset="utf-8">'
@@ -145,10 +161,15 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
     bar = index_bar(listed) + private_bar(main_private)
     if bar:
         _inject(index, bar)
+    if blocked:
+        print("build_pages: 公開の木に入れられない社内向けの文書を外した（" + "・".join(f"{r}: {w}" for r, w in blocked)
+              + "）。目録の audience とテーラリングの行を直す", file=sys.stderr)
     if stops:
         print("build_pages: リポジトリか Pages のサイトが公開、または公開の範囲を確かめられないのに、単金・見積・個人の名前を持つ"
               f"社内向けの文書に「出す」の行がある（{'・'.join(stops)}）。テーラリングの行を消すか、非公開にして確かめられるようにする",
               file=sys.stderr)
+        return 1
+    if blocked:
         return 1
     print(f"build_pages: main={'あり' if main and main.is_dir() else 'なし'}・プレビュー {len(listed)} 件"
           f"・非公開のサイトでだけ載せる社内向けの頁 {len(main_private)} 件 → {out}")

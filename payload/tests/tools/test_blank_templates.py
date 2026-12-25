@@ -91,6 +91,100 @@ def test_結合テストの空の原本は_内部結合と外部結合の段ご�
     assert len({x["id"] for x in items}) == len(items)
 
 
+# ---------------------------------------------------------------- 比べ方（置いてある見本が古いかを、字と体裁の両方で見る）
+def _xlsx(path: pathlib.Path, change=None) -> pathlib.Path:
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["項目", "中身"])
+    ws.append(["名前", "ここに名前を書く"])
+    if change:
+        change(ws)
+    wb.save(path)
+    return path
+
+
+def _pptx(path: pathlib.Path, change=None) -> pathlib.Path:
+    from pptx import Presentation
+    from pptx.util import Pt
+    deck = Presentation()
+    box = deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(Pt(10), Pt(10), Pt(200), Pt(40))
+    box.text_frame.text = "ここに題を書く"
+    if change:
+        change(box)
+    deck.save(str(path))
+    return path
+
+
+def _docx(path: pathlib.Path, change=None) -> pathlib.Path:
+    from docx import Document
+    doc = Document()
+    run = doc.add_paragraph().add_run("ここに本文を書く")
+    if change:
+        change(run)
+    doc.save(str(path))
+    return path
+
+
+def _set(obj, name, value):
+    setattr(obj, name, value)
+
+
+def _looks():
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from pptx.util import Pt
+    return {
+        "行の高さ": (_xlsx, lambda ws: _set(ws.row_dimensions[1], "height", 21)),
+        "列の幅": (_xlsx, lambda ws: _set(ws.column_dimensions["A"], "width", 30)),
+        "字の大きさ": (_xlsx, lambda ws: _set(ws["A1"], "font", Font(sz=14))),
+        "字の位置": (_xlsx, lambda ws: _set(ws["A1"], "alignment", Alignment(vertical="center"))),
+        "結合": (_xlsx, lambda ws: ws.merge_cells("A3:B3")),
+        "罫線": (_xlsx, lambda ws: _set(ws["A1"], "border", Border(top=Side(style="medium")))),
+        "塗り": (_xlsx, lambda ws: _set(ws["A1"], "fill", PatternFill("solid", fgColor="FFDDEEFF"))),
+        "図形の位置": (_pptx, lambda box: _set(box, "left", Pt(50))),
+        "図形の字の大きさ": (_pptx, lambda box: _set(box.text_frame.paragraphs[0].font, "size", Pt(30))),
+        "Word の字の大きさ": (_docx, lambda run: _set(run.font, "size", Pt(20))),
+    }
+
+
+def test_体裁だけが変わった見本を_古いと知らせ_作り直しで書き換える(tmp_path):
+    """体裁の道具を直しても字は変わらない。字だけを比べると、作り直しても「書き換え 0 件」で古い体裁の見本が置かれ続ける。"""
+    fresh, dest = tmp_path / "fresh", tmp_path / "docs/blank"
+    fresh.mkdir()
+    dest.mkdir(parents=True)
+    _xlsx(fresh / "a.xlsx", lambda ws: _set(ws.row_dimensions[1], "height", 21))
+    _xlsx(dest / "a.xlsx")
+    assert [x.split(":")[0] for x in B.sync_dir(fresh, dest, tmp_path, write=False)] == ["体裁が違う"]
+    B.sync_dir(fresh, dest, tmp_path, write=True)
+    assert B.sync_dir(fresh, dest, tmp_path, write=False) == []
+    assert (dest / "a.xlsx").read_bytes() == (fresh / "a.xlsx").read_bytes()
+
+
+@pytest.mark.parametrize("name", list(_looks()))
+def test_体裁の違いを_1_つずつ見分ける(tmp_path, name):
+    make, change = _looks()[name]
+    suffix = {_xlsx: ".xlsx", _pptx: ".pptx", _docx: ".docx"}[make]
+    a, b = make(tmp_path / f"a{suffix}"), make(tmp_path / f"b{suffix}", change)
+    assert B.text_of(a) == B.text_of(b)   # 字は同じ
+    assert not B.same(a, b)
+
+
+@pytest.mark.parametrize("make", [_xlsx, _pptx, _docx])
+def test_作った時刻と文書情報だけの違いは_同じとみなす(tmp_path, make):
+    """毎回「違う」になると、作り直すたびに全部の見本が書き換わり、本当に変わった物が分からなくなる。"""
+    import zipfile
+    a = make(tmp_path / f"a.{make.__name__[1:]}")
+    b = tmp_path / f"b.{make.__name__[1:]}"
+    with zipfile.ZipFile(a) as src, zipfile.ZipFile(b, "w") as out:
+        for n in src.namelist():
+            data = src.read(n)
+            if n == "docProps/core.xml":
+                data = data.replace(b"</cp:coreProperties>", b"<cp:category>x</cp:category></cp:coreProperties>")
+            out.writestr(zipfile.ZipInfo(n, (2030, 1, 2, 3, 4, 6)), data)
+    assert a.read_bytes() != b.read_bytes()
+    assert B.same(a, b)
+
+
 @GENERIC
 def test_置いてある空の原本が_目録と原本の形に合っている(tmp_path):
     B.write_sources(ROOT, catalog(), tmp_path)

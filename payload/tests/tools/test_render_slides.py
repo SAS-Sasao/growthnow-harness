@@ -896,7 +896,7 @@ def _org_ok(path, items):
             texts.setdefault(n, []).append([p.text for p in paras])
             for it in items:   # 名前は途中で折らない（1 行に入る幅の箱）
                 for p in paras:
-                    if it["name"] and p.text.startswith(it["name"]):
+                    if it.get("name") and p.text.startswith(it["name"]):
                         assert rs.est_lines(p.text, inner, p.runs[0].font.size.pt) == 1, (it["name"], a.width)
                         assert p.runs[0].font.bold and p.runs[0].font.size.pt == rs.SIZES["box"]   # 名前が主（太字・縮めない）
     return prs, texts

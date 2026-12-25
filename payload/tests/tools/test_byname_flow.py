@@ -353,3 +353,20 @@ def _type_size(case):
     import render_slides
     sizes = {r.font.size.pt for t in case["tables"] for row in t.rows for c in row.cells for p in c.text_frame.paragraphs for r in p.runs if r.font.size}
     assert sizes and min(sizes) >= render_slides.MIN_PT, sizes
+
+
+# ---------------------------------------------------------------- レビュー記録表との突き合わせ
+@given(parsers.re(r"PJ 計画書の (?P<ver>\S+) のレビュー記録表に、レビューをした人として (?P<who>.+) だけがいる"))
+def _ledger(case, ver, who):
+    import review_sheet
+    import test_review_sheet
+    p = case["root"] / "deliverables/10-PJ管理/DOC-P01_PJ計画書" / review_sheet.DP.REVIEW / "DOC-P15_レビュー指摘表_DOC-P01_PJ計画書.xlsx"
+    p.parent.mkdir(parents=True)
+    test_review_sheet._ledger(p, {"id": "DOC-P01", "name": "PJ 計画書"}, [], log=[
+        {"round": 1, "rtype": "客先", "version": ver, "person": who, "work": "レビュー", "date": "2027-01-09", "hours": 1}])
+
+
+@then(parsers.re(r"(?P<who>.+) が PJ 計画書の v1 のレビュー記録表にいないことが、警告で出る"))
+def _not_in_ledger(case, who):
+    got = [w for w in case["res"]["warnings"] if "レビュー記録表" in w and who in w]
+    assert len(got) == 1 and "DOC-P01" in got[0] and "v1" in got[0], case["res"]["warnings"]

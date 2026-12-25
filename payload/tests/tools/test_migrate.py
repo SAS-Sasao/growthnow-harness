@@ -4,6 +4,7 @@
 道具の呼び方: `deliverable_paths.py migrate --root <案件>`（続きから・べき等）・`migrate --undo`（移す前に戻す）。
 """
 import hashlib
+import re
 import importlib
 import pathlib
 
@@ -290,3 +291,103 @@ def test_案件が足した段の無い文書は工程の直下が今の置き�
     assert m.leftovers(root / "deliverables", cat) == []
     assert [x.split(":")[0] for x in m.undecided(cat)] == ["DOC-T50"]
     assert "test_level" in m.undecided(cat)[0]
+
+
+# ---------------------------------------------------------------- 目録に段の表が無い（同期で前の目録が衝突として残った案件）
+# 案件が docs/documents.yaml を直していると、同期は目録を上書きせず .harness/conflicts/ に置く。前の目録には段の表
+# （legend.by_phase・legend.subfolders）が無いので、道具の表が空になる。そのまま移すとインフラの文書が 90-その他 へ入る（#106 の 3 回目のレビュー 3-1）
+GAP_SAYS = ("legend.by_phase", "legend.subfolders", ".harness/conflicts/docs/documents.yaml", "目録の衝突を先に解いてから",
+            "tools/render.py", "文書の行の phase・test_level も新しい目録から写す")
+
+
+@pytest.fixture
+def no_tables(monkeypatch):
+    monkeypatch.setattr(dp(), "BY_PHASE", {})
+    monkeypatch.setattr(dp(), "LEVELS", {})
+
+
+def test_目録に段の表が無いと_1_件も移さずに止め_解く所と打つ命令を出す(tmp_path, capsys, no_tables):
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert migrate(root) != 0
+    assert snapshot(out) == before   # 移動の記録も書かない
+    said = capsys.readouterr().out
+    assert all(x in said for x in GAP_SAYS), said
+    assert dp().pending(out, yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))).startswith(dp().LEGEND_GAP)
+
+
+def test_目録に段の表が無いと_作り直しは何も作らずに止まり_check_も同じ案内を出す(tmp_path, capsys, no_tables):
+    import render
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    before = snapshot(out)
+    assert render.main(["--root", str(root)]) == 1
+    assert snapshot(out) == before
+    said = capsys.readouterr().out
+    assert all(x in said for x in GAP_SAYS) and not any(x.startswith("render: ") for x in said.splitlines()), said
+    elsewhere = tmp_path / "別の出し先"
+    assert render.main(["--root", str(root), "--out", str(elsewhere)]) == 1 and not elsewhere.exists()   # 移さない出し先でも作らない
+    capsys.readouterr()
+    assert render.main(["--check", "--root", str(root)]) == 1
+    said = capsys.readouterr().out
+    assert all(x in said for x in GAP_SAYS), said
+
+
+def test_段の表が無いまま移して_90_その他_に入った道具の物だけが_表を戻した後に正しい所へ移る(tmp_path):
+    """道具の物は、道具が付ける名前のフォルダの中で、作った物の記録と合う物と、レビュー指摘表の置き場所の物だけ。
+    人が置いた物（ID で始まる控えのフォルダ・中身を直した物・メモや画像）は動かさず、同じ中身でも消さない。全体は止まらない。"""
+    import made_files
+    root = flat_case(tmp_path)
+    out = root / "deliverables"
+    (out / "90-その他").mkdir()
+    for p in sorted((out / "60-インフラ").glob("DOC-I*")):   # 表の無いまま前の道具で移した形（文書のフォルダごと 90-その他 へ）
+        p.rename(out / "90-その他" / p.name)
+    (out / "60-インフラ").rmdir()
+    made = [k for k in snapshot(out) if k.startswith("90-その他/") and "/_レビュー/" not in k]
+    made_files.write(root, out, made)   # 移したときに作った物の記録も付いてきた（made_files.follow）
+    i01 = "90-その他/DOC-I01_インフラ方針書/DOC-I01_インフラ方針書.html"
+    i02 = "90-その他/DOC-I02_インフラ設計書/DOC-I02_インフラ設計書.html"
+    human = {
+        "90-その他/DOC-I01_インフラ方針書_控え/DOC-I01_インフラ方針書.html": (out / i01).read_bytes(),   # (a) ID で始まる人のフォルダに同じ中身の写し
+        "90-その他/DOC-I11_環境一覧/メモ.txt": "人のメモ".encode(),                                      # (c) メモ
+        "90-その他/DOC-I11_環境一覧/構成.png": b"\x89PNG\r\n",                                       # (c) 画像
+    }
+    for rel, body in human.items():
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_bytes(body)
+    (out / i02).write_text("人が直した中身", encoding="utf-8")   # (b) 道具の名前のまま中身を直した物
+    before = snapshot(out)
+    assert migrate(root) == 0   # 止まらない
+    stay = {*human, i02}
+    want = {(k if k in stay else C.MOVES_FLAT[re.sub(r"^90-その他/", "60-インフラ/", k)]) if k.startswith("90-その他/") else C.MOVES_FLAT.get(k, k): v
+            for k, v in before.items()}
+    assert after(out) == {k: v for k, v in want.items() if k != made_files.RECORD}, sorted(set(after(out)) ^ set(want))
+    assert (out / "30-設計/31-基本設計/DOC-I02_インフラ設計書/_レビュー/雛形").is_dir()   # レビュー指摘表の雛形もいっしょに移る（d）
+    assert sorted(dp().leftovers(out)) == sorted(["90-その他/DOC-I11_環境一覧/メモ.txt", "90-その他/DOC-I11_環境一覧/構成.png", i02])
+    assert not (out / "60-インフラ").exists()
+
+
+MADE_HTML = ('<!DOCTYPE html><html lang="ja"><head><link rel="stylesheet" href="../../assets/doc.css"></head><body><main>{}</main>'
+             '<script src="../../assets/doc.js"></script></body></html>\n')
+
+
+def test_作った物の記録が無い案件でも_90_その他_の道具の物だけが移り_人の物は残る(tmp_path):
+    """記録（.harness/made-files.txt）の無い案件は、文書の中の印と、移す先が道具の作り得る置き場所と名前か、で見分ける（made_files.own）。"""
+    import made_files
+    root = C.make(tmp_path)
+    out = root / "deliverables"
+    i01 = "90-その他/DOC-I01_インフラ方針書"
+    files = {
+        f"{i01}/DOC-I01_インフラ方針書.html": MADE_HTML.format("道具の物"),            # (d) 道具の物
+        f"{i01}/DOC-I01_インフラ方針書_提出版.html": MADE_HTML.format("名前を変えた写し"),   # 人の控え（名前に字を足した）
+        f"{i01}/DOC-I01_インフラ方針書.md": "人のメモ\n",                                # 人の物
+    }
+    for rel, body in files.items():
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_text(body, encoding="utf-8")
+    assert made_files.read(root) is None
+    assert migrate(root) == 0   # 止まらない（TypeError も出さない）
+    assert (out / "20-要件定義/DOC-I01_インフラ方針書/DOC-I01_インフラ方針書.html").read_text(encoding="utf-8") == MADE_HTML.format("道具の物")
+    left = {k for k in snapshot(out) if k.startswith("90-その他/")}
+    assert left == {f"{i01}/DOC-I01_インフラ方針書_提出版.html", f"{i01}/DOC-I01_インフラ方針書.md"}, left

@@ -464,7 +464,7 @@ def test_KO_UT_36_公開のリポジトリで架空の印の無い名前はPK6(t
     (root / "docs/01-requirements/02-business/stakeholders.yaml").write_text(yaml.safe_dump(st, allow_unicode=True), encoding="utf-8")
     res = kickoff.check(_agreed(cl), cl, root, today=TODAY, private=private)   # None は確かめられなかった（公開とみなす）
     assert (("error", "PK6") in [(lv, c) for lv, c, _ in res]) is err
-    assert kickoff.repo_private(root, run=lambda *a, **k: (1, "")) is None   # gh が答えないときは分からない
+    assert kickoff.repo_private(root, run=lambda *a, **k: (1, ""), env={}) is None   # gh が答えないときは分からない（CI の event は見せない）
 
 
 def test_KO_UT_37_決める人と窓口に名前が無ければ警告ほかは知らせ(tmp_path, cl):
@@ -677,3 +677,79 @@ def test_仕様のidが全部試験にある():
     names = " ".join(n for n in globals() if n.startswith("test_"))
     for it in spec["items"]:
         assert it["id"].replace("-", "_") in names, f"{it['id']} の試験が無い"
+
+
+# ---------------------------------------------------------------- 公開・非公開の見分けと名前の検査（独立レビュー T1）
+# 公開か非公開かは CI の event（GITHUB_EVENT_PATH の repository.private）、無ければ gh（GH_TOKEN）。どちらでも分からなければエラーのまま
+# （実名を公開に出したら戻せないため緩めない）。名前の検査は取り決めの検査から切り離し、参画者の表があればいつも見る
+VIS = {"公開": False, "非公開": True, "分からない": None}
+NAMES = {
+    "実名": {"items": [{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "name": "山田 花子", "decides": ["要件の確定"]}]},
+    "架空の印": {"meta": {"names": "fictional"},
+              "items": [{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "name": "山田 花子", "decides": ["要件の確定"]}]},
+    "名前は未確認": {"items": [{"id": "SH-01", "role": "発注元の PM", "dept": "情報システム部", "decides": ["要件の確定"]}]},
+}
+
+
+def _where(monkeypatch, tmp_path, ctx, vis):
+    """手元・CI の PR・予定の実行の環境を作る。gh は vis を答える（分からないときは答えない）。"""
+    import gh_rest
+    for k in ("GITHUB_EVENT_PATH", "GITHUB_ACTIONS", "GH_TOKEN", "GITHUB_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("GH_REPO", "o/r")
+    asked = []
+
+    def fake(cmd, cwd, timeout=60):
+        asked.append(cmd)
+        if VIS[vis] is None:
+            return (1, "HTTP 401")
+        return (0, '{"visibility": "%s"}' % ("private" if VIS[vis] else "public"))
+    monkeypatch.setattr(gh_rest, "sh", fake)
+    if ctx != "手元":
+        monkeypatch.setenv("GITHUB_ACTIONS", "true")
+        ev = tmp_path / "event.json"
+        if ctx == "CI の PR" and VIS[vis] is not None:
+            ev.write_text('{"pull_request": {"number": 1}, "repository": {"private": %s}}' % ("true" if VIS[vis] else "false"), encoding="utf-8")
+        else:   # 予定の実行の event には repository が無い（GitHub の文書で schedule の payload は Not applicable）
+            ev.write_text('{"schedule": "0 0 * * *"}', encoding="utf-8")
+            monkeypatch.setenv("GH_TOKEN", "x")
+        monkeypatch.setenv("GITHUB_EVENT_PATH", str(ev))
+    return asked
+
+
+@pytest.mark.parametrize("ko", ["あり", "対象外", "無し"])
+@pytest.mark.parametrize("names", list(NAMES))
+@pytest.mark.parametrize("ctx", ["手元", "CI の PR", "予定の実行"])
+@pytest.mark.parametrize("vis", list(VIS))
+def test_KO_UT_53_実名は非公開と分かったときだけ通り_分からなければ理由と次の手つきで止まる(tmp_path, monkeypatch, cl, vis, ctx, names, ko):
+    import spec_check
+    root = _project(tmp_path / "p")
+    (root / "docs/01-requirements/02-business/stakeholders.yaml").write_text(yaml.safe_dump(NAMES[names], allow_unicode=True), encoding="utf-8")
+    if ko != "無し":
+        doc = _agreed(cl)
+        if ko == "対象外":
+            doc["agreements"]["members"] = {"status": "対象外", "reason": "体制は別の契約書の体制表で決めるため"}
+        (root / kickoff.FILE).write_text(yaml.safe_dump(doc, allow_unicode=True), encoding="utf-8")
+    _where(monkeypatch, tmp_path, ctx, vis)
+    rep = spec_check.Report()
+    spec_check.check_kickoff(spec_check.Repo(root, rep), rep, None)
+    pk6 = [i for i in rep.items if i["code"] == "PK6"]
+    want = names == "実名" and VIS[vis] is not True
+    assert bool(pk6) is want and all(i["level"] == "error" for i in pk6)
+    if want and VIS[vis] is None:   # 分からなかった理由と次の手
+        m = pk6[0]["msg"]
+        assert "確かめられない" in m and ("GH_TOKEN" in m or "gh auth" in m)
+
+
+def test_KO_UT_54_検査を呼ぶworkflowの段は全部GH_TOKENを渡す():
+    found = 0
+    for f in sorted((ROOT / ".github/workflows").glob("*.yml")):
+        wf = yaml.safe_load(f.read_text(encoding="utf-8"))
+        top = (wf.get("env") or {})
+        for jn, job in (wf.get("jobs") or {}).items():
+            for st in job.get("steps") or []:
+                if "tools/spec_check.py" in str(st.get("run") or ""):
+                    found += 1
+                    env = {**top, **(job.get("env") or {}), **(st.get("env") or {})}
+                    assert "GH_TOKEN" in env, f"{f.name} {jn} の段「{st.get('name')}」に GH_TOKEN が無い（公開か非公開かを聞けない）"
+    assert found >= 4

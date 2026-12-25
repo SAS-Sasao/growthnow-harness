@@ -37,6 +37,7 @@ import unicodedata
 import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import made_files  # noqa: E402
 import tailor  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -519,6 +520,7 @@ def migrate(root: pathlib.Path, catalog: dict | None = None, today: str | None =
     done = 0
     if items and items[-1].get("status") == "途中":   # 前に止まった分を先に終える
         _run(out, items[-1].get("moves") or [])
+        made_files.follow(root, [(r["from"], r["to"]) for r in items[-1].get("moves") or []])
         items[-1]["status"] = "済"
         _write_records(out, items)
         done = len(items[-1].get("moves") or [])
@@ -533,6 +535,7 @@ def migrate(root: pathlib.Path, catalog: dict | None = None, today: str | None =
                   "count": len(rows), "moves": rows})
     _write_records(out, items)
     _run(out, rows)
+    made_files.follow(root, [(r["from"], r["to"]) for r in rows])   # 作った物の記録の置き場所も移す（移した後も道具の物と分かるように）
     items[-1]["status"] = "済"
     _write_records(out, items)
     return done + len(rows)
@@ -570,6 +573,7 @@ def undo(root: pathlib.Path) -> int:
             made.append(d)
             d = d.parent
     _remove_empty(made)
+    made_files.follow(pathlib.Path(root), [(r["to"], r["from"]) for r in last.get("moves") or []])
     last["status"] = "戻した"
     _write_records(out, items)
     return len(todo)

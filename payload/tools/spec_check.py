@@ -269,6 +269,24 @@ def walk(obj, key=None):
         yield key, obj
 
 
+def id_lines(path: pathlib.Path) -> dict[tuple[str, str], set[int]]:
+    """（一番上の欄の名前（items など）, id）→ その id の行の番号（1 から）。API の定義（paths）は x-id を見る。
+    ファイルを 1 回だけ読んで全部の id の表を作る（id ごとに読み直すと、重なりが多いときに何分も掛かる）。"""
+    def pairs(node):
+        return [(k.value, v) for k, v in node.value] if isinstance(node, yaml.MappingNode) else []
+
+    out: dict[tuple[str, str], set[int]] = {}
+    for key, v in pairs(yaml.compose(path.read_text(encoding="utf-8"), Loader=yaml.SafeLoader)):
+        name, rows = "id", v.value if isinstance(v, yaml.SequenceNode) else []
+        if key == "paths":
+            name, rows = "x-id", [op for _, ops in pairs(v) for _, op in pairs(ops)]
+        for row in rows:
+            for k, x in pairs(row):
+                if k == name and isinstance(x, yaml.ScalarNode):
+                    out.setdefault((key, x.value), set()).add(x.start_mark.line + 1)
+    return out
+
+
 def as_list(v) -> list:
     if v is None:
         return []
@@ -326,38 +344,50 @@ class Repo:
 
         # ID の登録簿（定義する場所は 1 つ。functions.yaml と詳細の画面は既存の ID を広げるだけ）
         self.ids: dict[str, str] = {}
-        self.twice: set[tuple[str, str]] = set()   # 同じファイルの中で重なった（ID, ファイル）
+        self.rows: dict[tuple[str, str], list[str]] = {}   # （ID, ファイル）→ その ID の行がある欄（重なりを見る）
         self.deleted: dict[str, str] = {}   # 削除にした行（status: 削除。ID は使い回さないので行は残す）の ID → 置き換え先（replaced_by）
         defs = [(self.rp(n), d, False) for n, d in self.req.items()]
         defs += [(self.dp(n), d, n in EXTENDS) for n, d in self.design.items()]
         defs += [(DECISIONS, self.decisions, False)] if self.decisions else []
         for where, doc, extends in defs:
-            for it in items_of(doc) + ([i for i in doc.get("processes", []) if isinstance(i, dict)] if isinstance(doc, dict) else []):
+            rows = [("items", i) for i in items_of(doc)]
+            rows += [("processes", i) for i in doc.get("processes", []) if isinstance(i, dict)] if isinstance(doc, dict) else []
+            for key, it in rows:
                 if extends and it.get("id") in self.ids:
+                    self.rows.setdefault((it["id"], where), []).append(key)   # 要件の行を広げる（定義ではない）。ファイルの中の重なりは見る
                     continue
-                self.define(it.get("id"), where)
+                self.define(it.get("id"), where, key)
                 if it.get("id") and str(it.get("status") or "").strip() == "削除":
                     rb = it.get("replaced_by")
                     self.deleted[str(it["id"])] = "・".join(map(str, rb)) if isinstance(rb, list) else str(rb or "").strip()
         dmw = self.rp("data-model.yaml") if "data-model.yaml" in self.req else ""
         for a in (self.req.get("data-model.yaml") or {}).get("areas") or [] if dmw else []:   # データモデル（概念）の主題領域（DA-NN）
             if isinstance(a, dict):
-                self.define(a.get("id"), dmw)
+                self.define(a.get("id"), dmw, "areas")
         aw = self.dp("architecture.yaml") if "architecture.yaml" in self.design else ""
         for x in (self.design.get("architecture.yaml") or {}).get("data_protection") or [] if aw else []:   # 異常とデータの保護（DP-NN）
             if isinstance(x, dict):
-                self.define(x.get("id"), aw)
+                self.define(x.get("id"), aw, "data_protection")
         for x in (self.req.get("traceability.yaml") or {}).get("new") or []:   # 追跡表の現行に無い新規の行（TL-NN。items の行は上で登録）
             if isinstance(x, dict):
-                self.define(x.get("id"), self.rp("traceability.yaml"))
+                self.define(x.get("id"), self.rp("traceability.yaml"), "new")
         for eid, e in self.entities.items():
             self.define(eid, e["_file"])
         for rid, r in self.rules.items():
             self.define(rid, r["_file"])
         for api_id, _op in self.api_ops():
-            self.define(api_id, "openapi.yaml")
+            self.define(api_id, str((sd / "openapi.yaml").relative_to(root)), "paths")
         for where, ut in self.units:
             self.define(ut.get("id"), where)
+        at: dict[str, dict[tuple[str, str], set[int]]] = {}   # 重なりのあるファイル → id の行番号の表
+        for (i, where), keys in self.rows.items():
+            if len(keys) > 1:
+                if where not in at:
+                    at[where] = id_lines(root / where)
+                lines = "・".join(map(str, sorted(set().union(*[at[where].get((k, str(i)), set()) for k in keys]))))
+                rep.err("Y2", where, f"{i} が同じファイルの中に {len(keys)} 回ある{f'（{lines} 行目）' if lines else ''}。同じ物なら 1 つにまとめ、"
+                                     "別の物なら 1 つを残してほかを使っていない番号に付け直す（確定したテストの名前にある番号は変えない）。"
+                                     "付け直したら、その番号を指している所（ほかの原本・feature のタグ）も直す")
         # 要件の段の想定の画面（functional-requirements.yaml の screens）。指してよい ID。定義の場所は設計の画面一覧なので ids に入れない
         screens = self.req.get("functional-requirements.yaml", {}).get("screens")
         self.assumed_screens = {str(x["id"]) for x in screens or [] if isinstance(x, dict) and x.get("id")}
@@ -390,15 +420,13 @@ class Repo:
     def dp(self, name: str) -> str:
         return self.path.get(("design", name)) or f"{self.expected_dir(DESIGN_DIR, name) or DESIGN_DIR}/{name}"
 
-    def define(self, i, where):
+    def define(self, i, where, key="items"):
         if not i:
             return
         if i in self.ids and self.ids[i] != where:
             self.rep.err("Y2", where, f"{i} が 2 か所で定義されている（{self.ids[i]}）")
-        elif i in self.ids and (i, where) not in self.twice:
-            self.twice.add((i, where))   # 3 回目からは言わない
-            self.rep.err("Y2", where, f"{i} が同じファイルの中で 2 回定義されている")
         self.ids[i] = where
+        self.rows.setdefault((i, where), []).append(key)
 
     def api_ops(self):
         for path, ops in (self.openapi.get("paths") or {}).items():

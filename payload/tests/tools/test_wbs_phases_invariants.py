@@ -429,19 +429,28 @@ def _values_of(x):
         yield str(x)
 
 
+def _split_rows(res, t, phases):
+    """切り直しの後の第 1 階層の行のうち、フェーズ t の行（人の名前の行は原本の名前に当てて引く）。"""
+    return [r for r in res.schedule if "." not in str(r["wbs"]) and (r["task"] == t or P.match(r["task"], phases) == [t])]
+
+
 def test_人が書いた値は_切り直しの前後で全部どこかに残る_乱数で作った行(tmp_path):
-    """人の値（担当・注記・状態・実績・決定・出典・任意の項目）を乱数で選んだ行に入れ、切り直しの後の計画（か、道具の知らせ）に
-    値が全部残ることを確かめる。分けて消える束ねの行の値も含む。消えてよいのは束ねの行の番号・名前・日付・先行だけ。"""
+    """人の値（担当・注記・状態・実績・決定・出典・任意の項目）を乱数で選んだ行に入れ、切り直しの後に残る所を分けて見る。
+    - 束ねでない行の値: 切り直しの後の計画に残る
+    - 束ねた行の値: 全部が「確かめる」（res.notes）に出る。そのうえで移せる物は結果にある（決定・出典は分けた行の全部に項目のまま。
+      担当とほかの項目は行き先が 1 つのときその行に）
+    計画の形は 3 つ: 原本（分けた先に新しい行がある）・分けた先が全部人の行・最初の分けた先だけが人の行（rev104 #117 の指摘）。"""
     import random
     phases = P.load_phases(make(tmp_path, {}))
-    structural = {"wbs", "task", "start", "end", "after", "depends_on", "not_after", "phase", "key", "from"}
     fields = ["by", "note", "status", "actual_start", "decision", "source", "memo", "label"]
-    all_human = 0
-    for seed in range(40):
+    forms = [PLAN, ALL_HUMAN, FIRST_HUMAN]
+    made = [0, 0, 0]
+    for seed in range(60):
         rnd = random.Random(seed)
-        plan = yaml.safe_load(PLAN if seed % 2 else ALL_HUMAN)   # 分けた先が全部人の行の束ねも材料にする（rev104 #117 の指摘）
+        form = seed % 3
+        plan = yaml.safe_load(forms[form])
         put = []
-        rows = [r for r in plan["schedule"]] + [x for x in plan["wbs"]["items"] if not x.get("from")]
+        rows = [r for r in plan["schedule"]] + [x for x in (plan.get("wbs") or {}).get("items") or [] if not x.get("from")]
         for i, r in enumerate(rnd.sample(rows, rnd.randint(1, len(rows)))):
             k = rnd.choice(fields)
             if k in r:
@@ -451,14 +460,23 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
             put.append((r.get("task"), k, v))
         res = P.split(plan, phases)
         after = res.as_plan(plan)
-        if seed % 2 == 0 and res.split_of:
-            all_human += 1   # 束ねの行に label を入れると別の名前の行になり、分けない（それも人の値が残るかを見る）
-        have = " ".join(_values_of({k: v for k, v in after.items()})) + " " + " ".join(res.notes)
-        lost = [p for p in put if p[2] not in have]
-        assert not lost, f"seed {seed}: 人の値が消えた {lost}"
-    assert all_human >= 10, f"前提: 分けた先が全部人の行の束ねを {all_human} 回しか作れていない"
-    if True:
-        assert structural  # 構造の項目は値でなく番号と日付なので、上の値の集まりに入れていない
+        if res.split_of:
+            made[form] += 1
+        notes = " ".join(res.notes)
+        kept = " ".join(_values_of({k: v for k, v in after.items()}))
+        for task, k, v in put:
+            ts = res.split_of.get(task)
+            if ts is None:
+                assert v in kept, f"seed {seed}: 束ねでない行「{task}」の {k} が計画から消えた"
+                continue
+            assert v in notes, f"seed {seed}: 束ねた行「{task}」の {k}「{v}」が確かめるに無い"
+            if k in ("decision", "source"):
+                for t in ts:
+                    got = [x for r in _split_rows(res, t, phases) for x in r.get(k) or []]
+                    assert v in got, f"seed {seed}: 束ねた行「{task}」の {k} が分けた行「{t}」に項目として無い"
+            elif len(ts) == 1 and k not in P.KEEP_OUT and k != "label":
+                assert any(v in str(r.get(k)) for r in _split_rows(res, ts[0], phases)), f"seed {seed}: 行き先 1 つの {k} が移っていない"
+    assert min(made) >= 10, f"前提: 束ねを作れた回が少ない {made}"
 
 
 # ---------------------------------------------------------------- 書き換えない文の中の名前と番号（rev104 2 回目 K4・K6）
@@ -489,11 +507,11 @@ schedule:
   - {wbs: "2.1", task: 基本設計, start: "2027-06-01", end: "2027-07-30"}
   - {wbs: "2.2", task: 詳細設計, start: "2027-07-15", end: "2027-08-27"}
   - {wbs: "3", task: 実装, start: "2027-08-28", end: "2027-09-30"}
-  - {wbs: "4", task: テスト, start: "2027-10-01", end: "2027-12-20", by: [SH-20], note: テストの取りまとめ, status: 実施中}
+  - {wbs: "4", task: テスト, start: "2027-10-01", end: "2027-12-20", by: [SH-20], note: テストの取りまとめ, status: 実施中, source: [RFP-3]}
   - {wbs: "4.1", task: 内部結合テスト, start: "2027-10-01", end: "2027-10-30"}
   - {wbs: "4.2", task: 外部結合テスト, start: "2027-11-01", end: "2027-11-15"}
-  - {wbs: "4.3", task: 総合テスト, start: "2027-11-16", end: "2027-12-05"}
-  - {wbs: "4.4", task: 受入テスト, start: "2027-12-06", end: "2027-12-20", by: [SH-99]}
+  - {wbs: "4.3", task: 総合テスト, start: "2027-11-16", end: "2027-12-05", source: MTG-2}
+  - {wbs: "4.4", task: 受入テスト, start: "2027-12-06", end: "2027-12-20", by: [SH-99], source: [MTG-1]}
 wbs:
   items:
     - {phase: "2", area: 共通, scope: 共通, task: 設計の取りまとめ, deliverable: 設計の進め方}
@@ -505,8 +523,14 @@ def test_分けた先が全部人の行の束ねの値は_人の行を書き換�
     plan = _y(root, P.PLAN)
     res = P.split(plan, P.load_phases(root))
     by = {r["task"]: r for r in res.schedule}
-    assert by["基本設計"] == {"wbs": "2", "task": "基本設計", "start": "2027-06-01", "end": "2027-07-30"}   # 人の行は書き換えない
+    # 人の行の名前・日付・担当は書き換えない。決定と出典は分けた行の全部に項目のまま写す（足すだけ。統括の決め 2026-12-25）
+    assert by["基本設計"] == {"wbs": "2", "task": "基本設計", "start": "2027-06-01", "end": "2027-07-30", "decision": ["DC-9"]}
+    assert by["詳細設計"].get("decision") == ["DC-9"] and "by" not in by["詳細設計"]
     assert by["受入テスト"].get("by") == ["SH-99"]
+    assert by["受入テスト"]["source"] == ["MTG-1", "RFP-3"]                  # 別の値があれば消さずに足す
+    assert by["内部結合テスト"]["source"] == ["RFP-3"]
+    assert by["総合テスト"]["source"] == "MTG-2"                              # 1 つしか持てない形の値は変えずに知らせる
+    assert any("総合テスト" in n and "RFP-3" in n and "MTG-2" in n for n in res.notes), res.notes
     text = " ".join(res.notes)
     for name, field, value in (("設計", "担当", "SH-18"), ("設計", "注記", "設計の取りまとめ"), ("設計", "decision", "DC-9"),
                                ("テスト", "担当", "SH-20"), ("テスト", "注記", "テストの取りまとめ"), ("テスト", "status", "実施中")):
@@ -517,8 +541,21 @@ def test_分けた先が全部人の行の束ねの値は_人の行を書き換�
     recs = sorted((root / "docs/00-project/runs").glob("*-phase-cutover.yaml"))
     assert recs, "切り直しの記録が無い"
     rec = recs[-1].read_text(encoding="utf-8")
-    for v in ("SH-18", "設計の取りまとめ", "DC-9", "SH-20", "テストの取りまとめ", "実施中"):
+    for v in ("SH-18", "設計の取りまとめ", "DC-9", "SH-20", "テストの取りまとめ", "実施中", "RFP-3"):
         assert v in rec, v
+
+
+FIRST_HUMAN = """
+schedule:
+  - {wbs: "1", task: 要件定義, start: "2027-03-01", end: "2027-05-31"}
+  - {wbs: "2", task: 設計, start: "2027-06-01", end: "2027-08-27", by: [SH-18], note: 設計の取りまとめ, decision: [DC-9], source: [RFP-2]}
+  - {wbs: "2.1", task: 基本設計, start: "2027-06-01", end: "2027-07-30"}
+  - {wbs: "2.2", task: 受注の詳細の設計書, start: "2027-07-15", end: "2027-08-27"}
+  - {wbs: "3", task: 実装, start: "2027-08-28", end: "2027-09-30"}
+wbs:
+  items:
+    - {phase: "2", area: 共通, scope: 共通, task: 設計の取りまとめ, deliverable: 設計の進め方}
+"""
 
 
 def test_最初の分けた先だけが人の行でも_束ねの値を確かめるに出す(tmp_path):
@@ -527,8 +564,15 @@ def test_最初の分けた先だけが人の行でも_束ねの値を確かめ�
         {"wbs": "1.1", "task": "基本設計", "start": "2027-06-01", "end": "2027-07-30"},
         {"wbs": "1.2", "task": "受注の詳細の設計書", "start": "2027-07-15", "end": "2027-08-27"},
     ]}
-    res = P.split(plan, P.load_phases(make(tmp_path, {})))
+    phases = P.load_phases(make(tmp_path, {}))
+    res = P.split(plan, phases)
     assert any("「設計」" in n and "SH-18" in n for n in res.notes), res.notes
+    res = P.split(yaml.safe_load(FIRST_HUMAN), phases)
+    top = {r["task"]: r for r in res.schedule if "." not in str(r["wbs"])}
+    for t in ("基本設計", "詳細設計"):
+        assert top[t].get("decision") == ["DC-9"] and top[t].get("source") == ["RFP-2"], top[t]
+    for v in ("SH-18", "設計の取りまとめ", "DC-9", "RFP-2"):
+        assert any("「設計」" in n and v in n for n in res.notes), (v, res.notes)
 
 
 # ---------------------------------------------------------------- 実績のある道具の行（rev104 #117 指摘 1）

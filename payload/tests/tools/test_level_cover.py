@@ -701,3 +701,13 @@ def test_D1_手で書いた原本の_on_は真偽値に化けると言って止�
     root = _hand_ran(tmp_path, "[{with: 本物, on: 2027-09-10, result: 合格}]")
     errs = [m for l, m in lv(root, "LV2", "error") if "ran" in m]
     assert len(errs) == 9 and all("真偽値" in m and "date" in m for m in errs)
+
+
+def test_手順は文の_list_だけ_手順の中に書いた_links_は数えない(tmp_path):
+    # 決め（2026-12-25）: 手順は文の list にし、links はシナリオかパターンの側に書く（テストの証跡の入口と同じ受け取り方）
+    its = copy.deepcopy(ITS)
+    pat = its["items"][0]["patterns"][0]
+    pat["steps"] = [{"step": "数量 1 で登録する", "links": pat.pop("links")}]
+    rows = [r for r in LC.derive(repo(make(tmp_path, **{f"{D}/06-tests/integration-tests.yaml": its}))) if r["level"] == "内部結合"]
+    assert rows and all("IT-01" not in r["covered_by"] for r in rows)
+    assert any("IT-01" in r["unconfirmed"] for r in rows)

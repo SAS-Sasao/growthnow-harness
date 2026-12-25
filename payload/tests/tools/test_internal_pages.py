@@ -398,3 +398,79 @@ def test_決めた日の今日は日本の日付で見る(monkeypatch):
             return dt.datetime(2026, 12, 25, 23, 30, tzinfo=dt.timezone.utc).astimezone(tz) if tz else dt.datetime(2026, 12, 25, 23, 30)
     monkeypatch.setattr(tailor.dt, "datetime", _Fixed)
     assert tailor.today() == dt.date(2026, 12, 26) and tailor.date_ok("2026-12-26")               # UTC は 25 日、日本は 26 日
+
+
+def _internal_in(site: pathlib.Path) -> set[str]:
+    """公開の木に入った社内向けの文書の ID（社内向けの頁の印のある HTML と、見積内訳のファイル）。"""
+    got = set()
+    for p in site.rglob("*"):
+        if p.is_file() and not p.name.startswith("_"):
+            did = p.name.split("_")[0]
+            if did == "DOC-P90" or (p.suffix == ".html" and tailor.INTERNAL_NOTE in p.read_text(encoding="utf-8", errors="ignore")):
+                got.add(did)
+    return got
+
+
+BOTH_OPEN = OPEN_ROW + X05_OPEN.replace("items:\n", "")
+
+
+def test_公開の関門_目録やテーラリングを壊しても_公開の木に入る社内向けの文書は案件概要だけで_見積内訳は_0_件(tmp_path):
+    """通す側の一覧（統括 2026-12-25）。目録の audience・holds_private は載せない側に倒すことだけができる。"""
+    import build_pages
+    import render
+    root = _p90_case(tmp_path)
+    p = root / STK
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("meta: {names: fictional}\nstakeholders: []\n", encoding="utf-8")
+    cases = [
+        ("行なし", "items: []\n", {}, set()),
+        ("両方に出すの行", BOTH_OPEN, {}, {"DOC-X05"}),
+        ("見積内訳の audience が無い", BOTH_OPEN, {"DOC-P90": {"audience": None}}, {"DOC-X05"}),
+        ("見積内訳の audience の書き違い", BOTH_OPEN, {"DOC-P90": {"audience": "社内用"}}, {"DOC-X05"}),
+        ("見積内訳の印が無い", BOTH_OPEN, {"DOC-P90": {"holds_private": None}}, {"DOC-X05"}),
+        ("見積内訳の印の鍵の書き違い", BOTH_OPEN, {"DOC-P90": {"holds_private": None, "hold_private": ["単金"]}}, {"DOC-X05"}),
+        ("案件概要の印が無い", BOTH_OPEN, {"DOC-X05": {"holds_private": None}}, set()),
+        ("案件概要の印の書き違い", BOTH_OPEN, {"DOC-X05": {"holds_private": ["個人名"]}}, set()),
+        ("決めた日が未定", BOTH_OPEN.replace("decided_on: 2026-12-25}\n", "decided_on: 未定}\n"), {}, set()),
+    ]
+    shipped = (root / "docs/documents.yaml").read_text(encoding="utf-8")
+    for i, (label, rows, edits, want) in enumerate(cases):
+        (root / "docs/documents.yaml").write_text(shipped, encoding="utf-8")
+        for did, kw in edits.items():
+            _catalog_edit(root, did, **kw)
+        tailoring(root, rows)
+        out = root / "deliverables"
+        render.render(root, out, today="2026-12-25", office_fit="off")
+        site = tmp_path / f"_pub{i}"
+        build_pages.build(out, [], site)
+        assert _internal_in(site) == want, label
+        priv = tmp_path / f"_priv{i}"
+        build_pages.build(out, [], priv, private=True)
+        assert "DOC-X05" not in want or (priv / X05_DIR / "DOC-X05_案件概要.html").exists(), label   # 非公開のサイトでも落ちない
+        if "DOC-P90" in rows:
+            assert [x for x in priv.rglob("_DOC-P90_*") if x.is_file()], label                          # 見積内訳は非公開のサイトでだけ載る
+
+
+def test_公開の関門_設計の課題に単金を書いた案件では案件概要が公開に載らず_組み立てが止まり_非公開のサイトでは載る(tmp_path):
+    import build_pages
+    import render
+    root = _p90_case(tmp_path)
+    p = root / STK
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("meta: {names: fictional}\nstakeholders: []\n", encoding="utf-8")
+    run = root / "docs/00-project/runs/2026-12-20-design.yaml"
+    run.parent.mkdir(parents=True, exist_ok=True)
+    run.write_text("run_id: 2026-12-20-design\ndesign_issues:\n  - PM の単金 1,600,000 円で見積った工数の見直し\n", encoding="utf-8")
+    tailoring(root, X05_OPEN)
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-25", office_fit="off")
+    names = _files(out)
+    assert f"{X05_DIR}/_DOC-X05_案件概要.html" in names and f"{X05_DIR}/DOC-X05_案件概要.html" not in names
+    assert [w for w in res["warnings"] if "DOC-X05" in w and "単金" in w]                          # 名前と理由を知らせる
+    assert "DOC-X05" not in (out / "index.html").read_text(encoding="utf-8")                        # 成果物一覧の頁からもリンクしない
+    site = tmp_path / "_pub"
+    assert build_pages.build(out, [], site) == 1                                                     # 公開のサイトでは止める
+    assert "DOC-X05" not in _internal_in(site)
+    priv = tmp_path / "_priv"
+    assert build_pages.build(out, [], priv, private=True) == 0
+    assert (priv / X05_DIR / "_DOC-X05_案件概要.html").exists()                                     # 非公開のサイトでは載る

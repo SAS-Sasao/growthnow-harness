@@ -1525,12 +1525,16 @@ def test_雛形の結合テスト成績書も段のフォルダに分ける():
     blanks = ROOT.parent / "docs/templates/blank/40-テスト"
     if not blanks.is_dir():
         pytest.skip("汎用版の雛形が無い（案件の側）")
-    src = ROOT / "templates/blank/原本"
-    for folder, spec in (("42-内部結合テスト", EB.SPEC), ("43-外部結合テスト", XT)):
-        want = {str(it["id"]) for it in yaml.safe_load((src / spec).read_text(encoding="utf-8"))["items"]}
+    src = ROOT / "templates/blank/原本"   # 段の分け方は成績書の道具と同じ入口（EB.load_spec）。ここでは混ぜず・漏らさないことを見る
+    every = {str(it["id"]) for spec in (EB.SPEC, XT) for it in yaml.safe_load((src / spec).read_text(encoding="utf-8"))["items"]}
+    seen = []
+    for folder, lv in (("42-内部結合テスト", "内部結合"), ("43-外部結合テスト", "外部結合")):
+        want = {str(it["id"]) for it in EB.load_spec(src, lv)}
         names = [p.name for p in (blanks / folder).rglob("DOC-T06_*.xlsx") if "_00_一覧" not in p.name]
         ids = {re.search(r"_([A-Z]+-\d+)_", n).group(1) for n in names}
-        assert ids and ids == want, (folder, names)
+        assert ids == want, (folder, names)
+        seen += sorted(ids)
+    assert sorted(seen) == sorted(every), seen   # どのシナリオもどちらか 1 つの段に 1 回だけ出る
 
 
 def test_段で分けても_シナリオ_No_はその段の仕様書の通しの番号(tmp_path):

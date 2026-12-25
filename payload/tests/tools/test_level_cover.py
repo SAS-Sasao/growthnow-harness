@@ -127,8 +127,10 @@ def found(root, code=None, release=None, level=None):
             if (code is None or c.split(".")[0] == code) and (level is None or lv == level)]
 
 
-def test_そろった案件は何も言わない(tmp_path):
-    assert [m for m in found(make(tmp_path)) if "外した" not in m] == []
+def test_そろった案件は何も言わない_模擬でつなぐ結合テストを並べる知らせだけ出す(tmp_path):
+    """見本の IT-01 は外部 IF（IF-01）を模擬でつなぐ内部結合。移し残しを見落とさないよう、止めない知らせ（LV1.模擬）で並べる（決め 2026-12-25）。"""
+    got = [(l, c, m) for l, c, w, m in LC.check(repo(make(tmp_path))) if "外した" not in m]
+    assert [(l, c) for l, c, m in got] == [("info", "LV1.模擬")] and "IT-01" in got[0][2]
 
 
 def test_設計の原本から段ごとに要るシナリオの行を導く(tmp_path):
@@ -151,7 +153,8 @@ def test_内部結合_画面の遷移と業務フローの受け渡しを確か�
     msgs = found(root, "LV1")
     assert any("SC-01→SC-02" in m for m in msgs)
     assert any("FN-001→FN-003" in m and "BP-01" in m for m in msgs)
-    assert all(lv == "error" for lv, c, _, _ in graded(LC.check(repo(root), "spec"), "spec") if c == "LV1")
+    stops = [(lv, m) for lv, c, _, m in graded(LC.check(repo(root), "spec"), "spec") if c == "LV1" and "模擬でつなぐ" not in m]
+    assert stops and all(lv == "error" for lv, m in stops)   # 模擬でつなぐ IT を並べる知らせ（LV1.模擬）は止めない（決め 2026-12-25）
 
 
 def test_外部結合_IF_ごとのシナリオと要る観点の抜けを_IF_の_ID_で言う(tmp_path):

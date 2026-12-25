@@ -5,8 +5,10 @@ import subprocess
 import pytest
 import yaml
 
+import doc_map
 import people
 import render_forms
+import render_slides as RS
 import revisions as REV
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -84,6 +86,33 @@ def test_BN_UT_08_様式に改訂の表が無ければ末尾に7列の表を足�
     d = Document()
     render_forms._append_revisions(d, given, {})
     assert [[c.text for c in r.cells] for r in d.tables[-1].rows] == [REV.HEAD, want]
+
+
+def test_BN_UT_09_表紙の作成者は初版の改版者でレビュー者と承認者はいまの版から(tmp_path):
+    v1 = {**V1, "approved_by": "SH-12", "changes": [*V1["changes"], {"by": "SH-12", "place": "4 章", "summary": "初版の画面"}]}
+    got = dict(REV.byline(rows(tmp_path, v1, V2), PP))
+    assert list(got) == ["作成者", "レビュー者", "承認者"]
+    assert [x.split("（")[0] for x in got["作成者"].split("・")] == ["佐藤 一郎", "鈴木 次郎"]
+    assert "高橋 三郎" in got["レビュー者"] and "佐藤 一郎" in got["レビュー者"]
+    assert got["承認者"].startswith("山田 花子") and "鈴木" not in got["承認者"]
+
+
+def test_BN_UT_10_所属は表紙だけに添える(tmp_path):
+    r = rows(tmp_path, V1, working=("v1案", "作成中"))
+    assert dict(REV.byline(r, PP))["承認者"] == "山田 花子（発注元 情報システム部）" and r[0]["approver"] == "山田 花子"
+
+
+def test_BN_UT_11_この文書についての段落に読む人の後ろで並ぶ(tmp_path):
+    d = {"purpose": "目的の文。", "readers": [{"who": "発注元", "why": "決める"}]}
+    by = REV.byline(rows(tmp_path, V1, working=("v1案", "作成中")), PP)
+    assert [h for h, _ in doc_map.about_sentences({**d, "byline": by})] == ["目的", "読む人", "作成者", "レビュー者", "承認者"]
+    assert [h for h, _ in doc_map.about_sentences(d)] == ["目的", "読む人"] and REV.byline([], PP) == []
+
+
+def test_BN_UT_12_表紙の人が変わるとスライドの指紋が変わる():
+    a, b = [("承認者", "山田 花子（発注元 情報システム部）")], [("承認者", "山田 花子（発注元 経営企画部）")]
+    assert RS.revisions_digest([ROW], byline=a) != RS.revisions_digest([ROW], byline=b)
+    assert RS.revisions_digest([ROW], True, byline=a) != RS.revisions_digest([ROW], True, byline=b)
 
 
 def test_仕様の行には全部試験がある():

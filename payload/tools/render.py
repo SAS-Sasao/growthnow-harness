@@ -2650,7 +2650,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                                                     d["id"], rels, PEOPLE.by_id, status_ == "承認済")]
         revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.byname, rev_recs)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
-        d = {**d, "byline": REV.byline(revs, PEOPLE)}   # 表紙の 作成者・レビュー者・承認者（doc_map.about_sentences が出す）
+        render_forms.BYLINE = REV.byline(revs, PEOPLE)
+        d = {**d, "byline": render_forms.BYLINE}   # 表紙の 作成者・レビュー者・承認者（doc_map.about_sentences が出す）
         cover = cover_version(ver, status_)
         fmts = d.get("formats") or ["html"]
         vs = views.get(d["id"], srcs)   # サブシステムごとに分けた版は、その版の行に絞った原本で作る
@@ -2850,7 +2851,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                             errors.append(f"{d['id']}: スライドの崩れ {len(r_['issues'])} 件（例 {r_['issues'][0]}）")
                         if r_["missing"]:
                             errors.append(f"{d['id']}: 必須の記載事項の一覧の残り {r_['missing']} 件")
-        render_forms.REVISIONS = None
+        render_forms.REVISIONS, render_forms.BYLINE = None, []
         made[d["id"]] = files
         written.append((d, files))
         for p in d.get("parts") or []:
@@ -2889,9 +2890,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         dl_rows = deliverable_rows(root, catalog, made, rels_of, today)
         _, st_x, _ = doc_version(root, builtin, all_rels)
         x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.byname, rev_recs)
-        render_forms.REVISIONS = REV.table_rows(x_revs)
+        render_forms.REVISIONS, render_forms.BYLINE = REV.table_rows(x_revs), REV.byline(x_revs, PEOPLE)
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
-        render_forms.REVISIONS = None
+        render_forms.REVISIONS, render_forms.BYLINE = None, []
         written.insert(0, (builtin, [name]))
     # 章の原本に加え、文書ごとの元（each の 1 件 1 ファイルの文書だけが使う原本。例 移行ツール詳細設計書の migration-tools.yaml）も入っている数に
     live = {d["id"] for d in catalog.get("documents") or [] if d.get("status") != "廃止"}

@@ -133,6 +133,7 @@ def field(row: dict, path: str):
 PEOPLE = people.People()          # fill / render が原本の stakeholders.yaml から読み込む
 NAMES = people.Names()            # 文の列の ID を日本語に（render が people.load_names で入れる）
 REVISIONS: list[list[str]] | None = None   # いま作っている文書の改版履歴の行（revisions.COLUMNS の順）。render が文書ごとに入れる
+BYLINE: list[tuple[str, str]] = []   # 同じ文書の表紙の人（revisions.byline）。表紙の無い Excel の改版履歴のシートに出す
 REF = None                        # 根拠の ID → 文書の名前と節（refs.Refs。render が入れる）
 REV_HEAD = REV.HEAD
 SAY_FIELDS = {"description", "purpose", "problem", "change", "as_is", "to_be", "detail", "summary", "text", "task",
@@ -948,14 +949,18 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
     return {**counts, "warnings": warnings}
 
 
-def revision_sheet(wb, rows: list[list[str]]):
-    """「改版履歴」のシート（列は revisions.COLUMNS）。A4 の横。全部の Excel の成果物に付ける（オーナー 2026-12-20）。"""
+def revision_sheet(wb, rows: list[list[str]], by: list[tuple[str, str]] | None = None):
+    """「改版履歴」のシート（列は revisions.COLUMNS）。A4 の横。表紙のシートが無ければ、題と表の間の行に
+    作成者・レビュー者・承認者を出す（by。省くと BYLINE。もとから空いている行なので、見出しの行は動かない）。全部の Excel の成果物に付ける（オーナー 2026-12-20）。"""
     from openpyxl.styles import Alignment
     ws = wb.create_sheet("改版履歴")
     n = len(REV.COLUMNS)
     for j, (_, _, w) in enumerate(REV.COLUMNS, 1):
         ws.column_dimensions[chr(64 + j)].width = w
     ST.excel_title(ws.cell(row=1, column=1, value="改版履歴"))
+    by = BYLINE if by is None else by
+    if by and "表紙" not in wb.sheetnames:
+        ws.cell(row=2, column=1, value="　".join(f"{h}: {t}" for h, t in by))
     for j, h in enumerate(REV_HEAD, 1):
         ws.cell(row=3, column=j, value=h)
     body = rows or REV.EMPTY
@@ -1032,6 +1037,9 @@ def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
             v = dict(zip([k for k, *_ in REV.COLUMNS], vals))
             if "place" not in keys and rows:   # 様式に改版した所の欄が無ければ、改訂内容の頭に添える
                 v["summary"] = f"［{v['place']}］{v['summary']}"
+            more = [f"{w} {v[k]}" for k, w in (("reviewer", "レビュー"), ("approver", "承認")) if k not in keys]
+            if more and rows:
+                v["summary"] += f"（{'、'.join(more)}）"
             if tr0 is not None:
                 tr = copy.deepcopy(tr0)
                 tb._tbl.append(tr)

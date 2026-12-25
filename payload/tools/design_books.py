@@ -1475,7 +1475,7 @@ class Book:
             ws.cell(row=r, column=j, value=h or None)
         ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
         r += 1
-        for label, sheet, lead in self.toc + [(n, n, {"改版履歴": "版ごとの日付・変更の概要・承認者",
+        for label, sheet, lead in self.toc + [(n, n, {"改版履歴": "版ごとの日付・改版した所・変更の概要・改版者・レビュー者・承認者",
                                                        "出典と生成": "この文書をどの原本から作ったか"}.get(n, "")) for n in extra]:
             c = ws.cell(row=r, column=1, value=label)
             _hyperlink(c, f"#'{sheet}'!A1", "")

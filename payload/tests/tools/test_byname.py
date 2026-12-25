@@ -237,6 +237,16 @@ def test_BN_UT_28_表紙の無い_Excel_の2行目に3人を出す():
     assert render_forms.revision_sheet(wb2, [ROW], by)["A2"].value is None
 
 
+@pytest.mark.parametrize("log,want", [
+    ([("v1", "鈴木 次郎", "レビュー")], ["高橋 三郎"]),
+    ([("v1", "鈴木 次郎", "レビュー"), ("v1案", "高橋三郎", "レビュー")], []),   # 空白の違いは同じ人
+    ([("v1", "開発側の PM", "レビュー")], []), ([("v1", "PM 部", "レビュー")], []),   # 役割か部署で書いてある
+    ([("v2", "鈴木 次郎", "レビュー")], []), ([("v1", "鈴木 次郎", "指摘の対応")], []), ([], [])])
+def test_BN_UT_29_記録表にいないレビュー者(tmp_path, log, want):
+    r = rows(tmp_path, V1, working=("v1案", "作成中"))
+    assert [n for _, n in REV.not_in_ledger(r, [dict(zip(("version", "person", "work"), x)) for x in log], PP)] == want
+
+
 def test_仕様の行には全部試験がある():
     items = yaml.safe_load((HERE / "specs/byname.yaml").read_text(encoding="utf-8"))["items"]
     have = " ".join(n for n in globals() if n.startswith("test_"))

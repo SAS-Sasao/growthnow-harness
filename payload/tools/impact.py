@@ -326,6 +326,13 @@ def _fingerprint(rows: dict, before: str | None = None) -> str:
     return hashlib.sha1(_canon({f: _strip(v) for f, v in sorted(rows.items())}).encode()).hexdigest()[:12]
 
 
+def _soft(old: dict, new: dict, before: str, renames: list[tuple[str, str]]) -> bool:
+    """組の下流の段（before）より前の段の行の全部で、変化が注記だけか名前の対応表の言い換えだけか。"""
+    pick = lambda d: {r: v for r, v in d.items() if ORDER.get(stage_of(r), 99) < ORDER[before]}   # noqa: E731
+    o, n = pick(old), pick(new)
+    return set(o) == set(n) and all(_canon(n[f], True) in (_canon(o[f], True), _renamed(_canon(o[f], True), renames)) for f in o)
+
+
 def forward(starts: list[str], snap: dict[str, str], recs: dict[str, dict[str, object]], stage: str) -> list[dict]:
     """起点から後の段へだけたどる（一歩ごとに段が進む参照だけ。根拠の参照は除く）。確かめる段とその後の段の行を返す。
     同じ段の中の派生（要件の BR → FN）は、その段のチームが直し、直した行が次の起点になる。"""
@@ -403,11 +410,13 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
              or _fingerprint(recs.get(str(i["origin"]), {}), stage_of(str(i["file"]))) != i.get("fingerprint"))}
     # 起点の変化が言い換えだけ・注記だけで、確認済の指紋が比べる元の行の指紋と同じなら戻さない（見直し 205a8842 の I）。
     # 記録の指紋は今の原本の指紋に進める（比べる元が言い換えの後へ進んだときに、改めて戻らないように）
-    soft = {o["id"] for o in orig if o["kind"] != "中身"}
-    old_recs = records(old_snap)
+    # 言い換えだけ・注記だけかは起点ごとでなく組ごとに、組の下流の段より前の段の行の全部で決める（起点ごとに決めると、
+    # 要件の行が言い換えだけで設計の行が中身を変えたとき、受け入れ・単体テスト仕様の組が黙って通った。見直し 753a96ef）
+    old_recs, renames = records(old_snap), rename_pairs(root)
     for pid, i in list(moved.items()):
         o, f = str(i["origin"]), str(i["file"])
-        if i.get("status") == DONE and o in soft and _fingerprint(old_recs.get(o, {}), stage_of(f)) == i.get("fingerprint"):
+        if (i.get("status") == DONE and _soft(old_recs.get(o, {}), recs.get(o, {}), stage_of(f), renames)
+                and _fingerprint(old_recs.get(o, {}), stage_of(f)) == i.get("fingerprint")):
             del moved[pid]
             if record:
                 i["fingerprint"] = _fingerprint(recs.get(o, {}), stage_of(f))

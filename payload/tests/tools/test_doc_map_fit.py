@@ -283,20 +283,75 @@ def test_ほかの文書を含む箱は_どの図でも冊数を名前の後に�
         assert seen >= 5
 
 
-def test_スライドでは_箱に含めた文書の名前を_次の枚の表で全部読める(deck, tmp_path, monkeypatch):
-    cat = case(tmp_path, "A")
+HELD = "位置づけの図の箱に含む文書"
+
+
+def _front(deck, cat, tmp_path, did, monkeypatch):
     monkeypatch.setattr(rs.REFS, "load_inputs", lambda root: [RFP])
     rs.REF = REFS.Refs()
     n0 = len(deck.slides)
-    rs.front_pages(deck, tmp_path, cat, "DOC-R02", [])
-    titles = [x["title"] for x in deck.slides[n0:]]
-    at = titles.index("この文書の位置づけ")
-    assert titles[at + 1] == "位置づけの図の箱に含む文書"   # 1 枚に収まる（続きの枚に割れない）
-    cells = "".join(c.text for x in deck.slides[n0 + at + 1:] if x["title"].startswith("位置づけの図の箱に含む文書")
-                    for y in x["slide"].shapes if y.has_table for row in y.table.rows for c in row.cells)
+    rs.front_pages(deck, tmp_path, cat, did, [])
+    return deck.slides[n0:]
+
+
+@pytest.mark.parametrize("did, title", [("DOC-P01", "この文書の位置づけ"), ("DOC-X04", "成果物の関連の図")])
+def test_全体を説明する資料では_箱に含めた文書の名前を_次の枚の表で全部読める(deck, tmp_path, monkeypatch, did, title):
+    cat = case(tmp_path, "A")
+    pages = _front(deck, cat, tmp_path, did, monkeypatch)
+    titles = [x["title"] for x in pages]
+    at = titles.index(title)
+    assert titles[at + 1] == HELD and titles.count(HELD) == 1   # 1 枚に収まる（続きの枚に割れない）
+    cells = "".join(c.text for y in pages[at + 1]["slide"].shapes if y.has_table for row in y.table.rows for c in row.cells)
     p = rs.doc_map_plan(doc_map.model(cat, [RFP]))
     inside = [n for b, ms in p["m"]["members"].items() for i, n in ms if i != b]
     assert len(inside) > 20 and [n for n in inside if re.sub(r"\s", "", n) not in re.sub(r"\s", "", cells)] == []
+    assert "名前は次の枚" in _text(pages[at]["slide"])
+
+
+def _text(slide):
+    return "".join(x.text_frame.text for x in slide.shapes if x.has_text_frame)
+
+
+def test_ほかの資料には表の枚を足さず_凡例で成果物定義書を案内する(deck, tmp_path, monkeypatch):
+    """統括の決め 2026-12-25: 同じ表が何十冊にも出て、顧客が読む枚数が増える。"""
+    cat = case(tmp_path, "A")
+    pages = _front(deck, cat, tmp_path, "DOC-R02", monkeypatch)
+    assert not [x["title"] for x in pages if x["title"].startswith(HELD)]
+    assert "名前は成果物定義書" in _text(next(x["slide"] for x in pages if x["title"] == "この文書の位置づけ"))
+    # 成果物定義書を作らない案件では、無い文書を案内しない（PJ 計画書 → それも無ければ発表者ノート）
+    cat["documents"] = [d for d in cat["documents"] if d["id"] != "DOC-X04"]
+    text = _text(next(x["slide"] for x in _front(deck, cat, tmp_path, "DOC-R02", monkeypatch) if x["title"] == "この文書の位置づけ"))
+    assert "名前は PJ 計画書" in text and "成果物定義書" not in text
+    for d in cat["documents"]:
+        d.pop("map_names", None)
+    text = _text(next(x["slide"] for x in _front(deck, cat, tmp_path, "DOC-R02", monkeypatch) if x["title"] == "この文書の位置づけ"))
+    assert "名前はノート" in text
+
+
+def test_成果物定義書の図は_全部の文書で同じ絵で_太い枠の説明を書かない(deck, tmp_path, monkeypatch):
+    cat = case(tmp_path, "A")
+    a = next(x["slide"] for x in _front(deck, cat, tmp_path, "DOC-X04", monkeypatch) if x["title"] == "成果物の関連の図")
+    b = _slides(deck, cat, tmp_path, "DOC-R02", monkeypatch)[0]
+    at = lambda s: sorted((x.name, x.left, x.top, x.width, x.height) for x in _fig(s) if not x.name.startswith("線:"))   # noqa: E731
+    assert at(a) == at(b) and "太い枠" not in _text(a)
+
+
+@pytest.mark.parametrize("n", ["A", "B", "C"])
+def test_WBS_はどの図でも自分の箱で出す(grid, tmp_path, n):
+    """統括の決め 2026-12-25: 発注元が一番見る成果物なので「PJ計画書＋3」に隠さない。課題・リスクの管理簿は含めてよい。"""
+    m = doc_map.model(case(tmp_path, n), [RFP])
+    for p in (grid.web_plan(m), rs.doc_map_plan(m), grid.plan(m, 888, 329, 9.0)):
+        assert "DOC-P02" in p["m"]["order"] and "DOC-P02" not in p["folded"]
+
+
+def test_目録で隠さないと決めた文書は_まとまりの中でも箱の名前に残る(grid):
+    docs = [{"id": f"DOC-P0{k}", "name": f"計画{k}", "map_group": "計画"} for k in (1, 2, 4, 5)]
+    docs[2]["map_keep"] = True
+    m = doc_map.model({"documents": docs})
+    assert grid.groups(m) == [["DOC-P04", "DOC-P01", "DOC-P02", "DOC-P05"]]
+    docs[0]["map_keep"] = True
+    assert all(g[0] in ("DOC-P01", "DOC-P04") and not {"DOC-P01", "DOC-P04"} & set(g[1:]) for g in grid.groups(doc_map.model({"documents": docs})))
+    assert not any({"DOC-P01", "DOC-P04"} & set(x) for x in grid._merges(doc_map.model({"documents": docs})))
 
 
 def test_凡例は_その図に実際にある印だけを書く(deck, tmp_path, monkeypatch):

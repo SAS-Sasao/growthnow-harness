@@ -256,6 +256,18 @@ def grow_wrapped_rows(ws) -> int:
     return n
 
 
+def _header_cells(row, cells: list) -> list:
+    """見出しの行なら見出しのセル、そうでなければ空。見出しが 2 つ以上隣り合う行（右に線表の日付などが並んでもよい）か、
+    1 列だけの表の見出し。1 つだけで、右に罫のある欄が続くセルは項目名（本体の行）である。"""
+    heads = [c for c in cells if ST.is_excel_header(c)]
+    cols = {c.column for c in heads}
+    if any(x + 1 in cols for x in cols):
+        return heads
+    if len(heads) == len(cells) == 1 and not any(c.column > max(cols) and c.border.bottom and c.border.bottom.style for c in row):
+        return heads
+    return []
+
+
 def fit_heads(ws) -> int:
     """表の見出しの行と題の行（doc_style の excel_header・excel_title を当てた行）の高さを、字の大きさと折り返しの行数から決める。
 
@@ -268,9 +280,7 @@ def fit_heads(ws) -> int:
         cells = [c for c in row if c.value not in (None, "")]
         if not cells:
             continue
-        heads = [c for c in cells if ST.is_excel_title(c)]
-        if not heads and all(ST.is_excel_header(c) for c in cells):
-            heads = cells
+        heads = [c for c in cells if ST.is_excel_title(c)] or _header_cells(row, cells)
         need = 0.0
         for c in heads:
             m = anchors.get((c.row, c.column))

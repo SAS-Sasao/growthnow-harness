@@ -498,9 +498,10 @@ def is_excel_title(cell) -> bool:
 
 
 def is_excel_header(cell) -> bool:
-    """excel_header を当てたセルか（見出しの網と、上下の太い罫）。左の項目名の列（上の罫が無い）は含めない。"""
-    fill = color(table_rule().get("head_fill", "indigo_light")).upper()
-    return cell.fill.fill_type == "solid" and _rgb(cell.fill.fgColor) == fill and all(
+    """表の見出しの体裁のセルか（太字・上下の太い罫・自前の網の色）。左の項目名の列（上の罫が無い）は含めない。
+    網は薄い藍のほか、側ごとに色を分ける表（レビュー指摘表）の藍と灰も見出しとみなす。"""
+    fills = {color(x).upper() for x in (table_rule().get("head_fill", "indigo_light"), "indigo_light", "indigo", "rule")}
+    return bool(cell.font.b) and cell.fill.fill_type == "solid" and _rgb(cell.fill.fgColor) in fills and all(
         x is not None and x.style == "medium" for x in (cell.border.top, cell.border.bottom))
 
 

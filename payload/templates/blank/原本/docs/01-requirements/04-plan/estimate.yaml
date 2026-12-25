@@ -38,7 +38,7 @@ work_days:   # 作業日数の標準（人日）
     role: ここに役割を書く
     wbs:
     - '3.1'
-    split_from: ここにsplit_fromを書く   # 既定の作業だけ。前の版の束ねた作業の key（phases --write が、既定のままの前の作業をこの行たちに置き換える）
+    split_from: ここに分けた元の作業を書く   # 既定の作業だけ。前の版の束ねた作業の key（phases --write が、既定のままの前の作業をこの行たちに置き換える）
     ratio: 0
     roles:
       PM: 0

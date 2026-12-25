@@ -312,6 +312,40 @@ def test_置き場所を移したら件数と人がすることを_PR_の本文�
     assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
     out = capsys.readouterr().out
     assert "1 件を移した" in out and "前のパスを指している所: 0 件" in out and "人がすること" in out
+    assert "工程 → 段 → 文書" in out   # 設計とテストは段のフォルダを挟む（独立レビュー 8）
+    assert git(p, "status", "--porcelain") == ""
+
+
+MOVE_ONLY = """import pathlib
+out = pathlib.Path("deliverables")
+if (out / "a.html").is_file():
+    (out / "x").mkdir(exist_ok=True)
+    (out / "a.html").rename(out / "x/a.html")
+    (out / "_移動の記録.yaml").write_text("items:\\n- {status: 済, moves: [{from: a.html, to: x/a.html}]}\\n", encoding="utf-8")
+    print("deliverable_paths: 1 件を移した")
+else:
+    print("deliverable_paths: 0 件を移した")
+"""
+
+
+def test_置き場所を移すのは作り直しの前の別のコミットにし_Git_の移動として残す(harness, tmp_path, capsys, monkeypatch):
+    """移すのと作り直すのを 1 つのコミットにすると、中身が大きく変わったファイルが削除と追加になり git log --follow が切れる（独立レビュー 4）。"""
+    render = ("import pathlib, sys\nassert sys.argv[1:] == ['--office-fit', 'off']\n"
+              "p = pathlib.Path('deliverables/x/a.html'); p.write_text('作り直した中身 ' * 50, encoding='utf-8')\n")
+    p = with_deliverables(harness, tmp_path, monkeypatch, render)
+    write(p, "deliverables/a.html", "前の中身 " * 50)
+    git(p, "add", "-A")
+    git(p, "commit", "-q", "-m", "前の中身")
+    monkeypatch.setattr(sync_projects, "MIGRATE", [sys.executable, "-c", MOVE_ONLY])
+    monkeypatch.setattr(sync_projects, "REFS", [sys.executable, "-c", "print('前のパスを指している所: 0 件')"])
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    write(harness, "payload/tools/deliverable_paths.py", "# 移す道具（MIGRATE で差し替える）\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    subjects = git(p, "log", "-3", "--format=%s").splitlines()
+    assert "置き場所を移す" in subjects[1] and "作り直し" in subjects[0], subjects
+    moved = git(p, "show", "-M100%", "--name-status", "--format=", "HEAD~1").splitlines()
+    assert any(x.startswith("R100") and x.endswith("deliverables/x/a.html") for x in moved), moved
+    assert git(p, "show", "--name-only", "--format=", "HEAD").splitlines() == ["deliverables/x/a.html"]
     assert git(p, "status", "--porcelain") == ""
 
 

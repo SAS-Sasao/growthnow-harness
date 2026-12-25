@@ -43,38 +43,38 @@ EXPECTED = """
 20-要件定義/DOC-R12_ステークホルダー一覧/DOC-R12_ステークホルダー一覧.xlsx
 20-要件定義/DOC-R12_ステークホルダー一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-R12_ステークホルダー一覧.xlsx
 20-要件定義/DOC-R12_ステークホルダー一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R12_ステークホルダー一覧.xlsx
-30-設計/DOC-D02_モジュール設計書/DOC-D02_モジュール設計書.html
-30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx
-30-設計/DOC-D03_基本設計書/DOC-D03_基本設計書_業務の一覧.html
-30-設計/DOC-D03_基本設計書/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D03_基本設計書_業務の一覧.xlsx
-30-設計/DOC-D03_基本設計書/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D03_基本設計書_業務の一覧.xlsx
-30-設計/DOC-D10_データ移行の対応表/DOC-D10_データ移行の対応表.html
-30-設計/DOC-D10_データ移行の対応表/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D10_データ移行の対応表.xlsx
-30-設計/DOC-D10_データ移行の対応表/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D10_データ移行の対応表.xlsx
-30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html
-30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.xlsx
-30-設計/DOC-D11_機能一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D11_機能一覧.xlsx
-30-設計/DOC-D11_機能一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D11_機能一覧.xlsx
-30-設計/DOC-D13_画面一覧/DOC-D13_画面一覧.html
-30-設計/DOC-D13_画面一覧/DOC-D13_画面一覧.xlsx
-30-設計/DOC-D13_画面一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D13_画面一覧.xlsx
-30-設計/DOC-D13_画面一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D13_画面一覧.xlsx
-30-設計/DOC-D17_エンティティ一覧/DOC-D17_エンティティ一覧.html
-30-設計/DOC-D17_エンティティ一覧/DOC-D17_エンティティ一覧.xlsx
-30-設計/DOC-D17_エンティティ一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D17_エンティティ一覧.xlsx
-30-設計/DOC-D17_エンティティ一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D17_エンティティ一覧.xlsx
-30-設計/DOC-D18_CRUDマトリックス/DOC-D18_CRUDマトリックス.html
-30-設計/DOC-D18_CRUDマトリックス/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D18_CRUDマトリックス.xlsx
-30-設計/DOC-D18_CRUDマトリックス/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D18_CRUDマトリックス.xlsx
-30-設計/DOC-D19_テーブル一覧/DOC-D19_テーブル一覧.html
-30-設計/DOC-D19_テーブル一覧/DOC-D19_テーブル一覧.xlsx
-30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx
-30-設計/DOC-D23_画面詳細設計書/SC-01_受注登録.xlsx
-30-設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx
-40-テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx
-99-補足資料/DOC-P01-DS_PJ計画書/DOC-P01-DS_PJ計画書.docx
-99-補足資料/DOC-P02-DS_WBS/DOC-P02-DS_WBS.xlsx
-99-補足資料/DOC-R00-DS_要件定義書/DOC-R00-DS_要件定義書.docx
+30-設計/32-詳細設計/DOC-D02_モジュール設計書/DOC-D02_モジュール設計書.html
+30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx
+30-設計/31-基本設計/DOC-D03_基本設計書/DOC-D03_基本設計書_業務の一覧.html
+30-設計/31-基本設計/DOC-D03_基本設計書/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D03_基本設計書_業務の一覧.xlsx
+30-設計/31-基本設計/DOC-D03_基本設計書/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D03_基本設計書_業務の一覧.xlsx
+30-設計/31-基本設計/DOC-D10_データ移行の対応表/DOC-D10_データ移行の対応表.html
+30-設計/31-基本設計/DOC-D10_データ移行の対応表/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D10_データ移行の対応表.xlsx
+30-設計/31-基本設計/DOC-D10_データ移行の対応表/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D10_データ移行の対応表.xlsx
+30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html
+30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_機能一覧.xlsx
+30-設計/31-基本設計/DOC-D11_機能一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D11_機能一覧.xlsx
+30-設計/31-基本設計/DOC-D11_機能一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D11_機能一覧.xlsx
+30-設計/31-基本設計/DOC-D13_画面一覧/DOC-D13_画面一覧.html
+30-設計/31-基本設計/DOC-D13_画面一覧/DOC-D13_画面一覧.xlsx
+30-設計/31-基本設計/DOC-D13_画面一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D13_画面一覧.xlsx
+30-設計/31-基本設計/DOC-D13_画面一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D13_画面一覧.xlsx
+30-設計/31-基本設計/DOC-D17_エンティティ一覧/DOC-D17_エンティティ一覧.html
+30-設計/31-基本設計/DOC-D17_エンティティ一覧/DOC-D17_エンティティ一覧.xlsx
+30-設計/31-基本設計/DOC-D17_エンティティ一覧/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D17_エンティティ一覧.xlsx
+30-設計/31-基本設計/DOC-D17_エンティティ一覧/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D17_エンティティ一覧.xlsx
+30-設計/31-基本設計/DOC-D18_CRUDマトリックス/DOC-D18_CRUDマトリックス.html
+30-設計/31-基本設計/DOC-D18_CRUDマトリックス/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-D18_CRUDマトリックス.xlsx
+30-設計/31-基本設計/DOC-D18_CRUDマトリックス/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-D18_CRUDマトリックス.xlsx
+30-設計/32-詳細設計/DOC-D19_テーブル一覧/DOC-D19_テーブル一覧.html
+30-設計/32-詳細設計/DOC-D19_テーブル一覧/DOC-D19_テーブル一覧.xlsx
+30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx
+30-設計/32-詳細設計/DOC-D23_画面詳細設計書/SC-01_受注登録.xlsx
+30-設計/32-詳細設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx
+40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx
+00-共通/補足資料/DOC-P01-DS_PJ計画書/DOC-P01-DS_PJ計画書.docx
+00-共通/補足資料/DOC-P02-DS_WBS/DOC-P02-DS_WBS.xlsx
+00-共通/補足資料/DOC-R00-DS_要件定義書/DOC-R00-DS_要件定義書.docx
 DOC-X01_成果物一覧.xlsx
 _trace.html
 assets/doc.css
@@ -134,6 +134,6 @@ def test_リンクの検査は_先の無いファイルとアンカーを見つ�
 def test_移し替えた後の置き場所は_生成の木と同じ():
     """relayout_case.MOVES に固定した移し先が、実際の生成と食い違わないこと（取り込んだ台帳・集計の Excel・_incoming は生成しない）。"""
     made = {p for p in [*C.MOVES.values(), *C.STAYS] if pathlib.PurePosixPath(p).parent.name != "_レビュー"
-            and not (p.endswith(".xlsx") and "集計" in pathlib.PurePosixPath(p).name) and not p.startswith("_incoming/")}
+            and not (p.endswith(".xlsx") and "集計" in pathlib.PurePosixPath(p).name) and not p.startswith(("_incoming/", *C.NOT_BUILT))}
     assert made | set(C.NEW) == set(EXPECTED)   # 移し替えの後に初めて作る文書（C.NEW）は移す元が無い
     assert not made & set(C.NEW)

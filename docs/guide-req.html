@@ -467,7 +467,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene">場面: 客先がレビュー指摘表（DOC-P15。Excel の台帳）に指摘を書いた。台帳の欄は<a href="./deliverable-specs.html#s-レビュー指摘表-DOC-P15-の-Excel-の台帳">成果物の形</a>。</p>
 <div class="steps">
 <ol>
-<li>雛形（<code>deliverables/10-pm/_review/雛形/</code>）を共有の場に置き、客先と回す。</li>
+<li>雛形（文書ごとのフォルダの <code class="nw">_レビュー/雛形/</code>）を共有の場に置き、客先と回す。</li>
 <li>共有の場から落とした台帳を <code>deliverables/_incoming/review/</code> に置く。</li>
 <li><code class="cc nw">/doc-import</code> を打つ。</li>
 <li>確認の一覧と、対応が要る指摘の一覧を確かめる。</li>
@@ -478,7 +478,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <div class="auto">
 <p class="box-title">AI が自動でやること</p>
-<p>台帳・行・欄を示した確認の一覧を出し、集計・WBS の案・対応が要る指摘の一覧を作る。適用すると、最新の台帳を <code class="nw">_review/取り込んだ台帳/</code> に入れ、全シート集計を作り直す。</p>
+<p>台帳・行・欄を示した確認の一覧を出し、集計・WBS の案・対応が要る指摘の一覧を作る。適用すると、最新の台帳をその文書のフォルダの <code class="nw">_レビュー/</code> に入れ、全シート集計を作り直す。</p>
 </div>
 <div class="check">
 <p class="box-title">人が確かめること</p>
@@ -524,7 +524,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>要件のタグ（<code class="nw">req/vN</code>）は設計の前提にしない。設計チームは入口で、要件定義が一通りできているかだけを確かめる。</p>
 <div class="steps">
 <ol>
-<li>PM がドラフトの PR を読む。問合せ一覧（<code class="nw">deliverables/10-pm/</code> の Excel）を顧客に出し、用語の候補を確定する。</li>
+<li>PM がドラフトの PR を読む。問合せ一覧（<code>deliverables/10-PJ管理/DOC-P11_問合せ一覧/</code> の Excel）を顧客に出し、用語の候補を確定する。</li>
 <li>設計に入れるかを確かめる。目録の要件定義の文書の原本がそろい、中身が空でなく、検査のエラーが 0 件であること。通ったら PR をマージする。</li>
 <li>足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。</li>
 <li>任意: 客先の承認を残すときは、<code>docs/00-project/revisions.yaml</code> に <code class="nw">summary</code>（その版で何を変えたか）と <code class="nw">approved_by</code>（承認者）を書く。手元で <code class="nw">spec_check.py --release req</code> のエラーを 0 件にし（高は直す。中は直すか<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">残す理由</a>を書く）、<code class="nw">--record-gate req/vN</code> でゲートの記録を足して <code class="nw">main</code> に入れてから、Actions の <code class="nw">req-release</code> を版の番号を入れて実行する。</li>

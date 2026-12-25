@@ -2045,6 +2045,15 @@ def check_master_schedule(repo: "Repo", rep: Report):
             rep.warn("J2", where, f"大日程の {pid} の月が TBD だが、止めている問合せ（inquiry）・未決（question）が無い")
 
 
+def check_onboarding(repo: "Repo", rep: Report):
+    """OB1 案件概要（DOC-X05）の 2・3・8・9 章の元の欄の欠け / OB2 質問の窓口・決定の根拠の欠け / OB5 影響の要確認の組の残り。
+    中身は tools/onboarding.py の findings（案件概要の頁と同じ判定）。重さは check-levels.yaml。"""
+    import onboarding
+    srcs, _project = onboarding.load_sources(repo.root)
+    for code, where, msg in onboarding.findings(srcs):
+        rep.warn(code, where, msg)
+
+
 def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
     """O1 PJ の目標と達成基準 / O2 PJ の運営 / O3 開発計画（tools/pj_manage.py の check・check_dev。記載事項の一覧の key で空きを見る）。
     plan.yaml が無ければ見ない。"""
@@ -2413,6 +2422,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_estimate_basis(repo, rep)
     check_rate_exposure(repo, rep)
     check_master_schedule(repo, rep)
+    check_onboarding(repo, rep)
     check_pj_manage(repo, rep, release)
     check_plan_docs(repo, rep, release)
     check_infra(repo, rep, release)

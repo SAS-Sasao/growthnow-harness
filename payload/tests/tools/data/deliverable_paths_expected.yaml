@@ -11,6 +11,7 @@ documents:
   DOC-X02: {dir: 00-共通/DOC-X02_用語集, stem: DOC-X02_用語集, formats: [html], legacy: 00-common/DOC-X02_用語集}
   DOC-X03: {dir: 00-共通/DOC-X03_RFP対応表, stem: DOC-X03_RFP対応表, formats: [html], legacy: 00-common/DOC-X03_RFP対応表}
   DOC-X04: {dir: 00-共通/DOC-X04_成果物定義書, stem: DOC-X04_成果物定義書, formats: [pptx], legacy: 00-common/DOC-X04_成果物定義書}
+  DOC-X05: {dir: 00-共通/DOC-X05_案件概要, stem: _DOC-X05_案件概要, formats: [html], legacy: 00-common/_DOC-X05_案件概要}   # 社内向け（名前が _ で始まる）。0.8.0 より後の文書で前の構成には無い
 
   DOC-P01: {dir: 10-PJ管理/DOC-P01_PJ計画書, stem: DOC-P01_PJ計画書, formats: [html, pptx, xlsx], legacy: 10-pm/DOC-P01_PJ計画書}
   DOC-P02: {dir: 10-PJ管理/DOC-P02_WBS, stem: DOC-P02_WBS, formats: [xlsx], legacy: 10-pm/DOC-P02_WBS}

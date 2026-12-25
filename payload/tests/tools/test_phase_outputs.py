@@ -107,3 +107,30 @@ def test_全体テスト計画書の文は原本の段で書き_内部の言い�
     text = yaml.safe_dump(t01, allow_unicode=True)
     assert "内部結合" in t01["summary"] and "外部結合" in t01["summary"], t01["summary"]
     assert "単体・結合・総合" not in text
+
+
+def test_切り直しは_見積の前回の算出の控えを書き換えず_作業の行だけを分ける(tmp_path):
+    """前回の算出の控え（calculated.by_type）にも同じ key の 1 行の行がある。控えは estimate.py calc が書く所で、切り直しは触らない
+    （試しの案件の写しで、控えの行が分けた作業に置き換わり、作業の行が残った）。"""
+    import estimate
+    from test_render import make
+    from test_wbs_phases import PLAN
+    d = _defaults()
+    est = "\n".join([
+        "meta: {title: 見積}",
+        "scope_basis:", "  sizes:", "    - {unit: 画面, count: 10}",
+        "calculated:", "  calculated_on: '2026-12-20'", "  days: 50.0", "  by_type:",
+        "    - {key: 設計-画面, days: 50.0, amount: 3000000}",
+        "rates:", "  unit: 人月", "  days_per_month: 20", "  roles:",
+        *[f"    - {{role: {r['role']}, rate: {r['rate']}}}" for r in d["rates"]["roles"]],
+        "work_days:", "  types:",
+        "    - {key: 設計-画面, name: 画面の設計, phase: 設計, size: 画面, per_unit: {作成: 3.0, 内部レビュー: 0.5, 内部指摘の修正: 0.5, 客先レビュー: 0.5, 客先指摘の修正: 0.5}, role: SE}",
+    ]) + "\n"
+    root = make(tmp_path, {"docs/01-requirements/04-plan/plan.yaml": PLAN, "docs/01-requirements/04-plan/estimate.yaml": est})
+    path = root / "docs/01-requirements/04-plan/estimate.yaml"
+    assert P.run(root, True) == 0
+    got = estimate.load(path)
+    assert got["calculated"]["by_type"] == [{"key": "設計-画面", "days": 50.0, "amount": 3000000}]
+    assert [t["key"] for t in got["work_days"]["types"]] == ["基本設計-画面", "詳細設計-画面"]
+    assert P.run(root, True) == 0   # もう 1 回回しても変わらない
+    assert path.read_text(encoding="utf-8").count("split_from") == 2

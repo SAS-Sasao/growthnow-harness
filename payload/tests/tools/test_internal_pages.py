@@ -396,3 +396,24 @@ def test_見積内訳は_参画者の表が架空でも_公開のサイトには
     assert not [n for n in _files(out) if "DOC-P90" in n and not pathlib.PurePosixPath(n).name.startswith("_")]
     assert build_pages.build(out, [], tmp_path / "_site_pub") == 1                               # 公開のサイトでは止める
     assert not [x for x in (tmp_path / "_site_pub").rglob("*DOC-P90*") if x.is_file()]
+
+
+BAD_DATES = ["TBD", "未定", "-", False, "2099-01-01", "2026-02-30", "2026/12/25", "", None]
+BAD_REASONS = ["TBD", "未定", "未決", "-", "ー", "なし", " ", [], None]
+
+
+def test_決めた日が日付でないか先の日_理由が未定の語だけなら_出すの行は効かず_検査がエラーにする(tmp_path):
+    """原本の決まりで TBD・未定は「決まっていない」。欠けているのと同じに扱う（独立レビュー rev107 の指摘 2）。"""
+    import test_tailor as T
+    root = T.make(tmp_path)
+    _catalog_edit(root, "DOC-P90", holds_private=None)
+    for k, bad in [("decided_on", v) for v in BAD_DATES] + [("reason", v) for v in BAD_REASONS]:
+        row = {"doc": "DOC-P90", "pages": "出す", "reason": "試しの案件", "decided_on": "2026-12-25", k: bad}
+        tailoring(root, yaml.safe_dump({"items": [row]}, allow_unicode=True))
+        d = p90(root)
+        assert not tailor.published(d) and tailor.private_only(d) == "", (k, bad)
+        got = [lv for lv, c, m in tailor.check(root, render_forms.load_catalog(root)[0]) if c == "Q4" and "DOC-P90" in m]
+        assert got == ["error"], (k, bad, got)
+    assert tailor.main(["--root", str(root), "set", "DOC-P90", "pages=出す", "理由=TBD", "決めた日=2026-12-25"]) == 1
+    assert tailor.main(["--root", str(root), "set", "DOC-P90", "pages=出す", "理由=試し", "決めた日=未定"]) == 1
+    assert tailor.main(["--root", str(root), "set", "DOC-P90", "pages=出す", "理由=試し", "決めた日=2099-01-01"]) == 1

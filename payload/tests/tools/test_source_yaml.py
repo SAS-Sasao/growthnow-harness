@@ -77,6 +77,36 @@ def test_番号の列の見出しは原本の種類ごとに引く_用語集の�
     assert render.LABELS["no"] == "番号"   # ほかの原本の no
 
 
+def test_発注元の様式に流し込む文書でも_見出しは原本の種類ごとに引く(tmp_path):
+    import render
+    from docx import Document
+    root = make(tmp_path, {"docs/02-design/08-migration/migration-design.yaml": MIGRATION,
+                           "docs/01-requirements/shared/glossary.yaml": GLOSSARY})
+    d = root / "docs/templates"
+    d.mkdir(parents=True)
+    form = Document()
+    form.add_heading("用語", level=1)
+    form.add_heading("移行の手順", level=1)
+    form.save(str(d / "customer.docx"))
+    (d / "templates.yaml").write_text("""\
+documents:
+  - id: DOC-R03-C1
+    name: 発注元の様式
+    stage: 要件定義
+    formats: [docx]
+    form: {file: docs/templates/customer.docx, kind: docx, top: 1, depth: 1}
+    parts:
+      - {part: "1", name: 用語, heading: 用語, expects: [docs/01-requirements/shared/glossary.yaml]}
+      - {part: "2", name: 移行の手順, heading: 移行の手順, expects: [docs/02-design/08-migration/migration-design.yaml]}
+""", encoding="utf-8")
+    render.render(root, root / "deliverables", today="2026-12-25")
+    doc = Document(one(root / "deliverables", "DOC-R03-C1", "docx"))
+    text = "\n".join([p.text for p in doc.paragraphs] + [c.text for t in doc.tables for r in t.rows for c in r.cells])
+    assert "当てはまる例: 電話で受けた注文" in text and "当てはまらない例: 送っていない注文" in text
+    steps = next([[c.text for c in r.cells] for r in t.rows] for t in doc.tables if any("旧のデータを読み込む" in c.text for r in t.rows for c in r.cells))
+    assert steps[0][0] == "段" and [r[0] for r in steps[1:]] == ["1", "2"]
+
+
 def test_見出しから用語集の当てはまらない例を取り込める(tmp_path):
     import doc_import as DI
     root = make(tmp_path, {"docs/01-requirements/shared/glossary.yaml": GLOSSARY})

@@ -262,6 +262,56 @@ def test_BN_UT_31_名前の無い人は_ID_で書けば通る(tmp_path):
     assert [r for r, _ in found(tmp_path, lacking(by="業務の担当（名前は未確認）"), people_=pp)] == ["誤り"]
 
 
+LONG = "Alexandria Montgomery-Featherstonehaugh"
+
+
+def test_BN_UT_32_Excel_の行の高さは長い外国の名前に足りる():
+    from openpyxl import Workbook
+
+    import doc_layout as DL
+    ws = render_forms.revision_sheet(Workbook(), [[*ROW[:4], LONG, *ROW[5:]], ROW], [])
+    size = DL.font_size(ws["E4"])
+    assert ws.row_dimensions[4].height >= DL.row_height_pt(3, size) > ws.row_dimensions[5].height
+
+
+def test_BN_UT_33_スライドの名前の列は長い姓を途中で折らない():
+    from pptx.util import Inches, Pt
+    assert abs(sum(RS.REV_WIDTHS) - 12.3) < 0.01
+    ws = RS.col_ws(RS.W - 2 * RS.MARGIN, RS.REV_WIDTHS)   # 余りを配り直した後の、実物の列の幅
+    for k in (4, 5):   # 1 語が升の内側より広いと、PowerPoint が語の途中で折る
+        assert Pt(RS.SIZES["table"]) * RS.text_width_em("Featherstonehaugh") <= ws[k] - Inches(0.14), ws[k] / 914400
+
+
+def _word(form: bool):
+    from docx import Document
+    d = Document()
+    if form:
+        t = d.add_table(rows=1, cols=4)
+        for j, h in enumerate(["版数", "改訂日付", "改訂者", "改訂内容"]):
+            t.rows[0].cells[j].text = h
+        render_forms._fill_revision_table(d, [ROW, ROW])
+    else:
+        render_forms._append_revisions(d, [ROW, ROW], {})
+    return d, d.tables[-1]
+
+
+@pytest.mark.parametrize("form", [True, False])
+def test_BN_UT_34_Word_の表は見出しを繰り返し行を切らない(form):
+    from docx.oxml.ns import qn
+    _, t = _word(form)
+    has = lambda r, tag: r._tr.trPr is not None and r._tr.trPr.find(qn(tag)) is not None   # noqa: E731
+    assert has(t.rows[0], "w:tblHeader") and not has(t.rows[1], "w:tblHeader")
+    assert all(has(r, "w:cantSplit") for r in t.rows)
+
+
+def test_BN_UT_35_末尾に足す表の列の幅():
+    d, t = _word(False)
+    s = d.sections[0]
+    w = [c.width for c in t.rows[1].cells]
+    assert max(w) == w[3] and sum(w) <= s.page_width - s.left_margin - s.right_margin
+    assert w[1].cm >= 2.2 and not t.autofit
+
+
 def test_仕様の行には全部試験がある():
     items = yaml.safe_load((HERE / "specs/byname.yaml").read_text(encoding="utf-8"))["items"]
     have = " ".join(n for n in globals() if n.startswith("test_"))

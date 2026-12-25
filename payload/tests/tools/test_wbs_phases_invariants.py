@@ -7,6 +7,7 @@
 - 案内の手順（phases --write。中で前後関係の並べ直しまで回る）を最後まで回した後、W5・W12 が 0 件
 フェーズの原本は目録（docs/documents.yaml の legend.phases）のものを使う。
 """
+import copy
 import datetime as dt
 import os
 import pathlib
@@ -445,6 +446,7 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
     fields = ["by", "note", "status", "actual_start", "decision", "source", "memo", "label"]
     forms = [PLAN, ALL_HUMAN, FIRST_HUMAN]
     made = [0, 0, 0]
+    linked = 0
     for seed in range(60):
         rnd = random.Random(seed)
         form = seed % 3
@@ -458,10 +460,14 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
             v = f"人の値-{seed}-{i}"
             r[k] = [v] if k in ("by", "decision", "source") else v
             put.append((r.get("task"), k, v))
+        before_plan = copy.deepcopy(plan)
         res = P.split(plan, phases)
         after = res.as_plan(plan)
         if res.split_of:
             made[form] += 1
+        added = {(x["row"], x["field"]) for x in _link_records(res) if x["result"] == "足した"}
+        assert _link_changes(before_plan, res) == added, f"seed {seed}: 決定・出典が変わった行と「足した」と出た行が違う"
+        linked += bool(added)
         gone = {r["task"] for r in plan["schedule"]} - {r["task"] for r in res.schedule}   # 消えた大日程の行（束ねの行）
         notes = " ".join(res.notes)
         kept = " ".join(_values_of({k: v for k, v in after.items()}))
@@ -480,6 +486,7 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
             elif len(ts) == 1 and k not in P.KEEP_OUT and k != "label":
                 assert any(v in str(r.get(k)) for r in _split_rows(res, ts[0], phases)), f"seed {seed}: 行き先 1 つの {k} が移っていない"
     assert min(made) >= 10, f"前提: 束ねを作れた回が少ない {made}"
+    assert linked >= 10, f"前提: 決定・出典を写した回が少ない {linked}"
 
 
 # ---------------------------------------------------------------- 書き換えない文の中の名前と番号（rev104 2 回目 K4・K6）
@@ -608,31 +615,61 @@ def test_WBS_の語の無い文の古い番号も候補として知らせ_書き
     assert "設計の承認（2.2）・受入（4.4）" in (root / P.PLAN).read_text(encoding="utf-8")   # 書き換えない
 
 
-# ---------------------------------------------------------------- 決定・出典を足した行ごとの知らせと記録（rev104 #117 指摘 9）
-def test_決定と出典を足した結果は_行ごとに知らせと記録に出て_実際の行と合う(tmp_path):
-    plan_text = ALL_HUMAN.replace("task: 受入テスト,", "task: 受入テスト（発注元が行う）,")
+# ---------------------------------------------------------------- 決定・出典を足した行ごとの知らせと記録（rev104 #117 指摘 9。統括の決め 2026-12-25）
+def _link_changes(before_plan: dict, res) -> set:
+    """切り直しの前後で決定・出典の値が変わった第 1 階層の行（行の名前, 項目）。新しく作った行は前の値を無しとして比べる。"""
+    old = {r["task"]: r for r in before_plan["schedule"]}
+    out = set()
+    for r in res.schedule:
+        if "." in str(r["wbs"]):
+            continue
+        for k in P.LINKS:
+            if r.get(k) not in (None, "", []) and r.get(k) != (old.get(r["task"]) or {}).get(k):
+                out.add((r["task"], k))
+    return out
+
+
+def _link_records(res) -> list[dict]:
+    return [x for x in res.record if x.get("field") in P.LINKS and "result" in x]
+
+
+def test_決定と出典の結果は_分けた行ごとに_足した_同じ_変えないの_3_つで出て_実際の行と合う(tmp_path):
+    """rev104 の 4 つの形: 値なし・同じ値・1 つしか書けない別の値・一覧の別の値。実際に変えた行だけが「足した」になる。"""
+    plan_text = ALL_HUMAN.replace("task: 受入テスト,", "task: 受入テスト（発注元が行う）,").replace(
+        'task: 外部結合テスト, start: "2027-11-01", end: "2027-11-15"}', 'task: 外部結合テスト, start: "2027-11-01", end: "2027-11-15", source: [RFP-3]}')
     root = make(tmp_path, {P.PLAN: plan_text})
+    before = _y(root, P.PLAN)
     res = P.split(_y(root, P.PLAN), P.load_phases(root))
-    rec = [r for r in res.record if r["row"] == "テスト" and r["field"] == "source"]
-    assert len(rec) == 1, res.record
-    by_row = {x["row"]: x for x in rec[0]["rows"]}
-    assert by_row["総合テスト"] == {"phase": "総合テスト", "row": "総合テスト", "human": True, "before": "MTG-2", "result": "変えない"}
-    assert by_row["受入テスト（発注元が行う）"] == {"phase": "受入テスト", "row": "受入テスト（発注元が行う）", "human": True,
-                                              "before": ["MTG-1"], "result": "足した"}
-    assert by_row["内部結合テスト"]["result"] == "写した" and by_row["内部結合テスト"]["before"] is None
-    assert "総合テスト" not in rec[0]["kept"] and "受入テスト（発注元が行う）" in rec[0]["kept"]
-    # 記録が実際の行と合う
+    recs = {x["row"]: x for x in _link_records(res) if x["from"] == "テスト" and x["field"] == "source"}
+    want = {
+        "内部結合テスト": (None, ["RFP-3"], "足した"),
+        "外部結合テスト": (["RFP-3"], ["RFP-3"], "同じ"),
+        "総合テスト": ("MTG-2", "MTG-2", "変えない"),
+        "受入テスト（発注元が行う）": (["MTG-1"], ["MTG-1", "RFP-3"], "足した"),
+    }
+    assert set(recs) == set(want), recs
     rows = {r["task"]: r for r in res.schedule}
-    for name, x in by_row.items():
-        got = rows[name].get("source")
-        if x["result"] == "変えない":
-            assert got == x["before"], (name, got)
-        else:
-            assert "RFP-3" in (got if isinstance(got, list) else [got]), (name, got)
-    # 知らせは 1 つで、行ごとの結果を書き、変えていない行を「写した」と書かない
+    for name, (b, a, how) in want.items():
+        x = recs[name]
+        assert (x["before"], x["after"], x["result"], x["human"]) == (b, a, how, True), (name, x)
+        assert rows[name].get("source") == a, (name, rows[name])
+    # 実際に変えた行 = 「足した」と出た行
+    assert _link_changes(before, res) == {(x["row"], x["field"]) for x in _link_records(res) if x["result"] == "足した"}
+    # 知らせは分けた行ごとに 1 件。まとめの文は出さない
     say = [n for n in res.notes if "「テスト」" in n and "RFP-3" in n]
-    assert len(say) == 1, say
-    n = say[0]
-    assert "全部" not in n, n
-    for part in ("総合テスト（人の行。前の値「MTG-2」）", "受入テスト（発注元が行う）（人の行。前の値「MTG-1」）", "変えない", "足した"):
-        assert part in n, (part, n)
+    assert len(say) == 4, say
+    assert not [n for n in res.notes if "全部に写した" in n or "全部（" in n], res.notes
+    one = lambda row: [n for n in say if f"「{row}」" in n]
+    assert all(len(one(r)) == 1 for r in want), say
+    assert "人の行" in one("内部結合テスト")[0] and "足した" in one("内部結合テスト")[0] and "なし" in one("内部結合テスト")[0]
+    assert "もともと同じ" in one("外部結合テスト")[0] and "変えていない" in one("外部結合テスト")[0]
+    assert "1 つしか書けない" in one("総合テスト")[0] and "MTG-2" in one("総合テスト")[0] and "変えていない" in one("総合テスト")[0]
+    n = one("受入テスト（発注元が行う）")[0]
+    assert "人の行" in n and "足した" in n and "MTG-1" in n and n.index("MTG-1") < n.rindex("RFP-3"), n
+    # 記録（runs/）にも行ごとに同じ中身
+    assert P.run(root, True) == 0
+    rec = yaml.safe_load(sorted((root / "docs/00-project/runs").glob("*-phase-cutover.yaml"))[-1].read_text(encoding="utf-8"))
+    got = {x["row"]: x for x in rec["bundle_values"] if x.get("from") == "テスト" and x.get("field") == "source"}
+    for name, (b, a, how) in want.items():
+        assert {k: got[name][k] for k in ("row", "field", "before", "after", "human", "result")} == {
+            "row": name, "field": "source", "before": b, "after": a, "human": True, "result": how}, got[name]

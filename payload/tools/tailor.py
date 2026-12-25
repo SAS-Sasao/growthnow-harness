@@ -113,10 +113,20 @@ def internal(d: dict) -> bool:
     return _s(d.get("audience")) == "社内"
 
 
+PRIVATE_WORDS = ("単金", "見積", "個人の名前")   # 目録の holds_private に書ける語
+FIXED_PRIVATE = {"DOC-P90": ("単金", "見積")}    # 目録の印に依らず道具の側でも持つとみなす（見積内訳。独立レビュー rev107 の指摘 1）
+NO_MARK = "公開に出してよいと分かる印が無い中身"   # 印が無い・空・形が違う・知らない語のとき（載せない側に倒す）
+
+
 def holds_private(d: dict) -> list[str]:
-    """単金・見積・個人の名前など、公開のサイトに載せない中身（目録の holds_private）。"""
+    """単金・見積・個人の名前など、公開のサイトに載せない中身（目録の holds_private）。社内向けの文書で、印が無い・空・形が違う・
+    知らない語のときは NO_MARK を返す（公開に出してよいと分からないので載せない側に倒す）。見積内訳は印に依らず単金・見積を持つ。"""
     v = d.get("holds_private")
-    return [_s(x) for x in (v if isinstance(v, list) else [v]) if _s(x)] if v else []
+    words = [x.strip() for x in v if isinstance(x, str)] if isinstance(v, list) else None
+    ok = bool(words) and len(words) == len(v) and all(x in PRIVATE_WORDS for x in words)
+    got = list(words) if ok else ([NO_MARK] if internal(d) else [])
+    got += [x for x in FIXED_PRIVATE.get(_s(d.get("id")), ()) if x not in got]
+    return got
 
 
 STAKEHOLDERS = "docs/01-requirements/02-business/stakeholders.yaml"

@@ -782,10 +782,58 @@ def test_段を返す所_同じ_ID_が両方の原本にあれば外部結合の
     assert any("IT-01" in e and "external-tests.yaml" in e for e in lv["errors"])
 
 
-def test_前の版の形の案件は_外部_IF_の行を前の結合テストで覆い_移す先を警告で言う(tmp_path):
+def test_前の版の形の案件は_外部_IF_の観点を前の結合テストで足りたことにせず_原本が無い行と移す先を言う(tmp_path):
+    """前の版の IT を外部結合に数えるのは、仕様書・WBS・実績の本数のため。観点が足りたことには数えない（決め 2026-12-25）。"""
     root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": None})
     rows = LC.derive(repo(root))
     r = next(r for r in rows if r["level"] == "外部結合" and r["target"] == "IF-01")
-    assert r["covered_by"] == ["IT-01"]
+    assert r["covered_by"] == [] and r["lack"] == ["シナリオ"]
     msgs = [m for l, m in lv(root, "LV2", "warn")]
-    assert any("IT-01" in m and "external-tests.yaml" in m and "移す" in m for m in msgs), msgs
+    assert any("行要る" in m and "IT-01" in m and "external-tests.yaml" in m and "ran ごと移す" in m for m in msgs), msgs
+
+
+def _old_its(n=9, ran=True, level=True):
+    """お試し案件の形: 外部 IF のある IT が n 件。level: 外部結合 と、相手と回した記録（ran）つき。"""
+    rec = [{"with": "本物", "date": "2027-09-10", "result": "合格"}] if ran else None
+    items = []
+    for k in range(1, n + 1):
+        it = {"id": f"IT-{k:02d}", "name": f"連携 {k}", "fn": ["FN-003"], "interfaces": ["IF-01" if k % 2 else "IF-02"],
+              "patterns": [{"id": "P1", "name": "送る", "steps": ["送る"], "expected": [f"相手の取込の件数が {k} 行"], **({"ran": rec} if rec else {})}]}
+        if level:
+            it["level"] = "外部結合"
+        items.append(it)
+    return {"items": items}
+
+
+def test_段を返す所_前の版の形の_level_外部結合_と外部_IF_の_IT_を全部外部結合に数え_実績も数える(tmp_path):
+    its = _old_its()
+    its["items"].append({"id": "IT-10", "name": "相手の代わりでつなぐ", "fn": ["FN-003"], "interfaces": ["IF-01"], "level": "内部結合", "patterns": []})
+    its["items"].append({"id": "IT-11", "name": "外部 IF は無いが外部結合", "fn": ["FN-003"], "level": "外部結合", "patterns": []})
+    lv_ = LC.scenario_levels(its, None)
+    assert [t["id"] for t in lv_["外部結合"]] == [f"IT-{k:02d}" for k in range(1, 10)] + ["IT-11"]
+    assert [t["id"] for t in lv_["内部結合"]] == ["IT-10"] and len(lv_["moved"]) == 10 and lv_["errors"] == []
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": None, f"{D}/06-tests/integration-tests.yaml": _old_its()})
+    assert len(LC.run_states(repo(root))["済み"]) == 9   # 前の版の IT の ran も外部結合の実績として数える
+    msg = next(m for l, m in lv(root, "LV2", "warn") if "ran ごと移す" in m)
+    assert all(f"IT-{k:02d}" in msg for k in range(1, 10)), msg
+
+
+def test_段を返す所_外部結合の原本がある案件では_level_外部結合_の移し残しは誤り_外部_IF_だけの_IT_は並べて知らせる():
+    its = {"items": [
+        {"id": "IT-01", "name": "倉庫へ送る（移し残し）", "interfaces": ["IF-01"], "level": "外部結合", "patterns": []},
+        {"id": "IT-02", "name": "倉庫へ送る（2 本目。移していない）", "interfaces": ["IF-01"], "patterns": []},
+        {"id": "IT-03", "name": "模擬でつなぐ", "interfaces": ["IF-02"], "level": "内部結合", "patterns": []}]}
+    lv_ = LC.scenario_levels(its, XTS)   # IF-01 の 1 本目は XT-01 に移した
+    assert any("IT-01" in e and "移し残し" in e for e in lv_["errors"])
+    assert [i for i, _ in lv_["mock"]] == ["IT-02"]   # level の無い外部 IF の IT（止めない。模擬でつなぐ内部結合ならこのままでよい）
+    assert "IT-02" in [t["id"] for t in lv_["内部結合"]] and "IT-03" in [t["id"] for t in lv_["内部結合"]]
+
+
+def test_段を返す所_知らない_level_は誤り(tmp_path):
+    its = {"items": [{"id": "IT-01", "name": "x", "interfaces": ["IF-01"], "level": "外部", "patterns": []}]}
+    assert any("IT-01" in e and "外部" in e for e in LC.scenario_levels(its, XTS)["errors"])
+    root = make(tmp_path, **{f"{D}/06-tests/integration-tests.yaml": its})
+    assert any("IT-01" in m for m in found(root, "LV1", level="error"))
+    mock = {"items": [{"id": "IT-02", "name": "y", "interfaces": ["IF-01"], "patterns": []}]}
+    root2 = make(tmp_path / "b", **{f"{D}/06-tests/integration-tests.yaml": mock})
+    assert any("IT-02" in m and "模擬" in m for m in found(root2, "LV1", level="info"))

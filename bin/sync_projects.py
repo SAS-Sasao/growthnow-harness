@@ -41,6 +41,8 @@ RENDER_TRIGGERS = ("tools/", "templates/", "docs/documents.yaml")   # ここが�
 MADE = ".harness/made-files.txt"   # 作った成果物の記録（payload/tools/made_files.py の RECORD と同じ）。成果物と同じコミットに入れる
 KEPT_HEAD = "道具が作った物ではないので残したファイル"   # payload/tools/made_files.py の KEPT_HEAD と同じ（試験で確かめる）
 LEFT_HEAD = "前の構成のフォルダに、移さないファイルが残っている"   # payload/tools/deliverable_paths.py の LEFTOVERS_HEAD の始まり（同上）
+GONE_HEAD = "目録から外れた・置き場所の変わった古い生成物を消した"   # payload/tools/made_files.py の GONE_HEAD（同上）
+GONE_MAX = 200   # 同じ理由で、KEPT_MAX と合わせて本文に収まる数
 KEPT_MAX = 300   # PR の本文の長さの上限（65,536 字）を超えないため
 RENDER_TIMEOUT = 1800
 IMPORTS_HARNESS = re.compile(r"(?<![`\w])@(?:\./)?\.claude/HARNESS\.md")   # バッククォートの中は読み込みにならない
@@ -277,20 +279,37 @@ def moved_note(project: pathlib.Path, before: int, env: dict) -> str:
             "3. Pages の前の URL は変わる。共有した URL があれば張り直す")
 
 
-def kept_note(stdout: str) -> str:
-    """作り直しの後に残っているファイル（render.py の 2 つの知らせ。tools/made_files.py の listing の形）を、全部の名前で PR の本文の節にする。"""
+def named(stdout: str, *heads: str) -> list[str]:
+    """render.py の出力から、heads の知らせに続く名前の一覧（tools/made_files.py の listing の形）。同じ名前は 1 回。"""
     names, on = [], False
     for line in stdout.splitlines():
-        if KEPT_HEAD in line or LEFT_HEAD in line:
+        if any(h in line for h in heads):
             on = True
         elif on and line.startswith("    - "):
-            if line[6:].strip() not in names:
-                names.append(line[6:].strip())
+            names.append(line[6:].strip())
         else:
             on = False
+    return list(dict.fromkeys(names))
+
+
+def gone_note(stdout: str, commit: str) -> str:
+    """作り直し（commit）で消した古い生成物を、全部の名前で PR の本文の節にする（人の控えが混ざっていないかを見てもらう）。"""
+    names = named(stdout, GONE_HEAD)
     if not names:
         return ""
-    return (f"\n\n### 人が置いたファイルを残した\n道具が作ったと分からないファイルが {len(names)} 件ある。移さず、作り直しでも消さず、前の場所に残した。"
+    return (f"\n\n### 古い生成物を消した\n目録から外れた・名前や置き場所の変わった生成物を {len(names)} 件消した。人が取った控えが混ざっていれば、"
+            f"この枝で `git checkout {commit}~1 -- <パス>` を打つと戻る（次の作り直しからは人の物として残る）。\n\n"
+            + "\n".join(f"- `{x}`" for x in names[:GONE_MAX])
+            + (f"\n- ほか {len(names) - GONE_MAX} 件（`git -c core.quotepath=off show --no-renames --diff-filter=D --name-only --format= {commit}` "
+               "を打つと全部出る）" if len(names) > GONE_MAX else ""))
+
+
+def kept_note(stdout: str) -> str:
+    """作り直しの後に残っているファイル（render.py の 2 つの知らせ。tools/made_files.py の listing の形）を、全部の名前で PR の本文の節にする。"""
+    names = named(stdout, KEPT_HEAD, LEFT_HEAD)
+    if not names:
+        return ""
+    return (f"\n\n### 人が置いたファイルを残した\n道具が作ったと分からないファイルが {len(names)} 件ある。作り直しで消さずに残した（文書のフォルダの中の物は、フォルダと一緒に移した）。"
             "要る物は合うフォルダへ人が移し、要らない物は人が消す。\n\n" + "\n".join(f"- `{x}`" for x in names[:KEPT_MAX])
             + (f"\n- ほか {len(names) - KEPT_MAX} 件（`uv run python tools/render.py --check` で全部出る）" if len(names) > KEPT_MAX else ""))
 
@@ -348,8 +367,9 @@ def rerender(project: pathlib.Path, version: str) -> str:
         return "`render.py --office-fit off` を回した。成果物の差は無い" + errors + note + kept
     msg = f"docs: 汎用版 {version} への同期の後の成果物の作り直し\n\n{hl.COAUTHOR}"
     hl.run(["git", "commit", "-q", "-m", msg], cwd=project, step="git commit")
+    gone = gone_note(r.stdout, hl.run(["git", "rev-parse", "--short", "HEAD"], cwd=project, step="git rev-parse"))
     return (f"`render.py --office-fit off` で作り直し、{n} ファイルを別のコミットにした。"
-            "作った日だけが変わるファイル（Excel 等）も含む。PowerPoint で高さを測っていないので、表の重なりは人が開いて見る" + errors + note + kept)
+            "作った日だけが変わるファイル（Excel 等）も含む。PowerPoint で高さを測っていないので、表の重なりは人が開いて見る" + errors + note + gone + kept)
 
 
 def sync_one(harness: pathlib.Path, project: pathlib.Path, repo: str, dry_run: bool, no_pr: bool) -> str:

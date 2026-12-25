@@ -2533,11 +2533,20 @@ def made_record(root: pathlib.Path, out: pathlib.Path) -> dict[str, str] | None:
     return MF.read(root) if out.resolve() == (root / OUT).resolve() else None
 
 
-def split_others(root: pathlib.Path, out: pathlib.Path, keep) -> tuple[list[str], list[str]]:
+def made_places(root: pathlib.Path, catalog: dict | None = None, flat: bool = False) -> DP.MadePlaces:
+    """今の目録（サブシステムごとに分けた版 catalog を含む）と、Git にある前の目録から、道具が作り得る置き場所と名前。"""
+    def catalogs():
+        yield catalog or {}
+        yield render_forms.load_catalog(root)[0]
+        yield from DP.past_catalogs(root)
+    return DP.MadePlaces(catalogs(), flat)
+
+
+def split_others(root: pathlib.Path, out: pathlib.Path, keep, catalog: dict | None = None) -> tuple[list[str], list[str]]:
     """いま作る物でないファイルを、（道具が作った古い物, 残す物）に分ける（見分け方は tools/made_files.py）。"""
     rest, record = others(out, keep), made_record(root, out)
-    names = {*rest, *keep}
-    old = {x for x in rest if MF.own(out, x, record, names)}
+    possible = made_places(root, catalog, flat=out in old_outs(root))
+    old = {x for x in rest if MF.own(out, x, record, possible)}
     return sorted(old), [x for x in rest if x not in old]
 
 
@@ -2582,6 +2591,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     srcs = sources(root)
     internal_inq = [r for rel, v in srcs.items() if rel.endswith("inquiries.yaml") and isinstance(v, dict)
                     for r in v.get("items") or [] if INQ.is_internal(r)]
+    dropped: list[str] = []          # 要らなくなって消した社内用のファイル
     internal_files: list[str] = []   # 社内用のファイル（一覧には出さないが、古い生成物として消さない）
     srcs = {rel: INQ.client_view(v) if rel.endswith("inquiries.yaml") else v for rel, v in srcs.items()}   # 客先向けの成果物に内部の行を出さない
     parts, no_meta = assign(catalog, srcs)
@@ -2829,8 +2839,10 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     if internal_inq:
                         warnings += [f"{d['id']}: {w}" for w in inquiries_xlsx({"items": internal_inq}, inner, today, d, lists, title="内部回答")]
                         internal_files.append(inner.relative_to(out).as_posix())
-                    elif inner.is_file() and MF.own(out, inner.relative_to(out).as_posix(), made_record(root, out)):
+                    elif inner.is_file() and MF.own(out, inner.relative_to(out).as_posix(), made_record(root, out),
+                                                          made_places(root, catalog)):
                         inner.unlink()
+                        dropped.append(inner.relative_to(out).as_posix())
                     break
                 if rel.endswith("decisions.yaml") and isinstance(srcs[rel], dict) and not srcs[rel].get("_broken"):
                     name = f"{stem}.xlsx"   # 決定の記録: 全件の一覧（他の文書は要約だけを出し、ここを参照させる）
@@ -2957,7 +2969,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）をフェーズゲートの呼び名にする
         (out / name).write_text(text if name == TRACE else REV.gate_words(text), encoding="utf-8")
     keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
-    gone, kept = split_others(root, out, keep)   # 目録から消えた文書・置き場所の変わった古い生成物は消す。道具が作ったと分からない物は残して知らせる
+    gone, kept = split_others(root, out, keep, catalog)   # 目録から消えた文書・置き場所の変わった古い生成物は消す。道具が作ったと分からない物は残して知らせる
     for x in gone:
         (out / x).unlink()
     for sub in sorted((x for x in out.rglob("*") if x.is_dir() and not internal_dir(out, x / "_")), key=lambda x: len(x.parts), reverse=True):
@@ -2997,7 +3009,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
             "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links,
-            "keep": keep, "gone": gone, "kept": kept,
+            "keep": keep, "gone": sorted([*gone, *dropped]), "kept": kept,
             "map_backward": [(MAP["docs"][e["from"]]["name"], MAP["docs"][e["to"]]["name"]) for e in doc_map.backward(MAP)],
             "map_hidden": len(doc_map.layout(MAP)["hidden"]) if MAP.get("order") else 0}
 
@@ -3057,14 +3069,14 @@ def check(root: pathlib.Path, out: pathlib.Path, kept: list[str] | None = None) 
             if why:
                 return [why]
         if kept is not None:
-            kept += split_others(root, out, res["keep"])[1]
+            kept += split_others(root, out, res["keep"], res["catalog"])[1]
             if n := MF.outdated(root, out, res["keep"]):   # 止めない（記録が無くても、消さない側に倒れるだけ）
                 print(f"  警告: 作った物の記録（{MF.RECORD}）が成果物と合わない（{n} 件）。render.py を回した後の {MF.RECORD} を、成果物と同じコミットに入れる")
         # フォルダの下まで、deliverables/ からの相対パスで突き合わせる（共通の CSS・JS も比べる）
         want = {p.relative_to(fresh).as_posix(): p for p in generated_files(fresh)}
         have = {p.relative_to(out).as_posix(): p for p in generated_files(out) if p.suffix != ".pptx"}
         diffs = [f"無い: {n}" for n in sorted(set(want) - set(have))] + \
-                [f"{GONE_HEAD}{n}" for n in split_others(root, out, res["keep"])[0]]   # 人が置いた物は数えない（main が知らせる）
+                [f"{GONE_HEAD}{n}" for n in split_others(root, out, res["keep"], res["catalog"])[0]]   # 人が置いた物は数えない（main が知らせる）
         diffs += [f"作れない: {e}" for e in res["errors"]]
         # スライドはバイトで比べられないので、作った時の原本の指紋（pptx の文書のプロパティ）を今の原本と比べる
         for did, name, mp, variant in res["slides"]:
@@ -3132,7 +3144,7 @@ def main(argv=None) -> int:
     for w in res["warnings"]:
         print(f"  警告: {w}")
     base = out.relative_to(root).as_posix() if out.is_relative_to(root) else out.as_posix()
-    for x in MF.listing("目録から外れた・置き場所の変わった古い生成物を消した", [f"{base}/{x}" for x in res["gone"]]) \
+    for x in MF.listing(MF.GONE_HEAD, [*(f"{base}/{x}" for x in res["gone"]), *res["moved"]]) \
             + kept_lines(root, out, res["kept"]) + left_lines(out, res["catalog"], res["kept"]):
         print(x)
     for w in DP.undecided(res["catalog"]):

@@ -619,6 +619,73 @@ def _print_leftovers(root: pathlib.Path) -> None:
             print(f"  - ほか {len(left) - LIST_MAX} 件")
 
 
+# ---------------------------------------------------------------- 道具が作り得る置き場所と名前
+def past_catalogs(root: pathlib.Path):
+    """Git にある前の目録（新しい順）。目録から外れた文書・名前や置き場所の変わった文書の、前の置き場所を知る。Git や履歴が無ければ出さない。"""
+    def git(*args: str) -> bytes:
+        try:
+            r = subprocess.run(["git", *args], cwd=root, capture_output=True)
+        except OSError:
+            return b""
+        return r.stdout if r.returncode == 0 else b""
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    for path in ("docs/documents.yaml", "docs/templates/templates.yaml"):   # render_forms.CATALOG・LOCAL_CATALOG
+        for rev in git("log", "--format=%H", "--", path).decode().split():
+            try:
+                got = yaml.load(git("show", f"{rev}:./{path}").decode("utf-8", "replace"), Loader=loader)   # noqa: S506（CSafeLoader）
+            except yaml.YAMLError:
+                continue
+            if isinstance(got, dict):
+                yield got
+
+
+class MadePlaces:
+    """今と前の目録から、道具が作り得る置き場所と名前の組か。MadePlaces(目録の集まり)(deliverables/ からのパス, ファイル) で聞く。
+
+    目録は要るときに順に読む（前の目録を全部読むのは、今の目録で分からない物があるときだけ）。flat は、工程のフォルダの無い前の置き場所（docs/rendered）。"""
+
+    def __init__(self, catalogs, flat: bool = False):
+        self._rest, self._flat = iter(catalogs), flat
+        self._docs: set[str] = {"index", "_trace"}   # フォルダ/名前（拡張子なし）
+        self._items: set[str] = set()                # 1 件 1 ファイルのフォルダ
+
+    def _add(self, catalog: dict) -> None:
+        for d in catalog.get("documents") or []:
+            if not isinstance(d, dict) or not d.get("id"):
+                continue
+            plain = {k: v for k, v in d.items() if k != "supplement"}   # 補足資料のフォルダができる前は、工程のフォルダに置いた
+            names = {dir_name(d), dir_name(_former(d)), str(d.get("dir_name") or dir_name(d))}
+            dirs = {doc_dir(d), *(join(_stage(x, STAGES_V2, OTHER), n) for x in (d, plain) for n in names)}
+            stages = {_stage(x, STAGES_V1, OTHER_V1) for x in (d, plain)}
+            files = {file_part(d), file_part(_former(d)), LEGACY_NAMES.get(str(d["id"])) or file_part(d), "内部問合せ一覧"}
+            if d.get("builtin") == "deliverables":
+                dirs, stages = {""}, set()
+            if self._flat:
+                dirs, stages = {""}, set()
+                self._docs.add(str(d["id"]))
+            self._docs |= {join(x, f"{u}{d['id']}_{n}") for x in dirs | stages for n in files for u in ("", "_")}
+            if d.get("each"):
+                self._items |= {short_name(d)} if self._flat else {*dirs, legacy_item_dir(d)}
+
+    def _known(self, rel: str, path: pathlib.Path) -> bool:
+        p = pathlib.PurePosixPath(unicodedata.normalize("NFC", rel))
+        if join(*p.parts[:-1], p.stem) in self._docs:
+            return True
+        if p.suffix != ".xlsx" or p.parent.as_posix() not in self._items or p.name.startswith(("DOC-", "_")):
+            return False
+        # 1 件 1 ファイルの名前（{行の ID}_{名前}）は原本の行で決まり、目録からは分からない。道具は名前を表題に書くので、中身と合わせる
+        name = p.stem.partition("_")[2] or p.stem
+        return any(safe_name(x).endswith(name) for x in made_files.cells(path))
+
+    def __call__(self, rel: str, path: pathlib.Path) -> bool:
+        while not self._known(rel, path):
+            catalog = next(self._rest, None)
+            if catalog is None:
+                return False
+            self._add(catalog)
+        return True
+
+
 # ---------------------------------------------------------------- 前のパスを指している所
 def _project_files(root: pathlib.Path) -> list[pathlib.Path]:
     r = subprocess.run(["git", "ls-files", "-z"], cwd=root, capture_output=True)

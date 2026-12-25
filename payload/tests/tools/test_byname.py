@@ -6,6 +6,7 @@ import pytest
 import yaml
 
 import people
+import render_forms
 import revisions as REV
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -52,6 +53,37 @@ def test_BN_UT_04_種別はどの行にも出し理由は版の最初の行だ�
 
 def test_BN_UT_05_レビュー者が何人かいればつなぐ(tmp_path):
     assert rows(tmp_path, V1, V2)[1]["reviewer"] == "高橋 三郎・佐藤 一郎"
+
+
+ROW = ["v2", "2027-02-01", "3 章", "業務の流れを足した", "佐藤 一郎", "高橋 三郎", "山田 花子"]
+
+
+def test_BN_UT_06_Excel_のシートは横向きの7列で幅も同じ定義から():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = render_forms.revision_sheet(wb, [ROW])
+    assert render_forms.REV_HEAD is REV.HEAD and [c.value for c in ws[3]] == REV.HEAD and [c.value for c in ws[4]] == ROW
+    assert ws.page_setup.orientation == "landscape"
+    assert [ws.column_dimensions[c].width for c in "ABCDEFG"] == [c[2] for c in REV.COLUMNS]
+
+
+def test_BN_UT_07_様式の改訂者には改版者を入れ_改版した所は改訂内容に添える():
+    from docx import Document
+    d = Document()
+    t = d.add_table(rows=2, cols=4)
+    for j, h in enumerate(["版数", "改訂日付", "改訂者", "改訂内容"]):
+        t.rows[0].cells[j].text = h
+    assert render_forms._fill_revision_table(d, [ROW])
+    got = [c.text for c in d.tables[0].rows[1].cells]
+    assert got[:3] == ["v2", "2027-02-01", "佐藤 一郎"] and got[3].startswith("［3 章］業務の流れを足した")
+
+
+@pytest.mark.parametrize("given,want", [([ROW], ROW), ([], ["—", "—", "—", REV.NONE_YET, "—", "—", "—"])])
+def test_BN_UT_08_様式に改訂の表が無ければ末尾に7列の表を足す(given, want):
+    from docx import Document
+    d = Document()
+    render_forms._append_revisions(d, given, {})
+    assert [[c.text for c in r.cells] for r in d.tables[-1].rows] == [REV.HEAD, want]
 
 
 def test_仕様の行には全部試験がある():

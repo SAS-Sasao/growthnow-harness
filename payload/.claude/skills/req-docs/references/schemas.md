@@ -198,7 +198,7 @@ items:
     customer_terms: [オーダー]       # 発注元の別の言い方（見つけたら term に寄せる）
     avoid: [注文]                    # 仕様に書かない言い方
     maps_to: {entity: 受注}          # 設計のエンティティ名（設計が始まったら入れる）
-    examples: {yes: "電話で受けた注文を登録したもの", no: "見積もり"}
+    examples: {"yes": "電話で受けた注文を登録したもの", "no": "見積もり"}   # yes・no は引用符で囲む（囲まないと真偽値に化ける）
     source: [RFP-001]
     status: 候補                     # 候補 / 確定（確定にするのは人）
 ```
@@ -1505,7 +1505,7 @@ sizes:                           # 成果物ごとの規模（取込が成果物
 items:
   - doc: DOC-R01
     round: 1
-    no: 3
+    "no": 3                      # no は引用符で囲む（囲まないと真偽値に化け、No として読めない）
     injected_phase: 当工程       # 当工程 / 前工程
     caught_by: 止められない      # 止められた（どの検査・観点で）/ 止められない
     prevention: ""               # backlog の番号・観点の ID

@@ -463,7 +463,7 @@ def branches(repo) -> list[dict]:
     return out
 
 
-RAN_KEYS = ("with", "on", "result", "by", "note")   # 回した記録 ran の 1 行に書いてよいキー（on は回した日）
+RAN_KEYS = ("with", "date", "result", "by", "note")   # 回した記録 ran の 1 行に書いてよいキー（on は YAML 1.1 で真偽値に化けるので使わない）
 RAN_WITH = ("模擬", REAL)       # 外部結合のパターンを回した相手（ran の with）
 RAN_RESULT = ("合格", "不合格")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -472,14 +472,15 @@ DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 def ran_problems(rec) -> list[str]:
     """回した記録の 1 行の誤り（知らないキー・知らない値・日付の形）。"""
     if not isinstance(rec, dict):
-        return [f"ran の行が {{with, on, result}} の形でない（{_s(rec)}）"]
-    out = [f"ran の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if str(k) not in RAN_KEYS]
+        return [f"ran の行が {{with, date, result}} の形でない（{_s(rec)}）"]
+    out = [f"ran のキー「{k}」は YAML で真偽値に化けた on・yes・no・off（回した日は date と書く）" if isinstance(k, bool) else
+           f"ran の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if not isinstance(k, str) or k not in RAN_KEYS]
     if _s(rec.get("with")) and _s(rec.get("with")) not in RAN_WITH:
         out.append(f"ran の with「{_s(rec.get('with'))}」は {'・'.join(RAN_WITH)} のどれでもない")
     if _s(rec.get("result")) and _s(rec.get("result")) not in RAN_RESULT:
         out.append(f"ran の result「{_s(rec.get('result'))}」は {'・'.join(RAN_RESULT)} のどれでもない")
-    if _s(rec.get("on")) and not DATE.match(_s(rec.get("on"))):
-        out.append(f"ran の on（回した日付）「{_s(rec.get('on'))}」は YYYY-MM-DD の形でない")
+    if _s(rec.get("date")) and not DATE.match(_s(rec.get("date"))):   # 引用符の無い日付は date 型で来る。str にすると YYYY-MM-DD
+        out.append(f"ran の date（回した日付）「{_s(rec.get('date'))}」は YYYY-MM-DD の形でない")
     return out
 
 
@@ -489,10 +490,10 @@ def run_state(p: dict) -> str:
     real = [r for r in _list(p.get("ran")) if isinstance(r, dict) and _s(r.get("with")) == REAL]
     if not real:
         return "未実施"
-    full = [r for r in real if DATE.match(_s(r.get("on"))) and _s(r.get("result")) in RAN_RESULT]
+    full = [r for r in real if DATE.match(_s(r.get("date"))) and _s(r.get("result")) in RAN_RESULT]
     if not full:
         return "記録の不足"
-    last = max(full, key=lambda r: _s(r.get("on")))
+    last = max(full, key=lambda r: _s(r.get("date")))
     return "済み" if _s(last.get("result")) == "合格" else "不合格"
 
 

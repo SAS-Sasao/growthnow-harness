@@ -330,7 +330,7 @@ items:
     scenarios: [確定した受注の出荷指示を毎時 0 分に作って倉庫管理システムへ送る]   # @外部結合 のシナリオ
     patterns:
       - {id: P1, name: 1 時間分を送る, aspect: 正常, steps: [毎時 0 分の送信を待つ], expected: [相手の取り込みの記録が 5 行, 出荷指示が送信済],
-         ran: [{with: 本物, on: 2027-09-10, result: 合格, by: SH-12}]}   # 回した記録（下の表）
+         ran: [{with: 本物, date: 2027-09-10, result: 合格, by: SH-12}]}   # 回した記録（下の表）
       - {id: P2, name: 外字の納品先, aspect: 文字コード, input: [納品先「髙橋医院」], expected: [相手の画面で「髙橋医院」と読める]}
       - {id: P3, name: 置き場が満杯, aspect: 相手の異常, steps: [相手の置き場を満杯にする], expected: [送信回数が 1 増え、5 分後に送り直す]}
       - {id: P4, name: 3 回とも失敗, aspect: 再送, steps: [相手の口を止めて毎時 0 分の送信を待つ], expected: [出荷指示が送信エラー, 情報システム部へメール 1 通]}
@@ -341,12 +341,12 @@ items:
 | キー | 書くこと | 値 |
 |---|---|---|
 | `with` | 回した相手 | `本物`（相手の検証環境か本番の相手）・`模擬` |
-| `on` | 回した日 | `YYYY-MM-DD` |
+| `date` | 回した日 | `YYYY-MM-DD`（キーを `on` にしない。YAML で真偽値に化ける） |
 | `result` | 結果 | `合格`・`不合格` |
 | `by` | 確かめた人（任意） | 体制の ID（`SH-NN`） |
 | `note` | 補足（任意） | 不合格の原因・課題の番号など |
 
-`tools/level_cover.py --counts` は外部結合のパターンを、本物と回した記録のうち日付と結果のそろった最後の記録で 済み（合格）・不合格 に分け、本物の記録があっても `on` か `result` の無いものを「記録の不足」、本物の記録の無いものを「未実施」と数える。模擬で回した分は済みに数えない。ほかのキー・`with` と `result` のほかの値・日付の形の誤りはエラー（LV2）。
+`tools/level_cover.py --counts` は外部結合のパターンを、本物と回した記録のうち日付と結果のそろった最後の記録で 済み（合格）・不合格 に分け、本物の記録があっても `date` か `result` の無いものを「記録の不足」、本物の記録の無いものを「未実施」と数える。模擬で回した分は済みに数えない。ほかのキー・`with` と `result` のほかの値・日付の形の誤りはエラー（LV2）。
 
 ## system-tests.yaml（総合テスト。基本設計で決める）
 
@@ -755,7 +755,7 @@ codes:                               # コードの読み替え
 tools:                               # kind は 抽出・変換・投入・照合。まとまりごとに 4 つそろう（欠けは Z5）
   - {id: MIG-01, name: 取り込み用の置き場への読み込み, kind: 抽出, sets: [MS-01], input: 保守の会社が出した CSV, output: 取り込み用の表}
   - {id: MIG-02, name: マスタの変換, kind: 変換, sets: [MS-01], input: 取り込み用の表, output: 変換済みの表, rules: [MR-01], codes: [MC-01]}
-steps:   [{no: "1", what: CSV を読み込む, tools: [MIG-01], who: [SH-18], time: 2 時間}]
+steps:   [{"no": "1", what: CSV を読み込む, tools: [MIG-01], who: [SH-18], time: 2 時間}]
 rehearsals: {count: 2, text: 移行計画の移行リハーサルの 2 回と同じ}   # 回数が移行計画と違うと Z5 の警告
 verify:  [{what: 件数, how: 表ごとに並べる, sets: [MS-01], tool: MIG-05, criteria: 差 0}]
 fallback: {policy: 新しいシステムの表を空にして戻す, steps: [{step: 受付を止める, who: [SH-18], within: 30 分}]}

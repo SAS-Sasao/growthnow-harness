@@ -586,6 +586,39 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
     return REV.label(n + 1, draft=True), "作成中", latest
 
 
+LEVEL_SOURCES = {"内部結合テスト": "integration-tests.yaml", "外部結合テスト": "external-tests.yaml", "総合テスト": "system-tests.yaml"}
+
+
+def level_state(root: pathlib.Path, d: dict, status: str) -> str:
+    """テストの段の仕様書（test_level がある文書）の成果物一覧の状態。
+
+    シナリオの原本が無いか 0 本なら、外部 IF 一覧や業務要件が承認の時から変わっていなくても「未着手」
+    （それらを段の仕様書の承認の根拠にしない）。外部結合で、前の版の形として結合テストから外部結合に数えた分があれば「作成中」。
+    """
+    src = LEVEL_SOURCES.get(str(d.get("test_level") or ""))
+    if not src:
+        return status
+    tests = root / "docs/02-design/06-tests"
+
+    def doc(name):
+        try:
+            return yaml.safe_load((tests / name).read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            return {}
+
+    def live(x):
+        return [i for i in (x.get("items") or []) if isinstance(i, dict) and i.get("status") != "削除"] if isinstance(x, dict) else []
+
+    if live(doc(src)):
+        return status
+    if src == "external-tests.yaml":
+        import level_cover
+        its = doc("integration-tests.yaml")
+        if level_cover.scenario_levels({"items": live(its)}, None)["moved"]:
+            return "作成中"
+    return "未着手"
+
+
 def file_stem(d: dict, ver: str) -> str:
     """{成果物 ID}_{名前}（決まりは tools/deliverable_paths.py の file_stem）。引数 ver は互換のために残す。"""
     return DP.file_stem(d)
@@ -2334,6 +2367,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             status, approved = "未着手", ""
         else:
             ver, status, _ = doc_version(root, d, rels)
+            status = level_state(root, d, status)   # シナリオの原本が無いか 0 本の段の仕様書は未着手
             approved = ver if status == "承認済" else ""
         name = d.get("name", "")
         if d.get("builtin") == "review":   # レビュー指摘表は台帳の数だけを出す（台帳は Pages に出さないフォルダにあり、リンクしない）

@@ -337,7 +337,8 @@ def test_画面でも多すぎれば_全体図の後に分野ごとの図を並�
     assert h.count("<svg") >= 3 and "分野ごとの図" in h
     first = re.search(r"<svg.*?</svg>", h, re.S).group(0)
     m = doc_map.model(cat, [RFP])
-    assert {i for i in m["order"]} == set(re.findall(r'data-doc="([^"]+)"', first))   # 全体図に全部の文書がある
+    boxes = set(re.findall(r'data-doc="([^"]+)"', first))
+    assert boxes <= set(m["order"]) and [i for i in m["order"] if i not in boxes and m["docs"][i]["name"] not in first] == []   # 全体図の箱か、箱に触れると出る名前に全部ある
 
 
 def test_画面のフェーズも_全部の工程の矢羽根で_名前は目録のものを使う(tmp_path, monkeypatch):
@@ -404,7 +405,7 @@ def test_字が下限を割るときは_まとまりを1つの箱にたたみ_�
     assert not free["bundle"] and free["folded"] == [] and not free["tight"]        # 足りていれば何もしない
     got = grid.plan(m, 888, 329, 9.0)
     assert not got["bundle"] and got["lay"]["scale"] * grid.FONT >= 8.995 and (got["folded"] or got["tight"])
-    got = grid.plan(m, 985, 645, grid.WEB_MIN, 1.6)   # 画面の枠より狭い所（前の、目次の右の枠）
+    got = grid.plan(m, 1050, 645, grid.WEB_MIN, 1.6)   # 画面の枠（1260）より狭い所
     assert not got["bundle"] and got["lay"]["scale"] * grid.FONT >= 11.995 and got["folded"]
     assert grid.problems(got["lay"]) == [] and len(got["lay"]["hidden"]) == got["lay"]["back"]
     for i in got["folded"]:   # たたんだ文書は、同じ工程・同じ分野の箱に数えられ、どの箱かを言える

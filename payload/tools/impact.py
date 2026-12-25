@@ -22,7 +22,7 @@
 - 段: 決定 → 要件 → 設計 → 受け入れ（Gherkin）→ 単体テスト仕様。下流は段をまたいでたどる（推移的）
 - 要件のタグは任意（2026-12-21 オーナー決定）。設計チームはタグを待たずに要件の原本を読み、読んだコミットの SHA を
   実行の記録（docs/00-project/runs/*-design.yaml）の read_versions.req に残す。改訂の差はその SHA から取る
-終了コード: 比べる版が無いとき 2。それ以外は 0（変わったものがあっても 0）。
+終了コード: 比べる版が無いとき・--stage で影響の記録の file が決まった置き場所の外の行があるとき 2。それ以外は 0（変わったものがあっても 0）。
 """
 from __future__ import annotations
 
@@ -400,6 +400,11 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     recs = records(new_snap)
     items = list(_ledger(root).get("items") or [])
     by_id = {i.get("id"): i for i in items if isinstance(i, dict)}
+    # 手で書いた行の file が決まった置き場所の外だと、段が決まらず確かめられない。黙って飛ばさず、行を言って止める（記録は書かない）
+    outside = [i for i in items if isinstance(i, dict) and i.get("file") and stage_of(str(i["file"])) not in ORDER]
+    if outside:
+        raise ValueError(f"{REVIEWS} の {len(outside)} 行の file が決まった置き場所（{'・'.join(p for p, _ in STAGES)}）の外にある。file を直すか行を消す: "
+                         + "／".join(f"id: {i.get('id')}（file: {i['file']}）" for i in outside))
     # 記録の確認済の行は、起点に出たかに依らず、段を回すたびに今の原本から作り直した指紋と比べる（変更を取り下げて元に
     # 戻すと比べる元と今が同じになり起点が 0 件になる。行を消す・ID を付け替えるも同じ。見直し 7eb0726f の F）
     # 確認済でない行（要確認・後の段で確かめる）も毎回拾う。起点に出ない・起点からたどれない組が、どの出力にも出ずに

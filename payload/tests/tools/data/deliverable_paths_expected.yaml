@@ -68,6 +68,7 @@ documents:
   DOC-T03: {dir: 40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書, stem: DOC-T03_内部結合テスト仕様書, formats: [html, xlsx], legacy: 40-test/DOC-T03_結合テスト仕様書}
   DOC-T04: {dir: 40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書, stem: DOC-T04_単体テスト仕様書, formats: [], legacy: 40-test/DOC-T04_単体テスト仕様書, items: 40-test/単体テスト仕様書}
   DOC-T08: {dir: 40-テスト/43-外部結合テスト/DOC-T08_外部結合テスト仕様書, stem: DOC-T08_外部結合テスト仕様書, formats: [html, xlsx], legacy: 40-test/DOC-T08_外部結合テスト仕様書}
+  DOC-T10: {dir: 40-テスト/44-総合テスト/DOC-T10_総合テスト仕様書, stem: DOC-T10_総合テスト仕様書, formats: [html, xlsx], legacy: 40-test/DOC-T10_総合テスト仕様書}
   DOC-T09: {dir: 40-テスト/45-受入テスト/DOC-T09_受入テスト仕様書, stem: DOC-T09_受入テスト仕様書, formats: [html], legacy: 40-test/DOC-T09_受入テスト仕様書}
   DOC-T05: {dir: 40-テスト/46-移行テスト/DOC-T05_現新比較方針書, stem: DOC-T05_現新比較方針書, formats: [html], legacy: 40-test/DOC-T05_現新比較方針書}
   DOC-T11: {dir: 40-テスト/46-移行テスト/DOC-T11_移行と現新比較の結果台帳, stem: DOC-T11_移行と現新比較の結果台帳, formats: [html], legacy: 40-test/DOC-T11_移行と現新比較の結果台帳}

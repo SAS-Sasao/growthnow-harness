@@ -286,13 +286,16 @@ def test_束ねた行は_第_1_階層にもうあるフェーズを作らない(
     assert tops == ["内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト", "運用テスト"]
 
 
-def test_W12_外部_IF_を通るシナリオがあるのに外部結合テストのフェーズが無ければ知らせる(tmp_path):
+def test_W12_外部結合テストの原本のシナリオがあるのに外部結合テストのフェーズが無ければ知らせる(tmp_path):
     from test_design_books import DESIGN
+    from test_wbs_plan import XT_FILE, XT_TEXT
     plan = ("schedule:\n  - {wbs: \"1\", task: 基本設計}\n  - {wbs: \"2\", task: 詳細設計}\n  - {wbs: \"3\", task: 実装}\n"
             "  - {wbs: \"4\", task: 内部結合テスト}\n  - {wbs: \"5\", task: 総合テスト}\nwbs:\n  items: []\n")
-    root = make(tmp_path, {**DESIGN, "docs/01-requirements/04-plan/plan.yaml": plan})
+    root = make(tmp_path, {**DESIGN, XT_FILE: XT_TEXT, "docs/01-requirements/04-plan/plan.yaml": plan})
     got = P.check_kinds(root, yaml.safe_load(plan))
     assert got and got[0][:2] == ("warn", "W12") and "外部結合テスト" in got[0][2] and "1" in got[0][2], got   # F9: 行の数も出す
+    (tmp_path / "it_only").mkdir()   # 結合テストの原本だけ（外部 IF を通っても内部結合）なら、外部結合のフェーズは求めない
+    assert P.check_kinds(make(tmp_path / "it_only", {**DESIGN, "docs/01-requirements/04-plan/plan.yaml": plan}), yaml.safe_load(plan)) == []
     ok = plan.replace('  - {wbs: "5", task: 総合テスト}', '  - {wbs: "5", task: 外部結合テスト}\n  - {wbs: "6", task: 総合テスト}')
     assert P.check_kinds(root, yaml.safe_load(ok)) == []
 

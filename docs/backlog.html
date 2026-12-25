@@ -2670,9 +2670,119 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
+<td data-label="番号">364</td>
+<td data-label="内容"><div class="cw xl">テストの段（内部結合・外部結合・総合）の続き。(1) 段ごとのテストケースの密度の目安（IPA の値。原文を読んでから。読むまでは全体テスト計画の <code class="nw">status: 仮</code>） (2) 外部結合テスト仕様書の成績の「相手の確認者」の記入と、相手とつなぐ日程が過ぎても回していない外部 IF を止める検査 (3) 外部結合の相手と環境（<code class="nw">partners</code>）を外部 IF の詳細設計書にも出す。今は外部結合テスト仕様書の 1 章だけ</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">385</td>
+<td data-label="内容"><div class="cw xl">段の網羅の道具が、外部 IF 一覧に無い IF の <code class="nw">partners</code> の行（IF-99 など）と、当たる行の無い <code class="nw">not_needed</code>（IF-77 など）を黙って受ける（独立のレビュー 2026-12-25 C2）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">386</td>
+<td data-label="内容"><div class="cw xl">外部 IF の <code class="nw">direction</code> が「双方向」だと外部結合の観点「二重」を求めない（「送受信」は求める）。向きに書いてよい値の決まりは未確認（独立のレビュー 2026-12-25 C3）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。向きの値の決まりを schemas.md で決めてから</div></td>
+</tr>
+<tr>
+<td data-label="番号">387</td>
+<td data-label="内容"><div class="cw xl">内部結合・外部結合・総合のテスト仕様書の列名と空欄の言い方に和語・内部の言い方が残る:「演じる担当」「行き着く終わり」「無い（足す候補）」。案: 担当者・到達する業務の結果・未対応（独立のレビュー 2026-12-25 C4）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。客先向けの語の試験に足してから直す</div></td>
+</tr>
+<tr>
+<td data-label="番号">388</td>
+<td data-label="内容"><div class="cw xl">総合の導き方が移行・切替の業務フロー（日々の業務でない。終わりが日程で試験の結果でない）も要る行にする。試しの案件の写しの見直しの 10 行で 2 行がこれ（8/10）。今は設計チームが <code class="nw">not_needed</code> に理由を書いて外す（schemas.md の例）</div></td>
+<td data-label="状態"><div class="cw xl">決定（2026-12-25）: 移行・切替は総合テストに入れず、移行リハーサルとして別に確かめる（DS-100・DS-110）。今は <code class="nw">not_needed</code> で外し、段を足すのは 432</div></td>
+</tr>
+<tr>
+<td data-label="番号">389</td>
+<td data-label="内容"><div class="cw xl">内部結合のデータの受け渡し（CRUD で書いた表を、書き直されないまま後の機能が読む組）は、データフローテストの定義と使用の組の考え方に合わせたが、その原文（規格・シラバス）を読んでいない。方法の台帳 MT-TS-15 の gap に未確認と書いた</div></td>
+<td data-label="状態"><div class="cw xl">未着手。原文を curl で読んで台帳に出典を足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">390</td>
+<td data-label="内容"><div class="cw xl">受け渡しに数えない仕組みの表（送信待ち・連携記録・受付記録・ジョブ記録・採番）を、表の名前の終わり（記録・ログ・履歴・送信待ち・採番）で見分けている。業務の表の名前が「記録」で終わると受け渡しに数えない</div></td>
+<td data-label="状態"><div class="cw xl">未着手。データモデルのエンティティに種類（業務・仕組み）を持たせて、そこから引く</div></td>
+</tr>
+<tr>
+<td data-label="番号">391</td>
+<td data-label="内容"><div class="cw xl">総合のパターンに前提のデータ（<code class="nw">precondition</code>）を求めていない（外部結合は求める）。総合はシナリオの <code class="nw">data</code> に案件のデータを書く形で、パターンごとの前提は未確認</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">426</td>
+<td data-label="内容"><div class="cw xl">内部結合の <code class="nw">links</code> は書いた人の申告で、パターンの手順がそのつなぎを通るかを照らしていない（数の列は「つなぎを申告した（手順との照合はしていない）」と書いた）。写しの見直しでは、手順を変えずに <code class="nw">links</code> を機械で足すと未確認 73 が 0 になり、1 つのパターンに 12 本並ぶものもあった（独立のレビュー 2 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。手順（<code class="nw">steps</code>）の画面・機能と <code class="nw">links</code> の両端を照らす。手順の数より <code class="nw">links</code> が多いパターンを警告する。spec-challenger の観点に入れる</div></td>
+</tr>
+<tr>
+<td data-label="番号">427</td>
+<td data-label="内容"><div class="cw xl">内部結合の <code class="nw">links</code> を、シナリオの直下に書いたものも数える（<code class="nw">schemas.md</code> はパターンに書くと言う）。パターンが空の IT も LV は通す（spec_check の D6 は止めるが、build の入口の <code class="nw">level_cover --check --build</code> は LV だけを見る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。パターンの <code class="nw">links</code> だけを数え、パターンの無い IT を LV1 で止める（手順の中の <code class="nw">links</code> は 2026-12-25 の決めで数えない。手順は文の list だけ）</div></td>
+</tr>
+<tr>
+<td data-label="番号">428</td>
+<td data-label="内容"><div class="cw xl">段の行を外す理由（<code class="nw">not_needed</code> の <code class="nw">reason</code>）は 8 字以上なら何でも通る（「ああああああああ」「確認していないため」）。外した数・表・情報の行には理由つきで出る</div></td>
+<td data-label="状態"><div class="cw xl">未着手。決定か問合せの番号（DC・INQ）を必須にする（<code class="nw">schemas.md</code> はすでに番号を書くと言う）</div></td>
+</tr>
+<tr>
+<td data-label="番号">429</td>
+<td data-label="内容"><div class="cw xl">「総合 未実施 N 本」は loop_check のログにだけ出る。外部結合の未実施は pytest の終わりの要約と CI の要約の両方に出る</div></td>
+<td data-label="状態"><div class="cw xl">未着手。loop_check も <code class="nw">GITHUB_STEP_SUMMARY</code> に書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">430</td>
+<td data-label="内容"><div class="cw xl"><code class="nw">level_cover.py --counts</code> は、外部結合テストの原本が無いときも「外部結合 未実施 0 本」と出す（同じ表の「足りない」には出る）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。原本が無いときは「パターン 0 本（未作成）」と出す</div></td>
+</tr>
+<tr>
+<td data-label="番号">431</td>
+<td data-label="内容"><div class="cw xl">業務フローの受け渡しのうち、隣り合わない機能どうしと並ぶ分岐の先を導かない: 試しの案件の写しで <code class="nw">FN-006→FN-008</code>（EDI 注文取込 → 単価適用 FN-007 → 販売許可確認の直列で、FN-007 を飛ぶ組）と <code class="nw">FN-032→FN-036</code>（並ぶ分岐の先どうし）が要る行に無い。導くのは機能のある手順の隣どうしだけ（独立のレビュー 2・3 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。飛ぶ組は CRUD のデータの受け渡し（定義と使用）で拾えるかを先に確かめ、並ぶ分岐は分岐の先ごとに次の機能のある手順への受け渡しを導く。数は 454</div></td>
+</tr>
+<tr>
+<td data-label="番号">432</td>
+<td data-label="内容"><div class="cw xl">移行リハーサルを段として持たない。決定（2026-12-25）: 移行・切替の業務フローは総合テストに入れない。標準のガイドライン（DS-100・DS-110）は総合テストと移行リハーサルを別の節に置くので、移行リハーサルとして別に確かめる。今は総合の <code class="nw">not_needed</code> で外す（388）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。移行リハーサルの段（原本・導き方・LV の検査・仕様書）を足す</div></td>
+</tr>
+<tr>
+<td data-label="番号">454</td>
+<td data-label="内容"><div class="cw xl">内部結合の <code class="nw">--counts</code> の「足りない 0」が、要る行を全部導いたと読める。導けない並び（並ぶ分岐の先どうし・隣り合わない機能どうし。431）は数えていない（独立のレビュー 3 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。導けない並びの数を同じ行に出す（431 と一緒に）</div></td>
+</tr>
+<tr>
+<td data-label="番号">455</td>
+<td data-label="内容"><div class="cw xl">引用符の無い実在しない日付（<code class="nw">2027-13-45</code>）は YAML を読む所で落ち、level_cover は Traceback、spec_check はどのファイルかを言わずに止まる。引用符つきは行の誤りになる（独立のレビュー 4 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。原本を読む所で日付の ValueError も「読めない」にし、ファイルの名前を言う</div></td>
+</tr>
+<tr>
+<td data-label="番号">456</td>
+<td data-label="内容"><div class="cw xl">同じキーを 1 行に 2 回書くと、後ろの値が黙って勝つ（<code class="nw">ran</code> の <code class="nw">result: 不合格, result: 合格</code> は済み）。<code class="nw">ran</code> に限らず原本の読み方の全体の穴（独立のレビュー 4 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。原本を読む所で重なるキーを誤りにする。成績書の側の同じ番号の重なりの直しと揃える</div></td>
+</tr>
+<tr>
+<td data-label="番号">457</td>
+<td data-label="内容"><div class="cw xl">外部結合の回した記録で、先の日付（2099-01-01）の合格も済みに数える（独立のレビュー 4 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。今日より後の日付を行の誤りにするかを決める（回す前に予定を書く使い方が要るかと合わせて）</div></td>
+</tr>
+<tr>
+<td data-label="番号">458</td>
+<td data-label="内容"><div class="cw xl">外部結合テストの原本の中身が文字だけ（表の形でない）だと、level_cover が AttributeError で落ちる。黙っては通らない（独立のレビュー 4 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。原本の形の誤りとして「読めない」と同じ扱いにする</div></td>
+</tr>
+<tr>
+<td data-label="番号">459</td>
+<td data-label="内容"><div class="cw xl">md の YAML の見本のキーの試験が拾わない囲み: 言語なし・大文字の YAML・「<code class="nw">yaml」（空白）・`~~~`・4 連・「-</code>yaml」・引用の中・閉じない囲み・行の中の例。今の md に当たる物は 0（独立のレビュー 3 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。囲みの拾い方を広げる（test_yaml_flow の FENCE）</div></td>
+</tr>
+<tr>
+<td data-label="番号">460</td>
+<td data-label="内容"><div class="cw xl">「つなぎを申告した（手順との照合はしていない）」の列名が、外部結合（観点 <code class="nw">aspect</code>）と総合（業務の終わり <code class="nw">outcomes</code>）の行にも同じ言い方で出る。外部結合と総合は links でなく観点と業務の終わりの申告。<code class="nw">with</code> の無い回した記録の扱いも手引きに無い（独立のレビュー 3 回目、2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。段ごとの言い方に分け、<code class="nw">with</code> の無い行を誤りにするかを決めて schemas.md に書く</div></td>
+</tr>
+<tr>
 <td data-label="番号">365</td>
 <td data-label="内容"><div class="cw xl">WBS の案（<code class="nw">tools/wbs_plan.py</code>・<code class="nw">wbs_deps.py</code>）は結合テストを 1 つの段として扱い、行の名前も「結合テスト仕様書」のまま。シナリオの段（<code class="nw">design_books.it_level</code>）で内部結合テスト仕様書と外部結合テスト仕様書の行に分け、外部結合の行には相手のシステムの準備を前提に置く（2026-12-25。置き場所を段で分けた PR の残り）</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済み（テストのシナリオの段を合わせた版）。段は原本で決まる形にした: WBS の内部結合の行は integration-tests、外部結合の行は external-tests、総合の行は system-tests（無ければ全体テスト計画の観点）から起こす。<code class="nw">it_level</code> で外部 IF のある IT を外部結合に回す道は外した</div></td>
 </tr>
 <tr>
 <td data-label="番号">366</td>
@@ -2692,7 +2802,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">403</td>
 <td data-label="内容"><div class="cw xl">結合テストのシナリオの <code class="nw">level</code> の書き間違い（例「外部」「内結」）を止める検査が無い。<code class="nw">design_books.it_level</code> は知らない値を黙って外部 IF の有無で振り分けるので、人が段を指定したつもりでも別の冊に入る（PR #106 の独立レビュー 12。読んだだけ）</div></td>
-<td data-label="状態"><div class="cw xl">未着手。案: spec_check に「<code class="nw">level</code> は 内部結合・外部結合 のどちらか」の検査を足す（無いのはよい。書いたのに知らない値なら警告）</div></td>
+<td data-label="状態"><div class="cw xl">不要（テストのシナリオの段を合わせた版）。結合テストの原本の <code class="nw">level</code> の欄を外した。外部結合のシナリオは external-tests.yaml に書く（外部結合の原本はそれ 1 つ。2026-12-25 の決め）</div></td>
 </tr>
 <tr>
 <td data-label="番号">404</td>

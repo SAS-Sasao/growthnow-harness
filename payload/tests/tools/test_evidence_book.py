@@ -1040,3 +1040,26 @@ def test_全部の手順を画面の無い印にして何も求めないパタ�
 def test_仕様を書く担当の決めに_evidence_の欄と画面の無い手順の書き方がある():
     t = (ROOT / ".claude/agents/test-designer.md").read_text(encoding="utf-8")
     assert "evidence" in t and "screen: false" in t and "where" in t
+
+
+@pytest.mark.parametrize("bad", [{"table": "order_header", "wher": "order_no = 'J0000001'"}, {"tabel": "order_header"}])
+def test_記録係に渡す表の指定の知らないキーは取る前に止める(tmp_path, bad):
+    root = data_project(tmp_path)
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], []))
+    with pytest.raises(ValueError, match="table・where・newest"):
+        with rec.step("IT-01", "P1", 1, page=FakePage(), db=[bad], log=False):
+            pass
+
+
+def test_回の頭の知らないキーは注意に出す(tmp_path):
+    root = data_project(tmp_path)
+    run_dir(root, "order", _p1_only(good_records()), dict(RUN, reviwer="確認者"))
+    assert any(lv == "warn" and "run.json" in w and "reviwer" in m and "reviewer" in m for lv, w, m in EB.check(root))
+
+
+def test_記録の行の知らないキーは注意に出す(tmp_path):
+    root = data_project(tmp_path)
+    recs = _p1_only(good_records())
+    recs[0] = dict(recs[0], defects="BUG-1")
+    run_dir(root, "order", recs)
+    assert any(lv == "warn" and "results.jsonl" in w and "defects" in m for lv, w, m in EB.check(root))

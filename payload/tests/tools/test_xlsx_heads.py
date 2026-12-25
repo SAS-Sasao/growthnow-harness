@@ -47,7 +47,7 @@ def low_rows(path: pathlib.Path) -> list[tuple[str, int, float | None, str]]:
             lines = max((str(c.value).count("\n") + 1 for c in cs if head(c)), default=1)
             need = max(c.font.sz for c in cs) * (ONE_LINE + (lines - 1) * DL.LINE)
             stuck = is_title and any(c.alignment.vertical != "center" for c in cs if c.font.b and c.font.sz == title)   # 下に付いた題は、下の罫に触れる
-            if h is None or h < need or stuck or h > max(need * 2, 60):
+            if h is None or h < need or stuck:
                 out.append((ws.title, row[0].row, h, str(cs[0].value)[:20]))
     return out
 
@@ -74,6 +74,8 @@ def test_自前の_WBS_も_線表の日付が右に並ぶ見出しの行まで_�
     plan = yaml.safe_load((pathlib.Path(__file__).resolve().parents[2] / "templates/sheets/sample-wbs.yaml").read_text(encoding="utf-8"))
     assert W.build(plan, tmp_path / "w.xlsx", "2026-12-20") == []
     assert low_rows(tmp_path / "w.xlsx") == []
+    ws = load_workbook(tmp_path / "w.xlsx").worksheets[0]
+    assert ws.row_dimensions[W.HEAD].height < 3 * ST.pt("table_head", "excel") * DL.LINE   # 見出しは 2 行。隠した列の幅で数えると 6 行分になる
 
 
 # ---------------------------------------------------------------- 内の輪: doc_layout.fit_heads

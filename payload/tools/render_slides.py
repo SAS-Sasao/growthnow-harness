@@ -6829,6 +6829,9 @@ def r_manage(deck, root, sec):
         parts = PM.decision_summary_parts(src)
     else:
         parts = PM.section_parts(part, src)
+    if part == "documents":   # フォルダ構成は段のフォルダを工程の 1 行にまとめる（段ごとの行は文書の表）
+        parts = [("table", p[1], PM.slide_layout_rows(p[2])) if p[0] == "table" and k and parts[k - 1] == ("h", "フォルダ構成と配置") else p
+                 for k, p in enumerate(parts)]
     # 読み方の文: 対応表の節に lead があれば、それを冒頭の文として描く（render の with_lead）ので、ここでは描かない（二重にしない）
     lead = "" if sec.get("lead") else next((p[1] for p in parts if p[0] == "lead"), "")
     lead = LB.end_maru(lead) if lead else ""   # 冒頭の文は「。」で終える（131）
@@ -7554,7 +7557,7 @@ TYPE_LABEL.update({"subsystems": "サブシステムの構成", "subsystem_card"
 def deliverable_dir(root: pathlib.Path, doc: dict) -> pathlib.Path:
     """文書（id と file_name を持つ項目）のフォルダ（tools/deliverable_paths.py の doc_dir）。"""
     m = re.match(r"^DOC-([A-Z])\d", str(doc.get("id", "")))
-    if not m or m.group(1) not in DP.STAGES:
+    if not m or m.group(1) not in DP.LETTERS:
         raise ValueError(f"工程の文字が分からない文書 ID: {doc.get('id')}")
     return root / DP.OUT / DP.doc_dir(doc)
 

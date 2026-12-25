@@ -31,6 +31,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import copy
 import dataclasses
 import datetime as dt
@@ -43,6 +44,8 @@ import re
 import shutil
 import sys
 import tempfile
+import unicodedata
+
 import id_shapes
 
 import source_yaml as yaml
@@ -1007,6 +1010,35 @@ def fresh_render(root: pathlib.Path, out: pathlib.Path) -> None:
     render.render(root, out, slides="build", office_fit="off")
 
 
+def former_named(catalog: dict, files: list[pathlib.Path]) -> list[dict]:
+    """置いた文書のうち、名前を変える前の名前（目録の former_file_name）のものの文書の項目。
+    例 段で分ける前の「結合テスト仕様書」（DOC-T03。内部結合と外部結合の 1 冊）。"""
+    out = []
+    for d in catalog.get("documents") or []:
+        if isinstance(d, dict) and d.get("former_file_name"):
+            head = f"{d['id']}_{DP.safe_name(d['former_file_name'])}"
+            if any(unicodedata.normalize("NFC", f.name).removeprefix("_").startswith(head + ".") for f in files):
+                out.append(d)
+    return out
+
+
+@contextlib.contextmanager
+def before_split(ids: list[str]):
+    """段で分ける前の形（全部の段のシナリオ）で作り直す間。前の名前の文書は、この形と比べないと行がずれて
+    人が直していない所まで差に出る（2026-12-25 の試しで、直した 2 か所に対し取り込める差 76 件）。"""
+    import design_books
+    was = design_books.ALL_LEVELS
+    design_books.ALL_LEVELS = bool(ids) or was
+    try:
+        yield
+    finally:
+        design_books.ALL_LEVELS = was
+
+
+SPLIT_NOTE = ("段で分ける前の名前の文書なので、分ける前の形（内部結合と外部結合の全部のシナリオ）と比べた。"
+              "取り込む直しは、どちらの段の行も原本の integration-tests.yaml に入る。次からは今の名前の 2 冊（内部結合・外部結合）を直して置く")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter,
                                  allow_abbrev=False)   # 省略形で権限の表をすり抜けさせない
@@ -1039,9 +1071,14 @@ def main(argv=None) -> int:
         print(f"doc_import: 取り込む文書が無い（{INCOMING}/ に、直した文書を生成したときの名前で置く）")
         return 0
     if not a.plan:
-        with tempfile.TemporaryDirectory() as tmp:
+        import render_forms
+        formers = former_named(render_forms.load_catalog(root)[0], files)
+        with tempfile.TemporaryDirectory() as tmp, before_split([d["id"] for d in formers]):
             fresh_render(root, pathlib.Path(tmp))
             plan = plan_files(root, files, pathlib.Path(tmp), a.by)
+        for ent in plan["files"]:
+            if ent.get("doc") in {d["id"] for d in formers}:
+                ent["notes"].append(SPLIT_NOTE)
     out = root / PLAN_DIR
     out.mkdir(parents=True, exist_ok=True)
     (out / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2, default=str), encoding="utf-8")

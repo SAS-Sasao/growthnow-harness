@@ -210,12 +210,16 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
         docs[i]["multi"] = len(members[i]) > 1
     edges = [{"from": a, "to": f["to"], "what": f["what"]} for a in order for f in docs[a]["feeds"]
              if f["to"] in docs and docs[a]["phase"] != CROSS and docs[f["to"]]["phase"] != CROSS]
+    # 箱に含めた文書（map: false）への引き継ぎ。図の線にはしないが、位置づけの文には書く（外部 IF 一覧 → 外部結合テスト仕様書）
+    names_of = {x: n for ms in members.values() for x, n in ms}
+    inner = [{"from": a, "to": f["to"], "name": names_of[f["to"]], "what": f["what"]} for a in order for f in docs[a]["feeds"]
+             if f["to"] not in docs and box_of.get(f["to"]) == a]
     names = [p["name"] for p in phs]
     used = {docs[i]["phase"] for i in order}
     split_cols = {n: sorted(c for c, b in after.items() if b == n and c in used) for n in names}
     cols = ([INPUT] if INPUT in used and INPUT not in names else []) + [c for n in names for c in [n] + split_cols[n]]
     cols += sorted(used - set(cols) - {INPUT, CROSS})
-    return {"phases": cols, "docs": docs, "order": order, "edges": edges, "members": members, "box_of": box_of,
+    return {"phases": cols, "docs": docs, "order": order, "edges": edges, "members": members, "box_of": box_of, "inner": inner,
             "cross": [i for i in order if docs[i]["phase"] == CROSS]}
 
 
@@ -292,6 +296,7 @@ def neighbors(m: dict, doc_id: str) -> tuple[list[dict], list[dict]]:
     """(この文書が受け取る元, この文書が渡す先)。各 {id, name, what}。"""
     prev = [{"id": e["from"], "name": m["docs"][e["from"]]["name"], "what": e["what"]} for e in m["edges"] if e["to"] == doc_id]
     nxt = [{"id": e["to"], "name": m["docs"][e["to"]]["name"], "what": e["what"]} for e in m["edges"] if e["from"] == doc_id]
+    nxt += [{"id": e["to"], "name": e["name"], "what": e["what"]} for e in m.get("inner") or [] if e["from"] == doc_id]
     return prev, nxt
 
 

@@ -222,7 +222,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 </li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
-<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
@@ -444,7 +444,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </figure>
 <figure aria-label="ターミナル（案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/render.py --office-fit off">uv run python tools/render.py --office-fit off</span><span class="ln cmd" data-text="git add -A deliverables">git add -A deliverables</span><span class="ln cmd" data-text="git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;">git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;</span><span class="ln cmd" data-text="git push">git push</span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/render.py --office-fit off">uv run python tools/render.py --office-fit off</span><span class="ln cmd" data-text="git add -A deliverables .harness/made-files.txt">git add -A deliverables .harness/made-files.txt</span><span class="ln cmd" data-text="git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;">git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;</span><span class="ln cmd" data-text="git push">git push</span></code></pre>
 </figure>
 <figure aria-label="ターミナル（案件のリポジトリ（同期のブランチで、画像の確かめ））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（同期のブランチで、画像の確かめ）</span><button type="button" class="term-copy" data-copy>コピー</button></div>

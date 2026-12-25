@@ -16,7 +16,8 @@ color: orange
 - `specs/design/{業務}/` の全部
 
 ## 書くもの
-- `docs/02-design/06-tests/integration-tests.yaml`（結合テスト。機能・画面・外部 IF をまたぐ業務の流れごとのシナリオと、パターンの手順・期待値）→ 結合テスト仕様書（DOC-T03）
+- `docs/02-design/06-tests/integration-tests.yaml`（結合テスト。機能・画面・外部 IF をまたぐ業務の流れごとのシナリオと、パターンの手順・期待値）→ 内部結合テスト仕様書（DOC-T03。システムの中のつなぎ）と外部結合テスト仕様書（DOC-T08。外部のシステムとのつなぎ）。シナリオの段は `level`（内部結合・外部結合）で決め、書かなければ `interfaces` のあるものが外部結合になる。外部 IF を相手の代わりでつなぐシナリオは `level: 内部結合`
+- `docs/02-design/06-tests/acceptance-tests.yaml`（受入テストの案。発注元が業務の担当の手で行うシナリオ・手順・期待する結果・合否の基準。確かめる業務要件 `br` を必ず書く）→ 受入テスト仕様書（DOC-T09）
 - `specs/unit/{業務}/*.yaml` → 単体テスト仕様書（DOC-T04。1 機能 1 ファイルの Excel を生成器が作る。単体テストに `fn` を書くと、その機能のファイルに入る）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。

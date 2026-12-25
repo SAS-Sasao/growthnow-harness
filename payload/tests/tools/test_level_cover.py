@@ -627,28 +627,29 @@ def _ran(xts, rec):
 
 
 def test_D1_済みに数えるのは日付と合格のある本物の記録だけ_不合格と記録の不足を別に出す(tmp_path, capsys):
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "2027-09-10", "result": "不合格"})})
+    # 日付のキーは on（外部結合の模擬の作業で schemas.md に先に決めた ran: [{with, on, result}] の形に合わせる）
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "on": "2027-09-10", "result": "不合格"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 0 本・不合格 9 本・記録の不足 0 本" in capsys.readouterr().out
     root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 0 本・不合格 0 本・記録の不足 9 本" in capsys.readouterr().out
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "2027-09-10", "result": "合格"})})
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "on": "2027-09-10", "result": "合格"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 0 本・不合格 0 本・記録の不足 0 本" in capsys.readouterr().out
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "模擬", "date": "2027-09-10", "result": "合格"})})
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "模擬", "on": "2027-09-10", "result": "合格"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 9 本" in capsys.readouterr().out                      # 模擬は済みに数えない
 
 
 def test_D1_回した記録の知らないキーと値は誤り(tmp_path):
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本番", "on": "2027-09-10", "result": "OK"})})
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本番", "date": "2027-09-10", "result": "OK"})})
     errs = [m for l, m in lv(root, "LV2", "error")]
     assert sum("ran" in m and "with" in m and "本番" in m for m in errs) == 9
     assert sum("ran" in m and "result" in m and "OK" in m for m in errs) == 9
-    assert sum("ran" in m and "知らないキー" in m and "on" in m for m in errs) == 9
-    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "9 月 10 日", "result": "合格"})})
-    assert sum("date" in m and "9 月 10 日" in m for l, m in lv(root, "LV2", "error")) == 9
+    assert sum("ran" in m and "知らないキー" in m and "date" in m for m in errs) == 9
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "on": "9 月 10 日", "result": "合格"})})
+    assert sum("日付" in m and "9 月 10 日" in m for l, m in lv(root, "LV2", "error")) == 9
 
 
 def test_D2_前か後の機能が業務の表に書かない組は_CRUD_では決められないので要る行に残す(tmp_path):

@@ -1,9 +1,12 @@
 """impact が、版の間で変わった ID と下流（設計・Gherkin・単体テスト仕様）を推移的に出すこと。"""
 import pathlib
 import subprocess
+import sys
 import textwrap
 
 import impact
+import pytest
+import yaml
 
 FILES = {
     "docs/01-requirements/02-business/business-requirements.yaml": """
@@ -750,3 +753,23 @@ def test_版の承認の後に要件は注記か言い換えだけ_設計の行�
         assert {PAIRS["受け入れ"][0], PAIRS["単体テスト仕様"][0]} <= seen, (name, seen)
         assert PAIRS["設計の機能一覧"][0] not in seen   # 設計の組の見る行（要件の行）は注記か言い換えだけ
         assert _open(root) == []
+
+
+# ---------------------------------------------------------------- 記録の file が決まった置き場所の外（後でやること 433）
+@pytest.mark.parametrize("status", ["要確認", "後の段で確かめる", "確認済"])
+@pytest.mark.parametrize("record", [[], ["--record"]])
+def test_記録の_file_が決まった置き場所の外なら_落ちずに行を言って_0_でない値で終わる(tmp_path, monkeypatch, capsys, status, record):
+    root = make(tmp_path)
+    good = {"id": "FN-002>docs/02-design/01-functions/functions.yaml", "origin": "FN-002",
+            "file": "docs/02-design/01-functions/functions.yaml", "status": "要確認"}
+    bad = {"id": "FN-001>メモ/手書き.yaml", "origin": "FN-001", "file": "メモ/手書き.yaml", "status": status, "fingerprint": "0" * 12}
+    ledger = root / impact.REVIEWS
+    ledger.parent.mkdir(parents=True, exist_ok=True)
+    ledger.write_text(yaml.safe_dump({"items": [good, bad]}, allow_unicode=True), encoding="utf-8")
+    before = ledger.read_bytes()
+    monkeypatch.setattr(sys, "argv", ["impact.py", "--root", str(root), "--from", "req/v1", "--stage", "設計", *record])
+    assert impact.main() == 2
+    err = capsys.readouterr().err
+    assert bad["id"] in err and f"file: {bad['file']}" in err and impact.REVIEWS in err
+    assert good["id"] not in err
+    assert ledger.read_bytes() == before, "止まるときは記録を書き換えない"

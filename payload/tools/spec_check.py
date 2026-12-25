@@ -2465,6 +2465,22 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     return rep
 
 
+BASICS = ("Y1", "Y2", "Y3", "G1")   # 途中の段でも残してはいけない: 読めない YAML・番号の重なり・実在しない ID・Gherkin の構文
+
+
+def run_basics(root: pathlib.Path) -> Report:
+    """BASICS のエラーだけを出す。その区分を出す検査だけを回すので速い（hooks の H8 がタスクの完了ごとに使う）。"""
+    rep = Report()
+    repo = Repo(root, rep)
+    if (root / common_scan.CANDIDATES).is_file():   # Repo が読まない原本（check_common が読む）
+        load_yaml(root / common_scan.CANDIDATES, rep)
+    check_refs(repo, rep)
+    check_flows(repo, rep)
+    parse_features(repo, rep)
+    rep.items = [i for i in rep.errors if i["code"] in BASICS]
+    return rep
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
@@ -2472,6 +2488,8 @@ def main() -> int:
     ap.add_argument("--features", nargs="+", metavar="名前", help="部分の凍結: --release spec と一緒に使う。凍結する feature"
                                                                 "（specs/features からの名前）に関わる指摘だけで止める")
     ap.add_argument("--build", action="store_true", help="テストの側も見る（単体テスト仕様との対応・契約のテストの飛ばしと除外・確定の一覧）")
+    ap.add_argument("--basics", action="store_true", help="読めない YAML・番号の重なり・実在しない ID・Gherkin の構文のエラーだけを"
+                                                          "速く見る（hooks の H8 と同じ検査）")
     ap.add_argument("--ready", choices=["design"], help="設計チームの入口で、要件定義が一通りできているかを確かめる（tools/req_ready.py）")
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--gate-name", help="いま確かめているフェーズゲートの名前（req/vN・spec/vN）。このゲートの記録は格上げに数えない")
@@ -2482,6 +2500,8 @@ def main() -> int:
         ap.error("--record-gate は --release req か spec と一緒に使う")
     if a.features and a.release != "spec":
         ap.error("--features は --release spec と一緒に使う")
+    if a.basics and (a.release or a.build or a.ready):
+        ap.error("--basics は --release・--build・--ready と一緒に使わない")
     name = a.record_gate or a.gate_name
     if name and a.release and not (check_levels.GATE_NAME_RE.fullmatch(name) and name.startswith(a.release + "/")):
         ap.error(f"ゲートの名前は {a.release}/vN の形にする（{name}）")
@@ -2492,7 +2512,7 @@ def main() -> int:
         return 0 if res["ready"] else 1
     try:
         more = {"features": a.features} if a.features else {}
-        rep = run(pathlib.Path(a.root), a.release, a.build, name, **more)
+        rep = run_basics(pathlib.Path(a.root)) if a.basics else run(pathlib.Path(a.root), a.release, a.build, name, **more)
     except ValueError as e:
         ap.error(str(e))
     if a.record_gate:   # いま記録するので「記録がまだ無い」は言わない

@@ -1805,12 +1805,15 @@ def _out_text(p: pathlib.Path) -> str:
 
 
 def check_kickoff(repo: "Repo", rep: Report, release):
-    """PK1〜PK7 PJ 開始前の取り決め（tools/kickoff.py）。PK4（社内だけの値の混入）はいつも、ほかは取り決めの原本がある案件だけ見る
+    """PK1〜PK7 PJ 開始前の取り決め（tools/kickoff.py）。PK4（社内だけの値の混入）と PK6・PK7（参画者の名前）はいつも、ほかは取り決めの原本がある案件だけ見る
     （原本が空・辞書でない・YAML として読めないときも PK1。独立レビュー F2）。知らせ（info）は数に入れない。"""
     import kickoff
     for level, code, msg in kickoff.exposure(repo.root):
         (rep.err if level == "error" else rep.warn)(code, msg.split(":")[0], msg)
-    if not (repo.root / kickoff.FILE).exists():
+    if not (repo.root / kickoff.FILE).exists():   # 取り決めの無い案件も、参画者の表の名前は見る（独立レビュー T1）
+        for level, code, msg in kickoff.name_findings(repo.root):
+            if level != "info":
+                (rep.err if level == "error" else rep.warn)(code, "docs/01-requirements/02-business/stakeholders.yaml", msg)
         return
     doc = kickoff.load(repo.root)
     for level, code, msg in kickoff.check(doc, kickoff.load_checklist(repo.root), repo.root, release=release):

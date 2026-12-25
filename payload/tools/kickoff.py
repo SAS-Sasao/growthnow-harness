@@ -215,10 +215,10 @@ def check(doc: dict, cl: dict, root: pathlib.Path, *, today: str | None = None, 
     private はリポジトリが非公開か（True・False・None は分からない）。既定は gh で確かめる（repo_private）。"""
     level = "error" if release else "warn"
     out: list[tuple[str, str, str]] = []
-    if not doc:
-        return [(level, "PK1", f"{FILE} が無いか空（tools/kickoff.py init で空の見本を置き、/pm-team の壁打ちで埋める）")]
+    if not doc:   # 名前の検査は取り決めの有無と切り離して、参画者の表があればいつも見る（独立レビュー T1）
+        return [(level, "PK1", f"{FILE} が無いか空（tools/kickoff.py init で空の見本を置き、/pm-team の壁打ちで埋める）")] + name_findings(root, private)
     if doc.get("_broken"):
-        return [(level, "PK1", f"{FILE} が YAML の辞書として読めない（{doc.get('_why', '形が違う')}）")]
+        return [(level, "PK1", f"{FILE} が YAML の辞書として読めない（{doc.get('_why', '形が違う')}）")] + name_findings(root, private)
     groups = cl.get("groups") or {}
     today_ = _date(today) or datetime.date.today()
     for g in groups:
@@ -284,7 +284,7 @@ def check(doc: dict, cl: dict, root: pathlib.Path, *, today: str | None = None, 
     if _agreement(doc, "members").get("status") != "対象外":
         for who in member_gaps(root):
             out.append((level, "PK1", f"KO.8 体制の参画者: 決めることのある {who} に名前も部署も無い（stakeholders.yaml の items の name と dept）"))
-        out += name_findings(root, private)
+    out += name_findings(root, private)   # 参画者の単位を対象外にしても、公開のリポジトリの名前は見る
     for name in sorted(missing_src):
         out.append((level, "PK3", f"値を読む原本 {name} が無い（その原本を作ってから取り決めを書く）"))
     return out
@@ -378,7 +378,7 @@ def place_rows(place) -> list[dict]:
     return [{"name": str(place).strip()}] if filled(place) else []
 
 
-# ---------------------------------------------------------------- 参画者の名前（オーナー 2026-12-25 10:00「参画者はBYnameの記載する前提」）
+# ---------------------------------------------------------------- 参画者の名前（オーナーの決め 2026-12-25 10:00・10:10）
 # 参画者の表は stakeholders.yaml の items の 1 か所（name・side・dept・role・decides・period・meetings・contact）。
 # ステークホルダー一覧・PJ 計画書の体制・会議体一覧の出る人はここから引く。決まりの文は .claude/rules/security.md の「人の名前」
 NAMES_MARK = "fictional"   # 公開のリポジトリの試しの案件は架空の名前にし、stakeholders.yaml の meta.names にこの印を付ける
@@ -413,16 +413,42 @@ def names_by_id(st) -> dict[str, str]:
     return {str(it.get("id")): person_name(it) for it in _items(st) if it.get("id")}
 
 
-def repo_private(root: pathlib.Path, run=None) -> bool | None:
-    """リポジトリが非公開か（gh api repos/{repo} の visibility。#90 の evidence_book.attach-check と同じ調べ方）。
-    private・internal は True、public は False、確かめられないときは None（公開とみなす）。"""
+def visibility(root: pathlib.Path, run=None, env=None) -> tuple[bool | None, str]:
+    """リポジトリが非公開か（True・False・None は分からない）と、どう確かめたか・分からなかった理由と次の手。
+    1. CI の event（GITHUB_EVENT_PATH）の repository.private（pull_request などの event にある。予定の実行の event には無い）
+    2. 無ければ gh（gh_rest の api で repos/{repo} の visibility。CI では GH_TOKEN が要る）
+    分からないときは公開とみなす（実名を公開に出したら戻せないため）。"""
+    import json
+    import os
     import gh_rest
+    env = os.environ if env is None else env
+    ev = env.get("GITHUB_EVENT_PATH")
+    if ev:
+        try:
+            repo = (json.loads(pathlib.Path(ev).read_text(encoding="utf-8")) or {}).get("repository")
+        except (OSError, ValueError):
+            repo = None
+        if isinstance(repo, dict) and isinstance(repo.get("private"), bool):
+            return repo["private"], "CI の event の repository.private"
     try:
         got = gh_rest.api(pathlib.Path(root), run or gh_rest.sh, "repos/{repo}")
-    except Exception:   # gh が無い・認証が無い・通信の失敗・リポジトリが分からない
-        return None
-    vis = str((got or {}).get("visibility") or "").strip().upper() if isinstance(got, dict) else ""
-    return True if vis in ("PRIVATE", "INTERNAL") else False if vis == "PUBLIC" else None
+        vis = str((got or {}).get("visibility") or "").strip().upper() if isinstance(got, dict) else ""
+        if vis in ("PRIVATE", "INTERNAL", "PUBLIC"):
+            return vis != "PUBLIC", "gh の visibility"
+        why = f"gh の答えに visibility が無い（{vis or '空'}）"
+    except Exception as e:   # gh が無い・認証が無い・通信の失敗・リポジトリが分からない
+        why = f"gh で聞けない（{str(e)[:80]}）"
+    if env.get("GITHUB_ACTIONS"):
+        nxt = ("CI の event に repository が無く" + ("、GH_TOKEN も渡っていない。workflow のこの段の env に GH_TOKEN: ${{ github.token }} を渡す"
+                                                   if not (env.get("GH_TOKEN") or env.get("GITHUB_TOKEN")) else "、GH_TOKEN で聞いても答えが無い。トークンの権限を確かめる"))
+    else:
+        nxt = "手元では gh auth login で gh を使えるようにする（GH_TOKEN を渡してもよい）"
+    return None, f"{why}。{nxt}"
+
+
+def repo_private(root: pathlib.Path, run=None, env=None) -> bool | None:
+    """リポジトリが非公開か（visibility の値だけ）。"""
+    return visibility(root, run, env)[0]
 
 
 def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]]:
@@ -440,10 +466,13 @@ def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]
                         f"KO.8 {who}: 名前が無い（{'決める人・窓口は名前が要る。問合せに起こし、期限を決める' if key else '部署と役割で出る'}）"))
     meta = st.get("meta") if isinstance(st, dict) and isinstance(st.get("meta"), dict) else {}
     if any(has_name(it) for it in items) and str(meta.get("names") or "").strip() != NAMES_MARK:
-        priv = repo_private(root) if private == AUTO else private
-        if priv is not True:
-            out.append(("error", "PK6", f"stakeholders.yaml: 参画者の名前があるが、リポジトリが非公開と確かめられない（{'公開' if priv is False else '確かめられない'}）。"
-                                        f"公開のリポジトリでは架空の名前にし、meta.names: {NAMES_MARK} を付ける"))
+        priv, how = visibility(root) if private == AUTO else (private, "呼び出しの指定")
+        if priv is False:
+            out.append(("error", "PK6", f"stakeholders.yaml: 公開のリポジトリ（{how}）に、架空の印の無い参画者の名前がある。"
+                                        f"公開のリポジトリでは架空の名前にし、meta.names: {NAMES_MARK} を付ける（印は架空の人にだけ付ける）"))
+        elif priv is not True:
+            out.append(("error", "PK6", f"stakeholders.yaml: 参画者の名前があるが、リポジトリが非公開と確かめられない（{how}）。"
+                                        f"確かめられるまで公開とみなして止める"))
     return out
 
 

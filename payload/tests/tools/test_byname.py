@@ -212,6 +212,31 @@ def test_BN_UT_26_同じ文書の同じ版で承認者が違えば言う(tmp_pat
     assert not found(tmp_path, {**a, "docs": ["DOC-R01"]}, {**b, "docs": ["DOC-R02"]})
 
 
+def test_BN_UT_27_様式の改訂内容の終わりにレビュー者と承認者を添える():
+    from docx import Document
+    d = Document()
+    t = d.add_table(rows=1, cols=4)
+    for j, h in enumerate(["版数", "改訂日付", "改訂者", "改訂内容"]):
+        t.rows[0].cells[j].text = h
+    render_forms._fill_revision_table(d, [ROW])
+    assert t.rows[1].cells[3].text == "［3 章］業務の流れを足した（レビュー 高橋 三郎、承認 山田 花子）"
+
+
+def test_BN_UT_28_表紙の無い_Excel_の2行目に3人を出す():
+    from openpyxl import Workbook
+
+    import intake
+    by = [("作成者", "佐藤 一郎"), ("レビュー者", "高橋 三郎"), ("承認者", "山田 花子")]
+    wb = Workbook()
+    ws, plain = render_forms.revision_sheet(wb, [ROW], by), render_forms.revision_sheet(Workbook(), [ROW], [])
+    assert ws["A2"].value == "作成者: 佐藤 一郎　レビュー者: 高橋 三郎　承認者: 山田 花子" and plain["A2"].value is None
+    same = lambda x: ([c.value for c in x[3]], x.freeze_panes, x.auto_filter.ref, x.print_title_rows, x.max_row)   # noqa: E731
+    assert same(ws) == same(plain) and ws.title in intake.SKIP_SHEETS
+    wb2 = Workbook()
+    wb2.active.title = "表紙"
+    assert render_forms.revision_sheet(wb2, [ROW], by)["A2"].value is None
+
+
 def test_仕様の行には全部試験がある():
     items = yaml.safe_load((HERE / "specs/byname.yaml").read_text(encoding="utf-8"))["items"]
     have = " ".join(n for n in globals() if n.startswith("test_"))

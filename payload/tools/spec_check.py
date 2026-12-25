@@ -1524,7 +1524,7 @@ def check_doc_structure(repo: Repo, rep: Report):
     """E1 目的・読む人が無い / E2 HTML の章に冒頭の文が無い / E3 feeds の行き先が目録に無い（オーナー 2026-12-20）/
     E4 改版の記録が読めない・形が違う（エラー）。"""
     for msg in revisions.problems(repo.root):
-        rep.err("E4", revisions.FILE, f"改版の記録の問題: {msg}。このままでは全文書の改版履歴に変更の概要と承認者が出ない")
+        rep.err("E4", revisions.FILE, f"改版の記録の問題: {msg}。このままでは全文書の改版履歴に変更の概要と人の名前が出ない")
     docs = [d for d in (repo.catalog or {}).get("documents") or [] if isinstance(d, dict)]
     ids = {str(d.get("id")) for d in docs}
     for d in docs:

@@ -23,9 +23,12 @@ import math
 import re
 import unicodedata
 
+import doc_style as ST
+
 LIST_SHEET = "リスト"
 LINE = 1.3          # 行の高さ ÷ 文字の大きさ
 PAD_PT = 4          # 行の上下の余白（pt）
+HEAD_PAD_PT = 8     # 見出しの行と題の行の上下の余白（pt）。見出しは上下に太い罫があり、本体と同じ余白では字が罫線に触れて見える
 UNIT_PT = 5.25      # Excel の列幅 1（標準の文字 1 つ分 = 7px）を pt にした値
 MAX_ROW_PT = 409    # Excel の行の高さの上限
 
@@ -249,6 +252,35 @@ def grow_wrapped_rows(ws) -> int:
         old = ws.row_dimensions[r].height
         if old is not None and h > old:
             ws.row_dimensions[r].height = h
+            n += 1
+    return n
+
+
+def fit_heads(ws) -> int:
+    """表の見出しの行と題の行（doc_style の excel_header・excel_title を当てた行）の高さを、字の大きさと折り返しの行数から決める。
+
+    高さを指定しない行は、開いた側が標準の高さで描き、字が罫線に触れて見える（オーナーが最初に目にする所。backlog 398）。
+    伸ばすだけで縮めない。様式の体裁の行と、項目名の列だけが見出しの体裁の行（本体）は変えない。変えた行の数を返す。"""
+    widths = col_widths(ws)
+    anchors, _ = merges(ws)
+    n = 0
+    for row in list(ws.iter_rows()):
+        cells = [c for c in row if c.value not in (None, "")]
+        if not cells:
+            continue
+        heads = [c for c in cells if ST.is_excel_title(c)]
+        if not heads and all(ST.is_excel_header(c) for c in cells):
+            heads = cells
+        need = 0.0
+        for c in heads:
+            m = anchors.get((c.row, c.column))
+            lines = 1
+            if m is None or m.max_row == m.min_row:   # 縦に結合したセルの文字は、行をまたいで入る
+                avail = avail_width(widths, anchors, c.row, c.column)
+                lines = lines_needed(c.value, avail, font_size(c) / 11) if c.alignment.wrap_text else str(c.value).count("\n") + 1
+            need = max(need, min(MAX_ROW_PT, round(lines * font_size(c) * LINE + HEAD_PAD_PT, 1)))
+        if need > (ws.row_dimensions[row[0].row].height or 0):
+            ws.row_dimensions[row[0].row].height = need
             n += 1
     return n
 

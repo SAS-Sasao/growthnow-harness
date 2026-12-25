@@ -486,6 +486,24 @@ def excel_title(cell) -> None:
     cell.font = Font(name=font(), sz=pt("h3", "word"), bold=True, color=color("indigo"))
 
 
+def _rgb(col) -> str:
+    v = getattr(col, "rgb", None)
+    return v[-6:].upper() if isinstance(v, str) else ""
+
+
+def is_excel_title(cell) -> bool:
+    """excel_title を当てたセルか（題の字の大きさ・太字・藍）。"""
+    f = cell.font
+    return bool(f.b) and f.sz == pt("h3", "word") and _rgb(f.color) == color("indigo").upper()
+
+
+def is_excel_header(cell) -> bool:
+    """excel_header を当てたセルか（見出しの網と、上下の太い罫）。左の項目名の列（上の罫が無い）は含めない。"""
+    fill = color(table_rule().get("head_fill", "indigo_light")).upper()
+    return cell.fill.fill_type == "solid" and _rgb(cell.fill.fgColor) == fill and all(
+        x is not None and x.style == "medium" for x in (cell.border.top, cell.border.bottom))
+
+
 def excel_note(cell) -> None:
     from openpyxl.styles import Alignment, Font
     cell.font = Font(name=font(), sz=pt("note", "excel"), color=color("gray"))

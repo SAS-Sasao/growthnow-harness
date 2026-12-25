@@ -370,7 +370,8 @@ FEAT = "specs/features/main/order.feature"
 # 回す段で、各組が前の段の ID から直に届くか（届かない組は「後の段で確かめる」。既存の決まり）
 DIRECT = {"設計": {"設計の機能一覧", "設計の決定表", "受け入れ"}, "受け入れ": {"受け入れ", "単体テスト仕様"}, "単体テスト仕様": {"単体テスト仕様"}}
 # 変えた所 → (ファイル, 前, 後, 確認済から戻る組, 理由)。戻るのは、起点 FN-001 の行のうち、組の下流のファイルの段より
-# 前の段の行の中身（注記の欄を除く）が変わったときだけ。回す段の外の組（下流のファイルが回す段より前）は変えない
+# 前の段の行の中身（注記の欄を除く）が変わったときだけ。回す段より前の段の組も、記録の確認済の行は段を回すたびに今の原本と
+# 比べ直すので要確認に戻す（見直し 7eb0726f の F。前は回す段の外の組を変えなかった）
 CHANGES = [
     ("変更なし", None, None, None, set(), "何も変えずに段を替えて回し直す（指摘 3）。指紋は回す段に依らない"),
     ("決定", DEC, "decision: 締めは月末", "decision: 締めは月末と 20 日", set(),
@@ -432,8 +433,8 @@ def test_変えた所と回す段の全部の組で_上流を変えたら戻り_
                 n += 1
                 in_scope = impact.ORDER[pstage] >= impact.ORDER[stage]
                 want = "確認済"
-                if in_scope and key in back:
-                    want = impact.STALE if key in DIRECT[stage] else impact.DEFERRED
+                if key in back:   # 回す段より前の組は要確認（その段は済んでいて、後の段で確かめる先が無い）
+                    want = impact.STALE if not in_scope or key in DIRECT[stage] else impact.DEFERRED
                 if got.get(pid) != want:
                     bad.append((change, stage, key, f"確認した段 {at[pid]}", f"期待 {want}", f"実際 {got.get(pid)}", why))
     assert n == len(CHANGES) * 3 * len(PAIRS) == 108

@@ -75,7 +75,7 @@ def legend_gap() -> str:
     """段の表が目録に無ければ、止めるわけと解き方（あれば空）。migrate・render.py・同期の PR の本文が同じ文を出す。"""
     if BY_PHASE and LEVELS:
         return ""
-    return (f"{LEGEND_GAP}。同期で目録が衝突として残っているときは、汎用版の目録（.harness/conflicts/docs/documents.yaml）と見比べて"
+    return (f"{LEGEND_GAP}。同期で目録が衝突として残っているときは、同期が置いた新しい目録（.harness/conflicts/docs/documents.yaml）と見比べて"
             "目録の衝突を先に解いてから（legend.by_phase・legend.subfolders・legend.phases を入れる）、もう一度 "
             "`uv run python tools/render.py --office-fit off` を回す（移すだけなら `uv run python tools/deliverable_paths.py migrate`）")
 

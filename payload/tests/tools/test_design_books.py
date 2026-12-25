@@ -472,7 +472,7 @@ def test_データは論理と物理に分け_物理_ER_図は主題領域ごと
     assert render.check(root, out) == []
 
 
-# ---------------------------------------------------------------- テストの段（内部結合・外部結合・総合。オーナー 2026-12-25）
+# ---------------------------------------------------------------- テストの段（内部結合・外部結合・総合）
 # 段は原本で決まる: 内部結合は integration-tests.yaml、外部結合は external-tests.yaml、総合は system-tests.yaml（design-docs の schemas.md「テストの段」）
 IT_LEVELS = """
     meta: {title: 結合テスト, renders_to: [{doc: DOC-T03, part: "1"}]}

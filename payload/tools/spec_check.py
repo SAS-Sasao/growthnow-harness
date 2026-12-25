@@ -95,6 +95,12 @@
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告）・知らない節の名前（エラー）
      O3 開発計画（plan の development）が無い・開発の方針の空き（templates/checklists/dev-plan.yaml）・書いた工程と環境が大日程のフェーズ・インフラ方針の環境と食い違う（警告）・知らない節の名前（エラー）
+  PK PJ 開始前の取り決め（docs/00-project/kickoff.yaml。tools/kickoff.py。問いは templates/checklists/pj-kickoff.yaml）。原本がある案件だけ見る:
+     PK1 未記入（未定・TBD も）・値の形・相手と日の無い合意・期限の無い未合意・中身の無い対象外の理由・決める人に名前も部署も無い・原本が読めない /
+     PK2 合意の期限を過ぎた未合意 / PK3 値を読む原本が無い（どれも警告。--release でエラー）/
+     PK4 社内だけの値（利益率・リスク費・予備費の金額や率）が値付けの語と同じ行で客先向けの文書に出る（エラー。語だけ PK4.語・金額だけ PK4.値 は警告）/
+     PK5 アジャイルなのに契約前の確認の 9 項目の結果が済でない（警告。--release でエラー）/
+     PK6 公開のリポジトリに架空の印（meta.names: fictional）の無い参画者の名前（エラー）/ PK7 決める人・窓口の名前が無いか伏せ字（警告）
   Z  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
      Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告）・
      知らない項目・段の名前の無い行（エラー）・品質の目標の数値に根拠も「仮」も無い（警告）/
@@ -1877,6 +1883,24 @@ def _out_text(p: pathlib.Path) -> str:
         return ""
 
 
+def check_kickoff(repo: "Repo", rep: Report, release):
+    """PK1〜PK8 PJ 開始前の取り決め（tools/kickoff.py）。PK4（社内だけの値の混入）と PK6〜PK8（参画者の名前と連絡先）はいつも、ほかは取り決めの原本がある案件だけ見る
+    （原本が空・辞書でない・YAML として読めないときも PK1。独立レビュー F2）。知らせ（info）は数に入れない。"""
+    import kickoff
+    for level, code, msg in kickoff.exposure(repo.root):
+        (rep.err if level == "error" else rep.warn)(code, msg.split(":")[0], msg)
+    if not (repo.root / kickoff.FILE).exists():   # 取り決めの無い案件も、参画者の表の名前は見る（独立レビュー T1）
+        for level, code, msg in kickoff.name_findings(repo.root):
+            if level != "info":
+                (rep.err if level == "error" else rep.warn)(code, "docs/01-requirements/02-business/stakeholders.yaml", msg)
+        return
+    doc = kickoff.load(repo.root)
+    for level, code, msg in kickoff.check(doc, kickoff.load_checklist(repo.root), repo.root, release=release):
+        if level == "info":
+            continue
+        (rep.err if level == "error" else rep.warn)(code, kickoff.FILE, msg)
+
+
 def check_rate_exposure(repo: "Repo", rep: Report):
     """K5 客先向けの文書に単金が出ている（オーナー指摘 2026-12-20「単金は開発側の内部の管理。PJ 計画には載せない」）。
     見積の原本のうち客先向けの文書に出る文（社内だけの節と method.day_rate・internal_notes を除く）と、deliverables/ の生成物
@@ -2062,6 +2086,10 @@ def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
     if not isinstance(doc, dict) or not doc:
         return
     where = repo.rp("plan.yaml")
+    import kickoff
+    ko = kickoff.load(repo.root)
+    if ko and not ko.get("_broken"):   # PJ 開始前の取り決めの開発方式を開発の方針の行として見る（PJ 計画書と同じ。tools/kickoff.py）
+        doc = {**doc, kickoff.ATTACH: ko}
     res = pj_manage.check(doc, release, pj_manage.load_checklist(repo.root))
     res += pj_manage.check_dev(doc, release, pj_manage.load_dev_checklist(repo.root), pj_manage.infra_environments(repo.root))
     for level, code, msg in res:
@@ -2424,6 +2452,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_master_schedule(repo, rep)
     check_onboarding(repo, rep)
     check_pj_manage(repo, rep, release)
+    check_kickoff(repo, rep, release)
     check_plan_docs(repo, rep, release)
     check_infra(repo, rep, release)
     check_wbs(repo, rep)

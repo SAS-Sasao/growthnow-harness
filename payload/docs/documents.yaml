@@ -162,7 +162,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml, kickoff.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -2253,6 +2253,70 @@ documents:
         key_cols: {conditions: [id, phase, text, result, evidence]}
         figures: []
         no_figure: "1 行 1 条件の表"
+
+  - id: DOC-P19
+    name: PJ 運営ガイドライン
+    audience: 社内   # 社内向け: ファイル名を _ で始め、成果物一覧に出さない（Pages に出すかは案件のテーラリングの設定）
+    map: false       # 社内向けの文書は位置づけの図の箱にしない。引き継ぐ先は feeds に残す
+    map_reason: "社内向けの手引きで客先に渡さない。値は PJ 計画書と会議体一覧に流れ、その文書の箱が図に出る"
+    feeds:
+      - {to: DOC-P01, what: 使うツール・議事録の承認・開発方式を PJ 計画書の運営と開発の方針に載せる}
+      - {to: DOC-R13, what: 会議ツールと議事録の承認を会議体ごとに載せる}
+    summary: "PJ 開始前の取り決め（開発方式・使うツール・文書の置き場所・会議体と議事録の承認・レビューの返す期限）と合意の状態"
+    purpose: "開発側の中で、PJ の運営の決め事を 1 か所で読めるようにするための手引きである。値は原本（取り決め・PJ 計画・会議体）から引き、運営のほかの決め事は PJ 計画書を参照する。"
+    readers:
+      - {who: 開発側の PM とメンバー, why: 使うツール・文書の置き場所・議事録の出し方とレビューの期限を確かめて、その決めどおりに動く}
+      - {who: 途中から参画する人, why: PJ の運営の決め事を最初に読む}
+    phase: 横断
+    file_name: PJ運営ガイドライン
+    stage: 要件定義
+    wbs_phase: PJ管理
+    formats: [html]
+    template: 自前の様式（章ごとに取り決めの原本の値を引く。tools/kickoff.py の guide_html）
+    review: false   # 社内向けの手引き。客先のレビュー指摘表は作らない
+    parts:
+      - part: "1"
+        name: 開発方式と進め方
+        lead: "開発方式（ウォーターフォール・アジャイル・混在）と選んだ理由を示す。工程と環境は PJ 計画書の開発計画に従う。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [method]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "2"
+        name: 使うツール
+        lead: "PJ 管理ツール（課題・宿題・提出の連絡を起こす所）と会議ツールを示す。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [tools]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "3"
+        name: 文書の置き場所
+        lead: "文書の共有の場と置き方・知らせ方を示し、原本（Git）と共有の場の文書のどちらが正かを決める。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [documents]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "4"
+        name: 会議体と議事録
+        lead: "会議体ごとの頻度・会議ツール・議事録の置き場所と、議事録の書き方・承認の流れを示す。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [meetings]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "5"
+        name: 成果物のレビュー
+        lead: "成果物を提出するときの連絡の仕方、指摘を返してもらう期限、期限を過ぎたときの扱いを示す。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [review]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "6"
+        name: 取り決めの合意の状態
+        lead: "取り決めごとに、客先との合意の状態・合意した日と相手・合意の期限・問合せの番号を示す。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [agreements]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
 
   - id: DOC-P06
     folder: migration   # 60-移行（オーナー 2026-12-25）

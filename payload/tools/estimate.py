@@ -807,7 +807,7 @@ def cmd_calc(root, a) -> int:
     import org_layout
     import people
     who = people.load(root).by_id
-    persons = by_person(est, load(find(root, "plan.yaml")), {k for k, v in who.items() if org_layout.side_of(v) != "開発側"})
+    persons = by_person(est, load(find(root, "plan.yaml")), {k for k, v in who.items() if org_layout.side_or_guess(v) != "開発側"})
     if a.json:
         print(json.dumps({**res, "by_person": persons}, ensure_ascii=False, default=str))
     else:
@@ -908,7 +908,8 @@ def section_html(key: str, val, est: dict, esc, table=None) -> str:
 # ---------------------------------------------------------------- 客先向けの要約（PJ 計画書）と社内用の内訳（見積内訳）
 # オーナー指摘 2026-12-20: 単金は開発側の内部の管理。PJ 計画書には金額のサマリと前提だけを出し、単金・作業日数・役割ごとの人日は
 # 社内用の見積内訳（PowerPoint）に出す。原本は 1 つのまま、生成器がどこに何を出すかを決める。
-INTERNAL_KEYS = {"rates", "work_days", "calculated", "items", "reserves", "gap_reasons", "members", "contracts"}   # 客先向けの文書に出さない節
+INTERNAL_KEYS = {"rates", "work_days", "calculated", "items", "reserves", "gap_reasons", "members", "contracts",
+                 "pricing"}   # 客先向けの文書に出さない節（pricing は利益率・原価の割合。PJ 開始前の取り決め backlog 116）
 INTERNAL_METHOD = {"day_rate", "internal_notes"}   # method の中の社内だけの項目
 LABOR_UNITS = ("人月", "人日", "人時")              # 人の作業の費用（単価が単金になる）
 # 客先向けの文書に出てはいけない言い方（spec_check K5）。費用の表の「単価」（クラウドの料金など）は対象にしない
@@ -1155,6 +1156,53 @@ def reserve_rows(est: dict, base: float) -> list[dict]:
     return out
 
 
+PRICE_WORDS = ("利益率", "粗利率", "粗利", "原価の割合", "マージン")   # 客先向けの文書に出てはいけない言い方（spec_check PK4。tools/kickoff.py）
+RESERVE_WORDS = ("予備費", "リスク費", "リスクの積み")   # 社内の金額と同じ行にあれば PK4（語だけなら見ない。予備費は客先にも言う語のため）
+
+
+def ratio(v) -> float | None:
+    """率。取り決めの検査（kickoff.rate）と同じ読み方の 1 つの関数（0.2・"0.2"・"20%" は 0.2。独立レビュー F3・G1）。
+    20 のような 1 以上の書き方は値の形の検査（PK1）が止め、ここでは範囲を見る呼ぶ側が外す。"""
+    import kickoff
+    return kickoff.rate(v)
+
+
+def pricing_rows(est: dict, base: float | None) -> list[dict]:
+    """社内用の見積内訳の利益の行（pricing.margin_rate があるときだけ）。[{item, amount, value, note}]。
+    原価 = 開発の金額（base。客先向け）× 原価の割合（pricing.cost_ratio。無ければ 1）。提示額の目安 = (原価 + 積み) ÷ (1 − 利益率)。"""
+    pr = est.get("pricing") if isinstance(est.get("pricing"), dict) else {}
+    margin = ratio(pr.get("margin_rate"))
+    if margin is None or base is None or not 0 <= margin < 1:
+        return []
+    cr = ratio(pr.get("cost_ratio"))
+    cr = cr if cr is not None and 0 < cr <= 1 else None
+    cost = base * (cr if cr is not None else 1.0)
+    add = sum(r["amount"] or 0 for r in reserve_rows(est, base))
+    target = ceil_yen((cost + add) / (1 - margin))
+    profit = base - cost - add
+    return [
+        {"item": "原価", "amount": round(cost), "value": "", "note": f"開発の金額の {cr * 100:g}%" if cr is not None else "開発の金額を原価として見る（原価の割合が無い）"},
+        {"item": "予備費・リスクの積み", "amount": round(add), "value": "", "note": "予備費・リスクの積みの合計"},
+        {"item": "利益率の想定", "amount": None, "value": f"{margin * 100:g}%", "note": "利益 ÷ 提示額"},
+        {"item": "提示額の目安", "amount": target, "value": "", "note": "(原価 + 積み) ÷ (1 − 利益率)。千円で切り上げ"},
+        {"item": "今の開発の金額（客先向け）", "amount": round(base), "value": "", "note": "PJ 計画書に出す金額"},
+        {"item": "差（目安 − 今の金額）", "amount": round(target - base), "value": "", "note": "正なら今の金額では利益率に届かない"},
+        {"item": "今の金額での利益", "amount": round(profit), "value": f"{profit / base * 100:.1f}%" if base else "",
+         "note": "今の金額 − 原価 − 積み（値は利益率）"},
+    ]
+
+
+def internal_values(est: dict, base: float | None) -> set[int]:
+    """客先向けの文書に出てはいけない金額（spec_check PK4）: 予備費・リスクの積み・原価・提示額の目安・差・利益。客先に出す金額は除く。"""
+    vals = {r["amount"] for r in reserve_rows(est, base or 0) if r["amount"]}
+    vals |= {r["amount"] for r in pricing_rows(est, base) if r["amount"] and r["item"] != "今の開発の金額（客先向け）"}
+    shown = {round(base)} if base else set()
+    for c in mask_costs(est.get("costs") or []):
+        if isinstance(c, dict):
+            shown |= {round(v) for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    return {abs(int(v)) for v in vals if v and abs(v) >= 10000} - shown
+
+
 def internal_model(est: dict, plan: dict | None = None) -> dict:
     """社内用の見積内訳の中身。計画値（items × 1 人日の単価）と算出（規模 × 作業日数 × 単金）を工程でそろえる。"""
     names = top_phases(plan)
@@ -1183,7 +1231,7 @@ def internal_model(est: dict, plan: dict | None = None) -> dict:
     rt = est.get("rates") if isinstance(est.get("rates"), dict) else {}
     return {"calc": res, "plan_rows": plan_rows, "gap": gap, "gap_total_reason": reasons.get("全体", ""),
             "plan_days": sum(r["days"] for r in plan_rows), "plan_amount": plan_amount, "day_rate": day_rate(est),
-            "reserves": reserve_rows(est, plan_amount), "rates": rt, "names": names,
+            "reserves": reserve_rows(est, plan_amount), "pricing": pricing_rows(est, plan_amount), "rates": rt, "names": names,
             "internal_notes": [str(x) for x in ((est.get("method") or {}).get("internal_notes") or [])]}
 
 

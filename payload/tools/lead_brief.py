@@ -507,6 +507,8 @@ def brief(root: pathlib.Path = ROOT, facts: list[str] | None = None, run=sh, now
     # (5) 呼ぶ順の表の次の段
     if not has_req:
         stage = "開始前"
+        if not (root / "docs/00-project/kickoff.yaml").exists():   # 初回の呼ぶ順は PJ 管理チームが先（.claude/skills/lead/references/order.md）
+            do.append("PJ 開始前の取り決めを決める（/pm-team。開発方式・ツール・議事録の承認・レビューの期限・体制を PM と壁打ち）")
         do.append("要件定義を始める（/req-team。RFP などの入力が要る）")
     elif spec_tag:
         stage = "実装"

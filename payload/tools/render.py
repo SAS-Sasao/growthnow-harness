@@ -53,6 +53,7 @@ import infra_docs
 import import_base as IB
 import inquiries as INQ
 import people
+import kickoff
 import pj_manage
 import plan_docs
 import refs as REFS
@@ -91,7 +92,7 @@ render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書�
 # 項目名の日本語の見出し（無いものはキーのまま出す）
 LABELS = {
     "subsystem": "サブシステム",   # tools/subsystems.py（分けた版では名前で出す）
-    "id": "ID", "name": "名前", "title": "題名", "text": "本文", "kind": "種類", "source": "出典", "route": "行き先",
+    "id": "ID", "name": "名前", "names": "名前の扱い（架空の印）", "title": "題名", "text": "本文", "kind": "種類", "source": "出典", "route": "行き先",
     "handling": "扱い", "reason": "理由", "requests": "要望", "target_roles": "対象", "process": "業務フロー",
     "problem": "課題", "change": "変えること", "as_is": "今", "to_be": "これから", "system_scope": "システムの範囲",
     "br": "業務要件", "fn": "機能要件", "nf": "非機能要件", "inputs": "入力", "outputs": "出力", "rules": "決まり",
@@ -132,6 +133,10 @@ LABELS = {
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
     "places": "拠点", "on_overview": "全体図に描く", "on_overview_note": "全体図に描かない理由",
+    # PJ 開始前の取り決め（docs/00-project/kickoff.yaml）と、見積の社内の前提（estimate.yaml の pricing）
+    "agile_checks": "契約前の確認", "agreed_on": "合意した日", "agreed_with": "合意した相手", "agreements": "合意の状態",
+    "approve_within": "承認の期限", "attach": "置き場所と知らせ方", "overdue": "期限を過ぎたとき", "pm": "PJ 管理ツール",
+    "revise_within": "指摘があったときの再提出", "pricing": "値付けの前提", "margin_rate": "利益率の想定", "cost_ratio": "原価の割合",
 }
 # 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
@@ -467,7 +472,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
                 rel = str(p.relative_to(root))
                 if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, REVIEW_ANALYSIS, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリング・レビュー指摘の社内の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
                     out[rel] = REV.gate_words(load(p)) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出す
-    return out
+    return kickoff.attach(out)   # PJ 開始前の取り決めを PJ 計画の原本に添える（PJ 計画書のコミュニケーションの節。tools/kickoff.py）
 
 
 def assign(catalog: dict, srcs: dict[str, dict]) -> tuple[dict, set[str]]:
@@ -1276,6 +1281,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     out = []
     if old_figure and pathlib.PurePosixPath(rel).name == "architecture.yaml":
         out.append(svg_diagram(doc, TITLES["architecture.yaml"]))
+    if rel == kickoff.FILE:   # PJ 開始前の取り決め → PJ 運営ガイドライン（社内向け）の章（tools/kickoff.py）
+        return kickoff.guide_html(list((part or {}).get("keys") or [k for k, _ in kickoff.CHAPTERS]), doc, _FIG_DATA, esc, table)
     if plan_docs.kind_of(rel):   # 全体テスト計画・移行計画（文＋表＋図の節。tools/plan_docs.py）
         return plan_docs.section_html(plan_docs.kind_of(rel), doc, esc, table, figure=_figure, name=render_forms.flat, part=part,
                                       data=_FIG_DATA)
@@ -1289,7 +1296,7 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     if (part or {}).get("always"):   # 原本に項目が無くても出す章（開発計画の既定の節）
         items = list(items) + [(k, None) for k in (part.get("keys") or []) if k not in doc]
     for key, val in items:
-        if key in ("meta", "diagram") or (only and key not in only) or key in skip:
+        if key in ("meta", "diagram", kickoff.ATTACH) or (only and key not in only) or key in skip:
             continue
         if key == "overview" and pathlib.PurePosixPath(rel).name == "business-requirements.yaml":
             continue   # 業務全体図の設定（図と直後の表に出す。tools/business_overview.py）

@@ -704,7 +704,15 @@ def mgmt_conf(skey: str, plan: dict) -> dict:
         d = plan.get(DEV_ROOT) if isinstance(plan, dict) else None
         sec = (d or {}).get(spec["conf"]) if isinstance(d, dict) else None
         sec = sec if isinstance(sec, dict) else {}
-        return {**dev_default(spec["conf"], plan), **{k: v for k, v in sec.items() if not empty(v)}}
+        out = {**dev_default(spec["conf"], plan), **{k: v for k, v in sec.items() if not empty(v)}}
+        ko = plan.get("_kickoff") if isinstance(plan, dict) else None   # PJ 開始前の取り決めの開発方式（tools/kickoff.py。書いた行が勝つ）
+        if spec["conf"] == "approach" and isinstance(ko, dict) \
+                and not any(_s(r.get("item")) == "開発方式" for r in _rows(out.get("items"))):
+            import kickoff
+            row = kickoff.method_row(ko)   # 合意していなければ未合意の印、対象外なら出さない
+            if row:
+                out["items"] = [row] + _rows(out.get("items"))
+        return out
     m = plan.get("management") if isinstance(plan, dict) else None
     sec = (m or {}).get((spec or {}).get("data", skey)) if isinstance(m, dict) else None
     sec = sec if isinstance(sec, dict) else {}
@@ -831,6 +839,15 @@ def esc_tier(text: str) -> int:
     return 2
 
 
+def esc_side(sh: dict, side_of) -> str:
+    """エスカレーションの図の側。所属（side）の無い人は、文字で書いた人と同じく役割の「開発側」の語で置く
+    （図は 2 つの側の並び。体制図は推さずに置かず、検査 PK7 が知らせる。台帳に残す）。"""
+    sd = _s(side_of(sh))
+    if sd == "所属が未記入":
+        sd = "開発側" if "開発側" in _s(sh.get("role")) else "発注元"
+    return sd
+
+
 def escalation_org(plan: dict, stakeholders, *, side_of, name=None) -> dict:
     """エスカレーションを体制図の配置に重ねる形にする（HTML と PowerPoint で同じ並び）。
     返り値: {"sides": [側], "tiers": [使う段の番号], "nodes": [{key, label, side, tier}], "edges": [{no, a, b, when, within}],
@@ -852,7 +869,7 @@ def escalation_org(plan: dict, stakeholders, *, side_of, name=None) -> dict:
             if k not in nodes:
                 sh = shs.get(k)
                 if sh is not None:
-                    nodes[k] = {"key": k, "label": _s(name(k)), "side": _s(side_of(sh)), "tier": esc_tier(_s(sh.get("role")))}
+                    nodes[k] = {"key": k, "label": _s(name(k)), "side": esc_side(sh, side_of), "tier": esc_tier(_s(sh.get("role")))}
                 else:
                     nodes[k] = {"key": k, "label": _s(name(k)), "side": "開発側" if "開発側" in k else "発注元", "tier": esc_tier(k)}
             keys.append(k)
@@ -869,7 +886,7 @@ def escalation_org(plan: dict, stakeholders, *, side_of, name=None) -> dict:
     sides = list(dict.fromkeys(sides))
     others: dict[tuple[str, int], list[str]] = {}
     for k, sh in shs.items():
-        sd = _s(side_of(sh))
+        sd = esc_side(sh, side_of)
         if k in nodes or sd not in sides:
             continue
         others.setdefault((sd, esc_tier(_s(sh.get("role")))), []).append(_s(name(k)))
@@ -998,6 +1015,15 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
                              for x in plan["change_control"]]))
     elif skey == "issue_change" and _s(plan.get("change_control")):
         out.append(("p", "変更の決め事: " + _s(plan["change_control"])))
+    if skey == "communication" and isinstance(plan.get("_kickoff"), dict):   # PJ 開始前の取り決め（tools/kickoff.py が添える）
+        import kickoff
+        tr, mr = kickoff.tool_rows(plan["_kickoff"]), kickoff.minutes_rows(plan["_kickoff"])
+        if tr:
+            out.append(("h", "使うツール"))
+            out.append(("table", ["区分", "ツール", "使い方", "環境"], [[r["kind"], r["name"], r["use"], r["owner"]] for r in tr]))
+        if mr:
+            out.append(("h", "議事録の承認"))
+            out.append(("table", ["項目", "決め"], [[r["item"], r["rule"]] for r in mr]))
     if skey == "communication" and _rows(plan.get("meetings")):
         ms = _rows(plan["meetings"])
         out.append(("note", f"決める場は会議体の {len(ms)} つ（{'・'.join(_s(x.get('name')) for x in ms if _s(x.get('name')))}）。"
@@ -1010,6 +1036,12 @@ def section_parts(skey: str, plan: dict, *, with_read: bool = True, name=None) -
         out.append(("h", title))
         out.append(("table", [c[1] for c in cols_],
                     [[name(r.get(k)) if name and k in PERSON_COLS and not empty(r.get(k)) else r.get(k) for k, _ in cols_] for r in rows]))
+    if skey == "review" and isinstance(plan.get("_kickoff"), dict):   # 取り決めのレビューの期限（客先と合意する期限。独立レビュー S2）
+        import kickoff
+        rr = kickoff.review_rows(plan["_kickoff"])
+        if rr:
+            out.append(("h", "客先レビューの期限"))
+            out.append(("table", ["項目", "決め"], [[r["item"], r["rule"]] for r in rr]))
     if skey == "quality" and len(out) > (1 if with_read else 0):   # 書いてあるときだけ（空の節の「まだ書いていない」を消さない）
         out.append(("note", QUALITY_FINDINGS_NOTE))
     if spec.get("note") and len(out) > (1 if with_read else 0):

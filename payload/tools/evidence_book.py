@@ -90,9 +90,35 @@ def _yaml(p: pathlib.Path):
 
 
 def load_spec(root: pathlib.Path) -> list[dict]:
-    """結合テストのシナリオ（items）。無ければ空。"""
+    """結合テストのシナリオ（items）。無ければ空。形の誤ったシナリオとパターンも捨てない（入口より前で消すと、検査にも成績書にも
+    出なくなる。H2）。id の無いもの・dict でないものは「番号の無いシナリオ N」「番号の無いパターン M」の仮の番号で残し、
+    元の形の誤りを _ で始まるキーに残す（spec_problems が誤りにし、成績書は未実施で出す）。"""
     y = _yaml(root / SPEC) or {}
-    return [it for it in y.get("items") or [] if isinstance(it, dict) and it.get("id")]
+    raw = y.get("items") if isinstance(y, dict) else None
+    out = []
+    for n, it in enumerate(raw if isinstance(raw, list) else [], 1):
+        it = dict(it) if isinstance(it, dict) else {"_not_dict": type(it).__name__}
+        it["_pos"] = n
+        if not str(it.get("id") or "").strip():
+            it["_no_id"] = True
+            it["id"] = f"番号の無いシナリオ {n}"
+        pats = it.get("patterns")
+        if pats is not None and not isinstance(pats, list):
+            it["_bad_patterns"] = type(pats).__name__
+            pats = []
+        fixed = []
+        for m, pt in enumerate(pats or [], 1):
+            pt = dict(pt) if isinstance(pt, dict) else {"_not_dict": type(pt).__name__}
+            pt["_pos"] = m
+            if not str(pt.get("id") or "").strip():
+                pt["_no_id"] = True
+                pt["id"] = f"番号の無いパターン {m}"
+            fixed.append(pt)
+        if not fixed and (it.get("_not_dict") or it.get("_no_id") or it.get("_bad_patterns")):
+            fixed = [{"id": "—", "name": "（形の誤りで読めないシナリオ）", "_placeholder": True}]   # 判定の数から黙って消さない
+        it["patterns"] = fixed
+        out.append(it)
+    return out
 
 
 def fn_names(root: pathlib.Path) -> dict[str, str]:
@@ -168,7 +194,7 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tupl
         pr = [m for m, _ in probs.get(k, [])]
         verdicts = [_verdict(p, recs, run["dir"], pr)[0] for run, recs in hist]
         if not hist:
-            out[k] = {"verdict": "未実施", "note": "実施の記録が無い", "run": None, "dir": None, "steps": {}, "expects": {},
+            out[k] = {"verdict": "未実施", "note": "実施の記録が無い" + (f"。仕様の書き方が誤り（{'。'.join(pr)}）" if pr else ""), "run": None, "dir": None, "steps": {}, "expects": {},
                       "runs": 0, "previous": "", "defects": []}
             continue
         run, recs = hist[_newest(hist)]
@@ -245,9 +271,11 @@ def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tup
 
 # 結合テストの原本の段ごとに、知っているキーの一覧（schemas.md の integration-tests.yaml の形と、試しの案件の原本で使うキーから作った）。
 # これに無いキーは、段を問わず全部誤りにする（書き間違いが黙って「求めない」側に倒れないように。最後の確かめ G2）
+# links はテストの段の作業（内部結合で通すつなぎ SC-01→SC-02・FN-001→FN-003。level_cover がシナリオとパターンで読む）
 ITEM_KEYS = ("id", "name", "kind", "business", "fn", "screens", "apis", "batches", "interfaces", "migration", "scenarios",
-             "precondition", "inquiry", "patterns")
-PATTERN_KEYS = ("id", "name", "aspect", "error", "precondition", "steps", "input", "expected", "pending", "decided_by", "evidence")
+             "precondition", "inquiry", "pending", "links", "patterns")
+PATTERN_KEYS = ("id", "name", "aspect", "error", "precondition", "steps", "input", "expected", "pending", "decided_by", "links",
+                "evidence")
 EVIDENCE_KEYS = ("step", "db", "log", "screen")
 DB_KEYS = ("table", "where")
 EVIDENCE_EXAMPLE = ("正しい書き方: evidence: [{step: 2, db: [{table: order_header, where: \"order_no = 'J0000001'\"}], log: true}, "
@@ -258,7 +286,7 @@ def _unknown(d: dict, known: tuple[str, ...], label: str) -> list[str]:
     """段の知らないキー。近い名前（大文字小文字の違い・1〜2 字の違い）があれば書き間違いかと出す。"""
     out = []
     for k in d:
-        if k in known:
+        if k in known or str(k).startswith("_"):   # _ で始まるのは load_spec が付けた印
             continue
         k = str(k)
         near = [x for x in known if x.lower() == k.lower()] or difflib.get_close_matches(k, known, n=1, cutoff=0.6)
@@ -317,15 +345,34 @@ def spec_problems(spec: list[dict], ent: dict | None = None) -> dict[tuple[str, 
     シナリオ・パターン・手順・期待値・evidence・db の表の各段で、知っているキーの一覧に無いキーと、形・型・番号の誤りを拾う。
     シナリオの段の誤りは、そのシナリオの全部のパターンに付ける（パターンが無ければ P は空）。"""
     out: dict[tuple[str, str], list[tuple[str, str]]] = {}
-    for it in spec:
+    for i, it in enumerate(spec, 1):
         iid = str(it.get("id"))
-        top = [(m, "") for m in _unknown(it, ITEM_KEYS, f"シナリオ {iid} ")]
+        pos = it.get("_pos", i)
+        head = f"{pos} 番目のシナリオ（{iid}）" if it.get("_no_id") or it.get("_not_dict") else f"シナリオ {iid} "
+        top = []
+        if it.get("_not_dict"):
+            top.append((f"{pos} 番目のシナリオが {{id, name, patterns, …}} の形でない（今は {it['_not_dict']}）", ""))
+        elif it.get("_no_id"):
+            top.append((f"{pos} 番目のシナリオに id が無い（IT-NN で書く）", ""))
+        if it.get("_bad_patterns"):
+            top.append((f"{head}の patterns はパターンの list で書く（今は {it['_bad_patterns']}）", ""))
+        top += [(m, "") for m in _unknown(it, ITEM_KEYS, head)]
         pats = [p for p in it.get("patterns") or [] if isinstance(p, dict)]
         if top and not pats:
             out[(iid, "")] = top
-        for p in pats:
+        for j, p in enumerate(pats, 1):
             n = len(_as_list(p.get("steps")))
-            got = list(top) + [(m, "") for m in _unknown(p, PATTERN_KEYS, f"パターン {p.get('id')} ")]
+            got = list(top)
+            if p.get("_placeholder"):
+                out[(iid, str(p.get("id")))] = got
+                continue
+            pp = f"{iid} の {p.get('_pos', j)} 番目のパターン"
+            if p.get("_not_dict"):
+                got.append((f"{pp}が {{id, name, steps, expected, …}} の形でない（今は {p['_not_dict']}）", ""))
+            elif p.get("_no_id"):
+                got.append((f"{pp}に id が無い（P1 のように書く）", ""))
+            plabel = f"{pp}（{p.get('id')}）" if not (p.get("_no_id") or p.get("_not_dict")) else pp
+            got += [(m, "") for m in _unknown(p, PATTERN_KEYS, f"{plabel} ")]
             got += [(m, "") for m in _texts_problem(p, "steps", "手順") + _texts_problem(p, "expected", "期待値")]
             got += [(m, EVIDENCE_EXAMPLE) for m in _evidence_problems(p, n, ent)]
             if got:

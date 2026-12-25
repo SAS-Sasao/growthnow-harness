@@ -8,6 +8,7 @@
 import copy
 import json
 import pathlib
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -1151,3 +1152,105 @@ def test_雛形の結合テストの原本は_入口の検査で知らないキ�
     spec = EB.load_spec(ROOT / "templates/blank/原本")
     msgs = [m for ms in EB.spec_problems(spec).values() for m, _ in ms]
     assert spec and not [m for m in msgs if "知らないキー" in m or "list で書く" in m or "の形でない" in m], msgs
+
+
+# ---------------------------------------------------------------- 入口の前で捨てない（H2）・#103 の links（H1）・手引きの例と一覧のずれ
+def _put_spec(root: pathlib.Path, spec: dict) -> None:
+    (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+@pytest.mark.parametrize("how,word", [("no_id", "id が無い"), ("Id", "id の書き間違いか"), ("str", "の形でない"), ("patterns_dict", "patterns")])
+def test_番号の無いシナリオや形の誤ったシナリオを捨てず_誤りにし_成績書に未実施で出す(tmp_path, how, word):
+    root = data_project(tmp_path)
+    n0 = len(EB.results(root, EB.load_spec(root), []))
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    it2 = spec["items"][1]
+    if how == "no_id":
+        it2.pop("id")
+    elif how == "Id":
+        it2["Id"] = it2.pop("id")
+    elif how == "str":
+        spec["items"][1] = "IT-02 与信超過の保留受注の承認"
+    else:
+        it2["patterns"] = {"P1": it2["patterns"][0]}
+    _put_spec(root, spec)
+    msgs = [m for lv, w, m in EB.check(root) if lv == "error" and ("2 番目のシナリオ" in m or "IT-02" in w)]
+    assert any(word in m for m in msgs), msgs
+    res = EB.results(root, EB.load_spec(root), [])
+    assert len(res) == n0, sorted(res)   # 判定の数が減らない（黙って消えない）
+    broken = [r for k, r in res.items() if not k[0] == "IT-01"]
+    assert broken and all(r["verdict"] == "未実施" and word.split()[0] in r["note"] for r in broken), broken
+
+
+@pytest.mark.parametrize("bad", ["no_id", "str"])
+def test_番号の無いパターンは何番目かを出して誤りにし_成績書に未実施で出す(tmp_path, bad):
+    root = data_project(tmp_path)
+    n0 = len(EB.results(root, EB.load_spec(root), []))
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    p3 = spec["items"][0]["patterns"][2]
+    if bad == "no_id":
+        p3.pop("id")
+    else:
+        spec["items"][0]["patterns"][2] = "数量 0 は登録しない"
+    _put_spec(root, spec)
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("IT-01 の 3 番目のパターン" in m for m in msgs) and not any("None" in m for m in msgs), msgs
+    res = EB.results(root, EB.load_spec(root), [])
+    assert len(res) == n0 and any(k[0] == "IT-01" and r["verdict"] == "未実施" and "3 番目のパターン" in r["note"]
+                                  for k, r in res.items()), sorted(res)
+
+
+def test_パターンの_id_の書き間違いの文は何番目のパターンかを出す(tmp_path):
+    root = data_project(tmp_path)
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    p3 = spec["items"][0]["patterns"][2]
+    p3["Id"] = p3.pop("id")
+    _put_spec(root, spec)
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error" and "Id" in m]
+    assert msgs and all("None" not in m and "3 番目のパターン" in m for m in msgs), msgs
+
+
+def test_テストの段の作業が足す_links_はシナリオとパターンに書いても誤りにしない(tmp_path):
+    root = data_project(tmp_path)
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    spec["items"][0]["links"] = ["SC-01→SC-02"]
+    spec["items"][0]["patterns"][0]["links"] = ["SC-01→SC-02", "FN-001→FN-012"]
+    _put_spec(root, spec)
+    assert EB.spec_problems(EB.load_spec(root)) == {}
+
+
+def _schema_keys() -> dict[str, set[str]]:
+    """schemas.md の結合テストの例（integration-tests.yaml の章のコードの塊と、「integration-tests.yaml のパターン」の塊）に出るキー。"""
+    text = (ROOT / ".claude/skills/design-docs/references/schemas.md").read_text(encoding="utf-8")
+    blocks = []
+    sec = re.search(r"(?ms)^## integration-tests\.yaml.*?(?=^## )", text)
+    blocks += re.findall(r"(?ms)^```yaml\n(.*?)^```", sec.group(0)) if sec else []
+    blocks += [b for b in re.findall(r"(?ms)^```yaml\n(.*?)^```", text) if b.startswith("# integration-tests.yaml")]
+    out: dict[str, set[str]] = {"item": set(), "pattern": set(), "evidence": set(), "db": set()}
+    for b in blocks:
+        for m in re.finditer(r"シナリオに足した欄: ([^\n]+)", b):
+            out["item"] |= set(re.findall(r"([a-z_]+)（", m.group(1))) | set(re.findall(r"(?:^|・)([a-z_]+)(?=・|（|$)", m.group(1)))
+        y = yaml.safe_load(b) or {}
+        items = y.get("items") if isinstance(y, dict) and "items" in y else (y if isinstance(y, list) else [])
+        pats = [p for it in items if isinstance(it, dict) for p in it.get("patterns") or []]
+        for it in items:
+            if isinstance(it, dict):
+                out["item"] |= set(it)
+        if isinstance(y, dict) and isinstance(y.get("patterns"), list):
+            pats += y["patterns"]
+        for p in pats:
+            if isinstance(p, dict) and str(p.get("id", "")).startswith("P"):
+                out["pattern"] |= set(p)
+                for e in p.get("evidence") or []:
+                    out["evidence"] |= set(e)
+                    for d in e.get("db") or []:
+                        out["db"] |= set(d)
+    return out
+
+
+def test_手引きの結合テストの例に出るキーは全部キーの一覧にある():
+    keys = _schema_keys()
+    assert keys["item"] >= {"id", "patterns", "apis", "pending"} and keys["pattern"] >= {"id", "steps", "evidence"}, keys   # 例を読めている
+    lists = {"item": EB.ITEM_KEYS, "pattern": EB.PATTERN_KEYS, "evidence": EB.EVIDENCE_KEYS, "db": EB.DB_KEYS}
+    lack = {k: sorted(v - set(lists[k])) for k, v in keys.items() if v - set(lists[k])}
+    assert not lack, f"手引き（schemas.md）の例にあって、evidence_book のキーの一覧に無いキー: {lack}"

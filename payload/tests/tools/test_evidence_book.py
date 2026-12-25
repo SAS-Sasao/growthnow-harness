@@ -1475,7 +1475,7 @@ def test_雛形の結合テスト成績書も段のフォルダに分ける():
     if not blanks.is_dir():
         pytest.skip("汎用版の雛形が無い（案件の側）")
     spec = yaml.safe_load((ROOT / "templates/blank/原本" / EB.SPEC).read_text(encoding="utf-8"))
-    level = {str(it["id"]): DB.it_level(it) for it in spec["items"]}
+    level = {str(it["id"]): EB.DB.it_level(it) for it in spec["items"]}
     for folder, want in (("42-内部結合テスト", "内部結合"), ("43-外部結合テスト", "外部結合")):
         names = [p.name for p in (blanks / folder).rglob("DOC-T06_*_IT-*.xlsx")]
         ids = [re.search(r"_(IT-\d+)_", n).group(1) for n in names]

@@ -3025,6 +3025,9 @@ def norm(text: str) -> str:
     return _re.sub(r"\d{4}-\d{2}-\d{2}", "", text)
 
 
+GONE_HEAD = "原本に無い（古い）: "
+
+
 def kept_lines(root: pathlib.Path, out: pathlib.Path, kept: list[str]) -> list[str]:
     """残した物の知らせ（前の置き場所に残る物も含む）。止めない。"""
     base = out.relative_to(root).as_posix() if out.is_relative_to(root) else out.as_posix()
@@ -3033,6 +3036,11 @@ def kept_lines(root: pathlib.Path, out: pathlib.Path, kept: list[str]) -> list[s
         names += [(d / x).relative_to(root).as_posix() for d in old_outs(root) for x in split_others(root, d, ())[1]]
     return MF.listing(f"警告: {MF.KEPT_HEAD}", names,
                       f"（要らなければ人が消す。Pages に出さない物は、名前が _ で始まるフォルダに置く。生成物を手で直した物は {OUT}/{DP.INCOMING}/ に置いて取り込む）")
+
+
+def left_lines(out: pathlib.Path, catalog: dict, told) -> list[str]:
+    """前の構成のフォルダに残る、移さないファイルの知らせ。先に別の知らせに出した物（told）は重ねない。止めない。"""
+    return MF.listing(f"警告: {DP.LEFTOVERS_HEAD}", [f"{OUT}/{x}" for x in DP.leftovers(out, catalog) if x not in told])
 
 
 def check(root: pathlib.Path, out: pathlib.Path, kept: list[str] | None = None) -> list[str]:
@@ -3056,7 +3064,7 @@ def check(root: pathlib.Path, out: pathlib.Path, kept: list[str] | None = None) 
         want = {p.relative_to(fresh).as_posix(): p for p in generated_files(fresh)}
         have = {p.relative_to(out).as_posix(): p for p in generated_files(out) if p.suffix != ".pptx"}
         diffs = [f"無い: {n}" for n in sorted(set(want) - set(have))] + \
-                [f"原本に無い（古い）: {n}" for n in split_others(root, out, res["keep"])[0]]   # 人が置いた物は数えない（main が知らせる）
+                [f"{GONE_HEAD}{n}" for n in split_others(root, out, res["keep"])[0]]   # 人が置いた物は数えない（main が知らせる）
         diffs += [f"作れない: {e}" for e in res["errors"]]
         # スライドはバイトで比べられないので、作った時の原本の指紋（pptx の文書のプロパティ）を今の原本と比べる
         for did, name, mp, variant in res["slides"]:
@@ -3092,11 +3100,9 @@ def main(argv=None) -> int:
             return 0
         kept: list[str] = []
         diffs = check(root, out, kept)
-        for x in kept_lines(root, out, kept):
-            print(x)
         cat = render_forms.load_catalog(root)[0]
-        for x in DP.leftovers(out, cat):   # 知らせるだけ（人が置いた物なので、失敗にはしない）
-            print(f"  警告: {DP.LEFTOVERS_HEAD}: {OUT}/{x}")
+        for x in kept_lines(root, out, kept) + left_lines(out, cat, {*kept, *(d.removeprefix(GONE_HEAD) for d in diffs)}):   # 知らせるだけ（失敗にはしない）
+            print(x)
         for x in DP.undecided(cat):   # 案件が足した設計・テストの文書に段の項目が無い（独立レビュー 9）
             print(f"  警告: {x}")
         if diffs:
@@ -3126,7 +3132,8 @@ def main(argv=None) -> int:
     for w in res["warnings"]:
         print(f"  警告: {w}")
     base = out.relative_to(root).as_posix() if out.is_relative_to(root) else out.as_posix()
-    for x in MF.listing("目録から外れた・置き場所の変わった古い生成物を消した", [f"{base}/{x}" for x in res["gone"]]) + kept_lines(root, out, res["kept"]):
+    for x in MF.listing("目録から外れた・置き場所の変わった古い生成物を消した", [f"{base}/{x}" for x in res["gone"]]) \
+            + kept_lines(root, out, res["kept"]) + left_lines(out, res["catalog"], res["kept"]):
         print(x)
     for w in DP.undecided(res["catalog"]):
         print(f"  警告: {w}")

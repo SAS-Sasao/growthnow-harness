@@ -158,7 +158,7 @@ slides:
 
   - type: org
     toc: 体制図
-    lead: 発注元と開発側の体制を示す。左が発注元、右が開発側で、上から決める人・窓口と PM・担当の順に並べた。2 つの窓口をつなぐ矢印は、問合せと回答の流れである。
+    lead: 発注元と開発側の体制を示す。左が発注元、右が開発側で、上から決める人・窓口と PM・担当の順に並べた。{org_link}。
     source:
       stakeholders: docs/01-requirements/02-business/stakeholders.yaml
       plan: docs/01-requirements/04-plan/plan.yaml

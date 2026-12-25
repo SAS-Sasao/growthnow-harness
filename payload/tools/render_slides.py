@@ -402,8 +402,17 @@ def _line_style(c, color=AI, dash=False, arrow=False, w=1.0):
     ln = c.line._get_or_add_ln()
     if dash:
         etree.SubElement(ln, qn("a:prstDash")).set("val", "dash")
-    if arrow:
+    if arrow in ("head", "both"):   # 始まりの側の矢じり（両向きの線。headEnd は tailEnd より前に置く決まり）
+        etree.SubElement(ln, qn("a:headEnd")).set("type", "triangle")
+    if arrow and arrow != "head":
         etree.SubElement(ln, qn("a:tailEnd")).set("type", "triangle")
+
+
+def _arrow_at(arrow, first, last):
+    """何本かの直線に分けた線の、i 本目の矢じり。arrow="both" は最初の線の始まりと最後の線の終わりの両方。"""
+    if arrow == "both":
+        return "both" if first and last else "head" if first else True if last else False
+    return arrow and last
 
 
 def _seg(slide, p, q, begin=None, end=None, arrow=False, dash=False, color=AI, name=None):
@@ -436,7 +445,7 @@ def route(slide, a, b, a_side, b_side, arrow=True, dash=False, name="線", via=N
         n = len(pts) - 1
         return [_seg(slide, pts[i], pts[i + 1], (a, a_side) if i == 0 and at(pts[0], p) else None,
                      (b, b_side) if i == n - 1 and at(pts[-1], q) else None,
-                     arrow=arrow and i == n - 1, dash=dash, name=name + (f"（{i + 1}/{n}）" if n > 1 else "")) for i in range(n)]
+                     arrow=_arrow_at(arrow, i == 0, i == n - 1), dash=dash, name=name + (f"（{i + 1}/{n}）" if n > 1 else "")) for i in range(n)]
     if a_side == "right" and b_side == "left" and q[0] > p[0]:
         if abs(p[1] - q[1]) < Inches(0.02):
             return [_seg(slide, p, q, (a, a_side), (b, b_side), arrow, dash, name=name)]
@@ -470,7 +479,7 @@ def route(slide, a, b, a_side, b_side, arrow=True, dash=False, name="線", via=N
     for i in range(len(pts) - 1):
         first, last = i == 0, i == len(pts) - 2
         out.append(_seg(slide, pts[i], pts[i + 1], (a, a_side) if first else None, (b, b_side) if last else None,
-                        arrow=arrow and last, dash=dash, name=f"{name}（{i + 1}/{len(pts) - 1}）"))
+                        arrow=_arrow_at(arrow, first, last), dash=dash, name=f"{name}（{i + 1}/{len(pts) - 1}）"))
     return out
 
 
@@ -4428,11 +4437,13 @@ def org_label(kickoff, t: dict, people: list[dict], pt, summary=False) -> list[d
 
 
 def _org_sides(kickoff, pl, shs, rules, summary=False):
-    """PJ 計画の役割を、参画者の表の side で側に、役割の文字で段に分ける。side は推さない（無い役割は unsided に返す）。"""
+    """PJ 計画の役割を、参画者の表の side で側に、役割の文字で段に分ける。side は推さない（無い役割は unsided に (役割, 人) で返す）。
+    窓口と PM の段は、窓口を内側（左の側は右端、ほかの側は左端）に置く。mids: 側ごとの問合せ・回答の線の端 (箱, 窓口か PM か)。
+    hidden: 全体の枚で名前を出し切れない担当の組（続く枚に出す組。全員の名前が出ていれば空）。"""
     import org_layout
     order = [s for s in org_layout.SIDES]
     sides: dict[str, list] = {}
-    unassigned, unsided, tbd_n, mids = [], [], 0, {}
+    unassigned, unsided, tbd_n, mids, hidden, kind = [], [], 0, {}, [], {}
     for i, t in enumerate(pl.get("team", [])):
         who = t.get("who")
         ids = [w_ for w_ in (who if isinstance(who, list) else [who]) if w_]
@@ -4442,7 +4453,7 @@ def _org_sides(kickoff, pl, shs, rules, summary=False):
         people = [shs[x] for x in ids if x in shs]
         side = next((org_layout.side_of(p) for p in people if org_layout.side_of(p) != org_layout.UNSIDED), None)
         if side is None:
-            unsided.append(str(t.get("label") or t["role"]))
+            unsided.append((str(t.get("label") or t["role"]), people))
             continue
         lv = next(j for j, pat in enumerate(rules.values()) if re.search(pat, t["role"]))
         tbd = "TBD" in str(t.get("duty", "")) or any(str(p.get("dept", "")) == "TBD" for p in people)
@@ -4450,42 +4461,75 @@ def _org_sides(kickoff, pl, shs, rules, summary=False):
         nid = f"team{i}"
         last = lv == len(rules) - 1
         sides.setdefault(side, [[] for _ in rules])
+        if last and summary and (summary in ("tight", "drop") or len(people) != 1 or kickoff.is_group(people[0])):
+            hidden.append(nid)   # 全体の枚では役割と人数だけ（名前・部署は続く枚）
         if last and summary == "drop":   # 担当の組は続く枚だけに出す（決める人・PM・窓口だけで 1 枚目がいっぱいのとき）
             continue
         label = org_label(kickoff, t, people, SIZES["box"], summary=summary if last else False)
         sides[side][lv].append((nid, label, tbd))
         if lv == 1:
-            mids.setdefault(side, []).append(nid)
+            kind[nid] = "窓口" if "窓口" in str(t["role"]) else "PM" if "PM" in str(t["role"]) else str(t.get("label") or t["role"])
     sides = {k: sides[k] for k in sorted(sides, key=lambda s: order.index(s) if s in order else len(order))}
-    return sides, unassigned, unsided, tbd_n, mids
+    for i, (side, lvs) in enumerate(sides.items()):   # 窓口を内側に（問合せ・回答の線は窓口どうし。窓口の無い側だけ PM）
+        if len(lvs) > 1 and lvs[1]:
+            lvs[1].sort(key=lambda b: (kind.get(b[0]) == "窓口") if i == 0 else (kind.get(b[0]) != "窓口"))
+            end = lvs[1][-1 if i == 0 else 0][0]
+            mids[side] = (end, kind[end])
+    return sides, unassigned, unsided, tbd_n, mids, hidden
 
 
 def _org_items(sides, mids):
     items = layout_org(sides, MARGIN, BODY_TOP, W - 2 * MARGIN)
     # 問合せ・回答の矢印は向かい合う箱どうしを結ぶ（左の側は一番右の箱、ほかは一番左の箱。間の箱を矢印が通らない）
-    ms = [(mids.get(k) or [None])[-1 if i == 0 else 0] for i, k in enumerate(sides)]
+    ms = [(mids.get(k) or (None,))[0] for k in sides]
     frames = [it for it in items if it.get("role") == "枠"]   # 左から順の側の枠
     for j, (a, b) in enumerate(zip(ms, ms[1:])):
         if a and b:
             gap = ((frames[j]["x"] + frames[j]["w"] + frames[j + 1]["x"]) // 2) if j + 1 < len(frames) else None   # 札は枠と枠の間の中央（枠の線にかけない）
-            items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": "問合せ・回答", "label_x": gap})
+            items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": "問合せ・回答", "label_x": gap,
+                          "arrow": "both"})   # 問合せと回答なので両向き
     return items
 
 
-def _org_notes(unassigned, unsided):
-    out = []
-    if unassigned:
-        out.append("担当が決まっていない役割: " + "・".join(unassigned))
-    if unsided:
-        out.append("所属が書かれていない役割: " + "・".join(unsided) + "（参画者の表に所属を書くと図に出る）")
-    return out
+def _org_notes(unassigned):
+    return ["担当が決まっていない役割: " + "・".join(unassigned)] if unassigned else []
 
 
-def _org_team_pages(deck, sec, sides):
-    """全体の枚に入らないとき、続く枚に担当の組ごとの名前を出す（字は縮めない。入らなければ次の枚へ送る）。"""
-    import kickoff
+def _org_link(sides, mids) -> str:
+    """冒頭の文の、問合せ・回答の矢印の説明（線の端に合わせる。線が無ければ空）。"""
+    ends = [(k, mids[k][1]) for k in sides if k in mids]
+    if len(ends) < 2 or len(ends) != len(sides):
+        return ""
+    if all(kd == "窓口" for _, kd in ends):
+        what = f"{len(ends)} つの窓口"
+    else:
+        what = "と".join(f"{k}の" + (" " if re.match(r"[A-Za-z0-9]", kd) else "") + kd for k, kd in ends)
+        what += " " if re.search(r"[A-Za-z0-9]$", what) else ""
+    return f"{what}をつなぐ両向きの矢印は、問合せと回答の流れである"
+
+
+def _org_unsided(kickoff, unsided, y):
+    """所属（side）の無い参画者の枠（図の下。黙って空にしない）。名前が無ければ部署・役割と人数か「名前は未確認」。"""
+    if not unsided:
+        return None
+    ents, n = [], 0
+    for role, people in unsided:
+        for x in people or [{}]:
+            n += int(x.get("count")) if kickoff.is_group(x) else 1
+            ents.append(f"{str(x.get('name')).strip()}（{role}）" if kickoff.has_name(x) else org_member(kickoff, x, ""))
+    sub = max(MIN_PT, SIZES["box"] - 2)
+    label = [{"t": f"所属が未記入（{n} 人）", "pt": SIZES["box"], "bold": True}, {"t": "、".join(ents), "pt": sub},
+             {"t": "参画者の表に所属（発注元か開発側）を書くと、図の左右に出る。", "pt": sub, "muted": True}]
+    w = W - 2 * MARGIN
+    return {"type": "node", "id": "unsided", "role": "所属が未記入", "x": MARGIN, "y": y, "w": w, "h": org_box_h(label, w), "text": label,
+            "style": "tbd", "align": "left"}
+
+
+def _org_team_pages(deck, sec, sides, hidden):
+    """全体の枚に入らないとき、続く枚に担当の組ごとの名前を出す（字は縮めない。入らなければ次の枚へ送る）。
+    hidden: 全体の枚で名前を出し切れなかった組だけ（全体の枚に名前で出た組は繰り返さない）。"""
     for side, lvs in sides.items():
-        teams = lvs[-1]
+        teams = [b for b in lvs[-1] if b[0] in hidden]
         if not teams:
             continue
         avail = W - 2 * MARGIN
@@ -4523,26 +4567,36 @@ def r_org(deck, root, sec):
     shs = {x["id"]: x for x in st.get("items", [])}
     rules = sec.get("levels", {"決める人": "決裁|経営", "窓口と PM": "PM|窓口", "担当": "."})   # 名前はエスカレーションの図と同じ語（2026-12-20）
     # 左右は参画者の表の side だけで決める（部署の文字の会社名で分けない。side の無い役割は図の下に出し、検査 PK7 が知らせる。独立レビュー T2）
-    sides, unassigned, unsided, tbd_n, mids = _org_sides(kickoff, pl, shs, rules)
-    notes = _org_notes(unassigned, unsided)
-    note_h = sum(text_h(t, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04)) for t in notes)
+    sides, unassigned, unsided, tbd_n, mids, hidden = _org_sides(kickoff, pl, shs, rules)
+    if getattr(deck, "lead_text", None) and "{org_link}" in deck.lead_text:   # 冒頭の文の矢印の説明は、線の端（窓口か PM か）に合わせる
+        link = _org_link(sides, mids)
+        deck.lead_text = re.sub(r"\{org_link\}。?", link + "。" if link else "", deck.lead_text).strip()
+    notes = _org_notes(unassigned)
+    ub = _org_unsided(kickoff, unsided, 0)
+    note_h = sum(text_h(t, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04)) for t in notes) + (ub["h"] + Inches(0.08) if ub else 0)
     items = _org_items(sides, mids) if sides else []
     split = bool(items) and items_bottom(items) + note_h > FIG_BOTTOM
     guide = "担当の組の名前は、続く枚に組ごとに示す。"
+    hidden = []
     if split:   # 1 枚に入らない: 字を縮めず、1 枚目は全体（決める人・PM・窓口の名前と、担当の組の名前と人数）、続く枚に組ごとの名前
         full = sides
-        note_h += text_h(guide, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))   # 続く枚の案内の場所も先に取る（落とさない）
+        gh = text_h(guide, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))   # 続く枚の案内の場所も先に取る（落とさない）
         for mode in (True, "tight", "drop"):   # tight: 担当の組をどれも役割と人数に。drop: 担当の組は続く枚だけ（長い名前で入らないとき）
-            sides, *_ = _org_sides(kickoff, pl, shs, rules, summary=mode)
+            sides, _, _, _, _, hidden = _org_sides(kickoff, pl, shs, rules, summary=mode)
             items = _org_items(sides, mids)
-            if items_bottom(items) + note_h + Inches(0.08) <= FIG_BOTTOM:
+            if items_bottom(items) + note_h + (gh if hidden else 0) + Inches(0.08) <= FIG_BOTTOM:
                 break
+        split = bool(hidden)   # 全員の名前が 1 枚目に出たなら、続く枚も案内も要らない
     meets = st.get("meetings", [])
     n_role = sum(len(x) for v in (full if split else sides).values() for x in v)   # 題の役割の数は、続く枚に送った組も数える
     title = _msg(sec, f"体制: 役割 {n_role} つを会議体 {len(meets)} つでつなぐ。未決の箱 {tbd_n}・担当未定の役割 {len(unassigned)}")
     s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))
-    draw_layout(s, items)
     y = (items_bottom(items) if items else BODY_TOP) + Inches(0.08)
+    if ub:   # 所属の無い参画者の枠（図の下）
+        ub["y"] = y
+        items = items + [ub]
+        y += ub["h"] + Inches(0.08)
+    draw_layout(s, items)
     for txt in notes:
         hh = text_h(txt, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
         textbox(s, MARGIN, y, W - 2 * MARGIN, hh, txt, pt=SIZES["note"], color=MUTED)
@@ -4553,7 +4607,7 @@ def r_org(deck, root, sec):
         y += hh
     y += Inches(0.15)
     if split:
-        _org_team_pages(deck, sec, full)
+        _org_team_pages(deck, sec, full, set(hidden))
         y = FIG_BOTTOM + 1   # 会議体の表は組の枚の後の枚へ
     # 会議体は名前・目的・頻度の要約だけ。出る人・時期・ここで決めることなどの詳細は会議体一覧の Excel（DOC-R13。オーナー指摘 101。2026-12-20）。
     # 出る人は「会議体の出席」の枚（役割 × 会議体）でも見られる

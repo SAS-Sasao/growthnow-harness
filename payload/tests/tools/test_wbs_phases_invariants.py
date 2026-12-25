@@ -56,6 +56,13 @@ items:
 contracts:
   - {name: 準委任（要件定義）, phases: ["1"]}
   - {name: 請負（設計から受入まで）, phases: ["2", "3", "4"]}
+work_days:
+  types:
+  - key: 総合テスト-業務
+    name: 業務の通しのテスト
+    phase: 総合テスト
+    wbs:
+    - '4.2'
 """
 
 DECISIONS = """
@@ -192,7 +199,8 @@ def _name_of(plan: dict) -> dict[str, str]:
 
 # 並びの行を前後で突き合わせる鍵（行の並びの道 → 鍵の項目）
 IDENT = {"schedule": ("task",), "wbs/items": ("task", "deliverable"), "master_schedule/phases": ("name",), "levels": ("name",),
-         "items": ("id",), "contracts": ("name",), "deliverables": ("what",)}
+         "items": ("id",), "contracts": ("name",), "deliverables": ("what",), "work_days/types": ("key",)}
+SELF = {"levels/wbs", "master_schedule/phases/wbs"}   # 行が自分のフェーズを指す所（分けてできた行は、分けた先の自分を指す）
 
 
 def _rows(doc, path: str) -> dict[tuple, list[str]]:
@@ -222,8 +230,12 @@ def test_番号で指す所は全部_前と同じ名前のフェーズか_その
     after = {rel: _y(root, rel) for rel in FILES}
     old_names, new_names = _name_of(before[P.PLAN]), _name_of(after[P.PLAN])
 
+    def canon(name):   # 名前 → 原本のフェーズの名前（人の書いた「受入テスト（発注元が行う）」も受入テスト）。下の行は名前のまま
+        m = P.match(name, phases)
+        return m[0] if len(m) == 1 else name
+
     def to(name):   # 前の名前の行が、切り直しの後に指してよい名前（同じ名前か、分かれた先）
-        return {name} | set(P.match(name, phases))
+        return {canon(name)} | set(P.match(name, phases))
     bad, seen = [], 0
     for rel, path, how in P.REFS:
         if rel not in before or path == "schedule/wbs":
@@ -239,15 +251,16 @@ def test_番号で指す所は全部_前と同じ名前のフェーズか_その
                 src = next((o for o in olds if ident[0] in to(o[0]) - {o[0]}), None)
                 if src is None:
                     continue
-                ov, allowed = olds[src], {ident[0]}
+                ov = olds[src]
+                allowed = {canon(ident[0])} if path in SELF else set().union(*(to(old_names.get(o, "?")) for o in ov))
             else:
                 allowed = set().union(*(to(old_names.get(o, "?")) for o in ov)) if ov else set()
             seen += len(nv)
             for n in nv:
-                if new_names.get(n) not in allowed:
+                if canon(new_names.get(n, "?")) not in allowed:
                     bad.append((rel, path, ident, ov, nv, n, new_names.get(n), sorted(allowed)))
             for o in ov:            # 前に指していた名前は、後でも（分かれた先のどれかで）指している
-                if not {new_names.get(n) for n in nv} & to(old_names.get(o, "?")) and ident in olds:
+                if not {canon(new_names.get(n, "?")) for n in nv} & to(old_names.get(o, "?")) and ident in olds:
                     bad.append((rel, path, ident, "指さなくなった", o, old_names.get(o)))
     assert seen > 20, seen
     assert not bad, f"番号の付け替えが名前と合わない: {bad}"
@@ -270,11 +283,12 @@ def test_分けた行の成果物は_名前か目録かゲートで行き先を�
 
 def test_決定の記録と会議の番号は書き換えず_読み替えを知らせる(tmp_path):
     root = _root(tmp_path)
+    before = (root / "docs/00-project/decisions.yaml").read_bytes()
     res = P.split(_y(root, P.PLAN), P.load_phases(root), decisions=_y(root, "docs/00-project/decisions.yaml"))
     assert any("DC-001" in n and "読み替え" in n for n in res.notes), res.notes
     assert any("開発の定例" in n for n in res.notes), res.notes
     assert P.run(root, True) == 0
-    assert (root / "docs/00-project/decisions.yaml").read_text(encoding="utf-8") == DECISIONS.lstrip("\n")
+    assert (root / "docs/00-project/decisions.yaml").read_bytes() == before
 
 
 # ---------------------------------------------------------------- 3 書き込みの一括と巻き戻し

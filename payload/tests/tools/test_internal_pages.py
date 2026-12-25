@@ -474,3 +474,48 @@ def test_公開の関門_設計の課題に単金を書いた案件では案件�
     priv = tmp_path / "_priv"
     assert build_pages.build(out, [], priv, private=True) == 0
     assert (priv / X05_DIR / "_DOC-X05_案件概要.html").exists()                                     # 非公開のサイトでは載る
+
+
+def test_audience_に知らない値を書いた文書は公開に載せず_Q4_が名前を出し_書かない文書は客先向けのまま(tmp_path):
+    """統括 2026-12-25。audience が無い文書は今までどおり客先向け（同梱の目録の 66 文書は audience を書かない）。"""
+    import test_tailor as T
+    root = T.make(tmp_path)
+    _catalog_edit(root, "DOC-R01", audience="内部")
+    cat = render_forms.load_catalog(root)[0]
+    r01 = next(d for d in cat["documents"] if d["id"] == "DOC-R01")
+    assert tailor.internal(r01) and not tailor.published(r01)
+    got = [m for lv, c, m in tailor.check(root, cat) if c == "Q4" and lv == "warn"]
+    assert [m for m in got if m.startswith("DOC-R01 の audience が「内部」")]
+    p01 = next(d for d in cat["documents"] if d["id"] == "DOC-P01")
+    assert not tailor.internal(p01) and tailor.published(p01)                                    # 書かない文書は客先向け
+    assert not [m for m in got if m.startswith("DOC-P01")]
+
+
+def test_お試し案件の形で案件概要が公開に載り_本文に見積内訳と単金が無く_リンクが切れない(tmp_path):
+    """統括 2026-12-25。架空の印と見積内訳のある案件。公開に出す版の案件概要は「どこに何があるか」から公開に載らない社内向けの
+    文書の行を外す（関門は K5 と同じ判定のまま緩めない）。"""
+    import build_pages
+    import render
+    import site_links
+    root = _p90_case(tmp_path)
+    p = root / STK
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("meta: {names: fictional}\nstakeholders: []\n", encoding="utf-8")
+    tailoring(root, BOTH_OPEN)
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-25", office_fit="off")
+    assert not [w for w in res["warnings"] if "DOC-X05" in w and "公開に載せない" in w]
+    shown = f"{X05_DIR}/DOC-X05_案件概要.html"
+    site = tmp_path / "_pub"
+    assert build_pages.build(out, [], site) == 1                                   # 見積内訳の出すの行で止まる（公開か分からない）
+    assert (site / shown).exists() and _internal_in(site) == {"DOC-X05"}
+    text = re.sub(r"<[^>]+>", " ", (site / shown).read_text(encoding="utf-8"))
+    assert text.count("見積内訳") == 0 and text.count("単金") == 0
+    assert [b for b in site_links.check(site) if "DOC-X05" in b or b.split(": ", 1)[0] == "index.html"] == []
+    priv = tmp_path / "_priv"
+    assert build_pages.build(out, [], priv, private=True) == 0
+    assert (priv / shown).exists() and [x for x in priv.rglob("_DOC-P90_*") if x.is_file()]     # 社内のサイトでは全部載る
+    tailoring(root, OPEN_ROW)                                                       # 案件概要を出さない: 社内の版は全部載せる
+    render.render(root, out, today="2026-12-25", office_fit="off")
+    inner = (out / X05_DIR / "_DOC-X05_案件概要.html").read_text(encoding="utf-8")
+    assert "見積内訳" in re.sub(r"<[^>]+>", " ", inner)

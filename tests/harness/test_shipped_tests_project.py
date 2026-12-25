@@ -11,6 +11,9 @@ import shutil
 import subprocess
 import textwrap
 
+import pytest
+import yaml
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 READS_PROJECT_ROOT = ("test_lead_brief.py", "test_docstruct.py", "test_mig_check.py", "test_common_check.py", "test_deploy_gate.py",
                       "test_local_only.py", "test_blank_templates.py", "test_wbs_sheet.py", "test_flow_sheet.py", "test_review_sheet.py",
@@ -47,9 +50,14 @@ SETUP = textwrap.dedent("""\
     """)
 
 
-def test_配るテストは_案件の設定と原本を変えても通る(tmp_path):
+def ship(tmp_path: pathlib.Path) -> pathlib.Path:
     case = tmp_path / "case"
     shutil.copytree(ROOT / "payload", case, ignore=shutil.ignore_patterns(".venv", "__pycache__", ".pytest_cache", "deliverables"))
+    return case
+
+
+def test_配るテストは_案件の設定と原本を変えても通る(tmp_path):
+    case = ship(tmp_path)
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}       # 写しの中の依存で回す（案件の CI と同じ）
     subprocess.run(["uv", "run", "python", "-c", SETUP, str(FIRST_LISTS), *ADDED_LATER], cwd=case, env=env, check=True)
     r = subprocess.run(["uv", "run", "--with", "pytest-xdist", "pytest", "-q", "-n", "2", "-p", "no:cacheprovider", "-m", "not needs_office",
@@ -60,3 +68,40 @@ def test_配るテストは_案件の設定と原本を変えても通る(tmp_pa
 def test_配るテストが使う一覧の写しは_配る一覧と同じ():
     """配るテストは案件の docs/lists.yaml を読まず tests/tools/fixtures の写しを使う。写しがずれると確かめにならない。"""
     assert (ROOT / "payload/tests/tools/fixtures/lists.yaml").read_bytes() == (ROOT / "payload/docs/lists.yaml").read_bytes()
+
+
+# ---------------------------------------------------------------- 後から配った台帳と一覧（新しい案件・前からある案件・使い始めた案件）
+LEDGER = "docs/00-project/lead/feedback.yaml"
+LISTS = "docs/lists.yaml"
+# 一覧を置いた仮の案件を作る補助ごとに、早い 1 件（補助が案件の docs/lists.yaml を読めば、どれも準備で落ちる）
+USES_LISTS = ("test_render.py::test_入れ子の表は行の下に小さな表で出す",
+              "test_render_forms.py::test_spec_check_の_X1_は様式と対応表の食い違いを警告する",
+              "test_doc_import.py::test_init_は置き場所と説明を作り_置いた文書が無ければ何もしない",
+              "test_deliverable_spec.py::test_並びは成果物一覧と同じ",
+              "test_subsystems.py::test_行の属する先と_全体の版_サブシステム別の版の絞り方",
+              "test_deliverable_paths.py::test_設計の道具の個別の設計書のパス",
+              "test_visual_check.py::test_プルダウンは隠しシートのリストを名前で指す")
+FILLED = {"items": [{"id": "FB-0001", "date": "2026-12-25", "said": "報告は短く", "purpose": "人が早く読めるように", "sort": "d", "dest": "CLAUDE.md",
+                     "stop": "なし: 文の長さは人が見る", "cause": "報告の型が無かった", "status": "済"}]}
+
+
+@pytest.mark.parametrize("shape", ["新しい案件", "台帳の無い前からある案件", "中身の入った台帳の案件"])
+def test_後から配った台帳と一覧が_どの形の案件でも_配るテストは通る(tmp_path, shape):
+    case = ship(tmp_path)
+    if shape == "台帳の無い前からある案件":
+        for rel in (LEDGER, LISTS):
+            (case / rel).unlink()
+    if shape == "中身の入った台帳の案件":
+        (case / LEDGER).write_text(yaml.safe_dump(FILLED, allow_unicode=True), encoding="utf-8")
+        (case / LISTS).write_text("lists: {}\nchecks: []\n", encoding="utf-8")   # 案件が一覧を書き換えた
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    r = subprocess.run(["uv", "run", "pytest", "-q", "-rfE", "-p", "no:cacheprovider", "tests/tools/test_feedback_ledger.py",
+                        *[f"tests/tools/{t}" for t in USES_LISTS]], cwd=case, env=env, capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, "\n".join(x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR")) or " passed" in x)
+
+
+def test_配る指摘の台帳は空で_書き方の説明が付いている():
+    text = (ROOT / "payload" / LEDGER).read_text(encoding="utf-8")
+    assert yaml.safe_load(text) == {"items": []}
+    for key in FILLED["items"][0]:
+        assert f"{key}:" in text, key

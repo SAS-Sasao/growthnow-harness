@@ -763,7 +763,23 @@ def test_KO_UT_55_所属の無い人は推さずにPK7の警告(tmp_path):
         {"id": "SH-01", "role": "決裁者", "name": "佐藤 一郎", "side": "発注元"},
         {"id": "SH-02", "role": "開発側の PM", "name": "鈴木 花子", "dept": "GrowthNow"}]}, allow_unicode=True), encoding="utf-8")
     got = [x for x in kickoff.name_findings(root, private=True) if "所属" in x[2]]
-    assert len(got) == 1 and got[0][:2] == ("warn", "PK7") and "開発側の PM" in got[0][2] and "side" in got[0][2]
+    assert len(got) == 1 and got[0][:2] == ("warn", "PK7.所属") and "開発側の PM" in got[0][2] and "side" in got[0][2]
+
+
+def test_KO_UT_61_所属の無い人の知らせはフェーズゲートを止めず_部署と役割から推した案を出す(tmp_path):
+    """前からの案件（所属の無い参画者の表）は、0.9.0 を取り込んだ後の凍結で止めず、先に知らせて埋め方を出す。"""
+    import check_levels
+    root = tmp_path
+    _wst = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    _wst.parent.mkdir(parents=True, exist_ok=True)
+    _wst.write_text(yaml.safe_dump({"meta": {"names": "fictional"}, "items": [
+        {"id": "SH-01", "role": "決裁者", "name": "佐藤 一郎"},
+        {"id": "SH-02", "role": "開発側の PM", "name": "鈴木 花子", "dept": "開発部"}]}, allow_unicode=True), encoding="utf-8")
+    got = {x[2].split(":")[0]: x for x in kickoff.name_findings(root, private=True) if x[1] == "PK7.所属"}
+    assert set(got) == {"KO.8 決裁者", "KO.8 開発側の PM"}, got
+    assert "案: side: 発注元" in got["KO.8 決裁者"][2] and "案: side: 開発側" in got["KO.8 開発側の PM"][2]
+    ent = check_levels.entry(check_levels.load_table(ROOT), "PK7.所属")
+    assert ent["level"] == "低", ent   # フェーズゲートで止めない（体制図の図の下と、この知らせで埋める）
 
 
 def test_KO_UT_56_率の読み方は取り決めと見積で同じ():

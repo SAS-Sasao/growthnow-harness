@@ -935,7 +935,7 @@ def test_体制図の左右は参画者の表の_side_だけで分け_無い人�
     assert fr and "所属が未記入（1 人）" in fr[0].text_frame.text and "伊藤 四郎" in fr[0].text_frame.text
     assert fr[0].top + fr[0].height <= rs.FIG_BOTTOM and "side" not in note   # 原本の項目名（side）は面に出さない（検査の決まり）
     f = [x for x in kickoff.name_findings(root, private=True) if "所属" in x[2]]
-    assert f and f[0][0] == "warn" and f[0][1] == "PK7" and "営業" in f[0][2] and "side" in f[0][2]
+    assert f and f[0][0] == "warn" and f[0][1] == "PK7.所属" and "営業" in f[0][2] and "side" in f[0][2]
     # PK7 の文に、どのファイルのどの欄に何を書くかを出す
     assert "docs/01-requirements/02-business/stakeholders.yaml" in f[0][2] and "SH-05" in f[0][2] and "side: 発注元" in f[0][2], f[0][2]
     # 部署の文字の会社名で分ける規則を、ハーネスの対応表・道具に持たない
@@ -1039,6 +1039,31 @@ def test_体制図は全員の名前が_1_枚目に出るとき_続く枚も案�
         assert it["name"] in first
 
 
+
+@pytest.mark.parametrize("named", [True, False])
+def test_体制図は担当の部署をどこかの枚に必ず出す_16_人(tmp_path, named):
+    """1 枚目を全体の形にしたとき、担当の部署が 1 枚目にも続く枚にも出ない形を作らない（rev105 V2）。"""
+    rows = [("発注元",) + c + ([SHORT[i] if named else ""],) for i, c in enumerate(CUST)] + \
+           [("開発側",) + d + ([SHORT[8 + i] if named else ""],) for i, d in enumerate(DEV)]
+    root, items = _org_root(tmp_path, rows)
+    prs, texts = _org_ok(_org_deck(tmp_path, root), items)
+    allp = " ".join(_all_paras(texts))
+    for _, dept in CUST + DEV:
+        assert dept in allp, (dept, allp)
+
+
+def test_体制図は担当だけの側も空の枠にしない_3_つの側(tmp_path):
+    """決める人・PM・窓口の無い側（担当だけ）は、1 枚目で担当を続く枚に送っても、枠を空にしない（rev105 V3）。"""
+    rows = [("発注元",) + c + ([NAME20 if i in (0, 1, 2) else SHORT[i]],) for i, c in enumerate(CUST)] + \
+           [("開発側",) + d + ([NAME20 + "二" if i in (0, 1, 2) else SHORT[8 + i]],) for i, d in enumerate(DEV)] + \
+           [("発注元の取引先", "取引先の担当", "取引先の会社", [SHORT[20], SHORT[21]])]
+    root, items = _org_root(tmp_path, rows)
+    prs, texts = _org_ok(_org_deck(tmp_path, root), items)
+    s = prs.slides[0]
+    boxes = [x for x in s.shapes if x.name.startswith("体制:")]
+    for f in (x for x in s.shapes if x.name.startswith("枠:")):
+        assert any(f.left <= b.left and b.left + b.width <= f.left + f.width for b in boxes), f.name
+
 def test_体制図は所属の無い参画者を黙って空にせず_図の下の枠に人数と名前で出す_お試し案件の形(tmp_path):
     """0.9.0 を取り込んだ案件は所属の無い形から始まる（お試し案件の 22 人）。左右の枠が空でも、図の下に誰が未記入かを出す。"""
     import kickoff
@@ -1048,18 +1073,20 @@ def test_体制図は所属の無い参画者を黙って空にせず_図の下�
              {"id": "SH-03", "role": "開発側の PM", "dept": "開発部", "name": SHORT[1]},
              {"id": "SH-04", "role": "営業", "dept": "営業本部", "count": 80}]
     _w(root, "docs/01-requirements/02-business/stakeholders.yaml", {"meta": {"names": "fictional"}, "items": items, "meetings": []})
-    _w(root, "docs/01-requirements/04-plan/plan.yaml", {"team": [{"role": x["role"], "who": x["id"]} for x in items]})
+    _w(root, "docs/01-requirements/04-plan/plan.yaml", {"team": [{"role": x["role"], "who": x["id"]} for x in items]
+                                                       + [{"role": "業務の担当", "who": ["SH-04", "SH-01"]}]})   # 2 つの役割にいる人は 1 度だけ数える
     prs, _ = _org_ok(_org_deck(tmp_path, root, "noside.pptx"), items)
     s = prs.slides[0]
     fr = [x for x in s.shapes if x.name.startswith("所属が未記入")]
     assert fr, [x.name for x in s.shapes]
     t = fr[0].text_frame.text
     assert "所属が未記入（91 人）" in t   # 名前の分かる 2 人と、集まり 9 人・80 人
+    assert t.count(SHORT[0]) == 1
     for want in (SHORT[0], SHORT[1], "情報システム部・発注の窓口（9 人）", "営業本部・営業（80 人）"):
         assert want in t, (want, t)
     assert fr[0].top + fr[0].height <= rs.FIG_BOTTOM
-    assert s.shapes.title.text.startswith("体制: 役割 4 つ"), s.shapes.title.text   # 題の役割の数は、所属が未記入の役割も数える
-    f = [x for x in kickoff.name_findings(root, private=True) if x[1] == "PK7" and "所属" in x[2]]
+    assert s.shapes.title.text.startswith("体制: 役割 5 つ"), s.shapes.title.text   # 題の役割の数は、所属が未記入の役割も数える
+    f = [x for x in kickoff.name_findings(root, private=True) if x[1] == "PK7.所属"]
     assert len(f) == 4 and all("stakeholders.yaml" in x[2] for x in f)
 
 def test_体制図は_20_字の名前でも折れず_全員の名前が分からなければ役割が_1_行目(tmp_path):

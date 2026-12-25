@@ -82,6 +82,15 @@ def test_現行の引き継ぎの原本の_function_は機能と書く(tmp_path)
         assert "ここに機能を書く" in body and "関数" not in body, name
 
 
+def test_結合テストの空の原本は_内部結合と外部結合の段ごとに1行の例を置く(tmp_path):
+    """結合テスト仕様書は段（level）で内部結合と外部結合の 2 冊に分かれる。例が 1 行だと片方の見本が空になる（2026-12-25）。"""
+    B.write_sources(ROOT, catalog(), tmp_path)
+    body = next(p for n, p in B.files_under(tmp_path).items() if n.endswith("/integration-tests.yaml")).read_text(encoding="utf-8")
+    items = yaml.safe_load(body)["items"]
+    assert sorted(str(x.get("level")) for x in items) == ["内部結合", "外部結合"], items
+    assert len({x["id"] for x in items}) == len(items)
+
+
 @GENERIC
 def test_置いてある空の原本が_目録と原本の形に合っている(tmp_path):
     B.write_sources(ROOT, catalog(), tmp_path)

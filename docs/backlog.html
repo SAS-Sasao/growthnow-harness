@@ -214,7 +214,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-3-確認していないこと">3. 確認していないこと</a></li>
 </ul>
 </div>
-</li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+</li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
@@ -353,7 +353,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">132</td>
 <td data-label="内容"><div class="cw xl">新規参画者向けの仕様理解の HTML（設計チームを回すたびに作る）と、要件・設計の原本が変わったときの影響の確かめ</div></td>
-<td data-label="状態"><div class="cw xl">未着手</div></td>
+<td data-label="状態"><div class="cw xl">済（未リリースの変更。<a href="./onboarding-design.html">設計の文書</a>）。原本の形・影響の道具（段・組・確認済）・案件概要（DOC-X05）・検査 OB1・OB2・OB5（spec_check）・方法の台帳 MT-PM-17・18、MT-RQ-07・設計と要件のチームの改訂の手順。残り: 読み手役の通しの試し（設計 5 章 OB-C6。記録だけ）と参画の記録（<code class="nw">onboarding-log.yaml</code>）は、実の参画で測る</div></td>
 </tr>
 <tr>
 <td data-label="番号">133</td>
@@ -1081,6 +1081,36 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="状態"><div class="cw xl">未着手。案: 目次の名前を「PJ 管理（一部実装）」にし、一言を「PJ 計画書・WBS・見積・フェーズ完了は作れる。チームの入口と提案書は未実装」にする。全体の図は、作れる成果物を実線、チームの入口と見直しを破線に分ける。同じ型を止める案: メニューの名前と図の「案」「未実装」を、目録（<code class="nw">documents.yaml</code>）と Skill の有無から道具が出す</div></td>
 </tr>
 <tr>
+<td data-label="番号">383</td>
+<td data-label="内容"><div class="cw xl">案件が PJ 計画書を Word でも出すと（目録の formats に docx）、Word に質問の窓口（PJ 計画の原本の受け入れの欄）が出る。既定の HTML・PowerPoint・Excel には出ない。Word の経路は章の <code class="nw">keys</code> を見ず、受け入れの欄を除く <code class="nw">skip_keys</code> があるのは 1 つの章だけ（案件概要の独立レビューの指摘 8）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。PJ 計画の原本を使う全部の章で受け入れの欄を除くか、Word の経路で常に除く。窓口を出さない試験を Word にも広げる</div></td>
+</tr>
+<tr>
+<td data-label="番号">384</td>
+<td data-label="内容"><div class="cw xl">案件概要の 10 章・12 章は、決定の記録・用語集の原本が無いとき「業務要件定義書の原本がまだ無い」と出し、決定の記録（DOC-P14）・用語集（DOC-X02）を案内しない。欠けの案内先を目録の expects の最初の文書から引いているため（案件概要の独立レビューの指摘 11）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。章ごとに案内する文書の ID を決める</div></td>
+</tr>
+<tr>
+<td data-label="番号">392</td>
+<td data-label="内容"><div class="cw xl">影響の確かめの関門（OB5）は記録のファイルしか見ない。記録を 1 度作った後に要件を変え、<code class="nw">impact.py --stage … --record</code> を回さないと、本当は要確認の組があるのに 0 件で通り、案件概要も 0 件と出る（案件概要の見直しの E。前の版からある）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。関門で <code class="nw">run_stage</code> を記録なしで回し、記録に無い組・指紋の違う組があれば止める</div></td>
+</tr>
+<tr>
+<td data-label="番号">393</td>
+<td data-label="内容"><div class="cw xl">設計の実行が変更後の要件を読んだ後に初めて影響の記録を作ると、比べる元（前回読んだ版）が今の版になり、組 0 件の空の記録で関門を通る（案件概要の見直しの E）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。比べる元が前回の承認の版より新しいときは止めるか警告し、エラーの文に <code class="nw">--from &lt;前の承認の版&gt;</code> を書く</div></td>
+</tr>
+<tr>
+<td data-label="番号">394</td>
+<td data-label="内容"><div class="cw xl">承認がタグ（<code class="nw">req/v1</code>）だけで、改版の記録に無いか承認者が空の案件では、影響の記録が無くても関門で止まらず、案件概要は「承認と設計の実行がまだ無い」と事実と違う文になる（案件概要の見直しの E）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。承認の有無をタグからも読む（<code class="nw">impact.latest_gate_tag</code>）</div></td>
+</tr>
+<tr>
+<td data-label="番号">395</td>
+<td data-label="内容"><div class="cw xl">決定（<code class="nw">decisions.yaml</code> の DC）の行を変えても、影響の組は出ない。下流は決定を根拠の欄（<code class="nw">affects</code>・<code class="nw">decision</code> など）でしか指さず、根拠の参照はたどらない決まりのため。今は <code class="nw">impact.py --stage</code> の出力に affects の先を手で起点に足すよう 1 行出すだけ（案件概要の見直しの A・統括の決め 2026-12-25）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。決定の affects の先を起点に足して組を出す。根拠をたどらない決まりで要件の側に 612 件が出ていた問題を戻さないよう、affects だけをたどる</div></td>
+</tr>
+<tr>
 <td data-label="番号">396</td>
 <td data-label="内容"><div class="cw xl">案件に同期した形で CI を回す測定を毎晩に入れる。試しの案件に main を同期した形を一時の場所に作り、配る <code class="nw">ci.yml</code> と同じ組で全部のテストを回して、案件でだけ落ちるテストと所要を、同期の PR を出す前に見つける。合わせて「同期しないファイルを読むテスト」を実行中に数える（ファイルを開く・一覧にする・有無を見るたびに、テストの名前を付けて記録する）仕組みを入れ、新しく増えたら知らせる。きっかけは、案件の CI を測るために同期した形を手で作って回したら、汎用版では緑の 1 件が落ちたこと（2026-12-25）。今の見張り（<code>tests/harness/test_shipped_tests_project.py</code>）は、選んだファイルだけを回す（291 の「全部のファイルを毎晩、写しで回す案」を、同期した形と案件の <code class="nw">ci.yml</code> まで広げる）</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
@@ -1104,6 +1134,21 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">423</td>
 <td data-label="内容"><div class="cw xl">非公開の案件での CI の所要を測り、組の数と範囲を見直す。実行環境が 2 CPU なので、ふだんの PR は道具の試験だけで約 14 分の見積もり（実測ではない）。<code class="nw">ci.yml</code> の目安の 12 分を超えうる</div></td>
 <td data-label="状態"><div class="cw xl">未着手（同上）</div></td>
+</tr>
+<tr>
+<td data-label="番号">433</td>
+<td data-label="内容"><div class="cw xl">影響の記録（<code>docs/00-project/impact-reviews.yaml</code>）の <code class="nw">file</code> を決まった置き場所の外に手で書くと、<code class="nw">impact.py --stage</code> が KeyError で落ちる。道具が書く記録では起きない（案件概要の見直し 205a8842）</div></td>
+<td data-label="状態"><div class="cw xl">未着手。次の版で、置き場所の外の行は「読めない行」として関門の未確認に回し、落とさない</div></td>
+</tr>
+<tr>
+<td data-label="番号">442</td>
+<td data-label="内容"><div class="cw xl">影響の道具（<code class="nw">impact.py</code>）の確認済の戻し方の直しが 4 回続けて別の穴を作った（案件概要の見直しの F・H・I・753a96ef）。原因は、言い換えだけか・注記だけかを、確認した時点でなく比べる元の版との差で決めていること</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の版）。名前を対応表で一番古い名前に戻し、注記を除いた形の指紋を確認の時に記録に持つ。比べる元が要らなくなり、戻すかどうかは「確認した時の指紋と今の指紋が同じか」の 1 つで決まる。操作の並びの試験（<code class="nw">test_impact.py</code>）はそのまま使う</div></td>
+</tr>
+<tr>
+<td data-label="番号">471</td>
+<td data-label="内容"><div class="cw xl">案件概要（DOC-X05）の「回答の無い問合せ」の件数は、社内の行を除いた数である。頁（1 日目の問いと「まだ決まっていないこと」の章）にはそう書いていないため、問合せ一覧（DOC-P11）の件数と合わないように読める</div></td>
+<td data-label="状態"><div class="cw xl">未着手（次の版）。件数の横に「社内の行を除く」と書き、試験で止める</div></td>
 </tr>
 </tbody>
 </table>

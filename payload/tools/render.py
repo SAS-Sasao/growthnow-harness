@@ -168,6 +168,10 @@ LABELS.update({"short_purpose": "目的の要点"})   # 成果物定義書の記
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
 for _k, _v in infra_docs.LABELS.items():
     LABELS.setdefault(_k, _v)
+# 2026-12-25 案件概要（DOC-X05）の受け入れの窓口・影響の確かめの記録・参画の記録（schemas.md）
+LABELS.update({"onboarding": "受け入れ", "origin": "起点", "fingerprint": "起点の中身の指紋", "joined_on": "参画の日",
+               "first_task_on": "最初の作業の日", "answers": "1 週目の問いの値", "purpose_scope": "目的と範囲を説明できる",
+               "open_items": "まだ決まっていないことを知っている", "unclear": "分からなかったこと"})
 # 原本の形（各 Skill の references/schemas.md）の項目のうち、上の表に無いもの（backlog 166。無いと英字の項目名のまま出る）。
 # 上の表にある項目は変えない。項目を原本の形に足したら、ここにも足す（tests/tools/test_render_labels.py が見る）
 SCHEMA_LABELS = {
@@ -286,6 +290,7 @@ h2{font-size:1.3rem;line-height:1.4;margin:3rem 0 .75rem;padding-top:.75rem;bord
 h2 .no{color:var(--accent);margin-right:.5em;font-variant-numeric:tabular-nums}
 h3{font-size:1.05rem;margin:2rem 0 .25rem}h4{font-size:.95rem;margin:1.5rem 0 .25rem}
 .lead{color:var(--muted);margin:0 0 1rem}
+.fresh{display:flex;flex-wrap:wrap;gap:.35rem 1.5rem;margin:.5rem 0 1.5rem;padding:.5rem .75rem;border:1px solid var(--border2);border-radius:4px;background:var(--bg2);font-size:13px}
 .cover{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.75rem 2rem;margin:1rem 0 2rem;padding:1rem 0;
 border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
 .cover div{min-width:0}.cover dt{font-size:12px;color:var(--muted)}.cover dd{margin:0;font-weight:700;overflow-wrap:anywhere}
@@ -2629,6 +2634,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     made: dict[str, list[str]] = {}
     rels_of: dict[str, list[str]] = {}
     builtin = None
+    onboarding_doc = None   # 案件概要（DOC-X05。tools/onboarding.py。backlog 132）
     review_doc = None   # レビュー指摘表（成果物ごとの Excel の台帳。tools/review_sheet.py。オーナー指摘 111）
     plan = []
     trimmed: dict[str, dict] = {}   # テーラリングで節を絞る文書のスライドの作り方
@@ -2659,6 +2665,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             continue
         if d.get("builtin") == "review":
             review_doc = d
+            continue
+        if d.get("builtin") == "onboarding":   # 案件概要（社内向け）: 全部の原本から作る。中身は tools/onboarding.py。他の文書の後で作る
+            onboarding_doc = d
             continue
         if d.get("builtin") == "definitions":   # 成果物定義書: 元は目録・テーラリング・記載の定義（中身は tools/deliverable_spec.py）
             import deliverable_spec as DS_
@@ -2935,6 +2944,37 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
         render_forms.REVISIONS = None
         written.insert(0, (builtin, [name]))
+    if onboarding_doc is not None and onboarding_doc.get("status") != "廃止" and not tailor.excluded(onboarding_doc):
+        import onboarding as OB_
+        d = onboarding_doc
+        name = f"{DP.join(place(d), file_stem(d, ''))}.html"
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        doc_of_rel: dict[str, list[str]] = {}
+        for did, rs in rels_of.items():
+            for r in rs:
+                doc_of_rel.setdefault(r, []).append(did)
+        ob_srcs = {**srcs, **OB_.extra_sources(root)}
+        rels_of[d["id"]] = sorted(r for r in ob_srcs if not r.startswith(OB_.RUNS))
+        try:   # 案件概要が作れなくても他の文書は作り、作れない理由をエラーに残す（独立レビュー rev83 の指摘 4）
+            here = posixpath.dirname(name) or "."
+            LINKS.start(name)
+            m_ = OB_.model(ob_srcs, catalog, project, today, made=made, doc_of_rel=doc_of_rel)
+            fig_ = OB_.default_figure(ob_srcs, today)
+            body_, toc_ = OB_.body_html(m_, figure=lambda kind, **kw: link_doc_numbers(fig_(kind, **kw)), map_figure=map_figure_html(name),
+                                        href=lambda did: posixpath.relpath(DOC_HTML[did], here) if did in DOC_HTML else None)
+            about_ = about_html(d)
+            up_ = "../" * (len(pathlib.PurePosixPath(name).parts) - 1)
+            nav_ = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>'
+                    f'{toc_html(([(1, "", "この文書について", "about")] if about_ else []) + toc_)}'
+                    f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>')
+            pages[name] = page(f'{d["id"]} {d["name"]}', f'<h1>{esc(d["name"])}</h1><p class="lead">{esc(project.get("name", ""))}</p>'
+                               + about_ + body_, nav_, name)
+        except Exception as ex:   # noqa: BLE001  原本の書き方の揺れで落ちた。--check と CI は errors で止まる
+            errors.append(f"{d['id']}: 案件概要を作れなかった（{type(ex).__name__}: {ex}）")
+            pages.pop(name, None)
+        else:
+            made[d["id"]] = [name]
+            written.append((d, [name]))
     # 章の原本に加え、文書ごとの元（each の 1 件 1 ファイルの文書だけが使う原本。例 移行ツール詳細設計書の migration-tools.yaml）も入っている数に
     live = {d["id"] for d in catalog.get("documents") or [] if d.get("status") != "廃止"}
     orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs} - {r for did, rs in rels_of.items() if did in live for r in rs})
@@ -3052,6 +3092,9 @@ def norm(text: str) -> str:
     # 原本へのリンクは比べない。ブランチ名は「req/2026-12-19-…」のように / を含み、CI は切り離した HEAD で作り、
     # remote の無い写しではリンク自体が付かない。リンクの文字（原本のパス）だけ比べる
     text = _re.sub(r'<a href="https://github\.com/[^"]*/blob/[^"]*">(.*?)</a>', r"\1", text)
+    # 作った日で変わる所（案件概要の次のマイルストーン・大日程の今日の線）は比べない。印は tools/onboarding.py の DATED_*
+    import onboarding as _ob
+    text = _re.sub(_re.escape(_ob.DATED_OPEN) + r".*?" + _re.escape(_ob.DATED_CLOSE), "", text, flags=_re.S)
     return _re.sub(r"\d{4}-\d{2}-\d{2}", "", text)
 
 

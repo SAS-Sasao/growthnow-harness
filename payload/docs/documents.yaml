@@ -487,6 +487,22 @@ documents:
     formats: [pptx]   # templates/slides/x04.yaml
     template: 自前の様式（templates/slides/x04.yaml）
 
+  - id: DOC-X05
+    name: 案件概要
+    audience: 社内   # 社内向けの文書: ファイル名を _ で始め、Pages と成果物一覧（index.html・DOC-X01）に出さない（_trace.html にだけ載せる）
+    map: false       # 成果物の関連の図に出さない（案件概要は各文書の要約で、引き継ぐ文書ではない）
+    builtin: onboarding   # 中身は tools/onboarding.py（元は全部の原本。render.py を回すたびに作り直す）
+    review: false
+    summary: "案件の目的と目標・範囲・業務とシステムとインフラの全体・規模・体制と会議体・日程・決まったこと・まだ決まっていないこと・最初に覚える言葉・前回からの変化・どこに何があるか"
+    purpose: "途中から案件に入る開発側の人が、最初の 1 週間で案件の全体をつかみ、どこに何があるかと、まだ決まっていないことを知るための社内向けの頁である。中身は全部の原本から作り、各文書へのリンクで詳しい中身へ進む。"
+    readers:
+      - {who: 開発側に途中から入る人, why: 最初の 1 時間・1 日目・1 週目の順に読み、案件の目的・範囲・体制・未決と、詳しい文書の置き場を知る}
+      - {who: 開発側の PM, why: 受け入れの前に、原本の欠け（窓口・目的・範囲など）と、要件の変更の確かめの残りを確かめる}
+    file_name: 案件概要
+    stage: 共通
+    formats: [html]
+    template: 自前の様式（tools/onboarding.py。14 章）
+
   - id: DOC-X03
     formerly: [DOC-TRACE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: RFP 対応表
@@ -570,7 +586,7 @@ documents:
         lead: "最初に開発側の PJ の目標と達成基準を、続けて発注元の業務の目的を示す。その後に範囲、大日程、体制、上位の作業（WBS の一番上の段）を示す。図で日程と体制をつかみ、表で作業ごとの担当と期間を確かめる。"
         expects: [docs/01-requirements/04-plan/plan.yaml]
         first_keys: [project_goals, purpose]   # 章の最初（図より前）に、開発側の PJ の目標と達成基準、続けて発注元の業務の目的（分けて並べる）
-        skip_keys: [wbs, management, change_control, development]   # 詳細な WBS（L2〜L5 と予実）は WBS の Excel（DOC-P02）だけ。運営と変更の決め事は 4 章、開発計画は 5 章
+        skip_keys: [wbs, management, change_control, development, onboarding]   # 詳細な WBS（L2〜L5 と予実）は WBS の Excel（DOC-P02）だけ。運営と変更の決め事は 4 章、開発計画は 5 章。受け入れの窓口は社内向けの案件概要（DOC-X05）だけ
         levels: {schedule: 1}   # PJ 計画書の WBS は大日程の上位の作業（一番上の段）だけ（オーナー 2026-12-20）
         key_notes: {schedule: "大日程の上位の作業だけを載せる。下の段の作業・担当・予定と実績は WBS（DOC-P02 の Excel）を参照"}
         figures:

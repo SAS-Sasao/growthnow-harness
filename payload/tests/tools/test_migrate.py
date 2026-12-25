@@ -366,3 +366,28 @@ def test_段の表が無いまま移して_90_その他_に入った道具の物
     assert (out / "30-設計/31-基本設計/DOC-I02_インフラ設計書/_レビュー/雛形").is_dir()   # レビュー指摘表の雛形もいっしょに移る（d）
     assert sorted(dp().leftovers(out)) == sorted(["90-その他/DOC-I11_環境一覧/メモ.txt", "90-その他/DOC-I11_環境一覧/構成.png", i02])
     assert not (out / "60-インフラ").exists()
+
+
+MADE_HTML = ('<!DOCTYPE html><html lang="ja"><head><link rel="stylesheet" href="../../assets/doc.css"></head><body><main>{}</main>'
+             '<script src="../../assets/doc.js"></script></body></html>\n')
+
+
+def test_作った物の記録が無い案件でも_90_その他_の道具の物だけが移り_人の物は残る(tmp_path):
+    """記録（.harness/made-files.txt）の無い案件は、文書の中の印と、移す先が道具の作り得る置き場所と名前か、で見分ける（made_files.own）。"""
+    import made_files
+    root = C.make(tmp_path)
+    out = root / "deliverables"
+    i01 = "90-その他/DOC-I01_インフラ方針書"
+    files = {
+        f"{i01}/DOC-I01_インフラ方針書.html": MADE_HTML.format("道具の物"),            # (d) 道具の物
+        f"{i01}/DOC-I01_インフラ方針書_提出版.html": MADE_HTML.format("名前を変えた写し"),   # 人の控え（名前に字を足した）
+        f"{i01}/DOC-I01_インフラ方針書.md": "人のメモ\n",                                # 人の物
+    }
+    for rel, body in files.items():
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_text(body, encoding="utf-8")
+    assert made_files.read(root) is None
+    assert migrate(root) == 0   # 止まらない（TypeError も出さない）
+    assert (out / "20-要件定義/DOC-I01_インフラ方針書/DOC-I01_インフラ方針書.html").read_text(encoding="utf-8") == MADE_HTML.format("道具の物")
+    left = {k for k in snapshot(out) if k.startswith("90-その他/")}
+    assert left == {f"{i01}/DOC-I01_インフラ方針書_提出版.html", f"{i01}/DOC-I01_インフラ方針書.md"}, left

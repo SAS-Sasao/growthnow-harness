@@ -602,6 +602,12 @@ def open_internal(d: dict) -> bool:
     return internal_doc(d) and tailor.published(d)
 
 
+def on_pages(d: dict) -> bool:
+    """社内向けの文書が Pages に載るか（公開でも載る・非公開のサイトでだけ載る）。載る頁から社内の対応の頁（_trace.html。Pages に載らない）へ
+    リンクしない（統括 2026-12-25）。"""
+    return open_internal(d) or (internal_doc(d) and bool(tailor.private_only(d)))
+
+
 INTERNAL_PAGES_HEAD = "社内向けの文書（Pages に出すと決めたもの）"
 INTERNAL_NOTE = "社内向けの文書（客先には出さない）"
 _NOTE_HTML = (f'<p role="note" class="internal-note" style="margin:0;padding:.4rem 1rem;background:#fff4d6;color:#4a3400;'
@@ -641,7 +647,7 @@ def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]]
     """Pages に載せる社内向けの文書（公開でも載るものと、非公開のサイトでだけ載るもの）の HTML に、頁の上の 1 行を入れる
     （作った道具に依らず、書いた後に入れる）。"""
     for d, fs in written:
-        if not (open_internal(d) or (internal_doc(d) and tailor.private_only(d))):
+        if not on_pages(d):
             continue
         for f in fs:
             p = out / f
@@ -3025,7 +3031,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             up_ = "../" * (len(pathlib.PurePosixPath(name).parts) - 1)
             nav_ = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>'
                     f'{toc_html(([(1, "", "この文書について", "about")] if about_ else []) + toc_)}'
-                    f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>')
+                    + (f'<p class="back"><a href="{up_}index.html">成果物一覧へ</a></p></nav>' if on_pages(d) else   # Pages に _trace.html は載らない
+                       f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>'))
             pages[name] = page(f'{d["id"]} {d["name"]}', f'<h1>{esc(d["name"])}</h1><p class="lead">{esc(project.get("name", ""))}</p>'
                                + about_ + body_, nav_, name)
         except Exception as ex:   # noqa: BLE001  原本の書き方の揺れで落ちた。--check と CI は errors で止まる

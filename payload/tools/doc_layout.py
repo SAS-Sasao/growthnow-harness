@@ -256,12 +256,13 @@ def grow_wrapped_rows(ws) -> int:
     return n
 
 
-def _header_cells(row, cells: list) -> list:
+def _header_cells(row, cells: list, anchors: dict) -> list:
     """見出しの行なら見出しのセル、そうでなければ空。見出しが 2 つ以上隣り合う行（右に線表の日付などが並んでもよい）か、
     1 列だけの表の見出し。1 つだけで、右に罫のある欄が続くセルは項目名（本体の行）である。"""
     heads = [c for c in cells if ST.is_excel_header(c)]
     cols = {c.column for c in heads}
-    if any(x + 1 in cols for x in cols):
+    right = {c.column: m.max_col if (m := anchors.get((c.row, c.column))) else c.column for c in heads}   # 横に結合した見出しの右の端
+    if any(x + 1 in cols for x in right.values()):
         return heads
     if len(heads) == len(cells) == 1 and not any(c.column > max(cols) and c.border.bottom and c.border.bottom.style for c in row):
         return heads
@@ -272,15 +273,20 @@ def fit_heads(ws) -> int:
     """表の見出しの行と題の行（doc_style の excel_header・excel_title を当てた行）の高さを、字の大きさと折り返しの行数から決める。
 
     高さを指定しない行は、開いた側が標準の高さで描き、字が罫線に触れて見える（オーナーが最初に目にする所。backlog 398）。
-    伸ばすだけで縮めない。様式の体裁の行と、項目名の列だけが見出しの体裁の行（本体）は変えない。変えた行の数を返す。"""
+    題は行の中央に置く（下に付けると、すぐ下の表の太い罫に触れる）。伸ばすだけで縮めない。隠した列は数えない。様式の体裁の行と、項目名の列だけが見出しの体裁の行（本体）は変えない。変えた行の数を返す。"""
+    from openpyxl.styles import Alignment
     widths = col_widths(ws)
     anchors, _ = merges(ws)
     n = 0
     for row in list(ws.iter_rows()):
-        cells = [c for c in row if c.value not in (None, "")]
+        cells = [c for c in row if c.value not in (None, "") and width_of(widths, c.column) > 0]
         if not cells:
             continue
-        heads = [c for c in cells if ST.is_excel_title(c)] or _header_cells(row, cells)
+        titles = [c for c in cells if ST.is_excel_title(c)]
+        for c in titles:
+            al = c.alignment
+            c.alignment = Alignment(horizontal=al.horizontal, vertical="center", wrap_text=al.wrap_text, indent=al.indent)
+        heads = titles or _header_cells(row, cells, anchors)
         need = 0.0
         for c in heads:
             m = anchors.get((c.row, c.column))

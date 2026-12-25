@@ -583,11 +583,11 @@ def catalog_docs(root: pathlib.Path | None = None) -> list[dict]:
 
 
 def level_pairs() -> dict[str, str]:
-    """テストの段 → V 字で対になる左の工程（目録の legend.subfolders.T.pairs）。段のフォルダの名前で引けるようにする。"""
-    import render_forms
-    legend = (render_forms.load_catalog(DP_ROOT)[0].get("legend") or {}).get("subfolders") or {}
-    t = legend.get("T") or {}
-    return {str((t.get("folders") or {}).get(k, k)): str(v) for k, v in (t.get("pairs") or {}).items()}
+    """テストの段のフォルダ → V 字で対になる左の工程（フェーズの原本の pairs_with。tools/wbs_phases.py）。"""
+    import wbs_phases
+    folders = DP.LEVELS.get("T", ("", {}))[1]
+    return {folders.get(_s(p.get("name")), _s(p.get("name"))): _s(p.get("pairs_with"))
+            for p in wbs_phases.load_phases(DP_ROOT) if p.get("test") and _s(p.get("pairs_with"))}
 
 
 def layout_rows(docs: list[dict]) -> list[dict]:

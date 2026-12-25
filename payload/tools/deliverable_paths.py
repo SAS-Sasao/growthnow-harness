@@ -45,17 +45,27 @@ OUT = "deliverables"
 STAGES = {"X": "00-共通", "P": "10-PJ管理", "R": "20-要件定義", "D": "30-設計", "T": "40-テスト", "B": "50-実装"}
 # 目録の folder で選ぶ専用のフォルダ（移行の計画と手順・運用保守）。legend.folders の同じ名前と同じ
 AREAS = {"migration": "60-移行", "operation": "70-運用保守"}
-# 工程の文字に専用のフォルダが無い文書（インフラの I）は、目録の phase → 工程の文字（legend.by_phase と同じ）
-BY_PHASE = {"要件定義": "R", "基本設計": "D", "詳細設計": "D", "実装": "B"}
 LETTERS = "XPRDTBI"   # 目録が使う工程の文字
-# 工程のフォルダの下の段のフォルダ: 工程の文字 → (段を決める目録の項目, {項目の値: フォルダ名})。目録の legend.subfolders と同じ（テストで確かめる）。
-# オーナー 2026-12-25「設計ディレクトリは基本設計と詳細設計で分けてほしい。テストも単体テスト/内結テスト/外結/総合テスト/受入テストとかで分けてほしい」
-LEVELS = {
-    "D": ("phase", {"基本設計": "31-基本設計", "詳細設計": "32-詳細設計"}),
-    "T": ("test_level", {"テスト計画": "40-テスト計画", "単体テスト": "41-単体テスト", "内部結合テスト": "42-内部結合テスト",
-                         "外部結合テスト": "43-外部結合テスト", "総合テスト": "44-総合テスト", "受入テスト": "45-受入テスト",
-                         "移行テスト": "46-移行テスト"}),
-}
+
+
+def _legend() -> dict:
+    """目録（docs/documents.yaml）の legend。段のフォルダとフェーズの対応は目録だけに持ち、道具にフェーズの名前を並べない
+    （#104 の tests/tools/test_no_phase_lists.py。フェーズの原本と同じ目録の中に置く）。読めなければ空（段のフォルダを使わない）。"""
+    try:
+        import yaml
+        cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8")) or {}
+    except Exception:   # 目録の無い・壊れた案件は render が先に知らせる
+        return {}
+    return (cat.get("legend") or {}) if isinstance(cat, dict) else {}
+
+
+_LEGEND = _legend()
+# 工程の文字に専用のフォルダが無い文書（インフラの I）は、目録の phase → 工程の文字（目録の legend.by_phase）
+BY_PHASE = {str(k): str(v) for k, v in (_LEGEND.get("by_phase") or {}).items()}
+# 工程のフォルダの下の段のフォルダ: 工程の文字 → (段を決める目録の項目, {項目の値: フォルダ名})（目録の legend.subfolders）。
+# 設計は基本設計と詳細設計、テストはテストの段で分ける（オーナー 2026-12-25 の決め）。V 字の対はフェーズの原本の pairs_with
+LEVELS = {str(k): (str(v.get("by") or ""), {str(a): str(b) for a, b in (v.get("folders") or {}).items()})
+          for k, v in (_LEGEND.get("subfolders") or {}).items() if isinstance(v, dict) and str(k) in STAGES}
 EVIDENCE_BOOKS = "out/evidence/成績書"   # テストの成績書の出し先（Git に入れない）。下はテストの段のフォルダ
 SUPPLEMENT = "00-共通/補足資料"   # 補足資料（目録の supplement: true）
 OTHER = "90-その他"          # 工程の文字が分からない文書

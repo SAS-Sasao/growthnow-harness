@@ -264,12 +264,17 @@ class Result:
     changed: bool
     split_of: dict[str, list[str]]    # 束ねた第 1 階層の名前 → 分けた先のフェーズ
     level_src: list[int] = dataclasses.field(default_factory=list)   # 新しい段ごとの、元の段の位置
+    phase_kinds: dict | None = None   # 直した wbs.phase_kinds（番号は新しい番号、工程は原本の名前。元に無ければ None）
+    levels_changed: bool = False      # 全体テスト計画の段を分けた
+    plan_changed: bool = False        # plan.yaml を書き直す所がある
 
     def as_plan(self, plan: dict) -> dict:
         out = dict(plan)
         out["schedule"] = self.schedule
         if isinstance(plan.get("wbs"), dict):
             out["wbs"] = {**plan["wbs"], "items": self.items}
+            if self.phase_kinds is not None:
+                out["wbs"]["phase_kinds"] = self.phase_kinds
         if self.master_schedule is not None:
             out["master_schedule"] = self.master_schedule
         return out
@@ -325,13 +330,20 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
 
         place(top.kids, ts)
         a, b = _date(top.row.get("start")), _date(top.row.get("end"))
-        dated = {t: [k for n in ([v["up"]] if v["up"] else []) + v["kids"] for k in n.walk()
-                     if not _is_mark(k.row) and _date(k.row.get("start")) and _date(k.row.get("end"))]
-                 for t, v in buckets.items()}
-        # 期間: 下の行があればその最初と最後。無ければ前後のフェーズの間の空き（束ねた行の期間の中）。
-        # 空きが無いとき（前後が詰まっている・どれにも下の行が無い）は束ねた行の期間を前から等分
-        span: dict[str, tuple] = {t: (min(_date(k.row["start"]) for k in dated[t]), max(_date(k.row["end"]) for k in dated[t]))
-                                  for t in ts if dated[t]}
+
+        def _dated(t, marks):
+            v = buckets[t]
+            return [k.row for n in ([v["up"]] if v["up"] else []) + v["kids"] for k in n.walk()
+                    if (marks or not _is_mark(k.row)) and _date(k.row.get("start")) and _date(k.row.get("end"))]
+        # 期間: 大日程の下の行と、そこに入る WBS の行（key の工程か名前で決まるもの）の最初と最後（里程標・ゲートは、ほかに行が
+        # あるときだけ数える）。どちらも無ければ前後のフェーズの間の空き（束ねた行の期間の中）。
+        # 空きが無いとき（前後が詰まっている・どれにも行が無い）は束ねた行の期間を前から等分（独立レビュー S3: WBS の行の日付を見ていなかった）
+        own = _item_dates(plan, top, ts, phases, key_kind)
+        span: dict[str, tuple] = {}
+        for t in ts:
+            rows_t = (_dated(t, True) if _dated(t, False) or own.get(t) else []) + own.get(t, [])
+            if rows_t:
+                span[t] = (min(_date(r["start"]) for r in rows_t), max(_date(r["end"]) for r in rows_t))
         gap: dict[str, tuple] = {}
         for i, t in enumerate(ts):
             if t in span or not (a and b):
@@ -353,6 +365,9 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
                 if up.name != t and not s(row.get("note")):
                     row["note"] = up.name
                 kids = up.kids + v["kids"]
+                if t in span and _date(row.get("start")) and _date(row.get("end")):   # 上げた行の期間も、中の行とゲートを覆う
+                    row["start"] = _iso(min(_date(row["start"]), span[t][0]), row["start"])
+                    row["end"] = _iso(max(_date(row["end"]), span[t][1]), row["end"])
             else:
                 row = {"wbs": "", "task": t}
                 kids = v["kids"]
@@ -535,8 +550,54 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
         if isinstance(estimate.get("contracts"), list):
             new_est["contracts"] = [{**c, "phases": refs(c.get("phases"))} if isinstance(c, dict) and "phases" in c else c
                                     for c in estimate["contracts"]]
-    changed = bool(renumber or keys)
-    return Result(new_rows, items, new_ms, new_tp, new_est, renumber, expand, keys, notes, changed, split_of, level_src)
+    pk = _new_phase_kinds(plan, old_l1, dissolved, renumber)
+    old_pk = (plan.get("wbs") or {}).get("phase_kinds") if isinstance(plan.get("wbs"), dict) else None
+    pk_changed = pk is not None and {s(k): v for k, v in (old_pk or {}).items()} != pk
+    levels_changed = isinstance(test_plan, dict) and [s(x.get("name")) if isinstance(x, dict) else x for x in test_plan.get("levels") or []] \
+        != [s(x.get("name")) if isinstance(x, dict) else x for x in (new_tp or {}).get("levels") or []]
+    plan_changed = bool(renumber or keys or pk_changed)
+    changed = plan_changed or bool(levels_changed)
+    return Result(new_rows, items, new_ms, new_tp, new_est, renumber, expand, keys, notes, changed, split_of, level_src,
+                  pk if pk_changed else None, bool(levels_changed), plan_changed)
+
+
+def _item_dates(plan: dict, top: Node, ts: list[str], phases: list[dict], key_kind) -> dict[str, list[dict]]:
+    """束ねた第 1 階層の行（top）に入る WBS の行のうち、key の工程か名前で入り先が決まるもの → 入り先のフェーズごとの行（日付のあるもの）。"""
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    out: dict[str, list[dict]] = {}
+    for x in wbs.get("items") or []:
+        if not isinstance(x, dict) or s(x.get("phase")) not in (top.no, top.name):
+            continue
+        if not (_date(x.get("start")) and _date(x.get("end"))):
+            continue
+        kind = key_kind(s(x.get("key"))) if s(x.get("key")) else None
+        if kind not in ts:
+            m = match(" ".join(s(x.get(k)) for k in ("task", "deliverable")), phases, within=ts)
+            kind = m[0] if len(m) == 1 else None
+        if kind:
+            out.setdefault(kind, []).append(x)
+    return out
+
+
+def _new_phase_kinds(plan: dict, old_l1: dict, dissolved: dict, renumber: dict) -> dict | None:
+    """wbs.phase_kinds を切り直しに合わせる（独立レビュー F1）。番号の変わった行は新しい番号。分けた行（束ね）は、分けた先の名前で
+    工程が引けるので外す。工程の古い名前（結合テスト）は原本の名前（内部結合テスト・外部結合テスト）に。"""
+    import wbs_plan as WP
+    wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
+    given = wbs.get("phase_kinds")
+    if not isinstance(given, dict):
+        return None
+    names = {n.name: no for no, n in old_l1.items()}
+    out: dict = {}
+    for k, v in given.items():
+        no = s(k) if s(k) in old_l1 else names.get(s(k), "")
+        if no in dissolved:
+            continue
+        vals = v if isinstance(v, list) else [v]
+        ks = list(dict.fromkeys(y for x in vals for y in ([s(x)] if s(x) in WP.KINDS else WP.kinds_of_name(s(x)))))
+        nv = ks if isinstance(v, list) or len(ks) != 1 else ks[0]
+        out[renumber.get(s(k), s(k)) if s(k) in old_l1 else s(k)] = nv
+    return out
 
 
 def _singles(tops: list[Node], phases: list[dict]) -> set[str]:
@@ -703,7 +764,97 @@ def write_plan(path: pathlib.Path, res: Result, plan: dict) -> None:
                     if as_list(old.get("after")) != as_list(new.get("after")):
                         text = re.sub(r"(\bafter:\s*)\[[^\]]*\]", lambda m: m.group(1) + _flow_list(new["after"]), text, count=1)
                     lines[st:en] = text.split("\n")
+    # wbs.phase_kinds: 番号と工程の名前を直す（1 行の書き方で書き直す）
+    if res.phase_kinds is not None:
+        blk = _block(lines, "wbs")
+        if blk:
+            a, b = blk
+            at = next((i for i in range(a + 1, b) if re.match(r"^  phase_kinds:", lines[i])), None)
+            if at is not None:
+                end = next((i for i in range(at + 1, b) if lines[i].strip() and not lines[i].startswith("    ")), b)
+                new_line = [f"  phase_kinds: {_flow(res.phase_kinds)}   # tools/wbs_plan.py phases が切り直しに合わせて直した"] if res.phase_kinds else []
+                lines[at:end] = new_line
     path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
+
+
+LEDGER = "docs/00-project/phases.yaml"
+LOCKED = ("承認待ち", "承認済")   # 切り直しで変えないフェーズの状態（承認の記録を書き換えない）
+
+
+def ledger_plan(root: pathlib.Path, plan: dict, res: Result) -> tuple[list[tuple[str, dict]], list[str]]:
+    """フェーズ完了台帳（DOC-P16）を切り直しに合わせる案（独立レビュー F4）。
+    ([(台帳の行の ID, 変える項目)], 止める理由)。分けたフェーズの台帳の行が承認待ち・承認済なら止める（承認の記録を書き換えない）。"""
+    led = _load(root / LEDGER)
+    if not isinstance(led, dict) or res.master_schedule is None:
+        return [], []
+    old = {s(p.get("id")): p for p in ((plan.get("master_schedule") or {}).get("phases") or []) if isinstance(p, dict)}
+    new = {s(p.get("id")): p for p in res.master_schedule.get("phases") or [] if isinstance(p, dict)}
+    rows = {s(r.get("id")): r for r in led.get("phases") or [] if isinstance(r, dict)}
+    out, stop = [], []
+    for pid, p in new.items():
+        r, o = rows.get(pid), old.get(pid)
+        if r is None or o is None:
+            continue
+        f = {}
+        for k, key in (("name", "name"), ("gate", "gate"), ("plan_start", "start"), ("plan_end", "end")):
+            if k in r or k in ("name", "gate"):
+                if s(r.get(k)) != s(p.get(key)) and s(o.get(key)) != s(p.get(key)):
+                    f[k] = s(p.get(key))
+        if not f:
+            continue
+        if s(r.get("status")) in LOCKED:
+            stop.append(f"フェーズ完了台帳の {pid}「{s(r.get('name'))}」は{s(r.get('status'))}なので、切り直しで名前・ゲートを変えない。"
+                        f"分けるかは人が決める（分けないなら、大日程のその行を束ねのまま残す）")
+        out.append((pid, f))
+    return out, stop
+
+
+def write_ledger(root: pathlib.Path, plan: dict, res: Result, changes: list[tuple[str, dict]]) -> list[str]:
+    """台帳の行の名前・ゲート・予定を直し、ゲートが別のフェーズへ移った行の「ゲートの記録」の条件を対象外にし、新しいフェーズの行を足す。"""
+    from intake import set_fields
+    import phase_close
+    path = root / LEDGER
+    text = path.read_text(encoding="utf-8")
+    led = yaml.safe_load(text) or {}
+    moved = {s(p.get("gate")): s(p.get("id")) for p in res.master_schedule.get("phases") or [] if isinstance(p, dict) and s(p.get("gate"))}
+    done = []
+    for pid, f in changes:
+        text = _set(text, "phases", pid, f, set_fields)
+        done.append(pid)
+        if "gate" in f and not f["gate"]:
+            old_gate = s(next((r.get("gate") for r in led.get("phases") or [] if isinstance(r, dict) and s(r.get("id")) == pid), ""))
+            for c in led.get("conditions") or []:
+                if isinstance(c, dict) and s(c.get("phase")) == pid and s(c.get("check")) == "ゲートの記録":
+                    text = _set(text, "conditions", s(c.get("id")), {"result": "対象外", "evidence":
+                                f"フェーズを切り直し、ゲート {old_gate} は {moved.get(old_gate, '別のフェーズ')} へ移った"}, set_fields)
+    yaml.safe_load(text)
+    path.write_text(text, encoding="utf-8")
+    import contextlib
+    import io
+    with contextlib.redirect_stdout(io.StringIO()):
+        phase_close.init(root, False)   # 分けて増えたフェーズの行と条件を足す（ある行は変えない）
+    return done
+
+
+def _set(text: str, key: str, row_id: str, fields: dict, set_fields) -> str:
+    """set_fields（行ごとの書き方の行）。1 行の書き方（{…}）の行は、その行の中の値を置き換える。"""
+    try:
+        return set_fields(text, key, row_id, fields)
+    except ValueError:
+        lines = text.split("\n")
+        pat = re.compile(rf"^\s*- \{{.*\bid:\s*['\"]?{re.escape(row_id)}['\"]?[,}}]")
+        i = next((j for j, ln in enumerate(lines) if pat.match(ln)), None)
+        if i is None:
+            raise
+        ln = lines[i]
+        for k, v in fields.items():
+            val = _flow({"x": v})[4:-1]
+            if re.search(rf"\b{k}:", ln):
+                ln = re.sub(rf"(\b{k}:\s*)(\"[^\"]*\"|'[^']*'|[^,}}]*)", lambda m: m.group(1) + val, ln, count=1)
+            else:
+                ln = ln.rstrip()[:-1].rstrip() + f", {k}: {val}}}"
+        lines[i] = ln
+        return "\n".join(lines)
 
 
 def write_levels(path: pathlib.Path, res: Result, old: dict) -> None:
@@ -810,18 +961,32 @@ def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assig
         print(f"  key を直す行: {len(res.keys)}（例 " + "・".join(f"{k}→{v}" for k, v in list(res.keys.items())[:5]) + "）")
     for n in res.notes:
         print(f"  確かめる: {n}")
+    if res.levels_changed and not res.plan_changed:
+        print(f"  全体テスト計画の段を分ける（{TEST_PLAN}）")
+    if res.phase_kinds is not None:
+        print(f"  wbs.phase_kinds を直す: {_flow(res.phase_kinds)}")
+    led_changes, stop = ledger_plan(root, plan, res)
+    for pid, f in led_changes:
+        print(f"  フェーズ完了台帳の {pid} を直す: " + "・".join(f"{k} 「{v}」" for k, v in f.items()))
+    for m in stop:
+        print(f"  止める: {m}", file=sys.stderr)
     if not write:
-        print(f"  --write で {PLAN}・{TEST_PLAN}・{ESTIMATE} に書く")
-        return 0
-    write_plan(root / PLAN, res, plan)
-    if isinstance(tp, dict) and res.test_plan:
+        print(f"  --write で {PLAN}・{TEST_PLAN}・{ESTIMATE}・{LEDGER} に書く")
+        return 1 if stop else 0
+    if stop:
+        print("wbs_plan phases: 承認したフェーズの台帳を変えることになるので書かない", file=sys.stderr)
+        return 1
+    if res.plan_changed:
+        write_plan(root / PLAN, res, plan)
+        after = _load(root / PLAN)
+        assert isinstance(after, dict) and [s(r.get("wbs")) for r in after.get("schedule") or []] == [s(r["wbs"]) for r in res.schedule]
+    if isinstance(tp, dict) and res.test_plan and (res.levels_changed or res.plan_changed):
         write_levels(root / TEST_PLAN, res, tp)
-    if isinstance(est, dict) and res.estimate:
+    if isinstance(est, dict) and res.estimate and res.plan_changed:
         write_estimate(root / ESTIMATE, res, est)
-    after = _load(root / PLAN)
-    assert isinstance(after, dict) and [s(r.get("wbs")) for r in after.get("schedule") or []] == [s(r["wbs"]) for r in res.schedule]
-    print(f"  書いた: {PLAN}" + (f"・{TEST_PLAN}" if res.test_plan else "") + (f"・{ESTIMATE}" if res.estimate else "")
-          + "。続けて wbs_plan.py from-design --write で工程の行を足し、deps --write で日付を置く")
+    done = write_ledger(root, plan, res, led_changes) if (led_changes or (root / LEDGER).exists()) and res.plan_changed else []
+    print(f"  書いた: " + "・".join([PLAN] * res.plan_changed + [TEST_PLAN] * bool(res.test_plan and (res.levels_changed or res.plan_changed))
+                                     + [ESTIMATE] * bool(res.estimate and res.plan_changed) + ([LEDGER] if done or (res.plan_changed and (root / LEDGER).exists()) else [])))
     return 0
 
 

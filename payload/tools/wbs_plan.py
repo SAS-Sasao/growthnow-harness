@@ -133,7 +133,9 @@ def phase_kinds(plan: dict) -> dict[str, dict]:
     for r in tops:
         no, name = s(r.get("wbs")), s(r.get("label") or r.get("task"))
         v = given.get(no, given.get(name)) if (no in given or name in given) else None
-        ks = [k for k in (v if isinstance(v, list) else [v] if v else kinds_of_name(name)) if k in KINDS]
+        vals = v if isinstance(v, list) else [v] if v else None
+        # 工程の古い名前（結合テスト = 内部結合と外部結合）も原本の名前で引く（独立レビュー F1: 黙って捨てていた）
+        ks = list(dict.fromkeys(y for x in vals for y in ([s(x)] if s(x) in KINDS else kinds_of_name(s(x))))) if vals else kinds_of_name(name)
         a, b = estimate_date(r.get("start")), estimate_date(r.get("end"))
         for i, k in enumerate(ks):
             if k in out:
@@ -160,7 +162,10 @@ def estimate_date(v):
 
 def kind_steps(plan: dict, kind: str) -> tuple[list[str], dict]:
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
-    ks = (wbs.get("kind_steps") or {}).get(kind) if isinstance(wbs.get("kind_steps"), dict) else None
+    given = wbs.get("kind_steps") if isinstance(wbs.get("kind_steps"), dict) else {}
+    ks = given.get(kind)
+    if ks is None:   # 工程の古い名前の鍵（結合テスト）は、その名前が束ねる工程に効く（独立レビュー F1）
+        ks = next((v for k, v in given.items() if s(k) not in KINDS and kind in kinds_of_name(s(k))), None)
     base = KIND_STEPS[kind]
     if isinstance(ks, list):
         return [s(x) for x in ks], dict(base["split"])
@@ -537,11 +542,22 @@ def diff(plan: dict, rows: list[dict], mode: str, catalog: dict | None = None) -
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
     have = {s(x.get("key")): x for x in wbs.get("items") or [] if isinstance(x, dict) and s(x.get("key"))}
     new_keys = {r["key"] for r in rows}
-    out = {"add": [], "replace": [], "drop": coarse_rows(have, rows, catalog) if catalog else [], "differ": [], "gone": [], "same": 0}
+    out = {"add": [], "replace": [], "drop": coarse_rows(have, rows, catalog) if catalog else [], "differ": [], "gone": [], "same": 0,
+           "rekey": []}
     covered = {m[1]: x for k, x in have.items() for m in [WHOLE_DOC.match(k)] if m}   # 文書の行（key の工程が違ってもよい）
+    rekeyed: set[str] = set()
     for r in rows:
         old = have.get(r["key"])
         if old is None:
+            # 結合テストの行は、前の版で全部 it:（内部結合テスト）だった。外部 IF を通るシナリオは xt: になるので、同じ行として key を直す
+            # （独立レビュー S1: 切り直しの前に from-design --write を回すと二重になっていた）
+            head, _, rest = r["key"].partition(":")
+            twin = {PREFIX[INNER]: PREFIX[OUTER], PREFIX[OUTER]: PREFIX[INNER]}.get(head)
+            prev = have.get(f"{twin}:{rest}") if twin else None
+            if prev is not None and is_tool_line(prev) and f"{twin}:{rest}" not in new_keys:
+                out["rekey"].append((prev, r))
+                rekeyed.add(f"{twin}:{rest}")
+                continue
             m = WHOLE_DOC.match(r["key"])
             if m and m[1] in covered:   # 移行のフェーズに置いた文書の行などを、工程の行として重ねて足さない
                 out["same"] += 1
@@ -556,7 +572,7 @@ def diff(plan: dict, rows: list[dict], mode: str, catalog: dict | None = None) -
         else:
             out["differ"].append((old, r, ch))
     for k, old in have.items():
-        if k not in new_keys and is_tool_line(old) and k.split(":")[0] in PREFIX.values():
+        if k not in new_keys and k not in rekeyed and is_tool_line(old) and k.split(":")[0] in PREFIX.values():
             out["gone"].append(old)
     # 人が書いた行（key が無い）で、設計以降のフェーズにあるもの: 細かい行と重なっていないかを人が確かめる
     phases = {r["phase"] for r in rows}
@@ -590,6 +606,15 @@ def write(path: pathlib.Path, d: dict, split_need: dict) -> tuple[int, int]:
     while end - 1 > at and (not lines[end - 1].strip() or lines[end - 1].startswith("#")):
         end -= 1
     replaced = 0
+    for old, new in d.get("rekey") or []:   # 前の版の it: の行の key を xt: に（行のほかの所は変えない）
+        pat = re.compile(rf"(\bkey:\s*)(['\"]?){re.escape(old['key'])}\2(?=[,}}\s]|$)")
+        for i in range(at, end):
+            if pat.search(lines[i]):
+                lines[i] = pat.sub(lambda m, v=new["key"]: f'{m.group(1)}"{v}"', lines[i], count=1)
+                break
+        for i in range(at, end):   # 先行（after）に書いた key も
+            if "after:" in lines[i] and old["key"] in lines[i]:
+                lines[i] = re.sub(rf"(['\"]?){re.escape(old['key'])}\1(?=[,\]\s])", f'"{new["key"]}"', lines[i])
     for old, new, _ in d["replace"]:
         pat = re.compile(r"^(\s*)- \{.*\bkey: (['\"]?)" + re.escape(old["key"]) + r"\2[,}]")
         for i in range(at, end):
@@ -676,6 +701,9 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
     print("  行の案: " + "・".join(f"{rev[k]} {n}" for k, n in by_kind.items()) + f"（L5 の数。合計 {len(rows)}）")
     for k, n in missing.items():
         print(f"  作らない: {k} の行 {n} 行は、大日程の第 1 階層に置くフェーズが無い（第 1 階層に {k} を足すか、wbs.phase_kinds で置くフェーズを決める）")
+    if d["rekey"]:
+        print(f"  key を直す（前の版の結合テストの行を外部結合テスト・内部結合テストの key に）: {len(d['rekey'])} 行（例 "
+              + "・".join(f"{o['key']}→{n['key']}" for o, n in d["rekey"][:5]) + "）")
     print(f"  足す {len(d['add'])}・仮の行を置き換える {len(d['replace'])}・同じ {d['same']}・人の行と違う {len(d['differ'])}・原本に無くなった {len(d['gone'])}")
     for old, new, ch in d["differ"][:30]:
         print(f"  違う（直さない）: {old.get('key')}: " + "・".join(f"{k} 「{a}」→「{b}」" for k, a, b in ch))
@@ -708,7 +736,11 @@ def main(argv=None) -> int:
     ap.add_argument("--assign", action="append", default=[], help="phases: 束ねた行の下の行の入り先（番号=フェーズの名前）")
     a = ap.parse_args(argv)
     if a.cmd == "phases":   # 大日程の第 1 階層をフェーズの原本の単位で切り直す（オーナー 2026-12-25）
-        return WPH.run(pathlib.Path(a.root), a.write, assign=dict(x.split("=", 1) for x in a.assign if "=" in x))
+        rc = WPH.run(pathlib.Path(a.root), a.write, assign=dict(x.split("=", 1) for x in a.assign if "=" in x))
+        if rc == 0 and a.write:   # 切り直した行の日付を前後関係の矛盾なく置き直す（独立レビュー S3: 書いた直後は W5 が落ちていた）
+            import wbs_deps
+            return wbs_deps.run(pathlib.Path(a.root), True, PLAN)
+        return rc
     if a.cmd == "deps":   # 作業の前後関係を確かめて直す（tools/wbs_deps.py。オーナー指摘 110）
         import wbs_deps
         return wbs_deps.run(pathlib.Path(a.root), a.write, PLAN, a.move_human)

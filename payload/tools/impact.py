@@ -43,7 +43,9 @@ from spec_check import ID_RE, REF_KEYS, items_of  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PREFIXES = ("docs/00-project/decisions.yaml", "docs/01-requirements/", "docs/02-design/", "specs/design/", "specs/unit/")
-# 段の名前と順はここだけに書く（フェーズの原本ができたら、そこから読む形に置き換える。ほかは STAGE_NAMES・ORDER から引く）
+# 確かめの段の名前と順はここだけに書く（ほかは STAGE_NAMES・ORDER から引く）。段は原本の置き場所の層（決定・要件・設計・
+# シナリオ・単体テスト仕様）で、フェーズの原本（目録の legend.phases。基本設計・詳細設計・実装と単体テスト…）とは別の区分。
+# 1 つの層を複数のフェーズが書く（設計の層は基本設計と詳細設計）ため、フェーズの原本からは読まない
 STAGE_NAMES = ("決定", "要件", "設計", "受け入れ", "単体テスト仕様")
 DECISION, REQUIREMENT, DESIGN, ACCEPTANCE, UNIT = STAGE_NAMES
 STAGES = [("docs/00-project/", DECISION), ("docs/01-requirements/", REQUIREMENT), ("docs/02-design/", DESIGN),

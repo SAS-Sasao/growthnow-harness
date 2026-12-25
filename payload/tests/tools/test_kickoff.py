@@ -411,7 +411,7 @@ def test_KO_UT_34_レビュー管理の節に取り決めのレビューの期�
     assert not any(p[0] == "table" and "提出の連絡" in str(p[2]) for p in pj_manage.section_parts("review", {}))
 
 
-# 参画者は名前で書く（オーナー 2026-12-25 10:00「参画者はBYnameの記載する前提」。前の「既定で名前を出さない」の指示は取り消し）
+# 参画者は名前で書く（オーナーの決め 2026-12-25 10:00。前の「既定で名前を出さない」の指示は取り消し）
 ST2 = {"meta": {"names": "fictional"},
        "items": [{"id": "SH-01", "role": "発注元の PM", "side": "発注元", "dept": "情報システム部", "name": "山田 花子",
                   "decides": ["要件の確定"], "period": {"from": "2027-01", "to": "2027-06"}, "contact": "チャット"},

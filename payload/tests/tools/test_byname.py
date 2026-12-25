@@ -154,6 +154,64 @@ def test_BN_UT_18_名前も役割も無い人は_ID_を出さない(row):
     assert people.People([{"id": "SH-21", **row}]).byname("SH-21") == "名前は未確認"
 
 
+def found(root, *recs, tags=(), release=None, gate=None, people_=None):
+    """[(出し方, 文)]。出し方は 誤り（いつもエラー）か E4。"""
+    if tags:
+        G = ["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+        subprocess.run([*G, "init", "-q"], check=True)
+        subprocess.run([*G, "commit", "-q", "--allow-empty", "-m", "x"], check=True)
+        for t in tags:
+            subprocess.run([*G, "tag", t], check=True)
+    return REV.people_problems(root, list(recs), PP.by_id if people_ is None else people_, release, gate)
+
+
+def lacking(**kw):
+    c = {"by": "SH-11", "place": "3 章", "summary": "足した", "reviewed_by": "SH-13", **kw}
+    return {**V2, "changes": [{k: v for k, v in c.items() if v}]}
+
+
+@pytest.mark.parametrize("key,word", [("by", "改版者"), ("place", "改版した所"), ("reviewed_by", "レビュー者")])
+def test_BN_UT_19_2版目からの抜けを言う(tmp_path, key, word):
+    (rule, msg), = found(tmp_path, lacking(**{key: None}))
+    assert rule == "E4" and word in msg and "req/v2" in msg
+    assert not found(tmp_path, lacking())
+
+
+def test_BN_UT_20_誤字だけの版はレビュー者を求めず横線にする(tmp_path):
+    typo = {**lacking(reviewed_by=None), "kind": "誤字・体裁"}
+    assert not found(tmp_path, typo)
+    assert [r["reviewer"] for r in rows(tmp_path, V1, typo)] == ["高橋 三郎", "—"]
+    assert rows(tmp_path, V1, lacking(reviewed_by=None))[1]["reviewer"] == "未記入"
+
+
+def test_BN_UT_22_承認がこれからの版は_changes_が無くても止める(tmp_path):
+    new = {"version": "req/v2", "kind": "内容", "reason": "r", "summary": "s", "approved_by": "SH-01"}
+    assert [r for r, _ in found(tmp_path, new, tags=["req/v1"], release="req", gate="req/v2")] == ["E4"]
+
+
+def test_BN_UT_24_人でない文字と表に無い_ID_はいつも誤り(tmp_path):
+    assert [r for r, _ in found(tmp_path, lacking(by="AI", reviewed_by="SH-98"))] == ["誤り", "誤り"]
+    assert [r for r, _ in found(tmp_path, {**lacking(), "approved_by": "SH-97"})] == ["誤り"]
+    assert not found(tmp_path, {**lacking(), "approved_by": "発注元の責任者"})   # 承認者の役割の名前は前からの書き方
+    assert not found(tmp_path, lacking(reviewed_by="SH-98"), people_={})
+
+
+@pytest.mark.parametrize("changes", [{"by": "SH-11"}, [], ["直した"], [{"by": "SH-11", "approved_by": "SH-01"}]])
+def test_BN_UT_25_changes_の形の誤り(tmp_path, changes):
+    p = tmp_path / REV.FILE
+    p.parent.mkdir(parents=True)
+    p.write_text(yaml.safe_dump({"revisions": [{**V1, "changes": changes}]}, allow_unicode=True), encoding="utf-8")
+    bad, = REV.problems(tmp_path)
+    assert "changes" in bad
+
+
+def test_BN_UT_26_同じ文書の同じ版で承認者が違えば言う(tmp_path):
+    a, b = lacking(), {**lacking(place="4 章"), "approved_by": "SH-13"}
+    (rule, msg), = found(tmp_path, a, b)
+    assert rule == "E4" and "承認者" in msg
+    assert not found(tmp_path, {**a, "docs": ["DOC-R01"]}, {**b, "docs": ["DOC-R02"]})
+
+
 def test_仕様の行には全部試験がある():
     items = yaml.safe_load((HERE / "specs/byname.yaml").read_text(encoding="utf-8"))["items"]
     have = " ".join(n for n in globals() if n.startswith("test_"))

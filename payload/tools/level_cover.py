@@ -354,7 +354,7 @@ def derive(repo) -> list[dict]:
             return
         seen.add(target)
         data = hands(crud, a, b) if crud else []
-        add(kind, target, f"{name(a)}→{name(b)}", (a, b), "fn", {f"{a}→{b}", target}, optional=bool(crud) and data_needed and not data, data=data)
+        add(kind, target, f"{name(a)}→{name(b)}", (a, b), "fn", {f"{a}→{b}", target}, optional=bool(crud) and data_needed and not data and bool(_writes(crud, a)) and bool(_writes(crud, b)), data=data)
 
     for pid, fl in flows.items():
         for a, b in fl.links():
@@ -463,14 +463,57 @@ def branches(repo) -> list[dict]:
     return out
 
 
-def not_run(repo) -> list[str]:
-    """外部結合: 相手（本物）と回した記録（パターンの ran の with: 本物）の無いパターン。模擬で回した分は済みに数えない。"""
-    out = []
+RAN_KEYS = ("with", "date", "result", "by", "note")   # 回した記録 ran の 1 行に書いてよいキー
+RAN_WITH = (REAL, "模擬")
+RAN_RESULT = ("合格", "不合格")
+DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def ran_problems(rec) -> list[str]:
+    """回した記録の 1 行の誤り（知らないキー・知らない値・日付の形）。"""
+    if not isinstance(rec, dict):
+        return [f"ran の行が {{with, date, result}} の形でない（{_s(rec)}）"]
+    out = [f"ran の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if str(k) not in RAN_KEYS]
+    if _s(rec.get("with")) and _s(rec.get("with")) not in RAN_WITH:
+        out.append(f"ran の with「{_s(rec.get('with'))}」は {'・'.join(RAN_WITH)} のどれでもない")
+    if _s(rec.get("result")) and _s(rec.get("result")) not in RAN_RESULT:
+        out.append(f"ran の result「{_s(rec.get('result'))}」は {'・'.join(RAN_RESULT)} のどれでもない")
+    if _s(rec.get("date")) and not DATE.match(_s(rec.get("date"))):
+        out.append(f"ran の date「{_s(rec.get('date'))}」は YYYY-MM-DD の形でない")
+    return out
+
+
+def run_state(p: dict) -> str:
+    """外部結合のパターン 1 つの状態: 済み・不合格・記録の不足・未実施。相手（本物）と回した記録だけを見る（模擬は済みに数えない）。
+    日付と結果のそろった最後の記録が合格なら済み、不合格なら不合格。本物の記録があっても日付か結果が無ければ記録の不足。"""
+    real = [r for r in _list(p.get("ran")) if isinstance(r, dict) and _s(r.get("with")) == REAL]
+    if not real:
+        return "未実施"
+    full = [r for r in real if DATE.match(_s(r.get("date"))) and _s(r.get("result")) in RAN_RESULT]
+    if not full:
+        return "記録の不足"
+    last = max(full, key=lambda r: _s(r.get("date")))
+    return "済み" if _s(last.get("result")) == "合格" else "不合格"
+
+
+def run_counts(repo) -> dict[str, list[str]]:
+    """外部結合のパターンを状態ごとに（{状態: [XT-01 P1, …]}）。"""
+    out: dict[str, list[str]] = {k: [] for k in ("済み", "不合格", "記録の不足", "未実施")}
     for t in _items(repo.d(SOURCE["外部結合"])):
         for p in [p for p in _list(t.get("patterns")) if isinstance(p, dict)]:
-            if not any(isinstance(r, dict) and _s(r.get("with")) == REAL for r in _list(p.get("ran"))):
-                out.append(f"{_s(t.get('id'))} {_s(p.get('id'))}".strip())
+            out[run_state(p)].append(f"{_s(t.get('id'))} {_s(p.get('id'))}".strip())
     return out
+
+
+def not_run(repo) -> list[str]:
+    """外部結合: 相手（本物）と回した記録の無いパターン。"""
+    return run_counts(repo)["未実施"]
+
+
+def run_line(repo) -> str:
+    n = run_counts(repo)
+    return (f"外部結合 未実施 {len(n['未実施'])} 本・不合格 {len(n['不合格'])} 本・記録の不足 {len(n['記録の不足'])} 本"
+            "（相手〈本物〉と回した記録で数える。済みは日付と合格のある記録だけ。模擬で回した分は済みに数えない）")
 
 
 def _not_needed(repo, level: str) -> list[dict]:
@@ -616,6 +659,9 @@ def _check_external(repo) -> list[tuple[str, str, str, str]]:
             for x in _vague(p.get("expected")):
                 out.append(("warn", "LV2", where, f"{tid} のパターン「{pname}」の期待値「{x}」が具体的でない"
                                                   "（相手の取込の件数・ファイルの中身・画面の表示・データの状態を値で書く）"))
+            for rec in _list(p.get("ran")):
+                for x in ran_problems(rec):
+                    out.append(("error", "LV2", where, f"{tid} のパターン「{pname}」の {x}"))
             if not _filled(p.get("steps")) and not _filled(p.get("input")):
                 out.append(("warn", "LV2", where, f"{tid} のパターン「{pname}」に手順も入力も無い"))
             pre = _text([t.get("precondition"), p.get("precondition")])
@@ -738,7 +784,8 @@ def check_tags(repo) -> list[tuple[str, str, str, str]]:
 
 
 # ---------------------------------------------------------------- 人が読む表
-COUNT_COLS = ("要る行", "確かめた", "両方を含むが通るかは未確認", "足りない", "外した", "要らない（情報）")
+SAID = "つなぎを申告した（手順との照合はしていない）"   # links・aspect・outcomes は書いた人の申告。手順と照らしてはいない
+COUNT_COLS = ("要る行", SAID, "両方を含むが通るかは未確認", "足りない", "外した", "要らない（情報）")
 
 
 def tally(rows: list[dict], lv: str) -> dict[str, int]:
@@ -746,7 +793,7 @@ def tally(rows: list[dict], lv: str) -> dict[str, int]:
     req = [r for r in mine if not r.get("optional")]
     live = [r for r in req if not r["excluded"]]
     return {"要る行": len(req),
-            "確かめた": sum(1 for r in live if r["covered_by"] and not r["lack"]),
+            SAID: sum(1 for r in live if r["covered_by"] and not r["lack"]),
             "両方を含むが通るかは未確認": sum(1 for r in live if not r["covered_by"] and r.get("unconfirmed")),
             "足りない": sum(1 for r in live if r["lack"]),
             "外した": sum(1 for r in req if r["excluded"]) + sum(len(r.get("excluded_aspects") or {}) for r in live),
@@ -759,8 +806,7 @@ def counts(rows: list[dict], repo=None) -> str:
         n = tally(rows, lv)
         lines.append(f"| {lv} | " + " | ".join(str(n[c]) for c in COUNT_COLS) + " |")
     if repo is not None:
-        nr = not_run(repo)
-        lines += ["", f"外部結合 未実施 {len(nr)} 本（相手〈本物〉と回した記録の無いパターン。模擬で回した分は済みに数えない）"]
+        lines += ["", run_line(repo)]
         br = [b for b in branches(repo) if not b["taken"]]
         lines.append(f"通っていない分岐（情報）: {len(br)} 本（総合。分岐は求めない）")
     return "\n".join(lines)

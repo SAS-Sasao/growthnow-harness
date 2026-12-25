@@ -84,6 +84,16 @@ def row_height_pt(lines: int, size_pt: float = 11) -> float:
     return min(MAX_ROW_PT, round(lines * size_pt * LINE + PAD_PT, 1))
 
 
+def date_width(size_pt: float) -> float:
+    """西暦 4 桁の日付（yyyy/m/d）の列に要る幅（Excel の列幅の単位）。足りないと「#######」になって読めない。
+
+    一番幅を取るのは 1 が 1 つだけの 2 桁の月日（2026/12/28）で、BIZ UDPゴシックでは標準も太字も字の大きさの 6.95 倍。
+    本物の Excel（16.0）の PDF で測った入る最小の幅（0.25 刻み。2026-12-25）は 10pt で 10.75・9.5pt で 9.75・9pt で 9.25。
+    等倍なら 10pt で 9.75 だが、横 1 頁に縮めて刷るほど字が幅を食う（縮尺 60% で 10・30% で 10.25・20% 以下で 10.75）。
+    LibreOffice では狭くても入るので、そちらで確かめた値を使わない。測った値に 0.25 の余裕を足し、0.25 刻みに切り上げる。"""
+    return math.ceil((size_pt * 1.075 + 0.25) * 4) / 4
+
+
 def merged_layout(layout: dict | None, sheet: str | None = None) -> dict:
     """文書の layout に、シートごとの上書き（layout.sheets.{シート名}）を重ねる。"""
     base = dict(layout or {})

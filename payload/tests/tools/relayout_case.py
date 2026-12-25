@@ -166,6 +166,8 @@ _files("60-infra", f"{_BD}/DOC-I02_インフラ設計書", "DOC-I02_インフラ
 _files("60-infra", f"{_BD}/DOC-I11_環境一覧", "DOC-I11_環境一覧", "xlsx")
 _files("10-pm", "60-移行/DOC-P03_移行計画書", "DOC-P03_移行計画書", "html pptx")
 _files("10-pm", "60-移行/DOC-P06_移行手順書", "DOC-P06_移行手順書", "xlsx html")
+# 上の 5 文書は、この案件の原本（SOURCES）に元が無いので render は作らない。移し替えは中身を見ないので、移す土台にだけ使う
+NOT_BUILT = (f"{_R}/DOC-I01_", f"{_BD}/DOC-I02_", f"{_BD}/DOC-I11_", "60-移行/")
 TEMPLATES = {   # 雛形（文書のファイル名 → 文書のディレクトリ）
     "DOC-D03_基本設計書_業務の一覧": f"{_BD}/DOC-D03_基本設計書", "DOC-D10_データ移行の対応表": f"{_BD}/DOC-D10_データ移行の対応表",
     "DOC-D11_機能一覧": f"{_BD}/DOC-D11_機能一覧", "DOC-D13_画面一覧": f"{_BD}/DOC-D13_画面一覧",

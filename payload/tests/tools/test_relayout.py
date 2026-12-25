@@ -79,19 +79,6 @@ _trace.html
 assets/doc.css
 assets/doc.js
 index.html
-20-要件定義/DOC-I01_インフラ方針書/DOC-I01_インフラ方針書.html
-20-要件定義/DOC-I01_インフラ方針書/DOC-I01_インフラ方針書.pptx
-30-設計/31-基本設計/DOC-I02_インフラ設計書/DOC-I02_インフラ設計書.html
-30-設計/31-基本設計/DOC-I02_インフラ設計書/DOC-I02_インフラ設計書.pptx
-30-設計/31-基本設計/DOC-I02_インフラ設計書/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-I02_インフラ設計書.xlsx
-30-設計/31-基本設計/DOC-I02_インフラ設計書/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-I02_インフラ設計書.xlsx
-30-設計/31-基本設計/DOC-I11_環境一覧/DOC-I11_環境一覧.xlsx
-60-移行/DOC-P03_移行計画書/DOC-P03_移行計画書.html
-60-移行/DOC-P03_移行計画書/DOC-P03_移行計画書.pptx
-60-移行/DOC-P03_移行計画書/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-P03_移行計画書.xlsx
-60-移行/DOC-P03_移行計画書/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-P03_移行計画書.xlsx
-60-移行/DOC-P06_移行手順書/DOC-P06_移行手順書.html
-60-移行/DOC-P06_移行手順書/DOC-P06_移行手順書.xlsx
 """.split()
 
 
@@ -146,5 +133,5 @@ def test_リンクの検査は_先の無いファイルとアンカーを見つ�
 def test_移し替えた後の置き場所は_生成の木と同じ():
     """relayout_case.MOVES に固定した移し先が、実際の生成と食い違わないこと（取り込んだ台帳・集計の Excel・_incoming は生成しない）。"""
     made = {p for p in [*C.MOVES.values(), *C.STAYS] if pathlib.PurePosixPath(p).parent.name != "_レビュー"
-            and not (p.endswith(".xlsx") and "集計" in pathlib.PurePosixPath(p).name) and not p.startswith("_incoming/")}
+            and not (p.endswith(".xlsx") and "集計" in pathlib.PurePosixPath(p).name) and not p.startswith(("_incoming/", *C.NOT_BUILT))}
     assert made == set(EXPECTED)

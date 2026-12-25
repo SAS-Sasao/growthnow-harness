@@ -309,7 +309,7 @@ def test_BN_UT_35_末尾に足す表の列の幅():
     s = d.sections[0]
     w = [c.width for c in t.rows[1].cells]
     assert max(w) == w[3] and sum(w) <= s.page_width - s.left_margin - s.right_margin
-    assert w[1].cm >= 2.2 and min(w[4:]).cm >= 2.1
+    assert w[1].cm >= 2.2 and w[2].cm >= 2.2 and min(w[4:]).cm >= 2.1   # 日付・見出し「改版した所」・4 字の名前が 1 行に入る
     assert t.autofit   # 固定すると、長い 1 語の名前が語の途中で折れる（本物の Word で見た）
 
 

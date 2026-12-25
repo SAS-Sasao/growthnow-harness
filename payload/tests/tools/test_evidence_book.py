@@ -939,3 +939,104 @@ def test_前の回の手順の欠けは_後の回がそろえば誤りに残さ�
 def test_撮り方の約束の置き場所の行は_公開のリポジトリでは成果物に置かないと合う():
     t = (ROOT / ".claude/skills/build-loop/references/evidence.md").read_text(encoding="utf-8")
     assert "Actions では成果物として配る" not in t
+
+
+# ---------------------------------------------------------------- 最後の見直し F1〜F3 と、書き間違いで黙って緩む欄の一覧
+@pytest.mark.parametrize("raise_it,mark,word", [
+    (lambda: (_ for _ in ()).throw(KeyboardInterrupt()), "aborted", "中断"),
+    (lambda: (_ for _ in ()).throw(SystemExit(3)), "aborted", "中断"),
+    (lambda: pytest.skip("環境が無い"), "skipped", "飛ばした"),
+    (lambda: pytest.xfail("既知の不具合"), "skipped", "飛ばした"),
+])
+def test_中断と飛ばしは_NG_にせず印を残して未実施にし_投げ直す(tmp_path, raise_it, mark, word):
+    root = data_project(tmp_path)
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], []))
+    with pytest.raises(BaseException) as got:
+        with rec.step("IT-01", "P1", 1, page=FakePage(), log=False):
+            raise_it()
+    assert not isinstance(got.value, Exception) or type(got.value).__module__.startswith("_pytest")
+    line = json.loads((root / "out/evidence/order/results.jsonl").read_text(encoding="utf-8").splitlines()[-1])
+    assert line.get(mark) and not line.get("error"), line
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and word in r["note"], r
+
+
+def test_中断した回は_最新の回として成績書の結果に使わない(tmp_path):
+    root = data_project(tmp_path)
+    run_dir(root, "order-1", _p1_only(good_records()))
+    late = dict(RUN, started="2028-02-16T10:00:00+09:00", finished="2028-02-16T10:01:00+09:00")
+    run_dir(root, "order-2", [dict(_p1_only(good_records())[0], aborted="KeyboardInterrupt")], late)
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "OK" and r["dir"].name == "order-1", r
+    assert any(lv == "warn" and "order-2" in w and "中断" in m for lv, w, m in EB.check(root))
+
+
+def test_evidence_の欄が_list_でないと検査の誤りにし_正しい書き方を出し_OK_にしない(tmp_path):
+    root = data_project(tmp_path, evidence={"step": 2, "db": [{"table": "order_header", "where": "order_no = 'J0000001'"}]})
+    run_dir(root, "order", _p1_only(good_records()))
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("evidence" in m and "list" in m and "正しい書き方" in m for m in msgs), msgs
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and "evidence" in r["note"], r
+
+
+@pytest.mark.parametrize("entry,key", [({"step": 2, "logs": True}, "logs"), ({"step": 2, "database": [{"table": "order_header"}]}, "database"),
+                                       ({"step": 2, "db": [{"table": "order_header", "where": "order_no = 'J0000001'", "wher": "x"}]}, "wher")])
+def test_evidence_の欄の知らないキーは検査の誤りにし_OK_にしない(tmp_path, entry, key):
+    root = data_project(tmp_path, evidence=[entry])
+    run_dir(root, "order", _p1_only(good_records()))
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any(key in m and "正しい書き方" in m for m in msgs), msgs
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施", r
+
+
+def test_欄に書いた表が記録の_DB_に全部無ければ未実施にし_足りない表の名前を出す(tmp_path):
+    root = data_project(tmp_path, evidence=[{"step": 2, "db": [{"table": "order_header", "where": "order_no = 'J0000001'"},
+                                                               {"table": "order_detail", "where": "order_no = 'J0000001'"}]}])
+    recs = _p1_only(good_records())
+    recs[1] = dict(recs[1], db="IT-01_P01_S02.db.json")
+    d = run_dir(root, "order", recs)
+    (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{"table": "order_header", "where": "", "key": ["order_no"],
+                                                                     "before": [], "after": [{"order_no": "J0000001"}]}], "masked": []}), encoding="utf-8")
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and "order_detail" in r["note"], r
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error"]
+    assert any("order_detail" in m for m in msgs), msgs
+
+
+def test_画面が足りない誤りに_画面の無い手順の書き方を出す(tmp_path):
+    root = data_project(tmp_path)
+    recs = [r for r in _p1_only(good_records()) if not (r["kind"] == "step" and r["no"] == 2)]
+    run_dir(root, "order", recs)
+    msgs = [m for lv, _, m in EB.check(root) if lv == "error" and "手順 2" in m]
+    assert any("screen: false" in m for m in msgs), msgs
+
+
+@pytest.mark.parametrize("result", ["ok", "合格", ""])
+def test_期待値の_result_が_OK_か_NG_でない記録は_確かめていないものとして扱う(tmp_path, result):
+    root = data_project(tmp_path)
+    recs = [dict(r, result=result) if (r["kind"] == "expect" and r["no"] == 1) else r for r in _p1_only(good_records())]
+    run_dir(root, "order", recs)
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施", r
+
+
+def test_仕様に手順の無いパターンは_期待値だけで_OK_にしない(tmp_path):
+    root = data_project(tmp_path)
+    spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    spec["items"][0]["patterns"][0].pop("steps")
+    (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run_dir(root, "order", [r for r in _p1_only(good_records()) if r["kind"] == "expect"])
+    r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+    assert r["verdict"] == "未実施" and "手順" in r["note"], r
+
+
+def test_全部の手順を画面の無い印にして何も求めないパターンは注意に出す(tmp_path):
+    root = data_project(tmp_path, evidence=[{"step": i, "screen": False} for i in (1, 2, 3)])
+    assert any(lv == "warn" and "IT-01 P1" in w and "求める記録が 1 つも無い" in m for lv, w, m in EB.check(root))
+
+
+def test_仕様を書く担当の決めに_evidence_の欄と画面の無い手順の書き方がある():
+    t = (ROOT / ".claude/agents/test-designer.md").read_text(encoding="utf-8")
+    assert "evidence" in t and "screen: false" in t and "where" in t

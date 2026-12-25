@@ -11,7 +11,8 @@ import unicodedata
 
 # 参照の実在を spec_check の Y3 が見る接頭
 CHECKED_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "NF", "AR", "IS", "RK", "ES", "BT", "SC", "RP",
-                 "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "XT", "ST", "CE", "DA", "TL")
+                 "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "XT", "ST", "CE", "DA", "TL",
+                 "AT")   # AT: 受入テストのシナリオ（acceptance-tests.yaml）。XT・ST: 外部結合・総合テストのシナリオ
 # 原本にあるが、実在を Y3 が見ない接頭（定義の場所が ID の登録簿に無い。汎用版の backlog 272）
 # 画面の型 PT と共通部品 PA は、画面の共通化の検査（tools/common_scan.py の UI）が見る
 UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CR", "CS", "CT", "DF", "EC", "ENV", "FL", "IM", "IP", "LA", "LS", "MAP", "MC", "MIG", "MN",

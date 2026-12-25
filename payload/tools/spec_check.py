@@ -133,7 +133,7 @@
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）/
         2 版目からの改訂の種別（内容・誤字・体裁）か承認者が無い・内容の改訂を発注元が承認していない・誤字・体裁だけの版に行や数字の差がある
         （作業中は警告・フェーズゲートはエラー。--gate-name を渡すと、その版の記録が無いことも出す）
-  Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
+  Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID（同じファイルの中も）・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
      Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
      Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
@@ -329,6 +329,7 @@ class Repo:
 
         # ID の登録簿（定義する場所は 1 つ。functions.yaml と詳細の画面は既存の ID を広げるだけ）
         self.ids: dict[str, str] = {}
+        self.twice: set[tuple[str, str]] = set()   # 同じファイルの中で重なった（ID, ファイル）
         self.deleted: dict[str, str] = {}   # 削除にした行（status: 削除。ID は使い回さないので行は残す）の ID → 置き換え先（replaced_by）
         defs = [(self.rp(n), d, False) for n, d in self.req.items()]
         defs += [(self.dp(n), d, n in EXTENDS) for n, d in self.design.items()]
@@ -397,6 +398,9 @@ class Repo:
             return
         if i in self.ids and self.ids[i] != where:
             self.rep.err("Y2", where, f"{i} が 2 か所で定義されている（{self.ids[i]}）")
+        elif i in self.ids and (i, where) not in self.twice:
+            self.twice.add((i, where))   # 3 回目からは言わない
+            self.rep.err("Y2", where, f"{i} が同じファイルの中で 2 回定義されている")
         self.ids[i] = where
 
     def api_ops(self):
@@ -1187,13 +1191,13 @@ def unit_owners(repo: Repo, features: list[str]) -> dict[str, tuple[set[str], st
             top = most([fn])
             note = f"{by}{fn} の @ が一番多い"
             if len(top) > 1:
-                picked = top & most(makes)
-                note = f"{by}{fn} の @ は同じ数で、" + (f"{module} の機能の @ が一番多い" if picked else "作るモジュールからも 1 つに絞れない")
-                top = picked or top
+                top = top & most(makes) or top
+                note = f"{by}{fn} の @ は同じ数で、" + (f"{module} の機能の @ が一番多い" if len(top) == 1 else "作るモジュールからも 1 つに絞れない")
             if top:
                 owners |= top
                 why.append(note)
-        out[uid] = (owners, "・".join(why))
+        before = out.get(uid, (set(), ""))   # 番号の重なり（Y2）を直すまでの間も、どの行の受け持ちも落とさない
+        out[uid] = (before[0] | owners, "・".join(dict.fromkeys([x for x in [before[1], *why] if x])))
     return out
 
 

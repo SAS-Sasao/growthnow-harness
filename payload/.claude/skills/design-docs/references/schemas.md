@@ -22,6 +22,7 @@
 | `docs/02-design/06-tests/integration-tests.yaml` | 内部結合テストのシナリオ・パターン・期待値（アプリの中で完結する結合） | `IT-NN` | test-designer | DOC-T03 1 |
 | `docs/02-design/06-tests/external-tests.yaml` | 外部結合テストの相手と環境・シナリオ・パターン・期待値（外のシステムとの連携） | `XT-NN` | test-designer | DOC-T08 2 |
 | `docs/02-design/06-tests/system-tests.yaml` | 総合テストのシナリオ・手順・期待値（業務フローを通しで） | `ST-NN` | test-designer | DOC-T10 1 |
+| `docs/02-design/06-tests/acceptance-tests.yaml` | 受入テストの進め方とシナリオ・合否の基準 | `AT-NN` | test-designer | DOC-T09 1・2 |
 | `docs/02-design/08-migration/migration-design.yaml` | 移行設計（移すまとまり・変換のルール・コードの読み替え・移行ツール・手順・検証・切り戻し） | `MS-NN`・`MR-NN`・`MC-NN`・`MIG-NN` | data-architect | DOC-D04 1〜4 |
 | `docs/02-design/08-migration/migration-mapping.yaml` | データ移行の対応表（いまの項目 → エンティティの属性） | `MAP-NNN` | data-architect | DOC-D10 1 |
 | `docs/02-design/08-migration/migration-tools.yaml` | 移行ツールの設計（ツールごとの手順・入力と出力・エラーとやり直し） | `MIG-NN`（移行設計の行を広げる） | function-designer | （DOC-D27 の元。`meta` は無くてよい） |
@@ -38,7 +39,8 @@
 詳細設計の成果物は「1 件 1 ファイルの詳細設計書（Excel）」「モジュール設計書」「単体テスト仕様書」。
 一覧の HTML・Excel の各行から詳細設計書へ、業務ごとの基本設計書の各行から詳細設計書へリンクし、
 成果物一覧（DOC-X01）には 1 件 1 ファイルの文書を「機能詳細設計書（26 件）」「基本設計書（8 件）」の 1 行にまとめて一覧へリンクする。
-ファイルは `deliverables/{工程}/{文書 ID}_{種類}/{ID}_{名前}.xlsx`（例 `30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx`・`30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx`。
+ファイルは `deliverables/{工程}/{段}/{文書 ID}_{種類}/{ID}_{名前}.xlsx`（例 `30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx`・`30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx`。
+段のフォルダは、設計は目録の phase（31-基本設計・32-詳細設計）、テストは test_level（40-テスト計画・41-単体テスト・42-内部結合テスト・43-外部結合テスト・44-総合テスト・45-受入テスト・46-移行テスト）で決まる。
 ID の無い業務（共通・行に書いた業務）は `{名前}.xlsx`）。
 
 | 段 | 文書 | 元の原本 | シート・章 |
@@ -268,6 +270,7 @@ not_needed:
 
 内部結合は、アプリの中で完結する結合（画面 → API → DB、機能と機能、バッチと表）を確かめる。`interfaces` に書いた外部 IF は、内部結合では模擬（スタブ）に置き換えて通す（相手とつなぐのは外部結合）。
 1 つのシナリオは 1 つの業務の流れで、機能・画面・外部 IF をまたぐ。パターンごとに手順と期待値を書く（期待値が無いと D6 のエラー）。
+このファイルのシナリオは全部が内部結合テスト（DOC-T03）である。外部のシステムと IF で実際につなぐシナリオは、外部結合テストの原本（`external-tests.yaml`。DOC-T08）に書く（外部結合の原本はそれ 1 つ。2026-12-25）。
 外部 IF はどれかのシナリオでまたぐ（またがない IF は D6 の警告）。`scenarios` は同じ流れを確かめる受け入れのシナリオ（Gherkin の @api・@e2e）の名前。
 
 ```yaml
@@ -397,6 +400,29 @@ items:
 
 - 検査（spec_check の LV。`tools/level_cover.py`。設計の原本 functions.yaml がある案件だけ）: LV1 内部結合・LV2 外部結合（知らない観点・知らない IF・期待値の無いパターンはいつもエラー）・LV3 総合（知らない業務フロー・手順・終わりはいつもエラー）・LV4 段のタグ。どれも警告で、設計の承認（`--release spec`）ではエラー
 - 表を見る: `uv run python tools/level_cover.py`（段ごとの表）・`--gaps`（足りない行だけ。ID つき）・`--counts`（段ごとの数）・`--check`
+
+## acceptance-tests.yaml（受入テスト。要件定義で基準を合意し、総合テストまでに固める）
+
+受入テストは、発注元が業務の担当の手で、新しいシステムを業務の流れどおりに動かし、要件定義で合意した受け入れの基準を満たすかを確かめる段である。
+開発側は案を書き、環境・データ・問合せの受付で支える。1 つのシナリオは 1 つの業務の流れで、確かめる業務要件（`br`）と合否の基準（`criteria`）を必ず書く。
+段の入る条件・出る条件・日程は全体テスト計画（`docs/01-requirements/04-plan/test-plan.yaml` の levels の受入テストの行）に書く。
+
+```yaml
+meta: {title: 受入テスト, renders_to: [{doc: DOC-T09, part: "1"}, {doc: DOC-T09, part: "2"}]}
+policy:
+  who: 発注元の受注の担当と経理の担当          # 受入テストを行う人（発注元）
+  support: 開発側は受入テストの環境とデータを用意し、問合せを受ける
+  accept: 全シナリオが合格し、業務に影響のある不具合が 0 件   # 受け入れの判定（検収に進む条件）
+items:
+  - id: AT-01
+    name: 受注から請求まで 1 か月を回す
+    process: BP-01                  # 業務要件定義書の業務
+    br: [BR-001, BR-002]            # 確かめる業務要件
+    actor: 営業事務                 # 行う人（発注元の役割）
+    steps: [受注を登録する, 月末に請求書を発行する]
+    expected: [請求書の金額が受注の合計と合う]
+    criteria: 請求書の金額が 1 円も違わない   # 合否の基準（数か、はい・いいえで決まる文）
+```
 
 ## crud.yaml
 

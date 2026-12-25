@@ -33,7 +33,7 @@
 - **公開のリポジトリでは、上の 2 つのどちらにも置かない**。Release の添付は誰でも、Actions の成果物はサインインした誰でも取れる（出典: GitHub Docs「Downloading workflow artifacts」: read access のある人が取れる）。置く前に `uv run python tools/evidence_book.py attach-check` を回す（REST の `gh api repos/<owner>/<name>` の `visibility`（`tools/gh_rest.py` と同じ呼び方） が private か internal のときだけ終了コード 0。公開と、権限が無い・通信の失敗・空で取れなかったときは公開とみなして 1）。公開のリポジトリの証跡は、PJ 計画書の文書の置き場所（`management.documents.place`）の、権限のある共有の場に置く。workflow で画面の画像や記録を成果物に上げる段は、`if: github.event.repository.private` を付けて非公開のときだけ動かす（案件に配る `visual-check.yml` の「PNG を残す」もそうしてある。付け忘れは `test_evidence_book` が止める）
 - 関門で Release に添える手順（今は手で行う。道具にするのは backlog 356）:
   0. `uv run python tools/evidence_book.py attach-check` の終了コードが 0 であること（リポジトリの visibility が非公開。公開・不明なら添えない）
-  1. 結合テストの完了を判定した回の `out/evidence/<回>/` と `out/evidence/成績書/` を、Actions の成果物から取り出す（`gh run download <run-id> -n <成果物の名前>`）
+  1. 結合テストの完了を判定した回の `out/evidence/<回>/` と `out/evidence/成績書/`（下はテストの段のフォルダ。結合テスト成績書はシナリオの段で `42-内部結合テスト/`・`43-外部結合テスト/` に分かれ、混ざらない。単体テスト成績書は `41-単体テスト/`）を、Actions の成果物から取り出す（`gh run download <run-id> -n <成果物の名前>`）
   2. `uv run python tools/evidence_book.py check --strict` が誤り 0 件であることを確かめる（未実施が残る回は添えない）
   3. 2 つのフォルダを 1 つの zip にまとめる。回の `results.jsonl` がファイルの一覧と `sha256` を持つので、そのまま入れる（受け取った人は `check` で照らせる）。名前は `evidence_<版のタグ>_<回>.zip`（例 `evidence_v1.2.0_order-20280215-1000.zip`）
   4. `gh release upload <版のタグ> evidence_<版のタグ>_<回>.zip` で、その版の Release に添える（Release が無ければ、版の Release を先に作る）

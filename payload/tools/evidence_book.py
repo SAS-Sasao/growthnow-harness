@@ -46,11 +46,12 @@ import evidence_capture as EC  # noqa: E402
 import revisions as REV  # noqa: E402
 import doc_layout as DL  # noqa: E402
 import doc_style as ST  # noqa: E402
+import deliverable_paths as DP  # noqa: E402
 
 SPEC = "docs/02-design/06-tests/integration-tests.yaml"
 FUNCS = "docs/02-design/01-functions/functions.yaml"
 EVIDENCE = "out/evidence"
-OUT = "out/evidence/成績書"
+OUT = DP.EVIDENCE_BOOKS   # 成績書の出し先の根。この下をテストの段のフォルダで分ける（#106。直下には出さない）
 VERDICTS = ("OK", "NG", "保留", "未実施")
 RUN_KEYS = ("spec_tag", "commit", "executor", "started")
 RUN_ALL_KEYS = RUN_KEYS + ("feature", "env", "finished", "reviewer", "reviewed_on", "review_no")   # これ以外は書き間違いとして注意に出す
@@ -1175,16 +1176,51 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     return ws.title
 
 
-def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: pathlib.Path | None = None) -> list[pathlib.Path]:
-    """結合テスト成績書: シナリオ 1 件 1 ファイル（表紙・結果の一覧・パターン 1 件 1 シート）と、全シナリオの一覧のファイル。"""
-    spec = load_spec(root)
+def level_folder(level: str) -> str:
+    """テストの段の名前（目録の test_level の値。結合テストのシナリオの段「内部結合」のような短い名前も可）→ 段のフォルダの名前。
+    段の名前とフォルダは目録の legend.subfolders だけに持つ（道具に並べない。tests/tools/test_no_phase_lists.py）。"""
+    folders = DP.LEVELS.get("T", ("", {}))[1]
+    name = level if level in folders else next((k for k in folders if k.startswith(level)), "")
+    return folders.get(name, "")
+
+
+def doc_level(did: str) -> str:
+    """目録（docs/documents.yaml）のその成績書の test_level。"""
+    try:
+        cat = yaml.safe_load((DP.ROOT / "docs/documents.yaml").read_text(encoding="utf-8")) or {}
+    except (OSError, yaml.YAMLError):
+        return ""
+    d = next((x for x in cat.get("documents") or [] if isinstance(x, dict) and x.get("id") == did), {})
+    return str(d.get("test_level") or "")
+
+
+def build_it_levels(root: pathlib.Path, base: pathlib.Path, today: str = "", evdir: pathlib.Path | None = None) -> list[pathlib.Path]:
+    """結合テスト成績書を、シナリオの段（内部結合・外部結合。DB.it_level）ごとに base の下の段のフォルダへ出す（混ぜない）。"""
+    made = []
+    present = {DB.it_level(it) for it in load_spec(root)}
+    for lv in [x for x in DB.IT_LEVELS if x in present]:
+        made += build_it(root, base / (level_folder(lv) or lv), today, evdir, level=lv)
+    return made
+
+
+def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: pathlib.Path | None = None,
+             level: str | None = None) -> list[pathlib.Path]:
+    """結合テスト成績書: シナリオ 1 件 1 ファイル（表紙・結果の一覧・パターン 1 件 1 シート）と、全シナリオの一覧のファイル。
+    level（内部結合・外部結合）を渡すと、その段のシナリオだけで作る。"""
+    spec_all = load_spec(root)
     runs = load_runs(evdir or root / EVIDENCE)
-    res = results(root, spec, runs)
+    res = results(root, spec_all, runs)
+    spec = [it for it in spec_all if level is None or DB.it_level(it) == level]
+    if level is not None:
+        ids = {str(it["id"]) for it in spec}
+        res = {k: v for k, v in res.items() if k[0] in ids}
     fns = fn_names(root)
     ent = EC.entities(root)
     project = _project_name(root)
     made, index_rows = [], []
-    for no, it in enumerate(spec, 1):
+    nos = {id(it): n for n, it in enumerate(spec_all, 1)}   # シナリオ No. は結合テスト仕様書の通しの番号（段で分けても変えない）
+    for it in spec:
+        no = nos[id(it)]
         iid = str(it["id"])
         pats = [p for p in it.get("patterns") or [] if isinstance(p, dict) and p.get("id")]
         rs = {str(p["id"]): res[(iid, str(p["id"]))] for p in pats}
@@ -1225,7 +1261,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
                            _run_text(metas), _period(metas) or "—"])
     total = {v: sum(r[3 + i] for r in index_rows) for i, v in enumerate(VERDICTS)}
     metas = [r["run"] for r in res.values() if r["run"]]
-    bk = Book("結合テスト成績書　一覧", _cover("DOC-T06", f"結合テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
+    bk = Book("結合テスト成績書　一覧", _cover("DOC-T06", f"{level or '結合'}テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
                                                total, today, project, metas),
                  _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）の全シナリオの実施の結果の一覧である。シナリオごとのファイルにリンクする。")
     bk.table("シナリオごとの結果", f"シナリオごとのパターンの判定の件数を示す。全体で {count_text(total)}。シナリオの名前からファイルを開く。",
@@ -1348,7 +1384,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("cmd", choices=["check", "it", "unit", "attach-check"])
     ap.add_argument("--root", default=".")
     ap.add_argument("--evidence", default=None, help="実行の記録の置き場所（既定 out/evidence）")
-    ap.add_argument("--out", default=None, help="Excel の置き場所（既定 out/evidence/成績書）")
+    ap.add_argument("--out", default=None, help="Excel の置き場所の根（既定 out/evidence/成績書）。この下をテストの段のフォルダに分ける")
     ap.add_argument("--feature", default=None, help="check: この feature のシナリオに結ぶシナリオだけを数える")
     ap.add_argument("--strict", action="store_true", help="check: 未実施のパターンも誤りにする")
     ap.add_argument("--junit", default=None)
@@ -1370,9 +1406,16 @@ def main(argv: list[str] | None = None) -> int:
         res = results(root, load_spec(root), load_runs(ev or root / EVIDENCE))
         print(f"エビデンスの検査: 誤り {errs} 件。パターンの判定 {count_text(counts(res))}")
         return 1 if errs else 0
-    made = build_it(root, out, today, ev) if a.cmd == "it" else build_unit(root, out, today, pathlib.Path(a.junit) if a.junit else None)
+    old = sorted(p.name for p in out.glob("DOC-T0*.xlsx")) if out.is_dir() else []
+    if a.cmd == "it":
+        made = build_it_levels(root, out, today, ev)
+    else:
+        made = build_unit(root, out / (level_folder(doc_level("DOC-T07")) or "単体"), today, pathlib.Path(a.junit) if a.junit else None)
     for p in made:
         print(p)
+    if old:   # 段のフォルダに分ける前（0.9 より前）の置き場所。Git に入れない所なので #106 の移し替えは見ない
+        print(f"注意: 前の置き場所（{out} の直下）に成績書が {len(old)} 冊残っている。作り直した物は段のフォルダにある。"
+              f"前の物は要らなければ消す（{'、'.join(old[:5])}{' ほか' if len(old) > 5 else ''}）")
     return 0
 
 

@@ -483,6 +483,7 @@ def review_blank(d: dict, folder: pathlib.Path, lists: dict) -> None:
 
 def evidence_blanks(catalog: dict, tmp: pathlib.Path, out: pathlib.Path) -> dict[str, list[pathlib.Path]]:
     """テストの成績書（builtin: evidence。backlog 350）は、空の原本から記録の無い（全部が未実施の）1 冊を作る。"""
+    import design_books as DB
     import evidence_book as EB
     made: dict[str, list[pathlib.Path]] = {}
     for d in active(catalog):
@@ -491,8 +492,13 @@ def evidence_blanks(catalog: dict, tmp: pathlib.Path, out: pathlib.Path) -> dict
         folder = out / DP.doc_dir(d)
         shutil.rmtree(folder, ignore_errors=True)
         none = tmp / "_no_evidence"   # 記録の置き場を空にする（未実施だけの見本）
-        if d["id"] == "DOC-T06":
-            files = EB.build_it(tmp, folder, today=TODAY, evdir=none)
+        if d["id"] == "DOC-T06":   # シナリオの段ごとに、その段のフォルダへ（内部結合と外部結合を混ぜない。同じ DOC-T06 のまま）
+            files = []
+            for lv in DB.IT_LEVELS:
+                if any(DB.it_level(it) == lv for it in EB.load_spec(tmp)):
+                    where = out / DP.STAGES["T"] / (EB.level_folder(lv) or lv) / DP.dir_name(d)
+                    shutil.rmtree(where, ignore_errors=True)
+                    files += EB.build_it(tmp, where, today=TODAY, evdir=none, level=lv)
         elif d["id"] == "DOC-T07":
             files = EB.build_unit(tmp, folder, today=TODAY, junit=none / "junit.xml")
         else:

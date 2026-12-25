@@ -1634,7 +1634,7 @@ documents:
 
   # ---------------------------------------------------------------- テストの成績書（エビデンス。オーナー 2026-12-24「テストのエビデンス取得は Excel に」「テスト仕様書の粒度で画像を残す」。backlog 350）
   # tools/evidence_book.py がテストの実行の記録（out/evidence/<回>/ の run.json・results.jsonl・画面の画像）から作る。撮り方の約束は
-  # .claude/skills/build-loop/references/evidence.md。render.py は作らない（原本の YAML でなく実行の記録から作るため）。置き場所は out/evidence/成績書/（Git に入れない）
+  # .claude/skills/build-loop/references/evidence.md。render.py は作らない（原本の YAML でなく実行の記録から作るため）。置き場所は out/evidence/成績書/ の下のテストの段のフォルダ（Git に入れない。結合テストはシナリオの段で内部結合と外部結合に分ける）
   - id: DOC-T06
     map: false        # 結合テスト仕様書（DOC-T03）の実施の記録。位置づけの図には出さない（箱にまとめると図が 1 枚に入らない。仕様書から辿る）
     name: 結合テスト成績書

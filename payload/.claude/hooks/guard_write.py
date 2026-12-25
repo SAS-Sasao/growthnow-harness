@@ -3,11 +3,14 @@
 import pathlib
 import re
 
+from _fail_closed import deny_unsure, fail_closed, read_strict
+
+fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
 from _common import (LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, local_source, match, mode_in,
-                     policy, read_input, rel, root, test_locks, who)
+                     policy, rel, root, test_locks, who)
 from _project_guards import is_user_config
 
-inp = read_input()
+inp = read_strict()
 base = root(inp)
 ti = inp.get("tool_input") or {}
 path = ti.get("file_path") or ti.get("notebook_path") or ""

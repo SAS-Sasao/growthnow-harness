@@ -10,7 +10,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-import yaml
+import source_yaml as yaml
 
 import review_sheet as RS
 
@@ -151,7 +151,9 @@ def analysis_text(root: pathlib.Path, infos: list[dict], sizes: dict[str, tuple[
     text = path.read_text(encoding="utf-8") if path.exists() else HEADER
     keep = [x for x in text.splitlines() if x.startswith("#")]   # 頭の説明は残す
     body = yaml.safe_dump(out, allow_unicode=True, sort_keys=False, width=1000)
-    return "\n".join(keep) + "\n" + body, len(new)
+    done = "\n".join(keep) + "\n" + body
+    yaml.check_keys(text, done, ANALYSIS)
+    return done, len(new)
 
 
 def _int(v: str):

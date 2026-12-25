@@ -3014,7 +3014,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">281</td>
 <td data-label="確かめたこと"><div class="cw xl"><code class="nw">spec_check</code> が試しの案件で 1 回 90 秒ほどかかる（作業の途中で担当が何度も回す）。プロファイルを取った 1 回では、時間の約 8 割が <code class="nw">yaml.safe_load</code>（999 回。同じファイルを何度も読む）だった</div></td>
-<td data-label="未確認・案"><div class="cw xl">libyaml（<code class="nw">CSafeLoader</code>）で読み、読んだ結果を使い回せば 10 分の 1 の見込み（未確認）</div></td>
+<td data-label="未確認・案"><div class="cw xl">libyaml（<code class="nw">CSafeLoader</code>）で読み、読んだ結果を使い回せば 10 分の 1 の見込み（未確認）。2026-12-25 に測った: C の読み手は約 5 倍速く、試しの案件と汎用版の YAML 462 本で値は全部同じだった。ただし原本の一部を 1 字ずつ壊した 6,000 件のうち 125 件（2%。<code class="nw">|# 注記</code> を空の文にする・キーの中の <code class="nw">?</code> やタブなど）は、今の読み手が誤りにする所を黙って通す。読み手を替えるだけにせず、同じファイルの読み直しを減らすのを先にする。替えるなら <code class="nw">tools/source_yaml.py</code> の 1 か所</div></td>
 </tr>
 <tr>
 <td data-label="番号">282</td>
@@ -3025,6 +3025,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">303</td>
 <td data-label="確かめたこと"><div class="cw xl">部分の凍結で、凍結しない画面の原本の Y5（値がカンマで切れて読まれる）が対象外に下がった。原本の読み違いは、どの機能に響くかを読んだ結果からは言えない</div></td>
 <td data-label="未確認・案"><div class="cw xl">済み（0.7.17）。Y の番号を足すときは、いつも止めるか指す先の検査かを決めないとテストが落ちる</div></td>
+</tr>
+<tr>
+<td data-label="番号">446</td>
+<td data-label="確かめたこと"><div class="cw xl">原本へ書く道具のうち、行を丸ごと書き直す所（<code class="nw">wbs_plan</code>・<code class="nw">wbs_sync</code>・<code class="nw">wbs_phases</code>・<code class="nw">tailor</code>・<code class="nw">lead_brief</code>・<code class="nw">lead_run</code>・<code class="nw">common_check</code>・<code class="nw">legacy_scan</code>・<code class="nw">check_levels</code> のゲートの記録・<code class="nw">phase_close</code>・<code class="nw">change_log</code>・<code class="nw">subsystems</code> など）が、それぞれ自分で書いている。<code class="nw">source_yaml.check_keys</code>（書く前と後で <code class="nw">true</code>・<code class="nw">false</code> のキーの数が変わらないか）を通すのは、<code class="nw">import_base.swap</code> を使う 3 つと、<code class="nw">review_metrics</code>・<code class="nw">inquiries</code>・<code class="nw">review_sheet</code>・<code class="nw">estimate</code> の 4 つだけ。前の版でキーが化けた道は 13 あった</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: 原本へ書く入口を <code class="nw">import_base.swap</code> の 1 か所に寄せ、書いた後の読み直しと、狙った項目のほかが変わっていないかの確かめもそこで行う。直に <code class="nw">write_text</code> で原本へ書く所が増えたら落とす</div></td>
 </tr>
 </tbody>
 </table>

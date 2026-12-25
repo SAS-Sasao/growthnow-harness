@@ -18,7 +18,7 @@ import pathlib
 import re
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 PEOPLE_FILE = "docs/01-requirements/02-business/stakeholders.yaml"
 SH_ID = re.compile(rf"\b{id_shapes.of('SH')}\b")

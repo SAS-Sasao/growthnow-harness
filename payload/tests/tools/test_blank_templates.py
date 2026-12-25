@@ -26,10 +26,13 @@ def files_of(d: dict) -> list[pathlib.Path]:
 
 def test_値は空にして_ID_と決まった値は残し_表は1行にする():
     data = {"items": [{"id": "FN-001", "name": "受注登録", "kind": "機能", "br": ["BR-001"], "count": 30},
-                      {"id": "FN-002", "extra": "追加の項目", "yes": "例"}]}
+                      {"id": "FN-002", "extra": "追加の項目"}]}
     out = B.blank(data, "", {}, set())
     assert out == {"items": [{"id": "FN-001", "name": "ここに名前を書く", "kind": "機能", "br": ["BR-001"], "count": 0,
-                              "extra": "ここにextraを書く", "yes": "ここに当てはまる例を書く"}]}
+                              "extra": "ここにextraを書く"}]}
+    # 1 つの原本だけの見出しは、原本のファイル名を渡して引く（用語集の yes・no）
+    assert B.blank({"examples": {"yes": "例", "no": "例"}}, "", {}, set(), "glossary.yaml") == \
+        {"examples": {"yes": "ここに当てはまる例を書く", "no": "ここに当てはまらない例を書く"}}
     assert B.blank({"与信の残り": 300000}, "input", {}, set()) == {"ここに項目の名前を書く": 0}
     assert B.blank("enum(登録,確定)", "type", {}, set()) == "enum(区分1,区分2)"
 

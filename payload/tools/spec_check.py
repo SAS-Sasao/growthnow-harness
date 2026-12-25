@@ -143,7 +143,8 @@
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
      Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
      Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
-     project.yaml・docs/・specs/ の YAML の全部）
+     project.yaml・docs/・specs/ の YAML の全部）/
+     Y7 キーが引用符の無い true・false（前の版の道具が yes・no・on・off のキーを書き換えて保存した見込み。警告。原本は書き換えない）
   I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
      （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
      （警告）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
@@ -177,13 +178,12 @@ import unicodedata
 import zipfile
 from typing import NamedTuple
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
+import source_yaml as yaml  # noqa: E402
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
@@ -591,6 +591,23 @@ def check_flow_cuts(repo: "Repo", rep: Report):
                    f"値の全体を引用符で包む（{fixed}）。tools/quote_cuts.py でまとめて直せる")
             rep.err("Y5", p.relative_to(repo.root).as_posix(),
                     f"{c.line} 行: 引用符の無い値がカンマで切れている。{name}が「{c.head}」で切れ、残りは別の項目になっている。{how}")
+
+
+def check_bool_keys(repo: "Repo", rep: Report):
+    """Y7（警告）: 原本のキーが引用符の無い true・false。0.8 までの道具は yes・no・on・off のキーを真偽値に読み、書き戻すと true・false にした。
+    元の字は決められない（no か off か）ので、行と見込みを知らせるだけで書き戻さない。"""
+    for p in sorted({p for g in FLOW_GLOBS for p in repo.root.glob(g)}):
+        try:
+            hits = yaml.bool_keys(p.read_text(encoding="utf-8-sig", errors="replace"))
+        except yaml.YAMLError:   # Y1 が受け持つ
+            continue
+        for line, key in hits:
+            yes = key.lower() == "true"
+            was = "yes か on" if yes else "no か off"
+            twin = "" if yes else "。番号の no に直すときは、取り込みが足した同じ番号の空の行があれば消す"   # 残すと道具は後ろの空の行を読む
+            rep.warn("Y7", p.relative_to(repo.root).as_posix(),
+                     f"{line} 行: キーが {key} になっている。前の版の道具が {was} のキーを書き換えて保存した見込み。"
+                     f"元のキーに直す（ほんとうに {key} というキーなら引用符で包む）{twin}")
 
 
 # ---------------------------------------------------------------- 検査
@@ -2434,6 +2451,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     rep = Report()
     repo = Repo(root, rep)
     check_flow_cuts(repo, rep)
+    check_bool_keys(repo, rep)
     check_refs(repo, rep)
     check_requirements(repo, rep)
     check_inquiry_candidates(repo, rep)

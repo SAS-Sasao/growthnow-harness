@@ -28,11 +28,10 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import revisions as REV  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import tailor  # noqa: E402
 
 DP_ROOT = pathlib.Path(__file__).resolve().parent.parent   # このハーネス（案件）の根

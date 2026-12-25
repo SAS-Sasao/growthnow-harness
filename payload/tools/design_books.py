@@ -24,7 +24,7 @@ import re
 import urllib.parse
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import data_std  # データ設計の標準（共通カラム・履歴テーブル。オーナー指摘 2026-12-21）
 import deliverable_paths as DP

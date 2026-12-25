@@ -34,9 +34,8 @@ import subprocess
 import sys
 import unicodedata
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import source_yaml as yaml  # noqa: E402
 import id_shapes  # noqa: E402
 import made_files  # noqa: E402
 import tailor  # noqa: E402
@@ -54,7 +53,6 @@ def _legend() -> dict:
     """目録（docs/documents.yaml）の legend。段のフォルダとフェーズの対応は目録だけに持ち、道具にフェーズの名前を並べない
     （#104 の tests/tools/test_no_phase_lists.py。フェーズの原本と同じ目録の中に置く）。読めなければ空（段のフォルダを使わない）。"""
     try:
-        import yaml
         cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8")) or {}
     except Exception:   # 目録の無い・壊れた案件は render が先に知らせる
         return {}

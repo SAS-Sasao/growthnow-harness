@@ -36,7 +36,7 @@ import pathlib
 import re
 import sys
 
-import yaml
+import source_yaml as yaml
 
 import lead_authority as LA
 
@@ -131,9 +131,11 @@ def write_sections(path: pathlib.Path, sections: dict[str, object]) -> None:
         else:
             nxt = next((i for i, ln in enumerate(lines) if ln.strip() and not ln.startswith("#")), len(lines))
         lines[nxt:nxt] = [""] + block if nxt > 0 and lines[nxt - 1].strip() else block + [""]
+    new = "\n".join(lines).rstrip("\n") + "\n"
+    yaml.safe_load(new)   # 壊していないことを、書く前に確かめる
+    yaml.check_keys(text, new, path.name)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text("\n".join(lines).rstrip("\n") + "\n", encoding="utf-8")
-    yaml.safe_load(path.read_text(encoding="utf-8"))   # 壊していないことを確かめる
+    path.write_text(new, encoding="utf-8")
 
 
 def defaults(root: pathlib.Path) -> dict:

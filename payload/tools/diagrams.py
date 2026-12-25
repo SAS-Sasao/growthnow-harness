@@ -42,7 +42,7 @@ import unicodedata
 from typing import Any, Callable
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import org_layout as _org
 from naming import external_if

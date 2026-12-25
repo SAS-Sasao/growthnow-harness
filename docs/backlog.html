@@ -1085,6 +1085,26 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="内容"><div class="cw xl">案件に同期した形で CI を回す測定を毎晩に入れる。試しの案件に main を同期した形を一時の場所に作り、配る <code class="nw">ci.yml</code> と同じ組で全部のテストを回して、案件でだけ落ちるテストと所要を、同期の PR を出す前に見つける。合わせて「同期しないファイルを読むテスト」を実行中に数える（ファイルを開く・一覧にする・有無を見るたびに、テストの名前を付けて記録する）仕組みを入れ、新しく増えたら知らせる。きっかけは、案件の CI を測るために同期した形を手で作って回したら、汎用版では緑の 1 件が落ちたこと（2026-12-25）。今の見張り（<code>tests/harness/test_shipped_tests_project.py</code>）は、選んだファイルだけを回す（291 の「全部のファイルを毎晩、写しで回す案」を、同期した形と案件の <code class="nw">ci.yml</code> まで広げる）</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
+<tr>
+<td data-label="番号">420</td>
+<td data-label="内容"><div class="cw xl">汎用版の CI で、根の <code class="nw">tests</code> を 1 組目から出して別の job にする。1 組目が payload の組と根の <code class="nw">tests</code> を続けて回すので、一番長い組になる（実行 51698213757: 全体 13 分 40 秒・1 組目 12 分 57 秒・ほかの組は 8 分以内。根の <code class="nw">tests</code> は 2 分 43 秒 → 5 分 18 秒に延びた）。<code class="nw">ci.yml</code> の目標は 10 分</div></td>
+<td data-label="状態"><div class="cw xl">未着手（枝 <code>fix/2026-12-25-project-ci-shards</code> の見直し）</div></td>
+</tr>
+<tr>
+<td data-label="番号">421</td>
+<td data-label="内容"><div class="cw xl">案件が選択肢の一覧（<code class="nw">docs/lists.yaml</code>）を空にしたら <code class="nw">spec_check</code> で警告する。今は <code class="nw">lists: {}</code> でも指摘が増えず、Excel のプルダウンが黙って消える（読めない YAML は L1 のエラーで落ちる）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（同上）</div></td>
+</tr>
+<tr>
+<td data-label="番号">422</td>
+<td data-label="内容"><div class="cw xl">workflow の外の action を、版のタグ（<code class="nw">checkout@v4</code>・<code class="nw">setup-uv@v6</code>）でなくコミットの SHA で固定するかを決める。汎用版と案件へ配る全部の workflow が対象。固定するなら、版を上げる手順（自動の更新の PR など）も一緒に決める</div></td>
+<td data-label="状態"><div class="cw xl">未着手（同上）</div></td>
+</tr>
+<tr>
+<td data-label="番号">423</td>
+<td data-label="内容"><div class="cw xl">非公開の案件での CI の所要を測り、組の数と範囲を見直す。実行環境が 2 CPU なので、ふだんの PR は道具の試験だけで約 14 分の見積もり（実測ではない）。<code class="nw">ci.yml</code> の目安の 12 分を超えうる</div></td>
+<td data-label="状態"><div class="cw xl">未着手（同上）</div></td>
+</tr>
 </tbody>
 </table>
 </div>

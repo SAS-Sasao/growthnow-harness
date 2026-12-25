@@ -592,16 +592,22 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         if d.get("supplement"):   # 公的な様式の写しは、様式の名前を省いて 1 行に収める
             name = re.sub(r"（[^）]*）", "", name) + "（公的な様式）"
         groups.setdefault(DP.join(DP.stage_dir(d), DP.level_dir(d)), []).append((_s(d.get("id")), name))
+    own = {v: k for k, v in DP.STAGES.items()}
 
-    def some(docs_):   # 全部を並べると行が長くなり、表が何枚にも割れる。先の 3 つと件数だけを出し、全部は成果物一覧で見る
+    def some(folder, docs_):   # 全部を並べると行が長くなり、表が何枚にも割れる。先の 3 つと件数だけを出し、全部は成果物一覧で見る
         names = [n for _, n in sorted(docs_)]
-        return "・".join(names) if len(names) <= 4 else f"{'・'.join(names[:3])} ほか {len(names) - 3} 件"
+        if len(names) <= 4:
+            return "・".join(names)
+        # ID の工程の文字と違うフォルダに置く文書（インフラの文書を phase の工程に置く等）は、どこにあるか分かるよう名前を出す
+        letter = own.get(folder.split("/")[0], "")
+        guests = [n for i, n in sorted(docs_) if letter and not i.startswith(f"DOC-{letter}") and n not in names[:3]]
+        return f"{'・'.join(names[:3])} ほか {len(names) - 3} 件" + (f"（{'・'.join(guests)}を含む）" if guests else "")
     pairs = level_pairs()
 
     def pair(k):
         left = pairs.get(k.split("/")[-1])
         return f"（{left}と対）" if left else ""
-    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(groups[k]) + pair(k)} for k in sorted(groups)]
+    rows = [{"folder": f"{DP.join(DP.OUT, k)}/", "docs": some(k, groups[k]) + pair(k)} for k in sorted(groups)]
     if review is not None:
         place = DP.join(DP.OUT, "{工程}", "{段}", "{文書のフォルダ}", DP.REVIEW)
         rows.append({"folder": f"{place}/", "docs": f"{_s(review.get('name'))}（成果物ごとに 1 ファイル。{{段}} は設計とテストだけ）"})

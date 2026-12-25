@@ -108,8 +108,9 @@ def test_スライドの図は_9pt_以上で_1_枚に入り_多すぎれば全�
             assert x.left >= rs.MARGIN - 1 and x.left + x.width <= rs.W - rs.MARGIN + rs.Pt(1), x.name
             assert x.top + x.height <= rs.TABLE_ROOM + rs.Pt(1), x.name
     texts = re.sub(r"\s", "", "".join(x.text_frame.text for x in _fig(slides[0]) if x.has_text_frame))
-    for i in m["order"]:   # 1 枚目に、図に出す文書の名前が全部ある（略さない）
-        assert re.sub(r"\s", "", m["docs"][i]["short"]) in texts, i
+    drawn = rs.doc_map_plan(m)["m"]
+    for i in m["order"]:   # 1 枚目に、図に出す文書の名前が全部ある（略さない）。たたんだ文書は、含める箱の名前がある
+        assert re.sub(r"\s", "", m["docs"][drawn["box_of"].get(i, i)]["short"]) in texts, i
     p = tmp_path / "m.pptx"
     deck.prs.save(p)
     assert rs.check_pptx(p, toc=False) == []
@@ -187,6 +188,14 @@ def test_画面の図は_1366x768_で_12px_以上になる縦横で_全体が_1_
     assert "100vh" in svgs[0] and "min-width" not in svgs[0]   # 画面の高さに合わせて縮む
 
 
+def test_成果物一覧の図は_目次の無い頁の左右の余白まで使う(tmp_path, monkeypatch):
+    """1366 幅で左右に 170px ほど空いていた。各文書の頁は左に目次があり、空きが無い。"""
+    cat = case(tmp_path, "A")
+    size = [tuple(map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', _html(monkeypatch, cat, f)).groups())) for f in (None, "DOC-R01")]
+    assert size[0][0] / size[0][1] > size[1][0] / size[1][1] * 1.1
+    assert min(1265 / size[0][0], 650 / size[0][1]) > min(1010 / size[1][0], 650 / size[1][1])
+
+
 def test_画面でも多すぎれば_全体図の後に分野ごとの図を並べる(tmp_path, monkeypatch):
     cat = case(tmp_path, "C")
     h = _html(monkeypatch, cat)
@@ -233,7 +242,7 @@ def test_配置は_重なり_箱の横切り_切れた字_斜めの線_戻る線
 
 @pytest.mark.parametrize("n", ["A", "B", "C"])
 @pytest.mark.parametrize("bundle", [False, True])
-def test_フェーズの帯は_図の幅いっぱいに続き_名前が欠けず_下の列とつながる(grid, tmp_path, n, bundle):
+def test_どの矢羽根も自分の工程の列の真上にあり_文書の無い工程は列の側にも同じ幅の空きを取る(grid, tmp_path, n, bundle):
     cat = case(tmp_path, n)
     lay = grid.fit(doc_map.model(cat, [RFP]), 888, 329, bundle=bundle)
     hs = lay["heads"]
@@ -243,13 +252,34 @@ def test_フェーズの帯は_図の幅いっぱいに続き_名前が欠けず
         assert abs(a["x"] + a["w"] - b["x"]) < 0.01                                            # 隣と切れ目が無い
     for h in hs:
         assert doc_map.text_w(h["name"], grid.FONT) * doc_map.FIT <= h["w"] - grid.TIP, h     # 矢の先と切り込みの間に名前が入る
-        bx = [b for b in lay["boxes"].values() if b["phase"] == h["name"]]
-        assert bool(bx) == bool(h["span"]), h
-        if bx:                                                                                  # つなぎの先は、そのフェーズの箱の全部の上
-            assert h["span"][0] <= min(b["x"] for b in bx) + 0.01 and h["span"][1] >= max(b["x"] + b["w"] for b in bx) - 0.01
-            assert h["y"] + h["h"] < min(b["y"] for b in bx)
-    spans = [h["span"] for h in hs if h["span"]]
-    assert all(a[1] <= b[0] for a, b in itertools.pairwise(spans))
+        assert bool(h["span"]) == any(b["phase"] == h["name"] for b in lay["boxes"].values()), h
+        for b in lay["boxes"].values():
+            assert h["y"] + h["h"] < b["y"]
+            if b["phase"] == h["name"]:
+                assert h["x"] <= b["x"] + 0.01 and b["x"] + b["w"] <= h["x"] + h["w"] + 0.01, h
+            else:                                                                               # 矢羽根の下に、ほかの工程の箱が無い
+                assert b["x"] + b["w"] <= h["x"] + 0.01 or h["x"] + h["w"] <= b["x"] + 0.01, (h, b["phase"])
+
+
+def test_字が下限を割るときは_まとまりを1つの箱にたたみ_それでも割れば行を詰める(grid, tmp_path):
+    """場所の作り方の順（親の決定 2026-12-25）: 同じ工程・同じ分野のまとまりを「＋2」の箱に → 行の高さを詰める。"""
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    free = grid.plan(m, 888, 329, 7.0)
+    assert not free["bundle"] and free["folded"] == [] and not free["tight"]        # 足りていれば何もしない
+    got = grid.plan(m, 888, 329, 9.0)
+    assert not got["bundle"] and got["lay"]["scale"] * grid.FONT >= 9.0 and got["folded"]
+    assert grid.problems(got["lay"]) == [] and len(got["lay"]["hidden"]) == got["lay"]["back"]
+    for i in got["folded"]:   # たたんだ文書は、同じ工程・同じ分野の箱に数えられ、どの箱かを言える
+        at = got["m"]["box_of"][i]
+        assert at in got["m"]["order"] and i in [x for x, _ in got["m"]["members"][at]]
+        assert (m["docs"][i]["phase"], m["docs"][i]["area"]) == (m["docs"][at]["phase"], m["docs"][at]["area"])
+        assert m["docs"][at]["short"] in grid.key_of(got["m"], i)
+
+
+def test_行を詰めた配置でも_字は箱に入り_崩れない(grid, tmp_path):
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    a, b = grid.fit(m, 888, 329), grid.fit(m, 888, 329, tight=True)
+    assert b["line"] < a["line"] and b["scale"] > a["scale"] and grid.problems(b) == []
 
 
 def test_崩れの検査は_重なり_横切り_はみ出し_斜めを見つける(grid, tmp_path):

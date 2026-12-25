@@ -136,7 +136,7 @@ REVISIONS: list[list[str]] | None = None   # いま作っている文書の改�
 BYLINE: list[tuple[str, str]] = []   # 同じ文書の表紙の人（revisions.byline）。表紙の無い Excel の改版履歴のシートに出す
 REF = None                        # 根拠の ID → 文書の名前と節（refs.Refs。render が入れる）
 REV_HEAD = REV.HEAD
-WORD_WIDTHS = [1.0, 2.5, 2.3, 4.6, 2.2, 2.2, 1.9]   # Word の末尾に足す改版履歴の表の列の幅の比（revisions.COLUMNS の順）
+WORD_WIDTHS = [0.9, 2.35, 1.85, 3.9, 2.25, 2.25, 2.25]   # Word の末尾に足す改版履歴の表の列の幅の比（revisions.COLUMNS の順）
 SAY_FIELDS = {"description", "purpose", "problem", "change", "as_is", "to_be", "detail", "summary", "text", "task",
               "requirement", "proposal", "answer", "reason", "effect", "action", "mitigation", "note", "notes",
               "rules", "rule", "exceptions", "exception", "conditions", "risk", "issue", "title", "what"}
@@ -1105,7 +1105,7 @@ def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
             tb.rows[i].cells[j].text = str(x)
     s = doc.sections[-1]
     room = s.page_width - s.left_margin - s.right_margin
-    tb.autofit = False
+    tb.autofit = True   # 長い 1 語の名前は Word が列を広げて受ける
     for j, k in enumerate(WORD_WIDTHS):
         w = int(room * k / sum(WORD_WIDTHS))
         tb.columns[j].width = w

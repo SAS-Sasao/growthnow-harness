@@ -663,12 +663,16 @@ def check_kinds(root: pathlib.Path, plan: dict) -> list[tuple[str, str, str]]:
         return []   # 大日程がまだ無い（置くフェーズを決める前）。大日程を作れば知らせる
     try:
         levels = WP.scenario_levels(pathlib.Path(root))
+        src = WP.Source(pathlib.Path(root), WP.load(pathlib.Path(root) / WP.CATALOG) or {}, "design")
+        moved = {str(i) for i, _ in src.m.levels()["moved"]}
     except Exception:   # noqa: BLE001  設計の原本が読めなければ確かめない
         return []
     pk = WP.phase_kinds(plan)
     out = []
     for kind in (WP.INNER, WP.OUTER):
-        n = sum(1 for v in levels.values() if v == kind)
+        # 外部結合は external-tests.yaml に書いたシナリオだけを数える（前の版の形で外部結合に数えた結合テストは、移し残しの知らせが言う。
+        # 文が「external-tests.yaml のシナリオが N 件」と言うので、数えると事実と違う文になる）。WBS の行と追跡の段は変えない
+        n = sum(1 for k, v in levels.items() if v == kind and not (kind == WP.OUTER and k in moved))
         if n and kind not in pk:
             why = "外部結合テストの原本（external-tests.yaml）の" if kind == WP.OUTER else "内部結合テストの原本（integration-tests.yaml）の"
             out.append(("warn", "W12", f"{why}シナリオが {n} 件あるが、その行を置くフェーズ（{kind}）が大日程の第 1 階層に無い。"

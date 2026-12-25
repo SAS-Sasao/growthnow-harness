@@ -835,5 +835,6 @@ def test_段を返す所_知らない_level_は誤り(tmp_path):
     root = make(tmp_path, **{f"{D}/06-tests/integration-tests.yaml": its})
     assert any("IT-01" in m for m in found(root, "LV1", level="error"))
     mock = {"items": [{"id": "IT-02", "name": "y", "interfaces": ["IF-01"], "patterns": []}]}
+    (tmp_path / "b").mkdir()
     root2 = make(tmp_path / "b", **{f"{D}/06-tests/integration-tests.yaml": mock})
     assert any("IT-02" in m and "模擬" in m for m in found(root2, "LV1", level="info"))

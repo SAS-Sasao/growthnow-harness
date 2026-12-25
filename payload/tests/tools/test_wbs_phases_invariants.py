@@ -606,3 +606,33 @@ def test_WBS_の語の無い文の古い番号も候補として知らせ_書き
     assert "2.2" in out and "4.4" in out and "decides_here" in out, out[-3000:]
     assert "§2.2" not in out and "RFP 4.1" not in out and "1.5 倍" not in out, out[-3000:]   # 番号でない物は拾わない
     assert "設計の承認（2.2）・受入（4.4）" in (root / P.PLAN).read_text(encoding="utf-8")   # 書き換えない
+
+
+# ---------------------------------------------------------------- 決定・出典を足した行ごとの知らせと記録（rev104 #117 指摘 9）
+def test_決定と出典を足した結果は_行ごとに知らせと記録に出て_実際の行と合う(tmp_path):
+    plan_text = ALL_HUMAN.replace("task: 受入テスト,", "task: 受入テスト（発注元が行う）,")
+    root = make(tmp_path, {P.PLAN: plan_text})
+    res = P.split(_y(root, P.PLAN), P.load_phases(root))
+    rec = [r for r in res.record if r["row"] == "テスト" and r["field"] == "source"]
+    assert len(rec) == 1, res.record
+    by_row = {x["row"]: x for x in rec[0]["rows"]}
+    assert by_row["総合テスト"] == {"phase": "総合テスト", "row": "総合テスト", "human": True, "before": "MTG-2", "result": "変えない"}
+    assert by_row["受入テスト（発注元が行う）"] == {"phase": "受入テスト", "row": "受入テスト（発注元が行う）", "human": True,
+                                              "before": ["MTG-1"], "result": "足した"}
+    assert by_row["内部結合テスト"]["result"] == "写した" and by_row["内部結合テスト"]["before"] is None
+    assert "総合テスト" not in rec[0]["kept"] and "受入テスト（発注元が行う）" in rec[0]["kept"]
+    # 記録が実際の行と合う
+    rows = {r["task"]: r for r in res.schedule}
+    for name, x in by_row.items():
+        got = rows[name].get("source")
+        if x["result"] == "変えない":
+            assert got == x["before"], (name, got)
+        else:
+            assert "RFP-3" in (got if isinstance(got, list) else [got]), (name, got)
+    # 知らせは 1 つで、行ごとの結果を書き、変えていない行を「写した」と書かない
+    say = [n for n in res.notes if "「テスト」" in n and "RFP-3" in n]
+    assert len(say) == 1, say
+    n = say[0]
+    assert "全部" not in n, n
+    for part in ("総合テスト（人の行。前の値「MTG-2」）", "受入テスト（発注元が行う）（人の行。前の値「MTG-1」）", "変えない", "足した"):
+        assert part in n, (part, n)

@@ -127,9 +127,9 @@ def _more(m: dict, i: str) -> int:
     return sum(1 for x, _ in m.get("members", {}).get(i, []) if x != i)
 
 
-def _label(m: dict, i: str, row: bool = False) -> str:
-    """箱の字。小さな行は重ねた形にできないので、含める文書の数を「＋2」と添える。"""
-    n = _more(m, i) if row else 0
+def _label(m: dict, i: str) -> str:
+    """箱の字。ほかの文書も含む箱は、含める文書の数を「＋2」と添える（重ねた形だけでは何冊か分からない）。"""
+    n = _more(m, i)
     return m["docs"][i]["short"] + (f"＋{n}" if n else "")
 
 
@@ -140,7 +140,12 @@ def wrap(s: str, w: float) -> list[str]:
     """幅 w での折り返し。行の数は D.wrap と同じまま、切れ目を選び直す（カタカナの語・括弧の中・数字の途中を避け、行の長さをそろえる）。"""
     k = (s, round(w, 1))
     if k not in _WRAPS:
-        _WRAPS[k] = _nice(s, w / D.FIT, D.wrap(s, w / D.FIT, FONT))
+        got = _nice(s, w / D.FIT, D.wrap(s, w / D.FIT, FONT))
+        tail = re.search(r"＋\d+$", s)
+        if tail and len(got) > 1 and len(got[-1]) < len(tail[0]):   # 「＋」と冊数を別の行に分けない
+            rest = "".join(got[-2:])[:-len(tail[0])]
+            got = [*got[:-2], *([rest] if rest else []), tail[0]]
+        _WRAPS[k] = got
     return _WRAPS[k]
 
 
@@ -177,7 +182,7 @@ CHIP_GAP = 4.0       # 全体図の枠の中で、横に並べる名前の間
 
 
 def _chip_w(m: dict, i: str) -> float:
-    return D.text_w(_label(m, i, True), FONT) * D.FIT + 5
+    return D.text_w(_label(m, i), FONT) * D.FIT + 5
 
 
 def _want(m: dict, x: dict) -> float:
@@ -185,7 +190,7 @@ def _want(m: dict, x: dict) -> float:
     if x.get("flow"):
         return max(MIN_W, sum(_chip_w(m, i) + CHIP_GAP for i in x["items"]) + 2 * PAD)
     back = 2 * STACK if not x["frame"] and _more(m, x["items"][0]) else 0
-    return max(MIN_W, max(D.text_w(_label(m, i, x["frame"]), FONT) for i in x["items"]) * D.FIT + 2 * PAD + 1 + back)
+    return max(MIN_W, max(D.text_w(_label(m, i), FONT) for i in x["items"]) * D.FIT + 2 * PAD + 1 + back)
 
 
 def _size(m: dict, x: dict, w: float, z: Rows) -> tuple[float, str, list[dict]]:
@@ -196,7 +201,7 @@ def _size(m: dict, x: dict, w: float, z: Rows) -> tuple[float, str, list[dict]]:
             cw = min(_chip_w(m, i), w - 2 * PAD)
             if px > PAD and px + cw > w - PAD + 0.01:
                 px, y = PAD, y + h + 2
-            lines = wrap(_label(m, i, True), cw - 4)
+            lines = wrap(_label(m, i), cw - 4)
             rows.append({"id": i, "lines": lines, "dx": px, "w": cw, "dy": y, "h": len(lines) * FONT * z.line + 1})
             if len(lines) > 1:
                 y += (len(lines) - 1) * FONT * z.line
@@ -205,7 +210,7 @@ def _size(m: dict, x: dict, w: float, z: Rows) -> tuple[float, str, list[dict]]:
     if x["frame"]:
         rows, y = [], FRAME_PAD
         for i in x["items"]:
-            lines = wrap(_label(m, i, True), w - 2 * PAD)
+            lines = wrap(_label(m, i), w - 2 * PAD)
             h = len(lines) * FONT * z.line + z.row
             rows.append({"id": i, "lines": lines, "dy": y, "h": h, "ty": z.row / 2})
             y += h
@@ -805,10 +810,10 @@ def _band(m: dict, width: float, y: float, z: Rows) -> dict:
     x, yy, h = lw, y + 1, FONT * z.line + z.row + 2
     items = {}
     for i in m["cross"]:
-        w = D.text_w(_label(m, i, True), FONT) * D.FIT + 2 * PAD + 1
+        w = D.text_w(_label(m, i), FONT) * D.FIT + 2 * PAD + 1
         if x + w > width and x > lw:
             x, yy = lw, yy + h + 3
-        items[i] = {"x": x, "y": yy, "w": min(w, width - lw), "h": h, "shape": "chip", "rows": [{"id": i, "lines": [_label(m, i, True)], "dy": z.row / 2 + 1, "h": FONT * z.line}]}
+        items[i] = {"x": x, "y": yy, "w": min(w, width - lw), "h": h, "shape": "chip", "rows": [{"id": i, "lines": [_label(m, i)], "dy": z.row / 2 + 1, "h": FONT * z.line}]}
         x += w + 5
     return {"y": y, "h": yy + h - y, "label": BAND_LABEL, "label_w": lw, "row_h": h, "boxes": items}
 
@@ -1108,6 +1113,16 @@ def web_plan(m: dict) -> dict:
     return plan(m, *WEB, WEB_MIN, most=MAX_PX / FONT)
 
 
+def inside(p: dict) -> list[tuple[str, list[str]]]:
+    """1 枚目の図で、ほかの文書も含む箱と、含める文書の名前: [(箱の名前, [文書の名前])]。図の左から右、上から下の順。"""
+    m, got = p["m"], []
+    for _, b, r in sorted(rows(p["lay"]), key=lambda x: (x[1]["shape"] == "chip", x[1]["x"], x[1]["y"] + x[2]["dy"])):
+        names = [n for i, n in m["members"].get(r["id"], []) if i != r["id"]]
+        if names:
+            got.append((m["docs"][r["id"]]["short"], names))
+    return got
+
+
 def undrawn(p: dict) -> list[dict]:
     """どの図にも線を引けなかった引き継ぎ（後ろ向きを含む。表と文にだけ出る）。"""
     drawn = {(e["from"], e["to"]) for x in ([p, *p["details"].values()]) if not x.get("bundle") for g in x["lay"]["edges"] for e in g["of"]}
@@ -1142,7 +1157,7 @@ def focus_lines(m: dict, b: dict, r: dict, doc_id: str) -> list[str]:
     name = next((n for i, n in m["members"].get(r["id"], []) if i == doc_id and i != r["id"]), "")
     if not name:
         return r["lines"]
-    got = wrap(re.sub(r"（.*?）", "", name) or name, (r["w"] - 4) if "dx" in r else front(b)[2] - 2 * PAD)
+    got = wrap((re.sub(r"（.*?）", "", name) or name) + f"＋{_more(m, r['id'])}", (r["w"] - 4) if "dx" in r else front(b)[2] - 2 * PAD)
     return got if len(got) <= len(r["lines"]) else r["lines"]
 
 

@@ -3942,6 +3942,13 @@ def front_pages(deck, root, cat, doc_id, revs):
                 s = deck.add("図・表", "この文書の位置づけ（分野の図）")
                 doc_map_key(s, part, doc_id, DOC_MAP_KEY)
                 draw_doc_map(s, part["m"], part["lay"], doc_id, MARGIN, BODY_TOP, W - 2 * MARGIN)
+        held = DMG.inside(p)
+        if held:   # 図では冊数だけになる文書の名前を、すぐ次の表で全部読めるようにする
+            with with_lead(deck, "前の図で名前の後に「＋2」のように冊数を付けた箱と、その箱に含む文書を示す。"):
+                cells = [[f"{n}＋{len(ns)}", "、".join(ns)] for n, ns in held]
+                half = (len(cells) + 1) // 2   # 1 枚に収めるため、左右 2 組に分けて並べる（左を上から下、次に右）
+                paged_table(deck, "位置づけの図の箱に含む文書", ["図の箱", "含む文書"] * 2,
+                            [a + (cells[half + k] if half + k < len(cells) else ["", ""]) for k, a in enumerate(cells[:half])], [2.3, 3.8] * 2, ["l"] * 4)
     with with_lead(deck, REV.lead(revs)):
         paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
                     revs or [["—", "—", REV.NONE_YET, "—"]], [1.0, 1.3, 7.6, 2.4], ["c", "c", "l", "l"])
@@ -3949,8 +3956,8 @@ def front_pages(deck, root, cat, doc_id, revs):
 
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
 DOC_MAP_LEADS = (4, 3, 2)   # 冒頭の文に見込む行数。図の字が 10pt 以上になる一番多い行数、無ければ図の字が一番大きくなる行数で配置を決める
-DOC_MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。重ねた箱と、名前の後の「＋2」は、ほかの文書も含む箱。"
-DOC_MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は次の枚の分野の図に示す。重ねた箱と、名前の後の「＋2」は、ほかの文書も含む箱。"
+DOC_MAP_KEY = "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。「＋2」は、ほかに 2 冊を含む箱（名前は後の表）。"
+DOC_MAP_KEY_ALL = "線はフェーズと分野ごとに束ねた。1 冊ごとの線は次の枚の分野の図に示す。「＋2」は、ほかに 2 冊を含む箱（名前は後の表）。"
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 
 

@@ -277,7 +277,7 @@ def test_ほかの文書を含む箱は_どの図でも冊数を名前の後に�
         seen = 0
         for _, _, r in DMG.rows(p["lay"]):
             n = len({i for i, _ in p["m"]["members"][r["id"]]} - {r["id"]})
-            text = "".join(r["lines"])
+            text = r["lines"][-1] if n else "".join(r["lines"])   # 「＋」と数字は同じ行（最後の行）に置く
             assert text.endswith(f"＋{n}") if n else "＋" not in text, (r["id"], n, text)
             seen += bool(n)
         assert seen >= 5
@@ -291,7 +291,7 @@ def test_スライドでは_箱に含めた文書の名前を_次の枚の表で
     rs.front_pages(deck, tmp_path, cat, "DOC-R02", [])
     titles = [x["title"] for x in deck.slides[n0:]]
     at = titles.index("この文書の位置づけ")
-    assert titles[at + 1].startswith("位置づけの図の箱に含む文書")
+    assert titles[at + 1] == "位置づけの図の箱に含む文書"   # 1 枚に収まる（続きの枚に割れない）
     cells = "".join(c.text for x in deck.slides[n0 + at + 1:] if x["title"].startswith("位置づけの図の箱に含む文書")
                     for y in x["slide"].shapes if y.has_table for row in y.table.rows for c in row.cells)
     p = rs.doc_map_plan(doc_map.model(cat, [RFP]))

@@ -274,11 +274,14 @@ def people_problems(root: pathlib.Path, recs: list[dict], people: dict | None, r
     for prefix, n in sorted((p, n) for p, n in vers if p in SOURCE_DIRS and n and (not release or p == release)):
         name, ents = f"{prefix}/v{n}", _entries(recs, prefix, n, None)
         changes = [(r, c) for r in ents for c in r.get("changes") or [{}]]
-        lack = [(k, w) for k, w in PERSON_KEYS if any(not c.get(k) for r, c in changes
-                                                 if not (k == "reviewed_by" and str(r.get("kind")) == KIND_TYPO))]
-        if lack and n > 1:
-            out.append(("E4", f"{name} の改版の記録に、{'・'.join(w for _, w in lack)}の無い行がある。"
-                              f"changes の {'・'.join(k for k, _ in lack)} に書く（書くまで改版履歴に「{UNSET}」と出る）"))
+        for r in ents if n > 1 else []:
+            of = "・".join(_ids(r.get("docs"))) or f"{prefix} の全部の文書"
+            for k, c in enumerate(r.get("changes") or [{}], 1):
+                lack = [(key, w) for key, w in PERSON_KEYS if not c.get(key) and not (key == "reviewed_by" and str(r.get("kind")) == KIND_TYPO)]
+                if lack:
+                    out.append(("E4", f"{name}（{of}）の改版の記録の {k} 件目に、{'・'.join(w for _, w in lack)}が無い。changes の {k} 件目に "
+                                      f"{'・'.join(key for key, _ in lack)} を書く（書くまで改版履歴に「{UNSET}」と出る）。"
+                                      "名前の分からない人は、参画者の表に役割だけの行を足して、その ID を書く"))
         for x in dict.fromkeys(y for _, c in changes for y in _ids(c.get("by")) + _ids(c.get("reviewed_by")) if not IS_PERSON.fullmatch(y)):
             out.append((WRONG, f"{name} の改版者かレビュー者「{x}」が参画者の ID（SH-…）でない。受け持つ人の ID を書く。道具の名前は書かない"))
         used = [x for r, c in changes for x in _ids(c.get("by")) + _ids(c.get("reviewed_by")) + _who(r)]

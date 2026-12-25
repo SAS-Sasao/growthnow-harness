@@ -2586,6 +2586,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
            base_stamp: bool = True) -> dict:
     """slides: build（formats に pptx を持つ文書のスライドを作る。原本と生成器が作った時から変わっていなければ作り直さない）・
     plan（作らずに置き場所だけ決める。--check が使う）。office_fit: off（既定）・auto（PowerPoint があれば測って直す）。"""
+    gap = DP.legend_gap()
+    if gap:   # 段の表の無い目録のまま作ると、phase で決まる文書（インフラ）を 90-その他 に作る。1 つも作らずに止める
+        raise DP.MigrationError(gap)
     today = today or source_date(root)
     catalog, notes = render_forms.load_catalog(root)
     if slides != "plan" and out.resolve() == (root / OUT).resolve():   # 前の構成の案件は、作る前に移す（tools/deliverable_paths.py）
@@ -3153,6 +3156,10 @@ def main(argv=None) -> int:
         if not out.exists():
             print(f"render --check: {OUT}/ がまだ無い（各チームの最後の段で render.py を回してコミットする）。照合しない")
             return 0
+        gap = DP.legend_gap()
+        if gap:
+            print(f"render --check: {gap}")
+            return 1
         kept: list[str] = []
         diffs = check(root, out, kept)
         cat = render_forms.load_catalog(root)[0]

@@ -462,3 +462,65 @@ def test_道具が変わらなければ作り直さない(harness, tmp_path, mon
     write(harness, "payload/.claude/agents/a.md", "agent a v2\n")
     plan = sync_projects.compute(harness, p)
     assert not sync_projects.needs_render(plan, p)
+
+
+# ---------------------------------------------------------------- 案件が目録を直している案件の同期（#106 の 3 回目のレビュー 3-1）
+PAYLOAD = pathlib.Path(__file__).resolve().parents[2] / "payload"
+UV = ["uv", "--project", str(PAYLOAD), "run", "python"]   # 案件の道具を、汎用版の payload の依存で回す
+INFRA_08 = {   # 0.8 の置き場所 → 今の置き場所（インフラの文書は phase の工程へ。設計の工程は段のフォルダの下）
+    "60-インフラ/DOC-I01_インフラ方針書": "20-要件定義/DOC-I01_インフラ方針書",
+    "60-インフラ/DOC-I02_インフラ設計書": "30-設計/31-基本設計/DOC-I02_インフラ設計書",
+    "60-インフラ/DOC-I11_環境一覧": "30-設計/31-基本設計/DOC-I11_環境一覧",
+    "60-インフラ/DOC-I12_パラメータシート": "30-設計/31-基本設計/DOC-I12_パラメータシート",
+}
+
+
+def _infra_files(folder: str) -> list[str]:
+    did, name = folder.rsplit("/", 1)[1].split("_", 1)
+    return [f"{folder}/{did}_{name}.html", f"{folder}/_レビュー/DOC-P15_レビュー指摘表_{did}_{name}.xlsx"]
+
+
+def test_案件が目録を直していると_同期は移さずに止めて案内し_衝突を解いてもう一度で正しい所へ移る(tmp_path, capsys, monkeypatch):
+    import shutil
+    h = tmp_path / "harness"
+    write(h, "harness.yaml", MANIFEST.replace("- tools/**\n", "- tools/**\n      - docs/documents.yaml\n"))
+    shutil.copytree(PAYLOAD / "tools", h / "payload/tools", ignore=shutil.ignore_patterns("__pycache__"))
+    now = (PAYLOAD / "docs/documents.yaml").read_text(encoding="utf-8")
+    old = yaml.safe_load(now)
+    for k in ("by_phase", "subfolders"):   # 前の版の目録には段の表が無い
+        old["legend"].pop(k)
+    write(h, "payload/docs/documents.yaml", yaml.safe_dump(old, allow_unicode=True, sort_keys=False))
+    write(h, "payload/CLAUDE.md", "# {{PROJECT_NAME}}\n")
+    write(h, "payload/uv.lock", "\n")
+    p = create(h, tmp_path)
+    cat = p / "docs/documents.yaml"
+    cat.write_text(cat.read_text(encoding="utf-8") + "# 案件で足した注記\n", encoding="utf-8")   # 案件が目録を直した
+    for rel in [f for x in INFRA_08 for f in _infra_files(x)]:
+        write(p, f"deliverables/{rel}", f"0.8 の中身: {rel}\n")
+    git(p, "add", "-A")
+    git(p, "commit", "-q", "-m", "0.8 の成果物と目録の直し")
+    before = {x.relative_to(p).as_posix() for x in (p / "deliverables").rglob("*") if x.is_file()}
+
+    write(h, "payload/docs/documents.yaml", now)   # 汎用版は段の表を足した
+    write(h, "payload/tools/_v2.py", "# 道具が変わった\n")
+    monkeypatch.setattr(sync_projects, "MIGRATE", [*UV, "tools/deliverable_paths.py", "migrate"])
+    monkeypatch.setattr(sync_projects, "RENDER", [*UV, "tools/render.py", "--office-fit", "off"])
+    assert sync_projects.main(["--harness", str(h), "--path", str(p), "--no-pr"]) == 0
+    body = capsys.readouterr().out
+    assert "docs/documents.yaml" in body and (p / ".harness/conflicts/docs/documents.yaml").is_file()   # 目録は衝突として残る
+    for x in ("目録の衝突を先に解いてから", ".harness/conflicts/docs/documents.yaml", "legend.by_phase", "tools/render.py"):
+        assert x in body, body   # PR の本文に、解く所と打つ命令を出す
+    now_files = {x.relative_to(p).as_posix() for x in (p / "deliverables").rglob("*") if x.is_file()}
+    assert now_files == before, sorted(now_files ^ before)   # 1 件も移さず、作り直しも何も作らない
+    assert not (p / "deliverables/90-その他").exists()
+
+    shutil.copy2(p / ".harness/conflicts/docs/documents.yaml", cat)   # 人が衝突を解く（汎用版の目録を採る）
+    git(p, "add", "-A")
+    git(p, "commit", "-q", "-m", "目録の衝突を解いた")
+    r = subprocess.run([*UV, "tools/deliverable_paths.py", "migrate"], cwd=p, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    out = p / "deliverables"
+    for old_dir, new_dir in INFRA_08.items():
+        for rel in _infra_files(old_dir):
+            assert (out / rel.replace(old_dir, new_dir, 1)).is_file(), (rel, r.stdout)
+    assert not (out / "60-インフラ").exists() and not (out / "90-その他").exists()

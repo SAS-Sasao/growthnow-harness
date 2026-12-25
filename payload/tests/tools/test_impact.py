@@ -463,3 +463,61 @@ def test_決定を変えても下流の組は出ないので_affects_の先を�
     other = _case_root(tmp_path, "fr")
     edit(other, FR, "name: 受注登録,", "name: 受注登録（電話）,")
     assert "決定の変更は" not in impact.stage_markdown(impact.run_stage(other, "設計", "req/v1", None))   # 決定が変わらなければ出さない
+
+
+# ---------------------------------------------------------------- 見直し（7eb0726f）の F: 取り下げ・削除・付け替え・設計だけ
+# 要件の FN-001 の行が無くなると、起点のいちばん前の行は設計の機能一覧の行になる。設計の行から同じ段の決定表へはたどらず
+# （同じ段は、その段のチームが直す）、受け入れへは設計の段から届く。たどれない組は、回す段までの組は要確認、後の段の組は
+# 「後の段で確かめる」に戻す（記録の確認済の行を今の原本と比べ直す。起点に出たかに依らない）
+GONE = {"設計": {"設計の機能一覧", "設計の決定表"}, "受け入れ": {"受け入れ"}, "単体テスト仕様": {"単体テスト仕様"}}
+ALL4 = set(PAIRS)
+REQ_ROW = "  - {id: FN-001, name: 受注登録（電話）, br: [BR-001]}\n"
+# (変えた所, 確認済にする前の変更, 確認済の後の変更, 戻る組, 回す段ごとの直に届く組, 理由)
+CHANGES_F = [
+    ("要件の変更を取り下げて元に戻す", (FR, "name: 受注登録,", "name: 受注登録（電話）,"), (FR, "受注登録（電話）", "受注登録"), ALL4, DIRECT,
+     "下流は取り下げた変更に合わせたまま。比べる元と今が同じになり起点が 0 件でも、記録の指紋と今の原本は違う"),
+    ("要件の行を消す", (FR, "name: 受注登録,", "name: 受注登録（電話）,"), (FR, REQ_ROW, ""), ALL4, GONE,
+     "どの組の指紋にも要件の行が入っていた。残るのは設計の行で、たどれる先は上の GONE"),
+    ("要件の ID を付け替える", (FR, "name: 受注登録,", "name: 受注登録（電話）,"), (FR, "{id: FN-001, name: 受注登録（電話）", "{id: FN-009, name: 受注登録（電話）"),
+     ALL4, GONE, "FN-001 にとっては要件の行を消したのと同じ（FN-009 は下流の無い新しい起点）"),
+    ("要件は同じで設計の行だけが変わる", (FNS, "rules: [RL-01]}", "rules: [RL-01], timeout: 30}"), (FNS, "timeout: 30", "timeout: 60"),
+     {"受け入れ", "単体テスト仕様"}, DIRECT,
+     "要件は比べる元と同じなので、設計の組はもともと出ない（記録に無い）。受け入れ・単体テスト仕様の組の指紋には設計の行が入る"),
+]
+
+
+def _confirmed_after(root, first):
+    edit(root, *first)
+    at = {}
+    for stage in ("設計", "受け入れ", "単体テスト仕様"):
+        for p in impact.run_stage(root, stage, "req/v1", None, record=True)["pairs"]:
+            impact.confirm(root, p["id"], by="担当", result="直した", today="2026-12-25")
+            at.setdefault(p["id"], stage)
+    return at
+
+
+def test_取り下げ_削除_付け替え_設計だけの変更でも_確認済を今の原本と比べ直して戻す(tmp_path):
+    bad, n = [], 0
+    for change, first, then, back, direct, why in CHANGES_F:
+        for stage in ("設計", "受け入れ", "単体テスト仕様"):
+            root = _case_root(tmp_path, f"f{len(bad)}-{n}")
+            at = _confirmed_after(root, first)
+            before = (root / then[0]).read_text(encoding="utf-8")
+            edit(root, *then)
+            assert (root / then[0]).read_text(encoding="utf-8") != before, change   # 書き換えが当たった
+            impact.run_stage(root, stage, "req/v1", None, record=True)
+            got = _status(root)
+            for key, (pid, pstage) in PAIRS.items():
+                n += 1
+                if pid not in at:
+                    want = None   # 確認済にしていない組（記録に無い）。比べ直しで新しく足さない
+                elif key not in back:
+                    want = "確認済"
+                elif impact.ORDER[pstage] < impact.ORDER[stage] or key in direct[stage]:
+                    want = impact.STALE
+                else:
+                    want = impact.DEFERRED
+                if got.get(pid) != want:
+                    bad.append((change, stage, key, f"確認した段 {at.get(pid)}", f"期待 {want}", f"実際 {got.get(pid)}", why))
+    assert n == len(CHANGES_F) * 3 * len(PAIRS) == 48
+    assert not bad, "\n".join(map(str, bad))

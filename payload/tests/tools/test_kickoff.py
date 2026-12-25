@@ -498,9 +498,9 @@ def test_KO_UT_39_未確認と確認中には期限が要る(tmp_path, cl, statu
     doc = _agreed(cl)
     doc["agreements"]["review"].update({"status": status, "due": ""})
     msgs = [m for _, c, m in kickoff.check(doc, cl, root, today=TODAY) if c == "PK1"]
-    assert any("成果物のレビュー期限" in m and "期限" in m for m in msgs)
+    assert any("成果物のレビュー期限" in m and "agreements.review.due" in m for m in msgs)
     doc["agreements"]["review"]["due"] = "2027-01-20"
-    assert not any("成果物のレビュー期限" in m for _, c, m in kickoff.check(doc, cl, root, today=TODAY))
+    assert not any("agreements.review" in m for _, c, m in kickoff.check(doc, cl, root, today=TODAY))   # 値の未記入（KO.6）は別の指摘
 
 
 @pytest.mark.parametrize("v", ["未定", "TBD", "tbd", "検討中", "-", "－", "  ", ["未定"], {"name": "TBD"}, [{"name": "-"}]])

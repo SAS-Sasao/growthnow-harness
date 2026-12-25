@@ -1128,16 +1128,69 @@ def check_unit_tests(repo: Repo, rep: Report):
             found |= ids
     if not repo.units:
         return
-    for i in sorted(unit_test_scope(repo, rep) - found):
-        rep.err("U3", "tests/unit/", f"{i} のテストが無い")
+    for i, why in sorted(unit_test_scope(repo, rep, found).items()):
+        if i not in found:
+            rep.err("U3", "tests/unit/", f"{i} （{why}）のテストが無い")
 
 
-def unit_test_scope(repo: Repo, rep: Report) -> set[str]:
-    """テストが要る UT の ID: 最新の凍結の版の本文の features に入っていて、確定の一覧（test_lock.py）がある feature の UT。
-    実装は feature ごとの周なので、まだ周の来ていない feature の分は求めない。
-    UT の機能は fn の列の先頭（無ければ出どころからたどる）。機能を受け持つ feature は、その @FN を一番多く付けている
-    feature（同じ数なら全部）。タグを付けた feature の全部にすると、ほかの feature の筋書きが 1 回触れただけの機能の分まで
-    1 周で求めることになる。どの feature も受け持たない UT は、全部の feature が対象になったときに求める。"""
+def unit_owners(repo: Repo, features: list[str]) -> dict[str, tuple[set[str], str]]:
+    """UT の ID → (受け持つ feature, その理由)。実装は feature ごとの周なので、UT はそれを作る feature に求める。
+    1. 機能を選ぶ: fn の列の先頭（無ければ出どころからたどった機能の全部）。ただし、作るモジュール（target.module）の機能
+       （modules.yaml の fn）に先頭が無く、fn の列の後ろにあれば、そちら（受注のデータを移行の道具で入れる UT は、移行が作る）
+    2. feature を選ぶ: その @FN を一番多く付けている feature。タグを付けた feature の全部にすると、ほかの feature の筋書きが
+       1 回触れただけの機能の分まで 1 周で求めることになる
+    3. 同じ数なら、その中で、作るモジュールの機能の @FN を一番多く付けている feature。絞れなければ全部（どの周でも求める）
+    どこかで手がかりが無ければ、手前の決め方に戻す。feature の無い UT は、全部の feature が対象になったときに求める。"""
+    import freeze_scope
+    tags: dict[str, dict[str, int]] = {}                           # 機能 → {feature: @FN を付けた回数}
+    for name, f in zip(features, repo.features):
+        for block in freeze_scope._tag_blocks(f):
+            for t in block:
+                if t.startswith("FN-"):
+                    tags.setdefault(t, {})
+                    tags[t][name] = tags[t].get(name, 0) + 1
+
+    def most(fns: list[str]) -> set[str]:
+        total: dict[str, int] = {}
+        for fn in fns:
+            for name, k in tags.get(fn, {}).items():
+                total[name] = total.get(name, 0) + k
+        return {n for n, k in total.items() if k == max(total.values())}
+
+    made = {str(m.get("id")): [str(x) for x in as_list(m.get("fn"))] for m in items_of(repo.d("modules.yaml"))}
+    derived = freeze_scope.functions_by_id(repo) if any(not ut.get("fn") for _, ut in repo.units) else {}
+    out: dict[str, tuple[set[str], str]] = {}
+    for _where, ut in repo.units:
+        uid = str(ut.get("id"))
+        written = [str(x) for x in as_list(ut.get("fn")) if str(x).startswith("FN-")]
+        fns = written[:1] or sorted(derived.get(uid, set()))
+        target = ut.get("target")
+        module = str(target.get("module")) if isinstance(target, dict) else ""
+        makes = made.get(module, [])
+        later = [fn for fn in written[1:] if fn in makes and fn in tags]
+        by = ""
+        if later and written[0] not in makes:
+            fns, by = later[:1], f"{module} が作る "
+        owners: set[str] = set()
+        why = []
+        for fn in fns:
+            top = most([fn])
+            note = f"{by}{fn} の @ が一番多い"
+            if len(top) > 1:
+                picked = top & most(makes)
+                note = f"{by}{fn} の @ は同じ数で、" + (f"{module} の機能の @ が一番多い" if picked else "作るモジュールからも 1 つに絞れない")
+                top = picked or top
+            if top:
+                owners |= top
+                why.append(note)
+        out[uid] = (owners, "・".join(why))
+    return out
+
+
+def unit_test_scope(repo: Repo, rep: Report, found: set[str]) -> dict[str, str]:
+    """テストが要る UT の ID → 受け持ちの feature とその理由: 最新の凍結の版の本文の features に入っていて、確定の一覧
+    （test_lock.py）がある feature の UT。まだ周の来ていない feature の分は求めない。受け持ちは unit_owners で決める。
+    feature ごとの UT の数と抜けの数（found に無い数）を情報の行に出す。"""
     import freeze_scope
     import test_lock
     base = repo.root / freeze_scope.FEATURES_DIR
@@ -1148,7 +1201,7 @@ def unit_test_scope(repo: Repo, rep: Report) -> set[str]:
         if locks:
             rep.warn("U3", test_lock.LOCKS, "確定の一覧はあるが、凍結の版のタグ spec/v* が手元に無いので、単体テストの抜けを見ていない"
                                             "（浅い checkout なら git fetch --tags）")
-        return set()
+        return {}
     body = test_lock.git(repo.root, "tag", "-l", "--format=%(contents)", tag).stdout
     line = re.search(r"^features: (.*)$", body, re.M)
     names = line[1].split() if line else ["all"]   # features の行の無い版は、部分の凍結より前の形（全部の凍結）
@@ -1179,25 +1232,19 @@ def unit_test_scope(repo: Repo, rep: Report) -> set[str]:
                      f"確定の一覧 {lock} が {freeze_scope.FEATURES_DIR} のどれにも当たらない（その分の単体テストの抜けは見ていない）")
         locked |= hit
     target = frozen & locked
-    if target == set(features):
-        need = {ut.get("id") for _, ut in repo.units}
-    else:
-        owners: dict[str, dict[str, int]] = {}                     # 機能 → {feature: @FN を付けた回数}
-        for name, f in zip(features, repo.features):
-            for tags in freeze_scope._tag_blocks(f):
-                for t in tags:
-                    if t.startswith("FN-"):
-                        owners.setdefault(t, {})
-                        owners[t][name] = owners[t].get(name, 0) + 1
-        main = {fn: {n for n, k in c.items() if k == max(c.values())} for fn, c in owners.items()}
-        derived = freeze_scope.functions_by_id(repo) if any(not ut.get("fn") for _, ut in repo.units) else {}
-        need = set()
-        for _where, ut in repo.units:
-            own = [str(x) for x in as_list(ut.get("fn")) if str(x).startswith("FN-")][:1] or derived.get(str(ut.get("id")), set())
-            if any(main.get(fn, set()) & target for fn in own):
-                need.add(ut.get("id"))
-    rep.add("info", "U3", "tests/unit/", f"単体テストの抜けを見るのは、凍結して確定した feature {len(target)} 本の UT {len(need)} 件"
-                                         f"（単体テスト仕様は全部で {len(repo.units)} 件）")
+    owners = unit_owners(repo, features)
+    whole = target == set(features)
+    need = {i: f"{'・'.join(sorted(o))} の受け持ち。{why}" if o else "受け持ちの feature は無いが、全部の feature が確定した"
+            for i, (o, why) in owners.items() if o & target or (whole and not o)}
+    groups = [(f, [i for i in need if f in owners[i][0]]) for f in sorted(target)]
+    groups.append(("受け持ちなし", [i for i in need if not owners[i][0]]))
+    counts = " / ".join(f"{name}: UT {len(ids)} 件・抜け {len(set(ids) - found)} 件" for name, ids in groups if ids)
+    rest = sorted(i for i, (o, _) in owners.items() if not o and i not in need)
+    rep.add("info", "U3", "tests/unit/",
+            f"単体テストの抜け {len(set(need) - found)} 件" + (f"（{counts}）" if counts else "")
+            + f"。見るのは、凍結して確定した feature {len(target)} 本の UT {len(need)} 件（単体テスト仕様は全部で {len(repo.units)} 件）"
+            + (f"。受け持ちなしの {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）は、全部の feature が確定したときに求める"
+               if rest else ""))
     return need
 
 

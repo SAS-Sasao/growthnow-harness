@@ -615,3 +615,61 @@ def test_中間の判断3_古い全体テスト計画は同期しただけでは
     split = [r for r in res if "外部結合テスト" in r[3]]
     assert split and all(lv == "warn" for lv, *_ in graded(split))
     assert any(lv == "error" for lv, *_ in graded(split, "req"))
+
+
+# ── 2 回目の独立のレビュー（D1・D2・E1） ──
+def _ran(xts, rec):
+    xts = copy.deepcopy(xts)
+    for t in xts["items"]:
+        for p in t["patterns"]:
+            p["ran"] = [rec]
+    return xts
+
+
+def test_D1_済みに数えるのは日付と合格のある本物の記録だけ_不合格と記録の不足を別に出す(tmp_path, capsys):
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "2027-09-10", "result": "不合格"})})
+    LC.main(["--root", str(root), "--counts"])
+    assert "外部結合 未実施 0 本・不合格 9 本・記録の不足 0 本" in capsys.readouterr().out
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物"})})
+    LC.main(["--root", str(root), "--counts"])
+    assert "外部結合 未実施 0 本・不合格 0 本・記録の不足 9 本" in capsys.readouterr().out
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "2027-09-10", "result": "合格"})})
+    LC.main(["--root", str(root), "--counts"])
+    assert "外部結合 未実施 0 本・不合格 0 本・記録の不足 0 本" in capsys.readouterr().out
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "模擬", "date": "2027-09-10", "result": "合格"})})
+    LC.main(["--root", str(root), "--counts"])
+    assert "外部結合 未実施 9 本" in capsys.readouterr().out                      # 模擬は済みに数えない
+
+
+def test_D1_回した記録の知らないキーと値は誤り(tmp_path):
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本番", "on": "2027-09-10", "result": "OK"})})
+    errs = [m for l, m in lv(root, "LV2", "error")]
+    assert sum("ran" in m and "with" in m and "本番" in m for m in errs) == 9
+    assert sum("ran" in m and "result" in m and "OK" in m for m in errs) == 9
+    assert sum("ran" in m and "知らないキー" in m and "on" in m for m in errs) == 9
+    root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "9 月 10 日", "result": "合格"})})
+    assert sum("date" in m and "9 月 10 日" in m for l, m in lv(root, "LV2", "error")) == 9
+
+
+def test_D2_前か後の機能が業務の表に書かない組は_CRUD_では決められないので要る行に残す(tmp_path):
+    br = copy.deepcopy(BR)
+    br["processes"][0]["flow"].insert(2, {"id": "BP-01-S02b", "kind": "system", "actor": "AR-01", "means": "auto", "fn": "FN-005",
+                                          "step": "販売許可を確かめる"})
+    funcs = copy.deepcopy(FUNCS)
+    funcs["items"].append({"id": "FN-005", "name": "販売許可確認"})
+    crud = {"items": [{"fn": "FN-001", "entity": "受注", "ops": "C"}, {"fn": "FN-005", "entity": "販売許可", "ops": "R"},
+                      {"fn": "FN-003", "entity": "出荷指示", "ops": "CR"}]}
+    root = make(tmp_path, **{f"{R}/02-business/business-requirements.yaml": br, f"{D}/01-functions/functions.yaml": funcs,
+                             f"{D}/04-data/crud.yaml": crud})
+    rows = {r["target"]: r for r in LC.derive(repo(root)) if r["level"] == "内部結合"}
+    assert not rows["BP-01: FN-001→FN-005"]["optional"] and not rows["BP-01: FN-005→FN-003"]["optional"]
+
+
+def test_E1_内部結合の数と表は_links_の申告であって手順との照合はしていないと書く(tmp_path, capsys):
+    LC.main(["--root", str(make(tmp_path)), "--counts"])
+    out = capsys.readouterr().out
+    assert "つなぎを申告した（手順との照合はしていない）" in out and "| 確かめた |" not in out
+    import design_books as DB
+    from test_level_books import model
+    _, _, note = DB.view_rows(model(), "it_links")
+    assert "申告" in note and "手順との照合はしていない" in note

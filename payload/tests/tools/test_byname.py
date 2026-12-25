@@ -247,6 +247,21 @@ def test_BN_UT_29_記録表にいないレビュー者(tmp_path, log, want):
     assert [n for _, n in REV.not_in_ledger(r, [dict(zip(("version", "person", "work"), x)) for x in log], PP)] == want
 
 
+def test_BN_UT_30_抜けの文だけで直す所が分かる(tmp_path):
+    rec = {**V2, "docs": ["DOC-R01", "DOC-R02"], "changes": [lacking()["changes"][0], {"by": "SH-11", "summary": "画面を足した"}]}
+    old = {k: v for k, v in V2.items() if k != "changes"}
+    (_, a), = found(tmp_path, rec)
+    assert all(w in a for w in ("req/v2", "DOC-R01・DOC-R02", "2 件目", "place", "reviewed_by", "役割だけの行")) and "by・" not in a
+    (_, b), = found(tmp_path, old)
+    assert all(w in b for w in ("req/v2", "req の全部の文書", "1 件目", "changes", "by・place・reviewed_by"))
+
+
+def test_BN_UT_31_名前の無い人は_ID_で書けば通る(tmp_path):
+    pp = {**PP.by_id, "SH-21": {"id": "SH-21", "role": "業務の担当"}}
+    assert not found(tmp_path, lacking(by="SH-21"), people_=pp)
+    assert [r for r, _ in found(tmp_path, lacking(by="業務の担当（名前は未確認）"), people_=pp)] == ["誤り"]
+
+
 def test_仕様の行には全部試験がある():
     items = yaml.safe_load((HERE / "specs/byname.yaml").read_text(encoding="utf-8"))["items"]
     have = " ".join(n for n in globals() if n.startswith("test_"))

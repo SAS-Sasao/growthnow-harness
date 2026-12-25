@@ -333,6 +333,34 @@ paths:
 """
 
 
+def real_tables(made: dict, raw: dict) -> list[str]:
+    """エンティティの表の名前（物理名）は、原本の形の例の値（order_header）を残す。書き込みの場所の文（ここにテーブル名を書く）は
+    表の名前の形でないので、結合テストの evidence の欄が指すと検査の誤りになり、雛形の成績書に誤りの文が出る（雛形は書き方の正しい見本にする）。"""
+    out = []
+    for rel, (data, _) in made.items():
+        t = str((raw.get(rel) or {}).get("table") or "")
+        if "/entities/" in rel and isinstance(data, dict) and re.match(r"^[a-z][a-z0-9_]*$", t):
+            data["table"] = t
+            out.append(t)
+    return out
+
+
+def fit_evidence(data: dict, tables: list[str]) -> dict:
+    """結合テストの evidence の欄を、空の原本の中で書き方の正しい見本にする: 手順の番号は手順の数に収め、表はエンティティの表を指す。"""
+    for it in data.get("items") or []:
+        for p in (it.get("patterns") or []) if isinstance(it, dict) else []:
+            if not isinstance(p, dict):
+                continue
+            n = max(1, len(p.get("steps") or []))
+            for e in p.get("evidence") or []:
+                if isinstance(e, dict) and isinstance(e.get("step"), int):
+                    e["step"] = min(max(1, e["step"]), n)
+                for d in (e.get("db") or []) if isinstance(e, dict) else []:
+                    if isinstance(d, dict) and tables:
+                        d["table"] = tables[0]
+    return data
+
+
 def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict[str, str]:
     """空の原本を dest の下に書く。返すのは {相対パス: 本文}。"""
     shp, fixed = shapes(root), fixed_values(root)
@@ -343,8 +371,11 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
         if s:
             made[rel] = (blank(s["data"], "", s["comments"], fixed, pathlib.PurePosixPath(rel).name), s["comments"])
             defined_ids(made[rel][0], ids)
+    tables = real_tables(made, {rel: shp[key]["data"] for rel, key in source_paths(catalog).items() if shp.get(key)})
     for rel, (data, comments) in made.items():
         data = point_refs(data, ids)
+        if rel.endswith("/integration-tests.yaml"):
+            data = fit_evidence(data, tables)
         if rel.endswith("/functions.yaml"):   # process は業務要件では業務フロー、機能一覧では処理の手順
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに業務フローを書く", "ここに処理の手順を書く"))
         if rel.endswith(("/legacy-spec.yaml", "/traceability.yaml")):   # function は設計では関数、現行の引き継ぎの原本では機能

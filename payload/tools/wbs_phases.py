@@ -656,7 +656,7 @@ def check(plan: dict, phases: list[dict]) -> list[tuple[str, str, str]]:
 
 
 def check_kinds(root: pathlib.Path, plan: dict) -> list[tuple[str, str, str]]:
-    """W12（警告）: 結合テストのシナリオの段（内部結合・外部結合。外部 IF を通るかで決まる）の行を置くフェーズが大日程に無い。
+    """W12（警告）: 内部結合・外部結合テストのシナリオ（段は原本で決まる。integration-tests は内部結合、external-tests は外部結合）の行を置くフェーズが大日程に無い。
     そのシナリオの WBS の行は作られない（独立レビュー F9: 黙って落ちていた）。"""
     import wbs_plan as WP
     if not isinstance(plan, dict) or not any(isinstance(r, dict) for r in plan.get("schedule") or []):
@@ -670,8 +670,8 @@ def check_kinds(root: pathlib.Path, plan: dict) -> list[tuple[str, str, str]]:
     for kind in (WP.INNER, WP.OUTER):
         n = sum(1 for v in levels.values() if v == kind)
         if n and kind not in pk:
-            why = "外部 IF を通る" if kind == WP.OUTER else "システムの中で完結する"
-            out.append(("warn", "W12", f"{why}結合テストのシナリオが {n} 件あるが、その行を置くフェーズ（{kind}）が大日程の第 1 階層に無い。"
+            why = "外部結合テストの原本（external-tests.yaml）の" if kind == WP.OUTER else "内部結合テストの原本（integration-tests.yaml）の"
+            out.append(("warn", "W12", f"{why}シナリオが {n} 件あるが、その行を置くフェーズ（{kind}）が大日程の第 1 階層に無い。"
                                        f"シナリオの WBS の行は作られない。第 1 階層に {kind} を足すか、wbs.phase_kinds で置くフェーズを決める"))
     return out
 

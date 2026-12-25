@@ -3,6 +3,7 @@
 高さを指定しない行は、開いた側が標準の高さ（字の大きさを見ない値）で描く。字が罫線に触れて見え、最初に目につく。
 高さは字の大きさと折り返しの行数から決める。Office が無くても、保存した xlsx の行の高さと字の大きさの比で確かめられる。
 """
+import datetime as dt
 import pathlib
 import warnings
 
@@ -76,6 +77,66 @@ def test_自前の_WBS_も_線表の日付が右に並ぶ見出しの行まで_�
     assert low_rows(tmp_path / "w.xlsx") == []
     ws = load_workbook(tmp_path / "w.xlsx").worksheets[0]
     assert ws.row_dimensions[W.HEAD].height < 3 * ST.pt("table_head", "excel") * DL.LINE   # 見出しは 2 行。隠した列の幅で数えると 6 行分になる
+
+
+def narrow_dates(path: pathlib.Path) -> list[tuple[str, str, float, float]]:
+    """日付の書式のセルのうち、一番幅を取る日付（2026/12/28）が入らない列。(シート, 列, 今の幅, 要る幅)。
+
+    入らない日付は「#######」になり読めない。値が数か空（後で書く欄）か数式のセルを見る。線表の日の行（書式「d」）は年を持たないので外す。"""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        wb = load_workbook(path)
+    out = set()
+    for ws in wb.worksheets:
+        if ws.sheet_state != "visible":
+            continue
+        widths, (anchors, inner) = DL.col_widths(ws), DL.merges(ws)
+        for row in ws.iter_rows():
+            for c in row:
+                if (c.row, c.column) in inner or "yy" not in str(c.number_format).lower() or (
+                        isinstance(c.value, str) and not c.value.startswith("=")):
+                    continue
+                have, need = DL.avail_width(widths, anchors, c.row, c.column), DL.date_width(DL.font_size(c))
+                if have < need:
+                    out.add((ws.title, c.column_letter, have, need))
+    return sorted(out)
+
+
+def _wbs(path: pathlib.Path) -> pathlib.Path:
+    import wbs_sheet as W
+    import yaml
+    plan = yaml.safe_load((pathlib.Path(__file__).resolve().parents[2] / "templates/sheets/sample-wbs.yaml").read_text(encoding="utf-8"))
+    assert W.build(plan, path, "2026-12-20") == []
+    return path
+
+
+def test_全部の_Excel_の日付の列は_一番幅を取る日付が入る幅を持つ(out, tmp_path):
+    books = [*sorted(out.rglob("*.xlsx")), _wbs(tmp_path / "DOC-P02_WBS.xlsx")]
+    assert {p.name: x for p in books if (x := narrow_dates(p))} == {}
+
+
+def test_WBS_の左の表の全体の幅は_日付の列を広げても前と同じ(tmp_path):
+    """日付の列に足す分は、余っている列から回す。左の表が広がると線表が右へ押される（オーナー指摘 8d）。"""
+    import wbs_sheet as W
+    wb = load_workbook(_wbs(tmp_path / "w.xlsx"))
+    before = {"要件定義": 127.9, "基本設計": 125.8, "実装（開発・単体テスト）": 116.0, "テスト": 124.0, "移行": 124.0}
+    assert {n: round(sum(wb[n].column_dimensions[W.L(k)].width for k, _, _ in W.COLS), 1) for n in before} == before
+
+
+def test_WBS_の見出しの上の線は_左の表の全部の列で途切れない(tmp_path):
+    """線は見出しのセルの上の罫。すぐ上の行のセルが下の罫（凡例の札の白い枠）を持つと、Excel は太いほうを描いて線が隠れる。"""
+    import wbs_sheet as W
+    ws = load_workbook(_wbs(tmp_path / "w.xlsx")).worksheets[0]
+    for j in range(1, len(W.COLS) + 1):
+        up, head = ws.cell(row=W.HEAD - 1, column=j).border.bottom, ws.cell(row=W.HEAD, column=j).border.top
+        assert head.style == "medium" and (up is None or up.style is None), (j, up and up.style)
+
+
+# ---------------------------------------------------------------- 内の輪: doc_layout.date_width
+@pytest.mark.parametrize(("pt", "measured"), [(10, 10.75), (9.5, 9.75), (9, 9.25)])
+def test_日付の要る幅は_本物の_Excel_で測った入る幅より広く_広げすぎない(pt, measured):
+    """measured: 本物の Excel（16.0）の PDF で「2026/12/28」が「#」にならなかった最小の幅（0.25 刻み。縮尺 100〜14% のうち一番要る値。2026-12-25）。"""
+    assert measured + 0.25 <= DL.date_width(pt) <= measured + 0.75
 
 
 # ---------------------------------------------------------------- 内の輪: doc_layout.fit_heads

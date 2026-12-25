@@ -47,7 +47,7 @@ model: opus
 1. 最新の凍結の版を確かめる: `git tag --list 'spec/v*' --sort=-v:refname | head -1`。**無ければ止める**（設計の凍結を待つ）。部分の凍結のとき、版の本文の feature の一覧を見る: `git tag -l --format='%(contents)' <タグ> | sed -n 's/^features: //p'`。`all` でなく、この feature が一覧に無ければ**止める**（その feature の設計のレビューと凍結を待つ。loop:blocked）
 2. 凍結した版と作業のブランチで `specs/` に差が無いことを確かめる: `git diff <タグ> -- specs/`。差があれば止める
 3. 改訂のとき: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ。前に確定した一覧は、段 1 の前に `uv run python tools/test_lock.py unlock --feature <名前>` で解き（新しい凍結の版で `specs/` が変わったときだけ解ける）、段 1 の終わりに lock し直す。「続き」で一覧がすでにあるテストは書き直させない（新しいテストだけ足して lock する）
-4. 作業の計画（対象のシナリオ・単体テスト仕様の UT）を PR の本文の表に書く。この周で書く UT は、feature が受け持つ機能の分（UT の `fn` の先頭の FN に、その `@FN` を一番多く付けた feature が受け持つ）。確定の後の `spec_check.py --build` の U3 は、凍結して確定した feature の受け持ちの UT だけに抜けを言う
+4. 作業の計画（対象のシナリオ・単体テスト仕様の UT）を PR の本文の表に書く。この周で書く UT は、feature が受け持つ機能の分（UT の `fn` の先頭の FN に、その `@FN` を一番多く付けた feature が受け持つ。先頭の FN が UT の `target.module` の機能〔`modules.yaml` の `fn`〕に無く、`fn` の後ろにあれば、そちらの FN で決める。同じ数なら、そのモジュールの機能の `@FN` を一番多く付けた feature）。確定の後の `spec_check.py --build` の U3 は、凍結して確定した feature の受け持ちの UT だけに抜けを言う
 
 ## 2. 環境（最初の 1 回）
 

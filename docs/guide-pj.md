@@ -146,7 +146,7 @@ uv run python tools/tailor.py set DOC-R01 pages=出さない
 
 ```bash 案件のリポジトリ
 uv run python tools/estimate.py rates                 # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）
-uv run python tools/estimate.py days                  # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）
+uv run python tools/estimate.py days                  # 作業日数の一覧（days set 基本設計-画面 --step 作成=3 で設定）
 uv run python tools/estimate.py sizes --update        # 見積の前提の規模を数え直す
 uv run python tools/estimate.py calc                  # 算出と、人ごとの工数・金額（--write で結果を原本に残す）
 uv run python tools/estimate.py diff                  # 前回の算出・WBS の積み上げとの差

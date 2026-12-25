@@ -12,6 +12,7 @@ PAYLOAD = pathlib.Path(__file__).resolve().parents[2]
 REQ = "docs/01-requirements"
 DES = "docs/02-design"
 CATALOG = PAYLOAD / "docs/documents.yaml"
+LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 TODAY = "2026-12-23"
 
 SOURCES = {
@@ -104,8 +105,8 @@ SOURCES = {
 def make(tmp: pathlib.Path, sources: dict[str, str] = SOURCES) -> pathlib.Path:
     """原本と目録・選択肢を持つ案件を tmp に作る。"""
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
-    for f in ("documents.yaml", "lists.yaml"):
-        (tmp / "docs" / f).write_text((CATALOG.parent / f).read_text(encoding="utf-8"), encoding="utf-8")
+    for src in (CATALOG, LISTS):
+        (tmp / "docs" / src.name).write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
     for rel, body in sources.items():
         p = tmp / rel
         p.parent.mkdir(parents=True, exist_ok=True)

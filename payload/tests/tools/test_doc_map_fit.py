@@ -301,6 +301,15 @@ def test_たたむと引き継ぎが輪になる組は_たたまない(grid):
     assert {frozenset([*t, *t.values()]) for t in grid._merges(m)} == {frozenset(["DOC-R01", "DOC-R02"]), frozenset(["DOC-R02", "DOC-R03"])}
 
 
+def test_フェーズの文書を全部隠すまとまりは_最後にたたむ(grid):
+    """運用保守の 4 冊が最初に 1 箱になり、そのフェーズに何の文書があるかが図から読めなくなった。"""
+    f = lambda t: [{"to": t, "what": "内容"}]
+    cat = {"legend": {"phases": [{"name": "基本設計", "letters": ["D"]}, {"name": "運用保守", "letters": ["O"]}]},
+           "documents": [{"id": "DOC-D01", "name": "甲", "map_group": "設計", "feeds": f("DOC-D03")}, {"id": "DOC-D02", "name": "乙", "map_group": "設計", "feeds": f("DOC-D03")},
+                         {"id": "DOC-D03", "name": "丙"}, {"id": "DOC-O01", "name": "丁", "map_group": "運用"}, {"id": "DOC-O02", "name": "戊", "map_group": "運用"}]}
+    assert grid.groups(doc_map.model(cat)) == [["DOC-D01", "DOC-D02"], ["DOC-O01", "DOC-O02"]]
+
+
 def test_行を詰めた配置でも_字は箱に入り_崩れない(grid, tmp_path):
     m = doc_map.model(case(tmp_path, "A"), [RFP])
     a, b = grid.fit(m, 888, 329), grid.fit(m, 888, 329, tight=True)

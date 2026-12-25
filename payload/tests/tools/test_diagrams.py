@@ -616,3 +616,42 @@ def test_大日程の行の見出しは名前だけ_フェーズの_ID_を_2_行
     assert not re.search(r"PH-\d", t)                                   # ID の行が無い
     assert t.count("要件定義") <= 2                                     # 行の見出しと矢羽根の中だけ（言い換えの二重が無い）
     assert "PH-1" not in "".join(re.findall(r"<title>([^<]*)</title>", svg_str(html)))
+
+
+def test_体制図の_HTML_も_side_だけで分け_名前が主で_分からなければ役割が主():
+    """独立レビュー T2（2026-12-25）: スライドと同じ原本・同じ決め。部署の会社名で分けない。side の無い人は「所属が未記入」に置く。"""
+    data = {"stakeholders": {"items": [
+        {"id": "SH-01", "role": "営業", "dept": "GrowthNow 営業部", "side": "発注元", "name": "佐藤 一郎"},
+        {"id": "SH-02", "role": "開発側の PM", "dept": "開発部", "side": "開発側", "name": ""},
+        {"id": "SH-03", "role": "倉庫", "dept": "GrowthNow"}]}}
+    html = dg.render_figure("org", data, doc_id="T")
+    _check_fig(html)
+    main = re.findall(r'font-weight="600" text-anchor="middle"><tspan[^>]*>([^<]+)</tspan>', html)
+    sub = re.findall(r'font-weight="400" text-anchor="middle"><tspan[^>]*>([^<]+)</tspan>', html)
+    assert "佐藤 一郎" in main and "開発側の PM" in main and "倉庫" in main
+    assert any(s.startswith("名前は未確認") for s in sub)
+    assert "発注元（1）" in html and "開発側（1）" in html and "所属が未記入（1）" in html
+    assert "部署と役割から推した" not in html
+
+
+@pytest.mark.parametrize("sh,lane_type,org", [
+    ({"id": "SH-08", "role": "医療機関の担当者", "dept": "医療機関"}, "user_ext", "医療機関"),
+    ({"id": "SH-20", "role": "連携先のシステムの持ち主", "dept": "TBD"}, "user_ext", "関係する外部"),
+    ({"id": "SH-16", "role": "開発側の PM", "dept": "TBD"}, "user", "開発側"),
+    ({"id": "SH-02", "role": "営業事務", "dept": "TBD"}, "user", "発注元（部署 TBD）"),
+])
+def test_所属の無い前からの案件でも_業務フローのレーンは_0_9_0_の前と同じ(sh, lane_type, org):
+    """所属（side）を推さないのは体制図だけ。業務フローのレーン・関係図の色・画面の地図・エスカレーション・会議体一覧は、
+    side が無ければ前と同じ見分け（部署と役割から推す）。推さなくすると、社外の人が社内のレーンに入り、図が変わる（独立レビュー W1）。"""
+    import org_layout
+    lane = dg._lane_for({"stakeholders": {"items": [sh]}}, actor=sh["id"])
+    assert (lane["type"], lane["org"]) == (lane_type, org), lane
+    assert dg.side_of(sh) == org_layout.side_or_guess(sh)
+
+
+def test_体制図の_HTML_だけは所属の無い人を推さずに所属が未記入に置く():
+    data = {"stakeholders": {"items": [{"id": "SH-08", "role": "医療機関の担当者", "dept": "医療機関", "name": "佐藤 一郎"},
+                                       {"id": "SH-16", "role": "開発側の PM", "dept": "開発部", "side": "開発側", "name": "鈴木 花子"}]},
+            "plan": {"team": [{"role": "医療機関の担当者", "who": "SH-08"}, {"role": "開発側の PM", "who": "SH-16"}]}}
+    html = dg.fig_org(data, doc_id="DOC-R01")
+    assert "所属が未記入（1）" in html and "発注元の取引先（" not in html

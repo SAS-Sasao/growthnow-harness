@@ -35,6 +35,7 @@
 
 | チーム | 起動 | 書いてよい場所 |
 |---|---|---|
+| PJ 管理 | `/pm-team`（人の手元。PM。初回は要件定義より前） | `docs/00-project/`・`docs/01-requirements/02-business/stakeholders.yaml`・`docs/01-requirements/04-plan/` |
 | 要件定義 | `/req-team`（人の手元。PM） | `docs/01-requirements/`・`docs/00-project/` |
 | 設計 | `/design-team`（人の手元。設計の担当） | `docs/02-design/`・`specs/`・`docs/00-project/` |
 | 実装 | `/env-setup`（環境）→ `/build-loop`（Issue のラベル `loop:run` で Actions。手元でも試せる） | `src/`・`tests/`・`Dockerfile`・`compose.yaml`・`.devcontainer/`・依存の定義と lock |
@@ -175,7 +176,7 @@ escalations:
 - `db/schema.sql`・`db/migrations/` を手で書く（`tools/gen_ddl.py` が作る）
 - タグ `req/*`・`spec/*` を手で打つ。force push。main へ直接 push する
 - クラウドへの反映・削除を手元で打つ（`terraform apply`・`vercel --prod` など。反映は Actions だけ）
-- 発注元名・個人の名前・メールアドレスを要件や仕様に書く（記号か役割で書く）
+- 発注元名・個人の名前を要件・設計・仕様の中身の文・コード・コミットに書く（役割で書く）。メールアドレス・電話番号をどこかに書く。表紙・改版履歴と PJ 管理の文書では参画者を名前で書く（個人の名前の決まりは `.claude/rules/security.md` の「人の名前」）
 - 決まっていないことを推測で埋める。**問合せ一覧（`INQ-NNN`）か未決（`Q-NN`）にする**
 - 確定していない技術を持ち込む（`.claude/rules/tech-stack.md`）
 - 待つために `sleep` で時間を使う。一時のファイル・スクリプトを `/tmp`・`out/`・リポジトリの管理下に置く（**一時のファイルは `.claude/state/tmp/` に置く。Git に入らない**）

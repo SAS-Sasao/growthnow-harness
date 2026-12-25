@@ -15,7 +15,7 @@ import pathlib
 import re
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import tailor
 from inquiries import HIDDEN

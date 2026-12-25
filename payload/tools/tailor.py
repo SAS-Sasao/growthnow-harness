@@ -21,7 +21,7 @@ import datetime as dt
 import pathlib
 import sys
 
-import yaml
+import source_yaml as yaml
 
 import case_type
 import lead_authority as LA

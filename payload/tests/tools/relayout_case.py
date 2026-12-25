@@ -189,6 +189,12 @@ MOVES["10-pm/_review/_DOC-P15_内部レビューの集計_社内.xlsx"] = f"{_SU
 MOVES["10-pm/_review/README.md"] = f"{_SUM}/README.md"
 # 前の構成（0.8.0 より前）には無く、移し替えの後に render が初めて作る文書（移す元が無い）
 NEW = ["00-共通/DOC-X05_案件概要/_DOC-X05_案件概要.html"]
+# 内部結合テスト仕様書の 4 章「機能のつながりとの対応」は画面と機能の原本から作るので、結合テストの原本が無い案件でも html を作る。
+# 章の行が 1 つも無いので Excel は作らない（design_books.list_book）。レビュー指摘表の雛形は文書ごとに置く
+_T03_NEW_DIR = "40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書"
+NEW += [f"{_T03_NEW_DIR}/DOC-T03_内部結合テスト仕様書.html",
+        f"{_T03_NEW_DIR}/_レビュー/雛形/DOC-P15_レビュー指摘表_DOC-T03_内部結合テスト仕様書.xlsx",
+        f"{_T03_NEW_DIR}/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-T03_内部結合テスト仕様書.xlsx"]
 STAYS = ["DOC-X01_成果物一覧.xlsx", "_trace.html", "assets/doc.css", "assets/doc.js", "index.html",
          "_incoming/minutes/2027-01-01_定例.md", "_incoming/done/20270101-000000/plan.md"]
 

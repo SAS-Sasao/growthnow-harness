@@ -206,7 +206,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html" aria-current="page">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html" aria-current="page">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -554,14 +554,21 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">内部結合テスト仕様書</div></td>
 <td>テスト</td>
 <td><a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/42-%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T03_%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T03_%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/42-%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T03_%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T03_%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx">Excel</a></td>
-<td><div class="cw xl">システムの中の機能・画面・バッチ・API をつないで確かめる内部結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応</div></td>
+<td><div class="cw xl">システムの中の機能・画面・バッチ・API をつないで確かめる内部結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオと機能のつながりとの対応</div></td>
 </tr>
 <tr>
 <td>DOC-T08</td>
 <td><div class="cw">外部結合テスト仕様書</div></td>
 <td>テスト</td>
 <td><a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/43-%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T08_%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T08_%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/43-%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T08_%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T08_%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx">Excel</a></td>
-<td><div class="cw xl">外部のシステムと IF で実際につないで確かめる外部結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応</div></td>
+<td><div class="cw xl">外部のシステムと IF で実際につないで確かめる外部結合テストの相手と環境・シナリオ・観点ごとのパターンと期待値。外部 IF ごとに要る観点との対応</div></td>
+</tr>
+<tr>
+<td>DOC-T10</td>
+<td><div class="cw">総合テスト仕様書</div></td>
+<td>テスト</td>
+<td><a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/44-%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T10_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T10_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/44-%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T10_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T10_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx">Excel</a></td>
+<td><div class="cw xl">業務フローを業務の担当の手順どおりに通して確かめる総合テストのシナリオと、業務の終わりごとの手順と期待値。業務フロー・業務の終わり・総合テストの観点との対応</div></td>
 </tr>
 <tr>
 <td>DOC-T09</td>
@@ -688,6 +695,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>PJ管理</td>
 <td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P16_%E3%83%95%E3%82%A7%E3%83%BC%E3%82%BA%E5%AE%8C%E4%BA%86%E5%8F%B0%E5%B8%B3/DOC-P16_%E3%83%95%E3%82%A7%E3%83%BC%E3%82%BA%E5%AE%8C%E4%BA%86%E5%8F%B0%E5%B8%B3.html">HTML</a>・<a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P16_%E3%83%95%E3%82%A7%E3%83%BC%E3%82%BA%E5%AE%8C%E4%BA%86%E5%8F%B0%E5%B8%B3/DOC-P16_%E3%83%95%E3%82%A7%E3%83%BC%E3%82%BA%E5%AE%8C%E4%BA%86%E5%8F%B0%E5%B8%B3.xlsx">Excel</a></td>
 <td><div class="cw xl">フェーズごとの状態・開始と完了の予定と実績・承認と、完了の条件を確かめた結果</div></td>
+</tr>
+<tr>
+<td>DOC-P19</td>
+<td><div class="cw">PJ 運営ガイドライン</div></td>
+<td>PJ管理</td>
+<td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P19_PJ%E9%81%8B%E5%96%B6%E3%82%AC%E3%82%A4%E3%83%89%E3%83%A9%E3%82%A4%E3%83%B3/_DOC-P19_PJ%E9%81%8B%E5%96%B6%E3%82%AC%E3%82%A4%E3%83%89%E3%83%A9%E3%82%A4%E3%83%B3.html">HTML</a></td>
+<td><div class="cw xl">PJ 開始前の取り決め（開発方式・使うツール・文書の置き場所・会議体と議事録の承認・レビューの返す期限）と合意の状態</div></td>
 </tr>
 <tr>
 <td>DOC-P06</td>

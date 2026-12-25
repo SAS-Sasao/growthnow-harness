@@ -1,0 +1,42 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 外部結合テスト
+  renders_to:
+  - doc: DOC-T08
+    part: '1'
+  - doc: DOC-T08
+    part: '2'
+  - doc: DOC-T08
+    part: '3'
+partners:
+- interface: IF-01
+  environment: 相手の検証環境   # 相手の検証環境 / 本番の相手 / 模擬（reason が要る）
+  window: ここに相手の窓口を書く   # 相手の窓口（未定なら「未定（INQ-NNN の回答待ち）」）
+  schedule: ここに日程を書く   # つなぐ日程（未定なら問合せの番号を添える）
+  data: ここに入れるデータを書く   # 相手と合わせるテストのデータ
+  ready: ここに相手の準備を書く   # 相手の準備（入る条件）
+items:
+- id: XT-01
+  name: ここに名前を書く
+  interfaces:
+  - IF-01
+  fn:
+  - FN-001
+  precondition: ここに前提条件を書く
+  scenarios:   # @外部結合 のシナリオ
+  - ここにシナリオを書く
+  patterns:
+  - id: P1
+    name: ここに名前を書く
+    aspect: ここに観点を書く
+    steps:
+    - ここに手順を書く
+    expected:
+    - ここに期待する結果を書く
+    ran:   # 回した記録（下の表）
+    - with: ここに回した相手を書く
+      date: '2027-09-10'
+      result: ここに結果を書く
+      by: SH-01
+    input:
+    - ここに入力を書く

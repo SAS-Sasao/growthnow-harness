@@ -6,7 +6,7 @@
 
 | 入口 | 呼ぶ順（Q&A の Q2 の範囲まで） |
 |---|---|
-| 初回 | `/req-team` → （設計に入る前の確かめ: `spec_check.py --ready design`）→ `/design-team` → （フェーズゲート: 設計の凍結 `spec/vN`）→ `/env-setup` → `/build-loop`（feature ごと）→ インフラのリポジトリの `/infra-team` |
+| 初回 | `/pm-team`（PJ 開始前の取り決め・PJ 計画書と PJ 運営ガイドライン・WBS と見積の初版）→ `/req-team` → （設計に入る前の確かめ: `spec_check.py --ready design`）→ `/design-team` → （フェーズゲート: 設計の凍結 `spec/vN`）→ `/env-setup` → `/build-loop`（feature ごと）→ インフラのリポジトリの `/infra-team` |
 | 改訂 | `tools/impact.py --stage 設計 --record` で変わった起点と後の段の文書の組を要確認として出す → 範囲に当たるチームだけを同じ順に呼ぶ（要件 → 設計 → テスト → 実装 → インフラ）→ 要確認が 0 件（spec_check の OB5）と案件概要（DOC-X05）の作り直しを確かめる |
 | PoC | `/poc`（凍結していない仕様で一部の機能を `poc/` に作り、Vercel + Neon に出す） |
 | 続き | 前回の記録の `stages` の最後の次の段から、同じチームの Skill を呼ぶ |

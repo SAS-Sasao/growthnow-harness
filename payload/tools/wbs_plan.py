@@ -9,8 +9,8 @@
 | 基本設計   | 業務（共通）         | 業務。共通は方式・一覧・結合テスト仕様書       | 業務ごとの基本設計書。共通は方式設計書・一覧・結合テスト仕様書（シナリオごと） |
 | 詳細設計   | 業務（共通）         | 実装と同じ単位（画面・帳票・バッチ・外部 IF・モジュール）。共通は「データ（主題領域）」・モジュール設計書 | 詳細設計書（画面・機能・帳票・バッチ・IF）・単体テスト仕様書（機能ごと）・モジュールの章。データは物理 ER 図（主題領域ごと）・テーブル定義書・DDL |
 | 実装       | 業務（共通）         | 画面（画面の無い処理は帳票・バッチ・外部 IF・モジュール） | 機能名（画面・帳票は「画面の表示と入力」「帳票の出力」も） |
-| 内部結合テスト・外部結合テスト | 業務 | 結合テストのシナリオ（外部 IF を通るシナリオは外部結合テスト） | パターン                   |
-| 総合テスト | 業務（非機能）       | 要件                                           | 観点                                       |
+| 内部結合テスト・外部結合テスト | 業務 | 内部結合は結合テストの原本（integration-tests）、外部結合は外部結合テストの原本（external-tests）のシナリオ | パターン |
+| 総合テスト | 業務（非機能）       | 総合テストの原本（system-tests）のシナリオ。原本がまだ無ければ要件 | パターン。原本がまだ無ければ観点 |
 | 受入テスト | 業務（共通）         | 受入テストの実施（発注元）・受入テストの支援（開発側） | 受入テストのシナリオ・問合せと不具合の記録 |
 
 工程の並び・名前・key の頭はフェーズの原本（目録の legend.phases）から読む。大日程の第 1 階層が原本の複数のフェーズを束ねていれば
@@ -44,11 +44,10 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
 import estimate  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import tailor  # noqa: E402
 import wbs_phases as WPH  # noqa: E402
 
@@ -68,7 +67,7 @@ PHASES = WPH.load_phases()
 KINDS = [p["name"] for p in PHASES if p.get("prefix")]
 PREFIX = {p["name"]: s_(p["prefix"]) for p in PHASES if p.get("prefix")}
 _BY = {v: k for k, v in PREFIX.items()}
-INNER, OUTER, ACCEPT_KIND = _BY["it"], _BY["xt"], _BY["at"]   # 内部結合テスト・外部結合テスト・受入テスト（行の作り方が違う）
+INNER, OUTER, SYSTEM_KIND, ACCEPT_KIND = _BY["it"], _BY["xt"], _BY["st"], _BY["at"]   # 内部結合・外部結合・総合・受入テスト（行の作り方が違う）
 MIG_PLAN = "docs/01-requirements/04-plan/migration-plan.yaml"
 DEFAULT_STEPS = ["作成", "内部レビュー", "内部指摘の修正", "客先レビュー", "客先指摘の修正"]   # wbs_sheet.DEFAULT_STEPS と同じ
 _TEST_STEPS = {"steps": ["テストの準備", "テスト実施", "不具合の修正", "再テスト", "結果のレビュー"],
@@ -301,7 +300,16 @@ class Source:
         return [(s(x.get("id")), s(x.get("name"))) for x in self.m.items("modules")] if self.mode == "design" else []
 
     def scenarios(self) -> list[dict]:
-        return self.m.items("integration-tests") if self.mode == "design" else []
+        """内部結合テストのシナリオ。段を返す所は level_cover.scenario_levels の 1 つ（design_books.Model.levels）。"""
+        return self.m.levels()["内部結合"] if self.mode == "design" else []
+
+    def external(self) -> list[dict]:
+        """外部結合テストのシナリオ（external-tests.yaml。外部結合の原本が無い前の版の形では、外部 IF を通る結合テスト）。"""
+        return self.m.levels()["外部結合"] if self.mode == "design" else []
+
+    def system(self) -> list[dict]:
+        """総合テストのシナリオ（system-tests.yaml）。"""
+        return self.m.items("system-tests") if self.mode == "design" else []
 
     def sizes(self) -> dict[str, int]:
         """規模（見積の sizes と同じ数え方: 消した行を除く。要件では機能要件の種類ごと、設計では設計の原本の件数）。"""
@@ -310,23 +318,18 @@ class Source:
             return {k: v[0] for k, v in estimate.count_sizes(fr or {}).items()}
         return {"画面": len(self.m.items("screens")), "機能": len(self.m.items("functions")), "帳票": len(self.m.items("reports")),
                 "外部IF": len(self.m.items("interfaces")), "データ": len(self.m.entities), "バッチ": len(self.m.items("batches")),
-                "結合テストのシナリオ": len(self.m.items("integration-tests"))}
-
-
-def scenario_level(it: dict) -> str:
-    """結合テストのシナリオの段。シナリオに書いてあればその段（level か test_level）、無ければ外部 IF を通るシナリオは外部結合テスト、
-    ほかは内部結合テスト（内部結合: 作るシステムの中で完結する結合 / 外部結合: システムの外との連携。オーナー 2026-12-25）。"""
-    for k in ("level", "test_level"):
-        got = [x for x in WPH.match(s(it.get(k)), PHASES) if x in (INNER, OUTER)]
-        if len(got) == 1:
-            return got[0]
-    return OUTER if DB.as_list(it.get("interfaces")) else INNER
+                "結合テストのシナリオ": len(self.m.items("integration-tests")),
+                "外部結合テストのシナリオ": len(self.m.items("external-tests")), "総合テストのシナリオ": len(self.m.items("system-tests"))}
 
 
 def scenario_levels(root: pathlib.Path) -> dict[str, str]:
-    """結合テストのシナリオの ID → 段（設計の原本から）。"""
-    cat = load(pathlib.Path(root) / CATALOG) or {}
-    return {s(it.get("id")): scenario_level(it) for it in Source(pathlib.Path(root), cat, "design").scenarios()}
+    """テストのシナリオの ID → 段。段は原本で決まる（決め 2026-12-25）: integration-tests.yaml は内部結合テスト（外部 IF を通っても、
+    外の相手は模擬）、external-tests.yaml は外部結合テスト、system-tests.yaml は総合テスト。"""
+    src = Source(pathlib.Path(root), load(pathlib.Path(root) / CATALOG) or {}, "design")
+    out = {s(it.get("id")): INNER for it in src.scenarios()}
+    out |= {s(it.get("id")): OUTER for it in src.external()}
+    out |= {s(it.get("id")): SYSTEM_KIND for it in src.system()}
+    return out
 
 
 def unit_label(u: dict) -> str:
@@ -395,7 +398,7 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str,
     for did in LISTS:
         if did in docs:
             row("基本設計", did, "アプリ", "共通", "一覧", did)
-    for it in src.scenarios():
+    for it in src.m.items("integration-tests") if mode == "design" else []:   # 前の版の形の外部結合のシナリオも、結合テストの原本の行
         row("基本設計", s(it.get("id")), "アプリ", "共通", "結合テスト仕様書", f"結合テスト仕様書（{s(it.get('name'))}）")
     # 移行（オーナー 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）: L4 = 移行設計・移行ツール・移行のリハーサル
     mig = load(root / MIG_PLAN) or {}
@@ -446,20 +449,28 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str,
         row("実装", s(t.get("id")), "アプリ", "共通", "移行ツール", s(t.get("name")))
     if mig and not tools and mode != "design" and "migration_tools" not in skip:   # 要件の想定: 移行ツールの中身はまだ無いので 1 行
         row("実装", "MIG", "アプリ", "共通", "移行ツール", "移行ツール（抽出・変換・投入・照合）")
-    # 結合テスト: L4 = シナリオ・L5 = パターン。シナリオの段（内部結合テストか外部結合テストか）は scenario_level
-    for it in src.scenarios():
-        fns = [s(x) for x in DB.as_list(it.get("fn"))]
-        sc = next((src.business(f) for f in fns if src.business(f) != "共通"), "共通")
+    # 内部結合・外部結合テスト: L4 = シナリオ・L5 = パターン。段は原本で決まる（integration-tests は内部結合、external-tests は外部結合）
+    for kind, items in ((INNER, src.scenarios()), (OUTER, src.external())):
+        for it in items:
+            fns = [s(x) for x in DB.as_list(it.get("fn"))]
+            sc = next((src.business(f) for f in fns if src.business(f) != "共通"), "共通")
+            for p in it.get("patterns") or []:
+                if isinstance(p, dict):
+                    row(kind, f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))
+    # 総合テスト: 総合テストの原本（system-tests.yaml）があれば L4 = シナリオ・L5 = パターン
+    for it in src.system():
+        sc = next((s(src.m.bp[s(x)].get("name")) for x in DB.as_list(it.get("processes")) if s(x) in src.m.bp), "") or "共通"
         for p in it.get("patterns") or []:
             if isinstance(p, dict):
-                row(scenario_level(it), f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))
+                row(SYSTEM_KIND, f"{s(it.get('id'))}:{s(p.get('id'))}", "アプリ", sc, s(it.get("name")), s(p.get("name")))
     # 総合テスト: L4 = 要件・L5 = 観点（全体テスト計画の system_test.viewpoints）
     # 名前は短い名前（要件・観点の label）が先。観点の label があれば、問いの文は行の note（Excel の L5 のセルのコメント）へ。
     # 非機能要件は ID のまま書き、Excel が名前（label → requirement）に言い換える
     # 行の key は観点が指す要件の ID をつないだもの（観点の並びを変えても同じ行に当たる）。同じ要件の観点が 2 つ目からは「#2」…を付ける
+    # 総合テストの原本がまだ無ければ: L4 = 要件・L5 = 観点（全体テスト計画の system_test.viewpoints）
     tp = load(root / TEST_PLAN) or {}
     seen: dict[str, int] = {}
-    for v in ((tp.get("system_test") or {}).get("viewpoints") or []) if isinstance(tp, dict) else []:
+    for v in [] if src.system() else ((tp.get("system_test") or {}).get("viewpoints") or []) if isinstance(tp, dict) else []:
         if not isinstance(v, dict):
             continue
         reqs = [s(x) for x in DB.as_list(v.get("req")) if s(x)]

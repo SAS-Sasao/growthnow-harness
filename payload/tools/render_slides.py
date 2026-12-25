@@ -1554,9 +1554,9 @@ def layout_org(sides: dict, x, y, w, pt=SIZES["box"]):
             grp = len(rows) > 1
             plan[(k, lv)] = (rows, hs, grp)
             need[lv] = max(need[lv], sum(hs) + ORG_VGAP * (len(rows) - 1) + (Inches(0.2) if grp else 0))
-    lvl_gap = Inches(0.5)  # 段の間（木の線と「未決」の札の分）
+    lvl_gap = Inches(0.42)  # 段の間（木の線と「未決」の札 0.28in の分）
     used = [any(sides[sd][lv] for sd in names if lv < len(sides[sd])) for lv in range(levels)]   # どの側にも箱の無い段は高さを取らない
-    tops, cur = [], y + head + Inches(0.22)
+    tops, cur = [], y + head + Inches(0.1)   # 側の名前（高さ 0.3in）の下から
     for lv in range(levels):
         tops.append(cur)
         if used[lv]:
@@ -4527,12 +4527,14 @@ def r_org(deck, root, sec):
     note_h = sum(text_h(t, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04)) for t in notes)
     items = _org_items(sides, mids) if sides else []
     split = bool(items) and items_bottom(items) + note_h > FIG_BOTTOM
+    guide = "担当の組の名前は、続く枚に組ごとに示す。"
     if split:   # 1 枚に入らない: 字を縮めず、1 枚目は全体（決める人・PM・窓口の名前と、担当の組の名前と人数）、続く枚に組ごとの名前
         full = sides
+        note_h += text_h(guide, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))   # 続く枚の案内の場所も先に取る（落とさない）
         for mode in (True, "tight", "drop"):   # tight: 担当の組をどれも役割と人数に。drop: 担当の組は続く枚だけ（長い名前で入らないとき）
             sides, *_ = _org_sides(kickoff, pl, shs, rules, summary=mode)
             items = _org_items(sides, mids)
-            if items_bottom(items) + note_h <= FIG_BOTTOM:
+            if items_bottom(items) + note_h + Inches(0.08) <= FIG_BOTTOM:
                 break
     meets = st.get("meetings", [])
     n_role = sum(len(x) for v in (full if split else sides).values() for x in v)   # 題の役割の数は、続く枚に送った組も数える
@@ -4545,11 +4547,9 @@ def r_org(deck, root, sec):
         textbox(s, MARGIN, y, W - 2 * MARGIN, hh, txt, pt=SIZES["note"], color=MUTED)
         y += hh
     if split:
-        txt = "担当の組の名前は、続く枚に組ごとに示す。"
-        hh = text_h(txt, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
-        if y + hh <= FIG_BOTTOM:
-            textbox(s, MARGIN, y, W - 2 * MARGIN, hh, txt, pt=SIZES["note"], color=MUTED, name="続く枚の案内")
-            y += hh
+        hh = text_h(guide, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
+        textbox(s, MARGIN, y, W - 2 * MARGIN, hh, guide, pt=SIZES["note"], color=MUTED, name="続く枚の案内")
+        y += hh
     y += Inches(0.15)
     if split:
         _org_team_pages(deck, sec, full)

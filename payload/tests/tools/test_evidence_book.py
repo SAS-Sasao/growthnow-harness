@@ -1409,38 +1409,76 @@ def test_原本を読むほかの道具がシナリオとパターンで読む�
 XT = "docs/02-design/06-tests/external-tests.yaml"   # 外部結合の原本（#103。段は原本のファイルで決まる）
 
 
-def _two_levels(tmp: pathlib.Path, extra_outer: int = 0) -> pathlib.Path:
-    """内部結合の原本に IT-01、外部結合の原本（external-tests.yaml）に XT-01（IT-02 の中身）を置いた案件。
-    内部結合の側の IT-01 には外部 IF（interfaces）を残す（段はシナリオの中身でなく原本のファイルで決まることを見る）。
-    extra_outer は外部結合の原本の後ろに足すシナリオの数（XT-02 から）。"""
+def _outer_records(xid: str) -> list[dict]:
+    t = "2028-02-15T10:1{}:00+09:00"
+    return [{"kind": "step", "it": xid, "pattern": "P1", "no": 1, "image": f"{xid}_P01_S01.png", "at": t.format(1)},
+            {"kind": "step", "it": xid, "pattern": "P1", "no": 2, "image": f"{xid}_P01_S02.png", "at": t.format(2)},
+            {"kind": "expect", "it": xid, "pattern": "P1", "no": 1, "actual": "受注明細が確定", "result": "OK",
+             "image": f"{xid}_P01_E1.png", "at": t.format(2)}]
+
+
+def _two_levels(tmp: pathlib.Path, extra_outer: int = 0, shape: str = "新しい形") -> pathlib.Path:
+    """IT-01 が内部結合、外部 IF（IF-01）を通る 2 本目が外部結合の案件。
+    新しい形: 2 本目を外部結合の原本（external-tests.yaml）に XT-01 で置く。
+    前の版の形: 2 本目を IT-02 のまま結合テストの原本（integration-tests.yaml）に残す（外部 IF を通るので外部結合に数える。決め 2026-12-25）。
+    extra_outer は新しい形の外部結合の原本の後ろに足すシナリオの数（XT-02 から）。"""
     root = project(tmp)
     spec = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
     inner, outer = spec["items"][0], spec["items"][1]
-    inner["interfaces"] = ["IF-01"]
-    outer["id"] = "XT-01"
-    outs = [outer] + [{**outer, "id": f"XT-{n:02d}", "name": f"外部結合の {n} 本目"} for n in range(2, 2 + extra_outer)]
-    (root / EB.SPEC).write_text(yaml.safe_dump({**spec, "items": [inner]}, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    (root / XT).write_text(yaml.safe_dump({"items": outs}, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    run_dir(root, "order", good_records())
+    inner.pop("interfaces", None)
+    outer["interfaces"] = ["IF-01"]
+    if shape == "新しい形":
+        outer["id"] = "XT-01"
+        outs = [outer] + [{**outer, "id": f"XT-{n:02d}", "name": f"外部結合の {n} 本目"} for n in range(2, 2 + extra_outer)]
+        spec["items"] = [inner]
+        (root / XT).write_text(yaml.safe_dump({"items": outs}, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run_dir(root, "order", good_records() + _outer_records(str(outer["id"])))
     return root
+
+
+SHAPES = {"新しい形": "XT-01", "前の版の形": "IT-02"}   # 外部結合のシナリオの番号
 
 
 def _names(d: pathlib.Path) -> list[str]:
     return sorted(p.name for p in d.glob("*.xlsx"))
 
 
-def test_結合テスト成績書は段のフォルダに分けて出し_内部結合と外部結合を混ぜない(tmp_path):
-    """内部結合は integration-tests.yaml、外部結合は external-tests.yaml から（外部 IF のある内部結合のシナリオも内部結合のまま）。"""
-    root = _two_levels(tmp_path)
+@pytest.mark.parametrize("shape", SHAPES)
+def test_結合テスト成績書は段のフォルダに分けて出し_内部結合と外部結合を混ぜない(tmp_path, shape):
+    """外部結合は external-tests.yaml と、integration-tests.yaml に残った外部 IF を通るシナリオ（前の版の形）。"""
+    root = _two_levels(tmp_path, shape=shape)
+    xid = SHAPES[shape]
     assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
     base = root / "out/evidence/成績書"
     assert _names(base) == []   # 段のフォルダの外（前の既定の置き場所）には出さない
     inner, outer = _names(base / "42-内部結合テスト"), _names(base / "43-外部結合テスト")
     assert "DOC-T06_結合テスト成績書_00_一覧.xlsx" in inner and "DOC-T06_結合テスト成績書_00_一覧.xlsx" in outer
-    assert any("_IT-01_" in n for n in inner) and not any("_XT-" in n for n in inner), inner
-    assert any("_XT-01_" in n for n in outer) and not any("_IT-" in n for n in outer), outer
+    assert [n for n in inner if "_00_一覧" not in n and "_IT-01_" not in n] == [] and any("_IT-01_" in n for n in inner), inner
+    assert [n for n in outer if "_00_一覧" not in n and f"_{xid}_" not in n] == [] and any(f"_{xid}_" in n for n in outer), outer
     ws = load_workbook(base / "43-外部結合テスト/DOC-T06_結合テスト成績書_00_一覧.xlsx")["1.シナリオごとの結果"]
-    assert [r[0] for r in ws.iter_rows(min_row=5, values_only=True) if r[0]] == ["XT-01"]
+    assert [r[0] for r in ws.iter_rows(min_row=5, values_only=True) if r[0]] == [xid]
+
+
+def _outer_book(tmp: pathlib.Path, shape: str) -> tuple[list[list], int]:
+    """外部結合の成績書のパターンのシートの字（番号はそろえる）と、貼った画像の数。"""
+    root = _two_levels(tmp, shape=shape)
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    p = next((root / "out/evidence/成績書/43-外部結合テスト").glob(f"DOC-T06_*_{SHAPES[shape]}_*.xlsx"))
+    wb = load_workbook(p)
+    cells, images = [], 0
+    for ws in wb.worksheets[1:]:   # 表紙（シナリオ No. は原本の中の番号）は比べない
+        images += len(ws._images)
+        cells += [[re.sub(r"No\.\s*\d+", "No.", str(v).replace(SHAPES[shape], "X")) if v is not None else None for v in r]
+                  for r in ws.iter_rows(values_only=True)]
+    return cells, images
+
+
+def test_外部結合の成績書は_新しい形でも前の版の形でも_同じシナリオと証跡を出す(tmp_path):
+    new, old = _outer_book(tmp_path / "new", "新しい形"), _outer_book(tmp_path / "old", "前の版の形")
+    assert new[1] == old[1] and new[1] > 0, (new[1], old[1])
+    assert new[0] == old[0]
+    assert any("OK" in str(v) for r in new[0] for v in r)
 
 
 def test_外部結合の原本が無ければ_外部結合の段のフォルダは作らない(tmp_path):

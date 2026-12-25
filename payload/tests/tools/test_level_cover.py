@@ -606,7 +606,7 @@ def _ran(xts, rec):
 
 
 def test_D1_済みに数えるのは日付と合格のある本物の記録だけ_不合格と記録の不足を別に出す(tmp_path, capsys):
-    # 日付のキーは date（on は YAML 1.1 で真偽値の True に読まれるので使わない）
+    # 日付のキーは date（on は書けるキーに無い）
     root = make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": _ran(XTS, {"with": "本物", "date": "2027-09-10", "result": "不合格"})})
     LC.main(["--root", str(root), "--counts"])
     assert "外部結合 未実施 0 本・不合格 9 本・記録の不足 0 本" in capsys.readouterr().out
@@ -676,10 +676,10 @@ def test_D1_手で書いた原本の回した記録を読む_日付は_date_型�
     assert [m for l, m in lv(root, "LV2", "error") if "ran" in m] == []
 
 
-def test_D1_手で書いた原本の_on_は真偽値に化けると言って止める(tmp_path):
+def test_D1_手で書いた原本の_on_は知らないキーとして止め_date_が無いと言う(tmp_path):
     root = _hand_ran(tmp_path, "[{with: 本物, on: 2027-09-10, result: 合格}]")
     errs = [m for l, m in lv(root, "LV2", "error") if "ran" in m]
-    assert len(errs) == 9 and all("真偽値" in m and "date" in m for m in errs)
+    assert len([m for m in errs if "知らないキー「on」" in m]) == 9 and len([m for m in errs if "の date（回した日付）" in m]) == 9 and len(errs) == 18
 
 
 def test_手順は文の_list_だけ_手順の中に書いた_links_は数えない(tmp_path):
@@ -756,10 +756,10 @@ def test_回した記録_引用符の無い時刻つきの日付は行の誤り�
     assert "記録の不足 9 本" in capsys.readouterr().out
 
 
-def test_回した記録_真偽値に化けたキーは元の字を言う(tmp_path):
+def test_回した記録_知らないキーは原本に書いた字を言う(tmp_path):
     root = _hand_ran(tmp_path, "[{with: 本物, on: 2027-09-10, result: 合格, no: 1}]")
     errs = [m for l, m in lv(root, "LV2", "error") if "ran" in m]
-    assert any("「on か yes」" in m for m in errs) and any("「no か off」" in m for m in errs) and not any("True" in m or "False" in m for m in errs)
+    assert any("知らないキー「on」" in m for m in errs) and any("知らないキー「no」" in m for m in errs) and not any("True" in m or "False" in m for m in errs)
 
 
 # ---------------------------------------------------------------- 段を返す所（1 つ。design_books・wbs_plan・test_trace・level_cover と証跡が呼ぶ）

@@ -231,10 +231,39 @@ def _draft(case):
 
 @then(parsers.re(r"レビュー者の欄は「(?P<text>.+)」である"))
 def _reviewer(case, text):
-    assert [r["reviewer"] for r in case["rows"]] == [text]
+    assert {r["reviewer"] for r in case["rows"]} == {text}
 
 
 @then("改版履歴のどの欄も空でなく、人の ID も出ない")
 def _no_blank(case):
     cells = [c for r in REV.table_rows(case["rows"]) for c in r]
     assert all(c.strip() for c in cells) and not any("SH-" in c for c in cells), cells
+
+
+# ---------------------------------------------------------------- 前からの記録
+@given(parsers.re(r"前からの形の記録で、req/v1 の概要が「(?P<text>.+)」、承認者が (?P<ap>.+) である"))
+def _old(case, text, ap):
+    save_revisions(case, {"version": "req/v1", "date": "2027-01-10", "summary": text, "approved_by": case["ids"][ap]})
+
+
+@then(parsers.re(r"行は (?P<cells>.+) の 1 行である"))
+def _one_row(case, cells):
+    row, = REV.table_rows(case["rows"])
+    assert [row[0], *row[2:]] == names(cells)
+
+
+# ---------------------------------------------------------------- 同じ姓・長い名前・外国の名前
+@given("参画者の表に次の人がいる")
+def _table_people(case, datatable):
+    save_people(case, [{"id": i, "name": n, "role": r, "side": "開発側"} for i, n, r in datatable[1:]])
+
+
+@given("req/v1 を SH-31 から SH-34 の 4 人が章ごとに作り、SH-35 と SH-01 が見て、SH-01 が承認する")
+def _four_authors(case):
+    save_revisions(case, {"version": "req/v1", "approved_by": "SH-01", "changes": [
+        {"by": f"SH-3{k}", "place": f"{k} 章", "summary": "初版", "reviewed_by": ["SH-35", "SH-01"]} for k in (1, 2, 3, 4)]})
+
+
+@then(parsers.re(r"改版者は順に(?P<who>「.+」)である"))
+def _quoted_authors(case, who):
+    assert [r["author"] for r in case["rows"]] == re.findall(r"「([^」]+)」", who)

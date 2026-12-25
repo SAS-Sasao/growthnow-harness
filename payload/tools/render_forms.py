@@ -994,6 +994,7 @@ def finish_book(wb, lay: dict) -> None:
         if other.sheet_state != "visible" or other.title == DL.LIST_SHEET:
             continue
         DL.grow_wrapped_rows(other)   # 様式の行の高さが足りず、折り返した文字が切れるのを防ぐ
+        DL.fit_heads(other)   # 自前の体裁の見出しの行と題の行は、字が罫線に触れない高さにする
         if not (pr and pr.fitToPage):
             DL.print_setup(other, None, DL.merged_layout(lay, other.title))
     if DL.LIST_SHEET in wb.sheetnames:

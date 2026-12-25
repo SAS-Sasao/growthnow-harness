@@ -251,11 +251,12 @@ def test_前の置き場所_docs_rendered_の生成物は消して移した旨�
     assert sorted(res["moved"]) == ["docs/rendered/DOC-R02_システム要件定義書.html", "docs/rendered/index.html"]
     assert not old.exists() and (root / "deliverables/index.html").exists()
     assert render.check(root, root / "deliverables") == []
-    # 置き場所の古い生成物（工程のフォルダの外）は次に作ったとき消え、--check は古いものを見つける
-    stale = root / "deliverables/DOC-R02_システム要件定義書.html"
+    # 名前の古い生成物（Pages に出さない文書だった頃の _ 付き）は次に作ったとき消え、--check は古いものを見つける
+    page = one(root / "deliverables", "DOC-R02", "html")
+    stale = page.with_name(f"_{page.name}")
     stale.write_text(OLD_PAGE, encoding="utf-8")
     (root / ".harness/made-files.txt").unlink(missing_ok=True)   # 記録を持たない前の版で作った案件
-    assert "原本に無い（古い）: DOC-R02_システム要件定義書.html" in render.check(root, root / "deliverables")
+    assert f"原本に無い（古い）: {stale.relative_to(root / 'deliverables').as_posix()}" in render.check(root, root / "deliverables")
     render.render(root, root / "deliverables")
     assert not stale.exists()
 

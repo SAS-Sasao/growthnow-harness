@@ -715,7 +715,7 @@ def test_手順は文の_list_だけ_手順の中に書いた_links_は数えな
 
 
 # ── 3 回目の見直し: 回した記録は書いた順。いちばん下が今の状態。上の行の誤りも済みに数えない ──
-R = lambda result=None, date=None, w="本物": {k: v for k, v in {"with": w, "date": date, "result": result}.items() if v is not None}
+REC = lambda result=None, date=None, w="本物": {k: v for k, v in {"with": w, "date": date, "result": result}.items() if v is not None}
 
 
 def _ran_errors(tmp_path, rows):
@@ -727,12 +727,12 @@ def _ran_errors(tmp_path, rows):
 
 
 @pytest.mark.parametrize("rows, line", [
-    ([R("合格", "2027-09-10"), R("不合格", "2027-09-10")], None),       # 同じ日の合格 → 不合格: 今は不合格
-    ([R("合格", "2027-09-10"), R("不合格")], 2),                         # 合格の後の日付の無い不合格
-    ([R("合格", "2027-09-10"), R(None, "2027-09-11")], 2),               # 合格の後の結果の無い記録
-    ([R("合格", "2027-13-45")], 1),                                      # 実在しない日付
-    ([R("合格", "2027-09-11"), R("合格", "2027-09-10")], 2),             # 日付が前の行より戻る
-    ([R("合格", "2027-09-10", "模擬"), R("合格")], 2),                   # 模擬の行も同じ形を求める（いちばん下は日付が無い）
+    ([REC("合格", "2027-09-10"), REC("不合格", "2027-09-10")], None),       # 同じ日の合格 → 不合格: 今は不合格
+    ([REC("合格", "2027-09-10"), REC("不合格")], 2),                         # 合格の後の日付の無い不合格
+    ([REC("合格", "2027-09-10"), REC(None, "2027-09-11")], 2),               # 合格の後の結果の無い記録
+    ([REC("合格", "2027-13-45")], 1),                                      # 実在しない日付
+    ([REC("合格", "2027-09-11"), REC("合格", "2027-09-10")], 2),             # 日付が前の行より戻る
+    ([REC("合格", "2027-09-10", "模擬"), REC("合格")], 2),                   # 模擬の行も同じ形を求める（いちばん下は日付が無い）
 ])
 def test_回した記録の並び_いちばん下が合格で全部の行が正しい形のときだけ済み(tmp_path, rows, line):
     assert LC.run_state({"ran": rows}) != "済み"
@@ -744,7 +744,7 @@ def test_回した記録の並び_いちばん下が合格で全部の行が正�
 
 
 def test_回した記録の並び_同じ日に何度も回しても_いちばん下が今の状態(tmp_path):
-    rows = [R("不合格", "2027-09-10"), R("合格", "2027-09-10")]
+    rows = [REC("不合格", "2027-09-10"), REC("合格", "2027-09-10")]
     assert LC.run_state({"ran": rows}) == "済み" and _ran_errors(tmp_path, rows) == []
 
 
@@ -760,7 +760,7 @@ def test_回した記録の並びを乱数で作り_最後の本物が合格で�
             return None
     done = 0
     for _ in range(3000):
-        rows = [R(rnd.choice(["合格", "不合格", None]), rnd.choice(days), rnd.choice(["本物", "本物", "模擬"])) for _ in range(rnd.randint(1, 5))]
+        rows = [REC(rnd.choice(["合格", "不合格", None]), rnd.choice(days), rnd.choice(["本物", "本物", "模擬"])) for _ in range(rnd.randint(1, 5))]
         dates = [ok_day(r.get("date")) for r in rows]
         well = all(d is not None for d in dates) and all(r.get("result") for r in rows) and all(a <= b for a, b in zip(dates, dates[1:]))
         real = [r for r in rows if r["with"] == "本物"]

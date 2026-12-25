@@ -4537,7 +4537,10 @@ def _org_team_pages(deck, sec, sides, hidden):
         rows = org_rows(teams, avail)
         page, k = [], 0
         def flush(page, k):
-            keep, deck.lead_text = deck.lead_text, f"{side}の担当の組ごとに、名前と役割・部署を示す。何人もいる組は先頭を責任者とした。"   # 矢印の無い枚で矢印を説明しない
+            lead = f"{side}の担当の組ごとに、名前と役割・部署を示す。"   # 矢印の無い枚で矢印を説明しない
+            if any(str(ln.get("t", "")).endswith("（責任者）") for r in page for (_, label, _), _w in r for ln in _org_lines(label)):
+                lead += "何人もいる組は先頭を責任者とした。"
+            keep, deck.lead_text = deck.lead_text, lead
             s = deck.add("図・表", f"体制: {side}の担当の組と名前" + (f"（{k}）" if k > 1 else ""), detail=sec.get("detail"), source=sec.get("source_label"))
             items, yy = [], BODY_TOP
             for r in page:

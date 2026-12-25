@@ -849,8 +849,10 @@ def _org_root(tmp_path, rows, tag="org"):
 def _org_deck(tmp_path, root, name="org.pptx"):
     sec = next(s for s in yaml.safe_load(MAPS["p01"].read_text(encoding="utf-8"))["slides"] if isinstance(s, dict) and s.get("type") == "org")
     prs = Presentation(str(rs.TEMPLATE))
-    for i in reversed(range(len(prs.slides))):   # 様式の型の見本の枚は外す（体制図の枚だけを見る）
-        prs.slides._sldIdLst.remove(prs.slides._sldIdLst[i])
+    lst = prs.slides._sldIdLst   # 様式の型の見本の枚は外す（体制図の枚だけを見る。道具の render と同じ外し方）
+    for sid in list(lst):
+        prs.part.drop_rel(sid.rId)
+        lst.remove(sid)
     deck = rs.Deck(prs, "DOC-T", "試し")
     with rs.with_lead(deck, sec.get("lead")):
         rs.r_org(deck, root, sec)
@@ -923,7 +925,7 @@ def test_体制図の左右は参画者の表の_side_だけで分け_無い人�
     assert where("高橋 次郎") == 1 and where("田中 三郎") == 1
     assert not any("伊藤 四郎" in p for p in _all_paras(texts))   # side の無い人は推して置かない
     note = " ".join(x.text_frame.text for x in s.shapes if x.has_text_frame)
-    assert "所属（side）が書かれていない役割: 営業" in note
+    assert "所属が書かれていない役割: 営業" in note   # 原本の項目名（side）は面に出さない（検査の決まり）
     f = [x for x in kickoff.name_findings(root, private=True) if "所属" in x[2]]
     assert f and f[0][0] == "warn" and f[0][1] == "PK7" and "営業" in f[0][2] and "side" in f[0][2]
     # 部署の文字の会社名で分ける規則を、ハーネスの対応表・道具に持たない

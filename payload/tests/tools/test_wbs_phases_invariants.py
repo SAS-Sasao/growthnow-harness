@@ -346,3 +346,23 @@ def test_案内の手順を最後まで回した後_W5_と_W12_が_0_件(tmp_pat
     w12 = P.check(plan, P.load_phases(root)) + P.check_kinds(root, plan)
     assert not w5, w5[:5]
     assert not w12, w12
+
+
+# ---------------------------------------------------------------- 束ねた行に人が書いた項目（rev104 2 回目 K5）
+def test_束ねた行の担当と注記は分けた行の全部に写し_状態と実績は写さずに知らせる(tmp_path):
+    plan = yaml.safe_load(PLAN)
+    for r in plan["schedule"]:
+        if r["task"] == "設計":
+            r["by"], r["note"] = ["SH-18"], "業務のまとまりごとに進める"
+        if r["task"] == "結合テスト":
+            r["note"] = "実装の済んだまとまりから始める"
+        if r["task"] == "テスト":
+            r["status"], r["actual_start"] = "実施中", "2027-10-01"
+    res = P.split(plan, P.load_phases(make(tmp_path, {})))
+    by = {r["task"]: r for r in res.schedule}
+    for t in ("基本設計", "詳細設計"):
+        assert by[t].get("by") == ["SH-18"] and "業務のまとまりごとに進める" in str(by[t].get("note")), by[t]
+    for t in ("内部結合テスト", "外部結合テスト"):
+        assert "実装の済んだまとまりから始める" in str(by[t].get("note")), by[t]
+    assert not [t for t, r in by.items() if r.get("status") == "実施中" or r.get("actual_start")], "状態と実績を分けた行に写した"
+    assert any("テスト" in n and "実施中" in n and "決め直す" in n for n in res.notes), res.notes

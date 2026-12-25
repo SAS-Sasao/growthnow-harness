@@ -7,7 +7,8 @@ import re
 import subprocess
 import sys
 
-from _common import fail_closed, read_input, root
+from _common import read_input, root
+from _fail_closed import fail_closed
 
 LIMIT = 100   # 秒。settings.json の timeout（120）より短くする。timeout に達すると hook ごと取り消されて完了が通る
 CHECK = "uv run python tools/spec_check.py --basics"

@@ -7,7 +7,8 @@ import os
 import subprocess
 import sys
 
-from _common import HOOKS, fail_closed, lead_session, read_input, root
+from _common import HOOKS, lead_session, read_input, root
+from _fail_closed import fail_closed
 
 LIMIT = 120   # 秒。案件リードの記録の確かめ
 
@@ -19,7 +20,7 @@ def block(reason: str) -> None:
 
 def unsure(why: str) -> None:
     block(f"{why}。`uv run python tools/lead_authority.py verify` を手で打つ（ループでは単体テスト・test_lock・spec_check も）。"
-          "通ったらもう一度終える。動かなければ uv sync を打ち、それでも動かなければ、確かめられなかったことを人に伝えて終える")
+          "通ったらもう一度終える。動かなければ uv sync を打ち、それでも動かなければ、確かめられなかったことを人に伝える（続けて止まる回数は 8 回までで、道具を呼ぶと数え直しになる）")
 
 
 fail_closed(unsure)

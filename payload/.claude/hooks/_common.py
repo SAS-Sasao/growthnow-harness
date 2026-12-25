@@ -12,29 +12,11 @@ LEAD_ACTIVE = ".claude/state/lead/active"   # 対話で /lead 任せる と言�
 LEAD_MARK = "[lead-guard]"                  # 案件リードの守りで止めた印（tools/lead_run.py が数える）
 
 
-def read_input(strict: bool = False) -> dict:
-    """hook の入力。strict: 読めなければ例外（止める役の hook は、空の入力として通さない）。"""
+def read_input() -> dict:
     try:
         return json.load(sys.stdin)
     except Exception:
-        if strict:
-            raise
         return {}
-
-
-def fail_closed(stop) -> None:
-    """止める役の hook の最初に呼ぶ。途中で例外が起きたら stop(理由) で止める。
-    hook が終了コード 0 と 2 以外で終わると Claude Code は操作を通すので、落ちた hook は守りが無いのと同じになる。"""
-    def on_error(kind, _error, _trace):
-        try:
-            stop(f"hook の中で {kind.__name__} が起きて、確かめられなかった")
-            code = 0
-        except SystemExit as e:
-            code = e.code or 0
-        sys.stdout.flush()
-        sys.stderr.flush()
-        os._exit(code)
-    sys.excepthook = on_error
 
 
 def root(inp: dict) -> pathlib.Path:
@@ -203,12 +185,6 @@ def who(inp: dict) -> str:
     if not a and lead_session(inp):
         return "lead"
     return a
-
-
-def deny_unsure(why: str) -> None:
-    """守りの hook（PreToolUse）が確かめられなかったとき。"""
-    deny(f"{why}ので止めた。コマンドなら短く分けて打ち直す。続けて止まるときは人を呼ぶ"
-         "（人が .claude/hooks/ の変更を git diff で見て戻し、uv sync を打つ）")
 
 
 def deny(reason: str) -> None:

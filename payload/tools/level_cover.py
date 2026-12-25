@@ -294,9 +294,8 @@ def _norm_link(x) -> str:
 
 
 def _it_links(t: dict) -> set[str]:
-    """IT が通すと書いたつなぎ（シナリオ・パターン・パターンの手順の links）。"""
+    """IT が通すと書いたつなぎ（シナリオとパターンの links）。手順は文の list で、links を持たない（2026-12-25 の決め）。"""
     rows = [t] + [p for p in _list(t.get("patterns")) if isinstance(p, dict)]
-    rows += [s for p in rows[1:] for s in _list(p.get("steps")) if isinstance(s, dict)]
     return {_norm_link(x) for r in rows for x in _filled(r.get("links"))}
 
 

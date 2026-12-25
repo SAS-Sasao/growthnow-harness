@@ -279,7 +279,7 @@ def test_BN_UT_33_スライドの名前の列は長い姓を途中で折らな�
     assert abs(sum(RS.REV_WIDTHS) - 12.3) < 0.01
     ws = RS.col_ws(RS.W - 2 * RS.MARGIN, RS.REV_WIDTHS)   # 余りを配り直した後の、実物の列の幅
     for k in (4, 5):   # 1 語が升の内側より広いと、PowerPoint が語の途中で折る
-        assert Pt(RS.SIZES["table"]) * RS.text_width_em("Featherstonehaugh") <= ws[k] - Inches(0.14), ws[k] / 914400
+        assert Pt(RS.SIZES["table"]) * RS.text_width_em("Featherstonehaugh") * 1.15 <= ws[k] - Inches(0.14), ws[k] / 914400
 
 
 def _word(form: bool):
@@ -309,7 +309,8 @@ def test_BN_UT_35_末尾に足す表の列の幅():
     s = d.sections[0]
     w = [c.width for c in t.rows[1].cells]
     assert max(w) == w[3] and sum(w) <= s.page_width - s.left_margin - s.right_margin
-    assert w[1].cm >= 2.2 and not t.autofit
+    assert w[1].cm >= 2.2 and min(w[4:]).cm >= 2.1
+    assert t.autofit   # 固定すると、長い 1 語の名前が語の途中で折れる（本物の Word で見た）
 
 
 def test_仕様の行には全部試験がある():

@@ -2981,6 +2981,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="確かめたこと"><div class="cw xl">設計書（Excel）に貼った図が、後の表や注記にかぶる（オーナー指摘 2026-12-24「キャプチャが表とかにかぶってしまっている」）。図の下の行の高さを指定せず、20 px の行を前提に次の表の位置を決めていた。行が低くなる描き手では、大きさが固定の図が表にかぶる（試しの案件で 13 冊・19 シート・77 セル。行の高さを 12pt と見込んだ数。本物の Excel でも標準の行は 12pt で、開いた 2 冊の数は一致した。LibreOffice は 15pt で刷るので 0）。同じ型は 2026-12-20 の関連図でも起き、シートを分けただけで検査が無かった</div></td>
 <td data-label="未確認・案"><div class="cw xl">対応済み（0.8.5）: 画像がかかる行の高さを指定する（<code class="nw">doc_layout.hold_rows</code>）。<code class="nw">tools/xlsx_figures.py</code> がかぶりを数え、<code class="nw">visual_check.py</code> の E7（致命）が止める。本物の Excel の PDF では図が行より約 8% 大きく刷られたので、行は図の高さに 1 割の余りを足して取る（本物の Excel で 2 冊を確かめた）。機能仕様の図と表は 1 つ 1 枚のシート（1-1 言葉・1-2 から図と表）に分け、印刷タイトルを各シートに付けた。1 枚に積むと、続きの頁の列の見出しが違う表のものになるか無くなり、表の見出しだけが頁の下に残った。基本設計書 13 冊を LibreOffice で刷り、見出しの無い続きの頁 0・見出しだけが頁の下 0（<code>tests/tools/test_xlsx_print.py</code>）。図のシートは 1 頁に収める（字は前より小さく刷られる）</div></td>
 </tr>
+<tr>
+<td data-label="番号">447</td>
+<td data-label="確かめたこと"><div class="cw xl">雛形の作り直し（<code class="nw">tools/blank_templates.py</code>）が時間切れで途中で終わったのに、合格に見えた（2026-12-25。外から 480 秒で止められたが、出力を <code class="nw">tail</code> に渡していたので終了コードが 0 になった）。途中まで書いた雛形と全部書いた雛形を、後から見分ける物が無い</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。案: 作り直しを始めるときに印を消し、最後の 1 件を書いた後に「最後まで書いた」印（文書の数と、目録・原本の形・生成器の中身のハッシュ）を残す。push の前の検査は、印が無いか今の中身と合わなければ止める。<code class="nw">--check</code> は作り直しと同じだけ時間がかかるので、印を先に見る</div></td>
+</tr>
 </tbody>
 </table>
 </div>

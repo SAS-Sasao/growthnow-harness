@@ -349,6 +349,59 @@ def test_置き場所を移すのは作り直しの前の別のコミットに�
     assert git(p, "status", "--porcelain") == ""
 
 
+def moved_case(harness, tmp_path, monkeypatch, render: str, refs: str, migrate: str = MOVE_ONLY) -> pathlib.Path:
+    """作り直しの前に置き場所を移すコミットができる案件。"""
+    p = with_deliverables(harness, tmp_path, monkeypatch, render)
+    monkeypatch.setattr(sync_projects, "MIGRATE", [sys.executable, "-c", migrate])
+    monkeypatch.setattr(sync_projects, "REFS", [sys.executable, "-c", refs])
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    write(harness, "payload/tools/deliverable_paths.py", "# 移す道具（MIGRATE で差し替える）\n")
+    return p
+
+
+LEFT_HEAD = "前の構成のフォルダに、移さないファイルが残っている（目録の文書でないもの）"
+RENDER_X = "import pathlib\npathlib.Path('deliverables/x/a.html').write_text('v2', encoding='utf-8')\n"
+
+
+def test_残ったファイルの案内は_作り直しの後の実際と合う(harness, tmp_path, capsys, monkeypatch):
+    """移した直後の一覧には、この後の作り直しで消える古い生成物が混ざり、件数でも切れる。本文には作り直しの後の一覧だけを出す。"""
+    left = [f"30-design/人の表_{i}.xlsx" for i in range(1, 41)] + ["10-pm/_review/メモ.txt"]
+    refs = (f"print('{LEFT_HEAD}: 42 件')\nprint('  - deliverables/10-pm/DOC-P01_古い生成物.html')\nprint('  - ほか 41 件')\n"
+            "print('前の工程のフォルダを指している所（書き換えない。人が直す）: 1 件')\nprint('  - docs/x.md:3: 10-pm/')\n")
+    render = RENDER_X + ("print('  警告: 道具が作った物ではないので残したファイル 40 件（要らなければ人が消す）')\n"
+                         f"for x in {left[:40]!r}: print('    - deliverables/' + x)\n"
+                         f"print('  警告: {LEFT_HEAD} 2 件')\nfor x in {[left[0], left[40]]!r}: print('    - deliverables/' + x)\nprint('  図: 1 枚')\n")
+    p = moved_case(harness, tmp_path, monkeypatch, render, refs)
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    out = capsys.readouterr().out
+    assert "古い生成物.html" not in out and "ほか 41 件" not in out
+    assert "docs/x.md:3: 10-pm/" in out                       # 人が直す所の一覧は残す
+    assert [out.count(f"`deliverables/{x}`") for x in left] == [1] * 41
+    assert "41 件" in out.split("### 人が置いたファイルを残した")[1]
+    src = (pathlib.Path(__file__).resolve().parents[2] / "payload/tools/deliverable_paths.py").read_text(encoding="utf-8")
+    assert f'LEFTOVERS_HEAD = "{sync_projects.LEFT_HEAD}' in src   # 読む側と書く側の文がずれない
+
+
+def test_移した後に作り直せなくても_移した案内は本文に出す(harness, tmp_path, capsys, monkeypatch):
+    p = moved_case(harness, tmp_path, monkeypatch, "raise SystemExit('依存が無い')\n", "print('前のパスを指している所: 0 件')")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    out = capsys.readouterr().out
+    assert "自動で作り直せなかった" in out and "成果物の置き場所を変えた" in out and "1 件を移した" in out
+
+
+def test_移すだけのコミットに_作った物の記録の置き場所の直しも入る(harness, tmp_path, monkeypatch):
+    """別々のコミットにすると、移すだけのコミットの時点で、道具の物が「人が置いた物」に見える。"""
+    record = ".harness/made-files.txt"
+    follow = MOVE_ONLY + f"p = pathlib.Path('{record}'); p.write_text(p.read_text().replace('  a.html', '  x/a.html'))\n"
+    p = moved_case(harness, tmp_path, monkeypatch, RENDER_X, "print('前のパスを指している所: 0 件')", follow)
+    write(p, record, "# 記録\n0123456789abcdef  a.html\n")
+    git(p, "add", "-A")
+    git(p, "commit", "-q", "-m", "記録")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    assert "置き場所を移す" in git(p, "log", "-1", "--format=%s", "HEAD~1")
+    assert git(p, "show", f"HEAD~1:{record}").endswith("  x/a.html")
+
+
 def test_作り直しで残った人のファイルは_全部の名前を_PR_の本文に出す(harness, tmp_path, capsys, monkeypatch):
     """render.py の「道具が作った物ではないので残した」の一覧（tools/made_files.py）を、切らずに本文へ写す。"""
     names = [f"30-設計/人の見積_{i}.xlsx" for i in range(1, 61)] + ["構成のメモ.pdf"]

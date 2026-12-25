@@ -581,3 +581,23 @@ def test_案件概要の表は_1280px_と_390px_で枠からはみ出さない(t
             pg.close()
         br.close()
     assert not bad
+
+
+# ---------------------------------------------------------------- 見直し（7eb0726f）の G: 期間の外の注記も比べない
+@__import__("pytest").mark.parametrize("a,b", [
+    ("2027-02-20", "2027-03-05"),   # 期間（2027-03 から 2028-03）の外から中へ入る: 注記が消え、今月の線が出る
+    ("2027-01-20", "2027-02-05"),   # 期間の前で月が変わる: 注記の月だけが変わる
+    ("2028-04-20", "2028-05-05"),   # 期間の後で月が変わる
+])
+def test_大日程の期間の外の注記も_月が変わっても比べない(a, b):
+    import itertools
+    import diagrams
+    import render
+    srcs, project = sources(FILES)
+
+    def body(today):
+        diagrams._seq = itertools.count(1)
+        return onboarding.body_html(onboarding.model(srcs, CATALOG, project, today), figure=onboarding.default_figure(srcs, today))[0]
+    x, y = body(a), body(b)
+    assert "表の期間の外" in x + y   # 注記が出る形を試している
+    assert render.norm(x) == render.norm(y)

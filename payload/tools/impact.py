@@ -394,9 +394,21 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     by_id = {i.get("id"): i for i in items if isinstance(i, dict)}
     # 記録の確認済の行は、起点に出たかに依らず、段を回すたびに今の原本から作り直した指紋と比べる（変更を取り下げて元に
     # 戻すと比べる元と今が同じになり起点が 0 件になる。行を消す・ID を付け替えるも同じ。見直し 7eb0726f の F）
+    # 確認済でない行（要確認・後の段で確かめる）も毎回拾う。起点に出ない・起点からたどれない組が、どの出力にも出ずに
+    # 関門だけを止め続けないように（見直し 205a8842 の H）
     moved = {i["id"]: i for i in by_id.values()
-             if i.get("status") == DONE and i.get("origin") and i.get("file")
-             and _fingerprint(recs.get(str(i["origin"]), {}), stage_of(str(i["file"]))) != i.get("fingerprint")}
+             if i.get("origin") and i.get("file") and (i.get("status") != DONE
+             or _fingerprint(recs.get(str(i["origin"]), {}), stage_of(str(i["file"]))) != i.get("fingerprint"))}
+    # 起点の変化が言い換えだけ・注記だけで、確認済の指紋が比べる元の行の指紋と同じなら戻さない（見直し 205a8842 の I）。
+    # 記録の指紋は今の原本の指紋に進める（比べる元が言い換えの後へ進んだときに、改めて戻らないように）
+    soft = {o["id"] for o in orig if o["kind"] != "中身"}
+    old_recs = records(old_snap)
+    for pid, i in list(moved.items()):
+        o, f = str(i["origin"]), str(i["file"])
+        if i.get("status") == DONE and o in soft and _fingerprint(old_recs.get(o, {}), stage_of(f)) == i.get("fingerprint"):
+            del moved[pid]
+            if record:
+                i["fingerprint"] = _fingerprint(recs.get(o, {}), stage_of(f))
     starts = [o["id"] for o in content]
     extra = sorted({str(i["origin"]) for i in moved.values()} - set(starts))
     rows = forward(starts, new_snap, recs, stage)

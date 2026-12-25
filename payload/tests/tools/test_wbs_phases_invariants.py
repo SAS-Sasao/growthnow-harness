@@ -348,8 +348,10 @@ def test_案内の手順を最後まで回した後_W5_と_W12_が_0_件(tmp_pat
     assert not w12, w12
 
 
-# ---------------------------------------------------------------- 束ねた行に人が書いた項目（rev104 2 回目 K5）
-def test_束ねた行の担当と注記は分けた行の全部に写し_状態と実績は写さずに知らせる(tmp_path):
+# ---------------------------------------------------------------- 束ねた行に人が書いた項目（rev104 2 回目 K5。統括の決め 2026-12-25）
+# 担当は、行き先が 1 つに決まるときだけ移す。決まらないときは写さず、注記に「前の束ねた行の担当: ○○」と残し、「確かめる」に出す。
+# 注記は分けた行の全部に写す。状態と実績は写さずに知らせる
+def test_束ねた行の注記は分けた行に写し_担当は決まらなければ注記に残し_状態と実績は写さずに知らせる(tmp_path):
     plan = yaml.safe_load(PLAN)
     for r in plan["schedule"]:
         if r["task"] == "設計":
@@ -361,11 +363,62 @@ def test_束ねた行の担当と注記は分けた行の全部に写し_状態�
     res = P.split(plan, P.load_phases(make(tmp_path, {})))
     by = {r["task"]: r for r in res.schedule}
     for t in ("基本設計", "詳細設計"):
-        assert by[t].get("by") == ["SH-18"] and "業務のまとまりごとに進める" in str(by[t].get("note")), by[t]
+        note = str(by[t].get("note"))
+        assert "by" not in by[t] and "前の束ねた行の担当: SH-18" in note and "業務のまとまりごとに進める" in note, by[t]
     for t in ("内部結合テスト", "外部結合テスト"):
         assert "実装の済んだまとまりから始める" in str(by[t].get("note")), by[t]
     assert not [t for t, r in by.items() if r.get("status") == "実施中" or r.get("actual_start")], "状態と実績を分けた行に写した"
     assert any("テスト" in n and "実施中" in n and "決め直す" in n for n in res.notes), res.notes
+    assert any("設計" in n and "SH-18" in n and "担当" in n for n in res.notes), res.notes   # 「確かめる」に出す
+
+
+def test_束ねた行の担当は_行き先が_1_つに決まるならその行へ移す(tmp_path):
+    plan = {"schedule": [
+        {"wbs": "1", "task": "基本設計", "start": "2027-06-01", "end": "2027-07-30"},
+        {"wbs": "2", "task": "設計", "start": "2027-06-01", "end": "2027-08-27", "by": ["SH-18"], "note": "設計の取りまとめ"},
+        {"wbs": "2.1", "task": "受注の詳細設計", "start": "2027-07-01", "end": "2027-08-27"},
+    ]}
+    res = P.split(plan, P.load_phases(make(tmp_path, {})))
+    row = next(r for r in res.schedule if r["wbs"] == "2")   # 詳細設計の第 1 階層（人の書いた「受注の詳細設計」が上がる）
+    assert row.get("by") == ["SH-18"] and "設計の取りまとめ" in str(row.get("note")), row
+
+
+def _values_of(x):
+    if isinstance(x, dict):
+        for v in x.values():
+            yield from _values_of(v)
+    elif isinstance(x, list):
+        for v in x:
+            yield from _values_of(v)
+    elif x is not None:
+        yield str(x)
+
+
+def test_人が書いた値は_切り直しの前後で全部どこかに残る_乱数で作った行(tmp_path):
+    """人の値（担当・注記・状態・実績・決定・出典・任意の項目）を乱数で選んだ行に入れ、切り直しの後の計画（か、道具の知らせ）に
+    値が全部残ることを確かめる。分けて消える束ねの行の値も含む。消えてよいのは束ねの行の番号・名前・日付・先行だけ。"""
+    import random
+    phases = P.load_phases(make(tmp_path, {}))
+    structural = {"wbs", "task", "start", "end", "after", "depends_on", "not_after", "phase", "key", "from"}
+    fields = ["by", "note", "status", "actual_start", "decision", "source", "memo", "label"]
+    for seed in range(40):
+        rnd = random.Random(seed)
+        plan = yaml.safe_load(PLAN)
+        put = []
+        rows = [r for r in plan["schedule"]] + [x for x in plan["wbs"]["items"] if not x.get("from")]
+        for i, r in enumerate(rnd.sample(rows, rnd.randint(1, len(rows)))):
+            k = rnd.choice(fields)
+            if k in r:
+                continue
+            v = f"人の値-{seed}-{i}"
+            r[k] = [v] if k in ("by", "decision", "source") else v
+            put.append((r.get("task"), k, v))
+        res = P.split(plan, phases)
+        after = res.as_plan(plan)
+        have = " ".join(_values_of({k: v for k, v in after.items()})) + " " + " ".join(res.notes)
+        lost = [p for p in put if p[2] not in have]
+        assert not lost, f"seed {seed}: 人の値が消えた {lost}"
+        assert structural  # 構造の項目は値でなく番号と日付なので、上の値の集まりに入れていない
 
 
 # ---------------------------------------------------------------- 書き換えない文の中の名前と番号（rev104 2 回目 K4・K6）

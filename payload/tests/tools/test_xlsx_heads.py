@@ -32,6 +32,7 @@ def low_rows(path: pathlib.Path) -> list[tuple[str, int, float | None, str]]:
     for ws in wb.worksheets:
         if ws.sheet_state != "visible":
             continue
+        right = {(m.min_row, m.min_col): m.max_col for m in ws.merged_cells.ranges}   # 横に結合した見出しの右の端
         for row in ws.iter_rows():
             cs = [c for c in row if c.value not in (None, "")]
             if not cs:
@@ -39,13 +40,14 @@ def low_rows(path: pathlib.Path) -> list[tuple[str, int, float | None, str]]:
             is_title = any(c.font.b and c.font.sz == title and str(c.font.color.rgb)[-6:] == indigo for c in cs if c.font.color)
             hs = {c.column for c in cs if head(c)}
             lone = len(hs) == len(cs) == 1 and not any(c.column > max(hs) and c.border.bottom and c.border.bottom.style for c in row)
-            is_head = lone or any(x + 1 in hs for x in hs)   # 1 つだけで右に罫のある欄が続くセルは、項目名（値が空の行）
+            is_head = lone or any(right.get((row[0].row, x), x) + 1 in hs for x in hs)   # 1 つだけで右に罫のある欄が続くセルは、項目名（値が空の行）
             if not (is_title or is_head):
                 continue
             h = ws.row_dimensions[row[0].row].height
             lines = max((str(c.value).count("\n") + 1 for c in cs if head(c)), default=1)
             need = max(c.font.sz for c in cs) * (ONE_LINE + (lines - 1) * DL.LINE)
-            if h is None or h < need:
+            stuck = is_title and any(c.alignment.vertical != "center" for c in cs if c.font.b and c.font.sz == title)   # 下に付いた題は、下の罫に触れる
+            if h is None or h < need or stuck or h > max(need * 2, 60):
                 out.append((ws.title, row[0].row, h, str(cs[0].value)[:20]))
     return out
 
@@ -168,3 +170,26 @@ def test_側ごとに色を分けた見出しも伸ばす(fill):
     ws["A3"].fill = PatternFill("solid", fgColor=ST.color(fill))
     DL.fit_heads(ws)
     assert ws.row_dimensions[3].height >= ST.pt("table_head", "excel") * ONE_LINE
+
+
+def test_横に結合した見出しも_隣り合う見出しと数える():
+    ws = _sheet([("番号と名前", 10), ("", 10), ("何が書いてあるか", 40)])
+    ws.merge_cells("A3:B3")
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[3].height >= ST.pt("table_head", "excel") * ONE_LINE
+
+
+def test_隠した列の見出しは高さに数えない():
+    ws = _sheet([("番号", 10), ("根拠", 40), ("元の順の番号", 9)])
+    ws.column_dimensions["C"].hidden = True
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[3].height < 2 * ST.pt("table_head", "excel") * DL.LINE
+
+
+def test_題は行の中央に置き_横の位置と折り返しは変えない():
+    from openpyxl.styles import Alignment
+    ws = _sheet([("番号", 10)])
+    ws["A1"].alignment = Alignment(horizontal="center", wrap_text=True)
+    DL.fit_heads(ws)
+    al = ws["A1"].alignment
+    assert (al.vertical, al.horizontal, al.wrap_text) == ("center", "center", True)

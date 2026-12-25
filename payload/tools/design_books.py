@@ -863,7 +863,7 @@ def _cover_cell(m: Model, r: dict, stem: str) -> str:
 def level_rows(m: Model, view: str) -> tuple[list, list, str]:
     note = ""
     if view == "it_links":
-        cols = [("区分", 18, "text"), ("つながり", 34, "text"), ("ID", 22, "id"), ("確かめる内部結合テスト", 36, "text")]
+        cols = [("区分", 18, "text"), ("つながり", 34, "text"), ("ID", 22, "id"), ("つなぎを申告した内部結合テスト", 36, "text")]
         rows = [[r["kind"], r["label"], r["target"], _cover_cell(m, r, "integration-tests")] for r in _level_rows(m, "内部結合")]
         note = ("つながりは、画面一覧の遷移と、業務フローの機能の受け渡し（順・同じ手順・業務をまたぐ・データの受け渡し）から導いた。"
                 "シナリオの名前の列は、パターンにそのつながりを書いた（申告した）もの。手順との照合はしていない。外の相手（外部 IF）は模擬に置き換えて通す。")

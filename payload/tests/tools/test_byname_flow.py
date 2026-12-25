@@ -187,3 +187,31 @@ def _four(case, n):
 @then(parsers.re(r"どの形式の見出しも (?P<cols>.+) である"))
 def _head(case, cols):
     assert {k: v[0] for k, v in case["tables"].items()} == {k: names(cols) for k in case["tables"]}
+
+
+# ---------------------------------------------------------------- 表紙（この文書について）
+@given(parsers.re(r"req/v1 を (?P<a>.+?) が作り、(?P<rv>.+?) が見て、(?P<ap>.+?) が承認する"))
+def _first(case, a, rv, ap):
+    i = case["ids"]
+    save_revisions(case, {"version": "req/v1", "date": "2027-01-10", "approved_by": i[ap],
+                          "changes": [{"by": i[a], "summary": "初版", "reviewed_by": i[rv]}]})
+
+
+def about_in(path) -> str:
+    """「この文書について」の文字（空白は落とす）。"""
+    if path.suffix == ".html":
+        t = path.read_text(encoding="utf-8")
+        i = t.index('<h2 id="about">')
+        return re.sub(r"\s+", "", html.unescape(re.sub(r"<[^>]+>", "", t[i:t.index("<h2 ", i + 5)])))
+    from pptx import Presentation
+    return "".join(re.sub(r"\s+", "", sh.text_frame.text) for s in Presentation(str(path)).slides for sh in s.shapes
+                   if sh.name == "この文書について" and sh.has_text_frame)
+
+
+@then("PJ 計画書の HTML と PowerPoint の「この文書について」に次の行が出る")
+def _cover(case, datatable):
+    assert not case["res"]["errors"], case["res"]["errors"]
+    for ext in ("html", "pptx"):
+        t = about_in(file_of(case, "DOC-P01", ext))
+        for head, name, org in datatable[1:]:
+            assert re.sub(r"\s+", "", f"{head}{name}（{org}）") in t, (ext, head, t)

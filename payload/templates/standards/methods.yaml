@@ -5629,6 +5629,9 @@ methods:
       ref: LV2
       sample: tests/tools/test_level_cover.py::test_外部結合_IF_ごとのシナリオと要る観点の抜けを_IF_の_ID_で言う
     - kind: check
+      ref: LV1.模擬
+      sample: tests/tools/test_level_cover.py::test_そろった案件は何も言わない_模擬でつなぐ結合テストを並べる知らせだけ出す
+    - kind: check
       ref: LV2
       sample: tests/tools/test_level_cover.py::test_外部結合_相手と環境の決まっていない_IF_と_理由の無い模擬を言う
   - id: d

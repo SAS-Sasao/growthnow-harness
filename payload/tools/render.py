@@ -1261,7 +1261,7 @@ def screen_flow_note(screens: list) -> str:
 
 @contextlib.contextmanager
 def file_labels(rel: str):
-    """この原本を描く間だけ、原本ごとの見出し（FILE_LABELS）に替える。HTML と Word の両方で使う。"""
+    """この原本を描く間だけ、原本ごとの見出し（FILE_LABELS）に替える。HTML・Word・発注元の様式（render_forms）で使う。"""
     over = FILE_LABELS.get(pathlib.PurePosixPath(rel).name, {})
     saved = {k: LABELS.get(k) for k in over}
     LABELS.update(over)
@@ -2635,7 +2635,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     slide_plan: list = []
     slide_revs: dict = {}   # 文書 ID → 改版履歴の行（--check がスライドの作った元と比べる）
     slide_res: dict = {}
-    helpers = {"text_of": text_of, "columns": columns, "labels": LABELS}
+    helpers = {"text_of": text_of, "columns": columns, "labels": LABELS, "file_labels": file_labels}
     made: dict[str, list[str]] = {}
     rels_of: dict[str, list[str]] = {}
     builtin = None

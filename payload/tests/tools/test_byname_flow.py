@@ -370,3 +370,31 @@ def _ledger(case, ver, who):
 def _not_in_ledger(case, who):
     got = [w for w in case["res"]["warnings"] if "レビュー記録表" in w and who in w]
     assert len(got) == 1 and "DOC-P01" in got[0] and "v1" in got[0], case["res"]["warnings"]
+
+
+# ---------------------------------------------------------------- 要件・設計・テスト・PJ 管理から 1 つずつ
+@given("業務要件定義書・機能一覧・全体テスト計画書・PJ 計画書の原本がある")
+def _four_docs(case):
+    add_sources(case, "DOC-R01", "DOC-D11", "DOC-T01", "DOC-P01")
+    write(case["root"], PLAN, plan("2027-03-31"))
+    write(case["root"], "docs/02-design/01-functions/functions.yaml", {
+        "meta": {"title": "機能一覧", "renders_to": [{"doc": "DOC-D11", "part": "1"}]},
+        "items": [{"id": "FN-001", "name": "受注登録", "input": ["受注番号"], "process": ["登録する"], "output": ["受注"]}]})
+    write(case["root"], "docs/01-requirements/03-system/test-plan.yaml", {
+        "meta": {"title": "全体テスト計画", "renders_to": [{"doc": "DOC-T01", "part": "1"}]},
+        "items": [{"id": "TP-01", "name": "単体テスト"}]})
+
+
+@given(parsers.re(r"要件の初版は (?P<a>.+?) が、設計の初版は (?P<b>.+?) が作り、どちらも (?P<rv>.+?) が見て (?P<ap>.+?) が承認する"))
+def _two_gates(case, a, b, rv, ap):
+    i = case["ids"]
+    save_revisions(case, *[{"version": f"{g}/v1", "approved_by": i[ap], "changes": [{"by": i[who], "summary": "初版", "reviewed_by": i[rv]}]}
+                           for g, who in (("req", a), ("spec", b))])
+
+
+@then("4 つの文書の HTML の表紙と改版履歴の改版者は次のとおりである")
+def _each_area(case, datatable):
+    for doc, who in datatable[1:]:
+        p, name = file_of(case, doc, "html"), re.sub(r"\s", "", who)
+        assert f"作成者{name}（" in about_in(p), (doc, about_in(p))
+        assert [r[4:] for r in table_in(p)[1:]] == [[name, "高橋三郎", "山田花子"]], doc

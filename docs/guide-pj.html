@@ -223,7 +223,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 </li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
-<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
@@ -267,6 +267,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>フェーズ完了の条件を確かめて台帳（<code class="nw">DOC-P16</code>）に書き、人の承認を記録して基準を取る（<code class="nw">tools/phase_close.py check</code>・<code class="nw">approve</code>。基準の commit は main にあるもの。0.5.1）</li>
 <li>問合せに回答の要る時期と回答する側の初期値の案を出す（<code class="nw">tools/inquiries.py triage</code>。0.5.1）。内部で答える問合せは社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出し、客先向けの文書では番号も出さず「社内確認中」にする</li>
 <li>移行手順書（<code class="nw">DOC-P06</code>）の手順の表と時刻の線表を作る（<code class="nw">tools/runbook_sheet.py</code>。当日に Excel に書いた実績は <code class="nw">pull</code> で原本に戻す。0.5.1）</li>
+<li>途中から参画する人向けの案件概要（社内向けの <code class="nw">_DOC-X05_案件概要.html</code>）を原本から作る（<code class="nw">tools/onboarding.py</code>。<code class="nw">render.py</code> が一緒に作る。未リリース）。目的・範囲・体制・日程・決まったこと・まだ決まっていないこと・前回からの変化を 1 頁にまとめ、詳しくは原本と成果物へリンクする。質問の窓口は <code class="nw">plan.yaml</code> の <code class="nw">onboarding.contact</code>（任意。客先向けの PJ 計画書には出さない）。欄の欠けは spec_check の OB1・OB2、影響の要確認の残りは OB5</li>
 </ul>
 <p>決まっている案（未実装）:</p>
 <ul>
@@ -525,7 +526,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <summary>補足: 手元で打つコマンド</summary>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/estimate.py rates">uv run python tools/estimate.py rates                <span class="cm"> # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py days">uv run python tools/estimate.py days                 <span class="cm"> # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py sizes --update">uv run python tools/estimate.py sizes --update       <span class="cm"> # 見積の前提の規模を数え直す</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                 <span class="cm"> # 算出と、人ごとの工数・金額（--write で結果を原本に残す）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py diff">uv run python tools/estimate.py diff                 <span class="cm"> # 前回の算出・WBS の積み上げとの差</span></span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/estimate.py rates">uv run python tools/estimate.py rates                <span class="cm"> # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py days">uv run python tools/estimate.py days                 <span class="cm"> # 作業日数の一覧（days set 基本設計-画面 --step 作成=3 で設定）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py sizes --update">uv run python tools/estimate.py sizes --update       <span class="cm"> # 見積の前提の規模を数え直す</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py calc">uv run python tools/estimate.py calc                 <span class="cm"> # 算出と、人ごとの工数・金額（--write で結果を原本に残す）</span></span><span class="ln cmd" data-text="uv run python tools/estimate.py diff">uv run python tools/estimate.py diff                 <span class="cm"> # 前回の算出・WBS の積み上げとの差</span></span></code></pre>
 </figure>
 </details>
 <h3 id="s-WBS-の初版の案-Excel-の取り込み-人ごとの見積">WBS の初版の案・Excel の取り込み・人ごとの見積</h3>

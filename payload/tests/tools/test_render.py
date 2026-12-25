@@ -11,6 +11,7 @@ import render
 import yaml
 
 CATALOG = pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml"
+LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
 
 def one(out: pathlib.Path, doc_id: str, ext: str) -> pathlib.Path:
@@ -32,7 +33,7 @@ def make(tmp: pathlib.Path, files: dict[str, str], word: bool = True) -> pathlib
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     cat = CATALOG.read_text(encoding="utf-8")
     (tmp / "docs/documents.yaml").write_text(word_catalog(cat) if word else cat, encoding="utf-8")
-    (tmp / "docs/lists.yaml").write_text((CATALOG.parent / "lists.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp / "docs/lists.yaml").write_text(LISTS.read_text(encoding="utf-8"), encoding="utf-8")
     for rel, body in files.items():
         p = tmp / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -234,12 +235,17 @@ def test_業務フローは図と手順の表を対にし_図の箱は手順の�
     assert "この章の図は HTML 版にある（Word には入れていない）" in texts
 
 
+# 道具が作った HTML の形（消すのは、この形の印がある物だけ。人が置いた物は残す: test_keep_human_files.py）
+OLD_PAGE = ('<!DOCTYPE html><html lang="ja"><head><title>前の版</title><link rel="stylesheet" href="assets/doc.css"></head>'
+            '<body><main>前の版</main><script src="assets/doc.js"></script></body></html>')
+
+
 def test_前の置き場所_docs_rendered_の生成物は消して移した旨を返す(tmp_path):
     root = make(tmp_path, FILES)
     old = root / "docs/rendered"
     old.mkdir(parents=True)
-    (old / "DOC-R02_システム要件定義書.html").write_text("old", encoding="utf-8")
-    (old / "index.html").write_text("old", encoding="utf-8")
+    (old / "DOC-R02_システム要件定義書.html").write_text(OLD_PAGE, encoding="utf-8")
+    (old / "index.html").write_text(OLD_PAGE, encoding="utf-8")
     assert render.check(root, root / "deliverables") == []               # まだ deliverables が無い → 照合しない
     res = render.render(root, root / "deliverables")                    # --check と同じく原本の日付で作る
     assert sorted(res["moved"]) == ["docs/rendered/DOC-R02_システム要件定義書.html", "docs/rendered/index.html"]
@@ -247,7 +253,8 @@ def test_前の置き場所_docs_rendered_の生成物は消して移した旨�
     assert render.check(root, root / "deliverables") == []
     # 置き場所の古い生成物（工程のフォルダの外）は次に作ったとき消え、--check は古いものを見つける
     stale = root / "deliverables/DOC-R02_システム要件定義書.html"
-    stale.write_text("stale", encoding="utf-8")
+    stale.write_text(OLD_PAGE, encoding="utf-8")
+    (root / ".harness/made-files.txt").unlink(missing_ok=True)   # 記録を持たない前の版で作った案件
     assert "原本に無い（古い）: DOC-R02_システム要件定義書.html" in render.check(root, root / "deliverables")
     render.render(root, root / "deliverables")
     assert not stale.exists()

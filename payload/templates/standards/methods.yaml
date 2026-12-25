@@ -1240,6 +1240,194 @@ sources:
   author_kind: 会社の技術ブログ
   site: はてブ経由（才流 採用ブログ）
   chars: 8050
+- id: SRC-G43
+  title: 'A Case Study of Onboarding in Software Teams: Tasks and Strategies'
+  publisher: Ju・Sajnani・Kelly・Herzig（ICSE 2021）
+  edition: '2021'
+  url: https://arxiv.org/pdf/2103.05055
+  fetched: 2026-12-25
+  copy: 著者の頁
+  via: arXiv の著者の版（学会の版は未確認）
+  kind: public-guide
+- id: SRC-G44
+  title: Change impact analysis
+  publisher: Wikipedia
+  edition: 取得日の版（2026-12-25）
+  url: https://en.wikipedia.org/wiki/Change_impact_analysis
+  fetched: 2026-12-25
+  copy: 第三者の転載
+  via: 二次の解説（Bohner と Arnold の区分の紹介。原典は未確認）
+  kind: public-guide
+- id: SRC-A-pm-52
+  title: Design Docs at Google
+  publisher: 個人
+  writer: 個人-87
+  edition: '2020-07-06'
+  url: https://www.industrialempathy.com/posts/design-docs-at-google/
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: 著者の頁（個人ブログ）
+  chars: 28959
+- id: SRC-A-pm-53
+  title: 中途入社のソフトウェアエンジニアがWebサービス開発に参加するとき役立ったこと
+  publisher: 個人
+  writer: 個人-88
+  edition: '2023-12-08'
+  url: https://kymmt.com/blog/posts/onboarding-2023
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: はてブ経由（個人ブログ）
+  chars: 4147
+- id: SRC-A-pm-54
+  title: オンボーディングをAIエージェントに任せたら、もはや別ゲーだった
+  publisher: DeNA
+  edition: '2026-10-07'
+  url: https://engineering.dena.com/blog/2026/10/ai-agent-onboarding/
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: DeNA Engineering
+  chars: 12045
+- id: SRC-A-pm-55
+  title: 配属直後、外付けの脳を作った話。Claude Code と作った個人ナレッジベースの中身
+  publisher: 個人
+  writer: 個人-86
+  edition: '2026-08-21'
+  url: https://zenn.dev/b1rd0cean/articles/onboarding-external-brain-kb
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 14414
+- id: SRC-A-pm-56
+  title: AIを使えばドキュメント整備はいらない？いやいや、今こそ人間が動くときだ
+  publisher: atama plus
+  edition: '2026-10-15'
+  url: https://zenn.dev/atamaplus/articles/2c9538a721c613
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 5401
+- id: SRC-A-pm-57
+  title: HTTPキャッシュに学ぶ、無理のないドキュメント更新運用
+  publisher: LAPRAS
+  edition: '2022-05-09'
+  url: https://zenn.dev/lapras_inc/articles/documentation_inspired_by_http_cache
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 9115
+- id: SRC-A-pm-58
+  title: OKFやDiátaxisを活用してDevinによるお問い合わせ対応をしている話
+  publisher: エムスリー
+  edition: '2026-08-27'
+  url: https://www.m3tech.blog/entry/2026/08/27/100000
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: エムスリーテックブログ
+  chars: 8233
+- id: SRC-A-pm-59
+  title: ドメイン知識の多い、中規模自社サービスのオンボーディングの工夫
+  publisher: ペライチ
+  edition: '2022-03-24'
+  url: https://zenn.dev/peraichi_blog/articles/01fyrcrb15z7arg3whf0v3qt08
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 4088
+- id: SRC-A-pm-60
+  title: 大規模案件のSlackにAI社員3人を常駐させたら、2年目が参画1週間で設計根本に踏み込んだ
+  publisher: NTTデータ
+  edition: '2026-04-28'
+  url: https://zenn.dev/nttdata_tech/articles/bf6b694144e55a
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 10869
+- id: SRC-A-pm-61
+  title: 社内ドキュメントはなぜ更新されないのか？情報の鮮度を最小限の運用負荷で維持する「イミュータブルドキュメントモデル」のススメ
+  publisher: カケハシ
+  edition: '2023-10-16'
+  url: https://kakehashi-dev.hatenablog.com/entry/2023/10/16/100000
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: KAKEHASHI Tech Blog
+  chars: 6226
+- id: SRC-A-pm-62
+  title: プロジェクトに浅瀬を作る
+  publisher: ゆめみ
+  edition: '2022-03-28'
+  url: https://zenn.dev/yumemi_inc/articles/safety-project
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 3878
+- id: SRC-A-pm-63
+  title: セルフオンボーディングのすゝめ
+  publisher: Ubie
+  edition: '2024-03-18'
+  url: https://zenn.dev/ubie_dev/articles/d925378945f0c2
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: Zenn
+  chars: 3091
+- id: SRC-A-rq-01
+  title: Manage Requirements Changes
+  publisher: ReqView
+  edition: 版の日付なし（取得 2026-12-25）
+  url: https://www.reqview.com/doc/change-management/
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 製品の文書（ReqView）
+  chars: 15361
+- id: SRC-A-pm-90
+  title: 【入門】システム開発工程の流れ、各工程の定義
+  publisher: 個人
+  writer: 個人-84
+  edition: '2024-07-28'
+  url: https://qiita.com/otomaru97/items/1b87a921a573cb2b1bd7
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 6341
+- id: SRC-A-pm-91
+  title: 新人向け：実務で理解するウォーターフォール型システム開発プロセス
+  publisher: 個人
+  writer: 個人-85
+  edition: '2026-07-25'
+  url: https://qiita.com/ikkei002/items/0820e9bb4bfef72a6b17
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4534
 - id: SRC-A-ds-01
   title: システム構造をどう決めるか ── アーキテクチャ設計の意思決定プロセス
   publisher: 個人
@@ -3429,6 +3617,189 @@ methods:
   - 253
   - 268
   reviewed_on: 2026-12-24
+- id: MT-PM-17
+  domain: PM
+  name: 途中から入る人に全体像・索引・質問の窓口を渡す（オンボーディング）
+  kind: 方法
+  source:
+    ref: SRC-G43
+    read: Ju ほか（ICSE 2021）表 III E1.4・E3.2、IV-A（Task-related documentation・Team support）、V-B（Simple-Complex の First week）（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「Explaining the team’s big picture (such as visions, missions, and plan) is an effective way of facilitating learning for new members」。目的・目標・範囲（作らないもの）・体制・日程を最初に見せる
+    verified_by:
+    - kind: check
+      ref: OB1
+      sample: tests/tools/test_onboarding.py::test_spec_check_は案件概要の欠けを出し_章の欄と要確認の残りはフェーズゲートで止め_窓口と根拠は止めない
+  - id: b
+    text: 「assigning task-support mentors is an efficient method to promote learning」・E3.2 の低い費用で聞ける場。質問の窓口を決めて見せる
+    verified_by:
+    - kind: check
+      ref: OB2
+      sample: tests/tools/test_onboarding.py::test_spec_check_は案件概要の欠けを出し_章の欄と要確認の残りはフェーズゲートで止め_窓口と根拠は止めない
+  - id: c
+    text: 「Some developers mentioned the importance of in- dexing documents」。本文を写さず、索引から原本と詳しい文書へたどれるようにする
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_onboarding.py::test_render_は案件概要を社内向けの名前で作り_成果物一覧とPJ計画書に窓口を出さない
+  - id: d
+    text: 最初の週は易しい作業で進め方に慣れる（V-B）。読む順を最初の 1 時間・1 日目・1 週目に区切る
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_onboarding.py::test_読む順は_2_から_14_の章を_1_度ずつ_3_つの段に分けて引く
+  practice:
+    text: 入口を 1 か所にし、全体像（目的・範囲・構成）を先に、詳しくはリンクで引く。写すと必ずどちらかが古くなるので原本への道だけを持つ。鮮度を見せ、古さは仕組みで止める。質問の窓口を置く。効いたかは参画の前後の問いで測る。失敗「理解度チェックが、どの教材にも書かれていないことを問うている」
+    source:
+    - SRC-G43
+    values: []
+    articles:
+    - ref: SRC-A-pm-52
+      says: 「The goal is that readers are brought up to speed but some previous knowledge can be assumed and detailed info can be linked to.」。目標と目標にしないことを書く
+      kind: practice
+    - ref: SRC-A-pm-53
+      says: どのようなサービスか・どのようなアーキテクチャか・どのようにデータを保持するか、の順に調べた
+      kind: practice
+    - ref: SRC-A-pm-54
+      says: 「二重管理は 必ずどちらかが腐ります」。新規メンバー役に初日のシナリオを頭から通してもらう。気づいた点を improvements.md に蓄積
+      kind: practice
+    - ref: SRC-A-pm-54
+      says: 理解度チェックが、どの教材にも書かれていないことを問うている
+      kind: failure
+    - ref: SRC-A-pm-55
+      says: 書き写さず、真実源に飛ぶ道だけを整える。各頁の冒頭に鮮度（日付とコミット SHA）。まだ書けていないものを隠さずに並べる
+      kind: practice
+    - ref: SRC-A-pm-56
+      says: 厳密なレビューが要る文書は別に置き、リンクとオーナー情報を載せる。レビュー待ちの頁は状態を表示する。導入の前後を 1〜10 の問いで測り「新しく参加したメンバーのキャッチアップが速くなった」
+      kind: practice
+    - ref: SRC-A-pm-57
+      says: 文書を Fresh と Stale に分け、Stale は最新かを再検証する
+      kind: practice
+    - ref: SRC-A-pm-58
+      says: 「気をつける、ではなく仕組みで追従を強制する」。Diátaxis の 4 型は今回の用途には当てはめづらく、機能の単位で分けた
+      kind: practice
+    - ref: SRC-A-pm-59
+      says: 初日〜1 週間は設計書の確認とキャッチアップ、と週ごとの段で進める
+      kind: practice
+    - ref: SRC-A-pm-63
+      says: 素朴な疑問を雑に投げ込むチャンネルを置く
+      kind: practice
+  applied_to:
+  - kind: tool
+    ref: onboarding.py#model
+  - kind: tool
+    ref: spec_check.py#check_onboarding
+  - kind: schema
+    ref: 04-plan/plan.yaml#onboarding.contact
+  gap: 案件概要（DOC-X05。`payload/tools/onboarding.py`）が 14 章で全体像・窓口・読む順を出し、OB1（章の欄の欠け）・OB2（窓口の欠け）が見る。索引（c）は各章の元の原本と成果物へのリンクで持ち、リンク切れは site_links が社内向けの頁も見る。読む順（d）は 2〜14 章を 1 度ずつ 3 つの段に分ける。読み手役の通しの試し（設計 5 章 OB-C6）は記録だけで、閾値は決めない
+  plan: 済
+  backlog: []
+  reviewed_on: 2026-12-25
+- id: MT-PM-18
+  domain: PM
+  name: 引継ぎは決定事項と経緯・残存課題を渡す
+  kind: 方法
+  source:
+    ref: SRC-J2
+    also:
+    - SRC-J1
+    read: DS-120 第 3 編第 3 章 Step.8 の 1・2（p.128-129）、DS-100 第 3 編第 7 章 引継ぎ（p.74）（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「引継ぎには、決定事項だけでなく経緯も伝達する。」決定ごとに決めた日・決めた人・根拠を渡す
+    verified_by:
+    - kind: check
+      ref: OB2
+      sample: tests/tools/test_onboarding.py::test_spec_check_は案件概要の欠けを出し_章の欄と要確認の残りはフェーズゲートで止め_窓口と根拠は止めない
+    - kind: test
+      ref: tests/tools/test_onboarding.py::test_決定の経緯の欠けに札を付け_置き換えられた決定は出さない
+  - id: b
+    text: 「設計書、作業経緯、残存課題等を確実に引き継ぐ」。まだ決まっていないこと（問合せ・リスク・設計の課題）を 0 件でも隠さず並べる
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_onboarding.py::test_まだ決まっていないことは_回答待ちの問合せと_対応中のリスクと_設計の課題
+    - kind: test
+      ref: tests/tools/test_onboarding.py::test_原本が無い章は欠けと書き_推測で埋めない
+  practice:
+    text: 決定は「誰が・いつ・どんな理由で」とともに残し、置き換えた決定をたどれるようにする。抱えている課題と障壁を隠さない。最新の計画書で引き継ぐ（DS-120 p.129）
+    source:
+    - SRC-J2
+    values: []
+    articles:
+    - ref: SRC-A-pm-60
+      says: 過去この案件で何がどう決まったか（誰が、いつ、どんな理由で）を新しく入った人が引ける。いつもなら最低限の作業ができるまで数週間かかる
+      kind: practice
+    - ref: SRC-A-pm-61
+      says: 決定の記録に「承認された日」「背景」「決定されたこと」「決定による影響」を持つ
+      kind: practice
+    - ref: SRC-A-pm-62
+      says: 機能仕様とその変更理由、設計方針とその採用理由、抱えている課題と障壁となる事項を渡す
+      kind: practice
+    - ref: SRC-A-pm-55
+      says: まだ書けていないもの・裏取りできていないものを、隠さずに並べておく
+      kind: practice
+  applied_to:
+  - kind: tool
+    ref: onboarding.py#model
+  - kind: tool
+    ref: spec_check.py#check_onboarding
+  gap: 案件概要の 10 章（決まったこと）と 11 章（まだ決まっていないこと）が当てた。決定の記録の決めた日・決めた人の欠けは既存の C2、根拠の欠けは OB2
+  plan: 済
+  backlog: []
+  reviewed_on: 2026-12-25
+- id: MT-PM-30
+  domain: PM
+  name: 工程とテストレベルの切り方を 1 つの原本で決め、WBS・日程・テスト計画を同じ単位で出す
+  kind: 方法
+  source:
+    ref: SRC-J12
+    also:
+    - SRC-J2
+    - SRC-G25
+    read: 共通フレーム 2013 第 3 部 2.3（システム開発プロセスの要件定義・方式設計・実装・結合・適格性確認テスト・導入・受入れ支援）と 2.4、1.1.6 受入れ（◎）。DS-120 第 3 編 p.67・p.291-292（WBS は成果物ベース、テスト工程の名称を羅列しただけの WBS は「手抜き」、単体・結合・総合の関係が分かること）・p.313・p.315 工程名の言い換えの表（◎）。JSTQB FL シラバス 2023V4.0.J02 2.2.1 p.29 テストレベル（コンポーネント・コンポーネント統合・システム・システム統合・受け入れ）（◎）。PMBOK の WBS の分け方は PMI の頁が取れず未確認
+    body: 読んだ
+  requires:
+  - id: a
+    text: 工程とテストレベルの順と名前を 1 か所で決め、日程の第 1 階層とテストの段をその単位で切る（束ねた工程を残さない）
+    verified_by:
+    - kind: check
+      ref: W12
+      sample: tests/tools/test_wbs_phases.py::test_W12_束ねた第_1_階層と原本の順でない並びを知らせる
+  - id: b
+    text: システムの中の結合（コンポーネント統合）と、他システム・外部サービスとの結合（システム統合）を別の段にする
+    verified_by:
+    - kind: check
+      ref: W12
+      sample: tests/tools/test_wbs_phases.py::test_W12_束ねた第_1_階層と原本の順でない並びを知らせる
+  - id: c
+    text: 受入れは取得者（発注元）が行い、供給者（開発側）は支援する。WBS に両方の作業を持つ
+    verified_by: []
+  practice:
+    text: V 字で設計の工程とテストの段を対にし、自社の作る範囲の中の結合を内部結合テスト、範囲の外のシステムとの結合を外部結合テストとして工程を分ける。総合テスト（システムテスト）は新しい業務の流れを通し、非機能も見る。受入テストは顧客が主体
+    source:
+    - SRC-J2
+    values: []
+    articles:
+    - ref: SRC-A-pm-90
+      says: 自社の開発範囲を「システム内部」、範囲の外を「システム外部」として、内部結合テストと外部結合テストに工程を分けることがほとんど
+      quote: "外部結合テストでは、前述の通り、自社開発範囲外のシステムと結合したテストを行います。"
+      kind: practice
+    - ref: SRC-A-pm-91
+      says: 内部結合テストは複数の機能を業務の流れとしてつなぐ。外部結合テストは他のシステムと連携した状態で確かめる。受入テストは顧客が主体。V 字では外部設計に外部結合・内部結合の両方を対にしている（このハーネスは内部結合を詳細設計に対にする）
+      quote: "外部結合テストでは、自分たちが開発したシステムだけでなく、他のシステムと連携した状態でテストします。"
+      kind: practice
+  applied_to:
+  - kind: tool
+    ref: wbs_phases.py#check
+  - kind: tool
+    ref: wbs_plan.py#proposals
+  - kind: tool
+    ref: wbs_deps.py#test_edges
+  gap: 原本は目録の legend.phases（`payload/docs/documents.yaml`）。受入テストの発注元の実施と開発側の支援の行は `wbs_plan.py` が作るが、発注元の行の担当の空きを止める検査は W2（担当の抜け）だけ
+  plan: "足さない（受入の実施と支援の行は wbs_plan が作り、担当の空きは W2 が知らせる。分けた検査を足す必要は無い）"
+  check_plan: W12 が束ねた第 1 階層とテストの段を知らせる
+  reviewed_on: 2026-12-25
 - id: MT-RQ-01
   domain: RQ
   name: 要件定義の記載項目の網羅
@@ -3684,6 +4055,50 @@ methods:
     why: 合意の段・段ごとの成果物と F/P・4 つの作業を見ない。見本の単体テストも無い
   - ref: A2
     why: 曖昧な言葉の検査で、合意の段と 4 つの作業の実施は見ない
+- id: MT-RQ-07
+  domain: RQ
+  name: 追跡のつながりで変更の影響の範囲を出し、要確認の印を確かめたら外す
+  kind: 方法
+  source:
+    ref: SRC-G25
+    also:
+    - SRC-G44
+    read: JSTQB FL シラバス 1.4.4（p.21-22）（◎）。Wikipedia「Change impact analysis」の traceability IA の節は二次の解説（原典の Bohner と Arnold は未確認）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 「優れたトレーサビリティは、変更の影響を判断することができ」（1.4.4）。追跡のつながりから、変わった起点の後の段の文書の範囲を出す（traceability IA は「determine the scope of an initiating change」）
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_impact.py::test_設計の段を確かめるとき_起点は要件と決定の中で変わった_ID_下流は後の段の文書の組
+  - id: b
+    text: 起点が変わった下流のつながりに要確認の印を付け、確かめたら外す。残ったまま承認・凍結に進まない
+    verified_by:
+    - kind: check
+      ref: OB5
+      sample: tests/tools/test_onboarding.py::test_spec_check_は案件概要の欠けを出し_章の欄と要確認の残りはフェーズゲートで止め_窓口と根拠は止めない
+    - kind: test
+      ref: tests/tools/test_impact.py::test_組を記録し_確認済にすると_起点の中身がまた変わるまで出さない
+  practice:
+    text: 製品の文書では、上位の要求を変えると下位へのつながりに suspect の印が立ち、下位の担当が見直して印を外す。同じ機能を持つほかの製品の頁は取れなかった（未確認）
+    source:
+    - SRC-A-rq-01
+    values: []
+    articles:
+    - ref: SRC-A-rq-01
+      says: 「a change of a user story in the NEEDS document will set the suspect flag for all its incoming satisfaction links」「review the change, update the linked SW requirements, end finally clear the link suspect flags」
+      kind: practice
+  applied_to:
+  - kind: tool
+    ref: impact.py#run_stage
+  - kind: tool
+    ref: impact.py#confirm
+  - kind: tool
+    ref: spec_check.py#check_onboarding
+  gap: "`payload/tools/impact.py --stage` が起点 × 下流のファイルの組を出し、--record・confirm で印を付け外しする。残りは OB5（フェーズゲートでエラー）。どの欄の変更が下流に効くかでは絞っていない"
+  plan: 済
+  backlog: []
+  reviewed_on: 2026-12-25
 - id: MT-DS-01
   domain: DS
   name: C4 の図の段と図の点検表
@@ -7061,8 +7476,8 @@ methods:
   applied_to:
   - kind: agent
     ref: release-engineer
-  gap: 汎用版の CI は 10 分を目標に書く（`.github/workflows/ci.yml`）。案件の雛形は目標も上限も無い 1 本の job（`payload/.github/workflows/ci.yml`）。試しの案件は 17〜31 分（speedup-plan の実測）
-  plan: "未（266）。雛形に段ごとの `timeout-minutes` と所要を要約に書く段。実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）"
+  gap: 汎用版の CI は 10 分、案件の雛形は 12 分を目標に書く（`.github/workflows/ci.yml`・`payload/.github/workflows/ci.yml`）。雛形は job ごとの上限と、所要を要約に書く段（`payload/tools/ci_result.py`）を持つ。週ごとの集計は無い
+  plan: "未（266）。job ごとの所要の表と上限は入った。残り: 実行の記録から週ごとの中央値と 90 パーセンタイルを出し、10 分を超えたら改善の台帳に行を足す道具（新規 266。speedup の S2・S3 の効果の測り方を兼ねる）"
   check_plan: '測定: 週ごとの中央値・90 パーセンタイル、10 分を超えた週の数'
   backlog:
   - 266
@@ -7086,7 +7501,7 @@ methods:
   applied_to:
   - kind: agent
     ref: release-engineer
-  gap: 汎用版は PR と毎晩に分ける（`.github/workflows/nightly.yml`）。案件はテストが 1 本の job
+  gap: 汎用版は PR と毎晩に分ける（`.github/workflows/nightly.yml`）。案件は道具の試験（組に分けて並列）と案件のテストの job に分ける。毎晩の段は無い
   plan: "未（266）。雛形を「段 1: 単体と spec_check --build」「段 2: ステップ定義・API（並列）」「段 3: E2E・全部の見かけの検査（毎晩とゲート）」に（新規 266）"
   check_plan: CI-01 の測定を段ごとに
   backlog:
@@ -7199,8 +7614,8 @@ methods:
   applied_to:
   - kind: agent
     ref: env-engineer
-  gap: 汎用版は 3 組 ＋ loadfile、目安の秒は手で写した値（`bin/ci_shard.py`）。案件の雛形は並列が無い
-  plan: "未（266）。雛形に汎用版と同じ分け方（S2）。目安の秒を毎晩の --durations から自動で書き直す（新規 266）"
+  gap: 汎用版と案件の雛形が同じ分け方（6 組 ＋ worksteal。`payload/tools/ci_shard.py`）。目安の秒は手で写した値
+  plan: "未（266）。分け方は入った。残り: 目安の秒を毎晩の --durations から自動で書き直す（新規 266）"
   check_plan: 組ごとの所要の最大 ÷ 最小（1.5 倍〈仮〉を超えたら分け直す）
   backlog:
   - 266

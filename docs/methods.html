@@ -226,7 +226,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 </li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
-<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
@@ -235,8 +235,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>AI のチームが成果物を作るときに照らす、分野の実務の方法の一覧である。原本は <code>payload/templates/standards/methods.yaml</code>、この頁は <code>payload/tools/methods.py sync</code> が台帳から作る（手で直さない）。</p>
 <p>状態は宣言しない。方法の「求めること」の項目ごとに、確かめる検査と、その検査の番号がわざと崩した見本で出ることを確かめる単体テストがあるかから、道具が計算する（全部の項目 → 当てた、1 つ以上 → 一部、0 → 未）。出典の本文を確かめていない方法と、出典が第三者の転載だけの方法は、当てた にしない。出典の題・版・URL は <a href="./sources.html">出典の一覧</a>。</p>
 <ul>
-<li>当て率: <strong>13 / 108</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
-<li>状態の内訳: 当てた 1・一部 12・未 95・当てない 3・置き換え 0</li>
+<li>当て率: <strong>17 / 112</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
+<li>状態の内訳: 当てた 4・一部 13・未 95・当てない 3・置き換え 0</li>
 <li>本文を確かめていない出典に依る方法: MT-RQ-02、MT-RQ-04、MT-RV-01、MT-MG-01、MT-UI-04</li>
 </ul>
 <h2 id="s-PM-PJ-管理">PM PJ 管理</h2>
@@ -415,12 +415,42 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><a href="#mt-pm-16">3 本・書き手 3</a></td>
 <td>253・268</td>
 </tr>
+<tr>
+<td>MT-PM-17</td>
+<td><div class="cw">途中から入る人に全体像・索引・質問の窓口を渡す（オンボーディング）</div></td>
+<td><div class="cw xl">A Case Study of Onboarding in Software Teams: Tasks and Strategies（Ju ほか（ICSE 2021）表 III E1.4・E3.2、IV-A（Task-related documentation・Team support）、V-B（Simple-Complex の First week）（◎））</div></td>
+<td><div class="cw xl">a. 「Explaining the team’s big picture (such as visions, missions, and plan) is an effective way of facilitating learning for new members」。目的・目標・範囲（作らないもの）・体制・日程を最初に見せる / b. 「assigning task-support mentors is an efficient method to promote learning」・E3.2 の低い費用で聞ける場。質問の窓口を決めて見せる / c. 「Some developers mentioned the importance of in- dexing documents」。本文を写さず、索引から原本と詳しい文書へたどれるようにする / d. 最初の週は易しい作業で進め方に慣れる（V-B）。読む順を最初の 1 時間・1 日目・1 週目に区切る</div></td>
+<td>当てた（4/4）</td>
+<td><div class="cw xl">OB1・OB2・tests/tools/test_onboarding.py::test_render_は案件概要を社内向けの名前で作り_成果物一覧とPJ計画書に窓口を出さない・tests/tools/test_onboarding.py::test_読む順は_2_から_14_の章を_1_度ずつ_3_つの段に分けて引く</div></td>
+<td><a href="#mt-pm-17">9 本・書き手 9</a></td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-PM-18</td>
+<td><div class="cw">引継ぎは決定事項と経緯・残存課題を渡す</div></td>
+<td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 第 3 編第 3 章 Step.8 の 1・2（p.128-129）、DS-100 第 3 編第 7 章 引継ぎ（p.74）（◎））</div></td>
+<td><div class="cw xl">a. 「引継ぎには、決定事項だけでなく経緯も伝達する。」決定ごとに決めた日・決めた人・根拠を渡す / b. 「設計書、作業経緯、残存課題等を確実に引き継ぐ」。まだ決まっていないこと（問合せ・リスク・設計の課題）を 0 件でも隠さず並べる</div></td>
+<td>当てた（2/2）</td>
+<td><div class="cw xl">OB2・tests/tools/test_onboarding.py::test_まだ決まっていないことは_回答待ちの問合せと_対応中のリスクと_設計の課題・tests/tools/test_onboarding.py::test_原本が無い章は欠けと書き_推測で埋めない・tests/tools/test_onboarding.py::test_決定の経緯の欠けに札を付け_置き換えられた決定は出さない</div></td>
+<td><a href="#mt-pm-18">4 本・書き手 4</a></td>
+<td>—</td>
+</tr>
+<tr>
+<td>MT-PM-30</td>
+<td><div class="cw">工程とテストレベルの切り方を 1 つの原本で決め、WBS・日程・テスト計画を同じ単位で出す</div></td>
+<td><div class="cw xl">共通フレーム 2013 第 3 部（共通フレームとガイダンス）（共通フレーム 2013 第 3 部 2.3（システム開発プロセスの要件定義・方式設計・実装・結合・適格性確認テスト・導入・受入れ支援）と 2.4、1.1.6 受入れ（◎）。DS-120 第 3 編 p.67・p.291-292（WBS は成果物ベース、テスト工程の名称を羅列しただけの WBS は「手抜き」、単体・結合・総合の関係が分かること）・p.313・p.315 工程名の言い換えの表（◎）。JSTQB FL シラバス 2023V4.0.J02 2.2.1 p.29 テストレベル（コンポーネント・コンポーネント統合・システム・システム統合・受け入れ）（◎）。PMBOK の WBS の分け方は PMI の頁が取れず未確認）</div></td>
+<td><div class="cw xl">a. 工程とテストレベルの順と名前を 1 か所で決め、日程の第 1 階層とテストの段をその単位で切る（束ねた工程を残さない） / b. システムの中の結合（コンポーネント統合）と、他システム・外部サービスとの結合（システム統合）を別の段にする / c. 受入れは取得者（発注元）が行い、供給者（開発側）は支援する。WBS に両方の作業を持つ</div></td>
+<td>一部（2/3）</td>
+<td><div class="cw xl">W12</div></td>
+<td><a href="#mt-pm-30">2 本・書き手 2</a></td>
+<td>—</td>
+</tr>
 </tbody>
 </table>
 </div>
 <h2 id="s-RQ-要件定義">RQ 要件定義</h2>
 <div class="tbl">
-<table class="n1 n6">
+<table class="n1">
 <thead>
 <tr>
 <th>ID</th>
@@ -440,7 +470,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">ユーザのための要件定義ガイド 第 2 版（2 刷）（IPA「ユーザのための要件定義ガイド 第2版」（2019-12）表 3.2 と 7 章（◎ 汎用版の作者が全件突き合わせ済み。今回は目次と 4.2.3））</div></td>
 <td><div class="cw xl">a. 成果物ごとの「主な記載項目」を埋める</div></td>
 <td><div class="cw xl">未（0/1）</div></td>
-<td>—</td>
+<td><div class="cw xl">—</div></td>
 <td><a href="#mt-rq-01">3 本・書き手 3</a></td>
 <td>199・200</td>
 </tr>
@@ -450,7 +480,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">非機能要求グレード（紹介の頁）（IPA 活用シート（汎用版の抜き出し。238 メトリクス全件一致の記録））</div></td>
 <td><div class="cw xl">a. 大項目ごとにレベルを選び、重要項目を埋める</div></td>
 <td><div class="cw xl">未（0/1）</div></td>
-<td>—</td>
+<td><div class="cw xl">—</div></td>
 <td>—</td>
 <td>293</td>
 </tr>
@@ -460,7 +490,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">ユーザのための要件定義ガイド 第 2 版（2 刷）（要件定義ガイド 4.2.3 p.153-154（◎）、DSDM「MoSCoW Prioritisation」（◎））</div></td>
 <td><div class="cw xl">a. 「有効性・必要性・緊急性・費用・実現性・新たな問題」で優先度を付ける。 / b. Must の工数は 60% 以下、Could を予備に、Won't は理由を残す</div></td>
 <td><div class="cw xl">未（0/2）</div></td>
-<td>—</td>
+<td><div class="cw xl">—</div></td>
 <td><a href="#mt-rq-03">3 本・書き手 3</a></td>
 <td>254</td>
 </tr>
@@ -470,7 +500,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">IEEE/ISO/IEC 29148-2018（要約）（IEEE「29148-2018」IEEE SA の要約（× 本文未確認））</div></td>
 <td><div class="cw xl">a. 曖昧な言葉を使わない（品質の特性のうち、曖昧でないこと） / b. そのほかの品質の特性を満たす（特性の一覧は本文で未確認）</div></td>
 <td><div class="cw xl">一部（1/2）</div></td>
-<td>A2</td>
+<td><div class="cw xl">A2</div></td>
 <td>—</td>
 <td>268</td>
 </tr>
@@ -480,7 +510,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">EARS Official Guide（Mavin「EARS Official Guide」（◎ 著者の頁。原論文は未確認））</div></td>
 <td><div class="cw xl">a. 「While …, when …, the … shall …」の決まった順で書く</div></td>
 <td><div class="cw xl">当てない。当てない。客先が読む日本語の要件書に英語の型を持ち込むと読みにくく、欄で同じ情報を持っている。「1 要件のきっかけは 1 つ」は Gherkin の 1 When に既にある</div></td>
-<td>—</td>
+<td><div class="cw xl">—</div></td>
 <td>—</td>
 <td>—</td>
 </tr>
@@ -490,9 +520,19 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">機能要件の合意形成ガイド ver.1.0 概要編（IPA SEC「機能要件の合意形成ガイド 概要編」（2010）1.1・表 3.1-5・3.1.3（◎））</div></td>
 <td><div class="cw xl">a. 仕掛（範囲と概要を言い切る・聞き尽くす）・充実（詳細と成果物の間の整合）・完成（相互に確認。 / b. 承認はこの後）の 3 段で、段ごとにレビューの対象の成果物と、完成（F）か部分（P）かを決める。 / c. 各段で言い切る／聞き切る・図表に書く・もれと矛盾を見る・一緒にレビューの 4 つを回す</div></td>
 <td><div class="cw xl">未（0/3）</div></td>
-<td>—</td>
+<td><div class="cw xl">—</div></td>
 <td>—</td>
 <td>192・269</td>
+</tr>
+<tr>
+<td>MT-RQ-07</td>
+<td><div class="cw">追跡のつながりで変更の影響の範囲を出し、要確認の印を確かめたら外す</div></td>
+<td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（JSTQB FL シラバス 1.4.4（p.21-22）（◎）。Wikipedia「Change impact analysis」の traceability IA の節は二次の解説（原典の Bohner と Arnold は未確認））</div></td>
+<td><div class="cw xl">a. 「優れたトレーサビリティは、変更の影響を判断することができ」（1.4.4）。追跡のつながりから、変わった起点の後の段の文書の範囲を出す（traceability IA は「determine the scope of an initiating change」） / b. 起点が変わった下流のつながりに要確認の印を付け、確かめたら外す。残ったまま承認・凍結に進まない</div></td>
+<td><div class="cw xl">当てた（2/2）</div></td>
+<td><div class="cw xl">OB5・tests/tools/test_impact.py::test_組を記録し_確認済にすると_起点の中身がまた変わるまで出さない・tests/tools/test_impact.py::test_設計の段を確かめるとき_起点は要件と決定の中で変わった_ID_下流は後の段の文書の組</div></td>
+<td><a href="#mt-rq-07">1 本・書き手 1</a></td>
+<td>—</td>
 </tr>
 </tbody>
 </table>
@@ -1929,6 +1969,34 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>FPは全体の規模感と案件の比較に使い、細かい見積には向かない。非機能や技術の差は数に出にくい。数: ログイン画面7FP、検索画面9FP（説明の例）。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-35: <a href="https://zenn.dev/hiruma_devlog/articles/4563ea75c85c7c">ファンクションポイントって何？ざっくりだけど役立つ規模見積もり</a>、個人、2025-09-28）</li>
 <li>規模あたり・ページあたりのレビュー指摘件数や不具合数を白書の値と比べ、品質の妥当性を確かめる。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-10: <a href="https://forza.cocolog-nifty.com/blog/2022/04/post-3f3460.html">初中級プロマネはIPAデータ白書の統計情報を見積り、生産性、品質の観点で活用せよ</a>、個人、2022-04-18）</li>
 </ul>
+<h3 id="s-MT-PM-17-途中から入る人に全体像-索引-質問の窓口を渡す-オンボーディング">MT-PM-17 途中から入る人に全体像・索引・質問の窓口を渡す（オンボーディング）</h3>
+<p>記事 9 本・書き手 9（どれも 1 社・1 人の実例）</p>
+<ul>
+<li>「The goal is that readers are brought up to speed but some previous knowledge can be assumed and detailed info can be linked to.」。目標と目標にしないことを書く。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-52: <a href="https://www.industrialempathy.com/posts/design-docs-at-google/">Design Docs at Google</a>、個人、2020-07-06）</li>
+<li>どのようなサービスか・どのようなアーキテクチャか・どのようにデータを保持するか、の順に調べた。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-53: <a href="https://kymmt.com/blog/posts/onboarding-2023">中途入社のソフトウェアエンジニアがWebサービス開発に参加するとき役立ったこと</a>、個人、2023-12-08）</li>
+<li>「二重管理は 必ずどちらかが腐ります」。新規メンバー役に初日のシナリオを頭から通してもらう。気づいた点を improvements.md に蓄積。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-54: <a href="https://engineering.dena.com/blog/2026/10/ai-agent-onboarding/">オンボーディングをAIエージェントに任せたら、もはや別ゲーだった</a>、会社の技術ブログ、2026-10-07）</li>
+<li>理解度チェックが、どの教材にも書かれていないことを問うている。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-54: <a href="https://engineering.dena.com/blog/2026/10/ai-agent-onboarding/">オンボーディングをAIエージェントに任せたら、もはや別ゲーだった</a>、会社の技術ブログ、2026-10-07）</li>
+<li>書き写さず、真実源に飛ぶ道だけを整える。各頁の冒頭に鮮度（日付とコミット SHA）。まだ書けていないものを隠さずに並べる。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-55: <a href="https://zenn.dev/b1rd0cean/articles/onboarding-external-brain-kb">配属直後、外付けの脳を作った話。Claude Code と作った個人ナレッジベースの中身</a>、個人、2026-08-21）</li>
+<li>厳密なレビューが要る文書は別に置き、リンクとオーナー情報を載せる。レビュー待ちの頁は状態を表示する。導入の前後を 1〜10 の問いで測り「新しく参加したメンバーのキャッチアップが速くなった」。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-56: <a href="https://zenn.dev/atamaplus/articles/2c9538a721c613">AIを使えばドキュメント整備はいらない？いやいや、今こそ人間が動くときだ</a>、会社の技術ブログ、2026-10-15）</li>
+<li>文書を Fresh と Stale に分け、Stale は最新かを再検証する。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-57: <a href="https://zenn.dev/lapras_inc/articles/documentation_inspired_by_http_cache">HTTPキャッシュに学ぶ、無理のないドキュメント更新運用</a>、会社の技術ブログ、2022-05-09）</li>
+<li>「気をつける、ではなく仕組みで追従を強制する」。Diátaxis の 4 型は今回の用途には当てはめづらく、機能の単位で分けた。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-58: <a href="https://www.m3tech.blog/entry/2026/08/27/100000">OKFやDiátaxisを活用してDevinによるお問い合わせ対応をしている話</a>、会社の技術ブログ、2026-08-27）</li>
+<li>初日〜1 週間は設計書の確認とキャッチアップ、と週ごとの段で進める。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-59: <a href="https://zenn.dev/peraichi_blog/articles/01fyrcrb15z7arg3whf0v3qt08">ドメイン知識の多い、中規模自社サービスのオンボーディングの工夫</a>、会社の技術ブログ、2022-03-24）</li>
+<li>素朴な疑問を雑に投げ込むチャンネルを置く。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-63: <a href="https://zenn.dev/ubie_dev/articles/d925378945f0c2">セルフオンボーディングのすゝめ</a>、会社の技術ブログ、2024-03-18）</li>
+</ul>
+<h3 id="s-MT-PM-18-引継ぎは決定事項と経緯-残存課題を渡す">MT-PM-18 引継ぎは決定事項と経緯・残存課題を渡す</h3>
+<p>記事 4 本・書き手 4（どれも 1 社・1 人の実例）</p>
+<ul>
+<li>過去この案件で何がどう決まったか（誰が、いつ、どんな理由で）を新しく入った人が引ける。いつもなら最低限の作業ができるまで数週間かかる。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-60: <a href="https://zenn.dev/nttdata_tech/articles/bf6b694144e55a">大規模案件のSlackにAI社員3人を常駐させたら、2年目が参画1週間で設計根本に踏み込んだ</a>、会社の技術ブログ、2026-04-28）</li>
+<li>決定の記録に「承認された日」「背景」「決定されたこと」「決定による影響」を持つ。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-61: <a href="https://kakehashi-dev.hatenablog.com/entry/2023/10/16/100000">社内ドキュメントはなぜ更新されないのか？情報の鮮度を最小限の運用負荷で維持する「イミュータブルドキュメントモデル」のススメ</a>、会社の技術ブログ、2023-10-16）</li>
+<li>機能仕様とその変更理由、設計方針とその採用理由、抱えている課題と障壁となる事項を渡す。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-62: <a href="https://zenn.dev/yumemi_inc/articles/safety-project">プロジェクトに浅瀬を作る</a>、会社の技術ブログ、2022-03-28）</li>
+<li>まだ書けていないもの・裏取りできていないものを、隠さずに並べておく。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-55: <a href="https://zenn.dev/b1rd0cean/articles/onboarding-external-brain-kb">配属直後、外付けの脳を作った話。Claude Code と作った個人ナレッジベースの中身</a>、個人、2026-08-21）</li>
+</ul>
+<h3 id="s-MT-PM-30-工程とテストレベルの切り方を-1-つの原本で決め-WBS-日程-テスト計画を同じ単位で出す">MT-PM-30 工程とテストレベルの切り方を 1 つの原本で決め、WBS・日程・テスト計画を同じ単位で出す</h3>
+<p>記事 2 本・書き手 2（どれも 1 社・1 人の実例）</p>
+<ul>
+<li>自社の開発範囲を「システム内部」、範囲の外を「システム外部」として、内部結合テストと外部結合テストに工程を分けることがほとんど。本文: 「外部結合テストでは、前述の通り、自社開発範囲外のシステムと結合したテストを行います。」（SRC-A-pm-90: <a href="https://qiita.com/otomaru97/items/1b87a921a573cb2b1bd7">【入門】システム開発工程の流れ、各工程の定義</a>、個人、2024-07-28）</li>
+<li>内部結合テストは複数の機能を業務の流れとしてつなぐ。外部結合テストは他のシステムと連携した状態で確かめる。受入テストは顧客が主体。V 字では外部設計に外部結合・内部結合の両方を対にしている（このハーネスは内部結合を詳細設計に対にする）。本文: 「外部結合テストでは、自分たちが開発したシステムだけでなく、他のシステムと連携した状態でテストします。」（SRC-A-pm-91: <a href="https://qiita.com/ikkei002/items/0820e9bb4bfef72a6b17">新人向け：実務で理解するウォーターフォール型システム開発プロセス</a>、個人、2026-07-25）</li>
+</ul>
 <h3 id="s-MT-RQ-01-要件定義の記載項目の網羅">MT-RQ-01 要件定義の記載項目の網羅</h3>
 <p>記事 3 本・書き手 3（どれも 1 社・1 人の実例）</p>
 <ul>
@@ -1942,6 +2010,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>先に方針で絞り、残りをRICEで採点。点の基準を定めないと肌感覚になり理由を説明できない。数: 約100件から30件、実装10件程度。基準の見直しで18件中15件の点が変化（1組織の約2ヶ月の開発）。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-38: <a href="https://zenn.dev/govtechtokyo/articles/65fd7016821cd0">自治体向けAIサービスに寄せられた約100件の要望をどう優先順位付けしたか</a>、会社の技術ブログ、2026-12-22）</li>
 <li>MoSCoWで分ける。Mustは詰め込まず、Won't（今回は見送り）を関係者で握る。数: Mustは1〜2個（1人の勧め（施策の要求定義））。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-39: <a href="https://note.com/shoty/n/n821006286f0e">「要件定義」のまえに、「要求定義」</a>、個人、2020-05-30）</li>
 <li>ICE を重み付けして初期の並びを作り、点に出ない事情は対話で補う。下位の項目も並べて理由を示す。数: 影響の内訳の重み 2:6:2（1社の例）。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-pm-40: <a href="https://zenn.dev/kaa_a_zu/articles/c087b8711ab934">納得感ある開発優先順位の付け方</a>、個人、2024-12-14）</li>
+</ul>
+<h3 id="s-MT-RQ-07-追跡のつながりで変更の影響の範囲を出し-要確認の印を確かめたら外す">MT-RQ-07 追跡のつながりで変更の影響の範囲を出し、要確認の印を確かめたら外す</h3>
+<p>記事 1 本・書き手 1（どれも 1 社・1 人の実例）</p>
+<ul>
+<li>「a change of a user story in the NEEDS document will set the suspect flag for all its incoming satisfaction links」「review the change, update the linked SW requirements, end finally clear the link suspect flags」。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-rq-01: <a href="https://www.reqview.com/doc/change-management/">Manage Requirements Changes</a>、会社の技術ブログ、版の日付なし（取得 2026-12-25））</li>
 </ul>
 <h3 id="s-MT-DS-01-C4-の図の段と図の点検表">MT-DS-01 C4 の図の段と図の点検表</h3>
 <p>記事 2 本・書き手 1（どれも 1 社・1 人の実例）</p>

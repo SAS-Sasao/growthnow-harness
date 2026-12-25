@@ -224,7 +224,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-13-汎用版のテスト-CI">13. 汎用版のテスト（CI）</a></li>
 </ul>
 </div>
-</li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+</li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
@@ -373,10 +373,10 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>spec-check: <code class="nw">meta</code> が無い・<code class="nw">renders_to</code> が空・目録に無い文書や章を指す → 警告（<code class="nw">meta</code> が無いは中、ほかは高。承認のタグを打つときの扱いは 10.1）</li>
 <li>生成した文書（HTML・Word・Excel・PowerPoint）は、原本の <code class="nw">docs/</code> とは分けて <strong><code class="nw">deliverables/</code></strong> に出し、<strong>Git で管理する</strong>。<code class="nw">render.py --check</code> で HTML が原本と合っているかを見る。Pages の公開元もここ</li>
 </ul>
-<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物）">deliverables/             人が読む成果物（生成物）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              工程 X（用語集・RFP 対応表）">  00-common/              工程 X（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）">  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）</span><span class="ln" data-text="  30-design/              工程 D">  30-design/              工程 D</span><span class="ln" data-text="  40-test/                工程 T">  40-test/                工程 T</span><span class="ln" data-text="  50-build/               工程 B（受入のエビデンス）">  50-build/               工程 B（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               工程 I">  60-infra/               工程 I</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物）">deliverables/             人が読む成果物（生成物）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-共通/                工程 X（用語集・RFP 対応表）。補足資料/ はデジタル庁様式">  00-共通/                工程 X（用語集・RFP 対応表）。補足資料/ はデジタル庁様式</span><span class="ln" data-text="  10-PJ管理/              工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-PJ管理/              工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-要件定義/            工程 R（業務要件・システム要件・IPA 活用シート）。インフラ方針書（I。phase が要件定義）">  20-要件定義/            工程 R（業務要件・システム要件・IPA 活用シート）。インフラ方針書（I。phase が要件定義）</span><span class="ln" data-text="  30-設計/                工程 D。31-基本設計/・32-詳細設計/ に分ける（phase）。インフラ設計書・環境一覧・パラメータシートは 31-基本設計/">  30-設計/                工程 D。31-基本設計/・32-詳細設計/ に分ける（phase）。インフラ設計書・環境一覧・パラメータシートは 31-基本設計/</span><span class="ln" data-text="  40-テスト/              工程 T。40-テスト計画/〜46-移行テスト/ に分ける（test_level）">  40-テスト/              工程 T。40-テスト計画/〜46-移行テスト/ に分ける（test_level）</span><span class="ln" data-text="  50-実装/                工程 B（受入のエビデンス）">  50-実装/                工程 B（受入のエビデンス）</span><span class="ln" data-text="  60-移行/                移行計画書・移行手順書（目録の folder: migration）">  60-移行/                移行計画書・移行手順書（目録の folder: migration）</span><span class="ln" data-text="  70-運用保守/            空けてある（目録の folder: operation）">  70-運用保守/            空けてある（目録の folder: operation）</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
 
 <ul>
-<li>置き場所は成果物 ID の工程の文字で決まる。同じ文書の HTML・Word・Excel は同じフォルダに並ぶ</li>
+<li>置き場所はフェーズに沿う。成果物 ID の工程の文字で決まり、文字に専用のフォルダが無いインフラ（I）は目録の phase の工程に置く（tools/deliverable_paths.py）。同じ文書の HTML・Word・Excel は同じフォルダに並ぶ</li>
 <li>Word・Excel は公的な様式にも流し込む: デジタル庁 DS-120（要件定義書標準テンプレート・PJ 計画書・WBS・課題管理）と IPA 非機能要求グレード 2018 の活用シート。様式のファイルは今回は例外で <code class="nw">templates/public/</code> にコミットし、出典・使用条件・加工した旨を <code class="nw">NOTICE.md</code> に書く</li>
 <li>案件の <code class="nw">docs/templates/</code> に様式のファイルと対応表 <code class="nw">templates.yaml</code> を置けば、その様式に流し込む（同じ文書なら公的な様式より優先。様式にしか無い文書も足せる）。対応表の見出し・シート・列が様式に無ければ、生成と検査（X1）で警告する</li>
 </ul>
@@ -478,7 +478,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>版は ID に入れない。承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）を成果物一覧の列に出す</li>
 <li>外部の成果物番号（例 GrowthNow の成果物一覧の <code class="nw">B-1</code>・<code class="nw">C-1</code>）は、目録の <code class="nw">refs</code> に書けば成果物一覧に出る</li>
 <li>ファイル名は <code class="nw">{ID}_{短い名前}.{拡張子}</code>（例 <code class="nw">DOC-R00-DS_要件定義書.docx</code>）</li>
-<li>置き場所は <code>deliverables/{工程}/{ID}_{短い名前}/</code>（1 文書 1 フォルダ。例 <code class="nw">20-要件定義/DOC-R01_業務要件定義書/</code>）。成果物一覧だけは直下。工程のフォルダの名前は目録の <code class="nw">legend.folders</code>、決めるのは <code class="nw">tools/deliverable_paths.py</code> の 1 か所</li>
+<li>置き場所は <code>deliverables/{工程}/{ID}_{短い名前}/</code>（1 文書 1 フォルダ。例 <code class="nw">20-要件定義/DOC-R01_業務要件定義書/</code>）。成果物一覧だけは直下。工程のフォルダの名前は目録の <code class="nw">legend.folders</code>、決めるのは <code class="nw">tools/deliverable_paths.py</code> の 1 か所。設計とテストは工程の下に段のフォルダを挟む（設計は <code class="nw">phase</code> で <code class="nw">31-基本設計</code>・<code class="nw">32-詳細設計</code>、テストは <code class="nw">test_level</code> で <code class="nw">40-テスト計画</code>〜<code class="nw">46-移行テスト</code>。目録の <code class="nw">legend.subfolders</code>。2026-12-25 オーナー「設計ディレクトリは基本設計と詳細設計で分けてほしい」）</li>
 </ul>
 <p><strong>今の文書</strong></p>
 <div class="tbl stack">
@@ -619,10 +619,16 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <td data-label="形式">Excel</td>
 </tr>
 <tr>
-<td data-label="ID"><code class="nw">DOC-T03</code></td>
-<td data-label="名前"><div class="cw">結合テスト仕様書</div></td>
-<td data-label="中身"><div class="cw xl">基本設計</div></td>
+<td data-label="ID"><code class="nw">DOC-T03</code>・<code class="nw">DOC-T08</code></td>
+<td data-label="名前"><div class="cw">内部結合テスト仕様書・外部結合テスト仕様書</div></td>
+<td data-label="中身"><div class="cw xl">基本設計。置き場所は <code class="nw">40-テスト/42-内部結合テスト/</code>・<code class="nw">43-外部結合テスト/</code></div></td>
 <td data-label="形式">HTML・Excel</td>
+</tr>
+<tr>
+<td data-label="ID"><code class="nw">DOC-T09</code></td>
+<td data-label="名前"><div class="cw">受入テスト仕様書</div></td>
+<td data-label="中身"><div class="cw xl">要件定義で基準を合意し、総合テストまでに固める。置き場所は <code class="nw">40-テスト/45-受入テスト/</code></div></td>
+<td data-label="形式">HTML</td>
 </tr>
 <tr>
 <td data-label="ID"><code class="nw">DOC-T04</code></td>
@@ -1097,7 +1103,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </div>
 </details>
 <h2 id="s-13-汎用版のテスト-CI">13. 汎用版のテスト（CI）</h2>
-<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、<code class="nw">--durations</code> の出力で重いテストを直すか、<code class="nw">bin/ci_shard.py</code> の目安の秒と組の数を見直す。</p>
+<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、<code class="nw">--durations</code> の出力で重いテストを直すか、<code class="nw">payload/tools/ci_shard.py</code> の目安の秒（SECONDS）と組の数（SHARDS）を見直す。案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。</p>
 <div class="tbl stack">
 <table class="n2">
 <thead>
@@ -1111,7 +1117,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="いつ"><div class="cw">PR（コードを含む）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（3 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）・<code class="nw">spec_check</code></div></td>
+<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（6 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）・<code class="nw">spec_check</code></div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">PR（md と docs/ だけ）</div></td>

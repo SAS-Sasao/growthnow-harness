@@ -21,6 +21,7 @@
 - フェーズ完了の条件を確かめて台帳（`DOC-P16`）に書き、人の承認を記録して基準を取る（`tools/phase_close.py check`・`approve`。基準の commit は main にあるもの。0.5.1）
 - 問合せに回答の要る時期と回答する側の初期値の案を出す（`tools/inquiries.py triage`。0.5.1）。内部で答える問合せは社内用の `_DOC-P11_内部問合せ一覧.xlsx` に出し、客先向けの文書では番号も出さず「社内確認中」にする
 - 移行手順書（`DOC-P06`）の手順の表と時刻の線表を作る（`tools/runbook_sheet.py`。当日に Excel に書いた実績は `pull` で原本に戻す。0.5.1）
+- 途中から参画する人向けの案件概要（社内向けの `_DOC-X05_案件概要.html`）を原本から作る（`tools/onboarding.py`。`render.py` が一緒に作る。未リリース）。目的・範囲・体制・日程・決まったこと・まだ決まっていないこと・前回からの変化を 1 頁にまとめ、詳しくは原本と成果物へリンクする。質問の窓口は `plan.yaml` の `onboarding.contact`（任意。客先向けの PJ 計画書には出さない）。欄の欠けは spec_check の OB1・OB2、影響の要確認の残りは OB5
 
 決まっている案（未実装）:
 
@@ -147,7 +148,7 @@ uv run python tools/tailor.py set DOC-R01 pages=出さない
 
 ```bash 案件のリポジトリ
 uv run python tools/estimate.py rates                 # 単金の一覧（rates set SE 1300000 --basis DC-011 で設定）
-uv run python tools/estimate.py days                  # 作業日数の一覧（days set 設計-画面 --step 作成=3 で設定）
+uv run python tools/estimate.py days                  # 作業日数の一覧（days set 基本設計-画面 --step 作成=3 で設定）
 uv run python tools/estimate.py sizes --update        # 見積の前提の規模を数え直す
 uv run python tools/estimate.py calc                  # 算出と、人ごとの工数・金額（--write で結果を原本に残す）
 uv run python tools/estimate.py diff                  # 前回の算出・WBS の積み上げとの差

@@ -175,7 +175,13 @@ gh workflow run spec-release -f version=2                                  # 残
 uv run python tools/impact.py                         # 前回の設計チームが読んだ要件の版から何が変わり、どこに響くか
 uv run python tools/impact.py --from req/v1           # タグかコミットを指定して比べる
 uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から下流をたどる
+uv run python tools/impact.py --stage 設計 --record   # 確かめる段の要確認の組を出し、影響の記録（docs/00-project/impact-reviews.yaml）に足す
+uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <呼び名> --result 直した   # 組を確認済にする
 ```
+
+確認済の組が要確認に戻るのは、組の下流の文書の段より前の段にある起点の行の中身（注記の欄を除く）が、確認済にした時から変わったときだけである。設計の組（機能一覧・決定表など）は決定・要件の行、受け入れの組と単体テスト仕様の組は設計の行までを見る（受け入れのシナリオは ID の行を持たないので、シナリオの変更では戻らない）。比べ直すのは `--stage … --record` で段を回したときで、どの段を回しても、記録の確認済の組を全部、今の原本と比べる。変更を取り下げて元に戻した・起点の行を消した・ID を付け替えたときも戻る（下流は前の変更に合わせたままのため）。名前の対応表（`docs/00-project/renames.yaml`）で説明できる言い換えだけ・注記の欄だけの変化では戻らない。要確認と「後の段で確かめる」の組は、確認するまで段を回すたびに出力に出る（起点に出ない組も出る）。要件と同じ ID を設計の機能一覧が持つとき、設計の行だけを直すと、設計の組は戻らず、受け入れの組は要確認に戻る。単体テスト仕様の組は、設計の段を回すと「後の段で確かめる」に、受け入れか単体テスト仕様の段を回すと要確認に戻る。回す段より前の段の組（受け入れの段を回したときの設計の組など）は要確認に戻る。何も変えずに段を替えて回し直しても戻らない。
+
+決定（`decisions.yaml` の DC）の行を変えても、下流の組は出ない（下流は決定を根拠の欄でしか指さず、根拠の参照はたどらない）。`--stage` の出力に affects の先の ID が出るので、その ID を `--ids` で起点に足して下流を確かめる。
 
 </details>
 
@@ -213,7 +219,7 @@ uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から�
 | 機能・バッチ・画面・帳票・外部 IF・CRUD・モジュール | `docs/02-design/01-functions/`〜`05-modules/` |
 | AI が読む設計書（エンティティ・API・画面・決定表） | `specs/design/main/` |
 | シナリオ（Gherkin）と単体テスト仕様 | `specs/features/`・`specs/unit/` |
-| インフラ設計（`infra-planner`。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積） | `docs/02-design/07-infra/infra-design.yaml` → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（`deliverables/60-infra/`） |
+| インフラ設計（`infra-planner`。環境一覧・ネットワークと通信の許可・構成・権限と秘密情報と暗号・監視・バックアップ・デプロイの流れ・コストの見積） | `docs/02-design/07-infra/infra-design.yaml` → インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12（`deliverables/30-設計/31-基本設計/`） |
 
 文書（`deliverables/`）では、次を作る。
 
@@ -225,7 +231,8 @@ uv run python tools/impact.py --ids FN-012 --json     # 指定した ID から�
 | `DOC-D11`〜`DOC-D18` | 機能一覧・バッチ一覧・画面一覧・帳票一覧・外部 IF 一覧・API 一覧・エンティティ一覧・CRUD マトリックス |
 | `DOC-D19` | テーブル一覧 |
 | `DOC-D21`〜`DOC-D26` | 機能・バッチ・画面・帳票・IF の詳細設計書・テーブル定義書（1 件 1 ファイル） |
-| `DOC-T03` | 結合テスト仕様書 |
+| `DOC-T03`・`DOC-T08` | 内部結合テスト仕様書・外部結合テスト仕様書（シナリオの `level`、無ければ外部 IF の有無で分かれる） |
+| `DOC-T09` | 受入テスト仕様書（原本 `06-tests/acceptance-tests.yaml` があるときだけ） |
 | 単体テスト仕様書 | 1 機能 1 ファイル（`DOC-T04`） |
 | `DOC-I02`・`DOC-I11`・`DOC-I12` | インフラ設計書・環境一覧・パラメータシート |
 | `DOC-D04`・`DOC-D10`・`DOC-D27` | 移行設計書・データ移行の対応表・移行ツール詳細設計書（[マイグレーションチーム](./guide-migration.md)と関係する） |

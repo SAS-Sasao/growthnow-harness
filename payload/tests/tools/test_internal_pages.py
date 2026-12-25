@@ -292,3 +292,106 @@ def test_Pages_の組み立ては_repo_を受けて公開の範囲を確かめ_w
     assert not (tmp_path / "s2/10/_DOC-P19_g.html").exists()
     wf = (ROOT / ".github/workflows/docs-pages.yml").read_text(encoding="utf-8")
     assert re.search(r'build_pages\.py .*--repo "\$GITHUB_REPOSITORY"', wf)
+
+
+# ---------------------------------------------------------------- 案件概要（DOC-X05）を Pages に出す（統括 2026-12-25）
+X05_DIR = "00-共通/DOC-X05_案件概要"
+X05_OPEN = "items:\n  - {doc: DOC-X05, pages: 出す, reason: 途中から入る人が Pages で読めるようにする, decided_on: 2026-12-25}\n"
+STK = "docs/01-requirements/02-business/stakeholders.yaml"
+
+
+def _x05_case(tmp_path, names: str | None = "fictional"):
+    """案件概要の試験の案件（test_onboarding の原本）。names は参画者の表の meta.names（None なら meta を書かない）。"""
+    import textwrap
+    import test_onboarding as O
+    from test_render import make
+    files = {k: v for k, v in O.FILES.items() if k != "project.yaml"}
+    root = make(tmp_path, files)
+    (root / "project.yaml").write_text(textwrap.dedent(O.FILES["project.yaml"]), encoding="utf-8")
+    _names(root, names)
+    return root
+
+
+def _names(root: pathlib.Path, names: str | None) -> None:
+    p = root / STK
+    doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    doc.pop("meta", None)
+    if names is not None:
+        doc = {"meta": {"names": names}, **doc}
+    p.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def x05(root: pathlib.Path) -> dict:
+    cat, _ = render_forms.load_catalog(root)
+    return next(d for d in cat["documents"] if d["id"] == "DOC-X05")
+
+
+def test_案件概要は_出すと決めると_成果物一覧の頁の一番上と表から開け_Pages_の出力に入り_中のリンクが切れない(tmp_path):
+    import build_pages
+    import render
+    import site_links
+    root = _x05_case(tmp_path)                                   # 参画者の表は架空と書いてある（公開でも載せてよい）
+    out = root / "deliverables"
+    render.render(root, out, today="2027-06-05")
+    hidden, shown = f"{X05_DIR}/_DOC-X05_案件概要.html", f"{X05_DIR}/DOC-X05_案件概要.html"
+    assert hidden in _files(out) and shown not in _files(out)    # 行が無ければ社内向けの名前のまま
+    memo = out / X05_DIR / "人のメモ.html"                         # 人が同じフォルダに置いた物（道具が作ったと分からない）
+    memo.write_text("<html><body>人が書いたメモ</body></html>", encoding="utf-8")
+
+    tailoring(root, X05_OPEN)
+    render.render(root, out, today="2027-06-05")
+    names = _files(out)
+    assert shown in names and hidden not in names               # 名前の _ を外し、前の名前の物を残さない
+    assert memo.exists()                                         # 人の物は消さない
+    idx = (out / "index.html").read_text(encoding="utf-8")
+    top = idx.index('id="pages-internal"')
+    assert top < idx.index('<h2 id="list">') and f'href="{shown}"' in idx[top:idx.index('<h2 id="list">')]
+    assert 'id="id-DOC-X05"' in idx                              # 表にも行を出す
+    site = tmp_path / "_site"
+    assert build_pages.build(out, [], site) == 0
+    assert (site / shown).exists() and not (site / "_trace.html").exists()
+    bad = [b for b in site_links.check(site) if "DOC-X05" in b or "index.html" in b.split(": ", 1)[0]]
+    assert bad == []                                             # 公開のサイトで、案件概要と成果物一覧の頁のリンクが切れない（_trace.html を含む）
+
+    tailoring(root, "items: []\n")                               # 「出さない」に戻す
+    render.render(root, out, today="2027-06-05")
+    names = _files(out)
+    assert hidden in names and shown not in names and memo.exists()
+
+
+def test_案件概要は個人の名前の印を持ち_架空と書いた案件だけ公開でも載り_印が無い_読めないときは非公開のサイトでだけ載る(tmp_path):
+    shipped = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    assert "個人の名前" in next(d for d in shipped["documents"] if d["id"] == "DOC-X05").get("holds_private", [])
+    root = _x05_case(tmp_path / "a", names="fictional")
+    tailoring(root, X05_OPEN)
+    d = x05(root)
+    assert tailor.published(d) and tailor.private_only(d) == ""                                 # 架空: 公開でも載る
+    assert not [m for lv, c, m in tailor.check(root, render_forms.load_catalog(root)[0]) if c == "Q4" and "DOC-X05" in m]
+    for case, names in (("b", None), ("c", "real"), ("d", ""), ("e", ["fictional"])):         # 印が無い・架空でない・形が違う
+        root = _x05_case(tmp_path / case, names=names)
+        tailoring(root, X05_OPEN)
+        d = x05(root)
+        assert not tailor.published(d) and tailor.private_only(d) == "行", case
+    root = _x05_case(tmp_path / "f")
+    (root / STK).write_text("meta: [names: fictional\n", encoding="utf-8")                     # 読めない
+    tailoring(root, X05_OPEN)
+    assert tailor.private_only(x05(root)) == "行" and not tailor.published(x05(root))
+    (root / STK).unlink()                                                                         # 参画者の表が無い
+    assert tailor.private_only(x05(root)) == "行" and not tailor.published(x05(root))
+
+
+def test_見積内訳は_参画者の表が架空でも_公開のサイトには載らない(tmp_path):
+    import build_pages
+    import render
+    root = _p90_case(tmp_path)
+    p = root / STK
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("meta: {names: fictional}\nstakeholders: []\n", encoding="utf-8")
+    tailoring(root, OPEN_ROW)
+    d = p90(root)
+    assert not tailor.published(d) and tailor.private_only(d) == "行"                           # 架空の印は個人の名前だけを外す
+    out = root / "deliverables"
+    render.render(root, out, today="2025-12-25", office_fit="off")
+    assert not [n for n in _files(out) if "DOC-P90" in n and not pathlib.PurePosixPath(n).name.startswith("_")]
+    assert build_pages.build(out, [], tmp_path / "_site_pub") == 1                               # 公開のサイトでは止める
+    assert not [x for x in (tmp_path / "_site_pub").rglob("*DOC-P90*") if x.is_file()]

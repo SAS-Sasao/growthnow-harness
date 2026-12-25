@@ -146,8 +146,10 @@ def test_layout_の上書き_シートごと_向き_用紙_列幅():
 
 
 # ---------------------------------------------------------------- 選択肢のプルダウン
-def test_プルダウンは隠しシートのリストを名前で指す():
-    lists, notes = DL.load_lists(REPO)
+def test_プルダウンは隠しシートのリストを名前で指す(tmp_path):
+    (tmp_path / "docs").mkdir()
+    shutil.copy(LISTS, tmp_path / "docs/lists.yaml")
+    lists, notes = DL.load_lists(tmp_path)
     assert notes == [] and "未着手" in lists["deliverable_status"]["values"]
     wb = Workbook()
     ws = wb.active
@@ -489,14 +491,14 @@ def test_字の色が背景と同じセルは隠れても_E1_にしない_背景
 def test_変わった文書だけを見て_見る側の道具か_templates_が変わったら全部():
     files, why = V.select_changed([
         "docs/02-design/01-functions/functions.yaml",                  # 原本は見ない（生成した文書で見る）
-        "deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx",
-        "deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html",
+        "deliverables/30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx",
+        "deliverables/30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html",
         "deliverables/30-設計/_incoming/手で直した.xlsx",             # _ で始まるフォルダは生成物ではない
         "deliverables/30-設計/~$開いている.xlsx",
         "deliverables/30-設計/図/構成図.png",                          # 文書の種類でない
         "tools/spec_check.py",                                          # 見る側の道具ではない
     ])
-    assert files == ["deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html", "deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"]
+    assert files == ["deliverables/30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html", "deliverables/30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"]
     assert "2 件" in why
     assert V.select_changed(["docs/02-design/x.yaml"])[0] == []                 # 変わった文書が無い
     for full in ("tools/visual_check.py", "tools/render_slides.py", "tools/line_breaks.py", "templates/slides/i01.yaml",

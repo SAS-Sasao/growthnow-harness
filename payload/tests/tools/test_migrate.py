@@ -354,12 +354,13 @@ def test_段の表が無いまま移して_90_その他_に入った道具の物
         "90-その他/DOC-I11_環境一覧/構成.png": b"\x89PNG\r\n",                                       # (c) 画像
     }
     for rel, body in human.items():
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
         (out / rel).write_bytes(body)
     (out / i02).write_text("人が直した中身", encoding="utf-8")   # (b) 道具の名前のまま中身を直した物
     before = snapshot(out)
     assert migrate(root) == 0   # 止まらない
     stay = {*human, i02}
-    want = {(k if k in stay else C.MOVES_FLAT[re.sub(r"^90-その他/", "60-インフラ/", k)]) if k.startswith("90-その他/") else k: v
+    want = {(k if k in stay else C.MOVES_FLAT[re.sub(r"^90-その他/", "60-インフラ/", k)]) if k.startswith("90-その他/") else C.MOVES_FLAT.get(k, k): v
             for k, v in before.items()}
     assert after(out) == {k: v for k, v in want.items() if k != made_files.RECORD}, sorted(set(after(out)) ^ set(want))
     assert (out / "30-設計/31-基本設計/DOC-I02_インフラ設計書/_レビュー/雛形").is_dir()   # レビュー指摘表の雛形もいっしょに移る（d）

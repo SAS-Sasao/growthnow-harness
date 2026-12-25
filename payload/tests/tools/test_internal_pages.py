@@ -519,3 +519,44 @@ def test_お試し案件の形で案件概要が公開に載り_本文に見積�
     render.render(root, out, today="2026-12-25", office_fit="off")
     inner = (out / X05_DIR / "_DOC-X05_案件概要.html").read_text(encoding="utf-8")
     assert "見積内訳" in re.sub(r"<[^>]+>", " ", inner)
+
+
+def test_公開に出す版の案件概要は_公開に載らない社内向けの文書の行と社内の頁の案内を載せず_社内の版は全部載せる():
+    """独立レビュー rev107 の (e)(f)。公開の木に無い頁（原本との対応・見積内訳）を案内しない。"""
+    import onboarding
+    import test_onboarding as O
+    import copy
+    cat = copy.deepcopy(O.CATALOG)
+    for d in cat["documents"]:
+        d["tailoring"] = {"pages": "出す" if d["id"] == "DOC-X05" else ("出さない" if tailor.internal(d) else "出す"), "create": "作成する"}
+    srcs, project = O.sources(O.FILES)
+    pub, _ = onboarding.body_html(onboarding.model(srcs, cat, project, "2027-06-05", public=True))
+    inner, _ = onboarding.body_html(onboarding.model(srcs, cat, project, "2027-06-05"))
+    text = lambda h: re.sub(r"<[^>]+>", " ", h)  # noqa: E731
+    assert "DOC-P90" not in pub and "見積内訳" not in text(pub) and "単金" not in text(pub)
+    assert "原本との対応（社内向け）" not in text(pub)
+    assert "DOC-P90" in inner and "原本との対応（社内向け）" in text(inner)               # 社内の版は全部載せる
+
+
+def test_PJ_計画書のフォルダの表と_N5_は_公開に出すと決めた社内向けの文書を客先向けとして扱わない_N5_は語を見る(tmp_path):
+    """独立レビュー rev107 の (d)(f)。PJ 計画書（客先に渡す）のフォルダの表に社内向けの文書を出さない。公開に出す社内向けの
+    文書は N5 の社内の語を見る（公開に出ない社内向けの文書は今までどおり見ない）。"""
+    import pj_manage
+    import spec_check
+    import test_estimate as E
+    shown = {"id": "DOC-X05", "name": "案件概要", "audience": "社内", "stage": "共通", "tailoring": {"pages": "出す", "create": "作成する"}}
+    plain = {"id": "DOC-R01", "name": "業務要件定義書", "stage": "要件定義", "tailoring": {"pages": "出す", "create": "作成する"}}
+    names = " ".join(str(r) for r in pj_manage.layout_rows([shown, plain]))
+    assert "案件概要" not in names and "業務要件定義書" in names
+    root = E.make(tmp_path, {E.EST: E.EST_BODY, E.FR: E.FR_BODY})
+    p = root / STK
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("meta: {names: fictional}\nstakeholders: []\n", encoding="utf-8")
+    folder = root / "deliverables" / X05_DIR
+    folder.mkdir(parents=True)
+    (folder / "DOC-X05_案件概要.html").write_text("<p>申し送り: design_trace.py の D1</p>", encoding="utf-8")
+    n5 = lambda: {i["where"].rsplit("/", 1)[-1] for i in spec_check.run(root, None, False).items if i["code"] == "N5"}  # noqa: E731
+    tailoring(root, X05_OPEN)
+    assert "DOC-X05_案件概要.html" in n5()
+    tailoring(root, "items: []\n")
+    assert "DOC-X05_案件概要.html" not in n5()

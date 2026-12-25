@@ -1227,8 +1227,8 @@ def stale_texts(root: pathlib.Path, res: Result) -> list[str]:
                 if tok not in olds or any(a <= m.start() < b for a, b in wbs_spans):
                     continue
                 head, tail = text[max(0, m.start() - 4):m.start()], text[m.end():m.end() + 2]
-                if re.search(r"(§|RFP)\s*$", head) or re.match(r"\s*倍", tail):
-                    continue   # 章の番号・RFP の項番・倍率は WBS の番号でない
+                if re.search(r"(§|RFP)\s*$", head) or re.match(r"\s*(倍|[:：]\d)", tail):
+                    continue   # 章の番号・RFP の項番・倍率・比（4.5:1）は WBS の番号でない
                 out.append(f"{rel} の {path} の文の「{tok}」は、切り直しで番号が変わる候補（{tok} → {'・'.join(news.get(tok, []))}）。"
                            f"文なので書き換えない。WBS の番号なら人が直す")
             if rel == TEST_PLAN:
@@ -1386,15 +1386,14 @@ RUNS_DIR = "docs/00-project/runs"   # 実行の記録（文書の元ではない
 
 def _record(root: pathlib.Path, res: Result, notices: list[str]) -> tuple[str, bytes]:
     """切り直しの記録（画面を閉じても後から読めるように。統括の決め 2026-12-25）: 分けた行・番号の対応・束ねた行に人が書いていた値・知らせ。"""
-    today = dt.date.today().isoformat()
-    rel = f"{RUNS_DIR}/{today}-phase-cutover.yaml"
-    old = _load(root / rel)
-    runs = list(old.get("runs") or []) if isinstance(old, dict) else []
-    runs.append({"at": today, "split": {k: list(v) for k, v in res.split_of.items()}, "renumber": dict(res.renumber),
-                 "bundle_values": res.record, "notices": list(dict.fromkeys(notices))})
+    now = dt.datetime.now().astimezone()
+    run_id = now.strftime("%Y%m%d-%H%M%S") + "-phase-cutover"
+    rel = f"{RUNS_DIR}/{run_id}.yaml"
+    body = {"run_id": run_id, "started": now.isoformat(timespec="seconds"), "split": {k: list(v) for k, v in res.split_of.items()},
+            "renumber": dict(res.renumber), "bundle_values": res.record, "notices": list(dict.fromkeys(notices))}
     head = ("# フェーズの切り直し（tools/wbs_plan.py phases --write）の記録。束ねた行に人が書いていた値と、その行き先の候補を残す。\n"
-            "# 道具が書く。人は「bundle_values」を見て、値を置く行を plan.yaml に書く\n")
-    return rel, (head + yaml.safe_dump({"runs": runs}, allow_unicode=True, sort_keys=False, width=1000)).encode("utf-8")
+            "# 道具が書く。人は bundle_values を見て、値を置く行を plan.yaml に書く\n")
+    return rel, (head + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, width=1000)).encode("utf-8")
 
 
 def _write_all(root, plan, tp, est, res, types, led_changes, phases, notices=()) -> int:

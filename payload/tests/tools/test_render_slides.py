@@ -968,10 +968,11 @@ def test_体制図は_20_字の名前でも折れず_全員の名前が分から
     rows = [("発注元",) + c + ([""],) for c in CUST] + [("開発側",) + d + ([""],) for d in DEV]
     root, items = _org_root(tmp_path, rows, "none")
     prs, texts = _org_ok(_org_deck(tmp_path, root, "none.pptx"), items)
-    boxes = [b for v in texts.values() for b in v]
-    assert len(boxes) == 16
-    for b, (role, _) in zip(sorted(boxes), sorted(CUST + DEV)):
-        assert b[0] == role and b[1].startswith("名前は未確認"), b
+    boxes = [b for v in texts.values() for b in v]   # 1 枚に入らなければ全体の枚と組の枚に分かれ、担当の組は両方に出る
+    roles = {r for r, _ in CUST + DEV}
+    assert {b[0] for b in boxes} == roles
+    for b in boxes:
+        assert b[0] in roles and b[1].startswith("名前は未確認"), b
     s = prs.slides[0]
     small = [x for x in s.shapes if x.name.startswith("体制:")][0].text_frame.paragraphs[1].runs[0].font.size.pt
     assert rs.MIN_PT <= small < rs.SIZES["box"]

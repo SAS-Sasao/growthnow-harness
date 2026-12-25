@@ -315,6 +315,33 @@ def test_置き場所を移したら件数と人がすることを_PR_の本文�
     assert git(p, "status", "--porcelain") == ""
 
 
+def test_作り直しで残った人のファイルは_全部の名前を_PR_の本文に出す(harness, tmp_path, capsys, monkeypatch):
+    """render.py の「道具が作った物ではないので残した」の一覧（tools/made_files.py）を、切らずに本文へ写す。"""
+    names = [f"30-設計/人の見積_{i}.xlsx" for i in range(1, 61)] + ["構成のメモ.pdf"]
+    listing = "".join(f"    - deliverables/{x}\n" for x in names)
+    render = FAKE_RENDER + (f"print('  警告: 道具が作った物ではないので残したファイル {len(names)} 件（要らなければ人が消す）')\n"
+                            f"print({listing!r}, end='')\nprint('  図: 1 枚')\n")
+    p = with_deliverables(harness, tmp_path, monkeypatch, render)
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    out = capsys.readouterr().out
+    assert "人が置いたファイルを残した" in out and "61 件" in out
+    assert [x for x in names if f"- `deliverables/{x}`" not in out] == []
+    assert "図: 1 枚" not in out
+    src = (pathlib.Path(__file__).resolve().parents[2] / "payload/tools/made_files.py").read_text(encoding="utf-8")
+    assert f'KEPT_HEAD = "{sync_projects.KEPT_HEAD}"' in src   # 読む側と書く側の文がずれない
+    assert f'RECORD = "{sync_projects.MADE}"' in src
+
+
+def test_作った物の記録も_作り直しと同じコミットに入れる(harness, tmp_path, monkeypatch):
+    render = FAKE_RENDER + "pathlib.Path('.harness/made-files.txt').write_text('x', encoding='utf-8')\n"
+    p = with_deliverables(harness, tmp_path, monkeypatch, render)
+    write(harness, "payload/tools/check.py", "print('v2')\n")
+    assert sync_projects.main(["--harness", str(harness), "--path", str(p), "--no-pr"]) == 0
+    assert ".harness/made-files.txt" in git(p, "show", "--name-only", "--format=", "HEAD")
+    assert git(p, "status", "--porcelain") == ""
+
+
 def test_道具が変わらなければ作り直さない(harness, tmp_path, monkeypatch):
     p = with_deliverables(harness, tmp_path, monkeypatch, "raise SystemExit('回してはいけない')\n")
     write(harness, "payload/.claude/agents/a.md", "agent a v2\n")

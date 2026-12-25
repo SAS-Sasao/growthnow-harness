@@ -25,6 +25,7 @@ import yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lead_authority as LA  # noqa: E402
+import gh_rest as GR  # noqa: E402
 import lead_brief as LB  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
@@ -37,6 +38,14 @@ class Refused(Exception):
     pass
 
 
+def rest(fn, *args, **kw):
+    """GitHub の REST の道具（gh_rest。クラウドのセッションでは GraphQL が使えない）を呼び、読めなければ Refused。"""
+    try:
+        return fn(*args, **kw)
+    except GR.GhError as e:
+        raise Refused(f"読めない・実行できない: {e}") from e
+
+
 def ask(run, root: pathlib.Path, cmd: list[str], ok=(0,)) -> str:
     got = run(cmd, root, 60)
     if not got or got[0] not in ok:
@@ -46,7 +55,7 @@ def ask(run, root: pathlib.Path, cmd: list[str], ok=(0,)) -> str:
 
 def authority(root: pathlib.Path, run) -> tuple[dict, str]:
     """(既定の枝の権限の表, 既定の枝の名前)。"""
-    default = json.loads(ask(run, root, ["gh", "repo", "view", "--json", "defaultBranchRef"]))["defaultBranchRef"]["name"]
+    default = rest(GR.default_branch, root, run)
     ask(run, root, ["git", "fetch", "--quiet", "origin", default])     # 取り込めなければ、古い・偽の記録で決めない
     try:   # 完全な参照名で読む（同じ名前の枝・タグに差し替えられない）
         cfg = LA.load(root, f"refs/remotes/origin/{default}")
@@ -56,14 +65,11 @@ def authority(root: pathlib.Path, run) -> tuple[dict, str]:
 
 
 def view(root: pathlib.Path, run, pr: int) -> dict:
-    return json.loads(ask(run, root, ["gh", "pr", "view", str(pr), "--json",
-                                      "number,title,state,isDraft,isCrossRepository,baseRefName,headRefName,headRefOid,author"]))
+    return rest(GR.pr_view, root, pr, run)
 
 
 def files_of(root: pathlib.Path, run, pr: int) -> list[str]:
-    out = ask(run, root, ["gh", "api", f"repos/{{owner}}/{{repo}}/pulls/{pr}/files", "--paginate", "--jq",
-                          ".[] | .filename, (.previous_filename // empty)"])
-    files = [f for f in out.split("\n") if f]
+    files = rest(GR.pr_files, root, pr, run)
     if not files:
         raise Refused("変更のファイルが読めない")
     return files
@@ -78,12 +84,13 @@ def passed(value) -> bool:
 def reviewed(root: pathlib.Path, run, files: list[str], head: str) -> bool:
     """PR が足した・直した実行の記録の、いちばん新しい review が合格か。"""
     for path in sorted((f for f in files if f.startswith(RECORDS[1]) and f.endswith(".yaml")), reverse=True):
-        got = run(["gh", "api", f"repos/{{owner}}/{{repo}}/contents/{path}?ref={head}", "-H",
-                   "Accept: application/vnd.github.raw+json"], root, 60)
-        if not got or got[0] != 0:
+        try:
+            text = GR.api(root, run, f"repos/{{repo}}/contents/{path}?ref={head}",
+                          headers=("Accept: application/vnd.github.raw+json",), raw=True)
+        except GR.GhError:
             continue
         try:
-            doc = yaml.safe_load(got[1]) or {}
+            doc = yaml.safe_load(text) or {}
         except yaml.YAMLError:
             return False
         if not isinstance(doc, dict):
@@ -96,8 +103,7 @@ def reviewed(root: pathlib.Path, run, files: list[str], head: str) -> bool:
 
 
 def rows_of(root: pathlib.Path, run, path: str) -> list[dict]:
-    out = ask(run, root, ["gh", "api", path, "--paginate", "--jq", ".[] | @json"])
-    return [json.loads(line) for line in out.split("\n") if line.strip()]
+    return rest(GR.pages, root, run, path)
 
 
 def approved(root: pathlib.Path, run, pr: int, head: str, approvers: list[str]) -> bool:
@@ -111,14 +117,14 @@ def approved(root: pathlib.Path, run, pr: int, head: str, approvers: list[str]) 
         return login if user.get("type") == "User" and login in people else None
 
     last = {}
-    for r in rows_of(root, run, f"repos/{{owner}}/{{repo}}/pulls/{pr}/reviews"):
+    for r in rows_of(root, run, f"repos/{{repo}}/pulls/{pr}/reviews"):
         if (who := theirs(r)) and r.get("state") in ("APPROVED", "CHANGES_REQUESTED", "DISMISSED"):
             last[who] = r
     if any(r["state"] == "CHANGES_REQUESTED" for r in last.values()):
         return False
     if any(r["state"] == "APPROVED" and r.get("commit_id") == head for r in last.values()):
         return True
-    return any(head.startswith(sha) for c in rows_of(root, run, f"repos/{{owner}}/{{repo}}/issues/{pr}/comments")
+    return any(head.startswith(sha) for c in rows_of(root, run, f"repos/{{repo}}/issues/{pr}/comments")
                if theirs(c) for sha in APPROVAL.findall(str(c.get("body") or "").replace("\r", "")))
 
 
@@ -126,7 +132,7 @@ def judge(root: pathlib.Path, run, pr: int) -> dict:
     """条件を確かめる。満たせば {op, head, base, title}。満たさなければ Refused（理由を全部並べる）。"""
     cfg, default = authority(root, run)
     info = view(root, run, pr)
-    checks = json.loads(ask(run, root, ["gh", "pr", "checks", str(pr), "--json", "name,state"], ok=(0, 1, 8)) or "[]")
+    checks = rest(GR.pr_checks, root, pr, run, sha=info["headRefOid"])
     files = files_of(root, run, pr)
     op = "W12" if info["baseRefName"] == default else "N03"
     why = []
@@ -163,7 +169,7 @@ def merge(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
     ok = judge(root, run, pr)
     if dry:
         return f"PR #{pr} は条件を満たす（{ok['op']}）。--dry-run なのでマージしない"
-    ask(run, root, ["gh", "pr", "merge", str(pr), "--merge", "--match-head-commit", ok["head"]])
+    rest(GR.pr_merge, root, pr, run, sha=ok["head"])   # head が変わっていれば GitHub が断る
     jd, ib = LB.add_judgment(root, ok["op"], f"PR #{pr} を {ok['base']} へマージした（{ok['title']}）",
                              f"{ok['title']} を {ok['base']} へマージした（PR #{pr}）",
                              basis=["CI 合格", "承認者の合格" if ok["op"] == "W12" else "レビュー合格の記録"],
@@ -174,7 +180,7 @@ def merge(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
 def close(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
     cfg, _ = authority(root, run)
     info = view(root, run, pr)
-    me = json.loads(ask(run, root, ["gh", "api", "user"]))["login"]
+    me = rest(GR.api, root, run, "user")["login"]
     why = []
     if cfg["ops"]["N10"]["level"] == "wait":
         why.append("N10 は人を待つ")
@@ -186,9 +192,9 @@ def close(root: pathlib.Path, run, pr: int, dry: bool = False) -> str:
         raise Refused("\n".join(f"- {w}" for w in why))
     if dry:
         return f"PR #{pr} は閉じられる。--dry-run なので閉じない"
-    ask(run, root, ["gh", "pr", "close", str(pr)])
+    rest(GR.pr_close, root, pr, run)
     jd, ib = LB.add_judgment(root, "N10", f"PR #{pr} を閉じた（{info['title']}）", f"{info['title']} のドラフトを閉じた（PR #{pr}。枝は残した）",
-                             undo=f"gh pr reopen {pr}", refs=[f"PR #{pr}"])
+                             undo=f"uv run python tools/gh_rest.py pr-reopen {pr}", refs=[f"PR #{pr}"])
     return f"PR #{pr} を閉じた（{jd}・{ib} に残した）"
 
 

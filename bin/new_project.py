@@ -155,8 +155,9 @@ def main(argv: list[str] | None = None) -> int:
 
         if not a.local:
             hl.run(["git", "push", "-q", "-u", "origin", "main"], cwd=dest, step="git push")
-            for t in topics:
-                hl.run(["gh", "repo", "edit", a.repo, "--add-topic", t], step=f"トピック {t}")
+            if topics:   # REST（トピックを足す gh のサブコマンドは GraphQL。backlog 353）。作ったばかりでトピックは無いので置き換えでよい
+                names = [x for t in topics for x in ("-f", f"names[]={t}")]
+                hl.run(["gh", "api", "-X", "PUT", f"repos/{a.repo}/topics", *names], step="トピック")
             for name, color, desc in LABELS[a.payload]:
                 hl.run(["gh", "label", "create", name, "--color", color, "--description", desc,
                         "-R", a.repo, "--force"], step=f"ラベル {name}")

@@ -107,6 +107,7 @@ ops:
         - 'git\s+clean\b'
         - 'gh\s+(issue|pr)\s+(close|delete)\b'
         - 'gh\s+release\s+delete\b'
+        - 'tools/gh_rest\.py\b[^;&|]*\spr-close\b'     # REST の道具（backlog 353）で閉じる形
         - '\brm\s+(-\S+\s+)*(-[a-zA-Z]*[rR][a-zA-Z]*|--recursive)\b(?!\s+(\./)?\.claude/state/tmp/)'
         - 'gh\s+api\b[^;&|]*(\s(-X|--method)[\s=]*[\x22\x27]?(?i:POST|PATCH|PUT|DELETE)\b|\s(-f|-F|--field|--raw-field|--input)\b)'
   W08:
@@ -179,6 +180,7 @@ ops:
         - 'gh\s+pr\s+(merge|ready)\b'
         - 'gh\s+repo\s+sync\b'
         - 'git\s+(send-pack|http-push)\b'      # main への push と merge は hooks が行き先を解いて止める（_lead_bash.py）
+        - 'tools/gh_rest\.py\b[^;&|]*\spr-merge\b'     # REST の道具でのマージは tools/lead_merge.py だけが行う（道具の中からは hooks を通らない）
   W13:
     level: wait
     fixed: true
@@ -198,6 +200,7 @@ ops:
     guard:
       bash:
         - 'gh\s+(pr|issue)\s+(create|comment|edit|review)\b[^;&|]*\s(-R|--repo)\b'
+        - '\bGH_REPO\s*='                          # gh と REST の道具の相手を別のリポジトリに変える形
         - 'gh\s+repo\s+(create|edit|delete|fork|rename|archive)\b'
         - 'git\s+remote\s+(add|set-url)\b'
         - 'git\s+push\b[^;&|]*\s(https?://|git@|ssh://)'
@@ -247,10 +250,7 @@ headless_allow:
   - Bash(git checkout *)
   - Bash(git switch *)
   - Bash(git merge *)
-  - Bash(gh pr list*)
-  - Bash(gh pr checks*)
-  - Bash(gh issue list*)
-  - Bash(gh issue create *)
+  # PR・Issue の読み書きは tools/gh_rest.py（settings.json の uv run python tools/* で通る。GraphQL を使う gh のサブコマンドはクラウドで動かない。backlog 353）
   - Bash(gh run list*)
   - Bash(gh run view*)
   - Bash(gh run rerun *)

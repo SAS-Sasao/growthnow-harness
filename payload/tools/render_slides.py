@@ -1419,10 +1419,11 @@ def short_splits(prs) -> list[dict]:
     return out
 
 def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None, detail=None, note=None, source=None, pt=SIZES["table"], emph_of=None,
-                width=None, strong_last=False, top_note=None):
+                width=None, strong_last=False, top_note=None, foot_note=None):
     """長い表は自動で分ける。2 枚目からは題に「（続き n/N）」を付け、見出しの行を繰り返す。
     width: 表の幅（既定は本文の幅）。strong_last: 最後の行（合計の行）を太字にする。合計の行だけを次の枚に残さない。
-    top_note: 1 枚目の表の上に置く文（前の枚の下に入らなかった注記を送る）。"""
+    top_note: 1 枚目の表の上に置く文（前の枚の下に入らなかった注記を送る）。
+    foot_note: 最後の枚の表の下に置く注記（行に分けて渡す）。入る高さが無ければ、表の行を付けて次の枚へ送る。"""
     rows = [[human(c) if isinstance(c, str) else c for c in r] for r in rows]   # 文の列の ID は日本語に（ID だけの升はそのまま）
     widths = widths or [1] * len(cols)
     width = int(width or W - 2 * MARGIN)
@@ -1434,9 +1435,17 @@ def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None
         placed = [x for ln in top_note.split("\n") for x in _place_lines(ln, inner, SIZES["note"])]
         nh = text_h("\n".join(placed), inner, SIZES["note"], pad=Inches(0.04))
     avail = (TABLE_ROOM - BODY_TOP - HEAD_H) / ROW_SCALE
-    cut = [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail - nh / ROW_SCALE)]
-    sizes = split_rows([row_height(r, ws, pt) for r in cut], avail, first=avail - nh)
-    small = one_page_pt(rows, sizes, pt, avail - nh, width, lambda p_: widths)
+    fh = 0
+    if foot_note:
+        inner = nw - 2 * Inches(0.04)
+        fh = text_h("\n".join(x for ln in foot_note.split("\n") for x in _place_lines(ln, inner, SIZES["note"])), inner, SIZES["note"], pad=Inches(0.04))
+    under = int((fh + Inches(0.06)) / ROW_SCALE) if foot_note else 0   # 行の高さと同じ単位（倍率を掛ける前）
+    cut = [x for r0 in rows for x in split_tall_row(r0, ws, pt, avail - nh / ROW_SCALE - under)]
+    sizes = split_rows([row_height(r, ws, pt) for r in cut] + ([under] if foot_note else []), avail, first=avail - nh,
+                       weights=[1] * len(cut) + [0] if foot_note else None)
+    if foot_note:
+        sizes[-1] -= 1   # 注記の分（行ではない）
+    small = one_page_pt(rows, sizes, pt, avail - nh - under, width, lambda p_: widths)
     if small != pt:
         pt, cut, sizes = small, rows, [len(rows)]
     pages, at = [], 0
@@ -1453,8 +1462,10 @@ def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None
         if top_note and k == 0:
             textbox(s, MARGIN, top, nw, nh, top_note, pt=SIZES["note"], color=MUTED, name="会議体の詳細の置き場所")
             top += nh
-        table(s, MARGIN, top, width, cols, chunk, widths, align, pt, emph=emph_of(chunk) if emph_of else None,
-              strong_rows=[len(chunk) - 1] if strong_last and k == len(pages) - 1 else ())
+        gs = table(s, MARGIN, top, width, cols, chunk, widths, align, pt, emph=emph_of(chunk) if emph_of else None,
+                   strong_rows=[len(chunk) - 1] if strong_last and k == len(pages) - 1 else ())
+        if foot_note and k == len(pages) - 1:
+            textbox(s, MARGIN, top + int(gs.height * ROW_SCALE) + Inches(0.06), nw, fh, foot_note, pt=SIZES["note"], color=MUTED, name="表の下の注記")
         made.append(s)
     return made
 
@@ -7448,7 +7459,7 @@ def r_deliverable_overview(deck, root, sec):
     DS_, cat, approvers, defs, dates = _definition_inputs(root)
     cols, rows, widths = DS_.overview(cat, approvers, defs, dates)
     made = paged_table(deck, str(sec.get("title") or "作成する成果物の一覧"), cols, rows, widths, ["l"] * len(cols),
-                       detail=sec.get("detail"), pt=MIN_PT, top_note="\n".join(DS_.COMMON_NOTES))
+                       detail=sec.get("detail"), pt=MIN_PT, foot_note="\n".join(DS_.COMMON_NOTES))
     _named_table(made, DS_.OVERVIEW_TABLE)
 
 

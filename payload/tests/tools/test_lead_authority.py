@@ -119,7 +119,10 @@ def test_verify_は記録の抜けと人の答えに基づかない決定を出�
 
 
 def comment(login, body, kind="User"):
-    return lambda root, cmd: json.dumps({"user": {"type": kind, "login": login}, "body": body})
+    def run(root, cmd):
+        assert cmd[:2] == ["gh", "api"] and cmd[2] == "repos/o/r/issues/comments/55", cmd
+        return json.dumps({"user": {"type": kind, "login": login}, "body": body})
+    return run
 
 
 BY = "PR のコメント https://github.com/o/r/pull/7#issuecomment-55"
@@ -141,6 +144,7 @@ def test_人がいない間に増えた答えは_承認者のコメントで確�
     monkeypatch.setenv(LA.ANSWERS_ENV, "{}")
     root = project(tmp_path, {"approvers": ["owner"]})
     git(root, "init", "-q")
+    git(root, "remote", "add", "origin", "https://github.com/o/r.git")   # コメントは REST の repos/o/r で読み直す（backlog 353）
     git(root, "add", "-A")
     git(root, "commit", "-qm", "base")
     put(root, LA.INBOX, {"items": [{"id": "IB-0001", "kind": "聞きたいこと", "status": "回答済", "answered_by": by, "answer": "A"}]})

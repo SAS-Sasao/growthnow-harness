@@ -140,7 +140,9 @@ def merge(*sources: dict) -> dict[str, dict]:
             if not did:
                 continue
             cur = out.setdefault(did, {"grain": "", "parts": {}})
-            for k in ("grain", "acceptance", "kind", "meeting", "frequency", "approval", "purpose"):
+            if _s(d.get("purpose")) and not _s(d.get("short_purpose")):
+                cur.pop("short_purpose", None)   # 目的を差し替えて要点を書いていなければ、前の要点は使わない（全文を出す）
+            for k in ("grain", "acceptance", "kind", "meeting", "frequency", "approval", "purpose", "short_purpose"):
                 if _s(d.get(k)):
                     cur[k] = _s(d[k])
             for row in _dicts(d.get("parts")):
@@ -197,8 +199,13 @@ def purpose(defs: dict, d: dict) -> str:
     return _s(entry(defs, d).get("purpose")) or first_sentence(d.get("purpose")) or NONE
 
 
+def short_purpose(defs: dict, d: dict) -> str:
+    """一覧の表に出す目的の要点（1 行）。要点の無い成果物は目的の全文。全文は各成果物の冒頭の「目的」にも出る。"""
+    return _s(entry(defs, d).get("short_purpose")) or purpose(defs, d)
+
+
 def block_head(defs: dict, d: dict) -> list[str]:
-    """章の定義の表で、成果物の章の前に置く見出しの行（章・記載項目・範囲と粒度の列に、ID と名前・形式と作成の単位・検収の基準か確かめ方）。"""
+    """章の定義の表で、成果物の章の前に置く見出しの行（章・記載項目・範囲と粒度の列に、ID と名前・形式と作成の単位と読み手・検収の基準か確かめ方）。"""
     e = entry(defs, d)
     what = f"形式: {formats(d)}" + (f"／作成の単位: {e['grain']}" if e.get("grain") else "")
     if kind(defs, d) == ADMIN:
@@ -206,7 +213,7 @@ def block_head(defs: dict, d: dict) -> list[str]:
                f"／発注元の承認: {_s(e.get('approval')) or UNKNOWN}")
     else:
         how = f"検収の基準: {_s(e.get('acceptance')) or '定義した章と記載項目がそろい、レビューの指摘が完了している'}"
-    return [f"{_s(d.get('id'))} {_s(d.get('name'))}", what, how]
+    return [f"{_s(d.get('id'))} {_s(d.get('name'))}", f"{what}／読み手: {readers(d)}", how]
 
 
 # ---------------------------------------------------------------- 承認する人
@@ -273,10 +280,10 @@ def when(defs: dict, d: dict, catalog: dict, dates: dict[str, str]) -> str:
 # ---------------------------------------------------------------- 一覧の表
 def overview(catalog: dict, approvers: dict[str, str], defs: dict, dates: dict[str, str]) -> tuple[list[str], list[list[str]], list[float]]:
     """作成することが決まった成果物の (見出し, 行, 列の幅の比)。"""
-    cols = ["ID", "名前", "区分", "作成の時期", "形式", "目的", "読み手", "承認する人"]
-    widths = [1.15, 1.5, 0.85, 1.35, 1.25, 3.75, 2.2, 1.1]
-    rows = [[_s(d.get("id")), _s(d.get("name")), kind(defs, d), when(defs, d, catalog, dates), formats(d), purpose(defs, d),
-             readers(d), approver(d, approvers) or UNKNOWN] for d in confirmed(catalog)]
+    cols = ["ID", "名前", "区分", "作成の時期", "形式", "目的の要点", "承認する人"]
+    widths = [1.3, 2.2, 0.8, 1.2, 2.2, 3.2, 1.43]   # インチの比。どの列も 1 行に収まる幅にする（行が高いと 1 枚に載る数が減る）
+    rows = [[_s(d.get("id")), _s(d.get("name")), kind(defs, d), when(defs, d, catalog, dates), formats(d), short_purpose(defs, d),
+             approver(d, approvers) or UNKNOWN] for d in confirmed(catalog)]
     return cols, rows, widths
 
 
@@ -287,10 +294,10 @@ def waiting(catalog: dict) -> list[dict]:
 
 def pending_rows(catalog: dict, approvers: dict[str, str], defs: dict, dates: dict[str, str]) -> tuple[list[str], list[list[str]], list[float]]:
     """確定待ちの成果物（waiting）の (見出し, 行, 列の幅の比)。"""
-    cols = ["ID", "名前", "区分", "作成の時期", "目的", "承認する人"]
-    widths = [1.15, 2.4, 0.85, 1.35, 6.3, 1.0]
+    cols = ["ID", "名前", "区分", "作成の時期", "目的の要点", "承認する人"]
+    widths = [1.3, 2.6, 0.85, 1.2, 5.0, 1.38]
     rows = [[_s(d.get("id")), _s(d.get("name")), kind(defs, d),
-             when(defs, d, catalog, dates), purpose(defs, d), approver(d, approvers) or UNKNOWN] for d in waiting(catalog)]
+             when(defs, d, catalog, dates), short_purpose(defs, d), approver(d, approvers) or UNKNOWN] for d in waiting(catalog)]
     return cols, rows, widths
 
 

@@ -18,13 +18,15 @@
       "Bash(git push origin *)",
       "Bash(git checkout -b *)",
       "Bash(git switch -c *)",
-      "Bash(gh pr create *)",
-      "Bash(gh pr view*)",
       "Bash(gh run list*)",
       "Bash(gh run view*)",
       "Bash(gh workflow run infra-plan*)",
       "Bash(date*)",
       "Bash(curl -sS -o /dev/null -w *)"
+    ],
+    "ask": [
+      "Bash(python3 tools/gh_rest.py pr-merge*)",
+      "Bash(python3 tools/gh_rest.py pr-close*)"
     ],
     "deny": [
       "Bash(git push --force*)",

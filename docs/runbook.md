@@ -350,8 +350,8 @@ gh workflow run spec-release -f version=1 -f features="order shipment"   # 部�
 <summary>補足: ターミナルから打つ場合</summary>
 
 ```bash 案件のリポジトリ
-gh issue create --template build-loop.md --title "実装: {feature の名前}"
-gh issue edit {Issue 番号} --add-label loop:run
+uv run python tools/gh_rest.py issue-create --title "実装: {feature の名前}" --label team:build --body-file {.github/ISSUE_TEMPLATE/build-loop.md の --- の後を写して埋めたファイル}
+uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run
 gh workflow run deploy -f target=poc
 ```
 

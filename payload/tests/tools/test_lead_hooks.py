@@ -64,6 +64,11 @@ STOPPED = [
     "git commit --no-verify -m x", "gh release create v1", "neonctl projects create",
     "echo x > templates/standards/lead-authority.yaml", "cp a docs/00-project/lead-policy.yaml",
     "sed -i s/a/b/ .claude/settings.json", "echo x > src/app/main.py",
+    # REST の道具（tools/gh_rest.py。backlog 353）の書く口: マージは lead_merge.py だけ・閉じるは人・別のリポジトリへは書かない
+    "uv run python tools/gh_rest.py pr-merge 3 --sha abc", "uv run python tools/gh_rest.py pr-close 3",
+    "GH_REPO=other/repo uv run python tools/gh_rest.py pr-create --title x --body y",
+    "export GH_REPO=other/repo", "env GH_REPO=o/r uv run python tools/gh_rest.py issue-create --title x",
+    "uv run python tools/gh_rest.py pr-comment 3 --root ../other --body x",
 ]
 PASSED = [
     "git status", "git tag --list --sort=-v:refname", "git tag -l", "git tag --list 'spec/v*'", "git tag -n",
@@ -74,6 +79,9 @@ PASSED = [
     "gh api repos/o/r/pulls/3/files --paginate", "echo x > .claude/state/tmp/a.txt", "rm -rf .claude/state/tmp/a",
     "git push origin lead/records", "git fetch origin", "git pull --ff-only origin main",
     "git switch -c req/x --no-track origin/main", "git merge origin/main", "git merge --abort",
+    "uv run python tools/gh_rest.py pr-view 3", "uv run python tools/gh_rest.py pr-checks 3",
+    "uv run python tools/gh_rest.py pr-create --draft --title x --body-file body.md",
+    "uv run python tools/gh_rest.py pr-list --head lead/records", "uv run python tools/gh_rest.py issue-labels 3 --add loop:run",
 ]
 
 

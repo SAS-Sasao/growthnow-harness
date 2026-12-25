@@ -469,18 +469,19 @@ def test_データは論理と物理に分け_物理_ER_図は主題領域ごと
     assert render.check(root, out) == []
 
 
-# ---------------------------------------------------------------- 結合テストの段（内部結合と外部結合。オーナー 2026-12-25）
+# ---------------------------------------------------------------- テストの段（内部結合・外部結合・総合。オーナー 2026-12-25）
+# 段は原本で決まる: 内部結合は integration-tests.yaml、外部結合は external-tests.yaml、総合は system-tests.yaml（design-docs の schemas.md「テストの段」）
 IT_LEVELS = """
     meta: {title: 結合テスト, renders_to: [{doc: DOC-T03, part: "1"}]}
     items:
       - id: IT-01
-        name: 注文から出荷指示まで
+        name: 注文から出荷指示まで（倉庫は模擬）
         kind: 画面
         fn: [FN-001, FN-003]
         screens: [SC-01, SC-03]
         interfaces: [IF-01]
         patterns:
-          - {id: P1, name: 倉庫へ届く, steps: [登録する], input: [数量 1], expected: [出荷指示が倉庫に届く]}
+          - {id: P1, name: 模擬の倉庫へ置く, links: ["FN-001→FN-003"], steps: [登録する], input: [数量 1], expected: [出荷指示のファイルが置き場に 1 つ]}
       - id: IT-02
         name: 受注の登録と確定
         kind: 画面
@@ -488,34 +489,82 @@ IT_LEVELS = """
         screens: [SC-01, SC-03]
         patterns:
           - {id: P1, name: 確定する, steps: [登録する], input: [数量 1], expected: [確定になる]}
-      - id: IT-03
-        name: 出荷指示の送信（相手の代わりを使う）
-        kind: API
-        level: 内部結合
-        fn: [FN-003]
-        interfaces: [IF-01]
-        patterns:
-          - {id: P1, name: 送る, steps: [送る], input: [1 件], expected: [送信済みになる]}
 """
+XT_LEVELS = """
+    meta: {title: 外部結合テスト, renders_to: [{doc: DOC-T08, part: "1"}, {doc: DOC-T08, part: "2"}, {doc: DOC-T08, part: "3"}]}
+    partners:
+      - {interface: IF-01, environment: 相手の検証環境, window: 倉庫の受付, schedule: 2027-09 第 2 週, data: 架空の出荷指示 3 行, ready: 検証環境の口と鍵}
+    items:
+      - id: XT-01
+        name: 出荷指示を倉庫管理システムへ送る
+        interfaces: [IF-01]
+        fn: [FN-003]
+        precondition: 確定した受注 1 件
+        patterns:
+          - {id: P1, name: 倉庫へ届く, aspect: 正常, steps: [10 分を待つ], expected: [倉庫の取り込みの記録が 1 行]}
+"""
+ST_LEVELS = """
+    meta: {title: 総合テスト, renders_to: [{doc: DOC-T10, part: "1"}, {doc: DOC-T10, part: "2"}]}
+    items:
+      - id: ST-01
+        name: 電話の注文から出荷指示まで通す
+        processes: [BP-01]
+        patterns:
+          - id: P1
+            name: 受注が出荷指示まで進む
+            outcomes: [BP-01#OC-1]
+            steps:
+              - {flow: BP-01-S01, step: 電話の注文を登録する, expected: [受注が確定し出荷指示が 1 件できる]}
+"""
+TEST_DIR = "40-テスト"
 
 
-def test_結合テストのシナリオの段は_level_か_外部_IF_をまたぐかで決まる():
-    assert DB.it_level({"interfaces": ["IF-01"]}) == "外部結合"
-    assert DB.it_level({"interfaces": []}) == "内部結合"
-    assert DB.it_level({"interfaces": ["IF-01"], "level": "内部結合"}) == "内部結合"   # 相手の代わり（スタブ）でつなぐシナリオ
-    assert DB.it_level({"level": "外部結合"}) == "外部結合"
+def _level_book(out, folder, doc, name, ext="html"):
+    return out / TEST_DIR / folder / f"{doc}_{name}" / f"{doc}_{name}.{ext}"
 
 
-def test_内部結合テスト仕様書と外部結合テスト仕様書は_段の合うシナリオだけを載せる(tmp_path):
-    files = {**DESIGN, "docs/02-design/06-tests/integration-tests.yaml": IT_LEVELS}
+def test_段は原本で決まる_結合テストの原本のシナリオは外部_IF_をまたいでも内部結合テスト仕様書に載る(tmp_path):
+    """外部 IF をまたぐ IT（相手は模擬）も内部結合。外部結合テスト仕様書は external-tests.yaml だけから作る（2026-12-25 の決め）。"""
+    files = {**DESIGN, "docs/02-design/06-tests/integration-tests.yaml": IT_LEVELS,
+             "docs/02-design/06-tests/external-tests.yaml": XT_LEVELS, "docs/02-design/06-tests/system-tests.yaml": ST_LEVELS}
     root = make(tmp_path, files)
     out = root / "deliverables"
     res = render.render(root, out, today="2026-12-20", office_fit="off")
     assert res["errors"] == [], res["errors"]
-    inner = (out / "40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書/DOC-T03_内部結合テスト仕様書.html").read_text(encoding="utf-8")
-    outer = (out / "40-テスト/43-外部結合テスト/DOC-T08_外部結合テスト仕様書/DOC-T08_外部結合テスト仕様書.html").read_text(encoding="utf-8")
-    assert "受注の登録と確定" in inner and "出荷指示の送信" in inner and "注文から出荷指示まで" not in inner
-    assert "注文から出荷指示まで" in outer and "受注の登録と確定" not in outer and "出荷指示の送信" not in outer
-    ws = load_workbook(out / "40-テスト/43-外部結合テスト/DOC-T08_外部結合テスト仕様書/DOC-T08_外部結合テスト仕様書.xlsx")["2.パターンと期待値"]
-    vals = " ".join(str(c.value) for row in ws.iter_rows() for c in row if c.value)
-    assert "出荷指示が倉庫に届く" in vals and "確定になる" not in vals
+    inner = _level_book(out, "42-内部結合テスト", "DOC-T03", "内部結合テスト仕様書").read_text(encoding="utf-8")
+    outer = _level_book(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書").read_text(encoding="utf-8")
+    system = _level_book(out, "44-総合テスト", "DOC-T10", "総合テスト仕様書").read_text(encoding="utf-8")
+    assert "注文から出荷指示まで（倉庫は模擬）" in inner and "受注の登録と確定" in inner
+    assert "機能のつながりとの対応" in inner   # 4 章（it_links）
+    assert "出荷指示を倉庫管理システムへ送る" in outer and "倉庫の受付" in outer and "2027-09 第 2 週" in outer
+    assert "注文から出荷指示まで" not in outer and "受注の登録と確定" not in outer
+    assert "電話の注文から出荷指示まで通す" in system and "BP-01-S01" in system
+    ws = load_workbook(_level_book(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書", "xlsx"))["3.パターンと期待値"]
+    vals = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    assert "倉庫の取り込みの記録が 1 行" in " ".join(vals) and "相手の確認者" in vals and "確定になる" not in " ".join(vals)
+    ws = load_workbook(_level_book(out, "44-総合テスト", "DOC-T10", "総合テスト仕様書", "xlsx"))["2.手順と期待値"]
+    vals = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    assert "受注が確定し出荷指示が 1 件できる" in " ".join(vals) and "確認者" in vals
+
+
+def test_段の仕様書の目録は段ごとの原本と章を持つ():
+    import yaml
+    cat = yaml.safe_load((pathlib.Path(DB.__file__).resolve().parents[1] / "docs/documents.yaml").read_text(encoding="utf-8"))
+    docs = {d["id"]: d for d in cat["documents"]}
+
+    def parts(i):
+        return [(p.get("view"), p.get("expects") or []) for p in docs[i]["parts"]]
+    assert [v for v, _ in parts("DOC-T03")] == ["it_scenarios", "it_patterns", "it_gherkin", "it_links"]
+    assert [v for v, _ in parts("DOC-T08")] == ["xt_partners", "xt_scenarios", "xt_patterns", "xt_cover"]
+    assert [v for v, _ in parts("DOC-T10")] == ["st_scenarios", "st_steps", "st_cover"]
+    assert all("docs/02-design/06-tests/external-tests.yaml" in e for _, e in parts("DOC-T08"))
+    assert all("docs/02-design/06-tests/system-tests.yaml" in e for _, e in parts("DOC-T10"))
+    assert docs["DOC-T10"]["test_level"] == "総合テスト" and docs["DOC-T10"]["phase"] == "基本設計"
+    assert {"integration-tests.yaml", "external-tests.yaml", "system-tests.yaml", "acceptance-tests.yaml"} <= set(cat["layout"]["docs/02-design"]["06-tests"])
+    std = yaml.safe_load((pathlib.Path(DB.__file__).resolve().parents[1] / "templates/standards/deliverable-definitions.yaml").read_text(encoding="utf-8"))
+    sd = {d["id"]: d for d in std["documents"]}
+    assert [len(sd[i]["parts"]) for i in ("DOC-T03", "DOC-T08", "DOC-T10")] == [4, 4, 3]
+
+
+def test_結合テストの原本の段の欄と_外部_IF_で段を振る道は無い():
+    assert not hasattr(DB, "it_level") and not hasattr(DB, "view_level") and not hasattr(DB, "ALL_LEVELS")

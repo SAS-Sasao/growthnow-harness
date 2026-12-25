@@ -426,6 +426,7 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
     phases = P.load_phases(make(tmp_path, {}))
     structural = {"wbs", "task", "start", "end", "after", "depends_on", "not_after", "phase", "key", "from"}
     fields = ["by", "note", "status", "actual_start", "decision", "source", "memo", "label"]
+    all_human = 0
     for seed in range(40):
         rnd = random.Random(seed)
         plan = yaml.safe_load(PLAN if seed % 2 else ALL_HUMAN)   # 分けた先が全部人の行の束ねも材料にする（rev104 #117 の指摘）
@@ -440,11 +441,13 @@ def test_人が書いた値は_切り直しの前後で全部どこかに残る_
             put.append((r.get("task"), k, v))
         res = P.split(plan, phases)
         after = res.as_plan(plan)
-        if seed % 2 == 0:
-            assert res.split_of, "前提: 束ねの行がある"
+        if seed % 2 == 0 and res.split_of:
+            all_human += 1   # 束ねの行に label を入れると別の名前の行になり、分けない（それも人の値が残るかを見る）
         have = " ".join(_values_of({k: v for k, v in after.items()})) + " " + " ".join(res.notes)
         lost = [p for p in put if p[2] not in have]
         assert not lost, f"seed {seed}: 人の値が消えた {lost}"
+    assert all_human >= 10, f"前提: 分けた先が全部人の行の束ねを {all_human} 回しか作れていない"
+    if True:
         assert structural  # 構造の項目は値でなく番号と日付なので、上の値の集まりに入れていない
 
 

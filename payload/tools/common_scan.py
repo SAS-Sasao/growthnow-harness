@@ -39,7 +39,7 @@ import posixpath
 import re
 import sys
 
-import yaml
+import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 STANDARD = HERE / "templates/standards/ui-parts.yaml"

@@ -26,7 +26,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
+import source_yaml as yaml
 
 RECORDS = "docs/00-project/usage"
 PRICES = "templates/usage/pricing.yaml"

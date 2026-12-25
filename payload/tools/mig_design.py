@@ -18,7 +18,7 @@ import pathlib
 import re
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 FILE = "docs/02-design/08-migration/migration-design.yaml"
 MAP_FILE = "docs/02-design/08-migration/migration-mapping.yaml"

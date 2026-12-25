@@ -24,10 +24,9 @@ import re
 import subprocess
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 from spec_check import ID_RE, REF_KEYS, items_of  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

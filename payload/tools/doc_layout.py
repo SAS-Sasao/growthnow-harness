@@ -313,7 +313,7 @@ def load_lists(root) -> tuple[dict, list[str]]:
     """docs/lists.yaml の lists（名前 → {label, values}）。無ければ空（Excel にプルダウンを付けない）。"""
     import pathlib
 
-    import yaml
+    import source_yaml as yaml
     p = pathlib.Path(root) / "docs/lists.yaml"
     if not p.exists():
         return {}, ["docs/lists.yaml が無い（Excel にプルダウンを付けない）"]

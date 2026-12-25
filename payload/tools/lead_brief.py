@@ -26,7 +26,7 @@ import tempfile
 import time
 
 try:
-    import yaml
+    import source_yaml as yaml
 except ImportError:   # 案件の .venv が無い環境
     yaml = None
 

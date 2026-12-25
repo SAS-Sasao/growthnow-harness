@@ -451,7 +451,7 @@ def _part_index(nos: list[str], d: dict) -> list[int]:
 
 def units_of(root: pathlib.Path, d: dict, cache: dict) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """業務かサブシステムでファイルが分かれる文書の単位 → (ファイルになる単位 [(ID, 名前)], 行が指してよい単位)。分かれない文書は空。"""
-    import yaml
+    import source_yaml as yaml
 
     if d.get("split"):
         import subsystems
@@ -1942,7 +1942,7 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
 
 
 def main(argv=None) -> int:
-    import yaml
+    import source_yaml as yaml
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", help="作る xlsx")
     ap.add_argument("--sample", action="store_true", help="見本（templates/sheets/sample-wbs.yaml）から作る")

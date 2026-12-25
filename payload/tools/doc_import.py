@@ -45,7 +45,7 @@ import sys
 import tempfile
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import deliverable_paths as DP
 import import_base as IB

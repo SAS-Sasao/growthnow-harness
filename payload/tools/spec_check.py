@@ -168,13 +168,12 @@ import unicodedata
 import zipfile
 from typing import NamedTuple
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
+import source_yaml as yaml  # noqa: E402
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）

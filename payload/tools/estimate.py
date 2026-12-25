@@ -36,7 +36,7 @@ import pathlib
 import re
 import sys
 
-import yaml
+import source_yaml as yaml
 
 import lead_authority as LA
 

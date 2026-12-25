@@ -27,7 +27,7 @@ def test_項目の指紋は_コメントや並びや別の項目の直しでは�
     assert IB.changed_items(tmp_path, base) == ["a.yaml:items/A-2"]
     assert IB.differences(tmp_path, base, [("b.yaml", "items/A-1")])                    # 記録に無い書き先
     assert IB.differences(tmp_path, None, []) and IB.differences(tmp_path, {}, [])       # 記録が無い
-    (tmp_path / "c.yaml").write_text("items:\n- {id: A-1, on: x, name: あ, 1: y}\n", encoding="utf-8")   # on は真偽値のキーになる
+    (tmp_path / "c.yaml").write_text("items:\n- {id: A-1, on: x, name: あ, 1: y}\n", encoding="utf-8")   # 文字のキーと番号のキーが混ざる
     assert IB.item_base(tmp_path, ["c.yaml"])["c.yaml"]
     deep = {"paths": {"/a": {"get": {"responses": {"200": {"x": 1}}, "parameters": [{"name": "q"}]}}}}
     (tmp_path / "d.yaml").write_text(json.dumps(deep), encoding="utf-8")   # 深い定義は 3 段で 1 項目

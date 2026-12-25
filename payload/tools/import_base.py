@@ -30,7 +30,7 @@ import re
 import shutil
 import zipfile
 
-import yaml
+import source_yaml as yaml
 
 ACCEPT = "--accept-changed-base"
 KEY = "growthnow-base"
@@ -58,7 +58,7 @@ def digest(path: pathlib.Path) -> str | None:
 
 
 def _plain(x):
-    """指紋を取る形。キーを文字にそろえる（YAML の `on:`・番号のキーは真偽値・数になり、文字のキーと並べ替えられない）。"""
+    """指紋を取る形。キーを文字にそろえる（番号のキーは数になり、文字のキーと並べ替えられない）。"""
     if isinstance(x, dict):
         return {repr(k): _plain(v) for k, v in x.items()}
     return [_plain(v) for v in x] if isinstance(x, list) else x

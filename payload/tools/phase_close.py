@@ -26,13 +26,12 @@ import pathlib
 import subprocess
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gh_rest as GR  # noqa: E402
 import inquiries as INQ  # noqa: E402
 import lead_authority as LA  # noqa: E402
 import naming  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import spec_check  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
 

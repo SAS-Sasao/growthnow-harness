@@ -10,7 +10,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-import yaml
+import source_yaml as yaml
 
 import review_sheet as RS
 

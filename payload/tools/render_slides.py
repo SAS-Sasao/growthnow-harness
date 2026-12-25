@@ -35,8 +35,6 @@ import subprocess
 import sys
 import unicodedata
 
-import yaml
-
 from lxml import etree
 from pptx import Presentation
 from pptx.dml.color import RGBColor
@@ -58,6 +56,7 @@ import import_base as IB  # noqa: E402  （取り込みの前の確かめの記�
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
+import source_yaml as yaml  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = HERE / "templates/slides/growthnow-slides.pptx"

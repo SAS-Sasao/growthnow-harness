@@ -19,7 +19,7 @@ import functools
 import pathlib
 import re
 
-import yaml
+import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent
 STYLE = HERE.parent / "templates/style.yaml"

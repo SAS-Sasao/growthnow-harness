@@ -124,7 +124,7 @@ def _grep_tree(root: pathlib.Path, rev: str, prefix: str, needle: str) -> bool:
 
 # ---------------------------------------------------------------- 許す
 def allowances(root: pathlib.Path) -> list[dict]:
-    import yaml
+    import source_yaml as yaml
     out = []
     for p in sorted((root / RUNS).glob("*.yaml")):
         try:

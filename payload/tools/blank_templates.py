@@ -30,7 +30,7 @@ import shutil
 import sys
 import tempfile
 
-import yaml
+import source_yaml as yaml
 
 import deliverable_paths as DP
 import id_shapes
@@ -190,8 +190,6 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
             return {"ここに項目の名前を書く": blank(v, key, comments, fixed, file)}
         out = {}
         for k, v in value.items():
-            if isinstance(k, bool):   # 例の「yes:」「no:」は YAML では真偽の鍵になる
-                k = "yes" if k else "no"
             if k not in SKIP_KEYS:
                 keep = k == "meta" or (file == "ui-parts.yaml" and k in ("tokens", "contrast"))   # 色と寸法と対比の組は例の値を残す
                 out[k] = v if keep else blank(v, str(k), comments, fixed, file)

@@ -29,7 +29,7 @@ import re
 import sys
 
 import mig_design as MD  # 移行設計書（DOC-D04）の節と検査（同じ tools/ の下）
-import yaml
+import source_yaml as yaml
 
 TEST_FILE = "docs/01-requirements/04-plan/test-plan.yaml"
 MIG_FILE = "docs/01-requirements/04-plan/migration-plan.yaml"

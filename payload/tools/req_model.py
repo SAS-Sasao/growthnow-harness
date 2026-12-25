@@ -16,7 +16,7 @@ from __future__ import annotations
 import pathlib
 import re
 
-import yaml
+import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 COMMON_SCREENS = HERE / "templates/checklists/common-screens.yaml"

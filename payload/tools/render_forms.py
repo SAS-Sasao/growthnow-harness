@@ -26,7 +26,7 @@ import pathlib
 import re
 import zipfile
 
-import yaml
+import source_yaml as yaml
 
 
 import doc_layout as DL

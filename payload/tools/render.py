@@ -40,7 +40,7 @@ import subprocess
 import sys
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 
 import design_books as DB

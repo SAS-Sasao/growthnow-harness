@@ -359,7 +359,7 @@ def run_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None, timeout:
 
 
 def read_allow(path: pathlib.Path) -> list[dict]:
-    import yaml
+    import source_yaml as yaml
     doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     return [x for x in doc.get("red_allow") or [] if isinstance(x, dict) and str(x.get("reason") or "").strip()]
 

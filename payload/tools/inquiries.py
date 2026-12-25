@@ -26,7 +26,7 @@ import sys
 import zipfile
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import naming
 import spec_check

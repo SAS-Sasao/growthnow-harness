@@ -187,6 +187,8 @@ _SUM = f"{_P}/DOC-P15_レビュー指摘表/_集計"
 MOVES["10-pm/_review/DOC-P15_レビュー指摘の集計.xlsx"] = f"{_SUM}/DOC-P15_レビュー指摘の集計.xlsx"
 MOVES["10-pm/_review/_DOC-P15_内部レビューの集計_社内.xlsx"] = f"{_SUM}/_DOC-P15_内部レビューの集計_社内.xlsx"
 MOVES["10-pm/_review/README.md"] = f"{_SUM}/README.md"
+# 前の構成（0.8.0 より前）には無く、移し替えの後に render が初めて作る文書（移す元が無い）
+NEW = ["00-共通/DOC-X05_案件概要/_DOC-X05_案件概要.html"]
 STAYS = ["DOC-X01_成果物一覧.xlsx", "_trace.html", "assets/doc.css", "assets/doc.js", "index.html",
          "_incoming/minutes/2027-01-01_定例.md", "_incoming/done/20270101-000000/plan.md"]
 

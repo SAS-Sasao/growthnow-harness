@@ -80,16 +80,18 @@ model: opus
 1. `uv run python tools/spec_check.py` を回す（D1〜D8・G・U・移行の設計は Z5）
 2. data-architect が書いたら `uv run python tools/gen_ddl.py` で DDL を作る。データ設計の標準（`templates/standards/data.yaml`。共通カラム・履歴の持ち方・名前・概念のエンティティと業務の状態からの網羅・第 3 正規形・ER）を守っているかを `uv run python tools/data_std.py`（spec_check の D9〜D15）で見て、エラーが残れば data-architect に返す。設計の文とデータの突き合わせ（文に出る表・番号の採り方・CRUD の先送りの D18、状態の遷移の行き止まりと決定表との語の D23、操作した人の列の D24）は spec_check で出る（function-designer の文が元のものは function-designer にも返す）。数が少ないときは design-reviewer のデータの観点で、機能要件の名詞から見た抜けも見る
 3. 設計できない粒度の要件は、推測で埋めずに問合せの候補として要件定義のリード（PM）に回す
-   - **設計の途中で要件に戻るのはふつうのこと**。要件の直しが要ると分かったら、直す担当（要件の行の持ち主）が要件の原本を直すか、要件定義のリードに渡す。推測で設計の側だけ合わせない。直したら次の段の前に `tools/impact.py`（既定は前回の設計チームが読んだ版からの差）で設計に響く行を出し、その担当を呼ぶ
+   - **設計の途中で要件に戻るのはふつうのこと**。要件の直しが要ると分かったら、直す担当（要件の行の持ち主）が要件の原本を直すか、要件定義のリードに渡す。推測で設計の側だけ合わせない。直したら次の段の前に `tools/impact.py --stage 設計 --record`（既定は前回の設計チームが読んだ版からの差）で設計に響く組を出し、その担当を呼ぶ（確かめ方は 2 章の 2）
 4. 実行の記録に段の結果を足し、上限の残りを確かめる（`qa.md` §6）
 
 ## 2. 改訂（要件が直った・設計への指摘が来た）
 
 0. 入口の確かめ（`spec_check.py --ready design`）を回す。足りなければ初回と同じく止まる
-1. `uv run python tools/impact.py`（既定で、前回の設計チームの実行の記録の `read_versions.req` の SHA から今の原本までを比べる。`--from <SHA かタグ>` で指定もできる）で、変わった要件の ID と、それを指す設計書（画面・API・エンティティ・決定表・シナリオ・UT）を出す
-2. 出てきたファイルの担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
+1. `uv run python tools/impact.py --stage 設計 --record`（既定で、前回の設計チームの実行の記録の `read_versions.req` の SHA から今の原本までを比べる。`--from <SHA かタグ>` で指定もできる）で、変わった決定・要件の ID（起点）と、それを指す設計の後の文書（画面・API・エンティティ・決定表・シナリオ・UT）の組を出し、`docs/00-project/impact-reviews.yaml` に要確認として足す。根拠の参照はたどらず、注記だけの変更は組にしない。設計の行を経てだけ届く組（例: 機能 → 部品 → 単体テスト仕様）は「後の段で確かめる組」として記録に残る
+2. 出てきたファイルの担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる。担当は組ごとに、直したか直さなくてよいかを `uv run python tools/impact.py confirm <組の ID> --by <呼び名> --result 直した|直さなくてよい --note "…"` で残す
 3. spec-writer・test-designer は、Skill `spec-gen`・`test-plan` の「改訂のとき」に従う。期待値を変えたものは PR の本文に「前 → 後」の表を置く
-4. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
+4. 設計の行を直し終えたら `uv run python tools/impact.py --stage 単体テスト仕様 --record`（受け入れのシナリオも要るときは `--stage 受け入れ --record`）で後の段で確かめる組を要確認に出し、spec-writer・test-designer が 2 と同じく `confirm` で閉じる。段の終わりに要確認が 0 件であることを確かめる（`spec_check.py` の OB5。設計の承認 `--release spec` ではエラー）。残る組は PR の本文に組の ID と理由を書く
+5. 前の凍結の版との差を確かめる: `uv run python tools/impact.py --from <前の spec/vN>`。実装のループに渡す feature の一覧を PR の本文に書く
+6. 案件概要（DOC-X05。社内向け。置き場所は成果物一覧の対応表 `_trace.html`）を `uv run python tools/render.py` で作り直し、13 章「前回からの変化」に要確認の組が残っていないこと、冒頭の札の作った日が今日であることを見る
 
 ## 3. 続き
 
@@ -112,7 +114,7 @@ model: opus
    - **WBS の設計以降の行を設計の原本に合わせる**（リードが行う）: 先に `uv run python tools/wbs_plan.py phases` で大日程の第 1 階層がフェーズの原本の単位（基本設計・詳細設計・実装・内部結合テスト・外部結合テスト・総合テスト・受入テスト・移行）かを見る。「設計」「テスト」のように束ねていれば `phases --write` で分ける（WBS の行・大日程・全体テスト計画の段・見積・フェーズ完了台帳を一緒に直す。承認したフェーズを分けることになるときは書かずに止まるので PM に知らせる）。続けて `uv run python tools/wbs_plan.py from-design` で差を見せ、`--write` で `plan.yaml` の `wbs` に書く。`--write` の後に作業の前後関係（文書のつながり・ゲート・使うデータを作る機能の実装が先か・単体 → 結合 → 総合）も自動で直し、作った行をフェーズの中で前後関係の順に割り付ける（`uv run python tools/wbs_plan.py deps` で見るだけもできる）。人が書いた日付の行を動かす案と、「計画がフェーズに入りきらない」のエラーが出たら PM に知らせて判断を仰ぐ（人の行は PM が認めたら `deps --write --move-human`）
      基本設計は L4 = 業務・L5 = 業務ごとの基本設計書（と共通の方式・一覧・結合テスト）、詳細設計と実装は L4 = 画面（画面の無い処理はバッチ・外部 IF など）・L5 = 1 件ごとの詳細設計書・単体テスト仕様書・機能名。要件の段で作った仮の行は置き換わり、人が書いた行は直さない。
      「原本に無くなった行」と「同じフェーズの人の行」は消さずに PR に書き、PM に消すかを決めてもらう。書いたら `render.py --office-fit off` をもう一度
-2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables`（設計の途中で要件の原本を直したときは、その要件のファイルも足す。PR の本文に直した要件の ID を書く）→ commit → `git push origin <ブランチ>`
+2. ブランチ `design/{YYYY-MM-DD}-{要旨}` で `git add docs/02-design specs db docs/00-project docs/01-requirements/04-plan/plan.yaml deliverables .harness/made-files.txt`（設計の途中で要件の原本を直したときは、その要件のファイルも足す。PR の本文に直した要件の ID を書く）→ commit → `git push origin <ブランチ>`
 3. `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`。本文の先頭: レビューで 0.85 未満が残った観点（採り直した後の点と理由）と、要件の側へ回した依頼（TC1 の残りなど）。無ければ「0.85 未満の観点なし」と書く。続けて: 読んだ要件の版（SHA。タグがあれば併記）・入口の確かめの結果（足りないまま進めたなら、足りないものと進めると言った人）・入口・書いた/直したファイルと件数・spec-check の結果・レビューの点（直す前と採り直した後）・確定した技術スタック・起こした決定・問合せに回したもの・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 

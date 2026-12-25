@@ -22,7 +22,7 @@ import pathlib
 import re
 import sys
 
-import yaml
+import source_yaml as yaml
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FILE = "docs/00-project/kickoff.yaml"

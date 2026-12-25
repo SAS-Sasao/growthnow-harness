@@ -130,6 +130,9 @@ def test_WBS_の見出しの上の線は_左の表の全部の列で途切れな
     for j in range(1, len(W.COLS) + 1):
         up, head = ws.cell(row=W.HEAD - 1, column=j).border.bottom, ws.cell(row=W.HEAD, column=j).border.top
         assert head.style == "medium" and (up is None or up.style is None), (j, up and up.style)
+        # 縦の枠も、見出しの線と同じか太いと、角で線を切る（本物の Excel の画像で見つけた）
+        side = ws.cell(row=W.HEAD - 1, column=j).border
+        assert {s.style for s in (side.left, side.right) if s is not None} <= {None, "hair", "thin"}, (j, side.left, side.right)
 
 
 # ---------------------------------------------------------------- 内の輪: doc_layout.date_width

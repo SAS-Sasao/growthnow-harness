@@ -17,8 +17,8 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 GENERIC = ROOT.name == "payload" and (ROOT.parent / "bin/sync_projects.py").is_file()   # 汎用版か、案件か
 REPO = ROOT.parent if GENERIC else ROOT
 
-# 見つかれば失敗にする範囲。guide（手順書のサイト）は PR-6 で足す
-ENFORCED: set[str] = {"tools", "texts", "workflows", "templates", "tests"}
+# 見つかれば失敗にする範囲。guide（手順書のサイト）も止める（#106 の独立レビュー 2-2: 手順の文に無い場所が残り、読んだ人が探す）
+ENFORCED: set[str] = {"tools", "texts", "workflows", "templates", "tests", "guide"}
 
 _W = r"(?<![A-Za-z0-9])"   # doc_review・review_flow のような識別子の一部は数えない
 LEGACY = [r"(?<![0-9])(?:00-common|10-pm|20-requirements|30-design|40-test|50-build|60-infra|90-other)(?![A-Za-z])",
@@ -48,7 +48,24 @@ def scopes() -> dict[str, tuple[list[str], list[str]]]:
     return out
 
 
-GUIDE_SKIP = re.compile(r"^docs/(changelog\.md|backlog\.md|notes/|trial-usage/|templates/blank/)|\.html$")
+GUIDE_SKIP = re.compile(r"^docs/(changelog\.md|backlog\.md|changes/|lessons\.md|notes/|trial-usage/|templates/blank/|search-index\.json)|\.html$")
+# 手順書の中の URL（試しの案件の古い枝への参照。そのときの名前で正しい）は数えない
+URL = re.compile(r"https?://\S+")
+
+
+def history_lines(path: pathlib.Path) -> set[int]:
+    """手順書の経緯の欄（<details class="history"> から </details> まで）の行。経緯はそのときの名前で書くので数えない。"""
+    out, inside = set(), False
+    for n, t in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
+        if '<details class="history"' in t:
+            inside = True
+        if inside:
+            out.add(n)
+        if inside and "</details>" in t:
+            inside = False
+    return out
+
+
 # この検査と、前の構成を期待として持つテスト
 TEST_ALLOW = {"test_no_legacy_paths.py", "test_deliverable_paths.py", "deliverable_paths_expected.yaml", "test_relayout.py",
               "test_roundtrip.py", "test_migrate.py", "relayout_case.py"}
@@ -100,7 +117,11 @@ def scan(scope: str, paths: list[pathlib.Path], patterns: list[str]) -> list[str
             old = re.compile("|".join(LEGACY))   # docstring は新しい名前を説明に書いてよい
             lines = [(n, t, rx) for n, t in code_strings(path)] + [(n, t, old) for n, t in docstring_lines(path)]
         else:
-            lines = [(n, t, rx) for n, t in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1)]
+            lines = [(n, URL.sub("", t) if scope == "guide" else t, rx)
+                     for n, t in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1)]
+            if scope == "guide":
+                skip = history_lines(path)
+                lines = [x for x in lines if x[0] not in skip]
         out += [f"{rel}:{n}: {m.group(0)}" for n, text, x in sorted(lines, key=lambda y: y[:2]) for m in [x.search(text)] if m]
     return out
 
@@ -112,6 +133,19 @@ def test_段のフォルダの前の名前と段のフォルダの直書きを�
     q = tmp_path / "y.py"
     q.write_text('A = "40-テスト/43-外部結合テスト"\n', encoding="utf-8")
     assert scan("tools", [q], LEGACY + NEW) == ["y.py:1: 40-テスト"]
+
+
+def test_手順書は_URL_の中の前の名前を数えない(tmp_path):
+    p = tmp_path / "x.md"
+    p.write_text("[例](https://github.com/o/r/blob/v1/deliverables/10-pm/a.html)\n雛形は deliverables/10-pm/_review/ に置く\n", encoding="utf-8")
+    assert scan("guide", [p], LEGACY) == ["x.md:2: 10-pm"]
+
+
+def test_手順書は経緯の欄の前の名前を数えない(tmp_path):
+    p = tmp_path / "x.md"
+    p.write_text('<details class="history" markdown="1">\n| 補足資料（0.4.0 は 99-補足資料/） | 指摘 |\n</details>\n'
+                 "置き場所は 99-補足資料/ に置く\n", encoding="utf-8")
+    assert scan("guide", [p], LEGACY) == ["x.md:4: 99-補足資料"]
 
 
 def test_探し方は識別子の一部を数えず_docstring_は前の名前だけを見る(tmp_path):

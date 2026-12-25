@@ -1066,7 +1066,10 @@ def test_体制図は_20_字の名前でも折れず_全員の名前が分から
     rows = [("発注元",) + c + ([NAME20 if i in (0, 3) else SHORT[i]],) for i, c in enumerate(CUST)] + \
            [("開発側",) + d + ([NAME20 + "二" if i == 1 else SHORT[8 + i]],) for i, d in enumerate(DEV)]
     root, items = _org_root(tmp_path, rows, "long")
-    _org_ok(_org_deck(tmp_path, root, "long.pptx"), items)
+    prs, _ = _org_ok(_org_deck(tmp_path, root, "long.pptx"), items)
+    for page in list(prs.slides)[1:]:   # 1 人ずつの組だけの枚で「何人もいる組は先頭を責任者」と書かない（中身と合わない文を出さない）
+        lead = next((x.text_frame.text for x in page.shapes if x.name == "冒頭の文"), "")
+        assert "責任者" not in lead, lead
     rows = [("発注元",) + c + ([""],) for c in CUST] + [("開発側",) + d + ([""],) for d in DEV]
     root, items = _org_root(tmp_path, rows, "none")
     prs, texts = _org_ok(_org_deck(tmp_path, root, "none.pptx"), items)

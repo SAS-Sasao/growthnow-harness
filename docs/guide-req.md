@@ -186,7 +186,7 @@ soffice --headless --version
 
 <div class="steps" markdown="1">
 
-1. 雛形（`deliverables/10-pm/_review/雛形/`）を共有の場に置き、客先と回す。
+1. 雛形（文書ごとのフォルダの `_レビュー/雛形/`）を共有の場に置き、客先と回す。
 2. 共有の場から落とした台帳を `deliverables/_incoming/review/` に置く。
 3. `/doc-import` を打つ。
 4. 確認の一覧と、対応が要る指摘の一覧を確かめる。
@@ -198,7 +198,7 @@ soffice --headless --version
 
 <div class="auto" markdown="1">
 
-台帳・行・欄を示した確認の一覧を出し、集計・WBS の案・対応が要る指摘の一覧を作る。適用すると、最新の台帳を `_review/取り込んだ台帳/` に入れ、全シート集計を作り直す。
+台帳・行・欄を示した確認の一覧を出し、集計・WBS の案・対応が要る指摘の一覧を作る。適用すると、最新の台帳をその文書のフォルダの `_レビュー/` に入れ、全シート集計を作り直す。
 
 </div>
 
@@ -261,7 +261,7 @@ uv run python tools/wbs_plan.py deps                # 前後関係の破れと�
 
 <div class="steps" markdown="1">
 
-1. PM がドラフトの PR を読む。問合せ一覧（`deliverables/10-pm/` の Excel）を顧客に出し、用語の候補を確定する。
+1. PM がドラフトの PR を読む。問合せ一覧（`deliverables/10-PJ管理/DOC-P11_問合せ一覧/` の Excel）を顧客に出し、用語の候補を確定する。
 2. 設計に入れるかを確かめる。目録の要件定義の文書の原本がそろい、中身が空でなく、検査のエラーが 0 件であること。通ったら PR をマージする。
 3. 足りないまま設計に入りたいときは、オーナーが「足りないまま進めて」と言う。
 4. 任意: 客先の承認を残すときは、`docs/00-project/revisions.yaml` に `summary`（その版で何を変えたか）と `approved_by`（承認者）を書く。手元で `spec_check.py --release req` のエラーを 0 件にし（高は直す。中は直すか[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書く）、`--record-gate req/vN` でゲートの記録を足して `main` に入れてから、Actions の `req-release` を版の番号を入れて実行する。

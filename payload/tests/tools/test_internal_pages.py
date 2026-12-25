@@ -350,3 +350,51 @@ def test_公開に出してよいと分かる印が無い社内向けの文書�
         tailoring(root, OPEN_ROW.replace("DOC-P90", "DOC-P91"))
         d = next(x for x in render_forms.load_catalog(root)[0]["documents"] if x["id"] == "DOC-P91")
         assert tailor.private_only(d) == want and tailor.published(d) == (want == ""), hp
+
+
+def test_K5_は公開に出すと決めた社内向けの文書の単金を見て_公開に出ない社内向けの文書は外す(tmp_path):
+    """独立レビュー rev107 の指摘 3。案件概要は設計の課題などの原本の文をそのまま載せるので、公開に出すと決めたら単金を見る。"""
+    import spec_check
+    import test_estimate as E
+    root = E.make(tmp_path, {E.EST: E.EST_BODY, E.FR: E.FR_BODY})
+    E.write_est(root, rates=E.RATES)
+    p = root / STK
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("meta: {names: fictional}\nstakeholders: []\n", encoding="utf-8")
+    folder = root / "deliverables" / X05_DIR
+    folder.mkdir(parents=True)
+    (folder / "DOC-X05_案件概要.html").write_text("<p>設計の課題: PM の単金 1,600,000 円で見積る</p>", encoding="utf-8")
+    k5 = lambda: {i["where"].rsplit("/", 1)[-1] for i in spec_check.run(root, None, False).items if i["code"] == "K5"}  # noqa: E731
+    tailoring(root, X05_OPEN)
+    assert tailor.published(x05(root)) and "DOC-X05_案件概要.html" in k5()      # 公開に出す: 単金を見る
+    tailoring(root, "items: []\n")
+    assert "DOC-X05_案件概要.html" not in k5()                                   # 公開に出ない社内向けの文書は外す
+
+
+def test_見積内訳は目録の_audience_が欠けても書き違えても社内向けで_公開に出ない(tmp_path):
+    """独立レビュー rev107 の指摘 4。見積内訳は目録の audience に依らず社内向けとみなす（名前を _ で始め、公開に載せない）。"""
+    import build_pages
+    import render
+    root = _p90_case(tmp_path)
+    for i, aud in enumerate((None, "社内用", "内部", "")):
+        _catalog_edit(root, "DOC-P90", audience=aud)
+        assert tailor.internal(p90(root)) and not tailor.published(p90(root)), aud
+        out = root / "deliverables"
+        render.render(root, out, today="2026-12-25", office_fit="off")
+        assert not [n for n in _files(out) if "DOC-P90" in n and not pathlib.PurePosixPath(n).name.startswith("_")], aud
+        site = tmp_path / f"_site{i}"
+        build_pages.build(out, [], site)
+        assert not [x for x in site.rglob("*DOC-P90*") if x.is_file()], aud
+
+
+def test_決めた日の今日は日本の日付で見る(monkeypatch):
+    """独立レビュー rev107 の (c)。CI（UTC）で日本の 0〜9 時に書いた今日の日付が先の日にならない。"""
+    import datetime as dt
+    from zoneinfo import ZoneInfo
+    assert tailor.today() == dt.datetime.now(ZoneInfo("Asia/Tokyo")).date()
+    class _Fixed(dt.datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return dt.datetime(2026, 12, 25, 23, 30, tzinfo=dt.timezone.utc).astimezone(tz) if tz else dt.datetime(2026, 12, 25, 23, 30)
+    monkeypatch.setattr(tailor.dt, "datetime", _Fixed)
+    assert tailor.today() == dt.date(2026, 12, 26) and tailor.date_ok("2026-12-26")               # UTC は 25 日、日本は 26 日

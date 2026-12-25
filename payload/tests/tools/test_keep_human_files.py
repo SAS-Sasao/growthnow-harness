@@ -267,6 +267,32 @@ def test_印は昔の版の作成者も道具の物とみなし_人が保存し�
     assert made_files.marked(p) is ours
 
 
+def test_昔の版の作成者の名前は_知らせにも成果物にも出ない(tmp_path, capsys):
+    """見分けに使うだけの名前（社内の語を含む）が、画面・記録・新しい成果物に写らない。消す物と残す物の両方で見る。"""
+    import datetime as dt
+
+    import made_files
+    import openpyxl
+    import render_forms
+    root = make(tmp_path, FILES)
+    out = root / "deliverables"
+    old, kept = out / REQ / "DOC-R02_システム要件定義書.xlsx", out / REQ / "DOC-R02_システム要件定義書_提出版.xlsx"
+    old.parent.mkdir(parents=True)
+    wb = openpyxl.Workbook()
+    wb.properties.creator = wb.properties.lastModifiedBy = made_files.MAKER_PREFIX + "（tools/render.py）"
+    wb.save(old)
+    render_forms.fix_zip(old, dt.datetime(2026, 12, 19))
+    shutil.copy2(old, kept)
+    said = run(root, capsys)
+    assert not old.exists() and kept.is_file()
+    assert old.name in said and kept.name in said   # 消した物・残した物の両方の知らせを通っている
+    said += run(root, capsys, "--check")
+    assert made_files.MAKER_PREFIX not in said + (root / RECORD).read_text(encoding="utf-8")
+    kept.unlink()
+    pages = [p for p in out.rglob("*") if p.suffix == ".html"]
+    assert pages and not [p for p in pages if made_files.MAKER_PREFIX in p.read_text(encoding="utf-8")]
+
+
 def test_同じ日時でも_0_時ちょうどでなければ道具の物とみなさない(tmp_path):
     """作成者を消した人の Excel（配布の前の個人情報の削除）を、道具の物と取り違えない。"""
     import made_files

@@ -328,6 +328,7 @@ def test_作り直しで残った人のファイルは_全部の名前を_PR_の
     assert "人が置いたファイルを残した" in out and "61 件" in out
     assert [x for x in names if f"- `deliverables/{x}`" not in out] == []
     assert "図: 1 枚" not in out
+    assert "ハーネス" not in out.split("### 人が置いたファイルを残した")[1].split("\n- ")[0]   # 案件の人が読む節に、社内の語を出さない
     src = (pathlib.Path(__file__).resolve().parents[2] / "payload/tools/made_files.py").read_text(encoding="utf-8")
     assert f'KEPT_HEAD = "{sync_projects.KEPT_HEAD}"' in src   # 読む側と書く側の文がずれない
     assert f'RECORD = "{sync_projects.MADE}"' in src

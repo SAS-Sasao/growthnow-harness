@@ -2540,11 +2540,19 @@ def made_record(root: pathlib.Path, out: pathlib.Path) -> dict[str, str] | None:
     return MF.read(root) if out.resolve() == (root / OUT).resolve() else None
 
 
+def made_elsewhere(root: pathlib.Path) -> tuple[str, ...]:
+    """render.py が作らない文書（テストの成績書: tools/evidence_book.py が作る）の名前の頭。人が成果物のフォルダに写した物は、
+    道具の印と名前の形を持っていても、ここでは作り直せないので消さない。"""
+    docs = load(root / CATALOG).get("documents") or []
+    return tuple(f"{d['id']}_" for d in docs if isinstance(d, dict) and d.get("builtin") == "evidence" and d.get("id"))
+
+
 def split_others(root: pathlib.Path, out: pathlib.Path, keep) -> tuple[list[str], list[str]]:
     """いま作る物でないファイルを、（道具が作った古い物, 残す物）に分ける（見分け方は tools/made_files.py）。"""
     rest, record = others(out, keep), made_record(root, out)
-    names = {*rest, *keep}
-    old = {x for x in rest if MF.own(out, x, record, names)}
+    names, elsewhere = {*rest, *keep}, made_elsewhere(root)
+    old = {x for x in rest if not pathlib.PurePosixPath(x).name.startswith(elsewhere)
+           and MF.own(out, x, record, names)}
     return sorted(old), [x for x in rest if x not in old]
 
 

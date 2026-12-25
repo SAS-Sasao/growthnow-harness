@@ -647,21 +647,23 @@ LINKS = ("decision", "source")   # 分けたどの行にも当てはまる根拠
 
 
 def _add_link(row: dict, k: str, v, t: str, human: bool) -> dict:
-    """決定・出典を、分けた行に項目のまま足し、行ごとの結果を返す（rev104 #117 指摘 9）。
-    結果: 写した（行に値が無かった）・足した（一覧に足した）・前からある（同じ値がある）・変えない（1 つしか書けない形で別の値。人が決める）"""
+    """決定・出典を、分けた行に項目のまま足し、行ごとの結果を返す（rev104 #117 指摘 9。統括の決め 2026-12-25）。
+    結果は 3 つ: 足した（値が無かった・一覧に無い値を足した）・同じ（もともと同じ値があり変えていない）・
+    変えない（別の値があり 1 つしか書けない形なので変えていない。人が決める）"""
     add = list(v) if isinstance(v, list) else [v]
     cur = row.get(k)
     before = copy.deepcopy(cur) if cur not in (None, "", []) else None
     if before is None:
         row[k] = list(add) if isinstance(v, list) else v
-        how = "写した"
+        how = "足した"
     elif isinstance(cur, list):
         more = [x for x in add if x not in cur]
         cur.extend(more)
-        how = "足した" if more else "前からある"
+        how = "足した" if more else "同じ"
     else:
-        how = "前からある" if [cur] == add else "変えない"
-    return {"phase": t, "row": s(row.get("task")), "human": bool(human), "before": before, "result": how}
+        how = "同じ" if [cur] == add else "変えない"
+    return {"phase": t, "row": s(row.get("task")), "human": bool(human), "before": before,
+            "after": copy.deepcopy(row.get(k)), "result": how}
 
 
 def _label(k: str) -> str:
@@ -681,16 +683,22 @@ def _report_bundles(bundle_rows: list, made: set[str], notes: list[str], record:
                 how = f"分けた行（{'・'.join(ts)}）に写さない。どのフェーズが始まっているかを人が決め直す"
             elif k in LINKS:
                 rows = (links or {}).get((id(src), k), [])
-                done = {x["phase"] for x in rows}
-                parts = [f"{x['row']}（{'人の行' if x['human'] else '新しい行'}"
-                         + (f"。前の値「{_say(x['before'])}」" if x["before"] is not None else "") + ("）には同じ値が前からある" if x["result"] == "前からある" else f"）に{x['result']}")
-                         if x["result"] != "変えない" else
-                         f"{x['row']}（{'人の行' if x['human'] else '新しい行'}。前の値「{_say(x['before'])}」）は 1 つしか書けない形なので変えない（人が決める）"
-                         for x in rows] + [f"{t2} には写していない" for t2 in ts if t2 not in done]
-                how = "分けた行に項目のまま写す: " + "・".join(parts)
-                notes.append(f"束ねた行「{name}」の{_label(k)}「{_say(v)}」は、{how}。移す先の候補: {'・'.join(ts)}")
-                record.append({"row": name, "field": k, "value": v, "candidates": list(ts),
-                               "kept": [x["row"] for x in rows if x["result"] != "変えない"], "rows": rows})
+                for x in rows:
+                    who = "人の行" if x["human"] else "新しく作った行"
+                    if x["result"] == "足した":
+                        how = f"足した（前の値「{_say(x['before']) if x['before'] is not None else 'なし'}」→ 後の値「{_say(x['after'])}」）"
+                    elif x["result"] == "同じ":
+                        how = f"もともと同じ値「{_say(x['before'])}」があるので変えていない"
+                    else:
+                        how = f"別の値「{_say(x['before'])}」があり、1 つしか書けない形なので変えていない。人が決める"
+                    notes.append(f"束ねた行「{name}」の{_label(k)}「{_say(v)}」{'を' if x['result'] == '足した' else 'は'}、"
+                                 f"分けた行「{x['row']}」（{who}）に{how}")
+                    record.append({"from": name, "row": x["row"], "field": k, "value": v, "before": x["before"], "after": x["after"],
+                                   "human": x["human"], "result": x["result"]})
+                for t2 in [t2 for t2 in ts if t2 not in {x["phase"] for x in rows}]:
+                    notes.append(f"束ねた行「{name}」の{_label(k)}「{_say(v)}」は、分けた行「{t2}」に写していない。人が決める")
+                    record.append({"from": name, "row": t2, "field": k, "value": v, "before": None, "after": None,
+                                   "human": None, "result": "写していない"})
                 continue
             elif len(ts) == 1:
                 how = f"行き先の「{ts[0]}」へ移した"

@@ -399,6 +399,7 @@ items:
 | | 3 業務フローと観点との対応（`st_cover`） | 区分（業務フロー・業務フローの終わり・総合テストの観点）・対象・確かめるシナリオ（無ければ「足す候補」、外したものは理由） |
 
 - 検査（spec_check の LV。`tools/level_cover.py`。設計の原本 functions.yaml がある案件だけ）: LV1 内部結合・LV2 外部結合（知らない観点・知らない IF・期待値の無いパターンはいつもエラー）・LV3 総合（知らない業務フロー・手順・終わりはいつもエラー）・LV4 段のタグ。どれも警告で、設計の承認（`--release spec`）ではエラー
+- 前の版の形（`external-tests.yaml` が無く、結合テストに外部 IF や `level: 外部結合` がある）: 段を返す所（`level_cover.scenario_levels`）が、その結合テストを外部結合に数える（仕様書・WBS・実績の本数だけ。観点が足りたことには数えない）。知らせに並んだ IT を `ran` ごと `external-tests.yaml` に移し `level` を消す。移した後に `level: 外部結合` が残れば移し残しのエラー（LV1）、`level` の無い外部 IF の IT は止めない知らせ（LV1.模擬。模擬でつなぐ内部結合ならこのままでよい）
 - 表を見る: `uv run python tools/level_cover.py`（段ごとの表）・`--gaps`（足りない行だけ。ID つき）・`--counts`（段ごとの数）・`--check`
 
 ## acceptance-tests.yaml（受入テスト。要件定義で基準を合意し、総合テストまでに固める）

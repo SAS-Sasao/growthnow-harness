@@ -314,3 +314,28 @@ def test_結合テストが設計に無いエラーとバッチだけにある�
     over |= {f"{D}/01-functions/functions.yaml": funcs, f"{R}/shared/inquiries.yaml": INQ}
     (tmp_path / "b").mkdir()
     assert found(make(tmp_path / "b", **over), "TC6") == []
+
+
+# ── テストの段の原本（決め 2026-12-25）: 外部結合テスト（external-tests.yaml）と総合テスト（system-tests.yaml）も読む ──
+IFS = {"items": [{"id": "IF-01", "name": "倉庫出荷指示", "fn": ["FN-001"], "method": "SFTP", "format": "CSV"}]}
+XTS = {"items": [{"id": "XT-01", "name": "倉庫出荷指示の送信", "interfaces": ["IF-01"], "fn": ["FN-001"],
+                  "precondition": "架空の確定した受注 3 件",
+                  "patterns": [{"id": "P1", "name": "1 時間分を送る", "aspect": "正常", "steps": ["毎時 0 分の送信を待つ"],
+                                "expected": ["相手の取り込みの記録が 5 行"]}]}]}
+STS = {"items": [{"id": "ST-01", "name": "電話の注文から確定まで", "processes": ["BP-01"],
+                  "patterns": [{"id": "P1", "name": "注文が確定まで進む", "outcomes": ["BP-01#OC-1"],
+                                "steps": [{"flow": "BP-01-S01", "who": "SH-01", "step": "受注を登録して確定する", "expected": ["受注が確定の状態で 1 件"]}]}]}]}
+
+
+def test_外部_IF_を外部結合テストの原本のシナリオが通れば_結合テストの列に出る(tmp_path):
+    root = make(tmp_path, **{f"{D}/03-interfaces/interfaces.yaml": IFS, f"{D}/06-tests/external-tests.yaml": XTS})
+    rows = {r["id"]: r for r in TT.table(repo(root))}
+    assert [t["key"] for t in rows["IF-01"]["got"]["T03"]] == ["倉庫出荷指示の送信 の 1 時間分を送る（XT-01 P1）"]
+    assert any("XT-01" in t["key"] for t in rows["FN-001"]["got"]["T03"])
+
+
+def test_業務の状態の移りを総合テストの原本のシナリオが期待すれば_総合の列に出る(tmp_path):
+    root = make(tmp_path, **{f"{R}/04-plan/test-plan.yaml": {"system_test": {"viewpoints": []}}, f"{D}/06-tests/system-tests.yaml": STS})
+    rows = {r["id"]: r for r in TT.table(repo(root))}
+    assert [t["key"] for t in rows["BP-01#登録->確定"]["got"]["T02"]] == ["電話の注文から確定まで の 注文が確定まで進む（ST-01 P1）"]
+    assert not any("登録 → 確定" in m for m in found(root, "TC1"))

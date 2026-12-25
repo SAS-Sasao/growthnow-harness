@@ -382,6 +382,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>出てくる問いに答える。決まらない問いは「確認中」にし、合意の期限と相手（役割）を書く。客先に聞くものは問合せの候補になる。</li>
 <li>開発方式でアジャイルか混在を選んだら、契約前の確認の 9 項目に 1 つずつ答える。</li>
 <li>PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版ができたら、変更の確認依頼で中身を見る。</li>
+<li>合意の後に値を変えたら、その単位の状態を「確認中」に戻し、もう一度相手と合意する（道具は変更を見分けないので、変えた人が戻す。backlog 461）。</li>
 </ol>
 </div>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/kickoff.py init">uv run python tools/kickoff.py init       <span class="cm"> # 空の見本を置く（ある原本は上書きしない）</span></span><span class="ln cmd" data-text="uv run python tools/kickoff.py questions">uv run python tools/kickoff.py questions  <span class="cm"> # 決めていない問い（--all で全部）</span></span><span class="ln cmd" data-text="uv run python tools/kickoff.py check">uv run python tools/kickoff.py check      <span class="cm"> # PK1〜PK7（--release で警告もエラーにする。原本が無い・空・読めないときも 1 で終わる）</span></span></code></pre></figure>

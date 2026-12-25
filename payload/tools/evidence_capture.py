@@ -177,7 +177,7 @@ class Recorder:
         error = ""
         try:
             yield rid or ""
-        except Exception as e:   # 手順で止まっても、画面・ログ・DB の後と記録の行は残す（レビューの指摘 2）。例外は投げ直す
+        except BaseException as e:   # 手順で止まっても、画面・ログ・DB の後と記録の行は残す（指摘 2）。pytest.fail（Failed）も。例外は投げ直す
             first = str(e).strip().splitlines()[0] if str(e).strip() else ""
             error = f"{type(e).__name__}: {first}"[:300]
             raise

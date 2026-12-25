@@ -160,13 +160,13 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tupl
     out = {}
     for k, (it, p) in idx.items():
         hist = per[k]
-        verdicts = [_verdict(p, recs)[0] for _, recs in hist]
+        verdicts = [_verdict(p, recs, run["dir"])[0] for run, recs in hist]
         if not hist:
             out[k] = {"verdict": "未実施", "note": "実施の記録が無い", "run": None, "dir": None, "steps": {}, "expects": {},
                       "runs": 0, "previous": "", "defects": []}
             continue
         run, recs = hist[-1]
-        v, note = _verdict(p, recs)
+        v, note = _verdict(p, recs, run["dir"])
         out[k] = {"verdict": v, "note": note, "run": run["meta"], "dir": run["dir"],
                   "steps": {int(r["no"]): r for r in recs if r.get("kind") == "step" and _int(r.get("no"))},
                   "expects": {int(r["no"]): r for r in recs if r.get("kind") == "expect" and _int(r.get("no"))},
@@ -242,10 +242,12 @@ def _plan_errors(root: pathlib.Path, spec: list[dict]) -> list[tuple[str, str, s
             w = f"{SPEC} {it['id']} {p.get('id')} evidence"
             for e in p["evidence"]:
                 if not isinstance(e, dict):
-                    out.append(("error", w, f"{e} は {{step, db, log}} の形でない"))
+                    out.append(("error", w, f"{e} は {{step, db, log, screen}} の形でない"))
                     continue
                 if not _int(e.get("step")) or not 1 <= int(e["step"]) <= n:
                     out.append(("error", w, f"手順 {e.get('step')} は仕様に無い（手順は {n} 個）"))
+                if "screen" in e and not isinstance(e["screen"], bool):
+                    out.append(("error", w, f"手順 {e.get('step')} の screen は true か false（false は画面の無い手順の印）"))
                 for d in _as_list(e.get("db")):
                     t = str(d.get("table") or "") if isinstance(d, dict) else str(d)
                     if not EC.IDENT_RE.match(t) or (ent and t not in ent):
@@ -317,9 +319,35 @@ def _int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool) and v >= 1
 
 
-def _has_evidence(r: dict) -> bool:
-    """手順の記録が、画面・ログ・DB のどれかを持つ（どれも無い記録は、確かめたことが後から分からない）。"""
-    return any(r.get(k) for k in ("image", "log", "db"))
+KIND_WORD = {"screen": "画面", "log": "ログ", "db": "DB"}
+
+
+def step_needs(p: dict) -> dict[int, set[str]]:
+    """仕様の手順ごとに求める証跡。画面はどの手順にも要る（evidence の欄に screen: false と書いた手順だけ要らない）。
+    ログと DB は、evidence の欄に書いた手順だけに要る（直しの見直し R3。0 行のログだけで手順を通したことにしない）。"""
+    need = {i: {"screen"} for i in range(1, len(_as_list(p.get("steps"))) + 1)}
+    for e in p.get("evidence") or []:
+        if not (isinstance(e, dict) and _int(e.get("step"))) or int(e["step"]) not in need:
+            continue
+        n = need[int(e["step"])]
+        if e.get("screen") is False:
+            n.discard("screen")
+        if e.get("log"):
+            n.add("log")
+        if e.get("db"):
+            n.add("db")
+    return need
+
+
+def _has_kind(r: dict, kind: str, d: pathlib.Path | None) -> bool:
+    """記録が、その種類の証跡を持つか。ログは 1 行以上、DB は表が 1 つ以上（中身の無いファイルを証跡に数えない）。"""
+    if kind == "screen":
+        return bool(r.get("image"))
+    if kind == "log":
+        return bool(r.get("log")) and (d is None or bool(_read_log(d / str(r["log"]))))
+    if kind == "db":
+        return bool(r.get("db")) and (d is None or bool(_read_db(d / str(r["db"]))))
+    return False
 
 
 def stopped(recs: list[dict]) -> tuple[int, str] | None:
@@ -328,21 +356,38 @@ def stopped(recs: list[dict]) -> tuple[int, str] | None:
     return errs[0] if errs else None
 
 
-def missing_steps(p: dict, recs: list[dict]) -> list[int]:
-    """仕様の手順のうち、記録（画面・ログ・DB のどれかつき）が無い番号。止まった手順より後は、通せないので数えない。"""
-    have = {int(r["no"]) for r in recs if r.get("kind") == "step" and _int(r.get("no")) and _has_evidence(r)}
+def step_lacks(p: dict, recs: list[dict], d: pathlib.Path | None = None) -> dict[int, list[str]]:
+    """仕様の手順のうち、求める証跡（step_needs）が足りない番号と、足りない種類。止まった手順より後は、通せないので数えない。"""
+    by = {int(r["no"]): r for r in recs if r.get("kind") == "step" and _int(r.get("no"))}
     stop = stopped(recs)
-    last = stop[0] if stop else len(_as_list(p.get("steps")))
-    return [i for i in range(1, last + 1) if i not in have]
+    need = step_needs(p)
+    last = stop[0] if stop else len(need)
+    out = {}
+    for i in range(1, last + 1):
+        r = by.get(i)
+        lack = sorted(need[i], key=list(KIND_WORD).index) if r is None else [k for k in KIND_WORD if k in need[i] and not _has_kind(r, k, d)]
+        if r is None and not lack:
+            lack = ["記録"]
+        if lack:
+            out[i] = lack
+    return out
 
 
-def _verdict(p: dict, recs: list[dict]) -> tuple[str, str]:
+def lack_text(lacks: dict[int, list[str]]) -> str:
+    """足りない手順を、足りない種類ごとにまとめた文（1・2・3（画面）、4（ログ・DB））。"""
+    groups: dict[tuple[str, ...], list[int]] = {}
+    for i, ks in lacks.items():
+        groups.setdefault(tuple(ks), []).append(i)
+    return "、".join(f"{'・'.join(map(str, ns))}（{'・'.join(KIND_WORD.get(k, k) for k in ks)}）" for ks, ns in groups.items())
+
+
+def _verdict(p: dict, recs: list[dict], d: pathlib.Path | None = None) -> tuple[str, str]:
     """OK は、期待値が全部 OK で、かつ全部の手順に記録があるときだけ（レビューの指摘 1。期待値だけの OK を合格にしない）。"""
     n_exp = len(_as_list(p.get("expected")))
     got = {int(r["no"]): str(r.get("result") or "") for r in recs if r.get("kind") == "expect" and _int(r.get("no"))}
     missing = [i for i in range(1, n_exp + 1) if i not in got]
     ng = [i for i in range(1, n_exp + 1) if got.get(i) == "NG"]
-    no_step = missing_steps(p, recs)
+    no_step = step_lacks(p, recs, d)
     stop = stopped(recs)
     notes = []
     if stop:   # 手順で止まった: 期待値まで行けなかったので NG（未実施にしない。レビューの指摘 2）
@@ -354,7 +399,7 @@ def _verdict(p: dict, recs: list[dict]) -> tuple[str, str]:
     if missing:
         notes.append("確かめの記録が無い期待値 " + "・".join(map(str, missing)))
     if no_step:
-        notes.append("記録（画面・ログ・DB）が無い手順 " + "・".join(map(str, no_step)))
+        notes.append("求める記録が無い手順 " + lack_text(no_step))
     if ng or stop:
         return "NG", "。".join(notes)
     if p.get("pending"):
@@ -438,7 +483,13 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
         its = {str(it["id"]) for it in spec if names & set(map(str, _as_list(it.get("scenarios"))))}
         targets = {k for k in idx if k[0] in its}
     res = results(root, spec, runs)
-    for run in runs:   # 記録のあるパターンで、記録の無い手順（strict でなくても止める。証跡の無い合格を出さない）
+    newest: dict[tuple[str, str], int] = {}   # パターンごとの、記録のあるいちばん新しい回（runs は古い順）
+    for n, run in enumerate(runs):
+        for r in run["records"]:
+            k = (str(r.get("it")), str(r.get("pattern")))
+            if k in idx:
+                newest[k] = n
+    for n, run in enumerate(runs):   # 記録のあるパターンで、求める記録の無い手順（strict でなくても止める。証跡の無い合格を出さない）
         where = str(run["dir"].relative_to(root)) if run["dir"].is_relative_to(root) else str(run["dir"])
         by: dict[tuple[str, str], list[dict]] = {}
         for r in run["records"]:
@@ -446,10 +497,11 @@ def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None
             if k in idx:
                 by.setdefault(k, []).append(r)
         for k, recs in sorted(by.items(), key=lambda kv: _order(kv[0])):
-            gap = missing_steps(idx[k][1], recs)
-            if gap:
-                out.append(("error", f"{where}/results.jsonl",
-                            f"{k[0]} {k[1]} の手順 {'・'.join(map(str, gap))} に記録（画面・ログ・DB のどれか）が無い（手順を通した証跡の無い判定にしない）"))
+            gap = step_lacks(idx[k][1], recs, run["dir"])
+            if gap:   # 判定に使うのは新しい回だけ。前の回の欠けは、再テストでそろえば注意にとどめる（前の回は消さない決め）
+                out.append(("error" if newest.get(k) == n else "warn", f"{where}/results.jsonl",
+                            f"{k[0]} {k[1]} の手順 {lack_text(gap)} に求める記録が無い（手順を通した証跡の無い判定にしない）"
+                            + ("" if newest.get(k) == n else "。後の回で取り直してあるので判定には使わない")))
     miss = [f"{a} {b}" for (a, b), r in sorted(res.items(), key=lambda kv: _order(kv[0])) if (a, b) in targets and r["verdict"] == "未実施"]
     if miss:
         out.append(("error" if strict else "warn", EVIDENCE,

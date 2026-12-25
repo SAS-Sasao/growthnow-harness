@@ -29,6 +29,7 @@ Recorder で手順を包み、画面・api のログ（要求の ID で絞る）
 from __future__ import annotations
 
 import argparse
+import difflib
 import io
 import json
 import pathlib
@@ -151,6 +152,7 @@ def _as_list(v) -> list:
 def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tuple[str, str], dict]:
     """パターンごとの判定。{(IT, P): {verdict, note, run, steps, expects, runs, previous}}"""
     idx = _pat_index(spec)
+    probs = spec_problems(spec, EC.entities(root))   # 成績書も check と同じ入口を通る（check を回さなくても誤りの原本で OK にしない）
     per: dict[tuple[str, str], list[tuple[dict, list[dict]]]] = {k: [] for k in idx}
     for run in runs:
         by: dict[tuple[str, str], list[dict]] = {}
@@ -163,13 +165,14 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tupl
     out = {}
     for k, (it, p) in idx.items():
         hist = per[k]
-        verdicts = [_verdict(p, recs, run["dir"])[0] for run, recs in hist]
+        pr = [m for m, _ in probs.get(k, [])]
+        verdicts = [_verdict(p, recs, run["dir"], pr)[0] for run, recs in hist]
         if not hist:
             out[k] = {"verdict": "未実施", "note": "実施の記録が無い", "run": None, "dir": None, "steps": {}, "expects": {},
                       "runs": 0, "previous": "", "defects": []}
             continue
         run, recs = hist[_newest(hist)]
-        v, note = _verdict(p, recs, run["dir"])
+        v, note = _verdict(p, recs, run["dir"], pr)
         out[k] = {"verdict": v, "note": note, "run": run["meta"], "dir": run["dir"],
                   "steps": {int(r["no"]): r for r in recs if r.get("kind") == "step" and _int(r.get("no"))},
                   "expects": {int(r["no"]): r for r in recs if r.get("kind") == "expect" and _int(r.get("no"))},
@@ -181,7 +184,7 @@ def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tupl
 def _newest(hist: list) -> int:
     """判定に使う回の位置: 中断（aborted）の無い回のうち、いちばん新しい回。全部が中断なら、いちばん新しい回（未実施になる）。
     中断した回を最新の回として成績書の結果に使わない（最後の見直し F1。Ctrl-C で止めた回が前の合格を消さない）。"""
-    done = [i for i, (_, recs) in enumerate(hist) if not interrupted(recs)]
+    done = [i for i, (_, recs) in enumerate(hist) if not any(r.get("aborted") for r in recs)]   # 飛ばした回（skipped）は判定に使う（G1）
     return done[-1] if done else len(hist) - 1
 
 
@@ -240,15 +243,32 @@ def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tup
     return out
 
 
+# 結合テストの原本の段ごとに、知っているキーの一覧（schemas.md の integration-tests.yaml の形と、試しの案件の原本で使うキーから作った）。
+# これに無いキーは、段を問わず全部誤りにする（書き間違いが黙って「求めない」側に倒れないように。最後の確かめ G2）
+ITEM_KEYS = ("id", "name", "kind", "business", "fn", "screens", "apis", "batches", "interfaces", "migration", "scenarios",
+             "precondition", "inquiry", "patterns")
+PATTERN_KEYS = ("id", "name", "aspect", "error", "precondition", "steps", "input", "expected", "pending", "decided_by", "evidence")
 EVIDENCE_KEYS = ("step", "db", "log", "screen")
 DB_KEYS = ("table", "where")
 EVIDENCE_EXAMPLE = ("正しい書き方: evidence: [{step: 2, db: [{table: order_header, where: \"order_no = 'J0000001'\"}], log: true}, "
                     "{step: 3, screen: false}]")
 
 
-def evidence_shape(p: dict) -> list[str]:
-    """evidence の欄の形の誤り（list でない・知らないキー・型の誤り）。書き間違いが黙って「求めない」側に倒れないよう、
-    ここで誤りにし、判定も未実施にする（最後の見直し F2）。"""
+def _unknown(d: dict, known: tuple[str, ...], label: str) -> list[str]:
+    """段の知らないキー。近い名前（大文字小文字の違い・1〜2 字の違い）があれば書き間違いかと出す。"""
+    out = []
+    for k in d:
+        if k in known:
+            continue
+        k = str(k)
+        near = [x for x in known if x.lower() == k.lower()] or difflib.get_close_matches(k, known, n=1, cutoff=0.6)
+        hint = f"{near[0]} の書き間違いか。" if near else ""
+        out.append(f"{label}の {k} は知らないキー（{hint}書けるのは {'・'.join(known)}）")
+    return out
+
+
+def _evidence_problems(p: dict, n: int, ent: dict | None) -> list[str]:
+    """evidence の欄の誤り（形・知らないキー・型・手順の番号・表）。"""
     if "evidence" not in p or p["evidence"] is None:
         return []
     ev = p["evidence"]
@@ -257,59 +277,74 @@ def evidence_shape(p: dict) -> list[str]:
     out = []
     for e in ev:
         if not isinstance(e, dict):
-            out.append(f"{e} は {{step, db, log, screen}} の形でない")
+            out.append(f"evidence の {e} は {{step, db, log, screen}} の形でない")
             continue
-        bad = [str(k) for k in e if k not in EVIDENCE_KEYS]
-        if bad:
-            out.append(f"手順 {e.get('step')} の {'・'.join(bad)} は知らないキー（書けるのは {'・'.join(EVIDENCE_KEYS)}）")
+        st = e.get("step")
+        out += _unknown(e, EVIDENCE_KEYS, f"evidence の手順 {st} ")
+        if not _int(st):
+            out.append(f"evidence の手順の番号 {st!r} は 1 から始まる整数で書く（引用符で囲まない。手順は {n} 個）")
+        elif not 1 <= int(st) <= n:
+            out.append(f"evidence の手順 {st} は仕様に無い（手順は {n} 個）")
         for k in ("log", "screen"):
             if k in e and not isinstance(e[k], bool):
-                out.append(f"手順 {e.get('step')} の {k} は true か false" + ("（false は画面の無い手順の印）" if k == "screen" else ""))
+                out.append(f"evidence の手順 {st} の {k} は true か false" + ("（false は画面の無い手順の印）" if k == "screen" else ""))
         if "db" in e and not isinstance(e["db"], list):
-            out.append(f"手順 {e.get('step')} の db は表の list で書く")
+            out.append(f"evidence の手順 {st} の db は表の list で書く")
         for d in e.get("db") if isinstance(e.get("db"), list) else []:
             if not isinstance(d, dict):
-                out.append(f"手順 {e.get('step')} の db の {d} は {{table, where}} の形でない")
+                out.append(f"evidence の手順 {st} の db の {d} は {{table, where}} の形でない")
                 continue
-            bad = [str(k) for k in d if k not in DB_KEYS]
-            if bad:
-                out.append(f"手順 {e.get('step')} の表 {d.get('table')} の {'・'.join(bad)} は知らないキー（書けるのは table・where）")
+            t = str(d.get("table") or "")
+            out += _unknown(d, DB_KEYS, f"evidence の手順 {st} の表 {t} ")
+            if not EC.IDENT_RE.match(t) or (ent and t not in ent):
+                out.append(f"evidence の手順 {st} の表 {t} はエンティティ定義（specs/design/*/entities）に無い")
+            elif d.get("where") and EC.BAD_WHERE_RE.search(str(d["where"])):
+                out.append(f"evidence の手順 {st} の表 {t} の条件に SELECT 以外の字がある")
+            elif not str(d.get("where") or "").strip():
+                out.append(f"evidence の手順 {st} の表 {t} に条件（where）が無い（表全体を取ると上限で切れ、変わった行が見えない）")
+    return out
+
+
+def _texts_problem(p: dict, key: str, label: str) -> list[str]:
+    v = p.get(key)
+    if key in p and v is not None and not (isinstance(v, list) and all(isinstance(x, str) and x.strip() for x in v)):
+        return [f"{label}（{key}）は文の list で書く（1 つずつ文字で。入れ子・{{…}} にしない）"]
+    return []
+
+
+def spec_problems(spec: list[dict], ent: dict | None = None) -> dict[tuple[str, str], list[tuple[str, str]]]:
+    """結合テストの原本を読む入口（check も成績書もここを通る）。{(IT, P): [(誤りの文, 正しい書き方の案内)]}。
+    シナリオ・パターン・手順・期待値・evidence・db の表の各段で、知っているキーの一覧に無いキーと、形・型・番号の誤りを拾う。
+    シナリオの段の誤りは、そのシナリオの全部のパターンに付ける（パターンが無ければ P は空）。"""
+    out: dict[tuple[str, str], list[tuple[str, str]]] = {}
+    for it in spec:
+        iid = str(it.get("id"))
+        top = [(m, "") for m in _unknown(it, ITEM_KEYS, f"シナリオ {iid} ")]
+        pats = [p for p in it.get("patterns") or [] if isinstance(p, dict)]
+        if top and not pats:
+            out[(iid, "")] = top
+        for p in pats:
+            n = len(_as_list(p.get("steps")))
+            got = list(top) + [(m, "") for m in _unknown(p, PATTERN_KEYS, f"パターン {p.get('id')} ")]
+            got += [(m, "") for m in _texts_problem(p, "steps", "手順") + _texts_problem(p, "expected", "期待値")]
+            got += [(m, EVIDENCE_EXAMPLE) for m in _evidence_problems(p, n, ent)]
+            if got:
+                out[(iid, str(p.get("id")))] = got
     return out
 
 
 def _plan_errors(root: pathlib.Path, spec: list[dict]) -> list[tuple[str, str, str]]:
-    """原本の evidence の欄の誤り（形・手順の番号が無い・表がエンティティ定義に無い）と、求める記録が 1 つも無いパターンの注意。"""
+    """原本の誤り（入口 spec_problems の全部）と、求める記録が 1 つも無いパターンの注意。"""
     out = []
-    ent = EC.entities(root)
+    for (iid, pid), probs in spec_problems(spec, EC.entities(root)).items():
+        for m, hint in probs:
+            out.append(("error", f"{SPEC} {iid} {pid}".rstrip(), m + (f"。{hint}" if hint else "")))
     for it in spec:
         for p in it.get("patterns") or []:
-            if not isinstance(p, dict):
-                continue
-            n = len(_as_list(p.get("steps")))
-            w = f"{SPEC} {it['id']} {p.get('id')} evidence"
-            if n and not any(step_needs(p).values()):
-                out.append(("warn", w, f"{it['id']} {p.get('id')} は全部の手順が screen: false で、求める記録が 1 つも無い"
-                                       "（期待値だけで OK になる。画面の要る手順の印を外すか、log・db を書く）"))
-            shape = evidence_shape(p)
-            for m in shape:
-                out.append(("error", w, f"{m}。{EVIDENCE_EXAMPLE}"))
-            if shape or not isinstance(p.get("evidence"), list):
-                continue
-            for e in p["evidence"]:
-                if not isinstance(e, dict):
-                    continue
-                if not _int(e.get("step")):
-                    out.append(("error", w, f"手順の番号 {e.get('step')!r} は 1 から始まる整数で書く（引用符で囲まない。手順は {n} 個）"))
-                elif not 1 <= int(e["step"]) <= n:
-                    out.append(("error", w, f"手順 {e.get('step')} は仕様に無い（手順は {n} 個）"))
-                for d in _as_list(e.get("db")):
-                    t = str(d.get("table") or "") if isinstance(d, dict) else str(d)
-                    if not EC.IDENT_RE.match(t) or (ent and t not in ent):
-                        out.append(("error", w, f"手順 {e['step']} の表 {t} はエンティティ定義（specs/design/*/entities）に無い"))
-                    elif isinstance(d, dict) and d.get("where") and EC.BAD_WHERE_RE.search(str(d["where"])):
-                        out.append(("error", w, f"手順 {e['step']} の表 {t} の条件に SELECT 以外の字がある"))
-                    elif not (isinstance(d, dict) and str(d.get("where") or "").strip()):
-                        out.append(("error", w, f"手順 {e['step']} の表 {t} に条件（where）が無い（表全体を取ると上限で切れ、変わった行が見えない）"))
+            if isinstance(p, dict) and _as_list(p.get("steps")) and not any(step_needs(p).values()):
+                out.append(("warn", f"{SPEC} {it['id']} {p.get('id')} evidence",
+                            f"{it['id']} {p.get('id')} は全部の手順が screen: false で、求める記録が 1 つも無い"
+                            "（期待値だけで OK になる。画面の要る手順の印を外すか、log・db を書く）"))
     return out
 
 
@@ -470,7 +505,7 @@ def lack_text(lacks: dict[int, list[str]]) -> str:
     return "、".join(f"{'・'.join(map(str, ns))}（{'・'.join(KIND_WORD.get(k, k) for k in ks)}）" for ks, ns in groups.items())
 
 
-def _verdict(p: dict, recs: list[dict], d: pathlib.Path | None = None) -> tuple[str, str]:
+def _verdict(p: dict, recs: list[dict], d: pathlib.Path | None = None, problems: list[str] | None = None) -> tuple[str, str]:
     """OK は、期待値が全部 OK で、かつ全部の手順に記録があるときだけ（レビューの指摘 1。期待値だけの OK を合格にしない）。"""
     n_exp = len(_as_list(p.get("expected")))
     got = {int(r["no"]): str(r.get("result")) for r in recs   # OK・NG 以外（ok・合格・空）は確かめていないものとして扱う
@@ -480,13 +515,13 @@ def _verdict(p: dict, recs: list[dict], d: pathlib.Path | None = None) -> tuple[
     no_step = step_lacks(p, recs, d)
     stop = stopped(recs)
     cut = interrupted(recs)
-    shape = evidence_shape(p)
+    shape = problems if problems is not None else [m for m, _ in spec_problems([{"id": "", "patterns": [p]}]).get(("", str(p.get("id"))), [])]
     n_step = len(_as_list(p.get("steps")))
     notes = []
     if cut:
         notes.append(f"手順 {cut[0]} で{cut[1]}（{cut[2]}）。判定は未実施")
     if shape:
-        notes.append("仕様の evidence の欄の書き方が誤り（" + "。".join(shape) + "）")
+        notes.append("仕様の書き方が誤り（" + "。".join(shape) + "）")
     if not n_step:
         notes.append("手順が仕様に無い（手順を通した証跡の無い判定にしない）")
     if stop:   # 手順で止まった: 期待値まで行けなかったので NG（未実施にしない。レビューの指摘 2）

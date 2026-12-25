@@ -76,7 +76,7 @@ def legend_gap() -> str:
     if BY_PHASE and LEVELS:
         return ""
     return (f"{LEGEND_GAP}。同期で目録が衝突として残っているときは、同期が置いた新しい目録（.harness/conflicts/docs/documents.yaml）と見比べて"
-            "目録の衝突を先に解いてから（legend.by_phase・legend.subfolders・legend.phases を入れる）、もう一度 "
+            "目録の衝突を先に解いてから（legend.by_phase・legend.subfolders・legend.phases を入れ、文書の行の phase・test_level も新しい目録から写す）、もう一度 "
             "`uv run python tools/render.py --office-fit off` を回す（移すだけなら `uv run python tools/deliverable_paths.py migrate`）")
 
 
@@ -448,25 +448,44 @@ def plan_moves(out: pathlib.Path, catalog: dict) -> tuple[list[tuple[str, str]],
             moves.append((p.relative_to(out).as_posix(), join(review_dir(d), inner, _new_name(p.name, d))))
     moves += [(f"{REVIEW_V1}/{n}", f"{REVIEW_SUMMARY_DIR}/{n}") for n in SUMMARY_FILES_V1 if (review / n).is_file()]
     # 0.8 の構成（2026-12-25 まで）: 文書のフォルダを、中身ごと今の置き場所へ（段のフォルダ・phase の工程・専用のフォルダ・共通の下の補足資料）
+    seen: dict = {}
     for d in docs.values():
         now = doc_dir(d)
         if not now:
             continue
-        for old in dict.fromkeys([flat_dir(d), *_other_dirs(out, d)]):
-            base = out / old if old else None
-            if base is None or not base.is_dir() or old == now:
-                continue
+        old = flat_dir(d)
+        base = out / old if old else None
+        if base is not None and base.is_dir() and old != now:
             moves += [(x.relative_to(out).as_posix(), join(now, *[_renamed(t, d) for t in x.relative_to(base).parts]))
                       for x in sorted(base.rglob("*")) if x.is_file() and not x.name.startswith("~$")]
+        for old in _other_dirs(out, d):   # 90-その他 からは道具の物だけ（人の控え・直した物・メモは残し、残りの知らせに出す）
+            if not seen:   # 作った物の記録と、名前を比べるほかのファイル（初めて要るときに 1 回だけ読む）
+                seen.update(record=made_files.read(out.parent), names={p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file()})
+            base = out / old
+            for x in sorted(base.rglob("*")):
+                rel = x.relative_to(out).as_posix()
+                dst = join(now, *[_renamed(t, d) for t in x.relative_to(base).parts])
+                if x.is_file() and not x.name.startswith("~$") and not (out / dst).exists() and _tool_made(out, rel, d, old, seen):
+                    moves.append((rel, dst))   # 今の置き場所に作り直した物があれば動かさない（古い物は作り直しが片付ける）
     return moves, bad
 
 
 def _other_dirs(out: pathlib.Path, d: dict) -> list[str]:
-    """90-その他 に入った、その文書のフォルダ（段の表の無い目録のまま移した案件。#106 の 3 回目のレビュー 3-1）。
-    今の置き場所が 90-その他 の文書（工程の文字が分からない）は空。名前を変えた文書も拾えるよう ID で探す。"""
+    """90-その他 に入った、その文書のフォルダ（段の表の無い目録のまま移した案件。#106 の 3 回目のレビュー 3-1）。道具が付ける名前
+    （今と前の dir_name）と丸ごと同じフォルダだけ（ID で始まる人の控えのフォルダは見ない）。今の置き場所が 90-その他 の文書は空。"""
     if stage_dir(d) == OTHER:
         return []
-    return [join(OTHER, p.name) for p in sorted((out / OTHER).glob(f"{d['id']}_*")) if p.is_dir()]
+    names = dict.fromkeys([str(d.get("dir_name") or dir_name(d)), dir_name(d), dir_name(_former(d))])
+    return [join(OTHER, n) for n in names if (out / OTHER / n).is_dir()]
+
+
+def _tool_made(out: pathlib.Path, rel: str, d: dict, folder: str, seen: dict) -> bool:
+    """90-その他 の文書のフォルダの中の rel が道具の物か。レビュー指摘表の置き場所の台帳と雛形（取り込みと render が置く名前）と、
+    作った物の記録で道具の物と分かる物（made_files.own。render.py の split_others と同じ呼び方）。"""
+    ledgers = {f(x) for f in (review_name, review_inner_name) for x in (d, _former(d))}
+    if rel in {join(folder, REVIEW, *sub, n) for n in ledgers for sub in ((), (REVIEW_TEMPLATE,))}:
+        return True
+    return made_files.own(out, rel, seen["record"], seen["names"])
 
 
 def _flat_dirs(out: pathlib.Path, catalog: dict | None = None) -> list[pathlib.Path]:

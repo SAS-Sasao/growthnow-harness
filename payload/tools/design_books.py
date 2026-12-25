@@ -1221,7 +1221,11 @@ class Book:
         for j, (_, _, kind) in enumerate(cols, 1):   # 数の列は、見出しも値（右寄せ）に揃える
             if kind == "num":
                 c = ws.cell(row=4, column=j)
-                c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right")
+                c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right", indent=1)
+        for row in ws.iter_rows(min_row=5, max_row=last, max_col=len(cols)):   # 右寄せの値と、右隣の左寄せの字が 1 つの語に見えないように余白を取る
+            for c in row:
+                if c.alignment.horizontal == "right":
+                    c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right", indent=1)
         for i in range(5, last + 1):   # リンクは藍の下線（表の体裁の後で）
             for j, v in enumerate(rows[i - 5], 1):
                 if isinstance(v, Link) and v.target:

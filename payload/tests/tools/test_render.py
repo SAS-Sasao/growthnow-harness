@@ -773,7 +773,8 @@ def _git_case(root, *a):
 
 
 def test_シナリオの原本が無いか_0_本の段の仕様書は_承認の後に変わっていなくても未着手(tmp_path):
-    """外部 IF 一覧や業務要件だけが承認の時から変わっていないことを、外部結合・総合テスト仕様書の承認の根拠にしない。"""
+    """外部 IF 一覧や業務要件だけが承認の時から変わっていないことを、外部結合・総合テスト仕様書の承認の根拠にしない。
+    状態は doc_version の 1 か所で決める（表紙・改版履歴・一覧が同じ答えを使う。決め 2026-12-25）。"""
     import yaml
     cat = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
     docs = {d["id"]: d for d in cat["documents"]}
@@ -785,18 +786,16 @@ def test_シナリオの原本が無いか_0_本の段の仕様書は_承認の�
     _git_case(tmp_path, "add", "docs")
     _git_case(tmp_path, "commit", "-m", "設計")
     _git_case(tmp_path, "tag", "spec/v1")
-    st = render.doc_version(tmp_path, docs["DOC-T08"], [ifs])[1]
-    assert st == "承認済"   # 版は外部 IF 一覧だけで決まる
-    assert render.level_state(tmp_path, docs["DOC-T08"], st) == "未着手"
-    assert render.level_state(tmp_path, docs["DOC-T10"], st) == "未着手"
+    assert render.doc_version(tmp_path, docs["DOC-T08"], [ifs]) == ("v2案", "未着手", "spec/v1")   # 版は承認済の物を出さない
+    assert render.doc_version(tmp_path, docs["DOC-T10"], [])[1] == "未着手"
+    assert render.doc_version(tmp_path, docs["DOC-D15"], [ifs]) == ("v1", "承認済", "spec/v1")   # 段の仕様書でない文書は変わらない
     (tmp_path / xt).parent.mkdir(parents=True)
     (tmp_path / xt).write_text("items:\n  - {id: XT-01, name: 送る, interfaces: [IF-01], patterns: []}\n", encoding="utf-8")
     _git_case(tmp_path, "add", "docs")
     _git_case(tmp_path, "commit", "-m", "外部結合")
     _git_case(tmp_path, "tag", "spec/v2")
-    st = render.doc_version(tmp_path, docs["DOC-T08"], [ifs, xt])[1]
-    assert render.level_state(tmp_path, docs["DOC-T08"], st) == "承認済"
-    assert render.level_state(tmp_path, docs["DOC-T03"], "作成中") == "未着手"   # 結合テストの原本も無い
+    assert render.doc_version(tmp_path, docs["DOC-T08"], [ifs, xt]) == ("v2", "承認済", "spec/v2")
+    assert render.doc_version(tmp_path, docs["DOC-T03"], [])[1] == "未着手"   # 結合テストの原本も無い
 
 
 def test_前の版の形で結合テストから外部結合に数えた分がある外部結合テスト仕様書は作成中(tmp_path):
@@ -806,4 +805,9 @@ def test_前の版の形で結合テストから外部結合に数えた分が�
     it = tmp_path / "docs/02-design/06-tests/integration-tests.yaml"
     it.parent.mkdir(parents=True)
     it.write_text("items:\n  - {id: IT-01, name: 送る, interfaces: [IF-01], patterns: []}\n", encoding="utf-8")
-    assert render.level_state(tmp_path, t8, "承認済") == "作成中"
+    _git_case(tmp_path, "init", "-q")
+    _git_case(tmp_path, "add", "docs")
+    _git_case(tmp_path, "commit", "-m", "設計")
+    _git_case(tmp_path, "tag", "spec/v1")
+    rel = "docs/02-design/06-tests/integration-tests.yaml"
+    assert render.doc_version(tmp_path, t8, [rel]) == ("v2案", "作成中", "spec/v1")   # 承認のタグから変わっていなくても承認済にしない

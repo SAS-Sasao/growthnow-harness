@@ -49,6 +49,7 @@ WHOLE = "全体"   # 初版の改版した所（書かなければ、文書の�
 KIND_CONTENT, KIND_TYPO = "内容", "誤字・体裁"
 KINDS = {KIND_CONTENT: "内容の改訂", KIND_TYPO: "誤字・体裁の直し"}
 DECIDER = "開発側の PM"
+IS_PERSON = re.compile(id_shapes.of("SH"))   # 参画者の ID
 CLIENT_SIDE = "発注元"
 GIT_NOTE = re.compile(r"〔原本の変更[^〕]*〕")   # render.norm が消す（コミットの数は比べない）
 
@@ -302,8 +303,11 @@ def gate_problems(root: pathlib.Path, recs: list[dict], people: dict | None, rel
     return out
 
 
-def _names(ids: list[str], name_of) -> str:
-    return "・".join(dict.fromkeys(name_of(x) if name_of else x for x in ids)) or UNSET
+def _names(ids: list[str], name_of, key: str = "") -> str:
+    """人の並びを名前に。承認者だけは、ID でない文字（前からの記録の役割の名前）を書いたまま出す。
+    改版者とレビュー者の ID でない文字は出さない（道具や AI の名前が客先の文書に出るため。検査 E4 が止める）。"""
+    keep = lambda x: not name_of or (key == "approver" and not IS_PERSON.fullmatch(x))   # noqa: E731
+    return "・".join(dict.fromkeys(x if keep(x) else name_of(x) for x in ids)) or UNSET
 
 
 def _joined(entries: list[dict], key: str) -> str:
@@ -332,7 +336,7 @@ def _version_rows(version: str, date: str, approved: bool, entries: list[dict], 
                     "place": str(c.get("place") or "").strip() or (WHOLE if first else UNSET),
                     "summary": head + (str(c.get("summary") or "").strip().rstrip("。") or UNSET) + tail,
                     "ids": {"author": _ids(c.get("by")), "reviewer": _ids(c.get("reviewed_by")), "approver": approvers}})
-        out[-1].update({k: _names(v, name_of) for k, v in out[-1]["ids"].items()})
+        out[-1].update({k: _names(v, name_of, k) for k, v in out[-1]["ids"].items()})
     return out
 
 
@@ -345,7 +349,7 @@ def byline(revs: list[dict], pp) -> list[tuple[str, str]]:
     if not revs:
         return []
     of = {"author": revs[0]["version"]}   # ほかは最後の版
-    return [(head, _names([x for r in revs if r["version"] == of.get(k, revs[-1]["version"]) for x in r["ids"][k]], pp.with_org))
+    return [(head, _names([x for r in revs if r["version"] == of.get(k, revs[-1]["version"]) for x in r["ids"][k]], pp.with_org, k))
             for k, head in BYLINE]
 
 

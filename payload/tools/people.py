@@ -69,6 +69,10 @@ def put_names(s: str, pattern: re.Pattern, repl) -> str:
     return "".join(out)
 
 
+NO_NAME = "名前は未確認"
+NOT_A_NAME = re.compile(r"|P-\d+|未定|未確認|TBD|検討中|-|—")   # 空・伏せ字（hooks の H13 の印）・まだ決まっていない値
+
+
 class People:
     def __init__(self, rows: list[dict] | None = None):
         self.by_id: dict[str, dict] = {}
@@ -91,8 +95,14 @@ class People:
 
     def byname(self, pid) -> str:
         """人の ID を名前に（表紙・改版履歴・担当の欄だけで使う。本文の文は name() の呼び名）。
-        名前を引く入口はここ 1 か所。参画者の表の持ち方が変わったら、ここだけを直す。"""
-        return str((self.by_id.get(str(pid or "").strip()) or {}).get("name") or "").strip()
+        名前を引く入口はここ 1 か所。参画者の表の持ち方が変わったら、ここだけを直す。
+        名前が無い・伏せ字（H13）・未定なら「役割（名前は未確認）」、表に無い ID は「名前は未確認」（ID も空も出さない）。"""
+        key = str(pid or "").strip()
+        r = self.by_id.get(key)
+        if not r:
+            return NO_NAME
+        name = str(r.get("name") or "").strip()
+        return self.name(key) + f"（{NO_NAME}）" if NOT_A_NAME.fullmatch(name) else name
 
     def with_org(self, pid) -> str:
         """表紙に出す名前。所属（側と部署）を（ ）で添える。改版履歴の行は byname だけでよい。"""

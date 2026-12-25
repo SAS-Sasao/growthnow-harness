@@ -55,3 +55,81 @@ def test_文書一式を作ると_どの_Excel_の見出しの行と題の行も
     assert len(books) >= 10
     low = {p.relative_to(out).as_posix(): x for p in books if (x := low_rows(p))}
     assert low == {}
+
+
+# ---------------------------------------------------------------- 内の輪: doc_layout.fit_heads
+def _sheet(cols: list[tuple[str, float]], body: int = 2):
+    """1 行目 題・3 行目 表の見出し・4 行目から本体。"""
+    from openpyxl.utils import get_column_letter
+    wb = Workbook()
+    ST.excel_workbook(wb)
+    ws = wb.active
+    ST.excel_title(ws.cell(row=1, column=1, value="1. 判定"))
+    for j, (h, w) in enumerate(cols, 1):
+        ws.cell(row=3, column=j, value=h)
+        ws.column_dimensions[get_column_letter(j)].width = w
+        for r in range(4, 4 + body):
+            ws.cell(row=r, column=j, value="値")
+    ST.excel_table(ws, 3, 1, 3 + body, len(cols))
+    return ws
+
+
+def test_1_行の見出しと題は_字の大きさに上下の余白を足した高さになる():
+    ws = _sheet([("番号", 10), ("根拠", 40)])
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[1].height >= ST.pt("h3", "word") * ONE_LINE
+    assert ws.row_dimensions[3].height >= ST.pt("table_head", "excel") * ONE_LINE
+    assert ws.row_dimensions[1].height > ws.row_dimensions[3].height   # 大きい字の行のほうが高い
+
+
+def test_折り返す見出しは_行数の分だけ高くなる():
+    one, three = _sheet([("理由", 10)]), _sheet([("満たさないまま進める理由", 10)])
+    DL.fit_heads(one)
+    DL.fit_heads(three)
+    lines = DL.lines_needed("満たさないまま進める理由", 10)
+    assert lines == 3
+    sz = ST.pt("table_head", "excel")
+    assert three.row_dimensions[3].height - one.row_dimensions[3].height == pytest.approx((lines - 1) * sz * DL.LINE, abs=0.2)
+
+
+def test_改行を入れた題は_折り返しの指定が無くても改行の数だけ高くなる():
+    ws = _sheet([("番号", 10)])
+    ws["A1"] = "1. 判定\n（総合テスト）"
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[1].height >= 2 * ST.pt("h3", "word") * DL.LINE
+
+
+def test_低い指定は伸ばし_高い指定は縮めない():
+    ws = _sheet([("番号", 10)])
+    ws.row_dimensions[1].height, ws.row_dimensions[3].height = 15, 60
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[1].height >= ST.pt("h3", "word") * ONE_LINE
+    assert ws.row_dimensions[3].height == 60
+
+
+def test_本体の行と_項目名の列だけが見出しの体裁の行は変えない():
+    ws = _sheet([("項目", 10), ("内容", 40)])
+    ST.excel_header(ws.cell(row=4, column=1))   # 左の項目名だけ見出しの体裁（右は本体）
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[4].height is None and ws.row_dimensions[5].height is None
+
+
+def test_縦に結合した見出しは_1_行分の高さにとどめる():
+    ws = _sheet([("区分", 10), ("件数", 10)])
+    for j in (1, 2):
+        ST.excel_header(ws.cell(row=2, column=j))
+    ws["A2"], ws["A3"], ws["B2"] = "とても長い名前の見出しの列", None, "件数"
+    ws.merge_cells("A2:A3")
+    DL.fit_heads(ws)
+    one = ws.row_dimensions[3].height
+    assert ws.row_dimensions[2].height == one
+
+
+def test_様式の体裁の見出しは変えない():
+    """様式から読んだシートは、様式の行の高さを守る（見出しの網・罫・字の色が自前の体裁でない行は対象にしない）。"""
+    from openpyxl.styles import Font, PatternFill
+    ws = _sheet([("番号", 10)])
+    c = ws.cell(row=10, column=1, value="様式の見出し")
+    c.font, c.fill = Font(bold=True, sz=12), PatternFill("solid", fgColor="FFFF00")
+    DL.fit_heads(ws)
+    assert ws.row_dimensions[10].height is None

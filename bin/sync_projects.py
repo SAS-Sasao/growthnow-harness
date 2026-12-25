@@ -36,7 +36,9 @@ RENDER = ["uv", "run", "python", "tools/render.py", "--office-fit", "off"]
 REFS = ["uv", "run", "python", "tools/deliverable_paths.py", "refs", "--apply"]
 # 作り直しの前に、置き場所を移すだけのコミットを作る（移すのと作り直しを 1 つにすると、中身の変わったファイルが削除と追加になり
 # git log --follow が切れる。独立レビュー 4）
-MIGRATE = ["uv", "run", "python", "tools/deliverable_paths.py", "migrate"]   # 置き場所を移した後に、前のパスを指す所を直す
+MIGRATE = ["uv", "run", "python", "tools/deliverable_paths.py", "migrate"]
+# 移し替えが「目録に段の表が無い」で止めたときの印（tools/deliverable_paths.py の legend_gap の文）。このときは作り直さない
+GAP_MARK = "目録の衝突を先に解いてから"   # 置き場所を移した後に、前のパスを指す所を直す
 RENDER_TRIGGERS = ("tools/", "templates/", "docs/documents.yaml")   # ここが変われば成果物が古くなり得る
 RENDER_TIMEOUT = 1800
 IMPORTS_HARNESS = re.compile(r"(?<![`\w])@(?:\./)?\.claude/HARNESS\.md")   # バッククォートの中は読み込みにならない
@@ -263,12 +265,19 @@ def moved_note(project: pathlib.Path, before: int, env: dict) -> str:
             "3. Pages の前の URL は変わる。共有した URL があれば張り直す")
 
 
+class MoveStopped(Exception):
+    """移し替えの道具が、目録の段の表が無いので 1 件も移さずに止めた（文は道具の案内）。"""
+
+
 def move_only(project: pathlib.Path, version: str, before: int, env: dict) -> str:
     """置き場所を移すだけ（中身は変えない）を、作り直しの前の別のコミットにする。移すものが無い・道具が無ければ空。
     PR の本文の節（moved_note）を返す。移せなければ空を返し、作り直し（render.py が最初に移す）に任せる。"""
     if not (project / "tools/deliverable_paths.py").is_file() or not (project / "deliverables").is_dir():
         return ""
     r = subprocess.run(MIGRATE, cwd=project, env=env, capture_output=True, text=True, timeout=RENDER_TIMEOUT)
+    said = f"{r.stdout}\n{r.stderr}"
+    if r.returncode != 0 and GAP_MARK in said:
+        raise MoveStopped("\n".join(x.strip() for x in said.splitlines() if GAP_MARK in x)[:2000])
     if r.returncode != 0 or len(move_records(project)) == before:
         return ""
     note = moved_note(project, before, env)   # 前のパスを指す案件の文書も、このコミットで書き換える
@@ -284,7 +293,10 @@ def rerender(project: pathlib.Path, version: str) -> str:
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}   # 汎用版の venv を案件に持ち込まない
     bad: list = []
     before = len(move_records(project))
-    moved_first = move_only(project, version, before, env)
+    try:
+        moved_first = move_only(project, version, before, env)
+    except MoveStopped as e:   # 作り直しても同じ所で止まる（render.py も移す前に同じ検査をする）。一部だけ作ることもしない
+        return f"**成果物を移さず、作り直していない**。人が目録の衝突を解いてから、このブランチで作り直して足す。\n\n{e}"
     try:
         r = subprocess.run(RENDER, cwd=project, env=env, capture_output=True, text=True, timeout=RENDER_TIMEOUT)
         err = ""

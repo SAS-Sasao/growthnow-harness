@@ -66,6 +66,19 @@ BY_PHASE = {str(k): str(v) for k, v in (_LEGEND.get("by_phase") or {}).items()}
 # 設計は基本設計と詳細設計、テストはテストの段で分ける（オーナー 2026-12-25 の決め）。V 字の対はフェーズの原本の pairs_with
 LEVELS = {str(k): (str(v.get("by") or ""), {str(a): str(b) for a, b in (v.get("folders") or {}).items()})
           for k, v in (_LEGEND.get("subfolders") or {}).items() if isinstance(v, dict) and str(k) in STAGES}
+# 段の表が無い目録（同期で前の目録が衝突として残った案件）。表が空のまま移すと、phase で決まる文書（インフラ）が 90-その他 へ入る
+LEGEND_GAP = "目録（docs/documents.yaml）に段の表（legend.by_phase・legend.subfolders）が無い。成果物を 1 件も移さず、作っていない"
+
+
+def legend_gap() -> str:
+    """段の表が目録に無ければ、止めるわけと解き方（あれば空）。migrate・render.py・同期の PR の本文が同じ文を出す。"""
+    if BY_PHASE and LEVELS:
+        return ""
+    return (f"{LEGEND_GAP}。同期で目録が衝突として残っているときは、汎用版の目録（.harness/conflicts/docs/documents.yaml）と見比べて"
+            "目録の衝突を先に解いてから（legend.by_phase・legend.subfolders・legend.phases を入れる）、もう一度 "
+            "`uv run python tools/render.py --office-fit off` を回す（移すだけなら `uv run python tools/deliverable_paths.py migrate`）")
+
+
 EVIDENCE_BOOKS = "out/evidence/成績書"   # テストの成績書の出し先（Git に入れない）。下はテストの段のフォルダ
 SUPPLEMENT = "00-共通/補足資料"   # 補足資料（目録の supplement: true）
 OTHER = "90-その他"          # 工程の文字が分からない文書
@@ -435,23 +448,37 @@ def plan_moves(out: pathlib.Path, catalog: dict) -> tuple[list[tuple[str, str]],
     moves += [(f"{REVIEW_V1}/{n}", f"{REVIEW_SUMMARY_DIR}/{n}") for n in SUMMARY_FILES_V1 if (review / n).is_file()]
     # 0.8 の構成（2026-12-25 まで）: 文書のフォルダを、中身ごと今の置き場所へ（段のフォルダ・phase の工程・専用のフォルダ・共通の下の補足資料）
     for d in docs.values():
-        old = flat_dir(d)
-        base = out / old if old else None
-        if base is None or not base.is_dir() or old == doc_dir(d):
+        now = doc_dir(d)
+        if not now:
             continue
-        moves += [(x.relative_to(out).as_posix(), join(doc_dir(d), *[_renamed(t, d) for t in x.relative_to(base).parts]))
-                  for x in sorted(base.rglob("*")) if x.is_file() and not x.name.startswith("~$")]
+        for old in dict.fromkeys([flat_dir(d), *_other_dirs(out, d)]):
+            base = out / old if old else None
+            if base is None or not base.is_dir() or old == now:
+                continue
+            moves += [(x.relative_to(out).as_posix(), join(now, *[_renamed(t, d) for t in x.relative_to(base).parts]))
+                      for x in sorted(base.rglob("*")) if x.is_file() and not x.name.startswith("~$")]
     return moves, bad
+
+
+def _other_dirs(out: pathlib.Path, d: dict) -> list[str]:
+    """90-その他 に入った、その文書のフォルダ（段の表の無い目録のまま移した案件。#106 の 3 回目のレビュー 3-1）。
+    今の置き場所が 90-その他 の文書（工程の文字が分からない）は空。名前を変えた文書も拾えるよう ID で探す。"""
+    if stage_dir(d) == OTHER:
+        return []
+    return [join(OTHER, p.name) for p in sorted((out / OTHER).glob(f"{d['id']}_*")) if p.is_dir()]
 
 
 def _flat_dirs(out: pathlib.Path, catalog: dict | None = None) -> list[pathlib.Path]:
     """0.8 の構成の文書のフォルダ（0.8 の工程のフォルダの直下の DOC- で始まるフォルダ）。catalog を渡すと、今の置き場所でもあるもの
     （段の無い工程の文書・段の決まらない案件の文書）を除く。"""
     found = [p for x in dict.fromkeys([*STAGES_V2.values(), SUPPLEMENT_V2]) for p in sorted((out / x).glob("DOC-*")) if p.is_dir()]
+    other = [p for p in sorted((out / OTHER).glob("DOC-*")) if p.is_dir()]   # 段の表の無いまま 90-その他 へ入った文書のフォルダ
     if catalog is None:
-        return found
-    now = {doc_dir(d) for d in _catalog_docs(catalog).values()}
-    return [p for p in found if p.relative_to(out).as_posix() not in now]
+        return found + other
+    docs = _catalog_docs(catalog).values()
+    now = {doc_dir(d) for d in docs}
+    moved = {p for d in docs for p in _other_dirs(out, d)}
+    return [p for p in found if p.relative_to(out).as_posix() not in now] + [p for p in other if p.relative_to(out).as_posix() in moved]
 
 
 def _check_targets(out: pathlib.Path, moves: list[tuple[str, str]]) -> tuple[list[dict], list[str]]:
@@ -496,6 +523,8 @@ def _run(out: pathlib.Path, rows: list[dict]) -> None:
             olds += [base, *(x for x in base.rglob("*") if x.is_dir())]
     for base in _flat_dirs(out):   # 空になった文書のフォルダだけを消す（今の置き場所でもあるフォルダは中身があるので残る）
         olds += [base, *(x for x in base.rglob("*") if x.is_dir())]
+    if (out / OTHER).is_dir():
+        olds.append(out / OTHER)   # 空になったときだけ消える
     _remove_empty(olds)
 
 
@@ -515,6 +544,9 @@ def migrate(root: pathlib.Path, catalog: dict | None = None, today: str | None =
     out = root / OUT
     if not out.is_dir():
         return 0
+    gap = legend_gap()
+    if gap:   # 表が空のまま移すと 90-その他 へ入り、戻らない。途中の移し替えの続きも動かさない
+        raise MigrationError(gap)
     items = _records(out)
     done = 0
     if items and items[-1].get("status") == "途中":   # 前に止まった分を先に終える
@@ -580,6 +612,9 @@ def pending(root_out: pathlib.Path, catalog: dict) -> str:
     out = pathlib.Path(root_out)
     if not out.is_dir():
         return ""
+    gap = legend_gap()
+    if gap:
+        return gap
     items = _records(out)
     if items and items[-1].get("status") == "途中":
         return "移し替えが途中（render.py を回すと続きを移す。戻すなら tools/deliverable_paths.py migrate --undo）"

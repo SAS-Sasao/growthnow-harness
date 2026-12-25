@@ -782,6 +782,20 @@ def test_KO_UT_61_所属の無い人の知らせはフェーズゲートを止�
     assert ent["level"] == "低", ent   # フェーズゲートで止めない（体制図の図の下と、この知らせで埋める）
 
 
+
+def test_KO_UT_62_所属の値が決まった_4_つの外ならPK7で書ける値を添えて知らせる(tmp_path):
+    import org_layout
+    root = tmp_path
+    _wst = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    _wst.parent.mkdir(parents=True, exist_ok=True)
+    _wst.write_text(yaml.safe_dump({"meta": {"names": "fictional"}, "items": [
+        {"id": "SH-01", "role": "決裁者", "name": "佐藤 一郎", "side": "発注元"},
+        {"id": "SH-02", "role": "設計の担当", "name": "鈴木 花子", "side": "協力会社"}]}, allow_unicode=True), encoding="utf-8")
+    got = [x for x in kickoff.name_findings(root, private=True) if "協力会社" in x[2]]
+    assert len(got) == 1 and got[0][:2] == ("warn", "PK7") and "SH-02" in got[0][2], got
+    for v in org_layout.SIDES:
+        assert v in got[0][2], (v, got[0][2])
+
 def test_KO_UT_56_率の読み方は取り決めと見積で同じ():
     import estimate
     for v in (0.2, "0.2", "20%", "20％", 20, "x", None, True, ""):

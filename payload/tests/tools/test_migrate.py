@@ -135,12 +135,14 @@ def test_移さずに残るファイルは_migrate_と_refs_と_check_が知ら�
     assert all(x in said for x in LEFT), said
     for p in [p for p in out.rglob("*") if p.is_file() and p.read_bytes().startswith("前の構成の仮の中身".encode())]:
         p.unlink()   # 土台の仮の中身は Office のファイルとして読めないので、作り直しに任せる
-    assert render.main(["--root", str(root)]) == 0
     capsys.readouterr()
+    assert render.main(["--root", str(root)]) == 0
+    said = capsys.readouterr().out
+    assert [said.count(f"deliverables/{x}\n") for x in LEFT] == [1] * len(LEFT), said   # 作り直した後も全部を 1 回ずつ（同期の PR の本文が読む）
     assert all((out / x).is_file() for x in LEFT)   # 作り直しても消さない
     assert render.main(["--check", "--root", str(root)]) == 0   # 知らせるだけで、止めない
     said = capsys.readouterr().out
-    assert all(x in said for x in LEFT), said
+    assert [said.count(f"deliverables/{x}\n") for x in LEFT] == [1] * len(LEFT), said   # 2 つの知らせに同じ物を重ねない
 
 
 def test_refs_はフォルダだけの前のパスを一覧に出し_書き換えない(tmp_path, capsys):

@@ -110,7 +110,7 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name}                 # ブ
 
 ```bash 案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで）
 uv run python tools/render.py --office-fit off
-git add -A deliverables
+git add -A deliverables .harness/made-files.txt
 git commit -m "docs: 同期の後の成果物の作り直し"
 git push
 ```

@@ -297,7 +297,7 @@ def test_案件が足した段の無い文書は工程の直下が今の置き�
 # 案件が docs/documents.yaml を直していると、同期は目録を上書きせず .harness/conflicts/ に置く。前の目録には段の表
 # （legend.by_phase・legend.subfolders）が無いので、道具の表が空になる。そのまま移すとインフラの文書が 90-その他 へ入る（#106 の 3 回目のレビュー 3-1）
 GAP_SAYS = ("legend.by_phase", "legend.subfolders", ".harness/conflicts/docs/documents.yaml", "目録の衝突を先に解いてから",
-            "tools/render.py")
+            "tools/render.py", "文書の行の phase・test_level も新しい目録から写す")
 
 
 @pytest.fixture
@@ -334,17 +334,34 @@ def test_目録に段の表が無いと_作り直しは何も作らずに止ま�
     assert all(x in said for x in GAP_SAYS), said
 
 
-def test_段の表が無いまま移して_90_その他_に入った文書も_表を戻した後に正しい所へ移る(tmp_path):
+def test_段の表が無いまま移して_90_その他_に入った道具の物だけが_表を戻した後に正しい所へ移る(tmp_path):
+    """道具の物は、道具が付ける名前のフォルダの中で、作った物の記録と合う物と、レビュー指摘表の置き場所の物だけ。
+    人が置いた物（ID で始まる控えのフォルダ・中身を直した物・メモや画像）は動かさず、同じ中身でも消さない。全体は止まらない。"""
+    import made_files
     root = flat_case(tmp_path)
     out = root / "deliverables"
+    (out / "90-その他").mkdir()
     for p in sorted((out / "60-インフラ").glob("DOC-I*")):   # 表の無いまま前の道具で移した形（文書のフォルダごと 90-その他 へ）
-        (out / "90-その他").mkdir(exist_ok=True)
         p.rename(out / "90-その他" / p.name)
     (out / "60-インフラ").rmdir()
+    made = [k for k in snapshot(out) if k.startswith("90-その他/") and "/_レビュー/" not in k]
+    made_files.write(root, out, made)   # 移したときに作った物の記録も付いてきた（made_files.follow）
+    i01 = "90-その他/DOC-I01_インフラ方針書/DOC-I01_インフラ方針書.html"
+    i02 = "90-その他/DOC-I02_インフラ設計書/DOC-I02_インフラ設計書.html"
+    human = {
+        "90-その他/DOC-I01_インフラ方針書_控え/DOC-I01_インフラ方針書.html": (out / i01).read_bytes(),   # (a) ID で始まる人のフォルダに同じ中身の写し
+        "90-その他/DOC-I11_環境一覧/メモ.txt": "人のメモ".encode(),                                      # (c) メモ
+        "90-その他/DOC-I11_環境一覧/構成.png": b"\x89PNG\r\n",                                       # (c) 画像
+    }
+    for rel, body in human.items():
+        (out / rel).write_bytes(body)
+    (out / i02).write_text("人が直した中身", encoding="utf-8")   # (b) 道具の名前のまま中身を直した物
     before = snapshot(out)
-    assert any(k.startswith("90-その他/DOC-I") for k in before)
-    assert migrate(root) == 0
-    want = {C.MOVES_FLAT.get(re.sub(r"^90-その他/", "60-インフラ/", k), k): v for k, v in before.items()}
-    assert after(out) == want
-    assert not (out / "90-その他").exists() and not (out / "60-インフラ").exists()
-    assert dp().leftovers(out) == []
+    assert migrate(root) == 0   # 止まらない
+    stay = {*human, i02}
+    want = {(k if k in stay else C.MOVES_FLAT[re.sub(r"^90-その他/", "60-インフラ/", k)]) if k.startswith("90-その他/") else k: v
+            for k, v in before.items()}
+    assert after(out) == {k: v for k, v in want.items() if k != made_files.RECORD}, sorted(set(after(out)) ^ set(want))
+    assert (out / "30-設計/31-基本設計/DOC-I02_インフラ設計書/_レビュー/雛形").is_dir()   # レビュー指摘表の雛形もいっしょに移る（d）
+    assert sorted(dp().leftovers(out)) == sorted(["90-その他/DOC-I11_環境一覧/メモ.txt", "90-その他/DOC-I11_環境一覧/構成.png", i02])
+    assert not (out / "60-インフラ").exists()

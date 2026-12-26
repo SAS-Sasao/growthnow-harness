@@ -865,7 +865,8 @@ def _spread(want: dict[str, float], gap: float, right: float) -> dict[str, float
     return out
 
 
-def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, bottom: float, p: int, n: int) -> dict:
+def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, bottom: float, p: int, n: int, draw: bool = True) -> dict:
+    """1 頁の座標。draw=False は、線を引かずに頁の高さだけを決める（線の道は高さを変えない）。"""
     head_h, title_h = _head_h(heads), _title_h(m["title"], right)
     dy = head_h - HEAD_H + title_h - TITLE_H
     if dy:
@@ -876,10 +877,12 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
                 if k in x:
                     x[k] += dy
         bottom += dy
-    _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
-    _keep_clear(shapes, lines, [x for x, _, _, _ in heads][1:], right, title_h + head_h + 2, bottom)
-    _split_early(shapes, lines)
-    labels = _labels(shapes, lines, bottom, right)
+    labels = []
+    if draw:
+        _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
+        _keep_clear(shapes, lines, [x for x, _, _, _ in heads][1:], right, title_h + head_h + 2, bottom)
+        _split_early(shapes, lines)
+        labels = _labels(shapes, lines, bottom, right)
     kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines}
     if any(x["mail"] for x in lines):
         kinds.add("mail")
@@ -1498,8 +1501,9 @@ def op_gaps(refs: Refs) -> list[tuple[str, str, str]]:
             if (have := refs.writes.get(f, {}).get(n)) and (lack := "".join(c for c in ops if c not in have))]
 
 
-def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: float = 0.0) -> list[dict]:
-    """図の中身を座標（pt）にする。返す: 頁の並び。頁 = {w, h, title, heads, shapes, lines, labels, legend, …}。"""
+def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: float = 0.0, draw: bool = True) -> list[dict]:
+    """図の中身を座標（pt）にする。返す: 頁の並び。頁 = {w, h, title, heads, shapes, lines, labels, legend, …}。
+    draw=False は、線を引かずに頁の高さだけを決める（基本設計の図だけ）。"""
     m = {**m, "nodes": [dict(n) for n in m["nodes"]]}
     if m["bands"]:
         return _layout_overview(m, max_h, max_w, lead_w)
@@ -1622,7 +1626,7 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
             shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": TITLE_H + HEAD_H + 6, "w": 16.0, "h": 16.0, "lines": [letter]}
             lines.append(_line(cid, ins[letter][0], "bottom", "top", ins[letter][1]))
         _fan_out(shapes, lines)
-        page = _page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages))
+        page = _page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages), draw)
         entered = {b for _, b, _ in m["edges"]}
         page["entries"] = {s["id"] for s in page["shapes"] if str(s["id"]).startswith("from-") or "-ext-" in str(s["id"])
                            or (s.get("node") and s["node"] not in entered and s["id"] == _anchor(by[s["node"]], shapes, False))}
@@ -1632,12 +1636,15 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
 
 def sheet_pages(m: dict, lead: float) -> list[dict]:
     """基本設計のシートに置く頁。どの頁も A3 横の 1 頁（SHEET_H）に収め、1 頁目は図の上の説明の行（lead）の分だけ低くする。"""
-    pages: list[dict] = []
-    for h in range(int(SHEET_H) - 40, 280, -10):   # 頁の数が少ない高い方から
-        pages = layout(m, float(h), SHEET_W)
-        if pages[0]["h"] + lead + 16 <= SHEET_H and all(p["h"] + 16 <= SHEET_H for p in pages):
+    best: tuple = ()
+    for h in range(int(SHEET_H) - 40, 280, -10):   # 頁の数が少ない高い方から。線の道は時間がかかるので、高さを決めてから 1 回だけ引く
+        pages = layout(m, float(h), SHEET_W, draw=False)
+        over = sum(p["h"] + 16 + (0 if i else lead) > SHEET_H for i, p in enumerate(pages))
+        if not best or (over, len(pages)) < best[0]:   # 1 段だけで紙を超える業務は、はみ出す頁がいちばん少ない割り方にする
+            best = (over, len(pages)), float(h)
+        if not over:
             break
-    return pages
+    return layout(m, best[1], SHEET_W)
 
 
 LEGEND = [("start", "開始"), ("end", "終了"), ("biz", "業務"), ("work", "作業"), ("syswork", "システム作業"), ("func", "システム機能"),

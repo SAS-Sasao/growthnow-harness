@@ -220,6 +220,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 - 案件のテスト（`tests/tools` の外）はいつも全部を回す。道具のテスト（`tests/tools`）は、ふだんの PR では重いファイルを外す。全部を回すのは、汎用版の同期の PR（枝 `chore/harness-sync-`）・ラベル `full-test`（`harness-sync` も同じ）・手で起動・道具の側のファイル（`tools/`・`templates/`・`.claude/`・`.github/`・`pyproject.toml` など。`tools/ci_scope.py`）が変わった PR
 - `@e2e` のシナリオと `tests/e2e/` は PR の CI では飛ぶ。手元で回して、結果を PR に書く
 - 毎晩（`nightly`。手でも起動できる）は main で、道具のテストの全件・原本の検査（`spec_check`・DDL・`render --check`）・画面を通す試験（`tests/e2e/`）を回し、落ちたら Issue を立てる。画面の試験は `docker/e2e-up.sh`（案件が持つ。アプリを立ち上げ、見本データを入れ、画面が応えるまで待つ台本。担当 `env-engineer` が書く）を先に呼ぶ。`tests/e2e/` があるのに台本が無ければ落ちる
+- 毎晩の道具のテストの全件は、main が前に全件へ合格した晩と同じ版なら飛ばす（`tools/nightly_plan.py`。実行の要約に「前に合格した版と同じなので飛ばした」と版と日が出る）。手で起動・実行の回し直し・前の晩が成功でない・記録が無い・全件の合格が 1 週間より前・GitHub の記録が読めないときは回す。原本の検査と画面の試験は、日付で結果が変わりうるので毎晩回す
 
 ## 終わり方と完了の言い方
 

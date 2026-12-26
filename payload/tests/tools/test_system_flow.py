@@ -14,6 +14,7 @@ import figure_lint as FL
 import pytest
 import render
 import render_slides as rs
+import spec_check
 import system_flow as sf
 import yaml
 from openpyxl import load_workbook
@@ -314,18 +315,31 @@ def test_基本設計書のExcelに図形と対の表のシートがある(tmp_p
         meta: {title: 機能一覧, renders_to: [{doc: DOC-D11, part: "1"}]}
         items:
           - {id: FN-001, name: Web の注文, business: 受注}
-          - {id: FN-002, name: 受注の登録, business: 受注}
+          - id: FN-002
+            name: 受注の登録
+            business: 受注
+            backend:
+              steps:
+                - {kind: 更新, what: 受注を作る, entity: 受注, op: C}
           - {id: FN-003, name: 与信の確認, business: 受注}
           - {id: FN-004, name: 与信の承認, business: 受注}
           - {id: FN-005, name: 受注の確定, business: 受注}
           - {id: FN-006, name: 出荷の指示の連携, business: 出荷指示}
+    """, "docs/02-design/01-functions/system-flows.yaml": """
+        meta: {title: システム化業務フローの操作, renders_to: [{doc: DOC-D03, part: "1"}]}
+        items:
+          - step: BP-01-S04
+            actions: [{screen: SC-02, operation: 登録, fn: FN-002}]
     """})
     render.render(root, root / "deliverables", today="2026-01-01", office_fit="off")
     book = next(p for p in (root / "deliverables").glob("30-設計/31-基本設計/*基本設計書/*受注*.xlsx"))
     wb = load_workbook(book)
     name = next(n for n in wb.sheetnames if "システム化業務フロー" in n)
     ws = wb[name]
-    assert any(c.value == "使う画面・帳票" for row in ws.iter_rows() for c in row)
+    cells = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    assert {"操作・起動", "書くテーブル（C・U・D）", "読むテーブル"} <= set(cells)
+    assert any("受注登録「登録」" in c for c in cells), cells
+    assert any(c.startswith("受注") and c.endswith(" C") for c in cells), cells
     z = zipfile.ZipFile(book)
     xml = "".join(z.read(n).decode("utf-8") for n in z.namelist() if n.startswith("xl/drawings/drawing"))
     assert 'name="線:' in xml and "受注登録" in xml
@@ -518,6 +532,65 @@ def test_全体の図が1枚に入らないときと業務が抜けるときは�
     assert sf.overview_problems(d) == []
     p, = sf.layout(sf.overview_model(d, sf.Refs(d, "req")), sf.OVERVIEW_H)
     assert ["棚卸"] in [s["lines"] for s in p["shapes"] if s["id"] == "biz-BP-90"]
+
+
+def test_全体の図の欠けを検査の番号で知らせる():
+    big = _people(n_in=2, n_ext=1, main_steps=40)
+    dg.set_people(big)
+
+    class Repo:
+        req = {f"{k}.yaml": v for k, v in big.items()}
+
+        def r(self, name):
+            return self.req.get(name)
+
+        def rp(self, name):
+            return name
+
+    rep = spec_check.Report()
+    spec_check.check_system_flow(Repo(), rep)
+    assert [i["code"] for i in rep.items] == ["SF1"] and "1 枚に入らない" in rep.items[0]["msg"], rep.items
+
+
+def _design_data() -> tuple[dict, list[dict], dict]:
+    d = data()
+    d["functions"] = {"items": [{"id": "FN-002", "name": "受注の登録", "backend": {"steps": [
+        {"kind": "更新", "what": "受注を作る", "entity": "受注", "op": "C"}]}}]}
+    d["screens"] = {"items": [{"id": "SC-02", "name": "受注登録", "fn": ["FN-002"]}]}
+    d["crud"] = {"items": [{"fn": "FN-002", "entity": "受注", "ops": "CR"}]}
+    d["system-flows"] = {"items": [{"step": "BP-01-S04", "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-002"}]}]}
+    dg.set_people(d)
+    return d, [{"id": "EN-001", "name": "受注", "table": "orders"}], {"SC-02": {"events": [{"trigger": "登録のボタン"}]}}
+
+
+def test_基本設計の図は画面の操作と書くテーブルを出し_表は読むテーブルも出す():
+    d, ents, _ = _design_data()
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    boxes = ["".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"]]
+    assert any("受注登録「登録」" in t for t in boxes), boxes
+    assert any("受注 C" in t and "orders" in t for t in boxes), boxes
+    row = next(r for r in sf.table_rows(d, m) if "「登録」" in r["screen"])
+    assert (row["data"], row["read"]) == ("受注（orders） C", "受注（orders）")
+
+
+def test_システムの手順の箱は手順の文で見分けられる():
+    d = data()
+    flow = d["business-requirements"]["processes"][1]["flow"]
+    flow[:] = [{"id": "BP-02-S01", "actor": "system", "step": "超過を受け付ける", "fn": ["FN-006"], "means": "auto", "next": "S02"},
+               {"id": "BP-02-S02", "actor": "system", "step": "超過を断る", "fn": ["FN-006"], "means": "auto"}]
+    dg.set_people(d)
+    boxes = ["".join(s["lines"]) for p in sf.layout(sf.detail_model(d, sf.Refs(d), "BP-02")) for s in p["shapes"] if s["shape"] == "func"]
+    assert len(boxes) == 2 and len(set(boxes)) == 2, boxes
+
+
+def test_操作の欠けと食い違いを知らせる():
+    d, ents, screens = _design_data()
+    got = sf.operation_problems({**d, "system-flows": None}, ents, screens)
+    assert got and {c for c, _ in got} == {"SF2"} and "操作が無い" in got[0][1], got
+    d["system-flows"]["items"][0]["actions"] = [{"screen": "SC-09", "operation": "登録", "fn": "FN-002"},
+                                                {"screen": "SC-02", "operation": "取消", "fn": "FN-999", "writes": ["出荷"]}]
+    msgs = " / ".join(m for c, m in sf.operation_problems(d, ents, screens) if c == "SF3")
+    assert all(x in msgs for x in ("SC-09", "取消", "FN-999", "出荷")), msgs
 
 
 def all_pages(d: dict):

@@ -66,6 +66,5 @@ def test_運用保守の文書とテスト結果報告書は_元になる成果�
     """受ける成果物が無いと、関連の図と本文が「案件の最初に作る」と出し、何を読んで書くかが分からない。"""
     into = {to: {d["id"] for d in CATALOG["documents"] for f in d.get("feeds") or [] if f.get("to") == to}
             for to in ("DOC-O01", "DOC-O02", "DOC-O03", "DOC-T21")}
-    # 運用・保守設計書の元は方式設計書にする（非機能要件は方式設計を通る）。要件定義書から直に引くと、全部の文書の関連の図で線の交わりが 2 つ増える
-    assert into["DOC-O01"] == {"DOC-D01"} and {"DOC-O01", "DOC-D22"} <= into["DOC-O02"]
+    assert {"DOC-R02", "DOC-D01"} <= into["DOC-O01"] and {"DOC-O01", "DOC-D22"} <= into["DOC-O02"]
     assert "DOC-D23" in into["DOC-O03"] and "DOC-T01" in into["DOC-T21"]

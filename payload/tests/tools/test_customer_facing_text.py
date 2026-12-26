@@ -203,3 +203,12 @@ def test_表の升と使う人に_TBD_だけを出さず_未定と書く(tmp_pat
     p.parent.mkdir()
     p.write_text("screens:\n  - {id: SC-01, name: 受注の登録, users: [TBD]}\n", encoding="utf-8")
     assert RS.screen_rows(tmp_path, {"source": "docs/fr.yaml"})[0]["users"] == ["使う人 未定"]
+
+
+@pytest.mark.parametrize("step, tail", [("営業事務が受注を登録する", "分岐 0"), ("営業事務が受注を登録する（TBD）", "分岐 0、うち 1 が未決")])
+def test_業務フローの題に_0_の未決を書かない(tmp_path, monkeypatch, step, tail):
+    (tmp_path / "b.yaml").write_text(yaml.safe_dump({"processes": [{"id": "BP-01", "name": "受注", "to_be": [step]}]}, allow_unicode=True), encoding="utf-8")
+    titles = []
+    monkeypatch.setattr(RS, "draw_flow", lambda deck, bp, shs, ars, title, *a: titles.append(title))
+    RS.r_flow(types.SimpleNamespace(sub=lambda *a: None, appendix=[]), tmp_path, {"source": {"business": "b.yaml"}, "overview": False})
+    assert titles[0].startswith("受注: 手順 1・") and titles[0].endswith(tail)

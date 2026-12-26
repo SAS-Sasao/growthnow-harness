@@ -308,6 +308,20 @@ def test_文の無い枚_表だけ_は警告_冒頭の文があれば出ない(d
     assert [w["slide"] for w in got] == [2]
 
 
+def test_文の無い枚の直し方は_節に文が無ければ対応表の_lead_続きの枚なら要点の文(deck):
+    deck.front = False
+    row = (rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, ["a", "b"], [["1", "2"]])
+    deck.section("文の無い節")
+    rs.table(deck.add("図・表", "表だけ"), *row)
+    deck.section("文のある節")
+    with rs.with_lead(deck, "表の読み方を書く。"):
+        rs.table(deck.add("図・表", "文と表"), *row)
+    rs.table(deck.add("図・表", "文と表（続き）"), *row)
+    bare, more = (w["kind"] for w in rs.bare_slides(deck.prs))
+    assert "対応表の節に lead" in bare and "slide-points" not in bare
+    assert "slide-points" in more and "対応表の節に lead" not in more
+
+
 # ---------------------------------------------------------------- 統合（PJ の運営・決定の要約・「2.1」の部・決定の記録の Excel）
 def test_HTML_の目次は_2_1_の部を章の節の続きに振り_最初に出す項目と決定の要約も節にする():
     d = {"id": "DOC-T02", "name": "試し", "parts": [

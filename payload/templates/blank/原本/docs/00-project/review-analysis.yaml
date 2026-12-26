@@ -1,9 +1,16 @@
 # 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
 items:
-- doc: DOC-R01
+- doc: DOC-R01   # ledger は 今の形 / 前の形（途中で移した成果物の、前の台帳の分）
   round: 0
   'no': 3
   injected_phase: 当工程   # 当工程 / 前工程
   caught_by: ここに仕組みで止められたかを書く   # 止められた（どの検査・観点で）/ 止められない
   prevention: ''   # backlog の番号・観点の ID
   spread_done: ここに横展開の直しの済を書く   # 横展開が「有」の指摘だけ。横展開先を直したら 済
+wbs_hours:   # 取込が WBS に入れた工数の控え（道具が書く。手で直さない）
+- doc: DOC-R01
+  step: ここに手順を書く
+  who: ここに誰を書く
+  ledger: ここに管理台帳を書く
+  round: 0
+  hours: 0

@@ -1965,8 +1965,9 @@ def fig_process_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=No
     if any(c["n"] == 0 for c in cols):
         notes.append("手順の無い業務: " + "・".join(label_of(c["bp"], "name", "id") for c in cols if c["n"] == 0)
                      + "（flow も system_scope も無い）")
+    who = [f"{lanes[k]['org']} {lanes[k]['role']}" for k in order]   # 手順の記載が無い業務だけのときは空
     label = ("業務の全体の流れ。業務は " + "→".join(nid(label_of(c['bp'], 'name'), c['bp'].get('id')) for c in cols)
-             + "。行は担当で、" + "・".join(f"{lanes[k]['org']} {lanes[k]['role']}" for k in order) + "。")
+             + "。" + (f"行は担当で、{'・'.join(who)}。" if who else ""))
     return f.wrap(W, H, label, purpose=purpose, detail=detail or "各業務の業務フローと手順の表", notes=notes,
                   fig_id="fig-process-map")
 

@@ -1164,6 +1164,9 @@ SHOWN_KEYS = {"scope_basis", "method", "cost_basis", "costs"}   # 見積の原�
 SECRET_WORDS = re.compile(r"単金|人[月日時] ?(?:の|あたりの?|当たりの?)? ?単価|単価.{0,4}人[月日時]|原価|粗利|(?<!不)利益|マージン|値引|"
                           r"見積(?:もり)?の?(?:総額|合計|金額|額)")
 
+# 金額だと分かる語。同じ文か表の行にある万・億の数は、円が無くても円の付いた数と同じに扱う（消費・費やすは金額の語でない）
+MONEY_WORDS = re.compile(r"[月日]額|人[月日]|単価|(?<!消)費(?!や)|予算|総額|合計|提示額|原価|[万億] ?で ?(?:受け|請け|引き受け|頼|契約|発注|委託)")
+
 
 def _texts_in(v):
     if isinstance(v, dict):
@@ -1200,7 +1203,8 @@ def _estimate_for_public(root: pathlib.Path) -> tuple[dict, str]:
 def public_hits(root: pathlib.Path, text: str) -> list[str]:
     """公開に出す社内向けの文書（案件概要）の本文（HTML のままでよい）にある、載せてはいけない金額。決まりは 2 つ。
     (a) 単金・原価・粗利・見積の合計と同じ値の数は、書き方や続く語に依らず止める（数える物の名詞が直に続く数だけ除く）
-    (b) SECRET_WORDS の語と同じ文か表の行にある数と率は止める。通貨の付いた数は、客先向けの文書に出ている額でなければ止める
+    (b) SECRET_WORDS の語と同じ文か表の行にある数と率は止める。通貨の付いた数と、MONEY_WORDS の語と同じ文にある万・億の数は、
+        客先向けの文書に出ている額でなければ止める（万・億に数え方の言葉が直に続く「6 万人」「3 万件」は除く）
     原本が読めない・見積が見つからないときは比べられないので止める。"""
     try:
         est, why = _estimate_for_public(root)
@@ -1221,14 +1225,15 @@ def public_hits(root: pathlib.Path, text: str) -> list[str]:
     hits: list[str] = []
     for s in money.sentences(text):
         hits += [w for w, rx in RATE_WORD_RES if rx.search(s)]
-        near = SECRET_WORDS.search(s)
+        near, money_said = SECRET_WORDS.search(s), MONEY_WORDS.search(s)
         for x in money.numbers(s, is_flat=True):
             same = sorted(secret.intersection(x.values)) if x.currency in ("", "円") and not x.counted else []
             if same:
                 hits.append(f"{int(same[0]):,}")
             elif near and not x.counted and not x.loose:
                 hits.append(f"{near[0]}…{x.form}")
-            elif x.currency and not any((x.currency, v) in ok for v in x.values):
+            elif ((x.currency or (money_said and re.search("[万億]", x.form) and not (x.counted or x.people)))
+                  and not any((x.currency or "円", v) in ok for v in x.values)):
                 hits.append(x.form)
     return hits
 

@@ -4828,6 +4828,8 @@ methods:
       quote: DB書き込みを出力として明示しておかないと、SR.4のCRUD図を作るときに参照先がなくなります
       kind: practice
   applied_to:
+  - kind: schema
+    ref: system-flows.yaml#items.actions
   - kind: agent
     ref: function-designer
   - kind: tool

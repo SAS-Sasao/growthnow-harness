@@ -57,7 +57,6 @@ import import_base as IB  # noqa: E402  （取り込みの前の確かめの記�
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
-import page_lead as PL  # noqa: E402  （冒頭の文を枚ごとに、その枚の値から作る）
 import source_yaml as yaml  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -1002,8 +1001,6 @@ class Deck:
         self.path = [None, None, None]   # いまの章・節・項
         self.front = True     # 目次より前の枚（この文書について・位置づけ・改版履歴）は見出しを出さない
         self.lead = None      # いまの節の冒頭の文
-        self.lead_pages = None   # いまの節の 2 枚目からの文の型（対応表の lead_pages。page_lead.py）
-        self.leads = []       # lead_pages を持つ節の、枚ごとの文 [(枚の番号, 節, 文)]
 
     # ------------------------------------------------------------ 目次の項目
     @staticmethod
@@ -1147,16 +1144,13 @@ def lead_box(text, wide=False) -> int:
 class with_lead:
     """節の冒頭の文を出す間、本文の上端（BODY_TOP）を文の高さだけ下げる。描く関数は BODY_TOP から置くので、文と重ならない。"""
 
-    def __init__(self, deck, text, wide=False, pages=None):
-        """wide: 冒頭の文を本文の幅いっぱいに置く（位置づけの枚だけ。文を細くすると関連の図が詰まり、箱の名前があふれる）。
-        pages: 節の 2 枚目からの文の型（対応表の lead_pages）。"""
-        self.deck, self.text, self.wide, self.pages = deck, (str(text).strip() if text else ""), wide, pages
+    def __init__(self, deck, text, wide=False):
+        """wide: 冒頭の文を本文の幅いっぱいに置く（位置づけの枚だけ。文を細くすると関連の図が詰まり、箱の名前があふれる）。"""
+        self.deck, self.text, self.wide = deck, (str(text).strip() if text else ""), wide
 
     def __enter__(self):
         global BODY_TOP
         self.keep = BODY_TOP
-        self.deck.lead_pages, self.first = self.pages, len(self.deck.slides)
-        self.deck.lead_first = self.first
         if self.text:
             h = lead_box(self.text, self.wide)
             self.deck.lead = (BODY_TOP, h)
@@ -1168,33 +1162,9 @@ class with_lead:
     def __exit__(self, *a):
         global BODY_TOP
         BODY_TOP = self.keep
-        if self.pages:
-            for no, x in enumerate(self.deck.slides[self.first:], self.first + 1):
-                lead = next((sh.text_frame.text.replace("\v", "") for sh in x["slide"].shapes if sh.name == "冒頭の文"), "")
-                self.deck.leads.append((no, self.deck.here()["name"] if self.deck.here() else "", lead))
-        self.deck.lead_pages = None
         self.deck.lead = None
         self.deck.lead_w = LEAD_W
         return False
-
-
-def page_lead(deck, slide, *tables):
-    """節の 2 枚目からの冒頭の文を、その枚の表・図の値から作った文に替える（対応表に lead_pages がある節だけ）。
-    tables: [(見出しの並び, 行の並び)]。枠の位置・高さ・字の大きさは変えない（下の表と図は動かない）。"""
-    if not deck.lead_pages or deck.slides[deck.lead_first]["slide"] is slide:
-        return
-    old = next((x for x in slide.shapes if x.name == "冒頭の文"), None)
-    if old is None:
-        return
-    font = next(r.font for p in old.text_frame.paragraphs for r in p.runs)
-    pt, color = font.size / Pt(1), font.color.rgb
-    lines = int(old.height / Pt(pt * 1.3))
-    text = PL.compose(deck.lead_pages, list(tables), lambda t: est_lines(t, old.width - Inches(0.08), pt) <= lines)
-    if not text:   # 差し込める値が無い枚は、節の文のまま（同じ文が続けば PL.repeats が知らせる）
-        return
-    new = textbox(slide, old.left, old.top, old.width, old.height, text, pt=pt, color=color, name="冒頭の文")
-    old._element.addprevious(new._element)   # 読み上げの順（図形の並び）を保つ
-    old._element.getparent().remove(old._element)
 
 
 def below_lead(ph):
@@ -1504,7 +1474,6 @@ def paged_table(deck, title, cols, rows, widths=None, align=None, covers_of=None
                    strong_rows=[len(chunk) - 1] if strong_last and k == len(pages) - 1 else ())
         if foot_note and k == len(pages) - 1:
             textbox(s, MARGIN, top + int(gs.height * ROW_SCALE) + Inches(0.06), nw, fh, foot_note, pt=SIZES["note"], color=MUTED, name="表の下の注記")
-        page_lead(deck, s, (cols, chunk))
         made.append(s)
     return made
 
@@ -3969,7 +3938,7 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
         if sec["type"] != "appendix" and not sec.get("appendix"):   # 付録は自分で章を立て、表ごとに節にする
             deck.section(sec_name(sec))
         paths = sec_sources(sec)
-        with with_lead(deck, lead_text(root, sec), pages=sec.get("lead_pages")):
+        with with_lead(deck, lead_text(root, sec)):
             if paths and not any(source_exists(root, p_) for p_ in paths):
                 missing_source_slide(deck, sec, paths)
                 continue
@@ -3983,7 +3952,7 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     path = out / (file_name or f"{doc['id']}_{doc.get('file_name', 'slides')}.pptx")
     prs.save(path)
     covers = sorted({c for x in deck.slides for c in x["covers"]})
-    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "catalog": cat, "leads": deck.leads}
+    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "catalog": cat}
 
 
 # ---------------------------------------------------------------- 文書の作り（オーナー 2026-12-20）
@@ -4580,9 +4549,9 @@ def _org_unsided(kickoff, unsided, y):
             "style": "tbd", "align": "left"}
 
 
-def _org_team_pages(deck, sec, sides, hidden, inside):
+def _org_team_pages(deck, sec, sides, hidden):
     """全体の枚に入らないとき、続く枚に担当の組ごとの名前を出す（字は縮めない。入らなければ次の枚へ送る）。
-    hidden: 全体の枚で名前を出し切れなかった組だけ（全体の枚に名前で出た組は繰り返さない）。inside: 組ごとの箱の中身（PL.org_boxes。冒頭の文に使う）。"""
+    hidden: 全体の枚で名前を出し切れなかった組だけ（全体の枚に名前で出た組は繰り返さない）。"""
     for side, lvs in sides.items():
         teams = [b for b in lvs[-1] if b[0] in hidden]
         if not teams:
@@ -4603,7 +4572,6 @@ def _org_team_pages(deck, sec, sides, hidden, inside):
                     bx += bw + ORG_HGAP
                 yy += hh + ORG_VGAP
             draw_layout(s, items)
-            page_lead(deck, s, (["側", "担当の組", "箱の中"], [[side, *inside[b[0]]] for r in page for b, _ in r]))
             deck.lead_text = keep
         yy = BODY_TOP
         for r in rows:
@@ -4668,7 +4636,7 @@ def r_org(deck, root, sec):
         y += hh
     y += Inches(0.15)
     if split:
-        _org_team_pages(deck, sec, full, set(hidden), PL.org_boxes(kickoff, pl, shs))
+        _org_team_pages(deck, sec, full, set(hidden))
         y = FIG_BOTTOM + 1   # 会議体の表は組の枚の後の枚へ
     # 会議体は名前・目的・頻度の要約だけ。出る人・時期・ここで決めることなどの詳細は会議体一覧の Excel（DOC-R13。オーナー指摘 101。2026-12-20）。
     # 出る人は「会議体の出席」の枚（役割 × 会議体）でも見られる
@@ -5216,9 +5184,6 @@ def r_master_schedule(deck, root, sec):
                      note=note, source=sec.get("source_label"))
         draw_schedule(s, part, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
         over += part.get("_ms_over") or []
-        jp = lambda v: "" if v is None else f"{v // 12} 年 {v % 12 + 1} 月"  # noqa: E731
-        page_lead(deck, s, (["フェーズ", "始まり", "終わり", "フェーズゲート"], [[p["name"], jp(p["s"]), jp(p["e"]), p["gate"]] for p in part["phases"]]),
-                  (["名前の無い里程標"], [[m["name"]] for m in part.get("_ms_over") or []]))
     if over:   # 大日程の表の下に入らなかった里程標の名前と日付
         ov = sorted(over, key=lambda m_: m_["m"])
         paged_table(deck, f"里程標の一覧 {len(ov)} 件（大日程の続き。◆は大日程の月の列にある）", ["里程標", "日付"],
@@ -7303,7 +7268,6 @@ def r_manage(deck, root, sec):
                     yy += hh
                 emph = {(ri, cj) for ri, r in enumerate(chunk) for cj, v in enumerate(r) if isinstance(v, str) and v.startswith("TBD")}
                 table(s, MARGIN, yy, width, cols, chunk, widths, pt=tpt_, emph=emph)
-        page_lead(deck, s, *[(el[3], el[4]) for el in pg if el[1] == "table"])
 
 
 # ---------------------------------------------------------------- 機能要件を業務単位に・画面の遷移図（オーナー指摘 2026-12-20）
@@ -8072,7 +8036,7 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
                            "base": IB.item_base(root, [r for r in read if (pathlib.Path(root) / r).exists()]),   # 取り込みの前の確かめ（import_base）
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})
     return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit,
-            "warnings": pptx_warnings(out_file, flow_fatal) + PL.repeats(res["leads"])}
+            "warnings": pptx_warnings(out_file, flow_fatal)}
 
 
 # ---------------------------------------------------------------- 網羅の検査

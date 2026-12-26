@@ -31,7 +31,7 @@
   2 回目以降のレビューも同じ表に続ける（指摘の「回」を 2 にし、工数は同じ人の欄に足し、対象の版・レビュー日・結論は最後の回のものに書き換える）。
   下は 1 行 1 指摘の表（回・区分・重要度・起票日・対応方針・原因・反映した版・横展開・対応期限・回答日・確認日・状態）。
   発注元が書く欄と開発側が書く欄で見出しの色を分ける（発注元は濃い藍に白の字・開発側は薄い藍に墨の字。印刷しても濃さで分かる）
-- 集計: 状態・区分・重要度・原因・指摘対応者・回ごとの件数、工数（所属ごと・人ごと）、指摘効率（数式）
+- 集計: 状態・区分・重要度・原因・指摘対応者・回ごとの件数、工数（所属ごと・人ごと）、1 時間あたりの指摘の数（数式）
 - 記入のしかた: 指摘の流れ・完了の条件・欄ごとの書き方・区分・重要度・対応方針・原因の定義
 - 関係者: 人の一覧と側（関係者の短い呼び名と PJ の体制の個人）。人が足せる（名前つき範囲は値の数で伸び縮みする）
 - 出典と生成・リスト（隠す。決まった一覧）
@@ -142,8 +142,7 @@ REVIEW_FORMS = ["会議", "持ち回り"]
 WORK_REVIEW, WORK_FIX, WORK_CHECK = "レビュー", "指摘の対応", "確認"
 WORKS = [WORK_REVIEW, WORK_FIX, WORK_CHECK]
 HOUR_KEYS = {WORK_REVIEW: "review_h", WORK_FIX: "fix_h", WORK_CHECK: "check_h"}
-# 規模の呼び名: 前の形の台帳・基準値・社内の記録に残る単位 → いまの呼び名。書くときは右だけを使う（件は Excel の表の 1 件）
-UNIT_WORDS = {"枚": "スライド", "行": "件", "節": "見出し"}
+PER_HOUR = "1 時間あたりの指摘の数"   # 指摘の件数 ÷ レビューの工数（台帳の「集計」・全シート集計・取込の案で同じ名前）
 
 # 書く側（2026-12-21 オーナー指摘「レビュー者（発注元）と指摘対応者（開発側）で表のヘッダの色分けてほしい」）
 CUSTOMER, VENDOR, BOTH = "発注元", "開発側", "両方"
@@ -169,7 +168,6 @@ FIXED_LISTS = {
     "review_type": {"label": "レビューの種類", "values": REVIEW_TYPES},
     "review_form": {"label": "レビューの形式", "values": REVIEW_FORMS},
     "review_work": {"label": "レビューの作業", "values": WORKS},
-    "review_unit": {"label": "規模の単位", "values": [*UNIT_WORDS]},
     "review_side": {"label": "側", "values": SIDES},
     "review_verdict": {"label": "レビューの結論", "values": VERDICTS},
     # 前の形の台帳の確認だけに使う（いまの雛形のリストには出ない）
@@ -203,9 +201,9 @@ SIDE.update({k: VENDOR for k in ("policy", "answer", "cause", "fixed_ver", "spre
 C = {k: i for i, (k, _, _, _) in enumerate(COLS, 1)}
 SPLIT = C["policy"]   # 開発側の欄の始まりの列
 
-# 前の形（2026-12-24 の形）の台帳にあった 2 つのシートの列: {キー: 見出し}。読むだけ（いまは指摘のシートの上の欄が兼ねる）
+# 前の形（2026-12-24 の形）の台帳にあった 2 つのシートの列: {キー: 見出し}。読むだけ（いまは指摘のシートの上の欄が兼ねる）。規模の 2 列は使わない
 LOG_SHEET = "レビューの記録"   # 1 行 = 1 人 × 1 回 × 1 作業
-LOG_COLS = {"round": "回", "rtype": "レビューの種類", "version": "対象の版", "scope": "対象の範囲", "size": "規模", "unit": "規模の単位",
+LOG_COLS = {"round": "回", "rtype": "レビューの種類", "version": "対象の版", "scope": "対象の範囲",
             "date": "実施日", "form": "形式", "person": "氏名", "role": "所属", "work": "作業", "hours": "工数（時間）"}
 CONCL_SHEET = "回の結論"   # 回ごとに 1 行
 CONCL_COLS = {"round": "回", "verdict": "結論", "condition": "条件・再レビューの理由", "judge": "判断した人", "judged": "判断日"}
@@ -751,7 +749,7 @@ def summary_sheet(wb, d: dict, internal: bool = False) -> None:
     top = r
     hours = f"{sq}!{total_cells()['reviewers']}"
     r = table(r, "指摘の指標", ["指標", "値", "出し方", "", "", ""],
-              [["指摘効率", f'=IF({hours}=0,"",COUNTIFS({live})/{hours})', "指摘の件数 ÷ レビューの工数（件/時間）", "", "", ""]],
+              [[PER_HOUR, f'=IF({hours}=0,"",COUNTIFS({live})/{hours})', "指摘の件数 ÷ レビューの工数（件/時間）", "", "", ""]],
               ["text", "ratio", "text", "text", "text", "text"])
     for x in range(top + 1, r - 1):   # 出し方の列は狭いので右の端まで結合する
         ws.merge_cells(start_row=x, end_row=x, start_column=3, end_column=len(widths))
@@ -1258,7 +1256,7 @@ REQUIRED = {**dict.fromkeys(FULL_SHAPES, ("no", "round", "where", "category", "s
 PEOPLE_KEYS = ("by", "handler", "answerer")          # answerer は 19 列の形の台帳だけ
 LIST_KEYS = {"kind": "review_kind", "status": "review_status", "severity": "review_severity", "spread": "review_spread",
              "category": "review_category", "policy": "review_policy", "cause": "review_cause"}
-LOG_LIST_KEYS = {"rtype": "review_type", "form": "review_form", "work": "review_work", "unit": "review_unit"}
+LOG_LIST_KEYS = {"rtype": "review_type", "form": "review_form", "work": "review_work"}
 ANSWERED = ("回答済", "確認待ち", "完了")
 LEVEL = {"error": "エラー", "warn": "警告"}
 CHAPTER_RE = [re.compile(r"^\s*(\d{1,2}(?:-\d{1,2}){0,3})(?![\d.])"), re.compile(r"(\d{1,2}(?:-\d{1,2}){0,3})\s*(?:章|節)")]
@@ -1488,8 +1486,6 @@ def _check_log(log: list[dict], did: str, names: set[str], ctx: Context, add) ->
             add("warn", "RV10", f"{where}回が整数でない: {_s(x.get('round'))}", n, lb["round"])
         if _s(x.get("date")) and _date(x.get("date")) is None:
             add("warn", "RV10", f"{where}日付でない: {_s(x.get('date'))}", n, lb["date"])
-        if _s(x.get("size")) and not re.fullmatch(r"\d+(\.\d+)?", _s(x.get("size"))):
-            add("warn", "RV10", f"{where}数でない: {_s(x.get('size'))}", n, lb["size"])
         for k, lst in LOG_LIST_KEYS.items():
             v = _s(x.get(k))
             vals = (ctx.lists.get(lst) or {}).get("values") or []
@@ -2062,21 +2058,17 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
                 x["doc"] = i["doc"].get("name")
             wbs_items.update(items)
             wbs_log += log
-    quality, sizes = [], {}
+    quality = []
     for i in client + [x for x in inner.values() if x["did"] not in {c["did"] for c in client}]:
         other = None if i["internal"] else inner.get(i["did"])
-        both = {"log": [*i["log"], *(other["log"] if other else [])]}
-        size = RM.size_of(both, ctx.analysis, i["did"], root)
-        if size:
-            sizes[i["did"]] = size
         verdict, conds = ("客先の台帳が無い", []) if i["internal"] else RM.completion(i, ctx.analysis, i["did"], ctx.today)
         overdue = [] if i["internal"] else [_s(r.get("no")) for r in RM.overdue_conditional(i, ctx.today)]
         quality.append({"doc": i["doc"].get("name"), "did": i["did"], "verdict": verdict, "conditions": conds, "overdue": overdue,
-                        **RM.metrics(i, size, ctx.criteria, ctx.today, inner=other)})
+                        **RM.metrics(i, ctx.criteria, ctx.today, inner=other)})
     return {"files": [str(f) for f in files], "ok": [str(i["path"]) for i in ok], "blocked": sorted(blocked), "findings": finds,
             "summary": summary, "wbs_items": wbs_items, "wbs_log": wbs_log, "plan_rel": ctx.plan_rel, "fixes": fix_list(ok, ctx),
             "quality": quality, "gaps": RM.gaps(ctx.analysis, ok), "provisional": sorted(ctx.provisional),
-            "_infos": ok, "_ctx": ctx, "_sizes": sizes}
+            "_infos": ok, "_ctx": ctx}
 
 
 def plan_md(p: dict) -> str:
@@ -2107,8 +2099,8 @@ def plan_md(p: dict) -> str:
     return "\n".join(out) + "\n"
 
 
-def _ratio(v, unit: str = "") -> str:
-    return "—" if v is None else f"{v:.2f}{unit}"
+def _ratio(v) -> str:
+    return "—" if v is None else f"{v:.2f}"
 
 
 def quality_md(p: dict) -> list[str]:
@@ -2117,13 +2109,12 @@ def quality_md(p: dict) -> list[str]:
     out = ["", "## 完了の判定と品質の指標（基準値は PJ 計画書の品質管理。決めていない値は仮）", ""]
     if not p.get("quality"):
         return out + ["無い"]
-    out += ["| 成果物 | 完了の判定 | 満たしていない条件 | 指摘の密度 | レビューの密度（時間） | 重要度「高」 | 内部で取れた割合 | 打つ手 |",
+    out += [f"| 成果物 | 完了の判定 | 満たしていない条件 | レビュー（時間） | {PER_HOUR} | 重要度「高」 | 内部で取れた割合 | 打つ手 |",
             "|---|---|---|---|---|---|---|---|"]
     for q in p["quality"]:
-        unit = f"（{RM.per_text(q['unit'])}）" if q["unit"] else ""
         bad = "<br>".join(f"{name}（{why}）" for name, ok, why in q["conditions"] if ok is not True) or "—"
-        out.append(f"| {q['doc']}（{q['did']}） | {q['verdict']} | {bad} | {_ratio(q['finding_density'], unit)} | "
-                   f"{_ratio(q['review_density'], unit)} | {'—' if q['high'] is None else q['high']} | {_ratio(q['internal_ratio'])} | "
+        out.append(f"| {q['doc']}（{q['did']}） | {q['verdict']} | {bad} | {'—' if q['review_h'] is None else format(q['review_h'], 'g')} | "
+                   f"{_ratio(q['efficiency'])} | {'—' if q['high'] is None else q['high']} | {_ratio(q['internal_ratio'])} | "
                    f"{'<br>'.join(q['actions']) or '—'} |")
     if p.get("provisional"):
         names = "・".join(dict.fromkeys(lb for k, lb, *_ in RM.CRITERIA if k in p["provisional"]))
@@ -2199,7 +2190,7 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
                     old.unlink()
             shutil.copy2(i["path"], stage / name)
             new[name] = root / DP.OUT / DP.review_dir(i["doc"]) / name
-        analysis, added = RM.analysis_text(root, p["_infos"], p.get("_sizes") or {}) if p["_infos"] else (None, 0)
+        analysis, added = RM.analysis_text(root, p["_infos"]) if p["_infos"] else (None, 0)
         writes: list[tuple[pathlib.Path, pathlib.Path]] = []   # (一時の置き場, 置き換える先)
         if analysis is not None:
             (tmp / "analysis.yaml").write_text(analysis, encoding="utf-8")

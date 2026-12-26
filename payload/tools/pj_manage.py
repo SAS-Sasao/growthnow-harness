@@ -284,7 +284,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
                       "2 回目以降のレビューも同じ台帳に続け、工数は同じ人の欄に足し、対象の版・レビュー日・結論は最後の回のものに書き換える",
             "wbs": "WBS の L6「内部レビュー」「内部指摘の修正」「客先レビュー」「客先指摘の修正」の実績の工数は、台帳の人ごとの工数から出す。"
                    "客先の 2 作業の日付は台帳のレビュー日・起票日・完了日から出し、残りが 0 件で完了日を入れたら完了",
-            "review": f"台帳に発注元と開発側の人ごとの工数を残し、{reg}で人・所属ごとの集計と指摘の密度を見る。"
+            "review": f"台帳に発注元と開発側の人ごとの工数を残し、{reg}で人・所属ごとの集計と 1 時間あたりの指摘の数を見る。"
                       "あわせて、成果物ごとの台帳の残り（完了・対応しない以外）の件数を見る",
             # 台帳は共有の場（SharePoint 等）で発注元と回す（オーナーの決め 2026-12-20 夜）。共有の場はレビューの依頼の場所と同じと見なす
             # 取り込みの置き場所は固定のパス（deliverables/_incoming/review/。原本に持たない）、確認は review_sheet の「台帳の確認」（night-wbs）
@@ -912,9 +912,7 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
         crit, provisional = RM.criteria(plan)
         out = []
         for k, lab, how, side, act in RM.CRITERIA:
-            v = crit[k]
-            text = "・".join(f"{u} {x:g}" for u, x in v.items()) if isinstance(v, dict) else f"{v:g}"
-            out.append({"_item": lab, "_text": how, "_value": f"{side} {text}", "_state": "仮" if k in provisional else "決定", "_act": act})
+            out.append({"_item": lab, "_text": how, "_value": f"{side} {crit[k]:g}", "_state": "仮" if k in provisional else "決定", "_act": act})
         return out
     if key == "_mledger":   # 課題管理簿・リスク管理簿
         lg = sec.get("ledger") if isinstance(sec.get("ledger"), dict) else {}

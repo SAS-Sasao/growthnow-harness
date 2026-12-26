@@ -16,7 +16,7 @@ tools/review_sheet.py の parse で読む）から、2 つの集計の Excel を
   - 全指摘: 全部の台帳の行を 1 つの表に（成果物の列を足す。絞り込みができる）
   - 完了と結論: 取り込んだ成果物ごとの完了の判定・満たしていない条件・回ごとの結論・重要度「高」の件数
   - 区分と原因: 区分 × 重要度の件数と、原因ごとの直した件数（全成果物）
-  - 回と工数・人ごとの工数（所属ごとの合計）・品質の指標（指摘の密度・レビューの密度・指摘効率・原因の偏り・回答の超過・基準値）
+  - 回と工数・人ごとの工数（所属ごとの合計）・品質の指標（1 時間あたりの指摘の数・原因の偏り・回答の超過・基準値）
   - 出典と生成: 読んだ台帳と、その中身の指紋（--check はこの指紋と今の台帳・社内の記録・基準値を比べる）
 - _DOC-P15_内部レビューの集計_社内.xlsx（社内だけ）: 内部レビューの回と工数・人ごとの工数・品質の指標（客先の指摘と合わせた
   内部で取れた割合・打つ手）・社内の指摘（社内の台帳の行）
@@ -72,7 +72,7 @@ def collect(folder: pathlib.Path, docs: list[dict], root: pathlib.Path | None = 
             analysis: str | None = None) -> dict:
     """台帳を読んで集計の中身を作る: {docs: [成果物ごと], total, reviewers, handlers, findings: [全指摘], quality, rounds,
     hours: {人: 工数}, criteria, provisional, files, errors}。docs は台帳を作る成果物（目録の順）。目録に無い成果物の台帳は、成果物 ID だけの
-    行として後ろに足す。root は案件の原本（基準値・社内の記録・成果物の規模）。無ければ基準値は仮、規模はレビューの記録の値だけ。
+    行として後ろに足す。root は案件の原本（基準値・社内の記録）。無ければ基準値は仮。
     客先の値（docs・quality・rounds・hours）は客先と回す台帳だけ、社内の値（inner_*）は社内の台帳から作る。
     回ごとの工数と人ごとの工数の合計が合わなければ errors に書く（工数の欄の欠けは取込の確認で止まる）。"""
     import re
@@ -123,16 +123,14 @@ def collect(folder: pathlib.Path, docs: list[dict], root: pathlib.Path | None = 
         client_log += [{**x, "did": did} for x in pr.get("log") or []]
         inner_log += [{**x, "did": did} for x in ipr.get("log") or []]
         if ok:   # 客先と共有する集計の指標と完了の判定は、客先の台帳だけ
-            size = RM.size_of(pr, record, did, root)
             verdict, conds = RM.completion(pr, record, did, today)
-            m = RM.metrics(pr, size, crit, today)
+            m = RM.metrics(pr, crit, today)
             quality.append({"name": name, "did": did, "verdict": verdict, "conditions": conds,
                             "verdicts": pr.get("verdicts") or {}, **m})
         if ok or iok:   # 内部で取れた割合は両方の台帳を数える（社内の集計）
             base = pr if ok else ipr
             other = ipr if ok and iok else None
-            size = RM.size_of({"log": [*(base.get("log") or []), *((other or {}).get("log") or [])]}, record, did, root)
-            inner_quality.append({"name": name, "did": did, **RM.metrics(base, size, crit, today, inner=other)})
+            inner_quality.append({"name": name, "did": did, **RM.metrics(base, crit, today, inner=other)})
         for x, kind, book, rows_ in ((p, RS.CUSTOMER_TYPE, pr, live), (ip, RS.INTERNAL_TYPE, ipr, inner_live)):
             if x:
                 books += [(name, did, kind, b, [r for r in rs if RS._s(r.get("what"))]) for b, rs in book.get("parts") or [(book, rows_)]]
@@ -274,17 +272,16 @@ def _completion_sheet(ws, data: dict) -> None:
 def _quality_sheet(ws, data: dict, internal: bool = False) -> None:
     """客先と共有する集計は客先のレビューだけの指標。社内の集計は内部の指摘と合わせた割合と打つ手も出す。"""
     from openpyxl.utils import get_column_letter
-    cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("規模", 12, "center"), ("レビュー（時間）", 10, "hours"),
-            ("指摘の密度", 8, "ratio"), ("レビューの密度", 11, "ratio"), ("指摘効率", 9, "ratio")]
+    cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("レビュー（時間）", 12, "hours"),
+            (RS.PER_HOUR, 16, "ratio")]
     cols += [("内部で取れた割合", 9, "percent")] if internal else []
-    cols += [("原因の偏り", 18, "text"), ("回答の超過", 18, "text")]
+    cols += [("原因の偏り", 18, "text"), ("回答の超過", 18 if internal else 28, "text")]
     cols += [("打つ手", 30, "text")] if internal else []
-    text = ("指摘の密度は直した指摘のうち起因が開発側の件数 ÷ 規模、レビューの密度はレビューの時間 ÷ 規模（規模は PowerPoint のスライド、Excel の表の件数、HTML の見出しの数）、指摘効率は指摘の件数 ÷ "
-            "レビューの時間（件/時間）。基準値は PJ 計画書の品質管理で決め、決めていない値は下の表に「仮」と出す。")
+    text = (f"{RS.PER_HOUR}は、指摘の件数 ÷ レビューの工数（時間）。基準値は PJ 計画書の品質管理で決め、決めていない値は下の表に「仮」と出す。")
     _title(ws, 1, "品質の指標（内部と客先の指摘を合わせる。社内だけ）" if internal else "品質の指標", text, [w for _, w, _ in cols])
     rows = []
     for q in data["inner_quality" if internal else "quality"]:
-        row = [q["name"], q["did"], RM.size_text(q["size"], q["unit"]), q["review_h"], q["finding_density"], q["review_density"], q["efficiency"]]
+        row = [q["name"], q["did"], q["review_h"], q["efficiency"]]
         row += [q["internal_ratio"]] if internal else []
         row += ["\n".join(f"{c} {v:.0%}" for c, v in q["bias"]), "\n".join(f"No {n}: {d} 日" for n, d in q["late"][:10])]
         row += ["\n".join(q["actions"])] if internal else []
@@ -298,10 +295,9 @@ def _quality_sheet(ws, data: dict, internal: bool = False) -> None:
         if k == "internal_ratio_min" and not internal:
             continue
         v = crit[k]
-        text = "・".join(f"{RM.per_text(u)} {x:g}" for u, x in v.items()) if isinstance(v, dict) else f"{v:g}"
-        out.append([lb, how, f"{side} {text}", "仮" if k in prov else "決定", act])
+        out.append([lb, how, f"{side} {v:g}", "仮" if k in prov else "決定", act])
     from openpyxl.styles import Alignment
-    spans = [(1, 1), (2, 4), (5, 6), (7, 7), (8, len(cols))]   # 幅は上の表と共通なので、列を結合して書く
+    spans = [(1, 1), (2, 4), (5, 6), (7, 7), (8, 8)] if internal else [(1, 1), (2, 3), (4, 4), (5, 5), (6, 6)]   # 幅は上の表と共通なので、列を結合して書く
     block = [["指標", "出し方", "基準値", "状況", "超えた（下回った）ときの打つ手"], *out]
     for i, vals in enumerate(block, r + 1):
         for (c0, _), v in zip(spans, vals, strict=True):

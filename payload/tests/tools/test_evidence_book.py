@@ -598,7 +598,16 @@ def test_画像は刷ったときに表の幅いっぱいになる大きさで�
     ws = load_workbook(next(out.glob("DOC-T06_*_IT-01_*.xlsx")))["2-1.P1 通常の受注が確定する"]
     table_px = sum(w * EB.COL_PX + EB.COL_PAD_PX for _, w in EB.PAT_COLS)
     for im in ws._images:
-        assert 0.95 * table_px <= im.anchor.ext.cx / 9525 <= table_px
+        assert 0.88 * table_px <= im.anchor.ext.cx / 9525 <= table_px   # 2 枚を 1 頁に並べるときは、表の幅の 9 割ほどまで縮めてよい
+
+
+def test_画像は表の右端をはみ出さない(tmp_path):
+    """画像が表より 3pt 広いシートだけ、隣の空の列まで刷る範囲に入って全体が 0.912 倍に縮み、頁に入る高さの見込みもずれた
+    （2 枚目の画像の下端が次の頁にこぼれた）。表の幅は、本物の Excel 16.0 と LibreOffice の PDF のどちらでも 463pt だった。"""
+    ws = load_workbook(_look_book(tmp_path))["2-1.P1 通常の受注が確定する"]
+    assert ws._images and max(im.anchor.ext.cx / 12700 for im in ws._images) < 460
+    assert sum(w for _, w in EB.PAT_COLS) == 61   # 463pt を測ったときの列の幅
+    assert DL.page_room_pt(ws, EB.PRINT_SCALE) <= (842 - 144) / 0.996   # 縮まないシートに実際に入る高さを超えて見込まない
 
 
 # ---------------------------------------------------------------- Release に添える前の確かめ（レビューの指摘 11）

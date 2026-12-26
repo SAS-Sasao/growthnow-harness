@@ -1133,6 +1133,41 @@ def test_左端の分岐から続きの丸へ行く線は_ほかの枝の上を�
     assert seen
 
 
+def test_操作の原本に同じ手順が2行あれば知らせる():
+    d, ents, screens = _design_data()
+    row = d["system-flows"]["items"][0]
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if "2 行" in m]
+    d["system-flows"]["items"].append({"step": row["step"], "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-002"}]})
+    got = [(c, m) for c, m in sf.operation_problems(d, ents, screens) if "2 行" in m]
+    assert len(got) == 1 and got[0][0] == "SF3" and row["step"] in got[0][1], got
+
+
+def test_先の手順と同じ操作を図で省いたときだけ_図の上の文で断る():
+    d, ents, _ = _design_data()
+    said = "先の手順と同じ操作は図では省き"
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    assert not any(said in x for x in m["notes"]), m["notes"]
+    d["system-flows"]["items"].append({"step": "BP-01-S07", "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-005"}]})
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    assert sum(said in x for x in m["notes"]) == 1, m["notes"]
+    rows = [r for r in sf.table_rows(d, m) if "「登録」" in r["screen"]]
+    assert len(rows) == 2, rows   # 下の表には全部を載せる
+
+
+def test_操作のwritesで書くテーブルを絞り_同じテーブルの作ると直すは1つにまとめる():
+    d, ents, _ = _design_data()
+    ents.append({"id": "EN-002", "name": "受注明細", "table": "order_details"})
+    d["functions"]["items"][0]["backend"]["steps"] += [{"kind": "更新", "entity": "受注", "op": "U"}, {"kind": "更新", "entity": "受注明細", "op": "C"}]
+
+    def data_of() -> str:
+        m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+        return next(r for r in sf.table_rows(d, m) if "「登録」" in r["screen"])["data"]
+
+    assert "受注（orders） CU" in data_of() and "受注明細（order_details） C" in data_of(), data_of()
+    d["system-flows"]["items"][0]["actions"][0]["writes"] = ["受注"]
+    assert data_of() == "受注（orders） CU"
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

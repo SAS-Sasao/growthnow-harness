@@ -291,3 +291,9 @@ def test_テーラリングを書き直しても案件の語は残る_読めな�
     got = [m for _, c, m in tailor.check(tmp_path, {"documents": []}) if c == "Q4"]
     assert len(got) == 2 and any("閉じない" in m for m in got), got
     assert CW.find("旧名", tmp_path) == []   # 読めない語で止まらない
+
+
+def test_原本のデータは値だけに当て_欄の名前には当てない():
+    row = {"id": "DOC-P01", "status": "仮", "phase": "設計", "renders_to": [{"doc": "DOC-P01"}], "parts": [{"part": "1", "purpose": "render.py で作る"}]}
+    assert CW.find(yaml.safe_dump(row, allow_unicode=True))[:1] != []   # YAML の字のまま当てると、欄の名前にも当たる
+    assert CW.find(CW.values_of(row)) == ["render.py"]

@@ -769,3 +769,20 @@ def test_公開に出す版の_ID_の読み方は_公開に載らない文書の
     row = lambda public: next(r for r in _guide(onboarding.body_html(  # noqa: E731
         onboarding.model(srcs, cat, project, "2027-06-05", public=public))[0])["文書の中の ID"][1] if r[0] == "ES")
     assert "見積内訳" in row(False)[3] and "見積内訳" not in row(True)[3] and "DOC-P90" not in row(True)[3]
+
+
+def test_ID_の読み方の番号の意味は_成果物一覧の凡例の但し書きを写さず_ひと言で書く():
+    rows = [r for r in _guide(page(RICH)[1])["文書の ID"][1] if r[0] == "番号"]
+    assert len(rows) == len(CATALOG["legend"]["numbers"])
+    assert [r for r in rows if "。" in r[2] or len(r[2]) > 40 or r[2].count("（") != r[2].count("）")] == []
+
+
+def test_対応する業務の決め方と_空欄の意味を_表の前に書く():
+    sec = chapter(page(RICH)[1], "範囲")
+    note = text(sec[sec.index("<h3>作るもの</h3>"):sec.index("<table", sec.index("<h3>作るもの</h3>"))])
+    assert "同じ要望や RFP の項目を根拠に持つ業務要件の業務" in note and "「—」" in note
+
+
+def test_規模の表の行の名前は_略語だけにしない():
+    names = [r[1] for r in _tables("<h3>x</h3>" + chapter(page(RICH)[1], "作るものの規模"))["x"][1]]
+    assert "CRUD の行" not in names and "機能とデータの組（どの機能がどのデータを作る・読む・直す・消すか）" in names

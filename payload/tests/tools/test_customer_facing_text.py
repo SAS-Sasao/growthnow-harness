@@ -16,7 +16,7 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
-MAKER = re.compile(r"原本|オーナー|指摘|tools/|0\.\d+\.x|\.ya?ml")
+MAKER = re.compile(r"原本|オーナー|指摘 ?\d|tools/|0\.\d+\.x|\.ya?ml")
 
 
 # ---- 目録の様式の欄 ----
@@ -160,3 +160,35 @@ def test_配る_css_と_js_にコメントを残さない():
     assert "/*" not in css and not re.search(r"(?m)^\s*//", js)
     assert css.count("{") == re.sub(r"(?s)/\*.*?\*/", "", render.CSS).count("{") and "addEventListener" in js
     assert CW.comments_of(css) == [] and CW.comments_of(js) == []
+
+
+def test_根拠が全部内部の問合せなら_空の根拠を残さず_横線にする(tmp_path):
+    import refs
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "docs/inquiries.yaml").write_text("items:\n  - {id: INQ-002, answer_by: 内部}\n", encoding="utf-8")
+    ref = refs.Refs(tmp_path, {"documents": []})
+    assert ref.slide_text(["INQ-002"]) == ref.html(["INQ-002"]) == "—" and ref.slide_text([]) == ref.html([]) == ""
+
+
+@pytest.mark.parametrize("text, want", [
+    ("アカウントの移し方は DC-151。", "アカウントの移し方は決定の記録のとおり。"),
+    ("SPF・DKIM は DC-151・DC-152。残りは後で決める", "SPF・DKIM は決定の記録のとおり。残りは後で決める"),
+    ("保管のアカウントは DC-098", "保管のアカウントは決定の記録のとおり"),
+    ("締め日は INQ-012 と DC-040 で決める", None),
+])
+def test_番号が文の述部なら_決定の記録のとおり_と書く(text, want):
+    got = people.Names([]).prose(text)
+    assert CW.broken(got) == [] and "DC-" not in got
+    if want:
+        assert got.replace(" ", "") == want.replace(" ", "")
+
+
+def test_金額の途中で折らない_列は金額が_1_行に入る幅を取る():
+    long = "説明の長い文が入る列であり、ここに幅が寄る。" * 5
+    cols = ["項目", "式", "説明", "根拠", "金額"]
+    rows = [["開発", long, long, long, "規模からの算出の合計は 100,389,000 円"]]
+    w = int(RS.W - 2 * RS.MARGIN)
+    for pt in (12, 10):
+        ws = RS.col_ws(w, RS._auto_widths(cols, rows, w, pt), pt)
+        assert RS._per(ws[4] - RS.Inches(0.14), pt) >= RS.text_width_em("100,389,000 円")
+    assert any("100,389,000" in x for x in LB.wrap("合計は 100,389,000 円である", 8))

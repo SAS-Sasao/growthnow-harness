@@ -162,7 +162,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml, kickoff.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -177,7 +177,7 @@ layout:
     03-interfaces: [interfaces.yaml]
     04-data: [crud.yaml]
     05-modules: [modules.yaml]
-    06-tests: [integration-tests.yaml, acceptance-tests.yaml]
+    06-tests: [integration-tests.yaml, external-tests.yaml, system-tests.yaml, acceptance-tests.yaml]
     07-infra: [infra-design.yaml]
     08-migration: [migration-design.yaml, migration-mapping.yaml, migration-tools.yaml, incompatibilities.yaml, conversion.yaml]
 
@@ -1570,8 +1570,8 @@ documents:
   - id: DOC-T03
     name: 内部結合テスト仕様書
     former_file_name: 結合テスト仕様書   # 2026-12-25 まで「結合テスト仕様書」（内部結合と外部結合を 1 冊）。置き場所の移し替えが前のファイルとレビュー指摘表の名前を読み替える
-    summary: "システムの中の機能・画面・バッチ・API をつないで確かめる内部結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応"
-    purpose: "システムの中で機能どうし・画面の遷移・バッチ・API をつないで正しく動くことを確かめる内部結合テストのシナリオとパターン（手順と期待値）を、基本設計の段で決めるための仕様書である。外部のシステムと実際につなぐシナリオは外部結合テスト仕様書（DOC-T08）に置く。"
+    summary: "システムの中の機能・画面・バッチ・API をつないで確かめる内部結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオと機能のつながりとの対応"
+    purpose: "システムの中で機能どうし・画面の遷移・バッチ・API をつないで正しく動くことを確かめる内部結合テストのシナリオとパターン（手順と期待値）を、基本設計の段で決めるための仕様書である。外部 IF は相手の代わり（模擬）でつなぐ。外部のシステムと実際につなぐシナリオは外部結合テスト仕様書（DOC-T08）に置く。"
     readers:
       - {who: テストの担当, why: 結合テストを行い、結果を記入する}
       - {who: 開発側の PM, why: 結合テストの範囲と件数を見て、日程と人を決める}
@@ -1582,17 +1582,18 @@ documents:
     stage: テスト
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者の列はテストの時に記入する）   # シナリオは原本の level（無ければ外部 IF をまたがないもの）が内部結合のもの
+    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者の列はテストの時に記入する）   # 原本は integration-tests.yaml（全部のシナリオ。外部結合の原本は external-tests.yaml。design-docs の schemas.md「テストの段」）
     parts:
-      - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: "it_scenarios:内部結合", figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
-      - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: "it_patterns:内部結合", figures: [], no_figure: "手順と期待値の表"}
-      - {part: "3", name: 受け入れのシナリオとの対応, lead: "自動テストで使う受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: "it_gherkin:内部結合", figures: [], no_figure: "対応の表"}
+      - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
+      - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_patterns, figures: [], no_figure: "手順と期待値の表"}
+      - {part: "3", name: 受け入れのシナリオとの対応, lead: "自動テストで使う受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: it_gherkin, figures: [], no_figure: "対応の表"}
+      - {part: "4", name: 機能のつながりとの対応, lead: "画面の遷移・業務フローの機能の受け渡し・データの受け渡しのつながりごとに、どの内部結合テストのシナリオが通るかを示す。シナリオの無い行は足す候補で、外したものは理由を添える。つながりは基本設計の原本から導く（tools/level_cover.py）。", expects: [docs/02-design/06-tests/integration-tests.yaml, docs/02-design/02-screens/screens.yaml, docs/02-design/01-functions/functions.yaml], view: it_links, figures: [], no_figure: "つながりと確かめるシナリオの対応の表"}
 
   - id: DOC-T08
     map: false        # 外部 IF 一覧（DOC-D15。設計の一覧の箱）の箱にまとめる。内部結合テスト仕様書の箱に入れると、その行が高くなり位置づけの図が 8pt で 1 枚に入らない（1.7pt はみ出す）
     map_with: DOC-D15
     name: 外部結合テスト仕様書
-    summary: "外部のシステムと IF で実際につないで確かめる外部結合テストのシナリオと、パターンごとの手順と期待値。受け入れのシナリオとの対応"
+    summary: "外部のシステムと IF で実際につないで確かめる外部結合テストの相手と環境・シナリオ・観点ごとのパターンと期待値。外部 IF ごとに要る観点との対応"
     purpose: "外部 IF の相手のシステムと実際につないで、データの受け渡しとエラー・再送の扱いが業務の流れの中で正しく動くことを確かめる外部結合テストのシナリオとパターン（手順と期待値）を、基本設計の段で決めるための仕様書である。相手のシステムの担当と、つなぐ IF・データ・日程を合わせる元にもなる。"
     readers:
       - {who: テストの担当, why: 外部結合テストを行い、結果を記入する}
@@ -1604,11 +1605,34 @@ documents:
     stage: テスト
     formats: [html, xlsx]
     xlsx: design
-    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者の列はテストの時に記入する）   # シナリオは原本の level（無ければ外部 IF をまたぐもの）が外部結合のもの
+    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者・相手の確認者の列はテストの時に記入する）   # 原本は external-tests.yaml（外部 IF 1 本ごとに 1 本以上。design-docs の schemas.md「テストの段」）
     parts:
-      - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: "it_scenarios:外部結合", figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
-      - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: "it_patterns:外部結合", figures: [], no_figure: "手順と期待値の表"}
-      - {part: "3", name: 受け入れのシナリオとの対応, lead: "自動テストで使う受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: "it_gherkin:外部結合", figures: [], no_figure: "対応の表"}
+      - {part: "1", name: 相手と環境, lead: "外部 IF ごとに、相手のシステム・つなぐ環境・相手の窓口・つなぐ日程・テストのデータ・相手の準備を示す。相手の準備とつなぐ日程が要るので、基本設計の内に相手と合意する。", expects: [docs/02-design/06-tests/external-tests.yaml, docs/02-design/03-interfaces/interfaces.yaml], view: xt_partners, figures: [], no_figure: "相手ごとの決め事の表"}
+      - {part: "2", name: シナリオ一覧, lead: "外部結合テストのシナリオを、通す外部 IF と関わる機能の組で示す。外部 IF 1 本ごとに 1 本以上のシナリオを置く。", expects: [docs/02-design/06-tests/external-tests.yaml], view: xt_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
+      - {part: "3", name: パターンと期待値, lead: "シナリオごとのパターンを、観点（正常・相手の異常・再送など）・前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者・相手の確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/external-tests.yaml], view: xt_patterns, figures: [], no_figure: "手順と期待値の表"}
+      - {part: "4", name: 外部 IF との対応, lead: "外部 IF ごとに、要る観点と確かめるパターン、足りない観点を示す。外したものは理由を添える。要る観点は外部 IF の向き・方式・再送の決めから導く（tools/level_cover.py）。", expects: [docs/02-design/06-tests/external-tests.yaml, docs/02-design/03-interfaces/interfaces.yaml], view: xt_cover, figures: [], no_figure: "外部 IF と観点の対応の表"}
+
+  - id: DOC-T10
+    map: false        # 総合テストの観点表（DOC-T02）の箱にまとめる（位置づけの図を 8pt で 1 枚に入れる）
+    map_with: DOC-T02
+    name: 総合テスト仕様書
+    summary: "業務フローを業務の担当の手順どおりに通して確かめる総合テストのシナリオと、業務の終わりごとの手順と期待値。業務フロー・業務の終わり・総合テストの観点との対応"
+    purpose: "業務フロー 1 本ごとに、業務の担当の役割で業務の手順どおりにシステム全体を通し、業務の終わり（正常の終わり・断る終わりなど）に正しく行き着くことを確かめる総合テストのシナリオと手順を、基本設計の段で決めるための仕様書である。総合テストの観点表（DOC-T02）の観点を、どのシナリオで確かめるかもここで示す。"
+    readers:
+      - {who: テストの担当, why: 総合テストを行い、結果を記入する}
+      - {who: 発注元の業務の担当, why: 業務の流れと終わりがシナリオに漏れなく入っているかを確かめる}
+      - {who: 開発側の PM, why: 総合テストの範囲と件数を見て、日程と人を決める}
+    phase: 基本設計
+    test_level: 総合テスト   # 確かめる段（置き場所 40-テスト/44-総合テスト/。tools/deliverable_paths.py）
+    file_name: 総合テスト仕様書
+    stage: テスト
+    formats: [html, xlsx]
+    xlsx: design
+    template: 自前の様式（HTML と Excel。Excel の結果・確認日・確認者の列はテストの時に記入する）   # 原本は system-tests.yaml（業務フロー 1 本ごとに 1 本以上。design-docs の schemas.md「テストの段」）
+    parts:
+      - {part: "1", name: シナリオ一覧, lead: "総合テストのシナリオを、通す業務フロー・演じる担当・環境・総合テストの観点の組で示す。1 本のシナリオは業務をまたいでよい。", expects: [docs/02-design/06-tests/system-tests.yaml], view: st_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
+      - {part: "2", name: 手順と期待値, lead: "パターン（行き着く業務の終わり）ごとに、業務フローの手順・担当・操作・期待値を順に示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/system-tests.yaml], view: st_steps, figures: [], no_figure: "手順と期待値の表"}
+      - {part: "3", name: 業務フローと観点との対応, lead: "業務フロー・業務の終わり・総合テストの観点ごとに、どのシナリオで確かめるかを示す。シナリオの無い行は足す候補で、外したものは理由を添える（tools/level_cover.py）。", expects: [docs/02-design/06-tests/system-tests.yaml, docs/01-requirements/02-business/business-requirements.yaml, docs/01-requirements/04-plan/test-plan.yaml], view: st_cover, figures: [], no_figure: "業務フロー・観点と確かめるシナリオの対応の表"}
 
   - id: DOC-T09
     map: false        # 全体テスト計画書（DOC-T01）の箱にまとめる（位置づけの図を 1 枚に入れる）
@@ -2264,6 +2288,70 @@ documents:
         key_cols: {conditions: [id, phase, text, result, evidence]}
         figures: []
         no_figure: "1 行 1 条件の表"
+
+  - id: DOC-P19
+    name: PJ 運営ガイドライン
+    audience: 社内   # 社内向け: ファイル名を _ で始め、成果物一覧に出さない（Pages に出すかは案件のテーラリングの設定）
+    map: false       # 社内向けの文書は位置づけの図の箱にしない。引き継ぐ先は feeds に残す
+    map_reason: "社内向けの手引きで客先に渡さない。値は PJ 計画書と会議体一覧に流れ、その文書の箱が図に出る"
+    feeds:
+      - {to: DOC-P01, what: 使うツール・議事録の承認・開発方式を PJ 計画書の運営と開発の方針に載せる}
+      - {to: DOC-R13, what: 会議ツールと議事録の承認を会議体ごとに載せる}
+    summary: "PJ 開始前の取り決め（開発方式・使うツール・文書の置き場所・会議体と議事録の承認・レビューの返す期限）と合意の状態"
+    purpose: "開発側の中で、PJ の運営の決め事を 1 か所で読めるようにするための手引きである。値は原本（取り決め・PJ 計画・会議体）から引き、運営のほかの決め事は PJ 計画書を参照する。"
+    readers:
+      - {who: 開発側の PM とメンバー, why: 使うツール・文書の置き場所・議事録の出し方とレビューの期限を確かめて、その決めどおりに動く}
+      - {who: 途中から参画する人, why: PJ の運営の決め事を最初に読む}
+    phase: 横断
+    file_name: PJ運営ガイドライン
+    stage: 要件定義
+    wbs_phase: PJ管理
+    formats: [html]
+    template: 自前の様式（章ごとに取り決めの原本の値を引く。tools/kickoff.py の guide_html）
+    review: false   # 社内向けの手引き。客先のレビュー指摘表は作らない
+    parts:
+      - part: "1"
+        name: 開発方式と進め方
+        lead: "開発方式（ウォーターフォール・アジャイル・混在）と選んだ理由を示す。工程と環境は PJ 計画書の開発計画に従う。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [method]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "2"
+        name: 使うツール
+        lead: "PJ 管理ツール（課題・宿題・提出の連絡を起こす所）と会議ツールを示す。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [tools]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "3"
+        name: 文書の置き場所
+        lead: "文書の共有の場と置き方・知らせ方を示し、原本（Git）と共有の場の文書のどちらが正かを決める。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [documents]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "4"
+        name: 会議体と議事録
+        lead: "会議体ごとの頻度・会議ツール・議事録の置き場所と、議事録の書き方・承認の流れを示す。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [meetings]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "5"
+        name: 成果物のレビュー
+        lead: "成果物を提出するときの連絡の仕方、指摘を返してもらう期限、期限を過ぎたときの扱いを示す。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [review]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
+      - part: "6"
+        name: 取り決めの合意の状態
+        lead: "取り決めごとに、客先との合意の状態・合意した日と相手・合意の期限・問合せの番号を示す。"
+        expects: [docs/00-project/kickoff.yaml]
+        keys: [agreements]
+        figures: []
+        no_figure: "取り決めの表と文。会議体の構成の図は業務要件定義書にある"
 
   - id: DOC-P06
     folder: migration   # 60-移行（オーナー 2026-12-25）

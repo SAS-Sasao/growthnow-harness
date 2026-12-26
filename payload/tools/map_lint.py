@@ -15,7 +15,7 @@ import argparse
 import pathlib
 import sys
 
-import yaml
+import source_yaml as yaml
 
 import doc_map
 

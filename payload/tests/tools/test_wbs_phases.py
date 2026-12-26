@@ -127,7 +127,8 @@ def test_束ねた第_1_階層を原本のフェーズごとに分け_原本の�
     res = P.split(plan, PHASES)
     tops = [(r["wbs"], r["task"]) for r in res.schedule if "." not in r["wbs"]]
     assert tops == [("1", "要件定義"), ("2", "基本設計"), ("3", "詳細設計"), ("4", "実装（単体のテストを含む）"), ("5", "内部結合テスト"),
-                    ("6", "外部結合テスト"), ("7", "総合テスト"), ("8", "受入テスト"), ("9", "移行"), ("10", "プロジェクト管理")]
+                    ("6", "外部結合テスト"), ("7", "総合テスト"), ("8", "受入テスト（発注元が行う）"), ("9", "移行"), ("10", "プロジェクト管理")]
+    # 第 1 階層に上げた行（4.3 受入テスト（発注元が行う））は人の書いた行なので、名前を原本の名前に書き換えない（rev104 指摘 1・統括の決め 2026-12-25）
     by = {r["task"]: r for r in res.schedule}
     # 束ねた行の下の行: 違いの言葉で振り分け、当たらなければ候補の最初、ゲートは候補の最後
     assert by["受注の設計"]["wbs"] == "2.1"
@@ -221,6 +222,7 @@ def test_原本のフェーズの並びで切り直す():
     """原本から読んだフェーズでも、束ねた行は分かれ、原本の順に並ぶ（原本を変えれば並びも変わる）。"""
     phases = P.load_phases()
     tops = [r["task"] for r in P.split(yaml.safe_load(PLAN), phases).schedule if "." not in r["wbs"]]
+    tops = [(P.match(n, phases) if len(P.match(n, phases)) == 1 else [n])[0] for n in tops]   # 人の書いた名前は残る（rev104 指摘 1）
     names = P.targets(phases)
     hit = [n for n in names if n in tops]
     assert hit == [n for n in names if n in hit]   # 原本の順
@@ -286,13 +288,16 @@ def test_束ねた行は_第_1_階層にもうあるフェーズを作らない(
     assert tops == ["内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト", "運用テスト"]
 
 
-def test_W12_外部_IF_を通るシナリオがあるのに外部結合テストのフェーズが無ければ知らせる(tmp_path):
+def test_W12_外部結合テストの原本のシナリオがあるのに外部結合テストのフェーズが無ければ知らせる(tmp_path):
     from test_design_books import DESIGN
+    from test_wbs_plan import XT_FILE, XT_TEXT
     plan = ("schedule:\n  - {wbs: \"1\", task: 基本設計}\n  - {wbs: \"2\", task: 詳細設計}\n  - {wbs: \"3\", task: 実装}\n"
             "  - {wbs: \"4\", task: 内部結合テスト}\n  - {wbs: \"5\", task: 総合テスト}\nwbs:\n  items: []\n")
-    root = make(tmp_path, {**DESIGN, "docs/01-requirements/04-plan/plan.yaml": plan})
+    root = make(tmp_path, {**DESIGN, XT_FILE: XT_TEXT, "docs/01-requirements/04-plan/plan.yaml": plan})
     got = P.check_kinds(root, yaml.safe_load(plan))
     assert got and got[0][:2] == ("warn", "W12") and "外部結合テスト" in got[0][2] and "1" in got[0][2], got   # F9: 行の数も出す
+    (tmp_path / "it_only").mkdir()   # 結合テストの原本だけ（外部 IF を通っても内部結合）なら、外部結合のフェーズは求めない
+    assert P.check_kinds(make(tmp_path / "it_only", {**DESIGN, "docs/01-requirements/04-plan/plan.yaml": plan}), yaml.safe_load(plan)) == []
     ok = plan.replace('  - {wbs: "5", task: 総合テスト}', '  - {wbs: "5", task: 外部結合テスト}\n  - {wbs: "6", task: 総合テスト}')
     assert P.check_kinds(root, yaml.safe_load(ok)) == []
 

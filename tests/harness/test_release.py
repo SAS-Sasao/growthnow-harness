@@ -233,3 +233,60 @@ def test_版を出す_PR_の生成物の_HTML_は他の変更に数えない(rep
     git(repo, "commit", "-q", "-m", "release")
     result = release.check(repo, "main", "release/html")
     assert result.problems == [] and result.release
+
+
+# ---------- 詳細の見出し ----------
+
+@pytest.mark.parametrize("text, want", [
+    ("A を直した。B も直した。", "A を直した。"),
+    ("概要（DOC-X05。1 枚）を足した。案件は同期で使える。", "概要（DOC-X05。1 枚）を足した。"),
+    ("待つ(403 になるため。)ようにした。次。", "待つ(403 になるため。)ようにした。"),
+    ("「進めて。」で始める。次。", "「進めて。」で始める。"),
+    ("外（中「引用。」の後。）の文。次。", "外（中「引用。」の後。）の文。"),
+    ("閉じない（途中。次の文。", "閉じない（途中。次の文。"),
+    ("1) 閉じる方だけ。次。", "1) 閉じる方だけ。"),
+    ("句点の無い概要", "句点の無い概要"),
+])
+def test_見出しは括弧の外の句点で切る(text, want):
+    assert release.first_sentence(text) == want
+
+
+# ---------- HTML を作れないとき ----------
+
+@pytest.mark.parametrize("script", [
+    "import no_such_module_for_test\n",                                   # 部品が無い Python で直に打った
+    "if __name__ == '__main__':\n    raise SystemExit('途中で落ちた')\n",   # 読み込めるが、作る途中で落ちた
+])
+def test_HTML_を作れなければ_断片も版も変えずに打ち方を出す(repo, capsys, script):
+    (repo / "bin").mkdir()
+    (repo / "bin/build_docs.py").write_text(script, encoding="utf-8")
+    add_fragment_pr(repo, "fix/a", "a.md", 41)
+    assert git(repo, "status", "--porcelain") == ""
+    assert release.main(["build", "--root", str(repo), "--date", "2026-12-25"]) == 1
+    assert "uv run python bin/release.py build" in capsys.readouterr().err
+    assert git(repo, "status", "--porcelain") == ""
+
+
+# ---------- 公開する断片に人の発言を残さない ----------
+
+QUOTES = ["木を分けた（オーナー 2026-12-25「分ける」）。", "オーナー「分ける」により分けた。", "オーナー指摘 2026-12-21 の直し。",
+          "オーナーの判断（12-25）で分けた。", "オーナー（2026/12/25）の決め。"]
+
+
+@pytest.mark.parametrize("text", QUOTES)
+def test_断片に人の発言の引用があれば止める(repo, text):
+    for body in (f"---\n分類: 直した\n---\n{text}\n", f"---\n分類: 直した\n---\n直した。\n\n- {text}\n"):
+        with pytest.raises(release.FragmentError, match="引用"):
+            release.parse_fragment(body, "a.md")
+    add_fragment_pr(repo, "fix/a", "a.md", 0, body=f"---\n分類: 直した\n---\n{text}\n")
+    assert any("a.md" in p and "引用" in p for p in release.check(repo, "main", "fix/a").problems)
+
+
+def test_役割としてのオーナーは書ける():
+    text = "環境の組をオーナーに出す。オーナー向けの頁の「はじめに」も直した。"
+    assert release.parse_fragment(f"---\n分類: 直した\n---\n{text}\n", "a.md").summary == text
+
+
+def test_いまある断片は全部決まりに合う():
+    for p in release.fragments(ROOT):
+        release.parse_fragment(p.read_text(encoding="utf-8"), p.name)

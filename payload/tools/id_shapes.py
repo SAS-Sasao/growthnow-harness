@@ -11,8 +11,8 @@ import unicodedata
 
 # 参照の実在を spec_check の Y3 が見る接頭
 CHECKED_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "NF", "AR", "IS", "RK", "ES", "BT", "SC", "RP",
-                 "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "CE", "DA", "TL",
-                 "AT")   # AT: 受入テストのシナリオ（acceptance-tests.yaml）
+                 "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "XT", "ST", "CE", "DA", "TL",
+                 "AT")   # AT: 受入テストのシナリオ（acceptance-tests.yaml）。XT・ST: 外部結合・総合テストのシナリオ
 # 原本にあるが、実在を Y3 が見ない接頭（定義の場所が ID の登録簿に無い。汎用版の backlog 272）
 # 画面の型 PT と共通部品 PA は、画面の共通化の検査（tools/common_scan.py の UI）が見る
 UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CR", "CS", "CT", "DF", "EC", "ENV", "FL", "IM", "IP", "LA", "LS", "MAP", "MC", "MIG", "MN",
@@ -68,6 +68,7 @@ PAREN_ID_RE = re.compile(r"[（(]?" + NOT_IN_METHOD + r"[A-Z]{1,4}-\d{2,4}[）)]
 ANY_RE = re.compile(r"(?<![A-Za-z0-9_-])[A-Z]{1,4}-\d{1,4}(?![A-Za-z0-9_])")                     # 桁を問わない行の ID
 PREFIX_NUM = r"[A-Z]{1,6}(?:-[A-Z]{1,4})?-\d+"                                                   # 2 段の接頭（DOC-A-01 など）も
 PREFIXED_RE = re.compile(r"^([A-Z]{1,6}(?:-[A-Z]{1,4})?)-\d+$")                                  # 接頭を組に取る
+FILE_HEAD_RE = re.compile(r"^[A-Z]+[0-9]*(?:-[0-9]+)+$")                                           # 1 件 1 ファイルの文書の名前の頭（SC-01・BP-01-02。枝番も）
 # 値の全体が ID・章の番号（書式の値を空にするときに残す）
 VALUE_RE = re.compile(r"^(?:[A-Z]{1,6}(?:-[A-Z0-9]{1,8})+(?:[.#][^\s、。]*)?|[A-F](?:\.\d+)+|\d+(?:\.\d+)*)$")
 ACRONYM_NUMBER = NOT_IN_METHOD + r"[A-Z]{2,}-\d"                                                                   # 文に ID があるか

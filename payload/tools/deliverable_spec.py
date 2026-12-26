@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import pathlib
 
-import yaml
+import source_yaml as yaml
 
 import tailor
 

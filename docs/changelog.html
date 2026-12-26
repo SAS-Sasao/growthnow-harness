@@ -206,11 +206,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html" aria-current="page">改版履歴</a><div class="toc">
 <ul>
 <li><a href="#s-未リリースの変更">未リリースの変更</a></li>
 <li><a href="#s-版の一覧">版の一覧</a></li>
+<li><a href="#s-0-9-0-の詳細">0.9.0 の詳細</a></li>
 <li><a href="#s-0-8-5-の詳細">0.8.5 の詳細</a></li>
 <li><a href="#s-0-8-4-の詳細">0.8.4 の詳細</a></li>
 <li><a href="#s-0-8-3-の詳細">0.8.3 の詳細</a></li>
@@ -282,13 +283,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h1 id="s-改版履歴">改版履歴</h1>
 <p>汎用版（growthnow-harness）の変更の記録である。新しい版を上に書く。案件のリポジトリへは <code class="cc nw">/sync-projects</code> で配る。0.2.1〜0.2.4 は、改版履歴を始めた 2026-12-20 に後から振った番号である（その時点の harness.yaml は 0.2.0 のままだった）。</p>
 <h2 id="s-未リリースの変更">未リリースの変更</h2>
-<p>版を上げていない変更。次の版を出すときに、表と詳細の節へ移す。</p>
-<ul>
-<li>なし</li>
-</ul>
+<p>版を上げていない変更は、<code class="nw">docs/changes/</code> に 1 件 1 ファイルの断片で置く（書き方は <code class="nw">docs/changes/README.md</code>）。版を出すときに <code class="nw">bin/release.py build</code> が断片を集め、下の表と詳細の節へ移して断片を消す。この節には書かない。</p>
 <h2 id="s-版の一覧">版の一覧</h2>
 <div class="tbl stack">
-<table class="n1 n2 n3">
+<table class="n1 n2">
 <thead>
 <tr>
 <th>版</th>
@@ -299,422 +297,697 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
+<td data-label="版">0.9.0</td>
+<td data-label="日付">2026-12-25</td>
+<td data-label="PR"><div class="cw xl">#83, #85, #88, #89, #93, #95, #96, #97, #98, #99, #100, #101, #102, #103, #104, #105, #106, #110, #113, #114, #116, #117, #118, #119, #120, #121, #122, #123, #124, #125, #126</div></td>
+<td data-label="変更の概要"><div class="cw xl">変えた: PR と Issue の操作を GitHub の REST だけで行う <code class="nw">tools/gh_rest.py</code> を足し、道具・Skill と担当の定義の例・許可の表・手引きをそれに置き換えた（クラウドのセッションでは GraphQL を使う <code class="nw">gh pr</code>・<code class="nw">gh issue</code> が 403 になるため。後でやること 353）。<br>変えた: 汎用版の PR を 1 本ずつ待たずに並べてマージできるようにした。PR は改版履歴と版を触らず <code class="nw">docs/changes/</code> に断片を置き、区切りで版を出す PR 1 本が断片を改版履歴へ移して版を上げる。CI は main への push でも回る。<br>変えた: フェーズの切り方を目録のフェーズの原本（<code class="nw">legend.phases</code>）1 か所から読むようにし、WBS の第 1 階層・WBS の行の工程・大日程・全体テスト計画の段・PJ 計画書の工程の表を、原本の単位（基本設計・詳細設計・実装と単体テスト・内部結合テスト・外部結合テスト・総合テスト・受入テスト）にそろえた。<br>変えた: 成果物の置き場所をフェーズに沿う木にし、設計を基本設計と詳細設計、テストをテストの段（テスト計画・単体・内部結合・外部結合・総合・受入・移行）のフォルダに分けた。インフラの文書は作る工程に、移行計画書・移行手順書は <code class="nw">60-移行</code> に、補足資料は <code class="nw">00-共通/補足資料</code> に移した。結合テスト仕様書は内部結合テスト仕様書（DOC-T03）と外部結合テスト仕様書（DOC-T08）に分け、受入テスト仕様書（DOC-T09）を足した。<br>足した: 途中から参画する人向けの案件概要（DOC-X05。社内向けの HTML）を <code class="nw">render.py</code> が原本から作るようにし、要件や決定が変わったときの影響を「起点の ID × 下流の文書」の組で記録して確かめる仕組み（<code class="nw">impact.py --stage</code>・<code class="nw">--record</code>・<code class="nw">confirm</code>）と、その検査 OB1・OB2・OB5 を足した（backlog 132）。<br>足した: 指摘と直しを Skill にした。汎用版を直す作業の進め方 <code class="nw">.claude/skills/harness-dev</code> と、案件に配る客先が読む文書の語と出し方 <code>payload/.claude/skills/customer-docs</code> を足した（後でやること 344）。<br>足した: 案件リードに、人から受けた指摘の進め方と進め方の L12〜L18 を持たせ、汎用版を直す統括と案件のどの統括も起動のたびに同じ進め方と核の考えを読むようにした（後でやること 346）。<br>足した: 汎用版の CI に、凍結の直前の形の見本の案件で凍結の検査がエラー 0 件になることを確かめるテストを足した（後でやること 351。案件に配る中身は変わらない）。<br>足した: 知見の索引を語で引く道具（<code class="nw">tools/knowledge.py</code>）と、方法・実務の記事を調べるときに先に索引を引く手順（HARNESS.md・担当の方法の節）を足した（後でやること 357）。<br>足した: 新しい案件を立ち上げたら、クラウドの環境に読む源を一緒に持たせ、環境の組をオーナーに出す 1 段を、案件を作る Skill の終わりと案件リードの「始める」（初回）に足した。<br>足した: build の周に TDD と BDD の二重の輪を入れ、案件の CI で止めるようにした。ヘッドレスで回すときに裏の担当を 10 分で打ち切らせない環境変数も付けた（後でやること 359・362）。<br>足した: 統括の進め方に二重の輪の行を足した。案件の統括の <code class="nw">conduct.md</code> L6 は実装の段を TDD と BDD の二重の輪で回させ、汎用版の統括の <code class="nw">root-lead.md</code> R8 は道具を直す担当にも落ちるテストを先に書かせて赤と緑を別のコミットにさせる。<br>足した: 結合テストを内部結合と外部結合に分け、総合テストと合わせた 3 つの段ごとに、設計の原本から要るシナリオを導き、足りない行を ID で出す検査（spec_check の LV1〜LV4）と、外部結合テスト仕様書・総合テスト仕様書の原本と章の表を足した。<br>足した: PJ 管理チーム（<code class="cc nw">/pm-team</code>）を足した。PJ を始める前の取り決め（開発方式・PJ 管理ツール・会議ツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制・社内の見積の前提）を PM と壁打ちで決めて合意の状態つきで原本に持ち、PJ 運営ガイドライン（DOC-P19）・PJ 計画書・会議体一覧・見積内訳（社内用）に流す。初回は要件定義チームより前に回る。<br>直した: 手引きの頁（Pages）の図を、案件の文書と同じ部品（<code class="nw">tools/fig_zoom.py</code>）で拡大・縮小・全画面にできるようにし、左に詰まっていた図を本文の幅の中で中央に置いた。<br>直した: 成果物定義書（DOC-X04）の一覧の表を 1 行 1 件に収めた（全 52 件の見本で 13 枚 → 4 枚、全体 44 枚 → 36 枚）。<br>直した: 改版履歴の断片の検査（<code class="nw">bin/release.py check</code>）が、頁を足した普段の PR を「docs/changelog.html を直接直さない」で止めるのを直した。生成物の HTML は見ず、原本の <code class="nw">docs/changelog.md</code> と <code class="nw">harness.yaml</code> の版だけで決める。<br>直した: 案件の CI（<code class="nw">ci.yml</code>）を、道具の試験（全部のときは 6 組）・案件のテスト・まとめの job に分け、同期の PR が 30 分の上限で打ち切られていたのを直した。<br>直した: Excel の表の見出しの行と、「目次」「1. 概要」のような題の行の高さを、字の大きさと折り返しの行数から決めるようにした。前は高さの指定が無く、字が上下の罫線に触れて見えていた。<br>直した: 単体テストの抜けの検査（<code class="nw">spec_check.py --build</code> の U3）が、まだ作っていないほかの feature の単体テスト仕様（UT）まで抜けと数えるのを直した。UT を受け持つ feature を、作るモジュール（UT の <code class="nw">target.module</code>）の機能まで見て決める。<br>直した: 同じ ID が 1 つのファイルの中に 2 回あるとエラー（Y2）にし、番号の重なった単体テスト仕様（UT）の抜けを U3 が落とさないようにした。<br>直した: フェーズの切り直し（<code>tools/wbs_plan.py phases --write</code>）が、人の決めた日付・名前・担当を動かさず、番号を持つ所を全部付け替え、途中で落ちても元に戻るようにした。<br>直した: 成果物の作り直しが、人が <code class="nw">deliverables/</code> に置いた Excel・Word などを知らせなしに消していたのを直した。消すのは道具が作ったと分かる物だけにし、ほかは残して全部の名前を警告に出す。<br>直した: 原本に引用符なしで書いた <code class="nw">no:</code>・<code class="nw">yes:</code>・<code class="nw">on:</code>・<code class="nw">off:</code> のキーが真偽値に読まれ、移行設計書の手順の番号の列が消え、用語集の例の見出しが True・False になっていたのを直した。<br>直した: 同じファイルの中の番号の重なり（Y2）のエラーの文に、何行目に何回あるかと直し方を出し、検査の文だけで直せるようにした。<br>直した: 止める役の hook が、時間切れ・例外・読めない出力のときに黙って通していたのを、「確かめられなかった」と書いて止めるようにした。<br>直した: 記録（<code class="nw">.harness/made-files.txt</code>）の無い最初の同期で、人が取った控え（別のフォルダの同名の写し・<code class="nw">DOC-R99_客先へ渡した版</code> のような名前の写し・写した後に直した HTML）が、道具の作った古い物とみなされて消えるのを直した。<br>直した: 文書の空の見本（雛形集）の Excel が、古い体裁のまま置かれていたのを直した。見出しの行の高さなどの直しが、見本にも反映される。<br>直した: WBS の色の凡例で、「未着手」「超過の実績」「L1 フェーズ」など一部の札の字が上に寄り、端が欠けて見えていたのを直した。<br>直した: 案件が目録（<code class="nw">docs/documents.yaml</code>）を自分で直していて、同期で目録が衝突として残ったときに、インフラの 4 文書（DOC-I01・I02・I11・I12）がレビュー指摘表ごと <code class="nw">90-その他/</code> へ黙って移り、衝突を解いても戻らないのを直した。前の目録には段の表（<code class="nw">legend.by_phase</code>・<code class="nw">legend.subfolders</code>）が無く、置き場所を決める表が空になっていた。<br>直した: 版を出す道具（<code class="nw">bin/release.py</code>）が、詳細の見出しを括弧の途中で切ることと、HTML を作れないときに断片を消したまま止まることを直した。<br>直した: 確定したテストの検査（<code class="nw">spec_check.py --build</code> の U4）の時間の上限を、全部の合計で 360 秒から、feature の組ごとに 900 秒にした。（下の「0.9.0 の詳細」）</div></td>
+</tr>
+<tr>
 <td data-label="版">0.8.5</td>
 <td data-label="日付">2026-12-25</td>
-<td data-label="PR">#92</td>
+<td data-label="PR"><div class="cw xl">#92</div></td>
 <td data-label="変更の概要"><div class="cw xl">Excel の設計書に貼った図が、後の表や注記にかぶるのを直した。機能仕様の図と表は 1 つ 1 枚のシートに分けた（下の「0.8.5 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.8.4</td>
 <td data-label="日付">2026-12-25</td>
-<td data-label="PR">#81</td>
+<td data-label="PR"><div class="cw xl">#81</div></td>
 <td data-label="変更の概要"><div class="cw xl">客先に出す見積の金額を千円の単位で切り上げ、合計を内訳の和にした。人日を出す社内の表と図に換算の人月を並べた（下の「0.8.4 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.8.3</td>
 <td data-label="日付">2026-12-25</td>
-<td data-label="PR">#86</td>
+<td data-label="PR"><div class="cw xl">#86</div></td>
 <td data-label="変更の概要"><div class="cw xl">WBS の日付を全部のシートで西暦 4 桁の形にそろえた。要件定義の文書の行は、章の連続した範囲で 3 行以内にした（下の「0.8.3 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.8.2</td>
 <td data-label="日付">2026-12-25</td>
-<td data-label="PR">#94</td>
+<td data-label="PR"><div class="cw xl">#94</div></td>
 <td data-label="変更の概要"><div class="cw xl">実装の周の途中で、単体テストの検査（U3）がまだ作らない分の全部を求めて CI が赤になるのを直した。4 桁の UT 番号を 3 桁に切って読むのも直した（下の「0.8.2 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.8.1</td>
 <td data-label="日付">2026-12-25</td>
-<td data-label="PR">#91</td>
+<td data-label="PR"><div class="cw xl">#91</div></td>
 <td data-label="変更の概要"><div class="cw xl">手順書に「クラウドで動かす」を足した。PC を閉じても運営を続けるための全体の図・環境の分け方と理由・統括の始め方と頼み方・クラウドの制約と回り道を書いた（下の「0.8.1 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.8.0</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#56</td>
+<td data-label="PR"><div class="cw xl">#56</div></td>
 <td data-label="変更の概要"><div class="cw xl">成果物の置き場所を、日本語の工程のフォルダと 1 文書 1 フォルダに変えた。案件は同期の後の作り直しで全部の生成物が移る（下の「0.8.0 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.34</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#66</td>
+<td data-label="PR"><div class="cw xl">#66</div></td>
 <td data-label="変更の概要"><div class="cw xl">成果物定義書（PowerPoint）を足した。作成する成果物ごとに、章に何を書くかと範囲・粒度を示し、客先が読む文書には社内の語を出さない（下の「0.7.34 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.33</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#84</td>
+<td data-label="PR"><div class="cw xl">#84</div></td>
 <td data-label="変更の概要"><div class="cw xl">設計の凍結の検査が、凍結の後の実装で作る画面の共通の置き場を求めて、凍結が打てないのを直した（下の「0.7.33 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.32</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#82</td>
+<td data-label="PR"><div class="cw xl">#82</div></td>
 <td data-label="変更の概要"><div class="cw xl">パワポの続きのある表と HTML の印刷で、頁の切れ目の前後に 1〜2 行だけが残らないようにした（下の「0.7.32 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.31</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#80</td>
+<td data-label="PR"><div class="cw xl">#80</div></td>
 <td data-label="変更の概要"><div class="cw xl">客先向けの文書に道具が出す社内の語を外し、「PR」は「変更の確認依頼」と書くようにした。道具の文に社内の語が出たら汎用版の CI で落ちる（下の「0.7.31 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.30</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#69</td>
+<td data-label="PR"><div class="cw xl">#69</div></td>
 <td data-label="変更の概要"><div class="cw xl">方法の台帳を足した。分野の実務の方法 109 件と出典（規格・公的な手引き・実務の記事）を 1 つの台帳に持ち、方法が当たっているかを検査とテストの有無から道具が計算する（当て率 11 / 106）。新しく足す担当・点検表・観点・検査は方法の ID か「方法なし」の区分を持たないと CI で落ちる。ID の形の定義に方法の ID を足し、ほかの形が方法の ID の一部を読まないようにした</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.29</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#71</td>
+<td data-label="PR"><div class="cw xl">#71</div></td>
 <td data-label="変更の概要"><div class="cw xl">レビュー指摘表（DOC-P15）を作り直し、変更管理台帳（DOC-P18）を新しく作った。工数は発注元と開発側の両方が台帳に書いて集計し、内部レビューの指摘は社内の台帳に分ける（下の「0.7.29 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.28</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#79</td>
+<td data-label="PR"><div class="cw xl">#79</div></td>
 <td data-label="変更の概要"><div class="cw xl">システム化業務フローの対の表と業務全体図の表で、業務名の列が潰れるのを直した。汎用版の PR の CI でも、この種類の崩れが止まるようにした（下の「0.7.28 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.27</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#65</td>
+<td data-label="PR"><div class="cw xl">#65</div></td>
 <td data-label="変更の概要"><div class="cw xl">PJ 計画書（DOC-P01）に第 5 部「開発計画」を足し、第 4 部の文書管理を書き直してレビューの話を「レビュー管理」に分けた（下の「0.7.27 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.26</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#67</td>
+<td data-label="PR"><div class="cw xl">#67</div></td>
 <td data-label="変更の概要"><div class="cw xl">人が直した文書や当日の実績を原本に取り込むときに、新しい値を黙って古い値に戻さないようにした。書こうとしている項目が後から変わっていれば止まる。人が決める指定は、任せている間は道具が断る（下の「0.7.26 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.25</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">#64</td>
+<td data-label="PR"><div class="cw xl">#64</div></td>
 <td data-label="変更の概要"><div class="cw xl">システム化業務フロー（誰が・どのシステムを使って・何をするか）を足した。システム要件定義書の 1.1 章に業務の全体、基本設計書の Excel に業務ごとの手順を出す（下の「0.7.25 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.24</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">案件の CI の見かけの検査（visual-check）を速くし、変換の失敗を合格にしないようにした。雛形の見本が古いまま残らないように CI で照合する（下の「0.7.24 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.23</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">前に作った案件や、原本と設定を書き換えた案件で、配るテストが落ちるのを直した。道具の出力は変えない（下の「0.7.23 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.22</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">業務要件定義書（DOC-R01）の 3 章の最初に業務全体図（誰が・どこで・何を・どのシステムで）を足した。HTML とスライドに出す（下の「0.7.22 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.21</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">参照の検査が画面の ID を読んでいなかった不具合を直し、ID の形の定義を <code class="nw">tools/id_shapes.py</code> の 1 か所にまとめた。形の違う参照は新しい検査 Y6 で出す（下の「0.7.21 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.20</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">画面の共通部品を、設計の段で AI が自分で決める仕組みを足した。画面の型・共通部品・共通メッセージを原本に持ち、繰り返しを数える道具と検査 UI1〜UI8・UI10〜UI15 を足し、型ごとに 1 本を先に書いてから残りの画面を並べる回し方にした</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.19</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">生成物の小さな見た目の直し。ID を名前に置き換えた所の余分な空白を詰め、英字のまま出ていた項目名に日本語の見出しを持たせた（下の「0.7.19 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.18</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">配るテストが案件の原本と設定で結果を変えるのを直し、設定を置いた写しで配るテストを回すテストを汎用版の CI に足した（下の「0.7.18 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.17</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">部分の凍結で、原本の値がカンマで切れて読まれる指摘（Y5）が対象外に下がらないようにした（下の「0.7.17 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.16</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">承認の検査を 2 件直した。部分の凍結は凍結する feature に関わる指摘だけで止める。内部の問合せの混入（Q5）は短い問い・語尾や全角半角の違い・内部だけの語も拾う（下の「0.7.16 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.15</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">デプロイのモードが <code class="nw">local</code> の案件は外に公開するコマンドを止め、アプリの依存の定義と lock は <code class="nw">env-engineer</code> だけが書くようにした。承認の API・枝の保護の書き込みと、手元の口を外に出すトンネルは、どのモードでも止める（下の「0.7.15 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.14</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">実装チームの「赤」を、落ちた理由で分けて確かめる道具 <code class="nw">tools/red_check.py</code> を足した。build-loop の段 1 は、テストの誤り・未確認・実装の前から通るテストが 0 件でないと確定しない（下の「0.7.14 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.13</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">原本の YAML で、流れの書き方の値がカンマで切れて読まれる誤りを <code class="nw">spec_check</code> の Y5（エラー）にし、直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。見本と空の原本の雛形も直した（下の「0.7.13 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.12</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）。あわせて、配るテスト <code class="nw">test_docstruct.py</code> が案件のテーラリングで落ちないようにした</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.11</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">トレーサビリティマトリックス（DOC-R15）の原本と Excel 4 シート、検査 MG1 を足した（マイグレーションチームの段 3 の最初。下の「0.7.11 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.10</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">業務フローで線が箱の文字を横切る所を、列の間・段の間の通り道で引き直すようにした（backlog 152。下の「0.7.10 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.9</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">案件の CI を見直した。道具のテストは同期の PR でだけ全部を回し、ふだんの PR は重いものを外す。<code class="nw">test</code> に PostgreSQL 17 を足した。<code class="nw">visual-check</code> は形式の組ごとの job に分けた（下の「0.7.9 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.8</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">WBS の Excel の「取込の基準」が書き換わっていれば取り込みを止める。位置づけの図が下限の字でも入らないときは、箱の余白を詰めて 1 枚に入れる（下の「0.7.7 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.7</td>
 <td data-label="日付">2026-12-24</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">守りの穴をふさいだ。前置きの語（<code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> など）・<code class="nw">uv run</code>・<code class="nw">find -exec</code> の後ろの書き込みを見る。取り込みの道具は、案（<code class="nw">plan.json</code>）の書き先と移すファイルを範囲の中に限る（下の「0.7.7 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.6</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">テーブル名の決まり（命名規則表のテーブル名の部）と、物理名の検査 D11.物理名を足した。設計の承認で止まる（残す理由を書けば通る）（下の「0.7.6 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.5</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code>・<code class="nw">render.py</code>・<code class="nw">render_slides.py</code> は、指定が無ければ本物の Office を使わない。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py</code> の <code class="nw">link</code> の字下げと空の原本への <code class="nw">merge</code> を直す（下の「0.7.5 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.4</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">様式の名前（IPA様式・デジタル庁様式）をファイル名から外した（6 文書。下の「0.7.4 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.3</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">成果物の置き場所（工程のフォルダ・レビュー指摘表・取り込みの置き場所）を道具 <code class="nw">tools/deliverable_paths.py</code> の 1 か所で決めるようにした。出力は変えていない（下の「0.7.3 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.2</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">成果物のディレクトリの組み替え（backlog 123）の準備。今の構成の動きを固定するテストと新しい構成の期待を先に足し、リンク切れの検査 <code class="nw">tools/site_links.py</code> と試しの案件の写しの E2E を足した。道具の出力は変えない（下の「0.7.2 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.1</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">0.4.16〜0.7.0 の手引きと記録をそろえた（文書だけの版。下の「0.7.1 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.0</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">マイグレーションチーム（<code class="cc nw">/mig-team</code>）の最初の版。担当 2 つと入口の確かめ、目録の 10 文書と作る・作らないの初期値、現行資産の解析と現行資産一覧、現行仕様の復元と現行仕様書を足した（下の「0.7.0 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.6.1</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">WBS を目録の文書から起こし（移行のフェーズを全種別で）、Excel の直しを原本に戻せるようにした。見積に人ごとの工数と金額を足した（下の「0.6.1 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.6.0</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">案件リード（人がいない間も判断して進める統括）を足した。開くと今やるべきことが出て「進めて」で対応する。権限の表と守り、回し方の道具、Skill <code class="cc nw">/lead</code>、レビューの段上げ（下の「0.6.0 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.5.1</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">PJ 管理の道具。問合せの振り分け（回答の要る時期・回答する側。内部の問合せは社内用の別ファイル。複数シートの取り込み）・フェーズ完了の確認と台帳（DOC-P16）・移行手順書（DOC-P06）（下の「0.5.1 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.5.0</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">PJ 管理の土台を足した。案件種別・<code class="nw">scopes</code>・<code class="nw">data_migration</code> の持ち方と検査（Q1〜Q3）・テーラリングの原本と道具・テーラリングの生成と検査と WBS（W8）への反映（下の「0.5.0 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.18</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">文書ごとの空の見本（雛形集）と、それを目録・原本の形・render の仕組みから作る道具 <code class="nw">tools/blank_templates.py</code> を足した（下の「0.4.18 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.17</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">どの作業・どのチームから始める場合も、先に main の最新を取り込む決まりを足した（汎用版と案件の両方）。手元の main の遅れはセッションの始めに知らせる（下の「0.4.17 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.16</td>
 <td data-label="日付">2026-12-23</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">スライドの箇条書きを段落の箇条書きにし、句読点で改行し、文末を「。」にそろえた。インフラ方針書と設計書の重なりを消した（下の「0.4.16 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.15</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">ハーネス自身の台帳の状態の値も「済」にそろえた（回答済・反映済・送付済など）。前の「済み」も読める（下の「0.4.15 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.13</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">処理・確認・状態の呼び名を業務の漢語にする決まりと検査を足し、テーブル名をヘッダと明細の形にした（下の「0.4.13 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.11</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">WBS の Excel（DOC-P02）を直した。段を L1〜L6 にし（領域を L2 にした）、日付と状況は L1 と L6 だけに持つ。段の開始の行に背景色、線表は状況ごとの色、凡例は 1 行 1 組。成果物の行に文書 ID・章の範囲・ファイルを出し、目録に無いものを検査で知らせる（下の「0.4.11 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.10</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">同期で道具が変わっただけなのに案件の PowerPoint が「古い」になるのを直し、同期が案件の成果物を作り直すようにした。同期で分かった手順の穴も直した（下の「0.4.10 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.9</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">スライドの線の重なりの検査を、クラウドの構成図に加えて業務フローにも広げた。同じ手順から出る線の幹と、同じ手順へ入る線の合流は通す。あわせて、業務フローの生成器が端の違う線を重ねて描かないように直した（下の「0.4.9 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.8</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">検査の警告を優先度（高・中・低）に分け、フェーズゲートでの扱いを 1 つの表にした。中は「残す理由」を書いたものだけ通し、2 回のゲートに残るか直した後に再び出ると高に格上げする。税率・単価のように時期で変わる値を持つマスタの適用期間の検査（D25）と、システムが送り直しを続ける状態に人が止める操作が無い検査（D23）を足した（下の「0.4.8 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.7</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">担当のモデルを決めた（オーナー承認。アプリとインフラの全部のチーム）。統括・方式の設計（<code class="nw">system-architect</code>・<code class="nw">infra-architect</code>）・レビューの担当は opus、ほかの担当は sonnet（<code class="nw">inherit</code> をやめ、別名で書く）。同じ検査に 3 回落ちたら sonnet → opus → fable → 人へ変更の提案、の順に上げる（下の「0.4.7 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.6</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">AI のチームが使ったトークンと費用を記録と頁にする道具（<code class="nw">tools/usage_report.py</code>）と Skill <code class="nw">usage-report</code> を足した（下の「0.4.6 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.5</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">#19</td>
+<td data-label="PR"><div class="cw xl">#19</div></td>
 <td data-label="変更の概要"><div class="cw xl">Excel の罫線を整える所（doc_style.py）で、openpyxl の非推奨の <code class="nw">Border.copy()</code> を使っていたのを <code class="nw">copy.copy</code> に置き換えた。テストの警告 2,528 件はすべてこの 1 行から出ていた</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.4</td>
 <td data-label="日付">2026-12-22</td>
-<td data-label="PR">#18</td>
+<td data-label="PR"><div class="cw xl">#18</div></td>
 <td data-label="変更の概要"><div class="cw xl">移行設計書の HTML の見出しに YAML の項目名（input・output・rerun・verify）が出ていたのを直した（試しの案件の visual_check T6 の致命として見つかった。下の「0.4.4 の詳細」）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.3</td>
 <td data-label="日付">2026-12-21</td>
-<td data-label="PR">—</td>
+<td data-label="PR"><div class="cw xl">—</div></td>
 <td data-label="変更の概要"><div class="cw xl">試しの案件で設計チームを初めて回し（試しの PR #6）、独立レビュー（全体 0.65・重い 10 件）の指摘から、設計の中身を機械で見る検査を足した（下の「0.4.3 の詳細」）。文に出る表・番号の採り方・状態の行き止まり・操作した人の列（D18・D23・D24）、同じ機能の食い違い（D22）、テストの回答待ちと期待値の食い違い（TC4〜TC6）、要件の例外と API の一致（D19〜D21）。点検表・設計チームのレビューの採り直し・ヘッドレスの回し方・見かけの検査の CI を直した</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.2</td>
 <td data-label="日付">2026-12-21</td>
-<td data-label="PR">#11</td>
+<td data-label="PR"><div class="cw xl">#11</div></td>
 <td data-label="変更の概要"><div class="cw xl">インフラ方針書・設計書のクラウドの構成図（0.4.1）のスライドで、検査は通るのに読みにくかった所を直した。線が同じ所を束になって走る（同じ所から出る・入る線どうしも）・重ねた箱から出る線が回り込む・線が VPC やサブネットの枠の線の上を走る・「ロードバ／ランサー」と語の途中で折れる、の 4 つ。線は同じ道を共有せず、並ぶ線は間（5pt 前後）を取ってずらし、向かい合う箱はまっすぐ結ぶ。アイコンの右で語の途中で折れる名前はアイコンの下に置き、語が入らない列は広げる（スライドだけ）。線どうしが重なって走る（間 2pt 未満で 3pt を超えて共有）を致命の検査にした（構成図の枚。<code class="nw">check_pptx</code> と visual_check の P5） また、0.4.1 は CI のテストが 1 件落ちたままマージしていた（親の手順の誤り: CI の結果を見ずにマージのコマンドを続けて打った）。字体の無い CI で、機能仕様のシートの図 1 の見出しと行の並びが手元と変わっていた（0.4.1 で直したデータモデルと同じ種類の不具合が、並行して入った機能仕様の図に残っていた）。図の大きさを字体に依らない見積もりで決め、画像を作れないときも見出しと行の並びを同じにした</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.1</td>
 <td data-label="日付">2026-12-21</td>
-<td data-label="PR">#10</td>
+<td data-label="PR"><div class="cw xl">#10</div></td>
 <td data-label="変更の概要"><div class="cw xl">設計チームを試しの案件で回す前の、設計の中身への指摘（122）への対応（下の「0.4.1 の詳細」）。データ設計の標準（共通カラム・履歴・名前・正規化・ER）、機能仕様とバックエンドの処理・排他とデータの保護・画面の入出力、要件から設計への落とし込みと実装できるかの点検、テストの点検。要件のタグを設計の前提から外し、設計チームの入口で要件の一通りを確かめる。インフラ方針書のクラウドの構成図。レビュー指摘表の形を変え、全シートの集計を足した。試しの同期で見つかった不具合を直した</div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.0</td>
 <td data-label="日付">2026-12-21</td>
-<td data-label="PR">#8</td>
+<td data-label="PR"><div class="cw xl">#8</div></td>
 <td data-label="変更の概要"><div class="cw xl">オーナーの指摘 91〜115 への対応（下の「0.4.0 の詳細」）。基本設計を業務ごとの基本設計書にまとめ、1 件 1 ファイルの設計書を詳細設計へ移した。データモデル（概念）・移行の設計・客先のレビュー指摘表・WBS の前後関係・取り込みの入口（議事録・問合せの回答・レビュー指摘表）・共通の機能の点検を足した。スライドの文を文節で改行する。人に見せる名前から様式の名前を外した。設計チームを回した後にやることを<a href="./backlog.html">後でやること</a>にまとめた</div></td>
 </tr>
 <tr>
 <td data-label="版">0.3.1</td>
 <td data-label="日付">2026-12-20</td>
-<td data-label="PR">#7</td>
+<td data-label="PR"><div class="cw xl">#7</div></td>
 <td data-label="変更の概要"><div class="cw xl">業務要件定義書の HTML の関係者の表で、0.3.0 で足した項目 <code class="nw">abbr</code> が日本語にならず見出しにそのまま出ていたのを「略称」と出すようにした（試しの案件の同期で visual_check T6 の致命として見つかった）</div></td>
 </tr>
 <tr>
 <td data-label="版">0.3.0</td>
 <td data-label="日付">2026-12-20</td>
-<td data-label="PR">#6</td>
+<td data-label="PR"><div class="cw xl">#6</div></td>
 <td data-label="変更の概要"><div class="cw xl">オーナーの指摘への対応（文書の作り・WBS の Excel・見積のモード）と、テスト・移行の計画、基本設計の成果物、サブシステム別の版、インフラの文書とデプロイのモードを足した（下の「0.3.0 の詳細」）。用語「関門」を「フェーズゲート」に改めた</div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.4</td>
 <td data-label="日付">2026-12-20</td>
-<td data-label="PR">#5</td>
+<td data-label="PR"><div class="cw xl">#5</div></td>
 <td data-label="変更の概要"><div class="cw xl"><code class="nw">render --check</code> が、ブランチ名に <code class="nw">/</code> が入ると社内向けの頁を「中身が違う」と誤って判定するのを直した。CI（Linux のフォント・LibreOffice）でだけ出るスマホの横スクロールと、Excel の「出典と生成」のはみ出しを直した</div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.3</td>
 <td data-label="日付">2026-12-20</td>
-<td data-label="PR">#4</td>
+<td data-label="PR"><div class="cw xl">#4</div></td>
 <td data-label="変更の概要"><div class="cw xl">試しの案件の作り直しで出た崩れを直した（スマホの横スクロール、表の見出しに YAML の項目名、文字の薄さ、リンク漏れ、大日程の名前の二重）。表の見出しに項目名が出たら致命にする検査を足した</div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.2</td>
 <td data-label="日付">2026-12-19</td>
-<td data-label="PR">#3</td>
+<td data-label="PR"><div class="cw xl">#3</div></td>
 <td data-label="変更の概要"><div class="cw xl">自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した</div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.1</td>
 <td data-label="日付">2026-12-19</td>
-<td data-label="PR">#2</td>
+<td data-label="PR"><div class="cw xl">#2</div></td>
 <td data-label="変更の概要"><div class="cw xl">README を足し、見た目の検査の誤検出を直した</div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.0</td>
 <td data-label="日付">2026-12-19</td>
-<td data-label="PR">#1</td>
+<td data-label="PR"><div class="cw xl">#1</div></td>
 <td data-label="変更の概要"><div class="cw xl">汎用版 0.2.0。作成・同期のコマンド、入口 <code class="cc nw">/pj</code>、技術選定とインフラのチーム、文書の様式</div></td>
 </tr>
 </tbody>
 </table>
 </div>
+<h2 id="s-0-9-0-の詳細">0.9.0 の詳細</h2>
+<h3 id="s-PR-と-Issue-の操作を-GitHub-の-REST-だけで行う-tools-gh_rest-py-を足し-道具-Skill-と担当の定義の例-許可の表-手引きをそれに置き換えた-クラウドのセッションでは-GraphQL-を使う-gh-pr-gh-issue-が-403-になるため-後でやること-353-PR-93">PR と Issue の操作を GitHub の REST だけで行う <code class="nw">tools/gh_rest.py</code> を足し、道具・Skill と担当の定義の例・許可の表・手引きをそれに置き換えた（クラウドのセッションでは GraphQL を使う <code class="nw">gh pr</code>・<code class="nw">gh issue</code> が 403 になるため。後でやること 353）。（PR #93）</h3>
+<ul>
+<li>置き換えた道具: マージ・朝の要約・フェーズの締め・鍵の確かめ・同期・新規。案件リードがドラフトを閉じたときの受け箱の行（主語は作業名）も REST の道具の経路で書く</li>
+<li>根の統括の決まり（R4）の push の後の衝突の見方を <code class="nw">gh_rest.py pr-view</code> の <code class="nw">mergeable</code> にした</li>
+<li>案件リードの守りは <code class="nw">gh_rest.py</code> のマージ・閉じる・別のリポジトリを指す形も止める。人のセッションではマージと閉じるを毎回聞く（settings.json の ask）</li>
+<li>GraphQL の呼び方が残れば <code>tests/harness/test_no_graphql.py</code> が落ちる</li>
+</ul>
+<h3 id="s-汎用版の-PR-を-1-本ずつ待たずに並べてマージできるようにした-PR-101">汎用版の PR を 1 本ずつ待たずに並べてマージできるようにした。（PR #101）</h3>
+<ul>
+<li>道具 <code class="nw">bin/release.py</code>: <code class="nw">check</code> が PR の決まり（改版履歴と版を直接変えない・断片が要る・版を出す PR は中身を変えない）を見て、<code class="nw">build</code> が断片から表の行と詳細の節を作り、版を上げて断片を消す。標準の Python だけで動く</li>
+<li>CI（<code class="nw">ci.yml</code>）: <code class="nw">changes</code> の job で <code class="nw">release.py check</code> を回す。main への push でも全部を回し、取り込みなしで並べて入れたときの意味の衝突を拾う（main の実行は打ち切らない）。版を出すだけの PR は payload のテストの組を飛ばす</li>
+<li>手引き: <code class="nw">CLAUDE.md</code> の直すときの流れ、<code class="nw">docs/changes/README.md</code>（断片の書き方と版の出し方）、設計の 13 章</li>
+<li><strong>案件への影響は無い</strong>。汎用版の開発の流れだけで、配るもの（<code class="nw">payload/</code>）は変えていない</li>
+</ul>
+<h3 id="s-フェーズの切り方を目録のフェーズの原本-legend-phases-1-か所から読むようにし-WBS-の第-1-階層-WBS-の行の工程-大日程-全体テスト計画の段-PJ-計画書の工程の表を-原本の単位-基本設計-詳細設計-実装と単体テスト-内部結合テスト-外部結合テスト-総合テスト-受入テスト-にそろえた-PR-104">フェーズの切り方を目録のフェーズの原本（<code class="nw">legend.phases</code>）1 か所から読むようにし、WBS の第 1 階層・WBS の行の工程・大日程・全体テスト計画の段・PJ 計画書の工程の表を、原本の単位（基本設計・詳細設計・実装と単体テスト・内部結合テスト・外部結合テスト・総合テスト・受入テスト）にそろえた。（PR #104）</h3>
+<ul>
+<li>フェーズの原本: テストを単体・内部結合・外部結合・総合・受入の段に分け、別名・WBS で束ねる相手・V 字の相手・主に行う側・WBS の行の key の頭を持たせた。関連の図は今までどおりテストの 1 列</li>
+<li><code class="nw">tools/wbs_plan.py phases</code>（<code class="nw">tools/wbs_phases.py</code>）: 大日程の第 1 階層が原本の複数のフェーズを束ねていれば（設計・テスト・結合テスト）、フェーズごとに分けて番号を振り直し、WBS の行・大日程・全体テスト計画の段・見積の番号を一緒に直す。spec_check の W12（中）が束ねと順の違いを知らせる</li>
+<li>WBS の行: 外部 IF を通る結合テストのシナリオは外部結合テスト（<code class="nw">xt:</code>）、ほかは内部結合テスト（<code class="nw">it:</code>）。受入テストは発注元の実施（1 シナリオ 1 行）と開発側の支援（業務ごとに 1 行）の行を持つ。テストの段の前後は 実装 → 内部結合 → 外部結合 → 総合 → 受入</li>
+<li>PJ 計画書のスライド: 大日程が 1 枚の表に入らなければフェーズの行で枚を分ける（月の列は同じ・里程標は最後の枚）。工程ごとの金額の表は、入らなければ字を下限まで下げ、それでも入らなければ見出しを繰り返して行で枚を分ける（合計の行は最後の枚）。字は下限（10pt）より下げない</li>
+<li><code class="nw">wbs_plan.py phases</code>: 工程も名前も引けない WBS の行は始まりの日を含むフェーズに置き、下の行の無いフェーズは前後のフェーズの間の空きを期間にして、決め直すよう知らせる</li>
+<li>道具がフェーズの名前の並びを文字で持つと <code>tests/tools/test_no_phase_lists.py</code> が止める</li>
+<li><strong>同期した案件への影響</strong>: 大日程の第 1 階層を「設計」「テスト」のように束ねた案件は、同期の後に spec_check が W12 で知らせ、要件の承認・設計の承認のフェーズゲートでは中の警告として止まる。<code>uv run python tools/wbs_plan.py phases</code> で案を見て、<code class="nw">--write</code> で直す（束ねた行の下の行の入り先は名前で決め、決められない行は知らせる）。続けて <code>wbs_plan.py from-design --write</code> で外部結合テストと受入テストの行を足す</li>
+<li>切り直し（<code class="nw">wbs_plan.py phases --write</code>）が一緒に直す所を足した: <code class="nw">wbs.phase_kinds</code> の番号と工程の名前、<code class="nw">kind_steps</code> の古い工程の名前、前の版の内部結合テストの行（<code class="nw">it:</code>）のうち外部 IF を通るものの key（<code class="nw">xt:</code>）、全体テスト計画の段だけが束ねのとき、フェーズ完了台帳の名前・予定の期間・ゲートと増えたフェーズの行、見積の既定のままの作業。承認待ち・承認済のフェーズを分けることになるときは書かずに止める</li>
+<li>分けたフェーズの期間は、下の大日程の行に加えて、そのフェーズに入る WBS の行の日付も覆う（WBS の行が第 1 階層の期間からはみ出さない）</li>
+<li>切り直しの後に、作業の前後関係（<code class="nw">wbs_plan.py deps</code>）を続けて直す</li>
+<li>フェーズの名前の引き方: 「開発」も実装と読む。束ねの言葉（設計・結合テスト・テスト）は語の頭にあるときだけ束ねとみなす（「運用テスト」は束ねでない）。第 1 階層にもうあるフェーズは束ねた行から作らない。大日程に置くフェーズの無い工程の WBS の行は、作らずに知らせる</li>
+<li>spec_check の W12 が、外部 IF を通る結合テストのシナリオがあるのに <code class="nw">phase_kinds</code> に外部結合テストが無いことも知らせる</li>
+<li>見積の既定の作業（<code>templates/estimate/defaults.yaml</code>）をフェーズの原本の 1 フェーズずつに分けた。設計は IPA SEC「ソフトウェア開発データ白書 2018-2019」図表 7-1-16（工程別の実績工数の比率、新規開発）の中央値 基本設計 0.155：詳細設計 0.167、画面・機能・帳票のテストは同じ図表の結合テスト 0.199：総合テスト 0.116 で分け、作業ごとの日数の和は前と同じ。外部 IF の接続のテストは外部結合テスト、受入テストの支えは受入テスト、基盤の設計は基本設計</li>
+<li>テストの点検の表（<code class="nw">test_trace.py</code>）の結合テストの列を「内部結合テスト・外部結合テスト」と書く。担当の定義・書き方の例・全体テスト計画書の目録の概要を、単体・内部結合・外部結合・総合・受入の 5 段で書く</li>
+<li>道具の直書きの検査（<code>tests/tools/test_no_phase_lists.py</code>）が、組の中の組・束ねの言葉・担当の定義と Skill と雛形と目録の文の中の並びも見る</li>
+<li><strong>同期した案件への影響（追記）</strong>: 見積の作業を前の版の既定のまま使っている案件は、<code class="nw">phases --write</code> で既定の分けた作業に置き換わる（日数の和は同じ。金額は作業ごとの丸めで数千円ずれることがある。試しの案件で 100,386,000 円 → 100,389,000 円、契約の金額は同じ）。既定から変えた作業は分けずに知らせるので、工程（<code class="nw">phase</code>）を人が書く。<code class="nw">estimate.py days set 設計-画面</code> のように前の key を使う手順は新しい key（<code class="nw">基本設計-画面</code> など）にする</li>
+</ul>
+<h3 id="s-成果物の置き場所をフェーズに沿う木にし-設計を基本設計と詳細設計-テストをテストの段-テスト計画-単体-内部結合-外部結合-総合-受入-移行-のフォルダに分けた-PR-106">成果物の置き場所をフェーズに沿う木にし、設計を基本設計と詳細設計、テストをテストの段（テスト計画・単体・内部結合・外部結合・総合・受入・移行）のフォルダに分けた。（PR #106）</h3>
+<ul>
+<li>置き場所: <code class="nw">30-設計/31-基本設計/</code>・<code class="nw">30-設計/32-詳細設計/</code>、<code class="nw">40-テスト/40-テスト計画/</code>・<code class="nw">41-単体テスト/</code>・<code class="nw">42-内部結合テスト/</code>・<code class="nw">43-外部結合テスト/</code>・<code class="nw">44-総合テスト/</code>・<code class="nw">45-受入テスト/</code>・<code class="nw">46-移行テスト/</code>。設計は目録の <code class="nw">phase</code>、テストは新しい項目 <code class="nw">test_level</code> で決まる（<code class="nw">docs/documents.yaml</code> の <code class="nw">legend.subfolders</code>。V 字の対はフェーズの原本 <code class="nw">legend.phases</code> の <code class="nw">pairs_with</code> で、2 か所に持たない）</li>
+<li>フェーズに沿う木: <code class="nw">00-共通</code>（下に <code class="nw">補足資料</code>）・<code class="nw">10-PJ管理</code>・<code class="nw">20-要件定義</code>・<code class="nw">30-設計</code>・<code class="nw">40-テスト</code>・<code class="nw">50-実装</code>・<code class="nw">60-移行</code>・<code class="nw">70-運用保守</code>（運用と保守の文書のために空けてある）。<code class="nw">60-インフラ</code> と <code class="nw">99-補足資料</code> は無くした。インフラ方針書（DOC-I01）は <code class="nw">20-要件定義</code>、インフラ設計書・環境一覧・パラメータシート（DOC-I02・I11・I12）は <code class="nw">30-設計/31-基本設計</code>（目録の <code class="nw">phase</code>。<code class="nw">legend.by_phase</code>）。移行計画書・移行手順書（DOC-P03・P06）は目録の <code class="nw">folder: migration</code> で <code class="nw">60-移行</code>。成果物 ID は変えない</li>
+<li>案件が足した設計・テストの文書に <code class="nw">phase</code>・<code class="nw">test_level</code> が無いと、工程のフォルダの直下に置き、<code class="nw">render.py</code> が「段が決まらない」と警告する（案件の様式の手引き <code class="nw">docs/templates/README.md</code> に書いた）</li>
+<li>内部結合テスト仕様書は結合テストの原本（<code class="nw">integration-tests.yaml</code>）の全部のシナリオ、外部結合テスト仕様書は外部結合テストの原本（<code class="nw">external-tests.yaml</code>）から作る（段は原本で決まる。テストの段のシナリオの断片）</li>
+<li>位置づけの図では、外部結合テスト仕様書は外部 IF 一覧（設計の一覧の箱）に含める（図を 1 枚に入れるため）。空の原本は段ごとに置く</li>
+<li>受入テスト仕様書の原本は <code>docs/02-design/06-tests/acceptance-tests.yaml</code>（形は <code>design-docs/references/schemas.md</code>）。原本が無ければ作らない</li>
+<li>全体テスト計画の段は「結合テスト」1 行のままでも、内部結合テストと外部結合テストの 2 行でもよい（Z1）</li>
+<li><strong>同期した案件への影響</strong>: 同期の道具は、作り直しの前に置き場所を移すだけのコミットを作る（Git の移動として残り、<code class="nw">git log --follow</code> が切れない）。英語の構成からも 0.8 の構成（<code class="nw">30-設計/DOC-…</code>・<code class="nw">40-テスト/DOC-…</code>・<code class="nw">60-インフラ</code>・<code class="nw">99-補足資料</code>・<code class="nw">10-PJ管理</code> の移行の文書）からも 1 回で今の置き場所へ移り、移す前と後でファイルの数と中身は変わらない。文書とレビュー指摘表を移し、<code class="nw">結合テスト仕様書</code> のファイル名を <code class="nw">内部結合テスト仕様書</code> に直す。移した記録は <code class="nw">deliverables/_移動の記録.yaml</code>、戻すときは <code>uv run python tools/deliverable_paths.py migrate --undo</code>（作り直す前だけ）。手順や議事録に書いた古いパスは <code class="nw">deliverable_paths.py refs</code> が示し、<code class="nw">refs --apply</code> で直す</li>
+<li>2 回移した案件（英語の構成 → 0.8 → 今）でも、<code class="nw">refs --apply</code> は手順の文に残った英語のパスを今の置き場所まで 1 回で書き換える</li>
+<li>段で分ける前の名前の結合テスト仕様書（<code class="nw">DOC-T03_結合テスト仕様書.xlsx</code>）を直して <code class="nw">doc_import</code> に置くと、分ける前の形（内部結合と外部結合の全部のシナリオ）と比べる。分けた後の形と比べると行がずれ、直していない所まで差に出ていた</li>
+<li><strong>PM が決めること</strong>: 同期すると、成果物一覧に外部結合テスト仕様書（DOC-T08）と受入テスト仕様書（DOC-T09）の 2 行が「作成する・顧客提示」で増える。案件で作るかどうか（作成の要否）を PM がテーラリングで決める。受入テスト仕様書は原本（<code class="nw">acceptance-tests.yaml</code>）が無ければ作らない</li>
+<li>前から残る制約: <code class="nw">refs</code> はパーセント符号化で書いた Pages の URL（<code class="nw">%E8…</code>）を拾わない。共有した URL は人が張り直す（backlog 405）</li>
+</ul>
+<h3 id="s-途中から参画する人向けの案件概要-DOC-X05-社内向けの-HTML-を-render-py-が原本から作るようにし-要件や決定が変わったときの影響を-起点の-ID-下流の文書-の組で記録して確かめる仕組み-impact-py-stage-record-confirm-と-その検査-OB1-OB2-OB5-を足した-backlog-132-PR-83">途中から参画する人向けの案件概要（DOC-X05。社内向けの HTML）を <code class="nw">render.py</code> が原本から作るようにし、要件や決定が変わったときの影響を「起点の ID × 下流の文書」の組で記録して確かめる仕組み（<code class="nw">impact.py --stage</code>・<code class="nw">--record</code>・<code class="nw">confirm</code>）と、その検査 OB1・OB2・OB5 を足した（backlog 132）。（PR #83）</h3>
+<ul>
+<li>案件概要は 14 章（読む順・目的と目標・範囲・業務とシステムとインフラの全体・規模・体制と会議体・日程・決まったこと・まだ決まっていないこと・言葉・前回からの変化・どこに何があるか）。本文は写さず、原本と成果物へリンクする。ファイル名が <code class="nw">_</code> で始まるので Pages と成果物一覧には出ず、<code class="nw">_trace.html</code> にだけ載る（<a href="./onboarding-design.html">設計の文書</a>）</li>
+<li>原本の形に <code class="nw">plan.yaml</code> の <code class="nw">onboarding.contact</code>（任意。客先向けの PJ 計画書には出さない）・<code>docs/00-project/impact-reviews.yaml</code>・<code class="nw">onboarding-log.yaml</code> を足した</li>
+<li><code class="nw">tools/impact.py --stage 設計</code>: 起点は前の段（決定・要件）の中身が変わった ID だけ（注記の欄だけ・言い換えだけの変更は除く）、たどるのは後の段へだけ、根拠の参照はたどらない。確認済の組は起点の中身がまた変わるまで出ない。設計の行を経てだけ届く組は「後の段で確かめる組」として記録に残し、その段の <code class="nw">--stage</code> で確かめるまで関門を止める。試しの案件で 1,546 行が、<code class="nw">--stage 設計</code> で出す 135 組と後の段で確かめる 116 組（和は段で分けないときの 251 組）。原本の読みを libyaml と 1 回だけの読みにし、42.4 秒 → 2.4 秒</li>
+<li><code class="nw">spec_check.py</code> の OB1（書いた原本の 2・3・8・9 章の元の欄の欠け。高）・OB2（質問の窓口と決定の根拠の欠け、PJ 計画と範囲の原本そのものが無いこと。低で止めない）・OB5（影響の要確認の組の残り。高）。方法の台帳に MT-PM-17・MT-PM-18・MT-RQ-07 と出典 15 件</li>
+<li>独立レビューの指摘を直した: 影響の記録が無い（承認か設計の実行があるのに）・読めない・状態が決まった語でない・確かめた人か結果の無い確認済のときは、頁に 0 件と出さず「未確認（理由）」と出し、OB5 で止める。影響の組の指紋は組ごとに 1 つにし、組の下流の段より前の段にある起点の行だけから作る。段を替えて回し直しても確認済は戻らず、設計の行を直せば受け入れ・単体テスト仕様の組は戻る。段を回すたびに記録の確認済の組を全部、今の原本と比べ直し、変更の取り下げ・起点の行の削除・ID の付け替えでも戻す（言い換えだけ・注記だけでは戻さない。要確認と後の段の組は確認するまで毎回出す）。決定の行を変えたときは、決定ごとに affects の先の件数と先頭 3 件を出し、手で起点に足すよう出力に出す。原本の 1 つだけの書き方・日付のキーで落ちず、案件概要が作れなくても他の文書は作ってエラーに残す。作った日で変わる所は <code class="nw">render.py --check</code> で比べない。確かめの問いの答えは名前が合うものだけにし、無ければ「原本に書かれていない」と出す。決定の表は 80 字で切り、1280px と 390px の幅で枠に収める。大日程の図で比べないのは今月の線と期間の外の注記だけにする（フェーズの日付の作り直し忘れは止まる）。OB1 は頁に出る値で判定する</li>
+<li>設計・要件チームと統括の改訂の手順を、組の記録・<code class="nw">confirm</code>・段の終わりの OB5 が 0 件の確かめに替えた</li>
+<li><strong>同期した案件への影響</strong>: 作り直すと <code class="nw">_DOC-X05_案件概要.html</code> が増える。PJ 計画や範囲の整理の原本を書いていて、目的・体制・大日程などの欄が無い案件は、要件のフェーズゲート（<code class="nw">--release req</code>）で OB1 がエラーになる。原本そのものが無い案件は止めない（OB2 の警告）。影響の確かめの記録を作った案件は、要確認の組が残るとフェーズゲートで OB5 がエラーになる。承認か設計の実行の記録があって影響の記録が無い案件もエラーになる（<code class="nw">impact.py --stage … --record</code> で作る）。影響の記録はこの版で初めて入るので、前の版の記録の確認済が戻ることは無い（確認済が戻るときの決まりは<a href="./guide-design.html#s-2-回目以降-改訂">設計チームの頁</a>の補足）</li>
+</ul>
+<h3 id="s-指摘と直しを-Skill-にした-PR-85">指摘と直しを Skill にした。（PR #85）</h3>
+<ul>
+<li><code class="nw">harness-dev</code> は台本でテストの選び方・重い処理の絞り・push の前の検査を持つ</li>
+<li>決めごとに止める検査の名前を添え、Skill の形と挙げたテストの実在を <code>tests/harness/test_dev_skills.py</code> で確かめる</li>
+<li>担当の中で heavy.sh を通さない重い処理と /tmp の読み書きを止める hook を <code class="nw">.claude/settings.json</code> に置いた</li>
+<li>汎用版を直す Skill（harness-dev の 6 章・10 章・よくある失敗 P10）と根の決まり（<code class="nw">.claude/rules/root-lead.md</code> の R2）を、改版履歴の断片の流れ（<code class="nw">docs/changes/README.md</code>）に合わせた。古い流れの文（「未リリースの変更」に書く等）が戻ると <code>tests/harness/test_dev_skills.py</code> が落ちる</li>
+</ul>
+<h3 id="s-案件リードに-人から受けた指摘の進め方と進め方の-L12-L18-を持たせ-汎用版を直す統括と案件のどの統括も起動のたびに同じ進め方と核の考えを読むようにした-後でやること-346-PR-88">案件リードに、人から受けた指摘の進め方と進め方の L12〜L18 を持たせ、汎用版を直す統括と案件のどの統括も起動のたびに同じ進め方と核の考えを読むようにした（後でやること 346）。（PR #88）</h3>
+<ul>
+<li>案件リードに、人から受けた指摘の進め方（承認の範囲を聞き直さない・フェーズゲートの前に次の段を回さない・主語は作業名・1 枚の要約・画像を自分で開く・客先向けの語・決まりの食い違い・指摘を仕組みにする）を持たせた。受け箱の行の主語が PR の番号か担当の名前のときと、答えの出た行の聞き直しに理由が無いときは verify が止める。人の指摘は <code class="cc nw">/feedback-intake</code> で指摘の台帳に残し、どの案件にも要るものは汎用版への要望に上げる。台帳の流れ漏れは <code>tools/feedback_ledger.py check</code> が止める（後でやること 346）</li>
+<li>案件リードの進め方に L12〜L18（マージの前と後・担当の回し方・自分で気づいた問題の台帳・取り返せない操作と再開の控え・言葉と記録・段上げとレビュー・人を待たずに進める）を足した。汎用版を直す統括は、根の CLAUDE.md から同じ進め方と根だけの決め（<code class="nw">.claude/rules/root-lead.md</code>。版・マージ・同期・worktree・担当の起こし方）を読む。自分で気づいた問題の行に実測と測り方が無いと台帳の検査が止める（FL7）。統括の手元の決まりと進め方の対応表を確かめる <code class="nw">bin/conduct_map.py</code> を足した（後でやること 346-4）</li>
+<li>汎用版から作った案件のどの統括も起動のたびに核の考えを読むようにした（<code>.claude/skills/lead/references/principles.md</code> の P1〜P6。方法と出典・一段高い視座・目指す姿・TDD と BDD の同居・読む源）。<code class="nw">.claude/HARNESS.md</code> から principles.md と conduct.md を @ で読み込み、案件の CLAUDE.md からたどれることを試験で見る</li>
+</ul>
+<h3 id="s-知見の索引を語で引く道具-tools-knowledge-py-と-方法-実務の記事を調べるときに先に索引を引く手順-HARNESS-md-担当の方法の節-を足した-後でやること-357-PR-96">知見の索引を語で引く道具（<code class="nw">tools/knowledge.py</code>）と、方法・実務の記事を調べるときに先に索引を引く手順（HARNESS.md・担当の方法の節）を足した（後でやること 357）。（PR #96）</h3>
+<ul>
+<li>源（索引のファイル・URL・読むだけで付けたリポジトリの写し）は案件の project.yaml の <code class="nw">knowledge.sources</code> か環境変数で渡す。配る既定は空</li>
+<li>写しなら <code class="nw">--body</code> で文書の本文も引く</li>
+</ul>
+<h3 id="s-新しい案件を立ち上げたら-クラウドの環境に読む源を一緒に持たせ-環境の組をオーナーに出す-1-段を-案件を作る-Skill-の終わりと案件リードの-始める-初回-に足した-PR-98">新しい案件を立ち上げたら、クラウドの環境に読む源を一緒に持たせ、環境の組をオーナーに出す 1 段を、案件を作る Skill の終わりと案件リードの「始める」（初回）に足した。（PR #98）</h3>
+<ul>
+<li>クラウドで動かす頁に「新しい案件を立ち上げたとき（環境の組）」を足した</li>
+<li>一緒に持たせる読む源は、案件・汎用版・知見の源・案件をまたいで残す決まりと記録の置き場（非公開）</li>
+</ul>
+<h3 id="s-build-の周に-TDD-と-BDD-の二重の輪を入れ-案件の-CI-で止めるようにした-PR-99">build の周に TDD と BDD の二重の輪を入れ、案件の CI で止めるようにした。（PR #99）</h3>
+<ul>
+<li>二重の輪: 手順（<code class="nw">build-loop</code> の 2.5 節）・担当の定義・案件の CI の検査（<code class="nw">tools/loop_check.py</code> の DL1〜DL6。PR で落ちる）・赤の記録の行（<code class="nw">red_check.py --trailer</code>）・方法の台帳（MT-TS-14・MT-IM-06）（後でやること 359）</li>
+<li><strong>同期した案件への影響</strong>: 案件は同期の後、build の枝のコミットを 2.5 節の形にする。今の build の枝に掛けると落ちるので、次の周から 2.5 節の形にするか、今の枝の分を <code class="nw">loop_allow</code> に書くかを決める</li>
+<li>ヘッドレス（<code class="nw">claude -p</code>）で回すとき、裏の担当を 10 分で打ち切らせない環境変数 <code>CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0</code> を <code>CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1</code> と一緒に付けるようにした（案件リードの起動の台本・Actions の build-loop・build-loop と design-team の手順・手順書。後でやること 362）</li>
+</ul>
+<h3 id="s-統括の進め方に二重の輪の行を足した-PR-100">統括の進め方に二重の輪の行を足した。（PR #100）</h3>
+<ul>
+<li><code class="nw">conduct.md</code> L6 を止めるのは、案件の CI の <code class="nw">tools/loop_check.py</code>（DL1〜DL6。二重の輪の手順と検査の変更で入る）</li>
+<li><code class="nw">root-lead.md</code> R8 を止める検査は無い（汎用版の CI は自分の PR のコミットの順を見ない）</li>
+</ul>
+<h3 id="s-結合テストを内部結合と外部結合に分け-総合テストと合わせた-3-つの段ごとに-設計の原本から要るシナリオを導き-足りない行を-ID-で出す検査-spec_check-の-LV1-LV4-と-外部結合テスト仕様書-総合テスト仕様書の原本と章の表を足した-PR-103">結合テストを内部結合と外部結合に分け、総合テストと合わせた 3 つの段ごとに、設計の原本から要るシナリオを導き、足りない行を ID で出す検査（spec_check の LV1〜LV4）と、外部結合テスト仕様書・総合テスト仕様書の原本と章の表を足した。（PR #103）</h3>
+<ul>
+<li>段の定義は JSTQB FL 2.2.1 がテストレベルを区別する 5 つの属性（テスト対象・テスト目的・テストベース・欠陥と故障・アプローチと責務）で書いた（design-docs の schemas.md「テストの段」。方法の台帳 MT-TS-15）</li>
+<li>内部結合（<code class="nw">integration-tests.yaml</code>・IT-NN）は画面の遷移と業務フローの機能の受け渡し、外部結合（新しい <code class="nw">external-tests.yaml</code>・XT-NN）は外部 IF ごとの相手と環境と観点（正常・形式・文字コード・件数・相手の異常・再送・二重）、総合（新しい <code class="nw">system-tests.yaml</code>・ST-NN）は業務フロー・業務の終わり・総合テストの観点から導く。<code class="nw">tools/level_cover.py</code>（<code class="nw">--gaps</code>・<code class="nw">--counts</code>・<code class="nw">--check</code>）。外す行は原本の <code class="nw">not_needed</code> に理由を書く</li>
+<li>Gherkin の段のタグ <code class="nw">@外部結合</code>・<code class="nw">@総合</code>（無ければ内部結合）。<code class="nw">tests/external/</code> のテストは <code class="nw">EXTERNAL_IF_MODE=partner</code> のときだけ回る（ほかは理由つきで飛ぶ）。build-loop に「3.5 テストの段ごとのシナリオ」</li>
+<li>段は原本で決まる: 内部結合テスト仕様書（DOC-T03）は <code class="nw">integration-tests.yaml</code> の全部のシナリオと 4 章「機能のつながりとの対応」、外部結合テスト仕様書（DOC-T08）は <code class="nw">external-tests.yaml</code> の相手と環境・シナリオ・パターン・外部 IF との対応、総合テスト仕様書（DOC-T10。新しく足した。置き場所 <code class="nw">40-テスト/44-総合テスト/</code>）は <code class="nw">system-tests.yaml</code> のシナリオ・手順・業務フローと観点との対応。段を返す所は <code class="nw">level_cover.scenario_levels</code> の 1 か所にし、仕様書・WBS・<code class="nw">test_trace</code>・検査が同じ答えを使う。新しい結合テストの原本には <code class="nw">level</code> を書かない</li>
+<li>WBS の案は、内部結合の行を <code class="nw">integration-tests</code>、外部結合の行を <code class="nw">external-tests</code>、総合の行を <code class="nw">system-tests</code>（無ければ全体テスト計画の観点）から起こす。<code class="nw">test_trace</code> も外部結合と総合の原本を読む。段の名前はフェーズの原本（<code class="nw">legend.phases</code>）だけから引く。結合テストを 2 段に分けるよう言う検査はフェーズの W12 だけに置く</li>
+<li>数え方は ID を並べるだけで通らないようにした（独立のレビューの指摘）。内部結合はパターンの <code class="nw">links</code> に書いたつなぎだけを「つなぎを申告した（手順との照合はしていない）」と数え、両方の ID を含むだけは「両方を含むが、通るかは未確認」（LV1.未確認。設計の承認でエラー）。業務フローの機能の受け渡しに、同じ手順の中・業務をまたぐ（<code class="nw">next_process</code>）・データの受け渡し（CRUD で書いた表を後の機能が読む組）を足し、CRUD で渡す業務のデータの無い組とメニューの画面との行き来は「要らない（情報）」にした。外部結合と総合は、空の期待値・形だけの期待値・同じ期待値の写し・前提のデータの抜けを言い、総合は業務の手順を <code class="nw">steps</code> で通さない業務と終わりを数えず、1 つのパターンに同じ業務の終わりを 2 つ並べるとエラーにした。通っていない業務フローの分岐は情報で数える</li>
+<li>外す理由が「なし」「-」・8 字未満の行は外さない。外した観点は <code class="nw">--counts</code> と表に出す。再送は <code class="nw">retry.times</code> が 1 以上の IF だけに求め、相手の窓口・つなぐ日程が未定なら問合せの番号を求める。読めない原本は「読めない」で止め、機能の一覧が無ければ「見ていない」と出す</li>
+<li>外部結合を相手とつながずに飛ばした本数を「外部結合 未実施 N 本」として pytest の終わりの要約・CI の要約・<code class="nw">--counts</code>・外部結合テスト仕様書の注記に出す（飛ばしは合格に数えない）。build の二重の輪の検査（DL5）は、<code class="nw">@外部結合</code> のシナリオを <code class="nw">tests/external/</code> の結び付けだけで数え、<code class="nw">@総合</code> のシナリオは結び付けを求めず「総合 未実施 N 本」として出す</li>
+<li>外部結合の回した記録（パターンの <code class="nw">ran: [{with, date, result}]</code>）は書いた順の並びとし、いちばん下の本物の記録が合格で、どの行にも日付・結果の欠けや誤り（実在しない日付・前の行より戻る日付を含む）が無いときだけ済みに数え、「不合格 N 本」「記録の不足 N 本」を未実施と別に出す。知らないキーと値はエラー。前か後の機能が業務の表に書かない受け渡し（判定の結果を戻り値で渡す機能）は、CRUD で決められないので要る行に残す</li>
+<li><strong>同期した案件への影響</strong>: 設計の原本（functions.yaml）がある案件では spec_check に LV の警告が出る（設計の承認 <code class="nw">--release spec</code> ではエラー）。外部結合・総合の原本を書くまでは段ごとに 1 行ずつ出る。内部結合の IT にパターンの <code class="nw">links</code> が無い案件では、つなぎごとに LV1.未確認 の警告が出る（試しの案件の写しで 73 行）。build の入口（<code>level_cover.py --check --build</code>）は、段の原本の前に凍結した仕様では止めずに数を出す。成果物の一覧と成果物定義書に総合テスト仕様書（DOC-T10）の行が増える。外部結合テスト仕様書（DOC-T08）は外部 IF 一覧があれば、外部結合テストの原本がまだ無くても作り、4 章に外部 IF ごとの要る観点を足す候補として出す（1〜3 章は空。総合テスト仕様書も業務要件定義があれば同じ）。外部結合・総合テスト仕様書は、シナリオの原本が無いか 0 本なら、外部 IF 一覧や業務要件が承認の時から変わっていなくても成果物一覧で「未着手」になる（前の版の結合テストを外部結合に数えた分があれば「作成中」）。総合のパターンの <code class="nw">steps</code> は業務フローの手順の ID を指すので、手順に ID の無い前の版の案件は、手順に ID を付けるまで LV3 を満たせない（<code class="nw">level_cover.py --gaps</code> で行の数が出る。<code class="nw">--release spec</code> で止まる）</li>
+<li>前の版で承認済だった外部結合テスト仕様書は、シナリオを <code class="nw">external-tests.yaml</code> に移して承認し直すまで「作成中」と出る</li>
+<li><strong>前の版の結合テストの移し方</strong>: <code class="nw">external-tests.yaml</code> が無い案件では、外部 IF（<code class="nw">interfaces</code>）を持つか <code class="nw">level: 外部結合</code> の結合テストを外部結合に数え、<code class="nw">ran</code> も外部結合の実績に数える（仕様書・WBS・実績の本数だけ。外部 IF の観点が足りたことには数えないので「外部結合テストの原本が無い。N 行要る」は残る）。spec_check の知らせに移す IT の ID が全部並ぶ
+  1. 並んだ IT を <code class="nw">ran</code> ごと <code class="nw">external-tests.yaml</code> の XT-NN に移し、<code class="nw">level</code> を消し、パターンに観点 <code class="nw">aspect</code>、シナリオに相手と環境 <code class="nw">partners</code> を足す。<code class="nw">level: 内部結合</code> の IT（模擬でつなぐ）は <code class="nw">level</code> を消してそのまま残す
+  2. <code class="nw">external-tests.yaml</code> を置いた後に <code class="nw">level: 外部結合</code> が残っていれば移し残しのエラー（LV1）、ほかの値の <code class="nw">level</code> もエラー。<code class="nw">level</code> の無い外部 IF の IT は止めずに並べて知らせる（LV1.模擬。模擬でつなぐ内部結合なら、このままでよい）
+  3. <code class="nw">level_cover.py --counts</code> で外部結合の本数と実績が移す前と同じことを確かめる</li>
+</ul>
+<h3 id="s-PJ-管理チーム-pm-team-を足した-PR-105">PJ 管理チーム（<code class="cc nw">/pm-team</code>）を足した。（PR #105）</h3>
+<ul>
+<li>取り決めの原本 <code class="nw">docs/00-project/kickoff.yaml</code>（点検表 <code>templates/checklists/pj-kickoff.yaml</code>・道具 <code class="nw">tools/kickoff.py</code>）。値は 1 か所にだけ書き、文書の置き場所は PJ 計画、会議体と体制は関係者、社内の見積の前提は見積の原本を引く</li>
+<li>検査 PK1〜PK7（spec_check）: 未記入（未定・TBD・検討中・- も未記入と数える）と値の形の誤り・合意の相手と日の無い合意・期限の無い未合意・中身の無い対象外の理由・合意の期限を過ぎた未合意・指す原本の欠け・客先向けの文書への社内だけの値の混入（語と値が同じ行ならエラー、語だけ・値だけは警告 PK4.語・PK4.値。社内向けの文書は見ない）・アジャイルの契約前の確認の結果が済でない・公開のリポジトリの架空の印の無い名前（PK6。エラー）・決める人と窓口の名前の欠け（PK7。警告）。取り決めの原本が空・辞書でない・読めないときも PK1 で止まる</li>
+<li>要件定義のフェーズ完了の条件に「取り決め」（PK1〜PK6 が 0 件で、未合意の単位が無い）を足した。取り決めの原本が無い案件は対象外</li>
+<li>参画者は名前で書く。関係者の原本の参画者の表に <code class="nw">name</code>・<code class="nw">side</code>（所属）・<code class="nw">period</code>（参加する期間）・<code class="nw">contact</code>（連絡の手段の種類）、<code class="nw">meta.names: fictional</code>（公開のリポジトリの架空の名前の印）を書ける。名前はステークホルダー一覧（名前・所属・参加する期間・連絡の手段の列）・PJ 計画書の体制の表・体制図・会議体一覧の出る人に出る。名前の決まりは <code class="nw">.claude/rules/security.md</code> の「人の名前」の 1 か所にし、ハーネスの決まりと担当の定義はそこを指す。会議体に <code class="nw">tool</code>（会議ツール）を書ける。見積の原本: 社内の <code class="nw">pricing</code>（<code class="nw">margin_rate</code>・<code class="nw">cost_ratio</code>）を書ける。見積内訳（社内用）に原価・提示額の目安・今の金額との差の頁が出る</li>
+<li>PJ 計画書のコミュニケーションの節に「使うツール」「議事録の承認」の表、レビュー管理の節に「客先レビューの期限」の表、開発の方針の表の先頭に「開発方式」の行、会議体一覧に「会議ツール」「議事録の承認」の列が出る。合意していない取り決めの値には「（未合意）」が付き、対象外の取り決めは出ない。文書の置き場所は辞書の形（<code class="nw">{name, where, how, notify}</code>）も読む</li>
+<li>入口の Q&amp;A の範囲に「PJ 管理まで」（<code class="nw">--until pm</code>）を足した</li>
+<li><strong>同期した案件への影響</strong>: 作り直すと、取り決めの原本がある案件では PJ 運営ガイドライン（<code class="nw">_DOC-P19_PJ運営ガイドライン.html</code>）が増える。原本が無い案件でも、ステークホルダー一覧の列（名前・所属・参加する期間・連絡の手段）と、体制図・会議体一覧の出る人の名前（分からない人は「名前は未確認」）が変わる。体制図の左右は参画者の表の所属（<code class="nw">side</code>）だけで決めるので、所属の無い案件は左右の枠が空になり、図の下の「所属が未記入（N 人）」の枠に人が並ぶ。参画者の表の各人に <code class="nw">side: 発注元</code> か <code class="nw">side: 開発側</code> を書く（検査 PK7.所属 が人ごとに、部署と役割から推した案を出す。重さは低で、フェーズゲートは止めない）。レビュー記録表のどちら側の人か・見積の人の割当・業務フローのレーン・関係図・画面の地図・エスカレーションの図・会議体一覧は、所属が無ければ前と同じ見分けで読むので変わらない</li>
+<li>確かめていないこと: <code class="cc nw">/pm-team</code> を人と対話で回していない。PJ 運営ガイドラインは社内向けで Pages に出ない（出す設定は別の作業）。チームの構成図は描き直していない（backlog 382）</li>
+</ul>
+<h3 id="s-手引きの頁-Pages-の図を-案件の文書と同じ部品-tools-fig_zoom-py-で拡大-縮小-全画面にできるようにし-左に詰まっていた図を本文の幅の中で中央に置いた-PR-95">手引きの頁（Pages）の図を、案件の文書と同じ部品（<code class="nw">tools/fig_zoom.py</code>）で拡大・縮小・全画面にできるようにし、左に詰まっていた図を本文の幅の中で中央に置いた。（PR #95）</h3>
+<ul>
+<li>左に詰まっていたのは、図の段落に文の幅 42em が効いていたため</li>
+<li>案件の文書の拡大の CSS・JS も同じ部品を読む形にした。案件は汎用版を取り込んだ後に <code class="nw">render.py</code> を回せば新しくなる</li>
+</ul>
+<h3 id="s-成果物定義書-DOC-X04-の一覧の表を-1-行-1-件に収めた-全-52-件の見本で-13-枚-4-枚-全体-44-枚-36-枚-PR-97">成果物定義書（DOC-X04）の一覧の表を 1 行 1 件に収めた（全 52 件の見本で 13 枚 → 4 枚、全体 44 枚 → 36 枚）。（PR #97）</h3>
+<ul>
+<li>目的は要点（定義の <code class="nw">short_purpose</code>）を出し、読み手は成果物ごとの定義の見出しの行へ移した</li>
+<li>共通の注記は最後の表の下に置き、一覧の冒頭の文はやめた</li>
+<li>目的の全文は定義書には出さない（各成果物の冒頭の「目的」に出る）</li>
+</ul>
+<h3 id="s-改版履歴の断片の検査-bin-release-py-check-が-頁を足した普段の-PR-を-docs-changelog-html-を直接直さない-で止めるのを直した-PR-102">改版履歴の断片の検査（<code class="nw">bin/release.py check</code>）が、頁を足した普段の PR を「docs/changelog.html を直接直さない」で止めるのを直した。（PR #102）</h3>
+<ul>
+<li>生成物の <code class="nw">docs/*.html</code> は全部の頁が横の目次を持つので、頁を 1 つ足すと <code class="nw">changelog.html</code> の目次も変わる。戻すと <code class="nw">build_docs.py --check</code> が古いと言い、作り直すと検査が止めていた</li>
+<li>版を出す PR の「他の変更が混じる」の判定でも、生成物の HTML と検索の索引は数えない。HTML が原本と合っているかは <code class="nw">build_docs.py --check</code> が見る</li>
+<li><strong>案件への影響は無い</strong></li>
+</ul>
+<h3 id="s-案件の-CI-ci-yml-を-道具の試験-全部のときは-6-組-案件のテスト-まとめの-job-に分け-同期の-PR-が-30-分の上限で打ち切られていたのを直した-PR-110">案件の CI（<code class="nw">ci.yml</code>）を、道具の試験（全部のときは 6 組）・案件のテスト・まとめの job に分け、同期の PR が 30 分の上限で打ち切られていたのを直した。（PR #110）</h3>
+<ul>
+<li>必須の検査の名前は <code class="nw">test</code> のまま。<code class="nw">plan</code>・<code class="nw">tools</code>・<code class="nw">app</code> のどれかが失敗・打ち切り・飛ばしなら <code class="nw">test</code> が落ちる（<code class="nw">tools/ci_result.py</code> と、道具を使わない段の 2 か所で見る）。道具の試験のファイルが 1 つも無いときも落ちる。組ごとの結果と時間、時間切れかほかの打ち切りかは、実行の頁の要約に出る</li>
+<li>並びの指定を <code class="nw">-n auto --dist loadfile</code> から <code class="nw">-n logical --dist worksteal</code> に変えた。<code class="nw">auto</code> は物理コアの数を使うので、GitHub の 4 vCPU の実行環境で 2 本しか並んでいなかった。<code class="nw">loadfile</code> は重いファイル 1 本が最後に残り、組の時間を決めていた。汎用版の PR の CI も同じに直した（毎晩の全件は組の数だけを合わせた）</li>
+<li>組の分け方は <code class="nw">tools/ci_shard.py</code> の 1 か所。汎用版の CI も同じ物を読む（<code class="nw">bin/ci_shard.py</code> は無くした）</li>
+<li>回すテストの範囲は変えていない（同期の PR・ラベル <code class="nw">full-test</code>・道具の側の変更は全部、ふだんの PR は重いファイルを外す）</li>
+<li><strong>同期した案件への影響</strong>: 枝の保護は変えなくてよい。<code class="nw">ci.yml</code> を案件で書き換えていると衝突に出て、新しい形は入らない（前の <code class="nw">ci.yml</code> はそのまま動くが、時間切れは直らない）。<code>.harness/conflicts/.github/workflows/ci.yml</code> を元に、足した段を <code class="nw">app</code> の job へ移して取り込む</li>
+<li>案件でだけ落ちる配るテストを直した。指摘の台帳（<code>docs/00-project/lead/feedback.yaml</code>）が雛形のまま（空）であることを見ていた 1 件は、台帳の無い案件と行を書いた案件で落ちるので、雛形の確かめを汎用版の側（<code class="nw">tests/harness</code>）へ移した。選択肢の一覧（<code class="nw">docs/lists.yaml</code>）を案件から読んでいた 7 か所は、配る既定の写しを使う形にそろえた。新しい案件・台帳の無い前からある案件・中身の入った台帳の案件の 3 つの形で回すテストを足した</li>
+<li>確かめていないこと: 同期の PR での本物の所要</li>
+</ul>
+<h3 id="s-Excel-の表の見出しの行と-目次-1-概要-のような題の行の高さを-字の大きさと折り返しの行数から決めるようにした-PR-113">Excel の表の見出しの行と、「目次」「1. 概要」のような題の行の高さを、字の大きさと折り返しの行数から決めるようにした。（PR #113）</h3>
+<ul>
+<li>自前で作る Excel の全部に効く（表紙・一覧・レビュー指摘表・WBS・改版履歴）。見出しは、自前の体裁（太字・網・上下の太い罫）のセルが 2 つ以上並ぶ行で見分ける。左の項目名の行と、様式から読んだ見出しは変えない</li>
+<li>題は行の中央に置く。前は行の下に付き、「目次」の字がすぐ下の表の太い罫に触れていた</li>
+<li>WBS の見出しは 2 行目（「開始」「終了」「成果物」）が欠けていた。2 行とも読める高さにした。隠した列の見出しは数えない</li>
+<li>高さは「字の大きさ × 1.3 × 行数 + 8pt」。10pt の見出し 1 行で 21pt、12pt の題で 23.6pt になる。指定がもっと高い行は縮めない</li>
+<li>WBS の日付が「#######」になって読めない行を直した。日付の列の幅を 10 から 11 に広げ、その分をチーム・L6・L3 の列の余りから回した。字の大きさ（10pt）は前と同じで、左の表の全体の幅は、見本の WBS では前より広がらない（受入テストのシートだけ 1.8 狭くなる）。チームの名前が短く、回せる余りが足りない案件では、足りない分だけ広がる</li>
+<li>WBS の L6 の列を詰めたので、「作成（2 回目）」のような短い名前も「作成 2」と縮めて出す。元の名前はセルのコメントに残る</li>
+<li>日付の列の幅は、一番幅を取る日付（2026/12/28）が本物の Excel で入る幅から決める（<code class="nw">tools/doc_layout.py</code> の <code class="nw">date_width</code>）。全部の Excel の日付の列が足りているかを試験で見る</li>
+<li>WBS の見出しの上の線が、色の凡例の白い枠に隠れて途中で切れていた。左の表の全部の列でつながるようにした</li>
+<li><strong>同期した案件への影響</strong>: 文書を作り直すと、Excel の見出しの行が高くなる。印刷の頁の切れ目が 1〜2 行ずれることがある。原本は変わらない。列の幅が変わるのは WBS の左の表だけである</li>
+</ul>
+<h3 id="s-単体テストの抜けの検査-spec_check-py-build-の-U3-が-まだ作っていないほかの-feature-の単体テスト仕様-UT-まで抜けと数えるのを直した-PR-114">単体テストの抜けの検査（<code class="nw">spec_check.py --build</code> の U3）が、まだ作っていないほかの feature の単体テスト仕様（UT）まで抜けと数えるのを直した。（PR #114）</h3>
+<ul>
+<li>UT の <code class="nw">fn</code> の先頭の機能が、作るモジュールの機能（<code class="nw">modules.yaml</code> の <code class="nw">fn</code>）に無く、<code class="nw">fn</code> の後ろの機能にあれば、そちらで決める。例: マスタの機能を先頭に書いた移行の投入の UT は、移行の feature が受け持つ</li>
+<li><code class="nw">@FN</code> を付けた回数が複数の feature で同じなら、その中で、作るモジュールの機能の <code class="nw">@FN</code> を一番多く付けた feature に絞る。絞れなければ、今までどおりどの feature でも求める</li>
+<li>モジュールから決められない UT（<code class="nw">target</code> が無い・モジュールに機能が無い・その機能のタグを付けた feature が無い）は、今までどおり先頭の機能で求める。警告には落とさない</li>
+<li>抜けの文に、受け持ちと判定した feature とその理由を出す。情報の行は、feature ごとの UT の数と抜けの数を先頭に出す。どの feature の受け持ちにもならず、まだ求めていない UT の数も出す</li>
+<li><strong>同期した案件への影響</strong>: 抜けの件数が変わる。ほかの feature の分が消える一方で、先頭の機能がほかの feature だったために隠れていた抜けが新しくエラーになることがある（UT のテストを足す）。原本の書き直しは要らない</li>
+</ul>
+<h3 id="s-同じ-ID-が-1-つのファイルの中に-2-回あるとエラー-Y2-にし-番号の重なった単体テスト仕様-UT-の抜けを-U3-が落とさないようにした-PR-116">同じ ID が 1 つのファイルの中に 2 回あるとエラー（Y2）にし、番号の重なった単体テスト仕様（UT）の抜けを U3 が落とさないようにした。（PR #116）</h3>
+<ul>
+<li>Y2 は、別のファイルどうしの重なりだけを見ていた。単体テスト仕様のほか、要件・設計の原本の ID も同じ検査で見る</li>
+<li>番号の重なった UT は、どの行の feature の受け持ちとしても抜けを求める（後の行の受け持ちだけになっていた）</li>
+<li><code class="nw">@FN</code> の回数が同じで、作るモジュールの機能でも 1 つに絞れないときは、抜けの文の理由にそう書く</li>
+<li>Skill <code class="nw">build-loop</code> の受け持ちの決め方に、手がかりが無いときの戻し方を 2 つ足した</li>
+<li><strong>同期した案件への影響</strong>: 同じファイルの中に同じ ID の行が 2 つある案件は、Y2 のエラーが新しく出る（使っていない番号に付け直す。確定したテストの名前にある番号は変えない）</li>
+</ul>
+<h3 id="s-フェーズの切り直し-tools-wbs_plan-py-phases-write-が-人の決めた日付-名前-担当を動かさず-番号を持つ所を全部付け替え-途中で落ちても元に戻るようにした-PR-117">フェーズの切り直し（<code>tools/wbs_plan.py phases --write</code>）が、人の決めた日付・名前・担当を動かさず、番号を持つ所を全部付け替え、途中で落ちても元に戻るようにした。（PR #117）</h3>
+<ul>
+<li>人の書いた行: 第 1 階層に上げた行（例「総合テスト」「受入テスト（発注元が行う）」）は、名前・日付・担当をそのまま使う。道具が仮に置いた WBS の行の日付は、入ったフェーズの期間に収める。ただし実績か工程ごとの日付のある行は、道具の行でも予定を動かさず、期間の外なら知らせる（依存の道具 <code class="nw">wbs_deps</code> と同じ見分け）。人の書いた日付どうしが合わないとき（人の行が人の決めたフェーズの期間の外）は、直さずに「確かめる」で知らせる</li>
+<li>束ねた行（設計・テスト・結合テスト）に人が書いた値は黙って消さない。決定（<code class="nw">decision</code>）と出典（<code class="nw">source</code>）は、分けたどの行にも当てはまる根拠なので、分けた行の全部（人の書いた行も）に項目のまま写す。分けた行に別の値があれば消さずに足し、1 つしか書けない形で別の値があるときはその行を変えずに知らせる。結果は分けた行ごとに 1 件ずつ、「足した（前の値 → 後の値）」「もともと同じなので変えていない」「別の値で 1 つしか書けないので変えていない」の 3 つで「確かめる」に出し（人の行なら「人の行」と書く）、切り直しの記録の <code class="nw">bundle_values</code> にも行ごとに残す（<code class="nw">from</code>・<code class="nw">row</code>・<code class="nw">field</code>・<code class="nw">before</code>・<code class="nw">after</code>・<code class="nw">human</code>・<code class="nw">result</code>）。担当（<code class="nw">by</code>）とほかの項目は、行き先が 1 つに決まるときだけその行へ移す。決まらないときは写さず、新しく作った分けた行の注記に「前の束ねた行の担当: ○○」と残す。注記（<code class="nw">note</code>）は新しく作った分けた行の全部に写す。分けた先が人の書いた行のときは、決定と出典を足すほかは、その行を書き換えない。状態と実績（<code class="nw">status</code>・<code class="nw">actual_start</code> など）は写さない</li>
+<li>束ねた行に人が書いていた値は、分けた先が全部人の行のときも含め、束ねた行ごと・項目ごとに 1 回ずつ「確かめる」に出す（行の名前・欄・値・どこに残したか・移す先の候補）。同じ内容を切り直しの記録（<code>docs/00-project/runs/{日時}-phase-cutover.yaml</code> の <code class="nw">bundle_values</code>。知らせの全文も <code class="nw">notices</code> に残す）に書き、画面を閉じても後から読めるようにする</li>
+<li>書き込み: 計画・全体テスト計画・見積・フェーズ完了台帳の新しい中身を先に全部作り、読み直して（番号が案のとおり・人の行が変わらない・もう 1 回切り直しても変わらない）確かめてから、まとめて置き換える。どこかで書けないときや置き換えの途中で失敗したときは、全部を前の中身に戻して終了コード 1 で終わる。置き換えの途中で中断されたとき（Ctrl+C）も、全部を前の中身に戻してから止まる。もう 1 回回せば正しく終わる</li>
+<li>番号を持つ所の台帳（<code class="nw">wbs_phases.REFS</code>）を置いた。付け替える: 大日程の行の番号と先行・WBS の行のフェーズと先行・大日程のフェーズの WBS・成果物（<code class="nw">deliverables</code>）・全体テスト計画の段・見積の行・契約・作業の種類（<code class="nw">work_days.types</code>）の WBS。成果物が分けた行を指していたときは、名前 → 目録の文書の工程 → ゲートの順で行き先を決め、決まらなければ最初の先に置いて知らせる</li>
+<li>書き換えない番号: 決定の記録（<code>docs/00-project/decisions.yaml</code>）の日程の WBS は、決めた時の番号のまま残し、切り直しの後の読み替えを知らせる（何を決めたかの記録で、番号で引く道具も無いため）。会議の期間の文の番号も同じく知らせる</li>
+<li>文の中の番号と名前: 原本の YAML の文の「WBS 2〜9」のような番号と、「WBS」の語の無い文の「数字.数字」で切り直しで変わる番号（候補として。「§」「RFP」の後・「倍」や比「4.5:1」の前の物は除く）と、全体テスト計画の段の一覧の外（環境・テストのデータ・品質の目標など）で分けた段の古い名前を使う所を、書き換えずに場所を知らせる</li>
+<li><strong>同期した案件への影響</strong>: 切り直しの後の大日程の期間が、前の版より人の書いた日付に近くなる（前の版は道具の仮の日付に合わせて広げていた）。人の日付どうしの外れが「確かめる」に出たら、人が大日程か WBS の行を直す</li>
+</ul>
+<h3 id="s-成果物の作り直しが-人が-deliverables-に置いた-Excel-Word-などを知らせなしに消していたのを直した-PR-118">成果物の作り直しが、人が <code class="nw">deliverables/</code> に置いた Excel・Word などを知らせなしに消していたのを直した。（PR #118）</h3>
+<ul>
+<li><strong>見分け方</strong>: 作り直すたびに、作った物の置き場所と中身の指紋を <code class="nw">.harness/made-files.txt</code> に、名前順に 1 行 1 ファイルで書く（客先に渡す <code class="nw">deliverables/</code> には置かない）。次に消すのは、記録にあり、中身が作った時のままの物だけ。置き場所の移し替えでは記録も一緒に直る。記録に衝突の印が残る・壊れているときは、記録が無いのと同じに扱う</li>
+<li><strong>同期した案件の最初の 1 回</strong>: 記録がまだ無いので、文書の中の印（作成と更新の日時・作成者・スライドの生成器の記録・HTML の頭と終わりの形）と名前の形の両方がそろう物だけを消す。この版からは、消した物の名前も全部出す</li>
+<li><strong>同期した案件への影響</strong>: <code class="nw">.harness/made-files.txt</code> が 1 つ増える。成果物と同じコミットに入れる（Skill の commit の手順に足した。忘れると <code class="nw">render.py --check</code> が警告する）。同期の PR の本文に、作り直しの後に残っている物の名前が全部出る（移した直後の一覧は、この後に消える古い生成物が混ざるので出さない）。<code class="nw">render.py</code> は、前の構成のフォルダに残ったファイルも作り直しのたびに知らせる</li>
+<li><strong>人が生成物を手で直した場合</strong>: 今の置き場所の物は、これまでどおり作り直しで上書きされる（直しは <code class="nw">deliverables/_incoming/</code> に置いて取り込む）。目録から外れた・置き場所が変わった物に人の直しがあれば、消さずに残す</li>
+<li><strong>見分けられない物</strong>: 記録の無い最初の 1 回だけは、HTML を人が直に直した跡が分からない。目録から外れた HTML を直していた案件は、同期の前の版を Git から取り出す</li>
+<li><code class="nw">render.py --check</code> は、人が置いた物を「古い」と数えて落ちていたのをやめ、警告にした。道具が作った古い物が残っていれば、これまでどおり落ちる</li>
+<li>残した物は、名前が <code class="nw">_</code> で始まるフォルダの外にあれば Pages に出る。出さない物は <code class="nw">_</code> で始まるフォルダに置く</li>
+</ul>
+<h3 id="s-原本に引用符なしで書いた-no-yes-on-off-のキーが真偽値に読まれ-移行設計書の手順の番号の列が消え-用語集の例の見出しが-True-False-になっていたのを直した-PR-119">原本に引用符なしで書いた <code class="nw">no:</code>・<code class="nw">yes:</code>・<code class="nw">on:</code>・<code class="nw">off:</code> のキーが真偽値に読まれ、移行設計書の手順の番号の列が消え、用語集の例の見出しが True・False になっていたのを直した。（PR #119）</h3>
+<ul>
+<li>原本を読む入口を <code class="nw">tools/source_yaml.py</code> の 1 か所にし、キーは書かれた字のまま文字で読む。値の <code class="nw">true</code>・<code class="nw">false</code>・<code class="nw">yes</code>・<code class="nw">no</code> の読み方は変わらない</li>
+<li>行を書き戻す道具が原本の <code class="nw">no:</code> を <code class="nw">false:</code> に書き換えて保存する道が 13 あった。どれも書いたキーのまま残るようにした: <code class="nw">review_metrics</code>・<code class="nw">inquiries</code>・<code class="nw">review_sheet</code>（WBS の行への手順の追加）・<code class="nw">estimate</code>・<code class="nw">lead_brief</code>・<code class="nw">lead_run</code>・<code class="nw">common_check</code>・<code class="nw">legacy_scan</code>・<code class="nw">tailor</code>・<code class="nw">check_levels</code>（ゲートの記録）・<code class="nw">wbs_phases</code>・<code class="nw">wbs_sync</code>・<code class="nw">intake</code></li>
+<li>このうち初めの 4 つと、案から書き戻す共通の置き換え（<code class="nw">import_base.swap</code>。<code class="nw">intake</code>・<code class="nw">doc_import</code>・<code class="nw">runbook_sheet</code> が使う）は、書く前と後で <code class="nw">true:</code>・<code class="nw">false:</code> のキーの数が違えば書かずに止める。増えるのはキーが化けたとき、減るのは前の版で化けたキーの跡が消えるとき。減るときは「先に Y7 の行を直す」と出す。<code class="nw">intake.py --apply</code> は、問合せの候補に化けたキーが残っていれば、どの原本も書く前に止まる</li>
+<li><code class="nw">spec_check</code> に Y7（警告）を足した。前の版の道具が書き換えた <code class="nw">true:</code>・<code class="nw">false:</code> のキーを、行と元のキーの見込み（yes か on・no か off）つきで知らせる。元の字は決められないので、原本は書き換えない。仕様を凍結するとき（<code class="nw">--release spec</code>）はエラーになり止まる</li>
+<li>Word の移行設計書・発注元の様式に流し込む文書と、原本をそのまま表にする所で、番号の列の見出しが「当てはまらない例」になるのを直した。<code class="nw">no</code> の見出しを原本の種類ごとに引く（用語集は「当てはまらない例」、移行設計書は「段」、ほかは「番号」）</li>
+<li><strong>同期した案件への影響</strong>: 引用符なしの <code class="nw">no:</code>・<code class="nw">yes:</code> を使う原本があれば、作り直すと番号と例の見出しが出る。その行を含む Excel・Word を同期の前に渡していた場合、取り込みは「原本が変わった」と止まることがあるので、作り直した文書で取り込む</li>
+<li><strong>同期したら、書き戻す道具を使う前に <code class="nw">spec_check</code> を回し、Y7 の行を元のキーに手で直す</strong>。上の確かめを通らない 8 つの道具（<code class="nw">lead_brief</code>・<code class="nw">lead_run</code>・<code class="nw">common_check</code>・<code class="nw">legacy_scan</code>・<code class="nw">tailor</code>・<code class="nw">check_levels</code>・<code class="nw">wbs_phases</code>・<code class="nw">wbs_sync</code>）は、化けたままの原本を書き戻すと、跡が消えて Y7 が出なくなることがある。見る原本は、レビュー指摘の社内の記録・問合せ・WBS・見積のほか、指示の受け箱・テーラリング・現行資産の一覧・ゲートの記録・テスト計画も入る</li>
+<li>レビュー指摘の社内の記録（<code class="nw">review-analysis.yaml</code>）で <code class="nw">false:</code> を <code class="nw">no:</code> に直すときは、同じ文書・回・番号の空の行があれば消す。前の版の取り込みが足した行で、残すと道具は空の行を読み、書いた記録が集計から消える</li>
+<li>案件で足した道具は、PyYAML を直に使わず <code class="nw">import source_yaml as yaml</code> で読む</li>
+</ul>
+<h3 id="s-同じファイルの中の番号の重なり-Y2-のエラーの文に-何行目に何回あるかと直し方を出し-検査の文だけで直せるようにした-PR-120">同じファイルの中の番号の重なり（Y2）のエラーの文に、何行目に何回あるかと直し方を出し、検査の文だけで直せるようにした。（PR #120）</h3>
+<ul>
+<li>直し方: 同じ物なら 1 つにまとめ、別の物なら 1 つを残してほかを使っていない番号に付け直す。確定したテストの名前にある番号は変えない。付け直したら、その番号を指している所（ほかの原本・feature のタグ）も直す</li>
+<li>API の番号の重なりは、場所をフォルダからのパスで出す（今まではファイル名だけだった）</li>
+<li>要件の行を広げる設計のファイル（<code class="nw">functions.yaml</code>・<code class="nw">tech-stack.yaml</code>・<code class="nw">architecture.yaml</code>）の中の重なりも言う。要件と設計に同じ ID が 1 行ずつあるのは、今までどおり誤りではない</li>
+<li><strong>同期した案件への影響</strong>: 上の 3 つのファイルの中に同じ ID の行が 2 つある案件は、Y2 のエラーが新しく出る</li>
+</ul>
+<h3 id="s-止める役の-hook-が-時間切れ-例外-読めない出力のときに黙って通していたのを-確かめられなかった-と書いて止めるようにした-PR-121">止める役の hook が、時間切れ・例外・読めない出力のときに黙って通していたのを、「確かめられなかった」と書いて止めるようにした。（PR #121）</h3>
+<ul>
+<li>タスクの完了を見る hook（H8）は、検査が 100 秒で終わらなければ完了を止め、手で打つ命令と、その後の進め方を伝える</li>
+<li><code class="nw">spec_check.py --basics</code> を足した。読めない YAML・番号の重なり・実在しない ID・Gherkin の構文のエラーだけを見る。H8 はこれを使う（試しの案件で、全体の検査は 223 秒、<code class="nw">--basics</code> を使う H8 は 14 秒）</li>
+<li>書き込み・Bash・MCP の守り（H3・H4・H13）は、入力や決まりの表が読めないときと、途中の例外でも止める</li>
+<li>起動口（<code class="nw">run.sh</code>）は、止める役の 5 本が動かなかったとき（構文エラー・部品や Python が無い）も止める。案件が <code class="nw">_common.py</code> を変えていて、同期の後に版が混ざっても守りは外れない</li>
+<li>セッションの終わりの確かめ（H6）は、案件リードの記録を確かめられないとき、知らせるだけでなく続けさせる</li>
+<li><strong>同期した案件への影響</strong>: これまで時間切れで通っていた完了が、指摘で止まることがある。<code>uv run python tools/spec_check.py --basics</code> で先に見られる</li>
+</ul>
+<h3 id="s-記録-harness-made-files-txt-の無い最初の同期で-人が取った控え-別のフォルダの同名の写し-DOC-R99_客先へ渡した版-のような名前の写し-写した後に直した-HTML-が-道具の作った古い物とみなされて消えるのを直した-PR-122">記録（<code class="nw">.harness/made-files.txt</code>）の無い最初の同期で、人が取った控え（別のフォルダの同名の写し・<code class="nw">DOC-R99_客先へ渡した版</code> のような名前の写し・写した後に直した HTML）が、道具の作った古い物とみなされて消えるのを直した。（PR #122）</h3>
+<ul>
+<li><strong>記録が無いとき</strong>: 消すのは、文書の中に道具の印があり、かつ、今と前の目録（Git の履歴の <code class="nw">docs/documents.yaml</code>）から道具が作り得る置き場所と名前の組に当たる物だけ。1 件 1 ファイルの文書は、文書のフォルダの中で、名前の頭が行の ID の形で、残りが中身の表題と合う物だけ（<code class="nw">控え_受注登録</code> のように頭を変えた写しは残る）。それ以外は残して知らせる</li>
+<li><strong>記録に衝突の印が残っているとき</strong>: 「記録が無い」とはせず、両側の読める行を合わせて使う。読めない行の物は残る</li>
+<li><strong>同期の PR の本文</strong>: 消した古い生成物の名前も全部出す（200 件を超えた分は件数と、見るための命令）。戻す命令も書く</li>
+<li><strong>同期した案件への影響</strong>: 取得した履歴が浅い（<code class="nw">git clone --depth 1</code> など）と前の目録が読めないので、目録から外れた文書の古い物が残ることがある。名前は知らせに出るので、要らなければ人が消す</li>
+</ul>
+<h3 id="s-文書の空の見本-雛形集-の-Excel-が-古い体裁のまま置かれていたのを直した-PR-123">文書の空の見本（雛形集）の Excel が、古い体裁のまま置かれていたのを直した。（PR #123）</h3>
+<ul>
+<li>原因: <code class="nw">tools/blank_templates.py</code> は、作り直した見本と置いてある見本を字だけで比べていた。体裁だけが変わった見本は「同じ」とみなして書き換えず、<code class="nw">--check</code> も合格と出していた</li>
+<li>Office のファイルは、中の部品を全部比べるようにした。行の高さ・列の幅・字の大きさ・結合・罫線・塗り・図形の位置のどれが違っても、古いと知らせる。圧縮の時刻と、画面に出ない文書情報は比べない</li>
+<li>貼った画像は、画素でなく縦横の大きさで比べる（図を描く字体は PC ごとに違うため）。大きさが同じで絵だけが変わった図は見分けられない</li>
+<li>日本語の字体が無い PC では、図を貼った見本（2 冊）を作れない。この 2 冊は字だけを比べ、「字体が無いので体裁は見ていない」と名前を出す。作り直しでも、図の入った見本を図の無い物で上書きしない</li>
+<li>見本の Excel 46 冊を作り直した（字は変わらない）。Word と PowerPoint の見本には、体裁の古いものは無かった</li>
+<li><strong>同期した案件への影響</strong>: 無い（見本は案件に配らない。案件で <code class="nw">blank_templates.py</code> を回すと、体裁だけが変わった見本も作り直される）</li>
+</ul>
+<h3 id="s-WBS-の色の凡例で-未着手-超過の実績-L1-フェーズ-など一部の札の字が上に寄り-端が欠けて見えていたのを直した-PR-123">WBS の色の凡例で、「未着手」「超過の実績」「L1 フェーズ」など一部の札の字が上に寄り、端が欠けて見えていたのを直した。（PR #123）</h3>
+<ul>
+<li>原因: 本物の Excel は、結合したセルの字を、縮尺によらず 0.48pt 上に置く。WBS は横 1 頁に収めるため 2 割ほどに縮めて刷るので、結合した札だけ字のずれが目に付いた</li>
+<li>凡例のセルは結合せず、「選択範囲内で中央」で列をまたいで置くようにした。札の色・並び・幅は変わらない</li>
+<li><strong>同期した案件への影響</strong>: 文書を作り直すと、WBS の凡例のセルの結合が無くなる。原本は変わらない</li>
+</ul>
+<h3 id="s-案件が目録-docs-documents-yaml-を自分で直していて-同期で目録が衝突として残ったときに-インフラの-4-文書-DOC-I01-I02-I11-I12-がレビュー指摘表ごと-90-その他-へ黙って移り-衝突を解いても戻らないのを直した-PR-124">案件が目録（<code class="nw">docs/documents.yaml</code>）を自分で直していて、同期で目録が衝突として残ったときに、インフラの 4 文書（DOC-I01・I02・I11・I12）がレビュー指摘表ごと <code class="nw">90-その他/</code> へ黙って移り、衝突を解いても戻らないのを直した。（PR #124）</h3>
+<ul>
+<li>目録に段の表が無いときは、移し替え（<code>tools/deliverable_paths.py migrate</code>）が 1 件も移さずに止める。止めたわけと、解く所（<code>.harness/conflicts/docs/documents.yaml</code> と見比べて衝突を解き、文書の行の phase・test_level も新しい目録から写す）と、打つ命令（<code>uv run python tools/render.py --office-fit off</code>）を出す</li>
+<li>作り直し（<code class="nw">tools/render.py</code>）も、何も作らずに同じ案内で止める。出し先を変えたとき（<code class="nw">--out</code>）も作らない。<code class="nw">render.py --check</code> も同じ案内で落ちる</li>
+<li>同期は、この状態では作り直さず、PR の本文の「成果物の作り直し」に同じ案内を出す</li>
+<li>すでに <code class="nw">90-その他/</code> へ移った文書のフォルダも前の置き場所として見る。見るのは道具が付ける名前と丸ごと同じフォルダだけで、中のファイルは作った物の記録で道具の物と分かる物とレビュー指摘表の置き場所の物だけを移す。人が置いた控えのフォルダ・中身を直した物・メモや画像は動かさず、残りの知らせに出す。衝突を解いた後にもう一度回すと、道具の物は今の置き場所（インフラ方針書は 20-要件定義、ほかの 3 文書は 30-設計/31-基本設計）へ移る</li>
+<li><strong>同期した案件への影響</strong>: 目録を直していない案件は変わらない。目録を直している案件は、同期の PR で目録の衝突を解いてから作り直す</li>
+</ul>
+<h3 id="s-版を出す道具-bin-release-py-が-詳細の見出しを括弧の途中で切ることと-HTML-を作れないときに断片を消したまま止まることを直した-PR-125">版を出す道具（<code class="nw">bin/release.py</code>）が、詳細の見出しを括弧の途中で切ることと、HTML を作れないときに断片を消したまま止まることを直した。（PR #125）</h3>
+<ul>
+<li>見出しは、括弧とかぎ括弧の外にある最初の句点で切る。括弧が閉じていなければ全文を見出しにする</li>
+<li><code class="nw">build</code> は、先に HTML の道具を読み込めるかを確かめる。読み込めないときと途中で落ちたときは、断片・改版履歴・版を変えずに、打ち方を出して止まる</li>
+<li><code class="nw">check</code> と <code class="nw">build</code> は、人の発言の引用やその日付がある断片を止める。いまある断片からも 2 か所を消した</li>
+<li>案件に配る物は変わらない</li>
+</ul>
+<h3 id="s-確定したテストの検査-spec_check-py-build-の-U4-の時間の上限を-全部の合計で-360-秒から-feature-の組ごとに-900-秒にした-PR-126">確定したテストの検査（<code class="nw">spec_check.py --build</code> の U4）の時間の上限を、全部の合計で 360 秒から、feature の組ごとに 900 秒にした。（PR #126）</h3>
+<ul>
+<li>合計の上限は feature を作るたびに近づき、テストが止まっていなくても U4 で落ちた</li>
+<li>時間切れの知らせに、組の名前（確定の一覧の名前。一覧に無い分は先頭のファイル）と秒数を出す。時間切れの組があっても、ほかの組は続けて走らせて結果を出す</li>
+<li><strong>同期した案件への影響</strong>: テストの多い案件で U4 が時間切れで落ちなくなる。CI の job の上限（app は 30 分）は変えていないので、全部の組の合計がそれを超えると job が止まる</li>
+</ul>
 <h2 id="s-0-8-5-の詳細">0.8.5 の詳細</h2>
 <h3 id="s-Excel-の設計書の図が表や注記にかぶるのを直した-PR-92">Excel の設計書の図が表や注記にかぶるのを直した（PR #92）</h3>
 <p><strong>案件は同期の後の作り直しで、基本設計書の機能仕様のシートの分かれ方が変わる（1-1 言葉、1-2 から図と表を 1 つ 1 枚）。</strong></p>

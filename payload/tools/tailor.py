@@ -30,7 +30,7 @@ import pathlib
 import re
 import sys
 
-import yaml
+import source_yaml as yaml
 
 import case_type
 import lead_authority as LA

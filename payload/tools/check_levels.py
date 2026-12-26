@@ -19,7 +19,7 @@ import datetime
 import pathlib
 import re
 
-import yaml
+import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 TABLE = "templates/standards/check-levels.yaml"

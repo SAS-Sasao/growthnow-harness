@@ -7,8 +7,8 @@ processes:
     outcomes: [{id: END1, name: 受注ができる}]
     phases: [{id: PH1, name: 受注}]
     flow:
-      - {step: 注文を受ける, by: SH-01, kind: 作業, phase: 受注, ref: BR-001}
-      - {step: 受注を登録する, by: SH-01, kind: 作業, phase: 受注, fn: [FN-001], ref: BR-001, next: END1}
+      - {id: BP-01-S01, step: 注文を受ける, by: SH-01, kind: 作業, phase: 受注, ref: BR-001}
+      - {id: BP-01-S02, step: 受注を登録する, by: SH-01, kind: 作業, phase: 受注, fn: [FN-001], ref: BR-001, next: END1}
 items:
   - id: BR-001
     title: 受注の登録

@@ -2415,6 +2415,120 @@ sources:
   author_kind: 会社の技術ブログ
   site: Zenn
   chars: 4993
+- id: SRC-A-ts-50
+  title: システムテスト（総合テスト）とは？その目的・観点・種類、実務で使える手順について解説
+  publisher: SHIFT
+  edition: '2026-12-18'
+  url: https://service.shiftinc.jp/column/4740/
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 16866
+- id: SRC-A-ts-51
+  title: 結合テストとは｜その意味や目的、種類、実施方式などを紹介
+  publisher: AGEST
+  edition: '2023-03-07'
+  url: https://agest.co.jp/column/2021-10-29/
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 7360
+- id: SRC-A-ts-52
+  title: テストレベルを正しく理解しよう 〜何をどのレベルでテストすべきなのか？〜
+  publisher: 個人
+  writer: 個人-90
+  edition: '2026-12-20'
+  url: https://note.com/yumotsuyo/n/nb23c3140ac3e
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: note
+  chars: 7340
+- id: SRC-A-ts-53
+  title: 【技術屋の思考ログ #11】結合テスト（前編）：品質はテスト工程で作るものではない
+  publisher: 個人
+  writer: 個人-91
+  edition: '2026-03-17'
+  url: https://zenn.dev/uragasumi25/articles/36df63371706f4
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 3297
+- id: SRC-A-ts-54
+  title: 外部パートナーとのAPI連携時に気をつけるポイント
+  publisher: 10X
+  edition: '2022-09-13'
+  url: https://product.10x.co.jp/entry/partner-api-development-guide
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 8717
+- id: SRC-A-ts-55
+  title: 複数システムにまたがる結合テストを自動化した話
+  publisher: 個人
+  writer: 個人-92
+  edition: '2026-12-13'
+  url: https://zenn.dev/tasuku_lab280/articles/38d9d0288f7d2c
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 7525
+- id: SRC-A-ts-56
+  title: シナリオテストとは？業務をどうやって分解していくの？
+  publisher: SHIFT
+  edition: '2023-06-23'
+  url: https://service.shiftinc.jp/column/8498/
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 12492
+- id: SRC-A-ts-57
+  title: LocalStackとWireMockで段階的な結合テストをする
+  publisher: 個人
+  writer: 個人-93
+  edition: '2026-06-18'
+  url: https://zenn.dev/tonbi_attack/articles/627ddc237e94f6
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 6806
+- id: SRC-A-ts-58
+  title: ウォーターフォールを見直して自チームに最適化した開発フローを構築する
+  publisher: カンム
+  edition: '2024-08-14'
+  url: https://tech.kanmu.co.jp/entry/2024/08/14/153933
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 18304
+- id: SRC-A-ts-59
+  title: テスト種別カタログ（テスト種別＆テスト観点カタログ 第1.3版）
+  publisher: TIS
+  edition: '2022-03-31'
+  url: https://raw.githubusercontent.com/Fintan-contents/testing-viewpoint/master/docs/テスト種別カタログ.pdf
+  fetched: '2026-12-25'
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ
+  chars: 4404
 - id: SRC-A-op-01
   title: 'AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita'
   publisher: 個人
@@ -2810,6 +2924,133 @@ sources:
   author_kind: 会社の技術ブログ
   site: 会社の技術ブログ
   chars: 6172
+- id: SRC-J40
+  title: 情報システム・モデル取引・契約書〈アジャイル開発版〉（契約前チェックリストを含む）
+  publisher: IPA
+  edition: '2020-03-31'
+  url: https://www.ipa.go.jp/digital/model/agile20200331.html
+  fetched: 2026-12-25
+  copy: 原本
+  url_note: 契約書の PDF は案内の頁から（ug65p90000001ldr-att/000081484.pdf）
+  kind: public-guide
+- id: SRC-A-pm-80
+  title: キックオフ前に決めておくべきこと
+  publisher: 個人
+  writer: 個人-120
+  edition: '2026-01-12'
+  url: https://zenn.dev/platinadata/articles/a822e687d7e40e
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
+  chars: 1613
+- id: SRC-A-pm-81
+  title: システム開発の定例会議を改善する8つのプラクティス
+  publisher: 個人
+  writer: 個人-121
+  edition: '2026-09-28'
+  url: https://qiita.com/hideki/items/5e0fbe56b745854e4554
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 9494
+- id: SRC-A-pm-82
+  title: 会議チケットでプロジェクトを動かす～議事録と課題をつなぐBacklog運用
+  publisher: 個人
+  writer: 個人-122
+  edition: '2026-09-28'
+  url: https://qiita.com/tomo-kawa/items/a215c9677bdbabf35fd8
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5401
+- id: SRC-A-pm-83
+  title: 決定事項が議事録に残っているのに、なぜ実行されないのか
+  publisher: 個人
+  writer: 個人-123
+  edition: '2026-11-09'
+  url: https://qiita.com/kimdev/items/a32530746807fa8f2fe6
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 5052
+- id: SRC-A-pm-84
+  title: プロジェクトキックオフのアジェンダ
+  publisher: 個人
+  writer: 個人-124
+  edition: '2017-05-20'
+  url: https://qiita.com/makky_tyuyan/items/16134d208ae129fd49ce
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 4108
+- id: SRC-A-pm-85
+  title: アジャイルとウォータフォールの選択基準を考える
+  publisher: 個人
+  writer: 個人-121
+  edition: '2019-09-07'
+  url: https://qiita.com/hideki/items/b0bd5c01d685fdb31ca3
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 3968
+- id: SRC-A-pm-86
+  title: '[速習] システム開発契約 第2回 開発手法と契約の適合性 - ウォーターフォールとアジャイルの使い分け'
+  publisher: 個人
+  writer: 個人-125
+  edition: '2025-06-17'
+  url: https://qiita.com/ShigemoriMasato/items/86beeb99a3588bb4d8ba
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 11915
+- id: SRC-A-pm-87
+  title: 受託アジャイルを始めたい人から受けた相談とその回答
+  publisher: 個人
+  writer: 個人-126
+  edition: '2022-11-28'
+  url: https://qiita.com/hamachi4708/items/dd9c19b991a4293b1d41
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Qiita
+  chars: 6694
+- id: SRC-A-pm-88
+  title: 案件開始時に決めておくべき意思決定ルール 顧客確認待ちを減らすキックオフの合意事項
+  publisher: 株式会社テックエイド
+  edition: '2026-05-09'
+  url: https://techaide.jp/blog/decision-rules-to-set-at-project-start/
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ（テックエイド）
+  chars: 4851
+- id: SRC-A-pm-89
+  title: 受託開発で開発開始時に確認すること
+  publisher: クラスメソッド
+  edition: '2013-05-17'
+  url: https://dev.classmethod.jp/articles/contracted-development/
+  fetched: 2026-12-25
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 会社の技術ブログ
+  site: 会社の技術ブログ（DevelopersIO）
+  chars: 3413
 methods:
 - id: MT-PM-01
   domain: PM
@@ -5484,6 +5725,111 @@ methods:
   backlog:
   - 359
   reviewed_on: 2026-12-25
+- id: MT-TS-15
+  domain: TS
+  name: テストの段（内部結合・外部結合・総合）を分け、段ごとのシナリオを設計の原本から漏れなく起こす
+  kind: 方法
+  source:
+    ref: SRC-G25
+    read: JSTQB FL v4.0 2.2.1 テストレベル（p.29-30）（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: テストレベルは、テスト対象・テスト目的・テストベース・欠陥と故障・アプローチと責務の属性で区別する。
+    verified_by:
+    - kind: check
+      ref: LV1
+      sample: tests/tools/test_level_cover.py::test_内部結合_画面の遷移と業務フローの受け渡しを確かめるシナリオが無いと言い_設計の承認ではエラー
+  - id: b
+    text: コンポーネント統合テスト（内部結合）は、コンポーネント間の相互処理とインターフェースのテストに焦点を当てる。
+    verified_by:
+    - kind: check
+      ref: LV1
+      sample: tests/tools/test_level_cover.py::test_内部結合_画面の遷移と業務フローの受け渡しを確かめるシナリオが無いと言い_設計の承認ではエラー
+    - kind: check
+      ref: LV1.未確認
+      sample: tests/tools/test_level_cover.py::test_A2_内部結合は_links_に書いたつなぎだけを確かめたと数え_両方を含むだけは未確認と別に数える
+  - id: c
+    text: システム統合テスト（外部結合）は、テスト対象システムと他のシステム・外部サービスとのインターフェースのテストに焦点を当て、できれば運用環境に近い適切なテスト環境が要る。
+    verified_by:
+    - kind: check
+      ref: LV2
+      sample: tests/tools/test_level_cover.py::test_外部結合_IF_ごとのシナリオと要る観点の抜けを_IF_の_ID_で言う
+    - kind: check
+      ref: LV1.模擬
+      sample: tests/tools/test_level_cover.py::test_そろった案件は何も言わない_模擬でつなぐ結合テストを並べる知らせだけ出す
+    - kind: check
+      ref: LV2
+      sample: tests/tools/test_level_cover.py::test_外部結合_相手と環境の決まっていない_IF_と_理由の無い模擬を言う
+  - id: d
+    text: システムテスト（総合）は、システム全体のエンドツーエンドのタスクに対する機能テストと、品質特性に対する非機能テストを行う。
+    verified_by:
+    - kind: check
+      ref: LV3
+      sample: tests/tools/test_level_cover.py::test_総合_業務フロー_終わり_観点ごとのシナリオの抜けを言う
+  - id: e
+    text: 段ごとに何を確かめるかを、受け入れのシナリオのタグと段の仕様で食い違わせない（テストレベルごとにテストベースと対象を分ける）。
+    verified_by:
+    - kind: check
+      ref: LV4
+      sample: tests/tools/test_level_cover.py::test_段のタグ_仕様書の段とシナリオのタグが食い違うとエラー_2_つの段のタグもエラー
+  practice:
+    text: 現場では結合テストを内部結合（ITa。アプリの中のインターフェース）と外部結合（ITb。外部システムとの接点・データ連携）に分け、どこまでを内部とするかはプロダクトごとに決める。外部結合は相手の検証環境・相手と整合したテストデータ・つなぐ日程が要るので、自システムの段と切り分ける。総合は業務フローを分岐の無い 1 本ずつのシナリオに分解して起こす。外の相手を模擬で置き換えた結合が通っても、本番の相手での動作は保証されない。失敗の例は、TCP/IP の疎通はできていたがアプリケーション層の疎通を後回しにして QA でいきなりつなぎ、早く試していれば見つかったであろうバグ（書き手の推測）がそこで出たこと。段の順は、他システムとの連携を自システムのシステムテストの後に切り分ける記事（SRC-A-ts-52）もあるが、この汎用版は総合を業務シナリオで外部の相手も含めて通す段とする（SRC-A-ts-59 のテストベースに外部システムと連携する業務が入り、SRC-A-ts-52 自身も業務シナリオの通しをどの段に置くかは目的とシステムの捉え方で変わるとする）ので、外部結合を総合の前に置く
+    source: []
+    values: []
+    articles:
+    - ref: SRC-A-ts-50
+      says: 結合テストを、接点（インターフェース）が意図通りに動作するかの内部結合テスト（ITa）と、外部システムなどの接点やデータ連携が意図通りに動作するかの外部結合テスト（ITb）に分ける。
+      quote: 内部結合テスト（ITa：Integration Test A） 接点（インターフェース）が意図通りに動作するかを確認する ・外部結合テスト（ITb：Integration Test B） 外部システムなどの接点やデータ連携が意図通りに動作するかを確認する
+      kind: practice
+    - ref: SRC-A-ts-51
+      says: 内部結合・外部結合の境目はプロダクトによって違い、誰が主体で実施するかで切り分けることもある。
+      quote: どこまでを内部、どこから外部とするかはプロダクトによって異なり、モジュール間結合を内部結合テスト、サブシステム間結合を外部結合テストと呼ぶ場合や、誰が主体となって実施するかによって内部結合テスト、外部結合テストを切り分けるケースなどがあります。
+      kind: practice
+    - ref: SRC-A-ts-53
+      says: 現場の内部結合は、モジュール間・サブシステム内・サブシステム間の結合を合わせたもので、外部システム結合と分ける。
+      quote: 現場でよく言われる「内部結合テスト」とは、上記の最初の3つを合わせたものを指します。
+      kind: practice
+    - ref: SRC-A-ts-52
+      says: システム統合テストは相手へのアクセスと、システム間で整合したテストデータが要るので、先に自システム単体の品質をシステムテストで確かめたうえで、他システムとの連携を切り分けて行うのが一般的とする（この汎用版の段の順と逆。理由は practice の文）。複数システムを統合して業務シナリオを通すテストをどの段に置くかは、目的とシステムの捉え方で変わるとも書く。決済の通知が複数回届きポイントが二重に付く、のような欠陥を例に挙げる。
+      quote: そのため、先に自システム単体の品質をシステムテストで確認したうえで、他システムとの連携確認を切り分けて行うことが一般的です。
+      kind: practice
+    - ref: SRC-A-ts-54
+      says: 外部の相手との連携では検証環境を必ず用意してもらう。開発環境での結合テストなしで本番に出すことは考えられない。
+      quote: 検証環境は必ず用意してもらいましょう。
+      kind: practice
+    - ref: SRC-A-ts-55
+      says: システム間結合テスト（SIT）を自動化したが、試験環境は一度に 1 人しか使えず、複数人で並行して開発すると順番待ちが開発の足かせになりかねない（残る課題として書いたおそれで、起きた失敗ではない）。
+      quote: 複数人で並行して開発を進めると、SIT を実行する順番を待つ必要があり、開発の足かせになりかねません。
+      kind: practice
+    - ref: SRC-A-ts-58
+      says: 連携先と TCP/IP のレベルの疎通はある程度できていたが、アプリケーション層の疎通を後回しにし、QA テストでいきなり結合した。そこで、早めに疎通試験をしていれば見つかったであろう（書き手の推測）バグを見つけた。
+      quote: TCP/IP レベルでの疎通はある程度はできたもののアプリケーションレイヤでの疎通は QA テストのときにいきなり結合する形となってしまった。そしてそこで早めに疎通試験できていれば見つかったであろうバグを見つけるなど...。
+      kind: failure
+    - ref: SRC-A-ts-56
+      says: 業務シナリオテストは、業務フローを分解して分岐の無い 1 本ずつのシナリオにし、分岐ごとに次のシナリオを起こす。内部結合テストが終わった後に行う。
+      quote: 業務フローを分解し、分岐の無い１本ずつのシナリオにしていきます。
+      kind: practice
+    - ref: SRC-A-ts-59
+      says: 業務シナリオテストのテストベースは、業務フロー・イベント一覧・状態遷移・業務ルール・データフロー・ジョブフローで、アプリをまたぐ業務と外部システムと連携する業務も含む。
+      quote: 業務シナリオテスト ・業務フロー ・イベント一覧 ・状態遷移モデル定義 ・業務ルール定義 ・データフロー ・システムフロー ・ネット・ジョブフロー
+      kind: practice
+    - ref: SRC-A-ts-57
+      says: スタブ（模擬）を使った結合テストが通っても、本番の外部 API での動作を完全には保証しない。
+      quote: スタブを使った結合テストが通っても、本番環境での動作を完全に保証するわけではありません。
+      kind: practice
+  applied_to:
+  - kind: agent
+    ref: test-designer
+  - kind: tool
+    ref: level_cover.py#check
+  - kind: tool
+    ref: plan_docs.py#check
+  gap: 段の定義と導き方（design-docs の schemas.md「テストの段」）・内部結合 DOC-T03・外部結合 DOC-T08・総合 DOC-T10 の原本と章の表・網羅の検査（LV1〜LV4）・段のタグ・外部結合のテストの飛ばし（EXTERNAL_IF_MODE）を入れた。独立のレビュー（2026-12-25）の後に、中身の検査（空・形だけの期待値・写し・前提・同じ業務の終わりの 2 つ並べ）・内部結合の links の突き合わせ（LV1.未確認）・CRUD で求める受け渡し・外部結合と総合の未実施の数・@外部結合 と @総合 の結び付け（DL5）を足した。CRUD の受け渡しはデータフローテストの定義と使用の組の考え方に合わせたが、その原文は未確認。総合の業務フローの分岐は求めず情報で数える（SRC-A-ts-56 は分岐ごとにシナリオを起こすが、中間の判断で業務の結果ごとを必須とした）。外部結合の相手の確認者の記入と、IPA の密度の目安（段ごとのテストケースの数）は見ていない
+  plan: 済（この版で入れた）。段ごとのテストケースの密度の目安は未（IPA の値の原文を読んでから）
+  check_plan: LV1〜LV4 が段ごとに足りない行を ID で出し、設計の承認でエラー。全体テスト計画で外部 IF のある案件が結合テストを分けていなければ Z1
+  backlog: []
+  reviewed_on: 2026-12-25
 - id: MT-RV-01
   domain: RV
   name: レビューの種類と手順
@@ -7676,6 +8022,123 @@ methods:
   backlog:
   - 266
   reviewed_on: 2026-12-24
+- id: MT-PM-25
+  domain: PM
+  name: PJ 開始前の取り決め（ツール・会議体・議事録の承認・レビューの返す期限・体制）を合意の状態つきで持ち、未合意を期限で追う
+  kind: 方法
+  source:
+    ref: SRC-A-pm-80
+    read: キックオフ前に決めておくべきこと（全文。スコープ・体制図・問い合わせ窓口・会議体・ドキュメント管理・課題管理）（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 開始前に決める取り決め（開発方式・PJ 管理ツール・会議ツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制の参画者・社内の見積の前提）を 1 つの原本に持ち、合意の状態（未確認・確認中・合意・対象外）を付ける。未記入と理由の無い対象外を残さない
+    verified_by:
+    - {kind: check, ref: PK1, sample: tests/tools/test_kickoff.py::test_KO_UT_04_値の無い必須の問いはPK1でreleaseでエラー}
+    - {kind: test, ref: tests/tools/test_pm_team_flow.py::test_シナリオ1_空の見本から始めると決めていない取り決めが問いの一覧で出る}
+  - id: b
+    text: 合意の期限を持ち、過ぎた未合意を知らせる（問合せの番号につなぐ）
+    verified_by:
+    - {kind: check, ref: PK2, sample: tests/tools/test_kickoff.py::test_KO_UT_17_合意の期限を過ぎた未合意はPK2}
+    - {kind: test, ref: tests/tools/test_pm_team_flow.py::test_シナリオ5_合意の期限を過ぎた未合意の項目を知らせる}
+  - id: c
+    text: 議事録は 書く人・出す期限・置き場所・承認者・承認の期限・指摘時の再提出の期限 を決め、宿題は担当と期限とチケットの番号を持つ
+    verified_by:
+    - {kind: check, ref: PK1, sample: tests/tools/test_kickoff.py::test_KO_UT_04_値の無い必須の問いはPK1でreleaseでエラー}
+    - {kind: test, ref: tests/tools/test_kickoff.py::test_KO_UT_07_使うツールと議事録の承認の行を作る}
+    - {kind: test, ref: tests/tools/test_pm_team_flow.py::test_シナリオ2_8項目を合意で埋めると検査が0件になりPJ計画書にツールと議事録の承認の表が出る}
+  - id: d
+    text: 値はほかの原本（文書の置き場所・会議体・体制・見積）が正のときは参照だけを持ち、二重にしない
+    verified_by:
+    - {kind: check, ref: PK3, sample: tests/tools/test_kickoff.py::test_KO_UT_06_ほかの原本の値を読み原本が無ければPK3}
+  practice:
+    text: キックオフの前に、会議体・ドキュメントの置き場所・課題管理のツール・問い合わせの手段と返答の期限を客先と合意する。宿題は担当・期限・完了の状態を持ち、議事録と課題をチケットでつなぐ。失敗「キックオフはしたが何も決まっていなかった」「決定事項が議事録に残っても担当と期限が無く実行されない」
+    source: []
+    values:
+    - value: 確認依頼の返答の期限は 3〜5 営業日
+      from: 事例
+      ref: SRC-A-pm-88
+      nature: 1 社の目安。既定の値にせず問いの例として見せる
+    articles:
+    - ref: SRC-A-pm-88
+      says: 確認依頼への返答の期限・最終判断者・合意の残し方を、開始時の意思決定ルールとして合意する
+      numbers:
+      - value: 3〜5営業日
+        context: 通常の確認依頼の返答期限の目安（1 社）
+      kind: practice
+    - ref: SRC-A-pm-82
+      says: 1 つの会議を 1 つのチケットにし、議事録と宿題（チケットの番号と期限）をつなぐ
+      kind: practice
+    - ref: SRC-A-pm-83
+      says: 決定事項に担当・期限・完了の状態が無いと実行されない
+      kind: failure
+    - ref: SRC-A-pm-84
+      says: キックオフで体制・会議体・コミュニケーションの手段・ドキュメントの管理を確認する
+      kind: practice
+    - ref: SRC-A-pm-81
+      says: 定例の目的と議事録の出し方を決め、決定と宿題を残す
+      kind: practice
+    - ref: SRC-A-pm-89
+      says: 開発の開始時に、連絡の手段・課題の管理・ソースや文書の置き場所を確認する
+      kind: practice
+  applied_to:
+  - kind: tool
+    ref: kickoff.py
+  - kind: checklist
+    ref: pj-kickoff.yaml
+  - kind: agent
+    ref: pm-planner
+  gap: 取り決めの合意の書面（記名押印）は作らない。客先との合意は問合せ（inquiries）と議事録で残す
+  plan: 未（381）
+  check_plan: 'PK1〜PK3'
+  backlog:
+  - 381
+  reviewed_on: 2026-12-25
+- id: MT-PM-26
+  domain: PM
+  name: アジャイル開発を選ぶときは、契約前チェックリストの 9 項目を確かめてから方式を決める
+  kind: 方法
+  source:
+    ref: SRC-J40
+    read: IPA 情報システム・モデル取引・契約書〈アジャイル開発版〉の契約前チェックリスト（9 項目と各チェックポイント）（◎）
+    body: 読んだ
+  requires:
+  - id: a
+    text: 開発方式（ウォーターフォール・アジャイル・混在）を選んだ理由を原本に持ち、PJ 計画書の開発の方針に出す
+    verified_by:
+    - {kind: test, ref: tests/tools/test_kickoff.py::test_KO_UT_20_開発の方針の表の先頭に開発方式の行}
+    - {kind: test, ref: tests/tools/test_pm_team_flow.py::test_シナリオ6_アジャイルを選ぶと契約前の確認9項目が問いに出て選んだ方式が開発計画の方針に出る}
+  - id: b
+    text: アジャイル（混在を含む）を選んだら、契約前チェックリストの 9 項目（目的・ゴール、ビジョン、アジャイル開発の理解、開発対象、初期計画、準委任の理解、体制、発注元の体制、開発側の体制）の結果を全部書く
+    verified_by:
+    - {kind: check, ref: PK5, sample: tests/tools/test_kickoff.py::test_KO_UT_19_アジャイルの契約前の確認の空きはPK5}
+  practice:
+    text: 要件を最初に固定できるか・費用を最初に算出できるか・発注元が継続して優先順位を決められるかで方式を選ぶ。ウォーターフォールは請負、アジャイルは準委任が合いやすい。失敗「契約はウォーターフォールの請負のまま、進め方だけアジャイルにする」
+    source: []
+    values:
+    - value: 1 チーム最大 10 名程度
+      from: 出典
+      ref: SRC-J40
+      nature: 契約前チェックリストの開発対象の目安
+    articles:
+    - ref: SRC-A-pm-85
+      says: 要件の不確実さと発注元の関わり方で方式を選ぶ
+      kind: practice
+    - ref: SRC-A-pm-86
+      says: ウォーターフォールは請負、アジャイルは準委任が開発手法と契約の適合として合いやすい
+      kind: practice
+    - ref: SRC-A-pm-87
+      says: 受託でアジャイルを始めるときは、発注元のプロダクトオーナーの選任と関わり方を先に合意する
+      kind: practice
+  applied_to:
+  - kind: checklist
+    ref: pj-kickoff.yaml#KO.1.3
+  - kind: tool
+    ref: kickoff.py
+  gap: 方式で作る成果物を切り替えることはまだしない（backlog の 379）
+  plan: 済
+  check_plan: PK5
+  reviewed_on: 2026-12-25
 customs:
 - id: CU-01
   text: 週次の定例で進捗を報告する
@@ -8164,8 +8627,16 @@ customs:
     kind: failure
     stance: related
 no_method:
+- {target_kind: check, target: PK4, category: オーナー指摘, ref: 社内の見積の前提（リスク費・利益率）は客先向けの文書に出さない（backlog 116。K5 と同じ探し方）}
+- {target_kind: check, target: PK4.語, category: 内部の整合, ref: PK4 を語と値の同じ行で見るようにした残り。語だけの出現は業務の語のこともあるので警告にとどめる（PR 105 の独立レビュー S5）}
+- {target_kind: check, target: PK4.値, category: 内部の整合, ref: PK4 を語と値の同じ行で見るようにした残り。社内の金額と同じ数だけの出現は偶然のこともあるので警告にとどめる（PR 105 の独立レビュー S5）}
+- {target_kind: check, target: PK6, category: オーナー指摘, ref: 参画者は名前で書くが、公開のリポジトリには架空の名前と印だけを置く（公開のリポジトリに個人の情報を書かない）}
+- {target_kind: check, target: PK7, category: オーナー指摘, ref: 発注元の人は分かる名前を書き、決める人と窓口の名前の欠けを知らせる（発注元の人も分かっている分は書く）}
+- {target_kind: check, target: PK8, category: オーナー指摘, ref: メールアドレス・電話番号はどこにも書かず、連絡の手段の名前だけを書く}
+- {target_kind: check, target: PK7.所属, category: オーナー指摘, ref: 体制図の左右は参画者の表の所属だけで決め、所属の無い人は推さずに知らせて埋め方の案を出す}
 - {target_kind: check, target: N4, category: 内部の整合, ref: 成果物定義書の定義の形・指す先・章の抜け（改版履歴 0.7.34）}
 - {target_kind: check, target: N5, category: オーナー指摘, ref: 客先向けの文書に社内の語を出さない（改版履歴 0.7.34）}
 - {target_kind: check, target: N6, category: オーナー指摘, ref: 作るかどうかは人が決めて客先と合意する（改版履歴 0.7.34）}
 - {target_kind: check, target: N7, category: オーナー指摘, ref: 文書を足したら成果物の関連の図も直す（オーナー 2026-12-25「成果物関連図は更新しないとだめだよね」。統括の決めで図の更新漏れを止める）}
 - {target_kind: check, target: U3, category: 内部の整合, ref: 単体テスト仕様とテストの対応の抜けを見ていない分を黙らせない（改版履歴の未リリースの変更。U3 の絞り）}
+- {target_kind: check, target: Y7, category: 内部の整合, ref: 前の版の道具が原本の yes・no のキーを書き換えて保存した跡を知らせる（docs/changes/2026-12-25-yaml-bool-keys.md）}

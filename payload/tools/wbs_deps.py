@@ -51,9 +51,8 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import source_yaml as yaml  # noqa: E402
 import wbs_sheet as WS  # noqa: E402
 
 CODE = "W5"

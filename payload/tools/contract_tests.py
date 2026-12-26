@@ -10,12 +10,11 @@ import pathlib
 import subprocess
 import sys
 import tempfile
-import time
 
 import test_lock
 
 TOOLS = pathlib.Path(__file__).resolve().parent
-TIMEOUT = 360
+PART_TIMEOUT = 900   # 秒。feature の組ごと（全部の合計ではない。合計の上限は feature が増えるたびに近づき、止まっていなくても当たる）
 
 
 def declared(path: pathlib.Path) -> tuple[list[str], bool]:
@@ -38,27 +37,28 @@ def declared(path: pathlib.Path) -> tuple[list[str], bool]:
     return names, scenarios
 
 
-def groups(root: pathlib.Path, files: list[str]) -> list[list[str]]:
-    """確定の一覧ごとのテストのファイルと、どの一覧にも無い分。"""
+def groups(root: pathlib.Path, files: list[str]) -> list[tuple[str, list[str]]]:
+    """(組の名前, テストのファイル)。確定の一覧ごとに 1 組（名前は一覧の名前）と、どの一覧にも無い分の 1 組（名前は先頭のファイル）。"""
     out, rest = [], list(files)
-    for d in test_lock.load(root)[0].values():
+    for name, d in test_lock.load(root)[0].items():
         if mine := [f for f in rest if f in d["files"]]:
-            out.append(mine)
+            out.append((name, mine))
             rest = [f for f in rest if f not in mine]
-    return out + ([rest] if rest else [])
+    return out + ([(rest[0], rest)] if rest else [])
 
 
 def run(root: pathlib.Path) -> list[tuple[str, str]]:
     """飛ばし・除外・失敗を (場所, 中身) で返す。無ければ空。"""
     files = [f for f in test_lock.contract_files(root)
              if f.endswith(".py") and (pathlib.PurePosixPath(f).name.startswith("test_") or f.endswith("_test.py"))]
-    end, out = time.monotonic() + TIMEOUT, []
-    for part in groups(root, files):
-        out += run_part(root, part, max(1, end - time.monotonic()))
+    out = []
+    for part in groups(root, files):   # 1 組が時間切れでも、ほかの組は走らせて結果を全部出す
+        out += run_part(root, part, PART_TIMEOUT)
     return list(dict.fromkeys(out))
 
 
-def run_part(root: pathlib.Path, files: list[str], limit: float) -> list[tuple[str, str]]:
+def run_part(root: pathlib.Path, part: tuple[str, list[str]], limit: float) -> list[tuple[str, str]]:
+    name, files = part
     cmd = [sys.executable, "-m", "pytest", "-q", "-p", "contract_plugin", "-p", "no:cacheprovider"]
     conf = root / "pyproject.toml"
     if conf.is_file() and "[tool.pytest" in conf.read_text(encoding="utf-8"):
@@ -72,7 +72,7 @@ def run_part(root: pathlib.Path, files: list[str], limit: float) -> list[tuple[s
         try:
             p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=limit)
         except subprocess.TimeoutExpired:
-            return [("tests/", f"契約のテストが {TIMEOUT} 秒で終わらない")]
+            return [("tests/", f"契約のテストの組「{name}」が {limit} 秒で終わらない（上限は feature の組ごと）")]
         tail = " / ".join((p.stdout + p.stderr).strip().splitlines()[-3:])[-300:]
         if not report.is_file():
             return [("tests/", f"契約のテストを走らせられない（終了コード {p.returncode}）: {tail}")]
@@ -86,9 +86,9 @@ def run_part(root: pathlib.Path, files: list[str], limit: float) -> list[tuple[s
             continue
         ids = [n for n in tests if n.startswith(f + "::")]
         names, scenarios = declared(root / f)
-        for name in names:
-            if not any(i == f"{f}::{name}" or i.startswith(f"{f}::{name}[") for i in ids):
-                out.append((f"{f}::{name}", "集められていない（除外された）"))
+        for test in names:
+            if not any(i == f"{f}::{test}" or i.startswith(f"{f}::{test}[") for i in ids):
+                out.append((f"{f}::{test}", "集められていない（除外された）"))
         if scenarios and not ids:
             out.append((f, "シナリオが 1 本も集められていない"))
     if not out and p.returncode not in (0, 5):

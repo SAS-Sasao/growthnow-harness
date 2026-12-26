@@ -226,7 +226,8 @@ def test_スライドは版ごとに作り_崩れ0_全体の版を参照する�
     assert any("受注の範囲" in t for t in sub) and any("共通の部分は全体の版を見る" in t for t in sub)
     for t_ in ("この文書について", "この文書の位置づけ", "改版履歴"):
         assert any(t_ in t for t in sub[:6]), t_   # 表紙の後ろの枚（分けた版にも付く）
-    assert any("サブシステム別" in t and "要件定義のフェーズの成果物" in t for t in sub[:6])   # 関連の図: 全体の版の右隣の列
+    pos = next(t for t in sub[:6] if "この文書の位置づけ" in t).replace("\x0b", "")
+    assert "太い枠は、この文書（サブシステム別の版）を含める「システム要件定義書 全体」の箱。" in pos   # 関連の図: 全体の版の箱に含める
     assert any("0. このサブシステムの範囲" in t and "1. 機能要件" in t for t in sub)   # 前に足す章は 0（後ろの章は分けない版と同じ番号）
     assert not any("技術スタックの案" in t and "件" in t for t in sub)   # 全体の版を参照する章の枚は出さない
     assert render.check(root, out) == []

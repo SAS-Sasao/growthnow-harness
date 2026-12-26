@@ -812,6 +812,53 @@ def test_起動の名前と同じ機能の名前は_箱に2回書かない():
     assert next(r for r in sf.table_rows(d, m) if "バッチ" in r["screen"])["func"] == "受注の確定"   # 表の機能の欄は残す
 
 
+def test_基本設計のシステム機能の箱は_番号と手順の名前と起動だけにし_機能の名前は表に出す():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})
+    d["batches"] = {"items": [{"id": "BT-01", "name": "注文取込", "fn": ["FN-005"], "trigger": "毎日 22 時"}]}
+    d["system-flows"]["items"].append({"step": "BP-01-S07", "actions": [{"batch": "BT-01", "fn": "FN-005"}]})
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    box = next(s for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "func" and "注文取込" in "".join(s["lines"]))
+    n = box["bold"]
+    assert re.match(r"\d+\. ", box["lines"][0]) and "".join(box["lines"][n:]) == "起動: 注文取込（バッチ・毎日 22 時）", box
+    assert "受注の確定" not in "".join(box["lines"][n:]), box
+    assert next(r for r in sf.table_rows(d, m) if "バッチ" in r["screen"])["func"] == "受注の確定"
+
+
+def test_箱の手順の名前は_どの形式でも太字にする():
+    s = {"id": "a", "shape": "func", "x": 0.0, "y": 0.0, "w": 120.0, "h": 40.0, "lines": ["5. 取り込む", "起動: 注文取込"], "bold": 1}
+    f = dg.Fig(200, 60)
+    sf._svg_shape(f, s)
+    assert re.findall(r'font-weight="(\d+)"[^>]*>([^<]+)<', "".join(f.p)) == [("700", "5. 取り込む"), ("500", "起動: 注文取込")]
+    dr = sf.Drawing("000000", "111111", "222222", "333333", "font")
+    dr.shape(0, 0, 120, 40, "roundRect", s["lines"], bold_lines=1)
+    assert re.findall(r' b="(\d)"', dr.items[0]) == ["1", "0"]
+
+
+def _anchors(dr) -> list[tuple[float, float, float, float]]:
+    return [(x, y, x + w, y + h) for x, y, w, h in (tuple(int(v) / sf.EMU for v in g) for g in re.findall(
+        r'<xdr:pos x="(-?\d+)" y="(-?\d+)"/><xdr:ext cx="(\d+)" cy="(\d+)"', "".join(dr.items)))]
+
+
+@pytest.mark.parametrize("bp", ["BP-01", "BP-02"])
+def test_箱と線と記号と凡例の全部が_印刷の1頁の中に入る(bp):
+    import doc_layout as DL
+    d, ents, _ = _design_data()
+    root_cols = [("手順", 30.0)]
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), bp)
+    bk = DB.Book("業務", [], [], "")
+    bk.system_flow("システム化業務フロー", "説明。", sf.layout(m, 660.0, sf.SHEET_W), root_cols, [["1"]])
+    ws = next(w for w in bk.wb if "システム化業務フロー" in w.title)
+    stops = [0, *sorted(b.id for b in ws.row_breaks.brk)]
+    top = [sum(ws.row_dimensions[r].height or 15 for r in range(1, a + 1)) for a in stops]
+    got = _anchors(bk.drawings[ws.title])
+    assert got
+    for x0, y0, x1, y1 in got:
+        assert x0 >= 0 and x1 <= DL.printable_width_pt(ws, True), (x0, x1)
+        assert any(a <= y0 and y1 <= b for a, b in zip(top, top[1:])), (y0, y1, top)
+    assert max(b - a for a, b in zip(top, top[1:])) <= 842 - 72
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})
@@ -819,8 +866,8 @@ def test_先に描いた操作は_続くシステムの手順の箱に重ねて�
     d["system-flows"]["items"].append({"step": "BP-01-S07", "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-005"},
                                                                         {"batch": "BT-01", "fn": "FN-005"}]})
     m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
-    box = next("".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "func" and "受注の確定" in "".join(s["lines"]))
-    assert "起動: " not in box and "注文取込（バッチ・毎日 22 時）" in box, box
+    box = next("".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "func" and "注文取込" in "".join(s["lines"]))
+    assert "「登録」" not in box and "起動: 注文取込（バッチ・毎日 22 時）" in box, box
     row = next(r for r in sf.table_rows(d, m) if r["func"] == "受注の確定")
     assert "「登録」" in row["screen"] and "注文取込" in row["screen"], row   # 表には全部の起動を出す
 

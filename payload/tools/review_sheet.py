@@ -495,7 +495,7 @@ def _band(ws, r: int, spans: list[tuple[str, int, int]], internal: bool = False)
                     else "レビュー者" if internal and side == CUSTOMER else side)
         for j in range(c0, c1 + 1):
             _side_cell(ws.cell(row=r, column=j), side)
-        c.alignment = Alignment(horizontal="left", vertical="center")
+        c.alignment = Alignment(horizontal="left", vertical="center", indent=1)
         if c1 > c0:
             ws.merge_cells(start_row=r, end_row=r, start_column=c0, end_column=c1)
 

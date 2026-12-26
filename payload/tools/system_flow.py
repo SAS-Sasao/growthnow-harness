@@ -866,7 +866,7 @@ O_LINES = 6           # 1 つの箱の行の上限（これより多い名前は
 O_BIZ = "業務"
 O_INNER = "社内の担当"
 O_OUTER = "社外の利用者・外部のシステム"
-O_LEGEND = [("biz", "業務（＋は詳しい流れあり）"), ("work", "人の作業"), ("func", "システムがすること"), ("ext", "外部のシステム・相手"),
+O_LEGEND = [("biz", "業務"), ("work", "人の作業"), ("func", "システムがすること"), ("ext", "外部のシステム・相手"),
             ("frame", "システム化の範囲"), ("flow", "作業の流れ"), ("info", "受け渡し")]
 
 
@@ -917,9 +917,9 @@ def _people(m: dict, cell: dict, keys: list[str]) -> list[str]:
     return full + _cands(roles, "担当")
 
 
-def _overview_page(m: dict, max_w: float, max_lines: int, join_ext: bool) -> dict:
+def _overview_page(m: dict, max_w: float, limits: dict[str, int], join_ext: bool) -> dict:
     """1 段が 1 業務（上から順）、列は 業務｜社内の担当｜作るシステム（範囲の枠）｜社外の利用者・外部のシステム。
-    人と外部はシステムの左右に置くので、線はどの箱も横切らない。join_ext は外部のシステム・相手を業務ごとに 1 箱にする。"""
+    人と外部はシステムの左右に置くので、線はどの箱も横切らない。limits は業務ごとの、1 つの箱の行の上限。join_ext は外部のシステム・相手を業務ごとに 1 箱にする。"""
     cells = overview_cells(m)
     bps = [b for b, _ in m["bands"]]
     names = dict(m["bands"])
@@ -938,11 +938,10 @@ def _overview_page(m: dict, max_w: float, max_lines: int, join_ext: bool) -> dic
     top = y
     rows: list[dict] = []
     for bp in bps:
-        cell = cells[bp]
+        cell, max_lines = cells[bp], limits[bp]
         inner = [k for k in cell["human"] if m["lanes"][k]["type"] == "user"]
         outer = [k for k in cell["human"] if m["lanes"][k]["type"] != "user"]
-        mark = [f"{names[bp]} ＋"] if cell["texts"] else []   # ＋ は詳しい流れがある業務
-        made = {"biz": _fit(f"biz-{bp}", "biz", bx, bw, [*mark, names[bp]], max_lines)}
+        made = {"biz": _fit(f"biz-{bp}", "biz", bx, bw, [names[bp]], max_lines)}
         for key, keys, x0, w0 in (("in", inner, ix, iw), ("out", outer, ox, ow)):
             if keys:
                 uses = any(cell["human"][k]["func"] or cell["human"][k]["screen"] or cell["human"][k]["report"] for k in keys)
@@ -1034,11 +1033,24 @@ def _overview_page(m: dict, max_w: float, max_lines: int, join_ext: bool) -> dic
 
 
 def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
-    """全体の図は必ず 1 頁。箱の文は高さに入るいちばん詳しい形にし、入らなければ行を減らす → 業務ごとの外部を 1 箱に、の順に詰める。"""
-    for max_lines, join_ext in (*((n, False) for n in range(O_LINES, 0, -1)), (1, True)):
-        page = _overview_page(m, max_w, max_lines, join_ext)
-        if max_h is None or page["h"] <= max_h + FIT:
-            break
+    """全体の図は必ず 1 頁。全部の箱を 1 行で置き、余った高さを、行の少ない業務から 1 行ずつ配る（いちばん詳しく書ける形にする）。
+    1 行でも入らないときは、業務ごとの外部を 1 箱にまとめる。"""
+    bps = [b for b, _ in m["bands"]]
+    if max_h is None:
+        return [_overview_page(m, max_w, dict.fromkeys(bps, O_LINES), False)]
+    limits = dict.fromkeys(bps, 1)
+    page = _overview_page(m, max_w, limits, False)
+    if page["h"] > max_h + FIT:
+        return [_overview_page(m, max_w, limits, True)]
+    grow = list(bps)
+    while grow:
+        bp = min(grow, key=lambda b: limits[b])
+        wider = _overview_page(m, max_w, {**limits, bp: limits[bp] + 1}, False)
+        if wider["h"] <= max_h + FIT:
+            limits[bp] += 1
+            page = wider
+        if wider is not page or limits[bp] >= O_LINES:
+            grow.remove(bp)
     return [page]
 
 

@@ -1029,6 +1029,15 @@ def test_CRUDがまだ無い案件では_概念のデータを書くテーブル
     assert not [s for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data"]
 
 
+def test_業務を分けた基本設計書では_その本に残らない手順の操作を描いたことにしない():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})
+    d["system-flows"]["items"].append({"step": "BP-01-S07", "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-005"}]})
+    box = lambda fns: ["".join(s["lines"]) for p in sf.layout(sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01", fns)) for s in p["shapes"] if s["shape"] == "func" and "7. " in "".join(s["lines"])]
+    assert box({"FN-005"}) == ["7. 受注を確定する起動: 受注登録「登録」"]
+    assert box(None) == ["7. 受注を確定する"]   # 同じ本に画面の操作の手順があれば、重ねて書かない
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

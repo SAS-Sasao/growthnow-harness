@@ -23,9 +23,8 @@ import re
 import sys
 from typing import Any, Callable
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import source_yaml as yaml  # noqa: E402
 import naming  # noqa: E402
 import people  # noqa: E402
 import impact as IMP  # noqa: E402  記録の状態の名前（要確認・後の段で確かめる・確認済）

@@ -66,7 +66,7 @@
 | SRC-G22 | The NIST Cybersecurity Framework 2.0（CSWP 29） | 2024-02 | NIST | <https://nvlpubs.nist.gov/nistpubs/CSWP/NIST.CSWP.29.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-SC-05 | — |
 | SRC-G23 | 10 Usability Heuristics for User Interface Design | 1994・2020 更新 | Nielsen Norman Group | <https://www.nngroup.com/articles/ten-usability-heuristics/> | 2026-12-24 | 著者の頁 | 公的な手引き・方法の原典 | MT-UI-01 | — |
 | SRC-G24 | WCAG 2.2 | W3C 勧告 2024-12-12 | W3C | <https://www.w3.org/TR/WCAG22/> | 2026-12-24 | 原本 | 規格 | MT-UI-02・MT-WR-03 | — |
-| SRC-G25 | テスト技術者資格制度 Foundation Level シラバス | 2023V4.0.J02（2023-04-12） | JSTQB（ISTQB CTFL v4.0 の日本語版） | <https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-03・MT-CI-06・MT-PM-30・MT-RQ-07・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08 | — |
+| SRC-G25 | テスト技術者資格制度 Foundation Level シラバス | 2023V4.0.J02（2023-04-12） | JSTQB（ISTQB CTFL v4.0 の日本語版） | <https://www.jstqb.jp/wordpress/wp-content/uploads/2026/02/CORE-FOUNDATION-FLシラバスCTFL.pdf> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-03・MT-CI-06・MT-PM-30・MT-RQ-07・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08・MT-TS-15 | — |
 | SRC-G27 | Site Reliability Engineering（3 章 Embracing Risk・4 章 SLO・5 章 Toil・15 章 Postmortem Culture） | 2016（Web 版） | Google | <https://sre.google/sre-book/embracing-risk/> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-KZ-02・MT-OP-03・MT-OP-05・MT-OP-07 | ほか 3 頁 |
 | SRC-G28 | Continuous Integration | 2024-01 | Martin Fowler | <https://martinfowler.com/articles/continuousIntegration.html> | 2026-12-24 | 著者の頁 | 公的な手引き・方法の原典 | MT-CI-01・MT-CI-02・MT-CI-07 | — |
 | SRC-G29 | DORA Capabilities: Continuous integration・Test automation | 未確認 | DORA（Google Cloud） | <https://dora.dev/capabilities/continuous-integration/> | 2026-12-24 | 原本 | 公的な手引き・方法の原典 | MT-CI-01・MT-CI-07 | — |
@@ -86,6 +86,7 @@
 | SRC-ISO9241-110 | ISO 9241-110:2020 Ergonomics of human-system interaction — Interaction principles | 2020 | ISO | — | 2026-12-24 | 原本 | 規格 | MT-UI-04 | ISO の頁がボットの確かめの頁しか返さない（2026-12-24） |
 | SRC-G43 | A Case Study of Onboarding in Software Teams: Tasks and Strategies | 2021 | Ju・Sajnani・Kelly・Herzig（ICSE 2021） | <https://arxiv.org/pdf/2103.05055> | 2026-12-25 | 著者の頁 | 公的な手引き・方法の原典 | MT-PM-17 | 転載の元: arXiv の著者の版（学会の版は未確認） |
 | SRC-G44 | Change impact analysis | 取得日の版（2026-12-25） | Wikipedia | <https://en.wikipedia.org/wiki/Change_impact_analysis> | 2026-12-25 | 第三者の転載 | 公的な手引き・方法の原典 | MT-RQ-07 | 転載の元: 二次の解説（Bohner と Arnold の区分の紹介。原典は未確認） |
+| SRC-J40 | 情報システム・モデル取引・契約書〈アジャイル開発版〉（契約前チェックリストを含む） | 2020-03-31 | IPA | <https://www.ipa.go.jp/digital/model/agile20200331.html> | 2026-12-25 | 原本 | 公的な手引き・方法の原典 | MT-PM-26 | 契約書の PDF は案内の頁から（ug65p90000001ldr-att/000081484.pdf） |
 
 ## 実務の記事
 
@@ -245,6 +246,16 @@
 | SRC-A-ts-40 | 素のClaude CodeとTDDで初見のお題に挑む ― TDDBC仙台11thのセッションログを公開 | 2026-10-28 | 個人-83 | 個人 | はてなブログ | <https://t-wada.hatenablog.jp/entry/red-green-tdd-with-claude-code-202610> | 2026-12-25 | MT-IM-06 |
 | SRC-A-ts-41 | AI 駆動開発で「設計」はどこに書くのか ― 振る舞いをテストで検証できる「仕様」にしてみる | 2026-09-29 | ソフトバンク | 会社の技術ブログ | Zenn | <https://zenn.dev/softbank/articles/6f98cf7c4ebfd3> | 2026-12-25 | MT-TS-14 |
 | SRC-A-ts-42 | 1 行渡すと Claude Code が 1 時間自走する ─ E2E テスト駆動で新機能を作らせた話 | 2026-05-28 | カンリー | 会社の技術ブログ | Zenn | <https://zenn.dev/canly/articles/c7da70a520d1b8> | 2026-12-25 | MT-TS-14 |
+| SRC-A-ts-50 | システムテスト（総合テスト）とは？その目的・観点・種類、実務で使える手順について解説 | 2026-12-18 | SHIFT | 会社の技術ブログ | 会社の技術ブログ | <https://service.shiftinc.jp/column/4740/> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-51 | 結合テストとは｜その意味や目的、種類、実施方式などを紹介 | 2023-03-07 | AGEST | 会社の技術ブログ | 会社の技術ブログ | <https://agest.co.jp/column/2021-10-29/> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-52 | テストレベルを正しく理解しよう 〜何をどのレベルでテストすべきなのか？〜 | 2026-12-20 | 個人-90 | 個人 | note | <https://note.com/yumotsuyo/n/nb23c3140ac3e> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-53 | 【技術屋の思考ログ | 2026-03-17 | 個人-91 | 個人 | Zenn | <https://zenn.dev/uragasumi25/articles/36df63371706f4> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-54 | 外部パートナーとのAPI連携時に気をつけるポイント | 2022-09-13 | 10X | 会社の技術ブログ | 会社の技術ブログ | <https://product.10x.co.jp/entry/partner-api-development-guide> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-55 | 複数システムにまたがる結合テストを自動化した話 | 2026-12-13 | 個人-92 | 個人 | Zenn | <https://zenn.dev/tasuku_lab280/articles/38d9d0288f7d2c> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-56 | シナリオテストとは？業務をどうやって分解していくの？ | 2023-06-23 | SHIFT | 会社の技術ブログ | 会社の技術ブログ | <https://service.shiftinc.jp/column/8498/> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-57 | LocalStackとWireMockで段階的な結合テストをする | 2026-06-18 | 個人-93 | 個人 | Zenn | <https://zenn.dev/tonbi_attack/articles/627ddc237e94f6> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-58 | ウォーターフォールを見直して自チームに最適化した開発フローを構築する | 2024-08-14 | カンム | 会社の技術ブログ | 会社の技術ブログ | <https://tech.kanmu.co.jp/entry/2024/08/14/153933> | 2026-12-25 | MT-TS-15 |
+| SRC-A-ts-59 | テスト種別カタログ（テスト種別＆テスト観点カタログ 第1.3版） | 2022-03-31 | TIS | 会社の技術ブログ | 会社の技術ブログ | <https://raw.githubusercontent.com/Fintan-contents/testing-viewpoint/master/docs/テスト種別カタログ.pdf> | 2026-12-25 | MT-TS-15 |
 | SRC-A-op-01 | AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita | 2026-11-12 | 個人-70 | 個人 | Qiita | <https://qiita.com/ntaka329/items/012ad27328ecaae1c469> | 2026-12-24 | MT-SC-01 |
 | SRC-A-op-02 | 個人開発でOWASP ASVS L1の全70件を評価した。「適合」と言うまでが難しかった | 2026-12-23 | 個人-71 | 個人 | Zenn | <https://zenn.dev/suna/articles/4b1a0c3009efbc> | 2026-12-24 | MT-SC-01 |
 | SRC-A-op-03 | AIエージェントにセキュリティ要件をどこまで任せられるか — ASVSで仕分けたら3種類しかなかった | 2026-09-09 | クロステック・マネジメント | 会社の技術ブログ | Zenn | <https://zenn.dev/xtm_blog/articles/asvs-agent-security-decision-triage> | 2026-12-24 | MT-SC-01 |
@@ -280,3 +291,13 @@
 | SRC-A-op-33 | アジャイル開発×SRE視点で考える_トイル管理 | 2025-12-19 | NTTデータ | 会社の技術ブログ | Zenn | <https://zenn.dev/nttdata_tech/articles/7f55f158e632e0> | 2026-12-24 | MT-OP-07 |
 | SRC-A-op-34 | AI経由でも依頼可能なデータパッチ適用基盤をGitHub Actionsで作ってトイル削減 | 2026-10-01 | Hubble | 会社の技術ブログ | Zenn | <https://zenn.dev/hubble/articles/462cfe34028fe3> | 2026-12-24 | MT-OP-07 |
 | SRC-A-op-35 | 事業と組織の急成長を後押しするコーポレートエンジニアが実践している「ITIL4×Jira」による継続的改善 - Nealle Developer's Blog | 2025-12-04 | ニーリー | 会社の技術ブログ | 会社の技術ブログ | <https://nealle-dev.hatenablog.com/entry/2025/12/05/084610> | 2026-12-24 | MT-OP-08 |
+| SRC-A-pm-80 | キックオフ前に決めておくべきこと | 2026-01-12 | 個人-120 | 個人 | Zenn | <https://zenn.dev/platinadata/articles/a822e687d7e40e> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-81 | システム開発の定例会議を改善する8つのプラクティス | 2026-09-28 | 個人-121 | 個人 | Qiita | <https://qiita.com/hideki/items/5e0fbe56b745854e4554> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-82 | 会議チケットでプロジェクトを動かす～議事録と課題をつなぐBacklog運用 | 2026-09-28 | 個人-122 | 個人 | Qiita | <https://qiita.com/tomo-kawa/items/a215c9677bdbabf35fd8> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-83 | 決定事項が議事録に残っているのに、なぜ実行されないのか | 2026-11-09 | 個人-123 | 個人 | Qiita | <https://qiita.com/kimdev/items/a32530746807fa8f2fe6> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-84 | プロジェクトキックオフのアジェンダ | 2017-05-20 | 個人-124 | 個人 | Qiita | <https://qiita.com/makky_tyuyan/items/16134d208ae129fd49ce> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-85 | アジャイルとウォータフォールの選択基準を考える | 2019-09-07 | 個人-121 | 個人 | Qiita | <https://qiita.com/hideki/items/b0bd5c01d685fdb31ca3> | 2026-12-25 | MT-PM-26 |
+| SRC-A-pm-86 | [速習] システム開発契約 第2回 開発手法と契約の適合性 - ウォーターフォールとアジャイルの使い分け | 2025-06-17 | 個人-125 | 個人 | Qiita | <https://qiita.com/ShigemoriMasato/items/86beeb99a3588bb4d8ba> | 2026-12-25 | MT-PM-26 |
+| SRC-A-pm-87 | 受託アジャイルを始めたい人から受けた相談とその回答 | 2022-11-28 | 個人-126 | 個人 | Qiita | <https://qiita.com/hamachi4708/items/dd9c19b991a4293b1d41> | 2026-12-25 | MT-PM-26 |
+| SRC-A-pm-88 | 案件開始時に決めておくべき意思決定ルール 顧客確認待ちを減らすキックオフの合意事項 | 2026-05-09 | 株式会社テックエイド | 会社の技術ブログ | 会社の技術ブログ（テックエイド） | <https://techaide.jp/blog/decision-rules-to-set-at-project-start/> | 2026-12-25 | MT-PM-25 |
+| SRC-A-pm-89 | 受託開発で開発開始時に確認すること | 2013-05-17 | クラスメソッド | 会社の技術ブログ | 会社の技術ブログ（DevelopersIO） | <https://dev.classmethod.jp/articles/contracted-development/> | 2026-12-25 | MT-PM-25 |

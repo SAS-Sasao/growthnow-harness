@@ -24,13 +24,12 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import doc_style as ST  # noqa: E402
 import id_shapes  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 
 FILE = "docs/00-project/changes.yaml"
 INQUIRIES = "docs/01-requirements/shared/inquiries.yaml"

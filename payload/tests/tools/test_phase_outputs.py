@@ -32,7 +32,18 @@ def test_開発計画の工程の表は内部結合と外部結合で中身を�
 def test_目録から作る行の工程と成果物定義書の承認の引き方は同じ表():
     assert wbs_catalog.KIND_OF_STAGE == DS.KIND_OF_STAGE
     assert set(wbs_catalog.KIND_OF_STAGE.values()) <= set(_names())
-    assert set(DS.PHASE_WORDS) - {"PJ管理"} <= set(_names())
+
+
+def test_承認する会議体は原本の工程の名前と_PJ_管理で引け_目録の文書の工程はどれも引ける():
+    import yaml
+    names = _names()
+    assert not set(DS.PHASE_WORDS) & set(names), "原本にある工程は原本の名前で引く（PHASE_WORDS は原本に無い工程だけ）"
+    got = DS.phase_approvers({"phases": [{"name": n, "approver": f"{n}の会議"} for n in [*names, "PJ 管理"]]})
+    assert got == {**{n: f"{n}の会議" for n in names}, "PJ管理": "PJ 管理の会議"}
+    cat = yaml.safe_load((P.ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    docs = [d for d in cat["documents"] if not DS.crossing(d)]
+    lost = [(d["id"], d.get("wbs_phase") or d.get("stage")) for d in docs if not DS.approver({**d, "approver": None}, got)]
+    assert docs and not lost, f"工程の名前が原本に無く、承認する会議体を引けない文書: {lost}"
 
 
 def test_工程の表の名前はどれも原本にある():

@@ -21,12 +21,11 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import lead_authority as LA  # noqa: E402
 import gh_rest as GR  # noqa: E402
 import lead_brief as LB  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RECORDS = ("docs/00-project/lead/", "docs/00-project/runs/")

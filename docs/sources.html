@@ -206,7 +206,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html" aria-current="page">出典の一覧</a><div class="toc">
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html" aria-current="page">出典の一覧</a><div class="toc">
 <ul>
 <li><a href="#s-規格-公的な手引き-方法の原典">規格・公的な手引き・方法の原典</a></li>
 <li><a href="#s-実務の記事">実務の記事</a></li>
@@ -921,7 +921,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>2026-12-24</td>
 <td>原本</td>
 <td>公的な手引き・方法の原典</td>
-<td><div class="cw xl">MT-CI-03・MT-CI-06・MT-PM-30・MT-RQ-07・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08</div></td>
+<td><div class="cw xl">MT-CI-03・MT-CI-06・MT-PM-30・MT-RQ-07・MT-TS-01・MT-TS-02・MT-TS-03・MT-TS-04・MT-TS-05・MT-TS-06・MT-TS-07・MT-TS-08・MT-TS-15</div></td>
 <td><div class="cw xl">—</div></td>
 </tr>
 <tr>
@@ -1151,6 +1151,18 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>公的な手引き・方法の原典</td>
 <td><div class="cw xl">MT-RQ-07</div></td>
 <td><div class="cw xl">転載の元: 二次の解説（Bohner と Arnold の区分の紹介。原典は未確認）</div></td>
+</tr>
+<tr>
+<td>SRC-J40</td>
+<td><div class="cw">情報システム・モデル取引・契約書〈アジャイル開発版〉（契約前チェックリストを含む）</div></td>
+<td><div class="cw">2020-03-31</div></td>
+<td><div class="cw">IPA</div></td>
+<td><div class="cw xl"><a href="https://www.ipa.go.jp/digital/model/agile20200331.html">https://www.ipa.go.jp/digital/model/agile20200331.html</a></div></td>
+<td>2026-12-25</td>
+<td>原本</td>
+<td>公的な手引き・方法の原典</td>
+<td><div class="cw xl">MT-PM-26</div></td>
+<td><div class="cw xl">契約書の PDF は案内の頁から（ug65p90000001ldr-att/000081484.pdf）</div></td>
 </tr>
 </tbody>
 </table>
@@ -2846,6 +2858,116 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">MT-TS-14</div></td>
 </tr>
 <tr>
+<td>SRC-A-ts-50</td>
+<td><div class="cw">システムテスト（総合テスト）とは？その目的・観点・種類、実務で使える手順について解説</div></td>
+<td>2026-12-18</td>
+<td>SHIFT</td>
+<td>会社の技術ブログ</td>
+<td>会社の技術ブログ</td>
+<td><div class="cw"><a href="https://service.shiftinc.jp/column/4740/">https://service.shiftinc.jp/column/4740/</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-51</td>
+<td><div class="cw">結合テストとは｜その意味や目的、種類、実施方式などを紹介</div></td>
+<td>2023-03-07</td>
+<td>AGEST</td>
+<td>会社の技術ブログ</td>
+<td>会社の技術ブログ</td>
+<td><div class="cw"><a href="https://agest.co.jp/column/2021-10-29/">https://agest.co.jp/column/2021-10-29/</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-52</td>
+<td><div class="cw">テストレベルを正しく理解しよう 〜何をどのレベルでテストすべきなのか？〜</div></td>
+<td>2026-12-20</td>
+<td>個人-90</td>
+<td>個人</td>
+<td>note</td>
+<td><div class="cw"><a href="https://note.com/yumotsuyo/n/nb23c3140ac3e">https://note.com/yumotsuyo/n/nb23c3140ac3e</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-53</td>
+<td><div class="cw">【技術屋の思考ログ</div></td>
+<td>2026-03-17</td>
+<td>個人-91</td>
+<td>個人</td>
+<td>Zenn</td>
+<td><div class="cw"><a href="https://zenn.dev/uragasumi25/articles/36df63371706f4">https://zenn.dev/uragasumi25/articles/36df63371706f4</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-54</td>
+<td><div class="cw">外部パートナーとのAPI連携時に気をつけるポイント</div></td>
+<td>2022-09-13</td>
+<td>10X</td>
+<td>会社の技術ブログ</td>
+<td>会社の技術ブログ</td>
+<td><div class="cw"><a href="https://product.10x.co.jp/entry/partner-api-development-guide">https://product.10x.co.jp/entry/partner-api-development-guide</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-55</td>
+<td><div class="cw">複数システムにまたがる結合テストを自動化した話</div></td>
+<td>2026-12-13</td>
+<td>個人-92</td>
+<td>個人</td>
+<td>Zenn</td>
+<td><div class="cw"><a href="https://zenn.dev/tasuku_lab280/articles/38d9d0288f7d2c">https://zenn.dev/tasuku_lab280/articles/38d9d0288f7d2c</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-56</td>
+<td><div class="cw">シナリオテストとは？業務をどうやって分解していくの？</div></td>
+<td>2023-06-23</td>
+<td>SHIFT</td>
+<td>会社の技術ブログ</td>
+<td>会社の技術ブログ</td>
+<td><div class="cw"><a href="https://service.shiftinc.jp/column/8498/">https://service.shiftinc.jp/column/8498/</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-57</td>
+<td><div class="cw">LocalStackとWireMockで段階的な結合テストをする</div></td>
+<td>2026-06-18</td>
+<td>個人-93</td>
+<td>個人</td>
+<td>Zenn</td>
+<td><div class="cw"><a href="https://zenn.dev/tonbi_attack/articles/627ddc237e94f6">https://zenn.dev/tonbi_attack/articles/627ddc237e94f6</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-58</td>
+<td><div class="cw">ウォーターフォールを見直して自チームに最適化した開発フローを構築する</div></td>
+<td>2024-08-14</td>
+<td>カンム</td>
+<td>会社の技術ブログ</td>
+<td>会社の技術ブログ</td>
+<td><div class="cw"><a href="https://tech.kanmu.co.jp/entry/2024/08/14/153933">https://tech.kanmu.co.jp/entry/2024/08/14/153933</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
+<td>SRC-A-ts-59</td>
+<td><div class="cw">テスト種別カタログ（テスト種別＆テスト観点カタログ 第1.3版）</div></td>
+<td>2022-03-31</td>
+<td>TIS</td>
+<td>会社の技術ブログ</td>
+<td>会社の技術ブログ</td>
+<td><div class="cw"><a href="https://raw.githubusercontent.com/Fintan-contents/testing-viewpoint/master/docs/テスト種別カタログ.pdf">https://raw.githubusercontent.com/Fintan-contents/testing-viewpoint/master/docs/テスト種別カタログ.pdf</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-TS-15</div></td>
+</tr>
+<tr>
 <td>SRC-A-op-01</td>
 <td><div class="cw">AI 診断で出た緊急・高21件中6件は OWASP ASVS の1項目だった。せめて L1 は要件に入れたい話（2026年版） #AWS - Qiita</div></td>
 <td>2026-11-12</td>
@@ -3229,6 +3351,116 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw"><a href="https://nealle-dev.hatenablog.com/entry/2025/12/05/084610">https://nealle-dev.hatenablog.com/entry/2025/12/05/084610</a></div></td>
 <td>2026-12-24</td>
 <td><div class="cw">MT-OP-08</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-80</td>
+<td><div class="cw">キックオフ前に決めておくべきこと</div></td>
+<td>2026-01-12</td>
+<td>個人-120</td>
+<td>個人</td>
+<td>Zenn</td>
+<td><div class="cw"><a href="https://zenn.dev/platinadata/articles/a822e687d7e40e">https://zenn.dev/platinadata/articles/a822e687d7e40e</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-25</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-81</td>
+<td><div class="cw">システム開発の定例会議を改善する8つのプラクティス</div></td>
+<td>2026-09-28</td>
+<td>個人-121</td>
+<td>個人</td>
+<td>Qiita</td>
+<td><div class="cw"><a href="https://qiita.com/hideki/items/5e0fbe56b745854e4554">https://qiita.com/hideki/items/5e0fbe56b745854e4554</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-25</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-82</td>
+<td><div class="cw">会議チケットでプロジェクトを動かす～議事録と課題をつなぐBacklog運用</div></td>
+<td>2026-09-28</td>
+<td>個人-122</td>
+<td>個人</td>
+<td>Qiita</td>
+<td><div class="cw"><a href="https://qiita.com/tomo-kawa/items/a215c9677bdbabf35fd8">https://qiita.com/tomo-kawa/items/a215c9677bdbabf35fd8</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-25</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-83</td>
+<td><div class="cw">決定事項が議事録に残っているのに、なぜ実行されないのか</div></td>
+<td>2026-11-09</td>
+<td>個人-123</td>
+<td>個人</td>
+<td>Qiita</td>
+<td><div class="cw"><a href="https://qiita.com/kimdev/items/a32530746807fa8f2fe6">https://qiita.com/kimdev/items/a32530746807fa8f2fe6</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-25</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-84</td>
+<td><div class="cw">プロジェクトキックオフのアジェンダ</div></td>
+<td>2017-05-20</td>
+<td>個人-124</td>
+<td>個人</td>
+<td>Qiita</td>
+<td><div class="cw"><a href="https://qiita.com/makky_tyuyan/items/16134d208ae129fd49ce">https://qiita.com/makky_tyuyan/items/16134d208ae129fd49ce</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-25</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-85</td>
+<td><div class="cw">アジャイルとウォータフォールの選択基準を考える</div></td>
+<td>2019-09-07</td>
+<td>個人-121</td>
+<td>個人</td>
+<td>Qiita</td>
+<td><div class="cw"><a href="https://qiita.com/hideki/items/b0bd5c01d685fdb31ca3">https://qiita.com/hideki/items/b0bd5c01d685fdb31ca3</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-26</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-86</td>
+<td><div class="cw">[速習] システム開発契約 第2回 開発手法と契約の適合性 - ウォーターフォールとアジャイルの使い分け</div></td>
+<td>2025-06-17</td>
+<td>個人-125</td>
+<td>個人</td>
+<td>Qiita</td>
+<td><div class="cw"><a href="https://qiita.com/ShigemoriMasato/items/86beeb99a3588bb4d8ba">https://qiita.com/ShigemoriMasato/items/86beeb99a3588bb4d8ba</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-26</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-87</td>
+<td><div class="cw">受託アジャイルを始めたい人から受けた相談とその回答</div></td>
+<td>2022-11-28</td>
+<td>個人-126</td>
+<td>個人</td>
+<td>Qiita</td>
+<td><div class="cw"><a href="https://qiita.com/hamachi4708/items/dd9c19b991a4293b1d41">https://qiita.com/hamachi4708/items/dd9c19b991a4293b1d41</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-26</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-88</td>
+<td><div class="cw">案件開始時に決めておくべき意思決定ルール 顧客確認待ちを減らすキックオフの合意事項</div></td>
+<td>2026-05-09</td>
+<td>株式会社テックエイド</td>
+<td>会社の技術ブログ</td>
+<td>会社の技術ブログ（テックエイド）</td>
+<td><div class="cw"><a href="https://techaide.jp/blog/decision-rules-to-set-at-project-start/">https://techaide.jp/blog/decision-rules-to-set-at-project-start/</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-25</div></td>
+</tr>
+<tr>
+<td>SRC-A-pm-89</td>
+<td><div class="cw">受託開発で開発開始時に確認すること</div></td>
+<td>2013-05-17</td>
+<td>クラスメソッド</td>
+<td>会社の技術ブログ</td>
+<td>会社の技術ブログ（DevelopersIO）</td>
+<td><div class="cw"><a href="https://dev.classmethod.jp/articles/contracted-development/">https://dev.classmethod.jp/articles/contracted-development/</a></div></td>
+<td>2026-12-25</td>
+<td><div class="cw">MT-PM-25</div></td>
 </tr>
 </tbody>
 </table>

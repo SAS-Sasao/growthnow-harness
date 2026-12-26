@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """blank_templates — 文書ごとの空の見本（雛形集）を作る。
 
-  uv run python tools/blank_templates.py           # 作り直す（中身の文字が変わったファイルだけを書き換える）
+  uv run python tools/blank_templates.py           # 作り直す（字か体裁が変わったファイルだけを書き換える）
   uv run python tools/blank_templates.py --check   # 汎用版: 書かずに、置いてある雛形が今の目録・原本の形・生成器と合うかを見る
 
 出力先は、回す場所で決まる。
@@ -29,10 +29,13 @@ import re
 import shutil
 import sys
 import tempfile
+import zipfile
 
-import yaml
+import source_yaml as yaml
 
 import deliverable_paths as DP
+import doc_map
+import doc_style as ST
 import id_shapes
 import render as R
 
@@ -190,8 +193,6 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
             return {"ここに項目の名前を書く": blank(v, key, comments, fixed, file)}
         out = {}
         for k, v in value.items():
-            if isinstance(k, bool):   # 例の「yes:」「no:」は YAML では真偽の鍵になる
-                k = "yes" if k else "no"
             if k not in SKIP_KEYS:
                 keep = k == "meta" or (file == "ui-parts.yaml" and k in ("tokens", "contrast"))   # 色と寸法と対比の組は例の値を残す
                 out[k] = v if keep else blank(v, str(k), comments, fixed, file)
@@ -263,8 +264,7 @@ def point_refs(value, ids: dict[str, str]):
 
 # 種類ごとに別の表・別の枚になる項目は、種類ごとに 1 行の例を置く（(原本, 並び, 項目, 足す値)）
 ROWS_PER_KIND = (("functional-requirements", "items", "kind", ("帳票", "データ", "外部IF")),
-                 ("nonfunctional-requirements", "items", "category", ("移行性",)),
-                 ("integration-tests", "items", "level", ("内部結合", "外部結合")))   # 段で 2 冊に分かれる（内部結合・外部結合テスト仕様書）
+                 ("nonfunctional-requirements", "items", "category", ("移行性",)))
 
 
 def rows_per_kind(stem: str, data: dict) -> dict:
@@ -544,7 +544,7 @@ def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
 
 # ---------------------------------------------------------------- 照合と書き込み
 def text_of(p: pathlib.Path) -> str:
-    """比べるための文字列（Office のファイルは作るたびにバイトが変わるため、中の文字で比べる）。"""
+    """ファイルの字だけを取り出した文字列（Office のファイルの体裁は same_office で比べる）。"""
     if p.suffix == ".pptx":
         from pptx import Presentation
         out = []
@@ -559,10 +559,56 @@ def text_of(p: pathlib.Path) -> str:
     return R.norm(R.render_forms.text_of_file(p))
 
 
+OFFICE = (".xlsx", ".pptx", ".docx")
+
+
+def _plain(data: bytes) -> str:
+    """部品の中身から、版と日付（タグとコミットで変わる）を外した文字列。openpyxl は日本語を文字参照で書くので、先に戻す。"""
+    t = html.unescape(data.decode("utf-8", errors="replace"))
+    for rx, to in ((R.render_forms.VERSION_RE, "{版}"), (R.render_forms.DATE_RES[0], r"\g<1>{日付}"), (R.render_forms.DATE_RES[1], "{日付}")):
+        t = rx.sub(to, t)
+    return R.norm(t)
+
+
+def _png_size(data: bytes) -> bytes:
+    """PNG の縦横の大きさ（IHDR の幅と高さ）。PNG でなければ中身の全部。"""
+    return data[16:24] if data[:8] == b"\x89PNG\r\n\x1a\n" else data
+
+
+def has_media(p: pathlib.Path) -> bool:
+    with zipfile.ZipFile(p) as z:
+        return any("/media/" in n for n in z.namelist())
+
+
+def no_font_for(fresh: pathlib.Path, placed: pathlib.Path) -> bool:
+    """この PC に日本語の字体が無く、図を作れなかったファイルか（字体が無い かつ 置いてある見本の側にだけ画像がある）。
+    字体があるのに画像が消えたファイルは含めない（道具の間違いなので「違う」と知らせる）。"""
+    return (placed.suffix in OFFICE and has_media(placed) and not has_media(fresh)
+            and doc_map._font_file(str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic")) is None)
+
+
+def unseen_note(names: list[str]) -> str:
+    return f"字体が無いので体裁は見ていない: {len(names)} 冊（{'・'.join(names)}）"
+
+
+def same_office(a: pathlib.Path, b: pathlib.Path) -> bool:
+    """Office のファイルの中の部品（XML）を全部比べる。字だけでなく、行の高さ・列の幅・字の大きさ・結合・罫線・塗り・図形の位置も違えば「違う」。
+    見る属性を並べないのは、並べ忘れた体裁が古いまま残るため。圧縮の時刻と文書情報（docProps/。画面に出ない）は比べない。
+    貼った画像（PNG）は縦横の大きさで比べる。画素は、図を描く字体が PC ごとに違うと変わるため。"""
+    with zipfile.ZipFile(a) as x, zipfile.ZipFile(b) as y:
+        names = [{n for n in z.namelist() if not n.startswith("docProps/")} for z in (x, y)]
+        if names[0] != names[1]:
+            return False
+        pairs = ((n, x.read(n), y.read(n)) for n in sorted(names[0]))
+        return all(u == v or (_png_size(u) == _png_size(v) if "/media/" in n else _plain(u) == _plain(v)) for n, u, v in pairs)
+
+
 def same(a: pathlib.Path, b: pathlib.Path) -> bool:
     if filecmp.cmp(a, b, shallow=False):
         return True
-    return a.suffix in (".html", ".xlsx", ".pptx", ".docx") and text_of(a) == text_of(b)
+    if a.suffix in OFFICE:
+        return same_office(a, b)
+    return a.suffix == ".html" and text_of(a) == text_of(b)   # HTML は体裁も字として書いてあるので、これで両方を見ている
 
 
 def files_under(base: pathlib.Path) -> dict[str, pathlib.Path]:
@@ -570,8 +616,10 @@ def files_under(base: pathlib.Path) -> dict[str, pathlib.Path]:
             if p.is_file() and not p.name.startswith("~$") and p.name != ".DS_Store"} if base.is_dir() else {}
 
 
-def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write: bool) -> list[str]:
-    """fresh と dest を突き合わせる。write なら dest を fresh にそろえる（文字の中身が同じファイルは書き換えない）。"""
+def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write: bool,
+             unseen: list[str] | None = None) -> list[str]:
+    """fresh と dest を突き合わせる。write なら dest を fresh にそろえる（字も体裁も同じファイルは書き換えない）。
+    字体が無くて図を作れなかったファイルは字だけを比べ、名前を unseen に足す。図の入った見本を、図の無い物で上書きしない。"""
     want, have = files_under(fresh), files_under(dest)
     base = root.parent if generic(root) else root
     diffs = []
@@ -584,7 +632,14 @@ def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write:
             continue
         if n in have and same(want[n], have[n]):
             continue
-        diffs.append(f"{'中身が違う' if n in have else '無い'}: {shown}")
+        if n in have and no_font_for(want[n], have[n]):
+            if unseen is not None:
+                unseen.append(want[n].name)
+            if text_of(want[n]) != text_of(have[n]):
+                diffs.append(f"{'字体が無いので作り直せない' if write else '中身が違う'}: {shown}")
+            continue
+        what = "無い" if n not in have else "体裁が違う" if want[n].suffix in OFFICE and text_of(want[n]) == text_of(have[n]) else "中身が違う"
+        diffs.append(f"{what}: {shown}")
         if write:
             (dest / n).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(want[n], dest / n)
@@ -601,15 +656,16 @@ def run(root: pathlib.Path, write: bool) -> tuple[list[str], dict]:
         fresh = pathlib.Path(t) / "blank"
         fresh.mkdir()
         result = build(root, fresh)
+        unseen = result["unseen"] = []   # 字体が無いので体裁を見ていないファイル
         to = places(root)
         if generic(root):   # 空の原本は payload に、雛形は Pages に分ける
             src = pathlib.Path(t) / "sources"
             shutil.move(fresh / SOURCES, src)
-            diffs = sync_dir(src, to["sources"], root, write) + sync_dir(fresh, to["blank"], root, write)
+            diffs = sync_dir(src, to["sources"], root, write) + sync_dir(fresh, to["blank"], root, write, unseen)
         else:
             for p, text in pages(root, result).items():
                 (fresh / p.name).write_text(text, encoding="utf-8")
-            return sync_dir(fresh, to["blank"], root, write), result
+            return sync_dir(fresh, to["blank"], root, write, unseen), result
         for p, text in pages(root, result).items():
             if not p.exists() or p.read_text(encoding="utf-8") != text:
                 diffs.append(f"中身が違う: {os.path.relpath(p, root.parent)}")
@@ -632,6 +688,8 @@ def main(argv=None) -> int:
     n = len(result["documents"])
     outline_only = [d["id"] for d, _, ok in result["documents"] if not ok]
     where = os.path.relpath(places(root)["blank"], root.parent if generic(root) else root)
+    if result["unseen"]:
+        print(f"blank_templates: {unseen_note(result['unseen'])}")
     if a.check:
         if diffs:
             print(f"blank_templates --check: {where}/ が合わない（{len(diffs)} 件）。`uv run python tools/blank_templates.py` で作り直す")
@@ -640,12 +698,15 @@ def main(argv=None) -> int:
             return 1
         print(f"blank_templates --check: {n} 文書の雛形が合っている")
         return 0
-    print(f"blank_templates: {n} 文書の雛形を {where}/ に作った（書き換え {len(diffs)} 件）")
+    stuck = [x for x in diffs if x.startswith("字体が無いので作り直せない")]
+    print(f"blank_templates: {n} 文書の雛形を {where}/ に作った（書き換え {len(diffs) - len(stuck)} 件）")
+    for x in stuck:
+        print(f"  - {x}")
     if outline_only:
         print("  章立てだけ（原本の形が未定義）: " + "・".join(outline_only))
     for e in result["errors"]:
         print(f"  空の値のため検査に残ったもの: {e}")
-    return 0
+    return 1 if stuck else 0
 
 
 if __name__ == "__main__":

@@ -49,6 +49,9 @@
      TC4 回答待ちのテスト（期待値が回答待ちなのに pending が無い・pending の問合せが無いか回答済・回答待ちの一覧）/
      TC5 同じ決定表の規則を引く単体テストどうしの期待する状態の食い違い / TC6 結合テストの期待するエラーが通る機能・API・バッチの
      errors に無い・バッチだけにある（TC4〜TC6 の重さは中か低。汎用版 0.4.3）
+  LV テストの段ごとのシナリオの網羅（tools/level_cover.py。結合テストは内部結合と外部結合に分ける）:
+     LV1 内部結合（画面の遷移・業務フローの機能の受け渡し）/ LV2 外部結合（外部 IF ごとのシナリオと要る観点・相手と環境）/
+     LV3 総合（業務フロー・終わり・総合テストの観点）/ LV4 Gherkin の段のタグ（@外部結合・@総合）と仕様の段の食い違い
   U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
      U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
      U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.12）
@@ -95,6 +98,12 @@
      測る時が無い・納期・範囲・品質・費用の観点の欠け・TBD（警告）/
      O2 PJ の運営が無い・PJ 運営の記載事項（templates/checklists/pj-management.yaml）の空き（警告）・知らない節の名前（エラー）
      O3 開発計画（plan の development）が無い・開発の方針の空き（templates/checklists/dev-plan.yaml）・書いた工程と環境が大日程のフェーズ・インフラ方針の環境と食い違う（警告）・知らない節の名前（エラー）
+  PK PJ 開始前の取り決め（docs/00-project/kickoff.yaml。tools/kickoff.py。問いは templates/checklists/pj-kickoff.yaml）。原本がある案件だけ見る:
+     PK1 未記入（未定・TBD も）・値の形・相手と日の無い合意・期限の無い未合意・中身の無い対象外の理由・決める人に名前も部署も無い・原本が読めない /
+     PK2 合意の期限を過ぎた未合意 / PK3 値を読む原本が無い（どれも警告。--release でエラー）/
+     PK4 社内だけの値（利益率・リスク費・予備費の金額や率）が値付けの語と同じ行で客先向けの文書に出る（エラー。語だけ PK4.語・金額だけ PK4.値 は警告）/
+     PK5 アジャイルなのに契約前の確認の 9 項目の結果が済でない（警告。--release でエラー）/
+     PK6 公開のリポジトリに架空の印（meta.names: fictional）の無い参画者の名前（エラー）/ PK7 決める人・窓口の名前が無いか伏せ字（警告）
   Z  要件定義チームが作るテストと移行の計画（test-plan・migration-plan。tools/plan_docs.py）。PJ 計画（plan.yaml）がある案件だけ見る:
      Z1 全体テスト計画が無い・記載事項（templates/checklists/test-plan.yaml）の空き・単体・結合・総合・受入の段の欠け（警告）・
      知らない項目・段の名前の無い行（エラー）・品質の目標の数値に根拠も「仮」も無い（警告）/
@@ -134,7 +143,8 @@
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
      Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
      Y5 流れの書き方（{…}・[…]）で、引用符の無い値がカンマで切れている（{text: 1,000 件} は「1」になる。エラー。
-     project.yaml・docs/・specs/ の YAML の全部）
+     project.yaml・docs/・specs/ の YAML の全部）/
+     Y7 キーが引用符の無い true・false（前の版の道具が yes・no・on・off のキーを書き換えて保存した見込み。警告。原本は書き換えない）
   I  インフラ（tools/infra_docs.py。オーナー指示 2026-12-20）: I1 インフラ方針書（要件の infra-policy.yaml）が無い・記載事項
      （templates/checklists/infra-policy.yaml）の空き・セキュリティの観点（認証・権限・暗号・ネットワーク・ログ）の欠け・環境の欄の欠け
      （警告）、方針の行に項目・方針が無い・知らないデプロイのモード・無い環境を指す（エラー）/
@@ -168,13 +178,12 @@ import unicodedata
 import zipfile
 from typing import NamedTuple
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
+import source_yaml as yaml  # noqa: E402
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
@@ -582,6 +591,23 @@ def check_flow_cuts(repo: "Repo", rep: Report):
                    f"値の全体を引用符で包む（{fixed}）。tools/quote_cuts.py でまとめて直せる")
             rep.err("Y5", p.relative_to(repo.root).as_posix(),
                     f"{c.line} 行: 引用符の無い値がカンマで切れている。{name}が「{c.head}」で切れ、残りは別の項目になっている。{how}")
+
+
+def check_bool_keys(repo: "Repo", rep: Report):
+    """Y7（警告）: 原本のキーが引用符の無い true・false。0.8 までの道具は yes・no・on・off のキーを真偽値に読み、書き戻すと true・false にした。
+    元の字は決められない（no か off か）ので、行と見込みを知らせるだけで書き戻さない。"""
+    for p in sorted({p for g in FLOW_GLOBS for p in repo.root.glob(g)}):
+        try:
+            hits = yaml.bool_keys(p.read_text(encoding="utf-8-sig", errors="replace"))
+        except yaml.YAMLError:   # Y1 が受け持つ
+            continue
+        for line, key in hits:
+            yes = key.lower() == "true"
+            was = "yes か on" if yes else "no か off"
+            twin = "" if yes else "。番号の no に直すときは、取り込みが足した同じ番号の空の行があれば消す"   # 残すと道具は後ろの空の行を読む
+            rep.warn("Y7", p.relative_to(repo.root).as_posix(),
+                     f"{line} 行: キーが {key} になっている。前の版の道具が {was} のキーを書き換えて保存した見込み。"
+                     f"元のキーに直す（ほんとうに {key} というキーなら引用符で包む）{twin}")
 
 
 # ---------------------------------------------------------------- 検査
@@ -1140,6 +1166,13 @@ def check_test_trace(repo: Repo, rep: Report, release: str | None):
     要件と設計の部品を確かめるテストの段・異常系と境界値の抜け・テストケースが実行できる書き方か。"""
     import test_trace
     for level, code, where, msg in test_trace.check(repo, release):
+        rep.add(level, code, where, msg)
+
+
+def check_level_cover(repo: Repo, rep: Report, release: str | None):
+    """LV1〜LV4 テストの段（内部結合・外部結合・総合）ごとのシナリオの網羅と段のタグ（tools/level_cover.py）。"""
+    import level_cover
+    for level, code, where, msg in level_cover.check(repo, release):
         rep.add(level, code, where, msg)
 
 
@@ -1877,6 +1910,24 @@ def _out_text(p: pathlib.Path) -> str:
         return ""
 
 
+def check_kickoff(repo: "Repo", rep: Report, release):
+    """PK1〜PK8 PJ 開始前の取り決め（tools/kickoff.py）。PK4（社内だけの値の混入）と PK6〜PK8（参画者の名前と連絡先）はいつも、ほかは取り決めの原本がある案件だけ見る
+    （原本が空・辞書でない・YAML として読めないときも PK1。独立レビュー F2）。知らせ（info）は数に入れない。"""
+    import kickoff
+    for level, code, msg in kickoff.exposure(repo.root):
+        (rep.err if level == "error" else rep.warn)(code, msg.split(":")[0], msg)
+    if not (repo.root / kickoff.FILE).exists():   # 取り決めの無い案件も、参画者の表の名前は見る（独立レビュー T1）
+        for level, code, msg in kickoff.name_findings(repo.root):
+            if level != "info":
+                (rep.err if level == "error" else rep.warn)(code, "docs/01-requirements/02-business/stakeholders.yaml", msg)
+        return
+    doc = kickoff.load(repo.root)
+    for level, code, msg in kickoff.check(doc, kickoff.load_checklist(repo.root), repo.root, release=release):
+        if level == "info":
+            continue
+        (rep.err if level == "error" else rep.warn)(code, kickoff.FILE, msg)
+
+
 def check_rate_exposure(repo: "Repo", rep: Report):
     """K5 客先向けの文書に単金が出ている（オーナー指摘 2026-12-20「単金は開発側の内部の管理。PJ 計画には載せない」）。
     見積の原本のうち客先向けの文書に出る文（社内だけの節と method.day_rate・internal_notes を除く）と、deliverables/ の生成物
@@ -2062,6 +2113,10 @@ def check_pj_manage(repo: "Repo", rep: Report, release: str | None):
     if not isinstance(doc, dict) or not doc:
         return
     where = repo.rp("plan.yaml")
+    import kickoff
+    ko = kickoff.load(repo.root)
+    if ko and not ko.get("_broken"):   # PJ 開始前の取り決めの開発方式を開発の方針の行として見る（PJ 計画書と同じ。tools/kickoff.py）
+        doc = {**doc, kickoff.ATTACH: ko}
     res = pj_manage.check(doc, release, pj_manage.load_checklist(repo.root))
     res += pj_manage.check_dev(doc, release, pj_manage.load_dev_checklist(repo.root), pj_manage.infra_environments(repo.root))
     for level, code, msg in res:
@@ -2396,6 +2451,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     rep = Report()
     repo = Repo(root, rep)
     check_flow_cuts(repo, rep)
+    check_bool_keys(repo, rep)
     check_refs(repo, rep)
     check_requirements(repo, rep)
     check_inquiry_candidates(repo, rep)
@@ -2424,6 +2480,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_master_schedule(repo, rep)
     check_onboarding(repo, rep)
     check_pj_manage(repo, rep, release)
+    check_kickoff(repo, rep, release)
     check_plan_docs(repo, rep, release)
     check_infra(repo, rep, release)
     check_wbs(repo, rep)
@@ -2453,6 +2510,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep)
     check_test_trace(repo, rep, release)
+    check_level_cover(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
         check_contract_tests(repo, rep)

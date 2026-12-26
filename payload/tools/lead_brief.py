@@ -26,7 +26,7 @@ import tempfile
 import time
 
 try:
-    import yaml
+    import source_yaml as yaml
 except ImportError:   # 案件の .venv が無い環境
     yaml = None
 
@@ -343,11 +343,11 @@ def inquiries(root: pathlib.Path, today: dt.date) -> list[str]:
 
 
 def stopped_runs(root: pathlib.Path) -> list[dict]:
-    """新しい順の 3 件のうち、中断か人を呼んで止めた実行（案件リード自身の記録は除く）。
+    """新しい順の 3 件のうち、中断か人を呼んで止めた実行（案件リード自身の記録と、フェーズの切り直しの記録は数えない）。
     同じチームの後の実行があるものは、片付いたとみなして出さない。"""
     found = sorted((root / RUNS).glob("*.yaml"), reverse=True) if (root / RUNS).is_dir() else []
     out, seen = [], set()
-    for p in [p for p in found if not p.stem.endswith("-lead")][:3]:
+    for p in [p for p in found if not p.stem.endswith(("-lead", "-phase-cutover"))][:3]:
         doc = load_yaml(p)
         team = str(doc.get("team") or "?") if isinstance(doc, dict) else "?"
         if team in seen:
@@ -507,6 +507,8 @@ def brief(root: pathlib.Path = ROOT, facts: list[str] | None = None, run=sh, now
     # (5) 呼ぶ順の表の次の段
     if not has_req:
         stage = "開始前"
+        if not (root / "docs/00-project/kickoff.yaml").exists():   # 初回の呼ぶ順は PJ 管理チームが先（.claude/skills/lead/references/order.md）
+            do.append("PJ 開始前の取り決めを決める（/pm-team。開発方式・ツール・議事録の承認・レビューの期限・体制を PM と壁打ち）")
         do.append("要件定義を始める（/req-team。RFP などの入力が要る）")
     elif spec_tag:
         stage = "実装"

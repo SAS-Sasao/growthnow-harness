@@ -31,7 +31,6 @@
 from __future__ import annotations
 
 import argparse
-import contextlib
 import copy
 import dataclasses
 import datetime as dt
@@ -48,7 +47,7 @@ import unicodedata
 
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import deliverable_paths as DP
 import import_base as IB
@@ -586,6 +585,9 @@ class Mapper:
         self.head_keys: dict[str, set] = {}
         for k, lab in render.LABELS.items():
             self.head_keys.setdefault(str(lab), set()).add(str(k))
+        for labs in render.FILE_LABELS.values():   # 原本ごとの見出し（用語集の「当てはまらない例」・移行設計書の「段」など）
+            for k, lab in labs.items():
+                self.head_keys.setdefault(str(lab), set()).add(str(k))
         try:
             import render_slides
             for mp in render_slides.mappings().values():
@@ -1019,21 +1021,8 @@ def former_named(catalog: dict, files: list[pathlib.Path]) -> list[dict]:
     return out
 
 
-@contextlib.contextmanager
-def before_split(ids: list[str]):
-    """段で分ける前の形（全部の段のシナリオ）で作り直す間。前の名前の文書は、この形と比べないと行がずれて
-    人が直していない所まで差に出る（2026-12-25 の試しで、直した 2 か所に対し取り込める差 76 件）。"""
-    import design_books
-    was = design_books.ALL_LEVELS
-    design_books.ALL_LEVELS = bool(ids) or was
-    try:
-        yield
-    finally:
-        design_books.ALL_LEVELS = was
 
-
-SPLIT_NOTE = ("段で分ける前の名前の文書なので、分ける前の形（内部結合と外部結合の全部のシナリオ）と比べた。"
-              "取り込む直しは、どちらの段の行も原本の integration-tests.yaml に入る。次からは今の名前の 2 冊（内部結合・外部結合）を直して置く")
+FORMER_NOTE = "名前を変える前の名前の文書なので、今の名前の文書と比べた。次からは今の名前の文書を直して置く"
 
 
 def main(argv=None) -> int:
@@ -1070,12 +1059,12 @@ def main(argv=None) -> int:
     if not a.plan:
         import render_forms
         formers = former_named(render_forms.load_catalog(root)[0], files)
-        with tempfile.TemporaryDirectory() as tmp, before_split([d["id"] for d in formers]):
+        with tempfile.TemporaryDirectory() as tmp:
             fresh_render(root, pathlib.Path(tmp))
             plan = plan_files(root, files, pathlib.Path(tmp), a.by)
         for ent in plan["files"]:
             if ent.get("doc") in {d["id"] for d in formers}:
-                ent["notes"].append(SPLIT_NOTE)
+                ent["notes"].append(FORMER_NOTE)
     out = root / PLAN_DIR
     out.mkdir(parents=True, exist_ok=True)
     (out / "plan.json").write_text(json.dumps(plan, ensure_ascii=False, indent=2, default=str), encoding="utf-8")

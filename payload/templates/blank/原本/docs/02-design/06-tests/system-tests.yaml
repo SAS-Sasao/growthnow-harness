@@ -1,0 +1,32 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 総合テスト
+  renders_to:
+  - doc: DOC-T10
+    part: '1'
+  - doc: DOC-T10
+    part: '2'
+items:
+- id: ST-01
+  name: ここに名前を書く
+  processes:
+  - BP-01
+  viewpoints:
+  - ここに観点を書く
+  roles:   # 演じる業務の担当
+  - SH-01
+  environment: ここに環境を書く
+  data: ここに入れるデータを書く
+  scenarios:   # @総合 のシナリオ（自動にするとき）
+  - ここにシナリオを書く
+  patterns:
+  - id: P1
+    name: ここに名前を書く
+    outcomes:
+    - BP-01#OC-1
+    steps:
+    - flow: BP-01-S04
+      who: SH-01
+      step: ここに手順を書く
+      expected:
+      - ここに期待する結果を書く

@@ -10,11 +10,14 @@
       シナリオのステップ定義（tests/steps/<feature>/ の test_*.py）より前のコミットで足した
   DL2 テストの確定が実装より先: src/ を変えたコミット（依存の定義 pyproject.toml・uv.lock・package.json・package-lock.json だけは数えない）の時点で確定の一覧（docs/00-project/test-locks/*.json）が無い・
       範囲の中で足した確定の一覧より前に src/ を変えた
-  DL3 テストと実装を混ぜない: 1 つのコミットが tests/steps・tests/unit・tests/e2e の .py と src/ を両方変えた
+  DL3 テストと実装を混ぜない: 1 つのコミットが tests/steps・tests/unit・tests/e2e・tests/external の .py と src/ を両方変えた
   DL4 赤の記録: tests/steps・tests/unit の test_*.py を足した・変えたコミットの本文に、red_check の記録の行
       （`red_check.py … --trailer` が出す `Red-Check: exit=0 …`）が無い・exit が 0 でない
   DL5 シナリオの結び付け: 確定の一覧のある feature の凍結した .feature のシナリオが、tests/steps の @scenario・scenarios() の
-      どれにも結び付いていない（tests/e2e の結び付けも数える。範囲が tests/steps・src/・specs/features・確定の一覧を変えたときだけ見る）
+      どれにも結び付いていない（tests/e2e・tests/external の結び付けも数える。範囲が tests/steps・tests/e2e・tests/external・src/・
+      specs/features・確定の一覧を変えたときだけ見る）。@外部結合 のシナリオは tests/external の結び付けだけを数える（模擬で通した
+      tests/steps の結び付けは外部結合を済ませたことにならない）。@総合 のシナリオは結び付けを求めず「総合 未実施」として数える
+      （手で回す分は総合テスト仕様書の Excel に記録する。自動にするときは tests/e2e に結び付ける）
   DL6 題の形: src/ を変えたコミットの題が `feat: 緑 …`・`fix: 緑 …`・`refactor: …` でない・テストのコミットの題が
       `test: 赤 …` でない・緑の題に UT 番号もシナリオも無い・緑の題の UT-N の赤のテスト（test_UT_N_…）が親のコミットに無い
 
@@ -41,9 +44,10 @@ LOCKS = "docs/00-project/test-locks/"
 RUNS = "docs/00-project/runs/"
 FEATURES = "specs/features/"
 STEPS, UNIT, E2E, SRC = "tests/steps/", "tests/unit/", "tests/e2e/", "src/"
-BIND_DIRS = (STEPS, E2E)                  # シナリオを結び付ける所（画面を通す結合は tests/e2e）
+EXTERNAL = "tests/external/"               # 外部結合（@外部結合。相手の検証環境で回す。テストの段は design-docs の schemas.md）
+BIND_DIRS = (STEPS, E2E, EXTERNAL)        # シナリオを結び付ける所（画面を通す結合は tests/e2e、外部結合は tests/external）
 DEPENDENCY_FILES = ("pyproject.toml", "uv.lock", "package.json", "package-lock.json")   # 環境の担当が書く依存の定義（実装に数えない）
-TEST_DIRS = (STEPS, UNIT, E2E)            # 実装と混ぜない（DL3）
+TEST_DIRS = (STEPS, UNIT, E2E, EXTERNAL)  # 実装と混ぜない（DL3）
 RED_DIRS = (STEPS, UNIT)                  # 赤の記録が要る（DL4）。e2e は画面ができてから回すので外す
 RED_KEYS = ("対象", "未実装", "テストの誤り", "未確認", "通る", "許した")
 RED_RE = re.compile(r"^Red-Check:\s*exit=(\d+)((?:\s+\S+=\d+)*)\s*$", re.M)
@@ -124,7 +128,7 @@ def _grep_tree(root: pathlib.Path, rev: str, prefix: str, needle: str) -> bool:
 
 # ---------------------------------------------------------------- 許す
 def allowances(root: pathlib.Path) -> list[dict]:
-    import yaml
+    import source_yaml as yaml
     out = []
     for p in sorted((root / RUNS).glob("*.yaml")):
         try:
@@ -179,10 +183,33 @@ def _arg(node, consts: dict[str, str]) -> str | None:
     return None
 
 
-def bindings(root: pathlib.Path) -> tuple[set[tuple[str, str]], list[str]]:
-    """tests/steps・tests/e2e の下の @scenario(feature, 名前) と scenarios(場所)。"""
+TAG_EXTERNAL, TAG_SYSTEM = "@外部結合", "@総合"   # テストの段のタグ（level_cover の LV4 と同じ）
+
+
+def scenario_tags(text: str) -> list[tuple[str, set[str]]]:
+    """[(シナリオの名前, タグ)]。機能（Feature）に付けたタグは全部のシナリオに効く。"""
+    out, pending, feature = [], set(), set()
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("@"):
+            pending |= {w for w in s.split() if w.startswith("@")}
+            continue
+        if s.startswith(("機能", "Feature")) and s.split(":")[0].split("：")[0].strip() in ("機能", "Feature"):
+            feature, pending = pending, set()
+            continue
+        names = scenarios_in(s)
+        if names:
+            out.append((names[0], feature | pending))
+            pending = set()
+        elif s and not s.startswith("#"):
+            pending = set()
+    return out
+
+
+def bindings(root: pathlib.Path, dirs: tuple[str, ...] = BIND_DIRS) -> tuple[set[tuple[str, str]], list[str]]:
+    """dirs（既定は tests/steps・tests/e2e・tests/external）の下の @scenario(feature, 名前) と scenarios(場所)。"""
     pairs, places = set(), []
-    for p in sorted(x for d in BIND_DIRS for x in (root / d).rglob("*.py")):
+    for p in sorted(x for d in dirs for x in (root / d).rglob("*.py")):
         try:
             tree = ast.parse(p.read_text(encoding="utf-8"))
         except (SyntaxError, UnicodeDecodeError):
@@ -211,20 +238,36 @@ def _matches(rel: str, ref: str) -> bool:
     return rel.startswith(ref + "/") or ("/" + ref + "/") in ("/" + rel)
 
 
-def unbound(root: pathlib.Path) -> list[tuple[str, str]]:
-    """確定の一覧のある feature の、どこにも結び付いていないシナリオ（feature のパス, シナリオの名前）。"""
+def _locked_features(root: pathlib.Path):
     locked = {p.stem for p in (root / LOCKS).glob("*.json")}
-    pairs, places = bindings(root)
-    out = []
     for f in sorted((root / FEATURES).rglob("*.feature")):
-        if f.stem not in locked:
-            continue
-        rel = f.relative_to(root / FEATURES).as_posix()
-        if any(_matches(rel, p) for p in places):
-            continue
-        bound = {s for ref, s in pairs if _matches(rel, ref)}
-        out += [(rel, s) for s in scenarios_in(f.read_text(encoding="utf-8")) if s not in bound]
+        if f.stem in locked:
+            yield f.relative_to(root / FEATURES).as_posix(), scenario_tags(f.read_text(encoding="utf-8"))
+
+
+def unbound(root: pathlib.Path) -> list[tuple[str, str]]:
+    """確定の一覧のある feature の、結び付いていないシナリオ（feature のパス, シナリオの名前）。
+    @外部結合 は tests/external の結び付けだけを数える。@総合 は数えない（pending_system）。"""
+    every, ext = bindings(root), bindings(root, (EXTERNAL,))
+    out = []
+    for rel, scs in _locked_features(root):
+        for name, tags in scs:
+            if TAG_SYSTEM in tags:
+                continue
+            pairs, places = ext if TAG_EXTERNAL in tags else every
+            if any(_matches(rel, p) for p in places) or any(_matches(rel, ref) and s == name for ref, s in pairs):
+                continue
+            out.append((rel, name))
     return out
+
+
+def pending_system(root: pathlib.Path) -> list[str]:
+    """確定の一覧のある feature の @総合 のシナリオ（結び付けを求めず、総合 未実施 として数える）。"""
+    return [f"{rel}: {name}" for rel, scs in _locked_features(root) for name, tags in scs if TAG_SYSTEM in tags]
+
+
+def _external_tagged(root: pathlib.Path) -> set[tuple[str, str]]:
+    return {(rel, name) for rel, scs in _locked_features(root) for name, tags in scs if TAG_EXTERNAL in tags}
 
 
 # ---------------------------------------------------------------- 本体
@@ -308,12 +351,20 @@ def check(root: pathlib.Path, base: str) -> dict:
             add("DL6", short(c), f"{short(c)}「{c['title']}」: テストのコミットの題は「test: 赤 <UT 番号かシナリオ>」にする", c["sha"])
 
     # DL5 シナリオの結び付け
-    if any(touches(c, STEPS) or touches(c, E2E) or touches(c, SRC) or touches(c, FEATURES) or touches(c, LOCKS) for c in cs):
+    pend: list[str] = []
+    if any(touches(c, d) for c in cs for d in (STEPS, E2E, EXTERNAL, SRC, FEATURES, LOCKS)):
+        ext = _external_tagged(root)
         for rel, name in unbound(root):
-            add("DL5", f"{FEATURES}{rel}", f"シナリオ「{name}」がどのステップ定義（@scenario・scenarios()）にも結び付いていない。"
-                "結び付けて赤を見るか、先送りの理由を実行の記録の loop_allow に書く", target=f"{rel}: {name}")
+            if (rel, name) in ext:
+                msg = (f"シナリオ「{name}」は {TAG_EXTERNAL} なのに、tests/external のステップ定義に結び付いていない"
+                       "（tests/steps・tests/e2e の結び付けは模擬で通すので数えない）。tests/external に結び付けるか、先送りの理由を loop_allow に書く")
+            else:
+                msg = (f"シナリオ「{name}」がどのステップ定義（@scenario・scenarios()）にも結び付いていない。"
+                       "結び付けて赤を見るか、先送りの理由を実行の記録の loop_allow に書く")
+            add("DL5", f"{FEATURES}{rel}", msg, target=f"{rel}: {name}")
+        pend = pending_system(root)
 
-    return {"ok": not any(i["kind"] == ERROR for i in items), "commits": len(cs), "items": items}
+    return {"ok": not any(i["kind"] == ERROR for i in items), "commits": len(cs), "items": items, "pending_system": pend}
 
 
 def to_markdown(res: dict) -> str:
@@ -325,6 +376,9 @@ def to_markdown(res: dict) -> str:
         for i in errs + oks:
             msg = i["msg"] + (f"（許した理由: {i['reason']}。{i['from']}）" if i["kind"] == ALLOWED else "")
             lines.append(f"| {i['code']}{'（許した）' if i['kind'] == ALLOWED else ''} | {i['where']} | {msg.replace('|', '｜')} |")
+    if res.get("pending_system"):
+        lines += ["", f"総合 未実施 {len(res['pending_system'])} 本（@総合 のシナリオ。結び付けを求めない。総合テストの周で回し、成績を記録する）: "
+                  + "・".join(res["pending_system"])]
     return "\n".join(lines)
 
 

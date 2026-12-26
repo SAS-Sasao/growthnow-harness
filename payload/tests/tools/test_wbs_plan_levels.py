@@ -100,21 +100,17 @@ def test_フェーズの名前から工程を推す_束ねた名前は原本の�
 
 
 # ---------------------------------------------------------------- 内部結合と外部結合
-def test_結合テストは外部_IF_の無いシナリオが内部結合_有るシナリオが外部結合(tmp_path):
-    by = {r["key"]: r for r in _rows(_root(tmp_path))}
+def test_結合テストの原本のシナリオは内部結合_外部結合の行は外部結合テストの原本から(tmp_path):
+    """段は原本で決まる（決め 2026-12-25）: integration-tests.yaml は外部 IF を通っても内部結合（外の相手は模擬）、external-tests.yaml は外部結合。"""
+    from test_wbs_plan import XT_FILE, XT_TEXT
+    root = _root(tmp_path)
+    (root / XT_FILE).write_text(XT_TEXT, encoding="utf-8")
+    by = {r["key"]: r for r in _rows(root)}
     inner, outer = W.PREFIX["内部結合テスト"], W.PREFIX["外部結合テスト"]
     assert by[f"{inner}:IT-02:P1"]["phase"] == "5" and by[f"{inner}:IT-02:P1"]["task"] == "受注の登録から照会まで"
-    assert by[f"{outer}:IT-01:P1"]["phase"] == "6" and f"{inner}:IT-01:P1" not in by
-    assert by[f"{outer}:IT-01:P1"]["steps"] == W.KIND_STEPS["外部結合テスト"]["steps"]
+    assert by[f"{inner}:IT-01:P1"]["phase"] == "5" and f"{outer}:IT-01:P1" not in by
+    assert by[f"{outer}:XT-01:P1"]["phase"] == "6" and by[f"{outer}:XT-01:P1"]["steps"] == W.KIND_STEPS["外部結合テスト"]["steps"]
     assert all(r["by"] == "SH-03" for k, r in by.items() if k.startswith((inner + ":", outer + ":")))   # テストのチーム
-
-
-def test_シナリオに段を書けば推さずにその段(tmp_path):
-    root = _root(tmp_path)
-    p = root / "docs/02-design/06-tests/integration-tests.yaml"
-    p.write_text(p.read_text(encoding="utf-8").replace("  - id: IT-02\n", "  - id: IT-02\n    level: 外部結合テスト\n"), encoding="utf-8")
-    by = {r["key"]: r for r in _rows(root)}
-    assert f"{W.PREFIX['外部結合テスト']}:IT-02:P1" in by
 
 
 # ---------------------------------------------------------------- 受入テスト

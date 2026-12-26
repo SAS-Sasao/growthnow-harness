@@ -300,6 +300,7 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 |---|---|
 | 文書の表が見づらい・Word や Excel の見た目が崩れている | `uv run python tools/visual_check.py` の PNG（`.claude/state/visual/`）を見る。原本の YAML か、目録の `layout:`（列幅・向き・折り返し）で直して作り直す。生成器そのものの不具合は汎用版に PR を出す |
 | 図が出ない・図が箱を並べただけになる | 図の元の項目（業務の手順の順序と担当・連携の向き・期間など）が YAML に足りない。`doc-visualizer` の指摘を見て、書いた担当に直させる |
+| Pages の配信が「参画者の表に、名前が架空である印が無い」で止まる | 公開のリポジトリ（公開の範囲を確かめられないときも）で、参画者の表（`docs/01-requirements/02-business/stakeholders.yaml`）の先頭に印が無い。名前が全部架空なら `meta: {names: fictional}` を書いて main に入れる。実在の人がいるなら印を付けず、リポジトリを非公開にする。前に配信した版は残るので、実在の名前が載っていれば Pages の設定で公開をやめる |
 | Pages に文書が出ない | workflow `docs-pages` の実行を見る（`gh run list --workflow docs-pages.yml`）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる |
 | 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」 |
 | `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（[はじめに](./guide-start.md)の「手元」） |

@@ -294,7 +294,7 @@ FILE_LABELS["test-results.yaml"] = {
     "exit": "終了基準", "num": "番号", "accepted_by": "受け入れた人", "accepted_on": "受け入れた日", "counts": "件数", "planned": "計画した数", "done": "実施した数",
     "ok": "合格した数", "place": "台帳の場所", "counted_on": "集計した日", "counted_by": "集計した人", "external_defects": "外部の台帳の不具合", "total": "件数",
     "open": "残り", "remaining": "残る不具合", "defect": "不具合", "workaround": "回避策", "zero_check": "0 件のときの確かめ", "deviations": "計画との差", "plan": "計画",
-    "actual": "実績", "why": "理由", "blockers": "妨げ", "lessons": "教訓"}
+    "actual": "実績", "why": "理由", "blockers": "妨げ", "lessons": "教訓", "unpassed": "合格していないテスト"}
 TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 render_forms.YAML_TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 VALUE_TEXT = dict(infra_docs.VALUE_TEXT)   # 決まった値の欄 → 人が読む言葉（ref_cell）

@@ -146,7 +146,12 @@ def check_doc(doc: dict, plan: dict, counts: dict[str, dict], kickoff: dict | No
     if own and source == OUTSIDE:
         err("TR4", FILE, f"{OUTSIDE}を選んでいるのに{OWN}に不具合の行がある（1 つの案件で台帳を混ぜない）")
     outside_used = False
-    for st in _rows(doc.get("stages")):
+    warn = lambda code, w, msg: out.append(("warn", code, w, msg))   # noqa: E731
+    stages = _rows(doc.get("stages"))
+    for name in {_s(x.get("level")) for x in stages if _s(x.get("verdict"))}:
+        if (n := sum(_s(x.get("level")) == name for x in stages)) > 1:   # 後の行が前の行を黙って置き換える
+            err("TR1", f"{FILE} {name}", f"同じ段の行が {n} つある（1 つの段は 1 行にする）")
+    for st in stages:
         name = _s(st.get("level"))
         w = f"{FILE} {name or '段の名前なし'}"
         if name not in levels:
@@ -172,7 +177,7 @@ def check_doc(doc: dict, plan: dict, counts: dict[str, dict], kickoff: dict | No
         _check_exit(st, exit_items(levels[name]), verdict, w, err)
         if verdict not in PASSED:
             continue
-        _check_counts(st, counts.get(name), w, err)
+        _check_counts(st, counts.get(name), verdict, w, err, warn)
         rows = _check_defects(ext, own, name, source, severity, w, err)
         if rows is not None:
             _check_remaining(st, sum(r["open"] for r in rows), w, err)
@@ -187,6 +192,11 @@ def check_doc(doc: dict, plan: dict, counts: dict[str, dict], kickoff: dict | No
 
 def _check_exit(st: dict, items: list[str], verdict: str, w: str, err) -> None:
     got = {r.get("num"): r for r in _rows(st.get("exit"))}
+    nums = [r.get("num") for r in _rows(st.get("exit"))]
+    for no in sorted({n for n in nums if nums.count(n) > 1}, key=str):
+        err("TR1", w, f"終了基準の番号 {no} が {nums.count(no)} 行ある（1 件は 1 行にする）")
+    if not items and verdict in PASSED:
+        err("TR1", w, f"全体テスト計画のこの段に終了基準が無いのに{verdict}にしている（終了基準を先に決める。{PLAN} の levels の exit）")
     for no in sorted((n for n in got if n not in range(1, len(items) + 1)), key=str):
         err("TR1", w, f"終了基準 {no} は計画に無い（計画は {len(items)} 件）")
     for no, text in enumerate(items, 1):
@@ -207,7 +217,14 @@ def _check_exit(st: dict, items: list[str], verdict: str, w: str, err) -> None:
                     err("TR2", w, f"終了基準 {no}「{text}」が{res}のまま進めるのに、{label}が無い")
 
 
-def _check_counts(st: dict, rec: dict | None, w: str, err) -> None:
+def unpassed(c: dict) -> tuple[int, str]:
+    """計画のうち合格していない件数と、その内訳の文。"""
+    ng = c["ng"] if _int(c.get("ng")) else c["done"] - c["ok"]
+    hold = c["hold"] if _int(c.get("hold")) else 0
+    return c["planned"] - c["ok"], f"未実施 {c['planned'] - c['done'] - hold}・不合格 {ng}・保留 {hold}"
+
+
+def _check_counts(st: dict, rec: dict | None, verdict: str, w: str, err, warn) -> None:
     c = rec or (st.get("counts") if isinstance(st.get("counts"), dict) else None)
     if not c:
         err("TR3", w, f"実施と合格の数が{UNCOUNTED}（collect で集計する。実行の記録が無い段は counts に数えた場所・日・人と件数を書く）")
@@ -220,6 +237,15 @@ def _check_counts(st: dict, rec: dict | None, w: str, err) -> None:
         err("TR3", w, "計画・実施・合格の数（planned・done・ok）がそろっていない")
     elif not c["ok"] <= c["done"] <= c["planned"]:
         err("TR3", w, f"数が合わない（計画 {c['planned']}・実施 {c['done']}・合格 {c['ok']}）")
+    elif not c["planned"]:
+        err("TR3", w, f"計画の件数が 0 件なのに{verdict}にしている（テストを数えてから判定する）")
+    elif verdict == "合格" and c["ok"] < c["planned"]:
+        left, detail = unpassed(c)
+        why = st.get("unpassed") if isinstance(st.get("unpassed"), dict) else {}
+        if why.get("count") == left and _s(why.get("reason")):
+            warn("TR3", w, f"合格していないテストが {left} 件ある（{detail}）。扱い: {_s(why['reason'])}")
+        else:
+            err("TR3", w, f"合格していないテストが {left} 件ある（{detail}）のに合格にしている（unpassed に件数 count と扱いの理由 reason を書くか、条件付き合格か不合格にする）")
 
 
 def _check_defects(ext, own, name: str, source: str, severity: list[str], w: str, err) -> list[dict] | None:
@@ -344,10 +370,15 @@ def _book(d, st, items, rec, own_rows, tool, path, today, ver, project_name, nam
     tag = lambda t: f"（{t}）" if t else ""   # noqa: E731
     total = lambda k: str(sum(r.get(k) or 0 for r in defects)) if defects else UNCOUNTED   # noqa: E731
     num = lambda k: str(c[k]) if _int(c.get(k)) else UNCOUNTED   # noqa: E731
+    rest = []
+    if all(_int(c.get(k)) for k in ("planned", "done", "ok")) and c["ok"] < c["planned"]:
+        left, detail = unpassed(c)
+        why = _s((st.get("unpassed") or {}).get("reason")) if isinstance(st.get("unpassed"), dict) else ""
+        rest = [["合格していないテスト", f"{left} 件（{detail}）。{why or '扱いの記載なし'}"]]
     bk.table("判定", f"このテストの段（{name}）を終えてよいかの判定。下の数は、後のシートの要約である。", [("項目", 24, "text"), ("内容", 90, "text")],
              [["判定", _s(st.get("verdict")) or "未判定"], ["判定した人", who(st.get("judged_by"))], ["判定した日", _s(st.get("judged_on"))],
               ["結果の要約", _s(st.get("summary"))], ["終了基準", f"{len(items)} 件のうち {met} 件を満たす"],
-              ["実施と合格", f"計画 {num('planned')}・実施 {num('done')}・合格 {num('ok')}{tag(how)}"],
+              ["実施と合格", f"計画 {num('planned')}・実施 {num('done')}・合格 {num('ok')}{tag(how)}"], *rest,
               ["不具合", f"総数 {total('total')}・残り {total('open')}{tag(how_d)}"]])
     bk.table("終了基準", "全体テスト計画で決めた終了基準ごとの結果と根拠。満たさないまま進める基準は、理由と受け入れた人を示す。",
              [("番号", 7, "short"), ("終了基準", 44, "text"), ("結果", 12, "short"), ("根拠", 34, "text"), ("満たさないまま進める理由", 30, "text"),

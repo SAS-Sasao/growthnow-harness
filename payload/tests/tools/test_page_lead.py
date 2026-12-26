@@ -180,7 +180,7 @@ def test_範囲の対象の枚と対象外の枚は_行の数と名前が合う(
         rows = [[_flat(c.text) for c in r.cells] for r in next(x for x in s.shapes if x.has_table).table.rows][1:]
         for tag in ("対象", "対象外"):
             k = sum(r[0] == tag for r in rows)
-            m = re.search(rf"(?:^|。){tag}の (\d+) 項目は", lead)
+            m = re.search(rf"(?:^|。)この頁の{tag}は、[^。]*の (\d+) 項目である", lead)   # 題の全体の数と取り違えないよう「この頁の」と言う
             assert (int(m[1]) if m else 0) == k, (tag, k, lead)
             seen.add(tag) if k else None
         k = sum(r[0] == "対象外" and "RFP §" in r[2] for r in rows)
@@ -209,6 +209,19 @@ def test_体制の組の枚は_名前の無い組を_名前を示すと言わな
         assert "人数" in t and "名前と" not in t, t
 
 
+def test_客先が読む文に_枚という数え方を使わない(made):
+    for s in made["after"].slides:
+        assert "枚" not in _shape(s, "冒頭の文"), _shape(s, "冒頭の文")
+
+
+def test_体制の箱の中身は_名前の有無で言い分ける():
+    import kickoff
+    people = {"SH-1": {"id": "SH-1", "name": "佐藤 一郎"}, "SH-2": {"id": "SH-2", "role": "営業", "count": 5}, "SH-3": {"id": "SH-3", "role": "経理"}}
+    plan = {"team": [{"role": "甲", "who": "SH-1"}, {"role": "乙", "who": ["SH-2"]}, {"role": "丙", "who": ["SH-1", "SH-2"]}, {"role": "丁", "who": "SH-3"}]}
+    got = PL.org_boxes(kickoff, plan, people)
+    assert got == {"team0": ["甲", "名前と、役割・部署"], "team1": ["乙", "部署・役割と人数"], "team2": ["丙", ""], "team3": ["丁", ""]}
+
+
 # ---------------------------------------------------------------- 文を作る部品
 T = [(["区分", "項目", "理由"], [["対象", "受注（画面から登録する。電話も含む。ほかにも長い説明が続く）と出荷", "—"], ["対象外", "仕入", "RFP §2 で対象外"], ["対象外", "会計", "別の案件"]])]
 
@@ -226,13 +239,19 @@ def test_行を絞り_数と割合を出す():
     out = {"where": {"区分": "^対象外$"}}
     assert _say([{**out, "text": "対象外の {n} 項目は{names:項目}である。"}, {**out, "text": "{of:項目|理由=RFP}、RFP を挙げた。"}]) == \
         "対象外の 2 項目は仕入・会計である。このうち 1 項目は、RFP を挙げた。"
-    assert _say([{"where": {"項目": "仕入"}, "text": "{of:項目|理由=RFP}、RFP を挙げた。"}]) == "この項目は、RFP を挙げた。"
+    assert _say([{"where": {"項目": "仕入"}, "text": "{of:項目|理由=RFP}、RFP を挙げた。"}]) == "この 1 項目は、RFP を挙げた。"
     assert _say([{"text": "{of:項目|区分=対象}、枠の中にある。"}]) == "3 項目とも、枠の中にある。"
 
 
 def test_名前に中黒があれば_かぎ括弧で区切る():
     t = [(["名前"], [["調達・設定"], ["案内"]])]
     assert _say([{"text": "{names:名前}を示す。"}], t) == "「調達・設定」「案内」を示す。"
+
+
+def test_長い名前は_かぎ括弧で区切り_英数の値の前後は空ける():
+    t = [(["名前", "日"], [["社内の利用者への操作の説明", "2027-10"], ["案内", "2028-03"]])]
+    assert _say([{"text": "{names:名前}を示す。"}], t) == "「社内の利用者への操作の説明」「案内」を示す。"
+    assert _say([{"text": "期間は{min:日}から{max:日}までである。"}], t) == "期間は 2027-10 から 2028-03 までである。"
 
 
 def test_短くした名前が重なるときは_元の名前を使う():

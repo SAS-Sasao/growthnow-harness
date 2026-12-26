@@ -37,7 +37,7 @@ def findings(catalog: dict) -> list[tuple[str, str]]:
     for d in docs:
         if d.get("map") is not False or d.get("status") == "廃止" or d.get("supplement"):
             continue
-        if doc_map._partner(d) or str(d.get("map_reason") or "").strip():
+        if doc_map._partners(d) or str(d.get("map_reason") or "").strip():
             continue
         out.append((str(d["id"]), f"{d.get('name', d['id'])} は map: false なのに、含める相手の箱（map_with・each.list）も "
                                   "map_reason（図に出さない理由）も無い"))

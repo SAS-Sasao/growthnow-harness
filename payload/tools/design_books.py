@@ -1689,6 +1689,10 @@ def position_of(m: Model, d: dict, map_model: dict | None) -> str:
         return ""
     head = (f"この文書は、{d.get('phase') or lst.get('phase') or ''}で{lst['name']}の 1 行ごとに作る個別の設計書である（1 件 1 ファイル）。" if ea.get("list") else
             f"この文書は、{lst['name']}と組で使う{d.get('phase') or lst.get('phase') or ''}の成果物である。成果物一覧の関連の図では{lst['name']}の箱にまとめて示す。")
+    # 自分のつながり（目録の feeds）があれば先に言う。無い向きは書かない（一覧の側が受け渡しする）
+    prev, nxt = doc_map.neighbors(mm, d["id"]) if mm.get("links") else ([], [])
+    say = lambda xs: "、".join(x["name"] + (f"（{x['what']}）" if x["what"] else "") for x in xs)
+    head += (f"この文書は、{say(prev)}を受けて作る。" if prev else "") + (f"この文書の内容は、{say(nxt)}へ引き継ぐ。" if nxt else "")
     # 一覧の位置づけの文は一覧を主語にする（「この文書」のままだと個別の設計書のことに読める）
     rest = [t.replace("この文書", lst["name"]).replace("内容は、", f"{lst['name']}の内容は、") for t in doc_map.position_text(mm, lst["id"]) if not t.startswith("図の")] \
         if lst["id"] in (mm.get("docs") or {}) else []

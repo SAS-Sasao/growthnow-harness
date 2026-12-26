@@ -180,6 +180,7 @@ def _case(root: pathlib.Path) -> pathlib.Path:
     (root / "docs/documents.yaml").write_text(CATALOG, encoding="utf-8")
     out = root / "deliverables"
     (out / "a/_レビュー/雛形").mkdir(parents=True)
+    (out / "b").mkdir()
     return out
 
 
@@ -187,10 +188,12 @@ def test_社内向けかどうかは名前の頭でなく目録の向き先で�
     out = _case(tmp_path)
     bad = "<p>判定は spec_check で見る</p>"
     for rel in ("a/_レビュー/雛形/DOC-P15_レビュー指摘表.html", "a/_DOC-P15_レビュー指摘表.html",   # 客先向け。_ の付いた段と名前でも見る
-                "a/_DOC-P90_見積内訳_社内用.html", "a/_DOC-X05_案件概要.html", "a/DOC-X05_案件概要.html",   # 目録で社内
+                "a/_DOC-P90_見積内訳_社内用.html", "a/_DOC-X05_案件概要.html",   # 目録で社内
+                "b/DOC-X05_案件概要.html",   # 目録では社内でも、公開に出すと決めた版（_ が無い）は客先も読む
                 "a/_DOC-P11_内部問合せ一覧.html", "a/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R01.html", "_trace.html"):   # 社内用の別のファイル
         (out / rel).write_text(bad, encoding="utf-8")
-    assert sorted(CW.scan(out, root=tmp_path)) == ["a/_DOC-P15_レビュー指摘表.html", "a/_レビュー/雛形/DOC-P15_レビュー指摘表.html"]
+    assert sorted(CW.scan(out, root=tmp_path)) == [
+        "a/_DOC-P15_レビュー指摘表.html", "a/_レビュー/雛形/DOC-P15_レビュー指摘表.html", "b/DOC-X05_案件概要.html"]
 
 
 def test_Excel_の入力規則とコメントも見る(tmp_path):

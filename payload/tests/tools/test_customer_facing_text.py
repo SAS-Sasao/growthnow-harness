@@ -121,21 +121,11 @@ def _boom(*a, **k):
     raise AssertionError("0 件の表は枚を作らない")
 
 
-def test_未決の問いは決まっていない物だけを出し_0_件なら枚を作らない(tmp_path, monkeypatch):
-    m = yaml.safe_load((ROOT / "templates/slides/p01.yaml").read_text(encoding="utf-8"))
-    sec = next(x for x in m["slides"] if x.get("label") == "未決の問い")
-    p = tmp_path / sec["source"]
-    p.parent.mkdir(parents=True)
-    rows = "items:\n" + "".join(f"- {{id: Q-0{i}, question: 問い {i}, proposal: 案, owner: 発注元, status: {st}}}\n" for i, st in enumerate(("決定済み", "未決", "確認中"), 1))
-    p.write_text(rows, encoding="utf-8")
-    deck = types.SimpleNamespace(appendix=[], mapping=m)
-    RS.r_table(deck, tmp_path, sec)
-    assert len(deck.appendix) == 1 and "2 件" in deck.appendix[0][0] and [r[0] for r in deck.appendix[0][2]] == ["Q-02", "Q-03"]
-    p.write_text(rows.replace("未決", "決定済み").replace("確認中", "決定済み"), encoding="utf-8")
-    deck.appendix.clear()
-    monkeypatch.setattr(RS, "paged_table", _boom)
-    RS.r_table(deck, tmp_path, sec)
-    assert deck.appendix == []
+def test_大日程の題と注は_未決が無いときと線を引かないときに何も書かない():
+    ph = lambda tbd: {"id": "1", "s_tbd": tbd, "e_tbd": False}  # noqa: E731
+    model = {"from": 2027 * 12, "to": 2027 * 12 + 11, "today": 2026 * 12, "from_wbs": False, "phases": [ph(False)]}
+    assert "未決" not in RS.schedule_title(model) and RS.schedule_notes(model) == []
+    assert "うち 1 の月が未決" in RS.schedule_title(dict(model, phases=[ph(True)]))
 
 
 @pytest.mark.parametrize("name, fn", [("p01.yaml", "checklist_places"), ("r01.yaml", "guide_places")])

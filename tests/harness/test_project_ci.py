@@ -225,3 +225,54 @@ def test_週_1_回の全部撮りが落ちたら_Issue_を立てる():
     run = job["steps"][-1]["run"]
     assert "set -euo pipefail" in run and "gh issue create" in run and "gh issue comment" in run and "--state open" in run
     assert "|| true" not in run and "2>/dev/null" not in run
+
+
+def test_PR_で_画面のプログラムの型の確かめと組み立てをする():
+    """画面を通す試験は PR では飛ぶ。型の誤りと組み立ての失敗だけは、PR で数分のうちに止める。"""
+    job = load("ci.yml")["jobs"]["web"]
+    assert not set(job) & {"needs", "if", "strategy"}           # ほかの job が落ちても、画面の無い案件でも、必ず結果を返す
+    assert any("actions/setup-node" in s.get("uses", "") for s in job["steps"])
+    run = runs(job)
+    assert "src/web/package.json" in run and "npm ci" in run and "npm run typecheck" in run and "npm run build" in run
+
+
+NIGHTLY = ("tools", "checks", "screen")
+
+
+def test_毎晩_道具の全件と原本の検査と画面を通す試験を回す():
+    wf = load("nightly.yml")
+    assert "schedule" in wf["on"] and "workflow_dispatch" in wf["on"] and "pull_request" not in wf["on"]
+    jobs = wf["jobs"]
+    assert set(jobs) == {*NIGHTLY, "report"}
+    assert not [n for n in NIGHTLY if "needs" in jobs[n]]       # 1 つが落ちても、ほかの結果を見る
+    shards = jobs["tools"]["strategy"]["matrix"]["shard"]
+    assert shards == list(range(1, len(shards) + 1))
+    assert f'tools/ci_shard.py "${{SHARD:-1}}" {len(shards)} --under tests/tools' in runs(jobs["tools"])
+    assert "--scope" not in runs(jobs["tools"])                 # 重いテストも外さない
+    for tool in ("tools/spec_check.py", "tools/gen_ddl.py --check", "tools/render.py --check"):
+        assert tool in runs(jobs["checks"]), tool
+
+
+def test_毎晩の画面の試験は_飛ばす印を付けず_起動の台本が無ければ落ちる():
+    """飛んだまま緑になると、画面の試験が 1 本も回っていないことに誰も気づかない。"""
+    job = load("nightly.yml")["jobs"]["screen"]
+    run = runs(job)
+    assert "CI_SKIP_E2E" not in json.dumps(job, ensure_ascii=False)
+    assert "docker/e2e-up.sh" in run and "tests/e2e" in run and "exit 1" in run and "playwright install" in run
+    assert "-rs" in run
+
+
+def test_毎晩の実行が落ちたら_Issue_を立てる():
+    job = load("nightly.yml")["jobs"]["report"]
+    assert sorted(job["needs"]) == sorted(NIGHTLY) and job["permissions"] == {"issues": "write"}
+    assert "!cancelled()" in job["if"] and "failure" in job["if"] and "cancelled" in job["if"]
+    run = job["steps"][-1]["run"]
+    assert "gh issue create" in run and "gh issue comment" in run and "|| true" not in run
+
+
+def test_HARNESS_に_毎晩の実行と起動の台本を書く():
+    text = (ROOT / "payload/.claude/HARNESS.md").read_text(encoding="utf-8")
+    section = text.split("### 案件の CI", 1)[1].split("\n## ", 1)[0]
+    for word in ("`nightly`", "docker/e2e-up.sh", "`web`", "Issue"):
+        assert word in section, word
+    assert "docker/e2e-up.sh" in (ROOT / "payload/.claude/agents/env-engineer.md").read_text(encoding="utf-8")

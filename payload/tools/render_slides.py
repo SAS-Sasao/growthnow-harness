@@ -3930,6 +3930,9 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     global REF
     cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
+    if doc["id"] in tailor.REFERRING:   # 対応表の冒頭の文も、目録と同じく作らない文書を名指ししない
+        gone = tailor.uncreated(cat)
+        m["slides"] = [{**x, "lead": tailor.without_mentions(str(x["lead"]), gone)} if x.get("lead") else x for x in m["slides"]]
     front_pages(deck, root, cat, doc["id"], revs)
     toc_at = len(prs.slides)
     deck.front = False

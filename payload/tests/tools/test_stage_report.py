@@ -173,3 +173,60 @@ def test_満たさない基準を残して進めるには_理由と受け入れ�
     base = [e for e in errs(verdict="条件付き合格", exit=[row]) if e.startswith("TR2")]
     assert base == []
     assert any(e.startswith("TR2") for e in errs(verdict="条件付き合格", exit=[{**row, key: ""}]))
+
+
+# ---------------------------------------------------------------- 合格に届かない件数で合格にしない
+HAND = BASE["stages"][0]["counts"]
+
+
+def test_計画100件で1件しか実施せず合格0件の段は_合格にできない():
+    assert any(e.startswith("TR3") and "100 件" in e for e in errs(counts={**HAND, "planned": 100, "done": 1, "ok": 0}))
+
+
+def test_実行の記録で不合格と保留と未実施が残る段は_合格にできない():
+    rec = {"結合テスト": {"level": "結合テスト", "planned": 10, "done": 4, "ok": 1, "ng": 3, "hold": 2, "runs": ["回1"]}}
+    assert any(e.startswith("TR3") and "未実施 4・不合格 3・保留 2" in e for e in errs(counts=None, counted=rec))
+
+
+@pytest.mark.parametrize("verdict", ["合格", "条件付き合格"])
+def test_計画が0件の段は_合格にできない(verdict):
+    assert any(e.startswith("TR3") and "0 件" in e for e in errs(verdict=verdict, counts={**HAND, "planned": 0, "done": 0, "ok": 0}))
+
+
+@pytest.mark.parametrize("verdict", ["合格", "条件付き合格"])
+def test_終了基準が1件も無い段は_合格にできない(verdict):
+    plan = {**PLAN, "levels": [{"name": "結合テスト", "exit": []}]}
+    assert any("終了基準を先に決める" in e for e in errs(plan=plan, verdict=verdict, exit=[]))
+
+
+def test_終了基準の番号が重なると落ちる():
+    row = {"num": 1, "result": "満たす", "evidence": "x"}
+    assert any("番号 1" in e and "2 行" in e for e in errs(exit=[{**row, "result": "満たさない"}, row]))
+
+
+def test_同じ段の行が2つあると落ちる():
+    doc = {**BASE, "stages": [BASE["stages"][0], {**BASE["stages"][0], "verdict": "不合格"}]}
+    assert any("同じ段の行が 2 つ" in e for e in errs(doc=doc))
+    blank = {**BASE, "stages": [{"level": "結合テスト", "verdict": ""}] * 2}
+    assert errs(doc=blank) == []   # まだ判定していない段には出さない
+
+
+def test_残るテストの件数と扱いの理由があれば_95パーセントの合格は警告で通る():
+    counts = {**HAND, "planned": 100, "done": 100, "ok": 95}
+    why = {"count": 5, "reason": "次の版で直して確かめる"}
+    assert errs(counts=counts, unpassed=why) == []
+    assert [(lv, c) for lv, c, _ in found(counts=counts, unpassed=why)] == [("warn", "TR3")]
+    assert any("5 件" in e for e in errs(counts=counts, unpassed={**why, "count": 3}))
+    assert any("5 件" in e for e in errs(counts=counts, unpassed={**why, "reason": ""}))
+
+
+def test_Excel_の判定に_合格していない件数と扱いの理由が出る(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    st = {**BASE["stages"][0], "counts": {**HAND, "planned": 100, "done": 100, "ok": 95}, "unpassed": {"count": 5, "reason": "次の版で直して確かめる"}}
+    for rel, d in ((SR.PLAN, PLAN), (SR.FILE, {**BASE, "stages": [st]})):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(yaml.safe_dump(d, allow_unicode=True), encoding="utf-8")
+    files, _ = SR.build(tmp_path, {"id": "DOC-T21", "name": "テスト結果報告書"}, tmp_path / "o", "2028-03-10", "v1案", "試し")
+    ws = next(w for w in openpyxl.load_workbook(files[0]) if w.title.endswith("判定"))
+    row = {r[0]: r[1] for r in ws.iter_rows(min_row=5, values_only=True)}
+    assert row["合格していないテスト"] == "5 件（未実施 0・不合格 5・保留 0）。次の版で直して確かめる"

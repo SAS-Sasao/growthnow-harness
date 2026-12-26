@@ -1820,6 +1820,9 @@ def test_空の雛形は_記録が無くても証跡のシートの形を見せ�
         made = EB.build_it(root, tmp_path / f"book{form}", today="2028-02-16", form=form)
         wb = load_workbook(next(p for p in made if "_IT-01_" in p.name))
         assert sum(n.startswith("2-") for n in wb.sheetnames) == want
+        cover = "".join(str(c.value or "") for row in wb["表紙"].iter_rows() for c in row).replace("\n", "")
+        assert not re.search(r"記録のある \d+ 件", cover), cover   # 記録が 1 件も無いのに、件数があると書かない
+        assert ("記録のあるパターンの手順" in cover) == form
         assert sum(r[3].value == "未実施" for r in wb["1.結果の一覧"].iter_rows(min_row=5)) == 3
 
 

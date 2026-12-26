@@ -26,7 +26,7 @@ import pathlib
 import re
 import zipfile
 
-import yaml
+import source_yaml as yaml
 
 
 import doc_layout as DL
@@ -550,11 +550,12 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
                     continue
                 if key == "costs":
                     val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない
-            els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
-            if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
-                els += _rows_table(doc, val, h)
-            else:
-                els.append(_note(doc, h["text_of"](val)))
+            with h["file_labels"](rel):   # no・yes などの見出しは原本の種類ごとに違う（render.FILE_LABELS）
+                els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
+                if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
+                    els += _rows_table(doc, val, h)
+                else:
+                    els.append(_note(doc, h["text_of"](val)))
     return els
 
 
@@ -1016,6 +1017,7 @@ def finish_book(wb, lay: dict) -> None:
         if other.sheet_state != "visible" or other.title == DL.LIST_SHEET:
             continue
         DL.grow_wrapped_rows(other)   # 様式の行の高さが足りず、折り返した文字が切れるのを防ぐ
+        DL.fit_heads(other)   # 自前の体裁の見出しの行と題の行は、字が罫線に触れない高さにする
         if not (pr and pr.fitToPage):
             DL.print_setup(other, None, DL.merged_layout(lay, other.title))
     if DL.LIST_SHEET in wb.sheetnames:

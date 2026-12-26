@@ -35,7 +35,7 @@ agents:
   spec-writer: {summary: "受け入れシナリオの作成", from: "2b4f6dd0f75a"}
   stakeholder-analyst: {summary: "関係者と会議体の整理", from: "d04585983357"}
   system-architect: {summary: "全体構成と技術スタックの設計", from: "97dc8ae38f52"}
-  test-designer: {summary: "結合と単体のテストの設計", from: "0fa17f2153a9"}
+  test-designer: {summary: "結合の 3 段と単体のテストの設計", from: "c584f7631982"}
   test-planner: {summary: "全体と総合のテスト計画", from: "eba79c6d456c"}
   test-writer: {summary: "実装の前にテストを書く", from: "ec2ae125a209"}
   ux-designer: {summary: "画面の型と画面・帳票の設計", from: "4dca23fa03da"}

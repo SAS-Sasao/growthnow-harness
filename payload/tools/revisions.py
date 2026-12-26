@@ -40,7 +40,7 @@ import re
 import subprocess
 import unicodedata
 
-import yaml
+import source_yaml as yaml
 
 import id_shapes
 

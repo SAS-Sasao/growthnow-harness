@@ -23,17 +23,43 @@ ENV_MARKERS = {
 }
 
 
-E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は手元だけで回す（案件の CI はアプリの起動とブラウザを用意しない）"
+E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は変更のたびには回さない（tests/e2e/ は毎晩の nightly がまとめて回し、ほかの @e2e は手元で回す）"
+
+
+EXTERNAL_SKIP_WHY = ("外部結合（@外部結合・tests/external/）は相手の検証環境が要る。相手とつなぐ日に EXTERNAL_IF_MODE=partner を付けて回す"
+                     "（外部結合テスト仕様書の相手と環境の章）")
 
 
 def pytest_collection_modifyitems(config, items):
-    """案件の CI（CI_SKIP_E2E がある）では、画面を通す結合を理由つきで飛ばす。手元では飛ばさない。"""
+    """外部結合（tests/external/）は、相手の検証環境があるとき（EXTERNAL_IF_MODE=partner）だけ回し、ほかは理由つきで飛ばす。
+    案件の CI（CI_SKIP_E2E がある）では、画面を通す結合も理由つきで飛ばす。手元では飛ばさない。"""
+    ext_dir = pathlib.Path(__file__).resolve().parent / "external"
+    if os.environ.get("EXTERNAL_IF_MODE") != "partner":
+        for item in items:
+            if ext_dir in item.path.parents:
+                item.add_marker(pytest.mark.skip(reason=EXTERNAL_SKIP_WHY))
     if not os.environ.get("CI_SKIP_E2E"):
         return
     e2e_dir = pathlib.Path(__file__).resolve().parent / "e2e"
     for item in items:
         if item.get_closest_marker("e2e") or e2e_dir in item.path.parents:
             item.add_marker(pytest.mark.skip(reason=E2E_SKIP_WHY))
+
+
+def pytest_terminal_summary(terminalreporter):
+    """外部結合を相手とつながずに飛ばした本数を、終わりの要約と CI の要約（GITHUB_STEP_SUMMARY）に出す。
+    飛ばしは合格でない（相手とつなぐ日に回すまで、外部結合は済みでない）。"""
+    n = sum(1 for r in terminalreporter.stats.get("skipped", [])
+            if isinstance(r.longrepr, tuple) and EXTERNAL_SKIP_WHY in str(r.longrepr[-1]))
+    if not n:
+        return
+    line = f"外部結合 未実施 {n} 本（相手の検証環境とつないでいない。飛ばしは合格に数えない。EXTERNAL_IF_MODE=partner で回す）"
+    terminalreporter.write_sep("-", "外部結合")
+    terminalreporter.write_line(line)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"- {line}\n")
 
 
 @pytest.fixture(autouse=True)

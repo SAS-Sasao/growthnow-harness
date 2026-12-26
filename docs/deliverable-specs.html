@@ -206,7 +206,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html" aria-current="page">成果物の形</a><div class="toc">
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html" aria-current="page">成果物の形</a><div class="toc">
 <ul>
 <li><a href="#s-置き場所とファイル名">置き場所とファイル名</a></li>
 <li><a href="#s-文書の種類ごとの形式">文書の種類ごとの形式</a></li>
@@ -230,7 +230,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 </li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
-<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
@@ -239,7 +239,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>人が読む成果物の置き場所・形式・列・図の決まりである。手順は<a href="./guide-req.html">要件定義チーム</a>、文章の書き方は<a href="./rules.html">書き方の決まり</a>にある。</p>
 <h2 id="s-置き場所とファイル名">置き場所とファイル名</h2>
 <p>人が読む成果物は、原本の YAML（<code class="nw">docs/</code>）とは分けて <code class="nw">deliverables/</code> に出る。Git で管理し、GitHub Pages でブラウザから読む。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。</p>
-<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-common/              横断（用語集・RFP 対応表）">  00-common/              横断（用語集・RFP 対応表）</span><span class="ln" data-text="  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-pm/                  PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-requirements/        要件定義（業務要件・システム要件・IPA 活用シート）">  20-requirements/        要件定義（業務要件・システム要件・IPA 活用シート）</span><span class="ln" data-text="  30-design/              設計">  30-design/              設計</span><span class="ln" data-text="  40-test/                テスト">  40-test/                テスト</span><span class="ln" data-text="  50-build/               実装（受入のエビデンス）">  50-build/               実装（受入のエビデンス）</span><span class="ln" data-text="  60-infra/               インフラ">  60-infra/               インフラ</span><span class="ln" data-text="  99-補足資料/            補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）">  99-補足資料/            補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-共通/                横断（用語集・RFP 対応表）">  00-共通/                横断（用語集・RFP 対応表）</span><span class="ln" data-text="    補足資料/             補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）">    補足資料/             補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）</span><span class="ln" data-text="  10-PJ管理/              PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-PJ管理/              PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-要件定義/            要件定義（業務要件・システム要件・IPA 活用シート・全体テスト計画の元・インフラ方針書）">  20-要件定義/            要件定義（業務要件・システム要件・IPA 活用シート・全体テスト計画の元・インフラ方針書）</span><span class="ln" data-text="  30-設計/                設計">  30-設計/                設計</span><span class="ln" data-text="    31-基本設計/          方式設計書・業務ごとの基本設計書・一覧・インフラ設計書・環境一覧・パラメータシート">    31-基本設計/          方式設計書・業務ごとの基本設計書・一覧・インフラ設計書・環境一覧・パラメータシート</span><span class="ln" data-text="    32-詳細設計/          機能・画面・帳票・バッチ・IF の詳細設計書・テーブル定義書">    32-詳細設計/          機能・画面・帳票・バッチ・IF の詳細設計書・テーブル定義書</span><span class="ln" data-text="  40-テスト/              テスト（40-テスト計画・41-単体テスト・42-内部結合テスト・43-外部結合テスト・44-総合テスト・45-受入テスト・46-移行テスト）">  40-テスト/              テスト（40-テスト計画・41-単体テスト・42-内部結合テスト・43-外部結合テスト・44-総合テスト・45-受入テスト・46-移行テスト）</span><span class="ln" data-text="  50-実装/                実装（受入のエビデンス）">  50-実装/                実装（受入のエビデンス）</span><span class="ln" data-text="  60-移行/                移行計画書・移行手順書（移行の設計とテストは設計・テストの段）">  60-移行/                移行計画書・移行手順書（移行の設計とテストは設計・テストの段）</span><span class="ln" data-text="  70-運用保守/            運用と保守の文書のために空けてある">  70-運用保守/            運用と保守の文書のために空けてある</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
 
 <div class="tbl stack">
 <table class="n1">
@@ -252,7 +252,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>フォルダ</td>
-<td><div class="cw xl">成果物 ID の工程の文字で決まる（<code class="nw">DOC-R…</code> は <code class="nw">20-requirements/</code>）。同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ</div></td>
+<td><div class="cw xl">フェーズに沿う（オーナー 2026-12-25「フェーズ準拠で分ける。PJ 管理系と共通だけは専用のディレクトリ」）。成果物 ID の工程の文字で決まり（<code class="nw">DOC-R…</code> は <code class="nw">20-要件定義/</code>）、その下は 1 文書 1 フォルダ。インフラ（<code class="nw">DOC-I…</code>）は目録の <code class="nw">phase</code> の工程、移行計画書・移行手順書は目録の <code class="nw">folder: migration</code> で <code class="nw">60-移行/</code>。設計は <code class="nw">phase</code>、テストは <code class="nw">test_level</code> で段のフォルダに入る。同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ。決まりは <code class="nw">tools/deliverable_paths.py</code></div></td>
 </tr>
 <tr>
 <td>ファイル名</td>
@@ -260,11 +260,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>補足資料</td>
-<td><div class="cw xl">目録で <code class="nw">supplement: true</code> の文書（デジタル庁様式の <code class="nw">DOC-R00-DS</code>・<code class="nw">DOC-P01-DS</code>・<code class="nw">DOC-P02-DS</code>）は <code class="nw">99-補足資料/</code> に出し、成果物一覧・関連の図・位置づけの図には出さない。作る仕組みは残す。前の置き場所に残った生成物は <code class="nw">render.py</code> が消し、<code class="nw">--check</code> は「原本に無い（古い）」と出す</div></td>
+<td><div class="cw xl">目録で <code class="nw">supplement: true</code> の文書（デジタル庁様式の <code class="nw">DOC-R00-DS</code>・<code class="nw">DOC-P01-DS</code>・<code class="nw">DOC-P02-DS</code>）は <code class="nw">00-共通/補足資料/</code> に出し、成果物一覧・関連の図・位置づけの図には出さない。作る仕組みは残す。前の置き場所に残った生成物は <code class="nw">render.py</code> が消し、<code class="nw">--check</code> は「原本に無い（古い）」と出す</div></td>
 </tr>
 <tr>
 <td>補足資料にしない台帳</td>
-<td><div class="cw xl">課題管理簿 <code class="nw">DOC-P12-DS</code>・リスク管理簿 <code class="nw">DOC-P13-DS</code> は、様式はデジタル庁でも実際に使う台帳なので <code class="nw">supplement</code> を付けず、<code class="nw">10-pm/</code> と一覧・図に出す</div></td>
+<td><div class="cw xl">課題管理簿 <code class="nw">DOC-P12-DS</code>・リスク管理簿 <code class="nw">DOC-P13-DS</code> は、様式はデジタル庁でも実際に使う台帳なので <code class="nw">supplement</code> を付けず、<code class="nw">10-PJ管理/</code> と一覧・図に出す</div></td>
 </tr>
 <tr>
 <td>成果物の一覧</td>
@@ -273,6 +273,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>成果物の定義</td>
 <td><div class="cw xl"><code class="nw">DOC-X04_成果物定義書.pptx</code>。成果物一覧で「作成する」顧客提示の成果物ごとに、章に何を書くか（記載項目）と、どこまでをどの単位で書くか（範囲と粒度）を一覧表で示す。定義は汎用版の既定と、案件の <code>docs/00-project/deliverable-definitions.yaml</code> の差分で持つ。成果物一覧と食い違うと spec_check の N3、定義の抜けや誤りは N4</div></td>
+</tr>
+<tr>
+<td>案件概要</td>
+<td><div class="cw xl"><code class="nw">_DOC-X05_案件概要.html</code>（社内向け。置き場所は <code class="nw">tools/deliverable_paths.py</code> が決める）。途中から参画する人が最初に読む頁で、原本から 14 章（読む順・目的と目標・範囲・業務・システム・インフラ・規模・体制・日程・決まったこと・まだ決まっていないこと・言葉・前回からの変化・どこに何があるか）を作る。本文は写さず、原本と成果物へリンクする。冒頭に作った日・最新の承認・影響の要確認の組の数・元の原本の数を出す。ファイル名が _ で始まるので Pages と成果物一覧には出ない（<code class="nw">_trace.html</code> にだけ載る）。欄の欠けは spec_check の OB1・OB2、要確認の残りは OB5</div></td>
 </tr>
 <tr>
 <td>Excel のプルダウン</td>
@@ -309,15 +313,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw xl">業務ごとの基本設計書（基本設計。受注・在庫・○○マスタ・共通の単位）</div></td>
-<td><div class="cw xl">Excel（1 業務 1 ファイル。業務の概要・機能・画面・帳票・バッチ・外部 IF・データのシートで「何をするか」まで。該当の無いシートは作らない。<code>deliverables/30-design/基本設計書/BP-01_受注.xlsx</code> の形。成果物一覧には「基本設計書（N 件）」の 1 行で、業務の一覧の HTML へ）</div></td>
+<td><div class="cw xl">Excel（1 業務 1 ファイル。業務の概要・機能・画面・帳票・バッチ・外部 IF・データのシートで「何をするか」まで。該当の無いシートは作らない。<code>deliverables/30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx</code> の形。成果物一覧には「基本設計書（N 件）」の 1 行で、業務の一覧の HTML へ）</div></td>
 </tr>
 <tr>
-<td><div class="cw xl">基本設計の一覧（機能・バッチ・画面・帳票・外部 IF・API・エンティティ・CRUD）と結合テスト仕様書</div></td>
+<td><div class="cw xl">基本設計の一覧（機能・バッチ・画面・帳票・外部 IF・API・エンティティ・CRUD）と内部結合・外部結合テスト仕様書</div></td>
 <td><div class="cw xl">HTML と Excel（表紙・目次・章ごとのシート。一覧の行から業務ごとの基本設計書と詳細設計書へリンク）</div></td>
 </tr>
 <tr>
 <td><div class="cw xl">詳細設計書（機能詳細設計書・バッチ詳細設計書・画面詳細設計書・帳票詳細設計書・IF 詳細設計書・テーブル定義書・移行ツール詳細設計書）と単体テスト仕様書</div></td>
-<td><div class="cw xl">Excel（詳細設計。1 件 1 ファイル。<code>deliverables/30-design/機能詳細設計書/FN-001_受注登録.xlsx</code> の形。成果物一覧には「機能詳細設計書（N 件）」の 1 行）</div></td>
+<td><div class="cw xl">Excel（詳細設計。1 件 1 ファイル。<code>deliverables/30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx</code> の形。成果物一覧には「機能詳細設計書（N 件）」の 1 行）</div></td>
 </tr>
 <tr>
 <td><div class="cw xl">WBS（自前の様式。DOC-P02）</div></td>
@@ -391,7 +395,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="順">2</td>
 <td data-label="頁">この文書について</td>
-<td data-label="中身と元"><div class="cw xl">目的・概要・読む人・作成者とレビュー者と承認者（名前と所属）・根拠の表し方を文で。人は改版履歴の行から引く。元は目録（<code class="nw">docs/documents.yaml</code>）の各文書の <code class="nw">purpose</code>・<code class="nw">summary</code>・<code class="nw">readers</code> と、<code class="nw">project.yaml</code> の <code class="nw">inputs</code>（RFP などの入力の文書）</div></td>
+<td data-label="中身と元"><div class="cw xl">目的・概要・読む人・根拠の表し方を文で。元は目録（<code class="nw">docs/documents.yaml</code>）の各文書の <code class="nw">purpose</code>・<code class="nw">summary</code>・<code class="nw">readers</code> と、<code class="nw">project.yaml</code> の <code class="nw">inputs</code>（RFP などの入力の文書）</div></td>
 </tr>
 <tr>
 <td data-label="順">3</td>
@@ -401,7 +405,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="順">4</td>
 <td data-label="頁">改版履歴</td>
-<td data-label="中身と元"><div class="cw xl">版・日付・改版した所・変更の概要・改版者・レビュー者・承認者。同じ版を何人かで直したら人と所ごとに 1 行。元は <code>docs/00-project/revisions.yaml</code> と承認のタグ</div></td>
+<td data-label="中身と元"><div class="cw xl">版・日付・変更の概要・承認者。元は <code>docs/00-project/revisions.yaml</code> と承認のタグ</div></td>
 </tr>
 <tr>
 <td data-label="順">5</td>
@@ -417,7 +421,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <h2 id="s-位置づけの図と成果物の関連の図">位置づけの図と成果物の関連の図</h2>
-<p>位置づけの図（各文書の 3 番目の頁）:</p>
+<p>図は 1 種類で、成果物一覧でも各文書の 3 番目の頁でも同じ絵を出す（配置と描画は <code class="nw">tools/doc_map_grid.py</code>。スライドは編集できる図形）。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -428,73 +432,93 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>並びと線</td>
-<td><div class="cw xl">全部の文書で同じ 1 枚。成果物一覧の図と同じ並び・同じ線</div></td>
+<td>横（列）</td>
+<td><div class="cw xl">フェーズの名前（目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。上の帯に、フェーズの全部を左から右へ切れ目なく続く矢羽根で並べる。どの矢羽根も、自分のフェーズの列の真上に置く。文書のあるフェーズは塗り、文書の無いフェーズは枠だけの細い矢羽根にして、列の側にも同じ幅の空きを取る。同じフェーズの中で引き継ぎが続くときは、フェーズの中を左右の列に分ける</div></td>
 </tr>
 <tr>
-<td>まとめた箱</td>
-<td><div class="cw xl">目録の <code class="nw">map_group</code> が同じ文書を 1 つの箱（「設計の一覧（12 種）」など。重ねた書類の形）にまとめる</div></td>
+<td>縦（帯）</td>
+<td><div class="cw xl">分野（PJ 管理・業務と機能・データと移行・テスト・基盤）。文書の <code class="nw">map_area</code> → 目録の <code class="nw">legend.map_areas</code>（<code>{name, letters, ids, default}</code> の並び）→ 道具の既定の順で決まる。フェーズをまたいで使う文書（<code class="nw">phase: 横断</code>）は、図の下の帯に並べる。作る工程は決まっているが終わりまで直して使う一覧は、<code class="nw">map_phase: 横断</code> で図の置き場所だけを帯にする（<code class="nw">phase</code> はレビュー指摘表と承認者の欄にも使うので変えない）</div></td>
 </tr>
 <tr>
-<td>強調</td>
-<td><div class="cw xl">違うのはこの文書の箱の強調（と出入りする線を濃くすること）だけ。まとめた箱の中の文書では、その箱を強調し、箱の字をこの文書の名前に入れ替える（まとまりの名前は冒頭の文で言う。名前の行を足すと、まとめた箱のある行が全部の列で高くなり 1 枚に入らなかったため）</div></td>
+<td>箱</td>
+<td><div class="cw xl">書類の形。2 冊以上を含む箱は重ねた書類の形にし、名前の後に「＋2」のように含める文書の数を付ける。含める文書の名前は、画面では箱に触れたときの説明、スライドでは発表者ノートと、成果物の全体を説明する資料（目録で <code class="nw">map_names: true</code> の文書。成果物定義書と PJ 計画書）の「図の箱に含む文書」の枚に出す。ほかの資料の凡例は、その資料の名前を案内する（同じ表を全部の資料に出すと、読む枚数が増えるため）。線の無い台帳や <code class="nw">map_group</code> が同じ文書は、1 つの枠の中の小さな行に並べる。名前は略さない</div></td>
 </tr>
 <tr>
-<td>冒頭の文</td>
-<td><div class="cw xl">全部の文書で同じ形（受けるもの・渡すもの・図の読み方）。図の字と配置は目録だけで決め、冒頭の文の長さでは変えない</div></td>
-</tr>
-<tr>
-<td>枚数</td>
-<td><div class="cw xl">スライドは全部の文書で 1 枚（2 枚には分けない）。HTML は 1 枚の図</div></td>
-</tr>
-<tr>
-<td>入らないとき</td>
-<td><div class="cw xl">図の字（箱・見出し・帯の名前）を 10pt から 0.5pt ずつ下げる。下限は <code class="nw">templates/style.yaml</code> の <code class="nw">size.doc_map.slide_min</code>（8pt。スライドの検査もこの枚の図だけはこの下限で見る）。下限でも入らなければ下げきった 1 枚を出し、検査が「図が下の帯に重なる」と出す（直し方は目録の <code class="nw">map_group</code> で箱をまとめる）</div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<p>成果物の関連の図（成果物一覧に出る。<code class="nw">index.html</code> と <code class="nw">DOC-X01_成果物一覧.xlsx</code> のシート「関連図」、矢印を表にした「関連の一覧」）:</p>
-<div class="tbl stack">
-<table class="n1">
-<thead>
-<tr>
-<th>項目</th>
-<th>内容</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>横軸</td>
-<td><div class="cw xl">フェーズの名前（提案 → プロジェクト計画 → 要件定義 → 基本設計 → 詳細設計 → 実装 → テスト → 移行 → 運用保守。目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。文書の無いフェーズも見出しだけの細い列で出す</div></td>
-</tr>
-<tr>
-<td>特別な箱</td>
-<td><div class="cw xl">案件の入力〈RFP〉は「提案」の列に点線の箱。サブシステム別の版は要件定義の右の列に置き、見出しは要件定義と 1 つにまとめる</div></td>
-</tr>
-<tr>
-<td>箱と矢印</td>
-<td><div class="cw xl">矢印が「内容を引き継ぐ」。箱は書類の形（2 冊以上を含む箱は重ねた書類の形）</div></td>
+<td>案件の入力・分けた版</td>
+<td><div class="cw xl">案件の入力〈RFP〉は「提案」の列に点線の箱。サブシステム別の版は、もとの版の箱に含める</div></td>
 </tr>
 <tr>
 <td>線</td>
-<td><div class="cw xl">2 種類だけ。前のフェーズ → 後のフェーズは元の右の辺から先の左の辺へ（同じ行に並べて水平に結び、行が違えば列の間で折る）。同じフェーズの中は元の下の辺から真下の箱の上の辺へ</div></td>
-</tr>
-<tr>
-<td>箱の列</td>
-<td><div class="cw xl">箱は作る工程の列に置く（<code class="nw">phase</code> は作る工程。全体テスト計画書・移行計画書は要件定義）</div></td>
+<td><div class="cw xl">左の列の箱の右の辺から右の列の箱の左の辺へと、同じ列の真下の箱への 2 種類。太い線は同じ分野の中、細い線は分野をまたぐ引き継ぎ</div></td>
 </tr>
 <tr>
 <td>引かない線</td>
-<td><div class="cw xl">斜め・後ろ向き・真下でない同じ列の線は引かず、成果物一覧の「関連の一覧」の表と位置づけの文に書く。後ろ向きのつながりは目録の <code class="nw">phase</code> の誤りの印として、<code class="nw">render.py</code> が「関連の図: 線にしないつながり N 件・うち後ろ向き M 件（…）」と出す</div></td>
+<td><div class="cw xl">斜め・後ろ向きの線は引かず、成果物一覧の「関連の一覧」の表と位置づけの文に書く。後ろ向きのつながりは目録の <code class="nw">phase</code> の誤りの印として、<code class="nw">render.py</code> が件数と一覧を出す</div></td>
+</tr>
+<tr>
+<td>字が下限を割るとき</td>
+<td><div class="cw xl">1 枚のまま、次の順で足りる所まで場所を作る。(1) 画面では、成果物一覧でも各文書の頁でも、頁の幅いっぱいの枠に置く（各文書の頁は、題・記載目的・位置づけの図を目次の上に置く）。(2) <code class="nw">map_group</code> が同じ文書と、線の無い台帳を 1 つの箱に含める（フェーズの文書を全部隠すまとまりは最後）。(3) 行の高さを詰める。(4) 同じフェーズ・同じ分野の箱を 6 組まで 1 つにする（つながりが 3 本以上の文書は名前を残す）。目録で <code class="nw">map_keep: true</code> の文書（WBS）は、どの順でもほかの箱に含めない。それでも割るときの備えが、全体図と分野ごとの図（全体図も割るときは、(2) と (3) を当てる）。含めた文書の頁では、含める箱を太い枠にし、図の説明に箱の名前を書く</div></td>
+</tr>
+<tr>
+<td>画面とスライドの並び</td>
+<td><div class="cw xl">画面の配置を先に決め、スライドはそれを手本にする。画面でほかの箱に含めた文書はスライドでも含め、両方に出ている箱の左右と上下の順は変えない。違うのは、縦横の比・含める文書の数（スライドの方が多い）・そのために減る列の数。手本の並びで字が下限を割るときだけ、並びを変えて探し直す</div></td>
+</tr>
+<tr>
+<td>線の無い箱</td>
+<td><div class="cw xl">作らない。どの箱も、線が 1 本以上あるか下の帯にある（<code class="nw">test_doc_map_fit.py</code> が同梱の目録で止める）</div></td>
+</tr>
+<tr>
+<td>強調</td>
+<td><div class="cw xl">各文書の頁で違うのは、この文書の箱（枠の中の文書はその行）の太い枠と、出入りする線の太さだけ</div></td>
 </tr>
 <tr>
 <td>関連の書き方</td>
-<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含めて重ねた形にする）</div></td>
+<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める。図の線は相手の箱から引き、位置づけの文と「関連の一覧」の表には、その文書の名前でつながりを書く）</div></td>
 </tr>
 </tbody>
 </table>
 </div>
+<p>1 枚に収める決まり:</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>項目</th>
+<th>画面（HTML）</th>
+<th>スライド</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="項目"><div class="cw">枠</div></td>
+<td data-label="画面（HTML）"><div class="cw xl">1366×768 の画面で図に使える広さ（1260×645px）。窓の幅と高さの両方に合わせて縮むので、縦にも横にも送らない</div></td>
+<td data-label="スライド"><div class="cw">16:9 の 1 枚の、冒頭の文の下から下の帯の上まで</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">字の下限</div></td>
+<td data-label="画面（HTML）"><div class="cw xl">12px（9pt と同じ大きさ）</div></td>
+<td data-label="スライド"><div class="cw">9pt（<code class="nw">templates/style.yaml</code> の <code class="nw">size.doc_map.slide_min</code>）</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">字の決め方</div></td>
+<td data-label="画面（HTML）"><div class="cw xl">枠に入る一番大きな字</div></td>
+<td data-label="スライド"><div class="cw">同じ（0.1pt 刻み。冒頭の文は 4 行を見込み、10pt に届かなければ 3 行・2 行で比べて字の大きい方）</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">下限を割るとき・引けない線（後ろ向きを除く）が出るとき</div></td>
+<td data-label="画面（HTML）"><div class="cw xl">線をフェーズと分野ごとに束ねた全体図（全部の文書の名前が 1 枚にある）の後に、分野ごとの図を並べる。各文書の頁では、その文書の分野の図だけ。分野の図も割るときは、ほかの分野の文書を 1 つの枠にまとめる</div></td>
+<td data-label="スライド"><div class="cw">全体図の枚の次に「この文書の位置づけ（分野の図）」の枚を足す</div></td>
+</tr>
+<tr>
+<td data-label="項目"><div class="cw">全体図でも割るとき</div></td>
+<td data-label="画面（HTML）"><div class="cw xl"><code class="nw">render.py</code> の最後の行に字の大きさと直し方を出す</div></td>
+<td data-label="スライド"><div class="cw">検査が「9pt 未満の字」と直し方（<code class="nw">map: false</code> と <code class="nw">map_with</code> で近い文書を 1 つの箱に含める）を出す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>画面の図は、文書に触れるかキーボードで選ぶと前後の文書と線だけが浮き、押すとその文書を開く。指で触れる画面では 1 回目が前後の表示、2 回目が移動になる。</p>
+<p>成果物一覧には、図のほかに矢印を表にした「関連の一覧」がある（<code class="nw">index.html</code> と <code class="nw">DOC-X01_成果物一覧.xlsx</code>。Excel の図はシート「関連図」）。</p>
 <h2 id="s-改版履歴と根拠の-ID">改版履歴と根拠の ID</h2>
 <div class="tbl stack">
 <table class="n1">
@@ -511,7 +535,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>版と日付</td>
-<td><div class="cw xl">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と、改版者・レビュー者・承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。2 版目からは改訂の種別（内容 / 誤字・体裁）・理由・承認者を <code class="nw">revisions.yaml</code> に書く。小さい版（vN.M の形）は作らない。内容の改訂は発注元、誤字・体裁だけの直しは開発側の PM が承認する（行の追加・削除と数字・ID の変更がある版は誤字・体裁にできない）</div></td>
+<td><div class="cw xl">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。2 版目からは改訂の種別（内容 / 誤字・体裁）・理由・承認者を <code class="nw">revisions.yaml</code> に書く。小さい版（vN.M の形）は作らない。内容の改訂は発注元、誤字・体裁だけの直しは開発側の PM が承認する（行の追加・削除と数字・ID の変更がある版は誤字・体裁にできない）</div></td>
 </tr>
 <tr>
 <td>根拠の ID の出し方</td>
@@ -1043,11 +1067,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>雛形</td>
-<td><div class="cw xl">リポジトリには空の雛形だけを置く（<code>deliverables/10-pm/_review/雛形/</code>。<code class="nw">render.py</code> が無いときだけ作り、上書きしない）</div></td>
+<td><div class="cw xl">リポジトリには空の雛形だけを置く（文書ごとのフォルダの <code class="nw">_レビュー/雛形/</code>。例 <code>deliverables/20-要件定義/DOC-R01_業務要件定義書/_レビュー/雛形/</code>。<code class="nw">render.py</code> が無いときだけ作り、上書きしない）</div></td>
 </tr>
 <tr>
 <td>取り込んだ台帳</td>
-<td><div class="cw xl">成果物ごとに最新の台帳が <code class="nw">_review/取り込んだ台帳/</code> に入る。置いた台帳は <code class="nw">_incoming/done/{日時}/review/</code> に移る</div></td>
+<td><div class="cw xl">成果物ごとに最新の台帳が、その文書のフォルダの <code class="nw">_レビュー/</code> に入る。置いた台帳は <code class="nw">_incoming/done/{日時}/review/</code> に移る</div></td>
 </tr>
 <tr>
 <td>全シート集計</td>
@@ -1181,7 +1205,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>V 字の順</td>
-<td><div class="cw xl">要件定義で全体テスト計画（DOC-T01。HTML と PowerPoint）と総合テスト計画、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）</div></td>
+<td><div class="cw xl">要件定義で全体テスト計画（DOC-T01。HTML と PowerPoint）と総合テスト計画、基本設計で内部結合テスト仕様書と外部結合テスト仕様書、詳細設計で単体テスト仕様書、総合テストまでに受入テスト仕様書（設計チーム）。置き場所はテストの段ごとのフォルダ（<code class="nw">40-テスト/41-単体テスト/</code> 〜 <code class="nw">46-移行テスト/</code>）</div></td>
 </tr>
 <tr>
 <td>総合テスト計画</td>
@@ -1420,7 +1444,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>社内用の内訳</td>
-<td><div class="cw xl">内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-pm/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code class="nw">_trace.html</code> にだけ載る）</div></td>
+<td><div class="cw xl">内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-PJ管理/DOC-P90_見積内訳_社内用/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code class="nw">_trace.html</code> にだけ載る）</div></td>
 </tr>
 <tr>
 <td>単金を書いた前提の文</td>
@@ -1457,8 +1481,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td><div class="cw">補足資料（<code class="nw">99-補足資料/</code>）</div></td>
-<td><div class="cw xl">オーナー指摘 99</div></td>
+<td><div class="cw">補足資料（0.4.0 は <code class="nw">99-補足資料/</code>、0.9 から <code class="nw">00-共通/補足資料/</code>）</div></td>
+<td><div class="cw xl">オーナー指摘 99・オーナー 2026-12-25</div></td>
 </tr>
 <tr>
 <td><div class="cw">関係図は体制図の配置</div></td>

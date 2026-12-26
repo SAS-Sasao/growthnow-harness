@@ -235,21 +235,28 @@ def test_業務フローは図と手順の表を対にし_図の箱は手順の�
     assert "この章の図は HTML 版にある（Word には入れていない）" in texts
 
 
+# 道具が作った HTML の形（消すのは、この形の印がある物だけ。人が置いた物は残す: test_keep_human_files.py）
+OLD_PAGE = ('<!DOCTYPE html><html lang="ja"><head><title>前の版</title><link rel="stylesheet" href="assets/doc.css"></head>'
+            '<body><main>前の版</main><script src="assets/doc.js"></script></body></html>')
+
+
 def test_前の置き場所_docs_rendered_の生成物は消して移した旨を返す(tmp_path):
     root = make(tmp_path, FILES)
     old = root / "docs/rendered"
     old.mkdir(parents=True)
-    (old / "DOC-R02_システム要件定義書.html").write_text("old", encoding="utf-8")
-    (old / "index.html").write_text("old", encoding="utf-8")
+    (old / "DOC-R02_システム要件定義書.html").write_text(OLD_PAGE, encoding="utf-8")
+    (old / "index.html").write_text(OLD_PAGE, encoding="utf-8")
     assert render.check(root, root / "deliverables") == []               # まだ deliverables が無い → 照合しない
     res = render.render(root, root / "deliverables")                    # --check と同じく原本の日付で作る
     assert sorted(res["moved"]) == ["docs/rendered/DOC-R02_システム要件定義書.html", "docs/rendered/index.html"]
     assert not old.exists() and (root / "deliverables/index.html").exists()
     assert render.check(root, root / "deliverables") == []
-    # 置き場所の古い生成物（工程のフォルダの外）は次に作ったとき消え、--check は古いものを見つける
-    stale = root / "deliverables/DOC-R02_システム要件定義書.html"
-    stale.write_text("stale", encoding="utf-8")
-    assert "原本に無い（古い）: DOC-R02_システム要件定義書.html" in render.check(root, root / "deliverables")
+    # 名前の古い生成物（Pages に出さない文書だった頃の _ 付き）は次に作ったとき消え、--check は古いものを見つける
+    page = one(root / "deliverables", "DOC-R02", "html")
+    stale = page.with_name(f"_{page.name}")
+    stale.write_text(OLD_PAGE, encoding="utf-8")
+    (root / ".harness/made-files.txt").unlink(missing_ok=True)   # 記録を持たない前の版で作った案件
+    assert f"原本に無い（古い）: {stale.relative_to(root / 'deliverables').as_posix()}" in render.check(root, root / "deliverables")
     render.render(root, root / "deliverables")
     assert not stale.exists()
 
@@ -758,3 +765,50 @@ def test_HTML_の本文も版の略号をフェーズゲートの呼び名で出
     render.render(root, out, today="2026-12-19")
     html = one(out, "DOC-P01", "html").read_text(encoding="utf-8")
     assert "要件は 要件の承認、設計は 設計の承認 で版を付ける" in html and "req/v" not in html and "spec/v" not in html
+
+
+# ---------------------------------------------------------------- テストの段の仕様書の状態（シナリオの原本が無い・0 本なら未着手）
+def _git_case(root, *a):
+    import subprocess
+    subprocess.run(["git", "-C", str(root), "-c", "user.email=t@example.com", "-c", "user.name=t", *a], check=True, capture_output=True)
+
+
+def test_シナリオの原本が無いか_0_本の段の仕様書は_承認の後に変わっていなくても未着手(tmp_path):
+    """外部 IF 一覧や業務要件だけが承認の時から変わっていないことを、外部結合・総合テスト仕様書の承認の根拠にしない。
+    状態は doc_version の 1 か所で決める（表紙・改版履歴・一覧が同じ答えを使う。決め 2026-12-25）。"""
+    import yaml
+    cat = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    docs = {d["id"]: d for d in cat["documents"]}
+    ifs = "docs/02-design/03-interfaces/interfaces.yaml"
+    xt = "docs/02-design/06-tests/external-tests.yaml"
+    (tmp_path / ifs).parent.mkdir(parents=True)
+    (tmp_path / ifs).write_text("items:\n  - {id: IF-01, name: 倉庫出荷指示}\n", encoding="utf-8")
+    _git_case(tmp_path, "init", "-q")
+    _git_case(tmp_path, "add", "docs")
+    _git_case(tmp_path, "commit", "-m", "設計")
+    _git_case(tmp_path, "tag", "spec/v1")
+    assert render.doc_version(tmp_path, docs["DOC-T08"], [ifs]) == ("v2案", "未着手", "spec/v1")   # 版は承認済の物を出さない
+    assert render.doc_version(tmp_path, docs["DOC-T10"], [])[1] == "未着手"
+    assert render.doc_version(tmp_path, docs["DOC-D15"], [ifs]) == ("v1", "承認済", "spec/v1")   # 段の仕様書でない文書は変わらない
+    (tmp_path / xt).parent.mkdir(parents=True)
+    (tmp_path / xt).write_text("items:\n  - {id: XT-01, name: 送る, interfaces: [IF-01], patterns: []}\n", encoding="utf-8")
+    _git_case(tmp_path, "add", "docs")
+    _git_case(tmp_path, "commit", "-m", "外部結合")
+    _git_case(tmp_path, "tag", "spec/v2")
+    assert render.doc_version(tmp_path, docs["DOC-T08"], [ifs, xt]) == ("v2", "承認済", "spec/v2")
+    assert render.doc_version(tmp_path, docs["DOC-T03"], [])[1] == "未着手"   # 結合テストの原本も無い
+
+
+def test_前の版の形で結合テストから外部結合に数えた分がある外部結合テスト仕様書は作成中(tmp_path):
+    import yaml
+    cat = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    t8 = next(d for d in cat["documents"] if d["id"] == "DOC-T08")
+    it = tmp_path / "docs/02-design/06-tests/integration-tests.yaml"
+    it.parent.mkdir(parents=True)
+    it.write_text("items:\n  - {id: IT-01, name: 送る, interfaces: [IF-01], patterns: []}\n", encoding="utf-8")
+    _git_case(tmp_path, "init", "-q")
+    _git_case(tmp_path, "add", "docs")
+    _git_case(tmp_path, "commit", "-m", "設計")
+    _git_case(tmp_path, "tag", "spec/v1")
+    rel = "docs/02-design/06-tests/integration-tests.yaml"
+    assert render.doc_version(tmp_path, t8, [rel]) == ("v2案", "作成中", "spec/v1")   # 承認のタグから変わっていなくても承認済にしない

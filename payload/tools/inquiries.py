@@ -26,7 +26,7 @@ import sys
 import zipfile
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import naming
 import spec_check
@@ -50,7 +50,16 @@ items:
 
 
 # ---------------------------------------------------------------- merge
+def check_candidates(root: pathlib.Path) -> None:
+    """候補のファイルに、前の版の道具で化けた見込みのキーが残っていれば ValueError（一覧へ写すと跡が消える）。
+    merge の前にほかの原本を書く道具（tools/intake.py）は、何も書く前に呼ぶ。"""
+    for p in sorted((root / CAND_DIR).glob("*.yaml")):
+        text = p.read_text(encoding="utf-8")
+        yaml.check_keys(text, yaml.safe_dump(yaml.safe_load(text), allow_unicode=True), p.relative_to(root).as_posix())
+
+
 def merge(root: pathlib.Path, dry: bool) -> int:
+    check_candidates(root)
     cands = sorted((root / CAND_DIR).glob("*.yaml"))
     new: list[dict] = []
     for p in cands:
@@ -92,6 +101,7 @@ def merge(root: pathlib.Path, dry: bool) -> int:
         print(f"merge（dry-run）: {len(mapping)} 件。書いていない")
         return 0
     yaml.safe_load(out)  # 壊していないか
+    yaml.check_keys(text, out, INQ_FILE)
     inq.parent.mkdir(parents=True, exist_ok=True)
     inq.write_text(out, encoding="utf-8")
     replaced = 0

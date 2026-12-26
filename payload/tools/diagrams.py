@@ -42,7 +42,7 @@ import unicodedata
 from typing import Any, Callable
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import org_layout as _org
 from naming import external_if
@@ -2795,8 +2795,9 @@ def fig_architecture(data: dict, *, doc_id: str, of=None, purpose=None, detail=N
 # 3. 体制図・ステークホルダーの関係図・影響力 × 関心の地図
 # ════════════════════════════════════════════════════════════
 def side_of(sh: dict) -> str:
-    """人の側（体制図と関係図で同じ推し方。tools/org_layout.py）。"""
-    return _org.side_of(sh)
+    """人の側。side が無ければ 0.9.0 の前と同じく部署と役割から推す（業務フローのレーン・関係図の色・画面の地図・
+    エスカレーション・会議体一覧）。推さないのは体制図だけ（fig_org と render_slides の体制図は org_layout.side_of）。"""
+    return _org.side_or_guess(sh)
 
 
 def _chips(f: Fig, x0: float, y0: float, width: float, ids: list[str], shs: dict, size: float = 9.5) -> float:
@@ -2834,8 +2835,9 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
     W = 980
     groups: dict[str, list[dict]] = {}
     for sh in shs:
-        groups.setdefault(side_of(sh), []).append(sh)
-    col_def = [("発注元", 0, 470, 2), ("開発側", 492, 220, 1), ("発注元の取引先", 734, 246, 1), ("関係する外部", 734, 246, 1)]
+        groups.setdefault(_org.side_of(sh), []).append(sh)   # 体制図は推さない
+    col_def = [("発注元", 0, 470, 2), ("開発側", 492, 220, 1), ("発注元の取引先", 734, 246, 1), ("関係する外部", 734, 246, 1),
+               (_org.UNSIDED, 734, 246, 1)]   # 所属（side）の無い人は推さずに右の帯の最後に置く（独立レビュー T2）
     pos: dict[str, tuple[float, float, float, float]] = {}
     f.text(0, 4, "体制図（ステークホルダーと会議体）", size=14, weight=700)
     ybot = 0.0
@@ -2849,13 +2851,21 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
                                              1 if re.search(r"窓口|PM", str(s.get("role"))) else 2))
         bw = (w - 16 - (ncol - 1) * 8) / ncol
 
-        def sub_of(sh: dict) -> str:
+        import kickoff
+
+        def main_of(sh: dict) -> str:   # 箱の主: 名前（参画者の表の name）。名前が無ければ役割
+            if kickoff.has_name(sh):
+                return str(sh.get("name")).strip()
+            return nid(_role_short(sh), sh.get("id"))
+
+        def sub_of(sh: dict) -> str:   # 2 行目（小さく）: 名前があれば役割、無ければ「名前は未確認」（集まりは人数）。部署を添える
             cnt = f"{sh.get('count')} 人" if isinstance(sh.get("count"), int) else ""
             dept = "部署 TBD" if is_tbd(sh.get("dept")) else norm(sh.get("dept"))
-            return "・".join(v for v in (dept, cnt) if v)
+            head = _role_short(sh) if kickoff.has_name(sh) else "" if kickoff.is_group(sh) else "名前は未確認"
+            return "・".join(v for v in (head, dept, cnt) if v)
 
         rows = [items[i:i + ncol] for i in range(0, len(items), ncol)]
-        rh = [max(box_need(nid(_role_short(s), s.get('id')), bw, size=10, sub=sub_of(s), lpad=24) for s in r) + 2
+        rh = [max(box_need(main_of(s), bw, size=10, sub=sub_of(s), lpad=24) for s in r) + 2
               for r in rows]
         h = 30 + sum(r + 10 for r in rh) + 4
         tint = {"開発側": AC, "発注元の取引先": INFO, "関係する外部": M}.get(name, T)
@@ -2867,7 +2877,7 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
                 bx = x + 8 + i * (bw + 8)
                 key = bool(re.search(r"経営|決裁|窓口|PM", str(sh.get("role"))))
                 ext = name in EXT_SIDES
-                f.box(bx, by, bw, hh, nid(_role_short(sh), sh.get('id')), sub=sub_of(sh), size=10, weight=600,
+                f.box(bx, by, bw, hh, main_of(sh), sub=sub_of(sh), size=10, weight=600,
                       shadow=False, href=f"#id-{sh.get('id')}", stroke=AC if key else BD, fill=BG2, lpad=24,
                       title=full_of(sh, "role") if norm(sh.get("label")) else None)
                 f.add(glyph("user_ext" if ext else "user", bx + 6, by + hh / 2 - 8, 16, AC if key else M))
@@ -2931,7 +2941,7 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
     H = y + 8
     H += f.legend(0, H, [("glyph:user", "社内の人"), ("glyph:user_ext", "社外の人"), ("box", "ステークホルダー"),
                          ("line", "上下の関係（reports_to があるときだけ）"), ("fill:" + AC, "やり取りの向き")], width=W)
-    notes = ["区画は人の立場（記載が無ければ部署と役割から推した: 開発側・発注元の取引先・関係する外部・発注元）。"
+    notes = ["区画は参画者の表の所属（side）のとおり。書かれていない人は推さずに「所属が未記入」に置いた。"
              "上下の関係の記載が無いため線を引いていない（推して足さない）。"
              "やり取りは誰から誰へを 1 行ずつ並べた（つながりの線はステークホルダーの関係図にある）"]
     return f.wrap(W, H, f"体制図。ステークホルダー {len(shs)} 人（役割）を発注元・開発側・発注元の取引先・関係する外部に分け、"
@@ -3128,7 +3138,7 @@ def fig_stakeholders(data: dict, *, doc_id: str, of=None, purpose=None, detail=N
                          ("fill:" + INFO, "やり取り（矢印は誰から誰へ。札はやり取りの番号）"),
                          ("box", "段は上から決める人・窓口と PM・担当（上下の関係は線でなく配置で示す）")], width=W) + 6
     no_line = [k for k, c in enumerate(comms, 1) if not any(k in ks for (_, _, ks) in drawn)]
-    notes = ["配置は発注元と開発側の体制図と同じ（左が発注元、右が開発側、社外の関係者は下の帯。側と段は原本の記載、無ければ部署と役割から推した）。"
+    notes = ["配置は発注元と開発側の体制図と同じ（左が発注元、右が開発側、社外の関係者は下の帯。側は原本の所属（side）のとおりで、無い人は「所属が未記入」。段は原本の記載、無ければ役割から推した）。"
              "会議は線にせず、出る人の箱に会議の番号を付けた。線はやり取りの元と行き先だけから引き、同じ組のやり取りは 1 本にまとめた"]
     if no_line:
         notes.append(f"宛先が人でないやり取り（{'・'.join(map(str, no_line))}）は線を引かず、下の一覧にだけ載せた")
@@ -3728,7 +3738,7 @@ def _master_phases(data: dict) -> tuple[list[dict], bool]:
     return out, True
 
 
-def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, today=None) -> str:
+def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, today=None, dated=None) -> str:
     """大日程。列は 1 か月ごと（幅はそろえる）、行はフェーズで、期間を矢羽根で描く。
     日付が TBD の端は破線の矢羽根と「未決」の札。位置は並びの順で置いたもので期間を表さない。"""
     import datetime as _dt
@@ -3882,8 +3892,11 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
     tk = td.year * 12 + td.month - 1
     if has_axis and a0 <= tk <= a1:
         tx = X(tk) + colw / 2
-        f.add(f'<line x1="{tx:.1f}" y1="{top - 40:.1f}" x2="{tx:.1f}" y2="{y:.1f}" stroke="{NG}" stroke-width="1.6"/>')
-        f.add(tag(tx + text_w("今月", 9.5) / 2 + 5, top - 58, "今月", color=NG))
+        mark = dated or (lambda s: s)   # 作った日で変わる今月の線を囲む印（案件概要は作り直しの検査で比べない。tools/onboarding.py）
+        f.add(mark(f'<line x1="{tx:.1f}" y1="{top - 40:.1f}" x2="{tx:.1f}" y2="{y:.1f}" stroke="{NG}" stroke-width="1.6"/>'
+                   + tag(tx + text_w("今月", 9.5) / 2 + 5, top - 58, "今月", color=NG)))
+    elif has_axis and dated:
+        f.add(dated(""))   # 期間の外でも同じ場所に印を置く（月が期間に入ったときに、印の外の改行だけが違わないように）
     H = y + 8
     H += f.legend(0, H, [("box", "フェーズの期間（矢羽根）"), ("tbd", "日付が未決（破線・橙）"), ("dec", "フェーズゲート・里程標（◆）")], width=W)
     notes = []
@@ -3902,11 +3915,17 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
         notes.append("日付を止めている問合せ・未決: " + keep_ids(why))
     if stones_tbd:
         notes.append("日付が TBD の里程標（図に出していない）: " + "・".join(nm for _, nm, _ in stones_tbd))
+    outside = f"作った日の月（{td.year}-{td.month:02d}）は表の期間の外のため、今月の線は出していない"
     if has_axis and not (a0 <= tk <= a1):
-        notes.append(f"作った日の月（{td.year}-{td.month:02d}）は表の期間の外のため、今月の線は出していない")
+        notes.append(outside)
     label = ("大日程。" + (f"{_ym(a0)} から {_ym(a1)} までの {nmon} か月。" if has_axis else "期間は未決。")
              + "フェーズは " + "→".join(p["name"] for p in phases) + "。")
-    return f.wrap(W, H, label, purpose=purpose, detail=detail, notes=notes, fig_id="fig-master-schedule")
+    out = f.wrap(W, H, label, purpose=purpose, detail=detail, notes=notes, fig_id="fig-master-schedule")
+    if dated and outside in notes:   # 期間の外の注記も作った日で変わる（見直し 7eb0726f の G）。今月の線と同じ印で囲む
+        p_note = f'<p class="fig-note">{_linkify_html(outside)}</p>\n'   # 後ろの改行も印の中（期間に入ると行ごと無くなる）
+        assert p_note in out, "大日程の注記の形が変わった（印で囲めない）"
+        out = out.replace(p_note, dated(p_note), 1)
+    return out
 
 
 def fig_gantt(data: dict, *, doc_id: str, of=None, purpose=None, detail=None, max_rows: int = 36) -> str:

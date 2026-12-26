@@ -206,7 +206,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html" aria-current="page">決定の一覧</a><div class="toc">
 <ul>
 <li><a href="#s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0. 0.4.0（指摘 91〜115）で確かめてほしいこと</a></li>
@@ -220,7 +220,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-8-決まったこと-2026-12-25">8. 決まったこと（2026-12-25）</a></li>
 </ul>
 </div>
-</li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+</li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
@@ -595,7 +595,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>PJ の目標の必須の観点は 納期・範囲・品質・費用 の 4 つで、目標が無いとエラー</li>
 <li>文書管理のフォルダは レビュー依頼中・レビュー指摘対応済・レビュー完了 の 3 つに固定（名前は変えられる）</li>
 <li>決定の記録の要約には、影響の広い上位 5 件を出す</li>
-<li>改版の記録は、作成者・改版者の列を持つ形に変えた（版・日付・改版した所・変更の概要・改版者・レビュー者・承認者。2026-12-25。前は作成者の列を持たない形で仮に進めていた）</li>
+<li>改版の記録に作成者の列は持たない（版・日付・変更の概要・承認者）</li>
 <li>サブシステムに分けるとき、共通の部分は全体の版に置き、全体の版の先頭に 0 章「サブシステムの構成」を足す（既存の章の番号は変えない）</li>
 <li>新しい道具（取り込み・見積の算出）は案件の入口の <code class="cc nw">/pj</code> に足さず、直接起動する</li>
 <li>試しの案件では、大日程の下の段と詳細な WBS が二重になる警告 8 件を残した（汎用版の説明書きが矛盾しているので、汎用版の側で決めたい）</li>

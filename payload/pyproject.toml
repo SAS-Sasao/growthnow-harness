@@ -24,4 +24,4 @@ dev = [
 testpaths = ["tests"]
 pythonpath = ["src", "tools"]
 bdd_features_base_dir = "specs/features"
-markers = ["e2e", "api", "wip"]
+markers = ["e2e", "api", "wip", "内部結合: アプリの中で完結する結合（外の相手は模擬）", "外部結合: 外のシステムとつなぐ結合（tests/external/。相手の検証環境が要る）", "総合: 業務フローを通しで確かめる"]

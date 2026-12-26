@@ -1,0 +1,89 @@
+"""source_yaml — 原本の YAML を読む入口は、ここ 1 か所。道具は `import source_yaml as yaml` で読み、PyYAML を直に使わない。
+
+PyYAML は YAML 1.1 の決まりで `no`・`yes`・`on`・`off` を真偽値に読む。対応のキーまで真偽値になるので、原本に `no: 1` と書いた番号は
+"no" で探しても見つからず、客先向けの表から列ごと消えていた。読んだ物を書き戻す道具は、原本の `no:` を `false:` に変えて保存していた。
+YAML 1.2 では `no`・`yes`・`on`・`off` は文字なので、ここではキーだけをそれに合わせ、書かれた字のまま文字で読む。
+
+- 値の `true`・`false`・`yes`・`no` は今までと同じく真偽値になる。数・日付のキーも今までと同じ
+- safe_load は Python の読み手で読む。C の読み手（CSafeLoader）は 5 倍ほど速いが、Python の読み手が誤りにする書き方の一部
+  （`|# 注記` を空の文にする・1 行の書き方のキーの中の `?` など）を黙って通すので、大きい台帳を読む道具が名指しで使うだけにする
+- 原本へ書く道具は、書く前に check_keys を通す（tools/import_base.py の swap は中で通す）。前の版で書き換わった原本は spec_check の Y7 が知らせる
+- 使う名前は PyYAML と同じ（safe_load・safe_dump・compose・YAMLError など）。ここに無い名前が要るときは、下の import に足す
+
+直の読み込みが増えたら汎用版の tests/harness/test_source_yaml_entry.py が落とす。
+"""
+from __future__ import annotations
+
+import re
+
+import yaml as _yaml
+from yaml import (CollectionEndEvent, CollectionStartEvent, MappingNode, NodeEvent, ScalarEvent, ScalarNode,  # noqa: F401
+                  SequenceNode, SequenceStartEvent, YAMLError, compose, load, parse, safe_dump)
+
+_BOOL, _STR = "tag:yaml.org,2002:bool", "tag:yaml.org,2002:str"
+
+
+def _as_written(key):
+    """真偽値と読まれたキーを、書かれた字のままの文字にする。別名（*a）で値にも使う節は変えないよう、新しい節を作る。"""
+    if key.tag != _BOOL:
+        return key
+    return ScalarNode(_STR, key.value, key.start_mark, key.end_mark, style=key.style)
+
+
+class _KeysAsWritten:
+    def flatten_mapping(self, node):   # 対応を組み立てる前に、PyYAML が必ず通す所（<< の取り込み先も通る）
+        super().flatten_mapping(node)
+        node.value = [(_as_written(k), v) for k, v in node.value]
+
+
+class SafeLoader(_KeysAsWritten, _yaml.SafeLoader):
+    pass
+
+
+if hasattr(_yaml, "CSafeLoader"):
+    class CSafeLoader(_KeysAsWritten, _yaml.CSafeLoader):
+        pass
+else:   # libyaml の無い環境
+    CSafeLoader = SafeLoader
+
+
+def safe_load(stream):
+    return load(stream, Loader=SafeLoader)
+
+
+# ---------------------------------------------------------------- 書き換わったキーを見つける
+_MAYBE = re.compile(r"\b(?:true|false)[ \t]*:", re.I)   # 読む前のふるい（組み立ては遅いので、当たるファイルだけ読む）
+
+
+def bool_keys(text: str) -> list[tuple[int, str]]:
+    """引用符の無い true・false のキーの (行, 書かれた字)。`yes:`・`no:` を前の読み方で読んで書き戻すと、この形になる。"""
+    if not _MAYBE.search(text):
+        return []
+    out, stack, seen = [], [compose(text, Loader=SafeLoader)], set()
+    while stack:
+        node = stack.pop()
+        if node is None or id(node) in seen or isinstance(node, ScalarNode):
+            continue
+        seen.add(id(node))
+        if isinstance(node, MappingNode):
+            out += [(k.start_mark.line + 1, k.value) for k, _ in node.value if k.tag == _BOOL and k.value.lower() in ("true", "false")]
+            stack += [x for pair in node.value for x in pair]
+        else:
+            stack += node.value
+    return sorted(out)
+
+
+def check_keys(before: str, after: str, name: str) -> None:
+    """原本へ書く前の確かめ。引用符の無い true・false のキーの数が、書く前と後で違えば ValueError（呼ぶ側は書かない）。
+    - 増える: 読む入口が壊れて yes・no・on・off が化けた。書く側が読み直して比べても、同じ読み方では気づけないので、書かれた字で見る
+    - 減る: 前の版で化けたキーが残る原本を書き戻した。'false'（文字）になり、元のキーに戻らないまま spec_check の Y7 の知らせだけが消える"""
+    was, now = bool_keys(before), bool_keys(after)
+
+    def where(keys):
+        return "・".join(f"{line} 行の {key}:" for line, key in keys[:5])
+    if len(now) > len(was):
+        raise ValueError(f"{name}: 書いた後の YAML に、前に無かった true・false のキーがある（{where(now)}）。"
+                         "原本の yes・no・on・off のキーが化けたので書かなかった")
+    if len(now) < len(was):
+        raise ValueError(f"{name}: 前の版の道具で化けた見込みのキーが残っている（{where(was)}）。このまま書くと跡が消えるので書かなかった。"
+                         "先に spec_check の Y7 が知らせる行を直してから、もう一度行う")

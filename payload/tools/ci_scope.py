@@ -25,6 +25,7 @@ FULL_LABELS = ("full-test", "harness-sync")
 # 道具のテストの結果が変わりうる側。原本・成果物・仕様・実装など、案件の中身はここに入れない
 TOOL_SIDE = ("tools/", "tests/tools/", "tests/conftest.py", "templates/", ".claude/", ".github/", ".harness/", "pyproject.toml", "uv.lock",
              "docs/documents.yaml", "docs/lists.yaml")
+NOT_TOOL = (".harness/made-files.txt",)   # 作った成果物の記録（tools/made_files.py）。文書を作り直すたびに変わるので、道具の側に数えない
 # 重いテストのファイル（汎用版の CI の --durations で時間の大半を占めるもの。2026-12-23 は 1 秒以上の記録の合計 1,251 秒のうち 1,144 秒）。
 # ここに無いファイルはいつも回る
 HEAVY = (
@@ -46,7 +47,7 @@ def full_reason(changed: list[str] | None, head: str, labels: list[str], event: 
         return f"ラベル {hit[0]} があるので全部を回す"
     if not changed:
         return "変わったファイルが分からないので全部を回す"
-    tool = [c for c in changed if c.startswith(TOOL_SIDE)]
+    tool = [c for c in changed if c.startswith(TOOL_SIDE) and c not in NOT_TOOL]
     if tool:
         return f"道具の側のファイルが変わったので全部を回す（{tool[0]} ほか {len(tool) - 1} 件）"
     return None

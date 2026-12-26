@@ -29,7 +29,7 @@ import pathlib
 import re
 import sys
 
-import yaml
+import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 RULES = "templates/standards/naming.yaml"

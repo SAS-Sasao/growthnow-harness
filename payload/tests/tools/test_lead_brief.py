@@ -249,6 +249,15 @@ def test_後で同じチームが回っていれば_前の中断は出さない(
     assert [r["team"] for r in LB.stopped_runs(tmp_path)] == ["req"]
 
 
+def test_フェーズの切り直しの記録が新しい側に_3_件あっても_前の中断と人を呼んで止めた実行は出る(tmp_path):
+    put(tmp_path, "docs/00-project/runs/20261221-0554-design.yaml", {"team": "design", "result": "中断（上限）"})
+    put(tmp_path, "docs/00-project/runs/20261220-1000-req.yaml", {"team": "req", "result": "止めた（人を呼ぶ）"})
+    for t in ("090000", "100000", "110000"):   # tools/wbs_phases.py が書く記録の形（team も result も無い）
+        run_id = f"20261222-{t}-phase-cutover"
+        put(tmp_path, f"docs/00-project/runs/{run_id}.yaml", {"run_id": run_id, "split": {}, "renumber": {}, "bundle_values": [], "notices": []})
+    assert [r["team"] for r in LB.stopped_runs(tmp_path)] == ["design", "req"]
+
+
 def comment(login, body, kind="User"):
     return {"user": {"login": login, "type": kind}, "body": body, "html_url": "https://example.invalid/c"}
 

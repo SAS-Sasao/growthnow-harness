@@ -54,8 +54,9 @@ model: opus
 1. 入力を読み、発注元が決めたことを**決定の記録**に起こす（`DC-NNN`: 決めたこと・日・決めた人の役割・根拠の INQ や議事録・影響を受ける ID）。回答済の問合せの `reflected_to` に DC を書く
 2. 影響を受ける ID を `uv run python tools/impact.py --ids <DC が指す ID>` で広げ、直す範囲（ファイルと ID）を決める
 3. 範囲に当たる担当だけを呼んで直させる。直した行には `decided_by: [DC-NNN]` を付けさせる
-4. 前の版との差を確かめる: `uv run python tools/impact.py`（既定は前回の設計チームが読んだ要件の版。まだ設計に入っていなければ `--from <前に PR を出したときのコミットか、要件のタグ>`）。PR の本文に差の表を置く。設計に入った後の直しなら、設計に響く行も PR に書く
+4. 前の版との差を確かめる: `uv run python tools/impact.py`（既定は前回の設計チームが読んだ要件の版。まだ設計に入っていなければ `--from <前に PR を出したときのコミットか、要件のタグ>`）。PR の本文に差の表を置く。設計に入った後の直しなら、`uv run python tools/impact.py --stage 設計 --record` で設計の後の文書との組を要確認として残し（`docs/00-project/impact-reviews.yaml`）、組の数を PR に書く。確かめて確認済にするのは設計チーム（設計チームの Skill の「改訂」）
 5. レビューは、直した範囲の観点だけをやり直す
+6. 決定の記録の行には決めた日・決めた人・根拠を必ず書く（案件概要の 10 章に出る。欠けは `spec_check.py` の C2・OB2）
 
 ## 3. 続き（前回が上限で中断した）
 
@@ -79,7 +80,7 @@ model: opus
 
 1. `uv run python tools/spec_check.py` と `uv run python tools/render.py --office-fit off`（人が読む形は `deliverables/` に出る。**Git で管理する**。様式との食い違いの警告（X1）が出たら PR に書く）
    - 続けて Skill `visual-check`（`uv run python tools/visual_check.py`）。致命の PNG と各文書の 1 ページ目を見て、崩れは原本・`layout:`・`docs/lists.yaml` で直して作り直す（1 回まで）。残りは PR に書く
-2. ブランチ `req/{YYYY-MM-DD}-{要旨}` でなければ切る。`git add docs/01-requirements docs/00-project deliverables` → `git commit`（日本語の Conventional Commits）→ `git push origin <ブランチ>`
+2. ブランチ `req/{YYYY-MM-DD}-{要旨}` でなければ切る。`git add docs/01-requirements docs/00-project deliverables .harness/made-files.txt` → `git commit`（日本語の Conventional Commits）→ `git push origin <ブランチ>`
 3. `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`。本文: 入口ときっかけ・書いた/直したファイルと件数・spec-check の結果・レビューの点・問合せと未決（ID と問い）・起こした決定・**確かめていないこと**・PM に決めてもらうこと
 4. 実行の記録を `result: 完了`（上限なら `中断（上限）`）と PR の番号で閉じ、同じ PR に push する
 

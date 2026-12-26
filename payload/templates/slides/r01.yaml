@@ -72,15 +72,12 @@ slides:
 
   - type: org
     toc: 体制図
-    lead: 発注元と開発側の体制を示す。左が発注元、右が開発側で、上から決める人・窓口と PM・担当の順に並べた。2 つの窓口をつなぐ矢印は、問合せと回答の流れである。
+    lead: 発注元と開発側の体制を示す。左が発注元、右が開発側で、上から決める人・窓口と PM・担当の順に並べた。{org_link}。
     source:
       stakeholders: docs/01-requirements/02-business/stakeholders.yaml
       plan: docs/01-requirements/04-plan/plan.yaml
     levels: {決める人: "決裁|経営", 窓口と PM: "PM|窓口", 担当: "."}
     meetings_note: 会議体は名前・目的・頻度だけを示す。出る人・時期・ここで決めることなどの詳細は、会議体一覧（Excel）で管理する。
-    sides:
-      発注元: {dept: "^(?!GrowthNow)"}
-      開発側: {dept: "GrowthNow"}
     detail: DOC-R01 第 2 部（ステークホルダーと会議体）
     source_label: plan.yaml の team・stakeholders.yaml
     covers: ["GUIDE:DD.2.1", "GUIDE:DD.2.1-*"]

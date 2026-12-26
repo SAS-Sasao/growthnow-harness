@@ -17,9 +17,8 @@ import difflib
 import pathlib
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import source_yaml as yaml  # noqa: E402
 import spec_check  # noqa: E402
 
 

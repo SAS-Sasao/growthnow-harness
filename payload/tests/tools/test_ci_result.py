@@ -6,23 +6,23 @@ import pytest
 import ci_result as R
 
 
-def needs(plan="success", tools="success", app="success", count="4") -> dict:
+def needs(plan="success", tools="success", app="success", count="4", web="success") -> dict:
     return {"plan": {"result": plan, "outputs": {"count": count, "scope": "full"}}, "tools": {"result": tools, "outputs": {}},
-            "app": {"result": app, "outputs": {}}}
+            "app": {"result": app, "outputs": {}}, "web": {"result": web, "outputs": {}}}
 
 
 def test_全部成功なら合格():
     assert R.judge(needs()) == []
 
 
-@pytest.mark.parametrize("job", ["plan", "tools", "app"])
+@pytest.mark.parametrize("job", ["plan", "tools", "app", "web"])
 @pytest.mark.parametrize("result", ["failure", "cancelled", "skipped", "", "知らない値"])
 def test_どれか_1_つでも成功でなければ落ちる(job, result):
     errors = R.judge(needs(**{job: result}))
     assert len(errors) == 1 and job in errors[0]
 
 
-@pytest.mark.parametrize("job", ["plan", "tools", "app"])
+@pytest.mark.parametrize("job", ["plan", "tools", "app", "web"])
 def test_結果の無い_job_があれば落ちる(job):
     data = needs()
     del data[job]

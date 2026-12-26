@@ -422,7 +422,7 @@ def test_業務が多く名前が長い案件の_render_の表は列が潰れな
     render.render(root, root / "deliverables", today="2026-12-19")
     # 撮る物に、潰れる形の表が入っていること（入っていなければ、下の 0 件は何も確かめていない）
     r02 = next((root / "deliverables").rglob("DOC-R02_*.html")).read_text(encoding="utf-8")
-    pair = r02[r02.index("図の対の表（業務 × 担当）"):]
+    pair = r02[r02.index("図の対の表（業務ごと）"):]
     pair = pair[:pair.index("</table>")]
     assert all(f"<td>{n}</td>" in pair for n in LONG_BUSINESS)
     assert 'class="flow-table bo-table"' in "".join(p.read_text(encoding="utf-8") for p in (root / "deliverables").rglob("DOC-R0*.html"))

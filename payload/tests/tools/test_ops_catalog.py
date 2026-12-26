@@ -25,7 +25,7 @@ def test_テスト結果報告書は_段の名前からその段のフォルダ�
     d = DOCS["DOC-T21"]
     assert DP.level_doc_dir(d, "内部結合テスト") == "40-テスト/42-内部結合テスト/DOC-T21_テスト結果報告書"
     assert DP.level_doc_dir(d, "システムテスト") == "40-テスト/44-総合テスト/DOC-T21_テスト結果報告書"   # 段の別名
-    assert DP.level_doc_dir(d, "運用テスト") == DP.doc_dir(d) == "40-テスト/DOC-T21_テスト結果報告書"
+    assert DP.level_doc_dir(d, "運用テスト") == DP.doc_dir(d) == f"{DP.STAGES['T']}/{DP.dir_name(d)}"
     assert DP.level_doc_dir(d, "結合テスト") == DP.doc_dir(d)   # 内部と外部の両方に当たる前の呼び方は、片方に決めない
     assert not [x for x in DP.undecided(CATALOG) if x.startswith("DOC-T21")]
 

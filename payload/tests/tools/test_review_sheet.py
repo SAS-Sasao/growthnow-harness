@@ -1,5 +1,6 @@
 """レビュー指摘表（DOC-P15。tools/review_sheet.py。2026-12-20 オーナー指摘 111）。"""
 import pathlib
+import re
 import sys
 
 import yaml
@@ -667,7 +668,7 @@ def test_品質の指標は基準値と比べ_打つ手を出し_決めていな
     crit, prov = RM.criteria({})
     assert set(prov) == set(RM.DEFAULTS)
     size = RM.size_of(pr, {}, "DOC-R01")
-    assert size == (5.0, "枚")
+    assert size == (5.0, "スライド")   # 前の形の台帳に「枚」と書いてあっても、いまの呼び名で返す
     m = RM.metrics(pr, size, crit, dt.date(2027, 4, 30))
     assert m["efficiency"] == 7 / 0.4 and m["review_h"] == 0.4   # 指摘の件数 ÷ レビューの工数
     openp = tmp_path / "open.xlsx"   # 取込の --today は文字列で来る。未回答の行の日数もそのまま数える
@@ -680,10 +681,61 @@ def test_品質の指標は基準値と比べ_打つ手を出し_決めていな
     blank, pb = RM.criteria({"management": {"quality": {"review_criteria": {"finding_density_max": {"ここに項目の名前を書く": 0}, "answer_days": 0}}}})
     assert blank == crit and pb == prov   # 空の見本の 0 は書いていないのと同じ
     crit2, prov2 = RM.criteria({"management": {"quality": {"review_criteria": {"finding_density_max": {"枚": 3}, "answer_days": 20}}}})
-    assert crit2["finding_density_max"]["枚"] == 3 and crit2["finding_density_max"]["行"] == 0.1 and crit2["answer_days"] == 20
+    assert crit2["finding_density_max"] == {"スライド": 3, "件": 0.1, "見出し": 1.0} and crit2["answer_days"] == 20
     assert "answer_days" not in prov2 and "review_density_min" in prov2
     m2 = RM.metrics(pr, size, crit2, dt.date(2027, 4, 30))
     assert "レビューの不足の疑い" in m2["actions"] and "成果物の作り直しと再レビュー" not in m2["actions"] and m2["late"] == []
+
+
+def test_規模は_スライド_件_見出しで数え_基準値の前の鍵も読む(tmp_path):
+    from openpyxl import Workbook
+    from pptx import Presentation
+    import review_metrics as RM
+    crit, _ = RM.criteria({})
+    assert set(crit["finding_density_max"]) == set(crit["review_density_min"]) == {"スライド", "件", "見出し"}
+    # 新しい鍵と前の鍵の両方を書いた案件は、新しい鍵が勝つ
+    both = RM.criteria({"management": {"quality": {"review_criteria": {"review_density_min": {"見出し": 0.5, "節": 0.2, "行": 0.03}}}}})[0]
+    assert both["review_density_min"] == {"スライド": 0.1, "件": 0.03, "見出し": 0.5}
+    # 社内の記録に残っている前の呼び名
+    assert RM.size_of({}, {"sizes": {"DOC-R01": {"size": 12, "unit": "節"}}}, "DOC-R01") == (12, "見出し")
+    # 成果物から数える
+    base = tmp_path / RS.DP.OUT / "20-要件定義"
+    for did, ext in (("DOC-R01", "pptx"), ("DOC-R02", "xlsx"), ("DOC-R03", "html")):
+        f = base / f"{did}_名前" / f"{did}_名前.{ext}"
+        f.parent.mkdir(parents=True)
+        if ext == "pptx":
+            pr = Presentation()
+            pr.slides.add_slide(pr.slide_layouts[6])
+            pr.save(str(f))
+        elif ext == "xlsx":
+            wb = Workbook()
+            for r in (["名前"], ["a"], ["b"]):
+                wb.active.append(r)
+            wb.save(f)
+        else:
+            f.write_text("<h2>a</h2><h3>b</h3>", encoding="utf-8")
+    assert [RM.doc_size(tmp_path, d) for d in ("DOC-R01", "DOC-R02", "DOC-R03")] == [(1.0, "スライド"), (2.0, "件"), (2.0, "見出し")]
+    assert [RM.size_text(24, "スライド"), RM.size_text(120, "件"), RM.size_text(30, "見出し"), RM.size_text(None, "")] == [
+        "スライド 24", "表 120 件", "見出し 30", ""]
+
+
+OLD_UNITS = re.compile(r"""(?<![ぁ-んァ-ヶー一-龥\d ])["']?(枚|行|節)["']?(\s*:\s*[\d.]+)?\s*[・、,/／と]\s*["']?(枚|行|節)["']?(?![ぁ-んァ-ヶー一-龥])""")
+
+
+def test_数え方に枚と行と節を並べない():
+    """「枚・行・節」は、何を数えたのかが読む人に伝わらない。スライド・件・見出しと書く。前の呼び名を読む対応表は 1 か所（UNIT_WORDS）。"""
+    for bad in ("規模の単位（枚・行・節）", "{枚: 1.0, 行: 0.1, 節: 1.0}", '["枚", "行", "節"]', "（行/節）"):
+        assert OLD_UNITS.search(bad), bad
+    for ok in ("1 行 = 1 指摘", "表の行・列", "図の枚数", "3 枚、2 行の見出し", '{"枚": "スライド", "行": "件", "節": "見出し"}'):
+        assert not OLD_UNITS.search(ok), ok
+    places = [ROOT / d for d in ("tools", ".claude", "docs", "templates")]
+    if (ROOT.parent / "bin/release.py").exists():   # 汎用版のリポジトリでは、手引きも見る（版の履歴と調べた記録は、当時の言葉のまま残す）
+        places.append(ROOT.parent / "docs")
+    hits = [f"{f.relative_to(ROOT.parent)}:{n}" for d in places for f in sorted(d.rglob("*"))
+            if f.suffix in (".py", ".md", ".yaml", ".json", ".txt") and f.is_file() and not {"notes", "changes"} & set(f.parts) and f.name not in ("changelog.md", "search-index.json")
+            for n, x in enumerate(f.read_text(encoding="utf-8", errors="ignore").splitlines(), 1) if OLD_UNITS.search(x)]
+    assert hits == []
+    assert RS.UNIT_WORDS == {"枚": "スライド", "行": "件", "節": "見出し"}
 
 
 def test_社内の記録は直す指摘の枠と規模を足し_書いた値は変えない(tmp_path):

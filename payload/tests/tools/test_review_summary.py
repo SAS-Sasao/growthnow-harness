@@ -109,6 +109,10 @@ def test_集計の回と工数は台帳の工数を数え_所属ごとに足し_
     got = dict(zip(heads, [c.value for c in q[5]], strict=False))
     assert (got["指摘の密度"], got["レビューの密度"], got["指摘効率"]) == (1 / 4, 2 / 4, 2 / 2)
     assert "内部で取れた割合" not in heads and "打つ手" not in heads
+    assert got["規模"] == "スライド 4" and "単位" not in heads   # 何を数えたかを数と一緒に書く
+    base = {r[0]: r[4] for r in q.iter_rows(min_row=6, values_only=True) if r[0]}
+    assert base["指摘の密度"] == "上限 スライドあたり 1・表の 1 件あたり 0.1・見出しあたり 1"
+    assert base["レビューの密度"] == "下限 スライドあたり 0.1・表の 1 件あたり 0.02・見出しあたり 0.1"
     ca = wb["区分と原因"]
     rows = {ca.cell(row=r, column=1).value: [ca.cell(row=r, column=j).value for j in range(2, 7)] for r in range(5, 40) if ca.cell(row=r, column=1).value}
     assert rows["不足"] == [1, 0, 0, 0, 1] and rows["質問"] == [0, 0, 1, 0, 1] and rows["考慮の漏れ"][:2] == ["開発側", 1]

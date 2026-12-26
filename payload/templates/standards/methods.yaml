@@ -4740,7 +4740,7 @@ methods:
     ref: design-reviewer
   - kind: tool
     ref: review_metrics.py#metrics
-  gap: c は `payload/tools/review_metrics.py` の指摘密度（件数 ÷ 規模。規模は枚・行・節）が当てた。a の測定の一覧表と、b の未対応数の推移は 0 件（今の未完了の件数と回答の遅れだけ）
+  gap: c は `payload/tools/review_metrics.py` の指摘密度（件数 ÷ 規模。規模はスライド・表の件数・見出しの数）が当てた。a の測定の一覧表と、b の未対応数の推移は 0 件（今の未完了の件数と回答の遅れだけ）
   plan: "未（207）。207 の残りで、未対応数（指摘の累計 − 対応の累計）の回ごとの推移と、測定の目的・導出尺度・ベース尺度の一覧を PJ 計画書の品質管理に足す（既存 207）"
   check_plan: 集計に密度と推移の列がある。PJ の中央値から外れた成果物の一覧が出る
   backlog:
@@ -5902,7 +5902,7 @@ methods:
   applied_to:
   - kind: tool
     ref: review_metrics.py#metrics
-  gap: a は `payload/tools/review_metrics.py`（指摘密度・工数密度・指摘効率）と `review_summary.py`（人・所属ごとの工数）が当てた。b の規模は枚・行・節のままで、A4 換算でない（単位ごとに基準値を分けている）
+  gap: a は `payload/tools/review_metrics.py`（指摘密度・工数密度・指摘効率）と `review_summary.py`（人・所属ごとの工数）が当てた。b の規模はスライド・表の件数・見出しの数のままで、A4 換算でない（単位ごとに基準値を分けている）
   plan: "未（207）。b は 207 の残りで、規模の単位から A4 換算の頁への換算の係数を PJ 計画書の品質管理に置くか、単位ごとの基準のままにする理由を書く（既存 207）"
   check_plan: '`review_summary.py --check` に規模か人ごとの時間が空の回。測定: 種類ごとの密度の分布'
   backlog:

@@ -269,17 +269,17 @@ def _completion_sheet(ws, data: dict) -> None:
 def _quality_sheet(ws, data: dict, internal: bool = False) -> None:
     """客先と共有する集計は客先のレビューだけの指標。社内の集計は内部の指摘と合わせた割合と打つ手も出す。"""
     from openpyxl.utils import get_column_letter
-    cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("規模", 6, "int"), ("単位", 5, "center"), ("レビュー（時間）", 10, "hours"),
+    cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("規模", 12, "center"), ("レビュー（時間）", 10, "hours"),
             ("指摘の密度", 8, "ratio"), ("レビューの密度", 11, "ratio"), ("指摘効率", 9, "ratio")]
     cols += [("内部で取れた割合", 9, "percent")] if internal else []
     cols += [("原因の偏り", 18, "text"), ("回答の超過", 18, "text")]
     cols += [("打つ手", 30, "text")] if internal else []
-    text = ("指摘の密度は直した指摘のうち起因が開発側の件数 ÷ 規模、レビューの密度はレビューの時間 ÷ 規模、指摘効率は指摘の件数 ÷ "
+    text = ("指摘の密度は直した指摘のうち起因が開発側の件数 ÷ 規模、レビューの密度はレビューの時間 ÷ 規模（規模は PowerPoint のスライド、Excel の表の件数、HTML の見出しの数）、指摘効率は指摘の件数 ÷ "
             "レビューの時間（件/時間）。基準値は PJ 計画書の品質管理で決め、決めていない値は下の表に「仮」と出す。")
     _title(ws, 1, "品質の指標（内部と客先の指摘を合わせる。社内だけ）" if internal else "品質の指標", text, [w for _, w, _ in cols])
     rows = []
     for q in data["inner_quality" if internal else "quality"]:
-        row = [q["name"], q["did"], q["size"], q["unit"], q["review_h"], q["finding_density"], q["review_density"], q["efficiency"]]
+        row = [q["name"], q["did"], RM.size_text(q["size"], q["unit"]), q["review_h"], q["finding_density"], q["review_density"], q["efficiency"]]
         row += [q["internal_ratio"]] if internal else []
         row += ["\n".join(f"{c} {v:.0%}" for c, v in q["bias"]), "\n".join(f"No {n}: {d} 日" for n, d in q["late"][:10])]
         row += ["\n".join(q["actions"])] if internal else []
@@ -293,7 +293,7 @@ def _quality_sheet(ws, data: dict, internal: bool = False) -> None:
         if k == "internal_ratio_min" and not internal:
             continue
         v = crit[k]
-        text = "・".join(f"{u} {x:g}" for u, x in v.items()) if isinstance(v, dict) else f"{v:g}"
+        text = "・".join(f"{RM.per_text(u)} {x:g}" for u, x in v.items()) if isinstance(v, dict) else f"{v:g}"
         out.append([lb, how, f"{side} {text}", "仮" if k in prov else "決定", act])
     from openpyxl.styles import Alignment
     spans = [(1, 1), (2, 4), (5, 6), (7, 7), (8, len(cols))]   # 幅は上の表と共通なので、列を結合して書く

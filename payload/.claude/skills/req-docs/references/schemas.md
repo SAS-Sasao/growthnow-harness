@@ -1518,8 +1518,8 @@ management:
     reviews: [{target: 要件定義書, how: 内部レビュー → 客先レビュー, who: [SH-17], when: 文書ごと, record: レビュー指摘表}]
     standards: [{target: 文書, standard: 自前の様式, where: templates/}]
     review_criteria:               # 任意。レビューの指標の基準値（無い値は仮の値。書くと「決定」になる）
-      finding_density_max: {枚: 1.0, 行: 0.1, 節: 1.0}   # 指摘の密度の上限（直した指摘のうち起因が開発側の件数 ÷ 規模）
-      review_density_min: {枚: 0.1, 行: 0.02, 節: 0.1}   # レビューの密度の下限（レビュー工数 ÷ 規模）
+      finding_density_max: {スライド: 1.0, 件: 0.1, 見出し: 1.0}   # 指摘の密度の上限（直した指摘のうち起因が開発側の件数 ÷ 規模。規模は PowerPoint のスライド・Excel の表の件数・HTML の見出しの数）
+      review_density_min: {スライド: 0.1, 件: 0.02, 見出し: 0.1}   # レビューの密度の下限（レビュー工数 ÷ 規模）
       internal_ratio_min: 0.5        # 内部で取れた割合の下限
       cause_share_max: 0.4           # 同じ原因の割合の上限（直した指摘が cause_min_count 件以上のとき）
       cause_min_count: 5
@@ -1604,7 +1604,7 @@ management:
 
 ```yaml
 sizes:                           # 成果物ごとの規模（取込が成果物から数える）
-  DOC-R01: {size: 12, unit: 枚}
+  DOC-R01: {size: 12, unit: スライド}   # スライド（PowerPoint）/ 件（Excel の表）/ 見出し（HTML）
 items:
   - doc: DOC-R01
     round: 1

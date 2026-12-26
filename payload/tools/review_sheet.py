@@ -142,7 +142,8 @@ REVIEW_FORMS = ["会議", "持ち回り"]
 WORK_REVIEW, WORK_FIX, WORK_CHECK = "レビュー", "指摘の対応", "確認"
 WORKS = [WORK_REVIEW, WORK_FIX, WORK_CHECK]
 HOUR_KEYS = {WORK_REVIEW: "review_h", WORK_FIX: "fix_h", WORK_CHECK: "check_h"}
-UNITS = ["枚", "行", "節"]   # 前の形の台帳の「規模の単位」（読むだけ）
+# 規模の呼び名: 前の形の台帳・基準値・社内の記録に残る単位 → いまの呼び名。書くときは右だけを使う（件は Excel の表の 1 件）
+UNIT_WORDS = {"枚": "スライド", "行": "件", "節": "見出し"}
 
 # 書く側（2026-12-21 オーナー指摘「レビュー者（発注元）と指摘対応者（開発側）で表のヘッダの色分けてほしい」）
 CUSTOMER, VENDOR, BOTH = "発注元", "開発側", "両方"
@@ -168,7 +169,7 @@ FIXED_LISTS = {
     "review_type": {"label": "レビューの種類", "values": REVIEW_TYPES},
     "review_form": {"label": "レビューの形式", "values": REVIEW_FORMS},
     "review_work": {"label": "レビューの作業", "values": WORKS},
-    "review_unit": {"label": "規模の単位", "values": UNITS},
+    "review_unit": {"label": "規模の単位", "values": [*UNIT_WORDS]},
     "review_side": {"label": "側", "values": SIDES},
     "review_verdict": {"label": "レビューの結論", "values": VERDICTS},
     # 前の形の台帳の確認だけに使う（いまの雛形のリストには出ない）
@@ -1968,19 +1969,19 @@ def _ratio(v, unit: str = "") -> str:
 
 def quality_md(p: dict) -> list[str]:
     """完了の判定と品質の指標、社内の記録の空き（取込の案の節）。"""
+    import review_metrics as RM
     out = ["", "## 完了の判定と品質の指標（基準値は PJ 計画書の品質管理。決めていない値は仮）", ""]
     if not p.get("quality"):
         return out + ["無い"]
     out += ["| 成果物 | 完了の判定 | 満たしていない条件 | 指摘の密度 | レビューの密度（時間） | 重要度「高」 | 内部で取れた割合 | 打つ手 |",
             "|---|---|---|---|---|---|---|---|"]
     for q in p["quality"]:
-        unit = f"/{q['unit']}" if q["unit"] else ""
+        unit = f"（{RM.per_text(q['unit'])}）" if q["unit"] else ""
         bad = "<br>".join(f"{name}（{why}）" for name, ok, why in q["conditions"] if ok is not True) or "—"
         out.append(f"| {q['doc']}（{q['did']}） | {q['verdict']} | {bad} | {_ratio(q['finding_density'], unit)} | "
                    f"{_ratio(q['review_density'], unit)} | {'—' if q['high'] is None else q['high']} | {_ratio(q['internal_ratio'])} | "
                    f"{'<br>'.join(q['actions']) or '—'} |")
     if p.get("provisional"):
-        import review_metrics as RM
         names = "・".join(dict.fromkeys(lb for k, lb, *_ in RM.CRITERIA if k in p["provisional"]))
         out += ["", f"仮の基準値を使った指標: {names}（plan.yaml の management.quality.review_criteria で決める）"]
     if p.get("gaps"):

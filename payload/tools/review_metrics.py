@@ -16,8 +16,8 @@ import review_sheet as RS
 
 ANALYSIS = "docs/00-project/review-analysis.yaml"
 DEFAULTS = {   # 案件の PJ 計画書の品質管理で決めるまでの仮の値
-    "finding_density_max": {"枚": 1.0, "行": 0.1, "節": 1.0},
-    "review_density_min": {"枚": 0.1, "行": 0.02, "節": 0.1},
+    "finding_density_max": {"スライド": 1.0, "件": 0.1, "見出し": 1.0},
+    "review_density_min": {"スライド": 0.1, "件": 0.02, "見出し": 0.1},
     "internal_ratio_min": 0.5,
     "cause_share_max": 0.4,
     "cause_min_count": 5,
@@ -43,6 +43,23 @@ HEADER = ("# レビューの指摘の社内の記録。客先と回す台帳に�
           "#   prevention: backlog の番号・観点の ID   spread_done: 済（横展開先を直した）\n")
 
 
+def unit_word(u) -> str:
+    """規模の呼び名（前の呼び名は、いまの呼び名に直す）。"""
+    return RS.UNIT_WORDS.get(RS._s(u), RS._s(u))
+
+
+def size_text(n: float | None, unit: str) -> str:
+    """規模を、何を数えたかと一緒に書く（スライド 24・表 120 件・見出し 30）。"""
+    if n is None:
+        return ""
+    return f"表 {n:g} 件" if unit == "件" else f"{unit} {n:g}"
+
+
+def per_text(unit: str) -> str:
+    """密度の分母（スライドあたり・表の 1 件あたり・見出しあたり）。"""
+    return "表の 1 件あたり" if unit == "件" else f"{unit}あたり"
+
+
 def _given(x) -> bool:
     """書いた基準値か。0 や空は、雛形の空の見本を写しただけと見て、書いていないのと同じにする。"""
     return isinstance(x, (int, float)) and not isinstance(x, bool) and x > 0
@@ -58,7 +75,10 @@ def criteria(plan: dict | None) -> tuple[dict, set[str]]:
     for k, v in DEFAULTS.items():
         w = mine.get(k)
         if isinstance(v, dict):
-            mine_ = {u: x for u, x in w.items() if u in v and _given(x)} if isinstance(w, dict) else {}
+            mine_ = {}
+            for u, x in sorted((w if isinstance(w, dict) else {}).items(), key=lambda kv: kv[0] in v):   # 前の鍵 → いまの鍵の順。いまの鍵が勝つ
+                if unit_word(u) in v and _given(x):
+                    mine_[unit_word(u)] = x
             out[k] = {**v, **mine_}
             if not mine_:
                 provisional.add(k)
@@ -165,21 +185,21 @@ SKIP_SHEETS = ("表紙", "目次", "改版履歴", "出典と生成", "記入の
 
 
 def doc_size(root: pathlib.Path, did: str) -> tuple[float, str] | None:
-    """成果物の規模: PowerPoint があればスライドの枚数、無ければ Excel の表の行の数、無ければ HTML の章と節の数。"""
+    """成果物の規模: PowerPoint があればスライドの数、無ければ Excel の表の件数、無ければ HTML の見出しの数。"""
     base = pathlib.Path(root) / RS.DP.OUT
     try:
         for p in RS.DP.find_files(base, did, "pptx")[:1]:
             from pptx import Presentation
-            return float(len(Presentation(str(p)).slides)), "枚"
+            return float(len(Presentation(str(p)).slides)), "スライド"
         for p in RS.DP.find_files(base, did, "xlsx")[:1]:
             from openpyxl import load_workbook
             wb = load_workbook(p, read_only=True, data_only=True)
             n = sum(max(0, sum(1 for r in wb[s].iter_rows(values_only=True) if r and any(v not in (None, "") for v in r)) - 1)
                     for s in wb.sheetnames if s not in SKIP_SHEETS)
-            return (float(n), "行") if n else None
+            return (float(n), "件") if n else None
         for p in RS.DP.find_files(base, did, "html")[:1]:
             n = len(re.findall(r"<h[23][\s>]", p.read_text(encoding="utf-8", errors="ignore")))
-            return (float(n), "節") if n else None
+            return (float(n), "見出し") if n else None
     except Exception:   # noqa: BLE001  壊れた成果物は規模なし
         return None
     return None
@@ -187,14 +207,14 @@ def doc_size(root: pathlib.Path, did: str) -> tuple[float, str] | None:
 
 def size_of(pr: dict, data: dict, did: str, root: pathlib.Path | None = None) -> tuple[float, str] | None:
     """規模: レビューの記録の規模（いちばん大きい値）→ 社内の記録 → 成果物から数える。"""
-    logged = [(RS._num(x.get("size")), RS._s(x.get("unit"))) for x in pr.get("log") or [] if RS._num(x.get("size")) > 0]
+    logged = [(RS._num(x.get("size")), unit_word(x.get("unit"))) for x in pr.get("log") or [] if RS._num(x.get("size")) > 0]
     if logged:
         n, u = max(logged)
         if u:
             return n, u
     kept = (data.get("sizes") or {}).get(did)
     if isinstance(kept, dict) and RS._num(kept.get("size")) > 0:
-        return (logged[0][0] if logged else RS._num(kept["size"])), RS._s(kept.get("unit"))
+        return (logged[0][0] if logged else RS._num(kept["size"])), unit_word(kept.get("unit"))
     return doc_size(root, did) if root is not None else None
 
 

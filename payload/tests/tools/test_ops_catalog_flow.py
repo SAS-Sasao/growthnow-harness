@@ -111,6 +111,10 @@ def test_シナリオ_章に節が_1_つの文書は_同じ節の名前を章ご
 
 
 def _not_made(case, *ids):
+    cat = real_catalog()   # 名指しされる側の文書（設計の文書）は、この試験の目録に足す
+    every = yaml.safe_load((pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml").read_text(encoding="utf-8"))["documents"]
+    cat["documents"] += [d for d in every if d["id"] in ids and d["id"] not in NEW]
+    put(case, "docs/documents.yaml", cat)
     put(case, "docs/00-project/tailoring.yaml", {"items": [{"doc": i, "create": "作成しない", "reason": "試し"} for i in ids]})
 
 
@@ -148,6 +152,7 @@ def test_シナリオ_作らないと決めた文書を指す文は_出さない
 
 def test_作らないと決めた文書は_目的の文からも除く(case):
     purpose = lambda: next(d for d in R.render_forms.load_catalog(case)[0]["documents"] if d["id"] == "DOC-O03")["purpose"]   # noqa: E731
+    _not_made(case)
     assert "画面詳細設計書（DOC-D23）にある" in purpose()
     _not_made(case, "DOC-D23")
     assert "DOC-D23" not in purpose() and "業務の担当が" in purpose()

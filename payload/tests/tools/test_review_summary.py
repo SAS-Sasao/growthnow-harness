@@ -100,19 +100,17 @@ def test_集計の回と工数は台帳の工数を数え_所属ごとに足し_
              {"round": 1, "rtype": "客先", "person": "情シス", "work": "確認", "hours": 0.5}])
     data = SM.collect(f, DOCS[:1])
     assert [(x["round"], x["review_h"], x["fix_h"], x["check_h"], x["count"], x["fixed"]) for x in data["rounds"]] == [(1, 2.0, 3.0, 0.5, 2, 1)]
-    assert data["hours"]["佐藤"]["fix_h"] == 3.0
+    assert data["hours"][("佐藤", "開発側")]["fix_h"] == 3.0
     wb = load_workbook(SM.build(data, tmp_path / "s.xlsx"))
     for n in ("回と工数", "人ごとの工数"):   # 見出しは 2 行まで
         assert all(str(c.value).count("\n") <= 1 for c in wb[n][4] if c.value), n
     q = wb["品質の指標"]
     heads = [c.value.replace("\n", "") for c in q[4] if c.value]
     got = dict(zip(heads, [c.value for c in q[5]], strict=False))
-    assert (got["指摘の密度"], got["レビューの密度"], got["指摘効率"]) == (1 / 4, 2 / 4, 2 / 2)
-    assert "内部で取れた割合" not in heads and "打つ手" not in heads
-    assert got["規模"] == "スライド 4" and "単位" not in heads   # 何を数えたかを数と一緒に書く
-    base = {r[0]: r[4] for r in q.iter_rows(min_row=6, values_only=True) if r[0]}
-    assert base["指摘の密度"] == "上限 スライドあたり 1・表の 1 件あたり 0.1・見出しあたり 1"
-    assert base["レビューの密度"] == "下限 スライドあたり 0.1・表の 1 件あたり 0.02・見出しあたり 0.1"
+    assert (got["レビュー（時間）"], got["1 時間あたりの指摘の数"]) == (2, 2 / 2)
+    assert "内部で取れた割合" not in heads and "打つ手" not in heads and "規模" not in heads
+    base = {r[0]: [x for x in r[1:] if x] for r in q.iter_rows(min_row=6, values_only=True) if r[0]}
+    assert set(base) == {"基準値", "指標", "原因の偏り", "原因の偏りを見る件数", "回答の日数"}
     ca = wb["区分と原因"]
     rows = {ca.cell(row=r, column=1).value: [ca.cell(row=r, column=j).value for j in range(2, 7)] for r in range(5, 40) if ca.cell(row=r, column=1).value}
     assert rows["不足"] == [1, 0, 0, 0, 1] and rows["質問"] == [0, 0, 1, 0, 1] and rows["考慮の漏れ"][:2] == ["開発側", 1]
@@ -190,3 +188,26 @@ def test_古いかを指紋で見て_同じ台帳なら作り直さない(tmp_pa
     assert "古い" in SM.stale(root) and SM.main(["--root", str(root), "--check"]) == 1
     SM.refresh(recv, out, DOCS, root=root)
     assert SM.stale(root) == "" and SM.main(["--root", str(root), "--check"]) == 0
+
+
+def test_1_人がレビューと対応の両方をしても_所属ごとの工数が_2_つのシートで合う(tmp_path):
+    f = tmp_path / "取り込んだ台帳"
+    f.mkdir()
+    p = f / RS.file_name(DOCS[0])
+    RS.build(p, DOCS[0], [("情シス", ""), ("佐藤", "")], None, "2026-12-26", {"情シス": "発注元", "佐藤": "開発側"})
+    wb = load_workbook(p)
+    ws, cells = wb["指摘"], RS.head_cells()
+    for key, vals in (("reviewers", [("情シス", 2)]), ("handlers", [("情シス", 3), ("佐藤", 1)])):
+        for i, (who, h) in enumerate(vals):
+            ws[cells[key][i]], ws[cells[f"{key}_h"][i]] = who, h
+    wb.save(p)
+    data = SM.collect(f, DOCS[:1])
+    assert data["errors"] == []
+    wb = load_workbook(SM.build(data, tmp_path / "s.xlsx"))
+    docs = wb["成果物ごと"]
+    heads = [str(c.value or "").replace("\n", "") for c in docs[4]]
+    row = dict(zip(heads, [c.value for c in docs[5]], strict=True))
+    assert (row["発注元の工数（時間）"], row["開発側の工数（時間）"]) == (2, 4)
+    rows = [[c for c in r if c is not None] for r in wb["人ごとの工数"].iter_rows(min_row=5, values_only=True)]
+    assert ["情シス", "発注元", 2, 0, 2] in rows and ["情シス", "開発側", 0, 3, 3] in rows and ["佐藤", "開発側", 0, 1, 1] in rows
+    assert ["発注元", 2, 0, 2] in rows and ["開発側", 0, 4, 4] in rows   # 所属ごと

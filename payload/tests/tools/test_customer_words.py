@@ -119,7 +119,7 @@ def test_成果物一覧の版の列は承認済みの版と呼び_凡例に形�
     assert "承認済みの版は v1・v2 の形で示す" in legend and "承認した版" not in legend
 
 
-@pytest.mark.parametrize("text", ["対応工数を書く", "指摘の密度", "指摘効率"])
+@pytest.mark.parametrize("text", ["対応工数を書く", "障害の密度", "1 時間あたりの指摘の数"])
 def test_工数と指摘の指標は客先と共有する語なので当てない(text):
     assert CW.find(text, definition=True) == [] and CW.find(text) == [], text
 

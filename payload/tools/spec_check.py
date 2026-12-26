@@ -65,7 +65,9 @@
      N3 生成した成果物一覧（DOC-X01）で作成する顧客提示の成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
-     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml。内部管理と _ で始まるファイルは見ない）
+     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml。内部管理・社内向けの文書と _ で始まるファイルは見ない）
+     N7 成果物の関連の図の更新漏れ: 図に箱が出るのに線が 1 本も無い文書・相手の箱も理由（map_reason）も無い map: false（エラー。
+     tools/map_lint.py。統括 2026-12-25）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
@@ -1940,12 +1942,7 @@ def check_rate_exposure(repo: "Repo", rep: Report):
     where = repo.rp("estimate.yaml")
     doc = repo.r("estimate.yaml")
     est = doc if isinstance(doc, dict) else {}
-    values = estimate.rate_values(est)
-    shown: set[float] = set()
-    for c in estimate.mask_costs(est.get("costs") or []):
-        if isinstance(c, dict):
-            shown |= {round(v) for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
-    values -= shown
+    values = estimate.public_values(est)   # 公開の関門（tools/tailor.py の public_gate）と同じ判定
     for w, t in estimate.customer_texts(est):
         hits = estimate.rate_hits(t, values)
         if hits:
@@ -1954,13 +1951,23 @@ def check_rate_exposure(repo: "Repo", rep: Report):
     out = repo.root / DP.OUT
     if not out.is_dir():
         return
+    import tailor
+    inner = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []   # 公開に出すと決めた社内向けの文書は単金を見る（rev107 の指摘 3）
+             if isinstance(d, dict) and tailor.internal(d) and not tailor.published(d)}
+    opened = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
+              if isinstance(d, dict) and tailor.internal(d) and tailor.published(d)}
     for p in sorted(out.rglob("*")):
         if not p.is_file() or p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or p.name.startswith(("_", "~$")):
+            continue
+        if p.name.split("_")[0] in inner:   # 公開に出ない社内向けの文書（非公開のサイトでだけ載るものを含む）は外す
             continue
         rel = p.relative_to(out)
         if any(x.startswith("_") for x in rel.parts[:-1]):
             continue
-        hits = estimate.rate_hits(_out_text(p), values)
+        if p.name.split("_")[0] in opened:     # 公開に出す社内向けの文書は、出してよいと分かる金額だけを通す（公開の関門と同じ判定）
+            hits = estimate.public_hits(repo.root, p.read_text(encoding="utf-8", errors="ignore") if p.suffix == ".html" else _out_text(p))
+        else:
+            hits = estimate.rate_hits(_out_text(p), values)
         if hits:
             rep.err("K5", f"{DP.OUT}/{rel.as_posix()}", f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。"
                                                            "原本の文を直して作り直す（単金は社内用の見積内訳 DOC-P90 にだけ出す）")
@@ -2437,6 +2444,13 @@ def check_subsystems(repo: "Repo", rep: Report):
             rep.warn("H3.短名" if level == "warn" and code == "H3" else code, where, msg)
 
 
+def check_map_lint(repo: Repo, rep: Report):
+    """N7 成果物の関連の図の更新漏れ（tools/map_lint.py）。"""
+    import map_lint
+    for did, msg in map_lint.findings(repo.catalog or {}):
+        rep.err("N7", CATALOG, f"{did}: {msg}")
+
+
 def check_customer_words(repo: Repo, rep: Report):
     """N5 客先向けの生成物に社内の語がある（tools/customer_words.py）。"""
     out = repo.root / DP.OUT
@@ -2444,8 +2458,14 @@ def check_customer_words(repo: Repo, rep: Report):
         return
     import customer_words
     import tailor
-    internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if tailor.info(d).get("show") == "内部管理"}
+    internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
+                if (tailor.info(d).get("show") == "内部管理" or tailor.internal(d))
+                and not (tailor.internal(d) and tailor.published(d))}   # 公開に出す社内向けの文書は語を見る（rev107 の (f)）
     for rel, words in customer_words.scan(out, internal, repo.root).items():
+        if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
+            rep.warn("N5", f"{DP.OUT}/{rel}", f"案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
+                                               "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")
+            continue
         rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す")
 
 
@@ -2467,6 +2487,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
     check_definition_list(repo, rep)
+    check_map_lint(repo, rep)
     check_definitions(repo, rep)
     check_definition_decisions(repo, rep)
     check_customer_words(repo, rep)
@@ -2686,8 +2707,7 @@ def check_tailoring(repo: "Repo", rep: Report):
         return
     doc = repo.r("estimate.yaml")
     est = doc if isinstance(doc, dict) else {}
-    values = estimate.rate_values(est) - {round(v) for c in estimate.mask_costs(est.get("costs") or []) if isinstance(c, dict)
-                                          for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    values = estimate.public_values(est)   # check_rate_exposure と同じ判定
     for p in sorted(x for did in hidden for x in out.rglob(f"_{did}_*") if x.suffix in (".html", ".pptx", ".docx", ".xlsx")):
         hits = estimate.rate_hits(_out_text(p), values)
         if hits:

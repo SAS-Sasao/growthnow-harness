@@ -4,8 +4,14 @@
 - 開いている PR の deliverables/ を pr/{番号}/ に置き、各ページの先頭に「プレビュー」の帯を入れる
 - サイトの直下の index.html の先頭に、プレビューの一覧の帯を入れる
 
+- 社内向けの文書のうち、render が一覧（LIST）に書いたもの（名前は _ のまま）は、リポジトリも Pages のサイトも非公開と
+  確かめられたとき（--repo と gh の API。site_private）だけ載せ、入口の index.html に一覧の帯を入れる。公開のとき・
+  確かめられないときに止める印（STOP。単金・見積・個人の名前を持つ文書に「出す」の行がある）の行があれば失敗する
+  （統括 2026-12-25。backlog 121 のオーナーの決め）
+- 公開に載せられない物が main にあれば失敗する。開いている PR にあれば、その PR のプレビューだけを外して知らせ、配信は続ける
+
 使い方（workflow docs-pages の中で呼ぶ）:
-    python tools/build_pages.py --main main/deliverables --preview 12=pr12/deliverables:"要件定義 1 回目" --out _site
+    python tools/build_pages.py --main main/deliverables --preview 12=pr12/deliverables:"要件定義 1 回目" --out _site --repo o/r
 """
 from __future__ import annotations
 
@@ -13,6 +19,7 @@ import argparse
 import html
 import re
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -46,21 +53,116 @@ def index_bar(previews: list[tuple[str, str]]) -> str:
 
 # 社内向けの頁（_trace.html など、名前が _ で始まるもの）は Pages に出さない。Pages は誰でも開けるため
 INTERNAL = shutil.ignore_patterns("_*")
+LIST = "_pages-internal.txt"   # render が書く、非公開のサイトでだけ載せる社内向けの文書の一覧
+STOP = "公開なら止める"         # 単金・見積・個人の名前を持つ文書の行の印
+PRIVATE_HEAD = "社内向けの文書（非公開のサイトだけに載せる）"
 
 
-def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path) -> int:
+def site_private(repo: str, run=subprocess.run) -> bool:
+    """リポジトリの公開の範囲が private か internal で、かつ Pages のサイトの public が false のときだけ真。
+    非公開のリポジトリでも Pages のサイトは公開になり得る（GitHub Docs「Creating a GitHub Pages site」の警告。
+    私的な公開は「Changing the visibility of your GitHub Pages site」）。API が答えないときは非公開と言わない。"""
+    if not repo:
+        return False
+
+    def ask(path: str, jq: str) -> str:
+        try:
+            p = run(["gh", "api", path, "--jq", jq], capture_output=True, text=True, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return ""
+        return p.stdout.strip() if p.returncode == 0 else ""
+    return ask(f"repos/{repo}", ".visibility") in ("private", "internal") and ask(f"repos/{repo}/pages", ".public") == "false"
+
+
+def _listed(src: Path) -> list[tuple[str, bool]]:
+    """一覧の行（ファイル, 止める印）。外を指す行（絶対パス・..）と、名前が _ で始まらない行は読まない。"""
+    p = src / LIST
+    if not p.is_file():
+        return []
+    out = []
+    for line in p.read_text(encoding="utf-8").splitlines():
+        rel, _, mark = line.partition("\t")
+        rel = rel.strip()
+        parts = Path(rel).parts
+        if not rel or rel.startswith("/") or ".." in parts or not parts[-1].startswith("_"):
+            continue
+        f = (src / rel).resolve()
+        if src.resolve() not in f.parents or not f.is_file():
+            continue
+        out.append((rel, mark.strip() == STOP))
+    return out
+
+
+def _copy_listed(src: Path, dst: Path, private: bool) -> tuple[list[str], list[str]]:
+    """一覧の社内向けの頁を、非公開のサイトでだけ写す。(写したファイル, 止める行)。"""
+    copied, stops = [], []
+    for rel, stop in _listed(src):
+        if private:
+            (dst / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(src / rel, dst / rel)
+            copied.append(rel)
+        elif stop:
+            stops.append(rel)
+    return copied, stops
+
+
+def gate_files(tree: Path, root: Path) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """公開の木（名前が _ で始まらないファイル）に入った社内向けの文書を外す。root は案件の原本の場所。
+    (止めるもの, 外すだけでよいもの)。外すだけでよいのは、出さないと決めた案件概要の古い版（止めると、前に出した版が載ったままになる）。"""
+    import tailor
+    stop, stale = [], []
+    for p in sorted(tree.rglob("*")):
+        rel = p.relative_to(tree)
+        if not p.is_file() or any(x.startswith("_") for x in rel.parts):
+            continue
+        did = p.name.split("_")[0]
+        old = tailor.closed_row(root, did) if did in tailor.PUBLIC_INTERNAL else ""
+        why = old or tailor.public_file_gate(rel.as_posix(), p.read_text(encoding="utf-8", errors="ignore") if p.suffix == ".html" else "", root)
+        if why:
+            p.unlink()
+            (stale if old else stop).append((rel.as_posix(), why))
+    return stop, stale
+
+
+def _say(found: list[tuple[str, str]]) -> str:
+    return "・".join(f"{r}: {w}" for r, w in found)
+
+
+def private_bar(files: list[str]) -> str:
+    if not files:
+        return ""
+    items = "・".join(f'<a style="{LINK}" href="{html.escape(f)}">{html.escape(Path(f).stem.lstrip("_"))}</a>' for f in files)
+    return f'<div role="note" style="{STYLE}">{PRIVATE_HEAD}: {items}</div>'
+
+
+def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, private: bool = False) -> int:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
     (out / ".nojekyll").write_text("", encoding="utf-8")
+    stops: list[str] = []
+    main_private: list[str] = []
+    blocked: list[tuple[str, str]] = []
+    stale: list[tuple[str, str]] = []
+    # 公開の関門（tools/tailor.py の public_file_gate）。非公開のサイトでも、名前が _ で無い物は公開の扱いで見る
     if main and main.is_dir():
         shutil.copytree(main, out, dirs_exist_ok=True, ignore=INTERNAL)
+        main_private, stops = _copy_listed(main, out, private)
+        blocked, stale = gate_files(out, main.resolve().parent)
     listed: list[tuple[str, str]] = []
     for number, src, title in previews:
         if not src.is_dir():
             continue
         dst = out / "pr" / number
         shutil.copytree(src, dst, ignore=INTERNAL)
+        _c, s_ = _copy_listed(src, dst, private)
+        bad, old = gate_files(dst, src.resolve().parent)
+        stale += [(f"pr/{number}/{r}", w) for r, w in old]
+        if bad or s_:   # 1 本の確認依頼の誤りで、承認済みの文書とほかの確認依頼の配信を止めない。このプレビューだけを外して知らせる
+            shutil.rmtree(dst)
+            why = _say(bad + [(x, "公開のサイトに出せない社内向けの文書に「出す」の行がある") for x in s_])
+            print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: {why}")
+            continue
         for page in dst.rglob("*.html"):
             depth = len(page.relative_to(dst).parts) - 1
             _inject(page, preview_bar(number, title, "../" * (depth + 2)))
@@ -72,10 +174,23 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path) -
                          '<body><main style="font:16px/1.7 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem">'
                          '<h1>文書</h1><p>main にはまだ承認した文書が無い。レビュー中の文書は上の帯から開く。</p></main></body></html>',
                          encoding="utf-8")
-    bar = index_bar(listed)
+    bar = index_bar(listed) + private_bar(main_private)
     if bar:
         _inject(index, bar)
-    print(f"build_pages: main={'あり' if main and main.is_dir() else 'なし'}・プレビュー {len(listed)} 件 → {out}")
+    if stale:
+        print(f"build_pages: 出さないと決めた社内向けの文書の古い版を外した（{_say(stale)}）。リポジトリのファイルも消す", file=sys.stderr)
+    if blocked:
+        print(f"build_pages: 公開の木に入れられない社内向けの文書を外した（{_say(blocked)}）。目録の audience とテーラリングの行、本文を直す",
+              file=sys.stderr)
+    if stops:
+        print("build_pages: リポジトリか Pages のサイトが公開、または公開の範囲を確かめられないのに、単金・見積・個人の名前を持つ"
+              f"社内向けの文書に「出す」の行がある（{'・'.join(stops)}）。テーラリングの行を消すか、非公開にして確かめられるようにする",
+              file=sys.stderr)
+        return 1
+    if blocked:
+        return 1
+    print(f"build_pages: main={'あり' if main and main.is_dir() else 'なし'}・プレビュー {len(listed)} 件"
+          f"・非公開のサイトでだけ載せる社内向けの頁 {len(main_private)} 件 → {out}")
     return 0
 
 
@@ -84,13 +199,14 @@ def main_cli(argv: list[str] | None = None) -> int:
     ap.add_argument("--main", type=Path, default=None)
     ap.add_argument("--preview", action="append", default=[], help="番号=ディレクトリ[:題名]")
     ap.add_argument("--out", type=Path, default=Path("_site"))
+    ap.add_argument("--repo", default="", help="owner/name。公開の範囲を gh の API で確かめる（無ければ公開とみなす）")
     a = ap.parse_args(argv)
     previews = []
     for p in a.preview:
         number, _, rest = p.partition("=")
         path, _, title = rest.partition(":")
         previews.append((number, Path(path), title or ""))
-    return build(a.main, previews, a.out)
+    return build(a.main, previews, a.out, private=site_private(a.repo) if a.repo else False)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ import id_shapes
 import inquiries
 import pytest
 import spec_check
+import yaml
 
 from test_spec_check import OK_REQ, R, codes, make
 
@@ -234,3 +235,33 @@ def test_ID_だけの項目に名前を書くと_Y6(tmp_path):
     files[R("inquiries.yaml")] = 'items:\n  - {id: INQ-001, stage: 要件, status: 下書き, fn: ["受注の登録"], screens: ["SC-01、SC02"]}\n'
     y6 = messages(make(tmp_path, files), "Y6")
     assert "受注の登録" in y6 and "SC02" in y6
+
+
+# ---------------------------------------------------------------- 種類の名前と、一覧が載っている文書（案件概要の「ID の読み方」と成果物一覧の凡例の元）
+CATALOG = yaml.safe_load((PAYLOAD / "docs/documents.yaml").read_text(encoding="utf-8"))
+
+
+def test_ID_の種類は全部_名前と_一覧が載っている文書を持つ():
+    """種類を足したら名前と文書も書く（書かないと、読み手が ID の意味を引けない）。"""
+    assert [k for k in id_shapes.KINDS if not id_shapes.KIND_NAMES.get(k) or not id_shapes.KIND_DOCS.get(k)] == []
+    assert sorted(set(id_shapes.KIND_NAMES) ^ set(id_shapes.KINDS)) == [] and sorted(set(id_shapes.KIND_DOCS) ^ set(id_shapes.KINDS)) == []
+    live = {d["id"] for d in CATALOG["documents"] if d.get("status") != "廃止"}
+    assert [(k, d) for k, ds in id_shapes.KIND_DOCS.items() for d in ds if d not in live] == []
+
+
+def test_成果物一覧の凡例は_文書の中の_ID_の種類を_id_shapes_から出し_社内向けの文書の種類は出さない():
+    import render
+    import tailor
+    items = dict(render.legend_items(CATALOG))["文書の中の ID の頭の文字"]
+    got = dict(items)
+    inner = {d["id"] for d in CATALOG["documents"] if tailor.internal(d)}
+    want = [k for k in id_shapes.KINDS if not set(id_shapes.KIND_DOCS[k]) <= inner]
+    assert sorted(got) == sorted(want) and "ES" not in got
+    for k in want:
+        assert got[k].startswith(id_shapes.KIND_NAMES[k]) and id_shapes.KIND_DOCS[k][0] in got[k], k
+    assert not [v for v in got.values() for d in inner if d in v]
+
+
+def test_文の中の参照を言い換える語は_種類の名前と同じ所から来る():
+    import people
+    assert people.REF_WORD and all(w == id_shapes.KIND_NAMES[k] for k, w in people.REF_WORD.items())

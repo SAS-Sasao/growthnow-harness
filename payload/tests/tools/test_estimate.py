@@ -323,6 +323,56 @@ def test_K5_客先にも出している費用の数と同じ単金は数えな�
     assert estimate.rate_hits("検証の環境 80,000 円", {80000}) == ["80,000"]   # 数だけでは見分けられない（spec_check が費用の数を除く）
 
 
+# 単金の数は書き方を変えても見つける（backlog 493）。単金 1,600,000 円に対する書き方
+RATE_FORMS = [
+    "1,600,000 円", "1600000円", "1,600,000", "１，６００，０００円", "１６０００００円", "1， 600， 000 円", "1 600 000 円", "¥1,600,000", "￥1,600,000",
+    "160 万円", "160万円", "１６０万円", "１６０　万円", "160 万", "PM の単価は 160 万", "160.0 万円", "1,600 千円", "1,600千円", "１，６００千円",
+    "1.6 百万円", "1.6百万円", "0.016 億円", "160 万 0 円", "百六十万円", "百六十万", "一六〇万円", "壱百六拾万円", "一、六〇〇、〇〇〇円", "百六十 万円",
+    "150〜160 万円", "160〜180 万円", "160・130 万円", "160\u200b万円", "1,600,000&nbsp;円", "160&#19975;円",
+    # 後ろに月・人・時間が続いても単金（数える物の名詞が直に続くときだけ除く）
+    "160万 月額", "160 万 人月", "160万 時間外込み", "百六十万人", "160万 本人希望", "160（万円）", "1,600K 円", "1.6M 円", "160 萬円", "1,600,000 人月",
+]
+NOT_RATE = [
+    "3,160 万円", "1160 万円", "160 万 5,000 円", "1 億 160 万円", "16 万円", "1,600 万円", "1,600 円", "160 円", "1.60 万円", "二百六十万円",
+    "160 万件の受注", "160万行", "約 160 万 明細", "160 万錠", "160 万ケース", "1,600,000 件", "11,600,000 円", "1,600,000,000 円", "160 万画素",
+]
+
+
+@pytest.mark.parametrize("form", RATE_FORMS)
+def test_K5_単金は_万円_千円_全角_漢数字_空白入りの書き方でも見つける(form):
+    assert estimate.rate_hits(f"体制の PM は {form} で見積る", {1600000}) == ["1,600,000"]
+
+
+@pytest.mark.parametrize("form", NOT_RATE)
+def test_K5_単金と違う金額と_金額でない数は_単金と読まない(form):
+    assert estimate.rate_hits(f"体制の費用は {form} で見積る", {1600000}) == []
+
+
+def test_K5_隣の文の数とくっつけて読まない():
+    assert estimate.rate_hits("PM の単価は 160 万 12 最初に覚える言葉", {1600000}) == ["1,600,000"]
+
+
+def test_K5_端数のある単金も_万円と千円の書き方で見つける():
+    assert estimate.rate_hits("1 人日は 6 万 5,000 円", {65000}) == ["65,000"]
+    assert estimate.rate_hits("1 人日は 6.5 万円（六万五千円）", {65000}) == ["65,000"]
+    assert estimate.rate_hits("1 人日は 47.5 千円", {47500}) == ["47,500"]
+
+
+def test_K5_単金の言い方は_全角と空白の違いがあっても見つける():
+    assert estimate.rate_hits("1人日あたりの費用", set()) == ["1 人日あたり"]
+    assert estimate.rate_hits("単価（円/人日）", set()) == ["単価（円／人日）"]
+    assert estimate.rate_hits("手順が簡単 金額は別紙", set()) == []            # 語の切れ目をまたいで読まない
+
+
+def test_K5_客先向けの原本の文の万円の書き方も止める(tmp_path):
+    root = make(tmp_path, {EST: EST_BODY, FR: FR_BODY})
+    write_est(root, rates=RATES)
+    raw = (root / EST).read_text(encoding="utf-8").replace(
+        "  day_rate: 60000\n", "  day_rate: 60000\n  common_assumptions: [\"SE は １２０万円\"]\n")
+    (root / EST).write_text(raw, encoding="utf-8")
+    assert ["1,200,000" in i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "K5"] == [True]
+
+
 def test_社内用の見積内訳は_名前が_で始まり_成果物一覧に出さず_trace_に載せる(tmp_path):
     import render
     root = make(tmp_path, {EST: EST_BODY, FR: FR_BODY, PLAN: PLAN_BODY})

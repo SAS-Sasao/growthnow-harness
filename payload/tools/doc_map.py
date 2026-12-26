@@ -383,7 +383,9 @@ def about_sentences(d: dict, inputs=()) -> list[tuple[str, str]]:
     out += [(str(h), str(t)) for h, t in d.get("byline") or []]   # 作成者・レビュー者・承認者（revisions.byline。生成器が入れる）
     ins = [x for x in inputs if isinstance(x, dict) and x.get("name")]
     if ins:
-        out.append(("根拠の表し方", "根拠は文書の名前と節・頁で示す。決定の記録・問合せ一覧などの一覧は「No.」（その一覧の ID の番号）で示す。"
+        how = ("根拠は ID で示す。ID が何の番号かは「ID の読み方」にある。" if d.get("builtin") == "onboarding" else   # 案件概要は ID をそのまま出す
+               "根拠は文書の名前と節・頁で示す。決定の記録・問合せ一覧などの一覧は「No.」（その一覧の ID の番号）で示す。")
+        out.append(("根拠の表し方", how
                     + "".join(f"「{x['label']}」は「{x['name']}」を指す。" for x in ins)))
     return out
 

@@ -11,7 +11,15 @@
   - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の pages、無ければ出す）
   - only: その文書で作る節（目録の章の sections）。空なら全部
 - 初期値の表は templates/standards/tailoring-defaults.yaml。行の無い文書は初期値で扱う（tailoring.yaml が無い案件も同じ）
-- 目録の audience: 社内 の文書は、Pages に「出さない」で固定する（単金が載る。テーラリングの値は効かない）
+- 目録の audience: 社内 の文書は、既定で Pages に「出さない」。テーラリングの行に pages: 出す と理由（reason）・決めた日（decided_on）の
+  両方があるときだけ出す（統括 2026-12-25。途中から参画する人向けの案件概要など）。どちらかが欠けた行は効かせず、check がエラーにする。
+  出しても社内向けのまま（成果物一覧の Excel・成果物定義書・客先向けの検査では社内として扱う）
+- 公開の範囲で条件を分ける（統括 2026-12-25。backlog 121 のオーナーの決め）。Pages はリポジトリが公開なら誰でも読める。
+  単金・見積・個人の名前を持つ文書（目録の holds_private）は、行があってもリポジトリと Pages のサイトが非公開と確かめられた
+  ときだけ載る（private_only = 行。公開のとき・確かめられないときは tools/build_pages.py が止める）。目録で既定で載せる
+  社内向けの文書（pages: 出す。PJ 運営ガイドライン）は、行が無くても非公開のサイトでだけ載る（private_only = 既定）
+  個人の名前は、参画者の表（docs/01-requirements/02-business/stakeholders.yaml）に架空の印（meta.names: fictional）がある
+  案件では公開でも載せてよい。印が無い・読めない・表が無いときは載せない側に倒す。単金・見積は印があっても外さない
 - 読み手: tools/render_forms.load_catalog が、目録の各文書に tailoring（効いている値）を付ける。render・spec_check・成果物の関連の図が読む
 """
 from __future__ import annotations
@@ -19,6 +27,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import pathlib
+import re
 import sys
 
 import source_yaml as yaml
@@ -42,6 +51,8 @@ HEAD = """# テーラリング（文書の作成の要否・顧客提示・Pages
 # - auto: true の行は初期値の写し（印を変えると値も変わる。書いてある値は使わない）。手で直すときは auto を消す（tailor.py set は自分で消す）
 # - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の既定）
 # - reason: 理由（作成しない・ほかで代える・初期値から変えたときは書く）。decided_on: 決めた日。only: その文書で作る節
+# - 社内向けの文書の pages: 出す は理由と決めた日が要る。リポジトリが公開なら Pages は誰でも読める。単金・見積・個人の名前を
+#   持つ文書は、リポジトリも Pages のサイトも非公開と確かめられたときだけ載る（公開なら Pages の組み立てが止まる）
 """
 
 
@@ -71,8 +82,17 @@ def load(root: pathlib.Path) -> dict:
 
 
 def rows(data: dict, key: str, field: str) -> dict[str, dict]:
-    v = data.get(key)
-    return {_s(r.get(field)): r for r in v if isinstance(r, dict) and r.get(field)} if isinstance(v, list) else {}
+    """名前 → 行。同じ名前の行が 2 つあれば後ろの行を読み、Pages に出すか（pages）だけは出さない側を採る（Q4 も知らせる）。"""
+    out: dict[str, dict] = {}
+    for r in data.get(key) if isinstance(data.get(key), list) else []:
+        if not (isinstance(r, dict) and r.get(field)):
+            continue
+        name = _s(r.get(field))
+        said = [_s(x.get("pages")) for x in (out.get(name), r) if x is not None]
+        if len(said) == 2 and said[0] != said[1]:
+            r = {k: x for k, x in r.items() if k != "pages"} | ({"pages": "出さない"} if "出さない" in said else {})
+        out[name] = r
+    return out
 
 
 def _match(rule: dict, project: dict) -> bool:
@@ -98,8 +118,138 @@ def initial(key: str, name: str, project: dict, tbl: dict, internal: bool = Fals
     return out
 
 
+PRIVATE_WORDS = ("単金", "見積", "個人の名前")   # 目録の holds_private に書ける語
+AUDIENCES = ("社内", "客先")   # 目録の audience に書ける値（書かなければ客先向け）
+FIXED_PRIVATE = {"DOC-P90": ("単金", "見積")}    # 目録の印・audience に依らず道具の側でも持つとみなす（見積内訳。独立レビュー rev107 の指摘 1・4）
+
+
 def internal(d: dict) -> bool:
-    return _s(d.get("audience")) == "社内"
+    """社内向けの文書か（目録の audience: 社内）。audience が無い文書は客先向け。知らない値（社内用・内部など）は社内向けとみなして
+    公開に載せず、Q4 が名前を出す。見積内訳と案件概要は、鍵が欠けても書き違えても社内向け（出すと決めた記録なしに公開に載せない）。"""
+    a = _s(d.get("audience"))
+    return a == "社内" or (bool(a) and a not in AUDIENCES) or _s(d.get("id")) in (*FIXED_PRIVATE, *PUBLIC_INTERNAL)
+
+
+NO_MARK = "公開に出してよいと分かる印が無い中身"   # 印が無い・空・形が違う・知らない語のとき（載せない側に倒す）
+
+
+def holds_private(d: dict) -> list[str]:
+    """単金・見積・個人の名前など、公開のサイトに載せない中身（目録の holds_private）。社内向けの文書で、印が無い・空・形が違う・
+    知らない語のときは NO_MARK を返す（公開に出してよいと分からないので載せない側に倒す）。見積内訳は印に依らず単金・見積を持つ。"""
+    v = d.get("holds_private")
+    words = [x.strip() for x in v if isinstance(x, str)] if isinstance(v, list) else None
+    ok = bool(words) and len(words) == len(v) and all(x in PRIVATE_WORDS for x in words)
+    got = list(words) if ok else ([NO_MARK] if internal(d) else [])
+    got += [x for x in FIXED_PRIVATE.get(_s(d.get("id")), ()) if x not in got]
+    return got
+
+
+STAKEHOLDERS = "docs/01-requirements/02-business/stakeholders.yaml"
+NAMES_MARK = "fictional"   # 参画者の表の meta.names。公開のリポジトリの試しの案件で、名前が架空であることの印（tools/kickoff.py と同じ語）
+NAME_ITEM = "個人の名前"
+
+
+def fictional_names(root: pathlib.Path) -> bool:
+    """参画者の表に架空の印（meta.names: fictional）があるか。表が無い・読めない・印が無い・形が違うときは偽（載せない側に倒す）。"""
+    p = root / STAKEHOLDERS
+    try:
+        doc = yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
+    except (OSError, UnicodeDecodeError, yaml.YAMLError):
+        return False
+    meta = doc.get("meta") if isinstance(doc, dict) else None
+    return isinstance(meta, dict) and isinstance(meta.get("names"), str) and meta["names"].strip() == NAMES_MARK
+
+
+PUBLIC_INTERNAL = ("DOC-X05",)   # 公開のサイトに載せられる社内向けの文書（道具の中の一覧。目録の印は載せない側に倒すことだけができる）
+INTERNAL_NOTE = "社内向けの文書（客先には出さない）"   # 社内向けの HTML の頁の上の 1 行（tools/render.py が入れる）
+
+
+def public_gate(d: dict, fictional: bool = False, hits: list[str] | tuple = ()) -> str:
+    """公開の関門（公開のサイト、または公開か非公開か分からないサイトに載せてよいか。統括 2026-12-25）。載せてよければ空、
+    だめなら理由。テーラリング（成果物一覧の頁のリンク・ファイル名）と tools/render.py（載せる直前の本文の単金・見積）と
+    tools/build_pages.py（公開の木に入るファイル。public_file_gate）が使う。
+    1. 道具の一覧（PUBLIC_INTERNAL）に無い社内向けの文書は載せない（見積内訳は一覧に無いので、目録が欠けても書き違えても載らない）
+    2. 目録の holds_private の中身のうち架空の名前の印で外れないものがあれば載せない（印が無い・空・形違い・知らない語も載せない）
+    3. 本文に単金か、客先向けの文書に出ていない金額（estimate.public_hits。spec_check の K5 と同じ判定）があれば載せない"""
+    if _s(d.get("id")) not in PUBLIC_INTERNAL:
+        return "公開に載せられる社内向けの文書の一覧に無い"
+    left = private_items(d, fictional)
+    if left:
+        return f"{'・'.join(left)}を持つ"
+    if hits:
+        return f"本文に単金・見積の数がある（{'・'.join(list(dict.fromkeys(hits))[:4])}）"
+    return ""
+
+
+def closed_row(root: pathlib.Path, did: str) -> str:
+    """案件の原本で、この社内向けの文書を公開に出すと決めていない理由（決めてあれば空）。人が手直しした古い版は作り直しで消えない
+    ので、Pages の組み立て（tools/build_pages.py）が公開の名前のファイルを外すのに使う。"""
+    row = rows(load(root), "items", "doc").get(did)
+    if not open_internal(row):
+        return "テーラリングで Pages に出すと決めていない"
+    return "作らないと決めた文書" if _s((row or {}).get("create")) in CREATE[1:] else ""
+
+
+def public_file_gate(rel: str, text: str = "", root: pathlib.Path | None = None) -> str:
+    """公開の木に入るファイル 1 つの関門（tools/build_pages.py）。名前の先頭の成果物 ID が見積内訳、または社内向けの頁の印があるのに
+    道具の一覧に無いなら、理由を返す（目録やテーラリングが壊れても、公開の木に社内向けの文書を入れない）。root は案件の原本の場所。
+    渡すと、案件概要の本文の金額も見る（render の後に人が書き足した物）。理由に金額は書かない（実行の記録も誰でも読めるため）。"""
+    did = pathlib.PurePosixPath(rel).name.split("_")[0]
+    if did in FIXED_PRIVATE:
+        return "見積内訳は公開に載せない"
+    if INTERNAL_NOTE in text and did not in PUBLIC_INTERNAL:
+        return "社内向けの頁で、公開に載せられる社内向けの文書の一覧に無い"
+    if root is not None and did in PUBLIC_INTERNAL:
+        import estimate
+        if pathlib.PurePosixPath(rel).suffix != ".html":
+            return "本文の金額を確かめられない形のファイル（案件概要は HTML だけを載せる）"
+        if not (root / "docs").is_dir():
+            return "案件の原本が無く、本文の金額を確かめられない"
+        if not fictional_names(root):
+            return "参画者の表に架空の印が無い（個人の名前を持つ）"
+        n = len(set(estimate.public_hits(root, text)))
+        if n:
+            return f"本文に、単金・見積か、出してよいと決まっていない金額がある（{n} 種類。spec_check の K5 が場所を出す）"
+    return ""
+
+
+def private_items(d: dict, fictional: bool = False) -> list[str]:
+    """公開のサイトに載せない中身のうち、この案件で効くもの。架空の印のある案件では個人の名前だけを外す（単金・見積は外さない）。"""
+    return [x for x in holds_private(d) if not (fictional and x == NAME_ITEM)]
+
+
+# 原本の決まりで「決まっていない」語。理由がこの語で始まる（未定です・確認中のため）か、記号と「なし」だけなら欠けと同じ
+UNDECIDED = re.compile(r"(?:TBD|未定|未決|未確定|確認中|検討中|調整中|要確認|保留).*|(?:なし|無し|N/?A|[-ー―—?？.．…・])[。.\s]*|[-ー―—?？.．…・。\s]+", re.I | re.S)
+
+
+def reason_ok(v) -> bool:
+    """理由が書いてあるか（文字で、空白だけでも「決まっていない」語で始まってもいない）。"""
+    return isinstance(v, str) and bool(v.strip()) and not UNDECIDED.fullmatch(v.strip())
+
+
+def today() -> dt.date:
+    """日本の今日（CI の UTC で、日本の朝に書いた今日の日付を先の日と読まない。独立レビュー rev107 の (c)）。"""
+    from zoneinfo import ZoneInfo
+    return dt.datetime.now(ZoneInfo("Asia/Tokyo")).date()
+
+
+def date_ok(v, today_: dt.date | None = None) -> bool:
+    """決めた日が本当にある日付（YYYY-MM-DD）で、今日より後でないか。"""
+    if isinstance(v, dt.datetime):
+        v = v.date()
+    if isinstance(v, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", v.strip()):
+        try:
+            v = dt.date.fromisoformat(v.strip())
+        except ValueError:
+            return False
+    return isinstance(v, dt.date) and not isinstance(v, bool) and v <= (today_ or today())
+
+
+def open_internal(row: dict | None) -> bool:
+    """社内向けの文書を Pages に出すと決めた行か（pages: 出す と、理由・決めた日の両方が決まっている。TBD・未定・先の日は欠けと同じ。
+    独立レビュー rev107 の指摘 2）。"""
+    row = decided(row)
+    return row is not None and _s(row.get("pages")) == "出す" and reason_ok(row.get("reason")) and date_ok(row.get("decided_on"))
 
 
 def decided(row: dict | None) -> dict | None:
@@ -107,7 +257,7 @@ def decided(row: dict | None) -> dict | None:
     return None if row is None or row.get("auto") is True else row
 
 
-def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
+def effective(d: dict, project: dict, tbl: dict, mine: dict | None, fictional: bool = False) -> dict:
     """目録の 1 文書で効く値。mine は tailoring.yaml のその文書の行（無ければ None）。決まっていない語の値は初期値にする。"""
     base = initial("docs", _s(d.get("id")), project, tbl, internal(d))
     if _s(d.get("pages")):   # 目録の pages が既定（表より勝つ）
@@ -126,8 +276,21 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
             out["only"] = [_s(x) for x in mine["only"]] if isinstance(mine["only"], list) else []
         else:
             out["only"] = base["only"] if same else []
+    out["private_only"] = ""
     if internal(d):
-        out["pages"] = "出さない"
+        # 公開の範囲で条件を分ける（統括 2026-12-25。backlog 121 のオーナーの決め）
+        # - 理由と決めた日のある「出す」の行があり、単金・見積・個人の名前を持たない: 公開のサイトでも載る（名前の _ を外す）
+        # - 行があり、単金・見積・個人の名前を持つ: 非公開のサイトでだけ載る（行）。公開のときは Pages の組み立てが止まる
+        # - 行が無く、目録で既定で載せる（pages: 出す）: 非公開のサイトでだけ載る（既定）。「出さない」の行で止まる
+        # - 個人の名前は、参画者の表に架空の印（meta.names: fictional）がある案件では公開でも載せてよい（印が無い・読めないときは載せない）
+        closed = mine is not None and _s(mine.get("pages")) == "出さない"
+        gate = public_gate(d, fictional)
+        out["holds_private"], out["gate"] = private_items(d, fictional), gate
+        if open_internal(mine):
+            out["private_only"] = "行" if gate else ""
+        elif _s(d.get("pages")) == "出す" and not closed:
+            out["private_only"] = "既定"
+        out["pages"] = "出す" if open_internal(mine) and not gate else "出さない"
     out["pages"] = out["pages"] if out["pages"] in PAGES else "出す"
     out["parts"] = base["parts"] if out["only"] == base["only"] else {}   # 章の名前の差し替えは、初期値と同じ節に絞るときだけ
     out["initial"] = base["create"]
@@ -138,10 +301,10 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None) -> dict:
 def annotate(root: pathlib.Path, catalog: dict) -> dict:
     """目録の各文書に tailoring（効いている値）を付ける（render_forms.load_catalog が呼ぶ）。成果物一覧（builtin: deliverables）は対象外。"""
     project, tbl = case_type.load(root), table(root)
-    mine = rows(load(root), "items", "doc")
+    mine, fictional = rows(load(root), "items", "doc"), fictional_names(root)
     for d in catalog.get("documents") or []:
         if isinstance(d, dict) and d.get("id") and d.get("builtin") != "deliverables":
-            d["tailoring"] = effective(d, project, tbl, mine.get(str(d["id"])))
+            d["tailoring"] = effective(d, project, tbl, mine.get(str(d["id"])), fictional)
     return catalog
 
 
@@ -155,8 +318,19 @@ def excluded(d: dict) -> bool:
 
 
 def published(d: dict) -> bool:
-    """Pages に出す文書か（社内向けと pages: 出さない は出さない）。"""
-    return not internal(d) and (info(d).get("pages") or _s(d.get("pages"))) != "出さない"
+    """Pages に出す文書か（pages: 出さない は出さない。社内向けは、理由と決めた日のある「出す」の行があるときだけ出す）。"""
+    if internal(d):
+        return info(d).get("pages") == "出す"
+    return (info(d).get("pages") or _s(d.get("pages"))) != "出さない"
+
+
+def private_only(d: dict) -> str:
+    """リポジトリと Pages のサイトが非公開と確かめられたときだけ載る社内向けの文書か（行・既定・空）。
+    載せるのは tools/build_pages.py（render が書く一覧 _pages-internal.txt を読む）。"""
+    t = info(d)
+    if "private_only" in t:
+        return t["private_only"]
+    return "既定" if internal(d) and _s(d.get("pages")) == "出す" else ""   # テーラリングを重ねていない目録の文書
 
 
 def only(d: dict) -> list[str]:
@@ -214,6 +388,15 @@ def activity_keys(tbl: dict, name: str, mine: dict | None = None) -> list[str]:
 
 
 def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
+    """_check に、目録の audience の知らない値の知らせを足す（落とさず名前を出す。見積内訳だけは決め打ちで社内向け）。"""
+    odd = [("warn", "Q4", f"{d['id']} の audience が「{_s(d.get('audience'))}」（書けるのは {'・'.join(AUDIENCES)}。書かなければ客先向け）。"
+                          + "社内向けとみなし、公開のサイトに載せない")
+           for d in (catalog or {}).get("documents") or [] if isinstance(d, dict) and d.get("id")
+           and _s(d.get("audience")) and _s(d.get("audience")) not in AUDIENCES]
+    return odd + _check(root, catalog)
+
+
+def _check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
     """[(level, code, msg)]。Q4 原本の形の誤り / Q4.理由 作らない・初期値から変えた文書に理由が無い /
     Q4.初期値 人が決めた値が今の初期値と違う / Q4.写し auto: true の行に書いてある値が今の初期値と違う。"""
     p = pathlib.Path(root) / FILE
@@ -254,8 +437,12 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
                 if r.get(k) is not None and _s(r.get(k)) not in vals:
                     out.append(("warn", "Q4", f"{name} の {k} が「{_s(r.get(k))}」（{'・'.join(vals)}）"))
             d = docs.get(name, {})
-            if internal(d) and _s(r.get("pages")) == "出す":
-                out.append(("warn", "Q4", f"{name} は社内向けの文書なので Pages に出せない（pages: 出さない で固定）"))
+            if internal(d) and _s(r.get("pages")) == "出す" and not open_internal(r):
+                out.append(("error", "Q4", f"{name} は社内向けの文書なので、Pages に出すには理由（reason）と決めた日（decided_on。YYYY-MM-DD で今日まで）の"
+                                           "両方が要る（無いうち・TBD や未定のうちは出さない）"))
+            elif internal(d) and open_internal(r) and info(d).get("gate", public_gate(d)):
+                out.append(("warn", "Q4", f"{name} は公開に載せられない（{info(d).get('gate', public_gate(d))}）。リポジトリと Pages のサイトが非公開と"
+                                          "確かめられたときだけ載る（公開のとき・確かめられないときは Pages の組み立てが止まる）"))
             if r.get("only") is not None:
                 have = {s for part in d.get("parts") or [] for s in part.get("sections") or []}
                 bad = [_s(x) for x in r["only"] if _s(x) not in have] if isinstance(r["only"], list) else [_s(r["only"])]
@@ -390,13 +577,13 @@ def set_values(root: pathlib.Path, name: str, values: dict[str, str], today: str
             raise ValueError(f"知らない項目（使える項目: 作成・顧客提示・pages・理由・決めた日・節）")
         if k in CHOICES and v not in CHOICES[k]:
             raise ValueError(f"{k} は {'・'.join(CHOICES[k])} のどれか（{v}）")
-        if k == "pages" and v == "出す" and internal(docs.get(name, {})):
-            raise ValueError(f"{name} は社内向けの文書なので Pages に出せない")
         new[k] = [x for x in v.split(",") if x] if k == "only" else v
     if ("create" in new or "show" in new) and "decided_on" not in new:
         new["decided_on"] = today or dt.date.today().isoformat()
     lst = list(data.get(key) or [])
     row = next((r for r in lst if isinstance(r, dict) and _s(r.get(field)) == name), None)
+    if is_doc and internal(docs.get(name, {})) and new.get("pages") == "出す" and not open_internal({**(decided(row) or {}), **new}):
+        raise ValueError(f"{name} は社内向けの文書なので、Pages に出すには 理由= と 決めた日=（YYYY-MM-DD で今日まで）の両方が要る（TBD・未定は欠けと同じ）")
     if row is None:
         row = {field: name}
         lst.append(row)

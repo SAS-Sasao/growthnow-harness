@@ -8637,5 +8637,6 @@ no_method:
 - {target_kind: check, target: N4, category: 内部の整合, ref: 成果物定義書の定義の形・指す先・章の抜け（改版履歴 0.7.34）}
 - {target_kind: check, target: N5, category: オーナー指摘, ref: 客先向けの文書に社内の語を出さない（改版履歴 0.7.34）}
 - {target_kind: check, target: N6, category: オーナー指摘, ref: 作るかどうかは人が決めて客先と合意する（改版履歴 0.7.34）}
+- {target_kind: check, target: N7, category: オーナー指摘, ref: 文書を足したら成果物の関連の図も直す（オーナー 2026-12-25「成果物関連図は更新しないとだめだよね」。統括の決めで図の更新漏れを止める）}
 - {target_kind: check, target: U3, category: 内部の整合, ref: 単体テスト仕様とテストの対応の抜けを見ていない分を黙らせない（改版履歴の未リリースの変更。U3 の絞り）}
 - {target_kind: check, target: Y7, category: 内部の整合, ref: 前の版の道具が原本の yes・no のキーを書き換えて保存した跡を知らせる（docs/changes/2026-12-25-yaml-bool-keys.md）}

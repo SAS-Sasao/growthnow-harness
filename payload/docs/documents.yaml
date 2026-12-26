@@ -205,6 +205,7 @@ documents:
       - {who: レビューする人, why: 読む文書を探し、文書どうしのつながりを関連の図でつかむ}
     phase: 横断
     map: false
+    map_reason: 成果物の一覧そのもので、この図を載せる側のため
     file_name: 成果物一覧
     stage: 共通
     formats: [xlsx]
@@ -294,6 +295,8 @@ documents:
       - {who: 発注元の PM・開発側の PM, why: 誰が何に関心を持ち、誰に何を確かめるかを知る}
       - {who: 開発側の要件定義の担当, why: ヒアリングの相手と、その人が決めることを確かめる}
     phase: 要件定義
+    feeds:
+      - {to: DOC-R01, what: 関係者の役割と決めることを、業務の流れの担い手と対象の利用者にする}
     file_name: ステークホルダー一覧
     stage: 要件定義
     formats: [xlsx]
@@ -491,6 +494,7 @@ documents:
       - {who: 開発側の PM と各文書の担当, why: 担当する文書の章ごとの記載項目と範囲・粒度を知る}
     phase: 横断
     map: false
+    map_reason: 全部の成果物の記載の定義を持ち、特定の文書から引き継ぐものが無いため
     builtin: definitions
     review: false
     file_name: 成果物定義書
@@ -502,13 +506,15 @@ documents:
     name: 案件概要
     audience: 社内   # 社内向けの文書: ファイル名を _ で始め、Pages と成果物一覧（index.html・DOC-X01）に出さない（_trace.html にだけ載せる）
     map: false       # 成果物の関連の図に出さない（案件概要は各文書の要約で、引き継ぐ文書ではない）
+    map_reason: 各文書の要約で、引き継ぐ文書ではない（中身は全部の原本から作り、ほかの文書の入力にならない）
     builtin: onboarding   # 中身は tools/onboarding.py（元は全部の原本。render.py を回すたびに作り直す）
+    holds_private: [個人の名前]   # 受け入れの窓口・体制の名前。参画者の表が架空と書いてある案件（meta.names: fictional）だけ公開のサイトでも載る（tools/tailor.py）
     review: false
     summary: "案件の目的と目標・範囲・業務とシステムとインフラの全体・規模・体制と会議体・日程・決まったこと・まだ決まっていないこと・最初に覚える言葉・前回からの変化・どこに何があるか"
-    purpose: "途中から案件に入る開発側の人が、最初の 1 週間で案件の全体をつかみ、どこに何があるかと、まだ決まっていないことを知るための社内向けの頁である。中身は全部の原本から作り、各文書へのリンクで詳しい中身へ進む。"
+    purpose: "途中から案件に入る開発側の人が、最初の 1 週間で案件の全体をつかみ、どこに何があるかと、まだ決まっていないことを知るための社内向けの頁である。要件・設計・計画の文書の要点だけを載せ、詳しい中身は各文書へのリンクで開く。"
     readers:
       - {who: 開発側に途中から入る人, why: 最初の 1 時間・1 日目・1 週目の順に読み、案件の目的・範囲・体制・未決と、詳しい文書の置き場を知る}
-      - {who: 開発側の PM, why: 受け入れの前に、原本の欠け（窓口・目的・範囲など）と、要件の変更の確かめの残りを確かめる}
+      - {who: 開発側の PM, why: 受け入れの前に、まだ書かれていない所（窓口・目的・範囲など）と、要件の変更の反映をまだ確かめていない文書を確かめる}
     file_name: 案件概要
     stage: 共通
     formats: [html]
@@ -587,6 +593,7 @@ documents:
       - {to: DOC-P02-DS, what: 作業の分け方と日程を WBS にする}
       - {to: DOC-P12-DS, what: 課題を管理簿で追う}
       - {to: DOC-P13-DS, what: リスクを管理簿で追う}
+      - {to: DOC-R13, what: 会議体の時期とここで決めることを、会議体ごとの一覧にする}
     file_name: PJ計画書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/p01.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は大日程のシート（plan.yaml の master_schedule。無ければ WBS の一番上の階層）
@@ -646,6 +653,8 @@ documents:
     name: 見積内訳（社内用）
     audience: 社内   # 社内向けの文書: ファイル名を _ で始め、Pages と成果物一覧（index.html・DOC-X01）に出さない（_trace.html にだけ載せる）
     map: false       # 成果物の関連の図にも出さない（発注元にも見せる図のため）
+    map_reason: 社内向けの文書で、この図は客先にも見せるため
+    holds_private: [単金, 見積]   # 公開のサイトに載せない中身。Pages に載せるのはリポジトリもサイトも非公開のときだけ（tools/tailor.py の private_only）
     summary: "見積の詳細と根拠。規模 × 作業日数 → 工数、役割ごとの単金 → 金額、工程・役割ごとの内訳、予備費・リスクの積み、計画値と算出の差と理由、前提と根拠"
     purpose: "PJ 計画書の見積（金額のサマリと前提）の裏付けを、開発側の中で確かめるための社内用の資料である。単金・作業日数・役割ごとの工数は客先向けの文書に出さず、ここにまとめる。"
     readers:
@@ -681,6 +690,7 @@ documents:
       - {who: 開発側の PM と担当, why: 指摘に対応して直し、残りを定例で報告する}
     phase: 横断
     map: false
+    map_reason: 全部の成果物のレビューの台帳で、特定の文書から引き継ぐものが無いため
     file_name: レビュー指摘表
     stage: 共通
     formats: [xlsx]
@@ -1785,7 +1795,7 @@ documents:
     feeds:
       - {to: DOC-T01, what: 移行リハーサルをテストの段の 1 つとして日程と環境に入れる}
       - {to: DOC-D04, what: 移行の方針と移すデータを、移行ツールと対応表に下ろす}
-      - {to: DOC-P06, what: 移行の方針と切り替えの段取りから、移行手順書の下書きを起こす, late: true}
+      - {to: DOC-P06, what: 移行の方針と、切り替えと切り戻しの段取りから、移行手順書の下書きを起こす, late: true}
     file_name: 移行計画書
     stage: 要件定義
     formats: [html, pptx]   # pptx は templates/slides/p03.yaml

@@ -1269,7 +1269,7 @@ FIG_BOTTOM = TABLE_ROOM               # 図の下端の限り（表と同じ）�
 def table(slide, x, y, w, cols, rows, widths=None, align=None, pt=SIZES["table"], strong_rows=(), emph=None):
     """cols: 見出し（単位は見出しに書く）。align: 列ごとの 'l' 'r' 'c'。emph: {(行, 列)} は太字と下線（未決・仮）。
     文の升は「。」で終える（オーナー指摘 131。line_breaks.maru_if_sentence）。"""
-    rows = [[LB.maru_if_sentence(human(c)) if isinstance(c, str) else c for c in r] for r in rows]
+    rows = [["未定" if str(c).strip() == "TBD" else LB.maru_if_sentence(human(c)) if isinstance(c, str) else c for c in r] for r in rows]
     widths = widths or [1] * len(cols)
     ws = col_ws(w, widths, pt)
     w = sum(ws)
@@ -1785,7 +1785,8 @@ def lane_of(actor, shs, ars=None):
     if a in ("システム", "新しいシステム") or a.startswith("AR-"):
         ar = (ars or {}).get(a, {}) if a.startswith("AR-") else {}
         # レーンの名前は役割（「システム」か AR の label）。AR の ID と区画（layer）は灰色の 2 行目（ID だけをレーンの名前にしない）
-        return {"key": "SYS", "org": str(ar.get("layer") or "自動の処理"), "role": str(ar.get("label") or "システム"),
+        # AR ごとに 1 本のレーン。まとめると、最初に出たシステムの名前の帯に、別のシステムの手順が入る
+        return {"key": a if ar else "SYS", "org": str(ar.get("layer") or "自動の処理"), "role": str(ar.get("label") or "システム"),
                 "rid": a if a.startswith("AR-") else None, "type": "新しいシステム"}
     if a.startswith("LANE:"):  # 対応表のレーンの名前だけで、actor の ID が無い
         return {"key": a, "org": "—", "role": a[5:], "type": "未定"}
@@ -5142,14 +5143,15 @@ def schedule_notes(model):
         msg.append("破線と「未決」は月が TBD" + (": " + "・".join(tbd) if len(tbd) <= 3 else f"（{len(tbd)} つ）")
                    + "。前後の分かる月の間に順に等分して置いた（長さと位置は期間を表さない）")
     tm, f_, to_ = model["today"], model["from"], model["to"]
-    msg.append(f"赤の縦線は作った日（{_ym_text(tm)}）" if f_ <= tm <= to_ else f"作った日（{_ym_text(tm)}）は範囲の外")
+    if f_ <= tm <= to_:   # 線を引かないときは何も書かない
+        msg.append(f"赤の縦線は作った日（{_ym_text(tm)}）")
     return msg
 
 
 def schedule_title(model):
     n = model["to"] - model["from"] + 1
     tbd = sum(1 for p in model["phases"] if p["s_tbd"] or p["e_tbd"])
-    return f"大日程: {_ym_text(model['from'])}〜{_ym_text(model['to'])}（{n} か月）。フェーズ {len(model['phases'])}、うち {tbd} の月が未決"
+    return f"大日程: {_ym_text(model['from'])}〜{_ym_text(model['to'])}（{n} か月）。フェーズ {len(model['phases'])}" + (f"、うち {tbd} の月が未決" if tbd else "")
 
 
 def schedule_parts(deck, model) -> list[dict]:
@@ -5525,7 +5527,7 @@ def r_flow(deck, root, sec):
         steps = [n for n in nodes if n["kind"] not in ("start", "end")]
         tbd_n = sum(n["tbd"] for n in steps)
         n_dec = sum(n["kind"] == "decision" for n in steps)
-        title = _msg(sec, f"{bp['name']}: 手順 {len(steps)}・担当 {len(lanes)}・分岐 {n_dec}、うち {tbd_n} が未決")   # 名前が先。業務の ID は下の帯
+        title = _msg(sec, f"{bp['name']}: 手順 {len(steps)}・担当 {len(lanes)}・分岐 {n_dec}" + (f"、うち {tbd_n} が未決" if tbd_n else ""))   # 名前が先。業務の ID は下の帯
         deck.sub(bp["name"])
         draw_flow(deck, bp, shs, ars, title, (sec.get("detail") or "") + f"・{bp['id']}", lane_rules, sec.get("covers"), sec.get("source_label"), sec.get("note"), rfp)
         deck.appendix.append((f"{bp['name']}の手順（原文）", ["#", "担当", "手段", "手順（原文）"],
@@ -5908,7 +5910,7 @@ def guide_places(m: dict, sec: dict, mapping_path=None) -> dict:
     for did, v in (sec.get("places") or {}).items():
         v = v if isinstance(v, dict) else {"place": v}
         if did not in out and v.get("place"):
-            out[did] = v["place"] + ("（今の文書に専用の部が無い。部を足すか書き方を決める）" if v.get("part") is False else "")
+            out[did] = v["place"]   # part: false（専用の部が無い）は対応表を直す側の覚え書きで、文書には出さない
     return out
 
 
@@ -6036,7 +6038,7 @@ def r_gates(deck, root, sec):
                          ref_text(deck, raw) or fmt_cell(raw)])
     n_ms = sum(1 for r in rows if r[0] == "里程標")
     known = sum(1 for r in rows if _ym(r[1]) is not None)
-    title = _msg(sec, f"里程標 {n_ms}・フェーズゲート {len(rows) - n_ms}。月が決まっているのは {known}、残り {len(rows) - known} は TBD")
+    title = _msg(sec, f"里程標 {n_ms}・フェーズゲート {len(rows) - n_ms}。月が決まっているのは {known}" + (f"、残り {len(rows) - known} は TBD" if len(rows) > known else ""))
     paged_table(deck, title, ["種類", "時期", "名前", "承認・決める会議体", "根拠・問合せ"], rows, [1.0, 1.9, 3.9, 2.9, 2.3],
                 ["c", "l", "l", "l", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"), note=sec.get("note"),
                 source=sec.get("source_label"), emph_of=lambda ch: {(ri, 1) for ri, r in enumerate(ch) if "TBD" in r[1]})
@@ -6055,7 +6057,7 @@ def r_wbs(deck, root, sec):
         gates = [f"{r['gate']}" for r in ks if r.get("gate")]
         rows.append([k, human(t.get("task", "")), fmt_cell(t.get("start")), fmt_cell(t.get("end")), fmt_cell(named(t.get("by"))), str(len(ks)), fmt_cell(gates)])
     tbd = sum(1 for r in rows if "TBD" in r[2] or "TBD" in r[3])
-    title = _msg(sec, f"WBS: 一番上の作業 {len(rows)}（下の作業 {len(sched) - len(rows)}）。{tbd} は開始か終了の月が TBD")
+    title = _msg(sec, f"WBS: 一番上の作業 {len(rows)}（下の作業 {len(sched) - len(rows)}）" + (f"。{tbd} は開始か終了の月が TBD" if tbd else ""))
     paged_table(deck, title, ["WBS", "作業", "開始", "終了", "担当", "下の作業", "フェーズゲート"], rows, [0.6, 4.6, 1.6, 1.6, 1.6, 0.9, 1.1],
                 ["c", "l", "l", "l", "l", "c", "l"], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"),
                 note=sec.get("note"), source=sec.get("source_label"), emph_of=lambda ch: {(ri, cj) for ri, r in enumerate(ch) for cj in (2, 3) if "TBD" in r[cj]})
@@ -6127,7 +6129,7 @@ def checklist_places(m: dict, sec: dict) -> dict:
     for i, v in (sec.get("places") or {}).items():
         v = v if isinstance(v, dict) else {"place": v}
         if i not in out and v.get("place"):
-            out[i] = v["place"] + ("（専用の部・欄が無い。足すか書き方を決める）" if v.get("part") is False else "")
+            out[i] = v["place"]
     return out
 
 
@@ -6298,7 +6300,7 @@ def screen_rows(root, sec):
                 f_.append((str(fns[str(f)].get("label") or fns[str(f)].get("name") or f), str(f)))
             else:
                 f_.append((str(f), ""))
-        out.append({"id": str(sc.get("id", "")), "name": str(sc.get("label") or sc.get("name") or sc.get("id")), "users": users or ["使う人 未定"],
+        out.append({"id": str(sc.get("id", "")), "name": str(sc.get("label") or sc.get("name") or sc.get("id")), "users": [u for u in users if u != "TBD"] or ["使う人 未定"],
                     "kind": str(sc.get("type") or sc.get("kind") or "—"), "devices": [str(x) for x in _as_list(sc.get("device") or sc.get("devices") or sc.get("terminal"))] or ["端末 未定"],
                     "fns": f_, "tbd": "TBD" in str(sc) or bool(sc.get("inquiry") or sc.get("question"))})
         if sc.get("label") or sc.get("name"):
@@ -6550,6 +6552,9 @@ def r_states(deck, root, sec):
 
 
 # ---------------------------------------------------------------- PJ の目標と運営（文＋表、文＋絵。tools/pj_manage.py）
+DATE_RE = re.compile(r"\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+(?: ?円)?")   # 途中で折らない日付・時刻・金額
+
+
 def _auto_widths(cols, rows, width=None, pt=None):
     """列の幅の比。短い列（中身が 8 字まで）は 1 行で収まる幅、残りを長い文の列に長さの平方根の比で分ける。"""
     width = width or (W - 2 * MARGIN)
@@ -6560,7 +6565,10 @@ def _auto_widths(cols, rows, width=None, pt=None):
     rest = width - sum(short.values())
     longs = {j: max(e, 8) ** 0.5 for j, e in enumerate(ems) if j not in short}
     tot = sum(longs.values()) or 1
-    return [short[j] if j in short else max(int(rest * longs[j] / tot), Inches(1.0)) for j in range(len(cols))]
+    # 日付・時刻・金額が 1 行に入る幅。狭いと PowerPoint が「-」や「,」の後で折る
+    dates = {j: max([text_width_em(m) for r in rows for m in DATE_RE.findall(str(r[j]))] or [0]) for j in longs}
+    least = [max(Inches(1.0), int(Pt(pt) * dates[j] * 1.12) + pad) if j in longs else 0 for j in range(len(cols))]
+    return [short[j] if j in short else max(int(rest * longs[j] / tot), least[j]) for j in range(len(cols))]
 
 
 ESC_TINT = {"開発側": AI}
@@ -6779,8 +6787,9 @@ def mflow_layout(plan, skey, w, pt):
     labs = [(f"{r['_no']} {r.get('step') or ''}", fmt_cell(named(r.get("who")))) for r in rows]
     h = max([text_h(a_, bw - Inches(0.1), pt) + text_h(b_, bw - Inches(0.1), spt) + Inches(0.06) for a_, b_ in labs] or [0])
     h = max(h, Inches(0.6))
-    under = [f"場: {r.get('place') or '未定'}" + (f"\n期限: {r['within']}" if r.get("within") and str(r["within"]) != "—" else "") for r in rows]
-    uh = max([text_h(u, bw, spt) for u in under] or [0])
+    under = ["\n".join(([f"場: {r['place']}"] if r.get("place") else []) +   # 場も期限も、書いてある段だけに出す
+                       ([f"期限: {r['within']}"] if r.get("within") and str(r["within"]) != "—" else [])) for r in rows]
+    uh = max([text_h(u, bw, spt) for u in under if u] or [0])
     return {"rows": rows, "lg": lg, "band": band, "sub": sub, "gap": gap, "bw": bw, "bh": bh_, "h": h, "labs": labs, "under": under,
             "uh": uh, "spt": spt, "drop": Inches(0.32)}
 

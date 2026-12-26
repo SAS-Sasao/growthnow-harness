@@ -330,6 +330,20 @@ def _split_on_slide(cat, inputs):
     return p, {r["id"] for _, _, r in DMG.rows(p["lay"]) if DMG._mid_word(DMG._label(p["m"], r["id"]), r["lines"])}
 
 
+# 含めた文書は、自分のフェーズの列の箱に入る（含める先の指定 map_with を、一覧より先に使う）
+PHASE_APART = {"DOC-T10", "DOC-T11"}   # 目録の指定で全体テスト計画書の箱に含める（テストの計画と結果は 1 つの箱で読む）
+
+
+@pytest.mark.parametrize("name", VERSIONS)
+def test_含めた文書の箱の列は_その文書のフェーズ(tmp_path, name):
+    kind, inputs = VERSIONS[name]
+    cat = case(tmp_path, "A")
+    m = doc_map.model(_grown(cat, kind) if kind else cat, inputs)
+    for p in (DMG.web_plan(m), rs.doc_map_plan(m)):
+        box = p["m"]["box_of"]
+        assert {i for i, b in box.items() if b != i and m["phase_of"][i] != m["phase_of"][b]} <= PHASE_APART
+
+
 # ---------------------------------------------------------------- 文書は全部どこかに 1 回だけ出る
 def _partners(d):
     """map: false の文書を含める先（each.list・map_with）。"""

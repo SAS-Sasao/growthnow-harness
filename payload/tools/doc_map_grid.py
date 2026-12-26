@@ -978,7 +978,86 @@ def fit(m: dict, W: float, H: float, most: float = 1.2, layers: int = MAX_LAYERS
     order = lay["stacks"]
     lay = _build(pl, caps, wcap, stretch, order, cw)
     lay["scale"], lay["caps"] = min(most, W / lay["w"], H / lay["h"]), caps
+    lay["again"] = {"wcap": wcap, "stretch": stretch, "tight": tight, "rank": pl.rank, "pin": pl.pin}   # 列の幅だけを変えて組み直すための値（respread）
     return lay
+
+
+def _mid_word(label: str, lines: list[str]) -> bool:
+    """行の切れ目が、語の途中にあるか。"""
+    ends, pos = set(itertools.accumulate(len(t) for t in words(label))), 0
+    for line in lines[:-1]:
+        pos = label.find(line, pos) + len(line)
+        if pos not in ends and len(label) - len(label[pos:].lstrip()) not in ends:
+            return True
+    return False
+
+
+def respread(p: dict, W: float, H: float, floor: float) -> None:
+    """列の幅を配り直して、名前が語の途中で折れる箱を減らす（p["lay"] を置き換える）。
+    箱の顔ぶれ・列の数・上下の順は変えない。幅を足す列の分は、枠の余りと、新しく語の途中で折れない列から 1 ずつ詰めて出す。
+    字が floor を割る・引けない線や線の交わりが増える・崩れが出るときは、その箱は直さない。"""
+    lay, m = p["lay"], p["m"]
+    if not lay.get("again"):
+        return
+    again, caps, order = lay["again"], lay["caps"], lay["stacks"]
+    wcap, stretch = again["wcap"], again["stretch"]
+    pl = _Plan(m, False, TIGHT if again["tight"] else WIDE)
+    pl.rank, pl.pin = again["rank"], again["pin"]
+    xs = sorted({round(b["x"], 1) for b in lay["boxes"].values()})
+    cols = [[u for u, b in lay["boxes"].items() if round(b["x"], 1) == x] for x in xs]
+
+    def split(one):
+        return {r["id"] for b in one["boxes"].values() for r in b["rows"] if _mid_word(_label(m, r["id"]), r["lines"])}
+
+    def build(cw, extra=(0.0, 0.0)):
+        got = _build(pl, caps, wcap, extra, order, cw)
+        got["scale"] = min(lay["scale"], W / got["w"], H / got["h"])
+        return got
+    cw = {k: lay["boxes"][us[0]]["w"] for k, us in enumerate(cols)}
+    now = build(cw)
+    hid, cross = len(now["hidden"]), len(crossings(now["edges"]))
+
+    def fine(got, bad):
+        return (got["scale"] * FONT >= floor and len(got["hidden"]) <= hid and len(crossings(got["edges"])) <= cross
+                and split(got) <= bad and not problems(got))
+    done = False
+    while True:
+        bad, tries = split(now), []
+        for k, us in enumerate(cols):
+            for u in us:
+                for r in lay["boxes"][u]["rows"]:
+                    if r["id"] in bad:   # この行が語の途中で折れなくなる、一番狭い幅
+                        v = next((float(v) for v in range(int(cw[k]) + 1, int(cw[k]) + 40)
+                                  if not any(_mid_word(_label(m, x["id"]), x["lines"]) for x in pl.size(u, float(v))[2] if x["id"] == r["id"])), None)
+                        if v:
+                            tries.append((v - cw[k], k, v, r["id"]))
+        for _, k, v, i in sorted(tries):   # 足す幅の小さい箱から直す
+            w = {**cw, k: v}
+            got = build(w)
+            while not fine(got, bad - {i}):
+                opts = []
+                for j in [j for j in w if j != k]:
+                    less = {**w, j: w[j] - 1}
+                    one = build(less)
+                    if (one["boxes"][cols[j][0]]["w"] < got["boxes"][cols[j][0]]["w"] - 0.5 and split(one) <= bad
+                            and len(one["hidden"]) <= hid and one["h"] * floor <= H * FONT):
+                        opts.append((one["scale"], less[j], j, less, one))
+                if not opts:
+                    break
+                *_, w, got = max(opts, key=lambda o: o[:3])
+            if fine(got, bad - {i}):
+                cw, now, done = w, got, True
+                break
+        else:
+            break
+    if not done:
+        return
+    sc = now["scale"]
+    spare = (max(0.0, min(W / sc - now["w"], stretch[0])), max(0.0, min(H / sc - now["h"], stretch[1])))
+    last = build(cw, spare)
+    if not fine(last, split(now)):
+        last, spare = now, (0.0, 0.0)
+    p["lay"] = dict(last, caps=caps, again=dict(again, stretch=spare))
 
 
 # ---------------------------------------------------------------- 検査

@@ -4093,6 +4093,9 @@ def doc_map_plan(m) -> dict:
     if key not in _DOC_MAP_PLANS:
         p = DMG.plan(m, (W - 2 * MARGIN) / Pt(1), tuple(doc_map_room(n) for n in DOC_MAP_LEADS), DOC_MAP_MIN_PT, part_h=doc_map_room(1),
                      like=DMG.web_plan(m))   # 画面の図と同じ並びにする
+        if not p["bundle"]:   # 語の途中で折れる箱は、列の幅の配り直しで直る分を直す
+            tall = p["lay"]["h"] * p["lay"]["scale"]   # 今の図の高さ。これが入る段の枠を超えて高くしない（冒頭の文の場所を減らさない）
+            DMG.respread(p, (W - 2 * MARGIN) / Pt(1), min(r for r in map(doc_map_room, DOC_MAP_LEADS) if r >= tall - 0.01), DOC_MAP_MIN_PT)
         for x in [p, *p["details"].values()]:
             x["lay"]["scale"] = math.floor(x["lay"]["scale"] * DMG.FONT * 10 + 0.05) / 10 / DMG.FONT
         _DOC_MAP_PLANS[key] = p

@@ -345,11 +345,13 @@ def test_含める先の文書を作らない案件でも_作る文書は図か�
 
 
 # ---------------------------------------------------------------- 文書が増えても組める
-def _draws(cat):
-    """画面とスライドの図が組めて、崩れが無く、作る文書が 1 回ずつ出る。"""
+def _draws(cat, one_slide=True):
+    """画面とスライドの図が組めて、崩れが無く、作る文書が 1 回ずつ出る。画面は 1 枚。one_slide=False: スライドは全体図と分野の図に分かれてよい。"""
     m = doc_map.model(cat, [])
-    for p in (DMG.web_plan(m), rs.doc_map_plan(m)):
-        assert not p["bundle"] and DMG.problems(p["lay"]) == []
+    for p, one in ((DMG.web_plan(m), True), (rs.doc_map_plan(m), one_slide)):
+        assert not (one and p["bundle"])
+        for x in [p, *p["details"].values()]:
+            assert DMG.problems(x["lay"]) == []
         _assert_once(p["m"], cat)
 
 
@@ -370,7 +372,7 @@ def test_文書を足した目録で_箱に含めていた文書を_1_冊ずつ�
         if d.get("id") in MIG_EIGHT:
             for k in ("map", "map_with", "map_group"):
                 d.pop(k, None)
-    _draws(cat)
+    _draws(cat, one_slide=False)   # 箱が多すぎて、主な文書の名前を残すとスライドは 1 枚に入らない
 
 
 # ---------------------------------------------------------------- 線の向き

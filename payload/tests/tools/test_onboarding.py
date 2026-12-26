@@ -721,7 +721,8 @@ def test_業務の全体に_システム要件定義書と同じシステム化�
     m = onboarding.model(srcs, CATALOG, project, "2027-06-05")
     body, _ = onboarding.body_html(m, figure=fig, href=lambda did: f"../x/{did}.html")
     sec = chapter(body, "業務の全体")
-    assert sec.index("[business_overview]") < sec.index("[system_flow]") < sec.index("[process_map]")
+    assert re.findall(r"\[([a-z_]+)\]", sec) == ["business_overview", "system_flow"]     # 流れの図は 1 枚だけ（業務の並びの図は業務要件定義書にある）
+    assert "業務ごとの業務要件" in text(sec)                                              # 業務の一覧は表に残る
     part = next(p for d in CATALOG["documents"] if d["id"] == "DOC-R02" for p in d["parts"]
                 if any(f.get("kind") == "system_flow" for f in p.get("figures") or []))
     assert f'href="../x/DOC-R02.html#p{part["part"]}"' in sec and part["name"] in text(sec)

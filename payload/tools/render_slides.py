@@ -984,6 +984,14 @@ def layout(prs, name):
 
 
 # ---------------------------------------------------------------- スライドを作る土台
+NOTE_HEADS = ("凡例: ", "未確認: ", "注: ")
+
+
+def note_line(note: str) -> str:
+    """下の帯の注記の 1 行。図の見方は「凡例: 」、本当に確かめていないことだけ「未確認: 」を文の頭に書く。どちらも無ければ「注: 」。"""
+    return note if note.startswith(NOTE_HEADS) else "注: " + note
+
+
 class Deck:
     """スライドの土台。目次の項目（章 → 節 → 項）を持ち、本文の枚の題の上に、その枚が属する一番深い項目を見出しとして出す。
 
@@ -1089,7 +1097,7 @@ class Deck:
             parts.append("詳細: " + detail_text(detail))
         # 出典（原本の YAML の名前）は人が読む面に出さない（オーナー方針 2026-12-19）。対応表の source_label は読むだけ
         if note:
-            parts.append("未確認: " + note)
+            parts.append(note_line(note))
         if parts:
             # 1 行が長くならないように（オーナー指摘 115）: 詳細は左、未確認は右の半分ずつに置く。帯は 2 行の高さで、どちらも 2 行に入るとき。
             # 1 つだけなら 1 行 LB.BODY_MAX 字までの幅。入らなければ前と同じく全幅に 1 つでつなぐ
@@ -1179,10 +1187,10 @@ def lead_fits(text, room) -> bool:
 
 
 def put_lead(slide, old, text):
-    """冒頭の文を、同じ枠・同じ字の大きさと色で差し替える（文が空なら消す）。下の表と図は動かさない。"""
+    """冒頭の文を、同じ枠・同じ字の大きさで差し替える（文が空なら消す）。下の表と図は動かさない。"""
     if text:
         font = next(r.font for p in old.text_frame.paragraphs for r in p.runs)
-        new = textbox(slide, old.left, old.top, old.width, old.height, text, pt=font.size / Pt(1), color=font.color.rgb, name="冒頭の文")
+        new = textbox(slide, old.left, old.top, old.width, old.height, text, pt=font.size / Pt(1), color=INK, name="冒頭の文")
         old._element.addprevious(new._element)   # 読み上げの順（図形の並び）を保つ
     old._element.getparent().remove(old._element)
 
@@ -1862,7 +1870,7 @@ def parse_flow(bp, shs, ars=None, lane_rules=None, rfp=None):
     nodes, edges = [], []
     pid = bp["id"]
     if steps_src is None:  # 原本に flow が無い
-        notes.append("原本に手順の流れが無い（開始・終了・分岐・手段は不明。推して作らない）")
+        notes.append("手順の流れの記載が無い（開始・終了・分岐・手段は不明）")
         steps_src = []
         for i, t in enumerate(bp.get("to_be") or [], 1):
             lane = "TBD"
@@ -1895,8 +1903,8 @@ def parse_flow(bp, shs, ars=None, lane_rules=None, rfp=None):
         if from_rfp:
             actor, m_, rid = from_rfp
             means = means or m_
-            if "担当は RFP の書き方から取った（手順の source）" not in notes:
-                notes.append("担当は RFP の書き方から取った（手順の source）")
+            if "担当は RFP の書き方から取った" not in notes:
+                notes.append("担当は RFP の書き方から取った")
         actor = actor or ("システム" if kind == "system" else "TBD")
         text = s.get("step") or s.get("text") or s.get("label") or ""
         # 箱の文字: label（短い名前）、無ければ全文。1 枚に入らないときだけ draw_flow が ID に替える（box_short）
@@ -1906,14 +1914,14 @@ def parse_flow(bp, shs, ars=None, lane_rules=None, rfp=None):
         ln = lane_of(actor, shs, ars)
         if s.get("_guess"):  # 原本に actor が無く、文の書き出しから推した仮の担当
             ln = dict(ln, key=ln["key"] + "#推定", guess=True)   # 「推定」は ID にくっつけず、レーンの見出しの小さな札で出す
-            msg = "担当の「推定」は担当が原本に無く文から仮に推したもの（RFP の who・回答で確かめる）"
+            msg = "担当の「推定」は、担当の記載が無い手順を文から仮に推したもの"
             if msg not in notes:
                 notes.append(msg)
         over = next((r[3] for r in (lane_rules or []) if len(r) > 3 and r[3] and r[2] == actor), None)
         if over and ln["type"] == "未定":  # 原本に side が無いときだけ、対応表のレーンの種類で補う
             ln = dict(ln, type=over)
-            if "レーンの種類は対応表の指定" not in notes:
-                notes.append("レーンの種類は対応表の指定")
+            if "社内・社外の別は個別に指定した" not in notes:
+                notes.append("社内・社外の別は個別に指定した")
         elif ln["type"] == "未定" and actor in shs:   # side も対応表も無い人: 部署・役割から推す（スキーマ「無ければ部署と役割から推す」）
             guess_t = side_guess(shs[actor], lane_rules)
             if guess_t:
@@ -1937,11 +1945,11 @@ def parse_flow(bp, shs, ars=None, lane_rules=None, rfp=None):
     if not outs:
         outs = [{"id": f"{pid}-END", "kind": "end", "text": "終了（結果不明）"}]
         if steps_src and flow is not None:
-            notes.append("原本に終わりの結果が無い: 終了は「結果不明」")
+            notes.append("終わりの結果の記載が無い: 終了は「結果不明」")
     st_text = trigger or (start_step[1].get("label") or start_step[1].get("step") if start_step else None)
     start = {"id": start_step[0] if start_step else f"{pid}-START", "kind": "start", "text": ("開始: " + human(st_text)) if st_text else "開始（きっかけ不明）"}
     if not st_text and flow is not None:
-        notes.append("原本にきっかけが無い: 開始は「きっかけ不明」")
+        notes.append("きっかけの記載が無い: 開始は「きっかけ不明」")
     first_lane = nodes[0]["lane"] if nodes else lane_of("TBD", shs)
     if start_step and (start_step[1].get("actor") or start_step[1].get("by")):
         a_ = start_step[1].get("actor") or start_step[1].get("by")
@@ -1981,7 +1989,7 @@ def parse_flow(bp, shs, ars=None, lane_rules=None, rfp=None):
             if t:
                 edges.append({"from": n["id"], "to": t, "label": human(b.get("when", ""))})
             else:
-                notes.append(f"{n['id']} の分岐の行き先 {b.get('to')} が原本に無い")
+                notes.append(f"{n['id']} の分岐の行き先 {b.get('to')} の記載が無い")
         nx = s.get("next")
         if nx:
             for t in (nx if isinstance(nx, list) else [nx]):
@@ -1990,7 +1998,7 @@ def parse_flow(bp, shs, ars=None, lane_rules=None, rfp=None):
         elif not dict_br:
             edges.append({"from": n["id"], "to": nodes[k + 1]["id"] if k + 1 < len(nodes) else outs[0]["id"]})
     if loose:
-        notes.append("行き先の無い分岐（原本の文のまま）: " + "・".join(loose))
+        notes.append("行き先の記載が無い分岐: " + "・".join(loose))
     order = [start["id"]] + ids + [o["id"] for o in outs]
     idx = {nid: i for i, nid in enumerate(order)}
     for o in outs:
@@ -2008,7 +2016,7 @@ def parse_flow(bp, shs, ars=None, lane_rules=None, rfp=None):
     ph_name = {str(p_.get("id")): str(p_.get("name")) for p_ in phs if p_.get("id")} | {str(p_.get("name")): str(p_.get("name")) for p_ in phs}
     cur_ph = str(phs[0]["name"]) if phs else str(bp.get("name") or bp["id"])
     if phs and not any(n["src"].get("phase") for n in nodes):
-        notes.append("原本の手順に phase が無い: 帯は最初の区分だけ")
+        notes.append("業務の区分の記載が無い手順がある: 帯は最初の区分だけ")
     for n in nodes:
         ph = n["src"].get("phase")
         if ph:
@@ -2113,7 +2121,7 @@ FLOW_LEGEND = [("user_ext", "社外の人", "icon"), ("user", "社内の人", "i
 PHASE_H = Inches(0.24)   # 業務の区分の帯（1 段・細く）
 LANE_W = Inches(1.3)     # レーンの見出しの幅
 BOX_MAX = 20             # 全文では 1 枚に入らないとき、これより長い文で label（短い名前）が無ければ箱には ID だけを出す（全文は手順の表）
-ID_NOTE = "ID だけの箱は、全文では 1 枚に入らず短い名前も原本に無い長い文。全文は手順の表"
+ID_NOTE = "番号だけの箱は、文が長く 1 枚に入らない手順。全文は手順の表"
 MIN_W = {"rect": Inches(0.8), "decision": Inches(1.1), "term": Inches(0.8), "offpage": Inches(0.65)}
 MAX_W = {"rect": Inches(4.2), "decision": Inches(2.6), "term": Inches(1.6), "offpage": Inches(0.95)}
 ROW_GAP = Inches(0.1)    # 同じ枚で 2 段に折り返したときの段の間
@@ -3124,6 +3132,7 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
     placed_segs = [((r["from"], r["to"]), g) for r in routes for g in zip(r["pts"], r["pts"][1:])]
     # 札の置き直し: 線（全部引いた後）・箱の文字の所・先に置いた札に重ならない最初の所
     boxes_all = list(nodeit.values())
+    thick_ = [(it["x1"], it["y1"] - Pt(2), it["x2"], it["y2"] + Pt(2)) for it in items if it.get("name") == "社外と社内の境"]
     fixed_ = []
     for it in items:
         if it.get("name") != "条件" or "_alts" not in it:
@@ -3133,7 +3142,7 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
             r_ = (ax + m_, ay + m_, ax + it["w"] - m_, ay + it["h"] - m_)
             if any(_cross(g, r_) for _, g in placed_segs):
                 continue
-            if any(_overlap(r_, _box_rect_d(bx)) for bx in boxes_all) or any(_overlap(r_, f_) for f_ in fixed_):
+            if any(_overlap(r_, _box_rect_d(bx)) for bx in boxes_all) or any(_overlap(r_, f_) for f_ in fixed_ + thick_):
                 continue
             it["x"], it["y"] = ax, ay
             break
@@ -3573,11 +3582,11 @@ def draw_overview(deck, processes, shs, ars, title, detail, lane_rules=None, rfp
     procs, derived = overview_procs(processes, shs, lane_rules, rfp, ars)
     pages = overview_pages(procs, MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)
     given = any(t in [p["id"] for p in procs] for p in procs for t in p["next"])
-    note = ("帯は原本の業務の並び順（左から）。隣の業務へのつながりは帯の矢じり、離れた業務へは帯の「→ 名前」" if given else
-            "業務の間のつながり（next_process）が原本に無い。帯は並び順で、つながりを表さない（仮）")
+    note = ("凡例: 帯は業務の並び順（左から）。隣の業務へのつながりは帯の矢じり、離れた業務へは帯の「→ 名前」" if given else
+            "未確認: 業務の間のつながりの記載が無い。帯は並び順で、つながりを表さない（仮）")
     note += "。セルはその担当の手順（丸数字は業務の中の順番）"
     if derived:
-        note += f"。短い名前が原本に無い手順 {derived} つは、文の括弧書きと書き出しの担当を省いて出した"
+        note += f"。手順 {derived} つは、文の括弧書きと書き出しの担当を省いた"
     note += "。全文は各業務の枚と付録の表"
     out = []
     for k, (its, grp, pt, _) in enumerate(pages):
@@ -3605,6 +3614,8 @@ def draw_flow(deck, bp, shs, ars, title, detail, lane_rules=None, covers=None, s
             for n in short:
                 n["box"] = keep[n["id"]]
     note = "・".join(([extra_note] if extra_note else []) + notes) or None
+    if note and any("記載が無い" in x for x in notes):
+        note = "未確認: " + note
     for k, (its, _, _) in enumerate(pages):
         t = title if len(pages) == 1 else (f"{title}（{k + 1}/{len(pages)}）" if k == 0 else f"{title}（続き {k + 1}/{len(pages)}）")
         s = deck.add("図・表", t, covers=covers, detail=detail, note=note, source=source)
@@ -4778,9 +4789,9 @@ def r_arch(deck, root, sec):
     n_short = sum(1 for it in items if it.get("short"))
     notes = [sec.get("note")] if sec.get("note") else []
     if n_short:
-        notes.append(f"箱に全文が入らず原本に短い名前も無い要素 {n_short} は、案の最初の 1 文（括弧書きを外す）か形の名前と ID を出した（アーキテクチャの案に短い名前を書くと名前が出る。全文は付録の表）")
+        notes.append(f"文の長い要素 {n_short} は、案の最初の 1 文か形の名前で示した（全文は付録の表）")
     if inferred:
-        notes.append(f"要素の種類は推定（{inferred} 件。原本に種類が無い）")
+        notes.append(f"未確認: 要素の種類は推定（{inferred} 件）")
     title = _msg(sec, f"全体図: 要素 {n} のうち {tbd_n} が未決（破線）。利用者 {len(users)}・外部のシステム {len(ext)}")
     s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note="・".join(notes) or None, source=sec.get("source_label"))
     draw_layout(s, items)
@@ -5203,7 +5214,7 @@ def r_master_schedule(deck, root, sec):
         deck.add("本文", _msg(sec, "大日程: 原本にフェーズが無い"), covers=sec.get("covers"), detail=sec.get("detail"),
                  note="PJ 計画に大日程も WBS の一番上の階層も無い", source=sec.get("source_label"))
         return
-    note = "・".join(([sec["note"]] if sec.get("note") else []) + schedule_notes(model))
+    note = "凡例: " + "・".join(schedule_notes(model) + ([sec["note"]] if sec.get("note") else []))
     parts = schedule_parts(deck, model)
     title = _msg(sec, schedule_title(model))
     over = []
@@ -5487,10 +5498,10 @@ def r_business_overview(deck, root, sec):
     title = _msg(sec, f"業務全体図: {m['system'] + 'の ' if m['named'] else ''}{count_of(len(m['procs']), '業務')}と、社内外のやり取り")
     W_pt = (W - 2 * MARGIN) / Pt(1)
     gaps = BO.gaps(m)
-    full = "　".join(head + (": " + "・".join(f"{n}（{i}）" if i else n for n, i in items) if items else "") for _, head, items in gaps)
+    full = "未確認: " * bool(gaps) + "　".join(head + (": " + "・".join(f"{n}（{i}）" if i else n for n, i in items) if items else "") for _, head, items in gaps)
     half = (W - 2 * MARGIN - Inches(0.3)) // 2 - Inches(0.08)   # 下の帯の半分（詳細と並ぶ幅）に 2 行まで
-    long = bool(full) and est_lines("未確認: " + full, half, SIZES["note"], "") > 2
-    note = "　".join(head + (f" {len(items)} 件" if items else "") for _, head, items in gaps) + "（内容は付録）" if long else full
+    long = bool(full) and est_lines(full, half, SIZES["note"], "") > 2
+    note = "未確認: " + "　".join(head + (f" {len(items)} 件" if items else "") for _, head, items in gaps) + "（内容は付録）" if long else full
     legend_h = _bo_legend(m, MARGIN, BODY_TOP, W - 2 * MARGIN)[1]
     H_pt = (FIG_BOTTOM - BODY_TOP - legend_h - Inches(0.04)) / Pt(1)
     g = _bo_fit(m, W_pt, H_pt)
@@ -5766,10 +5777,10 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
     """ランニングの費用（表 + 注の表）と総額（表 + 積み上げの棒）を描く。"""
     fx = assumptions.get("fx") or {}
     rows, strong, emph, notes, tbd_n, run_y = cost_table(costs, assumptions)
-    fx_note = (f"為替の前提: 1 USD = {fx.get('usd_jpy')} 円（{fx.get('date', '日付が原本に無い')}{('・' + fx['note']) if fx.get('note') else ''}）"
+    fx_note = (f"為替の前提: 1 USD = {fx.get('usd_jpy')} 円（{fx.get('date', '日付の記載が無い')}{('・' + fx['note']) if fx.get('note') else ''}）"
                if any(c.get("currency") == "USD" for c in costs) else None)
     if any(c.get("currency") == "USD" for c in costs) and not fx.get("usd_jpy"):
-        fx_note = "為替の前提が原本に無い（USD の行は円にできず TBD）"
+        fx_note = "未確認: 為替の前提の記載が無い（USD の行は円にできず TBD）"
     note = "・".join(x for x in (fx_note, "注の番号は次の「費用の根拠」の表") if x)
     title = f"ランニングの費用: 年 {fmt_cell(run_y, 'money')} 円（税抜・仮）。未計上 {tbd_n} 行"
     made = []
@@ -6124,7 +6135,7 @@ def r_wbs(deck, root, sec):
         nt = sum(1 for p_ in ph if p_["s_tbd"] or p_["e_tbd"])
         rng = f"WBS {ks[0]}" if len(ks) == 1 else f"WBS {ks[0]}〜{ks[-1]}"
         t = f"WBS のガント（{rng}）: 作業 {len(ph)}、うち {nt} の月が TBD" + (f"（{i + 1}/{len(pages)}）" if len(pages) > 1 else "")
-        note = "月が TBD の作業は、親のフェーズを大日程に置いた範囲いっぱいに破線で置いた。破線の長さと位置は期間を表さない"
+        note = "凡例: 月が TBD の作業は、親のフェーズを大日程に置いた範囲いっぱいに破線で置いた。破線の長さと位置は期間を表さない"
         s = deck.add("図・表", t, covers=sec.get("covers"), detail=sec.get("detail"), note=note, source=sec.get("source_label"))
         draw_schedule(s, m2, MARGIN, BODY_TOP, W - 2 * MARGIN, BODY_BOTTOM - BODY_TOP)
 
@@ -6359,6 +6370,12 @@ def layout_screen_map(user, scs, x, y, w, h, pt=10):
     return items, total, total <= h
 
 
+def screen_note(scs) -> str:
+    """使う人 → 画面 → 機能 の図の凡例。破線の意味は、その枚に破線の箱があるときだけ書く。"""
+    return ("凡例: 画面の箱は上が名前、灰色が画面の ID・種類・端末。右は載る機能の名前"
+            + ("。破線の箱は、決まっていない点か答え待ちの問合せがある画面" if any(sc["tbd"] for sc in scs) else ""))
+
+
 def r_screens(deck, root, sec):
     """システム要件の「画面（想定）」: 1 枚目に画面数の要約（使う人 × 端末）、続いて使う人ごとに 使う人 → 画面 → 機能 の図、最後に一覧の表。"""
     scs = screen_rows(root, sec)
@@ -6408,7 +6425,7 @@ def r_screens(deck, root, sec):
         t = f"使う人 → 画面 → 機能: {names}" if len(names) <= 34 else f"使う人 → 画面 → 機能（{len(pg)} 人）"
         if len(pages) > 1:
             t += f"（{k + 1}/{len(pages)}）"
-        s = deck.add("図・表", t, detail=sec.get("detail"), source=sec.get("source_label"), note="画面の箱は名前が主。灰色は画面の ID・種類・端末。右は載る機能の名前")
+        s = deck.add("図・表", t, detail=sec.get("detail"), source=sec.get("source_label"), note=screen_note([sc for _, scl, _ in pg for sc in scl]))
         y = BODY_TOP
         its_all = []
         for bi, (u, scl, hh) in enumerate(pg):
@@ -6425,7 +6442,7 @@ def r_screens(deck, root, sec):
             goes.get(sc["id"]) or "—", sc["id"]] for sc in scs]
     paged_table(deck, f"画面の一覧 {len(scs)}（画面ごとの機能と行き先）", ["画面の名前", "使う人", "種類", "端末", "機能の名前", "行き先の画面", "ID"], trs,
                 [2.3, 1.9, 1.1, 1.2, 3.3, 2.0, 0.8], detail=sec.get("detail"), source=sec.get("source_label"),
-                note="行き先の画面の（推定）は、遷移先の記載が無く画面の種類から推したもの")
+                note="凡例: 行き先の画面の（推定）は、遷移先の記載が無く画面の種類から推したもの")
 
 
 # ---------------------------------------------------------------- 状態の遷移（判断のひし形と出口の条件）
@@ -6534,12 +6551,10 @@ def r_states(deck, root, sec):
         if ofs.count(of) > 1 and bp.get("name") and bp["name"] != of:
             of = f"{of}（{bp['name']}の業務）"
         n_dec = len({t["from"] for t in trs if t.get("decision")})
-        derived = any(t.get("derived") for t in trs)
         ends = [o for o in order if o not in {t["from"] for t in trs}]
         title = f"{of}の状態: {len([o for o in order if not o.startswith('（')])} つ・遷移 {len(trs)}・分かれ目 {n_dec}"
         deck.sub(f"{of}の状態")
-        note = ("終わりの状態: " + "・".join(ends) + "。" if ends else "") + "◇ は分かれ目（出口ごとに条件・きっかけと誰が）。" + \
-            ("原本の遷移に判断が無い所は、同じ状態から 2 つ以上に分かれる所を ◇ にした（推定）" if derived else "")
+        note = "凡例: ◇ は分かれ目（出口ごとに条件・きっかけと誰が）" + ("。終わりの状態は " + "・".join(ends) if ends else "")
         if sec.get("note"):   # 例: 遷移ごとの表（機能・条件）は Excel にある、の案内
             note += ("" if note.endswith("。") else "。") + str(sec["note"])
         det = f"{sec['detail']}・{bp['id']}" if sec.get("detail") else bp["id"]
@@ -7274,7 +7289,8 @@ def r_manage(deck, root, sec):
                 tw_ = min(width, cap_w(tpt_))   # 文は 1 行 LB.BODY_MAX 字まで（オーナー指摘 115。割り付けと同じ幅）
                 ind = bullet_indent(tpt_) if bul else 0
                 h = text_h(txt, tw_ - Inches(0.08) - ind, tpt_, pad=Inches(0.06))
-                tb_ = textbox(s, MARGIN, yy, tw_, h, txt, pt=tpt_, color=col, name="冒頭の文" if col == AI else "箇条書き", indent=ind)
+                lead_ = col == AI   # 節の読み方の文。色はほかの冊・節の冒頭の文とそろえる
+                tb_ = textbox(s, MARGIN, yy, tw_, h, txt, pt=tpt_, color=INK if lead_ else col, name="冒頭の文" if lead_ else "箇条書き", indent=ind)
                 if bul:
                     for q in tb_.text_frame.paragraphs:
                         _bullet(q, tpt_)
@@ -7389,7 +7405,7 @@ def r_screen_flow(deck, root, sec):
     room_w, room_h = W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP
     plan = screen_flow_plan(scs, edges, room_w, room_h)
     n_back = sum(1 for _, _, rs, _, _ in plan for r in rs if r["back"])
-    note = ("実線は記載した遷移先、破線は遷移先の記載が無く画面の種類から推した遷移（推定）。藍の塗りはログイン・メニュー"
+    note = ("凡例: 実線は記載した遷移先、破線は遷移先の記載が無く画面の種類から推した遷移（推定）。藍の塗りはログイン・メニュー"
             + (f"。戻る遷移 {n_back} 本は描いていない" if n_back else "") + "。画面の項目と細かな遷移は設計で決める")
     by = {str(s["id"]): s for s in scs}
     for k, (pg, boxes, routes, bw, bh) in enumerate(plan):
@@ -7403,7 +7419,7 @@ def r_screen_flow(deck, root, sec):
         nm = lambda i: str(by[i].get("label") or by[i].get("name") or i)  # noqa: E731
         moves = [f"{nm(e['from'])} → {nm(e['to'])}" for e in outs]
         pnote = note + ("。別の枚へ続く遷移: " + "、".join(moves) if moves else "")
-        band = (f"詳細: {detail_text(sec['detail'])}　｜　" if sec.get("detail") else "") + "未確認: " + pnote
+        band = (f"詳細: {detail_text(sec['detail'])}　｜　" if sec.get("detail") else "") + note_line(pnote)
         later = moves and est_lines(band, W - 2 * MARGIN - Inches(0.08), SIZES["note"], "") > 2   # 下の帯は 2 行まで。入らなければ次の枚へ送る
         if later:
             pnote = note + "。別の枚へ続く遷移は次の枚に示す"
@@ -7649,7 +7665,8 @@ def _count_text(c: dict) -> str:
 
 
 def lead_table(deck, title, lead, cols, rows, widths, align=None, detail=None, covers=None):
-    """上に「何を言いたいか・どう読むか」の文、下に表の枚。入らない行は次の枚へ（続き。文は繰り返す）。"""
+    """上に「何を言いたいか・どう読むか」の文、下に表の枚。入らない行は次の枚へ（続き。文は繰り返さず、表を上へ詰める。
+    1 枚に載せる行の数は文のある枚と同じ: 行の割り方が変わると、続きの枚に書いた要点の文が当たらなくなる）。"""
     width = W - 2 * MARGIN
     pt = SIZES["body"] - 2
     lead = LB.end_maru(human(lead))
@@ -7666,8 +7683,9 @@ def lead_table(deck, title, lead, cols, rows, widths, align=None, detail=None, c
     for k, chunk in enumerate(pages):
         t = title if len(pages) == 1 else (f"{title}（{k + 1}/{len(pages)}）" if k == 0 else f"{title}（続き {k + 1}/{len(pages)}）")
         sl = deck.add("図・表", t, covers=covers or [], detail=detail)
-        textbox(sl, MARGIN, BODY_TOP, width, lh, lead, pt=pt, color=AI, name="この頁で言うこと")
-        table(sl, MARGIN, top, width, cols, chunk, widths, align)
+        if k == 0:
+            textbox(sl, MARGIN, BODY_TOP, width, lh, lead, pt=pt, color=AI, name="この頁で言うこと")
+        table(sl, MARGIN, BODY_TOP if k else top, width, cols, chunk, widths, align)
         made.append(sl)
     return made
 

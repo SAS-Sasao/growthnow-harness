@@ -1926,6 +1926,33 @@ def test_空きの行だけの頁を作らない(tmp_path, n_pre):
         assert any(ws.cell(row=r, column=j).value is not None for r in range(a, b) for j in range(1, 6)), (a, b, starts)
 
 
+@pytest.mark.parametrize("n_col,n_row", [(c, r) for c in range(1, 25, 2) for r in (1, 3)])
+def test_DB_の前後の表は_1_頁に入るなら途中で割らない(tmp_path, n_col, n_row):
+    """画面・ログ・DB を足すと 1 頁に入らない手順で、DB の表の最後の 1 行だけが見出しの無いまま次の頁にこぼれた。
+    入らないときは、行ごとの表を見出しごと次の頁へ送る。変わらない行の数の 1 行だけを次の頁に残さない。"""
+    root = data_project(tmp_path / "p")
+    d = _db_run(root)
+    f = d / "IT-01_P01_S02.db.json"
+    data = json.loads(f.read_text(encoding="utf-8"))
+    same = {"order_no": "J0000009", "status": "確定"}
+    data["tables"][0]["before"] = [same]
+    data["tables"][0]["after"] = [same] + [{"order_no": f"J000000{k}", **{f"col_{i:02d}": "値" for i in range(n_col)}} for k in range(1, n_row + 1)]
+    f.write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
+    ws = load_workbook(next(p for p in EB.build_it(root, tmp_path / "book", today="2028-02-16") if "_IT-01_" in p.name))["2-1.P1 通常の受注が確定する"]
+    room = DL.page_room_pt(ws, EB.PRINT_SCALE)
+    starts = DL.page_starts(ws, ws.max_row, room)
+    col = lambda r, j=1: str(ws.cell(row=r, column=j).value or "")   # noqa: E731
+    heads = [r for r in range(1, ws.max_row + 1) if col(r) == "差"]
+    assert len(heads) == n_row
+    for h in heads:
+        last = next(r for r in range(h, ws.max_row + 2) if not col(r, 2)) - 1
+        first = h - 2 if col(h - 2).startswith("【DB】") else h - 1   # 表の上の見出しから
+        assert DL.rows_pt(ws, first, last) <= room
+        assert not [s for s in starts if first < s <= last], (first, last, starts)
+    tail = next(r for r in range(1, ws.max_row + 1) if col(r).startswith("変わらない行"))
+    assert not [s for s in starts if heads[-1] < s <= tail], (tail, starts)
+
+
 def test_画像の見出しの日時は途中で折らない(tmp_path):
     ws = load_workbook(_look_book(tmp_path, "order-20280215-1000-ほか長い回の名前"))["2-1.P1 通常の受注が確定する"]
     heads = [str(c.value) for (c,) in ws.iter_rows(max_col=1) if str(c.value or "").startswith("【画面】")]

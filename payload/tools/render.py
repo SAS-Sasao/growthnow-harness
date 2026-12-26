@@ -3335,7 +3335,9 @@ def main(argv=None) -> int:
         else:
             cov = "・".join(f"{f} 残り {len(v['missing'])}" if not v.get("owner") else f"{f} 受け持ち {v['owner']}" for f, v in r_["coverage"].items())
             print(f"  スライド {did}: {r_['slides']} 枚・崩れ {len(r_['issues'])} 件・PowerPoint で測った {'はい' if r_['fit'].get('office') else 'いいえ'}"
-                  + (f"・網羅 {cov}" if cov else ""))
+                  + (f"・網羅 {cov}" if cov else "") + f"・上部の文の無い枚 {len(r_['points']['empty'])}")
+            for b in r_["points"]["bad"]:
+                print(f"    警告: 上部の文（--check で止まる） {b}")
     for e in res["errors"]:
         print(f"  エラー: {e}")
     return 1 if res["errors"] else 0

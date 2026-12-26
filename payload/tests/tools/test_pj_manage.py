@@ -227,8 +227,8 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     titles = [s.shapes.title.text for s in prs.slides if s.shapes.title is not None]
     body = [t for t in titles if t not in ("この文書について", "この文書の位置づけ", "改版履歴") and not t.startswith(("PJ 計画書", "目次"))]
     assert body[1].startswith("PJ の目標と達成基準")   # 章扉の次
-    # 文書の作り（docstruct）: 運営の枚も目次と見出しが合い、読み方の文（冒頭の文）は 1 枚に 1 つ、文の無い枚は無い
-    assert rs.toc_mismatches(prs) == [] and rs.bare_slides(prs) == []
+    # 文書の作り（docstruct）: 運営の枚も目次と見出しが合い、読み方の文（冒頭の文）は 1 枚に 1 つ、文の無い枚は要点の文を待つ続きの枚だけ
+    assert rs.toc_mismatches(prs) == [] and {w["slide"] for w in rs.bare_slides(prs)} <= {n for n, _ in res["points"]["empty"]}
     heads = {sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.name == "見出し"}
     assert {h.split(" ", 1)[1] for h in heads} >= {"PJ の目標と達成基準", "品質管理", "エスカレーション", "文書管理", "レビュー管理"}
     assert all(sum(sh.name == "冒頭の文" for sh in s.shapes) <= 1 for s in prs.slides)
@@ -248,7 +248,7 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     assert not any(re.match(r"WBS のガント", t) for t in titles)   # 詳細の WBS（下の段のガント）は出さない
 
 
-def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_があれば読み方の文は_1_つ(tmp_path):
+def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_は最初の枚だけに出る(tmp_path):
     pytest.importorskip("pptx")
     import render_slides as rs
     from pptx import Presentation
@@ -275,9 +275,11 @@ def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_�
     assert {next(sh.text_frame.text for sh in s.shapes if sh.name == "見出し") for s in q} == {next(
         sh.text_frame.text for sh in q[0].shapes if sh.name == "見出し")}       # 続きの枚も同じ目次の項目
     assert rs.toc_mismatches(prs) == []
-    for s in q:   # 対応表の lead が読み方の文になり、生成器の読み方の文と二重にならない
-        leads = [sh.text_frame.text for sh in s.shapes if sh.name == "冒頭の文"]
-        assert leads == ["品質の目標と判定の基準を示す。"]
+    # 対応表の lead が読み方の文になり、生成器の読み方の文と二重にならない。続きの枚では繰り返さず、要点の文を待つ枚に数える
+    leads = [[sh.text_frame.text for sh in s.shapes if sh.name == "冒頭の文"] for s in q]
+    assert leads == [["品質の目標と判定の基準を示す。"]] + [[]] * (len(q) - 1)
+    nos = [n for n, s in enumerate(prs.slides, 1) if s.shapes.title is not None and s.shapes.title.text.startswith("品質管理")]
+    assert set(nos[1:]) <= {n for n, _ in res["points"]["empty"]}
 
 
 def test_品質管理の節は客先の指摘の扱いを節_客先レビューの指摘_に任せ_空の節には付けない():

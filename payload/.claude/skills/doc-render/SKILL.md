@@ -64,4 +64,5 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - 非機能要求グレードの活用シートには、NF の `grade: {id, level}` がある行だけが入る。無い NF は「グレードに対応していない NF」のシートに出る
 - 様式のファイル（`templates/public/`・`docs/templates/`）を手で直さない。公的な様式は汎用版が配る。発注元の様式は受け取ったものをそのまま置く
 - Word の目次は、Word で開いたときに作り直す欄にしてある。スライドの目次は章扉から作る
+- **スライドの上部の文は、枚ごとに要点を原本に書く**（`docs/00-project/slide-points/{文書 ID}.yaml`。書き方は `.claude/skills/customer-docs/references/slide-points.md`）。書く所は `uv run python tools/slide_points.py make --doc DOC-R01` で作り、`check` で確かめる。文の無い枚は空で出て、作ったときに「上部の文の無い枚 N」と出る。原本の行が変わった文は出さず、`--check` でエラーにする
 - **作ったら visual-check の Skill で見かけを確かめる**（Excel・Word・PowerPoint・HTML を実際に描いて PNG で見る。崩れは原本か `layout:` で直す）

@@ -59,7 +59,7 @@ jobs:
   screen:
     name: nightly (画面)
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60   # 試しの案件の 382 件で約 21 分（手元。1 回）
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6

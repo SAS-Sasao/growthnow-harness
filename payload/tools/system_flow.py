@@ -152,9 +152,14 @@ class Refs:
                     if ops:
                         self.writes[_s(f.get("id"))][name] = ops
         self.reads: dict[str, list[str]] = {}
+        self.crud: dict[str, dict[str, str]] = {}     # 機能 → {エンティティの名前: CRUD の C・U・D}
         for c in _items(data, "crud"):
-            if "R" in _s(c.get("ops")).upper():
-                self.reads.setdefault(_s(c.get("fn")), []).append(self.entity_name(c.get("entity")))
+            fn, name, ops = _s(c.get("fn")), self.entity_name(c.get("entity")), _s(c.get("ops")).upper()
+            if "R" in ops:
+                self.reads.setdefault(fn, []).append(name)
+            if set(ops) & set("CUD"):
+                row = self.crud.setdefault(fn, {})
+                row[name] = "".join(k for k in "CUD" if k in ops + row.get(name, ""))
         shown = set(overview_bps(data))   # 全体の図に出る業務が使わない概念（受付・送信・ジョブの記録など）の表は、図では数にする
         side = {_s(c.get("id")) for c in _items(data, "data-model") if c.get("uses") and not shown & {_s(u.get("process")) for u in c["uses"] if isinstance(u, dict)}}
         self.side = {_s(e.get("name")) for e in entities if _s(e.get("concept")) in side}
@@ -201,13 +206,24 @@ class Refs:
                         for w in (writes,) if src else (writes, by_op[1]):
                             w[name] = "".join(c for c in "CUD" if c in w.get(name, "") + ops)
                 read += self.reads.get(f, [])
-
-        def shown(w: dict) -> list[str]:   # 物理の名前と記録用の表は、下の表に全部出す
-            main, k = [f"{n} {o}" for n, o in w.items() if n not in self.side], len(self.side & set(w))
-            return main + ([f"{'ほか ' if main else ''}記録用 {k}"] if k else [])
         return {"screen": _uniq(screen), "start": _uniq(start), "func": _uniq(func), "data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()],
-                "shown_data": shown(writes), "by_op": {"shown_func": _uniq(by_op[0]), "shown_data": shown(by_op[1])},
+                "shown_data": self.shown(writes), "by_op": {"shown_func": _uniq(by_op[0]), "shown_data": self.shown(by_op[1])},
                 "read": [self.entity_label(n) for n in _uniq(read)]}
+
+    def shown(self, writes: dict[str, str]) -> list[str]:
+        """図のデータの箱に書く行。物理の名前と記録用の表の名前は、下の表に全部出す。"""
+        main, k = [f"{n} {o}" for n, o in writes.items() if n not in self.side], len(self.side & set(writes))
+        return main + ([f"{'ほか ' if main else ''}記録用 {k}"] if k else [])
+
+    def by_crud(self, st: dict) -> dict:
+        """操作を書いていない手順の、書くテーブル（C・U・D）と読むテーブル。CRUD から分ける。"""
+        fns = DG._ids_in(st.get("fn"))
+        writes: dict[str, str] = {}
+        for f in fns:
+            for name, ops in self.crud.get(f, {}).items():
+                writes[name] = "".join(c for c in "CUD" if c in ops + writes.get(name, ""))
+        read = _uniq(n for f in fns for n in self.reads.get(f, []))
+        return {"data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()], "shown_data": self.shown(writes), "read": [self.entity_label(n) for n in read]}
 
     def _externals(self, data: dict) -> None:
         """作るシステムの呼び名と外の相手。業務全体図（business_overview）と同じ鍵・同じ読み方にする。"""
@@ -377,6 +393,11 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
                 else:
                     x["opened"] = start
                 x["miss"] = ["func"] if not got["func"] and st.get("fn") else []
+            elif refs.level == "design" and "data" not in st:   # 操作をまだ書いていない手順も、書くテーブルと読むテーブルを分ける
+                if refs.crud or refs.reads:
+                    x.update(refs.by_crud(st))
+                elif x["data"]:   # CRUD が無い間は、どれに書くかが分からない
+                    x.update(data=[], shown_data=[], miss=[*x["miss"], "data", "read"])
         nodes[n["key"]] = x
     drawn = {v for x in nodes.values() if x["lane"] != SYS for v in x["screen"]}   # 図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）
     for x in nodes.values():
@@ -544,7 +565,7 @@ def _wrap(text: str, width: float, pt: float = PT) -> list[str]:
 
 def _names(n: dict, key: str, cap: int = 2) -> str:
     """箱に並べる名前。操作を原本に書いた手順は 1 行に 1 つずつ全部（省くと、どのテーブルに書くかが分からない）。"""
-    return "\n".join(n[key]) if n.get("exact") else _short(n[key], cap)
+    return "\n".join(n[key]) if n.get("exact") or key == "shown_data" else _short(n[key], cap)
 
 
 def _box(key, shape, x, w, text="", extra=0.0, text_w=None, min_h=28.0, title="") -> dict:
@@ -855,7 +876,7 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
     legend = [(k, t) for k, t in LEGEND if k in kinds]
     below = {}
     if m.get("design"):   # 凡例は下に置く
-        if any(n.get("exact") for n in m["nodes"]) and "data" in kinds:
+        if any("shown_data" in n for n in m["nodes"]) and "data" in kinds:
             legend.append(("crud", "C 作る・U 直す・D 消す"))
         at, x, ly = [], 36.0, bottom + 8.0
         for k, t in legend:
@@ -1459,7 +1480,7 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
     if m["bands"]:
         return _layout_overview(m, max_h, max_w, lead_w)
     rowlist = rows(m)
-    data_w = (TABLE_W if any(n.get("exact") for n in m["nodes"]) else DATA_W) if any(n["data"] for n in m["nodes"]) else 0.0
+    data_w = (TABLE_W if any("shown_data" in n for n in m["nodes"]) else DATA_W) if any(n["data"] for n in m["nodes"]) else 0.0
     keys = _order(m["lanes"], {k for k in _used(m["nodes"]) if k in m["lanes"] or k == SYS})
     lw = {k: _width(m["lanes"], [k], data_w) for k in keys}
     below = bool(m.get("design"))   # 基本設計の図は凡例を下に置き、幅を列に使う
@@ -1773,7 +1794,7 @@ def table_rows(data: dict, m: dict) -> list[dict]:
         ext = [(m["lanes"].get(e) or {}).get("role") or e for e in n["ext"]] + ([who] if ln.get("type") == "external" else [])
         cell = {k: "・".join(v) or ("未記載" if k in n["miss"] else "該当なし")   # 未記載＝原本に書いていない。該当なし＝もともと無い
                 for k, v in (("screen", n.get("op", n["screen"] + n["report"])), ("func", n["func"]), ("data", n["data"]))}
-        cell["read"] = "・".join(n.get("read") or []) or "該当なし"
+        cell["read"] = "・".join(n.get("read") or []) or ("未記載" if "read" in n["miss"] else "該当なし")
         out.append({"bp": names.get(n["bp"], n["bp"]), "no": n["no"] or "", "who": who, "step": step, **cell,
                     "ext": "・".join(_uniq(ext)) or "該当なし"})
     return out

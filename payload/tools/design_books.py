@@ -1384,7 +1384,6 @@ class Book:
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))
         self._lead(ws, lead, len(cols))
-        row_h = 15.0
         ws.row_dimensions[1].height, ws.row_dimensions[3].height = 24.0, 8.0
         y = 24.0 + ws.row_dimensions[2].height + 8.0
         draw = SF.Drawing(ST.color("ink"), ST.color("indigo"), ST.color("indigo_light"), ST.color("rule"), ST.font())
@@ -1393,7 +1392,10 @@ class Book:
             if r > 4:
                 ws.row_breaks.append(Break(id=r - 1))
             draw.page(page, 2.0, y)
-            n = math.ceil((page["h"] + 16) / row_h)
+            # 本物の Excel は、縮めて印刷するとき 1 行ごとに高さを切り捨てる（図形は切り捨てない）。15pt の行を並べると 1 頁で約 40pt ずれて
+            # 図が次の頁へこぼれるので、図の頁は高い行（400pt まで）を 2 つほど使って作る
+            n = math.ceil((page["h"] + 16) / 400.0)
+            row_h = math.ceil((page["h"] + 16) / n / 0.75) * 0.75   # 0.75pt = 画面の 1 点
             for i in range(r, r + n):
                 ws.row_dimensions[i].height = row_h
             r += n

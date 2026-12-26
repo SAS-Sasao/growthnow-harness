@@ -943,10 +943,10 @@ def test_印刷で行が1行ごとに縮んでも_図は自分の頁からこぼ
 
 def test_画面の操作から始まる手順の箱には_別に動くバッチを混ぜない():
     d, ents, _ = _design_data()
-    d["functions"]["items"].append({"id": "FN-005", "name": "保留の通知", "backend": {"steps": [{"kind": "更新", "entity": "通知の記録", "op": "C"}]}})
+    d["functions"]["items"].append({"id": "FN-095", "name": "保留の通知", "backend": {"steps": [{"kind": "更新", "entity": "通知の記録", "op": "C"}]}})
     ents.append({"id": "EN-007", "name": "通知の記録", "table": "notices"})
-    d["batches"] = {"items": [{"id": "BT-01", "name": "保留受注通知", "fn": ["FN-005"], "trigger": "毎営業日の 7 時"}]}
-    d["system-flows"]["items"][0]["actions"].append({"batch": "BT-01", "fn": "FN-005"})
+    d["batches"] = {"items": [{"id": "BT-01", "name": "保留受注通知", "fn": ["FN-095"], "trigger": "毎営業日の 7 時"}]}
+    d["system-flows"]["items"][0]["actions"].append({"batch": "BT-01", "fn": "FN-095"})
     m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
     text = "".join("".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"])
     assert "受注登録「登録」" in text and "受注 C" in text

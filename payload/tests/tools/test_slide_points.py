@@ -323,3 +323,16 @@ def test_画面の図の凡例は_破線の箱があるときだけ_その意味
     solid, dash = rs.screen_note([dict(base, tbd=False)]), rs.screen_note([dict(base, tbd=False), dict(base, tbd=True)])
     assert solid.startswith("凡例: ") and "破線" not in solid
     assert dash.startswith("凡例: ") and "破線の箱は" in dash
+
+
+def test_続きの枚に道具の決まり文句が残る枚も_書く枚に数える():
+    def page(no, lead):
+        return SP.Page(no=no, section="体制図", title=f"体制 {no}", tables=[], figures={"箱": [f"チーム {no}"]}, lead=lead, room=(3, 0, 12))
+    leads = ["左が発注元、右が開発側である。", "開発側の担当の組ごとに、名前と役割・部署を示す。", "保管の決まりの続き。", "費用が変わる変更は、会議で判断する。"]
+    pgs = [page(i, t) for i, t in enumerate(leads, 1)]
+    res = SP.judge(pgs, [])
+    assert [n for n, _ in res["stock"]] == [2, 3] and res["empty"] == [] and res["put"] == []   # 文は消さない
+    text = SP.listing("DOC-P01", {**res, "pages": pgs, "slides": 4})
+    assert "書く枚 2 枚" in text and "| 2 | 体制図 |" in text
+    done = SP.judge(pgs, [{"section": "体制図", "text": "チーム 2 が受け持つ。", "rows": SP.items(pgs[1])}])
+    assert [n for n, _ in done["stock"]] == [3]

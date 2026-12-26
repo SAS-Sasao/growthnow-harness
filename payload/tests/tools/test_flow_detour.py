@@ -135,6 +135,16 @@ def test_条件の札は_社外と社内を分ける太い線に重ならない(
     assert n > 20 and hit == []
 
 
+def test_置き直した条件の札は_ひし形の斜めの辺にもかからない():
+    """出口の札が太い線に当たるとき、ひし形の脇の空いた所でなく、線を越えた先か横へ置く。"""
+    a, b = rs.Inches(0.5), rs.Inches(0.5)
+    box = {"x": 0, "y": 0, "w": 2 * a, "h": 2 * b, "shape": "diamond"}
+    assert rs._in_diamond((a, b, a + 10, b + 10), box)
+    assert rs._in_diamond((a, int(1.6 * b), 2 * a, 2 * b), box)              # 下の角の右: 斜めの辺にかかる
+    assert not rs._in_diamond((int(1.8 * a), int(1.8 * b), 3 * a, 3 * b), box)   # 四角の隅は空いている
+    assert not rs._in_diamond((a, b, a + 10, b + 10), dict(box, shape="rect"))
+
+
 def detoured_on_page(monkeypatch, seed):
     """引き直した線の、出来上がった枚の上の道。返す: (枚, [(線の名前, 点の列)])。"""
     names = set()

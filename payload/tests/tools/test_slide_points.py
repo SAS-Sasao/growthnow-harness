@@ -1,6 +1,6 @@
 """スライドの上部の文（冒頭の文）が、枚ごとにその 1 枚の要点を言うこと（tools/slide_points.py。後でやること 500）。
 
-- 要点の文は、文書を作る人が原本 docs/00-project/slide-points/{文書 ID}.yaml に、どの行・どの図について書いたか（on）と一緒に書く
+- 要点の文は、文書を作る人が原本 docs/00-project/slide-points/{文書 ID}.yaml に、どの行・どの図について書いたか（rows）と一緒に書く
 - 前の枚と同じ文は出さない。要点の文がまだ無い枚は空にし、数えて知らせる
 - 表の行の中身や枚の割り方が変わったら、古い文を出さず、書き直しが要ると言う（作るときは知らせ、render.py --check で止める）
 - 文の中の数・日付・「」の中の名前は、同じ枚の表か図にある
@@ -136,7 +136,7 @@ def _write(root, mp, texts: dict | None = None):
     data = SP.load(root, "DOC-P01")
     for p in data:
         if not p["text"]:
-            name = next(iter(p["on"])).split("｜")[1][:3]
+            name = next(iter(p["rows"])).split("｜")[1][:3]
             p["text"] = (texts or {}).get(name) or f"「{name}」から始まる業務の扱いを、契約の前に決めておく。"
     SP.save(root, "DOC-P01", data)
     return got
@@ -201,7 +201,7 @@ def test_文の原本を直したら_作り直しが要ると出る(case, tmp_pa
 
 # ---------------------------------------------------------------- 文の検査
 PAGE = SP.Page(no=1, section="体制", title="体制（2/3）", tables=[[["組", "人数", "頻度", "日"], ["要件定義チーム", "6 人", "週 1 回（案）", "2027-11-30"],
-                                                                  ["設計と実装のチーム", "14 人", "月 1 回", "2027-10"], ["保守", "14 人", "隔週（案）", "TBD"]]],
+                                                                  ["設計と実装のチーム", "14 人", "月 1 回", "2027-10"], ["保守", "14 人", "隔週（案）", "TBD"], ["移行のチーム", "5 人", "週 1 回（案）", "2027-12"]]],
                figures={}, fits=lambda t: len(t) <= 110)
 
 
@@ -221,15 +221,15 @@ def test_数と日付と名前は_同じ枚の表か図にある物だけを通�
 
 
 def test_件数は_行の数か_数え方を添えた数だけを通す():
-    assert _bad("3 組のうち、設計と実装が一番多い。") == []
-    assert _bad("会議の頻度は 2 つがまだ案で、要件定義の前に決める。")
-    assert _bad("会議の頻度は 2 つがまだ案で、要件定義の前に決める。", count={2: "（案）"}) == []
-    assert _bad("会議の頻度は 3 つがまだ案で、要件定義の前に決める。", count={3: "（案）"})
+    assert _bad("4 組のうち、設計と実装が一番多い。") == []
+    assert _bad("会議の頻度は 3 つがまだ案で、要件定義の前に決める。")
+    assert _bad("会議の頻度は 3 つがまだ案で、要件定義の前に決める。", count={3: "（案）"}) == []
+    assert _bad("会議の頻度は 5 つがまだ案で、要件定義の前に決める。", count={5: "（案）"})
     assert _bad("同じ人数の組が 2 つあり、保守へそのまま移る。") == []   # 同じ値の行の数
 
 
 def test_中身の無い文_名前を並べただけの文_長すぎる文_です_ます_を止める():
-    for t in ("前の頁の続きである。", "この頁の表を示す。", "要件定義チーム・設計と実装のチーム・保守の 3 組である。", "この頁は、「要件定義チーム」「設計と実装のチーム」「保守」を示す。",
+    for t in ("前の頁の続きである。", "この頁の表を示す。", "要件定義チーム・設計と実装のチーム・保守・移行のチームの 4 組である。", "この頁は、「要件定義チーム」「設計と実装のチーム」「保守」「移行のチーム」を示す。",
               "要件定義は 6 人で受け持ちます。", "要件定義は 6 人で受け持つ", "要件定義は 6 人で受け持つ。" * 10):
         assert _bad(t), t
 
@@ -248,7 +248,7 @@ def test_同じ文を_2_つの枚に書いたら止める(case, tmp_path):
 def test_原本の書き方が違えば_どの冊のどこかを言う(tmp_path):
     p = tmp_path / SP.DIR / "DOC-P01.yaml"
     p.parent.mkdir(parents=True)
-    for bad in ("points: {a: 1}", "points: [{section: 範囲, text: あ。}]", "points: [", "points: [{section: 範囲, on: {a: b}, text: あ。, txet: い}]"):
+    for bad in ("points: {a: 1}", "points: [{section: 範囲, text: あ。}]", "points: [", "points: [{section: 範囲, rows: {a: b}, text: あ。, txet: い}]"):
         p.write_text(bad, encoding="utf-8")
         with pytest.raises(SP.PointsError, match="DOC-P01"):
             SP.load(tmp_path, "DOC-P01")
@@ -260,9 +260,33 @@ def test_指紋は_改行と本書の頁の番号で変わらず_行の順と中
     q = copy.copy(PAGE)
     q.tables = [[r[:] for r in PAGE.tables[0]]]
     q.tables[0][1][2] = "週 1\v回（案）"
-    assert SP.items(q) == SP.items(PAGE)
+    assert list(SP.items(q).values()) == list(SP.items(PAGE).values())
     a, b = copy.copy(PAGE), copy.copy(PAGE)
     a.tables, b.tables = [[["根拠"], ["本書 p.12・p.14"]]], [[["根拠"], ["本書 p.13"]]]
     assert SP.items(a) == SP.items(b)
     q.tables[0][1][1] = "7 人"
-    assert SP.items(q) != SP.items(PAGE)
+    assert list(SP.items(q).values()) != list(SP.items(PAGE).values())
+
+
+def test_どの枚にも無い行の文は_消さずに残し_当たる枚が無いと言う(case):
+    root, mp = case
+    lost = {"section": "無くなった節", "rows": {"xyz": "00000000"}, "text": "無くなった表の要点である。"}
+    SP.save(root, "DOC-P01", [lost])
+    assert "どの枚にも無い" in SP._rendered(root, mp)["points"]["bad"][0]
+    assert SP.refresh(root, mp)["orphan"] == 1
+    assert SP.load(root, "DOC-P01")[-1]["text"] == lost["text"]
+
+
+def test_日程の帯の月と_図の線のつなぎ先が変わったら_字が同じでも書き直しが要る(tmp_path):
+    from pptx.util import Inches
+    def deck(left, to):
+        prs = Presentation(str(rs.TEMPLATE))
+        s = prs.slides.add_slide(prs.slide_layouts[0])
+        for name, x, text in (("見出し", 1, "1-1 日程"), ("冒頭の文", 1, "読み方の文である。"), ("矢羽根:設計", left, "設計"), ("箇条書き", 1, "前提の文"), (f"線:甲→{to}", 3, "")):
+            b = s.shapes.add_textbox(Inches(x), Inches(1), Inches(2), Inches(0.5))
+            b.name, b.text_frame.text = name, text
+        return SP.items(SP.pages(prs)[-1])
+    base = deck(2, "乙")
+    assert base == deck(2, "乙") and "前提の文" in base
+    assert base["図の矢羽根"] != deck(4, "乙")["図の矢羽根"]
+    assert base["図の線"] != deck(2, "丙")["図の線"]

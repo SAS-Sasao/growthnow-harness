@@ -960,6 +960,21 @@ revisions:
 - `render.py --check` は版・日付・「案」・原本の変更の数を比べない（タグを打っても作り直しを求めない）
 - YAML として読めない・`revisions` が並びでない・`version` の無い行があると、黙って空にせず render がエラーを出し（改版履歴は空で続ける）、spec_check が E4（エラー）にする
 
+## slide-points/{文書 ID}.yaml（スライドの上部に出す要点の文。`docs/00-project/`。任意。2026-12-26 追記）
+
+スライドの続きの枚の上部に出す、その 1 枚の要点。`meta` は要らない。書く所は `tools/slide_points.py make` が作り、人は `text`（要れば `count`）だけを書く。書き方は `.claude/skills/customer-docs/references/slide-points.md`。
+
+```yaml
+points:
+  - section: 範囲            # 目次の項目の名前（道具が書く）
+    text: 出荷した後の業務を対象とする。返品から請求・入金・会計への連携までを、新しいシステムで扱う。
+    count: {3: （案）}       # 任意。文の中の「3 つ」が「（案）」のある行の数のとき
+    rows:                    # どの行・図について書いたか（道具が書く。行の頭の文字: 中身の指紋）
+      対象｜返品と預託在庫の引き上げ｜問合せ一覧: 3f2a9c10
+```
+
+- 行の中身か枚の割り方が変わった文は出さず、`render.py` が警告、`render.py --check` がエラーにする
+
 ## impact-reviews.yaml（影響の確かめの記録。`docs/00-project/`。任意。2026-12-25 追記）
 
 `tools/impact.py --stage 設計 --record` が足し、人が `tools/impact.py confirm` で確認済にする。手で行を足さない。どの文書の章にも入らない（`meta` は要らない）。

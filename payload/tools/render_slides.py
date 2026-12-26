@@ -57,6 +57,7 @@ import import_base as IB  # noqa: E402  （取り込みの前の確かめの記�
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
+import slide_points as SP  # noqa: E402  （冒頭の文に出す、その 1 枚の要点の文）
 import source_yaml as yaml  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -1165,6 +1166,28 @@ class with_lead:
         self.deck.lead = None
         self.deck.lead_w = LEAD_W
         return False
+
+
+def lead_room(x):
+    """冒頭の文の枠に入る行の数と、文が入るかを見る関数（slide_points.py が使う）。"""
+    pt = next(r.font.size for p in x.text_frame.paragraphs for r in p.runs) / Pt(1)
+    n = int(x.height / Pt(pt * 1.3))
+    return n, lambda t: est_lines(LB.end_maru(t), x.width - Inches(0.08), pt) <= n
+
+
+def put_lead(slide, old, text):
+    """冒頭の文を、同じ枠・同じ字の大きさと色で差し替える（文が空なら消す）。下の表と図は動かさない。"""
+    if text:
+        font = next(r.font for p in old.text_frame.paragraphs for r in p.runs)
+        new = textbox(slide, old.left, old.top, old.width, old.height, text, pt=font.size / Pt(1), color=font.color.rgb, name="冒頭の文")
+        old._element.addprevious(new._element)   # 読み上げの順（図形の並び）を保つ
+    old._element.getparent().remove(old._element)
+
+
+def points_docs(mapping_path, variant=None) -> list[str]:
+    """要点の文を読む文書の ID。サブシステムごとに分けた版は、自分の文の後に、もとの文書の文も使う。"""
+    own = yaml.safe_load(pathlib.Path(mapping_path).read_text(encoding="utf-8"))["document"]["id"]
+    return list(dict.fromkeys([str(((variant or {}).get("doc") or {}).get("id") or own), own]))
 
 
 def below_lead(ph):
@@ -3947,12 +3970,14 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     fill_pages(deck)
     deck.finish()
     humanize_deck(prs)
+    own, *base = points_docs(mapping_path, variant)
+    points = SP.apply(prs, SP.load(root, own), put_lead, lead_room, [p for d in base for p in SP.load(root, d)])
     _fix_props(prs, doc["title"])
     out.mkdir(parents=True, exist_ok=True)
     path = out / (file_name or f"{doc['id']}_{doc.get('file_name', 'slides')}.pptx")
     prs.save(path)
     covers = sorted({c for x in deck.slides for c in x["covers"]})
-    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "catalog": cat}
+    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "catalog": cat, "doc": own, "points": points}
 
 
 # ---------------------------------------------------------------- 文書の作り（オーナー 2026-12-20）
@@ -8006,6 +8031,11 @@ def stale_reasons(root: pathlib.Path, path: pathlib.Path, mapping_path: pathlib.
     for rel in mapping_sources(mapping_path):
         if rel not in (st.get("sources") or {}) and (pathlib.Path(root) / rel).exists():
             out.append(f"作った後に原本が増えた: {rel}")
+    pt = st.get("points") or {}
+    if pt.get("digest", "") != SP.digest(root, points_docs(mapping_path, variant)):
+        out.append(f"スライドの上部の文の原本（{SP.DIR}/）が、作った後に変わった")
+    if pt.get("bad"):
+        out.append(f"スライドの上部の文に、書き直し・誤りが {len(pt['bad'])} 件ある（{pt['bad'][0]}）")
     if st.get("missing"):
         out.append(f"必須の記載事項の一覧に残りがある（{st['missing']} 件）")
     return out
@@ -8033,10 +8063,12 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
     write_stamp(out_file, {"generator": generator_digest(mapping_path, template, variant), "missing": missing,
                            "revisions": revisions_digest(res.get("revisions")), "revisions_strict": revisions_digest(res.get("revisions"), True),
                            "map": map_digest(root, res.get("catalog") or {}),
+                           "points": {"digest": SP.digest(root, points_docs(mapping_path, variant)), "bad": res["points"]["bad"]},
                            "base": IB.item_base(root, [r for r in read if (pathlib.Path(root) / r).exists()]),   # 取り込みの前の確かめ（import_base）
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})
-    return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit,
-            "warnings": pptx_warnings(out_file, flow_fatal)}
+    return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit, "points": res["points"],
+            "warnings": pptx_warnings(out_file, flow_fatal)
+            + [{"kind": "上部の文の書き直し・誤り（render.py --check で止まる）", "text": b} for b in res["points"]["bad"]]}
 
 
 # ---------------------------------------------------------------- 網羅の検査

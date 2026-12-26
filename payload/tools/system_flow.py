@@ -161,8 +161,9 @@ class Refs:
                 row = self.crud.setdefault(fn, {})
                 row[name] = "".join(k for k in "CUD" if k in ops + row.get(name, ""))
         shown = set(overview_bps(data))   # 全体の図に出る業務が使わない概念（受付・送信・ジョブの記録など）の表は、図では数にする
-        side = {_s(c.get("id")) for c in _items(data, "data-model") if c.get("uses") and not shown & {_s(u.get("process")) for u in c["uses"] if isinstance(u, dict)}}
-        self.side = {_s(e.get("name")) for e in entities if _s(e.get("concept")) in side}
+        uses = {_s(c.get("id")): {_s(u.get("process")) for u in c["uses"] if isinstance(u, dict)} for c in _items(data, "data-model") if c.get("uses")}
+        self.side = {_s(e.get("name")): used for e in entities if (used := uses.get(_s(e.get("concept")))) and not shown & used}   # 名前 → 使う業務（その業務の図では数にしない）
+        self.bp_of = {_s(st.get("id")): _s(b.get("id")) for b in _bps(data) for st in _list(b.get("flow")) if isinstance(st, dict)}
         self.triggers = {_s(x.get("id")): x for stem in ("batches", "interfaces") for x in _items(data, stem)}
 
     def entity_name(self, key) -> str:
@@ -207,12 +208,14 @@ class Refs:
                             w[name] = "".join(c for c in "CUD" if c in w.get(name, "") + ops)
                 read += self.reads.get(f, [])
         return {"screen": _uniq(screen), "start": _uniq(start), "func": _uniq(func), "data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()],
-                "shown_data": self.shown(writes), "by_op": {"shown_func": _uniq(by_op[0]), "shown_data": self.shown(by_op[1])},
+                "shown_data": self.shown(st, writes), "by_op": {"shown_func": _uniq(by_op[0]), "shown_data": self.shown(st, by_op[1])},
                 "read": [self.entity_label(n) for n in _uniq(read)]}
 
-    def shown(self, writes: dict[str, str]) -> list[str]:
+    def shown(self, st: dict, writes: dict[str, str]) -> list[str]:
         """図のデータの箱に書く行。物理の名前と記録用の表の名前は、下の表に全部出す。"""
-        main, k = [f"{n} {o}" for n, o in writes.items() if n not in self.side], len(self.side & set(writes))
+        bp = self.bp_of.get(_s(st.get("id")))
+        main = [f"{n} {o}" for n, o in writes.items() if n not in self.side or bp in self.side[n]]
+        k = len(writes) - len(main)
         return main + ([f"{'ほか ' if main else ''}記録用 {k}"] if k else [])
 
     def by_crud(self, st: dict) -> dict:
@@ -223,7 +226,7 @@ class Refs:
             for name, ops in self.crud.get(f, {}).items():
                 writes[name] = "".join(c for c in "CUD" if c in ops + writes.get(name, ""))
         read = _uniq(n for f in fns for n in self.reads.get(f, []))
-        return {"data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()], "shown_data": self.shown(writes), "read": [self.entity_label(n) for n in read]}
+        return {"data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()], "shown_data": self.shown(st, writes), "read": [self.entity_label(n) for n in read]}
 
     def _externals(self, data: dict) -> None:
         """作るシステムの呼び名と外の相手。業務全体図（business_overview）と同じ鍵・同じ読み方にする。"""

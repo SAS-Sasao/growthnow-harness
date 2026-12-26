@@ -325,6 +325,14 @@ def test_後で足した線は引くが_スライドの箱の語の折れを増�
     assert lay["scale"] * DMG.FONT >= rs.DOC_MAP_MIN_PT and DMG.problems(lay) == []
 
 
+def test_前の図がどの枠の高さにも合わないときは_同じ並びで組めないと返す(tmp_path):
+    """データ移行の無い案件のスライドが作れなくなった（2026-12-26）。落ちずに、いつもの組み方に戻る。"""
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    ref = rs.doc_map_plan(m["early"])
+    width, tall = (rs.W - 2 * rs.MARGIN) / rs.Pt(1), ref["lay"]["h"] * ref["lay"]["scale"]
+    assert DMG.carry(m, ref, width, (tall - 5, tall - 9), rs.DOC_MAP_MIN_PT) is None
+
+
 def _split_on_slide(cat, inputs):
     """(スライドの図, 語の途中で折れる箱の文書)。"""
     p = rs.doc_map_plan(doc_map.model(cat, inputs))

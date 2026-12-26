@@ -33,6 +33,7 @@ DATA_GAP = 22.0                # 機能とデータの間
 STACK_GAP = 16.0               # 画面・機能を縦に並べる間
 ROW_GAP = 26.0                 # 行の間（線の通り道）
 TRUNK_ROOM = 28.0              # 分岐の幹を丸の上で分ける高さ
+ROW_PT = 15.0                  # Excel の図の所の行の高さ
 LEG_W = 100.0                  # 右の凡例
 LEG_H = 26.0                   # 下の凡例（1 段）
 TITLE_H, HEAD_H = 32.0, 34.0
@@ -2210,6 +2211,24 @@ class Drawing:
         self.items.append(f'<xdr:absoluteAnchor><xdr:pos x="{int(x * EMU)}" y="{int(y * EMU)}"/>'
                           f'<xdr:ext cx="{max(int(w * EMU), 0)}" cy="{max(int(h * EMU), 0)}"/>{body}<xdr:clientData/></xdr:absoluteAnchor>')
 
+    def tie(self, start: int, row: int, rows: int, cols: int, box: tuple[float, float, float, float], gap: float) -> None:
+        """start 番目からの図形を 1 つのグループにまとめ、その枠を row 行目（1 始まり）からの rows 行と、左から cols 列に結び付ける。
+
+        本物の Excel は、印刷のときに行を図形より約 4% 余計に縮める。絶対の位置に置くと頁が進むほどずれ、図の終わりが次の頁へこぼれる。
+        列の幅は PC の字の幅で変わるので、図形を 1 つずつ列に結び付けると幅が不ぞろいになる。枠だけを結び付ければ、図の全体が同じ割合で伸び縮みする。
+        box は枠の x・y・w・h（中の図形と同じ座標）。gap は、頁の境に罫線がかからないよう上下に空ける高さ。"""
+        x, y, w, h = (int(v * EMU) for v in box)
+        self.shape(*box, fill=None, name="図の枠")   # 中の図形の広がりが枠より狭くても、枠の大きさを保つ（線も塗りも無い）
+        kids = "".join(re.sub(r"^<xdr:absoluteAnchor>.*?/><xdr:ext [^>]*/>|<xdr:clientData/></xdr:absoluteAnchor>$", "", i) for i in self.items[start:])
+        self.n += 1
+        xf = f'<a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{w}" cy="{h}"/><a:chOff x="{x}" y="{y}"/><a:chExt cx="{w}" cy="{h}"/></a:xfrm>'
+        end = int((ROW_PT - gap) * EMU)
+        self.items[start:] = [
+            f"<xdr:twoCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{row - 1}</xdr:row><xdr:rowOff>{int(gap * EMU)}</xdr:rowOff></xdr:from>"
+            f"<xdr:to><xdr:col>{cols}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>{row + rows - 2}</xdr:row><xdr:rowOff>{end}</xdr:rowOff></xdr:to>"
+            f'<xdr:grpSp><xdr:nvGrpSpPr><xdr:cNvPr id="{self.n}" name="システム化業務フロー"/><xdr:cNvGrpSpPr/></xdr:nvGrpSpPr><xdr:grpSpPr>{xf}</xdr:grpSpPr>'
+            f"{kids}</xdr:grpSp><xdr:clientData/></xdr:twoCellAnchor>"]
+
     def shape(self, x, y, w, h, prst="rect", text=(), *, fill="FFFFFF", line=None, lw=1.0, dbl=False, bold=False, size=PT,
               align="ctr", name="図形", bold_lines=0) -> None:
         self.n += 1
@@ -2243,7 +2262,8 @@ class Drawing:
     def xml(self) -> str:
         return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
                 '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" '
-                'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' + "".join(self.items) + "</xdr:wsDr>")
+                'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">' 
++ "".join(self.items) + "</xdr:wsDr>")
 
     def page(self, page: dict, x0: float, y0: float) -> None:
         right = page["right"]
@@ -2268,7 +2288,9 @@ class Drawing:
               bold=True)
             Ln((hx, th + page["head_h"]), (hx, foot), color=self.rule)
         Ln((right, th + page["head_h"]), (right, foot), color=self.rule)
-        Ln((0, page["h"]), (right, page["h"]), color=self.rule)
+        if not page.get("foot"):   # 凡例を下に置く図は、凡例の枠が下の端になる
+            Ln((0, page["h"]), (right, page["h"]), color=self.rule)
+
         def draw(k, sx, sy, w, h, text, name, bold_lines=0):
             """1 つの形。図の箱と凡例の形の両方がこれで描く。"""
             if k in ("func", "ext"):

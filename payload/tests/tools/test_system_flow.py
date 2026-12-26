@@ -896,8 +896,9 @@ def test_箱の手順の名前は_どの形式でも太字にする():
 
 
 def _anchors(dr) -> list[tuple[float, float, float, float]]:
+    """図形ごとの左上と右下（pt。シートの左上が原点）。"""
     return [(x, y, x + w, y + h) for x, y, w, h in (tuple(int(v) / sf.EMU for v in g) for g in re.findall(
-        r'<xdr:pos x="(-?\d+)" y="(-?\d+)"/><xdr:ext cx="(\d+)" cy="(\d+)"', "".join(dr.items)))]
+        r'<a:off x="(-?\d+)" y="(-?\d+)"/><a:ext cx="(\d+)" cy="(\d+)"', "".join(dr.items)))]
 
 
 @pytest.mark.parametrize("bp", ["BP-01", "BP-02"])
@@ -919,26 +920,53 @@ def test_箱と線と記号と凡例の全部が_印刷の1頁の中に入る(bp
     assert max(b - a for a, b in zip(top, top[1:])) <= 842 - 72
 
 
-PRINT_SHRINK = 1.0   # 本物の Excel は、縮めて印刷するとき 1 行ごとに高さを切り捨てる（15pt の行で約 0.85pt。47 行で約 40pt ずれた）。図形は切り捨てない
-
-
 @pytest.mark.parametrize("bp", ["BP-01", "BP-02"])
-def test_印刷で行が1行ごとに縮んでも_図は自分の頁からこぼれない(bp):
+def test_図は頁ごとに1つのグループにし_枠を自分の頁の行と表の列に結び付ける(bp, tmp_path):
+    """本物の Excel は、印刷のときに行を図形より約 4% 余計に縮める。絶対の位置に置いた図形は頁が進むほどずれ、凡例が次の頁へこぼれる。
+    列の幅も PC の字の幅で変わるので、図形を 1 つずつ列に結び付けると幅が不ぞろいになる。"""
+    import zipfile
+    from xml.etree import ElementTree as ET
     d, ents, _ = _design_data()
     d["business-requirements"]["processes"][0]["flow"][6:6] = [
         {"id": f"BP-01-S{i}", "actor": "SH-02", "step": f"控えを確かめる {i}"} for i in range(30, 50)]   # 頁が 3 つ以上になる長い業務
     dg.set_people(d)
     m = sf.detail_model(d, sf.Refs(d, "design", ents), bp)
     bk = DB.Book("業務", [], [], "")
-    bk.system_flow("システム化業務フロー", "説明。", lambda lead: sf.sheet_pages(m, lead), [("手順", 30.0)], [["1"]])
+    cols = [("手順", 30.0), ("作業", 60.0), ("操作", 90.0)]
+    bk.system_flow("システム化業務フロー", "説明。", lambda lead: sf.sheet_pages(m, lead), cols, [["1"]])
     ws = next(w for w in bk.wb if "システム化業務フロー" in w.title)
-    stops = [0, *sorted(b.id for b in ws.row_breaks.brk)]
+    bk.finish(tmp_path / "a.xlsx", "2026-12-26", "")
+    with zipfile.ZipFile(tmp_path / "a.xlsx") as z:
+        root = ET.fromstring(next(z.read(n) for n in z.namelist() if n.startswith("xl/drawings/drawing")))
+    X, A = "{http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing}", "{http://schemas.openxmlformats.org/drawingml/2006/main}"
+    assert {e.tag for e in root} == {X + "twoCellAnchor"}
+    stops = [3, *sorted(b.id for b in ws.row_breaks.brk)]
     assert bp != "BP-01" or len(stops) >= 4
-    full = [sum(ws.row_dimensions[r].height or 15 for r in range(1, a + 1)) for a in stops]
-    cut = [y - PRINT_SHRINK * a for y, a in zip(full, stops)]
-    for _, y0, _, y1 in _anchors(bk.drawings[ws.title]):
-        k = next(i for i, b in enumerate(full[1:]) if y0 < b)
-        assert cut[k] <= y0 and y1 <= cut[k + 1], (k, y0, y1, cut)
+    assert len(root) == len(stops) - 1
+    for e, a, b in zip(root, stops, stops[1:]):
+        at = {f"{k}{v}": int(e.find(f"{X}{k}/{X}{v}").text) for k in ("from", "to") for v in ("col", "colOff", "row", "rowOff")}
+        assert (at["fromcol"], at["fromcolOff"], at["tocol"], at["tocolOff"]) == (0, 0, len(cols), 0)   # 表の左右の端
+        assert (at["fromrow"], at["torow"]) == (a, b - 1)
+        assert 0 < at["fromrowOff"] and at["torowOff"] < 15 * sf.EMU   # 頁の境に罫線をかけない
+        xf = e.find(f"{X}grpSp/{X}grpSpPr/{A}xfrm")
+        gx, gy, gw, gh = (int(xf.find(A + n).get(k)) for n, k in (("chOff", "x"), ("chOff", "y"), ("chExt", "cx"), ("chExt", "cy")))
+        kids = [x for x in e.iter(A + "xfrm") if x is not xf]
+        assert len(kids) > 10
+        for x in kids:
+            o, s = x.find(A + "off"), x.find(A + "ext")
+            assert gx <= int(o.get("x")) and int(o.get("x")) + int(s.get("cx")) <= gx + gw + 1
+            assert gy <= int(o.get("y")) and int(o.get("y")) + int(s.get("cy")) <= gy + gh + 1
+        rows = [ws.row_dimensions[r].height for r in range(a + 1, b + 1)]
+        assert set(rows) == {15.0} and abs(sum(rows) - (at["fromrowOff"] / sf.EMU) * 2 - gh / sf.EMU) < 0.1   # 縦はそのままの大きさ
+
+
+def test_凡例の枠の下に_余計な線を引かない():
+    d, ents, _ = _design_data()
+    page = sf.sheet_pages(sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01"), 40.0)[0]
+    dr = sf.Drawing("000000", "111111", "222222", "333333", "font")
+    dr.page(page, 0.0, 0.0)
+    box = sf.legend_at(page)["box"]
+    assert not [a for a in _anchors(dr) if a[1] == a[3] and a[1] >= box[1] + box[3] - 0.1]
 
 
 def test_画面の操作から始まる手順の箱には_別に動くバッチを混ぜない():

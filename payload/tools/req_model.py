@@ -29,11 +29,18 @@ SCREEN_TYPES = ("メニュー", "検索と一覧", "照会", "登録・更新", 
 OLD_TYPES = {"一覧": "検索と一覧"}
 
 
+SETTLED_STATES = ("決定", "決定済", "決定済み", "削除")   # 「決定待ち」などを決まったと読まないよう、語をそのまま比べる
+
+
 def settled(q) -> bool:
-    """範囲の論点が、もう決まった（か消した）物か。決定済みの状態・答え・決めた日のどれかがあれば決まったと読む。"""
+    """範囲の論点が、もう決まった（か消した）物か。決定済みの状態・答え・決めた日のどれかがあれば決まったと読む。
+    迷うとき（TBD・空の答え・知らない状態）は未決のまま残す。"""
     if not isinstance(q, dict):
         return False
-    return str(q.get("status") or "").strip().startswith(("決定", "削除")) or any(str(q.get(k) or "").strip() for k in ("answer", "decided_on"))
+    ans = q.get("answer")
+    told = (ans.get("text") if isinstance(ans, dict) else ans, q.get("decided_on"))
+    return str(q.get("status") or "").strip() in SETTLED_STATES or any(
+        str(v or "").strip() and not str(v).strip().startswith("TBD") for v in told)
 
 
 def open_points(items) -> list:

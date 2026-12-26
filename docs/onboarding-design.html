@@ -568,7 +568,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>頁の文は、はじめて参画する人に向けて書く。「原本」「YAML」や道具の中の呼び方（要確認の組など）を使わない（社内向けの「原本との対応」の頁の名前だけは別）。<code>templates/standards/customer-words.yaml</code> の <code class="nw">overview</code> に語を持ち、spec_check の N5 が公開に出さない版も見て止める</li>
 <li>図の下の注記のうち、作る側への案内（短い名前の書き足しなど）と、この頁に無い表への案内は出さない（<code class="nw">onboarding.py</code> の <code class="nw">MAKER_NOTE</code>）</li>
-<li>範囲の図の「未決」には、まだ決まっていない論点だけを出す。<code class="nw">scope.yaml</code> の論点のうち、決定済みの状態・答え・決めた日のどれかがある物は図に渡さない（<code class="nw">onboarding.py</code> の <code class="nw">figure_data</code>）</li>
+<li>範囲の図の「未決」には、まだ決まっていない論点だけが出る。決まったかの判定は <code class="nw">req_model.py</code> の <code class="nw">open_points</code> の 1 か所で、システム要件定義書の図・PJ 計画書のスライドと同じ</li>
 <li>同じ章で対になる節・並べて比べる節は、どちらも表にする。1 章の読む順のほかに箇条書きを使わない（テストで固定）</li>
 <li>ID の種類を足したら <code class="nw">tools/id_shapes.py</code> に名前と載っている文書も書く。この頁に出た種類が「ID の読み方」に無い・種類に名前が無いときは、テストが落ちる</li>
 <li>原本に無い事実を足さない。数は数えた値だけを出し、数えた欄を注に書く</li>

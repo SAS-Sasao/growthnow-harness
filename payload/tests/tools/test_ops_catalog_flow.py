@@ -1,4 +1,5 @@
 """テスト結果と運用保守の文書が、目録から段とフェーズのフォルダに出て、WBS にも行を持つシナリオ（外の輪）。"""
+import unicodedata
 import pathlib
 import sys
 
@@ -83,6 +84,8 @@ def test_シナリオ_引継ぎ一覧の置き場所はフォルダで引ける(
     assert place["DOC-O01"] == "deliverables/70-運用保守/DOC-O01_運用・保守設計書/"
     assert place["DOC-T21"] == "deliverables/40-テスト/（テストの段のフォルダ）/DOC-T21_テスト結果報告書/"
     assert "成果物一覧" not in place.values()
+    wide = lambda t: sum(2 if unicodedata.east_asian_width(c) in "WFA" else 1 for c in t)   # noqa: E731
+    assert [t for t in place.values() if t.startswith("deliverables/") and wide(t) > ws.column_dimensions["D"].width] == []   # パスが語の途中で折れない
 
 
 def test_シナリオ_数の列は未集計でも右寄せで_区分の列は見出しと値がそろう(case):

@@ -8,8 +8,9 @@
   確かめられたとき（--repo と gh の API。site_private）だけ載せ、入口の index.html に一覧の帯を入れる。公開のとき・
   確かめられないときに止める印（STOP。単金・見積・個人の名前を持つ文書に「出す」の行がある）の行があれば失敗する
   （統括 2026-12-25。backlog 121 のオーナーの決め）
-- 全部の文書に作成者・改版者・レビュー者・承認者の名前が載るので、公開のリポジトリ（公開か分からないときも）で main の参画者の表に
-  架空の印（meta.names: fictional）が無ければ、サイト全体を組み立てずに失敗する（names_guard。統括 2026-12-26）。非公開のリポジトリは止めない
+- 全部の文書に作成者・改版者・レビュー者・承認者の名前が載るので、main に架空と分からない名前（参画者の表に架空の印 meta.names: fictional が
+  無い名前・改版の記録に直に書いた表に無い名前）があれば、サイト全体を組み立てずに失敗する（names_guard。統括 2026-12-26）。
+  配信するのは、リポジトリも Pages のサイトも非公開と確かめられたときだけ。名前が 1 つも無い案件は止めない
 - 公開に載せられない物が main にあれば失敗する。開いている PR にあれば、その PR のプレビューだけを外して知らせ、配信は続ける
 
 使い方（workflow docs-pages の中で呼ぶ）:
@@ -127,26 +128,43 @@ def gate_files(tree: Path, root: Path) -> tuple[list[tuple[str, str]], list[tupl
 
 
 def names_gap(root: Path) -> str:
-    """参画者の表に架空の印が無い理由（あれば空）。印は表に 1 つで、人の行に書いた印は数えない。理由に人の名前は書かない。"""
+    """文書に出る名前を、だれでも読める所に出せない理由（無ければ空）。理由に人の名前は書かない。
+    参画者の表に名前のある人がいて架空の印が無い（検査 PK6 と同じ kickoff.unmarked_names）・改版の記録に表に無い名前が直に書いてある
+    （表の印はその人に及ばない）・どちらかの原本が読めず、名前があるか分からない、のどれか。名前が 1 つも無い案件は止めない。"""
+    import kickoff
+    import people
+    import revisions
     import source_yaml
     import tailor
-    if tailor.fictional_names(root):
-        return ""
-    p = root / tailor.STAKEHOLDERS
-    if not p.is_file():
-        return f"参画者の表が無い（{tailor.STAKEHOLDERS}）"
+    p = root / tailor.STAKEHOLDERS   # 文書の名前はここから引く（people.load）。別の場所に置いた案件は PK6 と同じ探し方
+    p = p if p.is_file() else kickoff.src_path(root, "stakeholders.yaml") or p
+    broken = f"参画者の表（{tailor.STAKEHOLDERS}）が読めない（まず形を直す）"
     try:
-        source_yaml.safe_load(p.read_text(encoding="utf-8"))
+        st = source_yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
     except (OSError, UnicodeDecodeError, source_yaml.YAMLError):
-        return f"参画者の表（{tailor.STAKEHOLDERS}）が読めない"
-    return f"参画者の表（{tailor.STAKEHOLDERS}）に、名前が架空である印（meta.names: {tailor.NAMES_MARK}）が無い"
+        return broken
+    st = {} if st is None else st
+    rows = (st.get("items") or []) if isinstance(st, dict) else None
+    if not isinstance(rows, list) or not all(isinstance(x, dict) for x in rows):
+        return broken
+    if kickoff.unmarked_names(st):
+        return f"参画者の表（{tailor.STAKEHOLDERS}）に、名前が架空である印（meta.names: {tailor.NAMES_MARK}）が無い"
+    try:
+        found = revisions.outsiders(revisions.load(root), people.People(rows))
+    except (OSError, ValueError):   # Broken も ValueError
+        return f"改版の記録（{revisions.FILE}）が読めない（まず形を直す）"
+    if found:
+        where = "・".join(dict.fromkeys(f"{v} の{w}" for v, w, _ in found))
+        return f"改版の記録（{revisions.FILE}）の {where} に、参画者の表に無い名前が直に書いてある（表に行を足し、ID で書く）"
+    return ""
 
 
 def names_guard(main: Path | None, previews: list[tuple[str, Path, str]], site: bool,
                 repo: str = "") -> tuple[str, list[tuple[str, Path, str]]]:
     """名前の載った文書を、だれでも読める所に出さない関門。(main で止める理由。無ければ空, 載せてよいプレビュー)。
-    site はリポジトリも Pages のサイトも非公開と確かめられたか（site_private）。公開の範囲は、印が無いときだけ kickoff.visibility
-    （検査 PK6 と同じ判定）に聞く。確認依頼の印の欠けは、gate_files と同じくそのプレビューだけを外す。"""
+    site はリポジトリも Pages のサイトも非公開と確かめられたか（site_private）。真のときだけ、架空と分からない名前があっても配信する。
+    リポジトリの公開の範囲（kickoff.visibility）は、止める文に書くためだけに聞く。確認依頼の側の理由は、gate_files と同じく
+    そのプレビューだけを外す。"""
     gap = names_gap(main.resolve().parent) if main and main.is_dir() else ""
     gaps = {n: names_gap(src.resolve().parent) for n, src, _ in previews if src.is_dir()}
     if site or not (gap or any(gaps.values())):
@@ -155,18 +173,16 @@ def names_guard(main: Path | None, previews: list[tuple[str, Path, str]], site: 
     import tailor
     home = main.resolve().parent if main else Path.cwd()
     private, how = kickoff.visibility(home if home.is_dir() else Path.cwd(), asked=repo)
-    if private is True:
-        print("::warning title=名前が公開される見込み::リポジトリは非公開だが、Pages のサイトが非公開と確かめられない。文書には人の名前が載る。"
-              "サイトの公開の範囲を GitHub の Pages の設定で確かめる")
-        return "", previews
-    state = "リポジトリが公開" if private is False else "リポジトリが非公開と確かめられない"
+    state = {True: "リポジトリは非公開だが、Pages のサイトが公開か、公開か分からない", False: f"リポジトリが公開（{how}）"}.get(
+        private, f"リポジトリが非公開と確かめられない（{how}）")
+    fix = (f"直し方は次のどれか: 名前が全部架空なら、参画者の表（{tailor.STAKEHOLDERS}）の先頭に meta: {{names: {tailor.NAMES_MARK}}} を書く。"
+           "実在の人がいるなら印を付けず、リポジトリと Pages のサイトを非公開にするか、名前を伏せ字（P-07 など）か役割だけにして文書を作り直す")
     if gap:
-        return (f"{state}（{how}）で、{gap}。文書には作成者・改版者・レビュー者・承認者の名前が載るので、サイト全体を配信しない。"
-                f"名前が全部架空なら、参画者の表の先頭に meta: {{names: {tailor.NAMES_MARK}}} を書く。実在の人がいるなら印を付けず、リポジトリを非公開にする。"
+        return (f"{state}。{gap}。文書には作成者・改版者・レビュー者・承認者の名前が載るので、サイト全体を配信しない。{fix}。"
                 "前に配信した版は Pages に残るので、実在の名前が載っていれば GitHub の Pages の設定で公開をやめる"), previews
     for n, why in gaps.items():
         if why:
-            print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{n}: {state}（{how}）で、{why}")
+            print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{n}: {state}。{why}。{fix}")
     return "", [x for x in previews if not gaps.get(x[0])]
 
 

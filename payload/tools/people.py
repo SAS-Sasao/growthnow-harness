@@ -73,6 +73,9 @@ NO_NAME = "名前は未確認"
 NOT_A_NAME = re.compile(r"|P-\d+|未定|未確認|TBD|検討中|-|—")   # 空・伏せ字（hooks の H13 の印）・まだ決まっていない値
 
 
+STANDING = ("開発側の PM", "発注元の承認者")   # 表に行が無くても人の名前でないと分かる、決まった立場の言い方（ほかに所属の 4 つ org_layout.SIDES）
+
+
 class People:
     def __init__(self, rows: list[dict] | None = None):
         self.by_id: dict[str, dict] = {}
@@ -96,12 +99,13 @@ class People:
     def byname(self, pid) -> str:
         """人の ID を名前に（表紙・改版履歴・担当の欄だけで使う。本文の文は name() の呼び名）。
         名前を引く入口はここ 1 か所。参画者の表の持ち方が変わったら、ここだけを直す。
-        名前が無い・伏せ字（H13）・未定なら「役割（名前は未確認）」、表に無い ID は「名前は未確認」（ID も空も出さない）。"""
+        名前が無い・伏せ字（H13）・未定なら「役割（名前は未確認）」、表に無い ID は「名前は未確認」（ID も空も出さない）。
+        ID でない文字は、表の人を指す物（knows）だけをそのまま返す。表に無い人の名前は「名前は未確認」。"""
         import kickoff   # 名前があるかの判定（伏せ字・未定の語）は、ステークホルダー一覧・体制図と同じ物を使う
         key = str(pid or "").strip()
         r = self.by_id.get(key)
         if not r:
-            return NO_NAME
+            return key if self.knows(key) else NO_NAME
         name, role = str(r.get("name") or "").strip(), str(r.get("role") or r.get("label") or "").strip()
         if NOT_A_NAME.fullmatch(name) or not kickoff.has_name(r):
             return f"{role}（{NO_NAME}）" if role else NO_NAME
@@ -112,6 +116,15 @@ class People:
         """その人を指す書き方（名前・役割・短い名前・部署。空白は落とす）。人が手で書いた記録と突き合わせるときに使う。"""
         r = self.by_id.get(str(pid or "").strip()) or {}
         return {re.sub(r"\s+", "", str(x)) for x in (self.byname(pid), *(r.get(k) for k in ("name", "role", "label", "abbr", "dept"))) if x}
+
+    def knows(self, text) -> bool:
+        """ID の代わりに書いた文字が、参画者の表の人（役割・短い名前・部署・名前）か、決まった立場を指すか。伏せ字と未定の語は指さない。"""
+        import kickoff
+        import org_layout
+        said = re.sub(r"\s+", "", str(text or ""))
+        if not kickoff.has_name({"name": said}):
+            return False
+        return said in {re.sub(r"\s+", "", x) for x in (*STANDING, *org_layout.SIDES)} or any(said in self.known_as(i) for i in self.by_id)
 
     def with_org(self, pid) -> str:
         """表紙に出す名前。所属（側と部署）を（ ）で添える。改版履歴の行は byname だけでよい。"""

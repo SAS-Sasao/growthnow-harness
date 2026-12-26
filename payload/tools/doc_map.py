@@ -176,6 +176,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     （箱の数に数え、2 冊以上の箱は重ねた書類の形）。列は目録のフェーズ全部。"""
     phs, ars = phases(catalog), areas(catalog)
     settled = set(((catalog or {}).get("legend") or {}).get("map_settled") or [])
+    named = set(((catalog or {}).get("legend") or {}).get("map_keep") or [])   # 図でほかの箱に含めない主な文書
     every = [d for d in (catalog or {}).get("documents") or [] if isinstance(d, dict)]
     old = [d for d in every if d.get("id") in settled]
     settled_model = model(dict(catalog, documents=old), inputs) if old and len(old) < len(every) else None   # 了承の並びの分だけの中身
@@ -202,7 +203,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
             after[ph] = base
         docs[i] = {"id": i, "name": str(d.get("name", i)), "short": short_name(d), "sub": i, "phase": ph, "base_phase": base,
                    "feeds": _feeds(d.get("feeds")), "input": False, "split_of": str(d.get("split_of") or ""),
-                   "group": str(d.get("map_group") or ""), "area": area_of(d, ars), "keep": bool(d.get("map_keep"))}
+                   "group": str(d.get("map_group") or ""), "area": area_of(d, ars), "keep": bool(d.get("map_keep")) or str(d.get("id")) in named}
         order.append(i)
     box_of = {i: i for i in order}
     members = {i: [(i, docs[i]["name"])] for i in order}

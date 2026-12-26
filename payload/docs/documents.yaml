@@ -65,6 +65,9 @@ legend:
     DOC-D03, DOC-D11, DOC-D12, DOC-D13, DOC-D14, DOC-D15, DOC-D16, DOC-D17, DOC-D04, DOC-D10, DOC-D18, DOC-D19, DOC-D21, DOC-D22, DOC-D23, DOC-D24, DOC-D25, DOC-D26,
     DOC-D27, DOC-R14, DOC-R05, DOC-R06, DOC-R15, DOC-R16, DOC-P17, DOC-D05, DOC-D06, DOC-T05, DOC-T11, DOC-T03, DOC-T08, DOC-T09, DOC-T04, DOC-T01, DOC-T02, DOC-P03,
     DOC-I01, DOC-I02, DOC-I11, DOC-I12, DOC-R00-DS, DOC-P01-DS, DOC-P02, DOC-P02-DS, DOC-P12-DS, DOC-P13-DS, DOC-R11-IPA, DOC-P18, DOC-P16, DOC-P06]
+  # map_keep: 場所が足りないときも、関連の図でほかの箱に含めず自分の名前で出す主な文書（PJ 計画書・WBS・要件定義の 2 冊・基本設計書・
+  # 全体テスト計画書・移行計画書・運用・保守設計書）。まだ目録に無い ID も書いてよい（目録に足した時から効く）
+  map_keep: [DOC-P01, DOC-P01-DS, DOC-P02, DOC-P02-DS, DOC-R01, DOC-R02, DOC-D03, DOC-T01, DOC-P03, DOC-O01]
   id_form: "DOC-{工程}{番号}。様式が自前でないときだけ -{様式} を付ける（例 DOC-R00-DS）"
   stages:
     X: 横断（工程をまたぐ文書）

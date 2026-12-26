@@ -89,6 +89,7 @@ REVIEW_TEMPLATE = "雛形"
 REVIEW_PREFIX = "DOC-P15_レビュー指摘表_"
 SUMMARY = "_集計"
 REVIEW_SUMMARY_DIR = f"{STAGES['P']}/DOC-P15_レビュー指摘表/{SUMMARY}"   # 全シート集計と README
+REVIEW_PAST = "_前の形"   # 途中で新しい形へ移した成果物の、前の形の台帳の名前の終わり
 REVIEW_INNER_PREFIX = f"_{REVIEW_PREFIX}社内_"   # 社内（受託側の中）のレビューの台帳。客先に渡さない
 REVIEW_INNER_SUMMARY = "_DOC-P15_内部レビューの集計_社内.xlsx"   # 社内の集計
 
@@ -264,6 +265,15 @@ def review_template(d: dict) -> str:
 def review_inner_name(d: dict) -> str:
     """_DOC-P15_レビュー指摘表_社内_{成果物 ID}_{成果物のファイル名}.xlsx。"""
     return f"{REVIEW_INNER_PREFIX}{d['id']}_{file_part(d)}.xlsx"
+
+
+def review_past_name(name: str) -> str:
+    """途中で新しい形へ移した成果物の、前の形の台帳の名前（{台帳の名前}_前の形.xlsx）。取り込みが付け、新しい台帳と合わせて数える。"""
+    return name.removesuffix(".xlsx") + f"{REVIEW_PAST}.xlsx"
+
+
+def is_review_past(p: pathlib.Path) -> bool:
+    return unicodedata.normalize("NFC", p.stem).endswith(REVIEW_PAST)
 
 
 def review_ledgers(base: pathlib.Path, internal: bool = False) -> list[pathlib.Path]:
@@ -482,6 +492,7 @@ def _tool_made(out: pathlib.Path, rel: str, d: dict, folder: str, seen: dict, ds
     """90-その他 の文書のフォルダの中の rel が道具の物か。レビュー指摘表の置き場所の台帳と雛形（取り込みと render が置く名前）と、
     作った物の記録か、文書の中の印と道具の作り得る置き場所と名前で道具の物と分かる物（made_files.own と MadePlaces。render.py の split_others と同じ見分け）。"""
     ledgers = {f(x) for f in (review_name, review_inner_name) for x in (d, _former(d))}
+    ledgers |= {review_past_name(n) for n in ledgers}
     if rel in {join(folder, REVIEW, *sub, n) for n in ledgers for sub in ((), (REVIEW_TEMPLATE,))}:
         return True
     # 記録の無い案件は「道具が作り得る置き場所と名前か」を移す先（dst）のパスで聞く（90-その他 のパスのままでは道具の物も道具の物と分からない）

@@ -135,7 +135,7 @@ def candidates(root: pathlib.Path, today: dt.date | None = None) -> list[dict]:
                 if any(x in have_ids for x in written):
                     continue
                 src = f"{names.get(did) or p.stem}の指摘（第 {_s(r.get('round')) or '?'} 回 No {_s(r.get('no')) or '?'}）"
-                if src in have_src:
+                if src in have_src or src in {x["source"] for x in out}:   # 新しい形へ移した台帳に書き写した指摘は 1 件
                     continue
                 what = _s(r.get("what"))
                 out.append({"source": src, "title": what.split("\n")[0][:40], "content": what,

@@ -335,7 +335,24 @@ def existing(folder: pathlib.Path, did: str, internal: bool = False) -> pathlib.
     if not folder.is_dir():
         return None
     prefix = DP.REVIEW_INNER_PREFIX if internal else PREFIX
-    return next((p for p in sorted(folder.glob(f"{prefix}{did}_*.xlsx")) if not p.name.startswith("~$")), None)
+    return next((p for p in sorted(folder.glob(f"{prefix}{did}_*.xlsx")) if not p.name.startswith("~$") and not DP.is_review_past(p)), None)
+
+
+def _blank_place(folder: pathlib.Path, d: dict, people: list[tuple[str, str]], lists: dict | None, today: str, sides: dict | None,
+                 internal: bool) -> tuple[pathlib.Path, bool]:
+    """1 つの空の雛形（客先か社内）。(台帳, 今回作ったか)。前の形の空の雛形は作り直し、関係者に足した人と側は残す。"""
+    p = existing(folder, str(d["id"]), internal)
+    if p is not None:
+        if not stale_template(p):
+            return p, False
+        pr = parse(p)
+        known = {n for n, _ in people}
+        people = [*people, *dict.fromkeys((n, f) for n, f in pr["people"] if n not in known)]
+        sides = {**pr["sides"], **(sides or {})}
+        p.unlink()
+    p = folder / (DP.review_inner_name(d) if internal else file_name(d))
+    build(p, d, people, lists, today, sides, internal=internal)
+    return p, True
 
 
 def ensure(folder: pathlib.Path, docs: list[dict], people: list[tuple[str, str]], lists: dict | None = None,
@@ -346,25 +363,10 @@ def ensure(folder: pathlib.Path, docs: list[dict], people: list[tuple[str, str]]
     folder.mkdir(parents=True, exist_ok=True)
     allp, new = [], []
     for d in docs:
-        p = existing(folder, str(d["id"]))
-        who, side_of_ = people, sides
-        if p is not None and stale_template(p):
-            pr = parse(p)
-            who = list(dict.fromkeys([*people, *[(n, f) for n, f in pr["people"] if n not in {x for x, _ in people}]]))
-            side_of_ = {**pr["sides"], **(sides or {})}
-            p.unlink()
-            p = None
-        if p is None:
-            p = folder / file_name(d)
-            build(p, d, who, lists, today, side_of_)
-            new.append(p)
+        p, made = _blank_place(folder, d, people, lists, today, sides, internal=False)
         allp.append(p)
-        q = existing(folder, str(d["id"]), internal=True)   # 社内のレビューの台帳（一覧には数えない）
-        if q is not None and stale_template(q):
-            q.unlink()
-            q = None
-        if q is None:
-            build(folder / DP.review_inner_name(d), d, people, lists, today, sides, internal=True)
+        new += [p] if made else []
+        _blank_place(folder, d, people, lists, today, sides, internal=True)   # 社内のレビューの台帳（一覧には数えない）
     return allp, new
 
 
@@ -385,12 +387,15 @@ def drop_blank(folder: pathlib.Path, ids: list[str]) -> list[pathlib.Path]:
     return gone
 
 
+def _unwritten(pr: dict) -> bool:
+    """何も書いていない台帳か。19 列の形は指摘の行だけで見る。"""
+    return not pr["rows"] if pr["legacy"] else _blank_ledger(pr)
+
+
 def stale_template(p: pathlib.Path) -> bool:
     """前の形の空の雛形か（何も書いていない）。読めない台帳は作り直さない。"""
     pr = parse(p)
-    if pr["error"] or pr["shape"] == NEW_SHAPE:
-        return False
-    return not pr["rows"] if pr["legacy"] else _blank_ledger(pr)
+    return not pr["error"] and pr["shape"] != NEW_SHAPE and _unwritten(pr)
 
 
 def people_list(stakeholders: dict | None, plan: dict | None, short=None) -> list[tuple[str, str]]:
@@ -790,7 +795,8 @@ def hour_tables(table, bold, r: int, internal: bool = False) -> int:
 
 def hour_totals(rows: list[dict]) -> tuple[dict, dict]:
     """レビューの記録の行（parse の log。did を持つ）の工数を足す: (回ごと {(成果物 ID, 回, 種類): {people, review_h, fix_h, check_h}},
-    人ごと {人: {role, review_h, fix_h, check_h}})。作業が一覧に無い行は数えない。回は台帳ごとに 1 から振るので、種類ごとに分ける。"""
+    人ごと {(人, 所属): {role, review_h, fix_h, check_h}})。所属は書いた欄（レビュー者・指摘対応者）で決まるので、両方をした人は 2 行になる。
+    作業が一覧に無い行は数えない。回は台帳ごとに 1 から振るので、種類ごとに分ける。"""
     rounds: dict = {}
     persons: dict = {}
     for x in rows:
@@ -805,9 +811,8 @@ def hour_totals(rows: list[dict]) -> tuple[dict, dict]:
             if key == "review_h" and who:
                 box["people"].add(who)
         if who:
-            p = persons.setdefault(who, {"role": _s(x.get("role")), "review_h": 0.0, "fix_h": 0.0, "check_h": 0.0})
-            p["role"] = p["role"] or _s(x.get("role"))
-            p[key] += h
+            role = _s(x.get("role"))
+            persons.setdefault((who, role), {"role": role, "review_h": 0.0, "fix_h": 0.0, "check_h": 0.0})[key] += h
     return rounds, persons
 
 
@@ -992,6 +997,38 @@ def parse(path: pathlib.Path) -> dict:
     for k, v in derived_head(out["rows"], out["log"], out["internal"]).items():
         out["fields"][k] = v
     return out
+
+
+def _copied(old: dict, rows: list[dict]) -> dict | None:
+    """前の形の台帳の指摘を、同じ回・No・文のまま新しい台帳に書き写した行（閉じていない指摘の続き）。"""
+    n = _round(old.get("round"))
+    return next((r for r in rows if _s(r.get("no")) == _s(old.get("no")) and _s(r.get("what")) == _s(old.get("what"))
+                 and n in (None, _round(r.get("round")))), None)
+
+
+def joined(past: dict | None, cur: dict) -> dict:
+    """途中で新しい形へ移した成果物を 1 つの台帳として読む: 前の形の台帳（past）の回の後ろに、今の形の台帳（cur）を続ける。
+    指摘・工数・回の結論は両方を持ち（書き写した指摘は新しい台帳の方だけ）、版・レビュー日・完了日・結論は新しい台帳の値。
+    parts は回ごとの集計のために、[(台帳, その台帳の指摘)] を前から並べたもの。"""
+    if not past or past.get("error") or cur.get("error") or not cur.get("round"):
+        return cur
+    last = max((n for n in [*(_round(x.get("round")) for x in [*past["rows"], *past["log"]]), *(past["verdicts"] or {})] if n), default=1)
+    n = max(cur["round"], last + 1)
+    before = [_copied(r, cur["rows"]) or {**r, "_past": True} for r in past["rows"]]
+    used = {id(r) for r in before}
+    after = [r for r in cur["rows"] if id(r) not in used]
+    log = [{**x, "round": n} for x in cur["log"]]
+    f, g = past["fields"], cur["fields"]
+    fields = {**f, **{k: v for k, v in g.items() if _s(v)}, "verdict": g.get("verdict"), "completed": g.get("completed")}
+    for k in ("reviewers", "handlers"):
+        fields[k] = list(dict.fromkeys([*(f.get(k) or []), *(g.get(k) or [])]))
+    fields["raised"] = min((d for d in (_date(f.get("raised")), _date(g.get("raised"))) if d), default=None)
+    mine = {**cur, "round": n, "first": last + 1, "log": log, "verdicts": {n: v for v in (cur["verdicts"] or {}).values()}}
+    import review_metrics as RM
+    return {**mine, "rows": before + after, "log": past["log"] + log, "fields": fields,
+            "verdicts": {**(past["verdicts"] or {}), **mine["verdicts"]},
+            "past_h": 0 if RM.logged_review_hours(past) else RM.legacy_review_hours(past),
+            "parts": [(past, before), (mine, after)]}
 
 
 def _read_top(out: dict, rows: list) -> None:
@@ -1296,6 +1333,19 @@ class Context:
         self.analysis = RM.load_analysis(root)
         self.criteria, self.provisional = RM.criteria(self.plan)
         self._html: dict[str, tuple[set, str] | None] = {}
+        self._stored: dict[tuple[str, bool], tuple[dict | None, dict | None]] = {}
+
+    def stored(self, did: str, internal: bool) -> tuple[dict | None, dict | None]:
+        """取り込み済みの台帳（最新, 途中で移した成果物の前の形）。無ければ None。何も書いていない台帳は無いのと同じ。"""
+        if (did, internal) not in self._stored:
+            got: list[dict | None] = [None, None]
+            for p in DP.review_ledgers(self.root / DP.OUT, internal):
+                m = re.search(r"レビュー指摘表_(?:社内_)?" + LEDGER_RE.pattern, p.name)
+                if m and m.group(1) == did:
+                    pr = parse(p)
+                    got[DP.is_review_past(p)] = None if pr["error"] or _unwritten(pr) else pr
+            self._stored[did, internal] = (got[0], got[1])
+        return self._stored[did, internal]
 
     def html(self, did: str):
         """成果物の HTML の章の番号（「3」「3-1」）と本文の文字。HTML が無ければ None（章と ID の確認をしない）。"""
@@ -1376,6 +1426,51 @@ def _check_top(parsed: dict, rows: list[dict], names: set[str], add) -> None:
             add("error", "RV16", f"{book}のレビュー者に{wrong}の人がいる: {who}（{move}。側が違うなら「{PEOPLE_SHEET}」のシートを直す）", n, lb)
 
 
+def _finding_name(r: dict) -> str:
+    return (f"{_round(r.get('round'))} 回目 " if _round(r.get("round")) else "") + f"No {_s(r.get('no')) or '（空き）'}"
+
+
+def _check_kept(parsed: dict, rows: list[dict], prev: dict | None, past: dict | None, add) -> dict | None:
+    """取り込み済みの台帳（prev）にある、人の書いた値が、置いた台帳で消えないかを確かめる（RV17）。
+    返す: 今の形の台帳と合わせて数える、前の形の台帳（無ければ None）。"""
+    now = parsed["shape"] == NEW_SHAPE
+    if prev is None:
+        return past if now else None
+    live = [r for r in rows if _s(r.get("what"))]
+    if prev["shape"] == NEW_SHAPE and not now:
+        add("error", "RV17", "この成果物は、もう今の形の台帳を取り込んでいる（前の形の台帳に戻すと、今の形の台帳に書いた値が消える）")
+        return None
+    moved = now and prev["shape"] != NEW_SHAPE
+    if moved:
+        past = prev
+    key = lambda r: (_round(r.get("round")), _s(r.get("no")))   # noqa: E731
+    old = [r for r in (past or {}).get("rows") or [] if _s(r.get("what"))] if now else []
+    heads = {key(r): r for r in old if _s(r.get("no"))}
+    for r in live:
+        if key(r) in heads and _copied(heads[key(r)], [r]) is None:
+            add("error", "RV17", f"{_finding_name(r)} が、前の形の台帳の別の指摘と同じ番号になっている（新しい台帳の指摘は次の回の番号で書く。"
+                                 "前の台帳の指摘の続きなら、指摘内容の文を変えずに書き写す）", r["_row"], label("no"))
+    if moved:
+        return past
+    have, words = {key(r) for r in live if _s(r.get("no"))}, {_s(r.get("what")) for r in live}
+    lost = [_finding_name(r) for r in prev["rows"] if _s(r.get("what")) and key(r) not in have and _s(r.get("what")) not in words]
+    if lost:
+        add("error", "RV17", f"取り込み済みの指摘が無い: {'・'.join(lost)}（同じ成果物のレビューは同じ台帳に続ける。要らない指摘は消さずに、状態を「対応しない」にする）")
+
+    def hours(log: list[dict]) -> dict:
+        out: dict = {}
+        for x in log:
+            k = (_s(x.get("person")), _s(x.get("work")))
+            out[k] = out.get(k, 0) + _num(x.get("hours"))
+        return out
+    new = hours(parsed["log"])
+    for (who, work), h in hours(prev["log"]).items():
+        if new.get((who, work), 0) < h - 1e-9:
+            add("warn", "RV17", f"{who} の工数（{work}）が、前に取り込んだ {h:g} 時間より少ない（{new.get((who, work), 0):g} 時間）。"
+                                "工数は全部の回の合計を書く。WBS は前の時間のまま残る")
+    return past if now else None
+
+
 def _check_log(log: list[dict], did: str, names: set[str], ctx: Context, add) -> None:
     """2026-12-24 の形の「レビューの記録」の行の確認。"""
     where, lb = f"{LOG_SHEET}の", LOG_COLS
@@ -1443,7 +1538,7 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
     else:
         add("warn", "RV2", f"前の形の台帳（{shape}）。読んで取り込める"
             + ("。" if shape == SHAPE_1224 else "が、無い欄（回・区分・原因・工数の記録 など）は「分からない」と数える。")
-            + "次の版のレビューからは新しい雛形で回す")
+            + "回している途中の成果物は、終わるまでこの台帳で続けてよい。新しい雛形は、まだレビューを始めていない成果物から使う")
         if shape == SHAPE_1224 and not parsed["log"] and parsed["rows"]:
             add("warn", "RV2", f"「{LOG_SHEET}」が空き（回・種類・人が無いと、内部で取れた割合と回の結論が出ない）")
         if crit:
@@ -1454,6 +1549,12 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
         return info, out
     rows = [r for r in parsed["rows"] if any(r.get(k) not in (None, "") for k in ("no", "what", "where", "kind", "status"))]
     info["rows"] = rows
+    prev, past = ctx.stored(did, parsed["internal"])
+    past = _check_kept(parsed, rows, prev, past, add)
+    whole = joined(past, info)   # 途中で移した成果物は、前の形の台帳と合わせて判定・集計・WBS に渡す
+    # 取り込み済みの台帳の値（WBS に足す工数は、これとの差）
+    kept = None if prev is None else joined(ctx.stored(did, parsed["internal"])[1], prev)
+    more = {"moved": past is not None and past is prev, "before": kept}
 
     def lab(k: str) -> str:
         return (parsed.get("labels") or {}).get(k) or label(k)
@@ -1488,7 +1589,7 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
         if open_rows and _date(fields.get("completed")) is not None:
             add("warn", "RV4", f"完了日が入っているのに、閉じていない指摘が {len(open_rows)} 件ある", frow.get("completed"), lab("completed"))
         elif _date(fields.get("completed")) is not None and shape in FULL_SHAPES:
-            bad = [name for name, ok, _ in RM.completion(info, ctx.analysis, did, ctx.today)[1] if ok is False]
+            bad = [name for name, ok, _ in RM.completion(whole, ctx.analysis, did, ctx.today)[1] if ok is False]
             if bad:
                 add("warn", "RV4", "完了日が入っているのに、完了の条件を満たしていない: " + "・".join(bad), frow.get("completed"), lab("completed"))
     logged = {_round(x.get("round")) for x in log}
@@ -1601,7 +1702,7 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
     for no, ns in nos.items():
         if len(ns) > 1:
             add("warn", "RV9", f"No {no} が重なっている（{len(ns)} 行: Excel の {'・'.join(map(str, ns))} 行目）", ns[1], lab("no"))
-    return info, out
+    return {**whole, **more}, out
 
 
 def _chap_key(c: str):
@@ -1721,10 +1822,27 @@ def _hours_text(v: list) -> str:
     return "・".join(f"{x.get('round')} 回目 {x.get('who')} {x.get('hours')} 時間" for x in v)
 
 
-def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict], totals: set[str] = frozenset()) -> tuple[dict[int, dict], list[dict]]:
+def _more_hours(have: list[dict], want: list[dict], before: float) -> list[dict]:
+    """1 人の 1 作業の工数のうち、前に取り込んだ合計（before）より増えた分の行。無い回から埋め、余りは WBS にある最後の回の次に置く
+    （指摘の増えない再レビューは、台帳の「回」が進まないため）。have は WBS にあるその人の行。"""
+    left = sum(_num(x["hours"]) for x in want) - before
+    seen, out = {_s(x.get("round")) for x in have}, []
+    for x in want:
+        if left > 1e-9 and _s(x["round"]) not in seen:
+            out.append({**x, "hours": _plain(min(left, _num(x["hours"])))})
+            left -= _num(x["hours"])
+    if left > 1e-9:
+        last = max((n for n in (_round(x.get("round")) for x in [*have, *out]) if n), default=0)
+        out.append({"round": last + 1, "who": want[0]["who"], "hours": _plain(left)})
+    return out
+
+
+def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict], totals: set[str] = frozenset(),
+                before: dict[str, dict[str, float]] | None = None) -> tuple[dict[int, dict], list[dict]]:
     """WBS の行に当てる直し。返す: ({行の番号: 直した行}, 一覧 [{row, task, step, field, now, new, act}])。
     人が書いた値（実績・状況）がある欄は書かない（act = 残す）。工数は、無い（回・人）だけを足し、ある時間は変えない。
     totals は、工数が人ごとの全部の回の合計で来る作業（今の形の台帳）。WBS にあるその人の時間との差だけを足す（二重に足さない）。
+    before は取り込み済みの台帳の {作業: {人: 工数の合計}}。ある作業では、前の取り込みから増えた分を足す（WBS の値は変えない）。
     状況が案と違う作業は、その作業の日付と状況を書かない（食い違いを足さない）。"""
     import copy
     wbs = plan.get("wbs") or {}
@@ -1762,7 +1880,18 @@ def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict], totals: set[s
                 have = [x for x in cur.get("actual_hours") or [] if isinstance(x, dict)]
                 seen = {(_s(x.get("round")), _s(x.get("who"))): x for x in have}
                 add = []
+                past = (before or {}).get(name)
                 for x in want["actual_hours"]:
+                    mine = [h for h in have if _s(h.get("who")) == _s(x["who"])]
+                    if past is not None and mine:
+                        same = [y for y in want["actual_hours"] if _s(y["who"]) == _s(x["who"])]
+                        if x is not same[0]:   # 人ごとに 1 回だけ見る
+                            continue
+                        grown = _more_hours(mine, same, past.get(_s(x["who"]), 0))
+                        add += grown
+                        if not grown and abs(sum(_num(h.get("hours")) for h in mine) - sum(_num(y["hours"]) for y in same)) > 1e-9:
+                            log.append({**base, "field": "actual_hours", "now": _hours_text(mine), "new": _hours_text(same), "act": "残す（人の値）"})
+                        continue
                     done = sum(_num(h.get("hours")) for h in have if _s(h.get("who")) == _s(x["who"])) if name in totals else 0
                     if done:
                         left = _num(x["hours"]) - done
@@ -1919,7 +2048,16 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
             books = [i, *([inner[i["did"]]] if i["did"] in inner else [])]
             totals = {step for b in books if b["shape"] == NEW_SHAPE for (kind, _), step in HOUR_STEPS.items()
                       if kind == (INTERNAL_TYPE if b["internal"] else CUSTOMER_TYPE)}
-            items, log = wbs_changes(plan_now, idx, prop, totals)
+            before = {}
+            for b in books:
+                if b.get("before"):
+                    kind = INTERNAL_TYPE if b["internal"] else CUSTOMER_TYPE
+                    old = wbs_hours(b["before"]["log"])
+                    for step in {s_ for (k, _), s_ in HOUR_STEPS.items() if k == kind}:
+                        before[step] = {}
+                        for x in old.get(step) or []:
+                            before[step][x["who"]] = before[step].get(x["who"], 0) + _num(x["hours"])
+            items, log = wbs_changes(plan_now, idx, prop, totals, before)
             for x in log:
                 x["doc"] = i["doc"].get("name")
             wbs_items.update(items)
@@ -2023,7 +2161,8 @@ def pr_md(p: dict) -> str:
 
 
 def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: bool = True, keep: bool = False) -> dict:
-    """取込: 台帳を文書のフォルダの _レビュー/ に置く（同じ成果物の前の台帳と入れ替え）・社内の記録と集計を作り直す・WBS の狙った行を書く・
+    """取込: 台帳を文書のフォルダの _レビュー/ に置く（同じ成果物の前の台帳と入れ替え。途中で新しい形へ移したときは、
+    前の形の台帳も「_前の形」を付けて残す）・社内の記録と集計を作り直す・WBS の狙った行を書く・
     置いた台帳を done/{日時}/review/ に移す・作り直す。雛形は変えない。
     書く物は全部を一時のフォルダで作り終えてから置き換える（途中で落ちたら、台帳も原本も前のまま）。"""
     import datetime as dt
@@ -2049,10 +2188,15 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
         new: dict[str, pathlib.Path] = {}   # 台帳の名前 → 置く先
         for i in p["_infos"]:
             old = existing(stage, i["did"], i["internal"])
-            if old is not None:
-                old.unlink()
-                gone.append(old.name)
             name = DP.review_inner_name(i["doc"]) if i["internal"] else file_name(i["doc"])
+            if old is not None:
+                gone.append(old.name)
+                if i["moved"]:   # 途中で新しい形へ移した: 前の形の台帳は名前を変えて残し、合わせて数える
+                    kept = DP.review_past_name(name)
+                    old.replace(stage / kept)
+                    new[kept] = root / DP.OUT / DP.review_dir(i["doc"]) / kept
+                else:
+                    old.unlink()
             shutil.copy2(i["path"], stage / name)
             new[name] = root / DP.OUT / DP.review_dir(i["doc"]) / name
         analysis, added = RM.analysis_text(root, p["_infos"], p.get("_sizes") or {}) if p["_infos"] else (None, 0)

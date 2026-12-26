@@ -227,7 +227,8 @@ def unconfirmed_high(pr: dict) -> list[dict]:
     """重要度「高」で完了なのに、直した後に確かめた記録が無い指摘。今の形は確認日（回答日より前でない）、2026-12-24 の形は後の回の
     再レビュー（客先の指摘は客先の回）で見る。どちらも無い前の形の台帳は空。"""
     if pr.get("shape") == RS.NEW_SHAPE:
-        return [r for r in _live(pr) if RS._s(r.get("severity")) == "高" and RS._s(r.get("status")) == "完了"
+        # 前の形の台帳から続く指摘（_past）は、新しい台帳のレビューが後の回の再レビューに当たる
+        return [r for r in _live(pr) if RS._s(r.get("severity")) == "高" and RS._s(r.get("status")) == "完了" and not r.get("_past")
                 and ((d := RS._date(r.get("closed"))) is None or d < (RS._date(r.get("answered")) or d))]
     log = pr.get("log") or []
     if not log:

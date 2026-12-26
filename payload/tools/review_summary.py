@@ -79,14 +79,19 @@ def collect(folder: pathlib.Path, docs: list[dict], root: pathlib.Path | None = 
     paths, inner_paths = ledgers(folder), ledgers(folder, internal=True)
     by_id: dict[str, pathlib.Path] = {}
     inner_id: dict[str, pathlib.Path] = {}
+    past_of: dict[tuple[str, bool], pathlib.Path] = {}   # 途中で新しい形へ移した成果物の、前の形の台帳
     errors = []
     for found, box in ((paths, by_id), (inner_paths, inner_id)):
         for p in found:
             m = re.search(r"レビュー指摘表_(?:社内_)?" + RS.LEDGER_RE.pattern, p.name)
-            if m:
+            if m and DP.is_review_past(p):
+                past_of[m.group(1), RS.is_internal(p)] = p
+            elif m:
                 box.setdefault(m.group(1), p)
             else:
                 errors.append(f"{p.name}: どの成果物の台帳か分からない（読まない）")
+    for did, inner in [k for k in past_of if k[0] not in (inner_id if k[1] else by_id)]:   # 新しい台帳が無ければ、前の形の台帳だけを数える
+        (inner_id if inner else by_id)[did] = past_of.pop((did, inner))
     known = {str(d["id"]) for d in docs}
     order = [d for d in docs] + [{"id": i, "name": i} for i in dict.fromkeys([*by_id, *inner_id]) if i not in known]
     out_docs, findings, inner_findings, quality, inner_quality = [], [], [], [], []
@@ -111,7 +116,7 @@ def collect(folder: pathlib.Path, docs: list[dict], root: pathlib.Path | None = 
     for d in order:
         did, name = str(d["id"]), d.get("name") or str(d["id"])
         p, ip = by_id.get(did), inner_id.get(did)
-        pr, ipr = read(p), read(ip)
+        pr, ipr = (RS.joined(read(past_of[did, k]), read(x)) if x and (did, k) in past_of else read(x) for x, k in ((p, False), (ip, True)))
         live = [r for r in pr["rows"] if RS._s(r.get("what"))]
         inner_live = [r for r in ipr["rows"] if RS._s(r.get("what"))]
         ok, iok = bool(p) and not pr.get("error"), bool(ip) and not ipr.get("error")
@@ -128,10 +133,9 @@ def collect(folder: pathlib.Path, docs: list[dict], root: pathlib.Path | None = 
             other = ipr if ok and iok else None
             size = RM.size_of({"log": [*(base.get("log") or []), *((other or {}).get("log") or [])]}, record, did, root)
             inner_quality.append({"name": name, "did": did, **RM.metrics(base, size, crit, today, inner=other)})
-        if p:
-            books.append((name, did, RS.CUSTOMER_TYPE, pr, live))
-        if ip:
-            books.append((name, did, RS.INTERNAL_TYPE, ipr, inner_live))
+        for x, kind, book, rows_ in ((p, RS.CUSTOMER_TYPE, pr, live), (ip, RS.INTERNAL_TYPE, ipr, inner_live)):
+            if x:
+                books += [(name, did, kind, b, [r for r in rs if RS._s(r.get("what"))]) for b, rs in book.get("parts") or [(book, rows_)]]
         inner_findings += [row_of(name, did, r) for r in inner_live]
         f = pr.get("fields") or {}
         c = RS.counts(live, f)
@@ -181,7 +185,8 @@ def _rounds(name: str, did: str, book: dict, live: list[dict], by_round: dict, k
         if not live and not log:
             return []
         h = by_round.get((did, n, kind)) or {"review_h": 0.0, "fix_h": 0.0, "check_h": 0.0}
-        return [{"name": name, "did": did, "round": n if n == 1 else f"1〜{n}", "rtype": kind, "version": RS._s(f.get("version")),
+        first = book.get("first") or 1   # 前の形から移した台帳は、前の形の最後の回の次から
+        return [{"name": name, "did": did, "round": n if n == first else f"{first}〜{n}", "rtype": kind, "version": RS._s(f.get("version")),
                  "date": RS._date(f.get("reviewed")), "people": len(f.get("reviewers") or []),
                  **{k: h[k] for k in ("review_h", "fix_h", "check_h")},
                  "count": len(live), "fixed": sum(1 for r in live if RS._s(r.get("policy")) == "修正する")}]
@@ -333,7 +338,8 @@ def _rounds_sheet(ws, data: dict, internal: bool = False) -> None:
             ("レビュー日", 11, "date"), ("レビューした人数", 14, "int"), *((t, w, "hours") for _, t, w in hours),
             ("指摘の件数", 10, "int"), ("直した件数", 10, "int")]
     _title(ws, 1, "回と工数（社内だけ）" if internal else "回と工数",
-           "取り込んだ台帳の上の欄（工数）と指摘の表を、成果物ごとに数えた。2 回以上レビューした台帳は、工数が全部の回の合計なので 1 行にまとめる。",
+           "取り込んだ台帳の上の欄（工数）と指摘の表を、成果物ごとに数えた。回は指摘の「回」のいちばん大きい番号。2 回以上レビューした台帳は、"
+           "工数が全部の回の合計なので 1 行にまとめる。",
            [w for _, w, _ in cols])
     keys = ("name", "did", "round", "rtype", "version", "date", "people", *(k for k, _, _ in hours), "count", "fixed")
     last = _table(ws, 4, cols, [[x[k] for k in keys] for x in mine])
@@ -342,14 +348,14 @@ def _rounds_sheet(ws, data: dict, internal: bool = False) -> None:
 
 
 def _people_hours_sheet(ws, data: dict, internal: bool = False) -> None:
-    hrs = sorted(data["inner_hours" if internal else "hours"].items(), key=lambda kv: (kv[1]["role"], kv[0]))
+    hrs = sorted(data["inner_hours" if internal else "hours"].items(), key=lambda kv: (kv[1]["role"], kv[0]))   # {(人, 所属): 工数}
     hours = _hour_cols([v for _, v in hrs], (17, 14, 14))
     cols = [("氏名", 22, "text"), ("所属", 9, "center"), *((t, w, "hours") for _, t, w in hours), ("計（時間）", 12, "hours")]
     _title(ws, 1, "人ごとの工数（社内だけ）" if internal else "人ごとの工数",
            "取り込んだ台帳の工数を人ごとに足し、下で所属ごとに足した。合計は「回と工数」の合計と同じになる。", [w for _, w, _ in cols])
     keys = [k for k, _, _ in hours]
     line = lambda who, side, mine: [who, side, *(sum(v[k] for v in mine) for k in keys), sum(v[k] for v in mine for k in keys)]
-    rows = [line(who, v["role"], [v]) for who, v in hrs]
+    rows = [line(who, v["role"], [v]) for (who, _), v in hrs]
     last = _table(ws, 4, cols, rows)
     r = last + 2
     ST.excel_title(ws.cell(row=r, column=1, value="所属ごと"))

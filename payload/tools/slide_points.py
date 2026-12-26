@@ -26,6 +26,7 @@ from __future__ import annotations
 import argparse
 import difflib
 import hashlib
+import json
 import pathlib
 import re
 import sys
@@ -62,11 +63,11 @@ class Page:
     title: str
     tables: list            # [[見出しの行, 行, …], …]
     figures: dict           # {図形の名前: [文字, …]}
-    lead: object = None     # 冒頭の文の図形
+    lead: str = ""          # いま出ている冒頭の文
     fits: object = None     # fits(文) → 枠に入るか
-    room: int = 0           # 枠に入る行の数
-    slide: object = field(default=None, repr=False)
+    room: tuple = ()        # 枠に入る (行の数, 幅, 字の大きさ)
     marks: dict = field(default_factory=dict)   # 字でない中身 {図形の名前: [横の位置と幅、線のつなぎ先]}
+    at: object = field(default=None, repr=False)   # (枚, 冒頭の文の図形)
 
 
 def _flat(t) -> str:
@@ -78,8 +79,8 @@ def _tight(t) -> str:
     return re.sub(r"\s+", "", unicodedata.normalize("NFKC", _flat(t)))
 
 
-def pages(prs, room=None) -> list[Page]:
-    """目次より後の、冒頭の文の枠を持つ枚。room(図形) → (枠に入る行の数, fits)。"""
+def pages(prs, room=None, fits=None) -> list[Page]:
+    """目次より後の、冒頭の文の枠を持つ枚。room(図形) → 枠に入る (行の数, 幅, 字の大きさ)。fits(文, 枠) → 入るか。"""
     out = []
     for no, s in enumerate(prs.slides, 1):
         by = {x.name: x for x in reversed(list(s.shapes))}
@@ -99,10 +100,14 @@ def pages(prs, room=None) -> list[Page]:
                 name = re.sub(r"\s*\d+$", "", x.name.split(":")[0])
                 if name not in SKIP:
                     figures.setdefault(name, []).append(_flat(x.text_frame.text))
-        n, fits = room(by[LEAD]) if room else (0, None)
+        space = room(by[LEAD]) if room else ()
         out.append(Page(no, re.sub(r"^[\d.\-]+\s+", "", _flat(by["見出し"].text_frame.text)), _flat(title.text) if title is not None else "",
-                        tables, figures, by[LEAD], fits, n, s, marks))
+                        tables, figures, _flat(by[LEAD].text_frame.text), _fitter(fits, space), space, marks, (s, by[LEAD])))
     return out
+
+
+def _fitter(fits, space):
+    return (lambda t: fits(t, space)) if fits and space else None
 
 
 def _sha(t: str) -> str:
@@ -308,41 +313,44 @@ def check_text(p: dict, page: Page) -> list[str]:
     out += [f"「{q}」がこの枚の表・図に無い" for q in re.findall(r"「([^「」]+)」", t) if _tight(q) not in body]
     out += _numbers(id_shapes.PROSE_RE.sub("", t), page, p.get("count") or {})
     if page.fits and not page.fits(t):
-        out.append(f"長すぎて枠（{page.room} 行）に入らない")
+        out.append(f"長すぎて枠（{page.room[0]} 行）に入らない")
     return out
 
 
 # ---------------------------------------------------------------- スライドへ入れる
-def apply(prs, points: list[dict], put, room, borrowed: list[dict] = ()) -> dict:
-    """要点の文を枚に入れ、前の枚と同じ文を消す。put(枚, 図形, 文): 同じ枠・同じ字で差し替える（文が空なら消す）。
-    borrowed: もとの文書の文（サブシステムごとに分けた版で、同じ行の載る枚に使う。当たらなくても誤りにしない）。
-    返す: {placed: 入れた数, bad: [書き直し・誤り], empty: [(枚の番号, 目次の項目)], pages}"""
-    pgs = pages(prs, room)
+def judge(pgs: list[Page], points: list[dict], borrowed: list[dict] = ()) -> dict:
+    """どの枚に何を出すかを決める。borrowed: もとの文書の文（サブシステムごとに分けた版で、同じ行の載る枚に使う。当たらなくても誤りにしない）。
+    返す: {put: [(枚, 文。空なら消す)], placed: 入れる数, bad: [書き直し・誤り], empty: [(枚の番号, 目次の項目)]}"""
     placed, left = match([p for p in points if p["text"]], pgs)
-    for no, p in match([p for p in borrowed if p["text"]], [g for g in pgs if g.no not in placed])[0].items():
-        placed[no] = p
+    placed.update(match([p for p in borrowed if p["text"]], [g for g in pgs if g.no not in placed])[0])
     bad = [f"{p['section']}: 書き直しが要る（{_changed(p, nearest(p, pgs))}）「{p['text'][:30]}…」" for p in left]
     seen: dict[str, int] = {}
-    empty, n = [], 0
+    put, empty, n = [], [], 0
     for g in pgs:
-        p, text = placed.get(g.no), _tight(g.lead.text_frame.text)
+        p = placed.get(g.no)
         if p is not None:
-            errs = check_text(p, g)
             first = seen.get(_tight(p["text"]))
-            if first:
-                errs.append(f"{first} 枚目と同じ文である")
-            bad += [f"{g.section}（{g.no} 枚目）: {e}" for e in errs]
+            bad += [f"{g.section}（{g.no} 枚目）: {e}" for e in check_text(p, g) + ([f"{first} 枚目と同じ文である"] if first else [])]
             if not first:
-                put(g.slide, g.lead, p["text"])
+                put.append((g, p["text"]))
                 seen[_tight(p["text"])] = g.no
                 n += 1
                 continue
-        if p is not None or text in seen:   # 前の枚と同じ文は繰り返さない
-            put(g.slide, g.lead, "")
+        if p is not None or _tight(g.lead) in seen:   # 前の枚と同じ文は繰り返さない
+            put.append((g, ""))
             empty.append((g.no, g.section))
         else:
-            seen[text] = g.no
-    return {"placed": n, "bad": bad, "empty": empty, "pages": pgs}
+            seen[_tight(g.lead)] = g.no
+    return {"put": put, "placed": n, "bad": bad, "empty": empty}
+
+
+def apply(prs, points: list[dict], put, room, fits, borrowed: list[dict] = ()) -> dict:
+    """要点の文を枚に入れ、前の枚と同じ文を消す。put(枚, 図形, 文): 同じ枠・同じ字で差し替える（文が空なら消す）。"""
+    pgs = pages(prs, room, fits)
+    res = judge(pgs, points, borrowed)
+    for g, text in res.pop("put"):
+        put(*g.at, text)
+    return {**res, "pages": pgs}
 
 
 # ---------------------------------------------------------------- 書く所を作る・確かめる
@@ -372,17 +380,45 @@ def _plan(root: pathlib.Path, doc: str | None) -> list[tuple]:
     return [x for x in plan if doc in (None, x[0])]
 
 
-def _rendered(root, mapping, variant=None) -> dict:
+CACHE = ".claude/state/tmp/slide-points"   # 枚の中身の控え（Git に入らない）
+
+
+def _key(root: pathlib.Path, mapping, variant) -> str:
+    """控えの鍵: 生成器と、要点の文のほかの原本の全部。どれかが変われば描き直す。"""
     import render_slides as RS
-    with tempfile.TemporaryDirectory() as d:
-        return RS.render(pathlib.Path(root), pathlib.Path(d), pathlib.Path(mapping), file_name="x.pptx", variant=variant)
+    h = hashlib.sha256(f"{RS.generator_digest(mapping, variant=variant)}{sorted((variant or {}).items(), key=str)}".encode())
+    for f in [root / "project.yaml", *sorted((root / "docs").rglob("*.yaml")), *sorted((root / "specs").rglob("*.yaml"))]:
+        rel = f.relative_to(root).as_posix()
+        if f.is_file() and not rel.startswith(DIR + "/"):
+            h.update(rel.encode() + b"\0" + f.read_bytes())
+    return h.hexdigest()
+
+
+def survey(root, mapping, variant=None) -> dict:
+    """枚の中身を読み、要点の文を当てる。{doc, slides, pages, placed, bad, empty}。
+    原本と生成器が前と同じなら、枚の中身は控えから読む（文だけを直して確かめるたびに描き直さない）。"""
+    import render_slides as RS
+    root = pathlib.Path(root)
+    doc, *base = RS.points_docs(mapping, variant)
+    f, key = root / CACHE / f"{doc}.json", _key(root, mapping, variant)
+    old = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
+    if old.get("key") != key:
+        with tempfile.TemporaryDirectory() as d:
+            res = RS.render(root, pathlib.Path(d), pathlib.Path(mapping), file_name="x.pptx", variant=variant)
+        names = ("no", "section", "title", "tables", "figures", "lead", "room", "marks")
+        old = {"key": key, "slides": res["slides"], "pages": [{k: getattr(g, k) for k in names} for g in res["points"]["pages"]]}
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
+    pgs = [Page(**x, fits=_fitter(RS.lead_fits, x["room"])) for x in old["pages"]]
+    got = judge(pgs, load(root, doc), [p for d in base for p in load(root, d)])
+    return {"doc": doc, "slides": old["slides"], "pages": pgs, **{k: got[k] for k in ("placed", "bad", "empty")}}
 
 
 def refresh(root, mapping, variant=None, extra=()) -> dict:
     """書く所を作り直す: 当たる文は残し、行が変わった文は before に移して空にし、空の枚の書く所を足す。
     extra: 空でなくても書く所を作る枚の番号。返す: {file, todo: 文が空の数, moved: before に移した数, orphan: 当たる枚の無い文の数}。"""
-    res = _rendered(root, mapping, variant)
-    doc, pgs = res["doc"], res["points"]["pages"]
+    res = survey(root, mapping, variant)
+    doc, pgs = res["doc"], res["pages"]
     placed, left = match(load(root, doc), pgs)
     out = {no: {k: v for k, v in p.items() if k != "before" or not p["text"]} for no, p in placed.items()}
     moved, orphans = 0, []
@@ -394,7 +430,7 @@ def refresh(root, mapping, variant=None, extra=()) -> dict:
             moved += 1
         elif was:   # 人が書いた文は黙って消さない
             orphans.append(p)
-    want = {no for no, _ in res["points"]["empty"]} | set(extra)
+    want = {no for no, _ in res["empty"]} | set(extra)
     for g in pgs:
         if g.no in want and g.no not in out:
             out[g.no] = {"section": g.section, "text": "", "rows": items(g)}
@@ -405,14 +441,14 @@ def refresh(root, mapping, variant=None, extra=()) -> dict:
 
 def listing(doc: str, res: dict) -> str:
     """空の枚と、その枚に載っている行の一覧（Markdown）。"""
-    pgs = {g.no: g for g in res["points"]["pages"]}
-    empty = res["points"]["empty"]
+    pgs = {g.no: g for g in res["pages"]}
+    empty = res["empty"]
     out = [f"# {doc}: 要点の文を書く枚 {len(empty)} 枚（全 {res['slides']} 枚）", "", "| 枚 | 目次の項目 | 題 | 入る行の数 | 載っている行・図 |", "|---|---|---|---|---|"]
     for no, sec in empty:
         g = pgs[no]
         says = {f"図の{k}": "・".join(v) for k, v in g.figures.items()}
         on = "<br>".join((f"{x}: {says[x][:120]}" if x in says else x).replace("|", "／") for x in items(g))
-        out.append(f"| {no} | {sec} | {g.title} | {g.room} | {on} |")
+        out.append(f"| {no} | {sec} | {g.title} | {g.room[0]} | {on} |")
     return "\n".join(out)
 
 
@@ -434,17 +470,16 @@ def main(argv=None) -> int:
                 r = refresh(root, mp, variant, a.page)
                 print(f"{doc}: 文を書く所 {r['todo']} か所（うち行が変わって書き直す文 {r['moved']}）・当たる枚の無い文 {r['orphan']} つ → {r['file'].relative_to(root)}")
                 continue
-            res = _rendered(root, mp, variant)
+            res = survey(root, mp, variant)
             if a.cmd == "list":
                 print(listing(doc, res))
                 continue
-            pt = res["points"]
-            for b in pt["bad"]:
+            for b in res["bad"]:
                 print(f"  誤り: {doc} {b}")
             if a.all:
-                print("".join(f"  文が無い: {doc} {sec}（{no} 枚目）\n" for no, sec in pt["empty"]), end="")
-            print(f"{doc}: 要点の文 {pt['placed']}・誤り {len(pt['bad'])}・文の無い枚 {len(pt['empty'])}（全 {res['slides']} 枚）")
-            ng += len(pt["bad"]) + (len(pt["empty"]) if a.all else 0)
+                print("".join(f"  文が無い: {doc} {sec}（{no} 枚目）\n" for no, sec in res["empty"]), end="")
+            print(f"{doc}: 要点の文 {res['placed']}・誤り {len(res['bad'])}・文の無い枚 {len(res['empty'])}（全 {res['slides']} 枚）")
+            ng += len(res["bad"]) + (len(res["empty"]) if a.all else 0)
     except PointsError as e:
         print(f"誤り: {e}")
         return 1

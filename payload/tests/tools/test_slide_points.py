@@ -202,7 +202,7 @@ def test_文の原本を直したら_作り直しが要ると出る(case, tmp_pa
 # ---------------------------------------------------------------- 文の検査
 PAGE = SP.Page(no=1, section="体制", title="体制（2/3）", tables=[[["組", "人数", "頻度", "日"], ["要件定義チーム", "6 人", "週 1 回（案）", "2027-11-30"],
                                                                   ["設計と実装のチーム", "14 人", "月 1 回", "2027-10"], ["保守", "14 人", "隔週（案）", "TBD"], ["移行のチーム", "5 人", "週 1 回（案）", "2027-12"]]],
-               figures={}, fits=lambda t: len(t) <= 110)
+               figures={}, fits=lambda t: len(t) <= 110, room=(2, 0, 12))
 
 
 def _bad(text, **kw):
@@ -272,7 +272,7 @@ def test_どの枚にも無い行の文は_消さずに残し_当たる枚が無
     root, mp = case
     lost = {"section": "無くなった節", "rows": {"xyz": "00000000"}, "text": "無くなった表の要点である。"}
     SP.save(root, "DOC-P01", [lost])
-    assert "どの枚にも無い" in SP._rendered(root, mp)["points"]["bad"][0]
+    assert "どの枚にも無い" in SP.survey(root, mp)["bad"][0]
     assert SP.refresh(root, mp)["orphan"] == 1
     assert SP.load(root, "DOC-P01")[-1]["text"] == lost["text"]
 

@@ -1169,10 +1169,13 @@ class with_lead:
 
 
 def lead_room(x):
-    """冒頭の文の枠に入る行の数と、文が入るかを見る関数（slide_points.py が使う）。"""
+    """冒頭の文の枠に入る (行の数, 幅, 字の大きさ)。slide_points.py が使う。"""
     pt = next(r.font.size for p in x.text_frame.paragraphs for r in p.runs) / Pt(1)
-    n = int(x.height / Pt(pt * 1.3))
-    return n, lambda t: est_lines(LB.end_maru(t), x.width - Inches(0.08), pt) <= n
+    return int(x.height / Pt(pt * 1.3)), int(x.width), pt
+
+
+def lead_fits(text, room) -> bool:
+    return est_lines(LB.end_maru(text), room[1] - Inches(0.08), room[2]) <= room[0]
 
 
 def put_lead(slide, old, text):
@@ -3971,7 +3974,7 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     deck.finish()
     humanize_deck(prs)
     own, *base = points_docs(mapping_path, variant)
-    points = SP.apply(prs, SP.load(root, own), put_lead, lead_room, [p for d in base for p in SP.load(root, d)])
+    points = SP.apply(prs, SP.load(root, own), put_lead, lead_room, lead_fits, [p for d in base for p in SP.load(root, d)])
     _fix_props(prs, doc["title"])
     out.mkdir(parents=True, exist_ok=True)
     path = out / (file_name or f"{doc['id']}_{doc.get('file_name', 'slides')}.pptx")

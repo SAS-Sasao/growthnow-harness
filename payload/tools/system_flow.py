@@ -712,6 +712,8 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float, k: float = 1.0) -> tup
         lead = "" if human else no + (f"{text}\n" if n["kind"] != "decision" else "")   # 番号と手順の文は先頭の箱に（同じ機能の手順を見分ける）
         if n["screen"]:
             b = _box(f"{key}-screen", "screen", mx, main_w, lead + _names(n, "screen"), extra=9)
+            if "shown" in n or "shown_data" in n:   # 円筒と同じく、Excel の印刷で行の数だけ縮む分を余らせる（操作の多い画面で、上下の行が枠にかかる）
+                b["h"] = max(b["h"], len(b["lines"]) * (LH + 1.0) + 4.0 + 9.0)
             used.append(b)
             lead = ""
         funcs = "shown_func" if "shown_func" in n else "func"

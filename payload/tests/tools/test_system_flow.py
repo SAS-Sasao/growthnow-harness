@@ -1005,6 +1005,21 @@ def test_スライドの線に影を付けない():
         assert refs and set(refs) == {"0"}, refs
 
 
+@pytest.mark.parametrize("flows", [None, {"items": []}])
+def test_操作を書いていない手順も_CRUDで書くテーブルと読むテーブルに分ける(flows):
+    d, ents, _ = _design_data()
+    d["system-flows"] = flows
+    ents.append({"id": "EN-002", "name": "商品", "table": "products"})
+    d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})
+    d["crud"]["items"] += [{"fn": "FN-002", "entity": "商品", "ops": "R"}, {"fn": "FN-005", "entity": "商品", "ops": "R"}]
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    rows = {r["func"]: r for r in sf.table_rows(d, m)}
+    assert (rows["受注の登録"]["data"], rows["受注の登録"]["read"]) == ("受注（orders） C", "受注（orders）・商品（products）")
+    assert (rows["受注の確定"]["data"], rows["受注の確定"]["read"]) == ("該当なし", "商品（products）")   # 読むだけの手順。原本に書いてあるので未記載ではない
+    cans = [s["lines"] for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data"]
+    assert ["受注 C"] in cans and not any("商品" in x for c in cans for x in c), cans
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

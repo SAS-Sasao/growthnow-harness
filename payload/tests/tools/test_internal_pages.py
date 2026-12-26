@@ -303,7 +303,8 @@ def test_見積内訳は_参画者の表が架空でも_公開のサイトには
 
 
 BAD_DATES = ["TBD", "未定", "-", False, "2099-01-01", "2026-02-30", "2026/12/25", "", None]
-BAD_REASONS = ["TBD", "未定", "未決", "-", "ー", "なし", " ", [], None]
+BAD_REASONS = ["TBD", "未定", "未決", "-", "ー", "なし", " ", [], None, "未定です", "TBD（後で決める）", "確認中", "確認中です。", "検討中", "調整中のため",
+               "?", "？", "…", "なし。", "　"]
 
 
 def test_決めた日が日付でないか先の日_理由が未定の語だけなら_出すの行は効かず_検査がエラーにする(tmp_path):
@@ -434,6 +435,11 @@ def test_公開の関門_目録やテーラリングを壊しても_公開の木
         ("見積内訳の印が無い", BOTH_OPEN, {"DOC-P90": {"holds_private": None}}, {"DOC-X05"}),
         ("見積内訳の印の鍵の書き違い", BOTH_OPEN, {"DOC-P90": {"holds_private": None, "hold_private": ["単金"]}}, {"DOC-X05"}),
         ("案件概要の印が無い", BOTH_OPEN, {"DOC-X05": {"holds_private": None}}, set()),
+        ("行なし・案件概要の audience が無い", "items: []\n", {"DOC-X05": {"audience": None}}, set()),
+        ("行なし・案件概要の audience の鍵の書き違い", "items: []\n", {"DOC-X05": {"audience": None, "audiense": "社内"}}, set()),
+        ("行なし・案件概要の audience が客先", "items: []\n", {"DOC-X05": {"audience": "客先"}}, set()),
+        ("行なし・案件概要の audience の値の書き違い", "items: []\n", {"DOC-X05": {"audience": "社内用"}}, set()),
+        ("架空でない案件・案件概要の audience が無い", BOTH_OPEN, {"DOC-X05": {"audience": None, "holds_private": ["個人の名前", "単金"]}}, set()),
         ("案件概要の印の書き違い", BOTH_OPEN, {"DOC-X05": {"holds_private": ["個人名"]}}, set()),
         ("案件概要の決めた日が未定", OPEN_ROW + X05_OPEN.replace("items:\n", "").replace("decided_on: 2026-12-25}\n", "decided_on: 未定}\n"), {}, set()),
     ]
@@ -448,6 +454,7 @@ def test_公開の関門_目録やテーラリングを壊しても_公開の木
         site = tmp_path / f"_pub{i}"
         build_pages.build(out, [], site)
         assert _internal_in(site) == want, label
+        assert {n for n in ("DOC-X05", "DOC-P90") if [x for x in site.rglob(f"{n}_*") if x.is_file()]} == want, label   # 印に依らずファイルの名前でも見る
         priv = tmp_path / f"_priv{i}"
         build_pages.build(out, [], priv, private=True)
         assert "DOC-X05" not in want or (priv / X05_DIR / "DOC-X05_案件概要.html").exists(), label   # 非公開のサイトでも落ちない
@@ -619,3 +626,230 @@ def test_PJ_計画書のフォルダの表と_N5_は_公開に出すと決めた
     assert "DOC-X05_案件概要.html" in n5()
     tailoring(root, "items: []\n")
     assert "DOC-X05_案件概要.html" not in n5()
+
+
+# ---------------------------------------------------------------- 途中のコミットで消えていた試験（戻した）
+def test_成果物一覧の頁の見出しは目録の_pages_entry_で決め_無ければ社内向けの文書の見出し():
+    import render
+    plain = {"id": "DOC-P90", "name": "見積内訳（社内用）"}
+    entry = {"id": "DOC-X05", "name": "案件概要", "pages_entry": "はじめて参画する方へ"}
+    got = render.internal_pages_html([(entry, ["90-社内/DOC-X05_案件概要.html"]), (plain, ["10-PJ管理/DOC-P90_見積内訳_社内用.pptx"])])
+    assert got.index("はじめて参画する方へ") < got.index("社内向けの文書（Pages に出すと決めたもの）")
+    assert 'href="90-社内/DOC-X05_案件概要.html"' in got and 'href="10-PJ管理/DOC-P90_見積内訳_社内用.pptx"' in got
+    assert render.internal_pages_html([]) == ""
+
+
+# ---------------------------------------------------------------- 関連の図の更新漏れ（N7）
+def test_N7_図に出るのに線の無い文書と_相手も理由も無い_map_false_を出す():
+    import map_lint
+    cat = yaml.safe_load(textwrap.dedent("""
+        documents:
+          - {id: DOC-R01, name: 業務要件定義書, phase: 要件定義, feeds: [DOC-R02]}
+          - {id: DOC-R02, name: システム要件定義書, phase: 要件定義}
+          - {id: DOC-R12, name: ステークホルダー一覧, phase: 要件定義}
+          - {id: DOC-X02, name: 用語集, phase: 横断}
+          - {id: DOC-X01, name: 成果物一覧, phase: 横断, map: false}
+          - {id: DOC-X04, name: 成果物定義書, phase: 横断, map: false, map_reason: 全部の文書の定義を持つ}
+          - {id: DOC-D05, name: 画面設計書, phase: 設計, map: false, map_with: DOC-R02}
+          - {id: DOC-R99, name: 廃止した文書, phase: 要件定義, status: 廃止}
+    """))
+    got = map_lint.findings(cat)
+    assert sorted(i for i, _m in got) == ["DOC-R12", "DOC-X01"]          # 共通の列・相手の箱のある map: false・廃止は見ない
+    assert all("map_reason" in m for _i, m in got)
+
+
+def test_N7_同梱の目録は_図の更新漏れが_0_件():
+    import map_lint
+    cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))
+    assert map_lint.findings(cat) == []
+
+
+def test_N7_は_spec_check_のエラーで_検査の重さの表と方法の台帳にある(tmp_path):
+    import spec_check
+    import test_spec_check as T
+    root = T.make(tmp_path, {})
+    cat = root / "docs/documents.yaml"
+    data = yaml.safe_load(cat.read_text(encoding="utf-8"))
+    data["documents"].append({"id": "DOC-R98", "name": "線の無い文書", "phase": "要件定義"})
+    cat.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    got = [i for i in spec_check.run(root, None, False).items if i["code"] == "N7"]
+    assert [(i["level"], "DOC-R98" in i["msg"]) for i in got] == [("error", True)]
+    levels = yaml.safe_load((ROOT / "templates/standards/check-levels.yaml").read_text(encoding="utf-8"))
+    assert "N7" in levels["levels"]
+    led = (ROOT / "templates/standards/methods.yaml").read_text(encoding="utf-8")
+    assert re.search(r"target: N7\b", led)
+
+
+def test_K5_は社内向けの文書を_ID_で厳密に除き_同じフォルダの客先向けのファイルと似た_ID_は見る(tmp_path):
+    import spec_check
+    import test_estimate as E
+    root = E.make(tmp_path, {E.EST: E.EST_BODY, E.FR: E.FR_BODY})
+    E.write_est(root, rates=E.RATES)
+    tailoring(root, OPEN_ROW)
+    folder = root / "deliverables" / P90_DIR
+    folder.mkdir(parents=True)
+    (folder / "DOC-P90_見積内訳_社内用.html").write_text("<p>PM は 1,600,000 円</p>", encoding="utf-8")       # 社内向け（出すと決めた）
+    (folder / "DOC-P01_PJ計画書_写し.html").write_text("<p>PM は 1,600,000 円</p>", encoding="utf-8")       # 同じフォルダの客先向け
+    (folder / "DOC-P90-DS_見積内訳_様式.html").write_text("<p>PM は 1,600,000 円</p>", encoding="utf-8")    # 似た ID の別の文書
+    where = {i["where"].rsplit("/", 1)[-1] for i in spec_check.run(root, None, False).items if i["code"] == "K5"}
+    assert "DOC-P90_見積内訳_社内用.html" not in where
+    assert {"DOC-P01_PJ計画書_写し.html", "DOC-P90-DS_見積内訳_様式.html"} <= where
+
+
+def test_出すと決めた社内向けの文書の_HTML_の頁の上に社内向けと分かる_1_行を出す(tmp_path):
+    import render
+    page = "<!doctype html><html><head></head><body class=\"doc\"><h1>案件概要</h1></body></html>"
+    got = render.mark_internal_page(page)
+    assert got.count(render.INTERNAL_NOTE) == 1 and got.index(render.INTERNAL_NOTE) < got.index("<h1>")
+    assert render.mark_internal_page(got) == got                                        # 作り直しても 1 行のまま
+    out = tmp_path / "deliverables"
+    (out / "90-社内").mkdir(parents=True)
+    (out / "90-社内/DOC-X05_案件概要.html").write_text(page, encoding="utf-8")
+    (out / "90-社内/DOC-R01_業務要件定義書.html").write_text(page, encoding="utf-8")
+    shown = {"id": "DOC-X05", "audience": "社内", "tailoring": {"pages": "出す"}}
+    plain = {"id": "DOC-R01"}
+    render.mark_internal_files(out, [(shown, ["90-社内/DOC-X05_案件概要.html"]), (plain, ["90-社内/DOC-R01_業務要件定義書.html"])])
+    assert render.INTERNAL_NOTE in (out / "90-社内/DOC-X05_案件概要.html").read_text(encoding="utf-8")
+    assert render.INTERNAL_NOTE not in (out / "90-社内/DOC-R01_業務要件定義書.html").read_text(encoding="utf-8")
+
+
+# ---------------------------------------------------------------- 独立レビュー（2 回目）の指摘
+def test_案件概要は目録の_audience_に依らず社内向けで_客先向けの一覧と名前の決まりから外れない(tmp_path):
+    root = _x05_case(tmp_path, names=None)
+    tailoring(root, "items: []\n")
+    for kw in ({"audience": None}, {"audience": None, "audiense": "社内"}, {"audience": "客先"}, {"audience": ""}):
+        _catalog_edit(root, "DOC-X05", **{"audiense": None, **kw})
+        assert tailor.internal(x05(root)) and not tailor.published(x05(root)), kw
+
+
+def test_同じ文書の行が_2_つあるときは出さない側を採る(tmp_path):
+    root = _x05_case(tmp_path)
+    shown = X05_OPEN.replace("items:\n", "")
+    for other in ("  - {doc: DOC-X05, pages: 出さない, reason: やめた, decided_on: 2026-12-25}\n", "  - {doc: DOC-X05, reason: 作る理由}\n"):
+        for rows in (shown + other, other + shown):
+            tailoring(root, "items:\n" + rows)
+            assert not tailor.published(x05(root)), rows
+    tailoring(root, "items:\n" + shown + shown)
+    assert tailor.published(x05(root))                                       # どちらも出すなら出す
+    tailoring(root, "items:\n  - {doc: DOC-R01, pages: 出さない}\n  - {doc: DOC-R01, pages: 出す}\n")   # 客先向けの文書も同じ
+    cat, _ = render_forms.load_catalog(root)
+    assert not tailor.published(next(d for d in cat["documents"] if d["id"] == "DOC-R01"))
+
+
+def test_公開に出す版の案件概要は_内部の問合せの_ID_を決定の記録と同じ言い方に隠す(tmp_path):
+    import render
+    root = _x05_case(tmp_path)
+    q = next(p for p in (root / "docs").rglob("inquiries.yaml"))
+    doc = yaml.safe_load(q.read_text(encoding="utf-8"))
+    doc["items"].append({"id": "INQ-901", "question": "社内だけの相談", "answer_by": "内部"})
+    q.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run = root / "docs/00-project/runs/2026-12-20-design.yaml"
+    run.parent.mkdir(parents=True, exist_ok=True)
+    run.write_text("run_id: 2026-12-20-design\ndesign_issues: [並び順は INQ-901 の答えを待つ]\n", encoding="utf-8")
+    out = root / "deliverables"
+    tailoring(root, X05_OPEN)
+    render.render(root, out, today="2027-06-05")
+    text = (out / X05_DIR / "DOC-X05_案件概要.html").read_text(encoding="utf-8")
+    assert "INQ-901" not in text and "社内確認中 の答えを待つ" in text and "社内だけの相談" not in text
+    tailoring(root, "items: []\n")
+    render.render(root, out, today="2027-06-05")
+    assert "INQ-901" in (out / X05_DIR / "_DOC-X05_案件概要.html").read_text(encoding="utf-8")      # 社内の版は番号で追える
+
+
+def _x05_page(root: pathlib.Path, body: str) -> pathlib.Path:
+    """人が手で直した（または古い）公開の名前の案件概要を置く。"""
+    p = root / "deliverables" / X05_DIR / "DOC-X05_案件概要.html"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(f"<html><body><p>{tailor.INTERNAL_NOTE}</p><p>{body}</p></body></html>", encoding="utf-8")
+    return p
+
+
+def test_組み立ては_出さないと決めた案件概要の公開の名前のファイルを_手直しの有無に依らず外す(tmp_path, capsys):
+    import build_pages
+    import render
+    root = _issue_case(tmp_path, "照会の並び順")
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-25", office_fit="off")
+    page = out / X05_DIR / "DOC-X05_案件概要.html"
+    page.write_text(page.read_text(encoding="utf-8") + "<!-- 手直し -->", encoding="utf-8")
+    assert build_pages.build(out, [], tmp_path / "s0") == 0 and (tmp_path / "s0" / X05_DIR / page.name).exists()
+    for i, rows in enumerate(("items: []\n", X05_OPEN.replace("pages: 出す", "pages: 出さない"),
+                              X05_OPEN.replace("pages: 出す", "create: 作成しない, pages: 出す"))):
+        tailoring(root, rows)
+        render.render(root, out, today="2026-12-25", office_fit="off")
+        _x05_page(root, "前に出した版")
+        site = tmp_path / f"s{i + 1}"
+        assert build_pages.build(out, [], site) == 0, rows                  # 外せば足りる。止めると、前に出した版が載ったままになる
+        assert not [p for p in site.rglob("*DOC-X05*") if p.is_file()], rows
+        assert "DOC-X05" in capsys.readouterr().err                          # 外したことは知らせる
+
+
+def test_組み立ても案件概要の本文の金額を見て_数を出さずに知らせる(tmp_path, capsys):
+    import build_pages
+    root = _issue_case(tmp_path, "照会の並び順")
+    _x05_page(root, "照会の並び順")
+    assert build_pages.build(root / "deliverables", [], tmp_path / "ok") == 0
+    _x05_page(root, "PM の単金 1,600,000 円")
+    site = tmp_path / "ng"
+    assert build_pages.build(root / "deliverables", [], site) == 1
+    assert not [p for p in site.rglob("*DOC-X05*") if p.is_file()]
+    err = capsys.readouterr().err
+    assert "DOC-X05" in err and "1,600,000" not in err                        # 公開のリポジトリでは実行の記録も誰でも読める
+    _x05_page(root, "照会の並び順").rename(root / "deliverables" / X05_DIR / "DOC-X05_案件概要の控え.xlsx")
+    assert build_pages.build(root / "deliverables", [], tmp_path / "ng2") == 1   # 本文を確かめられない形は載せない
+
+
+def test_止まった_PR_はプレビューだけ外して知らせ_main_とほかの_PR_は載せる(tmp_path, capsys):
+    import build_pages
+    main, good, bad, stop = (_issue_case(tmp_path / n, "照会の並び順") for n in ("main", "good", "bad", "stop"))
+    for r in (main, good):
+        _x05_page(r, "照会の並び順")
+    _x05_page(bad, "PM の単金 1,600,000 円")
+    _x05_page(stop, "照会の並び順")
+    hidden = stop / "deliverables" / P90_DIR / "_DOC-P90_見積内訳_社内用.pptx"
+    hidden.parent.mkdir(parents=True)
+    hidden.write_bytes(b"x")
+    (stop / "deliverables" / build_pages.LIST).write_text(f"{P90_DIR}/{hidden.name}\t{build_pages.STOP}\n", encoding="utf-8")
+    site = tmp_path / "_site"
+    pr = [("7", good / "deliverables", "良い版"), ("8", bad / "deliverables", "単金の版"), ("9", stop / "deliverables", "見積を出す版")]
+    assert build_pages.build(main / "deliverables", pr, site) == 0
+    assert (site / X05_DIR / "DOC-X05_案件概要.html").exists() and (site / "pr/7" / X05_DIR / "DOC-X05_案件概要.html").exists()
+    assert not (site / "pr/8").exists() and not (site / "pr/9").exists()
+    idx = (site / "index.html").read_text(encoding="utf-8")
+    assert 'href="pr/7/"' in idx and "pr/8" not in idx and "pr/9" not in idx                     # 切れるリンクを置かない
+    got = capsys.readouterr()
+    assert [x for x in got.out.splitlines() if x.startswith("::warning") and "No.8" in x]        # 実行の画面に出る知らせ
+    assert [x for x in got.out.splitlines() if x.startswith("::warning") and "No.9" in x]
+    assert "1,600,000" not in got.out + got.err
+    assert build_pages.build(bad / "deliverables", pr[:1], tmp_path / "_site2") == 1             # main の側で止まれば今までどおり失敗
+
+
+def test_Pages_の_workflow_は_PyYAML_を入れて組み立て_プレビューの原本も渡す():
+    wf = yaml.safe_load((ROOT / ".github/workflows/docs-pages.yml").read_text(encoding="utf-8"))
+    steps = wf["jobs"]["build"]["steps"]
+    at = next(i for i, x in enumerate(steps) if "build_pages.py" in str(x.get("run")))
+    assert re.search(r"uv run --no-project --with pyyaml==[\d.]+ python main/tools/build_pages\.py ", steps[at]["run"])
+    uv = [i for i, x in enumerate(steps) if str(x.get("uses", "")).startswith("astral-sh/setup-uv@")]
+    assert uv and uv[0] < at and steps[uv[0]].get("if") == steps[at].get("if")                   # 組み立てる回には必ず uv がある
+    assert re.search(r"git -C main archive FETCH_HEAD deliverables docs\b", steps[at]["run"])      # 案件概要の本文を、その PR の原本で確かめる
+
+
+def test_Pages_の組み立ては_PyYAML_だけで動く(tmp_path):
+    """workflow は PyYAML だけを入れて呼ぶ。openpyxl・python-pptx などを読み込むと、サイト全体が配信されなくなる。"""
+    import subprocess
+    root = _issue_case(tmp_path, "照会の並び順")
+    _x05_page(root, "照会の並び順")
+    code = textwrap.dedent(f"""
+        import sys
+        class Deny:
+            def find_spec(self, name, path=None, target=None):
+                if name.split(".")[0] in ("openpyxl", "pptx", "docx", "lxml", "PIL", "jsonschema"):
+                    raise ModuleNotFoundError(name)
+        sys.meta_path.insert(0, Deny())
+        sys.path.insert(0, {str(ROOT / "tools")!r})
+        import build_pages
+        sys.exit(build_pages.main_cli(["--main", {str(root / "deliverables")!r}, "--out", {str(tmp_path / "s")!r}]))
+    """)
+    p = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    assert (tmp_path / "s" / X05_DIR / "DOC-X05_案件概要.html").exists()

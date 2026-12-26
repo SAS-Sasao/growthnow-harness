@@ -173,6 +173,7 @@ FILE_LABELS["migration-runbook.yaml"] = {
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
 # 2026-12-24 システム化業務フロー（手順の screen・data の上書き）
 LABELS.update({"screen": "画面", "counterpart": "相手"})
+LABELS.update({"operation": "画面の操作", "batch": "起動するバッチ", "writes": "書くテーブル"})   # システム化業務フローの操作（system-flows.yaml）
 LABELS.update({"on": "確かめた日"})   # 影響の確かめの記録（impact-reviews の on。YAML 1.1 で真偽値に化けないよう引用符で囲む）
 LABELS.update({"ran": "回した記録", "with": "回した相手"})   # 外部結合のパターンの回した記録（ran の with・on・result）
 LABELS.update({"partners": "相手と環境", "window": "相手の窓口", "ready": "相手の準備"})   # 外部結合テストの原本（external-tests.yaml）

@@ -235,8 +235,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>AI のチームが成果物を作るときに照らす、分野の実務の方法の一覧である。原本は <code>payload/templates/standards/methods.yaml</code>、この頁は <code>payload/tools/methods.py sync</code> が台帳から作る（手で直さない）。</p>
 <p>状態は宣言しない。方法の「求めること」の項目ごとに、確かめる検査と、その検査の番号がわざと崩した見本で出ることを確かめる単体テストがあるかから、道具が計算する（全部の項目 → 当てた、1 つ以上 → 一部、0 → 未）。出典の本文を確かめていない方法と、出典が第三者の転載だけの方法は、当てた にしない。出典の題・版・URL は <a href="./sources.html">出典の一覧</a>。</p>
 <ul>
-<li>当て率: <strong>20 / 115</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
-<li>状態の内訳: 当てた 6・一部 14・未 95・当てない 3・置き換え 0</li>
+<li>当て率: <strong>21 / 116</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
+<li>状態の内訳: 当てた 7・一部 14・未 95・当てない 3・置き換え 0</li>
 <li>本文を確かめていない出典に依る方法: MT-RQ-02、MT-RQ-04、MT-RV-01、MT-MG-01、MT-UI-04</li>
 </ul>
 <h2 id="s-PM-PJ-管理">PM PJ 管理</h2>
@@ -682,6 +682,16 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">tests/tools/test_review_sheet.py::test_品質の指標は基準値と比べ_打つ手を出し_決めていない基準は仮</div></td>
 <td>—</td>
 <td>207</td>
+</tr>
+<tr>
+<td>MT-DS-12</td>
+<td><div class="cw">システム化業務フローの階層と、操作からテーブルまでの追跡</div></td>
+<td><div class="cw xl">機能要件の合意形成ガイド ver.1.0 システム振舞い編（分冊2 のコツ 02D201〜02D205・02D207・02D210 の頁（分冊4 は CRUD 図の扱いの所））</div></td>
+<td><div class="cw xl">a. 全体の図は業務全体の大きな流れを 1 つの図で表し（詳しい手順は下の階層に分ける。1 枚に入らない案件は字を縮めず 2 枚に分けて印でつなぐ）、対象の業務が抜けない（02D202・02D207） / b. システムに触れる手順から操作・起動と書くテーブルを辿れ、作る・直す・消すの組がどれかの手順に出る（02D210・分冊4 の CRUD 図） / c. フローの操作・画面・機能・書くテーブルが、画面の詳細・機能の処理の段・CRUD と食い違わない（02D210）</div></td>
+<td>当てた（3/3）</td>
+<td><div class="cw">SF1・SF2・SF3</div></td>
+<td><a href="#mt-ds-12">2 本・書き手 2</a></td>
+<td>336</td>
 </tr>
 </tbody>
 </table>
@@ -2070,6 +2080,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>ステータスコード・ヘッダ・ボディ(RFC 9457)の3層で決める。組み立てを共通関数1箇所に集約し「正しいレスポンスしか作れない状態」にして、逸脱はlintで止める。規約ファイルへの丸写しはしない。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-ds-02: <a href="https://qiita.com/tatsuya582/items/e5c56a2f7b976cfc17ea">エラーレスポンス設計の現在地2026</a>、個人、2026-08-14）</li>
 <li>APIごとにエラー形式がばらつく課題に対し、type/title/status/detail/instanceとapplication/problem+jsonへの移行を検討中（未実施）。全フィールド任意で実務はtitleとstatusが基本。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-ds-03: <a href="https://qiita.com/horin0211/items/38ece47b8465763c25a7">APIエラーレスポンスを標準化する - RFC9457移行で得られる5つのメリット</a>、個人、2025-12-08）</li>
 <li>Goの実装例。共通のProblem構造体に拡張フィールドを持たせトップレベルに展開して返す（記事は一部の項目を必須とするが、規格上は任意）。担当の要約のまま（本文の一文とは照らしていない）（SRC-A-ds-04: <a href="https://zenn.dev/okamyuji/articles/rfc9457-go-clean-architecture">RFC 9457 Problem DetailsをGoでClean Architectureで実装する</a>、個人、2026-01-27）</li>
+</ul>
+<h3 id="s-MT-DS-12-システム化業務フローの階層と-操作からテーブルまでの追跡">MT-DS-12 システム化業務フローの階層と、操作からテーブルまでの追跡</h3>
+<p>記事 2 本・書き手 2（どれも 1 社・1 人の実例）</p>
+<ul>
+<li>画面と DB を別々の担当が並行で作ると、画面の項目にあたる列が無いと後で分かる。本文: 「画面には「会員種別」という項目があるのに、テーブルにはカラムがない」（SRC-A-ds-48: <a href="https://note.com/manabu_ikarashi/n/nf6e1bbf8d12c">システム開発の手戻りを防ぐ「成果物のつながり」完全ガイド｜画面設計・DB・テスト仕様書の整合性管理</a>、個人、2026-02-03）</li>
+<li>DB への書き込みを機能の出力として明示し、CRUD 図へつなぐ。本文: 「DB書き込みを出力として明示しておかないと、SR.4のCRUD図を作るときに参照先がなくなります」（SRC-A-ds-49: <a href="https://zenn.dev/h4gi/articles/b4ec38d81e3ef4">要件定義書の成果物を1枚ずつ解説する記事がなかったので、架空のプロジェクトで自分でつくって解説します【システム化要件編・成果物DLあり】</a>、個人、2026-04-30）</li>
 </ul>
 <h3 id="s-MT-IM-01-言語の公式のスタイルガイドと-整形-リンタで強制">MT-IM-01 言語の公式のスタイルガイドと、整形・リンタで強制</h3>
 <p>記事 3 本・書き手 3（どれも 1 社・1 人の実例）</p>

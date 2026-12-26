@@ -413,7 +413,7 @@ class Fig:
         return h
 
     def wrap(self, w, h, label, *, purpose: str | None = None, detail: str | None = None,
-             notes: list[str] | None = None, min_w: int = 640, fig_id: str = "") -> str:
+             notes: list[str] | None = None, min_w: int = 640, fig_id: str = "", max_w: float | None = None) -> str:
         notes = list(notes or [])
         if self.guessed:
             notes.append("推したもの（原本に無い）: " + "。".join(self.guessed))
@@ -424,7 +424,7 @@ class Fig:
             where = f"詳細は{detail}" if detail else "詳細は表"
             notes.append(f"図で省いたもの: {'・'.join(self.omitted)}。{where}")
         return svg_wrap(w, h, label, "\n".join(self.parts), self.uid, purpose=purpose,
-                        notes=notes, min_w=min_w, fig_id=fig_id)
+                        notes=notes, min_w=min_w, fig_id=fig_id, max_w=max_w)
 
 
 _seq = itertools.count(1)
@@ -546,8 +546,8 @@ def _linkify_html(s: str) -> str:
 
 
 def svg_wrap(w: float, h: float, label: str, body: str, uid: str, *, min_w: int = 640,
-             purpose: str | None = None, notes: list[str] | None = None, fig_id: str = "") -> str:
-    """図を figure にする。svg は行頭に置く。図の下に「この図で分かること」と注記を出す。"""
+             purpose: str | None = None, notes: list[str] | None = None, fig_id: str = "", max_w: float | None = None) -> str:
+    """図を figure にする。svg は行頭に置く。図の下に「この図で分かること」と注記を出す。max_w: 広い頁で広げる上限（既定は図の幅）。"""
     body = re.sub(r"<title>(.*?)</title>", lambda m: f"<title>{esc(reader(html.unescape(m.group(1))))}</title>", body,
                   flags=re.S)   # マウスを載せた時の文も読み手の言葉に
     nid = f' id="{esc(fig_id)}"' if fig_id else ""
@@ -555,7 +555,7 @@ def svg_wrap(w: float, h: float, label: str, body: str, uid: str, *, min_w: int 
     nt = "".join(f'<p class="fig-note">{_linkify_html(n)}</p>\n' for n in (notes or []))
     return (f'<figure class="fig"{nid}>\n<div class="fig-scroll" style="overflow-x:auto">\n'
             f'<svg viewBox="0 0 {w:.0f} {h:.0f}" role="img" aria-label="{esc(reader(label))}" '
-            f'style="width:100%;height:auto;min-width:{min(min_w, int(w))}px;max-width:{w:.0f}px;'
+            f'style="width:100%;height:auto;min-width:{min(min_w, int(w))}px;max-width:{max_w or w:.0f}px;'
             f'display:block;margin:6px auto;{FONT}">\n{defs(uid)}\n{body}\n</svg>\n</div>\n{cap}{nt}</figure>\n')
 
 

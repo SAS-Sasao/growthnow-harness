@@ -13,6 +13,7 @@
 | `docs/02-design/01-functions/functions.yaml` | 機能一覧・業務ごとの基本設計書・機能詳細設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D11 1 |
 | `docs/02-design/01-functions/batches.yaml` | バッチ一覧・バッチ詳細設計書 | `BT-NN` | function-designer | DOC-D12 1 |
 | `docs/02-design/01-functions/function-specs.yaml` | 機能仕様（業務ごとに言葉で説明する節。業務ごとの基本設計書の 1 枚目） | 業務の名前 | function-designer | DOC-D03 1 |
+| `docs/02-design/01-functions/system-flows.yaml` | システム化業務フロー（手順ごとの画面の操作・起動。業務ごとの基本設計書の図と対の表の元） | 業務フローの手順の ID | function-designer | DOC-D03 |
 | `docs/02-design/02-screens/screens.yaml` | 画面一覧・画面遷移図 | `SC-NN`（要件の想定の画面を引き継ぐ） | ux-designer | DOC-D13 2 |
 | `docs/02-design/02-screens/reports.yaml` | 帳票一覧・帳票詳細設計書 | `RP-NN` | ux-designer | DOC-D14 1 |
 | `docs/02-design/02-screens/ui-parts.yaml` | 画面の型と共通部品・共通メッセージ一覧（画面の詳細より先に書く） | `PT-NN`・`PA-NN`・`MSG-CNN` | ux-designer | DOC-D13 3・4 |
@@ -424,6 +425,28 @@ items:
     expected: [請求書の金額が受注の合計と合う]
     criteria: 請求書の金額が 1 円も違わない   # 合否の基準（数か、はい・いいえで決まる文）
 ```
+
+## system-flows.yaml（システム化業務フローの操作）
+
+要件定義のシステム化業務フロー（DOC-R02）は業務の全体を 1 枚で表し、画面・機能・データは名前だけを出す（どの操作でどのテーブルに書くかは書かない）。業務ごとの基本設計書（DOC-D03）のシステム化業務フローは、**どの画面の操作で、どのテーブルに作る・直す・消すか**の粒度で描く。
+ここには「手順 → 操作」だけを書く。書くテーブルと C・U・D は機能の処理の段（`functions.yaml` の `backend.steps` の `entity`・`op`）、読むテーブルは CRUD（`crud.yaml`）から道具が引くので、二重に書かない。
+
+```yaml
+meta: {title: システム化業務フローの操作, renders_to: [{doc: DOC-D03, part: "1"}]}
+items:
+  - step: BP-01-S03                # 業務要件の業務フローの手順の ID
+    actions:
+      - {screen: SC-01, operation: 受注を登録, fn: FN-001}   # 画面の操作（screen・batch・interface はどれか 1 つ）。operation は画面の詳細の動き（trigger）かレイアウトの操作の名前
+  - step: BP-01-S05                # システムの手順
+    actions:
+      - {batch: BT-01, fn: [FN-005, FN-006]}                 # バッチの起動（時刻はバッチ一覧から引く）
+  - step: BP-02-S04
+    actions:
+      - {interface: IF-01}                                   # 外部の受け渡し（相手と向きは外部 IF 一覧から引く。fn を省くと一覧の fn）
+      - {screen: SC-05, operation: 出荷を取り消す, fn: FN-013, writes: [出荷指示]}   # 登録と取消が混ざる機能は、この操作で書く表に絞る。[] は何も書かない
+```
+
+書く手順は、システムに触れる手順（`fn` がある・`means: screen`）の全部。紙・電話の作業は書かない（図では担当の列の作業になる）。欠けは SF2（どの手順の操作にも出ない CRUD の作る・直す・消すの組も）、設計に無い画面・操作・機能・テーブルは SF3。
 
 ## crud.yaml
 

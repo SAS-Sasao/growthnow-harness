@@ -4052,6 +4052,9 @@ DOC_MAP_LEADS = (4, 3, 2)   # 冒頭の文に見込む行数。図の字が 10pt
 CLOUD_MIN_PT = float(((_STYLE.get("size") or {}).get("cloud_overview") or {}).get("slide_min", MIN_PT))   # クラウドの構成図の字の下限
 
 
+SYSTEM_FLOW_MIN_PT = float(((_STYLE.get("size") or {}).get("system_flow") or {}).get("slide_min", MIN_PT))   # 業務の全体の図の字の下限
+
+
 def is_cloud_shape(name: str) -> bool:
     """クラウドの構成図（tools/cloud_figure.py の draw_slide）の図形の名前か。字の下限を別にする検査で使う。
     「区画」はエスカレーションの図も使うので、構成図の枚（「構成:」の箱がある枚）でだけ当てる（check_pptx）。"""
@@ -7436,21 +7439,29 @@ def r_system_flow(deck, root, sec):
         box(s, MARGIN, BODY_TOP, W - 2 * MARGIN, Inches(1.2), "業務の手順の流れがまだ無い", dash=True)
         return
     width = W - 2 * MARGIN
-    avail = FIG_BOTTOM - BODY_TOP
-    pages = SF.layout(m, avail / Pt(1), width / Pt(1))
+    # 上部の文は、続く業務と随時の業務の段の数（データから）。凡例は文の右の同じ行に置き、図は文のすぐ下から、下の文書の名前・頁の線の手前まで使う
+    top, _ = deck.lead or (BODY_TOP, 0)
+    for short in (False, True):
+        lead = SF.overview_lead(m, short)
+        lead_w = label_w(lead, LEAD_PT) + Inches(0.2)
+        pages = SF.layout(m, SF.OVERVIEW_H, width / Pt(1), lead_w=lead_w / Pt(1) + 4)
+        if all(p["legend_at"]["items"][0][0] * Pt(1) >= lead_w for p in pages if p["legend_at"]["items"]):
+            break
+    keep = deck.lead, deck.lead_text, deck.lead_w
     n = len(m["bands"])
     for page in pages:
         k = f"（{page['page']}/{page['pages']}）" if page["pages"] > 1 else ""
-        s = deck.add("図・表", f"{lab}: {count_of(n, '業務')}で、誰がどのシステムを使うか{k}", covers=sec.get("covers"), detail=sec.get("detail"))
-        scale = min(1.0, avail / Pt(page["h"]), width / Pt(page["w"]))
-        SF.draw_pptx(sys.modules[__name__], s, page, int(MARGIN + (width - Pt(page["w"]) * scale) / 2), BODY_TOP, scale)
+        deck.lead, deck.lead_text, deck.lead_w = (top, text_h(lead, lead_w - Inches(0.08), LEAD_PT, pad=Inches(0.1))), lead, lead_w
+        s = deck.add("図・表", f"{lab}: {count_of(n, '業務')}で、誰がどのシステムを使うか{k}", covers=sec.get("covers"))   # 詳しい流れの場所は対の表の枚に書く
+        SF.draw_pptx(sys.modules[__name__], s, page, int(MARGIN + (width - Pt(page["w"])) / 2), top)
+    deck.lead, deck.lead_text, deck.lead_w = keep
     cols = SF.cols_for(m)
-    wide = {"bp": 1.5, "who": 1.8, "step": 3.0, "screen": 1.9, "func": 2.4, "data": 1.6, "ext": 1.1}
+    wide = {"bp": 1.4, "who": 4.0, "func": 3.0, "ext": 2.0, "detail": 1.6}
     table = SF.table_rows(data, m)
     rows = [[r[k] for k, _ in cols] for r in table]
     note = SF.missing_note(table)
-    lead_table(deck, f"{lab}の対の表（業務 × 担当）",
-               "図の箱を業務と担当ごとに 1 行にした。画面・帳票・機能・データは省かずに全部を並べた。" + (f"{note}。" if note else "")
+    lead_table(deck, f"{lab}の対の表（業務ごと）",
+               "図の業務を 1 行ずつにした。担当の作業・システムがすること・外部の相手は省かずに全部を並べた。" + (f"{note}。" if note else "")
                + "".join(f"{x}。" for x in m["notes"]),
                [t for _, t in cols], rows, [wide[k] for k, _ in cols], detail=sec.get("detail"), covers=sec.get("covers"))
 
@@ -8511,11 +8522,16 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
         band = next((x.top for x in s.shapes if x.name == "詳細と注記"), NOTE_TOP) - Pt(2)   # PowerPoint で測る検査と同じ限り
         pos = s.shapes.title is not None and s.shapes.title.text_frame.text.startswith(DOC_MAP_TITLES)
         cloud = any(x.name.startswith("構成:") for x in s.shapes)   # クラウドの構成図の枚
+        sysflow = any(x.name.startswith("システム化業務フロー:") for x in s.shapes)   # 業務の全体の図の枚
+        bare = sysflow and not any(x.name == "詳細と注記" for x in s.shapes)   # 下の帯が無い枚は、文書の名前と頁の手前まで図に使う
+        if bare:
+            out += [{"slide": n, "kind": "図が下の帯に重なる", "shape": x.name, "over_pt": round((x.top + x.height - FOOT_TOP) / 12700, 1)}
+                    for x in s.shapes if ":" in x.name and x.top + x.height > FOOT_TOP - Pt(2)]
         out += [dict(x, slide=n) for x in doc_map_crossings(s)] if pos else []
         for shp in s.shapes:
             if shp.width is None:
                 continue
-            if ":" in shp.name and not shp.has_table and shp.top < band < shp.top + shp.height:
+            if ":" in shp.name and not shp.has_table and not bare and shp.top < band < shp.top + shp.height:
                 out.append({"slide": n, "kind": "図が下の帯に重なる", "shape": shp.name,
                             "over_pt": round((shp.top + shp.height - band) / 12700, 1),
                             **({"hint": DOC_MAP_HINT} if pos and is_doc_map_shape(shp.name) else {})})
@@ -8524,7 +8540,8 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
             if shp.has_text_frame:
                 for p in shp.text_frame.paragraphs:
                     for r in p.runs:
-                        lo = DOC_MAP_MIN_PT if pos and is_doc_map_shape(shp.name) else CLOUD_MIN_PT if cloud and is_cloud_shape(shp.name) else MIN_PT   # 位置づけの図・クラウドの構成図だけ下限が別（style.yaml の size.doc_map・cloud_overview）
+                        lo = DOC_MAP_MIN_PT if pos and is_doc_map_shape(shp.name) else CLOUD_MIN_PT if cloud and is_cloud_shape(shp.name) \
+                            else SYSTEM_FLOW_MIN_PT if sysflow and shp.name.startswith(("システム化業務フロー:", "手順:", "凡例:", "アイコン:")) else MIN_PT   # 位置づけの図・クラウドの構成図だけ下限が別（style.yaml の size.doc_map・cloud_overview）
                         if r.font.size is not None and r.font.size.pt < lo - 0.01:
                             out.append({"slide": n, "kind": f"{lo:g}pt 未満の字", "shape": shp.name, "pt": r.font.size.pt,
                                         **({"hint": DOC_MAP_HINT} if pos and is_doc_map_shape(shp.name) else {})})
@@ -8607,11 +8624,12 @@ def office_layout_issues(path: pathlib.Path):
     if m.get("error"):
         return [{"kind": "PowerPoint で測れない", "text": m["error"][:200]}]
     note = {x["slide"]: x["top"] for x in m["shapes"] if x["name"] == "詳細と注記"}
+    bare = {x["slide"] for x in m["shapes"] if x["name"].startswith("システム化業務フロー:")} - set(note)   # 業務の全体の図の枚は、下の帯が無い
     out = []
     for x in m["shapes"]:
         if x["name"] == "詳細と注記" or not (x["table"] or ":" in x["name"]):
             continue
-        lim = note.get(x["slide"], NOTE_TOP / 12700) - 2  # ポイント
+        lim = note.get(x["slide"], (FOOT_TOP if x["slide"] in bare else NOTE_TOP) / 12700) - 2  # ポイント
         if x["top"] < lim < x["top"] + x["height"]:
             out.append({"slide": x["slide"], "kind": "下の帯に重なる（PowerPoint で測った）", "shape": x["name"],
                         "over_pt": round(x["top"] + x["height"] - lim, 1)})

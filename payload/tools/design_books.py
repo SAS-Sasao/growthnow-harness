@@ -1370,8 +1370,8 @@ class Book:
             ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
 
-    def system_flow(self, name: str, lead: str, pages: list[dict], cols: list[tuple[str, float]], rows: list[list]) -> None:
-        """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる）、下に図の手順と同じ番号の対の表。"""
+    def system_flow(self, name: str, lead: str, pages, cols: list[tuple[str, float]], rows: list[list]) -> None:
+        """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる。pages は、図の上の行の高さを受けて頁の並びを返す関数）、下に図の手順と同じ番号の対の表。"""
         import math
 
         from openpyxl.styles import Alignment
@@ -1389,7 +1389,7 @@ class Book:
         y = 24.0 + ws.row_dimensions[2].height + 8.0
         draw = SF.Drawing(ST.color("ink"), ST.color("indigo"), ST.color("indigo_light"), ST.color("rule"), ST.font())
         r = 4
-        for page in pages:
+        for page in pages(y):
             if r > 4:
                 ws.row_breaks.append(Break(id=r - 1))
             draw.page(page, 2.0, y)
@@ -1410,7 +1410,10 @@ class Book:
         last = head + max(len(rows), 1)
         ST.excel_table(ws, head, 1, last, len(cols))
         DL.fit_rows(ws, head + 1, last)
-        DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze=None)
+        # 図の字（10pt）を縮めずに印刷する: A3 の横にし、余白を狭める（A4 では表の幅に合わせて図も半分ほどに縮む）
+        for side in ("left", "right", "top", "bottom"):
+            setattr(ws.page_margins, side, 0.5)
+        DL.print_setup(ws, None, {"orientation": "landscape", "paper": "A3", "fit_width": True}, freeze=None)
 
     def stacked(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, float, str]], list[list]]], sub: int = 0) -> None:
         """1 枚のシートに、見出しの付いた表を縦に並べる（画面の型と共通部品の章）。列の幅はいちばん列の多い表で決め、
@@ -2208,7 +2211,8 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     import system_flow as SF
     data = {"business-requirements": m.y.get("req:business-requirements"), "stakeholders": m.y.get("req:stakeholders"),
             "functional-requirements": m.y.get("req:functional-requirements"), "data-model": m.y.get("req:data-model"),
-            "functions": m.y.get("functions"), "screens": m.y.get("screens"), "crud": m.y.get("crud")}
+            "functions": m.y.get("functions"), "screens": m.y.get("screens"), "crud": m.y.get("crud"),
+            **{k: m.y.get(k) for k in ("system-flows", "batches", "interfaces")}}
     found = sorted((m.root / "docs/01-requirements").rglob("architecture.yaml")) if m.root else []
     data["architecture"] = m._yaml(found[0]) if found else None   # 担当が AR（新しいシステム・外部の部品）の手順の列を決める
     diagrams.set_people(data)
@@ -2217,14 +2221,15 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     if not mm:
         return
     keys = SF.cols_for(mm)
-    width = {"no": 6, "who": 18, "step": 40, "screen": 24, "func": 28, "data": 20, "ext": 16}
+    width = {"no": 5, "who": 13, "step": 26, "screen": 25, "func": 20, "data": 28, "read": 24, "ext": 11}   # 合計を図の幅にそろえる（広いと印刷で図が縮む）
     table = SF.table_rows(data, mm)
     note = SF.missing_note(table)
     bk.system_flow("システム化業務フロー",
-                   f"業務「{g['name']}」の流れを、誰がどの画面・機能・データを使うかで示す。作業の流れは実線、情報の流れは点線である。"
-                   "下の表は図の手順と同じ番号で、画面・帳票・機能・データを省かずに並べた。" + (f"{note}。" if note else "")
+                   f"業務「{g['name']}」の流れを、誰がどの画面の操作で、どのテーブルに書くかで示す。作業の流れは実線、情報の流れは点線である。"
+                   "下の表は図の手順と同じ番号で、操作・機能・テーブルを省かずに並べた。C は作る、U は直す、D は消す。"
+                   "図の「記録用」は受付・送信・ジョブなどの記録の表の数で、名前は下の表にある。" + (f"{note}。" if note else "")
                    + "".join(f"{x}。" for x in mm["notes"]),
-                   SF.layout(mm, max_h=600.0), [(t, width[k]) for k, t in keys],
+                   lambda lead: SF.sheet_pages(mm, lead), [(t, width[k]) for k, t in keys],
                    [[r[k] for k, _ in keys] for r in table])
 
 

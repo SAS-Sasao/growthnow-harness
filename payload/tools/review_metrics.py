@@ -3,7 +3,7 @@
 レビュー指摘表（tools/review_sheet.py の parse）の値と、次の 2 つから出す:
   基準値       docs/01-requirements/04-plan/plan.yaml の management.quality.review_criteria（無い値は下の仮の値。「仮」と出す）
   社内の記録   docs/00-project/review-analysis.yaml（客先の台帳に出さない欄: 作り込み工程・仕組みで止められたか・
-               再発防止の行き先・横展開の済み）
+               再発防止の行き先・横展開の済み。取込が WBS に入れた工数の控えもここに残す）
 """
 from __future__ import annotations
 
@@ -36,7 +36,8 @@ INTERNAL_FIELDS = [   # (キー, 見出し, 書くこと)
 HEADER = ("# レビューの指摘の社内の記録。客先と回す台帳には出さない（管理の台帳の設計 2026-12-24）。\n"
           "# 取込（tools/review_sheet.py import --apply）が行の枠を足す。欄は人か道具が埋める。\n"
           "#   injected_phase: 当工程 / 前工程   caught_by: 止められた（検査・観点） / 止められない\n"
-          "#   prevention: backlog の番号・観点の ID   spread_done: 済（横展開先を直した）\n")
+          "#   prevention: backlog の番号・観点の ID   spread_done: 済（横展開先を直した）\n"
+          "# wbs_hours は、取込が WBS に入れた工数の控え（WBS の値がこれと違えば、人が直したと見て変えない）。手で直さない。\n")
 
 
 def _given(x) -> bool:
@@ -116,8 +117,18 @@ def gaps(data: dict, infos: list[dict]) -> list[dict]:
     return out
 
 
-def analysis_text(root: pathlib.Path, infos: list[dict]) -> tuple[str | None, int]:
-    """取り込んだ指摘の行の枠を足した社内の記録の中身（ある値は変えない）。返す: (書く中身。足す物が無ければ None, 足した行の数)。"""
+def put_hours(data: dict, did: str) -> dict[str, dict[str, list[dict]]]:
+    """取込が前に WBS に入れた工数の控え {作業: {人: [{round, who, hours}]}}。"""
+    out: dict[str, dict[str, list[dict]]] = {}
+    for x in data.get("wbs_hours") or []:
+        if isinstance(x, dict) and RS._s(x.get("doc")) == did:
+            out.setdefault(RS._s(x.get("step")), {}).setdefault(RS._s(x.get("who")), []).append(
+                {"round": x.get("round"), "who": RS._s(x.get("who")), "hours": x.get("hours")})
+    return out
+
+
+def analysis_text(root: pathlib.Path, infos: list[dict], put: dict[tuple[str, str, str], list[dict]] | None = None) -> tuple[str | None, int]:
+    """取り込んだ指摘の行の枠と、WBS に入れた工数の控え（put。{(成果物 ID, 作業, 人): 行}）を足した社内の記録の中身（人の書いた値は変えない）。返す: (書く中身。足す物が無ければ None, 足した行の数)。"""
     data = load_analysis(root)
     if data.get("_broken"):
         raise ValueError(f"{ANALYSIS} が YAML として読めない（直してから取り込む）")
@@ -131,10 +142,15 @@ def analysis_text(root: pathlib.Path, infos: list[dict]) -> tuple[str | None, in
                        **{k: None for k, _, _ in INTERNAL_FIELDS}}
                 have[key] = row
                 new.append(row)
-    if not new:
+    old = data.get("wbs_hours") or []
+    hours = [x for x in old if not (isinstance(x, dict) and (RS._s(x.get("doc")), RS._s(x.get("step")), RS._s(x.get("who"))) in (put or {}))]
+    hours = sorted([*hours, *(x for rows in (put or {}).values() for x in rows)], key=lambda x: [RS._s(x.get(k)) for k in ("doc", "step", "who", "round")])
+    if not new and hours == old:
         return None, 0
     path = pathlib.Path(root) / ANALYSIS
     out = {**{k: v for k, v in data.items() if k != "items"}, "items": [*data["items"], *new]}   # 前の版が書いた欄も、そのまま残す
+    if hours or old:
+        out["wbs_hours"] = hours
     text = path.read_text(encoding="utf-8") if path.exists() else HEADER
     keep = [x for x in text.splitlines() if x.startswith("#")]   # 頭の説明は残す
     body = yaml.safe_dump(out, allow_unicode=True, sort_keys=False, width=1000)

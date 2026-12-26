@@ -1428,6 +1428,21 @@ def _finding_name(r: dict) -> str:
     return (f"{_round(r.get('round'))} 回目 " if _round(r.get("round")) else "") + f"No {_s(r.get('no')) or '（空き）'}"
 
 
+def _hours_by(log: list[dict]) -> dict[tuple[str, str], float]:
+    """工数の行の {(人, 作業): 時間の合計}。"""
+    out: dict[tuple[str, str], float] = {}
+    for x in log:
+        k = (_s(x.get("person")), _s(x.get("work")))
+        out[k] = out.get(k, 0) + _num(x.get("hours"))
+    return out
+
+
+def _sum_text(old: dict, new: dict) -> str:
+    """移した成果物の人ごとの時間の内訳（情シス（レビュー）2＋0.5＝2.5 時間）。"""
+    return "・".join(f"{who}（{work}）{old.get((who, work), 0):g}＋{new.get((who, work), 0):g}＝{old.get((who, work), 0) + new.get((who, work), 0):g} 時間"
+                    for who, work in dict.fromkeys([*old, *new])) or "工数の行は無い"
+
+
 def _check_kept(parsed: dict, rows: list[dict], prev: dict | None, past: dict | None, add) -> dict | None:
     """取り込み済みの台帳（prev）にある、人の書いた値が、置いた台帳で消えないかを確かめる（RV17）。
     返す: 今の形の台帳と合わせて数える、前の形の台帳（無ければ None）。"""
@@ -1454,18 +1469,11 @@ def _check_kept(parsed: dict, rows: list[dict], prev: dict | None, past: dict | 
     lost = [_finding_name(r) for r in prev["rows"] if _s(r.get("what")) and key(r) not in have and _s(r.get("what")) not in words]
     if lost:
         add("error", "RV17", f"取り込み済みの指摘が無い: {'・'.join(lost)}（同じ成果物のレビューは同じ台帳に続ける。要らない指摘は消さずに、状態を「対応しない」にする）")
-
-    def hours(log: list[dict]) -> dict:
-        out: dict = {}
-        for x in log:
-            k = (_s(x.get("person")), _s(x.get("work")))
-            out[k] = out.get(k, 0) + _num(x.get("hours"))
-        return out
-    new = hours(parsed["log"])
-    for (who, work), h in hours(prev["log"]).items():
+    new = _hours_by(parsed["log"])
+    for (who, work), h in _hours_by(prev["log"]).items():
         if new.get((who, work), 0) < h - 1e-9:
             add("warn", "RV17", f"{who} の工数（{work}）が、前に取り込んだ {h:g} 時間より少ない（{new.get((who, work), 0):g} 時間）。"
-                                "工数は全部の回の合計を書く。WBS は前の時間のまま残る")
+                                "工数は全部の回の合計を書く。取り込むと WBS もこの時間になる")
     return past if now else None
 
 
@@ -1550,7 +1558,10 @@ def check_ledger(path: pathlib.Path, ctx: Context, days: int | None = None) -> t
     whole = joined(past, info)   # 途中で移した成果物は、前の形の台帳と合わせて判定・集計・WBS に渡す
     # 取り込み済みの台帳の値（WBS に足す工数は、これとの差）
     kept = None if prev is None else joined(ctx.stored(did, parsed["internal"])[1], prev)
-    more = {"moved": past is not None and past is prev, "before": kept}
+    more = {"moved": past is not None and past is prev, "before": kept, "first": whole["parts"][1][0]["first"] if whole.get("parts") else 0}
+    if whole.get("parts"):
+        add("warn", "RV17", "前の形の台帳と合わせて数える（前の形の台帳の分＋この台帳の分）: "
+                            f"{_sum_text(_hours_by(past['log']), _hours_by(parsed['log']))}。この台帳の工数には、移した後の分だけを書く（前の回との合計を書くと二重になる）")
 
     def lab(k: str) -> str:
         return (parsed.get("labels") or {}).get(k) or label(k)
@@ -1818,33 +1829,46 @@ def _hours_text(v: list) -> str:
     return "・".join(f"{x.get('round')} 回目 {x.get('who')} {x.get('hours')} 時間" for x in v)
 
 
-def _more_hours(have: list[dict], want: list[dict], before: float) -> list[dict]:
-    """1 人の 1 作業の工数のうち、前に取り込んだ合計（before）より増えた分の行。無い回から埋め、余りは WBS にある最後の回の次に置く
-    （指摘の増えない再レビューは、台帳の「回」が進まないため）。have は WBS にあるその人の行。"""
-    left = sum(_num(x["hours"]) for x in want) - before
-    seen, out = {_s(x.get("round")) for x in have}, []
-    for x in want:
-        if left > 1e-9 and _s(x["round"]) not in seen:
-            out.append({**x, "hours": _plain(min(left, _num(x["hours"])))})
-            left -= _num(x["hours"])
-    if left > 1e-9:
-        last = max((n for n in (_round(x.get("round")) for x in [*have, *out]) if n), default=0)
-        out.append({"round": last + 1, "who": want[0]["who"], "hours": _plain(left)})
-    return out
+def _hour_key(rows: list[dict]) -> list[tuple[str, float]]:
+    return sorted((_s(x.get("round")), round(_num(x.get("hours")), 2)) for x in rows)
 
 
-def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict], totals: set[str] = frozenset(),
-                before: dict[str, dict[str, float]] | None = None) -> tuple[dict[int, dict], list[dict]]:
-    """WBS の行に当てる直し。返す: ({行の番号: 直した行}, 一覧 [{row, task, step, field, now, new, act}])。
-    人が書いた値（実績・状況）がある欄は書かない（act = 残す）。工数は、無い（回・人）だけを足し、ある時間は変えない。
-    totals は、工数が人ごとの全部の回の合計で来る作業（今の形の台帳）。WBS にあるその人の時間との差だけを足す（二重に足さない）。
-    before は取り込み済みの台帳の {作業: {人: 工数の合計}}。ある作業では、前の取り込みから増えた分を足す（WBS の値は変えない）。
+def _hour_sum(rows: list[dict]) -> float:
+    return round(sum(_num(x.get("hours")) for x in rows), 2)
+
+
+def _new_hours(have: list[dict], want: list[dict], put: dict[str, list[dict]]) -> tuple[list[dict], dict, list[dict]]:
+    """1 つの作業の工数を、台帳の今の合計に合わせる。have は WBS の行、want は台帳の行、put は前の取込で道具が入れた {人: 行}。
+    人ごとに、WBS の値が道具の入れた値のままなら台帳の行で置き換え、人が直していれば（違っていれば）変えない。足し算はしない。
+    返す: (WBS の新しい行, 道具の値として控える {人: 行}, 人の値を残した [{who, now, new}])。"""
+    out, note, kept = list(have), {}, []
+    for who in dict.fromkeys([_s(x["who"]) for x in want] + list(put)):
+        now = [x for x in have if _s(x.get("who")) == who]
+        new = [x for x in want if _s(x["who"]) == who]
+        if now and (_hour_sum(now) == _hour_sum(new)):
+            note[who] = now   # もう合っている（人が先に直していても、食い違いは無い）
+        elif now and _hour_key(now) != _hour_key(put.get(who, [])):
+            kept.append({"who": who, "now": now, "new": new})
+        else:   # 道具が入れた値のままか、欄が空き
+            at = next((k for k, x in enumerate(out) if _s(x.get("who")) == who), len(out))
+            rest = [x for x in out if _s(x.get("who")) != who]
+            out = rest[:at] + new + rest[at:]
+            note[who] = new
+    return out, note, kept
+
+
+def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict],
+                put: dict[str, dict[str, list[dict]]] | None = None) -> tuple[dict[int, dict], list[dict], dict]:
+    """WBS の行に当てる直し。返す: ({行の番号: 直した行}, 一覧 [{row, task, step, field, now, new, act}], 道具が入れた工数の控え {(作業, 人): 行})。
+    人が書いた値（実績・状況）がある欄は書かない（act = 残す）。工数は人ごとに、道具が前に入れた値（put。{作業: {人: 行}}）のままなら
+    台帳の今の値で置き換え、人が直していれば上書きも足し算もしない（何度取り込んでも同じ結果になる）。
     状況が案と違う作業は、その作業の日付と状況を書かない（食い違いを足さない）。"""
     import copy
     wbs = plan.get("wbs") or {}
     default = [x for x in (wbs.get("steps") or ["作成", WBS_INNER, WBS_INNER_FIX, WBS_REVIEW, WBS_FIX])]
     new_items: dict[int, dict] = {}
     log: list[dict] = []
+    note: dict[tuple[str, str], list[dict]] = {}
     for i in idx:
         it = wbs["items"][i]
         if "steps" in it and it["steps"] == []:
@@ -1872,44 +1896,24 @@ def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict], totals: set[s
                     log.append({**base, "field": f, "now": "（空）", "new": str(v), "act": "書く"})
                 elif (str(_date(now) or _s(now))) != str(v):
                     log.append({**base, "field": f, "now": _s(now), "new": str(v), "act": "残す（人の値）"})
-            if want.get("actual_hours"):
+            if "actual_hours" in want:
                 have = [x for x in cur.get("actual_hours") or [] if isinstance(x, dict)]
-                seen = {(_s(x.get("round")), _s(x.get("who"))): x for x in have}
-                add = []
-                past = (before or {}).get(name)
-                for x in want["actual_hours"]:
-                    mine = [h for h in have if _s(h.get("who")) == _s(x["who"])]
-                    if past is not None and mine:
-                        same = [y for y in want["actual_hours"] if _s(y["who"]) == _s(x["who"])]
-                        if x is not same[0]:   # 人ごとに 1 回だけ見る
-                            continue
-                        grown = _more_hours(mine, same, past.get(_s(x["who"]), 0))
-                        add += grown
-                        if not grown and abs(sum(_num(h.get("hours")) for h in mine) - sum(_num(y["hours"]) for y in same)) > 1e-9:
-                            log.append({**base, "field": "actual_hours", "now": _hours_text(mine), "new": _hours_text(same), "act": "残す（人の値）"})
-                        continue
-                    done = sum(_num(h.get("hours")) for h in have if _s(h.get("who")) == _s(x["who"])) if name in totals else 0
-                    if done:
-                        left = _num(x["hours"]) - done
-                        if abs(left) < 1e-9:
-                            continue
-                        if left > 0 and (_s(x["round"]), _s(x["who"])) not in seen:
-                            add.append({**x, "hours": _plain(left)})
-                            continue
-                    old = seen.get((_s(x["round"]), _s(x["who"])))
-                    if old is None:
-                        add.append(x)
-                    elif done or _num(old.get("hours")) != _num(x["hours"]):
-                        log.append({**base, "field": "actual_hours", "now": _hours_text([old]), "new": _hours_text([x]), "act": "残す（人の値）"})
-                if add:
-                    fills["actual_hours"] = have + add
-                    log.append({**base, "field": "actual_hours", "now": _hours_text(have) or "（空）", "new": _hours_text(add), "act": "書く"})
+                rows, mine, kept = _new_hours(have, want["actual_hours"], (put or {}).get(name) or {})
+                note.update({(name, who): v for who, v in mine.items()})
+                log += [{**base, "field": "actual_hours", "now": _hours_text(k["now"]), "new": _hours_text(k["new"]) or "（空）",
+                         "act": "残す（人の値）", "kept": k} for k in kept]
+                if rows != have:
+                    fills["actual_hours"] = rows
+                    log.append({**base, "field": "actual_hours", "now": _hours_text([x for x in have if x not in rows]) or "（空）",
+                                "new": _hours_text([x for x in rows if x not in have]) or "（空）", "act": "書く"})
             if fills:
                 steps[j] = {**cur, **fills}
+                if not steps[j].get("actual_hours", True):
+                    del steps[j]["actual_hours"]
                 changed = True
         if changed:
             new_items[i] = {**it, "steps": steps}
-    return new_items, log
+    return new_items, log, note
 
 
 def _flow(v) -> str:
@@ -2018,6 +2022,7 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
                 "file": i["path"].name, **counts(i["rows"], i.get("fields"))} for i in ok]
     wbs_items: dict[int, dict] = {}
     wbs_log: list[dict] = []
+    wbs_put: dict[tuple[str, str, str], list[dict]] = {}   # 道具が WBS に入れた工数の控え（社内の記録に残す）
     if ctx.plan and isinstance(ctx.plan.get("wbs"), dict) and ctx.plan["wbs"].get("items"):
         plan_now = ctx.plan
         targets_ = list(client)
@@ -2031,8 +2036,6 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
                 wbs_log.append({"row": None, "task": f"{i['doc'].get('name')}（{i['did']}）", "step": "—", "field": "—", "now": "当たる WBS の行が無い",
                                 "new": "—", "act": "書かない"})
                 continue
-            if not prop:
-                continue
             if len(idx) > 1:   # 章・機能ごとの行: どの行の客先レビューかを台帳から決められないので書かない（影響のある所だけ。オーナー 2026-12-20）
                 tasks = [_s(plan_now["wbs"]["items"][k].get("task")) for k in idx]
                 for name, want in prop.items():
@@ -2042,18 +2045,35 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
                                     "act": "書かない（どの行に当たるかを台帳から決められない。人が当てる行を選んで書く）"})
                 continue
             books = [i, *([inner[i["did"]]] if i["did"] in inner else [])]
-            totals = {step for b in books if b["shape"] == NEW_SHAPE for (kind, _), step in HOUR_STEPS.items()
-                      if kind == (INTERNAL_TYPE if b["internal"] else CUSTOMER_TYPE)}
-            before = {}
+            put: dict[str, dict[str, list[dict]]] = {}
             for b in books:
-                if b.get("before"):
-                    kind = INTERNAL_TYPE if b["internal"] else CUSTOMER_TYPE
-                    old = wbs_hours(b["before"]["log"])
-                    for step in {s_ for (k, _), s_ in HOUR_STEPS.items() if k == kind}:
-                        before[step] = {}
-                        for x in old.get(step) or []:
-                            before[step][x["who"]] = before[step].get(x["who"], 0) + _num(x["hours"])
-            items, log = wbs_changes(plan_now, idx, prop, totals, before)
+                mine = RM.put_hours(ctx.analysis, i["did"])
+                was = wbs_hours(b["before"]["log"]) if b.get("before") else {}   # 控えの無い前の版の取込は、取り込み済みの台帳の値を入れたと見る
+                kind = INTERNAL_TYPE if b["internal"] else CUSTOMER_TYPE
+                for step in dict.fromkeys(s_ for (k, _), s_ in HOUR_STEPS.items() if k == kind):
+                    people = {}
+                    for x in was.get(step) or []:
+                        people.setdefault(x["who"], []).append(x)
+                    put[step] = {**people, **mine.get(step, {})}
+                    if put[step]:
+                        prop.setdefault(step, {}).setdefault("actual_hours", [])
+            if not prop:
+                continue
+            items, log, note = wbs_changes(plan_now, idx, prop, put)
+            first = {s_: b["first"] if b.get("first") else (1 if b["shape"] == NEW_SHAPE else 10**6) for b in books
+                     for (k, _), s_ in HOUR_STEPS.items() if k == (INTERNAL_TYPE if b["internal"] else CUSTOMER_TYPE)}
+            for (step, who), rows in note.items():
+                wbs_put[i["did"], step, who] = [
+                    {"doc": i["did"], "step": step, "who": who, "ledger": "今の形" if (_round(x.get("round")) or 1) >= first.get(step, 1) else "前の形",
+                     "round": x.get("round"), "hours": x.get("hours")} for x in rows]
+            for x in log:
+                if x.get("kept"):
+                    k = x["kept"]
+                    a, z = _hour_sum(k["now"]), _hour_sum(k["new"])
+                    b = next((b for b in books if (INTERNAL_TYPE if b["internal"] else CUSTOMER_TYPE, x["step"]) in {(kd, s_) for (kd, _), s_ in HOUR_STEPS.items()}), i)
+                    finds.append({"level": "warn", "code": "RV18", "file": b["path"].name, "row": None, "col": None,
+                                  "msg": f"WBS の「{x['step']}」の {k['who']} の工数 {a:g} 時間は、人が書いた値なので変えない。台帳の合計は {z:g} 時間（差 {z - a:+g} 時間）。"
+                                         "台帳に合わせるなら、WBS のその時間を消して取り込み直す"})
             for x in log:
                 x["doc"] = i["doc"].get("name")
             wbs_items.update(items)
@@ -2068,7 +2088,7 @@ def plan_import(root: pathlib.Path, files: list[pathlib.Path], today=None, days:
     return {"files": [str(f) for f in files], "ok": [str(i["path"]) for i in ok], "blocked": sorted(blocked), "findings": finds,
             "summary": summary, "wbs_items": wbs_items, "wbs_log": wbs_log, "plan_rel": ctx.plan_rel, "fixes": fix_list(ok, ctx),
             "quality": quality, "gaps": RM.gaps(ctx.analysis, ok), "provisional": sorted(ctx.provisional),
-            "_infos": ok, "_ctx": ctx}
+            "_infos": ok, "_ctx": ctx, "_wbs_put": wbs_put}
 
 
 def plan_md(p: dict) -> str:
@@ -2190,7 +2210,7 @@ def apply_import(root: pathlib.Path, p: dict, today: str = "", render_after: boo
                     old.unlink()
             shutil.copy2(i["path"], stage / name)
             new[name] = root / DP.OUT / DP.review_dir(i["doc"]) / name
-        analysis, added = RM.analysis_text(root, p["_infos"]) if p["_infos"] else (None, 0)
+        analysis, added = RM.analysis_text(root, p["_infos"], p["_wbs_put"]) if p["_infos"] else (None, 0)
         writes: list[tuple[pathlib.Path, pathlib.Path]] = []   # (一時の置き場, 置き換える先)
         if analysis is not None:
             (tmp / "analysis.yaml").write_text(analysis, encoding="utf-8")

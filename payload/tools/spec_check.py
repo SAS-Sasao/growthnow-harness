@@ -1599,6 +1599,19 @@ def check_overview(repo: "Repo", rep: Report):
         rep.warn("BO1", where, f"業務全体図: {head}" + (f"（{len(items)} 件: {shown}）" if items else "") + f"。{BO_HOW[kind]}")
 
 
+def check_system_flow(repo: "Repo", rep: Report):
+    """SF1 システム化業務フロー（DOC-R02。業務の全体）が 1 枚にならない・業務が抜ける・1 枚に入らない（警告）。"""
+    doc = repo.r("business-requirements.yaml")
+    if not isinstance(doc, dict) or not doc.get("processes"):
+        return
+    import diagrams as DG
+    import system_flow as SF
+    data = {k[:-5]: v for k, v in repo.req.items()}
+    DG.set_people(data)
+    for msg in SF.overview_problems(data):
+        rep.warn("SF1", repo.rp("business-requirements.yaml"), f"システム化業務フロー（全体）: {msg}。業務（processes）の分け方を見直す")
+
+
 def external_names(repo: "Repo") -> set[str]:
     """外部のシステムの名前（業務の流れの actor に ID でなく名前で書かれたときに照らす）。"""
     names: set[str] = set()
@@ -2472,6 +2485,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_revisions(repo, rep, release, gate_name)
     check_flows(repo, rep)
     check_overview(repo, rep)
+    check_system_flow(repo, rep)
     check_states(repo, rep)
     check_labels(repo, rep)
     check_costs(repo, rep, release)

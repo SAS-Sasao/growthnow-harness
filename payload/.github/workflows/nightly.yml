@@ -1,0 +1,124 @@
+name: nightly
+# 毎晩 1 回（と手で起動）、PR の CI では回さないものを main で全部回す。PR ごとの CI は、ほかの PR と合わせた形を見ていない。
+# - tools: 道具の試験の全件（ふだんの PR と main では、重いファイルを外している）
+# - checks: 原本の検査・DDL・人が読む形が原本と合っているか（spec-check は PR でしか回らない）
+# - screen: 画面を通す試験（tests/e2e/）。アプリを docker/e2e-up.sh（案件が持つ）で立ち上げてから回す
+# - report: どれかが落ちたら Issue を立てる（同じ題の開いた Issue があればコメントを足す）
+# 必須の検査ではない。案件のテスト（tests/tools と画面のほか）は main への push の ci が全部を回すので、ここでは回さない
+on:
+  schedule:
+    - cron: "23 18 * * *"   # 毎日 03:23（JST）。GitHub の都合で数時間遅れることがある
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tools:
+    name: nightly (道具 ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
+    env:
+      SHARD: ${{ matrix.shard }}
+      CI_SKIP_E2E: "1"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 道具の試験の全件
+        run: |
+          set -euo pipefail
+          files=$(python3 tools/ci_shard.py "${SHARD:-1}" 6 --under tests/tools)
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files
+
+  checks:
+    name: nightly (原本の検査)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 原本の検査
+        env:
+          GH_TOKEN: ${{ github.token }}   # 参画者の名前の検査（PK6）が、公開・非公開を確かめる
+        run: uv run python tools/spec_check.py
+      - name: DDL が YAML と合っているか
+        if: ${{ !cancelled() }}   # 前の段が落ちても回し、1 晩で全部を知らせる
+        run: uv run python tools/gen_ddl.py --check
+      - name: 人が読む形（deliverables/）が原本の YAML と合っているか
+        if: ${{ !cancelled() }}
+        run: uv run python tools/render.py --check
+
+  screen:
+    name: nightly (画面)
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 画面を通す試験があるか
+        id: plan
+        run: |
+          set -euo pipefail
+          n=0
+          if [ -d tests/e2e ]; then n=$(find tests/e2e -name 'test_*.py' | wc -l); fi
+          echo "画面を通す試験: $n ファイル" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "$n" -gt 0 ] && [ ! -f docker/e2e-up.sh ]; then
+            echo "::error title=画面の試験::tests/e2e/ があるのに docker/e2e-up.sh が無い。アプリを立ち上げ、見本データを入れて、画面が応えるまで待つ台本を置く（担当 env-engineer）"
+            exit 1
+          fi
+          echo "count=$n" >> "$GITHUB_OUTPUT"
+      - name: ブラウザと日本語のフォント
+        if: steps.plan.outputs.count != '0'
+        run: |
+          set -euo pipefail
+          bash tools/ci_apt.sh fonts
+          uv run playwright install --with-deps chromium
+      - name: アプリを立ち上げる
+        if: steps.plan.outputs.count != '0'
+        run: bash docker/e2e-up.sh
+      - name: 画面を通す試験
+        if: steps.plan.outputs.count != '0'
+        run: uv run pytest -q -rs --durations=20 tests/e2e
+      - name: 落ちたときのアプリの記録
+        if: failure() && steps.plan.outputs.count != '0'
+        run: docker compose logs --no-color --tail 300
+
+  report:
+    name: nightly (知らせ)
+    needs: [tools, checks, screen]
+    if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}   # cancelled は時間の上限
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Issue を立てる（同じ題の開いた Issue があればコメントを足す）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TOOLS: ${{ needs.tools.result }}
+          CHECKS: ${{ needs.checks.result }}
+          SCREEN: ${{ needs.screen.result }}
+        run: |
+          set -euo pipefail
+          title="毎晩の実行（nightly）が落ちた"
+          {
+            echo "実行: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID（コミット $GITHUB_SHA）"
+            echo
+            echo "道具の試験: $TOOLS / 原本の検査: $CHECKS / 画面を通す試験: $SCREEN"
+          } > body.md
+          number=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
+            --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          if [ -n "$number" ]; then
+            gh issue comment "$number" -R "$GITHUB_REPOSITORY" --body-file body.md
+          else
+            gh issue create -R "$GITHUB_REPOSITORY" --title "$title" --body-file body.md
+          fi

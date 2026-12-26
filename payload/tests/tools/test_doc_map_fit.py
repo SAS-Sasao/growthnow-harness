@@ -344,6 +344,14 @@ def test_含めた文書の箱の列は_その文書のフェーズ(tmp_path, na
         assert {i for i, b in box.items() if b != i and m["phase_of"][i] != m["phase_of"][b]} <= PHASE_APART
 
 
+def test_箱とフェーズの違う文書は_名前の一覧でフェーズも読める(tmp_path):
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    want = ["総合テスト仕様書（基本設計）", "移行と現新比較の結果台帳（移行）"]
+    for p in (DMG.web_plan(m), rs.doc_map_plan(m)):
+        names = [n for _, ns in DMG.inside(p) for n in ns]
+        assert sorted(n for n in names if n.endswith(tuple(f"（{x}）" for x in m["phases"]))) == sorted(want)
+
+
 # ---------------------------------------------------------------- 文書は全部どこかに 1 回だけ出る
 def _partners(d):
     """map: false の文書を含める先（each.list・map_with）。"""

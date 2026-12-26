@@ -131,3 +131,18 @@ def test_定義書だけは道具や原本の名前も当てる(tmp_path):
         (out / name).write_text("<p>原本の YAML は templates/standards/x.yaml</p>", encoding="utf-8")
     got = CW.scan(out)
     assert "原本" in got["DOC-X04_成果物定義書.html"] and "原本" not in got["DOC-D01_方式設計書.html"]
+
+
+@pytest.mark.parametrize("name", ["_DOC-X05_案件概要.html", "DOC-X05_案件概要.html"])
+def test_案件概要は社内の版でも_作り方の語を止める(tmp_path, name):
+    """はじめて参画する人が最初に読む頁なので、公開に出さない版（名前が _ で始まる）も見る。別の頁の名前「原本との対応」は出してよい。"""
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    (out / name).write_text("<p>この頁は原本の YAML から作った。元のファイルは「原本との対応（社内向け）」にある</p>", encoding="utf-8")
+    assert {"原本", "YAML"} <= set(CW.scan(out, internal={"DOC-X05"}).get(name, []))
+    rep = spec_check.Report()
+    spec_check.check_customer_words(spec_check.Repo(tmp_path, rep), rep)
+    assert [i for i in rep.items if i["code"] == "N5" and "案件概要" in i["msg"] and "原本" in i["msg"]]
+    (out / name).write_text("<p>この頁は文書の要点をまとめた。元のファイルは「原本との対応（社内向け）」にある。CI で確かめる</p>", encoding="utf-8")
+    want = {} if name.startswith("_") else {name: ["CI"]}                       # 客先向けの語の全部を当てるのは、公開に出す版だけ
+    assert CW.scan(out, internal={"DOC-X05"} if name.startswith("_") else frozenset()) == want

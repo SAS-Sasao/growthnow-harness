@@ -1088,6 +1088,44 @@ def test_人の書いた値は_取り込みの前後で_1_つも消えない(tmp
         assert d["quality"][0]["verdict"] == "満たす", d["quality"][0]["conditions"]
 
 
+def test_WBS_の工数は_台帳の合計を超えて足さない(tmp_path):
+    """足すのは、台帳の増えた分と「台帳の合計 − WBS にあるその人の合計」の小さい方。書き間違いの直しや、人が先に WBS を直した分を二重に足さない。"""
+    plan = "docs/01-requirements/04-plan/plan.yaml"
+
+    def by_hand(root, hours):   # 人が WBS の 1 回目の時間を直す
+        data = yaml.safe_load((root / plan).read_text(encoding="utf-8"))
+        [step] = [s for s in data["wbs"]["items"][1]["steps"] if isinstance(s, dict) and s["step"] == "客先レビュー"]
+        step["actual_hours"][0]["hours"] = hours
+        (root / plan).write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+    def take(root, p, hours):
+        _new(p, R01, [_r(1)], {**HEAD_OK, "reviewers": [("情シス", hours)], "handlers": []})
+        x, wbs = _import(root, p)
+        kept = [w["act"] for w in x["wbs_log"] if w["field"] == "actual_hours" and w["step"] == "客先レビュー"]
+        return sum(h["hours"] for h in wbs["客先レビュー"]), kept
+
+    root, inc = _inbox(tmp_path / "a")   # 減らして取り込み、戻して取り込む
+    p = inc / R01_FILE
+    assert [take(root, p, h) for h in (3, 1, 3, 3.5)] == [(3, ["書く"]), (3, ["残す（人の値）"]), (3, []), (3.5, ["書く"])]
+
+    root, inc = _inbox(tmp_path / "b")   # 人が先に WBS を直した
+    p = inc / R01_FILE
+    take(root, p, 2)
+    by_hand(root, 2.5)
+    assert [take(root, p, h) for h in (2.5, 3)] == [(2.5, []), (3, ["書く"])]
+    by_hand(root, 5)   # 台帳より多い時間は変えず、違うことを知らせる
+    assert take(root, p, 3.5) == (5.5, ["残す（人の値）"])
+
+    root, inc = _inbox(tmp_path / "c")   # 前の形は回ごとに書くので、人が 1 回目を直していても 2 回目の時間は落とさない
+    p = inc / R01_FILE
+    log = [{"round": n, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": h} for n, h in ((1, 2), (2, 0.5))]
+    _ledger(p, R01, [_r(1)], log=log[:1])
+    _import(root, p)
+    by_hand(root, 2.5)
+    _ledger(p, R01, [_r(1)], log=log)
+    assert [h["hours"] for h in _import(root, p)[1]["客先レビュー"]] == [2.5, 0.5]
+
+
 def test_移した台帳で値を失う書き方は_RV17_で止める(tmp_path):
     """前の形の台帳は「前の形」と名前に付けて残し、新しい台帳と合わせて数える。番号の重なり・指摘の抜け・前の形への逆戻りは取り込まない。"""
     root, inc = _inbox(tmp_path)
@@ -1102,7 +1140,11 @@ def test_移した台帳で値を失う書き方は_RV17_で止める(tmp_path):
     # 閉じていない指摘は、同じ回・No・文のまま書き写して続ける。2 件に数えず、状態は新しい台帳の方を読む
     _new(p, R01, [_closed(2), _r(1, round=2)], {**HEAD_OK, "reviewers": [("情シス", 0.5)]})
     x, wbs = _import(root, p)
-    assert rv17(x) == [] and wbs["客先レビュー"] == [{"round": 1, "who": "情シス", "hours": 2}, {"round": 2, "who": "情シス", "hours": 0.5}]
+    assert wbs["客先レビュー"] == [{"round": 1, "who": "情シス", "hours": 2}, {"round": 2, "who": "情シス", "hours": 0.5}]
+    # 全部の回の合計を書くと二重になるので、移した取り込みでは、合わせた後の人ごとの時間を知らせる。次の取り込みからは出さない
+    [(level, msg)] = rv17(x)
+    assert level == "warn" and "移した後の分だけ" in msg and "情シス（レビュー）2＋0.5＝2.5 時間" in msg
+    assert rv17(_import(root, p)[0]) == []
     d = _summary(root)
     assert [(f["round"], f["no"], f["status"]) for f in d["findings"]] == [(1, 1, "完了"), (1, 2, "完了"), (2, 1, "未着手")]
     assert [(r["round"], r["review_h"], r["count"]) for r in d["rounds"]] == [(1, 2.0, 2), (2, 0.5, 1)]

@@ -1316,10 +1316,23 @@ def _break_before(ws, row: int, gap: int, room: float) -> None:
     ws.row_breaks.append(Break(id=row - 1))
 
 
+def _units(ws, kind: str, first: int, core: int, last: int) -> list[tuple[int, int, int]]:
+    """頁の途中で切らない単位 (最初の行, 中身の最後の行, 空きを含む最後の行)。画像は 1 つ、ログと DB は空きの行で分かれる塊ごと。
+    最後の 1 行だけの塊（変わらない行の数）は、前の塊に付ける。"""
+    if kind == "img":
+        return [(first, core, last)]
+    tops = [first] + [r for r in range(first + 1, core + 1)
+                      if all(ws.cell(row=r - 1, column=j).value is None for j in (1, 2)) and ws.cell(row=r, column=1).value is not None]
+    if len(tops) > 1 and tops[-1] == core:
+        tops.pop()
+    ends = [t - 1 for t in tops[1:]] + [last]
+    return [(a, min(b, core) if b == last else b - 1, b) for a, b in zip(tops, ends)]
+
+
 def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]) -> None:
     """証跡の頁の切れ目。1 つの手順（期待値）の画面・ログ・DB は、入るなら同じ頁に置く（入らなければその手順の前で頁を改める）。
-    最初の手順は、期待値の表の下の空きに入るなら続けて置く。1 頁に入らない手順は、画像だけを頁の途中で切らない
-    （文字の記録は頁をまたいでよい）。見た目の 3"""
+    最初の手順は、期待値の表の下の空きに入るなら続けて置く。1 頁に入らない手順は、画像・ログ・DB の行ごとの表を単位に
+    次の頁へ送り、単位の途中では切らない（1 頁を超える単位だけは頁をまたぐ）。見た目の 3"""
     if not groups:
         return
     room = DL.page_room_pt(ws, PRINT_SCALE)
@@ -1337,15 +1350,12 @@ def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]
             used += DL.rows_pt(ws, first, last)
             continue
         at = first
-        for kind, a, c, b in spans:
-            h = DL.rows_pt(ws, a, b)
-            if kind == "img" and used > 0 and used + DL.rows_pt(ws, a, c) > room:
+        for a, c, b in (u for span in spans for u in _units(ws, *span)):
+            h = DL.rows_pt(ws, a, c)
+            if used > 0 and h <= room < used + h:
                 _break_before(ws, a, at, room)
-                used = 0.0
             at = c + 1
-            used += h
-            while used > room:
-                used -= room
+            used = DL.rows_pt(ws, DL.page_starts(ws, b, room)[-1], b)
 
 
 def level_folder(level: str) -> str:

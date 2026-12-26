@@ -228,6 +228,7 @@ def test_数と日付と名前は_同じ枚の表か図にある物だけを通�
     assert _bad("要件定義は 4 人で受け持つ。")   # 14 人の中の 4 を拾わない
     assert _bad("資料は 2027-12-01 までに出す。") and _bad("設計は 2027 年 9 月に始める。")
     assert "運用チーム" in "".join(_bad("「運用チーム」が続けて受け持つ。"))
+    assert "6 万人" in "".join(_bad("要件定義は 6 万人で受け持つ。")) and _bad("費用は 6 千円である。")
     assert _bad("担当の番号は FN-012 で見る。")   # 番号でなく名前で書く
 
 
@@ -254,6 +255,21 @@ def test_同じ文を_2_つの枚に書いたら止める(case, tmp_path):
     SP.save(root, "DOC-P01", data)
     _, res = _build(root, mp, tmp_path / "x.pptx")
     assert sum("同じ文" in b for b in res["points"]["bad"]) == len(data) - 1
+    assert [_flat(_lead(s)) for s in Presentation(tmp_path / "x.pptx").slides].count(data[0]["text"]) == 1   # 2 枚目からは出さない
+
+
+def test_枠に入る行の数を超えた文は_入らないと言う():
+    room = (2, rs.Inches(4), 12)
+    assert rs.lead_fits("短い文である。", room) and not rs.lead_fits("枠に入らない長い文を書く。" * 12, room)
+
+
+def test_サブシステムごとに分けた版は_もとの文書の文を_同じ行の載る枚に使う(case, tmp_path):
+    root, mp = case
+    _write(root, mp)
+    n, variant = len(SP.load(root, "DOC-P01")), {"doc": {"id": "DOC-P01-SALES"}}
+    got = SP.survey(root, mp, variant)
+    assert (got["doc"], got["placed"], got["bad"]) == ("DOC-P01-SALES", n, [])
+    assert rs.render(root, tmp_path, Path(mp), file_name="v.pptx", variant=variant)["points"]["placed"] == n
 
 
 def test_原本の書き方が違えば_どの冊のどこかを言う(tmp_path):
@@ -267,7 +283,7 @@ def test_原本の書き方が違えば_どの冊のどこかを言う(tmp_path)
     assert SP.load(tmp_path, "DOC-P01") == []
 
 
-def test_指紋は_改行と本書の頁の番号で変わらず_行の順と中身で変わる():
+def test_指紋は_改行と本書の頁の番号で変わらず_行の中身で変わる():
     q = copy.copy(PAGE)
     q.tables = [[r[:] for r in PAGE.tables[0]]]
     q.tables[0][1][2] = "週 1\v回（案）"
@@ -277,6 +293,18 @@ def test_指紋は_改行と本書の頁の番号で変わらず_行の順と中
     assert SP.items(a) == SP.items(b)
     q.tables[0][1][1] = "7 人"
     assert list(SP.items(q).values()) != list(SP.items(PAGE).values())
+
+
+def test_表の見出しの名前か行の順だけが変わっても_書き直しが要る():
+    """会議体の表は、列の見出しが会議の名前（原本の値）である。入れ替わると ○ の意味が変わる。"""
+    def page(*rows):
+        return SP.Page(no=1, section="会議体", title="会議体", tables=[[list(r) for r in rows]], figures={}, room=(3, 0, 12))
+    head, a, b = ("役割", "請求の分科会", "仕入の調整会議"), ("経理の課長", "○", ""), ("購買の課長", "", "○")
+    p = {"section": "会議体", "text": "経理の課長は請求の分科会に出る。", "rows": SP.items(page(head, a, b))}
+    assert SP.judge([page(head, a, b)], [p])["placed"] == 1
+    for now, why in ((page((head[0], head[2], head[1]), a, b), "仕入の調整会議"), (page((head[0], "請求の部会", head[2]), a, b), "請求の部会"), (page(head, b, a), "行の順")):
+        res = SP.judge([now], [p])
+        assert res["placed"] == 0 and len(res["bad"]) == 1 and "書き直しが要る" in res["bad"][0] and why in res["bad"][0], res["bad"]
 
 
 def test_どの枚にも無い行の文は_消さずに残し_当たる枚が無いと言う(case):
@@ -316,6 +344,11 @@ def test_文だけを直して確かめるときは描き直さず_原本が変�
     f = root / "docs/01-requirements/01-requests/scope.yaml"
     f.write_text(f.read_text(encoding="utf-8").replace("課長", "部長"), encoding="utf-8")
     assert SP.survey(root, mp)["placed"] == 0 and calls == [1]
+    SP.survey(root, mp)
+    assert calls == [1]
+    monkeypatch.setattr(rs, "generator_digest", lambda *a, **k: "別の版の道具")   # 道具が変わったら、控えを使わない
+    SP.survey(root, mp)
+    assert calls == [1, 1]
 
 
 def test_画面の図の凡例は_破線の箱があるときだけ_その意味を書く():
@@ -323,6 +356,7 @@ def test_画面の図の凡例は_破線の箱があるときだけ_その意味
     solid, dash = rs.screen_note([dict(base, tbd=False)]), rs.screen_note([dict(base, tbd=False), dict(base, tbd=True)])
     assert solid.startswith("凡例: ") and "破線" not in solid
     assert dash.startswith("凡例: ") and "破線の箱は" in dash
+    assert "答え待ち" not in dash and "問合せの記録がある" in dash   # 答えの済んだ問合せの画面も破線になる
 
 
 def test_続きの枚に道具の決まり文句が残る枚も_書く枚に数える():

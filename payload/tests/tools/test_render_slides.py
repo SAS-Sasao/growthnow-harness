@@ -527,6 +527,8 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     assert "判断: 与信の限度を超えるか" in st_text and "① 超えない" in st_text and "誰が: 窓口" in st_text and "SH-02" not in st_text
     assert any(sh.name.startswith("判断") for sh in st[0].shapes)
     assert "◇ は分かれ目" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame) and "① 締めた" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame)
+    band = [next(sh.text_frame.text for sh in s.shapes if sh.name == "詳細と注記" and "◇" in sh.text_frame.text).replace("\v", "") for s in st]
+    assert "推定" not in band[0] and "判断の記載が無い" in band[1] and "推定" in band[1]   # 道具が推した分かれ目は、推定と断る
     assert "窓口" in cells and "SH-0" not in cells   # 会議体の出席の行は役割の呼び名（人は ID で見せない）
     # R02: 画面（想定）
     res = rs.render(case, tmp_path / "o2", MAPS["r02"], tpl)

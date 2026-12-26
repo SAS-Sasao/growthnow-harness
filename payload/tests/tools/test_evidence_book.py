@@ -1548,6 +1548,68 @@ def test_段で分けても_シナリオ_No_はその段の仕様書の通しの
     assert "No.2" in cover["対象"], cover["対象"]
 
 
+@pytest.mark.parametrize("shape", SHAPES)
+def test_検査は外部結合のシナリオの記録も見る(tmp_path, shape):
+    """外部結合の原本（XT-NN）の記録を「結合テスト仕様に無いシナリオ」の誤りにしない。画像の名前・未実施の数も内部結合と同じに見る。"""
+    root = _two_levels(tmp_path, shape=shape, extra_outer=1 if shape == "新しい形" else 0)
+    xid = SHAPES[shape]
+    got = EB.check(root)
+    assert [m for lv, _, m in got if lv == "error" and xid in m] == [], got
+    if shape == "新しい形":
+        assert any("未実施のパターン" in m and "XT-02 P1" in m for _, _, m in got), got
+    res = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))
+    assert ("IT-01", "P1") in res and res[(xid, "P1")]["verdict"] == "OK"
+    assert (xid, "P1") in EB.capture_plan(root)
+    d = root / "out/evidence/order"
+    text = (d / "results.jsonl").read_text(encoding="utf-8")
+    (d / f"{xid}_P01_S09.png").write_bytes((d / f"{xid}_P01_S01.png").read_bytes())
+    (d / "results.jsonl").write_text(text.replace(f"{xid}_P01_S01.png", f"{xid}_P01_S09.png"), encoding="utf-8")
+    assert [m for lv, _, m in EB.check(root) if lv == "error" and "画像の名前" in m], "画像の名前の食い違いを見ていない"
+
+
+def test_外部結合の原本の誤りは_外部結合の原本のファイルを指して出す(tmp_path):
+    root = _two_levels(tmp_path)
+    y = yaml.safe_load((root / XT).read_text(encoding="utf-8"))
+    y["items"][0]["patterns"][0]["evidence"] = {"step": 1}
+    (root / XT).write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    where = [w for lv, w, m in EB.check(root) if lv == "error" and "evidence は" in m]
+    assert where and all(w.startswith(XT) for w in where), where
+
+
+@pytest.mark.parametrize("src", ["内部結合", "外部結合"])
+def test_段で分けても_形の崩れたシナリオを成績書から落とさない(tmp_path, src):
+    root = _two_levels(tmp_path)
+    rel = EB.SPEC if src == "内部結合" else XT
+    y = yaml.safe_load((root / rel).read_text(encoding="utf-8"))
+    y["items"].append("受注の取消")
+    (root / rel).write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    seen = {lv: [r[0] for r in load_workbook(root / f"out/evidence/成績書/{f}/DOC-T06_結合テスト成績書_00_一覧.xlsx")["1.シナリオごとの結果"]
+                 .iter_rows(min_row=5, values_only=True) if r[0]] for lv, f in (("内部結合", "42-内部結合テスト"), ("外部結合", "43-外部結合テスト"))}
+    assert [lv for lv, ids in seen.items() if any("番号の無い" in str(i) for i in ids)] == [src], seen
+
+
+def test_手引きの外部結合テストの例に出るキーも全部キーの一覧にある():
+    text = (ROOT / ".claude/skills/design-docs/references/schemas.md").read_text(encoding="utf-8")
+    y = yaml.safe_load(re.search(r"(?ms)^## external-tests\.yaml.*?^```yaml\n(.*?)^```", text).group(1))
+    pats = [p for it in y["items"] for p in it["patterns"]]
+    assert {k for it in y["items"] for k in it} <= set(EB.ITEM_KEYS)
+    assert {k for p in pats for k in p} <= set(EB.PATTERN_KEYS)
+
+
+def test_成績書は_その段の仕様書の名前と番号を指す(tmp_path):
+    """外部結合の成績書が「結合テスト仕様書（DOC-T03）」を指すと、XT-01 を内部結合の仕様書で探すことになる。"""
+    root = _two_levels(tmp_path)
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    base = root / "out/evidence/成績書"
+    for folder, name, did, other in (("42-内部結合テスト", "内部結合テスト仕様書", "DOC-T03", "DOC-T08"),
+                                     ("43-外部結合テスト", "外部結合テスト仕様書", "DOC-T08", "DOC-T03")):
+        for p in sorted((base / folder).glob("*.xlsx")):
+            text = "\n".join(str(v).replace("\n", "") for ws in load_workbook(p).worksheets for r in ws.iter_rows(values_only=True) for v in r if v)
+            assert f"{name}（{did}）" in text and other not in text, p.name
+            assert "_00_一覧" in p.name or f"{name}のシナリオ No.1" in text, p.name
+
+
 # ---------------------------------------------------------------- 作り直し（render.py）と成績書（#118 の取り込みの後）
 @pytest.mark.parametrize("record", [True, False], ids=["記録あり", "記録の無い最初の1回"])
 def test_作り直しは成績書と画面の画像を消さない_成果物のフォルダに人が置いた成績書の写しも残す(tmp_path, capsys, record):

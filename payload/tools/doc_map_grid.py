@@ -64,7 +64,6 @@ MORE = 6             # 目録のまとまりのほかに、たたんでよい箱
 NEAR = 0.88          # まとまりを全部たたんでも字が下限のこの割合に届かなければ、1 枚をあきらめる
 KEEP = 2             # つながりがこの数を超える文書は、名前を図に残す
 LOOK = 6             # 1 組たたむごとに、組んで比べる候補の数
-CLOSE = 0.97         # 見積もりの字が下限のこの割合に届いたら、仕上げまで組んで下限と比べる
 TRY = 3             # 枠に合わせて細かく比べる分け方の数
 MAX_LAYERS = 4       # 1 つのフェーズを分ける小さな列の数の上限
 DROP = 1.0           # 線を 1 本引けないことの重さ（倍率に換算。字を少し大きくするために線を落とさない）
@@ -142,16 +141,25 @@ def words(s: str) -> list[str]:
     return _WORD.findall(s)
 
 
-def wrap(s: str, w: float) -> list[str]:
-    """幅 w での折り返し。語の切れ目で折り、行の数は最も少なく、行の長さをそろえる。1 語が幅に入らないときだけ、語の中で折る。"""
-    k = (s, round(w, 1))
+def wrap(s: str, w: float, whole: bool = True) -> list[str]:
+    """幅 w での折り返し。
+    whole（画面）: 語の切れ目だけで折り、行の数は最も少なく、行の長さをそろえる。1 語が幅に入らないときだけ、語の中で折る。
+    whole でない（スライド）: 行の数は D.wrap と同じまま（箱の高さを増やさない）、切れ目を選び直す。"""
+    k = (s, round(w, 1), whole)
     if k not in _WRAPS:
         lim = w / D.FIT
-        _WRAPS[k] = _balance(s, [c for t in words(s) for c in ([t] if D.text_w(t.rstrip(), FONT) <= lim else D.wrap(t, lim, FONT))], lim)
+        if whole:
+            got = _balance(s, [c for t in words(s) for c in ([t] if D.text_w(t.rstrip(), FONT) <= lim else D.wrap(t, lim, FONT))], lim)
+        else:
+            got = _nice(s, lim, D.wrap(s, lim, FONT))
+            tail = re.search(r"＋\d+$", s)
+            if tail and len(got) > 1 and len(got[-1]) < len(tail[0]):   # 「＋」と冊数を別の行に分けない
+                rest = "".join(got[-2:])[:-len(tail[0])]
+                got = [*got[:-2], *([rest] if rest else []), tail[0]]
+        _WRAPS[k] = got
     return _WRAPS[k]
 
 
-# 語の切れ目の決めは、下の _WORD（語の分け方）と WORDS（行の頭にしたい語）の 2 つ。画面とスライドで同じ物を使う
 WORDS = re.compile("定義書|設計書|計画書|仕様書|手順書|方針書|計画|一覧|台帳|管理簿|対応表|観点表|テスト|シート|ガイドライン|モデル|グレード|要件")   # この前で切ると読みやすい語
 _KANA = "データ|モデル|テスト|シート|パラメータ"   # カタカナが続く所でも語の切れ目にする語
 _WORD = re.compile(rf"＋\d+|（?(?:非機能|観点表|管理簿|対応表|定義書|設計書|仕様書|計画書|手順書|方針書|報告書|会議体|{_KANA}|[A-Za-z0-9][A-Za-z0-9.\-_/]*"
@@ -188,6 +196,36 @@ def _balance(s: str, toks: list[str], lim: float) -> list[str]:
     return best[1] if best else got
 
 
+def _nice(s: str, w: float, got: list[str]) -> list[str]:
+    """行の数は got のまま、切れ目を選び直す（語の切れ目を先に。入らなければ語の中でも折る）。"""
+    n = len(got)
+    ends = set(itertools.accumulate(len(t) for t in words(s)))
+    if n < 2 or n > 4 or len(s) > 40:
+        return got
+
+    def bad(i):   # s[i-1] と s[i] の間で切ることの悪さ
+        a, b = s[i - 1], s[i]
+        if b in "）」』、。・ー＋" or a in "（「『＋" or (a.isascii() and b.isascii() and a.isalnum() and b.isalnum()):
+            return 9.0
+        kata = [bool(re.match("[ァ-ヴー]", c)) for c in (a, b)]
+        if WORDS.match(s, i):
+            return 0.1 + (0.6 if s[:i].count("（") > s[:i].count("）") else 0.0)
+        inner = s[:i].count("（") > s[:i].count("）")
+        if i in ends:
+            return 0.2 + (0.6 if inner else 0.0)
+        return (3.0 if all(kata) else 0.0 if a in " ・の" or b in "（ " or kata[0] != kata[1] else 0.8) + (0.6 if inner else 0.0)
+    best = None
+    for cut in itertools.combinations(range(1, len(s)), n - 1):
+        parts = [s[i:j].strip() for i, j in zip((0, *cut), (*cut, len(s)), strict=True)]
+        ws = [D.text_w(x, FONT) for x in parts]
+        if min(ws) == 0 or max(ws) > w:
+            continue
+        c = sum(bad(i) for i in cut) + (max(ws) - min(ws)) / w * 1.5 + (2 if min(len(x) for x in parts) < 2 else 0)
+        if best is None or c < best[0] - 1e-9:
+            best = (c, parts)
+    return best[1] if best else got
+
+
 CHIP_GAP = 4.0       # 全体図の枠の中で、横に並べる名前の間
 
 
@@ -211,10 +249,9 @@ def _word_w(m: dict, x: dict) -> float:
     return max(D.text_w(t.rstrip(), FONT) for i in x["items"] for t in words(_label(m, i))) * D.FIT + 2 * PAD + 1 + back
 
 
-def _size(m: dict, x: dict, w: float, z: Rows, plain: bool = False) -> tuple[float, str, list[dict]]:
-    """(高さ, 形, 行 [{id, lines, dy, h}])。dy は箱の上端から。plain: 語を考えず、幅いっぱいで折る（行の数が最も少ない。並びを決める時と、
-    語を折らないと 1 枚に入らない時に使う）。"""
-    fold = (lambda s, width: D.wrap(s, width / D.FIT, FONT)) if plain else wrap
+def _size(m: dict, x: dict, w: float, z: Rows, plain: bool = False, whole: bool = False) -> tuple[float, str, list[dict]]:
+    """(高さ, 形, 行 [{id, lines, dy, h}])。dy は箱の上端から。plain: 語を考えずに折る（並びを決めるときの大きさ。字は出さない）。"""
+    fold = (lambda s, width: D.wrap(s, width / D.FIT, FONT)) if plain else (lambda s, width: wrap(s, width, whole))
     if x.get("flow"):   # 全体図の枠: 名前を左から並べ、入らなければ次の行へ
         rows, px, y, h = [], PAD, FRAME_PAD + 1, FONT * z.line + 1
         for i in x["items"]:
@@ -339,28 +376,7 @@ def _layering(us: list[str], same: list[tuple], units: dict, cap: int, hgt: dict
             if best is None or score < best[0]:
                 best = (score, {"layer": {u: lay[head[u]] for u in us}, "down": set(down), "drop": drop, "n": 1 + max(lay.values()),
                                 "per": per})
-    if best:
-        return best[1]
-    # 枠にまとめた文書どうしで引き継ぎが輪になる: 輪を閉じる 1 本は引かない（drop に数える）
-    out: dict[str, list] = {}
-    for a, b in same:
-        out.setdefault(a, []).append(b)
-    seen, path = set(), []
-
-    def closing(u):
-        seen.add(u)
-        path.append(u)
-        for v in out.get(u, []):
-            got = (u, v) if v in path else closing(v) if v not in seen else None
-            if got:
-                return got
-        path.pop()
-        return None
-    bad = next((got for u in us if u not in seen and (got := closing(u))), None)
-    if bad is None:
-        return None
-    got = _layering(us, [e for e in same if e != bad], units, cap, hgt, fwd_out, fwd_in)
-    return got and dict(got, drop=[*got["drop"], bad])
+    return best[1] if best else None
 
 
 # ---------------------------------------------------------------- 線の交わり
@@ -409,8 +425,8 @@ def crossings(edges: list[dict]) -> list[tuple]:
 class _Plan:
     """目録から決まるもの（単位・つながり）。枠の大きさによらない。"""
 
-    def __init__(self, m: dict, bundle: bool = False, z: Rows = WIDE, plain: bool = False, loose: bool = False):
-        self.m, self.bundle, self.z, self.plain, self.loose = m, bundle, z, plain, loose
+    def __init__(self, m: dict, bundle: bool = False, z: Rows = WIDE, plain: bool = False, whole: bool = False):
+        self.m, self.bundle, self.z, self.plain, self.whole = m, bundle, z, plain, whole
         self.band_h = FONT * z.line + z.row + 2 + 5 if m["cross"] else 0.0   # 下の帯の高さ（1 行のとき）
         self.units, self.of = _units(m, bundle)
         self.pos = {u: k for k, u in enumerate(self.units)}
@@ -441,7 +457,7 @@ class _Plan:
         self.fo, self.fi = {a for a, _ in fwd}, {b for _, b in fwd}
         self.label_w = max(D.text_w(a, FONT) for a in self.areas) * D.FIT + 4 if len(self.areas) > 1 else 0.0
         self.want = {u: _want(m, x) for u, x in self.units.items()}
-        self.word = {u: 0.0 if plain or loose else _word_w(m, x) for u, x in self.units.items()}
+        self.word = {u: _word_w(m, x) if whole and not plain else 0.0 for u, x in self.units.items()}
         self.least = [D.text_w(p, FONT) * D.FIT + TIP + 4 for p in names]   # 矢羽根の幅の下限（名前が 1 行に入る）
         self.least[-1:] = [w + TIP for w in self.least[-1:]]                 # 最後の矢の先は図の幅の中に入れる
         # 文書の無いフェーズの空き: lead = 最初の列の左、room[p] = フェーズ p の列の右
@@ -469,7 +485,7 @@ class _Plan:
     def size(self, u: str, w: float) -> tuple:
         k = (u, round(w, 2))
         if k not in self._sz:
-            self._sz[k] = _size(self.m, self.units[u], w, self.z, self.plain or self.loose)
+            self._sz[k] = _size(self.m, self.units[u], w, self.z, self.plain, self.whole)
         return self._sz[k]
 
     def layering(self, p: str, cap: int) -> dict:
@@ -892,14 +908,13 @@ def _improve(pl, caps, wcap, stretch, lay, cw, passes: int = 2) -> dict:
 
 def fit(m: dict, W: float, H: float, most: float = 1.2, layers: int = MAX_LAYERS, bundle: bool = False, tight: bool = False,
         like: dict | None = None, quick: bool = False, keep: dict | None = None, plain: bool = False,
-        loose: bool = False) -> dict:
+        whole: bool = False) -> dict:
     """枠（幅 W・高さ H）に一番大きな字で入る配置。lay["scale"] を掛けると枠に入る（字の大きさは FONT × scale）。
     most: 倍率の上限（文書が少ないときに字を大きくしすぎない）。layers: フェーズの中を分ける列の上限。tight: 行の高さを詰める。
     like: 手本の配置（画面の図）。フェーズの中の列の数と、列の中の上下の順をそろえる。quick: 候補を比べるための見積もり（並びの仕上げをしない）。
     keep: 了承の並びの配置。そこにある文書どうしの上下の順と、そこにあるフェーズの列の数を保つ（足したフェーズの列の数だけを探す）。
-    plain: 語を考えずに折った大きさで組む（了承の並びを出すためだけに使う）。ふだんは名前を語の途中で折らない幅にする。
-    loose: 箱の幅に語の下限を置かない（語を折らないと 1 枚に入らないときだけ）。"""
-    pl = _Plan(m, bundle, TIGHT if tight else WIDE, plain, loose)
+    plain: 語を考えずに折った大きさで組む（了承の並びを出すためだけに使う）。whole: 名前を語の途中で折らない幅にする（画面）。"""
+    pl = _Plan(m, bundle, TIGHT if tight else WIDE, plain, whole)
     if keep and not bundle:
         at = {r["id"]: b["y"] + r["dy"] for b in keep["boxes"].values() for r in b["rows"]}
         pl.pin = {u: min(at[i] for i in x["items"] if i in at) for u, x in pl.units.items() if any(i in at for i in x["items"])}
@@ -1070,37 +1085,36 @@ def _merges(m: dict) -> list[dict[str, str]]:
     return [{b: a} for a, b in pairs if deg[b] <= KEEP and not m["docs"][b].get("keep") and not _loops(m, (a, b))]
 
 
-def _compact(m: dict, W: float, H: float, floor: float, most: float, like: dict | None = None, loose: bool = False) -> dict | None:
+def _compact(m: dict, W: float, H: float, floor: float, most: float, like: dict | None = None, whole: bool = False) -> dict | None:
     """1 枚のまま場所を作る（親の決定 2026-12-25 の順）: 目録のまとまりを 1 つの箱（「＋2」）にたたむ → 行の高さを詰める →
     同じフェーズ・同じ分野の箱を MORE 組までたたむ。足りる所までの、たたむ数が少ない形。足りなければ None。"""
     gs = groups(m)
 
     def at(fm, folds, tight, quick=False):
-        return {"m": fm, "lay": fit(fm, W, H, most, tight=tight, like=like, quick=quick, loose=loose), "bundle": False, "details": {}, "folded": folds, "tight": tight}
+        return {"m": fm, "lay": fit(fm, W, H, most, tight=tight, like=like, quick=quick, whole=whole), "bundle": False, "details": {}, "folded": folds, "tight": tight}
 
-    def by_group(n, tight, quick=False):
+    def by_group(n, tight):
         fm, done = m, []
         for g in gs[:n]:
             if not _loops(fm, g):   # 1 組ずつなら良くても、合わせると輪になることがある
                 fm, done = D.fold(fm, {i: g[0] for i in g[1:]}), [*done, *g[1:]]
-        return at(fm, done, tight, quick)
+        return at(fm, done, tight)
     for tight in (False, True):
-        lo, hi, best = (0 if tight else 1), len(gs), by_group(len(gs), tight, True)
+        lo, hi, best = (0 if tight else 1), len(gs), by_group(len(gs), tight)
         if not _good(best["lay"], floor):
             continue
-        while lo < hi:   # 探しは見積もりの組み方で（仕上げまで組むと回数が増える）
+        while lo < hi:
             k = (lo + hi) // 2
-            got = by_group(k, tight, True)
+            got = by_group(k, tight)
             if _good(got["lay"], floor):
                 hi, best = k, got
             else:
                 lo = k + 1
-        done = by_group(hi, tight)   # 選んだ 1 つだけを仕上げる
-        return done if _good(done["lay"], floor) else best
-    cur = by_group(len(gs), True, True)
+        return best
+    cur = by_group(len(gs), True)
 
     def guess(to):   # 組んでみる前の見積もり（字の大きさ）
-        pl = _Plan(D.fold(cur["m"], to), False, TIGHT, False, loose)
+        pl = _Plan(D.fold(cur["m"], to), False, TIGHT, False, whole)
         n = {p: sum(x["phase"] == p for x in pl.units.values()) for p in pl.used}
         got = [_estimate(pl, {p: min(c, n[p]) for p in pl.used}, wc) for c in (1, 2, 3) for wc in CAPS[1::3]]
         return max(min(W / w, H / h) - DROP * drop for w, h, drop in got)
@@ -1112,98 +1126,77 @@ def _compact(m: dict, W: float, H: float, floor: float, most: float, like: dict 
         if not got:
             return None
         cur = max(got, key=lambda x: (len(x["lay"]["hidden"]) == x["lay"]["back"], x["lay"]["scale"]))
-        if cur["lay"]["scale"] * FONT >= floor * CLOSE or k == MORE - 1:   # 選んだ 1 つを、下限に近い所だけ仕上げる（仕上げは字を数 % 大きくする）
-            cur = at(cur["m"], cur["folded"], True)
-            if _good(cur["lay"], floor):
-                return cur
+        cur = at(cur["m"], cur["folded"], True)   # 選んだ 1 つだけを仕上げる
+        if _good(cur["lay"], floor):
+            return cur
     return None
 
 
 def plan(m: dict, W: float, H: float | tuple, floor: float, most: float = 1.2, part_h: float | None = None, like: dict | None = None,
-         keep: dict | None = None) -> dict:
+         keep: dict | None = None, whole: bool = False) -> dict:
     """枠（W, H）に描く形。{m: 描く中身, lay: 1 枚目の配置, bundle: 全体図か, details: {分野: {m, lay}}, folded: たたんだ文書, tight: 行を詰めたか}。
     H に高さを並べると、1 冊 1 箱で字が FONT 以上になる最初の高さ、無ければ字が一番大きい高さを採る。
     1 冊ごとの線を引いた 1 枚の字が floor 以上で、引けない線（後ろ向きを除く）が無ければその 1 枚。
     割るときは、一番大きい高さでまとまりをたたみ、行を詰める（_compact）。それでも割るときの備えが、線を束ねた全体図と分野ごとの図（線のある分野だけ）。
     part_h: 分野ごとの図の枠の高さ（冒頭の文が短い分だけ高くとれるとき）。
     like: 手本の図（画面の plan の結果）。同じ文書をたたんだ所から始め、同じ並びで 1 枚に入る形を先に探す。入らなければ、並びを変えてでも字の下限を守る。"""
-    for loose in (False, True):   # 語を折らないと 1 枚に入らないときは、図を分けるより、語の中で折ってでも 1 枚にする
-        if like and not like["bundle"]:
-            got = _plan(like["m"], W, H, floor, most, like["lay"], loose=loose)
-            if got:
-                return dict(got, folded=[*like["folded"], *got["folded"]])
-        got = _plan(D.folded(m), W, H, floor, most, keep=keep, loose=loose)
+    if like and not like["bundle"]:
+        got = _plan(like["m"], W, H, floor, most, part_h, like["lay"], whole=whole)
         if got:
-            return got
-    return _split(D.folded(m), W, H, floor, most, part_h)
+            return dict(got, folded=[*like["folded"], *got["folded"]])
+    return _plan(D.folded(m), W, H, floor, most, part_h, keep=keep, whole=whole)
 
 
-def _plan(m: dict, W: float, H: float | tuple, floor: float, most: float, like: dict | None = None,
-          keep: dict | None = None, loose: bool = False) -> dict | None:
-    """1 枚の図を組む（まとめずに → まとまりをたたみ行を詰めて）。1 枚に入らなければ None。"""
+def _plan(m: dict, W: float, H: float | tuple, floor: float, most: float, part_h: float | None, like: dict | None = None,
+          keep: dict | None = None, whole: bool = False) -> dict | None:
+    """plan の中身。like（手本の配置）があるときは、1 枚に入らなければ None。"""
     hs = H if isinstance(H, tuple) else (H,)
-
-    def one(h):   # 高さ h の枠に、まとめずに組む: (配置, 行を詰めたか)
-        lay, tight = fit(m, W, h, most, like=like, keep=keep, loose=loose), False
-        if keep and lay["boxes"] and not _good(lay, floor):   # 順を保つと下限を割るときは、行の高さを詰める。それでも割るなら、順より収まることを採る
-            lay, tight = fit(m, W, h, most, tight=True, keep=keep, loose=loose), True
-            if not _good(lay, floor):
-                lay, tight = fit(m, W, h, most, loose=loose), False
-        return lay, tight
-    top = one(max(hs))
-    if len(hs) > 1 and top[0]["boxes"] and not _good(top[0], floor):   # 一番高い枠で割るなら、低い枠でも割る
-        hs = (max(hs),)
     best, tight = None, False
     for h in hs:
-        lay, packed = top if h == max(hs) else one(h)
+        lay = fit(m, W, h, most, like=like, keep=keep, whole=whole)
+        if keep and lay["boxes"] and not _good(lay, floor):   # 順を保つと下限を割るときは、行の高さを詰める。それでも割るなら、順より収まることを採る
+            lay, tight = fit(m, W, h, most, tight=True, keep=keep, whole=whole), True
+            if not _good(lay, floor):
+                lay, tight = fit(m, W, h, most, whole=whole), False
         if not lay["boxes"] or best is None or (_good(lay, floor), lay["scale"]) > (_good(best, floor), best["scale"]):
-            best, tight = lay, packed
+            best = lay
         if not lay["boxes"] or (_good(lay, floor) and lay["scale"] >= 1.0):
             break
     if not best["boxes"] or _good(best, floor):
         return {"m": m, "lay": best, "bundle": False, "details": {}, "folded": [], "tight": tight}
-    return _compact(m, W, max(hs), floor, most, like, loose)
-
-
-def _split(m: dict, W: float, H: float | tuple, floor: float, most: float, part_h: float | None) -> dict:
-    """1 枚に入らないときの備え: 線を束ねた全体図と分野ごとの図。"""
-    H = max(H) if isinstance(H, tuple) else H
+    H = max(hs)
+    got = _compact(m, W, H, floor, most, like, whole)
+    if got or like:
+        return got
     details = {}
     for a in m["areas"]:
         sub = _area_model(m, a)
         if sub["edges"]:
             for x, tight in ((sub, False), (sub, True), (_pack(sub), False), (_pack(sub), True)):   # 下限に届いた所で止める
-                one = {"m": x, "lay": fit(x, W, part_h or H, most, tight=tight)}
+                one = {"m": x, "lay": fit(x, W, part_h or H, most, tight=tight, whole=whole)}
                 details[a] = max(details.get(a, one), one, key=lambda d: d["lay"]["scale"])
                 if one["lay"]["scale"] * FONT >= floor:
                     break
             else:   # 1 つの分野でも多すぎるときは、近い箱をまとめる
                 only = dict(sub, docs={i: m["docs"][i] for i in sub["order"]}, members={i: m["members"][i] for i in sub["order"]})
-                details[a] = _compact(only, W, part_h or H, floor, most) or details[a]
+                details[a] = _compact(only, W, part_h or H, floor, most, whole=whole) or details[a]
     small, folds = m, []   # 全体図も下限を割るときは、行を詰め、まとまりを 1 つの箱に含める（名前は分野ごとの図に出る）
     for g in groups(m):
         small, folds = D.fold(small, {i: g[0] for i in g[1:]}), [*folds, *g[1:]]
     for fm, done, tight in ((m, [], False), (m, [], True), (small, folds, True)):
-        lay = fit(fm, W, H, most, bundle=True, tight=tight)
+        lay = fit(fm, W, H, most, bundle=True, tight=tight, whole=whole)
         if lay["scale"] * FONT >= floor:
             break
     return {"m": fm, "lay": lay, "bundle": True, "details": details, "folded": done, "tight": tight}
-
-
-_LAST_WEB: list = []   # 直近の [中身, 画面の配置]
 
 
 def web_plan(m: dict) -> dict:
     """画面の図の形。スライドの図の手本にもなる（スライドは plan の like に渡し、同じ並びにする）。
     列の数と上下の順は、語の折り返しを考えない大きさで決めた形（了承した形。文書が足されていれば、了承の分だけで決める）を保ち、
     その並びのまま、名前を語の途中で折らない幅にする。"""
-    if _LAST_WEB and _LAST_WEB[0] is m:
-        return _LAST_WEB[1]
     base = m.get("settled") or m
     keep = fit(D.folded(base), *WEB, MAX_PX / FONT, plain=True)
-    got = plan(m, *WEB, WEB_MIN, most=MAX_PX / FONT, keep=keep if keep["boxes"] else None)
-    _LAST_WEB[:] = [m, got]
-    return got
+    return plan(m, *WEB, WEB_MIN, most=MAX_PX / FONT, keep=keep if keep["boxes"] else None, whole=True)
 
 
 def inside(p: dict) -> list[tuple[str, list[str]]]:

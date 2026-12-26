@@ -813,7 +813,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">208</td>
 <td data-label="内容"><div class="cw xl">運用計画書・保守計画書の案と運用設計、その担当</div></td>
-<td data-label="状態"><div class="cw xl">未着手（段 3。下の「190〜227」の節）</div></td>
+<td data-label="状態"><div class="cw xl">一部（PR #108 で文書の形・一覧・検査。記載事項の点検表は未）</div></td>
 </tr>
 <tr>
 <td data-label="番号">209</td>
@@ -868,7 +868,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">219</td>
 <td data-label="内容"><div class="cw xl">テスト結果報告書と完了の判定</div></td>
-<td data-label="状態"><div class="cw xl">未着手（4 段の後。下の「190〜227」の節。障害の台帳は 86）</div></td>
+<td data-label="状態"><div class="cw xl">済（PR #108。こちらの台帳の集計は 86）</div></td>
 </tr>
 <tr>
 <td data-label="番号">220</td>
@@ -898,7 +898,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">225</td>
 <td data-label="内容"><div class="cw xl">運用手順書・操作マニュアルと引継ぎの一覧</div></td>
-<td data-label="状態"><div class="cw xl">未着手（4 段の後。下の「190〜227」の節）</div></td>
+<td data-label="状態"><div class="cw xl">済（PR #108。画面の絵は 399）</div></td>
 </tr>
 <tr>
 <td data-label="番号">226</td>
@@ -1086,6 +1086,31 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="状態"><div class="cw xl">未着手。案: 目次の名前を「PJ 管理（一部実装）」にし、一言を「PJ 計画書・WBS・見積・フェーズ完了は作れる。チームの入口と提案書は未実装」にする。全体の図は、作れる成果物を実線、チームの入口と見直しを破線に分ける。同じ型を止める案: メニューの名前と図の「案」「未実装」を、目録（<code class="nw">documents.yaml</code>）と Skill の有無から道具が出す</div></td>
 </tr>
 <tr>
+<td data-label="番号">374</td>
+<td data-label="内容"><div class="cw xl">環境構築手順書（開発と本番の環境を、引き継いだ人が作り直せる手順）。標準の成果物一覧（<code>bin/standard-deliverables.yaml</code>）との照合で出た抜け</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">375</td>
+<td data-label="内容"><div class="cw xl">リリース管理台帳とリリース計画書（いつ・どの版を・どの環境に入れ、戻せるか）。標準の成果物一覧との照合で出た抜け</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">376</td>
+<td data-label="内容"><div class="cw xl">業務完了報告書（契約の範囲をすべて終えたことを発注元が確かめる 1 冊）。206 のフェーズ完了の報告書と形をそろえる。標準の成果物一覧との照合で出た抜け</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">377</td>
+<td data-label="内容"><div class="cw xl">情報セキュリティ管理計画（PJ の中の情報の扱い・事故の連絡・脆弱性の管理・対策の実施の報告）。PJ 計画書の記載事項（M.1〜M.13 と開発計画）には節が無く、文書のアクセス権（M.9.6）だけがある。209 はシステムの側の設計で、これとは別</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">378</td>
+<td data-label="内容"><div class="cw xl">「まだ書く時期でない」の決まり（作るフェーズが来るまで不足と言わない）を、運用保守とテスト結果の 5 件のほかの文書にも広げるか</div></td>
+<td data-label="状態"><div class="cw xl">未着手（今ある文書で何件が当たるかを数えてから決める）</div></td>
+</tr>
+<tr>
 <td data-label="番号">383</td>
 <td data-label="内容"><div class="cw xl">案件が PJ 計画書を Word でも出すと（目録の formats に docx）、Word に質問の窓口（PJ 計画の原本の受け入れの欄）が出る。既定の HTML・PowerPoint・Excel には出ない。Word の経路は章の <code class="nw">keys</code> を見ず、受け入れの欄を除く <code class="nw">skip_keys</code> があるのは 1 つの章だけ（案件概要の独立レビューの指摘 8）</div></td>
 <td data-label="状態"><div class="cw xl">未着手。PJ 計画の原本を使う全部の章で受け入れの欄を除くか、Word の経路で常に除く。窓口を出さない試験を Word にも広げる</div></td>
@@ -1121,6 +1146,26 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
+<td data-label="番号">397</td>
+<td data-label="内容"><div class="cw xl">YAML のキーや値の <code class="nw">no</code>・<code class="nw">on</code>・<code class="nw">yes</code>・<code class="nw">off</code> が真偽値に化ける誤りを、全部の原本で止める（今止めているのは運用保守とテスト結果の原本 5 つの例だけ）。案: spec_check の読み込みで、キーが真偽値になった行と、文字の欄が真偽値になった行を Y の番号のエラーで知らせる。先に今の原本と例で何件が当たるかを数える</div></td>
+<td data-label="状態"><div class="cw xl">済（PR #119。キーは全部の原本で書いた字のまま読み、前の版の跡は Y7 で知らせる）</div></td>
+</tr>
+<tr>
+<td data-label="番号">398</td>
+<td data-label="内容"><div class="cw xl">Excel の表の見出しの行が低く、本物の Excel で文字が罫線に触れる（<code class="nw">tools/design_books.py</code> の共通の表。運用手順書とステークホルダー一覧の両方で確認）。高さを文字の大きさから決め、本物の Excel の画像で確かめる</div></td>
+<td data-label="状態"><div class="cw xl">済（PR #113）</div></td>
+</tr>
+<tr>
+<td data-label="番号">399</td>
+<td data-label="内容"><div class="cw xl">操作マニュアルに画面の絵を入れる。今は操作と画面の動きの表だけで、絵は画面詳細設計書を見る。案: 画面の試験で撮った画像を、画面の ID で引いて手順の横に置く</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">419</td>
+<td data-label="内容"><div class="cw xl">WBS の日付の 4 列（予定・実績の開始と終了）の幅が、本物の Excel で足りず「#######」になる行がある（<code class="nw">tools/wbs_sheet.py</code> の <code class="nw">DATE_W</code> = 10。LibreOffice でだけ確かめた値。2026-12-25 に Excel の PDF で見つけた。見出しの行の高さを直す前の版でも同じ）。幅を広げ、10 月〜12 月の 2 桁の日の行を本物の Excel の画像で確かめる</div></td>
+<td data-label="状態"><div class="cw xl">済（PR #113。幅を 10 → 11 にし、本物の Excel で 34 件 → 0 件）</div></td>
+</tr>
+<tr>
 <td data-label="番号">420</td>
 <td data-label="内容"><div class="cw xl">汎用版の CI で、根の <code class="nw">tests</code> を 1 組目から出して別の job にする。1 組目が payload の組と根の <code class="nw">tests</code> を続けて回すので、一番長い組になる（実行 51698213757: 全体 13 分 40 秒・1 組目 12 分 57 秒・ほかの組は 8 分以内。根の <code class="nw">tests</code> は 2 分 43 秒 → 5 分 18 秒に延びた）。<code class="nw">ci.yml</code> の目標は 10 分</div></td>
 <td data-label="状態"><div class="cw xl">対応（<code class="nw">root</code> の job に分け、組分けの目安の秒を実測に直した）</div></td>
@@ -1144,6 +1189,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">433</td>
 <td data-label="内容"><div class="cw xl">影響の記録（<code>docs/00-project/impact-reviews.yaml</code>）の <code class="nw">file</code> を決まった置き場所の外に手で書くと、<code class="nw">impact.py --stage</code> が KeyError で落ちる。道具が書く記録では起きない（案件概要の見直し 205a8842）</div></td>
 <td data-label="状態"><div class="cw xl">済（同日の別の PR）。<code class="nw">--stage</code> は、<code class="nw">file</code> が決まった置き場所の外の行があれば、その行の id と <code class="nw">file</code> を全部言って終了コード 2 で止まり、記録を書き換えない（確認済の行も見る）。「読めない行」として関門の未確認に回す形にはせず、直すまで止める形にした</div></td>
+</tr>
+<tr>
+<td data-label="番号">434</td>
+<td data-label="内容"><div class="cw xl">WBS（DOC-P02）の色の凡例のうち、「未着手」「超過の実績」「L1 フェーズ」など一部の札の字が上に寄り、上の端が欠ける（本物の Excel の PDF で 2026-12-25 に見つけた。見出しの高さを直す前の版でも同じ。原因は未確認）。<code class="nw">tools/wbs_sheet.py</code> の <code class="nw">legend</code> を、札の結合の範囲と行の高さから調べ、本物の Excel の画像で確かめる</div></td>
+<td data-label="状態"><div class="cw xl">済（PR #123）</div></td>
 </tr>
 <tr>
 <td data-label="番号">442</td>
@@ -1670,7 +1720,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">167</td>
 <td data-label="確かめたこと"><div class="cw xl">位置づけの図は 1 枚と決めていて、入らなければ図の字を下げる（下限は <code class="nw">style.yaml</code> の <code class="nw">size.doc_map.slide_min</code>）。0.7.0 の文書は要件定義の列に箱を足すと入らないので、<code class="nw">map_with</code> で今ある箱にまとめた</div></td>
-<td data-label="未確認・案"><div class="cw xl">済み（0.7.8）。入らなければ冒頭の文を短くし、次に箱の余白を詰める。要件定義の列にあと 4 箱まで足せる（<a href="./changelog.html">改版の記録</a>の 0.7.7 の詳細）</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.7.8）。その後、配置をフェーズと分野の升目に変え、字が 9pt を割るときは字を下げずに全体図と分野ごとの図に分ける形にした（<a href="./deliverable-specs.html">成果物の仕様</a>の「位置づけの図と成果物の関連の図」）</div></td>
 </tr>
 <tr>
 <td data-label="番号">168</td>
@@ -1966,7 +2016,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">今は成果物が無い／一部／文書・原本・担当</div></td>
 <td>3</td>
 <td>D1・W1</td>
-<td><div class="cw">未着手</div></td>
+<td><div class="cw">一部（PR #108 で文書の形・一覧・検査。記載事項の点検表は未）</div></td>
 </tr>
 <tr>
 <td>209</td>
@@ -2054,7 +2104,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">今は成果物が無い／可／報告書の型と、障害の台帳の集計</div></td>
 <td>4 段の後</td>
 <td>T1</td>
-<td><div class="cw">未着手（障害の台帳は 86）</div></td>
+<td><div class="cw">済（PR #108。こちらの台帳の集計は 86）</div></td>
 </tr>
 <tr>
 <td>220</td>
@@ -2102,7 +2152,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">今は無い／一部／文書の型と一覧の生成</div></td>
 <td>4 段の後</td>
 <td>O1・O3</td>
-<td><div class="cw">未着手</div></td>
+<td><div class="cw">済（PR #108。画面の絵は 399）</div></td>
 </tr>
 <tr>
 <td>226</td>
@@ -2637,6 +2687,16 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="状態"><div class="cw xl">未着手</div></td>
 </tr>
 <tr>
+<td data-label="番号">424</td>
+<td data-label="内容"><div class="cw xl">改版履歴のレビュー者を、レビュー記録表（DOC-P15）から引く形にする。いまは <code class="nw">revisions.yaml</code> の <code class="nw">reviewed_by</code> に書き、取り込んだ記録表の同じ文書・同じ版にいなければ成果物を作るときに警告するだけで、同じ人を 2 か所に書いている。記録表が無い版・記録表に役割で書いた人をどう扱うかを決めてから変える</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">425</td>
+<td data-label="内容"><div class="cw xl">様式を指定しない Word の文書（<code class="nw">render.py</code> の <code class="nw">document_docx</code>）には、改版履歴の表も表紙の 作成者・レビュー者・承認者 も出ない。汎用版の目録ではこの形の文書は無い（Word の 2 つはどちらも公的な様式）。案件の目録で足したときに抜けるので、足せる形を残すなら同じ行を出す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
 <td data-label="番号">364</td>
 <td data-label="内容"><div class="cw xl">テストの段（内部結合・外部結合・総合）の続き。(1) 段ごとのテストケースの密度の目安（IPA の値。原文を読んでから。読むまでは全体テスト計画の <code class="nw">status: 仮</code>） (2) 外部結合テスト仕様書の成績の「相手の確認者」の記入と、相手とつなぐ日程が過ぎても回していない外部 IF を止める検査 (3) 外部結合の相手と環境（<code class="nw">partners</code>）を外部 IF の詳細設計書にも出す。今は外部結合テスト仕様書の 1 章だけ</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
@@ -3141,6 +3201,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="確かめたこと"><div class="cw xl">設計書（Excel）に貼った図が、後の表や注記にかぶる（オーナー指摘 2026-12-24「キャプチャが表とかにかぶってしまっている」）。図の下の行の高さを指定せず、20 px の行を前提に次の表の位置を決めていた。行が低くなる描き手では、大きさが固定の図が表にかぶる（試しの案件で 13 冊・19 シート・77 セル。行の高さを 12pt と見込んだ数。本物の Excel でも標準の行は 12pt で、開いた 2 冊の数は一致した。LibreOffice は 15pt で刷るので 0）。同じ型は 2026-12-20 の関連図でも起き、シートを分けただけで検査が無かった</div></td>
 <td data-label="未確認・案"><div class="cw xl">対応済み（0.8.5）: 画像がかかる行の高さを指定する（<code class="nw">doc_layout.hold_rows</code>）。<code class="nw">tools/xlsx_figures.py</code> がかぶりを数え、<code class="nw">visual_check.py</code> の E7（致命）が止める。本物の Excel の PDF では図が行より約 8% 大きく刷られたので、行は図の高さに 1 割の余りを足して取る（本物の Excel で 2 冊を確かめた）。機能仕様の図と表は 1 つ 1 枚のシート（1-1 言葉・1-2 から図と表）に分け、印刷タイトルを各シートに付けた。1 枚に積むと、続きの頁の列の見出しが違う表のものになるか無くなり、表の見出しだけが頁の下に残った。基本設計書 13 冊を LibreOffice で刷り、見出しの無い続きの頁 0・見出しだけが頁の下 0（<code>tests/tools/test_xlsx_print.py</code>）。図のシートは 1 頁に収める（字は前より小さく刷られる）</div></td>
 </tr>
+<tr>
+<td data-label="番号">447</td>
+<td data-label="確かめたこと"><div class="cw xl">雛形の作り直し（<code class="nw">tools/blank_templates.py</code>）が時間切れで途中で終わったのに、合格に見えた（2026-12-25。外から 480 秒で止められたが、出力を <code class="nw">tail</code> に渡していたので終了コードが 0 になった）。途中まで書いた雛形と全部書いた雛形を、後から見分ける物が無い</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。案: 作り直しを始めるときに印を消し、最後の 1 件を書いた後に「最後まで書いた」印（文書の数と、目録・原本の形・生成器の中身のハッシュ）を残す。push の前の検査は、印が無いか今の中身と合わなければ止める。<code class="nw">--check</code> は作り直しと同じだけ時間がかかるので、印を先に見る</div></td>
+</tr>
 </tbody>
 </table>
 </div>
@@ -3475,9 +3540,68 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="状態"><div class="cw xl">一部済み: 体制図は 0.9.0 で推すのをやめ、所属（side）の無い人は「所属が未記入」に出る（<code class="nw">side_of</code> では再現しない）。残り: 所属の無い人を推す <code class="nw">side_or_guess</code>（関係図の色・業務フローのレーン・会議体一覧・PK7.所属 の案など）では、同じ人が今も「関係する外部」になる。この関数は 0.9.0 の前と同じ見分けを保つと決めて残したものなので、直すかを決めてから直す</div></td>
 </tr>
 <tr>
+<td data-label="番号">529</td>
+<td data-label="内容"><div class="cw xl">ファイルの情報に入れている元の資料の指紋（Excel・PowerPoint の情報と、HTML の <code class="nw">meta</code>。<code class="nw">tools/import_base.py</code>・<code class="nw">tools/render_slides.py</code>）に、原本のファイルの場所がそのまま出る。取り込みの照らし合わせに使うので、<code class="nw">.harness/</code> の記録へ移し、発注元に渡すファイルには埋めない</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">530</td>
+<td data-label="内容"><div class="cw xl">改版履歴の「〔原本の変更 N 件〕」と「未記入」（<code class="nw">tools/revisions.py</code>）。発注元に出す版には件数を出さず、概要の無い版は承認の前に検査で止める</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">531</td>
+<td data-label="内容"><div class="cw xl">WBS の Excel のコメントと一覧の欄の「ファイル: deliverables/…」（<code class="nw">tools/wbs_sheet.py</code>）。共有の場所のフォルダ名か、文書の ID と名前だけにする</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">532</td>
+<td data-label="内容"><div class="cw xl">スライドの付録「記載事項と置き場所」（PJ 計画書・業務要件定義書・方針と計画の 6 文書）は、書き漏れを確かめる作る側の表である。発注元向けの既定では出さず、開発側の確認の表に移す</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">533</td>
+<td data-label="内容"><div class="cw xl">お試し案件の画像で見つかった図と表の崩れ（LibreOffice の画像。本物の PowerPoint では未確認）: (1) クラウドの構成図に、別の地域の待機の環境の区画が無く「外部のシステム」になる（<code class="nw">tools/cloud_figure.py</code> の <code class="nw">AREAS</code>） (2) 状態の図の線が箱の中を斜めに横切る (3) システム要件定義書の画面遷移の題が 2 行になり、線が重なる (4) 認証の図の印が箱の辺に重なり、凡例に無い印が付く (5) 一部の枚で上の文だけ青い (6) 表と図に、理由の付いた「TBD（…）」と、題・凡例・見出しの「TBD」が出る（升に「TBD」だけの物は「未定」にした。残りも発注元向けの言い方にする）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
+<td data-label="番号">550</td>
+<td data-label="内容"><div class="cw xl">客先の語の検査と、番号を消す処理の残り: (1) 検査が見ていない所（Excel のシート名・選択肢の並び・ヘッダー・グラフの題、PowerPoint の図の代わりの文・グラフ・マスター、HTML の meta と data 属性、ファイル名） (2) 「（該当なし・未定）」は、要らない物とまだ決めていない物が見分けられない (3) 移行設計書の「未確認（表の定義を受け取った後に数える）」に試験が無い (4) 前の版からある崩れ（「リスクは RK-001 と RK-002。」が「リスクはリスクと。」、「問合せ INQ-003 で」が「問合せ 問合せで」、「code: DC-001」が「code:」になる）</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+<tr>
 <td data-label="番号">564</td>
 <td data-label="内容"><div class="cw xl">スライドの残り 2 つ: (1) 画面の図の破線を、答え待ちの問合せか決まっていない点がある画面だけにする（今は問合せの記録があれば、答えが済んでいても破線。凡例は事実のとおりに書いてある）。見た目が変わるので、見本で決めてから直す (2) 1 冊をサブシステムごとに分けると、分ける前に書いた上部の要点の文の多くが「書き直しが要る」になり、当たる枚の無い文は手で消すまで <code class="nw">render.py --check</code> が止まる。分ける手順に文の移し方を入れるか、<code class="nw">slide_points.py make</code> で分けた版へ移せるようにする</div></td>
 <td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-491-492-社内向けの文書を-Pages-に出すときの知らせの残り-2026-12-25-独立レビュー-rev107-の止めない指摘">491・492 社内向けの文書を Pages に出すときの知らせの残り（2026-12-25。独立レビュー rev107 の止めない指摘）</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>確かめたこと</th>
+<th>未確認・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">491</td>
+<td data-label="確かめたこと"><div class="cw xl">目録で既定で載せる社内向けの文書（<code class="nw">pages: 出す</code>。PJ 運営ガイドライン）は非公開のサイトでだけ載る。公開のサイトで落としたとき、<code class="nw">build_pages.py</code> は文書の名前も落とした理由も言わない</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。落とした文書の名前と「公開のサイトなので載せない」を標準エラーに出す。試験で止める</div></td>
+</tr>
+<tr>
+<td data-label="番号">492</td>
+<td data-label="確かめたこと"><div class="cw xl">テーラリング（<code class="nw">tailoring.yaml</code>）に同じ文書の行が 2 つあり値が食い違うと、後ろの行が勝って Pages に出る（Q4 は警告だけ）</div></td>
+<td data-label="未確認・案"><div class="cw xl">未着手。社内向けの文書の行が 2 つあるときは、どちらも効かせずエラーにする（載せない側に倒す）</div></td>
+</tr>
+<tr>
+<td data-label="番号">493</td>
+<td data-label="確かめたこと"><div class="cw xl">単金の判定（<code class="nw">estimate.rate_hits</code>。spec_check の K5 と公開の関門が使う）は、数の書き方を変えると抜ける。1,600,000 円の単金に対し「160 万円」「160万円」「１，６００，０００円」「1,600 千円」「PM の単価は 160 万」は、「単金」の語が無いと当たらない（独立レビュー rev107 の実測）</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（2026-12-26）。金額の読みを <code class="nw">tools/money.py</code> に置き、全角・桁の空白・万円・千円・百万円・億円・円の無い「160 万」・漢数字・範囲（150〜160 万円）を円にそろえて単金と比べる。公開に出す案件概要は、単金に加えて、客先向けの文書に出ている金額のほかを全部止める（<code class="nw">estimate.public_hits</code>）。お試し案件の生成物と見積の文 457 件で、新しく当たる文は 0 件。読めないものは、見出しにだけ単位を書いた表（「単価（千円）」の列の 1,600）。PJ 開始前の取り決めの金額を見る PK4（<code class="nw">tools/kickoff.py</code>）は自前の形のままで、全角と漢数字を読まない</div></td>
 </tr>
 </tbody>
 </table>

@@ -532,6 +532,24 @@ def test_公開の関門_出してよいと分かる金額だけを通し_ほか
     assert ok, notes
 
 
+def test_公開の関門_図の中にだけある金額は_描いた後の確かめで見つけ_公開の名前で作らない(tmp_path):
+    """先に決める段（decide_public）は図を描かないので、図の字は本文を作った後にもう一度見る。"""
+    import render
+    root = _x05_case(tmp_path)
+    plan = root / "docs/01-requirements/04-plan/plan.yaml"
+    text = plan.read_text(encoding="utf-8")
+    assert text.count("name: 要件定義,") == 1
+    plan.write_text(text.replace("name: 要件定義,", "name: 要件定義 987 万円,"), encoding="utf-8")   # 大日程の図の帯の名前
+    tailoring(root, X05_OPEN)
+    ok, notes = _public(root)
+    assert ok, notes                                                                     # 先に決める段では見えない
+    out = root / "deliverables"
+    r = render.render(root, out, today="2027-06-05")
+    assert [e for e in r["errors"] if "DOC-X05" in e and "最初の確かめと食い違う" in e]
+    assert not (out / X05_DIR / "DOC-X05_案件概要.html").exists()
+    assert "987 万円" in (out / X05_DIR / "_DOC-X05_案件概要.html").read_text(encoding="utf-8")
+
+
 def test_公開の関門_見積の原本が読めないときは公開に載せない(tmp_path):
     import estimate
     root = _issue_case(tmp_path, "照会の並び順")

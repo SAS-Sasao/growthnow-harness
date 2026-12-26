@@ -32,11 +32,11 @@ all:
     - '(?<![A-Za-z])CI(?![A-Za-z/])'
     - '(?:req|spec)/v(?:\d+|N)'
     - '(?<![A-Za-z0-9_./-])(?:req|spec)/(?![A-Za-z0-9_])'
-  作る側の人と手順の語:   # 客先の役割の名前（店舗オーナー・プロダクトオーナー・営業統括）には当てない
-    - '(?<![ァ-ヶー一-龠])オーナー(?=[ 　]*(?:20\d\d|指摘|指示|決定|決め|判断|許可|承認|了承|方針|が|は|へ|に|の(?:指摘|指示|決定|決め|判断|許可|承認|了承|方針)))'
-    - '(?<![ァ-ヶー一-龠])統括(?=の(?:指示|判断|決め|確認|返事|承認)|へ(?:聞|返|報告))'
-    - '独立レビュー'
-    - '採り直し'
+  作る側の人と手順の語:   # 客先の役割の名前（店舗オーナー・店舗のオーナー・営業統括）には当てない
+    - '(?<![ァ-ヶー一-龠の])オーナー(?=[ 　]*(?:20\d\d|指摘|指示|決定|決め|判断|許可|承認|了承|方針|が|は|へ|に|の(?:指摘|指示|決定|決め|判断|許可|承認|了承|方針)))'
+    - '(?<![ァ-ヶー一-龠の])統括(?=の(?:指示|判断|決め|確認|返事|承認)|へ(?:聞|返|報告))'
+    - '(?<!の)独立レビュー'
+    - '(?<!の)採り直し'
     - '社内確認中'
     - '社内の未決'
     - '人の確認は未'
@@ -48,13 +48,13 @@ all:
     - '(?<![\w."''{/-])(?:status|term|phase|blocks|route|avoid):[ 　]*(?=[ぁ-んァ-ヶ一-龠])'
     - '(?<!\w)(?:target_roles|system_scope|customer_terms|open_questions|renders_to|source_label)(?!\w)'
   原本のファイルと道具の場所:   # 作るシステムの構成のファイル（openapi.yaml・compose.yaml など）には当てない
-    - '(?<![\w/.-])(?:docs|tools|templates|specs)/[\w./*-]+'
-    - '(?<![\w/.-])(?!(?:openapi|asyncapi|compose|docker-compose|buildspec|appspec|cloudbuild|serverless|values|dependabot|pnpm-(?:lock|workspace))\.)[A-Za-z][\w-]*\.ya?ml'
+    - '(?<![\w/.-])(?:docs/(?:\d\d-|documents|lists|references|templates)|tools/[\w*]+\.py|templates/(?:blank|checklists|estimate|icons|public|sheets|slides|standards|style|ui|usage)|specs/(?:design|features|unit))[\w./*-]*'
+    - '(?<![\w/.-])(?!(?:openapi|asyncapi|compose|docker-compose|buildspec|appspec|cloudbuild|serverless|values|dependabot|pnpm-(?:lock|workspace)|application(?:-\w+)?|bootstrap|config|configmap|deployment|service|ingress|kustomization|settings|template|mkdocs)\.)[A-Za-z][\w-]*\.ya?ml'
   作る側の覚え書き:
     - '足すか書き方を決める'
     - '原本にまだ無い'
     - 'どの原本から'
-    - 'の原本から(?:作った|、)'
+    - '(?:一覧|定義書|設計書?|計画書?|要件|見積)の原本から(?:作った|、)'
 broken:
   句読点の重なり: ['。。', '、、', '、。', '。、']
   消した番号の跡: ['(?<=[ぁ-んァ-ヶ一-龠A-Za-z0-9）])(?<!こんにち)(?<!こんばん)は[ 　]*。', '[はをがに:：][ 　]+・(?=\S)', '^[ 　]*・[ 　]*$', 'の[ 　]+[にをがはで](?![ぁ-ん])', '[ぁ-んァ-ヶ一-龠][ 　]{2,}[をにがはでの](?![ぁ-ん])']

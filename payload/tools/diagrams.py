@@ -2490,7 +2490,7 @@ def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, 
                 e = edges[nd["edge"]]
                 rows = e["rows"]
                 tip = " / ".join(f"{norm(t_.get('from'))} → {norm(t_.get('to'))}: {norm(t_.get('trigger'))}"
-                                 f"（{norm(t_.get('by'))}）" + (f" 問合せ {keep_ids(t_.get('inquiry'))}"
+                                 + (f"（{norm(t_['by'])}）" if norm(t_.get("by")) else "") + (f" 問合せ {keep_ids(t_.get('inquiry'))}"
                                                               if t_.get("inquiry") else "") for t_ in rows)
                 f.add(f"<g><title>{esc(tip)}</title>")
                 yy = t + 2
@@ -2516,7 +2516,8 @@ def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, 
             notes.append(f"原本の注記: {m['stt'].get('note')}")
         out.append(f.wrap(W, H, f"{nid(label_of(bp, 'name'), bp.get('id'))}の状態の遷移。状態は "
                           + "、".join(order) + f"。遷移は {len(m['trs'])} 本"
-                          + (f"、判断は {ndec} 個" if ndec else "") + "。終わりの状態は " + "・".join(m["finals"]) + "。",
+                          + (f"、判断は {ndec} 個" if ndec else "") + "。"
+                          + (f"終わりの状態は {'・'.join(m['finals'])}。" if m["finals"] else ""),
                           purpose=purpose, detail=detail, notes=notes, fig_id=f"fig-states-{bp.get('id')}"))
     return "".join(out)
 

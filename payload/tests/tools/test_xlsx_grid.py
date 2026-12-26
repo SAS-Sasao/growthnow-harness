@@ -266,3 +266,13 @@ def test_一覧の表で行の高さの上限を超える文は_列を広げて�
     DL.fit_rows(ws, 4, 4)
     assert ws.row_dimensions[4].height < DL.MAX_ROW_PT
     assert 20 < ws.column_dimensions["C"].width < 60 and ws.column_dimensions["B"].width == ws.column_dimensions["D"].width == 20
+
+
+def test_列を広げても入らない文では_幅を変えない_名前の並びは多ければ中黒でつなぐ():
+    import design_books as DB
+    ws = _table((("名前", "説明", "数"), ("a", "\n".join(f"画面 {k}" for k in range(60)), 1)))
+    ws.column_dimensions["C"].width = 20
+    DL.fit_rows(ws, 4, 4)
+    assert ws.column_dimensions["C"].width == 20
+    few, many = [f"画面 {k}" for k in range(5)], [f"画面 {k}" for k in range(32)]
+    assert DB.name_list(few) == "\n".join(few) and DB.name_list(many) == "・".join(many)

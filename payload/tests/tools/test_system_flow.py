@@ -493,6 +493,23 @@ def test_全体の図は業務と担当が増えても1頁で_全部の業務と
     assert len(rows) == 9 and all(f"社内{i}" in who for i in range(6)) and all(f"社外{i}" in who for i in range(4)), who
 
 
+def test_全体の図は高さに余りがあれば_名前を省かずに出す():
+    d = data()
+    procs = d["business-requirements"]["processes"]
+    procs[0]["flow"][6]["fn"] = ["FN-005", "FN-007", "FN-008", "FN-009"]
+    d["functional-requirements"]["items"] += [{"id": f"FN-00{i}", "name": f"受注の後の処理その{i}", "kind": "機能"} for i in (7, 8, 9)]
+    p, = _overview(d, sf.OVERVIEW_H)
+    box = next("".join(s["lines"]) for s in p["shapes"] if s["id"] == "sys-BP-01")
+    assert "ほか" not in box and all(f"その{i}" in box for i in (7, 8, 9)), box
+    who = next("".join(s["lines"]) for s in p["shapes"] if s["id"] == "in-BP-01")
+    assert "営業事務: " in who and "経理の担当: " in who, who   # 担当ごとに、何をするかまで
+    assert p["h"] <= sf.OVERVIEW_H + sf.FIT
+
+
+def test_全体の図の箱は_入る所まで名前を並べてから残りを数にする():
+    assert sf._cands(["甲", "乙", "丙"], "機能") == ["甲・乙・丙", "甲・乙 ほか 1", "甲 ほか 2", "機能 3 件"]
+
+
 def test_高さに入らないときは外部の箱をまとめて1頁にし_担当の名前を出す():
     d = _people(n_in=3, n_ext=1, main_steps=12)
     p, = _overview(d, sf.OVERVIEW_H)
@@ -568,9 +585,37 @@ def test_基本設計の図は画面の操作と書くテーブルを出し_表�
     m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
     boxes = ["".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"]]
     assert any("受注登録「登録」" in t for t in boxes), boxes
-    assert any("受注 C" in t and "orders" in t for t in boxes), boxes
+    assert any("受注 C" in t for t in boxes) and not any("orders" in t for t in boxes), boxes   # 物理の名前は下の表
     row = next(r for r in sf.table_rows(d, m) if "「登録」" in r["screen"])
     assert (row["data"], row["read"]) == ("受注（orders） C", "受注（orders）")
+
+
+def test_基本設計の図は業務の表を1行ずつ出し_記録の表は数にする():
+    d, ents, _ = _design_data()
+    d["functions"]["items"][0]["backend"]["steps"] += [{"kind": "更新", "entity": "受付記録", "op": "C"}, {"kind": "更新", "entity": "送信待ち", "op": "C"}]
+    d["data-model"]["items"][0]["uses"] = [{"process": "BP-01", "ops": "CRU"}]
+    d["data-model"]["items"].append({"id": "CE-009", "name": "操作の記録", "uses": [{"process": "BP-09", "ops": "CR"}]})   # 全体の図に出る業務のどれも使わない
+    ents[0]["concept"] = "CE-001"
+    ents += [{"id": "EN-008", "name": "受付記録", "table": "idempotency_log", "concept": "CE-009"},
+             {"id": "EN-009", "name": "送信待ち", "table": "outbound_queue", "concept": "CE-009"}]
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    can = next(s["lines"] for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data" and "BP-01-" in s["id"] and "受注 C" in s["lines"])
+    assert can == ["受注 C", "ほか 記録用 2"], can
+    row = next(r for r in sf.table_rows(d, m) if "「登録」" in r["screen"])
+    assert all(x in row["data"] for x in ("受注（orders） C", "受付記録（idempotency_log） C", "送信待ち（outbound_queue） C")), row["data"]   # 表は省かない
+
+
+def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})
+    d["batches"] = {"items": [{"id": "BT-01", "name": "注文取込", "fn": ["FN-005"], "trigger": "毎日 22 時に起動し、その日が締め日なら締める"}]}
+    d["system-flows"]["items"].append({"step": "BP-01-S07", "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-005"},
+                                                                        {"batch": "BT-01", "fn": "FN-005"}]})
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    box = next("".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "func" and "受注の確定" in "".join(s["lines"]))
+    assert "起動: " not in box and "注文取込（バッチ・毎日 22 時）" in box, box
+    row = next(r for r in sf.table_rows(d, m) if r["func"] == "受注の確定")
+    assert "「登録」" in row["screen"] and "注文取込" in row["screen"], row   # 表には全部の起動を出す
 
 
 def test_システムの手順の箱は手順の文で見分けられる():

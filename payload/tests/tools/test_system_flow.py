@@ -1038,6 +1038,21 @@ def test_業務を分けた基本設計書では_その本に残らない手順�
     assert box(None) == ["7. 受注を確定する"]   # 同じ本に画面の操作の手順があれば、重ねて書かない
 
 
+def test_描いている業務が使うデータは_記録用に数えない():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-009", "name": "取引先の移行", "backend": {"steps": [{"entity": "取引先", "op": "C"}, {"entity": "ジョブ記録", "op": "C"}]}})
+    ents += [{"id": "EN-007", "name": "取引先", "table": "partners", "concept": "CE-010"}, {"id": "EN-008", "name": "ジョブ記録", "table": "job_log", "concept": "CE-011"}]
+    d["data-model"]["items"] += [{"id": "CE-010", "name": "取引先", "uses": [{"process": "BP-09", "ops": "C"}]},
+                                 {"id": "CE-011", "name": "操作の記録", "uses": [{"process": "BP-77", "ops": "C"}]}]
+    st = d["business-requirements"]["processes"][2]["flow"][0]
+    st.update(fn=["FN-009"], means="screen")
+    d["system-flows"]["items"].append({"step": st["id"], "actions": [{"screen": "SC-02", "operation": "取り込む", "fn": "FN-009"}]})
+    dg.set_people(d)
+    assert "BP-09" not in sf.overview_bps(d)   # 全体の図に出さない業務
+    cans = [s["lines"] for p in sf.layout(sf.detail_model(d, sf.Refs(d, "design", ents), "BP-09")) for s in p["shapes"] if s["shape"] == "data"]
+    assert cans == [["取引先 C", "ほか 記録用 1"]], cans
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

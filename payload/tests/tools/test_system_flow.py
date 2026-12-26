@@ -1064,6 +1064,19 @@ def test_CRUDの字が処理の段に無ければ_足りない字を知らせる
     assert not [m for c, m in sf.operation_problems(d, ents, screens) if "処理の段の op" in m]
 
 
+def test_手順の機能がどの操作にも出なければ知らせる():
+    d, ents, screens = _design_data()
+    word = "その手順のどの操作にも出ない"
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if word in m]
+    st = next(s for s in d["business-requirements"]["processes"][0]["flow"] if s["id"] == "BP-01-S04")
+    st["fn"] = ["FN-002", "FN-003"]
+    d["functions"]["items"].append({"id": "FN-003", "name": "与信の確認"})
+    got = [(c, m) for c, m in sf.operation_problems(d, ents, screens) if word in m]
+    assert len(got) == 1 and got[0][0] == "SF2" and "BP-01-S04 の FN-003" in got[0][1], got
+    d["system-flows"]["items"][0]["actions"][0]["fn"] = ["FN-002", "FN-003"]
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if word in m]
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

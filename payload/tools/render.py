@@ -2608,7 +2608,7 @@ def made_record(root: pathlib.Path, out: pathlib.Path) -> dict[str, str] | None:
 def made_elsewhere(root: pathlib.Path) -> tuple[str, ...]:
     """render.py が作らない文書（テストの成績書: tools/evidence_book.py が作る）の名前の頭。人が成果物のフォルダに写した物は、
     道具の印と名前の形を持っていても、ここでは作り直せないので消さない。"""
-    docs = load(root / CATALOG).get("documents") or []
+    docs = render_forms.load_catalog(root)[0].get("documents") or []   # 目録の無い案件でも止まらない読み方
     return tuple(f"{d['id']}_" for d in docs if isinstance(d, dict) and d.get("builtin") == "evidence" and d.get("id"))
 
 

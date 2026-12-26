@@ -1996,13 +1996,13 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
             label = (f"システム化業務フロー（業務の全体）。1 段が 1 つの業務で、横は " + "・".join(page["lane_names"][:-1])
                      + " を並べる。作業の流れは実線、情報の流れは点線。")
         notes = ["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表" if of
-                 else f"1 段が 1 つの業務。{overview_lead(m)}画面を使わない作業には線を引いていない。字が小さいときは、図の右上のボタンで拡大する",
+                 else f"1 段が 1 つの業務。{overview_lead(m)}画面を使わない作業には線を引いていない。字が小さいときは、図の右上の「拡大」のボタンで広げる",
                  *(n.replace("DOC-R01", DG.keep_ids("DOC-R01")) for n in m["notes"])]   # HTML は文書の番号を残してリンクにする
         if not of:
             notes.append("画面の操作と登録するデータは、業務ごとの基本設計書のシステム化業務フローで示す")
-        out.append(f.wrap(page["w"] + 1.0, page["h"] + 1.0, label, purpose=purpose if not i else None, detail=detail,
+        out.append(f.wrap(round(page["w"]) + 1, page["h"] + 1.0, label, purpose=purpose if not i else None, detail=detail,
                           notes=notes if i == len(pages) - 1 else None,   # 分けた図の説明は最初と最後に 1 回ずつ
-                          fig_id=f"fig-sysflow{'-' + of if of else ''}{f'-{i + 1}' if i else ''}", min_w=int(min(page["w"], 720))))
+                          fig_id=f"fig-sysflow{'-' + of if of else ''}{f'-{i + 1}' if i else ''}", **({"min_w": 10_000, "max_w": page["w"] * 1.4} if page.get("table") else {"min_w": int(min(page["w"], 720))})))   # 全体の図は、狭い頁でも縮めない
     return "".join(out)
 
 

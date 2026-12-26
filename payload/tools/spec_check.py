@@ -1617,7 +1617,7 @@ def check_overview(repo: "Repo", rep: Report):
 
 
 def check_system_flow(repo: "Repo", rep: Report):
-    """SF1 システム化業務フロー（DOC-R02。業務の全体）が 1 枚にならない・業務が抜ける・1 枚に入らない（警告）。"""
+    """SF1 システム化業務フロー（DOC-R02。業務の全体）で業務が抜ける・1 つの業務の段が 1 枚に入らない（警告）。"""
     doc = repo.r("business-requirements.yaml")
     if not isinstance(doc, dict) or not doc.get("processes"):
         return
@@ -1626,7 +1626,7 @@ def check_system_flow(repo: "Repo", rep: Report):
     data = {k[:-5]: v for k, v in repo.req.items()}
     DG.set_people(data)
     for msg in SF.overview_problems(data):
-        rep.warn("SF1", repo.rp("business-requirements.yaml"), f"システム化業務フロー（全体）: {msg}。業務（processes）の分け方を見直す")
+        rep.warn("SF1", repo.rp("business-requirements.yaml"), f"システム化業務フロー（全体）: {msg}")
 
 
 def external_names(repo: "Repo") -> set[str]:

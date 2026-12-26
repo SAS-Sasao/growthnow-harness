@@ -155,6 +155,30 @@ lock には、写した汎用版の版・コミットと、同期の対象のフ
 - ファイルの差が 0 件でも、汎用版のコミットが進んでいれば、lock だけを直す PR が出る
 - 一覧の「遅れ」はコミットの数である。文書だけのコミットも数える
 
+### 改版者を埋める（2 版目以後の承認を記録した案件）
+
+<p class="scene" markdown="1">場面: 改版履歴に改版者・レビュー者・改版した所の列が増えた版を同期した。前に記録した版にはこの 3 つが無く、次のフェーズゲートでエラーになる。</p>
+
+<div class="steps" markdown="1">
+
+1. 同期の PR を入れた後、案件のリポジトリで検査を回す。抜けている版ごとに、付く文書・何件目か・書く項目が 1 行ずつ出る。
+2. `docs/00-project/revisions.yaml` のその版の記録に `changes` を足し、`by`（改版者）・`place`（改版した所）・`summary`（変更の概要）・`reviewed_by`（レビュー者）を書く。人は参画者の ID で書く。
+3. 名前の分からない人は、参画者の表（`stakeholders.yaml`）に役割だけの行（`name` は書かない）を足して、その ID を書く。文書には「役割（名前は未確認）」と出る。
+4. 検査をもう一度回し、改版の記録の行が消えたことを見てから、成果物を作り直す。
+
+</div>
+
+初版の改版者とレビュー者の抜けは、検査では止まらない。改版履歴と表紙に「未記入」と出るので、分かれば同じ形で書く。
+
+<details class="note" markdown="1">
+<summary>補足: 検査のコマンド</summary>
+
+```bash 案件のリポジトリ
+uv run python tools/spec_check.py | grep "改版の記録"
+```
+
+</details>
+
 ### 依存が増えたとき（`pyproject.toml` は同期しない）
 
 <p class="scene" markdown="1">場面: 汎用版で依存が増えた。`pyproject.toml` は作るときに 1 度だけコピーするので、同期では入らない。</p>
@@ -276,6 +300,7 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 |---|---|
 | 文書の表が見づらい・Word や Excel の見た目が崩れている | `uv run python tools/visual_check.py` の PNG（`.claude/state/visual/`）を見る。原本の YAML か、目録の `layout:`（列幅・向き・折り返し）で直して作り直す。生成器そのものの不具合は汎用版に PR を出す |
 | 図が出ない・図が箱を並べただけになる | 図の元の項目（業務の手順の順序と担当・連携の向き・期間など）が YAML に足りない。`doc-visualizer` の指摘を見て、書いた担当に直させる |
+| Pages の配信が「参画者の表に、名前が架空である印が無い」で止まる | 公開のリポジトリ（公開の範囲を確かめられないときも）で、参画者の表（`docs/01-requirements/02-business/stakeholders.yaml`）の先頭に印が無い。名前が全部架空なら `meta: {names: fictional}` を書いて main に入れる。実在の人がいるなら印を付けず、リポジトリを非公開にする。前に配信した版は残るので、実在の名前が載っていれば Pages の設定で公開をやめる |
 | Pages に文書が出ない | workflow `docs-pages` の実行を見る（`gh run list --workflow docs-pages.yml`）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる |
 | 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」 |
 | `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（[はじめに](./guide-start.md)の「手元」） |

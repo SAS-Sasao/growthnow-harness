@@ -95,6 +95,61 @@ def test_BP_UT_03_renderの一覧は社内向けでpagesが出すの文書だけ
     assert render.pages_internal(written) == ["10/_DOC-P19_g.html"]
 
 
+TABLE = "docs/01-requirements/02-business/stakeholders.yaml"
+MARKED = "meta: {names: fictional}\nitems: [{id: SH-01, name: 山田 花子}]\n"
+UNMARKED = "meta: {title: 参画者}\nitems: [{id: SH-01, name: 山田 花子}]\n"
+
+
+def _case(tmp: Path, name: str, table: str | None) -> Path:
+    """案件の写し（deliverables と参画者の表）。返すのは deliverables。"""
+    if table is not None:
+        (tmp / name / TABLE).parent.mkdir(parents=True)
+        (tmp / name / TABLE).write_text(table, encoding="utf-8")
+    return _site(tmp / name, "deliverables", name)
+
+
+def _cli(monkeypatch, tmp: Path, private: bool | None, main: Path, *previews: tuple[str, Path], site: bool = False) -> tuple[int, Path]:
+    import kickoff
+    monkeypatch.setattr(kickoff, "visibility", lambda *a, **k: (private, "試験の答え"))
+    monkeypatch.setattr(build_pages, "site_private", lambda repo, **k: site)
+    out = tmp / "_site"
+    args = [x for n, p in previews for x in ("--preview", f"{n}={p}:題 {n}")]
+    return build_pages.main_cli(["--main", str(main), *args, "--out", str(out), "--repo", "o/r"]), out
+
+
+def test_BP_UT_04_架空の印が無い理由を返す(tmp_path):
+    def why(name, table):
+        return build_pages.names_gap(_case(tmp_path, name, table).parent)
+    assert why("ok", MARKED) == ""
+    assert "印（meta.names: fictional）が無い" in why("no", UNMARKED)
+    assert "印（meta.names: fictional）が無い" in why("row", "items: [{id: SH-01, name: 山田 花子, names: fictional}, {id: SH-02, name: 佐藤 一郎}]\n")
+    assert "表が無い" in why("none", None)
+    assert "読めない" in why("broken", "meta: {names: fictional\nitems: [")
+
+
+def test_BP_UT_05_印の無い確認依頼はそのプレビューだけを外す(tmp_path, monkeypatch, capsys):
+    main, good, bad = _case(tmp_path, "main", MARKED), _case(tmp_path, "good", MARKED), _case(tmp_path, "bad", UNMARKED)
+    rc, out = _cli(monkeypatch, tmp_path, False, main, ("2", good), ("3", bad))
+    assert rc == 0 and (out / "DOC-R01.html").exists() and (out / "pr/2/DOC-R01.html").exists() and not (out / "pr/3").exists()
+    said = capsys.readouterr().out
+    assert "::warning" in said and "No.3" in said and "No.2" not in said
+    assert 'href="pr/3/"' not in (out / "index.html").read_text(encoding="utf-8")
+
+
+def test_BP_UT_06_mainに文書が無ければ参画者の表を見ない(tmp_path, monkeypatch):
+    rc, out = _cli(monkeypatch, tmp_path, False, tmp_path / "main" / "deliverables", ("2", _case(tmp_path, "good", MARKED)))
+    assert rc == 0 and (out / "pr/2/DOC-R01.html").exists()
+
+
+def test_BP_UT_07_非公開のリポジトリでサイトが公開かもしれなければ知らせて出す(tmp_path, monkeypatch, capsys):
+    main = _case(tmp_path, "main", UNMARKED)
+    rc, out = _cli(monkeypatch, tmp_path, True, main)
+    assert rc == 0 and (out / "DOC-R01.html").exists()
+    assert "::warning" in capsys.readouterr().out
+    rc, _ = _cli(monkeypatch, tmp_path, True, main, site=True)
+    assert rc == 0 and "::warning" not in capsys.readouterr().out
+
+
 def test_仕様のidが全部試験にある():
     spec = yaml.safe_load((Path(__file__).parent / "specs" / "build_pages.yaml").read_text(encoding="utf-8"))
     names = Path(__file__).read_text(encoding="utf-8")

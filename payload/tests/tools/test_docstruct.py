@@ -64,21 +64,21 @@ def test_改版履歴は承認のタグと改版の記録から作り_承認の�
 def test_改版履歴のシートと_様式の改版の欄(tmp_path):
     from docx import Document
     from openpyxl import Workbook
-    rows = [["v1", "2026-12-01", "初版", "発注元の PM"]]
+    rows = [["v1", "2026-12-01", "全体", "初版", "佐藤 一郎", "高橋 三郎", "山田 花子"]]
     wb = Workbook()
     render_forms.revision_sheet(wb, rows)
     ws = wb["改版履歴"]
-    assert [c.value for c in ws[3]] == ["版", "日付", "変更の概要", "承認者"] and [c.value for c in ws[4]] == rows[0]
+    assert [c.value for c in ws[3]] == ["版", "日付", "改版した所", "変更の概要", "改版者", "レビュー者", "承認者"] and [c.value for c in ws[4]] == rows[0]
     d = Document()
     t = d.add_table(rows=2, cols=4)
     for j, h in enumerate(["版数", "改訂日付", "改訂者", "改訂内容"]):
         t.rows[0].cells[j].text = h
     assert render_forms._fill_revision_table(d, rows)
-    assert [c.text for c in d.tables[0].rows[1].cells] == ["v1", "2026-12-01", "発注元の PM", "初版"]   # 様式の列の並びに合わせる
+    assert [c.text for c in d.tables[0].rows[1].cells][:3] == ["v1", "2026-12-01", "佐藤 一郎"]   # 様式の列の並びに合わせる。改訂者は改版者（2026-12-25 までは承認者を入れていた）
     d2 = Document()
     assert not render_forms._fill_revision_table(d2, rows)
     render_forms._append_revisions(d2, rows, {})
-    assert d2.paragraphs[-1].text == "改版履歴" and d2.tables[-1].rows[1].cells[2].text == "初版"
+    assert d2.paragraphs[-1].text == "改版履歴" and [c.text for c in d2.tables[-1].rows[1].cells] == rows[0]
 
 
 # ---------------------------------------------------------------- 成果物の関連の図

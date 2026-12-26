@@ -180,6 +180,7 @@ LABELS.update({"on": "確かめた日"})   # 影響の確かめの記録（impac
 LABELS.update({"ran": "回した記録", "with": "回した相手"})   # 外部結合のパターンの回した記録（ran の with・on・result）
 LABELS.update({"partners": "相手と環境", "window": "相手の窓口", "ready": "相手の準備"})   # 外部結合テストの原本（external-tests.yaml）
 LABELS.update({"short_purpose": "目的の要点"})   # 成果物定義書の記載の定義（tools/deliverable_spec.py）
+LABELS.update({"changes": "直した件", "reviewed_by": "レビュー者"})   # 改版の記録（tools/revisions.py）
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
 for _k, _v in infra_docs.LABELS.items():
     LABELS.setdefault(_k, _v)
@@ -1858,7 +1859,9 @@ def about_html(d: dict) -> str:
     paras = doc_map.about_sentences(d, REF.inputs.values())
     if not paras:
         return ""
-    body = "".join(f'<p class="about"><b>{esc(h)}</b>{esc(t)}</p>' for h, t in paras)
+    who = {h for h, _ in d.get("byline") or []}   # 人の行は、所属を小さい字で添える
+    body = "".join(f'<p class="about"><b>{esc(h)}</b>' + (re.sub(r"（[^）]*）", r"<small>\g<0></small>", esc(t)) if h in who else esc(t)) + "</p>"
+                   for h, t in paras)
     return f'<h2 id="about">この文書について</h2>{body}'
 
 
@@ -2334,6 +2337,14 @@ def plan_source(rels: list[str], srcs: dict) -> dict | None:
         if isinstance(src, dict) and not src.get("_broken") and (src.get("master_schedule") or src.get("schedule")):
             return src
     return None
+
+
+def review_log(out: pathlib.Path, doc_id: str) -> list[dict]:
+    """取り込んだレビュー記録表（客先と社内）の、この文書のレビューの記録の行。"""
+    import review_sheet as RS
+    made = [p for inner in (False, True) for p in RS.DP.review_ledgers(out, inner)
+            if doc_id in [x for x in RS.LEDGER_RE.findall(p.name) if x != RS.DOC_ID]]
+    return [x for p in made for x in RS.parse(p)["log"]]
 
 
 def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict, ver: str, today: str, path: pathlib.Path) -> None:
@@ -2915,6 +2926,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     errors: list[str] = []
     slide_plan: list = []
     slide_revs: dict = {}   # 文書 ID → 改版履歴の行（--check がスライドの作った元と比べる）
+    slide_by: dict = {}     # 文書 ID → 表紙の人（同じ）
     slide_res: dict = {}
     helpers = {"text_of": text_of, "columns": columns, "labels": LABELS, "file_labels": file_labels}
     made: dict[str, list[str]] = {}
@@ -2989,8 +3001,13 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         if tag_ and rels:   # 2 版目からの版に、改版の記録（種別・承認者）の欠けや食い違いがあれば黙らず出す
             warnings += [f"{d['id']}: {m}" for m in REV.doc_problems(root, rev_recs, tag_.split("/")[0], int(re.findall(r"\d+", tag_)[0]),
                                                                     d["id"], rels, PEOPLE.by_id, status_ == "承認済")]
-        revs = REV.rows(root, d["id"], tag_prefix(d), history_rels(d, rels), (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
+        revs = REV.rows(root, d["id"], tag_prefix(d), history_rels(d, rels), (ver, status_), today, PEOPLE.byname, rev_recs)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
+        render_forms.BYLINE = REV.byline(revs, PEOPLE)
+        d = {**d, "byline": render_forms.BYLINE}   # 表紙の 作成者・レビュー者・承認者（doc_map.about_sentences が出す）
+        if any(r["ids"]["reviewer"] for r in revs):
+            warnings += [f"{d['id']}: 改版履歴の {v} のレビュー者 {n} が、同じ版のレビュー記録表にいない。どちらかを直す"
+                         for v, n in REV.not_in_ledger(revs, review_log(out, d["id"]), PEOPLE)]
         cover = cover_version(ver, status_)
         fmts = d.get("formats") or ["html"]
         vs = views.get(d["id"], srcs)   # サブシステムごとに分けた版は、その版の行に絞った原本で作る
@@ -3179,16 +3196,17 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 errors.append(f"{d['id']}: formats に pptx があるが、templates/slides/ に document.id が {d['id']} の対応表が無い")
             elif slides == "plan":
                 slide_plan.append((d["id"], name, mp, SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])))
-                slide_revs[d["id"]] = render_forms.REVISIONS
+                slide_revs[d["id"]], slide_by[d["id"]] = render_forms.REVISIONS, d["byline"]
                 files.append(name)
             else:
                 lib = slides_lib()
                 lib.FRONT[d["id"]] = {"revisions": render_forms.REVISIONS,   # 改版履歴の枚（HTML・Excel と同じ行）
+                                      "byline": d["byline"],
                                       "catalog": catalog}   # この文書について・位置づけは、サブシステムごとに分けた版を含む目録で作る
                 old_p = out / name
                 variant = SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])   # サブシステムごとに分けた版・節を絞る版
                 if old_p.exists() and IB.read_stamp(old_p) and not lib.stale_reasons(
-                        root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant, catalog=catalog):
+                        root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant, catalog=catalog, byline=d["byline"]):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
                     slide_res[d["id"]] = {"kept": True}
                     lib.FRONT.pop(d["id"], None)
@@ -3207,7 +3225,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                             errors.append(f"{d['id']}: スライドの崩れ {len(r_['issues'])} 件（例 {r_['issues'][0]}）")
                         if r_["missing"]:
                             errors.append(f"{d['id']}: 必須の記載事項の一覧の残り {r_['missing']} 件")
-        render_forms.REVISIONS = None
+        render_forms.REVISIONS, render_forms.BYLINE = None, []
         made[d["id"]] = files
         written.append((d, files))
         for p in d.get("parts") or []:
@@ -3246,10 +3264,10 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         dl_rows = deliverable_rows(root, catalog, made, rels_of, today)
         page_rows = deliverable_rows(root, catalog, made, rels_of, today, pages=True)
         _, st_x, _ = doc_version(root, builtin, all_rels)
-        x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.name, rev_recs)
-        render_forms.REVISIONS = REV.table_rows(x_revs)
+        x_revs = REV.rows(root, builtin["id"], tag_prefix(builtin), all_rels, (ver, st_x), today, PEOPLE.byname, rev_recs)
+        render_forms.REVISIONS, render_forms.BYLINE = REV.table_rows(x_revs), REV.byline(x_revs, PEOPLE)
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
-        render_forms.REVISIONS = None
+        render_forms.REVISIONS, render_forms.BYLINE = None, []
         written.insert(0, (builtin, [name]))
     if onboarding_doc is not None and onboarding_doc.get("status") != "廃止" and not tailor.excluded(onboarding_doc):
         import onboarding as OB_
@@ -3372,7 +3390,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             elif rels_of.get(c["owner"]) and not made.get(c["owner"]) and c["owner"] not in skipped:   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
     return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
-            "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
+            "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "slide_byline": slide_by, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links,
             "keep": keep, "gone": sorted([*gone, *dropped]), "kept": kept,
             "map_backward": [(MAP["docs"][e["from"]]["name"], MAP["docs"][e["to"]]["name"]) for e in doc_map.backward(MAP)],
@@ -3462,7 +3480,7 @@ def check(root: pathlib.Path, out: pathlib.Path, kept: list[str] | None = None) 
                 diffs.append(f"無い: {name}")
                 continue
             for why in slides_lib().stale_reasons(root, out / name, mp, revisions=res["slide_revisions"].get(did), variant=variant,
-                                                  catalog=res["catalog"]):
+                                                  catalog=res["catalog"], byline=res["slide_byline"].get(did)):
                 diffs.append(f"古い: {name}（{why}）")
         for n in sorted(set(want) & set(have)):
             if norm(render_forms.text_of_file(want[n])) != norm(render_forms.text_of_file(have[n])):

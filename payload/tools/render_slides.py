@@ -3981,10 +3981,12 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     proj = load_yaml(root, "project.yaml") or {}
     s = deck.add("表紙", doc["title"])
     pj = proj.get("project", proj) if isinstance(proj, dict) else {}
-    revs = (FRONT.get(doc["id"]) or {}).get("revisions")
+    revs, by = ((FRONT.get(doc["id"]) or {}).get(k) for k in ("revisions", "byline"))
     cover = cover_text(revs or [])   # 版は render.py が渡す改版履歴の行から（原本が変わったかは render.py が知っている）
     if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
-        revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
+        who = PPL.load(root)
+        made = REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", who.byname)
+        revs, by = REV.table_rows(made), REV.byline(made, who)
     cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
                                         cover, f"文書 ID: {doc['id']}"]
@@ -3992,7 +3994,7 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
                                           if str(doc.get("audience") or "") == "社内" else []))
     global REF
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
-    front_pages(deck, root, cat, doc["id"], revs)
+    front_pages(deck, root, cat, doc["id"], revs, by)
     toc_at = len(prs.slides)
     deck.front = False
     for sec in m["slides"]:
@@ -4018,13 +4020,13 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     path = out / (file_name or f"{doc['id']}_{doc.get('file_name', 'slides')}.pptx")
     prs.save(path)
     covers = sorted({c for x in deck.slides for c in x["covers"]})
-    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "catalog": cat, "doc": own, "points": points}
+    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "byline": by, "catalog": cat, "doc": own, "points": points}
 
 
 # ---------------------------------------------------------------- 文書の作り（オーナー 2026-12-20）
 # 表紙 → この文書について → この文書の位置づけ → 改版履歴 → 目次 → 本編。本編の枚は題の上に目次の項目と同じ見出し。
 REF = REFS.Refs()   # 根拠の ID → 文書の名前と節・頁（render が案件で入れ替える）
-FRONT: dict = {}    # 文書 ID → {"revisions": [[版, 日付, 変更の概要, 承認者]], "catalog": 目録}。render.py が承認の状態と、分けた版を含む目録を入れる
+FRONT: dict = {}    # 文書 ID → {"revisions": 改版履歴の行（revisions.COLUMNS の順）, "catalog": 目録}。render.py が承認の状態と、分けた版を含む目録を入れる
 
 
 def sec_name(sec) -> str:
@@ -4050,10 +4052,11 @@ def lead_text(root, sec) -> str:
     return LB.end_maru(human(t))
 
 
-def front_pages(deck, root, cat, doc_id, revs):
-    """目次の前の 3 枚: この文書について（目的・概要・読む人・根拠の表し方）・この文書の位置づけ（関連の図）・改版履歴。"""
+def front_pages(deck, root, cat, doc_id, revs, by=None):
+    """目次の前の 3 枚: この文書について（目的・概要・読む人・作成者とレビュー者と承認者・根拠の表し方）・この文書の位置づけ（関連の図）・改版履歴。"""
     d = next((x for x in cat.get("documents") or [] if isinstance(x, dict) and x.get("id") == doc_id), {})
-    paras = doc_map.about_sentences(d, REF.inputs.values())
+    people_heads = [h for h, _ in by or []]
+    paras = doc_map.about_sentences({**d, "byline": by}, REF.inputs.values())
     if paras:
         s = deck.add("図・表", "この文書について")
         bw = min(W - 2 * MARGIN, cap_w(SIZES["body"]))   # 1 行 LB.BODY_MAX 字まで（オーナー指摘 115）
@@ -4063,7 +4066,13 @@ def front_pages(deck, root, cat, doc_id, revs):
         tf.word_wrap = True
         for i, (h_, t_) in enumerate(paras):
             p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-            p.space_after = Pt(10)
+            p.space_after = Pt(4 if h_ in people_heads[:-1] else 10)   # 人の行は続けて並べる
+            if h_ in people_heads:   # 名前は本文の字、所属は小さい字で添える
+                bits = [x for x in re.split(r"(（[^）]*）)", t_) if x]
+                _put_rich(p, [(h_ + "　", SIZES["body"], True, AI)]
+                          + [(x, SIZES["note"] if x[0] == "（" else SIZES["body"], False, MUTED if x[0] == "（" else INK) for x in bits],
+                          bw - Inches(0.2))
+                continue
             _put_rich(p, [(h_ + "　", SIZES["body"], True, AI), (LB.end_maru(human(t_)), SIZES["body"], False, INK)], bw - Inches(0.2))
     m = doc_map.model(cat, REFS.load_inputs(root))
     # 図の箱に含む文書の表は、成果物の全体を説明する資料（目録で map_names の文書）だけに出す。ほかの資料は、表のある資料を案内する
@@ -4105,10 +4114,10 @@ def front_pages(deck, root, cat, doc_id, revs):
                 paged_table(deck, "図の箱に含む文書", ["図の箱", "含む文書"] * 2,
                             [a + (cells[half + k] if half + k < len(cells) else ["", ""]) for k, a in enumerate(cells[:half])], [2.3, 3.8] * 2, ["l"] * 4)
     with with_lead(deck, REV.lead(revs)):
-        paged_table(deck, "改版履歴", [c[1] for c in REV.COLUMNS],
-                    revs or [["—", "—", REV.NONE_YET, "—"]], [1.0, 1.3, 7.6, 2.4], ["c", "c", "l", "l"])
+        paged_table(deck, "改版履歴", REV.HEAD, revs or REV.EMPTY, REV_WIDTHS, ["c", "c", "l", "l", "l", "l", "l"])
 
 
+REV_WIDTHS = [0.75, 1.2, 1.4, 3.9, 1.95, 1.95, 1.15]   # 改版履歴の列の幅（in。revisions.COLUMNS の順。計 12.3 で本文の幅）
 DOC_MAP_MIN_PT = float(((_STYLE.get("size") or {}).get("doc_map") or {}).get("slide_min", MIN_PT))   # 位置づけの図の字の下限
 DOC_MAP_TITLES = ("この文書の位置づけ", "成果物の関連の図")   # 図の枚の題（字の下限を別にする検査も見る）
 DOC_MAP_LEADS = (4, 3, 2)   # 冒頭の文に見込む行数。図の字が 10pt 以上になる一番多い行数、無ければ図の字が一番大きくなる行数で配置を決める
@@ -8079,10 +8088,10 @@ def read_stamp(path: pathlib.Path) -> dict | None:
         return None
 
 
-def revisions_digest(rows, strict: bool = False) -> str:
-    """改版履歴の行の指紋。strict=False は --check と同じく、版の「案」・日付・〔原本の変更 N 件〕を比べない
+def revisions_digest(rows, strict: bool = False, byline=None) -> str:
+    """改版履歴の行と表紙の人（byline）の指紋。strict=False は --check と同じく、版の「案」・日付・〔原本の変更 N 件〕を比べない
     （承認のタグを打った直後に作り直しを求めない）。strict=True は作り直すかの判断（render.py）に使い、タグを打てば作り直す。"""
-    t = json.dumps(rows or [], ensure_ascii=False)
+    t = json.dumps([rows or [], [list(x) for x in byline or []]], ensure_ascii=False)
     if not strict:
         t = re.sub(r"(?<![\w.])v(\d+)案", r"v\1", t)
         t = REV.GIT_NOTE.sub("", t)
@@ -8098,16 +8107,16 @@ def map_digest(root: pathlib.Path, cat: dict) -> str:
 
 
 def stale_reasons(root: pathlib.Path, path: pathlib.Path, mapping_path: pathlib.Path, template: pathlib.Path = TEMPLATE,
-                  revisions=None, strict: bool = False, variant: dict | None = None, catalog: dict | None = None) -> list:
+                  revisions=None, strict: bool = False, variant: dict | None = None, catalog: dict | None = None, byline=None) -> list:
     """pptx が今の原本・生成器で作ったものか。違えば理由の一覧（空なら新しい）。網羅の残りもここで拾う。
-    revisions: いまの改版履歴の行（render.py が渡す）。strict は revisions_digest を参照。
+    revisions・byline: いまの改版履歴の行と表紙の人（render.py が渡す）。strict は revisions_digest を参照。
     variant: 分けた版（tools/subsystems.py の slide_variant）。catalog: 位置づけの図に使う目録（render.py は分けた版を含む目録を渡す）。"""
     st = read_stamp(path)
     if not st:
         return ["作った元の記録（文書のプロパティ）が無い。render.py で作り直す"]
     out = []
-    if revisions is not None and st.get("revisions_strict" if strict else "revisions") != revisions_digest(revisions, strict):
-        out.append("改版履歴（承認のタグ・改版の記録）が、作った後に変わった")
+    if revisions is not None and st.get("revisions_strict" if strict else "revisions") != revisions_digest(revisions, strict, byline):
+        out.append("改版履歴（承認のタグ・改版の記録）か表紙の人が、作った後に変わった")
     if st.get("generator") != generator_digest(mapping_path, template, variant):
         out.append("生成器・様式・対応表・記載事項の一覧のどれかが、作った後に変わった")
     if catalog is not None and st.get("map") != map_digest(root, catalog):
@@ -8151,7 +8160,8 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
     flow_fatal = flow_overlap_fatal(root)
     issues = check_pptx(out_file, flow_fatal=flow_fatal) + fit["issues"]
     write_stamp(out_file, {"generator": generator_digest(mapping_path, template, variant), "missing": missing,
-                           "revisions": revisions_digest(res.get("revisions")), "revisions_strict": revisions_digest(res.get("revisions"), True),
+                           "revisions": revisions_digest(res.get("revisions"), byline=res.get("byline")),
+                           "revisions_strict": revisions_digest(res.get("revisions"), True, res.get("byline")),
                            "map": map_digest(root, res.get("catalog") or {}),
                            "points": {"digest": SP.digest(root, points_docs(mapping_path, variant)), "bad": res["points"]["bad"]},
                            "base": IB.item_base(root, [r for r in read if (pathlib.Path(root) / r).exists()]),   # 取り込みの前の確かめ（import_base）

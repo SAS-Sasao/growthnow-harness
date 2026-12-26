@@ -413,10 +413,10 @@ def names_by_id(st) -> dict[str, str]:
     return {str(it.get("id")): person_name(it) for it in _items(st) if it.get("id")}
 
 
-def visibility(root: pathlib.Path, run=None, env=None) -> tuple[bool | None, str]:
+def visibility(root: pathlib.Path, run=None, env=None, asked: str = "") -> tuple[bool | None, str]:
     """リポジトリが非公開か（True・False・None は分からない）と、どう確かめたか・分からなかった理由と次の手。
     1. CI の event（GITHUB_EVENT_PATH）の repository.private（pull_request などの event にある。予定の実行の event には無い）
-    2. 無ければ gh（gh_rest の api で repos/{repo} の visibility。CI では GH_TOKEN が要る）
+    2. 無ければ gh（gh_rest の api で repos/{repo} の visibility。CI では GH_TOKEN が要る）。asked（owner/name）を渡せば、そのリポジトリに聞く
     分からないときは公開とみなす（実名を公開に出したら戻せないため）。"""
     import json
     import os
@@ -431,7 +431,7 @@ def visibility(root: pathlib.Path, run=None, env=None) -> tuple[bool | None, str
         if isinstance(repo, dict) and isinstance(repo.get("private"), bool):
             return repo["private"], "CI の event の repository.private"
     try:
-        got = gh_rest.api(pathlib.Path(root), run or gh_rest.sh, "repos/{repo}")
+        got = gh_rest.api(pathlib.Path(root), run or gh_rest.sh, f"repos/{asked}" if asked else "repos/{repo}")
         vis = str((got or {}).get("visibility") or "").strip().upper() if isinstance(got, dict) else ""
         if vis in ("PRIVATE", "INTERNAL", "PUBLIC"):
             return vis != "PUBLIC", "gh の visibility"

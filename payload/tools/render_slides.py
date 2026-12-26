@@ -4099,7 +4099,7 @@ def doc_map_plan(m) -> dict:
             p = DMG.plan(m, width, rooms, DOC_MAP_MIN_PT, part_h=doc_map_room(1), like=DMG.web_plan(m))   # 画面の図と同じ並びにする
             if not p["bundle"]:   # 語の途中で折れる箱は、列の幅の配り直しで直る分を直す
                 tall = p["lay"]["h"] * p["lay"]["scale"]   # 今の図の高さ。これが入る段の枠を超えて高くしない（冒頭の文の場所を減らさない）
-                DMG.respread(p, width, min(r for r in rooms if r >= tall - 0.01), DOC_MAP_MIN_PT)
+                DMG.respread(p, width, min((r for r in rooms if r >= tall - 0.01), default=tall), DOC_MAP_MIN_PT)
         for x in [p, *p["details"].values()]:
             x["lay"]["scale"] = math.floor(x["lay"]["scale"] * DMG.FONT * 10 + 0.05) / 10 / DMG.FONT
         _DOC_MAP_PLANS[key] = p

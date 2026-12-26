@@ -1093,7 +1093,7 @@ def respread(p: dict, W: float, H: float, floor: float) -> None:
 def carry(m: dict, ref: dict, W: float, H: tuple, floor: float) -> dict | None:
     """m（後で足した線を含む中身）を、ref（その線の無い図）の箱のまとめ方・列の幅・並びのまま組んだ形（plan と同じ形）。
     足した線の通り道の分だけ幅が足りないときは、列の間を均等に詰める（1 か所 CARRY_GAP まで。箱の幅は変えない）。
-    ref が分割の図・字が floor を割る・引けない線が増える・崩れが出るときは None。"""
+    ref が分割の図・どの枠の高さにも収まっていない・字が floor を割る・引けない線が増える・崩れが出るときは None。"""
     r = ref["lay"]
     if ref["bundle"] or not r.get("again"):
         return None
@@ -1115,7 +1115,10 @@ def carry(m: dict, ref: dict, W: float, H: tuple, floor: float) -> dict | None:
         stretch = (stretch[0] - over - 0.01, stretch[1])
         lay = _build(pl, r["caps"], again["wcap"], stretch, r["stacks"], cw)
     tall = r["h"] * r["scale"]
-    lay["scale"] = min(r["scale"], W / lay["w"], min(h for h in H if h >= tall - 0.01) / lay["h"])
+    room = [h for h in H if h >= tall - 0.01]
+    if not room:   # ref が、どの枠の高さにも収まっていない（データ移行の無い案件など）。同じ並びでは組めない
+        return None
+    lay["scale"] = min(r["scale"], W / lay["w"], min(room) / lay["h"])
     if lay["scale"] * FONT < floor - 1e-6 or len(lay["hidden"]) > len(r["hidden"]) or problems(lay):
         return None
     return dict(ref, m=m, lay=dict(lay, caps=r["caps"], again=dict(again, stretch=stretch)))

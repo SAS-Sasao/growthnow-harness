@@ -1450,3 +1450,30 @@ def test_分かれ目から隣の列へ行く線は_遠回りしない():
     ln = next(x for x in p["lines"] if x["when"] == "電話")
     b = at[ln["to"]]
     assert max(x for x, _ in ln["pts"]) <= b["x"] + b["w"] and len(ln["pts"]) <= 4, ln["pts"]
+
+
+@pytest.mark.parametrize("n", [1, 4, 8, 12])
+def test_画面の箱の字は_操作が多くても_印刷で枠にかからない(n):
+    """本物の Excel で測ると、印刷のときに字は 0.907 倍、図形の高さは 0.85 倍になる。操作が 8 つの箱で、上下の行が枠にかかっていた。"""
+    d, ents, _ = _design_data()
+    d["system-flows"]["items"][0]["actions"] = [{"screen": "SC-02", "operation": f"{i} 番目の長い名前の操作を行う", "fn": "FN-002"} for i in range(n)]
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    box = next(s for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "screen" and "番目" in "".join(s["lines"]))
+    rows = len(box["lines"])
+    assert rows >= n and (box["h"] - 9.0) * 0.85 >= rows * 13.04 * 0.907 + 1.0, (rows, box["h"])   # 9pt は画面の台
+
+
+def test_2_つの機能が同じテーブルを作り直しもする操作は_CとUを1つにまとめる():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定", "backend": {"steps": [{"kind": "更新", "entity": "受注", "op": "U"}]}})
+    d["system-flows"]["items"][0]["actions"][0]["fn"] = ["FN-005", "FN-002"]
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    assert next(r for r in sf.table_rows(d, m) if "「登録」" in r["screen"])["data"] == "受注（orders） CU"
+
+
+def test_CRUDで書くのに_どの操作にも出ない組を知らせる():
+    d, ents, screens = _design_data()
+    assert not [x for x in sf.operation_problems(d, ents, screens) if "どの手順の操作にも出ない組" in x[1]]
+    d["crud"]["items"].append({"fn": "FN-002", "entity": "受注明細", "ops": "C"})
+    got = [x for x in sf.operation_problems(d, ents, screens) if "どの手順の操作にも出ない組" in x[1]]
+    assert len(got) == 1 and got[0][0] == "SF2" and "FN-002 → 受注明細" in got[0][1], got

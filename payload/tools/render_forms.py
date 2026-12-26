@@ -890,6 +890,8 @@ def _nfr_grade(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
         _put(ws, r, 26, " / ".join(str(x["grade"].get("level", "")) for x in xs))
         _put(ws, r, 27, "\n".join(f'{x.get("id")}: {x.get("requirement", "")}（目標: {flat(x.get("target")) or ""}）' for x in xs))
         _put(ws, r, 28, [x.get("id") for x in xs])
+        for col in (26, 27, 28):   # 足した列の線は自前の表と同じ
+            ws.cell(row=r, column=col).border = ST.excel_grid()
     lay = DL.merged_layout(d.get("layout"), name)
     last = max(rows.values()) if rows else 3
     for r in hit:

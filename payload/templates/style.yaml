@@ -30,11 +30,13 @@ size:                                 # pt（Word・Excel・PowerPoint）。HTML
   foot: { slide: 10 }                 # スライドのフッタ（文書 ID と n / N）
   chapter: { slide: 96 }              # 章扉の大きい章番号
 
-color:                                # この 5 色と、意味の色 2 つだけを使う
+color:                                # この 5 色と、Excel の表の線の濃淡 2 つ、意味の色 2 つだけを使う
   ink: "#1B2733"                      # 墨: 本文・罫の強い線
   indigo: "#234E70"                   # 藍: 見出しの線・強調・リンク・スライドの題の下線
   indigo_light: "#E4EBF1"             # 薄い藍: 表の見出しの行の網・帯
   rule: "#B9C4CE"                     # 罫: 表の行の区切り・枠
+  line: "#8A97A3"                     # 線: Excel の表の外枠と、一覧の表の四方の線（画面と紙で見える濃さ）
+  line_soft: "#D3DAE0"                # 薄い線: Excel の項目と文章の欄の、行の間の横線
   gray: "#5E666E"                     # 灰: 注記・出典・補足
   white: "#FFFFFF"
   warn: "#B9671A"                     # 未決（橙）: 破線の枠と「未決」の札。白黒でも破線で分かる
@@ -45,8 +47,22 @@ table:                                # Word・Excel・PowerPoint・HTML で同�
   head_bold: true
   head_rule: { color: indigo, width_pt: 1.5 }   # 見出しの行の下の線
   row_rule: { color: rule, width_pt: 0.5 }      # 行の区切りは細い横の線
-  vertical_rules: false               # 縦の罫線は引かない（数字の列が読みやすく、紙でも重くならない）
-  outer_frame: false                  # 外枠も引かない（上下の線だけ）
+  vertical_rules: false               # 縦の罫線は引かない（Word・PowerPoint・HTML。Excel は下の excel_lines）
+  outer_frame: false                  # 外枠も引かない（上下の線だけ。Word・PowerPoint・HTML）
+  excel_lines:                        # Excel の表の線は、表の種類で決める（frame: 外枠 / row: 行の間 / col: 列の間。値は色の名前か none）
+    kinds:
+      list: { frame: line, row: line, col: line }            # 一覧の表（3 列以上で、1 行が 1 件）: 四方の細い線
+      text: { frame: line, row: line_soft, col: none }       # 項目と文章の 2 列の欄（1 列だけの表も）: 外枠と、行の間の薄い横線
+      flow: { frame: none, row: line_soft, col: none }       # 業務フローを表の形で描くシート: 図の仲間なので枠も縦の線も引かない
+    two_col_lists:                    # 2 列でも一覧として四方の線を引く表（見出しの始まりの文字の組と、理由）。ここに無い 2 列の表は text
+      - { heads: [状態, 件数], why: 数を上下に比べる集計 }
+      - { heads: [項目, 件数], why: 数を上下に比べる集計 }
+      - { heads: [項目, 値], why: 数を上下に比べる集計 }
+      - { heads: [日付, 名前], why: 休日を 1 行に 1 日ずつ足していく一覧 }
+      - { heads: [チーム, 元の呼び名], why: 1 行に 1 チームずつ足していく一覧 }
+      - { heads: [担当者, 所属のチーム], why: 1 行に 1 人ずつ足していく一覧 }
+      - { heads: [工数（時間）, 指摘対応者], why: 1 行に 1 人ずつ書き込む欄。左のレビュー者の欄と同じ形にそろえる }
+      - { heads: [機能, ""], why: 機能を 1 行に 1 つ並べる一覧（関わる機能・CRUD マトリックス）。機能や列が増えても同じ形にする }
   zebra: false                        # 縞を付けない（PowerPoint の既定の青い縞は外す）
   num_align: right                    # 数は右寄せ・桁区切り
   id_bold: true                       # ID の列は太字・折り返さない

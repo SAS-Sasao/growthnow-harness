@@ -513,23 +513,22 @@ def _runs(sides: list[str]) -> list[tuple[str, int, int]]:
 
 def head_block(ws, d: dict, internal: bool = False) -> None:
     """上の欄: 左に成果物・日付・結論、中にレビュー者、右に指摘対応者。名前の左横がその人の工数で、下に計（数式）を置く。"""
-    from openpyxl.styles import Alignment, Border, Side
+    from openpyxl.styles import Alignment
     from openpyxl.utils import coordinate_to_tuple
-    line = Side(style="thin", color=ST.color("rule"))
     cells = head_cells()
 
     def value(ref: str, kind: str, v=None):
         c = ws[ref]
         c.value = v
-        c.border = Border(top=line, bottom=line, left=line, right=line)
+        c.border = ST.excel_grid()
         c.font = _font(color=ST.color("ink"))
-        c.alignment = Alignment(horizontal="center" if kind == "hours" else "left", vertical="center")
+        c.alignment = Alignment(horizontal="center" if kind == "hours" else "left", vertical="center", indent=0 if kind == "hours" else 1)
         c.number_format = {"date": DATE_FMT, "hours": "0.0#"}.get(kind, "General")
 
     def title(r: int, col: int, text: str, side: str, horizontal: str = "left"):
         c = ws.cell(row=r, column=col, value=text)
         _side_cell(c, side)
-        c.alignment = Alignment(horizontal=horizontal, vertical="center")
+        c.alignment = Alignment(horizontal=horizontal, vertical="center", indent=1 if horizontal == "left" else 0)
         return c
     for k, lb, kind, n, _ in HEAD_FIELDS:
         r, col = coordinate_to_tuple(cells[k][0])
@@ -550,6 +549,9 @@ def head_block(ws, d: dict, internal: bool = False) -> None:
         t = title(r + n, col - 1, f"=SUM({cells[f'{k}_h'][0]}:{cells[f'{k}_h'][-1]})", VENDOR, "center")
         t.number_format = "0.0#"
         title(r + n, col, TOTAL_LABEL, VENDOR)
+    first = coordinate_to_tuple(cells["target"][0])[0]
+    for r in range(first, coordinate_to_tuple(cells["reviewers"][-1])[0] + 2):   # 人が書き込む欄なので、字が線に触れない高さにする
+        ws.row_dimensions[r].height = DL.row_height_pt(1, 11)
 
 
 def _validations(wb, ws, cols: list[tuple[int, str]], first: int, last: int, lists: dict, extra: dict | None = None) -> None:
@@ -603,11 +605,12 @@ def finding_sheet(wb, ws, d: dict, lists: dict, internal: bool = False) -> None:
     for j, (k, _, _, _) in enumerate(COLS, 1):
         _side_cell(ws.cell(row=HEAD, column=j), SIDE[k])
     for r in range(FIRST, last + 1):
-        for j, (_, _, _, kind) in enumerate(COLS, 1):
+        for j, (_, _, w, kind) in enumerate(COLS, 1):
             c = ws.cell(row=r, column=j)
             # 番号・日付・一覧から選ぶ値は中央、文と人は左
             h = "center" if kind in ("int", "date") or kind.startswith("list:") else "left"
-            c.alignment = Alignment(horizontal=h, vertical="top", wrap_text=kind in ("text", "person") or kind.startswith("list:"))
+            c.alignment = Alignment(horizontal=h, vertical="top", wrap_text=kind in ("text", "person") or kind.startswith("list:"),
+                                    indent=1 if h == "left" and w >= DL.PAD_MIN_WIDTH else 0)
             if kind == "date":
                 c.number_format = DATE_FMT
     for j, _ in enumerate(COLS, 1):

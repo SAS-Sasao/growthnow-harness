@@ -63,6 +63,7 @@ table:                                # Word・Excel・PowerPoint・HTML で同�
       - { heads: [担当者, 所属のチーム], why: 1 行に 1 人ずつ足していく一覧 }
       - { heads: [工数（時間）, 指摘対応者], why: 1 行に 1 人ずつ書き込む欄。左のレビュー者の欄と同じ形にそろえる }
       - { heads: [機能, ""], why: 機能を 1 行に 1 つ並べる一覧（関わる機能・CRUD マトリックス）。機能や列が増えても同じ形にする }
+  excel_pad: { indent: 1, min_width: 10 }   # Excel の表の左の余白（字下げの数）。min_width より狭い列は、字下げで折り返しが増えるので詰めたままにする
   zebra: false                        # 縞を付けない（PowerPoint の既定の青い縞は外す）
   num_align: right                    # 数は右寄せ・桁区切り
   id_bold: true                       # ID の列は太字・折り返さない

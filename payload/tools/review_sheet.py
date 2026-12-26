@@ -495,7 +495,7 @@ def _band(ws, r: int, spans: list[tuple[str, int, int]], internal: bool = False)
                     else "レビュー者" if internal and side == CUSTOMER else side)
         for j in range(c0, c1 + 1):
             _side_cell(ws.cell(row=r, column=j), side)
-        c.alignment = Alignment(horizontal="left", vertical="center", indent=1)
+        c.alignment = Alignment(horizontal="left", vertical="center", indent=ST.excel_pad())
         if c1 > c0:
             ws.merge_cells(start_row=r, end_row=r, start_column=c0, end_column=c1)
 
@@ -522,13 +522,13 @@ def head_block(ws, d: dict, internal: bool = False) -> None:
         c.value = v
         c.border = ST.excel_grid()
         c.font = _font(color=ST.color("ink"))
-        c.alignment = Alignment(horizontal="center" if kind == "hours" else "left", vertical="center", indent=0 if kind == "hours" else 1)
+        c.alignment = Alignment(horizontal="center" if kind == "hours" else "left", vertical="center", indent=0 if kind == "hours" else ST.excel_pad())
         c.number_format = {"date": DATE_FMT, "hours": "0.0#"}.get(kind, "General")
 
     def title(r: int, col: int, text: str, side: str, horizontal: str = "left"):
         c = ws.cell(row=r, column=col, value=text)
         _side_cell(c, side)
-        c.alignment = Alignment(horizontal=horizontal, vertical="center", indent=1 if horizontal == "left" else 0)
+        c.alignment = Alignment(horizontal=horizontal, vertical="center", indent=ST.excel_pad() if horizontal == "left" else 0)
         return c
     for k, lb, kind, n, _ in HEAD_FIELDS:
         r, col = coordinate_to_tuple(cells[k][0])
@@ -610,7 +610,7 @@ def finding_sheet(wb, ws, d: dict, lists: dict, internal: bool = False) -> None:
             # 番号・日付・一覧から選ぶ値は中央、文と人は左
             h = "center" if kind in ("int", "date") or kind.startswith("list:") else "left"
             c.alignment = Alignment(horizontal=h, vertical="top", wrap_text=kind in ("text", "person") or kind.startswith("list:"),
-                                    indent=1 if h == "left" and w >= DL.PAD_MIN_WIDTH else 0)
+                                    indent=ST.excel_pad(w) if h == "left" else 0)
             if kind == "date":
                 c.number_format = DATE_FMT
     DL.open_rows(ws, FIRST, last, len(COLS))

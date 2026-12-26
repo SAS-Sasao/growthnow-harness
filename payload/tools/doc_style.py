@@ -436,6 +436,12 @@ def line_color(kind: str, part: str) -> str | None:
     return None if v in (None, "none") else color(v)
 
 
+def excel_pad(width: float | None = None) -> int:
+    """Excel の表の左寄せのセルの字下げの数（決めは style.yaml の table.excel_pad）。width は列幅で、狭い列は 0。"""
+    rule = table_rule()["excel_pad"]
+    return 0 if width is not None and width < rule["min_width"] else rule["indent"]
+
+
 def excel_lines(ws, r1: int, c1: int, r2: int, c2: int, kind: str) -> None:
     """表の範囲に、種類ごとの線を引く。Excel の表の線の色と引き方を決めるのはここだけ。結合した範囲は、中のセルにも引いてよい（見えない）。"""
     from openpyxl.styles import Border, Side

@@ -261,21 +261,18 @@ def apply_col_widths(ws, lay: dict, header_rows: tuple[int, int]) -> list[str]:
     return warns
 
 
-PAD_MIN_WIDTH = 10   # これより狭い列は、字下げで折り返しが増えるので詰めたままにする
-
-
 def pad_cells(ws, first: int, last: int, cols: list[int], widths, anchors, inner) -> None:
     """自前の表の左寄せの文字に字下げを 1 つ付け、線と字の間を空ける。Excel の字下げは寄せた側にだけ付くので、
     右の側は折り返しの余りで空く。数・日付（右寄せ）と中央寄せと狭い列は変えない。列の中でそろえる。"""
     from openpyxl.styles import Alignment
     for r in range(first, last + 1):
         for c in cols:
-            if (r, c) in inner or avail_width(widths, anchors, r, c) < PAD_MIN_WIDTH:
+            if (r, c) in inner or not ST.excel_pad(avail_width(widths, anchors, r, c)):
                 continue
             cell = ws.cell(row=r, column=c)
             al = cell.alignment
             if al.horizontal in (None, "general", "left") and not al.indent and isinstance(cell.value, str) and ST.in_own_table(cell):
-                cell.alignment = Alignment(horizontal="left", vertical=al.vertical, wrap_text=al.wrap_text, indent=1)
+                cell.alignment = Alignment(horizontal="left", vertical=al.vertical, wrap_text=al.wrap_text, indent=ST.excel_pad())
 
 
 WIDEN_MAX = 120   # 行の高さの上限を超える文のために広げる列の幅の上限

@@ -1022,6 +1022,23 @@ def check_business_groups(repo: Repo, rep: Report):
                      "（機能要件に業務要件をつなぐか、画面に業務を書くか、行に business で業務の名前を書く）")
 
 
+def check_operations(repo: Repo, rep: Report):
+    """SF2・SF3 基本設計のシステム化業務フロー: 手順ごとの画面の操作・起動と、書くテーブルの欠けと食い違い（tools/system_flow.py）。"""
+    if not items_of(repo.d("functions.yaml")):
+        return
+    import design_books as DB
+    import diagrams as DG
+    import system_flow as SF
+    m = DB.Model(repo.root, repo.catalog, repo.project)
+    data = {k: m.y.get("req:" + k) for k in ("business-requirements", "stakeholders", "functional-requirements", "data-model")}
+    data.update({k: m.y.get(k) for k in ("system-flows", "functions", "screens", "batches", "interfaces", "crud")})
+    if not (data["business-requirements"] or {}).get("processes"):
+        return
+    DG.set_people(data)
+    for code, msg in SF.operation_problems(data, m.entities, m.screen_details):
+        rep.warn(code, repo.dp("system-flows.yaml"), f"システム化業務フロー: {msg}")
+
+
 def check_func_design(repo: Repo, rep: Report, release: str | None):
     """D16〜D18 異常とデータの保護・画面の入出力・機能仕様とバックエンドの処理（tools/func_design.py。文書と同じ読み方）。"""
     if not items_of(repo.d("functions.yaml")):
@@ -2519,6 +2536,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     data_std.check(repo, rep, release)
     data_std.check_refs(repo, rep, release)
     check_func_design(repo, rep, release)
+    check_operations(repo, rep)
     check_design_trace(repo, rep, release)
     check_design_conflicts(repo, rep, release)
     check_gherkin(repo, rep, release)

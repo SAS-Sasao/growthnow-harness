@@ -895,7 +895,7 @@ def _keep_clear(shapes: dict, lines: list[dict], borders: list[float], right: fl
                         o_at, o_lo, o_hi = (p1, min(q1, q2), max(q1, q2)) if up else (q1, min(p1, p2), max(p1, p2))
                         lap = min(hi, o_hi) - max(lo, o_lo)
                         if abs(o_at - at) < 5 and lap > 1 and not (o["to"] == ln["to"] and lap <= 12):
-                            c += 300.0
+                            c += 5.0 + 0.2 * lap if o["from"] == ln["from"] else 300.0   # 同じ口から出て途中で分かれるのはよい（短いほどよい）
                     elif up and min(p1, p2) + 0.5 < at < max(p1, p2) - 0.5 and lo + 0.5 < q1 < hi - 0.5 or \
                             not up and min(q1, q2) + 0.5 < at < max(q1, q2) - 0.5 and lo + 0.5 < p1 < hi - 0.5:
                         c += 40.0
@@ -1897,7 +1897,9 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
                 rect_(*p, name=f"{part}:{label}", fill=S.AI)
             return sh
         if k == "data":
-            return rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.CAN)
+            can = rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.CAN)
+            can.adjustments[0] = _lid(w, h)
+            return can
         if k == "report":
             return rect_(x, y, w, h, text, name=name, shape=S.MSO_SHAPE.FLOWCHART_DOCUMENT, line_w=1.5)
         if k == "decision":
@@ -1965,6 +1967,11 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
 
 # ---------------------------------------------------------------- Excel（DrawingML の図形）
 EMU = 12700
+def _lid(w: float, h: float) -> float:
+    """円柱のふたの調整値（短い辺に対する割合）。ふたは 12pt までにする（既定の 25% のままだと、背の高い円柱でふたが 1 行目の文字に重なる）。"""
+    return min(0.25, 12.0 / max(min(w, h), 1.0))
+
+
 _PRST = {"frame": "rect", "work": "rect", "biz": "rect", "syswork": "roundRect", "func": "roundRect", "ext": "roundRect", "screen": "rect", "report": "flowChartDocument", "data": "can",
          "decision": "diamond", "start": "ellipse", "end": "ellipse", "conn": "ellipse", "text": "rect"}
 
@@ -1987,13 +1994,14 @@ class Drawing:
         ln = (f'<a:ln w="{int(lw * EMU)}"' + (' cmpd="dbl"' if dbl else "") + f'><a:solidFill><a:srgbClr val="{line}"/></a:solidFill></a:ln>'
               if line else "<a:ln><a:noFill/></a:ln>")
         fl = f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill>' if fill else "<a:noFill/>"
+        av = f'<a:avLst><a:gd name="adj" fmla="val {int(_lid(w, h) * 100000)}"/></a:avLst>' if prst == "can" else "<a:avLst/>"
         paras = "".join(
             f'<a:p><a:pPr algn="{align}"/><a:r><a:rPr lang="ja-JP" sz="{int(size * 100)}" b="{int(bold)}"><a:solidFill>'
             f'<a:srgbClr val="{self.ink}"/></a:solidFill><a:latin typeface="{xesc(self.font)}"/><a:ea typeface="{xesc(self.font)}"/>'
             f"</a:rPr><a:t>{xesc(t)}</a:t></a:r></a:p>" for t in text) or '<a:p><a:endParaRPr lang="ja-JP" sz="800"/></a:p>'
         body = (f'<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="{self.n}" name="{xesc(name)}"/><xdr:cNvSpPr/></xdr:nvSpPr>'
                 f'<xdr:spPr><a:xfrm><a:off x="{int(x * EMU)}" y="{int(y * EMU)}"/><a:ext cx="{int(w * EMU)}" cy="{int(h * EMU)}"/></a:xfrm>'
-                f'<a:prstGeom prst="{prst}"><a:avLst/></a:prstGeom>{fl}{ln}</xdr:spPr>'
+                f'<a:prstGeom prst="{prst}">{av}</a:prstGeom>{fl}{ln}</xdr:spPr>'
                 f'<xdr:txBody><a:bodyPr wrap="square" lIns="0" tIns="0" rIns="0" bIns="0" anchor="ctr" anchorCtr="0"/><a:lstStyle/>{paras}</xdr:txBody></xdr:sp>')
         self._anchor(x, y, w, h, body)
 

@@ -1081,3 +1081,16 @@ def test_外部へ渡す線は_データの線と同じ口から出て_左へ大
     sf._keep_clear(shapes, [work, data_, out], [448, 800, 950], 1100.0, 100.0, 660.0)
     assert min(x for x, _ in out["pts"]) >= 598, out["pts"]   # 仕事の流れの線を切って左を回らない
     assert FL.check_through(list(shapes.values()), [out]) == []
+
+
+def test_分かれ目から隣の列へ行く線は_遠回りしない():
+    d, ents, _ = _design_data()
+    flow = d["business-requirements"]["processes"][0]["flow"]
+    flow[1]["branch"].append({"when": "EDI", "to": "S08"})
+    flow.insert(4, {"id": "BP-01-S08", "actor": "system", "step": "EDI の注文を取り込む", "means": "auto", "fn": ["FN-002"], "next": "S05"})
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    p = sf.layout(m, None, sf.SHEET_W)[0]
+    at = {s["id"]: s for s in p["shapes"]}
+    ln = next(x for x in p["lines"] if x["when"] == "電話")
+    b = at[ln["to"]]
+    assert max(x for x, _ in ln["pts"]) <= b["x"] + b["w"] and len(ln["pts"]) <= 4, ln["pts"]

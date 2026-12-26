@@ -667,3 +667,24 @@ def test_箱を持たない文書の頁も_自分の渡し先と受け取る元�
     assert "この文書の内容は、甲（まとめ）、丙（運用で見るバッチ）へ引き継ぐ。" in text or "この文書の内容は、丙（運用で見るバッチ）、甲（まとめ）へ引き継ぐ。" in text
     assert "この文書は、案件の最初に作る" not in text   # 受け取る元が目録に無いだけで、最初とは限らない
     assert "この文書の内容は" not in DB.position_of(DB.Model(catalog=cat), by["DOC-D14"], mm)
+
+
+def test_一覧の図の下の表で_箱に含めた文書の名前を全部読める(tmp_path, monkeypatch):
+    """箱は「＋4」とだけ出るので、含めた文書（総合テスト仕様書ほか）が図から消えたように見えないようにする。画面と Excel の両方。"""
+    from openpyxl import Workbook
+    cat = _bundled(tmp_path)
+    monkeypatch.setattr(render, "MAP", doc_map.model(cat, [RFP]))
+    monkeypatch.setattr(render, "DOC_HTML", {})
+    held = DMG.inside(render.map_plan())
+    assert any("総合テスト仕様書" in names for box, names in held if box == "全体テスト計画書")
+    h = render.map_section_html()
+    assert h.index("<svg") < h.index('aria-label="図の箱に含む文書"')
+    table = h.split('aria-label="図の箱に含む文書"')[1].split("</table>")[0]
+    for box, names in held:
+        row = next(r for r in table.split("<tr>") if f"{box}＋{len(names)}" in r)
+        assert all(n in row for n in names), box
+    wb = Workbook()
+    render.map_sheet(wb, "2026-12-26")
+    cells = {str(r[0]): str(r[1]) for r in wb["図の箱に含む文書"].iter_rows(values_only=True) if r[0] and len(r) > 1}
+    for box, names in held:
+        assert all(n in cells[f"{box}＋{len(names)}"] for n in names), box

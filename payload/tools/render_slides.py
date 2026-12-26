@@ -5519,7 +5519,7 @@ def r_flow(deck, root, sec):
         steps = [n for n in nodes if n["kind"] not in ("start", "end")]
         tbd_n = sum(n["tbd"] for n in steps)
         n_dec = sum(n["kind"] == "decision" for n in steps)
-        title = _msg(sec, f"{bp['name']}: 手順 {len(steps)}・担当 {len(lanes)}・分岐 {n_dec}、うち {tbd_n} が未決")   # 名前が先。業務の ID は下の帯
+        title = _msg(sec, f"{bp['name']}: 手順 {len(steps)}・担当 {len(lanes)}・分岐 {n_dec}" + (f"、うち {tbd_n} が未決" if tbd_n else ""))   # 名前が先。業務の ID は下の帯
         deck.sub(bp["name"])
         draw_flow(deck, bp, shs, ars, title, (sec.get("detail") or "") + f"・{bp['id']}", lane_rules, sec.get("covers"), sec.get("source_label"), sec.get("note"), rfp)
         deck.appendix.append((f"{bp['name']}の手順（原文）", ["#", "担当", "手段", "手順（原文）"],

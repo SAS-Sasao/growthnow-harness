@@ -3,6 +3,7 @@ import pathlib
 import re
 
 import deliverable_paths as DP
+import pj_manage
 import render_forms
 import spec_check
 import wbs_catalog as C
@@ -68,3 +69,10 @@ def test_運用保守の文書とテスト結果報告書は_元になる成果�
             for to in ("DOC-O01", "DOC-O02", "DOC-O03", "DOC-T21")}
     assert {"DOC-R02", "DOC-D01"} <= into["DOC-O01"] and {"DOC-O01", "DOC-D22"} <= into["DOC-O02"]
     assert "DOC-D23" in into["DOC-O03"] and "DOC-T01" in into["DOC-T21"]
+
+
+def test_フォルダ構成の説明は_テスト結果報告書を各段のフォルダに載せ_テストの直下の行を作らない():
+    by = {r["folder"]: r["docs"] for r in pj_manage.layout_rows(CATALOG["documents"])}
+    levels = [f"{DP.OUT}/{DP.STAGES['T']}/{DP.LEVELS['T'][1][n]}/" for n in ("単体テスト", "内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト")]
+    assert all("テスト結果報告書" in by[k] for k in levels), by
+    assert f"{DP.OUT}/{DP.STAGES['T']}/" not in by

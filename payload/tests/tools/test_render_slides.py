@@ -169,7 +169,8 @@ def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
     assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02", "DOC-D04",   # I01・I02 はインフラ・D04 は移行設計（2026-12-20）
                        "DOC-P90",   # 社内用の見積内訳（2026-12-20 決定 96）
-                       "DOC-X04"}   # 成果物定義書（目録から作る）
+                       "DOC-X04",   # 成果物定義書（目録から作る）
+                       "DOC-O01", "DOC-O03"}   # 運用・保守設計書と操作マニュアル
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 

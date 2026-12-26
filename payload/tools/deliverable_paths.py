@@ -201,7 +201,8 @@ def level_doc_dir(d: dict, level: str) -> str:
     テストの段に当たらないか、2 つ以上に当たる名前（前の呼び方の結合テスト）は、文書のフォルダに置く。"""
     import wbs_phases
     folders = LEVELS.get("T", ("", {}))[1]
-    hit = [x for x in wbs_phases.match(level, wbs_phases.load_phases()) if x in folders]
+    # フォルダの名前そのままの段は先に引く（単体テストは WBS では実装にまとめるので、フェーズの照合では実装になる）
+    hit = [level] if level in folders else [x for x in wbs_phases.match(level, wbs_phases.load_phases()) if x in folders]
     if len(hit) != 1:
         return doc_dir(d)
     return join(STAGES["T"], folders[hit[0]], str(d.get("dir_name") or dir_name(d)))

@@ -193,17 +193,37 @@ def test_画面の図は_1366x768_で_12px_以上になる縦横で_全体が_1_
     assert "100vh" in svgs[0] and "min-width" not in svgs[0]   # 画面の高さに合わせて縮む
 
 
-def test_画面の図の箱の名前は_文書の種類の語を行の途中で割らない(tmp_path, monkeypatch):
-    """目録に文書が 1 冊増えただけで並びが選び直され、箱が狭くなって「詳細設｜計書」と折れた（2026-12-26。総合テスト仕様書を足したとき）。"""
-    h = _html(monkeypatch, case(tmp_path, "A"))
-    groups = [re.findall(r"<text[^>]*>([^<]*)</text>", g) for g in re.findall(r'<g class="dm-d[^"]*".*?</g>', h, re.S)]
-    assert len(groups) > 20   # 箱の字を読めている
-    for lines in groups:
-        name = "".join(lines)
-        cuts = list(itertools.accumulate(len(x) for x in lines))[:-1]   # 行の切れ目の位置
-        for word in ("設計書", "仕様書", "計画書", "定義書", "手順書", "方針書", "観点表", "一覧"):
-            for hit in re.finditer(word, name):
-                assert not any(hit.start() < c < hit.end() for c in cuts), lines
+def _columns(cat, inputs):
+    """画面の図の、列ごとの上から下の文書の並び（左の列から）。箱の大きさは見ない。"""
+    lay = DMG.web_plan(doc_map.model(cat, inputs))["lay"]
+    got: dict[float, list] = {}
+    for bx in lay["boxes"].values():
+        for r in bx["rows"]:
+            got.setdefault(round(bx["x"]), []).append((bx["y"] + r["dy"], r.get("dx", 0), r["id"]))
+    return [[i for _, _, i in sorted(v)] for _, v in sorted(got.items())]
+
+
+def _grown(cat, kind):
+    """了承の後に目録へ足す文書の写し。held: ほかの箱に含める 1 冊 ／ ops: 運用保守とテストの結果の文書（後で足す見込み）。"""
+    c = copy.deepcopy(cat)
+    if kind == "ops":
+        ops = lambda i, name, feeds=(): {"id": i, "name": name, "phase": "運用保守", "map_group": "運用と保守", "feeds": [{"to": t, "what": "内容"} for t in feeds]}   # noqa: E731
+        c["documents"] += [ops("DOC-O01", "運用・保守設計書", ("DOC-O02", "DOC-O11")), ops("DOC-O02", "運用手順書", ("DOC-O11",)),
+                           ops("DOC-O03", "操作マニュアル", ("DOC-O11",)), ops("DOC-O11", "引継ぎ一覧"),
+                           {"id": "DOC-T21", "name": "テスト結果報告書", "phase": "テスト", "feeds": [{"to": "DOC-P16", "what": "完了の根拠"}]}]
+    else:
+        c["documents"].append({"id": "DOC-Z01", "name": "足した仕様書", "phase": "基本設計", "map": False, "map_with": kind})
+    return c
+
+
+@pytest.mark.parametrize("inputs", [None, [RFP]], ids=["入力なし", "RFP"])
+@pytest.mark.parametrize("kind", ["DOC-T02", "DOC-T03", "DOC-D15", "ops"])
+def test_目録に文書を足しても_前からある箱の列と上下の順は変わらない(tmp_path, kind, inputs):
+    """了承した並び（2026-12-25）を、字が下限を割らない限り保つ。並びは費用（交わり・曲がり・長さ）で選び直されるので、1 冊で入れ替わった。"""
+    cat = case(tmp_path, "A")
+    before, after = _columns(cat, inputs), _columns(_grown(cat, kind), inputs)
+    old = {i for col in before for i in col}
+    assert [x for x in ([i for i in col if i in old] for col in after) if x] == before
 
 
 def _geometry(h):

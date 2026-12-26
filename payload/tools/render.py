@@ -253,7 +253,7 @@ SCHEMA_LABELS.update({
     "internal_ratio_min": "内部で取れた割合の下限", "cause_share_max": "同じ原因の割合の上限",
     "cause_min_count": "原因の偏りを見る最少の件数", "answer_days": "回答の目安の日数",
     "round": "回", "injected_phase": "作り込み工程", "caught_by": "仕組みで止められたか",
-    "prevention": "再発防止の行き先", "spread_done": "横展開の直しの済",
+    "prevention": "再発防止の行き先", "spread_done": "横展開の直しの済", "wbs_hours": "WBS に入れた工数の控え",
 })
 for _k, _v in SCHEMA_LABELS.items():
     LABELS.setdefault(_k, _v)

@@ -211,6 +211,9 @@ def _grown(cat, kind):
         c["documents"] += [ops("DOC-O01", "運用・保守設計書", ("DOC-O02", "DOC-O11")), ops("DOC-O02", "運用手順書", ("DOC-O11",)),
                            ops("DOC-O03", "操作マニュアル", ("DOC-O11",)), ops("DOC-O11", "引継ぎ一覧"),
                            {"id": "DOC-T21", "name": "テスト結果報告書", "phase": "テスト", "feeds": [{"to": "DOC-P16", "what": "完了の根拠"}]}]
+        for src, to in (("DOC-R02", "DOC-O01"), ("DOC-D01", "DOC-O01"), ("DOC-D22", "DOC-O02"), ("DOC-D23", "DOC-O03"), ("DOC-T01", "DOC-T21")):   # 前からある文書からの線
+            d = next(d for d in c["documents"] if d["id"] == src)
+            d["feeds"] = [*(d.get("feeds") or []), {"to": to, "what": "内容"}]
     else:
         c["documents"].append({"id": "DOC-Z01", "name": "足した仕様書", "phase": "基本設計", "map": False, "map_with": kind})
     return c
@@ -224,6 +227,52 @@ def test_目録に文書を足しても_前からある箱の列と上下の順�
     before, after = _columns(cat, inputs), _columns(_grown(cat, kind), inputs)
     old = {i for col in before for i in col}
     assert [x for x in ([i for i in col if i in old] for col in after) if x] == before
+
+
+# 場所が足りなくても図から名前を消さない文書: PJ 計画書・WBS・業務要件定義書・システム要件定義書・基本設計書・全体テスト計画書・移行計画書・運用設計書
+NAMED = ["DOC-P01", "DOC-P02", "DOC-R01", "DOC-R02", "DOC-D03", "DOC-T01", "DOC-P03", "DOC-O01"]
+# 途中で折ると読めなくなる語（折るなら語と語の間で）
+WHOLE = ["PJ", "計画書", "定義書", "設計書", "仕様書", "手順書", "方針書", "観点表", "報告書", "対応表", "一覧", "業務", "要件", "システム", "基本", "詳細", "全体", "テスト",
+         "移行", "運用", "保守", "非機能", "要求", "グレード", "活用", "シート", "機能", "画面", "内部", "外部", "結合", "単体", "総合", "方式", "論理", "データ", "モデル",
+         "概念", "エンティティ", "モジュール", "インフラ", "環境", "操作", "マニュアル", "引継ぎ", "パラメータ", "結果"]
+VERSIONS = {"入力なし": (None, None), "RFP": (None, [RFP]), "運用保守": ("ops", None), "運用保守とRFP": ("ops", [RFP])}
+
+
+@pytest.fixture(params=VERSIONS.values(), ids=VERSIONS.keys())
+def version(request, tmp_path):
+    """(中身, 画面の図, スライドの図)。運用保守の版は、試験の中で文書を足して作る。"""
+    kind, inputs = request.param
+    cat = case(tmp_path, "A")
+    m = doc_map.model(_grown(cat, kind) if kind else cat, inputs)
+    return m, DMG.web_plan(m), rs.doc_map_plan(m)
+
+
+def test_画面は_12px_スライドは_9pt_以上で_1_枚に入る(version):
+    _, web, slide = version
+    for p, floor in ((web, DMG.WEB_MIN), (slide, rs.DOC_MAP_MIN_PT)):
+        assert not p["bundle"] and len(p["lay"]["hidden"]) == p["lay"]["back"]
+        assert p["lay"]["scale"] * DMG.FONT >= floor - 0.005
+
+
+def test_主な文書の名前は_図から消えず_ほかの文書は箱の中の名前として読める(version):
+    m, web, slide = version
+    want = [i for i in NAMED if i in m["order"]]
+    assert len(want) >= 7
+    for p in (web, slide):
+        shown = {r["id"] for _, _, r in DMG.rows(p["lay"])}
+        assert set(want) <= shown, sorted(set(want) - shown)
+        held = {i for r in shown for i, _ in p["m"]["members"].get(r, [])}
+        assert set(m["order"]) <= shown | held
+
+
+def test_図の箱の名前は_語の途中で折れない(version):
+    for p in version[1:]:
+        for _, _, r in DMG.rows(p["lay"]):
+            name = "".join(r["lines"])
+            cuts = list(itertools.accumulate(len(x) for x in r["lines"]))[:-1]   # 行の切れ目の位置
+            for word in WHOLE:
+                for hit in re.finditer(word, name):
+                    assert not any(hit.start() < c < hit.end() for c in cuts), r["lines"]
 
 
 def _geometry(h):

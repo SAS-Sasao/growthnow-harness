@@ -1168,7 +1168,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">420</td>
 <td data-label="内容"><div class="cw xl">汎用版の CI で、根の <code class="nw">tests</code> を 1 組目から出して別の job にする。1 組目が payload の組と根の <code class="nw">tests</code> を続けて回すので、一番長い組になる（実行 51698213757: 全体 13 分 40 秒・1 組目 12 分 57 秒・ほかの組は 8 分以内。根の <code class="nw">tests</code> は 2 分 43 秒 → 5 分 18 秒に延びた）。<code class="nw">ci.yml</code> の目標は 10 分</div></td>
-<td data-label="状態"><div class="cw xl">未着手（枝 <code>fix/2026-12-25-project-ci-shards</code> の見直し）</div></td>
+<td data-label="状態"><div class="cw xl">対応（<code class="nw">root</code> の job に分け、組分けの目安の秒を実測に直した）</div></td>
 </tr>
 <tr>
 <td data-label="番号">421</td>

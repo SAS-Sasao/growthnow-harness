@@ -1103,7 +1103,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </div>
 </details>
 <h2 id="s-13-汎用版のテスト-CI">13. 汎用版のテスト（CI）</h2>
-<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、<code class="nw">--durations</code> の出力で重いテストを直すか、<code class="nw">payload/tools/ci_shard.py</code> の目安の秒（SECONDS）と組の数（SHARDS）を見直す。案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。</p>
+<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、<code class="nw">--durations</code> の出力で重いテストを直すか、<code class="nw">payload/tools/ci_shard.py</code> の目安の秒（SECONDS）と組の数（SHARDS）を見直す。案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。目安の秒と実測が 2 倍以上・60 秒以上ずれたファイルは、組の job が実行の頁に知らせる（<code class="nw">ci_shard.py --measured</code>）。</p>
 <div class="tbl stack">
 <table class="n2">
 <thead>
@@ -1117,32 +1117,32 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="いつ"><div class="cw">PR（コードを含む）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">根の tests・手順書の HTML の確かめ・<code class="nw">payload/tests</code>（6 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）・<code class="nw">spec_check</code></div></td>
+<td data-label="回すもの"><div class="cw xl">決まりの見張り（<code class="nw">quick</code> の job。<code class="nw">bin/ci_quick.py</code> の一覧を先に回し、違反を早く知らせる）・根の tests と手順書の HTML の確かめと <code class="nw">spec_check</code>（<code class="nw">root</code> の job）・<code class="nw">payload/tests</code>（6 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）</div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">PR（md と docs/ だけ）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす。<code class="nw">payload</code>・<code class="nw">payload-infra</code>・<code class="nw">bin</code>・<code class="nw">tests</code>・<code class="nw">.github</code> の下を変えた PR は全部を回す</div></td>
+<td data-label="回すもの"><div class="cw xl">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす。<code class="nw">payload</code>・<code class="nw">payload-infra</code>・<code class="nw">bin</code>・<code class="nw">tests</code>・<code class="nw">.github</code> の下を変えた PR は全部を回す</div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">main への push（PR のマージ）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる</div></td>
+<td data-label="回すもの"><div class="cw xl">PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる</div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">版を出すだけの PR（版・改版履歴・断片の削除だけ）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす（中身は前の main への push で回っている）</div></td>
+<td data-label="回すもの"><div class="cw xl">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす（中身は前の main への push で回っている）</div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">毎晩（JST 2:37）と手で起動</div></td>
 <td data-label="workflow"><code class="nw">nightly.yml</code></td>
-<td data-label="回すもの"><div class="cw">全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント）</div></td>
+<td data-label="回すもの"><div class="cw xl">全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント）</div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">置き場所に関わる道具を触る PR と手で起動</div></td>
 <td data-label="workflow"><code class="nw">relayout-e2e.yml</code></td>
-<td data-label="回すもの"><div class="cw">案件の写しに当てる E2E</div></td>
+<td data-label="回すもの"><div class="cw xl">案件の写しに当てる E2E</div></td>
 </tr>
 </tbody>
 </table>

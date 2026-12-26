@@ -591,6 +591,14 @@ def test_全体の図は_語の途中で折らない幅を先に取る():
     assert box["lines"][0].startswith("医療機関"), box["lines"]
 
 
+def test_HTML_の全体の図は_狭い頁でも字を縮めず_広い頁では大きく出す():
+    html_ = dg.fig_system_flow(data(), doc_id="DOC-R02")
+    lo, hi = (float(re.search(rf"{k}-width:([\d.]+)px", html_).group(1)) for k in ("min", "max"))
+    w = float(re.search(r'viewBox="0 0 (\d+)', html_).group(1))
+    assert lo == w and hi >= w * 1.3
+    assert "拡大" in html_
+
+
 def test_スライドの全体の図は_業務と見出しの2行目も太字():
     d = data()
     d["business-requirements"]["processes"][1]["name"] = "出荷指示・出荷実績・配送の確認"

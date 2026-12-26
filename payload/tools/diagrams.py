@@ -3263,10 +3263,11 @@ def fig_influence(data: dict, *, doc_id: str, of=None, purpose=None, detail=None
 # 4. スコープ図
 # ════════════════════════════════════════════════════════════
 def fig_scope(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
+    import req_model as RM
     sc = data.get("scope")
     ins = _items(sc, "in_scope")
     outs = _items(sc, "out_of_scope")
-    qs = [q for q in _items(sc) if str(q.get("id", "")).startswith("Q-")]
+    qs = [q for q in RM.open_points(_items(sc)) if str(q.get("id", "")).startswith("Q-")]
     if not ins and not outs:
         return missing("スコープ図", "scope.yaml に in_scope・out_of_scope が無い")
     f = Fig("scope", doc_id)

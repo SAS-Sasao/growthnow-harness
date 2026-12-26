@@ -1,5 +1,9 @@
+import subprocess
 from pathlib import Path
 
+import yaml
+
+import build_pages
 from build_pages import build
 
 
@@ -43,3 +47,56 @@ def test_社内向けの頁は_Pages_に出さない(tmp_path):
     build(main, [("2", pr, "要件定義")], out)
     assert not (out / "_trace.html").exists() and not (out / "pr/2/_trace.html").exists()
     assert (out / "pr/2/DOC-R01.html").exists()
+
+
+def _answers(visibility: str, pages_public: str):
+    """gh api の答えを決めた run（空なら失敗の終了コード）。"""
+    def run(cmd, **kw):
+        out = pages_public if any("/pages" in c for c in cmd) else visibility
+        return subprocess.CompletedProcess(cmd, 0 if out else 1, stdout=out + "\n" if out else "", stderr="")
+    return run
+
+
+def test_BP_UT_01_サイトが非公開と言えるのはリポジトリもサイトも非公開のときだけ():
+    assert build_pages.site_private("o/r", run=_answers("private", "false")) is True
+    assert build_pages.site_private("o/r", run=_answers("internal", "false")) is True
+    assert build_pages.site_private("o/r", run=_answers("public", "false")) is False
+    assert build_pages.site_private("o/r", run=_answers("private", "true")) is False
+    assert build_pages.site_private("o/r", run=_answers("private", "")) is False
+    assert build_pages.site_private("o/r", run=_answers("", "false")) is False
+    assert build_pages.site_private("", run=_answers("private", "false")) is False
+
+
+def test_BP_UT_02_非公開のサイトでだけ一覧にある社内向けの頁を載せる(tmp_path):
+    main = _site(tmp_path, "main", "承認済み")
+    pr = _site(tmp_path, "pr", "レビュー中")
+    for d in (main, pr):
+        (d / "10").mkdir()
+        (d / "10" / "_DOC-P19_g.html").write_text("<html><body>guide</body></html>", encoding="utf-8")
+        (d / "_trace.html").write_text("<html><body>trace</body></html>", encoding="utf-8")
+        (d / build_pages.LIST).write_text("10/_DOC-P19_g.html\n../secret.html\n/etc/passwd\n", encoding="utf-8")
+    (tmp_path / "secret.html").write_text("x", encoding="utf-8")
+    out = tmp_path / "_site"
+    build(main, [("2", pr, "要件定義")], out, private=True)
+    assert (out / "10/_DOC-P19_g.html").exists() and (out / "pr/2/10/_DOC-P19_g.html").exists()
+    assert "プレビュー" in (out / "pr/2/10/_DOC-P19_g.html").read_text(encoding="utf-8")
+    assert not (out / "_trace.html").exists() and not (out / build_pages.LIST).exists()
+    assert not (out / "secret.html").exists() and not (out / "etc").exists()   # 外を指す行は載せない
+    out2 = tmp_path / "_site2"
+    build(main, [("2", pr, "要件定義")], out2)
+    assert not (out2 / "10/_DOC-P19_g.html").exists() and not (out2 / "pr/2/10/_DOC-P19_g.html").exists()
+
+
+def test_BP_UT_03_renderの一覧は社内向けでpagesが出すの文書だけ():
+    import render
+    written = [({"id": "DOC-P19", "audience": "社内", "pages": "出す"}, ["10/_DOC-P19_g.html"]),
+               ({"id": "DOC-P90", "audience": "社内"}, ["10/_DOC-P90_e.pptx"]),
+               ({"id": "DOC-P01", "pages": "出す"}, ["10/DOC-P01_p.html"])]
+    assert render.pages_internal(written) == ["10/_DOC-P19_g.html"]
+
+
+def test_仕様のidが全部試験にある():
+    spec = yaml.safe_load((Path(__file__).parent / "specs" / "build_pages.yaml").read_text(encoding="utf-8"))
+    names = Path(__file__).read_text(encoding="utf-8")
+    for it in spec["items"]:
+        assert f"test_{it['id'].replace('-', '_')}_" in names, it["id"]

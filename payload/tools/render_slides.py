@@ -61,6 +61,7 @@ import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けの�
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
 import slide_points as SP  # noqa: E402  （冒頭の文に出す、その 1 枚の要点の文）
 import source_yaml as yaml  # noqa: E402
+import tailor  # noqa: E402  （社内向けの文書を Pages に出すと決めたか。表紙の札）
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 TEMPLATE = HERE / "templates/slides/growthnow-slides.pptx"
@@ -3939,6 +3940,13 @@ def render(root: pathlib.Path, out: pathlib.Path, mapping_path: pathlib.Path = M
         VIEW = None
 
 
+def _opened(cat: dict, doc: dict) -> bool:
+    """Pages に出すと決めた社内向けの文書か（目録の文書に付いたテーラリングの値。render.py が渡す目録。tools/tailor.py の published）。"""
+    d = next((x for x in (cat or {}).get("documents") or [] if isinstance(x, dict) and x.get("id") == doc.get("id")), None)
+    d = d or doc
+    return tailor.published(d) or bool(tailor.private_only(d))   # 非公開のサイトでだけ載るものも Pages には載り得る
+
+
 def cover_text(revs: list) -> str:
     """表紙の版の行。改版履歴の最後の行と同じ版を出す（「案」は承認の前）。"""
     if not revs:
@@ -3977,11 +3985,12 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     cover = cover_text(revs or [])   # 版は render.py が渡す改版履歴の行から（原本が変わったかは render.py が知っている）
     if revs is None:   # render.py を通さずに作るとき: 承認のタグと改版の記録から（承認前の行は出さない）
         revs = REV.table_rows(REV.rows(root, doc["id"], "spec" if doc["id"].split("-")[1][:1] in "DTB" else "req", [], None, "", PEOPLE.name))
+    cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     s.placeholders[1].text = "\n".join([str(pj.get("name") or doc.get("project", "案件の名前")),
                                         cover, f"文書 ID: {doc['id']}"]
-                                       + (["社内用（客先と Pages には出さない）"] if str(doc.get("audience") or "") == "社内" else []))
+                                       + ([("社内用（客先には出さない）" if _opened(cat, doc) else "社内用（客先と Pages には出さない）")]
+                                          if str(doc.get("audience") or "") == "社内" else []))
     global REF
-    cat = (FRONT.get(doc["id"]) or {}).get("catalog") or load_yaml(root, "docs/documents.yaml") or {}   # render.py は分けた版を含む目録を渡す
     REF = REFS.Refs(root, cat, REFS.load_inputs(root))
     front_pages(deck, root, cat, doc["id"], revs)
     toc_at = len(prs.slides)
@@ -5273,6 +5282,8 @@ def select_items(root, sec):
                 it["_tag"] = part["tag"]
             it["_tbd"] = "TBD を含む" if "TBD" in json.dumps(it, ensure_ascii=False, default=str) else "TBD なし"
             items.append(it)
+    if sec.get("open_only"):   # 範囲の論点の表: もう決まった物を未決として出さない（範囲の図と同じ判定）
+        items = RM.open_points(items)
     for key, pat in (sec.get("where") or {}).items():
         items = [it for it in items if re.search(str(pat), fmt_cell(_get(it, key)))]
     if sec.get("by_process"):   # 業務単位: _process（業務の名前の並び）を足し、最初の業務の順に並べる（tools/req_model.py）
@@ -5314,6 +5325,9 @@ def r_table(deck, root, sec):
     title = _fill_title(sec["title"], rows, len(all_rows), items)
     args = (title, [c["label"] for c in cols], rows, [c.get("width", 1) for c in cols], [c.get("align", "l") for c in cols])
     cov = (lambda ch: [f"{prefix}{r[idx]}" for r in ch]) if (prefix and idx is not None) else None
+    if not rows and sec.get("if_none"):   # 0 件のときは空の表でなく、無いと書く
+        args = args[:2] + ([[sec["if_none"] if i == 1 else "—" for i in range(len(cols))]],) + args[3:]
+        cov = None
     if target is not None:
         target.append(args + (cov,))
         return

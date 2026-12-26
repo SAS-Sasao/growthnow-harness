@@ -252,7 +252,7 @@ def test_前回からの変化は_要確認の組を文書ごとに数える():
     t = text(chapter(body, "前回からの変化"))
     assert "req/v1" in t or "要件定義の承認" in t
     assert "要件定義の初版" in t
-    assert re.search(r"要確認の組: 1 件", t) and "確認済 1 件" in t
+    assert re.search(r"後の工程の文書への反映をまだ確かめていない物: 1 件", t) and "確かめ終えた物 1 件" in t
     assert "DOC-D02" in t
     assert m["stale_pairs"] == 1
 
@@ -263,7 +263,7 @@ def test_冒頭に鮮度の札がある():
     band = re.search(r'<div class="fresh">(.*?)</div>', body, re.S)
     assert band, head
     b = text(band.group(1))
-    assert "2027-06-05" in b and "req/v1" in b and "要確認の組 1 件" in b
+    assert "2027-06-05" in b and "req/v1" in b and "まだ確かめていない物 1 件" in b
 
 
 def test_同じ原本からは同じ頁になる():
@@ -394,9 +394,10 @@ def test_影響の記録が無い_読めない_状態が決まった語でない
         else:
             band, week, head = _unconfirmed_shown(files)
             srcs, _ = sources(files)
-        assert "未確認" in band and "要確認の組 0 件" not in band, why
-        assert week and all("未確認" in a and "0 件" not in a for a in week), why
-        assert "未確認" in head, why
+        # 記録が無いときは冒頭の帯に出さず、13 章だけに書く。記録はあるのに数えられないときは帯にも出す（どちらも 0 件と見せない）
+        assert ("数は分からない" in band) == (why != "記録が無い") and "0 件" not in band, why
+        assert week and all("数は分からない" in a and "0 件" not in a for a in week), why
+        assert "数は分からない" in head and "0 件" not in head, why
         assert ("エラー", "OB-C5") in _gate_codes(srcs), why
 
 
@@ -406,7 +407,7 @@ def test_前回の承認も設計の実行も無い案件は_影響の記録が�
     srcs, _ = sources(files)
     assert ("エラー", "OB-C5") not in _gate_codes(srcs)
     _m, body = page(files)
-    assert "要確認の組 0 件" not in text(re.search(r'<div class="fresh">(.*?)</div>', body, re.S).group(1))
+    assert "0 件" not in text(re.search(r'<div class="fresh">(.*?)</div>', body, re.S).group(1))
 
 
 # ---------------------------------------------------------------- 指摘 4: 原本の書き方の揺れで落ちない
@@ -455,7 +456,7 @@ def _src_proj():
 
 
 # ---------------------------------------------------------------- 指摘 6: 確かめの問いの答えを当てずっぽうにしない
-def test_問いの答えは名前が合うものだけで_合わなければ原本に書かれていないと出す():
+def test_問いの答えは名前が合うものだけで_合わなければまだ書かれていないと出す():
     files = dict(FILES)
     files["docs/01-requirements/04-plan/plan.yaml"] = FILES["docs/01-requirements/04-plan/plan.yaml"].replace(
         "          - {name: ステアリング会議, frequency: 月 1 回, decides_here: 要件の承認}",
@@ -473,7 +474,7 @@ def test_問いの答えは名前が合うものだけで_合わなければ原�
         "decides_here: 要件の承認", "decides_here: 進み具合の確認")
     m, _ = page({**FILES, "docs/01-requirements/04-plan/plan.yaml": plan})
     ans = {q: a for _s, q, a, _ in m["questions"]}
-    assert ans["稼働はいつか"] == "原本に書かれていない" and ans["要件の承認はどの会議体でするか"] == "原本に書かれていない"
+    assert ans["稼働はいつか"] == "まだ書かれていない" and ans["要件の承認はどの会議体でするか"] == "まだ書かれていない"
 
 
 # ---------------------------------------------------------------- 指摘 9: 決定の表を枠に収める
@@ -601,3 +602,247 @@ def test_大日程の期間の外の注記も_月が変わっても比べない(
     x, y = body(a), body(b)
     assert "表の期間の外" in x + y   # 注記が出る形を試している
     assert render.norm(x) == render.norm(y)
+
+
+# ---------------------------------------------------------------- はじめて参画する人に通じる文と、読み比べられる形
+TRACE = "原本との対応（社内向け）"   # 社内向けの別の頁の名前。ここだけは「原本」を書いてよい
+SCOPE_REL = "docs/01-requirements/01-requests/scope.yaml"
+BR_REL = "docs/01-requirements/02-business/business-requirements.yaml"
+RICH = {**FILES,
+        SCOPE_REL: """
+            in_scope:
+              - {item: 電話とメールの注文を営業事務が画面から登録する, label: 受注の登録, source: [RQ-005]}
+              - {item: 締めと請求書の発行, source: [RFP-024]}
+              - {item: 操作の説明の資料, label: 案内の資料, source: [RFP-074]}
+            out_of_scope:
+              - {item: 仕入と買掛, reason: 別の案件で扱う}
+            assumptions:
+              - {text: 取引はすべて企業間, source: [RFP-005]}
+            constraints:
+              - {text: フルスクラッチで作る, source: [RFP-067], decided_by: [DC-001]}
+        """,
+        BR_REL: """
+            processes:
+              - {id: BP-01, name: 受注}
+              - {id: BP-02, name: 請求}
+            items:
+              - {id: BR-001, title: 受注を登録する, process: BP-01, requests: [RQ-005]}
+              - {id: BR-003, title: 請求を確定する, process: BP-02, source: [RFP-024]}
+        """}
+
+
+def _tables(fragment: str) -> dict[str, tuple[list[str], list[list[str]]]]:
+    """節の名前 → (見出しの並び, 行の並び)。"""
+    out = {}
+    for h, sec in re.findall(r"<h[34]>(.*?)</h[34]>(.*?)(?=<h[34]>|<h2|$)", fragment, re.S):
+        out[text(h).strip()] = ([text(x).strip() for x in re.findall(r"<th[^>]*>(.*?)</th>", sec, re.S)],
+                                [[text(c).strip() for c in re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)]
+                                 for r in re.findall(r"<tbody[^>]*>(.*?)</tbody>", sec, re.S)])
+    return out
+
+
+def _blank_page() -> str:
+    blank = ROOT / "templates/blank/原本"
+    srcs = {p.relative_to(blank).as_posix(): yaml.safe_load(p.read_text(encoding="utf-8")) for p in sorted(blank.rglob("*.yaml"))}
+    return onboarding.body_html(onboarding.model(srcs, CATALOG, {"name": "雛形"}, "2027-06-05"))[0]
+
+
+def test_頁に作り方の語を出さない():
+    """「原本」「YAML」は作る側の語で、はじめて参画する人には分からない。元のファイルは社内向けの対応表の頁で引く。"""
+    no_reviews = {k: v for k, v in FILES.items() if k != REV_FILE}
+    for name, body in {"全部ある": page(RICH)[1], "空": page({"project.yaml": "project: {name: 空の案件}"})[1], "記録が無い": page(no_reviews)[1],
+                       "公開": page(RICH, public=True)[1], "雛形": _blank_page()}.items():
+        t = text(body).replace(TRACE, "")
+        assert not re.findall(r".{0,20}(?:原本|YAML|ya?ml|design_issues|要確認の組).{0,10}", t), name
+    assert TRACE in text(page(RICH)[1])                                       # 社内の版は、元のファイルの引き方を案内する
+
+
+def test_目録の案件概要の説明にも作り方の語を出さない():
+    d = next(x for x in CATALOG["documents"] if x["id"] == "DOC-X05")
+    shown = " ".join([d["purpose"], d["summary"], *(f'{r["who"]} {r["why"]}' for r in d["readers"])])
+    assert "原本" not in shown and "YAML" not in shown
+
+
+def test_最初の章は_何の頁かを参画する人に向けて書く():
+    first = text(chapter(page(RICH)[1], CHAPTERS[0]))
+    assert "要件・設計・計画の文書の要点を 1 枚にまとめた物" in first
+
+
+def test_記録が無いときの未確認は_冒頭に出さず_13_章に何の数かが分かる文で書く():
+    body = page({k: v for k, v in FILES.items() if k != REV_FILE})[1]
+    band = text(re.search(r'<div class="fresh">(.*?)</div>', body, re.S).group(1))
+    assert "未確認" not in band and "まだ確かめていない" not in band and "ファイル" not in band
+    t = text(chapter(body, "前回からの変化"))
+    assert "要件や決定の変更のうち、後の工程の文書への反映をまだ確かめていない物: 記録が無いので数は分からない" in t
+
+
+def test_承認の日付が書かれていなければ_空の括弧を出さない():
+    files = {**FILES, "docs/00-project/revisions.yaml": "revisions:\n  - {version: req/v2, docs: [DOC-R01], summary: 直し, approved_by: SH-16}\n"}
+    t = text(page(files)[1])
+    assert "（）" not in t and "req/v2（日付の記載が無い）" in t
+
+
+def test_作るものと作らないものは_どちらも表で_作るものに中身と業務を出す():
+    got = _tables(chapter(page(RICH)[1], "範囲"))
+    assert got["作るもの"][0] == ["作るもの", "中身", "対応する業務"]
+    assert got["作るもの"][1] == [["受注の登録", "電話とメールの注文を営業事務が画面から登録する", "受注"],
+                                ["締めと請求書の発行", "—", "請求"], ["案内の資料", "操作の説明の資料", "—"]]
+    assert got["作らないもの"] == (["作らないもの", "理由"], [["仕入と買掛", "別の案件で扱う"]])
+    assert got["前提と制約"][0] == ["区分", "内容", "根拠"]
+    assert got["前提と制約"][1] == [["前提", "取引はすべて企業間", "RFP-005"], ["制約", "フルスクラッチで作る", "RFP-067 DC-001"]]
+
+
+def test_設計の課題も表で出す():
+    files = {**RICH, "docs/00-project/runs/20270601-0900-design.yaml":
+             "run_id: 20270601-0900-design\ndesign_issues: [機能 FN-001 の扱いが要件と設計で食い違う, 帳票の項目が決まらない]\n"}
+    got = _tables(chapter(page(files)[1], "まだ決まっていないこと"))
+    heads, rows = next(v for k, v in got.items() if k.startswith("設計の課題"))
+    assert heads == ["No", "課題", "関わる ID"]
+    assert rows == [["1", "機能 FN-001 の扱いが要件と設計で食い違う", "FN-001"], ["2", "帳票の項目が決まらない", "—"]]
+
+
+def test_読む順の章のほかは_節の中身をどれも表にし_箇条書きと混ぜない():
+    """同じ章で対になる節・並べて比べる節は同じ形にする。箇条書きと表が混ざると、列が無い側の中身と理由が抜ける。"""
+    body = page(RICH)[1]
+    for name in CHAPTERS[1:]:
+        sec = chapter(body, name)
+        assert "<ul>" not in sec and "<ol>" not in sec, name
+        bare = [h for h, (heads, _rows) in _tables(sec).items() if not heads and not h.endswith("0 件") and "数は分からない" not in h]
+        assert bare == [], name                                               # 中身のある節は表
+
+
+def test_業務の全体に_システム要件定義書と同じシステム化業務フローを業務全体図の後に置き_元の節へつなぐ():
+    calls = []
+
+    def fig(kind, **kw):
+        calls.append(kind)
+        return f"[{kind}]"
+    srcs, project = sources(RICH)
+    m = onboarding.model(srcs, CATALOG, project, "2027-06-05")
+    body, _ = onboarding.body_html(m, figure=fig, href=lambda did: f"../x/{did}.html")
+    sec = chapter(body, "業務の全体")
+    assert re.findall(r"\[([a-z_]+)\]", sec) == ["business_overview", "system_flow"]     # 流れの図は 1 枚だけ（業務の並びの図は業務要件定義書にある）
+    assert "業務ごとの業務要件" in text(sec)                                              # 業務の一覧は表に残る
+    part = next(p for d in CATALOG["documents"] if d["id"] == "DOC-R02" for p in d["parts"]
+                if any(f.get("kind") == "system_flow" for f in p.get("figures") or []))
+    assert f'href="../x/DOC-R02.html#p{part["part"]}"' in sec and part["name"] in text(sec)
+
+
+# ---------------------------------------------------------------- ID の読み方
+def _guide(body: str) -> dict:
+    return _tables(chapter(body, CHAPTERS[0]))
+
+
+def test_最初の章の読む順の後に_ID_の読み方があり_文書の_ID_の組み立てを目録の凡例から出す():
+    body = page(RICH)[1]
+    first = chapter(body, CHAPTERS[0])
+    assert first.index("<h3>1 週目</h3>") < first.index("<h3>ID の読み方</h3>")
+    heads, rows = _guide(body)["文書の ID"]
+    t = " ".join(" ".join(r) for r in rows)
+    for letter, what in CATALOG["legend"]["stages"].items():
+        assert [r for r in rows if letter in r and what in r], letter
+    for no in CATALOG["legend"]["numbers"]:
+        assert str(no) in t, no
+    assert "DOC-{" not in text(first)                                         # 組み立ては記号でなく例で示す
+
+
+def test_この頁に出る文書の中の_ID_は_種類が全部_ID_の読み方の表にある():
+    import id_shapes
+    for name, body in {"全部ある": page(RICH)[1], "ID の多い案件": page({**RICH, "docs/00-project/decisions.yaml": "items:\n  - {id: DC-010, decision: 決め事, "
+                       "decided_on: 2027-05-01, decided_by: PM, basis: [INQ-005, NF-01, AR-02], affects: [API-095, BT-01, IF-05, DP-03, EN-049]}\n"})[1]}.items():
+        rest = body.replace(chapter(body, CHAPTERS[0]), "")
+        used = {m.group(1) for m in re.finditer(r"(?<![A-Za-z0-9_-])([A-Z]{1,4})-\d+", text(rest))} & set(id_shapes.KINDS)
+        heads, rows = _guide(body)["文書の中の ID"]
+        assert heads == ["頭の文字", "何の番号か", "例", "一覧が載っている文書"]
+        assert used and used == {r[0] for r in rows}, name
+        for r in rows:
+            assert r[1] == id_shapes.KIND_NAMES[r[0]] and r[2].startswith(r[0] + "-") and r[3] not in ("", "—"), (name, r)
+
+
+def test_公開に出す版の_ID_の読み方は_公開に載らない文書の名前を出さない():
+    import copy
+    import tailor
+    cat = copy.deepcopy(CATALOG)
+    for d in cat["documents"]:
+        d["tailoring"] = {"pages": "出す" if d["id"] == "DOC-X05" or not tailor.internal(d) else "出さない", "create": "作成する"}
+    files = {**RICH, "docs/00-project/runs/20270601-0900-design.yaml": "run_id: r\ndesign_issues: [作業 ES-01 の見直し]\n"}
+    srcs, project = sources(files)
+    row = lambda public: next(r for r in _guide(onboarding.body_html(  # noqa: E731
+        onboarding.model(srcs, cat, project, "2027-06-05", public=public))[0])["文書の中の ID"][1] if r[0] == "ES")
+    assert "見積内訳" in row(False)[3] and "見積内訳" not in row(True)[3] and "DOC-P90" not in row(True)[3]
+
+
+def test_ID_の読み方の番号の意味は_成果物一覧の凡例の但し書きを写さず_ひと言で書く():
+    rows = [r for r in _guide(page(RICH)[1])["文書の ID"][1] if r[0] == "番号"]
+    assert len(rows) == len(CATALOG["legend"]["numbers"])
+    assert [r for r in rows if "。" in r[2] or len(r[2]) > 40 or r[2].count("（") != r[2].count("）")] == []
+
+
+def test_対応する業務の決め方と_空欄の意味を_表の前に書く():
+    sec = chapter(page(RICH)[1], "範囲")
+    note = text(sec[sec.index("<h3>作るもの</h3>"):sec.index("<table", sec.index("<h3>作るもの</h3>"))])
+    assert "同じ要望や RFP の項目を根拠に持つ業務要件の業務" in note and "「—」" in note
+
+
+def test_規模の表の行の名前は_略語だけにしない():
+    names = [r[1] for r in _tables("<h3>x</h3>" + chapter(page(RICH)[1], "作るものの規模"))["x"][1]]
+    assert "CRUD の行" not in names and "機能とデータの組（どの機能がどのデータを作る・読む・直す・消すか）" in names
+
+
+def test_図の下に_作る側への注記と_この頁に無い表への案内を出さない():
+    import diagrams
+
+    def fig(kind, **kw):
+        f = diagrams.Fig(kind, "DOC-X05")
+        f.long.append("BP-01")
+        return f.wrap(100, 50, kind, purpose=kw.get("purpose"),
+                      notes=["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表", "業務の順に 5 枚に分けた",
+                             "アイコンの対応が無い技術らしい語（アイコンの対応表に足すと描ける）: SFTP"])
+    srcs, project = sources(RICH)
+    t = text(onboarding.body_html(onboarding.model(srcs, CATALOG, project, "2027-06-05"), figure=fig)[0])
+    assert "短い名前" not in t and "下の表" not in t and "対応表に足す" not in t                             # 書き足すのは作る側。表は元の文書にある
+    assert "業務の順に 5 枚に分けた" in t                                       # 読み方の注記は残す
+
+
+def test_ID_の列は_見出しに_ID_と書く():
+    files = {**RICH, "docs/02-design/07-infra/infra-design.yaml": "environments:\n  - {id: ENV-01, name: 開発, purpose: 作る}\n"}
+    body = page(files)[1]
+    rows = re.findall(r"<table.*?</table>", body, re.S)
+    for tbl in rows:
+        heads = [text(h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", tbl, re.S)]
+        first = [text(x).strip() for x in re.findall(r"<tbody[^>]*><tr><td[^>]*>(.*?)</td>", tbl, re.S)]
+        if first and all(re.fullmatch(r"[A-Z]{2,4}-\d+", x) for x in first):
+            assert heads[0] == "ID", heads
+
+
+def test_決めた人は_文の途中で切らず_長い但し書きを外して出す():
+    files = {**FILES, "docs/00-project/decisions.yaml": "items:\n  - {id: DC-010, decision: 決め事, decided_on: 2027-05-01, "
+             "decided_by: 開発側の設計の担当（設計チームのリードが、採り直しの指摘を受けて案を出し、独立したレビューを通した）, basis: [INQ-005]}\n"}
+    sec = text(chapter(page(files)[1], "決まったこと"))
+    assert "開発側の設計の担当" in sec and "設計チームのリード" not in sec and "担当（" not in sec
+
+
+def test_この文書についての根拠の表し方は_この頁の書き方の_ID_に合わせる():
+    """ほかの文書は「No.」で示すが、案件概要は ID をそのまま出す。違うことを書くと ID の読み方と食い違う。"""
+    import doc_map
+    d = next(x for x in CATALOG["documents"] if x["id"] == "DOC-X05")
+    got = dict(doc_map.about_sentences(d, [{"label": "RFP", "name": "提案依頼書"}]))["根拠の表し方"]
+    assert "No." not in got and "ID" in got and "ID の読み方" in got and "提案依頼書" in got
+
+
+def test_範囲の図に_もう決まった論点を未決として出さない():
+    """決まった論点（決定済みの状態・答え・決めた日のどれかがある）を未決に数えると、作るものの表と食い違う。"""
+    files = {**RICH, SCOPE_REL: RICH[SCOPE_REL] + """
+            items:
+              - {id: Q-01, question: メールの注文を入れるか, status: 決定済み}
+              - {id: Q-02, question: 帳票は何種か, answer: 5 種}
+              - {id: Q-03, question: 端末を配るか, decided_on: "2027-05-21"}
+              - {id: Q-04, question: 休日の扱いをどうするか, due: TBD}
+              - {id: Q-05, question: 消した論点か, status: 削除}
+    """}
+    srcs, _ = sources(files)
+    fig = onboarding.default_figure(srcs, "2027-06-18")("scope", purpose="範囲")
+    assert "未決 1）" in fig and "休日の扱い" in fig
+    assert not [w for w in ("メールの注文を入れるか", "帳票は何種か", "端末を配るか", "消した論点か") if w in fig]
+    files[SCOPE_REL] = files[SCOPE_REL].replace("due: TBD", "status: 決定済み")
+    assert "境目が決まっていないもの" not in onboarding.default_figure(sources(files)[0], "2027-06-18")("scope", purpose="範囲")

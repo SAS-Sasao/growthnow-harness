@@ -172,7 +172,7 @@ def load(root: pathlib.Path | str | None) -> People:
 ANY_ID = id_shapes.PEOPLE_RE
 REF_ONLY = ("INQ", "Q", "RFP", "DC", "RQ", "RK", "IS", "ES", "IN", "C")   # 文から消す参照
 AMBIGUOUS = ("Q", "IS", "ES", "IN", "C")   # 客先の品番・契約番号と形が同じ。案件の原本にある ID のときだけ参照とみなす
-REF_WORD = {"INQ": "問合せ", "Q": "未決の論点", "RFP": "RFP", "DC": "決定", "RQ": "要望", "RK": "リスク", "IS": "課題", "IN": "入力の整理"}
+REF_WORD = {k: id_shapes.KIND_NAMES[k] for k in ("INQ", "Q", "RFP", "DC", "RQ", "RK", "IS")} | {"IN": "入力の整理"}   # 文に残すときの種類の言葉
 PARTICLES = set("でにをのがはへとも")
 NAME_KEYS = ("label", "name", "title", "term", "role", "item", "decision", "task", "choice", "requirement")
 _SEP = r"[^\S\n]*[・、,／/][^\S\n]*"   # 改行は含めない（次の行の箇条書きの「・」は区切りでない）

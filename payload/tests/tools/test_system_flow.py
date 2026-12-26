@@ -581,14 +581,14 @@ def test_全体の図の線は_画面を使う作業だけが画面へ引き_情
     assert all(x["kind"] == "info" for x in p["lines"] if "ext" in (at[x["from"]]["shape"], at[x["to"]]["shape"]))
 
 
-def test_全体の図は_漢字やカタカナの語の途中で折らない():
-    d = _with_partners()
-    flow = d["business-requirements"]["processes"][0]["flow"]
-    flow.insert(5, {"id": "BP-01-S20", "actor": "SH-01", "step": "請求書をダウンロードする", "screens": ["SC-01"]})
-    p, = _overview(d, None, 500.0)   # 幅が足りない案件
-    for s in p["shapes"]:
-        for a, b in zip(s["lines"], s["lines"][1:]):
-            assert not re.search(r"[ァ-ヶー]$", a) or not re.match(r"[ァ-ヶー]", b), s["lines"]
+def test_全体の図は_語の途中で折らない幅を先に取る():
+    d = yaml.safe_load(yaml.safe_dump(_with_partners(), allow_unicode=True).replace("会計システム", "医療機関の EDI"))
+    d["functional-requirements"]["items"] += [{"id": f"FN-9{i:02d}", "name": f"受注の取込{i}", "kind": "機能"} for i in range(12)]
+    for b in d["business-requirements"]["processes"]:   # 機能が多く、幅を機能の列へ回したくなる案件
+        b["flow"].append({"id": f"{b['id']}-S90", "actor": "system", "step": "取り込む", "fn": [f"FN-9{i:02d}" for i in range(12)]})
+    p, = _overview(d, None, 600.0)
+    box = next(s for s in p["shapes"] if s["shape"] == "ext" and "EDI" in "".join(s["lines"]))
+    assert box["lines"][0].startswith("医療機関"), box["lines"]
 
 
 def test_スライドの全体の図は_業務と見出しの2行目も太字():

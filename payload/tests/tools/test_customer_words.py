@@ -164,3 +164,127 @@ def test_返した名前を呼んだ側が変えても次に響かない(tmp_pat
     _team_project(tmp_path, "設計チームのリーダー")
     CW.role_names(tmp_path).append("足した名前")
     assert CW.role_names(tmp_path) == ["設計チームのリーダー"]
+
+
+# ---- 向き先・見る所・足した語・文の壊れ・案件の語 ----
+CATALOG = """documents:
+  - {id: DOC-P90, name: 見積内訳, audience: 社内}
+  - {id: DOC-X05, name: 案件概要, audience: 社内}
+  - {id: DOC-P15, name: レビュー指摘表}
+  - {id: DOC-P11, name: 問合せ一覧}
+"""
+
+
+def _case(root: pathlib.Path) -> pathlib.Path:
+    (root / "docs").mkdir(parents=True, exist_ok=True)
+    (root / "docs/documents.yaml").write_text(CATALOG, encoding="utf-8")
+    out = root / "deliverables"
+    (out / "a/_レビュー/雛形").mkdir(parents=True)
+    return out
+
+
+def test_社内向けかどうかは名前の頭でなく目録の向き先で決める(tmp_path):
+    out = _case(tmp_path)
+    bad = "<p>判定は spec_check で見る</p>"
+    for rel in ("a/_レビュー/雛形/DOC-P15_レビュー指摘表.html", "a/_DOC-P15_レビュー指摘表.html",   # 客先向け。_ の付いた段と名前でも見る
+                "a/_DOC-P90_見積内訳_社内用.html", "a/_DOC-X05_案件概要.html", "a/DOC-X05_案件概要.html",   # 目録で社内
+                "a/_DOC-P11_内部問合せ一覧.html", "a/_レビュー/雛形/_DOC-P15_レビュー指摘表_社内_DOC-R01.html", "_trace.html"):   # 社内用の別のファイル
+        (out / rel).write_text(bad, encoding="utf-8")
+    assert sorted(CW.scan(out, root=tmp_path)) == ["a/_DOC-P15_レビュー指摘表.html", "a/_レビュー/雛形/DOC-P15_レビュー指摘表.html"]
+
+
+def test_Excel_の入力規則とコメントも見る(tmp_path):
+    from openpyxl.comments import Comment
+    from openpyxl.worksheet.datavalidation import DataValidation
+    out = _case(tmp_path)
+    for name, how in (("DOC-X01_a.xlsx", "error"), ("DOC-X01_b.xlsx", "prompt"), ("DOC-X01_c.xlsx", "comment")):
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws["A1"] = "状態"
+        if how == "comment":
+            ws["A1"].comment = Comment("一覧は docs/lists.yaml", "作成者")
+        else:
+            dv = DataValidation(type="list", formula1='"a,b"', **{how: "一覧は docs/lists.yaml"})
+            dv.add("A2")
+            ws.add_data_validation(dv)
+        wb.save(out / name)
+    got = CW.scan(out, root=tmp_path)
+    assert sorted(got) == ["DOC-X01_a.xlsx", "DOC-X01_b.xlsx", "DOC-X01_c.xlsx"] and all("docs/lists.yaml" in w for w in got.values())
+
+
+def test_PowerPoint_のノートと_HTML_の説明の字とコメントも見る(tmp_path):
+    out = _case(tmp_path)
+    deck = Presentation()
+    deck.slides.add_slide(deck.slide_layouts[6]).notes_slide.notes_text_frame.text = "独立レビューで直した"
+    deck.save(out / "DOC-R01_a.pptx")
+    (out / "DOC-R01_b.html").write_text('<a title="独立レビューの指摘">x</a>', encoding="utf-8")
+    (out / "DOC-R01_c.html").write_text("<!-- 独立レビュー --><p>x</p>", encoding="utf-8")
+    assert sorted(CW.scan(out, root=tmp_path)) == ["DOC-R01_a.pptx", "DOC-R01_b.html", "DOC-R01_c.html"]
+
+
+def test_一緒に配る_css_と_js_のコメントも見る(tmp_path):
+    out = _case(tmp_path)
+    (out / "assets").mkdir()
+    (out / "assets/doc.css").write_text("p{margin:0}  /* 文節で折る（オーナー指摘 115） */", encoding="utf-8")
+    (out / "assets/doc.js").write_text("// 図の拡大（tools/fig_zoom.py）\nvar main = 1;", encoding="utf-8")
+    assert CW.scan(out, root=tmp_path) == {"assets/doc.css": ["オーナー"], "assets/doc.js": ["tools/fig_zoom.py"]}
+
+
+@pytest.mark.parametrize("text", [
+    "開発側（仮置き。オーナーの許可 2026-12-24）", "オーナー指摘で追加", "開発側（統括の指示による訂正）", "独立レビュー R2-01 を受けて決めた",
+    "採り直し（3 回目）の指摘", "問合せ 社内確認中〜206 の決め", "開発側の設計（人の確認は未）", "GrowthNow 台帳 Q38", "社内の未決（cc-sier の N41）",
+    "BR-006 は status: 削除 で残す", "target_roles に入れた", "customer_terms に残す", "open_questions と同じ論点", "system_scope で決める",
+    "一覧は docs/lists.yaml", "つながりを導く（tools/level_cover.py）", "帳票ごとの項目（reports.yaml）", "（専用の部・欄が無い。足すか書き方を決める）",
+    "この文書をどの原本から作ったか", "本表は帳票一覧の原本から作った。", "（原本にまだ無い）"])
+def test_作る側の言葉と覚え書きを見つける(text):
+    assert CW.find(text), text
+
+
+@pytest.mark.parametrize("text", [
+    "status", "状態（status）", "order_status: varchar(20)", '{"status": "確定"}', "decided_by の列", "プロダクトオーナーの承認", "店舗オーナーへ知らせる",
+    "営業統括の承認", "統括部長", "課題管理台帳", "変更管理台帳 1 件", "指摘 12 件", "openapi.yaml と compose.yaml", "ブランチとリポジトリの決まり",
+    "レビューの後にプルリクエストを出す", "/api/docs/ を開く", "原本を保管する（契約書の原本）", "マニュアル・規程類の台帳"])
+def test_設計書の名前と構成管理の用語は当てない(text):
+    assert CW.find(text) == [], text
+
+
+@pytest.mark.parametrize("text", [
+    "SFTP（中身は S3。。本番の値は未確認）", "前提: ・決定の保存の期間", "TBD を ・問合せの答えで埋める", "前提として intake の に記録し",
+    "案件の  に置いた様式", "承認（）", "扱い（。後で決める）"])
+def test_番号や名前を消した跡の壊れた文を見つける(text):
+    assert CW.broken(text), text
+
+
+@pytest.mark.parametrize("text", [
+    "・画面で直す\n・帳票で出す", "受注・出荷・請求", "now() を入れる", "95%・・・・・・18.3日", "次の 3 つ:\n・受注", "A の にがり", "名前　を入れる",
+    "対象（・受注・出荷）の外"])
+def test_正しい書き方は壊れた文にしない(text):
+    assert CW.broken(text) == [], text
+
+
+def test_壊れた文は_scan_と_N5_に出る(tmp_path):
+    out = _case(tmp_path)
+    (out / "DOC-D01_方式設計書.html").write_text("<p>中身は S3。。本番の値</p>", encoding="utf-8")
+    assert "。。" in CW.scan(out, root=tmp_path)["DOC-D01_方式設計書.html"][0]
+
+
+def test_案件は足す語と許す語をテーラリングに持てる(tmp_path):
+    p = tmp_path / "docs/00-project/tailoring.yaml"
+    p.parent.mkdir(parents=True)
+    text = "オーナーの承認を受け、旧システムの呼び名で書く"
+    assert CW.find(text, tmp_path) == ["オーナー"]
+    p.write_text("items: []\nwords:\n  add: ['旧システムの呼び名']\n  allow: ['オーナーの承認']\n", encoding="utf-8")
+    assert CW.find(text, tmp_path) == ["旧システムの呼び名"]
+    assert CW.find("オーナー指摘で直す", tmp_path) == ["オーナー"]   # 許したのは「オーナーの承認」だけ
+
+
+def test_テーラリングを書き直しても案件の語は残る_読めない語は知らせる(tmp_path):
+    import tailor
+    words = {"add": ["旧名"], "allow": ["オーナーの承認"]}
+    assert yaml.safe_load(tailor.dump({"items": [], "activities": [], "words": words}, {}))["words"] == words
+    p = tmp_path / tailor.FILE
+    p.parent.mkdir(parents=True)
+    p.write_text("items: []\nwords: {add: ['(閉じない'], allow: 語}\n", encoding="utf-8")
+    got = [m for _, c, m in tailor.check(tmp_path, {"documents": []}) if c == "Q4"]
+    assert len(got) == 2 and any("閉じない" in m for m in got), got
+    assert CW.find("旧名", tmp_path) == []   # 読めない語で止まらない

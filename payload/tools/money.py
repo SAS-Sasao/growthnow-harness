@@ -41,6 +41,7 @@ _COUNTER = re.compile(
     r"機関|医療機関|箇|か所|ヶ所|カ所|店(?!長)|種|冊|頁|ページ|字|文字|語|桁|つ|錠|箱|袋|ケース|包|瓶|缶|セット|ロット|パレット|"
     r"バイト|画素|ピクセル|レコード|ユーザ|アクセス|リクエスト|トランザクション|セッション|アイテム|コード|"
     r"テーブル|ファイル|段階|SKU|PV|ID|倍|(?:明細|伝票|受注|注文|出荷|在庫|問合せ|取引|データ|画面|機能|帳票|項目|案)(?= ?(?:[のをがはでにもとやへ、。,)・/]|$)))", re.I)
+_PEOPLE = re.compile(r" ?(?:人(?!月|日|時|件)|名(?!目)|時間(?!外|当|単|あたり))")
 # 数と読まない所: 日付・時刻・規格の番号・章の番号（文書の中の ID は id_shapes の形で外す）
 _SKIP = re.compile(
     r"(?<=§)(?:-\d{1,3})+(?![\d,.]| ?[億万千百%]|円)|"      # ID の枝番
@@ -94,12 +95,13 @@ def sentences(page: str) -> list[str]:
 @dataclass(frozen=True)
 class Num:
     """文の中の 1 つの数。values は読みの候補（通貨の単位。円なら円）、counted は数える物の名詞が直に続くか、loose は漢数字 1 字など
-    数として書いたと言えない物（一覧・十分）。"""
+    数として書いたと言えない物（一覧・十分）、people は人数か時間の長さか（6 万人・3 万時間。単金と同じ値かを比べるときは除かない）。"""
     form: str
     values: tuple[Fraction, ...]
     currency: str
     counted: bool
     loose: bool
+    people: bool = False
 
 
 def _kanji(s: str) -> int:
@@ -197,12 +199,12 @@ def _scan(t: str) -> list[Num]:
         if m["cur"] == "円" and _rounding(body, vals, rest):
             continue
         loose = kan and not cur and not re.search("[万億]", body) and len(body) < 3 and not re.match(" ?(?:割|%)", rest)
-        out.append(Num(t[m.start():end].strip(), tuple(vals), cur, not cur and counted(t, end), loose))
+        out.append(Num(t[m.start():end].strip(), tuple(vals), cur, not cur and counted(t, end), loose, not cur and bool(_PEOPLE.match(t[end:end + 8]))))
         unit = re.search(rf"({_UNIT}) ?$", body)
         before = _BEFORE.search(t[max(0, m.start() - 24):m.start()])
         if before and (unit or cur):
             u = _UNITS[unit[1]] if unit else scale
-            out.append(Num(before[0] + t[m.start():end].strip(), tuple(v * u for v in _arabs(before[1])), cur, out[-1].counted, False))
+            out.append(Num(before[0] + t[m.start():end].strip(), tuple(v * u for v in _arabs(before[1])), cur, out[-1].counted, False, out[-1].people))
     return out
 
 

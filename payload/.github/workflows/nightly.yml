@@ -87,7 +87,19 @@ jobs:
         run: bash docker/e2e-up.sh
       - name: 画面を通す試験
         if: steps.plan.outputs.count != '0'
-        run: uv run pytest -q -rs --durations=20 tests/e2e
+        run: |
+          # フォルダごとに別の実行にする。ブラウザを開いたままにする fixture が 2 つのフォルダにあると、1 回の実行では後のフォルダが全部落ちる
+          # 1 つが落ちても残りを回し、最後に落ちたことを返す
+          set -uo pipefail
+          failed=0
+          for dir in $(find tests/e2e -name 'test_*.py' -printf '%h\n' | sort -u); do
+            echo "::group::$dir"
+            result=合格
+            uv run pytest -q -rs --durations=20 "$dir"/test_*.py || { result=不合格; failed=1; }
+            echo "::endgroup::"
+            echo "- $dir: $result" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          exit "$failed"
       - name: 落ちたときのアプリの記録
         if: failure() && steps.plan.outputs.count != '0'
         run: docker compose logs --no-color --tail 300

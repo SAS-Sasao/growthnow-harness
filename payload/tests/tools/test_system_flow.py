@@ -120,7 +120,7 @@ def test_設計の画面とCRUDを使う():
     d["crud"] = {"items": [{"fn": "FN-002", "entity": "マスタ", "ops": "R"}, {"fn": "FN-002", "entity": "受注", "ops": "CR"}]}
     m = sf.detail_model(d, sf.Refs(d, "design", [{"id": "EN-001", "name": "受注"}]), "BP-01")
     reg = step(m, "BP-01", 4)
-    assert reg["screen"] == ["受注の入力"] and reg["data"] == ["受注", "マスタ"]   # 作る・変えるものを先に
+    assert reg["screen"] == ["受注の入力"] and (reg["data"], reg["read"]) == (["受注 C"], ["マスタ"])   # 書く表と読む表を分ける
 
 
 # ---------------------------------------------------------------- 全体と業務ごと
@@ -1018,6 +1018,15 @@ def test_操作を書いていない手順も_CRUDで書くテーブルと読む
     assert (rows["受注の確定"]["data"], rows["受注の確定"]["read"]) == ("該当なし", "商品（products）")   # 読むだけの手順。原本に書いてあるので未記載ではない
     cans = [s["lines"] for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data"]
     assert ["受注 C"] in cans and not any("商品" in x for c in cans for x in c), cans
+
+
+def test_CRUDがまだ無い案件では_概念のデータを書くテーブルとして出さない():
+    d, ents, _ = _design_data()
+    d["system-flows"], d["crud"] = None, None
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    row = next(r for r in sf.table_rows(d, m) if r["func"] == "受注の登録")
+    assert (row["data"], row["read"]) == ("未記載", "未記載")   # どれに書くかは、まだどこにも書いていない
+    assert not [s for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data"]
 
 
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():

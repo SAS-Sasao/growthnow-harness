@@ -44,11 +44,10 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
 import estimate  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import tailor  # noqa: E402
 import wbs_phases as WPH  # noqa: E402
 
@@ -301,12 +300,12 @@ class Source:
         return [(s(x.get("id")), s(x.get("name"))) for x in self.m.items("modules")] if self.mode == "design" else []
 
     def scenarios(self) -> list[dict]:
-        """内部結合テストのシナリオ（integration-tests.yaml）。"""
-        return self.m.items("integration-tests") if self.mode == "design" else []
+        """内部結合テストのシナリオ。段を返す所は level_cover.scenario_levels の 1 つ（design_books.Model.levels）。"""
+        return self.m.levels()["内部結合"] if self.mode == "design" else []
 
     def external(self) -> list[dict]:
-        """外部結合テストのシナリオ（external-tests.yaml。外部結合の原本はこれ 1 つ）。"""
-        return self.m.items("external-tests") if self.mode == "design" else []
+        """外部結合テストのシナリオ（external-tests.yaml。外部結合の原本が無い前の版の形では、外部 IF を通る結合テスト）。"""
+        return self.m.levels()["外部結合"] if self.mode == "design" else []
 
     def system(self) -> list[dict]:
         """総合テストのシナリオ（system-tests.yaml）。"""
@@ -399,7 +398,7 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict, mode: str,
     for did in LISTS:
         if did in docs:
             row("基本設計", did, "アプリ", "共通", "一覧", did)
-    for it in src.scenarios():
+    for it in src.m.items("integration-tests") if mode == "design" else []:   # 前の版の形の外部結合のシナリオも、結合テストの原本の行
         row("基本設計", s(it.get("id")), "アプリ", "共通", "結合テスト仕様書", f"結合テスト仕様書（{s(it.get('name'))}）")
     # 移行（オーナー 2026-12-20 昼「設計の中に移行ツールの設計が入っていないかも」）: L4 = 移行設計・移行ツール・移行のリハーサル
     mig = load(root / MIG_PLAN) or {}

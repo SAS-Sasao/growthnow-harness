@@ -450,7 +450,7 @@ def _people(stakeholders: dict | None, plan: dict | None) -> dict[str, tuple[str
             continue
         shown = next((str(r[k]).strip() for k in ("abbr", "label", "role", "name") if r.get(k) and str(r[k]).strip()), str(r["id"]))
         full = next((str(r[k]).strip() for k in ("role", "label", "name") if r.get(k) and str(r[k]).strip()), "")
-        out.setdefault(shown, (full if full != shown else "", VENDOR if org_layout.side_of(r) == VENDOR else CUSTOMER))
+        out.setdefault(shown, (full if full != shown else "", VENDOR if org_layout.side_or_guess(r) == VENDOR else CUSTOMER))   # 所属が無ければ前と同じ見分け
     for row in (plan or {}).get("team") or [] if isinstance((plan or {}).get("team"), list) else []:
         ws = row.get("who") if isinstance(row, dict) else None
         for w in ws if isinstance(ws, list) else [ws]:
@@ -1870,7 +1870,7 @@ def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict]) -> tuple[dict
 
 
 def _flow(v) -> str:
-    import yaml
+    import source_yaml as yaml
     return yaml.safe_dump(v, allow_unicode=True, default_flow_style=True, width=1 << 30, sort_keys=False).strip()
 
 
@@ -1878,7 +1878,8 @@ def write_wbs(text: str, new_items: dict[int, dict]) -> str:
     """plan.yaml の文字のうち、wbs.items の狙った行だけを書き換える（他の行・コメント・書き方は変えない）。
     行に steps があれば steps の値だけを、無ければ行が流れの形 {…} なら行ごと、塊の形なら steps の 1 行を足す。
     書いた後に読み直し、狙った行の他が変わっていないことを確かめる（確かめられなければ ValueError）。"""
-    import yaml
+    import source_yaml as yaml
+    before = text
     want = yaml.safe_load(text)
     for i, it in new_items.items():
         want["wbs"]["items"][i] = it
@@ -1904,6 +1905,7 @@ def write_wbs(text: str, new_items: dict[int, dict]) -> str:
             text = text[:k] + f"\n{ind}steps: {_flow(new_items[i]['steps'])}" + text[k:]
     if yaml.safe_load(text) != want:
         raise ValueError("WBS を書いた後の plan.yaml が、狙った行の他も変わっている（書かない）")
+    yaml.check_keys(before, text, "plan.yaml")
     return text
 
 

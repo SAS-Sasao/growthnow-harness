@@ -29,7 +29,7 @@ import subprocess
 import sys
 from typing import Callable, Iterator
 
-import yaml
+import source_yaml as yaml
 
 MASK = "＊伏せ＊"
 # 個人の情報らしい列の名前（エンティティの属性に personal: true が無くても伏せる）。業務の名前（商品名・医療機関名）は伏せない

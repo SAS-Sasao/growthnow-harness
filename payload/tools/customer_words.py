@@ -11,7 +11,7 @@ import re
 import zipfile
 from xml.etree import ElementTree
 
-import yaml
+import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 FILE = "templates/standards/customer-words.yaml"   # 語の原本。案件に無ければ道具のある側のもの

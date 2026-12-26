@@ -136,15 +136,19 @@ def tests_of(repo) -> list[dict]:
                     "req": {_s(x) for x in _list(v.get("req"))}, "aspect": _s(v.get("aspect")), "error": _s(v.get("error")),
                     "text": _text([v.get("viewpoint"), v.get("criteria")]), "pending": _pending(v), "expect": _text(v.get("criteria"))})
     # 結合テスト（T03 の列）: 内部結合は integration-tests.yaml、外部結合は external-tests.yaml（外部結合の原本はこれ 1 つ。決め 2026-12-25）
-    for src in ("integration-tests.yaml", "external-tests.yaml"):
-        for sc in _items(repo.d(src)):
-            base = {k: {_s(x) for x in _list(sc.get(k))} for k in ("fn", "screens", "apis", "batches", "interfaces")}
-            for p in [x for x in _list(sc.get("patterns")) if isinstance(x, dict)]:
-                own = {k: base[k] | {_s(x) for x in _list(p.get(k))} for k in base}
-                out.append({"level": "T03", "key": f"{_s(sc.get('name'))} の {_s(p.get('name')) or _s(p.get('id'))}（{_s(sc.get('id'))} {_s(p.get('id'))}）",
-                            "where": repo.dp(src), "row": p, "scenario": sc, **own, "req": set(), "doc": src,
-                            "aspect": _s(p.get("aspect")), "error": _s(p.get("error")), "text": _text([p.get("name"), p.get("expected")]),
-                            "pending": _pending(sc, p), "expect": _text(p.get("expected"))})
+    import level_cover   # 段を返す所は level_cover.scenario_levels の 1 つ（前の版の形の外部結合も同じに数える）
+    its_doc, xts_doc = repo.d("integration-tests.yaml"), repo.d("external-tests.yaml")
+    lv = level_cover.scenario_levels(its_doc, xts_doc)
+    own_ids = {id(x) for x in _items(its_doc)}
+    for sc in lv["内部結合"] + lv["外部結合"]:
+        src = "integration-tests.yaml" if id(sc) in own_ids else "external-tests.yaml"
+        base = {k: {_s(x) for x in _list(sc.get(k))} for k in ("fn", "screens", "apis", "batches", "interfaces")}
+        for p in [x for x in _list(sc.get("patterns")) if isinstance(x, dict)]:
+            own = {k: base[k] | {_s(x) for x in _list(p.get(k))} for k in base}
+            out.append({"level": "T03", "key": f"{_s(sc.get('name'))} の {_s(p.get('name')) or _s(p.get('id'))}（{_s(sc.get('id'))} {_s(p.get('id'))}）",
+                        "where": repo.dp(src), "row": p, "scenario": sc, **own, "req": set(), "doc": src,
+                        "aspect": _s(p.get("aspect")), "error": _s(p.get("error")), "text": _text([p.get("name"), p.get("expected")]),
+                        "pending": _pending(sc, p), "expect": _text(p.get("expected"))})
     # 総合テスト（T02 の列）: 総合テストの原本（system-tests.yaml）のパターン。手順の作業と期待を文として持つ（業務の状態の移りに当てる）
     for sc in _items(repo.d("system-tests.yaml")):
         for p in [x for x in _list(sc.get("patterns")) if isinstance(x, dict)]:

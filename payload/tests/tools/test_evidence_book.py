@@ -1354,12 +1354,13 @@ def test_ほかの道具が読むパターンの欄と知らない欄は_判定�
     assert r["verdict"] == "OK", r
 
 
-def test_YAML_で真偽になったキーは_on_か_yes_の書き方を案内する(tmp_path):
+def test_YAML_の_on_のキーは真偽にならず_書かれた字のまま知らないキーと知らせる(tmp_path):
+    """原本を読む入口（source_yaml）がキーを書かれた字のまま読む。PyYAML を直に使うと True になり、何の欄か分からなかった。"""
     root = data_project(tmp_path)
     (root / EB.SPEC).write_text((root / EB.SPEC).read_text(encoding="utf-8").replace("  - id: P1\n", "  - id: P1\n    on: 画面\n", 1),
                                 encoding="utf-8")
-    msgs = [m for _, _, m in EB.check(root) if "True" in m or "on か yes" in m]
-    assert msgs and all("on か yes" in m for m in msgs), msgs
+    msgs = [m for _, _, m in EB.check(root) if "知らないキー" in m]
+    assert msgs and all("の on は知らないキー" in m for m in msgs) and not any("True" in m for m in msgs), msgs
 
 
 def _tool_read_keys(path: pathlib.Path) -> dict[str, set[str]]:

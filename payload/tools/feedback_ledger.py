@@ -19,10 +19,9 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from id_shapes import HF_RE  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 
 LEDGER = "docs/00-project/lead/feedback.yaml"
 HF = "docs/00-project/harness-feedback.yaml"

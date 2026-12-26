@@ -26,7 +26,7 @@ import pathlib
 import re
 import zipfile
 
-import yaml
+import source_yaml as yaml
 
 
 import doc_layout as DL
@@ -548,11 +548,12 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
                     continue
                 if key == "costs":
                     val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない
-            els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
-            if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
-                els += _rows_table(doc, val, h)
-            else:
-                els.append(_note(doc, h["text_of"](val)))
+            with h["file_labels"](rel):   # no・yes などの見出しは原本の種類ごとに違う（render.FILE_LABELS）
+                els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
+                if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
+                    els += _rows_table(doc, val, h)
+                else:
+                    els.append(_note(doc, h["text_of"](val)))
     return els
 
 

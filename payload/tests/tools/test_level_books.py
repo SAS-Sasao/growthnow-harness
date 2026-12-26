@@ -1,6 +1,6 @@
 """テストの段ごとの仕様書（内部結合 DOC-T03・外部結合 DOC-T08・総合 DOC-T10）の章の表（design_books の view）のテスト。
 
-オーナー（2026-12-25）「内部と外部結合の分けは必須だね」。章と列は design-docs の schemas.md「段ごとの仕様書の章と列」。
+結合テストは内部結合と外部結合に分ける。章と列は design-docs の schemas.md「段ごとの仕様書の章と列」。
 """
 import copy
 

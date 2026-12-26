@@ -37,7 +37,7 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-import yaml
+import source_yaml as yaml
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
@@ -335,10 +335,6 @@ def _unknown_all(d: dict, known: tuple[str, ...], label: str, judge: tuple[str, 
     out = []
     for k in d:
         if k in known or str(k).startswith("_"):   # _ で始まるのは load_spec が付けた印
-            continue
-        if isinstance(k, bool):   # YAML 1.1 では on・yes・off・no のキーが真偽になる
-            word = "on か yes" if k else "no か off"
-            out.append((f"{label}の {word} のキーは YAML で真偽（{k}）に読まれる。キーにするなら引用符で \"{'on' if k else 'off'}\" と囲む", True))
             continue
         k = str(k)
         near = [x for x in known if x.lower() == k.lower()] or difflib.get_close_matches(k, known, n=1, cutoff=0.6)

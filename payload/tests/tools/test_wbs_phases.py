@@ -127,7 +127,8 @@ def test_束ねた第_1_階層を原本のフェーズごとに分け_原本の�
     res = P.split(plan, PHASES)
     tops = [(r["wbs"], r["task"]) for r in res.schedule if "." not in r["wbs"]]
     assert tops == [("1", "要件定義"), ("2", "基本設計"), ("3", "詳細設計"), ("4", "実装（単体のテストを含む）"), ("5", "内部結合テスト"),
-                    ("6", "外部結合テスト"), ("7", "総合テスト"), ("8", "受入テスト"), ("9", "移行"), ("10", "プロジェクト管理")]
+                    ("6", "外部結合テスト"), ("7", "総合テスト"), ("8", "受入テスト（発注元が行う）"), ("9", "移行"), ("10", "プロジェクト管理")]
+    # 第 1 階層に上げた行（4.3 受入テスト（発注元が行う））は人の書いた行なので、名前を原本の名前に書き換えない（rev104 指摘 1・統括の決め 2026-12-25）
     by = {r["task"]: r for r in res.schedule}
     # 束ねた行の下の行: 違いの言葉で振り分け、当たらなければ候補の最初、ゲートは候補の最後
     assert by["受注の設計"]["wbs"] == "2.1"
@@ -221,6 +222,7 @@ def test_原本のフェーズの並びで切り直す():
     """原本から読んだフェーズでも、束ねた行は分かれ、原本の順に並ぶ（原本を変えれば並びも変わる）。"""
     phases = P.load_phases()
     tops = [r["task"] for r in P.split(yaml.safe_load(PLAN), phases).schedule if "." not in r["wbs"]]
+    tops = [(P.match(n, phases) if len(P.match(n, phases)) == 1 else [n])[0] for n in tops]   # 人の書いた名前は残る（rev104 指摘 1）
     names = P.targets(phases)
     hit = [n for n in names if n in tops]
     assert hit == [n for n in names if n in hit]   # 原本の順

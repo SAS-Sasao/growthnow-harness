@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """level_cover — テストの段（内部結合・外部結合・総合）ごとに、要るシナリオを設計の原本から導き、無い行を ID で出す（LV1〜LV4）。
 
-オーナー（2026-12-25）「内部と外部結合の分けは必須だね調査して知見取ってそれぞれに必要なシナリオ起こす必要がある /
-内部結合：アプリ内部で完結する結合テスト　外部結合：アプリの外のシステムと連携するテストがメインだね　総合は業務シナリオに近い形で全体通すテスト」。
+結合テストは内部結合（アプリの中で完結する結合）と外部結合（アプリの外のシステムとつなぐ結合）に分け、総合テストは業務の流れを通しで確かめる。段ごとに要るシナリオを調べて起こす。
 段の分け方は JSTQB FL シラバス v4.0 2.2.1（コンポーネント統合テスト・システム統合テスト・システムテスト）に合わせ、
 テストレベルを「テスト対象・目的・テストベース・欠陥・アプローチと責務」で区別する（方法の台帳 MT-TS-15）。
 
@@ -124,6 +123,46 @@ def reason_ok(reason) -> bool:
 
 def _items(doc) -> list[dict]:
     return [i for i in (doc.get("items") or [] if isinstance(doc, dict) else []) if isinstance(i, dict)]
+
+
+def scenario_levels(its_doc, xts_doc) -> dict:
+    """テストの段を返す所（ここ 1 つ。design_books・wbs_plan・test_trace・level_cover と証跡が呼ぶ）。
+
+    its_doc・xts_doc は integration-tests.yaml・external-tests.yaml の読んだ中身（ファイルが無ければ None か {}）。
+    外部結合の原本がある案件では、結合テストの原本は全部が内部結合（interfaces の外部 IF は模擬でつなぐ）。
+      level: 外部結合 が残っていれば移し残しの誤り。level の無い外部 IF の IT は mock に並べて知らせる（止めない）。
+    外部結合の原本が無い案件（前の版の形。外部 IF を通るシナリオも integration-tests.yaml にあった）では、
+      外部 IF を通る IT と level: 外部結合 の IT を外部結合に数え、移すシナリオを moved に返す（止めない）。
+      level: 内部結合 は内部結合のまま（模擬でつなぐ）。
+    前の版の level の値は内部結合・外部結合だけ。ほかの値は誤り。同じ ID が両方にあれば外部結合の原本を採る。
+    返す: {"内部結合": [IT], "外部結合": [XT と前の版の IT], "moved": [(IT の ID, [外部 IF])],
+          "mock": [(IT の ID, [外部 IF])], "errors": [文]}"""
+    its, xts = _items(its_doc), _items(xts_doc)
+    legacy = not xts_doc   # 無いか空のファイル（原本の口は無いファイルを {} で返す）
+    xids = {_s(x.get("id")) for x in xts}
+    inner, old, moved, mock, errors = [], [], [], [], []
+    for it in its:
+        tid = _s(it.get("id"))
+        ifs = [_s(x) for x in _list(it.get("interfaces")) if _s(x)]
+        lv = _s(it.get("level"))
+        if lv and lv not in ("内部結合", "外部結合"):
+            errors.append(f"{tid} の level「{lv}」は内部結合・外部結合のどちらでもない（段は原本のファイルで決まる。"
+                          f"相手〈本物〉とつなぐなら {SOURCE['外部結合']} へ移し、模擬でつなぐなら level を消す）")
+            lv = ""
+        if tid in xids:
+            errors.append(f"{tid} が {SOURCE['内部結合']} と {SOURCE['外部結合']} の両方にある（{SOURCE['外部結合']} の方を採る。"
+                          f"{SOURCE['内部結合']} から消す）")
+        elif legacy and (lv == "外部結合" or (ifs and lv != "内部結合")):
+            old.append(it)
+            moved.append((tid, ifs))
+        else:
+            if lv == "外部結合":
+                errors.append(f"{tid} は level: 外部結合 のまま {SOURCE['内部結合']} にある（移し残し。"
+                              f"{SOURCE['外部結合']} へ ran ごと移し、観点 aspect と相手と環境 partners を足す）")
+            elif ifs and not lv:
+                mock.append((tid, ifs))
+            inner.append(it)
+    return {"内部結合": inner, "外部結合": xts + old, "moved": moved, "mock": mock, "errors": errors}
 
 
 def _text(v) -> str:
@@ -326,7 +365,9 @@ def _uses_system(bp: dict) -> bool:
 
 def derive(repo) -> list[dict]:
     """段ごとに要るシナリオの行。{level, kind, target, label, needs, covered_by, got, lack, excluded}。"""
-    its, xts, sts = (_items(repo.d(SOURCE[lv])) for lv in LEVELS)
+    lv_of = scenario_levels(repo.d(SOURCE["内部結合"]), repo.d(SOURCE["外部結合"]))
+    its, xts, sts = lv_of["内部結合"], lv_of["外部結合"], _items(repo.d(SOURCE["総合"]))
+    real_xts = _items(repo.d(SOURCE["外部結合"]))
     rows: list[dict] = []
     # 内部結合
     screens = {_s(s.get("id")): s for s in _items(repo.d("screens.yaml"))}
@@ -378,7 +419,7 @@ def derive(repo) -> list[dict]:
     # 外部結合
     for itf in _items(repo.d("interfaces.yaml")):
         iid = _s(itf.get("id"))
-        hit = [t for t in xts if iid in map(_s, _list(t.get("interfaces")))]
+        hit = [t for t in real_xts if iid in map(_s, _list(t.get("interfaces")))]   # 前の版の IT は本数に数えるが観点には数えない
         got = {_s(p.get("aspect")) for t in hit for p in _list(t.get("patterns")) if isinstance(p, dict) and _filled(p.get("expected"))}
         needs = needs_of(itf)
         rows.append({"level": "外部結合", "kind": "外部 IF", "target": iid, "label": _s(itf.get("name")) or iid, "needs": needs,
@@ -463,7 +504,7 @@ def branches(repo) -> list[dict]:
     return out
 
 
-RAN_KEYS = ("with", "date", "result", "by", "note")   # 回した記録 ran の 1 行に書いてよいキー（on は YAML 1.1 で真偽値に化けるので使わない）
+RAN_KEYS = ("with", "date", "result", "by", "note")   # 回した記録 ran の 1 行に書いてよいキー
 RAN_WITH = ("模擬", REAL)       # 外部結合のパターンを回した相手（ran の with）
 RAN_RESULT = ("合格", "不合格")
 DATE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -490,9 +531,7 @@ def ran_problems(ran) -> list[str]:
         if not isinstance(rec, dict):
             out.append(f"{at}が {{with, date, result}} の形でない（{_s(rec)}）")
             continue
-        flipped = [k for k in rec if isinstance(k, bool)]
-        out += [f"{at}のキー「{'on か yes' if k else 'no か off'}」は YAML で真偽値に化ける（回した日は date と書く）" for k in flipped]
-        out += [f"{at}の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if not isinstance(k, bool) and k not in RAN_KEYS]
+        out += [f"{at}の知らないキー「{k}」（書けるのは {'・'.join(RAN_KEYS)}）" for k in rec if k not in RAN_KEYS]
         if _s(rec.get("with")) not in RAN_WITH:
             out.append(f"{at}の with「{_s(rec.get('with'))}」は {'・'.join(RAN_WITH)} のどれでもない")
         if _s(rec.get("result")) not in RAN_RESULT:
@@ -500,7 +539,7 @@ def ran_problems(ran) -> list[str]:
         day = _day(rec.get("date"))
         if isinstance(rec.get("date"), datetime.datetime):
             out.append(f"{at}の date「{_s(rec.get('date'))}」に時刻がある（回した日だけを YYYY-MM-DD で書く）")
-        elif day is None and not (flipped and _empty(rec.get("date"))):
+        elif day is None:
             out.append(f"{at}の date（回した日付）「{_s(rec.get('date'))}」が無いか、実在する YYYY-MM-DD でない")
         if day is not None and prev is not None and day < prev:
             out.append(f"{at}の date {day} が前の行の {prev} より戻る（記録は回した順に下へ足す）")
@@ -524,7 +563,8 @@ def run_state(p: dict) -> str:
 def run_states(repo) -> dict[str, list[str]]:
     """外部結合のパターンを状態ごとに（{状態: [XT-01 P1, …]}）。"""
     out: dict[str, list[str]] = {k: [] for k in ("済み", "不合格", "記録の不足", "未実施")}
-    for t in _items(repo.d(SOURCE["外部結合"])):
+    lv_of = scenario_levels(repo.d(SOURCE["内部結合"]), repo.d(SOURCE["外部結合"]))
+    for t in lv_of["外部結合"]:   # 前の版の形の案件では、外部結合に数えた結合テストの ran も実績に数える
         for p in [p for p in _list(t.get("patterns")) if isinstance(p, dict)]:
             out[run_state(p)].append(f"{_s(t.get('id'))} {_s(p.get('id'))}".strip())
     return out
@@ -572,9 +612,15 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
             continue
         if not repo.design.get(SOURCE[lv]):
             lacks = [r for r in mine if not r["excluded"] and not r.get("optional")]
+            moved = scenario_levels(repo.d(SOURCE["内部結合"]), repo.d(SOURCE["外部結合"]))["moved"] if lv == "外部結合" else []
+            old = (f"。前の版の形として、外部 IF を通る結合テスト {len(moved)} 本（{'・'.join(i for i, _ in moved)}）を"
+                   f"外部結合に数えた（仕様書・WBS・実績の本数だけ。観点が足りたことには数えない）。"
+                   f"docs/02-design/06-tests/{SOURCE[lv]} へ ran ごと移す（観点 aspect と相手と環境 partners を足し、level を消す）") if moved else ""
+            if moved and not lacks:
+                out.append(("warn", code, where, f"{lv}テストの原本（{SOURCE[lv]}）が無い" + old))
             if lacks:
                 msg = (f"{lv}テストの原本（{SOURCE[lv]}）が無い。設計から{lv}のシナリオが {len(lacks)} 行要る"
-                       "（uv run python tools/level_cover.py --gaps で一覧）")
+                       "（uv run python tools/level_cover.py --gaps で一覧）" + old)
                 if not _listed(repo, SOURCE[lv]):   # 一覧に載る前は meta.renders_to を書けない（M2）。載ったら止める
                     out.append(("info", code, where, msg + "。成果物の一覧（documents.yaml の layout）にまだ載っていないので、設計の承認では止めない"))
                 else:
@@ -645,7 +691,14 @@ def _check_internal(repo) -> list[tuple[str, str, str, str]]:
     """IT の links の両端が、その IT の screens・fn に書いてあるか。"""
     out = []
     where = repo.dp(SOURCE["内部結合"])
-    for t in _items(repo.d(SOURCE["内部結合"])):
+    lv_of = scenario_levels(repo.d(SOURCE["内部結合"]), repo.d(SOURCE["外部結合"]))
+    for e in lv_of["errors"]:
+        out.append(("error", "LV1", where, e))
+    if lv_of["mock"]:
+        ids = "・".join(i for i, _ in lv_of["mock"])
+        out.append(("info", "LV1.模擬", where, f"外部 IF（interfaces）を持つ結合テスト {len(lv_of['mock'])} 本（{ids}）を内部結合に数えた。"
+                                          f"模擬でつなぐ内部結合なら、このままでよい。相手〈本物〉とつなぐなら {SOURCE['外部結合']} へ ran ごと移す"))
+    for t in lv_of["内部結合"]:
         tid = _s(t.get("id"))
         have = {_s(x) for k in ("screens", "fn") for x in _list(t.get(k))}
         for ln in sorted(_it_links(t)):

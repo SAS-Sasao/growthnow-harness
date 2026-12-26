@@ -1490,6 +1490,7 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     skip = set((part or {}).get("skip_keys") or [])
     levels = (part or {}).get("levels") or {}      # {項目: 何段目まで}。例: PJ 計画書の WBS は一番上の段だけ（詳細は WBS の Excel）
     notes = (part or {}).get("key_notes") or {}    # {項目: 表の前に置く 1 文}
+    where = (part or {}).get("key_where") or {}    # {項目: {列: 正規表現}}。全部の列が合う行だけを出す（スライドの where と同じ）
     keep = (part or {}).get("key_cols") or {}      # {項目: [出す列]}。詳細の列は別の文書（Excel）で管理するとき（オーナー指摘 101）
     is_plan = pathlib.PurePosixPath(rel).name == "plan.yaml"
     items = sorted(doc.items(), key=lambda kv: kv[0] != "project_goals") if is_plan else doc.items()   # PJ の目標を最初に（業務の目的より前）
@@ -1534,6 +1535,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
+        if key in where and isinstance(val, list):
+            val = [x for x in val if isinstance(x, dict) and all(re.search(p, str(x.get(c) or "")) for c, p in where[key].items())]
         if key in keep and isinstance(val, list):
             val = [{c: x.get(c) for c in keep[key] if c in x} if isinstance(x, dict) else x for x in val]
         if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):

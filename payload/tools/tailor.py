@@ -306,7 +306,27 @@ def annotate(root: pathlib.Path, catalog: dict) -> dict:
     for d in catalog.get("documents") or []:
         if isinstance(d, dict) and d.get("id") and d.get("builtin") != "deliverables":
             d["tailoring"] = effective(d, project, tbl, mine.get(str(d["id"])), fictional)
+    gone = uncreated(catalog)
+    for d in catalog.get("documents") or []:
+        if gone and isinstance(d, dict) and d.get("id") in REFERRING:
+            for holder, key in [(d, "purpose")] + [(p, "lead") for p in d.get("parts") or []]:
+                if holder.get(key):
+                    holder[key] = without_mentions(str(holder[key]), gone)
     return catalog
+
+
+# 作らない文書を名指しする文を除く文書（テスト結果と運用保守の成果物）
+REFERRING = ("DOC-O01", "DOC-O02", "DOC-O03", "DOC-O11", "DOC-T21")
+
+
+def uncreated(catalog: dict) -> set[str]:
+    """作らないと決めた文書の ID（tailoring を付けた後の目録から）。"""
+    return {str(d.get("id")) for d in catalog.get("documents") or [] if isinstance(d, dict) and excluded(d)}
+
+
+def without_mentions(text: str, gone: set[str]) -> str:
+    """「（DOC-xx）にある」のように作らない文書を名指しする文を除く（読み手が無い文書を探さないように）。"""
+    return "".join(s for s in re.findall(r"[^。]*。?", text) if not any(f"（{i}）" in s for i in gone))
 
 
 def info(d: dict) -> dict:

@@ -83,7 +83,7 @@ def _where(e: yaml.YAMLError) -> str:
 
 
 # ---------------------------------------------------------------- 作業と手順
-def check_operations(ops: dict, proc: dict) -> list[tuple[str, str, str, str]]:
+def check_operations(ops: dict, proc: dict, gone: set[str] = frozenset()) -> list[tuple[str, str, str, str]]:
     out = []
     tasks = {_s(t.get("id")): t for t in _rows(ops.get("tasks"))}
     items = _rows(proc.get("items"))
@@ -95,7 +95,7 @@ def check_operations(ops: dict, proc: dict) -> list[tuple[str, str, str, str]]:
         need = _s(t.get("procedure"))
         if need not in NEEDS:
             out.append(("warn", "OM2", w, "手順書の要否（procedure）が決まっていない。客先と約束した作業か、誤ると業務に影響する作業なら「要」"))
-        elif need == NEEDS[0] and not any(_s(i.get("task")) == tid for i in items):
+        elif need == NEEDS[0] and "DOC-O02" not in gone and not any(_s(i.get("task")) == tid for i in items):
             out.append(("warn", "OM2", w, f"「{_s(t.get('name'))}」の手順が、運用手順書に無い"))
     for a in _rows(ops.get("alerts")):
         miss = [label for k, label in ALERT_KEYS.items() if not a.get(k)]
@@ -205,9 +205,10 @@ def check(root: pathlib.Path, catalog: dict | None = None) -> list[tuple[str, st
     except yaml.YAMLError as e:
         out.append(("error", "OM5", HANDOVER, f"YAML を読めない（{_where(e)}）"))
         hand = {}
-    out += check_handover(hand, catalog if catalog is not None else _load(root, CATALOG), _load(root, RISKS))
+    catalog = catalog if catalog is not None else _load(root, CATALOG)
+    out += check_handover(hand, catalog, _load(root, RISKS))
     if (root / OPERATIONS).exists() or (root / PROCEDURES).exists():
-        out += check_operations(_load(root, OPERATIONS), _load(root, PROCEDURES))
+        out += check_operations(_load(root, OPERATIONS), _load(root, PROCEDURES), tailor.uncreated(catalog or {}))
     out += check_manual(_load(root, MANUAL), _load(root, SCREENS))
     return out
 

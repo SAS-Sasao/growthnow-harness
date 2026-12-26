@@ -233,7 +233,10 @@ def _check_counts(st: dict, rec: dict | None, verdict: str, w: str, err, warn) -
         for k, label in WHERE_KEYS.items():
             if not _s(c.get(k)):
                 err("TR3", w, f"実施と合格の数に、{label}が無い")
-    if not all(_int(c.get(k)) for k in ("planned", "done", "ok")):
+    text = [k for k in ("planned", "done", "ok", "ng", "hold") if c.get(k) not in (None, "") and not _int(c[k])]
+    if text:
+        err("TR3", w, f"実施と合格の数（{'・'.join(text)}）は、引用符を付けずに 0 以上の数で書く")
+    elif not all(_int(c.get(k)) for k in ("planned", "done", "ok")):
         err("TR3", w, "計画・実施・合格の数（planned・done・ok）がそろっていない")
     elif not c["ok"] <= c["done"] <= c["planned"]:
         err("TR3", w, f"数が合わない（計画 {c['planned']}・実施 {c['done']}・合格 {c['ok']}）")
@@ -268,6 +271,10 @@ def _check_defects(ext, own, name: str, source: str, severity: list[str], w: str
     if lost:
         err("TR4", w, f"重要度「{'・'.join(lost)}」の件数が無い（0 件なら 0 と書く）")
         return None
+    text = [_s(r.get("severity")) for r in rows if any(r.get(k) not in (None, "") and not _int(r[k]) for k in ("total", "open"))]
+    if text:
+        err("TR4", w, f"重要度「{'・'.join(text)}」の件数（total・open）は、引用符を付けずに 0 以上の数で書く")
+        return None
     bad = [_s(r.get("severity")) for r in rows if not (_int(r.get("total")) and _int(r.get("open")) and r["open"] <= r["total"])]
     if bad:
         err("TR4", w, f"重要度「{'・'.join(bad)}」の件数が合わない（総数 total と残り open。残りは総数まで）")
@@ -281,6 +288,8 @@ def _check_remaining(st: dict, left: int, w: str, err) -> None:
     if n != left:
         err("TR5", w, f"残る不具合は {left} 件なのに、扱いを書いた不具合は {n} 件")
     for r in rows:
+        if r.get("count") not in (None, "") and not _int(r["count"]):
+            err("TR5", w, f"残る不具合 {_s(r.get('defect')) or '（番号なし）'} の件数 count は、引用符を付けずに 0 以上の数で書く")
         miss = [label for k, label in REMAIN_KEYS.items() if not _s(r.get(k))]
         if miss:
             err("TR5", w, f"残る不具合 {_s(r.get('defect')) or '（番号なし）'} に、{'・'.join(miss)}が無い")
@@ -368,7 +377,7 @@ def _book(d, st, items, rec, own_rows, tool, path, today, ver, project_name, nam
     how = "" if not c else AUTO if rec else BY_HAND   # 件数の出どころ。集計した件数と手で書いた件数を、読み手が見分けられるようにする
     how_d = "" if not defects else AUTO_DEFECTS if own_rows is not None else BY_HAND
     tag = lambda t: f"（{t}）" if t else ""   # noqa: E731
-    total = lambda k: str(sum(r.get(k) or 0 for r in defects)) if defects else UNCOUNTED   # noqa: E731
+    total = lambda k: str(sum(r[k] for r in defects)) if defects and all(_int(r.get(k)) for r in defects) else UNCOUNTED   # noqa: E731
     num = lambda k: str(c[k]) if _int(c.get(k)) else UNCOUNTED   # noqa: E731
     rest = []
     if all(_int(c.get(k)) for k in ("planned", "done", "ok")) and c["ok"] < c["planned"]:

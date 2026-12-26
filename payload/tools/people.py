@@ -97,12 +97,13 @@ class People:
         """人の ID を名前に（表紙・改版履歴・担当の欄だけで使う。本文の文は name() の呼び名）。
         名前を引く入口はここ 1 か所。参画者の表の持ち方が変わったら、ここだけを直す。
         名前が無い・伏せ字（H13）・未定なら「役割（名前は未確認）」、表に無い ID は「名前は未確認」（ID も空も出さない）。"""
+        import kickoff   # 名前があるかの判定（伏せ字・未定の語）は、ステークホルダー一覧・体制図と同じ物を使う
         key = str(pid or "").strip()
         r = self.by_id.get(key)
         if not r:
             return NO_NAME
         name, role = str(r.get("name") or "").strip(), str(r.get("role") or r.get("label") or "").strip()
-        if NOT_A_NAME.fullmatch(name):
+        if NOT_A_NAME.fullmatch(name) or not kickoff.has_name(r):
             return f"{role}（{NO_NAME}）" if role else NO_NAME
         same = sum(str(x.get("name") or "").strip() == name for x in self.by_id.values()) > 1
         return f"{name}（{role}）" if same and role else name   # 名前がまったく同じ人は役割で見分ける

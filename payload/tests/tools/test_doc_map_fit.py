@@ -952,7 +952,7 @@ def test_一覧の図の下の表で_箱に含めた文書の名前を全部読�
     monkeypatch.setattr(render, "MAP", doc_map.model(cat, [RFP]))
     monkeypatch.setattr(render, "DOC_HTML", {})
     held = DMG.inside(render.map_plan())
-    assert any("総合テスト仕様書" in names for box, names in held if box == "全体テスト計画書")
+    assert any("総合テスト仕様書（基本設計）" in names for box, names in held if box == "全体テスト計画書")
     h = render.map_section_html()
     assert h.index("<svg") < h.index('aria-label="図の箱に含む文書"')
     table = h.split('aria-label="図の箱に含む文書"')[1].split("</table>")[0]

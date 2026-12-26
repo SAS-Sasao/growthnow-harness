@@ -136,6 +136,8 @@ def names_gap(root: Path) -> str:
     import revisions
     import source_yaml
     import tailor
+    if not (root / "docs").is_dir():
+        return "文書の原本（docs/）が無く、名前が載っているか分からない"
     p = root / tailor.STAKEHOLDERS   # 文書の名前はここから引く（people.load）。別の場所に置いた案件は PK6 と同じ探し方
     p = p if p.is_file() else kickoff.src_path(root, "stakeholders.yaml") or p
     broken = f"参画者の表（{tailor.STAKEHOLDERS}）が読めない（まず形を直す）"

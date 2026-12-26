@@ -5,3 +5,8 @@ items:
   - {id: BP-UT-01, scenario: 9, what: サイトが非公開と言えるのは、リポジトリの公開の範囲が private か internal で、かつ Pages のサイトの public が false のときだけ。API が答えないときは非公開と言わない}
   - {id: BP-UT-02, scenario: 9, what: 非公開のサイトでだけ、一覧（_pages-internal.txt）にある社内向けの頁を main とプレビューに載せる。一覧に無い社内向けの頁・一覧そのもの・外を指す行は載せない}
   - {id: BP-UT-03, scenario: 9, what: render が書く一覧は、社内向けで目録の pages が 出す の文書のファイルだけを並べる}
+  # 公開の守り（外の輪は features/byname.feature の「サイト全体を配信しない」。統括 2026-12-26）
+  - {id: BP-UT-04, scenario: 公開の守り, what: 参画者の表の架空の印（meta.names が fictional）が無い・行だけにある・表が無い・読めないときに、その理由を返す。印があれば何も返さない}
+  - {id: BP-UT-05, scenario: 公開の守り, what: 印の無い確認依頼（PR）は、そのプレビューだけを外して知らせ、main とほかのプレビューは配信する}
+  - {id: BP-UT-06, scenario: 公開の守り, what: main に文書がまだ無ければ、main の参画者の表は見ない（出す名前が無い）}
+  - {id: BP-UT-07, scenario: 公開の守り, what: リポジトリは非公開でも Pages のサイトが非公開と確かめられず印も無ければ、配信はして、名前が誰でも読める見込みを知らせる}

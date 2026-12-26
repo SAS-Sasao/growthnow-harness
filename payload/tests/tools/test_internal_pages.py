@@ -188,6 +188,9 @@ def test_Pages_の組み立ては_repo_を受けて公開の範囲を確かめ_w
     (main / "index.html").write_text("<html><body>i</body></html>", encoding="utf-8")
     (main / "10" / "_DOC-P19_g.html").write_text("<html><body>g</body></html>", encoding="utf-8")
     (main / build_pages.LIST).write_text("10/_DOC-P19_g.html\n", encoding="utf-8")
+    names = tmp_path / "docs/01-requirements/02-business/stakeholders.yaml"   # 架空の印。無いと公開のサイトは全体が止まる（test_build_pages.py の BP-UT-04）
+    names.parent.mkdir(parents=True)
+    names.write_text("meta: {names: fictional}\n", encoding="utf-8")
     asked = []
     monkeypatch.setattr(build_pages, "site_private", lambda repo, run=None: asked.append(repo) or True)
     assert build_pages.main_cli(["--main", str(main), "--out", str(tmp_path / "s"), "--repo", "o/r"]) == 0

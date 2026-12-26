@@ -257,3 +257,12 @@ def test_行の高さの上限を超える文は_続きの行に分けて切れ�
     assert [k for k, _ in got] == ["状態", "状態（続き）", "例外"]
     assert "\n".join(v for _, v in got[:2]) == text
     assert all(ws.row_dimensions[r].height < DL.MAX_ROW_PT for r in range(5, ws.max_row + 1)) and DL.line_gaps(ws) == []
+
+
+def test_一覧の表で行の高さの上限を超える文は_列を広げて切れない():
+    ws = _table((("名前", "説明", "数"), ("a", "移すのはマスタと過去の取引。" * 40, 1)))
+    for c in "BCD":
+        ws.column_dimensions[c].width = 20
+    DL.fit_rows(ws, 4, 4)
+    assert ws.row_dimensions[4].height < DL.MAX_ROW_PT
+    assert 20 < ws.column_dimensions["C"].width < 60 and ws.column_dimensions["B"].width == ws.column_dimensions["D"].width == 20

@@ -829,7 +829,7 @@ def test_箱の手順の名前は_どの形式でも太字にする():
     s = {"id": "a", "shape": "func", "x": 0.0, "y": 0.0, "w": 120.0, "h": 40.0, "lines": ["5. 取り込む", "起動: 注文取込"], "bold": 1}
     f = dg.Fig(200, 60)
     sf._svg_shape(f, s)
-    assert re.findall(r'font-weight="(\d+)"[^>]*>([^<]+)<', "".join(f.p)) == [("700", "5. 取り込む"), ("500", "起動: 注文取込")]
+    assert re.findall(r'font-weight="(\d+)"[^>]*>([^<]+)<', "".join(f.parts)) == [("700", "5. 取り込む"), ("500", "起動: 注文取込")]
     dr = sf.Drawing("000000", "111111", "222222", "333333", "font")
     dr.shape(0, 0, 120, 40, "roundRect", s["lines"], bold_lines=1)
     assert re.findall(r' b="(\d)"', dr.items[0]) == ["1", "0"]

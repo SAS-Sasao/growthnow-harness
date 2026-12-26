@@ -362,17 +362,17 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
                 start = got.pop("start")
                 x.update(got, report=[], exact=True, op=got["screen"] + start)
                 if x["lane"] == SYS:   # システムの手順の画面は、人の操作の手順に描く。ここは何の操作で動くかを機能の箱に書く
-                    x.update(screen=[], opened=start + [f"起動: {v}" for v in got["screen"]])
+                    x.update(screen=[], opened=start + got["screen"])
                 else:
                     x["opened"] = start
                 x["miss"] = ["func"] if not got["func"] and st.get("fn") else []
         nodes[n["key"]] = x
-    drawn = {f"起動: {v}" for x in nodes.values() if x["lane"] != SYS for v in x["screen"]}   # 図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）
+    drawn = {v for x in nodes.values() if x["lane"] != SYS for v in x["screen"]}   # 図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）
     for x in nodes.values():
         if "opened" in x:
             new = [v for v in x.pop("opened") if v not in drawn]
             drawn.update(new)
-            x["shown"] = new + [f for f in x["func"] if not any(v.startswith(f + "（") for v in new)]   # 起動（バッチなど）と同じ名前の機能は 1 回だけ
+            x["shown"] = [f"起動: {v}" for v in new]
     edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
     return list(nodes.values()), edges, lanes
 
@@ -550,10 +550,12 @@ def _names(n: dict, key: str, cap: int = 2) -> str:
     return "\n".join(n[key]) if n.get("exact") else _short(n[key], cap)
 
 
-def _box(key, shape, x, w, text="", extra=0.0, text_w=None, min_h=28.0) -> dict:
-    lines = _wrap(text, text_w or w - 6) if text else []
+def _box(key, shape, x, w, text="", extra=0.0, text_w=None, min_h=28.0, title="") -> dict:
+    """title は上の段（手順の名前など）で、太字にする（bold = 太字の行の数）。"""
+    head = _wrap(title, text_w or w - 6) if title else []
+    lines = head + (_wrap(text, text_w or w - 6) if text else [])
     h = max(min_h, len(lines) * LH + 9 + extra)
-    return {"id": key, "shape": shape, "x": x, "y": 0.0, "w": w, "h": h, "lines": lines}
+    return {"id": key, "shape": shape, "x": x, "y": 0.0, "w": w, "h": h, "lines": lines, "bold": len(head)}
 
 
 def _order(lanes: dict, keys: set) -> list[str]:
@@ -681,12 +683,17 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float, k: float = 1.0) -> tup
             b = _box(f"{key}-screen", "screen", mx, main_w, lead + _names(n, "screen"), extra=9)
             used.append(b)
             lead = ""
-        if n.get("shown", n["func"]):
-            used.append(_box(f"{key}-func", "func", mx, main_w, lead + _names(n, "shown" if "shown" in n else "func"), extra=3))
+        has_func = n["func"] or n.get("shown")
+        if has_func:
+            if "shown" in n:   # 基本設計: 上の段に手順の名前（左の列に作業の箱がある手順・分岐は機能の名前）、下の段に起動。機能の名前は対の表に全部ある
+                name = lead.rstrip("\n") if lane == SYS and n["kind"] != "decision" else lead + _names(n, "func")
+                used.append(_box(f"{key}-func", "func", mx, main_w, "\n".join(n["shown"]), extra=3, title=name))
+            else:
+                used.append(_box(f"{key}-func", "func", mx, main_w, lead + _names(n, "func"), extra=3))
             lead = ""
         if n["report"]:
             used.append(_box(f"{key}-report", "report", mx, main_w, lead + _names(n, "report"), extra=8))
-        if lane == SYS and n["kind"] != "decision" and not n.get("shown", n["func"]) and not n["report"]:   # 機能が原本に無い手順は、システム作業の形（機能を図が作らない）
+        if lane == SYS and n["kind"] != "decision" and not has_func and not n["report"]:   # 機能が原本に無い手順は、システム作業の形（機能を図が作らない）
             used.append(_box(f"{key}-func", "syswork", mx, main_w, lead or text))
     data = None
     if n["data"] and (lane == SYS or used):
@@ -1636,9 +1643,9 @@ def _data_model(data: dict, of: str | None):
     return overview_model(data, refs)
 
 
-def _svg_text(f, x, y, lines, *, size=PT, weight=400, fill=None, anchor="middle"):
+def _svg_text(f, x, y, lines, *, size=PT, weight=400, fill=None, anchor="middle", bold=0):
     for i, t in enumerate(lines):
-        f.add(f'<text x="{x:.1f}" y="{y + i * LH:.1f}" font-size="{size}" font-weight="{weight}" text-anchor="{anchor}" '
+        f.add(f'<text x="{x:.1f}" y="{y + i * LH:.1f}" font-size="{size}" font-weight="{700 if i < bold else weight}" text-anchor="{anchor}" '
               f'fill="{fill or DG.T}">{DG.esc(DG.reader(t))}</text>')
 
 
@@ -1694,7 +1701,7 @@ def _svg_shape(f, s: dict) -> None:
         f.add(f'<circle cx="{cx}" cy="{cy}" r="{w / 2}" fill="{DG.BG}" stroke="{DG.T}" stroke-width="1.3"/>')
         ty = cy + 3.5
     if k not in ("start", "end", "frame"):
-        _svg_text(f, cx, ty, s["lines"], weight=600 if k in ("decision", "conn") else 500)
+        _svg_text(f, cx, ty, s["lines"], weight=600 if k in ("decision", "conn") else 500, bold=s.get("bold", 0))
 
 
 def _svg_line(f, ln: dict) -> None:
@@ -1938,6 +1945,9 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
             S.textbox(slide, X(x), Y(y), L(w), L(h), text, pt=PT, align=S.PP_ALIGN.CENTER, name="終了の結果")
             continue
         shapes[sid] = draw(k, x, y, w, h, text, f"{prefix.get(k, '手順')}:{sid}", "アイコン")
+        for para in shapes[sid].text_frame.paragraphs[:s.get("bold", 0)]:
+            for run in para.runs:
+                run.font.bold = True
     kinds = {s["id"]: s["shape"] for s in page["shapes"]}
     for ln in page["lines"]:
         pts = [(X(px), Y(py)) for px, py in ln["pts"]]
@@ -1989,16 +1999,16 @@ class Drawing:
                           f'<xdr:ext cx="{max(int(w * EMU), 0)}" cy="{max(int(h * EMU), 0)}"/>{body}<xdr:clientData/></xdr:absoluteAnchor>')
 
     def shape(self, x, y, w, h, prst="rect", text=(), *, fill="FFFFFF", line=None, lw=1.0, dbl=False, bold=False, size=PT,
-              align="ctr", name="図形") -> None:
+              align="ctr", name="図形", bold_lines=0) -> None:
         self.n += 1
         ln = (f'<a:ln w="{int(lw * EMU)}"' + (' cmpd="dbl"' if dbl else "") + f'><a:solidFill><a:srgbClr val="{line}"/></a:solidFill></a:ln>'
               if line else "<a:ln><a:noFill/></a:ln>")
         fl = f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill>' if fill else "<a:noFill/>"
         av = f'<a:avLst><a:gd name="adj" fmla="val {int(_lid(w, h) * 100000)}"/></a:avLst>' if prst == "can" else "<a:avLst/>"
         paras = "".join(
-            f'<a:p><a:pPr algn="{align}"/><a:r><a:rPr lang="ja-JP" sz="{int(size * 100)}" b="{int(bold)}"><a:solidFill>'
+            f'<a:p><a:pPr algn="{align}"/><a:r><a:rPr lang="ja-JP" sz="{int(size * 100)}" b="{int(bold or i < bold_lines)}"><a:solidFill>'
             f'<a:srgbClr val="{self.ink}"/></a:solidFill><a:latin typeface="{xesc(self.font)}"/><a:ea typeface="{xesc(self.font)}"/>'
-            f"</a:rPr><a:t>{xesc(t)}</a:t></a:r></a:p>" for t in text) or '<a:p><a:endParaRPr lang="ja-JP" sz="800"/></a:p>'
+            f"</a:rPr><a:t>{xesc(t)}</a:t></a:r></a:p>" for i, t in enumerate(text)) or '<a:p><a:endParaRPr lang="ja-JP" sz="800"/></a:p>'
         body = (f'<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="{self.n}" name="{xesc(name)}"/><xdr:cNvSpPr/></xdr:nvSpPr>'
                 f'<xdr:spPr><a:xfrm><a:off x="{int(x * EMU)}" y="{int(y * EMU)}"/><a:ext cx="{int(w * EMU)}" cy="{int(h * EMU)}"/></a:xfrm>'
                 f'<a:prstGeom prst="{prst}">{av}</a:prstGeom>{fl}{ln}</xdr:spPr>'
@@ -2047,11 +2057,11 @@ class Drawing:
             Ln((hx, th + page["head_h"]), (hx, foot), color=self.rule)
         Ln((right, th + page["head_h"]), (right, foot), color=self.rule)
         Ln((0, page["h"]), (right, page["h"]), color=self.rule)
-        def draw(k, sx, sy, w, h, text, name):
+        def draw(k, sx, sy, w, h, text, name, bold_lines=0):
             """1 つの形。図の箱と凡例の形の両方がこれで描く。"""
             if k in ("func", "ext"):
                 R(sx, sy, w, h, _PRST[k], text, fill=self.tint if k == "func" else "FFFFFF", line=self.ai, lw=3 if h > 20 else 2.5,
-                  dbl=True, name=name)
+                  dbl=True, name=name, bold_lines=bold_lines)
             elif k == "screen":
                 body, parts = _screen_parts(sx, sy, w, h)
                 R(*body, "rect", text, fill=self.tint, line=self.ai, lw=2 if h > 20 else 1.5, name=name)
@@ -2070,7 +2080,7 @@ class Drawing:
                   name=name)
 
         for s in page["shapes"]:
-            draw(s["shape"], s["x"], s["y"], s["w"], s["h"], s["lines"], f"{'開始' if s['shape'] == 'start' else '終了' if s['shape'] == 'end' else '手順'}:{s['id']}")
+            draw(s["shape"], s["x"], s["y"], s["w"], s["h"], s["lines"], f"{'開始' if s['shape'] == 'start' else '終了' if s['shape'] == 'end' else '手順'}:{s['id']}", s.get("bold", 0))
         for ln in page["lines"]:
             pts = ln["pts"]
             for i, (a, b) in enumerate(zip(pts, pts[1:])):

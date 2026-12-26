@@ -472,14 +472,14 @@ def test_データは論理と物理に分け_物理_ER_図は主題領域ごと
     assert render.check(root, out) == []
 
 
-def test_共通の表は_右寄せの値と数の列の見出しに_1_字分の余白を取り_左寄せと中央は変えない(tmp_path):
+def test_共通の表は_右寄せと左寄せの字を線から_1_字分離し_中央は変えない(tmp_path):
     bk = DB.Book("一覧", [("案件", "試し")], [], "")
     bk.table("件数", "件数の一覧。", [("番号", 7, "short"), ("名前", 20, "text"), ("残り", 9, "num"), ("数えた元", 30, "text"), ("区分", 9, "short")],
              [["1", "受注", "0", "受注の控え", "業務"], ["2", "出荷", 1200, "手で記入", "基盤"]])
     ws = bk.wb["1.件数"]
     al = {c.coordinate: (c.alignment.horizontal, int(c.alignment.indent or 0)) for r in ws.iter_rows(min_row=4, max_row=6) for c in r}
     assert [al[x] for x in ("A5", "A6", "C4", "C5", "C6")] == [("right", 1)] * 5
-    assert al["D5"] == (None, 0) and al["B5"] == (None, 0) and al["E5"] == ("center", 0)
+    assert al["D5"] == ("left", 1) and al["B5"] == ("left", 1) and al["E5"] == ("center", 0)   # 囲み線のある表は、左の字も線から 1 字分離す
     assert ws["C6"].alignment.wrap_text and ws["C6"].alignment.vertical == "top"   # 折り返しと上寄せは残る
 
 

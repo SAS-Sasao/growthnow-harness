@@ -772,7 +772,7 @@ def test_公開に出す版の案件概要は_内部の問合せの_ID_を決定
     render.render(root, out, today="2027-06-05")
     text = (out / X05_DIR / "DOC-X05_案件概要.html").read_text(encoding="utf-8")
     assert "INQ-901" not in text
-    assert "社内確認中 の答えを待つ" in text and "社内だけの相談" not in text
+    assert "開発側の確認事項" in text and "の答えを待つ" in text and "社内だけの相談" not in text
     tailoring(root, "items: []\n")
     render.render(root, out, today="2027-06-05")
     assert "INQ-901" in (out / X05_DIR / "_DOC-X05_案件概要.html").read_text(encoding="utf-8")      # 社内の版は番号で追える

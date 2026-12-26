@@ -38,7 +38,7 @@ import common_scan as UIP  # 画面の型と共通部品（DOC-D13 の 3・4 章
 import people
 
 DESIGN = "docs/02-design"
-EMPTY = "（原本にまだ無い）"
+EMPTY = "（該当なし・未定）"
 TOC_SHEET = "表紙"
 NUM_RE = re.compile(r"-(?:[A-Z]{0,3})?(\d+)$")
 TYPE_RE = re.compile(r"^\s*(\w+)\s*(?:\((.*)\))?\s*$")
@@ -1610,7 +1610,7 @@ class Book:
         ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
         r += 1
         for label, sheet, lead in self.toc + [(n, n, {"改版履歴": "版ごとの日付・変更の概要・承認者",
-                                                       "出典と生成": "この文書をどの原本から作ったか"}.get(n, "")) for n in extra]:
+                                                       "出典と生成": "この文書の元になる資料と更新日"}.get(n, "")) for n in extra]:
             c = ws.cell(row=r, column=1, value=label)
             _hyperlink(c, f"#'{sheet}'!A1", "")
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
@@ -1861,7 +1861,7 @@ def fn_book(m: Model, f: dict, path, rel, today, ver, d, map_model, project_name
         req.append(["非機能要件", m.name(n), "システム要件定義書", f"No.{list_no(n)}"])
     bk.table("関わる要件", f"この機能の元になった要件を示す。要件が変わったら、この{d['name']}と業務の{m.set_name('businesses', '基本設計書')}を見直す。",
              [("区分", 12, "text"), ("名前", 44, "text"), ("文書", 22, "text"), ("No.", 8, "short")], req, base=rel)
-    bk.finish(path, today, "本表は機能一覧・業務ルール（決定表）・CRUD マトリックス・API の定義・機能要件の原本から作った。")
+    bk.finish(path, today, "この文書の元になる資料は、機能一覧・業務ルール（決定表）・CRUD マトリックス・API の定義・機能要件である。")
 
 
 def batch_book(m: Model, b: dict, path, rel, today, ver, d, map_model, project_name) -> None:
@@ -1882,7 +1882,7 @@ def batch_book(m: Model, b: dict, path, rel, today, ver, d, map_model, project_n
              [("起きるとき", 34, "text"), ("扱い", 60, "text")], er, base=rel)
     bk.table("関わる機能", "このバッチが受け持つ機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(b.get("fn"))], base=rel)
-    bk.finish(path, today, "本表はバッチ一覧の原本から作った。")
+    bk.finish(path, today, "この文書の元になる資料は、バッチ一覧とバッチの設計である。")
 
 
 def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project_name) -> None:
@@ -1969,7 +1969,7 @@ def screen_book(m: Model, sc: dict, path, rel, today, ver, d, map_model, project
               for k, x in enumerate(msgs.values(), 1)], base=rel)
     bk.table("関わる機能", "この画面に載る機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(sc.get("fn"))], base=rel)
-    bk.finish(path, today, "本表は画面一覧と画面の詳細（項目・動き・メッセージ）の原本から作った。")
+    bk.finish(path, today, "この文書の元になる資料は、画面一覧と画面の詳細（項目・動き・メッセージ）である。")
 
 
 def _add_image(ws, p: pathlib.Path, row: int) -> None:
@@ -2007,7 +2007,7 @@ def report_book(m: Model, r: dict, path, rel, today, ver, d, map_model, project_
              [("No.", 5, "short"), ("項目", 26, "text"), ("出どころ", 30, "text"), ("編集", 30, "text")], rows, base=rel)
     bk.table("関わる機能", "この帳票を出す機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(r.get("fn"))], base=rel)
-    bk.finish(path, today, "本表は帳票一覧の原本から作った。")
+    bk.finish(path, today, "この文書の元になる資料は、帳票一覧と帳票の設計である。")
 
 
 def if_book(m: Model, i: dict, path, rel, today, ver, d, map_model, project_name) -> None:
@@ -2036,7 +2036,7 @@ def if_book(m: Model, i: dict, path, rel, today, ver, d, map_model, project_name
              [("起きるとき", 34, "text"), ("扱い", 60, "text")], er, base=rel)
     bk.table("関わる機能", "この IF を受け持つ機能を示す。", [("機能", 44, "text"), (m.set_name("functions", "機能詳細設計書"), 40, "link")],
              [[m.ref(x), _link(m, "functions", x)] for x in as_list(i.get("fn"))], base=rel)
-    bk.finish(path, today, "本表は外部 IF 一覧の原本から作った。")
+    bk.finish(path, today, "この文書の元になる資料は、外部 IF 一覧と外部 IF の設計である。")
 
 
 def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_name) -> None:
@@ -2098,7 +2098,7 @@ def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_
                  "いつ・誰が・どのプログラムで・何を直したかを、元のテーブルのキーで引ける（外部キーは付けない。元の行が消えても残す）。",
                  [("No.", 5, "short"), ("列", 16, "text"), ("属性（論理名）", 18, "text"), ("型", 10, "text"), ("桁", 7, "short"), ("主キー", 7, "short"),
                   ("必須", 6, "short"), ("説明", 40, "text")], hrows, base=rel)
-    bk.finish(path, today, "本表はエンティティの定義（列・型・キー・履歴の持ち方）・データ設計の標準（共通の列）と CRUD マトリックスの原本から作った。")
+    bk.finish(path, today, "この文書の元になる資料は、エンティティの定義（列・型・キー・履歴の持ち方）・データ設計の標準（共通の列）・CRUD マトリックスである。")
 
 
 def unit_from(m: Model, src: str) -> str:
@@ -2167,7 +2167,7 @@ def backend_blocks(m: Model, fns: list[dict], detail: bool = False) -> list[tupl
             tgt = FD.step_target(m, st)
             pairs.append((f"{k}. {s(st.get('kind'))}", s(st.get("what")) + (f"\n（{tgt.replace(chr(10), '・')}）" if tgt else "")))
         if not pairs:
-            pairs.append(("処理", "（バックエンドの処理の原本にまだ無い）"))
+            pairs.append(("処理", "（バックエンドの処理は未定）"))
         pairs += [("トランザクションの範囲", s(b.get("transaction")) or "—"),
                   ("異常とデータの保護", FD.protection_names(m, as_list(b.get("protection"))
                                                      + [p for st in FD.steps_of(f) for p in as_list(st.get("protection"))]) or "—"),
@@ -2191,8 +2191,8 @@ def screen_io_pairs(m: Model, sc: dict) -> list[tuple[str, object]]:
         ("出力の項目（一覧の列）", "・".join([s(x) for x in as_list(lst.get("columns"))] + outs) or "—")]
     conds = FD.conditions(det)
     if conds or FD.is_search_screen(m, sc):
-        pairs += [("検索条件", "・".join(FD.condition_text(c) for c in conds) or "（原本にまだ無い）"),
-                  ("並び順と件数", "。".join(x for x in (FD.sort_text(lst), FD.page_text(lst)) if x) or "（原本にまだ無い）")]
+        pairs += [("検索条件", "・".join(FD.condition_text(c) for c in conds) or "（未定）"),
+                  ("並び順と件数", "。".join(x for x in (FD.sort_text(lst), FD.page_text(lst)) if x) or "（未定）")]
     pairs += [("移る先", "・".join(m.name(x) for x in as_list(sc.get("next"))) or "—"),
               ("呼ぶ機能・API", "・".join(m.name(x) for x in FD.calls_of(det)) or _names_inline(m, sc.get("fn")) or "—"),
               ("詳細設計書", _link(m, "screens", rid))]
@@ -2281,7 +2281,8 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
     for k, rid in enumerate(g["functions"], 1):
         f = fns.get(rid) or {}
         fr = m.fr.get(rid) or {}
-        uses = "・".join(f"{en}（{'・'.join(n for c, n in OPS if c in ops.get(rid, ''))}）" for en, ops in ents if ops.get(rid))
+        did = lambda ops: "・".join(n for c, n in OPS if c in ops.get(rid, ""))  # noqa: E731
+        uses = "・".join(en + (f"（{did(ops)}）" if did(ops) else "") for en, ops in ents if ops.get(rid))
         pairs = [("処理の概要", _fn_summary(m, f) or "—"), ("使う人", m.who(fr.get("roles")) or "—"),
                  ("入力", _io_names(f.get("input")) or "—"), ("出力", _io_names(f.get("output")) or "—"),
                  ("業務ルール", _names_inline(m, f.get("rules")) or "—"),
@@ -2328,7 +2329,7 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
         bk.table("データ", "この業務の機能が使うデータ（エンティティ）と、どの機能が作る・読む・更新する・消すかを示す（CRUD マトリックスのこの業務の行）。"
                  "列の型と桁・状態の遷移は詳細設計のテーブル定義書にある。",
                  [("エンティティ", 22, "text")] + [(n, 20, "text") for n in ("作る機能", "読む機能", "更新する機能", "消す機能")] + [(m.set_name("entities", "テーブル定義書"), 28, "link")], rows, base=rel)
-    bk.finish(path, today, "本表は機能一覧・画面一覧・帳票一覧・バッチ一覧・外部 IF 一覧・CRUD マトリックスと、機能要件・業務要件の原本から、"
+    bk.finish(path, today, "本表は機能一覧・画面一覧・帳票一覧・バッチ一覧・外部 IF 一覧・CRUD マトリックスと、機能要件・業務要件を"
               "業務ごとに集めて作った。")
 
 
@@ -2368,7 +2369,7 @@ def mig_tool_book(m: Model, t: dict, path, rel, today, ver, d, map_model, projec
         vr.append(["このツールの結果の承認", s(t.get("verify")), "—"])
     bk.table("照合", "このツールの結果を何で確かめるかを示す（移行設計書の検証の方法のうち、このツールを使う行）。",
              [("確かめること", 18, "text"), ("確かめ方", 56, "text"), ("合格の基準", 30, "text")], vr, base=rel)
-    bk.finish(path, today, "本表は移行設計と移行ツールの設計の原本から作った。")
+    bk.finish(path, today, "この文書の元になる資料は、移行設計と移行ツールの設計である。")
 
 
 def legacy_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_name) -> None:
@@ -2377,7 +2378,7 @@ def legacy_book(m: Model, g: dict, path, rel, today, ver, d, map_model, project_
                                              ("版", ver), ("更新日", today)], about_pairs(d), position_of(m, d, map_model))
     for p, cols, rows, note in MIG.business_parts(m, d, g["id"]):
         bk.table(str(p["name"]), str(p.get("lead") or ""), cols, rows, note=note, base=rel)
-    bk.finish(path, today, f"本表は{d['name']}の原本から、業務「{g['name']}」の行を抜き出して作った。")
+    bk.finish(path, today, f"本表は{d['name']}から、業務「{g['name']}」の行を抜き出して作った。")
 
 
 BUILDERS = {"legacy_businesses": legacy_book, "businesses": business_book, "functions": fn_book, "batches": batch_book, "screens": screen_book, "reports": report_book,

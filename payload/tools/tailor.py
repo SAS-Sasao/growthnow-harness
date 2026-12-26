@@ -10,6 +10,7 @@
     set で値を変えると auto を外し、変えた列だけを持つ（書いていない列は今の初期値のまま）。手で直すときは auto を消す
   - create: 作成する / 作成しない / ほかで代える。show: 顧客提示 / 内部管理。pages: 出す / 出さない（書かなければ目録の pages、無ければ出す）
   - only: その文書で作る節（目録の章の sections）。空なら全部
+- words: {add: [足す語], allow: [出してよい語]} は、客先向けの文書の語の検査（tools/customer_words.py）に案件が足す語と許す語（正規表現。無くてよい）
 - 初期値の表は templates/standards/tailoring-defaults.yaml。行の無い文書は初期値で扱う（tailoring.yaml が無い案件も同じ）
 - 目録の audience: 社内 の文書は、Pages に「出さない」で固定する（単金が載る。テーラリングの値は効かない）
 - 読み手: tools/render_forms.load_catalog が、目録の各文書に tailoring（効いている値）を付ける。render・spec_check・成果物の関連の図が読む
@@ -225,11 +226,14 @@ def check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
         return [("error", "Q4", f"テーラリングを読めない: {str(e).splitlines()[0]}")]
     if not isinstance(data, dict):
         return [("warn", "Q4", "テーラリングが項目の形でない（items と activities を持つ）")]
+    import customer_words
     project, tbl = case_type.load(root), table(root)
     docs = {str(d.get("id")): d for d in catalog.get("documents") or [] if isinstance(d, dict) and d.get("id")}
     planned = {n for r in tbl.get("rules") or [] if isinstance(r, dict) for n in r.get("docs") or []}   # まだ目録に無い文書（P04 など）
     out: list[tuple[str, str, str]] = []
     copies: list[str] = []
+    if data.get("words") is not None:
+        out += [("warn", "Q4", m) for m in customer_words.words_issues(data["words"])]
     for key, field in (("items", "doc"), ("activities", "activity")):
         v = data.get(key)
         if v in (None, []):
@@ -312,6 +316,8 @@ def dump(data: dict, names: dict[str, str]) -> str:
             flow = yaml.safe_dump(r, allow_unicode=True, sort_keys=False, default_flow_style=True, width=1 << 30).strip()
             label = names.get(_s(r.get("doc")), "")
             out.append(f"  - {flow}" + (f"  # {label}" if label else ""))
+    if data.get("words"):   # 案件の語はそのまま残す
+        out.append(yaml.safe_dump({"words": data["words"]}, allow_unicode=True, sort_keys=False, width=1 << 30).rstrip("\n"))
     return "\n".join(out) + "\n"
 
 
@@ -360,7 +366,7 @@ def init(root: pathlib.Path, force: bool = False) -> list[str]:
                 lst.append(make(x))
                 added.append(name)
     (root / FILE).parent.mkdir(parents=True, exist_ok=True)
-    (root / FILE).write_text(dump({"items": items, "activities": acts}, _names(catalog)), encoding="utf-8")
+    (root / FILE).write_text(dump({"items": items, "activities": acts, "words": load(root).get("words")}, _names(catalog)), encoding="utf-8")
     return added
 
 

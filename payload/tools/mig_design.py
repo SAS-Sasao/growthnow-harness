@@ -208,7 +208,8 @@ def derived(key: str, doc: dict, data: dict | None) -> list[dict] | None:
                 un = [m for m in rows if _s(m.get("unmapped"))]
                 out.append({"_entity": nm.get(en, en) if en else "（エンティティに無い）", "_old": "・".join(olds) or _s(st.get("source")) or "—",
                             "_set": _s(st.get("name")) or sid, "_rows": f"{len(rows)} 行" if rows else "まだ無い",
-                            "_unmapped": f"{len(un)} 項目" if un else "無し"})
+                            "_unmapped": f"{len(un)} 項目" if un else "未確認（表の定義を受け取った後に数える）" if any(
+                                "TBD" in (_s(m.get("old_table")), _s(m.get("old_field"))) for m in rows) else "無し"})
         return out
     if key == "_md_rules":
         return [dict(r, _sets=_sets_text(r.get("sets"), doc, nm)) for r in _rows(doc.get("rules"))]

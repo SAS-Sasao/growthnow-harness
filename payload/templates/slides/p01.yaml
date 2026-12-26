@@ -462,13 +462,13 @@ slides:
     places:
       PP.1: {place: この資料の表紙と目次}
       PP.2.3: {place: この資料の「目的」の枚（行政機関の政策の中での位置付けは無い）, part: false}
-      PP.3.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）の to_be, part: false}
+      PP.3.2: {place: DOC-R01 第 3 部（業務要件と業務フロー）の新しい業務の流れ, part: false}
       PP.4: {place: DOC-R02 第 1 部（システム化の範囲）・第 4 部（アーキテクチャ全体図）}
       PP.4.1: {place: DOC-R02 第 4 部（アーキテクチャ全体図）}
-      PP.4.1.1: {place: DOC-R02 第 4 部（アーキテクチャ全体図）の AR}
+      PP.4.1.1: {place: DOC-R02 第 4 部（アーキテクチャ全体図）の構成要素}
       PP.4.1.2: {place: DOC-R02 第 2 部（機能要件）}
-      PP.5.2: {place: この資料の「目的」の枚の測り方（データ利活用の効果の指標は原本に無い）, part: false}
-      PP.8.1: {place: この資料の「見積」の枚（システムごと・年度ごとの内訳は原本に無い）, part: false}
+      PP.5.2: {place: この資料の「目的」の枚の測り方（データ利活用の効果の指標は書いていない）, part: false}
+      PP.8.1: {place: この資料の「見積」の枚（システムごと・年度ごとの内訳は書いていない）, part: false}
       PP.8.2: {place: この資料の「見積」の枚（同上）, part: false}
 
   # PJ 運営の記載事項（templates/checklists/pj-management.yaml）を、どの枚に書くかの表（付録）

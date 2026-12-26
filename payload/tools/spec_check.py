@@ -65,7 +65,7 @@
      N3 生成した成果物一覧（DOC-X01）で作成する顧客提示の成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
-     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml。内部管理と _ で始まるファイルは見ない）
+     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml と、案件の tailoring.yaml の words。目録の向き先が社内の文書と内部管理は見ない）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
@@ -1503,7 +1503,7 @@ def check_definitions(repo: Repo, rep: Report):
             if did not in docs:
                 rep.err("N4", rel, f"documents の {n} 件目の id が目録に無い（{did or '空'}）")
                 continue
-            words = customer_words.find(yaml.safe_dump(row, allow_unicode=True), repo.root, definition=True)
+            words = customer_words.find(customer_words.values_of(row), repo.root, definition=True)
             if words:
                 rep.warn("N4", rel, f"{did} に社内の語がある（{'・'.join(words[:8])}）。定義書は発注元と合意する文書なので中身の言葉で書く")
             numbers = {str(p.get("part")) for p in docs[did].get("parts") or [] if isinstance(p, dict)}
@@ -2435,7 +2435,7 @@ def check_subsystems(repo: "Repo", rep: Report):
 
 
 def check_customer_words(repo: Repo, rep: Report):
-    """N5 客先向けの生成物に社内の語がある（tools/customer_words.py）。"""
+    """N5 客先向けの生成物に社内の語か壊れた文がある（tools/customer_words.py）。"""
     out = repo.root / DP.OUT
     if not out.is_dir():
         return
@@ -2443,7 +2443,7 @@ def check_customer_words(repo: Repo, rep: Report):
     import tailor
     internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if tailor.info(d).get("show") == "内部管理"}
     for rel, words in customer_words.scan(out, internal, repo.root).items():
-        rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す")
+        rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語か、番号を消した跡の壊れた文がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す。この案件で出してよい語は {tailor.FILE} の words の allow に書く")
 
 
 def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None,

@@ -1965,8 +1965,9 @@ def fig_process_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=No
     if any(c["n"] == 0 for c in cols):
         notes.append("手順の無い業務: " + "・".join(label_of(c["bp"], "name", "id") for c in cols if c["n"] == 0)
                      + "（flow も system_scope も無い）")
+    who = [f"{lanes[k]['org']} {lanes[k]['role']}" for k in order]   # 手順の記載が無い業務だけのときは空
     label = ("業務の全体の流れ。業務は " + "→".join(nid(label_of(c['bp'], 'name'), c['bp'].get('id')) for c in cols)
-             + "。行は担当で、" + "・".join(f"{lanes[k]['org']} {lanes[k]['role']}" for k in order) + "。")
+             + "。" + (f"行は担当で、{'・'.join(who)}。" if who else ""))
     return f.wrap(W, H, label, purpose=purpose, detail=detail or "各業務の業務フローと手順の表", notes=notes,
                   fig_id="fig-process-map")
 
@@ -2489,7 +2490,7 @@ def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, 
                 e = edges[nd["edge"]]
                 rows = e["rows"]
                 tip = " / ".join(f"{norm(t_.get('from'))} → {norm(t_.get('to'))}: {norm(t_.get('trigger'))}"
-                                 f"（{norm(t_.get('by'))}）" + (f" 問合せ {keep_ids(t_.get('inquiry'))}"
+                                 + (f"（{norm(t_['by'])}）" if norm(t_.get("by")) else "") + (f" 問合せ {keep_ids(t_.get('inquiry'))}"
                                                               if t_.get("inquiry") else "") for t_ in rows)
                 f.add(f"<g><title>{esc(tip)}</title>")
                 yy = t + 2
@@ -2515,7 +2516,8 @@ def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, 
             notes.append(f"原本の注記: {m['stt'].get('note')}")
         out.append(f.wrap(W, H, f"{nid(label_of(bp, 'name'), bp.get('id'))}の状態の遷移。状態は "
                           + "、".join(order) + f"。遷移は {len(m['trs'])} 本"
-                          + (f"、判断は {ndec} 個" if ndec else "") + "。終わりの状態は " + "・".join(m["finals"]) + "。",
+                          + (f"、判断は {ndec} 個" if ndec else "") + "。"
+                          + (f"終わりの状態は {'・'.join(m['finals'])}。" if m["finals"] else ""),
                           purpose=purpose, detail=detail, notes=notes, fig_id=f"fig-states-{bp.get('id')}"))
     return "".join(out)
 
@@ -4590,8 +4592,8 @@ def _fig_mgmt_flow(skey: str, data: dict, *, doc_id: str, purpose=None, detail=N
     bottom = top + h
     for i, r in enumerate(rows):
         yy = top + h + 8
-        yy += f.text(xs[i] + 2, yy, f"場: {norm(r.get('place')) or '未定'}", size=10.5, weight=700,
-                     fill=WARN if not norm(r.get("place")) else T, width=BW - 4) + 2
+        if norm(r.get("place")):   # 場も期限も、書いてある段だけに出す
+            yy += f.text(xs[i] + 2, yy, f"場: {norm(r.get('place'))}", size=10.5, weight=700, fill=T, width=BW - 4) + 2
         if norm(r.get("within")) and norm(r.get("within")) != "—":
             yy += f.text(xs[i] + 2, yy, f"期限: {norm(r.get('within'))}", size=10, fill=M, width=BW - 4) + 2
         bottom = max(bottom, yy)

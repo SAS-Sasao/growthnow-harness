@@ -2370,7 +2370,7 @@ def decisions_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
 
 
 # ---------------------------------------------------------------- 成果物一覧（DOC-X01）
-STAGE_ORDER = "XPRDTBI"
+STAGE_ORDER = "XPRDTBIO"
 LIST_COLS = [("id", "ID", 14), ("name", "名前", 30), ("summary", "記載概要", 56), ("stage", "工程", 9), ("formats", "形式", 10), ("template", "様式", 34),
              ("sources", "元の YAML", 40), ("status", "状態", 10), ("approved", "承認済みの版", 13), ("date", "最終の生成日", 12),
              ("refs", "外部の番号", 12), ("files", "ファイル", 44)]
@@ -2898,7 +2898,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         elif "xlsx" in fmts and not form and d.get("xlsx") == "stage_report":   # テスト結果報告書（段ごとに 1 ファイル。tools/stage_report.py）
             import stage_report
             books, w = stage_report.build(root, d, (out / stem).parent, today, ver, project.get("name", ""),
-                                         names=lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x))
+                                         names=lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x),
+                                         folder=(lambda lv: out / DP.level_doc_dir(d, lv)) if d.get("per_level") else None)
             warnings += [f"{d['id']}: {x}" for x in w]
             files += [p.relative_to(out).as_posix() for p in books]
         elif "xlsx" in fmts and not form and d.get("xlsx") == "phases":   # フェーズ完了台帳（tools/phase_close.py）

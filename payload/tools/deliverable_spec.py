@@ -40,9 +40,9 @@ COMMON_NOTES = (
     "担当と納期は PJ 計画書（DOC-P01）の体制と WBS で決める。納入の方法と部数、検査の手続きは、契約の納入と検査の条で決める。",
     "管理文書は検収の対象にしない。課題とリスクは、発注元と共有するものだけがこの定義の範囲である。",
 )
-STAGE_ORDER = "XPRDTBI"   # 成果物一覧の並び（tools/render.py の STAGE_ORDER と同じ。test で確かめる）
+STAGE_ORDER = "XPRDTBIO"   # 成果物一覧の並び（tools/render.py の STAGE_ORDER と同じ。test で確かめる）
 FORMAT_JA = {"html": "HTML", "pptx": "PowerPoint", "xlsx": "Excel", "docx": "Word"}
-KIND_OF_STAGE = {"要件定義": "要件定義", "設計": "基本設計", "テスト": "基本設計"}   # tools/wbs_catalog.py と同じ（目録の wbs_phase が勝つ）
+KIND_OF_STAGE = {"要件定義": "要件定義", "設計": "基本設計", "テスト": "基本設計", "運用保守": "移行"}   # tools/wbs_catalog.py と同じ（目録の wbs_phase が勝つ）
 
 
 def _s(v) -> str:

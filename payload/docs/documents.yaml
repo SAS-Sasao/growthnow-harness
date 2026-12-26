@@ -34,6 +34,8 @@
 #   出さない文書はファイル名を _ で始め、tools/build_pages.py が除く（成果物一覧と関連の図には出す）。audience: 社内 の文書は「出さない」で固定する。
 # - wbs_phase: WBS（wbs_plan.py from-catalog）で置く工程（要件定義 / 基本設計 / 詳細設計 / 移行 / PJ管理。PJ管理は工程をまたぐ PJ 管理の文書で、大日程の PJ 管理のフェーズに置く）。書かなければ stage から（設計・テストは基本設計）
 # - wbs_rows: WBS の行を章の範囲で分ける並び（目次の自然な区切りがある要件定義の文書だけに書く。上限 3。書かなければ 1 行）。案件は plan.yaml の wbs.doc_rows で変える
+# - wbs_at: WBS の行を工程ごとに分ける並び（[{phase, label}]。例 運用・保守設計書の初版と最終版）。per_level: true の文書は、テストの段ごとに 1 行
+# - per_level: テストの段 1 つで 1 ファイルにする文書。ファイルはその段のフォルダに置く（40-テスト/{段}/{文書のフォルダ}/）
 # - wbs_team: WBS の行の担当のチーム（plan.yaml の team の役割に含む言葉の並び。定義 1.2 の作るチーム）。書かなければ工程のチーム
 #   提案書（DOC-P04）は出さない（templates/standards/tailoring-defaults.yaml）
 # - split: サブシステムごとに分けて作る（tools/subsystems.py）。overview（全体の版の 0 章の名前）・rows（サブシステム別の版で行を絞る章）・
@@ -64,6 +66,7 @@ legend:
     T: テスト
     B: 実装
     I: インフラ
+    O: 運用保守
   numbers:
     "00": その工程の文書をまとめた 1 冊
     01-09: 主な文書（業務ごとの基本設計書 DOC-D03 は 1 業務 1 ファイルで、成果物一覧には「基本設計書（N 件）」の 1 行にまとめ、業務の一覧へリンクする）
@@ -97,7 +100,7 @@ legend:
     T: 40-テスト
     B: 50-実装
     migration: 60-移行       # 文書の folder: migration（移行計画書・移行手順書）。移行の設計とテストは設計・テストの段に置く
-    operation: 70-運用保守   # 文書の folder: operation（運用と保守の文書のため空けておく）
+    operation: 70-運用保守   # 文書の folder: operation（運用と保守の文書）
     supplement: 00-共通/補足資料
     other: 90-その他
   # 工程の文字に専用のフォルダが無い文書（インフラの I）は、phase の工程に置く（tools/deliverable_paths.py の BY_PHASE と同じ）。
@@ -162,7 +165,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml, kickoff.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml, kickoff.yaml, test-results.yaml, test-counts.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -180,6 +183,8 @@ layout:
     06-tests: [integration-tests.yaml, external-tests.yaml, system-tests.yaml, acceptance-tests.yaml]
     07-infra: [infra-design.yaml]
     08-migration: [migration-design.yaml, migration-mapping.yaml, migration-tools.yaml, incompatibilities.yaml, conversion.yaml]
+  docs/03-operations:
+    .: [operations.yaml, ops-procedures.yaml, user-manual.yaml, handover.yaml]
 
 documents:
   - id: DOC-X01
@@ -340,6 +345,7 @@ documents:
       - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
       - {to: DOC-I01, what: 非機能要件と方式の案からインフラの方針を起こす}
       - {to: DOC-R04, what: 機能要件と業務から、業務が扱うデータのまとまりと関連を起こす}
+      - {to: DOC-O01, what: 非機能要件の可用性・性能・バックアップを運用と保守の約束にする}
     file_name: システム要件定義書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/r02.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は機能要件（業務単位）・画面一覧・画面の遷移・状態のシート（tools/req_sheet.py。2026-12-20）
@@ -695,6 +701,7 @@ documents:
     feeds:
       - {to: DOC-D02, what: 方式の層に沿ってモジュールを分ける}
       - {to: DOC-D03, what: 横断的な決め事（認証・ログ・エラー）を業務の設計の前提にする}
+      - {to: DOC-O01, what: 方式の監視・バックアップ・異常時の戻し方を運用の作業にする}
     file_name: 方式設計書
     stage: 設計
     formats: [html, pptx]   # pptx は templates/slides/d01.yaml（Word はやめた。2026-12-19 オーナー決定）
@@ -1044,6 +1051,8 @@ documents:
     name: バッチ詳細設計書
     summary: "バッチごとの詳細設計書（1 バッチ 1 ファイル）。概要・起動・入力・処理の手順・出力・エラーと再実行"
     purpose: "1 つのバッチについて、いつ動き、何を読んでどの順に処理し、失敗したらどう戻すかを決めるための設計書である。"
+    feeds:
+      - {to: DOC-O02, what: バッチの失敗のときの戻し方と再実行を手順にする}
     readers:
       - {who: 開発の担当, why: そのバッチを実装する}
       - {who: 運用の担当, why: 失敗のときの再実行の仕方を知る}
@@ -1061,6 +1070,8 @@ documents:
     name: 画面詳細設計書
     summary: "画面ごとの詳細設計書（1 画面 1 ファイル）。概要・レイアウト・項目定義（入力・表示）・検索条件と一覧（列・並び順・件数）・動き（ボタンとイベントと呼ぶ API・機能）・メッセージ"
     purpose: "1 つの画面について、何をどこに置き、どの項目に何を入れられ、ボタンを押すと何が起きてどこへ移るかを決めるための設計書である。"
+    feeds:
+      - {to: DOC-O03, what: 画面の入り方と操作を利用者の操作の手引きにする}
     readers:
       - {who: 開発の担当, why: その画面を実装する}
       - {who: 発注元の業務の担当, why: 項目と入力のチェック・メッセージが業務と合っているかを確かめる}
@@ -1686,6 +1697,7 @@ documents:
     phase: 要件定義   # 関連の図の列は作る工程（stage と同じ）。依存の線が左 → 右になる（親の決定 104。前は確かめる工程の列に置いていた）
     feeds:
       - {to: DOC-T02, what: 総合テスト計画の観点を要件ごとに並べる}
+      - {to: DOC-T21, what: 段ごとの終了基準を完了の判定に使う}
     test_level: テスト計画   # 確かめる段（置き場所。tools/deliverable_paths.py）
     file_name: 全体テスト計画書
     stage: 要件定義   # 要件の承認（req/vN）で承認する（成果物 ID の工程の文字は T だが、作るのは要件定義）
@@ -2400,3 +2412,123 @@ documents:
         keys: [contacts]
         figures: []
         no_figure: "連絡先の表"
+
+  - id: DOC-O01
+    map_group: 運用と保守
+    folder: operation   # 70-運用保守
+    name: 運用・保守設計書
+    summary: "稼働の後の運用と保守。受け持ち、サービスの時間、体制と連絡先、作業の一覧、監視と障害の対応、サービスレベル、保守の範囲、変更とリリース、報告と見直し"
+    purpose: "稼働の後に、誰が・いつ・何をして新しいシステムを動かし続けるかを、発注元・運用の担当・開発側で合意するための設計書である。運用と保守の受け持ちの境目、障害のときの連絡と復旧の目標、保守の契約で直す範囲をここで決める。"
+    readers:
+      - {who: 発注元の情報システムの責任者, why: 受け持ちの境目・サービスの時間・復旧の目標を確かめ、承認する}
+      - {who: 運用の担当, why: 毎日の作業と、知らせが来たときに自分がすることを知る}
+      - {who: 保守の担当, why: 保守の契約で直す範囲と、変更を本番に入れる流れを知る}
+    phase: 運用保守
+    due: [総合テスト, テスト]
+    wbs_at:   # 初版は設計の段で、最終版は稼働の前に書く
+      - {phase: 基本設計, label: 初版}
+      - {phase: 移行, label: 最終版}
+    feeds:
+      - {to: DOC-O02, what: 手順書の要る作業を手順にする}
+      - {to: DOC-O11, what: 受け取る側の体制と作業を引き継ぐ}
+    file_name: 運用・保守設計書
+    stage: 運用保守
+    formats: [html, pptx]
+    template: 自前の様式（templates/slides/o01.yaml）
+    parts:
+      - {part: "1", name: 運用と保守の全体, lead: "稼働の後に誰が何を受け持つかと、対象外を示す。後の章は、運用（2〜6 章）と保守（7〜9 章）に分かれる。", expects: [docs/03-operations/operations.yaml], keys: [overview], figures: [], no_figure: "受け持ちの表"}
+      - {part: "2", name: サービスの時間, lead: "利用できる時間と、計画して止める時間を示す。", expects: [docs/03-operations/operations.yaml], keys: [calendar], figures: [], no_figure: "時間の一覧"}
+      - {part: "3", name: 運用の体制と連絡先, lead: "役割ごとの担当・連絡できる時間・連絡の手段を示す。", expects: [docs/03-operations/operations.yaml], keys: [org], figures: [], no_figure: "役割と連絡先の一覧"}
+      - {part: "4", name: 作業の一覧, lead: "運用と保守の作業の全件である。手順書が「要」の作業の手順は、運用手順書（DOC-O02）にある。", expects: [docs/03-operations/operations.yaml], keys: [tasks], figures: [], no_figure: "作業の一覧"}
+      - {part: "5", name: 監視と障害の対応, lead: "監視の知らせが来た後に、誰が最初に見て、どう直し、いつ上に上げるかを示す。監視の項目の設計はインフラ設計書（DOC-I02）にある。", expects: [docs/03-operations/operations.yaml], keys: [alerts, incident], figures: [], no_figure: "知らせごとの対応と、重さごとの目標の表"}
+      - {part: "6", name: サービスレベル, lead: "約束する値の測り方と報告を示す。値は非機能要件で決めたものである。", expects: [docs/03-operations/operations.yaml], keys: [service_levels], figures: [], no_figure: "値の一覧"}
+      - {part: "7", name: 保守の範囲, lead: "保守の契約で行う作業と、開発の契約で無償で直す作業の境目を示す。", expects: [docs/03-operations/operations.yaml], keys: [maintenance], figures: [], no_figure: "作業と契約の対応の表"}
+      - {part: "8", name: 保守の作業, lead: "保守の作業は 4 章の一覧のうち、区分が「保守」の行である。", expects: [docs/03-operations/operations.yaml], keys: [tasks], figures: [], no_figure: "作業の一覧"}
+      - {part: "9", name: 変更とリリース, lead: "変更の依頼から、承認を経て本番に入るまでの段を示す。", expects: [docs/03-operations/operations.yaml], keys: [releases], figures: [], no_figure: "段の一覧"}
+      - {part: "10", name: 報告と見直し, lead: "報告の時期・項目・報告先を示す。", expects: [docs/03-operations/operations.yaml], keys: [review], figures: [], no_figure: "報告の一覧"}
+
+  - id: DOC-O02
+    map_group: 運用と保守
+    folder: operation   # 70-運用保守
+    name: 運用手順書
+    summary: "稼働の後にくり返す作業の手順。作業ごとの事前条件・操作・期待値・失敗のときの対応・完了条件と、結果を書く欄"
+    purpose: "稼働の後にくり返す作業を、担当が替わっても同じ手順と同じ確かめ方で行うための手順書である。1 作業を 1 枚のシートにし、作業のたびに写しを作って結果を書く。切り替えの当日の手順は移行手順書（DOC-P06）にある。"
+    readers:
+      - {who: 運用の担当, why: 作業の前に満たす条件・操作・期待値を知り、結果を書く}
+      - {who: 運用の責任者, why: 作業が手順どおりに終わったかを、書かれた結果で確かめる}
+    phase: 運用保守
+    due: [総合テスト, テスト]
+    feeds: [{to: DOC-O11, what: 手順を使って引き継ぐ}]
+    file_name: 運用手順書
+    stage: 運用保守
+    formats: [xlsx]
+    template: 自前の様式（作業の一覧と 1 作業 1 シート。tools/ops_docs.py）
+    xlsx: ops_procedures
+    parts:
+      - {part: "1", name: 作業の一覧, lead: "手順のある作業の一覧である。", expects: [docs/03-operations/ops-procedures.yaml], keys: [items], figures: [], no_figure: "一覧"}
+      - {part: "2", name: 作業ごとの手順, lead: "1 作業を 1 シートにした手順である。", expects: [docs/03-operations/ops-procedures.yaml], keys: [items], figures: [], no_figure: "手順の表"}
+
+  - id: DOC-O03
+    map_group: 運用と保守
+    folder: operation   # 70-運用保守
+    name: 操作マニュアル
+    summary: "利用者がしたいことごとの画面の操作。画面の入り方、操作と画面の動き、困ったときの答え"
+    purpose: "業務の担当が、したいことから画面の操作を引けるようにするためのマニュアルである。画面の順でなく、業務でしたいことの順に並べる。画面の項目の細かい決まりは画面詳細設計書（DOC-D23）にある。"
+    readers:
+      - {who: 業務の担当（利用者）, why: したいことの操作を引き、画面の動きと見比べながら進める}
+      - {who: 教育と問い合わせの担当, why: 教育の教材と、問い合わせへの答えに使う}
+    phase: 運用保守
+    due: [移行, リリース, 受入テスト]
+    feeds: [{to: DOC-O11, what: 利用者への教育と問い合わせの対応を引き継ぐ}]
+    file_name: 操作マニュアル
+    stage: 運用保守
+    formats: [html, pptx]
+    template: 自前の様式（templates/slides/o03.yaml）
+    parts:
+      - {part: "1", name: はじめに, lead: "この本で分かることと、画面の入り方・問い合わせの窓口を示す。", expects: [docs/03-operations/user-manual.yaml], keys: [intro], figures: [], no_figure: "使い方の説明"}
+      - {part: "2", name: したいことごとの操作, lead: "業務でしたいことごとに、操作とその後の画面の動きを順に示す。", expects: [docs/03-operations/user-manual.yaml], keys: [items], figures: [], no_figure: "操作の表。画面の絵は画面詳細設計書（DOC-D23）"}
+      - {part: "3", name: 困ったとき, lead: "よくある質問と答えを示す。", expects: [docs/03-operations/user-manual.yaml], keys: [faq], figures: [], no_figure: "質問と答えの一覧"}
+
+  - id: DOC-O11
+    map_group: 運用と保守
+    folder: operation   # 70-運用保守
+    name: 引継ぎ一覧
+    summary: "開発側から運用と保守の担当へ引き渡す物の全件。成果物・ソースコード・鍵とアカウントの置き場所・残っている課題と、受け取りの記録"
+    purpose: "開発側から運用と保守の担当へ引き渡す物を 1 件も落とさず、受け取った側が自分で作業できることを確かめるための一覧である。引き継ぐ期間・方法・終わりの条件をここで決め、1 件ごとに受け取りを記録する。"
+    readers:
+      - {who: 運用と保守の担当（受け取る側）, why: 受け取る物と置き場所を知り、受け取りと理解度を記録する}
+      - {who: 発注元の責任者, why: 引継ぎが終わったかと、残っている課題を確かめる}
+    phase: 運用保守
+    due: [移行, リリース]
+    file_name: 引継ぎ一覧
+    stage: 運用保守
+    formats: [xlsx]
+    template: 自前の様式（引継ぎの計画と引き渡す物の一覧。tools/ops_docs.py）
+    xlsx: handover
+    parts:
+      - {part: "1", name: 引継ぎの計画, lead: "誰から誰へ、いつ、どの方法で引き継ぐかを示す。", expects: [docs/03-operations/handover.yaml], keys: [plan], figures: [], no_figure: "計画の表"}
+      - {part: "2", name: 引き渡す物, lead: "引き渡す物の全件と受け取りの記録である。", expects: [docs/03-operations/handover.yaml], keys: [items, received], figures: [], no_figure: "一覧"}
+
+  - id: DOC-T21
+    name: テスト結果報告書
+    summary: "テストの段ごとの結果。完了の判定、終了基準ごとの結果と根拠、実施と合格の数、不具合の件数と残る不具合の扱い、計画との差、教訓"
+    purpose: "テストの段を終えて次へ進んでよいかを、発注元と開発側で判定するための報告書である。全体テスト計画書で決めた終了基準を 1 件ずつ満たしたかと、残る不具合を誰がどう受け入れたかを示す。段 1 つにつき 1 ファイルを作る。"
+    readers:
+      - {who: 発注元の責任者, why: 終了基準の結果と残る不具合の影響を確かめ、次へ進むことを承認する}
+      - {who: 開発側の PM とテストの担当, why: 計画との差と教訓を次の段に引き継ぐ}
+    phase: テスト
+    due: 段ごと
+    per_level: true   # テストの段 1 つで 1 ファイル。その段のフォルダに置く（deliverable_paths.level_doc_dir）
+    feeds: [{to: DOC-P16, what: 段の完了の根拠にする}]
+    file_name: テスト結果報告書
+    stage: テスト
+    formats: [xlsx]
+    template: 自前の様式（段ごとに 1 ファイル。tools/stage_report.py）
+    xlsx: stage_report
+    parts:
+      - {part: "1", name: 判定, lead: "段を終えてよいかの判定である。", expects: [docs/00-project/test-results.yaml], keys: [stages], figures: [], no_figure: "判定の表"}
+      - {part: "2", name: 終了基準, lead: "終了基準ごとの結果と根拠である。", expects: [docs/00-project/test-results.yaml], keys: [stages], figures: [], no_figure: "一覧"}
+      - {part: "3", name: 実施と合格の数, lead: "計画・実施・合格の数である。", expects: [docs/00-project/test-results.yaml], keys: [stages], figures: [], no_figure: "数の表"}
+      - {part: "4", name: 不具合, lead: "重要度ごとの件数と、残る不具合の扱いである。", expects: [docs/00-project/test-results.yaml], keys: [stages], figures: [], no_figure: "数の表"}
+      - {part: "5", name: 計画との差, lead: "計画から変わったことと、妨げである。", expects: [docs/00-project/test-results.yaml], keys: [stages], figures: [], no_figure: "一覧"}
+      - {part: "6", name: 教訓, lead: "次に引き継ぐことである。", expects: [docs/00-project/test-results.yaml], keys: [stages], figures: [], no_figure: "一覧"}

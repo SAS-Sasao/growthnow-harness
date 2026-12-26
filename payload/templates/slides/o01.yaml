@@ -1,0 +1,314 @@
+document:
+  id: DOC-O01
+  title: 運用・保守設計書（スライド）
+  file_name: 運用・保守設計書
+slides:
+- type: chapter
+  title: 運用と保守の全体
+- type: table
+  lead: 稼働の後に、誰が運用と保守の何を受け持つかを示す。
+  title: 受け持ち {n} 件
+  label: 受け持ち
+  source: docs/03-operations/operations.yaml
+  path: overview.parties
+  columns:
+  - key: who
+    label: 受け持つ人
+    width: 3
+  - key: operation
+    label: 運用で行うこと
+    width: 4.6
+  - key: maintenance
+    label: 保守で行うこと
+    width: 4.6
+  detail: DOC-O01 第 1 部
+  source_label: operations.yaml の overview.parties
+- type: table
+  lead: この設計書で決めないものを示す。受け持つ相手は、それぞれの契約で決める。
+  title: 対象外 {n} 件
+  label: 対象外
+  source: docs/03-operations/operations.yaml
+  path: overview.excluded
+  columns:
+  - key: .
+    label: 対象外
+    width: 12
+  detail: DOC-O01 第 1 部
+  source_label: operations.yaml の overview.excluded
+- type: chapter
+  title: 運用
+- type: table
+  lead: 利用できる時間と、計画して止める時間を示す。
+  title: サービスの時間 {n} 件
+  label: サービスの時間
+  source: docs/03-operations/operations.yaml
+  path: calendar
+  columns:
+  - key: what
+    label: 対象
+    width: 3
+  - key: hours
+    label: 使える時間
+    width: 4.5
+  - key: stop
+    label: 計画停止
+    width: 4.5
+  detail: DOC-O01 第 2 部
+  source_label: operations.yaml の calendar
+- type: table
+  lead: 役割ごとの担当と、連絡できる時間・手段を示す。
+  title: 運用の体制と連絡先 {n} 件
+  label: 運用の体制と連絡先
+  source: docs/03-operations/operations.yaml
+  path: org
+  columns:
+  - key: role
+    label: 役割
+    width: 2.2
+  - key: who
+    label: 担当
+    width: 2.4
+  - key: duty
+    label: すること
+    width: 4
+  - key: when
+    label: 連絡できる時間
+    width: 2
+  - key: means
+    label: 連絡の手段
+    width: 1.6
+  detail: DOC-O01 第 3 部
+  source_label: operations.yaml の org
+- type: table
+  lead: 運用の作業の全件である。手順書が「要」の作業の手順は、運用手順書（DOC-O02）にある。
+  title: 運用の作業 {n} 件
+  label: 運用の作業
+  source: docs/03-operations/operations.yaml
+  path: tasks
+  columns:
+  - key: id
+    label: ID
+    width: 0.8
+  - key: name
+    label: 作業
+    width: 2.8
+  - key: kind
+    label: 区分
+    width: 0.9
+  - key: when
+    label: 行うとき
+    width: 1.8
+  - key: who
+    label: 行う人
+    width: 1.8
+  - key: procedure
+    label: 手順書
+    width: 0.9
+  - key: record
+    label: 記録を残す所
+    width: 1.8
+  - key: refs
+    label: 関わる設計
+    width: 1.5
+  detail: DOC-O01 第 4 部
+  source_label: operations.yaml の tasks
+  where:
+    area: ^運用
+- type: table
+  lead: 監視の知らせが来た後に、誰が最初に見て、どう直し、いつ上に上げるかを示す。
+  title: 監視の知らせと対応 {n} 件
+  label: 監視の知らせと対応
+  source: docs/03-operations/operations.yaml
+  path: alerts
+  columns:
+  - key: id
+    label: ID
+    width: 0.8
+  - key: what
+    label: 監視すること
+    width: 2.2
+  - key: threshold
+    label: しきい値
+    width: 2.2
+  - key: notify
+    label: 知らせる先
+    width: 1.6
+  - key: first
+    label: 最初に見る人
+    width: 1.6
+  - key: action
+    label: 対応
+    width: 1.7
+  - key: escalate
+    label: 上に上げる条件
+    width: 2.4
+  detail: DOC-O01 第 5 部
+  source_label: operations.yaml の alerts
+- type: table
+  lead: 障害の重さごとに、初報と復旧の目標の時間を示す。
+  title: 障害の重さと復旧の目標 {n} 段
+  label: 障害の重さと復旧の目標
+  source: docs/03-operations/operations.yaml
+  path: incident.severity
+  columns:
+  - key: level
+    label: 重さ
+    width: 1.2
+  - key: definition
+    label: どんな障害か
+    width: 4.4
+  - key: first_report
+    label: 初報
+    width: 1.6
+  - key: recover
+    label: 復旧の目標
+    width: 1.8
+  - key: report_to
+    label: 知らせる相手
+    width: 3
+  detail: DOC-O01 第 5 部
+  source_label: operations.yaml の incident.severity
+- type: table
+  lead: 障害に気づいてから復旧するまでに、誰が何をするかを順に示す。
+  title: 障害の連絡と復旧の流れ {n} 段
+  label: 障害の連絡と復旧の流れ
+  source: docs/03-operations/operations.yaml
+  path: incident.flow
+  columns:
+  - key: step
+    label: 段
+    width: 1.8
+  - key: who
+    label: 行う人
+    width: 2.4
+  - key: what
+    label: すること
+    width: 6
+  - key: within
+    label: 期限
+    width: 1.8
+  detail: DOC-O01 第 5 部
+  source_label: operations.yaml の incident.flow
+- type: table
+  lead: 約束する値の測り方と報告を示す。値は非機能要件で決めたものである。
+  title: サービスレベル {n} 件
+  label: サービスレベル
+  source: docs/03-operations/operations.yaml
+  path: service_levels
+  columns:
+  - key: nf
+    label: 非機能要件
+    width: 3.4
+  - key: what
+    label: 約束すること
+    width: 2.6
+  - key: measure
+    label: 測り方
+    width: 4
+  - key: report
+    label: 報告
+    width: 2
+  detail: DOC-O01 第 6 部
+  source_label: operations.yaml の service_levels
+- type: chapter
+  title: 保守
+- type: table
+  lead: 保守の契約で行う作業と、開発の契約で無償で直す作業の境目を示す。
+  title: 保守の範囲 {n} 件
+  label: 保守の範囲
+  source: docs/03-operations/operations.yaml
+  path: maintenance.items
+  columns:
+  - key: what
+    label: 作業
+    width: 3.6
+  - key: in_scope
+    label: 受け持つ契約
+    width: 2.6
+  - key: who
+    label: 行う人
+    width: 2
+  - key: condition
+    label: 条件
+    width: 4
+  detail: DOC-O01 第 7 部
+  source_label: operations.yaml の maintenance.items
+- type: table
+  lead: 保守の作業の全件である。
+  title: 保守の作業 {n} 件
+  label: 保守の作業
+  source: docs/03-operations/operations.yaml
+  path: tasks
+  columns:
+  - key: id
+    label: ID
+    width: 0.8
+  - key: name
+    label: 作業
+    width: 2.8
+  - key: kind
+    label: 区分
+    width: 0.9
+  - key: when
+    label: 行うとき
+    width: 1.8
+  - key: who
+    label: 行う人
+    width: 1.8
+  - key: procedure
+    label: 手順書
+    width: 0.9
+  - key: record
+    label: 記録を残す所
+    width: 1.8
+  - key: refs
+    label: 関わる設計
+    width: 1.5
+  detail: DOC-O01 第 8 部
+  source_label: operations.yaml の tasks
+  where:
+    area: ^保守
+- type: table
+  lead: 変更の依頼から、承認を経て本番に入るまでの段を示す。
+  title: 変更とリリース {n} 段
+  label: 変更とリリース
+  source: docs/03-operations/operations.yaml
+  path: releases
+  columns:
+  - key: step
+    label: 段
+    width: 2.4
+  - key: who
+    label: 行う人
+    width: 2.4
+  - key: what
+    label: すること
+    width: 4.8
+  - key: judge
+    label: 承認する人
+    width: 2.4
+  detail: DOC-O01 第 9 部
+  source_label: operations.yaml の releases
+- type: chapter
+  title: 報告と見直し
+- type: table
+  lead: 報告の時期・項目・報告先を示す。
+  title: 報告と見直し {n} 件
+  label: 報告と見直し
+  source: docs/03-operations/operations.yaml
+  path: review
+  columns:
+  - key: what
+    label: 報告
+    width: 2.6
+  - key: when
+    label: 時期
+    width: 1.8
+  - key: items
+    label: 項目
+    width: 5
+  - key: to
+    label: 報告先
+    width: 2.8
+  detail: DOC-O01 第 10 部
+  source_label: operations.yaml の review

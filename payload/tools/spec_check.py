@@ -1400,7 +1400,7 @@ def check_decisions(repo: Repo, rep: Report):
             rep.warn("C2", DECISIONS, f"{d.get('id')} に影響を受ける ID（affects）が無い")
 
 
-DOC_ID_RE = re.compile(r"DOC-[XPRDTBI]\d{2}(-(DS|IPA|C\d+))?")
+DOC_ID_RE = re.compile(r"DOC-[XPRDTBIO]\d{2}(-(DS|IPA|C\d+))?")
 
 
 def check_doc_ids(repo: Repo, rep: Report):
@@ -1419,7 +1419,7 @@ def check_doc_ids(repo: Repo, rep: Report):
     for d in (repo.catalog or {}).get("documents") or []:
         did = str(d.get("id", ""))
         if not DOC_ID_RE.fullmatch(did):
-            rep.err("N1", CATALOG, f"成果物 ID {did} の形が DOC-{{工程 X・P・R・D・T・B・I}}{{2 桁}}[-DS・-IPA・-C1…] でない")
+            rep.err("N1", CATALOG, f"成果物 ID {did} の形が DOC-{{工程 X・P・R・D・T・B・I・O}}{{2 桁}}[-DS・-IPA・-C1…] でない")
         for x in [did, *map(str, d.get("formerly") or [])]:
             if x in seen and seen[x] != did:
                 rep.err("N2", CATALOG, f"成果物 ID {x} が {seen[x]} と重複する")

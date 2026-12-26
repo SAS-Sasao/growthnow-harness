@@ -19,26 +19,26 @@ items:
   - {id: SD-06, name: 設計・開発の会議資料, loc: 表 3 の 6 行目, to: [DOC-P12-DS, DOC-P13-DS], later: [206], note: 課題とリスクの表はある。進捗の報告と議事録の型が無い}
   - {id: SD-07, name: 要件定義書の改定案, loc: 表 3 の 7 行目, to: [DOC-R01, DOC-R02]}
   - {id: SD-08, name: 設計書, loc: 表 3 の 8 行目, to: [DOC-D01, DOC-D02, DOC-D03, DOC-D17, DOC-D26, DOC-I02, DOC-I11], later: [374], note: 環境構築手順書だけが無い}
-  - {id: SD-09, name: ソースコード一式, loc: 表 3 の 9 行目, later: [225], note: リポジトリで引き渡す。引き渡す物として引継ぎの一覧に載せる}
-  - {id: SD-10, name: 自動生成のツールの設定情報, loc: 表 3 の 10 行目, later: [225], note: 引き渡す物として引継ぎの一覧に載せる}
-  - {id: SD-11, name: プロトタイプの設定情報, loc: 表 3 の 11 行目, later: [225], note: 引き渡す物として引継ぎの一覧に載せる}
-  - {id: SD-12, name: 実行プログラム一式, loc: 表 3 の 12 行目, later: [225], note: 引き渡す物として引継ぎの一覧に載せる}
-  - {id: SD-13, name: 外部サービスの設定情報, loc: 表 3 の 13 行目, to: [DOC-I12], later: [225]}
+  - {id: SD-09, name: ソースコード一式, loc: 表 3 の 9 行目, to: [DOC-O11], note: リポジトリで引き渡す。引き渡す物として引継ぎの一覧に載せる}
+  - {id: SD-10, name: 自動生成のツールの設定情報, loc: 表 3 の 10 行目, to: [DOC-O11], note: 引き渡す物として引継ぎの一覧に載せる}
+  - {id: SD-11, name: プロトタイプの設定情報, loc: 表 3 の 11 行目, to: [DOC-O11], note: 引き渡す物として引継ぎの一覧に載せる}
+  - {id: SD-12, name: 実行プログラム一式, loc: 表 3 の 12 行目, to: [DOC-O11], note: 引き渡す物として引継ぎの一覧に載せる}
+  - {id: SD-13, name: 外部サービスの設定情報, loc: 表 3 の 13 行目, to: [DOC-I12, DOC-O11]}
   - {id: SD-14, name: テスト計画書・テスト仕様書, loc: 表 3 の 14 行目, to: [DOC-T01, DOC-T02, DOC-T03, DOC-T04]}
   - {id: SD-15, name: 受入テスト計画書・仕様書の案, loc: 表 3 の 15 行目, to: [DOC-T01], later: [220], note: 計画の段はある。仕様書が無い}
-  - {id: SD-16, name: テスト結果報告書, loc: 表 3 の 16 行目, later: [219]}
-  - {id: SD-17, name: テストデータ, loc: 表 3 の 17 行目, later: [225], note: 引き渡す物として引継ぎの一覧に載せる}
+  - {id: SD-16, name: テスト結果報告書, loc: 表 3 の 16 行目, to: [DOC-T21]}
+  - {id: SD-17, name: テストデータ, loc: 表 3 の 17 行目, to: [DOC-O11], note: 引き渡す物として引継ぎの一覧に載せる}
   - {id: SD-18, name: 脆弱性検査結果報告書, loc: 表 3 の 18 行目, later: [211]}
   - {id: SD-19, name: 移行計画書, loc: 表 3 の 19 行目, to: [DOC-P03]}
   - {id: SD-20, name: 移行設計書等一式, loc: 表 3 の 20 行目, to: [DOC-D04, DOC-P06]}
   - {id: SD-21, name: 移行リハーサル結果報告書, loc: 表 3 の 21 行目, to: [DOC-T11]}
   - {id: SD-22, name: 移行結果報告書, loc: 表 3 の 22 行目, to: [DOC-T11]}
   - {id: SD-23, name: 教育訓練実施計画書, loc: 表 3 の 23 行目, later: [200]}
-  - {id: SD-24, name: 操作マニュアル・教育資料一式, loc: 表 3 の 24 行目, later: [225, 200]}
+  - {id: SD-24, name: 操作マニュアル・教育資料一式, loc: 表 3 の 24 行目, to: [DOC-O03], later: [200]}
   - {id: SD-25, name: 教育訓練実施結果報告書, loc: 表 3 の 25 行目, later: [200]}
   - {id: SD-26, name: ランニングコスト試算表, loc: 表 3 の 26 行目, to: ["DOC-P01#3"]}
-  - {id: SD-27, name: 運用・保守計画書, loc: 表 3 の 27 行目, later: [208, 226]}
-  - {id: SD-28, name: 運用・保守実施要領等一式, loc: 表 3 の 28 行目, later: [208, 225, 377], note: 脆弱性の管理の基準と手順は 377}
+  - {id: SD-27, name: 運用・保守計画書, loc: 表 3 の 27 行目, to: [DOC-O01], later: [226]}
+  - {id: SD-28, name: 運用・保守実施要領等一式, loc: 表 3 の 28 行目, to: [DOC-O01, DOC-O02], later: [377], note: 脆弱性の管理の基準と手順は 377}
   - {id: SD-29, name: パッチ適用計画, loc: 表 3 の 29 行目, later: [226]}
   - {id: SD-30, name: 変更依頼書, loc: 表 3 の 30 行目, to: [DOC-P18]}
   - {id: SD-31, name: リリース管理台帳・計画書, loc: 表 3 の 31 行目, later: [375]}
@@ -48,5 +48,5 @@ items:
   - {id: SD-35, name: セキュリティ対策実施報告書, loc: 表 3 の 35 行目, later: [377]}
   - {id: SD-36, name: 経費区分に基づく契約金額の内訳, loc: 表 3 の 36 行目, out: 官公庁の契約だけで求められる書式}
   - {id: SD-37, name: 情報資産管理標準シート, loc: 表 3 の 37 行目, out: 官公庁の契約だけで求められる書式}
-  - {id: SD-38, name: 引継ぎ資料, loc: 表 3 の 38 行目, later: [225]}
+  - {id: SD-38, name: 引継ぎ資料, loc: 表 3 の 38 行目, to: [DOC-O11]}
   - {id: SD-39, name: 業務完了報告書, loc: 表 3 の 39 行目, later: [376]}

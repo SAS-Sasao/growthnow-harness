@@ -32,6 +32,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import source_yaml as yaml  # noqa: E402
+import wbs_phases as WPH  # noqa: E402
 
 FILE = "docs/00-project/test-results.yaml"
 COUNTS = "docs/00-project/test-counts.yaml"
@@ -49,8 +50,6 @@ AUTO, AUTO_DEFECTS, BY_HAND = "実行の記録から集計", "不具合の台帳
 WHERE_KEYS = {"place": "数えた場所", "counted_on": "数えた日", "counted_by": "数えた人"}
 DEFECT_KEYS = {"place": "台帳の場所", "counted_on": "数えた日", "counted_by": "数えた人", "counts": "重要度ごとの件数"}
 REMAIN_KEYS = {"defect": "不具合の番号", "impact": "業務への影響", "workaround": "回避策", "accepted_by": "受け入れた人", "accepted_on": "受け入れた日"}
-# 実行の記録（結合テスト成績書の元）で数えられる段
-RECORDED = ("結合テスト", "内部結合テスト", "外部結合テスト")
 UNCOUNTED = "未集計"
 HEAD = """# テスト結果報告書（DOC-T21）の原本。人が書くのは判定・根拠・受け入れた人・教訓だけ。
 # 終了基準の文は全体テスト計画、実施と合格の数は実行の記録（stage_report.py collect）から出すので、ここに写さない。
@@ -89,9 +88,17 @@ def exit_items(level: dict) -> list[str]:
 
 
 # ---------------------------------------------------------------- 件数
+def recorded(root: pathlib.Path, level: str) -> bool:
+    """実行の記録（結合テスト成績書の元）で数えられる段か。段の名前はフェーズの原本で引き、当たる段が全部、内部か外部の結合テストのときだけ。"""
+    phases = WPH.load_phases(root)
+    linked = {p["name"] for p in phases if p.get("prefix") in ("it", "xt")}
+    hit = WPH.match(level, phases)
+    return bool(hit) and set(hit) <= linked
+
+
 def record_counts(root: pathlib.Path, level: str) -> dict | None:
     """実行の記録から数えた件数。記録の無い段・記録がまだ無い案件は None。判定は成績書（tools/evidence_book.py）と同じ関数で出す。"""
-    if level not in RECORDED:
+    if not recorded(root, level):
         return None
     try:
         import evidence_book as EB
@@ -298,8 +305,8 @@ def collect(root: pathlib.Path) -> str:
 
 
 def build(root: pathlib.Path, d: dict, out: pathlib.Path, today: str = "", ver: str = "", project_name: str = "",
-          names=_s) -> tuple[list[pathlib.Path], list[str]]:
-    """段ごとの Excel（表紙・判定・終了基準・実施と合格の数・不具合・計画との差・教訓）。(作ったファイル, 警告)。"""
+          names=_s, folder=None) -> tuple[list[pathlib.Path], list[str]]:
+    """段ごとの Excel。folder（段の名前 → 置くフォルダ）を渡すと段ごとに分けて置く（無ければ全部 out）。中身は（表紙・判定・終了基準・実施と合格の数・不具合・計画との差・教訓）。(作ったファイル, 警告)。"""
     doc, plan = _load(root, FILE) or {}, _load(root, PLAN) or {}
     counts, _ = counted(root)
     levels = {_s(x.get("name")): x for x in _rows(plan.get("levels"))}
@@ -312,7 +319,7 @@ def build(root: pathlib.Path, d: dict, out: pathlib.Path, today: str = "", ver: 
         if name not in levels:
             warns.append(f"テスト結果報告書: 全体テスト計画に無い段「{name}」（作らなかった）")
             continue
-        path = out / f"{d['id']}_{d['name']}_{name}.xlsx"
+        path = (folder(name) if folder else out) / f"{d['id']}_{d['name']}_{name}.xlsx"
         _book(d, st, exit_items(levels[name]), counts.get(name), own.get(name), tool, path, today, ver, project_name, names)
         files.append(path)
     if not files and not warns:
@@ -337,7 +344,7 @@ def _book(d, st, items, rec, own_rows, tool, path, today, ver, project_name, nam
     tag = lambda t: f"（{t}）" if t else ""   # noqa: E731
     total = lambda k: str(sum(r.get(k) or 0 for r in defects)) if defects else UNCOUNTED   # noqa: E731
     num = lambda k: str(c[k]) if _int(c.get(k)) else UNCOUNTED   # noqa: E731
-    bk.table("判定", f"{name}を終えてよいかの判定。下の数は、後のシートの要約である。", [("項目", 24, "text"), ("内容", 90, "text")],
+    bk.table("判定", f"このテストの段（{name}）を終えてよいかの判定。下の数は、後のシートの要約である。", [("項目", 24, "text"), ("内容", 90, "text")],
              [["判定", _s(st.get("verdict")) or "未判定"], ["判定した人", who(st.get("judged_by"))], ["判定した日", _s(st.get("judged_on"))],
               ["結果の要約", _s(st.get("summary"))], ["終了基準", f"{len(items)} 件のうち {met} 件を満たす"],
               ["実施と合格", f"計画 {num('planned')}・実施 {num('done')}・合格 {num('ok')}{tag(how)}"],

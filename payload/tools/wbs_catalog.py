@@ -27,7 +27,7 @@ REQ, MIG, PM = "要件定義", "移行", "PJ管理"
 PREFIX = {**WP.PREFIX, REQ: "req", PM: "pm"}
 PM_PHASE = ("プロジェクト管理", "PJ 管理", "PJ管理")   # 大日程の PJ 管理のフェーズの名前
 PM_ROLE = ("PJ 管理", "PJ管理", "プロジェクト管理", "PM")   # 体制の役割の言葉（先に当たった行）
-KIND_OF_STAGE = {"要件定義": REQ, "設計": "基本設計", "テスト": "基本設計"}   # 目録の wbs_phase が勝つ
+KIND_OF_STAGE = {"要件定義": REQ, "設計": "基本設計", "テスト": "基本設計", "運用保守": MIG}   # 目録の wbs_phase が勝つ。運用保守の文書は稼働の前に書く
 MAX_ROWS = wbs_sheet.MAX_DOC_ROWS
 ARCH = f"{subsystems.DEF_DIR}/{subsystems.DEF_FILE}"
 s = WP.s
@@ -56,6 +56,22 @@ def stray_rows(catalog: dict) -> list[str]:
     return [f"{s(d.get('id'))} の目録の wbs_rows は使わない（分けるのは要件定義の文書だけ。分けるなら plan.yaml の wbs.doc_rows に書く）"
             for d in catalog.get("documents") or []
             if isinstance(d, dict) and d.get("wbs_rows") and not s(d.get("id")).startswith(SPLIT_BY_CATALOG)]
+
+
+def unplaced(catalog: dict) -> list[str]:
+    """WBS の行にならない文書の知らせ。段（stage）が WBS の対象でも共通の台帳でもない文書。"""
+    return [f"{s(d.get('id'))} {s(d.get('name'))} は WBS の行にならない（目録の stage「{s(d.get('stage'))}」が対象外。"
+            f"{'・'.join(KIND_OF_STAGE)}のどれか、台帳なら 共通 にする）"
+            for d in tailor.targets(catalog)
+            if not d.get("supplement") and not d.get("builtin") and s(d.get("stage")) not in (*KIND_OF_STAGE, "共通")]
+
+
+def placements(plan: dict, d: dict) -> list[tuple[str, str]]:
+    """工程ごとに分ける文書の (工程, 行の版や段の名前)。目録の wbs_at か、段ごとに 1 ファイルの文書（per_level）のテストの段。分けないなら []。"""
+    if d.get("per_level"):
+        import wbs_phases
+        return [(s(p.get("wbs_group")) or p["name"], p["name"]) for p in wbs_phases.load_phases() if p.get("test")]
+    return [(s(x.get("phase")), s(x.get("label"))) for x in d.get("wbs_at") or [] if isinstance(x, dict)]
 
 
 def split_rows(plan: dict, d: dict) -> list[str]:
@@ -163,6 +179,12 @@ def proposals(root: pathlib.Path, plan: dict, catalog: dict) -> tuple[list[dict]
             add(kind, s(d["wbs_key"]), area, scope, f"{name}の作成", name, show, teams=teams)
             continue
         task = f"{name}の作成"
+        at = placements(plan, d)
+        for k, label in at:   # 版や段ごとの行。key の # の後ろは章の範囲なので付けず、工程の頭で分ける
+            add(k, did, area, MIG if k == MIG else "共通", f"{name}（{label}）の作成", f"{did}（{label}）", show,
+                steps=default_steps if d.get("per_level") else None, teams=teams)
+        if at:
+            continue
         if d.get("split") and units:   # ファイルの単位で 1 行ずつ（全体の版 + 単位ごと）
             add(kind, did, area, scope, task, did, show, teams=teams)
             for u in units:
@@ -229,6 +251,9 @@ def diff(root: pathlib.Path, plan: dict, catalog: dict, rows: list[dict]) -> dic
                 continue
         ref = wbs_sheet.deliverable_ref(r, docs)
         same_doc = refs.get(ref["doc"]) or [] if ref["doc"] else []
+        d_ref = docs.get(ref["doc"]) or {}
+        if d_ref.get("per_level") or d_ref.get("wbs_at"):   # 版や段ごとの行は、同じ版か段を指すか、何も指さない人の行があれば足さない
+            same_doc = [x for x in same_doc if wbs_sheet.unit_of(x, docs) in (ref["target"], "")]
         if ref.get("unit"):   # 単位ごとの行は、その単位か、単位を書いていない人の行があれば足さない
             same_doc = [x for x in same_doc if wbs_sheet.unit_of(x, docs) in (ref["unit"], ref["target"])]
         elif ref["doc"] and docs.get(ref["doc"], {}).get("split"):
@@ -260,7 +285,7 @@ def run(root: pathlib.Path, do_write: bool) -> int:
         return 1
     d = diff(root, plan, catalog, rows)
     print("wbs_plan from-catalog: 元 = 目録の文書（テーラリングで作るもの）")
-    for x in stray_rows(catalog):
+    for x in stray_rows(catalog) + unplaced(catalog):
         print(f"  警告: {x}")
     pk = phases(plan)
     missing = sorted({k for k, p in PREFIX.items() if any(r["key"].startswith(p + ":") for r in rows) and k not in pk})

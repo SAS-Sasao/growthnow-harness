@@ -8420,8 +8420,8 @@ BARE_SKIP = ("題", "見出し", "詳細と注記", "フッタ", "ページ")
 
 def bare_slides(prs) -> list[dict]:
     """文の無い枚（表だけ・図だけ）の警告。本文の枚で、題・見出し・下の帯・フッタの他に文の枠（冒頭の文・箇条書き・本文）が無いもの。
-    オーナー 2026-12-20「表だけ・図だけの頁を作らない」。対応表の節に lead を書くと消える。"""
-    out = []
+    オーナー 2026-12-20「表だけ・図だけの頁を作らない」。節のどの枚にも文が無ければ対応表の節に lead、続きの枚なら要点の文（slide_points.py）を書くと消える。"""
+    out, led = [], set()   # led: 文のある枚を持つ目次の項目
     for n, sl in enumerate(prs.slides, 1):
         if sl.slide_layout.name in ("表紙", "章扉", "目次"):
             continue
@@ -8430,9 +8430,12 @@ def bare_slides(prs) -> list[dict]:
         texts = [x for x in sl.shapes if x.has_text_frame and x.text_frame.text.strip() and not x.is_placeholder
                  and x.name in ("冒頭の文", "箇条書き", "この文書について")]
         body = [x for x in sl.placeholders if x.placeholder_format.idx == 1 and x.text_frame.text.strip()]
-        if has_fig and not texts and not body:
+        head = next((x.text_frame.text for x in sl.shapes if x.name == "見出し"), None)
+        if texts or body:
+            led.add(head)
+        elif has_fig:
             title = sl.shapes.title.text_frame.text[:30] if sl.shapes.title is not None else ""
-            out.append({"slide": n, "kind": "文の無い枚（表・図だけ。対応表の節に lead を書く）", "shape": "", "text": title})
+            out.append({"slide": n, "kind": f"文の無い枚（表・図だけ。{f'{SP.DIR}/ に要点の文を書く' if head in led else '対応表の節に lead を書く'}）", "shape": "", "text": title})
     return out
 
 

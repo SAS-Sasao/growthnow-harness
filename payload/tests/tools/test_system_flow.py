@@ -1053,6 +1053,17 @@ def test_描いている業務が使うデータは_記録用に数えない():
     assert cans == [["取引先 C", "ほか 記録用 1"]], cans
 
 
+def test_CRUDの字が処理の段に無ければ_足りない字を知らせる():
+    d, ents, screens = _design_data()
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if "処理の段の op" in m]
+    d["crud"]["items"][0]["ops"] = "CRUD"
+    d["functions"]["items"][0]["backend"]["steps"][0]["op"] = "U"
+    got = [(c, m) for c, m in sf.operation_problems(d, ents, screens) if "処理の段の op" in m]
+    assert len(got) == 1 and got[0][0] == "SF2" and "FN-002 → 受注 の C・D" in got[0][1] and "段を C と U に分けて書く" in got[0][1], got
+    d["functions"]["items"][0]["backend"]["steps"] += [{"entity": "受注", "op": "C"}, {"entity": "受注", "op": "D"}]
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if "処理の段の op" in m]
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

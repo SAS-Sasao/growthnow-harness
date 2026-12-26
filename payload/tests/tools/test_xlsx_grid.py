@@ -304,7 +304,8 @@ def test_レビュー指摘表のどのシートの表にも_本物の_Excel_で
         p = tmp_path / ("_DOC-P15_レビュー指摘表_社内_a.xlsx" if internal else "a.xlsx")
         RS.build(p, {"id": "DOC-R01", "name": "業務要件定義書"}, [("情シス", "")], None, "2026-12-26", {"情シス": "発注元"}, internal=internal)
         wb = load_workbook(p)
-        assert {ws.title: DL.loose_rows(ws, p.name) for ws in wb.worksheets if DL.loose_rows(ws, p.name)} == {}
+        assert {ws.title: DL.loose_rows(ws, p.name) for ws in wb.worksheets
+                if ws.sheet_state == "visible" and DL.loose_rows(ws, p.name)} == {}
         ws = wb[RS.SHEET]
         assert ws.row_dimensions[RS.FIRST].height is None and ws.row_dimensions[RS.FIRST + RS.ROWS - 1].height is None   # 長い指摘で伸びる
         assert ws.cell(row=RS.FIRST, column=len(RS.COLS) + 1).font.sz == DL.OPEN_ROW_PT

@@ -1742,6 +1742,28 @@ def test_期待値の表の見出しだけを頁の下に残さず_最初の証�
     assert page(first) == page(last), (starts, last, first)   # 見本では画像 1 枚が入る空きがある
 
 
+@pytest.mark.parametrize("n_pre", [0, 8, 14, 20, 26])
+def test_手順の表も頁で割らない_次の頁に見出しの無い行を残さない(tmp_path, n_pre):
+    """前提の長い見本で、手順 3 からが見出しの無いまま次の頁に送られ、列の意味が読めなかった。"""
+    root = data_project(tmp_path / "p")
+    y = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    y["items"][0]["precondition"] = "\n".join(f"架空のデータ {i + 1}" for i in range(n_pre)) or "—"
+    (root / EB.SPEC).write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    ws = load_workbook(next(p for p in EB.build_it(root, tmp_path / "book", today="2028-02-16") if "_IT-01_" in p.name))["2-1.P1 通常の受注が確定する"]
+    room = DL.page_room_pt(ws, EB.PRINT_SCALE)
+    starts = DL.page_starts(ws, ws.max_row, room)
+    (top, _), (exp, last) = _block_rows(ws, EB.STEP_LEAD), _block_rows(ws, "期待値と結果")
+    for a, b in ((top, exp - 2), (exp, last)):
+        assert DL.rows_pt(ws, a, b) <= room and not [s for s in starts if a < s <= b], (starts, a, b)
+
+
+def test_手順と期待値の番号は中央に置く(tmp_path):
+    """共通の体裁は数を右に寄せるので、番号が隣の文の頭とくっつき「1営業事務」のように読めた。"""
+    ws = load_workbook(_look_book(tmp_path))["2-1.P1 通常の受注が確定する"]
+    nums = [c for (c,) in ws.iter_rows(max_col=1) if isinstance(c.value, int) or str(c.value or "").isdigit()]
+    assert len(nums) >= 3 and {c.alignment.horizontal for c in nums} == {"center"}, [(c.coordinate, c.alignment.horizontal) for c in nums]
+
+
 def test_画像の見出しは長くても折り返して全部見せる(tmp_path):
     """見た目の 4。期待値の確かめの見出しが長く、日時が「11:47:」で切れた。"""
     ws = load_workbook(_look_book(tmp_path, "order-20280215-1000-ほか長い回の名前"))["2-1.P1 通常の受注が確定する"]

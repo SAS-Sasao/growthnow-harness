@@ -297,3 +297,16 @@ def test_原本のデータは値だけに当て_欄の名前には当てない(
     row = {"id": "DOC-P01", "status": "仮", "phase": "設計", "renders_to": [{"doc": "DOC-P01"}], "parts": [{"part": "1", "purpose": "render.py で作る"}]}
     assert CW.find(yaml.safe_dump(row, allow_unicode=True))[:1] != []   # YAML の字のまま当てると、欄の名前にも当たる
     assert CW.find(CW.values_of(row)) == ["render.py"]
+
+
+@pytest.mark.parametrize("text", ["その他（　　）", "承認（　　　）印", "こんにちは。", "こんばんは。"])
+def test_記入欄とあいさつは壊れた文にしない(text):
+    assert CW.broken(text) == []
+
+
+def test_壊れた文も_案件の許す語で外せる(tmp_path):
+    p = tmp_path / CW.TAILORING
+    p.parent.mkdir(parents=True)
+    assert CW.broken("合言葉は。", tmp_path)
+    p.write_text("words: {allow: ['合言葉は。']}\n", encoding="utf-8")
+    assert CW.broken("合言葉は。", tmp_path) == [] and CW.broken("移し方は。", tmp_path)

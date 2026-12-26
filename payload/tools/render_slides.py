@@ -3138,18 +3138,33 @@ def layout_flow(lanes, nodes, edges, x, y, w, pt=10, probe=False, cont_phase=Non
         if it.get("name") != "条件" or "_alts" not in it:
             continue
         m_ = Inches(0.03)
+        ok_ = []   # 重ならない所。ひし形の斜めの辺にもかからない所を先に選び、無ければ最初の所
         for ax, ay in it["_alts"]:
             r_ = (ax + m_, ay + m_, ax + it["w"] - m_, ay + it["h"] - m_)
             if any(_cross(g, r_) for _, g in placed_segs):
                 continue
             if any(_overlap(r_, _box_rect_d(bx)) for bx in boxes_all) or any(_overlap(r_, f_) for f_ in fixed_ + thick_):
                 continue
-            it["x"], it["y"] = ax, ay
-            break
+            ok_.append((ax, ay))
+            if (ax, ay) == it["_alts"][0] or not any(_in_diamond(r_, bx) for bx in boxes_all):
+                ok_ = [(ax, ay)]
+                break
+        if ok_:
+            it["x"], it["y"] = ok_[0]
         fixed_.append((it["x"], it["y"], it["x"] + it["w"], it["y"] + it["h"]))
         it.pop("_alts", None)
         it.pop("_own", None)
     return items, cur - y0_band
+
+
+def _in_diamond(r, box) -> bool:
+    """四角 r が、ひし形の箱（中の文字の所だけでなく斜めの辺まで）にかかるか。"""
+    if box.get("shape") != "diamond":
+        return False
+    a, b = box["w"] / 2, box["h"] / 2
+    cx, cy = box["x"] + a, box["y"] + b
+    near = lambda c, lo, hi: min(max(c, lo), hi) - c  # noqa: E731
+    return abs(near(cx, r[0], r[2])) / a + abs(near(cy, r[1], r[3])) / b < 1
 
 
 def _overlap(r1, r2) -> bool:

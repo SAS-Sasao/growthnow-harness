@@ -51,6 +51,8 @@ UNITS = "人名日時分秒月年週円台回歳社店本冊倍版章節点か%�
 COUNTS = ("つ", "件", "行", "項目", "組", "種類", "個", "業務", "段")   # 行を数えた数に付く語
 HOLLOW = re.compile(r"(?:前|上)の(?:頁|ページ|枚|スライド|表)の続き|続きを.*示す|(?:以下|次)の(?:とおり|通り)|(?:この|その)?(?:頁|ページ|枚|スライド|下)の(?:表|図|一覧)(?:を|に|で)?示す")
 
+STOCK = re.compile(r"(?:を示す|の続き)。$")   # 道具の決まり文句（節の続きの枚に残っていたら、要点の文を書く枚に数える）
+
 
 class PointsError(ValueError):
     """要点の文の原本が読めない・書き方が違う。"""
@@ -320,14 +322,17 @@ def check_text(p: dict, page: Page) -> list[str]:
 # ---------------------------------------------------------------- スライドへ入れる
 def judge(pgs: list[Page], points: list[dict], borrowed: list[dict] = ()) -> dict:
     """どの枚に何を出すかを決める。borrowed: もとの文書の文（サブシステムごとに分けた版で、同じ行の載る枚に使う。当たらなくても誤りにしない）。
-    返す: {put: [(枚, 文。空なら消す)], placed: 入れる数, bad: [書き直し・誤り], empty: [(枚の番号, 目次の項目)]}"""
+    返す: {put: [(枚, 文。空なら消す)], placed: 入れる数, bad: [書き直し・誤り], empty: [(枚の番号, 目次の項目)],
+    stock: 道具の決まり文句が残る続きの枚（文は消さない。書く枚には数える）}"""
     placed, left = match([p for p in points if p["text"]], pgs)
     placed.update(match([p for p in borrowed if p["text"]], [g for g in pgs if g.no not in placed])[0])
     bad = [f"{p['section']}: 書き直しが要る（{_changed(p, nearest(p, pgs))}）「{p['text'][:30]}…」" for p in left]
     seen: dict[str, int] = {}
-    put, empty, n = [], [], 0
+    put, empty, stock, n, before = [], [], [], 0, set()
     for g in pgs:
         p = placed.get(g.no)
+        more = g.section in before   # 節の続きの枚
+        before.add(g.section)
         if p is not None:
             first = seen.get(_tight(p["text"]))
             bad += [f"{g.section}（{g.no} 枚目）: {e}" for e in check_text(p, g) + ([f"{first} 枚目と同じ文である"] if first else [])]
@@ -341,7 +346,9 @@ def judge(pgs: list[Page], points: list[dict], borrowed: list[dict] = ()) -> dic
             empty.append((g.no, g.section))
         else:
             seen[_tight(g.lead)] = g.no
-    return {"put": put, "placed": n, "bad": bad, "empty": empty}
+            if more and STOCK.search(g.lead):
+                stock.append((g.no, g.section))
+    return {"put": put, "placed": n, "bad": bad, "empty": empty, "stock": stock}
 
 
 def apply(prs, points: list[dict], put, room, fits, borrowed: list[dict] = ()) -> dict:
@@ -411,7 +418,7 @@ def survey(root, mapping, variant=None) -> dict:
         f.write_text(json.dumps(old, ensure_ascii=False), encoding="utf-8")
     pgs = [Page(**x, fits=_fitter(RS.lead_fits, x["room"])) for x in old["pages"]]
     got = judge(pgs, load(root, doc), [p for d in base for p in load(root, d)])
-    return {"doc": doc, "slides": old["slides"], "pages": pgs, **{k: got[k] for k in ("placed", "bad", "empty")}}
+    return {"doc": doc, "slides": old["slides"], "pages": pgs, **{k: got[k] for k in ("placed", "bad", "empty", "stock")}}
 
 
 def refresh(root, mapping, variant=None, extra=()) -> dict:
@@ -430,7 +437,7 @@ def refresh(root, mapping, variant=None, extra=()) -> dict:
             moved += 1
         elif was:   # 人が書いた文は黙って消さない
             orphans.append(p)
-    want = {no for no, _ in res["empty"]} | set(extra)
+    want = {no for no, _ in res["empty"] + res["stock"]} | set(extra)
     for g in pgs:
         if g.no in want and g.no not in out:
             out[g.no] = {"section": g.section, "text": "", "rows": items(g)}
@@ -442,7 +449,7 @@ def refresh(root, mapping, variant=None, extra=()) -> dict:
 def listing(doc: str, res: dict) -> str:
     """空の枚と、その枚に載っている行の一覧（Markdown）。"""
     pgs = {g.no: g for g in res["pages"]}
-    empty = res["empty"]
+    empty = sorted(res["empty"] + res["stock"])
     out = [f"# {doc}: 要点の文を書く枚 {len(empty)} 枚（全 {res['slides']} 枚）", "", "| 枚 | 目次の項目 | 題 | 入る行の数 | 載っている行・図 |", "|---|---|---|---|---|"]
     for no, sec in empty:
         g = pgs[no]
@@ -477,9 +484,9 @@ def main(argv=None) -> int:
             for b in res["bad"]:
                 print(f"  誤り: {doc} {b}")
             if a.all:
-                print("".join(f"  文が無い: {doc} {sec}（{no} 枚目）\n" for no, sec in res["empty"]), end="")
-            print(f"{doc}: 要点の文 {res['placed']}・誤り {len(res['bad'])}・文の無い枚 {len(res['empty'])}（全 {res['slides']} 枚）")
-            ng += len(res["bad"]) + (len(res["empty"]) if a.all else 0)
+                print("".join(f"  {why}: {doc} {sec}（{no} 枚目）\n" for why, k in (("文が無い", "empty"), ("決まり文句のまま", "stock")) for no, sec in res[k]), end="")
+            print(f"{doc}: 要点の文 {res['placed']}・誤り {len(res['bad'])}・文の無い枚 {len(res['empty'])}・決まり文句のままの枚 {len(res['stock'])}（全 {res['slides']} 枚）")
+            ng += len(res["bad"]) + (len(res["empty"]) + len(res["stock"]) if a.all else 0)
     except PointsError as e:
         print(f"誤り: {e}")
         return 1

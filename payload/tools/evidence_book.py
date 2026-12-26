@@ -211,8 +211,10 @@ def load_runs(evdir: pathlib.Path) -> list[dict]:
                 problems.append(f"results.jsonl の {i} 行目を読めない（{e}）")
                 clouded = "読めない記録がある"
                 continue
-            r["_line"] = i
-            recs.append(r)
+            recs.append({**EC.scrub(r), "_line": i, "_leak": EC.leaks(r)})   # 読んだ所で伏せる（判定・check・成績書は、伏せた値しか持たない）
+        if EC.leaks(meta):
+            problems.append("run.json に伏せていない値がある（メール・電話・認証の情報らしい形。evidence_capture で取り直す）")
+            meta = EC.scrub(meta)
         if not recs and not clouded:
             clouded = "記録が 1 件も無い"
             problems.append("記録が 1 件も無い（始めてすぐ落ちた回。取り直す）")
@@ -559,7 +561,7 @@ def evidence_file(d: pathlib.Path | None, r: dict, key: str) -> pathlib.Path | N
     return d / f if key != "image" or _image_opens(str(d / f), st.st_mtime_ns, st.st_size) else None
 
 
-def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, no: int) -> list[tuple[str, str, str]]:
+def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, no: int, ent: dict) -> list[tuple[str, str, str]]:
     """記録の行が指すファイル（画像・ログ・DB）の (重さ, 誤りの文, 備考に出す理由)。有無・名前・中身・伏せ方・控えとの一致。"""
     out = []
     want = (it, int(pat[1:]) if pat[1:].isdigit() else -1, "S" if kind == "step" else "E", no)
@@ -584,12 +586,19 @@ def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, n
         if key == "image" and evidence_file(run_dir, r, key) is None:
             out.append(("error", f"画像 {f} を開けない（0 バイトか途中で切れた。取り直す）", "画像を開けない"))
         if key == "log":
-            hits = [i for i, ln in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1) if EC.LOG_PII_RE.search(ln)]
-            if hits:
-                out.append(("error", f"ログ {f} の {'・'.join(map(str, hits[:5]))} 行目にメールか電話の形がある（伏せていない。evidence_capture で取り直す）", "ログに伏せていない値がある"))
+            text = path.read_text(encoding="utf-8", errors="replace")
+            if EC.leaks(text):
+                hits = [i for i, ln in enumerate(text.splitlines(), 1) if EC.leaks(ln)]
+                out.append(("error", f"ログ {f} の {'・'.join(map(str, hits[:5])) or '全体（行をまたぐ値）'} 行目に、メール・電話・認証の情報らしい値がある（伏せていない。evidence_capture で取り直す）",
+                            "ログに伏せていない値がある"))
         if key == "db":
-            out += _db_errors(path)
+            out += _db_errors(path, ent)
     return out
+
+
+def _personal(ent: dict, t: dict) -> list[str]:
+    """表の、エンティティ定義で personal: true の列。"""
+    return (ent.get(str(t.get("table"))) or {}).get("personal") or []
 
 
 def _db_shape(data) -> str:
@@ -602,7 +611,7 @@ def _db_shape(data) -> str:
     return ""
 
 
-def _db_errors(path: pathlib.Path) -> list[tuple[str, str, str]]:
+def _db_errors(path: pathlib.Path, ent: dict) -> list[tuple[str, str, str]]:
     f, out = path.name, []
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -618,10 +627,13 @@ def _db_errors(path: pathlib.Path) -> list[tuple[str, str, str]]:
         elif t.get("truncated"):
             out.append(("error", f"DB の記録 {f} の表 {t.get('table')} は上限 {EC.ROW_LIMIT} 行で切り捨てた（前 {t.get('total_before')} 行・"
                                  f"後 {t.get('total_after')} 行）。変わった行が見えないおそれがあるので、条件を絞って取り直す", "DB の行を上限で切り捨てた"))
-        bad = sorted({c for row in (t.get("before") or []) + (t.get("after") or []) for c, v in row.items()
-                      if EC.is_personal(c) and v not in (None, "", EC.MASK)})
+        personal = _personal(ent, t)
+        bad = sorted({str(c) for row in (t.get("before") or []) + (t.get("after") or []) for c, v in row.items() if EC.leaks({c: v}, personal)})
+        rest = EC.leaks({k: v for k, v in t.items() if k in ("where",)})
+        if rest:
+            out.append(("error", f"DB の記録 {f} の表 {t.get('table')} の条件に、伏せていない値がある（evidence_capture で取り直す）", "DB の記録に伏せていない値がある"))
         if bad:
-            out.append(("error", f"DB の記録 {f} の表 {t.get('table')} の列 {'・'.join(bad)} を伏せていない（個人の情報らしい列。"
+            out.append(("error", f"DB の記録 {f} の表 {t.get('table')} の列 {'・'.join(bad)} を伏せていない（個人の情報か認証の情報らしい値。"
                                  "evidence_capture で取り直す）", "DB の記録に伏せていない値がある"))
     return out
 
@@ -804,6 +816,7 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
     why は成績書の備考に出す短い理由で、error で why のある記録のパターンは OK にならない（results）。check はこの全部を出す。"""
     idx = _pat_index(spec)
     ids = {i for i, _ in idx}
+    ent = EC.entities(root)
     out: list[dict] = []
 
     def add(level, where, msg, n, key=None, why=""):
@@ -813,7 +826,7 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
         where, meta = _where(root, run["dir"]), run["meta"]
         for m in run["problems"]:
             again = m.startswith("記録が 1 件も無い") and any(x["records"] and not x["clouded"] and _same_feature(x, run) for x in runs[n + 1:])
-            add("warn" if again else "error", where, m + ("。後の回で取り直してあるので判定には使わない" if again else ""), n, why="回の頭を読めない" if m.startswith("run.json") else "読めない記録がある" if "行目" in m else "記録が無い")
+            add("warn" if again else "error", where, m + ("。後の回で取り直してあるので判定には使わない" if again else ""), n, why="伏せていない値がある" if "伏せていない" in m else "回の頭を読めない" if m.startswith("run.json") else "読めない記録がある" if "行目" in m else "記録が無い")
         for k in RUN_KEYS:
             if not meta.get(k):
                 add("error", f"{where}/run.json", f"回の頭に {k} が無い（版・コミット・実施者・時刻が分からないエビデンスにしない）", n, why="回の頭が足りない")
@@ -826,7 +839,7 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
                                              f"書けるのは {'・'.join(RUN_ALL_KEYS)}）", n)
         for r in run["records"]:
             w = f"{where}/results.jsonl:{r['_line']}"
-            odd = sorted(set(r) - set(REC_KEYS))
+            odd = sorted(set(r) - set(REC_KEYS) - {"_leak"})
             if odd:
                 add("warn", w, f"記録の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら成績書に出ない。不具合の番号は defect）", n)
             it, pat, kind, no = str(r.get("it")), str(r.get("pattern")), r.get("kind"), r.get("no")
@@ -837,6 +850,9 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
             if key not in idx:
                 add("error", w, f"{it} {pat} は結合テスト仕様に無いパターン", n, ("", ""))
                 continue
+            if r["_leak"]:
+                add("error", w, f"{it} {pat} の記録に伏せていない値がある（メール・電話・認証の情報らしい形。成績書には伏せて出すが、ファイルに残っている。evidence_capture で取り直す）",
+                    n, key, "伏せていない値がある")
             if kind not in ("begin", "step", "expect"):
                 add("error", w, f"kind が step か expect でない（{kind}）", n, key, "記録の種類が分からない")
                 continue
@@ -863,7 +879,7 @@ def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict
                 add("error", w, f"{it} {pat} の期待値 {no} の result が OK か NG でない（{r.get('result')}）", n, key, "判定の値が OK か NG でない")
             if not r.get("at"):
                 add("error", w, f"{it} {pat} の{label} {no} に時刻（at）が無い", n, key, "時刻の無い記録がある")
-            for level, m, why in _file_errors(run["dir"], r, it, pat, kind, no):
+            for level, m, why in _file_errors(run["dir"], r, it, pat, kind, no, ent):
                 add(level, w, m, n, key, why)
     return out
 
@@ -935,12 +951,43 @@ def _short_toc(bk: "Book", n_sheet: int, n_none: int, form: bool = False) -> Non
     bk.toc = rows
 
 
+def _val(v):
+    """成績書のセルに入れる値。文字は必ず伏せる（EC.scrub）。通らずに書く所が無いことを試験で数える。"""
+    if isinstance(v, DB.Link):
+        return DB.Link(_val(v.text), v.target)
+    if type(v) in (list, tuple):   # CellRichText（list の子）は _rich で伏せてある
+        return [_val(x) for x in v]
+    return EC.scrub(v) if type(v) is str else v
+
+
+def _cell(ws, row: int, column: int, value):
+    """セルに書く唯一の口。"""
+    return ws.cell(row=row, column=column, value=_val(value))
+
+
+def _guard(wb) -> None:
+    """保存の直前に全部のセルを見る（共通の道具が書いた表紙・目次・見出しも含む）。"""
+    for ws in wb:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, (str, list)) and EC.leaks(str(c.value)):
+                    c.value = EC.scrub(str(c.value))
+
+
 class Book(DB.Book):
     """成績書の冊。表紙と出典のシートも、パターンのシート（PAT_COLS の幅 61）と同じく A4 縦で本文が 9pt 以上になる幅にする。
     本物の Excel 16.0 で測った値（2026-12-25）: 幅 61 の縦のシートは 10pt の字が 9.12pt に刷れる。設計書の既定の表紙（幅 110）は 5.76pt。"""
     COVER_COLS = (14, 20, 27)
     SOURCE_WIDTH = 61
     COVER_SCALE = PRINT_SCALE
+
+    def table(self, name, lead, cols, rows, *args, **kw) -> None:
+        super().table(name, _val(lead), cols, [[_val(v) for v in r] for r in rows], *args, **kw)
+
+    def _cover(self, extra: list[str]) -> None:   # 保存の前に必ず通る（finish が表紙を最後に書く）
+        self.cover = [(k, _val(v)) for k, v in self.cover]
+        super()._cover(extra)
+        _guard(self.wb)
 
 
 WIDE = 88   # 横向きにする一覧の表の幅の上限（A4 横で 9pt 以上。縦の 61 の 734/487 倍から列の間の余白を引いた値）
@@ -1077,8 +1124,8 @@ def _kv(ws, r: int, pairs: list[tuple[str, str]], ncol: int) -> int:
     top = r
     width = sum(ws.column_dimensions[chr(65 + j)].width or 9 for j in range(1, ncol))
     for k, v in pairs:
-        ws.cell(row=r, column=1, value=k)
-        c = ws.cell(row=r, column=2, value=DL.hard_wrap(str(v), width * WRAP) if v else "—")
+        _cell(ws, r, 1, k)
+        c = _cell(ws, r, 2, DL.hard_wrap(_val(str(v)), width * WRAP) if v else "—")
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=ncol)
         ws.row_dimensions[r].height = DL.row_height_pt(str(c.value).count("\n") + 1, ST.pt("body", "excel"))
@@ -1092,14 +1139,14 @@ def _kv(ws, r: int, pairs: list[tuple[str, str]], ncol: int) -> int:
 def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int, join: tuple[int, int] | None = None) -> int:
     """見出しの付いた表（最後の列を右端まで結合）。join=(a, b) は a〜b 列を見出しと全部の行で 1 つの欄に結ぶ。次の空き行を返す。"""
     from openpyxl.styles import Alignment, Font
-    c = ws.cell(row=r, column=1, value=title)
+    c = _cell(ws, r, 1, title)
     c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
     ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=ncol)
     head = r + 1
     body = rows or [["—"] + [""] * (len(cols) - 1)]
     for i, row in enumerate([cols] + body):
         for j, v in enumerate(row, 1):
-            cell = ws.cell(row=head + i, column=j, value=DB.cell_text(v) or None)
+            cell = _cell(ws, head + i, j, DB.cell_text(v) or None)
             cell.alignment = Alignment(wrap_text=True, vertical="top")
             if isinstance(v, DB.Link) and v.target:
                 DB._hyperlink(cell, v.target, "")
@@ -1141,6 +1188,7 @@ def _rich(text: str, name: str, sz: float, bold: bool = False, color: str | None
     from openpyxl.cell.rich_text import CellRichText, TextBlock
     from openpyxl.cell.text import InlineFont
     kw = {"sz": sz, "b": bold or None, **({"color": color} if color else {})}
+    text = _val(text)
     if not text.strip():
         return text
     if mono_all:
@@ -1170,15 +1218,24 @@ def _rich(text: str, name: str, sz: float, bold: bool = False, color: str | None
 
 
 def _read_log(path: pathlib.Path | None) -> list[str]:
-    return [ln for ln in path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()] if path else []
+    if not path:
+        return []
+    st = path.stat()
+    return list(_log_lines(str(path), st.st_mtime_ns, st.st_size))
 
 
-def _read_db(path: pathlib.Path | None) -> list[dict]:
+@functools.lru_cache(maxsize=1024)
+def _log_lines(path: str, mtime: int, size: int) -> tuple[str, ...]:
+    return tuple(ln for ln in EC.scrub(pathlib.Path(path).read_text(encoding="utf-8", errors="replace")).splitlines() if ln.strip())
+
+
+def _read_db(path: pathlib.Path | None, ent: dict | None = None) -> list[dict]:
+    """DB の記録の表。ent（エンティティ定義）を渡すと personal: true の列も伏せる（成績書に出すときは必ず渡す）。"""
     try:
         data = json.loads(path.read_text(encoding="utf-8")) if path else None
     except (OSError, ValueError):
         return []
-    return data["tables"] if data and not _db_shape(data) else []
+    return [EC.scrub_table(t, _personal(ent or {}, t)) for t in data["tables"]] if data and not _db_shape(data) else []
 
 
 def _kinds(rec: dict, d: pathlib.Path | None) -> str:
@@ -1200,6 +1257,7 @@ def _head(ws, row: int, text: str, ncol: int, sub: str = "") -> int:
     from openpyxl.styles import Alignment, Font
     width = sum(ws.column_dimensions[chr(65 + j)].width or 9 for j in range(ncol))
     sz = ST.pt("body", "excel")
+    text, sub = _val(text), _val(sub)   # 折り返しを入れる前に伏せる（折った後では形が切れて見つからない）
     limit = width * WRAP - 2   # 閉じ括弧は行の終わりに付けて残すので、1 字の余裕を見る
     text = DL.hard_wrap(text, limit)
     value = _rich(text, ST.font(), sz, True, ST.color("indigo"))
@@ -1212,7 +1270,7 @@ def _head(ws, row: int, text: str, ncol: int, sub: str = "") -> int:
         head = value if isinstance(value, CellRichText) else [TextBlock(InlineFont(rFont=ST.font(), sz=sz, b=True, color=ST.color("indigo")), text)]
         value = CellRichText([*head, *_rich(tail, ST.font(), sz, color=ST.color("gray"))])
         text += tail
-    c = ws.cell(row=row, column=1, value=value)
+    c = _cell(ws, row, 1, value)
     c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
     c.alignment = Alignment(wrap_text=True, vertical="top")
     ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
@@ -1235,7 +1293,7 @@ def _log_block(ws, row: int, label: str, lines: list[str], fname: str, ncol: int
         show.append(f"…ほか {len(lines) - LOG_SHOW} 行（全文は {fname}）")
     for ln in show:
         t = DL.hard_wrap(ln, width * WRAP)
-        c = ws.cell(row=row, column=1, value=_rich(t, ST.font(), ST.pt("body", "excel"), mono_all=ln in lines))   # ログの行は等幅
+        c = _cell(ws, row, 1, _rich(t, ST.font(), ST.pt("body", "excel"), mono_all=ln in lines))   # ログの行は等幅
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
         ws.row_dimensions[row].height = DL.row_height_pt(t.count("\n") + 1, ST.pt("body", "excel"))
@@ -1244,24 +1302,42 @@ def _log_block(ws, row: int, label: str, lines: list[str], fname: str, ncol: int
 
 
 def _db_rows(t: dict) -> tuple[list[tuple[str, str, dict, dict]], int]:
-    """変わった行だけ [(行の名前, 区分, 前, 後)] と、変わらない行の数。主キー（key）で前後を結ぶ。"""
+    """変わった行だけ [(行の名前, 区分, 前, 後)] と、変わらない行の数。前後の行は、取ったときに伏せる前の値で付けた番号（ids）で結ぶ。
+    番号の無い記録は主キー（key）で結び、同じ値の行（主キーを伏せた行）は出てきた順で結ぶ。伏せた列の変化は「変わった」とだけ出す。"""
     key = [str(k) for k in t.get("key") or []]
-    ident = (lambda r: tuple(r.get(k) for k in key)) if key else (lambda r: json.dumps(r, ensure_ascii=False, sort_keys=True))
-    before = {ident(r): r for r in t.get("before") or []}
-    after = {ident(r): r for r in t.get("after") or []}
+    ids = t.get("ids") if isinstance(t.get("ids"), dict) else {}
+    marks = t.get("changed") if isinstance(t.get("changed"), dict) else {}
+
+    def by_id(side: str) -> dict:
+        rows, nums, seen, out = t.get(side) or [], ids.get(side), {}, {}
+        for i, r in enumerate(rows):
+            if isinstance(nums, list) and len(nums) == len(rows) and len(set(map(str, nums))) == len(rows):
+                out[str(nums[i])] = r
+                continue
+            k = json.dumps([r.get(x) for x in key] if key else r, ensure_ascii=False, sort_keys=True)
+            seen[k] = seen.get(k, 0) + 1
+            out[f"{k}#{seen[k]}"] = r
+        return out
+
     lab = t.get("labels") or {}
-    name = (lambda k: "・".join(f"{lab.get(c) or c}={v}" for c, v in zip(key, k))) if key else (lambda k: "")
+
+    def name(r: dict, n: int) -> str:
+        return "・".join(f"{lab.get(c) or c}={r.get(c)}" + (f"（{n}行目）" if EC.MASK in str(r.get(c)) else "") for c in key)
+
+    before, after = by_id("before"), by_id("after")
     out, same = [], 0
-    for k, a in after.items():
+    for n, (k, a) in enumerate(after.items(), 1):
         if k not in before:
-            out.append((name(k), "新しい行", {}, a))
-        elif before[k] != a:
-            out.append((name(k), "変わった行", before[k], a))
+            out.append((name(a, n), "新しい行", {}, a))
+            continue
+        b = before[k]
+        hid = {c: a[c] for c in marks.get(k) or [] if c in a and a[c] == b.get(c)}   # 伏せる前は違ったのに、伏せた後は同じに見える列
+        a = {**a, **{c: f"{v}（変わった）" if v == EC.MASK else f"{v}（伏せた所が変わった）" for c, v in hid.items()}}
+        if a != b:
+            out.append((name(b, n), "変わった行", b, a))
         else:
             same += 1
-    for k, b in before.items():
-        if k not in after:
-            out.append((name(k), "消えた行", b, {}))
+    out += [(name(b, n), "消えた行", b, {}) for n, (k, b) in enumerate(before.items(), 1) if k not in after]
     return out, same
 
 
@@ -1271,7 +1347,7 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
     row = _head(ws, row, label, ncol)
     changed, same = _db_rows(t)
     if not changed:
-        ws.cell(row=row, column=1, value=f"前後で変わった行は無い（条件に当たる行 {same} 行）")
+        _cell(ws, row, 1, f"前後で変わった行は無い（条件に当たる行 {same} 行）")
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
         return row + 2
     fill = PatternFill(fill_type="solid", fgColor=ST.color("indigo_light"))
@@ -1280,7 +1356,7 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
         row = _head(ws, row, f"行 {nm}（{kind}）" if nm else kind, ncol)
         head = row
         for j, h in enumerate(("差", "列", "前", "後"), 1):   # 列の名前（論理名）は広い 2 列目、後の値は右の 2 列を結ぶ
-            ws.cell(row=row, column=j, value=h)
+            _cell(ws, row, j, h)
         ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
         cols = list(dict.fromkeys(list(b) + list(a)))
         lab = t.get("labels") or {}
@@ -1290,7 +1366,7 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
             diff = "" if kind == "変わった行" and vb == va else {"新しい行": "追加", "消えた行": "削除"}.get(kind, "変更")
             cname = f"{lab[c]}（{c}）" if lab.get(c) else c   # 発注元も読むので論理名を主に、物理名を括弧で添える
             for j, v in enumerate((diff, cname, show(vb) if b else "—", show(va) if a else "—"), 1):
-                cell = ws.cell(row=row, column=j, value=_rich(v, ST.font(), ST.pt("body", "excel")) if j == 2 else v)
+                cell = _cell(ws, row, j, _rich(v, ST.font(), ST.pt("body", "excel")) if j == 2 else v)
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
             ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
         ST.excel_table(ws, head, 1, row, ncol, id_col=1)
@@ -1301,7 +1377,7 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
         DL.fit_rows(ws, head, row)
         row += 2
     if same:
-        ws.cell(row=row, column=1, value=f"変わらない行 {same} 行は省いた（全部は DB の記録のファイル）")
+        _cell(ws, row, 1, f"変わらない行 {same} 行は省いた（全部は DB の記録のファイル）")
         ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
         row += 2
     return row
@@ -1379,7 +1455,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
             lines = _read_log(evidence_file(d, rec, "log"))
             shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"]), ("S", i)))
         if evidence_file(d, rec, "db"):
-            for t in _read_db(evidence_file(d, rec, "db")):
+            for t in _read_db(evidence_file(d, rec, "db"), ent):
                 e = ent.get(str(t.get("table")), {})
                 t = {**t, "name": t.get("name") or e.get("name", ""), "labels": t.get("labels") or e.get("labels") or {}}
                 cond = f"、条件 {t['where']}" if t.get("where") else ""
@@ -1619,12 +1695,12 @@ def _junit_cases(path: pathlib.Path) -> list[dict]:
         msg = ""
         if bad is not None:
             lines = [x for x in ((bad.get("message") or "") + "\n" + (bad.text or "")).splitlines() if x.strip()]
-            msg = "\n".join(lines[:8])
+            msg = "\n".join(EC.clean("\n".join(lines)).splitlines()[:8])
         elif skip is not None:
             msg = "飛ばした: " + (skip.get("message") or "")
         name = tc.get("name", "")
         out.append({"uts": [f"UT-{n}" for n in UT_RE.findall(name)], "result": "NG" if bad is not None else ("未実施" if skip is not None else "OK"),
-                    "test": f"{tc.get('classname', '')}::{name}", "time": tc.get("time", ""), "message": msg})
+                    "test": EC.scrub(f"{tc.get('classname', '')}::{name}"), "time": tc.get("time", ""), "message": EC.scrub(msg), "leak": EC.leaks(msg) or EC.leaks(name)})
     return out
 
 
@@ -1644,7 +1720,7 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     OK は、今の仕様のケースの控えを持つ回の頭と、その後に回った JUnit の記録がそろったときだけ。"""
     rj, errors, why, got, loose, meta = jpath.parent / "run.json", [], "", {}, [], {}
     if not rj.exists() and not jpath.exists():   # まだ実施していない（全部が未実施。誤りではない）
-        return {"got": {}, "meta": {}, "errors": [], "loose": []}
+        return {"got": {}, "meta": {}, "errors": [], "warns": [], "loose": []}
     known = EC.unit_shas(root)
 
     def fail(msg: str, short: str) -> None:
@@ -1686,7 +1762,12 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     lost = [c["test"] for c in loose if c["result"] == "NG"]
     if lost:
         errors.append(f"仕様のケースに結べないテストが {len(lost)} 件不合格（{'・'.join(lost[:10])}。成績書の判定に数えていない）")
-    return {"got": got, "meta": meta, "errors": errors, "loose": loose}
+    try:
+        n_leak = sum(c["leak"] for c in _junit_cases(jpath)) if jpath.exists() else 0
+    except ET.ParseError:
+        n_leak = 0
+    warns = [f"junit.xml の {n_leak} 件のテストに、伏せていない値（メール・電話・認証の情報らしい形）がある。成績書には伏せて出した。junit.xml は渡さない"] if n_leak else []
+    return {"got": got, "meta": EC.scrub(meta), "errors": errors, "warns": warns, "loose": loose}
 
 
 def _unit_errors(root: pathlib.Path, evdir: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
@@ -1694,7 +1775,8 @@ def _unit_errors(root: pathlib.Path, evdir: pathlib.Path | None = None) -> list[
     d = (evdir or root / EVIDENCE) / UNIT_DIR
     if not ((d / "junit.xml").exists() or (d / "run.json").exists()):
         return []
-    return [("error", _where(root, d), f"単体テストの記録: {m}") for m in unit_results(root, d / "junit.xml")["errors"]]
+    st = unit_results(root, d / "junit.xml")
+    return [(lv, _where(root, d), f"単体テストの記録: {m}") for lv, k in (("error", "errors"), ("warn", "warns")) for m in st[k]]
 
 
 def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pathlib.Path | None = None) -> list[pathlib.Path]:

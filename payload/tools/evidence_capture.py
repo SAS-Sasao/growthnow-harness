@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import contextlib
 import datetime as dt
+import functools
 import hashlib
 import json
 import pathlib
@@ -32,14 +33,17 @@ from typing import Callable, Iterator
 import source_yaml as yaml
 
 MASK = "＊伏せ＊"
-# 個人の情報らしい列の名前（エンティティの属性に personal: true が無くても伏せる）。業務の名前（商品名・医療機関名）は伏せない
-PII_RE = re.compile(r"(e?mail|tel|phone|fax|address|addr|birth|password|passwd|token|secret|kana|person_name|employee_name|"
-                    r"contact_name|user_name|login_name|my_number|postal|zip)", re.I)
+# 伏せる名前（列・JSON のキー・k=v の k）。キャメルケースは _ でつないだ形にしてから見る。業務の名前（商品名・医療機関名・受注番号・金額）は伏せない
+PII_RE = re.compile(r"mail|(?<!ho)(?<!in)tel(?!emetry|l)|phone|fax|mobile|address|addr|birth|kana|person_name|employee_name|contact_name|user_name|login_name|my_number|postal|zip|"
+                    r"氏名|名前|フリガナ|ふりがな|電話|携帯|メール|住所|郵便番号|生年月日|誕生日|口座番号|カード番号|マイナンバー|"
+                    r"(顧客|患者|担当者?|利用者|社員|従業員|会員|申請者|承認者|連絡先|受取人|代表者)(の)?(氏)?名", re.I)
+SECRET_RE = re.compile(r"passw|pwd|pass_?phrase|secret|token|credential|(api|access|private|encryption|signing)[_ -]?key|session|jwt|cookie|authorization|"
+                       r"パスワード|暗証番号|トークン|認証キー|秘密", re.I)
+# 名前の全体か、_ で区切った語が当たるときだけ伏せる物（短い語。shipping の中の pin などを巻き込まない）
+WORD_RE = re.compile(r"^(name|name_(kanji|kana|first|last)|shimei|contact|cell)$|(^|_)(pin|otp|cvv|cvc)(_|$)|(^|_)(card|account|insurance|insured|my|passport)_?(no|num|number)$", re.I)
 # 人名らしい _name の列（業務の名前 product_name・institution_name 等は伏せない。レビューの指摘 10）
 PERSON_NAME_RE = re.compile(r"(^|_)(last|first|full|family|given|middle|customer|patient|doctor|staff|contact|person|user|employee|member|"
                             r"owner|recipient|sender|applicant|approver|requester|guardian|representative)_?name$", re.I)
-# ログの行の中のメールと電話の形（ログはファイルに書く前に伏せる。check は伏せていない行を誤りにする）
-LOG_PII_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}|(?<![\d:.T-])0\d{1,4}-\d{1,4}-\d{3,4}(?!\d)|(?<!\d)0[5789]0\d{8}(?!\d)")
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do)\b", re.I)
 ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超えたら切り捨てを記録し、check の誤りにする（条件を絞り直す）
@@ -132,7 +136,7 @@ def unit_head(root: pathlib.Path, meta: dict) -> pathlib.Path:
     _head_check(meta)
     d = root / "out/evidence/unit"
     d.mkdir(parents=True, exist_ok=True)
-    (d / "run.json").write_text(json.dumps({**meta, "units": unit_shas(root)}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    put_json(d / "run.json", {**meta, "units": unit_shas(root)})
     return d / "run.json"
 
 
@@ -151,12 +155,146 @@ def stop_mark(e: BaseException) -> dict:
     return {"aborted": text}
 
 
-def is_personal(col: str, personal: list[str] | None = None) -> bool:
-    return col in (personal or []) or bool(PII_RE.search(col) or PERSON_NAME_RE.search(col))
+# ---------------------------------------------------------------- 伏せる（ファイルと Excel に書く値は、必ず scrub を通す）
+def is_personal(col: str, personal: list[str] | tuple = ()) -> bool:
+    """伏せる名前か（個人の情報・認証の情報らしい列・キー）。personal はエンティティ定義で personal: true の列。"""
+    return str(col) in (personal or ()) or _hidden_name(str(col))
+
+
+@functools.lru_cache(maxsize=8192)
+def _hidden_name(col: str) -> bool:
+    snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", col).replace("-", "_").replace(" ", "_")
+    return any(rx.search(snake) for rx in (PII_RE, SECRET_RE, WORD_RE, PERSON_NAME_RE))
+
+
+ANSI_RE = re.compile(r"(?:\x1b|#x1B)\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b\n]*(?:\x07|\x1b\\)|\x1b[@-Z\\^_]")   # 端末の色など。#x1B は pytest が junit.xml に書く形
+CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
+BAD_CHAR_RE = re.compile("[\ud800-\udfff\ufffe\uffff]")   # 対になっていないサロゲートなど（ファイルにも Excel にも書けない）
+
+
+def clean(text: str) -> str:
+    """端末の色の並びを取り、残る制御文字を見える字（␀ など）に置き換える（1 字あるだけで Excel の全部が作れなくなる）。"""
+    text = ANSI_RE.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
+    return BAD_CHAR_RE.sub("\ufffd", CTRL_RE.sub(lambda m: chr(0x2400 + ord(m.group(0))), text))
+
+
+_D, _H = "[0-9０-９]", "[-－‐‑–−]"
+# 値の形で分かる物（名前が付いていなくても伏せる）。(形, 置き換え)
+SHAPES = [(re.compile(rx, re.I), to) for rx, to in (
+    (r"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----.*?(?:-----END [A-Z ]{0,40}PRIVATE KEY-----|\Z)", MASK),
+    (r"(\b(?:proxy-)?authorization|\b(?:set-)?cookie)([\"']?[ \t]*[:=][ \t]*)(?![\"'\\{\[])[^\n\"']+", r"\1\2" + MASK),   # HTTP の見出しは行の終わりまで
+    (r"\b(bearer)[ \t]+(?!＊伏せ＊)[A-Za-z0-9._~+/=-]{6,}", r"\1 " + MASK),
+    (r"\b(basic|digest|token)[ \t]+(?=[A-Za-z._~+/=-]{0,200}[0-9=])[A-Za-z0-9._~+/=-]{8,}", r"\1 " + MASK),
+    (r"\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)?", MASK),   # JWT
+    (r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}|\bsk-[A-Za-z0-9_-]{16,}|\bxox[abprs]-[A-Za-z0-9-]{10,}", MASK),
+    (r"(\b[a-z][a-z0-9+.-]{0,30}://)(?!＊伏せ＊@)[^\s/\"'<>]{0,200}@", r"\1" + MASK + "@"),   # 接続文字列の 利用者:パスワード@
+    (r"[A-Za-z0-9._%+-]{1,64}(?:@|＠|%40)[A-Za-z0-9-]{1,63}(?:\.[A-Za-z0-9-]{1,63})*\.[A-Za-z]{2,24}", MASK),
+    (rf"\+81[ \t-]?(?:\(0\))?{_D}{{1,4}}[ \t-]?{_D}{{1,4}}[ \t-]?{_D}{{3,4}}(?!{_D})", MASK),
+    (rf"(?<![0-9０-９.T-])(?<![0-9]:)[0０]{_D}{{1,4}}{_H}{_D}{{1,4}}{_H}{_D}{{3,4}}(?!{_D})", MASK),
+    (rf"(?<![0-9A-Za-z０-９.-])(?<![0-9]:)(?:\([0０]{_D}{{1,4}}\)[ ]?{_D}{{1,4}}{_H}?{_D}{{3,4}}|[0０]{_D}{{1,4}}[(（]{_D}{{1,4}}[)）]{_D}{{3,4}})(?!{_D})", MASK),
+    (r"(?<![0-9A-Za-z.-])(?<![0-9]:)(?:0[5789]0 [0-9]{4} [0-9]{4}|0[1-9][0-9]{0,3} [0-9]{2,4} [0-9]{4})(?![0-9])", MASK),
+    (rf"(?<![0-9A-Za-z０-９])[0０][5789５７８９][0０]{_D}{{8}}(?![0-9A-Za-z０-９])", MASK),   # 携帯（区切りなし）。固定電話の 10 桁は番号と見分けが付かないので、名前で伏せる
+    (r"(?<![0-9A-Za-z-])[0-9]{4}([- ])[0-9]{4}\1[0-9]{4}\1[0-9]{4}(?![0-9A-Za-z-])", MASK),   # カードの番号
+)]
+SHAPES[0] = (re.compile(SHAPES[0][0].pattern, re.S), MASK)
+# 名前と値の組（JSON・k=v・URL の問合せ・見出し・YAML）。名前が伏せる物なら値を伏せ、違えば値の中をもう一度見る（入れ子の JSON）
+_KEY = r"((?:(?:api|access|private|secret|pass|credit|session)[ ])?[\w.\-]{1,60}(?:\[\])?\\*[\"']?)"
+PAIR_RE = re.compile(_KEY + r"([ \t]*(?:=>|:=|[:=：＝])[ \t]*)", re.I)
+VALUE_RE = re.compile(r"(?:\\+\"(?:(?!\\+\").)*(?:\\+\"|$)|\"(?:\\.|[^\"\\\n])*(?:\"|$)|'(?:''|\\.|[^'\\\n])*(?:'|$)|\[[^\]\n]*\]?|\{[^{}\n]*\}?|(?:[^\s,;&\"'}\])、。・]|・(?![\w.\-]{1,60}[=:]))+)", re.I | re.M)
+SQL_RE = re.compile(r"([\w.]{1,60})([ \t]+(?:not[ \t]+)?(?:i?like|in|~~?\*?|<>|!=)[ \t]*)(\((?:'(?:[^'\n]|'')*'|[^)'\n])*\)|'(?:[^'\n]|'')*')", re.I)
+MORE_RE = re.compile(r"(?:[ 　](?![\w.\-]{1,60}[ \t]*[=:])[^\s,;&\"'}\])、。]+){1,3}")   # 氏名・住所の、空白の後の続き
+DONE_RE = re.compile(r"^[\\\"']*＊伏せ＊(（[^）]{0,12}）?)?[\\\"']*$")
+NOT_VALUE_RE = re.compile(r"^(必須|任意|あり|なし|有|無|空|未入力|null|none|true|false|undefined)$|^[0-9]+(文字|桁|分|秒|日|時間|回|件|個|字).*$", re.I)
+
+
+def _quoted(v: str) -> tuple[str, str]:
+    """値の前後の引用符（JSON の中の JSON の \\" も）。"""
+    m = re.match(r"^(\\*[\"'])", v)
+    q = m.group(1) if m else ""
+    return q, q if q and len(v) >= 2 * len(q) and v.endswith(q) else ""
+
+
+def _pairs(text: str) -> str:
+    out, at = [], 0
+    while m := PAIR_RE.search(text, at):
+        out.append(text[at:m.end()])
+        at = m.end()
+        name = m.group(1).strip("\\\"'[]")
+        got = VALUE_RE.match(text, at) if is_personal(name) else None
+        if not got:   # 伏せる名前でなければ、値の中を続けて見る（入れ子の JSON・URL の問合せ）
+            continue
+        v, at = got.group(0), got.end()
+        unit = re.match(r"[ \t]*(文字|桁|分|秒|日|時間|回|件|個|字)", text[at:at + 6]) if v.isdigit() and len(v) <= 3 else None
+        if DONE_RE.match(v) or NOT_VALUE_RE.match(v) or unit:
+            out.append(v)
+            continue
+        q, end = _quoted(v)
+        if not q and v[:1] not in "[{" and not SECRET_RE.search(name) and (more := MORE_RE.match(text, at)):
+            at = more.end()
+        out.append(q + MASK + end)
+    return "".join(out) + text[at:]
+
+
+def _text(text: str) -> str:
+    text = clean(text)
+    for rx, to in SHAPES:
+        text = rx.sub(to, text)
+
+    def sql(m: re.Match) -> str:
+        if not is_personal(m.group(1)) or MASK in m.group(3):
+            return m.group(0)
+        return m.group(1) + m.group(2) + (f"('{MASK}')" if m.group(3)[0] == "(" else f"'{MASK}'")
+    return _pairs(SQL_RE.sub(sql, text))
+
+
+def scrub(v, personal: list[str] | tuple = ()):
+    """伏せた値（文字・dict・list の中まで）。伏せる名前のキーの値は丸ごと、ほかの文字は値の形で伏せる。2 回通しても変わらない。
+    ファイル（put_json・put_log）と Excel（evidence_book の入口と出口）は、どれもこの関数を通る。"""
+    if isinstance(v, str):
+        return _text(v)
+    if isinstance(v, dict):
+        return {k: (x if x in (None, "", MASK) else MASK) if is_personal(k, personal) else scrub(x, personal) for k, x in v.items()}
+    if isinstance(v, (list, tuple)):
+        return [scrub(x, personal) for x in v]
+    return v
 
 
 def mask_log(line: str) -> str:
-    return LOG_PII_RE.sub(MASK, line)
+    """ログの 1 行を伏せる。"""
+    return scrub(line)
+
+
+def _cleaned(v):
+    return clean(v) if isinstance(v, str) else {k: _cleaned(x) for k, x in v.items()} if isinstance(v, dict) else [_cleaned(x) for x in v] if isinstance(v, (list, tuple)) else v
+
+
+def leaks(v, personal: list[str] | tuple = ()) -> bool:
+    """伏せていない値が残っているか（端末の色や制御文字だけの違いは数えない）。"""
+    return scrub(v, personal) != _cleaned(v)
+
+
+def scrub_table(t: dict, personal: list[str] | tuple = ()) -> dict:
+    """DB の記録の 1 表。行（before・after）は列の名前でも伏せ、列の論理名（labels）などは値の形だけで伏せる。"""
+    names = {k: [str(c) for c in t[k]] if isinstance(t[k], list) else t[k] for k in ("key",) if k in t}
+    if isinstance(t.get("labels"), dict):
+        names["labels"] = {k: scrub(x) if isinstance(x, str) else x for k, x in t["labels"].items()}
+    return {**{k: scrub(x, personal if k in ("before", "after") else ()) for k, x in t.items() if k not in names}, **names}
+
+
+def put_json(path: pathlib.Path, v: dict, append: bool = False) -> None:
+    """記録の JSON を書く唯一の口（append は results.jsonl に 1 行足す）。必ず伏せてから書く。"""
+    if "tables" in v:
+        v = {**scrub({k: x for k, x in v.items() if k != "tables"}), "tables": [scrub_table(t) for t in v["tables"]]}
+    else:
+        v = scrub(v)
+    with path.open("a" if append else "w", encoding="utf-8") as f:
+        f.write(json.dumps(v, ensure_ascii=False, indent=None if append else 1) + "\n")
+
+
+def put_log(path: pathlib.Path, lines: list[str]) -> None:
+    """ログを書く唯一の口。必ず伏せてから書く（秘密鍵のように行をまたぐ物があるので、全部をつないで見る）。"""
+    with path.open("w", encoding="utf-8") as f:
+        f.write(scrub("".join(ln + "\n" for ln in lines)))
 
 
 def entities(root: pathlib.Path) -> dict[str, dict]:
@@ -176,10 +314,25 @@ def entities(root: pathlib.Path) -> dict[str, dict]:
     return out
 
 
-def mask_rows(rows: list[dict], personal: list[str]) -> tuple[list[dict], list[str]]:
-    """個人の情報らしい列（personal: true か名前の規則）の値を伏せる。伏せた列の名前も返す。"""
-    cols = sorted({c for r in rows for c in r if is_personal(c, personal)})
-    return [{k: (MASK if k in cols and v not in (None, "") else v) for k, v in r.items()} for r in rows], cols
+def mask_rows(rows: list[dict], personal: list[str] | tuple = ()) -> tuple[list[dict], list[str]]:
+    """DB の行を伏せる。値を伏せた列の名前も返す。"""
+    out = [scrub(r, personal) for r in rows]
+    return out, sorted({c for r in rows for c in r if is_personal(c, personal)} | {c for r, o in zip(rows, out) for c in r if o[c] != _cleaned(r[c])})
+
+
+def row_marks(before: list[dict], after: list[dict], key: list[str]) -> dict:
+    """伏せる前の値で決める、行の結び付きと変わった列。{ids: {before: [番号], after: [番号]}, changed: {番号: [列]}}。
+    伏せた後では、主キーが伏せる列の行が 1 つに潰れ、伏せた列だけの変化が見えない。値の控え（ハッシュ）は、元の値を当てられるので残さない。"""
+    ident = (lambda r: json.dumps([r.get(k) for k in key], ensure_ascii=False, default=str)) if key else (lambda r: json.dumps(r, ensure_ascii=False, sort_keys=True, default=str))
+    no: dict[str, int] = {}
+    ids = {side: [no.setdefault(ident(r), len(no) + 1) for r in rows] for side, rows in (("before", before), ("after", after))}
+    old = dict(zip(ids["before"], before))
+    changed = {}
+    for n, r in zip(ids["after"], after):
+        cols = [c for c in {**old.get(n, r), **r} if old.get(n, r).get(c) != r.get(c)]
+        if cols:
+            changed[str(n)] = cols
+    return {"ids": ids, "changed": changed}
 
 
 def request_id(it: str, pattern: str, no: int, kind: str = "S") -> str:
@@ -192,7 +345,7 @@ class Recorder:
 
     def __init__(self, root: pathlib.Path, evdir: pathlib.Path, meta: dict, runner: Callable[[list[str]], str] | None = None,
                  compose: list[str] | None = None, api: str = "api", db: str = "db", clock: Callable[[], str] | None = None):
-        self.root, self.dir, self.meta = pathlib.Path(root), pathlib.Path(evdir), dict(meta)
+        self.root, self.dir, self.meta = pathlib.Path(root), pathlib.Path(evdir), scrub(dict(meta))
         self.run = runner or _run
         self.compose = compose or ["docker", "compose"]
         self.api, self.db, self.clock = api, db, clock or _now
@@ -204,7 +357,7 @@ class Recorder:
                                   "（1 回の実施で Recorder は 1 つ。pytest なら scope=\"session\" の fixture で作る）")
         self.dir.mkdir(parents=True, exist_ok=True)
         self._spec: dict[tuple[str, str], str] = {}
-        (self.dir / "run.json").write_text(json.dumps(self.meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        put_json(self.dir / "run.json", self.meta)
 
     # -- 取る
     def select(self, table: str, where: str = "", newest: int | None = None) -> tuple[list[dict], int]:
@@ -241,8 +394,7 @@ class Recorder:
             got = spec_pattern(self.root, *k)
             self._spec[k] = spec_sha(*got) if got else ""
         rec = {**rec, "run_sha": run_sha(self.meta), **({"spec_sha": self._spec[k]} if self._spec[k] else {})}
-        with (self.dir / "results.jsonl").open("a", encoding="utf-8") as f:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        put_json(self.dir / "results.jsonl", rec, append=True)
 
     def _shot(self, page, name: str, mask: list | None = None) -> str | None:
         """画面を撮る。mask は Playwright の locator の一覧（その所を塗って撮る。架空でないデータが映る所に使う）。"""
@@ -319,7 +471,7 @@ class Recorder:
             rec["image"] = img
         if log:
             lines = self.logs(start, end, rid)
-            (self.dir / f"{name}.log").write_text("".join(mask_log(ln) + "\n" for ln in lines), encoding="utf-8")
+            put_log(self.dir / f"{name}.log", lines)
             rec["log"] = f"{name}.log"
         if db:
             tables, masked = [], set()
@@ -334,12 +486,12 @@ class Recorder:
                 entry = {"table": t, "name": self.ent.get(t, {}).get("name", ""), "where": str(d.get("where") or ""),
                          "key": self.ent.get(t, {}).get("key") or [], "labels": self.ent.get(t, {}).get("labels") or {},
                          "total_before": total_b, "total_after": total_a,
-                         "truncated": len(rows_b) < total_b or len(rows_a) < total_a, "before": b, "after": a}
+                         "truncated": len(rows_b) < total_b or len(rows_a) < total_a, "before": b, "after": a,
+                         **row_marks(rows_b, rows_a, self.ent.get(t, {}).get("key") or [])}
                 if d.get("newest"):
                     entry["newest"] = int(d["newest"])
                 tables.append(entry)
-            (self.dir / f"{name}.db.json").write_text(
-                json.dumps({"tables": tables, "masked": sorted(masked)}, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+            put_json(self.dir / f"{name}.db.json", {"tables": tables, "masked": sorted(masked)})
             rec["db"] = f"{name}.db.json"
 
     def expect(self, it: str, pattern: str, no: int, actual: str, result: str, page=None, mask: list | None = None) -> None:

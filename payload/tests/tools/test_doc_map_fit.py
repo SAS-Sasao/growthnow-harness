@@ -9,8 +9,10 @@ import pathlib
 import re
 
 import pytest
+import source_yaml as yaml
 from pptx import Presentation
 from pptx.enum.shapes import MSO_SHAPE
+from pptx.oxml.ns import qn
 
 import doc_map
 import doc_map_grid as DMG
@@ -18,6 +20,7 @@ import refs as REFS
 import render
 import render_forms
 import render_slides as rs
+import tailor
 
 RFP = {"id": "RFP", "label": "RFP", "name": "提案依頼書", "file": "samples/rfp/a.md",
        "feeds": [{"to": "DOC-X03", "what": "RFP の項目"}, {"to": "DOC-P01", "what": "業務の目的"}]}
@@ -297,6 +300,125 @@ def test_スライドの箱の名前は_列の幅を配り直して直る分は�
         got = [r for r in rows if "".join(r["lines"]).replace(" ", "").startswith(want)]
         assert got, want
         _assert_whole(got)
+
+
+# ---------------------------------------------------------------- 文書は全部どこかに 1 回だけ出る
+def _partners(d):
+    """map: false の文書を含める先（each.list・map_with）。"""
+    ea = d.get("each") if isinstance(d.get("each"), dict) else {}
+    return [str(x) for x in (ea.get("list"), d.get("map_with")) if x]
+
+
+def _assert_once(m, cat):
+    """作る文書は、箱か箱の中の名前として 1 回だけ出る。出さない理由は、補足資料・廃止・作らない・含める先の指定の無い map: false だけ。"""
+    want = [d["id"] for d in cat["documents"]
+            if d.get("status") != "廃止" and not d.get("supplement") and not tailor.excluded(d) and (d.get("map") is not False or _partners(d))]
+    got = [i for b in m["order"] for i, _ in m["members"][b] if not m["docs"].get(i, {}).get("input")]
+    assert sorted(got) == sorted(want), (sorted(set(want) - set(got)), sorted(set(got) - set(want)), sorted({i for i in got if got.count(i) > 1}))
+
+
+@pytest.mark.parametrize("name", VERSIONS)
+def test_作る文書は_画面とスライドの図のどこかに_1_回だけ出る(tmp_path, name):
+    kind, inputs = VERSIONS[name]
+    cat = case(tmp_path, "A")
+    cat = _grown(cat, kind) if kind else cat
+    m = doc_map.model(cat, inputs)
+    for p in (DMG.web_plan(m), rs.doc_map_plan(m)):
+        _assert_once(p["m"], cat)
+
+
+def _without(cat, ids):
+    """ids の文書を「作成しない」にした目録。"""
+    c = copy.deepcopy(cat)
+    for d in c["documents"]:
+        if d["id"] in ids:
+            d["tailoring"] = {"create": "作成しない"}
+    return c
+
+
+def test_含める先の文書を作らない案件でも_作る文書は図から消えない(tmp_path):
+    cat = case(tmp_path, "A")
+    partners = sorted({x for d in cat["documents"] if d.get("map") is False for x in _partners(d)})
+    assert len(partners) >= 10
+    for ids in [[x] for x in partners] + [partners]:
+        c = _without(cat, ids)
+        _assert_once(doc_map.model(c, []), c)
+
+
+# ---------------------------------------------------------------- 線の向き
+def _on_edge(rect, pt, tol):
+    """点が四角の縁の上（tol まで）にある。"""
+    (x, y, w, h), (px, py) = rect, pt
+    return x - tol <= px <= x + w + tol and y - tol <= py <= y + h + tol and not (x + tol < px < x + w - tol and y + tol < py < y + h - tol)
+
+
+def test_画面の線は_渡す箱から出て_渡し先の箱に矢じりを付ける(version):
+    _, web, _ = version
+    lay, m = web["lay"], web["m"]
+    at = {r["id"]: u for u, b, r in DMG.rows(lay)}
+    rect = {u: (b["x"], b["y"], b["w"], b["h"]) for u, b in lay["boxes"].items()}
+    paths = re.findall(r'<path class="dm-e"[^>]*>', DMG.svg(lay, m))
+    assert len(paths) == len(lay["edges"]) > 0
+    for tag in paths:
+        pts = [tuple(map(float, x)) for x in re.findall(r"([\d.]+),([\d.]+)", re.search(r' d="([^"]+)"', tag).group(1))]
+        assert "marker-end=" in tag and "marker-start=" not in tag
+        for pair in re.search(r'data-pairs="([^"]+)"', tag).group(1).split():
+            a, b = pair.split("&gt;")
+            assert _on_edge(rect[at[a]], pts[0], 2 * DMG.STACK + 1) and _on_edge(rect[at[b]], pts[-1], 2 * DMG.STACK + 1), pair
+
+
+def test_スライドの線は_渡す箱から出て_渡し先の箱に矢じりを付ける(version, deck):
+    _, _, slide = version
+    lay, m = slide["lay"], slide["m"]
+    rs.REF = REFS.Refs()
+    s = deck.prs.slides.add_slide(deck.prs.slides[0].slide_layout)
+    rs.draw_doc_map(s, m, lay, "DOC-R02", rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN)
+    tol = int(rs.Pt(1) * (2 * DMG.STACK + 1.5) * lay["scale"])
+    shapes = {}
+    for x in s.shapes:
+        kind, _, key = x.name.partition(":")
+        if kind in ("文書", "文書の重ね", "文書の枠"):
+            shapes.setdefault(key if kind != "文書の枠" else "枠:" + key, []).append((x.left, x.top, x.width, x.height))
+    lines = {}
+    for x in s.shapes:
+        if x.name.startswith("線:"):
+            name, _, part = x.name[2:].partition("（")
+            lines.setdefault(name, []).append((int(part.split("/")[0]) if part else 1, x))
+    assert len(lines) == len(lay["edges"]) > 0
+    for name, segs in lines.items():
+        a, b = name.split("→")
+        segs = [x for _, x in sorted(segs, key=lambda v: v[0])]
+        heads = [(x._element.spPr.find(qn("a:ln")).find(qn("a:headEnd")), x._element.spPr.find(qn("a:ln")).find(qn("a:tailEnd"))) for x in segs]
+        assert all(h is None for h, _ in heads) and [t is not None for _, t in heads] == [False] * (len(segs) - 1) + [True], name
+        start, end = (segs[0].begin_x, segs[0].begin_y), (segs[-1].end_x, segs[-1].end_y)
+        assert any(_on_edge(r, start, tol) for r in shapes[a]) and any(_on_edge(r, end, tol) for r in shapes[b]), name
+
+
+# ---------------------------------------------------------------- 目録の事実と警告
+def test_移行設計書を作らない案件でも_移行手順書は移行計画書からつながる(tmp_path):
+    c = _without(case(tmp_path, "A"), ["DOC-D04"])
+    assert ("DOC-P03", "DOC-P06") in {(e["from"], e["to"]) for e in doc_map.model(c, [])["edges"]}
+
+
+def test_目録に無い分野と工程の文字と含める先は_警告に出す(tmp_path):
+    cat = case(tmp_path, "A")
+    assert doc_map.model(cat, [])["notes"] == []
+    cat["documents"] += [{"id": "DOC-Q01", "name": "品質の記録"}, {"id": "DOC-D97", "name": "性能の方針", "phase": "基本設計", "map_area": "性能"},
+                         {"id": "DOC-D98", "name": "相手の無い一覧", "phase": "基本設計", "map": False, "map_with": "DOC-NONE"}]
+    m = doc_map.model(cat, [])
+    assert [sum(k in n for n in m["notes"]) for k in ("DOC-Q01", "性能", "DOC-NONE")] == [1, 1, 1] and len(m["notes"]) == 3
+    _assert_once(m, cat)
+
+
+def test_図の警告は_render_の警告に出る(tmp_path):
+    from test_render import FILES, make
+    root = make(tmp_path, FILES)
+    p = root / "docs/documents.yaml"
+    cat = yaml.safe_load(p.read_text(encoding="utf-8"))
+    next(d for d in cat["documents"] if d.get("id") == "DOC-R02")["map_area"] = "性能"
+    p.write_text(yaml.safe_dump(cat, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    res = render.render(root, tmp_path / "out", today="2026-12-19")
+    assert any("DOC-R02" in w and "性能" in w for w in res["warnings"])
 
 
 def _geometry(h):

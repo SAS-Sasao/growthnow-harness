@@ -2374,3 +2374,154 @@ def test_単体テスト_記録が欠けた_壊れた_仕様と合わないと�
     assert set(_unit(root)[0].values()) == {"未実施"}
     assert any("単体" in m for m in _errors(root)), _errors(root)
     assert EB.main(["unit", "--root", str(root), "--out", str(root / "o")]) == 1
+
+
+# ---------------------------------------------------------------- 独立のレビュー（2 回目）: 秘密と個人の情報を、ファイルにも Excel にも残さない
+SECRETS = ["taro@example.com", "taro%40example.com", "tel:03-1234-5678", '"tel":"0312345678"', "+81-90-1234-5678", "090 1234 5678", "03(1234)5678", "(03)1234-5678",
+           "０９０－１２３４－５６７８", "09012345678", "Authorization: Bearer abc.def-123", "Authorization: Basic dXNlcjpwYXNz", "x Bearer abcdef123456", '{"password":"P@ss w0rd!"}',
+           r'{"msg":"{\"password\":\"HUNTER2\"}"}', "password=hunter2", "PGPASSWORD='a b'", "postgresql://app:S3cret@db:5432/app", "Set-Cookie: sid=abcdef; Path=/",
+           "GET /reset?a=1&token=abcdef", "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI", "AKIAIOSFODNN7EXAMPLE", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc", "API key: abc123",
+           "氏名=山田 太郎", '"name": "山田"', "email = 'where@example.com'", "customer_name like '山田%'", "session={\"id\":\"abc\"}", "\x1b[31mpass\x1b[0mword=hunter2",
+           "4111-1111-1111-1111", "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"]
+BUSINESS = ["受注番号 J0000001", "order_no=J0000001", '"order_no":"0123456789","qty":120,"amount":"12,000 円"', "2028-02-15T10:00:00.123+09:00", "金額 12,000 円（税込）",
+            "商品名=アセトアミノフェン錠 500mg", "JAN 4987123456789", "得意先コード: 0901234567", "lot=A-0123-4567-8901", "GET /api/orders/J0000001?status=確定&page=2 200 12ms",
+            "unit_price=1200 tax=120 total_amount=1320", "warehouse_name=東京倉庫", "delivery_date=2028-02-20", "請求書番号 INV-2028-000123", "医療機関名=みなと病院",
+            "画面に「受注を登録しました（受注番号 J0000001）。確定しました」", "行 受注番号=J0000001（変わった行）", "パスワード: 8 文字以上", "氏名: 必須", "http://localhost:3000/orders"]
+
+
+@pytest.mark.parametrize("text", SECRETS)
+def test_伏せる関数は_値の形と名前の両方で見て_2_回通しても変わらない(text):
+    got = EC.scrub(text)
+    assert EC.MASK in got and EC.leaks(text) and not EC.leaks(got) and EC.scrub(got) == got, got
+    for word in ("taro", "1234", "abc", "hunter", "HUNTER", "S3cret", "wJalr", "AKIA", "山田", "太郎", "where@", "P@ss", "w0rd", "dXNl", "a b", "MII", "1111"):
+        assert word not in got, got
+    assert EC.leaks({"a": [{"b": text}]})
+
+
+@pytest.mark.parametrize("text", BUSINESS)
+def test_業務の値は伏せない(text):
+    assert EC.scrub(text) == text
+
+
+def test_伏せる名前の列は値を丸ごと伏せ_業務の列は残す():
+    hide = ["Password", "PASSWORD_HASH", "pwd", "passphrase", "api_key", "apikey", "access_key", "private_key", "credential", "session_id", "jwt", "otp", "pin_code", "card_no",
+            "credit_card_number", "bank_account_no", "account_number", "name", "name_kanji", "shimei", "customerName", "CustomerEmail", "mobile", "cell", "contact",
+            "氏名", "電話番号", "メールアドレス", "住所", "生年月日"]
+    keep = ["order_no", "qty", "amount", "status", "product_name", "institution_name", "shipping_no", "total", "unit_price", "account_code", "line_id", "updated_at",
+            "受注番号", "数量", "金額", "商品名", "医療機関名", "hotel_code"]
+    got = EC.scrub({c: "値" for c in hide + keep})
+    assert [c for c in hide if got[c] != EC.MASK] == [] and [c for c in keep if got[c] != "値"] == []
+    assert EC.scrub({"password": None, "tel": "", "memo_x": "値"}, ["memo_x"]) == {"password": None, "tel": "", "memo_x": EC.MASK}
+
+
+def test_長い_1_行でも_伏せる処理が終わる():
+    import time
+    t = time.time()
+    for x in ("あ", "a", "k=", "a:", "0-", '"', "\\", "{", "'"):
+        EC.scrub(x * (20000 // len(x)))
+    assert time.time() - t < 20
+
+
+def _xml(path: pathlib.Path) -> str:
+    import html
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        return re.sub(r"<[^>]+>|\s", "", "".join(html.unescape(re.sub(r"<[^>]+>", "", z.read(n).decode("utf-8", "ignore"))) for n in z.namelist() if n.endswith((".xml", ".rels"))))
+
+
+RAW = ["HUNTER2log", "TOKlog", "taro@example.com", "KEYdb", "NESTdb", "where@example.com", "actual@example.com", "080-1111-2222", "ACTtok", "err@example.com", "ERRpw", "head@example.com"]
+
+
+def test_Recorder_を通した記録のファイルにも成績書にも_秘密が残らない(tmp_path):
+    root = data_project(tmp_path)
+
+    def fake(args):
+        if "logs" in args:
+            return 'api | IT-01_P01_S01 {"password":"HUNTER2log","authorization":"Bearer TOKlog"}\n'
+        return json.dumps({"rows": [{"order_no": "J0000001", "qty": 120, "remarks": "taro@example.com 090-1234-5678", "api_key": "KEYdb", "payload": {"password": "NESTdb"}}], "total": 1})
+    rec = EC.Recorder(root, root / "out/evidence/a", dict(RUN, env="head@example.com の PC"), runner=fake)
+    with rec.step("IT-01", "P1", 1, page=FakePage(), db=[{"table": "order_header", "where": "email = 'where@example.com'"}]):
+        pass
+    rec.expect("IT-01", "P1", 1, actual="画面に actual@example.com 080-1111-2222 と token=ACTtok、受注番号 J0000001", result="OK")
+    with pytest.raises(AssertionError):
+        with rec.step("IT-01", "P1", 2, page=FakePage(), log=False):
+            raise AssertionError("have value 'err@example.com' password=ERRpw")
+    files = "".join(f.read_text(encoding="utf-8") for f in (root / "out/evidence/a").iterdir() if f.suffix != ".png")
+    assert [w for w in RAW if w in files] == [] and "J0000001" in files
+    assert not [m for m in _errors(root) if "伏せ" in m], _errors(root)
+    book = _xml(next(p for p in EB.build_it(root, root / "book", today="2028-02-16") if "_IT-01_" in p.name))
+    assert [w for w in RAW if w in book] == [] and "J0000001" in book and EC.MASK in book
+
+
+@pytest.mark.parametrize("key,value", [("actual", "taro@example.com が出る"), ("error", "password=ERRpw"), ("defect", "BUG token=ACTtok")])
+def test_伏せずに手で書いた記録は_検査の誤りにし_OK_にせず_成績書には伏せて出す(tmp_path, key, value):
+    root = project(tmp_path)
+    recs = _p1_only(good_records())
+    recs[-1 if key == "actual" else 0][key] = value
+    run_dir(root, "order", recs)
+    assert any("伏せていない" in m for m in _errors(root)) and _p1(root)["verdict"] != "OK"
+    book = _xml(next(p for p in EB.build_it(root, root / "book", today="2028-02-16") if "_IT-01_" in p.name))
+    assert not [w for w in ("taro@example.com", "ERRpw", "ACTtok") if w in book]
+
+
+def test_単体テストの不合格の内容も伏せて出す(tmp_path):
+    root = _unit_project(tmp_path, '<testcase classname="t" name="test_ut_001_a"><failure message="assert \'junit@example.com\' password=JUNITpw">x</failure></testcase>')
+    book = _xml(EB.build_unit(root, root / "book", today="2028-02-16")[0])
+    assert "junit@example.com" not in book and "JUNITpw" not in book and EC.MASK in book
+    assert any(lv == "warn" and "伏せていない" in m for lv, _, m in EB.check(root))
+
+
+def _changes(root: pathlib.Path, rows_b: list[dict], rows_a: list[dict], key: list[str]) -> tuple[list, int, str]:
+    got = iter([rows_b, rows_a])
+    rec = EC.Recorder(root, root / "out/evidence/a", RUN, runner=lambda a: json.dumps({"rows": next(got), "total": 2}))
+    rec.ent = {"c": {"key": key, "personal": [], "labels": {}, "name": "顧客"}}
+    with rec.step("IT-01", "P1", 1, db=[{"table": "c", "where": "id > 0"}], log=False):
+        pass
+    text = (root / "out/evidence/a/IT-01_P01_S01.db.json").read_text(encoding="utf-8")
+    return *EB._db_rows(json.loads(text)["tables"][0]), text
+
+
+def test_伏せた列だけが変わった行を_変わった行として出す(tmp_path):
+    rows, same, text = _changes(project(tmp_path), [{"id": 1, "email": "a1@x.jp", "note": "x"}, {"id": 2, "email": "b@x.jp", "note": "宛先 c1@x.jp"}],
+                                [{"id": 1, "email": "a2@x.jp", "note": "x"}, {"id": 2, "email": "b@x.jp", "note": "宛先 c2@x.jp"}], ["id"])
+    assert [(n, k) for n, k, _, _ in rows] == [("id=1", "変わった行"), ("id=2", "変わった行")] and same == 0
+    assert rows[0][2]["email"] == EC.MASK and rows[0][3]["email"] == EC.MASK + "（変わった）" and rows[1][3]["note"] == f"宛先 {EC.MASK}（伏せた所が変わった）"
+    assert "@x.jp" not in text
+
+
+def test_主キーが伏せる列でも_行を潰さず_別の列の変化を出す(tmp_path):
+    rows, same, text = _changes(project(tmp_path), [{"tel": "1", "v": 1}, {"tel": "2", "v": 2}], [{"tel": "1", "v": 9}, {"tel": "2", "v": 2}, {"tel": "3", "v": 3}], ["tel"])
+    assert [(k, b.get("v"), a.get("v")) for _, k, b, a in rows] == [("変わった行", 1, 9), ("新しい行", None, 3)] and same == 1
+    assert "1行目" in rows[0][0]
+    old = {"key": ["tel"], "before": [{"tel": EC.MASK, "v": 1}, {"tel": EC.MASK, "v": 2}], "after": [{"tel": EC.MASK, "v": 9}, {"tel": EC.MASK, "v": 2}]}
+    got, n = EB._db_rows(old)   # 番号の無い記録は、出てきた順で結ぶ
+    assert [(b["v"], a["v"]) for _, _, b, a in got] == [(1, 9)] and n == 1
+
+
+def test_書き出しの口は_伏せる関数を通る所だけ():
+    import ast
+
+    def calls(name: str) -> list[tuple[str, str]]:
+        """(関数の名前, 書き出しの呼び出し) の一覧。"""
+        out = []
+
+        def walk(node, fn):
+            for c in ast.iter_child_nodes(node):
+                f = c.name if isinstance(c, (ast.FunctionDef, ast.AsyncFunctionDef)) else fn
+                if isinstance(c, ast.Call):
+                    a = c.func.attr if isinstance(c.func, ast.Attribute) else getattr(c.func, "id", "")
+                    if a in ("write_text", "write_bytes", "write", "writelines", "open", "dump", "save", "copy", "copyfile", "copy2") and ast.unparse(c.func) not in ("Image.open", "im.save"):
+                        out.append((f, a))
+                    if a == "cell" and (len(c.args) > 2 or any(k.arg == "value" for k in c.keywords)):
+                        out.append((f, "cell"))
+                if isinstance(c, (ast.Assign, ast.AugAssign)):
+                    for t in c.targets if isinstance(c, ast.Assign) else [c.target]:
+                        if isinstance(t, ast.Attribute) and t.attr == "value":
+                            out.append((f, "value"))
+                walk(c, f)
+        walk(ast.parse((ROOT / "tools" / name).read_text(encoding="utf-8")), "")
+        return out
+    assert {f for f, _ in calls("evidence_capture.py")} == {"put_json", "put_log"}, calls("evidence_capture.py")
+    assert {f for f, _ in calls("evidence_book.py")} <= {"_cell", "_guard", "_nums"}, calls("evidence_book.py")
+    src = (ROOT / "tools/evidence_book.py").read_text(encoding="utf-8")
+    assert "= DB.Book(" not in src   # 冊は必ず Book（表・表紙・保存の前の見直しを通る）で作る

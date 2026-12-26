@@ -42,6 +42,9 @@ slides:
   - type: manage
     part: project_goals
     title: "PJ の目標と達成基準（開発側）: {n} つの観点"
+    lead_pages:   # 2 枚目からの冒頭の文の型。その枚の表の値を差し込む（tools/page_lead.py。書き方は README の「枚ごとの文」）
+      - text: "{names:観点}の {n} つの観点ごとに、目標と、達成したとみなす基準を示す。"
+      - {needs: [測り方, 測る時], text: "達成したかどうかは、測る時の列の時点で、測り方の列の値を見て判定する。", omit: 1}
     source: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 1 部（計画と WBS）
     source_label: plan.yaml の project_goals
@@ -78,6 +81,10 @@ slides:
   - type: table
     lead: この案件で扱う範囲（対象）と扱わない範囲（対象外）を 1 行ずつ示す。対象外の行には理由を書いた。根拠の列は、その範囲を決めた元の文書と節・頁である。
     title: "範囲: 対象 {count:_tag=^対象$} 項目・対象外 {count:_tag=^対象外$} 項目"
+    lead_pages:
+      - {where: {区分: "^対象$"}, text: "この頁の対象は、{names:項目}の {n} 項目である。"}
+      - {where: {区分: "^対象外$"}, text: "この頁の対象外は、{names:項目}の {n} 項目である。"}
+      - {where: {区分: "^対象外$"}, text: "{of:項目|対象外の理由=RFP §}、理由の列に RFP の節を挙げた。", omit: 1}
     label: 範囲
     source: docs/01-requirements/01-requests/scope.yaml
     parts:
@@ -114,6 +121,14 @@ slides:
   - type: master_schedule
     toc: 大日程
     lead: 案件の全期間を、フェーズと里程標で示す。横軸が月で、帯がフェーズの期間である。
+    lead_pages:
+      - text:
+          - "{span:フェーズ}の {n} フェーズを、{min:始まり}から{max:終わり}までに行う。"
+          - "{span:フェーズ}の {n} フェーズを示す。"   # 始まりか終わりの月が決まっていないフェーズがある枚
+      - {needs: [名前の無い里程標], text: "名前の無い◆は、次の頁の里程標の一覧に名前と日付がある。"}
+      - {needs: [フェーズゲート], text: "フェーズゲートで承認を受けるのは、{names:フェーズ}である。", omit: 1}
+      - text: "大日程の図に名前が入らなかった里程標 {n:里程標=.} 件の日付を示す。"
+      - text: "最初は{first:里程標}（{first:日付}）、最後は{last:里程標}（{last:日付}）である。"
     source:
       plan: docs/01-requirements/04-plan/plan.yaml
     detail: DOC-P01 第 1 部（大日程）
@@ -159,6 +174,14 @@ slides:
   - type: org
     toc: 体制図
     lead: 発注元と開発側の体制を示す。左が発注元、右が開発側で、上から決める人・窓口と PM・担当の順に並べた。{org_link}。
+    lead_pages:
+      - text: "{first:側}の担当は、{names:担当の組}の {n} 組である。"
+      - text:
+          - "箱には、{same:箱の中}を示す。"
+          - "名前の決まっていない人は、部署・役割と人数か「名前は未確認」で示した。"
+        needs: [担当の組]
+      - text: "{names:会議体}の {n} つについて、目的と頻度を示す。"
+      - {text: "{of:つ|頻度=（案）}、頻度がまだ案である。", omit: 1}
     source:
       stakeholders: docs/01-requirements/02-business/stakeholders.yaml
       plan: docs/01-requirements/04-plan/plan.yaml

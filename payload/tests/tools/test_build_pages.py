@@ -138,7 +138,10 @@ def test_BP_UT_04_架空の印が無い理由を返す(tmp_path):
 def test_BP_UT_08_名前のある人が1人もいなければ止めない(tmp_path):
     assert _why(tmp_path, "role", "items: [{id: SH-01, role: 業務の担当}]\n") == ""
     assert _why(tmp_path, "mask", "items: [{id: SH-01, role: 業務の担当, name: P-07}, {id: SH-02, name: 調整中}]\n") == ""
-    assert _why(tmp_path, "zero", "items: []\n") == "" and _why(tmp_path, "none", None) == ""
+    assert _why(tmp_path, "zero", "items: []\n") == ""
+    (tmp_path / "none/docs").mkdir(parents=True)
+    assert _why(tmp_path, "none", None) == ""
+    assert "docs/" in _why(tmp_path, "nodocs", None)   # 原本ごと無ければ、名前があるか分からない（文書だけを取り出したプレビュー）
     assert "印（meta.names" in _why(tmp_path, "one", "items: [{id: SH-01, name: P-07}, {id: SH-02, name: 山田 花子}]\n")
 
 

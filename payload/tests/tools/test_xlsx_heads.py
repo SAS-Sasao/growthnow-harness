@@ -18,7 +18,7 @@ ONE_LINE = 1.9   # 1 行の見出しの行の高さ ÷ 字の大きさの下限�
 
 
 def low_rows(path: pathlib.Path) -> list[tuple[str, int, float | None, str]]:
-    """見出し（網と四方の線のセルが、行の全部か 2 つ以上隣り合う）と題（題の字の大きさで藍の太字）の行のうち、高さの指定が無いか低い行。
+    """見出し（網と上下の線のセルが、行の全部か 2 つ以上隣り合う）と題（題の字の大きさで藍の太字）の行のうち、高さの指定が無いか低い行。
     見出しの網は薄い藍・藍・罫の灰の 3 色（レビュー指摘表は側ごとに色を分ける）。様式の体裁の行は対象にしない。"""
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -28,7 +28,7 @@ def low_rows(path: pathlib.Path) -> list[tuple[str, int, float | None, str]]:
 
     def head(c) -> bool:
         return bool(c.font.b) and c.fill.fill_type == "solid" and str(c.fill.fgColor.rgb)[-6:] in fills and all(
-            x is not None and x.style for x in (c.border.top, c.border.bottom, c.border.left, c.border.right))
+            x is not None and x.style for x in (c.border.top, c.border.bottom))
     out = []
     for ws in wb.worksheets:
         if ws.sheet_state != "visible":
@@ -69,8 +69,8 @@ def test_文書一式を作ると_どの_Excel_の見出しの行と題の行も
     assert low == {}
 
 
-def test_文書一式を作ると_どの_Excel_の表も四方に線を持つ(out):
-    """線の無い所は、線表・公的な様式だけ（doc_layout.GRID_OUTSIDE に理由つき）。"""
+def test_文書一式を作ると_どの_Excel_の表も種類ごとの線を持つ(out):
+    """見ない所は、線表・業務フロー・公的な様式だけ（doc_layout.LINES_OUTSIDE に理由つき）。"""
     from test_xlsx_grid import book_gaps
     assert {p.relative_to(out).as_posix(): g for p in sorted(out.rglob("*.xlsx")) if (g := book_gaps(p))} == {}
 

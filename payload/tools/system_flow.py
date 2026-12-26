@@ -1479,7 +1479,17 @@ def operation_problems(data: dict, entities: list[dict], details: dict[str, dict
     if gap and refs.actions:
         shown = "・".join(f"{f} → {n}" for f, n in gap[:8]) + ("、ほか" if len(gap) > 8 else "")
         out.append(("SF2", f"CRUD で作る・直す・消すのに、どの手順の操作にも出ない組 {len(gap)} 件（{shown}）"))
+    short = [(f, n, c) for f, n, c in op_gaps(refs) if (f, n) in written]
+    if short:   # 図は処理の段の op を出すので、足りない字は図からも落ちる
+        shown = "、".join(f"{f} → {n} の {'・'.join(c)}" for f, n, c in short[:8]) + ("、ほか" if len(short) > 8 else "")
+        out.append(("SF2", f"CRUD にある C・U・D が処理の段の op に無い組 {len(short)} 件（{shown}）。1 つの段で作りも直しもするときは、段を C と U に分けて書く"))
     return out
+
+
+def op_gaps(refs: Refs) -> list[tuple[str, str, str]]:
+    """CRUD にあって、処理の段（backend.steps の op）に無い字。（機能、エンティティ、足りない字）。段がそのエンティティにまったく書かない組は入れない。"""
+    return [(f, n, lack) for f, row in sorted(refs.crud.items()) for n, ops in sorted(row.items())
+            if (have := refs.writes.get(f, {}).get(n)) and (lack := "".join(c for c in ops if c not in have))]
 
 
 def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: float = 0.0) -> list[dict]:

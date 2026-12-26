@@ -2219,7 +2219,8 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     note = SF.missing_note(table)
     bk.system_flow("システム化業務フロー",
                    f"業務「{g['name']}」の流れを、誰がどの画面の操作で、どのテーブルに書くかで示す。作業の流れは実線、情報の流れは点線である。"
-                   "下の表は図の手順と同じ番号で、操作・機能・テーブルを省かずに並べた。C は作る、U は直す、D は消す。" + (f"{note}。" if note else "")
+                   "下の表は図の手順と同じ番号で、操作・機能・テーブルを省かずに並べた。C は作る、U は直す、D は消す。"
+                   "図の「記録用」は受付・送信・ジョブなどの記録の表の数で、名前は下の表にある。" + (f"{note}。" if note else "")
                    + "".join(f"{x}。" for x in mm["notes"]),
                    SF.layout(mm, max_h=600.0), [(t, width[k]) for k, t in keys],
                    [[r[k] for k, _ in keys] for r in table])

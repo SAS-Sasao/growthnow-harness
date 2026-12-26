@@ -137,6 +137,9 @@ class Refs:
         for c in _items(data, "crud"):
             if "R" in _s(c.get("ops")).upper():
                 self.reads.setdefault(_s(c.get("fn")), []).append(self.entity_name(c.get("entity")))
+        shown = set(overview_bps(data))   # 全体の図に出る業務が使わない概念（受付・送信・ジョブの記録など）の表は、図では数にする
+        side = {_s(c.get("id")) for c in _items(data, "data-model") if c.get("uses") and not shown & {_s(u.get("process")) for u in c["uses"] if isinstance(u, dict)}}
+        self.side = {_s(e.get("name")) for e in entities if _s(e.get("concept")) in side}
         self.triggers = {_s(x.get("id")): x for stem in ("batches", "interfaces") for x in _items(data, stem)}
 
     def entity_name(self, key) -> str:
@@ -161,7 +164,7 @@ class Refs:
                 row = self.triggers.get(src) or {}
                 fns = fns or DG._ids_in(row.get("fn"))
                 if a.get("batch"):
-                    when = _s(row.get("trigger")).split("（")[0]
+                    when = re.sub(r"(に?(続けて)?起動)(し|する)?$", "", re.split("[（、]", _s(row.get("trigger")))[0])
                     start.append(f"{_s(row.get('name'))}（バッチ{'・' + when if when else ''}）")
                 else:
                     way, who = _s(row.get("direction")), _s(row.get("partner")).split("（")[0]
@@ -177,7 +180,8 @@ class Refs:
                         writes[name] = "".join(c for c in "CUD" if c in writes.get(name, "") + ops)
                 read += self.reads.get(f, [])
         return {"screen": _uniq(screen), "start": _uniq(start), "func": _uniq(func), "data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()],
-                "shown_data": [f"{n} {o}" + (f"\n{t}" if (t := _s((self.ents.get(n) or {}).get('table'))) else "") for n, o in writes.items()],
+                "shown_data": [f"{n} {o}" for n, o in writes.items() if n not in self.side]
+                + ([f"ほか 記録用 {k}"] if (k := len(self.side & set(writes))) else []),   # 物理の名前と記録用の表は、下の表に全部出す
                 "read": [self.entity_label(n) for n in _uniq(read)]}
 
     def _externals(self, data: dict) -> None:
@@ -342,11 +346,17 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
                 start = got.pop("start")
                 x.update(got, report=[], exact=True, op=got["screen"] + start)
                 if x["lane"] == SYS:   # システムの手順の画面は、人の操作の手順に描く。ここは何の操作で動くかを機能の箱に書く
-                    x.update(screen=[], shown=start + [f"起動: {v}" for v in got["screen"]] + got["func"])
+                    x.update(screen=[], opened=start + [f"起動: {v}" for v in got["screen"]])
                 else:
-                    x["shown"] = start + got["func"]
+                    x["opened"] = start
                 x["miss"] = ["func"] if not got["func"] and st.get("fn") else []
         nodes[n["key"]] = x
+    drawn = {f"起動: {v}" for x in nodes.values() if x["lane"] != SYS for v in x["screen"]}   # 図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）
+    for x in nodes.values():
+        if "opened" in x:
+            new = [v for v in x.pop("opened") if v not in drawn]
+            drawn.update(new)
+            x["shown"] = new + x["func"]
     edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
     return list(nodes.values()), edges, lanes
 
@@ -852,6 +862,7 @@ O_ROW_PAD = 3.0       # 段の上下の余白
 O_HEAD = LH + 7.0     # 列の見出しの高さ
 O_SHARE = (0.17, 0.27, 0.33, 0.23)   # 列の幅の割合（業務・社内の担当・作るシステム・社外の利用者と外部のシステム）
 OVERVIEW_H = 374.0    # スライドの本文の高さ（pt。render_slides の FIG_BOTTOM - BODY_TOP）。全体の図は縮めずにここへ入れる
+O_LINES = 6           # 1 つの箱の行の上限（これより多い名前は数にする。全部は対の表）
 O_BIZ = "業務"
 O_INNER = "社内の担当"
 O_OUTER = "社外の利用者・外部のシステム"
@@ -869,9 +880,9 @@ def _fit(key: str, shape: str, x: float, w: float, cands: list[str], max_lines: 
 
 
 def _cands(names: list[str], unit: str) -> list[str]:
-    if len(names) == 1:
-        return [names[0], f"{unit} 1 件"]
-    return ["・".join(names), f"{names[0]} ほか {len(names) - 1}", f"{unit} {len(names)} 件"]
+    """箱の文の候補（詳しい順）: 全部 → 入る所まで並べて残りは数 → 数だけ。"""
+    more = [_short(names, k) for k in range(len(names) - 1, 0, -1)]
+    return ["・".join(names), *more, f"{unit} {len(names)} 件"]
 
 
 def overview_cells(m: dict) -> dict:
@@ -900,8 +911,10 @@ def overview_cells(m: dict) -> dict:
 def _people(m: dict, cell: dict, keys: list[str]) -> list[str]:
     """人の箱の文の候補（詳しい順）: 担当と作業 → 担当の名前 → 数。"""
     roles = [_s((m["lanes"].get(k) or {}).get("role")) or k for k in keys]
-    full = [f"{r}: " + "・".join(cell["human"][k]["texts"]) for r, k in zip(roles, keys)]
-    return ["／".join(full)] + _cands(roles, "担当")
+    texts = [_uniq(cell["human"][k]["texts"]) for k in keys]
+    most = max((len(t) for t in texts), default=0)
+    full = ["\n".join(f"{r}: {_short(t, n)}" for r, t in zip(roles, texts)) for n in range(most, 0, -1)]   # 担当ごとに改行して、何をするかまで
+    return full + _cands(roles, "担当")
 
 
 def _overview_page(m: dict, max_w: float, max_lines: int, join_ext: bool) -> dict:
@@ -947,7 +960,7 @@ def _overview_page(m: dict, max_w: float, max_lines: int, join_ext: bool) -> dic
             parties = [([k for ks, _, _ in parties for k in ks], "・".join(n for _, n, _ in parties), [])]
         ext = []
         for j, (ks, who, what) in enumerate(parties):
-            cands = ([f"{who}: {_short(what, 1)}"] if what else []) + [who]
+            cands = [f"{who}: {_short(what, n)}" for n in range(len(_uniq(what)), 0, -1)] + [who]
             ext.append((ks, _fit(f"ext-{bp}-{j}", "ext", ox, ow, cands, max_lines)))
         stack = ([made["out"]] if "out" in made else []) + [e for _, e in ext]
         h = max([b["h"] for b in made.values()] + [sum(b["h"] for b in stack) + 2.0 * max(len(stack) - 1, 0)])
@@ -1021,8 +1034,8 @@ def _overview_page(m: dict, max_w: float, max_lines: int, join_ext: bool) -> dic
 
 
 def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
-    """全体の図は必ず 1 頁。高さに入らないときは、箱の文を 1 行に → 業務ごとの外部を 1 箱に、の順に詰める。"""
-    for max_lines, join_ext in ((2, False), (1, False), (1, True)):
+    """全体の図は必ず 1 頁。箱の文は高さに入るいちばん詳しい形にし、入らなければ行を減らす → 業務ごとの外部を 1 箱に、の順に詰める。"""
+    for max_lines, join_ext in (*((n, False) for n in range(O_LINES, 0, -1)), (1, True)):
         page = _overview_page(m, max_w, max_lines, join_ext)
         if max_h is None or page["h"] <= max_h + FIT:
             break
@@ -1561,7 +1574,7 @@ def svg(page: dict, f) -> None:
         ol = _wrap(org, hw - 6) if org else []
         yy = th + page["head_h"] / 2 - (len(rl) + len(ol)) * LH / 2 + LH - 3.5
         _svg_text(f, hx + hw / 2, yy, rl, weight=700)
-        _svg_text(f, hx + hw / 2, yy + len(rl) * LH, ol, size=9, fill=DG.M)
+        _svg_text(f, hx + hw / 2, yy + len(rl) * LH, ol, fill=DG.M)
     for hx, hw, name in page.get("col_heads") or []:
         f.add(DG.rect(hx, 0, hw, O_HEAD - 1, fill=DG.BG3, stroke=DG.T, sw=1, rx=0))
         _svg_text(f, hx + hw / 2, LH, [name], weight=700)
@@ -1584,7 +1597,7 @@ def svg(page: dict, f) -> None:
     _svg_text(f, at["head"][0], at["head"][1] + 10, ["凡例"], weight=700, anchor="start")
     for (k, t), (lx, yy) in zip(page["legend"], at["items"]):
         _legend_svg(f, k, lx, yy)
-        _svg_text(f, lx + 26, yy + 10, [t], size=9, anchor="start")
+        _svg_text(f, lx + 26, yy + 10, [t], size=PT, anchor="start")
 
 
 def _legend_svg(f, k: str, x: float, y: float) -> None:
@@ -1888,7 +1901,7 @@ class Drawing:
             else:
                 sm = k in ("start", "end", "conn")
                 draw(k, lx + (5 if sm else 0), yy, 13 if sm else 22, 14 if k == "screen" else 13, (), f"凡例:{t}の形")
-            R(lx + 26, yy - 1, LEG_W - 32, 16, text=[t], fill=None, align="l", size=9)
+            R(lx + 26, yy - 1, LEG_W - 32, 16, text=[t], fill=None, align="l", size=PT)
 
 
 def add_drawings(path, drawings: dict[str, Drawing]) -> None:

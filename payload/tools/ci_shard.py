@@ -24,6 +24,7 @@ import ci_scope
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PATTERNS = ("test_*.py", "*_test.py")   # pytest の既定の python_files
 SHARDS = 6   # 全部を回すときの組の数。増やすと同時に使う実行環境が増える（ほかの PR の待ちになる）
+GROUP_SECONDS = 1200   # ふだんの PR の 1 組の量（目安の秒の合計。4 本並べて 5 分、混む日で 12 分ほど）
 DEFAULT = 3
 DRIFT_RATIO, DRIFT_SECONDS = 2, 60   # 目安の見直しを知らせるずれ（2 倍以上で、差が 60 秒以上）
 DURATION = re.compile(r"^\s*([\d.]+)s (?:call|setup|teardown)\s+(\S+?\.py)::", re.M)
@@ -74,11 +75,21 @@ def split(n: int, paths: list[str]) -> list[list[str]]:
     return [sorted(g) for g in groups]
 
 
+def light_count(paths: list[str]) -> int:
+    """ふだんの範囲の組の数。1 組の量が GROUP_SECONDS に収まる数にする（多くても SHARDS）。
+    1 組に固定すると、テストが増えたときに workflow の制限の時間で切られ、失敗と見分けが付かない。"""
+    for n in range(1, SHARDS):
+        if max((sum(map(seconds, g)) for g in split(n, paths)), default=0) <= GROUP_SECONDS:
+            return min(n, len(paths))
+    return min(SHARDS, len(paths))
+
+
 def plan(under: str) -> list[str]:
     """workflow の前の job が使う。scope（範囲）・count（組の数）・shards（matrix に渡す番号）。ファイルが無ければ空。"""
     why, _ = ci_scope.decide(ROOT)
     scope = "full" if why else "light"
-    count = min(SHARDS if why else 1, len(in_scope(files(ROOT, under), scope)))
+    paths = in_scope(files(ROOT, under), scope)
+    count = min(SHARDS, len(paths)) if why else light_count(paths)
     if not count:   # tests/tools は必ず配る。0 組で成功を返すと、1 本も回らないまま必須の検査が緑になる
         print(f"ci_shard: {under} にテストのファイルが無い。消したか、名前を変えていないか確かめる", file=sys.stderr)
         return []

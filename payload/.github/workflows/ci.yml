@@ -121,7 +121,7 @@ jobs:
         if: github.event_name == 'pull_request'
         run: |
           set -euo pipefail
-          git fetch --no-tags --depth=1 origin "$GITHUB_BASE_REF"
+          git fetch --no-tags origin "$GITHUB_BASE_REF"   # 浅く取らない（履歴が切れ、次の検査が過去のコミットまで PR の物と数える）
           uv run python tools/test_lock.py check --base FETCH_HEAD
       - name: 二重の輪（シナリオの赤が先・確定が実装より先・赤の記録・テストと実装を混ぜない・シナリオの結び付け）
         if: github.event_name == 'pull_request'

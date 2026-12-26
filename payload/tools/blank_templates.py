@@ -497,7 +497,7 @@ def evidence_blanks(catalog: dict, tmp: pathlib.Path, out: pathlib.Path) -> dict
                 if EB.load_spec(tmp, lv):
                     where = out / DP.STAGES["T"] / (EB.level_folder(lv) or lv) / DP.dir_name(d)
                     shutil.rmtree(where, ignore_errors=True)
-                    files += EB.build_it(tmp, where, today=TODAY, evdir=none, level=lv)
+                    files += EB.build_it(tmp, where, today=TODAY, evdir=none, level=lv, form=True)
         elif d["id"] == "DOC-T07":
             files = EB.build_unit(tmp, folder, today=TODAY, junit=none / "junit.xml")
         else:

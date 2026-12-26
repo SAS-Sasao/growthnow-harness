@@ -344,6 +344,35 @@ def test_含める先の文書を作らない案件でも_作る文書は図か�
         _assert_once(doc_map.model(c, []), c)
 
 
+# ---------------------------------------------------------------- 文書が増えても組める
+def _draws(cat):
+    """画面とスライドの図が組めて、崩れが無く、作る文書が 1 回ずつ出る。"""
+    m = doc_map.model(cat, [])
+    for p in (DMG.web_plan(m), rs.doc_map_plan(m)):
+        assert not p["bundle"] and DMG.problems(p["lay"]) == []
+        _assert_once(p["m"], cat)
+
+
+def test_まとまりの文書どうしが枠の外の文書を経て引き継ぐ目録でも_図が組める(tmp_path):
+    cat = case(tmp_path, "A")
+    doc = lambda i, name, **kw: {"id": i, "name": name, "phase": "要件定義", **kw}   # noqa: E731
+    cat["documents"] += [doc("DOC-R91", "対象の一覧", map_group="試し", feeds=[{"to": "DOC-R92", "what": "x"}]),
+                         doc("DOC-R92", "方式の案", feeds=[{"to": "DOC-R93", "what": "x"}]), doc("DOC-R93", "確かめの観点", map_group="試し")]
+    _, of = DMG._units(doc_map.model(cat, []))
+    assert of["DOC-R91"] != of["DOC-R93"]   # 同じ枠にすると、枠と DOC-R92 の間が行き来の輪になる
+    _draws(cat)
+
+
+def test_文書を足した目録で_箱に含めていた文書を_1_冊ずつ箱にしても_図が組める(tmp_path):
+    from test_docstruct import MIG_EIGHT
+    cat = _grown(case(tmp_path, "A"), "ops")
+    for d in cat["documents"]:
+        if d.get("id") in MIG_EIGHT:
+            for k in ("map", "map_with", "map_group"):
+                d.pop(k, None)
+    _draws(cat)
+
+
 # ---------------------------------------------------------------- 線の向き
 def _on_edge(rect, pt, tol):
     """点が四角の縁の上（tol まで）にある。"""

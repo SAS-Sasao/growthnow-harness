@@ -34,16 +34,27 @@ def _patterns(path: pathlib.Path) -> dict[str, re.Pattern]:
     return {k: re.compile("|".join(f"(?:{w})" for w in ws) or r"(?!)") for k, ws in words.items()}
 
 
+@functools.lru_cache(maxsize=None)
+def _team_names(path: pathlib.Path, key: str, fields: tuple[str, ...], mtime_ns: int, size: int) -> tuple[str, ...]:
+    """1 つの原本にある役割の名前。文書ごとに呼ばれるので 1 回だけ読む。mtime_ns と size は、直した原本を読み直すための鍵。"""
+    try:
+        doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    except (OSError, yaml.YAMLError):
+        return ()
+    rows = doc.get(key) if isinstance(doc, dict) else None
+    return tuple(str(r[f]) for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict) for f in fields if r.get(f))
+
+
 def role_names(root: pathlib.Path | None) -> list[str]:
     """案件の体制にある役割の名前。原本が無いか読めなければ空（そのときチームの呼び名はすべて当たる）。"""
     out: list[str] = []
     for rel, key, fields in TEAM_SOURCES if root else ():
+        path = pathlib.Path(root) / rel
         try:
-            doc = yaml.safe_load((pathlib.Path(root) / rel).read_text(encoding="utf-8"))
-        except (OSError, yaml.YAMLError):
+            st = path.stat()
+        except OSError:
             continue
-        rows = doc.get(key) if isinstance(doc, dict) else None
-        out += [str(r[f]) for r in (rows if isinstance(rows, list) else []) if isinstance(r, dict) for f in fields if r.get(f)]
+        out += _team_names(path, key, fields, st.st_mtime_ns, st.st_size)
     return out
 
 

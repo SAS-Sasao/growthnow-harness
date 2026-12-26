@@ -189,3 +189,36 @@ def test_成績書が書く文に社内の語が無い(tmp_path):
     out = tmp_path / "book"
     EB.build_it(root, out, today="2028-02-16")
     assert list(out.glob("DOC-T06_*.xlsx")) and CW.scan(out) == {}
+
+
+def _team_project(root: pathlib.Path, role: str) -> pathlib.Path:
+    path = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"items:\n  - role: {role}\n", encoding="utf-8")
+    return path
+
+
+def test_体制の原本は文書の数だけ読み直さない(tmp_path, monkeypatch):
+    """文書ごとに読み直すと、案件の spec_check の時間の 7 割がここになる。"""
+    _team_project(tmp_path, "設計チームのリーダー")
+    reads = []
+    real = CW.yaml.safe_load
+    monkeypatch.setattr(CW.yaml, "safe_load", lambda text: reads.append(1) or real(text))
+    for _ in range(20):
+        CW.role_names(tmp_path)
+    assert len(reads) == 1
+
+
+def test_体制の原本を直すと読み直す(tmp_path):
+    path = _team_project(tmp_path, "設計チームのリーダー")
+    assert CW.role_names(tmp_path) == ["設計チームのリーダー"]
+    _team_project(tmp_path, "移行の担当")
+    assert CW.role_names(tmp_path) == ["移行の担当"]
+    path.unlink()
+    assert CW.role_names(tmp_path) == []
+
+
+def test_返した名前を呼んだ側が変えても次に響かない(tmp_path):
+    _team_project(tmp_path, "設計チームのリーダー")
+    CW.role_names(tmp_path).append("足した名前")
+    assert CW.role_names(tmp_path) == ["設計チームのリーダー"]

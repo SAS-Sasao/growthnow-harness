@@ -78,7 +78,7 @@ Gherkin のシナリオから回したときは `"scenario": "<feature のシナ
 
 ## 5-2. ログと DB（道具が取る。手で貼らない）
 
-オーナー 2026-12-24「実装のログやDBをとる必要がある場合はそれも自動化目指して欲しい」。E2E は `tools/evidence_capture.py` の `Recorder` で手順を包み、画面・ログ・DB の前後を道具に取らせる。
+要る所のログと DB の記録も、手でなく道具が取る。E2E は `tools/evidence_capture.py` の `Recorder` で手順を包み、画面・ログ・DB の前後を道具に取らせる。
 
 ```python
 from evidence_capture import Recorder

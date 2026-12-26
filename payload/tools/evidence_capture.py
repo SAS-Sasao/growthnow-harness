@@ -1,6 +1,6 @@
 """evidence_capture — E2E の手順ごとに、画面・アプリのログ・DB の前後を道具が取り、結果の記録（results.jsonl）に結ぶ（backlog 350）。
 
-オーナー 2026-12-24「実装のログやDBをとる必要がある場合はそれも自動化目指して欲しい」。人の手の貼り付けをなくす。
+決め: 要る所のログと DB の記録も道具が取り、人の手の貼り付けをなくす。
 撮り方の約束: .claude/skills/build-loop/references/evidence.md。成績書（Excel）にするのは tools/evidence_book.py。
 
 E2E（pytest + Playwright）からの使い方:

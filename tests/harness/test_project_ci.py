@@ -244,8 +244,8 @@ def test_毎晩_道具の全件と原本の検査と画面を通す試験を回�
     wf = load("nightly.yml")
     assert "schedule" in wf["on"] and "workflow_dispatch" in wf["on"] and "pull_request" not in wf["on"]
     jobs = wf["jobs"]
-    assert set(jobs) == {*NIGHTLY, "report"}
-    assert not [n for n in NIGHTLY if "needs" in jobs[n]]       # 1 つが落ちても、ほかの結果を見る
+    assert set(jobs) == {"plan", *NIGHTLY, "report"}
+    assert not [n for n in ("plan", "checks", "screen") if "needs" in jobs[n] or "if" in jobs[n]]   # 1 つが落ちても、ほかの結果を見る
     shards = jobs["tools"]["strategy"]["matrix"]["shard"]
     assert shards == list(range(1, len(shards) + 1))
     assert f'tools/ci_shard.py "${{SHARD:-1}}" {len(shards)} --under tests/tools' in runs(jobs["tools"])
@@ -263,9 +263,30 @@ def test_毎晩の画面の試験は_飛ばす印を付けず_起動の台本が
     assert "-rs" in run
 
 
+def test_毎晩_道具の全件は_判定が_skip_と言ったときだけ飛ばす():
+    """判定の job が落ちた・何も返さないときは回す。原本の検査と画面の試験は日付で結果が変わるので飛ばさない。"""
+    wf = load("nightly.yml")
+    assert wf["permissions"] == {"contents": "read"}
+    plan, tools = wf["jobs"]["plan"], wf["jobs"]["tools"]
+    assert plan["permissions"] == {"contents": "read", "actions": "read"}   # 前の実行と job の結果を読む
+    assert plan["outputs"] == {"tools": "${{ steps.plan.outputs.tools }}"}
+    (step,) = [s for s in plan["steps"] if s.get("id") == "plan"]
+    shards = len(tools["strategy"]["matrix"]["shard"])
+    assert step["run"] == f"python3 tools/nightly_plan.py --workflow nightly.yml --shards {shards}"
+    assert step["env"] == {"GH_TOKEN": "${{ github.token }}"} and "if" not in step
+    assert tools["needs"] == "plan" and tools["if"] == "${{ !cancelled() && needs.plan.outputs.tools != 'skip' }}"
+    assert tools["name"].startswith("nightly (道具 ")          # 判定は、この名前で前の実行の組を探す
+
+
+def test_判定の道具が探す_job_の名前は_workflow_の名前と同じ():
+    name = load("nightly.yml")["jobs"]["tools"]["name"]
+    source = (ROOT / "payload/tools/nightly_plan.py").read_text(encoding="utf-8")
+    assert f'TOOL_JOB = "{name.split("$")[0]}"' in source
+
+
 def test_毎晩の実行が落ちたら_Issue_を立てる():
     job = load("nightly.yml")["jobs"]["report"]
-    assert sorted(job["needs"]) == sorted(NIGHTLY) and job["permissions"] == {"issues": "write"}
+    assert sorted(job["needs"]) == sorted(["plan", *NIGHTLY]) and job["permissions"] == {"issues": "write"}
     assert "!cancelled()" in job["if"] and "failure" in job["if"] and "cancelled" in job["if"]
     run = job["steps"][-1]["run"]
     assert "gh issue create" in run and "gh issue comment" in run and "|| true" not in run
@@ -274,7 +295,7 @@ def test_毎晩の実行が落ちたら_Issue_を立てる():
 def test_HARNESS_に_毎晩の実行と起動の台本を書く():
     text = (ROOT / "payload/.claude/HARNESS.md").read_text(encoding="utf-8")
     section = text.split("### 案件の CI", 1)[1].split("\n## ", 1)[0]
-    for word in ("`nightly`", "docker/e2e-up.sh", "`web`", "Issue"):
+    for word in ("`nightly`", "docker/e2e-up.sh", "`web`", "Issue", "前に合格した版と同じ", "tools/nightly_plan.py"):
         assert word in section, word
     assert "docker/e2e-up.sh" in (ROOT / "payload/.claude/agents/env-engineer.md").read_text(encoding="utf-8")
 
@@ -295,3 +316,9 @@ def test_毎晩の画面の試験は_フォルダごとに別の実行で全部�
     lines = log.read_text().splitlines()
     assert len(lines) == 2 and "tests/e2e/access" in lines[0] and "tests/e2e/master" in lines[1]   # 1 つ目が落ちても次を回す
     assert got.returncode == 1
+
+
+def test_手順書に_道具の全件を飛ばす条件と非公開の案件の費用を書く():
+    text = (ROOT / "docs/guide-ops.md").read_text(encoding="utf-8")
+    for word in ("前に合格した版と同じ", "手で起動", "非公開の案件", "見積もり", "3,450 分"):
+        assert word in text, word

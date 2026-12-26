@@ -473,7 +473,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>関連の書き方</td>
-<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める。図の線は相手の箱から引き、位置づけの文と「関連の一覧」の表には、その文書の名前でつながりを書く）</div></td>
+<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める。図の線は相手の箱から引き、位置づけの文と「関連の一覧」の表には、その文書の名前でつながりを書く。相手が無ければ <code class="nw">map_reason</code> に理由を書く）。図に箱が出るのに線が 1 本も無い文書と、相手も理由も無い <code class="nw">map: false</code> は spec_check の N7（<code class="nw">tools/map_lint.py</code>）がエラーにする。線は中身を受け渡すものだけ書く</div></td>
 </tr>
 </tbody>
 </table>

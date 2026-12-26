@@ -593,7 +593,6 @@ documents:
       - {to: DOC-P02-DS, what: 作業の分け方と日程を WBS にする}
       - {to: DOC-P12-DS, what: 課題を管理簿で追う}
       - {to: DOC-P13-DS, what: リスクを管理簿で追う}
-      - {to: DOC-R13, what: 会議体の時期とここで決めることを、会議体ごとの一覧にする}
     file_name: PJ計画書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/p01.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は大日程のシート（plan.yaml の master_schedule。無ければ WBS の一番上の階層）

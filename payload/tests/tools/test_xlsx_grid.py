@@ -276,3 +276,36 @@ def test_列を広げても入らない文では_幅を変えない_名前の並
     assert ws.column_dimensions["C"].width == 20
     few, many = [f"画面 {k}" for k in range(5)], [f"画面 {k}" for k in range(32)]
     assert DB.name_list(few) == "\n".join(few) and DB.name_list(many) == "・".join(many)
+
+
+def test_人が書き込む空の行は_高さを決めずに_表の外のセルの字で字の切れない高さから伸びる(tmp_path):
+    ws = _table((("名前", "説明", "数"), (None, None, None), (None, None, None)))
+    ws.row_dimensions[3].height = 20
+    assert DL.loose_rows(ws) == [4, 5]                  # 高さの指定も、伸びる仕掛けも無い
+    ws.parent.save(tmp_path / "ng.xlsx")
+    DL.open_rows(ws, 4, 5, 4)
+    c = ws["E4"]
+    assert c.value is None and c.font.sz == DL.OPEN_ROW_PT and c.font.sz * DL.LINE > DL.row_height_pt(1, 10) - DL.PAD_PT
+    assert not c.border.left.style and c.fill.fill_type is None   # 表の外の空のセルなので刷られない
+    assert ws.row_dimensions[4].height is None and DL.loose_rows(ws) == []
+    ws.parent.save(tmp_path / "ok.xlsx")
+
+    def codes(name):
+        r = V.Rep(tmp_path / name, tmp_path)
+        V.check_xlsx(tmp_path / name, r)
+        return [(i["level"], i["code"]) for i in r.issues if i["code"] == "E9"]
+    assert codes("ok.xlsx") == [] and codes("ng.xlsx") == [("warn", "E9")]
+
+
+def test_レビュー指摘表のどのシートの表にも_本物の_Excel_で字が切れる行が無い(tmp_path):
+    from openpyxl import load_workbook
+    import review_sheet as RS
+    for internal in (False, True):
+        p = tmp_path / ("_DOC-P15_レビュー指摘表_社内_a.xlsx" if internal else "a.xlsx")
+        RS.build(p, {"id": "DOC-R01", "name": "業務要件定義書"}, [("情シス", "")], None, "2026-12-26", {"情シス": "発注元"}, internal=internal)
+        wb = load_workbook(p)
+        assert {ws.title: DL.loose_rows(ws, p.name) for ws in wb.worksheets if DL.loose_rows(ws, p.name)} == {}
+        ws = wb[RS.SHEET]
+        assert ws.row_dimensions[RS.FIRST].height is None and ws.row_dimensions[RS.FIRST + RS.ROWS - 1].height is None   # 長い指摘で伸びる
+        assert ws.cell(row=RS.FIRST, column=len(RS.COLS) + 1).font.sz == DL.OPEN_ROW_PT
+        assert all(wb["集計"].row_dimensions[r].height for r in range(1, wb["集計"].max_row + 1) if wb["集計"].cell(row=r, column=1).value)

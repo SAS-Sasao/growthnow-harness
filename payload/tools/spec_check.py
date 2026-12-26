@@ -1951,6 +1951,8 @@ def check_rate_exposure(repo: "Repo", rep: Report):
     import tailor
     inner = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []   # 公開に出すと決めた社内向けの文書は単金を見る（rev107 の指摘 3）
              if isinstance(d, dict) and tailor.internal(d) and not tailor.published(d)}
+    opened = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
+              if isinstance(d, dict) and tailor.internal(d) and tailor.published(d)}
     for p in sorted(out.rglob("*")):
         if not p.is_file() or p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or p.name.startswith(("_", "~$")):
             continue
@@ -1959,7 +1961,10 @@ def check_rate_exposure(repo: "Repo", rep: Report):
         rel = p.relative_to(out)
         if any(x.startswith("_") for x in rel.parts[:-1]):
             continue
-        hits = estimate.rate_hits(_out_text(p), values)
+        if p.name.split("_")[0] in opened:     # 公開に出す社内向けの文書は、出してよいと分かる金額だけを通す（公開の関門と同じ判定）
+            hits = estimate.public_hits(repo.root, _out_text(p))
+        else:
+            hits = estimate.rate_hits(_out_text(p), values)
         if hits:
             rep.err("K5", f"{DP.OUT}/{rel.as_posix()}", f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。"
                                                            "原本の文を直して作り直す（単金は社内用の見積内訳 DOC-P90 にだけ出す）")
@@ -2695,8 +2700,7 @@ def check_tailoring(repo: "Repo", rep: Report):
         return
     doc = repo.r("estimate.yaml")
     est = doc if isinstance(doc, dict) else {}
-    values = estimate.rate_values(est) - {round(v) for c in estimate.mask_costs(est.get("costs") or []) if isinstance(c, dict)
-                                          for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    values = estimate.public_values(est)   # check_rate_exposure と同じ判定
     for p in sorted(x for did in hidden for x in out.rglob(f"_{did}_*") if x.suffix in (".html", ".pptx", ".docx", ".xlsx")):
         hits = estimate.rate_hits(_out_text(p), values)
         if hits:

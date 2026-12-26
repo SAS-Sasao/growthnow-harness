@@ -346,6 +346,10 @@ def test_K5_単金と違う金額と_金額でない数は_単金と読まない
     assert estimate.rate_hits(f"体制の費用は {form} で見積る", {1600000}) == []
 
 
+def test_K5_隣の文の数とくっつけて読まない():
+    assert estimate.rate_hits("PM の単価は 160 万 12 最初に覚える言葉", {1600000}) == ["1,600,000"]
+
+
 def test_K5_端数のある単金も_万円と千円の書き方で見つける():
     assert estimate.rate_hits("1 人日は 6 万 5,000 円", {65000}) == ["65,000"]
     assert estimate.rate_hits("1 人日は 6.5 万円（六万五千円）", {65000}) == ["65,000"]

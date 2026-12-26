@@ -677,7 +677,7 @@ def block_public(d: dict, why: str) -> None:
 
 def decide_public(root: pathlib.Path, catalog: dict, srcs: dict, project: dict, today: str) -> list[str]:
     """公開に載せる社内向けの文書を最初に 1 回決める（統括 2026-12-25）。テーラリングで通った文書（tools/tailor.py の public_gate）の
-    うち、案件概要は公開に出す版の本文を先に作り、単金・見積（spec_check の K5 と同じ判定）が無いかを見る。落とした文書は
+    うち、案件概要は公開に出す版の本文を先に作り、単金と、出してよいと決まっていない金額（estimate.public_hits）が無いかを見る。落とした文書は
     block_public。知らせ（警告）の一覧を返す。"""
     notes = []
     fictional = tailor.fictional_names(root)
@@ -690,7 +690,7 @@ def decide_public(root: pathlib.Path, catalog: dict, srcs: dict, project: dict, 
             import onboarding as OB_
             try:
                 m_ = OB_.model({**srcs, **OB_.extra_sources(root)}, catalog, project, today, public=True)
-                hits = estimate.text_rate_hits(root, re.sub(r"<[^>]+>", " ", OB_.body_html(m_)[0]))
+                hits = estimate.public_hits(root, re.sub(r"<[^>]+>", " ", OB_.body_html(m_)[0]))
             except Exception as ex:   # noqa: BLE001  確かめられないなら載せない
                 why = f"公開に出す版の本文を確かめられない（{type(ex).__name__}）"
         why = why or tailor.public_gate(d, fictional, hits)
@@ -3145,7 +3145,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     f'{toc_html(([(1, "", "この文書について", "about")] if about_ else []) + toc_)}'
                     + (f'<p class="back"><a href="{up_}index.html">成果物一覧へ</a></p></nav>' if on_pages(d) else   # Pages に _trace.html は載らない
                        f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>'))
-            hits_ = estimate.text_rate_hits(root, re.sub(r"<[^>]+>", " ", body_)) if tailor.published(d) else []
+            hits_ = estimate.public_hits(root, re.sub(r"<[^>]+>", " ", about_ + body_)) if tailor.published(d) else []
             if hits_:   # 最初に決めた一覧（decide_public）を通ったのに、作った本文に単金・見積がある。載せず、エラーで止める
                 block_public(d, f"本文に単金・見積の数がある（{'・'.join(list(dict.fromkeys(hits_))[:4])}）")
                 name = posixpath.join(posixpath.dirname(name), "_" + posixpath.basename(name))

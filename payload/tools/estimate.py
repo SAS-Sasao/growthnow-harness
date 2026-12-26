@@ -36,6 +36,7 @@ import pathlib
 import re
 import sys
 
+import money
 import source_yaml as yaml
 
 import lead_authority as LA
@@ -1119,35 +1120,76 @@ def customer_texts(est: dict) -> list[tuple[str, str]]:
     return out
 
 
+def _shown_costs(est: dict) -> set[float]:
+    """客先にも出している費用の数（円）。"""
+    return {round(v) for c in mask_costs(est.get("costs") or []) if isinstance(c, dict)
+            for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+
+
 def public_values(est: dict) -> set[float]:
     """客先向けの文書で単金とみなす数（spec_check の K5 と公開の関門 tailor.public_gate が同じ判定を使う）。客先にも出している
     費用の数と同じ数は見分けられないので除く。"""
-    values = rate_values(est)
-    shown: set[float] = set()
-    for c in mask_costs(est.get("costs") or []):
-        if isinstance(c, dict):
-            shown |= {round(v) for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
-    return values - shown
+    return rate_values(est) - _shown_costs(est)
 
 
-def text_rate_hits(root: pathlib.Path, text: str) -> list[str]:
-    """案件の見積の原本の単金が text に出ているか（出ていればその言い方）。原本が無い・読めないときは空。"""
-    try:
-        est = yaml.safe_load(est_path(root).read_text(encoding="utf-8")) if est_path(root).is_file() else None
-    except (OSError, UnicodeDecodeError, yaml.YAMLError):
-        est = None
-    return rate_hits(text, public_values(est)) if isinstance(est, dict) else []
+def _word_re(w: str) -> re.Pattern:
+    """単金の言い方。全角と半角・語の中の空白の有無の違いを同じと読む。"""
+    return re.compile(r" ?".join(re.escape(x) for x in money.flat(w).split(" ")))
+
+
+RATE_WORD_RES = [(w, _word_re(w)) for w in RATE_WORDS]
 
 
 def rate_hits(text: str, values: set[float]) -> list[str]:
-    """文の中の単金らしいもの（言い方と数）。"""
-    hits = [w for w in RATE_WORDS if w in text]
+    """文の中の単金らしいもの（言い方と数）。数は書き方（万円・千円・全角・漢数字・空白入り）によらず円にして比べる（tools/money.py）。"""
+    t = money.flat(text)
+    hits = [w for w, rx in RATE_WORD_RES if rx.search(t)]
+    said = {v for _form, vals in money.amounts(t, is_flat=True) for v in vals} if values else set()
     for v in values:
-        for form in {f"{v:,}", str(v)}:
-            if re.search(rf"(?<![\d,.]){re.escape(form)}(?![\d,])", text):
-                hits.append(f"{v:,}")
-                break
+        if v in said or any(re.search(rf"(?<![\d,.]){re.escape(form)}(?![\d,])", t) for form in {f"{v:,}", str(v)}):
+            hits.append(f"{v:,}")
     return hits
+
+
+# 公開に出す案件概要に出してよい金額の元: 客先向けの文書（要件定義書・用語集・RFP 対応表・PJ 計画書の目的と目標）に出る原本の文。
+# 設計の実行の記録・改版の記録・決定・リスクの文にだけある金額は、出してよいと決まっていないので通さない
+PUBLIC_MONEY = (("rfp-items.yaml", ()), ("scope.yaml", ()), ("business-requirements.yaml", ()), ("glossary.yaml", ()),
+                ("plan.yaml", ("purpose", "project_goals")))
+
+
+def _texts_in(v):
+    if isinstance(v, dict):
+        for x in v.values():
+            yield from _texts_in(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from _texts_in(x)
+    elif isinstance(v, str):
+        yield v
+
+
+def public_hits(root: pathlib.Path, text: str) -> list[str]:
+    """公開に出す社内向けの文書（案件概要）の本文にある、載せてはいけない金額（言い方と書いてある文字）。単金に加えて、
+    客先向けの文書に出ている金額のほかは全部止める（出してよい物だけを通す）。原本が読めないときは比べられないので止める。"""
+    def read(p: pathlib.Path):
+        return yaml.safe_load(p.read_text(encoding="utf-8"))
+    path = est_path(root)
+    try:
+        est = read(path) if path.is_file() else {}
+        est = est if isinstance(est, dict) else {}
+        ok = set(_shown_costs(est))
+        shown = [t for _w, t in customer_texts(est)]
+        for name, keys in PUBLIC_MONEY:
+            for p in sorted((pathlib.Path(root) / "docs/01-requirements").rglob(name)):
+                doc = read(p)
+                doc = {k: doc.get(k) for k in keys} if keys and isinstance(doc, dict) else doc
+                shown += list(_texts_in(doc))
+    except (OSError, UnicodeDecodeError, yaml.YAMLError) as ex:
+        return [f"見積か要件の原本が読めず、金額を確かめられない（{type(ex).__name__}）"]
+    values = public_values(est)
+    ok |= {v for t in shown for _form, vals in money.amounts(t) for v in vals}
+    ok -= values
+    return rate_hits(text, values) + [form for form, vals in money.amounts(text) if not ok.intersection(vals) and not values.intersection(vals)]
 
 
 # ---- 社内用の見積内訳（tools/render_slides.py の estimate_internal が表にする）

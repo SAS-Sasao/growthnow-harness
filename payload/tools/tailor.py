@@ -161,7 +161,7 @@ def public_gate(d: dict, fictional: bool = False, hits: list[str] | tuple = ()) 
     tools/build_pages.py（公開の木に入るファイル。public_file_gate）が使う。
     1. 道具の一覧（PUBLIC_INTERNAL）に無い社内向けの文書は載せない（見積内訳は一覧に無いので、目録が欠けても書き違えても載らない）
     2. 目録の holds_private の中身のうち架空の名前の印で外れないものがあれば載せない（印が無い・空・形違い・知らない語も載せない）
-    3. 本文に単金・見積の数（spec_check の K5 と同じ判定）があれば載せない"""
+    3. 本文に単金か、客先向けの文書に出ていない金額（estimate.public_hits。spec_check の K5 と同じ判定）があれば載せない"""
     if _s(d.get("id")) not in PUBLIC_INTERNAL:
         return "公開に載せられる社内向けの文書の一覧に無い"
     left = private_items(d, fictional)

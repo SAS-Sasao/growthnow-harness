@@ -791,6 +791,38 @@ def test_基本設計のシートは_印刷しても字が9ptを下回らず_図
     assert max(tall) >= room * 0.5 or len(tall) == 1   # 高さを余らせて頁を増やさない
 
 
+def test_1頁目は説明の行の分だけ低くして_どの頁も印刷の1頁に収める():
+    d, ents, _ = _design_data()
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    for lead in (40.0, 90.0, 200.0):
+        pages = sf.sheet_pages(m, lead)
+        assert pages[0]["h"] + lead + 16 <= sf.SHEET_H and all(p["h"] + 16 <= sf.SHEET_H for p in pages), [p["h"] for p in pages]
+
+
+def test_次の頁へ続く枝の線は_同じ頁の後の手順の箱に沿って走らない():
+    d = data()
+    flow = [{"id": "BP-01-S01", "kind": "start", "actor": "SH-02", "step": "変更が要る", "means": "paper"},
+            {"id": "BP-01-S02", "kind": "decision", "actor": "SH-02", "step": "どれか",
+             "branch": [{"when": "甲", "to": "S03"}, {"when": "乙", "to": "S04"}, {"when": "丙", "to": "S05"}]},
+            *({"id": f"BP-01-S0{i}", "actor": "SH-02", "step": f"{x}を登録する", "fn": ["FN-002"], "means": "auto", "next": "END"} for i, x in ((3, "甲"), (4, "乙"), (5, "丙")))]
+    d["business-requirements"]["processes"][0]["flow"] = flow
+    dg.set_people(d)
+    m = {**sf.detail_model(d, sf.Refs(d), "BP-01"), "design": True}
+    seen = 0
+    for max_h in range(360, 640, 20):
+        for p in sf.layout(m, float(max_h), sf.SHEET_W):
+            boxes = [s for s in p["shapes"] if s["shape"] not in ("conn", "text", "start", "end", "decision")]
+            for ln in p["lines"]:
+                if not str(ln["to"]).startswith("to-") or "S2" not in str(ln["from"]):
+                    continue
+                seen += 1
+                for (x, y0), (x2, y1) in zip(ln["pts"], ln["pts"][1:]):
+                    for s in boxes:
+                        over = min(max(y0, y1), s["y"] + s["h"]) - max(min(y0, y1), s["y"])
+                        assert abs(x - x2) > 0.5 or over < 10 or min(abs(x - s["x"]), abs(x - s["x"] - s["w"])) >= sf.NEAR, (max_h, ln["from"], ln["to"], s["id"])
+    assert seen
+
+
 def test_終了の印だけの頁を作らない():
     d = data()
     dg.set_people(d)

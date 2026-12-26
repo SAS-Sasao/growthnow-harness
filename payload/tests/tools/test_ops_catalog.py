@@ -25,6 +25,7 @@ def test_運用保守の文書は_運用保守のフォルダに置く():
 def test_テスト結果報告書は_段の名前からその段のフォルダを引き_知らない段は文書のフォルダに置く():
     d = DOCS["DOC-T21"]
     assert DP.level_doc_dir(d, "内部結合テスト") == "40-テスト/42-内部結合テスト/DOC-T21_テスト結果報告書"
+    assert DP.level_doc_dir(d, "単体テスト") == f"{DP.STAGES['T']}/{DP.LEVELS['T'][1]['単体テスト']}/{DP.dir_name(d)}"   # WBS では実装にまとめる段
     assert DP.level_doc_dir(d, "システムテスト") == "40-テスト/44-総合テスト/DOC-T21_テスト結果報告書"   # 段の別名
     assert DP.level_doc_dir(d, "運用テスト") == DP.doc_dir(d) == f"{DP.STAGES['T']}/{DP.dir_name(d)}"
     assert DP.level_doc_dir(d, "結合テスト") == DP.doc_dir(d)   # 内部と外部の両方に当たる前の呼び方は、片方に決めない

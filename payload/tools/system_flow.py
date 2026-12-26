@@ -407,14 +407,18 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
     return list(nodes.values()), edges, lanes
 
 
-def _starts_once(nodes: list[dict]) -> None:
-    """図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）。図に残す手順を決めた後に呼ぶ。"""
+def _starts_once(nodes: list[dict]) -> bool:
+    """図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）。図に残す手順を決めた後に呼ぶ。省いた物があれば True。"""
+    left_out = False
     drawn = {v for x in nodes if x["lane"] != SYS for v in x["screen"]}
     for x in nodes:
         if "opened" in x:
-            new = [v for v in x.pop("opened") if v not in drawn]
+            opened = x.pop("opened")
+            new = [v for v in opened if v not in drawn]
+            left_out |= len(new) < len(opened)
             drawn.update(new)
             x["shown"] = [f"起動: {v}" for v in new]
+    return left_out
 
 
 def restrict(nodes: list[dict], edges: list, fns: set[str], data: dict, bp_id: str) -> tuple[list[dict], list]:
@@ -460,7 +464,7 @@ def detail_model(data: dict, refs: Refs, bp_id: str, fns: set[str] | None = None
     nodes, edges, lanes = steps_of(data, refs, bp_id)
     if fns is not None:
         nodes, edges = restrict(nodes, edges, fns, data, bp_id)
-    _starts_once(nodes)
+    left_out = _starts_once(nodes)
     if not any(n["text"] for n in nodes):
         return None
     bp = next((b for b in _bps(data) if str(b.get("id")) == bp_id), {})
@@ -475,7 +479,7 @@ def detail_model(data: dict, refs: Refs, bp_id: str, fns: set[str] | None = None
     used = {f for st in _list(bp.get("flow")) if isinstance(st, dict) for f in DG._ids_in(st.get("fn"))}
     return {"title": [("業務", DG.label_of(bp, "name")), ("部署", dept), ("範囲", scope)],
             "nodes": nodes, "edges": edges, "lanes": lanes, "bands": [], "system": refs.system, "design": refs.level == "design",
-            "notes": _gap_notes(nodes, [(n, i) for n, i in refs.unknown_if if i in used])}
+            "notes": (["先の手順と同じ操作は図では省き、表に全部を載せる"] if left_out else []) + _gap_notes(nodes, [(n, i) for n, i in refs.unknown_if if i in used])}
 
 
 def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> dict | None:
@@ -1444,6 +1448,8 @@ def operation_problems(data: dict, entities: list[dict], details: dict[str, dict
     refs = Refs(data, "design", entities)
     steps = {_s(st.get("id")): st for b in _bps(data) for st in _list(b.get("flow")) if isinstance(st, dict) and st.get("id")}
     out = [("SF3", f"{sid}: 業務フローに無い手順") for sid in refs.actions if sid not in steps]
+    rows = [_s(x.get("step")) for x in _items(data, "system-flows")]
+    out += [("SF3", f"{sid}: 同じ手順が {rows.count(sid)} 行ある（最後の行だけが図と表に出る。1 行の actions にまとめる）") for sid in _uniq(rows) if rows.count(sid) > 1]
     missing, lost, written, in_flow = [], [], set(), set()
     for sid, st in steps.items():
         in_flow.update(DG._ids_in(st.get("fn")))

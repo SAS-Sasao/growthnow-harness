@@ -23,7 +23,7 @@ ENV_MARKERS = {
 }
 
 
-E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は手元だけで回す（案件の CI はアプリの起動とブラウザを用意しない）"
+E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は変更のたびには回さない（tests/e2e/ は毎晩の nightly がまとめて回し、ほかの @e2e は手元で回す）"
 
 
 EXTERNAL_SKIP_WHY = ("外部結合（@外部結合・tests/external/）は相手の検証環境が要る。相手とつなぐ日に EXTERNAL_IF_MODE=partner を付けて回す"

@@ -131,3 +131,36 @@ def test_定義書だけは道具や原本の名前も当てる(tmp_path):
         (out / name).write_text("<p>原本の YAML は templates/standards/x.yaml</p>", encoding="utf-8")
     got = CW.scan(out)
     assert "原本" in got["DOC-X04_成果物定義書.html"] and "原本" not in got["DOC-D01_方式設計書.html"]
+
+
+def _team_project(root: pathlib.Path, role: str) -> pathlib.Path:
+    path = root / "docs/01-requirements/02-business/stakeholders.yaml"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"items:\n  - role: {role}\n", encoding="utf-8")
+    return path
+
+
+def test_体制の原本は文書の数だけ読み直さない(tmp_path, monkeypatch):
+    """文書ごとに読み直すと、案件の spec_check の時間の 7 割がここになる。"""
+    _team_project(tmp_path, "設計チームのリーダー")
+    reads = []
+    real = CW.yaml.safe_load
+    monkeypatch.setattr(CW.yaml, "safe_load", lambda text: reads.append(1) or real(text))
+    for _ in range(20):
+        CW.role_names(tmp_path)
+    assert len(reads) == 1
+
+
+def test_体制の原本を直すと読み直す(tmp_path):
+    path = _team_project(tmp_path, "設計チームのリーダー")
+    assert CW.role_names(tmp_path) == ["設計チームのリーダー"]
+    _team_project(tmp_path, "移行の担当")
+    assert CW.role_names(tmp_path) == ["移行の担当"]
+    path.unlink()
+    assert CW.role_names(tmp_path) == []
+
+
+def test_返した名前を呼んだ側が変えても次に響かない(tmp_path):
+    _team_project(tmp_path, "設計チームのリーダー")
+    CW.role_names(tmp_path).append("足した名前")
+    assert CW.role_names(tmp_path) == ["設計チームのリーダー"]

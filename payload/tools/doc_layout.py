@@ -289,9 +289,12 @@ def widen_tall(ws, first: int, last: int, cols: list[int], widths, anchors, inne
             cell = ws.cell(row=r, column=c)
             if (r, c) in inner or (r, c) in anchors or not isinstance(cell.value, str) or cell.font.name != ST.font():
                 continue
-            while cell_need_pt(ws, cell, width_of(widths, c)) >= MAX_ROW_PT and width_of(widths, c) < WIDEN_MAX:
-                widths[c] = min(WIDEN_MAX, width_of(widths, c) + 2)
-                ws.column_dimensions[get_column_letter(c)].width = widths[c]
+            w = width_of(widths, c)
+            if cell_need_pt(ws, cell, w) < MAX_ROW_PT or cell_need_pt(ws, cell, WIDEN_MAX) >= MAX_ROW_PT:
+                continue   # 足りているか、改行の数だけで超えていて広げても入らない（後のほうは見た目の検査 E2 が言う）
+            while cell_need_pt(ws, cell, w) >= MAX_ROW_PT:
+                w = min(WIDEN_MAX, w + 2)
+            widths[c] = ws.column_dimensions[get_column_letter(c)].width = w
 
 
 def fit_rows(ws, first: int, last: int, cols: list[int] | None = None, lay: dict | None = None,

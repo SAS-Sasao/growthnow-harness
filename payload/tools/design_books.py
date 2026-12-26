@@ -643,7 +643,7 @@ def ui_model(m: Model) -> UIP.UI:
 
 
 def _screen_names(m: Model, ids) -> str:
-    return "\n".join(m.name(i) for i in ids) or "—"
+    return name_list([m.name(i) for i in ids]) or "—"
 
 
 SC_LIST_RE = re.compile(rf"\b{id_shapes.of('SC', capture=True)}((?:[・、,]\d+)*)(?![0-9])")
@@ -813,8 +813,16 @@ def _link(m: Model, kind: str, rid, text: str | None = None):
     return Link(text or posixpath.basename(p), p) if p else "—"
 
 
+NAMES_PER_LINE = 20   # 1 行に 1 つで並べる名前の数の上限。超えると 1 つのセルが Excel の行の高さの上限（409pt）に届く
+
+
+def name_list(names: list[str]) -> str:
+    """セルに並べる名前。ふだんは 1 行に 1 つ、多いときは「・」でつなぐ。"""
+    return ("\n" if len(names) <= NAMES_PER_LINE else "・").join(names)
+
+
 def _names(m: Model, ids) -> str:
-    return "\n".join(m.name(i) for i in as_list(ids) if s(i))
+    return name_list([m.name(i) for i in as_list(ids) if s(i)])
 
 
 def _prev_screens(m: Model, sid: str) -> list[str]:

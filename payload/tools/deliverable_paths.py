@@ -46,7 +46,7 @@ OUT = "deliverables"
 STAGES = {"X": "00-共通", "P": "10-PJ管理", "R": "20-要件定義", "D": "30-設計", "T": "40-テスト", "B": "50-実装"}
 # 目録の folder で選ぶ専用のフォルダ（移行の計画と手順・運用保守）。legend.folders の同じ名前と同じ
 AREAS = {"migration": "60-移行", "operation": "70-運用保守"}
-LETTERS = "XPRDTBI"   # 目録が使う工程の文字
+LETTERS = "XPRDTBIO"   # 目録が使う工程の文字
 
 
 def _legend() -> dict:
@@ -180,6 +180,8 @@ def undecided(catalog: dict) -> list[str]:
     for d in catalog.get("documents") or []:
         if not isinstance(d, dict) or d.get("status") == "廃止" or d.get("builtin") or d.get("supplement"):
             continue
+        if d.get("per_level"):   # 段ごとに 1 ファイル。段のフォルダは中身の段の名前で決まる（level_doc_dir）
+            continue
         k = stage_key(d)
         if not k and _letter(d) in LETTERS:
             out.append(f"{d.get('id')}: 工程が決まらない（目録の phase を {'・'.join(BY_PHASE)} のどれかにする）。90-その他 に置く")
@@ -192,6 +194,18 @@ def undecided(catalog: dict) -> list[str]:
 def test_level_dir(level: str) -> str:
     """テストの段の名前（目録の test_level の値・全体テスト計画の段の名前）→ deliverables/ からのフォルダ。知らない段は KeyError。"""
     return join(STAGES["T"], LEVELS["T"][1][level])
+
+
+def level_doc_dir(d: dict, level: str) -> str:
+    """段ごとに 1 ファイルの文書（目録の per_level）の、その段のフォルダ。段の名前はフェーズの原本の名前と別名で引く。
+    テストの段に当たらないか、2 つ以上に当たる名前（前の呼び方の結合テスト）は、文書のフォルダに置く。"""
+    import wbs_phases
+    folders = LEVELS.get("T", ("", {}))[1]
+    # フォルダの名前そのままの段は先に引く（単体テストは WBS では実装にまとめるので、フェーズの照合では実装になる）
+    hit = [level] if level in folders else [x for x in wbs_phases.match(level, wbs_phases.load_phases()) if x in folders]
+    if len(hit) != 1:
+        return doc_dir(d)
+    return join(STAGES["T"], folders[hit[0]], str(d.get("dir_name") or dir_name(d)))
 
 
 def evidence_dir(level: str) -> str:

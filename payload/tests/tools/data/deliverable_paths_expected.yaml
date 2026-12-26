@@ -74,6 +74,12 @@ documents:
   DOC-T05: {dir: 40-テスト/46-移行テスト/DOC-T05_現新比較方針書, stem: DOC-T05_現新比較方針書, formats: [html], legacy: 40-test/DOC-T05_現新比較方針書}
   DOC-T11: {dir: 40-テスト/46-移行テスト/DOC-T11_移行と現新比較の結果台帳, stem: DOC-T11_移行と現新比較の結果台帳, formats: [html], legacy: 40-test/DOC-T11_移行と現新比較の結果台帳}
 
+  DOC-T21: {dir: 40-テスト/DOC-T21_テスト結果報告書, stem: DOC-T21_テスト結果報告書, formats: [xlsx], legacy: 40-test/DOC-T21_テスト結果報告書}
+  DOC-O01: {dir: 70-運用保守/DOC-O01_運用・保守設計書, stem: DOC-O01_運用・保守設計書, formats: [html, pptx], legacy: 90-other/DOC-O01_運用・保守設計書}
+  DOC-O02: {dir: 70-運用保守/DOC-O02_運用手順書, stem: DOC-O02_運用手順書, formats: [xlsx], legacy: 90-other/DOC-O02_運用手順書}
+  DOC-O03: {dir: 70-運用保守/DOC-O03_操作マニュアル, stem: DOC-O03_操作マニュアル, formats: [html, pptx], legacy: 90-other/DOC-O03_操作マニュアル}
+  DOC-O11: {dir: 70-運用保守/DOC-O11_引継ぎ一覧, stem: DOC-O11_引継ぎ一覧, formats: [xlsx], legacy: 90-other/DOC-O11_引継ぎ一覧}
+
   DOC-I01: {dir: 20-要件定義/DOC-I01_インフラ方針書, stem: DOC-I01_インフラ方針書, formats: [html, pptx], legacy: 60-infra/DOC-I01_インフラ方針書}
   DOC-I02: {dir: 30-設計/31-基本設計/DOC-I02_インフラ設計書, stem: DOC-I02_インフラ設計書, formats: [html, pptx], legacy: 60-infra/DOC-I02_インフラ設計書}
   DOC-I11: {dir: 30-設計/31-基本設計/DOC-I11_環境一覧, stem: DOC-I11_環境一覧, formats: [xlsx], legacy: 60-infra/DOC-I11_環境一覧}

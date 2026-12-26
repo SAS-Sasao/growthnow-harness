@@ -186,6 +186,13 @@ levels:
   LV1.模擬: {level: 低, from: spec, method: MT-TS-15, what: 外部結合の原本がある案件で、level の無い結合テストが外部 IF（interfaces）を持つ（模擬でつなぐ内部結合か、外部結合への移し残しか）, why: 模擬でつなぐ内部結合ならこのままでよいので止めない。前の版の形から移すときの移し残しを見落とさないよう、ID を並べて知らせる}
   LV4: {level: 高, from: spec, what: 受け入れのシナリオの段のタグと仕様の段の食い違い・仕様に無い段のシナリオ, why: どの環境で回すか（外の相手が要るか）を間違える}
   TC6: {level: 中, from: spec, what: 結合テストの期待するエラー・扱いが機能・API・バッチの errors に無い, why: 語の突き合わせで見るので、外れは理由を残せる}
+  # ── テスト結果報告書と運用保守（tools/stage_report.py・ops_docs.py・doc_due.py）。参照の切れ・合格の条件の欠けはエラー ──
+  TR4: {level: 中, from: spec, what: 不具合を外部の台帳で数えるのに使うツールが取り決めに無い, why: 読み手が件数の元をたどれない}
+  TR6: {level: 中, from: spec, method: MT-TS-13, what: 不具合が 0 件の段で、テストの不足の疑いを確かめた記録が無い, why: 0 件はテストの不足でも起きる。確かめたかは人が答える}
+  OM2: {level: 中, from: spec, what: 作業に手順書の要否が無い・要る手順が運用手順書に無い, why: 稼働の後に担当が替わると作業が止まる。要否は客先と決める}
+  OM4: {level: 中, from: spec, method: MT-OP-01, what: 監視の知らせにしきい値・知らせる先・最初に見る人・対応が無い, why: 知らせが来ても誰も動かない}
+  OM8: {level: 中, from: spec, what: 操作マニュアルのどこにも出てこない画面がある, why: 利用者が操作を引けない。運用の担当だけが使う画面などは理由を書いて外せる}
+  DU1: {level: 中, from: spec, what: 作るフェーズが実施中なのに文書がまだ無い, why: フェーズの終わりにはエラーになるので早めに知らせる}
   # ── 案件の定義（案件種別・データ移行。PJ 管理） ──
   Q1: {level: 高, from: req, what: project_type が standard・migration でない, why: 案件種別が決まらず、作る文書とチームを選べない・作り間違える}
   Q1.未定: {level: 低, from: req, what: project_type が未定のまま, why: 案件の最初は決まっていないことがある。決まるまで情報として残す}

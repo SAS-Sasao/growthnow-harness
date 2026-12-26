@@ -70,7 +70,7 @@ import made_files as MF
 import render_forms
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-SOURCE_DIRS = ("docs/00-project", "docs/01-requirements", "docs/02-design")
+SOURCE_DIRS = ("docs/00-project", "docs/01-requirements", "docs/02-design", "docs/03-operations")
 CATALOG = "docs/documents.yaml"
 TRACE = "_trace.html"   # 社内向け: 文書 → 章 → 元の YAML（人が読む面には原本の YAML を出さない）
 OUT = DP.OUT
@@ -88,6 +88,8 @@ TITLES = {
     "screens.yaml": "画面一覧", "batches.yaml": "バッチ一覧", "reports.yaml": "帳票一覧", "interfaces.yaml": "外部 IF 一覧",
     "crud.yaml": "CRUD マトリックス", "modules.yaml": "モジュール構成", "decisions.yaml": "決定の記録",
     "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書", "changes.yaml": "変更管理台帳",
+    "operations.yaml": "運用・保守設計", "ops-procedures.yaml": "運用手順", "user-manual.yaml": "操作マニュアル", "handover.yaml": "引継ぎ一覧",
+    "test-results.yaml": "テスト結果",
     "acceptance-tests.yaml": "受入テスト",
 }
 render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書の中の名前に置き換える（人が読む面に YAML を出さない）
@@ -273,6 +275,27 @@ FILE_LABELS["data-model.yaml"] = {"areas": "主題領域"}
 FILE_LABELS["legacy-spec.yaml"] = {"review": "読み合わせ"}
 FILE_LABELS.setdefault("traceability.yaml", {}).update({"class": "現行の機能の区分", "spec": "根拠の現行仕様", "decided": "区分の決定の記録", "incompat": "非互換の元"})
 FILE_LABELS["deliverable-definitions.yaml"] = {"grain": "作成の単位"}
+# 運用保守の原本（docs/03-operations/）とテスト結果（docs/00-project/test-results.yaml）
+FILE_LABELS["operations.yaml"] = {
+    "what": "内容", "parties": "受け持ち", "operation": "運用", "maintenance": "保守", "excluded": "対象外", "calendar": "サービスの時間", "hours": "使える時間", "stop": "計画停止",
+    "org": "体制と連絡先", "means": "連絡の手段", "tasks": "作業の一覧", "area": "運用・保守", "kind": "区分", "when": "行うとき", "who": "行う人", "procedure": "手順書",
+    "record": "記録を残す所", "refs": "関わる設計", "alerts": "監視と通知の後の対応", "threshold": "しきい値", "first": "最初に見る人", "action": "対応",
+    "escalate": "上に上げる条件", "incident": "障害の連絡と復旧", "severity": "重さごとの目標", "level": "重さ", "first_report": "初報", "recover": "復旧の目標",
+    "report_to": "知らせる相手", "flow": "流れ", "service_levels": "サービスレベル", "in_scope": "受け持つ契約", "releases": "変更とリリース", "judge": "承認する人",
+    "review": "報告と見直し", "to": "報告先", "items": "項目"}
+FILE_LABELS["ops-procedures.yaml"] = {
+    "task": "作業", "before": "事前条件", "done": "完了条件", "minutes": "目安の時間（分）", "caution": "注意", "do": "操作", "expect": "期待値", "danger": "取り返せない操作",
+    "on_fail": "失敗のときの対応", "rehearsed_on": "通しで確かめた日", "rehearsed_by": "確かめた人"}
+FILE_LABELS["user-manual.yaml"] = {"not_covered": "載せない画面", "why": "理由", "screen": "画面", "intro": "はじめに", "what": "項目", "text": "内容", "do": "操作", "expect": "画面の動き",
+                                   "faq": "よくある質問", "who": "行う人", "name": "したいこと", "question": "質問"}
+FILE_LABELS["handover.yaml"] = {"plan": "引継ぎの計画", "from": "渡す側", "to": "受け取る側", "how": "方法", "kind": "区分", "received": "受け取りの記録",
+                                "received_on": "受け取った日", "by": "受け取った人", "understood": "理解度の確認", "finished_on": "引継ぎを終えた日", "ref": "引き渡す物"}
+FILE_LABELS["test-results.yaml"] = {
+    "defect_source": "不具合を数える台帳", "stages": "テストの段", "level": "段", "verdict": "判定", "judged_on": "判定した日", "judged_by": "判定した人", "summary": "総評",
+    "exit": "終了基準", "num": "番号", "accepted_by": "受け入れた人", "accepted_on": "受け入れた日", "counts": "件数", "planned": "計画した数", "done": "実施した数",
+    "ok": "合格した数", "place": "台帳の場所", "counted_on": "集計した日", "counted_by": "集計した人", "external_defects": "外部の台帳の不具合", "total": "件数",
+    "open": "残り", "remaining": "残る不具合", "defect": "不具合", "workaround": "回避策", "zero_check": "0 件のときの確かめ", "deviations": "計画との差", "plan": "計画",
+    "actual": "実績", "why": "理由", "blockers": "妨げ", "lessons": "教訓"}
 TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 render_forms.YAML_TITLES.update({infra_docs.POLICY: "インフラ方針", infra_docs.DESIGN: "インフラ設計"})
 VALUE_TEXT = dict(infra_docs.VALUE_TEXT)   # 決まった値の欄 → 人が読む言葉（ref_cell）
@@ -1548,6 +1571,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         toc.append((1, "", "この文書の位置づけ", "position"))
         top, out = "".join(out), []
     next_sec: dict[str, int] = {}   # 章ごとに、次に振る節の番号（章の原本の見出し・「2.1」の部が同じ番号の並びを使う）
+    repeated = repeated_names(d, parts, srcs)   # 章をまたいで同じになる節の名前（同じ原本を何章にも分けて出す文書）
     for p in d.get("parts") or []:
         no = part_no(p["part"])
         lv = 2 if "-" in no else 1
@@ -1624,14 +1648,21 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             sub = f"{no}-{k}"
             anchor = f'p{p["part"]}-{k}'
             name = str(p.get("section_name") or title_of(rel, srcs[rel]))   # 節の名前（目録の section_name。無ければ原本の題）
-            out.append(f'<h3 id="{esc(anchor)}"><span class="no">{esc(sub)}</span>{esc(name)}</h3>')   # 原本の場所は社内の _trace.html にだけ出す
-            toc.append((lv + 1, sub, name, anchor))
+            # 章の節が 1 つだけで、名前がほかの章と同じになるときは、節の見出しを出さない（中身の見出しに章の続きの番号を振る）
+            lone = len(rels) == 1 and not lead_secs and "decisions" not in (p.get("summaries") or []) and name in repeated
+            if lone:
+                out.append(f'<span id="{esc(anchor)}"></span>')   # ほかの文書や表からのリンク先は残す
+            else:
+                out.append(f'<h3 id="{esc(anchor)}"><span class="no">{esc(sub)}</span>{esc(name)}</h3>')   # 原本の場所は社内の _trace.html にだけ出す
+                toc.append((lv + 1, sub, name, anchor))
             if rel.endswith("inquiries.yaml") and d["id"] != INQ_DOC:   # 問合せの全量は問合せ一覧（オーナー 2026-12-20）
                 out.append(f'<p class="fig-note">全量は問合せ一覧（{INQ_DOC}。発注元に渡す Excel）を参照。ここは同じ原本から作った写し</p>')
             body = body_html(rel, srcs[rel], old_figure=not has_figs, part=p)
             if lv == 1:   # 目次は 3 段まで（「2.1」の部の中の項目の見出しには番号を振らない）
-                body, subs = number_h4(body, sub, anchor)
-                toc += [(lv + 2, n_, t_, a_) for n_, t_, a_ in subs]
+                body, subs = number_h4(body, no if lone else sub, anchor)
+                if lone and subs:
+                    next_sec[no] = len(subs)
+                toc += [(lv + (1 if lone else 2), n_, t_, a_) for n_, t_, a_ in subs]
             out.append(body)
         if "decisions" in (p.get("summaries") or []):   # 決定の記録は要約だけ。詳細は決定の記録（DOC-P14）の Excel
             dec = next((v for r, v in srcs.items() if r.endswith("decisions.yaml") and isinstance(v, dict)), None)
@@ -1657,6 +1688,20 @@ MAP: dict = {}                  # 成果物の関連の図の中身（doc_map.mo
 REF = REFS.Refs()               # 根拠の ID → 文書の名前と節（render が作り直す）
 DESIGN = DB.Model()             # 設計の原本（一覧の表・個別の設計書。render が作り直す）
 H4_RE = re.compile(r'<h4(?: id="[^"]*")?>(.*?)</h4>')   # 原本の項目の見出し（PJ の運営の節は id と「1. 」つき）
+
+
+def repeated_names(d: dict, parts: dict, srcs: dict) -> set[str]:
+    """原本を出す章のあいだで 2 回以上になる節の名前。生成器が組む表の章（view など）は節を持たないので数えない。"""
+    seen: dict[str, int] = {}
+    for p in d.get("parts") or []:
+        if any(p.get(k) for k in ("view", "see_only", "flow_view", "dm_view")):
+            continue
+        for rel in parts.get((d["id"], str(p["part"])), []):
+            if "decisions" in (p.get("summaries") or []) and rel.endswith("decisions.yaml"):
+                continue
+            name = str(p.get("section_name") or title_of(rel, srcs[rel]))
+            seen[name] = seen.get(name, 0) + 1
+    return {k for k, v in seen.items() if v > 1}
 
 
 def part_no(part) -> str:
@@ -2399,7 +2444,7 @@ def decisions_xlsx(doc: dict, out: pathlib.Path, today: str = "", d: dict | None
 
 
 # ---------------------------------------------------------------- 成果物一覧（DOC-X01）
-STAGE_ORDER = "XPRDTBI"
+STAGE_ORDER = "XPRDTBIO"
 LIST_COLS = [("id", "ID", 14), ("name", "名前", 30), ("summary", "記載概要", 56), ("stage", "工程", 9), ("formats", "形式", 10), ("template", "様式", 34),
              ("sources", "元の YAML", 40), ("status", "状態", 10), ("approved", "承認済みの版", 13), ("date", "最終の生成日", 12),
              ("refs", "外部の番号", 12), ("files", "ファイル", 44)]
@@ -2916,6 +2961,22 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") in ("ops_procedures", "handover"):   # 運用手順書・引継ぎ一覧（tools/ops_docs.py）
+            import ops_docs
+            name = f"{stem}.xlsx"
+            who = lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x)   # noqa: E731
+            common = (root, d, out / name, today, ver, project.get("name", ""), who)
+            w = ops_docs.build_handover(*common, catalog=catalog) if d["xlsx"] == "handover" else ops_docs.build_procedures(*common)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists() and not w:
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "stage_report":   # テスト結果報告書（段ごとに 1 ファイル。tools/stage_report.py）
+            import stage_report
+            books, w = stage_report.build(root, d, (out / stem).parent, today, ver, project.get("name", ""),
+                                         names=lambda x: PEOPLE.name(x) if PEOPLE.is_person(x) else str(x),
+                                         folder=(lambda lv: out / DP.level_doc_dir(d, lv)) if d.get("per_level") else None)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            files += [p.relative_to(out).as_posix() for p in books]
         elif "xlsx" in fmts and not form and d.get("xlsx") == "phases":   # フェーズ完了台帳（tools/phase_close.py）
             import phase_close
             name = f"{stem}.xlsx"

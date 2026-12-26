@@ -1352,10 +1352,18 @@ class Book:
         last = 4 + len(rows)
         id_col = next((j for j, c in enumerate(cols, 1) if c[2] == "id"), None)
         ST.excel_table(ws, 4, 1, last, len(cols), id_col=id_col)
-        for j, (_, _, kind) in enumerate(cols, 1):   # 数の列は、見出しも値（右寄せ）に揃える
+        for j, (_, _, kind) in enumerate(cols, 1):   # 列の見出しと値の寄せをそろえる: 数の列は値が字（未集計など）でも右、区分の列は中央
             if kind == "num":
+                for i in range(4, last + 1):
+                    c = ws.cell(row=i, column=j)
+                    c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right", indent=1)
+            elif kind in ("mark", "short"):
                 c = ws.cell(row=4, column=j)
-                c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right")
+                c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="center")
+        for row in ws.iter_rows(min_row=5, max_row=last, max_col=len(cols)):   # 右寄せの値と、右隣の左寄せの字が 1 つの語に見えないように余白を取る
+            for c in row:
+                if c.alignment.horizontal == "right":
+                    c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right", indent=1)
         for i in range(5, last + 1):   # リンクは藍の下線（表の体裁の後で）
             for j, v in enumerate(rows[i - 5], 1):
                 if isinstance(v, Link) and v.target:

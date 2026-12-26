@@ -605,7 +605,12 @@ def layout_rows(docs: list[dict]) -> list[dict]:
         name = _s(d.get("name"))
         if d.get("supplement"):   # 公的な様式の写しは、様式の名前を省いて 1 行に収める
             name = re.sub(r"（[^）]*）", "", name) + "（公的な様式）"
-        groups.setdefault(DP.join(DP.stage_dir(d), DP.level_dir(d)), []).append((_s(d.get("id")), name))
+        folders = [DP.join(DP.stage_dir(d), DP.level_dir(d))]
+        if d.get("per_level"):   # 段ごとに 1 ファイルの文書は、テストの段の全部のフォルダに載る
+            import wbs_phases
+            folders = [DP.level_doc_dir(d, p["name"]).rsplit("/", 1)[0] for p in wbs_phases.load_phases(DP_ROOT) if p.get("test")]
+        for folder in folders:
+            groups.setdefault(folder, []).append((_s(d.get("id")), name))
     own = {v: k for k, v in DP.STAGES.items()}
 
     def some(folder, docs_):   # 全部を並べると行が長くなり、表が何枚にも割れる。先の 3 つと件数だけを出し、全部は成果物一覧で見る

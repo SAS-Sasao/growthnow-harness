@@ -14,9 +14,10 @@ CHECKED_KINDS = ("RFP", "IN", "RQ", "TM", "SH", "Q", "INQ", "BR", "BP", "FN", "N
                  "IF", "DP", "ADR", "MD", "EN", "API", "RL", "UT", "DC", "TS", "IT", "XT", "ST", "CE", "DA", "TL",
                  "AT")   # AT: 受入テストのシナリオ（acceptance-tests.yaml）。XT・ST: 外部結合・総合テストのシナリオ
 # 原本にあるが、実在を Y3 が見ない接頭（定義の場所が ID の登録簿に無い。汎用版の backlog 272）
+# 運用の作業 OW・手順 OP・監視 OA・引き渡す物 HO・操作 UM は、tools/ops_docs.py の OM が見る
 # 画面の型 PT と共通部品 PA は、画面の共通化の検査（tools/common_scan.py の UI）が見る
-UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CR", "CS", "CT", "DF", "EC", "ENV", "FL", "IM", "IP", "LA", "LS", "MAP", "MC", "MIG", "MN",
-                   "MP", "MR", "MS", "MSG", "MT", "NW", "OC", "PA", "PH", "PT", "SK", "SS", "SV", "TR")
+UNCHECKED_KINDS = ("BK", "CF", "CM", "CP", "CR", "CS", "CT", "DF", "EC", "ENV", "FL", "HO", "IM", "IP", "LA", "LS", "MAP", "MC", "MIG", "MN",
+                   "MP", "MR", "MS", "MSG", "MT", "NW", "OA", "OC", "OP", "OW", "PA", "PH", "PT", "SK", "SS", "SV", "TR", "UM")
 KINDS = CHECKED_KINDS + UNCHECKED_KINDS
 
 # ---------------------------------------------------------------- 方法の台帳（tools/methods.py）の ID

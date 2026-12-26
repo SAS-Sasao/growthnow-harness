@@ -154,6 +154,9 @@
      が無い・提供元が無い（警告）、ID の重なり・知らない区画・無い要素を指す流れ（エラー。tools/cloud_figure.py。
      オーナー指示 2026-12-21）/ I5 構成図の要素の技術が根拠の方式（AR）の挙げる技術と違う・方式設計か技術スタックのクラウドが構成図の
      提供元と違う（警告）
+  TR テスト結果報告書（tools/stage_report.py。原本は docs/00-project/test-results.yaml）: 番号の意味は道具の説明にある
+  OM 運用保守の原本（tools/ops_docs.py。原本は docs/03-operations/）: 同上
+  DU 文書を書く時期（tools/doc_due.py）: DU1 目録に due のある文書が、作るフェーズの実施中に無い（警告）・終わるときに無い（エラー）
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -216,6 +219,7 @@ ID_ONLY_KEYS = {"apis", "batches", "br", "depends_on", "fn", "inquiry", "interfa
 ALWAYS_EXISTS = {"BR-000"}
 REQ_DIR = "docs/01-requirements"
 DESIGN_DIR = "docs/02-design"
+OPS_DIR = "docs/03-operations"   # 運用保守の原本（tools/ops_docs.py）
 DECISIONS = "docs/00-project/decisions.yaml"
 CATALOG = "docs/documents.yaml"
 CANDIDATES = "docs/01-requirements/shared/candidates/"
@@ -331,6 +335,7 @@ class Repo:
         self.path: dict[tuple[str, str], str] = {}   # (req|design, ファイル名) → 相対パス
         self.req = self._load(REQ_DIR, "req")
         self.design = self._load(DESIGN_DIR, "design")
+        self.ops = self._load(OPS_DIR, "ops")
         self.decisions = load_yaml(root / DECISIONS, rep) if (root / DECISIONS).exists() else {}
         for p in sorted((sd / "entities").glob("*.yaml")):
             d = load_yaml(p, rep)
@@ -615,6 +620,7 @@ def check_refs(repo: Repo, rep: Report):
     """どの文書でも、外部キーの ID が実在するか。"""
     sources = [(repo.rp(n), d) for n, d in repo.req.items()]
     sources += [(repo.dp(n), d) for n, d in repo.design.items()]
+    sources += [(repo.path[("ops", n)], d) for n, d in repo.ops.items()]
     sources += [(DECISIONS, repo.decisions)] if repo.decisions else []
     sources += [(e["_file"], e) for e in list(repo.entities.values()) + list(repo.rules.values()) + list(repo.screens.values())]
     sources += [(w, u) for w, u in repo.units]
@@ -1356,6 +1362,8 @@ def doc_files(repo: Repo):
         yield "req", n, repo.rp(n), d
     for n, d in repo.design.items():
         yield "design", n, repo.dp(n), d
+    for n, d in repo.ops.items():
+        yield "ops", n, repo.path[("ops", n)], d
     if repo.decisions:
         yield "project", "decisions.yaml", DECISIONS, repo.decisions
 
@@ -1370,7 +1378,7 @@ def check_meta(repo: Repo, rep: Report):
         return
     docs = {d.get("id"): {str(p.get("part")) for p in d.get("parts") or []} for d in repo.catalog.get("documents") or []}
     alias = {str(o): d.get("id") for d in repo.catalog.get("documents") or [] for o in d.get("formerly") or []}
-    bases = {"req": REQ_DIR, "design": DESIGN_DIR, "project": "docs/00-project"}
+    bases = {"req": REQ_DIR, "design": DESIGN_DIR, "project": "docs/00-project", "ops": OPS_DIR}
     for area, name, rel, doc in files:
         exp = repo.expected_dir(bases[area], name)
         if exp is None:
@@ -1409,7 +1417,7 @@ def check_decisions(repo: Repo, rep: Report):
             rep.warn("C2", DECISIONS, f"{d.get('id')} に影響を受ける ID（affects）が無い")
 
 
-DOC_ID_RE = re.compile(r"DOC-[XPRDTBI]\d{2}(-(DS|IPA|C\d+))?")
+DOC_ID_RE = re.compile(r"DOC-[XPRDTBIO]\d{2}(-(DS|IPA|C\d+))?")
 
 
 def check_doc_ids(repo: Repo, rep: Report):
@@ -1428,7 +1436,7 @@ def check_doc_ids(repo: Repo, rep: Report):
     for d in (repo.catalog or {}).get("documents") or []:
         did = str(d.get("id", ""))
         if not DOC_ID_RE.fullmatch(did):
-            rep.err("N1", CATALOG, f"成果物 ID {did} の形が DOC-{{工程 X・P・R・D・T・B・I}}{{2 桁}}[-DS・-IPA・-C1…] でない")
+            rep.err("N1", CATALOG, f"成果物 ID {did} の形が DOC-{{工程 X・P・R・D・T・B・I・O}}{{2 桁}}[-DS・-IPA・-C1…] でない")
         for x in [did, *map(str, d.get("formerly") or [])]:
             if x in seen and seen[x] != did:
                 rep.err("N2", CATALOG, f"成果物 ID {x} が {seen[x]} と重複する")
@@ -2414,7 +2422,7 @@ def check_lists(repo: Repo, rep: Report):
         vals = v.get("values") if isinstance(v, dict) else v
         lists[str(name)] = {naming.sumi(x) for x in vals or []}   # 案件の一覧が前の「済み」でも通る
     files: dict[str, list[pathlib.Path]] = {}
-    for base in (REQ_DIR, DESIGN_DIR, "docs/00-project"):
+    for base in (REQ_DIR, DESIGN_DIR, "docs/00-project", OPS_DIR):
         for f in (repo.root / base).rglob("*.yaml") if (repo.root / base).exists() else []:
             files.setdefault(f.name, []).append(f)
     for c in conf.get("checks") or []:
@@ -2542,6 +2550,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep)
     check_test_trace(repo, rep, release)
+    check_operation_docs(repo, rep)
     check_level_cover(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
@@ -2698,6 +2707,23 @@ def check_project(repo: "Repo", rep: Report):
     if not any(NO_DATA_MIGRATION.search(str(d.get(k) or "")) for d in items_of(repo.decisions) if str(d.get("id")) not in gone
                for k in ("decision", "reason")):
         rep.warn("Q3.理由", where, "data_migration を無にした理由が決定の記録（DC）に無い（「データ移行は無し。…のため」の決定を足す）")
+
+
+def check_operation_docs(repo: "Repo", rep: Report):
+    """TR テスト結果報告書（tools/stage_report.py）・OM 運用保守の原本（tools/ops_docs.py）・DU 文書を書く時期（tools/doc_due.py）。"""
+    import doc_due
+    import ops_docs
+    import stage_report
+    cat = repo.catalog or {}
+    for source, look in ((stage_report.FILE, lambda: stage_report.check(repo.root)), (OPS_DIR, lambda: ops_docs.check(repo.root, cat)),
+                         (doc_due.PHASES, lambda: doc_due.check(repo.root, cat))):
+        try:
+            found = look()
+        except yaml.YAMLError as e:   # 誤りの文は原本の行を含むので出さない（鍵の値が混じりうる）
+            m = getattr(e, "problem_mark", None)
+            found = [("error", "Y1", source, f"YAML を読めず、検査できない（{f'{m.line + 1} 行目の近く' if m else '場所は不明'}）")]
+        for level, code, where, msg in found:
+            rep.add(level, code, where, msg)
 
 
 def check_tailoring(repo: "Repo", rep: Report):

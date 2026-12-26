@@ -21,7 +21,7 @@ PowerPoint の様式と、原本の YAML からスライドを作る仕組み。
 | ファイル | 中身 |
 |---|---|
 | `growthnow-slides.pptx` | 様式。レイアウト 8 つと、型の見本のスライド 18 枚（大日程・形の一覧・業務の全体の流れ・業務フロー・ランニングの費用・総額を含む）。`tools/render_slides.py template` で作り直す |
-| `r01.yaml`・`r02.yaml`・`p01.yaml`・`d01.yaml`・`t01.yaml`（全体テスト計画書）・`p03.yaml`（移行計画書）・`d04.yaml`（移行設計書）・`i01.yaml`（インフラ方針書）・`i02.yaml`（インフラ設計書） | 文書ごとの対応表（`document.id` で目録の文書と結ぶ）。どのスライドにどの YAML を入れ、どの記載事項を受け持つか。並びは文書の部に合わせる |
+| `r01.yaml`・`r02.yaml`・`p01.yaml`・`d01.yaml`・`t01.yaml`（全体テスト計画書）・`p03.yaml`（移行計画書）・`d04.yaml`（移行設計書）・`i01.yaml`（インフラ方針書）・`i02.yaml`（インフラ設計書）・`o01.yaml`（運用・保守設計書）・`o03.yaml`（操作マニュアル） | 文書ごとの対応表（`document.id` で目録の文書と結ぶ）。どのスライドにどの YAML を入れ、どの記載事項を受け持つか。並びは文書の部に合わせる |
 | `x04.yaml` | 成果物定義書（DOC-X04）。`type: deliverable_overview`（作成する成果物の一覧表）と `type: deliverable_parts`（成果物ごとの章の定義の表）。中身は `tools/deliverable_spec.py` が目録・テーラリング・記載の定義（`templates/standards/deliverable-definitions.yaml` と `docs/00-project/deliverable-definitions.yaml`）から組み立てる |
 | `sample-flow.yaml` | 業務フローの見本の原本（業務 3 つ・`next_process`・区分 `phases`・短い名前 `label`・分岐 2・差し戻し 1・終了 2・外部のシステム）。`processes[].flow` の書き方の例 |
 | `sample-schedule.yaml` | 大日程の見本の原本（15 か月・フェーズ 6・TBD の端 2・仮・フェーズゲート・里程標 4）。`plan.yaml` の `master_schedule`・`milestones` の書き方の例 |
@@ -71,6 +71,7 @@ PowerPoint の様式と、原本の YAML からスライドを作る仕組み。
 | 記載事項の置き場所 | `checklist_map`・`guide_map` | 付録に、記載事項の一覧の各項目がどの枚にあるか（ほかの文書の枚も） |
 | 原本がまだ無い | （自動） | 節の原本の YAML が 1 つも無いときは空の表を出さず「…: 原本がまだ無い」の枚（「…の元になる記録がまだ無い」。ファイルの名前は出さない） |
 | 表 | `table` | 標準の表。長ければ自動で分ける。`appendix: true` で付録に回す。`by_process: 業務要件の YAML` で機能要件を業務単位に（`_process` の列に業務の名前を全部、最初の業務の順に並べる。2026-12-20）。題の `{len:欄}` は原本のその欄の行の数（消した行を除く） |
+| 1 件に 1 つの表 | `item_tables` | O03。原本の 1 件ごとに枚を作り、`rows` の欄（操作の並び）を表にする。題は `title` の `{欄}` をその件の値に、`above` の欄（行う人・業務・画面）を表の上に出す。長ければ自動で分ける |
 | 付録 | `appendix` | 本編から回された詳細の表をまとめて出す |
 
 図の配置は `layout_org`・`layout_arch`・`layout_cross`・`layout_flow`・`layout_bars`・`layout_stack` が **図形の一覧**（座標・大きさ・文字・ID・種類）を返し、`draw_layout` が描く。SVG の図（`tools/diagrams.py`）と配置の考え方をそろえるため、計算と描画を分けた。

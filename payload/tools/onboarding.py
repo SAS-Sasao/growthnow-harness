@@ -355,7 +355,7 @@ def model(srcs: dict, catalog: dict, project: dict, today: str, made: dict | Non
                  ("設計", "帳票", "02-design/02-screens/reports.yaml", "items"),
                  ("設計", "バッチ", "02-design/01-functions/batches.yaml", "items"),
                  ("設計", "外部 IF", "02-design/03-interfaces/interfaces.yaml", "items"),
-                 ("設計", "CRUD の行", "02-design/04-data/crud.yaml", "items")]
+                 ("設計", "機能とデータの組（どの機能がどのデータを作る・読む・直す・消すか）", "02-design/04-data/crud.yaml", "items")]
     m["size"] = []
     for stage, what, tail, key in size_rows:
         rel, d = find(srcs, tail)
@@ -505,7 +505,10 @@ def _seen_ids(body: str) -> dict[str, str]:
 def _id_guide(m: dict, body: str, href: Callable[[str], str | None] | None) -> str:
     """ID の読み方: 文書の ID の組み立て（目録の legend）と、この頁に出る文書の中の ID の種類（名前と文書は id_shapes の 1 か所）。"""
     lg = m["catalog"].get("legend") if isinstance(m["catalog"].get("legend"), dict) else {}
-    plain = lambda v: re.sub(r"（[^（）]{16,}）", "", _s(v))   # noqa: E731  長い但し書きは成果物一覧の凡例にある
+    def plain(v) -> str:   # 最初の文だけ。長い但し書きは成果物一覧の凡例にある
+        s = _s(v)
+        head = s.split("（", 1)[0].strip()
+        return head if len(s) > 24 and head else s.split("。", 1)[0]
     rows = [[part, esc(k), esc(plain(v))] for part, key in (("工程の文字", "stages"), ("番号", "numbers"), ("様式の記号", "forms"))
             for k, v in (lg.get(key) or {}).items()]
     out = ["<h3>ID の読み方</h3>",
@@ -619,7 +622,7 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
         b = [missing("scope.yaml", "範囲の整理", "要件定義の範囲の整理で作る")]
     else:
         b = [_fig(figure, "scope", "システムで作る範囲と作らない範囲")]
-        b.append("<h3>作るもの</h3>" + (_table("作るもの", [("作るもの", "mid"), ("中身", "text"), ("対応する業務", "mid")],
+        b.append("<h3>作るもの</h3>" + (_p("対応する業務は、同じ要望や RFP の項目を根拠に持つ業務要件の業務を示す。「—」は、中身か、結び付く業務要件が書かれていないことを表す。", "meta") + _table("作るもの", [("作るもの", "mid"), ("中身", "text"), ("対応する業務", "mid")],
                                               [[esc(x["name"]), esc(x["text"]), "<br>".join(esc(n) for n in x["business"])] for x in m["in_scope"]])
                                        if m["in_scope"] else _p("作るものの定めが無い", "empty")))
         b.append("<h3>作らないもの</h3>" + (_table("作らないもの", [("作らないもの", "text"), ("理由", "text")],

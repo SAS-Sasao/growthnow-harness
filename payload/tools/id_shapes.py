@@ -71,6 +71,7 @@ _KIND_INFO: dict[str, tuple[str, ...]] = {
     "EC": ("暗号化の決め", "DOC-I02"),
     "ENV": ("環境（開発・検証・本番など）", "DOC-I01", "DOC-I02"),
     "FL": ("通信の流れ", "DOC-I01"),
+    "HO": ("引き渡す物", "DOC-O11"),
     "IM": ("クラウドの権限", "DOC-I02"),
     "IP": ("インフラの方針", "DOC-I01"),
     "LA": ("現行の資産（プログラム・画面など）", "DOC-R14"),
@@ -85,7 +86,10 @@ _KIND_INFO: dict[str, tuple[str, ...]] = {
     "MSG": ("画面のメッセージ", "DOC-D13"),
     "MT": ("会議体", "DOC-R13"),
     "NW": ("ネットワークの区画", "DOC-I02"),
+    "OA": ("監視の知らせが来た後の対応", "DOC-O01"),
     "OC": ("業務の流れの終わり方", "DOC-R01"),
+    "OP": ("運用の作業の手順", "DOC-O02"),
+    "OW": ("運用と保守の作業", "DOC-O01"),
     "PA": ("画面の共通部品", "DOC-D13"),
     "PH": ("大日程のフェーズ・業務の流れの段階", "DOC-P01", "DOC-R01"),
     "PT": ("画面の型", "DOC-D13"),
@@ -93,6 +97,7 @@ _KIND_INFO: dict[str, tuple[str, ...]] = {
     "SS": ("サブシステム", "DOC-R02"),
     "SV": ("クラウドの構成（使うサービス）", "DOC-I02"),
     "TR": ("通信の許可", "DOC-I02"),
+    "UM": ("利用者がしたいこと（操作の説明の単位）", "DOC-O03"),
 }
 KIND_NAMES = {k: v[0] for k, v in _KIND_INFO.items()}
 KIND_DOCS = {k: v[1:] for k, v in _KIND_INFO.items()}

@@ -264,4 +264,5 @@ def test_成果物一覧の凡例は_文書の中の_ID_の種類を_id_shapes_�
 
 def test_文の中の参照を言い換える語は_種類の名前と同じ所から来る():
     import people
-    assert people.REF_WORD and all(w == id_shapes.KIND_NAMES[k] for k, w in people.REF_WORD.items())
+    # IN だけは短い言い方（「入力の IN-001」が「入力の受け取った資料と発言の整理の行」になるため）
+    assert {k: w for k, w in people.REF_WORD.items() if w != id_shapes.KIND_NAMES[k]} == {"IN": "入力の整理"} and len(people.REF_WORD) == 8

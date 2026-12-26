@@ -2492,7 +2492,7 @@ documents:
     file_name: 運用手順書
     stage: 運用保守
     formats: [xlsx]
-    template: 自前の様式（作業の一覧と 1 作業 1 シート。tools/ops_docs.py）
+    template: 自前の様式（作業の一覧と 1 作業 1 シート）   # tools/ops_docs.py
     xlsx: ops_procedures
     parts:
       - {part: "1", name: 作業の一覧, lead: "手順のある作業の一覧である。", expects: [docs/03-operations/ops-procedures.yaml], keys: [items], figures: [], no_figure: "一覧"}
@@ -2533,7 +2533,7 @@ documents:
     file_name: 引継ぎ一覧
     stage: 運用保守
     formats: [xlsx]
-    template: 自前の様式（引継ぎの計画と引き渡す物の一覧。tools/ops_docs.py）
+    template: 自前の様式（引継ぎの計画と引き渡す物の一覧）   # tools/ops_docs.py
     xlsx: handover
     parts:
       - {part: "1", name: 引継ぎの計画, lead: "誰から誰へ、いつ、どの方法で引き継ぐかを示す。", expects: [docs/03-operations/handover.yaml], keys: [plan], figures: [], no_figure: "計画の表"}
@@ -2553,7 +2553,7 @@ documents:
     file_name: テスト結果報告書
     stage: テスト
     formats: [xlsx]
-    template: 自前の様式（段ごとに 1 ファイル。tools/stage_report.py）
+    template: 自前の様式（段ごとに 1 ファイル）   # tools/stage_report.py
     xlsx: stage_report
     parts:
       - {part: "1", name: 判定, lead: "段を終えてよいかの判定である。", expects: [docs/00-project/test-results.yaml], keys: [stages], figures: [], no_figure: "判定の表"}

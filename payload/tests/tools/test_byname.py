@@ -149,7 +149,7 @@ def test_BN_UT_17_名前が同じ人だけ役割を添える():
     assert [pp.byname(i) for i in ("SH-33", "SH-34", "SH-31")] == ["佐藤（帳票の担当）", "佐藤（試験の担当）", "佐藤 一郎"]
 
 
-@pytest.mark.parametrize("row", [{}, {"name": "P-07"}])
+@pytest.mark.parametrize("row", [{}, {"name": "P-07"}, {"name": "[メール]"}, {"name": "調整中"}])
 def test_BN_UT_18_名前も役割も無い人は_ID_を出さない(row):
     assert people.People([{"id": "SH-21", **row}]).byname("SH-21") == "名前は未確認"
 

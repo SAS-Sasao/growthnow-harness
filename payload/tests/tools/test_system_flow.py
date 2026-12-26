@@ -541,7 +541,7 @@ def test_全体の図は_業務と社外と部署と画面と機能とデータ�
     d = _with_partners()
     p, = _overview(d, sf.OVERVIEW_H)
     _sound(p)
-    assert _head(p) == ["業務", "医療機関医療機関の担当者", "業務課営業事務", "経理部経理の担当", "販売管理システム", "画面", "機能", "データ・帳票", "外部のシステム"], _head(p)
+    assert _head(p) == ["業務", "医療機関医療機関の担当者", "業務課営業事務", "経理部経理の担当", "販売管理システム", "画面", "機能", "データ", "外部のシステム"], _head(p)
     at = {s["id"]: s for s in p["shapes"]}
     x = p["table"]["x"]
     assert p["table"]["strong_x"] == [x[4], x[7]]   # 作るシステムの左右の境
@@ -579,6 +579,28 @@ def test_全体の図の線は_画面を使う作業だけが画面へ引き_情
     kinds = {(at[x["from"]]["shape"], at[x["to"]]["shape"]): x["kind"] for x in p["lines"]}
     assert kinds[("screen", "func")] == kinds[("func", "data")] == "info" and kinds[("biz", "biz")] == "work"
     assert all(x["kind"] == "info" for x in p["lines"] if "ext" in (at[x["from"]]["shape"], at[x["to"]]["shape"]))
+
+
+def test_全体の図は_漢字やカタカナの語の途中で折らない():
+    d = _with_partners()
+    flow = d["business-requirements"]["processes"][0]["flow"]
+    flow.insert(5, {"id": "BP-01-S20", "actor": "SH-01", "step": "請求書をダウンロードする", "screens": ["SC-01"]})
+    p, = _overview(d, None, 500.0)   # 幅が足りない案件
+    for s in p["shapes"]:
+        for a, b in zip(s["lines"], s["lines"][1:]):
+            assert not re.search(r"[ァ-ヶー]$", a) or not re.match(r"[ァ-ヶー]", b), s["lines"]
+
+
+def test_スライドの全体の図は_業務と見出しの2行目も太字():
+    d = data()
+    d["business-requirements"]["processes"][1]["name"] = "出荷指示・出荷実績・配送の確認"
+    p, = _overview(d, None, 560.0)
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    sf.draw_pptx(rs, s, p, rs.MARGIN, rs.BODY_TOP)
+    box = next(x for x in s.shapes if x.name.endswith("biz-BP-02"))
+    assert len(box.text_frame.paragraphs) > 1 and all(r.font.bold for q in box.text_frame.paragraphs for r in q.runs)
 
 
 def test_全体の図は_続く業務を上に随時の業務を下に置き_濃い線で分ける():
@@ -645,7 +667,7 @@ def test_スライドは_上部の文と図が1枚に入り_9ptを下回らな�
     prs = Presentation(res["path"])
     s = next(s for s in prs.slides if any(x.name.startswith("システム化業務フロー:") for x in s.shapes))
     lead = next(x for x in s.shapes if x.name == "冒頭の文")
-    assert lead.top == rs.BODY_TOP and lead.text_frame.text.startswith("上の 2 段は")
+    assert lead.top == rs.BODY_TOP and lead.text_frame.text == "受注から出荷指示まで続く流れである。"
     foot = min(x.top for x in s.shapes if x.name in ("フッタ", "ページ"))
     box = [x for x in s.shapes if ":" in x.name]
     assert max(x.top + x.height for x in box) <= foot and max(x.left + x.width for x in box) <= prs.slide_width - rs.MARGIN + 12700

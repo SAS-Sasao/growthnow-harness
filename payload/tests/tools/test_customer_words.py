@@ -174,9 +174,9 @@ def test_テスト仕様書と成績書の定義の文に社内の語が無い()
 @pytest.mark.skipif(not (ROOT.parent / "docs/templates/blank/40-テスト").is_dir(), reason="汎用版のリポジトリでだけ確認する（見本は汎用版のルートに置く）")
 def test_テスト仕様書と成績書の見本に社内の語が無い():
     blank = ROOT.parent / "docs/templates/blank/40-テスト"
-    dirs = [p for p in blank.iterdir() if p.name.split("_")[0] in TEST_DOCS]
-    assert len(dirs) == len(TEST_DOCS)
-    assert {p.name: CW.scan(p) for p in dirs if CW.scan(p)} == {}
+    dirs = [p for p in blank.glob("*/*") if p.is_dir() and p.name.split("_")[0] in TEST_DOCS]   # 段のフォルダの下（結合テスト成績書は 2 つの段にある）
+    assert {p.name.split("_")[0] for p in dirs} == set(TEST_DOCS)
+    assert {p.relative_to(blank).as_posix(): CW.scan(p) for p in dirs if CW.scan(p)} == {}
 
 
 def test_成績書が書く文に社内の語が無い(tmp_path):

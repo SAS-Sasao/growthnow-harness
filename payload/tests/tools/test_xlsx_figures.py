@@ -17,6 +17,7 @@ pytest.importorskip("PIL")
 import data_model as DM
 import design_books as DB
 import doc_map
+import doc_map_grid
 import render
 import system_flow as SF
 import visual_check as V
@@ -138,7 +139,7 @@ def test_データモデルの図の下の注記は画像にかぶらない(tmp_
 def test_成果物一覧の関連図はかかる行の高さを指定する(tmp_path, monkeypatch):
     cat = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
     monkeypatch.setattr(render, "MAP", doc_map.model(cat))
-    monkeypatch.setattr(doc_map, "png", lambda *a, **k: png(1600, 900))
+    monkeypatch.setattr(doc_map_grid, "png", lambda *a, **k: png(1600, 900))
     wb = Workbook()
     render.map_sheet(wb, "2026-12-24")
     p = tmp_path / "x01.xlsx"

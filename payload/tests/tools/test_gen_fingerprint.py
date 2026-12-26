@@ -63,7 +63,7 @@ def test_Excel_などだけの直しでは古くならず_スライドに効く�
         shutil.copytree(PAYLOAD / d, tmp_path / d, ignore=shutil.ignore_patterns("__pycache__"))
     before = _digest(tmp_path)
     # Excel・Word・HTML 向けの直し（0.4.5 の罫線のコピーの書き方の類）
-    _edit(tmp_path, "doc_style.py", "                border.top = None\n", "                border.top = None  # 直した\n                _ = border\n")
+    _edit(tmp_path, "doc_style.py", "                excel_label(cell)\n", "                excel_label(cell)  # 直した\n                _ = cell\n")
     _edit(tmp_path, "doc_style.py", "def word_page(doc) -> None:\n", "def word_page(doc) -> None:\n    _ = 1\n")
     _edit(tmp_path, "doc_style.py", "def css_vars() -> tuple[str, str]:\n", "def css_vars() -> tuple[str, str]:\n    _ = 1\n")
     _edit(tmp_path, "doc_style.py", "import functools\n", "import functools\nimport itertools\n")

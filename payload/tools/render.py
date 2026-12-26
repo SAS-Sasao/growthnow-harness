@@ -253,11 +253,11 @@ SCHEMA_LABELS.update({
     "approved_client_by": "発注元の承認者", "approved_client_on": "発注元の承認日",
     "contract": "契約の扱い", "contract_change": "契約の変更の要否", "contract_signed_on": "変更契約の締結日",
     "fixed_version": "反映した版", "deciders": "判断者と会議体", "review_criteria": "レビューの指標の基準値",
-    "finding_density_max": "指摘の密度の上限", "review_density_min": "レビューの密度の下限",
+    "finding_density_max": "指摘の密度の上限", "review_density_min": "レビューの密度の下限",   # 前の版の計画書に残る欄（もう使わない）
     "internal_ratio_min": "内部で取れた割合の下限", "cause_share_max": "同じ原因の割合の上限",
     "cause_min_count": "原因の偏りを見る最少の件数", "answer_days": "回答の目安の日数",
     "round": "回", "injected_phase": "作り込み工程", "caught_by": "仕組みで止められたか",
-    "prevention": "再発防止の行き先", "spread_done": "横展開の直しの済",
+    "prevention": "再発防止の行き先", "spread_done": "横展開の直しの済", "wbs_hours": "WBS に入れた工数の控え",
 })
 for _k, _v in SCHEMA_LABELS.items():
     LABELS.setdefault(_k, _v)

@@ -21,7 +21,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "docs/documents.yaml"
 LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
-HOURS_TOTAL = "回・人・所属ごとの工数の集計"
+HOURS_TOTAL = "人・所属ごとの工数の集計"
 
 
 def make(tmp: pathlib.Path, files: dict[str, str] | None = None) -> pathlib.Path:
@@ -364,7 +364,7 @@ def test_確定待ちは別の節に載せ_spec_check_は承認の関門でエ�
     assert graded[0]["level"] == "error", graded
 
 
-@pytest.mark.parametrize("did, hours", [("DOC-P15", "作業と工数"), ("DOC-P18", "変更の影響（工数・期間・費用）")])
+@pytest.mark.parametrize("did, hours", [("DOC-P15", "と工数"), ("DOC-P18", "変更の影響（工数・期間・費用）")])
 def test_指摘表と変更管理台帳は客先と共有する範囲と工数を書く(did, hours):
     mine = DS.definitions(ROOT)[did]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
@@ -372,12 +372,12 @@ def test_指摘表と変更管理台帳は客先と共有する範囲と工数�
     assert mine["kind"] == DS.ADMIN and mine["meeting"] and mine["approval"]
 
 
-def test_レビュー指摘表はレビューの記録と工数の集計を書き_目録の概要も同じ形にする(tmp_path):
+def test_レビュー指摘表は人ごとの工数と集計を書き_目録の概要も同じ形にする(tmp_path):
     cat = catalog(make(tmp_path))
     d = next(d for d in cat["documents"] if d["id"] == "DOC-P15")
     mine = DS.definitions(ROOT)["DOC-P15"]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
-    assert "所属（発注元か開発側か）と氏名" in text and HOURS_TOTAL in text
+    assert "発注元のレビュー者と工数" in text and "開発側の指摘対応者と工数" in text and HOURS_TOTAL in text
     assert "工数" in d["purpose"] and "発注元と開発側" in d["purpose"] and "社内用" not in d["summary"] + d["purpose"]
 
 

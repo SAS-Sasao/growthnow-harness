@@ -79,7 +79,7 @@ def test_Word_の表は_空欄を横棒_TBD_だけ太字と下線_ID_は折り�
     assert w0 >= 7 * ST.pt("table", "word") * 0.72 * 20                 # RFP-018 が 1 行に収まる幅
 
 
-def test_Excel_は字体と見出しの網_縦罫なし_見出しの行の固定_横向き(tmp_path):
+def test_Excel_は字体と見出しの網_一覧の四方の線_見出しの行の固定_横向き(tmp_path):
     from openpyxl import load_workbook
     root = make(tmp_path, FILES)
     out = tmp_path / "out"
@@ -89,10 +89,9 @@ def test_Excel_は字体と見出しの網_縦罫なし_見出しの行の固定
         ws = wb[sheet]
         h, b = ws.cell(row=1, column=1), ws.cell(row=2, column=1)
         assert h.font.name == FONT and h.font.b and h.fill.fgColor.rgb.endswith(hexof("indigo_light"))
-        assert h.border.bottom.color.rgb.endswith(hexof("indigo"))
         assert b.font.name == FONT and b.font.sz == STYLE["size"]["table"]["excel"] and b.font.b   # 1 列目は ID（太字）
-        assert all(getattr(side, "style", None) is None for side in (b.border.left, b.border.right))   # 縦罫なし
-        assert b.border.bottom.color.rgb.endswith(hexof("rule"))
+        for c in (h, b):   # 一覧の表は四方の細い線（表の種類ごとの線は test_xlsx_grid.py）
+            assert all(x.style == "thin" and x.color.rgb.endswith(hexof("line")) for x in (c.border.left, c.border.right, c.border.top, c.border.bottom))
         assert ws.freeze_panes and ws.print_title_rows
         assert ws.page_setup.orientation == "landscape" and ws.page_setup.fitToWidth == 1
         assert wb._fonts[0].name == FONT                                  # 空のセル・後で足す行も同じ字体

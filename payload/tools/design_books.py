@@ -643,7 +643,7 @@ def ui_model(m: Model) -> UIP.UI:
 
 
 def _screen_names(m: Model, ids) -> str:
-    return "\n".join(m.name(i) for i in ids) or "—"
+    return name_list([m.name(i) for i in ids]) or "—"
 
 
 SC_LIST_RE = re.compile(rf"\b{id_shapes.of('SC', capture=True)}((?:[・、,]\d+)*)(?![0-9])")
@@ -813,8 +813,16 @@ def _link(m: Model, kind: str, rid, text: str | None = None):
     return Link(text or posixpath.basename(p), p) if p else "—"
 
 
+NAMES_PER_LINE = 20   # 1 行に 1 つで並べる名前の数の上限。超えると 1 つのセルが Excel の行の高さの上限（409pt）に届く
+
+
+def name_list(names: list[str]) -> str:
+    """セルに並べる名前。ふだんは 1 行に 1 つ、多いときは「・」でつなぐ。"""
+    return ("\n" if len(names) <= NAMES_PER_LINE else "・").join(names)
+
+
 def _names(m: Model, ids) -> str:
-    return "\n".join(m.name(i) for i in as_list(ids) if s(i))
+    return name_list([m.name(i) for i in as_list(ids) if s(i)])
 
 
 def _prev_screens(m: Model, sid: str) -> list[str]:
@@ -1336,6 +1344,8 @@ class Book:
         ws, lead = self._new(name, lead, sub)
         if not rows:
             rows = [[EMPTY] + [""] * (len(cols) - 1)]
+        if len(cols) == 2:
+            rows = _split_tall(ws, rows, cols[1][1])
         for j, (h, w, _) in enumerate(cols, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
             ws.cell(row=4, column=j, value=h)
@@ -1449,10 +1459,10 @@ class Book:
                     cell = ws.cell(row=y, column=j, value=cell_text(v) or None)
                     cell.alignment = Alignment(wrap_text=True, vertical="top")
             last = head + max(len(rows), 1)
-            ST.excel_table(ws, head, 1, last, ncol, id_col=ncol if cols[-1][2] == "id" else None)
             if len(cols) < ncol:
                 for y in range(head, last + 1):
                     ws.merge_cells(start_row=y, end_row=y, start_column=len(cols), end_column=ncol)
+            ST.excel_table(ws, head, 1, last, ncol, id_col=len(cols) if cols[-1][2] == "id" else None)
             DL.fit_rows(ws, head, last)
             spans.append((r, last))
             r = last + 2
@@ -1463,8 +1473,9 @@ class Book:
         """項目と内容の 2 列のシート（概要など。文で読む項目）。後に図と表のシート（extras）を足すときは sub=1（章の 1 枚目）。"""
         self.table(name, lead, [("項目", 20, "label"), ("内容", 84, "text")], [[k, v] for k, v in pairs], base=base, freeze=False, sub=sub)
         ws = self.wb[self.toc[-1][1]]
-        for i in range(5, 5 + max(len(pairs), 1)):   # 項目の列は見出しの色（項目と内容の表）
-            ST.excel_header(ws.cell(row=i, column=1))
+        for i in range(5, ws.max_row + 1):   # 項目の列は見出しの色（項目と内容の表）
+            ST.excel_label(ws.cell(row=i, column=1))
+        DL.fit_rows(ws, 5, ws.max_row)
 
     def extras(self, items: list[tuple]) -> None:
         """直前の項目と内容のシート（kv の sub=1）の後に、言葉の説明を補う図と表を 1 つ 1 枚のシートで足す
@@ -1531,6 +1542,7 @@ class Book:
         self._lead(ws, lead, 2)
         r = 4
         for title, pairs in blocks or [(EMPTY, [])]:
+            pairs = _split_tall(ws, pairs, 84)
             head = r
             ws.cell(row=r, column=1, value=title)
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
@@ -1592,9 +1604,7 @@ class Book:
             ws.cell(row=r, column=2, value=v)
             ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=3)
             r += 1
-        ST.excel_table(ws, top, 1, r - 1, 3, label_col=True)
-        for rr in range(top, r):
-            ST.excel_header(ws.cell(row=rr, column=1))
+        ST.excel_table(ws, top, 1, r - 1, 3, label_col=True, head=False)
         r += 1
         sections = [("この文書について", self.about), ("この文書の位置づけ", [("位置づけ", self.position)] if self.position else [])]
         for head, pairs in sections:
@@ -1603,14 +1613,14 @@ class Book:
             ST.excel_title(ws.cell(row=r, column=1, value=head))
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=3)
             r += 1
+            first = r
             for k, v in pairs:
                 ws.cell(row=r, column=1, value=k)
-                c = ws.cell(row=r, column=2, value=DL.hard_wrap(v, 86))
-                c.alignment = Alignment(wrap_text=True, vertical="top")
+                ws.cell(row=r, column=2, value=DL.hard_wrap(v, 86))
                 ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=3)
-                ST.excel_header(ws.cell(row=r, column=1))
-                ws.row_dimensions[r].height = DL.row_height_pt(c.value.count("\n") + 1, ST.pt("body", "excel"))
                 r += 1
+            ST.excel_table(ws, first, 1, r - 1, 3, label_col=True, head=False)
+            DL.fit_rows(ws, first, r - 1, [1, 2])
             r += 1
         ST.excel_title(ws.cell(row=r, column=1, value="目次"))
         ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=3)
@@ -1627,14 +1637,39 @@ class Book:
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
             d = ws.cell(row=r, column=3, value=DL.hard_wrap(_first_sentence(lead), 54))
             d.alignment = Alignment(wrap_text=True, vertical="top")
-            ws.row_dimensions[r].height = DL.row_height_pt(d.value.count("\n") + 1 if d.value else 1, ST.pt("body", "excel"))
             r += 1
         ST.excel_table(ws, head, 1, r - 1, 3)
+        DL.fit_rows(ws, head + 1, r - 1, [1, 3])
         for rr in range(head + 1, r):
             f = ws.cell(row=rr, column=1).font
             ws.cell(row=rr, column=1).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         DL.fit_rows(ws, 3, top + len(self.cover) - 1, [1, 2])
         DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A2")   # 目次が長くても文書の名前が見えるように
+
+
+def _split_tall(ws, rows: list, width: float) -> list:
+    """項目と内容の行のうち、内容が Excel の行の高さの上限（409pt）を超えるものを、改行の所で「（続き）」の行に分ける（超えた分は画面でも紙でも切れる）。"""
+    size = ST.pt("table", "excel")
+    room = DL.text_width_pt(ws, width, 1)
+    most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
+    out = []
+    for row in rows:
+        k, v = row
+        text = "" if isinstance(v, Link) else cell_text(v)
+        if DL.text_lines(text, room, size) <= most:
+            out.append(row)
+            continue
+        part, used, parts = [], 0, []
+        for para in text.split("\n"):
+            n = DL.text_lines(para, room, size)
+            if part and used + n > most:
+                parts.append("\n".join(part))
+                part, used = [], 0
+            part.append(para)
+            used += n
+        parts.append("\n".join(part))
+        out += [[k if i == 0 else f"{cell_text(k)}（続き）", x] for i, x in enumerate(parts)]
+    return out
 
 
 def _hyperlink(c, target: str, base: str) -> None:

@@ -1262,9 +1262,7 @@ def holiday_sheet(wb, m: dict, lists: dict) -> list[str]:
     ws.row_dimensions[2].height = DL.row_height_pt(DL.lines_needed(c.value, 76), ST.pt("note", "excel"))
     ws.cell(row=4, column=1, value="遅延の数え方")
     ws.cell(row=4, column=2, value=m["mode"])
-    ST.excel_table(ws, 4, 1, 4, 2, label_col=False)
-    ST.excel_header(ws.cell(row=4, column=1))
-    ST.excel_body(ws.cell(row=4, column=2))
+    ST.excel_table(ws, 4, 1, 4, 2, label_col=True, head=False)
     ws.cell(row=6, column=1, value="日付")
     ws.cell(row=6, column=2, value="名前")
     for i, (d, name) in enumerate(m["holidays"], 7):

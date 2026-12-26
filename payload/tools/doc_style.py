@@ -9,12 +9,11 @@
     ST.pt("table", "word")      # 10.0
     ST.word_document(doc)       # 標準・見出し・題の字体と大きさ（東アジアの字体も）
     ST.word_table(table)        # 表: スタイルを外し、見出しの網・横の罫だけ・数の右寄せ・TBD・空欄
-    ST.excel_table(ws, 1, 1, last, ncols)   # Excel の表: 字体・見出しの網・罫・数の書式
+    ST.excel_table(ws, 1, 1, last, ncols)   # Excel の表: 字体・見出しの網・数の書式と、表の種類（一覧／項目と文章）ごとの線
     ST.css_vars()               # HTML の :root の色の変数（ライト・ダーク）
 """
 from __future__ import annotations
 
-import copy
 import functools
 import pathlib
 import re
@@ -413,20 +412,74 @@ def excel_workbook(wb) -> None:
         wb._fonts = IndexedList([Font(name=font(), sz=pt("body", "excel"), family=3, charset=128)])
 
 
+def _line_spec() -> dict:
+    return table_rule().get("excel_lines") or {}
+
+
+def table_kind(cols: int, heads=()) -> str:
+    """Excel の表の種類（style.yaml の table.excel_lines）。書く側（excel_table）と確かめる側（doc_layout.table_blocks）が同じ決めを使う。
+    3 列以上は一覧（list）、2 列以下は項目と文章（text）。2 列でも 1 行が 1 件の表は two_col_lists に見出しで登録する。
+    cols は見える列の数（横に結合した列は 1 つと数える）、heads は先頭の行の文字。"""
+    if cols >= 3:
+        return "list"
+    heads = [str(h or "").replace("\n", "") for h in heads]
+    for x in _line_spec().get("two_col_lists") or []:
+        want = x["heads"]
+        if len(heads) == len(want) and all(h.startswith(w) for h, w in zip(heads, want)):
+            return "list"
+    return "text"
+
+
+def line_color(kind: str, part: str) -> str | None:
+    """種類 kind の表の、外枠（frame）・行の間（row）・列の間（col）の線の色。引かないなら None。"""
+    v = _line_spec()["kinds"][kind][part]
+    return None if v in (None, "none") else color(v)
+
+
+def excel_pad(width: float | None = None) -> int:
+    """Excel の表の左寄せのセルの字下げの数（決めは style.yaml の table.excel_pad）。width は列幅で、狭い列は 0。"""
+    rule = table_rule()["excel_pad"]
+    return 0 if width is not None and width < rule["min_width"] else rule["indent"]
+
+
+def excel_lines(ws, r1: int, c1: int, r2: int, c2: int, kind: str) -> None:
+    """表の範囲に、種類ごとの線を引く。Excel の表の線の色と引き方を決めるのはここだけ。結合した範囲は、中のセルにも引いてよい（見えない）。"""
+    from openpyxl.styles import Border, Side
+    side = {p: Side(style="thin", color=x) if (x := line_color(kind, p)) else Side() for p in ("frame", "row", "col")}
+    for r in range(r1, r2 + 1):
+        for c in range(c1, c2 + 1):
+            ws.cell(row=r, column=c).border = Border(
+                left=side["frame" if c == c1 else "col"], right=side["frame" if c == c2 else "col"],
+                top=side["frame" if r == r1 else "row"], bottom=side["frame" if r == r2 else "row"])
+
+
+def excel_grid():
+    """一覧の表のセル 1 つの四方の線。範囲で引けない所（入力の欄が離れて並ぶ上の欄など）だけで使う。"""
+    from openpyxl.styles import Border, Side
+    side = Side(style="thin", color=line_color("list", "frame"))
+    return Border(left=side, right=side, top=side, bottom=side)
+
+
 def excel_header(cell) -> None:
-    from openpyxl.styles import Alignment, Border, PatternFill, Side
+    from openpyxl.styles import Alignment, PatternFill
     tr = table_rule()
     _, hf = excel_fonts()
     cell.font = hf
     cell.fill = PatternFill("solid", fgColor=color(tr.get("head_fill", "indigo_light")))
-    hr = tr.get("head_rule") or {}
-    cell.border = Border(top=Side(style="medium", color=color(hr.get("color", "indigo"))),
-                         bottom=Side(style="medium", color=color(hr.get("color", "indigo"))))
+    cell.border = excel_grid()
     cell.alignment = Alignment(wrap_text=True, vertical="center")
 
 
+def excel_label(cell) -> None:
+    """項目名のセル: 見出しと同じ字と網で、文の 1 行目とそろうように上に置く。線は変えない（表の種類が決める）。"""
+    from openpyxl.styles import Alignment, PatternFill
+    cell.font = excel_fonts()[1]
+    cell.fill = PatternFill("solid", fgColor=color(table_rule().get("head_fill", "indigo_light")))
+    cell.alignment = Alignment(wrap_text=True, vertical="top")
+
+
 def excel_body(cell) -> None:
-    from openpyxl.styles import Alignment, Border, Font, Side
+    from openpyxl.styles import Alignment, Font
     tr = table_rule()
     bf, _ = excel_fonts()
     v = cell.value
@@ -436,8 +489,7 @@ def excel_body(cell) -> None:
         f = Font(name=bf.name, sz=bf.sz, color=bf.color, bold=bool(tb.get("bold", True)),
                  underline="single" if tb.get("underline", True) else None)
     cell.font = f
-    rr = tr.get("row_rule") or {}
-    cell.border = Border(bottom=Side(style="thin", color=color(rr.get("color", "rule"))))
+    cell.border = excel_grid()
     al = cell.alignment
     horiz = al.horizontal
     if isinstance(v, (int, float)) and not isinstance(v, bool):
@@ -450,25 +502,31 @@ def excel_body(cell) -> None:
 
 
 def excel_table(ws, head_row: int, first_col: int, last_row: int, last_col: int, label_col: bool = False,
-                id_col: int | None = None) -> None:
-    """Excel の表（見出し 1 行 + 本体）に style.yaml の体裁を当てる。縦の罫と外枠は引かない。
+                id_col: int | None = None, head: bool = True, kind: str | None = None) -> str:
+    """Excel の表に style.yaml の体裁を当て、種類ごとの線を引く。返すのは表の種類。
+    種類は見える列の数と見出しで決める（table_kind）ので、横に結合する列は先に結合しておく。kind は業務フロー（flow）だけで渡す。
+    label_col は左の列を項目名にする。head=False は見出しの行が無い表（1 行目から項目名と値）。
     id_col（列の番号）は太字。空のセルは空のまま（入力する欄・絞り込みを壊さないため。「—」は Word・HTML だけ）。"""
     from openpyxl.styles import Font
     tr = table_rule()
-    for c in range(first_col, last_col + 1):
-        excel_header(ws.cell(row=head_row, column=c))
-    for r in range(head_row + 1, last_row + 1):
+    inner = {(r, c) for m in ws.merged_cells.ranges for r in range(m.min_row, m.max_row + 1) for c in range(m.min_col + 1, m.max_col + 1)}
+    for r in range(head_row, last_row + 1):
         for c in range(first_col, last_col + 1):
             cell = ws.cell(row=r, column=c)
+            if head and r == head_row:
+                excel_header(cell)
+                continue
             excel_body(cell)
             if label_col and c == first_col:
-                excel_header(cell)
-                border = copy.copy(cell.border)  # Border.copy() is deprecated in openpyxl
-                border.top = None
-                cell.border = border
+                excel_label(cell)
             elif c == id_col and tr.get("id_bold", True):
                 f = cell.font
                 cell.font = Font(name=f.name, sz=f.sz, color=f.color, bold=True, underline=f.underline)
+    if kind is None:
+        seen = [[c for c in range(first_col, last_col + 1) if (r, c) not in inner] for r in range(head_row, last_row + 1)]
+        kind = table_kind(max(len(x) for x in seen), [ws.cell(row=head_row, column=c).value for c in seen[0]])
+    excel_lines(ws, head_row, first_col, last_row, last_col, kind)
+    return kind
 
 
 def excel_page(lay: dict | None = None) -> dict:
@@ -497,12 +555,23 @@ def is_excel_title(cell) -> bool:
     return bool(f.b) and f.sz == pt("h3", "word") and _rgb(f.color) == color("indigo").upper()
 
 
-def is_excel_header(cell) -> bool:
-    """表の見出しの体裁のセルか（太字・上下の太い罫・自前の網の色）。左の項目名の列（上の罫が無い）は含めない。
+def has_head_fill(cell) -> bool:
+    """見出しの体裁の網（太字と自前の網の色）を持つセルか。罫は見ない。
     網は薄い藍のほか、側ごとに色を分ける表（レビュー指摘表）の藍と灰も見出しとみなす。"""
     fills = {color(x).upper() for x in (table_rule().get("head_fill", "indigo_light"), "indigo_light", "indigo", "rule")}
-    return bool(cell.font.b) and cell.fill.fill_type == "solid" and _rgb(cell.fill.fgColor) in fills and all(
-        x is not None and x.style == "medium" for x in (cell.border.top, cell.border.bottom))
+    return bool(cell.font.b) and cell.fill.fill_type == "solid" and _rgb(cell.fill.fgColor) in fills
+
+
+def is_excel_header(cell) -> bool:
+    """表の見出しの体裁のセルか（太字・自前の網の色・上と下の線）。左の項目名の列も同じ体裁なので、見出しの行かは並びで見分ける
+    （doc_layout の _header_cells: 1 つだけで右に欄が続くセルは項目名）。"""
+    return has_head_fill(cell) and all(x is not None and x.style for x in (cell.border.top, cell.border.bottom))
+
+
+def in_own_table(cell) -> bool:
+    """自前の体裁の表のセルか（excel_lines の色の細い線がある）。様式の表は含めない。"""
+    b, own = cell.border, {color("line"), color("line_soft")}
+    return any(s is not None and s.style and _rgb(s.color) in own for s in (b.top, b.bottom, b.left, b.right))
 
 
 def excel_note(cell) -> None:

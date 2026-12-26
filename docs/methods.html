@@ -235,8 +235,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>AI のチームが成果物を作るときに照らす、分野の実務の方法の一覧である。原本は <code>payload/templates/standards/methods.yaml</code>、この頁は <code>payload/tools/methods.py sync</code> が台帳から作る（手で直さない）。</p>
 <p>状態は宣言しない。方法の「求めること」の項目ごとに、確かめる検査と、その検査の番号がわざと崩した見本で出ることを確かめる単体テストがあるかから、道具が計算する（全部の項目 → 当てた、1 つ以上 → 一部、0 → 未）。出典の本文を確かめていない方法と、出典が第三者の転載だけの方法は、当てた にしない。出典の題・版・URL は <a href="./sources.html">出典の一覧</a>。</p>
 <ul>
-<li>当て率: <strong>21 / 115</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
-<li>状態の内訳: 当てた 6・一部 15・未 94・当てない 3・置き換え 0</li>
+<li>当て率: <strong>19 / 115</strong>（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）</li>
+<li>状態の内訳: 当てた 6・一部 13・未 96・当てない 3・置き換え 0</li>
 <li>本文を確かめていない出典に依る方法: MT-RQ-02、MT-RQ-04、MT-RV-01、MT-MG-01、MT-UI-04</li>
 </ul>
 <h2 id="s-PM-PJ-管理">PM PJ 管理</h2>
@@ -559,7 +559,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <h2 id="s-DS-設計">DS 設計</h2>
 <div class="tbl">
-<table class="n1 n5">
+<table class="n1 n5 n6">
 <thead>
 <tr>
 <th>ID</th>
@@ -579,7 +579,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">The C4 model（Diagrams・Container・Review checklist）（Simon Brown「The C4 model」Diagrams・Review checklist（◎））</div></td>
 <td><div class="cw xl">a. 図を段で描き分け、凡例・要素の名前と種類と技術・「Does every arrow have a label」を点検する</div></td>
 <td>未（0/1）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td><a href="#mt-ds-01">2 本・書き手 1</a></td>
 <td>257</td>
 </tr>
@@ -589,7 +589,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">Documenting Architecture Decisions（Nygard「Documenting Architecture Decisions」2011（◎））</div></td>
 <td><div class="cw xl">a. 1 件 1 記録で Context・Decision・Status・Consequences。 / b. 番号は使い回さない。 / c. 覆した決定は「superseded」と後継を指す。 / d. 結果は悪い面も</div></td>
 <td>未（0/4）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td><a href="#mt-ds-02">3 本・書き手 3</a></td>
 <td>205・257</td>
 </tr>
@@ -599,7 +599,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">arc42 Documentation（arc42 テンプレートの目次（△ 目次と 1 行の説明だけ））</div></td>
 <td><div class="cw xl">a. 方式の文書に 12 節。 / b. とくに実行時の見方・品質の要求・リスクと技術的な負債</div></td>
 <td>未（0/2）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td>—</td>
 <td>257</td>
 </tr>
@@ -609,7 +609,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">ATAM: Method for Architecture Evaluation（CMU/SEI-2000-TR-004）（SEI CMU/SEI-2000-TR-004 4 章・6 章・7 章（◎ 該当の章））</div></td>
 <td><div class="cw xl">a. 品質特性をシナリオ（刺激と応答）まで落とし、優先の高いシナリオごとにリスク・感度点・トレードオフ点を記録する</div></td>
 <td>未（0/1）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td><a href="#mt-ds-04">1 本・書き手 1</a></td>
 <td>212</td>
 </tr>
@@ -619,7 +619,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">FIPS PUB 184 Integration Definition for Information Modeling（IDEF1X）（NIST FIPS PUB 184（1993）2.43・3.4・3.8 p.22・33・45（◎））</div></td>
 <td><div class="cw xl">a. 繰り返しの列と、外部キーで引けるマスタの属性の写しを持たない / b. キーは最小・非キーは主キー全体に従属・非キーどうしに従属が無い</div></td>
 <td>一部（1/2）</td>
-<td><div class="cw">D13</div></td>
+<td>D13</td>
 <td>—</td>
 <td>258</td>
 </tr>
@@ -629,7 +629,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">OpenAPI Specification v3.1.0（OpenAPI Initiative「OAS v3.1.0」4.8・4.9（◎ 該当の節））</div></td>
 <td><div class="cw xl">a. <code class="nw">openapi</code> の欄に版、<code class="nw">operationId</code> は一意、拡張は <code class="nw">x-</code></div></td>
 <td>未（0/1）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td>—</td>
 <td>258</td>
 </tr>
@@ -639,7 +639,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">RFC 9457 Problem Details for HTTP APIs（IETF RFC 9457（2023-07）3 章（◎））</div></td>
 <td><div class="cw xl">a. エラーの本文を <code class="nw">application/problem+json</code> の 1 つの形（type・status・title・detail・instance）に</div></td>
 <td>未（0/1）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td><a href="#mt-ds-07">3 本・書き手 3</a></td>
 <td>258</td>
 </tr>
@@ -649,7 +649,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">RFC 9110 HTTP Semantics（IETF RFC 9110 9.2.1・9.2.2（◎））</div></td>
 <td><div class="cw xl">a. GET・HEAD は状態を変えない。 / b. PUT・DELETE は冪等。 / c. POST の再送は別の手立てで二重を防ぐ</div></td>
 <td>未（0/3）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td>—</td>
 <td>258</td>
 </tr>
@@ -659,7 +659,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">機能要件の合意形成ガイド ver.1.0 概要編（IPA SEC「機能要件の合意形成ガイド ver.1.0」概要編・画面編・バッチ編（2010）（△ コツの一覧の頁だけ））</div></td>
 <td><div class="cw xl">a. 画面は 6 成果物（画面一覧・遷移・レイアウト・入出力項目一覧・アクション明細・遷移とレイアウトの共通ルール）、バッチは 3 成果物（処理一覧・処理フロー・処理定義）で、3 段で合意する</div></td>
 <td>未（0/1）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td>—</td>
 <td>269</td>
 </tr>
@@ -669,7 +669,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 第 3 編 第 1 章 Point.2 p.30・第 7 章 表 7-5 p.322-323・表 7-6 p.324（◎ その頁だけ））</div></td>
 <td><div class="cw xl">a. 全体編（全体図・データの流れと機能構成・機能分割）・機能編（一覧・画面帳票フロー〔バッチはジョブフロー〕・機能別処理内容）・データ編（モデル・定義・CRUD）で組む。 / b. チェックリスト 17 項（事前準備 3・設計開発 5・テスト 5・移行とリハーサル 3・計画書 1）で確かめる</div></td>
 <td>未（0/2）</td>
-<td><div class="cw">—</div></td>
+<td>—</td>
 <td>—</td>
 <td>257</td>
 </tr>
@@ -678,8 +678,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">設計レビューの定量管理（指摘件数・未対応数・指摘密度）</div></td>
 <td><div class="cw xl">IT プロジェクトの「見える化」 中流工程編（IPA SEC「IT プロジェクトの見える化 中流工程編」（2008）第 4 章・測定分析データ一覧表 p.141-142（◎）、高信頼化 p.34（◎））</div></td>
 <td><div class="cw xl">a. 測定の目的 → 導出尺度 → ベース尺度で一覧表にする。 / b. 「未対応数＝指摘件数累計−指摘対応数累計」が残っていないか確かめる。 / c. 「レビュー指摘密度＝レビュー指摘件数÷生産物量」</div></td>
-<td>一部（1/3）</td>
-<td><div class="cw">tests/tools/test_review_sheet.py::test_品質の指標は基準値と比べ_打つ手を出し_決めていない基準は仮</div></td>
+<td>未（0/3）</td>
+<td>—</td>
 <td>—</td>
 <td>207</td>
 </tr>
@@ -796,8 +796,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">段ごとの開始・終了の基準と、徹底度での判定</div></td>
 <td><div class="cw xl">テスト技術者資格制度 Foundation Level シラバス（5.1.3 p.50（◎））</div></td>
 <td><div class="cw xl">a. 基準は段ごと / b. 結合・総合の段の終了を、欠陥の割合と密度の上限で決める / c. 満たさずに終えるときはリスクを受け入れた記録 / d. 終了の基準にカバレッジを入れ、単体と受入の段も数で決める</div></td>
-<td>一部（3/4）</td>
-<td><div class="cw xl">Z1・Z4・tests/tools/test_stage_report.py::test_満たさない基準を残して進めるには_理由と受け入れた人と日が要る</div></td>
+<td>一部（2/4）</td>
+<td><div class="cw xl">Z1・Z4</div></td>
 <td>—</td>
 <td>219</td>
 </tr>
@@ -906,8 +906,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">単体と結合の結果を画面・バッチの単位に束ね、「バグ 0」と「網羅 100%」を疑う</div></td>
 <td><div class="cw xl">DS-120 デジタル・ガバメント推進標準ガイドライン実践ガイドブック（DS-120 p.339・352-354（◎））</div></td>
 <td><div class="cw xl">a. 静的解析・規模・カバレッジの結果を次の結合の単位（画面・バッチ）に束ねて評価する。 / b. 「『バグゼロ』は高品質ではなく、テスト不十分と考えるべき」。 / c. 100% も一旦疑い、ツールの出力の証跡を求める。 / d. カバレッジは費用対効果で目標を決める</div></td>
-<td>一部（1/4）</td>
-<td><div class="cw xl">TR6</div></td>
+<td>未（0/4）</td>
+<td><div class="cw xl">—</div></td>
 <td><a href="#mt-ts-13">3 本・書き手 3</a></td>
 <td>215・219・221</td>
 </tr>
@@ -964,9 +964,9 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>MT-RV-02</td>
 <td><div class="cw">指摘密度・工数密度・指摘効率</div></td>
 <td><div class="cw xl">続 定量的品質予測のススメ（IPA SEC「続 定量的品質予測のススメ」（2011-03）表 1 p.12-13（◎））</div></td>
-<td><div class="cw xl">a. 各レビューアの時間・対象の規模・指摘の件数を取り、密度と効率を出す / b. 対象の規模を A4 換算のページで揃える（種類の違う成果物の密度を比べるため）</div></td>
+<td><div class="cw xl">a. 各レビューアの時間と指摘の件数を取り、効率（1 時間あたりの指摘の数）を出す / b. 対象の規模を A4 換算のページで揃え、指摘密度・工数密度を出す（種類の違う成果物の密度を比べるため）</div></td>
 <td>一部（1/2）</td>
-<td><div class="cw xl">tests/tools/test_review_sheet.py::test_品質の指標は基準値と比べ_打つ手を出し_決めていない基準は仮・tests/tools/test_review_summary.py::test_集計の回と工数は台帳のレビューの記録を数え_所属ごとに足し_区分と原因は指摘を数える</div></td>
+<td><div class="cw xl">tests/tools/test_review_sheet.py::test_品質の指標は基準値と比べ_打つ手を出し_決めていない基準は仮・tests/tools/test_review_summary.py::test_集計の回と工数は台帳の工数を数え_所属ごとに足し_区分と原因は指摘を数える</div></td>
 <td><a href="#mt-rv-02">3 本・書き手 3</a></td>
 <td>207</td>
 </tr>

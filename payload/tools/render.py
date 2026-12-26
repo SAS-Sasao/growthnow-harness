@@ -143,7 +143,8 @@ LABELS = {
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
 LABELS.update({"work": "作業", "maker": "作る担当がすること", "checker": "確認する担当がすること", "decide": "決める人", "deploy": "反映の仕方", "object": "発注元の異議"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
-FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"}}
+FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"},
+               "integration-tests.yaml": {"where": "行を絞る条件", "evidence": "手順ごとに取る記録", "db": "前後を取る DB の表", "log": "ログを取るか"}}   # evidence の DB の欄（backlog 350）
 # 受入テスト仕様書（DOC-T09。docs/02-design/06-tests/acceptance-tests.yaml）
 FILE_LABELS["acceptance-tests.yaml"] = {"policy": "受入テストの進め方", "who": "受入テストを行う人", "support": "開発側の支え",
                                         "accept": "受け入れの判定", "items": "シナリオ", "process": "業務", "actor": "行う人",
@@ -2391,7 +2392,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             status, approved = str(d["status"]), ""
         elif tailor.excluded(d):   # 作らない文書は状態を持たない（作成の要否と理由の列で分かる）
             status, approved = "", ""
-        elif d.get("builtin") and (files or d.get("builtin") != "review"):
+        elif d.get("builtin") and (files or d.get("builtin") not in ("review", "evidence")):
             status, approved = "作成中", ""
         elif not files:
             status, approved = "未着手", ""
@@ -2414,6 +2415,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             "id": did, "name": name, "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
             "formats": "・".join(d.get("formats") or []), "template": render_forms.human(d.get("template", "")),
             "sources": "\n".join(rels) if rels else ("（Excel の台帳。人が書く）" if d.get("builtin") == "review"
+                                                     else "（テストの実行の記録から作る）" if d.get("builtin") == "evidence"
                                                      else "（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
             "status": status, "approved": approved, "date": last_change(root, rels, today) if files else "",
             "refs": "・".join(map(str, d.get("refs") or [])), "files": "\n".join(files),
@@ -2603,6 +2605,13 @@ def made_record(root: pathlib.Path, out: pathlib.Path) -> dict[str, str] | None:
     return MF.read(root) if out.resolve() == (root / OUT).resolve() else None
 
 
+def made_elsewhere(root: pathlib.Path) -> tuple[str, ...]:
+    """render.py が作らない文書（テストの成績書: tools/evidence_book.py が作る）の名前の頭。人が成果物のフォルダに写した物は、
+    道具の印と名前の形を持っていても、ここでは作り直せないので消さない。"""
+    docs = render_forms.load_catalog(root)[0].get("documents") or []   # 目録の無い案件でも止まらない読み方
+    return tuple(f"{d['id']}_" for d in docs if isinstance(d, dict) and d.get("builtin") == "evidence" and d.get("id"))
+
+
 def made_places(root: pathlib.Path, catalog: dict | None = None, flat: bool = False) -> DP.MadePlaces:
     """今の目録（サブシステムごとに分けた版 catalog を含む）と、Git にある前の目録から、道具が作り得る置き場所と名前。"""
     def catalogs():
@@ -2616,7 +2625,9 @@ def split_others(root: pathlib.Path, out: pathlib.Path, keep, catalog: dict | No
     """いま作る物でないファイルを、（道具が作った古い物, 残す物）に分ける（見分け方は tools/made_files.py）。"""
     rest, record = others(out, keep), made_record(root, out)
     possible = made_places(root, catalog, flat=out in old_outs(root))
-    old = {x for x in rest if MF.own(out, x, record, possible)}
+    elsewhere = made_elsewhere(root)
+    old = {x for x in rest if not pathlib.PurePosixPath(x).name.startswith(elsewhere)
+           and MF.own(out, x, record, possible)}
     return sorted(old), [x for x in rest if x not in old]
 
 
@@ -2723,6 +2734,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             continue
         if d.get("builtin") == "review":
             review_doc = d
+            continue
+        if d.get("builtin") == "evidence":   # テストの成績書は実行の記録から tools/evidence_book.py が作る（原本の YAML から作らない）
             continue
         if d.get("builtin") == "onboarding":   # 案件概要（社内向け）: 全部の原本から作る。中身は tools/onboarding.py。他の文書の後で作る
             onboarding_doc = d

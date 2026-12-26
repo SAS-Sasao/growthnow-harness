@@ -334,6 +334,34 @@ paths:
 """
 
 
+def real_tables(made: dict, raw: dict) -> list[str]:
+    """エンティティの表の名前（物理名）は、原本の形の例の値（order_header）を残す。書き込みの場所の文（ここにテーブル名を書く）は
+    表の名前の形でないので、結合テストの evidence の欄が指すと検査の誤りになり、雛形の成績書に誤りの文が出る（雛形は書き方の正しい見本にする）。"""
+    out = []
+    for rel, (data, _) in made.items():
+        t = str((raw.get(rel) or {}).get("table") or "")
+        if "/entities/" in rel and isinstance(data, dict) and re.match(r"^[a-z][a-z0-9_]*$", t):
+            data["table"] = t
+            out.append(t)
+    return out
+
+
+def fit_evidence(data: dict, tables: list[str]) -> dict:
+    """結合テストの evidence の欄を、空の原本の中で書き方の正しい見本にする: 手順の番号は手順の数に収め、表はエンティティの表を指す。"""
+    for it in data.get("items") or []:
+        for p in (it.get("patterns") or []) if isinstance(it, dict) else []:
+            if not isinstance(p, dict):
+                continue
+            n = max(1, len(p.get("steps") or []))
+            for e in p.get("evidence") or []:
+                if isinstance(e, dict) and isinstance(e.get("step"), int):
+                    e["step"] = min(max(1, e["step"]), n)
+                for d in (e.get("db") or []) if isinstance(e, dict) else []:
+                    if isinstance(d, dict) and tables:
+                        d["table"] = tables[0]
+    return data
+
+
 def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict[str, str]:
     """空の原本を dest の下に書く。返すのは {相対パス: 本文}。"""
     shp, fixed = shapes(root), fixed_values(root)
@@ -344,8 +372,11 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
         if s:
             made[rel] = (blank(s["data"], "", s["comments"], fixed, pathlib.PurePosixPath(rel).name), s["comments"])
             defined_ids(made[rel][0], ids)
+    tables = real_tables(made, {rel: shp[key]["data"] for rel, key in source_paths(catalog).items() if shp.get(key)})
     for rel, (data, comments) in made.items():
         data = point_refs(data, ids)
+        if rel.endswith("/integration-tests.yaml"):
+            data = fit_evidence(data, tables)
         if rel.endswith("/functions.yaml"):   # process は業務要件では業務フロー、機能一覧では処理の手順
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに業務フローを書く", "ここに処理の手順を書く"))
         if rel.endswith(("/legacy-spec.yaml", "/traceability.yaml")):   # function は設計では関数、現行の引き継ぎの原本では機能
@@ -450,6 +481,31 @@ def review_blank(d: dict, folder: pathlib.Path, lists: dict) -> None:
     review_sheet.build(folder / f'{d["id"]}_{DP.short_name(d)}.xlsx', target, [], lists, TODAY)
 
 
+def evidence_blanks(catalog: dict, tmp: pathlib.Path, out: pathlib.Path) -> dict[str, list[pathlib.Path]]:
+    """テストの成績書（builtin: evidence。backlog 350）は、空の原本から記録の無い（全部が未実施の）1 冊を作る。"""
+    import evidence_book as EB
+    made: dict[str, list[pathlib.Path]] = {}
+    for d in active(catalog):
+        if d.get("builtin") != "evidence":
+            continue
+        folder = out / DP.doc_dir(d)
+        shutil.rmtree(folder, ignore_errors=True)
+        none = tmp / "_no_evidence"   # 記録の置き場を空にする（未実施だけの見本）
+        if d["id"] == "DOC-T06":   # シナリオの段ごとに、その段のフォルダへ（内部結合と外部結合を混ぜない。同じ DOC-T06 のまま）
+            files = []
+            for lv in EB.IT_LEVELS:
+                if EB.load_spec(tmp, lv):
+                    where = out / DP.STAGES["T"] / (EB.level_folder(lv) or lv) / DP.dir_name(d)
+                    shutil.rmtree(where, ignore_errors=True)
+                    files += EB.build_it(tmp, where, today=TODAY, evdir=none, level=lv, form=True)
+        elif d["id"] == "DOC-T07":
+            files = EB.build_unit(tmp, folder, today=TODAY, junit=none / "junit.xml")
+        else:
+            files = []
+        made[d["id"]] = files
+    return made
+
+
 def build(root: pathlib.Path, out: pathlib.Path) -> dict:
     """雛形の一式を out に作る。返すのは {"documents": [(目録の文書, [ファイル], 原本から作れたか)], "errors": [...]}。"""
     catalog = R.render_forms.load_catalog(root)[0]
@@ -459,6 +515,7 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
         project_dir(root, catalog, tmp, sources)
         with patched():
             res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
+        ev_made = evidence_blanks(catalog, tmp, out)
     for x in out.rglob(DP.REVIEW):   # 成果物ごとのレビュー指摘表の雛形は置かない（DOC-P15 の 1 冊だけを置く）
         shutil.rmtree(x)
     (out / R.TRACE).unlink(missing_ok=True)
@@ -474,6 +531,8 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
             review_blank(d, folder, lists)
         elif d.get("builtin") == "deliverables":
             files = list(made.get(d["id"]) or [])
+        elif d.get("builtin") == "evidence" and ev_made.get(d["id"]):
+            pass   # 成績書は evidence_blanks が作った（記録の無い、全部が未実施の 1 冊）
         elif not made.get(d["id"]):
             outline(d, folder)
             ok = False

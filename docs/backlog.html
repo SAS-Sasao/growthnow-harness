@@ -1056,6 +1056,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="状態"><div class="cw xl">済（0.7.33）</div></td>
 </tr>
 <tr>
+<td data-label="番号">350</td>
+<td data-label="内容"><div class="cw xl">テストのエビデンスを、テスト仕様書の粒度で、シナリオ No.・手順の番号と対になる画像つきの Excel にする</div></td>
+<td data-label="状態"><div class="cw xl">済み（次の版。改版履歴の断片 <code>docs/changes/2026-12-24-test-evidence-350.md</code>。下の 350 の節）。長く残す所は決めた（実施の間は Actions の成果物、結合テストの完了で版のタグの Release に添える。コミットしない）。残り: Release に添える道具（356）。本物の Playwright の E2E で記録を出して回したことはまだ無い</div></td>
+</tr>
+<tr>
 <td data-label="番号">351</td>
 <td data-label="内容"><div class="cw xl">凍結の検査に、凍結の後にしか作れない物（実装のコード・テストのコード・ビルドの成果）を求める検査が入っても、汎用版の CI で気づけなかった（345）。凍結の直前の形の見本の案件で、<code class="nw">spec_check --release spec</code> がエラー 0 件になることを確かめる（<code>tests/harness/test_frozen_sample.py</code>。見本に無い原本〈バッチ・帳票・外部 IF・移行〉だけに掛かる検査は分からない）</div></td>
 <td data-label="状態"><div class="cw xl">済（未リリースの変更）</div></td>
@@ -1066,9 +1071,19 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="状態"><div class="cw xl">作業中（置き換えまで済み。クラウドのセッションで回すのは未確認）</div></td>
 </tr>
 <tr>
+<td data-label="番号">356</td>
+<td data-label="内容"><div class="cw xl">結合テストの完了の関門で、成績書と画像・ログ・DB の記録を 1 つの zip にまとめ、その版のタグの GitHub Release に添える道具（今は <code class="nw">references/evidence.md</code> の手順の文で手で行う。350 で決めた置き場所）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後。関門の道具とまとめる）</div></td>
+</tr>
+<tr>
 <td data-label="番号">359</td>
 <td data-label="内容"><div class="cw xl">TDD と BDD の二重の輪を build の手順と検査に入れる（オーナー 2026-12-25「TDDの思想とBDDの思想は同居できると思っているし守ってほしい」）。試しの案件の build の枝で、単体テストをシナリオの手順より先にコミットし（内から外）、画面の実装が並んで入ったテストは赤を見ていなかった</div></td>
 <td data-label="状態"><div class="cw xl">対応済み（未リリース）: <code class="nw">build-loop</code> の 2.5 節に二重の輪（外の輪の赤 → 内の輪の赤 → 確定 → 1 件ずつ緑とリファクタ → 外の輪の緑）とコミットの題の形を書き、<code class="nw">tools/loop_check.py</code>（DL1〜DL6: 外の輪が先・確定が実装より先・混ぜない・赤の記録・シナリオの結び付け・題の形）を案件の CI の PR で回す。<code class="nw">red_check.py --trailer</code> が赤の記録の行を出す。方法の台帳に MT-TS-14・MT-IM-06。残り: シナリオが宣言的か・ステップ定義の意味の重複（MT-TS-14 c）、リファクタを飛ばしたか（MT-IM-06 d）は見ない</div></td>
+</tr>
+<tr>
+<td data-label="番号">361</td>
+<td data-label="内容"><div class="cw xl">成績書の画面の撮り込みに、画面の高さの分の下の空白が入り、頁の場所を使っている（350 の見本の結合テスト成績書で、画像の下半分が空白）。撮るとき（<code class="nw">evidence_capture</code> の <code class="nw">SHOT</code>）に中身のある所まで切る（<code class="nw">clip</code> か <code class="nw">full_page</code> で中身の高さに合わせる）。画像の中の字を大きくするには、高さでなく幅を詰める（右の空白を切る・撮る画面の幅を狭くする）。表の幅いっぱいに広げて見せるので、字の大きさは画像の幅で決まる。切った後も、手順・期待値の番号との対と、画面の上端（システムの名前と利用者）は残す</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
 </tr>
 <tr>
 <td data-label="番号">362</td>
@@ -1155,9 +1170,77 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="内容"><div class="cw xl">案件概要（DOC-X05）の「回答の無い問合せ」の件数は、社内の行を除いた数である。頁（1 日目の問いと「まだ決まっていないこと」の章）にはそう書いていないため、問合せ一覧（DOC-P11）の件数と合わないように読める</div></td>
 <td data-label="状態"><div class="cw xl">未着手（次の版）。件数の横に「社内の行を除く」と書き、試験で止める</div></td>
 </tr>
+<tr>
+<td data-label="番号">369</td>
+<td data-label="内容"><div class="cw xl">結合テスト成績書に、パターンごとの実施の履歴の表が無い（今は「実施の回」の数と前の回の判定だけ）。回ごとの判定・実施日時・実施者・不具合 No. を並べた表をパターンのシートに足し、再テストで NG から OK に変わった経緯を 1 枚で追えるようにする（350 の独立のレビューの指摘 7）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">370</td>
+<td data-label="内容"><div class="cw xl">成績書の空の見本（雛形）のパターンのシートの名前が「2-1.units」のように原本の形の語になる。見本でも仕様書と同じ番号と名前（例 FN-001 の機能・P1 のパターン）が出るようにする（350 の独立のレビューの指摘 14）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">371</td>
+<td data-label="内容"><div class="cw xl">手順 1 の前の画面（始めの画面）を撮らない。<code class="nw">evidence_capture</code> に始めの画面を撮る口（<code class="nw">before_shot</code>）を足し、成績書の手順の表の頭に出す（350 の独立のレビューの指摘 15）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">372</td>
+<td data-label="内容"><div class="cw xl">試験と実装を同じ commit に混ぜていないかを CI で止める検査が無い（350 の前の commit は試験と実装が同じ commit だった。独立のレビューの指摘 4）。PR の commit を順に見て、tests の変更と実装の変更が 1 つの commit に同居していたら知らせ、赤の記録（試験だけの commit で落ちること）を確かめる</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">373</td>
+<td data-label="内容"><div class="cw xl">設計書の Excel の表紙（列の幅 20・34・56）と「出典と生成」のシート（幅 88）は、本物の Excel 16.0 で A4 縦に刷ると本文が 5.76pt・7.32pt に縮む（2026-12-25 に成績書で測った。パターンのシートの幅 61 は 9.12pt）。成績書は子のクラスで幅を 61 にしたが、ほかの 60 余りの文書の既定は変えていない。直し方は成績書と同じ幅の考え（A4 縦は列の幅の合計を 61 以下、列の多い表は 88 以下で A4 横）で、共通の書き出しの既定（<code class="nw">design_books.Book.COVER_COLS</code>・<code class="nw">SOURCE_WIDTH</code>）を 1 か所直す</div></td>
+<td data-label="状態"><div class="cw xl">直すと決めた（2026-12-25。客先が読む物で、読める字の下限を割っているため）。次の版（0.9.0 の後、フォルダ分けのマージの後の別の PR。全部の雛形が変わる）。測った値: 表紙 5.76pt・出典と生成 7.32pt・幅 61 のシート 9.12pt（Microsoft Excel 16.0 で PDF にして測った）</div></td>
+</tr>
+<tr>
+<td data-label="番号">400</td>
+<td data-label="内容"><div class="cw xl">成績書の DB の前後で、欄の無いパターンの既定の取り方（主キーの降順に新しい 20 行）は、主キーが増えない形（採番のコード・UUID）だと新しい行が 20 行に入らず、作った行が前後の差に出ない（350 の直しの見直しで、C0001 を足しても差 0 件・check は注意だけだった）。共通カラムの作成日時（data_std の共通カラム）があればその降順で取り、無ければ今の形にする</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">401</td>
+<td data-label="内容"><div class="cw xl">成績書の画面の見出し（【画面】手順 n の後（画像の名前、回 …・時刻））が 1 行の幅を超え、末尾の時刻が切れる（350 の直しの見直しで、LibreOffice の PDF で「…07:33:」まで。本物の Excel で刷っては未確認）。見出しを折り返して行の高さを取るか、回と時刻を 2 行目にする</div></td>
+<td data-label="状態"><div class="cw xl">済み（448 でまとめて直した）</div></td>
+</tr>
+<tr>
+<td data-label="番号">402</td>
+<td data-label="内容"><div class="cw xl">結合テスト成績書の結果の一覧（A4 横）で、「実施の回」の見出しが行の高さからはみ出し、実施者の「E2E の自動テスト」が語の途中で折れる（350 の直しの見直し、LibreOffice）。列の幅を 1〜2 足すか、見出しを「回」にする（A4 横で 9pt 以上の幅 88 の中で）</div></td>
+<td data-label="状態"><div class="cw xl">済み（448 でまとめて直した）</div></td>
+</tr>
+<tr>
+<td data-label="番号">413</td>
+<td data-label="内容"><div class="cw xl">結合テスト成績書の回の並びで、開始時刻（run.json の started）が同じ 2 回はフォルダの名前の順になり、r9 が r10 より後に来る（350 の最後の見直し。起きにくい）。同じ時刻のときは results.jsonl のいちばん遅い at で並べるか、check で同じ時刻を注意に出す</div></td>
+<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">448</td>
+<td data-label="内容"><div class="cw xl">成績書の Excel を本物の Excel で刷って見た目で見つけた 6 点。(1) 表紙の目次の最後の 1 行だけが次の頁に送られる (2) 結果の一覧の「実施の回」が 2 行に折れ、隣の列と詰まる (3) 1 つの手順の画面・ログ・DB が頁をまたぐ (4) 画面の見出しの日時が切れる (5) DB の「後」の値だけ太字で大きく見える (6) 手順の「実際」と「判定」が全部「—」になる</div></td>
+<td data-label="状態"><div class="cw xl">済み（350 と同じ PR）。頁の切れ目は <code class="nw">doc_layout.keep_block</code>・<code class="nw">page_starts</code> で決め、設計書の表紙の目次にも同じ直しが効く。手順の表は「実施の結果」1 つの欄にし、合否は期待値の表だけに置いた。本物の Excel では刷り直していない（LibreOffice で確かめた）</div></td>
+</tr>
+<tr>
+<td data-label="番号">477</td>
+<td data-label="内容"><div class="cw xl">外部結合の成績書を分ける（新しい番号と雛形）。原本は external-tests.yaml（#103 で入る）。相手の代わり（mock）で行ったシナリオは「相手との結合は未実施」と出し、済みに数えない。今は同じ DOC-T06 のまま、外部結合のシナリオを 40-テスト/43-外部結合テスト/ の側に出している（350）</div></td>
+<td data-label="状態"><div class="cw xl">未着手（#103 の後。次の版）</div></td>
+</tr>
 </tbody>
 </table>
 </div>
+<h3 id="s-350-テストのエビデンスを仕様書の粒度の-Excel-にする">350 テストのエビデンスを仕様書の粒度の Excel にする</h3>
+<p>決め（2026-12-24）: テストのエビデンスは Excel にし、テスト仕様書と同じ粒度で画面の画像を残す。シナリオ No. と手順の番号を明示し、人が見て対応が分かる形にする。</p>
+<ul>
+<li>目的の読み: 客先と開発の人が、テスト仕様書の 1 項目ごとに「何を・どの版で・誰が・いつ・どう確かめ・結果はどうだったか」を画面の画像つきで追えるようにする。PR の本文の要約だけでは、仕様書の項目との対が残らない。</li>
+<li>入れたもの: 結合テスト成績書（DOC-T06。シナリオ 1 つで 1 ファイル＋一覧の 1 ファイル）と単体テスト成績書（DOC-T07。1 ファイル）。道具は <code class="nw">tools/evidence_book.py</code>（<code class="nw">check</code>・<code class="nw">it</code>・<code class="nw">unit</code>）。撮り方の約束は <code>.claude/skills/build-loop/references/evidence.md</code>。</li>
+<li>対の付け方: 画像の名前（<code class="nw">IT-01_P01_S02.png</code> は IT-01 のパターン P1 の手順 2 の後、<code class="nw">_E1</code> は期待値 1）と、記録（<code class="nw">results.jsonl</code>）の手順・期待値の番号と文を、結合テスト仕様書と照らす。文が違う・番号が無い・画像が無いと検査の誤り。記録の無いパターンは「未実施」として成績書と検査に出す（記録の無いものを合格にしない）。</li>
+<li>ログと DB（要る所の記録も、手でなく道具が取ると決めた）: <code class="nw">tools/evidence_capture.py</code> の <code class="nw">Recorder</code> で E2E の手順を包むと、手順の後の画面・手順の間の api のログ（<code class="nw">docker compose logs</code> を要求の ID <code class="nw">X-Request-ID</code> で絞る）・手順の前後の DB（<code class="nw">docker compose exec</code> の psql。読むだけの取引）を取り、記録の行に <code class="nw">IT-01_P01_S02.log</code>・<code class="nw">IT-01_P01_S02.db.json</code> の名前で結ぶ。個人の情報らしい列（エンティティの <code class="nw">personal: true</code> と列の名前の規則）は書く前に伏せ、伏せていない記録は検査の誤り。取る物は原本のパターンの任意の欄 <code class="nw">evidence</code>（無ければ機能の CRUD で作る・直す・消す表を全部の手順で）。</li>
+<li>方法: JSTQB FL v4.0 の 1.4.3（テスト実行の作業成果物は結果の記録）・1.4.4（テストベースと結果の追跡）・5.4（結果の記録を版と結びつける）・5.5（欠陥の報告に画面と期待値と実際）。実務の記事は、Excel に画面を貼る作法と、画像だけでは証跡にならない（前提・操作・結果の対が要る）という指摘を当てた。</li>
+<li>長く残す所（2026-12-25 に決めた。覆せるのはオーナーだけ）: 実施の間は Actions の成果物（保存の日数は既定の 90 日のまま）。工程の関門（結合テストの完了）で、成績書の Excel と画像・ログ・DB の記録を 1 つの zip にまとめ、その版のタグの GitHub Release に添える。リポジトリにはコミットしない。手順は <code class="nw">references/evidence.md</code> の 2 章に文で書いた。道具にするのは 356。</li>
+<li>刷って読めること: パターンのシートの列の幅を、A4 縦に刷って本文が 9pt 以上になる幅にした（本物の Excel と LibreOffice の PDF で 9.1〜9.2pt を測った）。物理名・ファイル名・ログは「<em>」が見える等幅の字体（BIZ UDゴシック）にした（本文の BIZ UDPゴシック は「</em>」がほとんど見えない）。真偽の値は「はい・いいえ」で出す。</li>
+<li>客先の語: 成績書の版の欄は「設計は設計の承認（第 3 版）の時点、プログラムは版 abc1234」と書く（前は <code class="nw">spec/v3</code> のタグの名前を出していた）。テスト仕様書と成績書の目録・定義・見本・成績書の出力に社内の語が無いことを <code class="nw">test_customer_words.py</code> で確かめる。</li>
+<li>未確認: ISO/IEC/IEEE 29119-3 と IEEE 829 の本文は取れていない（様式の項目は JSTQB と実務の記事から決めた）。画像の置き方は、表と重ならないことをテストで確かめたが、347 の直しの関数とはまだそろえていない（347 が入れば、そちらを使う）。</li>
+</ul>
 <h3 id="s-121-PJ-運営ガイドラインを作る">121 PJ 運営ガイドラインを作る</h3>
 <p>オーナーの指摘（原文、2026-12-20）:「PJ管理モードで1つ機能が欲しい 社内ルールとして作成したドキュメントのディレクトリ構成や格納先ルールの明確化 など正直PJ運営ガイドライン作成して欲しい。骨子としてはERPにあるPJ運営ガイドラインでよい 社内の文書はAIが編集するためにGit Hub/人間が管理するためにシェアポイントのようになるからそこらへん」</p>
 <ul>

@@ -133,6 +133,64 @@ def test_定義書だけは道具や原本の名前も当てる(tmp_path):
     assert "原本" in got["DOC-X04_成果物定義書.html"] and "原本" not in got["DOC-D01_方式設計書.html"]
 
 
+# ---------------------------------------------------------------- テスト仕様書と成績書（backlog 350）
+TEST_DOCS = ("DOC-T03", "DOC-T04", "DOC-T06", "DOC-T07")   # 結合・単体のテスト仕様書と成績書。発注元の受入で読まれる
+
+
+def catalog_texts(path: pathlib.Path) -> dict[str, list[str]]:
+    """目録（docs/documents.yaml）の、テスト仕様書と成績書の名前・概要・章の名前と導入の文。"""
+    out = {}
+    for d in yaml.safe_load(path.read_text(encoding="utf-8"))["documents"]:
+        if d.get("id") in TEST_DOCS:
+            out[d["id"]] = [str(d.get(k, "")) for k in ("name", "summary")] + [
+                str(p.get(k, "")) for p in d.get("parts") or [] for k in ("name", "lead", "no_figure")]
+    return out
+
+
+def test_テスト仕様書と成績書の目録の文に社内の語が無い():
+    """生成した頁の導入の文（例: 結合テスト仕様書 3 章）は目録から写るので、目録の文で止める。"""
+    got = catalog_texts(ROOT / "docs/documents.yaml")
+    assert sorted(got) == sorted(TEST_DOCS)
+    assert {k: [w for t in v for w in CW.find(t, ROOT)] for k, v in got.items() if any(CW.find(t, ROOT) for t in v)} == {}
+
+
+def test_目録の検査は_試しの案件にあった_AI_用の導入の文を見つける(tmp_path):
+    """直す前の文（試しの案件の写しに残っていた）で、上の検査が落ちることを確かめておく。"""
+    p = tmp_path / "documents.yaml"
+    p.write_text(yaml.safe_dump({"documents": [{"id": "DOC-T03", "name": "結合テスト仕様書", "parts": [
+        {"part": "3", "name": "受け入れのシナリオとの対応", "lead": "AI 用の受け入れのシナリオ（画面をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。"}]}]},
+        allow_unicode=True), encoding="utf-8")
+    assert [w for t in catalog_texts(p)["DOC-T03"] for w in CW.find(t)] == ["AI"]
+
+
+def test_テスト仕様書と成績書の定義の文に社内の語が無い():
+    defs = yaml.safe_load((ROOT / "templates/standards/deliverable-definitions.yaml").read_text(encoding="utf-8"))
+    rows = [d for d in defs["documents"] if d.get("id") in TEST_DOCS]
+    assert len(rows) == len(TEST_DOCS)
+    assert {d["id"]: CW.find(yaml.safe_dump(d, allow_unicode=True), ROOT, definition=True) for d in rows
+            if CW.find(yaml.safe_dump(d, allow_unicode=True), ROOT, definition=True)} == {}
+
+
+@pytest.mark.skipif(not (ROOT.parent / "docs/templates/blank/40-テスト").is_dir(), reason="汎用版のリポジトリでだけ確認する（見本は汎用版のルートに置く）")
+def test_テスト仕様書と成績書の見本に社内の語が無い():
+    blank = ROOT.parent / "docs/templates/blank/40-テスト"
+    dirs = [p for p in blank.glob("*/*") if p.is_dir() and p.name.split("_")[0] in TEST_DOCS]   # 段のフォルダの下（結合テスト成績書は 2 つの段にある）
+    assert {p.name.split("_")[0] for p in dirs} == set(TEST_DOCS)
+    assert {p.relative_to(blank).as_posix(): CW.scan(p) for p in dirs if CW.scan(p)} == {}
+
+
+def test_成績書が書く文に社内の語が無い(tmp_path):
+    """実施の記録の版（spec/v3）は、発注元が読む呼び名（設計の承認（第 3 版））にして書く。
+    直す前は「仕様のタグ spec/v3」と書き、この検査で落ちた（2026-12-25）。"""
+    import evidence_book as EB
+    import test_evidence_book as TE
+    root = TE.data_project(tmp_path)
+    TE._db_run(root)
+    out = tmp_path / "book"
+    EB.build_it(root, out, today="2028-02-16")
+    assert list(out.glob("DOC-T06_*.xlsx")) and CW.scan(out) == {}
+
+
 def _team_project(root: pathlib.Path, role: str) -> pathlib.Path:
     path = root / "docs/01-requirements/02-business/stakeholders.yaml"
     path.parent.mkdir(parents=True, exist_ok=True)

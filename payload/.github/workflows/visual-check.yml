@@ -145,7 +145,8 @@ jobs:
           echo "$code" > "visual-$GROUP.exit"   # 最後まで回った印。無ければ時間の上限で打ち切られた
           exit "$code"
       - name: PNG を残す
-        if: always()
+        # 公開のリポジトリの成果物はサインインした誰でも取れるので、画面の画像は非公開のときだけ上げる（公開なら手元の .claude/state/visual で見る）
+        if: always() && github.event.repository.private
         uses: actions/upload-artifact@v4
         with:
           name: visual-check-${{ matrix.group }}

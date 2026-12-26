@@ -342,8 +342,8 @@ def legacy_stem(d: dict) -> str:
 
 
 def formats_of(d: dict) -> list[str]:
-    """その文書が自分の名前で出すファイルの拡張子（P15 と、1 件 1 ファイルだけの文書は持たない）。"""
-    if d.get("builtin") == "review" or (d.get("each") and not d.get("parts")):
+    """その文書が自分の名前で出すファイルの拡張子（P15・テストの成績書（T06・T07。out/evidence/ に作る）と、1 件 1 ファイルだけの文書は持たない）。"""
+    if d.get("builtin") in ("review", "evidence") or (d.get("each") and not d.get("parts")):
         return []
     form = d.get("form") if isinstance(d.get("form"), dict) else None
     return [str(form.get("kind") or "docx")] if form else [str(x) for x in d.get("formats") or ["html"]]

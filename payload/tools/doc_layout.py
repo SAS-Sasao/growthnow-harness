@@ -311,6 +311,12 @@ def fit_heads(ws) -> int:
     return n
 
 
+def settle_rows(ws) -> None:
+    """冊の仕上げ（render_forms.finish_book）で決まる行の高さ。頁の切れ目を行の高さから決める所は、数える前にこれを呼ぶ（後で伸びると切れ目がずれる）。"""
+    grow_wrapped_rows(ws)   # 様式の行の高さが足りず、折り返した文字が切れるのを防ぐ
+    fit_heads(ws)   # 自前の体裁の見出しの行と題の行は、字が罫線に触れない高さにする
+
+
 PIC_ROW_PT = 15.0   # 図がかかる行に指定する高さ（96 dpi の 20 px）
 # 本物の Excel の印刷・PDF では、図が行より約 8% 大きく刷られた（実測 2026-12-24・Excel 16.0: 図の縮尺 0.930 と 0.660 に対し行は 0.861 と 0.616）。
 # 画面で足りる高さだけだと PDF で次の行が図の下に隠れるので、1 割の余りを足して行を取る
@@ -343,6 +349,62 @@ def printable_width_pt(ws, landscape: bool, a3: bool | None = None) -> float:
     page = (1191 if landscape else 842) if a3 else (842 if landscape else 595)
     m = ws.page_margins
     return page - ((m.left or 0.7) + (m.right or 0.7)) * 72
+
+
+# ---------------------------------------------------------------- 頁の切れ目（1〜2 行だけ次の頁に送られる崩れを止める）
+DEFAULT_ROW_PT = 15.0   # 高さを指定しない行の見込み（pt）
+ORPHAN_ROWS = 2         # 表の最後のこの行数以下だけが次の頁に送られると、ほぼ白紙の頁になる（パワポで直すよう言われた崩れと同じ形）
+ROOM_SLACK = 0.97       # 頁に入る高さの見込みに残す余り（高さを指定しない行は、表示する側が少し高く決めることがある）
+
+
+def rows_pt(ws, first: int, last: int) -> float:
+    return sum(ws.row_dimensions[r].height or DEFAULT_ROW_PT for r in range(first, last + 1))
+
+
+def page_room_pt(ws, scale: float | None = None) -> float:
+    """1 頁に入る行の高さの合計（シートの上の pt）。print_setup の後に呼ぶ。
+    scale は横 1 頁に収めるときの縮み。本物の Excel で測った値を渡す（列の幅からの見込みは、字体によって 1〜4 割ずれる）。"""
+    landscape = ws.page_setup.orientation == "landscape"
+    a3 = str(ws.page_setup.paperSize) == str(ws.PAPERSIZE_A3)
+    long_side, short_side = (1191, 842) if a3 else (842, 595)
+    m = ws.page_margins
+    page = (short_side if landscape else long_side) - ((m.top if m.top is not None else 1.0) + (m.bottom if m.bottom is not None else 1.0)) * 72
+    if scale is None:
+        scale = min(1.0, printable_width_pt(ws, landscape, a3) / max(used_width_pt(ws), 1.0))
+    return page / scale * ROOM_SLACK
+
+
+def page_starts(ws, last: int, room: float) -> list[int]:
+    """1 行目から last 行目までを刷ったときの、各頁の最初の行（手で入れた改頁と、高さで決まる改頁）。"""
+    manual = {int(b.id) for b in ws.row_breaks.brk}
+    starts, used = [1], 0.0
+    for r in range(1, last + 1):
+        h = ws.row_dimensions[r].height or DEFAULT_ROW_PT
+        if r > 1 and (r - 1) in manual:
+            starts.append(r)
+            used = 0.0
+        elif used > 0 and used + h > room:
+            starts.append(r)
+            used = 0.0
+        used += h
+    return starts
+
+
+def keep_block(ws, first: int, last: int, room: float) -> str:
+    """first〜last 行の塊（見出しと表。目次など）を頁で割らない。1 頁に入る塊は、またぐなら塊ごと次の頁から始める。
+    1 頁に入らない長い塊は、最後の頁に ORPHAN_ROWS 行以下しか残らないとき、その前で頁を改めて残る行を増やす。
+    何をしたか（"" / "moved" / "tail"）を返す。"""
+    from openpyxl.worksheet.pagebreak import Break
+    inside = [s for s in page_starts(ws, last, room) if first < s <= last]
+    if not inside:
+        return ""
+    if rows_pt(ws, first, last) <= room:
+        ws.row_breaks.append(Break(id=first - 1))
+        return "moved"
+    if last - inside[-1] + 1 <= ORPHAN_ROWS:
+        ws.row_breaks.append(Break(id=last - ORPHAN_ROWS - 1))
+        return "tail"
+    return ""
 
 
 def print_setup(ws, header_rows: tuple[int, int] | None, lay: dict | None = None, freeze: str | None = None) -> None:

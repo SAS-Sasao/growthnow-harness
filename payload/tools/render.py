@@ -2789,6 +2789,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     global MAP, REF   # 成果物の関連の図と根拠の表し方（目録と project.yaml の inputs から。オーナー 2026-12-20）
     inputs = REFS.load_inputs(root)
     MAP = doc_map.model(catalog, inputs)
+    warnings += MAP["notes"]
     REF = render_forms.REF = REFS.Refs(root, catalog, inputs)
     DOC_HTML.clear()
     DOC_HTML.update({d["id"]: f"{stem}.html" for d, _, _, stem in plan if "html" in (d.get("formats") or ["html"])

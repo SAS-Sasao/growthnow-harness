@@ -4,6 +4,7 @@
 位置づけの図は全部の文書で同じ 1 枚（103）。箱は書類の形、線は左 → 右と真下だけ（104）。
 
 - 関連は目録（docs/documents.yaml）の各文書の `feeds` に持つ: `feeds: [DOC-R02]` か `feeds: [{to: DOC-R02, what: 業務要件から機能要件を起こす}]`
+  （`late: true` は図の並びを了承した後に足した線。引くが、並びを決める計算には入れない）
 - フェーズは文書の `phase`。無ければ成果物 ID の工程の文字から（目録の legend.phases の `letters`）。
   横軸はフェーズの名前（提案 → プロジェクト計画 → 要件定義 → 基本設計 → 詳細設計 → 実装 → テスト → 移行 → 運用保守。オーナー 2026-12-20）。
   上の帯に全部のフェーズを矢羽根で並べ、文書の無いフェーズは列にしない。分けた版（`split_of` を持つ文書。サブシステム別の版）は、もとの版の箱に含める
@@ -13,7 +14,9 @@
 - 図は 1 種類（tools/doc_map_grid.py）。横 = フェーズ、縦 = 分野の升目に置き、画面・スライド・Excel の画像のどれでも全体が 1 枚に入る。
   各文書の位置づけでも同じ絵で、違うのはその文書の強調だけ（103）
 - 分野（図の縦）は、文書の `map_area` → 目録の legend.map_areas（無ければ下の DEFAULT_AREAS）の順で決まる
-- 図に出さない文書: 廃止・`map: false`（`map_with` か `each.list` の相手の箱に含め、箱の数に数える）・`supplement: true`（補足資料。99）
+- 図に出さない文書: 廃止・作らない文書・`supplement: true`（補足資料。99）・含める先の指定の無い `map: false`。
+  含める先（`each.list`・`map_with`）のある `map: false` の文書は、その箱に含めて箱の数に数える。先が図の箱でなければ先の先をたどり、
+  着かなければ自分の箱で出す（作る文書は黙って消さない）
 - 箱は書類の形（1 冊）か重ねた書類の形（2 冊以上を含む箱）。線を引かないつながり（後ろ向きなど）は、文と関連の一覧の表に書く
 - 箱の文字は「…」で切らない（折り返して箱を高くする）
 - このファイルは目録から図の中身（`model`）と文を作る所まで。配置と描画は tools/doc_map_grid.py と render_slides の `draw_doc_map`
@@ -157,29 +160,83 @@ def _feeds(v) -> list[dict]:
     return out
 
 
+def _late(f) -> bool:
+    """並びを了承した後に足した線（`late: true`）。並びを決める計算には入れず、図には引く。"""
+    return isinstance(f, dict) and bool(f.get("late"))
+
+
 def _hidden(d: dict) -> bool:
     """図に箱を出さない文書（廃止・map: false・補足資料）。"""
     return d.get("status") == "廃止" or d.get("map") is False or bool(d.get("supplement")) or tailor.excluded(d)
 
 
-def _partner(d: dict) -> str:
-    """map: false の文書を含める相手の箱（個別の設計書は一覧、map_with はその文書）。"""
+def _partners(d: dict) -> list[str]:
+    """map: false の文書を含める先の候補（個別の設計書は一覧 → map_with の文書）。"""
     ea = d.get("each") if isinstance(d.get("each"), dict) else {}
-    return str(ea.get("list") or d.get("map_with") or "")
+    return [str(x) for x in (ea.get("list"), d.get("map_with")) if x]
+
+
+def _placing(every: list[dict], boxes: set[str]) -> tuple[dict[str, str], set[str]]:
+    """含める先のある map: false の文書の置き場所: ({文書: 含める箱}, 自分の箱で出す文書)。boxes: 図の箱になる文書。
+    含める先が図の箱でなければ、その文書の含める先をたどる。どの候補も箱に着かなければ自分の箱で出す（黙って消さない）。"""
+    by = {str(d["id"]): d for d in every}
+
+    def reach(i, seen):
+        if i in boxes:
+            return i
+        if i in seen or i not in by:
+            return ""
+        seen.add(i)
+        return next((got for p in _partners(by[i]) if (got := reach(p, seen))), "")
+    todo = [d for d in every if d.get("map") is False and _partners(d) and not d.get("supplement") and d.get("status") != "廃止" and not tailor.excluded(d)]
+    held = {str(d["id"]): got for d in todo if (got := next((g for p in _partners(d) if (g := reach(p, {str(d["id"])}))), ""))}
+    own: set[str] = set()
+    for d in todo:   # 残りは自分の箱。先に自分の箱になった文書が含める先なら、そこに含める
+        i = str(d["id"])
+        if i not in held:
+            got = next((held.get(p, p) for p in _partners(d) if p in own or p in held), "")
+            if got:
+                held[i] = got
+            else:
+                own.add(i)
+    return held, own
+
+
+def _notes(every: list[dict], inputs: set[str], phs: list[dict], ars: list[dict]) -> list[str]:
+    """目録の書き方で、図が思った所に置けなかったもの（render の警告に出す）。"""
+    names, letters = {str(a["name"]) for a in ars}, {x for p in phs for x in p.get("letters") or []}
+    ids = {str(d["id"]) for d in every} | inputs
+    out = []
+    for d in every:
+        i = str(d["id"])
+        if d.get("status") == "廃止" or d.get("supplement") or tailor.excluded(d):
+            continue
+        if d.get("map") is False:
+            out += [f"関連の図: {i} の含める先 {p} は目録に無い" for p in _partners(d) if p not in ids]
+            continue
+        if d.get("map_area") and d["map_area"] not in names:
+            out.append(f"関連の図: {i} の map_area「{d['map_area']}」は図の分野に無い（ID で決まる分野に置いた）")
+        m = re.match(r"DOC-([A-Z])", i)
+        if not (d.get("map_phase") or d.get("phase")) and (not m or m.group(1) not in letters):
+            out.append(f"関連の図: {i} は工程が分からない（phase も ID の工程の文字の決まりも無い）。図の下の帯に置いた")
+    return out
 
 
 def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     """図の中身。{phases: [列], docs: {ID: {...}}, order: [ID], edges: [{from, to, what}], cross: [ID],
     members: {箱: [(ID, 名前)]}, box_of: {ID: 箱}, areas: [分野], links: [{from, to, what}], names: {ID: 名前}, phase_of: {ID: フェーズ}}。
     links は目録のつながりの全部（文と一覧の表に使う。箱に含めた文書も自分の ID）、edges は図に引く線（箱どうし。同じ相手へは 1 本）。
-    廃止・map: false・補足資料（supplement）の文書は箱にしない。map: false で相手（map_with・each.list）のある文書は、相手の箱に含める
-    （箱の数に数え、2 冊以上の箱は重ねた書類の形）。列は目録のフェーズ全部。"""
+    廃止・map: false・補足資料（supplement）の文書は箱にしない。map: false で含める先（map_with・each.list）のある文書は、着いた箱に含める
+    （箱の数に数え、2 冊以上の箱は重ねた書類の形）。列は目録のフェーズ全部。notes は警告に出す文。"""
     phs, ars = phases(catalog), areas(catalog)
     settled = set(((catalog or {}).get("legend") or {}).get("map_settled") or [])
     named = set(((catalog or {}).get("legend") or {}).get("map_keep") or [])   # 図でほかの箱に含めない主な文書
-    every = [d for d in (catalog or {}).get("documents") or [] if isinstance(d, dict)]
+    every = [d for d in (catalog or {}).get("documents") or [] if isinstance(d, dict) and d.get("id")]
     old = [d for d in every if d.get("id") in settled]
-    settled_model = model(dict(catalog, documents=old), inputs) if old and len(old) < len(every) else None   # 了承の並びの分だけの中身
+    late = any(_late(f) for d in old for f in d.get("feeds") or [])
+    settled_model = None   # 了承の並びの分だけの中身（後から足した文書と線を除く）
+    if old and (len(old) < len(every) or late):
+        settled_model = model(dict(catalog, documents=[dict(d, feeds=[f for f in d.get("feeds") or [] if not _late(f)]) for d in old]), inputs)
     docs, order = {}, []
     after: dict[str, str] = {}   # 分けた版の列 → 右隣に置くもとのフェーズ
     for x in inputs or []:
@@ -189,14 +246,11 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
                        "sub": str(x.get("name") or "") if x.get("label") else "", "phase": INPUT,
                        "feeds": _feeds(x.get("feeds")), "input": True, "area": area_of(x, ars)}
             order.append(i)
-    hidden, held = [], {}
-    for d in (catalog or {}).get("documents") or []:
-        if not isinstance(d, dict) or not d.get("id"):
-            continue
-        if _hidden(d):
-            hidden.append(d)
-            continue
+    inside, own = _placing(every, set(order) | {str(d["id"]) for d in every if not _hidden(d)})
+    for d in every:
         i = str(d["id"])
+        if _hidden(d) and i not in own:
+            continue
         base = ph = phase_of(d, phs)
         if d.get("split_of") and ph != CROSS:   # 分けた版（サブシステム別の版。tools/subsystems.py）は、もとのフェーズの右隣の列に並べる
             ph = base + SUB_MARK + str(d.get("split_label") or "分けた版")
@@ -207,12 +261,13 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
         order.append(i)
     box_of = {i: i for i in order}
     members = {i: [(i, docs[i]["name"])] for i in order}
-    for d in hidden:   # map: false の文書は相手の箱に含める（廃止・補足資料は含めない）
-        p = _partner(d)
-        if d.get("map") is False and not d.get("supplement") and d.get("status") != "廃止" and not tailor.excluded(d) and p in docs:
-            box_of[str(d["id"])] = p
-            held[str(d["id"])] = d
-            members[p].append((str(d["id"]), str(d.get("name", d["id"]))))
+    held = {}
+    for d in every:   # map: false の文書は含める箱に入れる
+        i = str(d["id"])
+        if i in inside:
+            box_of[i] = inside[i]
+            held[i] = d
+            members[inside[i]].append((i, str(d.get("name", i))))
     for i in order:
         docs[i]["multi"] = len(members[i]) > 1
     feeds = {**{i: docs[i]["feeds"] for i in order}, **{i: _feeds(d.get("feeds")) for i, d in held.items()}}
@@ -233,7 +288,8 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     return {"phases": cols, "docs": docs, "order": order, "edges": edges, "members": members, "box_of": box_of,
             "links": links, "names": {**{i: docs[i]["name"] for i in order}, **{i: str(d.get("name", i)) for i, d in held.items()}},
             "phase_of": {**{i: docs[i]["phase"] for i in order}, **{i: phase_of(d, phs) for i, d in held.items()}},
-            "areas": [str(a["name"]) for a in ars], "cross": [i for i in order if docs[i]["phase"] == CROSS], "settled": settled_model}
+            "areas": [str(a["name"]) for a in ars], "cross": [i for i in order if docs[i]["phase"] == CROSS], "settled": settled_model,
+            "notes": _notes(every, {i for i in order if docs[i]["input"]}, phs, ars)}
 
 
 def fold(m: dict, to: dict[str, str]) -> dict:

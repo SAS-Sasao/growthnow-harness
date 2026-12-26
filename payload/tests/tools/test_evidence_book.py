@@ -1602,10 +1602,12 @@ def _look_book(tmp: pathlib.Path, run_name: str = "order") -> pathlib.Path:
 
 
 def _block_rows(ws, title: str) -> tuple[int, int]:
-    """見出し title の行から、その下の表の最後の行まで。"""
+    """見出し title の行から、その下の表の最後の行まで（次の証跡の見出し【…】の前で終わる）。"""
     top = next(c.row for row in ws.iter_rows() for c in row if c.value == title)
     last = top
     for r in range(top + 1, ws.max_row + 1):
+        if str(ws.cell(row=r, column=1).value or "").startswith("【"):
+            break
         if any(ws.cell(row=r, column=j).value is not None for j in range(1, 4)):
             last = r
     return top, last
@@ -1664,6 +1666,18 @@ def test_1_つの手順の画面とログと_DB_は同じ頁に置き_画像は_
     _, db_last = _block_rows(ws, next(c.value for row in ws.iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("【DB】")))
     assert page(db_last) == page(step2[0])
     assert page(heads["【画面】手順 3 の後"]) == page(heads["【画面】期待値 1 の確かめ"])   # 画像だけの手順は 2 枚で 1 頁
+
+
+def test_期待値の表の見出しだけを頁の下に残さず_最初の証跡は空きに続けて置く(tmp_path):
+    """見本で、期待値の表の見出しだけが 1 頁目の下に残り、2 頁目は表の 2 行だけでほぼ白紙だった。"""
+    ws = load_workbook(_look_book(tmp_path))["2-1.P1 通常の受注が確定する"]
+    room = DL.page_room_pt(ws, EB.PRINT_SCALE)
+    starts = DL.page_starts(ws, ws.max_row, room)
+    page = lambda r: sum(1 for s in starts if s <= r)   # noqa: E731
+    top, last = _block_rows(ws, "期待値と結果")
+    assert page(top) == page(last), (starts, top, last)
+    first = next(c.row for row in ws.iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("【"))
+    assert page(first) == page(last), (starts, last, first)   # 見本では画像 1 枚が入る空きがある
 
 
 def test_画像の見出しは長くても折り返して全部見せる(tmp_path):

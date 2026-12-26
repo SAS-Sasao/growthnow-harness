@@ -8,7 +8,7 @@ import os
 import pytest
 from _pytest import python, reports, runner
 
-E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は手元だけで回す（案件の CI はアプリの起動とブラウザを用意しない）"   # tests/conftest.py と同じ文
+E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は案件の PR と main の CI では回さない（tests/e2e/ は毎晩の nightly が回し、ほかの @e2e は手元で回す）"   # tests/conftest.py と同じ文
 E2E: set[str] = set()               # e2e の印が付いた nodeid
 COLLECTED: dict[str, str] = {}      # nodeid → 結果（"" は走っていない）
 BROKEN: list[list[str]] = []        # 収集の失敗・モジュールごとの skip・走り方の書き換え

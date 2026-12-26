@@ -16,7 +16,7 @@ import os
 import pathlib
 import sys
 
-REQUIRED = ("plan", "tools", "app")
+REQUIRED = ("plan", "tools", "app", "web")
 WORDS = {"success": "成功", "failure": "失敗", "cancelled": "打ち切り", "skipped": "飛ばした"}
 
 

@@ -76,10 +76,13 @@ class Refs:
         self.screens: dict[str, dict] = {}
         self.funcs: dict[str, str] = {}
         self.report_ids: set[str] = set()                 # 種類が帳票の機能（図では帳票の形にする）
+        self.if_names: set[str] = set()                   # 種類が外部 IF の機能の名前
         for f in _items(data, "functional-requirements"):
             self.funcs[_s(f.get("id"))] = DG.label_of(f, "name")
             if _s(f.get("kind")) == "帳票":
                 self.report_ids.add(_s(f.get("id")))
+            if _s(f.get("kind")) == "外部IF":
+                self.if_names.add(DG.label_of(f, "name"))
         for sid, x in by_id.items():
             self.screens[sid] = {"name": DG.label_of(x, "name"), "fn": _list(x.get("functions")), "users": _list(x.get("users")),
                                  "bp": _list(x.get("bp"))}
@@ -428,8 +431,12 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
     nodes: list[dict] = []
     lanes: dict[str, dict] = {}
     bands: list[tuple[str, str]] = []
+    core: dict[str, list[str]] = {}
+    linked = {x for b in ids for n in _list(bps[b].get("next_process")) if _s(n) in ids and _s(n) != b for x in (b, _s(n))}
+    ids = [b for b in ids if b in linked] + [b for b in ids if b not in linked]   # 続く業務を先に、つながりの無い業務を後に
     for bp_id in ids:
         steps, _, ls = steps_of(data, refs, bp_id)
+        core[bp_id] = _core_first(DG.label_of(bps[bp_id], "name"), steps, refs.if_names)
         group: dict[str, dict] = {}
         for x in steps:
             if not x["text"]:
@@ -437,12 +444,14 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
             g = group.get(x["lane"])
             if g is None:
                 g = group[x["lane"]] = _node(f"{bp_id}-{x['lane']}".replace(":", "-"), "sys" if x["lane"] == SYS else "work", x["lane"], "", bp_id)
-                g["texts"] = []
+                g["texts"], g["main"] = [], []
                 lanes.setdefault(x["lane"], ls[x["lane"]])
             if x["start"]:
                 g["texts"].insert(0, x["text"])
             else:
                 g["texts"].append(x["text"])
+            if x["screen"] or x["func"] or x["report"]:
+                g["main"].append(x["text"])
             for k in ("screen", "func", "report", "data", "ext", "miss"):
                 g[k] = _uniq(g[k] + x[k])
             _merge_if(g, x)
@@ -473,7 +482,20 @@ def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> d
     off = [(_s(b.get("name") or b.get("id")), _s(b.get("on_overview_note"))) for b in BO.processes(data)[1]]
     notes = ["業務全体を見渡すときは、業務要件定義書（DOC-R01）の業務全体図を見る"]
     notes += ([BO.excluded_note(off)] if off else []) + _gap_notes(nodes, refs.unknown_if)
-    return {"title": title, "nodes": nodes, "edges": edges, "lanes": lanes, "bands": bands, "system": refs.system, "notes": notes}
+    return {"title": title, "nodes": nodes, "edges": edges, "lanes": lanes, "bands": bands, "system": refs.system, "notes": notes, "core": core, "linked": linked}
+
+
+def _core_first(name: str, steps: list[dict], ifs: set[str]) -> list[str]:
+    """業務のシステムがすることを、中心のものから並べる: 業務の名前を含む機能 → 人が画面で使う機能 → ほかの機能 → 外部とのやり取り。
+    同じ組の中は手順の順。図の箱に全部は入らないとき、何の業務かが分かる名前が残るようにする。"""
+    flat = lambda t: re.sub(r"[のとをに\s]", "", t)   # noqa: E731  「受注の登録」と「受注登録」を同じに見る
+    parts = [flat(x) for x in re.split("[・（）]", name) if len(flat(x)) > 1]
+    human = {f for x in steps if x["lane"] != SYS for f in x["func"] + x["report"]}
+    names = _uniq([f for x in steps for f in x["func"] + x["report"]])
+
+    def rank(f: str) -> int:
+        return 3 if f in ifs else 0 if any(p in flat(f) for p in parts) else 1 if f in human else 2
+    return sorted(names, key=rank)
 
 
 def _count(n: int) -> str:
@@ -857,26 +879,31 @@ def _line(a, b, fs, ts, kind, when="", mail=False, noarrow=False) -> dict:
 # ---------------------------------------------------------------- 全体の図（1 頁。横 = 業務の順、縦 = 誰と、どのシステム）
 # 全体は「システム化の範囲と業務のつながり」を 1 枚で合意する図。画面・データは載せず、詳しい流れは業務ごとの基本設計の図にする
 # （IPA 機能要件の合意形成ガイド システム振舞い編 コツ 02D207「全体を俯瞰できるように図表 1 枚に記述するシステム化業務を階層化する」）
-O_GAP = 16.0          # 列の間（線の通り道）
-O_ROW_PAD = 3.0       # 段の上下の余白
+O_GAP = 32.0          # 列の間（線の通り道。矢じりと点線が線に見える長さ）
+O_BOUND = 11.0        # 作るシステムの箱から、システム化の範囲の線まで（矢じりと重ねない）
+O_LINK = 10.0         # 続く業務の段の間に足す空き（矢印を見せる）
+O_GROUP = LH + 3.0    # 業務の組の見出しの高さ
+O_PAD = (4.0, 9.0)    # 箱の中の上下の余白の計（高さに限りのあるスライド・限りの無い HTML）
+O_ROW_PAD = 2.0       # 段の上下の余白
 O_HEAD = LH + 7.0     # 列の見出しの高さ
-O_SHARE = (0.17, 0.27, 0.33, 0.23)   # 列の幅の割合（業務・社内の担当・作るシステム・社外の利用者と外部のシステム）
+O_SHARE = (0.14, 0.31, 0.30, 0.25)   # 列の幅の割合（業務・社内の担当・作るシステム・社外の利用者と外部のシステム）
 OVERVIEW_H = 374.0    # スライドの本文の高さ（pt。render_slides の FIG_BOTTOM - BODY_TOP）。全体の図は縮めずにここへ入れる
 O_LINES = 6           # 1 つの箱の行の上限（これより多い名前は数にする。全部は対の表）
 O_BIZ = "業務"
+O_GROUPED = "それぞれのきっかけで行う業務"   # 前後の業務とのつながり（next_process）が無い業務の見出し
 O_INNER = "社内の担当"
 O_OUTER = "社外の利用者・外部のシステム"
 O_LEGEND = [("biz", "業務"), ("work", "人の作業"), ("func", "システムがすること"), ("ext", "外部のシステム・相手"),
             ("frame", "システム化の範囲"), ("flow", "作業の流れ"), ("info", "受け渡し")]
 
 
-def _fit(key: str, shape: str, x: float, w: float, cands: list[str], max_lines: int) -> dict:
+def _fit(key: str, shape: str, x: float, w: float, cands: list[str], max_lines: int, pad: float = 4.0) -> dict:
     """候補を詳しい順に試し、max_lines 行に入る最初の文にする（どれも入らなければ最後の候補）。全部の名前は対の表。"""
     for text in cands:
         lines = _wrap(text, w - 6)
         if len(lines) <= max_lines:
             break
-    return {"id": key, "shape": shape, "x": x, "y": 0.0, "w": w, "h": len(lines) * LH + 5.0, "lines": lines}
+    return {"id": key, "shape": shape, "x": x, "y": 0.0, "w": w, "h": len(lines) * LH + pad, "lines": lines}
 
 
 def _cands(names: list[str], unit: str) -> list[str]:
@@ -892,7 +919,7 @@ def overview_cells(m: dict) -> dict:
         mine = [n for n in m["nodes"] if n["bp"] == bp]
         human = {n["lane"]: n for n in mine if n["lane"] != SYS and m["lanes"][n["lane"]]["type"] != "external"}
         syst = [n for n in mine if n["lane"] == SYS]
-        funcs = _uniq([x for n in syst for x in n["func"] + n["report"]] + [x for n in human.values() for x in n["func"] + n["report"]])
+        funcs = m["core"][bp]
         if not funcs:
             funcs = _uniq(t for n in syst for t in n["texts"])
         parties: dict[str, list] = {}
@@ -902,29 +929,36 @@ def overview_cells(m: dict) -> dict:
         for n in mine:
             if m["lanes"][n["lane"]]["type"] == "external":
                 parties.setdefault(n["lane"], [])
-        out[bp] = {"human": human, "funcs": funcs, "sys": bool(funcs), "parties": {k: _uniq(v) for k, v in parties.items()},
+        out[bp] = {"human": human, "steps": bool(mine), "funcs": funcs, "sys": bool(funcs), "parties": {k: _uniq(v) for k, v in parties.items()},
                    "texts": {n["lane"]: n["texts"] for n in mine},
                    "recv": {n["lane"] for n in mine if n.get("recv") and m["lanes"][n["lane"]]["type"] == "external"}}
     return out
 
 
-def _people(m: dict, cell: dict, keys: list[str]) -> list[str]:
-    """人の箱の文の候補（詳しい順）: 担当と作業 → 担当の名前 → 数。"""
+def _pick(n: dict, k: int) -> str:
+    """担当の作業を k 個まで。省くときは画面や機能を使う作業を残し、並びは手順の順のまま、残りは数にする。"""
+    texts = _uniq(n["texts"])
+    keep = sorted(range(len(texts)), key=lambda i: (texts[i] not in n.get("main", ()), i))[:k]
+    return "・".join(texts[i] for i in sorted(keep)) + (f" ほか {len(texts) - k}" if len(texts) > k else "")
+
+
+def _people(m: dict, cell: dict, keys: list[str], names_only: bool = False) -> list[str]:
+    """人の箱の文の候補（詳しい順）。担当ごとに改行して、必ず「誰: 何をする」にする。names_only は、それでは 1 枚に入らないとき（全部の段を名前だけにそろえる）。"""
     roles = [_s((m["lanes"].get(k) or {}).get("role")) or k for k in keys]
-    texts = [_uniq(cell["human"][k]["texts"]) for k in keys]
-    most = max((len(t) for t in texts), default=0)
-    full = ["\n".join(f"{r}: {_short(t, n)}" for r, t in zip(roles, texts)) for n in range(most, 0, -1)]   # 担当ごとに改行して、何をするかまで
-    return full + _cands(roles, "担当")
+    if names_only:
+        return _cands(roles, "担当")
+    most = max(len(_uniq(cell["human"][k]["texts"])) for k in keys)
+    return ["\n".join(f"{r}: {_pick(cell['human'][k], n)}" for r, k in zip(roles, keys)) for n in range(most, 0, -1)]
 
 
-def _overview_page(m: dict, max_w: float, limits: dict[str, int], join_ext: bool) -> dict:
+def _overview_page(m: dict, max_w: float, limits: dict[str, int], join_ext: bool, names_only: bool = False, pad: float = O_PAD[0]) -> dict:
     """1 段が 1 業務（上から順）、列は 業務｜社内の担当｜作るシステム（範囲の枠）｜社外の利用者・外部のシステム。
     人と外部はシステムの左右に置くので、線はどの箱も横切らない。limits は業務ごとの、1 つの箱の行の上限。join_ext は外部のシステム・相手を業務ごとに 1 箱にする。"""
     cells = overview_cells(m)
     bps = [b for b, _ in m["bands"]]
     names = dict(m["bands"])
     far = [(a, b) for a, b, _ in m["edges"] if bps.index(b) != bps.index(a) + 1]   # 隣でない業務の線は左の道を通す
-    left = 4.0 + 5.0 * len(far)
+    left = 4.0 + 8.0 * len(far)
     usable = max_w - left - 3 * O_GAP - 2.0   # 右端の箱の線が切れない余白
     xs, x = [], left
     for share in O_SHARE:
@@ -937,18 +971,31 @@ def _overview_page(m: dict, max_w: float, limits: dict[str, int], join_ext: bool
     y = O_HEAD + 2.0
     top = y
     rows: list[dict] = []
-    for bp in bps:
+    blanks: list[dict] = []
+    groups: list[tuple[float, str]] = []
+    split = 0 < sum(b in m["linked"] for b in bps) < len(bps)   # 続く業務と、つながりの無い業務の両方があるときだけ分ける
+    ties = {(a, b) for a, b, _ in m["edges"]}
+    for i, bp in enumerate(bps):
+        if split and i and bp not in m["linked"] and bps[i - 1] in m["linked"]:
+            y += 3.0
+            groups.append((y, O_GROUPED))
+            y += O_GROUP
+        elif i and (bps[i - 1], bp) in ties:
+            y += O_LINK
         cell, max_lines = cells[bp], limits[bp]
         inner = [k for k in cell["human"] if m["lanes"][k]["type"] == "user"]
         outer = [k for k in cell["human"] if m["lanes"][k]["type"] != "user"]
-        made = {"biz": _fit(f"biz-{bp}", "biz", bx, bw, [names[bp]], max_lines)}
+        wants: dict[str, list[str]] = {}
+        made = {"biz": _fit(f"biz-{bp}", "biz", bx, bw, [names[bp]], max_lines, pad)}
         for key, keys, x0, w0 in (("in", inner, ix, iw), ("out", outer, ox, ow)):
             if keys:
                 uses = any(cell["human"][k]["func"] or cell["human"][k]["screen"] or cell["human"][k]["report"] for k in keys)
-                made[key] = _fit(f"{key}-{bp}", "syswork" if uses else "work", x0, w0, _people(m, cell, keys), max_lines)
+                wants[key] = _people(m, cell, keys, names_only)
+                made[key] = _fit(f"{key}-{bp}", "syswork" if uses else "work", x0, w0, wants[key], max_lines, pad)
                 made[key]["uses"] = uses
         if cell["sys"]:
-            made["sys"] = _fit(f"sys-{bp}", "func", sx, sw, _cands(cell["funcs"], "機能"), max_lines)
+            wants["sys"] = _cands(cell["funcs"], "機能")
+            made["sys"] = _fit(f"sys-{bp}", "func", sx, sw, wants["sys"], max_lines, pad)
         parties = []   # [(相手の鍵の列, 名前, 渡すもの)]
         for k, ifs in cell["parties"].items():
             if k in outer:
@@ -960,13 +1007,19 @@ def _overview_page(m: dict, max_w: float, limits: dict[str, int], join_ext: bool
         ext = []
         for j, (ks, who, what) in enumerate(parties):
             cands = [f"{who}: {_short(what, n)}" for n in range(len(_uniq(what)), 0, -1)] + [who]
-            ext.append((ks, _fit(f"ext-{bp}-{j}", "ext", ox, ow, cands, max_lines)))
+            ext.append((ks, _fit(f"ext-{bp}-{j}", "ext", ox, ow, cands, max_lines, pad)))
         stack = ([made["out"]] if "out" in made else []) + [e for _, e in ext]
         h = max([b["h"] for b in made.values()] + [sum(b["h"] for b in stack) + 2.0 * max(len(stack) - 1, 0)])
+        room = int((h - pad) // LH)   # 段の高さは、いちばん高い箱で決まる。ほかの箱は、空いた行まで詳しく書く
+        for key in ("in", "sys"):
+            if key in made and room > max_lines:
+                made[key]["lines"] = _fit("", "", 0.0, made[key]["w"], wants[key], room)["lines"]
         for key in ("biz", "in", "sys"):
             if key in made:
                 made[key].update(y=y + O_ROW_PAD, h=h)
                 shapes[made[key]["id"]] = made[key]
+        if "in" not in made:   # 空の欄を書き漏れに見せない
+            blanks.append({"x": ix, "y": y + O_ROW_PAD, "w": iw, "h": h, "text": "（人の作業なし）" if cell["steps"] else "（手順の記載なし）"})
         yy = y + O_ROW_PAD + (h - sum(b["h"] for b in stack) - 2.0 * max(len(stack) - 1, 0)) / 2
         for box in stack:
             box["y"] = yy
@@ -1005,12 +1058,12 @@ def _overview_page(m: dict, max_w: float, limits: dict[str, int], join_ext: bool
         if (a, b) not in far:
             poly(sa["id"], sb["id"], "bottom", "top", "work", [(cx, sa["y"] + sa["h"]), (cx, sb["y"])])
         else:
-            lx = left - 4.0 - 5.0 * far.index((a, b))
+            lx = left - 8.0 * (far.index((a, b)) + 1)
             ay, by = sa["y"] + sa["h"] / 2 + 3.0, sb["y"] + sb["h"] / 2 - 3.0
             poly(sa["id"], sb["id"], "left", "left", "work", [(sa["x"], ay), (lx, ay), (lx, by), (sb["x"], by)])
 
     heads = [(x0, w0, name) for (x0, w0), name in zip(xs, (O_BIZ, O_INNER, m["system"], O_OUTER))]
-    bound = (sx - O_GAP / 2, 0.0, sw + O_GAP, y)   # システム化の範囲（作るシステムの列の左右の太い線。箱ではない）
+    bound = (sx - O_BOUND, 0.0, sw + 2 * O_BOUND, y)   # システム化の範囲（作るシステムの列の左右の太い線。箱ではない）
     kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines} | {"frame"}
     legend = [(k, t) for k, t in O_LEGEND if k in kinds or (k == "work" and "syswork" in kinds)]
     if "syswork" in kinds:
@@ -1026,7 +1079,7 @@ def _overview_page(m: dict, max_w: float, limits: dict[str, int], join_ext: bool
     for s_ in shapes.values():
         s_.pop("uses", None)
     return {"w": right + 2.0, "h": ly + 20.0, "right": right + 2.0, "title": [], "title_h": 0.0, "heads": [], "head_h": 0.0,
-            "shapes": list(shapes.values()), "col_heads": heads, "bound": bound,
+            "shapes": list(shapes.values()), "blanks": blanks, "groups": groups, "col_heads": heads, "bound": bound,
             "lines": lines, "labels": [], "legend": legend, "legend_at": {"box": (0.0, y + 2.0, right, ly - y + 18.0),
             "head": (6.0, y + 6.0), "items": at}, "page": 1, "pages": 1, "entries": set(shapes),
             "lane_names": [n for _, _, n in heads]}
@@ -1034,14 +1087,15 @@ def _overview_page(m: dict, max_w: float, limits: dict[str, int], join_ext: bool
 
 def _layout_overview(m: dict, max_h: float | None, max_w: float) -> list[dict]:
     """全体の図は必ず 1 頁。全部の箱を 1 行で置き、余った高さを、行の少ない業務から 1 行ずつ配る（いちばん詳しく書ける形にする）。
-    1 行でも入らないときは、業務ごとの外部を 1 箱にまとめる。"""
+    入らないときは、業務ごとの外部を 1 箱に → 担当を名前だけに（全部の段で）、の順に詰める。"""
     bps = [b for b, _ in m["bands"]]
     if max_h is None:
-        return [_overview_page(m, max_w, dict.fromkeys(bps, O_LINES), False)]
+        return [_overview_page(m, max_w, dict.fromkeys(bps, O_LINES), False, pad=O_PAD[1])]
     limits = dict.fromkeys(bps, 1)
     page = _overview_page(m, max_w, limits, False)
     if page["h"] > max_h + FIT:
-        return [_overview_page(m, max_w, limits, True)]
+        page = _overview_page(m, max_w, limits, True)
+        return [page if page["h"] <= max_h + FIT else _overview_page(m, max_w, limits, True, names_only=True)]
     grow = list(bps)
     while grow:
         bp = min(grow, key=lambda b: limits[b])
@@ -1594,6 +1648,11 @@ def svg(page: dict, f) -> None:
         bx, by, bw, bh = page["bound"]
         for xx in (bx, bx + bw):
             f.add(f'<path d="M{xx:.1f},{by:.1f} V{by + bh:.1f}" fill="none" stroke="{DG.AC}" stroke-width="2.2"/>')
+    for y, text in page.get("groups") or []:
+        _svg_text(f, page["col_heads"][0][0], y + LH, [text], weight=700, anchor="start")
+        f.add(f'<path d="M{page["col_heads"][0][0]:.1f},{y:.1f} H{right:.1f}" fill="none" stroke="{DG.BD2}" stroke-width="1"/>')
+    for b in page.get("blanks") or []:
+        _svg_text(f, b["x"] + b["w"] / 2, b["y"] + b["h"] / 2 + 3.5, [b["text"]], fill=DG.M)
     for s in page["shapes"]:
         _svg_shape(f, s)
     for ln in page["lines"]:
@@ -1645,7 +1704,7 @@ def figure(data: dict, *, doc_id: str, of: str | None = None, purpose=None, deta
             label = (f"システム化業務フロー（業務の全体）。業務を上から順に並べ、横は " + "・".join(page["lane_names"])
                      + " を並べる。作業の流れは実線、受け渡しは点線。")
         notes = ["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表" if of
-                 else "1 段が 1 業務。箱に入らない名前は数にした（全部の名前は下の表）",
+                 else "1 段が 1 業務。システムがすることは、業務の中心のものから並べた。箱に入らない名前は数にした（全部の名前は下の表）",
                  *(n.replace("DOC-R01", DG.keep_ids("DOC-R01")) for n in m["notes"])]   # HTML は文書の番号を残してリンクにする
         if not of:
             notes.append("画面の操作と登録するデータは、業務ごとの基本設計書のシステム化業務フローで示す")
@@ -1757,6 +1816,13 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
         for i, xx in enumerate((bx, bx + bw)):
             c = S._seg(slide, (X(xx), Y(by)), (X(xx), Y(by + bh)), color=S.AI, name=f"システム化の範囲:{i}")
             c.line.width = S.Pt(2.2 * scale)
+    for y, text in page.get("groups") or []:
+        x = page["col_heads"][0][0]
+        S._seg(slide, (X(x), Y(y)), (X(right), Y(y)), color=S.RULE, name="業務の組の境")
+        S.textbox(slide, X(x), Y(y), L(len(text) * PT * 1.2 + 20), L(O_GROUP), text, pt=PT, bold=True, name="業務の組")
+    for b in page.get("blanks") or []:
+        S.textbox(slide, X(b["x"]), Y(b["y"] + (b["h"] - LH - 3) / 2), L(b["w"]), L(LH + 3), b["text"], pt=PT, color=S.MUTED, align=S.PP_ALIGN.CENTER,
+                  name="空の欄の説明")
     shapes: dict[str, object] = {}
     prefix = {"decision": "分岐", "start": "開始", "end": "終了", "conn": "開始"}
     for s in page["shapes"]:

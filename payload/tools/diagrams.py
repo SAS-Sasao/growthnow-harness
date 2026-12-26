@@ -4590,8 +4590,8 @@ def _fig_mgmt_flow(skey: str, data: dict, *, doc_id: str, purpose=None, detail=N
     bottom = top + h
     for i, r in enumerate(rows):
         yy = top + h + 8
-        yy += f.text(xs[i] + 2, yy, f"場: {norm(r.get('place')) or '未定'}", size=10.5, weight=700,
-                     fill=WARN if not norm(r.get("place")) else T, width=BW - 4) + 2
+        if norm(r.get("place")):   # 場も期限も、書いてある段だけに出す
+            yy += f.text(xs[i] + 2, yy, f"場: {norm(r.get('place'))}", size=10.5, weight=700, fill=T, width=BW - 4) + 2
         if norm(r.get("within")) and norm(r.get("within")) != "—":
             yy += f.text(xs[i] + 2, yy, f"期限: {norm(r.get('within'))}", size=10, fill=M, width=BW - 4) + 2
         bottom = max(bottom, yy)

@@ -370,7 +370,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
         dv = DataValidation(type="list", formula1=f'"{",".join(values)}"', allow_blank=True)
         ws.add_data_validation(dv)
         dv.add(f"{ws.cell(row=5, column=col).coordinate}:{ws.cell(row=ws.max_row + 20, column=col).coordinate}")
-    bk.finish(path, today, "本表は PJ 管理のフェーズ完了台帳の原本から作った。数と条件の結果は、問合せ一覧・課題管理簿・WBS・フェーズゲートの記録から確かめた値である。")
+    bk.finish(path, today, "本表は PJ 管理のフェーズ完了の記録から作った。数と条件の結果は、問合せ一覧・課題管理簿・WBS・フェーズゲートの記録から確かめた値である。")
     return []
 
 

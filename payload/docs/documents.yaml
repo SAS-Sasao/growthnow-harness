@@ -74,13 +74,13 @@ legend:
     なし: 自前の様式（HTML・PowerPoint。Word は案件が formats に docx を書いたときだけ）
     -DS: デジタル庁 DS-120 の様式
     -IPA: IPA の様式
-    -C1・-C2 …: 案件の docs/templates/ に置いた発注元・社内の様式
+    -C1・-C2 …: 発注元・社内の様式（この案件で使うもの）
   rules:
     - 同じ中身を別の様式で出すときは番号を共有し、様式だけ変える（DOC-P01 と DOC-P01-DS）。中身の組み立てが違えば番号を分ける
     - ID は使い回さない。やめた文書は目録に残し、status を「廃止」にする
     - 版は ID に入れない。承認済みの版は「承認済みの版」の列に出す
     - 文書の中の行の ID（FN-012 など）とは、先頭の DOC- で区別する
-    - サブシステムごとに分けて作る文書（目録の split）は、全体の版がもとの ID、サブシステム別の版がもとの ID に -SS{番号} を付けた ID（例 DOC-R02-SS01）。目録には書かず、原本のサブシステムの定義から作る
+    - サブシステムごとに分けて作る文書は、全体の版がもとの ID、サブシステム別の版がもとの ID に -SS{番号} を付けた ID（例 DOC-R02-SS01）
   status:
     未着手: 目録にあるが、まだ生成していない（元の YAML が無い）
     作成中: 生成した。まだ承認していないか、承認の後に元の YAML を変えた
@@ -211,18 +211,18 @@ documents:
     feeds:
       - {to: DOC-R02, what: 業務要件から機能要件・非機能要件を起こす}
       - {to: DOC-D03, what: 業務の単位を、業務ごとの基本設計書の単位にする}
-      - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
+      - {to: DOC-R00-DS, what: 同じ中身を公的な様式で出す}
     file_name: 業務要件定義書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/r01.yaml（Word はやめた。2026-12-19 オーナー決定。案件で docx を足せば Word も出る）。xlsx は補足の業務一覧と全体業務フロー（縦。tools/flow_sheet.py）
-    template: 仮の様式（IPA の要件定義の資料の章立てを参考にする予定。原典とは未照合）。スライドは自前の様式 templates/slides/（r01.yaml。要件定義ガイド第 2 版の記載事項を R02・P01 と合わせて網羅）
+    template: 仮の様式   # IPA の要件定義の資料の章立てを参考にする予定（原典とは未照合）。スライドは templates/slides/r01.yaml（要件定義ガイド第 2 版の記載事項を R02・P01 と合わせて網羅）
     parts:
       - part: "1"
         name: 目的と範囲
         lead: "この案件で業務をどう変えるか（目的）と、なぜ変えるか（背景）を文で述べ、どこまでを対象にするか（範囲）を表で示す。範囲の表は対象と対象外を並べて読む。"
         expects: [docs/01-requirements/01-requests/scope.yaml]
         figures: []
-        no_figure: "目的・背景は文、範囲（対象・対象外）は表で読む方が見やすい（オーナー判断 2026-12-19）。範囲の図はシステム要件定義書の 1 部にある"
+        no_figure: "目的・背景は文、範囲（対象・対象外）は表で読む方が見やすい。範囲の図はシステム要件定義書の 1 部にある"
       - part: "2"
         name: ステークホルダーと会議体
         lead: "誰がこの案件に関わり、誰が何を決めるかを示す。図で関係と体制をつかみ、表で誰が何を決めるかと、会議体の目的・頻度を確かめる。部署・関心事・影響度などの一人ひとりの詳細はステークホルダー一覧（Excel）、会議体の出る人・決めることなどの詳細は会議体一覧（Excel）で管理する。"
@@ -275,7 +275,7 @@ documents:
     map_group: 体制と会議の一覧   # 位置づけの図を 8pt で 1 枚に入れるため、要件定義の列の箱をまとめる（103。全部の目録を混ぜた後に入らなかった）
     name: ステークホルダー一覧
     summary: "関係者の一覧。呼び名・側・役割・部署・場所・人数・決めること・関心事・影響度・出る会議体・会議体の外の連絡・未決"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "関係者一人ひとりの部署・関心事・影響度・関わり方を 1 か所で管理するための一覧である。業務要件定義書の 2 章には体制図・関係図と要約だけを載せ、詳細はここで持つ（オーナー指摘 101。2026-12-20）。"
+    purpose: "関係者一人ひとりの部署・関心事・影響度・関わり方を 1 か所で管理するための一覧である。業務要件定義書の 2 章には体制図・関係図と要約だけを載せ、詳細はここで持つ。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: 誰が何に関心を持ち、誰に何を確かめるかを知る}
       - {who: 開発側の要件定義の担当, why: ヒアリングの相手と、その人が決めることを確かめる}
@@ -296,7 +296,7 @@ documents:
     map_group: 体制と会議の一覧   # 位置づけの図を 8pt で 1 枚に入れるため、要件定義の列の箱をまとめる（103。全部の目録を混ぜた後に入らなかった）
     name: 会議体一覧
     summary: "会議体の一覧。目的・頻度・時期・出る人・ここで決めること"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "会議体ごとの目的・頻度・出る人・決めることを 1 か所で管理するための一覧である。業務要件定義書・PJ 計画書には会議体の名前・目的・頻度などの要約だけを載せ、詳細はここで持つ（オーナー指摘 101。2026-12-20）。"
+    purpose: "会議体ごとの目的・頻度・出る人・決めることを 1 か所で管理するための一覧である。業務要件定義書・PJ 計画書には会議体の名前・目的・頻度などの要約だけを載せ、詳細はここで持つ。"
     readers:
       - {who: 発注元の PM・開発側の PM, why: どの会議体に誰が出て、何を決めるかを確かめる}
     phase: 要件定義
@@ -318,8 +318,8 @@ documents:
     stage: 要件定義
     formats: [pptx]
     status: 廃止        # 生成しない（render.py・--check は廃止の文書を飛ばす）。ID は使い回さない
-    template: 自前の様式（templates/slides/）
-    note: "R01・R02・P01 のスライドに分けた（2026-12-19 オーナー決定）。対応表 slides.yaml は r01.yaml・r02.yaml・p01.yaml に分けて消した"
+    template: 自前の様式   # templates/slides/
+    note: "業務要件定義書・システム要件定義書・PJ 計画書のスライドに分けた"   # 対応表 slides.yaml は r01.yaml・r02.yaml・p01.yaml に分けて消した
 
   - id: DOC-R02
     wbs_rows: ["1-2.1", "3-7"]   # 範囲・機能・画面 / 非機能とアーキテクチャ（後ろの付録の章を含む）
@@ -337,7 +337,7 @@ documents:
       - {to: DOC-D11, what: 機能要件を機能の設計にする}
       - {to: DOC-D15, what: 外部 IF の機能要件を IF の設計にする}
       - {to: DOC-R11-IPA, what: 非機能要件の全件を活用シートに出す}
-      - {to: DOC-R00-DS, what: 同じ原本を公的な様式で出す}
+      - {to: DOC-R00-DS, what: 同じ中身を公的な様式で出す}
       - {to: DOC-I01, what: 非機能要件と方式の案からインフラの方針を起こす}
       - {to: DOC-R04, what: 機能要件と業務から、業務が扱うデータのまとまりと関連を起こす}
     file_name: システム要件定義書
@@ -481,7 +481,7 @@ documents:
     file_name: 成果物定義書
     stage: 共通
     formats: [pptx]   # templates/slides/x04.yaml
-    template: 自前の様式（templates/slides/x04.yaml）
+    template: 自前の様式   # templates/slides/x04.yaml
 
   - id: DOC-X05
     name: 案件概要
@@ -497,7 +497,7 @@ documents:
     file_name: 案件概要
     stage: 共通
     formats: [html]
-    template: 自前の様式（tools/onboarding.py。14 章）
+    template: 自前の様式（14 章）   # tools/onboarding.py
 
   - id: DOC-X03
     formerly: [DOC-TRACE]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
@@ -566,7 +566,7 @@ documents:
       - {who: 開発側の PM とチーム, why: 作業・担当・会議体・フェーズゲートを知り、計画どおりに進める}
     feeds:
       - {to: DOC-R01, what: 体制・会議体・大日程に沿って要件定義を進める}
-      - {to: DOC-P01-DS, what: 同じ原本を公的な様式で出す}
+      - {to: DOC-P01-DS, what: 同じ中身を公的な様式で出す}
       - {to: DOC-P02, what: 上位の作業を下の段まで分け、予定と実績を追う}
       - {to: DOC-P02-DS, what: 作業の分け方と日程を WBS にする}
       - {to: DOC-P12-DS, what: 課題を管理簿で追う}
@@ -574,7 +574,7 @@ documents:
     file_name: PJ計画書
     stage: 要件定義
     formats: [html, pptx, xlsx]   # pptx は templates/slides/p01.yaml（Word はやめた。2026-12-19 オーナー決定）。xlsx は大日程のシート（plan.yaml の master_schedule。無ければ WBS の一番上の階層）
-    template: 仮の様式。スライドは自前の様式 templates/slides/（p01.yaml。デジタル庁 DS-120 プロジェクト計画書テンプレート例の見出しを網羅。公的な様式の Word は補足資料〈00-共通/補足資料〉の DOC-P01-DS）
+    template: 仮の様式（公的な様式の Word は補足資料の DOC-P01-DS）   # スライドは templates/slides/p01.yaml（デジタル庁 DS-120 プロジェクト計画書テンプレート例の見出しを網羅）
     parts:
       - part: "1"
         name: 計画と WBS
@@ -638,7 +638,7 @@ documents:
     file_name: 見積内訳_社内用
     stage: 要件定義
     formats: [pptx]   # templates/slides/p90.yaml。オーナー指摘 2026-12-20「単金は内部の管理。見積内訳の社内用の資料（パワポ）で詳細や根拠をまとめる」
-    template: 自前の様式（templates/slides/p90.yaml）
+    template: 自前の様式   # templates/slides/p90.yaml
 
   - id: DOC-P14
     formerly: [DOC-DEC]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
@@ -673,7 +673,9 @@ documents:
     # 落とした台帳は deliverables/_incoming/review/ に置いて review_sheet.py check・import で確認と取込をする。
     # 対象は要件定義・基本設計の成果物（review_sheet.is_target。文書に review: true / false を書けば個別に決められる）
     builtin: review
-    template: 自前の様式（レビューの記録・指摘・回の結論・集計・記入のしかた・関係者のシート）。台帳は共有の場で客先と回し、リポジトリには空の雛形だけを置く（成果物のフォルダの下の _レビュー。Pages には出さない）。取り込んだ台帳も同じ所に置き、全成果物を並べた「レビュー指摘の集計」はレビュー指摘表（DOC-P15）のフォルダの _集計 に置く。社内の指摘の台帳と社内の集計（名前が _ で始まるファイル）は客先に渡さない
+    template: 自前の様式（レビューの記録・指摘・回の結論・集計・記入のしかた・関係者のシート）。台帳は共有の場で発注元と回す
+    # リポジトリには空の雛形だけを置く（成果物のフォルダの下の _レビュー。Pages には出さない）。取り込んだ台帳も同じ所に置き、全成果物を並べた「レビュー指摘の集計」は
+    # DOC-P15 のフォルダの _集計 に置く。社内の指摘の台帳と社内の集計（名前が _ で始まるファイル）は客先に渡さない
 
   # ---------------------------------------------------------------- 基本設計・詳細設計の成果物（オーナー指摘 2026-12-20「基本設計書 1 冊だけは誤り」
   # 「基本設計は 1 業務レベルでまとめて。受注／在庫／○○マスタみたいな。詳細設計書は記載の粒度でいい」）
@@ -698,7 +700,7 @@ documents:
     file_name: 方式設計書
     stage: 設計
     formats: [html, pptx]   # pptx は templates/slides/d01.yaml（Word はやめた。2026-12-19 オーナー決定）
-    template: 自前の様式（HTML と PowerPoint。templates/slides/d01.yaml）。0.2.x の「基本設計書」の方式・技術の章を移し、機能・画面・IF・データは業務ごとの基本設計書・一覧・詳細設計書に分けた（2026-12-20）
+    template: 自前の様式（HTML と PowerPoint）   # templates/slides/d01.yaml。0.2.x の「基本設計書」の方式・技術の章を移し、機能・画面・IF・データは業務ごとの基本設計書・一覧・詳細設計書に分けた
     parts:
       - part: "1"
         name: 方式の全体
@@ -925,7 +927,7 @@ documents:
     file_name: 移行設計書
     stage: 設計
     formats: [html, pptx]
-    template: 自前の様式（HTML と PowerPoint。templates/slides/d04.yaml。記載事項は templates/checklists/migration-design.yaml。原本は docs/02-design/08-migration/。2026-12-20 オーナー指摘で追加）
+    template: 自前の様式（HTML と PowerPoint）   # templates/slides/d04.yaml。記載事項は templates/checklists/migration-design.yaml。原本は docs/02-design/08-migration/
     parts:
       - part: "1"
         name: 移行の方式と対象
@@ -1143,7 +1145,7 @@ documents:
     file_name: 移行ツール詳細設計書
     stage: 設計
     formats: [xlsx]
-    template: 自前の様式（Excel。1 ツール 1 ファイル。バッチ詳細設計書の形を流用。原本は移行設計の tools の行と docs/02-design/08-migration/migration-tools.yaml）
+    template: 自前の様式（Excel。1 ツール 1 ファイル）   # バッチ詳細設計書の形を流用。原本は移行設計の tools の行と docs/02-design/08-migration/migration-tools.yaml
 
   # ---------------------------------------------------------------- マイグレ（現行の引き継ぎ。/mig-team。案件種別がマイグレか混在のときに作る）
   # 現行を知る側が書くもの（R14・R05・D05 の下書き）はマイグレが主。新しい作りを決めるもの（D06・移行設計書の章）は設計が主で、マイグレは材料を出す。
@@ -1577,7 +1579,7 @@ documents:
       - {part: "1", name: シナリオ一覧, lead: "結合テストのシナリオを、またぐ機能・画面・外部 IF の組で示す。1 つのシナリオは 1 つの業務の流れで、パターンの数だけ確かめる。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
       - {part: "2", name: パターンと期待値, lead: "シナリオごとのパターンを、前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/integration-tests.yaml], view: it_patterns, figures: [], no_figure: "手順と期待値の表"}
       - {part: "3", name: 受け入れのシナリオとの対応, lead: "自動テストで使う受け入れのシナリオ（画面をまたぐもの・API をまたぐもの）が、どの結合テストのシナリオで確かめられるかを示す。対応の無い行は、結合テストのシナリオに足す候補である。", view: it_gherkin, figures: [], no_figure: "対応の表"}
-      - {part: "4", name: 機能のつながりとの対応, lead: "画面の遷移・業務フローの機能の受け渡し・データの受け渡しのつながりごとに、どの内部結合テストのシナリオが通るかを示す。シナリオの無い行は足す候補で、外したものは理由を添える。つながりは基本設計の原本から導く（tools/level_cover.py）。", expects: [docs/02-design/06-tests/integration-tests.yaml, docs/02-design/02-screens/screens.yaml, docs/02-design/01-functions/functions.yaml], view: it_links, figures: [], no_figure: "つながりと確かめるシナリオの対応の表"}
+      - {part: "4", name: 機能のつながりとの対応, lead: "画面の遷移・業務フローの機能の受け渡し・データの受け渡しのつながりごとに、どの内部結合テストのシナリオが通るかを示す。シナリオの無い行は足す候補で、外したものは理由を添える。つながりは、基本設計の画面一覧・機能一覧・業務フローから拾う。", expects: [docs/02-design/06-tests/integration-tests.yaml, docs/02-design/02-screens/screens.yaml, docs/02-design/01-functions/functions.yaml], view: it_links, figures: [], no_figure: "つながりと確かめるシナリオの対応の表"}
 
   - id: DOC-T08
     map: false        # 外部 IF 一覧（DOC-D15。設計の一覧の箱）の箱にまとめる。内部結合テスト仕様書の箱に入れると、その行が高くなり位置づけの図が 8pt で 1 枚に入らない（1.7pt はみ出す）
@@ -1600,7 +1602,7 @@ documents:
       - {part: "1", name: 相手と環境, lead: "外部 IF ごとに、相手のシステム・つなぐ環境・相手の窓口・つなぐ日程・テストのデータ・相手の準備を示す。相手の準備とつなぐ日程が要るので、基本設計の内に相手と合意する。", expects: [docs/02-design/06-tests/external-tests.yaml, docs/02-design/03-interfaces/interfaces.yaml], view: xt_partners, figures: [], no_figure: "相手ごとの決め事の表"}
       - {part: "2", name: シナリオ一覧, lead: "外部結合テストのシナリオを、通す外部 IF と関わる機能の組で示す。外部 IF 1 本ごとに 1 本以上のシナリオを置く。", expects: [docs/02-design/06-tests/external-tests.yaml], view: xt_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
       - {part: "3", name: パターンと期待値, lead: "シナリオごとのパターンを、観点（正常・相手の異常・再送など）・前提・手順・入力・期待値の組で示す。Excel の版では、右の結果・確認日・確認者・相手の確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/external-tests.yaml], view: xt_patterns, figures: [], no_figure: "手順と期待値の表"}
-      - {part: "4", name: 外部 IF との対応, lead: "外部 IF ごとに、要る観点と確かめるパターン、足りない観点を示す。外したものは理由を添える。要る観点は外部 IF の向き・方式・再送の決めから導く（tools/level_cover.py）。", expects: [docs/02-design/06-tests/external-tests.yaml, docs/02-design/03-interfaces/interfaces.yaml], view: xt_cover, figures: [], no_figure: "外部 IF と観点の対応の表"}
+      - {part: "4", name: 外部 IF との対応, lead: "外部 IF ごとに、要る観点と確かめるパターン、足りない観点を示す。外したものは理由を添える。要る観点は外部 IF の向き・方式・再送の決めから導く。", expects: [docs/02-design/06-tests/external-tests.yaml, docs/02-design/03-interfaces/interfaces.yaml], view: xt_cover, figures: [], no_figure: "外部 IF と観点の対応の表"}
 
   - id: DOC-T10
     map: false        # 総合テストの観点表（DOC-T02）の箱にまとめる（位置づけの図を 8pt で 1 枚に入れる）
@@ -1622,7 +1624,7 @@ documents:
     parts:
       - {part: "1", name: シナリオ一覧, lead: "総合テストのシナリオを、通す業務フロー・演じる担当・環境・総合テストの観点の組で示す。1 本のシナリオは業務をまたいでよい。", expects: [docs/02-design/06-tests/system-tests.yaml], view: st_scenarios, figures: [], no_figure: "シナリオの一覧。業務の流れの図は業務要件定義書"}
       - {part: "2", name: 手順と期待値, lead: "パターン（行き着く業務の終わり）ごとに、業務フローの手順・担当・操作・期待値を順に示す。Excel の版では、右の結果・確認日・確認者の列にテストの結果を記入する。", expects: [docs/02-design/06-tests/system-tests.yaml], view: st_steps, figures: [], no_figure: "手順と期待値の表"}
-      - {part: "3", name: 業務フローと観点との対応, lead: "業務フロー・業務の終わり・総合テストの観点ごとに、どのシナリオで確かめるかを示す。シナリオの無い行は足す候補で、外したものは理由を添える（tools/level_cover.py）。", expects: [docs/02-design/06-tests/system-tests.yaml, docs/01-requirements/02-business/business-requirements.yaml, docs/01-requirements/04-plan/test-plan.yaml], view: st_cover, figures: [], no_figure: "業務フロー・観点と確かめるシナリオの対応の表"}
+      - {part: "3", name: 業務フローと観点との対応, lead: "業務フロー・業務の終わり・総合テストの観点ごとに、どのシナリオで確かめるかを示す。シナリオの無い行は足す候補で、外したものは理由を添える。", expects: [docs/02-design/06-tests/system-tests.yaml, docs/01-requirements/02-business/business-requirements.yaml, docs/01-requirements/04-plan/test-plan.yaml], view: st_cover, figures: [], no_figure: "業務フロー・観点と確かめるシナリオの対応の表"}
 
   - id: DOC-T09
     map: false        # 全体テスト計画書（DOC-T01）の箱にまとめる（位置づけの図を 1 枚に入れる）
@@ -1690,7 +1692,7 @@ documents:
     file_name: 全体テスト計画書
     stage: 要件定義   # 要件の承認（req/vN）で承認する（成果物 ID の工程の文字は T だが、作るのは要件定義）
     formats: [html, pptx]   # pptx は templates/slides/t01.yaml
-    template: 自前の様式（templates/slides/t01.yaml。記載事項は templates/checklists/test-plan.yaml。共通フレーム 2013 のテストの工程とは未照合）
+    template: 自前の様式   # templates/slides/t01.yaml。記載事項は templates/checklists/test-plan.yaml。共通フレーム 2013 のテストの工程とは未照合
     parts:
       - part: "1"
         name: 全体の方針とテストの段
@@ -1771,7 +1773,7 @@ documents:
     file_name: 移行計画書
     stage: 要件定義
     formats: [html, pptx]   # pptx は templates/slides/p03.yaml
-    template: 自前の様式（templates/slides/p03.yaml。記載事項は templates/checklists/migration-plan.yaml。非機能要求グレード 2018 の移行性の項目と突き合わせた）
+    template: 自前の様式   # templates/slides/p03.yaml。記載事項は templates/checklists/migration-plan.yaml。非機能要求グレード 2018 の移行性の項目と突き合わせた
     parts:
       - part: "1"
         name: 移行の方針と対象
@@ -1824,7 +1826,7 @@ documents:
     file_name: インフラ方針書
     stage: 要件定義
     formats: [html, pptx]   # pptx は templates/slides/i01.yaml。記載事項の点検表は templates/checklists/infra-policy.yaml（spec_check の I1）
-    template: 自前の様式（templates/slides/i01.yaml。記載事項はオーナーの指示の見出しと、非機能要求グレード 2018 の中項目との突き合わせ）
+    template: 自前の様式   # templates/slides/i01.yaml。記載事項は非機能要求グレード 2018 の中項目と突き合わせた
     parts:
       - part: "1"
         name: 方針の全体と環境
@@ -1887,7 +1889,7 @@ documents:
     map_group: インフラの設計   # 位置づけの図（全部の文書で同じ絵）で 1 つの箱にまとめる（103）
     name: インフラ設計書
     summary: "インフラ方針をどう作るか。環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積"   # 記載概要（成果物一覧の列。発注元にも見せる）
-    purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラの担当が IaC に起こせるようにするための設計書である。なぜそうするかはインフラ方針書に書き、この文書はどう作るかを書く。インフラのリポジトリの環境の設計と IaC は、この文書の原本を写して作る。"
+    purpose: "インフラ方針書の方針を、環境ごとの具体的な値（ネットワーク・構成・権限・監視・バックアップ・デプロイの流れ・費用）に落とし、インフラの担当が IaC に起こせるようにするための設計書である。なぜそうするかはインフラ方針書に書き、この文書はどう作るかを書く。インフラのリポジトリの環境の設計と IaC は、この文書の内容を写して作る。"
     readers:
       - {who: 開発側のインフラの担当, why: 環境の設計と IaC を書く元の値を知る}
       - {who: 発注元の情報システムの担当, why: ネットワーク・権限・監視・バックアップが方針と社内の決まりに合っているかを確かめ、承認する}
@@ -1898,7 +1900,7 @@ documents:
     file_name: インフラ設計書
     stage: 設計
     formats: [html, pptx]   # pptx は templates/slides/i02.yaml。Excel は環境一覧（DOC-I11）とパラメータシート（DOC-I12）
-    template: 自前の様式（templates/slides/i02.yaml）
+    template: 自前の様式   # templates/slides/i02.yaml
     parts:
       - part: "1"
         name: 環境一覧
@@ -1998,7 +2000,7 @@ documents:
     supplement: true   # 補足資料（99）
     formerly: [DOC-REQ-STD]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: 要件定義書（デジタル庁 要件定義書標準テンプレートの様式）
-    summary: "要件定義書をデジタル庁の要件定義書標準テンプレートの様式で出したもの（中身は業務要件・システム要件と同じ原本）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    summary: "要件定義書をデジタル庁の要件定義書標準テンプレートの様式で出したもの（中身は業務要件定義書・システム要件定義書と同じ）"   # 記載概要（成果物一覧の列。発注元にも見せる）
     purpose: "業務要件定義書とシステム要件定義書の内容を、デジタル庁の要件定義書標準テンプレートの様式で出したものである。様式の指定がある発注元に渡す。"
     readers:
       - {who: 公的な様式で受け取る発注元, why: 要件定義の内容を指定の様式で確かめる}
@@ -2049,7 +2051,7 @@ documents:
     supplement: true   # 補足資料（99）
     formerly: [DOC-PJP]   # 0.2.0 までの ID（原本の meta.renders_to が旧い ID でも読み替える。spec_check の M4 が警告）
     name: PJ 計画書（デジタル庁 プロジェクト計画書テンプレート例の様式）
-    summary: "PJ 計画書をデジタル庁のプロジェクト計画書テンプレート例の様式で出したもの（中身は PJ 計画書と同じ原本）"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    summary: "PJ 計画書をデジタル庁のプロジェクト計画書テンプレート例の様式で出したもの（中身は PJ 計画書と同じ）"   # 記載概要（成果物一覧の列。発注元にも見せる）
     purpose: "PJ 計画書の内容を、デジタル庁のプロジェクト計画書テンプレート例の様式で出したものである。様式の指定がある発注元に渡す。"
     readers:
       - {who: 公的な様式で受け取る発注元, why: 計画の内容を指定の様式で確かめる}
@@ -2296,7 +2298,7 @@ documents:
     stage: 要件定義
     wbs_phase: PJ管理
     formats: [html]
-    template: 自前の様式（章ごとに取り決めの原本の値を引く。tools/kickoff.py の guide_html）
+    template: 自前の様式   # 章ごとに取り決めの原本の値を引く。tools/kickoff.py の guide_html
     review: false   # 社内向けの手引き。客先のレビュー指摘表は作らない
     parts:
       - part: "1"
@@ -2357,7 +2359,7 @@ documents:
     wbs_phase: 移行
     wbs_team: [要件, インフラ]
     formats: [xlsx, html]
-    template: 仮の様式（時刻の線表と 1 行 1 手順の表。tools/runbook_sheet.py）
+    template: 仮の様式（時刻の線表と 1 行 1 手順の表）   # tools/runbook_sheet.py
     xlsx: runbook   # tools/runbook_sheet.py
     review: false   # 当日に書き込む手順書で、客先のレビュー指摘表（DOC-P15）は作らない
     parts:

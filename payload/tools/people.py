@@ -171,10 +171,13 @@ def load(root: pathlib.Path | str | None) -> People:
 
 ANY_ID = id_shapes.PEOPLE_RE
 REF_ONLY = ("INQ", "Q", "RFP", "DC", "RQ", "RK", "IS", "ES", "IN", "C")   # 文から消す参照
-REF_WORD = {"INQ": "問合せ", "Q": "未決の論点", "RFP": "RFP", "DC": "決定", "RQ": "要望", "RK": "リスク", "IS": "課題"}
+REF_WORD = {"INQ": "問合せ", "Q": "未決の論点", "RFP": "RFP", "DC": "決定", "RQ": "要望", "RK": "リスク", "IS": "課題", "IN": "入力の整理"}
 PARTICLES = set("でにをのがはへとも")
 NAME_KEYS = ("label", "name", "title", "term", "role", "item", "decision", "task", "choice", "requirement")
 _SEP = r"\s*[・、,／/]\s*"
+TAIL = re.compile(r"(?:" + _SEP + ANY_ID.pattern + r")*\s*(?:[。）)\n]|$)")   # 番号の並びの後で文が終わる
+AS_DECIDED = {"DC": "決定の記録", "INQ": "問合せ一覧", "RFP": "RFP", "RQ": "要望の一覧", "RK": "リスク管理簿", "IS": "課題管理簿"}
+GONE = "\ue001"   # 消した番号の印（_swap の中だけ）
 _IDLIST = ANY_ID.pattern + r"(?:" + _SEP + ANY_ID.pattern + r")*"
 
 
@@ -235,11 +238,16 @@ class Names(People):
             i = m.group(0)
             if self.is_ref(i):             # 助詞が続く（「INQ-025 で確かめる」）なら種類の言葉に、そうでなければ消す
                 after = s[m.end():m.end() + 3].lstrip()
+                if s[:m.start()].rstrip().endswith("は") and TAIL.match(s, m.end()):   # 番号が文の述部（「移し方は DC-151。」）
+                    return AS_DECIDED.get(self.prefix(i), "別に定める資料") + "のとおり", True
                 word = REF_WORD.get(self.prefix(i), "") if after[:1] in PARTICLES else ""
-                return word, bool(word)
+                lap = next((k for k in range(len(word) - 1, 1, -1) if s[:m.start()].rstrip().endswith(word[:k])), 0)   # 「入力の IN-001」は「入力の整理」
+                return word[lap:] or GONE, bool(word)
             name = self.name(i)
             return name, name != i
         s = put_names(s, ANY_ID, one)
+        s = re.sub(GONE + r"(?:" + _SEP + r")?", "", s)          # 消した番号と、その後ろの区切り（「・要望で扱う」の「・」を残さない）
+        s = re.sub(r"。\s*(?=。)", "", s)                         # 番号だけの文（「。DC-148。」）を消した跡
         s = re.sub(r"(?:" + _SEP + r")+(?=[。、）)\s]|$)", "", s)      # 消した後に残った区切り
         s = re.sub(r"(?<=[（(])(?:" + _SEP + r")+", "", s)
         s = re.sub(r"[・、]\s*(?=[・、])", "", s)

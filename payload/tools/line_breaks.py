@@ -64,6 +64,9 @@ def boundaries(text: str) -> frozenset[int]:
         out.add(i)
     for k, ch in enumerate(text):
         nxt = text[k + 1] if k + 1 < len(text) else ""
+        if ch in ":：.．,，" and k and text[k - 1].isdigit() and nxt.isdigit():   # 時刻（09:00）と数（1,000）の途中
+            out.discard(k + 1)
+            continue
         if ch in AFTER_OK or (ch == " " and nxt[:1].isascii() and nxt[:1].isalpha() and k and text[k - 1].isascii() and text[k - 1].isalpha()):
             out.add(k + 1)
     return frozenset(out)
@@ -304,7 +307,7 @@ def raw_units(text: str) -> tuple[str, ...]:
             out.append(ph)
     split: list[str] = []
     for u in out:
-        split += [x for x in re.split(r"(?<=[A-Za-z] )(?=[A-Za-z])|(?<=[、。，．,・：:；;])(?=\s*[^、。，．,・：:；;）)」』】ー])", u) if x]
+        split += [x for x in re.split(r"(?<=[A-Za-z] )(?=[A-Za-z])|(?<=[、。，．,・：:；;])(?<!\d[，．,：:](?=\d))(?=\s*[^、。，．,・：:；;）)」』】ー])", u) if x]
     return tuple(split)
 
 
@@ -333,6 +336,9 @@ def units(text: str) -> tuple[tuple[str, ...], ...]:
     return tuple(tuple(x) for x in merged)
 
 
+FIGURE_RE = re.compile(r"(?<!\d)(?:\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+)(?!\d)")   # 途中で折らない日付・時刻・金額
+
+
 def _split_long(piece: str, per: float, wfn) -> list[str]:
     """1 行に入らない塊を、字の種類の変わり目（助詞の前・数と単位の間は除く）で分ける。それでも入らない部分は、
     字の数をそろえて分ける（「スマートフォ / ン」でなく「スマート / フォン」。次の行の頭に「ー」「）」を置かない）。
@@ -345,6 +351,11 @@ def _split_long(piece: str, per: float, wfn) -> list[str]:
                 and not re.search(r"\d\s*$", t[:m]) and t[m - 1] not in "（(「『【〔［[")
 
     out, cur = [], ""
+    one = FIGURE_RE.search(piece)
+    if one and one.group(0) != piece:   # 日付・時刻・金額の前後で分け、途中では分けない（「2027-1 / 2-25」「100, / 389」にしない）
+        return [
+            *(_split_long(piece[:one.start()], per, wfn) if one.start() else []), one.group(0),
+            *(_split_long(piece[one.end():], per, wfn) if one.end() < len(piece) else [])]
     for ch in piece:   # 字の種類の変わり目で詰める
         if cur and wfn(cur + ch) > per:
             j = max((m for m in range(1, len(cur)) if ok_cut(cur, m)), default=0)

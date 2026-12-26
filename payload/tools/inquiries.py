@@ -235,7 +235,8 @@ def client_view(doc):
     return doc
 
 
-HIDDEN = "社内確認中"
+HIDDEN = "\ue000"   # 内部の問合せの ID を消した所の印（tidy が前後の語ごと落とす。文書には残さない）
+HIDDEN_WORD = "開発側の確認事項"   # 文の中の名詞で、落とすと文が壊れる所に置く言い方
 # 問合せの ID（「INQ-115〜119」の形の範囲も）
 _MENTION = re.compile(rf"(?<![A-Za-z0-9-]){id_shapes.of('INQ', capture=True)}(?:[ \t]*[〜～~][ \t]*(?:INQ-)?(\d+))?(?![\d-])")
 
@@ -257,18 +258,43 @@ def mentions(text: str, numbers: set[int]) -> list[str]:
 
 
 def hide_ids(text: str, numbers: set[int]) -> str:
-    """文の中の内部の問合せの ID を「社内確認中」にする（範囲は、内部でない ID を並べてから足す）。"""
+    """文の中の内部の問合せの ID を、前後の区切り・括弧ごと落とす（範囲は展開して、内部でない ID だけを並べる）。"""
     def one(m):
         span = _span(m)
         if not any(n in numbers for n in span):
             return m.group(0)
         width = len(m.group(1))
-        return "・".join([f"INQ-{n:0{width}d}" for n in span if n not in numbers] + [HIDDEN])
+        return "・".join([f"INQ-{n:0{width}d}" for n in span if n not in numbers]) or HIDDEN
     # 文書の中の ID へのリンク（番号の形「No.115」のものも）は、リンクごと置き換える
     linked = re.sub(rf'<a class="ref" href="#id-{id_shapes.of("INQ", capture=True)}"[^>]*>[^<]*</a>',
                     lambda m: HIDDEN if int(m.group(1)) in numbers else m.group(0), text)
     out = _MENTION.sub(one, linked)
-    return out if out == text else re.sub(HIDDEN + r"(?:[ \t]*[・、,，][ \t]*" + HIDDEN + r")+", HIDDEN, out)
+    return out if out == text else tidy(out)
+
+
+def tidy(text: str) -> str:
+    """HIDDEN の印を、前後の語ごと消す。並び・括弧の中なら区切りか括弧ごと落とし、升の全部なら「—」、文の中の名詞なら HIDDEN_WORD にする。"""
+    sep = r"[ \t]*[・、,，][ \t]*"
+    name = r"(?:[A-Z][A-Za-z0-9]*-[A-Za-z0-9-]*\d|No\.\d+|</a>)"   # 並びの隣の番号（「、」は文の区切りにも使うので、隣が番号のときだけ並びとみなす）
+    s = re.sub(rf"{HIDDEN}(?:{sep}{HIDDEN})+", HIDDEN, text)
+    s = re.sub(rf"{HIDDEN}(?:[ \t]*・[ \t]*|{sep}(?=<a |{name}))", "", s)
+    s = re.sub(rf"[ \t]*・[ \t]*{HIDDEN}|(?<=\d){sep}{HIDDEN}|(?<=</a>){sep}{HIDDEN}", "", s)
+    s = re.sub(rf"[ \t]*[（(][ \t]*{HIDDEN}[ \t]*[）)]", "", s)
+    s = re.sub(rf'(?<==")[ \t]*{HIDDEN}[ \t]*(?=")', "", s)
+    s = re.sub(rf"\A[ \t]*{HIDDEN}[ \t]*\Z|(?<=>)[ \t]*{HIDDEN}[ \t]*(?=<)", "—", s)
+    s = re.sub(rf"(?:問合せ(?:一覧)?[ \t]*)?{HIDDEN}[ \t]*(?=[ぁ-んァ-ヶ一-龠])", HIDDEN_WORD, s)
+    s = re.sub(rf"(?:問合せ(?:一覧)?[ \t]*)?{HIDDEN}", HIDDEN_WORD, s)
+    return re.sub(rf"(?<=[ぁ-んァ-ヶ一-龠])[ \t]+(?={HIDDEN_WORD})", "", s)
+
+
+# openpyxl は日本語を「&#21839;」の形で書く。そのままでは前後の語と範囲の「〜」が読めない（「&#10;」などの制御の字は残す）
+_CHAR_REF = re.compile(r"&#(\d+);")
+_ENCODING = re.compile(r"""(<\?xml[^>]*encoding=)(["'])(?:us-ascii|ascii)\2""", re.I)
+
+
+def _plain_xml(text: str) -> str:
+    text = _CHAR_REF.sub(lambda m: chr(int(m.group(1))) if int(m.group(1)) >= 0xA0 else m.group(0), text)
+    return _ENCODING.sub(r"\1\2UTF-8\2", text, count=1)
 
 
 def hide_in_file(path: pathlib.Path, numbers: set[int]) -> None:
@@ -285,8 +311,10 @@ def hide_in_file(path: pathlib.Path, numbers: set[int]) -> None:
         for n, (info, data) in enumerate(parts):
             if re.match(r"^(ppt|word|xl)/.*\.xml$", info.filename):
                 text = data.decode("utf-8")
-                new = hide_ids(text, numbers)
-                if new != text:
+                if not mentions(plain := _plain_xml(text), numbers):
+                    continue
+                new = hide_ids(plain, numbers)
+                if new != plain:
                     parts[n], changed = (info, new.encode("utf-8")), True
         if changed:
             with zipfile.ZipFile(path, "w") as z:

@@ -54,7 +54,7 @@ def build(data: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
     warns += RS._sheet(wb.create_sheet("要件ごとの数"), SUM_COLS, srows, wb=wb,
                        note="数える要件は、システムでやる業務要件（業務要件の範囲に「システム」があるもの）と、非機能要件の全件。"
                             "観点の無い要件は、観点を足すか、確かめない理由を全体テスト計画の総合テスト計画の方針に書く。")
-    render_forms.source_sheet(wb, "本表は全体テスト計画の総合テスト計画（観点）と、業務要件・非機能要件の原本から作った。", {"date": today})
+    render_forms.source_sheet(wb, "この文書の元になる資料は、全体テスト計画の総合テスト計画（観点）と、業務要件・非機能要件である。", {"date": today})
     render_forms.finish_book(wb, lay or {})
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
     wb.properties.created = wb.properties.modified = render_forms.stamp(today)

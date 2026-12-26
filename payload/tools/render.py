@@ -1405,6 +1405,12 @@ _FIG_DOC = ""
 SPLIT: dict = {}   # サブシステムごとに分けたとき: {srcs: 全部の原本, docs: {SS-01: (文書の名前, HTML のファイル名)}}（render が入れる）
 
 
+def shipped(text: str) -> str:
+    """文書と一緒に配る css・js から、作る側のコメントを除く（js は行の頭の // だけ。文字列の中の // は残す）。"""
+    text = re.sub(r"(?s)/\*.*?\*/", "", text)
+    return re.sub(r"\n{2,}", "\n", re.sub(r"(?m)^\s*//.*$", "", text))
+
+
 def _figure(kind: str) -> str:
     """節の中に置く図（PJ の運営のエスカレーション・版数の上げ方・レビューの流れ）。document_html が入れた原本で描く。"""
     return diagrams.render_figure(kind, _FIG_DATA, doc_id=_FIG_DOC)
@@ -2681,8 +2687,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     PROSE = render_forms.NAMES = people.load_names(root)
     out.mkdir(parents=True, exist_ok=True)
     (out / "assets").mkdir(exist_ok=True)
-    (out / "assets/doc.css").write_text(CSS, encoding="utf-8")
-    (out / "assets/doc.js").write_text(JS, encoding="utf-8")
+    (out / "assets/doc.css").write_text(shipped(CSS), encoding="utf-8")
+    (out / "assets/doc.js").write_text(shipped(JS), encoding="utf-8")
     written, rows, warnings, forms = [], [], [f"目録: {n}" for n in notes + list_notes], {}
     errors: list[str] = []
     slide_plan: list = []

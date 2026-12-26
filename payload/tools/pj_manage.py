@@ -254,7 +254,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
             "ledger": {**ledger, "states": "判断の欄で表す（空きは判断の前・承認・却下・保留）。承認した変更は、反映した版を書いて終える",
                        "columns": columns,
                        "customer": "依頼の受け付け・影響の説明・判断の記録は、この台帳で発注元と共有する",
-                       "intake": "レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから、道具が起票の案を出す"},
+                       "intake": "レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから起票する"},
             "flow": [
                 {"step": "起票", "who": "依頼を受けた人（開発側）", "what": "依頼の中身と理由を台帳に起こす（指摘や問合せから来たときは元を書く）",
                  "place": "台帳", "within": "受けた日のうち"},
@@ -290,8 +290,8 @@ def mgmt_default(skey: str, plan: dict) -> dict:
             "ledger": {**ledger, "where": "成果物ごとに 1 ファイル。共有の場（"
                                           + ("。".join(x for x in (_s(place.get("name")), _s(place.get("where"))) if x) or "SharePoint 等")
                                           + "）で発注元と回す",
-                       "intake": "リポジトリには成果物ごとの雛形を置く。共有の場から落とした台帳を取り込みの置き場所に置くと、道具が"
-                                 "台帳の確認（記入の欠け・回答の遅れ・起票の漏れ・雛形との列のずれなど）と、完了の条件と指標の判定、レビュー指摘の集計をする",
+                       "intake": "開発側が共有の場の台帳を定期に確かめ（記入の欠け・回答の遅れ・起票の漏れなど）、"
+                                 "完了の条件と指標の判定、レビュー指摘の集計をする",
                        "customer": "指摘の受け付け・回答・直しの確認は、この台帳で発注元とやり取りする",
                        "states": "・".join(FINDING_STATES), "header": FINDING_HEADER, "columns": FINDING_COLUMNS,
                        "sides": "表の見出しとヘッダの欄は、発注元（レビュー者）が書く欄と開発側（指摘対応者）が書く欄で色を分ける"},
@@ -921,7 +921,7 @@ def _derived_rows(key: str, sec: dict, plan: dict) -> list[dict]:
         for k, lab, v in (("name", "台帳", None), ("doc", "成果物", None), ("where", "置き場所", None), ("owner", "管理する人", None),
                           ("header", "ヘッダの欄（表の上）", None), ("columns", "記載する項目", None), ("sides", "書く側の色", None),
                           ("states", "状態", None), ("approve", "承認する場", None), ("note", "補足", None), ("customer", "発注元とのやり取り", None),
-                          ("intake", "リポジトリと取り込み", None)):
+                          ("intake", "台帳の起票と確認", None)):
             v = v if v is not None else lg.get(k)
             if not empty(v):
                 out.append({"_item": lab, "_text": "・".join(_s(x) for x in v) if isinstance(v, list) else v})

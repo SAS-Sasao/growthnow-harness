@@ -201,8 +201,9 @@ def test_送ると受けるの両方がある外部のシステムは_両端に�
     prs.slide_width, prs.slide_height = rs.W, rs.H
     s = prs.slides.add_slide(prs.slide_layouts[6])
     sf.draw_pptx(rs, s, p, rs.MARGIN, rs.BODY_TOP)
-    line = next(x for x in s.shapes if x.name == f"線:{ln['from']}→{ln['to']}")
-    assert line._element.xpath(".//a:headEnd") and line._element.xpath(".//a:tailEnd")
+    parts = [x for x in s.shapes if x.name.startswith(f"線:{ln['from']}→{ln['to']}")]   # 折れる線は、直線の部品に分けて描く
+    assert parts[0]._element.xpath(".//a:headEnd") and parts[-1]._element.xpath(".//a:tailEnd")
+    assert sum(len(x._element.xpath(".//a:headEnd | .//a:tailEnd")) for x in parts) == 2
     book = sf.Drawing("222222", "1F4E79", "E3EAF1", "999999", "BIZ UDPゴシック")
     book.line((0, 0), (10, 0), arrow=True, head=True)
     assert book.xml().count("<a:headEnd") == 1
@@ -298,8 +299,8 @@ def test_図の種類に登録されている():
     import spec_check
     assert "system_flow" in dg.KINDS and "system_flow" in spec_check.FIG_KINDS
     html = dg.render_figure("system_flow", data(), doc_id="DOC-R02")
-    assert "凡例" in html and "販売管理システム" in html
-    assert "Web 注文" not in html and "与信限度" not in html   # 全体には画面とデータを載せない（画面の操作と登録先は基本設計の図）
+    assert "情報の流れ" in html and "販売管理システム" in html
+    assert "Web 注文" in html and "与信限度" in html and "画面の操作と登録するデータは" in html   # 全体には画面とデータの名前まで（どの操作でどのテーブルに書くかは基本設計の図）
     assert "Web 注文" in dg.render_figure("system_flow", data(), doc_id="DOC-D03", of="BP-01")
 
 

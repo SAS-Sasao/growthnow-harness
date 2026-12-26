@@ -465,100 +465,100 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>1 この文書と読む順</td>
-<td><div class="cw xl">鮮度の札（元の原本の版・作った日・最新の承認のタグ）。読む順（最初の 1 時間・1 日目・1 週目）と、段ごとの確かめの問い</div></td>
-<td><div class="cw xl">Git のコミット、<code>docs/00-project/revisions.yaml</code> の最新の行、目録（この文書の <code class="nw">reading</code>）。問いは 2〜11 章の原本の欄から作る</div></td>
-<td><div class="cw">なし（表）</div></td>
+<td><div class="cw xl">鮮度の札（作った日・最新の承認）。読む順（最初の 1 時間・1 日目・1 週目）と、段ごとの確かめの問い。読む順のすぐ後に「ID の読み方」（文書の ID の組み立てと、この頁に出る文書の中の ID の種類）</div></td>
+<td><div class="cw xl">Git のコミット、<code>docs/00-project/revisions.yaml</code> の最新の行、目録（この文書の <code class="nw">reading</code>）。問いは 2〜11 章の原本の欄から作る。ID の読み方は目録の <code class="nw">legend</code> と <code class="nw">tools/id_shapes.py</code>（種類の名前・載っている文書）</div></td>
+<td><div class="cw xl">なし（表）</div></td>
 <td><div class="cw">承認のタグが無ければ「未承認（作成中）」</div></td>
 </tr>
 <tr>
 <td>2 目的と目標</td>
 <td><div class="cw xl">案件の名前・業務の分野・種別（スクラッチ／マイグレ）。目的（何を・どう測る）。目標（納期・範囲・品質・費用）と判定の時期</div></td>
 <td><div class="cw xl"><code class="nw">project.yaml</code> の <code class="nw">project.name</code>・<code class="nw">domain</code>・<code class="nw">project_type</code>。<code class="nw">plan.yaml</code> の <code class="nw">purpose[]</code>（<code class="nw">text</code>・<code class="nw">measure</code>）・<code class="nw">project_goals</code>（<code class="nw">policy</code>・<code class="nw">items[].aspect</code>・<code class="nw">goal</code>・<code class="nw">criteria</code>・<code class="nw">when</code>）</div></td>
-<td><div class="cw">なし（表）</div></td>
-<td><div class="cw">欄ごとに「原本（plan.yaml の purpose）がまだ無い。PJ 計画で作る」。推測で埋めない</div></td>
+<td><div class="cw xl">なし（表）</div></td>
+<td><div class="cw">欄ごとに「PJ 計画書がまだ無い。PJ 計画で決める」。推測で埋めない</div></td>
 </tr>
 <tr>
 <td>3 範囲</td>
-<td><div class="cw xl">対象・対象外（理由）・前提・制約</div></td>
-<td><div class="cw xl"><code class="nw">scope.yaml</code> の <code class="nw">in_scope[].label</code>（無ければ <code class="nw">item</code>）・<code class="nw">out_of_scope[].item</code>・<code class="nw">reason</code>・<code class="nw">assumptions[].text</code>・<code class="nw">constraints</code></div></td>
-<td><div class="cw">範囲の図（<code class="nw">scope</code>）</div></td>
+<td><div class="cw xl">対象（短い名前・中身・対応する業務）・対象外（理由）・前提・制約（根拠）。どれも表</div></td>
+<td><div class="cw xl"><code class="nw">scope.yaml</code> の <code class="nw">in_scope[]</code>（<code class="nw">label</code>・<code class="nw">item</code>・<code class="nw">source</code>。業務は、同じ根拠を引く <code class="nw">business-requirements.yaml</code> の業務要件の <code class="nw">process</code> から）・<code class="nw">out_of_scope[].item</code>・<code class="nw">reason</code>・<code class="nw">assumptions[].text</code>・<code class="nw">constraints</code></div></td>
+<td><div class="cw xl">範囲の図（<code class="nw">scope</code>）</div></td>
 <td><div class="cw">対象外が 0 件なら「対象外の定めが無い」と出す（目標にしないことが無いのは欠けと読む。OB-1）</div></td>
 </tr>
 <tr>
 <td>4 業務の全体</td>
-<td><div class="cw xl">誰がどこで何をし、どの業務をシステムが受け持つか。業務の並び。業務ごとの業務要件の数</div></td>
+<td><div class="cw xl">誰がどこで何をし、どの業務をシステムが受け持つか。業務の端から端までの流れ。業務の並び。業務ごとの業務要件の数</div></td>
 <td><div class="cw xl"><code class="nw">business-requirements.yaml</code> の <code class="nw">overview</code>・<code class="nw">processes[]</code>（<code class="nw">id</code>・<code class="nw">name</code>）・<code class="nw">items[]</code> の数（業務ごと）</div></td>
-<td><div class="cw">業務全体図（<code class="nw">business_overview</code>）・業務の並び（<code class="nw">process_map</code>）</div></td>
+<td><div class="cw xl">業務全体図（<code class="nw">business_overview</code>）・システム化業務フロー（<code class="nw">system_flow</code>。システム要件定義書と同じ図。元の節へのリンクを付ける）・業務の並び（<code class="nw">process_map</code>）</div></td>
 <td><div class="cw">原本が無ければ図を出さず「業務要件定義の前」</div></td>
 </tr>
 <tr>
 <td>5 システムの全体</td>
 <td><div class="cw xl">アプリの構成（コンテナ・責務・技術）と技術スタック。設計の前は要件の案、設計の後は設計の値</div></td>
 <td><div class="cw xl">設計: <code>02-design/00-architecture/architecture.yaml</code> の <code class="nw">diagram</code>・<code class="nw">containers[]</code>（<code class="nw">name</code>・<code class="nw">tech</code>・<code class="nw">responsibility</code>）、<code class="nw">tech-stack.yaml</code>。設計の前: <code>01-requirements/03-system/architecture.yaml</code>・<code class="nw">tech-stack.yaml</code></div></td>
-<td><div class="cw">方式の図（<code class="nw">architecture</code>）</div></td>
+<td><div class="cw xl">方式の図（<code class="nw">architecture</code>）</div></td>
 <td><div class="cw">どちらの段の値かを札で示す（「要件の案」「設計の値」）</div></td>
 </tr>
 <tr>
 <td>6 インフラの全体</td>
 <td><div class="cw xl">クラウドの構成・環境の一覧</div></td>
 <td><div class="cw xl">設計: <code class="nw">07-infra/infra-design.yaml</code>（<code class="nw">environments</code>・<code class="nw">services</code>）。設計の前: <code class="nw">04-plan/infra-policy.yaml</code>（<code class="nw">cloud</code>・<code class="nw">components</code>・<code class="nw">environments</code>）。<code class="nw">00-project/environments.yaml</code></div></td>
-<td><div class="cw">クラウドの構成図（<code class="nw">cloud_overview</code>）</div></td>
+<td><div class="cw xl">クラウドの構成図（<code class="nw">cloud_overview</code>）</div></td>
 <td><div class="cw">同上</div></td>
 </tr>
 <tr>
 <td>7 作るものの規模</td>
 <td><div class="cw xl">業務・機能・画面・帳票・バッチ・外部 IF・エンティティ・テーブルの数と、一覧の文書へのリンク</div></td>
 <td><div class="cw xl">要件: <code class="nw">functional-requirements.yaml</code> の <code class="nw">items</code>・<code class="nw">screens</code>、<code class="nw">data-model.yaml</code> の <code class="nw">items</code>。設計: <code class="nw">functions.yaml</code>・<code class="nw">screens.yaml</code>・<code class="nw">reports.yaml</code>・<code class="nw">batches.yaml</code>・<code class="nw">interfaces.yaml</code>・<code class="nw">crud.yaml</code> の件数</div></td>
-<td><div class="cw">なし（表）</div></td>
+<td><div class="cw xl">なし（表）</div></td>
 <td><div class="cw">原本が無い行は「—（まだ無い）」。0 件と書かない</div></td>
 </tr>
 <tr>
 <td>8 体制と会議体</td>
 <td><div class="cw xl">役割・担当（呼び名）・決めること。会議体（名前・頻度・ここで決めること）。質問の窓口（開発側の受け入れ役の呼び名と連絡の場）</div></td>
 <td><div class="cw xl"><code class="nw">plan.yaml</code> の <code class="nw">team[]</code>（<code class="nw">role</code>・<code class="nw">who</code> は <code class="nw">people.name</code> で呼び名に）・<code class="nw">meetings[]</code>、<code class="nw">stakeholders.yaml</code> の <code class="nw">items[]</code>（<code class="nw">label</code>・<code class="nw">decides</code>）、<code class="nw">plan.yaml</code> の <code class="nw">onboarding.contact</code>（新しい任意の欄。OB-8）</div></td>
-<td><div class="cw">体制の図（<code class="nw">org</code>）</div></td>
+<td><div class="cw xl">体制の図（<code class="nw">org</code>）</div></td>
 <td><div class="cw">窓口が無ければ「質問の窓口が決まっていない」</div></td>
 </tr>
 <tr>
 <td>9 日程と今の位置</td>
 <td><div class="cw xl">大日程（フェーズ・期間・状態）とマイルストーン。今日の位置</div></td>
 <td><div class="cw xl"><code class="nw">plan.yaml</code> の <code class="nw">master_schedule</code>・<code class="nw">milestones[]</code>、<code class="nw">revisions.yaml</code></div></td>
-<td><div class="cw">大日程（<code class="nw">master_schedule</code>。今日の線）</div></td>
+<td><div class="cw xl">大日程（<code class="nw">master_schedule</code>。今日の線）</div></td>
 <td><div class="cw">同上</div></td>
 </tr>
 <tr>
 <td>10 決まったこと</td>
 <td><div class="cw xl">決定の数（分野ごと）と、新しい順の主な決定。各行に決めた日・決めた人・根拠・影響する ID・置き換えた決定</div></td>
 <td><div class="cw xl"><code class="nw">decisions.yaml</code> の <code class="nw">items[]</code>（<code class="nw">id</code>・<code class="nw">decision</code>・<code class="nw">decided_on</code>・<code class="nw">decided_by</code>・<code class="nw">basis</code>・<code class="nw">affects</code>・<code class="nw">supersedes</code>）</div></td>
-<td><div class="cw">なし（表）</div></td>
+<td><div class="cw xl">なし（表）</div></td>
 <td><div class="cw">決めた日・決めた人・根拠の無い行に札「経緯が無い」（OB-5）</div></td>
 </tr>
 <tr>
 <td>11 まだ決まっていないこと</td>
 <td><div class="cw xl">回答の無い問合せ（状態が下書き・送付済のもの。期限の近い順に 20 件まで、問いは 80 字で切り、全文は問合せ一覧。期限・止めているもの。内部で答える問合せも含めて回答する側を列に出す）、対応中・未着手のリスク（影響の大きい順）、設計の課題</div></td>
-<td><div class="cw xl"><code class="nw">inquiries.yaml</code>（状態が回答待ちのもの。<code class="nw">answer_by</code> で内部と顧客を分けて出す）、<code class="nw">risks.yaml</code>（<code class="nw">status</code> が 未着手・対応中）、最新の設計の実行の記録の <code class="nw">design_issues</code></div></td>
-<td><div class="cw">なし（表）</div></td>
+<td><div class="cw xl"><code class="nw">inquiries.yaml</code>（状態が回答待ちのもの。<code class="nw">answer_by</code> で内部と顧客を分けて出す）、<code class="nw">risks.yaml</code>（<code class="nw">status</code> が 未着手・対応中）、最新の設計の実行の記録の <code class="nw">design_issues</code>（番号・課題・関わる ID の表）</div></td>
+<td><div class="cw xl">なし（表）</div></td>
 <td><div class="cw">0 件なら「0 件」（章は消さない。OB-6）</div></td>
 </tr>
 <tr>
 <td>12 最初に覚える言葉</td>
 <td><div class="cw xl">確定した用語のうち、原本で多く使われる順に 20 語。避ける言い方</div></td>
 <td><div class="cw xl"><code class="nw">glossary.yaml</code> の <code class="nw">items[]</code>（<code class="nw">term</code>・<code class="nw">definition</code>・<code class="nw">avoid</code>。<code class="nw">status: 確定</code>）。順は全部の原本の文の中の出現の数</div></td>
-<td><div class="cw">なし（表）</div></td>
+<td><div class="cw xl">なし（表）</div></td>
 <td><div class="cw">用語集が無ければ「用語集の前」</div></td>
 </tr>
 <tr>
 <td>13 前回からの変化</td>
-<td><div class="cw xl">最新の承認からの変更（何が変わったか）と、要確認の組の数（文書ごと）</div></td>
+<td><div class="cw xl">最新の承認からの変更（何が変わったか）と、要件や決定の変更のうち後の工程の文書への反映をまだ確かめていない物の数（6 章の要確認の組。文書ごと）</div></td>
 <td><div class="cw xl"><code class="nw">revisions.yaml</code>、6 章の影響の記録（<code>docs/00-project/impact-reviews.yaml</code>）</div></td>
-<td><div class="cw">なし（表）</div></td>
-<td><div class="cw">承認が無ければ「最初の版」</div></td>
+<td><div class="cw xl">なし（表）</div></td>
+<td><div class="cw">承認が無ければ「最初の版」。影響の記録が無ければ「記録が無いので数は分からない」</div></td>
 </tr>
 <tr>
 <td>14 どこに何があるか</td>
 <td><div class="cw xl">工程ごとの成果物（名前・何が書いてあるか・状態）と、元の原本の置き場</div></td>
 <td><div class="cw xl">目録 <code class="nw">docs/documents.yaml</code>（<code class="nw">name</code>・<code class="nw">summary</code>・<code class="nw">stage</code>）、成果物一覧の状態、逆向きの目次（<code class="nw">_trace.html</code> と同じ元）</div></td>
-<td><div class="cw">成果物の関連の図（成果物一覧と同じ詳しい図。まとめた図 <code class="nw">compact</code> は強調する文書が要る形のため、実装では詳しい図にした）</div></td>
+<td><div class="cw xl">成果物の関連の図（成果物一覧と同じ詳しい図。まとめた図 <code class="nw">compact</code> は強調する文書が要る形のため、実装では詳しい図にした）</div></td>
 <td><div class="cw">—</div></td>
 </tr>
 </tbody>
@@ -566,6 +566,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <h3 id="s-3-2-決まり">3.2 決まり</h3>
 <ul>
+<li>頁の文は、はじめて参画する人に向けて書く。「原本」「YAML」や道具の中の呼び方（要確認の組など）を使わない（社内向けの「原本との対応」の頁の名前だけは別）。<code>templates/standards/customer-words.yaml</code> の <code class="nw">overview</code> に語を持ち、spec_check の N5 が公開に出さない版も見て止める</li>
+<li>図の下の注記のうち、作る側への案内（短い名前の書き足しなど）と、この頁に無い表への案内は出さない（<code class="nw">onboarding.py</code> の <code class="nw">MAKER_NOTE</code>）</li>
+<li>同じ章で対になる節・並べて比べる節は、どちらも表にする。1 章の読む順のほかに箇条書きを使わない（テストで固定）</li>
+<li>ID の種類を足したら <code class="nw">tools/id_shapes.py</code> に名前と載っている文書も書く。この頁に出た種類が「ID の読み方」に無い・種類に名前が無いときは、テストが落ちる</li>
 <li>原本に無い事実を足さない。数は数えた値だけを出し、数えた欄を注に書く</li>
 <li>人は呼び名で出す（<code class="nw">people.name</code>。ID で見せない）。根拠の ID は文書名と章で出す（<code class="nw">refs</code>）</li>
 <li>社内向けの文書なので、内部で答える問合せ・設計の課題も載せる。その代わり、Pages・客先向けの成果物一覧の頁に出ないことを検査で守る（5 章 OB-C3）。単金は載せない（見積の内訳は社内用の見積内訳 DOC-P90 が持つ）</li>
@@ -645,7 +649,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="仮の名前">OB-C5 要確認の残り</td>
 <td data-label="誰の何を止めるか">影響を確かめずに凍結へ進むこと</td>
-<td data-label="何を見るか"><div class="cw xl">6 章の要確認の組が残っている。記録が無い（承認か設計の実行があるのに）・読めない・状態が決まった語でない・確かめた人か結果の無い確認済のときも、数えられないので残りとみなす（頁は 0 件と書かず「未確認（理由）」と出す）</div></td>
+<td data-label="何を見るか"><div class="cw xl">6 章の要確認の組が残っている。記録が無い（承認か設計の実行があるのに）・読めない・状態が決まった語でない・確かめた人か結果の無い確認済のときも、数えられないので残りとみなす（頁は 0 件と書かず「〜ので数は分からない」と出す）</div></td>
 <td data-label="強さ"><div class="cw">警告。凍結（<code class="nw">spec/v*</code>）とフェーズゲートのタグを付けるときはエラー</div></td>
 </tr>
 <tr>
@@ -807,8 +811,8 @@ uv run python tools/impact.py --rows                  # 今の出し方（行の
 <h2 id="s-7-見た目">7. 見た目</h2>
 <ul>
 <li>汎用版の HTML の様式をそのまま使う: <code class="nw">tools/render.py</code> の頁の枠（<code class="nw">page</code>）・<code class="nw">tools/doc_style.py</code> の色の変数（ライト・ダーク）・冒頭の「この文書について」（目録の <code class="nw">purpose</code>・<code class="nw">readers</code>）・章の lead・図と表の対</li>
-<li>図は既存の図の部品だけを使う（<code class="nw">business_overview</code>・<code class="nw">process_map</code>・<code class="nw">architecture</code>・<code class="nw">cloud_overview</code>・<code class="nw">org</code>・<code class="nw">master_schedule</code>・<code class="nw">scope</code>・成果物の関連の図）。新しい図は作らない</li>
-<li>冒頭に鮮度の札の帯（作った日・最新の承認のタグ・要確認の組の数・元の原本の数。SHA を入れない理由は 2 章 OB-3）</li>
+<li>図は既存の図の部品だけを使う（<code class="nw">business_overview</code>・<code class="nw">system_flow</code>・<code class="nw">process_map</code>・<code class="nw">architecture</code>・<code class="nw">cloud_overview</code>・<code class="nw">org</code>・<code class="nw">master_schedule</code>・<code class="nw">scope</code>・成果物の関連の図）。新しい図は作らない</li>
+<li>冒頭に鮮度の札の帯（作った日・最新の承認・反映をまだ確かめていない変更の数。影響の記録が無いときは帯に出さず 13 章だけに書く。SHA を入れない理由は 2 章 OB-3）</li>
 <li>読む順の段（最初の 1 時間・1 日目・1 週目）は、目次の章への飛び先と、その段の確かめの問い（答えは折りたたみ）</li>
 <li>見た目の確かめは、補う前の原本（今の試しの案件のまま）と、欠けを補った原本の 2 通りで描いて撮り、両方を見る</li>
 </ul>

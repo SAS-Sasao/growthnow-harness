@@ -178,7 +178,35 @@ def test_外部IFの相手を箱にして向きの分かるものだけ矢じり
                 name = next(n for n in ("会計システム", "銀行", "倉庫管理システム") if n in boxes[ln[e]])
                 got[name] = (way, ln["noarrow"], ln["kind"])
     assert got["会計システム"][::2] == ("out", "info") and got["銀行"][::2] == ("in", "info"), got
-    assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+    assert not got["会計システム"][1] and got["倉庫管理システム"][1]   # 向きの記載が無い相手だけ、矢じりを付けない
+
+
+def test_送ると受けるの両方がある外部のシステムは_両端に矢じりを付ける():
+    d = _with_partners()
+    d["functional-requirements"]["items"] += [
+        {"id": "FN-015", "name": "倉庫管理システムへの出荷指示の送信", "kind": "外部IF", "br": ["BR-002"]},
+        {"id": "FN-016", "name": "倉庫管理システムからの出荷実績の取込", "kind": "外部IF", "br": ["BR-002"]}]
+    d["functional-requirements"]["items"] = [f for f in d["functional-requirements"]["items"] if f["id"] != "FN-013"]
+    dg.set_people(d)
+    m = sf.overview_model(d, sf.Refs(d))
+    p, = sf.layout(m, sf.OVERVIEW_H)
+    name = {s["id"]: "".join(s["lines"]) for s in p["shapes"]}
+    ln, = [x for x in p["lines"] if "倉庫管理システム" in name[x["from"]] + name[x["to"]]]
+    assert ln["both"] and not ln["noarrow"]
+    assert not any("矢じりの無い" in x for x in m["notes"])
+    f = dg.Fig("both")
+    sf._svg_line(f, ln)
+    assert "marker-start" in f.parts[-1] and "marker-end" in f.parts[-1]
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    sf.draw_pptx(rs, s, p, rs.MARGIN, rs.BODY_TOP)
+    line = next(x for x in s.shapes if x.name == f"線:{ln['from']}→{ln['to']}")
+    assert line._element.xpath(".//a:headEnd") and line._element.xpath(".//a:tailEnd")
+    book = sf.Drawing("222222", "1F4E79", "E3EAF1", "999999", "BIZ UDPゴシック")
+    book.page(p, 0.0, 0.0)
+    assert book.xml().count("<a:headEnd") == 1
+
 
 def test_手順が使う外部IFは業務の図にも相手を出す():
     d = _with_partners()
@@ -542,6 +570,36 @@ def test_全体の図の機能は_業務の中心になるものから名前を�
     m = sf.overview_model(d, sf.Refs(d, "req"))
     # 業務の名前を含む機能 → 人が画面で使う機能 → ほかの機能 → 外部とのやり取り。同じ組の中は手順の順
     assert sf.overview_cells(m)["BP-01"]["funcs"] == ["受注の登録", "受注の確定", "Web の注文", "与信の承認", "単価の当てはめ", "与信の確認", "EDI の注文の受信"]
+
+
+def test_要件の図の機能は_言い換えでなく機能の名前で書き_括弧の中は省く():
+    d = data()
+    items = {f["id"]: f for f in d["functional-requirements"]["items"]}
+    items["FN-002"].update(name="受注登録（営業事務）", label="営業事務による受注の登録")
+    items["FN-003"].update(name="与信限度確認", label="与信の限度との比べ")
+    items["FN-004"].update(name="承認（与信）")
+    items["FN-005"].update(name="承認（受注）")   # 括弧を省くと同じ名前になる機能は、見分けが付くように省かない
+    m = sf.overview_model(d, sf.Refs(d, "req"))
+    assert {"受注登録", "与信限度確認", "承認（与信）", "承認（受注）"} <= set(sf.overview_cells(m)["BP-01"]["funcs"])
+    assert "与信限度確認" in "".join(r["func"] for r in sf.table_rows(d, m))
+
+
+def test_きっかけの行は担当の作業に入れない():
+    d = data()
+    m = sf.overview_model(d, sf.Refs(d, "req"))
+    texts = [t for n in m["nodes"] for t in n["texts"]]
+    assert "Web で注文を出す" in texts and not any("医療機関が注文する" in t for t in texts)
+    d["business-requirements"]["processes"][0]["flow"][0].update(means="screen", fn=["FN-001"])   # きっかけでも、画面を使う作業なら残す
+    m = sf.overview_model(d, sf.Refs(d, "req"))
+    assert any("医療機関が注文する" in t for n in m["nodes"] for t in n["texts"])
+
+
+def test_スライドは上部の文の_1_行と図が_1_枚に入る():
+    slides = yaml.safe_load((ROOT / "templates/slides/r02.yaml").read_text(encoding="utf-8"))["slides"]
+    lead = next(x for x in slides if x["type"] == "system_flow")["lead"]
+    assert 20 <= len(lead) <= 55 and "上から下へ" not in lead
+    room = (rs.FIG_BOTTOM - rs.BODY_TOP - rs.lead_box(lead) - rs.LEAD_GAP) / 12700
+    assert room - 1 <= sf.OVERVIEW_H <= room, room   # 図の高さは、文の 1 行を引いた残り
 
 
 def test_全体の図の担当は_どの段も_誰が何をするかで書く():

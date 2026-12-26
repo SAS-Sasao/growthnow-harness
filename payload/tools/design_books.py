@@ -1372,8 +1372,6 @@ class Book:
 
     def system_flow(self, name: str, lead: str, pages, cols: list[tuple[str, float]], rows: list[list]) -> None:
         """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる。pages は、図の上の行の高さを受けて頁の並びを返す関数）、下に図の手順と同じ番号の対の表。"""
-        import math
-
         from openpyxl.styles import Alignment
         from openpyxl.utils import get_column_letter
         from openpyxl.worksheet.pagebreak import Break
@@ -1391,7 +1389,7 @@ class Book:
         for page in pages(y):
             if r > 4:
                 ws.row_breaks.append(Break(id=r - 1))
-            n, start = math.ceil((page["h"] + 16) / row_h), len(draw.items)
+            n, start = SF.sheet_rows(page["h"]), len(draw.items)
             draw.page(page, 2.0, y + gap)
             draw.tie(start, r, n, len(cols), (0.0, y + gap, max(SF.SHEET_W, page["right"] + 2.0), n * row_h - 2 * gap), gap)
             for i in range(r, r + n):

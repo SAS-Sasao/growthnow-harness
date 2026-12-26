@@ -40,7 +40,8 @@ TITLE_H, HEAD_H = 32.0, 34.0
 TITLE_PARTS = (0.24, 0.3, 0.46)   # 上の見出しの 3 つの幅の割合   # 上の見出し（業務・部署・範囲）と列の見出し
 MAX_W = 888.0                  # 図の幅の上限（pt。スライドの本文の幅）
 SHEET_W = 1100.0               # 基本設計書のシートの図の幅（pt。A3 横の印刷の幅に、縮めずに入る）
-SHEET_H = 755.0   # A3 横（余白 0.5 インチ）の印刷できる高さ 770pt から、行の高さの端数を引いた高さ
+SHEET_H = 770.0   # A3 横（余白 0.5 インチ）の印刷できる高さ
+SHEET_GAP = 8.0                # 図の頁の上下の空き（合わせて）
 WIDEN = 1.5                    # 幅に余りがあるとき、列と箱を広げる上限（倍）
 NEAR = 8.0                     # 流れの線と、関わりの無い箱の脇との間の下限
 NAMES_MAX = 3                  # 箱に並べる名前の数（残りは「ほか N」。全部は表）
@@ -1586,8 +1587,9 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
             for sa, _, _ in v:
                 count[sa] = count.get(sa, 0) + 1
         # 左端の菱形は左の頂点の外に丸を置けない。下の頂点が空いていれば、丸へ行く枝は幹にまとめる
-        at_edge = {sa for sa in count if shapes[sa]["x"] < 10
-                   and not any(x["from"] == sa and abs(mid(x["to"]) - mid(sa)) <= 4 for x in lines)}
+        at_edge0 = {sa for sa in count if shapes[sa]["x"] < 10}
+        at_edge = {sa for sa in at_edge0
+                   if not any(x["from"] == sa and abs(mid(x["to"]) - mid(sa)) <= 4 for x in lines)}
         trunk = {sa for sa, n in count.items() if n >= 2 and (sa not in direct or sa in at_edge) and shapes[sa]["shape"] == "decision"}
         if trunk:
             bottom += TRUNK_ROOM
@@ -1621,6 +1623,8 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
                 lines.append(_line(sa, cid, side, "top", kind, w))
                 if sa in trunk:
                     lines[-1].update(from_side="bottom", drop=bottom - 46.0, trunk=True)
+                elif sa in at_edge0 and side == "left" and shapes[cid]["y"] < bottom - 20:   # 左の頂点の外に線の通り道が無い。下の頂点から出し、すぐ下で左へ折る
+                    lines[-1].update(from_side="bottom", drop=shapes[sa]["y"] + shapes[sa]["h"] + SPLIT)
         for letter, x_ in _spread({k: mid(v[0]) for k, v in ins.items()}, 24.0, right).items():
             cid = f"from-{letter}"
             shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": TITLE_H + HEAD_H + 6, "w": 16.0, "h": 16.0, "lines": [letter]}
@@ -1634,12 +1638,17 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
     return out
 
 
+def sheet_rows(h: float) -> int:
+    """高さ h の図の頁が、Excel のシートで使う行の数。"""
+    return math.ceil((h + SHEET_GAP) / ROW_PT)
+
+
 def sheet_pages(m: dict, lead: float) -> list[dict]:
     """基本設計のシートに置く頁。どの頁も A3 横の 1 頁（SHEET_H）に収め、1 頁目は図の上の説明の行（lead）の分だけ低くする。"""
     best: tuple = ()
     for h in range(int(SHEET_H) - 40, 280, -10):   # 頁の数が少ない高い方から。線の道は時間がかかるので、高さを決めてから 1 回だけ引く
         pages = layout(m, float(h), SHEET_W, draw=False)
-        over = sum(p["h"] + 16 + (0 if i else lead) > SHEET_H for i, p in enumerate(pages))
+        over = sum(sheet_rows(p["h"]) * ROW_PT + (0 if i else lead) > SHEET_H for i, p in enumerate(pages))
         if not best or (over, len(pages)) < best[0]:   # 1 段だけで紙を超える業務は、はみ出す頁がいちばん少ない割り方にする
             best = (over, len(pages)), float(h)
         if not over:

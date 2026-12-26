@@ -399,14 +399,18 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
                 elif x["data"]:   # CRUD が無い間は、どれに書くかが分からない
                     x.update(data=[], shown_data=[], miss=[*x["miss"], "data", "read"])
         nodes[n["key"]] = x
-    drawn = {v for x in nodes.values() if x["lane"] != SYS for v in x["screen"]}   # 図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）
-    for x in nodes.values():
+    edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
+    return list(nodes.values()), edges, lanes
+
+
+def _starts_once(nodes: list[dict]) -> None:
+    """図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）。図に残す手順を決めた後に呼ぶ。"""
+    drawn = {v for x in nodes if x["lane"] != SYS for v in x["screen"]}
+    for x in nodes:
         if "opened" in x:
             new = [v for v in x.pop("opened") if v not in drawn]
             drawn.update(new)
             x["shown"] = [f"起動: {v}" for v in new]
-    edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
-    return list(nodes.values()), edges, lanes
 
 
 def restrict(nodes: list[dict], edges: list, fns: set[str], data: dict, bp_id: str) -> tuple[list[dict], list]:
@@ -452,6 +456,7 @@ def detail_model(data: dict, refs: Refs, bp_id: str, fns: set[str] | None = None
     nodes, edges, lanes = steps_of(data, refs, bp_id)
     if fns is not None:
         nodes, edges = restrict(nodes, edges, fns, data, bp_id)
+    _starts_once(nodes)
     if not any(n["text"] for n in nodes):
         return None
     bp = next((b for b in _bps(data) if str(b.get("id")) == bp_id), {})

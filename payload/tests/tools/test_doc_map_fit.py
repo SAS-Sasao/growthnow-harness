@@ -265,14 +265,14 @@ def test_主な文書の名前は_図から消えず_ほかの文書は箱の中
         assert set(m["order"]) <= shown | held
 
 
-def test_図の箱の名前は_語の途中で折れない(version):
-    for p in version[1:]:
-        for _, _, r in DMG.rows(p["lay"]):
-            name = "".join(r["lines"])
-            cuts = list(itertools.accumulate(len(x) for x in r["lines"]))[:-1]   # 行の切れ目の位置
-            for word in WHOLE:
-                for hit in re.finditer(word, name):
-                    assert not any(hit.start() < c < hit.end() for c in cuts), r["lines"]
+def test_画面の図の箱の名前は_語の途中で折れない(version):
+    """決まりは画面だけ。スライドは行の数を変えない（語を折らない幅にすると、まとめる箱が 3 冊増えて了承の形が変わる）。"""
+    for _, _, r in DMG.rows(version[1]["lay"]):
+        name = "".join(r["lines"])
+        cuts = list(itertools.accumulate(len(x) for x in r["lines"]))[:-1]   # 行の切れ目の位置
+        for word in WHOLE:
+            for hit in re.finditer(word, name):
+                assert not any(hit.start() < c < hit.end() for c in cuts), r["lines"]
 
 
 def _geometry(h):

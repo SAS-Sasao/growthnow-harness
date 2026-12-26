@@ -1764,6 +1764,16 @@ def test_手順と期待値の番号は中央に置く(tmp_path):
     assert len(nums) >= 3 and {c.alignment.horizontal for c in nums} == {"center"}, [(c.coordinate, c.alignment.horizontal) for c in nums]
 
 
+def test_一覧の件数は中央に置く(tmp_path):
+    """数を右に寄せると「未実施」の数が隣の「版」の文の頭とくっつき「29設計は」のように読めた。"""
+    root = data_project(tmp_path / "p")
+    ws = load_workbook(next(p for p in EB.build_it(root, tmp_path / "book", today="2028-02-16") if "_00_一覧" in p.name))["1.シナリオごとの結果"]
+    head = next(r for r in ws.iter_rows() if r[0].value == "No.")
+    cols = [c.column for c in head if c.value in ("パターン", "OK", "NG", "保留", "未実施")]
+    assert len(cols) == 5
+    assert {ws.cell(row=head[0].row + 1, column=j).alignment.horizontal for j in cols} == {"center"}
+
+
 def test_画像の見出しは長くても折り返して全部見せる(tmp_path):
     """見た目の 4。期待値の確かめの見出しが長く、日時が「11:47:」で切れた。"""
     ws = load_workbook(_look_book(tmp_path, "order-20280215-1000-ほか長い回の名前"))["2-1.P1 通常の受注が確定する"]

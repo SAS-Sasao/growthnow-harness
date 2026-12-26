@@ -258,8 +258,7 @@ def _terms(srcs: dict) -> list[dict]:
     items = [t for t in _rows((gl or {}).get("items") if isinstance(gl, dict) else None)
              if _s(t.get("status")) == "確定" and _s(t.get("term"))]
     corpus = "\n".join("\n".join(_texts(d)) for r, d in sorted(srcs.items()) if r != gl_rel)
-    for t in items:
-        t["_count"] = corpus.count(_s(t["term"]))
+    items = [{**t, "_count": corpus.count(_s(t["term"]))} for t in items]   # 写しに書く。原本の辞書はほかの文書と共有する
     return sorted(items, key=lambda t: (-t["_count"], _s(t.get("id"))))[:GLOSSARY_TOP]
 
 

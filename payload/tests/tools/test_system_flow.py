@@ -1011,3 +1011,39 @@ def test_HTML_の注の文書の番号はその頁へのリンクにする(monke
     monkeypatch.setattr(render.LINKS, "page", "20-要件定義/DOC-R02_システム要件定義書/DOC-R02_システム要件定義書.html")
     html_, _ = render.figures_html({"figures": [{"kind": "system_flow"}]}, data(), "DOC-R02")
     assert '（<a href="../DOC-R01_業務要件定義書/DOC-R01_業務要件定義書.html">DOC-R01</a>）' in html_, html_
+
+
+# ---------------------------------------------------------------- 基本設計の図の幅・凡例・線の道
+def test_基本設計の図は紙の幅まで列と箱を広げ_凡例を下に_1_段で置く():
+    d, ents, _ = _design_data()
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    narrow, wide = sf.layout(m, 660.0), sf.layout(m, 660.0, sf.SHEET_W)
+    assert sf.SHEET_W >= 1000 and max(p["w"] for p in wide) <= sf.SHEET_W + sf.FIT and wide[0]["right"] > narrow[0]["right"] * 1.1
+    box = lambda ps: next(s["w"] for p in ps for s in p["shapes"] if s["shape"] == "func")   # noqa: E731
+    assert box(wide) > box(narrow) * 1.1   # 列だけでなく箱も広げ、文の折り返しを減らす
+    for p in wide:
+        at = p["legend_at"]
+        low = max(s["y"] + s["h"] for s in p["shapes"])
+        assert len({y for _, y in at["items"]}) == 1 and at["box"][1] >= low and at["box"][1] + at["box"][3] <= p["h"]
+        assert ("crud", "C 作る・U 直す・D 消す") in p["legend"] or not any(s["shape"] == "data" for s in p["shapes"])
+        assert FL.lint(p["shapes"], p["lines"], p["labels"], {k for k, _ in p["legend"]}, p["entries"], p["right"]) == []
+    book = sf.Drawing("222222", "1F4E79", "E3EAF1", "999999", "BIZ UDPゴシック")
+    book.page(wide[0], 0.0, 0.0)
+    assert "C 作る・U 直す・D 消す" in book.xml()
+
+
+@pytest.mark.parametrize("max_h", [430.0, 660.0])
+def test_流れの線は_関わりの無い箱の脇に沿って走らない(max_h):
+    d, ents, _ = _design_data()
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    for p in sf.layout(m, max_h, sf.SHEET_W):
+        for ln in p["lines"]:
+            for (x1, y1), (x2, y2) in zip(ln["pts"], ln["pts"][1:]):
+                if abs(x1 - x2) > 0.5 or abs(y1 - y2) < 30:
+                    continue
+                for s in p["shapes"]:
+                    if s["id"] in (ln["from"], ln["to"]) or s["shape"] in ("text", "conn"):
+                        continue
+                    lap = min(max(y1, y2), s["y"] + s["h"]) - max(min(y1, y2), s["y"])
+                    side = min(abs(x1 - s["x"]), abs(x1 - s["x"] - s["w"]))
+                    assert lap < 10 or side >= sf.NEAR, (p["page"], ln["from"], ln["to"], s["id"], side)

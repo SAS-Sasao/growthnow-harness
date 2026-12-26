@@ -15,7 +15,7 @@
   各文書の位置づけでも同じ絵で、違うのはその文書の強調だけ（103）
 - 分野（図の縦）は、文書の `map_area` → 目録の legend.map_areas（無ければ下の DEFAULT_AREAS）の順で決まる
 - 図に出さない文書: 廃止・作らない文書・`supplement: true`（補足資料。99）・含める先の指定の無い `map: false`。
-  含める先（`each.list`・`map_with`）のある `map: false` の文書は、その箱に含めて箱の数に数える。先が図の箱でなければ先の先をたどり、
+  含める先（`map_with`・`each.list` の順）のある `map: false` の文書は、その箱に含めて箱の数に数える。先が図の箱でなければ先の先をたどり、
   着かなければ自分の箱で出す（作る文書は黙って消さない）
 - 箱は書類の形（1 冊）か重ねた書類の形（2 冊以上を含む箱）。線を引かないつながり（後ろ向きなど）は、文と関連の一覧の表に書く
 - 箱の文字は「…」で切らない（折り返して箱を高くする）
@@ -171,9 +171,9 @@ def _hidden(d: dict) -> bool:
 
 
 def _partners(d: dict) -> list[str]:
-    """map: false の文書を含める先の候補（個別の設計書は一覧 → map_with の文書）。"""
+    """map: false の文書を含める先の候補（目録で決めた map_with の文書 → 個別の設計書の一覧）。一覧を先にすると、詳細設計の文書が基本設計の列の箱に入る。"""
     ea = d.get("each") if isinstance(d.get("each"), dict) else {}
-    return [str(x) for x in (ea.get("list"), d.get("map_with")) if x]
+    return [str(x) for x in (d.get("map_with"), ea.get("list")) if x]
 
 
 def _placing(every: list[dict], boxes: set[str]) -> tuple[dict[str, str], set[str]]:

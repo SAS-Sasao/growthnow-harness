@@ -105,6 +105,40 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
     else if (e.key === '0') { z = 100; apply(); }
   });
 })();
+(function () {
+  var cur = null, touch = false;
+  function off() {
+    if (!cur) return;
+    cur.svg.classList.remove('on');
+    cur.svg.querySelectorAll('.near,.me').forEach(function (x) { x.classList.remove('near', 'me'); });
+    cur = null;
+  }
+  function on(g) {
+    if (cur && cur.g === g) return;
+    off();
+    var svg = g.closest('svg.dm'), id = g.getAttribute('data-doc'), ids = (g.getAttribute('data-near') || '').split(' ');
+    svg.querySelectorAll('.dm-d').forEach(function (x) {
+      var d = x.getAttribute('data-doc');
+      if (d === id) x.classList.add('near', 'me'); else if (ids.indexOf(d) >= 0) x.classList.add('near');
+    });
+    svg.querySelectorAll('.dm-e').forEach(function (x) {
+      if ((x.getAttribute('data-ends') || '').split(' ').indexOf(id) >= 0) x.classList.add('near');
+    });
+    svg.classList.add('on');
+    cur = { svg: svg, g: g };
+  }
+  function doc(e) { return e.target.closest ? e.target.closest('svg.dm .dm-d') : null; }
+  document.addEventListener('pointerdown', function (e) { touch = e.pointerType === 'touch'; }, true);
+  document.addEventListener('mouseover', function (e) { if (touch) return; var g = doc(e); if (g) on(g); else off(); });
+  document.addEventListener('focusin', function (e) { if (touch) return; var g = doc(e); if (g) on(g); else off(); });
+  document.addEventListener('click', function (e) {
+    if (!touch) return;
+    var g = doc(e);
+    if (!g) { off(); return; }
+    if (cur && cur.g === g) return;
+    e.preventDefault(); e.stopPropagation(); on(g);
+  }, true);
+})();
 document.querySelectorAll('[data-pfilter]').forEach(function (bar) {
   var id = bar.getAttribute('data-pfilter');
   var t = document.getElementById(id), out = document.getElementById(id + '-n');

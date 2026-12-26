@@ -3,6 +3,7 @@ import pathlib
 import re
 
 import deliverable_paths as DP
+import doc_map
 import pj_manage
 import render_forms
 import spec_check
@@ -77,3 +78,10 @@ def test_フォルダ構成の説明は_テスト結果報告書を各段のフ�
     levels = [f"{DP.OUT}/{DP.STAGES['T']}/{DP.LEVELS['T'][1][n]}/" for n in ("単体テスト", "内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト")]
     assert all("テスト結果報告書" in by[k] for k in levels), by
     assert f"{DP.OUT}/{DP.STAGES['T']}/" not in by
+
+
+def test_位置づけの文は_図で別の箱に含める元の文書も挙げる():
+    """詳細設計書は図で 1 つの箱にまとめる。まとめても、何を読んで書く文書かは文に残す。"""
+    m = doc_map.model(CATALOG, [])
+    say = {i: "".join(doc_map.position_text(m, i)) for i in ("DOC-O02", "DOC-O03")}
+    assert "画面詳細設計書" in say["DOC-O03"] and "バッチ詳細設計書" in say["DOC-O02"], say

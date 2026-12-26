@@ -65,3 +65,42 @@ def test_シナリオ_目録から起こす_WBS_に_テスト結果報告書は�
     assert rows["bd:DOC-O01"]["deliverable"] == "DOC-O01（初版）"
     assert rows["mig:DOC-O01"]["deliverable"] == "DOC-O01（最終版）"
     assert {"mig:DOC-O02", "mig:DOC-O03", "mig:DOC-O11"} <= set(rows)
+
+
+def _made(case):
+    out = case / "out"
+    res = R.render(case, out, today="2028-04-01", office_fit="off")
+    assert res["errors"] == [], res["warnings"]
+    return out, dict(res["documents"])
+
+
+def test_シナリオ_引継ぎ一覧の置き場所はフォルダで引ける(case):
+    """受け取る人が、引き渡す物の一覧だけで文書のある場所を開ける。"""
+    from openpyxl import load_workbook
+    out, made = _made(case)
+    ws = load_workbook(out / made["DOC-O11"][0])["2.引き渡す物"]
+    place = {r[0]: r[3] for r in ws.iter_rows(min_row=5, values_only=True) if r[0]}
+    assert place["DOC-O01"] == "deliverables/70-運用保守/DOC-O01_運用・保守設計書/"
+    assert place["DOC-T21"] == "deliverables/40-テスト/（テストの段のフォルダ）/DOC-T21_テスト結果報告書/"
+    assert "成果物一覧" not in place.values()
+
+
+def test_シナリオ_数の列は未集計でも右寄せで_区分の列は見出しと値がそろう(case):
+    from openpyxl import load_workbook
+    out, made = _made(case)
+    ws = load_workbook(out / made["DOC-T21"][0])["3.実施と合格の数"]
+    assert [ws.cell(row=5, column=j).alignment.horizontal for j in range(1, 6)] == ["right"] * 5
+    ws = load_workbook(out / made["DOC-O11"][0])["2.引き渡す物"]
+    assert ws.cell(row=4, column=2).value == "区分"
+    assert ws.cell(row=4, column=2).alignment.horizontal == ws.cell(row=5, column=2).alignment.horizontal == "center"
+
+
+def test_シナリオ_章に節が_1_つの文書は_同じ節の名前を章ごとにくり返さない(case):
+    """目次と見出しに「1-1 運用・保守設計」「2-1 運用・保守設計」…と並ぶと、節の名前から中身が分からない。"""
+    import collections
+    import re
+    out, made = _made(case)
+    html_ = (out / next(f for f in made["DOC-O01"] if f.endswith(".html"))).read_text(encoding="utf-8")
+    names = [re.sub(r"<[^>]+>", "", x) for x in re.findall(r'<h3[^>]*><span class="no">[^<]*</span>(.*?)</h3>', html_)]
+    assert [k for k, v in collections.Counter(names).items() if v > 1] == []
+    assert 'id="p1-1"' in html_ and 'id="p4-1"' in html_   # ほかの文書や表からのリンク先は残す

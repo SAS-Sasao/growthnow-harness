@@ -897,6 +897,15 @@ def test_上の欄から人ごとの工数と結論を読み_人を足しても�
     assert [x["person"] for x in RS.parse(p)["log"] if x["work"] == "レビュー"] == ["情シス", "物流部", "開発側の PM"]
 
 
+def test_書く側の帯と人の列は_左に余白を取る(tmp_path):
+    p = tmp_path / R01_FILE
+    _new(p, R01, [_r(1)])
+    ws = load_workbook(p)["指摘"]
+    band = [c for c in ws[RS.HEAD - 1] if c.value]
+    assert len(band) == 3 and [c.alignment.indent for c in band] == [1, 1, 1]
+    assert ws["F4"].alignment.indent == ws["J4"].alignment.indent == 1
+
+
 def test_指摘が_0_件のレビューも_上の欄だけで記録になり_完了まで判定できる(tmp_path):
     import datetime as dt
     import review_metrics as RM

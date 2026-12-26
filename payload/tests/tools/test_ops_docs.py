@@ -155,3 +155,12 @@ def test_載せない画面は_理由があるときだけ外す_削除した画
     assert manual([UM], SCREENS, not_covered=[{"screen": "SC-02", "why": "管理者だけ"}]) == []
     assert manual([UM], SCREENS, not_covered=[{"screen": "SC-02", "why": ""}]) == [("warn", "OM8")]
     assert manual([UM], {"items": [SCREENS["items"][0], {**SCREENS["items"][1], "status": "削除"}]}) == []
+
+
+@pytest.mark.parametrize("create", ["作成しない", "ほかで代える"])
+def test_運用手順書を作らないと決めた案件では_手順が無いと言わない(tmp_path, create):
+    (tmp_path / OP.OPERATIONS).parent.mkdir(parents=True)
+    (tmp_path / OP.OPERATIONS).write_text(yaml.safe_dump({"tasks": [TASK]}, allow_unicode=True), encoding="utf-8")
+    cat = {"documents": [{"id": "DOC-O02", "tailoring": {"create": create}}]}
+    assert [c for _, c, _, m in OP.check(tmp_path, cat) if "手順が" in m] == []
+    assert [c for _, c, _, m in OP.check(tmp_path, {"documents": []}) if "手順が" in m] == ["OM2"]

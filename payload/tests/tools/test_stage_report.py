@@ -230,3 +230,34 @@ def test_Excel_の判定に_合格していない件数と扱いの理由が出�
     ws = next(w for w in openpyxl.load_workbook(files[0]) if w.title.endswith("判定"))
     row = {r[0]: r[1] for r in ws.iter_rows(min_row=5, values_only=True)}
     assert row["合格していないテスト"] == "5 件（未実施 0・不合格 5・保留 0）。次の版で直して確かめる"
+
+
+def _external(**row):
+    return {**BASE["stages"][0]["external_defects"], "counts": [{"severity": "重大", "total": 1, "open": 0, **row}]}
+
+
+@pytest.mark.parametrize("row", [{"total": "3"}, {"open": "0"}])
+def test_不具合の件数を文字で書くと_数で書くようにエラーにする(row):
+    assert any(e.startswith("TR4") and "数で書く" in e for e in errs(external_defects=_external(**row)))
+
+
+@pytest.mark.parametrize("key", ["ng", "hold"])
+def test_不合格と保留の件数を文字で書くと_数で書くようにエラーにする(key):
+    assert any(e.startswith("TR3") and "数で書く" in e for e in errs(counts={**HAND, key: "0"}))
+
+
+def test_残る不具合の件数を文字で書くと_数で書くようにエラーにする():
+    remaining = [{"defect": "BUG-1", "count": "1"}]
+    assert any(e.startswith("TR5") and "数で書く" in e for e in errs(remaining=remaining))
+
+
+def test_不具合の件数が文字でも_Excel_は落ちず_合計は未集計にする(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    st = {**BASE["stages"][0], "external_defects": _external(total="3")}
+    for rel, d in ((SR.PLAN, PLAN), (SR.FILE, {**BASE, "stages": [st]})):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(yaml.safe_dump(d, allow_unicode=True), encoding="utf-8")
+    files, _ = SR.build(tmp_path, {"id": "DOC-T21", "name": "テスト結果報告書"}, tmp_path / "o", "2028-03-10", "v1案", "試し")
+    ws = next(w for w in openpyxl.load_workbook(files[0]) if w.title.endswith("判定"))
+    row = {r[0]: r[1] for r in ws.iter_rows(min_row=5, values_only=True)}
+    assert f"総数 {SR.UNCOUNTED}・残り 0" in row["不具合"]

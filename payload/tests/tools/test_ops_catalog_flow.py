@@ -1,6 +1,7 @@
 """テスト結果と運用保守の文書が、目録から段とフェーズのフォルダに出て、WBS にも行を持つシナリオ（外の輪）。"""
 import unicodedata
 import pathlib
+import re
 import sys
 
 import pytest
@@ -107,3 +108,55 @@ def test_シナリオ_章に節が_1_つの文書は_同じ節の名前を章ご
     names = [re.sub(r"<[^>]+>", "", x) for x in re.findall(r'<h3[^>]*><span class="no">[^<]*</span>(.*?)</h3>', html_)]
     assert [k for k, v in collections.Counter(names).items() if v > 1] == []
     assert 'id="p1-1"' in html_ and 'id="p4-1"' in html_   # ほかの文書や表からのリンク先は残す
+
+
+def _not_made(case, *ids):
+    put(case, "docs/00-project/tailoring.yaml", {"items": [{"doc": i, "create": "作成しない", "reason": "試し"} for i in ids]})
+
+
+def _o01(case):
+    """運用・保守設計書の HTML と、スライドの全部の文。"""
+    from pptx import Presentation
+    out, made = _made(case)
+    html = next(out / f for f in made["DOC-O01"] if f.endswith(".html")).read_text(encoding="utf-8")
+    deck = Presentation(str(next(out / f for f in made["DOC-O01"] if f.endswith(".pptx"))))
+    slides = "\n".join(s.text_frame.text for page in deck.slides for s in page.shapes if s.has_text_frame)
+    return html, slides
+
+
+def _plain(html):
+    return re.sub(r"<[^>]+>", "", html)   # 文書の ID はリンクになるので、タグを除いて読む
+
+
+def test_シナリオ_作る文書を指す文は_運用保守設計書に出る(case):
+    html, slides = _o01(case)
+    for text in (_plain(html), slides):
+        assert "運用手順書にある" in text
+    assert "インフラ設計書にある" in _plain(html)
+
+
+def test_シナリオ_作らないと決めた文書を指す文は_出さない(case):
+    """読み手が、無い文書を探さないようにする。"""
+    _not_made(case, "DOC-O02", "DOC-I02")
+    html, slides = _o01(case)
+    html = _plain(html)
+    for text in (html, slides):
+        assert "運用手順書にある" not in text
+    assert "インフラ設計書にある" not in html
+    assert "運用と保守の作業の全件である。" in html and "運用の作業の全件である。" in slides
+
+
+def test_作らないと決めた文書は_目的の文からも除く(case):
+    purpose = lambda: next(d for d in R.render_forms.load_catalog(case)[0]["documents"] if d["id"] == "DOC-O03")["purpose"]   # noqa: E731
+    assert "画面詳細設計書（DOC-D23）にある" in purpose()
+    _not_made(case, "DOC-D23")
+    assert "DOC-D23" not in purpose() and "業務の担当が" in purpose()
+
+
+def test_シナリオ_保守の作業の章には_保守の行だけが出る(case):
+    put(case, OP.OPERATIONS, {"tasks": [OD.TASK, {**OD.TASK, "id": "OW-02", "name": "改修の受け付け", "area": "保守", "procedure": "不要"}]})
+    html, _ = _o01(case)
+    part = lambda n: html.split(f'<h2 id="p{n}">')[1].split("<h2 ")[0]   # noqa: E731
+    assert "OW-01" in part("4") and "OW-02" in part("4")
+    assert "OW-02" in part("8") and "OW-01" not in part("8")
+    assert "運用・保守の列が「保守」の行" in _plain(part("8"))

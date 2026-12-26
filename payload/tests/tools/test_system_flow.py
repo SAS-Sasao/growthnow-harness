@@ -703,6 +703,49 @@ def test_基本設計の図は業務の表を1行ずつ出し_記録の表は数
     assert all(x in row["data"] for x in ("受注（orders） C", "受付記録（idempotency_log） C", "送信待ち（outbound_queue） C")), row["data"]   # 表は省かない
 
 
+def test_基本設計のシートは_印刷しても字が9ptを下回らず_図が頁からはみ出さない(tmp_path):
+    import doc_layout as DL
+    d, ents, _ = _design_data()
+    root = make(tmp_path, FILES)
+    (root / "docs/02-design/01-functions").mkdir(parents=True, exist_ok=True)
+    m = DB.Model(root, {}, {})
+    m.y.update({f"req:{k}": d[k] for k in ("business-requirements", "stakeholders", "functional-requirements", "data-model")})
+    m.y.update({k: d[k] for k in ("functions", "screens", "crud", "system-flows")})
+    m.entities = ents
+    bk = DB.Book("受注", [], [], "")
+    DB.system_flow_sheet(bk, m, {"id": "BP-01", "bp": "BP-01", "name": "受注", "functions": []})
+    ws = next(w for w in bk.wb if "システム化業務フロー" in w.title)
+    a3 = str(ws.page_setup.paperSize) == str(ws.PAPERSIZE_A3)
+    scale = min(1.0, DL.printable_width_pt(ws, True) / DL.used_width_pt(ws))
+    assert sf.PT * scale >= 9.0, (a3, scale)
+    room = ((842 if a3 else 595) - (ws.page_margins.top + ws.page_margins.bottom) * 72) / scale
+    stops = [0, *sorted(b.id for b in ws.row_breaks.brk)]
+    tall = [sum(ws.row_dimensions[r].height or 15 for r in range(a + 1, b + 1)) for a, b in zip(stops, stops[1:])]
+    assert tall and max(tall) <= room, (tall, room)
+    assert max(tall) >= room * 0.5 or len(tall) == 1   # 高さを余らせて頁を増やさない
+
+
+def test_終了の印だけの頁を作らない():
+    d = data()
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d), "BP-01")
+    for max_h in range(200, 700, 10):
+        for p in sf.layout(m, float(max_h)):
+            kinds = {s["shape"] for s in p["shapes"]} - {"conn", "text"}
+            assert kinds != {"end"}, max_h
+
+
+def test_起動の名前と同じ機能の名前は_箱に2回書かない():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})
+    d["batches"] = {"items": [{"id": "BT-01", "name": "受注の確定", "fn": ["FN-005"], "trigger": "毎日 22 時"}]}
+    d["system-flows"]["items"].append({"step": "BP-01-S07", "actions": [{"batch": "BT-01", "fn": "FN-005"}]})
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    box = next("".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "func" and "（バッチ" in "".join(s["lines"]))
+    assert box.count("受注の確定") == 1, box
+    assert next(r for r in sf.table_rows(d, m) if "バッチ" in r["screen"])["func"] == "受注の確定"   # 表の機能の欄は残す
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

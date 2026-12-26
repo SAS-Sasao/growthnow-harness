@@ -647,7 +647,6 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
     else:
         b = [_fig(figure, "business_overview", "誰がどこで何をしていて、どの業務をシステムが受け持つか"),
              _fig(figure, "system_flow", "業務の端から端までの流れで、誰がどのシステムで何をするか"), _flow_home(m, href),
-             _fig(figure, "process_map", "業務の並びと関わる人"),
              _table("業務ごとの業務要件", [("ID", "id"), ("業務", "mid"), ("業務要件の数", "num")],
                     [[_ids([p["id"]]), esc(p["name"]), str(p["count"])] for p in m["processes"]]),
              src("business-requirements.yaml", "業務要件", "業務の一覧と、業務ごとの業務要件の数")]

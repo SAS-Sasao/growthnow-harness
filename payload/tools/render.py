@@ -690,7 +690,7 @@ def decide_public(root: pathlib.Path, catalog: dict, srcs: dict, project: dict, 
             import onboarding as OB_
             try:
                 m_ = OB_.model({**srcs, **OB_.extra_sources(root)}, catalog, project, today, public=True)
-                hits = estimate.public_hits(root, re.sub(r"<[^>]+>", " ", OB_.body_html(m_)[0]))
+                hits = estimate.public_hits(root, OB_.body_html(m_)[0])
             except Exception as ex:   # noqa: BLE001  確かめられないなら載せない
                 why = f"公開に出す版の本文を確かめられない（{type(ex).__name__}）"
         why = why or tailor.public_gate(d, fictional, hits)
@@ -3161,7 +3161,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     f'{toc_html(([(1, "", "この文書について", "about")] if about_ else []) + toc_)}'
                     + (f'<p class="back"><a href="{up_}index.html">成果物一覧へ</a></p></nav>' if on_pages(d) else   # Pages に _trace.html は載らない
                        f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>'))
-            hits_ = estimate.public_hits(root, re.sub(r"<[^>]+>", " ", about_ + body_)) if tailor.published(d) else []
+            hits_ = estimate.public_hits(root, about_ + body_) if tailor.published(d) else []
             if hits_:   # 最初に決めた一覧（decide_public）を通ったのに、作った本文に単金・見積がある。載せず、エラーで止める
                 block_public(d, f"本文に単金・見積の数がある（{'・'.join(list(dict.fromkeys(hits_))[:4])}）")
                 name = posixpath.join(posixpath.dirname(name), "_" + posixpath.basename(name))
@@ -3225,12 +3225,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for sub in sorted((x for x in out.rglob("*") if x.is_dir() and not internal_dir(out, x / "_")), key=lambda x: len(x.parts), reverse=True):
         if not any(sub.iterdir()):
             sub.rmdir()
-    if internal_inq:   # 客先向けの生成物には内部の問合せの ID も出さない（名前が _ で始まる社内用と、Pages に出すと決めた社内向けの文書は除く）
+    if internal_inq:   # 客先向けの生成物と、公開に出す案件概要には内部の問合せの ID も出さない（名前が _ で始まる社内用は除く）
         hidden = INQ.numbers_of(internal_inq)
-        inner_docs = {f for d, fs in written if internal_doc(d) for f in fs}   # Pages に出すと決めた社内向けの文書は名前が _ で始まらない
         for p in generated_files(out):   # 人が置いた物は書き換えない（出ていれば spec_check の Q5 が止める）
             rel = p.relative_to(out).as_posix()
-            if rel in keep and not any(x.startswith("_") for x in p.relative_to(out).parts) and rel not in inner_docs:
+            if rel in keep and not any(x.startswith("_") for x in p.relative_to(out).parts):
                 INQ.hide_in_file(p, hidden)
     if base_stamp:   # 人が直して返す文書に、作った時の原本の指紋を書く（取り込みで、今の原本と比べる。tools/import_base.py。backlog 185）
         names = [rel for rel in srcs if rel.endswith("stakeholders.yaml")]   # 人の呼び名は全部の文書に出る

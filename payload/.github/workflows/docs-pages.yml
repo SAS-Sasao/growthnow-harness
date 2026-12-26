@@ -59,6 +59,8 @@ jobs:
           publish=true
           if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$records" = "no" ]; then publish=false; fi
           { echo "records=$records"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@v6   # 組み立て（公開の関門が原本の YAML を読む）と利用量の頁が使う
+        if: steps.usage.outputs.publish == 'true'
       - name: 開いている PR の文書を集める
         if: steps.usage.outputs.publish == 'true'
         env:
@@ -74,15 +76,15 @@ jobs:
             dir="pr-$num"
             git -C main fetch --depth 1 origin "$ref"
             mkdir -p "$dir"
-            if git -C main archive FETCH_HEAD deliverables > "$dir.tar" 2>/dev/null; then
+            # docs は、案件概要の本文の金額をその PR の原本と比べるために取る（サイトには載せない）
+            if git -C main archive FETCH_HEAD deliverables docs > "$dir.tar" 2>/dev/null; then
               tar -xf "$dir.tar" -C "$dir"
               args+=(--preview "$num=$dir/deliverables:$title")
             fi
           done < prs.tsv
           # --repo: 公開の範囲を確かめ、リポジトリも Pages のサイトも非公開のときだけ社内向けの一覧の頁を載せる（tools/build_pages.py）
-          python3 main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site --repo "$GITHUB_REPOSITORY"
-      - uses: astral-sh/setup-uv@v6
-        if: steps.usage.outputs.records == 'yes'
+          # 止まった PR はプレビューだけを外して知らせ（::warning）、main で止まったときだけ失敗する
+          uv run --no-project --with pyyaml==6.0.5 python main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site --repo "$GITHUB_REPOSITORY"
       - name: AI の利用量と費用の頁（build_pages の後。build_pages は出力先を作り直す）
         if: steps.usage.outputs.records == 'yes'
         run: uv run --no-project --with pyyaml==6.0.5 python main/tools/usage_report.py build --root main --out _site/usage/index.html

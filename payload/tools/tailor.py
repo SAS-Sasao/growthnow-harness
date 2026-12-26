@@ -82,8 +82,17 @@ def load(root: pathlib.Path) -> dict:
 
 
 def rows(data: dict, key: str, field: str) -> dict[str, dict]:
-    v = data.get(key)
-    return {_s(r.get(field)): r for r in v if isinstance(r, dict) and r.get(field)} if isinstance(v, list) else {}
+    """名前 → 行。同じ名前の行が 2 つあれば後ろの行を読み、Pages に出すか（pages）だけは出さない側を採る（Q4 も知らせる）。"""
+    out: dict[str, dict] = {}
+    for r in data.get(key) if isinstance(data.get(key), list) else []:
+        if not (isinstance(r, dict) and r.get(field)):
+            continue
+        name = _s(r.get(field))
+        said = [_s(x.get("pages")) for x in (out.get(name), r) if x is not None]
+        if len(said) == 2 and said[0] != said[1]:
+            r = {k: x for k, x in r.items() if k != "pages"} | ({"pages": "出さない"} if "出さない" in said else {})
+        out[name] = r
+    return out
 
 
 def _match(rule: dict, project: dict) -> bool:
@@ -116,9 +125,9 @@ FIXED_PRIVATE = {"DOC-P90": ("単金", "見積")}    # 目録の印・audience �
 
 def internal(d: dict) -> bool:
     """社内向けの文書か（目録の audience: 社内）。audience が無い文書は客先向け。知らない値（社内用・内部など）は社内向けとみなして
-    公開に載せず、Q4 が名前を出す。見積内訳は audience に依らず社内向け（独立レビュー rev107 の指摘 4・統括 2026-12-25）。"""
+    公開に載せず、Q4 が名前を出す。見積内訳と案件概要は、鍵が欠けても書き違えても社内向け（出すと決めた記録なしに公開に載せない）。"""
     a = _s(d.get("audience"))
-    return a == "社内" or (bool(a) and a not in AUDIENCES) or _s(d.get("id")) in FIXED_PRIVATE
+    return a == "社内" or (bool(a) and a not in AUDIENCES) or _s(d.get("id")) in (*FIXED_PRIVATE, *PUBLIC_INTERNAL)
 
 
 NO_MARK = "公開に出してよいと分かる印が無い中身"   # 印が無い・空・形が違う・知らない語のとき（載せない側に倒す）
@@ -172,14 +181,35 @@ def public_gate(d: dict, fictional: bool = False, hits: list[str] | tuple = ()) 
     return ""
 
 
-def public_file_gate(rel: str, text: str = "") -> str:
+def closed_row(root: pathlib.Path, did: str) -> str:
+    """案件の原本で、この社内向けの文書を公開に出すと決めていない理由（決めてあれば空）。人が手直しした古い版は作り直しで消えない
+    ので、Pages の組み立て（tools/build_pages.py）が公開の名前のファイルを外すのに使う。"""
+    row = rows(load(root), "items", "doc").get(did)
+    if not open_internal(row):
+        return "テーラリングで Pages に出すと決めていない"
+    return "作らないと決めた文書" if _s((row or {}).get("create")) in CREATE[1:] else ""
+
+
+def public_file_gate(rel: str, text: str = "", root: pathlib.Path | None = None) -> str:
     """公開の木に入るファイル 1 つの関門（tools/build_pages.py）。名前の先頭の成果物 ID が見積内訳、または社内向けの頁の印があるのに
-    道具の一覧に無いなら、理由を返す（目録やテーラリングが壊れても、公開の木に社内向けの文書を入れない）。"""
+    道具の一覧に無いなら、理由を返す（目録やテーラリングが壊れても、公開の木に社内向けの文書を入れない）。root は案件の原本の場所。
+    渡すと、案件概要の本文の金額も見る（render の後に人が書き足した物）。理由に金額は書かない（実行の記録も誰でも読めるため）。"""
     did = pathlib.PurePosixPath(rel).name.split("_")[0]
     if did in FIXED_PRIVATE:
         return "見積内訳は公開に載せない"
     if INTERNAL_NOTE in text and did not in PUBLIC_INTERNAL:
         return "社内向けの頁で、公開に載せられる社内向けの文書の一覧に無い"
+    if root is not None and did in PUBLIC_INTERNAL:
+        import estimate
+        if pathlib.PurePosixPath(rel).suffix != ".html":
+            return "本文の金額を確かめられない形のファイル（案件概要は HTML だけを載せる）"
+        if not (root / "docs").is_dir():
+            return "案件の原本が無く、本文の金額を確かめられない"
+        if not fictional_names(root):
+            return "参画者の表に架空の印が無い（個人の名前を持つ）"
+        n = len(set(estimate.public_hits(root, text)))
+        if n:
+            return f"本文に、単金・見積か、出してよいと決まっていない金額がある（{n} 種類。spec_check の K5 が場所を出す）"
     return ""
 
 
@@ -188,11 +218,12 @@ def private_items(d: dict, fictional: bool = False) -> list[str]:
     return [x for x in holds_private(d) if not (fictional and x == NAME_ITEM)]
 
 
-UNDECIDED = re.compile(r"(TBD|未定|未決|-|ー|―|なし|無し|N/?A)", re.I)   # 原本の決まりで「決まっていない」語。理由がこれだけなら欠けと同じ
+# 原本の決まりで「決まっていない」語。理由がこの語で始まる（未定です・確認中のため）か、記号と「なし」だけなら欠けと同じ
+UNDECIDED = re.compile(r"(?:TBD|未定|未決|未確定|確認中|検討中|調整中|要確認|保留).*|(?:なし|無し|N/?A|[-ー―—?？.．…・])[。.\s]*|[-ー―—?？.．…・。\s]+", re.I | re.S)
 
 
 def reason_ok(v) -> bool:
-    """理由が書いてあるか（文字で、空白や「決まっていない」語だけでない）。"""
+    """理由が書いてあるか（文字で、空白だけでも「決まっていない」語で始まってもいない）。"""
     return isinstance(v, str) and bool(v.strip()) and not UNDECIDED.fullmatch(v.strip())
 
 

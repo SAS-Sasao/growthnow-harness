@@ -1141,12 +1141,16 @@ RATE_WORD_RES = [(w, _word_re(w)) for w in RATE_WORDS]
 
 
 def rate_hits(text: str, values: set[float]) -> list[str]:
-    """文の中の単金らしいもの（言い方と数）。数は書き方（万円・千円・全角・漢数字・空白入り）によらず円にして比べる（tools/money.py）。"""
+    """文の中の単金らしいもの（言い方と数）。数は書き方によらず円にして比べる（tools/money.py）。除くのは、数える物の名詞が直に
+    続く数（160 万件）だけで、月・人・時間が続く数（160 万 月額）は単金と読む。"""
     t = money.flat(text)
     hits = [w for w, rx in RATE_WORD_RES if rx.search(t)]
-    said = {v for _form, vals in money.amounts(t, is_flat=True) for v in vals} if values else set()
+    if not values:
+        return hits
+    said = money.yen_values(t)
     for v in values:
-        if v in said or any(re.search(rf"(?<![\d,.]){re.escape(form)}(?![\d,])", t) for form in {f"{v:,}", str(v)}):
+        plain = (m for form in {f"{v:,}", str(v)} for m in re.finditer(rf"(?<![\d,.]){re.escape(form)}(?![\d,])", t))
+        if v in said or any(not money.counted(t, m.end()) for m in plain):
             hits.append(f"{v:,}")
     return hits
 
@@ -1155,6 +1159,10 @@ def rate_hits(text: str, values: set[float]) -> list[str]:
 # 設計の実行の記録・改版の記録・決定・リスクの文にだけある金額は、出してよいと決まっていないので通さない
 PUBLIC_MONEY = (("rfp-items.yaml", ()), ("scope.yaml", ()), ("business-requirements.yaml", ()), ("glossary.yaml", ()),
                 ("plan.yaml", ("purpose", "project_goals")))
+SHOWN_KEYS = {"scope_basis", "method", "cost_basis", "costs"}   # 見積の原本のうち客先向けの文書に出る節。知らない鍵の中の額は出してよい額に数えない
+# 公開に出す文で、同じ文か表の行に数・率があれば止める語（案件概要だけ。客先向けの要件には「値引き 10%」のような業務の決まりがある）
+SECRET_WORDS = re.compile(r"単金|人[月日時] ?(?:の|あたりの?|当たりの?)? ?単価|単価.{0,4}人[月日時]|原価|粗利|(?<!不)利益|マージン|値引|"
+                          r"見積(?:もり)?の?(?:総額|合計|金額|額)")
 
 
 def _texts_in(v):
@@ -1168,28 +1176,61 @@ def _texts_in(v):
         yield v
 
 
-def public_hits(root: pathlib.Path, text: str) -> list[str]:
-    """公開に出す社内向けの文書（案件概要）の本文にある、載せてはいけない金額（言い方と書いてある文字）。単金に加えて、
-    客先向けの文書に出ている金額のほかは全部止める（出してよい物だけを通す）。原本が読めないときは比べられないので止める。"""
-    def read(p: pathlib.Path):
-        return yaml.safe_load(p.read_text(encoding="utf-8"))
+def secret_values(est: dict) -> set[int]:
+    """公開に出してはいけない額（円）: 単金に加えて、原価・粗利・積み・提示額の目安と、見積の合計（計画値・算出）・算出の内訳。"""
+    m = internal_model(est)
+    calc_ = est.get("calculated") if isinstance(est.get("calculated"), dict) else {}
+    vals = {m["plan_amount"], m["calc"]["amount"], num(calc_.get("amount"))}
+    vals |= {v["amount"] for v in m["calc"]["by_phase"].values()}
+    vals |= {num(r.get("amount")) for k in ("by_phase", "by_type") for r in calc_.get(k) or [] if isinstance(r, dict)}
+    vals |= internal_values(est, m["plan_amount"])
+    return {round(v) for v in vals if v and v >= 10000} | public_values(est)
+
+
+def _estimate_for_public(root: pathlib.Path) -> tuple[dict, str]:
+    """(見積の原本, 比べられない理由)。名前の違う見積（estimate.yml など）しか無いときは、「見積が無い」とみなさない。"""
     path = est_path(root)
+    if path.is_file():
+        est = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return (est if isinstance(est, dict) else {}), ""
+    odd = [p.name for p in (pathlib.Path(root) / "docs").rglob("*") if re.fullmatch(r"(?i)estimate.*\.ya?ml", p.name) and "templates" not in p.parts]
+    return {}, f"見積の原本（{DEFAULT_EST}）が無く、似た名前の {'・'.join(sorted(odd))} がある。名前を直さないと単金と比べられない" if odd else ""
+
+
+def public_hits(root: pathlib.Path, text: str) -> list[str]:
+    """公開に出す社内向けの文書（案件概要）の本文（HTML のままでよい）にある、載せてはいけない金額。決まりは 2 つ。
+    (a) 単金・原価・粗利・見積の合計と同じ値の数は、書き方や続く語に依らず止める（数える物の名詞が直に続く数だけ除く）
+    (b) SECRET_WORDS の語と同じ文か表の行にある数と率は止める。通貨の付いた数は、客先向けの文書に出ている額でなければ止める
+    原本が読めない・見積が見つからないときは比べられないので止める。"""
     try:
-        est = read(path) if path.is_file() else {}
-        est = est if isinstance(est, dict) else {}
-        ok = set(_shown_costs(est))
-        shown = [t for _w, t in customer_texts(est)]
+        est, why = _estimate_for_public(root)
+        if why:
+            return [why]
+        shown = [t for w, t in customer_texts(est) if re.split(r"[.\[]", w)[0] in SHOWN_KEYS]
         for name, keys in PUBLIC_MONEY:
             for p in sorted((pathlib.Path(root) / "docs/01-requirements").rglob(name)):
-                doc = read(p)
+                doc = yaml.safe_load(p.read_text(encoding="utf-8"))
                 doc = {k: doc.get(k) for k in keys} if keys and isinstance(doc, dict) else doc
                 shown += list(_texts_in(doc))
-    except (OSError, UnicodeDecodeError, yaml.YAMLError) as ex:
+        secret = secret_values(est)
+    except (OSError, UnicodeDecodeError, yaml.YAMLError, TypeError, ValueError, KeyError, AttributeError) as ex:
         return [f"見積か要件の原本が読めず、金額を確かめられない（{type(ex).__name__}）"]
-    values = public_values(est)
-    ok |= {v for t in shown for _form, vals in money.amounts(t) for v in vals}
-    ok -= values
-    return rate_hits(text, values) + [form for form, vals in money.amounts(text) if not ok.intersection(vals) and not values.intersection(vals)]
+    ok = {("USD" if c.get("currency") == "USD" else "円", v) for c in mask_costs(est.get("costs") or []) if isinstance(c, dict)
+          for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    ok |= {(x.currency or "円", v) for t in shown for x in money.numbers(t) if x.currency or re.search("[万億]", x.form) for v in x.values}
+    hits: list[str] = []
+    for s in money.sentences(text):
+        hits += [w for w, rx in RATE_WORD_RES if rx.search(s)]
+        near = SECRET_WORDS.search(s)
+        for x in money.numbers(s, is_flat=True):
+            same = sorted(secret.intersection(x.values)) if x.currency in ("", "円") and not x.counted else []
+            if same:
+                hits.append(f"{int(same[0]):,}")
+            elif near and not x.counted and not x.loose:
+                hits.append(f"{near[0]}…{x.form}")
+            elif x.currency and not any((x.currency, v) in ok for v in x.values):
+                hits.append(x.form)
+    return hits
 
 
 # ---- 社内用の見積内訳（tools/render_slides.py の estimate_internal が表にする）

@@ -8,6 +8,7 @@
   確かめられたとき（--repo と gh の API。site_private）だけ載せ、入口の index.html に一覧の帯を入れる。公開のとき・
   確かめられないときに止める印（STOP。単金・見積・個人の名前を持つ文書に「出す」の行がある）の行があれば失敗する
   （統括 2026-12-25。backlog 121 のオーナーの決め）
+- 公開に載せられない物が main にあれば失敗する。開いている PR にあれば、その PR のプレビューだけを外して知らせ、配信は続ける
 
 使い方（workflow docs-pages の中で呼ぶ）:
     python tools/build_pages.py --main main/deliverables --preview 12=pr12/deliverables:"要件定義 1 回目" --out _site --repo o/r
@@ -105,19 +106,26 @@ def _copy_listed(src: Path, dst: Path, private: bool) -> tuple[list[str], list[s
     return copied, stops
 
 
-def gate_files(out: Path) -> list[tuple[str, str]]:
-    """公開の木（名前が _ で始まらないファイル）に入った社内向けの文書を外す。(外したファイル, 理由)。"""
+def gate_files(tree: Path, root: Path) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """公開の木（名前が _ で始まらないファイル）に入った社内向けの文書を外す。root は案件の原本の場所。
+    (止めるもの, 外すだけでよいもの)。外すだけでよいのは、出さないと決めた案件概要の古い版（止めると、前に出した版が載ったままになる）。"""
     import tailor
-    hits = []
-    for p in sorted(out.rglob("*")):
-        if not p.is_file() or p.name.startswith("_") or any(x.startswith("_") for x in p.relative_to(out).parts[:-1]):
+    stop, stale = [], []
+    for p in sorted(tree.rglob("*")):
+        rel = p.relative_to(tree)
+        if not p.is_file() or any(x.startswith("_") for x in rel.parts):
             continue
-        text = p.read_text(encoding="utf-8", errors="ignore") if p.suffix == ".html" else ""
-        why = tailor.public_file_gate(p.relative_to(out).as_posix(), text)
+        did = p.name.split("_")[0]
+        old = tailor.closed_row(root, did) if did in tailor.PUBLIC_INTERNAL else ""
+        why = old or tailor.public_file_gate(rel.as_posix(), p.read_text(encoding="utf-8", errors="ignore") if p.suffix == ".html" else "", root)
         if why:
             p.unlink()
-            hits.append((p.relative_to(out).as_posix(), why))
-    return hits
+            (stale if old else stop).append((rel.as_posix(), why))
+    return stop, stale
+
+
+def _say(found: list[tuple[str, str]]) -> str:
+    return "・".join(f"{r}: {w}" for r, w in found)
 
 
 def private_bar(files: list[str]) -> str:
@@ -134,10 +142,13 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
     (out / ".nojekyll").write_text("", encoding="utf-8")
     stops: list[str] = []
     main_private: list[str] = []
+    blocked: list[tuple[str, str]] = []
+    stale: list[tuple[str, str]] = []
+    # 公開の関門（tools/tailor.py の public_file_gate）。非公開のサイトでも、名前が _ で無い物は公開の扱いで見る
     if main and main.is_dir():
         shutil.copytree(main, out, dirs_exist_ok=True, ignore=INTERNAL)
-        main_private, s_ = _copy_listed(main, out, private)
-        stops += s_
+        main_private, stops = _copy_listed(main, out, private)
+        blocked, stale = gate_files(out, main.resolve().parent)
     listed: list[tuple[str, str]] = []
     for number, src, title in previews:
         if not src.is_dir():
@@ -145,12 +156,17 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
         dst = out / "pr" / number
         shutil.copytree(src, dst, ignore=INTERNAL)
         _c, s_ = _copy_listed(src, dst, private)
-        stops += [f"pr/{number}/{x}" for x in s_]
+        bad, old = gate_files(dst, src.resolve().parent)
+        stale += [(f"pr/{number}/{r}", w) for r, w in old]
+        if bad or s_:   # 1 本の確認依頼の誤りで、承認済みの文書とほかの確認依頼の配信を止めない。このプレビューだけを外して知らせる
+            shutil.rmtree(dst)
+            why = _say(bad + [(x, "公開のサイトに出せない社内向けの文書に「出す」の行がある") for x in s_])
+            print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: {why}")
+            continue
         for page in dst.rglob("*.html"):
             depth = len(page.relative_to(dst).parts) - 1
             _inject(page, preview_bar(number, title, "../" * (depth + 2)))
         listed.append((number, title))
-    blocked = gate_files(out)   # 公開の関門（tools/tailor.py の public_file_gate）。非公開のサイトでも、名前が _ で無い物は公開の扱いで見る
     index = out / "index.html"
     if not index.exists():
         index.write_text('<!doctype html><html lang="ja"><head><meta charset="utf-8">'
@@ -161,9 +177,11 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
     bar = index_bar(listed) + private_bar(main_private)
     if bar:
         _inject(index, bar)
+    if stale:
+        print(f"build_pages: 出さないと決めた社内向けの文書の古い版を外した（{_say(stale)}）。リポジトリのファイルも消す", file=sys.stderr)
     if blocked:
-        print("build_pages: 公開の木に入れられない社内向けの文書を外した（" + "・".join(f"{r}: {w}" for r, w in blocked)
-              + "）。目録の audience とテーラリングの行を直す", file=sys.stderr)
+        print(f"build_pages: 公開の木に入れられない社内向けの文書を外した（{_say(blocked)}）。目録の audience とテーラリングの行、本文を直す",
+              file=sys.stderr)
     if stops:
         print("build_pages: リポジトリか Pages のサイトが公開、または公開の範囲を確かめられないのに、単金・見積・個人の名前を持つ"
               f"社内向けの文書に「出す」の行がある（{'・'.join(stops)}）。テーラリングの行を消すか、非公開にして確かめられるようにする",

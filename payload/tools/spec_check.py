@@ -1962,7 +1962,7 @@ def check_rate_exposure(repo: "Repo", rep: Report):
         if any(x.startswith("_") for x in rel.parts[:-1]):
             continue
         if p.name.split("_")[0] in opened:     # 公開に出す社内向けの文書は、出してよいと分かる金額だけを通す（公開の関門と同じ判定）
-            hits = estimate.public_hits(repo.root, _out_text(p))
+            hits = estimate.public_hits(repo.root, p.read_text(encoding="utf-8", errors="ignore") if p.suffix == ".html" else _out_text(p))
         else:
             hits = estimate.rate_hits(_out_text(p), values)
         if hits:

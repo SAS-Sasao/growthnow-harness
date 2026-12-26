@@ -206,20 +206,44 @@ def _columns(cat, inputs):
     return [[i for _, _, i in sorted(v)] for _, v in sorted(got.items())]
 
 
+# 運用保守とテストの結果の文書: (番号, 名前, フェーズ, まとまり, 渡す先)
+OPS = [("DOC-O01", "運用・保守設計書", "運用保守", "運用と保守", ("DOC-O02", "DOC-O11")), ("DOC-O02", "運用手順書", "運用保守", "運用と保守", ("DOC-O11",)),
+       ("DOC-O03", "操作マニュアル", "運用保守", "運用と保守", ("DOC-O11",)), ("DOC-O11", "引継ぎ一覧", "運用保守", "運用と保守", ()),
+       ("DOC-T21", "テスト結果報告書", "テスト", "", ("DOC-P16",))]
+OPS_FROM = (("DOC-R02", "DOC-O01"), ("DOC-D01", "DOC-O01"), ("DOC-D22", "DOC-O02"), ("DOC-D23", "DOC-O03"), ("DOC-T01", "DOC-T21"))   # 前からある文書からの線
+
+
 def _grown(cat, kind):
-    """了承の後に目録へ足す文書の写し。held: ほかの箱に含める 1 冊 ／ ops: 運用保守とテストの結果の文書（後で足す見込み）。"""
+    """目録に文書を足した写し。held: ほかの箱に含める 1 冊 ／ ops: 運用保守とテストの結果の文書（目録に有る文書と線は足さない）。"""
     c = copy.deepcopy(cat)
     if kind == "ops":
-        ops = lambda i, name, feeds=(): {"id": i, "name": name, "phase": "運用保守", "map_group": "運用と保守", "feeds": [{"to": t, "what": "内容"} for t in feeds]}   # noqa: E731
-        c["documents"] += [ops("DOC-O01", "運用・保守設計書", ("DOC-O02", "DOC-O11")), ops("DOC-O02", "運用手順書", ("DOC-O11",)),
-                           ops("DOC-O03", "操作マニュアル", ("DOC-O11",)), ops("DOC-O11", "引継ぎ一覧"),
-                           {"id": "DOC-T21", "name": "テスト結果報告書", "phase": "テスト", "feeds": [{"to": "DOC-P16", "what": "完了の根拠"}]}]
-        for src, to in (("DOC-R02", "DOC-O01"), ("DOC-D01", "DOC-O01"), ("DOC-D22", "DOC-O02"), ("DOC-D23", "DOC-O03"), ("DOC-T01", "DOC-T21")):   # 前からある文書からの線
-            d = next(d for d in c["documents"] if d["id"] == src)
-            d["feeds"] = [*(d.get("feeds") or []), {"to": to, "what": "内容"}]
+        have = {d.get("id") for d in c["documents"]}
+        c["documents"] += [{"id": i, "name": n, "phase": ph, **({"map_group": g} if g else {}), "feeds": []} for i, n, ph, g, _ in OPS if i not in have]
+        by = {d.get("id"): d for d in c["documents"]}
+        for src, to in [(i, t) for i, *_, tos in OPS if i not in have for t in tos] + list(OPS_FROM):
+            fed = by[src].get("feeds") or []
+            if to not in [f["to"] if isinstance(f, dict) else f for f in fed]:
+                by[src]["feeds"] = [*fed, {"to": to, "what": "内容"}]
     else:
         c["documents"].append({"id": "DOC-Z01", "name": "足した仕様書", "phase": "基本設計", "map": False, "map_with": kind})
     return c
+
+
+def _before_ops(cat):
+    """運用保守とテストの結果の文書が無いときの目録（その文書と、そこへの線を外す）。"""
+    ids = {i for i, *_ in OPS}
+    c = copy.deepcopy(cat)
+    c["documents"] = [d for d in c["documents"] if d.get("id") not in ids]
+    for d in c["documents"]:
+        if d.get("feeds"):
+            d["feeds"] = [f for f in d["feeds"] if (f["to"] if isinstance(f, dict) else f) not in ids]
+    return c
+
+
+@pytest.mark.parametrize("kind", ["DOC-T02", "ops"])
+def test_文書を足した写しで_番号は二重にならない(tmp_path, kind):
+    ids = [d["id"] for d in _grown(case(tmp_path, "A"), kind)["documents"]]
+    assert sorted({i for i in ids if ids.count(i) > 1}) == []
 
 
 @pytest.mark.parametrize("inputs", [None, [RFP]], ids=["入力なし", "RFP"])
@@ -227,6 +251,7 @@ def _grown(cat, kind):
 def test_目録に文書を足しても_前からある箱の列と上下の順は変わらない(tmp_path, kind, inputs):
     """了承した並び（2026-12-25）を、字が下限を割らない限り保つ。並びは費用（交わり・曲がり・長さ）で選び直されるので、1 冊で入れ替わった。"""
     cat = case(tmp_path, "A")
+    cat = _before_ops(cat) if kind == "ops" else cat   # 運用保守の文書は目録に入ったので、外した目録を「足す前」にする
     before, after = _columns(cat, inputs), _columns(_grown(cat, kind), inputs)
     old = {i for col in before for i in col}
     assert [x for x in ([i for i in col if i in old] for col in after) if x] == before

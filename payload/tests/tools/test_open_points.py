@@ -87,3 +87,16 @@ def test_全部決まったらPJ計画書のスライドに_空の表でなく�
 def test_図の部品も_案件概要と同じ決まりで数える():
     fig = dg.render_figure("scope", {"scope": {"in_scope": [{"item": "受注"}], "items": SETTLED + OPEN}}, doc_id="T")
     assert "未決 2）" in fig and _shown(fig, SETTLED) == []
+
+
+@pytest.mark.parametrize("point,want", [
+    ({"status": "決定済み"}, True), ({"status": "決定済"}, True), ({"status": "決定"}, True), ({"status": "削除"}, True),
+    ({"answer": {"text": "5 種"}}, True), ({"decided_on": "2027-05-21"}, True),
+    ({"status": "決定待ち"}, False), ({"status": "決定前"}, False), ({"status": "未決"}, False), ({}, False),
+    ({"answer": "TBD"}, False), ({"answer": "TBD（営業に確かめる）"}, False), ({"decided_on": "TBD"}, False),
+    ({"answer": {"source": "", "text": "", "answered_on": "", "by": ""}}, False),
+])
+def test_決まったと読めない物は未決のまま残す(point, want):
+    """迷うときは未決の側に倒す（本当の未決を客先に見せないほうが害が大きい）。"""
+    import req_model
+    assert req_model.settled({"id": "Q-01", "question": "q", **point}) is want

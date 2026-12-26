@@ -1556,6 +1556,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         out.append(pos)
         toc.append((1, "", "この文書の位置づけ", "position"))
     next_sec: dict[str, int] = {}   # 章ごとに、次に振る節の番号（章の原本の見出し・「2.1」の部が同じ番号の並びを使う）
+    repeated = repeated_names(d, parts, srcs)   # 章をまたいで同じになる節の名前（同じ原本を何章にも分けて出す文書）
     for p in d.get("parts") or []:
         no = part_no(p["part"])
         lv = 2 if "-" in no else 1
@@ -1632,14 +1633,21 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
             sub = f"{no}-{k}"
             anchor = f'p{p["part"]}-{k}'
             name = str(p.get("section_name") or title_of(rel, srcs[rel]))   # 節の名前（目録の section_name。無ければ原本の題）
-            out.append(f'<h3 id="{esc(anchor)}"><span class="no">{esc(sub)}</span>{esc(name)}</h3>')   # 原本の場所は社内の _trace.html にだけ出す
-            toc.append((lv + 1, sub, name, anchor))
+            # 章の節が 1 つだけで、名前がほかの章と同じになるときは、節の見出しを出さない（中身の見出しに章の続きの番号を振る）
+            lone = len(rels) == 1 and not lead_secs and "decisions" not in (p.get("summaries") or []) and name in repeated
+            if lone:
+                out.append(f'<span id="{esc(anchor)}"></span>')   # ほかの文書や表からのリンク先は残す
+            else:
+                out.append(f'<h3 id="{esc(anchor)}"><span class="no">{esc(sub)}</span>{esc(name)}</h3>')   # 原本の場所は社内の _trace.html にだけ出す
+                toc.append((lv + 1, sub, name, anchor))
             if rel.endswith("inquiries.yaml") and d["id"] != INQ_DOC:   # 問合せの全量は問合せ一覧（オーナー 2026-12-20）
                 out.append(f'<p class="fig-note">全量は問合せ一覧（{INQ_DOC}。発注元に渡す Excel）を参照。ここは同じ原本から作った写し</p>')
             body = body_html(rel, srcs[rel], old_figure=not has_figs, part=p)
             if lv == 1:   # 目次は 3 段まで（「2.1」の部の中の項目の見出しには番号を振らない）
-                body, subs = number_h4(body, sub, anchor)
-                toc += [(lv + 2, n_, t_, a_) for n_, t_, a_ in subs]
+                body, subs = number_h4(body, no if lone else sub, anchor)
+                if lone and subs:
+                    next_sec[no] = len(subs)
+                toc += [(lv + (1 if lone else 2), n_, t_, a_) for n_, t_, a_ in subs]
             out.append(body)
         if "decisions" in (p.get("summaries") or []):   # 決定の記録は要約だけ。詳細は決定の記録（DOC-P14）の Excel
             dec = next((v for r, v in srcs.items() if r.endswith("decisions.yaml") and isinstance(v, dict)), None)
@@ -1665,6 +1673,20 @@ MAP: dict = {}                  # 成果物の関連の図の中身（doc_map.mo
 REF = REFS.Refs()               # 根拠の ID → 文書の名前と節（render が作り直す）
 DESIGN = DB.Model()             # 設計の原本（一覧の表・個別の設計書。render が作り直す）
 H4_RE = re.compile(r'<h4(?: id="[^"]*")?>(.*?)</h4>')   # 原本の項目の見出し（PJ の運営の節は id と「1. 」つき）
+
+
+def repeated_names(d: dict, parts: dict, srcs: dict) -> set[str]:
+    """原本を出す章のあいだで 2 回以上になる節の名前。生成器が組む表の章（view など）は節を持たないので数えない。"""
+    seen: dict[str, int] = {}
+    for p in d.get("parts") or []:
+        if any(p.get(k) for k in ("view", "see_only", "flow_view", "dm_view")):
+            continue
+        for rel in parts.get((d["id"], str(p["part"])), []):
+            if "decisions" in (p.get("summaries") or []) and rel.endswith("decisions.yaml"):
+                continue
+            name = str(p.get("section_name") or title_of(rel, srcs[rel]))
+            seen[name] = seen.get(name, 0) + 1
+    return {k for k, v in seen.items() if v > 1}
 
 
 def part_no(part) -> str:

@@ -29,6 +29,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import source_yaml as yaml  # noqa: E402
+import deliverable_paths as DP  # noqa: E402
 import id_shapes  # noqa: E402
 import legacy  # noqa: E402
 import tailor  # noqa: E402
@@ -149,9 +150,18 @@ def secret_lines(text: str) -> list[tuple[int, str]]:
     return sorted(out.items())
 
 
+def place_of(d: dict) -> str:
+    """文書の置き場所（納める成果物のフォルダ）。置き場所は tools/deliverable_paths.py の定数と関数から引く。"""
+    if d.get("builtin") == "review":
+        return f"各成果物のフォルダの {DP.REVIEW}/"
+    if d.get("per_level"):   # 段ごとに 1 ファイル。段のフォルダは中身の段で決まる
+        return f"{DP.join(DP.OUT, DP.STAGES['T'])}/（テストの段のフォルダ）/{DP.dir_name(d)}/"
+    return f"{DP.join(DP.OUT, DP.doc_dir(d))}/"
+
+
 def handover_rows(hand: dict, catalog: dict, risks: dict) -> list[dict]:
     """引き渡す物の全件: 作る成果物（目録）・文書でない物（原本）・残っている課題（課題管理簿）。"""
-    out = [{"id": _s(d.get("id")), "kind": "文書", "name": _s(d.get("name")), "place": "成果物一覧"}
+    out = [{"id": _s(d.get("id")), "kind": "文書", "name": _s(d.get("name")), "place": place_of(d)}
            for d in _rows(catalog.get("documents"))
            if not (tailor.excluded(d) or tailor.internal(d) or d.get("supplement") or d.get("status") == "廃止" or d.get("id") == HANDOVER_DOC)]
     out += [{"id": _s(r.get("id")), "kind": _s(r.get("kind")), "name": _s(r.get("name")), "place": _s(r.get("place"))} for r in _rows(hand.get("items"))]

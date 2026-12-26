@@ -1077,6 +1077,19 @@ def test_手順の機能がどの操作にも出なければ知らせる():
     assert not [m for c, m in sf.operation_problems(d, ents, screens) if word in m]
 
 
+@pytest.mark.parametrize("n", [1, 2, 5, 11, 20])
+def test_円筒の字は_印刷しても上の縁の弧に重ならない(n):
+    """本物の Excel で測ると、印刷のときに字は 0.907 倍、図形の高さは 0.85 倍になる。行の多い円筒ほど字がはみ出し、1 行目が弧に重なっていた。"""
+    d, ents, _ = _design_data()
+    d["functions"]["items"][0]["backend"]["steps"] = [{"entity": f"表{i}", "op": "C"} for i in range(n)]
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    can = next(s for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data" and s["lines"][0] == "表0 C")
+    assert len(can["lines"]) == n
+    arc = 12.0   # 弧の下の端。字の枠は、弧の下の端から下の縁の弧の上の端（6pt 上）まで
+    room = (can["h"] - arc - arc / 2) * 0.85
+    assert room >= n * 13.04 * 0.907 + 1.0, (room, n * 13.04 * 0.907)
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

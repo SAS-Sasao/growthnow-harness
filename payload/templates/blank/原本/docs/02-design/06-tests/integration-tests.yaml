@@ -20,6 +20,8 @@ items:
   patterns:
   - id: P1
     name: ここに名前を書く
+    links:
+    - ここにつながりを書く
     steps:
     - ここに手順を書く
     input:

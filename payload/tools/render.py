@@ -11,10 +11,11 @@
 
 - どの YAML がどの文書のどの章になるかは、各 YAML の meta.renders_to が決める（harness-design §5）
 - meta の無い YAML は、目録の expects（想定）で章に入れ、目次に「meta なし」と出す
-- 置き場所: deliverables/ の直下に入口（index.html = 成果物一覧）と DOC-X01 の Excel。各文書は成果物 ID の工程の文字で
-  00-共通（X）・10-PJ管理（P）・20-要件定義（R）・30-設計（D）・40-テスト（T）・50-実装（B）・60-インフラ（I）の下の
-  文書ごとのフォルダ {成果物 ID}_{短い名前}/ に置く（決まりは tools/deliverable_paths.py）。
-  補足資料（目録の `supplement: true`。デジタル庁の様式に流し込んだ文書）は 99-補足資料 に置き、成果物一覧と関連の図には出さない（オーナー指摘 99）
+- 置き場所: deliverables/ の直下に入口（index.html = 成果物一覧）と DOC-X01 の Excel。各文書はフェーズに沿う工程のフォルダ
+  00-共通（X）・10-PJ管理（P）・20-要件定義（R）・30-設計（D）・40-テスト（T）・50-実装（B）・60-移行（目録の folder: migration）の下の
+  文書ごとのフォルダ {成果物 ID}_{短い名前}/ に置く。インフラ（I）は目録の phase の工程。設計とテストは工程の下に段のフォルダ
+  （31-基本設計・41-単体テスト…）を挟む（決まりは tools/deliverable_paths.py）。
+  補足資料（目録の `supplement: true`。デジタル庁の様式に流し込んだ文書）は 00-共通/補足資料 に置き、成果物一覧と関連の図には出さない（オーナー指摘 99）
   同じ文書の HTML・Word・Excel は同じフォルダ。共通の CSS・JS は deliverables/assets/
 - 入口（deliverables/index.html）には、成果物一覧と逆向きの目次（文書 → 章 → 元の YAML）を出す
 - 表の ID は、定義のある行（id="id-{ID}"）へのリンクにする（同じ文書か、他の文書の HTML）
@@ -30,6 +31,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import html
 import itertools
@@ -40,7 +42,7 @@ import subprocess
 import sys
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 
 import design_books as DB
@@ -52,6 +54,7 @@ import infra_docs
 import import_base as IB
 import inquiries as INQ
 import people
+import kickoff
 import pj_manage
 import plan_docs
 import refs as REFS
@@ -62,6 +65,7 @@ import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
 import fig_zoom
+import made_files as MF
 import render_forms
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -70,7 +74,7 @@ CATALOG = "docs/documents.yaml"
 TRACE = "_trace.html"   # 社内向け: 文書 → 章 → 元の YAML（人が読む面には原本の YAML を出さない）
 OUT = DP.OUT
 ENV_RECORD = "docs/00-project/environments.yaml"   # 環境の記録（インフラのチームが書き、tools/deploy_gate.py が読む）
-OLD_OUTS = ("docs/rendered",)   # 前の置き場所。残っていれば render が消す（移した旨を出す）
+OLD_OUTS = ("docs/rendered",)   # 前の置き場所。道具が作った物が残っていれば render が消す（移した旨を出す）
 GENERATED = (".html", ".docx", ".xlsx", ".pptx", ".css", ".js")
 VER_RE = __import__("re").compile(r"_v\d+案?(?=[.\s<\"]|$)")
 
@@ -85,12 +89,13 @@ TITLES = {
     "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書", "changes.yaml": "変更管理台帳",
     "operations.yaml": "運用・保守設計", "ops-procedures.yaml": "運用手順", "user-manual.yaml": "操作マニュアル", "handover.yaml": "引継ぎ一覧",
     "test-results.yaml": "テスト結果",
+    "acceptance-tests.yaml": "受入テスト",
 }
 render_forms.YAML_TITLES.update(TITLES)   # 文の中の「…yaml」を文書の中の名前に置き換える（人が読む面に YAML を出さない）
 # 項目名の日本語の見出し（無いものはキーのまま出す）
 LABELS = {
     "subsystem": "サブシステム",   # tools/subsystems.py（分けた版では名前で出す）
-    "id": "ID", "name": "名前", "title": "題名", "text": "本文", "kind": "種類", "source": "出典", "route": "行き先",
+    "id": "ID", "name": "名前", "names": "名前の扱い（架空の印）", "title": "題名", "text": "本文", "kind": "種類", "source": "出典", "route": "行き先",
     "handling": "扱い", "reason": "理由", "requests": "要望", "target_roles": "対象", "process": "業務フロー",
     "problem": "課題", "change": "変えること", "as_is": "今", "to_be": "これから", "system_scope": "システムの範囲",
     "br": "業務要件", "fn": "機能要件", "nf": "非機能要件", "inputs": "入力", "outputs": "出力", "rules": "決まり",
@@ -120,7 +125,7 @@ LABELS = {
     "common_assumptions": "共通の前提", "assumed_total": "仮の合計", "dates": "日付", "decides_here": "ここで決めること",
     "deliverables": "成果物", "milestones": "マイルストーン", "quality": "品質", "subject": "状態を持つ単位",
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
-    "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "yes": "当てはまる例", "no": "当てはまらない例",
+    "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "no": "番号",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
     "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
@@ -131,13 +136,24 @@ LABELS = {
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
     "places": "拠点", "on_overview": "全体図に描く", "on_overview_note": "全体図に描かない理由",
+    # PJ 開始前の取り決め（docs/00-project/kickoff.yaml）と、見積の社内の前提（estimate.yaml の pricing）
+    "agile_checks": "契約前の確認", "agreed_on": "合意した日", "agreed_with": "合意した相手", "agreements": "合意の状態",
+    "approve_within": "承認の期限", "attach": "置き場所と知らせ方", "overdue": "期限を過ぎたとき", "pm": "PJ 管理ツール",
+    "revise_within": "指摘があったときの再提出", "pricing": "値付けの前提", "margin_rate": "利益率の想定", "cost_ratio": "原価の割合",
 }
 # 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
 LABELS.update({"work": "作業", "maker": "作る担当がすること", "checker": "確認する担当がすること", "decide": "決める人", "deploy": "反映の仕方", "object": "発注元の異議"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
 FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"}}
+# 受入テスト仕様書（DOC-T09。docs/02-design/06-tests/acceptance-tests.yaml）
+FILE_LABELS["acceptance-tests.yaml"] = {"policy": "受入テストの進め方", "who": "受入テストを行う人", "support": "開発側の支え",
+                                        "accept": "受け入れの判定", "items": "シナリオ", "process": "業務", "actor": "行う人",
+                                        "criteria": "合否の基準"}
 FILE_LABELS["plan.yaml"] = {"development": "開発計画", "stages": "工程", "progress": "進捗管理", "delay": "遅れと行き詰まりの扱い", "escalate": "上に上げる基準", "release": "引き渡し", "merge": "反映の条件", "optional": "必要なときだけ"}
+FILE_LABELS["glossary.yaml"] = {"yes": "当てはまる例", "no": "当てはまらない例"}   # no は、ほかの原本では番号
+FILE_LABELS["migration-design.yaml"] = {"no": "段"}
+FILE_LABELS["impact-reviews.yaml"] = {"on": "確かめた日"}   # 影響の確かめの記録
 # フェーズ完了台帳（tools/phase_close.py）。phases は業務要件では「業務の区分」なので、このファイルでは別の見出し
 FILE_LABELS["phases.yaml"] = {
     "phases": "フェーズ", "conditions": "完了の条件", "phase": "フェーズ", "status": "状態", "gate": "フェーズゲート",
@@ -158,10 +174,17 @@ FILE_LABELS["migration-runbook.yaml"] = {
 LABELS.update({"screens_excluded": "要らないとした共通の画面", "fn_from": "機能の出どころ", "replaced_by": "置き換え先"})
 # 2026-12-24 システム化業務フロー（手順の screen・data の上書き）
 LABELS.update({"screen": "画面", "counterpart": "相手"})
+LABELS.update({"on": "確かめた日"})   # 影響の確かめの記録（impact-reviews の on。YAML 1.1 で真偽値に化けないよう引用符で囲む）
+LABELS.update({"ran": "回した記録", "with": "回した相手"})   # 外部結合のパターンの回した記録（ran の with・on・result）
+LABELS.update({"partners": "相手と環境", "window": "相手の窓口", "ready": "相手の準備"})   # 外部結合テストの原本（external-tests.yaml）
 LABELS.update({"short_purpose": "目的の要点"})   # 成果物定義書の記載の定義（tools/deliverable_spec.py）
 # 2026-12-20 インフラ方針書・インフラ設計書（tools/infra_docs.py。前からある見出しは変えない）
 for _k, _v in infra_docs.LABELS.items():
     LABELS.setdefault(_k, _v)
+# 2026-12-25 案件概要（DOC-X05）の受け入れの窓口・影響の確かめの記録・参画の記録（schemas.md）
+LABELS.update({"onboarding": "受け入れ", "origin": "起点", "fingerprint": "起点の中身の指紋", "joined_on": "参画の日",
+               "first_task_on": "最初の作業の日", "answers": "1 週目の問いの値", "purpose_scope": "目的と範囲を説明できる",
+               "open_items": "まだ決まっていないことを知っている", "unclear": "分からなかったこと"})
 # 原本の形（各 Skill の references/schemas.md）の項目のうち、上の表に無いもの（backlog 166。無いと英字の項目名のまま出る）。
 # 上の表にある項目は変えない。項目を原本の形に足したら、ここにも足す（tests/tools/test_render_labels.py が見る）
 SCHEMA_LABELS = {
@@ -200,7 +223,7 @@ SCHEMA_LABELS = {
     "on_error": "異常時の処理", "on_fail": "失敗時の対応", "op": "操作", "open_inquiries": "未回答の問合せ",
     "open_issues": "残る課題", "ops": "操作", "options": "選択肢", "over": "超過時", "page": "ページ送り",
     "pairs_with": "対になる段", "paper": "紙の扱い", "parallel_run": "並行稼働", "partner": "相手先", "pass_rate": "合格率",
-    "path": "パス", "patterns": "テストのパターン", "pending": "回答待ちの問合せ", "per_unit": "単位工数", "period": "期間",
+    "path": "パス", "patterns": "テストのパターン", "pending": "回答待ちの問合せ", "per_unit": "単位工数", "split_from": "分けた元の作業", "period": "期間",
     "person": "担当者", "phase_kinds": "フェーズの種類", "pk": "主キー", "plan": "移行計画の行", "plan_end": "完了（予定）",
     "plan_start": "開始（予定）", "pr": "変更の確認依頼 No.", "precondition": "前提条件", "privacy": "個人情報の扱い",
     "project_goals": "PJ の目標", "protection": "データの保護", "rate": "単価", "rates": "単価", "ratio": "比率",
@@ -299,6 +322,7 @@ h2{font-size:1.3rem;line-height:1.4;margin:3rem 0 .75rem;padding-top:.75rem;bord
 h2 .no{color:var(--accent);margin-right:.5em;font-variant-numeric:tabular-nums}
 h3{font-size:1.05rem;margin:2rem 0 .25rem}h4{font-size:.95rem;margin:1.5rem 0 .25rem}
 .lead{color:var(--muted);margin:0 0 1rem}
+.fresh{display:flex;flex-wrap:wrap;gap:.35rem 1.5rem;margin:.5rem 0 1.5rem;padding:.5rem .75rem;border:1px solid var(--border2);border-radius:4px;background:var(--bg2);font-size:13px}
 .cover{display:grid;grid-template-columns:repeat(auto-fit,minmax(12rem,1fr));gap:.75rem 2rem;margin:1rem 0 2rem;padding:1rem 0;
 border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
 .cover div{min-width:0}.cover dt{font-size:12px;color:var(--muted)}.cover dd{margin:0;font-weight:700;overflow-wrap:anywhere}
@@ -478,7 +502,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
                 rel = str(p.relative_to(root))
                 if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, REVIEW_ANALYSIS, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリング・レビュー指摘の社内の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
                     out[rel] = REV.gate_words(load(p)) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出す
-    return out
+    return kickoff.attach(out)   # PJ 開始前の取り決めを PJ 計画の原本に添える（PJ 計画書のコミュニケーションの節。tools/kickoff.py）
 
 
 def assign(catalog: dict, srcs: dict[str, dict]) -> tuple[dict, set[str]]:
@@ -554,7 +578,7 @@ def source_date(root: pathlib.Path) -> str:
 
 def cover_version(ver: str, status: str) -> str:
     """表紙の版。成果物一覧の版・改版履歴と同じ doc_version の結果から作る（タグ名は出さない）。"""
-    return f"{ver}（{'承認済' if status == '承認済' else '承認前'}）"
+    return f"{ver}（{status if status in ('承認済', '未着手') else '承認前'}）"
 
 
 def git_lines(root: pathlib.Path, *a) -> list[str] | None:
@@ -579,6 +603,8 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
     """
     pf = tag_prefix(d)
     tags = [t for t in (git_lines(root, "tag", "-l", f"{pf}/v*", "--sort=-v:refname") or []) if t.strip()]
+    src = level_source(d)
+    lv = _level_state(root, src) if src else ""   # 段の仕様書: シナリオの原本が無いか 0 本なら、ほかの原本が承認の時のままでも承認済にしない
     latest = tags[0] if tags else ""
     n = 0
     if latest:
@@ -586,6 +612,9 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
             n = int(latest.split("/v", 1)[1].split(".")[0])
         except ValueError:
             n = 0
+    if lv:
+        return REV.label(n + 1, draft=True), lv, latest
+    rels = history_rels(d, rels)   # 段のシナリオの原本も承認のタグの時点に有り、変わっていないときだけ承認済
     if latest and rels:
         inside = all(git_lines(root, "cat-file", "-e", f"{latest}:{r}") is not None for r in rels)
         diff = git_lines(root, "diff", "--name-only", latest, "--", *rels)
@@ -593,6 +622,44 @@ def doc_version(root: pathlib.Path, d: dict, rels: list[str]) -> tuple[str, str,
         if inside and diff is not None and not any(x.strip() for x in diff) and not any(x.strip() for x in (dirty or [])):
             return REV.label(n), "承認済", latest
     return REV.label(n + 1, draft=True), "作成中", latest
+
+
+def level_source(d: dict) -> str:
+    """テストの段の仕様書（test_level がある文書）の、段のシナリオの原本（root からの相対パス）。段の仕様書でなければ空。
+    目録の文書の parts の expects のうち、段を返す所（level_cover.SOURCE）にあるファイルを引く（2 つ目の表を作らない）。"""
+    import level_cover
+    if not d.get("test_level"):
+        return ""
+    names = set(level_cover.SOURCE.values())
+    return next((str(e) for p in d.get("parts") or [] if isinstance(p, dict)
+                 for e in p.get("expects") or [] if posixpath.basename(str(e)) in names), "")
+
+
+def _level_state(root: pathlib.Path, src: str) -> str:
+    """段のシナリオの原本 src に生きたシナリオがあれば ""（版の決め方のとおり）。無いか 0 本なら「未着手」。
+    外部結合で、前の版の形として結合テストから外部結合に数えた分があれば「作成中」。"""
+    import level_cover
+
+    def live(rel):
+        try:
+            x = yaml.safe_load((root / rel).read_text(encoding="utf-8")) or {}
+        except (OSError, yaml.YAMLError):
+            return []
+        return [i for i in (x.get("items") or []) if isinstance(i, dict) and i.get("status") != "削除"] if isinstance(x, dict) else []
+
+    if live(src):
+        return ""
+    if posixpath.basename(src) == level_cover.SOURCE["外部結合"]:
+        inner = posixpath.join(posixpath.dirname(src), level_cover.SOURCE["内部結合"])
+        if level_cover.scenario_levels({"items": live(inner)}, None)["moved"]:
+            return "作成中"
+    return "未着手"
+
+
+def history_rels(d: dict, rels: list[str]) -> list[str]:
+    """改版履歴の行を決める原本。段の仕様書は段のシナリオの原本も足す（その原本がまだ無かったタグの版の行を出さない）。"""
+    src = level_source(d)
+    return rels + [src] if src and src not in rels else rels
 
 
 def file_stem(d: dict, ver: str) -> str:
@@ -1266,13 +1333,14 @@ def screen_flow_note(screens: list) -> str:
             f'<th class="c-long" scope="col">行き先の画面</th></tr></thead>{rows_}</table></div>')
 
 
-def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
-    """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
+@contextlib.contextmanager
+def file_labels(rel: str):
+    """この原本を描く間だけ、原本ごとの見出し（FILE_LABELS）に替える。HTML・Word・発注元の様式（render_forms）で使う。"""
     over = FILE_LABELS.get(pathlib.PurePosixPath(rel).name, {})
     saved = {k: LABELS.get(k) for k in over}
     LABELS.update(over)
     try:
-        return _body_html(rel, doc, old_figure, part)
+        yield
     finally:
         for k, v in saved.items():
             if v is None:
@@ -1281,12 +1349,20 @@ def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = 
                 LABELS[k] = v
 
 
+def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
+    """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
+    with file_labels(rel):
+        return _body_html(rel, doc, old_figure, part)
+
+
 def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     if not isinstance(doc, dict) or doc.get("_broken"):
         return '<p class="empty">この節の内容を読み込めなかった（作り直しが必要）</p>'
     out = []
     if old_figure and pathlib.PurePosixPath(rel).name == "architecture.yaml":
         out.append(svg_diagram(doc, TITLES["architecture.yaml"]))
+    if rel == kickoff.FILE:   # PJ 開始前の取り決め → PJ 運営ガイドライン（社内向け）の章（tools/kickoff.py）
+        return kickoff.guide_html(list((part or {}).get("keys") or [k for k, _ in kickoff.CHAPTERS]), doc, _FIG_DATA, esc, table)
     if plan_docs.kind_of(rel):   # 全体テスト計画・移行計画（文＋表＋図の節。tools/plan_docs.py）
         return plan_docs.section_html(plan_docs.kind_of(rel), doc, esc, table, figure=_figure, name=render_forms.flat, part=part,
                                       data=_FIG_DATA)
@@ -1300,7 +1376,7 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
     if (part or {}).get("always"):   # 原本に項目が無くても出す章（開発計画の既定の節）
         items = list(items) + [(k, None) for k in (part.get("keys") or []) if k not in doc]
     for key, val in items:
-        if key in ("meta", "diagram") or (only and key not in only) or key in skip:
+        if key in ("meta", "diagram", kickoff.ATTACH) or (only and key not in only) or key in skip:
             continue
         if key == "overview" and pathlib.PurePosixPath(rel).name == "business-requirements.yaml":
             continue   # 業務全体図の設定（図と直後の表に出す。tools/business_overview.py）
@@ -2121,43 +2197,44 @@ def document_docx(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
                 continue
             if p.get("figures") or (pathlib.PurePosixPath(rel).name == "architecture.yaml" and diagram_model(src)):
                 doc.add_paragraph("この章の図は HTML 版にある（Word には入れていない）")
-            for key, val in src.items():
-                if key in ("meta", "diagram", "master_schedule") or key in (p.get("skip_keys") or []):   # 大日程は部の先頭の表に出した
-                    continue
-                if key == "overview" and pathlib.PurePosixPath(rel).name == "business-requirements.yaml":   # 業務全体図の設定
-                    continue
-                if key != "items":
-                    doc.add_heading(LABELS.get(key, key), level=3)
-                if isinstance(val, list) and val and all(isinstance(x, dict) for x in val) and prose_mode(key, val, p, src):
-                    prose_docx(doc, val)   # 前提・制約・目的など: 箇条書きの文（HTML と同じ判断）
-                elif isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
-                    cols = columns(val)
-                    if len(cols) <= int(lay.get("max_table_cols", 6)):
-                        t = doc.add_table(rows=1, cols=len(cols))
-                        labels = [LABELS.get(c, c) for c in cols]
-                        for j, c in enumerate(cols):
-                            t.rows[0].cells[j].text = labels[j]
-                            for run in t.rows[0].cells[j].paragraphs[0].runs:
-                                run.bold = True
-                        for r in val:
-                            cells = t.add_row().cells
+            with file_labels(rel):
+                for key, val in src.items():
+                    if key in ("meta", "diagram", "master_schedule") or key in (p.get("skip_keys") or []):   # 大日程は部の先頭の表に出した
+                        continue
+                    if key == "overview" and pathlib.PurePosixPath(rel).name == "business-requirements.yaml":   # 業務全体図の設定
+                        continue
+                    if key != "items":
+                        doc.add_heading(LABELS.get(key, key), level=3)
+                    if isinstance(val, list) and val and all(isinstance(x, dict) for x in val) and prose_mode(key, val, p, src):
+                        prose_docx(doc, val)   # 前提・制約・目的など: 箇条書きの文（HTML と同じ判断）
+                    elif isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
+                        cols = columns(val)
+                        if len(cols) <= int(lay.get("max_table_cols", 6)):
+                            t = doc.add_table(rows=1, cols=len(cols))
+                            labels = [LABELS.get(c, c) for c in cols]
                             for j, c in enumerate(cols):
-                                cells[j].text = text_of(r.get(c))
-                        DL.fit_table(doc, t, layout=lay, labels=labels)
-                        ST.word_table(t, id_col=cols.index("id") if "id" in cols else None, size=lay.get("font_size"))
-                    else:   # 列が多いと Word では読めないので、1 件ずつ「項目 | 値」の表にする
-                        for r in val:
-                            doc.add_paragraph(str(r.get("id", "")), style="Heading 4")
-                            t = doc.add_table(rows=0, cols=2)
-                            for c in cols:
-                                if c != "id" and r.get(c) not in (None, "", []):
-                                    cells = t.add_row().cells
-                                    cells[0].text, cells[1].text = LABELS.get(c, c), text_of(r.get(c))
-                            if t.rows:
-                                DL.fit_table(doc, t, layout=lay, header=False)
-                                ST.word_table(t, header=False, label_col=True, size=lay.get("font_size"))
-                else:
-                    doc.add_paragraph(text_of(val))
+                                t.rows[0].cells[j].text = labels[j]
+                                for run in t.rows[0].cells[j].paragraphs[0].runs:
+                                    run.bold = True
+                            for r in val:
+                                cells = t.add_row().cells
+                                for j, c in enumerate(cols):
+                                    cells[j].text = text_of(r.get(c))
+                            DL.fit_table(doc, t, layout=lay, labels=labels)
+                            ST.word_table(t, id_col=cols.index("id") if "id" in cols else None, size=lay.get("font_size"))
+                        else:   # 列が多いと Word では読めないので、1 件ずつ「項目 | 値」の表にする
+                            for r in val:
+                                doc.add_paragraph(str(r.get("id", "")), style="Heading 4")
+                                t = doc.add_table(rows=0, cols=2)
+                                for c in cols:
+                                    if c != "id" and r.get(c) not in (None, "", []):
+                                        cells = t.add_row().cells
+                                        cells[0].text, cells[1].text = LABELS.get(c, c), text_of(r.get(c))
+                                if t.rows:
+                                    DL.fit_table(doc, t, layout=lay, header=False)
+                                    ST.word_table(t, header=False, label_col=True, size=lay.get("font_size"))
+                    else:
+                        doc.add_paragraph(text_of(val))
     cp = doc.core_properties
     cp.title, cp.author, cp.last_modified_by = d["name"], render_forms.GENERATOR, render_forms.GENERATOR
     cp.created = cp.modified = cp.last_printed = render_forms.stamp(today)
@@ -2538,18 +2615,47 @@ def generated_files(out: pathlib.Path) -> list[pathlib.Path]:
                   and not internal_dir(out, p))
 
 
+def others(out: pathlib.Path, keep) -> list[str]:
+    """out の下の、いま作る物（keep）でないファイル。_ で始まるフォルダの下・移動の記録・開いている間の一時のファイルは除く。"""
+    found = [p for p in out.rglob("*") if p.is_file() and not p.name.startswith(("~$", ".")) and not internal_dir(out, p)]
+    return sorted(x for x in (p.relative_to(out).as_posix() for p in found) if x not in keep and x != DP.MOVED)
+
+
+def made_record(root: pathlib.Path, out: pathlib.Path) -> dict[str, str] | None:
+    """作った物の記録。記録は deliverables/ の物だけを持つので、ほかの出力先・前の置き場所では None（文書の中の印で見分ける）。"""
+    return MF.read(root) if out.resolve() == (root / OUT).resolve() else None
+
+
+def made_places(root: pathlib.Path, catalog: dict | None = None, flat: bool = False) -> DP.MadePlaces:
+    """今の目録（サブシステムごとに分けた版 catalog を含む）と、Git にある前の目録から、道具が作り得る置き場所と名前。"""
+    def catalogs():
+        yield catalog or {}
+        yield render_forms.load_catalog(root)[0]
+        yield from DP.past_catalogs(root)
+    return DP.MadePlaces(catalogs(), flat)
+
+
+def split_others(root: pathlib.Path, out: pathlib.Path, keep, catalog: dict | None = None) -> tuple[list[str], list[str]]:
+    """いま作る物でないファイルを、（道具が作った古い物, 残す物）に分ける（見分け方は tools/made_files.py）。"""
+    rest, record = others(out, keep), made_record(root, out)
+    possible = made_places(root, catalog, flat=out in old_outs(root))
+    old = {x for x in rest if MF.own(out, x, record, possible)}
+    return sorted(old), [x for x in rest if x not in old]
+
+
+def old_outs(root: pathlib.Path) -> list[pathlib.Path]:
+    return [root / o for o in OLD_OUTS if (root / o).is_dir()]
+
+
 def clear_old(root: pathlib.Path, out: pathlib.Path) -> list[str]:
-    """前の置き場所（docs/rendered/）に残った生成物を消す。出力先が既定（deliverables/）のときだけ。消したファイルの一覧。"""
+    """前の置き場所（docs/rendered/）に残った、道具が作った物を消す。出力先が既定（deliverables/）のときだけ。消したファイルの一覧。"""
     if out.resolve() != (root / OUT).resolve():
         return []
     moved = []
-    for old in OLD_OUTS:
-        d = root / old
-        if not d.is_dir():
-            continue
-        for p in generated_files(d):
-            moved.append(str(p.relative_to(root)))
-            p.unlink()
+    for d in old_outs(root):
+        for x in split_others(root, d, ())[0]:
+            moved.append((d / x).relative_to(root).as_posix())
+            (d / x).unlink()
         for sub in sorted((x for x in d.rglob("*") if x.is_dir()), key=lambda x: len(x.parts), reverse=True):
             if not any(sub.iterdir()):
                 sub.rmdir()
@@ -2568,6 +2674,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
            base_stamp: bool = True) -> dict:
     """slides: build（formats に pptx を持つ文書のスライドを作る。原本と生成器が作った時から変わっていなければ作り直さない）・
     plan（作らずに置き場所だけ決める。--check が使う）。office_fit: off（既定）・auto（PowerPoint があれば測って直す）。"""
+    gap = DP.legend_gap()
+    if gap:   # 段の表の無い目録のまま作ると、phase で決まる文書（インフラ）を 90-その他 に作る。1 つも作らずに止める
+        raise DP.MigrationError(gap)
     today = today or source_date(root)
     catalog, notes = render_forms.load_catalog(root)
     if slides != "plan" and out.resolve() == (root / OUT).resolve():   # 前の構成の案件は、作る前に移す（tools/deliverable_paths.py）
@@ -2578,6 +2687,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     srcs = sources(root)
     internal_inq = [r for rel, v in srcs.items() if rel.endswith("inquiries.yaml") and isinstance(v, dict)
                     for r in v.get("items") or [] if INQ.is_internal(r)]
+    dropped: list[str] = []          # 要らなくなって消した社内用のファイル
     internal_files: list[str] = []   # 社内用のファイル（一覧には出さないが、古い生成物として消さない）
     srcs = {rel: INQ.client_view(v) if rel.endswith("inquiries.yaml") else v for rel, v in srcs.items()}   # 客先向けの成果物に内部の行を出さない
     parts, no_meta = assign(catalog, srcs)
@@ -2601,10 +2711,11 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     slide_plan: list = []
     slide_revs: dict = {}   # 文書 ID → 改版履歴の行（--check がスライドの作った元と比べる）
     slide_res: dict = {}
-    helpers = {"text_of": text_of, "columns": columns, "labels": LABELS}
+    helpers = {"text_of": text_of, "columns": columns, "labels": LABELS, "file_labels": file_labels}
     made: dict[str, list[str]] = {}
     rels_of: dict[str, list[str]] = {}
     builtin = None
+    onboarding_doc = None   # 案件概要（DOC-X05。tools/onboarding.py。backlog 132）
     review_doc = None   # レビュー指摘表（成果物ごとの Excel の台帳。tools/review_sheet.py。オーナー指摘 111）
     plan = []
     trimmed: dict[str, dict] = {}   # テーラリングで節を絞る文書のスライドの作り方
@@ -2635,6 +2746,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             continue
         if d.get("builtin") == "review":
             review_doc = d
+            continue
+        if d.get("builtin") == "onboarding":   # 案件概要（社内向け）: 全部の原本から作る。中身は tools/onboarding.py。他の文書の後で作る
+            onboarding_doc = d
             continue
         if d.get("builtin") == "definitions":   # 成果物定義書: 元は目録・テーラリング・記載の定義（中身は tools/deliverable_spec.py）
             import deliverable_spec as DS_
@@ -2668,7 +2782,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         if tag_ and rels:   # 2 版目からの版に、改版の記録（種別・承認者）の欠けや食い違いがあれば黙らず出す
             warnings += [f"{d['id']}: {m}" for m in REV.doc_problems(root, rev_recs, tag_.split("/")[0], int(re.findall(r"\d+", tag_)[0]),
                                                                     d["id"], rels, PEOPLE.by_id, status_ == "承認済")]
-        revs = REV.rows(root, d["id"], tag_prefix(d), rels, (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
+        revs = REV.rows(root, d["id"], tag_prefix(d), history_rels(d, rels), (ver, status_), today, PEOPLE.name, rev_recs)   # 改版履歴（全部の形式に同じ行）
         render_forms.REVISIONS = REV.table_rows(revs)
         cover = cover_version(ver, status_)
         fmts = d.get("formats") or ["html"]
@@ -2840,8 +2954,10 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                     if internal_inq:
                         warnings += [f"{d['id']}: {w}" for w in inquiries_xlsx({"items": internal_inq}, inner, today, d, lists, title="内部回答")]
                         internal_files.append(inner.relative_to(out).as_posix())
-                    else:
-                        inner.unlink(missing_ok=True)
+                    elif inner.is_file() and MF.own(out, inner.relative_to(out).as_posix(), made_record(root, out),
+                                                          made_places(root, catalog)):
+                        inner.unlink()
+                        dropped.append(inner.relative_to(out).as_posix())
                     break
                 if rel.endswith("decisions.yaml") and isinstance(srcs[rel], dict) and not srcs[rel].get("_broken"):
                     name = f"{stem}.xlsx"   # 決定の記録: 全件の一覧（他の文書は要約だけを出し、ここを参照させる）
@@ -2926,6 +3042,37 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         warnings += [f"{builtin['id']}: {w}" for w in deliverables_xlsx(dl_rows, catalog, builtin, out / name, today, lists)]
         render_forms.REVISIONS = None
         written.insert(0, (builtin, [name]))
+    if onboarding_doc is not None and onboarding_doc.get("status") != "廃止" and not tailor.excluded(onboarding_doc):
+        import onboarding as OB_
+        d = onboarding_doc
+        name = f"{DP.join(place(d), file_stem(d, ''))}.html"
+        (out / name).parent.mkdir(parents=True, exist_ok=True)
+        doc_of_rel: dict[str, list[str]] = {}
+        for did, rs in rels_of.items():
+            for r in rs:
+                doc_of_rel.setdefault(r, []).append(did)
+        ob_srcs = {**srcs, **OB_.extra_sources(root)}
+        rels_of[d["id"]] = sorted(r for r in ob_srcs if not r.startswith(OB_.RUNS))
+        try:   # 案件概要が作れなくても他の文書は作り、作れない理由をエラーに残す（独立レビュー rev83 の指摘 4）
+            here = posixpath.dirname(name) or "."
+            LINKS.start(name)
+            m_ = OB_.model(ob_srcs, catalog, project, today, made=made, doc_of_rel=doc_of_rel)
+            fig_ = OB_.default_figure(ob_srcs, today)
+            body_, toc_ = OB_.body_html(m_, figure=lambda kind, **kw: link_doc_numbers(fig_(kind, **kw)), map_figure=map_figure_html(name),
+                                        href=lambda did: posixpath.relpath(DOC_HTML[did], here) if did in DOC_HTML else None)
+            about_ = about_html(d)
+            up_ = "../" * (len(pathlib.PurePosixPath(name).parts) - 1)
+            nav_ = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>'
+                    f'{toc_html(([(1, "", "この文書について", "about")] if about_ else []) + toc_)}'
+                    f'<p class="back"><a href="{up_}_trace.html">原本との対応（社内向け）へ</a></p></nav>')
+            pages[name] = page(f'{d["id"]} {d["name"]}', f'<h1>{esc(d["name"])}</h1><p class="lead">{esc(project.get("name", ""))}</p>'
+                               + about_ + body_, nav_, name)
+        except Exception as ex:   # noqa: BLE001  原本の書き方の揺れで落ちた。--check と CI は errors で止まる
+            errors.append(f"{d['id']}: 案件概要を作れなかった（{type(ex).__name__}: {ex}）")
+            pages.pop(name, None)
+        else:
+            made[d["id"]] = [name]
+            written.append((d, [name]))
     # 章の原本に加え、文書ごとの元（each の 1 件 1 ファイルの文書だけが使う原本。例 移行ツール詳細設計書の migration-tools.yaml）も入っている数に
     live = {d["id"] for d in catalog.get("documents") or [] if d.get("status") != "廃止"}
     orphans = sorted(set(srcs) - {r for rs in parts.values() for r in rs} - {r for did, rs in rels_of.items() if did in live for r in rs})
@@ -2968,16 +3115,16 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）をフェーズゲートの呼び名にする
         (out / name).write_text(text if name == TRACE else REV.gate_words(text), encoding="utf-8")
     keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
-    for old in generated_files(out):   # 目録から消えた文書・置き場所の変わった古い生成物を消す（Git で管理するため）
-        if old.relative_to(out).as_posix() not in keep:
-            old.unlink()
+    gone, kept = split_others(root, out, keep, catalog)   # 目録から消えた文書・置き場所の変わった古い生成物は消す。道具が作ったと分からない物は残して知らせる
+    for x in gone:
+        (out / x).unlink()
     for sub in sorted((x for x in out.rglob("*") if x.is_dir() and not internal_dir(out, x / "_")), key=lambda x: len(x.parts), reverse=True):
         if not any(sub.iterdir()):
             sub.rmdir()
     if internal_inq:   # 客先向けの生成物には内部の問合せの ID も出さない（名前が _ で始まる社内用は除く）
         hidden = INQ.numbers_of(internal_inq)
-        for p in generated_files(out):
-            if not any(x.startswith("_") for x in p.relative_to(out).parts):
+        for p in generated_files(out):   # 人が置いた物は書き換えない（出ていれば spec_check の Q5 が止める）
+            if p.relative_to(out).as_posix() in keep and not any(x.startswith("_") for x in p.relative_to(out).parts):
                 INQ.hide_in_file(p, hidden)
     if base_stamp:   # 人が直して返す文書に、作った時の原本の指紋を書く（取り込みで、今の原本と比べる。tools/import_base.py。backlog 185）
         names = [rel for rel in srcs if rel.endswith("stakeholders.yaml")]   # 人の呼び名は全部の文書に出る
@@ -2988,6 +3135,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             for f in fs:
                 if (out / f).suffix in (".xlsx", ".html", ".docx") and (out / f).exists():   # pptx はスライドの生成器が書く
                     IB.write_stamp(out / f, base)
+        if out.resolve() == (root / OUT).resolve():
+            MF.write(root, out, keep)   # 中身を書き終えた後に、作った物の記録を書く
     moved = clear_old(root, out)
     # 記載事項の一覧を丸ごと別の文書に受け持たせた対応表（例: 非機能要求グレード → DOC-R11-IPA）は、その文書が作られていること
     for did, mp in slide_maps.items():
@@ -3006,6 +3155,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
             "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links,
+            "keep": keep, "gone": sorted([*gone, *dropped]), "kept": kept,
             "map_backward": [(MAP["docs"][e["from"]]["name"], MAP["docs"][e["to"]]["name"]) for e in doc_map.backward(MAP)],
             "map_hidden": len(doc_map.layout(MAP)["hidden"]) if MAP.get("order") else 0}
 
@@ -3030,11 +3180,33 @@ def norm(text: str) -> str:
     # 原本へのリンクは比べない。ブランチ名は「req/2026-12-19-…」のように / を含み、CI は切り離した HEAD で作り、
     # remote の無い写しではリンク自体が付かない。リンクの文字（原本のパス）だけ比べる
     text = _re.sub(r'<a href="https://github\.com/[^"]*/blob/[^"]*">(.*?)</a>', r"\1", text)
+    # 作った日で変わる所（案件概要の次のマイルストーン・大日程の今日の線）は比べない。印は tools/onboarding.py の DATED_*
+    import onboarding as _ob
+    text = _re.sub(_re.escape(_ob.DATED_OPEN) + r".*?" + _re.escape(_ob.DATED_CLOSE), "", text, flags=_re.S)
     return _re.sub(r"\d{4}-\d{2}-\d{2}", "", text)
 
 
-def check(root: pathlib.Path, out: pathlib.Path) -> list[str]:
-    """out の生成物が、いま作り直したものと同じか。版（タグで変わる）と原本の日付は比べない。違うものの一覧。"""
+GONE_HEAD = "原本に無い（古い）: "
+
+
+def kept_lines(root: pathlib.Path, out: pathlib.Path, kept: list[str]) -> list[str]:
+    """残した物の知らせ（前の置き場所に残る物も含む）。止めない。"""
+    base = out.relative_to(root).as_posix() if out.is_relative_to(root) else out.as_posix()
+    names = [f"{base}/{x}" for x in kept]
+    if out.resolve() == (root / OUT).resolve():
+        names += [(d / x).relative_to(root).as_posix() for d in old_outs(root) for x in split_others(root, d, ())[1]]
+    return MF.listing(f"警告: {MF.KEPT_HEAD}", names,
+                      f"（要らなければ人が消す。Pages に出さない物は、名前が _ で始まるフォルダに置く。生成物を手で直した物は {OUT}/{DP.INCOMING}/ に置いて取り込む）")
+
+
+def left_lines(out: pathlib.Path, catalog: dict, told) -> list[str]:
+    """前の構成のフォルダに残る、移さないファイルの知らせ。先に別の知らせに出した物（told）は重ねない。止めない。"""
+    return MF.listing(f"警告: {DP.LEFTOVERS_HEAD}", [f"{OUT}/{x}" for x in DP.leftovers(out, catalog) if x not in told])
+
+
+def check(root: pathlib.Path, out: pathlib.Path, kept: list[str] | None = None) -> list[str]:
+    """out の生成物が、いま作り直したものと同じか。版（タグで変わる）と原本の日付は比べない。違うものの一覧。
+    kept を渡すと、道具が作った物ではないファイル（人が置いた物。違いに数えない）を足す。"""
     import tempfile
     with tempfile.TemporaryDirectory() as tmp:
         fresh = pathlib.Path(tmp)
@@ -3045,14 +3217,17 @@ def check(root: pathlib.Path, out: pathlib.Path) -> list[str]:
             why = DP.pending(out, res["catalog"])
             if why:
                 return [why]
+        if kept is not None:
+            kept += split_others(root, out, res["keep"], res["catalog"])[1]
+            if n := MF.outdated(root, out, res["keep"]):   # 止めない（記録が無くても、消さない側に倒れるだけ）
+                print(f"  警告: 作った物の記録（{MF.RECORD}）が成果物と合わない（{n} 件）。render.py を回した後の {MF.RECORD} を、成果物と同じコミットに入れる")
         # フォルダの下まで、deliverables/ からの相対パスで突き合わせる（共通の CSS・JS も比べる）
         want = {p.relative_to(fresh).as_posix(): p for p in generated_files(fresh)}
         have = {p.relative_to(out).as_posix(): p for p in generated_files(out) if p.suffix != ".pptx"}
         diffs = [f"無い: {n}" for n in sorted(set(want) - set(have))] + \
-                [f"原本に無い（古い）: {n}" for n in sorted(set(have) - set(want))]
+                [f"{GONE_HEAD}{n}" for n in split_others(root, out, res["keep"], res["catalog"])[0]]   # 人が置いた物は数えない（main が知らせる）
         diffs += [f"作れない: {e}" for e in res["errors"]]
         # スライドはバイトで比べられないので、作った時の原本の指紋（pptx の文書のプロパティ）を今の原本と比べる
-        want_pptx = {x[1] for x in res["slides"]}
         for did, name, mp, variant in res["slides"]:
             if not (out / name).exists():
                 diffs.append(f"無い: {name}")
@@ -3060,14 +3235,10 @@ def check(root: pathlib.Path, out: pathlib.Path) -> list[str]:
             for why in slides_lib().stale_reasons(root, out / name, mp, revisions=res["slide_revisions"].get(did), variant=variant,
                                                   catalog=res["catalog"]):
                 diffs.append(f"古い: {name}（{why}）")
-        for p in generated_files(out):
-            n = p.relative_to(out).as_posix()
-            if p.suffix == ".pptx" and n not in want_pptx:
-                diffs.append(f"原本に無い（古い）: {n}")
         for n in sorted(set(want) & set(have)):
             if norm(render_forms.text_of_file(want[n])) != norm(render_forms.text_of_file(have[n])):
                 diffs.append(f"中身が違う: {n}")
-        old = [str(p.relative_to(root)) for o in OLD_OUTS if (root / o).is_dir() for p in generated_files(root / o)]
+        old = [x for d in old_outs(root) for x in split_others(root, d, ())[0]]
         if old and out.resolve() == (root / OUT).resolve():
             diffs.append(f"前の置き場所に生成物が残っている（{OLD_OUTS[0]}/ の {len(old)} 件。render.py を回すと消える）")
     return diffs
@@ -3088,9 +3259,17 @@ def main(argv=None) -> int:
         if not out.exists():
             print(f"render --check: {OUT}/ がまだ無い（各チームの最後の段で render.py を回してコミットする）。照合しない")
             return 0
-        diffs = check(root, out)
-        for x in DP.leftovers(out):   # 知らせるだけ（人が置いた物なので、失敗にはしない）
-            print(f"  警告: {DP.LEFTOVERS_HEAD}: {OUT}/{x}")
+        gap = DP.legend_gap()
+        if gap:
+            print(f"render --check: {gap}")
+            return 1
+        kept: list[str] = []
+        diffs = check(root, out, kept)
+        cat = render_forms.load_catalog(root)[0]
+        for x in kept_lines(root, out, kept) + left_lines(out, cat, {*kept, *(d.removeprefix(GONE_HEAD) for d in diffs)}):   # 知らせるだけ（失敗にはしない）
+            print(x)
+        for x in DP.undecided(cat):   # 案件が足した設計・テストの文書に段の項目が無い（独立レビュー 9）
+            print(f"  警告: {x}")
         if diffs:
             print(f"render --check: {out.relative_to(root) if out.is_relative_to(root) else out} が原本と合わない（{len(diffs)} 件）。"
                   "`uv run python tools/render.py --office-fit off` で作り直してコミットする")
@@ -3116,6 +3295,12 @@ def main(argv=None) -> int:
     for k, v in res["forms"].items():
         print(f"  {k}: " + "・".join(f"{a} {b}" for a, b in v.items()))
     for w in res["warnings"]:
+        print(f"  警告: {w}")
+    base = out.relative_to(root).as_posix() if out.is_relative_to(root) else out.as_posix()
+    for x in MF.listing(MF.GONE_HEAD, [*(f"{base}/{x}" for x in res["gone"]), *res["moved"]]) \
+            + kept_lines(root, out, res["kept"]) + left_lines(out, res["catalog"], res["kept"]):
+        print(x)
+    for w in DP.undecided(res["catalog"]):
         print(f"  警告: {w}")
     if res["moved"]:
         print(f"  前の置き場所の生成物 {len(res['moved'])} 件を消した（{OUT}/ に移した。git add -A {OLD_OUTS[0]} {OUT} で記録する）")

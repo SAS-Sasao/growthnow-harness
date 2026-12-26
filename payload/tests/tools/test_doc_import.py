@@ -13,6 +13,7 @@ import doc_import as di
 import render
 
 CATALOG = pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml"
+LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
 FR = """\
 # 機能要件（コメントは書き戻しで消えない）
@@ -47,7 +48,7 @@ def make(tmp: pathlib.Path) -> pathlib.Path:
     (root / "docs").mkdir(parents=True)
     (root / "project.yaml").write_text("project: {name: 試しの案件, business: main}\n", encoding="utf-8")
     shutil.copy(CATALOG, root / "docs/documents.yaml")
-    shutil.copy(CATALOG.parent / "lists.yaml", root / "docs/lists.yaml")
+    shutil.copy(LISTS, root / "docs/lists.yaml")
     for rel, body in {"docs/01-requirements/03-system/functional-requirements.yaml": FR,
                       "docs/01-requirements/shared/inquiries.yaml": INQ}.items():
         p = root / rel
@@ -566,3 +567,16 @@ def test_比べてから書くまでの間に保存が入れば_消さずに止�
     text = (root / INQ_REL).read_text(encoding="utf-8")
     assert "締めは 25 日ですか？" in text and "返品と交換" not in text
     assert "書く直前に変わった" in capsys.readouterr().out
+
+
+def test_段で分ける前の名前の結合テスト仕様書は_今の内部結合テスト仕様書とそのまま比べる(tmp_path):
+    """前の「結合テスト仕様書」（integration-tests.yaml の 1 冊）の名前を見分ける。今の内部結合テスト仕様書も同じ原本の全部のシナリオを
+    載せるので、行はずれない（外部 IF で段を振っていた間は、外部結合の行がずれて取り込める差 76 件が出た。2026-12-25 の試し）。"""
+    import design_books as B
+    catalog = yaml.safe_load(CATALOG.read_text(encoding="utf-8"))
+    old = tmp_path / "DOC-T03_結合テスト仕様書.xlsx"
+    now = tmp_path / "DOC-T03_内部結合テスト仕様書.xlsx"
+    assert [d["id"] for d in di.former_named(catalog, [old, now])] == ["DOC-T03"]
+    # 段は原本で決まる（外部結合は external-tests.yaml。2026-12-25 の決め）ので、前の 1 冊と今の内部結合テスト仕様書は同じ
+    # integration-tests.yaml の全部のシナリオを載せる。分ける前の形で作り直す道は要らない
+    assert not hasattr(di, "before_split") and not hasattr(B, "view_level")

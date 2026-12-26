@@ -150,7 +150,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通と
 
 ## 作る成果物
 
-- 実装のコードとテスト（置き場はこの手順書に書いていない。確かめていない）・受入のエビデンス（`deliverables/50-build/`。E2E のエビデンス）・デプロイのエビデンス（workflow `deploy` の成果物 `deploy-evidence-…`）
+- 実装のコードとテスト（置き場はこの手順書に書いていない。確かめていない）・受入のエビデンス（PR の本文の要件・シナリオ・テストの対応表。テストの成績書は `out/evidence/成績書/{テストの段}/` に出し、Git に入れない）・デプロイのエビデンス（workflow `deploy` の成果物 `deploy-evidence-…`）
 - PoC のコード（`poc/`。凍結した仕様を通らない。そのまま本体には混ぜない）
 
 ## 見本

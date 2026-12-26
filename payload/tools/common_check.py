@@ -20,10 +20,9 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import req_model as RM  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 
 REQ = "docs/01-requirements"
 FILES = {"fr": "03-system/functional-requirements.yaml", "nf": "03-system/nonfunctional-requirements.yaml",

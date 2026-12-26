@@ -534,3 +534,31 @@ def test_読んでから書くまでの間に保存が入れば_消さずに止�
     text = inq.read_text(encoding="utf-8")
     assert "# ほかの人の保存" in text and "案のとおりでよい" not in text
     assert "書く直前に変わった" in capsys.readouterr().out
+
+
+def test_関係ない候補に化けたキーが残っていれば_何も書く前に止まる(tmp_path, capsys):
+    """問合せ一覧への取り込みは最後に走る。そこで初めて止まると、回答・決定・課題・入力の整理だけが書かれた状態で残る。"""
+    root = _root(tmp_path)
+    other = root / IK.INQ.CAND_DIR / "other.yaml"
+    other.parent.mkdir(parents=True, exist_ok=True)
+    other.write_text("items:\n  - {id: C-XX-01, question: 数えるか, examples: {false: 数えない}}\n", encoding="utf-8")
+    _book(root, {"INQ-001": "案のとおり。再設定の画面を用意する。解除は営業所にも任せられますか？"}, extra_row="退職した人のアカウントを止める手段はありますか？")
+    (root / IK.INCOMING / "minutes").mkdir(parents=True, exist_ok=True)
+    (root / IK.INCOMING / "minutes/2027-02-05_要件定義の定例.md").write_text(MINUTES, encoding="utf-8")
+
+    def docs():
+        return {p.relative_to(root).as_posix(): p.read_text(encoding="utf-8") for p in root.glob("docs/**/*.yaml")}
+
+    def waiting():
+        return sorted(p.name for p in (root / IK.INCOMING).rglob("*") if p.is_file() and IK.DONE not in p.parts)
+    before, boxes = docs(), waiting()
+    assert IK.main(["--root", str(root), "--apply", "--no-render"]) != 0
+    out = capsys.readouterr()
+    assert "other.yaml" in out.out + out.err and "Y7" in out.out + out.err
+    assert docs() == before and set(boxes) <= set(waiting())   # 置いたものも受け口に残る
+    # Y7 の行を直せば、同じ取り込みが最後まで通り、候補も一覧に入る
+    other.write_text(other.read_text(encoding="utf-8").replace("false:", "no:"), encoding="utf-8")
+    assert IK.main(["--root", str(root), "--apply", "--no-render"]) == 0
+    rows = [str(x.get("question")) for x in yaml.safe_load((root / IK.FILES["inq"]).read_text(encoding="utf-8"))["items"]]
+    assert "数えるか" in rows and any("退職した人" in q for q in rows) and len(rows) == len(set(rows))
+    assert not list((root / IK.INQ.CAND_DIR).glob("*.yaml"))

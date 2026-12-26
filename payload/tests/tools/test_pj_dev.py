@@ -68,7 +68,8 @@ def test_PJ_の運営の節と混ざらない():
 
 def test_方針のほかは既定が出て_書いた項目が勝つ():
     plan = _plan()
-    assert [r[0] for r in _table(plan, "dev_stages")[2]] == ["①", "②", "③", "④", "⑤", "⑥"]
+    # 既定の工程はフェーズの原本の段（要件定義〜移行の 9。結合・総合・受入を 1 行に束ねない。オーナー 2026-12-25「内部と外部結合の分けは必須」）
+    assert [r[0] for r in _table(plan, "dev_stages")[2]] == ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧", "⑨"]
     for k in pm.GROUPS["development"][1:]:
         assert not [p for p in pm.section_parts(k, plan) if p[0] == "empty"], k
     assert [p for p in pm.section_parts("dev_approach", {}) if p[0] == "empty"]   # 方針だけは案件が書く
@@ -138,7 +139,7 @@ def test_スライドに開発計画の章が出て_記載事項の残りが無�
         assert any(t.startswith(head) for t in titles), head
     n = sum(t.startswith("文書管理") for t in titles)
     assert n <= 6, f"文書管理が {n} 枚（表を 1 つずつ 1 枚にすると余白ばかりになる）"
-    assert sum(1 for s in prs.slides for sh in s.shapes if sh.name.startswith("開発の箱:")) == 6 + 4 + 6
+    assert sum(1 for s in prs.slides for sh in s.shapes if sh.name.startswith("開発の箱:")) == 9 + 4 + 6   # 工程の箱はフェーズの原本の段の 9
     assert rs.toc_mismatches(prs) == []
 
 

@@ -71,9 +71,9 @@ README = f"""# 客先のレビュー指摘表（DOC-P15）
 
 | 置き場所（`{DP.OUT}/` の下） | 中身 |
 |---|---|
-| `{{工程}}/{{文書のフォルダ}}/{DP.REVIEW}/{TEMPLATE_DIR}/` | **空の雛形**。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す |
-| `{{工程}}/{{文書のフォルダ}}/{DP.REVIEW}/{TEMPLATE_DIR}/_DOC-P15_レビュー指摘表_社内_…` | **社内だけ。** 内部レビュー（受託側の中）の指摘の台帳の雛形。客先に渡さない。社内の置き場所で回し、取込は客先の台帳と分けて扱う |
-| `{{工程}}/{{文書のフォルダ}}/{DP.REVIEW}/` | 共有の場から落として取り込んだ、その文書の最新の台帳（`review_sheet.py import --apply` が置く） |
+| `{{工程}}/（{{段}}/）{{文書のフォルダ}}/{DP.REVIEW}/{TEMPLATE_DIR}/` | **空の雛形**。`render.py` が無いときだけ作る。これを共有の場（SharePoint 等）に置いて客先と回す。{{段}} は設計とテストの段のフォルダ（{'・'.join(next(iter(folders.values())) for _, folders in DP.LEVELS.values())} など） |
+| `{{工程}}/（{{段}}/）{{文書のフォルダ}}/{DP.REVIEW}/{TEMPLATE_DIR}/_DOC-P15_レビュー指摘表_社内_…` | **社内だけ。** 内部レビュー（受託側の中）の指摘の台帳の雛形。客先に渡さない。社内の置き場所で回し、取込は客先の台帳と分けて扱う |
+| `{{工程}}/（{{段}}/）{{文書のフォルダ}}/{DP.REVIEW}/` | 共有の場から落として取り込んだ、その文書の最新の台帳（`review_sheet.py import --apply` が置く） |
 | `{DP.REVIEW_SUMMARY_DIR}/{SUMMARY_FILE}` | 全シート集計（成果物ごと・人ごと・全指摘・完了と結論・区分と原因・回と工数・人ごとの工数・品質の指標）。客先と行うレビューだけを数え、工数は発注元・開発側の両方を出す。取り込むたびに作り直す（`tools/review_summary.py`。古いかは `--check`）。客先と共有する |
 | `{DP.REVIEW_SUMMARY_DIR}/{DP.REVIEW_INNER_SUMMARY}` | **社内だけ。** 内部レビューの回と工数・内部で取れた割合・打つ手・内部レビューの指摘。客先には渡さない |
 
@@ -450,7 +450,7 @@ def _people(stakeholders: dict | None, plan: dict | None) -> dict[str, tuple[str
             continue
         shown = next((str(r[k]).strip() for k in ("abbr", "label", "role", "name") if r.get(k) and str(r[k]).strip()), str(r["id"]))
         full = next((str(r[k]).strip() for k in ("role", "label", "name") if r.get(k) and str(r[k]).strip()), "")
-        out.setdefault(shown, (full if full != shown else "", VENDOR if org_layout.side_of(r) == VENDOR else CUSTOMER))
+        out.setdefault(shown, (full if full != shown else "", VENDOR if org_layout.side_or_guess(r) == VENDOR else CUSTOMER))   # 所属が無ければ前と同じ見分け
     for row in (plan or {}).get("team") or [] if isinstance((plan or {}).get("team"), list) else []:
         ws = row.get("who") if isinstance(row, dict) else None
         for w in ws if isinstance(ws, list) else [ws]:
@@ -1870,7 +1870,7 @@ def wbs_changes(plan: dict, idx: list[int], prop: dict[str, dict]) -> tuple[dict
 
 
 def _flow(v) -> str:
-    import yaml
+    import source_yaml as yaml
     return yaml.safe_dump(v, allow_unicode=True, default_flow_style=True, width=1 << 30, sort_keys=False).strip()
 
 
@@ -1878,7 +1878,8 @@ def write_wbs(text: str, new_items: dict[int, dict]) -> str:
     """plan.yaml の文字のうち、wbs.items の狙った行だけを書き換える（他の行・コメント・書き方は変えない）。
     行に steps があれば steps の値だけを、無ければ行が流れの形 {…} なら行ごと、塊の形なら steps の 1 行を足す。
     書いた後に読み直し、狙った行の他が変わっていないことを確かめる（確かめられなければ ValueError）。"""
-    import yaml
+    import source_yaml as yaml
+    before = text
     want = yaml.safe_load(text)
     for i, it in new_items.items():
         want["wbs"]["items"][i] = it
@@ -1904,6 +1905,7 @@ def write_wbs(text: str, new_items: dict[int, dict]) -> str:
             text = text[:k] + f"\n{ind}steps: {_flow(new_items[i]['steps'])}" + text[k:]
     if yaml.safe_load(text) != want:
         raise ValueError("WBS を書いた後の plan.yaml が、狙った行の他も変わっている（書かない）")
+    yaml.check_keys(before, text, "plan.yaml")
     return text
 
 

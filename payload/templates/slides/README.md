@@ -154,7 +154,7 @@ uv run python tools/office_export.py <pptx|docx|xlsx> --out <dir>  # 本物の O
 
 `visual` の `--engine` の既定は `libreoffice`。本物の PowerPoint は `--engine office` か `auto` を指定したときだけ使う（`auto` は Windows の PowerPoint が使えれば office、無ければ LibreOffice）。PowerPoint は WSL のパスを開けないので、`office_export.py` が Windows の `%TEMP%` に写して動かし、終われば消す。
 
-出力先の既定は `<案件>/deliverables/{工程}/{文書 ID}_{短い名前}/`。工程は文書 ID の文字で決める（X 00-共通・P 10-PJ管理・R 20-要件定義・D 30-設計・T 40-テスト・B 50-実装・I 60-インフラ）。
+出力先の既定は `<案件>/deliverables/{工程}/{文書 ID}_{短い名前}/`。工程は文書 ID の文字で決める（X 00-共通・P 10-PJ管理・R 20-要件定義・D 30-設計・T 40-テスト・B 50-実装。インフラ I は目録の phase の工程、移行の計画と手順は 60-移行）。設計とテストは工程の下に段のフォルダを挟む（例 `30-設計/31-基本設計/DOC-D01_方式設計書/`・`40-テスト/40-テスト計画/DOC-T01_全体テスト計画書/`。`tools/deliverable_paths.py`）。
 
 ## 未確認
 

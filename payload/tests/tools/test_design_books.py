@@ -147,35 +147,35 @@ def _render(tmp_path):
 
 def test_一覧の行から1件1ファイルの設計書へリンクし_成果物一覧は件数の1行で一覧へ(tmp_path):
     root, out, res = _render(tmp_path)
-    fn = out / "30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"
-    assert fn.exists() and (out / "30-設計/DOC-D21_機能詳細設計書/FN-003_出荷指示の連携.xlsx").exists()
-    for rel in ("30-設計/DOC-D23_画面詳細設計書/SC-03_受注登録.xlsx", "30-設計/DOC-D25_IF詳細設計書/IF-01_倉庫への出荷指示.xlsx",
-                "30-設計/DOC-D22_バッチ詳細設計書/BT-01_倉庫との連携.xlsx", "30-設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx",
-                "40-テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx", "40-テスト/DOC-T03_結合テスト仕様書/DOC-T03_結合テスト仕様書.xlsx"):
+    fn = out / "30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"
+    assert fn.exists() and (out / "30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-003_出荷指示の連携.xlsx").exists()
+    for rel in ("30-設計/32-詳細設計/DOC-D23_画面詳細設計書/SC-03_受注登録.xlsx", "30-設計/32-詳細設計/DOC-D25_IF詳細設計書/IF-01_倉庫への出荷指示.xlsx",
+                "30-設計/32-詳細設計/DOC-D22_バッチ詳細設計書/BT-01_倉庫との連携.xlsx", "30-設計/32-詳細設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx",
+                "40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx", "40-テスト/43-外部結合テスト/DOC-T08_外部結合テスト仕様書/DOC-T08_外部結合テスト仕様書.xlsx"):   # IT-01 は外部 IF をまたぐので外部結合
         assert (out / rel).exists(), rel
     # 一覧の HTML: 名前の列が主、個別の設計書へ相対のリンク。単体テスト仕様書は テストの工程のフォルダへ
     lst = next(out.rglob("DOC-D11_*.html")).read_text(encoding="utf-8")
-    assert f'href="{urllib.parse.quote("../DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")}"' in lst
-    assert f'href="{urllib.parse.quote("../../40-テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx")}"' in lst
+    assert f'href="{urllib.parse.quote("../../32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")}"' in lst
+    assert f'href="{urllib.parse.quote("../../../40-テスト/41-単体テスト/DOC-T04_単体テスト仕様書/FN-001_受注登録.xlsx")}"' in lst
     assert 'id="id-FN-001"' in lst and ".yaml" not in re.sub(r"<[^>]+>", " ", lst)
     # 一覧の Excel の行から個別のファイルへ（同じ相対のパス）
     ws = load_workbook(next(out.rglob("DOC-D11_*.xlsx")))["1.機能一覧"]
     targets = {c.hyperlink.target for row in ws.iter_rows() for c in row if c.hyperlink is not None and c.hyperlink.target}
-    assert "../DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx" in targets
+    assert "../../32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx" in targets
     # 成果物一覧: 個別の設計書は 1 行（件数つき）で、一覧の HTML へリンク
     idx = (out / "index.html").read_text(encoding="utf-8")
     assert "機能詳細設計書（2 件）" in idx and "テーブル定義書（2 件）" in idx and "単体テスト仕様書（1 件）" in idx
     k = idx.index("機能詳細設計書（2 件）")
     row = idx[idx.rfind("<tr", 0, k): idx.index("</tr>", k)]
-    assert re.search(r'href="30-設計/DOC-D11_機能一覧/DOC-D11_[^"]*\.html"', row), row
-    assert 'href="30-設計/DOC-D21_機能詳細設計書/' not in idx and urllib.parse.quote("機能詳細設計書/") not in idx   # 個別のファイルは並べない
+    assert re.search(r'href="30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_[^"]*\.html"', row), row
+    assert 'href="30-設計/32-詳細設計/DOC-D21_機能詳細設計書/' not in idx and urllib.parse.quote("機能詳細設計書/") not in idx   # 個別のファイルは並べない
 
 
 def test_表紙の目次とシートの見出しが合い_改版履歴と出典がある(tmp_path):
     _, out, _ = _render(tmp_path)
-    books = [p for p in out.rglob("*.xlsx") if len(p.relative_to(out).parts) == 3   # {工程}/{文書}/{ID}_{名前}.xlsx
+    books = [p for p in out.rglob("*.xlsx") if p.parent.name.startswith("DOC-")   # {工程}/{段}/{文書}/{ID}_{名前}.xlsx
              and not p.name.startswith(("DOC-", "_"))]   # 1 件 1 ファイルの設計書（_レビュー の下の台帳は 1 段深い）
-    books += list(out.rglob("DOC-D1*_*.xlsx")) + list(out.rglob("DOC-T03_*.xlsx"))
+    books += list(out.rglob("DOC-D1*_*.xlsx")) + list(out.rglob("DOC-T08_*.xlsx")) + list(out.rglob("DOC-T03_*.xlsx"))
     assert len(books) >= 10
     for p in books:
         assert DB.toc_mismatches(p) == [], p.name
@@ -187,14 +187,17 @@ def test_表紙の目次とシートの見出しが合い_改版履歴と出典�
         # 見出しは表の幅いっぱいに結合する（隣の空のセルへはみ出さない。visual_check E1）
         for ws in [wb[n] for n in wb.sheetnames if n == "表紙" or re.match(r"\d+\.", n)]:
             assert any(str(r).startswith("A1:") for r in ws.merged_cells.ranges), (p.name, ws.title)
-    fn = load_workbook(out / "30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")
+    fn = load_workbook(out / "30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")
     assert [n for n in fn.sheetnames if re.match(r"\d+\.", n)] == [
         "1.概要", "2.入力", "3.処理", "4.出力", "5.業務ルール", "6.バックエンドの処理", "7.使う画面とバッチ", "8.使うエンティティ", "9.エラー", "10.関わる要件"]
-    sc = load_workbook(out / "30-設計/DOC-D23_画面詳細設計書/SC-03_受注登録.xlsx")
+    sc = load_workbook(out / "30-設計/32-詳細設計/DOC-D23_画面詳細設計書/SC-03_受注登録.xlsx")
     assert [n for n in sc.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.レイアウト", "3.項目定義", "4.動き", "5.メッセージ", "6.関わる機能"]
     vals = [str(c.value) for row in sc["3.項目定義"].iter_rows(min_row=5) for c in row if c.value]
     assert "数量" in vals and "1 〜 9999" in vals and "受注.数量" in vals
-    it = load_workbook(out / "40-テスト/DOC-T03_結合テスト仕様書/DOC-T03_結合テスト仕様書.xlsx")["2.パターンと期待値"]
+    # 外部結合テスト仕様書は 1 章が相手と環境、記録の列に相手の確認者がある。内部結合テスト仕様書は記録の 3 列（決め 2026-12-25）
+    xt = load_workbook(out / "40-テスト/43-外部結合テスト/DOC-T08_外部結合テスト仕様書/DOC-T08_外部結合テスト仕様書.xlsx")["3.パターンと期待値"]
+    assert [c.value for c in xt[4]][-4:] == ["結果", "確認日", "確認者", "相手の確認者"]
+    it = load_workbook(out / "40-テスト/42-内部結合テスト/DOC-T03_内部結合テスト仕様書/DOC-T03_内部結合テスト仕様書.xlsx")["2.パターンと期待値"]
     assert [c.value for c in it[4]][-3:] == ["結果", "確認日", "確認者"]
 
 
@@ -221,7 +224,7 @@ def test_check_は個別の設計書のファイルも見る(tmp_path):
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
     assert render.check(root, out) == []
-    target = out / "30-設計/DOC-D23_画面詳細設計書/SC-03_受注登録.xlsx"
+    target = out / "30-設計/32-詳細設計/DOC-D23_画面詳細設計書/SC-03_受注登録.xlsx"
     target.unlink()
     assert any("SC-03_受注登録.xlsx" in d for d in render.check(root, out))
     render.render(root, out, office_fit="off")
@@ -371,7 +374,7 @@ def test_基本設計は業務ごとに_1_業務_1_ファイルで_詳細は詳�
     assert by["共通"]["screens"] == ["SC-01", "SC-02"] and "IF-01" in by["共通"]["interfaces"]            # ログイン・メニュー・業務の無いもの
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
-    base = out / "30-設計/DOC-D03_基本設計書"
+    base = out / "30-設計/31-基本設計/DOC-D03_基本設計書"
     assert sorted(p.name for p in base.glob("*.xlsx")) == sorted(["BP-01_受注.xlsx", "BP-07_マスタ管理.xlsx", "BP-07-1_医療機関マスタ.xlsx", "共通.xlsx"])
     p = base / "BP-01_受注.xlsx"
     assert DB.toc_mismatches(p) == []
@@ -382,20 +385,22 @@ def test_基本設計は業務ごとに_1_業務_1_ファイルで_詳細は詳�
     assert "1. 受注登録（機能一覧 No.1）" in fn and "与信確認" in fn
     assert not any("与信の限度を超えています" in v or "CREDIT_OVER" in v or "金額 > 残り" in v for v in fn)   # エラーの文言・決定表は詳細設計書
     targets = {c.hyperlink.target for ws in wb for row in ws.iter_rows() for c in row if c.hyperlink is not None and c.hyperlink.target}
-    assert "../DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx" in targets and "../DOC-D23_画面詳細設計書/SC-03_受注登録.xlsx" in targets
+    assert "../../32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx" in targets
+    assert "../../32-詳細設計/DOC-D23_画面詳細設計書/SC-03_受注登録.xlsx" in targets
     cover = " ".join(str(c.value) for row in wb["表紙"].iter_rows() for c in row if c.value)
     assert "医療機関の注文を受注として登録し確定する" in cover and "基本設計" in cover
     # 詳細設計書は詳細設計の段の 1 件 1 ファイル。業務の基本設計書へ戻れる
-    d = load_workbook(out / "30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")
+    d = load_workbook(out / "30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")
     assert "詳細設計" in " ".join(str(c.value) for row in d["表紙"].iter_rows() for c in row if c.value)
-    assert "../DOC-D03_基本設計書/BP-01_受注.xlsx" in {c.hyperlink.target for row in d["1.概要"].iter_rows() for c in row if c.hyperlink is not None}
+    assert "../../31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx" in {c.hyperlink.target for row in d["1.概要"].iter_rows()
+                                                                    for c in row if c.hyperlink is not None}
     # 機能一覧の業務の列から業務の基本設計書へ。成果物一覧は「基本設計書（4 件）」の 1 行で業務の一覧へ
     lst = next(out.rglob("DOC-D11_*.html")).read_text(encoding="utf-8")
     assert f'href="{urllib.parse.quote("../DOC-D03_基本設計書/BP-01_受注.xlsx")}"' in lst
     idx = (out / "index.html").read_text(encoding="utf-8")
     k = idx.index("基本設計書（4 件）")
     row = idx[idx.rfind("<tr", 0, k): idx.index("</tr>", k)]
-    assert re.search(r'href="30-設計/DOC-D03_基本設計書/DOC-D03_[^"]*\.html"', row), row
+    assert re.search(r'href="30-設計/31-基本設計/DOC-D03_基本設計書/DOC-D03_[^"]*\.html"', row), row
     top = next(out.rglob("DOC-D03_*.html")).read_text(encoding="utf-8")
     assert f'href="{urllib.parse.quote("BP-07-1_医療機関マスタ.xlsx")}"' in top
     assert render.check(root, out) == []
@@ -456,7 +461,7 @@ def test_データは論理と物理に分け_物理_ER_図は主題領域ごと
     d19 = next(out.rglob("DOC-D19_*.html")).read_text(encoding="utf-8")
     assert d19.count('<figure class="fig"') >= 2 and 'id="fig-er-physical-DA-01"' in d19 and 'id="fig-er-physical-DA-04"' in d19
     assert f'href="{urllib.parse.quote("../DOC-D26_テーブル定義書/EN-001_受注.xlsx")}"' in d19
-    wb = load_workbook(out / "30-設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx")
+    wb = load_workbook(out / "30-設計/32-詳細設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx")
     assert [n for n in wb.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.列", "3.状態の遷移", "4.使う機能"]
     vals = [str(c.value) for row in wb["2.列"].iter_rows() for c in row if c.value]
     assert "customers.customer_code（医療機関）" in vals and "order_no" in vals
@@ -476,3 +481,168 @@ def test_共通の表は_右寄せの値と数の列の見出しに_1_字分の�
     assert [al[x] for x in ("A5", "A6", "C4", "C5", "C6")] == [("right", 1)] * 5
     assert al["D5"] == (None, 0) and al["B5"] == (None, 0) and al["E5"] == ("center", 0)
     assert ws["C6"].alignment.wrap_text and ws["C6"].alignment.vertical == "top"   # 折り返しと上寄せは残る
+
+
+# ---------------------------------------------------------------- テストの段（内部結合・外部結合・総合）
+# 段は原本で決まる: 内部結合は integration-tests.yaml、外部結合は external-tests.yaml、総合は system-tests.yaml（design-docs の schemas.md「テストの段」）
+IT_LEVELS = """
+    meta: {title: 結合テスト, renders_to: [{doc: DOC-T03, part: "1"}]}
+    items:
+      - id: IT-01
+        name: 注文から出荷指示まで（倉庫は模擬）
+        kind: 画面
+        fn: [FN-001, FN-003]
+        screens: [SC-01, SC-03]
+        interfaces: [IF-01]
+        patterns:
+          - {id: P1, name: 模擬の倉庫へ置く, links: ["FN-001→FN-003"], steps: [登録する], input: [数量 1], expected: [出荷指示のファイルが置き場に 1 つ]}
+      - id: IT-02
+        name: 受注の登録と確定
+        kind: 画面
+        fn: [FN-001]
+        screens: [SC-01, SC-03]
+        patterns:
+          - {id: P1, name: 確定する, steps: [登録する], input: [数量 1], expected: [確定になる]}
+"""
+XT_LEVELS = """
+    meta: {title: 外部結合テスト, renders_to: [{doc: DOC-T08, part: "1"}, {doc: DOC-T08, part: "2"}, {doc: DOC-T08, part: "3"}]}
+    partners:
+      - {interface: IF-01, environment: 相手の検証環境, window: 倉庫の受付, schedule: 2027-09 第 2 週, data: 架空の出荷指示 3 行, ready: 検証環境の口と鍵}
+    items:
+      - id: XT-01
+        name: 出荷指示を倉庫管理システムへ送る
+        interfaces: [IF-01]
+        fn: [FN-003]
+        precondition: 確定した受注 1 件
+        patterns:
+          - {id: P1, name: 倉庫へ届く, aspect: 正常, steps: [10 分を待つ], expected: [倉庫の取り込みの記録が 1 行]}
+"""
+ST_LEVELS = """
+    meta: {title: 総合テスト, renders_to: [{doc: DOC-T10, part: "1"}, {doc: DOC-T10, part: "2"}]}
+    items:
+      - id: ST-01
+        name: 電話の注文から出荷指示まで通す
+        processes: [BP-01]
+        patterns:
+          - id: P1
+            name: 受注が出荷指示まで進む
+            outcomes: [BP-01#OC-1]
+            steps:
+              - {flow: BP-01-S01, step: 電話の注文を登録する, expected: [受注が確定し出荷指示が 1 件できる]}
+"""
+TEST_DIR = "40-テスト"
+
+
+def _level_book(out, folder, doc, name, ext="html"):
+    return out / TEST_DIR / folder / f"{doc}_{name}" / f"{doc}_{name}.{ext}"
+
+
+def test_段は原本で決まる_結合テストの原本のシナリオは外部_IF_をまたいでも内部結合テスト仕様書に載る(tmp_path):
+    """外部 IF をまたぐ IT（相手は模擬）も内部結合。外部結合テスト仕様書は external-tests.yaml だけから作る（2026-12-25 の決め）。"""
+    files = {**DESIGN, "docs/02-design/06-tests/integration-tests.yaml": IT_LEVELS,
+             "docs/02-design/06-tests/external-tests.yaml": XT_LEVELS, "docs/02-design/06-tests/system-tests.yaml": ST_LEVELS}
+    root = make(tmp_path, files)
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-20", office_fit="off")
+    assert res["errors"] == [], res["errors"]
+    inner = _level_book(out, "42-内部結合テスト", "DOC-T03", "内部結合テスト仕様書").read_text(encoding="utf-8")
+    outer = _level_book(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書").read_text(encoding="utf-8")
+    system = _level_book(out, "44-総合テスト", "DOC-T10", "総合テスト仕様書").read_text(encoding="utf-8")
+    assert "注文から出荷指示まで（倉庫は模擬）" in inner and "受注の登録と確定" in inner
+    assert "機能のつながりとの対応" in inner   # 4 章（it_links）
+    assert "出荷指示を倉庫管理システムへ送る" in outer and "倉庫の受付" in outer and "2027-09 第 2 週" in outer
+    assert "注文から出荷指示まで" not in outer and "受注の登録と確定" not in outer
+    assert "電話の注文から出荷指示まで通す" in system and "BP-01-S01" in system
+    ws = load_workbook(_level_book(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書", "xlsx"))["3.パターンと期待値"]
+    vals = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    assert "倉庫の取り込みの記録が 1 行" in " ".join(vals) and "相手の確認者" in vals and "確定になる" not in " ".join(vals)
+    ws = load_workbook(_level_book(out, "44-総合テスト", "DOC-T10", "総合テスト仕様書", "xlsx"))["2.手順と期待値"]
+    vals = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    assert "受注が確定し出荷指示が 1 件できる" in " ".join(vals) and "確認者" in vals
+
+
+def test_段の仕様書の目録は段ごとの原本と章を持つ():
+    import yaml
+    cat = yaml.safe_load((pathlib.Path(DB.__file__).resolve().parents[1] / "docs/documents.yaml").read_text(encoding="utf-8"))
+    docs = {d["id"]: d for d in cat["documents"]}
+
+    def parts(i):
+        return [(p.get("view"), p.get("expects") or []) for p in docs[i]["parts"]]
+    assert [v for v, _ in parts("DOC-T03")] == ["it_scenarios", "it_patterns", "it_gherkin", "it_links"]
+    assert [v for v, _ in parts("DOC-T08")] == ["xt_partners", "xt_scenarios", "xt_patterns", "xt_cover"]
+    assert [v for v, _ in parts("DOC-T10")] == ["st_scenarios", "st_steps", "st_cover"]
+    assert all("docs/02-design/06-tests/external-tests.yaml" in e for _, e in parts("DOC-T08"))
+    assert all("docs/02-design/06-tests/system-tests.yaml" in e for _, e in parts("DOC-T10"))
+    assert docs["DOC-T10"]["test_level"] == "総合テスト" and docs["DOC-T10"]["phase"] == "基本設計"
+    assert {"integration-tests.yaml", "external-tests.yaml", "system-tests.yaml", "acceptance-tests.yaml"} <= set(cat["layout"]["docs/02-design"]["06-tests"])
+    std = yaml.safe_load((pathlib.Path(DB.__file__).resolve().parents[1] / "templates/standards/deliverable-definitions.yaml").read_text(encoding="utf-8"))
+    sd = {d["id"]: d for d in std["documents"]}
+    assert [len(sd[i]["parts"]) for i in ("DOC-T03", "DOC-T08", "DOC-T10")] == [4, 4, 3]
+
+
+def test_結合テストの原本の段の欄と_外部_IF_で段を振る道は無い():
+    assert not hasattr(DB, "it_level") and not hasattr(DB, "view_level") and not hasattr(DB, "ALL_LEVELS")
+    import yaml   # 空の原本も段の行を持たない（外部結合と総合は、それぞれの空の原本がある）
+    blank = pathlib.Path(DB.__file__).resolve().parents[1] / "templates/blank/原本/docs/02-design/06-tests"
+    its = yaml.safe_load((blank / "integration-tests.yaml").read_text(encoding="utf-8"))["items"]
+    assert not any("level" in t for t in its)
+    assert (blank / "external-tests.yaml").exists() and (blank / "system-tests.yaml").exists()
+
+
+def test_前の版の形_外部結合の原本が無い案件は_外部_IF_を通る結合テストを外部結合テスト仕様書に載せる(tmp_path):
+    """上げた途端に外部結合が内部結合に混ざらない（段を返す所は level_cover.scenario_levels の 1 つ）。"""
+    root = make(tmp_path, {**DESIGN, "docs/02-design/06-tests/integration-tests.yaml": IT_LEVELS})
+    out = root / "deliverables"
+    res = render.render(root, out, today="2026-12-20", office_fit="off")
+    assert res["errors"] == [], res["errors"]
+    inner = _level_book(out, "42-内部結合テスト", "DOC-T03", "内部結合テスト仕様書").read_text(encoding="utf-8")
+    outer = _level_book(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書").read_text(encoding="utf-8")
+    assert "注文から出荷指示まで（倉庫は模擬）" in outer and "注文から出荷指示まで（倉庫は模擬）" not in inner
+    assert "受注の登録と確定" in inner and "受注の登録と確定" not in outer
+
+
+# ---------------------------------------------------------------- 段の仕様書の版と状態（表紙・html の頭・改版履歴・一覧が同じ 1 つの決め方で出す）
+def _approved_case(tmp_path, its):
+    """結合テストの原本を its にした見本を commit し、spec/v1・req/v1 の承認のタグを打って作る。"""
+    import subprocess
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    root = make(tmp_path, {**DESIGN, "docs/02-design/06-tests/integration-tests.yaml": its})
+    for a in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "v1"], ["tag", "spec/v1"], ["tag", "req/v1"]):
+        subprocess.run(["git", "-C", str(root), "-c", "user.email=t@example.com", "-c", "user.name=t", *a], check=True, capture_output=True)
+    out = root / "deliverables"
+    render.render(root, out, today="2026-12-20", office_fit="off")
+    return out
+
+
+def _four_places(out, folder, doc, name):
+    """(一覧の状態, 一覧の承認済みの版, html の頭の版, Excel の表紙の値, 改版履歴の版の並び)。"""
+    ws = load_workbook(next(out.rglob("DOC-X01_*.xlsx")))["成果物一覧"]
+    head, row = None, None
+    for r in ws.iter_rows(values_only=True):
+        if r and "状態" in [str(c) for c in r]:
+            head = [str(c) for c in r]
+        elif r and r[0] == doc:
+            row = dict(zip(head, r))
+    h = _level_book(out, folder, doc, name).read_text(encoding="utf-8")
+    heads = sorted(set(re.findall(r"v\d+案?（(?:承認済|承認前|未着手)）", h)))
+    wb = load_workbook(_level_book(out, folder, doc, name, "xlsx"))
+    cover = [str(c.value) for r in wb["表紙"].iter_rows() for c in r if c.value is not None]
+    revs = [str(r[0]) for r in wb["改版履歴"].iter_rows(min_row=4, values_only=True) if r and re.match(r"v\d", str(r[0] or ""))]   # 行が無い表は「—」の 1 行
+    return row["状態"], row["承認済みの版"], heads, cover, revs
+
+
+def test_段の仕様書の版と状態は_表紙と_html_の頭と改版履歴と一覧で同じ_書いてある_移し残し_0_本(tmp_path):
+    """書いていない仕様書の表紙に「承認済」と出すと、客先に事実と違うことを伝える。状態は doc_version の 1 か所で決める。
+    書いてある（内部結合: IT-02）・移し残し（外部結合: 前の版の形で外部結合に数えた IT-01）・0 本（外部結合: 外部 IF の IT が無い）。"""
+    out = _approved_case(tmp_path / "a", IT_LEVELS)
+    # 書いてある: 承認のタグから原本が変わっていないので承認済 v1
+    st, ap, heads, cover, revs = _four_places(out, "42-内部結合テスト", "DOC-T03", "内部結合テスト仕様書")
+    assert (st, ap, heads, revs) == ("承認済", "v1", ["v1（承認済）"], ["v1"]) and "v1" in cover
+    # 移し残し: 外部結合の原本がまだ無い。作成中で、版は案。承認の版の行を出さない
+    st, ap, heads, cover, revs = _four_places(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書")
+    assert (st, ap, heads, revs) == ("作成中", None, ["v2案（承認前）"], ["v2案"]) and "v2案" in cover and "v1" not in cover   # 次の版の案（spec/v1 の次）
+    # 0 本: 外部 IF 一覧が承認の時から変わっていなくても未着手。承認の版の行も、承認前の行も出さない
+    only_inner = IT_LEVELS.replace("        interfaces: [IF-01]\n", "")
+    out = _approved_case(tmp_path / "b", only_inner)
+    st, ap, heads, cover, revs = _four_places(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書")
+    assert (st, ap, heads, revs) == ("未着手", None, ["v2案（未着手）"], []) and "v1" not in cover

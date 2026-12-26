@@ -23,9 +23,12 @@ import math
 import re
 import unicodedata
 
+import doc_style as ST
+
 LIST_SHEET = "リスト"
 LINE = 1.3          # 行の高さ ÷ 文字の大きさ
 PAD_PT = 4          # 行の上下の余白（pt）
+HEAD_PAD_PT = 8     # 見出しの行と題の行の上下の余白（pt）。見出しは上下に太い罫があり、本体と同じ余白では字が罫線に触れて見える
 UNIT_PT = 5.25      # Excel の列幅 1（標準の文字 1 つ分 = 7px）を pt にした値
 MAX_ROW_PT = 409    # Excel の行の高さの上限
 
@@ -79,6 +82,16 @@ def lines_needed(text: str, width_chars: float, font_scale: float = 1.0) -> int:
 
 def row_height_pt(lines: int, size_pt: float = 11) -> float:
     return min(MAX_ROW_PT, round(lines * size_pt * LINE + PAD_PT, 1))
+
+
+def date_width(size_pt: float) -> float:
+    """西暦 4 桁の日付（yyyy/m/d）の列に要る幅（Excel の列幅の単位）。足りないと「#######」になって読めない。
+
+    一番幅を取るのは 1 が 1 つだけの 2 桁の月日（2026/12/28）で、BIZ UDPゴシックでは標準も太字も字の大きさの 6.95 倍。
+    本物の Excel（16.0）の PDF で測った入る最小の幅（0.25 刻み。2026-12-25）は 10pt で 10.75・9.5pt で 9.75・9pt で 9.25。
+    等倍なら 10pt で 9.75 だが、横 1 頁に縮めて刷るほど字が幅を食う（縮尺 60% で 10・30% で 10.25・20% 以下で 10.75）。
+    LibreOffice では狭くても入るので、そちらで確かめた値を使わない。測った値に 0.25 の余裕を足し、0.25 刻みに切り上げる。"""
+    return math.ceil((size_pt * 1.075 + 0.25) * 4) / 4
 
 
 def merged_layout(layout: dict | None, sheet: str | None = None) -> dict:
@@ -253,6 +266,51 @@ def grow_wrapped_rows(ws) -> int:
     return n
 
 
+def _header_cells(row, cells: list, anchors: dict) -> list:
+    """見出しの行なら見出しのセル、そうでなければ空。見出しが 2 つ以上隣り合う行（右に線表の日付などが並んでもよい）か、
+    1 列だけの表の見出し。1 つだけで、右に罫のある欄が続くセルは項目名（本体の行）である。"""
+    heads = [c for c in cells if ST.is_excel_header(c)]
+    cols = {c.column for c in heads}
+    right = {c.column: m.max_col if (m := anchors.get((c.row, c.column))) else c.column for c in heads}   # 横に結合した見出しの右の端
+    if any(x + 1 in cols for x in right.values()):
+        return heads
+    if len(heads) == len(cells) == 1 and not any(c.column > max(cols) and c.border.bottom and c.border.bottom.style for c in row):
+        return heads
+    return []
+
+
+def fit_heads(ws) -> int:
+    """表の見出しの行と題の行（doc_style の excel_header・excel_title を当てた行）の高さを、字の大きさと折り返しの行数から決める。
+
+    高さを指定しない行は、開いた側が標準の高さで描き、字が罫線に触れて見える（オーナーが最初に目にする所。backlog 398）。
+    題は行の中央に置く（下に付けると、すぐ下の表の太い罫に触れる）。伸ばすだけで縮めない。隠した列は数えない。様式の体裁の行と、項目名の列だけが見出しの体裁の行（本体）は変えない。変えた行の数を返す。"""
+    from openpyxl.styles import Alignment
+    widths = col_widths(ws)
+    anchors, _ = merges(ws)
+    n = 0
+    for row in list(ws.iter_rows()):
+        cells = [c for c in row if c.value not in (None, "") and width_of(widths, c.column) > 0]
+        if not cells:
+            continue
+        titles = [c for c in cells if ST.is_excel_title(c)]
+        for c in titles:
+            al = c.alignment
+            c.alignment = Alignment(horizontal=al.horizontal, vertical="center", wrap_text=al.wrap_text, indent=al.indent)
+        heads = titles or _header_cells(row, cells, anchors)
+        need = 0.0
+        for c in heads:
+            m = anchors.get((c.row, c.column))
+            lines = 1
+            if m is None or m.max_row == m.min_row:   # 縦に結合したセルの文字は、行をまたいで入る
+                avail = avail_width(widths, anchors, c.row, c.column)
+                lines = lines_needed(c.value, avail, font_size(c) / 11) if c.alignment.wrap_text else str(c.value).count("\n") + 1
+            need = max(need, min(MAX_ROW_PT, round(lines * font_size(c) * LINE + HEAD_PAD_PT, 1)))
+        if need > (ws.row_dimensions[row[0].row].height or 0):
+            ws.row_dimensions[row[0].row].height = need
+            n += 1
+    return n
+
+
 PIC_ROW_PT = 15.0   # 図がかかる行に指定する高さ（96 dpi の 20 px）
 # 本物の Excel の印刷・PDF では、図が行より約 8% 大きく刷られた（実測 2026-12-24・Excel 16.0: 図の縮尺 0.930 と 0.660 に対し行は 0.861 と 0.616）。
 # 画面で足りる高さだけだと PDF で次の行が図の下に隠れるので、1 割の余りを足して行を取る
@@ -313,7 +371,7 @@ def load_lists(root) -> tuple[dict, list[str]]:
     """docs/lists.yaml の lists（名前 → {label, values}）。無ければ空（Excel にプルダウンを付けない）。"""
     import pathlib
 
-    import yaml
+    import source_yaml as yaml
     p = pathlib.Path(root) / "docs/lists.yaml"
     if not p.exists():
         return {}, ["docs/lists.yaml が無い（Excel にプルダウンを付けない）"]

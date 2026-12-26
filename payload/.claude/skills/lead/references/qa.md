@@ -17,7 +17,7 @@
 | # | header | 問い | 選択肢（先頭が既定。既定には「（推奨）」を付ける） |
 |---|---|---|---|
 | Q1 | 入口 | どの入口で始めるか | 初回（RFP・入力から全部を作る）/ 改訂（回答・議事録・上流の版の変更を伝える）/ PoC（一部の機能だけ先に作って見せる）/ 続き（前回の中断から）/ 壁打ち（成果物を見ながら人と話して直す。`/doc-talk`） |
-| Q2 | 範囲 | どのチームまで進めるか | 要件定義まで / 設計まで / 実装まで / インフラ（環境・デプロイ）まで |
+| Q2 | 範囲 | どのチームまで進めるか | PJ 管理まで（PJ 開始前の取り決め・PJ 計画書と運営ガイドライン・WBS と見積の初版。`/pm-team`）/ 要件定義まで / 設計まで / 実装まで / インフラ（環境・デプロイ）まで |
 | Q3 | 環境 | 環境をどこに作るか（Q2 がインフラまで、または Q1 が PoC のときだけ聞く） | PoC は Vercel + Neon / AWS まで作る（反映は人の承認）/ 環境は作らない |
 | Q4 | 上限 | 実行時間の上限 | 180 分（既定）/ 90 分 / 360 分 |
 
@@ -39,7 +39,7 @@ Q3 を聞かないときは 3 問で出す。
 
 ## 4. 引数で受け取るとき（人がいないとき・2 回目以降の省略）
 
-`/pj --mode 初回|改訂|PoC|続き --until req|design|build|infra --env poc|aws|none --deploy local|poc|aws --input <パス>[,<パス>] --limit <分>`
+`/pj --mode 初回|改訂|PoC|続き --until pm|req|design|build|infra --env poc|aws|none --deploy local|poc|aws --input <パス>[,<パス>] --limit <分>`
 
 - 引数が揃っていれば聞かない
 - Actions など人がいないとき（`GROWTHNOW_LOOP=1`、または AskUserQuestion が使えない）に足りない項目があれば、**推測で埋めずに止める**。Issue があれば `loop:blocked` を付け、足りない項目を書く
@@ -51,10 +51,10 @@ Q3 を聞かないときは 3 問で出す。
 ```yaml
 run_id: 20261219-1830-req
 started: "2026-12-19T18:30:00+09:00"
-team: req                         # pj | lead | req | design | build | poc | env | infra
+team: req                         # pj | lead | pm | req | design | build | poc | env | infra
 answers:
   mode: 初回                       # 初回 | 改訂 | PoC | 続き
-  until: req                      # req | design | build | infra
+  until: req                      # pm | req | design | build | infra
   env: none                       # poc | aws | none（インフラのチームの環境）
   deploy: local                   # local | poc | aws（実装チームのデプロイのモード。既定 local。tools/deploy_gate.py が止める）
   inputs: [samples/rfp/xxx.md]

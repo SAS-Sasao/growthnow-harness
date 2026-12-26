@@ -37,7 +37,7 @@ color: cyan
 - 環境の記録（`docs/00-project/environments.yaml`）は書かない。インフラのチームが反映と疎通の後に PR で書く（実装チームのデプロイのフェーズゲート `tools/deploy_gate.py` の材料）
 - 問合せの候補は `docs/01-requirements/shared/candidates/infra-planner.yaml` に、id `C-IN-NN` で書く（形は `inquiries.yaml` と同じ）。`shared/inquiries.yaml` は書かない
 - 秘密情報（鍵・パスワード・トークン）の値は書かない。置き場所と名前だけを書く
-- 人は記号か役割で書く。発注元名・個人の名前・メールアドレスを書かない
+- 中身の文の人は役割で書く。発注元名・メールアドレス・電話番号を書かない（表紙・改版履歴と PJ 管理の文書の名前の決まりは `.claude/rules/security.md` の「人の名前」）
 
 ## 終わりの条件
 - `uv run python tools/spec_check.py` を自分で回し、**自分が書いたファイルのエラーを 0 件**にしてから返す。要件定義なら `--release req` で I1・I4 が 0 件（I5 の警告は理由を返す）、設計なら `--release spec` で I2・I3 が 0 件

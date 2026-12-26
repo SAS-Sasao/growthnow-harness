@@ -34,17 +34,19 @@ import tailor
 CROSS = "横断"
 INPUT = "提案"     # 案件の入力（RFP など）を置く列。提案のフェーズの成果物（見積・提案書）と同じ列
 SUB_MARK = "\x02"  # 分けた版の列（もとのフェーズ ＋ この印 ＋ split_label）。見出しはもとのフェーズとまとめる
-DEFAULT_PHASES = [
-    {"name": "提案", "letters": []},
-    {"name": "プロジェクト計画", "letters": ["P"]},
-    {"name": "要件定義", "letters": ["R"]},
-    {"name": "基本設計", "letters": ["D", "I"]},
-    {"name": "詳細設計", "letters": []},
-    {"name": "実装", "letters": ["B"]},
-    {"name": "テスト", "letters": ["T"]},
-    {"name": "移行", "letters": []},
-    {"name": "運用保守", "letters": []},
-]
+# 目録に legend.phases が無いときは、汎用版の目録の原本（フェーズの原本。tools/wbs_phases.py と同じ所）の列
+CATALOG_FILE = pathlib.Path(__file__).resolve().parent.parent / "docs/documents.yaml"
+
+
+def default_phases() -> list[dict]:
+    import source_yaml as yaml
+    if not CATALOG_FILE.exists():   # 道具だけを写した所（指紋の試験など）では目録が無い
+        return []
+    cat = yaml.safe_load(CATALOG_FILE.read_text(encoding="utf-8")) or {}
+    return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ((cat.get("legend") or {}).get("phases") or [])]
+
+
+DEFAULT_PHASES = default_phases()   # 目録に横軸が無いときの既定（汎用版の目録のフェーズの原本）
 
 # 配置の寸法（pt）。PowerPoint の 10pt の字がそのまま入る大きさ
 COL_W = 168.0      # 箱の幅の上限（名前が 1 行に入れば列を狭める）
@@ -122,7 +124,7 @@ def phases(catalog: dict) -> list[dict]:
     ph = lg.get("phases")
     if isinstance(ph, list) and ph:
         return [p if isinstance(p, dict) else {"name": str(p), "letters": []} for p in ph]
-    return DEFAULT_PHASES
+    return default_phases()
 
 
 def phase_of(d: dict, phs: list[dict]) -> str:
@@ -208,12 +210,16 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
         docs[i]["multi"] = len(members[i]) > 1
     edges = [{"from": a, "to": f["to"], "what": f["what"]} for a in order for f in docs[a]["feeds"]
              if f["to"] in docs and docs[a]["phase"] != CROSS and docs[f["to"]]["phase"] != CROSS]
+    # 箱に含めた文書（map: false）への引き継ぎ。図の線にはしないが、位置づけの文には書く（外部 IF 一覧 → 外部結合テスト仕様書）
+    names_of = {x: n for ms in members.values() for x, n in ms}
+    inner = [{"from": a, "to": f["to"], "name": names_of[f["to"]], "what": f["what"]} for a in order for f in docs[a]["feeds"]
+             if f["to"] not in docs and box_of.get(f["to"]) == a]
     names = [p["name"] for p in phs]
     used = {docs[i]["phase"] for i in order}
     split_cols = {n: sorted(c for c, b in after.items() if b == n and c in used) for n in names}
     cols = ([INPUT] if INPUT in used and INPUT not in names else []) + [c for n in names for c in [n] + split_cols[n]]
     cols += sorted(used - set(cols) - {INPUT, CROSS})
-    return {"phases": cols, "docs": docs, "order": order, "edges": edges, "members": members, "box_of": box_of,
+    return {"phases": cols, "docs": docs, "order": order, "edges": edges, "members": members, "box_of": box_of, "inner": inner,
             "cross": [i for i in order if docs[i]["phase"] == CROSS]}
 
 
@@ -290,6 +296,7 @@ def neighbors(m: dict, doc_id: str) -> tuple[list[dict], list[dict]]:
     """(この文書が受け取る元, この文書が渡す先)。各 {id, name, what}。"""
     prev = [{"id": e["from"], "name": m["docs"][e["from"]]["name"], "what": e["what"]} for e in m["edges"] if e["to"] == doc_id]
     nxt = [{"id": e["to"], "name": m["docs"][e["to"]]["name"], "what": e["what"]} for e in m["edges"] if e["from"] == doc_id]
+    nxt += [{"id": e["to"], "name": e["name"], "what": e["what"]} for e in m.get("inner") or [] if e["from"] == doc_id]
     return prev, nxt
 
 

@@ -43,3 +43,32 @@ def test_yaml_examples_in_md_can_be_read():
             except yaml.YAMLError as e:
                 broken.append(f"{f}: {str(e).splitlines()[0]}")
     assert broken == []
+
+
+def _non_str_keys(x, path=""):
+    if isinstance(x, dict):
+        for k, v in x.items():
+            if not isinstance(k, str):
+                yield f"{path}.{k!r}"
+            yield from _non_str_keys(v, f"{path}.{k}")
+    elif isinstance(x, list):
+        for i, v in enumerate(x):
+            yield from _non_str_keys(v, f"{path}[{i}]")
+
+
+def test_yaml_examples_in_md_keys_are_strings():
+    """手引きの md の YAML の見本のキーは、読んだ後も文字のまま。on・no・yes・off は YAML 1.1（PyYAML）で真偽値に、
+    引用符の無い数字は数に化け、道具の get("no") などで読めない。見本は担当がそのまま写すので、化けるキーを見本に置かない。"""
+    found, fences = [], 0
+    for f in subprocess.run(["git", "ls-files", "-z", "*.md"], cwd=ROOT, capture_output=True, text=True,
+                            check=True).stdout.split("\0"):
+        for m in FENCE.finditer((ROOT / f).read_text(encoding="utf-8-sig")) if f else []:
+            line = (ROOT / f).read_text(encoding="utf-8-sig")[:m.start(1)].count("\n") + 1
+            try:   # --- で区切った複数の文書の見本も読む。読めない見本は飛ばさず落とす
+                docs = list(yaml.safe_load_all(textwrap.dedent(m.group(1))))
+            except yaml.YAMLError as e:
+                found.append(f"{f}: {line} 行からの見本が読めない: {str(e).splitlines()[0]}")
+                continue
+            fences += 1
+            found += [f"{f}: {line} 行からの見本: {k}" for d in docs for k in _non_str_keys(d)]
+    assert fences > 10 and found == []

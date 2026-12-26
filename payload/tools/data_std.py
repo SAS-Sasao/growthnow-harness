@@ -38,13 +38,12 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 HERE = pathlib.Path(__file__).resolve().parent.parent
 STANDARD = HERE / "templates/standards/data.yaml"
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
 import naming  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 
 FK_SUFFIX_RE = re.compile(r"_(code|cd|id|no|key)$")
 NUM_TAIL_RE = re.compile(r"^(.*?)[_\s]?([0-9０-９]+)$")

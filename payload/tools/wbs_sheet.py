@@ -97,6 +97,7 @@ COLS = [("L1", "L1", 3.5), ("L2", "L2\n領域", 4.5), ("L3", "L3", 3.5), ("L4", 
 # 見える面の L1〜L5 は全部の行に値を書き、かたまりの 2 行目からは字を背景の色にする（2026-12-20 オーナー指摘 108）。
 # そのため絞り込みは見える列で足り、絞り込み用の隠した列は持たない。段と元の順は遅延の右の非表示の列
 # （グループにしない。106）。WBS 番号の列は表から外し、別紙「WBS 番号の一覧」に出す（106）
+LABEL = {k: v for k, v, _ in COLS}
 HIDDEN = [("level", "段", 4.5), ("order", "元の順", 6)]
 ALL = COLS + HIDDEN
 C = {k: i for i, (k, _, _) in enumerate(ALL, 1)}
@@ -114,9 +115,10 @@ DAY_W = 3.4                                       # 日の列の幅（2 桁の�
 MAX_TEXT_W = 28                                   # L6・チーム・担当者の列の幅の上限
 DATE_FMT = "yyyy/m/d"
 DATE_KEYS = ("ps", "pe", "as", "ae")
-PHASE_DATE_FMT = DATE_FMT   # フェーズのシートの日付。全部のシートで西暦 4 桁の年を出す（オーナー 2026-12-24、backlog 340）
-DATE_PT = ST.pt("table", "excel")   # 日付の 4 列の字の大きさ。ほかの列と同じ（小さくしない。オーナー 2026-12-24「左の列の幅を詰めて」）
-DATE_W = 10                   # 日付の 4 列の幅（「2027/12/31」が DATE_PT で #### にならない幅。LibreOffice で確かめた）
+PHASE_DATE_FMT = DATE_FMT   # フェーズのシートの日付。全部のシートで西暦 4 桁の年を出す（backlog 340）
+DATE_PT = ST.pt("table", "excel")   # 日付の 4 列の字の大きさ。ほかの列と同じ 10pt。入る幅は字を小さくせず、余っている列から回して作る
+DATE_W = DL.date_width(DATE_PT)   # 日付の 4 列の幅（一番幅を取る「2026/12/28」が本物の Excel で「#######」にならない幅）
+DATE_W_WAS = 10               # 日付の列の前の幅。広げた分は余っている列から回し、左の表の全体の幅を変えない（column_widths）
 DATE_COLS = tuple(C[k] for k in DATE_KEYS)
 NAME_HOLIDAYS = "休日一覧"
 NAME_MODE = "遅延の数え方"
@@ -451,7 +453,7 @@ def _part_index(nos: list[str], d: dict) -> list[int]:
 
 def units_of(root: pathlib.Path, d: dict, cache: dict) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
     """業務かサブシステムでファイルが分かれる文書の単位 → (ファイルになる単位 [(ID, 名前)], 行が指してよい単位)。分かれない文書は空。"""
-    import yaml
+    import source_yaml as yaml
 
     if d.get("split"):
         import subsystems
@@ -1707,13 +1709,20 @@ def style_chart(ch, colors: list[str], line: bool = False) -> None:
             s.graphicalProperties.line.solidFill = col
 
 
-L6_W = max(DL.dwidth(x) for x in DEFAULT_STEPS + [ONE_ROW]) + 1.5   # L6 の列の幅（既定の作業の名前が入る幅）
+def text_width(v: str) -> float:
+    """字が 1 行で入る幅（Excel の列幅の単位）。全角 1 字 1.82（visual_check の E1 と同じ数え方。本物の Excel の PDF で測ると
+    縮尺 100・30・20% で 1.35 まで。2026-12-25）、半角 1 字 1.0、左右の余白 1.0。余りを持たない下限として使う。"""
+    full = sum(1 for ch in v if DL.dwidth(ch) == 2)
+    return round(full * 1.82 + (len(v) - full) + 1.0, 1)
+
+
+L6_W = max(text_width(x) for x in DEFAULT_STEPS + [ONE_ROW])   # L6 の列の幅（既定の作業の名前が入る幅）
 
 
 def l6_short(name: str) -> str:
     """L6 の作業の見せる名前。既定の作業より長い名前は、末尾の「（2 回目）」を「 2」にして縮める（元の名前はセルのコメントに）。
     縮めても入らない名前はそのまま（列を広げる。「…」で切らない）。"""
-    if DL.dwidth(name) + 1.5 <= L6_W:
+    if text_width(name) <= L6_W:
         return name
     m = re.match(r"^(.*?)\s*[（(]\s*(\d+)\s*回目\s*[）)]\s*$", name)
     return f"{m[1]} {m[2]}" if m else name
@@ -1746,6 +1755,12 @@ def column_widths(m: dict, sheet: dict | None = None, fit: bool = True) -> dict[
     if sheet is not None:
         for k in DATE_KEYS:
             out[k] = DATE_W
+        lack = (DATE_W - DATE_W_WAS) * len(DATE_KEYS)
+        for k in ("by", "L6", "person", "L3"):   # 広げた分は、字の長さより広く取っている列から回す（回せない分だけ全体が広がる）
+            vals = [] if k in NARROW_KEYS else [str(r[k]) for r in sheet["rows"] if r.get(k)]   # L3 の名前は右へはみ出すので見出しだけ
+            floor = max(text_width(v) for v in [LABEL[k]] * (k != "L6") + [l6_short(v) if k == "L6" else v for v in vals] + [""])
+            give = round(max(0.0, min(lack, out[k] - floor)), 1)
+            out[k], lack = round(out[k] - give, 1), round(lack - give, 1)
         extra, _ = spill_need(sheet, out) if fit else (0, "")
         if extra > 0:   # 安全網: L1〜L5 の名前が右の空いた列に入りきらない → L6 の列を広げる（略さない。spec_check の W4）
             out["L6"] = round(out["L6"] + extra + 0.5, 1)
@@ -1857,7 +1872,9 @@ def dxf(key: str):
 
 def legend(ws, first: int, widths: list[float], groups: list | None = None) -> int:
     """色の凡例（見出しの上の行。固定の範囲に入るので、スクロールしても見え、印刷の各ページにも出る）。
-    1 行 1 組: 左に組の名前、右に色の札（色で塗ったセルの中に意味の字）を並べる。札は入る幅だけセルを結合し、白い縦の線で区切る。
+    1 行 1 組: 左に組の名前、右に色の札（色で塗ったセルの中に意味の字）を並べる。札は入る幅だけ列をまたぎ、白い縦の線で区切る。
+    セルは結合しない: 本物の Excel は結合したセルの字を縮尺によらず 0.48pt 上に置くので、2 割ほどに縮めて刷ると字が上に寄って欠ける。
+    代わりに「選択範囲内で中央」（centerContinuous）で、またいだ列の真ん中に置く。
     widths = 左の表の列の幅（見える列だけ）。置けなかった項目の数を返す。"""
     from openpyxl.styles import Alignment, Border, Side
     sz = ST.pt("note", "excel")
@@ -1868,7 +1885,7 @@ def legend(ws, first: int, widths: list[float], groups: list | None = None) -> i
         r = first + n
         col = 1
 
-        def put(value, need, fill, color, bold=False, align="center"):
+        def put(value, need, fill, color, bold=False, align="centerContinuous"):
             nonlocal col
             span, j = 0.0, col - 1
             while j < len(widths) and span < need:
@@ -1878,14 +1895,15 @@ def legend(ws, first: int, widths: list[float], groups: list | None = None) -> i
                 return False
             c = ws.cell(row=r, column=col, value=value)
             c.font = _font(bold=bold, color=ST.color(color), sz=sz)
-            c.alignment = Alignment(horizontal=align, vertical="center", wrap_text=False)
+            for k in range(col, j + 1):
+                ws.cell(row=r, column=k).alignment = Alignment(horizontal=align, vertical="center", wrap_text=False)
             if fill:
+                last = r == HEAD - 1   # 見出しのすぐ上の行: 太い白い枠は見出しの上の線を隠し、角で切る。下は引かず、縦は細くする
+                side, under = (Side(style="thin", color=_argb("white")), None) if last else (gap, gap)
                 for k in range(col, j + 1):
                     x = ws.cell(row=r, column=k)
                     x.fill = _fill(fill)
-                    x.border = Border(left=gap if k == col else None, right=gap if k == j else None, top=gap, bottom=gap)
-            if j > col:
-                ws.merge_cells(start_row=r, end_row=r, start_column=col, end_column=j)
+                    x.border = Border(left=side if k == col else None, right=side if k == j else None, top=gap, bottom=under)
             col = j + 1
             return True
 
@@ -1942,7 +1960,7 @@ def build(plan: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
 
 
 def main(argv=None) -> int:
-    import yaml
+    import source_yaml as yaml
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("out", help="作る xlsx")
     ap.add_argument("--sample", action="store_true", help="見本（templates/sheets/sample-wbs.yaml）から作る")

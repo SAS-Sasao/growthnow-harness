@@ -806,14 +806,14 @@ def _spec_place(sdid: str) -> str:
     return DP.doc_dir(d) if d else ""
 
 
-def _short_toc(bk: "Book", n_sheet: int, n_none: int) -> None:
-    """表紙の目次で、パターンのシートの行を 1 行にまとめる（個々のシートへは結果の一覧から移る）。"""
+def _short_toc(bk: "Book", n_sheet: int, n_none: int, form: bool = False) -> None:
+    """表紙の目次で、パターンのシートの行を 1 行にまとめる（個々のシートへは結果の一覧から移る）。空の雛形（form）は記録が無いので件数を書かない。"""
     first = next((sheet for label, sheet, _ in bk.toc if label.startswith("2-1.")), None)
     rows = [t for t in bk.toc if not t[0].startswith("2-")]
     if first:
         span = f"2-1〜2-{n_sheet}" if n_sheet > 1 else "2-1"
         rest = f"。記録の無い {n_none} 件は結果の一覧だけに載せる" if n_none else ""
-        rows.append((f"{span}. パターンごとの証跡", first, f"記録のある {n_sheet} 件の手順・期待値・結果と、画面・ログ・DB の前後を示す{rest}。"))
+        rows.append((f"{span}. パターンごとの証跡", first, f"{'記録のあるパターン' if form else f'記録のある {n_sheet} 件'}の手順・期待値・結果と、画面・ログ・DB の前後を示す{rest}。"))
     bk.toc = rows
 
 
@@ -1456,7 +1456,7 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         lst = bk.toc.pop()
         bk.toc.insert(0, lst)
         wb.move_sheet(lst[1], offset=1 - wb.sheetnames.index(lst[1]))
-        _short_toc(bk, len(shown), n_none)
+        _short_toc(bk, len(shown), n_none, form)
         path = out / name
         bk.finish(path, today, f"本書は{sname}の元（シナリオ・パターン・手順・期待値）と、テストの実行の記録（回の頭・結果・画面の画像）から作った。")
         made.append(path)

@@ -1749,6 +1749,7 @@ def test_手順の表も頁で割らない_次の頁に見出しの無い行を�
     y = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
     y["items"][0]["precondition"] = "\n".join(f"架空のデータ {i + 1}" for i in range(n_pre)) or "—"
     (root / EB.SPEC).write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run_dir(root, "order", good_records())
     ws = load_workbook(next(p for p in EB.build_it(root, tmp_path / "book", today="2028-02-16") if "_IT-01_" in p.name))["2-1.P1 通常の受注が確定する"]
     room = DL.page_room_pt(ws, EB.PRINT_SCALE)
     starts = DL.page_starts(ws, ws.max_row, room)
@@ -1899,6 +1900,29 @@ def test_1_頁に入らない手順の表は_次の頁に見出しを繰り返�
     assert all(col1[h - 1] in (EB.STEP_LEAD, "手順（続き）", "期待値と結果", "期待値と結果（続き）") for h in heads)
     for a, b in zip(starts, starts[1:]):   # 白紙の頁を作らない
         assert any(ws.cell(row=r, column=j).value is not None for r in range(a, b) for j in range(1, 6)), (a, b)
+
+
+@pytest.mark.parametrize("n_pre", range(0, 30, 2))
+def test_空きの行だけの頁を作らない(tmp_path, n_pre):
+    """手順の証跡がちょうど 1 頁を埋めると、下の空きの行だけが次の頁にこぼれ、その下の改頁と合わせて白紙の頁になる。"""
+    root = data_project(tmp_path / "p")
+    y = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    y["items"][0]["precondition"] = "\n".join(f"架空のデータ {i + 1}" for i in range(n_pre)) or "—"
+    (root / EB.SPEC).write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    d = _db_run(root)
+    d.rename(d.parent / "order-20280215-1000-ほか長い回の名前")
+    ws = load_workbook(next(p for p in EB.build_it(root, tmp_path / "book", today="2028-02-16") if "_IT-01_" in p.name))["2-1.P1 通常の受注が確定する"]
+    starts = DL.page_starts(ws, ws.max_row, DL.page_room_pt(ws, EB.PRINT_SCALE))
+    for a, b in zip(starts, starts[1:]):
+        assert any(ws.cell(row=r, column=j).value is not None for r in range(a, b) for j in range(1, 6)), (a, b, starts)
+
+
+def test_画像の見出しの日時は途中で折らない(tmp_path):
+    ws = load_workbook(_look_book(tmp_path, "order-20280215-1000-ほか長い回の名前"))["2-1.P1 通常の受注が確定する"]
+    heads = [str(c.value) for (c,) in ws.iter_rows(max_col=1) if str(c.value or "").startswith("【画面】")]
+    assert len(heads) == 4
+    for h in heads:
+        assert re.search(r"2028-02-15 10:\d\d:00）$", h), h
 
 
 def test_画像の見出しは長くても折り返して全部見せる(tmp_path):

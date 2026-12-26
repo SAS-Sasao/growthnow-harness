@@ -1306,6 +1306,7 @@ class Book:
     シートの名前は「1.概要」、1 行目の見出しは「1. 概要」で、表紙の目次の項目と同じ文字にする。"""
     COVER_COLS = (20, 34, 56)   # 表紙の 3 列の幅（項目・値・値の続き）。狭く刷りたい文書は子のクラスで変える
     SOURCE_WIDTH = 88           # 「出典と生成」のシートの幅
+    COVER_SCALE = 0.576         # 表紙を A4 縦の横 1 頁に収めたときの縮み（本物の Excel 16.0 で 10pt が 5.76pt に刷れた。幅 110）
 
     def __init__(self, title: str, cover: list[tuple[str, str]], about: list[tuple[str, str]], position: str):
         from openpyxl import Workbook
@@ -1606,6 +1607,7 @@ class Book:
             r += 1
         ST.excel_title(ws.cell(row=r, column=1, value="目次"))
         ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=3)
+        toc_top = r
         r += 1
         head = r
         for j, h in enumerate(("番号と名前", "", "何が書いてあるか"), 1):
@@ -1627,6 +1629,9 @@ class Book:
             ws.cell(row=rr, column=1).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         DL.fit_rows(ws, 3, top + len(self.cover) - 1, [1, 2])
         DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A2")   # 目次が長くても文書の名前が見えるように
+        # 目次の最後の 1〜2 行だけが次の頁に送られ、ほぼ白紙の頁になる崩れを止める（入るなら目次ごと次の頁から始める）
+        DL.settle_rows(ws)
+        DL.keep_block(ws, toc_top, r - 1, DL.page_room_pt(ws, self.COVER_SCALE))
 
 
 def _hyperlink(c, target: str, base: str) -> None:

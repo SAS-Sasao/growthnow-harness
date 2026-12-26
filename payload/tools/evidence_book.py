@@ -72,6 +72,7 @@ ROW_SLACK = 1.1   # 本物の Excel の PDF で図が行より約 8% 大きく�
 # 列の幅 1 の実際の画素。本文の字体（BIZ UDPゴシック 10pt）では 1 字が約 10 px で、doc_layout の UNIT_PT（7 px）より広い。
 # 実測 2026-12-24: 本物の Excel 16.0 と LibreOffice の PDF で、列の幅 131 の表が 1 頁の幅に収まったとき、7 px で決めた画像は表の 0.69 倍に刷られた
 COL_PX, COL_PAD_PX = 10.0, 5.0
+PRINT_SCALE = 0.912   # 幅 61 の縦のシートを横 1 頁に収めたときの縮み（本物の Excel 16.0 で 10pt が 9.12pt。表紙が 26 行目まで 1 頁に入った高さとも合う）
 DOCS = {
     "DOC-T06": {"name": "結合テスト成績書",
                 "purpose": "結合テスト仕様書のシナリオとパターンごとに、どの版を、いつ、どの手順で確かめ、期待値に対して実際がどうだったかを、"
@@ -780,6 +781,7 @@ class Book(DB.Book):
     本物の Excel 16.0 で測った値（2026-12-25）: 幅 61 の縦のシートは 10pt の字が 9.12pt に刷れる。設計書の既定の表紙（幅 110）は 5.76pt。"""
     COVER_COLS = (14, 20, 27)
     SOURCE_WIDTH = 61
+    COVER_SCALE = PRINT_SCALE
 
 
 WIDE = 88   # 横向きにする一覧の表の幅の上限（A4 横で 9pt 以上。縦の 61 の 734/487 倍から列の間の余白を引いた値）
@@ -850,6 +852,15 @@ def _nums(bk: DB.Book) -> None:
                 c.number_format = "#,##0"
 
 
+def _center(bk: DB.Book, col: int) -> None:
+    """直前に足した表のシートの短い列を中央に置く（共通の体裁は数だけの字を右に寄せるので、隣の列の頭の字と詰まって見える）。"""
+    from openpyxl.styles import Alignment
+    ws = bk.wb[bk.toc[-1][1]]
+    for row in ws.iter_rows(min_row=4, min_col=col, max_col=col):
+        for c in row:
+            c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="center")
+
+
 def _mark_ng(bk: DB.Book, col: int) -> None:
     """直前に足した表のシートの判定の列の NG を赤の太字にする（色だけに頼らず、文字でも NG と書いてある）。"""
     from openpyxl.styles import Font
@@ -911,8 +922,8 @@ def _kv(ws, r: int, pairs: list[tuple[str, str]], ncol: int) -> int:
     return r
 
 
-def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int) -> int:
-    """見出しの付いた表（最後の列を右端まで結合）。次の空き行を返す。"""
+def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int, join: tuple[int, int] | None = None) -> int:
+    """見出しの付いた表（最後の列を右端まで結合）。join=(a, b) は a〜b 列を見出しと全部の行で 1 つの欄に結ぶ。次の空き行を返す。"""
     from openpyxl.styles import Alignment, Font
     c = ws.cell(row=r, column=1, value=title)
     c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
@@ -931,9 +942,12 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int) 
     if len(cols) < ncol:
         for y in range(head, last + 1):
             ws.merge_cells(start_row=y, end_row=y, start_column=len(cols), end_column=ncol)
+    if join:
+        for y in range(head, last + 1):
+            ws.merge_cells(start_row=y, end_row=y, start_column=join[0], end_column=join[1])
     for i, row in enumerate(body, head + 1):   # 判定の NG は赤の太字（色だけに頼らず文字でも NG と書く）
         for j, v in enumerate(row, 1):
-            if v == "NG":
+            if v == "NG" or (isinstance(v, str) and v.startswith("NG（")):
                 ws.cell(row=i, column=j).font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("ng"))
     DL.fit_rows(ws, head, last)
     return last + 2
@@ -943,6 +957,10 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int) 
 # 列の幅の合計は 61（実際の画素で約 635 px）。A4 縦の印刷で縮みが 0.9 倍より大きく、本文の 10pt が刷って 9pt 以上になる
 # （2026-12-24 の見本は幅 131 で 0.48 倍・約 5pt、幅 67 では 0.84 倍・8.4pt で読みにくかった。幅 61 で 9.2pt を PDF で測った）
 PAT_COLS = [("No.", 8), ("操作・期待値", 20), ("実際", 17), ("判定", 6), ("時刻・記録", 10)]
+# 手順の表の見出し。合否は期待値ごとに 1 つ付け、手順には付けない（実務の成績書の形。手順は実施したか・どこで止まったかだけ）。
+# 「実施の結果」は PAT_COLS の 3・4 列目を結んだ 1 つの欄
+STEP_HEAD = ["No.", "操作", "実施の結果", "", "時刻・記録"]
+STEP_LEAD = "手順（合否の判定は、下の「期待値と結果」で期待値ごとに行う）"
 MONO = "BIZ UDゴシック"   # 物理名・ファイル名・ログの字体（等幅。「_」が見える。本文の BIZ UDPゴシック は「_」がほとんど見えない）
 IDENT_IN_TEXT = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*_[A-Za-z0-9_.\-]*")
 
@@ -1086,11 +1104,10 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
             ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
         ST.excel_table(ws, head, 1, row, ncol, id_col=1)
-        for y in range(head + 1, row + 1):   # 変わったセル（後の値。消えた行は前の値）に色と太字。色だけに頼らず「差」の列にも書く
-            if ws.cell(row=y, column=1).value:
+        for y in range(head + 1, row + 1):   # 変わったセル（後の値。消えた行は前の値）に色。色だけに頼らず「差」の列にも書く
+            if ws.cell(row=y, column=1).value:   # 値の字は前と後で同じ字体・太さにする（太字の英数字だけ大きく見えた。見た目の 5）
                 for x in (4,) if kind != "消えた行" else (3,):
                     ws.cell(row=y, column=x).fill = fill
-                    ws.cell(row=y, column=x).font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True)
         DL.fit_rows(ws, head, row)
         row += 2
     if same:
@@ -1131,10 +1148,10 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         rec = r["steps"].get(i) or {}
         img = rec.get("image")
         if img and d is not None and (d / img).is_file():
-            shots.append(("img", f"【画面】手順 {i} の後（{img}、{_taken(d, rec)}）", d / img))
+            shots.append(("img", f"【画面】手順 {i} の後（{img}、{_taken(d, rec)}）", d / img, ("S", i)))
         if rec.get("log") and d is not None:
             lines = _read_log(d / str(rec["log"]))
-            shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"])))
+            shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"]), ("S", i)))
         if rec.get("db") and d is not None:
             for t in _read_db(d / str(rec["db"])):
                 e = ent.get(str(t.get("table")), {})
@@ -1145,18 +1162,19 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
                 elif t.get("truncated"):
                     cond += f"、上限で切った（全体 {t.get('total_after')} 行）"
                 tname = f"{t['name']}（{t.get('table')}）" if t.get("name") else str(t.get("table"))
-                shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t))
-        stop = f"ここで止まった（{rec['error']}）" if rec.get("error") else "—"
-        steps.append([i, s, stop, "NG" if rec.get("error") else "—", "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
-    row = _grid(ws, row, "手順", [h for h, _ in PAT_COLS], steps, ncol)
+                shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t, ("S", i)))
+        done = f"NG（ここで止まった。{rec['error']}）" if rec.get("error") else ("実施した" if rec else "記録が無い")
+        steps.append([i, s, done, None, "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
+    row = _grid(ws, row, STEP_LEAD, STEP_HEAD, steps, ncol, join=(3, 4))
     exps = []
     for i, e in enumerate(_as_list(p.get("expected")), 1):
         rec = r["expects"].get(i) or {}
         img = rec.get("image")
         if img and d is not None and (d / img).is_file():
-            shots.append(("img", f"【画面】期待値 {i} の確かめ（{img}、{_taken(d, rec)}）", d / img))
+            shots.append(("img", f"【画面】期待値 {i} の確かめ（{img}、{_taken(d, rec)}）", d / img, ("E", i)))
         exps.append([i, e, rec.get("actual", ""), rec.get("result", "未実施"),
                      "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
+    exp_top = row
     row = _grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
     DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A4")
     from openpyxl.styles import Alignment
@@ -1164,27 +1182,54 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     if DL.dwidth(str(title.value)) * 1.4 > sum(w for _, w in PAT_COLS):   # 見出しの字は本文より大きいので、幅の 1.4 倍で折り返す
         title.alignment = Alignment(wrap_text=True, vertical="top")
         ws.row_dimensions[1].height = DL.row_height_pt(2, ST.pt("h3", "word"))
-    from openpyxl.styles import Font
-    from openpyxl.worksheet.pagebreak import Break
+    DL.settle_rows(ws)
+    DL.keep_block(ws, exp_top, row - 2, DL.page_room_pt(ws, PRINT_SCALE))   # 表の見出しだけを前の頁の下に残さない
     width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 刷ったときの表の幅いっぱい（実際の列の画素で決める）
-    nimg = 0
+    groups: list[tuple[tuple, list[tuple[str, int, int, int]]]] = []   # 手順（期待値）ごとの塊: (鍵, [(種類, 最初の行, 中身の最後の行, 空きを含む最後の行)])
     for b in shots:
+        start = row
         if b[0] == "log":
-            row, nimg = _log_block(ws, row, b[1], b[2], b[3], ncol), 0   # 文字の記録は頁をまたいでよい。次の画像は新しい頁から
-            continue
-        if b[0] == "db":
-            row, nimg = _db_block(ws, row, b[1], b[2], ncol), 0
-            continue
-        lab, path = b[1], b[2]
-        if nimg % 2 == 0:   # 画像は A4 縦 1 頁に 2 枚。頁の途中で切れないよう、2 枚ごとに頁を改める
-            ws.row_breaks.append(Break(id=row - 1))
-        nimg += 1
-        c = ws.cell(row=row, column=1, value=_rich(lab, ST.font(), ST.pt("body", "excel"), True, ST.color("indigo")))
-        c.font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("indigo"))
-        ws.merge_cells(start_row=row, end_row=row, start_column=1, end_column=ncol)
-        ws.row_dimensions[row].height = DL.row_height_pt(1, ST.pt("body", "excel")) + 6   # 見出しの字が画像の上端にかからない
-        row = _put_image(ws, path, row + 1, width_px) + 1
+            row = _log_block(ws, row, b[1], b[2], b[3], ncol)
+        elif b[0] == "db":
+            row = _db_block(ws, row, b[1], b[2], ncol)
+        else:   # 見出しは折り返す（期待値の確かめの見出しは長く、1 行では日時が切れた。見た目の 4）
+            row = _put_image(ws, b[2], _head(ws, row, b[1], ncol), width_px) + 1
+        if not groups or groups[-1][0] != b[-1]:
+            groups.append((b[-1], []))
+        # 下の空きの行: 画像は 2 行（_hold_rows の 1 行と区切りの 1 行）、ログと DB は 1 行
+        groups[-1][1].append((b[0], start, row - (3 if b[0] == "img" else 2), row - 1))
+    DL.settle_rows(ws)
+    _page_groups(ws, groups)
     return ws.title
+
+
+def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]) -> None:
+    """証跡の頁の切れ目。1 つの手順（期待値）の画面・ログ・DB は、入るなら同じ頁に置く（入らなければその手順の前で頁を改める）。
+    最初の手順は、期待値の表の下の空きに入るなら続けて置く。1 頁に入らない手順は、画像だけを頁の途中で切らない
+    （文字の記録は頁をまたいでよい）。見た目の 3"""
+    from openpyxl.worksheet.pagebreak import Break
+    if not groups:
+        return
+    room = DL.page_room_pt(ws, PRINT_SCALE)
+    top = groups[0][1][0][1]
+    used = DL.rows_pt(ws, DL.page_starts(ws, top - 1, room)[-1], top - 1)   # 表の終わった頁で、もう使った高さ
+    for _, spans in groups:
+        first, core, last = spans[0][1], spans[-1][2], spans[-1][3]
+        need = DL.rows_pt(ws, first, core)   # 頁の下の端に来る空きの行は数えない
+        if used > 0 and used + need > room:
+            ws.row_breaks.append(Break(id=first - 1))
+            used = 0.0
+        if need <= room:
+            used += DL.rows_pt(ws, first, last)
+            continue
+        for kind, a, c, b in spans:
+            h = DL.rows_pt(ws, a, b)
+            if kind == "img" and used > 0 and used + DL.rows_pt(ws, a, c) > room:
+                ws.row_breaks.append(Break(id=a - 1))
+                used = 0.0
+            used += h
+            while used > room:
+                used -= room
 
 
 def level_folder(level: str) -> str:
@@ -1252,9 +1297,10 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
                              r["note"] or "—"])
         bk.table("結果の一覧", f"パターンごとの判定を示す。{count_text(c)}。パターンの名前から各シートへ移る。",
                  [("No.", 5, "id"), ("パターン", 20, "link"), ("観点", 7, "short"), ("判定", 6, "short"), ("実施日時", 11, "text"),
-                  ("実施者", 10, "text"), ("実施の回", 5, "num"), ("不具合 No.", 8, "text"), ("備考", 16, "text")], lst_rows)
+                  ("実施者", 10, "text"), ("実施の回", 7, "short"), ("不具合 No.", 8, "text"), ("備考", 14, "text")], lst_rows)
         _landscape(bk)
         _nums(bk)
+        _center(bk, 7)   # 実施の回
         _mark_ng(bk, 4)
         # 結果の一覧を先頭の章にする（シートと目次の順を 1 → 2-1… に並べ直す）
         wb = bk.wb

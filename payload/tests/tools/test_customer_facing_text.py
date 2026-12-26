@@ -212,3 +212,13 @@ def test_業務フローの題に_0_の未決を書かない(tmp_path, monkeypat
     monkeypatch.setattr(RS, "draw_flow", lambda deck, bp, shs, ars, title, *a: titles.append(title))
     RS.r_flow(types.SimpleNamespace(sub=lambda *a: None, appendix=[]), tmp_path, {"source": {"business": "b.yaml"}, "overview": False})
     assert titles[0].startswith("受注: 手順 1・") and titles[0].endswith(tail)
+
+
+# ---- 担当がまだ無い業務の図の説明 ----
+@pytest.mark.parametrize("flow, has_lane", [([], False), ([{"actor": "営業", "step": "受注を登録する"}], True)])
+def test_業務の全体の流れの説明は_担当が無いとき行の文を書かない(flow, has_lane):
+    import diagrams
+    svg = diagrams.fig_process_map({"business-requirements": {"processes": [{"id": "BP-01", "name": "受注", "flow": flow}]}},
+                                   doc_id="DOC-R01")
+    assert "業務の全体の流れ" in svg and CW.broken(svg) == [] and "担当で、。" not in svg
+    assert ("行は担当で、" in svg) == has_lane

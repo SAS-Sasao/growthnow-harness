@@ -1345,10 +1345,13 @@ def web_plan(m: dict) -> dict:
 
 
 def inside(p: dict) -> list[tuple[str, list[str]]]:
-    """1 枚目の図で、ほかの文書も含む箱と、含める文書の名前: [(箱の名前, [文書の名前])]。図の左から右、上から下の順。"""
+    """1 枚目の図で、ほかの文書も含む箱と、含める文書の名前: [(箱の名前, [文書の名前])]。図の左から右、上から下の順。
+    箱と違うフェーズの文書は、名前の後にフェーズを付ける。"""
     m, got = p["m"], []
     for _, b, r in sorted(rows(p["lay"]), key=lambda x: (x[1]["shape"] == "chip", x[1]["x"], x[1]["y"] + x[2]["dy"])):
-        names = [n for i, n in m["members"].get(r["id"], []) if i != r["id"]]
+        here = m["phase_of"].get(r["id"])
+        names = [n if m["phase_of"].get(i) == here else f"{n}（{str(m['phase_of'][i]).split(D.SUB_MARK)[0]}）"
+                 for i, n in m["members"].get(r["id"], []) if i != r["id"]]
         if names:
             got.append((m["docs"][r["id"]]["short"], names))
     return got

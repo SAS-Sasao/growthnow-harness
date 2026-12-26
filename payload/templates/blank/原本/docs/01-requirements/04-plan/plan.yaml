@@ -38,7 +38,7 @@ management:   # PJ の運営（品質管理〜レビュー管理の節。PJ 計�
       standard: ここに基準を書く
       where: ここにどこでを書く
     review_criteria:   # 任意。レビューの指標の基準値（無い値は仮の値。書くと「決定」になる）
-      finding_density_max:   # 指摘の密度の上限（直した指摘のうち起因が開発側の件数 ÷ 規模）
+      finding_density_max:   # 指摘の密度の上限（直した指摘のうち起因が開発側の件数 ÷ 規模。規模は PowerPoint のスライド・Excel の表の件数・HTML の見出しの数）
         ここに項目の名前を書く: 0
       review_density_min:   # レビューの密度の下限（レビュー工数 ÷ 規模）
         ここに項目の名前を書く: 0

@@ -1,6 +1,6 @@
 # 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
 sizes:   # 成果物ごとの規模（取込が成果物から数える）
-  DOC-R01:
+  DOC-R01:   # スライド（PowerPoint）/ 件（Excel の表）/ 見出し（HTML）
     size: 0
     unit: ここに単位を書く
 items:

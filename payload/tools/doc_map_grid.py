@@ -1352,8 +1352,8 @@ def inside(p: dict) -> list[tuple[str, list[str]]]:
     箱と違うフェーズの文書は、名前の後にフェーズを付ける。"""
     m, got = p["m"], []
     for _, b, r in sorted(rows(p["lay"]), key=lambda x: (x[1]["shape"] == "chip", x[1]["x"], x[1]["y"] + x[2]["dy"])):
-        here = m["phase_of"].get(r["id"])
-        names = [n if m["phase_of"].get(i) == here else f"{n}（{str(m['phase_of'][i]).split(D.SUB_MARK)[0]}）"
+        here = D.head_name(m["phase_of"][r["id"]])   # 分けた版の列は、もとのフェーズとして比べる
+        names = [n if D.head_name(m["phase_of"][i]) == here else f"{n}（{D.head_name(m['phase_of'][i])}）"
                  for i, n in m["members"].get(r["id"], []) if i != r["id"]]
         if names:
             got.append((m["docs"][r["id"]]["short"], names))

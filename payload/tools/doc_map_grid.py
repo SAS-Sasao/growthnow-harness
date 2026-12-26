@@ -119,7 +119,36 @@ def _units(m: dict, bundle: bool = False) -> tuple[dict, dict]:
                 put(items, p, a, True)
             else:
                 put(items, p, a, False)
+    if not bundle:
+        _apart(units, of, dst)
     return units, of
+
+
+def _apart(units: dict, of: dict, dst: dict) -> None:
+    """枠の中の文書が、同じフェーズの枠の外の箱を経て同じ枠へ戻る（枠にすると引き継ぎが輪になり、上下に並べられない）ときは、
+    その枠をやめて 1 冊ずつの箱にする。"""
+    def loops(u):
+        p = units[u]["phase"]
+
+        def after(x):
+            return [of[j] for i in units[x]["items"] for j in dst[i] if j in of and of[j] != x and units[of[j]]["phase"] == p]
+        seen, todo = set(), after(u)
+        while todo:
+            v = todo.pop()
+            if v == u:
+                return True
+            if v not in seen:
+                seen.add(v)
+                todo += after(v)
+        return False
+    while True:
+        u = next((u for u, x in units.items() if x["frame"] and len(x["items"]) > 1 and loops(u)), None)
+        if u is None:
+            return
+        x = units.pop(u)
+        for i in x["items"]:
+            units[i] = {"items": [i], "phase": x["phase"], "area": x["area"], "frame": False}
+            of[i] = i
 
 
 def _more(m: dict, i: str) -> int:
@@ -1275,7 +1304,12 @@ def web_plan(m: dict) -> dict:
     その並びのまま、名前を語の途中で折らない幅にする。"""
     base = m.get("settled") or m
     keep = fit(D.folded(base), *WEB, MAX_PX / FONT, plain=True)
-    return plan(m, *WEB, WEB_MIN, most=MAX_PX / FONT, keep=keep if keep["boxes"] else None, whole=True)
+    keep = keep if keep["boxes"] else None
+    got = plan(m, *WEB, WEB_MIN, most=MAX_PX / FONT, keep=keep, whole=True)
+    if got["bundle"]:   # 語を折らない幅では 1 枚に入らないほど箱が多い目録は、図を分けるより、語の中で折ってでも 1 枚にする
+        one = plan(m, *WEB, WEB_MIN, most=MAX_PX / FONT, keep=keep)
+        got = got if one["bundle"] else one
+    return got
 
 
 def inside(p: dict) -> list[tuple[str, list[str]]]:

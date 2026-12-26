@@ -39,6 +39,7 @@ TITLE_H, HEAD_H = 32.0, 34.0
 TITLE_PARTS = (0.24, 0.3, 0.46)   # 上の見出しの 3 つの幅の割合   # 上の見出し（業務・部署・範囲）と列の見出し
 MAX_W = 888.0                  # 図の幅の上限（pt。スライドの本文の幅）
 SHEET_W = 1100.0               # 基本設計書のシートの図の幅（pt。A3 横の印刷の幅に、縮めずに入る）
+SHEET_H = 755.0   # A3 横（余白 0.5 インチ）の印刷できる高さ 770pt から、行の高さの端数を引いた高さ
 WIDEN = 1.5                    # 幅に余りがあるとき、列と箱を広げる上限（倍）
 NEAR = 8.0                     # 流れの線と、関わりの無い箱の脇との間の下限
 NAMES_MAX = 3                  # 箱に並べる名前の数（残りは「ほか N」。全部は表）
@@ -1394,6 +1395,14 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
         for letter, x_ in _spread(want, wide + 16.0, right).items():
             cid = f"to-{letter}"
             shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": bottom - 20, "w": 16.0, "h": 16.0, "lines": [letter]}
+            src = shapes[outs[letter][0][0]]
+            if len(outs[letter]) == 1 and src["shape"] == "decision" and src["id"] not in trunk and abs(x_ - mid(src["id"])) > 8:
+                # 頁の下までの間に箱があると、線が箱の脇に沿って走る。分岐のすぐ下に丸を置いて、線を短く切る
+                under = [s["y"] for s in shapes.values() if s["shape"] not in ("conn", "text") and s["y"] > src["y"] + src["h"]
+                         and s["x"] - NEAR < x_ < s["x"] + s["w"] + NEAR]
+                room = [y for y in (src["y"] + src["h"] + 20.0, src["y"] + src["h"] / 2 + 16.0) if under and y + 20.0 <= min(under)]
+                if room:
+                    shapes[cid]["y"] = room[0]
             for sa, w, kind in outs[letter]:
                 side = "bottom"
                 if shapes[sa]["shape"] == "decision" and abs(x_ - mid(sa)) > 8:
@@ -1412,6 +1421,16 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
                            or (s.get("node") and s["node"] not in entered and s["id"] == _anchor(by[s["node"]], shapes, False))}
         out.append(page)
     return out
+
+
+def sheet_pages(m: dict, lead: float) -> list[dict]:
+    """基本設計のシートに置く頁。どの頁も A3 横の 1 頁（SHEET_H）に収め、1 頁目は図の上の説明の行（lead）の分だけ低くする。"""
+    pages: list[dict] = []
+    for h in range(int(SHEET_H) - 40, 280, -10):   # 頁の数が少ない高い方から
+        pages = layout(m, float(h), SHEET_W)
+        if pages[0]["h"] + lead + 16 <= SHEET_H and all(p["h"] + 16 <= SHEET_H for p in pages):
+            break
+    return pages
 
 
 LEGEND = [("start", "開始"), ("end", "終了"), ("biz", "業務"), ("work", "作業"), ("syswork", "システム作業"), ("func", "システム機能"),

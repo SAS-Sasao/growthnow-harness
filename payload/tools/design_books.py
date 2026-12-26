@@ -1370,8 +1370,8 @@ class Book:
             ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
 
-    def system_flow(self, name: str, lead: str, pages: list[dict], cols: list[tuple[str, float]], rows: list[list]) -> None:
-        """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる）、下に図の手順と同じ番号の対の表。"""
+    def system_flow(self, name: str, lead: str, pages, cols: list[tuple[str, float]], rows: list[list]) -> None:
+        """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる。pages は、図の上の行の高さを受けて頁の並びを返す関数）、下に図の手順と同じ番号の対の表。"""
         import math
 
         from openpyxl.styles import Alignment
@@ -1389,7 +1389,7 @@ class Book:
         y = 24.0 + ws.row_dimensions[2].height + 8.0
         draw = SF.Drawing(ST.color("ink"), ST.color("indigo"), ST.color("indigo_light"), ST.color("rule"), ST.font())
         r = 4
-        for page in pages:
+        for page in pages(y):
             if r > 4:
                 ws.row_breaks.append(Break(id=r - 1))
             draw.page(page, 2.0, y)
@@ -2225,7 +2225,7 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
                    "下の表は図の手順と同じ番号で、操作・機能・テーブルを省かずに並べた。C は作る、U は直す、D は消す。"
                    "図の「記録用」は受付・送信・ジョブなどの記録の表の数で、名前は下の表にある。" + (f"{note}。" if note else "")
                    + "".join(f"{x}。" for x in mm["notes"]),
-                   SF.layout(mm, 660.0, SF.SHEET_W), [(t, width[k]) for k, t in keys],
+                   lambda lead: SF.sheet_pages(mm, lead), [(t, width[k]) for k, t in keys],
                    [[r[k] for k, _ in keys] for r in table])
 
 

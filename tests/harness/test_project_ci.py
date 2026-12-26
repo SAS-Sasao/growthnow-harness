@@ -357,7 +357,7 @@ def test_画面の結合を飛ばす理由は_回している場所を正しく�
     why = {p: t.split('E2E_SKIP_WHY = "')[1].split('"')[0] for p, t in texts.items()}
     assert len(set(why.values())) == 1
     (text,) = set(why.values())
-    assert "手元だけで回す" not in text and "nightly" in text and "PR" in text
+    assert "手元だけで回す" not in text and "nightly" in text and "変更のたびには回さない" in text
 
 
 def test_毎晩の道具の試験で_道具が無くて飛ぶ分があると書く():

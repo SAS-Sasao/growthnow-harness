@@ -7422,7 +7422,7 @@ def r_system_flow(deck, root, sec):
         box(s, MARGIN, BODY_TOP, W - 2 * MARGIN, Inches(1.2), "業務の手順の流れがまだ無い", dash=True)
         return
     width = W - 2 * MARGIN
-    avail = FIG_BOTTOM - BODY_TOP
+    avail = BODY_BOTTOM - BODY_TOP   # 下端は字の無い凡例の枠なので、字が伸びる分（FIG_BOTTOM）を空けない
     pages = SF.layout(m, avail / Pt(1), width / Pt(1))
     n = len(m["bands"])
     for page in pages:

@@ -45,7 +45,8 @@ slides:
 
   # システム化業務フロー（全体。目録の 1.1 章と同じ中身。tools/system_flow.py）。手順の粒度の図は業務ごとの基本設計書（DOC-D03）
   - type: system_flow
-    label: システム化業務フロー   # 冒頭の文は置かない（業務の続き方は図の中の見出しで言い、高さを図に使う）
+    label: システム化業務フロー
+    lead: 業務ごとに、担当の作業・システムの機能・外部との受け渡しを 1 段にまとめた。   # 1 行に収める（図の高さは system_flow.py の OVERVIEW_H）
     source: docs/01-requirements/02-business/business-requirements.yaml
     with:
       - docs/01-requirements/02-business/stakeholders.yaml

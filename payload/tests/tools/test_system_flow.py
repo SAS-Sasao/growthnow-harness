@@ -194,7 +194,7 @@ def test_送ると受けるの両方がある外部のシステムは_両端に�
     ln, = [x for x in p["lines"] if "倉庫管理システム" in name[x["from"]] + name[x["to"]]]
     assert ln["both"] and not ln["noarrow"]
     assert not any("矢じりの無い" in x for x in m["notes"])
-    f = dg.Fig("both")
+    f = dg.Fig("system_flow", "DOC-R02")
     sf._svg_line(f, ln)
     assert "marker-start" in f.parts[-1] and "marker-end" in f.parts[-1]
     prs = Presentation()
@@ -268,7 +268,7 @@ def test_高さが足りなければ段に分け_続きの印でつなぐ():
     pages = pages_of("BP-01", 330.0)
     assert len(pages) > 1
     conns = [s["lines"][0] for p in pages for s in p["shapes"] if s["shape"] == "conn"]
-    assert conns and all(conns.count(c) == 2 for c in conns)
+    assert conns and all(conns.count(c) >= 2 for c in conns)   # 出る側と入る側。同じ行き先へ 2 本あれば、出る側が 2 つになる
 
 
 def test_形と線の種類は凡例に出る():
@@ -598,7 +598,7 @@ def test_スライドは上部の文の_1_行と図が_1_枚に入る():
     slides = yaml.safe_load((ROOT / "templates/slides/r02.yaml").read_text(encoding="utf-8"))["slides"]
     lead = next(x for x in slides if x["type"] == "system_flow")["lead"]
     assert 20 <= len(lead) <= 55 and "上から下へ" not in lead
-    room = (rs.FIG_BOTTOM - rs.BODY_TOP - rs.lead_box(lead) - rs.LEAD_GAP) / 12700
+    room = (rs.BODY_BOTTOM - rs.BODY_TOP - rs.lead_box(lead) - rs.LEAD_GAP) / 12700
     assert room - 1 <= sf.OVERVIEW_H <= room, room   # 図の高さは、文の 1 行を引いた残り
 
 
@@ -660,6 +660,14 @@ def test_全体の図は_続く業務と単独の業務を見出しで分ける(
     slides = yaml.safe_load((ROOT / "templates/slides/r02.yaml").read_text(encoding="utf-8"))["slides"]
     sec = next(x for x in slides if x["type"] == "system_flow")
     assert "上から下へ" not in str(sec.get("lead")) and "DOC-D03" in sec["detail"]   # 詳しい流れの場所
+
+
+def test_外部の箱を_1_つにまとめるときは_向きの違う相手を書き分ける():
+    d = _with_partners()
+    m = sf.overview_model(d, sf.Refs(d))
+    page = sf._overview_page(m, sf.MAX_W, dict.fromkeys(["BP-01", "BP-02"], 3), True)
+    text = "".join(next(s for s in page["shapes"] if s["id"] == "ext-BP-01-0")["lines"])
+    assert "会計システムへ" in text and "銀行から" in text   # 1 本の両向きの線で、銀行へも送ると読ませない
 
 
 def test_全体の図の箱は_入る所まで名前を並べてから残りを数にする():

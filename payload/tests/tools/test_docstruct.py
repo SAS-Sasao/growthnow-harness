@@ -184,6 +184,7 @@ def test_関連の図の横軸は工程の名前で_RFP_は提案の列_分け�
     assert [h["name"] for h in lay["heads"] if h["span"]] == names[:4] and lay["band"] is None   # 列にするのは文書のあるフェーズだけ
     assert "DOC-R02-SS01" not in _unit_of(lay) and G.box_of(p["m"], "DOC-R02-SS01") == "DOC-R02"
     assert lay["boxes"]["DOC-R02"]["shape"] == "multi"
+    assert dict(G.inside(p))[m["docs"]["DOC-R02"]["short"]] == ["システム要件定義書 受注"]   # 箱と同じフェーズなので、フェーズを付けない
     txt = "".join(doc_map.position_text(m, "DOC-R02-SS01"))
     assert "要件定義のフェーズの成果物（サブシステム別の版" in txt and "提案のフェーズ" not in "".join(doc_map.position_text(m, "RFP"))
     assert "図の太い枠がこの文書を含める箱「システム要件定義書」" in txt

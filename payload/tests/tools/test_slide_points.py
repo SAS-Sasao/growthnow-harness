@@ -1,0 +1,268 @@
+"""スライドの上部の文（冒頭の文）が、枚ごとにその 1 枚の要点を言うこと（tools/slide_points.py。後でやること 500）。
+
+- 要点の文は、文書を作る人が原本 docs/00-project/slide-points/{文書 ID}.yaml に、どの行・どの図について書いたか（on）と一緒に書く
+- 前の枚と同じ文は出さない。要点の文がまだ無い枚は空にし、数えて知らせる
+- 表の行の中身や枚の割り方が変わったら、古い文を出さず、書き直しが要ると言う（作るときは知らせ、render.py --check で止める）
+- 文の中の数・日付・「」の中の名前は、同じ枚の表か図にある
+"""
+import copy
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+pptx = pytest.importorskip("pptx")
+from pptx import Presentation  # noqa: E402
+
+import render_slides as rs  # noqa: E402
+import slide_points as SP  # noqa: E402
+
+SCOPE = "範囲"
+
+
+def _w(root: Path, rel: str, data) -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+LONG = "画面から登録した内容を担当の課長が確かめ、確かめた日と確かめた人の名前を記録に残してから次の業務へ渡す"
+
+
+def _case(root: Path) -> Path:
+    """対象の 5 種類（目標・範囲の対象・範囲の対象外・日程・体制）が、どれも 2 枚以上になる量の原本。"""
+    r = "docs/01-requirements"
+    _w(root, "project.yaml", {"project": {"name": "テストの案件"}})
+    inside = ["受注", "出荷の指示", "在庫の照会", "請求と売上", "入金の消し込み", "返品", "マスタの登録", "帳票の出力", "仕訳の連携", "利用者の教育"]
+    outside = ["仕入と買掛", "会計の業務", "倉庫の中の作業", "端末の調達・配布・設定", "取引先への案内", "稼働の後の機能の追加"]
+    _w(root, f"{r}/01-requests/scope.yaml", {
+        "in_scope": [{"item": f"{x}（{LONG}。{LONG}）", "source": ["RFP-001"] if i % 3 == 0 else ["RQ-001"]} for i, x in enumerate(inside)],
+        "out_of_scope": [{"item": x, "reason": (f"RFP §2.2 で対象外。{LONG}。{LONG}" if i in (0, 1, 4) else f"{LONG}。{LONG}"), "source": ["RQ-002"]}
+                         for i, x in enumerate(outside)]})
+    phases = [("提案と契約", 1, 3), ("要件定義", 3, 5), ("基本設計", 6, 8), ("詳細設計", 7, 8), ("実装", 7, 10), ("内部結合テスト", 10, 11),
+              ("外部結合テスト", 10, 11), ("総合テスト", 11, 12), ("受入テスト", 12, 12), ("移行のリハーサル", 11, 12), ("切り替え", 13, 13), ("運用保守", 13, 15)]
+    ym = lambda m: f"{2027 + (m - 1) // 12}-{(m - 1) % 12 + 1:02d}"  # noqa: E731
+    miles = ["RFP の発行", "提案の締め切り", "選定の結果の通知", "契約", "要件の承認", "形式の取り決めの期限", "帳票の項目の受け取り", "設計の承認", "受入の承認",
+             "切り替えの判定", "稼働", "戻すかの判定", "前のシステムの停止", "保守の開始"]
+    days = ["2027-01-10", "2027-02-14", "2027-02-26", "2027-03-05", "2027-05-28", "2027-05-31", "2027-06-30", "2027-08-27", "2027-12-20", "2027-12-24",
+            "2028-01-11", "2028-01-25", "2028-03-31", "2028-04-01"]
+    dept = ["営業本部", "物流部", "経理部", "品質保証部"]
+    people = [{"id": "SH-01", "role": "決裁者", "dept": "経営層", "side": "発注元"},
+              {"id": "SH-02", "role": "窓口", "dept": "情報システム部", "side": "発注元", "count": 9},
+              {"id": "SH-03", "role": "開発側の PM", "dept": "開発部", "side": "開発側"}]
+    people += [{"id": f"SH-{10 + i}", "role": f"{d}の担当", "dept": d, "side": "発注元", "count": 5 + i} for i, d in enumerate(dept)]
+    people += [{"id": f"SH-{20 + i}", "role": x, "dept": "開発部", "side": "開発側", "count": 4 + i} for i, x in enumerate(["設計", "実装", "テスト", "移行"])]
+    meets = [{"name": n, "purpose": f"{LONG}。{LONG}", "frequency": f, "attendees": ["SH-02", "SH-03"]}
+             for n, f in (("ステアリング会議", "月 1 回"), ("要件定義の定例", "週 1 回（案）"), ("分科会（受注・マスタ）", "週 1 回（案）"), ("分科会（出荷・在庫）", "週 1 回"),
+                          ("分科会（請求）", "隔週（案）"), ("外部連携の調整会議", "隔週"), ("移行の調整会議", "月 1 回"), ("品質の会議", "月 1 回"), ("開発の定例", "週 1 回"))]
+    _w(root, f"{r}/02-business/stakeholders.yaml", {"items": people, "meetings": meets})
+    goal = lambda a: {"aspect": a, "goal": f"{a}を守る。{LONG}", "criteria": f"{LONG}。{LONG}。{LONG}", "measure": LONG, "when": "受入の承認の日", "basis": ["DC-001"]}  # noqa: E731
+    _w(root, f"{r}/04-plan/plan.yaml", {
+        "project_goals": {"policy": "。".join([LONG] * 5), "items": [goal(a) for a in ("納期", "範囲", "品質", "費用")]},
+        "master_schedule": {"from": "2027-01", "to": "2028-04", "phases": [
+            {"id": f"PH-{i}", "name": n, "start": ym(a), "end": ym(b), **({"gate": "受入"} if n == "受入テスト" else {})} for i, (n, a, b) in enumerate(phases, 1)]},
+        "milestones": [{"name": n, "date": d} for n, d in zip(miles, days)],
+        "team": [{"role": "経営層・決裁者", "who": "SH-01", "duty": "承認"}, {"role": "発注の窓口", "who": "SH-02", "duty": "回答"},
+                 {"role": "開発側の PM", "who": "SH-03", "duty": "計画"}]
+        + [{"role": f"{d}の業務の担当", "who": [f"SH-{10 + i}"] + [f"SH-{10 + (i + 1) % 4}"], "duty": "確認"} for i, d in enumerate(dept)]
+        + [{"role": f"{x}チーム", "who": [f"SH-{20 + i}"], "duty": "開発"} for i, x in enumerate(["設計", "実装", "テスト", "移行"])]})
+    return root
+
+
+def _flat(t: str) -> str:
+    return re.sub(r"[\v\n]", "", t)
+
+
+def _lead(s):
+    return next((_flat(x.text_frame.text) for x in s.shapes if x.name == "冒頭の文"), "")
+
+
+def _in(prs, section):
+    return [s for s in prs.slides if any(x.name == "見出し" and x.text_frame.text.endswith(f" {section}") for x in s.shapes)]
+
+
+def _p01(tmp: Path) -> Path:
+    """範囲の節だけの対応表（表が何枚にも割れる節）。"""
+    m = yaml.safe_load((rs.SLIDES_DIR / "p01.yaml").read_text(encoding="utf-8"))
+    m["slides"] = [s for s in m["slides"] if s["type"] == "chapter" or rs.sec_name(s) == SCOPE][:3] + [s for s in m["slides"] if rs.sec_name(s) == SCOPE]
+    m["slides"] = [s for i, s in enumerate(m["slides"]) if s not in m["slides"][:i]]
+    m["checklists"] = []
+    mp = tmp / "p01.yaml"
+    mp.write_text(yaml.safe_dump(m, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    return mp
+
+
+def _build(root, mp, out):
+    res = rs.build(root, out, mp)
+    return Presentation(res["path"]), res
+
+
+@pytest.fixture()
+def case(tmp_path):
+    return _case(tmp_path / "case"), _p01(tmp_path)
+
+
+@pytest.mark.parametrize("doc", sorted(rs.mappings()))
+def test_どの冊でも_同じ文が_2_枚以上に出ず_空の枚を数える(doc, tmp_path):
+    """冊の名前は書かない。対応表（templates/slides/）を足せば、その冊にも当たる。"""
+    root = _case(tmp_path / "case")
+    res = rs.render(root, tmp_path, rs.mappings()[doc], file_name="x.pptx")
+    prs = Presentation(res["path"])
+    leads = [t for t in map(_lead, prs.slides) if t]
+    assert len(set(leads)) == len(leads), [t for t in set(leads) if leads.count(t) > 1]
+    assert res["points"]["bad"] == []
+    for no, _ in res["points"]["empty"]:
+        assert _lead(prs.slides[no - 1]) == ""
+
+
+def test_文の無い枚は空にし_枚の数と表の位置は変えない(case, tmp_path, monkeypatch):
+    root, mp = case
+    after, res = _build(root, mp, tmp_path / "a" / "x.pptx")
+    monkeypatch.setattr(SP, "apply", lambda *a, **k: {"placed": 0, "bad": [], "empty": []})
+    before, _ = _build(root, mp, tmp_path / "b" / "x.pptx")
+    assert len(after.slides) == len(before.slides)
+    pages = _in(after, SCOPE)
+    assert len(pages) >= 3 and _lead(pages[0]) and not any(_lead(s) for s in pages[1:])
+    assert len(res["points"]["empty"]) == len(pages) - 1
+    geo = lambda s: [(x.name, x.left, x.top, x.width, x.height) for x in s.shapes if x.name != "冒頭の文"]  # noqa: E731
+    assert [geo(s) for s in after.slides] == [geo(s) for s in before.slides]
+    assert res["issues"] == []
+
+
+def _write(root, mp, texts: dict | None = None):
+    """書く所を作り（skeleton）、空の文へ順に文を入れる。"""
+    got = SP.refresh(root, mp)
+    data = SP.load(root, "DOC-P01")
+    for p in data:
+        if not p["text"]:
+            name = next(iter(p["on"])).split("｜")[1][:3]
+            p["text"] = (texts or {}).get(name) or f"「{name}」から始まる業務の扱いを、契約の前に決めておく。"
+    SP.save(root, "DOC-P01", data)
+    return got
+
+
+def test_書く所を作り_書いた文が_その行の載った枚に同じ枠と字で出る(case, tmp_path):
+    root, mp = case
+    _write(root, mp)
+    prs, res = _build(root, mp, tmp_path / "x.pptx")
+    pages = _in(prs, SCOPE)
+    assert res["points"] == {**res["points"], "bad": [], "empty": [], "placed": len(pages) - 1}
+    for s in pages[1:]:
+        lead = next(x for x in s.shapes if x.name == "冒頭の文")
+        first = next(x for x in s.shapes if x.has_table).table.cell(1, 1).text_frame.text
+        assert _flat(first)[:3] in _flat(lead.text_frame.text)
+        assert {r.font.size.pt for p in lead.text_frame.paragraphs for r in p.runs} == {rs.LEAD_PT}
+    boxes = {(x.left, x.top, x.width, x.height) for s in pages for x in s.shapes if x.name == "冒頭の文"}
+    assert len(boxes) == 1
+    assert rs.stale_reasons(root, tmp_path / "x.pptx", mp) == []
+
+
+def test_行の中身が変わったら_古い文を出さず_どこを書き直すかを言い_check_で止まる(case, tmp_path):
+    root, mp = case
+    _write(root, mp)
+    f = root / "docs/01-requirements/01-requests/scope.yaml"
+    d = yaml.safe_load(f.read_text(encoding="utf-8"))
+    d["out_of_scope"][-1]["reason"] = d["out_of_scope"][-1]["reason"].replace("課長", "部長")   # 最後の枚の行だけ。割り方は同じ
+    f.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    prs, res = _build(root, mp, tmp_path / "x.pptx")
+    bad = res["points"]["bad"]
+    assert len(bad) == 1 and "書き直しが要る" in bad[0] and SCOPE in bad[0] and "稼働の後" in bad[0], bad
+    assert _lead(_in(prs, SCOPE)[-1]) == ""
+    assert any("上部の文" in x and "稼働の後" in x for x in rs.stale_reasons(root, tmp_path / "x.pptx", mp))
+    SP.refresh(root, mp)   # 書く所を作り直すと、前の文は before に移り、文は空になる
+    todo = [p for p in SP.load(root, "DOC-P01") if not p["text"]]
+    assert len(todo) == 1 and todo[0]["before"]
+    _, res = _build(root, mp, tmp_path / "x.pptx")
+    assert res["points"]["bad"] == [] and len(res["points"]["empty"]) == 1
+
+
+def test_行が減って割り方が変わったら_当たらない文を黙って出さない(case, tmp_path):
+    root, mp = case
+    _write(root, mp)
+    f = root / "docs/01-requirements/01-requests/scope.yaml"
+    d = yaml.safe_load(f.read_text(encoding="utf-8"))
+    d["in_scope"] = d["in_scope"][1:]
+    f.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    prs, res = _build(root, mp, tmp_path / "x.pptx")
+    n = len(SP.load(root, "DOC-P01"))
+    assert res["points"]["bad"] and res["points"]["placed"] + len(res["points"]["bad"]) == n
+    shown = [_lead(s) for s in _in(prs, SCOPE)[1:] if _lead(s)]
+    assert len(shown) == res["points"]["placed"]
+
+
+def test_文の原本を直したら_作り直しが要ると出る(case, tmp_path):
+    root, mp = case
+    _build(root, mp, tmp_path / "x.pptx")
+    assert rs.stale_reasons(root, tmp_path / "x.pptx", mp) == []
+    _write(root, mp)   # 後からファイルが増えた
+    assert any("上部の文" in x for x in rs.stale_reasons(root, tmp_path / "x.pptx", mp))
+
+
+# ---------------------------------------------------------------- 文の検査
+PAGE = SP.Page(no=1, section="体制", title="体制（2/3）", tables=[[["組", "人数", "頻度", "日"], ["要件定義チーム", "6 人", "週 1 回（案）", "2027-11-30"],
+                                                                  ["設計と実装のチーム", "14 人", "月 1 回", "2027-10"], ["保守", "14 人", "隔週（案）", "TBD"]]],
+               figures={}, fits=lambda t: len(t) <= 110)
+
+
+def _bad(text, **kw):
+    return SP.check_text({"text": text, **kw}, PAGE)
+
+
+def test_数と日付と名前は_同じ枚の表か図にある物だけを通す():
+    assert _bad("要件定義は 6 人、設計と実装は 14 人で受け持つ。保守は作ったチームがそのまま続ける。") == []
+    assert _bad("資料は 2027-11-30 までに出す。設計は 2027 年 10 月に始める。") == []
+    assert _bad("「保守」は、作ったチームが続ける。") == []
+    assert "7 人" in "".join(_bad("要件定義は 7 人で受け持つ。"))
+    assert _bad("要件定義は 4 人で受け持つ。")   # 14 人の中の 4 を拾わない
+    assert _bad("資料は 2027-12-01 までに出す。") and _bad("設計は 2027 年 9 月に始める。")
+    assert "運用チーム" in "".join(_bad("「運用チーム」が続けて受け持つ。"))
+    assert _bad("担当の番号は FN-012 で見る。")   # 番号でなく名前で書く
+
+
+def test_件数は_行の数か_数え方を添えた数だけを通す():
+    assert _bad("3 組のうち、設計と実装が一番多い。") == []
+    assert _bad("会議の頻度は 2 つがまだ案で、要件定義の前に決める。")
+    assert _bad("会議の頻度は 2 つがまだ案で、要件定義の前に決める。", count={2: "（案）"}) == []
+    assert _bad("会議の頻度は 3 つがまだ案で、要件定義の前に決める。", count={3: "（案）"})
+    assert _bad("同じ人数の組が 2 つあり、保守へそのまま移る。") == []   # 同じ値の行の数
+
+
+def test_中身の無い文_名前を並べただけの文_長すぎる文_です_ます_を止める():
+    for t in ("前の頁の続きである。", "この頁の表を示す。", "要件定義チーム・設計と実装のチーム・保守の 3 組である。", "この頁は、「要件定義チーム」「設計と実装のチーム」「保守」を示す。",
+              "要件定義は 6 人で受け持ちます。", "要件定義は 6 人で受け持つ", "要件定義は 6 人で受け持つ。" * 10):
+        assert _bad(t), t
+
+
+def test_同じ文を_2_つの枚に書いたら止める(case, tmp_path):
+    root, mp = case
+    _write(root, mp)
+    data = SP.load(root, "DOC-P01")
+    for p in data:
+        p["text"] = "契約の前に、発注元と開発側で受け持ちを決めておく。"
+    SP.save(root, "DOC-P01", data)
+    _, res = _build(root, mp, tmp_path / "x.pptx")
+    assert sum("同じ文" in b for b in res["points"]["bad"]) == len(data) - 1
+
+
+def test_原本の書き方が違えば_どの冊のどこかを言う(tmp_path):
+    p = tmp_path / SP.DIR / "DOC-P01.yaml"
+    p.parent.mkdir(parents=True)
+    for bad in ("points: {a: 1}", "points: [{section: 範囲, text: あ。}]", "points: [", "points: [{section: 範囲, on: {a: b}, text: あ。, txet: い}]"):
+        p.write_text(bad, encoding="utf-8")
+        with pytest.raises(SP.PointsError, match="DOC-P01"):
+            SP.load(tmp_path, "DOC-P01")
+    p.unlink()
+    assert SP.load(tmp_path, "DOC-P01") == []
+
+
+def test_指紋は_改行と本書の頁の番号で変わらず_行の順と中身で変わる():
+    q = copy.copy(PAGE)
+    q.tables = [[r[:] for r in PAGE.tables[0]]]
+    q.tables[0][1][2] = "週 1\v回（案）"
+    assert SP.items(q) == SP.items(PAGE)
+    a, b = copy.copy(PAGE), copy.copy(PAGE)
+    a.tables, b.tables = [[["根拠"], ["本書 p.12・p.14"]]], [[["根拠"], ["本書 p.13"]]]
+    assert SP.items(a) == SP.items(b)
+    q.tables[0][1][1] = "7 人"
+    assert SP.items(q) != SP.items(PAGE)

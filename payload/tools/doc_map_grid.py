@@ -374,6 +374,7 @@ class _Plan:
         self.units, self.of = _units(m, bundle)
         self.pos = {u: k for k, u in enumerate(self.units)}
         self.rank: dict[str, float] = {}   # 手本の図での上端（fit の like）
+        self.pin: dict[str, float] = {}    # 了承の並びでの上端（fit の keep）。列の分け方は自由で、上下の順だけを保つ
         names = m["phases"]
         self.phases = names
         self.used = [p for p in names if any(x["phase"] == p for x in self.units.values())]
@@ -549,6 +550,8 @@ def _build(pl: _Plan, caps: dict, wcap: float, stretch: tuple[float, float] = (0
             stacks.setdefault((ucol[u], units[u]["area"]), []).append(u)
     if pl.rank:   # 手本の図（画面）と同じ上下の順に並べる
         stacks = {k: sorted(v, key=lambda u: pl.rank.get(u, 1e9)) for k, v in stacks.items()}
+    elif pl.pin:
+        stacks = {k: sorted(v, key=lambda u: pl.pin.get(u, 1e9)) for k, v in stacks.items()}
     if order:
         stacks = {k: (order[k] if sorted(order.get(k, [])) == sorted(v) else v) for k, v in stacks.items()}
 
@@ -832,6 +835,8 @@ def _improve(pl, caps, wcap, stretch, lay, cw, passes: int = 2) -> dict:
         changed = False
         for k in sorted(order, key=str):
             for i in range(len(order[k]) - 1):
+                if order[k][i] in pl.pin and order[k][i + 1] in pl.pin:   # 了承の並びは入れ替えない
+                    continue
                 t = {kk: list(v) for kk, v in order.items()}
                 t[k][i], t[k][i + 1] = t[k][i + 1], t[k][i]
                 got = _build(pl, caps, wcap, stretch, t, cw)
@@ -844,11 +849,15 @@ def _improve(pl, caps, wcap, stretch, lay, cw, passes: int = 2) -> dict:
 
 
 def fit(m: dict, W: float, H: float, most: float = 1.2, layers: int = MAX_LAYERS, bundle: bool = False, tight: bool = False,
-        like: dict | None = None, quick: bool = False) -> dict:
+        like: dict | None = None, quick: bool = False, keep: dict | None = None) -> dict:
     """枠（幅 W・高さ H）に一番大きな字で入る配置。lay["scale"] を掛けると枠に入る（字の大きさは FONT × scale）。
     most: 倍率の上限（文書が少ないときに字を大きくしすぎない）。layers: フェーズの中を分ける列の上限。tight: 行の高さを詰める。
-    like: 手本の配置（画面の図）。フェーズの中の列の数と、列の中の上下の順をそろえる。quick: 候補を比べるための見積もり（並びの仕上げをしない）。"""
+    like: 手本の配置（画面の図）。フェーズの中の列の数と、列の中の上下の順をそろえる。quick: 候補を比べるための見積もり（並びの仕上げをしない）。
+    keep: 了承の並びの配置。そこにある文書どうしの上下の順と、そこにあるフェーズの列の数を保つ（足したフェーズの列の数だけを探す）。"""
     pl = _Plan(m, bundle, TIGHT if tight else WIDE)
+    if keep and not bundle:
+        at = {r["id"]: b["y"] + r["dy"] for b in keep["boxes"].values() for r in b["rows"]}
+        pl.pin = {u: min(at[i] for i in x["items"] if i in at) for u, x in pl.units.items() if any(i in at for i in x["items"])}
     layers = 1 if bundle else layers
     if like and not bundle:
         top = {x["id"]: b["y"] + x["dy"] for b in like["boxes"].values() for x in b["rows"]}
@@ -865,16 +874,16 @@ def fit(m: dict, W: float, H: float, most: float = 1.2, layers: int = MAX_LAYERS
 
     def val(lay):
         return min(most, W / lay["w"], H / lay["h"]) - DROP * len(lay["hidden"]) - 0.002 * len(crossings(lay["edges"]))
-    cands = []
+    cands, fixed = [], (keep or {}).get("caps", {}) if not bundle else {}
     if pl.rank:   # 列の分け方は手本のまま（たたんで箱が減ったフェーズは、残った数まで）
         n = {p: sum(x["phase"] == p for x in pl.units.values()) for p in pl.used}
         caps = {p: max(1, min(like["caps"].get(p, 1), n[p])) for p in pl.used}
         cands = [(score(caps, wcap), wcap, caps) for wcap in CAPS]
     for wcap in () if pl.rank else CAPS_ALL if bundle else CAPS:   # 列の数を 1 から始め、字が大きくなる・引けない線が減る限り増やす
-        caps = dict.fromkeys(pl.used, 1)
+        caps = {p: fixed.get(p, 1) for p in pl.used}
         cur = score(caps, wcap)
         while True:
-            nxt = [(score(dict(caps, **{p: caps[p] + d}), wcap), p, d) for p in pl.used for d in (1, 2, 3) if caps[p] + d <= layers]
+            nxt = [(score(dict(caps, **{p: caps[p] + d}), wcap), p, d) for p in pl.used if p not in fixed for d in (1, 2, 3) if caps[p] + d <= layers]
             if not nxt or max(nxt)[0] <= cur:
                 break
             cur, p, d = max(nxt)
@@ -895,7 +904,7 @@ def fit(m: dict, W: float, H: float, most: float = 1.2, layers: int = MAX_LAYERS
     moved = not bundle and not pl.rank and not quick
     while moved:   # フェーズの列の数を 1 つずつ増減し、字が大きくなれば採る
         moved = False
-        for p in pl.used:
+        for p in [p for p in pl.used if p not in fixed]:
             for d in (1, -1):
                 if 1 <= best[3][p] + d <= layers:
                     got = attempt({**best[3], p: best[3][p] + d}, best[2])
@@ -1063,7 +1072,8 @@ def _compact(m: dict, W: float, H: float, floor: float, most: float, like: dict 
     return None
 
 
-def plan(m: dict, W: float, H: float | tuple, floor: float, most: float = 1.2, part_h: float | None = None, like: dict | None = None) -> dict:
+def plan(m: dict, W: float, H: float | tuple, floor: float, most: float = 1.2, part_h: float | None = None, like: dict | None = None,
+         keep: dict | None = None) -> dict:
     """枠（W, H）に描く形。{m: 描く中身, lay: 1 枚目の配置, bundle: 全体図か, details: {分野: {m, lay}}, folded: たたんだ文書, tight: 行を詰めたか}。
     H に高さを並べると、1 冊 1 箱で字が FONT 以上になる最初の高さ、無ければ字が一番大きい高さを採る。
     1 冊ごとの線を引いた 1 枚の字が floor 以上で、引けない線（後ろ向きを除く）が無ければその 1 枚。
@@ -1074,15 +1084,18 @@ def plan(m: dict, W: float, H: float | tuple, floor: float, most: float = 1.2, p
         got = _plan(like["m"], W, H, floor, most, part_h, like["lay"])
         if got:
             return dict(got, folded=[*like["folded"], *got["folded"]])
-    return _plan(D.folded(m), W, H, floor, most, part_h)
+    return _plan(D.folded(m), W, H, floor, most, part_h, keep=keep)
 
 
-def _plan(m: dict, W: float, H: float | tuple, floor: float, most: float, part_h: float | None, like: dict | None = None) -> dict | None:
+def _plan(m: dict, W: float, H: float | tuple, floor: float, most: float, part_h: float | None, like: dict | None = None,
+          keep: dict | None = None) -> dict | None:
     """plan の中身。like（手本の配置）があるときは、1 枚に入らなければ None。"""
     hs = H if isinstance(H, tuple) else (H,)
     best = None
     for h in hs:
-        lay = fit(m, W, h, most, like=like)
+        lay = fit(m, W, h, most, like=like, keep=keep)
+        if keep and lay["boxes"] and not _good(lay, floor):   # 順を保つと下限を割るときは、順より収まることを採る
+            lay = fit(m, W, h, most)
         if not lay["boxes"] or best is None or (_good(lay, floor), lay["scale"]) > (_good(best, floor), best["scale"]):
             best = lay
         if not lay["boxes"] or (_good(lay, floor) and lay["scale"] >= 1.0):
@@ -1117,7 +1130,10 @@ def _plan(m: dict, W: float, H: float | tuple, floor: float, most: float, part_h
 
 def web_plan(m: dict) -> dict:
     """画面の図の形。スライドの図の手本にもなる（スライドは plan の like に渡し、同じ並びにする）。"""
-    return plan(m, *WEB, WEB_MIN, most=MAX_PX / FONT)
+    keep = None
+    if m.get("settled"):   # 目録に文書が足されていても、了承の並びの上下の順を保つ
+        keep = web_plan(m["settled"])["lay"]
+    return plan(m, *WEB, WEB_MIN, most=MAX_PX / FONT, keep=keep)
 
 
 def inside(p: dict) -> list[tuple[str, list[str]]]:

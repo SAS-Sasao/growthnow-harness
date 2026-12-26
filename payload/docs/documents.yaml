@@ -58,6 +58,13 @@
 #   key_notes: {項目: 表の前に置く 1 文}。sections: PJ 計画の運営の節の組（tools/pj_manage.py の group）
 
 legend:
+  # map_settled: 関連の図の並びを了承した時にあった文書（2026-12-25）。ここに無い文書を足しても、前からある箱の上下の順は変えない（字が下限を割るときは順を外して収める）。
+  # 図の形を作り直して了承を取り直したときだけ、足した文書の ID をここに加える。
+  map_settled: [
+    DOC-X01, DOC-R01, DOC-R12, DOC-R13, DOC-R03, DOC-R02, DOC-R04, DOC-X04, DOC-X05, DOC-X03, DOC-P11, DOC-X02, DOC-P01, DOC-P90, DOC-P14, DOC-P15, DOC-D01, DOC-D02,
+    DOC-D03, DOC-D11, DOC-D12, DOC-D13, DOC-D14, DOC-D15, DOC-D16, DOC-D17, DOC-D04, DOC-D10, DOC-D18, DOC-D19, DOC-D21, DOC-D22, DOC-D23, DOC-D24, DOC-D25, DOC-D26,
+    DOC-D27, DOC-R14, DOC-R05, DOC-R06, DOC-R15, DOC-R16, DOC-P17, DOC-D05, DOC-D06, DOC-T05, DOC-T11, DOC-T03, DOC-T08, DOC-T09, DOC-T04, DOC-T01, DOC-T02, DOC-P03,
+    DOC-I01, DOC-I02, DOC-I11, DOC-I12, DOC-R00-DS, DOC-P01-DS, DOC-P02, DOC-P02-DS, DOC-P12-DS, DOC-P13-DS, DOC-R11-IPA, DOC-P18, DOC-P16, DOC-P06]
   id_form: "DOC-{工程}{番号}。様式が自前でないときだけ -{様式} を付ける（例 DOC-R00-DS）"
   stages:
     X: 横断（工程をまたぐ文書）

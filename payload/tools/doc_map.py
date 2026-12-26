@@ -175,6 +175,10 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     廃止・map: false・補足資料（supplement）の文書は箱にしない。map: false で相手（map_with・each.list）のある文書は、相手の箱に含める
     （箱の数に数え、2 冊以上の箱は重ねた書類の形）。列は目録のフェーズ全部。"""
     phs, ars = phases(catalog), areas(catalog)
+    settled = set(((catalog or {}).get("legend") or {}).get("map_settled") or [])
+    every = [d for d in (catalog or {}).get("documents") or [] if isinstance(d, dict)]
+    old = [d for d in every if d.get("id") in settled]
+    settled_model = model(dict(catalog, documents=old), inputs) if old and len(old) < len(every) else None   # 了承の並びの分だけの中身
     docs, order = {}, []
     after: dict[str, str] = {}   # 分けた版の列 → 右隣に置くもとのフェーズ
     for x in inputs or []:
@@ -228,7 +232,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     return {"phases": cols, "docs": docs, "order": order, "edges": edges, "members": members, "box_of": box_of,
             "links": links, "names": {**{i: docs[i]["name"] for i in order}, **{i: str(d.get("name", i)) for i, d in held.items()}},
             "phase_of": {**{i: docs[i]["phase"] for i in order}, **{i: phase_of(d, phs) for i, d in held.items()}},
-            "areas": [str(a["name"]) for a in ars], "cross": [i for i in order if docs[i]["phase"] == CROSS]}
+            "areas": [str(a["name"]) for a in ars], "cross": [i for i in order if docs[i]["phase"] == CROSS], "settled": settled_model}
 
 
 def fold(m: dict, to: dict[str, str]) -> dict:

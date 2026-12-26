@@ -4089,7 +4089,7 @@ _DOC_MAP_PLANS: dict = {}   # 図は目録だけで決まるので、同じ目�
 
 def doc_map_plan(m) -> dict:
     """位置づけの図の形（doc_map_grid.plan）。字の大きさは 0.1pt 刻みに切り下げる。"""
-    key = json.dumps({k: m[k] for k in ("phases", "docs", "order", "edges", "members", "areas")}, ensure_ascii=False, sort_keys=True, default=str)
+    key = json.dumps({**{k: m[k] for k in ("phases", "docs", "order", "edges", "members", "areas")}, "settled": (m.get("settled") or {}).get("order")}, ensure_ascii=False, sort_keys=True, default=str)
     if key not in _DOC_MAP_PLANS:
         p = DMG.plan(m, (W - 2 * MARGIN) / Pt(1), tuple(doc_map_room(n) for n in DOC_MAP_LEADS), DOC_MAP_MIN_PT, part_h=doc_map_room(1),
                      like=DMG.web_plan(m))   # 画面の図と同じ並びにする

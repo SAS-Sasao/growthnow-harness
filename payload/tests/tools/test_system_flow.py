@@ -1090,6 +1090,27 @@ def test_円筒の字は_印刷しても上の縁の弧に重ならない(n):
     assert room >= n * 13.04 * 0.907 + 1.0, (room, n * 13.04 * 0.907)
 
 
+def test_頁を割るときは高さだけで決め_線は1回だけ引く(monkeypatch):
+    d, ents, _ = _design_data()
+    d["business-requirements"]["processes"][0]["flow"][6:6] = [
+        {"id": f"BP-01-S{i}", "actor": "SH-02", "step": f"控えを確かめる {i}"} for i in range(30, 50)]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    n, org = [], sf._route
+    monkeypatch.setattr(sf, "_route", lambda *a: n.append(1) or org(*a))
+    pages = sf.sheet_pages(m, 200.0)
+    assert len(pages) >= 3 and len(n) == len(pages), (len(n), len(pages))
+
+
+def test_どの高さでも入らないときは_はみ出す頁がいちばん少ない割り方にする():
+    d, ents, _ = _design_data()
+    d["functions"]["items"][0]["backend"]["steps"] = [{"entity": f"表{i}", "op": "C"} for i in range(60)]   # 1 段だけで紙の高さを超える
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    pages = sf.sheet_pages(m, 40.0)
+    assert sum(p["h"] + 16 > sf.SHEET_H for p in pages) == 1
+    assert len(pages) <= 3, len(pages)   # いちばん低い高さまで刻んで、短い頁を増やさない
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

@@ -11,9 +11,7 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
     out.textContent = q ? (total + ' 件中 ' + n + ' 件') : (total + ' 件');
   });
 });
-// 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリンクは押せるまま
 (function () {
-  // 図の入れ物: .fig（案件の文書の figure・手引きの画像の段落）と .cfig（手引きのインラインの SVG）。入れ物ではない svg.fig は中に図が無いので飛ばす
   var figs = document.querySelectorAll('.fig, .cfig');
   if (!figs.length) return;
   var bar = document.createElement('div'), ov = document.createElement('div');
@@ -46,7 +44,6 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
     cur = el.cloneNode(true);
     cur.removeAttribute('style'); cur.removeAttribute('width'); cur.removeAttribute('height');
     cur.classList.remove('zoomable');
-    // 図の色を入れ物の class の下に書いた頁（手引きの .cfig）でも同じ色で見えるよう、入れ物の class（.fig を除く）を写した箱に入れる
     var box = document.createElement('div');
     box.className = Array.prototype.filter.call(fig.classList, function (c) { return c !== 'fig'; }).join(' ');
     box.appendChild(cur);
@@ -108,8 +105,6 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
     else if (e.key === '0') { z = 100; apply(); }
   });
 })();
-
-// 機能要件の表（業務単位）: 業務を選ぶと、その業務に入る機能を全部出す（複数の業務にまたがる機能は、どの業務を選んでも出る）
 document.querySelectorAll('[data-pfilter]').forEach(function (bar) {
   var id = bar.getAttribute('data-pfilter');
   var t = document.getElementById(id), out = document.getElementById(id + '-n');

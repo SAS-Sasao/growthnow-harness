@@ -30,9 +30,8 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import source_yaml as yaml  # noqa: E402
 
 FILE = "docs/00-project/test-results.yaml"
 COUNTS = "docs/00-project/test-counts.yaml"

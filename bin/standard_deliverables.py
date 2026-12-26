@@ -21,9 +21,9 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "payload" / "tools"))
+import source_yaml as yaml  # noqa: E402
 TABLE = "bin/standard-deliverables.yaml"
 CATALOG = "payload/docs/documents.yaml"
 BACKLOG = "docs/backlog.md"

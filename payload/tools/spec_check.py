@@ -2459,6 +2459,10 @@ def check_customer_words(repo: Repo, rep: Report):
                 if (tailor.info(d).get("show") == "内部管理" or tailor.internal(d))
                 and not (tailor.internal(d) and tailor.published(d))}   # 公開に出す社内向けの文書は語を見る（rev107 の (f)）
     for rel, words in customer_words.scan(out, internal, repo.root).items():
+        if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
+            rep.warn("N5", f"{DP.OUT}/{rel}", f"案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
+                                               "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")
+            continue
         rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す")
 
 

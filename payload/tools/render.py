@@ -2547,8 +2547,24 @@ def legend_items(catalog: dict) -> list[tuple[str, list[tuple[str, str]]]]:
                        ("columns", "列の意味")):
         if isinstance(lg.get(key), dict):   # 元の YAML の列は人が読む一覧に出さないので、その凡例も出さない
             out.append((title, [(str(k), legend_text(v)) for k, v in lg[key].items() if "YAML" not in str(k)]))
+    kinds = id_kind_rows(catalog)
+    if kinds:
+        out.append(("文書の中の ID の頭の文字", kinds))
     if lg.get("rules"):
         out.append(("決まり", [(str(i), legend_text(x)) for i, x in enumerate(lg["rules"], 1)]))
+    return out
+
+
+def id_kind_rows(catalog: dict) -> list[tuple[str, str]]:
+    """文書の中の ID（FN-012 など）の頭の文字 → 何の番号か・一覧が載っている文書（元は id_shapes の 1 か所）。
+    社内向けの文書と、作らないと決めた文書にだけ載る種類は出さない。"""
+    names = {str(d.get("id")): str(d.get("name")) for d in catalog.get("documents") or [] if isinstance(d, dict)
+             and d.get("status") != "廃止" and not tailor.internal(d) and not tailor.excluded(d)}
+    out = []
+    for k in id_shapes.KINDS:
+        docs = [f"{i} {names[i]}" for i in id_shapes.KIND_DOCS[k] if i in names]
+        if docs:
+            out.append((k, f"{id_shapes.KIND_NAMES[k]}。一覧: {'・'.join(docs)}"))
     return out
 
 

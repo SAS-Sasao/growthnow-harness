@@ -18,6 +18,7 @@ import pytest
 import relayout_case as C
 import yaml
 
+pytestmark = pytest.mark.listing   # 一覧への載せ忘れは push の前に見つける（目印の説明は tests/conftest.py）
 CATALOG = yaml.safe_load(C.CATALOG.read_text(encoding="utf-8"))
 DOCS = {d["id"]: d for d in CATALOG["documents"] if d.get("status") != "廃止"}
 TABLE = yaml.safe_load((pathlib.Path(__file__).parent / "data/deliverable_paths_expected.yaml").read_text(encoding="utf-8"))["documents"]

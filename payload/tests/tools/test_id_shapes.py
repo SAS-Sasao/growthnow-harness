@@ -187,6 +187,7 @@ def test_ID_でない形は拾わない(code):
 NOT_ID: dict[tuple[str, str], str] = {}   # (ファイル, 正規表現): ID の形ではないと言える理由
 
 
+@pytest.mark.listing
 def test_ID_の形は_id_shapes_だけに書く():
     files = [p for base in ("tools", ".claude/hooks") for p in sorted((PAYLOAD / base).rglob("*.py")) if p.name != "id_shapes.py"]
     assert len(files) > 50

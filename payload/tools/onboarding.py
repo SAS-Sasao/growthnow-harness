@@ -49,7 +49,7 @@ NOT_WRITTEN = "まだ書かれていない"
 SHORT = 80           # 問いの文はこの字数で切る（全文は問合せ一覧）
 DECISIONS_TOP = 10
 BY_SHORT = 30        # 決定の表の決めた人がこの字数を超えたら、但し書き（括弧から後ろ）を外す（全文は決定の記録）
-MAKER_NOTE = re.compile(r'<p class="fig-note">(?:短い名前の無い長い文|推したもの|画面・機能・データは)(?:(?!</p>).)*</p>\n?', re.S)
+MAKER_NOTE = re.compile(r'<p class="fig-note">(?:短い名前の無い長い文|推したもの|アイコンの対応が無い|画面・機能・データは)(?:(?!</p>).)*</p>\n?', re.S)
 CHANGES = "要件や決定の変更のうち、後の工程の文書への反映をまだ確かめていない物"   # 影響の「要確認の組」の、頁での呼び方
 AFFECTS_TOP = 5      # 決定の表の影響する ID はこの数まで（表が枠をはみ出していた。独立レビュー rev83 の指摘 9）
 # 作った日で変わる所（次のマイルストーン・大日程の今日の線）の印。render.py --check は比べる前に印の間を除く
@@ -555,7 +555,7 @@ def _flow_home(m: dict, href: Callable[[str], str | None] | None) -> str:
 
 
 def _fig(figure: Callable | None, kind: str, purpose: str, **kw) -> str:
-    """図。作る側への注記（短い名前の書き足し・推したもの）と、この頁に無い「下の表」への案内は外す（読む人には使えない）。"""
+    """図。作る側への注記（短い名前やアイコンの書き足し・推したもの）と、この頁に無い「下の表」への案内は外す（読む人には使えない）。"""
     return MAKER_NOTE.sub("", figure(kind, purpose=purpose, **kw)) if figure else ""
 
 

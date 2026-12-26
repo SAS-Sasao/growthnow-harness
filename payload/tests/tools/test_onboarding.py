@@ -2,6 +2,7 @@
 
 設計は汎用版の docs/onboarding-design.md（3 章 目次・5 章 検査・7 章 見た目）。原本に無い事実を足さず、欠けは欠けと書く。
 """
+import copy
 import pathlib
 import re
 import textwrap
@@ -244,6 +245,14 @@ def test_用語は確定したものを原本で多く使われる順に():
     assert "受注" in t and "与信" in t and "候補の語" not in t
     assert t.index("医療機関からの注文") < t.index("取引先ごとの売掛の上限")   # 受注の方が多く出る
     assert "オーダー" in t   # 避ける言い方
+
+
+def test_案件概要を作っても_渡した原本を書き換えない():
+    """原本はほかの文書と共有する。用語に数を書き足すと、後で作る用語集・要件定義書の表に余計な項目が出る。"""
+    srcs, project = sources(FILES)
+    before = copy.deepcopy(srcs)
+    onboarding.body_html(onboarding.model(srcs, CATALOG, project, "2027-06-05"))
+    assert srcs == before
 
 
 def test_前回からの変化は_要確認の組を文書ごとに数える():

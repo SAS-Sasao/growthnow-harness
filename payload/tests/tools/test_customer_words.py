@@ -310,3 +310,9 @@ def test_壊れた文も_案件の許す語で外せる(tmp_path):
     assert CW.broken("合言葉は。", tmp_path)
     p.write_text("words: {allow: ['合言葉は。']}\n", encoding="utf-8")
     assert CW.broken("合言葉は。", tmp_path) == [] and CW.broken("移し方は。", tmp_path)
+
+
+@pytest.mark.parametrize("text", ["店舗のオーナーが発注を承認する", "加盟店のオーナーへ通知する", "営業部の統括の承認", "棚卸の採り直しの指摘", "第三者の独立レビュー",
+                                  "契約書の原本から、写しを作る", "application.yaml と deployment.yaml", "template.yaml を直す", "docs/api/ に置く", "templates/deployment.yaml"])
+def test_客先の業務と構成の普通の言葉は当てない(text):
+    assert CW.find(text) == []

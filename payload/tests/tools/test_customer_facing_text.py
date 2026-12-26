@@ -90,7 +90,7 @@ def test_字を番号で書いた_Excel_の中の範囲も直す(tmp_path):
     ("受注、RQ-001、出荷", "受注、出荷"),
 ])
 def test_参照だけの番号を消した跡を残さない(text, want):
-    got = people.Names([]).prose(text)
+    got = people.Names([{"id": "IN-001"}]).prose(text)
     assert got.replace(" ", "") == want.replace(" ", "") and CW.broken(got) == []
 
 
@@ -236,6 +236,12 @@ def test_業務の全体の流れの説明は_担当が無いとき行の文を�
     ("対象は DC-001・DC-002・FN-007。", "対象は受注の登録。"),
     ("受注、RQ-001、出荷", "受注、出荷"),
     ("DC-001・要望で扱う", "要望で扱う"),
+    ("1. DC-001\n2. DC-002\n3. 受注", "1. 決定の記録のとおり\n2. 決定の記録のとおり\n3. 受注"),
+    ("移し方は DC-151\n次の行", "移し方は決定の記録のとおり\n次の行"),
+    ("出荷は当日中。DC-009、DC-010。翌日は不可", "出荷は当日中。翌日は不可"),
+    ("在庫を持つのは RQ-003。", "在庫を持つのは要望の一覧のとおり。"),
+    ("金額は 100,000 円（DC-005）。", "金額は 100,000 円。"),
+    ("2027-12-25 DC-005 に決めた", "2027-12-25 決定に決めた"),
     ("最初の段と同じ（DC-001。済みは（注）を見る", "最初の段と同じ（済みは（注）を見る"),
 ])
 def test_番号を消しても_2_つの文と箇条書きをつなげない(text, want):
@@ -251,6 +257,10 @@ def test_番号を消しても_2_つの文と箇条書きをつなげない(text
     ("期限は 2027-12-25・INQ-005", "期限は 2027-12-25"),
     ("SC-05・INQ-005 を直す", "SC-05 を直す"),
     ("NF-U-001、INQ-005 を直す", "NF-U-001 を直す"),
+    ("費用は 100、INQ-005 で増減する", "費用は 100、開発側の確認事項で増減する"),
+    ("詳細は INQ-005、費用は未定", "詳細は開発側の確認事項、費用は未定"),
+    ("INQ-005〜INQ-006、受注", "INQ-006、受注"),
+    ("INQ-005\n・受注", "開発側の確認事項\n・受注"),
 ])
 def test_内部の問合せを落とすとき_前が番号でなければ並びとみなさない(text, want):
     assert inquiries.hide_ids(text, {5}) == want
@@ -262,3 +272,27 @@ def test_日付と金額の前後で折っても_行の頭に閉じ括弧や句�
     lines = LB.wrap(text, width)
     assert "".join(lines) == text
     assert not [x for x in lines if x.strip()[:1] in tuple("）」、。") or x.strip()[-1:] in tuple("（「")], lines
+
+
+# ---- 客先の品番・契約番号と形が同じ番号 ----
+@pytest.mark.parametrize("text", ["型番 C-100 を使う", "型番は C-100。", "契約（IN-250）を結ぶ", "棚は Q-12、IS-3 の順"])
+def test_台帳に無い番号は客先の品番とみなして残す(text):
+    assert people.Names([{"id": "FN-007", "name": "受注の登録"}]).prose(text) == text
+
+
+def test_台帳にある番号は今までどおり言い換える(tmp_path):
+    p = tmp_path / "docs/open.yaml"
+    p.parent.mkdir()
+    p.write_text("items:\n  - {id: Q-12}\n  - {id: C-100}\n", encoding="utf-8")
+    n = people.load_names(tmp_path)
+    assert n.prose("扱いは Q-12 で決める") == "扱いは未決の論点で決める" and n.prose("扱い（C-100）と型番 C-200") == "扱いと型番 C-200"
+
+
+# ---- 状態の図 ----
+def test_状態の図の説明は_終わりと担当の記載が無いとき文と括弧を書かない():
+    import diagrams
+    bp = {"id": "BP-01", "name": "受注", "states": {"order": ["受付", "保留"], "transitions": [
+        {"from": "受付", "to": "保留", "trigger": "止める"}, {"from": "保留", "to": "受付", "trigger": "戻す", "by": "営業"}]}}
+    svg = diagrams.fig_states({"business-requirements": {"processes": [bp]}}, doc_id="DOC-R01")
+    assert "受付" in svg and "終わりの状態は" not in svg and "止める（）" not in svg and "戻す（営業）" in svg
+    assert CW.broken(svg) == []

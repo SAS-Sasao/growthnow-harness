@@ -120,7 +120,7 @@ def test_設計の画面とCRUDを使う():
     d["crud"] = {"items": [{"fn": "FN-002", "entity": "マスタ", "ops": "R"}, {"fn": "FN-002", "entity": "受注", "ops": "CR"}]}
     m = sf.detail_model(d, sf.Refs(d, "design", [{"id": "EN-001", "name": "受注"}]), "BP-01")
     reg = step(m, "BP-01", 4)
-    assert reg["screen"] == ["受注の入力"] and (reg["data"], reg["read"]) == (["受注 C"], ["マスタ"])   # 書く表と読む表を分ける
+    assert reg["screen"] == ["受注の入力"] and (reg["data"], reg["read"]) == (["受注 C"], ["マスタ", "受注"])   # 書く表と読む表を分ける
 
 
 # ---------------------------------------------------------------- 全体と業務ごと

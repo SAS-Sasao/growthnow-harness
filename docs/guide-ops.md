@@ -91,8 +91,8 @@
 - 成果物の作り直しは PowerPoint で高さを測らない。作り直されたスライドは、表の重なりを開いて見る
 - 画像で確かめる `visual_check` の既定は LibreOffice である（本物の Office は `--engine office` を指定したときだけ）。道具が変わる同期では全部の文書が対象になり、時間がかかる。案件の CI は形式の組ごと（xlsx は 3 つ）の job に分けて回す（[後でやることの 169](./backlog.md)）
 - 案件の CI の `test` は、同期の PR（枝が `chore/harness-sync-`）では汎用版の道具のテストを全部回す。ふだんの PR は重いファイルを外す（案件のテストはいつも全部）。全部を回したい PR にはラベル `full-test` を付ける
-- 案件の CI の `test` は PostgreSQL 17 を立てて `db/schema.sql` を流す。画面を通す結合（`@e2e` と `tests/e2e/`）は CI では飛ぶので、手元で回して結果を PR に書く
-- 案件の CI は、道具の試験（`tools`。全部のときは 6 組）・案件のテスト（`app`）・まとめ（`test`）の job に分かれる。必須の検査は今までどおり `test` だけでよい。組ごとの結果と時間、時間切れかどうかは、実行の頁の要約に出る
+- 案件の CI の `test` は PostgreSQL 17 を立てて `db/schema.sql` を流す。画面を通す結合（`@e2e` と `tests/e2e/`）は PR の CI では飛ぶので、手元で回して結果を PR に書く。毎晩の `nightly` が main で `tests/e2e/`・道具の試験の全件・原本の検査を回し、落ちたら Issue を立てる。`tests/e2e/` がある案件は `docker/e2e-up.sh`（起動の台本）を置くまで `nightly` が落ちる
+- 案件の CI は、道具の試験（`tools`。全部のときは 6 組）・案件のテスト（`app`）・画面のプログラムの型の確かめと組み立て（`web`。`src/web/package.json` に `typecheck` と `build` が要る）・まとめ（`test`）の job に分かれる。必須の検査は今までどおり `test` だけでよい。組ごとの結果と時間、時間切れかどうかは、実行の頁の要約に出る
 - 案件で `.github/workflows/ci.yml` を書き換えていると、CI の新しい形は入らず衝突に出る（`tools/` の道具だけが入り、案件の `ci.yml` は今までどおり動く）。`.harness/conflicts/.github/workflows/ci.yml` を元に、案件で足した段を `app` の job へ移して取り込む
 - 衝突したファイルは、どちらを残すか。汎用版の版は `.harness/conflicts/` にあり、PR に含まれる
 - 汎用版の版を取り込むなら手で合わせ、`.harness/conflicts/` を消してからマージする

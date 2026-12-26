@@ -7,8 +7,11 @@
 #
 # - changes: 改版履歴の断片と版の決まりを見る（bin/release.py check。docs/changes/README.md）。
 #   変わったのが md と docs/ だけ、または版を出すだけの PR なら、テストの組を飛ばして根の tests と手順書の HTML の確かめだけにする（決め方は bin/ci_changes.py）
+# - quick: 決まりの見張り（番号の形・項目の日本語名・置き場所の直書きなど。一覧は bin/ci_quick.py）を先に回し、違反を早く知らせる。
+#   ほかの job はこれを待たない。同じテストは後の全件（root と shard）でも回る
+# - root: 根の tests・手順書の HTML の確かめ・payload の検査（spec_check・methods）
 # - shard: payload のテストはファイル単位で 6 組に分けて同時に回す（分け方は payload/tools/ci_shard.py。案件へ配る CI と同じ物）。組の中でも pytest-xdist で
-#   テスト単位に並べる（手の空いたプロセスが残りを取る）。1 組目は根の tests と手順書の HTML の確かめも回す
+#   テスト単位に並べる（手の空いたプロセスが残りを取る）。実測が目安の秒と大きくずれたら、実行の頁に知らせを出す
 # - html: Chromium が要るテスト（HTML の見た目の確かめ）。表の列が潰れる等は、撮らないと分からないので PR で止める
 # - test: 結果をまとめる。どの場合も必ず結果を返す。組を飛ばしたときは、ここで根の tests と手順書の HTML の確かめを回す
 #
@@ -50,6 +53,51 @@ jobs:
           if grep -qx 'release_only=true' "$RUNNER_TEMP/release.txt"; then docs_only=true; fi
           echo "docs_only=$docs_only" | tee -a "$GITHUB_OUTPUT"
 
+  quick:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 決まりの見張り（配るもの）
+        working-directory: payload
+        run: |
+          set -euo pipefail
+          uv sync
+          files=$(python3 ../bin/ci_quick.py payload)
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal $files
+      - name: 決まりの見張り（汎用版の根）
+        if: ${{ !cancelled() }}   # 上が落ちても回し、違反を 1 度に全部知らせる
+        run: |
+          set -euo pipefail
+          uv sync
+          files=$(python3 bin/ci_quick.py root)
+          uv run pytest -q -rs $files
+
+  root:
+    needs: changes
+    if: needs.changes.outputs.docs_only != 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 管理コマンドのテストと手順書の HTML
+        run: |
+          set -euo pipefail
+          uv sync
+          uv run pytest -q -rs tests
+          uv run python bin/build_docs.py --check
+      - name: 配るもの（payload）の検査
+        working-directory: payload
+        run: |
+          set -euo pipefail
+          uv sync
+          uv run python tools/spec_check.py
+          uv run python tools/methods.py --check
+
   shard:
     needs: changes
     if: needs.changes.outputs.docs_only != 'true'
@@ -62,13 +110,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: 管理コマンドのテストと手順書の HTML
-        if: matrix.shard == 1
-        run: |
-          set -euo pipefail
-          uv sync
-          uv run pytest -q -rs tests
-          uv run python bin/build_docs.py --check
       - name: 配るもの（payload）のテスト
         working-directory: payload
         run: |
@@ -77,14 +118,10 @@ jobs:
           files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 6)
           # -n logical: auto は psutil があると物理コアの数になり、GitHub の実行環境（4 vCPU）で 2 本しか並ばない
           # worksteal: loadfile は重いファイル 1 本が最後に残り、組の時間を決めてしまう
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files
-      - name: 配るもの（payload）の検査
-        if: matrix.shard == 1
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files | tee "$RUNNER_TEMP/pytest.txt"
+      - name: 組分けの目安とのずれ
         working-directory: payload
-        run: |
-          set -euo pipefail
-          uv run python tools/spec_check.py
-          uv run python tools/methods.py --check
+        run: python3 tools/ci_shard.py --measured "$RUNNER_TEMP/pytest.txt"
 
   html:
     needs: changes
@@ -109,7 +146,7 @@ jobs:
         run: uv run pytest -q -rs -m needs_chromium --durations=0 --durations-min=1 tests
 
   test:
-    needs: [changes, shard, html]
+    needs: [changes, quick, root, shard, html]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -118,13 +155,19 @@ jobs:
         env:
           CHANGES: ${{ needs.changes.result }}
           DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
+          QUICK: ${{ needs.quick.result }}
+          ROOT: ${{ needs.root.result }}
           SHARD: ${{ needs.shard.result }}
           HTML: ${{ needs.html.result }}
         run: |
           set -euo pipefail
-          echo "changes=$CHANGES docs_only=$DOCS_ONLY shard=$SHARD html=$HTML"
+          echo "changes=$CHANGES docs_only=$DOCS_ONLY quick=$QUICK root=$ROOT shard=$SHARD html=$HTML"
           test "$CHANGES" = success
-          if [ "$DOCS_ONLY" = true ]; then test "$SHARD" = skipped; test "$HTML" = skipped; else test "$SHARD" = success; test "$HTML" = success; fi
+          if [ "$DOCS_ONLY" = true ]; then
+            test "$QUICK" = skipped; test "$ROOT" = skipped; test "$SHARD" = skipped; test "$HTML" = skipped
+          else
+            test "$QUICK" = success; test "$ROOT" = success; test "$SHARD" = success; test "$HTML" = success
+          fi
       - uses: actions/checkout@v4
         if: needs.changes.outputs.docs_only == 'true'
       - uses: astral-sh/setup-uv@v6

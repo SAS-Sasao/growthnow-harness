@@ -104,3 +104,31 @@ def test_道具の試験のファイルが_1_つも無ければ_範囲の判定�
     assert S.main(["--plan", "--under", "tests/tools"]) == 1
     got = capsys.readouterr()
     assert not got.out and "tests/tools にテストのファイルが無い" in got.err
+
+
+LOG = """12.00s call     tests/tools/test_new_big.py::test_a
+80.50s call     tests/tools/test_new_big.py::test_b[x]
+1.50s setup    tests/tools/test_new_big.py::test_b[x]
+700.00s call     tests/tools/test_render.py::test_c
+2.00s call     tests/tools/test_new_small.py::test_d
+100 passed in 60.00s
+"""
+
+
+def test_実測が目安と大きくずれたファイルだけを知らせる(tmp_path, monkeypatch, capsys):
+    """目安が古いと 1 つの組だけが遅くなり、全体の待ちが延びる。落としはしない。"""
+    monkeypatch.setattr(S, "SECONDS", {"test_render.py": 746, "test_gone_fast.py": 300})
+    log = tmp_path / "pytest.txt"
+    log.write_text(LOG + "20.00s call     tests/tools/test_gone_fast.py::test_e\n", encoding="utf-8")
+    assert S.main(["--measured", str(log)]) == 0
+    out = capsys.readouterr().out
+    assert "test_new_big.py: 目安 3 秒・実測 94 秒" in out and "test_gone_fast.py: 目安 300 秒・実測 20 秒" in out
+    assert "test_render.py" not in out and "test_new_small.py" not in out
+    assert out.count("::warning") == 2
+
+
+def test_実測の行が_1_つも読めなければ失敗にする(tmp_path, capsys):
+    """pytest の出力の形が変わると、ずれが無いように見え続ける。"""
+    log = tmp_path / "pytest.txt"
+    log.write_text("100 passed in 60.00s\n", encoding="utf-8")
+    assert S.main(["--measured", str(log)]) == 1 and "読めない" in capsys.readouterr().err

@@ -1604,7 +1604,8 @@ class Book:
             ws.cell(row=r, column=2, value=v)
             ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=3)
             r += 1
-        ST.excel_table(ws, top, 1, r - 1, 3, label_col=True, head=False)
+        if r > top:   # 表紙に書く項目が無い本には、表も線も無い
+            ST.excel_table(ws, top, 1, r - 1, 3, label_col=True, head=False)
         r += 1
         sections = [("この文書について", self.about), ("この文書の位置づけ", [("位置づけ", self.position)] if self.position else [])]
         for head, pairs in sections:

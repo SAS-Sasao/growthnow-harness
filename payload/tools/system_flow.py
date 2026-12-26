@@ -725,6 +725,8 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float, k: float = 1.0) -> tup
     data = None
     if n.get("shown_data", n["data"]) and (lane == SYS or used):
         data = _box(f"{key}-data", "data", mx + main_w + data_gap, data_w, _names(n, "shown_data" if "shown_data" in n else "data", NAMES_MAX), extra=12)
+        if "shown_data" in n:   # Excel は印刷のときに図形の高さを字より縮めるので、行の数だけ余らせる（1 行目が上の縁の弧に重なる）
+            data["h"] = max(data["h"], len(data["lines"]) * (LH + 1.0) + 22.0)
     if human:
         text = no + text
         if n["kind"] == "decision":

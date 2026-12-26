@@ -374,7 +374,7 @@ def _book(d, st, items, rec, own_rows, tool, path, today, ver, project_name, nam
     if all(_int(c.get(k)) for k in ("planned", "done", "ok")) and c["ok"] < c["planned"]:
         left, detail = unpassed(c)
         why = _s((st.get("unpassed") or {}).get("reason")) if isinstance(st.get("unpassed"), dict) else ""
-        rest = [["合格していないテスト", f"{left} 件（{detail}）。{why or '扱いの記載なし'}"]]
+        rest = [["合格していないテスト", f"{left} 件（{detail}）" + (f"。{why}" if why else "")]]
     bk.table("判定", f"このテストの段（{name}）を終えてよいかの判定。下の数は、後のシートの要約である。", [("項目", 24, "text"), ("内容", 90, "text")],
              [["判定", _s(st.get("verdict")) or "未判定"], ["判定した人", who(st.get("judged_by"))], ["判定した日", _s(st.get("judged_on"))],
               ["結果の要約", _s(st.get("summary"))], ["終了基準", f"{len(items)} 件のうち {met} 件を満たす"],

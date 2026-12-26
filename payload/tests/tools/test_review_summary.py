@@ -87,7 +87,7 @@ def test_成果物ごと_合計_人ごと_全指摘が台帳の値と合う(tmp_
     assert not [i for i in r.issues if i["level"] == "fatal"]
 
 
-def test_集計の回と工数は台帳のレビューの記録を数え_所属ごとに足し_区分と原因は指摘を数える(tmp_path):
+def test_集計の回と工数は台帳の工数を数え_所属ごとに足し_区分と原因は指摘を数える(tmp_path):
     f = tmp_path / "取り込んだ台帳"
     f.mkdir()
     p = f / RS.file_name(DOCS[0])   # 前の形（2026-12-24 の形）は、回ごとの行のまま集計に入る

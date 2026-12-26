@@ -93,7 +93,7 @@ def test_空の台帳は指摘の_1_枚に記録の欄と表を持ち_人ごと�
     cells = RS.head_cells()
     assert cells["reviewers"] == [f"F{r}" for r in range(4, 9)] and cells["handlers_h"] == [f"I{r}" for r in range(4, 9)]
     # 書く側で見出しの色を分ける（発注元 = 濃い藍・開発側 = 薄い藍）
-    fill = lambda c: c.fill.fgColor.rgb[-6:]   # noqa: E731
+    fill = lambda c: c.fill.fgColor.rgb[-6:]
     cust, vend = RS.ST.color("indigo"), RS.ST.color("indigo_light")
     got = [fill(ws.cell(row=RS.HEAD, column=j)) for j in range(1, len(RS.COLS) + 1)]
     assert got == [cust if RS.SIDE[k] == RS.CUSTOMER else vend for k, _, _, _ in RS.COLS] and got[-1] == cust
@@ -109,7 +109,7 @@ def test_空の台帳は指摘の_1_枚に記録の欄と表を持ち_人ごと�
                       ("L_review_policy", "policy"), ("L_review_cause", "cause"), ("L_review_spread", "spread")):
         assert dvs[name] == {f"{L(key)}{RS.FIRST}:{L(key)}{last}"}, name
     assert {f"{L(k)}{RS.FIRST}:{L(k)}{last}" for k in ("by", "handler")} <= dvs[RS.NAME_PEOPLE]
-    covers = lambda kind, ref: any(ref in dv.sqref for dv in ws.data_validations.dataValidation if dv.type == kind)   # noqa: E731
+    covers = lambda kind, ref: any(ref in dv.sqref for dv in ws.data_validations.dataValidation if dv.type == kind)
     assert all(covers("list", x) for x in ("F4", "F8", "J4", "J8", "C8")) and all(covers("decimal", x) for x in ("E4", "E8", "I4", "I8"))
     assert all(covers("date", x) for x in ("C5", "C6", "C7"))
     lst = wb["リスト"]
@@ -126,7 +126,7 @@ def test_空の台帳は指摘の_1_枚に記録の欄と表を持ち_人ごと�
     first = {str(sm.cell(row=r, column=1).value): r for r in range(1, sm.max_row + 1) if sm.cell(row=r, column=1).value}
     assert "COUNTIFS(" in sm.cell(row=first["未着手"], column=2).value and f"'指摘'!${L('status')}$" in sm.cell(row=first["未着手"], column=2).value
     assert {"再指摘", "レビュー不足", "確認の依頼", "1 回目", "所属ごとの工数（時間）", "人ごとの工数（時間）", "指摘効率"} <= set(first)
-    row = lambda r: [str(sm.cell(row=r, column=j).value) for j in range(1, 6)]   # noqa: E731
+    row = lambda r: [str(sm.cell(row=r, column=j).value) for j in range(1, 6)]
     assert any("'指摘'!E9" in x for x in row(first["発注元"])) and any("'指摘'!I9" in x for x in row(first["開発側"]))
     body = " ".join(str(c.value) for r in sm.iter_rows() for c in r if c.value)
     assert all(f"'指摘'!{c}{r}" in body for c in "EFIJ" for r in range(4, 9)) and "レビューの記録" not in body and "規模" not in body
@@ -135,7 +135,7 @@ def test_空の台帳は指摘の_1_枚に記録の欄と表を持ち_人ごと�
     for w in ("合意した範囲の外の追加・変更", "再レビューで確認し、確認日を書く", "転記・計算・誤字", "残り（完了・対応しない以外の指摘）が 0 件",
               "変更管理台帳", "問合せ一覧", "横展開先の直しが済", "2 回目以降のレビュー", "=2+0.5", "指摘が 0 件", "前のレビューで見つけるべきだった"):
         assert w in text, w
-    assert "レビューの記録」" not in text and "回の結論" not in text
+    assert "「レビューの記録」" not in text and "「回の結論」" not in text
     r = V.Rep(p, tmp_path)
     V.check_xlsx(p, r)
     assert not [i for i in r.issues if i["level"] == "fatal"]
@@ -433,13 +433,13 @@ def test_取込は成果物に当たる行の客先レビューと修正だけ�
     for x in recv.parent.glob("DOC-P15_*.xlsx"):   # 客先と回す台帳の控えに社内の指摘は無い
         assert not [w for w in words(load_workbook(x)) if "社内だけの指摘" in w], x.name
     ph = {r[0]: r[2:6] for r in shared["人ごとの工数"].iter_rows(min_row=5, values_only=True) if r[0]}
-    assert ph["情シス"] == (5, 0, 0, 5) and ph["要件定義チーム"] == (0, 7, 0, 7) and "開発側の PM" not in ph
-    assert ph["発注元"] == (5, 0, 0, 5) and ph["開発側"] == (0, 7, 0, 7)   # 所属ごとの合計
+    assert ph["情シス"][:3] == (5, 0, 5) and ph["要件定義チーム"][:3] == (0, 7, 7) and "開発側の PM" not in ph
+    assert ph["発注元"][:3] == (5, 0, 5) and ph["開発側"][:3] == (0, 7, 7)   # 所属ごとの合計
     head = [c.value.replace("\n", "") for c in shared["成果物ごと"][4] if c.value]
     assert head[-2:] == ["発注元の工数（時間）", "開発側の工数（時間）"]
     assert [sw.cell(row=row, column=c).value for c in (17, 18)] == [3, 5]
     iph = {r[0]: r[2:6] for r in inner["人ごとの工数"].iter_rows(min_row=5, values_only=True) if r[0]}
-    assert iph["開発側の PM"] == (2, 0, 0, 2) and "情シス" not in iph
+    assert iph["開発側の PM"] == (2, 0, 2) and "情シス" not in iph
     import review_metrics as RM
     rec = yaml.safe_load((root / RM.ANALYSIS).read_text(encoding="utf-8"))
     assert rec["items"] == [] or all(x["injected_phase"] is None for x in rec["items"])
@@ -524,11 +524,14 @@ def test_前の形の空の雛形だけを今の形で作り直し_人が書い�
     p4, p5 = tmp_path / RS.file_name(d4), tmp_path / RS.file_name(d5)
     O.blank(p4, d4, people=[("共有の場で足した人", "発注元")])
     O.blank(p5, d5)
+    inner4 = tmp_path / ("_" + RS.file_name(d4).replace("指摘表_", "指摘表_社内_"))   # 社内の空の雛形も一緒に作り直す
+    O.blank(inner4, d4)
     O.verdict(p5, {1: {"verdict": "合格"}})
     kept = p5.read_bytes()
     _, new4 = RS.ensure(tmp_path, [d4, d5], _people(), None, "2026-12-26")
     pr = RS.parse(p4)
     assert new4 == [p4] and pr["shape"] == RS.NEW_SHAPE and pr["sides"]["共有の場で足した人"] == "発注元" and p5.read_bytes() == kept
+    assert RS.parse(inner4)["shape"] == RS.NEW_SHAPE and RS.parse(inner4)["internal"]
 
 
 def _ledger_1221(path, did, name, rows, people=(), head=()):

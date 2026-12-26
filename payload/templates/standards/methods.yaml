@@ -5878,7 +5878,7 @@ methods:
     - kind: test
       ref: tests/tools/test_review_sheet.py::test_品質の指標は基準値と比べ_打つ手を出し_決めていない基準は仮
     - kind: test
-      ref: tests/tools/test_review_summary.py::test_集計の回と工数は台帳のレビューの記録を数え_所属ごとに足し_区分と原因は指摘を数える
+      ref: tests/tools/test_review_summary.py::test_集計の回と工数は台帳の工数を数え_所属ごとに足し_区分と原因は指摘を数える
   - id: b
     text: 対象の規模を A4 換算のページで揃える（種類の違う成果物の密度を比べるため）
     verified_by: []

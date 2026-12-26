@@ -204,7 +204,11 @@ def _live(pr: dict) -> list[dict]:
 
 
 def unconfirmed_high(pr: dict) -> list[dict]:
-    """重要度「高」で完了なのに、後の回の再レビュー（客先の指摘は客先の回）が無い指摘。レビューの記録が無い台帳は空。"""
+    """重要度「高」で完了なのに、直した後に確かめた記録が無い指摘。今の形は確認日（回答日より前でない）、2026-12-24 の形は後の回の
+    再レビュー（客先の指摘は客先の回）で見る。どちらも無い前の形の台帳は空。"""
+    if pr.get("shape") == RS.NEW_SHAPE:
+        return [r for r in _live(pr) if RS._s(r.get("severity")) == "高" and RS._s(r.get("status")) == "完了"
+                and ((d := RS._date(r.get("closed"))) is None or d < (RS._date(r.get("answered")) or d))]
     log = pr.get("log") or []
     if not log:
         return []
@@ -236,20 +240,22 @@ def unregistered(pr: dict) -> list[dict]:
 def completion(pr: dict, data: dict, did: str, today=None) -> tuple[str, list[tuple[str, bool | None, str]]]:
     """成果物の客先レビューの完了の条件（設計 1.3）。返す: (判定, [(条件, 満たす・満たさない・分からない, 理由)])。"""
     live = _live(pr)
-    if not live and not pr.get("log"):
+    f = pr.get("fields") or {}
+    now = pr.get("shape") == RS.NEW_SHAPE
+    if not live and not pr.get("log") and not (now and any(RS._s(f.get(k)) for k in ("reviewed", "completed", "verdict"))):
         return "レビュー前", []
     have = set(pr.get("keys") or [])
     done = items_of(data)
     conds: list[tuple[str, bool | None, str]] = []
     left = [r for r in live if RS._s(r.get("status")) not in RS.CLOSED]
     conds.append(("指摘の残りが 0 件", not left, f"残り {len(left)} 件" if left else "残り 0 件"))
-    if "severity" in have and pr.get("log"):
+    if "severity" in have and (now or pr.get("log")):
         high = unconfirmed_high(pr)
         open_high = [r for r in left if RS._s(r.get("severity")) == "高"]
-        conds.append(("重要度「高」は次の回の再レビューで確認済み", not high and not open_high,
+        conds.append(("重要度「高」は再レビューで確認済み", not high and not open_high,
                       f"再レビューの前に完了 {len(high)} 件・残り {len(open_high)} 件" if high or open_high else "該当なし・確認済み"))
     else:
-        conds.append(("重要度「高」は次の回の再レビューで確認済み", None, "前の形の台帳で分からない"))
+        conds.append(("重要度「高」は再レビューで確認済み", None, "前の形の台帳で分からない"))
     if "category" in have:
         miss = unregistered(pr)
         conds.append(("要望と確認の依頼は起票済み", not miss, f"番号の無い指摘 {len(miss)} 件" if miss else "該当なし・起票済み"))
@@ -271,6 +277,8 @@ def completion(pr: dict, data: dict, did: str, today=None) -> tuple[str, list[tu
 
 
 def last_customer_round(pr: dict) -> int | None:
+    if pr.get("shape") == RS.NEW_SHAPE:
+        return None if pr.get("internal") else pr.get("round")
     types = RS.rtype_of(pr.get("log") or [])
     return max((n for n, t in types.items() if t == RS.CUSTOMER_TYPE), default=None)
 
@@ -304,7 +312,7 @@ def _verdict_condition(pr: dict, today=None) -> tuple[str, bool | None, str]:
 
 # ---------------------------------------------------------------- 品質の指標
 def logged_review_hours(*books: dict | None) -> float:
-    """台帳のレビューの記録の、作業が「レビュー」の行の工数の合計。"""
+    """台帳の、作業が「レビュー」の工数の合計。"""
     return sum(RS._num(x.get("hours")) for b in books if b for x in b.get("log") or [] if RS._s(x.get("work")) == RS.WORK_REVIEW)
 
 
@@ -345,7 +353,8 @@ def metrics(pr: dict, size: tuple[float, str] | None, crit: dict, today=None, in
     if "severity" in have:
         out["high"] = sum(1 for r in live if RS._s(r.get("severity")) == "高")
     types = RS.rtype_of(log)   # 回は台帳ごとに 1 から振るので、社内の台帳の回と混ぜて引かない
-    kinds = [types.get(RS._round(r.get("round"))) for r in mine] + [RS.INTERNAL_TYPE] * len(theirs)
+    book = (RS.INTERNAL_TYPE if pr.get("internal") else RS.CUSTOMER_TYPE) if pr.get("shape") == RS.NEW_SHAPE else None
+    kinds = [book or types.get(RS._round(r.get("round"))) for r in mine] + [RS.INTERNAL_TYPE] * len(theirs)
     n_in, n_out = kinds.count(RS.INTERNAL_TYPE), kinds.count(RS.CUSTOMER_TYPE)
     if n_in + n_out:
         out["internal_ratio"] = n_in / (n_in + n_out)

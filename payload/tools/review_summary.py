@@ -2,7 +2,7 @@
 """review_summary — レビュー指摘表の全シート集計（オーナー 2026-12-21「全シート集計用 py プログラムと全シート集計用のエクセルもほしい」）。
 
 取り込んだ成果物ごとのレビュー指摘表（各文書のフォルダの _レビュー/ の直下の全部。今の形も前の形も
-tools/review_sheet.py の parse で読む）から、2 つの集計の Excel を作る。工数は台帳の「レビューの記録」の行を足す。
+tools/review_sheet.py の parse で読む）から、2 つの集計の Excel を作る。工数は台帳の上の欄（前の形はレビューの記録の行）を足す。
 人は書かない（作り直すと上書きする生成物）。
 
   uv run python tools/review_summary.py            # 集計の Excel を作り直す
@@ -10,7 +10,7 @@ tools/review_sheet.py の parse で読む）から、2 つの集計の Excel を
 
 出力（DOC-P15 の文書のフォルダの _集計/。名前が _ で始まるフォルダなので Pages に出さず、render.py の --check でも比べない。古いかはこの道具の --check で見る）:
 - DOC-P15_レビュー指摘の集計.xlsx（客先と共有する。客先と行うレビューだけを数え、社内の指摘は入れない。工数は発注元・開発側の両方）:
-  - 成果物ごと: 1 成果物 1 行（成果物・ヘッダの起票日・レビュー日・完了日・レビュー者・指摘対応者・指摘の件数・状態ごとの件数・残り・
+  - 成果物ごと: 1 成果物 1 行（成果物・上の欄の起票日・レビュー日・完了日・レビュー者・指摘対応者・指摘の件数・状態ごとの件数・残り・
     発注元と開発側の工数）と合計の行
   - 人ごと: レビュー者ごとの指摘の件数と成果物の数・指摘対応者ごとの担当件数と残り（表の行の人。ヘッダにだけ書いた人は 0 件）
   - 全指摘: 全部の台帳の行を 1 つの表に（成果物の列を足す。絞り込みができる）
@@ -161,7 +161,7 @@ def collect(folder: pathlib.Path, docs: list[dict], root: pathlib.Path | None = 
     rounds, inner_rounds = [], []
     for name, did, kind, book, rows_ in books:
         box, into = (by_round, rounds) if kind == RS.CUSTOMER_TYPE else (inner_by_round, inner_rounds)
-        into += _rounds(name, did, book.get("log") or [], rows_, box, kind)
+        into += _rounds(name, did, book, rows_, box, kind)
     total = {k: sum(x[k] for x in out_docs) for k in ("total", "open", "closed", "customer_h", "vendor_h")}
     total["statuses"] = {s: sum(x["statuses"][s] for x in out_docs) for s in RS.STATUSES}
     return {"docs": out_docs, "total": total, "reviewers": reviewers, "handlers": handlers, "findings": findings,
@@ -172,8 +172,19 @@ def collect(folder: pathlib.Path, docs: list[dict], root: pathlib.Path | None = 
             "fingerprint": fingerprint(every(folder), root, analysis), "errors": errors}
 
 
-def _rounds(name: str, did: str, log: list[dict], live: list[dict], by_round: dict, kind: str) -> list[dict]:
-    """1 つの台帳の回ごとの行（kind は内部か客先。回は台帳ごとに 1 から振る）。"""
+def _rounds(name: str, did: str, book: dict, live: list[dict], by_round: dict, kind: str) -> list[dict]:
+    """1 つの台帳の回ごとの行（kind は内部か客先。回は台帳ごとに 1 から振る）。
+    今の形の台帳は、工数が人ごとの全部の回の合計なので 1 行にまとめ、回は「1〜2」と書く。"""
+    log = book.get("log") or []
+    if book.get("shape") == RS.NEW_SHAPE:
+        n, f = book["round"], book["fields"]
+        if not live and not log:
+            return []
+        h = by_round.get((did, n, kind)) or {"review_h": 0.0, "fix_h": 0.0, "check_h": 0.0}
+        return [{"name": name, "did": did, "round": n if n == 1 else f"1〜{n}", "rtype": kind, "version": RS._s(f.get("version")),
+                 "date": RS._date(f.get("reviewed")), "people": len(f.get("reviewers") or []),
+                 **{k: h[k] for k in ("review_h", "fix_h", "check_h")},
+                 "count": len(live), "fixed": sum(1 for r in live if RS._s(r.get("policy")) == "修正する")}]
     nums = sorted({RS._round(x.get("round")) for x in log} - {None})
     out = []
     for n in nums:
@@ -242,8 +253,8 @@ def _title(ws, r: int, title: str, text: str, widths: list[float]) -> None:
 def _completion_sheet(ws, data: dict) -> None:
     cols = [("成果物", 28, "text"), ("成果物 ID", 10, "text"), ("完了の判定", 14, "text"), ("満たしていない条件", 40, "text"),
             ("回の結論", 40, "text"), ("重要度「高」の指摘", 12, "int")]
-    _title(ws, 1, "完了の判定と回の結論", "成果物の客先レビューの完了の条件は、残り 0 件・重要度「高」は次の回の再レビューで確認済み・"
-           "要望は変更管理台帳に起票済み・確認の依頼は問合せ一覧に起票済み・横展開先の直しが済・客先の最後の回の結論が合格か条件つき合格。",
+    _title(ws, 1, "完了の判定と回の結論", "成果物の客先レビューの完了の条件は、残り 0 件・重要度「高」は再レビューで確認済み・"
+           "要望は変更管理台帳に起票済み・確認の依頼は問合せ一覧に起票済み・横展開先の直しが済・最後の回の結論が合格か条件つき合格。",
            [w for _, w, _ in cols])
 
     def words(v: dict) -> str:
@@ -309,28 +320,35 @@ def _total_row(ws, r: int, vals: list, cols: list) -> None:
         c.font = RS._font(bold=True, color=ST.color("ink"))
 
 
+def _hour_cols(mine: list[dict], widths: tuple) -> list[tuple[str, str, float]]:
+    """工数の列 [(キー, 見出し, 幅)]。確認の工数を分けて持つのは前の形の台帳だけなので、無ければ列を出さない。"""
+    cols = list(zip(("review_h", "fix_h", "check_h"), ("レビュー（時間）", "対応（時間）", "確認（時間）"), widths, strict=True))
+    return cols if any(x["check_h"] for x in mine) else cols[:2]
+
+
 def _rounds_sheet(ws, data: dict, internal: bool = False) -> None:
-    cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("回", 5, "int"), ("種類", 7, "center"), ("対象の版", 9, "text"),
-            ("実施日", 11, "date"), ("レビューした人数", 14, "int"), ("レビュー（時間）", 12, "hours"), ("対応（時間）", 10, "hours"),
-            ("確認（時間）", 10, "hours"), ("指摘の件数", 10, "int"), ("直した件数", 10, "int")]
-    _title(ws, 1, "回と工数（社内だけ）" if internal else "回と工数", "取り込んだ台帳のレビューの記録（工数）と指摘の表を、成果物と回ごとに数えた。",
-           [w for _, w, _ in cols])
-    keys = ("name", "did", "round", "rtype", "version", "date", "people", "review_h", "fix_h", "check_h", "count", "fixed")
     mine = data["inner_rounds" if internal else "rounds"]
+    hours = _hour_cols(mine, (12, 10, 10))
+    cols = [("成果物", 24, "text"), ("成果物 ID", 10, "text"), ("回", 6, "int"), ("種類", 7, "center"), ("対象の版", 9, "text"),
+            ("レビュー日", 11, "date"), ("レビューした人数", 14, "int"), *((t, w, "hours") for _, t, w in hours),
+            ("指摘の件数", 10, "int"), ("直した件数", 10, "int")]
+    _title(ws, 1, "回と工数（社内だけ）" if internal else "回と工数",
+           "取り込んだ台帳の上の欄（工数）と指摘の表を、成果物ごとに数えた。2 回以上レビューした台帳は、工数が全部の回の合計なので 1 行にまとめる。",
+           [w for _, w, _ in cols])
+    keys = ("name", "did", "round", "rtype", "version", "date", "people", *(k for k, _, _ in hours), "count", "fixed")
     last = _table(ws, 4, cols, [[x[k] for k in keys] for x in mine])
-    _total_row(ws, last + 1, ["合計", None, None, None, None, None, None,
-                              *(sum(x[k] for x in mine) for k in ("review_h", "fix_h", "check_h")), None, None], cols)
+    _total_row(ws, last + 1, ["合計", None, None, None, None, None, None, *(sum(x[k] for x in mine) for k, _, _ in hours), None, None], cols)
     DL.print_setup(ws, (4, 4), ST.excel_page({"orientation": "landscape"}), freeze="C5")
 
 
 def _people_hours_sheet(ws, data: dict, internal: bool = False) -> None:
-    cols = [("氏名", 22, "text"), ("所属", 9, "center"), ("レビュー（時間）", 17, "hours"), ("対応（時間）", 14, "hours"),
-            ("確認（時間）", 14, "hours"), ("計（時間）", 12, "hours")]
-    _title(ws, 1, "人ごとの工数（社内だけ）" if internal else "人ごとの工数",
-           "取り込んだ台帳のレビューの記録の工数を人ごとに足し、下で所属ごとに足した。合計は「回と工数」の合計と同じになる。", [w for _, w, _ in cols])
-    keys = ("review_h", "fix_h", "check_h")
     hrs = sorted(data["inner_hours" if internal else "hours"].items(), key=lambda kv: (kv[1]["role"], kv[0]))
-    line = lambda who, side, mine: [who, side, *(sum(v[k] for v in mine) for k in keys), sum(v[k] for v in mine for k in keys)]   # noqa: E731
+    hours = _hour_cols([v for _, v in hrs], (17, 14, 14))
+    cols = [("氏名", 22, "text"), ("所属", 9, "center"), *((t, w, "hours") for _, t, w in hours), ("計（時間）", 12, "hours")]
+    _title(ws, 1, "人ごとの工数（社内だけ）" if internal else "人ごとの工数",
+           "取り込んだ台帳の工数を人ごとに足し、下で所属ごとに足した。合計は「回と工数」の合計と同じになる。", [w for _, w, _ in cols])
+    keys = [k for k, _, _ in hours]
+    line = lambda who, side, mine: [who, side, *(sum(v[k] for v in mine) for k in keys), sum(v[k] for v in mine for k in keys)]
     rows = [line(who, v["role"], [v]) for who, v in hrs]
     last = _table(ws, 4, cols, rows)
     r = last + 2
@@ -421,8 +439,8 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     RS.ST.excel_title(ws.cell(row=1, column=1, value="レビュー指摘の集計（全成果物）"))
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))
     RS.note(ws, 2, "取り込んだ成果物ごとのレビュー指摘表を数えた（台帳をまだ取り込んでいない成果物は 0 件）。指摘の件数は指摘内容のある行、"
-                   "残りは状態が完了・対応しない以外の件数。日付・レビュー者・指摘対応者は台帳のヘッダの欄の値（レビューの記録から出す値。"
-                   "19 列の形の台帳はヘッダが無いので行の値）。工数はレビューの記録の時間。この表は生成物で、取り込むたびに作り直す。", len(cols), sum(widths))
+                   "残りは状態が完了・対応しない以外の件数。日付・レビュー者・指摘対応者・工数は台帳の上の欄の値（"
+                   "上の欄の無い前の形の台帳は行の値）。この表は生成物で、取り込むたびに作り直す。", len(cols), sum(widths))
     h = 4
     _heads(ws, h, [t for t, _, _ in cols], widths)
     r = h + 1
@@ -451,7 +469,7 @@ def build(data: dict, path: pathlib.Path, today: str = "") -> pathlib.Path:
     RS.ST.excel_title(wp.cell(row=1, column=1, value="人ごとの集計"))
     wp.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(pw))
     RS.note(wp, 2, "左はレビュー者（発注元）ごとの指摘の件数、右は指摘対応者（開発側）ごとの担当の件数と残り。表の行に書いた人で数え、"
-                   "ヘッダの欄にだけ書いた人は 0 件で出す。人の書かれていない行は（未記入）。", len(pw), sum(pw))
+                   "上の欄にだけ書いた人は 0 件で出す。人の書かれていない行は（未記入）。", len(pw), sum(pw))
     h = 4
     _heads(wp, h, ["レビュー者", "指摘の件数", "成果物の数"], pw[:3])
     _heads(wp, h, ["指摘対応者", "担当の件数", "残り"], pw[4:], start=5)

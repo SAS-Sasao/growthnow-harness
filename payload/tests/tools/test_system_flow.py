@@ -506,6 +506,18 @@ def test_全体の図は高さに余りがあれば_名前を省かずに出す(
     assert p["h"] <= sf.OVERVIEW_H + sf.FIT
 
 
+def test_全体の図は_全部は入らないときも_余りの高さを段ごとに配る():
+    d = _people(n_in=2, n_ext=1, main_steps=7)
+    for i, b in enumerate(d["business-requirements"]["processes"]):
+        b["flow"].append({"id": f"{b['id']}-S90", "actor": "system", "step": "まとめて処理する", "fn": [f"FN-{i}{j}0" for j in range(1, 9)]})
+    d["functional-requirements"] = {"items": [{"id": f"FN-{i}{j}0", "name": f"業務{i}の長い名前の機能その{j}", "kind": "機能"} for i in range(7) for j in range(1, 9)]}
+    p, = _overview(d, sf.OVERVIEW_H)
+    assert sf.OVERVIEW_H - sf.LH * 2 <= p["h"] <= sf.OVERVIEW_H + sf.FIT, p["h"]   # 余りは 2 行に満たない
+    rows = [len(s["lines"]) for s in p["shapes"] if s["shape"] == "func"]
+    assert max(rows) - min(rows) <= 1 and min(rows) >= 2, rows   # 1 つの業務だけに寄せない
+    assert max(y for _, y in p["legend_at"]["items"]) == min(y for _, y in p["legend_at"]["items"])   # 凡例は 1 行
+
+
 def test_全体の図の箱は_入る所まで名前を並べてから残りを数にする():
     assert sf._cands(["甲", "乙", "丙"], "機能") == ["甲・乙・丙", "甲・乙 ほか 1", "甲 ほか 2", "機能 3 件"]
 

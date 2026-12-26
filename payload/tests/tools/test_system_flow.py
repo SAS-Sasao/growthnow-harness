@@ -1041,9 +1041,43 @@ def test_流れの線は_関わりの無い箱の脇に沿って走らない(max
             for (x1, y1), (x2, y2) in zip(ln["pts"], ln["pts"][1:]):
                 if abs(x1 - x2) > 0.5 or abs(y1 - y2) < 30:
                     continue
+                assert all(abs(x1 - h[0]) >= 4 for h in p["heads"][1:]), (p["page"], ln["from"], ln["to"], x1)   # 列の境の線に重ねない
                 for s in p["shapes"]:
                     if s["id"] in (ln["from"], ln["to"]) or s["shape"] in ("text", "conn"):
                         continue
                     lap = min(max(y1, y2), s["y"] + s["h"]) - max(min(y1, y2), s["y"])
                     side = min(abs(x1 - s["x"]), abs(x1 - s["x"] - s["w"]))
                     assert lap < 10 or side >= sf.NEAR, (p["page"], ln["from"], ln["to"], s["id"], side)
+
+
+def test_書くテーブルが多くても_円柱のふたは文字に重ならない():
+    d, ents, _ = _design_data()
+    names = [f"表{i}" for i in range(11)]
+    d["functions"]["items"][0]["backend"]["steps"] = [{"kind": "更新", "entity": n, "op": "C"} for n in names]
+    ents = [{"id": f"EN-{i:03}", "name": n, "table": f"t{i}"} for i, n in enumerate(names)]
+    p = next(p for p in sf.layout(sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01"), 660.0, sf.SHEET_W) for s in p["shapes"] if len(s["lines"]) == 11)
+    can = next(s for s in p["shapes"] if len(s["lines"]) == 11)
+    book = sf.Drawing("222222", "1F4E79", "E3EAF1", "999999", "BIZ UDPゴシック")
+    book.page(p, 0.0, 0.0)
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    sf.draw_pptx(rs, s, p, 0, 0)
+    adj = [next(x for x in s.shapes if x.name == f"手順:{can['id']}").adjustments[0]]
+    part = book.xml().split(f'name="手順:{can["id"]}"')[1].split("</xdr:spPr>")[0]
+    adj += [int(v) / 100000 for v in re.findall(r'fmla="val (\d+)"', part)]
+    assert len(adj) == 2
+    for a in adj:   # ふたの高さ = 調整値 × 短い辺。残りの高さに全部の行が入る
+        assert can["h"] - a * min(can["w"], can["h"]) >= 11 * sf.LH, (a, can["h"])
+
+
+def test_外部へ渡す線は_データの線と同じ口から出て_左へ大回りしない():
+    box = lambda k, shape, x, y, w, h: {"id": k, "shape": shape, "x": x, "y": y, "w": w, "h": h, "lines": []}   # noqa: E731
+    shapes = {s["id"]: s for s in (box("上", "func", 454, 220, 144, 80), box("元", "func", 454, 326, 144, 104), box("表", "data", 626, 356, 164, 44),
+                                   box("相手", "ext", 808, 326, 136, 28))}
+    work = {**sf._line("上", "元", "bottom", "top", "work"), "pts": [(526, 300), (526, 326)]}
+    data_ = {**sf._line("元", "表", "right", "left", "info"), "pts": [(598, 378), (626, 378)]}
+    out = {**sf._line("元", "相手", "left", "top", "info"), "pts": [(454, 378), (374, 378), (374, 313), (876, 313), (876, 326)]}
+    sf._keep_clear(shapes, [work, data_, out], [448, 800, 950], 1100.0, 100.0, 660.0)
+    assert min(x for x, _ in out["pts"]) >= 598, out["pts"]   # 仕事の流れの線を切って左を回らない
+    assert FL.check_through(list(shapes.values()), [out]) == []

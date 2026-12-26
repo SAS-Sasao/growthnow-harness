@@ -15,6 +15,7 @@ import re
 import sys
 import textwrap
 
+import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -369,6 +370,9 @@ def test_K5_は公開に出すと決めた社内向けの文書の単金を見�
     assert tailor.published(x05(root)) and "DOC-X05_案件概要.html" in k5()      # 公開に出す: 単金を見る
     tailoring(root, "items: []\n")
     assert "DOC-X05_案件概要.html" not in k5()                                   # 公開に出ない社内向けの文書は外す
+    (folder / "DOC-X05_案件概要.html").write_text("<p>設計の課題: 利益の見込みは 987 万円</p>", encoding="utf-8")
+    tailoring(root, X05_OPEN)
+    assert "DOC-X05_案件概要.html" in k5()                                       # 公開に出す頁は、出してよいと分かる金額だけを通す
 
 
 def test_見積内訳は目録の_audience_が欠けても書き違えても社内向けで_公開に出ない(tmp_path):
@@ -474,6 +478,61 @@ def test_公開の関門_設計の課題に単金を書いた案件では案件�
     priv = tmp_path / "_priv"
     assert build_pages.build(out, [], priv, private=True) == 0
     assert (priv / X05_DIR / "_DOC-X05_案件概要.html").exists()                                     # 非公開のサイトでは載る
+
+
+def _issue_case(tmp_path, text: str) -> pathlib.Path:
+    """架空の印と見積のある案件の、設計の課題（案件概要の 11 章に出る）に text を書く。"""
+    tmp_path.mkdir(parents=True, exist_ok=True)
+    root = _p90_case(tmp_path)
+    p = root / STK
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("meta: {names: fictional}\nstakeholders: []\n", encoding="utf-8")
+    run = root / "docs/00-project/runs/2026-12-20-design.yaml"
+    run.parent.mkdir(parents=True, exist_ok=True)
+    run.write_text(yaml.safe_dump({"run_id": "2026-12-20-design", "design_issues": [text]}, allow_unicode=True), encoding="utf-8")
+    tailoring(root, X05_OPEN)
+    return root
+
+
+def _public(root: pathlib.Path) -> tuple[bool, list[str]]:
+    """(案件概要が公開に載ると決まったか, 知らせ)。文書を作る前の決め（render.decide_public）だけを見る。"""
+    import render
+    cat, _ = render_forms.load_catalog(root)
+    srcs = {p.relative_to(root).as_posix(): yaml.safe_load(p.read_text(encoding="utf-8")) or {} for p in (root / "docs").rglob("*.yaml")
+            if "rendered" not in p.parts and "templates" not in p.parts}
+    notes = render.decide_public(root, cat, srcs, {}, "2026-12-25")
+    return tailor.published(next(d for d in cat["documents"] if d["id"] == "DOC-X05")), notes
+
+
+@pytest.mark.parametrize("text", ["PM は 160 万円で見積った", "PM は １，６００，０００円", "PM は 1,600 千円", "PM は百六十万円", "PM の単価は 160 万",
+                                  "PM は 1 600 000 円"])
+def test_公開の関門_単金の書き方を変えても公開に出る前に止まる(tmp_path, text):
+    ok, notes = _public(_issue_case(tmp_path, text))
+    assert not ok and [n for n in notes if n.startswith("DOC-X05") and "1,600,000" in n]
+
+
+def test_公開の関門_出してよいと分かる金額だけを通し_ほかの金額は単金でなくても止める(tmp_path):
+    """公開に出す案件概要の金額は、客先向けの文書に出ている金額（費用の表・範囲・業務要件・RFP の文）だけを通す。"""
+    ok, notes = _public(_issue_case(tmp_path / "a", "利益の見込みは 987 万円"))          # 単金の一覧に無い金額
+    assert not ok and [n for n in notes if "987 万円" in n]
+    root = _issue_case(tmp_path / "b", "5 万円以上の受注の承認が決まっていない")
+    assert not _public(root)[0]
+    p = root / "docs/01-requirements/01-requests/scope.yaml"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("in_scope: [受注]\nout_of_scope: []\nassumptions: [5 万円以上の受注は課長が承認する]\n", encoding="utf-8")
+    assert _public(root)[0]                                                              # 範囲（客先向けの要件定義書）にある金額
+    ok, notes = _public(_issue_case(tmp_path / "c", "受注は月 160 万件・1 件 3,000 字まで"))   # 金額でない数は止めない
+    assert ok, notes
+
+
+def test_公開の関門_見積の原本が読めないときは公開に載せない(tmp_path):
+    import estimate
+    root = _issue_case(tmp_path, "照会の並び順")
+    assert _public(root)[0]
+    good = estimate.est_path(root).read_text(encoding="utf-8")
+    assert estimate.public_hits(root, "照会の並び順") == []
+    estimate.est_path(root).write_text(good + "\n: [こわれた", encoding="utf-8")
+    assert estimate.public_hits(root, "照会の並び順")                                     # 単金と比べられないなら、載せない側に倒す
 
 
 def test_audience_に知らない値を書いた文書は公開に載せず_Q4_が名前を出し_書かない文書は客先向けのまま(tmp_path):

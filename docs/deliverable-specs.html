@@ -1059,7 +1059,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>WBS への反映</td>
-<td><div class="cw xl">その成果物に当たる行が 1 本のときだけ、内部と客先のレビューと指摘の修正の 4 作業に、台帳のレビューの記録の人ごと・回ごとの工数と、客先の 2 作業の日付の空いた欄を書く（人の値は上書きしない）</div></td>
+<td><div class="cw xl">その成果物に当たる行が 1 本のときだけ、内部と客先のレビューと指摘の修正の 4 作業に、台帳の人ごとの工数と、客先の 2 作業の日付の空いた欄を書く（人の値は上書きしない）</div></td>
 </tr>
 <tr>
 <td>閉じ方</td>
@@ -1067,7 +1067,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>完了</td>
-<td><div class="cw xl">残りが 0 件、重要度「高」は再レビューで確認済み、要望と確認の依頼は起票済み、横展開先の直しが済、客先の最後の回の結論が合格か条件つき合格（条件つき合格は、対応期限を過ぎた指摘が残っていないこと）。満たしたら客先がヘッダの完了日を入れる</div></td>
+<td><div class="cw xl">残りが 0 件、重要度「高」は再レビューで確認済み、要望と確認の依頼は起票済み、横展開先の直しが済、結論（最後の回）が合格か条件つき合格（条件つき合格は、対応期限を過ぎた指摘が残っていないこと）。満たしたら客先が上の欄の完了日を入れる</div></td>
 </tr>
 <tr>
 <td>品質の指標</td>
@@ -1096,44 +1096,30 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td data-label="置き場所"><div class="cw">レビューの記録（1 行 = 1 人 × 1 回 × 1 作業）</div></td>
-<td data-label="欄"><div class="cw">回・種類（内部 / 客先）・対象の版・範囲・規模</div></td>
-<td data-label="書く側（見出しの色）"><div class="cw">開発側（薄い藍に墨の字）</div></td>
+<td data-label="置き場所">指摘の上の欄（レビューの記録を兼ねる）</td>
+<td data-label="欄"><div class="cw">起票日・レビュー日・完了日・結論（合格 / 条件つき合格 / 再レビュー）・レビュー者 5 人と、名前の左横に人ごとの工数（時間）</div></td>
+<td data-label="書く側（見出しの色）">発注元（濃い藍に白の字）</td>
 </tr>
 <tr>
-<td data-label="置き場所"><div class="cw">レビューの記録</div></td>
-<td data-label="欄"><div class="cw">実施日・形式・氏名・所属（自動）・作業（レビュー / 指摘の対応 / 確認）・工数（時間）</div></td>
-<td data-label="書く側（見出しの色）"><div class="cw">レビュー・対応・確認をした人（発注元・開発側。灰青）</div></td>
+<td data-label="置き場所">指摘の上の欄</td>
+<td data-label="欄"><div class="cw">対象の成果物・対象の版・指摘対応者 5 人と、名前の左横に人ごとの工数（時間）</div></td>
+<td data-label="書く側（見出しの色）">開発側（薄い藍に墨の字）</td>
 </tr>
 <tr>
-<td data-label="置き場所"><div class="cw">指摘のヘッダ</div></td>
-<td data-label="欄"><div class="cw">レビュー者（5 行）・起票日・レビュー日（数式）・完了日</div></td>
-<td data-label="書く側（見出しの色）"><div class="cw">発注元（濃い藍に白の字）</div></td>
-</tr>
-<tr>
-<td data-label="置き場所"><div class="cw">指摘のヘッダ</div></td>
-<td data-label="欄"><div class="cw">指摘対応者（5 行。数式）</div></td>
-<td data-label="書く側（見出しの色）"><div class="cw">開発側</div></td>
-</tr>
-<tr>
-<td data-label="置き場所"><div class="cw">指摘の表</div></td>
+<td data-label="置き場所">指摘の表</td>
 <td data-label="欄"><div class="cw">No・回・指摘箇所・区分・重要度・指摘内容・レビュー者・起票日・確認日</div></td>
-<td data-label="書く側（見出しの色）"><div class="cw">発注元</div></td>
+<td data-label="書く側（見出しの色）">発注元</td>
 </tr>
 <tr>
-<td data-label="置き場所"><div class="cw">指摘の表</div></td>
-<td data-label="欄"><div class="cw">対応方針・対応内容・原因・反映した版・横展開・対応者・対応期限・回答日・状態</div></td>
-<td data-label="書く側（見出しの色）"><div class="cw">開発側</div></td>
-</tr>
-<tr>
-<td data-label="置き場所"><div class="cw">回の結論（1 行 = 1 回）</div></td>
-<td data-label="欄"><div class="cw">回・結論（合格 / 条件つき合格 / 再レビュー）・条件や理由・判断した人・判断日</div></td>
-<td data-label="書く側（見出しの色）"><div class="cw">発注元</div></td>
+<td data-label="置き場所">指摘の表</td>
+<td data-label="欄"><div class="cw">対応方針・対応内容・原因・反映した版・横展開・指摘対応者・対応期限・回答日・状態</div></td>
+<td data-label="書く側（見出しの色）">開発側</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>作り込み工程・仕組みで止められたか・再発防止の行き先は客先の台帳に出さず、社内の記録（<code>docs/00-project/review-analysis.yaml</code>）に持つ。前の形の台帳（2026-12-21 の形・19 列の形）も見出しの名前で読み、無い欄は「分からない」と数えて「前の形」と知らせる。</p>
+<p>指摘が 0 件のレビューも、上の欄だけで記録になる。2 回目以降のレビューは同じ 1 枚に続け、指摘の「回」を 2 にし、工数は同じ人の欄に足し、対象の版・レビュー日・結論は最後の回のものに書き換える。</p>
+<p>作り込み工程・仕組みで止められたか・再発防止の行き先は客先の台帳に出さず、社内の記録（<code>docs/00-project/review-analysis.yaml</code>）に持つ。前の形の台帳（「レビューの記録」のシートがある 2026-12-24 の形・2026-12-21 の形・19 列の形）も見出しの名前で読み、無い欄は「分からない」と数えて「前の形」と知らせる。</p>
 <h2 id="s-変更管理台帳-DOC-P18-の-Excel">変更管理台帳（DOC-P18 の Excel）</h2>
 <p>合意した後に範囲・日程・費用を変える依頼を 1 件ずつ残す台帳である。原本は <code class="nw">docs/00-project/changes.yaml</code>。台帳で決めることは、承認するか・誰がどの会議体で決めたか・双方が承認したか・追加の費用になるか・契約を変えるか・どの版で直したかである。欄は IPA のモデル契約（第二版）第37条の変更管理書の記載事項に合わせる。影響の工数（人日）も台帳に持ち、費用・日程の影響と合わせて発注元が承認する。</p>
 <div class="tbl stack">

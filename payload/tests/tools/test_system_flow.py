@@ -21,6 +21,7 @@ from openpyxl import load_workbook
 from pptx import Presentation
 from test_render import make
 
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 STAKEHOLDERS = """
 items:
   - {id: SH-01, role: 医療機関の担当者, dept: 医療機関, side: 社外}
@@ -516,6 +517,91 @@ def test_全体の図は_全部は入らないときも_余りの高さを段ご
     rows = [len(s["lines"]) for s in p["shapes"] if s["shape"] == "func"]
     assert max(rows) - min(rows) <= 1 and min(rows) >= 2, rows   # 1 つの業務だけに寄せない
     assert max(y for _, y in p["legend_at"]["items"]) == min(y for _, y in p["legend_at"]["items"])   # 凡例は 1 行
+
+
+def _lines_of(page: dict, sid: str) -> str:
+    return "".join(next(x["lines"] for x in page["shapes"] if x["id"] == sid))
+
+
+def test_全体の図は_続く業務の間の矢印と受け渡しの線が見える長さにする():
+    d = data()
+    p, = _overview(d, sf.OVERVIEW_H)
+    at = {s["id"]: s for s in p["shapes"]}
+    down = next(x for x in p["lines"] if (x["from"], x["to"]) == ("biz-BP-01", "biz-BP-02"))
+    assert at["biz-BP-02"]["y"] - at["biz-BP-01"]["y"] - at["biz-BP-01"]["h"] >= 14 and down["pts"][1][1] - down["pts"][0][1] >= 14
+    side = [abs(x["pts"][1][0] - x["pts"][0][0]) for x in p["lines"] if len(x["pts"]) == 2 and x is not down]
+    assert side and min(side) >= 28, side
+
+
+def test_全体の図の機能は_業務の中心になるものから名前を出す():
+    d = data()
+    d["functional-requirements"]["items"] += [{"id": "FN-010", "name": "EDI の注文の受信", "kind": "外部IF"}, {"id": "FN-011", "name": "単価の当てはめ", "kind": "機能"}]
+    flow = d["business-requirements"]["processes"][0]["flow"]
+    flow.insert(4, {"id": "BP-01-S08", "actor": "system", "step": "EDI の注文を取り込む", "means": "auto", "fn": ["FN-010", "FN-011"], "next": "S05"})
+    dg.set_people(d)
+    m = sf.overview_model(d, sf.Refs(d, "req"))
+    # 業務の名前を含む機能 → 人が画面で使う機能 → ほかの機能 → 外部とのやり取り。同じ組の中は手順の順
+    assert sf.overview_cells(m)["BP-01"]["funcs"] == ["受注の登録", "受注の確定", "Web の注文", "与信の承認", "単価の当てはめ", "与信の確認", "EDI の注文の受信"]
+
+
+def test_全体の図の担当は_どの段も_誰が何をするかで書く():
+    d = _people(n_in=6, n_ext=1, main_steps=7)   # 担当の多い段と、機能の名前の多い段が高さを取り合う
+    for i, b in enumerate(d["business-requirements"]["processes"]):
+        b["flow"].append({"id": f"{b['id']}-S90", "actor": "system", "step": "まとめて処理する", "fn": [f"FN-{i}{j}0" for j in range(1, 9)]})
+    d["functional-requirements"] = {"items": [{"id": f"FN-{i}{j}0", "name": f"業務{i}の長い名前の機能その{j}", "kind": "機能"} for i in range(7) for j in range(1, 9)]}
+    p, = _overview(d, sf.OVERVIEW_H)
+    boxes = [s for s in p["shapes"] if s["id"].startswith(("in-", "out-"))]
+    assert len(boxes) == 8
+    for s in boxes:
+        text = "".join(s["lines"])
+        roles = [r for r in [f"社内{i}" for i in range(6)] + ["社外0"] if r in text]
+        assert roles and all(f"{r}: " in text for r in roles), s["lines"]
+    assert all(f"社内{i}: " in _lines_of(p, "in-BP-01") for i in range(6))
+
+
+def test_背の高い段は_空いた行まで機能の名前を出す():
+    d = _people(n_in=4, n_ext=1, main_steps=8)
+    b = d["business-requirements"]["processes"][0]
+    b["flow"].append({"id": "BP-01-S90", "actor": "system", "step": "まとめて処理する", "fn": [f"FN-0{j}0" for j in range(1, 7)]})
+    d["functional-requirements"] = {"items": [{"id": f"FN-0{j}0", "name": f"長い名前の機能その{j}", "kind": "機能"} for j in range(1, 7)]}
+    dg.set_people(d)
+    m = sf.overview_model(d, sf.Refs(d, "req"))
+    p = sf._overview_page(m, sf.MAX_W, dict.fromkeys([k for k, _ in m["bands"]], 1), False)   # 行の上限が 1 でも、担当 4 人で 4 行の高さがある
+    assert "ほか" not in _lines_of(p, "sys-BP-01"), _lines_of(p, "sys-BP-01")
+
+
+def test_作業を省くときは_画面や機能を使う作業を残す():
+    n = {"texts": ["変更が要る", "どのマスタか", "マスタを登録", "単価を登録"], "main": ["マスタを登録", "単価を登録"]}
+    assert sf._pick(n, 4) == "変更が要る・どのマスタか・マスタを登録・単価を登録"
+    assert sf._pick(n, 1) == "マスタを登録 ほか 3"
+
+
+def test_人の作業が無い段は_無いと書き_流れがまだ無い段と分ける():
+    d = data()
+    d["business-requirements"]["processes"].append({"id": "BP-90", "name": "棚卸", "flow": []})
+    p, = _overview(d, sf.OVERVIEW_H)
+    assert [b["text"] for b in p["blanks"]] == ["（人の作業なし）", "（手順の記載なし）"]
+    html = sf.figure(d, doc_id="DOC-R02")
+    assert "（人の作業なし）" in html
+
+
+def test_全体の図は_続く業務と単独の業務を見出しで分ける():
+    d = data()
+    procs = d["business-requirements"]["processes"]
+    procs.insert(1, {"id": "BP-03", "name": "マスタの管理", "flow": [{"id": "BP-03-S01", "actor": "SH-02", "step": "登録する"}]})
+    p, = _overview(d, sf.OVERVIEW_H)
+    order = [s["id"] for s in sorted((s for s in p["shapes"] if s["shape"] == "biz"), key=lambda s: s["y"])]
+    assert order == ["biz-BP-01", "biz-BP-02", "biz-BP-03"]   # 続く業務を先に、つながりの無い業務を後に
+    (y, text), = p["groups"]   # 境の線と見出しは 1 つ（上は矢印で続くと分かる）
+    at = {x["id"]: x for x in p["shapes"]}
+    assert text == "それぞれのきっかけで行う業務" and at["biz-BP-02"]["y"] + at["biz-BP-02"]["h"] < y and y + sf.O_GROUP <= at["biz-BP-03"]["y"]
+    assert [r["bp"] for r in sf.table_rows(d, sf.overview_model(d, sf.Refs(d, "req")))] == ["受注", "出荷指示", "マスタの管理"]
+    procs.pop(1)
+    p, = _overview(d, sf.OVERVIEW_H)
+    assert p["groups"] == []   # 分ける相手が無ければ見出しを出さない
+    slides = yaml.safe_load((ROOT / "templates/slides/r02.yaml").read_text(encoding="utf-8"))["slides"]
+    sec = next(x for x in slides if x["type"] == "system_flow")
+    assert "上から下へ" not in str(sec.get("lead")) and "DOC-D03" in sec["detail"]   # 詳しい流れの場所
 
 
 def test_全体の図の箱は_入る所まで名前を並べてから残りを数にする():

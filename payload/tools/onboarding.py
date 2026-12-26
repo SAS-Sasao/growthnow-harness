@@ -48,7 +48,8 @@ GOLIVE_NAMES = ("稼働", "本稼働", "稼働開始")
 NOT_WRITTEN = "まだ書かれていない"
 SHORT = 80           # 問いの文はこの字数で切る（全文は問合せ一覧）
 DECISIONS_TOP = 10
-BY_SHORT = 30        # 決定の表の決めた人はこの字数で切る（全文は決定の記録）
+BY_SHORT = 30        # 決定の表の決めた人がこの字数を超えたら、但し書き（括弧から後ろ）を外す（全文は決定の記録）
+MAKER_NOTE = re.compile(r'<p class="fig-note">(?:短い名前の無い長い文|推したもの|画面・機能・データは)(?:(?!</p>).)*</p>\n?', re.S)
 CHANGES = "要件や決定の変更のうち、後の工程の文書への反映をまだ確かめていない物"   # 影響の「要確認の組」の、頁での呼び方
 AFFECTS_TOP = 5      # 決定の表の影響する ID はこの数まで（表が枠をはみ出していた。独立レビュー rev83 の指摘 9）
 # 作った日で変わる所（次のマイルストーン・大日程の今日の線）の印。render.py --check は比べる前に印の間を除く
@@ -471,6 +472,12 @@ def _short(text: str, n: int = SHORT) -> str:
     return text if len(text) <= n else text[:n].rstrip() + "…"
 
 
+def _who(by: str) -> str:
+    """決めた人。長いときは、文の途中で切らず但し書きを外す。"""
+    head = re.split(r"[（(]", by, maxsplit=1)[0].strip()
+    return _short(head if len(by) > BY_SHORT and head else by, BY_SHORT)
+
+
 def _dated(fragment: str) -> str:
     return f"{DATED_OPEN}{fragment}{DATED_CLOSE}" if fragment else ""
 
@@ -512,7 +519,7 @@ def _id_guide(m: dict, body: str, href: Callable[[str], str | None] | None) -> s
     rows = [[part, esc(k), esc(plain(v))] for part, key in (("工程の文字", "stages"), ("番号", "numbers"), ("様式の記号", "forms"))
             for k, v in (lg.get(key) or {}).items()]
     out = ["<h3>ID の読み方</h3>",
-           _p("文書と、文書の中の 1 行ずつには ID が付いている。押すと、その ID の載っている所へ移る。")]
+           _p("文書と、文書の中の 1 行ずつには ID が付いている。下線の付いた ID を押すと、その ID の載っている所へ移る。")]
     if rows:
         ex = next((d for d in m["documents"] if re.fullmatch(r"DOC-[A-Z]\d{2}", d["id"]) and d["id"][4] in (lg.get("stages") or {})
                    and d["id"][4] == "R"), None)
@@ -548,7 +555,8 @@ def _flow_home(m: dict, href: Callable[[str], str | None] | None) -> str:
 
 
 def _fig(figure: Callable | None, kind: str, purpose: str, **kw) -> str:
-    return figure(kind, purpose=purpose, **kw) if figure else ""
+    """図。作る側への注記（短い名前の書き足し・推したもの）と、この頁に無い「下の表」への案内は外す（読む人には使えない）。"""
+    return MAKER_NOTE.sub("", figure(kind, purpose=purpose, **kw)) if figure else ""
 
 
 def default_figure(srcs: dict, today: str) -> Callable:
@@ -640,7 +648,7 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
         b = [_fig(figure, "business_overview", "誰がどこで何をしていて、どの業務をシステムが受け持つか"),
              _fig(figure, "system_flow", "業務の端から端までの流れで、誰がどのシステムで何をするか"), _flow_home(m, href),
              _fig(figure, "process_map", "業務の並びと関わる人"),
-             _table("業務ごとの業務要件", [("業務", "id"), ("名前", "mid"), ("業務要件の数", "num")],
+             _table("業務ごとの業務要件", [("ID", "id"), ("業務", "mid"), ("業務要件の数", "num")],
                     [[_ids([p["id"]]), esc(p["name"]), str(p["count"])] for p in m["processes"]]),
              src("business-requirements.yaml", "業務要件", "業務の一覧と、業務ごとの業務要件の数")]
     chapter(3, "".join(b))
@@ -663,7 +671,7 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
         b = [f'<p><span class="tag">{esc(m["infra_stage"])}</span></p>',
              _fig(figure, "cloud_overview", "クラウドの中のどこに何を置き、どう通信するか",
                   of="design" if m["infra_stage"] == "設計の値" else None),
-             _table("環境", [("環境", "id"), ("名前", "short"), ("役割", "text"), ("置き場所", "mid")],
+             _table("環境", [("ID", "id"), ("環境", "short"), ("役割", "text"), ("置き場所", "mid")],
                     [[esc(e["id"]), esc(e["name"]), esc(e["role"]), esc(e["place"])] for e in m["environments"]])
              if m["environments"] else _p("環境の一覧がまだ無い", "empty")]
     chapter(5, "".join(b))
@@ -711,7 +719,7 @@ def body_html(m: dict, figure: Callable | None = None, map_figure: str = "",
                                           ("影響する ID", "refs"), ("置き換えた決定", "refs")],
                     [[_ids([d["id"]]),
                       esc(_short(d["decision"])) + "".join(f' <span class="tag">経緯が無い（{esc(x)}）</span>' for x in d["lacks"]),
-                      esc(d["on"]) + ("<br>" + esc(_short(d["by"], BY_SHORT)) if d["by"] else ""), _ids(d["basis"]),
+                      esc(d["on"]) + ("<br>" + esc(_who(d["by"])) if d["by"] else ""), _ids(d["basis"]),
                       (f'{len(d["affects"])} 件 ' + _ids(d["affects"][:AFFECTS_TOP])) if d["affects"] else "", _ids(d["supersedes"])]
                      for d in m["decisions"]])]
     chapter(9, "".join(b))

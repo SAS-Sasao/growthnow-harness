@@ -147,7 +147,7 @@ def _write(root, mp, texts: dict | None = None):
     data = SP.load(root, "DOC-P01")
     for p in data:
         if not p["text"]:
-            name = next(iter(p["rows"])).split("｜")[1][:3]
+            name = next(k for k in p["rows"] if not k.startswith(SP.HEAD_ROW)).split("｜")[1][:3]
             p["text"] = (texts or {}).get(name) or f"「{name}」から始まる業務の扱いを、契約の前に決めておく。"
     SP.save(root, "DOC-P01", data)
     return got
@@ -314,6 +314,15 @@ def test_どの枚にも無い行の文は_消さずに残し_当たる枚が無
     assert "どの枚にも無い" in SP.survey(root, mp)["bad"][0]
     assert SP.refresh(root, mp)["orphan"] == 1
     assert SP.load(root, "DOC-P01")[-1]["text"] == lost["text"]
+
+
+def test_見出しだけが同じ枚を_近い枚と数えない():
+    """列の見出しが同じ別の枚へ、消えた行の文を移さない。"""
+    head = ["項目", "内容"]
+    gone, other = (SP.Page(no=i, section="範囲", title="", tables=[[head, r]], figures={}) for i, r in ((1, ["移行の対象", "得意先"]), (2, ["通信の経路", "専用線"])))
+    p = {"section": "範囲", "text": "得意先だけを移す。", "rows": SP.items(gone)}
+    assert SP.nearest(p, [other]) is None
+    assert "移行の対象" in SP.judge([other], [p])["bad"][0]
 
 
 def test_日程の帯の月と_図の線のつなぎ先が変わったら_字が同じでも書き直しが要る(tmp_path):

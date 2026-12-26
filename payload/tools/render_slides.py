@@ -6388,7 +6388,7 @@ def layout_screen_map(user, scs, x, y, w, h, pt=10):
 def screen_note(scs) -> str:
     """使う人 → 画面 → 機能 の図の凡例。破線の意味は、その枚に破線の箱があるときだけ書く。"""
     return ("凡例: 画面の箱は上が名前、灰色が画面の ID・種類・端末。右は載る機能の名前"
-            + ("。破線の箱は、決まっていない点か答え待ちの問合せがある画面" if any(sc["tbd"] for sc in scs) else ""))
+            + ("。破線の箱は、決まっていない点か、問合せの記録がある画面" if any(sc["tbd"] for sc in scs) else ""))
 
 
 def r_screens(deck, root, sec):
@@ -6569,7 +6569,8 @@ def r_states(deck, root, sec):
         ends = [o for o in order if o not in {t["from"] for t in trs}]
         title = f"{of}の状態: {len([o for o in order if not o.startswith('（')])} つ・遷移 {len(trs)}・分かれ目 {n_dec}"
         deck.sub(f"{of}の状態")
-        note = "凡例: ◇ は分かれ目（出口ごとに条件・きっかけと誰が）" + ("。終わりの状態は " + "・".join(ends) if ends else "")
+        note = "凡例: ◇ は分かれ目（出口ごとに条件・きっかけと誰が）" + \
+            ("。判断の記載が無い所の ◇ は、2 つ以上に分かれる所に置いた（推定）" if any(t.get("derived") for t in trs) else "") + ("。終わりの状態は " + "・".join(ends) if ends else "")
         if sec.get("note"):   # 例: 遷移ごとの表（機能・条件）は Excel にある、の案内
             note += ("" if note.endswith("。") else "。") + str(sec["note"])
         det = f"{sec['detail']}・{bp['id']}" if sec.get("detail") else bp["id"]

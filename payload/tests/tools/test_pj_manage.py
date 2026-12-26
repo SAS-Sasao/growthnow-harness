@@ -311,7 +311,7 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     assert rows["台帳"] == "レビュー指摘表（Excel）" and rows["成果物"] == "DOC-P15" and "対応しない" in rows["状態"]
     assert rows["置き場所"] == "成果物ごとに 1 ファイル。共有の場（SharePoint。PJ のサイト）で発注元と回す"   # オーナーの決め（12-20 夜）。場の名前は文書管理の place
     assert rows["上の欄（表の上）"].startswith("対象の成果物・対象の版・起票日・レビュー日・完了日・結論・レビュー者（発注元）") and "発注元" in rows["書く側の色"]
-    assert "雛形" in rows["リポジトリと取り込み"] and "台帳の確認（" in rows["リポジトリと取り込み"] and "レビュー指摘の集計" in rows["リポジトリと取り込み"]
+    assert "台帳を定期に確かめ（" in rows["台帳の起票と確認"] and "レビュー指摘の集計" in rows["台帳の起票と確認"] and "リポジトリ" not in " ".join(rows.values())   # 作る側の手順は出さない
     plan2 = copy.deepcopy(plan)
     plan2["management"]["documents"] = {}   # 場の名前が無ければ「SharePoint 等」
     assert {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan2)}["置き場所"] == \

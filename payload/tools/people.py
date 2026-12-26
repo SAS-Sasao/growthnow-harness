@@ -171,10 +171,15 @@ def load(root: pathlib.Path | str | None) -> People:
 
 ANY_ID = id_shapes.PEOPLE_RE
 REF_ONLY = ("INQ", "Q", "RFP", "DC", "RQ", "RK", "IS", "ES", "IN", "C")   # 文から消す参照
-REF_WORD = {"INQ": "問合せ", "Q": "未決の論点", "RFP": "RFP", "DC": "決定", "RQ": "要望", "RK": "リスク", "IS": "課題"}
+AMBIGUOUS = ("Q", "IS", "ES", "IN", "C")   # 客先の品番・契約番号と形が同じ。案件の原本にある ID のときだけ参照とみなす
+REF_WORD = {"INQ": "問合せ", "Q": "未決の論点", "RFP": "RFP", "DC": "決定", "RQ": "要望", "RK": "リスク", "IS": "課題", "IN": "入力の整理"}
 PARTICLES = set("でにをのがはへとも")
 NAME_KEYS = ("label", "name", "title", "term", "role", "item", "decision", "task", "choice", "requirement")
-_SEP = r"\s*[・、,／/]\s*"
+_SEP = r"[^\S\n]*[・、,／/][^\S\n]*"   # 改行は含めない（次の行の箇条書きの「・」は区切りでない）
+REST = re.compile(r"(?:" + _SEP + ANY_ID.pattern + r")*")   # 番号の後に続く番号の並び
+TAIL = re.compile(r"\s*(?:[。）)\n]|$)|" + _SEP + r"(?=\S)")   # 番号の並びの後で、文が終わるか次の文が始まる
+AS_DECIDED = {"DC": "決定の記録", "INQ": "問合せ一覧", "RFP": "RFP", "RQ": "要望の一覧", "RK": "リスク管理簿", "IS": "課題管理簿"}
+GONE, GONE_HEAD = "\ue001", "\ue002"   # 消した番号の印（_swap の中だけ）。HEAD は、同じ並びの後ろに名前か種類の言葉が残る物
 _IDLIST = ANY_ID.pattern + r"(?:" + _SEP + ANY_ID.pattern + r")*"
 
 
@@ -182,8 +187,10 @@ class Names(People):
     def __init__(self, rows=None, people_rows=None):
         super().__init__(people_rows)
         self.label: dict[str, str] = {}
+        self.known: set[str] = set()   # 原本にある ID（名前の無い行も）
         for r in rows or []:
             i = str(r.get("id", "")).strip()
+            self.known.add(i)
             if not i or i in self.label:
                 continue
             for k in NAME_KEYS:
@@ -197,7 +204,11 @@ class Names(People):
         return i.split("-", 1)[0]
 
     def is_ref(self, i: str) -> bool:
-        return self.prefix(i) in REF_ONLY
+        return self.prefix(i) in REF_ONLY and not self.foreign(i)
+
+    def foreign(self, i: str) -> bool:
+        """原本に無く、客先の品番かもしれない番号（消さずにそのまま残す）。"""
+        return self.prefix(i) in AMBIGUOUS and i not in self.known
 
     def name(self, pid, short: bool = False) -> str:
         key = str(pid or "").strip()
@@ -220,14 +231,14 @@ class Names(People):
             rest = re.sub(_SEP.replace(r"\s*", "") + r"|で確かめる|を参照|参照|：|:", "", rest).strip(" 。・、,")
             if ids and all(self.is_ref(i) for i in ids) and not rest:
                 return ""                  # 参照だけの括弧は消す
-            if ids and not rest:           # 名前の ID だけの括弧: 直前に名前が書いてあるので消す
+            if ids and not rest and not any(map(self.foreign, ids)):   # 名前の ID だけの括弧: 直前に名前が書いてあるので消す
                 return ""
             inner2 = self._swap(inner).strip(" 　・、,。")
             return "（" + inner2 + "）" if inner2 else ""
 
         s = re.sub(r"\s*[（(]([^（）()]*" + ANY_ID.pattern + r"[^（）()]*)[）)]", paren, s)
         s = self._swap(s)
-        s = re.sub(r"\s{2,}", " ", s).replace(" 。", "。").replace("（）", "")
+        s = re.sub(r"[^\S\n]{2,}", " ", s).replace(" 。", "。").replace("（）", "")
         return s.strip()
 
     def _swap(self, s: str) -> str:
@@ -235,13 +246,26 @@ class Names(People):
             i = m.group(0)
             if self.is_ref(i):             # 助詞が続く（「INQ-025 で確かめる」）なら種類の言葉に、そうでなければ消す
                 after = s[m.end():m.end() + 3].lstrip()
+                run = REST.match(s, m.end())
+                rest = ANY_ID.findall(run.group(0))
+                worded = rest and s[run.end():run.end() + 3].lstrip()[:1] in PARTICLES   # 並びの最後が「要望で」などの言葉になる
+                gone = GONE_HEAD if worded or not all(map(self.is_ref, rest)) else GONE
+                if gone == GONE and re.search(r"は\s*$|(?:^|\n)[^\S\n]*\d+[.)．][^\S\n]*$", s[:m.start()]) and TAIL.match(s, run.end()):   # 番号が文の述部（「移し方は DC-151。」）か、番号付きの行の全部
+                    return AS_DECIDED.get(self.prefix(i), "別に定める資料") + "のとおり", True
                 word = REF_WORD.get(self.prefix(i), "") if after[:1] in PARTICLES else ""
-                return word, bool(word)
+                lap = next((k for k in range(len(word) - 1, 1, -1) if s[:m.start()].rstrip().endswith(word[:k])), 0)   # 「入力の IN-001」は「入力の整理」
+                return word[lap:] or gone, bool(word)
             name = self.name(i)
             return name, name != i
         s = put_names(s, ANY_ID, one)
+        s = re.sub(rf"(?:(?<=[はがをにのとでも]) *)?{GONE_HEAD}(?:{_SEP})?", "", s)     # 後ろに名前が残る並び: 番号と、その後ろの区切り
+        s = re.sub(rf"\n[^\S\n]*・[^\S\n]*{GONE}(?=\n|$)", "", s)   # 番号だけの箇条書きの行
+        s = re.sub(rf"(?<=\S){_SEP}{GONE}(?={_SEP}|[^\S\n]*(?:[。）)\n]|$))", "", s)   # 並びの途中と終わり: 番号と、その前の区切り
+        s = re.sub(rf"(?m)((?:^|[（(「。])[^\S\n]*(?:・[^\S\n]*)?){GONE}(?:{_SEP})?", r"\1", s)   # 文の頭: 番号と、その後ろの区切り
+        s = re.sub(rf"[^\S\n]*{GONE}(?=[^\S\n]*(?:[・、。）)\n]|$))|{GONE}", "", s)   # ほかは番号だけ。後ろの区切りは次の文の物なので残す
+        s = re.sub(r"。\s*(?=。)", "", s)                         # 番号だけの文（「。DC-148。」）を消した跡
         s = re.sub(r"(?:" + _SEP + r")+(?=[。、）)\s]|$)", "", s)      # 消した後に残った区切り
-        s = re.sub(r"(?<=[（(])(?:" + _SEP + r")+", "", s)
+        s = re.sub(r"(?<=[（(])(?:" + _SEP + r"|。)+", "", s)
         s = re.sub(r"[・、]\s*(?=[・、])", "", s)
         return s
 

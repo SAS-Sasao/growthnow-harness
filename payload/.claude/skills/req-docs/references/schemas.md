@@ -78,7 +78,7 @@ items:
 - 担当は自分の文書から候補を `inquiry: [C-FR-01]` と指してよい
 - リードは段の終わりに `uv run python tools/inquiries.py merge`（番号を振って問合せ一覧に足し、`C-` の参照を `INQ-` に置き換え、候補のファイルを消す）→ `uv run python tools/inquiries.py link`（問合せ・未決の `blocks` と、行の `inquiry`・`question` を両方向にそろえる）の順に回す
 - 検査の B1 は、両方向がそろっていない対応を警告する
-- 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せは客先向けの成果物（P11・R01・R02 などの HTML・Excel・PowerPoint）に出さない。社内用の別ファイル `_DOC-P11_内部問合せ一覧.xlsx`（名前が `_` で始まるので Pages に出ない。客先に渡さない）に出る。取込（`tools/intake.py`）はどちらのファイルの回答も読む。客先向けの生成物では、他の文書から引いた内部の問合せの ID も「社内確認中」にする。客先向けの生成物や Pages に内部の行か ID が出ていると `spec_check.py` の Q5 がエラーにする（手で直した成果物や古い生成物を含む）。内部の問合せにだけある語が出ていれば警告（Q5.語）。大きく言い換えた文と画像の中の文は拾えない
+- 回答の要る時期と回答する側の振り分け: `uv run python tools/inquiries.py triage`（答えがまだの問合せの初期値の案。`--apply` で書いていない行にだけ書く）。決めるのは人で、提案までに要る重大な未決は `needed_by: 提案`、開発側の中で答えられるものは `answer_by: 内部` に直す。内部の問合せは客先向けの成果物（P11・R01・R02 などの HTML・Excel・PowerPoint）に出さない。社内用の別ファイル `_DOC-P11_内部問合せ一覧.xlsx`（名前が `_` で始まるので Pages に出ない。客先に渡さない）に出る。取込（`tools/intake.py`）はどちらのファイルの回答も読む。客先向けの生成物では、他の文書から引いた内部の問合せの ID は、前後の語ごと落とす（文の中の名詞なら「開発側の確認事項」と書く）。客先向けの生成物や Pages に内部の行か ID が出ていると `spec_check.py` の Q5 がエラーにする（手で直した成果物や古い生成物を含む）。内部の問合せにだけある語が出ていれば警告（Q5.語）。大きく言い換えた文と画像の中の文は拾えない
 
 ## phases.yaml（フェーズ完了台帳 DOC-P16。`docs/00-project/`）
 
@@ -715,7 +715,7 @@ master_schedule:                     # 大日程（フェーズ単位。月ご�
 meetings: [{name: 定例, cadence: 週 1, members: [SH-01, SH-03], purpose: 進み具合と問合せの回答}]
 onboarding:                          # 任意。途中から入る開発側の人の受け入れ（案件概要 DOC-X05 の 8 章。2026-12-25 追記）
   contact: {who: SH-16, where: "案件の連絡の場（チャットの部屋の名前など）"}   # 質問の窓口。who は人の ID か役割。無いと案件概要に「質問の窓口が決まっていない」と出る
-communication: {inquiries: 問合せ一覧（Excel）を週 1 で送る, minutes: "docs/00-project/minutes/"}
+communication: {inquiries: 問合せ一覧（Excel）を週 1 で送る, minutes: 共有の場の「議事録」のフォルダに置く}
 quality: {reviews: 要件定義書は内部レビューの 4 観点 + 客先との読み合わせ}
 change_control: ""
 assumptions: []
@@ -1004,7 +1004,10 @@ items:
 | `readers` | `[{who: 役割, why: 何のために読むか}]` | 同じく読む人 |
 | `phase` | 関連の図の横軸のフェーズ（無ければ ID の工程の文字から `legend.phases`） | 成果物の関連の図 |
 | `feeds` | この文書の内容を引き継ぐ次の文書 `[{to: DOC-R02, what: 何を引き継ぐか}]` | 関連の図の矢印・「この文書の位置づけ」 |
-| `map: false` | 関連の図に出さない | — |
+| `map: false` | 関連の図に出さない（`map_with: DOC-…` を書けば、その文書の箱に含めて数に入れる） | — |
+| `map_area` | 関連の図の縦の分野の名前（無ければ `legend.map_areas`、それも無ければ道具の既定） | 関連の図の縦の帯 |
+| `map_keep` | true なら、関連の図で箱をまとめるときもほかの箱に含めない（発注元がよく見る文書） | 関連の図の箱 |
+| `map_names` | true なら、図の箱に含む文書の名前の表をスライドに載せる（成果物の全体を説明する資料だけに付ける） | 「図の箱に含む文書」の枚・ほかの資料の凡例の案内 |
 | parts の `lead` | 章の冒頭の 1〜3 文（何を言うか・どう読むか） | HTML の各章の先頭 |
 
 無いと spec_check が警告する（E1 目的・読む人 / E2 章の冒頭の文 / E3 `feeds` の行き先が目録に無い）。

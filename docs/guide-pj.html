@@ -265,7 +265,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>WBS の初版の案を目録の文書から起こし、Excel で直した WBS を原本に取り込み、見積に人ごとの工数と金額を出す（0.6.1。下の「手順」）</li>
 <li>案件種別とデータ移行の印から、作る文書・顧客提示・Pages を決める（<code class="nw">tools/tailor.py</code>。0.5.0）。値を確定するのは人</li>
 <li>フェーズ完了の条件を確かめて台帳（<code class="nw">DOC-P16</code>）に書き、人の承認を記録して基準を取る（<code class="nw">tools/phase_close.py check</code>・<code class="nw">approve</code>。基準の commit は main にあるもの。0.5.1）</li>
-<li>問合せに回答の要る時期と回答する側の初期値の案を出す（<code class="nw">tools/inquiries.py triage</code>。0.5.1）。内部で答える問合せは社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出し、客先向けの文書では番号も出さず「社内確認中」にする</li>
+<li>問合せに回答の要る時期と回答する側の初期値の案を出す（<code class="nw">tools/inquiries.py triage</code>。0.5.1）。内部で答える問合せは社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に出し、客先向けの文書では番号を前後の語ごと落とす（文の中の名詞なら「開発側の確認事項」と書く）</li>
 <li>移行手順書（<code class="nw">DOC-P06</code>）の手順の表と時刻の線表を作る（<code class="nw">tools/runbook_sheet.py</code>。当日に Excel に書いた実績は <code class="nw">pull</code> で原本に戻す。0.5.1）</li>
 <li>PJ を始める前の取り決め（開発方式・PJ 管理ツール・会議ツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制の参画者・社内の見積の前提）を、PM と壁打ちで決めて合意の状態つきで原本に持つ（<code class="cc nw">/pm-team</code>・<code class="nw">tools/kickoff.py</code>。下の「PJ 開始前の取り決め」）</li>
 <li>取り決めから PJ 運営ガイドライン（<code class="nw">DOC-P19</code>。社内向けの HTML）を作り、PJ 計画書のコミュニケーションの節・開発の方針の表、会議体一覧の列、見積内訳（社内用）の利益の行に流す</li>
@@ -484,6 +484,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="nw">init</code> が書く行は <code class="nw">auto: true</code>（初期値の写し）である。写しの行は書いてある値を使わず、読むたびに今の案件種別・データ移行の初期値で扱う。印を「無」から「有」に戻せば、外した文書も戻る</li>
 <li><code class="nw">set</code> で値を変えると <code class="nw">auto</code> が外れ、変えた列だけが残る（ほかの列は初期値のまま）。原本を手で直すときは <code class="nw">auto</code> の行を消してから書く。<code class="nw">auto</code> の行に書いてある値が今の初期値と違うと、<code class="nw">spec_check</code> が Q4.写し（中）で知らせる（印を変えた後は <code class="nw">init</code> で写し直す）</li>
 <li>人が決めた値が今の初期値と違うと、<code class="nw">spec_check</code> が Q4.初期値（低）で知らせる（印を変える前の値が残っていないかを確かめる）</li>
+<li><code class="nw">words</code> に、客先向けの文書の語の検査（<code class="nw">spec_check</code> の N5）に案件が足す語（<code class="nw">add</code>）と出してよい語（<code class="nw">allow</code>）を正規表現で書く。例: <code>words: {add: [社内の呼び名], allow: [店舗オーナー]}</code></li>
 </ul>
 <div class="tbl stack">
 <table class="n1">

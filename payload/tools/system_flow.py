@@ -1296,7 +1296,7 @@ def missing_note(rows_: list[dict]) -> str:
     """表の「未記載」の件数（0 なら空）。図と表の注に出す。"""
     n = [(t, sum(r[k] == "未記載" for r in rows_)) for k, t in (("screen", "画面・帳票"), ("func", "機能"), ("data", "データ"))]
     got = "・".join(f"{t} {c} 件" for t, c in n if c)
-    return f"原本に書いていない欄は「未記載」（{got}）。もともと無い欄は「該当なし」" if got else ""
+    return f"まだ決めていない欄は「未記載」（{got}）。もともと無い欄は「該当なし」" if got else ""
 
 
 def cols_for(m: dict) -> list[tuple[str, str]]:

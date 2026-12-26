@@ -680,7 +680,7 @@ def add_dropdown(wb, ws, col: int, first: int, last: int, name: str, lists: dict
         wb.defined_names[dn] = DefinedName(dn, attr_text=ref)
     dv = DataValidation(type="list", formula1=dn, allow_blank=True, showErrorMessage=True, errorStyle="stop",
                         errorTitle="選べない値",
-                        error=f"「{lists[name]['label']}」の一覧にある値を選んでください（一覧は docs/lists.yaml）。",
+                        error=f"「{lists[name]['label']}」の一覧にある値を選んでください。",
                         showInputMessage=False)
     L = get_column_letter(col)
     dv.add(f"{L}{first}:{L}{max(last, first)}")

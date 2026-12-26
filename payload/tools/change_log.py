@@ -358,7 +358,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
             dv = DataValidation(type="list", formula1=f'"{",".join(DROPDOWNS[label])}"', allow_blank=True)
             ws.add_data_validation(dv)
             dv.add(f"{ws.cell(row=5, column=j).coordinate}:{ws.cell(row=ws.max_row + 50, column=j).coordinate}")
-    bk.finish(path, today, "本表は PJ 管理の変更管理台帳の原本から作った。判断と契約の扱いは、記録した会議体で決めたものである。")
+    bk.finish(path, today, "本表は PJ 管理の変更の記録から作った。判断と契約の扱いは、記録した会議体で決めたものである。")
     return []
 
 

@@ -743,14 +743,15 @@ def test_公開に出す版の案件概要は_内部の問合せの_ID_を決定
     doc = yaml.safe_load(q.read_text(encoding="utf-8"))
     doc["items"].append({"id": "INQ-901", "question": "社内だけの相談", "answer_by": "内部"})
     q.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    run = root / "docs/00-project/runs/2026-12-20-design.yaml"
+    run = root / "docs/00-project/runs/20270603-0900-design.yaml"
     run.parent.mkdir(parents=True, exist_ok=True)
-    run.write_text("run_id: 2026-12-20-design\ndesign_issues: [並び順は INQ-901 の答えを待つ]\n", encoding="utf-8")
+    run.write_text("run_id: 20270603-0900-design\ndesign_issues: [並び順は INQ-901 の答えを待つ]\n", encoding="utf-8")
     out = root / "deliverables"
     tailoring(root, X05_OPEN)
     render.render(root, out, today="2027-06-05")
     text = (out / X05_DIR / "DOC-X05_案件概要.html").read_text(encoding="utf-8")
-    assert "INQ-901" not in text and "社内確認中 の答えを待つ" in text and "社内だけの相談" not in text
+    assert "INQ-901" not in text
+    assert "社内確認中 の答えを待つ" in text and "社内だけの相談" not in text
     tailoring(root, "items: []\n")
     render.render(root, out, today="2027-06-05")
     assert "INQ-901" in (out / X05_DIR / "_DOC-X05_案件概要.html").read_text(encoding="utf-8")      # 社内の版は番号で追える

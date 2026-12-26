@@ -134,6 +134,13 @@ def find(text: str, root: pathlib.Path | None = None, definition: bool = False) 
     return sorted(h for h in hits if h)
 
 
+def values_of(data) -> str:
+    """原本のデータの値だけを 1 行ずつ並べる（欄の名前は客先向けの文書に出ないので、find に渡さない）。"""
+    if isinstance(data, dict):
+        data = list(data.values())
+    return "\n".join(values_of(x) for x in data) if isinstance(data, list) else "" if data is None else str(data)
+
+
 def broken(text: str, root: pathlib.Path | None = None) -> list[str]:
     """番号や名前を消した跡の壊れた文（前後の字を付けて返す）。"""
     out = []

@@ -715,7 +715,7 @@ master_schedule:                     # 大日程（フェーズ単位。月ご�
 meetings: [{name: 定例, cadence: 週 1, members: [SH-01, SH-03], purpose: 進み具合と問合せの回答}]
 onboarding:                          # 任意。途中から入る開発側の人の受け入れ（案件概要 DOC-X05 の 8 章。2026-12-25 追記）
   contact: {who: SH-16, where: "案件の連絡の場（チャットの部屋の名前など）"}   # 質問の窓口。who は人の ID か役割。無いと案件概要に「質問の窓口が決まっていない」と出る
-communication: {inquiries: 問合せ一覧（Excel）を週 1 で送る, minutes: "docs/00-project/minutes/"}
+communication: {inquiries: 問合せ一覧（Excel）を週 1 で送る, minutes: 共有の場の「議事録」のフォルダに置く}
 quality: {reviews: 要件定義書は内部レビューの 4 観点 + 客先との読み合わせ}
 change_control: ""
 assumptions: []

@@ -1503,7 +1503,7 @@ def check_definitions(repo: Repo, rep: Report):
             if did not in docs:
                 rep.err("N4", rel, f"documents の {n} 件目の id が目録に無い（{did or '空'}）")
                 continue
-            words = customer_words.find(yaml.safe_dump(row, allow_unicode=True), repo.root, definition=True)
+            words = customer_words.find(customer_words.values_of(row), repo.root, definition=True)
             if words:
                 rep.warn("N4", rel, f"{did} に社内の語がある（{'・'.join(words[:8])}）。定義書は発注元と合意する文書なので中身の言葉で書く")
             numbers = {str(p.get("part")) for p in docs[did].get("parts") or [] if isinstance(p, dict)}

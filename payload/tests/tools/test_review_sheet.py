@@ -443,9 +443,7 @@ def test_取込は成果物に当たる行の客先レビューと修正だけ�
     iph = {r[0]: r[2:6] for r in inner["人ごとの工数"].iter_rows(min_row=5, values_only=True) if r[0]}
     assert iph["開発側の PM"] == (2, 0, 2) and "情シス" not in iph
     import review_metrics as RM
-    rec = yaml.safe_load((root / RM.ANALYSIS).read_text(encoding="utf-8"))
-    assert rec["items"] == [] or all(x["injected_phase"] is None for x in rec["items"])
-    assert res["analysis_added"] == len(rec["items"])
+    assert res["analysis_added"] == 0 and not (root / RM.ANALYSIS).exists()   # 直す指摘も横展開も無いので、社内の記録に足す行は無い
     import review_summary
     assert review_summary.stale(root) == ""   # 取込の集計は基準値と社内の記録を入れて作る（render が作り直さない）
 

@@ -4089,13 +4089,17 @@ _DOC_MAP_PLANS: dict = {}   # 図は目録だけで決まるので、同じ目�
 
 def doc_map_plan(m) -> dict:
     """位置づけの図の形（doc_map_grid.plan）。字の大きさは 0.1pt 刻みに切り下げる。"""
-    key = json.dumps({**{k: m[k] for k in ("phases", "docs", "order", "edges", "members", "areas")}, "settled": (m.get("settled") or {}).get("order")}, ensure_ascii=False, sort_keys=True, default=str)
+    key = json.dumps({**{k: m[k] for k in ("phases", "docs", "order", "edges", "members", "areas")}, "settled": (m.get("settled") or {}).get("order"),
+                      "early": (m.get("early") or {}).get("edges")}, ensure_ascii=False, sort_keys=True, default=str)
     if key not in _DOC_MAP_PLANS:
-        p = DMG.plan(m, (W - 2 * MARGIN) / Pt(1), tuple(doc_map_room(n) for n in DOC_MAP_LEADS), DOC_MAP_MIN_PT, part_h=doc_map_room(1),
-                     like=DMG.web_plan(m))   # 画面の図と同じ並びにする
-        if not p["bundle"]:   # 語の途中で折れる箱は、列の幅の配り直しで直る分を直す
-            tall = p["lay"]["h"] * p["lay"]["scale"]   # 今の図の高さ。これが入る段の枠を超えて高くしない（冒頭の文の場所を減らさない）
-            DMG.respread(p, (W - 2 * MARGIN) / Pt(1), min(r for r in map(doc_map_room, DOC_MAP_LEADS) if r >= tall - 0.01), DOC_MAP_MIN_PT)
+        width, rooms = (W - 2 * MARGIN) / Pt(1), tuple(doc_map_room(n) for n in DOC_MAP_LEADS)
+        # 後で足した線があるときは、線の無いときの図の列の幅のまま組む（足した線が箱の幅を取って、名前の折れが増えないように）
+        p = DMG.carry(m, doc_map_plan(m["early"]), width, rooms, DOC_MAP_MIN_PT) if m.get("early") else None
+        if not p:
+            p = DMG.plan(m, width, rooms, DOC_MAP_MIN_PT, part_h=doc_map_room(1), like=DMG.web_plan(m))   # 画面の図と同じ並びにする
+            if not p["bundle"]:   # 語の途中で折れる箱は、列の幅の配り直しで直る分を直す
+                tall = p["lay"]["h"] * p["lay"]["scale"]   # 今の図の高さ。これが入る段の枠を超えて高くしない（冒頭の文の場所を減らさない）
+                DMG.respread(p, width, min(r for r in rooms if r >= tall - 0.01), DOC_MAP_MIN_PT)
         for x in [p, *p["details"].values()]:
             x["lay"]["scale"] = math.floor(x["lay"]["scale"] * DMG.FONT * 10 + 0.05) / 10 / DMG.FONT
         _DOC_MAP_PLANS[key] = p

@@ -57,6 +57,7 @@ SLOT = 4.5           # 列の間の縦の線の間隔
 EDGE_M = 5.0         # 縦の線と左の箱の間
 ARROW_M = 9.0       # 縦の線と右の箱の間（矢じりが入る長さ）
 MIN_GAP = 9.0       # 線の通らない列の間
+CARRY_GAP = 1.0     # 後で足した線の分を、列の間 1 か所から詰めてよい幅
 MIN_W = 56.0         # 箱の幅の下限
 CAPS_ALL = (100.0, 120.0, 140.0, 160.0, 180.0, 200.0, 230.0, 260.0)   # 全体図の枠の幅の上限の候補
 CAPS = (54.0, 60.0, 66.0, 72.0, 80.0, 90.0, 100.0, 112.0, 126.0, 144.0)   # 箱の幅の上限の候補
@@ -1087,6 +1088,37 @@ def respread(p: dict, W: float, H: float, floor: float) -> None:
     if not fine(last, split(now)):
         last, spare = now, (0.0, 0.0)
     p["lay"] = dict(last, caps=caps, again=dict(again, stretch=spare))
+
+
+def carry(m: dict, ref: dict, W: float, H: tuple, floor: float) -> dict | None:
+    """m（後で足した線を含む中身）を、ref（その線の無い図）の箱のまとめ方・列の幅・並びのまま組んだ形（plan と同じ形）。
+    足した線の通り道の分だけ幅が足りないときは、列の間を均等に詰める（1 か所 CARRY_GAP まで。箱の幅は変えない）。
+    ref が分割の図・字が floor を割る・引けない線が増える・崩れが出るときは None。"""
+    r = ref["lay"]
+    if ref["bundle"] or not r.get("again"):
+        return None
+    box = ref["m"]["box_of"]
+    m = D.fold(m, {i: box[i] for i in m["order"] if box.get(i, i) != i})
+    if {(i, len(m["members"][i])) for i in m["order"]} != {(i, len(ref["m"]["members"][i])) for i in ref["m"]["order"]}:
+        return None
+    again = r["again"]
+    pl = _Plan(m, False, TIGHT if again["tight"] else WIDE)
+    pl.rank, pl.pin = again["rank"], again["pin"]
+    xs = sorted({round(b["x"], 1) for b in r["boxes"].values()})
+    cw = {k: next(b["w"] for b in r["boxes"].values() if round(b["x"], 1) == x) for k, x in enumerate(xs)}
+    stretch = again["stretch"]
+    lay = _build(pl, r["caps"], again["wcap"], stretch, r["stacks"], cw)
+    over = lay["w"] - W * FONT / floor
+    if over > 0:
+        if over > CARRY_GAP * (len(xs) - 1):
+            return None
+        stretch = (stretch[0] - over - 0.01, stretch[1])
+        lay = _build(pl, r["caps"], again["wcap"], stretch, r["stacks"], cw)
+    tall = r["h"] * r["scale"]
+    lay["scale"] = min(r["scale"], W / lay["w"], min(h for h in H if h >= tall - 0.01) / lay["h"])
+    if lay["scale"] * FONT < floor - 1e-6 or len(lay["hidden"]) > len(r["hidden"]) or problems(lay):
+        return None
+    return dict(ref, m=m, lay=dict(lay, caps=r["caps"], again=dict(again, stretch=stretch)))
 
 
 # ---------------------------------------------------------------- 検査

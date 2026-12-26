@@ -237,6 +237,9 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     settled_model = None   # 了承の並びの分だけの中身（後から足した文書と線を除く）
     if old and (len(old) < len(every) or late):
         settled_model = model(dict(catalog, documents=[dict(d, feeds=[f for f in d.get("feeds") or [] if not _late(f)]) for d in old]), inputs)
+    early = None   # 後で足した線を除いた中身（スライドの列の幅は、これを組んだ形のままにする）
+    if any(_late(f) for d in every for f in d.get("feeds") or []):
+        early = model(dict(catalog, documents=[dict(d, feeds=[f for f in d.get("feeds") or [] if not _late(f)]) for d in every]), inputs)
     docs, order = {}, []
     after: dict[str, str] = {}   # 分けた版の列 → 右隣に置くもとのフェーズ
     for x in inputs or []:
@@ -288,7 +291,7 @@ def model(catalog: dict, inputs: list[dict] | None = None) -> dict:
     return {"phases": cols, "docs": docs, "order": order, "edges": edges, "members": members, "box_of": box_of,
             "links": links, "names": {**{i: docs[i]["name"] for i in order}, **{i: str(d.get("name", i)) for i, d in held.items()}},
             "phase_of": {**{i: docs[i]["phase"] for i in order}, **{i: phase_of(d, phs) for i, d in held.items()}},
-            "areas": [str(a["name"]) for a in ars], "cross": [i for i in order if docs[i]["phase"] == CROSS], "settled": settled_model,
+            "areas": [str(a["name"]) for a in ars], "cross": [i for i in order if docs[i]["phase"] == CROSS], "settled": settled_model, "early": early,
             "notes": _notes(every, {i for i in order if docs[i]["input"]}, phs, ars)}
 
 

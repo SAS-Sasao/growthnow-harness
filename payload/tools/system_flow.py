@@ -40,7 +40,8 @@ TITLE_H, HEAD_H = 32.0, 34.0
 TITLE_PARTS = (0.24, 0.3, 0.46)   # 上の見出しの 3 つの幅の割合   # 上の見出し（業務・部署・範囲）と列の見出し
 MAX_W = 888.0                  # 図の幅の上限（pt。スライドの本文の幅）
 SHEET_W = 1100.0               # 基本設計書のシートの図の幅（pt。A3 横の印刷の幅に、縮めずに入る）
-SHEET_H = 755.0   # A3 横（余白 0.5 インチ）の印刷できる高さ 770pt から、行の高さの端数を引いた高さ
+SHEET_H = 770.0   # A3 横（余白 0.5 インチ）の印刷できる高さ
+SHEET_GAP = 8.0                # 図の頁の上下の空き（合わせて）
 WIDEN = 1.5                    # 幅に余りがあるとき、列と箱を広げる上限（倍）
 NEAR = 8.0                     # 流れの線と、関わりの無い箱の脇との間の下限
 NAMES_MAX = 3                  # 箱に並べる名前の数（残りは「ほか N」。全部は表）
@@ -152,12 +153,18 @@ class Refs:
                     if ops:
                         self.writes[_s(f.get("id"))][name] = ops
         self.reads: dict[str, list[str]] = {}
+        self.crud: dict[str, dict[str, str]] = {}     # 機能 → {エンティティの名前: CRUD の C・U・D}
         for c in _items(data, "crud"):
-            if "R" in _s(c.get("ops")).upper():
-                self.reads.setdefault(_s(c.get("fn")), []).append(self.entity_name(c.get("entity")))
+            fn, name, ops = _s(c.get("fn")), self.entity_name(c.get("entity")), _s(c.get("ops")).upper()
+            if "R" in ops:
+                self.reads.setdefault(fn, []).append(name)
+            if set(ops) & set("CUD"):
+                row = self.crud.setdefault(fn, {})
+                row[name] = "".join(k for k in "CUD" if k in ops + row.get(name, ""))
         shown = set(overview_bps(data))   # 全体の図に出る業務が使わない概念（受付・送信・ジョブの記録など）の表は、図では数にする
-        side = {_s(c.get("id")) for c in _items(data, "data-model") if c.get("uses") and not shown & {_s(u.get("process")) for u in c["uses"] if isinstance(u, dict)}}
-        self.side = {_s(e.get("name")) for e in entities if _s(e.get("concept")) in side}
+        uses = {_s(c.get("id")): {_s(u.get("process")) for u in c["uses"] if isinstance(u, dict)} for c in _items(data, "data-model") if c.get("uses")}
+        self.side = {_s(e.get("name")): used for e in entities if (used := uses.get(_s(e.get("concept")))) and not shown & used}   # 名前 → 使う業務（その業務の図では数にしない）
+        self.bp_of = {_s(st.get("id")): _s(b.get("id")) for b in _bps(data) for st in _list(b.get("flow")) if isinstance(st, dict)}
         self.triggers = {_s(x.get("id")): x for stem in ("batches", "interfaces") for x in _items(data, stem)}
 
     def entity_name(self, key) -> str:
@@ -201,13 +208,26 @@ class Refs:
                         for w in (writes,) if src else (writes, by_op[1]):
                             w[name] = "".join(c for c in "CUD" if c in w.get(name, "") + ops)
                 read += self.reads.get(f, [])
-
-        def shown(w: dict) -> list[str]:   # 物理の名前と記録用の表は、下の表に全部出す
-            main, k = [f"{n} {o}" for n, o in w.items() if n not in self.side], len(self.side & set(w))
-            return main + ([f"{'ほか ' if main else ''}記録用 {k}"] if k else [])
         return {"screen": _uniq(screen), "start": _uniq(start), "func": _uniq(func), "data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()],
-                "shown_data": shown(writes), "by_op": {"shown_func": _uniq(by_op[0]), "shown_data": shown(by_op[1])},
+                "shown_data": self.shown(st, writes), "by_op": {"shown_func": _uniq(by_op[0]), "shown_data": self.shown(st, by_op[1])},
                 "read": [self.entity_label(n) for n in _uniq(read)]}
+
+    def shown(self, st: dict, writes: dict[str, str]) -> list[str]:
+        """図のデータの箱に書く行。物理の名前と記録用の表の名前は、下の表に全部出す。"""
+        bp = self.bp_of.get(_s(st.get("id")))
+        main = [f"{n} {o}" for n, o in writes.items() if n not in self.side or bp in self.side[n]]
+        k = len(writes) - len(main)
+        return main + ([f"{'ほか ' if main else ''}記録用 {k}"] if k else [])
+
+    def by_crud(self, st: dict) -> dict:
+        """操作を書いていない手順の、書くテーブル（C・U・D）と読むテーブル。CRUD から分ける。"""
+        fns = DG._ids_in(st.get("fn"))
+        writes: dict[str, str] = {}
+        for f in fns:
+            for name, ops in self.crud.get(f, {}).items():
+                writes[name] = "".join(c for c in "CUD" if c in ops + writes.get(name, ""))
+        read = _uniq(n for f in fns for n in self.reads.get(f, []))
+        return {"data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()], "shown_data": self.shown(st, writes), "read": [self.entity_label(n) for n in read]}
 
     def _externals(self, data: dict) -> None:
         """作るシステムの呼び名と外の相手。業務全体図（business_overview）と同じ鍵・同じ読み方にする。"""
@@ -377,15 +397,28 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
                 else:
                     x["opened"] = start
                 x["miss"] = ["func"] if not got["func"] and st.get("fn") else []
+            elif refs.level == "design" and "data" not in st:   # 操作をまだ書いていない手順も、書くテーブルと読むテーブルを分ける
+                if refs.crud or refs.reads:
+                    x.update(refs.by_crud(st))
+                elif x["data"]:   # CRUD が無い間は、どれに書くかが分からない
+                    x.update(data=[], shown_data=[], miss=[*x["miss"], "data", "read"])
         nodes[n["key"]] = x
-    drawn = {v for x in nodes.values() if x["lane"] != SYS for v in x["screen"]}   # 図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）
-    for x in nodes.values():
-        if "opened" in x:
-            new = [v for v in x.pop("opened") if v not in drawn]
-            drawn.update(new)
-            x["shown"] = [f"起動: {v}" for v in new]
     edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
     return list(nodes.values()), edges, lanes
+
+
+def _starts_once(nodes: list[dict]) -> bool:
+    """図の中で 1 度描いた操作・起動は、続く手順に重ねて書かない（表には全部出す）。図に残す手順を決めた後に呼ぶ。省いた物があれば True。"""
+    left_out = False
+    drawn = {v for x in nodes if x["lane"] != SYS for v in x["screen"]}
+    for x in nodes:
+        if "opened" in x:
+            opened = x.pop("opened")
+            new = [v for v in opened if v not in drawn]
+            left_out |= len(new) < len(opened)
+            drawn.update(new)
+            x["shown"] = [f"起動: {v}" for v in new]
+    return left_out
 
 
 def restrict(nodes: list[dict], edges: list, fns: set[str], data: dict, bp_id: str) -> tuple[list[dict], list]:
@@ -431,6 +464,7 @@ def detail_model(data: dict, refs: Refs, bp_id: str, fns: set[str] | None = None
     nodes, edges, lanes = steps_of(data, refs, bp_id)
     if fns is not None:
         nodes, edges = restrict(nodes, edges, fns, data, bp_id)
+    left_out = _starts_once(nodes)
     if not any(n["text"] for n in nodes):
         return None
     bp = next((b for b in _bps(data) if str(b.get("id")) == bp_id), {})
@@ -445,7 +479,7 @@ def detail_model(data: dict, refs: Refs, bp_id: str, fns: set[str] | None = None
     used = {f for st in _list(bp.get("flow")) if isinstance(st, dict) for f in DG._ids_in(st.get("fn"))}
     return {"title": [("業務", DG.label_of(bp, "name")), ("部署", dept), ("範囲", scope)],
             "nodes": nodes, "edges": edges, "lanes": lanes, "bands": [], "system": refs.system, "design": refs.level == "design",
-            "notes": _gap_notes(nodes, [(n, i) for n, i in refs.unknown_if if i in used])}
+            "notes": (["先の手順と同じ操作は図では省き、表に全部を載せる"] if left_out else []) + _gap_notes(nodes, [(n, i) for n, i in refs.unknown_if if i in used])}
 
 
 def overview_model(data: dict, refs: Refs, bp_ids: list[str] | None = None) -> dict | None:
@@ -544,7 +578,7 @@ def _wrap(text: str, width: float, pt: float = PT) -> list[str]:
 
 def _names(n: dict, key: str, cap: int = 2) -> str:
     """箱に並べる名前。操作を原本に書いた手順は 1 行に 1 つずつ全部（省くと、どのテーブルに書くかが分からない）。"""
-    return "\n".join(n[key]) if n.get("exact") else _short(n[key], cap)
+    return "\n".join(n[key]) if n.get("exact") or key == "shown_data" else _short(n[key], cap)
 
 
 def _box(key, shape, x, w, text="", extra=0.0, text_w=None, min_h=28.0, title="") -> dict:
@@ -696,6 +730,8 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float, k: float = 1.0) -> tup
     data = None
     if n.get("shown_data", n["data"]) and (lane == SYS or used):
         data = _box(f"{key}-data", "data", mx + main_w + data_gap, data_w, _names(n, "shown_data" if "shown_data" in n else "data", NAMES_MAX), extra=12)
+        if "shown_data" in n:   # Excel は印刷のときに図形の高さを字より縮めるので、行の数だけ余らせる（1 行目が上の縁の弧に重なる）
+            data["h"] = max(data["h"], len(data["lines"]) * (LH + 1.0) + 22.0)
     if human:
         text = no + text
         if n["kind"] == "decision":
@@ -834,7 +870,8 @@ def _spread(want: dict[str, float], gap: float, right: float) -> dict[str, float
     return out
 
 
-def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, bottom: float, p: int, n: int) -> dict:
+def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, bottom: float, p: int, n: int, draw: bool = True) -> dict:
+    """1 頁の座標。draw=False は、線を引かずに頁の高さだけを決める（線の道は高さを変えない）。"""
     head_h, title_h = _head_h(heads), _title_h(m["title"], right)
     dy = head_h - HEAD_H + title_h - TITLE_H
     if dy:
@@ -845,17 +882,19 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
                 if k in x:
                     x[k] += dy
         bottom += dy
-    _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
-    _keep_clear(shapes, lines, [x for x, _, _, _ in heads][1:], right, title_h + head_h + 2, bottom)
-    _split_early(shapes, lines)
-    labels = _labels(shapes, lines, bottom, right)
+    labels = []
+    if draw:
+        _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
+        _keep_clear(shapes, lines, [x for x, _, _, _ in heads][1:], right, title_h + head_h + 2, bottom)
+        _split_early(shapes, lines)
+        labels = _labels(shapes, lines, bottom, right)
     kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines}
     if any(x["mail"] for x in lines):
         kinds.add("mail")
     legend = [(k, t) for k, t in LEGEND if k in kinds]
     below = {}
     if m.get("design"):   # 凡例は下に置く
-        if any(n.get("exact") for n in m["nodes"]) and "data" in kinds:
+        if any("shown_data" in n for n in m["nodes"]) and "data" in kinds:
             legend.append(("crud", "C 作る・U 直す・D 消す"))
         at, x, ly = [], 36.0, bottom + 8.0
         for k, t in legend:
@@ -1409,7 +1448,9 @@ def operation_problems(data: dict, entities: list[dict], details: dict[str, dict
     refs = Refs(data, "design", entities)
     steps = {_s(st.get("id")): st for b in _bps(data) for st in _list(b.get("flow")) if isinstance(st, dict) and st.get("id")}
     out = [("SF3", f"{sid}: 業務フローに無い手順") for sid in refs.actions if sid not in steps]
-    missing, written, in_flow = [], set(), set()
+    rows = [_s(x.get("step")) for x in _items(data, "system-flows")]
+    out += [("SF3", f"{sid}: 同じ手順が {rows.count(sid)} 行ある（最後の行だけが図と表に出る。1 行の actions にまとめる）") for sid in _uniq(rows) if rows.count(sid) > 1]
+    missing, lost, written, in_flow = [], [], set(), set()
     for sid, st in steps.items():
         in_flow.update(DG._ids_in(st.get("fn")))
         actions = refs.actions.get(sid) or []
@@ -1417,6 +1458,8 @@ def operation_problems(data: dict, entities: list[dict], details: dict[str, dict
             if DG._ids_in(st.get("fn")) or _s(st.get("means")).lower() == "screen":
                 missing.append(sid)
             continue
+        done = {f for a in actions for f in DG._ids_in(a.get("fn")) or DG._ids_in((refs.triggers.get(_s(a.get("batch") or a.get("interface"))) or {}).get("fn"))}
+        lost += [f"{sid} の {f}" for f in DG._ids_in(st.get("fn")) if f not in done]
         for a in actions:
             screen, src = _s(a.get("screen")), _s(a.get("batch") or a.get("interface"))
             op = _s(a.get("operation"))
@@ -1445,21 +1488,34 @@ def operation_problems(data: dict, entities: list[dict], details: dict[str, dict
             written.update((f, name) for f in fns for name in refs.writes.get(f, {}) if only is None or name in only)
     if missing:
         out.append(("SF2", f"システムに触れる手順 {len(missing)} 件に操作が無い（{'・'.join(missing[:8])}{'、ほか' if len(missing) > 8 else ''}）"))
+    if lost:   # 操作のある手順は、図も表も操作の機能だけを出す
+        out.append(("SF2", f"手順の機能が、その手順のどの操作にも出ない {len(lost)} 件（{'・'.join(lost[:8])}{'、ほか' if len(lost) > 8 else ''}）"))
     pairs = {(_s(c.get("fn")), refs.entity_name(c.get("entity"))) for c in _items(data, "crud") if set(_s(c.get("ops")).upper()) & set("CUD")}
     gap = sorted(p for p in pairs - written if p[0] in in_flow)
     if gap and refs.actions:
         shown = "・".join(f"{f} → {n}" for f, n in gap[:8]) + ("、ほか" if len(gap) > 8 else "")
         out.append(("SF2", f"CRUD で作る・直す・消すのに、どの手順の操作にも出ない組 {len(gap)} 件（{shown}）"))
+    short = [(f, n, c) for f, n, c in op_gaps(refs) if (f, n) in written]
+    if short:   # 図は処理の段の op を出すので、足りない字は図からも落ちる
+        shown = "、".join(f"{f} → {n} の {'・'.join(c)}" for f, n, c in short[:8]) + ("、ほか" if len(short) > 8 else "")
+        out.append(("SF2", f"CRUD にある C・U・D が処理の段の op に無い組 {len(short)} 件（{shown}）。1 つの段で作りも直しもするときは、段を C と U に分けて書く"))
     return out
 
 
-def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: float = 0.0) -> list[dict]:
-    """図の中身を座標（pt）にする。返す: 頁の並び。頁 = {w, h, title, heads, shapes, lines, labels, legend, …}。"""
+def op_gaps(refs: Refs) -> list[tuple[str, str, str]]:
+    """CRUD にあって、処理の段（backend.steps の op）に無い字。（機能、エンティティ、足りない字）。段がそのエンティティにまったく書かない組は入れない。"""
+    return [(f, n, lack) for f, row in sorted(refs.crud.items()) for n, ops in sorted(row.items())
+            if (have := refs.writes.get(f, {}).get(n)) and (lack := "".join(c for c in ops if c not in have))]
+
+
+def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: float = 0.0, draw: bool = True) -> list[dict]:
+    """図の中身を座標（pt）にする。返す: 頁の並び。頁 = {w, h, title, heads, shapes, lines, labels, legend, …}。
+    draw=False は、線を引かずに頁の高さだけを決める（基本設計の図だけ）。"""
     m = {**m, "nodes": [dict(n) for n in m["nodes"]]}
     if m["bands"]:
         return _layout_overview(m, max_h, max_w, lead_w)
     rowlist = rows(m)
-    data_w = (TABLE_W if any(n.get("exact") for n in m["nodes"]) else DATA_W) if any(n["data"] for n in m["nodes"]) else 0.0
+    data_w = (TABLE_W if any("shown_data" in n for n in m["nodes"]) else DATA_W) if any(n["data"] for n in m["nodes"]) else 0.0
     keys = _order(m["lanes"], {k for k in _used(m["nodes"]) if k in m["lanes"] or k == SYS})
     lw = {k: _width(m["lanes"], [k], data_w) for k in keys}
     below = bool(m.get("design"))   # 基本設計の図は凡例を下に置き、幅を列に使う
@@ -1537,8 +1593,9 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
             for sa, _, _ in v:
                 count[sa] = count.get(sa, 0) + 1
         # 左端の菱形は左の頂点の外に丸を置けない。下の頂点が空いていれば、丸へ行く枝は幹にまとめる
-        at_edge = {sa for sa in count if shapes[sa]["x"] < 10
-                   and not any(x["from"] == sa and abs(mid(x["to"]) - mid(sa)) <= 4 for x in lines)}
+        at_edge0 = {sa for sa in count if shapes[sa]["x"] < 10}
+        at_edge = {sa for sa in at_edge0
+                   if not any(x["from"] == sa and abs(mid(x["to"]) - mid(sa)) <= 4 for x in lines)}
         trunk = {sa for sa, n in count.items() if n >= 2 and (sa not in direct or sa in at_edge) and shapes[sa]["shape"] == "decision"}
         if trunk:
             bottom += TRUNK_ROOM
@@ -1572,12 +1629,14 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
                 lines.append(_line(sa, cid, side, "top", kind, w))
                 if sa in trunk:
                     lines[-1].update(from_side="bottom", drop=bottom - 46.0, trunk=True)
+                elif sa in at_edge0 and side == "left" and shapes[cid]["y"] < bottom - 20:   # 左の頂点の外に線の通り道が無い。下の頂点から出し、すぐ下で左へ折る
+                    lines[-1].update(from_side="bottom", drop=shapes[sa]["y"] + shapes[sa]["h"] + SPLIT)
         for letter, x_ in _spread({k: mid(v[0]) for k, v in ins.items()}, 24.0, right).items():
             cid = f"from-{letter}"
             shapes[cid] = {"id": cid, "shape": "conn", "x": x_ - 8, "y": TITLE_H + HEAD_H + 6, "w": 16.0, "h": 16.0, "lines": [letter]}
             lines.append(_line(cid, ins[letter][0], "bottom", "top", ins[letter][1]))
         _fan_out(shapes, lines)
-        page = _page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages))
+        page = _page(m, shapes, lines, _heads(m, keys, lx, lw), right, bottom, p, len(pages), draw)
         entered = {b for _, b, _ in m["edges"]}
         page["entries"] = {s["id"] for s in page["shapes"] if str(s["id"]).startswith("from-") or "-ext-" in str(s["id"])
                            or (s.get("node") and s["node"] not in entered and s["id"] == _anchor(by[s["node"]], shapes, False))}
@@ -1585,14 +1644,22 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W, lead_w: fl
     return out
 
 
+def sheet_rows(h: float) -> int:
+    """高さ h の図の頁が、Excel のシートで使う行の数。"""
+    return math.ceil((h + SHEET_GAP) / ROW_PT)
+
+
 def sheet_pages(m: dict, lead: float) -> list[dict]:
     """基本設計のシートに置く頁。どの頁も A3 横の 1 頁（SHEET_H）に収め、1 頁目は図の上の説明の行（lead）の分だけ低くする。"""
-    pages: list[dict] = []
-    for h in range(int(SHEET_H) - 40, 280, -10):   # 頁の数が少ない高い方から
-        pages = layout(m, float(h), SHEET_W)
-        if pages[0]["h"] + lead + 16 <= SHEET_H and all(p["h"] + 16 <= SHEET_H for p in pages):
+    best: tuple = ()
+    for h in range(int(SHEET_H) - 40, 280, -10):   # 頁の数が少ない高い方から。線の道は時間がかかるので、高さを決めてから 1 回だけ引く
+        pages = layout(m, float(h), SHEET_W, draw=False)
+        over = sum(sheet_rows(p["h"]) * ROW_PT + (0 if i else lead) > SHEET_H for i, p in enumerate(pages))
+        if not best or (over, len(pages)) < best[0]:   # 1 段だけで紙を超える業務は、はみ出す頁がいちばん少ない割り方にする
+            best = (over, len(pages)), float(h)
+        if not over:
             break
-    return pages
+    return layout(m, best[1], SHEET_W)
 
 
 LEGEND = [("start", "開始"), ("end", "終了"), ("biz", "業務"), ("work", "作業"), ("syswork", "システム作業"), ("func", "システム機能"),
@@ -1773,7 +1840,7 @@ def table_rows(data: dict, m: dict) -> list[dict]:
         ext = [(m["lanes"].get(e) or {}).get("role") or e for e in n["ext"]] + ([who] if ln.get("type") == "external" else [])
         cell = {k: "・".join(v) or ("未記載" if k in n["miss"] else "該当なし")   # 未記載＝原本に書いていない。該当なし＝もともと無い
                 for k, v in (("screen", n.get("op", n["screen"] + n["report"])), ("func", n["func"]), ("data", n["data"]))}
-        cell["read"] = "・".join(n.get("read") or []) or "該当なし"
+        cell["read"] = "・".join(n.get("read") or []) or ("未記載" if "read" in n["miss"] else "該当なし")
         out.append({"bp": names.get(n["bp"], n["bp"]), "no": n["no"] or "", "who": who, "step": step, **cell,
                     "ext": "・".join(_uniq(ext)) or "該当なし"})
     return out

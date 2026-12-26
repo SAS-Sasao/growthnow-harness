@@ -1,4 +1,5 @@
-meta: {title: 見本, renders_to: [{doc: DOC-D03, part: "1"}]}
+meta: {title: 見本, renders_to: [{doc: DOC-D02, part: "1"}]}
 items:
   - step: BP-01-S02
-    actions: [{screen: SC-01, operation: 受注を登録, fn: FN-001}]
+    actions:
+      - {screen: SC-01, operation: 登録, fn: FN-001}

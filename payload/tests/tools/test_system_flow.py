@@ -120,7 +120,7 @@ def test_設計の画面とCRUDを使う():
     d["crud"] = {"items": [{"fn": "FN-002", "entity": "マスタ", "ops": "R"}, {"fn": "FN-002", "entity": "受注", "ops": "CR"}]}
     m = sf.detail_model(d, sf.Refs(d, "design", [{"id": "EN-001", "name": "受注"}]), "BP-01")
     reg = step(m, "BP-01", 4)
-    assert reg["screen"] == ["受注の入力"] and reg["data"] == ["受注", "マスタ"]   # 作る・変えるものを先に
+    assert reg["screen"] == ["受注の入力"] and (reg["data"], reg["read"]) == (["受注 C"], ["マスタ", "受注"])   # 書く表と読む表を分ける
 
 
 # ---------------------------------------------------------------- 全体と業務ごと
@@ -827,7 +827,8 @@ def test_1頁目は説明の行の分だけ低くして_どの頁も印刷の1�
     m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
     for lead in (40.0, 90.0, 200.0):
         pages = sf.sheet_pages(m, lead)
-        assert pages[0]["h"] + lead + 16 <= sf.SHEET_H and all(p["h"] + 16 <= sf.SHEET_H for p in pages), [p["h"] for p in pages]
+        rows = [sf.sheet_rows(p["h"]) * sf.ROW_PT for p in pages]
+        assert rows[0] + lead <= 770 and max(rows) <= 770, rows   # A3 横（余白 0.5 インチ）の印刷できる高さ
 
 
 def test_次の頁へ続く枝の線は_同じ頁の後の手順の箱に沿って走らない():
@@ -1003,6 +1004,168 @@ def test_スライドの線に影を付けない():
         sf.draw_pptx(rs, s, page, rs.MARGIN, rs.BODY_TOP)
         refs = [e.get("idx") for x in s.shapes for e in x._element.xpath("self::p:cxnSp/p:style/a:effectRef")]
         assert refs and set(refs) == {"0"}, refs
+
+
+@pytest.mark.parametrize("flows", [None, {"items": []}])
+def test_操作を書いていない手順も_CRUDで書くテーブルと読むテーブルに分ける(flows):
+    d, ents, _ = _design_data()
+    d["system-flows"] = flows
+    ents.append({"id": "EN-002", "name": "商品", "table": "products"})
+    d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})
+    d["crud"]["items"] += [{"fn": "FN-002", "entity": "商品", "ops": "R"}, {"fn": "FN-005", "entity": "商品", "ops": "R"}]
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    rows = {r["func"]: r for r in sf.table_rows(d, m)}
+    assert (rows["受注の登録"]["data"], rows["受注の登録"]["read"]) == ("受注（orders） C", "受注（orders）・商品（products）")
+    assert (rows["受注の確定"]["data"], rows["受注の確定"]["read"]) == ("該当なし", "商品（products）")   # 読むだけの手順。原本に書いてあるので未記載ではない
+    cans = [s["lines"] for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data"]
+    assert ["受注 C"] in cans and not any("商品" in x for c in cans for x in c), cans
+
+
+def test_CRUDがまだ無い案件では_概念のデータを書くテーブルとして出さない():
+    d, ents, _ = _design_data()
+    d["system-flows"], d["crud"] = None, None
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    row = next(r for r in sf.table_rows(d, m) if r["func"] == "受注の登録")
+    assert (row["data"], row["read"]) == ("未記載", "未記載")   # どれに書くかは、まだどこにも書いていない
+    assert not [s for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data"]
+
+
+def test_業務を分けた基本設計書では_その本に残らない手順の操作を描いたことにしない():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})
+    d["system-flows"]["items"].append({"step": "BP-01-S07", "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-005"}]})
+    box = lambda fns: ["".join(s["lines"]) for p in sf.layout(sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01", fns)) for s in p["shapes"] if s["shape"] == "func" and "7. " in "".join(s["lines"])]
+    assert box({"FN-005"}) == ["7. 受注を確定する起動: 受注登録「登録」"]
+    assert box(None) == ["7. 受注を確定する"]   # 同じ本に画面の操作の手順があれば、重ねて書かない
+
+
+def test_描いている業務が使うデータは_記録用に数えない():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-009", "name": "取引先の移行", "backend": {"steps": [{"entity": "取引先", "op": "C"}, {"entity": "ジョブ記録", "op": "C"}]}})
+    ents += [{"id": "EN-007", "name": "取引先", "table": "partners", "concept": "CE-010"}, {"id": "EN-008", "name": "ジョブ記録", "table": "job_log", "concept": "CE-011"}]
+    d["data-model"]["items"] += [{"id": "CE-010", "name": "取引先", "uses": [{"process": "BP-09", "ops": "C"}]},
+                                 {"id": "CE-011", "name": "操作の記録", "uses": [{"process": "BP-77", "ops": "C"}]}]
+    st = d["business-requirements"]["processes"][2]["flow"][0]
+    st.update(fn=["FN-009"], means="screen")
+    d["system-flows"]["items"].append({"step": st["id"], "actions": [{"screen": "SC-02", "operation": "取り込む", "fn": "FN-009"}]})
+    dg.set_people(d)
+    assert "BP-09" not in sf.overview_bps(d)   # 全体の図に出さない業務
+    cans = [s["lines"] for p in sf.layout(sf.detail_model(d, sf.Refs(d, "design", ents), "BP-09")) for s in p["shapes"] if s["shape"] == "data"]
+    assert cans == [["取引先 C", "ほか 記録用 1"]], cans
+
+
+def test_CRUDの字が処理の段に無ければ_足りない字を知らせる():
+    d, ents, screens = _design_data()
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if "処理の段の op" in m]
+    d["crud"]["items"][0]["ops"] = "CRUD"
+    d["functions"]["items"][0]["backend"]["steps"][0]["op"] = "U"
+    got = [(c, m) for c, m in sf.operation_problems(d, ents, screens) if "処理の段の op" in m]
+    assert len(got) == 1 and got[0][0] == "SF2" and "FN-002 → 受注 の C・D" in got[0][1] and "段を C と U に分けて書く" in got[0][1], got
+    d["functions"]["items"][0]["backend"]["steps"] += [{"entity": "受注", "op": "C"}, {"entity": "受注", "op": "D"}]
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if "処理の段の op" in m]
+
+
+def test_手順の機能がどの操作にも出なければ知らせる():
+    d, ents, screens = _design_data()
+    word = "その手順のどの操作にも出ない"
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if word in m]
+    st = next(s for s in d["business-requirements"]["processes"][0]["flow"] if s["id"] == "BP-01-S04")
+    st["fn"] = ["FN-002", "FN-003"]
+    d["functions"]["items"].append({"id": "FN-003", "name": "与信の確認"})
+    got = [(c, m) for c, m in sf.operation_problems(d, ents, screens) if word in m]
+    assert len(got) == 1 and got[0][0] == "SF2" and "BP-01-S04 の FN-003" in got[0][1], got
+    d["system-flows"]["items"][0]["actions"][0]["fn"] = ["FN-002", "FN-003"]
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if word in m]
+
+
+@pytest.mark.parametrize("n", [1, 2, 5, 11, 20])
+def test_円筒の字は_印刷しても上の縁の弧に重ならない(n):
+    """本物の Excel で測ると、印刷のときに字は 0.907 倍、図形の高さは 0.85 倍になる。行の多い円筒ほど字がはみ出し、1 行目が弧に重なっていた。"""
+    d, ents, _ = _design_data()
+    d["functions"]["items"][0]["backend"]["steps"] = [{"entity": f"表{i}", "op": "C"} for i in range(n)]
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    can = next(s for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data" and s["lines"][0] == "表0 C")
+    assert len(can["lines"]) == n
+    arc = 12.0   # 弧の下の端。字の枠は、弧の下の端から下の縁の弧の上の端（6pt 上）まで
+    room = (can["h"] - arc - arc / 2) * 0.85
+    assert room >= n * 13.04 * 0.907 + 1.0, (room, n * 13.04 * 0.907)
+
+
+def test_頁を割るときは高さだけで決め_線は1回だけ引く(monkeypatch):
+    d, ents, _ = _design_data()
+    d["business-requirements"]["processes"][0]["flow"][6:6] = [
+        {"id": f"BP-01-S{i}", "actor": "SH-02", "step": f"控えを確かめる {i}"} for i in range(30, 50)]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    n, org = [], sf._route
+    monkeypatch.setattr(sf, "_route", lambda *a: n.append(1) or org(*a))
+    pages = sf.sheet_pages(m, 200.0)
+    assert len(pages) >= 3 and len(n) == len(pages), (len(n), len(pages))
+
+
+def test_どの高さでも入らないときは_はみ出す頁がいちばん少ない割り方にする():
+    d, ents, _ = _design_data()
+    d["functions"]["items"][0]["backend"]["steps"] = [{"entity": f"表{i}", "op": "C"} for i in range(60)]   # 1 段だけで紙の高さを超える
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    pages = sf.sheet_pages(m, 40.0)
+    assert sum(sf.sheet_rows(p["h"]) * sf.ROW_PT > sf.SHEET_H for p in pages) == 1
+    assert len(pages) <= 3, len(pages)   # いちばん低い高さまで刻んで、短い頁を増やさない
+
+
+def test_左端の分岐から続きの丸へ行く線は_ほかの枝の上を戻らない():
+    d, ents, _ = _design_data()
+    flow = d["business-requirements"]["processes"][0]["flow"]
+    st = next(s for s in flow if s["id"] == "BP-01-S02")
+    st["branch"] = [{"when": "電話", "to": "S04"}, {"when": "Web", "to": "S03"}, {"when": "EDI", "to": "S07"}]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    seen = 0
+    for h in range(300, 720, 20):
+        for p in sf.layout(m, float(h), sf.SHEET_W):
+            for ln in p["lines"]:
+                if ln["from"] != "BP-01-S2" or not ln["to"].startswith("to-"):
+                    continue
+                seen += 1
+                a = next(s for s in p["shapes"] if s["id"] == ln["from"])
+                b = next(s for s in p["shapes"] if s["id"] == ln["to"])
+                lo, hi = sorted((a["x"] + a["w"] / 2, b["x"] + b["w"] / 2))
+                assert b["x"] + b["w"] / 2 > a["x"] + a["w"] / 2 or max(x for x, _ in ln["pts"]) <= hi + 1.0, (h, ln["pts"])
+    assert seen
+
+
+def test_操作の原本に同じ手順が2行あれば知らせる():
+    d, ents, screens = _design_data()
+    row = d["system-flows"]["items"][0]
+    assert not [m for c, m in sf.operation_problems(d, ents, screens) if "2 行" in m]
+    d["system-flows"]["items"].append({"step": row["step"], "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-002"}]})
+    got = [(c, m) for c, m in sf.operation_problems(d, ents, screens) if "2 行" in m]
+    assert len(got) == 1 and got[0][0] == "SF3" and row["step"] in got[0][1], got
+
+
+def test_先の手順と同じ操作を図で省いたときだけ_図の上の文で断る():
+    d, ents, _ = _design_data()
+    said = "先の手順と同じ操作は図では省き"
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    assert not any(said in x for x in m["notes"]), m["notes"]
+    d["system-flows"]["items"].append({"step": "BP-01-S07", "actions": [{"screen": "SC-02", "operation": "登録", "fn": "FN-005"}]})
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    assert sum(said in x for x in m["notes"]) == 1, m["notes"]
+    rows = [r for r in sf.table_rows(d, m) if "「登録」" in r["screen"]]
+    assert len(rows) == 2, rows   # 下の表には全部を載せる
+
+
+def test_操作のwritesで書くテーブルを絞り_同じテーブルの作ると直すは1つにまとめる():
+    d, ents, _ = _design_data()
+    ents.append({"id": "EN-002", "name": "受注明細", "table": "order_details"})
+    d["functions"]["items"][0]["backend"]["steps"] += [{"kind": "更新", "entity": "受注", "op": "U"}, {"kind": "更新", "entity": "受注明細", "op": "C"}]
+
+    def data_of() -> str:
+        m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+        return next(r for r in sf.table_rows(d, m) if "「登録」" in r["screen"])["data"]
+
+    assert "受注（orders） CU" in data_of() and "受注明細（order_details） C" in data_of(), data_of()
+    d["system-flows"]["items"][0]["actions"][0]["writes"] = ["受注"]
+    assert data_of() == "受注（orders） CU"
 
 
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():

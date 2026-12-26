@@ -1390,8 +1390,6 @@ class Book:
 
     def system_flow(self, name: str, lead: str, pages, cols: list[tuple[str, float]], rows: list[list]) -> None:
         """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる。pages は、図の上の行の高さを受けて頁の並びを返す関数）、下に図の手順と同じ番号の対の表。"""
-        import math
-
         from openpyxl.styles import Alignment
         from openpyxl.utils import get_column_letter
         from openpyxl.worksheet.pagebreak import Break
@@ -1409,7 +1407,7 @@ class Book:
         for page in pages(y):
             if r > 4:
                 ws.row_breaks.append(Break(id=r - 1))
-            n, start = math.ceil((page["h"] + 16) / row_h), len(draw.items)
+            n, start = SF.sheet_rows(page["h"]), len(draw.items)
             draw.page(page, 2.0, y + gap)
             draw.tie(start, r, n, len(cols), (0.0, y + gap, max(SF.SHEET_W, page["right"] + 2.0), n * row_h - 2 * gap), gap)
             for i in range(r, r + n):
@@ -2269,7 +2267,7 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     table = SF.table_rows(data, mm)
     note = SF.missing_note(table)
     bk.system_flow("システム化業務フロー",
-                   f"業務「{g['name']}」の流れを、誰がどの画面の操作で、どのテーブルに書くかで示す。作業の流れは実線、情報の流れは点線である。"
+                   f"業務「{g['name']}」の流れを、誰がどの画面の操作で、どのテーブルに書くかで示す。"
                    "下の表は図の手順と同じ番号で、操作・機能・テーブルを省かずに並べた。C は作る、U は直す、D は消す。"
                    "図の「記録用」は受付・送信・ジョブなどの記録の表の数で、名前は下の表にある。" + (f"{note}。" if note else "")
                    + "".join(f"{x}。" for x in mm["notes"]),

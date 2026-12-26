@@ -1362,6 +1362,8 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
               ("未実施", 6, "num"), ("版", 19, "text"), ("実施日", 12, "text")], index_rows)
     _landscape(bk)
     _nums(bk)
+    for col in range(3, 8):   # パターン・OK・NG・保留・未実施の件数。右に寄せると、未実施の数が「版」の文とくっつく
+        _center(bk, col)
     path = out / "DOC-T06_結合テスト成績書_00_一覧.xlsx"
     bk.finish(path, today, f"本書は{sname}の元と、テストの実行の記録から作った。")
     made.append(path)

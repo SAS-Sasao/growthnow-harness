@@ -443,7 +443,11 @@ def test_取込は成果物に当たる行の客先レビューと修正だけ�
     iph = {r[0]: r[2:6] for r in inner["人ごとの工数"].iter_rows(min_row=5, values_only=True) if r[0]}
     assert iph["開発側の PM"] == (2, 0, 2) and "情シス" not in iph
     import review_metrics as RM
-    assert res["analysis_added"] == 0 and not (root / RM.ANALYSIS).exists()   # 直す指摘も横展開も無いので、社内の記録に足す行は無い
+    rec = yaml.safe_load((root / RM.ANALYSIS).read_text(encoding="utf-8"))
+    assert res["analysis_added"] == 0 and rec["items"] == []   # 直す指摘も横展開も無いので、指摘の行は足さない
+    # 道具が WBS に入れた工数の控え（次の取り込みで置き換えてよい値か、人が直した値かを見分ける）
+    assert {"doc": "DOC-R01", "step": "客先レビュー", "who": "情シス", "ledger": "前の形", "round": 2, "hours": 3} in rec["wbs_hours"]
+    assert {x["doc"] for x in rec["wbs_hours"]} == {"DOC-R01", "DOC-R02"}
     import review_summary
     assert review_summary.stale(root) == ""   # 取込の集計は基準値と社内の記録を入れて作る（render が作り直さない）
 
@@ -495,7 +499,7 @@ def test_雛形は客先と社内の_2_つで_社内の台帳は題とラベル�
 def test_塊の形の_steps_も狙った作業だけを書く():
     text = PLAN_YAML.replace("      end: 2027-04-30\n    - {phase", "      end: 2027-04-30\n      steps:   # 例\n        - 作成\n        - 客先レビュー\n    - {phase", 1)
     plan = yaml.safe_load(text)
-    items, _log = RS.wbs_changes(plan, [1], {"客先レビュー": {"actual_start": __import__("datetime").date(2027, 4, 12)}})
+    items, _log, _ = RS.wbs_changes(plan, [1], {"客先レビュー": {"actual_start": __import__("datetime").date(2027, 4, 12)}})
     new = yaml.safe_load(RS.write_wbs(text, items))
     assert new["wbs"]["items"][1]["steps"] == ["作成", {"step": "客先レビュー", "actual_start": __import__("datetime").date(2027, 4, 12)}]
     assert new["wbs"]["items"][2] == plan["wbs"]["items"][2]
@@ -593,14 +597,16 @@ def test_ヘッダの人はレビューの記録から出し_内部の指摘は�
     assert RS.wbs_hours(pr["log"])[RS.WBS_INNER] == [{"round": 1, "who": "開発側の PM", "hours": 1}]
 
 
-def test_工数は無い回と人だけを足し_人が書いた時間は残す():
+def test_工数は道具が入れた値だけを置き換え_人が書いた時間は残す():
+    row = lambda n, who, h: {"round": n, "who": who, "hours": h}   # noqa: E731
     plan = yaml.safe_load(PLAN_YAML)
-    plan["wbs"]["items"][1]["steps"] = ["作成", {"step": "客先レビュー", "actual_hours": [{"round": 1, "who": "情シス", "hours": 9}]}]
-    prop = {"客先レビュー": {"actual_hours": [{"round": 1, "who": "情シス", "hours": 2}, {"round": 2, "who": "情シス", "hours": 1}]}}
-    items, log = RS.wbs_changes(plan, [1], prop)
-    assert items[1]["steps"][1]["actual_hours"] == [{"round": 1, "who": "情シス", "hours": 9}, {"round": 2, "who": "情シス", "hours": 1}]
-    assert [x["act"] for x in log] == ["残す（人の値）", "書く"]
-    items2, log2 = RS.wbs_changes({"wbs": {"items": [items[1]]}}, [0], prop)
+    plan["wbs"]["items"][1]["steps"] = ["作成", {"step": "客先レビュー", "actual_hours": [row(1, "情シス", 9), row(1, "物流部", 1)]}]
+    prop = {"客先レビュー": {"actual_hours": [row(1, "情シス", 2), row(2, "情シス", 1), row(2, "物流部", 4), row(2, "営業部", 5)]}}
+    items, log, put = RS.wbs_changes(plan, [1], prop, {"客先レビュー": {"物流部": [row(1, "物流部", 1)]}})
+    assert items[1]["steps"][1]["actual_hours"] == [row(1, "情シス", 9), row(2, "物流部", 4), row(2, "営業部", 5)]
+    assert sorted(x["act"] for x in log) == ["書く", "残す（人の値）"]
+    assert put == {("客先レビュー", "物流部"): [row(2, "物流部", 4)], ("客先レビュー", "営業部"): [row(2, "営業部", 5)]}   # 道具が入れた値の控え
+    items2, log2, _ = RS.wbs_changes({"wbs": {"items": [items[1]]}}, [0], prop, {"客先レビュー": {w: v for (_, w), v in put.items()}})
     assert items2 == {} and [x["act"] for x in log2] == ["残す（人の値）"]   # 2 回目は何も書かない
 
 
@@ -975,7 +981,7 @@ def test_重要度の高い指摘は_直した後の確認日で確認済みと�
 
 
 def test_2_回目のレビューの後に取り込んでも_WBS_の工数を二重に足さない(tmp_path):
-    """人ごとの工数は回を通した合計なので、WBS にある時間との差だけを足す。"""
+    """人ごとの工数は回を通した合計なので、前に入れた時間を今の合計で置き換える。"""
     import datetime as dt
     root, inc = _inbox(tmp_path)
     plan = root / "docs/01-requirements/04-plan/plan.yaml"
@@ -993,10 +999,9 @@ def test_2_回目のレビューの後に取り込んでも_WBS_の工数を二�
     assert run(first, HEAD_OK) == one
     assert run(first, HEAD_OK) == one   # 同じ台帳をもう一度
     second = [*first, _r(2, round=2, answer="直す", status="対応中")]
-    want = {"客先レビュー": [*one["客先レビュー"], {"round": 2, "who": "情シス", "hours": 0.5}], "客先指摘の修正": one["客先指摘の修正"]}
+    want = {"客先レビュー": [{"round": 2, "who": "情シス", "hours": 2.5}], "客先指摘の修正": one["客先指摘の修正"]}   # 台帳の今の合計で置き換える
     assert run(second, {**HEAD_OK, "reviewers": [("情シス", 2.5)]}) == want
-    # 台帳の合計が WBS より小さいときは、人の値を残す
-    assert run(second, {**HEAD_OK, "reviewers": [("情シス", 1)]}) == want
+    assert run(second, {**HEAD_OK, "reviewers": [("情シス", 1)]})["客先レビュー"] == [{"round": 2, "who": "情シス", "hours": 1}]
 
 
 def test_台帳を回している途中の案件でも_本物の_12_24_の形の台帳を同じ値で読む():
@@ -1088,42 +1093,63 @@ def test_人の書いた値は_取り込みの前後で_1_つも消えない(tmp
         assert d["quality"][0]["verdict"] == "満たす", d["quality"][0]["conditions"]
 
 
-def test_WBS_の工数は_台帳の合計を超えて足さない(tmp_path):
-    """足すのは、台帳の増えた分と「台帳の合計 − WBS にあるその人の合計」の小さい方。書き間違いの直しや、人が先に WBS を直した分を二重に足さない。"""
-    plan = "docs/01-requirements/04-plan/plan.yaml"
+@pytest.mark.parametrize("way", ["前の形", "新しい形", "途中で移した"])
+def test_WBS_の工数は_どの順で取り込んでも最後の台帳の合計になり_人が直した値は変えない(tmp_path, way):
+    """取込は、道具が前に入れた工数を、台帳の今の合計で置き換える（足し算をしない）。人が WBS を直していたら、上書きも足し算もせず差を知らせる。"""
+    root, inc = _inbox(tmp_path)
+    plan, p = root / "docs/01-requirements/04-plan/plan.yaml", inc / R01_FILE
+    log = lambda n, h: {"round": n, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": h}   # noqa: E731
+    base = 0
+    if way == "途中で移した":   # 前の形で 1 回目の 2 時間を取り込んである。新しい台帳には移した後の分だけを書く
+        base = 2
+        _ledger(p, R01, [_r(1)], log=[log(1, base)])
+        _import(root, p)
 
-    def by_hand(root, hours):   # 人が WBS の 1 回目の時間を直す
-        data = yaml.safe_load((root / plan).read_text(encoding="utf-8"))
-        [step] = [s for s in data["wbs"]["items"][1]["steps"] if isinstance(s, dict) and s["step"] == "客先レビュー"]
-        step["actual_hours"][0]["hours"] = hours
-        (root / plan).write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
-
-    def take(root, p, hours):
-        _new(p, R01, [_r(1)], {**HEAD_OK, "reviewers": [("情シス", hours)], "handlers": []})
+    def take(hours, more=False):
+        """(WBS の合計, 工数の知らせ, 移した内訳の知らせ)"""
+        if way == "前の形":
+            _ledger(p, R01, [_r(1)], log=[log(1, 1), log(2, hours - 1)])
+        else:
+            rows = [_r(1, round=1 + (base > 0)), *([_r(2, round=2 + (base > 0))] if more else [])]
+            _new(p, R01, rows, {**HEAD_OK, "reviewers": [("情シス", hours)], "handlers": []})
         x, wbs = _import(root, p)
-        kept = [w["act"] for w in x["wbs_log"] if w["field"] == "actual_hours" and w["step"] == "客先レビュー"]
-        return sum(h["hours"] for h in wbs["客先レビュー"]), kept
+        told = {c: [f["msg"] for f in x["findings"] if f["code"] == c and (c == "RV18" or "合わせて数える" in f["msg"])] for c in ("RV17", "RV18")}
+        return sum(h["hours"] for h in wbs["客先レビュー"]), told["RV18"], told["RV17"]
 
-    root, inc = _inbox(tmp_path / "a")   # 減らして取り込み、戻して取り込む
-    p = inc / R01_FILE
-    assert [take(root, p, h) for h in (3, 1, 3, 3.5)] == [(3, ["書く"]), (3, ["残す（人の値）"]), (3, []), (3.5, ["書く"])]
+    def by_hand(hours):   # 人が WBS の情シスの時間を直す
+        data = yaml.safe_load(plan.read_text(encoding="utf-8"))
+        [step] = [s for s in data["wbs"]["items"][1]["steps"] if isinstance(s, dict) and s["step"] == "客先レビュー"]
+        step["actual_hours"] = [{"round": 1, "who": "情シス", "hours": hours}]
+        plan.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
-    root, inc = _inbox(tmp_path / "b")   # 人が先に WBS を直した
-    p = inc / R01_FILE
-    take(root, p, 2)
-    by_hand(root, 2.5)
-    assert [take(root, p, h) for h in (2.5, 3)] == [(2.5, []), (3, ["書く"])]
-    by_hand(root, 5)   # 台帳より多い時間は変えず、違うことを知らせる
-    assert take(root, p, 3.5) == (5.5, ["残す（人の値）"])
+    for what, h, more in (("初めて", 3, False), ("同じ台帳を 2 回", 3, False), ("指摘が増えずに工数だけ増える", 3.5, False), ("減る", 1.5, False),
+                          ("減ってから戻る", 3.5, False), ("指摘も増える", 4, True), ("また減る", 2, True)):
+        total, human, parts = take(h, more)
+        assert (total, human) == (base + h, []), what
+        # 途中で移した成果物は、前の形の台帳の分と新しい台帳の分の内訳を、取込のたびに 1 行で出す
+        assert parts == [] if not base else len(parts) == 1 and f"情シス（レビュー）2＋{h:g}＝{base + h:g} 時間" in parts[0], what
 
-    root, inc = _inbox(tmp_path / "c")   # 前の形は回ごとに書くので、人が 1 回目を直していても 2 回目の時間は落とさない
+    by_hand(9)   # 人が直した後に取り込む: 何度取り込んでも人の値のまま
+    for h in (2, 2.5):
+        total, [msg], _ = take(h, True)
+        assert total == 9 and "情シス" in msg and "9 時間" in msg and f"{base + h:g} 時間" in msg
+    by_hand(base + 3)   # 人の値と台帳の合計が同じになったら、食い違いは無い。次からはまた台帳の合計に合わせる
+    assert take(3, True)[:2] == (base + 3, [])
+    assert take(3.5, True)[:2] == (base + 3.5, [])
+
+
+def test_工数を_0_にした人の時間は_WBS_からも消え_空いた欄にはもう一度入れる(tmp_path):
+    root, inc = _inbox(tmp_path)
     p = inc / R01_FILE
-    log = [{"round": n, "rtype": "客先", "person": "情シス", "work": "レビュー", "hours": h} for n, h in ((1, 2), (2, 0.5))]
-    _ledger(p, R01, [_r(1)], log=log[:1])
-    _import(root, p)
-    by_hand(root, 2.5)
-    _ledger(p, R01, [_r(1)], log=log)
-    assert [h["hours"] for h in _import(root, p)[1]["客先レビュー"]] == [2.5, 0.5]
+    top = lambda *who: {**HEAD_OK, "reviewers": list(who), "handlers": []}   # noqa: E731
+    _new(p, R01, [_r(1)], top(("情シス", 2), ("物流部", 1)))
+    assert [x["who"] for x in _import(root, p)[1]["客先レビュー"]] == ["情シス", "物流部"]
+    _new(p, R01, [_r(1)], top(("情シス", 2)))   # 物流部の時間は書き間違いだった
+    assert _import(root, p)[1]["客先レビュー"] == [{"round": 1, "who": "情シス", "hours": 2}]
+    _new(p, R01, [_r(1)], top(("情シス", 0)))
+    assert _import(root, p)[1]["客先レビュー"] == []
+    _new(p, R01, [_r(1)], top(("情シス", 2)))
+    assert _import(root, p)[1]["客先レビュー"] == [{"round": 1, "who": "情シス", "hours": 2}]
 
 
 def test_移した台帳で値を失う書き方は_RV17_で止める(tmp_path):
@@ -1141,10 +1167,9 @@ def test_移した台帳で値を失う書き方は_RV17_で止める(tmp_path):
     _new(p, R01, [_closed(2), _r(1, round=2)], {**HEAD_OK, "reviewers": [("情シス", 0.5)]})
     x, wbs = _import(root, p)
     assert wbs["客先レビュー"] == [{"round": 1, "who": "情シス", "hours": 2}, {"round": 2, "who": "情シス", "hours": 0.5}]
-    # 全部の回の合計を書くと二重になるので、移した取り込みでは、合わせた後の人ごとの時間を知らせる。次の取り込みからは出さない
+    # 全部の回の合計を書くと二重になるので、前の形の台帳の分と新しい台帳の分の内訳を知らせる
     [(level, msg)] = rv17(x)
     assert level == "warn" and "移した後の分だけ" in msg and "情シス（レビュー）2＋0.5＝2.5 時間" in msg
-    assert rv17(_import(root, p)[0]) == []
     d = _summary(root)
     assert [(f["round"], f["no"], f["status"]) for f in d["findings"]] == [(1, 1, "完了"), (1, 2, "完了"), (2, 1, "未着手")]
     assert [(r["round"], r["review_h"], r["count"]) for r in d["rounds"]] == [(1, 2.0, 2), (2, 0.5, 1)]
@@ -1154,7 +1179,7 @@ def test_移した台帳で値を失う書き方は_RV17_で止める(tmp_path):
     assert "2 回目 No 1" in rv17(_import(root, p, [p.name])[0])[0][1]
     _ledger(p, R01, [_closed(1), _closed(2), _r(1, round=2)], log=log)
     assert rv17(_import(root, p, [p.name])[0])[0][0] == "error"
-    # 工数が前より少ないのは打ち間違いの直しもあるので、知らせるだけ。WBS は前の時間のまま
+    # 工数が前より少ないのは打ち間違いの直しもあるので、知らせるだけ。WBS も台帳の合計に合わせる
     _new(p, R01, [_closed(2), _r(1, round=2)], {**HEAD_OK, "reviewers": [("情シス", 0.25)]})
     x, after = _import(root, p)
-    assert [lv for lv, _ in rv17(x)] == ["warn"] and after == wbs
+    assert [lv for lv, _ in rv17(x)] == ["warn", "warn"] and [h["hours"] for h in after["客先レビュー"]] == [2, 0.25]

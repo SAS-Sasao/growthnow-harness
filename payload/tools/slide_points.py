@@ -6,6 +6,7 @@
   points:
     - section: 範囲              # 目次の項目の名前
       rows:                      # この文が言っている行と図（道具が書く。行の頭の文字: 中身の指紋）
+        見出し 区分｜項目｜内容: 91b0c4de
         対象｜返品と預託在庫の引き上げ: 3f2a9c10
       text: 出荷した後の業務を対象とする。…
       count: {3: （案）}         # 任意。文の中の数が「（案）」のある行の数のとき、数え方を書く
@@ -13,7 +14,7 @@
 
 - 節の最初の枚は、対応表の lead（節の読み方の文）のまま。要点の文を書けば、そちらを出す
 - 前の枚と同じ文は出さない。要点の文が無ければ空にし、枚の数を出す
-- rows の行と図が今の枚と 1 つでも違えば、その文は出さず「書き直しが要る」と言う。作るときは止めず、render.py --check で止める
+- rows の行（表の見出しの行も入る）・行の順・図が今の枚と 1 つでも違えば、その文は出さず「書き直しが要る」と言う。作るときは止めず、render.py --check で止める
 
 使い方（案件のフォルダで）:
   uv run python tools/slide_points.py make --doc DOC-R01      書く所を作る（text が空の行が足される。書いた文は消えない）
@@ -46,6 +47,7 @@ SKIP = {LEAD, "見出し", "フッタ", "ページ", "詳細と注記", "凡例"
 TIMED = ("矢羽根", "里程標", "棒")   # 横の位置と幅が月日を表す図形。字が同じでも、ずれたら文の書き直しが要る
 EMPTY = ("", "—", "-")
 LABEL_MAX = 40
+HEAD_ROW = "見出し "   # 表の見出しの行の頭に付ける
 BULLET = "箇条書き"
 UNITS = "人名日時分秒月年週円台回歳社店本冊倍版章節点か%枚"   # 数の直後にあれば、枚の中の「数＋この字」とそろうかを見る
 COUNTS = ("つ", "件", "行", "項目", "組", "種類", "個", "業務", "段")   # 行を数えた数に付く語
@@ -121,7 +123,8 @@ def rows(page: Page) -> list[list[str]]:
 
 
 def items(page: Page) -> dict[str, str]:
-    """枚に載っている行と図。{行の頭の文字: 中身の指紋}。図は図形の名前ごとに 1 つ。"""
+    """枚に載っている行と図。{行の頭の文字: 中身の指紋}。表の見出しの行も 1 つに数える（会議の名前のように、見出しが原本の値の表がある）。
+    図は図形の名前ごとに 1 つ。"""
     out: dict[str, str] = {}
 
     def put(label, text):
@@ -129,6 +132,9 @@ def items(page: Page) -> dict[str, str]:
         while key in out:
             key, k = f"{label}（{k}）", k + 1
         out[key] = _sha(text)
+    for t in page.tables:
+        head = "｜".join(_flat(c) for c in t[0])
+        put(f"{HEAD_ROW}{head}"[:LABEL_MAX], head)
     for r in rows(page):
         r = [_flat(c) for c in r]
         text = "｜".join(r)
@@ -194,7 +200,7 @@ def digest(root, docs) -> str:
 
 # ---------------------------------------------------------------- 文と枚を結ぶ
 def _same(p: dict, page: Page) -> bool:
-    return Counter(p["rows"].values()) == Counter(items(page).values())
+    return list(p["rows"].values()) == list(items(page).values())   # 順も見る（「上から 2 つ」のような文が残らないように）
 
 
 def match(points: list[dict], pgs: list[Page]) -> tuple[dict[int, dict], list[dict]]:
@@ -211,11 +217,14 @@ def match(points: list[dict], pgs: list[Page]) -> tuple[dict[int, dict], list[di
 
 
 def nearest(p: dict, pgs: list[Page]) -> Page | None:
-    """行か図が一番多く重なる枚（中身が変わった行は、頭の文字が似ていれば重なると数える）。"""
+    """行か図が一番多く重なる枚（中身が変わった行は、頭の文字が似ていれば重なると数える）。表の見出しの行は、別の枚でも同じことが多いので数えない。"""
+    body = lambda rs: {k: v for k, v in rs.items() if not k.startswith(HEAD_ROW)}  # noqa: E731
+    was = body(p["rows"])
+
     def score(g):
-        it = items(g)
-        same = sum((Counter(p["rows"].values()) & Counter(it.values())).values())
-        like = sum(any(k == j or difflib.SequenceMatcher(None, k, j).ratio() >= 0.7 for j in it) for k in p["rows"])
+        it = body(items(g))
+        same = sum((Counter(was.values()) & Counter(it.values())).values())
+        like = sum(any(k == j or difflib.SequenceMatcher(None, k, j).ratio() >= 0.7 for j in it) for k in was)
         return same * 2 + like, g.section == p["section"]
     best = max(pgs, key=score, default=None)
     return best if best is not None and score(best)[0] else None
@@ -223,14 +232,14 @@ def nearest(p: dict, pgs: list[Page]) -> Page | None:
 
 def _changed(p: dict, page: Page | None) -> str:
     if page is None:
-        return f"載っていた行がどの枚にも無い（{'・'.join(list(p['rows'])[:2])}）。文を消すか、make で書く所を作り直す"
+        return f"載っていた行がどの枚にも無い（{'・'.join([k for k in p['rows'] if not k.startswith(HEAD_ROW)][:2])}）。文を消すか、make で書く所を作り直す"
     now = items(page)
     gone = [k for k, v in p["rows"].items() if v not in now.values()]
     new = [k for k, v in now.items() if v not in p["rows"].values()]
     both = [k for k in gone if k in new]
     out = [f"{w} {'・'.join('「' + k + '」' for k in ks[:3])}{' ほか' if len(ks) > 3 else ''}" for w, ks in
            (("中身が変わった:", both), ("この枚から無くなった:", [k for k in gone if k not in both]), ("この枚に増えた:", [k for k in new if k not in both])) if ks]
-    return f"いまの {page.no} 枚目。" + "。".join(out)
+    return f"いまの {page.no} 枚目。" + "。".join(out or ["行の順が変わった"])
 
 
 # ---------------------------------------------------------------- 文の検査
@@ -264,18 +273,18 @@ def _numbers(text: str, page: Page, count: dict) -> list[str]:
         return "　"
     t = re.sub(r"(\d{4})-(\d{1,2})(?:-(\d{1,2}))?(?!\d)", date, t)
     t = re.sub(r"(\d{4})年(\d{1,2})月(?:(\d{1,2})日)?", date, t)
-    for m in re.finditer(r"(?<![\d.])(\d[\d,]*(?:\.\d+)?)(\D{0,2})", t):
-        num, tail = m[1].rstrip(","), m[2]
-        edge = rf"(?<![\d.,]){re.escape(num)}(?![\d]|[.,]\d)"
+    for m in re.finditer(r"(?<![\d.])(\d[\d,]*(?:\.\d+)?)([千万億]*)(\D{0,2})", t):
+        num, scale, tail = m[1].rstrip(","), m[2], m[3]
+        edge = rf"(?<![\d.,]){re.escape(num)}(?![\d]|[.,]\d){scale or '(?![千万億])'}"
         counter = next((c for c in COUNTS if tail.startswith(c)), "")
         if counter:
-            ok = has(edge + re.escape(counter)) or (num.isdigit() and _count_ok(int(num), page, count))
+            ok = has(edge + re.escape(counter)) or (num.isdigit() and not scale and _count_ok(int(num), page, count))
         elif tail[:1] and tail[:1] in UNITS:
             ok = has(edge + re.escape(tail[:1]))
         else:
             ok = has(edge)
         if not ok:
-            shown = f"{num} {counter or (tail[:1] if tail[:1] in UNITS else '')}".strip()
+            shown = f"{num} {scale}{counter or (tail[:1] if tail[:1] in UNITS else '')}".strip()
             out.append(f"数「{shown}」がこの枚の表・図に無い" + ("（行を数えた数なら count に数え方を書く）" if counter else ""))
     return out
 

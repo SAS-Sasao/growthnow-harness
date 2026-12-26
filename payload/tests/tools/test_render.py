@@ -712,7 +712,7 @@ def test_内部の問合せは客先向けの成果物に出さず_社内用の�
             assert secret not in spec_check._plain(spec_check._out_text(p)), p.name
     r01 = " ".join(spec_check._out_text(p) for p in out.rglob("*") if "DOC-R01_業務要件" in p.name and p.suffix in (".html", ".pptx")
                    and "_レビュー" not in p.parts)
-    assert "INQ-002" not in r01 and "社内確認中" in r01                        # 他の文書から引いた内部の問合せの ID は出さない
+    assert "INQ-002" not in r01 and "社内確認中" not in r01                        # 他の文書から引いた内部の問合せの ID は出さない
     repo = spec_check.Repo(root, spec_check.Report())
     spec_check.check_internal_exposure(repo, repo.rep)
     assert not repo.rep.errors

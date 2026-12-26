@@ -322,3 +322,57 @@ def test_手順書に_道具の全件を飛ばす条件と非公開の案件の�
     text = (ROOT / "docs/guide-ops.md").read_text(encoding="utf-8")
     for word in ("前に合格した版と同じ", "手で起動", "非公開の案件", "見積もり", "3,450 分"):
         assert word in text, word
+
+
+def screen_step(name: str) -> str:
+    return next(s["run"] for s in load("nightly.yml")["jobs"]["screen"]["steps"] if s.get("name") == name)
+
+
+@pytest.mark.parametrize("files", [["access/flow_test.py"], ["access/test_a.py", "access/flow_test.py", "master/b_test.py"]],
+                         ids=["後ろの_test_だけ", "両方の名前"])
+def test_毎晩の画面の試験は_pytest_が集める両方の名前を数えて回す(tmp_path, files):
+    """`*_test.py` だけの案件で 0 ファイルと数えると、1 本も回らないまま緑になる。"""
+    for name in files:
+        (tmp_path / "tests/e2e" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "tests/e2e" / name).write_text("")
+    (tmp_path / "tests/e2e/access/helper.py").write_text("")             # 試験でないファイルは数えない
+    (tmp_path / "docker").mkdir()
+    (tmp_path / "docker/e2e-up.sh").write_text("")
+    log, uv = tmp_path / "log", tmp_path / "bin/uv"
+    uv.parent.mkdir()
+    uv.write_text(f'#!/bin/sh\necho "$*" >> {log}\n')
+    uv.chmod(0o755)
+    env = {"PATH": f"{uv.parent}:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s.md"), "GITHUB_OUTPUT": str(tmp_path / "o")}
+    for step in ("画面を通す試験があるか", "画面を通す試験"):
+        got = subprocess.run(["bash", "-c", screen_step(step)], cwd=tmp_path, capture_output=True, text=True, env=env, check=False)
+        assert got.returncode == 0, got.stderr
+    assert (tmp_path / "o").read_text().strip() == f"count={len(files)}"
+    run = log.read_text().split()
+    assert sorted(w for w in run if w.endswith(".py")) == sorted(f"tests/e2e/{name}" for name in files)
+
+
+def test_画面の結合を飛ばす理由は_回している場所を正しく言う():
+    """毎晩回すようになったので、「手元だけで回す」は事実と違う。2 か所の文は同じ（違うと CI の記録を見張りが数えられない）。"""
+    texts = {p: (ROOT / "payload" / p).read_text(encoding="utf-8") for p in ("tests/conftest.py", "tools/contract_plugin.py")}
+    why = {p: t.split('E2E_SKIP_WHY = "')[1].split('"')[0] for p, t in texts.items()}
+    assert len(set(why.values())) == 1
+    (text,) = set(why.values())
+    assert "手元だけで回す" not in text and "nightly" in text and "PR" in text
+
+
+def test_毎晩の道具の試験で_道具が無くて飛ぶ分があると書く():
+    """nightly は LibreOffice と Chromium を入れない。「全件」と読んだ人が、その分も回ったと思わないようにする。"""
+    head = (ROOT / "payload/.github/workflows/nightly.yml").read_text(encoding="utf-8").split("\non:", 1)[0]
+    harness = (ROOT / "payload/.claude/HARNESS.md").read_text(encoding="utf-8").split("### 案件の CI", 1)[1].split("\n## ", 1)[0]
+    guide = (ROOT / "docs/guide-ops.md").read_text(encoding="utf-8")
+    for text in (head, harness, guide):
+        assert "LibreOffice・Chromium が要る試験は毎晩も飛ぶ" in text
+
+
+def test_手順書に_web_の_job_が要るものを書く():
+    text = (ROOT / "docs/guide-ops.md").read_text(encoding="utf-8")
+    line = next(x for x in text.splitlines() if "画面のプログラムの型の確かめと組み立て（`web`" in x)
+    for word in ("typecheck", "build", "package-lock.json", "Node 24"):
+        assert word in line, word
+    step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if "actions/setup-node" in s.get("uses", ""))
+    assert step["with"]["node-version"] == 24                  # 手順書の版と workflow の版

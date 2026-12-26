@@ -60,9 +60,8 @@ def test_シナリオ_目録から起こす_WBS_に_テスト結果報告書は�
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
     rows = {x["key"]: x for x in _items(root) if x.get("key")}
     t21 = {k: v["deliverable"] for k, v in rows.items() if "DOC-T21" in k}
-    assert t21 == {"impl:DOC-T21#単体テスト": "DOC-T21（単体テスト）", "it:DOC-T21#内部結合テスト": "DOC-T21（内部結合テスト）",
-                   "xt:DOC-T21#外部結合テスト": "DOC-T21（外部結合テスト）", "st:DOC-T21#総合テスト": "DOC-T21（総合テスト）",
-                   "at:DOC-T21#受入テスト": "DOC-T21（受入テスト）"}
-    assert rows["bd:DOC-O01#初版"]["deliverable"] == "DOC-O01（初版）"
-    assert rows["mig:DOC-O01#最終版"]["deliverable"] == "DOC-O01（最終版）"
+    assert t21 == {"impl:DOC-T21": "DOC-T21（単体テスト）", "it:DOC-T21": "DOC-T21（内部結合テスト）", "xt:DOC-T21": "DOC-T21（外部結合テスト）",
+                   "st:DOC-T21": "DOC-T21（総合テスト）", "at:DOC-T21": "DOC-T21（受入テスト）"}
+    assert rows["bd:DOC-O01"]["deliverable"] == "DOC-O01（初版）"
+    assert rows["mig:DOC-O01"]["deliverable"] == "DOC-O01（最終版）"
     assert {"mig:DOC-O02", "mig:DOC-O03", "mig:DOC-O11"} <= set(rows)

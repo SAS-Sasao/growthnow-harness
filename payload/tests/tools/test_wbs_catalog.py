@@ -43,7 +43,8 @@ def test_データ移行が無い案件の移行のフェーズに移行の文�
     assert W.main(["from-catalog", "--root", str(root)]) == 0 and len(_keys(root)) == 0   # 書かなければ原本はそのまま
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
     keys = _keys(root)
-    assert [k for k in keys if k.startswith("mig:")] == ["mig:DOC-P03", "mig:DOC-P06"]   # 移行計画書は切り替えと戻しの章で残す
+    # 移行計画書は切り替えと戻しの章で残す。運用保守の文書（稼働の前に書く）も移行のフェーズに置く
+    assert [k for k in keys if k.startswith("mig:")] == ["mig:DOC-P03", "mig:DOC-P06", "mig:DOC-O01", "mig:DOC-O02", "mig:DOC-O03", "mig:DOC-O11"]
     assert not any(d in k for k in keys for d in ("DOC-D04", "DOC-D10", "DOC-D27", "DOC-P04", "DOC-P07"))
     p03 = next(x for x in _items(root) if x.get("key") == "mig:DOC-P03")
     assert p03["deliverable"] == "DOC-P03（切り替え・切り戻し）" and "切り替え・切り戻し" in p03["task"]
@@ -65,7 +66,8 @@ def test_データ移行が有れば移行の文書と照合とリハーサル�
     root = _root(tmp_path, "有")
     assert W.main(["from-catalog", "--root", str(root), "--write"]) == 0
     mig = {x["key"]: x for x in _items(root) if x.get("key", "").startswith("mig:")}
-    assert set(mig) == {"mig:DOC-P06", "mig:DOC-P03", "mig:DOC-D04", "mig:DOC-D10", "mig:DOC-D27", "mig:DOC-T11", "mig:reconcile", "mig:rehearsal"}
+    assert set(mig) == {"mig:DOC-P06", "mig:DOC-P03", "mig:DOC-D04", "mig:DOC-D10", "mig:DOC-D27", "mig:DOC-T11", "mig:reconcile", "mig:rehearsal",
+                        "mig:DOC-O01", "mig:DOC-O02", "mig:DOC-O03", "mig:DOC-O11"}
     assert mig["mig:DOC-P03"]["scope"] == "移行" and mig["mig:DOC-P03"]["by"]
     assert mig["mig:DOC-P03"]["deliverable"] == "DOC-P03"   # 節を絞らない案件は文書だけ
 

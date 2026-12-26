@@ -1,0 +1,68 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: テスト結果報告書
+  renders_to:
+  - doc: DOC-T21
+    part: '1'
+  - doc: DOC-T21
+    part: '2'
+  - doc: DOC-T21
+    part: '3'
+  - doc: DOC-T21
+    part: '4'
+  - doc: DOC-T21
+    part: '5'
+  - doc: DOC-T21
+    part: '6'
+defect_source: 外部の台帳   # こちらの台帳 / 外部の台帳。1 つの案件で混ぜない
+stages:
+- level: ここに名前を書く   # 全体テスト計画の段の名前
+  verdict: 条件付き合格   # 合格 / 条件付き合格 / 不合格。空なら未判定
+  judged_on: '2028-03-10'
+  judged_by:
+  - SH-01
+  summary: ここに総評を書く
+  exit:   # num は全体テスト計画の終了基準の順番（1 始まり）
+  - num: 0
+    result: ここに結果を書く
+    evidence: ここに根拠を書く
+    reason: ここに理由を書く
+    accepted_by:
+    - SH-01
+    accepted_on: '2028-03-10'
+  counts:   # 実行の記録が無い段だけ
+    planned: 0
+    done: 0
+    ok: 0
+    place: ここに台帳の場所を書く
+    counted_on: '2028-03-09'
+    counted_by:
+    - SH-01
+  external_defects:
+    place: ここに台帳の場所を書く
+    counted_on: '2028-03-09'
+    counted_by:
+    - SH-01
+    counts:
+    - severity: ここに重大度を書く
+      total: 0
+      open: 0
+  remaining:   # 残る不具合 1 件ごと（まとめるときは count）
+  - defect: ここに不具合を書く
+    count: 0
+    impact: ここに影響を書く
+    workaround: ここに回避策を書く
+    accepted_by:
+    - SH-01
+    accepted_on: '2028-03-10'
+  zero_check: ''   # 不具合が 0 件のとき、テストが届いていない疑いをどう確かめたか
+  deviations:   # 計画との差
+  - what: ここに何をを書く
+    plan: ここに計画を書く
+    actual: ここに実績を書く
+    why: ここに理由を書く
+  blockers:   # 妨げ
+  - what: ここに何をを書く
+    workaround: ここに回避策を書く
+  lessons:
+  - ここに教訓を書く

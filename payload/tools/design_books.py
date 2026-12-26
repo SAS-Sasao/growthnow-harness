@@ -643,7 +643,7 @@ def ui_model(m: Model) -> UIP.UI:
 
 
 def _screen_names(m: Model, ids) -> str:
-    return "\n".join(m.name(i) for i in ids) or "—"
+    return name_list([m.name(i) for i in ids]) or "—"
 
 
 SC_LIST_RE = re.compile(rf"\b{id_shapes.of('SC', capture=True)}((?:[・、,]\d+)*)(?![0-9])")
@@ -813,8 +813,16 @@ def _link(m: Model, kind: str, rid, text: str | None = None):
     return Link(text or posixpath.basename(p), p) if p else "—"
 
 
+NAMES_PER_LINE = 20   # 1 行に 1 つで並べる名前の数の上限。超えると 1 つのセルが Excel の行の高さの上限（409pt）に届く
+
+
+def name_list(names: list[str]) -> str:
+    """セルに並べる名前。ふだんは 1 行に 1 つ、多いときは「・」でつなぐ。"""
+    return ("\n" if len(names) <= NAMES_PER_LINE else "・").join(names)
+
+
 def _names(m: Model, ids) -> str:
-    return "\n".join(m.name(i) for i in as_list(ids) if s(i))
+    return name_list([m.name(i) for i in as_list(ids) if s(i)])
 
 
 def _prev_screens(m: Model, sid: str) -> list[str]:
@@ -1336,6 +1344,8 @@ class Book:
         ws, lead = self._new(name, lead, sub)
         if not rows:
             rows = [[EMPTY] + [""] * (len(cols) - 1)]
+        if len(cols) == 2:
+            rows = _split_tall(ws, rows, cols[1][1])
         for j, (h, w, _) in enumerate(cols, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
             ws.cell(row=4, column=j, value=h)
@@ -1352,10 +1362,18 @@ class Book:
         last = 4 + len(rows)
         id_col = next((j for j, c in enumerate(cols, 1) if c[2] == "id"), None)
         ST.excel_table(ws, 4, 1, last, len(cols), id_col=id_col)
-        for j, (_, _, kind) in enumerate(cols, 1):   # 数の列は、見出しも値（右寄せ）に揃える
+        for j, (_, _, kind) in enumerate(cols, 1):   # 列の見出しと値の寄せをそろえる: 数の列は値が字（未集計など）でも右、区分の列は中央
             if kind == "num":
+                for i in range(4, last + 1):
+                    c = ws.cell(row=i, column=j)
+                    c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right", indent=1)
+            elif kind in ("mark", "short"):
                 c = ws.cell(row=4, column=j)
-                c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right")
+                c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="center")
+        for row in ws.iter_rows(min_row=5, max_row=last, max_col=len(cols)):   # 右寄せの値と、右隣の左寄せの字が 1 つの語に見えないように余白を取る
+            for c in row:
+                if c.alignment.horizontal == "right":
+                    c.alignment = Alignment(wrap_text=True, vertical=c.alignment.vertical, horizontal="right", indent=1)
         for i in range(5, last + 1):   # リンクは藍の下線（表の体裁の後で）
             for j, v in enumerate(rows[i - 5], 1):
                 if isinstance(v, Link) and v.target:
@@ -1370,10 +1388,8 @@ class Book:
             ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
 
-    def system_flow(self, name: str, lead: str, pages: list[dict], cols: list[tuple[str, float]], rows: list[list]) -> None:
-        """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる）、下に図の手順と同じ番号の対の表。"""
-        import math
-
+    def system_flow(self, name: str, lead: str, pages, cols: list[tuple[str, float]], rows: list[list]) -> None:
+        """システム化業務フローのシート: 上に図（図形。tools/system_flow.py の頁を縦に並べる。pages は、図の上の行の高さを受けて頁の並びを返す関数）、下に図の手順と同じ番号の対の表。"""
         from openpyxl.styles import Alignment
         from openpyxl.utils import get_column_letter
         from openpyxl.worksheet.pagebreak import Break
@@ -1384,16 +1400,16 @@ class Book:
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))
         self._lead(ws, lead, len(cols))
-        row_h = 15.0
         ws.row_dimensions[1].height, ws.row_dimensions[3].height = 24.0, 8.0
         y = 24.0 + ws.row_dimensions[2].height + 8.0
         draw = SF.Drawing(ST.color("ink"), ST.color("indigo"), ST.color("indigo_light"), ST.color("rule"), ST.font())
-        r = 4
-        for page in pages:
+        r, row_h, gap = 4, SF.ROW_PT, 3.0
+        for page in pages(y):
             if r > 4:
                 ws.row_breaks.append(Break(id=r - 1))
-            draw.page(page, 2.0, y)
-            n = math.ceil((page["h"] + 16) / row_h)
+            n, start = SF.sheet_rows(page["h"]), len(draw.items)
+            draw.page(page, 2.0, y + gap)
+            draw.tie(start, r, n, len(cols), (0.0, y + gap, max(SF.SHEET_W, page["right"] + 2.0), n * row_h - 2 * gap), gap)
             for i in range(r, r + n):
                 ws.row_dimensions[i].height = row_h
             r += n
@@ -1410,7 +1426,10 @@ class Book:
         last = head + max(len(rows), 1)
         ST.excel_table(ws, head, 1, last, len(cols))
         DL.fit_rows(ws, head + 1, last)
-        DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze=None)
+        # 図の字（10pt）を縮めずに印刷する: A3 の横にし、余白を狭める（A4 では表の幅に合わせて図も半分ほどに縮む）
+        for side in ("left", "right", "top", "bottom"):
+            setattr(ws.page_margins, side, 0.5)
+        DL.print_setup(ws, None, {"orientation": "landscape", "paper": "A3", "fit_width": True}, freeze=None)
 
     def stacked(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, float, str]], list[list]]], sub: int = 0) -> None:
         """1 枚のシートに、見出しの付いた表を縦に並べる（画面の型と共通部品の章）。列の幅はいちばん列の多い表で決め、
@@ -1438,10 +1457,10 @@ class Book:
                     cell = ws.cell(row=y, column=j, value=cell_text(v) or None)
                     cell.alignment = Alignment(wrap_text=True, vertical="top")
             last = head + max(len(rows), 1)
-            ST.excel_table(ws, head, 1, last, ncol, id_col=ncol if cols[-1][2] == "id" else None)
             if len(cols) < ncol:
                 for y in range(head, last + 1):
                     ws.merge_cells(start_row=y, end_row=y, start_column=len(cols), end_column=ncol)
+            ST.excel_table(ws, head, 1, last, ncol, id_col=len(cols) if cols[-1][2] == "id" else None)
             DL.fit_rows(ws, head, last)
             spans.append((r, last))
             r = last + 2
@@ -1452,8 +1471,9 @@ class Book:
         """項目と内容の 2 列のシート（概要など。文で読む項目）。後に図と表のシート（extras）を足すときは sub=1（章の 1 枚目）。"""
         self.table(name, lead, [("項目", 20, "label"), ("内容", 84, "text")], [[k, v] for k, v in pairs], base=base, freeze=False, sub=sub)
         ws = self.wb[self.toc[-1][1]]
-        for i in range(5, 5 + max(len(pairs), 1)):   # 項目の列は見出しの色（項目と内容の表）
-            ST.excel_header(ws.cell(row=i, column=1))
+        for i in range(5, ws.max_row + 1):   # 項目の列は見出しの色（項目と内容の表）
+            ST.excel_label(ws.cell(row=i, column=1))
+        DL.fit_rows(ws, 5, ws.max_row)
 
     def extras(self, items: list[tuple]) -> None:
         """直前の項目と内容のシート（kv の sub=1）の後に、言葉の説明を補う図と表を 1 つ 1 枚のシートで足す
@@ -1520,6 +1540,7 @@ class Book:
         self._lead(ws, lead, 2)
         r = 4
         for title, pairs in blocks or [(EMPTY, [])]:
+            pairs = _split_tall(ws, pairs, 84)
             head = r
             ws.cell(row=r, column=1, value=title)
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
@@ -1581,9 +1602,8 @@ class Book:
             ws.cell(row=r, column=2, value=v)
             ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=3)
             r += 1
-        ST.excel_table(ws, top, 1, r - 1, 3, label_col=True)
-        for rr in range(top, r):
-            ST.excel_header(ws.cell(row=rr, column=1))
+        if r > top:   # 表紙に書く項目が無い本には、表も線も無い
+            ST.excel_table(ws, top, 1, r - 1, 3, label_col=True, head=False)
         r += 1
         sections = [("この文書について", self.about), ("この文書の位置づけ", [("位置づけ", self.position)] if self.position else [])]
         for head, pairs in sections:
@@ -1592,14 +1612,14 @@ class Book:
             ST.excel_title(ws.cell(row=r, column=1, value=head))
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=3)
             r += 1
+            first = r
             for k, v in pairs:
                 ws.cell(row=r, column=1, value=k)
-                c = ws.cell(row=r, column=2, value=DL.hard_wrap(v, 86))
-                c.alignment = Alignment(wrap_text=True, vertical="top")
+                ws.cell(row=r, column=2, value=DL.hard_wrap(v, 86))
                 ws.merge_cells(start_row=r, end_row=r, start_column=2, end_column=3)
-                ST.excel_header(ws.cell(row=r, column=1))
-                ws.row_dimensions[r].height = DL.row_height_pt(c.value.count("\n") + 1, ST.pt("body", "excel"))
                 r += 1
+            ST.excel_table(ws, first, 1, r - 1, 3, label_col=True, head=False)
+            DL.fit_rows(ws, first, r - 1, [1, 2])
             r += 1
         ST.excel_title(ws.cell(row=r, column=1, value="目次"))
         ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=3)
@@ -1609,21 +1629,46 @@ class Book:
             ws.cell(row=r, column=j, value=h or None)
         ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
         r += 1
-        for label, sheet, lead in self.toc + [(n, n, {"改版履歴": "版ごとの日付・変更の概要・承認者",
+        for label, sheet, lead in self.toc + [(n, n, {"改版履歴": "版ごとの日付・改版した所・変更の概要・改版者・レビュー者・承認者",
                                                        "出典と生成": "この文書の元になる資料と更新日"}.get(n, "")) for n in extra]:
             c = ws.cell(row=r, column=1, value=label)
             _hyperlink(c, f"#'{sheet}'!A1", "")
             ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=2)
             d = ws.cell(row=r, column=3, value=DL.hard_wrap(_first_sentence(lead), 54))
             d.alignment = Alignment(wrap_text=True, vertical="top")
-            ws.row_dimensions[r].height = DL.row_height_pt(d.value.count("\n") + 1 if d.value else 1, ST.pt("body", "excel"))
             r += 1
         ST.excel_table(ws, head, 1, r - 1, 3)
+        DL.fit_rows(ws, head + 1, r - 1, [1, 3])
         for rr in range(head + 1, r):
             f = ws.cell(row=rr, column=1).font
             ws.cell(row=rr, column=1).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         DL.fit_rows(ws, 3, top + len(self.cover) - 1, [1, 2])
         DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A2")   # 目次が長くても文書の名前が見えるように
+
+
+def _split_tall(ws, rows: list, width: float) -> list:
+    """項目と内容の行のうち、内容が Excel の行の高さの上限（409pt）を超えるものを、改行の所で「（続き）」の行に分ける（超えた分は画面でも紙でも切れる）。"""
+    size = ST.pt("table", "excel")
+    room = DL.text_width_pt(ws, width, 1)
+    most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
+    out = []
+    for row in rows:
+        k, v = row
+        text = "" if isinstance(v, Link) else cell_text(v)
+        if DL.text_lines(text, room, size) <= most:
+            out.append(row)
+            continue
+        part, used, parts = [], 0, []
+        for para in text.split("\n"):
+            n = DL.text_lines(para, room, size)
+            if part and used + n > most:
+                parts.append("\n".join(part))
+                part, used = [], 0
+            part.append(para)
+            used += n
+        parts.append("\n".join(part))
+        out += [[k if i == 0 else f"{cell_text(k)}（続き）", x] for i, x in enumerate(parts)]
+    return out
 
 
 def _hyperlink(c, target: str, base: str) -> None:
@@ -2208,7 +2253,8 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     import system_flow as SF
     data = {"business-requirements": m.y.get("req:business-requirements"), "stakeholders": m.y.get("req:stakeholders"),
             "functional-requirements": m.y.get("req:functional-requirements"), "data-model": m.y.get("req:data-model"),
-            "functions": m.y.get("functions"), "screens": m.y.get("screens"), "crud": m.y.get("crud")}
+            "functions": m.y.get("functions"), "screens": m.y.get("screens"), "crud": m.y.get("crud"),
+            **{k: m.y.get(k) for k in ("system-flows", "batches", "interfaces")}}
     found = sorted((m.root / "docs/01-requirements").rglob("architecture.yaml")) if m.root else []
     data["architecture"] = m._yaml(found[0]) if found else None   # 担当が AR（新しいシステム・外部の部品）の手順の列を決める
     diagrams.set_people(data)
@@ -2217,14 +2263,15 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     if not mm:
         return
     keys = SF.cols_for(mm)
-    width = {"no": 6, "who": 18, "step": 40, "screen": 24, "func": 28, "data": 20, "ext": 16}
+    width = {"no": 5, "who": 13, "step": 26, "screen": 25, "func": 20, "data": 28, "read": 24, "ext": 11}   # 合計を図の幅にそろえる（広いと印刷で図が縮む）
     table = SF.table_rows(data, mm)
     note = SF.missing_note(table)
     bk.system_flow("システム化業務フロー",
-                   f"業務「{g['name']}」の流れを、誰がどの画面・機能・データを使うかで示す。作業の流れは実線、情報の流れは点線である。"
-                   "下の表は図の手順と同じ番号で、画面・帳票・機能・データを省かずに並べた。" + (f"{note}。" if note else "")
+                   f"業務「{g['name']}」の流れを、誰がどの画面の操作で、どのテーブルに書くかで示す。"
+                   "下の表は図の手順と同じ番号で、操作・機能・テーブルを省かずに並べた。C は作る、U は直す、D は消す。"
+                   "図の「記録用」は受付・送信・ジョブなどの記録の表の数で、名前は下の表にある。" + (f"{note}。" if note else "")
                    + "".join(f"{x}。" for x in mm["notes"]),
-                   SF.layout(mm, max_h=600.0), [(t, width[k]) for k, t in keys],
+                   lambda lead: SF.sheet_pages(mm, lead), [(t, width[k]) for k, t in keys],
                    [[r[k] for k, _ in keys] for r in table])
 
 

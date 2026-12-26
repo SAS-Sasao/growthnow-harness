@@ -64,21 +64,21 @@ def test_改版履歴は承認のタグと改版の記録から作り_承認の�
 def test_改版履歴のシートと_様式の改版の欄(tmp_path):
     from docx import Document
     from openpyxl import Workbook
-    rows = [["v1", "2026-12-01", "初版", "発注元の PM"]]
+    rows = [["v1", "2026-12-01", "全体", "初版", "佐藤 一郎", "高橋 三郎", "山田 花子"]]
     wb = Workbook()
     render_forms.revision_sheet(wb, rows)
     ws = wb["改版履歴"]
-    assert [c.value for c in ws[3]] == ["版", "日付", "変更の概要", "承認者"] and [c.value for c in ws[4]] == rows[0]
+    assert [c.value for c in ws[3]] == ["版", "日付", "改版した所", "変更の概要", "改版者", "レビュー者", "承認者"] and [c.value for c in ws[4]] == rows[0]
     d = Document()
     t = d.add_table(rows=2, cols=4)
     for j, h in enumerate(["版数", "改訂日付", "改訂者", "改訂内容"]):
         t.rows[0].cells[j].text = h
     assert render_forms._fill_revision_table(d, rows)
-    assert [c.text for c in d.tables[0].rows[1].cells] == ["v1", "2026-12-01", "発注元の PM", "初版"]   # 様式の列の並びに合わせる
+    assert [c.text for c in d.tables[0].rows[1].cells][:3] == ["v1", "2026-12-01", "佐藤 一郎"]   # 様式の列の並びに合わせる。改訂者は改版者（2026-12-25 までは承認者を入れていた）
     d2 = Document()
     assert not render_forms._fill_revision_table(d2, rows)
     render_forms._append_revisions(d2, rows, {})
-    assert d2.paragraphs[-1].text == "改版履歴" and d2.tables[-1].rows[1].cells[2].text == "初版"
+    assert d2.paragraphs[-1].text == "改版履歴" and [c.text for c in d2.tables[-1].rows[1].cells] == rows[0]
 
 
 # ---------------------------------------------------------------- 成果物の関連の図
@@ -303,6 +303,40 @@ def test_文の無い枚_表だけ_は警告_冒頭の文があれば出ない(d
         rs.table(s2, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, ["a", "b"], [["1", "2"]])
     got = rs.bare_slides(deck.prs)
     assert [w["slide"] for w in got] == [2]
+
+
+def test_文の無い枚の直し方は_節に文が無ければ対応表の_lead_続きの枚なら要点の文(deck):
+    deck.front = False
+    row = (rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, ["a", "b"], [["1", "2"]])
+    deck.section("文の無い節")
+    rs.table(deck.add("図・表", "表だけ"), *row)
+    deck.section("文のある節")
+    with rs.with_lead(deck, "表の読み方を書く。"):
+        rs.table(deck.add("図・表", "文と表"), *row)
+    rs.table(deck.add("図・表", "文と表（続き）"), *row)
+    bare, more = (w["kind"] for w in rs.bare_slides(deck.prs))
+    assert "対応表の節に lead" in bare and "slide-points" not in bare
+    assert "slide-points" in more and "対応表の節に lead" not in more
+
+
+def test_下の帯の注記は_書いた見出しのまま出し_見出しが無ければ_注_にする(deck):
+    deck.section("注記")
+    for note, want in (("凡例: 破線は推定", "凡例: 破線は推定"), ("未確認: 相手の記載が無い", "未確認: 相手の記載が無い"),
+                       ("スライドには全件を並べない", "注: スライドには全件を並べない")):
+        s = deck.add("図・表", "注記", note=note)
+        assert [x.text_frame.text for x in s.shapes if x.name == "詳細と注記"] == [want]
+
+
+def test_表の前の説明は最初の枚だけに出し_行の割り方は変えない(deck):
+    deck.section("対の表")
+    made = rs.lead_table(deck, "対の表", "図の箱を業務と担当ごとに 1 行にした。" * 6, ["業務", "作業"],
+                         [[f"業務 {i}", "請求を締める手順を書く。" * 4] for i in range(40)], [1, 3])
+    assert len(made) >= 3
+    assert [any(x.name == "この頁で言うこと" for x in s.shapes) for s in made] == [True] + [False] * (len(made) - 1)
+    tables = [next(x for x in s.shapes if getattr(x, "has_table", False) and x.has_table) for s in made]
+    assert all(t.top < tables[0].top for t in tables[1:])        # 空いた所に表を上げる
+    n = [len(t.table.rows) - 1 for t in tables]
+    assert sum(n) == 40 and set(n[1:-1]) <= {n[0]}               # 続きの枚に行を足さない（書いてある要点の文が当たらなくならないように）
 
 
 # ---------------------------------------------------------------- 統合（PJ の運営・決定の要約・「2.1」の部・決定の記録の Excel）

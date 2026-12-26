@@ -3051,6 +3051,44 @@ sources:
   author_kind: 会社の技術ブログ
   site: 会社の技術ブログ（DevelopersIO）
   chars: 3413
+- id: SRC-J37
+  title: 機能要件の合意形成ガイド ver.1.0 システム振舞い編
+  publisher: IPA SEC
+  edition: '2010'
+  url: https://www.ipa.go.jp/archive/files/000004525.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  kind: public-guide
+- id: SRC-J38
+  title: 機能要件の合意形成ガイド ver.1.0 データモデル編
+  publisher: IPA SEC
+  edition: '2010'
+  url: https://www.ipa.go.jp/archive/files/000004509.pdf
+  fetched: 2026-12-24
+  copy: 原本
+  kind: public-guide
+- id: SRC-A-ds-48
+  title: システム開発の手戻りを防ぐ「成果物のつながり」完全ガイド｜画面設計・DB・テスト仕様書の整合性管理
+  publisher: 個人
+  writer: 個人-127
+  edition: '2026-02-03'
+  url: https://note.com/manabu_ikarashi/n/nf6e1bbf8d12c
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: note
+- id: SRC-A-ds-49
+  title: 要件定義書の成果物を1枚ずつ解説する記事がなかったので、架空のプロジェクトで自分でつくって解説します【システム化要件編・成果物DLあり】
+  publisher: 個人
+  writer: 個人-128
+  edition: '2026-04-30'
+  url: https://zenn.dev/h4gi/articles/b4ec38d81e3ef4
+  fetched: 2026-12-24
+  copy: 著者の頁
+  kind: practitioner
+  author_kind: 個人
+  site: Zenn
 methods:
 - id: MT-PM-01
   domain: PM
@@ -4728,9 +4766,7 @@ methods:
     verified_by: []
   - id: c
     text: 「レビュー指摘密度＝レビュー指摘件数÷生産物量」
-    verified_by:
-    - kind: test
-      ref: tests/tools/test_review_sheet.py::test_品質の指標は基準値と比べ_打つ手を出し_決めていない基準は仮
+    verified_by: []
   practice:
     text: PM・PMO が見る。値は式だけ。詳細設計の進捗が計画より早いのも「設計すべき機能を見落としている可能性」。失敗「遅れを設計の加速で取り戻し詳細設計が不十分に」
     source: []
@@ -4740,11 +4776,66 @@ methods:
     ref: design-reviewer
   - kind: tool
     ref: review_metrics.py#metrics
-  gap: c は `payload/tools/review_metrics.py` の指摘密度（件数 ÷ 規模。規模は枚・行・節）が当てた。a の測定の一覧表と、b の未対応数の推移は 0 件（今の未完了の件数と回答の遅れだけ）
+  gap: c は当てない。成果物の規模（スライド・表の件数・見出しの数）は種類で数え方が違って比べられず、規模の欄と規模で割った値を無くした（2026-12-26）。代わりに 1 時間あたりの指摘の数を `payload/tools/review_metrics.py` が出す。a の測定の一覧表と、b の未対応数の推移は 0 件（今の未完了の件数と回答の遅れだけ）
   plan: "未（207）。207 の残りで、未対応数（指摘の累計 − 対応の累計）の回ごとの推移と、測定の目的・導出尺度・ベース尺度の一覧を PJ 計画書の品質管理に足す（既存 207）"
-  check_plan: 集計に密度と推移の列がある。PJ の中央値から外れた成果物の一覧が出る
+  check_plan: 集計に 1 時間あたりの指摘の数と推移の列がある。PJ の中央値から外れた成果物の一覧が出る
   backlog:
   - 207
+  reviewed_on: 2026-12-24
+- id: MT-DS-12
+  domain: DS
+  name: システム化業務フローの階層と、操作からテーブルまでの追跡
+  kind: 方法
+  source:
+    ref: SRC-J37
+    also:
+    - SRC-J38
+    read: 分冊2 のコツ 02D201〜02D205・02D207・02D210 の頁（分冊4 は CRUD 図の扱いの所）
+    body: 一部
+  requires:
+  - id: a
+    text: 全体の図は業務全体の大きな流れを 1 つの図で表し（詳しい手順は下の階層に分ける。1 枚に入らない案件は字を縮めず 2 枚に分けて印でつなぐ）、対象の業務が抜けない（02D202・02D207）
+    verified_by:
+    - kind: check
+      ref: SF1
+      sample: tests/tools/test_system_flow.py::test_全体の図の欠けを検査の番号で知らせる
+  - id: b
+    text: システムに触れる手順から操作・起動と書くテーブルを辿れ、作る・直す・消すの組がどれかの手順に出る（02D210・分冊4 の CRUD 図）
+    verified_by:
+    - kind: check
+      ref: SF2
+      sample: tests/tools/test_system_flow.py::test_操作の欠けと食い違いを知らせる
+  - id: c
+    text: フローの操作・画面・機能・書くテーブルが、画面の詳細・機能の処理の段・CRUD と食い違わない（02D210）
+    verified_by:
+    - kind: check
+      ref: SF3
+      sample: tests/tools/test_system_flow.py::test_操作の欠けと食い違いを知らせる
+  practice:
+    text: 全体の図は大きな流れだけを描き、業務ごとの図で部門の区画・システム化の境界・線の種類（作業とデータ）を分ける。画面とテーブルを別々に作ると後で保存先が決まらない
+    source:
+    - SRC-J37
+    values: []
+    articles:
+    - ref: SRC-A-ds-48
+      says: 画面と DB を別々の担当が並行で作ると、画面の項目にあたる列が無いと後で分かる
+      quote: 画面には「会員種別」という項目があるのに、テーブルにはカラムがない
+      kind: practice
+    - ref: SRC-A-ds-49
+      says: DB への書き込みを機能の出力として明示し、CRUD 図へつなぐ
+      quote: DB書き込みを出力として明示しておかないと、SR.4のCRUD図を作るときに参照先がなくなります
+      kind: practice
+  applied_to:
+  - kind: schema
+    ref: system-flows.yaml#items.actions
+  - kind: agent
+    ref: function-designer
+  - kind: tool
+    ref: system_flow.py#operation_problems
+  gap: 全体の図は `system_flow.overview_problems`、手順ごとの操作は原本 `system-flows.yaml` と `system_flow.operation_problems`
+  plan: 済
+  backlog:
+  - 336
   reviewed_on: 2026-12-24
 - id: MT-IM-01
   domain: IM
@@ -5118,7 +5209,9 @@ methods:
       sample: tests/tools/test_plan_docs.py::test_障害の割合は結合と総合の段ごとに百分率の上限を置く
   - id: c
     text: 満たさずに終えるときはリスクを受け入れた記録
-    verified_by: []
+    verified_by:
+    - kind: test
+      ref: tests/tools/test_stage_report.py::test_満たさない基準を残して進めるには_理由と受け入れた人と日が要る
   - id: d
     text: 終了の基準にカバレッジを入れ、単体と受入の段も数で決める
     verified_by: []
@@ -5129,6 +5222,8 @@ methods:
     - SRC-J30
     values: []
   applied_to:
+  - kind: tool
+    ref: stage_report.py#check
   - kind: agent
     ref: test-planner
   - kind: checklist
@@ -5147,7 +5242,7 @@ methods:
     ref: test-plan.yaml#levels.entry
   - kind: schema
     ref: test-plan.yaml#levels.exit
-  gap: 段ごとの entry・exit・gate と Z1・Z4（`payload/tools/plan_docs.py`）。出る条件が数か、実績と比べて閉じる記録、リスクの受け入れの記録は無い
+  gap: 段ごとの entry・exit・gate と Z1・Z4（`payload/tools/plan_docs.py`）。テスト結果報告書（`payload/tools/stage_report.py`）が終了基準ごとの結果・受け入れた人・日を見る。出る条件が数かは見ない
   plan: "未（219）。出る条件に数か承認者が無いと警告。段の完了の記録は 219 の報告書で、満たさない条件に「受け入れた人・日」を必須（既存 219 にこの方法で当てる）"
   check_plan: Z4.出る条件（案）。報告書の生成器が exit の各条件を 1 行ずつ出し、空きで落とす
   backlog:
@@ -5275,6 +5370,9 @@ methods:
   - id: a
     text: 完了レポートは計画の目的と終了基準に照らした評価・未解決のリスク・直さない欠陥・教訓。
     verified_by: []
+    partial:
+    - ref: TR5
+      sample: tests/tools/test_stage_report.py::test_残る不具合は1件ずつ_業務への影響と回避策と受け入れた人と日が要る
   - id: b
     text: テスト密度 × 検出不具合密度を中央値で 4 区分に分けて判定
     verified_by: []
@@ -5301,11 +5399,13 @@ methods:
       says: 日次の自動回帰をリリース判定の条件にする。当日の締め時刻までのマージと全件成功が必要で、失敗中はリリースしない。
       kind: practice
   applied_to:
+  - kind: tool
+    ref: stage_report.py#build
   - kind: agent
     ref: test-planner
   - kind: agent
     ref: evidence-reporter
-  gap: 記載事項が報告書を求めるだけ（`test-plan.yaml`）、目録に報告書が無い
+  gap: テスト結果報告書（`payload/tools/stage_report.py`）に終了基準ごとの評価・計画との差・妨げ・残る不具合・教訓の欄がある。密度のゾーンは無い
   plan: "未（206・219）。219 の報告書を FL 5.3.2 の項目で作り、TS-02 の判定・TS-03 の率・TS-04 の残りとゾーン（基準値は SEC の中央値で `status: 仮`）を載せる（既存 219・206 にこの方法で当てる）"
   check_plan: '生成器のテスト: exit の全条件に行がある・ゾーンの根拠と出典が出る・手で書いた数が無い'
   backlog:
@@ -5619,7 +5719,10 @@ methods:
     verified_by: []
   - id: b
     text: 「『バグゼロ』は高品質ではなく、テスト不十分と考えるべき」。
-    verified_by: []
+    verified_by:
+    - kind: check
+      ref: TR6
+      sample: tests/tools/test_stage_report.py::test_不具合が0件の段は_疑って確かめた記録が無いと警告する
   - id: c
     text: 100% も一旦疑い、ツールの出力の証跡を求める。
     verified_by: []
@@ -5873,14 +5976,14 @@ methods:
     body: 読んだ
   requires:
   - id: a
-    text: 各レビューアの時間・対象の規模・指摘の件数を取り、密度と効率を出す
+    text: 各レビューアの時間と指摘の件数を取り、効率（1 時間あたりの指摘の数）を出す
     verified_by:
     - kind: test
       ref: tests/tools/test_review_sheet.py::test_品質の指標は基準値と比べ_打つ手を出し_決めていない基準は仮
     - kind: test
-      ref: tests/tools/test_review_summary.py::test_集計の回と工数は台帳のレビューの記録を数え_所属ごとに足し_区分と原因は指摘を数える
+      ref: tests/tools/test_review_summary.py::test_集計の回と工数は台帳の工数を数え_所属ごとに足し_区分と原因は指摘を数える
   - id: b
-    text: 対象の規模を A4 換算のページで揃える（種類の違う成果物の密度を比べるため）
+    text: 対象の規模を A4 換算のページで揃え、指摘密度・工数密度を出す（種類の違う成果物の密度を比べるため）
     verified_by: []
   practice:
     text: 開始の時に測る範囲を決めて測定計画にし、コストを入れる。例 レビュー進捗率＝実績時間÷計画時間、指摘率＝指摘数÷ページ数。帳票 レビュー計画書・レビュー記録票。判定の値は続ススメの表だけ。失敗「測るデータが多くコストがかかる」（見える化 総集編 4.1・上流編 p.63）
@@ -5902,9 +6005,9 @@ methods:
   applied_to:
   - kind: tool
     ref: review_metrics.py#metrics
-  gap: a は `payload/tools/review_metrics.py`（指摘密度・工数密度・指摘効率）と `review_summary.py`（人・所属ごとの工数）が当てた。b の規模は枚・行・節のままで、A4 換算でない（単位ごとに基準値を分けている）
-  plan: "未（207）。b は 207 の残りで、規模の単位から A4 換算の頁への換算の係数を PJ 計画書の品質管理に置くか、単位ごとの基準のままにする理由を書く（既存 207）"
-  check_plan: '`review_summary.py --check` に規模か人ごとの時間が空の回。測定: 種類ごとの密度の分布'
+  gap: a は `payload/tools/review_metrics.py`（1 時間あたりの指摘の数）と `review_summary.py`（人・所属ごとの工数）が当てた。b は当てない。A4 換算の頁の数え方が決まらず、スライド・表の件数・見出しの数では成果物どうしを比べられないので、規模の欄と規模で割った値を無くした（2026-12-26）
+  plan: "未（207）。1 時間あたりの指摘の数の基準値は、最初の案件の 2〜3 成果物の実績が出てから決める（既存 207）"
+  check_plan: '取込の確認で人ごとの時間が空の台帳（RV3）の数。測定: 成果物の種類ごとの、1 時間あたりの指摘の数の分布'
   backlog:
   - 207
   reviewed_on: 2026-12-24
@@ -5945,8 +6048,8 @@ methods:
     - ref: SRC-A-ds-13
       says: テスト密度とバグ密度の上下限で9ゾーンに分け、テスト量が適切かを確かめてから不具合の多さを判断する。基準値はIPAデータ白書の改良開発の値。レビューの指標ではない
       kind: practice
-  gap: '`payload/tools/review_metrics.py` は指摘密度の上限を超えると作り直し、工数密度が下限より低いとレビューの不足の疑いを出す（上限・下限の片側ずつと、4 区分のうち 2 つ）。指摘密度の下限と 4 区分すべては 0 件'
-  plan: "未（207・214）。207 の集計で 4 区分（中央値。基準は「仮」）を出し、「工数少・指摘少」を 214 の抜き取りに回す（既存 207・214）"
+  gap: '密度を使う判定は 0 件。規模の欄と規模で割った値を無くしたので（2026-12-26）、`payload/tools/review_metrics.py` は 1 時間あたりの指摘の数を出すだけで、上限・下限は置いていない'
+  plan: "未（207・214）。規模を使わず、工数と指摘の数の 4 区分（中央値。基準は「仮」）を 207 の集計に出し、「工数少・指摘少」を 214 の抜き取りに回す（既存 207・214）"
   check_plan: '測定: 区分ごとの成果物の数と、その後の客先の指摘の件数（区分が当たったか）'
   backlog:
   - 207
@@ -6888,6 +6991,9 @@ methods:
   - id: a
     text: 計画書はア〜カ（定常の監視・維持・ユーザサポート・データの収集と報告・障害時の維持ほか）と附属の監視項目・運用業務フロー。
     verified_by: []
+    partial:
+    - ref: OM4
+      sample: tests/tools/test_ops_docs.py::test_監視は_しきい値と知らせる先と最初に見る人と対応が要る
   - id: b
     text: 要領は 8 項目
     verified_by: []
@@ -6896,7 +7002,10 @@ methods:
     source:
     - SRC-J2
     values: []
-  gap: 目録の運用保守の列に文書が無い（`payload/docs/documents.yaml`）
+  applied_to:
+  - kind: tool
+    ref: ops_docs.py#check_operations
+  gap: 運用・保守設計書の原本の形と、監視の後の対応・作業の一覧の検査（`payload/tools/ops_docs.py`）がある。記載事項の点検表は無い
   plan: "未（208）。点検表 `ops-plan.yaml`（出典 DS-100 p.90-91）。要領は PJ 計画書の M.5 と対応を付け足りない項目だけ（既存 208 にこの方法で当てる）"
   check_plan: 'Z7（案）: 記載事項の空き。運用計画書のスライドの網羅（残り 0）'
   backlog:
@@ -7094,6 +7203,9 @@ methods:
   - id: a
     text: 設計書・作業経緯・残存課題を確実に引き継ぐ
     verified_by: []
+    partial:
+    - ref: OM6
+      sample: tests/tools/test_ops_docs.py::test_完了した引継ぎは_全件に受け取りの記録と理解度の確認が要る
   practice:
     text: 成果物だけでなく「課題」を経緯・決定の理由つきで引き継ぐ。開発と運用の両方が出る会議体と共通の連絡の道具。期間は「1 か月程度を設定するのが一般的ですが、十分ではないケースが多く」3 か月の事例。失敗「キーマンの異動」「障害の時だけ集まり押し付け合い」（DS-120 p.372-373）
     source:
@@ -7116,8 +7228,11 @@ methods:
     - ref: SRC-A-op-31
       says: 開発と運用を分けてリリースが多いと引継ぎが形だけになる。設計やレビューに運用側が加わる案（著者は実現性と効果は定かでないと記載）
       kind: failure
-  gap: （M.5.4 の文だけ）
-  plan: "未（225）。引継ぎの一覧を 3 区分で原本から生成（既存 225）"
+  applied_to:
+  - kind: tool
+    ref: ops_docs.py#build_handover
+  gap: 引継ぎ一覧（`payload/tools/ops_docs.py`）が、作る成果物の全件と残っている課題の全件を原本から出し、受け取りの記録を求める。決定の経緯を選んで引き継ぐ形は無い
+  plan: "未（225）。経緯（決定の記録）を引継ぎの一覧から引けるようにする（既存 225）"
   check_plan: '生成器のテスト: 開いている課題・障害の全件が残存課題に出る'
   backlog:
   - 225
@@ -8637,5 +8752,10 @@ no_method:
 - {target_kind: check, target: N4, category: 内部の整合, ref: 成果物定義書の定義の形・指す先・章の抜け（改版履歴 0.7.34）}
 - {target_kind: check, target: N5, category: オーナー指摘, ref: 客先向けの文書に社内の語を出さない（改版履歴 0.7.34）}
 - {target_kind: check, target: N6, category: オーナー指摘, ref: 作るかどうかは人が決めて客先と合意する（改版履歴 0.7.34）}
+- {target_kind: check, target: N7, category: オーナー指摘, ref: 文書を足したら成果物の関連の図も直す（オーナー 2026-12-25「成果物関連図は更新しないとだめだよね」。統括の決めで図の更新漏れを止める）}
 - {target_kind: check, target: U3, category: 内部の整合, ref: 単体テスト仕様とテストの対応の抜けを見ていない分を黙らせない（改版履歴の未リリースの変更。U3 の絞り）}
+- {target_kind: check, target: TR4, category: 汎用版の作りの決め, ref: 不具合を外部の台帳で数える案件の書き方（後でやること 219）}
+- {target_kind: check, target: OM2, category: 汎用版の作りの決め, ref: 手順書の要否は客先との約束と誤ったときの影響で決める（後でやること 225）}
+- {target_kind: check, target: OM8, category: 汎用版の作りの決め, ref: 利用者の画面が操作マニュアルに載っているかを画面一覧と照らす（後でやること 225）}
+- {target_kind: check, target: DU1, category: 汎用版の作りの決め, ref: 作る時期の来ていない文書を「無い」と言わない（後でやること 378）}
 - {target_kind: check, target: Y7, category: 内部の整合, ref: 前の版の道具が原本の yes・no のキーを書き換えて保存した跡を知らせる（docs/changes/2026-12-25-yaml-bool-keys.md）}

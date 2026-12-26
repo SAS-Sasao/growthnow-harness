@@ -38,10 +38,6 @@ management:   # PJ の運営（品質管理〜レビュー管理の節。PJ 計�
       standard: ここに基準を書く
       where: ここにどこでを書く
     review_criteria:   # 任意。レビューの指標の基準値（無い値は仮の値。書くと「決定」になる）
-      finding_density_max:   # 指摘の密度の上限（直した指摘のうち起因が開発側の件数 ÷ 規模）
-        ここに項目の名前を書く: 0
-      review_density_min:   # レビューの密度の下限（レビュー工数 ÷ 規模）
-        ここに項目の名前を書く: 0
       internal_ratio_min: 0   # 内部で取れた割合の下限
       cause_share_max: 0   # 同じ原因の割合の上限（直した指摘が cause_min_count 件以上のとき）
       cause_min_count: 0

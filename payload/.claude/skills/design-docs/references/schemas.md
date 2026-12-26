@@ -13,6 +13,7 @@
 | `docs/02-design/01-functions/functions.yaml` | 機能一覧・業務ごとの基本設計書・機能詳細設計書 | `FN-NNN`（要件から引き継ぐ） | function-designer | DOC-D11 1 |
 | `docs/02-design/01-functions/batches.yaml` | バッチ一覧・バッチ詳細設計書 | `BT-NN` | function-designer | DOC-D12 1 |
 | `docs/02-design/01-functions/function-specs.yaml` | 機能仕様（業務ごとに言葉で説明する節。業務ごとの基本設計書の 1 枚目） | 業務の名前 | function-designer | DOC-D03 1 |
+| `docs/02-design/01-functions/system-flows.yaml` | システム化業務フロー（手順ごとの画面の操作・起動。業務ごとの基本設計書の図と対の表の元） | 業務フローの手順の ID | function-designer | DOC-D03 |
 | `docs/02-design/02-screens/screens.yaml` | 画面一覧・画面遷移図 | `SC-NN`（要件の想定の画面を引き継ぐ） | ux-designer | DOC-D13 2 |
 | `docs/02-design/02-screens/reports.yaml` | 帳票一覧・帳票詳細設計書 | `RP-NN` | ux-designer | DOC-D14 1 |
 | `docs/02-design/02-screens/ui-parts.yaml` | 画面の型と共通部品・共通メッセージ一覧（画面の詳細より先に書く） | `PT-NN`・`PA-NN`・`MSG-CNN` | ux-designer | DOC-D13 3・4 |
@@ -424,6 +425,28 @@ items:
     expected: [請求書の金額が受注の合計と合う]
     criteria: 請求書の金額が 1 円も違わない   # 合否の基準（数か、はい・いいえで決まる文）
 ```
+
+## system-flows.yaml（システム化業務フローの操作）
+
+要件定義のシステム化業務フロー（DOC-R02）は業務の全体を 1 枚で表し、画面・機能・データは名前だけを出す（どの操作でどのテーブルに書くかは書かない）。業務ごとの基本設計書（DOC-D03）のシステム化業務フローは、**どの画面の操作で、どのテーブルに作る・直す・消すか**の粒度で描く。
+ここには「手順 → 操作」だけを書く。書くテーブルと C・U・D は機能の処理の段（`functions.yaml` の `backend.steps` の `entity`・`op`）、読むテーブルは CRUD（`crud.yaml`）から道具が引くので、二重に書かない。
+
+```yaml
+meta: {title: システム化業務フローの操作, renders_to: [{doc: DOC-D03, part: "1"}]}
+items:
+  - step: BP-01-S03                # 業務要件の業務フローの手順の ID
+    actions:
+      - {screen: SC-01, operation: 受注を登録, fn: FN-001}   # 画面の操作（screen・batch・interface はどれか 1 つ）。operation は画面の詳細の動き（trigger）かレイアウトの操作の名前
+  - step: BP-01-S05                # システムの手順
+    actions:
+      - {batch: BT-01, fn: [FN-005, FN-006]}                 # バッチの起動（時刻はバッチ一覧から引く）
+  - step: BP-02-S04
+    actions:
+      - {interface: IF-01}                                   # 外部の受け渡し（相手と向きは外部 IF 一覧から引く。fn を省くと一覧の fn）
+      - {screen: SC-05, operation: 出荷を取り消す, fn: FN-013, writes: [出荷指示]}   # 登録と取消が混ざる機能は、この操作で書く表に絞る。[] は何も書かない
+```
+
+書く手順は、システムに触れる手順（`fn` がある・`means: screen`）の全部。紙・電話の作業は書かない（図では担当の列の作業になる）。欠けは SF2（どの手順の操作にも出ない CRUD の作る・直す・消すの組も）、設計に無い画面・操作・機能・テーブルは SF3。
 
 ## crud.yaml
 
@@ -896,3 +919,163 @@ patterns:
 - データの保護（`data_protection` の DP-NN）の topic と観点の種類: `排他` → 排他の衝突 / `途中で止まったとき`・`トランザクションの境界`・`バッチの再開` → 途中で止まったときの戻し / `二重登録の防止` → 二重登録。機能が `backend.protection`（と `backend.steps[].protection`）で引けば、その機能にも同じ観点が要る
 - 受け持ち: 決めそのものが無いこと（データを変える機能にエラーが無い・排他の決めが無い）は設計の側の点検（D16・D21）が言う。TC2 は「設計に決めはあるのに、確かめるテストが無い」側だけを言う
 - 設計の側の点検の表（`tools/design_trace.py`。要件 1 つにつき 1 行、列「設計の部品」に ID の並び）とは、部品の ID（FN・SC・API・BT・RP・IF・RL・EN・DP）でつなぐ。テストの表は部品 1 つにつき 1 行
+
+## 運用保守とテスト結果の原本（`docs/03-operations/`・`docs/00-project/test-results.yaml`）
+
+作る時期は、運用・保守設計書と運用手順書が総合テストの開始前に案・稼働の前に確定、操作マニュアルが教育の 1 週間前、引継ぎ一覧が稼働の前、テスト結果報告書が各段の完了の判定の前である。作るフェーズが来るまでは「無い」と言わない（`tools/doc_due.py`。フェーズ完了台帳の状態で、未着手は何も言わず、実施中は警告、承認待ちと承認済はエラー）。検査は `tools/ops_docs.py`（OM1〜OM6）と `tools/stage_report.py`（TR1〜TR6）で、spec_check からも回る。
+
+- 作業の一覧の正は `operations.yaml` の `tasks`。手順書はその ID を指し、行うとき・行う人を写さない
+- 監視の項目としきい値の設計はインフラ設計書（DOC-I02）、バッチの再実行はバッチ詳細設計書（DOC-D22）にある。ここは「知らせが来た後に誰が何をするか」を決める
+- 切り替えの当日の手順は移行手順書（DOC-P06）。運用手順書には稼働の後にくり返す作業を書く
+
+### operations.yaml（運用・保守設計書 DOC-O01。`docs/03-operations/`）
+
+章は、全体（1）→ 運用（2〜6）→ 保守（7〜9）→ 見直し（10）の順に並べる。運用を別の会社が受け持つ案件は、この並びのまま運用と保守に分けられる。
+
+```yaml
+meta: {title: 運用・保守設計書, renders_to: [{doc: DOC-O01, part: "1"}, {doc: DOC-O01, part: "2"}, {doc: DOC-O01, part: "3"}, {doc: DOC-O01, part: "4"}, {doc: DOC-O01, part: "5"}, {doc: DOC-O01, part: "6"}, {doc: DOC-O01, part: "7"}, {doc: DOC-O01, part: "8"}, {doc: DOC-O01, part: "9"}, {doc: DOC-O01, part: "10"}]}
+overview:                    # 1 章。運用と保守の全体
+  text: 稼働の後に、誰が何を受け持つかを決める
+  parties:                   # 受け持ち
+    - {who: 発注元の情報システムの担当, operation: 問い合わせの一次の受付, maintenance: 変更の依頼と承認}
+  excluded: [端末と社内の回線の保守]   # 対象外
+calendar:                    # 2 章。サービスを使える時間
+  - {what: 画面の利用, hours: 平日 8:00〜20:00, stop: 毎月第 1 日曜の計画停止}
+org:                         # 3 章。体制と連絡先（連絡の手段は値でなく置き場所を書いてもよい）
+  - {role: 運用の責任者, who: [SH-02], duty: 障害の重さと復旧の方針を決める, when: 平日の日中, means: 電話}
+tasks:                       # 4 章（運用）と 8 章（保守）。作業の一覧
+  - id: OW-01
+    name: 夜間の取り込みの確認
+    area: 運用               # 運用 / 保守
+    kind: 定常               # 定常 / 非定常
+    when: 毎営業日 8:00      # 行うとき・きっかけ
+    who: [SH-18]
+    procedure: 要            # 要 / 不要。客先と約束した作業か、誤ると業務に影響する作業なら要
+    record: 運用の日誌       # 記録を残す所
+    refs: [BT-01]            # 任意。関わるバッチ・機能・非機能要件
+  - {id: OW-02, name: 部品の更新の適用, area: 保守, kind: 定常, when: 毎月, who: [SH-19], procedure: 不要, record: 変更管理台帳, refs: []}
+alerts:                      # 5 章。監視の知らせが来た後の対応
+  - {id: OA-01, what: 画面の応答の時間, threshold: 3 秒を超える状態が 5 分続く, notify: 運用の担当, first: 運用の担当, action: OP-02, escalate: 30 分で直らなければ運用の責任者}
+incident:                    # 5 章。障害の連絡と復旧
+  severity:                  # 重さごとの初動と復旧の目標
+    - {level: 重大, definition: 受注の業務が止まる, first_report: 30 分, recover: 4 時間, report_to: 発注元の責任者}
+  flow:
+    - {step: 初動, who: 運用の担当, what: 影響の範囲を確かめて連絡する, within: 30 分}
+service_levels:              # 6 章。値は非機能要件を指す（ここで決め直さない）
+  - {nf: [NF-01], what: 稼働率, measure: 監視の記録から月ごとに出す, report: 月次の報告}
+maintenance:                 # 7 章。保守の範囲と、契約不適合責任の範囲の作業との分担
+  text: 保守の契約の範囲と、開発の契約で無償で直す範囲を分ける
+  items:
+    - {what: 設計書と違う動き, in_scope: 契約不適合責任, who: 開発側, condition: 引き渡しから 1 年以内に知らせたもの}
+releases:                    # 9 章。変更とリリース
+  - {step: 本番に入れる, who: 開発側, what: 承認の記録がある変更だけを入れる, judge: 運用の責任者}
+review:                      # 10 章。報告と見直し
+  - {what: 月次の報告, when: 毎月, items: [稼働率, 障害の件数, 残っている課題], to: 発注元の責任者}
+```
+
+### ops-procedures.yaml（運用手順書 DOC-O02。`docs/03-operations/`）
+
+1 件が 1 つの作業の手順で、Excel では 1 シートになる。分かれ道を手順の中に書かず、期待値と違ったら `on_fail` で別の手順か連絡先へ渡す。実測値・結果・記録は原本に持たず、作業のたびに Excel の写しに書く。
+
+```yaml
+meta: {title: 運用手順書, renders_to: [{doc: DOC-O02, part: "1"}, {doc: DOC-O02, part: "2"}]}
+items:
+  - id: OP-01
+    task: OW-01              # 運用・保守設計書の作業
+    name: 夜間の取り込みの確認の手順
+    before: [運用の利用者で画面に入れる]   # 事前条件（満たさなければ始めない）
+    done: [取り込みの件数の差が 0]          # 完了条件（作業の目的を満たしたか）
+    minutes: 10              # 目安の時間（分）
+    caution: ""              # 任意。作業の全体の注意
+    steps:
+      - do: 取り込みの結果の画面を開く      # 操作（1 行に 1 つ）
+        expect: 状態が「完了」と出る         # 期待値（目で見比べられる形）
+        on_fail: OP-02                      # 失敗のときの対応（手順の ID か連絡先）
+        danger: false                       # 取り返せない操作は true（【注意】と出る）
+    rehearsed_on: ""         # 通しで確かめた日（運用テスト）
+    rehearsed_by: ""
+  - id: OP-02
+    task: OW-01
+    name: 取り込みをやり直す手順
+    before: [運用の責任者の許可がある]
+    done: [状態が「完了」と出る]
+    steps:
+      - {do: 取り込みのバッチをもう一度流す, expect: 状態が「完了」と出る, on_fail: 保守の窓口へ連絡する}
+```
+
+### user-manual.yaml（操作マニュアル DOC-O03。`docs/03-operations/`）
+
+画面の順でなく、利用者の業務の順に書く。画面の項目の説明は画面詳細設計書（DOC-D23）から引けるので写さない。
+
+```yaml
+meta: {title: 操作マニュアル, renders_to: [{doc: DOC-O03, part: "1"}, {doc: DOC-O03, part: "2"}, {doc: DOC-O03, part: "3"}]}
+intro:                       # この本の使い方。項目は足してよい
+  - {what: 画面の入り方, text: 社内の入口の頁から「受注」を選ぶ}
+  - {what: 問い合わせの窓口, text: 情報システムの担当（平日 9:00〜17:00）}
+items:
+  - id: UM-01
+    name: 受注を登録する     # 利用者がしたいこと
+    who: [営業の担当]
+    process: [BP-01]         # 業務フロー
+    screens: [SC-01]
+    steps:
+      - {do: 得意先を選ぶ, expect: 得意先の名前と与信の残りが出る, screen: SC-01, note: ""}
+faq:
+  - {question: 登録した受注を取り消したい, answer: 受注の照会の画面から取り消す, screens: [SC-02]}
+not_covered:                 # 載せない画面と理由。画面一覧の画面は、items・faq・ここのどれかに出す（OM8）
+  - {screen: SC-09, why: 運用の担当だけが使う。運用手順書にある}
+```
+
+### handover.yaml（引継ぎ一覧 DOC-O11。`docs/03-operations/`）
+
+作る成果物の全件は目録から、残っている課題の全件は課題管理簿から出るので、`items` には文書でない物だけを書く。鍵・パスワード・利用者の番号は値を書かず、置き場所だけを書く（値らしい文字があると OM5 で止まり、Excel も作らない。値は画面にもログにも出さない）。
+
+```yaml
+meta: {title: 引継ぎ一覧, renders_to: [{doc: DOC-O11, part: "1"}, {doc: DOC-O11, part: "2"}]}
+plan:
+  from: [SH-18]              # 渡す側
+  to: [SH-02]                # 受け取る側
+  period: 2028-04-01〜2028-04-30
+  how: 運用手順書を使い、受け取る側が操作して渡す側が横で確かめる   # 方法
+  done: [受け取る側だけで定常の作業を 1 週行えた]                    # 完了の条件
+items:
+  - {id: HO-01, kind: ソースコード, name: アプリと基盤の定義の一式, place: 案件のリポジトリの版 v1.0}
+  - {id: HO-02, kind: 鍵とアカウント, name: 本番の管理者のアカウント, place: 鍵の保管庫の「本番」の棚}
+received:                    # 受け取りの記録（ref は文書・課題・items の ID）
+  - {ref: HO-01, result: 受け取った, received_on: 2028-04-10, by: [SH-02], understood: 手元で作り直して動いた, note: ""}
+finished_on: ""              # 引継ぎを終えた日。書くと全件の受け取りの記録と理解度の確認が要る（OM6）
+```
+
+### test-results.yaml（テスト結果報告書 DOC-T21。`docs/00-project/`）
+
+`tools/stage_report.py init` が全体テスト計画の段と終了基準から下書きを起こす。終了基準の文は全体テスト計画、実施と合格の数は実行の記録（`collect` が `test-counts.yaml` に書く）から出すので、ここに写さない。不具合の件数は、案件で 1 つに決めた台帳から数える。客先の課題管理のツールで持つ案件は `defect_source: 外部の台帳` にし、`external_defects` の 4 つの欄をすべて書く（欠けると合格にできない）。ツールの名前は PJ 開始前の取り決め（`docs/00-project/kickoff.yaml` の `tools.pm.name`）に書く。
+
+判定が合格・条件付き合格の段は、計画の件数が 0、全体テスト計画の終了基準が無い、終了基準の番号や段の行が重なる、のどれでも落ちる。`合格` で合格していないテスト（未実施・不合格・保留）が残るときは、段に `unpassed: {count: 残りの件数, reason: 扱いの理由}` を書く（件数と理由がそろえば警告、無ければエラー）。
+
+```yaml
+meta: {title: テスト結果報告書, renders_to: [{doc: DOC-T21, part: "1"}, {doc: DOC-T21, part: "2"}, {doc: DOC-T21, part: "3"}, {doc: DOC-T21, part: "4"}, {doc: DOC-T21, part: "5"}, {doc: DOC-T21, part: "6"}]}
+defect_source: 外部の台帳    # こちらの台帳 / 外部の台帳。1 つの案件で混ぜない
+stages:
+  - level: 総合テスト        # 全体テスト計画の段の名前
+    verdict: 条件付き合格    # 合格 / 条件付き合格 / 不合格。空なら未判定
+    judged_on: 2028-03-10
+    judged_by: [SH-02]
+    summary: 性能の 1 件を残して終える
+    exit:                    # num は全体テスト計画の終了基準の順番（1 始まり）
+      - {num: 1, result: 満たす, evidence: 総合テスト仕様書の結果の列}
+      - {num: 2, result: 満たさない, evidence: 性能の測定の記録, reason: 本番の環境で測り直す, accepted_by: [SH-02], accepted_on: 2028-03-10}
+    counts: {planned: 120, done: 120, ok: 119, place: 総合テスト仕様書の結果の列, counted_on: 2028-03-09, counted_by: [SH-18]}   # 実行の記録が無い段だけ
+    external_defects:
+      place: 課題管理の「総合テスト」の一覧
+      counted_on: 2028-03-09
+      counted_by: [SH-18]
+      counts:
+        - {severity: 重大, total: 2, open: 0}
+        - {severity: 軽微, total: 9, open: 1}
+    remaining:               # 残る不具合 1 件ごと（まとめるときは count）
+      - {defect: "No.31", count: 1, impact: 印刷の余白がずれる, workaround: 画面で確かめる, accepted_by: [SH-02], accepted_on: 2028-03-10}
+    zero_check: ""           # 不具合が 0 件のとき、テストが届いていない疑いをどう確かめたか
+    deviations: [{what: 期間, plan: 2 週, actual: 3 週, why: 環境の準備が遅れた}]   # 計画との差
+    blockers: [{what: 外部の環境が使えない, workaround: 代わりの応答で確かめた}]     # 妨げ
+    lessons: [外部の環境は 1 か月前に予約する]
+```

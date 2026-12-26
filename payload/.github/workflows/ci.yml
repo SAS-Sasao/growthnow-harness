@@ -97,6 +97,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0   # 確定の一覧と二重の輪を base と比べるため
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020   # v4.4.0。画面の計算（.ts）の単体の試験で、Node が型を外して読む働きを使う
+        with:
+          node-version: "24.16.0"
+      - run: node --version
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
       - name: DB に表を作る

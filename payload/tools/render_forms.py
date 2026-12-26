@@ -132,9 +132,11 @@ def field(row: dict, path: str):
 
 PEOPLE = people.People()          # fill / render が原本の stakeholders.yaml から読み込む
 NAMES = people.Names()            # 文の列の ID を日本語に（render が people.load_names で入れる）
-REVISIONS: list[list[str]] | None = None   # いま作っている文書の改版履歴の行（版・日付・変更の概要・承認者）。render が文書ごとに入れる
+REVISIONS: list[list[str]] | None = None   # いま作っている文書の改版履歴の行（revisions.COLUMNS の順）。render が文書ごとに入れる
+BYLINE: list[tuple[str, str]] = []   # 同じ文書の表紙の人（revisions.byline）。表紙の無い Excel の改版履歴のシートに出す
 REF = None                        # 根拠の ID → 文書の名前と節（refs.Refs。render が入れる）
-REV_HEAD = ["版", "日付", "変更の概要", "承認者"]
+REV_HEAD = REV.HEAD
+WORD_WIDTHS = [0.9, 2.35, 2.3, 3.6, 2.2, 2.2, 2.2]   # Word の末尾に足す改版履歴の表の列の幅の比（revisions.COLUMNS の順）
 SAY_FIELDS = {"description", "purpose", "problem", "change", "as_is", "to_be", "detail", "summary", "text", "task",
               "requirement", "proposal", "answer", "reason", "effect", "action", "mitigation", "note", "notes",
               "rules", "rule", "exceptions", "exception", "conditions", "risk", "issue", "title", "what"}
@@ -890,6 +892,8 @@ def _nfr_grade(wb, form, d, parts, srcs, ctx) -> tuple[dict, list[str]]:
         _put(ws, r, 26, " / ".join(str(x["grade"].get("level", "")) for x in xs))
         _put(ws, r, 27, "\n".join(f'{x.get("id")}: {x.get("requirement", "")}（目標: {flat(x.get("target")) or ""}）' for x in xs))
         _put(ws, r, 28, [x.get("id") for x in xs])
+        for col in (26, 27, 28):   # 足した列の線は自前の表と同じ
+            ws.cell(row=r, column=col).border = ST.excel_grid()
     lay = DL.merged_layout(d.get("layout"), name)
     last = max(rows.values()) if rows else 3
     for r in hit:
@@ -949,22 +953,41 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
     return {**counts, "warnings": warnings}
 
 
-def revision_sheet(wb, rows: list[list[str]]):
-    """「改版履歴」のシート（版・日付・変更の概要・承認者）。全部の Excel の成果物に付ける（オーナー 2026-12-20）。"""
+def _word_lines(text: str, width: float) -> int:
+    """幅 width（Excel の列の幅の単位）で、空白とハイフンの後ろでだけ折れる英字の語を数えに入れた行の数。"""
+    lines, w = 1, 0.0
+    for tok in re.findall(r"[!-,.-~]+-?|-|\s|[^!-~\s]", text):
+        k = DL.dwidth(tok)
+        if w and w + k > width - 1:
+            lines, w = lines + 1, 0.0
+        w += k
+    return lines
+
+
+def revision_sheet(wb, rows: list[list[str]], by: list[tuple[str, str]] | None = None):
+    """「改版履歴」のシート（列は revisions.COLUMNS）。A4 の横。表紙のシートが無ければ、題と表の間の行に
+    作成者・レビュー者・承認者を出す（by。省くと BYLINE。もとから空いている行なので、見出しの行は動かない）。全部の Excel の成果物に付ける（オーナー 2026-12-20）。"""
     from openpyxl.styles import Alignment
     ws = wb.create_sheet("改版履歴")
-    for j, w in enumerate([10, 12, 64, 20], 1):
+    n = len(REV.COLUMNS)
+    for j, (_, _, w) in enumerate(REV.COLUMNS, 1):
         ws.column_dimensions[chr(64 + j)].width = w
     ST.excel_title(ws.cell(row=1, column=1, value="改版履歴"))
+    by = BYLINE if by is None else by
+    if by and "表紙" not in wb.sheetnames:
+        ws.cell(row=2, column=1, value="　".join(f"{h}: {t}" for h, t in by))
     for j, h in enumerate(REV_HEAD, 1):
         ws.cell(row=3, column=j, value=h)
-    body = rows or [["—", "—", REV.NONE_YET, "—"]]
+    body = rows or REV.EMPTY
     for i, r in enumerate(body, 4):
         for j, v in enumerate(r, 1):
             ws.cell(row=i, column=j, value=v).alignment = Alignment(vertical="top", wrap_text=True)
-    ST.excel_table(ws, 3, 1, 3 + len(body), 4, id_col=1)
-    DL.fit_rows(ws, 4, 3 + len(body), [1, 2, 3, 4])
-    DL.print_setup(ws, (3, 3), {"orientation": "portrait"})
+    ST.excel_table(ws, 3, 1, 3 + len(body), n, id_col=1)
+    DL.fit_rows(ws, 4, 3 + len(body), list(range(1, n + 1)))
+    for i, r in enumerate(body, 4):   # 英字の名前は語の途中で折れないので、字の数で見た高さでは足りないことがある
+        need = max([1, *(_word_lines(str(v), c[2]) for v, c in zip(r, REV.COLUMNS) if c[0] in ("author", "reviewer", "approver"))])
+        ws.row_dimensions[i].height = max(ws.row_dimensions[i].height or 0, DL.row_height_pt(need, DL.font_size(ws.cell(row=i, column=5))))
+    DL.print_setup(ws, (3, 3), {"orientation": "landscape"})
     return ws
 
 
@@ -1006,6 +1029,26 @@ def finish_book(wb, lay: dict) -> None:
     wb.active = next(i for i, w in enumerate(wb.worksheets) if w.sheet_state == "visible")
 
 
+def _form_column(head: str) -> str:
+    """様式の改訂の表の見出し → 改版履歴の列（revisions.COLUMNS の名前）。"""
+    for key, words in (("approver", ("承認",)), ("reviewer", ("レビュー", "確認", "照査")), ("author", ("者", "担当")),
+                       ("place", ("箇所", "した所")), ("version", ("版",)), ("date", ("日",))):
+        if any(w in head for w in words):
+            return key
+    return "summary"
+
+
+def _rows_across_pages(tb) -> None:
+    """Word の表: 見出しの行を次の頁でも繰り返し、1 行を頁の間で切らない。"""
+    from docx.oxml import OxmlElement
+    from docx.oxml.ns import qn
+    for i, row in enumerate(tb.rows):
+        pr = row._tr.get_or_add_trPr()
+        for tag in ("w:cantSplit", *(["w:tblHeader"] if i == 0 else [])):
+            if pr.find(qn(tag)) is None:
+                pr.append(OxmlElement(tag))
+
+
 def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
     """様式の改版履歴の表（見出しの行に「版」と「改訂」か「変更」を含む最初の表）に行を入れる。見つからなければ False。"""
     import copy
@@ -1016,13 +1059,17 @@ def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
         if not (any("版" in x for x in head) and any(("改訂" in x or "変更" in x or "改版" in x) for x in head)):
             continue
         cols = len(head)
-        order = []   # 見出しの列 → 行の値の位置（版・日付・概要・承認者）
-        for x in head:
-            order.append(0 if "版" in x else 1 if "日" in x else 3 if ("者" in x or "承認" in x) else 2)
+        keys = [_form_column(x) for x in head]
         tr0 = tb.rows[1]._tr if len(tb.rows) > 1 else None
         for r_ in list(tb.rows)[1:]:
             r_._tr.getparent().remove(r_._tr)
-        for vals in rows or [["—", "—", REV.NONE_YET, "—"]]:
+        for vals in rows or REV.EMPTY:
+            v = dict(zip([k for k, *_ in REV.COLUMNS], vals))
+            if "place" not in keys and rows:   # 様式に改版した所の欄が無ければ、改訂内容の頭に添える
+                v["summary"] = f"［{v['place']}］{v['summary']}"
+            more = [f"{w} {v[k]}" for k, w in (("reviewer", "レビュー"), ("approver", "承認")) if k not in keys]
+            if more and rows:
+                v["summary"] += f"（{'、'.join(more)}）"
             if tr0 is not None:
                 tr = copy.deepcopy(tr0)
                 tb._tbl.append(tr)
@@ -1037,9 +1084,10 @@ def _fill_revision_table(doc, rows: list[list[str]]) -> bool:
                 for r in para.runs[1:]:
                     r._r.getparent().remove(r._r)
                 if para.runs:
-                    para.runs[0].text = str(vals[order[j]])
+                    para.runs[0].text = str(v[keys[j]])
                 else:
-                    para.add_run(str(vals[order[j]]))
+                    para.add_run(str(v[keys[j]]))
+        _rows_across_pages(tb)
         return True
     return False
 
@@ -1048,8 +1096,8 @@ def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
     """様式に改版履歴の欄が無いときは、末尾（出典と生成の前）に見出しと表を足す。"""
     p = doc.add_paragraph()
     p.add_run("改版履歴").bold = True
-    body = rows or [["—", "—", REV.NONE_YET, "—"]]
-    tb = doc.add_table(rows=1 + len(body), cols=4)
+    body = rows or REV.EMPTY
+    tb = doc.add_table(rows=1 + len(body), cols=len(REV.COLUMNS))
     try:
         tb.style = "Table Grid"
     except Exception:   # 様式に「表 (格子)」が無い
@@ -1059,6 +1107,15 @@ def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
     for i, vals in enumerate(body, 1):
         for j, x in enumerate(vals):
             tb.rows[i].cells[j].text = str(x)
+    s = doc.sections[-1]
+    room = s.page_width - s.left_margin - s.right_margin
+    tb.autofit = True   # 長い 1 語の名前は Word が列を広げて受ける
+    for j, k in enumerate(WORD_WIDTHS):
+        w = int(room * k / sum(WORD_WIDTHS)) // 635 * 635   # Word は 1/20 pt（635 EMU）に丸める。切り捨てて計が本文の幅を超えないようにする
+        tb.columns[j].width = w
+        for row in tb.rows:
+            row.cells[j].width = w
+    _rows_across_pages(tb)
 
 
 def fill(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_meta: set,

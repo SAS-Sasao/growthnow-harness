@@ -528,6 +528,24 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>ファイルの差が 0 件でも、汎用版のコミットが進んでいれば、lock だけを直す PR が出る</li>
 <li>一覧の「遅れ」はコミットの数である。文書だけのコミットも数える</li>
 </ul>
+<h3 id="s-改版者を埋める-2-版目以後の承認を記録した案件">改版者を埋める（2 版目以後の承認を記録した案件）</h3>
+<p class="scene">場面: 改版履歴に改版者・レビュー者・改版した所の列が増えた版を同期した。前に記録した版にはこの 3 つが無く、次のフェーズゲートでエラーになる。</p>
+<div class="steps">
+<ol>
+<li>同期の PR を入れた後、案件のリポジトリで検査を回す。抜けている版ごとに、付く文書・何件目か・書く項目が 1 行ずつ出る。</li>
+<li><code>docs/00-project/revisions.yaml</code> のその版の記録に <code class="nw">changes</code> を足し、<code class="nw">by</code>（改版者）・<code class="nw">place</code>（改版した所）・<code class="nw">summary</code>（変更の概要）・<code class="nw">reviewed_by</code>（レビュー者）を書く。人は参画者の ID で書く。</li>
+<li>名前の分からない人は、参画者の表（<code class="nw">stakeholders.yaml</code>）に役割だけの行（<code class="nw">name</code> は書かない）を足して、その ID を書く。文書には「役割（名前は未確認）」と出る。</li>
+<li>検査をもう一度回し、改版の記録の行が消えたことを見てから、成果物を作り直す。</li>
+</ol>
+</div>
+<p>初版の改版者とレビュー者の抜けは、検査では止まらない。改版履歴と表紙に「未記入」と出るので、分かれば同じ形で書く。</p>
+<details class="note">
+<summary>補足: 検査のコマンド</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py | grep &quot;改版の記録&quot;">uv run python tools/spec_check.py | grep &quot;改版の記録&quot;</span></code></pre>
+</figure>
+</details>
 <h3 id="s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき（<code class="nw">pyproject.toml</code> は同期しない）</h3>
 <p class="scene">場面: 汎用版で依存が増えた。<code class="nw">pyproject.toml</code> は作るときに 1 度だけコピーするので、同期では入らない。</p>
 <div class="steps">
@@ -791,6 +809,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td><div class="cw">図が出ない・図が箱を並べただけになる</div></td>
 <td><div class="cw xl">図の元の項目（業務の手順の順序と担当・連携の向き・期間など）が YAML に足りない。<code class="nw">doc-visualizer</code> の指摘を見て、書いた担当に直させる</div></td>
+</tr>
+<tr>
+<td><div class="cw">Pages の配信が「参画者の表に、名前が架空である印が無い」で止まる</div></td>
+<td><div class="cw xl">参画者の表（<code>docs/01-requirements/02-business/stakeholders.yaml</code>）に名前があり、先頭に印が無い。リポジトリが非公開でも、Pages のサイトが非公開と確かめられなければ止まる。名前が全部架空なら <code class="nw">meta: {names: fictional}</code> を書いて main に入れる。実在の人がいるなら印を付けず、リポジトリと Pages のサイトを非公開にするか、名前を伏せ字か役割だけにして文書を作り直す。「表に無い名前が直に書いてある」と出たら、表に行を足し、改版の記録には ID を書く。前に配信した版は残るので、実在の名前が載っていれば Pages の設定で公開をやめる</div></td>
 </tr>
 <tr>
 <td><div class="cw">Pages に文書が出ない</div></td>

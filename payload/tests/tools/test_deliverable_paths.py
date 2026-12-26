@@ -139,7 +139,7 @@ def test_V_字の対はフェーズの原本の_pairs_with_だけに持ち_段�
     assert pairs == {"単体テスト": "実装", "内部結合テスト": "詳細設計", "外部結合テスト": "基本設計", "総合テスト": "要件定義", "受入テスト": "要件定義"}
 
 
-@pytest.mark.parametrize("did", sorted(k for k in DOCS if re.match(r"DOC-[DT]\d", k)))
+@pytest.mark.parametrize("did", sorted(k for k in DOCS if re.match(r"DOC-[DT]\d", k) and not DOCS[k].get("per_level")))   # 段ごとに 1 ファイルの文書は別の試験
 def test_設計とテストの文書は段のフォルダの下(did):
     """入る段は目録の項目で決まる（設計は phase、テストは test_level）。道具は文書ごとの入り先を文字で持たない。"""
     m, d = dp(), DOCS[did]
@@ -229,7 +229,8 @@ def test_インフラの文書は目録の_phase_の工程に置き_移行の計
     assert [m.doc_dir(DOCS[x]).rsplit("/", 1)[0] for x in ("DOC-I02", "DOC-I11", "DOC-I12")] == ["30-設計/31-基本設計"] * 3
     assert [DOCS[x].get("folder") for x in ("DOC-P03", "DOC-P06")] == ["migration", "migration"]
     assert m.doc_dir(DOCS["DOC-P03"]) == "60-移行/DOC-P03_移行計画書"
-    assert not any(m.doc_dir(d).startswith(("60-インフラ", "99-補足資料", "70-運用保守")) for d in DOCS.values())
+    assert not any(m.doc_dir(d).startswith(("60-インフラ", "99-補足資料")) for d in DOCS.values())
+    assert [k for k, d in DOCS.items() if m.doc_dir(d).startswith("70-運用保守")] == ["DOC-O01", "DOC-O02", "DOC-O03", "DOC-O11"]
     assert m.doc_dir({"id": "DOC-I50", "file_name": "段の無いインフラ"}) == "90-その他/DOC-I50_段の無いインフラ"
 
 

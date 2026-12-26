@@ -400,7 +400,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>自前の様式は同じ体裁にする</td>
-<td><div class="cw xl">PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書が対象。HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）</div></td>
+<td><div class="cw xl">PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書が対象。HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）。Excel の表の線だけは表の種類で決める: 一覧の表（3 列以上で 1 行が 1 件）は四方の細い線、項目と文章の 2 列の欄は外枠と行の間の薄い横線、図・業務フロー・題・注記・説明の文には引かない（決めは <code class="nw">templates/style.yaml</code> の <code class="nw">table.excel_lines</code>、種類どおりかは <code class="nw">visual_check.py</code> の E8、見分けた結果の一覧は <code class="nw">visual_check.py --tables</code>）</div></td>
 </tr>
 <tr>
 <td>公的な様式と発注元の様式は様式に従う</td>

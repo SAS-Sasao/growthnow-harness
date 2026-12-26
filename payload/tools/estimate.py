@@ -36,6 +36,7 @@ import pathlib
 import re
 import sys
 
+import money
 import source_yaml as yaml
 
 import lead_authority as LA
@@ -1119,14 +1120,121 @@ def customer_texts(est: dict) -> list[tuple[str, str]]:
     return out
 
 
+def _shown_costs(est: dict) -> set[float]:
+    """客先にも出している費用の数（円）。"""
+    return {round(v) for c in mask_costs(est.get("costs") or []) if isinstance(c, dict)
+            for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+
+
+def public_values(est: dict) -> set[float]:
+    """客先向けの文書で単金とみなす数（spec_check の K5 と公開の関門 tailor.public_gate が同じ判定を使う）。客先にも出している
+    費用の数と同じ数は見分けられないので除く。"""
+    return rate_values(est) - _shown_costs(est)
+
+
+def _word_re(w: str) -> re.Pattern:
+    """単金の言い方。全角と半角・語の中の空白の有無の違いを同じと読む。"""
+    return re.compile(r" ?".join(re.escape(x) for x in money.flat(w).split(" ")))
+
+
+RATE_WORD_RES = [(w, _word_re(w)) for w in RATE_WORDS]
+
+
 def rate_hits(text: str, values: set[float]) -> list[str]:
-    """文の中の単金らしいもの（言い方と数）。"""
-    hits = [w for w in RATE_WORDS if w in text]
+    """文の中の単金らしいもの（言い方と数）。数は書き方によらず円にして比べる（tools/money.py）。除くのは、数える物の名詞が直に
+    続く数（160 万件）だけで、月・人・時間が続く数（160 万 月額）は単金と読む。"""
+    t = money.flat(text)
+    hits = [w for w, rx in RATE_WORD_RES if rx.search(t)]
+    if not values:
+        return hits
+    said = money.yen_values(t)
     for v in values:
-        for form in {f"{v:,}", str(v)}:
-            if re.search(rf"(?<![\d,.]){re.escape(form)}(?![\d,])", text):
-                hits.append(f"{v:,}")
-                break
+        plain = (m for form in {f"{v:,}", str(v)} for m in re.finditer(rf"(?<![\d,.]){re.escape(form)}(?![\d,])", t))
+        if v in said or any(not money.counted(t, m.end()) for m in plain):
+            hits.append(f"{v:,}")
+    return hits
+
+
+# 公開に出す案件概要に出してよい金額の元: 客先向けの文書（要件定義書・用語集・RFP 対応表・PJ 計画書の目的と目標）に出る原本の文。
+# 設計の実行の記録・改版の記録・決定・リスクの文にだけある金額は、出してよいと決まっていないので通さない
+PUBLIC_MONEY = (("rfp-items.yaml", ()), ("scope.yaml", ()), ("business-requirements.yaml", ()), ("glossary.yaml", ()),
+                ("plan.yaml", ("purpose", "project_goals")))
+SHOWN_KEYS = {"scope_basis", "method", "cost_basis", "costs"}   # 見積の原本のうち客先向けの文書に出る節。知らない鍵の中の額は出してよい額に数えない
+# 公開に出す文で、同じ文か表の行に数・率があれば止める語（案件概要だけ。客先向けの要件には「値引き 10%」のような業務の決まりがある）
+SECRET_WORDS = re.compile(r"単金|人[月日時] ?(?:の|あたりの?|当たりの?)? ?単価|単価.{0,4}人[月日時]|原価|粗利|(?<!不)利益|マージン|値引|"
+                          r"見積(?:もり)?の?(?:総額|合計|金額|額)")
+
+# 金額だと分かる語。同じ文か表の行にある万・億の数は、円が無くても円の付いた数と同じに扱う（消費・費やすは金額の語でない）
+MONEY_WORDS = re.compile(r"[月日]額|人[月日]|単価|(?<!消)費(?!や)|予算|総額|合計|提示額|原価|[万億] ?で ?(?:受け|請け|引き受け|頼|契約|発注|委託)")
+
+
+def _texts_in(v):
+    if isinstance(v, dict):
+        for x in v.values():
+            yield from _texts_in(x)
+    elif isinstance(v, list):
+        for x in v:
+            yield from _texts_in(x)
+    elif isinstance(v, str):
+        yield v
+
+
+def secret_values(est: dict) -> set[int]:
+    """公開に出してはいけない額（円）: 単金に加えて、原価・粗利・積み・提示額の目安と、見積の合計（計画値・算出）・算出の内訳。"""
+    m = internal_model(est)
+    calc_ = est.get("calculated") if isinstance(est.get("calculated"), dict) else {}
+    vals = {m["plan_amount"], m["calc"]["amount"], num(calc_.get("amount"))}
+    vals |= {v["amount"] for v in m["calc"]["by_phase"].values()}
+    vals |= {num(r.get("amount")) for k in ("by_phase", "by_type") for r in calc_.get(k) or [] if isinstance(r, dict)}
+    vals |= internal_values(est, m["plan_amount"])
+    return {round(v) for v in vals if v and v >= 10000} | public_values(est)
+
+
+def _estimate_for_public(root: pathlib.Path) -> tuple[dict, str]:
+    """(見積の原本, 比べられない理由)。名前の違う見積（estimate.yml など）しか無いときは、「見積が無い」とみなさない。"""
+    path = est_path(root)
+    if path.is_file():
+        est = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return (est if isinstance(est, dict) else {}), ""
+    odd = [p.name for p in (pathlib.Path(root) / "docs").rglob("*") if re.fullmatch(r"(?i)estimate.*\.ya?ml", p.name) and "templates" not in p.parts]
+    return {}, f"見積の原本（{DEFAULT_EST}）が無く、似た名前の {'・'.join(sorted(odd))} がある。名前を直さないと単金と比べられない" if odd else ""
+
+
+def public_hits(root: pathlib.Path, text: str) -> list[str]:
+    """公開に出す社内向けの文書（案件概要）の本文（HTML のままでよい）にある、載せてはいけない金額。決まりは 2 つ。
+    (a) 単金・原価・粗利・見積の合計と同じ値の数は、書き方や続く語に依らず止める（数える物の名詞が直に続く数だけ除く）
+    (b) SECRET_WORDS の語と同じ文か表の行にある数と率は止める。通貨の付いた数と、MONEY_WORDS の語と同じ文にある万・億の数は、
+        客先向けの文書に出ている額でなければ止める（万・億に数え方の言葉が直に続く「6 万人」「3 万件」は除く）
+    原本が読めない・見積が見つからないときは比べられないので止める。"""
+    try:
+        est, why = _estimate_for_public(root)
+        if why:
+            return [why]
+        shown = [t for w, t in customer_texts(est) if re.split(r"[.\[]", w)[0] in SHOWN_KEYS]
+        for name, keys in PUBLIC_MONEY:
+            for p in sorted((pathlib.Path(root) / "docs/01-requirements").rglob(name)):
+                doc = yaml.safe_load(p.read_text(encoding="utf-8"))
+                doc = {k: doc.get(k) for k in keys} if keys and isinstance(doc, dict) else doc
+                shown += list(_texts_in(doc))
+        secret = secret_values(est)
+    except (OSError, UnicodeDecodeError, yaml.YAMLError, TypeError, ValueError, KeyError, AttributeError) as ex:
+        return [f"見積か要件の原本が読めず、金額を確かめられない（{type(ex).__name__}）"]
+    ok = {("USD" if c.get("currency") == "USD" else "円", v) for c in mask_costs(est.get("costs") or []) if isinstance(c, dict)
+          for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    ok |= {(x.currency or "円", v) for t in shown for x in money.numbers(t) if x.currency or re.search("[万億]", x.form) for v in x.values}
+    hits: list[str] = []
+    for s in money.sentences(text):
+        hits += [w for w, rx in RATE_WORD_RES if rx.search(s)]
+        near, money_said = SECRET_WORDS.search(s), MONEY_WORDS.search(s)
+        for x in money.numbers(s, is_flat=True):
+            same = sorted(secret.intersection(x.values)) if x.currency in ("", "円") and not x.counted else []
+            if same:
+                hits.append(f"{int(same[0]):,}")
+            elif near and not x.counted and not x.loose:
+                hits.append(f"{near[0]}…{x.form}")
+            elif ((x.currency or (money_said and re.search("[万億]", x.form) and not (x.counted or x.people)))
+                  and not any((x.currency or "円", v) in ok for v in x.values)):
+                hits.append(x.form)
     return hits
 
 

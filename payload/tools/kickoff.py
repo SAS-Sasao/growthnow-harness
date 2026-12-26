@@ -394,6 +394,13 @@ def has_name(it: dict) -> bool:
     return filled(it.get("name")) and not MASKED.match(str(it.get("name")).strip())
 
 
+def unmarked_names(st) -> bool:
+    """参画者の表に名前のある人が 1 人でもいて、架空の印（meta.names）が無いか。印は表に 1 つで、人の行の印は数えない。
+    検査 PK6 と、Pages の公開の守り（build_pages.names_gap）が同じこの関数で決める。"""
+    meta = st.get("meta") if isinstance(st, dict) and isinstance(st.get("meta"), dict) else {}
+    return any(has_name(it) for it in _items(st if isinstance(st, dict) else {})) and str(meta.get("names") or "").strip() != NAMES_MARK
+
+
 def person_name(it: dict) -> str:
     """表に出す名前。分からない人は空にせず「部署・役割（名前は未確認）」。"""
     if has_name(it):
@@ -413,10 +420,10 @@ def names_by_id(st) -> dict[str, str]:
     return {str(it.get("id")): person_name(it) for it in _items(st) if it.get("id")}
 
 
-def visibility(root: pathlib.Path, run=None, env=None) -> tuple[bool | None, str]:
+def visibility(root: pathlib.Path, run=None, env=None, asked: str = "") -> tuple[bool | None, str]:
     """リポジトリが非公開か（True・False・None は分からない）と、どう確かめたか・分からなかった理由と次の手。
     1. CI の event（GITHUB_EVENT_PATH）の repository.private（pull_request などの event にある。予定の実行の event には無い）
-    2. 無ければ gh（gh_rest の api で repos/{repo} の visibility。CI では GH_TOKEN が要る）
+    2. 無ければ gh（gh_rest の api で repos/{repo} の visibility。CI では GH_TOKEN が要る）。asked（owner/name）を渡せば、そのリポジトリに聞く
     分からないときは公開とみなす（実名を公開に出したら戻せないため）。"""
     import json
     import os
@@ -431,7 +438,7 @@ def visibility(root: pathlib.Path, run=None, env=None) -> tuple[bool | None, str
         if isinstance(repo, dict) and isinstance(repo.get("private"), bool):
             return repo["private"], "CI の event の repository.private"
     try:
-        got = gh_rest.api(pathlib.Path(root), run or gh_rest.sh, "repos/{repo}")
+        got = gh_rest.api(pathlib.Path(root), run or gh_rest.sh, f"repos/{asked}" if asked else "repos/{repo}")
         vis = str((got or {}).get("visibility") or "").strip().upper() if isinstance(got, dict) else ""
         if vis in ("PRIVATE", "INTERNAL", "PUBLIC"):
             return vis != "PUBLIC", "gh の visibility"
@@ -505,8 +512,7 @@ def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]
             out.append(("warn", "PK7.所属", f"KO.8 {who}: 所属（side）が無い。{SH_FILE} の items の {_join(it.get('id')) or who} の行に "
                                           f"side: 発注元 か side: 開発側 を書く（案: side: {org_layout.side_or_guess(it)}。部署と役割から推した。"
                                           "無いと体制図の左右に出ず、図の下の「所属が未記入」の枠に出る）"))
-    meta = st.get("meta") if isinstance(st, dict) and isinstance(st.get("meta"), dict) else {}
-    if any(has_name(it) for it in items) and str(meta.get("names") or "").strip() != NAMES_MARK:
+    if unmarked_names(st):
         priv, how = visibility(root) if private == AUTO else (private, "呼び出しの指定")
         if priv is False:
             out.append(("error", "PK6", f"stakeholders.yaml: 公開のリポジトリ（{how}）に、架空の印の無い参画者の名前がある。"

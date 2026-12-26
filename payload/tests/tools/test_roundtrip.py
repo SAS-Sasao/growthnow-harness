@@ -20,7 +20,7 @@ import spec_check
 import visual_check as V
 import yaml
 from test_doc_import import edit_pptx
-from test_review_sheet import PLAN_YAML, _fill, _log
+from test_review_sheet import PLAN_YAML, _fill
 
 
 @dataclasses.dataclass(frozen=True)
@@ -135,9 +135,7 @@ def rows_of(n: int) -> list[dict]:
              "answer": "直す", "handler": "要件定義チーム"} for i in range(n)]
 
 
-HEAD = {"reviewers": ["情シス"], "handlers": ["要件定義チーム"], "raised": "2027-04-13", "reviewed": "2027-04-12"}
-# 指摘の回が「レビューの記録」の客先の回を指していないと、社内と客先の振り分けができず取り込めない（RV16）
-LOG = [{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "date": "2027-04-12"}]
+HEAD = {"version": "0.1 版", "reviewers": [("情シス", 1)], "handlers": [("要件定義チーム", 2)], "raised": "2027-04-13", "reviewed": "2027-04-12"}
 
 
 @pytest.mark.parametrize("layout", [
@@ -204,7 +202,6 @@ def test_生成から取り込みの往復(tmp_path, layout):
         ledgers[did] = inbox[k] / templates[did].name
         shutil.copy(templates[did], ledgers[did])
         _fill(ledgers[did], HEAD, rows_of(n))
-        _log(ledgers[did], LOG)
     template_bytes = {did: t.read_bytes() for did, t in templates.items()}
     assert RS.main(["check", "--root", str(root), "--today", "2027-04-20"]) == 0
     assert RS.main(["import", "--root", str(root), "--today", "2027-04-20", "--apply", "--no-render"]) == 0

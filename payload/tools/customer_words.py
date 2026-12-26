@@ -7,6 +7,7 @@
 - 見ないもの: 目録（docs/documents.yaml）の向き先が社内の文書と内部管理の成果物、社内用の別のファイル（is_internal）。名前の頭の _ だけでは除かない。
   ファイルの情報（docProps・meta の指紋）と画像の中の字も見ない
 - 案件の語: docs/00-project/tailoring.yaml の words（add: 足す語、allow: 出してよい語。どちらも正規表現）
+- 案件概要（DOC-X05）だけは、はじめて参画する人が最初に読む頁なので、どの版（社内向け・名前の頭が _ の版）にも overview の語（原本・YAML など）を当てる
 """
 import functools
 import html
@@ -20,6 +21,7 @@ import source_yaml as yaml
 HERE = pathlib.Path(__file__).resolve().parent.parent
 FILE = "templates/standards/customer-words.yaml"   # 語の原本。案件に無ければ道具のある側のもの
 DEFINITION_DOC = "DOC-X04"   # この文書（成果物定義書）には definition の語も当てる
+OVERVIEW_DOC = "DOC-X05"     # この文書（案件概要）には overview の語を、公開に出さない版（名前が _ で始まる）にも当てる
 PARTS = {".docx": ("word/document.xml", "word/comments", "word/header", "word/footer", "word/footnotes"),
          ".pptx": ("ppt/slides/slide", "ppt/notesSlides/", "ppt/comments"),
          ".xlsx": ("xl/sharedStrings.xml", "xl/worksheets/sheet", "xl/comments", "xl/threadedComments")}
@@ -38,7 +40,7 @@ TEAM_SOURCES = (("docs/01-requirements/02-business/stakeholders.yaml", "items", 
 @functools.lru_cache(maxsize=None)
 def _patterns(path: pathlib.Path) -> dict[str, re.Pattern]:
     groups = yaml.safe_load(path.read_text(encoding="utf-8"))
-    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition")}
+    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition", "overview") if k in groups}
     words["team"] = list(groups["all"].get(TEAMS) or [])
     words["broken"] = [w for ws in (groups.get("broken") or {}).values() for w in ws]
     return {k: re.compile("|".join(f"(?:{w})" for w in ws) or r"(?!)") for k, ws in words.items()}
@@ -114,6 +116,13 @@ def project_words(root: pathlib.Path | None) -> tuple[re.Pattern | None, re.Patt
     except OSError:
         st = None
     return _project_words(path, st.st_mtime_ns, st.st_size) if st else (None, None)
+
+
+def overview_words(text: str, root: pathlib.Path | None = None) -> list[str]:
+    """案件概要の文にある、はじめて参画する人に通じない作り方の語。"""
+    path = pathlib.Path(root) / FILE if root else HERE / FILE
+    rx = _patterns(path if path.is_file() else HERE / FILE).get("overview") or _patterns(HERE / FILE)["overview"]
+    return sorted({m.group(0) for m in rx.finditer(str(text))})
 
 
 def _pats(root: pathlib.Path | None) -> dict[str, re.Pattern]:
@@ -206,10 +215,13 @@ def scan(out: pathlib.Path, internal: set[str] = frozenset(), root: pathlib.Path
     inside = internal_ids(root)
     for path in sorted(out.rglob("*")):
         rel = path.relative_to(out)
+        over = overview_words(text_of(path), root) if path.suffix == ".html" and path.name.lstrip("_").split("_")[0] == OVERVIEW_DOC else []
+        if over:
+            hits[rel.as_posix()] = over
         if path.suffix not in (".html", *PARTS, *ASSETS) or path.name.startswith("~$") or is_internal(rel, internal, inside):
             continue
         text = text_of(path)
         words = find(text, root, path.name.split("_")[0] == DEFINITION_DOC) + broken(text, root)
         if words:
-            hits[rel.as_posix()] = words
+            hits[rel.as_posix()] = sorted({*words, *over})
     return hits

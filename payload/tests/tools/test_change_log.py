@@ -181,4 +181,4 @@ def test_PJ_計画書の台帳の列は_Excel_と同じで_原本に書いた前
     old = {"management": {"issue_change": {"ledger": {"where": "共有の場", "columns": ["番号", "影響（工数・日程・費用）"]}}}}
     lg = PM.mgmt_conf("issue_change", old)["ledger"]
     assert lg["columns"] == cols and lg["where"] == "共有の場"
-    assert PM.FINDING_COLUMNS == [c[1] for c in RS.COLS] and "工数" not in "".join(PM.FINDING_HEADER)
+    assert PM.FINDING_COLUMNS == [c[1] for c in RS.COLS] and PM.FINDING_HEADER == [h[1] for h in RS.HEAD_FIELDS]

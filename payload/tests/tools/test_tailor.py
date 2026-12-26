@@ -120,6 +120,9 @@ def test_原本の誤りと理由の無い値を指摘する(tmp_path):
                  "only の nothing", "DOC-P01 の行が 2 つ", "知らない作業 は作業の一覧に無い"):
         assert word in text, word
     assert ("warn", "Q4.理由") in {(lv, c) for lv, c, _ in got}
+    # 社内向けの文書を理由と決めた日なしで Pages に出す行は、警告でなくエラー（統括 2026-12-25。社内向けを出せる形にしたので、
+    # 黙って公開しないよう、理由と決めた日の無い行は止める）
+    assert [lv for lv, c, m in got if c == "Q4" and m.startswith("DOC-P90 は社内向け")] == ["error"]
     assert values(root)["DOC-P01"]["create"] == "作成する" and values(root)["DOC-P90"]["pages"] == "出さない"   # 誤りの値は効かせない
     p.write_text("items: [", encoding="utf-8")
     assert [(lv, c) for lv, c, _ in tailor.check(root, {})] == [("error", "Q4")]

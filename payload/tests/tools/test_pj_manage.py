@@ -227,8 +227,8 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     titles = [s.shapes.title.text for s in prs.slides if s.shapes.title is not None]
     body = [t for t in titles if t not in ("この文書について", "この文書の位置づけ", "改版履歴") and not t.startswith(("PJ 計画書", "目次"))]
     assert body[1].startswith("PJ の目標と達成基準")   # 章扉の次
-    # 文書の作り（docstruct）: 運営の枚も目次と見出しが合い、読み方の文（冒頭の文）は 1 枚に 1 つ、文の無い枚は無い
-    assert rs.toc_mismatches(prs) == [] and rs.bare_slides(prs) == []
+    # 文書の作り（docstruct）: 運営の枚も目次と見出しが合い、読み方の文（冒頭の文）は 1 枚に 1 つ、文の無い枚は要点の文を待つ続きの枚だけ
+    assert rs.toc_mismatches(prs) == [] and {w["slide"] for w in rs.bare_slides(prs)} <= {n for n, _ in res["points"]["empty"]}
     heads = {sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.name == "見出し"}
     assert {h.split(" ", 1)[1] for h in heads} >= {"PJ の目標と達成基準", "品質管理", "エスカレーション", "文書管理", "レビュー管理"}
     assert all(sum(sh.name == "冒頭の文" for sh in s.shapes) <= 1 for s in prs.slides)
@@ -248,7 +248,7 @@ def test_スライドは目標を最初に置き_運営の記載事項を残り_
     assert not any(re.match(r"WBS のガント", t) for t in titles)   # 詳細の WBS（下の段のガント）は出さない
 
 
-def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_があれば読み方の文は_1_つ(tmp_path):
+def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_は最初の枚だけに出る(tmp_path):
     pytest.importorskip("pptx")
     import render_slides as rs
     from pptx import Presentation
@@ -275,9 +275,11 @@ def test_運営の枚の続きの枚も同じ目次の項目_対応表の_lead_�
     assert {next(sh.text_frame.text for sh in s.shapes if sh.name == "見出し") for s in q} == {next(
         sh.text_frame.text for sh in q[0].shapes if sh.name == "見出し")}       # 続きの枚も同じ目次の項目
     assert rs.toc_mismatches(prs) == []
-    for s in q:   # 対応表の lead が読み方の文になり、生成器の読み方の文と二重にならない
-        leads = [sh.text_frame.text for sh in s.shapes if sh.name == "冒頭の文"]
-        assert leads == ["品質の目標と判定の基準を示す。"]
+    # 対応表の lead が読み方の文になり、生成器の読み方の文と二重にならない。続きの枚では繰り返さず、要点の文を待つ枚に数える
+    leads = [[sh.text_frame.text for sh in s.shapes if sh.name == "冒頭の文"] for s in q]
+    assert leads == [["品質の目標と判定の基準を示す。"]] + [[]] * (len(q) - 1)
+    nos = [n for n, s in enumerate(prs.slides, 1) if s.shapes.title is not None and s.shapes.title.text.startswith("品質管理")]
+    assert set(nos[1:]) <= {n for n, _ in res["points"]["empty"]}
 
 
 def test_品質管理の節は客先の指摘の扱いを節_客先レビューの指摘_に任せ_空の節には付けない():
@@ -303,14 +305,14 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     import review_sheet
     assert pm.FINDING_STATES == tuple(review_sheet.STATUSES)                      # 状態は台帳の対応ステータスと同じ
     assert pm.FINDING_COLUMNS == [c[1] for c in review_sheet.COLS]                # 記載する項目は台帳の列の見出しと同じ
-    assert pm.FINDING_HEADER == [h[1] for h in review_sheet.HEAD_FIELDS]          # ヘッダの欄も台帳と同じ（2026-12-21）
+    assert pm.FINDING_HEADER == [h[1] for h in review_sheet.HEAD_FIELDS]          # 上の欄も台帳と同じ（2026-12-21）
     plan = _plan()
     plan["meetings"] = [{"name": "要件定義の定例"}, {"name": "ステアリング会議"}]
     assert [r["step"] for r in pm.section_rows("findings", "flow", plan)] == ["起票", "回答・修正", "客先の確認", "完了"]
     rows = {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan)}
     assert rows["台帳"] == "レビュー指摘表（Excel）" and rows["成果物"] == "DOC-P15" and "対応しない" in rows["状態"]
     assert rows["置き場所"] == "成果物ごとに 1 ファイル。共有の場（SharePoint。PJ のサイト）で発注元と回す"   # オーナーの決め（12-20 夜）。場の名前は文書管理の place
-    assert rows["ヘッダの欄（表の上）"].startswith("レビュー者（発注元）・起票日") and "発注元" in rows["書く側の色"]
+    assert rows["上の欄（表の上）"].startswith("対象の成果物・対象の版・起票日・レビュー日・完了日・結論・レビュー者（発注元）") and "発注元" in rows["書く側の色"]
     assert "台帳を定期に確かめ（" in rows["台帳の起票と確認"] and "レビュー指摘の集計" in rows["台帳の起票と確認"] and "リポジトリ" not in " ".join(rows.values())   # 作る側の手順は出さない
     plan2 = copy.deepcopy(plan)
     plan2["management"]["documents"] = {}   # 場の名前が無ければ「SharePoint 等」
@@ -318,7 +320,7 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
         "成果物ごとに 1 ファイル。共有の場（SharePoint 等）で発注元と回す"
     part4 = render.body_html("docs/01-requirements/04-plan/plan.yaml", plan, part={"keys": ["management"]})
     text = re.sub(r"<[^>]+>", " ", part4)
-    for t in ("客先レビューの指摘", "レビュー指摘表（Excel）", "DOC-P15", "客先の確認", "ヘッダの完了日", "残り（完了・対応しない以外の指摘）が 0 件",
+    for t in ("客先レビューの指摘", "レビュー指摘表（Excel）", "DOC-P15", "客先の確認", "上の欄の完了日", "残り（完了・対応しない以外の指摘）が 0 件",
               "WBS とのつながり", "要件定義の定例"):
         assert t in text, t
     for t in ("GitHub", "Issues"):
@@ -334,12 +336,14 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     assert any(d["id"] == "DOC-P15" for d in cat["documents"])                    # 計画書が指す台帳は目録にある
 
 
-def test_指摘の管理の定例で見るものは_レビューの記録の工数で_台帳のヘッダの工数ではない():
-    """レビューの工数は「レビューの記録」（1 行 = 1 人 × 1 回 × 1 作業）に残し、集計して見る。台帳のヘッダの工数は集計の元にしない。"""
+def test_指摘の管理は_指摘のシートの上の欄に人ごとの工数を書き_定例で集計を見る():
+    """レビューの記録は指摘のシートが兼ねる。工数は名前の左の欄に、発注元と開発側の両方が人ごとに書く。"""
     plan = _plan()
     plan["meetings"] = [{"name": "要件定義の定例"}]
-    text = pm.mgmt_default("findings", plan)["review"]
-    for t in ("レビューの記録に発注元と開発側の工数を残し", "要件定義の定例で回・人・所属ごとの集計と指摘の密度を見る", "残り（完了・対応しない以外）の件数"):
-        assert t in text, t
-    for t in ("ヘッダ", "レビュー工数", "対応工数"):
-        assert t not in text, t
+    d = pm.mgmt_default("findings", plan)
+    for t in ("発注元と開発側の人ごとの工数を残し", "要件定義の定例で人・所属ごとの集計", "残り（完了・対応しない以外）の件数"):
+        assert t in d["review"], t
+    every = str(d)
+    assert "名前の左の欄" in every and "2 回目" in every
+    for t in ("レビューの記録に", "「レビューの記録」", "回の結論", "1 人 × 1 回 × 1 作業"):
+        assert t not in every, t

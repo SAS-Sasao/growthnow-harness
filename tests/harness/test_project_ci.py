@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import re
 import subprocess
 import pathlib
 
@@ -235,6 +236,16 @@ def test_PR_で_画面のプログラムの型の確かめと組み立てをす�
     assert any("actions/setup-node" in s.get("uses", "") for s in job["steps"])
     run = runs(job)
     assert "src/web/package.json" in run and "npm ci" in run and "npm run typecheck" in run and "npm run build" in run
+
+
+def test_案件のテストの前に_決めた版の_Node_を入れる():
+    """画面の計算（.ts）の単体の試験は、Node が型を外して読む。実行環境に初めから入っている版に頼らない。"""
+    steps = load("ci.yml")["jobs"]["app"]["steps"]
+    at = next((i for i, s in enumerate(steps) if "actions/setup-node" in s.get("uses", "")), None)
+    assert at is not None and at < next(i for i, s in enumerate(steps) if s.get("name") == "案件のテスト")
+    assert re.fullmatch(r"actions/setup-node@[0-9a-f]{40}", steps[at]["uses"])
+    assert re.fullmatch(r"24\.\d+\.\d+", steps[at]["with"]["node-version"])      # 版は 3 つ目の数まで固定。大きい版は web と同じ
+    assert not set(steps[at]) & {"if"} and "cache" not in steps[at]["with"]        # Node を使わない案件でも落ちない
 
 
 NIGHTLY = ("tools", "checks", "screen")

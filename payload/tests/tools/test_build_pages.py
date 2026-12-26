@@ -1,5 +1,9 @@
+import subprocess
 from pathlib import Path
 
+import yaml
+
+import build_pages
 from build_pages import build
 
 
@@ -43,3 +47,142 @@ def test_社内向けの頁は_Pages_に出さない(tmp_path):
     build(main, [("2", pr, "要件定義")], out)
     assert not (out / "_trace.html").exists() and not (out / "pr/2/_trace.html").exists()
     assert (out / "pr/2/DOC-R01.html").exists()
+
+
+def _answers(visibility: str, pages_public: str):
+    """gh api の答えを決めた run（空なら失敗の終了コード）。"""
+    def run(cmd, **kw):
+        out = pages_public if any("/pages" in c for c in cmd) else visibility
+        return subprocess.CompletedProcess(cmd, 0 if out else 1, stdout=out + "\n" if out else "", stderr="")
+    return run
+
+
+def test_BP_UT_01_サイトが非公開と言えるのはリポジトリもサイトも非公開のときだけ():
+    assert build_pages.site_private("o/r", run=_answers("private", "false")) is True
+    assert build_pages.site_private("o/r", run=_answers("internal", "false")) is True
+    assert build_pages.site_private("o/r", run=_answers("public", "false")) is False
+    assert build_pages.site_private("o/r", run=_answers("private", "true")) is False
+    assert build_pages.site_private("o/r", run=_answers("private", "")) is False
+    assert build_pages.site_private("o/r", run=_answers("", "false")) is False
+    assert build_pages.site_private("", run=_answers("private", "false")) is False
+
+
+def test_BP_UT_02_非公開のサイトでだけ一覧にある社内向けの頁を載せる(tmp_path):
+    main = _site(tmp_path, "main", "承認済み")
+    pr = _site(tmp_path, "pr", "レビュー中")
+    for d in (main, pr):
+        (d / "10").mkdir()
+        (d / "10" / "_DOC-P19_g.html").write_text("<html><body>guide</body></html>", encoding="utf-8")
+        (d / "_trace.html").write_text("<html><body>trace</body></html>", encoding="utf-8")
+        (d / build_pages.LIST).write_text("10/_DOC-P19_g.html\n../secret.html\n/etc/passwd\n", encoding="utf-8")
+    (tmp_path / "secret.html").write_text("x", encoding="utf-8")
+    out = tmp_path / "_site"
+    build(main, [("2", pr, "要件定義")], out, private=True)
+    assert (out / "10/_DOC-P19_g.html").exists() and (out / "pr/2/10/_DOC-P19_g.html").exists()
+    assert "プレビュー" in (out / "pr/2/10/_DOC-P19_g.html").read_text(encoding="utf-8")
+    assert not (out / "_trace.html").exists() and not (out / build_pages.LIST).exists()
+    assert not (out / "secret.html").exists() and not (out / "etc").exists()   # 外を指す行は載せない
+    out2 = tmp_path / "_site2"
+    build(main, [("2", pr, "要件定義")], out2)
+    assert not (out2 / "10/_DOC-P19_g.html").exists() and not (out2 / "pr/2/10/_DOC-P19_g.html").exists()
+
+
+def test_BP_UT_03_renderの一覧は社内向けでpagesが出すの文書だけ():
+    import render
+    written = [({"id": "DOC-P19", "audience": "社内", "pages": "出す"}, ["10/_DOC-P19_g.html"]),
+               ({"id": "DOC-P90", "audience": "社内"}, ["10/_DOC-P90_e.pptx"]),
+               ({"id": "DOC-P01", "pages": "出す"}, ["10/DOC-P01_p.html"])]
+    assert render.pages_internal(written) == ["10/_DOC-P19_g.html"]
+
+
+TABLE = "docs/01-requirements/02-business/stakeholders.yaml"
+MARKED = "meta: {names: fictional}\nitems: [{id: SH-01, name: 山田 花子}]\n"
+UNMARKED = "meta: {title: 参画者}\nitems: [{id: SH-01, name: 山田 花子}]\n"
+
+
+def _case(tmp: Path, name: str, table: str | None) -> Path:
+    """案件の写し（deliverables と参画者の表）。返すのは deliverables。"""
+    if table is not None:
+        (tmp / name / TABLE).parent.mkdir(parents=True)
+        (tmp / name / TABLE).write_text(table, encoding="utf-8")
+    return _site(tmp / name, "deliverables", name)
+
+
+def _cli(monkeypatch, tmp: Path, private: bool | None, main: Path, *previews: tuple[str, Path], site: bool = False) -> tuple[int, Path]:
+    import kickoff
+    monkeypatch.setattr(kickoff, "visibility", lambda *a, **k: (private, "試験の答え"))
+    monkeypatch.setattr(build_pages, "site_private", lambda repo, **k: site)
+    out = tmp / "_site"
+    args = [x for n, p in previews for x in ("--preview", f"{n}={p}:題 {n}")]
+    return build_pages.main_cli(["--main", str(main), *args, "--out", str(out), "--repo", "o/r"]), out
+
+
+def _why(tmp: Path, name: str, table: str | None, revisions: str | None = None) -> str:
+    root = _case(tmp, name, table).parent
+    if revisions is not None:
+        (root / "docs/00-project").mkdir(parents=True, exist_ok=True)
+        (root / "docs/00-project/revisions.yaml").write_text(revisions, encoding="utf-8")
+    return build_pages.names_gap(root)
+
+
+def test_BP_UT_04_架空の印が無い理由を返す(tmp_path):
+    def why(name, table):
+        return _why(tmp_path, name, table)
+    assert why("ok", MARKED) == ""
+    assert "印（meta.names: fictional）が無い" in why("no", UNMARKED)
+    assert "印（meta.names: fictional）が無い" in why("row", "items: [{id: SH-01, name: 山田 花子, names: fictional}, {id: SH-02, name: 佐藤 一郎}]\n")
+    assert "読めない" in why("broken", "meta: {names: fictional\nitems: [")
+    assert "読めない" in why("shape", "items: [山田 花子]\n") and "読めない" in why("shape2", "山田 花子\n")   # 中の名前を確かめられない形
+
+
+def test_BP_UT_08_名前のある人が1人もいなければ止めない(tmp_path):
+    assert _why(tmp_path, "role", "items: [{id: SH-01, role: 業務の担当}]\n") == ""
+    assert _why(tmp_path, "mask", "items: [{id: SH-01, role: 業務の担当, name: P-07}, {id: SH-02, name: 調整中}]\n") == ""
+    assert _why(tmp_path, "zero", "items: []\n") == ""
+    (tmp_path / "none/docs").mkdir(parents=True)
+    assert _why(tmp_path, "none", None) == ""
+    assert "docs/" in _why(tmp_path, "nodocs", None)   # 原本ごと無ければ、名前があるか分からない（文書だけを取り出したプレビュー）
+    assert "印（meta.names" in _why(tmp_path, "one", "items: [{id: SH-01, name: P-07}, {id: SH-02, name: 山田 花子}]\n")
+
+
+REC = "revisions:\n  - {version: req/v1, approved_by: %s, changes: [{by: %s, reviewed_by: %s, summary: 初版}]}\n"
+
+
+def test_BP_UT_09_改版の記録に直に書いた表に無い名前を見る(tmp_path):
+    for i, who in enumerate([("田中 実", "SH-01", "SH-01"), ("SH-01", "田中 実", "SH-01"), ("SH-01", "SH-01", "[SH-01, 田中 実]")]):
+        for j, table in enumerate([MARKED, "items: []\n", None]):   # 印は表の人の分だけ。表が空でも抜けない
+            got = _why(tmp_path, f"c{i}{j}", table, REC % who)
+            assert "revisions.yaml" in got and "req/v1" in got and "田中" not in got
+    assert _why(tmp_path, "ok", MARKED, REC % ("開発側の PM", "SH-01", "SH-01")) == ""
+    assert "読めない" in _why(tmp_path, "bad", MARKED, "revisions: [")
+
+
+def test_BP_UT_05_印の無い確認依頼はそのプレビューだけを外す(tmp_path, monkeypatch, capsys):
+    main, good, bad = _case(tmp_path, "main", MARKED), _case(tmp_path, "good", MARKED), _case(tmp_path, "bad", UNMARKED)
+    rc, out = _cli(monkeypatch, tmp_path, False, main, ("2", good), ("3", bad))
+    assert rc == 0 and (out / "DOC-R01.html").exists() and (out / "pr/2/DOC-R01.html").exists() and not (out / "pr/3").exists()
+    said = capsys.readouterr().out
+    assert "::warning" in said and "No.3" in said and "No.2" not in said
+    assert 'href="pr/3/"' not in (out / "index.html").read_text(encoding="utf-8")
+
+
+def test_BP_UT_06_mainに文書が無ければ参画者の表を見ない(tmp_path, monkeypatch):
+    rc, out = _cli(monkeypatch, tmp_path, False, tmp_path / "main" / "deliverables", ("2", _case(tmp_path, "good", MARKED)))
+    assert rc == 0 and (out / "pr/2/DOC-R01.html").exists()
+
+
+def test_BP_UT_07_非公開のリポジトリでもサイトが非公開と確かめられなければ止める(tmp_path, monkeypatch, capsys):
+    main = _case(tmp_path, "main", UNMARKED)
+    rc, out = _cli(monkeypatch, tmp_path, True, main)
+    said = capsys.readouterr().err
+    assert rc == 1 and not (out / "DOC-R01.html").exists()
+    assert "names: fictional" in said and "サイトを非公開" in said and "伏せ字" in said   # 直し方の 3 つ
+    rc, _ = _cli(monkeypatch, tmp_path, True, main, site=True)
+    assert rc == 0 and (out / "DOC-R01.html").exists()
+
+
+def test_仕様のidが全部試験にある():
+    spec = yaml.safe_load((Path(__file__).parent / "specs" / "build_pages.yaml").read_text(encoding="utf-8"))
+    names = Path(__file__).read_text(encoding="utf-8")
+    for it in spec["items"]:
+        assert f"test_{it['id'].replace('-', '_')}_" in names, it["id"]

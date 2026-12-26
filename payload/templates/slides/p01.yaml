@@ -442,6 +442,8 @@ slides:
     label: 未決の問い
     source: docs/01-requirements/01-requests/scope.yaml
     path: items
+    open_only: true   # もう決まった論点は出さない（範囲の図と同じ判定。tools/req_model.py の open_points）
+    if_none: 決まっていない問いは無い
     columns:
       - {key: id, label: ID, width: 0.7}
       - {key: question, label: 問い, width: 5.6}

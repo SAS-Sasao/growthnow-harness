@@ -27,8 +27,8 @@ def random_flow(seed: int) -> dict:
     return {"id": "BP-01", "name": "受注", "flow": {"trigger": "注文", "steps": steps, "outcomes": [{"id": "OC-1", "label": "完了"}]}}
 
 
-def slides(seed: int):
-    lanes, nodes, edges, _ = rs.parse_flow(random_flow(seed), SHS, None)
+def slides(seed: int, shs=None):
+    lanes, nodes, edges, _ = rs.parse_flow(random_flow(seed), shs or SHS, None)
     prs = Presentation()
     for items, _, _ in rs.flow_pages(lanes, nodes, edges, rs.MARGIN, rs.BODY_TOP, rs.W - 2 * rs.MARGIN, rs.FIG_BOTTOM - rs.BODY_TOP):
         s = prs.slides.add_slide(prs.slide_layouts[6])
@@ -121,6 +121,28 @@ def test_引き直した図の条件の札は_区分の帯の上とレーン名�
         top = min(sh.top for sh in s.shapes if sh.name.startswith("レーン:"))
         out = [(sh.left, sh.top) for sh in s.shapes if sh.name == "条件" and (sh.left + rs.Inches(0.03) < head or sh.top + rs.Inches(0.03) < top)]
         assert out == []
+
+
+def test_条件の札は_社外と社内を分ける太い線に重ならない():
+    shs = {**SHS, "SH-01": {"id": "SH-01", "role": "得意先の担当者", "side": "発注元の取引先"}}
+    hit, n = [], 0
+    for seed in range(1, 41):
+        for k, s in enumerate(slides(seed, shs)):
+            rules = [sh for sh in s.shapes if sh.name == "社外と社内の境"]
+            for lb in (sh for sh in s.shapes if sh.name == "条件"):
+                n += bool(rules)
+                hit += [(seed, k, lb.text_frame.text) for r in rules if lb.top + rs.Inches(0.03) < r.top < lb.top + lb.height - rs.Inches(0.03)]
+    assert n > 20 and hit == []
+
+
+def test_置き直した条件の札は_ひし形の斜めの辺にもかからない():
+    """出口の札が太い線に当たるとき、ひし形の脇の空いた所でなく、線を越えた先か横へ置く。"""
+    a, b = rs.Inches(0.5), rs.Inches(0.5)
+    box = {"x": 0, "y": 0, "w": 2 * a, "h": 2 * b, "shape": "diamond"}
+    assert rs._in_diamond((a, b, a + 10, b + 10), box)
+    assert rs._in_diamond((a, int(1.6 * b), 2 * a, 2 * b), box)              # 下の角の右: 斜めの辺にかかる
+    assert not rs._in_diamond((int(1.8 * a), int(1.8 * b), 3 * a, 3 * b), box)   # 四角の隅は空いている
+    assert not rs._in_diamond((a, b, a + 10, b + 10), dict(box, shape="rect"))
 
 
 def detoured_on_page(monkeypatch, seed):

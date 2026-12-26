@@ -4,6 +4,11 @@ revisions:
   date: '2026-12-19'   # 省くとタグの日付
   docs:   # 省くと同じ頭（req・spec）の全部の文書
   - DOC-R01
-  summary: ここに記載概要を書く
-  approved_by: SH-01   # 人の ID（呼び名で出る）か役割の名前
-  kind: 誤字・体裁   # 内容 / 誤字・体裁。開発側の PM が決める
+  approved_by: SH-01   # 版に 1 つ。人の ID（名前で出る）か、参画者の表にある役割の名前
+  changes:   # 直した件ごとに 1 つ。1 つが改版履歴の 1 行になる
+  - by: SH-01
+    summary: ここに記載概要を書く
+    reviewed_by: SH-01
+    place: ここに置き場所を書く
+  kind: 内容   # 内容 / 誤字・体裁。開発側の PM が決める
+  reason: ここに理由を書く

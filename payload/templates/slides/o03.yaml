@@ -1,0 +1,94 @@
+document:
+  id: DOC-O03
+  title: 操作マニュアル（スライド）
+  file_name: 操作マニュアル
+slides:
+- type: chapter
+  title: はじめに
+- type: table
+  lead: 画面の入り方と、困ったときの問い合わせの窓口を示す。
+  title: この本の使い方
+  label: この本の使い方
+  source: docs/03-operations/user-manual.yaml
+  path: intro
+  columns:
+  - key: what
+    label: 項目
+    width: 3
+  - key: text
+    label: 内容
+    width: 9
+  detail: DOC-O03 第 1 部
+  source_label: user-manual.yaml の intro
+- type: chapter
+  title: したいことごとの操作
+- type: table
+  lead: したいことから、操作の頁を引く。
+  title: したいことの一覧 {n} 件
+  label: したいことの一覧
+  source: docs/03-operations/user-manual.yaml
+  path: items
+  columns:
+  - key: id
+    label: ID
+    width: 0.9
+  - key: name
+    label: したいこと
+    width: 4.4
+  - key: who
+    label: 行う人
+    width: 2.6
+  - key: process
+    label: 業務フロー
+    width: 2.4
+  - key: screens
+    label: 使う画面
+    width: 2.4
+  detail: DOC-O03 第 2 部
+  source_label: user-manual.yaml の items
+- type: item_tables
+  source: docs/03-operations/user-manual.yaml
+  path: items
+  rows: steps
+  title: '{name}'
+  label: したいことごとの手順
+  above:
+  - key: who
+    label: 行う人
+  - key: screens
+    label: 使う画面
+  columns:
+  - key: _no
+    label: 番号
+    width: 0.7
+  - key: do
+    label: 操作
+    width: 4.6
+  - key: expect
+    label: 画面の動き
+    width: 4.6
+  - key: note
+    label: 注意
+    width: 2.4
+  detail: DOC-O03 第 2 部
+  source_label: user-manual.yaml の items
+- type: chapter
+  title: 困ったとき
+- type: table
+  lead: 質問と答えを示す。
+  title: よくある質問 {n} 件
+  label: よくある質問
+  source: docs/03-operations/user-manual.yaml
+  path: faq
+  columns:
+  - key: question
+    label: 質問
+    width: 4.6
+  - key: answer
+    label: 答え
+    width: 5.4
+  - key: screens
+    label: 使う画面
+    width: 2.2
+  detail: DOC-O03 第 3 部
+  source_label: user-manual.yaml の faq

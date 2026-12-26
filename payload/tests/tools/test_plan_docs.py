@@ -347,7 +347,7 @@ def _case(tmp_path):
 
 @pytest.mark.parametrize("tmpl,checklist,fig_shape", [("t01.yaml", "test-plan.yaml", "V 字の工程"),
                                                       ("p03.yaml", "migration-plan.yaml", "判断の時刻")])
-def test_スライドは崩れず_記載事項を残り_0_で受け持ち_文の無い枚が無い(tmp_path, tmpl, checklist, fig_shape):
+def test_スライドは崩れず_記載事項を残り_0_で受け持ち_文の無い枚は要点の文を待つ続きの枚だけ(tmp_path, tmpl, checklist, fig_shape):
     pytest.importorskip("pptx")
     import render_slides as rs
     from pptx import Presentation
@@ -356,7 +356,7 @@ def test_スライドは崩れず_記載事項を残り_0_で受け持ち_文の
     assert res["issues"] == [], res["issues"][:3]
     assert res["coverage"][checklist]["missing"] == []
     prs = Presentation(res["path"])
-    assert rs.toc_mismatches(prs) == [] and rs.bare_slides(prs) == []
+    assert rs.toc_mismatches(prs) == [] and {w["slide"] for w in rs.bare_slides(prs)} <= {n for n, _ in res["points"]["empty"]}
     names = {sh.name.split(":")[0] for s in prs.slides for sh in s.shapes}
     assert fig_shape in names
     texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)

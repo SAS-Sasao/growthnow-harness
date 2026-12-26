@@ -169,7 +169,8 @@ def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
     assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02", "DOC-D04",   # I01・I02 はインフラ・D04 は移行設計（2026-12-20）
                        "DOC-P90",   # 社内用の見積内訳（2026-12-20 決定 96）
-                       "DOC-X04"}   # 成果物定義書（目録から作る）
+                       "DOC-X04",   # 成果物定義書（目録から作る）
+                       "DOC-O01", "DOC-O03"}   # 運用・保守設計書と操作マニュアル
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 
@@ -526,7 +527,9 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     st_text = " ".join(sh.text_frame.text for sh in st[0].shapes if sh.has_text_frame)
     assert "判断: 与信の限度を超えるか" in st_text and "① 超えない" in st_text and "誰が: 窓口" in st_text and "SH-02" not in st_text
     assert any(sh.name.startswith("判断") for sh in st[0].shapes)
-    assert "推定" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame) and "① 締めた" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame)
+    assert "◇ は分かれ目" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame) and "① 締めた" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame)
+    band = [next(sh.text_frame.text for sh in s.shapes if sh.name == "詳細と注記" and "◇" in sh.text_frame.text).replace("\v", "") for s in st]
+    assert "推定" not in band[0] and "判断の記載が無い" in band[1] and "推定" in band[1]   # 道具が推した分かれ目は、推定と断る
     assert "窓口" in cells and "SH-0" not in cells   # 会議体の出席の行は役割の呼び名（人は ID で見せない）
     # R02: 画面（想定）
     res = rs.render(case, tmp_path / "o2", MAPS["r02"], tpl)

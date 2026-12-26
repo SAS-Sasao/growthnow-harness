@@ -66,6 +66,8 @@
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
      N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml と、案件の tailoring.yaml の words。目録の向き先が社内の文書と内部管理は見ない）
+     N7 成果物の関連の図の更新漏れ: 図に箱が出るのに線が 1 本も無い文書・相手の箱も理由（map_reason）も無い map: false（エラー。
+     tools/map_lint.py。統括 2026-12-25）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
@@ -137,8 +139,9 @@
   E  文書の作り（目録）: E1 目的（purpose）か読む人（readers）が無い（冒頭の「この文書について」が書けない）/
      E2 HTML の章に冒頭の文（lead）が無い（表だけ・図だけの章になる）/ E3 feeds の行き先が目録に無い /
      E4 改版の記録（docs/00-project/revisions.yaml）が読めない・形が違う（エラー。全文書の改版履歴が空になるため）/
-        2 版目からの改訂の種別（内容・誤字・体裁）か承認者が無い・内容の改訂を発注元が承認していない・誤字・体裁だけの版に行や数字の差がある
-        （作業中は警告・フェーズゲートはエラー。--gate-name を渡すと、その版の記録が無いことも出す）
+        2 版目からの改訂の種別（内容・誤字・体裁）か承認者か改版者か改版した所かレビュー者が無い・内容の改訂を発注元が承認していない・誤字・体裁だけの版に行や数字の差がある
+        （作業中は警告・フェーズゲートはエラー。--gate-name を渡すと、その版の記録が無いことも出す）/
+        改版者かレビュー者が参画者の ID でない・ID が参画者の表に無い（いつもエラー）
   Y  YAML と ID: Y1 YAML が読めない / Y2 同じ ID（同じファイルの中も）・同じ名前のファイルが 2 つ / Y3 指す ID が無い /
      Y4 生きている行が削除にした行（status: 削除）を指す（警告。履歴の項目と決定の記録は見ない）/
      Y6 参照の項目の値が ID の形でない（SC-01a・SC01・SC－01・sc-01。どの検査も読まないので警告）/
@@ -154,6 +157,9 @@
      が無い・提供元が無い（警告）、ID の重なり・知らない区画・無い要素を指す流れ（エラー。tools/cloud_figure.py。
      オーナー指示 2026-12-21）/ I5 構成図の要素の技術が根拠の方式（AR）の挙げる技術と違う・方式設計か技術スタックのクラウドが構成図の
      提供元と違う（警告）
+  TR テスト結果報告書（tools/stage_report.py。原本は docs/00-project/test-results.yaml）: 番号の意味は道具の説明にある
+  OM 運用保守の原本（tools/ops_docs.py。原本は docs/03-operations/）: 同上
+  DU 文書を書く時期（tools/doc_due.py）: DU1 目録に due のある文書が、作るフェーズの実施中に無い（警告）・終わるときに無い（エラー）
 
 使い方:
   python tools/spec_check.py                 # 在るものだけ検査する
@@ -216,6 +222,7 @@ ID_ONLY_KEYS = {"apis", "batches", "br", "depends_on", "fn", "inquiry", "interfa
 ALWAYS_EXISTS = {"BR-000"}
 REQ_DIR = "docs/01-requirements"
 DESIGN_DIR = "docs/02-design"
+OPS_DIR = "docs/03-operations"   # 運用保守の原本（tools/ops_docs.py）
 DECISIONS = "docs/00-project/decisions.yaml"
 CATALOG = "docs/documents.yaml"
 CANDIDATES = "docs/01-requirements/shared/candidates/"
@@ -331,6 +338,7 @@ class Repo:
         self.path: dict[tuple[str, str], str] = {}   # (req|design, ファイル名) → 相対パス
         self.req = self._load(REQ_DIR, "req")
         self.design = self._load(DESIGN_DIR, "design")
+        self.ops = self._load(OPS_DIR, "ops")
         self.decisions = load_yaml(root / DECISIONS, rep) if (root / DECISIONS).exists() else {}
         for p in sorted((sd / "entities").glob("*.yaml")):
             d = load_yaml(p, rep)
@@ -615,6 +623,7 @@ def check_refs(repo: Repo, rep: Report):
     """どの文書でも、外部キーの ID が実在するか。"""
     sources = [(repo.rp(n), d) for n, d in repo.req.items()]
     sources += [(repo.dp(n), d) for n, d in repo.design.items()]
+    sources += [(repo.path[("ops", n)], d) for n, d in repo.ops.items()]
     sources += [(DECISIONS, repo.decisions)] if repo.decisions else []
     sources += [(e["_file"], e) for e in list(repo.entities.values()) + list(repo.rules.values()) + list(repo.screens.values())]
     sources += [(w, u) for w, u in repo.units]
@@ -1022,6 +1031,23 @@ def check_business_groups(repo: Repo, rep: Report):
                      "（機能要件に業務要件をつなぐか、画面に業務を書くか、行に business で業務の名前を書く）")
 
 
+def check_operations(repo: Repo, rep: Report):
+    """SF2・SF3 基本設計のシステム化業務フロー: 手順ごとの画面の操作・起動と、書くテーブルの欠けと食い違い（tools/system_flow.py）。"""
+    if not items_of(repo.d("functions.yaml")):
+        return
+    import design_books as DB
+    import diagrams as DG
+    import system_flow as SF
+    m = DB.Model(repo.root, repo.catalog, repo.project)
+    data = {k: m.y.get("req:" + k) for k in ("business-requirements", "stakeholders", "functional-requirements", "data-model")}
+    data.update({k: m.y.get(k) for k in ("system-flows", "functions", "screens", "batches", "interfaces", "crud")})
+    if not (data["business-requirements"] or {}).get("processes"):
+        return
+    DG.set_people(data)
+    for code, msg in SF.operation_problems(data, m.entities, m.screen_details):
+        rep.warn(code, repo.dp("system-flows.yaml"), f"システム化業務フロー: {msg}")
+
+
 def check_func_design(repo: Repo, rep: Report, release: str | None):
     """D16〜D18 異常とデータの保護・画面の入出力・機能仕様とバックエンドの処理（tools/func_design.py。文書と同じ読み方）。"""
     if not items_of(repo.d("functions.yaml")):
@@ -1339,6 +1365,8 @@ def doc_files(repo: Repo):
         yield "req", n, repo.rp(n), d
     for n, d in repo.design.items():
         yield "design", n, repo.dp(n), d
+    for n, d in repo.ops.items():
+        yield "ops", n, repo.path[("ops", n)], d
     if repo.decisions:
         yield "project", "decisions.yaml", DECISIONS, repo.decisions
 
@@ -1353,7 +1381,7 @@ def check_meta(repo: Repo, rep: Report):
         return
     docs = {d.get("id"): {str(p.get("part")) for p in d.get("parts") or []} for d in repo.catalog.get("documents") or []}
     alias = {str(o): d.get("id") for d in repo.catalog.get("documents") or [] for o in d.get("formerly") or []}
-    bases = {"req": REQ_DIR, "design": DESIGN_DIR, "project": "docs/00-project"}
+    bases = {"req": REQ_DIR, "design": DESIGN_DIR, "project": "docs/00-project", "ops": OPS_DIR}
     for area, name, rel, doc in files:
         exp = repo.expected_dir(bases[area], name)
         if exp is None:
@@ -1392,7 +1420,7 @@ def check_decisions(repo: Repo, rep: Report):
             rep.warn("C2", DECISIONS, f"{d.get('id')} に影響を受ける ID（affects）が無い")
 
 
-DOC_ID_RE = re.compile(r"DOC-[XPRDTBI]\d{2}(-(DS|IPA|C\d+))?")
+DOC_ID_RE = re.compile(r"DOC-[XPRDTBIO]\d{2}(-(DS|IPA|C\d+))?")
 
 
 def check_doc_ids(repo: Repo, rep: Report):
@@ -1411,7 +1439,7 @@ def check_doc_ids(repo: Repo, rep: Report):
     for d in (repo.catalog or {}).get("documents") or []:
         did = str(d.get("id", ""))
         if not DOC_ID_RE.fullmatch(did):
-            rep.err("N1", CATALOG, f"成果物 ID {did} の形が DOC-{{工程 X・P・R・D・T・B・I}}{{2 桁}}[-DS・-IPA・-C1…] でない")
+            rep.err("N1", CATALOG, f"成果物 ID {did} の形が DOC-{{工程 X・P・R・D・T・B・I・O}}{{2 桁}}[-DS・-IPA・-C1…] でない")
         for x in [did, *map(str, d.get("formerly") or [])]:
             if x in seen and seen[x] != did:
                 rep.err("N2", CATALOG, f"成果物 ID {x} が {seen[x]} と重複する")
@@ -1599,6 +1627,19 @@ def check_overview(repo: "Repo", rep: Report):
         rep.warn("BO1", where, f"業務全体図: {head}" + (f"（{len(items)} 件: {shown}）" if items else "") + f"。{BO_HOW[kind]}")
 
 
+def check_system_flow(repo: "Repo", rep: Report):
+    """SF1 システム化業務フロー（DOC-R02。業務の全体）で業務が抜ける・1 つの業務の段が 1 枚に入らない（警告）。"""
+    doc = repo.r("business-requirements.yaml")
+    if not isinstance(doc, dict) or not doc.get("processes"):
+        return
+    import diagrams as DG
+    import system_flow as SF
+    data = {k[:-5]: v for k, v in repo.req.items()}
+    DG.set_people(data)
+    for msg in SF.overview_problems(data):
+        rep.warn("SF1", repo.rp("business-requirements.yaml"), f"システム化業務フロー（全体）: {msg}")
+
+
 def external_names(repo: "Repo") -> set[str]:
     """外部のシステムの名前（業務の流れの actor に ID でなく名前で書かれたときに照らす）。"""
     names: set[str] = set()
@@ -1620,20 +1661,22 @@ def external_names(repo: "Repo") -> set[str]:
 
 
 def check_revisions(repo: Repo, rep: Report, release: str | None, gate_name: str | None):
-    """E4 改版の記録: 2 版目からの改訂の種別・理由・承認者の欠け（作業中は警告・承認の直前はエラー）と、
-    誤字・体裁だけと書いた版の行や数字・ID の差（いつもエラー）。"""
+    """E4 改版の記録: 2 版目からの改訂の種別・理由・承認者・改版者・改版した所・レビュー者の欠け（作業中は警告・承認の直前はエラー）と、
+    誤字・体裁だけと書いた版の行や数字・ID の差、人でない名前、参画者の表に無い ID（いつもエラー）。"""
     if revisions.problems(repo.root):
         return   # 形の問題は check_doc_structure が出す
     people = {str(i.get("id")): i for i in items_of(repo.r("stakeholders.yaml"))}
     for hard, msg in revisions.gate_problems(repo.root, revisions.load(repo.root), people, release, gate_name):
         (rep.err if hard else rep.warn)("E4", revisions.FILE, msg)
+    for how, msg in revisions.people_problems(repo.root, revisions.load(repo.root), people, release, gate_name):
+        (rep.err if how == revisions.WRONG else rep.warn)("E4", revisions.FILE, msg)
 
 
 def check_doc_structure(repo: Repo, rep: Report):
     """E1 目的・読む人が無い / E2 HTML の章に冒頭の文が無い / E3 feeds の行き先が目録に無い（オーナー 2026-12-20）/
     E4 改版の記録が読めない・形が違う（エラー）。"""
     for msg in revisions.problems(repo.root):
-        rep.err("E4", revisions.FILE, f"改版の記録の問題: {msg}。このままでは全文書の改版履歴に変更の概要と承認者が出ない")
+        rep.err("E4", revisions.FILE, f"改版の記録の問題: {msg}。このままでは全文書の改版履歴に変更の概要と人の名前が出ない")
     docs = [d for d in (repo.catalog or {}).get("documents") or [] if isinstance(d, dict)]
     ids = {str(d.get("id")) for d in docs}
     for d in docs:
@@ -1937,12 +1980,7 @@ def check_rate_exposure(repo: "Repo", rep: Report):
     where = repo.rp("estimate.yaml")
     doc = repo.r("estimate.yaml")
     est = doc if isinstance(doc, dict) else {}
-    values = estimate.rate_values(est)
-    shown: set[float] = set()
-    for c in estimate.mask_costs(est.get("costs") or []):
-        if isinstance(c, dict):
-            shown |= {round(v) for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
-    values -= shown
+    values = estimate.public_values(est)   # 公開の関門（tools/tailor.py の public_gate）と同じ判定
     for w, t in estimate.customer_texts(est):
         hits = estimate.rate_hits(t, values)
         if hits:
@@ -1951,13 +1989,23 @@ def check_rate_exposure(repo: "Repo", rep: Report):
     out = repo.root / DP.OUT
     if not out.is_dir():
         return
+    import tailor
+    inner = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []   # 公開に出すと決めた社内向けの文書は単金を見る（rev107 の指摘 3）
+             if isinstance(d, dict) and tailor.internal(d) and not tailor.published(d)}
+    opened = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
+              if isinstance(d, dict) and tailor.internal(d) and tailor.published(d)}
     for p in sorted(out.rglob("*")):
         if not p.is_file() or p.suffix not in (".html", ".pptx", ".docx", ".xlsx") or p.name.startswith(("_", "~$")):
+            continue
+        if p.name.split("_")[0] in inner:   # 公開に出ない社内向けの文書（非公開のサイトでだけ載るものを含む）は外す
             continue
         rel = p.relative_to(out)
         if any(x.startswith("_") for x in rel.parts[:-1]):
             continue
-        hits = estimate.rate_hits(_out_text(p), values)
+        if p.name.split("_")[0] in opened:     # 公開に出す社内向けの文書は、出してよいと分かる金額だけを通す（公開の関門と同じ判定）
+            hits = estimate.public_hits(repo.root, p.read_text(encoding="utf-8", errors="ignore") if p.suffix == ".html" else _out_text(p))
+        else:
+            hits = estimate.rate_hits(_out_text(p), values)
         if hits:
             rep.err("K5", f"{DP.OUT}/{rel.as_posix()}", f"客先向けの文書に単金が出ている（{'・'.join(list(dict.fromkeys(hits))[:4])}）。"
                                                            "原本の文を直して作り直す（単金は社内用の見積内訳 DOC-P90 にだけ出す）")
@@ -2384,7 +2432,7 @@ def check_lists(repo: Repo, rep: Report):
         vals = v.get("values") if isinstance(v, dict) else v
         lists[str(name)] = {naming.sumi(x) for x in vals or []}   # 案件の一覧が前の「済み」でも通る
     files: dict[str, list[pathlib.Path]] = {}
-    for base in (REQ_DIR, DESIGN_DIR, "docs/00-project"):
+    for base in (REQ_DIR, DESIGN_DIR, "docs/00-project", OPS_DIR):
         for f in (repo.root / base).rglob("*.yaml") if (repo.root / base).exists() else []:
             files.setdefault(f.name, []).append(f)
     for c in conf.get("checks") or []:
@@ -2434,6 +2482,13 @@ def check_subsystems(repo: "Repo", rep: Report):
             rep.warn("H3.短名" if level == "warn" and code == "H3" else code, where, msg)
 
 
+def check_map_lint(repo: Repo, rep: Report):
+    """N7 成果物の関連の図の更新漏れ（tools/map_lint.py）。"""
+    import map_lint
+    for did, msg in map_lint.findings(repo.catalog or {}):
+        rep.err("N7", CATALOG, f"{did}: {msg}")
+
+
 def check_customer_words(repo: Repo, rep: Report):
     """N5 客先向けの生成物に社内の語か壊れた文がある（tools/customer_words.py）。"""
     out = repo.root / DP.OUT
@@ -2441,8 +2496,14 @@ def check_customer_words(repo: Repo, rep: Report):
         return
     import customer_words
     import tailor
-    internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or [] if tailor.info(d).get("show") == "内部管理"}
+    internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
+                if (tailor.info(d).get("show") == "内部管理" or tailor.internal(d))
+                and not (tailor.internal(d) and tailor.published(d))}   # 公開に出す社内向けの文書は語を見る（rev107 の (f)）
     for rel, words in customer_words.scan(out, internal, repo.root).items():
+        if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
+            rep.warn("N5", f"{DP.OUT}/{rel}", f"案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
+                                               "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")
+            continue
         rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語か、番号を消した跡の壊れた文がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す。この案件で出してよい語は {tailor.FILE} の words の allow に書く")
 
 
@@ -2464,6 +2525,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
     check_definition_list(repo, rep)
+    check_map_lint(repo, rep)
     check_definitions(repo, rep)
     check_definition_decisions(repo, rep)
     check_customer_words(repo, rep)
@@ -2472,6 +2534,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_revisions(repo, rep, release, gate_name)
     check_flows(repo, rep)
     check_overview(repo, rep)
+    check_system_flow(repo, rep)
     check_states(repo, rep)
     check_labels(repo, rep)
     check_costs(repo, rep, release)
@@ -2505,11 +2568,13 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     data_std.check(repo, rep, release)
     data_std.check_refs(repo, rep, release)
     check_func_design(repo, rep, release)
+    check_operations(repo, rep)
     check_design_trace(repo, rep, release)
     check_design_conflicts(repo, rep, release)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep)
     check_test_trace(repo, rep, release)
+    check_operation_docs(repo, rep)
     check_level_cover(repo, rep, release)
     if build:
         check_unit_tests(repo, rep)
@@ -2668,6 +2733,23 @@ def check_project(repo: "Repo", rep: Report):
         rep.warn("Q3.理由", where, "data_migration を無にした理由が決定の記録（DC）に無い（「データ移行は無し。…のため」の決定を足す）")
 
 
+def check_operation_docs(repo: "Repo", rep: Report):
+    """TR テスト結果報告書（tools/stage_report.py）・OM 運用保守の原本（tools/ops_docs.py）・DU 文書を書く時期（tools/doc_due.py）。"""
+    import doc_due
+    import ops_docs
+    import stage_report
+    cat = repo.catalog or {}
+    for source, look in ((stage_report.FILE, lambda: stage_report.check(repo.root)), (OPS_DIR, lambda: ops_docs.check(repo.root, cat)),
+                         (doc_due.PHASES, lambda: doc_due.check(repo.root, cat))):
+        try:
+            found = look()
+        except yaml.YAMLError as e:   # 誤りの文は原本の行を含むので出さない（鍵の値が混じりうる）
+            m = getattr(e, "problem_mark", None)
+            found = [("error", "Y1", source, f"YAML を読めず、検査できない（{f'{m.line + 1} 行目の近く' if m else '場所は不明'}）")]
+        for level, code, where, msg in found:
+            rep.add(level, code, where, msg)
+
+
 def check_tailoring(repo: "Repo", rep: Report):
     """Q4 テーラリング（docs/00-project/tailoring.yaml）の形と理由（tools/tailor.py の check）。
     Pages に出さない客先向けの文書（名前が _ で始まる）は、check_rate_exposure が飛ばすので、ここで単金（K5）を見る。"""
@@ -2683,8 +2765,7 @@ def check_tailoring(repo: "Repo", rep: Report):
         return
     doc = repo.r("estimate.yaml")
     est = doc if isinstance(doc, dict) else {}
-    values = estimate.rate_values(est) - {round(v) for c in estimate.mask_costs(est.get("costs") or []) if isinstance(c, dict)
-                                          for v in c.values() if isinstance(v, (int, float)) and not isinstance(v, bool)}
+    values = estimate.public_values(est)   # check_rate_exposure と同じ判定
     for p in sorted(x for did in hidden for x in out.rglob(f"_{did}_*") if x.suffix in (".html", ".pptx", ".docx", ".xlsx")):
         hits = estimate.rate_hits(_out_text(p), values)
         if hits:

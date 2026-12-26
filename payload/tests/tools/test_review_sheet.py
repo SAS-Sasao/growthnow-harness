@@ -1117,10 +1117,11 @@ def test_WBS_の工数は_どの順で取り込んでも最後の台帳の合計
         return sum(h["hours"] for h in wbs["客先レビュー"]), told["RV18"], told["RV17"]
 
     def by_hand(hours):   # 人が WBS の情シスの時間を直す
-        data = yaml.safe_load(plan.read_text(encoding="utf-8"))
-        [step] = [s for s in data["wbs"]["items"][1]["steps"] if isinstance(s, dict) and s["step"] == "客先レビュー"]
+        text = plan.read_text(encoding="utf-8")
+        item = yaml.safe_load(text)["wbs"]["items"][1]
+        [step] = [s for s in item["steps"] if isinstance(s, dict) and s["step"] == "客先レビュー"]
         step["actual_hours"] = [{"round": 1, "who": "情シス", "hours": hours}]
-        plan.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        plan.write_text(RS.write_wbs(text, {1: item}), encoding="utf-8")
 
     for what, h, more in (("初めて", 3, False), ("同じ台帳を 2 回", 3, False), ("指摘が増えずに工数だけ増える", 3.5, False), ("減る", 1.5, False),
                           ("減ってから戻る", 3.5, False), ("指摘も増える", 4, True), ("また減る", 2, True)):

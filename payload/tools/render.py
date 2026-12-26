@@ -1768,6 +1768,25 @@ MAP_LEAD = ("成果物を、作るフェーズ（横軸）と分野（縦軸）�
             "矢印の意味（何を引き継ぐか）も図の下の表にある。")
 
 
+MAP_HELD_TITLE = "図の箱に含む文書"
+MAP_HELD_LEAD = "図で名前の後に「＋2」のように冊数を付けた箱と、その箱に含む文書を示す。"
+
+
+def map_held() -> list[tuple[str, str]]:
+    """図の 1 枚目で、ほかの文書も含む箱と、含める文書の名前（箱の中には冊数しか出ないので、図の下の表で読めるようにする）。"""
+    return [(f"{n}＋{len(ns)}", "、".join(ns)) for n, ns in DMG.inside(map_plan())]
+
+
+def map_held_html() -> str:
+    body = "".join(f'<tbody class="rec"><tr><td class="c-mid" data-label="図の箱">{esc(box)}</td>'
+                   f'<td class="c-text" data-label="含む文書">{esc(names)}</td></tr></tbody>' for box, names in map_held())
+    if not body:
+        return ""
+    return (f'<p class="sec-lead">{esc(MAP_HELD_LEAD)}</p><div class="table-wrap" tabindex="0" role="region" aria-label="{MAP_HELD_TITLE}">'
+            '<table class="rt"><thead><tr><th class="c-mid" scope="col">図の箱</th><th class="c-text" scope="col">含む文書</th></tr></thead>'
+            f"{body}</table></div>")
+
+
 def map_section_html() -> str:
     """成果物一覧（index.html）の「成果物の関連」の節: 文章 + 図 + 表（オーナー 2026-12-20）。"""
     if not MAP or not MAP.get("order"):
@@ -1780,7 +1799,7 @@ def map_section_html() -> str:
               '<th class="c-mid" scope="col">前の文書</th><th class="c-mid" scope="col">次の文書</th>'
               '<th class="c-text" scope="col">引き継ぐもの</th><th class="c-short" scope="col">フェーズ</th></tr></thead>'
               f"{body}</table></div>") if rows else ""
-    return f'<h2 id="map">成果物の関連</h2><p class="sec-lead">{esc(MAP_LEAD)}</p>{map_figure_html("index.html")}{table_}'
+    return f'<h2 id="map">成果物の関連</h2><p class="sec-lead">{esc(MAP_LEAD)}</p>{map_figure_html("index.html")}{map_held_html()}{table_}'
 
 
 MAP_TABLE_LEAD = ("前のシート「関連図」の矢印を 1 本 1 行の表にしたもの。前の文書の内容が、どの次の文書に何として引き継がれるかを示す。"
@@ -1824,22 +1843,27 @@ def map_sheet(wb, today: str) -> None:
         ws.add_image(img, f"A{row}")
         row = DL.hold_rows(ws, row, img.height)
     DL.print_setup(ws, None, {"orientation": "landscape"})
-    rows = map_rows()
-    if not rows:
-        return
-    wt = wb.create_sheet("関連の一覧")
-    for col, w in zip("ABCD", (30, 30, 50, 18)):
-        wt.column_dimensions[col].width = w
-    head(wt, "成果物の関連（一覧）", MAP_TABLE_LEAD, 100)
-    top = 4
-    for j, h in enumerate(["前の文書", "次の文書", "引き継ぐもの", "フェーズ"], 1):
-        wt.cell(row=top, column=j, value=h)
-    for i, r in enumerate(rows, top + 1):
-        for j, k in enumerate(["from", "to", "what", "phase"], 1):
-            wt.cell(row=i, column=j, value=r[k]).alignment = Alignment(vertical="top", wrap_text=True)
-    ST.excel_table(wt, top, 1, top + len(rows), 4)
-    DL.fit_rows(wt, top + 1, top + len(rows), [1, 2, 3, 4])
-    DL.print_setup(wt, (top, top), {"orientation": "landscape"}, freeze=f"A{top + 1}")
+
+    def table_sheet(name: str, title: str, lead: str, heads: list, widths: tuple, data: list) -> None:
+        if not data:
+            return
+        wt = wb.create_sheet(name)
+        for col, w in zip("ABCD", widths):
+            wt.column_dimensions[col].width = w
+        head(wt, title, lead, 100)
+        top = 4
+        for j, h in enumerate(heads, 1):
+            wt.cell(row=top, column=j, value=h)
+        for i, r in enumerate(data, top + 1):
+            for j, v in enumerate(r, 1):
+                wt.cell(row=i, column=j, value=v).alignment = Alignment(vertical="top", wrap_text=True)
+        ST.excel_table(wt, top, 1, top + len(data), len(heads))
+        DL.fit_rows(wt, top + 1, top + len(data), list(range(1, len(heads) + 1)))
+        DL.print_setup(wt, (top, top), {"orientation": "landscape"}, freeze=f"A{top + 1}")
+
+    table_sheet("関連の一覧", "成果物の関連（一覧）", MAP_TABLE_LEAD, ["前の文書", "次の文書", "引き継ぐもの", "フェーズ"], (30, 30, 50, 18),
+                [[r["from"], r["to"], r["what"], r["phase"]] for r in map_rows()])
+    table_sheet(MAP_HELD_TITLE, MAP_HELD_TITLE, MAP_HELD_LEAD, ["図の箱", "含む文書"], (34, 94), [list(x) for x in map_held()])
 
 
 def revisions_html(revs: list[dict]) -> str:

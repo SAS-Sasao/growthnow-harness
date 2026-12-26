@@ -1803,6 +1803,26 @@ def test_記録の無いパターンはシートを作らず_結果の一覧と�
     assert [c.value for c in index[5]][2:7] == [32, 1, 1, 1, 29]
 
 
+def test_空の雛形は_記録が無くても証跡のシートの形を見せる(tmp_path):
+    """雛形は様式を見せる物なので、記録の無いパターンのシートも作る（案件の成績書は作らない）。"""
+    root = project(tmp_path)
+    for form, want in ((True, 3), (False, 0)):
+        made = EB.build_it(root, tmp_path / f"book{form}", today="2028-02-16", form=form)
+        wb = load_workbook(next(p for p in made if "_IT-01_" in p.name))
+        assert sum(n.startswith("2-") for n in wb.sheetnames) == want
+        assert sum(r[3].value == "未実施" for r in wb["1.結果の一覧"].iter_rows(min_row=5)) == 3
+
+
+def test_置いてある雛形の成績書に_証跡のシートがある():
+    blank = ROOT.parent / "docs/templates/blank/40-テスト"
+    if not blank.is_dir():
+        pytest.skip("汎用版のリポジトリでだけ確認する（雛形は汎用版のルートに置く）")
+    books = sorted(blank.glob("4[23]-*/DOC-T06_*/*T-01_*.xlsx"))
+    assert len(books) == 2
+    for p in books:
+        assert any(n.startswith("2-1.") for n in load_workbook(p).sheetnames), p.name
+
+
 def test_結果の一覧の頭に_仕様書の名前と置き場所を書く(tmp_path):
     root = _two_levels(tmp_path)
     assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0

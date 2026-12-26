@@ -99,7 +99,11 @@ def _feature_of(path: str, top: str) -> str | None:
 
 
 def commits(root: pathlib.Path, base: str) -> list[dict]:
-    """<base>..HEAD のコミット（古い順・マージを除く）と、変えたファイル（状態つき）・題・本文。"""
+    """<base>..HEAD のコミット（古い順・マージを除く）と、変えたファイル（状態つき）・題・本文。
+
+    履歴が浅いと、base より前のコミットが base につながらず、過去の全部がこの範囲に入る。数えずに止める。"""
+    if _git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
+        raise GitError("履歴が浅い（--depth で取った）ので、比べる元からのコミットを数えられない。git fetch --unshallow で全部の履歴を取ってから回す")
     _git(root, "rev-parse", "--verify", f"{base}^{{commit}}")
     out = []
     for sha in _git(root, "rev-list", "--reverse", "--no-merges", f"{base}..HEAD").split():
@@ -132,12 +136,16 @@ def allowances(root: pathlib.Path) -> list[dict]:
     out = []
     for p in sorted((root / RUNS).glob("*.yaml")):
         try:
-            doc = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            text = p.read_text(encoding="utf-8")
+            doc = yaml.safe_load(text) or {}
+            raw = yaml.load(text, Loader=yaml.BaseLoader) or {}   # 全部を文字で読む
         except yaml.YAMLError:
             continue
-        for a in doc.get("loop_allow") or [] if isinstance(doc, dict) else []:
+        for i, a in enumerate(doc.get("loop_allow") or [] if isinstance(doc, dict) else []):
             if isinstance(a, dict) and str(a.get("reason") or "").strip() and a.get("rule"):
-                out.append({**a, "from": p.relative_to(root).as_posix()})
+                # 番号は書いた字のまま使う。頭の 7 字が数字だけだと数に読まれ、頭の 0 が消えて許しが効かない
+                sha = {"commit": raw["loop_allow"][i]["commit"]} if a.get("commit") is not None else {}
+                out.append({**a, **sha, "from": p.relative_to(root).as_posix()})
     return out
 
 

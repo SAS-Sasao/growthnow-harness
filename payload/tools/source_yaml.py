@@ -17,7 +17,7 @@ from __future__ import annotations
 import re
 
 import yaml as _yaml
-from yaml import (CollectionEndEvent, CollectionStartEvent, MappingNode, NodeEvent, ScalarEvent, ScalarNode,  # noqa: F401
+from yaml import (BaseLoader, CollectionEndEvent, CollectionStartEvent, MappingNode, NodeEvent, ScalarEvent, ScalarNode,  # noqa: F401
                   SequenceNode, SequenceStartEvent, YAMLError, compose, load, parse, safe_dump)
 
 _BOOL, _STR = "tag:yaml.org,2002:bool", "tag:yaml.org,2002:str"

@@ -193,6 +193,19 @@ def test_画面の図は_1366x768_で_12px_以上になる縦横で_全体が_1_
     assert "100vh" in svgs[0] and "min-width" not in svgs[0]   # 画面の高さに合わせて縮む
 
 
+def test_画面の図の箱の名前は_文書の種類の語を行の途中で割らない(tmp_path, monkeypatch):
+    """目録に文書が 1 冊増えただけで並びが選び直され、箱が狭くなって「詳細設｜計書」と折れた（2026-12-26。総合テスト仕様書を足したとき）。"""
+    h = _html(monkeypatch, case(tmp_path, "A"))
+    groups = [re.findall(r"<text[^>]*>([^<]*)</text>", g) for g in re.findall(r'<g class="dm-d[^"]*".*?</g>', h, re.S)]
+    assert len(groups) > 20   # 箱の字を読めている
+    for lines in groups:
+        name = "".join(lines)
+        cuts = list(itertools.accumulate(len(x) for x in lines))[:-1]   # 行の切れ目の位置
+        for word in ("設計書", "仕様書", "計画書", "定義書", "手順書", "方針書", "観点表", "一覧"):
+            for hit in re.finditer(word, name):
+                assert not any(hit.start() < c < hit.end() for c in cuts), lines
+
+
 def _geometry(h):
     """図の配置（箱・線・字の位置）。強調の色と太さは見ない。"""
     svg = re.search(r"<svg.*?</svg>", h, re.S).group(0)

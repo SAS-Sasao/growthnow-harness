@@ -265,14 +265,38 @@ def test_主な文書の名前は_図から消えず_ほかの文書は箱の中
         assert set(m["order"]) <= shown | held
 
 
-def test_画面とスライドの図の箱の名前は_語の途中で折れない(version):
-    for p in version[1:]:
-        for _, _, r in DMG.rows(p["lay"]):
-            name = "".join(r["lines"])
-            cuts = list(itertools.accumulate(len(x) for x in r["lines"]))[:-1]   # 行の切れ目の位置
-            for word in WHOLE:
-                for hit in re.finditer(word, name):
-                    assert not any(hit.start() < c < hit.end() for c in cuts), r["lines"]
+def _assert_whole(rows):
+    """行の切れ目が、途中で折ってはいけない語（WHOLE）の中に無い。"""
+    for r in rows:
+        name = "".join(r["lines"])
+        cuts = list(itertools.accumulate(len(x) for x in r["lines"]))[:-1]   # 行の切れ目の位置
+        for word in WHOLE:
+            for hit in re.finditer(word, name):
+                assert not any(hit.start() < c < hit.end() for c in cuts), r["lines"]
+
+
+def test_画面の図の箱の名前は_語の途中で折れない(version):
+    _assert_whole(r for _, _, r in DMG.rows(version[1]["lay"]))
+
+
+# スライドで、列の幅の配り直しで語の途中の折れが直る箱（版ごと）。まとめる箱は増やさない決めなので、幅が足りない箱は対象にしない
+SLIDE_FIXED = {
+    "入力なし": ["単体テスト仕様書"],
+    "RFP": ["単体テスト仕様書", "詳細設計書（機能・画面ほか）", "エンティティ一覧（論理データモデル）"],
+    "運用保守": ["単体テスト仕様書", "テスト結果報告書", "運用・保守設計書", "エンティティ一覧（論理データモデル）"],
+    "運用保守とRFP": ["単体テスト仕様書", "テスト結果報告書"],
+}
+
+
+@pytest.mark.parametrize("name", SLIDE_FIXED)
+def test_スライドの箱の名前は_列の幅を配り直して直る分は語の途中で折れない(tmp_path, name):
+    kind, inputs = VERSIONS[name]
+    cat = case(tmp_path, "A")
+    rows = [r for _, _, r in DMG.rows(rs.doc_map_plan(doc_map.model(_grown(cat, kind) if kind else cat, inputs))["lay"])]
+    for want in SLIDE_FIXED[name]:
+        got = [r for r in rows if "".join(r["lines"]).replace(" ", "").startswith(want)]
+        assert got, want
+        _assert_whole(got)
 
 
 def _geometry(h):

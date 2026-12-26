@@ -435,7 +435,7 @@ def test_公開の関門_目録やテーラリングを壊しても_公開の木
         ("見積内訳の印の鍵の書き違い", BOTH_OPEN, {"DOC-P90": {"holds_private": None, "hold_private": ["単金"]}}, {"DOC-X05"}),
         ("案件概要の印が無い", BOTH_OPEN, {"DOC-X05": {"holds_private": None}}, set()),
         ("案件概要の印の書き違い", BOTH_OPEN, {"DOC-X05": {"holds_private": ["個人名"]}}, set()),
-        ("決めた日が未定", BOTH_OPEN.replace("decided_on: 2026-12-25}\n", "decided_on: 未定}\n"), {}, set()),
+        ("案件概要の決めた日が未定", OPEN_ROW + X05_OPEN.replace("items:\n", "").replace("decided_on: 2026-12-25}\n", "decided_on: 未定}\n"), {}, set()),
     ]
     shipped = (root / "docs/documents.yaml").read_text(encoding="utf-8")
     for i, (label, rows, edits, want) in enumerate(cases):

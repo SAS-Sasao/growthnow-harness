@@ -9,7 +9,7 @@
 - テストの段ごとの仕様書の元（内部結合 DOC-T03 は integration-tests.yaml・外部結合 DOC-T08 は external-tests.yaml）のキーで 1 対 1 に結ぶ。
   シナリオ = items[].id（IT-01・XT-01。仕様書のシナリオ No.1）、パターン = patterns[].id（P1）、手順 = steps の順番（1 始まり）、期待値 = expected の順番
 - 実行の記録は out/evidence/<回>/ に置く（out/ は Git に入れない）。run.json（回の頭: spec_tag・commit・executor・env・started・finished）と
-  results.jsonl（1 行 1 件。kind が step（操作の後の画面）か expect（期待値の確かめ: actual・result=OK|NG））と画像
+  results.jsonl（1 行 1 件。kind が step（操作の後）か expect（期待値の確かめ: actual・result=OK|NG））と画像
 - 操作・期待値の文は仕様の YAML から引く（記録に書かない。書くなら仕様と同じ文）
 - 判定: 期待値が全部 OK なら OK、1 つでも NG なら NG、pending（問合せの回答待ち）のパターンは保留、記録が無いか期待値の確かめが足りなければ未実施
 - 同じパターンを何回か実施したら、新しい回（run.json の started）の判定を使い、回の数と前の回の判定を残す
@@ -71,11 +71,11 @@ WRAP = 1.3   # 折り返しの幅（字の数）= 列の幅 × これ。列の�
 IMG_KEEP_W = 1600   # 画像の画素はこの幅まで落とさずに持つ（Excel で拡大して読める）。超えるときだけ縮める
 ROW_PT = 15.0     # 画像を置く行の高さ（pt）。行の高さを固定して、画像の下端を行で数える
 ROW_SLACK = 1.1   # 本物の Excel の PDF で図が行より約 8% 大きく刷られる分の余り（backlog 347 の doc_layout.PIC_ROW_SLACK と同じ）
-IMG_MIN = 0.97   # 画像 2 枚を 1 頁に並べるために縮めてよい限り（表の幅の 95% を切らない）
+IMG_MIN = 0.9   # 画像 2 枚を 1 頁に並べるために縮めてよい限り
 # 列の幅 1 の実際の画素。本文の字体（BIZ UDPゴシック 10pt）では 1 字が約 10 px で、doc_layout の UNIT_PT（7 px）より広い。
 # 実測 2026-12-24: 本物の Excel 16.0 と LibreOffice の PDF で、列の幅 131 の表が 1 頁の幅に収まったとき、7 px で決めた画像は表の 0.69 倍に刷られた
-COL_PX, COL_PAD_PX = 10.0, 5.0
-PRINT_SCALE = 0.912   # 幅 61 の縦のシートを横 1 頁に収めたときの縮み（本物の Excel 16.0 で 10pt が 9.12pt。表紙が 26 行目まで 1 頁に入った高さとも合う）
+COL_PX, COL_PAD_PX = 10.0, 1.6   # PAT_COLS の表の幅は 618 px（463pt。2026-12-26 に本物の Excel 16.0 と LibreOffice の PDF の線の端で測った）
+PRINT_SCALE = 0.996   # 幅 61 の縦のシートの縮み（本物の Excel 16.0 で 10pt が 9.96pt）。画像が表の右端をはみ出すと 0.912 になる
 DOCS = {
     "DOC-T06": {"name": "結合テスト成績書",
                 "purpose": "結合テスト仕様書のシナリオとパターンごとに、どの版を、いつ、どの手順で確かめ、期待値に対して実際がどうだったかを、"
@@ -1005,7 +1005,7 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int, 
 
 
 # ---------------------------------------------------------------- 結合テスト成績書
-# 列の幅の合計は 61（実際の画素で約 635 px）。A4 縦の印刷で縮みが 0.9 倍より大きく、本文の 10pt が刷って 9pt 以上になる
+# 列の幅の合計は 61（実際の画素で 618 px）。A4 縦の印刷でほとんど縮まず、本文の 10pt が刷って 9pt 以上になる
 # （2026-12-24 の見本は幅 131 で 0.48 倍・約 5pt、幅 67 では 0.84 倍・8.4pt で読みにくかった。幅 61 で 9.2pt を PDF で測った）
 PAT_COLS = [("No.", 8), ("操作・期待値", 20), ("実際", 17), ("判定", 6), ("時刻・記録", 10)]
 # 手順の表の見出し。合否は期待値ごとに 1 つ付け、手順には付けない（実務の成績書の形。手順は実施したか・どこで止まったかだけ）。
@@ -1255,7 +1255,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         rec = r["steps"].get(i) or {}
         img = rec.get("image")
         if img and d is not None and (d / img).is_file():
-            shots.append(("img", f"【画面】手順 {i}: {_one_line(s)}（操作の後の画面）", d / img, f"（{img}、{_taken(d, rec)}）", ("S", i)))
+            shots.append(("img", f"【画面】手順 {i}: {_one_line(s)}（操作の後）", d / img, f"（{img}、{_taken(d, rec)}）", ("S", i)))
         if rec.get("log") and d is not None:
             lines = _read_log(d / str(rec["log"]))
             shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"]), ("S", i)))
@@ -1284,11 +1284,11 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         rec = r["expects"].get(i) or {}
         img = rec.get("image")
         if img and d is not None and (d / img).is_file():
-            shots.append(("img", f"【画面】期待値 {i}: {_one_line(e)}（確かめた画面）", d / img, f"（{img}、{_taken(d, rec)}）", ("E", i)))
+            shots.append(("img", f"【画面】期待値 {i}: {_one_line(e)}（確かめ）", d / img, f"（{img}、{_taken(d, rec)}）", ("E", i)))
         exps.append([i, e, rec.get("actual", ""), rec.get("result", "未実施"),
                      "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
     row = _paged_grid(ws, row, "期待値と結果", [h for h, _ in PAT_COLS], exps, ncol)
-    width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 刷ったときの表の幅いっぱい（実際の列の画素で決める）
+    width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 表の幅いっぱい。右端は越えない（越えると隣の空の列まで刷る範囲に入り、シート全体が縮む）
     groups: list[tuple[tuple, list[tuple[str, int, int, int]]]] = []   # 手順（期待値）ごとの塊: (鍵, [(種類, 最初の行, 中身の最後の行, 空きを含む最後の行)])
     for b in shots:
         start = row

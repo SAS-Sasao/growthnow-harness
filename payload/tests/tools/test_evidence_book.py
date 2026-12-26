@@ -1873,9 +1873,9 @@ def test_画像の見出しに操作の文を入れ_ファイル名と回と時�
     heads = [c for row in ws.iter_rows() for c in row if str(c.value or "").startswith("【画面】")]
     first = next(c for c in heads if "手順 1" in str(c.value))
     flat = str(first.value).replace("\n", "")
-    assert flat.startswith("【画面】手順 1: 営業事務 1 でログインし、受注登録を開く（操作の後の画面）"), flat
+    assert flat.startswith("【画面】手順 1: 営業事務 1 でログインし、受注登録を開く（操作の後）"), flat
     exp = next(str(c.value).replace("\n", "") for c in heads if "期待値 1" in str(c.value))
-    assert exp.startswith("【画面】期待値 1: 画面に「受注を登録しました」が出る（確かめた画面）"), exp
+    assert exp.startswith("【画面】期待値 1: 画面に「受注を登録しました」が出る（確かめ）"), exp
     for c in heads:
         sub = str(c.value).split("\n（")[-1]
         assert re.match(r"IT-01_P01_\S+\.png、", sub), c.value   # ファイル名は新しい行から

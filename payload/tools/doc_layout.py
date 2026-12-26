@@ -400,6 +400,38 @@ def _runbook_chart(r: int, c: int) -> bool:
 
 # 表の種類ごとの線（doc_style.excel_lines）を見ない所。ここだけに持つ。
 #   sheet: そのシートか（シート, ブックの名前）/ cell: シートの中で見ないセルか（None はシートの全部）/ why: 理由
+OPEN_ROW_PT = 15   # 人が書き込む空の行の、表の右の外の空のセルの字の大きさ。本物の Excel（16.0）で 1 行の高さが 17.4pt になる（2026-12-26 に測った）
+
+
+def open_rows(ws, first: int, last: int, last_col: int) -> None:
+    """人が書き込む行の高さを、1 行でも字が切れず、長い文を書けば伸びるようにする。
+
+    高さを決めない行は、本物の Excel では既定の 12pt になって字の上下が切れる。決めると長い文を書いても伸びない。
+    シートの既定の高さ（sheetFormatPr）は効かなかった。そこで表のすぐ右の空のセルの字だけを大きくし、Excel の自動の高さの下限にする。
+    値・線・塗りの無いセルなので刷られない。"""
+    from openpyxl.styles import Font
+    for r in range(first, last + 1):
+        ws.cell(row=r, column=last_col + 1).font = Font(name=ST.font(), sz=OPEN_ROW_PT)
+
+
+def fit_plain_rows(ws) -> None:
+    """値があるのに高さの指定が無い行を、1 行分の高さにする（折り返さない表・数式の行。文の長い行は fit_rows）。"""
+    for row in ws.iter_rows():
+        r = row[0].row
+        if ws.row_dimensions[r].height is None and any(c.value is not None for c in row):
+            ws.row_dimensions[r].height = row_height_pt(1, 11)
+
+
+def loose_rows(ws, book: str = "") -> list[int]:
+    """表の行のうち、高さの指定も open_rows の仕掛けも無い行。自前の体裁のシートだけを見る。"""
+    from openpyxl.utils import range_boundaries
+    if not own_book(ws):
+        return []
+    rows = {r for b in table_blocks(ws, book) for _, r1, _, r2 in [range_boundaries(b["range"])] for r in range(r1, r2 + 1)
+            if ws.row_dimensions[r].height is None}
+    return [r for r in sorted(rows) if not any(c.value is None and font_size(c) >= OPEN_ROW_PT for c in ws[r])]
+
+
 LINES_OUTSIDE = [
     {"name": "WBS の線表と色の凡例", "sheet": lambda ws, book: _is_wbs(ws), "cell": _wbs_chart,
      "why": "日ごとの升に線を引くと予定と実績の帯が読めない。左の表（L1〜遅延）は一覧として見る"},

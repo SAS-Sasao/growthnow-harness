@@ -32,7 +32,8 @@ PDF にする描き手（--engine）: libreoffice（既定）・office・auto（
          E5 改行を含むのに折り返しが無い（警告）/ E6 行の多いシートで見出しの行が固定されていない（警告）
          E7 画像・グラフ・図形が値のあるセルや他の画像にかぶる（tools/xlsx_figures.py。高さを指定していない行は小さい側で見積もる）/
          E8 表の種類（一覧／項目と文章）ごとの線になっていない（警告。種類の決めは templates/style.yaml の table.excel_lines、
-         見ない所は doc_layout.LINES_OUTSIDE。見分けた結果の一覧は --tables）
+         見ない所は doc_layout.LINES_OUTSIDE。見分けた結果の一覧は --tables）/
+         E9 表の行に高さの指定が無い（警告。本物の Excel では既定の高さになり、字の上下が切れる。LibreOffice の画像では分からない）
 - PowerPoint: P1 文字の量が枠に収まらない / P2 図形がスライドの外に出る /
          P3 本物の PowerPoint で開いた後の大きさで、表・図が下の帯（「詳細と注記」）に重なる（engine が office のときだけ）/
          P4 線が箱の文字・条件の札・線の名前を横切る / P5 線どうしの交わり（警告）・線どうしが重なって走る（クラウドの構成図。致命）
@@ -254,6 +255,9 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
         if gaps := L.line_gaps(ws, path.name):
             rep.warn("E8", f"{sh} {gaps[0][0]}", f"表の種類ごとの線になっていない（{gaps[0][1]}。このシートで {len(gaps)} 件）。"
                      "表の線は doc_style.excel_table か excel_lines で引く")
+        if loose := L.loose_rows(ws, path.name):
+            rep.warn("E9", f"{sh} {loose[0]} 行目", f"表の行に高さの指定が無く、本物の Excel では字の上下が切れる（このシートで {len(loose)} 件）。"
+                     "書いてある行は doc_layout.fit_rows、人が書き込む行は open_rows を使う")
         widths = L.col_widths(ws)
         anchors, inner = L.merges(ws)
         # E4 結合

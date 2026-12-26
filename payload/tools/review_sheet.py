@@ -613,6 +613,7 @@ def finding_sheet(wb, ws, d: dict, lists: dict, internal: bool = False) -> None:
                                     indent=1 if h == "left" and w >= DL.PAD_MIN_WIDTH else 0)
             if kind == "date":
                 c.number_format = DATE_FMT
+    DL.open_rows(ws, FIRST, last, len(COLS))
     for j, _ in enumerate(COLS, 1):
         ws.cell(row=HEAD, column=j).alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
     ws.row_dimensions[HEAD].height = DL.row_height_pt(max(sum(DL.lines_needed(x, w) for x in head(lb, w).split("\n"))
@@ -759,6 +760,7 @@ def summary_sheet(wb, d: dict, internal: bool = False) -> None:
     for hh, n in heads:
         for j in range(1, n + 1):
             ws.cell(row=hh, column=j).alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+    DL.fit_plain_rows(ws)
     DL.print_setup(ws, None, ST.excel_page({"orientation": "portrait", "paper": "A4"}), freeze="A5")
 
 
@@ -881,6 +883,7 @@ def guide_sheet(wb, internal: bool = False) -> None:
     r = table(r, "重要度", ["重要度", "", "定義", "扱い"], [[c, "", a, b] for c, a, b in SEVERITY_DEFS])
     r = table(r, "対応方針", ["対応方針", "", "すること", ""], [[c, "", a, ""] for c, a in POLICY_DEFS])
     table(r, "原因（直したもの）", ["原因", "起因", "定義", ""], [[c, o, a, ""] for c, a, o in CAUSE_DEFS])
+    DL.fit_plain_rows(ws)
     DL.print_setup(ws, None, ST.excel_page({"orientation": "portrait", "paper": "A4"}), freeze="A2")
 
 

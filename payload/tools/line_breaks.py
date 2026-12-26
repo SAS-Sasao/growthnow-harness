@@ -337,6 +337,7 @@ def units(text: str) -> tuple[tuple[str, ...], ...]:
 
 
 FIGURE_RE = re.compile(r"(?<!\d)(?:\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+)(?!\d)")   # 途中で折らない日付・時刻・金額
+_FIGURE_UNIT = re.compile(r"[（(「『【〔［\[]*" + FIGURE_RE.pattern + r"(?P<yen> ?円)?[）)」』】〕］\]、。，．・]*")   # 前後の括弧・句読点・「円」も付けて動かす
 
 
 def _split_long(piece: str, per: float, wfn) -> list[str]:
@@ -351,11 +352,12 @@ def _split_long(piece: str, per: float, wfn) -> list[str]:
                 and not re.search(r"\d\s*$", t[:m]) and t[m - 1] not in "（(「『【〔［[")
 
     out, cur = [], ""
-    one = FIGURE_RE.search(piece)
-    if one and one.group(0) != piece:   # 日付・時刻・金額の前後で分け、途中では分けない（「2027-1 / 2-25」「100, / 389」にしない）
+    one = _FIGURE_UNIT.search(piece)
+    if one:   # 日付・時刻・金額の前後で分け、途中では分けない（「2027-1 / 2-25」「100, / 389」にしない）
+        end = one.start("yen") if one.group("yen") and wfn(one.group(0).strip()) > per else one.end()   # 入らなければ「円」の前で折る
         return [
-            *(_split_long(piece[:one.start()], per, wfn) if one.start() else []), one.group(0),
-            *(_split_long(piece[one.end():], per, wfn) if one.end() < len(piece) else [])]
+            *(_split_long(piece[:one.start()], per, wfn) if one.start() else []), piece[one.start():end],
+            *(_split_long(piece[end:], per, wfn) if end < len(piece) else [])]
     for ch in piece:   # 字の種類の変わり目で詰める
         if cur and wfn(cur + ch) > per:
             j = max((m for m in range(1, len(cur)) if ok_cut(cur, m)), default=0)

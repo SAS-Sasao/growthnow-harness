@@ -275,10 +275,11 @@ def hide_ids(text: str, numbers: set[int]) -> str:
 def tidy(text: str) -> str:
     """HIDDEN の印を、前後の語ごと消す。並び・括弧の中なら区切りか括弧ごと落とし、升の全部なら「—」、文の中の名詞なら HIDDEN_WORD にする。"""
     sep = r"[ \t]*[・、,，][ \t]*"
-    name = rf"(?:{id_shapes.WORDED_RE.pattern}|No\.\d+|</a>)"   # 並びの隣の番号（「、」は文の区切りにも使うので、隣が番号のときだけ並びとみなす）
+    name = rf"(?:{id_shapes.BODY_RE.pattern}|{id_shapes.PREFIX_NUM}|No\.\d+|</a>)"   # 並びの隣の番号（「、」は文の区切りにも使うので、隣が番号のときだけ並びとみなす）
     s = re.sub(rf"{HIDDEN}(?:{sep}{HIDDEN})+", HIDDEN, text)
-    s = re.sub(rf"{HIDDEN}(?:[ \t]*・[ \t]*|{sep}(?=<a |{name}))", "", s)
-    s = re.sub(rf"[ \t]*・[ \t]*{HIDDEN}|(?<=\d){sep}{HIDDEN}|(?<=</a>){sep}{HIDDEN}", "", s)
+    s = re.sub(rf"{HIDDEN}{sep}(?=<a |{name})|(?<!は)(?<!は ){HIDDEN}[ \t]*・[ \t]*", "", s)
+    s = re.sub(rf"({name}){sep}{HIDDEN}", r"\1", s)   # 前がただの数字や語なら、「、」「・」は文の区切りなので残す
+    s = re.sub(rf"[ \t]*・[ \t]*{HIDDEN}(?=[ \t]*(?:[・、。，,）)<\"\n]|$))", "", s)
     s = re.sub(rf"[ \t]*[（(][ \t]*{HIDDEN}[ \t]*[）)]", "", s)
     s = re.sub(rf'(?<==")[ \t]*{HIDDEN}[ \t]*(?=")', "", s)
     s = re.sub(rf"\A[ \t]*{HIDDEN}[ \t]*\Z|(?<=>)[ \t]*{HIDDEN}[ \t]*(?=<)", "—", s)

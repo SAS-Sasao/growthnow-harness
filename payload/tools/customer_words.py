@@ -142,9 +142,9 @@ def values_of(data) -> str:
 
 
 def broken(text: str, root: pathlib.Path | None = None) -> list[str]:
-    """番号や名前を消した跡の壊れた文（前後の字を付けて返す）。"""
-    out = []
-    for ln in str(text).split("\n"):
+    """番号や名前を消した跡の壊れた文（前後の字を付けて返す）。案件の許す語は除く。"""
+    out, allow = [], project_words(root)[1]
+    for ln in (allow.sub("…", str(text)) if allow else str(text)).split("\n"):
         out += [f"「{ln[max(0, m.start() - 8):m.end() + 8].strip()}」" for m in _pats(root)["broken"].finditer(ln)]
     return list(dict.fromkeys(out))
 

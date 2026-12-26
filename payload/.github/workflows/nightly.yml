@@ -1,6 +1,9 @@
 name: nightly
 # 毎晩 1 回（と手で起動）、PR の CI では回さないものを main で全部回す。PR ごとの CI は、ほかの PR と合わせた形を見ていない。
-# - tools: 道具の試験の全件（ふだんの PR と main では、重いファイルを外している）
+# - plan: 道具の試験の全件を回すかを決める（tools/nightly_plan.py）。main が前に全件へ合格した晩から変わっていなければ飛ばす。
+#   人が起動した・前の晩が成功でない・記録が無い・全件の合格が 1 週間より前・記録が読めないときは回す
+# - tools: 道具の試験の全件（ふだんの PR と main では、重いファイルを外している）。LibreOffice と Chromium は入れないので、
+#   LibreOffice・Chromium が要る試験は毎晩も飛ぶ（-rs で理由が出る）
 # - checks: 原本の検査・DDL・人が読む形が原本と合っているか（spec-check は PR でしか回らない）
 # - screen: 画面を通す試験（tests/e2e/）。アプリを docker/e2e-up.sh（案件が持つ）で立ち上げてから回す
 # - report: どれかが落ちたら Issue を立てる（同じ題の開いた Issue があればコメントを足す）
@@ -12,8 +15,27 @@ on:
 permissions:
   contents: read
 jobs:
+  plan:
+    name: nightly (回すかの判定)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # 前の晩の実行と job の結果を読む
+    outputs:
+      tools: ${{ steps.plan.outputs.tools }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: 道具の試験の全件を回すかを決める
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 tools/nightly_plan.py --workflow nightly.yml --shards 6
+
   tools:
     name: nightly (道具 ${{ matrix.shard }})
+    needs: plan
+    if: ${{ !cancelled() && needs.plan.outputs.tools != 'skip' }}   # 判定が落ちた・何も返さないときは回す
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -35,7 +57,7 @@ jobs:
           files=$(python3 tools/ci_shard.py "${SHARD:-1}" 6 --under tests/tools)
           uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files
 
-  checks:
+  checks:   # 期限切れの判定など、日付で結果が変わる検査があるので、毎晩回す
     name: nightly (原本の検査)
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -56,7 +78,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: uv run python tools/render.py --check
 
-  screen:
+  screen:   # アプリの動きと見本データは日付で変わりうるので、毎晩回す
     name: nightly (画面)
     runs-on: ubuntu-latest
     timeout-minutes: 60   # 試しの案件の 382 件で約 21 分（手元。1 回）
@@ -69,7 +91,7 @@ jobs:
         run: |
           set -euo pipefail
           n=0
-          if [ -d tests/e2e ]; then n=$(find tests/e2e -name 'test_*.py' | wc -l); fi
+          if [ -d tests/e2e ]; then n=$(find tests/e2e \( -name 'test_*.py' -o -name '*_test.py' \) | wc -l); fi   # pytest の既定の 2 つの名前
           echo "画面を通す試験: $n ファイル" | tee -a "$GITHUB_STEP_SUMMARY"
           if [ "$n" -gt 0 ] && [ ! -f docker/e2e-up.sh ]; then
             echo "::error title=画面の試験::tests/e2e/ があるのに docker/e2e-up.sh が無い。アプリを立ち上げ、見本データを入れて、画面が応えるまで待つ台本を置く（担当 env-engineer）"
@@ -92,10 +114,10 @@ jobs:
           # 1 つが落ちても残りを回し、最後に落ちたことを返す
           set -uo pipefail
           failed=0
-          for dir in $(find tests/e2e -name 'test_*.py' -printf '%h\n' | sort -u); do
+          for dir in $(find tests/e2e \( -name 'test_*.py' -o -name '*_test.py' \) -printf '%h\n' | sort -u); do
             echo "::group::$dir"
             result=合格
-            uv run pytest -q -rs --durations=20 "$dir"/test_*.py || { result=不合格; failed=1; }
+            uv run pytest -q -rs --durations=20 $(find "$dir" -maxdepth 1 \( -name 'test_*.py' -o -name '*_test.py' \) | sort) || { result=不合格; failed=1; }
             echo "::endgroup::"
             echo "- $dir: $result" | tee -a "$GITHUB_STEP_SUMMARY"
           done
@@ -106,7 +128,7 @@ jobs:
 
   report:
     name: nightly (知らせ)
-    needs: [tools, checks, screen]
+    needs: [plan, tools, checks, screen]
     if: ${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) }}   # cancelled は時間の上限
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -116,6 +138,7 @@ jobs:
       - name: Issue を立てる（同じ題の開いた Issue があればコメントを足す）
         env:
           GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.result }}
           TOOLS: ${{ needs.tools.result }}
           CHECKS: ${{ needs.checks.result }}
           SCREEN: ${{ needs.screen.result }}
@@ -125,7 +148,7 @@ jobs:
           {
             echo "実行: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID（コミット $GITHUB_SHA）"
             echo
-            echo "道具の試験: $TOOLS / 原本の検査: $CHECKS / 画面を通す試験: $SCREEN"
+            echo "回すかの判定: $PLAN / 道具の試験: $TOOLS / 原本の検査: $CHECKS / 画面を通す試験: $SCREEN"
           } > body.md
           number=$(gh issue list -R "$GITHUB_REPOSITORY" --state open --search "\"$title\" in:title" --json number,title \
             --jq "[.[] | select(.title == \"$title\")][0].number // empty")

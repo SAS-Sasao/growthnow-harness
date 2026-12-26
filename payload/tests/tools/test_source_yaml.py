@@ -154,10 +154,11 @@ def test_レビューの社内の記録に手で書いた番号の行を_二重�
     p = tmp_path / RM.ANALYSIS
     p.parent.mkdir(parents=True)
     p.write_text("sizes: {}\nitems:\n  - {doc: DOC-D04, round: 1, no: 2, injected_phase: 前工程}\n", encoding="utf-8")
-    rows = [{"round": 1, "no": 2, "what": "番号が無い", "policy": "修正する", "spread": "無"}]
-    text, added = RM.analysis_text(tmp_path, [{"did": "DOC-D04", "rows": rows}], {"DOC-D04": (3, "頁")})
-    assert added == 0
-    assert yaml.safe_load(text)["items"] == [{"doc": "DOC-D04", "round": 1, "no": 2, "injected_phase": "前工程"}]
+    rows = [{"round": 1, "no": n, "what": "番号が無い", "policy": "修正する", "spread": "無"} for n in (2, 5)]   # 2 は手で書いた行がある
+    text, added = RM.analysis_text(tmp_path, [{"did": "DOC-D04", "rows": rows}])
+    assert added == 1
+    items = yaml.safe_load(text)["items"]
+    assert items[0] == {"doc": "DOC-D04", "round": 1, "no": 2, "injected_phase": "前工程"} and [x["no"] for x in items] == [2, 5]
 
 
 def test_問合せの候補の例のキーが_問合せ一覧で化けない(tmp_path):
@@ -227,7 +228,7 @@ def test_レビューの社内の記録に化けた番号が残っていれば�
     p.write_text("sizes: {}\nitems:\n  - {doc: DOC-D04, round: 1, false: 2, injected_phase: 前工程}\n", encoding="utf-8")
     rows = [{"round": 1, "no": 2, "what": "番号が無い", "policy": "修正する", "spread": "無"}]
     with pytest.raises(ValueError, match="Y7"):
-        RM.analysis_text(tmp_path, [{"did": "DOC-D04", "rows": rows}], {"DOC-D04": (3, "頁")})
+        RM.analysis_text(tmp_path, [{"did": "DOC-D04", "rows": rows}])
 
 
 def test_WBS_の行に化けたキーが残っていれば書かない():
@@ -253,8 +254,9 @@ def test_レビューの社内の記録_化けた行は書かない(tmp_path, ol
     p = tmp_path / RM.ANALYSIS
     p.parent.mkdir(parents=True)
     p.write_text("sizes: {}\nitems:\n  - {doc: DOC-D04, round: 1, no: 2}\n", encoding="utf-8")
+    rows = [{"round": 1, "no": 5, "what": "番号が無い", "policy": "修正する", "spread": "無"}]
     with pytest.raises(ValueError, match="false"):
-        RM.analysis_text(tmp_path, [{"did": "DOC-D04", "rows": []}], {"DOC-D04": (3, "頁")})
+        RM.analysis_text(tmp_path, [{"did": "DOC-D04", "rows": rows}])
 
 
 def test_問合せの候補_化けた行は書かず候補も消さない(tmp_path, old_reader):

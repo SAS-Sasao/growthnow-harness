@@ -359,7 +359,7 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
         if "opened" in x:
             new = [v for v in x.pop("opened") if v not in drawn]
             drawn.update(new)
-            x["shown"] = new + x["func"]
+            x["shown"] = new + [f for f in x["func"] if not any(v.startswith(f + "（") for v in new)]   # 起動（バッチなど）と同じ名前の機能は 1 回だけ
     edges = [(nodes[e["a"]]["key"], nodes[e["b"]]["key"], e["when"]) for e in model["edges"] if e["a"] in nodes and e["b"] in nodes]
     return list(nodes.values()), edges, lanes
 
@@ -1210,6 +1210,8 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
         built.append((parts, max(s["y"] + s["h"] for sh, _ in parts for s in sh)))
     top = TITLE_H + HEAD_H + 30
     pages = [list(range(len(built)))] if max_h is None else paginate([h for _, h in built], max_h - top - 30)
+    if len(pages) > 1 and len(pages[-2]) > 1 and all(n["kind"] == "end" for i in pages[-1] for n in rowlist[i]):
+        pages[-1].insert(0, pages[-2].pop())   # 終了の印だけの頁を作らない（1 つ前の手順と一緒に送る）
     page_of = {n["key"]: p for p, pg in enumerate(pages) for i in pg for n in rowlist[i]}
     cross = [(a, b, w) for a, b, w in m["edges"] if page_of.get(a) != page_of.get(b)]
     letters = {b: chr(ord("A") + i % 26) for i, b in enumerate(_uniq(b for _, b, _ in cross))}   # 行き先が同じなら同じ字

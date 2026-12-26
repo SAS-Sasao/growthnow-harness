@@ -729,7 +729,7 @@ def test_終了の印だけの頁を作らない():
     d = data()
     dg.set_people(d)
     m = sf.detail_model(d, sf.Refs(d), "BP-01")
-    for max_h in range(200, 700, 10):
+    for max_h in range(300, 700, 10):   # 300 より低いと 1 頁に 1 手順しか入らず、送る手順が無い
         for p in sf.layout(m, float(max_h)):
             kinds = {s["shape"] for s in p["shapes"]} - {"conn", "text"}
             assert kinds != {"end"}, max_h

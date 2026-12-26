@@ -1410,7 +1410,10 @@ class Book:
         last = head + max(len(rows), 1)
         ST.excel_table(ws, head, 1, last, len(cols))
         DL.fit_rows(ws, head + 1, last)
-        DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze=None)
+        # 図の字（10pt）を縮めずに印刷する: A3 の横にし、余白を狭める（A4 では表の幅に合わせて図も半分ほどに縮む）
+        for side in ("left", "right", "top", "bottom"):
+            setattr(ws.page_margins, side, 0.5)
+        DL.print_setup(ws, None, {"orientation": "landscape", "paper": "A3", "fit_width": True}, freeze=None)
 
     def stacked(self, name: str, lead: str, blocks: list[tuple[str, list[tuple[str, float, str]], list[list]]], sub: int = 0) -> None:
         """1 枚のシートに、見出しの付いた表を縦に並べる（画面の型と共通部品の章）。列の幅はいちばん列の多い表で決め、
@@ -2214,7 +2217,7 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
     if not mm:
         return
     keys = SF.cols_for(mm)
-    width = {"no": 6, "who": 16, "step": 34, "screen": 30, "func": 26, "data": 34, "read": 28, "ext": 14}
+    width = {"no": 5, "who": 13, "step": 26, "screen": 25, "func": 20, "data": 28, "read": 24, "ext": 11}   # 合計を図の幅にそろえる（広いと印刷で図が縮む）
     table = SF.table_rows(data, mm)
     note = SF.missing_note(table)
     bk.system_flow("システム化業務フロー",
@@ -2222,7 +2225,7 @@ def system_flow_sheet(bk: Book, m: Model, g: dict) -> None:
                    "下の表は図の手順と同じ番号で、操作・機能・テーブルを省かずに並べた。C は作る、U は直す、D は消す。"
                    "図の「記録用」は受付・送信・ジョブなどの記録の表の数で、名前は下の表にある。" + (f"{note}。" if note else "")
                    + "".join(f"{x}。" for x in mm["notes"]),
-                   SF.layout(mm, max_h=600.0), [(t, width[k]) for k, t in keys],
+                   SF.layout(mm, max_h=660.0), [(t, width[k]) for k, t in keys],
                    [[r[k] for k, _ in keys] for r in table])
 
 

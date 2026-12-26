@@ -919,6 +919,64 @@ def test_箱と線と記号と凡例の全部が_印刷の1頁の中に入る(bp
     assert max(b - a for a, b in zip(top, top[1:])) <= 842 - 72
 
 
+PRINT_SHRINK = 1.0   # 本物の Excel は、縮めて印刷するとき 1 行ごとに高さを切り捨てる（15pt の行で約 0.85pt。47 行で約 40pt ずれた）。図形は切り捨てない
+
+
+@pytest.mark.parametrize("bp", ["BP-01", "BP-02"])
+def test_印刷で行が1行ごとに縮んでも_図は自分の頁からこぼれない(bp):
+    d, ents, _ = _design_data()
+    d["business-requirements"]["processes"][0]["flow"][6:6] = [
+        {"id": f"BP-01-S{i}", "actor": "SH-02", "step": f"控えを確かめる {i}"} for i in range(30, 50)]   # 頁が 3 つ以上になる長い業務
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), bp)
+    bk = DB.Book("業務", [], [], "")
+    bk.system_flow("システム化業務フロー", "説明。", lambda lead: sf.sheet_pages(m, lead), [("手順", 30.0)], [["1"]])
+    ws = next(w for w in bk.wb if "システム化業務フロー" in w.title)
+    stops = [0, *sorted(b.id for b in ws.row_breaks.brk)]
+    assert bp != "BP-01" or len(stops) >= 4
+    full = [sum(ws.row_dimensions[r].height or 15 for r in range(1, a + 1)) for a in stops]
+    cut = [y - PRINT_SHRINK * a for y, a in zip(full, stops)]
+    for _, y0, _, y1 in _anchors(bk.drawings[ws.title]):
+        k = next(i for i, b in enumerate(full[1:]) if y0 < b)
+        assert cut[k] <= y0 and y1 <= cut[k + 1], (k, y0, y1, cut)
+
+
+def test_画面の操作から始まる手順の箱には_別に動くバッチを混ぜない():
+    d, ents, _ = _design_data()
+    d["functions"]["items"].append({"id": "FN-095", "name": "保留の通知", "backend": {"steps": [{"kind": "更新", "entity": "通知の記録", "op": "C"}]}})
+    ents.append({"id": "EN-007", "name": "通知の記録", "table": "notices"})
+    d["batches"] = {"items": [{"id": "BT-01", "name": "保留受注通知", "fn": ["FN-095"], "trigger": "毎営業日の 7 時"}]}
+    d["system-flows"]["items"][0]["actions"].append({"batch": "BT-01", "fn": "FN-095"})
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    text = "".join("".join(s["lines"]) for p in sf.layout(m) for s in p["shapes"])
+    assert "受注登録「登録」" in text and "受注 C" in text
+    assert "保留受注通知" not in text and "保留の通知" not in text and "通知の記録" not in text, text
+    row = next(r for r in sf.table_rows(d, m) if "「登録」" in r["screen"])
+    assert "保留受注通知" in row["screen"] and "保留の通知" in row["func"] and "通知の記録" in row["data"], row   # 表には全部出す
+
+
+def test_書くのが記録の表だけのときは_ほかと書かない():
+    d, ents, _ = _design_data()
+    d["functions"]["items"][0]["backend"]["steps"] = [{"kind": "更新", "entity": "受付記録", "op": "C"}]
+    d["data-model"]["items"][0]["uses"] = [{"process": "BP-01", "ops": "CRU"}]
+    d["data-model"]["items"].append({"id": "CE-009", "name": "操作の記録", "uses": [{"process": "BP-09", "ops": "CR"}]})
+    ents[0]["concept"] = "CE-001"
+    ents.append({"id": "EN-008", "name": "受付記録", "table": "idempotency_log", "concept": "CE-009"})
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    assert ["記録用 1"] in [s["lines"] for p in sf.layout(m) for s in p["shapes"] if s["shape"] == "data"]
+
+
+def test_スライドの線に影を付けない():
+    d = data()
+    prs = Presentation()
+    prs.slide_width, prs.slide_height = rs.W, rs.H
+    for page in _overview(d, sf.OVERVIEW_H) + sf.layout(sf.detail_model(d, sf.Refs(d), "BP-01")):
+        s = prs.slides.add_slide(prs.slide_layouts[6])
+        sf.draw_pptx(rs, s, page, rs.MARGIN, rs.BODY_TOP)
+        refs = [e.get("idx") for x in s.shapes for e in x._element.xpath("self::p:cxnSp/p:style/a:effectRef")]
+        assert refs and set(refs) == {"0"}, refs
+
+
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():
     d, ents, _ = _design_data()
     d["functions"]["items"].append({"id": "FN-005", "name": "受注の確定"})

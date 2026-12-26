@@ -174,6 +174,7 @@ class Refs:
             return None
         screen, start, func, read = [], [], [], []
         writes: dict[str, str] = {}
+        by_op: tuple[list, dict] = ([], {})   # 画面の操作で動く機能と、書くテーブル（別に動くバッチを除く）
         for a in actions:
             fns = DG._ids_in(a.get("fn"))
             src = _s(a.get("batch") or a.get("interface"))
@@ -192,13 +193,19 @@ class Refs:
             only = {self.entity_name(x) for x in _list(a.get("writes"))} if "writes" in a else None   # 登録と取消が混ざる機能は、この操作で書く分に絞る（[] は書かない）
             for f in fns:
                 func.append(self.funcs.get(f) or f)
+                if not src:
+                    by_op[0].append(func[-1])
                 for name, ops in self.writes.get(f, {}).items():
                     if only is None or name in only:
-                        writes[name] = "".join(c for c in "CUD" if c in writes.get(name, "") + ops)
+                        for w in (writes,) if src else (writes, by_op[1]):
+                            w[name] = "".join(c for c in "CUD" if c in w.get(name, "") + ops)
                 read += self.reads.get(f, [])
+
+        def shown(w: dict) -> list[str]:   # 物理の名前と記録用の表は、下の表に全部出す
+            main, k = [f"{n} {o}" for n, o in w.items() if n not in self.side], len(self.side & set(w))
+            return main + ([f"{'ほか ' if main else ''}記録用 {k}"] if k else [])
         return {"screen": _uniq(screen), "start": _uniq(start), "func": _uniq(func), "data": [f"{self.entity_label(n)} {o}" for n, o in writes.items()],
-                "shown_data": [f"{n} {o}" for n, o in writes.items() if n not in self.side]
-                + ([f"ほか 記録用 {k}"] if (k := len(self.side & set(writes))) else []),   # 物理の名前と記録用の表は、下の表に全部出す
+                "shown_data": shown(writes), "by_op": {"shown_func": _uniq(by_op[0]), "shown_data": shown(by_op[1])},
                 "read": [self.entity_label(n) for n in _uniq(read)]}
 
     def _externals(self, data: dict) -> None:
@@ -360,10 +367,12 @@ def steps_of(data: dict, refs: Refs, bp_id: str) -> tuple[list[dict], list[tuple
             x["miss"] = _missing(st, human, x)
             got = refs.operations(st) if refs.level == "design" else None
             if got:   # 基本設計は、手順の操作・起動と、書くテーブルを原本のとおり全部出す
-                start = got.pop("start")
+                start, by_op = got.pop("start"), got.pop("by_op")
                 x.update(got, report=[], exact=True, op=got["screen"] + start)
                 if x["lane"] == SYS:   # システムの手順の画面は、人の操作の手順に描く。ここは何の操作で動くかを機能の箱に書く
                     x.update(screen=[], opened=start + got["screen"])
+                elif got["screen"]:   # 人が画面を操作する手順の箱には、その操作で動く物だけを書く（別に動くバッチは表に出す）
+                    x.update(by_op, opened=[])
                 else:
                     x["opened"] = start
                 x["miss"] = ["func"] if not got["func"] and st.get("fn") else []
@@ -670,10 +679,11 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float, k: float = 1.0) -> tup
             b = _box(f"{key}-screen", "screen", mx, main_w, lead + _names(n, "screen"), extra=9)
             used.append(b)
             lead = ""
-        has_func = n["func"] or n.get("shown")
+        funcs = "shown_func" if "shown_func" in n else "func"
+        has_func = n[funcs] or n.get("shown")
         if has_func:
             if "shown" in n:   # 基本設計: 上の段に手順の名前（左の列に作業の箱がある手順・分岐は機能の名前）、下の段に起動。機能の名前は対の表に全部ある
-                name = lead.rstrip("\n") if lane == SYS and n["kind"] != "decision" else lead + _names(n, "func")
+                name = lead.rstrip("\n") if lane == SYS and n["kind"] != "decision" else lead + _names(n, funcs)
                 used.append(_box(f"{key}-func", "func", mx, main_w, "\n".join(n["shown"]), extra=3, title=name))
             else:
                 used.append(_box(f"{key}-func", "func", mx, main_w, lead + _names(n, "func"), extra=3))
@@ -683,7 +693,7 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float, k: float = 1.0) -> tup
         if lane == SYS and n["kind"] != "decision" and not has_func and not n["report"]:   # 機能が原本に無い手順は、システム作業の形（機能を図が作らない）
             used.append(_box(f"{key}-func", "syswork", mx, main_w, lead or text))
     data = None
-    if n["data"] and (lane == SYS or used):
+    if n.get("shown_data", n["data"]) and (lane == SYS or used):
         data = _box(f"{key}-data", "data", mx + main_w + data_gap, data_w, _names(n, "shown_data" if "shown_data" in n else "data", NAMES_MAX), extra=12)
     if human:
         text = no + text
@@ -2039,6 +2049,15 @@ def _fix_sites(connectors, a: str, a_side: str, b: str, b_side: str) -> None:
 
 
 def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> None:
+    """スライドに 1 枚の図を描く。線には影（テーマの飾り）を付けない（表の罫線が二重に見える）。"""
+    old = len(slide.shapes)
+    _draw_pptx(S, slide, page, x0, y0, scale)
+    for c in list(slide.shapes)[old:]:
+        if c._element.tag.endswith("}cxnSp"):
+            S._flat(c)
+
+
+def _draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> None:
     """図の 1 段を PowerPoint の図形で描く。S は render_slides。線は #49 の引き直しの結果の点を通る。"""
     def X(v):
         return int(x0 + S.Pt(v) * scale)

@@ -60,3 +60,11 @@ def test_段と版の行は_目録と合わない所を出さない(tmp_path):
     rows = [r for r in C.proposals(root, _plan(root), cat)[0] if re.search(r"DOC-(O|T21)", r["key"])]
     docs = wbs_sheet.catalog_docs(cat)
     assert rows and all(wbs_sheet.deliverable_ref(r, docs)["problems"] == [] for r in rows)
+
+
+def test_運用保守の文書とテスト結果報告書は_元になる成果物を受ける():
+    """受ける成果物が無いと、関連の図と本文が「案件の最初に作る」と出し、何を読んで書くかが分からない。"""
+    into = {to: {d["id"] for d in CATALOG["documents"] for f in d.get("feeds") or [] if f.get("to") == to}
+            for to in ("DOC-O01", "DOC-O02", "DOC-O03", "DOC-T21")}
+    assert {"DOC-R02", "DOC-D01"} <= into["DOC-O01"] and {"DOC-O01", "DOC-D22"} <= into["DOC-O02"]
+    assert "DOC-D23" in into["DOC-O03"] and "DOC-T01" in into["DOC-T21"]

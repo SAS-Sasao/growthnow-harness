@@ -1,8 +1,10 @@
 """改版履歴と表紙の名前のシナリオ（外の輪。features/byname.feature）。人の名前は全部架空。"""
 import html
+import os
 import pathlib
 import re
 import subprocess
+import sys
 
 import pytest
 import yaml
@@ -398,3 +400,48 @@ def _each_area(case, datatable):
         p, name = file_of(case, doc, "html"), re.sub(r"\s", "", who)
         assert f"作成者{name}（" in about_in(p), (doc, about_in(p))
         assert [r[4:] for r in table_in(p)[1:]] == [[name, "高橋三郎", "山田花子"]], doc
+
+
+# ---------------------------------------------------------------- 公開の守り（Pages の組み立て。本物の命令を、答えを決めた gh で動かす）
+TABLES = {"架空の印が無い": {"meta": {"title": "ステークホルダー"}, "items": [{"id": "SH-01", "name": "山田 花子"}, {"id": "SH-11", "name": "佐藤 一郎"}]},
+          "架空の印がある": {"meta": {"names": "fictional"}, "items": [{"id": "SH-01", "name": "山田 花子"}]},
+          "一部の人の行だけに印がある": {"items": [{"id": "SH-01", "name": "山田 花子", "names": "fictional"}, {"id": "SH-11", "name": "佐藤 一郎"}]}}
+ANSWER = {"公開": '{"visibility": "public"}', "非公開": '{"visibility": "private"}', "分からない": ""}
+
+
+@given(parsers.parse("参画者の名前が載った文書があり、参画者の表は「{table}」である"))
+def _(case, table):
+    write(case["root"], "deliverables/index.html", "<html><body><p>一覧</p></body></html>")
+    write(case["root"], "deliverables/DOC-R01.html", "<html><body><p>作成者 山田 花子</p></body></html>")
+    if table in TABLES:
+        write(case["root"], people.PEOPLE_FILE, TABLES[table])
+
+
+@given(parsers.parse("リポジトリは「{scope}」である"))
+def _(case, scope, tmp_path_factory):
+    d = tmp_path_factory.mktemp("gh")
+    got = ANSWER[scope]
+    (d / "gh").write_text(f"#!/bin/sh\necho '{got}'\n" if got else "#!/bin/sh\necho 'HTTP 404' >&2\nexit 1\n", encoding="utf-8")
+    (d / "gh").chmod(0o755)
+    env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_EVENT_PATH", "GITHUB_ACTIONS", "GH_REPO")}
+    case["env"] = {**env, "PATH": f"{d}{os.pathsep}{env['PATH']}"}
+
+
+@when("Pages のサイトを組み立てる")
+def _(case, tmp_path_factory):
+    case["site"] = tmp_path_factory.mktemp("site") / "_site"
+    case["got"] = subprocess.run([sys.executable, str(pathlib.Path(render.__file__).with_name("build_pages.py")), "--main",
+                                  str(case["root"] / "deliverables"), "--out", str(case["site"]), "--repo", "o/r"],
+                                 cwd=case["root"], env=case["env"], capture_output=True, text=True)
+
+
+@then(parsers.parse("サイトは「{result}」である"))
+def _(case, result):
+    p, page = case["got"], case["site"] / "DOC-R01.html"
+    if result == "出る":
+        assert p.returncode == 0 and page.exists(), p.stdout + p.stderr
+        return
+    said = p.stdout + p.stderr
+    assert p.returncode == 1 and not page.exists(), said
+    assert people.PEOPLE_FILE in said and "names: fictional" in said   # どこに何を書けば直るかが出る
+    assert "山田" not in said and "佐藤" not in said                    # 実行の記録も誰でも読めるので、名前は書かない

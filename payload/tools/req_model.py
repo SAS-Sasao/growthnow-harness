@@ -7,6 +7,7 @@
 - 共通の画面の点検: templates/checklists/common-screens.yaml の項目ごとに、画面一覧に当たる画面があるかを見る
 - アプリとして要る機能の点検: templates/checklists/common-functions.yaml の項目ごとに、当てはまるのに原本（機能要件・画面・
   非機能要件・インフラ方針）に無いものを出す。出した提案（問合せの from_check）と除外（functions_excluded）も読む（tools/common_check.py）
+- 範囲の論点（scope.yaml の items）のうち、まだ決まっていない物（open_points）: 範囲の図とスライドの「未決」はこれだけを数える
 - 状態の遷移の行: 業務の states（order・transitions）を 1 遷移 1 行にする（R02 の Excel の「状態」のシート）
 
 人が読む面（HTML・スライド・Excel）と spec_check が同じ答えを出すよう、判定はここに 1 か所だけ置く。
@@ -26,6 +27,18 @@ COMMON_FUNCTIONS = HERE / "templates/checklists/common-functions.yaml"
 SCREEN_TYPES = ("メニュー", "検索と一覧", "照会", "登録・更新", "承認", "帳票の出力", "ダッシュボード", "マスタの保守",
                 "利用者と権限", "通知", "設定", "ログイン・認証", "取り込み")
 OLD_TYPES = {"一覧": "検索と一覧"}
+
+
+def settled(q) -> bool:
+    """範囲の論点が、もう決まった（か消した）物か。決定済みの状態・答え・決めた日のどれかがあれば決まったと読む。"""
+    if not isinstance(q, dict):
+        return False
+    return str(q.get("status") or "").strip().startswith(("決定", "削除")) or any(str(q.get(k) or "").strip() for k in ("answer", "decided_on"))
+
+
+def open_points(items) -> list:
+    """範囲の論点のうち、まだ決まっていない物（原本の並びのまま）。"""
+    return [q for q in items or [] if not settled(q)]
 
 
 def norm(v) -> str:

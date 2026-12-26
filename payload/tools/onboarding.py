@@ -162,14 +162,7 @@ def figure_data(srcs: dict, design: bool = False) -> dict:
         arch = _doc(srcs, "02-design/00-architecture/architecture.yaml")
         if arch:
             data["architecture"] = arch
-    if isinstance(data.get("scope"), dict):   # 範囲の図は論点を全部「未決」と数えるので、決まった物を渡さない
-        data["scope"] = {**data["scope"], "items": [q for q in _list_of(data["scope"].get("items")) if not _settled(q)]}
     return data
-
-
-def _settled(q: Any) -> bool:
-    """もう決まった（か消した）論点か。決定済みの状態・答え・決めた日のどれかがあれば決まったと読む。"""
-    return isinstance(q, dict) and bool(_s(q.get("status")).startswith(("決定", "削除")) or _s(q.get("answer")) or _s(q.get("decided_on")))
 
 
 # ---------------------------------------------------------------- 中身（モデル）

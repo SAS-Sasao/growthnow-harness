@@ -5218,6 +5218,8 @@ def select_items(root, sec):
                 it["_tag"] = part["tag"]
             it["_tbd"] = "TBD を含む" if "TBD" in json.dumps(it, ensure_ascii=False, default=str) else "TBD なし"
             items.append(it)
+    if sec.get("open_only"):   # 範囲の論点の表: もう決まった物を未決として出さない（範囲の図と同じ判定）
+        items = RM.open_points(items)
     for key, pat in (sec.get("where") or {}).items():
         items = [it for it in items if re.search(str(pat), fmt_cell(_get(it, key)))]
     if sec.get("by_process"):   # 業務単位: _process（業務の名前の並び）を足し、最初の業務の順に並べる（tools/req_model.py）
@@ -5259,6 +5261,9 @@ def r_table(deck, root, sec):
     title = _fill_title(sec["title"], rows, len(all_rows), items)
     args = (title, [c["label"] for c in cols], rows, [c.get("width", 1) for c in cols], [c.get("align", "l") for c in cols])
     cov = (lambda ch: [f"{prefix}{r[idx]}" for r in ch]) if (prefix and idx is not None) else None
+    if not rows and sec.get("if_none"):   # 0 件のときは空の表でなく、無いと書く
+        args = args[:2] + ([[sec["if_none"] if i == 1 else "—" for i in range(len(cols))]],) + args[3:]
+        cov = None
     if target is not None:
         target.append(args + (cov,))
         return

@@ -3,13 +3,14 @@
 テストの実行の記録と画面の画像から、`tools/evidence_book.py` が成績書の Excel を作る。手で Excel に貼らない。
 この約束は、記録をテスト仕様書の 1 件ごとに 1 対 1 で結ぶためのもの。守らない記録は `evidence_book.py check` が誤りにする。
 
-## 1. 結ぶキー（結合テスト仕様書と同じ番号）
+## 1. 結ぶキー（その段のテスト仕様書と同じ番号）
 
-結合テスト仕様書（DOC-T03）の元 `docs/02-design/06-tests/integration-tests.yaml` のキーを使う。
+内部結合テスト仕様書（DOC-T03）の元 `docs/02-design/06-tests/integration-tests.yaml`（`IT-NN`）と、外部結合テスト仕様書（DOC-T08）の元 `external-tests.yaml`（`XT-NN`）のキーを使う。
+撮り方と記録の形はどちらも同じ（下の例の `IT-01` が `XT-01` になるだけ）。段は `level_cover.scenario_levels` が決め、成績書は段のフォルダ（`42-内部結合テスト`・`43-外部結合テスト`）に分かれる。
 
 | 記録の項目 | 仕様のキー | 例 |
 |---|---|---|
-| `it` | `items[].id`（仕様書のシナリオ No. は items の順番） | `IT-01`（シナリオ No.1） |
+| `it` | `items[].id`（仕様書のシナリオ No. は items の順番） | `IT-01`・`XT-01`（どちらもその段の仕様書のシナリオ No.1） |
 | `pattern` | `items[].patterns[].id` | `P1` |
 | `no`（`kind: step`） | `patterns[].steps` の順番（1 始まり） | `2` = 2 番目の手順 |
 | `no`（`kind: expect`） | `patterns[].expected` の順番（1 始まり） | `1` = 1 番目の期待値 |

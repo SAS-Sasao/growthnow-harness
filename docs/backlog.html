@@ -1203,17 +1203,22 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">401</td>
 <td data-label="内容"><div class="cw xl">成績書の画面の見出し（【画面】手順 n の後（画像の名前、回 …・時刻））が 1 行の幅を超え、末尾の時刻が切れる（350 の直しの見直しで、LibreOffice の PDF で「…07:33:」まで。本物の Excel で刷っては未確認）。見出しを折り返して行の高さを取るか、回と時刻を 2 行目にする</div></td>
-<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+<td data-label="状態"><div class="cw xl">済み（448 でまとめて直した）</div></td>
 </tr>
 <tr>
 <td data-label="番号">402</td>
 <td data-label="内容"><div class="cw xl">結合テスト成績書の結果の一覧（A4 横）で、「実施の回」の見出しが行の高さからはみ出し、実施者の「E2E の自動テスト」が語の途中で折れる（350 の直しの見直し、LibreOffice）。列の幅を 1〜2 足すか、見出しを「回」にする（A4 横で 9pt 以上の幅 88 の中で）</div></td>
-<td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+<td data-label="状態"><div class="cw xl">済み（448 でまとめて直した）</div></td>
 </tr>
 <tr>
 <td data-label="番号">413</td>
 <td data-label="内容"><div class="cw xl">結合テスト成績書の回の並びで、開始時刻（run.json の started）が同じ 2 回はフォルダの名前の順になり、r9 が r10 より後に来る（350 の最後の見直し。起きにくい）。同じ時刻のときは results.jsonl のいちばん遅い at で並べるか、check で同じ時刻を注意に出す</div></td>
 <td data-label="状態"><div class="cw xl">未着手（350 の後）</div></td>
+</tr>
+<tr>
+<td data-label="番号">448</td>
+<td data-label="内容"><div class="cw xl">成績書の Excel を本物の Excel で刷って見た目で見つけた 6 点。(1) 表紙の目次の最後の 1 行だけが次の頁に送られる (2) 結果の一覧の「実施の回」が 2 行に折れ、隣の列と詰まる (3) 1 つの手順の画面・ログ・DB が頁をまたぐ (4) 画面の見出しの日時が切れる (5) DB の「後」の値だけ太字で大きく見える (6) 手順の「実際」と「判定」が全部「—」になる</div></td>
+<td data-label="状態"><div class="cw xl">済み（350 と同じ PR）。頁の切れ目は <code class="nw">doc_layout.keep_block</code>・<code class="nw">page_starts</code> で決め、設計書の表紙の目次にも同じ直しが効く。手順の表は「実施の結果」1 つの欄にし、合否は期待値の表だけに置いた。本物の Excel では刷り直していない（LibreOffice で確かめた）</div></td>
 </tr>
 <tr>
 <td data-label="番号">477</td>

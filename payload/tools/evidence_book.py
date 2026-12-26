@@ -6,8 +6,8 @@
 画面の画像つきで追える Excel を作る。手で貼らない（貼っただけで何の確認か分からない・版が分からない・画像が表にかぶる、をなくす）。
 
 結び方（撮り方の約束。.claude/skills/build-loop/references/evidence.md）:
-- 結合テスト仕様書（DOC-T03）の元 docs/02-design/06-tests/integration-tests.yaml のキーで 1 対 1 に結ぶ。
-  シナリオ = items[].id（IT-01。仕様書のシナリオ No.1）、パターン = patterns[].id（P1）、手順 = steps の順番（1 始まり）、期待値 = expected の順番
+- テストの段ごとの仕様書の元（内部結合 DOC-T03 は integration-tests.yaml・外部結合 DOC-T08 は external-tests.yaml）のキーで 1 対 1 に結ぶ。
+  シナリオ = items[].id（IT-01・XT-01。仕様書のシナリオ No.1）、パターン = patterns[].id（P1）、手順 = steps の順番（1 始まり）、期待値 = expected の順番
 - 実行の記録は out/evidence/<回>/ に置く（out/ は Git に入れない）。run.json（回の頭: spec_tag・commit・executor・env・started・finished）と
   results.jsonl（1 行 1 件。kind が step（操作の後の画面）か expect（期待値の確かめ: actual・result=OK|NG））と画像
 - 操作・期待値の文は仕様の YAML から引く（記録に書かない。書くなら仕様と同じ文）
@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import functools
 import io
 import json
 import pathlib
@@ -49,7 +50,7 @@ import deliverable_paths as DP  # noqa: E402
 import level_cover as LC  # noqa: E402
 
 TESTS = "docs/02-design/06-tests"
-SPEC = f"{TESTS}/{LC.SOURCE[LC.DEFAULT_LEVEL]}"   # 内部結合テストの原本（検査と撮る物の計画はこれを見る）
+SPEC = f"{TESTS}/{LC.SOURCE[LC.DEFAULT_LEVEL]}"   # 内部結合テストの原本
 IT_LEVELS = tuple(lv for lv in LC.LEVELS if lv.endswith("結合"))   # 結合テスト成績書が持つ段（段と原本のファイルは level_cover が持つ。総合の成績書はまだ無い）
 FUNCS = "docs/02-design/01-functions/functions.yaml"
 EVIDENCE = "out/evidence"
@@ -59,9 +60,10 @@ RUN_KEYS = ("spec_tag", "commit", "executor", "started")
 RUN_ALL_KEYS = RUN_KEYS + ("feature", "env", "finished", "reviewer", "reviewed_on", "review_no")   # これ以外は書き間違いとして注意に出す
 REC_KEYS = ("kind", "it", "pattern", "no", "at", "image", "log", "db", "error", "capture_error", "aborted", "skipped", "scenario",
             "sha256", "action", "expected", "actual", "result", "defect", "_line")
-IMG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
-LOG_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)
-DBJ_RE = re.compile(r"^(IT-\d+)_P(\d+)_(S|E)(\d+)(?:_.*)?\.db\.json$", re.I)
+_SID = "(?:" + "|".join(LC.PREFIX[lv] for lv in IT_LEVELS) + r")-\d+"   # シナリオの番号（IT-NN・XT-NN）
+IMG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
+LOG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)
+DBJ_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.db\.json$", re.I)
 CRUD = "docs/02-design/04-data/crud.yaml"
 LOG_SHOW = 30     # 成績書に載せるログの行の上限（全文はファイル）
 UT_RE = re.compile(id_shapes.TEST_NAME_UT, re.I)   # spec_check の U3 と同じ形（単語の頭の UT だけ。桁は切らない。レビューの指摘 13）
@@ -89,33 +91,48 @@ DOCS = {
 
 
 # ---------------------------------------------------------------- 読み込み
+def source_of(level: str) -> str:
+    """その段の原本のパス（段と原本のファイルの対は level_cover が持つ）。"""
+    return f"{TESTS}/{LC.SOURCE[level]}"
+
+
 def _yaml(p: pathlib.Path):
     return yaml.safe_load(p.read_text(encoding="utf-8")) if p.exists() else None
 
 
-def level_items(root: pathlib.Path, level: str | None = None) -> list:
-    """その段のシナリオ（原本の items のまま）。段を渡さなければ結合テストの原本（integration-tests.yaml）の全部（検査と撮る物の計画）。
-    段を決めるのは level_cover.scenario_levels だけ（ここはそれを呼ぶ 1 か所。成績書・雛形はここを呼ぶ）。"""
-    its = _yaml(root / SPEC)
+def _sources(root: pathlib.Path) -> dict[str, object]:
+    """結合テストの段の原本（内部結合・外部結合）の中身。{段: 読んだ中身（ファイルが無ければ None）}。"""
+    return {lv: _yaml(root / source_of(lv)) for lv in IT_LEVELS}
+
+
+def level_items(root: pathlib.Path, level: str | None = None) -> list[tuple[str, int, object]]:
+    """シナリオ（原本の items のまま）を [(原本の段, 原本の中の順, シナリオ)] で。段を渡さなければ全部の段（検査と撮る物の計画）。
+    段を決めるのは level_cover.scenario_levels だけ。id の無い・dict でないシナリオは段を決められないので、書いてある原本の段に残す。"""
+    docs = _sources(root)
+    rows = []
+    for lv, doc in docs.items():
+        raw = doc.get("items") if isinstance(doc, dict) else None
+        rows += [(lv, n, it) for n, it in enumerate(raw if isinstance(raw, list) else [], 1)]
     if level is None:
-        raw = its.get("items") if isinstance(its, dict) else None
-        return raw if isinstance(raw, list) else []
-    return list(level_split(root).get(level) or [])
+        return rows
+    mine = {id(x) for x in level_split(root, docs).get(level) or []}
+    return [(lv, n, it) for lv, n, it in rows if (id(it) in mine if isinstance(it, dict) else lv == level)]
 
 
-def level_split(root: pathlib.Path) -> dict:
-    """level_cover.scenario_levels の返り値（段ごとのシナリオ・外部結合に数えた前の版のシナリオ moved・誤り errors）。"""
-    return LC.scenario_levels(_yaml(root / SPEC), _yaml(root / f"{TESTS}/{LC.SOURCE['外部結合']}"))
+def level_split(root: pathlib.Path, docs: dict | None = None) -> dict:
+    """level_cover.scenario_levels の返り値（段ごとのシナリオ・外部結合に数えた前の版のシナリオ moved・誤り errors）。ここだけが呼ぶ。"""
+    docs = docs if docs is not None else _sources(root)
+    return LC.scenario_levels(*(docs[lv] for lv in IT_LEVELS))
 
 
 def load_spec(root: pathlib.Path, level: str | None = None) -> list[dict]:
-    """結合テストのシナリオ（items。level の段のもの。渡さなければ結合テストの原本の全部。level_items）。無ければ空。形の誤ったシナリオとパターンも捨てない（入口より前で消すと、検査にも成績書にも
-    出なくなる。H2）。id の無いもの・dict でないものは「番号の無いシナリオ N」「番号の無いパターン M」の仮の番号で残し、
-    元の形の誤りを _ で始まるキーに残す（spec_problems が誤りにし、成績書は未実施で出す）。"""
+    """結合テストのシナリオ（level の段のもの。渡さなければ全部の段）。無ければ空。形の誤ったシナリオとパターンも捨てない（入口より前で消すと、
+    検査にも成績書にも出なくなる。H2）。id の無いもの・dict でないものは「番号の無いシナリオ N」「番号の無いパターン M」の仮の番号で残し、
+    元の形の誤りを _ で始まるキーに残す（spec_problems が誤りにし、成績書は未実施で出す）。_src は書いてある原本の段。"""
     out = []
-    for n, it in enumerate(level_items(root, level), 1):
+    for src, n, it in level_items(root, level):
         it = dict(it) if isinstance(it, dict) else {"_not_dict": type(it).__name__}
-        it["_pos"] = n
+        it["_pos"], it["_src"] = n, src
         if not str(it.get("id") or "").strip():
             it["_no_id"] = True
             it["id"] = f"番号の無いシナリオ {n}"
@@ -311,7 +328,7 @@ def capture_plan(root: pathlib.Path, spec: list[dict] | None = None) -> dict[tup
 ITEM_KEYS = ("id", "name", "kind", "business", "fn", "screens", "apis", "batches", "interfaces", "migration", "scenarios",
              "precondition", "inquiry", "pending", "links", "level", "patterns")   # level は結合テストの段（内部結合・外部結合。#106）
 PATTERN_KEYS = ("id", "name", "aspect", "error", "precondition", "steps", "input", "expected", "pending", "decided_by", "links",
-                "fn", "screens", "apis", "batches", "interfaces", "evidence")   # fn〜interfaces は test_trace がパターンでも読む
+                "fn", "screens", "apis", "batches", "interfaces", "evidence", "ran")   # ran は外部結合の回した記録（level_cover が読む）。fn〜interfaces は test_trace がパターンでも読む
 # 証跡の判定に使う欄（J2 の決め）。この欄に近い名前の知らないキーは誤り（判定を未実施にする）。ほかの知らないキーは注意にとどめる
 JUDGE_ITEM_KEYS = ("id", "patterns", "pending")
 JUDGE_PATTERN_KEYS = ("id", "steps", "expected", "pending", "evidence")
@@ -403,7 +420,7 @@ def spec_problems(spec: list[dict], ent: dict | None = None, warns: dict | None 
         if it.get("_not_dict"):
             top.append((f"{pos} 番目のシナリオが {{id, name, patterns, …}} の形でない（今は {it['_not_dict']}）", ""))
         elif it.get("_no_id"):
-            top.append((f"{pos} 番目のシナリオに id が無い（IT-NN で書く）", ""))
+            top.append((f"{pos} 番目のシナリオに id が無い（{LC.PREFIX.get(it.get('_src'), 'IT')}-NN で書く）", ""))
         if it.get("_bad_patterns"):
             top.append((f"{head}の patterns はパターンの list で書く（今は {it['_bad_patterns']}）", ""))
         if it.get("_no_patterns"):
@@ -446,15 +463,16 @@ def _plan_errors(root: pathlib.Path, spec: list[dict]) -> list[tuple[str, str, s
     """原本の誤り（入口 spec_problems の全部）と、求める記録が 1 つも無いパターンの注意。"""
     out = []
     warns: dict = {}
+    src = {str(it["id"]): source_of(it.get("_src") or LC.DEFAULT_LEVEL) for it in spec}
     for (iid, pid), probs in spec_problems(spec, EC.entities(root), warns).items():
         for m, hint in probs:
-            out.append(("error", f"{SPEC} {iid} {pid}".rstrip(), m + (f"。{hint}" if hint else "")))
+            out.append(("error", f"{src[iid]} {iid} {pid}".rstrip(), m + (f"。{hint}" if hint else "")))
     for (iid, pid), ms in warns.items():
-        out += [("warn", f"{SPEC} {iid} {pid}".rstrip(), m) for m in ms]
+        out += [("warn", f"{src[iid]} {iid} {pid}".rstrip(), m) for m in ms]
     for it in spec:
         for p in it.get("patterns") or []:
             if isinstance(p, dict) and _as_list(p.get("steps")) and not any(step_needs(p).values()):
-                out.append(("warn", f"{SPEC} {it['id']} {p.get('id')} evidence",
+                out.append(("warn", f"{src[str(it['id'])]} {it['id']} {p.get('id')} evidence",
                             f"{it['id']} {p.get('id')} は全部の手順が screen: false で、求める記録が 1 つも無い"
                             "（期待値だけで OK になる。画面の要る手順の印を外すか、log・db を書く）"))
     return out
@@ -1118,10 +1136,11 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int) -> int:
 
 
 def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[str, str], sub: int,
-                   ent: dict | None = None) -> str:
+                   ent: dict | None = None, sname: str = "") -> str:
     from openpyxl.utils import get_column_letter
     pid = str(p["id"])
-    ws, _ = bk._new(f"{pid} {p.get('name', '')}", f"パターン {pid} の前提・手順・期待値（結合テスト仕様書と同じ文）と、実施の結果と操作の後の画面を示す。",
+    sname = sname or spec_doc(LC.DEFAULT_LEVEL)[0]
+    ws, _ = bk._new(f"{pid} {p.get('name', '')}", f"パターン {pid} の前提・手順・期待値（{sname}と同じ文）と、実施の結果と操作の後の画面を示す。",
                     sub=sub)
     ncol = len(PAT_COLS)
     for j, (_, w) in enumerate(PAT_COLS, 1):
@@ -1131,7 +1150,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     m = r["run"] or {}
     prev = f"{r['runs']} 回目（前の回の判定: {r['previous']}）" if r["runs"] > 1 else (f"{r['runs']} 回目" if r["runs"] else "—")
     gherkin = sorted({str(x.get("scenario")) for x in list(r["steps"].values()) + list(r["expects"].values()) if x.get("scenario")})
-    pairs = [("シナリオ No.", f"{it['id']}（結合テスト仕様書のシナリオ No.{no}）"), ("シナリオ", it.get("name", "")),
+    pairs = [("シナリオ No.", f"{it['id']}（{sname}のシナリオ No.{no}）"), ("シナリオ", it.get("name", "")),
              ("パターン", f"{pid} {p.get('name', '')}"), ("観点", p.get("aspect", "")),
              ("対応する機能", "、".join(f"{fns.get(f, '')}（{f}）" if fns.get(f) else f for f in map(str, _as_list(it.get("fn")))))]
     if gherkin:   # 実施の記録が指した受け入れのシナリオだけ（シナリオ全体の一覧は結合テスト仕様書の 3 章）
@@ -1240,14 +1259,28 @@ def level_folder(level: str) -> str:
     return folders.get(name, "")
 
 
-def doc_level(did: str) -> str:
-    """目録（docs/documents.yaml）のその成績書の test_level。"""
+@functools.lru_cache(maxsize=1)
+def _catalog_docs() -> tuple[dict, ...]:
+    """目録（docs/documents.yaml）の文書。"""
     try:
         cat = yaml.safe_load((DP.ROOT / "docs/documents.yaml").read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
-        return ""
-    d = next((x for x in cat.get("documents") or [] if isinstance(x, dict) and x.get("id") == did), {})
-    return str(d.get("test_level") or "")
+        return ()
+    return tuple(x for x in cat.get("documents") or [] if isinstance(x, dict))
+
+
+def doc_level(did: str) -> str:
+    """目録のその成績書の test_level。"""
+    return str(next((x for x in _catalog_docs() if x.get("id") == did), {}).get("test_level") or "")
+
+
+def spec_doc(level: str) -> tuple[str, str]:
+    """その段の仕様書の (名前, 番号)。目録で、その段の原本から作る文書（外部結合 → 外部結合テスト仕様書・DOC-T08）。"""
+    src = source_of(level)
+    for d in _catalog_docs():
+        if str(d.get("test_level") or "").startswith(level) and any(src in (p.get("expects") or []) for p in d.get("parts") or [] if isinstance(p, dict)):
+            return str(d.get("name") or ""), str(d["id"])
+    return f"{level}テスト仕様書", ""
 
 
 def build_it_levels(root: pathlib.Path, base: pathlib.Path, today: str = "", evdir: pathlib.Path | None = None) -> list[pathlib.Path]:
@@ -1263,6 +1296,9 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
              level: str | None = None) -> list[pathlib.Path]:
     """結合テスト成績書: シナリオ 1 件 1 ファイル（表紙・結果の一覧・パターン 1 件 1 シート）と、全シナリオの一覧のファイル。
     level（内部結合・外部結合）を渡すと、その段の原本から作る（渡さなければ内部結合）。"""
+    level = level or LC.DEFAULT_LEVEL
+    sname, sdid = spec_doc(level)
+    sref = f"{sname}（{sdid}）" if sdid else sname
     spec = load_spec(root, level)
     runs = load_runs(evdir or root / EVIDENCE)
     res = results(root, spec, runs)
@@ -1281,12 +1317,12 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         name = f"DOC-T06_結合テスト成績書_{iid}_{_safe(str(it.get('name', '')))}.xlsx"
         bk = Book(f"結合テスト成績書　{it.get('name', '')}",
                      _cover("DOC-T06", f"{iid}（シナリオ No.{no}）{it.get('name', '')}", _run_text(metas), _period(metas), c, today, project, metas),
-                     _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）のシナリオごとに、テストの実施の結果を残す記録である。"
-                                         "パターンと手順・期待値の番号は結合テスト仕様書と同じである。")
+                     _about("DOC-T06"), f"この文書は、{sref}のシナリオごとに、テストの実施の結果を残す記録である。"
+                                         f"パターンと手順・期待値の番号は{sname}と同じである。")
         bk.chapter = 1   # 1 章は結果の一覧（後で先頭に並べる）。パターンは 2-1・2-2… の枝番
         sheets = {}
         for k, p in enumerate(pats, 1):
-            sheets[str(p["id"])] = _pattern_sheet(bk, it, no, p, rs[str(p["id"])], fns, k, ent)
+            sheets[str(p["id"])] = _pattern_sheet(bk, it, no, p, rs[str(p["id"])], fns, k, ent, sname)
         bk.chapter = 0
         lst_rows = []
         for p in pats:
@@ -1308,22 +1344,22 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
         bk.toc.insert(0, lst)
         wb.move_sheet(lst[1], offset=1 - wb.sheetnames.index(lst[1]))
         path = out / name
-        bk.finish(path, today, "本書は結合テスト仕様書の元（シナリオ・パターン・手順・期待値）と、テストの実行の記録（回の頭・結果・画面の画像）から作った。")
+        bk.finish(path, today, f"本書は{sname}の元（シナリオ・パターン・手順・期待値）と、テストの実行の記録（回の頭・結果・画面の画像）から作った。")
         made.append(path)
         index_rows.append([iid, DB.Link(str(it.get("name", "")), name), len(pats), c["OK"], c["NG"], c["保留"], c["未実施"],
                            _run_text(metas), _period(metas) or "—"])
     total = {v: sum(r[3 + i] for r in index_rows) for i, v in enumerate(VERDICTS)}
     metas = [r["run"] for r in res.values() if r["run"]]
-    bk = Book("結合テスト成績書　一覧", _cover("DOC-T06", f"{level or '結合'}テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
+    bk = Book("結合テスト成績書　一覧", _cover("DOC-T06", f"{level}テストの全シナリオ（{len(spec)} 件）", _run_text(metas), _period(metas),
                                                total, today, project, metas),
-                 _about("DOC-T06"), "この文書は、結合テスト仕様書（DOC-T03）の全シナリオの実施の結果の一覧である。シナリオごとのファイルにリンクする。")
+                 _about("DOC-T06"), f"この文書は、{sref}の全シナリオの実施の結果の一覧である。シナリオごとのファイルにリンクする。")
     bk.table("シナリオごとの結果", f"シナリオごとのパターンの判定の件数を示す。全体で {count_text(total)}。シナリオの名前からファイルを開く。",
              [("No.", 6, "id"), ("シナリオ", 24, "link"), ("パターン", 6, "num"), ("OK", 5, "num"), ("NG", 5, "num"), ("保留", 5, "num"),
               ("未実施", 6, "num"), ("版", 19, "text"), ("実施日", 12, "text")], index_rows)
     _landscape(bk)
     _nums(bk)
     path = out / "DOC-T06_結合テスト成績書_00_一覧.xlsx"
-    bk.finish(path, today, "本書は結合テスト仕様書の元と、テストの実行の記録から作った。")
+    bk.finish(path, today, f"本書は{sname}の元と、テストの実行の記録から作った。")
     made.append(path)
     return made
 

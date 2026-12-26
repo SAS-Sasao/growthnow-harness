@@ -290,3 +290,18 @@ def test_日程の帯の月と_図の線のつなぎ先が変わったら_字が
     assert base == deck(2, "乙") and "前提の文" in base
     assert base["図の矢羽根"] != deck(4, "乙")["図の矢羽根"]
     assert base["図の線"] != deck(2, "丙")["図の線"]
+
+
+def test_文だけを直して確かめるときは描き直さず_原本が変わったら描き直す(case, monkeypatch):
+    root, mp = case
+    _write(root, mp)
+    real, calls = rs.render, []
+    monkeypatch.setattr(rs, "render", lambda *a, **k: calls.append(1) or real(*a, **k))
+    data = SP.load(root, "DOC-P01")
+    data[0]["text"] = "使う人は 987 人である。"
+    SP.save(root, "DOC-P01", data)
+    got = SP.survey(root, mp)
+    assert calls == [] and any("987 人" in b for b in got["bad"]) and got["placed"] == len(data)
+    f = root / "docs/01-requirements/01-requests/scope.yaml"
+    f.write_text(f.read_text(encoding="utf-8").replace("課長", "部長"), encoding="utf-8")
+    assert SP.survey(root, mp)["placed"] == 0 and calls == [1]

@@ -786,3 +786,35 @@ def test_対応する業務の決め方と_空欄の意味を_表の前に書く
 def test_規模の表の行の名前は_略語だけにしない():
     names = [r[1] for r in _tables("<h3>x</h3>" + chapter(page(RICH)[1], "作るものの規模"))["x"][1]]
     assert "CRUD の行" not in names and "機能とデータの組（どの機能がどのデータを作る・読む・直す・消すか）" in names
+
+
+def test_図の下に_作る側への注記と_この頁に無い表への案内を出さない():
+    import diagrams
+
+    def fig(kind, **kw):
+        f = diagrams.Fig(kind, "DOC-X05")
+        f.long.append("BP-01")
+        return f.wrap(100, 50, kind, purpose=kw.get("purpose"),
+                      notes=["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表", "業務の順に 5 枚に分けた"])
+    srcs, project = sources(RICH)
+    t = text(onboarding.body_html(onboarding.model(srcs, CATALOG, project, "2027-06-05"), figure=fig)[0])
+    assert "短い名前" not in t and "下の表" not in t                             # 書き足すのは作る側。表は元の文書にある
+    assert "業務の順に 5 枚に分けた" in t                                       # 読み方の注記は残す
+
+
+def test_ID_の列は_見出しに_ID_と書く():
+    files = {**RICH, "docs/02-design/07-infra/infra-design.yaml": "environments:\n  - {id: ENV-01, name: 開発, purpose: 作る}\n"}
+    body = page(files)[1]
+    rows = re.findall(r"<table.*?</table>", body, re.S)
+    for tbl in rows:
+        heads = [text(h).strip() for h in re.findall(r"<th[^>]*>(.*?)</th>", tbl, re.S)]
+        first = [text(x).strip() for x in re.findall(r"<tbody[^>]*><tr><td[^>]*>(.*?)</td>", tbl, re.S)]
+        if first and all(re.fullmatch(r"[A-Z]{2,4}-\d+", x) for x in first):
+            assert heads[0] == "ID", heads
+
+
+def test_決めた人は_文の途中で切らず_長い但し書きを外して出す():
+    files = {**FILES, "docs/00-project/decisions.yaml": "items:\n  - {id: DC-010, decision: 決め事, decided_on: 2027-05-01, "
+             "decided_by: 開発側の設計の担当（設計チームのリードが、採り直しの指摘を受けて案を出し、独立したレビューを通した）, basis: [INQ-005]}\n"}
+    sec = text(chapter(page(files)[1], "決まったこと"))
+    assert "開発側の設計の担当" in sec and "設計チームのリード" not in sec and "担当（" not in sec

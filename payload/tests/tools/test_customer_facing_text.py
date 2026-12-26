@@ -192,3 +192,14 @@ def test_金額の途中で折らない_列は金額が_1_行に入る幅を取�
         ws = RS.col_ws(w, RS._auto_widths(cols, rows, w, pt), pt)
         assert RS._per(ws[4] - RS.Inches(0.14), pt) >= RS.text_width_em("100,389,000 円")
     assert any("100,389,000" in x for x in LB.wrap("合計は 100,389,000 円である", 8))
+
+
+def test_表の升と使う人に_TBD_だけを出さず_未定と書く(tmp_path):
+    prs = RS.Presentation()
+    s = prs.slides.add_slide(prs.slide_layouts[6])
+    gs = RS.table(s, 0, 0, RS.Inches(8), ["項目", "値"], [["担当", "TBD"], ["費用", "TBD（前提: 月 3 回）"]])
+    assert [gs.table.cell(i, 1).text for i in (1, 2)] == ["未定", "TBD（前提: 月 3 回）"]   # 理由の付いた TBD は、用語の決まりのとおり残す
+    p = tmp_path / "docs/fr.yaml"
+    p.parent.mkdir()
+    p.write_text("screens:\n  - {id: SC-01, name: 受注の登録, users: [TBD]}\n", encoding="utf-8")
+    assert RS.screen_rows(tmp_path, {"source": "docs/fr.yaml"})[0]["users"] == ["使う人 未定"]

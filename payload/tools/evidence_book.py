@@ -967,6 +967,8 @@ def _grid(ws, r: int, title: str, cols: list[str], rows: list[list], ncol: int, 
         for j, v in enumerate(row, 1):
             if v == "NG" or (isinstance(v, str) and v.startswith("NG（")):
                 ws.cell(row=i, column=j).font = Font(name=ST.font(), sz=ST.pt("body", "excel"), bold=True, color=ST.color("ng"))
+    for y in range(head + 1, last + 1):   # 番号の列。共通の体裁は数を右に寄せるので、隣の文の頭とくっついて読める
+        ws.cell(row=y, column=1).alignment = Alignment(horizontal="center", vertical="top")
     DL.fit_rows(ws, head, last)
     return last + 2
 
@@ -1184,6 +1186,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
                 shots.append(("db", f"【DB】手順 {i} の前後 表 {tname}{cond}（{rec['db']}）", t, ("S", i)))
         done = f"NG（ここで止まった。{rec['error']}）" if rec.get("error") else ("実施した" if rec else "記録が無い")
         steps.append([i, s, done, None, "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
+    step_top = row
     row = _grid(ws, row, STEP_LEAD, STEP_HEAD, steps, ncol, join=(3, 4))
     exps = []
     for i, e in enumerate(_as_list(p.get("expected")), 1):
@@ -1202,7 +1205,8 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
         title.alignment = Alignment(wrap_text=True, vertical="top")
         ws.row_dimensions[1].height = DL.row_height_pt(2, ST.pt("h3", "word"))
     DL.settle_rows(ws)
-    DL.keep_block(ws, exp_top, row - 2, DL.page_room_pt(ws, PRINT_SCALE))   # 表の見出しだけを前の頁の下に残さない
+    for a, b in ((step_top, exp_top - 2), (exp_top, row - 2)):   # 表を頁で割らない（次の頁の行に見出しが無いと、列の意味が読めない）
+        DL.keep_block(ws, a, b, DL.page_room_pt(ws, PRINT_SCALE))
     width_px = int(sum(w * COL_PX + COL_PAD_PX for _, w in PAT_COLS) * 0.98)   # 刷ったときの表の幅いっぱい（実際の列の画素で決める）
     groups: list[tuple[tuple, list[tuple[str, int, int, int]]]] = []   # 手順（期待値）ごとの塊: (鍵, [(種類, 最初の行, 中身の最後の行, 空きを含む最後の行)])
     for b in shots:

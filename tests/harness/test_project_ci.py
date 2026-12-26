@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import subprocess
 import pathlib
 
 import pytest
@@ -276,3 +277,21 @@ def test_HARNESS_に_毎晩の実行と起動の台本を書く():
     for word in ("`nightly`", "docker/e2e-up.sh", "`web`", "Issue"):
         assert word in section, word
     assert "docker/e2e-up.sh" in (ROOT / "payload/.claude/agents/env-engineer.md").read_text(encoding="utf-8")
+
+
+def test_毎晩の画面の試験は_フォルダごとに別の実行で全部を回す(tmp_path):
+    """フォルダごとにブラウザを開いたままにする試験は、1 回の実行にまとめると 2 つ目のフォルダから先が全部落ちる。"""
+    step = next(s for s in load("nightly.yml")["jobs"]["screen"]["steps"] if s.get("name") == "画面を通す試験")
+    for name in ("access", "master"):
+        (tmp_path / "tests/e2e" / name).mkdir(parents=True)
+        (tmp_path / "tests/e2e" / name / "test_a.py").write_text("")
+    log = tmp_path / "log"
+    uv = tmp_path / "bin/uv"
+    uv.parent.mkdir()
+    uv.write_text(f'#!/bin/sh\necho "$*" >> {log}\ncase "$*" in *access*) exit 1;; esac\n')
+    uv.chmod(0o755)
+    got = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True,
+                         env={"PATH": f"{uv.parent}:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s.md")})
+    lines = log.read_text().splitlines()
+    assert len(lines) == 2 and "tests/e2e/access" in lines[0] and "tests/e2e/master" in lines[1]   # 1 つ目が落ちても次を回す
+    assert got.returncode == 1

@@ -310,7 +310,7 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     rows = {r["_item"]: r["_text"] for r in pm.section_rows("findings", "_mledger", plan)}
     assert rows["台帳"] == "レビュー指摘表（Excel）" and rows["成果物"] == "DOC-P15" and "対応しない" in rows["状態"]
     assert rows["置き場所"] == "成果物ごとに 1 ファイル。共有の場（SharePoint。PJ のサイト）で発注元と回す"   # オーナーの決め（12-20 夜）。場の名前は文書管理の place
-    assert rows["ヘッダの欄（表の上）"].startswith("レビュー者（発注元）・起票日") and "発注元" in rows["書く側の色"]
+    assert rows["ヘッダの欄（表の上）"].startswith("対象の成果物・対象の版・起票日・レビュー日・完了日・結論・レビュー者（発注元）") and "発注元" in rows["書く側の色"]
     assert "雛形" in rows["リポジトリと取り込み"] and "台帳の確認（" in rows["リポジトリと取り込み"] and "レビュー指摘の集計" in rows["リポジトリと取り込み"]
     plan2 = copy.deepcopy(plan)
     plan2["management"]["documents"] = {}   # 場の名前が無ければ「SharePoint 等」
@@ -334,12 +334,14 @@ def test_客先レビューの指摘は成果物ごとのレビュー指摘表�
     assert any(d["id"] == "DOC-P15" for d in cat["documents"])                    # 計画書が指す台帳は目録にある
 
 
-def test_指摘の管理の定例で見るものは_レビューの記録の工数で_台帳のヘッダの工数ではない():
-    """レビューの工数は「レビューの記録」（1 行 = 1 人 × 1 回 × 1 作業）に残し、集計して見る。台帳のヘッダの工数は集計の元にしない。"""
+def test_指摘の管理は_指摘のシートの上の欄に人ごとの工数を書き_定例で集計を見る():
+    """レビューの記録は指摘のシートが兼ねる。工数は名前の左の欄に、発注元と開発側の両方が人ごとに書く。"""
     plan = _plan()
     plan["meetings"] = [{"name": "要件定義の定例"}]
-    text = pm.mgmt_default("findings", plan)["review"]
-    for t in ("レビューの記録に発注元と開発側の工数を残し", "要件定義の定例で回・人・所属ごとの集計と指摘の密度を見る", "残り（完了・対応しない以外）の件数"):
-        assert t in text, t
-    for t in ("ヘッダ", "レビュー工数", "対応工数"):
-        assert t not in text, t
+    d = pm.mgmt_default("findings", plan)
+    for t in ("発注元と開発側の人ごとの工数を残し", "要件定義の定例で人・所属ごとの集計", "残り（完了・対応しない以外）の件数"):
+        assert t in d["review"], t
+    every = str(d)
+    assert "名前の左の欄" in every and "2 回目" in every
+    for t in ("レビューの記録に", "「レビューの記録」", "回の結論", "1 人 × 1 回 × 1 作業"):
+        assert t not in every, t

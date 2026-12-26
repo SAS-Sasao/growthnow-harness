@@ -19,6 +19,7 @@ from openpyxl import load_workbook
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
 import evidence_book as EB  # noqa: E402
+import evidence_capture as EC  # noqa: E402
 import design_books as DB  # noqa: E402
 import doc_layout as DL  # noqa: E402
 import doc_style as ST  # noqa: E402
@@ -70,12 +71,35 @@ def run_dir(root: pathlib.Path, name: str, records: list[dict], run: dict | None
     d = root / "out/evidence" / name
     d.mkdir(parents=True, exist_ok=True)
     (d / "run.json").write_text(json.dumps(run or RUN, ensure_ascii=False), encoding="utf-8")
-    (d / "results.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
     if images:
         for r in records:
             if r.get("image"):
                 png(d / r["image"])
+    (d / "results.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8")
+    seal(root, d)
     return d
+
+
+def seal(root: pathlib.Path, d: pathlib.Path) -> None:
+    """Recorder が書く控え（回の頭と仕様の文の指紋・指すファイルの sha256）を、手で作った記録に付ける。もう書いてある控えは直さない。"""
+    if not hasattr(EC, "run_sha"):   # 控えの作りは次の実装で入る（赤の記録のための 1 行。実装と一緒に消す）
+        return
+    meta = json.loads((d / "run.json").read_text(encoding="utf-8"))
+    out = []
+    for line in (d / "results.jsonl").read_text(encoding="utf-8").splitlines():
+        r = json.loads(line)
+        r.setdefault("run_sha", EC.run_sha(meta))
+        got = EC.spec_pattern(root, str(r.get("it")), str(r.get("pattern")))
+        if got:
+            r.setdefault("spec_sha", EC.spec_sha(*got))
+        sums = dict(r.get("sha256") or {})
+        for k in ("image", "log", "db"):
+            if r.get(k) and (d / str(r[k])).is_file():
+                sums.setdefault(str(r[k]), EC.sha256(d / str(r[k])))
+        if sums:
+            r["sha256"] = sums
+        out.append(json.dumps(r, ensure_ascii=False) + "\n")
+    (d / "results.jsonl").write_text("".join(out), encoding="utf-8")
 
 
 def good_records() -> list[dict]:
@@ -359,7 +383,6 @@ def test_目録にDOC_T06とDOC_T07がありテストの実行の記録から作
 
 
 # ---------------------------------------------------------------- ログと DB（決め: 要る所のログと DB の記録も、手でなく道具が取る）
-import evidence_capture as EC  # noqa: E402
 
 CRUD = {"items": [{"fn": "FN-001", "entity": "受注ヘッダ", "ops": "CRU"}, {"fn": "FN-001", "entity": "医療機関", "ops": "R"},
                   {"fn": "FN-012", "entity": "出荷指示", "ops": "C"}]}
@@ -2028,3 +2051,324 @@ def test_本物の_Excel_で刷ると_ほぼ白紙の頁が無く_手順_2_の�
                 where.setdefault(k, pg.number)
     assert blank == [], blank
     assert len(where) == 3 and len(set(where.values())) == 1, where
+
+
+# ---------------------------------------------------------------- 独立のレビュー（2 回目）: 実際より良い判定を出さない
+LATE = dict(RUN, started="2028-02-16T10:00:00+09:00", finished="2028-02-16T10:20:00+09:00", commit="def5678")
+
+
+def _p1(root: pathlib.Path) -> dict:
+    return EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
+
+
+def _errors(root: pathlib.Path, **kw) -> list[str]:
+    return [m for lv, _, m in EB.check(root, **kw) if lv == "error"]
+
+
+def _not_ok(root: pathlib.Path, word: str, verdict: str = "未実施") -> None:
+    """判定・check・成績書のどれも、同じ理由で OK にしない（入口は 1 つ）。"""
+    r = _p1(root)
+    assert r["verdict"] == verdict and word in r["note"], (r["verdict"], r["note"])
+    assert _errors(root), "check が誤りを出さない"
+    made = EB.build_it(root, root / "book", today="2028-02-16")
+    ws = load_workbook(next(p for p in made if "_IT-01_" in p.name))["1.結果の一覧"]
+    row = next(r for r in ws.iter_rows(min_row=5, values_only=True) if r[0] == "P1")
+    assert row[3] == verdict and word in str(row[8]).replace("\n", ""), row
+
+
+def _edit_spec(root: pathlib.Path, edit) -> None:
+    f = root / EB.SPEC
+    y = yaml.safe_load(f.read_text(encoding="utf-8"))
+    edit(y["items"][0]["patterns"][0])
+    f.write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+@pytest.mark.parametrize("edit", [
+    lambda p: p["expected"].__setitem__(1, "受注明細の状態は確定、金額 12,000 円（税込）"),
+    lambda p: p["expected"].reverse(),
+    lambda p: p["steps"].__setitem__(1, "FAX の注文を入れる"),
+    lambda p: p["input"].append("数量 20"),
+    lambda p: p.__setitem__("precondition", "与信の残りは 0 円"),
+])
+def test_仕様の文を変えたら_前の記録の_OK_を使わない(tmp_path, edit):
+    root = project(tmp_path)
+    run_dir(root, "order", _p1_only(good_records()))
+    assert _p1(root)["verdict"] == "OK" and not _errors(root)
+    _edit_spec(root, edit)
+    _not_ok(root, "仕様が変わった")
+
+
+@pytest.mark.parametrize("key,word", [("spec_sha", "仕様の文の控え"), ("run_sha", "回の頭の控え"), ("sha256", "ファイルの控え")])
+def test_控えの無い記録は_OK_にしない(tmp_path, key, word):
+    root = project(tmp_path)
+    d = run_dir(root, "order", _p1_only(good_records()))
+    recs = [json.loads(x) for x in (d / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+    recs[0].pop(key)
+    (d / "results.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
+    _not_ok(root, word)
+
+
+def test_Recorder_は記録の行に_仕様の文と回の頭の控えを書く(tmp_path):
+    root = data_project(tmp_path)
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], []))
+    for n in (1, 2, 3):
+        with rec.step("IT-01", "P1", n, page=FakePage(), log=False):
+            pass
+    for n in (1, 2):
+        rec.expect("IT-01", "P1", n, actual="見たまま", result="OK")
+    assert _p1(root)["verdict"] == "OK" and not _errors(root), (_p1(root), _errors(root))
+
+
+def _ng() -> list[dict]:
+    recs = _p1_only(good_records())
+    return [dict(r, result="NG", actual="出ない") if r["kind"] == "expect" and r["no"] == 2 else r for r in recs]
+
+
+def test_回の後先は時刻で比べ_時差の書き方が違っても新しい_NG_を使う(tmp_path):
+    root = project(tmp_path)
+    run_dir(root, "a", _p1_only(good_records()))   # 日本時間の 10 時
+    run_dir(root, "b", _ng(), dict(RUN, started="2028-02-15T03:00:00+00:00", commit="new"))   # 日本時間の 12 時
+    r = _p1(root)
+    assert r["verdict"] == "NG" and r["run"]["commit"] == "new", r
+
+
+@pytest.mark.parametrize("head", ['{"spec_tag": "spec/v3"', None, "[1]", json.dumps(dict(RUN, started="2028-02-16T10:00:00")),
+                                  json.dumps(dict(RUN, started="きのう")), json.dumps({k: v for k, v in RUN.items() if k != "commit"})])
+def test_回の頭が読めない回に記録があれば_前の回の_OK_を使わない(tmp_path, head):
+    root = project(tmp_path)
+    run_dir(root, "a", _p1_only(good_records()))
+    d = run_dir(root, "b", _p1_only(good_records()), LATE)
+    (d / "run.json").unlink() if head is None else (d / "run.json").write_text(head, encoding="utf-8")
+    _not_ok(root, "回の頭")
+
+
+def test_開始時刻が同じ回で判定が違えば_悪い側にする(tmp_path):
+    root = project(tmp_path)
+    run_dir(root, "a", _ng())
+    run_dir(root, "b", _p1_only(good_records()))
+    assert _p1(root)["verdict"] == "NG" and "開始時刻が同じ" in _p1(root)["note"]
+
+
+def test_使ったことのある回のフォルダでは_Recorder_を止める(tmp_path):
+    root = project(tmp_path)
+    d = run_dir(root, "a", _p1_only(good_records()))
+    before = (d / "run.json").read_bytes()
+    with pytest.raises(FileExistsError, match="新しいフォルダ"):
+        EC.Recorder(root, d, LATE)
+    assert (d / "run.json").read_bytes() == before
+    (d / "run.json").write_text(json.dumps(LATE), encoding="utf-8")   # 手で回の頭だけを差し替えても、前の版の記録を新しい版の OK にしない
+    _not_ok(root, "回の頭")
+
+
+@pytest.mark.parametrize("meta", [{k: v for k, v in RUN.items() if k != "started"}, dict(RUN, started="2028-02-15T10:00:00")])
+def test_回の頭が足りなければ_Recorder_は始めない(tmp_path, meta):
+    with pytest.raises(ValueError, match="started"):
+        EC.Recorder(project(tmp_path), tmp_path / "out/evidence/a", meta)
+
+
+def test_同じ回で_NG_の後に_OK_を書いても_NG_のまま_備考に出す(tmp_path):
+    root = project(tmp_path)
+    recs = _p1_only(good_records())
+    ng = dict(next(r for r in recs if r["kind"] == "expect" and r["no"] == 1), result="NG", actual="出ない")
+    for order in ([ng] + recs, recs + [ng]):
+        run_dir(root, "order", order)
+        r = _p1(root)
+        assert r["verdict"] == "NG" and "同じ回に NG と OK" in r["note"], r
+        assert r["expects"][1]["actual"] == "出ない"   # シートの行も NG の方を出す
+
+
+def test_同じ回で撮り直しても_前の画像を上書きしない(tmp_path):
+    root = data_project(tmp_path)
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=FakeRunner([], []))
+    for result in ("NG", "OK"):
+        for n in (1, 2, 3):
+            with rec.step("IT-01", "P1", n, page=FakePage(), log=False):
+                pass
+        for n in (1, 2):
+            rec.expect("IT-01", "P1", n, actual="x", result=result, page=FakePage())
+    assert _p1(root)["verdict"] == "NG" and not _errors(root), _errors(root)
+    assert len(list((root / "out/evidence/order").glob("IT-01_P01_S01*.png"))) == 2
+
+
+def test_中断した回でも_NG_があれば前の_OK_を使わない(tmp_path):
+    root = project(tmp_path)
+    run_dir(root, "a", _p1_only(good_records()))
+    run_dir(root, "b", _ng() + [dict(_p1_only(good_records())[2], aborted="KeyboardInterrupt")], LATE)
+    assert _p1(root)["verdict"] == "NG"
+
+
+def test_feature_に結ぶシナリオが_0_件なら検査を通さない(tmp_path):
+    root = project(tmp_path)
+    run_dir(root, "order", good_records())
+    f = root / "x.feature"
+    f.write_text("# language: ja\n機能: x\n  シナリオ: 仕様に無い名前\n", encoding="utf-8")
+    assert any("0 件" in m and "x.feature" in m for m in _errors(root, feature=f))
+    assert EB.main(["check", "--root", str(root), "--feature", str(f), "--strict"]) == 1
+    assert any("無い.feature" in m for m in _errors(root, feature=root / "無い.feature"))
+
+
+def _break(kind: str, root: pathlib.Path, d: pathlib.Path) -> None:
+    f = d / "IT-01_P01_S01.png"
+    if kind == "画像が無い":
+        f.unlink()
+    elif kind == "画像が 0 バイト":
+        f.write_bytes(b"")
+    elif kind == "画像が途中で切れた":
+        f.write_bytes(f.read_bytes()[:200])
+    elif kind == "差し替え":
+        png(f, color=(1, 2, 3))
+
+
+@pytest.mark.parametrize("kind,word", [("画像が無い", "画像"), ("画像が 0 バイト", "画像"), ("画像が途中で切れた", "画像"), ("差し替え", "差し替え")])
+@pytest.mark.parametrize("resealed", [False, True])
+def test_検査で誤りになる画像の記録は_成績書でも_OK_にしない(tmp_path, kind, word, resealed):
+    root = project(tmp_path)
+    d = run_dir(root, "order", _p1_only(good_records()))
+    _break(kind, root, d)
+    if resealed and kind in ("画像が 0 バイト", "画像が途中で切れた"):   # 撮ったときから壊れていた（sha256 は合う）
+        recs = [json.loads(x) for x in (d / "results.jsonl").read_text(encoding="utf-8").splitlines()]
+        recs[0].pop("sha256")
+        (d / "results.jsonl").write_text("".join(json.dumps(r, ensure_ascii=False) + "\n" for r in recs), encoding="utf-8")
+        seal(root, d)
+    _not_ok(root, word)
+
+
+@pytest.mark.parametrize("name", ["IT-01_P01_S01.png", "../order/IT-01_P01_S02_登録.png", "/etc/hostname"])
+def test_別の手順の画像と_回のフォルダの外のファイルを_証跡に数えない(tmp_path, name):
+    root = project(tmp_path)
+    recs = _p1_only(good_records())
+    recs[1]["image"] = name
+    run_dir(root, "order", recs, images=False)
+    for r in recs:
+        if r.get("image") and "/" not in r["image"]:
+            png(root / "out/evidence/order" / r["image"])
+    seal(root, root / "out/evidence/order")
+    _not_ok(root, "名前")
+
+
+@pytest.mark.parametrize("data,word", [
+    ({"tables": [{"table": "t", "key": ["id"], "truncated": True, "before": [], "after": [{"id": 1}]}]}, "上限"),
+    ({"tables": [{"table": "t", "key": ["id"], "before": [], "after": [{"id": 1, "email": "raw@example.com"}]}]}, "伏せていない"),
+    ([1], "DB の記録"), ({"tables": 3}, "DB の記録"), ({"tables": [{"table": "t", "after": [1]}]}, "DB の記録"),
+])
+def test_検査で誤りになる_DB_の記録は_成績書でも_OK_にしない(tmp_path, data, word):
+    root = project(tmp_path)
+    recs = _p1_only(good_records())
+    recs[0]["db"] = "IT-01_P01_S01.db.json"
+    d = run_dir(root, "order", recs)
+    (d / "IT-01_P01_S01.db.json").write_text(json.dumps(data), encoding="utf-8")
+    seal(root, d)
+    _not_ok(root, word)
+
+
+def test_成績書を作る命令も_記録に誤りがあれば終了コード_1(tmp_path, capsys):
+    root = project(tmp_path)
+    d = run_dir(root, "order", good_records())
+    assert EB.main(["it", "--root", str(root), "--out", str(root / "o")]) == 0
+    (d / "IT-01_P01_S01.png").unlink()
+    assert EB.main(["it", "--root", str(root), "--out", str(root / "o")]) == 1
+    assert "誤り" in capsys.readouterr().out
+    assert list((root / "o").rglob("*IT-01*.xlsx"))   # 冊は作り、未実施で出す
+
+
+# F1: 途中で落ちた回
+@pytest.mark.parametrize("lines", [None, "", '{"kind": "expect", "it": "IT-01", "pattern": "P1", "no": 1, "resu', "[1]\n"])
+def test_新しい回が途中で落ちていたら_前の回の_OK_を使わない(tmp_path, lines):
+    root = project(tmp_path)
+    run_dir(root, "a", _p1_only(good_records()))
+    d = run_dir(root, "b", [], LATE)
+    (d / "results.jsonl").unlink() if lines is None else (d / "results.jsonl").write_text(lines, encoding="utf-8")
+    _not_ok(root, "新しい回")
+
+
+def test_ほかの機能の回と_前に落ちた回は_判定を変えない(tmp_path):
+    root = project(tmp_path)
+    run_dir(root, "a", _p1_only(good_records()), LATE)
+    run_dir(root, "b", [], RUN)   # 前の回が落ちた。後の回で取り直してある
+    run_dir(root, "c", [], dict(LATE, feature="billing", started="2028-02-17T10:00:00+09:00"))
+    assert _p1(root)["verdict"] == "OK", _p1(root)
+
+
+def test_手順の始めの行だけで終わりの行が無ければ_未実施(tmp_path):
+    root = data_project(tmp_path)
+    recs = _p1_only(good_records())
+    run_dir(root, "a", recs)
+    run_dir(root, "b", [{"kind": "begin", "it": "IT-01", "pattern": "P1", "no": 1, "at": "2028-02-16T10:01:00+09:00"}], LATE)
+    _not_ok(root, "手順 1")
+    run_dir(root, "b", recs + [{"kind": "begin", "it": "IT-01", "pattern": "P1", "no": 2, "at": "2028-02-16T10:01:00+09:00"}], LATE)
+    _not_ok(root, "手順 2")
+
+
+def test_手順の後の取り込みが失敗しても_行を残して投げ直す(tmp_path):
+    root = data_project(tmp_path)
+
+    def broken(args):
+        raise RuntimeError("ログを取れない")
+    rec = EC.Recorder(root, root / "out/evidence/order", RUN, runner=broken)
+    with pytest.raises(RuntimeError, match="ログを取れない"):
+        with rec.step("IT-01", "P1", 1, page=FakePage()):
+            pass
+    rows = [json.loads(x) for x in (root / "out/evidence/order/results.jsonl").read_text(encoding="utf-8").splitlines()]
+    assert [r["kind"] for r in rows] == ["begin", "step"] and "ログを取れない" in rows[1]["capture_error"]
+    with pytest.raises(RuntimeError):   # 手順の前の DB が取れないときも、始めた行は残る
+        with rec.step("IT-01", "P1", 2, db=[{"table": "order_header", "where": "order_no = 'J1'"}]):
+            pass
+    assert json.loads((root / "out/evidence/order/results.jsonl").read_text(encoding="utf-8").splitlines()[-1])["kind"] == "begin"
+    _not_ok(root, "手順")
+
+
+# F3: 単体テスト
+def _unit_project(tmp: pathlib.Path, cases: str, head: dict | None = None, stamp: str = "2028-02-15T10:05:00+09:00") -> pathlib.Path:
+    root = project(tmp)
+    u = root / "specs/unit"
+    u.mkdir(parents=True)
+    (u / "FN-001.yaml").write_text(yaml.safe_dump({"items": [{"id": f"UT-00{i}", "expected": f"値 {i}"} for i in (1, 2, 3)]}, allow_unicode=True), encoding="utf-8")
+    EC.unit_head(root, head or RUN)
+    (root / "out/evidence/unit/junit.xml").write_text(f'<testsuites><testsuite timestamp="{stamp}">{cases}</testsuite></testsuites>', encoding="utf-8")
+    return root
+
+
+CASES = "".join(f'<testcase classname="t" name="test_ut_00{i}_a"/>' for i in (1, 2, 3))
+
+
+def _unit(root: pathlib.Path) -> tuple[dict, str]:
+    """単体テスト成績書の {UT: 判定} と、機能ごとの結果のシートの冒頭の文。"""
+    wb = load_workbook(EB.build_unit(root, root / "book", today="2028-02-16")[0])
+    ws = next(w for w in wb if w.title.startswith("2-1."))
+    lead = str(wb[next(n for n in wb.sheetnames if n.startswith("1."))]["A2"].value).replace("\n", "")
+    return {r[0]: r[5] for r in ws.iter_rows(min_row=5, values_only=True) if r[0]}, lead
+
+
+def test_単体テスト_そろった記録だけを_OK_にする(tmp_path):
+    root = _unit_project(tmp_path, CASES)
+    assert set(_unit(root)[0].values()) == {"OK"}
+    assert not [m for m in _errors(root) if "単体" in m]
+
+
+def test_単体テスト_同じケースの一部が飛ばしなら_OK_にしない(tmp_path):
+    root = _unit_project(tmp_path, CASES + '<testcase classname="t" name="test_ut_001_b"><skipped message="後で"/></testcase>')
+    assert _unit(root)[0] == {"UT-001": "未実施", "UT-002": "OK", "UT-003": "OK"}
+
+
+def test_単体テスト_仕様に結べない試験の失敗を_見えるようにする(tmp_path):
+    root = _unit_project(tmp_path, CASES + '<testcase classname="t" name="test_ut_099_x"><failure message="落ちた"/></testcase>'
+                                           '<testcase classname="t" name="test_番号なし"><failure message="落ちた"/></testcase><testcase classname="t" name="test_ほか"/>')
+    assert "結べないテスト 3 件" in _unit(root)[1] and "不合格 2 件" in _unit(root)[1]
+    errs = _errors(root)
+    assert any("test_ut_099_x" in m and "test_番号なし" in m and "test_ほか" not in m for m in errs), errs
+
+
+@pytest.mark.parametrize("breaker", [
+    lambda r: (r / "out/evidence/unit/run.json").unlink(),
+    lambda r: (r / "out/evidence/unit/run.json").write_text("{", encoding="utf-8"),
+    lambda r: (r / "out/evidence/unit/junit.xml").write_text('<testsuite><testcase name="test_ut_0', encoding="utf-8"),
+    lambda r: EC.unit_head(r, LATE),   # 新しい版で始めたが、テストは回っていない（前の版の junit.xml が残る）
+    lambda r: (r / "specs/unit/FN-001.yaml").write_text(yaml.safe_dump({"items": [{"id": f"UT-00{i}", "expected": "変えた"} for i in (1, 2, 3)]}), encoding="utf-8"),
+    lambda r: (r / "specs/unit/FN-002.yaml").write_text(yaml.safe_dump({"items": [{"id": f"UT-00{i}", "expected": f"値 {i}"} for i in (1, 2, 3)]}), encoding="utf-8"),
+])
+def test_単体テスト_記録が欠けた_壊れた_仕様と合わないときは_OK_にせず_検査の誤りにする(tmp_path, breaker):
+    root = _unit_project(tmp_path, CASES)
+    breaker(root)
+    assert set(_unit(root)[0].values()) == {"未実施"}
+    assert any("単体" in m for m in _errors(root)), _errors(root)
+    assert EB.main(["unit", "--root", str(root), "--out", str(root / "o")]) == 1

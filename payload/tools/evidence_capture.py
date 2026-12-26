@@ -44,6 +44,7 @@ IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do)\b", re.I)
 ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超えたら切り捨てを記録し、check の誤りにする（条件を絞り直す）
 NEWEST = 20       # 条件の無い表（既定の取り方）で取る、主キーの新しい順の行の数。古い行の変化は見えないので check で知らせる
+RUN_KEYS = ("spec_tag", "commit", "executor", "started")   # 回の頭に必ず要る欄（どれかが欠けた回の記録は OK にしない）
 SHOT = {"full_page": False, "animations": "disabled", "caret": "hide"}
 
 
@@ -65,6 +66,74 @@ def _plus_second(t: str) -> str:
 
 def sha256(path: pathlib.Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+# ---------------------------------------------------------------- 記録の控え（OK は「今の仕様の文・同じ版・同じ回」の記録だけから出す）
+def _digest(v) -> str:
+    return hashlib.sha256(json.dumps(v, ensure_ascii=False, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
+
+
+def run_sha(meta: dict) -> str:
+    """回の頭（版・実施者・始めた時刻）の控え。フォルダを使い回す・回の頭だけを差し替えると、記録の行の控えと合わなくなる。"""
+    return _digest([str(meta.get(k) or "") for k in RUN_KEYS])
+
+
+def spec_sha(item: dict, pattern: dict) -> str:
+    """実施したときの仕様の文（前提・入力・手順・期待値）の控え。後で仕様を直したら合わなくなり、前の記録の OK を使わない。"""
+    return _digest([pattern.get("precondition") or item.get("precondition")] + [pattern.get(k) for k in ("input", "steps", "expected")])
+
+
+def spec_pattern(root: pathlib.Path, it: str, pattern: str) -> tuple[dict, dict] | None:
+    """結合テストの原本の (シナリオ, パターン)。無ければ None。"""
+    import level_cover as LC
+    for lv, src in LC.SOURCE.items():
+        p = root / "docs/02-design/06-tests" / src
+        if not lv.endswith("結合") or not p.is_file():
+            continue
+        y = yaml.safe_load(p.read_text(encoding="utf-8"))
+        items = y.get("items") if isinstance(y, dict) else None
+        for x in items if isinstance(items, list) else []:
+            if isinstance(x, dict) and str(x.get("id")) == it:
+                for pt in x["patterns"] if isinstance(x.get("patterns"), list) else []:
+                    if isinstance(pt, dict) and str(pt.get("id")) == pattern:
+                        return x, pt
+    return None
+
+
+def started_at(meta: dict) -> dt.datetime | None:
+    """回の始めの時刻。時差（+09:00）の無い・読めない値は None（回の後先を決められない）。"""
+    try:
+        t = dt.datetime.fromisoformat(str(meta.get("started") or ""))
+    except ValueError:
+        return None
+    return t if t.tzinfo else None
+
+
+def _head_check(meta: dict) -> None:
+    lack = [k for k in RUN_KEYS if not meta.get(k)]
+    if lack:
+        raise ValueError(f"回の頭に {'・'.join(lack)} が無い（版・実施者・時刻の分からない記録は成績書で OK にならない）")
+    if started_at(meta) is None:
+        raise ValueError(f"回の頭の started は時差の付いた ISO 8601 で書く（例 2028-02-15T10:00:00+09:00）: {meta['started']!r}")
+
+
+def unit_shas(root: pathlib.Path) -> dict[str, str]:
+    """単体テストの仕様のケースごとの控え {UT: 文の控え}。同じ番号が 2 つあれば空の文字（どちらの結果か分からない）。"""
+    out: dict[str, str] = {}
+    for p in sorted((root / "specs/unit").rglob("*.yaml")) if (root / "specs/unit").is_dir() else []:
+        for ut in (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("items") or []:
+            if isinstance(ut, dict) and ut.get("id"):
+                out[str(ut["id"])] = "" if str(ut["id"]) in out else _digest(ut)
+    return out
+
+
+def unit_head(root: pathlib.Path, meta: dict) -> pathlib.Path:
+    """単体テストの回の頭 out/evidence/unit/run.json を、pytest を回す直前に書く（今の仕様のケースの控えを入れる）。"""
+    _head_check(meta)
+    d = root / "out/evidence/unit"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / "run.json").write_text(json.dumps({**meta, "units": unit_shas(root)}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    return d / "run.json"
 
 
 def stop_mark(e: BaseException) -> dict:
@@ -128,7 +197,13 @@ class Recorder:
         self.compose = compose or ["docker", "compose"]
         self.api, self.db, self.clock = api, db, clock or _now
         self.ent = entities(self.root)
+        _head_check(self.meta)
+        used = [f for f in ("run.json", "results.jsonl") if (self.dir / f).exists()]
+        if used:   # 使い回すと、前の版の記録が今の版の結果に見える
+            raise FileExistsError(f"{self.dir} には前の回の記録（{'・'.join(used)}）がある。回ごとに新しいフォルダにする"
+                                  "（1 回の実施で Recorder は 1 つ。pytest なら scope=\"session\" の fixture で作る）")
         self.dir.mkdir(parents=True, exist_ok=True)
+        self._spec: dict[tuple[str, str], str] = {}
         (self.dir / "run.json").write_text(json.dumps(self.meta, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     # -- 取る
@@ -161,6 +236,11 @@ class Recorder:
 
     # -- 記録
     def _append(self, rec: dict) -> None:
+        k = (str(rec.get("it")), str(rec.get("pattern")))
+        if k not in self._spec:   # 仕様の文は 1 回の間に変わらない前提で、最初に読んだ控えを使う
+            got = spec_pattern(self.root, *k)
+            self._spec[k] = spec_sha(*got) if got else ""
+        rec = {**rec, "run_sha": run_sha(self.meta), **({"spec_sha": self._spec[k]} if self._spec[k] else {})}
         with (self.dir / "results.jsonl").open("a", encoding="utf-8") as f:
             f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
@@ -177,6 +257,14 @@ class Recorder:
         if sums:
             rec["sha256"] = sums
 
+    def _free(self, name: str) -> str:
+        """この回でまだ使っていないファイルの名前（拡張子なし）。同じ手順を撮り直しても、前の画像・ログ・DB を上書きしない。"""
+        n, out = 1, name
+        while any((self.dir / f"{out}{x}").exists() for x in (".png", ".log", ".db.json")):
+            n += 1
+            out = f"{name}_{n}回目"
+        return out
+
     @contextlib.contextmanager
     def step(self, it: str, pattern: str, no: int, page=None, db: list[dict] | None = None, log: bool = True,
              rid: str | None = "auto", scenario: str = "", mask: list | None = None) -> Iterator[str]:
@@ -189,6 +277,7 @@ class Recorder:
                 raise ValueError(f"取る表の指定は table・where・newest で書く: {d!r}")
             if not IDENT_RE.match(str(d.get("table") or "")) or (d.get("where") and BAD_WHERE_RE.search(str(d["where"]))):
                 raise ValueError(f"取る表の指定が正しくない: {d!r}")
+        self._append({"kind": "begin", "it": it, "pattern": pattern, "no": no, "at": _now()})   # 終わりの行が無ければ、途中で落ちたと分かる
         before = {i: self.select(str(d["table"]), str(d.get("where") or ""), d.get("newest")) for i, d in enumerate(db)}
         start = self.clock()
         mark: dict = {}
@@ -198,7 +287,7 @@ class Recorder:
             mark = stop_mark(e)
             raise
         finally:
-            self._after(it, pattern, no, name, rid, start, page, db, log, before, scenario, mark, mask)
+            self._after(it, pattern, no, self._free(name), rid, start, page, db, log, before, scenario, mark, mask)
 
     def _after(self, it: str, pattern: str, no: int, name: str, rid: str | None, start: str, page, db: list[dict], log: bool,
                before: dict, scenario: str, mark: dict, mask: list | None = None) -> None:
@@ -215,9 +304,11 @@ class Recorder:
         try:
             self._take(rec, name, rid, start, end, page, db, log, before, mask)
         except Exception as e:
-            if not error:
-                raise
             rec["capture_error"] = f"{type(e).__name__}: {e}"[:300]
+            if not error:   # 行は残してから投げ直す（行が無いと、前の回の結果が出てしまう）
+                self._seal(rec)
+                self._append(rec)
+                raise
         self._seal(rec)
         self._append(rec)
 
@@ -256,7 +347,7 @@ class Recorder:
         if result not in ("OK", "NG"):
             raise ValueError("result は OK か NG")
         rec = {"kind": "expect", "it": it, "pattern": pattern, "no": no, "actual": actual, "result": result, "at": self.clock()}
-        img = self._shot(page, f"{request_id(it, pattern, no, 'E')}.png", mask)
+        img = self._shot(page, f"{self._free(request_id(it, pattern, no, 'E'))}.png", mask)
         if img:
             rec["image"] = img
         self._seal(rec)

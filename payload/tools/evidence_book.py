@@ -54,12 +54,13 @@ SPEC = f"{TESTS}/{LC.SOURCE[LC.DEFAULT_LEVEL]}"   # 内部結合テストの原�
 IT_LEVELS = tuple(lv for lv in LC.LEVELS if lv.endswith("結合"))   # 結合テスト成績書が持つ段（段と原本のファイルは level_cover が持つ。総合の成績書はまだ無い）
 FUNCS = "docs/02-design/01-functions/functions.yaml"
 EVIDENCE = "out/evidence"
+UNIT_DIR = "unit"   # 単体テストの回の置き場所（EVIDENCE の下）
 OUT = DP.EVIDENCE_BOOKS   # 成績書の出し先の根。この下をテストの段のフォルダで分ける（#106。直下には出さない）
 VERDICTS = ("OK", "NG", "保留", "未実施")
-RUN_KEYS = ("spec_tag", "commit", "executor", "started")
+RUN_KEYS = EC.RUN_KEYS
 RUN_ALL_KEYS = RUN_KEYS + ("feature", "env", "finished", "reviewer", "reviewed_on", "review_no")   # これ以外は書き間違いとして注意に出す
 REC_KEYS = ("kind", "it", "pattern", "no", "at", "image", "log", "db", "error", "capture_error", "aborted", "skipped", "scenario",
-            "sha256", "action", "expected", "actual", "result", "defect", "_line")
+            "sha256", "spec_sha", "run_sha", "action", "expected", "actual", "result", "defect", "_line")
 _SID = id_shapes.of(*(LC.PREFIX[lv] for lv in IT_LEVELS))   # シナリオの番号（IT-NN・XT-NN）
 IMG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
 LOG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)
@@ -181,32 +182,42 @@ def fn_names(root: pathlib.Path) -> dict[str, str]:
 
 
 def load_runs(evdir: pathlib.Path) -> list[dict]:
-    """out/evidence/ の下の回（run.json か results.jsonl のあるフォルダ）。started の順。"""
+    """out/evidence/ の下の回（run.json か results.jsonl のあるフォルダ。単体テストの回と成績書は除く）。始めの時刻の順。
+    時刻の読めない回は最後（いちばん新しい側）に置き、前の回の合格で隠れないようにする。
+    problems は回の頭と記録の誤り、clouded は「記録の全部は読めない」理由（始めてすぐ落ちた・行が壊れた。どのパターンの記録が欠けたか分からない）。"""
     runs = []
     if not evdir.is_dir():
         return runs
     for d in sorted(p for p in evdir.iterdir() if p.is_dir()):
         rj, rs = d / "run.json", d / "results.jsonl"
-        if not rs.exists():
+        if not (rj.exists() or rs.exists()) or (not rs.exists() and (d.name == UNIT_DIR or (d / "junit.xml").exists())):
             continue
-        meta, problems = {}, []
+        meta, problems, recs, clouded = {}, [], [], ""
         try:
-            meta = json.loads(rj.read_text(encoding="utf-8")) if rj.exists() else {}
+            meta = json.loads(rj.read_text(encoding="utf-8", errors="replace")) if rj.exists() else {}
+            if not isinstance(meta, dict):
+                meta = {}
+                problems.append("run.json の中身が {…} の形でない")
         except json.JSONDecodeError as e:
             problems.append(f"run.json を読めない（{e}）")
-        recs = []
-        for i, line in enumerate(rs.read_text(encoding="utf-8").splitlines(), 1):
+        for i, line in enumerate(rs.read_text(encoding="utf-8", errors="replace").splitlines() if rs.exists() else [], 1):
             if not line.strip():
                 continue
             try:
                 r = json.loads(line)
-            except json.JSONDecodeError as e:
+                if not isinstance(r, dict):
+                    raise ValueError("{…} の形でない")
+            except ValueError as e:   # JSONDecodeError も ValueError
                 problems.append(f"results.jsonl の {i} 行目を読めない（{e}）")
+                clouded = "読めない記録がある"
                 continue
             r["_line"] = i
             recs.append(r)
-        runs.append({"dir": d, "name": d.name, "meta": meta, "records": recs, "problems": problems})
-    runs.sort(key=lambda r: (str(r["meta"].get("started") or ""), r["name"]))
+        if not recs and not clouded:
+            clouded = "記録が 1 件も無い"
+            problems.append("記録が 1 件も無い（始めてすぐ落ちた回。取り直す）")
+        runs.append({"dir": d, "name": d.name, "meta": meta, "at": EC.started_at(meta), "records": recs, "problems": problems, "clouded": clouded})
+    runs.sort(key=lambda r: (r["at"] is None, r["at"].timestamp() if r["at"] else 0.0, r["name"]))
     return runs
 
 
@@ -229,42 +240,88 @@ def _as_list(v) -> list:
     return v if isinstance(v, list) else ([] if v in (None, "") else [v])
 
 
-def results(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> dict[tuple[str, str], dict]:
-    """パターンごとの判定。{(IT, P): {verdict, note, run, steps, expects, runs, previous}}"""
+def results(root: pathlib.Path, spec: list[dict], runs: list[dict], found: list[dict] | None = None) -> dict[tuple[str, str], dict]:
+    """パターンごとの判定。{(IT, P): {verdict, note, run, steps, expects, runs, previous}}。check も成績書もここを通る。
+    OK は、今の仕様の文・同じ版・同じ回の、検査（inspect）を通った記録がそろったときだけ。1 つでも欠けたら未実施とし、理由を備考に出す。"""
     idx = _pat_index(spec)
     probs = spec_problems(spec, EC.entities(root))   # 成績書も check と同じ入口を通る（check を回さなくても誤りの原本で OK にしない）
-    per: dict[tuple[str, str], list[tuple[dict, list[dict]]]] = {k: [] for k in idx}
-    for run in runs:
+    bad: dict[tuple[int, tuple[str, str]], list[str]] = {}
+    per = _by_pattern(idx, runs)
+    for f in inspect(root, spec, runs) if found is None else found:
+        if f["level"] == "error" and f["why"]:
+            for k in per if f["key"] is None else [f["key"]]:   # 回の頭の誤りは、その回に記録のあるパターンの全部に効く
+                if f["why"] not in bad.setdefault((f["run"], k), []):
+                    bad[(f["run"], k)].append(f["why"])
+    out = {}
+    for k, (it, p) in idx.items():
+        hist = per.get(k, [])
+        pr = [m for m, _ in probs.get(k, [])]
+        if not hist:
+            out[k] = {"verdict": "未実施", "note": "実施の記録が無い" + (f"。仕様の書き方が誤り（{'。'.join(pr)}）" if pr else ""), "run": None, "dir": None, "steps": {}, "expects": {},
+                      "runs": 0, "previous": "", "defects": []}
+            continue
+        judged = [_verdict(p, recs, runs[n]["dir"], pr, bad.get((n, k))) for n, recs in hist]
+        at = _newest([(runs[n], recs) for n, recs in hist])
+        n, recs = hist[at]
+        v, note = _doubt(judged, at, hist, runs)
+        out[k] = {"verdict": v, "note": note, "run": runs[n]["meta"], "dir": runs[n]["dir"],
+                  "steps": _by_no(recs, "step"), "expects": _by_no(recs, "expect"),
+                  "runs": len(hist), "previous": judged[at - 1][0] if at > 0 else "",
+                  "defects": sorted({str(r["defect"]) for r in recs if r.get("defect")})}   # 記録の任意のキー defect（不具合の管理の番号）
+    return out
+
+
+def _by_pattern(idx: dict, runs: list[dict]) -> dict[tuple[str, str], list[tuple[int, list[dict]]]]:
+    """仕様のパターン → [(回の順番, その回の記録)]。"""
+    per: dict[tuple[str, str], list[tuple[int, list[dict]]]] = {}
+    for n, run in enumerate(runs):
         by: dict[tuple[str, str], list[dict]] = {}
         for r in run["records"]:
             k = (str(r.get("it")), str(r.get("pattern")))
             if k in idx:
                 by.setdefault(k, []).append(r)
         for k, recs in by.items():
-            per[k].append((run, recs))
-    out = {}
-    for k, (it, p) in idx.items():
-        hist = per[k]
-        pr = [m for m, _ in probs.get(k, [])]
-        verdicts = [_verdict(p, recs, run["dir"], pr)[0] for run, recs in hist]
-        if not hist:
-            out[k] = {"verdict": "未実施", "note": "実施の記録が無い" + (f"。仕様の書き方が誤り（{'。'.join(pr)}）" if pr else ""), "run": None, "dir": None, "steps": {}, "expects": {},
-                      "runs": 0, "previous": "", "defects": []}
-            continue
-        run, recs = hist[_newest(hist)]
-        v, note = _verdict(p, recs, run["dir"], pr)
-        out[k] = {"verdict": v, "note": note, "run": run["meta"], "dir": run["dir"],
-                  "steps": {int(r["no"]): r for r in recs if r.get("kind") == "step" and _int(r.get("no"))},
-                  "expects": {int(r["no"]): r for r in recs if r.get("kind") == "expect" and _int(r.get("no"))},
-                  "runs": len(hist), "previous": verdicts[_newest(hist) - 1] if _newest(hist) > 0 else "",
-                  "defects": sorted({str(r["defect"]) for r in recs if r.get("defect")})}   # 記録の任意のキー defect（不具合の管理の番号）
+            per.setdefault(k, []).append((n, recs))
+    return per
+
+
+def _by_no(recs: list[dict], kind: str) -> dict[int, dict]:
+    """番号 → 成績書に出す記録。同じ番号が 2 つ以上あれば、悪い方（NG・止まった手順）を残す。同じなら後の方。"""
+    worse = lambda r: str(r.get("result")) == "NG" or bool(r.get("error"))   # noqa: E731
+    out: dict[int, dict] = {}
+    for r in recs:
+        if r.get("kind") == kind and _int(r.get("no")) and not (r["no"] in out and worse(out[r["no"]]) and not worse(r)):
+            out[r["no"]] = r
     return out
+
+
+def _doubt(judged: list[tuple[str, str]], at: int, hist: list, runs: list[dict]) -> tuple[str, str]:
+    """選んだ回の OK を、ほかの回が疑わせないか。後の回が途中で落ちている・開始時刻が同じ回で判定が違うなら、OK にしない。"""
+    v, note = judged[at]
+    if v != "OK":
+        return v, note
+    run = runs[hist[at][0]]
+    tied = {judged[i][0] for i, (n, _) in enumerate(hist) if i != at and runs[n]["at"] == run["at"]} - {"OK"}
+    if tied:
+        return ("NG" if "NG" in tied else "未実施"), "開始時刻が同じ回で判定が違う（後先が決まらないので悪い方を採る）"
+    for c in runs:
+        if c["clouded"] and _same_feature(c, run) and (c["at"] is None or run["at"] is None or c["at"] >= run["at"]):
+            return "未実施", f"新しい回 {c['name']} に{c['clouded']}（途中で落ちた回の後は、取り直すまで前の回の結果を使わない）"
+    return v, note
+
+
+def _same_feature(a: dict, b: dict) -> bool:
+    """同じ機能の回か（回の頭の feature。どちらかに書いて無ければ、同じと見る）。"""
+    x, y = a["meta"].get("feature"), b["meta"].get("feature")
+    return not (x and y) or x == y
 
 
 def _newest(hist: list) -> int:
     """判定に使う回の位置: 中断（aborted）の無い回のうち、いちばん新しい回。全部が中断なら、いちばん新しい回（未実施になる）。
-    中断した回を最新の回として成績書の結果に使わない（最後の見直し F1。Ctrl-C で止めた回が前の合格を消さない）。"""
-    done = [i for i, (_, recs) in enumerate(hist) if not any(r.get("aborted") for r in recs)]   # 飛ばした回（skipped）は判定に使う（G1）
+    中断した回を最新の回として成績書の結果に使わない（最後の見直し F1。Ctrl-C で止めた回が前の合格を消さない）。
+    中断の前に NG が出ていた回は使う（NG を前の回の OK で隠さない）。"""
+    skip = lambda recs: any(r.get("aborted") for r in recs) and not any(r.get("error") or str(r.get("result")) == "NG" for r in recs)   # noqa: E731
+    done = [i for i, (_, recs) in enumerate(hist) if not skip(recs)]   # 飛ばした回（skipped）は判定に使う（G1）
     return done[-1] if done else len(hist) - 1
 
 
@@ -479,43 +536,93 @@ def _plan_errors(root: pathlib.Path, spec: list[dict]) -> list[tuple[str, str, s
     return out
 
 
-def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, no: int, w: str) -> list[tuple[str, str, str]]:
-    """記録の行が指すログと DB のファイル（有無・名前・伏せ方）。"""
+FILE_RX = {"image": (IMG_RE, "画像"), "log": (LOG_RE, "ログ"), "db": (DBJ_RE, "DB の記録")}
+
+
+@functools.lru_cache(maxsize=4096)
+def _image_opens(path: str, mtime: int, size: int) -> bool:
+    from PIL import Image
+    try:
+        with Image.open(path) as im:
+            im.load()
+        return True
+    except Exception:   # 0 バイト・途中で切れた・画像でない（PIL は形ごとに違う例外を出す）
+        return False
+
+
+def evidence_file(d: pathlib.Path | None, r: dict, key: str) -> pathlib.Path | None:
+    """記録の行が指すファイルのうち、使ってよい物（回のフォルダの中にあり、画像は開ける）。使えなければ None。成績書もここから読む。"""
+    f = str(r.get(key) or "")
+    if d is None or not f or pathlib.PurePath(f).name != f or not (d / f).is_file():
+        return None
+    st = (d / f).stat()
+    return d / f if key != "image" or _image_opens(str(d / f), st.st_mtime_ns, st.st_size) else None
+
+
+def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, no: int) -> list[tuple[str, str, str]]:
+    """記録の行が指すファイル（画像・ログ・DB）の (重さ, 誤りの文, 備考に出す理由)。有無・名前・中身・伏せ方・控えとの一致。"""
     out = []
     want = (it, int(pat[1:]) if pat[1:].isdigit() else -1, "S" if kind == "step" else "E", no)
-    for key, rx, label in (("log", LOG_RE, "ログ"), ("db", DBJ_RE, "DB の記録")):
-        f = r.get(key)
+    sums = r.get("sha256") if isinstance(r.get("sha256"), dict) else {}
+    for key, (rx, label) in FILE_RX.items():
+        f = str(r.get(key) or "")
         if not f:
             continue
-        m = rx.match(str(f))
-        if not (run_dir / str(f)).is_file():
-            out.append(("error", w, f"{label} {f} が無い"))
+        m = rx.match(f)
+        if pathlib.PurePath(f).name != f or not m or (m.group(1), int(m.group(2)), m.group(3).upper(), int(m.group(4))) != want:
+            out.append(("error", f"{label}の名前 {f} が {it}_P{want[1]:02d}_{want[2]}{no:02d}… の形でない（どの手順の記録か分からない）", f"{label}の名前が手順と合わない"))
+        if pathlib.PurePath(f).name != f:   # 回のフォルダの外は読まない
             continue
-        if not m or (m.group(1), int(m.group(2)), m.group(3).upper(), int(m.group(4))) != want:
-            out.append(("error", w, f"{label}の名前 {f} が {it}_P{want[1]:02d}_{want[2]}{no:02d}… の形でない"))
+        path = run_dir / f
+        if not path.is_file():
+            out.append(("error", f"{label} {f} が無い", f"{label}が無い"))
+            continue
+        if not sums.get(f):
+            out.append(("error", f"{f} の sha256 が記録に無い（撮った後に差し替えていないかを照らせない。evidence_capture で取り直す）", "ファイルの控えが無い"))
+        elif EC.sha256(path) != str(sums[f]):
+            out.append(("error", f"{f} の sha256 が記録と合わない（撮った後に差し替えたか壊れた。取り直す）", f"{label}が差し替えられたか壊れた"))
+        if key == "image" and evidence_file(run_dir, r, key) is None:
+            out.append(("error", f"画像 {f} を開けない（0 バイトか途中で切れた。取り直す）", "画像を開けない"))
         if key == "log":
-            hits = [i for i, ln in enumerate((run_dir / str(f)).read_text(encoding="utf-8", errors="replace").splitlines(), 1)
-                    if EC.LOG_PII_RE.search(ln)]
+            hits = [i for i, ln in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1) if EC.LOG_PII_RE.search(ln)]
             if hits:
-                out.append(("error", w, f"ログ {f} の {'・'.join(map(str, hits[:5]))} 行目にメールか電話の形がある（伏せていない。evidence_capture で取り直す）"))
+                out.append(("error", f"ログ {f} の {'・'.join(map(str, hits[:5]))} 行目にメールか電話の形がある（伏せていない。evidence_capture で取り直す）", "ログに伏せていない値がある"))
         if key == "db":
-            try:
-                data = json.loads((run_dir / str(f)).read_text(encoding="utf-8"))
-            except json.JSONDecodeError as e:
-                out.append(("error", w, f"DB の記録 {f} を読めない（{e}）"))
-                continue
-            for t in data.get("tables") or []:
-                if t.get("newest"):
-                    out.append(("warn", w, f"DB の記録 {f} の表 {t.get('table')} は条件が無いので新しい {t['newest']} 行だけを比べた"
-                                           f"（全体 {t.get('total_after')} 行。古い行の変化は見えない。原本の evidence の欄に条件を書く）"))
-                elif t.get("truncated"):
-                    out.append(("error", w, f"DB の記録 {f} の表 {t.get('table')} は上限 {EC.ROW_LIMIT} 行で切り捨てた（前 {t.get('total_before')} 行・"
-                                            f"後 {t.get('total_after')} 行）。変わった行が見えないおそれがあるので、条件を絞って取り直す"))
-                bad = sorted({c for row in (t.get("before") or []) + (t.get("after") or []) for c, v in row.items()
-                              if EC.is_personal(c) and v not in (None, "", EC.MASK)})
-                if bad:
-                    out.append(("error", w, f"DB の記録 {f} の表 {t.get('table')} の列 {'・'.join(bad)} を伏せていない（個人の情報らしい列。"
-                                            "evidence_capture で取り直す）"))
+            out += _db_errors(path)
+    return out
+
+
+def _db_shape(data) -> str:
+    """DB の記録の形の誤り（無ければ空）。"""
+    if not isinstance(data, dict) or not isinstance(data.get("tables"), list):
+        return "tables の一覧が無い"
+    for t in data["tables"]:
+        if not isinstance(t, dict) or not all(isinstance(t.get(k) or [], list) and all(isinstance(x, dict) for x in t.get(k) or []) for k in ("before", "after")):
+            return "表の before・after が行の一覧でない"
+    return ""
+
+
+def _db_errors(path: pathlib.Path) -> list[tuple[str, str, str]]:
+    f, out = path.name, []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        shape = _db_shape(data)
+    except ValueError as e:
+        shape = str(e)
+    if shape:
+        return [("error", f"DB の記録 {f} を読めない（{shape}）", "DB の記録を読めない")]
+    for t in data["tables"]:
+        if t.get("newest"):
+            out.append(("warn", f"DB の記録 {f} の表 {t.get('table')} は条件が無いので新しい {t['newest']} 行だけを比べた"
+                                f"（全体 {t.get('total_after')} 行。古い行の変化は見えない。原本の evidence の欄に条件を書く）", ""))
+        elif t.get("truncated"):
+            out.append(("error", f"DB の記録 {f} の表 {t.get('table')} は上限 {EC.ROW_LIMIT} 行で切り捨てた（前 {t.get('total_before')} 行・"
+                                 f"後 {t.get('total_after')} 行）。変わった行が見えないおそれがあるので、条件を絞って取り直す", "DB の行を上限で切り捨てた"))
+        bad = sorted({c for row in (t.get("before") or []) + (t.get("after") or []) for c, v in row.items()
+                      if EC.is_personal(c) and v not in (None, "", EC.MASK)})
+        if bad:
+            out.append(("error", f"DB の記録 {f} の表 {t.get('table')} の列 {'・'.join(bad)} を伏せていない（個人の情報らしい列。"
+                                 "evidence_capture で取り直す）", "DB の記録に伏せていない値がある"))
     return out
 
 
@@ -523,16 +630,6 @@ def _taken(d: pathlib.Path, rec: dict) -> str:
     """画面の見出しに添える、回の名前と撮った時刻（どの回のどの時点の画面かを、画像の名前だけに頼らない。レビューの指摘 8）。"""
     t = when(rec.get("at"))
     return f"回 {d.name}" + (f"・{t}" if t else "")
-
-
-def _sha_errors(run_dir: pathlib.Path, r: dict, w: str) -> list[tuple[str, str, str]]:
-    """記録の sha256 と、今のファイルを照らす（撮った後に差し替えた・壊れたものを見つける）。"""
-    out = []
-    for f, want in (r.get("sha256") or {}).items():
-        p = run_dir / str(f)
-        if p.is_file() and EC.sha256(p) != str(want):
-            out.append(("error", w, f"{f} の sha256 が記録と合わない（撮った後に差し替えたか壊れた。取り直す）"))
-    return out
 
 
 def _int(v) -> bool:
@@ -575,13 +672,13 @@ def step_tables(p: dict) -> dict[int, list[str]]:
 
 def _has_kind(r: dict, kind: str, d: pathlib.Path | None) -> bool:
     """記録が、その種類の証跡を持つか。ログは 1 行以上、DB は表が 1 つ以上（中身の無いファイルを証跡に数えない）。"""
-    if kind == "screen":
-        return bool(r.get("image"))
-    if kind == "log":
-        return bool(r.get("log")) and (d is None or bool(_read_log(d / str(r["log"]))))
-    if kind == "db":
-        return bool(r.get("db")) and (d is None or bool(_read_db(d / str(r["db"]))))
-    return False
+    key = {"screen": "image"}.get(kind, kind)
+    if not r.get(key):
+        return False
+    if d is None or kind == "screen":   # 画像のファイルの有無と中身は inspect が見る
+        return True
+    f = evidence_file(d, r, key)
+    return bool(f and (_read_log(f) if kind == "log" else _read_db(f)))
 
 
 def interrupted(recs: list[dict]) -> tuple[int, str, str] | None:
@@ -611,10 +708,14 @@ def step_lacks(p: dict, recs: list[dict], d: pathlib.Path | None = None) -> dict
         r = by.get(i)
         lack = sorted(need[i], key=list(KIND_WORD).index) if r is None else [k for k in KIND_WORD if k in need[i] and not _has_kind(r, k, d)]
         if r is not None and "db" in need[i] and "db" not in lack and d is not None:
-            got = {str(t.get("table")) for t in _read_db(d / str(r["db"]))}
+            got = {str(t.get("table")) for t in _read_db(evidence_file(d, r, "db"))}
             lack += [f"表 {t}" for t in tables.get(i, []) if t not in got]
-        if r is None and not lack:
-            lack = ["記録"]
+        seq = [x["kind"] for x in recs if x.get("kind") in ("begin", "step") and x.get("no") == i]
+        half = bool(seq) and seq[-1] == "begin"   # 始めの行だけで終わりの行が無い（手順の途中で落ちた）
+        if half or (r is None and not lack):
+            lack = lack + ["終わりの記録" if half else "記録"]
+        if r is not None and r.get("capture_error") and not r.get("error"):
+            lack = lack + ["取り込みの失敗"]
         if lack:
             out[i] = lack
     return out
@@ -636,13 +737,17 @@ def lack_text(lacks: dict[int, list[str]]) -> str:
     return "、".join(f"{'・'.join(map(str, ns))}（{'・'.join(KIND_WORD.get(k, k) for k in ks)}）" for ks, ns in groups.items())
 
 
-def _verdict(p: dict, recs: list[dict], d: pathlib.Path | None = None, problems: list[str] | None = None) -> tuple[str, str]:
-    """OK は、期待値が全部 OK で、かつ全部の手順に記録があるときだけ（レビューの指摘 1。期待値だけの OK を合格にしない）。"""
+def _verdict(p: dict, recs: list[dict], d: pathlib.Path | None = None, problems: list[str] | None = None,
+             bad: list[str] | None = None) -> tuple[str, str]:
+    """1 つの回の判定。bad は、その回のこのパターンの記録にある検査の誤り（inspect）の理由。
+    OK は、期待値が全部 OK で、かつ全部の手順に記録があるときだけ（レビューの指摘 1。期待値だけの OK を合格にしない）。"""
     n_exp = len(_as_list(p.get("expected")))
     got = {int(r["no"]): str(r.get("result")) for r in recs   # OK・NG 以外（ok・合格・空）は確かめていないものとして扱う
            if r.get("kind") == "expect" and _int(r.get("no")) and str(r.get("result")) in ("OK", "NG")}
     missing = [i for i in range(1, n_exp + 1) if i not in got]
-    ng = [i for i in range(1, n_exp + 1) if got.get(i) == "NG"]
+    said = {i: {str(r.get("result")) for r in recs if r.get("kind") == "expect" and r.get("no") == i} for i in range(1, n_exp + 1)}
+    ng = [i for i in said if "NG" in said[i]]   # 同じ回で後から OK と書いても、NG を消さない
+    both = [i for i in ng if "OK" in said[i]]
     no_step = step_lacks(p, recs, d)
     stop = stopped(recs)
     cut = interrupted(recs)
@@ -661,15 +766,19 @@ def _verdict(p: dict, recs: list[dict], d: pathlib.Path | None = None, problems:
         notes.append(f"期待値は {'・'.join(map(str, _as_list(p['pending'])))} の回答待ち（合否から外す）")
     if ng:
         notes.append("NG の期待値: " + "・".join(map(str, ng)))
+    if both:
+        notes.append(f"期待値 {'・'.join(map(str, both))} は同じ回に NG と OK の記録がある（NG を採る）")
     if missing:
         notes.append("確かめの記録が無い期待値 " + "・".join(map(str, missing)))
     if no_step:
         notes.append("求める記録が無い手順 " + lack_text(no_step))
+    if bad:
+        notes.append("記録に誤りがある（" + "・".join(bad) + "）")
     if ng or stop:
         return "NG", "。".join(notes)
     if p.get("pending"):
         return "保留", "。".join(notes)
-    if missing or no_step or not n_exp or cut or shape or not n_step:
+    if missing or no_step or not n_exp or cut or shape or bad or not n_step:
         return "未実施", "。".join(notes) or "期待値が仕様に無い"
     return "OK", "。".join(notes)
 
@@ -686,104 +795,113 @@ def count_text(c: dict) -> str:
 
 
 # ---------------------------------------------------------------- 検査
-def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None = None,
-          evdir: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
-    """[(level, where, msg)]。level は error（形の誤り。strict では未実施も）か warn（未実施）。"""
-    spec = load_spec(root)
-    out: list[tuple[str, str, str]] = []
-    if not spec:
-        return [("error", SPEC, "結合テストのシナリオが無い（結ぶ先が無い）")]
+def _where(root: pathlib.Path, d: pathlib.Path) -> str:
+    return str(d.relative_to(root)) if d.is_relative_to(root) else str(d)
+
+
+def inspect(root: pathlib.Path, spec: list[dict], runs: list[dict]) -> list[dict]:
+    """記録の検査。[{level, where, msg, run（回の順番）, key（パターン。None は回の全部）, why}]。
+    why は成績書の備考に出す短い理由で、error で why のある記録のパターンは OK にならない（results）。check はこの全部を出す。"""
     idx = _pat_index(spec)
-    out += _plan_errors(root, spec)
-    runs = load_runs(evdir or root / EVIDENCE)
-    for run in runs:
-        where = str(run["dir"].relative_to(root)) if run["dir"].is_relative_to(root) else str(run["dir"])
+    ids = {i for i, _ in idx}
+    out: list[dict] = []
+
+    def add(level, where, msg, n, key=None, why=""):
+        out.append({"level": level, "where": where, "msg": msg, "run": n, "key": key, "why": why})
+
+    for n, run in enumerate(runs):
+        where, meta = _where(root, run["dir"]), run["meta"]
         for m in run["problems"]:
-            out.append(("error", where, m))
-        unsealed = [r for r in run["records"] if any(r.get(k) for k in ("image", "log", "db")) and not r.get("sha256")]
-        if unsealed:
-            out.append(("warn", f"{where}/results.jsonl", f"sha256 の無い記録 {len(unsealed)} 件（撮った後に差し替えていないかを照らせない。"
-                                                          "evidence_capture で取ると付く）"))
+            again = m.startswith("記録が 1 件も無い") and any(x["records"] and not x["clouded"] and _same_feature(x, run) for x in runs[n + 1:])
+            add("warn" if again else "error", where, m + ("。後の回で取り直してあるので判定には使わない" if again else ""), n, why="回の頭を読めない" if m.startswith("run.json") else "読めない記録がある" if "行目" in m else "記録が無い")
         for k in RUN_KEYS:
-            if not run["meta"].get(k):
-                out.append(("error", f"{where}/run.json", f"回の頭に {k} が無い（版・コミット・実施者・時刻が分からないエビデンスにしない）"))
-        odd = sorted(set(run["meta"]) - set(RUN_ALL_KEYS))
+            if not meta.get(k):
+                add("error", f"{where}/run.json", f"回の頭に {k} が無い（版・コミット・実施者・時刻が分からないエビデンスにしない）", n, why="回の頭が足りない")
+        if meta.get("started") and run["at"] is None:
+            add("error", f"{where}/run.json", f"回の頭の started（{meta['started']}）が時差の付いた ISO 8601 でない（回の後先を決められない。例 2028-02-15T10:00:00+09:00）",
+                n, why="回の頭の時刻を読めない")
+        odd = sorted(set(meta) - set(RUN_ALL_KEYS))
         if odd:
-            out.append(("warn", f"{where}/run.json", f"回の頭の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら表紙に出ない。"
-                                                    f"書けるのは {'・'.join(RUN_ALL_KEYS)}）"))
+            add("warn", f"{where}/run.json", f"回の頭の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら表紙に出ない。"
+                                             f"書けるのは {'・'.join(RUN_ALL_KEYS)}）", n)
         for r in run["records"]:
             w = f"{where}/results.jsonl:{r['_line']}"
             odd = sorted(set(r) - set(REC_KEYS))
             if odd:
-                out.append(("warn", w, f"記録の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら成績書に出ない。不具合の番号は defect）"))
+                add("warn", w, f"記録の {'・'.join(map(str, odd))} は知らないキー（書き間違いなら成績書に出ない。不具合の番号は defect）", n)
             it, pat, kind, no = str(r.get("it")), str(r.get("pattern")), r.get("kind"), r.get("no")
-            if kind not in ("step", "expect"):
-                out.append(("error", w, f"kind が step か expect でない（{kind}）"))
+            key = (it, pat)
+            if it not in ids:
+                add("error", w, f"{it} は結合テスト仕様に無いシナリオ", n, ("", ""))
                 continue
-            if not any(i == it for i, _ in idx):
-                out.append(("error", w, f"{it} は結合テスト仕様に無いシナリオ"))
+            if key not in idx:
+                add("error", w, f"{it} {pat} は結合テスト仕様に無いパターン", n, ("", ""))
                 continue
-            if (it, pat) not in idx:
-                out.append(("error", w, f"{it} {pat} は結合テスト仕様に無いパターン"))
+            if kind not in ("begin", "step", "expect"):
+                add("error", w, f"kind が step か expect でない（{kind}）", n, key, "記録の種類が分からない")
                 continue
-            _, p = idx[(it, pat)]
-            items = _as_list(p.get("steps" if kind == "step" else "expected"))
-            label = "手順" if kind == "step" else "期待値"
+            item, p = idx[key]
+            items = _as_list(p.get("expected" if kind == "expect" else "steps"))
+            label = "期待値" if kind == "expect" else "手順"
+            if not r.get("run_sha"):
+                add("error", w, f"{it} {pat} の記録に回の頭の控え（run_sha）が無い（どの版の記録か確かめられない。evidence_capture で取り直す）", n, key, "回の頭の控えが無い")
+            elif r["run_sha"] != EC.run_sha(meta):
+                add("error", w, f"{it} {pat} の記録は、今の回の頭（run.json）と違う版か時刻で取った物（フォルダを使い回したか、回の頭を差し替えた）", n, key, "回の頭と記録の版が合わない")
+            if not r.get("spec_sha"):
+                add("error", w, f"{it} {pat} の記録に仕様の文の控え（spec_sha）が無い（今の仕様で確かめたか分からない。evidence_capture で取り直す）", n, key, "仕様の文の控えが無い")
+            elif r["spec_sha"] != EC.spec_sha(item, p):
+                add("error", w, f"{it} {pat} は実施の後に仕様が変わった（前提・入力・手順・期待値のどれか。今の仕様で取り直す）", n, key, "実施の後に仕様が変わった")
             if not _int(no) or no > len(items):
-                out.append(("error", w, f"{it} {pat} の{label} {no} は仕様に無い（{label}は {len(items)} 個）"))
+                add("error", w, f"{it} {pat} の{label} {no} は仕様に無い（{label}は {len(items)} 個）", n, key, f"仕様に無い{label}の記録がある")
+                continue
+            if kind == "begin":
                 continue
             text = r.get("action" if kind == "step" else "expected")
             if text and str(text).strip() != str(items[no - 1]).strip():
-                out.append(("error", w, f"{it} {pat} の{label} {no} の文が仕様と違う（文は書かずに道具に引かせる）"))
+                add("error", w, f"{it} {pat} の{label} {no} の文が仕様と違う（文は書かずに道具に引かせる）", n, key, f"{label}の文が仕様と違う")
             if kind == "expect" and str(r.get("result")) not in ("OK", "NG"):
-                out.append(("error", w, f"{it} {pat} の期待値 {no} の result が OK か NG でない（{r.get('result')}）"))
+                add("error", w, f"{it} {pat} の期待値 {no} の result が OK か NG でない（{r.get('result')}）", n, key, "判定の値が OK か NG でない")
             if not r.get("at"):
-                out.append(("error", w, f"{it} {pat} の{label} {no} に時刻（at）が無い"))
-            out += _file_errors(run["dir"], r, it, pat, kind, no, w)
-            out += _sha_errors(run["dir"], r, w)
-            img = r.get("image")
-            if img:
-                m = IMG_RE.match(str(img))
-                want = (it, int(pat[1:]) if pat[1:].isdigit() else -1, "S" if kind == "step" else "E", no)
-                if not (run["dir"] / str(img)).is_file():
-                    out.append(("error", w, f"画像 {img} が無い"))
-                elif not m or (m.group(1), int(m.group(2)), m.group(3).upper(), int(m.group(4))) != want:
-                    out.append(("error", w, f"画像の名前 {img} が {it}_P{want[1]:02d}_{want[2]}{no:02d}… の形でない（どの手順の画面か分からない）"))
+                add("error", w, f"{it} {pat} の{label} {no} に時刻（at）が無い", n, key, "時刻の無い記録がある")
+            for level, m, why in _file_errors(run["dir"], r, it, pat, kind, no):
+                add(level, w, m, n, key, why)
+    return out
+
+
+def check(root: pathlib.Path, strict: bool = False, feature: pathlib.Path | None = None,
+          evdir: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
+    """[(level, where, msg)]。level は error（形の誤り。strict では未実施も）か warn（未実施）。"""
+    spec = load_spec(root)
+    out: list[tuple[str, str, str]] = _unit_errors(root, evdir)
+    if not spec:
+        return out + [("error", SPEC, "結合テストのシナリオが無い（結ぶ先が無い）")]
+    idx = _pat_index(spec)
+    out += _plan_errors(root, spec)
+    runs = load_runs(evdir or root / EVIDENCE)
+    found = inspect(root, spec, runs)
+    out += [(f["level"], f["where"], f["msg"]) for f in found]
     targets = set(idx)
     if feature is not None:
-        names = feature_scenarios(feature)
+        names = feature_scenarios(feature) if feature.is_file() else set()
         its = {str(it["id"]) for it in spec if names & set(map(str, _as_list(it.get("scenarios"))))}
         targets = {k for k in idx if k[0] in its}
-    res = results(root, spec, runs)
-    seen: dict[tuple[str, str], list[tuple[int, list[dict]]]] = {}   # パターンごとの、記録のある回（runs は古い順）
-    for n, run in enumerate(runs):
-        by_k: dict[tuple[str, str], list[dict]] = {}
-        for r in run["records"]:
-            k = (str(r.get("it")), str(r.get("pattern")))
-            if k in idx:
-                by_k.setdefault(k, []).append(r)
-        for k, recs in by_k.items():
-            seen.setdefault(k, []).append((n, recs))
+        if not targets:   # 名前の書き違いで、何も見ずに合格にしない
+            out.append(("error", str(feature), f"{feature.name} に結ぶシナリオが 0 件"
+                                               + ("（結合テストの原本の scenarios に、feature のシナリオの名前を 1 字も違えずに書く）" if feature.is_file() else "（ファイルが無い）")))
+    res = results(root, spec, runs, found)
+    for k, hist in _by_pattern(idx, runs).items():
+        used = hist[_newest([(runs[n], recs) for n, recs in hist])][0]   # 判定に使う回（中断した回は使わない）
+        for n, recs in hist:
+            w = f"{_where(root, runs[n]['dir'])}/results.jsonl"
             cut = interrupted(recs)
             if cut:
-                w = str(run["dir"].relative_to(root)) if run["dir"].is_relative_to(root) else str(run["dir"])
-                out.append(("warn", f"{w}/results.jsonl", f"{k[0]} {k[1]} は手順 {cut[0]} で{cut[1]}（{cut[2]}）。"
-                                                         + ("この回は判定に使わない" if cut[1] == "中断" else "判定は未実施")))
-    newest = {k: h[_newest(h)][0] for k, h in seen.items()}   # 判定に使う回（中断した回は使わない）
-    for n, run in enumerate(runs):   # 記録のあるパターンで、求める記録の無い手順（strict でなくても止める。証跡の無い合格を出さない）
-        where = str(run["dir"].relative_to(root)) if run["dir"].is_relative_to(root) else str(run["dir"])
-        by: dict[tuple[str, str], list[dict]] = {}
-        for r in run["records"]:
-            k = (str(r.get("it")), str(r.get("pattern")))
-            if k in idx:
-                by.setdefault(k, []).append(r)
-        for k, recs in sorted(by.items(), key=lambda kv: _order(kv[0])):
-            gap = step_lacks(idx[k][1], recs, run["dir"])
+                out.append(("warn", w, f"{k[0]} {k[1]} は手順 {cut[0]} で{cut[1]}（{cut[2]}）。"
+                                       + ("この回は判定に使わない" if cut[1] == "中断" and n != used else "判定は未実施")))
+            gap = step_lacks(idx[k][1], recs, runs[n]["dir"])
             if gap:   # 判定に使うのは新しい回だけ。前の回の欠けは、再テストでそろえば注意にとどめる（前の回は消さない決め）
-                out.append(("error" if newest.get(k) == n else "warn", f"{where}/results.jsonl",
+                out.append(("error" if used == n else "warn", w,
                             f"{k[0]} {k[1]} の手順 {lack_text(gap)} に求める記録が無い（手順を通した証跡の無い判定にしない）"
-                            + ("" if newest.get(k) == n else "。後の回で取り直してあるので判定には使わない")
-                            + _screen_hint(gap)))
+                            + ("" if used == n else "。後の回で取り直してあるので判定には使わない") + _screen_hint(gap)))
     miss = [f"{a} {b}" for (a, b), r in sorted(res.items(), key=lambda kv: _order(kv[0])) if (a, b) in targets and r["verdict"] == "未実施"]
     if miss:
         out.append(("error" if strict else "warn", EVIDENCE,
@@ -1051,26 +1169,27 @@ def _rich(text: str, name: str, sz: float, bold: bool = False, color: str | None
     return CellRichText([TextBlock(InlineFont(rFont=font, **kw), t) for font, t in merged])
 
 
-def _read_log(path: pathlib.Path) -> list[str]:
-    return [ln for ln in path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()] if path.is_file() else []
+def _read_log(path: pathlib.Path | None) -> list[str]:
+    return [ln for ln in path.read_text(encoding="utf-8", errors="replace").splitlines() if ln.strip()] if path else []
 
 
-def _read_db(path: pathlib.Path) -> list[dict]:
+def _read_db(path: pathlib.Path | None) -> list[dict]:
     try:
-        return [t for t in (json.loads(path.read_text(encoding="utf-8")).get("tables") or []) if isinstance(t, dict)]
-    except (OSError, json.JSONDecodeError):
+        data = json.loads(path.read_text(encoding="utf-8")) if path else None
+    except (OSError, ValueError):
         return []
+    return data["tables"] if data and not _db_shape(data) else []
 
 
 def _kinds(rec: dict, d: pathlib.Path | None) -> str:
     """手順の行の「記録」の欄: 画面・ログ n 行・DB n 表。"""
     k = []
-    if rec.get("image"):
+    if evidence_file(d, rec, "image"):
         k.append("画面")
-    if rec.get("log") and d is not None:
-        k.append(f"ログ {len(_read_log(d / str(rec['log'])))} 行")
-    if rec.get("db") and d is not None:
-        k.append(f"DB {len(_read_db(d / str(rec['db'])))} 表")
+    if evidence_file(d, rec, "log"):
+        k.append(f"ログ {len(_read_log(evidence_file(d, rec, 'log')))} 行")
+    if evidence_file(d, rec, "db"):
+        k.append(f"DB {len(_read_db(evidence_file(d, rec, 'db')))} 表")
     return "・".join(k) + "（下）" if k else ""
 
 
@@ -1254,13 +1373,13 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     for i, s in enumerate(_as_list(p.get("steps")), 1):
         rec = r["steps"].get(i) or {}
         img = rec.get("image")
-        if img and d is not None and (d / img).is_file():
+        if evidence_file(d, rec, "image"):
             shots.append(("img", f"【画面】手順 {i}: {_one_line(s)}（操作の後）", d / img, f"（{img}、{_taken(d, rec)}）", ("S", i)))
-        if rec.get("log") and d is not None:
-            lines = _read_log(d / str(rec["log"]))
+        if evidence_file(d, rec, "log"):
+            lines = _read_log(evidence_file(d, rec, "log"))
             shots.append(("log", f"【ログ】手順 {i} の間（{rec['log']}、{len(lines)} 行）", lines, str(rec["log"]), ("S", i)))
-        if rec.get("db") and d is not None:
-            for t in _read_db(d / str(rec["db"])):
+        if evidence_file(d, rec, "db"):
+            for t in _read_db(evidence_file(d, rec, "db")):
                 e = ent.get(str(t.get("table")), {})
                 t = {**t, "name": t.get("name") or e.get("name", ""), "labels": t.get("labels") or e.get("labels") or {}}
                 cond = f"、条件 {t['where']}" if t.get("where") else ""
@@ -1283,7 +1402,7 @@ def _pattern_sheet(bk: DB.Book, it: dict, no: int, p: dict, r: dict, fns: dict[s
     for i, e in enumerate(_as_list(p.get("expected")), 1):
         rec = r["expects"].get(i) or {}
         img = rec.get("image")
-        if img and d is not None and (d / img).is_file():
+        if evidence_file(d, rec, "image"):
             shots.append(("img", f"【画面】期待値 {i}: {_one_line(e)}（確かめ）", d / img, f"（{img}、{_taken(d, rec)}）", ("E", i)))
         exps.append([i, e, rec.get("actual", ""), rec.get("result", "未実施"),
                      "\n".join(x for x in (when(rec.get("at")), _kinds(rec, d)) if x) or "—"])
@@ -1491,28 +1610,91 @@ def load_units(root: pathlib.Path) -> list[tuple[str, dict]]:
     return out
 
 
-def junit_results(path: pathlib.Path) -> dict[str, dict]:
-    """UT → {result, test, time, message}。1 つの UT に複数のテストがあれば、1 つでも失敗なら NG。"""
-    out: dict[str, dict] = {}
-    if not path.exists():
-        return out
+def _junit_cases(path: pathlib.Path) -> list[dict]:
+    """junit.xml のテスト 1 件ごとの {uts, result, test, time, message}。"""
+    out = []
     for tc in ET.parse(path).getroot().iter("testcase"):
-        name = tc.get("name", "")
         bad = tc.find("failure") if tc.find("failure") is not None else tc.find("error")
         skip = tc.find("skipped")
-        res = "NG" if bad is not None else ("未実施" if skip is not None else "OK")
         msg = ""
         if bad is not None:
             lines = [x for x in ((bad.get("message") or "") + "\n" + (bad.text or "")).splitlines() if x.strip()]
             msg = "\n".join(lines[:8])
         elif skip is not None:
             msg = "飛ばした: " + (skip.get("message") or "")
-        for n in UT_RE.findall(name):
-            uid = f"UT-{n}"
-            cur = out.get(uid)
-            if cur is None or (res == "NG") or (cur["result"] == "未実施" and res == "OK"):
-                out[uid] = {"result": res, "test": f"{tc.get('classname', '')}::{name}", "time": tc.get("time", ""), "message": msg}
+        name = tc.get("name", "")
+        out.append({"uts": [f"UT-{n}" for n in UT_RE.findall(name)], "result": "NG" if bad is not None else ("未実施" if skip is not None else "OK"),
+                    "test": f"{tc.get('classname', '')}::{name}", "time": tc.get("time", ""), "message": msg})
     return out
+
+
+def junit_results(path: pathlib.Path) -> dict[str, dict]:
+    """UT → {result, test, time, message}。1 つの UT に複数のテストがあれば、いちばん悪い結果（NG・飛ばし・OK の順）。"""
+    rank = ("NG", "未実施", "OK")
+    out: dict[str, dict] = {}
+    for tc in _junit_cases(path) if path.exists() else []:
+        for uid in tc["uts"]:
+            if uid not in out or rank.index(tc["result"]) < rank.index(out[uid]["result"]):
+                out[uid] = {k: tc[k] for k in ("result", "test", "time", "message")}
+    return out
+
+
+def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
+    """単体テストの判定 {got: {UT: …}, meta, errors: [文], loose: 仕様のケースに結べないテスト}。check も成績書もここを通る。
+    OK は、今の仕様のケースの控えを持つ回の頭と、その後に回った JUnit の記録がそろったときだけ。"""
+    rj, errors, why, got, loose, meta = jpath.parent / "run.json", [], "", {}, [], {}
+    if not rj.exists() and not jpath.exists():   # まだ実施していない（全部が未実施。誤りではない）
+        return {"got": {}, "meta": {}, "errors": [], "loose": []}
+    known = EC.unit_shas(root)
+
+    def fail(msg: str, short: str) -> None:
+        nonlocal why
+        errors.append(msg)
+        why = why or short
+
+    try:
+        meta = json.loads(rj.read_text(encoding="utf-8", errors="replace")) if rj.exists() else {}
+    except ValueError as e:
+        fail(f"run.json を読めない（{e}）", "回の頭を読めない")
+    meta = meta if isinstance(meta, dict) else {}
+    lack = [k for k in RUN_KEYS if not meta.get(k)]
+    if lack:
+        fail(f"回の頭 run.json に {'・'.join(lack)} が無い（pytest の前に evidence_book.py unit-head で書く）", "回の頭が無いか足りない")
+    try:
+        got = junit_results(jpath)
+        loose = [c for c in _junit_cases(jpath) if not set(c["uts"]) & set(known)] if jpath.exists() else []
+        stamps = [EC.started_at({"started": x.get("timestamp")}) for x in ET.parse(jpath).getroot().iter("testsuite")] if jpath.exists() else []
+        at = EC.started_at(meta)
+        if not jpath.exists():
+            fail("junit.xml が無い（始めたが、テストが最後まで回っていない）", "テストの記録が無い")
+        elif at is None or not stamps or any(t is None or t < at for t in stamps):
+            fail("junit.xml が回の頭より前に回した物か、時刻を読めない（前の版の結果が残っている。回し直す）", "回の頭と記録の時刻が合わない")
+    except ET.ParseError as e:
+        got = {}
+        fail(f"junit.xml を読めない（{e}。途中で切れた。回し直す）", "テストの記録を読めない")
+    units = meta.get("units") if isinstance(meta.get("units"), dict) else {}
+    dup = [u for u, h in known.items() if not h]
+    changed = [u for u, h in known.items() if h and units.get(u) != h]
+    if dup:
+        errors.append(f"ケースの番号が重なっている（{'・'.join(dup[:10])}。どちらの結果か分からない）")
+    if changed and not why:
+        errors.append(f"実施の後に仕様が変わったか、控えの無いケース {len(changed)} 件（{'・'.join(changed[:10])}。unit-head から回し直す）")
+    for u, g in got.items():
+        w = why or ("ケースの番号が重なっている" if u in dup else "実施の後に仕様が変わった" if u in changed else "")
+        if w and g["result"] == "OK":
+            got[u] = {**g, "result": "未実施", "message": w}
+    lost = [c["test"] for c in loose if c["result"] == "NG"]
+    if lost:
+        errors.append(f"仕様のケースに結べないテストが {len(lost)} 件不合格（{'・'.join(lost[:10])}。成績書の判定に数えていない）")
+    return {"got": got, "meta": meta, "errors": errors, "loose": loose}
+
+
+def _unit_errors(root: pathlib.Path, evdir: pathlib.Path | None = None) -> list[tuple[str, str, str]]:
+    """単体テストの記録があるときの誤り（check に足す）。"""
+    d = (evdir or root / EVIDENCE) / UNIT_DIR
+    if not ((d / "junit.xml").exists() or (d / "run.json").exists()):
+        return []
+    return [("error", _where(root, d), f"単体テストの記録: {m}") for m in unit_results(root, d / "junit.xml")["errors"]]
 
 
 def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pathlib.Path | None = None) -> list[pathlib.Path]:
@@ -1520,9 +1702,8 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
     if not units:
         return []
     jpath = junit or root / EVIDENCE / "unit/junit.xml"
-    got = junit_results(jpath)
-    rj = jpath.parent / "run.json"
-    meta = json.loads(rj.read_text(encoding="utf-8")) if rj.exists() else {}
+    state = unit_results(root, jpath)
+    got, meta, loose = state["got"], state["meta"], state["loose"]
     fns = fn_names(root)
     groups: dict[str, list[dict]] = {}
     for stem, ut in units:
@@ -1553,7 +1734,8 @@ def build_unit(root: pathlib.Path, out: pathlib.Path, today: str = "", junit: pa
         sheets[stem] = bk.toc[-1][1]
         sums.append([stem, DB.Link(fns.get(stem, stem), f"#'{sheets[stem]}'!A1"), len(uts), c["OK"], c["NG"], c["未実施"]])
     bk.chapter = 0
-    bk.table("機能ごとの結果", f"機能ごとのケースの判定の件数を示す。全体で {count_text(c_all)}。機能の名前から各シートへ移る。",
+    bk.table("機能ごとの結果", f"機能ごとのケースの判定の件数を示す。全体で {count_text(c_all)}。機能の名前から各シートへ移る。"
+             + (f"仕様のケースに結べないテスト {len(loose)} 件（うち不合格 {sum(c['result'] == 'NG' for c in loose)} 件）は件数に入れていない。" if loose else ""),
              [("機能", 8, "id"), ("名前", 24, "link"), ("ケース", 6, "num"), ("OK", 5, "num"), ("NG", 5, "num"), ("未実施", 6, "num")], sums)
     _nums(bk)
     lst = bk.toc.pop()
@@ -1586,7 +1768,7 @@ def attach_check(run=None, root: pathlib.Path | None = None) -> tuple[bool, str]
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("cmd", choices=["check", "it", "unit", "attach-check"])
+    ap.add_argument("cmd", choices=["check", "it", "unit", "unit-head", "attach-check"])
     ap.add_argument("--root", default=".")
     ap.add_argument("--evidence", default=None, help="実行の記録の置き場所（既定 out/evidence）")
     ap.add_argument("--out", default=None, help="Excel の置き場所の根（既定 out/evidence/成績書）。この下をテストの段のフォルダに分ける")
@@ -1594,11 +1776,20 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--strict", action="store_true", help="check: 未実施のパターンも誤りにする")
     ap.add_argument("--junit", default=None)
     ap.add_argument("--date", default="")
+    for k in EC.RUN_KEYS + ("env",):
+        ap.add_argument("--" + k.replace("_", "-"), default="", help="unit-head: 回の頭の欄" + ("（既定は今の時刻）" if k == "started" else ""))
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root).resolve()
     ev = pathlib.Path(a.evidence).resolve() if a.evidence else None
     out = pathlib.Path(a.out).resolve() if a.out else root / OUT
     today = a.date or __import__("datetime").date.today().isoformat()
+    if a.cmd == "unit-head":
+        try:
+            print(EC.unit_head(root, {k: v for k in EC.RUN_KEYS + ("env",) if (v := getattr(a, k) or (EC._now() if k == "started" else ""))}))
+        except ValueError as e:
+            print(e)
+            return 1
+        return 0
     if a.cmd == "attach-check":
         ok, msg = attach_check(root=root)
         print(msg)
@@ -1620,14 +1811,22 @@ def main(argv: list[str] | None = None) -> int:
                   f"（{TESTS}/{LC.SOURCE['外部結合']} に移すとよい）")
         for m in split.get("errors") or []:
             print(f"注意: {m}")
+        rspec = load_spec(root)
+        errs = [(f["level"], f["where"], f["msg"]) for f in inspect(root, rspec, load_runs(ev or root / EVIDENCE)) if f["level"] == "error" and f["why"]]
     else:
+        jpath = pathlib.Path(a.junit) if a.junit else root / EVIDENCE / UNIT_DIR / "junit.xml"
+        errs = [("error", str(jpath.parent), m) for m in unit_results(root, jpath)["errors"]] if load_units(root) else []
         made = build_unit(root, out / (level_folder(doc_level("DOC-T07")) or "単体"), today, pathlib.Path(a.junit) if a.junit else None)
     for p in made:
         print(p)
     if old:   # 段のフォルダに分ける前（0.9 より前）の置き場所。Git に入れない所なので #106 の移し替えは見ない
         print(f"注意: 前の置き場所（{out} の直下）に成績書が {len(old)} 冊残っている。作り直した物は段のフォルダにある。"
               f"前の物は要らなければ消す（{'、'.join(old[:5])}{' ほか' if len(old) > 5 else ''}）")
-    return 0
+    for _, where, m in errs[:20]:
+        print(f"[誤り] {where}: {m}")
+    if errs:
+        print(f"記録の誤り {len(errs)} 件。誤りのある記録は OK にしていない（全部は check で見る）")
+    return 1 if errs else 0
 
 
 if __name__ == "__main__":

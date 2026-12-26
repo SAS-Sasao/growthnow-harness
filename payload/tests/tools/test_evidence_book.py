@@ -82,8 +82,6 @@ def run_dir(root: pathlib.Path, name: str, records: list[dict], run: dict | None
 
 def seal(root: pathlib.Path, d: pathlib.Path) -> None:
     """Recorder が書く控え（回の頭と仕様の文の指紋・指すファイルの sha256）を、手で作った記録に付ける。もう書いてある控えは直さない。"""
-    if not hasattr(EC, "run_sha"):   # 控えの作りは次の実装で入る（赤の記録のための 1 行。実装と一緒に消す）
-        return
     meta = json.loads((d / "run.json").read_text(encoding="utf-8"))
     out = []
     for line in (d / "results.jsonl").read_text(encoding="utf-8").splitlines():
@@ -350,7 +348,7 @@ def test_単体テスト成績書はUTごとの結果と失敗の抜きを出し
         {"id": "UT-003", "target": {"module": "MD-13", "function": "RegisterOrder.execute"}, "fn": ["FN-001"], "technique": "同値分割",
          "aspect": "正常", "expected": "確定"}]}, allow_unicode=True), encoding="utf-8")
     junit(root / "out/evidence/unit/junit.xml")
-    (root / "out/evidence/unit/run.json").write_text(json.dumps(dict(RUN, executor="単体テストの自動テスト（pytest）")), encoding="utf-8")
+    EC.unit_head(root, dict(RUN, executor="単体テストの自動テスト（pytest）", started="2028-02-15T08:59:00+09:00"))
     made = EB.build_unit(root, root / "out/evidence/成績書", today="2028-02-16")
     assert [p.name for p in made] == ["DOC-T07_単体テスト成績書.xlsx"]
     wb = load_workbook(made[0])
@@ -567,6 +565,7 @@ def _db_run(root: pathlib.Path, after_tel: str = EC.MASK) -> pathlib.Path:
         "after": [{"order_no": "J0000000", "status": "確定", "contact_tel": EC.MASK},
                   {"order_no": "J0000001", "status": "確定", "contact_tel": after_tel}]}], "masked": ["contact_tel"]},
         ensure_ascii=False), encoding="utf-8")
+    seal(root, d)
     return d
 
 
@@ -928,6 +927,7 @@ def test_仕様がログを求める手順は_1_行以上のログが無けれ�
     r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
     assert r["verdict"] == "未実施" and "ログ" in r["note"], r
     (d / "IT-01_P01_S02.log").write_text('2028-02-15T10:02:00+09:00 {"request_id": "IT-01_P01_S02"}\n', encoding="utf-8")
+    seal(root, d)
     r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
     assert r["verdict"] == "OK", r
 
@@ -945,6 +945,7 @@ def test_画面の無い手順と仕様に印を付けた手順だけは_画面�
     recs[1] = {k: v for k, v in recs[1].items() if k != "image"} | {"log": "IT-01_P01_S02.log"}
     d = run_dir(root, "order", recs)
     (d / "IT-01_P01_S02.log").write_text('2028-02-15T10:02:00+09:00 {"request_id": "IT-01_P01_S02"}\n', encoding="utf-8")
+    seal(root, d)
     r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
     assert r["verdict"] == "OK", r
     assert not [m for lv, w, m in EB.check(root) if lv == "error" and "screen" in m], "screen の欄を誤りにしない"
@@ -1123,6 +1124,7 @@ def _db_ok_project(tmp: pathlib.Path) -> tuple[pathlib.Path, dict]:
     (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{"table": "order_header", "where": "", "key": ["order_no"],
                                                                      "before": [], "after": [{"order_no": "J0000001"}]}], "masked": []}),
                                              encoding="utf-8")
+    seal(root, d)
     return root, entry
 
 
@@ -2335,7 +2337,7 @@ def _unit(root: pathlib.Path) -> tuple[dict, str]:
     """単体テスト成績書の {UT: 判定} と、機能ごとの結果のシートの冒頭の文。"""
     wb = load_workbook(EB.build_unit(root, root / "book", today="2028-02-16")[0])
     ws = next(w for w in wb if w.title.startswith("2-1."))
-    lead = str(wb[next(n for n in wb.sheetnames if n.startswith("1."))]["A2"].value).replace("\n", "")
+    lead = str(wb[next(n for n in wb.sheetnames if n.startswith("1."))]["A2"].value).replace("\n", "").replace(" ", "")   # 幅に合わせた折り返しで空白が落ちる
     return {r[0]: r[5] for r in ws.iter_rows(min_row=5, values_only=True) if r[0]}, lead
 
 
@@ -2353,7 +2355,7 @@ def test_単体テスト_同じケースの一部が飛ばしなら_OK_にしな
 def test_単体テスト_仕様に結べない試験の失敗を_見えるようにする(tmp_path):
     root = _unit_project(tmp_path, CASES + '<testcase classname="t" name="test_ut_099_x"><failure message="落ちた"/></testcase>'
                                            '<testcase classname="t" name="test_番号なし"><failure message="落ちた"/></testcase><testcase classname="t" name="test_ほか"/>')
-    assert "結べないテスト 3 件" in _unit(root)[1] and "不合格 2 件" in _unit(root)[1]
+    assert "結べないテスト3件" in _unit(root)[1] and "不合格2件" in _unit(root)[1]
     errs = _errors(root)
     assert any("test_ut_099_x" in m and "test_番号なし" in m and "test_ほか" not in m for m in errs), errs
 

@@ -283,10 +283,11 @@ def test_画面の図の箱の名前は_語の途中で折れない(version):
 
 
 # スライドで、列の幅の配り直しで語の途中の折れが直る箱（版ごと）。まとめる箱は増やさない決めなので、幅が足りない箱は対象にしない
-SLIDE_FIXED = {   # 入力の無い版は、枠の幅に余りが無く、直る箱が無い
+SLIDE_FIXED = {
+    "入力なし": ["単体テスト仕様書"],
     "RFP": ["単体テスト仕様書", "詳細設計書（機能・画面ほか）", "エンティティ一覧（論理データモデル）"],
     "運用保守": ["単体テスト仕様書", "テスト結果報告書", "運用・保守設計書", "エンティティ一覧（論理データモデル）"],
-    "運用保守とRFP": ["単体テスト仕様書"],
+    "運用保守とRFP": ["単体テスト仕様書", "テスト結果報告書"],
 }
 
 
@@ -299,6 +300,34 @@ def test_スライドの箱の名前は_列の幅を配り直して直る分は�
         got = [r for r in rows if "".join(r["lines"]).replace(" ", "").startswith(want)]
         assert got, want
         _assert_whole(got)
+
+
+# 並びを決めた後に足した線（feeds の late）は、引くが、箱の名前の折れ方は変えない
+SOME_NOT_MADE = ["DOC-D05", "DOC-P17", "DOC-R05", "DOC-R06", "DOC-R14", "DOC-R15", "DOC-T05"]   # 一部の文書を作らない案件
+
+
+@pytest.mark.parametrize("name", [*VERSIONS, "一部の文書を作らない案件"])
+def test_後で足した線は引くが_スライドの箱の語の折れを増やさない(tmp_path, name):
+    kind, inputs = VERSIONS.get(name, (None, [RFP]))
+    cat = case(tmp_path, "A")
+    cat = _grown(cat, kind) if kind else cat
+    if name not in VERSIONS:
+        cat = _without(cat, SOME_NOT_MADE)
+    before = copy.deepcopy(cat)
+    for d in before["documents"]:
+        if d.get("feeds"):
+            d["feeds"] = [f for f in d["feeds"] if not f.get("late")]
+    (now, split_now), (_, split_before) = (_split_on_slide(c, inputs) for c in (cat, before))
+    assert split_now <= split_before
+    lay = now["lay"]
+    assert "DOC-P03>DOC-P06" in {f"{x['from']}>{x['to']}" for e in lay["edges"] for x in e["of"]}
+    assert lay["scale"] * DMG.FONT >= rs.DOC_MAP_MIN_PT and DMG.problems(lay) == []
+
+
+def _split_on_slide(cat, inputs):
+    """(スライドの図, 語の途中で折れる箱の文書)。"""
+    p = rs.doc_map_plan(doc_map.model(cat, inputs))
+    return p, {r["id"] for _, _, r in DMG.rows(p["lay"]) if DMG._mid_word(DMG._label(p["m"], r["id"]), r["lines"])}
 
 
 # ---------------------------------------------------------------- 文書は全部どこかに 1 回だけ出る

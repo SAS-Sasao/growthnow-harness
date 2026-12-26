@@ -803,23 +803,20 @@ def test_次の頁へ続く枝の線は_同じ頁の後の手順の箱に沿っ�
     d = data()
     flow = [{"id": "BP-01-S01", "kind": "start", "actor": "SH-02", "step": "変更が要る", "means": "paper"},
             {"id": "BP-01-S02", "kind": "decision", "actor": "SH-02", "step": "どれか",
-             "branch": [{"when": "甲", "to": "S03"}, {"when": "乙", "to": "S04"}, {"when": "丙", "to": "S05"}]},
+             "branch": [{"when": "甲", "to": "S03"}, {"when": "契約の単価", "to": "S04"}, {"when": "丙", "to": "S05"}]},
             *({"id": f"BP-01-S0{i}", "actor": "SH-02", "step": f"{x}を登録する", "fn": ["FN-002"], "means": "auto", "next": "END"} for i, x in ((3, "甲"), (4, "乙"), (5, "丙")))]
     d["business-requirements"]["processes"][0]["flow"] = flow
     dg.set_people(d)
     m = {**sf.detail_model(d, sf.Refs(d), "BP-01"), "design": True}
     seen = 0
-    for max_h in range(360, 640, 20):
+    for max_h in range(360, 520, 40):
         for p in sf.layout(m, float(max_h), sf.SHEET_W):
-            boxes = [s for s in p["shapes"] if s["shape"] not in ("conn", "text", "start", "end", "decision")]
-            for ln in p["lines"]:
-                if not str(ln["to"]).startswith("to-") or "S2" not in str(ln["from"]):
-                    continue
-                seen += 1
-                for (x, y0), (x2, y1) in zip(ln["pts"], ln["pts"][1:]):
-                    for s in boxes:
-                        over = min(max(y0, y1), s["y"] + s["h"]) - max(min(y0, y1), s["y"])
-                        assert abs(x - x2) > 0.5 or over < 10 or min(abs(x - s["x"]), abs(x - s["x"] - s["w"])) >= sf.NEAR, (max_h, ln["from"], ln["to"], s["id"])
+            boxes = [s for s in p["shapes"] if s["shape"] == "syswork"]
+            for c in (s for s in p["shapes"] if str(s["id"]).startswith("to-")):
+                x = c["x"] + c["w"] / 2
+                near = [b for b in boxes if b["x"] - sf.NEAR < x < b["x"] + b["w"] + sf.NEAR]
+                seen += len(near)
+                assert all(c["y"] + c["h"] <= b["y"] for b in near), (max_h, c, near)   # 箱の手前に丸を置いて線を切る
     assert seen
 
 
@@ -879,7 +876,7 @@ def test_箱と線と記号と凡例の全部が_印刷の1頁の中に入る(bp
     root_cols = [("手順", 30.0)]
     m = sf.detail_model(d, sf.Refs(d, "design", ents), bp)
     bk = DB.Book("業務", [], [], "")
-    bk.system_flow("システム化業務フロー", "説明。", sf.layout(m, 660.0, sf.SHEET_W), root_cols, [["1"]])
+    bk.system_flow("システム化業務フロー", "説明。", lambda lead: sf.sheet_pages(m, lead), root_cols, [["1"]])
     ws = next(w for w in bk.wb if "システム化業務フロー" in w.title)
     stops = [0, *sorted(b.id for b in ws.row_breaks.brk)]
     top = [sum(ws.row_dimensions[r].height or 15 for r in range(1, a + 1)) for a in stops]

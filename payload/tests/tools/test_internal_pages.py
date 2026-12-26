@@ -799,6 +799,16 @@ def test_組み立ても案件概要の本文の金額を見て_数を出さず�
     assert build_pages.build(root / "deliverables", [], tmp_path / "ng2") == 1   # 本文を確かめられない形は載せない
 
 
+def test_組み立ては_架空の印の無い案件の案件概要を_公開の名前で残っていても載せない(tmp_path):
+    import build_pages
+    root = _issue_case(tmp_path, "照会の並び順")
+    _x05_page(root, "照会の並び順")
+    (root / STK).write_text("stakeholders: []\n", encoding="utf-8")            # 出すと決めた後に、名前を実名にして印を外した
+    site = tmp_path / "s"
+    assert build_pages.build(root / "deliverables", [], site) == 1
+    assert not [p for p in site.rglob("*DOC-X05*") if p.is_file()]
+
+
 def test_止まった_PR_はプレビューだけ外して知らせ_main_とほかの_PR_は載せる(tmp_path, capsys):
     import build_pages
     main, good, bad, stop = (_issue_case(tmp_path / n, "照会の並び順") for n in ("main", "good", "bad", "stop"))

@@ -827,3 +827,21 @@ def test_この文書についての根拠の表し方は_この頁の書き方�
     d = next(x for x in CATALOG["documents"] if x["id"] == "DOC-X05")
     got = dict(doc_map.about_sentences(d, [{"label": "RFP", "name": "提案依頼書"}]))["根拠の表し方"]
     assert "No." not in got and "ID" in got and "ID の読み方" in got and "提案依頼書" in got
+
+
+def test_範囲の図に_もう決まった論点を未決として出さない():
+    """決まった論点（決定済みの状態・答え・決めた日のどれかがある）を未決に数えると、作るものの表と食い違う。"""
+    files = {**RICH, SCOPE_REL: RICH[SCOPE_REL] + """
+            items:
+              - {id: Q-01, question: メールの注文を入れるか, status: 決定済み}
+              - {id: Q-02, question: 帳票は何種か, answer: 5 種}
+              - {id: Q-03, question: 端末を配るか, decided_on: "2027-05-21"}
+              - {id: Q-04, question: 休日の扱いをどうするか, due: TBD}
+              - {id: Q-05, question: 消した論点か, status: 削除}
+    """}
+    srcs, _ = sources(files)
+    fig = onboarding.default_figure(srcs, "2027-06-18")("scope", purpose="範囲")
+    assert "未決 1）" in fig and "休日の扱い" in fig
+    assert not [w for w in ("メールの注文を入れるか", "帳票は何種か", "端末を配るか", "消した論点か") if w in fig]
+    files[SCOPE_REL] = files[SCOPE_REL].replace("due: TBD", "status: 決定済み")
+    assert "境目が決まっていないもの" not in onboarding.default_figure(sources(files)[0], "2027-06-18")("scope", purpose="範囲")

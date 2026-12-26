@@ -795,10 +795,11 @@ def test_図の下に_作る側への注記と_この頁に無い表への案内
         f = diagrams.Fig(kind, "DOC-X05")
         f.long.append("BP-01")
         return f.wrap(100, 50, kind, purpose=kw.get("purpose"),
-                      notes=["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表", "業務の順に 5 枚に分けた"])
+                      notes=["画面・機能・データは原本の機能の番号からたどった。全部の名前は下の表", "業務の順に 5 枚に分けた",
+                             "アイコンの対応が無い技術らしい語（アイコンの対応表に足すと描ける）: SFTP"])
     srcs, project = sources(RICH)
     t = text(onboarding.body_html(onboarding.model(srcs, CATALOG, project, "2027-06-05"), figure=fig)[0])
-    assert "短い名前" not in t and "下の表" not in t                             # 書き足すのは作る側。表は元の文書にある
+    assert "短い名前" not in t and "下の表" not in t and "対応表に足す" not in t                             # 書き足すのは作る側。表は元の文書にある
     assert "業務の順に 5 枚に分けた" in t                                       # 読み方の注記は残す
 
 
@@ -818,3 +819,11 @@ def test_決めた人は_文の途中で切らず_長い但し書きを外して
              "decided_by: 開発側の設計の担当（設計チームのリードが、採り直しの指摘を受けて案を出し、独立したレビューを通した）, basis: [INQ-005]}\n"}
     sec = text(chapter(page(files)[1], "決まったこと"))
     assert "開発側の設計の担当" in sec and "設計チームのリード" not in sec and "担当（" not in sec
+
+
+def test_この文書についての根拠の表し方は_この頁の書き方の_ID_に合わせる():
+    """ほかの文書は「No.」で示すが、案件概要は ID をそのまま出す。違うことを書くと ID の読み方と食い違う。"""
+    import doc_map
+    d = next(x for x in CATALOG["documents"] if x["id"] == "DOC-X05")
+    got = dict(doc_map.about_sentences(d, [{"label": "RFP", "name": "提案依頼書"}]))["根拠の表し方"]
+    assert "No." not in got and "ID" in got and "ID の読み方" in got and "提案依頼書" in got

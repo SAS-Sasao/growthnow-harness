@@ -16,6 +16,7 @@
 """
 from __future__ import annotations
 
+import math
 import re
 from xml.sax.saxutils import escape as xesc
 
@@ -33,9 +34,13 @@ STACK_GAP = 16.0               # 画面・機能を縦に並べる間
 ROW_GAP = 26.0                 # 行の間（線の通り道）
 TRUNK_ROOM = 28.0              # 分岐の幹を丸の上で分ける高さ
 LEG_W = 100.0                  # 右の凡例
+LEG_H = 26.0                   # 下の凡例（1 段）
 TITLE_H, HEAD_H = 32.0, 34.0
 TITLE_PARTS = (0.24, 0.3, 0.46)   # 上の見出しの 3 つの幅の割合   # 上の見出し（業務・部署・範囲）と列の見出し
 MAX_W = 888.0                  # 図の幅の上限（pt。スライドの本文の幅）
+SHEET_W = 1100.0               # 基本設計書のシートの図の幅（pt。A3 横の印刷の幅に、縮めずに入る）
+WIDEN = 1.5                    # 幅に余りがあるとき、列と箱を広げる上限（倍）
+NEAR = 8.0                     # 流れの線と、関わりの無い箱の脇との間の下限
 NAMES_MAX = 3                  # 箱に並べる名前の数（残りは「ほか N」。全部は表）
 HUMAN_MIN = 64.0               # 担当の列が 1 枚に入らないときに、箱の幅を狭める下限
 FIT = 0.5                      # 幅の比べの許し（pt）。スライドの幅は EMU の丸めで 888 にわずかに足りない
@@ -637,28 +642,29 @@ def rows(m: dict) -> list[list[dict]]:
     return out
 
 
-def _items_of(n: dict, lx: dict, lw: dict, data_w: float) -> tuple[list[dict], list[tuple]]:
-    """1 節の図形（x と高さ。y は 0 からの相対）と、節の中の線 [(元, 先, 元の辺, 先の辺, 種類)]。"""
+def _items_of(n: dict, lx: dict, lw: dict, data_w: float, k: float = 1.0) -> tuple[list[dict], list[tuple]]:
+    """1 節の図形（x と高さ。y は 0 からの相対）と、節の中の線 [(元, 先, 元の辺, 先の辺, 種類)]。k は箱の幅の倍率。"""
+    human_w, main_w, ext_w, data_gap = HUMAN_W * k, MAIN_W * k, EXT_W * k, DATA_GAP * k
     key = n["key"]
     lane = n["lane"]
     cx = lx[lane] + lw[lane] / 2
     shapes: list[dict] = []
     inner: list[tuple] = []
-    hw = min(HUMAN_W, lw[lane] - 2 * PAD) if lane != SYS else HUMAN_W
+    hw = min(human_w, lw[lane] - 2 * PAD) if lane != SYS else human_w
     no = f"{n['no']}. " if n["no"] else ""   # 対の表の番号
     text = n["text"]
     y = 0.0
     if n["start"] or n["kind"] == "start":
         st = {"id": f"{key}-start", "shape": "start", "x": cx - 8, "y": y, "w": 16.0, "h": 16.0, "lines": [], "node": key}
         if lane == SYS:
-            st["x"] = lx[SYS] + PAD + MAIN_W / 2 - 8
+            st["x"] = lx[SYS] + PAD + main_w / 2 - 8
         shapes.append(st)
         y += 16 + STACK_GAP
     if n["kind"] == "start":
         shapes[-1]["anchor"] = "both"
         return shapes, inner
     if n["kind"] == "end":
-        ex = (lx[SYS] + PAD + MAIN_W / 2 if lane == SYS else cx)
+        ex = (lx[SYS] + PAD + main_w / 2 if lane == SYS else cx)
         e = {"id": key, "shape": "end", "x": ex - 9, "y": y, "w": 18.0, "h": 18.0, "lines": [], "node": key, "anchor": "both"}
         shapes.append(e)
         if n["end"] or no:
@@ -672,19 +678,19 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float) -> tuple[list[dict], l
     if lane == SYS or human:
         lead = "" if human else no + (f"{text}\n" if n["kind"] != "decision" else "")   # 番号と手順の文は先頭の箱に（同じ機能の手順を見分ける）
         if n["screen"]:
-            b = _box(f"{key}-screen", "screen", mx, MAIN_W, lead + _names(n, "screen"), extra=9)
+            b = _box(f"{key}-screen", "screen", mx, main_w, lead + _names(n, "screen"), extra=9)
             used.append(b)
             lead = ""
         if n.get("shown", n["func"]):
-            used.append(_box(f"{key}-func", "func", mx, MAIN_W, lead + _names(n, "shown" if "shown" in n else "func"), extra=3))
+            used.append(_box(f"{key}-func", "func", mx, main_w, lead + _names(n, "shown" if "shown" in n else "func"), extra=3))
             lead = ""
         if n["report"]:
-            used.append(_box(f"{key}-report", "report", mx, MAIN_W, lead + _names(n, "report"), extra=8))
+            used.append(_box(f"{key}-report", "report", mx, main_w, lead + _names(n, "report"), extra=8))
         if lane == SYS and n["kind"] != "decision" and not n.get("shown", n["func"]) and not n["report"]:   # 機能が原本に無い手順は、システム作業の形（機能を図が作らない）
-            used.append(_box(f"{key}-func", "syswork", mx, MAIN_W, lead or text))
+            used.append(_box(f"{key}-func", "syswork", mx, main_w, lead or text))
     data = None
     if n["data"] and (lane == SYS or used):
-        data = _box(f"{key}-data", "data", mx + MAIN_W + DATA_GAP, data_w, _names(n, "shown_data" if "shown_data" in n else "data", NAMES_MAX), extra=12)
+        data = _box(f"{key}-data", "data", mx + main_w + data_gap, data_w, _names(n, "shown_data" if "shown_data" in n else "data", NAMES_MAX), extra=12)
     if human:
         text = no + text
         if n["kind"] == "decision":
@@ -700,7 +706,7 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float) -> tuple[list[dict], l
     else:
         top = y
     if lane != SYS and not human:   # 外部のシステムの列の処理
-        box = _box(key, "ext", cx - EXT_W / 2, EXT_W, no + text)
+        box = _box(key, "ext", cx - ext_w / 2, ext_w, no + text)
         box.update(node=key, y=y)
         shapes.append(box)
     yy = top
@@ -711,7 +717,7 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float) -> tuple[list[dict], l
         if i:
             inner.append((used[i - 1]["id"], b["id"], "bottom", "top", "info"))
     if lane == SYS and n["kind"] == "decision":
-        d = _box(key, "decision", mx, MAIN_W, ("" if used else no) + text, text_w=MAIN_W * 0.55, min_h=44)
+        d = _box(key, "decision", mx, main_w, ("" if used else no) + text, text_w=main_w * 0.55, min_h=44)
         d["h"] = max(44.0, len(d["lines"]) * LH * 1.7 + 14)
         d.update(y=yy, node=key)
         shapes.append(d)
@@ -735,7 +741,7 @@ def _items_of(n: dict, lx: dict, lw: dict, data_w: float) -> tuple[list[dict], l
             continue
         ifs = n["if"].get(e, [])
         text_ = _if_text(ifs) if ifs else _short(n["func"] or n["report"], 1) or "データの受け渡し"
-        b = _box(f"{key}-ext-{len(shapes)}", "ext", lx[e] + lw[e] / 2 - EXT_W / 2, EXT_W, text_)
+        b = _box(f"{key}-ext-{len(shapes)}", "ext", lx[e] + lw[e] / 2 - ext_w / 2, ext_w, text_)
         b.update(y=y, node=key)
         shapes.append(b)
         src = used[-1]["id"] if used else key
@@ -835,15 +841,98 @@ def _page(m: dict, shapes: dict, lines: list[dict], heads: list, right: float, b
                     x[k] += dy
         bottom += dy
     _route(shapes, lines, 0.0, right, title_h + head_h + 2, bottom)
+    _keep_clear(shapes, lines, [x for x, _, _, _ in heads][1:], right, title_h + head_h + 2, bottom)
     _split_early(shapes, lines)
     labels = _labels(shapes, lines, bottom, right)
     kinds = {s["shape"] for s in shapes.values()} | {("flow" if x["kind"] == "work" else x["kind"]) for x in lines}
     if any(x["mail"] for x in lines):
         kinds.add("mail")
     legend = [(k, t) for k, t in LEGEND if k in kinds]
-    h = max(bottom, title_h + 4 + 18 * len(legend) + 30)
-    return {"w": right + LEG_W, "h": h, "right": right, "title": m["title"], "heads": heads, "head_h": head_h, "title_h": title_h,
+    below = {}
+    if m.get("design"):   # 凡例は下に置く
+        if any(n.get("exact") for n in m["nodes"]) and "data" in kinds:
+            legend.append(("crud", "C 作る・U 直す・D 消す"))
+        at, x, ly = [], 36.0, bottom + 8.0
+        for k, t in legend:
+            need = (0.0 if k == "crud" else 26.0) + len(t) * PT + 6.0
+            if x + need > right and x > 36.0:
+                x, ly = 36.0, ly + 18.0
+            at.append((x, ly))
+            x += need
+        below = {"legend_at": {"box": (0.0, bottom + 4.0, right, ly - bottom + 14.0), "head": (6.0, bottom + 8.0), "items": at}}
+    h = below["legend_at"]["box"][1] + below["legend_at"]["box"][3] + 2.0 if below else max(bottom, title_h + 4 + 18 * len(legend) + 30)
+    return {**below, "w": right + (2.0 if below else LEG_W), "h": h, "foot": bottom, "right": right, "title": m["title"], "heads": heads, "head_h": head_h, "title_h": title_h,
             "shapes": list(shapes.values()), "lines": lines, "labels": labels, "legend": legend, "page": p + 1, "pages": n}
+
+
+def _keep_clear(shapes: dict, lines: list[dict], borders: list[float], right: float, top: float, bottom: float) -> None:
+    """箱の脇に沿って走る線・ほかの線を切る線を、空いている列や箱の間の真ん中へ通し直す。良くなるときだけ換える。"""
+    boxes = [s for s in shapes.values() if s["shape"] != "text"]
+    segs = lambda pts: list(zip(pts, pts[1:]))   # noqa: E731
+
+    def cost(ln: dict, pts: list) -> float:
+        c = 3.0 * len(pts) + 0.05 * FL.length(pts)
+        c += 5000.0 * len(FL.check_through(boxes, [{**ln, "pts": pts}]))
+        for (x1, y1), (x2, y2) in segs(pts):
+            up = abs(x1 - x2) < 0.5
+            lo, hi, at = (min(y1, y2), max(y1, y2), x1) if up else (min(x1, x2), max(x1, x2), y1)
+            if not (0.0 < min(x1, x2) and max(x1, x2) < right and top <= min(y1, y2) and max(y1, y2) <= bottom):
+                return 1e9
+            if up and hi - lo > 20 and any(abs(at - b) < NEAR for b in borders):   # 列の境の線と紛れる
+                c += 60.0
+            for s in boxes:
+                if s["id"] in (ln["from"], ln["to"]):
+                    continue
+                a0, a1, b0, b1 = (s["y"], s["y"] + s["h"], s["x"], s["x"] + s["w"]) if up else (s["x"], s["x"] + s["w"], s["y"], s["y"] + s["h"])
+                gap = min(abs(at - b0), abs(at - b1))
+                if min(hi, a1) - max(lo, a0) >= 10 and gap < NEAR:
+                    c += 60.0 + 10.0 * (NEAR - gap)
+            for o in lines:
+                if o is ln:
+                    continue
+                for (p1, q1), (p2, q2) in segs(o["pts"]):
+                    if (abs(p1 - p2) < 0.5) == up:   # 同じ向き: 重なって走るか（同じ箱へ入る線・同じ箱から出る線の合流はよい）
+                        o_at, o_lo, o_hi = (p1, min(q1, q2), max(q1, q2)) if up else (q1, min(p1, p2), max(p1, p2))
+                        lap = min(hi, o_hi) - max(lo, o_lo)
+                        if abs(o_at - at) < 5 and lap > 1 and not (o["to"] == ln["to"] and lap <= 12):
+                            c += 300.0
+                    elif up and min(p1, p2) + 0.5 < at < max(p1, p2) - 0.5 and lo + 0.5 < q1 < hi - 0.5 or \
+                            not up and min(q1, q2) + 0.5 < at < max(q1, q2) - 0.5 and lo + 0.5 < p1 < hi - 0.5:
+                        c += 40.0
+        return c
+
+    for ln in lines:
+        if "drop" in ln or "bus" in ln or not any(abs(p[0] - q[0]) < 0.5 and abs(p[1] - q[1]) > 30 for p, q in segs(ln["pts"])):
+            continue
+        a, b = shapes[ln["from"]], shapes[ln["to"]]
+        now = cost(ln, ln["pts"])
+        if now < 40.0 + 3.0 * len(ln["pts"]) + 0.05 * FL.length(ln["pts"]):   # 沿う箱も切る線も無い
+            continue
+        ay, by_, bx = a["y"] + a["h"] / 2, b["y"] + b["h"] / 2, b["x"] + b["w"] / 2
+        starts = [("left", [(a["x"], ay)]), ("right", [(a["x"] + a["w"], ay)])]
+        if a["shape"] != "conn":
+            starts.append(("bottom", [(a["x"] + a["w"] / 2, a["y"] + a["h"]), (a["x"] + a["w"] / 2, a["y"] + a["h"] + 9.0)]))
+        ends = [("top", [(bx, b["y"] - 9.0), (bx, b["y"])])]
+        if b["shape"] != "decision":
+            ends += [("left", [(b["x"], by_)]), ("right", [(b["x"] + b["w"], by_)])]
+        lo, hi = min(ay, by_), max(ay, by_)
+        busy = sorted((s["x"], s["x"] + s["w"]) for s in boxes if s["y"] < hi and s["y"] + s["h"] > lo)
+        free, edge = [], 0.0
+        for x0, x1 in busy + [(right, right)]:   # この線の高さの間で空いている縦の帯
+            cuts = [edge, *(v for v in borders if edge < v < x0), x0]
+            free += [(p + q) / 2 for p, q in zip(cuts, cuts[1:]) if q - p >= 2 * NEAR]   # 列の境で分け、それぞれの真ん中を通す
+            edge = max(edge, x1)
+        best = (now - 5.0, None)
+        for fs, head in starts:
+            for ts, tail in ends:
+                for x in free:
+                    pts = [*head, (x, head[-1][1]), (x, tail[0][1]), *tail]
+                    pts = [p for i, p in enumerate(pts) if i == 0 or math.dist(p, pts[i - 1]) > 0.5]
+                    c = cost(ln, pts)
+                    if c < best[0]:
+                        best = (c, (fs, ts, pts))
+        if best[1]:
+            ln["from_side"], ln["to_side"], ln["pts"] = best[1]
 
 
 SPLIT = 5.0   # 分かれ目の下の辺から、横へ折れる線が幹を離れるまで
@@ -1203,10 +1292,14 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
     data_w = (TABLE_W if any(n.get("exact") for n in m["nodes"]) else DATA_W) if any(n["data"] for n in m["nodes"]) else 0.0
     keys = _order(m["lanes"], {k for k in _used(m["nodes"]) if k in m["lanes"] or k == SYS})
     lw = {k: _width(m["lanes"], [k], data_w) for k in keys}
-    lw = _narrow(m["lanes"], keys, lw, max_w - LEG_W, PAD)
+    below = bool(m.get("design"))   # 基本設計の図は凡例を下に置き、幅を列に使う
+    avail = max_w - (0.0 if below else LEG_W)
+    lw = _narrow(m["lanes"], keys, lw, avail, PAD)
     natural = sum(lw.values())
     if natural < 420:   # 列が少ないときは広げる（見出しが入る幅）
         lw = {k: v * 420 / natural for k, v in lw.items()}
+    grow = max(1.0, min(WIDEN, avail / sum(lw.values()))) if max_w > MAX_W else 1.0   # 広い紙では、列と箱を紙の幅まで広げる（折り返しが減る）
+    lw, data_w = {k: v * grow for k, v in lw.items()}, data_w * grow
     lx, x = {}, 0.0
     for k in keys:
         lx[k] = x
@@ -1214,10 +1307,10 @@ def layout(m: dict, max_h: float | None = None, max_w: float = MAX_W) -> list[di
     right = x
     built = []
     for r in rowlist:
-        parts = [_items_of(n, lx, lw, data_w) for n in r]
+        parts = [_items_of(n, lx, lw, data_w, grow) for n in r]
         built.append((parts, max(s["y"] + s["h"] for sh, _ in parts for s in sh)))
     top = TITLE_H + HEAD_H + 30
-    pages = [list(range(len(built)))] if max_h is None else paginate([h for _, h in built], max_h - top - 30)
+    pages = [list(range(len(built)))] if max_h is None else paginate([h for _, h in built], max_h - top - 30 - (LEG_H if below else 0.0))
     if len(pages) > 1 and len(pages[-2]) > 1 and all(n["kind"] == "end" for i in pages[-1] for n in rowlist[i]):
         pages[-1].insert(0, pages[-2].pop())   # 終了の印だけの頁を作らない（1 つ前の手順と一緒に送る）
     page_of = {n["key"]: p for p, pg in enumerate(pages) for i in pg for n in rowlist[i]}
@@ -1642,7 +1735,7 @@ def svg(page: dict, f) -> None:
         lines = _value(val, cw - 40)
         _svg_text(f, x + 36 + (cw - 36) / 2, th / 2 - len(lines) * LH / 2 + 7.5, lines)
         x += cw
-    bottom = page["h"]
+    bottom = page.get("foot") or page["h"]
     for hx, hw, role, org in page["heads"]:
         f.add(DG.rect(hx, th, hw, page["head_h"], fill=DG.BG3, stroke=DG.T, sw=1, rx=0))
         f.add(DG.rect(hx, th + page["head_h"], hw, bottom - th - page["head_h"], fill="none", stroke=DG.BD2, sw=1, rx=0))
@@ -1677,8 +1770,9 @@ def svg(page: dict, f) -> None:
     f.add(DG.rect(bx, by, bw, bh, fill=DG.BG if not page.get("legend_at") else "none", stroke=DG.BD2, sw=1, rx=4))
     _svg_text(f, at["head"][0], at["head"][1] + 10, ["凡例"], weight=700, anchor="start")
     for (k, t), (lx, yy) in zip(page["legend"], at["items"]):
-        _legend_svg(f, k, lx, yy)
-        _svg_text(f, lx + 26, yy + 10, [t], size=PT, anchor="start")
+        if k != "crud":
+            _legend_svg(f, k, lx, yy)
+        _svg_text(f, lx + (0 if k == "crud" else 26), yy + 10, [t], size=PT, anchor="start")
 
 
 def _legend_svg(f, k: str, x: float, y: float) -> None:
@@ -1862,10 +1956,10 @@ def draw_pptx(S, slide, page: dict, x0: int, y0: int, scale: float = 1.0) -> Non
             S._seg(slide, (X(lx), Y(yy + 7)), (X(lx + 22), Y(yy + 7)), color=S.INK, dash=k == "info", arrow=True, name="凡例の線")
         elif k == "mail":
             rect_(lx + 4, yy + 2, 14, 10, name="凡例:メール")
-        else:
+        elif k != "crud":
             sm = k in ("start", "end", "conn")
             draw(k, lx + (5 if sm else 0), yy, 13 if sm else 22, 14 if k == "screen" else 13, "", f"凡例:{t}の形", "凡例")
-        rect_(lx + 24, yy - 1, len(t) * PT + 8 if page.get("legend_at") else LEG_W - 26, 16, t, name=f"凡例:{t}", fill=None, line=None,
+        rect_(lx + (0 if k == "crud" else 24), yy - 1, len(t) * PT + 8 if page.get("legend_at") else LEG_W - 26, 16, t, name=f"凡例:{t}", fill=None, line=None,
               align=S.PP_ALIGN.LEFT)
 
 
@@ -1927,6 +2021,8 @@ class Drawing:
         def R(x, y, w, h, prst="rect", text=(), **kw):
             self.shape(x0 + x, y0 + y, w, h, prst, text, **kw)
 
+        foot = page.get("foot") or page["h"]
+
         def Ln(p, q, **kw):
             self.line((x0 + p[0], y0 + p[1]), (x0 + q[0], y0 + q[1]), **kw)
 
@@ -1940,8 +2036,8 @@ class Drawing:
         for hx, hw, role, org in page["heads"]:
             R(hx, th, hw, page["head_h"], text=_wrap(role, hw - 6) + (_wrap(org, hw - 6) if org else []), fill=self.tint, line=self.ai,
               bold=True)
-            Ln((hx, th + page["head_h"]), (hx, page["h"]), color=self.rule)
-        Ln((right, th + page["head_h"]), (right, page["h"]), color=self.rule)
+            Ln((hx, th + page["head_h"]), (hx, foot), color=self.rule)
+        Ln((right, th + page["head_h"]), (right, foot), color=self.rule)
         Ln((0, page["h"]), (right, page["h"]), color=self.rule)
         def draw(k, sx, sy, w, h, text, name):
             """1 つの形。図の箱と凡例の形の両方がこれで描く。"""
@@ -1978,19 +2074,19 @@ class Drawing:
                 R(mx, my, 14, 10, line=self.ink)
                 Ln((mx, my), (mx + 7, my + 6))
                 Ln((mx + 7, my + 6), (mx + 14, my))
-        lx, ly = right + 8, th + 4
-        R(right + 4, ly - 4, LEG_W - 6, 18 * len(page["legend"]) + 26, fill=None, line=self.rule)
-        R(lx, ly - 2, LEG_W - 14, 16, text=["凡例"], fill=None, bold=True, align="l")
-        for i, (k, t) in enumerate(page["legend"]):
-            yy = ly + 18 + i * 18
+        at = legend_at(page)
+        R(*at["box"], fill=None, line=self.rule)
+        R(at["head"][0], at["head"][1] - 2, 30, 16, text=["凡例"], fill=None, bold=True, align="l")
+        for (k, t), (lx, yy) in zip(page["legend"], at["items"]):
             if k in ("flow", "info"):
                 Ln((lx, yy + 7), (lx + 22, yy + 7), dash=k == "info", arrow=True)
             elif k == "mail":
                 R(lx + 4, yy + 2, 14, 10, line=self.ink)
-            else:
+            elif k != "crud":
                 sm = k in ("start", "end", "conn")
                 draw(k, lx + (5 if sm else 0), yy, 13 if sm else 22, 14 if k == "screen" else 13, (), f"凡例:{t}の形")
-            R(lx + 26, yy - 1, LEG_W - 32, 16, text=[t], fill=None, align="l", size=PT)
+            pad = 0 if k == "crud" else 26   # 字の略号の説明には形が無い
+            R(lx + pad, yy - 1, len(t) * PT + 10 if page.get("legend_at") else LEG_W - 32, 16, text=[t], fill=None, align="l", size=PT)
 
 
 def add_drawings(path, drawings: dict[str, Drawing]) -> None:

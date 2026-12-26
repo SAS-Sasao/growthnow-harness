@@ -43,6 +43,7 @@ import unicodedata
 import source_yaml as yaml
 
 import id_shapes
+import people as people_mod
 
 FILE = "docs/00-project/revisions.yaml"
 COLUMNS = [("version", "版", 7), ("date", "日付", 12), ("place", "改版した所", 24), ("summary", "変更の概要", 56),
@@ -264,6 +265,17 @@ def kind_problems(root: pathlib.Path, recs: list[dict], prefix: str, n: int, doc
     return list(dict.fromkeys(out))
 
 
+def outsiders(recs: list[dict], pp) -> list[tuple[str, str, str]]:
+    """承認者・改版者・レビュー者に ID の代わりに直に書いた文字のうち、参画者の表の人も決まった立場も指さない物（表に無い人の名前など）:
+    [(版, 欄の名前, 文字)]。未定の語と伏せ字は名前でないので入れない。検査 E4 と、Pages の公開の守り（build_pages.names_gap）が使う。"""
+    import kickoff
+    said = [(str(r.get("version")), w, x) for r in recs
+            for w, ids in [("承認者", _who(r))] + [(w, _ids(c.get(k))) for c in r.get("changes") or [] for k, w in (("by", "改版者"), ("reviewed_by", "レビュー者"))]
+            for x in ids]
+    return [(v, w, x) for v, w, x in dict.fromkeys(said)
+            if not IS_PERSON.fullmatch(x) and kickoff.has_name({"name": x}) and not pp.knows(x)]
+
+
 PERSON_KEYS = [("by", "改版者"), ("place", "改版した所"), ("reviewed_by", "レビュー者")]
 WRONG = "誤り"   # いつもエラー
 
@@ -272,7 +284,8 @@ def people_problems(root: pathlib.Path, recs: list[dict], people: dict | None, r
                     gate_name: str | None = None) -> list[tuple[str, str]]:
     """改版の記録の人の欠けと誤りを (出し方, 文) で返す。出し方は WRONG（いつもエラー）か E4（作業中は警告・承認の直前はエラー）。
     2 版目からは、改版者・改版した所・レビュー者の抜けと、同じ文書に付く記録の間の承認者の食い違いを言う（誤字・体裁だけの版は
-    レビュー者を求めない）。people: 人の ID → 行。空なら、参画者の表に有るかは見ない。"""
+    レビュー者を求めない）。people: 人の ID → 行。空なら、ID が参画者の表に有るかは見ない（直に書いた名前は空でも見る）。"""
+    pp = people_mod.People(list((people or {}).values()))
     vers = {(str(r["version"]).split("/")[0], _ver(r["version"])) for r in recs}
     out = []
     for prefix, n in sorted((p, n) for p, n in vers if p in SOURCE_DIRS and n and (not release or p == release)):
@@ -288,6 +301,9 @@ def people_problems(root: pathlib.Path, recs: list[dict], people: dict | None, r
                                       "名前の分からない人は、参画者の表に役割だけの行を足して、その ID を書く"))
         for x in dict.fromkeys(y for _, c in changes for y in _ids(c.get("by")) + _ids(c.get("reviewed_by")) if not IS_PERSON.fullmatch(y)):
             out.append((WRONG, f"{name} の改版者かレビュー者「{x}」が参画者の ID（SH-…）でない。受け持つ人の ID を書く。道具の名前は書かない"))
+        for x in dict.fromkeys(x for _, w, x in outsiders(ents, pp) if w == "承認者"):
+            out.append((WRONG, f"{name} の承認者「{x}」が参画者の表に無い。{people_mod.PEOPLE_FILE} にその人の行を足し、approved_by に ID（SH-…）を書く。"
+                               "役割で書くなら、表の役割か部署と同じ文字にする（直すまで、文書の承認者は「名前は未確認」と出る）"))
         used = [x for r, c in changes for x in _ids(c.get("by")) + _ids(c.get("reviewed_by")) + _who(r)]
         for x in dict.fromkeys(y for y in used if people and IS_PERSON.fullmatch(y) and y not in people):
             out.append((WRONG, f"{name} の {x} が参画者の表に無い。PJ を抜けた人も行を消さず、参加する期間（period の to）を終わらせる"))
@@ -348,10 +364,10 @@ def gate_problems(root: pathlib.Path, recs: list[dict], people: dict | None, rel
 
 
 def _names(ids: list[str], name_of, key: str = "") -> str:
-    """人の並びを名前に。承認者だけは、ID でない文字（前からの記録の役割の名前）を書いたまま出す。
-    改版者とレビュー者の ID でない文字は出さない（道具や AI の名前が客先の文書に出るため。検査 E4 が止める）。"""
-    keep = lambda x: not name_of or (key == "approver" and not IS_PERSON.fullmatch(x))   # noqa: E731
-    return "、".join(dict.fromkeys(x if keep(x) else name_of(x) for x in ids)) or UNSET
+    """人の並びを名前に。承認者だけは、前からの記録の役割の名前（参画者の表の人を指す文字）を書いたまま出す（people.People.byname）。
+    改版者とレビュー者の ID でない文字と、表に無い人の名前は出さない（道具の名前や、表の印の外の名前が文書に出るため。検査 E4 が止める）。"""
+    show = lambda x: x if not name_of else name_of(x) if key == "approver" or IS_PERSON.fullmatch(x) else people_mod.NO_NAME   # noqa: E731
+    return "、".join(dict.fromkeys(show(x) for x in ids)) or UNSET
 
 
 def _joined(entries: list[dict], key: str) -> str:

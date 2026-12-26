@@ -196,6 +196,17 @@ def test_BN_UT_24_人でない文字と表に無い_ID_はいつも誤り(tmp_pa
     assert not found(tmp_path, lacking(reviewed_by="SH-98"), people_={})
 
 
+def test_BN_UT_36_表に無い承認者の名前は出さずいつも誤り(tmp_path):
+    r = rows(tmp_path, {**V1, "approved_by": "田中 実"}, working=("v1案", "作成中"))
+    assert r[0]["approver"] == "名前は未確認" and dict(REV.byline(r, PP))["承認者"] == "名前は未確認"
+    (rule, msg), = found(tmp_path, {**V1, "approved_by": "田中 実"})
+    assert rule == "誤り" and "req/v1" in msg and "田中 実" in msg and "参画者の表" in msg
+    assert [x for x, _ in found(tmp_path, {**V1, "approved_by": "田中 実"}, people_={})] == ["誤り"]   # 表がまだ無くても見る
+    for ok in ("発注元の責任者", "情報システム部", "開発側の PM", "発注元", "山田花子"):   # 表の役割・部署・名前と、決まった立場の言い方
+        assert not found(tmp_path, {**V1, "approved_by": ok}), ok
+        assert rows(tmp_path, {**V1, "approved_by": ok}, working=("v1案", "作成中"))[0]["approver"] == ok
+
+
 @pytest.mark.parametrize("changes", [{"by": "SH-11"}, [], ["直した"], [{"by": "SH-11", "approved_by": "SH-01"}]])
 def test_BN_UT_25_changes_の形の誤り(tmp_path, changes):
     p = tmp_path / REV.FILE

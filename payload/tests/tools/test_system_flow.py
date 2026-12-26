@@ -827,7 +827,8 @@ def test_1頁目は説明の行の分だけ低くして_どの頁も印刷の1�
     m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
     for lead in (40.0, 90.0, 200.0):
         pages = sf.sheet_pages(m, lead)
-        assert pages[0]["h"] + lead + 16 <= sf.SHEET_H and all(p["h"] + 16 <= sf.SHEET_H for p in pages), [p["h"] for p in pages]
+        rows = [sf.sheet_rows(p["h"]) * sf.ROW_PT for p in pages]
+        assert rows[0] + lead <= 770 and max(rows) <= 770, rows   # A3 横（余白 0.5 インチ）の印刷できる高さ
 
 
 def test_次の頁へ続く枝の線は_同じ頁の後の手順の箱に沿って走らない():
@@ -1107,8 +1108,29 @@ def test_どの高さでも入らないときは_はみ出す頁がいちばん�
     d["functions"]["items"][0]["backend"]["steps"] = [{"entity": f"表{i}", "op": "C"} for i in range(60)]   # 1 段だけで紙の高さを超える
     m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
     pages = sf.sheet_pages(m, 40.0)
-    assert sum(p["h"] + 16 > sf.SHEET_H for p in pages) == 1
+    assert sum(sf.sheet_rows(p["h"]) * sf.ROW_PT > sf.SHEET_H for p in pages) == 1
     assert len(pages) <= 3, len(pages)   # いちばん低い高さまで刻んで、短い頁を増やさない
+
+
+def test_左端の分岐から続きの丸へ行く線は_ほかの枝の上を戻らない():
+    d, ents, _ = _design_data()
+    flow = d["business-requirements"]["processes"][0]["flow"]
+    st = next(s for s in flow if s["id"] == "BP-01-S02")
+    st["branch"] = [{"when": "電話", "to": "S04"}, {"when": "Web", "to": "S03"}, {"when": "EDI", "to": "S07"}]
+    dg.set_people(d)
+    m = sf.detail_model(d, sf.Refs(d, "design", ents), "BP-01")
+    seen = 0
+    for h in range(300, 720, 20):
+        for p in sf.layout(m, float(h), sf.SHEET_W):
+            for ln in p["lines"]:
+                if ln["from"] != "BP-01-S2" or not ln["to"].startswith("to-"):
+                    continue
+                seen += 1
+                a = next(s for s in p["shapes"] if s["id"] == ln["from"])
+                b = next(s for s in p["shapes"] if s["id"] == ln["to"])
+                lo, hi = sorted((a["x"] + a["w"] / 2, b["x"] + b["w"] / 2))
+                assert b["x"] + b["w"] / 2 > a["x"] + a["w"] / 2 or max(x for x, _ in ln["pts"]) <= hi + 1.0, (h, ln["pts"])
+    assert seen
 
 
 def test_先に描いた操作は_続くシステムの手順の箱に重ねて書かない():

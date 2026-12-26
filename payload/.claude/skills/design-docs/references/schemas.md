@@ -1050,6 +1050,8 @@ finished_on: ""              # 引継ぎを終えた日。書くと全件の受�
 
 `tools/stage_report.py init` が全体テスト計画の段と終了基準から下書きを起こす。終了基準の文は全体テスト計画、実施と合格の数は実行の記録（`collect` が `test-counts.yaml` に書く）から出すので、ここに写さない。不具合の件数は、案件で 1 つに決めた台帳から数える。客先の課題管理のツールで持つ案件は `defect_source: 外部の台帳` にし、`external_defects` の 4 つの欄をすべて書く（欠けると合格にできない）。ツールの名前は PJ 開始前の取り決め（`docs/00-project/kickoff.yaml` の `tools.pm.name`）に書く。
 
+判定が合格・条件付き合格の段は、計画の件数が 0、全体テスト計画の終了基準が無い、終了基準の番号や段の行が重なる、のどれでも落ちる。`合格` で合格していないテスト（未実施・不合格・保留）が残るときは、段に `unpassed: {count: 残りの件数, reason: 扱いの理由}` を書く（件数と理由がそろえば警告、無ければエラー）。
+
 ```yaml
 meta: {title: テスト結果報告書, renders_to: [{doc: DOC-T21, part: "1"}, {doc: DOC-T21, part: "2"}, {doc: DOC-T21, part: "3"}, {doc: DOC-T21, part: "4"}, {doc: DOC-T21, part: "5"}, {doc: DOC-T21, part: "6"}]}
 defect_source: 外部の台帳    # こちらの台帳 / 外部の台帳。1 つの案件で混ぜない

@@ -3474,6 +3474,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="内容"><div class="cw xl">体制の「どちらの側の人か」を推す所（<code class="nw">payload/tools/org_layout.py</code> の <code class="nw">side_of</code>）が、役割の文に「発注元の〜部」とある人も、「システムの持ち主」「別の案件」の語だけで「関係する外部」にする。体制図で発注元の人が外の帯に出る。役割か部署に発注元の部署があればそちらを先に見る形にし、推した値は体制の承認の前に人が確かめる一覧に出す</div></td>
 <td data-label="状態"><div class="cw xl">一部済み: 体制図は 0.9.0 で推すのをやめ、所属（side）の無い人は「所属が未記入」に出る（<code class="nw">side_of</code> では再現しない）。残り: 所属の無い人を推す <code class="nw">side_or_guess</code>（関係図の色・業務フローのレーン・会議体一覧・PK7.所属 の案など）では、同じ人が今も「関係する外部」になる。この関数は 0.9.0 の前と同じ見分けを保つと決めて残したものなので、直すかを決めてから直す</div></td>
 </tr>
+<tr>
+<td data-label="番号">564</td>
+<td data-label="内容"><div class="cw xl">スライドの残り 2 つ: (1) 画面の図の破線を、答え待ちの問合せか決まっていない点がある画面だけにする（今は問合せの記録があれば、答えが済んでいても破線。凡例は事実のとおりに書いてある）。見た目が変わるので、見本で決めてから直す (2) 1 冊をサブシステムごとに分けると、分ける前に書いた上部の要点の文の多くが「書き直しが要る」になり、当たる枚の無い文は手で消すまで <code class="nw">render.py --check</code> が止まる。分ける手順に文の移し方を入れるか、<code class="nw">slide_points.py make</code> で分けた版へ移せるようにする</div></td>
+<td data-label="状態"><div class="cw xl">未着手</div></td>
+</tr>
 </tbody>
 </table>
 </div>

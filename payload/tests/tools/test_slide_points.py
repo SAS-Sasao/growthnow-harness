@@ -114,6 +114,17 @@ def test_どの冊でも_同じ文が_2_枚以上に出ず_空の枚を数える
     assert res["points"]["bad"] == []
     for no, _ in res["points"]["empty"]:
         assert _lead(prs.slides[no - 1]) == ""
+    # 上部の文は、書いた人や節の種類によらず 1 種類の色と大きさ
+    looks = {(str(r.font.color.rgb), r.font.size) for s in prs.slides for x in s.shapes if x.name == "冒頭の文" for q in x.text_frame.paragraphs for r in q.runs}
+    assert len(looks) <= 1, looks
+    said = [_flat(x.text_frame.text) for s in prs.slides for x in s.shapes if x.name == "この頁で言うこと"]
+    assert len(set(said)) == len(said), "表の前の説明が続きの枚でも繰り返されている"
+    # 下の帯: 凡例や補足に「未確認」と付けない。道具が書く文に作る側の語（原本）を出さない（社内用の冊は除く）
+    band = [_flat(x.text_frame.text) for s in prs.slides for x in s.shapes if x.name == "詳細と注記"] + said
+    legend = ("◇ は", "画面の箱は", "実線は", "赤の縦線は", "帯は業務の並び順", "行き先の画面の（推定）は", "行・列の数の和は")
+    assert [t for t in band for k in legend if k in t and "未確認: " in t.split(k)[0]] == []
+    if not str(yaml.safe_load(Path(rs.mappings()[doc]).read_text(encoding="utf-8"))["document"].get("file_name", "")).endswith("社内用"):
+        assert [t for t in band if "原本" in t] == []
 
 
 def test_文の無い枚は空にし_枚の数と表の位置は変えない(case, tmp_path, monkeypatch):
@@ -305,3 +316,10 @@ def test_文だけを直して確かめるときは描き直さず_原本が変�
     f = root / "docs/01-requirements/01-requests/scope.yaml"
     f.write_text(f.read_text(encoding="utf-8").replace("課長", "部長"), encoding="utf-8")
     assert SP.survey(root, mp)["placed"] == 0 and calls == [1]
+
+
+def test_画面の図の凡例は_破線の箱があるときだけ_その意味を書く():
+    base = {"id": "SC-01", "name": "受注", "users": ["課長"], "kind": "登録", "devices": ["PC"], "fns": [("受注の登録", "FN-001")]}
+    solid, dash = rs.screen_note([dict(base, tbd=False)]), rs.screen_note([dict(base, tbd=False), dict(base, tbd=True)])
+    assert solid.startswith("凡例: ") and "破線" not in solid
+    assert dash.startswith("凡例: ") and "破線の箱は" in dash

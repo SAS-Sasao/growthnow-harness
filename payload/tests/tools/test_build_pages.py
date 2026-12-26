@@ -117,14 +117,41 @@ def _cli(monkeypatch, tmp: Path, private: bool | None, main: Path, *previews: tu
     return build_pages.main_cli(["--main", str(main), *args, "--out", str(out), "--repo", "o/r"]), out
 
 
+def _why(tmp: Path, name: str, table: str | None, revisions: str | None = None) -> str:
+    root = _case(tmp, name, table).parent
+    if revisions is not None:
+        (root / "docs/00-project").mkdir(parents=True, exist_ok=True)
+        (root / "docs/00-project/revisions.yaml").write_text(revisions, encoding="utf-8")
+    return build_pages.names_gap(root)
+
+
 def test_BP_UT_04_架空の印が無い理由を返す(tmp_path):
     def why(name, table):
-        return build_pages.names_gap(_case(tmp_path, name, table).parent)
+        return _why(tmp_path, name, table)
     assert why("ok", MARKED) == ""
     assert "印（meta.names: fictional）が無い" in why("no", UNMARKED)
     assert "印（meta.names: fictional）が無い" in why("row", "items: [{id: SH-01, name: 山田 花子, names: fictional}, {id: SH-02, name: 佐藤 一郎}]\n")
-    assert "表が無い" in why("none", None)
     assert "読めない" in why("broken", "meta: {names: fictional\nitems: [")
+    assert "読めない" in why("shape", "items: [山田 花子]\n") and "読めない" in why("shape2", "山田 花子\n")   # 中の名前を確かめられない形
+
+
+def test_BP_UT_08_名前のある人が1人もいなければ止めない(tmp_path):
+    assert _why(tmp_path, "role", "items: [{id: SH-01, role: 業務の担当}]\n") == ""
+    assert _why(tmp_path, "mask", "items: [{id: SH-01, role: 業務の担当, name: P-07}, {id: SH-02, name: 調整中}]\n") == ""
+    assert _why(tmp_path, "zero", "items: []\n") == "" and _why(tmp_path, "none", None) == ""
+    assert "印（meta.names" in _why(tmp_path, "one", "items: [{id: SH-01, name: P-07}, {id: SH-02, name: 山田 花子}]\n")
+
+
+REC = "revisions:\n  - {version: req/v1, approved_by: %s, changes: [{by: %s, reviewed_by: %s, summary: 初版}]}\n"
+
+
+def test_BP_UT_09_改版の記録に直に書いた表に無い名前を見る(tmp_path):
+    for i, who in enumerate([("田中 実", "SH-01", "SH-01"), ("SH-01", "田中 実", "SH-01"), ("SH-01", "SH-01", "[SH-01, 田中 実]")]):
+        for j, table in enumerate([MARKED, "items: []\n", None]):   # 印は表の人の分だけ。表が空でも抜けない
+            got = _why(tmp_path, f"c{i}{j}", table, REC % who)
+            assert "revisions.yaml" in got and "req/v1" in got and "田中" not in got
+    assert _why(tmp_path, "ok", MARKED, REC % ("開発側の PM", "SH-01", "SH-01")) == ""
+    assert "読めない" in _why(tmp_path, "bad", MARKED, "revisions: [")
 
 
 def test_BP_UT_05_印の無い確認依頼はそのプレビューだけを外す(tmp_path, monkeypatch, capsys):
@@ -141,13 +168,14 @@ def test_BP_UT_06_mainに文書が無ければ参画者の表を見ない(tmp_pa
     assert rc == 0 and (out / "pr/2/DOC-R01.html").exists()
 
 
-def test_BP_UT_07_非公開のリポジトリでサイトが公開かもしれなければ知らせて出す(tmp_path, monkeypatch, capsys):
+def test_BP_UT_07_非公開のリポジトリでもサイトが非公開と確かめられなければ止める(tmp_path, monkeypatch, capsys):
     main = _case(tmp_path, "main", UNMARKED)
     rc, out = _cli(monkeypatch, tmp_path, True, main)
-    assert rc == 0 and (out / "DOC-R01.html").exists()
-    assert "::warning" in capsys.readouterr().out
+    said = capsys.readouterr().err
+    assert rc == 1 and not (out / "DOC-R01.html").exists()
+    assert "names: fictional" in said and "サイトを非公開" in said and "伏せ字" in said   # 直し方の 3 つ
     rc, _ = _cli(monkeypatch, tmp_path, True, main, site=True)
-    assert rc == 0 and "::warning" not in capsys.readouterr().out
+    assert rc == 0 and (out / "DOC-R01.html").exists()
 
 
 def test_仕様のidが全部試験にある():

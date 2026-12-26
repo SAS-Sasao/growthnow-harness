@@ -297,6 +297,19 @@ def _check(case):
     case["work"], case["gate"] = e4(), e4("req", "req/v2")
 
 
+@given("req/v1 の承認者に、表に無い 田中 実 を直に書いた")
+def _(case):
+    save_revisions(case, {"version": "req/v1", "approved_by": "田中 実", "changes": [{"by": case["ids"]["佐藤 一郎"], "summary": "初版",
+                                                                                 "reviewed_by": case["ids"]["高橋 三郎"]}]})
+
+
+@then("作業中でも「田中 実」がエラーになり、PJ 計画書の HTML には出ない")
+def _(case):
+    assert [l for l, m in case["work"] if "田中 実" in m] == ["error"], case["work"]
+    text = file_of(case, "DOC-P01", "html").read_text(encoding="utf-8")
+    assert "田中" not in text and "名前は未確認" in text
+
+
 @then(parsers.re(r"作業中は「(?P<what>.+)」の抜けが警告で出る"))
 def _warned(case, what):
     case["what"] = what
@@ -406,7 +419,9 @@ def _each_area(case, datatable):
 TABLES = {"架空の印が無い": {"meta": {"title": "ステークホルダー"}, "items": [{"id": "SH-01", "name": "山田 花子"}, {"id": "SH-11", "name": "佐藤 一郎"}]},
           "架空の印がある": {"meta": {"names": "fictional"}, "items": [{"id": "SH-01", "name": "山田 花子"}]},
           "一部の人の行だけに印がある": {"items": [{"id": "SH-01", "name": "山田 花子", "names": "fictional"}, {"id": "SH-11", "name": "佐藤 一郎"}]}}
-ANSWER = {"公開": '{"visibility": "public"}', "非公開": '{"visibility": "private"}', "分からない": ""}
+TABLES |= {"役割だけで名前が無い": {"items": [{"id": "SH-01", "role": "発注元の責任者"}, {"id": "SH-11", "role": "担当", "name": "P-07"}]},
+           "読めない": "items: [", "印はあるが、承認者に表に無い名前を直に書いた": TABLES["架空の印がある"]}
+ANSWER = {"公開": ("public", "true"), "サイトだけ公開": ("private", "true"), "非公開": ("private", "false"), "分からない": ("", "")}   # (リポジトリ, サイトの public)
 
 
 @given(parsers.parse("参画者の名前が載った文書があり、参画者の表は「{table}」である"))
@@ -415,13 +430,22 @@ def _(case, table):
     write(case["root"], "deliverables/DOC-R01.html", "<html><body><p>作成者 山田 花子</p></body></html>")
     if table in TABLES:
         write(case["root"], people.PEOPLE_FILE, TABLES[table])
+    if "承認者" in table:
+        save_revisions(case, {"version": "req/v1", "summary": "初版", "approved_by": "田中 実"})
 
 
 @given(parsers.parse("リポジトリは「{scope}」である"))
 def _(case, scope, tmp_path_factory):
     d = tmp_path_factory.mktemp("gh")
-    got = ANSWER[scope]
-    (d / "gh").write_text(f"#!/bin/sh\necho '{got}'\n" if got else "#!/bin/sh\necho 'HTTP 404' >&2\nexit 1\n", encoding="utf-8")
+    vis, site = ANSWER[scope]
+    (d / "gh").write_text(f"""#!/bin/sh
+[ -n "{vis}" ] || {{ echo 'HTTP 404' >&2; exit 1; }}
+case "$*" in
+  *pages*) echo '{site}';;
+  *--jq*) echo '{vis}';;
+  *) echo '{{"visibility": "{vis}"}}';;
+esac
+""", encoding="utf-8")
     (d / "gh").chmod(0o755)
     env = {k: v for k, v in os.environ.items() if k not in ("GITHUB_EVENT_PATH", "GITHUB_ACTIONS", "GH_REPO")}
     case["env"] = {**env, "PATH": f"{d}{os.pathsep}{env['PATH']}"}
@@ -443,5 +467,5 @@ def _(case, result):
         return
     said = p.stdout + p.stderr
     assert p.returncode == 1 and not page.exists(), said
-    assert people.PEOPLE_FILE in said and "names: fictional" in said   # どこに何を書けば直るかが出る
-    assert "山田" not in said and "佐藤" not in said                    # 実行の記録も誰でも読めるので、名前は書かない
+    assert people.PEOPLE_FILE in said and "names: fictional" in said and "サイトを非公開" in said and "伏せ字" in said   # どこに何を書けば直るかが出る
+    assert not any(w in said for w in ("山田", "佐藤", "田中"))                    # 実行の記録も誰でも読めるので、名前は書かない

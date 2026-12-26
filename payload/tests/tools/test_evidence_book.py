@@ -718,7 +718,7 @@ def test_成績書の画面の見出しに回の名前と撮った時刻を出�
     ws = load_workbook(out / "DOC-T06_結合テスト成績書_IT-01_電話の注文の受注登録から倉庫出荷指示まで.xlsx")["2-1.P1 通常の受注が確定する"]
     heads = [str(c.value) for row in ws.iter_rows() for c in row if c.value and str(c.value).startswith("【画面】")]
     assert heads and all("回 order" in h for h in heads), heads
-    assert any("【画面】手順 2 の後" in h and "10:02:00" in h for h in heads), heads
+    assert any(h.startswith("【画面】手順 2: ") and "10:02:00" in h for h in heads), heads
 
 
 # ---------------------------------------------------------------- 不具合 No. と確認・承認の欄（レビューの指摘 6）
@@ -1721,13 +1721,13 @@ def test_1_つの手順の画面とログと_DB_は同じ頁に置き_画像は_
     room = DL.page_room_pt(ws, EB.PRINT_SCALE)
     starts = DL.page_starts(ws, ws.max_row, room)
     page = lambda r: sum(1 for s in starts if s <= r)   # noqa: E731
-    heads = {str(c.value).split("（")[0].replace("\n", ""): c.row for row in ws.iter_rows() for c in row
+    heads = {re.match(r"【..?.?】(?:手順|期待値) \d+", str(c.value)).group(0): c.row for row in ws.iter_rows() for c in row
              if isinstance(c.value, str) and c.value.startswith("【")}
     step2 = [r for k, r in heads.items() if "手順 2" in k]
     assert len(step2) == 3 and len({page(r) for r in step2}) == 1, heads
     _, db_last = _block_rows(ws, next(c.value for row in ws.iter_rows() for c in row if isinstance(c.value, str) and c.value.startswith("【DB】")))
     assert page(db_last) == page(step2[0])
-    assert page(heads["【画面】手順 3 の後"]) == page(heads["【画面】期待値 1 の確かめ"])   # 画像だけの手順は 2 枚で 1 頁
+    assert page(heads["【画面】手順 3"]) == page(heads["【画面】期待値 1"])   # 画像だけの手順は 2 枚で 1 頁
 
 
 def test_期待値の表の見出しだけを頁の下に残さず_最初の証跡は空きに続けて置く(tmp_path):
@@ -1772,6 +1772,113 @@ def test_一覧の件数は中央に置く(tmp_path):
     cols = [c.column for c in head if c.value in ("パターン", "OK", "NG", "保留", "未実施")]
     assert len(cols) == 5
     assert {ws.cell(row=head[0].row + 1, column=j).alignment.horizontal for j in cols} == {"center"}
+
+
+def _many(tmp_path, n_more: int = 29) -> tuple[pathlib.Path, pathlib.Path]:
+    """記録のある 3 パターンと、記録の無い n_more パターンを持つ IT-01。(案件, IT-01 の成績書)"""
+    root = project(tmp_path / "p")
+    y = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    y["items"][0]["patterns"] += [{"id": f"P{i}", "name": f"まだ流していない流れ {i}", "aspect": "正常", "steps": ["登録する"], "expected": ["確定になる"]}
+                                  for i in range(4, 4 + n_more)]
+    (root / EB.SPEC).write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run_dir(root, "order", good_records())
+    return root, next(p for p in EB.build_it(root, tmp_path / "book", today="2028-02-16") if "_IT-01_" in p.name)
+
+
+def test_記録の無いパターンはシートを作らず_結果の一覧と件数には全部残す(tmp_path):
+    """見本 82 頁のほとんどが、記録の無いパターンの仕様の写しだった。シートを減らしても、未実施の数は隠さない。"""
+    _, path = _many(tmp_path)
+    wb = load_workbook(path)
+    assert [n for n in wb.sheetnames if n.startswith("2-")] == ["2-1.P1 通常の受注が確定する", "2-2.P2 15 時ちょうどの緊急受注", "2-3.P3 数量 0 は登録しない"]
+    ws = wb["1.結果の一覧"]
+    rows = {str(r[0].value): r for r in ws.iter_rows(min_row=5) if str(r[0].value or "").startswith("P")}
+    assert len(rows) == 32 and sum(r[3].value == "未実施" for r in rows.values()) == 29
+    assert {k for k, r in rows.items() if r[1].hyperlink} == {"P1", "P2", "P3"}   # シートのある物だけリンク
+    assert rows["P9"][1].value and rows["P9"][1].font.underline is None
+    cover = {r[0]: r[1] for r in wb["表紙"].iter_rows(values_only=True) if r[0]}
+    assert "未実施 29 件" in cover["判定"]
+    lead = str(ws["A2"].value).replace("\n", "")
+    assert "未実施 29 件" in lead and "記録の無い 29 件はシートを作らない" in lead, lead
+    index = load_workbook(path.parent / "DOC-T06_結合テスト成績書_00_一覧.xlsx")["1.シナリオごとの結果"]
+    assert [c.value for c in index[5]][2:7] == [32, 1, 1, 1, 29]
+
+
+def test_結果の一覧の頭に_仕様書の名前と置き場所を書く(tmp_path):
+    root = _two_levels(tmp_path)
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    for folder, want in (("42-内部結合テスト", "内部結合テスト仕様書（DOC-T03"), ("43-外部結合テスト", "外部結合テスト仕様書（DOC-T08")):
+        for p in (root / "out/evidence/成績書" / folder).glob("*T-0*.xlsx"):
+            lead = str(load_workbook(p)["1.結果の一覧"]["A2"].value).replace("\n", "")
+            assert want in lead and f"40-テスト/{folder}/DOC-T0" in lead, lead
+
+
+def test_記録のあるのに未実施のパターンは_シートを残す(tmp_path):
+    """手順の記録はあるが期待値の確かめが足りない未実施は、どこまで流したかを見せる。"""
+    root = project(tmp_path)
+    run_dir(root, "order", [r for r in good_records() if not (r["pattern"] == "P1" and r["kind"] == "expect")])
+    wb = load_workbook(next(p for p in EB.build_it(root, tmp_path / "book", today="2028-02-16") if "_IT-01_" in p.name))
+    row = next(r for r in wb["1.結果の一覧"].iter_rows(min_row=5) if r[0].value == "P1")
+    assert row[3].value == "未実施" and row[1].hyperlink and "2-1.P1 通常の受注が確定する" in wb.sheetnames
+
+
+@pytest.mark.parametrize("n_rec", [0, 1, 32])
+def test_表紙の目次は_一覧と証跡と出典の行にまとめ_表紙は_2_頁までに収める(tmp_path, n_rec):
+    root, _ = _many(tmp_path)
+    ids = [p["id"] for p in yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))["items"][0]["patterns"]][:n_rec]
+    (root / "out/evidence/order/results.jsonl").write_text("".join(json.dumps(
+        {"kind": "step", "it": "IT-01", "pattern": i, "no": 1, "at": "2028-02-15T10:00:00+09:00"}, ensure_ascii=False) + "\n" for i in ids), encoding="utf-8")
+    ws = load_workbook(next(p for p in EB.build_it(root, tmp_path / "again", today="2028-02-16") if "_IT-01_" in p.name))["表紙"]
+    top, last = _block_rows(ws, "目次")
+    got = [str(ws.cell(row=r, column=1).value).replace("\n", "") for r in range(top + 2, last + 1)]
+    mid = {0: [], 1: ["2-1. パターンごとの証跡"], 32: ["2-1〜2-32. パターンごとの証跡"]}[n_rec]
+    assert got == ["1. 結果の一覧", *mid, "出典と生成"], got
+    assert all(ws.cell(row=r, column=1).hyperlink for r in range(top + 2, last + 1))
+    assert len(DL.page_starts(ws, last, DL.page_room_pt(ws, EB.PRINT_SCALE))) <= 2
+
+
+def test_画像の見出しに操作の文を入れ_ファイル名と回と時刻は次の行に薄く書く(tmp_path):
+    """見出しが「手順 1 の後（ファイル名）」だけで、何をした画面かを手順の表に戻って読む必要があった。"""
+    path = _look_book(tmp_path)
+    ws = load_workbook(path, rich_text=True)["2-1.P1 通常の受注が確定する"]
+    heads = [c for row in ws.iter_rows() for c in row if str(c.value or "").startswith("【画面】")]
+    first = next(c for c in heads if "手順 1" in str(c.value))
+    flat = str(first.value).replace("\n", "")
+    assert flat.startswith("【画面】手順 1: 営業事務 1 でログインし、受注登録を開く（操作の後の画面）"), flat
+    exp = next(str(c.value).replace("\n", "") for c in heads if "期待値 1" in str(c.value))
+    assert exp.startswith("【画面】期待値 1: 画面に「受注を登録しました」が出る（確かめた画面）"), exp
+    for c in heads:
+        sub = str(c.value).split("\n（")[-1]
+        assert re.match(r"IT-01_P01_\S+\.png、", sub), c.value   # ファイル名は新しい行から
+        blocks = [b for b in c.value if hasattr(b, "font")]
+        name = next(b for b in blocks if "IT-01_P01_" in b.text)
+        assert blocks[0].font.b and not name.font.b and name.font.color.rgb.endswith(ST.color("gray").lstrip("#").upper()[-6:])
+
+
+@pytest.mark.parametrize("n_pre", [0, 11, 23, 29])
+@pytest.mark.parametrize("n_steps", [30, 75])
+def test_1_頁に入らない手順の表は_次の頁に見出しを繰り返す(tmp_path, n_pre, n_steps):
+    root = data_project(tmp_path / "p")
+    y = yaml.safe_load((root / EB.SPEC).read_text(encoding="utf-8"))
+    it = y["items"][0]
+    it["precondition"] = "\n".join(f"架空のデータ {i + 1}" for i in range(n_pre)) or "—"
+    it["patterns"][0]["steps"] = [f"明細 {i + 1} の商品と数量を入れ、行の追加のボタンを押して、金額が変わることを画面で見る" for i in range(n_steps)]
+    it["patterns"][0]["expected"] = [f"明細 {i + 1} の金額が単価と数量の積になる。端数は切り捨てる" for i in range(n_steps)]
+    (root / EB.SPEC).write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run_dir(root, "order", good_records())
+    ws = load_workbook(next(p for p in EB.build_it(root, tmp_path / "book", today="2028-02-16") if "_IT-01_" in p.name))["2-1.P1 通常の受注が確定する"]
+    room = DL.page_room_pt(ws, EB.PRINT_SCALE)
+    starts = DL.page_starts(ws, ws.max_row, room)
+    col1 = {r: ws.cell(row=r, column=1).value for r in range(1, ws.max_row + 1)}
+    heads = [r for r, v in col1.items() if v == "No."]
+    nums = [r for r, v in col1.items() if str(v).isdigit()]
+    assert [int(col1[r]) for r in nums] == [*range(1, n_steps + 1), *range(1, n_steps + 1)]   # 行は増えも減りもしない
+    assert len(heads) > 2
+    for r in nums:   # どの行も、同じ頁の上に見出しがある
+        page = max(s for s in starts if s <= r)
+        assert any(page <= h < r for h in heads), (r, page, heads, starts)
+    assert all(col1[h - 1] in (EB.STEP_LEAD, "手順（続き）", "期待値と結果", "期待値と結果（続き）") for h in heads)
+    for a, b in zip(starts, starts[1:]):   # 白紙の頁を作らない
+        assert any(ws.cell(row=r, column=j).value is not None for r in range(a, b) for j in range(1, 6)), (a, b)
 
 
 def test_画像の見出しは長くても折り返して全部見せる(tmp_path):

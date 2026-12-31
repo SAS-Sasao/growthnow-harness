@@ -163,6 +163,7 @@ def fictional_names(root: pathlib.Path) -> bool:
 
 PUBLIC_INTERNAL = ("DOC-X05",)   # 公開のサイトに載せられる社内向けの文書（道具の中の一覧。目録の印は載せない側に倒すことだけができる）
 INTERNAL_NOTE = "社内向けの文書（客先には出さない）"   # 社内向けの HTML の頁の上の 1 行（tools/render.py が入れる）
+SAMPLE_NOTE = "架空の案件の見本"   # 公開に出す架空の案件の社内向けの頁の上の 1 行（「客先には出さない」と言えないため）
 
 
 def public_gate(d: dict, fictional: bool = False, hits: list[str] | tuple = ()) -> str:

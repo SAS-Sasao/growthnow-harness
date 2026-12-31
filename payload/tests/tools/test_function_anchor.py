@@ -199,6 +199,27 @@ def test_原則の番号と根拠の誤りは_設計の凍結で止める(tmp_pa
     assert ("error", "FA2") in {(lv, c) for lv, c, _ in found(root, "spec")}
 
 
+@pytest.mark.parametrize("value", ["[二重に登録しない, 書き換えない]", "二重に登録しない", "{number: 1, text: 二重に登録しない}"])
+def test_書き方を誤った原則を_黙って捨てない(tmp_path, value):
+    """文だけを並べた・並びにしていない原則は、文書に「まだ決めていない」と出る。確かめ方も無いと、ほかの検査では気づけない。"""
+    root = project(tmp_path)
+    put(root, cut((root / FR).read_text(encoding="utf-8"), "    principles:\n").replace("  - {id: FN-005", f"    principles: {value}\n  - {{id: FN-005", 1),
+        cut((root / FN).read_text(encoding="utf-8"), "    principle_checks:\n"))
+    got = found(root, "spec")
+    assert got and all((lv, c) == ("error", "FA2") for lv, c, _ in got) and any("FN-001" in m and "principles" in m for _, _, m in got)
+
+
+@pytest.mark.parametrize("rel,pairs,code,word", [
+    (FR, [(P2, P2 + "      - 書き換えない\n")], "FA2", "principles"),   # 一部の行だけの誤り
+    (FR, [("    principles:\n", "    principles_retired: [2 番はやめた]\n    principles:\n")], "FA2", "principles_retired"),
+    (FR, [("[{name: 二重の登録, inquiry: [INQ-002]}]", "[{name: 二重の登録, inquiry: [INQ-002]}, 電話での確認]")], "FA2", "basis"),
+    (FN, [(C2, C2 + "      - UT-001\n")], "FA3", "principle_checks")])
+def test_並びの中の書き方を誤った行も出す(tmp_path, rel, pairs, code, word):
+    root = project(tmp_path, {rel: pairs})
+    (m,) = msgs(root, code)
+    assert "FN-001" in m and word in m
+
+
 def test_消した原則は欠番にし_ほかを詰めない(tmp_path):
     root = project(tmp_path)
     one = re.search(r"      - number: 1\n(?:        .*\n)+", (root / FR).read_text(encoding="utf-8")).group()

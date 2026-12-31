@@ -3,6 +3,9 @@
 案件は anchor_case（受注の 3 機能）に、受注のデータ・商品のマスタ・画面の詳細・帳票・連携・決まった時刻の処理を足したもの。
 変更 1 件は「確定した受注の商品名を、後でマスタを直しても変えない」。
 """
+import contextlib
+import datetime as dt
+import os
 import textwrap
 
 import yaml
@@ -68,7 +71,7 @@ ROW = {"id": "CR-001", "raised_on": "2027-01-05", "requested_by": "営業事務"
        "priority": "高", "baseline": "設計の第 1 版（2026-12-25 承認）",
        "impact": {"requirements": [], "documents": [], "effort_days": 7, "schedule_effect": "無", "schedule": "", "cost_effect": "無",
                   "cost_amount": "", "cost": "", "quality": "受注の試験をやり直す"},
-       "decision": "", "decided_by": "", "decided_on": "", "meeting": "", "approved_vendor_by": "", "approved_vendor_on": "",
+       "decision": "", "decided_by": "", "decided_on": "", "meeting": "ステアリング会議", "approved_vendor_by": "", "approved_vendor_on": "",
        "approved_client_by": "", "approved_client_on": "", "contract": "範囲内", "contract_change": "不要", "contract_signed_on": "",
        "fixed_version": "", "source": "問合せ INQ-001"}
 
@@ -82,7 +85,7 @@ BODY = {
     "principles": [{"at": "FN-001", "number": 1, "effect": "守る", "how": "単価の残し方は変えない"}],
     "acceptance": [{"for": ["FN-005", "FN-006"], "given": "商品「A」の受注が確定している", "when": "商品のマスタで名前を「B」に変える",
                     "then": "確定した受注は「A」のまま出る"}],
-    "questions": [{"ask": "移行する過去の受注には、どの名前を入れるか", "propose": "取り出す時点のマスタの名前を入れる", "stops": "移行の対応表"}],
+    "questions": [{"ask": "移行する過去の受注には、どの名前を入れるか", "propose": "取り出す時点のマスタの名前を入れる", "stops": "移行の対応表", "answer": "案のとおり"}],
     "unchanged": [{"at": ["SC-03"], "reason": "確定する前の画面なので、今のマスタの値を出す"}],
 }
 
@@ -97,8 +100,8 @@ def read(root, rel):
     return yaml.safe_load((root / rel).read_text(encoding="utf-8"))
 
 
-def case(tmp, body=None, row=None, ledger=True, file=True):
-    """凍結の第 1 版を main に置き、その後の作業の枝に、台帳の 1 行と変更のファイルを足した案件。"""
+def case(tmp, body=None, row=None, ledger=True, file=True, main=False):
+    """凍結の第 1 版を main に置き、その後の作業の枝に、台帳の 1 行と変更のファイルを足した案件。main なら、足した物も main に入れる。"""
     root = project(tmp)
     for rel, text in DESIGN.items():
         p = root / rel
@@ -110,6 +113,8 @@ def case(tmp, body=None, row=None, ledger=True, file=True):
         dump(root, LEDGER, {"meta": {"title": "変更管理台帳"}, "items": [{**ROW, **(row or {})}]})
     if file:
         dump(root, CR, BODY | {"base": git(root, "rev-parse", "--short", "HEAD")} | (body or {}))
+    if main:
+        commit(root, "起票", main=True)
     return root
 
 
@@ -125,27 +130,86 @@ def commit(root, msg="作業", main=False):
         to_main(root)
 
 
-def reflect(root, only=None):
-    """変更のファイルの後の文を、要件の原本へ移す（担当が手で行うこと）。"""
+def set_row(root, cid="CR-001", **fields):
+    """台帳の 1 行を、手で書き換える。impact は渡した欄だけを替える。"""
+    doc = read(root, LEDGER)
+    row = next(r for r in doc["items"] if r["id"] == cid)
+    if "impact" in fields:
+        fields["impact"] = {**(row.get("impact") or {}), **fields["impact"]}
+    row.update(fields)
+    dump(root, LEDGER, doc)
+
+
+def file_of(cid):
+    return f"docs/00-project/changes/{cid}.yaml"
+
+
+def keep_name(root):
+    """残すと決めた「商品名」を、残す先（受注明細）のデータの項目に足す。"""
+    p = root / "specs/design/main/entities/EN-001.yaml"
+    t = p.read_text(encoding="utf-8")
+    if "name: 商品名" not in t:
+        p.write_text(t + "  - {name: 商品名, column: product_name, type: string(100), snapshot: 確定した時点の商品名を残す}\n", encoding="utf-8")
+
+
+def reflect(root, only=None, cid="CR-001", field=None, keep=True):
+    """変更のファイルの後の文を、要件の原本へ移す（担当が手で行うこと）。only は何番目の変更か、field は欄。全部を移すときは、残す項目もデータに足す。"""
     doc = read(root, FR)
     rows = {r["id"]: r for r in doc["items"]}
-    if only in (None, 1):
-        rows["FN-005"]["rules"] = [*(rows["FN-005"].get("rules") or []), ADDED]
-    if only in (None, 2):
-        r = rows["FN-001"]["rules"]
-        r[r.index(OLD)] = NEW
+    body = read(root, file_of(cid))
+    if keep and only is None and any(m.get("keep") for m in body.get("master_values") or []):
+        keep_name(root)
+    for i, c in enumerate(body["changes"], 1):
+        if only not in (None, i) or field not in (None, c["field"]):
+            continue
+        items = rows[c["at"]].get(c["field"]) or []
+        text = lambda x: x["text"] if isinstance(x, dict) else x   # noqa: E731
+        at = next((n for n, x in enumerate(items) if text(x) == c.get("before")), None)
+        if at is None:
+            items = [*items, {"number": len(items) + 1, "text": c["after"], "status": "採用"} if c["field"] == "principles" else c["after"]]
+        elif "after" not in c:
+            items = [x for n, x in enumerate(items) if n != at]
+        else:
+            items = [({**x, "text": c["after"]} if isinstance(x, dict) else c["after"]) if n == at else x for n, x in enumerate(items)]
+        rows[c["at"]][c["field"]] = items
     dump(root, FR, doc)
 
 
 def fixed(root, version="spec/v2", rid="CR-001"):
     """台帳に、反映した版を書く。"""
-    doc = read(root, LEDGER)
-    next(r for r in doc["items"] if r["id"] == rid)["fixed_version"] = version
-    dump(root, LEDGER, doc)
+    set_row(root, rid, fixed_version=version)
 
 
-def approved(root, main=True):
+@contextlib.contextmanager
+def on_github(actor="pm-login"):
+    """workflow「変更の承認」を人が起動した場所の環境。"""
+    env = {"GITHUB_ACTIONS": "true", "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_WORKFLOW": "変更の承認", "GITHUB_ACTOR": actor,
+           "GITHUB_TRIGGERING_ACTOR": actor}
+    was = {k: os.environ.get(k) for k in env}
+    os.environ.update(env)
+    try:
+        yield env
+    finally:
+        for k, v in was.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+
+
+def sign(root, side="受託側", by="開発側の PM", on="2027-01-08", cid="CR-001", verdict="承認", today=dt.date(2027, 3, 1), actor="pm-login"):
+    """片方の側の承認か却下を、workflow と同じ道具で記録する。"""
     import change_file as CF
-    CF.approve(root, "CR-001", "受託側", "開発側の PM", "2027-01-08")
-    CF.approve(root, "CR-001", "発注元", "発注元の PM", "2027-01-09")
-    commit(root, "承認の記録", main=main)
+    with on_github(actor):
+        return CF.approve(root, cid, side, by, on, verdict=verdict, today=today)
+
+
+def approved(root, main=True, cid="CR-001"):
+    """受託側 → main → 発注元 → main の順で承認を記録する。"""
+    sign(root, cid=cid)
+    commit(root, "受託側の承認の記録", main=main)
+    sign(root, "発注元", "発注元の PM", "2027-01-09", cid=cid, actor="client-login")
+    commit(root, "発注元の承認の記録", main=main)
+
+
+def reviewed(root, cid="CR-001"):
+    """影響の確かめを終えた記録を残す。"""
+    import change_file as CF
+    return CF.reviewed(root, cid, "設計の担当", today="2027-01-12")

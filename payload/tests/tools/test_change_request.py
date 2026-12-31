@@ -6,7 +6,7 @@ import change_file as CF
 import change_log as CL
 import spec_check
 from anchor_case import freeze
-from change_case import ADDED, CR, LEDGER, NEW, OLD, approved, case, commit, dump, fixed, read, reflect
+from change_case import ADDED, CR, LEDGER, NEW, OLD, approved, case, commit, dump, fixed, read, reflect, reviewed, sign
 from openpyxl import load_workbook
 from test_change_log import DOC
 
@@ -15,7 +15,8 @@ NEW_CODES = ("CH9", "CH10", "CH11", "CH12", "CH13")
 
 def found(root, release=None):
     """追加開発の検査の番号（spec_check の出力から）。"""
-    return sorted({i["code"].split(".")[0] for i in spec_check.run(root, release, False).items if i["code"].split(".")[0] in NEW_CODES})
+    return sorted({i["code"].split(".")[0] for i in spec_check.run(root, release, False).items
+                   if i["code"].split(".")[0] in NEW_CODES and i["level"] != "info"})
 
 
 def test_シナリオ_起票から反映した版まで_1_つの番号でたどれる(tmp_path):
@@ -28,6 +29,7 @@ def test_シナリオ_起票から反映した版まで_1_つの番号でたど�
     assert "before" not in got["changes"][1]   # 決まりの無い機能は、足す形
     got["changes"][0]["after"], got["changes"][1]["after"] = NEW, ADDED
     got["principles"] = [{"at": "FN-001", "number": 1, "effect": "守る", "how": "単価の残し方は変えない"}]
+    got["acceptance"] = [{"for": ["FN-005"], "given": "受注が確定している", "when": "名前を変える", "then": "前の名前で出る"}]
     dump(root, CR, got)
     assert found(root) == [] and found(root, "spec") == []
     commit(root, "変更の案", main=True)
@@ -38,14 +40,16 @@ def test_シナリオ_起票から反映した版まで_1_つの番号でたど�
     commit(root, "先に直した")
 
     # 双方の承認を記録する（人が起動する）。main に入るまでは、まだ止まる
-    CF.approve(root, "CR-001", "受託側", "開発側の PM", "2027-01-08")
-    assert CL.load(root)[0]["decision"] == ""
-    CF.approve(root, "CR-001", "発注元", "発注元の PM", "2027-01-09")
-    row = CL.load(root)[0]
+    sign(root)
+    assert CL.settled(root, CL.load(root))[0]["decision"] == ""
+    sign(root, "発注元", "発注元の PM", "2027-01-09")
+    row = CL.settled(root, CL.load(root))[0]
     assert (row["decision"], row["approved_client_by"], str(row["approved_client_on"])) == ("承認", "発注元の PM", "2027-01-09")
     assert found(root) == ["CH11"]
     commit(root, "承認の記録", main=True)
-    assert found(root) == [] and found(root, "spec") == []
+    assert found(root) == [] and found(root, "spec") == ["CH12"]      # 影響の確かめが、まだ済んでいない
+    reviewed(root)
+    assert found(root, "spec") == []
 
     # 凍結して、反映した版を書く
     freeze(root, "spec/v2")
@@ -71,7 +75,8 @@ def test_シナリオ_承認したのに反映していなければ凍結で止�
     assert found(root, "spec") == ["CH12"]
     reflect(root, only=1)
     assert found(root, "spec") == ["CH12"]
-    reflect(root, only=2)
+    reflect(root)
+    reviewed(root)
     assert found(root, "spec") == []
 
 
@@ -88,7 +93,8 @@ def test_シナリオ_台帳の本に_1_件_1_枚で中身が出る(tmp_path):
 
 def test_シナリオ_変えた原則に_いつからと由来が出る(tmp_path):
     from test_anchor_sheet import blocks, book, sheet
-    body = {"principles": [{"at": "FN-001", "number": 2, "effect": "変える", "how": "同じ注文の見分け方を足す"}]}
+    body = {"principles": [{"at": "FN-001", "number": 2, "effect": "変える", "how": "同じ注文の見分け方を足す"}],
+            "changes": [{"at": "FN-001", "field": "principles", "before": "同じ注文を 2 件にしない。", "after": "同じ注文を 2 件にしない。電話の注文は受付番号で見分ける。"}]}
     root = case(tmp_path, body=body)
     before = dict(blocks(sheet(book(root)))[0][1])["守る原則"]
     approved(root)
@@ -98,6 +104,8 @@ def test_シナリオ_変えた原則に_いつからと由来が出る(tmp_path
     after = dict(blocks(sheet(book(root)))[0][1])["守る原則"]
     assert after[2][2].split("\n")[-1] == "第 2 版から（CR-001 で変更）"
     after[2][2] = "\n".join(after[2][2].split("\n")[:-1])
+    assert "受付番号" in after[2][1] and after[2][1] != before[2][1]
+    after[2][1] = before[2][1]
     assert after == before   # 変わっていない原則と、ほかの欄は同じ
 
 

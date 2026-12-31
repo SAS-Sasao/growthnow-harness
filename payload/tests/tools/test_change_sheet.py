@@ -5,7 +5,7 @@ import doc_layout as DL
 import function_anchor as FA
 import visual_check as V
 from anchor_case import freeze
-from change_case import ADDED, BODY, LEDGER, NEW, OLD, ROW, approved, case, dump, fixed, read, reflect
+from change_case import ADDED, BODY, LEDGER, NEW, OLD, ROW, approved, case, commit, dump, file_of, fixed, read, reflect, set_row, sign
 from openpyxl import load_workbook
 from openpyxl.cell.rich_text import CellRichText
 from test_anchor_sheet import flat
@@ -36,6 +36,7 @@ def test_節の中身は_変更のファイルと原本から引く(tmp_path):
     got = rows(ws)
     assert got["なぜ変えるか"] == [[flat(ROW["reason"] + "。")]]
     assert got["決めてほしいこと"][0] == ["番号", "決めること", "開発側の案", "これで決まるもの"] and got["決めてほしいこと"][1][0] == "確認1"
+    assert got["決めてほしいこと"][1][2] == flat("取り出す時点のマスタの名前を入れる") + flat("決まったこと: 案のとおり")
     assert got["機能の決まりの前と後"][1:] == [["変更1", "受注確定", "（無い。新しく足す）", ADDED], ["変更2", "受注登録", OLD, NEW]]
     assert [r[1:3] for r in got["残す値と今の値"][1:]] == [
         ["商品名", "残す（受注明細に）受注が確定した時点の値"], ["商品のメーカー名", "残さない。今のマスタの値を出す"], ["単価", "今も受注明細に残している。変えない"]]
@@ -53,6 +54,14 @@ def test_前の文がある変更だけ_変わる所を太字にし_文字は変
     bold = flat("".join(x.text for x in rich if getattr(x, "font", None) is not None and x.font.b))
     assert bold == flat("確定した受注の商品名は、受注に残した値を出す")
     assert not isinstance(at["変更 1"], CellRichText)
+
+
+def test_太字は_読点で区切った中の_変わらない所には付けない(tmp_path):
+    body = {"changes": [{"at": "FN-001", "field": "rules", "before": "明細は 99 行まで、1 明細の数量は 9,999 まで。超える注文は分ける",
+                         "after": "明細は 50 行まで、1 明細の数量は 9,999 まで。超える注文は分ける"}]}
+    ws = load_workbook(built(case(tmp_path, body=body)), rich_text=True)["4-1.CR-001 の中身"]
+    rich = next(ws.cell(r, 5).value for r in range(5, ws.max_row + 1) if ws.cell(r, 2).value == "変更 1")
+    assert flat("".join(x.text for x in rich if x.font.b)) == flat("明細は 50 行まで、")
 
 
 def test_書く物の無い節は出さず_変更が_1_件なら_1_頁に収まる(tmp_path):
@@ -97,13 +106,62 @@ def test_中身のシートを足しても_台帳の前の_3_枚は変わらな�
         assert {k: d.width for k, d in x.column_dimensions.items()} == {k: d.width for k, d in y.column_dimensions.items()}
 
 
+def test_承認した後のシートは_反映しても変わらない(tmp_path):
+    root = case(tmp_path, main=True)
+    approved(root)
+    was = rows(load_workbook(built(root))["4-1.CR-001 の中身"])
+    reflect(root)
+    p = root / "specs/design/main/screens/SC-07.yaml"
+    p.write_text(p.read_text(encoding="utf-8").replace("商品.商品名", "受注明細.商品名"), encoding="utf-8")
+    assert rows(load_workbook(built(root, "b.xlsx"))["4-1.CR-001 の中身"]) == was
+
+
+def test_客先に見せる文は_誰が何をするかが分かり_作業のメモを書かない(tmp_path):
+    ws = load_workbook(built(case(tmp_path)))["4-1.CR-001 の中身"]
+    text = flat("".join(str(c.value) for r in ws.iter_rows() for c in r if c.value))
+    assert flat("変わる可能性がある。設計で確かめ、変わる物を知らせる") in text and flat("開発側が、直す試験とやり直す試験を選ぶ") in text
+    assert flat("合わせるかを見る") not in text and flat("この中から") not in text
+
+
+def test_判断の欄は導いた判断を出し_やめた件は反映した版の欄にその番号を出す(tmp_path):
+    root = case(tmp_path, main=True)
+    approved(root)
+    first = lambda: [str(v or "") for v in next(r for r in load_workbook(built(root))["1.変更の一覧"].iter_rows(values_only=True) if r[0] == "CR-001")]   # noqa: E731
+    assert first()[8:10] == ["承認", ""]
+    doc = read(root, LEDGER)
+    doc["items"].append({**ROW, "id": "CR-002", "title": "やめる"})
+    dump(root, LEDGER, doc)
+    dump(root, file_of("CR-002"), {"id": "CR-002", "base": "spec/v1", "withdraws": ["CR-001"]})
+    commit(root, main=True)
+    assert first()[8:10] == ["承認", ""]           # やめる件の承認の前
+    approved(root, cid="CR-002")
+    assert first()[8] == "承認" and flat(first()[9]) == flat("CR-002 でやめた")
+    ws = load_workbook(built(root))["4-2.CR-002 の中身"]
+    assert ["影響1", "変更の要求", flat("CR-001 確定した受注の商品名を残す"), "やめる（原本に入れない）"] in rows(ws)["影響する所"]
+
+
+def test_却下した件は_判断の欄に却下と出る(tmp_path):
+    root = case(tmp_path, main=True)
+    sign(root, "発注元", "発注元の PM", "2027-01-09", verdict="却下")
+    set_row(root, decision="")
+    row = next(r for r in load_workbook(built(root))["1.変更の一覧"].iter_rows(values_only=True) if r[0] == "CR-001")
+    assert row[8] == "却下"
+
+
 # ---- 原則の「いつから・由来」
+P2, P2_NEW = "同じ注文を 2 件にしない。", "同じ注文を 2 件にしない。電話の注文は受付番号で見分ける。"
+CHANGED = {"principles": [{"at": "FN-001", "number": 2, "effect": "変える", "how": "x"}, {"at": "FN-001", "number": 1, "effect": "守る", "how": "x"}],
+           "changes": [{"at": "FN-001", "field": "principles", "before": P2, "after": P2_NEW}]}
+
+
 def test_いつからは_反映した変更が変えたか足した原則にだけ出る(tmp_path):
-    body = {"principles": [{"at": "FN-001", "number": 2, "effect": "変える", "how": "x"}, {"at": "FN-001", "number": 1, "effect": "守る", "how": "x"}]}
-    root = case(tmp_path, body=body)
+    root = case(tmp_path, body=CHANGED)
     basis = lambda: {p["number"]: p["basis"] for p in FA.load(root).row("FN-001")["principles"]}   # noqa: E731
     was = basis()
     approved(root)
+    fixed(root)
+    assert basis() == was            # 後の文が原本に入っていなければ、版を書いても出さない
+    fixed(root, "")
     reflect(root)
     freeze(root, "spec/v2")
     assert basis() == was            # 反映した版を書くまでは出さない
@@ -114,19 +172,23 @@ def test_いつからは_反映した変更が変えたか足した原則にだ�
 
 
 def test_いつからは_足した原則では追加と出て_承認の無い変更からは出ない(tmp_path):
-    body = {"principles": [{"at": "FN-001", "number": 2, "effect": "足す", "how": "x"}]}
-    root = case(tmp_path, body=body, row={"fixed_version": "spec/v1"})
+    body = {"principles": [{"at": "FN-001", "number": 3, "effect": "足す", "how": "x"}],
+            "changes": [{"at": "FN-001", "field": "principles", "after": "登録した人を必ず残す。"}]}
+    root = case(tmp_path, body=body)
+    reflect(root)
+    fixed(root, "spec/v1")
     assert CF.since(root) == {}
     fixed(root, "")
     approved(root)
     fixed(root, "spec/v1")
-    assert CF.since(root) == {("FN-001", "2"): "第 1 版から（CR-001 で追加）"}
+    assert CF.since(root) == {("FN-001", "3"): "第 1 版から（CR-001 で追加）"}
 
 
 def test_いつからが出ても_機能要件のシートの列と幅と_ほかの升は変わらない(tmp_path):
     from test_anchor_sheet import book, sheet
-    root = case(tmp_path, body={"principles": [{"at": "FN-001", "number": 2, "effect": "変える", "how": "x"}]})
+    root = case(tmp_path, body=CHANGED)
     approved(root)
+    reflect(root)
     old = sheet(book(root))
     fixed(root)
     new = sheet(book(root))

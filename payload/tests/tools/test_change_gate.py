@@ -5,11 +5,12 @@ import sys
 
 import change_file as CF
 import change_log as CL
+import change_record as REC
 import phase_close as PC
 import pytest
 import spec_check
 import yaml
-from change_case import CR, LEDGER, ROW, approved, case, dump, read, reflect
+from change_case import CR, LEDGER, ROW, approved, case, commit, dump, on_github, read, reflect, reviewed, set_row, sign
 from test_guard_holes import HUMAN, run
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -35,36 +36,172 @@ def test_道具は_雛形_たどる_承認の口を持つ(tmp_path):
 
 
 def test_承認の記録は_GitHub_の実行の外では断る(tmp_path):
-    root = case(tmp_path)
-    args = ("approve", "CR-001", "--side", "受託側", "--by", "PM", "--on", "2027-01-08")
+    root = case(tmp_path, row={"raised_on": "2026-12-01"})
+    args = ("approve", "CR-001", "--side", "受託側", "--by", "PM", "--on", "2026-12-20")
     was = (root / LEDGER).read_text(encoding="utf-8")
     r = cli(root, *args)
     assert r.returncode == 2 and "変更の承認" in r.stderr and (root / LEDGER).read_text(encoding="utf-8") == was
-    r = cli(root, *args, env={"GITHUB_ACTIONS": "true"})
-    assert r.returncode == 0 and CL.load(root)[0]["approved_vendor_by"] == "PM", r.stderr
+    with on_github("pm-login") as env:
+        r = cli(root, *args, env=env)
+    row = CL.load(root)[0]
+    assert r.returncode == 0 and (row["approved_vendor_by"], row["approved_vendor_login"]) == ("PM", "pm-login"), r.stderr
+
+
+def flow():
+    doc = yaml.safe_load(FLOW.read_text(encoding="utf-8"))
+    return doc, doc.get("on") or doc.get(True), [s for j in doc["jobs"].values() for s in j["steps"]]
 
 
 def test_承認の_workflow_は人の入力だけを使い_main_へ直に書かない():
-    doc = yaml.safe_load(FLOW.read_text(encoding="utf-8"))
-    on = doc.get("on") or doc.get(True)
-    assert list(on) == ["workflow_dispatch"] and set(on["workflow_dispatch"]["inputs"]) == {"cr", "side", "by", "date"}   # on は YAML で真偽値に読まれる
+    _, on, steps = flow()
+    assert list(on) == ["workflow_dispatch"] and set(on["workflow_dispatch"]["inputs"]) == {"cr", "verdict", "side", "by", "date"}   # on は YAML で真偽値に読まれる
     text = FLOW.read_text(encoding="utf-8")
     assert "change_log.py approve" in text and "pr create" in text and "git push origin HEAD:main" not in text
-    runs = [s.get("run", "") for j in doc["jobs"].values() for s in j["steps"]]
-    assert not [r for r in runs if "${{" in r]   # 入力は環境変数で渡す（命令に混ぜない）
+    assert not [s for s in steps if "${{" in s.get("run", "")]   # 入力は環境変数で渡す（命令に混ぜない）
+
+
+def test_承認の_workflow_は_同じ番号の承認の依頼が開いている間は_理由を出して断る(tmp_path):
+    """workflow の「開いている依頼を見る」の段を、gh の代わりを置いて走らせる。"""
+    import os
+    _, _, steps = flow()
+    step = next(s for s in steps if "pr list" in s.get("run", ""))
+    order = [i for i, s in enumerate(steps) if "pr list" in s.get("run", "") or "change_log.py approve" in s.get("run", "")]
+    assert order[0] < order[-1] and "change_log.py approve" not in step["run"]
+    fake = tmp_path / "gh"
+    fake.write_text("#!/bin/sh\nprintf '%s\\n' $OPEN\n", encoding="utf-8")
+    fake.chmod(0o755)
+    go = lambda heads: subprocess.run(["bash", "-c", step["run"]], capture_output=True, text=True, env={   # noqa: E731
+        **os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "CR": "CR-001", "OPEN": heads, "GH_TOKEN": "x"})
+    r = go("feat/x change-approve/CR-001-77")
+    assert r.returncode == 1 and "先に main に入れる" in r.stdout + r.stderr
+    assert go("feat/x change-approve/CR-0012-77 change-approve/CR-002-1").returncode == 0
+    assert go("").returncode == 0
+
+
+def test_承認の_workflow_は_起動した人を残し_台帳の_Excel_も作り直す():
+    _, _, steps = flow()
+    body = "\n".join(s.get("run", "") for s in steps)
+    assert "render.py" in body and "deliverables" in body and "$ACTOR" in body
+    assert any(s.get("env", {}).get("ACTOR") == "${{ github.triggering_actor }}" for s in steps)
+
+
+APPROVE = [
+    "gh workflow run change-approve -f cr=CR-001", "gh workflow run change-approve.yml", "gh workflow run -f cr=CR-001 change-approve",
+    "gh workflow run 変更の承認 -f cr=CR-001 -f side=発注元", "gh workflow run '変更の承認' -f cr=CR-001", 'gh workflow run -f cr=CR-001 "変更の承認"',
+    "gh -R o/r workflow run change-approve", "gh workflow enable 変更の承認",
+    "gh api -X POST repos/o/r/actions/workflows/change-approve.yml/dispatches -f ref=main",
+    "curl -X POST https://api.github.com/repos/o/r/actions/workflows/change-approve.yml/dispatches -d '{}'",
+    "GITHUB_ACTIONS=true uv run python tools/change_log.py approve CR-001 --side 受託側 --by x --on 2027-01-08",
+    "uv run python -c \"import sys;sys.path.insert(0,'tools');import change_file as C;C.approve('.','CR-001','発注元','x','2027-01-08')\"",
+    "python3 - <<'E'\nfrom change_file import approve\napprove('.', 'CR-001', '発注元', 'x', '2027-01-08')\nE",
+    "sed -i 's/approved_client_by: .*/approved_client_by: x/' docs/00-project/changes.yaml",
+    "python3 -c \"p='docs/00-project/changes.yaml';t=open(p).read();open(p,'w').write(t.replace('approved_client_by: \\'\\'','approved_client_by: x'))\"",
+]
+UNREADABLE = ["gh workflow run 12345678 -f cr=CR-001", 'gh workflow run "$NAME"', "gh workflow run $(cat name)", "gh workflow run",
+              "gh api -X POST repos/o/r/actions/workflows/12345678/dispatches -f ref=main", 'gh api -X POST "repos/o/r/actions/workflows/$ID/dispatches"',
+              "curl -X POST https://api.github.com/repos/o/r/actions/workflows/12345678/dispatches -d '{}'"]
+
+
+@pytest.fixture(scope="module")
+def poc(tmp_path_factory):
+    """デプロイのモードが poc の案件（公開の止めが効かない所）でも、承認の起動が止まることを見る。"""
+    from test_local_only import merged
+    return merged(tmp_path_factory.mktemp("poc"), "run:\n  deploy: poc\n")
 
 
 @pytest.mark.parametrize("agent", ["", "implementer", "loop-main"])
-@pytest.mark.parametrize("cmd", ["gh workflow run change-approve -f cr=CR-001", "gh workflow run change-approve.yml", "gh workflow run -f cr=CR-001 change-approve",
-                                 "GITHUB_ACTIONS=true uv run python tools/change_log.py approve CR-001 --side 受託側 --by x --on 2027-01-08"])
-def test_承認の起動は_hook_で止まる(agent, cmd):
+@pytest.mark.parametrize("cmd", APPROVE)
+def test_承認の起動と書き込みは_hook_で止まる(agent, cmd):
     out = run("guard_bash.py", {"agent_type": agent, "tool_input": {"command": cmd}}, HUMAN)
     assert "deny" in str(out) and "変更の承認" in str(out), out
 
 
-def test_承認でない口は_hook_で止まらない():
-    for cmd in ("uv run python tools/change_log.py check", "uv run python tools/change_log.py draft --cr CR-001 --at FN-001:rules"):
-        assert "deny" not in str(run("guard_bash.py", {"agent_type": "", "tool_input": {"command": cmd}}, HUMAN))
+@pytest.mark.parametrize("cmd", [*APPROVE, *UNREADABLE])
+def test_公開してよい案件でも_承認の起動と_名前の読めない起動は止まる(poc, cmd):
+    from test_local_only import bash
+    assert bash(cmd, poc)[0] == "deny", cmd
+
+
+@pytest.mark.parametrize("cmd", ["gh workflow run deploy.yml -f target=poc", "gh workflow run ci", "gh workflow view 変更の承認", "gh workflow list",
+                                 "gh run list --workflow change-approve.yml", "grep approved_client_by docs/00-project/changes.yaml",
+                                 "uv run python tools/change_log.py check", "uv run python tools/change_log.py draft --cr CR-001 --at FN-001:rules",
+                                 "uv run python tools/change_log.py reviewed CR-001 --by 設計の担当", "uv run python tools/change_log.py show CR-001"])
+def test_承認でない口は_hook_で止まらない(poc, cmd):
+    from test_local_only import bash
+    assert bash(cmd, poc)[0] != "deny", cmd
+
+
+def put(root, text=None, edits=None, agent="", path=LEDGER):
+    ti = {"file_path": str(root / path)} | ({"content": text} if text is not None else {"edits": edits})
+    out = run("guard_write.py", {"agent_type": agent, "cwd": str(root), "tool_input": ti}, {"CLAUDE_PROJECT_DIR": str(root)})
+    return "deny" if "deny" in str(out) else "allow"
+
+
+@pytest.mark.parametrize("agent", ["", "req-elicitor"])
+def test_台帳の承認の欄を変える書き込みは_止まる(tmp_path, agent):
+    root = case(tmp_path)
+    text = (root / LEDGER).read_text(encoding="utf-8")
+    for a, b in (("approved_client_by: ''", "approved_client_by: 発注元の PM"), ("decision: ''", "decision: 承認"), ("decision: ''", "decision: 却下"),
+                 ("fixed_version: ''", "fixed_version: ''\n  approved_file: abc"), ("fixed_version: ''", "fixed_version: ''\n  rejected_by: x")):
+        assert a in text
+        assert put(root, edits=[{"old_string": a, "new_string": b}], agent=agent) == "deny", b
+        assert put(root, text=text.replace(a, b), agent=agent) == "deny", b
+    assert put(root, text="items:\n  - {id: CR-009, title: x, approved_client_by: x}\n", agent=agent) == "deny"   # 1 行の書き方でも
+    sign(root)
+    signed = (root / LEDGER).read_text(encoding="utf-8")
+    assert put(root, text=signed.replace("開発側の PM", "別の人"), agent=agent) == "deny"
+    assert put(root, text=text, agent=agent) == "deny"                                    # 記録を消す
+
+
+@pytest.mark.parametrize("agent", ["", "req-elicitor"])
+def test_台帳のほかの欄の書き込みは_止まらない(tmp_path, agent):
+    root = case(tmp_path)
+    sign(root)
+    for a, b in (("quality: 受注の試験をやり直す", "quality: 受注と出荷の試験をやり直す"), ("fixed_version: ''", "fixed_version: spec/v2"), ("decision: ''", "decision: 保留")):
+        assert put(root, edits=[{"old_string": a, "new_string": b}], agent=agent) == "allow", b
+    text = (root / LEDGER).read_text(encoding="utf-8")
+    assert put(root, text=text + "- {id: CR-002, title: 次の件, decision: '', approved_client_by: ''}\n", agent=agent) == "allow"
+    assert put(root, text="id: CR-001\nchanges: []\n", agent=agent, path=CR) == "allow"
+
+
+# ---- 最後の壁（CI）: 承認の欄が変わる依頼は、承認の workflow の枝だけ
+BOT, BRANCH = "github-actions[bot]", "change-approve/CR-001-77"
+
+
+def test_承認の欄が変わる依頼は_承認の_workflow_の枝でなければ_CI_で止まる(tmp_path):
+    root = case(tmp_path, main=True)
+    sign(root)
+    commit(root, "承認")
+    wall = lambda head, author: REC.guard(root, "origin/main", head, author)   # noqa: E731
+    assert wall(BRANCH, BOT) == []
+    assert "枝" in " ".join(wall("feat/x", BOT)) and "出した人" in " ".join(wall(BRANCH, "someone"))
+    assert "番号" in " ".join(wall("change-approve/CR-002-1", BOT))
+    set_row(root, impact={"cost_amount": 1})
+    assert wall(BRANCH, BOT)                                # 承認の枝に、承認でない欄の直しを混ぜる
+    root2 = case(tmp_path / "b", main=True)
+    sign(root2)
+    (root2 / "docs/00-project/decisions.yaml").write_text("items: []\n", encoding="utf-8")
+    commit(root2, "ほかのファイル")
+    assert "decisions.yaml" in " ".join(REC.guard(root2, "origin/main", BRANCH, BOT))
+
+
+def test_承認の壁は_台帳を使わない案件と_承認の欄に触れない依頼では何も言わない(tmp_path):
+    root = case(tmp_path, ledger=False, file=False)
+    assert REC.guard(root, "origin/main", "feat/x", "someone") == []
+    root = case(tmp_path / "b", main=True)
+    set_row(root, impact={"cost_amount": 1}, decision="保留")
+    assert REC.guard(root, "origin/main", "feat/x", "someone") == []
+
+
+def test_承認の壁の口は_CI_の検査から毎回動く(tmp_path):
+    steps = yaml.safe_load((ROOT / ".github/workflows/spec-check.yml").read_text(encoding="utf-8"))["jobs"]["spec-check"]["steps"]
+    step = next(s for s in steps if "change_log.py guard" in s.get("run", ""))
+    assert "${{" not in step["run"] and step["env"]["AUTHOR"] == "${{ github.event.pull_request.user.login }}" and "if" not in step
+    root = case(tmp_path, main=True)
+    sign(root)
+    r = cli(root, "guard", "--base", "origin/main", "--head", "feat/x", "--author", "someone")
+    assert r.returncode == 1 and "変更の承認" in r.stdout
+    assert cli(root, "guard", "--base", "origin/main", "--head", BRANCH, "--author", BOT).returncode == 0
 
 
 def test_台帳と変更のファイルは_人の承認が要る置き場所にある():
@@ -89,11 +226,13 @@ def test_反映していない変更があると_フェーズを締められな�
     approved(root)
     assert last() == [PC.UNMET]
     reflect(root)
+    assert last() == [PC.UNMET]       # 影響の確かめが、まだ済んでいない
+    reviewed(root)
     assert last() == [PC.MET]
 
 
 def test_台帳の検査は_spec_check_からも動き_ファイルの検査と重ねて言わない(tmp_path):
-    root = case(tmp_path, row={"kind": "改造", "fixed_version": "1.1"})
+    root = case(tmp_path, row={"kind": "改造", "fixed_version": "1.1"}, main=True)
     got = [i["code"] for i in spec_check.run(root, None, False).items if i["code"].startswith("CH")]
     assert "CH3" in got and "CH6" in got and len(got) == len(set(got))
 
@@ -101,5 +240,28 @@ def test_台帳の検査は_spec_check_からも動き_ファイルの検査と�
 @pytest.mark.listing
 def test_検査の記号は_重さの表に全部ある():
     levels = yaml.safe_load((ROOT / "templates/standards/check-levels.yaml").read_text(encoding="utf-8"))["levels"]
-    assert {f"CH{i}" for i in range(1, 14)} | {"CH10.書きかけ", "CH13.記録"} <= set(levels)
-    assert CF.is_approved({}) is False and read
+    assert {f"CH{i}" for i in range(1, 14)} | {"CH10.書きかけ", "CH10.受け入れ", "CH13.記録"} <= set(levels)
+
+
+def test_CH6_は_中身のファイルがある件ではエラー_前の形の記録では警告(tmp_path):
+    level = lambda root: {i["level"] for i in spec_check.run(root, None, False).items if i["code"] == "CH6"}   # noqa: E731
+    assert level(case(tmp_path / "a", row={"fixed_version": "1.1"}, main=True)) == {"error"}
+    assert level(case(tmp_path / "b", row={"fixed_version": "1.1"}, file=False, main=True)) == {"warn"}
+
+
+def test_前の形の記録の書き誤りは_承認の検査を増やした後も_依頼と凍結を止めない(tmp_path):
+    """追加開発の検査を spec_check につなぐ前からある台帳。書き誤りがあっても、同期しただけで止まらない。"""
+    old = {"decision": "承認", "approved_vendor_by": "a", "approved_vendor_on": "きのう", "fixed_version": "1.1", "kind": "改造", "priority": ""}
+    root = case(tmp_path, row=old, file=False, main=True)
+    for release in (None, "spec"):
+        got = [i for i in spec_check.run(root, release, False).items if i["code"].startswith("CH")]
+        assert got and not [i for i in got if i["level"] == "error"], got
+
+
+def test_手引きと手順に_承認の順と_枝の保護の条件がある():
+    skill = (ROOT / ".claude/skills/design-team/SKILL.md").read_text(encoding="utf-8")
+    assert "1 本目を main に入れてから、2 本目" in skill and "change_log.py reviewed" in skill and "withdraws" in skill
+    guide = ROOT.parent / "docs/guide-design.md"
+    if guide.exists():       # 案件には無い
+        text = guide.read_text(encoding="utf-8")
+        assert "1 本目を main に入れてから、2 本目" in text and "コードオーナー" in text

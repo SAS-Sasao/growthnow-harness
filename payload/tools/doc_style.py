@@ -416,13 +416,27 @@ def _line_spec() -> dict:
     return table_rule().get("excel_lines") or {}
 
 
+# 1 件 1 行の表（design_books.Book.items）を置いたシートの印（シート単位の隠し名前）。見出しと列の数では、同じ「項目・内容」の
+# 別の表と見分けられないので、書く側が印を付け、確かめる側（doc_layout.table_blocks）は印を読む
+ITEMS_MARK = "_gn_items"
+
+
+def mark_items(ws) -> None:
+    from openpyxl.workbook.defined_name import DefinedName
+    ws.defined_names[ITEMS_MARK] = DefinedName(ITEMS_MARK, attr_text="TRUE", hidden=True)
+
+
+def is_items(ws) -> bool:
+    return ITEMS_MARK in ws.defined_names
+
+
 def table_kind(cols: int, heads=()) -> str:
     """Excel の表の種類（style.yaml の table.excel_lines）。書く側（excel_table）と確かめる側（doc_layout.table_blocks）が同じ決めを使う。
     3 列以上は一覧（list）、2 列以下は項目と文章（text）。2 列でも 1 行が 1 件の表は two_col_lists に見出しで登録する。
-    cols は見える列の数（横に結合した列は 1 つと数える）、heads は先頭の行の文字。"""
+    cols は見える列の数（横に結合した列は 1 つと数える）、heads は先頭の行の文字。1 件 1 行の表（items）はここでは決めない（印で見分ける）。"""
+    heads = [str(h or "").replace("\n", "") for h in heads]
     if cols >= 3:
         return "list"
-    heads = [str(h or "").replace("\n", "") for h in heads]
     for x in _line_spec().get("two_col_lists") or []:
         want = x["heads"]
         if len(heads) == len(want) and all(h.startswith(w) for h, w in zip(heads, want)):
@@ -436,6 +450,12 @@ def line_color(kind: str, part: str) -> str | None:
     return None if v in (None, "none") else color(v)
 
 
+def label_line(kind: str) -> tuple[str | None] | None:
+    """種類 kind が、項目の列と内容の間の線を別に決めているときの色（1 つ組。(None,) は引かない）。決めていなければ None。"""
+    spec = _line_spec()["kinds"][kind]
+    return (line_color(kind, "label"),) if "label" in spec else None
+
+
 def excel_pad(width: float | None = None) -> int:
     """Excel の表の左寄せのセルの字下げの数（決めは style.yaml の table.excel_pad）。width は列幅で、狭い列は 0。"""
     rule = table_rule()["excel_pad"]
@@ -446,10 +466,14 @@ def excel_lines(ws, r1: int, c1: int, r2: int, c2: int, kind: str) -> None:
     """表の範囲に、種類ごとの線を引く。Excel の表の線の色と引き方を決めるのはここだけ。結合した範囲は、中のセルにも引いてよい（見えない）。"""
     from openpyxl.styles import Border, Side
     side = {p: Side(style="thin", color=x) if (x := line_color(kind, p)) else Side() for p in ("frame", "row", "col")}
+    side["label"] = side["col"]
+    if label := label_line(kind):
+        side["label"] = Side(style="thin", color=label[0]) if label[0] else Side()
     for r in range(r1, r2 + 1):
         for c in range(c1, c2 + 1):
             ws.cell(row=r, column=c).border = Border(
-                left=side["frame" if c == c1 else "col"], right=side["frame" if c == c2 else "col"],
+                left=side["frame" if c == c1 else "label" if c == c1 + 1 else "col"],
+                right=side["frame" if c == c2 else "label" if c == c1 else "col"],
                 top=side["frame" if r == r1 else "row"], bottom=side["frame" if r == r2 else "row"])
 
 
@@ -504,7 +528,7 @@ def excel_body(cell) -> None:
 def excel_table(ws, head_row: int, first_col: int, last_row: int, last_col: int, label_col: bool = False,
                 id_col: int | None = None, head: bool = True, kind: str | None = None) -> str:
     """Excel の表に style.yaml の体裁を当て、種類ごとの線を引く。返すのは表の種類。
-    種類は見える列の数と見出しで決める（table_kind）ので、横に結合する列は先に結合しておく。kind は業務フロー（flow）だけで渡す。
+    種類は見える列の数と見出しで決める（table_kind）ので、横に結合する列は先に結合しておく。kind は業務フロー（flow）と 1 件 1 行の表（items）だけで渡す。
     label_col は左の列を項目名にする。head=False は見出しの行が無い表（1 行目から項目名と値）。
     id_col（列の番号）は太字。空のセルは空のまま（入力する欄・絞り込みを壊さないため。「—」は Word・HTML だけ）。"""
     from openpyxl.styles import Font

@@ -17,6 +17,7 @@ specs/unit/ の単体テスト仕様、specs/features/ の受け入れのシナ�
 """
 from __future__ import annotations
 
+import copy
 import html
 import pathlib
 import posixpath
@@ -32,6 +33,7 @@ import doc_layout as DL
 import doc_map
 import doc_style as ST
 import func_design as FD
+import line_breaks as LB
 import mig_books as MIG
 import tailor
 import common_scan as UIP  # 画面の型と共通部品（DOC-D13 の 3・4 章・画面詳細設計書）
@@ -1465,6 +1467,64 @@ class Book:
             ST.excel_label(ws.cell(row=i, column=1))
         DL.fit_rows(ws, 5, ws.max_row)
 
+    def items(self, name: str, lead: str, groups: list[tuple[str, list[tuple]]], sub: int = 0) -> None:
+        """1 件を 1 行にする項目と内容のシート。groups = [(項目, 行の並び)]。行は ("full", 文)・("no", 番号, 文)・("pair", 見出し, 内容)。
+        項目の列は、その項目の行の数だけ縦に結合する。改行はスライドの決まり（line_breaks.wrap）。1 行の高さの上限（409pt）を超える文は、
+        番号と見出しを付けない続きの行に分ける。"""
+        from openpyxl.styles import Alignment
+        from openpyxl.utils import get_column_letter
+        ws, lead = self._new(name, lead, sub)
+        for j, w in enumerate(ITEM_WIDTHS, 1):
+            ws.column_dimensions[get_column_letter(j)].width = w
+        ws.merge_cells("A1:D1")
+        self._lead(ws, lead, len(ITEM_WIDTHS), most=DL.ITEM_LEAD)
+        ws["A4"], ws["B4"] = "項目", "内容"
+        ws.merge_cells("B4:D4")
+        size = float(ST.excel_fonts()[0].sz)
+        most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
+        r, spans, marks = 5, [], []
+        for label, rows in groups:
+            top = r
+            for kind, *parts in rows or [("full", EMPTY)]:
+                cells = []   # 列のかたまりごとの (左の列, 右の列, 行に分けた中身)
+                for (c1, c2, per), text in zip(DL.ITEM_PARTS[kind], parts):
+                    text = str(text) if str(text).strip() else EMPTY
+                    width = DL.text_width_pt(ws, sum(ITEM_WIDTHS[c1 - 1:c2]), 0 if per is None else ST.excel_pad())
+                    lines = [str(text)] if per is None else _item_lines(text, per)
+                    cells.append((c1, c2, _row_chunks(lines, [DL.text_lines(x, width, size) for x in lines], most)))
+                for k in range(max(len(chunks) for _, _, chunks in cells)):
+                    high = 1
+                    for c1, c2, chunks in cells:
+                        text, n = chunks[k] if k < len(chunks) else ([], 0)
+                        cell = ws.cell(row=r, column=c1, value="\n".join(text) or None)
+                        if cell.data_type == "f":   # 「=」で始まる文を数式にしない
+                            cell.data_type = "s"
+                        if c2 > c1:
+                            ws.merge_cells(start_row=r, end_row=r, start_column=c1, end_column=c2)
+                        high = max(high, n)
+                    ws.row_dimensions[r].height = DL.row_height_pt(high, size)
+                    if kind == "no":
+                        marks.append(r)
+                    r += 1
+            ws.cell(row=top, column=1, value=label)
+            if r - 1 > top:
+                ws.merge_cells(start_row=top, end_row=r - 1, start_column=1, end_column=1)
+                spans.append((top, r - 1))
+        ST.mark_items(ws)
+        ST.excel_table(ws, 4, 1, r - 1, len(ITEM_WIDTHS), label_col=True, kind="items")
+        for i in range(5, r):
+            for c in range(2, len(ITEM_WIDTHS) + 1):
+                ws.cell(row=i, column=c).alignment = Alignment(wrap_text=True, vertical="top", horizontal="left", indent=ST.excel_pad())
+        # 項目の列は列の幅が狭くても内容の列と同じ字下げにする（字が枠の線に寄らないように）
+        ws["A4"].alignment = Alignment(wrap_text=True, vertical="center", horizontal="left", indent=ST.excel_pad())
+        for i in range(5, r):
+            ws.cell(row=i, column=1).alignment = Alignment(wrap_text=True, vertical="top", horizontal="left", indent=ST.excel_pad())
+        for i in marks:
+            ws.cell(row=i, column=2).alignment = Alignment(wrap_text=True, vertical="top", horizontal="center")
+        for top, last in spans:   # openpyxl は読むときに結合の左上の線を端のセルへ写すので、下の線は最後の行と同じにしておく
+            ws.cell(row=top, column=1).border = copy.copy(ws.cell(row=last, column=1).border)
+        DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5")
+
     def extras(self, items: list[tuple]) -> None:
         """直前の項目と内容のシート（kv の sub=1）の後に、言葉の説明を補う図と表を 1 つ 1 枚のシートで足す
         （("figure", 見出し, PNG, (幅, 高さ), シートの名前) / ("table", 見出し, [(項目, 内容)], シートの名前)）。
@@ -1552,10 +1612,10 @@ class Book:
             r += 1
         DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True})
 
-    def _lead(self, ws, lead: str, ncol: int) -> None:
+    def _lead(self, ws, lead: str, ncol: int, most: float | None = None) -> None:
         from openpyxl.styles import Alignment
         width = max(60.0, sum(ws.column_dimensions[c].width or 9 for c in "ABCDEFGH"[:max(1, min(ncol, 8))]))
-        text = DL.hard_wrap(lead, width * 0.9)
+        text = DL.hard_wrap(lead, min(width * 0.9, most or width))
         c = ws.cell(row=2, column=1, value=text)
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ws.merge_cells(start_row=2, end_row=2, start_column=1, end_column=max(1, min(ncol, 8)))
@@ -1637,6 +1697,31 @@ class Book:
             ws.cell(row=rr, column=1).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         DL.fit_rows(ws, 3, top + len(self.cover) - 1, [1, 2])
         DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A2")   # 目次が長くても文書の名前が見えるように
+
+
+# 1 件 1 行のシート（Book.items）の列の幅（項目・番号・見出し・内容）。行の形ごとの列と 1 行の字数は doc_layout.ITEM_PARTS（検査も使う）
+ITEM_WIDTHS = (17.5, 5.25, 24.5, 68.25)   # 紙の幅に合わせて印刷するので、合計を大きくすると紙の字が小さくなる
+
+
+def _item_lines(text: str, per: float) -> list[str]:
+    """1 件の文を行にする。原本の折り返しが残した「。」の後の空白は落とす。折った所のほかの空白は前の行の末尾に残す。"""
+    return [x for para in str(text).split("\n") for x in LB.wrap_keeping_urls(re.sub(r"。[ 　]+", "。", para.strip()), per)]
+
+
+def _row_chunks(lines: list[str], counts: list[int], most: int) -> list[tuple[list[str], int]]:
+    """行の並びを、描いたときの行数 counts の合計が most 以下のかたまりにする。切るのはなるべく「。」で終わる行の後。"""
+    out, start = [], 0
+    while start < len(lines):
+        end, used = start, 0
+        while end < len(lines) and used + counts[end] <= most:
+            used += counts[end]
+            end += 1
+        end = max(end, start + 1)
+        if end < len(lines):
+            end = next((e for e in range(end, start, -1) if lines[e - 1].rstrip(LB.CLOSE_BR).endswith("。")), end)
+        out.append((lines[start:end], sum(counts[start:end])))
+        start = end
+    return out
 
 
 def _split_tall(ws, rows: list, width: float) -> list:
@@ -2292,11 +2377,10 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
     # 1. 機能仕様: この業務（受注機能・出荷機能・商品マスタ機能など）を言葉で説明する（オーナー指摘 2026-12-21。表の羅列だけにしない）
     sp = FD.spec_of(m, g)
     extras = FD.spec_extras(m, g, sp) if sp else []
-    bk.kv("機能仕様", f"業務「{g['name']}」の機能を、目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外の順に言葉で説明する。"
-          + ("言葉で伝わりにくい所は、この後の図と表のシートで補う（処理の流れの F1… は図と表と同じ ID）。" if extras else "")
-          + "1 つずつの機能・画面の中身は、この後のシートと詳細設計書にある。",
-          [(n, (FD.flow_lines(sp) if k == "flow" else FD.text_lines(sp.get(k))) or EMPTY) for k, n in FD.SPEC_ITEMS], base=rel,
-          sub=1 if extras else 0)
+    bk.items("機能仕様", f"業務「{g['name']}」の機能を、目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外の順に言葉で説明する。"
+             + ("言葉で伝わりにくい所は、この後の図と表のシートで補う（処理の流れの F1… は図と表と同じ ID）。" if extras else "")
+             + "1 つずつの機能・画面の中身は、この後のシートと詳細設計書にある。",
+             FD.spec_rows(sp), sub=1 if extras else 0)
     bk.extras(extras)
     # 2. 業務の概要: この業務に入るものの一覧と要件との対応
     rows = []

@@ -190,7 +190,7 @@ push したら、GitHub の PR の画面で「Ready for review」を押し、マ
 
 ```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1                                  # 全部を凍結
-gh workflow run spec-release -f version=1 -f features="order shipment"   # 受注と出荷だけ先に凍結
+gh workflow run spec-release -f version=1 -f features="sales/order sales/shipment"   # 受注と出荷だけ先に凍結
 gh workflow run spec-release -f version=2                                  # 残りを含めて全部を凍結
 ```
 

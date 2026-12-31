@@ -144,6 +144,8 @@ jobs:
       - name: Chromium が要るテスト
         working-directory: payload
         run: uv run pytest -q -rs -m needs_chromium --durations=0 --durations-min=1 tests
+      - name: 手引きの入口の図が、開いた 1 画面目にあるか
+        run: uv run --project payload pytest -q -rs tests/harness/test_guide_screen.py
 
   test:
     needs: [changes, quick, root, shard, html]

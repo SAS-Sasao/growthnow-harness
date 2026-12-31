@@ -3,17 +3,19 @@
 <p class="lead">場面ごとに、打つ物・起きること・人が確かめること・困ったときをまとめた手順である。初めて使う人は、先に<a href="./guide-start.md">はじめに</a>を読む。</p>
 
 - **場面から探す**: 下の表で今の場面を選び、手順へ進む。
-- **人の承認を待つ所は 3 つ**: 設計の承認・受入・本番への反映。ほかは、道具の確かめを通れば続けて進む。
+- **次の工程へ進む前に、人の承認を待つ所は 3 つ**: 設計の承認・受入・本番への反映。本番で待つのは、GitHub の environment `production` に承認する人を設定したときだけである。設定が無いと、承認を待たずに反映される（[設定する所](./guide-start.md#s-GitHub-の-secret-と変数)）。
 - **止まったら**: [止まった・エラーが出た](#s-止まった-エラーが出た)の表で、することを引く。
 
 ## 場面から探す
+
+<span id="s-成果物を直す"></span><span id="s-回答-議事録を反映する"></span><span id="s-実装-テストする"></span><span id="s-環境-汎用版-状況"></span>
 
 | 今の場面 | 打つ物 | 終わると |
 |---|---|---|
 | [案件のリポジトリがまだ無い](#s-新しい案件を立ち上げる) | `/new-project` | 案件のリポジトリができ、チームを動かせる |
 | [RFP などの入力がそろった](#s-要件定義を回して-PR-を承認する) | `/pj` | 要件定義書一式ができる |
 | [問合せの回答・議事録が届いた](#s-客先の回答-議事録を反映する) | `/doc-import` | 回答が記録され、直す所の候補が出る |
-| [要件定義が一通りできた](#s-設計を承認して-仕様書を凍結する) | 「進めて」 | 仕様書が凍結され、実装を始められる |
+| [要件定義が一通りでき、PR をマージした](#s-設計を承認して-仕様書を凍結する) | 「進めて」 | 仕様書が凍結され、実装を始められる |
 | [仕様書を凍結した](#s-特定の機能を実装して-テストする) | Issue にラベル `loop:run` | テスト済みの実装と、その証拠（エビデンス）がそろう |
 | [文書に「ここを直して」と言われた](#s-レビューの指摘を受けて-成果物を直す) | `/doc-talk` | 直した文書の PR が出る |
 | [客先が直した文書を返してきた](#s-客先が手で直した文書を取り込む) | `/doc-import` | 直しが原本に戻る |
@@ -37,6 +39,13 @@
 | [インフラ](./guide-infra.md)<br>インフラのリポジトリで `/infra-team` | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 今ある環境を壊す変更の扱い。費用の目安。`production` の承認。環境の記録の PR のマージ | 環境の記録が「反映済」 |
 | [改訂](./guide-design.md#s-2-回目以降-改訂)<br>`/pj --mode 改訂` | 決めたことを記録する。影響の範囲を出し、当たるチームだけを回す | どこまで直すか | 当たる工程と同じ |
 
+工程の途中でも、次の物は人が決めるまで進まない。
+
+- PR のマージ。案件の設定で、検査の合格で進める形にもできる
+- 取り込みの案・用語の確定・検査の警告を残す理由
+- 客先へ出す物と、費用が出る物
+- 要件定義に足りない物があるまま、設計に進むこと
+
 実装したアプリを手元で動かすだけなら、インフラは要らない（デプロイ先 `local`。既定）。動く環境へ出すとき（`poc`・`aws`）は、実装より先にインフラを回す。
 
 ## PM 向け
@@ -49,7 +58,17 @@
 
 道具と確かめ方は[準備](./guide-start.md#s-準備)にある。
 
-**2. 汎用版で `/new-project` を打つ**
+**2. 汎用版のリポジトリを最新にして、`claude` を開く**
+
+手元の中身がそのまま配られる。
+
+```bash 汎用版のリポジトリ
+git pull
+uv sync
+claude
+```
+
+**3. 案件のリポジトリを作り始める**
 
 ```claude 汎用版のリポジトリ
 /new-project
@@ -57,13 +76,18 @@
 
 リポジトリ名・公開範囲・案件の型・インフラのリポジトリ・Pages を聞かれる。答えると、まず書き込まない形（dry-run）の結果が出る。
 
-**3. dry-run の結果を読み、よければ実行する**
+**4. dry-run の結果を読み、よければ実行する**
 
 起きること: GitHub のリポジトリとラベルができ、担当・Skill・hooks・検査・Actions が配られる。
 
-**4. 案件のリポジトリを開き、フォルダを信頼する**
+**5. 案件のリポジトリに道具を入れて、`claude` を開く**
+
+clone するたびに 1 回打つ。
 
 ```bash 案件のリポジトリ
+uv sync
+uv run playwright install chromium
+claude plugin install frontend-design@claude-plugins-official --scope project
 claude --model opus
 ```
 
@@ -81,7 +105,7 @@ claude --model opus
 | 設定の許可が効かず、何度も確認が出る | フォルダを信頼していない。対話の `claude` を開き直して信頼する |
 | GitHub の secret と変数を、いつ登録するか分からない | 使う物だけを、使う前に登録する。要件定義と設計だけなら要らない（[一覧](./guide-start.md#s-GitHub-の-secret-と変数)） |
 
-次へ: 要件定義を回す。問いの選択肢と、最初に入れる道具は[はじめに](./guide-start.md#s-案件のリポジトリを作る-new-project)にある。
+次へ: [要件定義を回す](#s-要件定義を回して-PR-を承認する)。問いの選択肢は[はじめに](./guide-start.md#s-案件のリポジトリを作る-new-project)にある。
 
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
@@ -107,6 +131,8 @@ claude --model opus
 
 **4. PR をマージする**
 
+GitHub の画面で「Ready for review」を押し、マージする。
+
 <div class="check" markdown="1">
 
 - PR に書かれた未決と、確かめていないこと
@@ -119,6 +145,7 @@ claude --model opus
 | 困ったとき | すること |
 |---|---|
 | 入力が無いと言われて止まった | RFP などのファイルを用意し、`--input` にパスを書く |
+| 移行のある案件で、マイグレーションチームが後に回された | 現行のソースの一式の場所を、`..` を含まない絶対パスで伝える |
 | 時間切れで止まった | `/pj` を打ち、入口で「続き」を選ぶ |
 | 足りない物があるまま設計に入りたい | 不足の一覧を見て、オーナーが決める。進めるなら「足りないまま進めて」と伝える |
 
@@ -143,7 +170,7 @@ gh workflow run req-release -f version=1
 
 ### 客先の回答・議事録を反映する
 
-<p class="scene" markdown="1">場面: 問合せの回答（Excel）や議事録が届いた。</p>
+<p class="scene" markdown="1">場面: 問合せの回答・議事録が届いた。</p>
 
 **1. 届いたファイルを置く**
 
@@ -167,6 +194,8 @@ gh workflow run req-release -f version=1
 起きること: 回答・決定・課題・入力の整理が記録され、影響の候補が示される。要件の行は書き換えない。
 
 **4. PR を読み、マージする**
+
+「Ready for review」を押し、マージする。
 
 **5. 要件から後の工程まで直すときは、改訂を回す**
 
@@ -194,7 +223,7 @@ gh workflow run req-release -f version=1
 
 ### 設計を承認して、仕様書を凍結する
 
-<p class="scene" markdown="1">場面: 要件定義の PR をマージした。凍結すると、実装が読む仕様の版が決まる。</p>
+<p class="scene" markdown="1">場面: 要件定義が一通りでき、PR をマージした。凍結すると、実装が読む仕様の版が決まる。</p>
 
 **1. 設計を頼む**
 
@@ -202,11 +231,11 @@ gh workflow run req-release -f version=1
 進めて
 ```
 
-起きること: 案件リードが、要件定義がそろったかを確かめ、設計チームを呼ぶ。基本設計・詳細設計・テストの仕様ができ、ドラフトの PR が出る。
+起きること: 案件リードが、要件定義がそろったかを確かめ、WBS に設計から後の仮の行を作る。
 
-**2. WBS の仮の行に、日付と担当を割り振る**
+**2. 頼まれたら、WBS の仮の行に日付と担当を割り振る**
 
-設計から後の仮の行は、案件リードが作る。
+起きること: 続けて設計チームが、基本設計・詳細設計・テストの仕様を作り、ドラフトの PR を出す。
 
 **3. 設計の PR を読む**
 
@@ -214,7 +243,7 @@ gh workflow run req-release -f version=1
 
 **4. 凍結の範囲を決める**
 
-全部を凍結するか、機能（feature）ごとに先に凍結するかを選ぶ。
+全部を凍結するか、機能（feature）ごとに先に凍結するかを選ぶ。機能ごとなら、5・6・8 は下の「補足: 機能ごとに先に凍結するとき」の形で打つ。
 
 **5. 設計の PR のブランチで、承認の検査を回す**
 
@@ -230,16 +259,22 @@ uv run python tools/spec_check.py --release spec
 uv run python tools/spec_check.py --release spec --record-gate spec/v1
 git add docs/00-project/gate-log.yaml
 git commit -m "docs: 設計の承認の記録（spec/v1）"
-git push
+git push origin HEAD
 ```
+
+起きること: PR に、記録のファイル `docs/00-project/gate-log.yaml` の変更が加わる。
 
 記録の後に設計を直したら、5 からやり直す。
 
 **7. PR をマージする**
 
-GitHub の PR の画面で「Ready for review」を押し、マージする。
+PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを見る。無いままマージすると、承認の記録が `main` に入らない。
+
+あれば「Ready for review」を押し、マージする。
 
 **8. 仕様書を凍結する**
+
+PM と業務の担当が承認したら動かす。検査に通っただけでは、承認ではない。
 
 ```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1
@@ -249,6 +284,7 @@ gh workflow run spec-release -f version=1
 
 <div class="check" markdown="1">
 
+- マージの前に、承認の記録（`gate-log.yaml`）が PR に入ったこと
 - レビューの点が 0.85 に届かなかった観点と、設計の未決
 - 要件への依頼と、確かめていないこと
 - WBS の行の削除と移動
@@ -258,8 +294,9 @@ gh workflow run spec-release -f version=1
 | 困ったとき | すること |
 |---|---|
 | 要件定義に足りない物があると言われて止まった | 足りない物を作る。残したまま進めるかは、オーナーが決める |
-| 検査のエラーの「優先度」が高か — | 直す。残す理由を書いても通らない |
-| 検査のエラーの「優先度」が中 | 直す。直さないなら、残す理由を書いて人が承認する（書き方は下の補足） |
+| 検査の表の「優先度」の欄が「高」か「—」 | 直す。残す理由を書いても通らない |
+| 検査の表の「優先度」の欄が「中」 | 直す。直さないなら、残す理由を書いて人が承認する（書き方は下の補足） |
+| PR に承認の記録が無い | `git push origin HEAD` の出力を見て、送れていなければ打ち直す |
 | 前は中だった警告が、高になった | 2 回のゲートに残ったか、直した後にまた出た。直す |
 
 <details class="note" markdown="1">
@@ -282,11 +319,17 @@ waivers:
 <details class="note" markdown="1">
 <summary>補足: 機能ごとに先に凍結するとき</summary>
 
-`specs/features` にある機能の名前を付ける。
+`specs/features` の下の場所（`{業務}/{名前}`）で書く。前の版で凍結した機能も、検査では並べる。
 
-```bash 案件のリポジトリ
-uv run python tools/spec_check.py --release spec --features sales/order sales/shipment   # 先に確かめる
-gh workflow run spec-release -f version=1 -f features="order shipment"                   # 凍結する
+```bash 案件のリポジトリ（設計の PR のブランチ。5 と 6 の代わり）
+uv run python tools/spec_check.py --release spec --features sales/order sales/shipment
+uv run python tools/spec_check.py --release spec --features sales/order sales/shipment --record-gate spec/v1
+```
+
+記録のコミットから PR のマージまでは、6・7 と同じである。
+
+```bash 案件のリポジトリ（マージの後。8 の代わり）
+gh workflow run spec-release -f version=1 -f features="sales/order sales/shipment"
 ```
 
 </details>
@@ -313,11 +356,14 @@ gh workflow run spec-release -f version=1 -f features="order shipment"          
 
 起きること: 配ったままのファイルは上書きされる。案件で書き換えたファイルは残り、汎用版の側が `.harness/conflicts/` に置かれる。案件に PR が出る。マージはされない。
 
-**4. 案件の PR を読み、衝突を決めてマージする**
+**4. 案件の PR を読み、書かれたことを済ませる**
 
-汎用版の側を取り込むなら、手で合わせてから `.harness/conflicts/` を消す。
+- 衝突は、どちらを残すかを決める。汎用版の側を取り込むなら、手で合わせ、`.harness/conflicts/` を消す
+- 「自動で作り直せなかった」「人が足す」と出た物は、書かれた手順で PR に足す
 
-**5. 依存が増えていたら、案件に足す**
+**5. PR をマージする**
+
+**6. 依存が増えていたら、案件に足す**
 
 足し方は[依存が増えたとき](./guide-ops.md#s-依存が増えたとき-pyproject-toml-は同期しない)にある。
 
@@ -334,7 +380,7 @@ gh workflow run spec-release -f version=1 -f features="order shipment"          
 
 ### 開いて「進めて」と言う・案件リードに任せる
 
-<p class="scene" markdown="1">場面: 次に何をするかを知りたい。夜間や外出中も進めたい。</p>
+<p class="scene" markdown="1">場面: 次に何をするか知りたい・席を離れる。夜間や外出中も進められる。</p>
 
 **1. 案件のリポジトリで `claude` を開き、表示を読む**
 
@@ -379,7 +425,7 @@ uv run python tools/lead_run.py
 
 ### レビューの指摘を受けて、成果物を直す
 
-<p class="scene" markdown="1">場面: 社内や客先のレビューで「ここを直して」と言われた。</p>
+<p class="scene" markdown="1">場面: 文書に「ここを直して」と言われた。社内と客先のどちらのレビューでもよい。</p>
 
 **1. 直す文書の ID を付けて、話し始める**
 
@@ -395,6 +441,8 @@ uv run python tools/lead_run.py
 
 **4. PR を読み、マージする**
 
+「Ready for review」を押し、マージする。
+
 <div class="check" markdown="1">
 
 - 前と後の画像
@@ -408,7 +456,7 @@ uv run python tools/lead_run.py
 
 ### 客先が手で直した文書を取り込む
 
-<p class="scene" markdown="1">場面: 客先が PowerPoint・Excel・Word・HTML を直接直して返した。</p>
+<p class="scene" markdown="1">場面: 客先が直した文書を返してきた。PowerPoint・Excel・Word・HTML を取り込める。</p>
 
 **1. 直した文書を `deliverables/_incoming/` に置く**
 
@@ -430,6 +478,8 @@ uv run python tools/lead_run.py
 
 **4. PR を読み、マージする**
 
+「Ready for review」を押し、マージする。
+
 <div class="check" markdown="1">
 
 - 案の前と後
@@ -448,15 +498,32 @@ uv run python tools/lead_run.py
 
 ### 特定の機能を実装して、テストする
 
-<p class="scene" markdown="1">場面: その機能の仕様が凍結されている（タグ `spec/vN`）。</p>
+<p class="scene" markdown="1">場面: 仕様書を凍結した。その機能が、タグ `spec/vN` に入っている。</p>
 
-**1. Issue をひな形「実装のループ」で作る**
+**1. Actions で回す準備をする（最初の 1 回）**
 
-対象の機能・仕様の版・デプロイ先を書く。
+| 要る物 | 用意の仕方 |
+|---|---|
+| secret `CLAUDE_CODE_OAUTH_TOKEN` | 手元で `claude setup-token` を打って作り、案件のリポジトリに登録する |
+| Claude の GitHub App | リポジトリの管理者が入れる |
 
-**2. Issue にラベル `loop:run` を付ける**
+登録する所は[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)にある。手元で回すなら、どちらも要らない。
 
-起きること: Actions が環境を用意し、テストを先に書いて確定してから実装する。3 つの観点のレビューがどれも 0.85 以上になるまで回し、エビデンスと PR を出す。
+**2. Issue をひな形「実装のループ」で作る**
+
+| 欄 | 書く物 |
+|---|---|
+| 入口 | 「初回」「改訂」「続き」から 1 つを残す |
+| 上限（分） | 既定は 180 |
+| デプロイ先 | 手元で実施するだけなら `local`、動く環境へ出すなら `poc` か `aws` |
+| きっかけ | 改訂のときだけ書く。例 `spec/v1 → spec/v2` |
+| feature | 実装する機能のファイル。例 `specs/features/sales/order.feature` |
+| 仕様の版 | 凍結した版。例 `spec/v1` |
+| 単体テスト仕様 | 例 `specs/unit/sales/order.yaml` |
+
+**3. Issue にラベル `loop:run` を付ける**
+
+起きること: Actions が環境を用意し、テストを先に書いて確定してから実装する。3 つの観点のレビューがどれも 0.85 以上になるまで回し、エビデンスとドラフトの PR を出す。
 
 手元で回すなら、ラベルの代わりに次を打つ。
 
@@ -464,17 +531,37 @@ uv run python tools/lead_run.py
 /build-loop {Issue 番号}
 ```
 
-**3. PR を読み、承認する（受入）**
+**4. PR を読み、承認してマージする（受入）**
 
-テストの結果・レビューの点・エビデンスを見る。
+テストの結果・レビューの点・エビデンスを見る。よければ「Ready for review」を押し、マージする。
 
-**4. 動く環境へ出すときは、デプロイを起動する**
+デプロイ先が `local` なら、ここで終わる。
+
+**5. 動く環境へ出す準備をする（`poc`・`aws` のとき）**
+
+- インフラのチームが環境を作り、環境の記録が「反映済」になっている（[インフラ](./guide-infra.md#s-インフラ-インフラのリポジトリ)）
+- `project.yaml` の `run.deploy` を、人が `poc` か `aws` に変えて PR にする
+- GitHub の environment（`poc` か `production`）に、承認する人を設定する（[設定する所](./guide-start.md#s-GitHub-の-secret-と変数)）
+
+設定が無いと、承認を待たずに反映される。次のコマンドで確かめる。
+
+```bash 案件のリポジトリ
+uv run python tools/publish_keys.py
+```
+
+インフラのリポジトリの反映も、同じように `production` の設定で待つ。変数を登録した後に設定が無いと、`main` へのマージだけで反映が動き、費用がかかる。
+
+**6. デプロイを起動する**
 
 ```bash 案件のリポジトリ
 gh workflow run deploy -f target=poc
 ```
 
-`aws` へ出すときは `target=aws` にし、GitHub の environment `production` で承認する。
+`main` の中身が出る。`aws` へ出すときは `target=aws` にする。
+
+**7. GitHub の Actions の画面で、反映を承認する**
+
+起きること: 承認の後に反映が動く。出した先の URL と疎通の結果が、実行の要約に出る。
 
 <div class="check" markdown="1">
 
@@ -486,8 +573,9 @@ gh workflow run deploy -f target=poc
 | 困ったとき | すること |
 |---|---|
 | ラベル `loop:blocked` が付いた | Issue のコメントの理由を読む。仕様の誤りなら設計に戻す。仕様は実装の側で直さない |
+| Issue の欄が足りないと言われて止まった | 欄を埋めて、ラベル `loop:run` を付け直す |
 | `poc`・`aws` で、環境が無いと止まった | 先に[インフラのチーム](./guide-infra.md#s-インフラ-インフラのリポジトリ)で環境を作る |
-| 外へ公開するコマンドが止められた | `project.yaml` の `run.deploy` が `local` のままである。出す段階になったら、人が変えて PR にする |
+| 外へ公開するコマンドが止められた | `project.yaml` の `run.deploy` が `local` のままである。5 の準備をする |
 
 <details class="note" markdown="1">
 <summary>補足: Issue もターミナルから作るとき</summary>
@@ -505,7 +593,7 @@ uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run
 
 ### 見た目の崩れを確かめて直す
 
-<p class="scene" markdown="1">場面: 文書の表が見づらい、図が崩れている。</p>
+<p class="scene" markdown="1">場面: 表が見づらい・図が崩れている。</p>
 
 **1. 崩れている所を伝える**
 
@@ -516,6 +604,8 @@ uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run
 **2. 描き直した画像を見て確かめる**
 
 **3. PR を読み、マージする**
+
+「Ready for review」を押し、マージする。
 
 起きること: PR の CI も、変わった文書の見た目を確かめる。
 
@@ -569,7 +659,11 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | 案件の状況を知る | `/status` | — | [入口のコマンド](./guide-ops.md#s-入口のコマンド) |
 | どの Skill を使うかを引く | — | — | [Skill の一覧](./guide-ops.md#s-Skill-の一覧) |
 
-まだ作っていない物は 3 つある。[提案書](./guide-pj.md#s-作る成果物)、[移行の照合](./guide-migration.md#s-段と担当)、[文書名・機能名・画面名から直し始める入口](./backlog.md#s-131-144-と-2026-12-21-の決定-オーナーとの話から)である。
+まだ作っていない物は、各チームの頁に書いてある。
+
+- PJ 管理: [提案書・計画の見直しなど](./guide-pj.md#s-作る成果物)
+- マイグレーション: [材料から後の段](./guide-migration.md#s-段と担当)
+- 入口: [文書名・機能名・画面名から直し始める入口](./backlog.md#s-131-144-と-2026-12-21-の決定-オーナーとの話から)
 
 <span id="s-頁の一覧"></span>頁の一覧は[手引きの入口](./index.html)にある。
 

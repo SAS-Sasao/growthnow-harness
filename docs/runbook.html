@@ -239,7 +239,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <ul>
 <li><strong>場面から探す</strong>: 下の表で今の場面を選び、手順へ進む。</li>
-<li><strong>人の承認を待つ所は 3 つ</strong>: 設計の承認・受入・本番への反映。ほかは、道具の確かめを通れば続けて進む。</li>
+<li><strong>人の承認を待つ所は 3 つ</strong>: 設計の承認・受入・本番への反映。ほかは、道具の確かめを通れば続けて進む。本番で待つのは、GitHub の environment <code class="nw">production</code> に承認する人を設定したときだけである。設定が無いと、承認を待たずに反映される（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）。</li>
 <li><strong>止まったら</strong>: <a href="#s-止まった-エラーが出た">止まった・エラーが出た</a>の表で、することを引く。</li>
 </ul>
 <h2 id="s-場面から探す">場面から探す</h2>
@@ -561,6 +561,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>PR の「Files changed」に <code>docs/00-project/gate-log.yaml</code> があることを見る。無いままマージすると、承認の記録が <code class="nw">main</code> に入らない。</p>
 <p>あれば「Ready for review」を押し、マージする。</p>
 <p class="step"><span class="no">8</span><strong>仕様書を凍結する</strong></p>
+<p>PM と業務の担当が承認したら動かす。検査に通っただけでは、承認ではない。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（マージの後））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（マージの後）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span></code></pre></figure>
 
 <p>起きること: 検査が通ったときだけ、タグ <code class="nw">spec/v1</code> が付く。タグは、人も AI も手で打たない。</p>
@@ -750,6 +751,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc</span></code></pre></figure>
 
 <p><code class="nw">aws</code> へ出すときは <code class="nw">target=aws</code> にし、GitHub の environment <code class="nw">production</code> で承認する。</p>
+<p>先に、<code class="nw">production</code> に承認する人を設定しておく（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）。設定が無いと、承認を待たずに反映される。インフラのリポジトリでは、反映の変数を登録した後は <code class="nw">main</code> へのマージだけで反映が動き、費用がかかる。</p>
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>

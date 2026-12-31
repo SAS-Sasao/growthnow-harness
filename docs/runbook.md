@@ -3,7 +3,7 @@
 <p class="lead">場面ごとに、打つ物・起きること・人が確かめること・困ったときをまとめた手順である。初めて使う人は、先に<a href="./guide-start.md">はじめに</a>を読む。</p>
 
 - **場面から探す**: 下の表で今の場面を選び、手順へ進む。
-- **人の承認を待つ所は 3 つ**: 設計の承認・受入・本番への反映。ほかは、道具の確かめを通れば続けて進む。
+- **人の承認を待つ所は 3 つ**: 設計の承認・受入・本番への反映。ほかは、道具の確かめを通れば続けて進む。本番で待つのは、GitHub の environment `production` に承認する人を設定したときだけである。設定が無いと、承認を待たずに反映される（[設定する所](./guide-start.md#s-GitHub-の-secret-と変数)）。
 - **止まったら**: [止まった・エラーが出た](#s-止まった-エラーが出た)の表で、することを引く。
 
 ## 場面から探す
@@ -245,6 +245,8 @@ PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを�
 
 **8. 仕様書を凍結する**
 
+PM と業務の担当が承認したら動かす。検査に通っただけでは、承認ではない。
+
 ```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1
 ```
@@ -481,6 +483,8 @@ gh workflow run deploy -f target=poc
 ```
 
 `aws` へ出すときは `target=aws` にし、GitHub の environment `production` で承認する。
+
+先に、`production` に承認する人を設定しておく（[設定する所](./guide-start.md#s-GitHub-の-secret-と変数)）。設定が無いと、承認を待たずに反映される。インフラのリポジトリでは、反映の変数を登録した後は `main` へのマージだけで反映が動き、費用がかかる。
 
 <div class="check" markdown="1">
 

@@ -537,3 +537,102 @@ def test_画像の色は体裁の色と字の縁の中間色だけで_体裁の�
     assert used <= set(table) and len(table) <= 64
     rgb = lambda k: tuple(int(ST.hex(k).lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))   # noqa: E731
     assert {rgb(k) for k in ("ink", "indigo", "indigo_light", "gray", "white")} <= used
+
+
+# ── 画像（Excel）と SVG（HTML）に出た印。描く物の一覧（page.ops）の先を見る ──
+@pytest.fixture
+def any_font(monkeypatch):
+    """線と記号の画素は字体に依らない。日本語の字体の無い環境（CI）でも png() を描けるように、Pillow が持つ字体に差し替える。"""
+    from PIL import ImageFont
+
+    import doc_map
+    monkeypatch.setattr(doc_map, "_font_file", lambda *a, **k: ("builtin", 0))
+    monkeypatch.setattr(ER, "_font", lambda path, index, px: ImageFont.load_default(px))
+    monkeypatch.setattr(ER, "_bold", lambda fam: None)
+
+
+def mixed_pages():
+    """端の 4 種・実線と破線・概念の「?」を全部含む図（論理・物理・定義書・概念）。"""
+    m = model([ent(1), ent(2, fk(1, required=True)), ent(3, fk(1, unique=True)), ent(4, fk(1, pk=True, at_least_one="必ず作る")),
+               ent(5, fk(2), fk(3, required=True, at_least_one="必ず作る"))])
+    pages = [p for physical in (False, True) for p in ER.area_pages(m, "DA-01", physical=physical)]
+    return pages + ER.star_pages(m, "EN-001") + ER.concept_pages(concept("1対多", ""), "DA-01")
+
+
+def circle_ends(page):
+    """原本の値から数えた ○ の数（下限 0 の端の数 + 凡例の「0 か 1」「0 以上」）。"""
+    n = sum((ln["rel"].child_end[0] == 0) + (ln["rel"].parent_end[0] == 0) for ln in page.lines)
+    return n + (0 if page.kind == "concept" else 2)
+
+
+def test_画像は_丸の輪と_破線の切れ目と_切れ目の無い実線と_未定の字を描く(any_font):
+    import io
+
+    from PIL import Image
+    z, seen = ER.ZOOM, {"circle": 0, "dash": 0, "solid": 0, "?": 0}
+    for page in mixed_pages():
+        im = Image.open(io.BytesIO(ER.png(page))).convert("RGB")
+        px = lambda x, y: sum(im.getpixel((min(int(x), im.width - 1), min(int(y), im.height - 1))))   # noqa: E731
+        circles = [o for o in page.ops if o[0] == "circle"]
+        assert len(circles) == circle_ends(page)
+        for _, x, y, r, _sw in circles:
+            ring = [px(x * z + dx * (r * z - 1), y * z + dy * (r * z - 1)) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))]
+            assert max(ring) < 300 and px(x * z, y * z) > 700, (page.kind, x, y, ring)        # 輪は墨、中は白
+            seen["circle"] += 1
+        lines = [o for o in page.ops if o[0] == "line" and o[4] == ER.INK]
+        for o in lines:
+            _, pts, _sw, dash, _ = o
+            got = []
+            for a, b in zip(pts, pts[1:]):
+                n = abs(b[0] - a[0]) + abs(b[1] - a[1])
+                if not (abs(a[0] - b[0]) < .01 or abs(a[1] - b[1]) < .01):
+                    continue                                                                  # 足の斜めの線は見ない
+                for k in range(1, int(n)):
+                    x, y = a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n
+                    if any(abs(x - c[1]) <= c[3] + 1 and abs(y - c[2]) <= c[3] + 1 for c in circles):
+                        continue
+                    if any(t[0] == "text" and t[3] == "?" and abs(x - t[1]) <= 8 and abs(y - t[2] + 5) <= 11 for t in page.ops):
+                        continue                                                              # 「?」は線を切って置く
+                    if dash and any(not q[3] and _on(q[1], x, y) for q in lines):
+                        continue                                                              # 端の記号の所は実線を重ねる
+                    got.append(px(x * z, y * z) > 600)                                        # True = 切れ目（白い）
+            if len(got) < 20:
+                continue
+            gaps = sum(got) / len(got)
+            assert (gaps > .25) if dash else (gaps < .05), (page.kind, pts, dash, gaps)
+            seen["dash" if dash else "solid"] += 1
+        for o in page.ops:
+            if o[0] == "text" and o[3] == "?":
+                box = im.crop((int((o[1] - 6) * z), int((o[2] - 14) * z), int((o[1] + 6) * z), int((o[2] + 2) * z)))
+                assert min(sum(c) for _, c in box.getcolors(1 << 16)) < 300, (page.kind, "?")
+                seen["?"] += 1
+    assert all(seen.values()), seen
+
+
+def _on(pts, x, y):
+    return any(min(a[0], b[0]) - 1 <= x <= max(a[0], b[0]) + 1 and min(a[1], b[1]) - 1 <= y <= max(a[1], b[1]) + 1 for a, b in zip(pts, pts[1:]))
+
+
+def test_SVG_は_丸と線と箱と字を_描く物の一覧の数だけ出す():
+    for page in mixed_pages():
+        body = ER.svg(page)[0]
+        for tag, kind in (("<circle ", "circle"), ("<polyline ", "line"), ("<rect ", "rect"), ("<text ", "text")):
+            assert body.count(tag) == sum(o[0] == kind for o in page.ops), (page.kind, kind)
+        assert body.count("<circle ") == circle_ends(page)
+        dashed = sum(o[0] == "line" and o[3] for o in page.ops)
+        assert body.count("stroke-dasharray") == dashed and (dashed > 0) == (page.kind != "concept")
+        at = sorted((float(a), float(b)) for a, b in re.findall(r'<circle cx="([\d.]+)" cy="([\d.]+)"', body))
+        assert at == sorted((round(o[1], 1), round(o[2], 1)) for o in page.ops if o[0] == "circle")
+
+
+@pytest.mark.parametrize("columns", [["EN-001", "EN-002"], "EN-001", [["EN-001"], "EN-002"], [[["EN-001"]]]])
+def test_形の違う置き場所の欄は_黙って読み替えず知らせる(columns):
+    m = model([ent(1), ent(2, fk(1))], crud={"er_layout": [{"area": "DA-01", "columns": columns}]})
+    assert [w for w in ER.layout_errors(m) if "DA-01" in w and "の形でない" in w]
+
+
+def test_置き場所の欄に_図に出ないほかの主題領域のエンティティを書いたら知らせる():
+    m = model([ent(1), ent(2, fk(1)), ent(3), ent(4)], areas={"DA-01": [1], "DA-02": [2, 3, 4]},
+              crud={"er_layout": [{"area": "DA-01", "columns": [["EN-001", "EN-002"], ["EN-003"]]}]})
+    got = ER.layout_errors(m)
+    assert len(got) == 1 and "EN-003" in got[0] and "図に出ない" in got[0]                 # EN-002 は線の相手なので言わない

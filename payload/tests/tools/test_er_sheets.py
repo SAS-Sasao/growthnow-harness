@@ -1,4 +1,5 @@
 """ER 図の Excel のシート: 主題領域ごとの図と表（エンティティ一覧・テーブル一覧）と、テーブル定義書の「ER 図」のシート。"""
+import io
 import re
 
 import pytest
@@ -228,3 +229,111 @@ def test_表の下の注だけの頁を作らない():
         for gap in (0, 15, 30):                                             # Excel の行の高さのわずかな差
             got[(n, gap)] = _last_page_rows(ws, head, head + len(rows), (841.9 - 72) / (ER.print_scale(pages[0]) / 100) - gap)
     assert {k: v for k, v in got.items() if v < 1} == {}
+
+
+def _own_column_links(ws, m, eid):
+    """「ER 図」のシートの「このテーブルの列」の (行き先の列の名前, 書いてある列の名前) の組。行き先は、列の表（5 行目から）の行の番号で引く。"""
+    import data_std
+    attrs = data_std.physical_attributes(m.entity(eid), data_std.load_standard())
+    head, cols, rows = _table(ws)
+    out = []
+    for i in range(len(rows)):
+        c = ws.cell(head + 1 + i, cols.index("このテーブルの列") + 1)
+        at = c.hyperlink and c.hyperlink.location
+        out.append((attrs[int(at.rsplit("!B", 1)[1]) - 5]["column"] if at else None, str(c.value or "").split("\n")[-1]))
+    return out
+
+
+def test_どの定義書でも_このテーブルの列のリンクは_その列の行へ飛ぶ(out):
+    """列の行の番号の対応は定義書ごとに作る（1 冊目の対応を使い回すと、2 冊目より後のリンクが消える）。"""
+    for eid, col in (("EN-001", "customer_code"), ("EN-002", "customer_code")):
+        wb = load_workbook(_book(out, eid))
+        ws = wb["3.ER 図"]
+        head, _, _ = _table(ws)
+        sheet, cell = ws.cell(head + 1, 5).hyperlink.location.split("!")
+        assert wb[sheet.strip("'")][cell].value == col, eid
+
+
+def test_続けて作る定義書でも_列の行の対応は_そのテーブルの物():
+    import er_sheets as ES
+    from test_er_diagram import ent, fk, model, plain
+    m = model([ent(1, plain(1), plain(2)), ent(2, plain(3), fk(1)), ent(3, fk(2), fk(1))])
+    bk = DB.Book("テーブル定義書", [], [], "")
+    for eid in ("EN-001", "EN-002", "EN-003"):
+        ES.entity_sheet(bk, m, m.entity(eid), "2.列", "")
+        got = _own_column_links(bk.wb[bk.wb.sheetnames[-1]], m, eid)
+        assert got and all(a == b for a, b in got), (eid, got)
+
+
+@pytest.mark.parametrize("ref", ["EN-001.nocol", "EN-001.created_at", "EN-001"])
+def test_指す先の列が無い外部キーで_関係の無い列の行へリンクしない(ref):
+    import er_sheets as ES
+    from test_er_diagram import ent, fk, model
+    bad = {"name": "相手", "column": "other_no", "type": "string(20)", "fk": ref}
+    m = model([ent(1), ent(2, bad), ent(3, fk(1))])
+    bk = DB.Book("テーブル定義書", [], [], "")
+    ES.entity_sheet(bk, m, m.entity("EN-001"), "2.列", "")
+    got = _own_column_links(bk.wb[bk.wb.sheetnames[-1]], m, "EN-001")
+    assert len(got) == 2 and all(a in (None, b) for a, b in got), got
+    assert ("ledger_1_no", "ledger_1_no") in got                                            # 列がある方のリンクは残る
+
+
+def _words(ws):
+    return "".join(str(c.value) for r in ws.iter_rows() for c in r if c.value).replace("\n", "")
+
+
+@pytest.mark.parametrize("view", ["relations", "tables"])
+def test_指す先が全部定義なしのとき_つながりは無いと言い切らない(view):
+    import er_sheets as ES
+    from test_er_diagram import ent, fk, model
+    m = model([ent(1, fk(9, name="消えた相手"), fk(8, name="別の相手")), ent(2)])
+    bk = DB.Book("一覧", [], [], "")
+    assert ES.area_sheets(bk, m, view, "")
+    ES.entity_sheet(bk, m, m.entity("EN-001"), "2.列", "")
+    for name in bk.wb.sheetnames[1:]:
+        said = _words(bk.wb[name])
+        assert "定義なし" in said and "2 件" in said and "つながりは無い" not in said and "テーブルは無い" not in said, (name, said)
+    bk = DB.Book("一覧", [], [], "")
+    ES.entity_sheet(bk, m, m.entity("EN-002"), "2.列", "")                                  # 外部キーの無いテーブルは、今までどおり
+    said = _words(bk.wb[bk.wb.sheetnames[-1]])
+    assert "つながるテーブルは無い" in said and "定義なし" not in said
+
+
+@pytest.mark.parametrize("view", ["relations", "tables"])
+def test_一部の指す先が定義なしのときは_図の下の注に件数を書く(view):
+    import er_sheets as ES
+    from test_er_diagram import ent, fk, model
+    m = model([ent(1), ent(2, fk(1), fk(9, name="消えた相手"))])
+    bk = DB.Book("一覧", [], [], "")
+    ES.area_sheets(bk, m, view, "")
+    ES.entity_sheet(bk, m, m.entity("EN-002"), "2.列", "")
+    for name in bk.wb.sheetnames[1:]:
+        assert "（定義なし）の外部キー 1 件は、図と表に出していない" in _words(bk.wb[name]), name
+    bk = DB.Book("一覧", [], [], "")
+    ES.area_sheets(bk, model([ent(1), ent(2, fk(1))]), view, "")
+    assert "定義なし" not in _words(bk.wb[bk.wb.sheetnames[-1]])
+
+
+@pytest.mark.parametrize("made", ["area", "star"])
+def test_図を分けたシートには_頁ごとの画像を順に貼る(monkeypatch, made):
+    import er_diagram as ER
+    import er_sheets as ES
+    from PIL import Image
+    from test_er_diagram import ent, fk, many, model
+
+    def png(page):   # 頁の番号を画像の幅にした、頁ごとに違う画像（字体の無い環境でも見られる）
+        b = io.BytesIO()
+        Image.new("RGB", (page.no, 1)).save(b, "PNG")
+        return b.getvalue()
+    monkeypatch.setattr(ER, "png", png)
+    bk = DB.Book("テーブル一覧", [], [], "")
+    if made == "area":
+        m = many(40, per=40)
+        pages = ER.area_pages(m, "DA-01", physical=True)
+        ES.area_sheets(bk, m, "tables", "")
+    else:
+        m = model([ent(1)] + [ent(n, fk(1)) for n in range(2, 40)])
+        pages = ER.star_pages(m, "EN-001")
+        ES.entity_sheet(bk, m, m.entity("EN-001"), "2.列", "")
+    assert len(pages) > 1
+    assert [i.ref.getvalue() for i in bk.wb[bk.wb.sheetnames[1]]._images] == [png(p) for p in pages]

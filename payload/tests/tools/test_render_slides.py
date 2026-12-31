@@ -534,7 +534,7 @@ def test_文の項目は箇条書き_画面は使う人の表_状態は分かれ
     # R02: 画面（想定）
     res = rs.render(case, tmp_path / "o2", MAPS["r02"], tpl)
     titles, names, texts, cells = _deck_text(res["path"])
-    # 画面は「画面と使う人」の表と、機能要件との対応の表（オーナー指摘 2026-12-26。図と画面の一覧はやめた。中身は test_screen_table.py）
+    # 画面は「画面と使う人」の表と、機能要件との対応の表（2026-12-26。図と画面の一覧はやめた。中身は test_screen_table.py）
     assert any(t.startswith("画面と使う人: ") for t in titles) and any(t.startswith("機能要件 2 件と画面の対応") for t in titles)
     assert not any("使う人 → 画面" in t or t.startswith("画面の一覧") for t in titles)
     flat_cells = cells.replace("\v", "")

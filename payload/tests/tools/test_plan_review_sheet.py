@@ -188,3 +188,12 @@ def test_2_頁に入らない差は知らせる(two, tmp_path):
     C.human(root, "2", asks=C.ASKS * 12)
     warn = PV.build({"plan-reviews": C.read(root, PV.FILE)}, DOC, tmp_path / "x.xlsx", root=root)
     assert len(warn) == 1 and "2 頁" in warn[0]
+
+
+def test_改行と体裁の検査に_致命も警告も出ない(two, tmp_path):
+    import visual_check as V
+    p = tmp_path / "DOC-P21_計画の見直し.xlsx"
+    two[1].save(p)
+    rep = V.Rep(p, tmp_path)
+    V.check_xlsx(p, rep)
+    assert [(x["level"], x["code"], x["msg"]) for x in rep.issues] == []

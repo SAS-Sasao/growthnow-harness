@@ -164,7 +164,7 @@ def test_案を出した後に計画が変わったら_承認を止める(two, c
     plan["milestones"][-1]["date"] = "2028-02-01"
     C.write(two, C.PLAN, plan)
     assert PV.approve(two, "2", "受託側", "開発側の PM", "2027-06-04") == 1 and "propose" in capsys.readouterr().out
-    assert ("warn", "PV7.小") in codes(two, "2027-06-01")
+    assert ("error", "PV7") in codes(two, "2027-06-01")   # 金額と里程標の違いは、案を待つ間も止める
 
 
 def test_どちらかが承認した案の写しは取り直さない(two, capsys):

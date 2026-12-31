@@ -376,7 +376,7 @@ def test_報告の写しは_番号から名前を引く表に入らない(root):
 
 def test_レビューする成果物の無いフェーズの報告は_対象外と出し_未確認にしない(root, tmp_path):
     r = report(root, pid="PH-5")
-    assert of(r, "成果物") == ("対象外", "—", "このフェーズには、レビューする成果物が無い") and r["documents"] == []
+    assert of(r, "成果物") == ("対象外", "—", "発注元がレビューする成果物は無い") and r["documents"] == []
 
 
 def test_同じ名前の区切りは_それぞれの予定と実績を出す(root):
@@ -388,3 +388,86 @@ def test_同じ名前の区切りは_それぞれの予定と実績を出す(roo
     for side in ("受託側", "発注元"):
         assert PV.approve(root, "2", side, "人", "2027-03-09") == 0
     assert [(x["plan"], x["actual"], x["late"]) for x in report(root)["schedule"] if x["item"] == "中間報告"] == [("2027-04-09", "2027-04-12", 1), ("2027-05-14", "2027-05-14", 0)]
+
+
+# ---------------------------------------------------------------- 仮置き・比・承認の日
+HELD = [{"id": "INQ-011", "question": "締めの日は末日でよいですか？", "status": "仮置き", "stage": "要件", "answer": "末日とした", "due": "2027-06-18"},
+        {"id": "INQ-012", "question": "端数は切り捨てでよいですか？", "status": "仮置き", "stage": "要件", "answer_by": "顧客", "due": "2027-04-30"},
+        {"id": "INQ-013", "question": "内輪の置き方", "status": "仮置き", "stage": "要件", "answer_by": "内部"}]
+
+
+def test_仮置きの問合せは回答済みに数えず_件数を分けて出す(root):
+    C.write(root, PC.INQUIRIES, {"items": [INQ["items"][0], *HELD]})
+    r = report(root)
+    assert of(r, "問合せ") == ("満たさない", "1 件（仮置き 2 件）", "下の「持ち越し 1」。仮置き 2 件は、開発側が仮に置いた値で、発注元の回答を待つ（下の「持ち越し 2」）")
+    row = r["carried"][1]
+    assert (row["text"], row["owner"], row["due"]) == ("開発側が仮に置いた値 2 件を確かめる（中身は問合せ一覧にある）", "発注元", "2027-04-30 から 2027-06-18 まで")
+    C.write(root, PC.INQUIRIES, {"items": HELD})
+    r = report(root)
+    assert of(r, "問合せ") == ("満たさない", "0 件（仮置き 2 件）", "仮置き 2 件は、開発側が仮に置いた値で、発注元の回答を待つ（下の「持ち越し 1」）")
+    assert "未回答の問合せ 0 件（仮置き 2 件）" in PR.summary(PHASE, r)
+    C.write(root, PC.INQUIRIES, {"items": HELD[2:]})
+    assert of(report(root), "問合せ") == ("満たす", "0 件", "すべて回答がある")
+
+
+def test_台帳の条件も_報告を作ったフェーズだけ仮置きを数え_報告と食い違わない(root):
+    C.write(root, PC.INQUIRIES, {"items": HELD})
+    got = lambda pid: next(c for c in C.read(root, PC.FILE)["conditions"] if c["phase"] == pid and c["check"] == "問合せ")   # noqa: E731
+    PC.check(root, "PH-2", None, True)
+    assert got("PH-2")["result"] == "満たす"                        # 報告を使わない案件は、今までと同じ
+    report(root)
+    PC.check(root, "PH-2", None, True)
+    assert got("PH-2")["result"] == "満たさない" and "仮置き 2 件" in got("PH-2")["evidence"]
+
+
+def test_進み具合の比が理由で満たさないときは_残りに比を出し_客先向けの言い方にする(root):
+    plan = C.read(root, C.PLAN)
+    plan["wbs"]["items"][0].update(status="未着手", actual_start="", actual_end="")
+    plan["wbs"]["items"].append({**plan["wbs"]["items"][1], "deliverable": "足した要件", "start": "2027-03-08", "end": "2027-03-19"})
+    C.write(root, C.PLAN, plan)
+    assert of(report(root, today=dt.date(2027, 4, 2)), "予定と実績") == ("満たさない", "比 0.00", "終わるはずの作業のうち終わった割合が 0.00 で、計画を見直す線の 0.80 を下回った")
+    r, left, why = of(report(root, today=dt.date(2027, 6, 25)), "予定と実績")
+    assert (r, left) == ("満たさない", "20 営業日") and "0.80" in why and "計画に無い" not in why      # 日数と比の両方が越えたときは、両方を言う
+
+
+def test_作業が見つからず進み具合を確かめられないときは_未確認と出す(root):
+    plan = C.read(root, C.PLAN)
+    plan["wbs"]["items"][0].update(deliverable="名前を変えた要件")
+    C.write(root, C.PLAN, plan)
+    assert of(report(root, today=dt.date(2027, 5, 28)), "予定と実績") == ("未確認", "—", "作業の名前か分け方が変わり、承認した計画の作業 1 件の進み具合を確かめられない")
+
+
+@pytest.mark.parametrize("side", ["受託側", "発注元"])
+@pytest.mark.parametrize("on", ["来週", "2027-13-01", ""])
+def test_承認の日が日付でなければ書かない(root, side, on):
+    report(root)
+    before = (root / PC.FILE).read_text(encoding="utf-8")
+    assert PC.approve(root, "PH-2", "PM", on, "持ち越して終える", side=side) == 1 and (root / PC.FILE).read_text(encoding="utf-8") == before
+
+
+def test_受託側の承認は書き直せない(root):
+    report(root)
+    assert PC.approve(root, "PH-2", "開発側の PM", "2027-06-01", "", side="受託側") == 0
+    before = (root / PC.FILE).read_text(encoding="utf-8")
+    assert PC.approve(root, "PH-2", "ほかの人", "2027-06-02", "", side="受託側") == 1 and (root / PC.FILE).read_text(encoding="utf-8") == before
+
+
+def test_語の止めの案内は_2_か所で同じ(root, tmp_path, capsys):
+    C.write(root, PC.INQUIRIES, {"items": [{**INQ["items"][0], "question": "商品の単価の端数は、切り捨てますか？"}]})
+    report(root)
+    warn = PC.build({"phases": C.read(root, PC.FILE)}, DOC, tmp_path / "x.xlsx", root=root)[0]
+    assert PR.ALLOW in warn and PR.ALLOW in capsys.readouterr().out and "前後の語と一緒に" in PR.ALLOW
+
+
+def test_予定より早く終わった区切りは_早い日数を出す(root, tmp_path):
+    plan = C.read(root, C.PLAN)
+    plan["milestones"][1]["actual"] = "2027-05-25"
+    C.write(root, C.PLAN, plan)
+    r = report(root)
+    assert r["schedule"][0]["late"] == -3
+    assert "|日程 1|要件の承認|2027-05-28|2027-05-25|3 営業日早い" in lines(sheet(build(tmp_path, r)[0]))
+
+
+def test_2_頁を超えたら_いちばん長い節を言う(tmp_path):
+    _, warn = build(tmp_path, {**REPORT, "carried": REPORT["carried"] * 40})
+    assert len(warn) == 1 and "次へ持ち越す物（40 件）" in warn[0]

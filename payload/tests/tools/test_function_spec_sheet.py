@@ -4,6 +4,7 @@
 Excel の 1 行の高さの上限（409pt）を超える行は作らない。検査（visual_check の E10・E11）は、直した所だけを致命にする。
 """
 import pathlib
+import random
 import re
 import types
 
@@ -356,3 +357,34 @@ def test_番号の列は中央に寄せる(tmp_path):
     ws = sheet(build(tmp_path, SP))
     nums = [ws.cell(r, 2) for r in range(5, ws.max_row + 1) if re.fullmatch(r"F?\d+", str(ws.cell(r, 2).value or ""))]
     assert len(nums) == len(SP["flow"]) + len(SP["rules"]) and {c.alignment.horizontal for c in nums} == {"center"}
+
+
+def test_URL_のすぐ後ろで折った行は_検査が知らせない(tmp_path):
+    rules = ["消費税の税率の区分は、国税庁の軽減税率の案内の頁 https://www.nta.go.jp/taxes/keigen.htm の表に合わせ、月に 1 回見直す。",
+             "公表サイト（https://www.invoice-kohyo.nta.go.jp/）で登録番号を確かめ、合わなければ保留にする。"]
+    p = build(tmp_path, dict(SP, rules=rules))
+    cells = [v for _, v in texts(sheet(p)) if "https://" in v]
+    assert [c.replace("\n", "") for c in cells] == rules and all("\n" in c for c in cells), cells
+    found, _ = issues(tmp_path, p)
+    assert [x for x in found if x[0] == "fatal"] == []
+
+
+def test_URL_を混ぜた文を道具が折った結果に_検査は_1_件も出さない():
+    heads = ["税率は国税庁の頁", "公表サイト（", "詳しい手順は社内の案内", "接続の仕様は次の頁を見る", "登録番号は「公表サイト", "参考"]
+    urls = ["https://www.nta.go.jp/taxes/keigen.htm", "https://www.invoice-kohyo.nta.go.jp/", "http://example.jp/a?id=10&x=y",
+            "https://www.example.co.jp/" + "/".join(f"section-{i}-of-the-guide" for i in range(1, 8))]
+    tails = ["の表に合わせ、月に 1 回見直す。", "で登録番号を確かめ、合わなければ保留にする。", "を読んでから受注を登録する。", "。取り込めない注文は保留にする。",
+             "に書いた手順で、営業事務が与信の残りと販売許可を確認する。", "、または電話で確認する"]
+    rand = random.Random(586)   # 同じ文を毎回作る
+    bad = []
+    for _ in range(600):
+        head, url, tail = rand.choice(heads), rand.choice(urls), rand.choice(tails)
+        head += "" if head.endswith(("（", "サイト")) else rand.choice(["", " "])
+        close = "）" if "（" in head else "」" if "「" in head else ""
+        text = head + url + close + ("" if close or tail[0] in "。、" else rand.choice(["", " "])) + tail
+        per = rand.choice([16, 37, 45])
+        cell = "\n".join(DB._item_lines(text, per))
+        assert cell.replace("\n", "") == text, cell
+        if any(LB.cell_breaks(cell, per)):
+            bad.append((per, cell, LB.cell_breaks(cell, per)))
+    assert len(bad) == 0, (len(bad), bad[:3])

@@ -34,6 +34,8 @@ PDF にする描き手（--engine）: libreoffice（既定）・office・auto（
          E8 表の種類（一覧／項目と文章）ごとの線になっていない（警告。種類の決めは templates/style.yaml の table.excel_lines、
          見ない所は doc_layout.LINES_OUTSIDE。見分けた結果の一覧は --tables）/
          E9 表の行に高さの指定が無い（警告。本物の Excel では既定の高さになり、字の上下が切れる。LibreOffice の画像では分からない）
+         E10 語の途中の改行 / E11 「。」の後で改行していない（スライドの P6・P10 と同じ見方。致命にするのは、題の下の説明の文と
+         1 件 1 行の表（機能仕様）。ほかの表の中の文は升の数を数えて出すだけ）
 - PowerPoint: P1 文字の量が枠に収まらない / P2 図形がスライドの外に出る /
          P3 本物の PowerPoint で開いた後の大きさで、表・図が下の帯（「詳細と注記」）に重なる（engine が office のときだけ）/
          P4 線が箱の文字・条件の札・線の名前を横切る / P5 線どうしの交わり（警告）・線どうしが重なって走る（クラウドの構成図。致命）
@@ -71,6 +73,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import doc_layout as L  # noqa: E402
+import doc_style as ST  # noqa: E402
 import line_breaks as LB  # noqa: E402  （スライドの文の改行の質）
 import xlsx_figures as XF  # noqa: E402
 
@@ -95,6 +98,7 @@ class Rep:
             self.name = str(path)
         self.root = root
         self.issues: list[dict] = []
+        self.loose_breaks = [0, 0]   # 守らせない表の升の数: 語の途中の改行・「。」の後の改行なし
         self.shots: list[str] = []
 
     def add(self, level: str, code: str, where: str, msg: str) -> None:
@@ -234,6 +238,17 @@ def invisible(cell) -> bool:
     return isinstance(bg, str) and fc.rgb[-6:].upper() == bg[-6:].upper()
 
 
+def gated_cells(ws, book: str, vals: dict) -> set[tuple[int, int]]:
+    """改行の決め（E10・E11）を守らせる升: 題の下の説明の文（A2）と、1 件 1 行の表（種類 items）。"""
+    from openpyxl.utils import range_boundaries
+    out = {(2, 1)} if (1, 1) in vals and ST.is_excel_title(ws.cell(row=1, column=1)) else set()
+    for b in L.table_blocks(ws, book):
+        if b["kind"] == "items":
+            c1, r1, c2, r2 = range_boundaries(b["range"])
+            out |= {(r, c) for r in range(r1, r2 + 1) for c in range(c1, c2 + 1)}
+    return out
+
+
 def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
     import warnings
 
@@ -272,9 +287,10 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
         hidden_rows = {r for r, d in ws.row_dimensions.items() if d.hidden}
         hidden_cols = {c for c, w in widths.items() if c and w == 0}
         last_used = 0
-        e1 = e2 = e5 = 0
+        e1 = e2 = e5 = e10 = e11 = 0
         maxc = ws.max_column   # 右のセルを読むのに ws.cell を使うと、無いセルを作って max_column が延びる
         vals = {(c.row, c.column): c.value for row in ws.iter_rows() for c in row if c.value is not None}
+        gated = gated_cells(ws, path.name, vals)
         for row in ws.iter_rows():
             for cell in row:
                 v = cell.value
@@ -291,6 +307,19 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                     continue
                 samples(rep, f"{sh} {cell.coordinate}", v)
                 al = cell.alignment
+                mid, missing = LB.cell_breaks(v) if al.wrap_text else ([], [])
+                if (r, c) not in gated:
+                    rep.loose_breaks[0] += bool(mid)
+                    rep.loose_breaks[1] += bool(missing)
+                else:
+                    if mid:
+                        e10 += 1
+                        if e10 <= 15:
+                            rep.fatal("E10", f"{sh} {cell.coordinate}", f"語の途中で改行している: {mid[0]}")
+                    if missing:
+                        e11 += 1
+                        if e11 <= 15:
+                            rep.fatal("E11", f"{sh} {cell.coordinate}", f"「。」の後で改行していない: {missing[0]}")
                 sz = L.font_size(cell)
                 avail = L.avail_width(widths, anchors, r, c)
                 if al.wrap_text or al.shrink_to_fit:
@@ -332,7 +361,7 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                             rep.fatal("E1", f"{sh} {cell.coordinate}", f"列幅に収まらず、隣のセルに隠れて読めない: {v[:24]}…")
                         else:
                             rep.warn("E1", f"{sh} {cell.coordinate}", f"列幅に収まらず、隣の空のセルにはみ出している: {v[:24]}…")
-        for code, n in (("E1", e1), ("E2", e2), ("E5", e5)):
+        for code, n in (("E1", e1), ("E2", e2), ("E5", e5), ("E10", e10), ("E11", e11)):
             if n > 15:
                 rep.warn(code, sh, f"ほかに {n - 15} 件（上限まで出した）")
         if ws.max_row > 1 and last_used:
@@ -999,6 +1028,10 @@ def run(root: pathlib.Path, files: list[str] | None, out: pathlib.Path, pdf: boo
             wanted = html if kind == "html" else pdf
             if wanted and not rep.shots and not any(i["code"] in ("D0", "F1") for i in rep.issues):
                 rep.fatal("D0", p.name, "撮影が 0 枚（撮る対象なのに撮れていない。下の注意を見る）")
+    mid, missing = (sum(rep.loose_breaks[i] for _, _, rep in reps) for i in (0, 1))
+    if mid or missing:
+        report["notes"].append(f"Excel の表の中の文の改行（件数を出すだけ。直すのは見本を出してから）: "
+                               f"語の途中の改行 {mid} 升・「。」の後の改行なし {missing} 升")
     for p, kind, rep in reps:
         report["files"].append({"file": rep.name, "kind": kind, "engine": engines.get(rep.name), "issues": rep.issues, "shots": rep.shots})
     report["summary"] = {

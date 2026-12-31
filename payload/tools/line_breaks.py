@@ -292,6 +292,32 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
     return out
 
 
+def cell_breaks(text) -> tuple[list[str], list[str]]:
+    """表の升などの、改行を入れた文を見る: (語の途中の改行, 「。」の後で改行していない所)。見方はスライドの P6・P10 と同じ。"""
+    lines = [x.strip() for x in str(text).split("\n")]
+    missing = []
+    for ln in lines:
+        parts = sentence_parts(ln, BREAK_ALWAYS)
+        missing += [f"「{a[-8:]}▲{b[:8]}」" for a, b in zip(parts, parts[1:])]
+    segments, cur = [], []
+    for ln in lines:   # 折り返しは「。」で終わる行までが 1 つの文
+        cur.append(ln)
+        if ln.rstrip(CLOSE_BR).endswith("。"):
+            segments.append(cur)
+            cur = []
+    mid = []
+    for seg in segments + [cur]:
+        joined, at = "".join(seg), 0
+        cap = max((zen(x) for x in seg), default=0)
+        for a, b in zip(seg, seg[1:]):
+            at += len(a)
+            if not a or not b or (re.search(r"[A-Za-z]$", a) and re.match(r"[A-Za-z]", b)):   # 英語の語の間の空白で折るのはよい
+                continue
+            if why := break_kind(joined, at, cap):
+                mid.append(f"{why}で改行: 「{a[-8:]}⏎{b[:8]}」")
+    return mid, missing
+
+
 # ---------------------------------------------------------------- 文節で折る（render_slides が改行の位置を決めるのに使う）
 @functools.lru_cache(maxsize=20000)
 def raw_units(text: str) -> tuple[str, ...]:

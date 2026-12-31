@@ -44,30 +44,21 @@ URL_TOKEN = re.compile(r"https?://[^\s）)、。]+")
 
 
 def hard_wrap(text: str, width_chars: float) -> str:
-    """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。URL は割らない。
+    """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。改行の決まりはスライドと同じ（line_breaks.wrap）:
+    「。」の後は必ず改行し、「、」は 1 行に入らないときだけ、語の途中では折らない。URL は割らない。文字は変えない（行末の空白だけ落とす）。
 
     LibreOffice は、セルの字体が無い環境（CI の Ubuntu）で、測った幅と描いた幅がずれて折り返しが紙の外へ出ることがある。
     描き手の折り返しに頼らず、行を先に切っておく。"""
+    import line_breaks as LB
     out = []
     for para in str(text).split("\n"):
-        toks, i = [], 0
-        for m in URL_TOKEN.finditer(para):
-            toks += list(para[i:m.start()]) + [m.group(0)]
-            i = m.end()
-        toks += list(para[i:])
-        line, w = "", 0.0
-        for t in toks:
-            tw = dwidth(t)
-            # 句読点・閉じ括弧は行頭に置かない（余裕の内で前の行に付ける）。空白では切らない（次の字で切り、行末の空白は落とす）
-            if line and w + tw > width_chars and t not in NO_LINE_START and t != " ":
-                carry = ""
-                while line and line[-1] in NO_LINE_END:   # 開き括弧は行末に置かない（次の行へ送る）
-                    carry, line = line[-1] + carry, line[:-1]
-                out.append(line.rstrip())
-                line, w = carry, dwidth(carry)
-            line += t
-            w += tw
-        out.append(line.rstrip())
+        urls = [m.span() for m in URL_TOKEN.finditer(para)]
+        cuts, at = [0], 0
+        for line in LB.wrap(para, width_chars, wfn=dwidth, key="dwidth")[:-1]:
+            at += len(line)
+            if not any(a < at < b for a, b in urls):
+                cuts.append(at)
+        out += [para[a:b].strip() for a, b in zip(cuts, cuts[1:] + [len(para)])]
     return "\n".join(out)
 
 
@@ -502,8 +493,10 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
             rows.setdefault(r, []).append((r, c))
     cols = max(len(x) for x in rows.values())
     first = [cells[(box[at].min_row, box[at].min_col) if at in box else at].value for at in rows[min(rows)]]
-    kind = ST.table_kind(cols, first)
+    left = min(c for _, c in body)
+    kind = ST.table_kind(cols, first, max(c for _, c in body) - left + 1)
     want = {p: ST.line_color(kind, p) for p in ("frame", "row", "col")}
+    label = ST.label_line(kind)   # 項目の列と内容の間の線（別の決めを持つ種類だけ）
     gaps = []
     for at in sorted(body):
         m, wrong = box.get(at), []
@@ -512,6 +505,8 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
             if m is not None and m.min_row <= to[0] <= m.max_row and m.min_col <= to[1] <= m.max_col:
                 continue   # 結合した範囲の中
             part = ("row" if dr else "col") if to in body else "frame"
+            if part == "col" and label and min(at[1], to[1]) == left:
+                part, want["label"] = "label", label[0]
             s = line(at, e)
             if want[part] is None:
                 if s is not None and s.style != "dashed":   # 破線は未決の印（doc_style.excel_undecided）

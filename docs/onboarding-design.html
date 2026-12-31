@@ -634,7 +634,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="この頁の名前">OB-C1</td>
-<td data-label="見る道具"><div class="cw"><code class="nw">tools/spec_check.py</code></div></td>
+<td data-label="見る道具"><div class="cw"><code class="nw">tools/spec_check.py</code>・<code class="nw">tools/onboarding.py --check</code></div></td>
 <td data-label="検査の番号"><div class="cw">OB1（2・3・8・9 章の欄）、OB2（窓口・決定の根拠・PJ 計画と範囲の原本が無いこと。止めない）</div></td>
 </tr>
 <tr>
@@ -654,7 +654,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="この頁の名前">OB-C5</td>
-<td data-label="見る道具"><div class="cw"><code class="nw">tools/spec_check.py</code></div></td>
+<td data-label="見る道具"><div class="cw"><code class="nw">tools/spec_check.py</code>・<code class="nw">tools/onboarding.py --check</code></div></td>
 <td data-label="検査の番号"><div class="cw">OB5</div></td>
 </tr>
 </tbody>
@@ -796,11 +796,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>組は、次のように 2 つに分ける。</p>
 <ul>
 <li>確かめる段より前の段の ID から、直に届く組。<code class="nw">--stage 設計</code> で要確認に出す</li>
-<li>設計の行を経てだけ届く組。設計チームが間の行を直した後で確かめるので、記録に「後の段で確かめる」と残す</li>
+<li>設計の行を経てだけ届く組。設計チームが間の行を直した後で確かめるので、記録に <code class="nw">status: 後の段で確かめる</code> と、確かめる段（<code class="nw">due</code>）を残す</li>
 </ul>
-<p>後の組も捨てない。<code class="nw">--stage 受け入れ</code> か <code class="nw">--stage 単体テスト仕様</code> で要確認になり、確認済にするまで OB5 がフェーズゲートを止める。2 つの和は段で分けないときの組と同じで、重ならない（テストで確かめる）。</p>
+<p>後の組も捨てない。<code class="nw">--stage 受け入れ</code> か <code class="nw">--stage 単体テスト仕様</code> で要確認になり、確認済にするまで OB5 がフェーズゲートを止める。2 つの和は段で分けないときの組と同じで、重ならない（テストで確かめる）。段の名前と記録の状態の語は、<code class="nw">tools/impact.py</code> の定数 1 か所にある。</p>
 <p><code class="nw">--stage 単体テスト仕様</code> では、設計の側で変わった ID も起点になる。同じ版で 382 組が出た（設計を直す前の値）。</p>
-<p>たどるのは、後の段へだけである。同じ段の中の参照もたどる形を試すと、1 つの起点が 156 文書に広がり、組は 4,046 になった。</p>
+<p>たどるのは、後の段へだけである。同じ段の中の参照もたどる形を試すと、1 つの起点が 156 文書に広がり、組は 4,046 になった。要件の中の派生（業務の決まり → 機能）は、その段のチームが直し、直した行が次の起点になる。</p>
 <p>さらに絞るには、欄ごとに「後の段へ効くか」を原本の形に持たせる（未着手）。図のためだけの欄（<code class="nw">direction</code>・<code class="nw">counterpart</code>・<code class="nw">on_overview</code>）は、設計への影響が無い見込みである（未確認）。</p>
 <details class="note">
 <summary>補足: 作る前の試算と、違った理由</summary>
@@ -845,7 +845,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>設計の側が同じ ID を持つ行（要件の機能 ID を、設計の機能一覧が引き継ぐ）</li>
 <li>設計の行を経て届く単体テスト仕様（機能 → 部品 → 単体テスト仕様）</li>
 </ul>
-<p>直す前の 42 秒のうち 38 秒は、YAML を読む所だった。速い読み手（libyaml）に替え、2 つの版で同じ中身のファイルは 1 回だけ読む形にした。</p>
+<p><strong>測ったときの内訳</strong></p>
+<ul>
+<li>起点（決定と要件のファイルの中で変わった ID）は 61 件だった。中身の変更が 41 件、注記だけの変更が 20 件、言い換えだけは 0 件</li>
+<li>段で分けない 251 組の中には、行が 1,309、下流の文書が 67 あった</li>
+<li>組の多い順は、単体テスト仕様が部品（<code class="nw">module</code>）の項で 103 組、設計が機能（<code class="nw">fn</code>）の項で 72 組、受け入れがタグで 25 組</li>
+<li>行の単位で下流が多い起点は、機能の要件の FN-005（155 行）・FN-023（114 行）・FN-025（71 行）。単体テスト仕様が機能 ID を直に指すためである</li>
+</ul>
+<p>直す前の 42 秒のうち 38 秒は、YAML を読む所だった。速い読み手（libyaml）に替え、2 つの版で同じ中身のファイルは 1 回だけ読む形にした。版の中身は <code class="nw">git cat-file --batch</code> で 1 回に読む。</p>
 </details>
 <h3 id="s-6-3-道具の入口">6.3 道具の入口</h3>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/impact.py --stage 設計">uv run python tools/impact.py --stage 設計           <span class="cm"> # 前回の設計チームが読んだ版から。要確認の組を文書ごとに出す</span></span><span class="ln cmd" data-text="uv run python tools/impact.py --stage 設計 --record">uv run python tools/impact.py --stage 設計 --record  <span class="cm"> # 出した組を impact-reviews.yaml に要確認として足す</span></span><span class="ln cmd" data-text="uv run python tools/impact.py confirm &lt;組の ID&gt; --by &lt;呼び名&gt; --result 直した|直さなくてよい --note &quot;…&quot;">uv run python tools/impact.py confirm &lt;組の ID&gt; --by &lt;呼び名&gt; --result 直した|直さなくてよい --note &quot;…&quot;</span><span class="ln cmd" data-text="uv run python tools/impact.py --rows">uv run python tools/impact.py --rows                 <span class="cm"> # 行の単位（前の出し方。互換のため残す）</span></span></code></pre></figure>

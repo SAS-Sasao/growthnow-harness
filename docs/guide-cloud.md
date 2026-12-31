@@ -14,13 +14,24 @@
 | 読む人 | 複数の案件を回す人・統括を設定する人 |
 | 関連 | [案件リード](./guide-lead.md)・[同期・困ったとき](./guide-ops.md) |
 
+<span id="s-この頁でできること"></span>
+
 この頁の分け方で、運営をクラウドで通して回したことはまだ無い（[確かめていないこと](#s-確かめていないこと)）。
 
 「統括」は、全体を回すセッションである。「担当」は、統括が起こして作業を任せる Agent である。
 
 ## 全体の形
 
-<p class="fig"><a href="./img/guide-cloud-map.svg"><img src="./img/guide-cloud-map.svg" alt="クラウドで運営するときの全体。人は端末から統括に頼む。統括・担当・案件のセッション・毎時の見張りはクラウドで動き、作った物を GitHub へ出す" style="width:100%;height:auto"></a></p>
+<span id="fig-cloud-1"></span>
+
+<div class="maps">
+<div class="wide">
+<p class="fig"><a href="./img/guide-cloud-map.svg"><img src="./img/guide-cloud-map.svg" alt="クラウドで運営するときの全体。人は端末から統括に頼む。統括・担当・案件のセッション・毎時の見張りはクラウドで動き、作った物を GitHub へ出す。汎用版は CI の合格で、案件は CI の合格と人の承認で main に入る" style="width:100%;height:auto"></a></p>
+</div>
+<div class="narrow">
+<p class="fig"><a href="./img/guide-cloud-map-narrow.svg"><img src="./img/guide-cloud-map-narrow.svg" alt="クラウドで運営するときの全体。人は端末から統括に頼む。統括・担当・案件のセッション・毎時の見張りはクラウドで動き、作った物を GitHub へ出す。汎用版は CI の合格で、案件は CI の合格と人の承認で main に入る" style="width:100%;height:auto"></a></p>
+</div>
+</div>
 
 | 番号 | 何か | PC を閉じたら |
 |---|---|---|
@@ -30,6 +41,8 @@
 | ④ | 案件のセッション | 続く |
 | ⑤ | 毎時の見張り。クラウドの定期実行（クラウドスケジュールタスク）で動かす | 続く |
 | ⑥ | PC でしかできない確かめ | 止まる |
+
+**`main` に入れる条件**: `main` は、汎用版も案件も保護する。汎用版の PR は、CI の合格の後に統括がマージする。案件の PR は、CI の合格のほかに人の承認が要る。案件リードの権限を変えた案件だけは、[その設定](./guide-lead.md)に従う。
 
 ## 環境の分け方と理由
 
@@ -47,10 +60,11 @@
 - **案件**: 承認の検査と、書いてよい所の制限は hook で効く。hook が読まれるのは、1 本のリポジトリで始め、後からリポジトリを足していないセッションだけである
 - **見張り**: 人の見ていない所で外の文（PR と CI の記録）を読む。外へ持ち出す経路を無くすため、ネットワークをつながない。GitHub は別の代理を通るので届く
 
-設定するときの注意は 3 つある。
+設定するときの注意は 4 つある。
 
 - **許可するサイト**: 既定の許可（パッケージの取得元・GitHub など）に、読む資料のサイトを 1 行ずつ足す。どれを足すかは組織で決める。許可していないサイトへの通信は、403 と `x-deny-reason: host_not_allowed` で止まる
 - **鍵**: 環境変数とセットアップスクリプトに置かない。その環境を使う人なら誰でも読める。API の鍵は、ネットワークシークレットに入れる
+- **費用**: クラウドのセッション・並べた担当・毎時の見張りは、どれも契約の利用枠を使う。使用クレジットを有効にした組織では、枠を超えた分が従量で請求される。見張りを作る前と担当を並べる前に、[使用量の画面](https://claude.ai/settings/usage)で残りを見る
 - **環境変数の変更**: 動いているセッションには、すぐには届かない。仮想のマシンが次に戻るか、作り直されたときに届く
 
 ## 新しい案件を立ち上げたとき（環境の組）
@@ -88,7 +102,7 @@
 
 **2. 統括の環境を選ぶ**
 
-入力欄の下の「ゼロから開始 ▾」→「環境 ＞」で選ぶ。
+入力欄の下の「ゼロから開始 ▾」→「環境 ＞」で選ぶ（アプリを日本語で表示したときの名前）。
 
 **3. 最初の依頼を送る**
 
@@ -100,16 +114,26 @@
 
 ### 頼む・答える
 
-<p class="fig"><a href="./img/guide-cloud-day.svg"><img src="./img/guide-cloud-day.svg" alt="1 日の流れ。朝に状況を聞いて答え、作業を頼む。日中は担当が作り、CI の合格の後に統括がマージする。閉じる前に push を頼み、夜は見張りが続ける" style="width:100%;height:auto"></a></p>
+<span id="fig-cloud-2"></span>
+
+<div class="maps">
+<div class="wide">
+<p class="fig"><a href="./img/guide-cloud-day.svg"><img src="./img/guide-cloud-day.svg" alt="1 日の流れ。朝に状況を聞いて答え、作業を頼む。日中は担当が作り、汎用版の PR は CI の合格の後に統括がマージする。案件はセッションに依頼文を貼って頼み、できた PR を人が承認する。閉じる前に push を頼み、夜は見張りが続ける" style="width:100%;height:auto"></a></p>
+</div>
+<div class="narrow">
+<p class="fig"><a href="./img/guide-cloud-day-narrow.svg"><img src="./img/guide-cloud-day-narrow.svg" alt="1 日の流れ。朝に状況を聞いて答え、作業を頼む。日中は担当が作り、汎用版の PR は CI の合格の後に統括がマージする。案件はセッションに依頼文を貼って頼み、できた PR を人が承認する。閉じる前に push を頼み、夜は見張りが続ける" style="width:100%;height:auto"></a></p>
+</div>
+</div>
 
 | 場面 | すること |
 |---|---|
 | 1 聞く | 統括に状況を聞く。統括は、記録と開いている PR から 1 枚にまとめる |
 | 2 答える | 1 枚にある番号で答える |
-| 3 頼む | 統括に作業を頼む。統括は担当に分け、方法・出典・確かめ方を渡す。マージは、CI が全部合格してから統括が行う |
+| 3 頼む | 統括に作業を頼む。統括は担当に分け、方法・出典・確かめ方を渡す。汎用版の PR は、CI が全部合格してから統括がマージする |
 | 4 見る | スマホで同じセッションを開く。長い依頼と環境の設定は、デスクトップで行う |
 | 5 案件を頼む | 統括に依頼文を作らせる。案件の環境で新しいセッションを始めて貼る |
-| 6 閉じる前 | 「全部 commit と push して、再開の手順を書き直して」と頼む。返事を見てから閉じる |
+| 6 案件を承認 | できた PR と成果物を読み、承認するかを決める。案件の PR は、人の承認が無いと `main` に入らない |
+| 7 閉じる前 | 「全部 commit と push して、再開の手順を書き直して」と頼む。返事を見てから閉じる |
 
 ## クラウドの制約と回り道
 
@@ -157,11 +181,12 @@
 | 公式の資料 | クラウド環境を設定する（https://code.claude.com/docs/ja/cloud-environments ） | 環境の組・ネットワーク・GitHub の代理（GraphQL・push・リポジトリの範囲）・読まれる設定の表・時間の制限・キャッシュ |
 | 公式の資料 | クラウドで Claude Code を使用する（https://code.claude.com/docs/ja/claude-code-on-the-web ） | クラウドセッションの始め方・アーカイブ・環境の期限切れ |
 | 公式の資料 | デスクトップアプリ（https://code.claude.com/docs/ja/desktop ） | デスクトップアプリから環境を選んで始める・閉じても続く |
-| 公式の資料 | スケジュールタスクで作業を自動化する（https://code.claude.com/docs/ja/routines ） | 毎時の見張り（クラウドの定期実行） |
+| 公式の資料 | スケジュールタスクで作業を自動化する（https://code.claude.com/docs/ja/routines ） | 毎時の見張り（クラウドの定期実行）・使用量と制限 |
 | 実務の記事 | Claude Code のクラウドセッション入門 ─ 最初にやる設定と使い分け（Zenn、2026-11-05、https://zenn.dev/takna/articles/claude-code-cloud-sessions-intro ） | 立場: 同じ。「環境は「権限の単位」です。」「依頼には「区切りごとにコミットして push」を入れます」。環境の分け方と push の勧めに当てた |
 | 実務の記事 | Claude Code のクラウドセッション: セットアップスクリプトとキャッシュの仕組み（Zenn、2026-12-20、https://zenn.dev/systemdesignsim/articles/claude-code-cloud-environments-setup-script ） | 立場: 同じ。「複数のリポジトリがあるセッションでは、どのリポジトリの .claude/settings.json からもフックを読み込まない」。キャッシュの期限を約 7 日と書くが、公式の今の資料は約 2 日なので公式に従った |
 | 実務の記事 | Claude Code クラウドセッション、使ってみて！（Zenn、2026-09-24、https://zenn.dev/goat_eat_any/articles/claude-code-cloud-sessions ） | 立場: 関係。「npm installのように手元でも走らせたいものは、セットアップスクリプトではなく「SessionStartフック」に設定します。」。案件の環境で hook を使う所の裏付けに読んだ |
+| アイコン | Claude Code: Anthropic の商標の決まり（https://www.anthropic.com/legal/trademark-guidelines ）は、許された使い方と事前に承認された資料でだけ使えるとするので、公式の形は使わず、中立の端末のアイコンに「Claude Code」と書いた | 図 1 |
 | 図の方法 | C4 モデル「System context diagram」（https://c4model.com ） | 全体の図。仕組みを中心に置き、人と外の仕組みで囲む形 |
 | 図の方法 | スイムレーン（https://en.wikipedia.org/wiki/Swimlane ） | 1 日の流れの図。人と仕組みごとに帯を分ける形 |
 
-図のアイコンの出典は [docs/img/NOTICE.md](./img/NOTICE.md) にある。
+「図 1」は、[全体の形](#s-全体の形)の図である。ほかのアイコンの出典は [docs/img/NOTICE.md](./img/NOTICE.md) にある。

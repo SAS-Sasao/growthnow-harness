@@ -253,7 +253,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>この頁で分かること: 成果物がどこに出て、どんな形式と列を持つか。</p>
 <ul>
 <li>成果物は <code class="nw">deliverables/</code> に、フェーズの順のフォルダで出る。手で直さず、原本を直して作り直す</li>
-<li>文書は HTML・PowerPoint・Excel のどれで出るかが、種類ごとに決まっている</li>
+<li>文書は HTML・PowerPoint・Excel のどれで出るかが、種類ごとに決まっている。公的な様式は Word もある</li>
 <li>台帳（WBS・レビュー指摘表・変更管理台帳）は Excel で、発注元と回す</li>
 </ul>
 <div class="tbl stack">
@@ -454,7 +454,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>ここに無い文書の形式と使う場面は、<a href="./templates.html">雛形集</a>で引ける。</p>
 <h2 id="s-公的な様式と発注元の様式">公的な様式と発注元の様式</h2>
 <div class="tbl stack">
-<table class="n1">
+<table>
 <thead>
 <tr>
 <th>項目</th>
@@ -469,6 +469,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>顧客の指定の様式</td>
 <td><div class="cw xl"><span class="s">案件のリポジトリの <code class="nw">docs/templates/</code> に様式のファイルと対応表 <code class="nw">templates.yaml</code> を置く。</span><span class="s">置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。</span><span class="s">書き方は <code class="nw">docs/templates/README.md</code></span></div></td>
+</tr>
+<tr>
+<td>様式と対応表が合わないとき</td>
+<td><div class="cw xl"><span class="s">対応表に書いた見出し・シート・列が様式に無いと、その章を流し込めない。</span><span class="s">生成と検査（<code class="nw">spec_check</code> の X1）が警告する。</span><span class="s">優先度は中なので、直すか残す理由を書くまで、要件の承認の検査で止まる</span></div></td>
 </tr>
 </tbody>
 </table>

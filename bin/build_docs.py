@@ -469,7 +469,7 @@ def sentences(content: str) -> str:
         if part.startswith("<"):
             depth += 0 if part.startswith("<code") else (-1 if part.startswith("</") else 1)
         else:
-            depth += (part in "（「『(") - (part in "）」』)")
+            depth = max(0, depth + (part in "（「『(") - (part in "）」』)"))   # 「1)」のような閉じ括弧だけの字で、深さを負にしない
         if part == "。" and depth <= 0:
             out, now, depth = [*out, now], "", 0
     if now.strip():

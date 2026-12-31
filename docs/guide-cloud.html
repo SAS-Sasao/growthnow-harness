@@ -269,10 +269,19 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p><span id="s-この頁でできること"></span></p>
 <p>この頁の分け方で、運営をクラウドで通して回したことはまだ無い（<a href="#s-確かめていないこと">確かめていないこと</a>）。</p>
 <p>「統括」は、全体を回すセッションである。「担当」は、統括が起こして作業を任せる Agent である。</p>
 <h2 id="s-全体の形">全体の形</h2>
-<p class="fig"><a href="./img/guide-cloud-map.svg"><img src="./img/guide-cloud-map.svg" alt="クラウドで運営するときの全体。人は端末から統括に頼む。統括・担当・案件のセッション・毎時の見張りはクラウドで動き、作った物を GitHub へ出す" style="width:100%;height:auto"></a></p>
+<p><span id="fig-cloud-1"></span></p>
+<div class="maps">
+<div class="wide">
+<p class="fig"><a href="./img/guide-cloud-map.svg"><img src="./img/guide-cloud-map.svg" alt="クラウドで運営するときの全体。人は端末から統括に頼む。統括・担当・案件のセッション・毎時の見張りはクラウドで動き、作った物を GitHub へ出す。汎用版は CI の合格で、案件は CI の合格と人の承認で main に入る" style="width:100%;height:auto"></a></p>
+</div>
+<div class="narrow">
+<p class="fig"><a href="./img/guide-cloud-map-narrow.svg"><img src="./img/guide-cloud-map-narrow.svg" alt="クラウドで運営するときの全体。人は端末から統括に頼む。統括・担当・案件のセッション・毎時の見張りはクラウドで動き、作った物を GitHub へ出す。汎用版は CI の合格で、案件は CI の合格と人の承認で main に入る" style="width:100%;height:auto"></a></p>
+</div>
+</div>
 
 <div class="tbl stack">
 <table class="n1">
@@ -317,6 +326,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p><strong><code class="nw">main</code> に入れる条件</strong>: <code class="nw">main</code> は、汎用版も案件も保護する。汎用版の PR は、CI の合格の後に統括がマージする。案件の PR は、CI の合格のほかに人の承認が要る。案件リードの権限を変えた案件だけは、<a href="./guide-lead.html">その設定</a>に従う。</p>
 <h2 id="s-環境の分け方と理由">環境の分け方と理由</h2>
 <p>「環境」は、ネットワーク・セットアップスクリプト・環境変数・ネットワークシークレットの組である。そのセッションに何を許すかが環境で決まるので、役目ごとに分ける。</p>
 <div class="tbl stack">
@@ -357,10 +367,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><strong>案件</strong>: 承認の検査と、書いてよい所の制限は hook で効く。hook が読まれるのは、1 本のリポジトリで始め、後からリポジトリを足していないセッションだけである</li>
 <li><strong>見張り</strong>: 人の見ていない所で外の文（PR と CI の記録）を読む。外へ持ち出す経路を無くすため、ネットワークをつながない。GitHub は別の代理を通るので届く</li>
 </ul>
-<p>設定するときの注意は 3 つある。</p>
+<p>設定するときの注意は 4 つある。</p>
 <ul>
 <li><strong>許可するサイト</strong>: 既定の許可（パッケージの取得元・GitHub など）に、読む資料のサイトを 1 行ずつ足す。どれを足すかは組織で決める。許可していないサイトへの通信は、403 と <code>x-deny-reason: host_not_allowed</code> で止まる</li>
 <li><strong>鍵</strong>: 環境変数とセットアップスクリプトに置かない。その環境を使う人なら誰でも読める。API の鍵は、ネットワークシークレットに入れる</li>
+<li><strong>費用</strong>: クラウドのセッション・並べた担当・毎時の見張りは、どれも契約の利用枠を使う。使用クレジットを有効にした組織では、枠を超えた分が従量で請求される。見張りを作る前と担当を並べる前に、<a href="https://claude.ai/settings/usage">使用量の画面</a>で残りを見る</li>
 <li><strong>環境変数の変更</strong>: 動いているセッションには、すぐには届かない。仮想のマシンが次に戻るか、作り直されたときに届く</li>
 </ul>
 <h2 id="s-新しい案件を立ち上げたとき-環境の組">新しい案件を立ち上げたとき（環境の組）</h2>
@@ -438,13 +449,21 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="step"><span class="no">1</span><strong>新しいセッションの画面を開く</strong></p>
 <p>デスクトップアプリの Code タブで開く。</p>
 <p class="step"><span class="no">2</span><strong>統括の環境を選ぶ</strong></p>
-<p>入力欄の下の「ゼロから開始 ▾」→「環境 ＞」で選ぶ。</p>
+<p>入力欄の下の「ゼロから開始 ▾」→「環境 ＞」で選ぶ（アプリを日本語で表示したときの名前）。</p>
 <p class="step"><span class="no">3</span><strong>最初の依頼を送る</strong></p>
 <p>統括の非公開のリポジトリにある決まり（CLAUDE.md と作業の手順）を読ませる。</p>
 <figure class="term term-claude" aria-label="Claude Code（統括のセッション）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">統括のセッション</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="統括の非公開のリポジトリの CLAUDE.md と再開の手順を読んで、今の状況を 1 枚にまとめてください。決めてほしいことは急ぐ順に、選択肢と推奨をつけてください。">統括の非公開のリポジトリの CLAUDE.md と再開の手順を読んで、今の状況を 1 枚にまとめてください。決めてほしいことは急ぐ順に、選択肢と推奨をつけてください。</span></code></pre></figure>
 
 <h3 id="s-頼む-答える">頼む・答える</h3>
-<p class="fig"><a href="./img/guide-cloud-day.svg"><img src="./img/guide-cloud-day.svg" alt="1 日の流れ。朝に状況を聞いて答え、作業を頼む。日中は担当が作り、CI の合格の後に統括がマージする。閉じる前に push を頼み、夜は見張りが続ける" style="width:100%;height:auto"></a></p>
+<p><span id="fig-cloud-2"></span></p>
+<div class="maps">
+<div class="wide">
+<p class="fig"><a href="./img/guide-cloud-day.svg"><img src="./img/guide-cloud-day.svg" alt="1 日の流れ。朝に状況を聞いて答え、作業を頼む。日中は担当が作り、汎用版の PR は CI の合格の後に統括がマージする。案件はセッションに依頼文を貼って頼み、できた PR を人が承認する。閉じる前に push を頼み、夜は見張りが続ける" style="width:100%;height:auto"></a></p>
+</div>
+<div class="narrow">
+<p class="fig"><a href="./img/guide-cloud-day-narrow.svg"><img src="./img/guide-cloud-day-narrow.svg" alt="1 日の流れ。朝に状況を聞いて答え、作業を頼む。日中は担当が作り、汎用版の PR は CI の合格の後に統括がマージする。案件はセッションに依頼文を貼って頼み、できた PR を人が承認する。閉じる前に push を頼み、夜は見張りが続ける" style="width:100%;height:auto"></a></p>
+</div>
+</div>
 
 <div class="tbl stack">
 <table class="n1">
@@ -465,7 +484,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>3 頼む</td>
-<td><div class="cw">統括に作業を頼む。統括は担当に分け、方法・出典・確かめ方を渡す。マージは、CI が全部合格してから統括が行う</div></td>
+<td><div class="cw">統括に作業を頼む。統括は担当に分け、方法・出典・確かめ方を渡す。汎用版の PR は、CI が全部合格してから統括がマージする</div></td>
 </tr>
 <tr>
 <td>4 見る</td>
@@ -476,7 +495,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">統括に依頼文を作らせる。案件の環境で新しいセッションを始めて貼る</div></td>
 </tr>
 <tr>
-<td>6 閉じる前</td>
+<td>6 案件を承認</td>
+<td><div class="cw">できた PR と成果物を読み、承認するかを決める。案件の PR は、人の承認が無いと <code class="nw">main</code> に入らない</div></td>
+</tr>
+<tr>
+<td>7 閉じる前</td>
 <td><div class="cw">「全部 commit と push して、再開の手順を書き直して」と頼む。返事を見てから閉じる</div></td>
 </tr>
 </tbody>
@@ -589,7 +612,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="種別">公式の資料</td>
 <td data-label="題"><div class="cw xl">スケジュールタスクで作業を自動化する（https://code.claude.com/docs/ja/routines ）</div></td>
-<td data-label="使った所"><div class="cw xl">毎時の見張り（クラウドの定期実行）</div></td>
+<td data-label="使った所"><div class="cw xl">毎時の見張り（クラウドの定期実行）・使用量と制限</div></td>
 </tr>
 <tr>
 <td data-label="種別">実務の記事</td>
@@ -607,6 +630,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="使った所"><div class="cw xl">立場: 関係。「npm installのように手元でも走らせたいものは、セットアップスクリプトではなく「SessionStartフック」に設定します。」。案件の環境で hook を使う所の裏付けに読んだ</div></td>
 </tr>
 <tr>
+<td data-label="種別">アイコン</td>
+<td data-label="題"><div class="cw xl">Claude Code: Anthropic の商標の決まり（https://www.anthropic.com/legal/trademark-guidelines ）は、許された使い方と事前に承認された資料でだけ使えるとするので、公式の形は使わず、中立の端末のアイコンに「Claude Code」と書いた</div></td>
+<td data-label="使った所"><div class="cw xl">図 1</div></td>
+</tr>
+<tr>
 <td data-label="種別">図の方法</td>
 <td data-label="題"><div class="cw xl">C4 モデル「System context diagram」（https://c4model.com ）</div></td>
 <td data-label="使った所"><div class="cw xl">全体の図。仕組みを中心に置き、人と外の仕組みで囲む形</div></td>
@@ -619,7 +647,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>図のアイコンの出典は <a href="./img/NOTICE.md">docs/img/NOTICE.md</a> にある。</p>
+<p>「図 1」は、<a href="#s-全体の形">全体の形</a>の図である。ほかのアイコンの出典は <a href="./img/NOTICE.md">docs/img/NOTICE.md</a> にある。</p>
 </main>
 </div>
 <script>

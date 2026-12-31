@@ -21,7 +21,7 @@
 | 用事 | 打つ物 | 打つ場所 | 読む所 |
 |---|---|---|---|
 | 止まった・エラーが出た | — | — | [困ったとき](#s-困ったとき) |
-| 時間切れから続ける | `claude -p --model opus --resume {セッション ID}` | 案件 | [時間切れからの再開](#s-時間切れからの再開-ヘッドレス) |
+| 時間切れから続ける | 節のコマンドを写す | 案件 | [時間切れからの再開](#s-時間切れからの再開-ヘッドレス) |
 | 案件の状況を知る | `/status` | 案件 | フェーズゲート・問合せ・未決・検査・ループの状態を答える |
 | 作業を始める | — | 案件 | [作業を始める前に](#s-作業を始める前に-main-の最新) |
 | 汎用版の直しを案件に配る | `/sync-projects` | 汎用版 | [汎用版を直したとき](#s-汎用版を直したとき-sync-projects) |
@@ -73,22 +73,39 @@
 
 **5. 案件ごとの PR を読む**
 
-PR の本文に次の文が出たら、マージの前に直す。
+PR の本文に次の節が出たら、マージの前に対応する。直した分は、同期のブランチに足す。
 
-| PR に出る文 | すること |
+| PR に出る節 | すること |
 |---|---|
-| 「CLAUDE.md の読み込み（人が足す）」 | 案内の 1 行を、案件の `CLAUDE.md` に足す |
-| 「同期で入らないもの（人が足す）」 | 並んだ行を、案件のファイルに足す |
-| 成果物の作り直しが「自動で作り直せなかった」 | 書かれた手順で作り直し、PR に足す（コマンドは下の補足） |
 | 衝突 | どちらを残すかを決める。汎用版の版は `.harness/conflicts/` にある。取り込むなら手で合わせ、`.harness/conflicts/` を消す |
+| CLAUDE.md の読み込み | 案内の 1 行を、案件の `CLAUDE.md` に足す |
+| 同期で入らないもの | 1 行ずつ読み、案件に当たる行だけに対応する。全部を写さない（次の表） |
+| 設計の承認に効く変更 | 物理名の決まりに合わない表を改訂で直すか、残す理由を書く。残すと、設計の承認の検査が止まる |
+| テストの確定の一覧 | 期待値が決まっているテストを、書かれたコマンドで確定し、PR に足す。どれを確定するかは人が決める |
+| 成果物の作り直し | 「自動で作り直せなかった」なら、手で作り直して PR に足す（コマンドは下の補足）。`ModuleNotFoundError` とあれば、先に依存を足す（次の手順）。「成果物を移さず、作り直していない」なら、先に目録の衝突を解く |
+| 成果物の置き場所を変えた | 共有の場のフォルダを同じ構成にする。開いている文書の PR には `main` を取り込む。共有した Pages の URL を張り直す |
+| 古い生成物を消した | 消えた物の一覧に、人が取った控えが無いかを見る。あれば、書かれた `git checkout` で戻す |
+| 人が置いたファイルを残した | 要る物は合うフォルダへ移し、要らない物は消す |
 
-**6. PR をマージする**
+「同期で入らないもの」に出る行は、次のように分ける。
+
+| 出る行 | 足すか |
+|---|---|
+| `.github/CODEOWNERS` に `lead-policy.yaml` の行を足す | 足す。案件リードの権限の値を変える PR が、PM の確かめに回る |
+| `docs/00-project/lead-policy.yaml` を置く | ふだんは置かない。無ければ、`main` へのマージは人の承認を待つ。権限を変えると PM が決めた案件だけ、決めた行だけを書く |
+| 例にある `W12: notify` | そのまま写して足さない。CI に合格しただけで `main` に入るようになり、人の承認を待つ守りが無くなる |
+| 枝 `lead/records` | 足す行ではない。枝の保護か、マージの後の自動の削除を設定した案件だけ、この枝をその設定から外す |
+
+**6. 依存が増えた版なら、依存を足す**
+
+汎用版の `payload/pyproject.toml` の `dev` に、案件の `pyproject.toml` に無い物があるかを見る。あれば、マージの前に[同期のブランチで足す](#s-依存が増えたとき-pyproject-toml-は同期しない)。
+
+**7. CI の合格を見て、PR をマージする**
 
 <div class="check" markdown="1">
 
 - 作り直されたスライドは、開いて表の重なりを見る。同期での作り直しは、PowerPoint で高さを測らない
 - 作り直しで崩れのエラーが残った物は、PR に挙がっている
-- 依存が増えた版なら、[依存を足す](#s-依存が増えたとき-pyproject-toml-は同期しない)
 
 </div>
 
@@ -103,7 +120,11 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run       # 差
 uv run python bin/sync_projects.py --repo SAS-Sasao/{name}                 # ブランチ・コミット・push・PR
 ```
 
-```bash 案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで）
+同期のブランチは GitHub の上にある。手元の案件のリポジトリで、先にそのブランチへ移る。
+
+```bash 案件のリポジトリ（自動で作り直せなかったとき）
+git fetch origin
+git switch {同期のブランチ}
 uv run python tools/render.py --office-fit off
 git add -A deliverables .harness/made-files.txt
 git commit -m "docs: 同期の後の成果物の作り直し"
@@ -114,7 +135,7 @@ git push origin HEAD
 uv run python tools/visual_check.py --changed-from origin/main --engine libreoffice
 ```
 
-画像の確かめは、既定では LibreOffice で描く。本物の Office で見るときは `--engine office` を付ける。道具が変わる同期では全部の文書が対象になり、時間がかかる。
+画像の確かめは、既定では LibreOffice で描く。本物の Office で見るときは `--engine office` を付ける。道具が変わる同期では全部の文書が対象になり、時間がかかる。案件の CI は、形式の組ごと（xlsx は 3 つ）の job に分けて回す。
 
 </details>
 
@@ -176,14 +197,25 @@ uv run python tools/spec_check.py | grep "改版の記録"
 
 <p class="scene" markdown="1">場面: 汎用版で依存が増えた。`pyproject.toml` は案件を作るときに 1 度だけ写すので、同期では入らない。</p>
 
-**1. 同期の PR をマージする**
+同期の PR をマージする前に、同じブランチで足す。足さないと、作り直しと道具のテストが `ModuleNotFoundError` で落ち、必須の `test` に合格しない。
 
-**2. 案件のリポジトリで依存を足す**
+**1. 同期のブランチに移る**
 
-版は、汎用版の `payload/pyproject.toml` と同じにする。
+ブランチの名前は、同期の PR に出ている（`chore/harness-sync-{版}-{コミット}`）。
 
 ```bash 案件のリポジトリ
-uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2
+git fetch origin
+git switch {同期のブランチ}
+```
+
+**2. 依存を足す**
+
+版は、汎用版の `payload/pyproject.toml` と同じにする。もう入っている物は、打っても変わらない。案件で版を変えた物は、並びから外す。
+
+```bash 案件のリポジトリ
+uv add --dev pytest==9.2.0 pytest-bdd==9.0.1 pyyaml==6.0.5 openpyxl==3.1.5 \
+  gherkin-official==43.1.1 python-docx==1.2.0 xlrd==2.0.2 playwright==1.66.1 \
+  pymupdf==2.3 python-pptx==1.0.2 budoux==0.11.0
 uv run playwright install chromium
 ```
 
@@ -191,15 +223,41 @@ uv run playwright install chromium
 
 `docs/lists.yaml` と `docs/00-project/harness-feedback.yaml` が案件に無ければ、汎用版の `payload/docs/` から写す。`docs/documents.yaml` は同期で入るので、写さない。
 
+**4. 成果物を作り直す**
+
+`deliverables/` がある案件だけ打つ。
+
+```bash 案件のリポジトリ
+uv run python tools/render.py --office-fit off
+```
+
+**5. 同じブランチに commit して、push する**
+
+写したファイルがあれば、`git add` に足す。`deliverables/` が無い案件は、2 行目を打たない。
+
+```bash 案件のリポジトリ
+git add pyproject.toml uv.lock
+git add -A deliverables .harness/made-files.txt
+git commit -m "chore: 汎用版で増えた依存を足し、成果物を作り直す"
+git push origin HEAD
+```
+
+**6. PR の CI に合格したら、マージする**
+
 ## 案件の CI と毎晩の検査
 
-PR の検査は `ci.yml`、毎晩の検査は `nightly.yml` が回す。必須の検査は、まとめの `test` だけでよい。
+PR のテストは `ci.yml`、毎晩の検査は `nightly.yml` が回す。必須の検査は、まとめの `test` だけでよい。
+
+PR では、ほかに 2 つが回る。
+
+- `spec-check.yml`: 全部の PR。原本のつながりと、成果物が原本と合うかを見る
+- `visual-check.yml`: 文書・様式・描く道具を変えた PR。文書を描いて、見た目の崩れを見る
 
 | いつ | 回す物 | 回さない物 |
 |---|---|---|
 | ふだんの PR | 案件のテストの全部と、道具のテスト | 道具のテストの重いファイル・画面を通す試験 |
 | 同期の PR・道具の側のファイルを変えた PR・ラベル `full-test` を付けた PR・手で起動 | 案件のテストの全部と、道具のテストの全部 | 画面を通す試験 |
-| 毎晩（`main`） | 画面を通す試験（`tests/e2e/`）・道具のテストの全件・原本の検査。落ちたら Issue を立てる | LibreOffice・Chromium が要る試験は毎晩も飛ぶ |
+| 毎晩（`main`） | 画面を通す試験（`tests/e2e/`）・道具のテストの全件・原本の検査。落ちたら Issue を立てる | 道具のテストのうち、LibreOffice・Chromium が要る物 |
 
 画面を通す試験（`@e2e` と `tests/e2e/`）は、PR の前に手元で回し、結果を PR に書く。
 
@@ -213,7 +271,7 @@ PR の検査は `ci.yml`、毎晩の検査は `nightly.yml` が回す。必須�
 | 困ったとき | すること |
 |---|---|
 | `nightly` が、画面を通す試験で落ちる | `tests/e2e/` がある案件には、起動の台本 `docker/e2e-up.sh` を置く |
-| CI の新しい形が入らず、衝突に出た | 案件で `ci.yml` を書き換えている。`.harness/conflicts/.github/workflows/ci.yml` を元に、案件で足した段を `app` の job へ移す |
+| CI の新しい形が入らず、衝突に出た | 案件で `ci.yml` を書き換えている。CI は今までの形で動き続ける。`.harness/conflicts/.github/workflows/ci.yml` を元に、案件で足した段を `app` の job へ移す |
 | まとめの `test` が「web: 結果が無い」で落ちる | 書き換えた `ci.yml` に `web` の job が無い。job を足し、`test` の `needs` にも入れる |
 
 **道具のテストの全件を飛ばす晩**: `main` が、前に合格した版と同じ晩は飛ばす。実行の要約に、版と日が出る。原本の検査と画面を通す試験は、日付で結果が変わるので毎晩回す。
@@ -241,7 +299,7 @@ PR の検査は `ci.yml`、毎晩の検査は `nightly.yml` が回す。必須�
 
 ## Skill の一覧
 
-人が打つのは、「人が起動」に ○ がある物である。ほかは、AI のチームが中で使う。
+人が打つのは、「人が起動」に ○ がある物である。ほかは、AI のチームが中で使う。人が打っても動くが、ふだんは要らない。
 
 **汎用版のリポジトリ**
 
@@ -375,8 +433,8 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 | `[lead-guard]` で止められた | 人がいない間の守りである。受け箱に聞くか、人が対話で打つ。対話のセッションで出るなら、`! rm .claude/state/lead/active` で残った印を消す |
 | 検査（spec-check）でエラーが出た | 表の「検査」の記号で、見る所が分かる（下の表）。承認の検査なら、[承認の検査で止まったとき](#s-承認の検査で止まったとき) |
 | ループが `loop:blocked` で止まった | Issue のコメントの理由を読む。仕様の誤りなら設計に戻す。仕様は、実装の側で直さない |
-| `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（[手元](./guide-start.md#s-手元)） |
-| ヘッドレスの実行が、`git add`・`git commit` で「止めた（人を呼ぶ）」になった | 上と同じ理由で、許可が無視された。信頼するか、`--allowedTools` を渡して回し直す（[手元](./guide-start.md#s-手元)）。止まった回の作業はブランチに残る。人がコミット・push・ドラフトの PR を出してもよい |
+| `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（[ヘッドレスで回すとき](./guide-start.md#s-ヘッドレス-claude-p-で回すとき)） |
+| ヘッドレスの実行が、`git add`・`git commit` で「止めた（人を呼ぶ）」になった | 上と同じ理由で、許可が無視された。信頼するか、`--allowedTools` を渡して回し直す（[ヘッドレスで回すとき](./guide-start.md#s-ヘッドレス-claude-p-で回すとき)）。止まった回の作業はブランチに残る。人がコミット・push・ドラフトの PR を出してもよい |
 
 **文書がおかしい**
 
@@ -387,7 +445,7 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 | Pages に文書が出ない | `gh run list --workflow docs-pages.yml` で実行を見る。workflow が `main` に入っているか、Pages の設定が「GitHub Actions」かを確かめる |
 | Pages の配信が「参画者の表に、名前が架空である印が無い」で止まる | 下の[名前の印が無いとき](#s-名前の印が無くて-Pages-の配信が止まったとき) |
 
-**検査の記号**
+**検査の主な記号**
 
 | 記号 | 見る所 |
 |---|---|
@@ -398,6 +456,8 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 | G | Gherkin |
 | U | 単体テスト仕様 |
 | O | PJ の目標と運営 |
+
+ほかの記号の意味は、`templates/standards/check-levels.yaml` にある。
 
 ### 名前の印が無くて、Pages の配信が止まったとき
 
@@ -440,13 +500,15 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 
 **2. 再開する**
 
+次のコマンドは、opus で最長 3 時間・400 手番まで続く。使った分は、契約の利用枠から引かれる。短くするなら、`timeout` の秒と `--max-turns` を減らしてから打つ。
+
 ```bash 案件のリポジトリ
 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
 timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行は上限で止まった。続きから再開する" \
   --permission-mode acceptEdits --max-turns 400
 ```
 
-信頼していないフォルダでは、[手元](./guide-start.md#s-手元)の `--allowedTools` も付ける。対話で続けるときは、`/model opus` で統括のモデルをそろえる。
+信頼していないフォルダでは、[ヘッドレスで回すとき](./guide-start.md#s-ヘッドレス-claude-p-で回すとき)の `--allowedTools` も付ける。対話で続けるときは、`/model opus` で統括のモデルをそろえる。
 
 ## 見本
 

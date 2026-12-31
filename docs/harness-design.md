@@ -67,6 +67,7 @@ docs/
 │   ├── phases.yaml           フェーズの区切り
 │   ├── changes.yaml          変更管理台帳
 │   ├── revisions.yaml        改版の記録
+│   ├── test-results.yaml     テストの結果（テスト結果報告書の元）
 │   ├── environments.yaml     環境の記録（反映のたびに、インフラのチームが PR で書く）
 │   ├── lead/                 案件リードの受け箱・判断・指摘の台帳
 │   └── runs/                 実行の記録（YYYYMMDD-HHMM-{チーム}.yaml）
@@ -77,16 +78,17 @@ docs/
 │   ├── 03-system/            functional-requirements.yaml・nonfunctional-requirements.yaml・data-model.yaml・architecture.yaml・tech-stack.yaml
 │   ├── 04-plan/              plan.yaml・risks.yaml・estimate.yaml・test-plan.yaml・migration-plan.yaml・infra-policy.yaml
 │   └── shared/               inquiries.yaml・glossary.yaml
-└── 02-design/
-    ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）
-    ├── 01-functions/         functions.yaml・function-specs.yaml・batches.yaml
-    ├── 02-screens/           screens.yaml・reports.yaml・ui-parts.yaml
-    ├── 03-interfaces/        interfaces.yaml
-    ├── 04-data/              crud.yaml
-    ├── 05-modules/           modules.yaml
-    ├── 06-tests/             integration-tests.yaml・external-tests.yaml・system-tests.yaml・acceptance-tests.yaml
-    ├── 07-infra/             infra-design.yaml
-    └── 08-migration/         migration-design.yaml・migration-mapping.yaml・conversion.yaml・incompatibilities.yaml
+├── 02-design/
+│   ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）
+│   ├── 01-functions/         functions.yaml・function-specs.yaml・batches.yaml
+│   ├── 02-screens/           screens.yaml・reports.yaml・ui-parts.yaml
+│   ├── 03-interfaces/        interfaces.yaml
+│   ├── 04-data/              crud.yaml
+│   ├── 05-modules/           modules.yaml
+│   ├── 06-tests/             integration-tests.yaml・external-tests.yaml・system-tests.yaml・acceptance-tests.yaml
+│   ├── 07-infra/             infra-design.yaml
+│   └── 08-migration/         migration-design.yaml・migration-mapping.yaml・conversion.yaml・incompatibilities.yaml
+└── 03-operations/            operations.yaml・ops-procedures.yaml・user-manual.yaml・handover.yaml
 specs/                        AI が読む設計書（変えない: features/・design/{業務}/・unit/）
 poc/                          PoC のコード（凍結した仕様を通らない）
 ```
@@ -230,7 +232,7 @@ items:
 - PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す
 - 手元で `terraform apply`・`terraform destroy`・`vercel --prod` は hooks が止める
 - 承認する人の設定が無い環境では、承認を待たずに反映される。設定は[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)、確かめる道具は `tools/publish_keys.py`
-- 手元の hooks は、誤りを止めるためにある。最後の守りは、鍵の置き場（GitHub の environment の secret）と人の承認である（`.claude/HARNESS.md`「脅威の見方」）
+- 手元の hooks は、誤りを止めるためにある。最後の守り（壁）は、鍵の置き場（GitHub の environment の secret）と人の承認である（`.claude/HARNESS.md`「脅威の見方」）
 
 ## 9. 画面（UI/UX）
 
@@ -323,6 +325,31 @@ items:
 - `payload/tools/ci_shard.py` の目安の秒（SECONDS）と組の数（SHARDS）を見直す
 
 案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。目安の秒と実測が 2 倍以上・60 秒以上ずれたファイルは、組の job が実行の頁に知らせる（`ci_shard.py --measured`）。
+
+| いつ | workflow | 回すもの |
+|---|---|---|
+| PR（コードを含む） | `ci.yml` | 決まりの見張り（`quick` の job。`bin/ci_quick.py` の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと `spec_check`（`root` の job）・`payload/tests`（6 組に分けて同時に）・Chromium が要るテスト（`html` の job） |
+| PR（md と docs/ だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下と、入口の頁と図（`docs/index.html`・`docs/img/guide-entry*`）を変えた PR は全部を回す |
+| main への push（PR のマージ） | `ci.yml` | PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる |
+| 版を出すだけの PR（版・改版履歴・断片の削除だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす（中身は前の main への push で回っている） |
+| 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント） |
+| 手で起動と、ラベル `run-e2e` を付けた PR | `relayout-e2e.yml` | 成果物の置き場所を組み替える道具の E2E。公開の試しの案件を clone し、コミット済みの成果物と、PR の版で作り直した物を比べる。長いので、ふだんの PR では回らない |
+
+- **必須の検査**: `ci.yml` のまとめの job `test` だけである。テストを飛ばしたときも結果を返す。main の枝の保護は、最新との取り込みを求めない（strict でない。2026-12-25 に確かめた）
+- **古い実行**: PR に積み直すと、同じ PR の古い実行は打ち切る。main の実行と `nightly.yml` は打ち切らない。main は、走っている間に来た push が待ちに入り、待ちの古いものだけが新しいものに置き換わる
+- **断片**: `changes` の job は `bin/release.py check` で、改版履歴の断片と版の決まりを見る。PR は版と改版履歴を触らず、`docs/changes/` に断片を置く。区切りで版を出す PR が断片を集める（[docs/changes/README.md](./changes/README.md)）。版と改版履歴の行を取り合わないので、PR は取り込み直さずに並べてマージできる
+- **並べてマージする前提**: main の枝の保護が「最新との取り込み」を求めないことである。GitHub の merge queue は、個人の持つリポジトリでは使えない（公式は組織の持つ公開リポジトリと書く）。そのため、main への push の CI で後から拾う
+
+### 13.1 環境に依るテスト
+
+`payload/tests` の目印と、回る場所は次のとおりである。飛んだ理由は `pytest -rs` で出る。
+
+| 目印 | 要るもの | 回る場所 |
+|---|---|---|
+| `needs_libreoffice` | LibreOffice と日本語のフォント | nightly・手元 |
+| `needs_chromium` | Playwright の Chromium | PR（`html` の job）・nightly・手元 |
+| `needs_trial` | 公開の試しの案件の clone（ホームの `growthnow-trial-app`） | nightly・手元 |
+| `needs_office` | Windows の本物の Office（PowerPoint・Word・Excel） | 手元だけ（CI と nightly では回らない） |
 
 <details class="history" markdown="1">
 <summary>経緯（決めたことと日付）</summary>

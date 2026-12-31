@@ -62,7 +62,7 @@
 | 4 | 案件・PM | **[要件定義チーム](./guide-req.md)**: 要件定義書一式を作る | `/req-team` |
 | 5 | 案件・PM | **[人が確かめる](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認)**: 要件定義が一通りできたか。足りなければ設計チームは止まる。客先の承認の記録を残したいときだけ、タグ `req/vN` を打つ（Actions の `req-release`） | `uv run python tools/spec_check.py --ready design` |
 | 6 | 案件・設計の担当 | **[設計チーム](./guide-design.md)**: 基本設計・詳細設計・テストの仕様を作る | `/design-team` |
-| 7 | GitHub・PM と業務の担当 | **[人が承認する](./guide-design.md#s-仕様書の承認と凍結)**: 設計を承認し、仕様書を凍結する（実装が読む版を固定する。タグ `spec/vN`）。越えるまで実装は始まらない | Actions の `spec-release` |
+| 7 | GitHub・設計の担当・PM・業務の担当 | **[人が承認する](./guide-design.md#s-仕様書の承認と凍結)**: 設計を承認し、仕様書を凍結する（実装が読む版を固定する。タグ `spec/vN`）。越えるまで実装は始まらない | Actions の `spec-release` |
 | 8 | 案件・Actions | **[実装チーム](./guide-build.md)**: 開発の環境を用意し、テスト → 実装 → レビュー → エビデンスの輪を回す | Issue にラベル `loop:run`（手元なら `/build-loop`） |
 | 9 | GitHub・PM | **[人が承認する](./guide-build.md)**: 受入（できた物を確かめて受け取る）。画面を通す試験のエビデンスを見て決める | PR の承認 |
 | 10 | インフラ・インフラの担当 | **[インフラのチーム](./guide-infra.md)**: 環境の設計と IaC を書き、plan をレビューする | `/infra-team` |
@@ -186,7 +186,8 @@ Actions で実装のループを回すなら、[Claude の GitHub App](https://g
 
 <div class="check" markdown="1">
 
-- アプリの設定は、案件のリポジトリで `uv run python tools/publish_keys.py` を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない
+- アプリの設定は、案件のリポジトリで `uv run python tools/publish_keys.py --target poc`（AWS は `--target aws`）を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない
+- 上のコマンドは、environment の secret と変数がそろっているかを見ない。GitHub の設定の画面で、表の名前と比べる
 - 承認する人を置けるかは、GitHub のプランと公開範囲で違う。設定の手順と、置けないときの代わりは、案件の `.claude/HARNESS.md` の「脅威の見方」にある
 
 </div>
@@ -308,14 +309,14 @@ PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを�
 
 記録を足した後に設計を直したら、検査からやり直す。
 
-PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。タグ `spec/v1` が付けば、設計の承認は終わりである。
+設計の担当、PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。タグ `spec/v1` が付けば、設計の承認は終わりである。
 
 ```bash 案件のリポジトリ
 gh workflow run spec-release -f version=1
 gh run list --workflow spec-release --limit 1
 ```
 
-エラーの直し方と、一部だけ先に凍結する形は[仕様書の承認と凍結](./guide-design.md#s-仕様書の承認と凍結)、この先は[実装](./guide-build.md)にある。
+エラーの直し方と、一部だけ先に凍結する形は[実行手順書](./runbook.md#s-設計を承認して-仕様書を凍結する)、この先は[実装](./guide-build.md)にある。
 
 ### 2 回目から
 

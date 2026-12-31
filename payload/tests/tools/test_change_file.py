@@ -433,6 +433,22 @@ def test_CH12_反映した後に影響の確かめの記録が無ければ_凍�
     assert [c for lv, c, *_ in CF.check(root, "spec") if lv == "error"] == ["CH12"]      # 別の中身を確かめた記録では通さない
 
 
+def test_凍結していない版を_反映した版に先に書いても_凍結の検査は飛ばせない(tmp_path):
+    root = lines(tmp_path)
+    approved(root)
+    reflect(root)
+    fixed(root, "spec/v9")
+    assert "影響の確かめ" in msgs(root, "spec")
+    root = case(tmp_path / "b", body={"changes": [BODY["changes"][0]], "master_values": []}, main=True)
+    approved(root)
+    fixed(root, "spec/v9")                 # 足すだけの変更を、入れずに版だけ書く
+    assert [c for lv, c, *_ in CF.check(root, "spec") if lv == "error"] == ["CH12"]
+
+
+def test_CH10_残す値にマスタの名前が無ければ止める(tmp_path):
+    assert "マスタ（fk）" in msgs(case(tmp_path, body={"master_values": [{"at": "EN-001", "keep": ["商品名"]}]}))
+
+
 def test_影響の確かめの記録は_影響の道具が記録を書き直しても残る(tmp_path):
     root = lines(tmp_path)
     approved(root)

@@ -22,7 +22,7 @@
   FA1 誰が・いつ・何のためにが、引けず書いてもいない / 範囲に書いた業務が無い
   FA2 原則が 6 つ以上・番号の重なりと欠け・根拠が無い / 前の版（最新の spec/vN と origin/main）と比べた番号の付け替え・使い回し・黙った削除
   FA3 確かめ方の無い原則・実在しないシナリオや UT・無い原則を指す行
-  FA4 凍結の後に、目的・原則・決まりが変わった（diff だけが出す。注記と名前の対応表の言い換えは数えない）。
+  FA4 凍結の後に、目的・原則・決まりが変わった・範囲の機能を足した・消した（diff だけが出す。注記と名前の対応表の言い換えは数えない）。
       凍結した版の project.yaml に範囲の設定があるときだけ比べる（設定を入れた後の、次の凍結から効く）
 """
 from __future__ import annotations
@@ -92,6 +92,9 @@ class Anchor:
 
     def functions(self) -> list[str]:
         return [f for g in self.m.businesses() if self.in_scope(g) for f in g["functions"]]
+
+    def all_functions(self) -> set[str]:
+        return {f for g in self.m.businesses() for f in g["functions"]}
 
     # -- 業務フローの手順
     def _flow(self) -> dict[str, list[tuple[dict, dict, str, list]]]:
@@ -412,28 +415,37 @@ def _lines(r: dict, key: str) -> list[str]:
 
 
 def changes(root, fns: list[str] | None = None) -> dict:
-    """最新の凍結の版と作業ツリーの、機能要件の差: {tag, note, items: [{fn, name, item, was, now}]}。"""
+    """最新の凍結の版と作業ツリーの、機能要件の差: {tag, note, items: [{fn, name, item, was, now}], skipped: [(機能, 比べなかった理由)]}。
+    比べるのは、どちらかの版で範囲に入っている機能。片方の版にしか無い機能は、item を「機能」、足した側・消した側の一言を now にする。"""
     root = pathlib.Path(root)
     tag = frozen_tag(root)
     if not tag:
-        return {"tag": None, "note": "凍結の版（spec/vN）が無い", "items": []}
+        return {"tag": None, "note": "凍結の版（spec/vN）が無い", "items": [], "skipped": []}
     old_scope = yaml.safe_load(_at(root, tag, "project.yaml") or "{}") or {}
     if not scope_of(old_scope.get("project")):
-        return {"tag": tag, "note": f"{tag} は範囲（anchor_businesses）の設定を入れる前の版なので比べない。次の凍結から比べる", "items": []}
+        return {"tag": tag, "note": f"{tag} は範囲（anchor_businesses）の設定を入れる前の版なので比べない。次の凍結から比べる", "items": [], "skipped": []}
     pairs = impact.rename_pairs(root)
-    now_a, items = load(root), []
+    now_a, items, skipped = load(root), [], []
     with Frozen(root, tag) as was_a:
-        for fid in was_a.functions():
-            if fns is not None and fid not in fns:
-                continue
-            old, new = was_a.row(fid), now_a.row(fid)
-            for key, name in ITEMS:
-                a, b = _lines(old, key), _lines(new, key)
-                same_a, same_b = ([impact._renamed(x, pairs) for x in v] for v in (a, b))   # 比べるときだけ、名前の対応表で言い換える
-                if sorted(same_a) != sorted(same_b):   # 並べ替えだけは変更に数えない
-                    items.append({"fn": fid, "name": new["name"], "item": name, "was": [x for x, y in zip(a, same_a) if y not in same_b],
-                                  "now": [x for x, y in zip(b, same_b) if y not in same_a]})
-    return {"tag": tag, "note": "", "items": items}
+        was_all, now_all = was_a.all_functions(), now_a.all_functions()
+        ours = list(dict.fromkeys(was_a.functions() + now_a.functions()))
+        for fid in ours if fns is None else fns:
+            if fid not in was_all and fid not in now_all:
+                skipped.append((fid, f"{tag} にも今の原本にも無い"))
+            elif fid not in ours:
+                skipped.append((fid, "範囲（anchor_businesses）の業務の機能でない"))
+            elif fid not in was_all or fid not in now_all:
+                said = f"{tag} に無い（凍結の後に足した）" if fid not in was_all else "今の原本に無い（凍結の後に消した）"
+                items.append({"fn": fid, "name": (now_a if fid in now_all else was_a).m.name(fid), "item": "機能", "was": [], "now": [said]})
+            else:
+                old, new = was_a.row(fid), now_a.row(fid)
+                for key, name in ITEMS:
+                    a, b = _lines(old, key), _lines(new, key)
+                    same_a, same_b = ([impact._renamed(x, pairs) for x in v] for v in (a, b))   # 比べるときだけ、名前の対応表で言い換える
+                    if sorted(same_a) != sorted(same_b):   # 並べ替えだけは変更に数えない
+                        items.append({"fn": fid, "name": new["name"], "item": name, "was": [x for x, y in zip(a, same_a) if y not in same_b],
+                                      "now": [x for x, y in zip(b, same_b) if y not in same_a]})
+    return {"tag": tag, "note": "", "items": items, "skipped": skipped}
 
 
 # ---------------------------------------------------------------- 実装の担当が読む出力
@@ -495,12 +507,17 @@ def _diff(root: pathlib.Path, fns: list[str] | None) -> int:
     res = changes(root, fns)
     if res["note"]:
         print(f"function_anchor: {res['note']}")
-    elif not res["items"]:
-        print(f"function_anchor: 凍結した版 {res['tag']} から、機能要件は変わっていない")
-    else:
+    elif res["items"]:
         print(f"FA4 凍結した版 {res['tag']} の後に、機能要件が変わっている（{len(res['items'])} 件。知らせるだけ）")
         for c in res["items"]:
-            print(f"- {c['fn']}（{c['name']}）の{c['item']}\n  - 凍結した版: {'／'.join(c['was']) or '（無い）'}\n  - いま: {'／'.join(c['now']) or '（無い）'}")
+            if c["item"] == "機能":
+                print(f"- {c['fn']}（{c['name']}）は、{c['now'][0]}")
+            else:
+                print(f"- {c['fn']}（{c['name']}）の{c['item']}\n  - 凍結した版: {'／'.join(c['was']) or '（無い）'}\n  - いま: {'／'.join(c['now']) or '（無い）'}")
+    elif fns is None or len(res["skipped"]) < len(fns):
+        print(f"function_anchor: 凍結した版 {res['tag']} から、機能要件は変わっていない")
+    for fid, why in res["skipped"]:
+        print(f"function_anchor: {fid} は比べていない。{why}")
     return 0
 
 

@@ -451,6 +451,10 @@ def _keeps(doc: dict) -> dict[str, list[str]]:
     return out
 
 
+def _label(master: str, name: str) -> str:
+    return name if name.startswith(master) else f"{master}の{name}"
+
+
 def _live_from_master(doc: dict, src: Source) -> dict[str, list[str]]:
     """残すと決めた値を、今のマスタから出している画面・帳票・連携 {番号: [値の名前]}。残す先のデータか、それにつながるデータの項目も出す物だけ。"""
     keep = _keeps(doc)
@@ -476,8 +480,7 @@ def _live_from_master(doc: dict, src: Source) -> dict[str, list[str]]:
             for n, names in keep.items():
                 for name in names:
                     if t == n and c == name or re.search(rf"コードと{re.escape(name)}|^{re.escape(name)}", s(x.get("format"))):
-                        label = name if name.startswith(n) else f"{n}の{name}"
-                        if label not in out.setdefault(i, []):
+                        if (label := _label(n, name)) not in out.setdefault(i, []):
                             out[i].append(label)
     return {i: v for i, v in out.items() if v}
 
@@ -518,8 +521,9 @@ def _tests(ids, src: Source) -> tuple[int, int]:
     return scenarios, units
 
 
-def effects(root, doc: dict, src: Source | None = None) -> list[tuple[str, list[str], str]]:
-    """影響する所 [(種類, [対象の名前], 変わること)]。機能の番号でつながる所と、残す値を今のマスタから出している所の両方。"""
+def effects(root, doc: dict, src: Source | None = None, each: bool = False) -> list[tuple[str, list[str], str]]:
+    """影響する所 [(種類, [対象の名前], 変わること)]。機能の番号でつながる所と、残す値を今のマスタから出している所の両方。
+    シートと台帳では種類ごとに 1 行にまとめ、each なら変わることが同じ物ごとに分ける。"""
     root = pathlib.Path(root)
     src = src or Source(root)
     ids: dict[str, list[int]] = {}
@@ -528,6 +532,7 @@ def effects(root, doc: dict, src: Source | None = None) -> list[tuple[str, list[
             ids.setdefault(rid, []).append(i)
     same = {s(x): s(u.get("reason")) for u in _dicts(doc.get("unchanged")) for x in _list(u.get("at"))}
     shown, linked = _live_from_master(doc, src), _linked(ids, src)
+    order = [_label(n, name) for n, names in _keeps(doc).items() for name in names]
     out: list[tuple[str, list[str], str]] = []
 
     def put(kind: str, by: dict[str, list[str]]) -> None:
@@ -536,14 +541,14 @@ def effects(root, doc: dict, src: Source | None = None) -> list[tuple[str, list[
 
     for prefix, kind in KINDS:
         by: dict[str, list[str]] = {}
-        for i in sorted(set(shown) | set(linked)):
-            if not i.startswith(f"{prefix}-") or i in same:
-                continue
-            if i in shown:
-                what = "・".join(shown[i]) + ("を、残した値から送る" if prefix == "IF" else "を、残した値から出す")
-            else:
-                what = f"変更 {'・'.join(map(str, linked[i]))} の決まりに合わせる"
-            by.setdefault(what, []).append(src.name(i))
+        mine = [i for i in sorted(set(shown) | set(linked)) if i.startswith(f"{prefix}-") and i not in same]
+        values, links = [i for i in mine if i in shown], [i for i in mine if i not in shown]
+        for group in ([[i] for i in values] if each else [values] if values else []):
+            seen = {x for i in group for x in shown[i]}
+            by.setdefault("・".join(x for x in order if x in seen) + ("を、残した値から送る" if prefix == "IF" else "を、残した値から出す"), []).extend(map(src.name, group))
+        for group in ([[i] for i in links] if each else [links] if links else []):
+            nos = sorted({n for i in group for n in linked[i]})
+            by.setdefault(f"変更 {'・'.join(map(str, nos))} の決まりに合わせるかを見る", []).extend(map(src.name, group))
         put(kind, by)
     kept: dict[str, int] = {}
     for m in _dicts(doc.get("master_values")):
@@ -612,7 +617,7 @@ def show(root, cid: str) -> str:
             ("決めてほしいこと", "questions", lambda q: f"{s(q.get('ask'))} → 案: {s(q.get('propose'))}")):
         if _dicts(doc.get(key)):
             out += ["", f"### {title}", ""] + [f"- {form(x)}" for x in _dicts(doc[key])]
-    out += ["", "### 影響する所", ""] + [f"- {k}: {'・'.join(names)} — {what}" for k, names, what in effects(root, doc, src)]
+    out += ["", "### 影響する所", ""] + [f"- {k}: {'・'.join(names)} — {what}" for k, names, what in effects(root, doc, src, each=True)]
     out += ["", "### 承認と反映", "", line("判断", row.get("decision"))]
     out += [line(f"{label}の承認", " ".join(x for x in (s(row.get(f"approved_{side}_by")), s(row.get(f"approved_{side}_on"))) if x)) for side, label in CL.APPROVALS]
     out += [line("承認した版", row.get("approved_commit")), line("反映した版", row.get("fixed_version"))]

@@ -163,7 +163,7 @@ def hints(plan: dict, project: pathlib.Path) -> str:
         out.append("- `.github/CODEOWNERS` に `/docs/00-project/lead-policy.yaml @{PM のアカウント}` を足す（案件リードの権限の値を守る）")
     if not (project / "docs/00-project/lead-policy.yaml").is_file():
         out.append("- 案件リードの権限を変える案件だけ、`docs/00-project/lead-policy.yaml` を置く"
-                   "（例: main へのマージを CI 合格なら任せる `W12: notify`。受け箱に PR のコメントで答えるなら `approvers`）。"
+                   "（例: CI と承認者の合格があれば main へのマージを任せる `W12: notify`。受け箱に PR のコメントで答えるなら `approvers`）。"
                    "無ければ既定（main へのマージは人を待つ）")
     if ".claude/skills/lead/SKILL.md" in plan["actions"]["add"]:
         out.append("- 案件リードは判断の記録と受け箱を枝 `lead/records` に積み、ドラフトの PR を 1 本開いたままにする。"

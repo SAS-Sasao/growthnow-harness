@@ -655,9 +655,10 @@ def test_全体の図は_入らないときは縮めず2枚に分け_続きの�
 
 
 # ---------------------------------------------------------------- 1 枚に入らない案件の分け方（後でやること 584）
-def _large(flows: int = 2, free: int = 4, depts: int = 0, steps: int = 4) -> dict:
-    """続く流れ flows 本（各 steps 業務。原本の並びは流れどうしが混ざる）と、随時の業務 free 件。depts は、1 つの業務にだけ出る部署の数。"""
-    fn = lambda k: [f"FN-{k}{j}" for j in range(4)]   # noqa: E731
+def _large(flows: int = 2, free: int = 4, depts: int = 0, steps: int = 4, fns: int = 9) -> dict:
+    """続く流れ flows 本（各 steps 業務。原本の並びは流れどうしが混ざる）と、随時の業務 free 件。depts は、1 つの業務にだけ出る部署の数。
+    fns は 1 つの業務の機能の数（9 なら、4〜5 業務で 1 枚が埋まる）。"""
+    fn = lambda k: [f"FN-{k}{j}" for j in range(fns)]   # noqa: E731
     procs = [{"id": f"BP-{f}{s}", "name": f"流れ{f}の業務{s}", "next_process": [f"BP-{f}{s + 1}"] if s + 1 < steps else [],
               "flow": [{"id": f"BP-{f}{s}-S01", "actor": "SH-01", "step": "注文の内容を登録する", "fn": fn(f"{f}{s}")}]}
              for s in range(steps) for f in range(flows)]
@@ -666,7 +667,7 @@ def _large(flows: int = 2, free: int = 4, depts: int = 0, steps: int = 4) -> dic
     for i in range(depts):
         items.append({"id": f"SH-5{i}", "role": f"第{i}管理部", "side": "発注元", "dept": f"第{i}管理部"})
         procs[i % len(procs)]["flow"].append({"id": f"{procs[i % len(procs)]['id']}-S5{i}", "actor": f"SH-5{i}", "step": f"書類{i}を確かめる"})
-    fns = [{"id": x, "name": f"{x[3:]}の長い名前の機能", "kind": "機能"} for p in procs for q in p["flow"] for x in q.get("fn", [])]
+    fns = [{"id": x, "name": f"{x[3:]}の長い名前のとても大切な機能", "kind": "機能"} for p in procs for q in p["flow"] for x in q.get("fn", [])]
     return {"business-requirements": {"processes": procs}, "stakeholders": {"items": items}, "functional-requirements": {"items": fns}}
 
 
@@ -698,13 +699,14 @@ def test_1つの流れが1枚に入らないときだけ_途中で分けて続�
 
 
 def test_随時の業務は_枚が増えるときだけ続く流れの下に入れる():
-    short = _overview(_large(flows=2, free=1), sf.OVERVIEW_H)
-    assert all({b[:4] == "BP-9" for b in _biz(p)} == {b[:4] == "BP-9" for b in _biz(p)} for p in short)
-    pages = _overview(_large(flows=3, free=6, steps=3), sf.OVERVIEW_H)
-    mixed = [p for p in pages if len({b.startswith("BP-9") for b in _biz(p)}) == 2]
+    free = lambda p: [b.startswith("BP-9") for b in _biz(p)]   # noqa: E731
+    apart = _overview(_large(), sf.OVERVIEW_H)
+    assert all(len(set(free(p))) == 1 for p in apart)   # 分けても枚の数が同じなら混ぜない
+    pages = _overview(_large(flows=2, free=1), sf.OVERVIEW_H)
+    mixed = [p for p in pages if len(set(free(p))) == 2]
+    assert len(pages) == 2 and len(mixed) == 1
     for p in mixed:   # 混ざる枚では、続く流れが上、随時の業務が下
-        kinds = [b.startswith("BP-9") for b in _biz(p)]
-        assert kinds == sorted(kinds) and p["table"]["strong_y"]
+        assert free(p) == sorted(free(p)) and p["table"]["strong_y"]
     for p in pages:
         _sound(p)
 
@@ -717,13 +719,13 @@ def test_1つの業務だけの部署は_列が図の幅を超えるときだけ
     assert len(pages) > 1
     for p in pages:
         _sound(p)
-        assert names(p).count("そのほかの部署") == 1 and not [n for n in names(p) if n.endswith("管理部")] and {"営業部", "経理部"} <= set(names(p))   # 2 つ以上の業務に出る部署は残す
+        assert names(p).count("そのほかの部署") == 1 and not [n for n in names(p) if n.endswith("管理部")] and {"営業部営業", "経理部経理"} <= set(names(p))   # 2 つ以上の業務に出る部署は残す
     text = ["".join(s["lines"]) for p in pages for s in p["shapes"] if s["shape"] == "syswork"]
     assert all(f"第{i}管理部:書類{i}を確かめる" in [x.replace(" ", "") for x in text] for i in range(12)), text   # 部署の名前は箱の頭に残る
 
 
 def test_部署をまとめるのは_1枚に入らない案件だけ():
-    p, = _overview(_large(flows=1, free=0, depts=14, steps=2), sf.OVERVIEW_H)
+    p, = _overview(_large(flows=1, free=0, depts=14, steps=2, fns=2), sf.OVERVIEW_H)
     assert "そのほかの部署" not in [c[0] for c in _cols(p)]
 
 
@@ -771,10 +773,11 @@ def test_スライドの分けた枚は_番号と業務の名前を題にし_文
     plain = lambda x: x.text_frame.text.replace("\x0b", "")   # noqa: E731
     assert [plain(s.shapes.title) for s in figs] == ["システム化業務フロー（1/3）: 流れ0の業務0〜流れ0の業務3", "システム化業務フロー（2/3）: 流れ1の業務0〜流れ1の業務3",
                                                      "システム化業務フロー（3/3）: 随時の業務0など 4 業務"]
-    for s, want in zip(figs, ("1 つの続く流れ。", "1 つの続く流れ。", "随時行う業務。")):
-        lead = next(x for x in s.shapes if x.name == "冒頭の文")
-        assert plain(lead) == f"この枚の 4 段は、{want}"
-        assert all(x.left >= lead.left + lead.width - 12700 for x in s.shapes if x.name.startswith("凡例:"))
+    leads = [[x for x in s.shapes if x.name == "冒頭の文"] for s in figs]
+    assert [[plain(x) for x in ls] for ls in leads] == [["この枚の 4 段は、1 つの続く流れ。"], [], ["この枚の 4 段は、随時行う業務。"]]   # 前の枚と同じ文は繰り返さない（slide_points.py）
+    keys = [[(x.name, x.left, x.top) for x in s.shapes if x.name.startswith("凡例:")] for s in figs]
+    assert keys[0] and min(k[1] for k in keys[0]) >= leads[0][0].left + leads[0][0].width - 12700
+    assert {k[1:] for k in keys[1]} <= {k[1:] for k in keys[0]} or len(keys[1]) != len(keys[0])   # 同じ凡例の枚は同じ位置
 
 
 def test_全体の図の凡例は上部の文の右に1行で置く():

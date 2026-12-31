@@ -24,7 +24,7 @@ class Page:
     def screenshot(self, path, **kw):
         if self.context.broken:
             raise RuntimeError("撮れない")
-        open(path, "wb").write(b"png")
+        open(path, "wb").write(repr(kw.get("timeout")).encode())      # 渡された時間の上限を写しに残す
 
 
 ALL = []
@@ -141,6 +141,34 @@ def test_撮れなくても_試験の結果と落ちた理由は変えない(tmp
     got, _ = run(tmp_path, CASES, "-k", "撮れない")
     assert got.returncode == 1 and "もとの理由" in got.stdout and "画面の写しを撮れない" in got.stdout
     assert "INTERNALERROR" not in got.stdout + got.stderr
+
+
+def test_写しを撮る時間に_上限を付ける(tmp_path):
+    """固まった画面を待ち続けて、job の時間切れで写しも記録も残らない形にしない。"""
+    _, shots = run(tmp_path, CASES, "-k", "test_落ちる")
+    assert shots and all((tmp_path / "shots" / s).read_text() == "10000" for s in shots), shots
+
+
+def test_画面の一覧が読めない入れ物があっても_試験の実行は壊れない(tmp_path):
+    cases = """
+from playwright import sync_api
+from playwright.sync_api import Browser
+
+class Dead(sync_api.Context):
+    @property
+    def pages(self):
+        raise RuntimeError("閉じた入れ物")
+
+def test_一覧で落ちる():
+    broken = Browser().new_context()
+    del broken.pages
+    broken.__class__ = Dead
+    Browser().new_page()
+    assert False, "もとの理由"
+"""
+    got, shots = run(tmp_path, cases)
+    assert got.returncode == 1 and "もとの理由" in got.stdout and "画面の写しを撮れない" in got.stdout, got.stdout + got.stderr
+    assert "INTERNALERROR" not in got.stdout + got.stderr and len(shots) == 1
 
 
 def test_長い試験の名前でも_ファイルの名前にできる(tmp_path):

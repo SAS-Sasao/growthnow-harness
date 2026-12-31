@@ -1,6 +1,7 @@
 """汎用版の側の「始める前に main の最新を取り込む」（インフラ・ルートの Skill、管理コマンドの知らせ、同期の PR の案内）。"""
 from __future__ import annotations
 
+import ast
 import json
 import os
 import pathlib
@@ -64,6 +65,24 @@ def test_インフラの_hook_は_承認と鍵と変数の書き込みを止め�
                 "gh api repos/o/r/actions/variables", "gh run list", "git commit -m 'gh variable set は人がする'",
                 "grep -rn 'gh variable set' .claude", "python3 tools/gh_rest.py pr-view 1"):
         assert decision(cmd) == "allow", cmd
+
+
+def test_インフラの_hook_は_アプリの_hook_と同じ例を止めて通す():
+    """承認と設定の守りの例は、アプリの試験の一覧（APPROVALS・READS）を正にする。片方だけ抜ける形を作らない。"""
+    tree = ast.parse((ROOT / "payload/tests/tools/test_publish_keys.py").read_text(encoding="utf-8"))
+    lists = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
+             if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("APPROVALS", "READS")}
+    hook = str(ROOT / "payload-infra/.claude/hooks/guard_bash.py")
+
+    def denied(cmd: str) -> bool:
+        inp = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}}
+        p = subprocess.run([sys.executable, hook], input=json.dumps(inp), capture_output=True, text=True,
+                           env=dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT / "payload-infra")))
+        assert p.returncode == 0, p.stderr
+        return bool(p.stdout.strip()) and json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+    assert [c for c in lists["APPROVALS"] if not denied(c)] == []
+    assert [c for c in lists["READS"] if denied(c)] == []
 
 
 def test_インフラとルートのSkillに始める前の段がある():

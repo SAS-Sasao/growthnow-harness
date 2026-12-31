@@ -365,3 +365,9 @@ def test_鍵を移す順と用意の手順は_同期で届く_HARNESS_に書く(
     readme = (ROOT / "payload-infra/README.md").read_text(encoding="utf-8")
     assert ".claude/HARNESS.md" in readme and "VERCEL_PLAN_TOKEN" in readme
     assert "HARNESS.md" in INFRA_PLAN.read_text(encoding="utf-8")
+
+
+def test_鍵を移す手順に_非公開の_Free_では進めないことを書く():
+    text = (ROOT / "payload-infra/.claude/HARNESS.md").read_text(encoding="utf-8")
+    section = text.split("## environment `poc-plan` の用意")[1].split("\n## ")[0]
+    assert "非公開の GitHub Free では" in section and "順 1 から進めない" in section

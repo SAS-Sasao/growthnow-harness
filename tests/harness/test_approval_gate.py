@@ -170,7 +170,7 @@ def all_workflows():
 
 
 PRODUCTION = [(path, name) for path, data in all_workflows() for name, job in data["jobs"].items() if reflects_production(job)]
-BYPASS = re.compile(r"always\(\)|failure\(\)|cancelled\(\)")
+STATUS_CHECK = re.compile(r"(always|success|failure|cancelled)\(\)")          # 前の失敗を無視できる条件の関数
 
 
 def test_本番へ反映する_job_を見つけている():
@@ -183,24 +183,25 @@ def test_本番の_job_は_資格を引き受ける前に承認の設定を確�
     job = data["jobs"][name]
     assert environment_of(job) == "production"
     assert job["permissions"] == {"contents": "read", "id-token": "write", "actions": "read"}
-    assert not BYPASS.search(str(job.get("if", "")))
+    assert not STATUS_CHECK.search(str(job.get("if", "")))
+    assert "defaults" not in job and "defaults" not in data          # 段を動かすシェルを差し替えて、失敗を消せないように
     steps = job["steps"]
     found = [i for i, s in enumerate(steps) if "tools/approval_gate.py" in str(s.get("run", ""))]
     assert len(found) == 1, found
     step = steps[found[0]]
     assert step["run"].strip() == "python3 tools/approval_gate.py --environment production"
     assert step["env"] == {"GH_TOKEN": "${{ github.token }}", "DEPLOY_APPROVAL": "${{ vars.DEPLOY_APPROVAL }}"}
-    assert "if" not in step and "continue-on-error" not in step
+    assert set(step) == {"name", "env", "run"}, sorted(step)          # if・shell・continue-on-error などを足させない
     # 資格を引き受ける段より前。その前にあってよいのは、コードと道具の取り出しと、デプロイの門番（job の最初の実行。test_deploy_gate）だけ
     creds = next(i for i, s in enumerate(steps) if "configure-aws-credentials" in str(s.get("uses", "")))
     assert found[0] < creds
     for before in steps[:found[0]]:
         assert str(before.get("uses", "")).split("@")[0] in ("actions/checkout", "astral-sh/setup-uv") \
             or "tools/deploy_gate.py check" in before.get("run", ""), before
-    # 確かめが落ちた後ろの段が動かない（証跡を残す段だけは別）
+    # 確かめが落ちた後ろの段が動かない。if は条件の中身を読み分けず、付けてよいのは証跡を残す段だけにする
     for after in steps[found[0] + 1:]:
         if str(after.get("uses", "")).split("@")[0] != "actions/upload-artifact":
-            assert not BYPASS.search(str(after.get("if", ""))) and "continue-on-error" not in after, after
+            assert not {"if", "continue-on-error"} & set(after), after
 
 
 @pytest.mark.parametrize("path", sorted({p for p, _ in PRODUCTION}))

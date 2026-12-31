@@ -335,6 +335,26 @@ APPROVALS = [
     "gh api -X PATCH repos/o/r/actions/variables/DEPLOY_APPROVAL -f value=branch-only",
     "gh api -X POST repos/o/r/environments/production/variables -f name=DEPLOY_APPROVAL",
     "gh api orgs/o/actions/variables -f name=DEPLOY_APPROVAL",
+    # 前置きの語があっても同じ
+    "env gh variable set X -b y", "env FOO=1 gh variable set X -b y", "command gh secret set A -b x",
+    "timeout 5 gh variable set X -b y", "timeout -s KILL 5 gh variable delete X", "nohup gh secret delete A",
+    "echo y | xargs gh variable set X -b", "if true; then gh variable set X -b y; fi",
+    "if gh variable set X -b y; then echo; fi", "for x in 1; do gh variable delete X; done", "{ gh secret set A -b x; }",
+    'echo "$(gh variable set X -b y)"',
+    "gh api -X POST graphql -f query='mutation { createEnvironment(input: {}) { clientMutationId } }'",
+    # curl の書き込みの指定（まとめ書きも）
+    "curl -F name=x https://api.github.com/repos/o/r/actions/variables",
+    "curl --form name=x https://api.github.com/repos/o/r/actions/variables",
+    "curl -d '{}' https://api.github.com/repos/o/r/actions/variables",
+    "curl --data='{}' https://api.github.com/repos/o/r/actions/variables",
+    "curl --data-urlencode name=x https://api.github.com/repos/o/r/actions/variables",
+    "curl --json '{}' https://api.github.com/repos/o/r/actions/variables",
+    "curl -T x.json https://api.github.com/repos/o/r/environments/production",
+    "curl -X PUT https://api.github.com/repos/o/r/environments/production",
+    "curl -fsSX DELETE https://api.github.com/repos/o/r/environments/production",
+    "curl -sXPATCH https://api.github.com/repos/o/r/actions/variables/A",
+    "curl -fsSd '{}' https://api.github.com/repos/o/r/actions/variables",
+    "curl --request=PUT https://api.github.com/repos/o/r/environments/production",
 ]
 READS = [
     "gh api repos/o/r/environments/poc", "gh api repos/o/r/actions/runs/1/pending_deployments", "gh secret list",
@@ -342,6 +362,13 @@ READS = [
     "uv run python tools/publish_keys.py", "grep -rn pending_deployments tools", "gh api repos/o/r/branches/main/protection",
     "gh api repos/o/r/rulesets", "gh ruleset list", "gh api graphql -f query='{ viewer { login } }'",
     "gh variable list", "gh variable get DEPLOY_APPROVAL", "gh api repos/o/r/actions/variables",
+    # curl の小文字の -f は、失敗を値で返す指定（書き込みではない）
+    "curl -f https://api.github.com/repos/o/r/actions/variables", "curl -fsS https://api.github.com/repos/o/r/environments",
+    "curl --fail -sSL -H 'Accept: application/vnd.github+json' https://api.github.com/repos/o/r/rulesets",
+    "curl -fsSo out.json https://api.github.com/repos/o/r/environments/production",
+    "curl -fsSX GET https://api.github.com/repos/o/r/environments",
+    "env gh variable list", "timeout 5 gh api repos/o/r/environments/production",
+    "if gh variable get A; then echo; fi",
 ]
 
 

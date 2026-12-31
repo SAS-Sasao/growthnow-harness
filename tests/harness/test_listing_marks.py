@@ -24,7 +24,6 @@ LISTS = {
     "ID の形": ("payload/tests/tools/test_id_shapes.py", "test_ID_の形は_id_shapes_だけに書く"),
     "成果物定義書の要点の欄": ("payload/tests/tools/test_deliverable_spec.py", "test_一覧の要点は全成果物にあり_どの列も1行に収まる"),
     "方法の ID": ("payload/tests/tools/test_id_shapes_methods.py", "test_方法の_ID_の一部をほかの形が読まない"),
-    "撮影の起動条件": ("payload/tests/tools/test_visual_check.py", "test_全部を撮る条件は_どれも_workflow_が起動する"),
     "YAML を直に読む所": ("tests/harness/test_source_yaml_entry.py", "test_PyYAML_を直に読み込むのは_入口と_理由を書いた所だけ"),
 }
 # 拾うが印を付けないもの: (ファイル, テスト): 理由
@@ -46,6 +45,8 @@ EXCLUDE = {
     ("payload/tests/tools/test_pj_dev.py", "test_開発計画に出る役割の名前は体制の表にあるものだけ"): "成果物を作って出力を見る",
     ("payload/tests/tools/test_review_sheet.py", "test_規模と_規模で割った値を_台帳にも集計にも取込の案にも出さない"): "出力の動き",
     ("payload/tests/tools/test_wbs_phases.py", "test_W12_は確かめの段の表にある"): "決まった 1 つの番号",
+    ("payload/tests/tools/test_visual_check.py", "test_見る道具が読み込む道具は_全部を撮る条件にある"):
+        "このファイルは読み込むだけで Chromium と Office の有無を調べ、手元で 13 秒かかる。撮影の起動条件は CI に任せる",
     ("tests/harness/test_dev_skills.py", "test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無ければ通る"): "この検査そのものを写しで回す（印を付けると入れ子になる）",
     ("tests/harness/test_new_and_sync.py", "test_作り直しで消した古い生成物は_全部の名前を_PR_の本文に出す"): "同期の出力の動き",
     ("tests/harness/test_new_and_sync.py", "test_作り直しで残った人のファイルは_全部の名前を_PR_の本文に出す"): "同期の出力の動き",

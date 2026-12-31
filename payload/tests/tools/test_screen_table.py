@@ -15,6 +15,7 @@ from pptx import Presentation  # noqa: E402
 import diagrams as dg  # noqa: E402
 import inquiries as INQ  # noqa: E402
 import render_slides as rs  # noqa: E402
+import screen_table  # noqa: E402
 import spec_check  # noqa: E402
 import subsystems as SS  # noqa: E402
 
@@ -640,3 +641,109 @@ def test_分けた版の_HTML_の対応の表も_原本の対応と一致する(
         assert set(re.findall(r"SC-\d+", text)) == set(FULL[f])                              # 別の版の画面も落とさない
         assert ("（別の版）" in text) == bool(set(FULL[f]) - here)
     assert f"{sum(1 for f in fns if set(FULL[f]) & here)} 件がこの版の画面に載る" in cap
+
+
+# ---------------------------------------------------------------- 行の無い版、TBD と書いた欄、社外・共通の注
+
+
+def test_HTML_画面も機能要件の行も無い版は_空の図を出さず_描けないと言う():
+    srcs = {"_subsystems_srcs": {FR: {"items": ITEMS, "screens": SCREENS}}}   # 分けた版の、行がまだ無いサブシステム
+    html = dg.render_figure("screen_map", _data([], items=[], **srcs), doc_id="DOC-R02", purpose="誰がどの画面を使うか")
+    assert "機能要件に想定の画面一覧が無い" in html and "<figure" not in html and "この図で分かること" not in html
+    only_fns = dg.render_figure("screen_map", _data([], items=ITEMS[:1], **srcs), doc_id="DOC-R02")   # 機能の行があれば、対応の表を出す
+    assert [h[0] for _, h, _ in html_tables(only_fns)] == ["ID"]
+
+
+TBD_ITEMS = [_fn("FN-001", "受注登録"), _fn("FN-002", "単価適用"), _fn("FN-003", "TBD"),
+             _fn("FN-010", "締め", no_screen="TBD"), _fn("FN-011", "出荷の一覧", "帳票", no_screen="未定")]
+TBD_PEOPLE = STAKEHOLDERS + [{"id": "SH-41", "role": "注文の担当者", "label": "TBD", "abbr": "TBD", "org": "TBD", "side": "発注元の取引先"}]
+TBD_SCREENS = [_sc("SC-01", "受注登録", ["SH-02"], fns=["FN-001", "FN-002", "TBD"], purpose="TBD"),
+               _sc("SC-02", "TBD", ["SH-01"], fns=["TBD"], summary="TBD（営業に確認）", group="TBD"),
+               _sc("SC-03", "Web 注文", ["SH-41"], fns=["FN-003"], purpose="TBD。")]
+
+
+def test_TBD_と書いた欄は_客先の表に_TBD_のまま出さない(tmp_path):
+    path = deck(tmp_path, screens=TBD_SCREENS, items=TBD_ITEMS, people=TBD_PEOPLE)
+    rows = screen_table_rows(path)
+    assert flat(rows["SC-01"]["機能要件"]) == "FN-001、FN-002、未定"           # 番号は名前に言い換えない
+    assert flat(rows["SC-02"]["機能要件"]) == "未定"
+    assert [flat(rows[i]["できること"]) for i in ("SC-01", "SC-02", "SC-03")] == ["未定"] * 3
+    assert flat(rows["SC-02"]["画面"]) == "未定" and flat(rows["SC-02"]["業務"]) == "受注"   # 組の名前が未定なら業務の名前
+    assert rows["SC-03"]["注文の担当者"] == "○" and "社外" in rows["SC-03"]                  # 呼び名と所属の TBD は使わない
+    m = map_rows(path)
+    assert m["FN-003"][0] == "未定" and m["FN-010"][1] == "未記入" and m["FN-011"][1] == "帳票"
+    assert "画面との対応が未記入: 1 件" in " ".join(band_notes(tmp_path / "out", FNT))
+    assert "TBD" not in all_text(path)
+    html = dg.render_figure("screen_map", _data(TBD_SCREENS, items=TBD_ITEMS, people=TBD_PEOPLE), doc_id="DOC-R02")
+    plain = re.sub(r"<[^>]+>", " ", html)
+    assert "TBD" not in plain and "画面との対応が未記入: 1 件" in plain
+    cells = next(r for _, h, rs_ in html_tables(html) if h[0] == "業務" for r in rs_ if links_in(r[-1]) == ["SC-01"])
+    assert links_in(cells[3]) == ["FN-001", "FN-002"] and cells[3].endswith("、未定")
+
+
+def test_業務の名前が_TBD_なら_組は_未定():
+    m = screen_table.build({"screens": [_sc("SC-01", "受注登録", ["SH-02"], bp="BP-05")]}, STAKEHOLDERS, [{"id": "BP-05", "name": "TBD"}])
+    assert [sc["group"] for sc in m["screens"]] == ["未定"]
+
+
+def test_検査_no_screen_が_TBD_なら_書いていないのと同じ(tmp_path):
+    msgs = [i["msg"] for i in spec_check.run(make(tmp_path, screens=TBD_SCREENS, items=TBD_ITEMS), None, False).items if i["code"] == "V5"]
+    assert sorted(re.search(r"FN-\d+", x).group() for x in msgs) == ["FN-010", "FN-011"]
+
+
+def test_検査の件数は_表の未記入の件数と合う(tmp_path):
+    items = [_fn("FN-001", "受注登録"), _fn("FN-030", "種類が空", ""), _fn("FN-031", "知らない種類", "バッチ"), _fn("FN-032", "古い種類", "画面"),
+             _fn("FN-033", "実績", "データ"), _fn("FN-034", "連携", "外部IF")]
+    scs = [_sc("SC-01", "受注登録", ["SH-02"], fns=["FN-001"])]
+    m = screen_table.build({"items": items, "screens": scs}, STAKEHOLDERS, PROCESSES)
+    msgs = [i["msg"] for i in spec_check.run(make(tmp_path, screens=scs, items=items), None, False).items if i["code"] == "V5"]
+    assert sorted(re.search(r"FN-\d+", x).group() for x in msgs) == ["FN-030", "FN-031", "FN-032"]
+    assert m["unfilled"] == len(msgs)
+
+
+def test_端末の欄が空の画面も_未定と出る表では件数に数える(tmp_path):
+    scs = [{**SCREENS[0], "device": []}, {**SCREENS[5], "device": ["TBD"]}]      # 2 つとも社内の表の画面
+    path = deck(tmp_path, screens=scs)
+    assert [flat(r["端末"]) for r in screen_table_rows(path).values()] == ["未定", "未定"]
+    assert "端末が未定の画面: 2 画面" in " ".join(band_notes(tmp_path / "out", TITLE))
+    html = dg.render_figure("screen_map", _data(scs), doc_id="DOC-R02")
+    assert "端末が未定の画面: 2 画面" in re.sub(r"<[^>]+>", "", html)
+    none = tmp_path / "none"                                                  # 端末の列を出さない表では、注も出さない
+    path = deck(none, screens=[{**SCREENS[0], "device": []}])
+    assert "端末" not in screen_table_rows(path)["SC-01"] and "端末が未定" not in all_text(path)
+    assert "端末が未定" not in dg.render_figure("screen_map", _data([{**SCREENS[0], "device": []}]), doc_id="DOC-R02")
+
+
+def test_別の版の画面だけに載る行は_灰色にしない(tmp_path):
+    srcs = SS.load(ss_case(tmp_path))
+    vw = SS.view(srcs, "SS-02")
+    data = {Path(k).stem: v for k, v in vw.items() if str(k).endswith(".yaml")}
+    data["_subsystems_srcs"] = srcs
+    html = dg.render_figure("screen_map", data, doc_id="DOC-R02")
+    styles = dict(re.findall(r'<tr([^>]*)><td><a href="#id-(FN-\d+)"', html)[i][::-1] for i in range(3))
+    assert styles["FN-002"] == "" and styles["FN-004"] == "" and "background" in styles["FN-005"]
+    base = {"id": "DOC-R02", "name": "システム要件定義書"}
+    m = yaml.safe_load((rs.SLIDES_DIR / "r02.yaml").read_text(encoding="utf-8"))
+    m.pop("checklists", None)
+    m["slides"] = [{"type": "chapter", "title": "機能要件"}, next(x for x in m["slides"] if x["type"] == "screens")]
+    _w(tmp_path, "solo/r02.yaml", m)
+    variant = SS.slide_variant({**base, "id": f"DOC-R02-{SS.short('SS-02')}", "subsystem": "SS-02"}, SS.load(tmp_path / "case"), {"documents": [base]})
+    path = rs.render(tmp_path / "case", tmp_path / "out", tmp_path / "solo/r02.yaml", rs.build_template(tmp_path / "t.pptx"), variant=variant)["path"]
+    assert {k: v[2] for k, v in map_rows(path).items()} == {"FN-002": False, "FN-004": False, "FN-005": True}
+
+
+@pytest.mark.parametrize("n", [1, 20], ids=["1 枚に収まる", "続きの枚に分かれる"])
+def test_社外と共通の表の注は_その枚の未定の画面を数える(tmp_path, n):
+    scs = []
+    for k in range(1, n + 1):
+        scs.append(_sc(f"SC-{100 + k}", f"注文の画面 {k}", ["SH-08", "TBD"], fns=["FN-001"], device=("TBD",)))
+        scs.append(_sc(f"SC-{200 + k}", f"認証の画面 {k}", ["SH-08", "TBD"], "ログイン・認証", device=("TBD",)))
+    path = deck(tmp_path, screens=scs)
+    got = pages(path, TITLE)
+    assert len(got) == 1 if n == 1 else len(got) > 2
+    for title, tables, slide in got:
+        count = sum(len(tb.table.rows) - 1 for tb in tables)
+        note = " ".join(flat(sh.text_frame.text) for sh in slide.shapes if sh.name == "詳細と注記")
+        assert f"（未定あり）の画面は、使う人の一部が未定: {count} 画面" in note, title
+        assert f"端末が未定の画面: {count} 画面" in note, title
+    assert sum(len(tb.table.rows) - 1 for _, tables, _ in got for tb in tables) == 2 * n

@@ -71,7 +71,7 @@ def test_AWS_の反映が承認まで待つのは_承認する人を設定した
     """infra-apply の aws は `environment: production` で待つ。承認する人の設定が無ければ、main へのマージだけで反映される。"""
     points = (DOCS / "guide-infra.md").read_text().split("\n## ", 1)[0]
     aws = [ln for ln in points.splitlines() if ln.startswith("- ") and "AWS" in ln]
-    assert len(aws) == 1 and "承認する人を設定" in aws[0] and "設定が無いと、" in aws[0]
+    assert len(aws) == 1 and re.search(r"承認(?:する人|者)を設定", aws[0]) and "設定が無いと、" in aws[0]
     assert "(./guide-start.md#s-GitHub-の-secret-と変数)" in aws[0]
 
 

@@ -7,6 +7,7 @@ import pytest
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 SKILLS = {p.parent.name: p for d in ("payload", "payload-infra", ".") for p in sorted((ROOT / d / ".claude/skills").glob("*/SKILL.md"))}
+APPROVER = r"承認(?:する人|者)"   # どちらの書き方でもよい
 INTO_MAIN = "(./guide-pj.md#s-手で直したファイルを-main-に入れる)"   # 人が直したファイルを main に入れる手順は、ここだけに書く
 WRITES = re.compile(r"(?m)^uv run python tools/\S+ [^\n]*(--(write|apply|record|init)\b|\b(set|apply|propose|merge|approve|init)\b)")   # 原本や台帳に書くコマンド
 PAGES = ["guide-pj", "guide-req", "guide-design", "guide-build", "guide-infra", "guide-migration", "guide-lead"]
@@ -107,7 +108,7 @@ def test_人がファイルを直す手には_main_に入れる手順へのリ�
         hands = steps(body)
         for i, (head, text) in enumerate(hands):
             by_hand = re.search(r"`[\w./-]+\.yaml`|`run\.deploy`", head) or WRITES.search(text)
-            assert not by_hand or any(INTO_MAIN in later or "この PR に足して" in later for _, later in hands[i:]), f"{title}: {head}"   # その手か、後の手
+            assert not by_hand or any(INTO_MAIN in later or re.search("文書を作り直して.*この PR に足して", later) for _, later in hands[i:]), f"{title}: {head}"   # その手か、後の手
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -116,7 +117,7 @@ def test_外へ出す設定に切り替える前に_承認する人と足りな�
     for title, body in scenes(page):
         if "run.deploy" in body:
             at = body.index("run.deploy")
-            assert "publish_keys.py" in body[:at] and "承認する人" in body[:at], title
+            assert "publish_keys.py" in body[:at] and re.search(APPROVER, body[:at]), title
             assert "(./runbook.md#s-特定の機能を実装して-テストする)" in body[:at], title
 
 
@@ -140,7 +141,7 @@ def test_インフラの場面は_承認する人_変数_チームの順に書�
         assert len(found) == 1, (what, found)
         return found[0]
 
-    approver = at("承認する人", lambda head, _: "承認する人を設定" in head and "`production`" in head)
+    approver = at("承認する人", lambda head, _: re.search(APPROVER + "を設定", head) and "`production`" in head)
     register = at("変数", lambda head, _: "secret と変数を登録" in head)
     team = at("チーム", lambda _, text: any(x.startswith("/infra-team") for x in typed(text)))
     apply = at("反映", lambda head, _: head.startswith("反映する"))
@@ -154,7 +155,7 @@ def test_インフラの場面は_承認する人_変数_チームの順に書�
 @pytest.mark.parametrize("page", ["guide-build", "guide-infra"])
 def test_本番へ出す決めには_承認する人の設定が条件だと書く(page):
     lines = [ln for ln in section((DOCS / f"{page}.md").read_text(encoding="utf-8"), "人が決めること").splitlines() if "本番" in ln]
-    assert lines and all("承認する人を設定" in ln for ln in lines)
+    assert lines and all(re.search(APPROVER + "を設定", ln) for ln in lines)
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -171,7 +172,10 @@ def test_改訂の場面は_承認の前に_影響の確かめの残りを見る
     names = re.search(r"(?m)^STAGE_NAMES = \((.+)\)$", (ROOT / "payload/tools/impact.py").read_text(encoding="utf-8"))[1]
     heads = steps(dict(scenes("guide-design"))["2 回目以降（改訂）"])
     look = next((i for i, (_, text) in enumerate(heads) if "impact.py --stage 単体テスト仕様 --record" in text), None)
-    assert look is not None and "OB5" in heads[look][1] and "--stage 受け入れ --record" in heads[look][1]
+    assert look is not None and "OB5" in heads[look][1]
+    # 変え忘れたシナリオの組は、受け入れの段でしか出ない。条件を付けず、枠の中で 2 つとも打つ
+    frame = re.search(r"(?ms)^```bash[^\n]*\n(.*?)^```", heads[look][1])[1]
+    assert "--stage 受け入れ --record" in frame and "--stage 単体テスト仕様 --record" in frame
     assert all(f'"{x}"' in names for x in re.findall(r"--stage (\S+) --record", heads[look][1]))
     assert look < next(i for i, (head, _) in enumerate(heads) if head.startswith("承認の検査と記録をしてから"))
 
@@ -180,14 +184,15 @@ def test_改訂の場面は_承認の前に_影響の確かめの残りを見る
 def test_頁に_困ったときの表があり_かぎ括弧の文は_道具が出す文と同じ(page):
     text = (DOCS / f"{page}.md").read_text(encoding="utf-8")
     tables = re.findall(r"(?m)^\| 困ったとき \| すること \|\n\|---\|---\|\n((?:\|.*\n)+)", text)
-    assert tables and max(len(t.splitlines()) for t in tables) <= 8
+    assert tables, "「| 困ったとき | すること |」の表が無い"
+    assert max(len(t.splitlines()) for t in tables) <= 8, "1 つの表は 8 行まで。場面を分ける"
     said = "".join(f.read_text(encoding="utf-8") for d in ("payload", "payload-infra") for pat in ("tools/*.py", ".github/workflows/*.yml", ".claude/skills/**/*.md")
                    for f in sorted((ROOT / d).glob(pat)))
     for row in "".join(tables).splitlines():
         cell = row.split("|")[1]
         for quote in re.findall(r"「([^」]+)」", cell) if re.search(r"と出(?:る|た|て)", cell) else []:
-            for part in re.split(r" … ", quote):
-                assert part.strip(" 件") in said, (page, quote)
+            for part in re.split(r" ?(?:…|[A-Z]{1,3}-\d+|\d+) ?", quote):   # 変わる所は「…」か、例の値で書く
+                assert part.strip(" 件") in said, f"{page}: 「{quote}」は道具が出す文に無い。変わる所は … と書く"
 
 
 def test_手で直したファイルを入れる手順は_文書の作り直しを飛ばさせない():

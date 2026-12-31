@@ -307,14 +307,13 @@ def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無
     assert code == 1 and "一覧への載せ忘れ" in err and "forgotten_label" in err, err
     # 落ちた理由の文が、足す場所を言う（要点の欄の書き忘れ・方法の ID を除かない形）
     write(work, schema.relative_to(work).as_posix(), plain)
+    shapes = work / "payload/tools/id_shapes.py"
+    commit(work, shapes.relative_to(work).as_posix(), shapes.read_text(encoding="utf-8") + '\nNEW_RE = re.compile(r"[A-Z]{2}-[0-9]{2}")\n')
+    # 定義は commit しない（templates の下を commit すると、数分かかる blank_templates --check まで回る。テストは作業中のファイルを読む）
     defs = work / "payload/templates/standards/deliverable-definitions.yaml"
     body, n = re.subn(r"(?m)^    short_purpose: .*\n", "", defs.read_text(encoding="utf-8"), count=1)
     assert n == 1
     defs.write_text(body, encoding="utf-8")
-    shapes = work / "payload/tools/id_shapes.py"
-    shapes.write_text(shapes.read_text(encoding="utf-8") + '\nNEW_RE = re.compile(r"[A-Z]{2}-[0-9]{2}")\n', encoding="utf-8")
-    sh("git", "add", "-A", cwd=work, check=True)
-    sh("git", "commit", "-q", "-m", "forgot", cwd=work, check=True)
     code, err = check()
     assert code == 1 and "deliverable-definitions.yaml" in err and "short_purpose" in err and "NOT_IN_METHOD" in err, err
 

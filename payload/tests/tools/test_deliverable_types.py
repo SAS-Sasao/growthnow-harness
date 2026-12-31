@@ -7,6 +7,8 @@
 import json
 import pathlib
 import re
+import shlex
+import subprocess
 
 import yaml
 
@@ -17,6 +19,12 @@ ALL = "全種類"     # どの文書にも当てる行の印
 DOC = re.compile(r"DOC-[A-Z]\d{2}(?:-[A-Z]+)?")
 CODE = re.compile(r"(?:VC\.)?[A-Z]{1,3}\d{1,2}(?:\.[^\s・|]+)?")
 TEST = re.compile(r"(test_\w+\.py)::(test_\w+)")
+# 配る決まりの一覧。行を消す・名前を変えるときは、ここも一緒に直す（同じ文書がほかの行にもあると、消えたことが目録との照合では分からない）
+THOUGHTS = [f"考え方 {n}" for n in range(1, 14)]
+TYPES = ["ER 図・テーブル定義書", "状態遷移図", "体制図", "業務フロー", "全体を見せる図", "関連図・構成図", "画面・機能の一覧", "設計書・仕様書・手順書の文",
+         "根拠・対応の表", "見積・金額", "WBS・線表", "一覧・台帳・レビューの記録", "アプリの画面", "説明の文書", "計画書・方針書", "スライド", "Excel", "画面で読む頁"]
+COMMAND = re.compile(r"grep -e [^`\n]*deliverable-types\.md")
+PART_ONLY = re.compile(r"\*\*最初に読むもの\*\*.*schemas\.md`(?: の「|（ある文書の分だけ）)")     # 原本の形の一部の節だけを読む担当（始めの 1 行に当たらない）
 SCHEMAS = re.compile(r"\.claude/skills/[a-z-]+/references/schemas\.md")
 
 
@@ -73,6 +81,30 @@ def test_止める検査の番号と試験は実在する():
     assert bad == [] and seen > 30
 
 
+def test_考え方と種類の行は_1_つも消えない():
+    assert [r[0] for r in rows()] == THOUGHTS + TYPES
+
+
+def pulled(text: str, doc: str) -> list[str]:
+    """指示に書いてある引くコマンドを、文書の番号を入れてそのまま打ち、返った行の先頭の欄を返す。"""
+    found = COMMAND.findall(text)
+    assert len(found) == 1, found
+    cmd = re.sub(r"\{文書の番号\}|DOC-[A-Z]\d{2}", doc, found[0])
+    assert doc in cmd, cmd
+    r = subprocess.run(shlex.split(cmd), cwd=ROOT, capture_output=True, text=True, encoding="utf-8")
+    assert r.returncode == 0, f"{cmd}: {r.stderr}"
+    return [ln.strip("| ").split(" | ")[0] for ln in r.stdout.splitlines()]
+
+
+def test_指示に書いた引くコマンドを打つと_考え方の全部とその文書の行が返る():
+    places = sorted(p for p in (ROOT / ".claude").rglob("*.md") if COMMAND.search(p.read_text(encoding="utf-8")))
+    assert len(places) >= 7, places
+    for p in places:
+        for doc in ("DOC-D26", "DOC-R01", "DOC-R05", "DOC-T01", "DOC-P03"):
+            want = [r[0] for r in rows() if ALL in r[1] or doc in DOC.findall(r[1])]
+            assert pulled(p.read_text(encoding="utf-8"), doc) == want and set(THOUGHTS) < set(want), p.name
+
+
 def test_番号で引くと要る行だけが返る():
     lines = PAGE.read_text(encoding="utf-8").splitlines()
     table = [ln for ln in lines if ln.startswith("| ")]
@@ -91,12 +123,13 @@ def test_作る担当とレビューの担当と統括の指示から読める()
     policy = json.loads((ROOT / ".claude/hooks/policy.json").read_text(encoding="utf-8"))["agents"]
     area = ("docs/01-requirements/", "docs/02-design/", "deliverables/")
     writers = {a for a, paths in policy.items() if any(p.startswith(area) for p in paths)}
-    direct = {"doc-visualizer", "req-reviewer", "design-reviewer"}
-    assert len(writers) > 15
+    defs = {a: (ROOT / f".claude/agents/{a}.md").read_text(encoding="utf-8") for a in policy}
+    # 図解とレビューの担当と、原本の形の一部の節だけを読む担当は、自分の定義に引くコマンドを持つ
+    direct = {"doc-visualizer", "req-reviewer", "design-reviewer"} | {a for a in writers if PART_ONLY.search(defs[a])}
+    assert len(writers) > 15 and {"test-planner", "migration-planner", "legacy-analyst"} <= direct
     for a in sorted(writers | direct):
-        text = (ROOT / f".claude/agents/{a}.md").read_text(encoding="utf-8")
-        via = [s for s in SCHEMAS.findall(text) if "deliverable-types.md" in "\n".join((ROOT / s).read_text(encoding="utf-8").splitlines()[:12])]
-        assert "deliverable-types.md" in text or (a not in direct and via), a
+        via = [s for s in SCHEMAS.findall(defs[a]) if COMMAND.search("\n".join((ROOT / s).read_text(encoding="utf-8").splitlines()[:12]))]
+        assert COMMAND.search(defs[a]) or (a not in direct and via), a
 
 
 def test_公開してよい書き方():

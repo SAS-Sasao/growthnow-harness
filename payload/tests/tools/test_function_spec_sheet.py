@@ -444,3 +444,18 @@ def test_URL_を混ぜた文を道具が折った結果に_検査は_1_件も出
         if any(LB.cell_breaks(cell, per)):
             bad.append((per, cell, LB.cell_breaks(cell, per)))
     assert len(bad) == 0, (len(bad), bad[:3])
+
+
+def test_薄い字の色が様式に無い案件でも_項目の名前を書ける(monkeypatch):
+    """様式（templates/style.yaml）を案件で直している・古い版のままの案件には color.repeat が無い。色の名前がそのまま入ると、
+    本を書く所で落ちる。"""
+    from openpyxl import Workbook
+
+    import doc_style as ST
+    old = dict(ST.load(), color={k: v for k, v in ST.load()["color"].items() if k != "repeat"})
+    monkeypatch.setattr(ST, "load", lambda path=None: old)
+    ws = Workbook().active
+    ws.cell(1, 1, "業務ルール")
+    ST.excel_repeat_labels(ws, 1, 3, 1)
+    assert ws.cell(2, 1).value == "業務ルール" and ws.cell(2, 1).font.color.rgb.endswith("56636F")
+    assert ST.is_repeat(ws.cell(2, 1)) and not ST.is_repeat(ws.cell(1, 1))

@@ -462,3 +462,29 @@ def test_reports_to_は体制図の線に使わないと決まりの文に書く
         lines = [ln for ln in (payload / rel).read_text(encoding="utf-8").splitlines() if "reports_to" in ln]
         assert lines and all("体制図の上下の線。" not in ln for ln in lines), (rel, lines)
         assert any("体制図の線には使わない" in ln for ln in lines), (rel, lines)
+
+
+def test_組に入っていない人の注記は_今ある注記の行に続けて_図を縮めない(tmp_path):
+    def build(extra: bool) -> Case:
+        c = Case()
+        c.pt("発注元", "経営層・決裁者", "経営層", count=1)
+        c.pt("発注元", "情報システム部（発注の窓口）", "情報システム部", count=9)
+        c.t("業務の担当", [c.p("発注元", r, r, count=8) for r in ["営業", "営業事務", "物流の事務", "経理", "品質保証・薬事"]])
+        c.t("連携先・関係する案件の持ち主", [c.p("発注元", r, r, count=3) for r in ["倉庫管理", "会計", "仕入と買掛の案件"]])
+        c.pt("開発側", "開発側の PM", "開発部", count=1)
+        c.pt("開発側", "開発側の要件定義チーム", "開発部", count=6)
+        c.pt("開発側", "開発側の設計チーム・実装チーム", "開発部", count=14)
+        c.pt("発注元の取引先", "病院の EDI の持ち主", "EDI で注文を出す病院", count=18)
+        c.pt("関係する外部", "いまのパッケージの保守の会社", "外部の会社", count=3)
+        c.p("発注元の取引先", "医療機関の注文の担当者", "医療機関", count=1500)
+        if extra:
+            c.p("発注元", "経理の課長", "経理", count=1)
+        return c
+
+    def shapes(prs) -> list:
+        return [(b.name, b.left, b.top, b.width, b.height) for b in boxes_of(prs.slides[0])]
+
+    _, plain = deck(tmp_path, build(False), "plain")
+    _, noted = deck(tmp_path, build(True), "noted")
+    assert "組に入っていない人: 1 人" in page_text(noted.slides[0])
+    assert shapes(noted) == shapes(plain)

@@ -246,3 +246,10 @@ def test_実際の手引きの図のある頁は全部_拡大の部品と中央�
     assert inline, "インラインの SVG の図がある頁が無い"
     assert "querySelectorAll('.fig, .cfig')" in fz.JS and "box.className" in fz.JS
     assert 'svg:not([aria-hidden="true"])' in fz.JS   # 記号だけを持つ隠れた svg を図と取り違えない
+
+
+def test_手引きの図は_拡大できる入れ物に入れる():
+    """`![](…)` で置いた図は幅が決まらず、スマホの幅で頁ごと横にはみ出す。`<p class="fig">` に入れると、幅に縮み、拡大もできる。"""
+    for path, text in build_docs.build().items():
+        if path.suffix == ".html":
+            assert "<img" not in re.sub(r'<p class="fig">.*?</p>', "", text, flags=re.S), path.name

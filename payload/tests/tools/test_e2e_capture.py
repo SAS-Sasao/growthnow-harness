@@ -27,9 +27,13 @@ class Page:
         open(path, "wb").write(b"png")
 
 
+ALL = []
+
+
 class Context:
     def __init__(self, broken=False):
         self.pages, self.broken = [], broken
+        ALL.append(self)
 
     def new_page(self):
         self.pages.append(Page(self))
@@ -51,13 +55,23 @@ class BrowserType:
 
 CASES = """
 import pytest
+from playwright import sync_api
 from playwright.sync_api import Browser, BrowserType
+
+@pytest.fixture(autouse=True)
+def 片付け():
+    # 前の試験の画面を残さない（残っている画面は、部品がそのまま撮る）
+    yield
+    for context in sync_api.ALL:
+        for p in list(context.pages):
+            p.close()
 
 @pytest.fixture
 def page():
     p = Browser().new_context().new_page()
     yield p
-    p.close()
+    if not p.is_closed():
+        p.close()
 
 def test_落ちる(page):
     Browser().new_page()

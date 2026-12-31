@@ -1,9 +1,15 @@
 """設計を回して凍結するまでに打つコマンドの順が、手順を書いた 3 つの頁で同じ。頁ごとに順が違うと、読む頁によって段が抜ける。"""
 import pathlib
+import re
+import sys
 
 import pytest
 
-DOCS = pathlib.Path(__file__).resolve().parents[2] / "docs"
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "payload/tools"))
+import source_yaml as yaml  # noqa: E402  YAML を読む入口はここだけ
+
+DOCS = ROOT / "docs"
 ORDER = (
     "```claude 案件のリポジトリ\n進めて\n```",             # 案件リードが、入口の確かめ・WBS の仮の行・設計チームの順に回す
     "tools/spec_check.py --release spec",
@@ -55,3 +61,25 @@ def test_AWS_の反映が承認まで待つのは_承認する人を設定した
     aws = [ln for ln in points.splitlines() if ln.startswith("- ") and "AWS" in ln]
     assert len(aws) == 1 and "承認する人を設定" in aws[0] and "設定が無いと、" in aws[0]
     assert "(./guide-start.md#s-GitHub-の-secret-と変数)" in aws[0]
+
+
+def test_コマンドの例の_feature_と_workflow_の入力は_実物で通る形():
+    """spec-release は、specs/features に無い名前を値 1 で止める。名前は「業務/機能」（specs/features からの形）で書く。"""
+    names, bad = [], []
+    for page in sorted(DOCS.glob("*.md")):
+        if page.name == "changelog.md":   # 出した版の記録は直さない
+            continue
+        for n, line in enumerate(page.read_text(encoding="utf-8").splitlines(), 1):
+            for quoted, plain in re.findall(r"""-f features=(?:["']([^"']*)["']|([^\s`]+))""", line):
+                names += [(f"{page.name}:{n}", x) for x in (quoted or plain).split()]
+            for args in re.findall(r"--features? ([^`#]+)", line):
+                names += [(f"{page.name}:{n}", x) for x in args.split(" -")[0].split()]
+            for flow, args in re.findall(r"gh workflow run ([\w-]+)([^`#]*)", line):
+                files = [p for d in ("payload", "payload-infra") if (p := ROOT / d / ".github/workflows" / f"{flow}.yml").exists()]
+                doc = yaml.safe_load(files[0].read_text(encoding="utf-8")) if files else {}
+                on = doc.get("on", doc.get(True)) or {}   # YAML 1.1 は on を真偽値に読む
+                inputs = (on.get("workflow_dispatch") or {}).get("inputs") or {} if isinstance(on, dict) else {}
+                bad += [f"{page.name}:{n} {flow} に入力 {k} が無い" for k in re.findall(r"-f (\w+)=", args) if k not in inputs]
+                bad += [] if files else [f"{page.name}:{n} workflow {flow} が無い"]
+    assert len(names) >= 3, names   # 読み取れなくなったら気づく
+    assert [f"{at} {x}" for at, x in names if not re.fullmatch(r"[^/\s]+/[^/\s]+", x)] + bad == []

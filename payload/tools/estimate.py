@@ -375,17 +375,28 @@ def sen_text(text: str) -> str:
     return _SEN_TEXT.sub(put, str(text))
 
 
+def price_in_sen(rows: list) -> bool:
+    """費用の表の「単価」の列を千円で書くか。数の単価があり、その全部が円で 1,000 の倍数のときだけ。
+    端数かドルの単価が 1 つでもあれば、列の全部を今のままにする（1 つの列に 2 つの単位を混ぜない）。"""
+    priced = [c for c in rows or [] if isinstance(c, dict) and num(c.get("unit_price")) is not None]
+    return bool(priced) and all(c.get("currency") != "USD" and num(c["unit_price"]) % 1000 == 0 for c in priced)
+
+
 def costs_shown(rows: list) -> list:
-    """客先向けの費用の一覧（汎用の表）。金額は千円の数、単価は円のまま。列の名前で単位が分かるように項目を言い換える。
+    """客先向けの費用の一覧（汎用の表）。金額は千円の数、単価は price_in_sen が決める。列の名前で単位が分かるように項目を言い換える。
     見積の費用の行（amount・unit_price）と、インフラ設計の月額の文（monthly）の両方を受ける。"""
     usd = any(isinstance(c, dict) and c.get("currency") == "USD" for c in rows or [])   # ドルの行がある表は、升に単位を書く
+
+    short = price_in_sen(rows)
 
     def one(c):
         if not isinstance(c, dict):
             return c
         out = {}
         for k, v in c.items():
-            if k == "unit_price" and not usd:
+            if k == "unit_price" and short:
+                out["unit_price_sen"] = v if num(v) is None else sen(num(v))
+            elif k == "unit_price" and not usd:
                 out["unit_price_yen"] = v
             elif k == "amount" and not usd:
                 out["amount_sen"] = v if num(v) is None else sen(num(v))

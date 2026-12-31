@@ -5855,7 +5855,7 @@ def r_money(deck, root, sec):
 # ---------------------------------------------------------------- ランニングの費用と総額（TCO）
 COST_CATS = ["初期費用", "クラウド利用料", "SaaS・ライセンス", "保守・運用", "回線・通信"]
 ENVS = ["本番", "検証", "開発", "PoC"]
-COST_COLS = ["分類", "項目", "環境", "単価", "数量・単位", "月額（千円）", "年額（千円）", "注"]   # 単価は円のまま
+COST_COLS = ["分類", "項目", "環境", "単価", "数量・単位", "月額（千円）", "年額（千円）", "注"]   # 単価の単位は升に書く（EST.price_in_sen）
 COST_W = [2.3, 2.8, 0.8, 1.5, 1.5, 1.3, 1.5, 0.5]
 COST_A = ["l", "l", "c", "r", "r", "r", "r", "c"]
 
@@ -5864,9 +5864,11 @@ def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _price(v, cur):
+def _price(v, cur, short=False):
     if not _num(v):
         return fmt_cell(v)
+    if short:
+        return f"{EST.sen(v)}（千円）"
     s = f"{v:,.4f}".rstrip("0").rstrip(".") if v != int(v) else f"{int(v):,}"
     return f"{s} {'USD' if cur == 'USD' else '円'}"
 
@@ -5878,6 +5880,7 @@ def cost_table(costs, assumptions):
     run = [c for c in costs if c.get("kind") in ("月額", "年額")]
     cats = [k for k in COST_CATS if any(c.get("category") == k for c in run)] + sorted({c.get("category", "—") for c in run} - set(COST_CATS))
     rows, strong, emph, notes, tbd_n = [], [], set(), [], 0
+    short = EST.price_in_sen(run)   # この表の単価が全部 1,000 円の倍数なら千円
     tm = ty = 0.0
     for cat in cats:
         sm = sy = 0.0
@@ -5893,7 +5896,7 @@ def cost_table(costs, assumptions):
                           + (f"（問合せ {c['inquiry']}）" if c.get("inquiry") else "")])
             qty = c.get("quantity")
             # 分類は最初の行だけに書く
-            rows.append([cat if j == 0 else "", c.get("item", ""), c.get("env", "—"), _price(c.get("unit_price"), c.get("currency")),
+            rows.append([cat if j == 0 else "", c.get("item", ""), c.get("env", "—"), _price(c.get("unit_price"), c.get("currency"), short),
                          (f"{fmt_cell(qty)} {c.get('unit', '')}".strip() if qty is not None else (c.get("unit") or "—")),
                          EST.sen(m) if m is not None else ("—" if a is not None else "TBD"),
                          EST.sen(y) if y is not None else "TBD", str(len(notes))])
@@ -5975,8 +5978,8 @@ def layout_stack(series, x, y, w, h, pt=SIZES["box"]):
             if hh >= Inches(0.26) and label_w(one, 10) + Inches(0.06) <= side_w:
                 items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.13), "w": int(label_w(one, 10) + Inches(0.06)), "h": Inches(0.26),
                               "text": one, "pt": 10, "color": "muted", "valign": "middle"})
-            elif hh >= Inches(0.44) and max(label_w(t_, 10) for t_ in two) + Inches(0.06) <= side_w:   # 右に 2 行
-                items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.22), "w": int(max(label_w(t_, 10) for t_ in two) + Inches(0.06)),
+            elif hh >= Inches(0.44) and max(label_w(t_, 10) for t_ in two) <= side_w:   # 右に 2 行（label_w は余白を含む）
+                items.append({"type": "text", "x": bx + bw + Inches(0.04), "y": base + hh // 2 - Inches(0.22), "w": int(min(max(label_w(t_, 10) for t_ in two) + Inches(0.06), side_w)),
                               "h": Inches(0.44), "text": "\n".join(two), "pt": 10, "color": "muted", "valign": "middle"})
             elif hh >= Inches(0.5) and max(label_w(t_, 10) for t_ in two) + Inches(0.08) <= bw:
                 items.append({"type": "text", "x": bx, "y": base + hh // 2 - Inches(0.22), "w": bw, "h": Inches(0.44), "text": "\n".join(two), "pt": 10,

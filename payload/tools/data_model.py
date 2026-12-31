@@ -84,7 +84,8 @@ def model(data: dict) -> dict:
     for a in _live(dm.get("areas")):
         aid = _s(a.get("id"))
         if aid:
-            areas.append({"id": aid, "name": _s(a.get("name")) or aid, "kind": _s(a.get("kind")), "summary": _s(a.get("summary")), "ents": []})
+            areas.append({"id": aid, "name": _s(a.get("name")) or aid, "kind": _s(a.get("kind")), "summary": _s(a.get("summary")), "ents": [],
+                          "er_columns": [[_s(i) for i in _list(c) if _s(i)] for c in _list(a.get("er_columns"))]})
     area_of = {a["id"]: a for a in areas}
     ents: dict[str, dict] = {}
     for e in _live(dm.get("items")):
@@ -108,7 +109,7 @@ def model(data: dict) -> dict:
     rels = []
     for e in ents.values():
         for r in e["relations"]:
-            if r["to"] in ents and r["to"] != e["id"]:
+            if r["to"] in ents:
                 rels.append({"a": e["id"], "b": r["to"], "card": r["card"], "what": r["what"]})
     procs = {}
     for p in br.get("processes") or []:
@@ -323,40 +324,7 @@ def layered(nodes: dict[str, dict], edges: list[dict], inner: set[str] | None = 
     return {"boxes": boxes, "lines": lines, "frame": frame, "w": max(right + GX / 2 + 10, 520.0), "h": bottom + 18}
 
 
-# ---------------------------------------------------------------- 図の中身（主題領域ごと・主題領域の関係）
-def area_layout(m: dict, aid: str) -> dict | None:
-    a = m["area_of"].get(aid)
-    if not a or not a["ents"]:
-        return None
-    mine = list(a["ents"])
-    others = []
-    for r in m["rels"]:
-        for x, y in ((r["a"], r["b"]), (r["b"], r["a"])):
-            if x in mine and y not in mine and y not in others:
-                others.append(y)
-    nodes = {}
-    for i in mine + others:
-        e = m["ents"][i]
-        if i in mine:
-            sub = e["type"] or "種類が未記入"
-        else:
-            an = m["area_of"].get(e["area"], {}).get("name") or "主題領域が未記入"
-            sub = f"{an}の{e['type'] or 'エンティティ'}"
-        nodes[i] = {"lines": node_lines([(e["label"], NAME_PT, True), (sub, SUB_PT, False)]), "style": e["type"], "title": e["name"]}
-    edges = []
-    for r in m["rels"]:
-        if r["a"] in nodes and r["b"] in nodes and (r["a"] in mine or r["b"] in mine):
-            child, parent = _direction(r["a"], r["b"], r["card"])
-            ea, eb = ends(r["card"])
-            lc, lp = (ea, eb) if child == r["a"] else (eb, ea)
-            edges.append({"a": child, "b": parent, "la": lc, "lb": lp,
-                          "title": f'{m["ents"][r["a"]]["name"]} {ea or "?"} 対 {eb or "?"} {m["ents"][r["b"]]["name"]}' + (f"：{r['what']}" if r["what"] else "")})
-    lay = layered(nodes, edges, inner=set(mine))
-    lay["title"] = f"主題領域「{a['name']}」（{a['kind'] or '区分が未記入'}）　エンティティ {len(mine)}・関連 {len(edges)}"
-    lay["legend"] = True
-    return lay
-
-
+# ---------------------------------------------------------------- 図の中身（主題領域の関係。主題領域ごとの図は er_diagram.concept_pages）
 def overview_layout(m: dict) -> dict | None:
     if not m["areas"]:
         return None
@@ -410,14 +378,8 @@ def print_palette() -> dict:
 
 
 def legend_items(lay: dict) -> list[tuple[str, str]]:
-    if lay.get("legend") == "areas":
-        return [("area:マスタ", "マスタの主題領域"), ("area:トランザクション", "トランザクションの主題領域"),
-                ("line", "主題領域をまたぐ関連（線の端の数字は関連の本数）")]
-    items = [(k, k) for k in TYPES]
-    items.append(("frame", "枠: この主題領域"))
-    items.append(("ext", "他の主題領域のエンティティ（破線）"))
-    items.append(("line", "関連（線の端の 1・多 は、相手の 1 件に対する件数）"))
-    return items
+    return [("area:マスタ", "マスタの主題領域"), ("area:トランザクション", "トランザクションの主題領域"),
+            ("line", "主題領域をまたぐ関連（線の端の数字は関連の本数）")]
 
 
 LEG_H = 24.0
@@ -512,15 +474,20 @@ def fig_data_areas(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
 
 
 def fig_data_area(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
-    """主題領域ごとの図。of で 1 つ、無ければ全部の領域を順に。"""
+    """主題領域ごとの図（IE 記法。名前と 1・多 だけ。tools/er_diagram.py）。of で 1 つ、無ければ全部の領域を順に。"""
     import diagrams as DG
+    import er_diagram as ER
     m = model(data)
-    targets = [of] if of else [a["id"] for a in m["areas"]]
     out = []
-    for aid in targets:
-        lay = area_layout(m, aid)
-        if lay:
-            out.append(figure_html(lay, doc_id, "dmarea", purpose, detail))
+    for a in m["areas"]:
+        if of and a["id"] != of:
+            continue
+        for p in ER.concept_pages(m, a["id"]):
+            no = f"（{p.no}/{p.of}）" if p.of > 1 else ""
+            body, w, h = ER.svg(p, f"データモデル（概念）　{a['name']}{no}")
+            n = sum(1 for b in p.boxes.values() if b["inner"])
+            out.append(DG.svg_wrap(w, h, f"主題領域「{a['name']}」のデータモデル（概念）{no}。エンティティ {n}、関連 {len(p.lines)}。線の端の記号が 1 と多。", body,
+                                   f"{doc_id}dmarea{next(DG._seq)}", purpose=purpose, notes=[f"詳細は{detail}"] if detail else [], min_w=int(w * 0.75)))
     return "".join(out) or DG.missing("主題領域ごとのデータモデル", "主題領域にエンティティが無い")
 
 
@@ -766,6 +733,7 @@ def build_xlsx(data: dict, d: dict, path: pathlib.Path, rel: str, today: str, ve
     import diagrams as DG
     import doc_layout as DL
     import doc_style as ST
+    import er_sheets
     DG.set_people(data)
     m = model(data)
     if not m["ents"]:
@@ -818,11 +786,7 @@ def build_xlsx(data: dict, d: dict, path: pathlib.Path, rel: str, today: str, ve
                             "図の詳細は次のシートの主題領域の一覧と、主題領域ごとの図のシートにある。線の端の数字は、主題領域をまたぐ関連の本数。")
         if "data_area" in kinds_:
             for a in m["areas"]:
-                lay = area_layout(m, a["id"])
-                if lay:
-                    image_sheet(f"図 {a['name']}", f"主題領域「{a['name']}」のエンティティと関連を示す。枠の外の破線の箱は、関連の相手のうち"
-                                                   "他の主題領域のもの。線の端の 1・多 は、相手の 1 件に対する件数。", lay,
-                                "関連の意味は、関連の一覧のシートにある。")
+                er_sheets.concept_sheet(bk, m, a)
         view = str(p.get("dm_view") or "")
         if view:
             cols, rows, note = view_rows(m, view)
@@ -887,8 +851,6 @@ def checks(data: dict, release: str | None = None) -> list[tuple[str, str, str]]
                 continue
             if ends(_s(r.get("card"))) == ("", ""):
                 out.append((rel_err, "DM1", f"エンティティ {eid} の関連（相手 {_s(r.get('to'))}）の多重度「{_s(r.get('card'))}」が決まった語（{'・'.join(CARDS)}）でない"))
-            if _s(r.get("to")) == eid:
-                out.append(("warn", "DM3", f"エンティティ {eid} の関連が自分を指す（図に出ない。自分の上下の関係なら関連の意味に書く）"))
         for u in _list(e.get("uses")):
             if isinstance(u, dict):
                 p = _s(u.get("process"))

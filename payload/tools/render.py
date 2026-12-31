@@ -1632,7 +1632,7 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
         if kind == "swimlane" and not f.get("of"):
             bps = (data.get("business-requirements") or {}).get("processes") if isinstance(data.get("business-requirements"), dict) else None
             targets = [str(bp.get("id")) for bp in bps or [] if isinstance(bp, dict) and bp.get("id")] or [None]
-        elif kind in ("er", "er_physical") and not f.get("of"):   # ER 図は主題領域ごと（論理は多いときだけ）
+        elif kind in ("er", "er_physical") and not f.get("of"):   # ER 図は主題領域ごと
             import design_figs
             targets = design_figs.er_targets(kind, data)
         for of in targets:

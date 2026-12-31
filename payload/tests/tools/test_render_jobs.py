@@ -1,5 +1,6 @@
 """成果物の作り直し（tools/render.py）を何本で並べても、できる物・知らせ・誤りが 1 本のときと同じこと。"""
 import pathlib
+import re
 import zipfile
 
 import book_pool as BP
@@ -31,7 +32,10 @@ def plain(tmp):
 
 def split(tmp):
     """サブシステムごとに文書を分ける案件（冊ごとに、見る原本が違う）。"""
-    return test_subsystems.make(tmp)
+    root = test_subsystems.make(tmp)
+    cat = root / "docs/documents.yaml"   # スライドは plain で見るので、ここでは作らない
+    cat.write_text(re.sub(r"formats: \[(.*?), pptx\b", r"formats: [\1", cat.read_text(encoding="utf-8")).replace("[pptx]", "[html]"), encoding="utf-8")
+    return root
 
 
 def body(p: pathlib.Path):
@@ -46,8 +50,9 @@ def tree(out: pathlib.Path) -> dict:
     return {p.relative_to(out).as_posix(): body(p) for p in sorted(out.rglob("*")) if p.is_file()}
 
 
-def told(res: dict) -> dict:
-    return {k: v for k, v in res.items() if k != "catalog"}
+def told(res: dict, out: pathlib.Path) -> str:
+    """render の答え（作った物の一覧・知らせ・誤り・図とリンクの数など）。作った場所の違いだけを除く。"""
+    return repr({k: v for k, v in res.items() if k != "catalog"}).replace(str(out), "")
 
 
 @needs_fork
@@ -64,7 +69,7 @@ def test_並べて作っても_できる物と知らせは_1_本のときと同�
     assert [j for j, _ in asked] == [1, 3] and asked[0][1] == asked[1][1] > 3
     a, b = tree(tmp_path / "one"), tree(tmp_path / "three")
     assert list(a) == list(b) and [k for k in a if a[k] != b[k]] == []
-    assert told(one) == told(three)
+    assert told(one, tmp_path / "one") == told(three, tmp_path / "three")
     assert render_forms.REVISIONS is None and render_forms.BYLINE == []
 
 

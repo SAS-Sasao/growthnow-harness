@@ -1,7 +1,8 @@
 """体制図は 1 枚の組織図（発注元と開発側の 2 つの枠。決める人 → 窓口・PM → 担当の組を線でつなぐ）。
 
 社外の枠（発注元の取引先・関係する外部）と開発側の役員の箱は、参画者の表にその人がいるときだけ出す。
-組の細目（部署・何人もの名前）は 2 枚目からの表に出し、字は下げない。"""
+組の細目（部署・何人もの名前）は 2 枚目からの表に出し、字は下げない。
+「上下の線につながらない箱 0」の例外は 1 つ: 決める人も窓口・PM も無い側は、担当を枠の中に並べるだけ（片端だけの線は出さない）。"""
 import re
 
 import pytest
@@ -302,3 +303,93 @@ def test_表は部署と役割を別の列にし_役割が部署と同じ文字�
     for want in ("部署", "役割", "—"):
         assert want in words, (want, words)
     assert not [w for w in words if "経理・経理" in w or "薬事の部署・品質保証" in w], words
+
+
+TOL = 0.02
+
+
+def _on_edge(p, r, tol) -> bool:
+    x, y = p
+    x0, y0, x1, y1 = r
+    inside = x0 - tol <= x <= x1 + tol and y0 - tol <= y <= y1 + tol
+    return inside and min(abs(x - x0), abs(x - x1), abs(y - y0), abs(y - y1)) <= tol
+
+
+def _on_line(p, seg, tol) -> bool:
+    (ax, ay), (bx, by) = seg
+    return min(ax, bx) - tol <= p[0] <= max(ax, bx) + tol and min(ay, by) - tol <= p[1] <= max(ay, by) + tol
+
+
+def _dangling(rects, segs, tol) -> list:
+    """片端だけの線: どの箱にもほかの線にも着かない端と、着く箱が 1 つ以下の線のつながり。線は縦か横。"""
+    bad = [("端", p) for i, s in enumerate(segs) for p in s
+           if not any(_on_edge(p, r, tol) for r in rects) and not any(_on_line(p, o, tol) for j, o in enumerate(segs) if j != i)]
+    group = list(range(len(segs)))
+    for i, s in enumerate(segs):
+        for j, o in enumerate(segs):
+            if i != j and any(_on_line(p, o, tol) for p in s):
+                old, new = group[i], group[j]
+                group = [new if g == old else g for g in group]
+    for g in set(group):
+        ends = [p for s, h in zip(segs, group) if h == g for p in s]
+        if len({n for n, r in enumerate(rects) for p in ends if _on_edge(p, r, tol)}) < 2:
+            bad.append(("つながり", ends))
+    return bad
+
+
+def _rect(x):
+    return (x.left, x.top, x.left + x.width, x.top + x.height)
+
+
+def _slide_lines(slide):
+    return [((x.left, x.top), (x.left + x.width, x.top + x.height)) for x in slide.shapes if x.name.startswith("線:")]
+
+
+def _slide_dangling(slide):
+    nodes = _boxes(slide) + [x for x in slide.shapes if x.name.startswith("担当のまとまり:")]
+    return _dangling([_rect(x) for x in nodes], _slide_lines(slide), rs.Inches(TOL))
+
+
+NO_UPPER = {"開発側": ({"SH-16"}, {"開発側の PM"}),
+            "発注元": ({"SH-06", "SH-07"}, {"経営層・決裁者", "情報システム部（発注の窓口）"})}
+
+
+def _no_upper(side):
+    ids, roles = NO_UPPER[side]
+    return [x for x in _people(False, False) if x["id"] not in ids], [t for t in _team(False) if t["role"] not in roles]
+
+
+@pytest.mark.parametrize("lacking", list(NO_UPPER))
+def test_決める人も窓口_PM_も無い側は_担当を並べるだけで_片端だけの線が出ない(tmp_path, lacking):
+    items, team = _no_upper(lacking)
+    root = tmp_path / "p"
+    _w(root, "docs/01-requirements/02-business/stakeholders.yaml", {"meta": {"names": "fictional"}, "items": items, "meetings": []})
+    _w(root, "docs/01-requirements/04-plan/plan.yaml", {"team": team})
+    first = _deck(tmp_path, root, items).slides[0]
+    other = next(s for s in NO_UPPER if s != lacking)
+    assert not _unconnected(first, sides=(other,)), _unconnected(first, sides=(other,))
+    frame = _frames(first)[lacking]
+    assert [b for b in _boxes(first) if _inside(b, frame)]
+    lines = [x for x in first.shapes if x.name.startswith("線:")]
+    assert lines and not [x for x in lines if x.left < frame.left + frame.width and frame.left < x.left + max(x.width, 1)]
+    assert "問合せ・回答" not in _labels(first)
+    assert not _slide_dangling(first), _slide_dangling(first)
+    boss_or_pm = next(b for b in _boxes(first) if _inside(b, _frames(first)[other]) and _vertical_touch(first, b))
+    boss_or_pm._element.getparent().remove(boss_or_pm._element)
+    assert _slide_dangling(first)   # 箱を 1 つ抜けば片端だけの線を数える（数え方の確かめ）
+
+
+@pytest.mark.parametrize("lacking", list(NO_UPPER))
+def test_HTML_も決める人も窓口_PM_も無い側に片端だけの線を出さない(lacking):
+    items, team = _no_upper(lacking)
+    html = dg.render_figure("org", {"stakeholders": {"items": items, "meetings": []}, "plan": {"team": team}}, doc_id="DOC-R01")
+    _check_fig(html)
+    boxes, lines = _svg_org(html)
+    groups = [tuple(float(v) for v in m) for m in re.findall(
+        r'<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)" rx="8" fill="none"', html)]
+    rects = [(x, y, x + w, y + h) for _, x, y, w, h, _ in boxes] + [(x, y, x + w, y + h) for x, y, w, h in groups]
+    segs = [((x1, y1), (x2, y2)) for x1, y1, x2, y2 in lines]
+    assert segs and not _dangling(rects, segs, 0.6), _dangling(rects, segs, 0.6)
+    mine = [(x, y, x + w, y + h) for side, x, y, w, h, _ in boxes if side == lacking]
+    assert mine and not [p for s in segs for p in s if any(_on_edge(p, r, 0.6) for r in mine)]
+    assert "問合せ・回答" not in html

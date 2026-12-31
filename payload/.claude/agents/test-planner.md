@@ -18,6 +18,8 @@ color: yellow
 - PJ 計画（`04-plan/plan.yaml`。テストの段の期間を WBS の作業とフェーズゲートに合わせる）
 - 移行計画（`04-plan/migration-plan.yaml`。移行リハーサルをテストの段に入れる）
 
+**書く・直す前に**: 文書の番号（DOC-T01・DOC-T02）で種類ごとの決まりを引き、出た行だけを当てる: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 ## 書くもの
 - `docs/01-requirements/04-plan/test-plan.yaml`（全体テスト計画書 DOC-T01 と、総合テストの観点表 DOC-T02 の元）
 

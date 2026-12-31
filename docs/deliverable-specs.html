@@ -576,7 +576,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>状態遷移図</td>
-<td><div class="cw xl">条件分岐を描く。遷移に <code class="nw">when</code>（条件）と <code class="nw">decision</code>（判断の問い）を書くと、判断のひし形と出口の条件が出る。開始は黒丸、終了は二重丸、戻りは破線</div></td>
+<td><div class="cw xl">業務の対象ごとに 1 枚。状態の箱は 1 つずつ、上の段に普段の流れ（<code class="nw">main_path</code>）、下の段に脇道を置き、矢印に「きっかけ［条件］」（<code class="nw">label</code>。無ければ <code class="nw">trigger</code> と <code class="nw">when</code>）を書く。開始は黒丸、終了は二重丸。12 状態・18 遷移を超えたら段階に分ける。誰が・判断・関わる機能は Excel の「状態」のシート</div></td>
 </tr>
 <tr>
 <td>第 7 部（決定の記録）</td>

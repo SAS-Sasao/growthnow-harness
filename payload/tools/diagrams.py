@@ -47,6 +47,7 @@ import source_yaml as yaml
 import org_layout as _org
 from naming import external_if
 import people as _people
+import state_fig as STF
 
 import doc_style as ST
 
@@ -116,7 +117,7 @@ FILE_WORDS = {
 }
 FIELD_WORDS = {
     "flow": "手順の流れ", "label": "短い名前", "actor": "担当", "actors": "担当", "master_schedule": "大日程",
-    "next_process": "次の業務", "phases": "業務の区分", "phase": "業務の区分", "states": "状態", "transitions": "遷移",
+    "next_process": "次の業務", "phases": "業務の区分", "phase": "業務の区分", "states": "状態", "transitions": "遷移", "main_path": "普段の流れ",
     "when": "条件", "decision": "判断の問い", "trigger": "きっかけ", "outcomes": "終わり", "outcome": "終わり",
     "processes": "業務の一覧", "system_scope": "システムの範囲", "to_be": "あるべき姿", "as_is": "今の姿",
     "schedule": "スケジュール", "wbs": "WBS", "milestones": "マイルストーン", "order": "並び順", "means": "手段",
@@ -2113,9 +2114,6 @@ def _pm_text(c: list) -> str:
     return "・".join(n["text"] for n in c)
 
 
-_COND_RE = re.compile(r"とき|場合|超え|無い|少ない|多い|以上|以下|未満|より")
-
-
 def _st_who(t: dict, shs: dict) -> str:
     """遷移を誰が行うか。名前が主で ID は従（「営業事務（SH-02）」）。"""
     by = norm(t.get("by"))
@@ -2127,399 +2125,96 @@ def _st_who(t: dict, shs: dict) -> str:
     return "・".join(parts) + ("（TBD）" if is_tbd(by) else "")
 
 
-def states_model(bp: dict, shs: dict) -> dict:
-    """states を図の部品にする。判断（decision）は同じ from・同じ decision の行を 1 つのひし形にまとめ、
-    出口に条件（when）を付ける。同じ行き先への出口は条件を「／」でつなぐ。"""
-    stt = bp.get("states") or {}
-    order = [norm(s) for s in _as_list(stt.get("order"))]
-    trs = [t for t in _as_list(stt.get("transitions")) if isinstance(t, dict)]
-    idx = {s: i for i, s in enumerate(order)}
-    nodes: dict[str, dict] = {"start": {"kind": "start", "idx": -1.0}}
-    for s in order:
-        nodes[s] = {"kind": "state", "idx": float(idx[s]), "text": s}
-    edges: list[dict] = []
-    skipped: list[str] = []
-    decs: dict[tuple[str, str], list[dict]] = {}
-    for t in trs:
-        a, b = norm(t.get("from")), norm(t.get("to"))
-        if b not in idx:
-            skipped.append(f"{a or '（始まり）'} → {b or '（行き先なし）'}（order に無い）")
-            continue
-        src = a if a in idx else "start"
-        if a and a not in idx and not re.fullmatch(r"[（(]?(始まり|開始|start)[）)]?", a):
-            skipped.append(f"{a} → {b}（from が order に無いので開始からにした）")
-        if norm(t.get("decision")) and src != "start":
-            decs.setdefault((src, norm(t.get("decision"))), []).append(t)
-            continue
-        if src == b:   # 同じ状態への遷移: 箱の右に小さな輪
-            nodes[b].setdefault("loops", []).append({"a": b, "b": b, "when": norm(t.get("when")),
-                                                      "trigger": norm(t.get("trigger")), "who": _st_who(t, shs),
-                                                      "tbd": is_tbd(t.get("by")), "rows": [t], "cond_prefix": True})
-            continue
-        edges.append({"a": src, "b": b, "when": norm(t.get("when")), "trigger": norm(t.get("trigger")),
-                      "who": _st_who(t, shs), "tbd": is_tbd(t.get("by")), "rows": [t], "cond_prefix": True})
-    for k, (a, q) in enumerate(decs):
-        rows = decs[(a, q)]
-        dk = f"dec{k}"
-        nodes[dk] = {"kind": "dec", "idx": idx[a] + 0.5, "text": q, "from": a}
-        trig = {norm(t.get("trigger")) for t in rows}
-        who = {_st_who(t, shs) for t in rows}
-        common_t = trig.pop() if len(trig) == 1 else ""
-        common_w = who.pop() if len(who) == 1 else ""
-        edges.append({"a": a, "b": dk, "when": "", "trigger": common_t, "who": common_w,
-                      "tbd": any(is_tbd(t.get("by")) for t in rows), "rows": rows, "cond_prefix": False})
-        by_to: dict[str, list[dict]] = {}
-        for t in rows:
-            by_to.setdefault(norm(t.get("to")), []).append(t)
-        for b, rs in by_to.items():
-            whens = [norm(t.get("when")) for t in rs if norm(t.get("when"))]
-            edges.append({"a": dk, "b": b, "when": "／".join(whens) or "（条件が原本に無い）", "nowhen": not whens,
-                          "trigger": "／".join(norm(t.get("trigger")) for t in rs) if not common_t else "",
-                          "who": "・".join(dict.fromkeys(_st_who(t, shs) for t in rs)) if not common_w else "",
-                          "tbd": any(is_tbd(t.get("by")) for t in rs), "rows": rs, "cond_prefix": False})
-    outs = {s for s in order if any(e["a"] == s for e in edges)}
-    finals = [s for s in order if s not in outs]
-    for s in finals:
-        if any(e["b"] == s for e in edges):   # どこからも来ない状態に終了は付けない
-            nodes[f"end:{s}"] = {"kind": "end", "idx": idx[s] + 0.3}
-            edges.append({"a": s, "b": f"end:{s}", "when": "", "trigger": "", "who": "", "tbd": False, "rows": [],
-                          "plain": True})
-    for e in edges:
-        e["back"] = nodes[e["b"]]["idx"] <= nodes[e["a"]]["idx"]
-    # 条件の分岐が原本に無い（同じ from から複数の行き先があり、trigger が条件らしい）
-    nocond = []
-    for s in order:
-        es = [e for e in edges if e["a"] == s and not e.get("plain") and nodes[e["b"]]["kind"] == "state"]
-        if len(es) > 1 and any(not e["when"] and _COND_RE.search(re.sub(r"（[^）]*）|\([^)]*\)", "", e["trigger"])) for e in es):
-            nocond.append(s)
-    return {"order": order, "nodes": nodes, "edges": edges, "finals": finals, "skipped": skipped,
-            "nocond": nocond, "trs": trs, "stt": stt}
-
-
-def _st_slot(e: dict) -> list[tuple[str, float, int, str]]:
-    """矢印の札の行: (文字, 大きさ, 太さ, 色)。条件 → きっかけ → 誰が。"""
-    out = []
-    if e["when"]:
-        out.append(((("条件: " if e.get("cond_prefix") else "") + e["when"]), 9.5, 700, WARN if e.get("nowhen") else T))
-    if e["trigger"]:
-        out.append((e["trigger"], 9, 400, T))
-    if e["who"]:
-        out.append(("担当: " + e["who"], 8.5, 400, WARN if e["tbd"] else M))
-    return out
-
-
-def _layout_layers(nodes: dict, ledges: list[tuple[str, str]]) -> tuple[dict, list[list[str]]]:
-    """層の割り付け（Sugiyama の簡易版）。ledges は上から下へ向けた辺（戻りは逆向きにしてある）。
-    返り値: (各節点の層, 層ごとの並び)。札・中継の節点は呼び出し側で足す。"""
-    rank: dict[str, int] = {}
-    for n in sorted(nodes, key=lambda k: nodes[k]["idx"]):
-        ins = [rank[u] + 2 for u, v in ledges if v == n and u in rank]
-        rank[n] = max(ins, default=0)
-    return rank, []
-
-
-def _crossings(layers: list[list[str]], succ: dict) -> int:
-    c = 0
-    for r in range(len(layers) - 1):
-        pos = {n: i for i, n in enumerate(layers[r + 1])}
-        segs = [(i, pos[v]) for i, u in enumerate(layers[r]) for v in succ.get(u, []) if v in pos]
-        for k, (a1, b1) in enumerate(segs):
-            for a2, b2 in segs[k + 1:]:
-                if (a1 - a2) * (b1 - b2) < 0:
-                    c += 1
-    return c
-
-
 def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, detail=None) -> str:
-    """状態の遷移。上から下へ、開始（●）→ 状態 → 終了（◎）。同じきっかけで条件によって行き先が分かれる所は
-    ひし形の判断（decision）を置き、出口に条件（when）を付ける。矢印の札は 条件 → きっかけ（trigger）→ 担当（by）。
-    戻る遷移（請求した → 出荷した など）は破線。"""
-    bps = [b for b in _items(data.get("business-requirements"), "processes")
-           if isinstance(b.get("states"), dict) and (of is None or b.get("id") == of)]
-    if not bps:
+    """状態遷移図。業務の対象ごとに 1 つ（同じ対象が 2 つの業務にあれば 1 つにまとめる）。配置は state_fig で、スライドと同じ座標を描く。
+    上の段が普段の流れ、下の段が脇道。誰が・元の文は、矢印の字にマウスを載せると出る。"""
+    br = data.get("business-requirements") or {}
+    ms = [m for m in STF.subjects(br, say=reader) if m["edges"] and (of is None or of in [p["id"] for p in m["processes"]])]
+    if not ms:
         return missing("状態の遷移", f"{of or '業務'} に状態の並びと遷移の記載が無い")
     shs = _sh_index(data)
-    out = []
-    for bp in bps:
-        m = states_model(bp, shs)
-        order, nodes, edges = m["order"], m["nodes"], m["edges"]
-        if not order:
-            out.append(missing(f"状態の遷移 {nid(label_of(bp, 'name'), bp.get('id'))}", "states.order が空"))
-            continue
-        f = Fig("states", doc_id)
-        SLOTW, GAP = 210, 16
-        # 節点の大きさ
-        for k, n in nodes.items():
-            if n["kind"] == "state":
-                n["w"] = min(170, max(104, text_w(n["text"], 10.5) + 30))
-                n["h"] = n["bh"] = max(38, box_need(n["text"], n["w"], size=10.5))
-            elif n["kind"] == "dec":
-                n["w"] = min(230, max(150, text_w(n["text"], 10) * 0.75 + 60))
-                n["h"] = max(58, text_h(n["text"], n["w"] * 0.52, 10) + 34)
-            elif n["kind"] == "start":
-                n["w"] = n["h"] = 18
-            else:
-                n["w"] = n["h"] = 22
-            n["lw"] = n["rw"] = n["w"] / 2
-            if n.get("loops"):   # 輪と札の分だけ右を空ける
-                n["loop_lines"] = [ln_ for e in n["loops"] for ln_ in _st_slot(e)]
-                lw_ = max(min(SLOTW, max(text_w(x, sz) for x in wrap(s_, SLOTW, sz)[0])) for s_, sz, _, _ in n["loop_lines"])
-                n["rw"] += 30 + lw_ + 8
-                n["h"] = max(n["h"], sum(text_h(s_, SLOTW, sz) + 1 for s_, sz, _, _ in n["loop_lines"]) + 4)
-        # 上から下へ向けた辺（戻りは逆向き）と層
-        ledges = [(e["b"], e["a"]) if e["back"] else (e["a"], e["b"]) for e in edges]
-        rank, _ = _layout_layers(nodes, ledges)
-        # 札（slot）と中継（dummy）を足して、各辺を隣の層どうしの鎖にする
-        chains = []
-        for k, (e, (u, v)) in enumerate(zip(edges, ledges)):
-            ru, rv = rank[u], rank[v]
-            if rv - ru < 2:
-                rank[v] = rv = ru + 2
-            slot_r = ru + 1 if not e["back"] else rv - 1
-            chain = [u]
-            for r in range(ru + 1, rv):
-                nk = f"s{k}" if r == slot_r else f"d{k}_{r}"
-                if r == slot_r:
-                    lines = _st_slot(e)
-                    tw = max([min(SLOTW, max(text_w(ln_, sz) for ln_ in wrap(s, SLOTW, sz)[0])) for s, sz, _, _ in lines]
-                             + [0])
-                    th = sum(text_h(s, SLOTW, sz) + 1 for s, sz, _, _ in lines)
-                    nodes[nk] = {"kind": "slot", "lines": lines, "w": tw + 12 if lines else 2, "h": th + 4 if lines else 4,
-                                 "lw": 3, "rw": tw + 10 if lines else 1, "edge": k}
-                else:
-                    nodes[nk] = {"kind": "dummy", "w": 6, "h": 2, "lw": 3, "rw": 3, "edge": k}
-                rank[nk] = r
-                chain.append(nk)
-            chain.append(v)
-            chains.append(chain)
-        succ: dict[str, list[str]] = {}
-        pred: dict[str, list[str]] = {}
-        for ch in chains:
-            for a, b in zip(ch, ch[1:]):
-                succ.setdefault(a, []).append(b)
-                pred.setdefault(b, []).append(a)
-        R = max(rank.values()) + 1
-        # 並びの初め: 開始から深さ優先（行き先は order の順）
-        seen: list[str] = []
+    return "".join(_fig_state(m, sh, shs, doc_id, purpose, detail) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
 
-        def dfs(n: str) -> None:
-            if n in seen:
-                return
-            seen.append(n)
-            for v in sorted(succ.get(n, []), key=lambda x: nodes[x].get("idx", nodes[chains[nodes[x]["edge"]][-1]]["idx"])
-                            if "edge" in nodes[x] else nodes[x]["idx"]):
-                dfs(v)
 
-        for n in sorted([k for k in nodes if not pred.get(k)], key=lambda k: nodes[k].get("idx", 99)):
-            dfs(n)
-        layers = [[n for n in seen if rank[n] == r] for r in range(R)]
-        best, best_c = [list(x) for x in layers], _crossings(layers, succ)
-        for it in range(12):   # 交わりを減らす（重心）
-            rng = range(1, R) if it % 2 == 0 else range(R - 2, -1, -1)
-            for r in rng:
-                ref = layers[r - 1] if it % 2 == 0 else layers[r + 1]
-                pos = {n: i for i, n in enumerate(ref)}
-                nb = pred if it % 2 == 0 else succ
-                cur = {n: i for i, n in enumerate(layers[r])}
-                layers[r].sort(key=lambda n: (sum(pos[x] for x in nb.get(n, []) if x in pos)
-                                              / max(1, len([x for x in nb.get(n, []) if x in pos]))
-                                              if any(x in pos for x in nb.get(n, [])) else cur[n], cur[n]))
-            c = _crossings(layers, succ)
-            if c < best_c:
-                best, best_c = [list(x) for x in layers], c
-        layers = best
-        # 横の位置: 隣の層の平均へ寄せ、重ならないよう左右から詰めて平均を取る
-        X: dict[str, float] = {}
-        for L in layers:
-            x = 0.0
-            for n in L:
-                X[n] = x + nodes[n]["lw"]
-                x = X[n] + nodes[n]["rw"] + GAP
+(STATE_W, STATE_H), STATE_PX = STF.SIZE, 96   # 図の広さ（inch。スライドの図と同じ）と、1 inch の画素の数
+STATE_FILL = {"main": (SYSF, AC, 2.4, 700), "stage": (SYSF, AC, 2.4, 400), "side": (BG, M, 1.3, 400), "ghost": (BG, M, 1.3, 400)}
 
-        def place(L: list[str], want: dict[str, float]) -> None:
-            if not L:
-                return
-            lo = []
-            for i, n in enumerate(L):
-                v = want[n]
-                if i:
-                    v = max(v, lo[-1] + nodes[L[i - 1]]["rw"] + GAP + nodes[n]["lw"])
-                lo.append(v)
-            hi = [0.0] * len(L)
-            for i in range(len(L) - 1, -1, -1):
-                v = want[L[i]]
-                if i < len(L) - 1:
-                    v = min(v, hi[i + 1] - nodes[L[i + 1]]["lw"] - GAP - nodes[L[i]]["rw"])
-                hi[i] = v
-            for i, n in enumerate(L):
-                X[n] = (lo[i] + hi[i]) / 2
 
-        for it in range(40):
-            down = it % 2 == 0
-            rng = range(1, R) if down else range(R - 2, -1, -1)
-            for r in rng:
-                want = {}
-                for n in layers[r]:
-                    nb = (pred.get(n, []) if down else succ.get(n, [])) + (
-                        (succ.get(n, []) if down else pred.get(n, [])) if it > 24 else [])
-                    want[n] = sum(X[x] for x in nb) / len(nb) if nb else X[n]
-                place(layers[r], want)
-        minx = min(X[n] - nodes[n]["lw"] for n in X)
-        maxx = max(X[n] + nodes[n]["rw"] for n in X)
-        W = max(980, maxx - minx + 40)
-        off = (W - (maxx - minx)) / 2 - minx
-        for n in X:
-            X[n] += off
-        # 縦の位置: 層の帯の高さと、層の間の横線の段
-        band_h = [max([nodes[n]["h"] for n in L] + [2]) for L in layers]
-        segs: list[list[tuple[float, float, int]]] = [[] for _ in range(R)]   # 層 r と r+1 の間の横線
+def _state_mark(kind: str, x: float, y: float, r: float) -> str:
+    if kind == "start":
+        return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{T}"/>'
+    return (f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{BG}" stroke="{T}" stroke-width="1.6"/>'
+            f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r * 0.55:.1f}" fill="{T}"/>')
 
-        def port(n: str, other: str, bottom: bool) -> float:
-            nd = nodes[n]
-            if nd["kind"] in ("slot", "dummy", "start", "end"):
-                return X[n]
-            sib = succ.get(n, []) if bottom else pred.get(n, [])
-            sib = sorted(sib, key=lambda x: X[x])
-            k_, cnt = sib.index(other), len(sib)
-            span = nd["w"] * (0.5 if nd["kind"] == "dec" else 0.7)
-            return X[n] - span / 2 + span * (k_ + 1) / (cnt + 1) if cnt > 1 else X[n]
 
-        pts_of: list[list[tuple[float, float, str]]] = []
-        for ch in chains:
-            seq = []
-            for a, b in zip(ch, ch[1:]):
-                xa, xb = port(a, b, True), port(b, a, False)
-                seq.append((a, b, xa, xb))
-                if abs(xa - xb) > 0.5:
-                    segs[rank[a]].append((min(xa, xb), max(xa, xb), len(pts_of)))
-            pts_of.append(seq)
-        lv: dict[tuple[int, int], int] = {}
-        gap_h = []
-        for r in range(R):
-            levels: list[list[tuple[float, float]]] = []
-            for lo_, hi_, k in sorted(segs[r]):
-                for li, occ in enumerate(levels):
-                    if all(hi_ < a_ - 6 or lo_ > b_ + 6 for a_, b_ in occ):
-                        occ.append((lo_, hi_))
-                        lv[(r, k)] = li
-                        break
-                else:
-                    levels.append([(lo_, hi_)])
-                    lv[(r, k)] = len(levels) - 1
-            gap_h.append(max(14, 10 + len(levels) * 7))
-        TOP = 34
-        band_y = []
-        y = TOP
-        for r in range(R):
-            band_y.append(y)
-            y += band_h[r] + (gap_h[r] if r < R - 1 else 0)
-        H = y + 16
+def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> str:
+    f, k = Fig("states", doc_id), STATE_PX
+    head = 34
+    f.text(4, 4, STF.heading(m, sh), size=14, weight=700)
+    ys = [b["y"] for b in sh["boxes"]] + [t["y"] for t in sh["labels"]] + [p[1] for ln in sh["lines"] for p in ln["pts"]]
+    cut = min(ys) - 0.1                          # スライドの余白の分だけ上を詰める
+    low = max([b["y"] + b["h"] for b in sh["boxes"]] + [t["y"] + t["h"] for t in sh["labels"]] + [c["y"] + c["r"] for c in sh["marks"]]
+              + [p[1] for ln in sh["lines"] for p in ln["pts"]])
 
-        def ny(n: str) -> tuple[float, float]:   # 節点の上端と下端
-            r = rank[n]
-            if nodes[n]["kind"] in ("slot", "dummy"):
-                return band_y[r], band_y[r] + band_h[r]
-            h_ = nodes[n].get("bh", nodes[n]["h"])   # 状態は箱の高さ（輪の札の分は含めない）
-            t = band_y[r] + (band_h[r] - h_) / 2
-            return t, t + h_
+    def at(x, y):
+        return 4 + x * k, head + (y - cut) * k
+    edge = {e["id"]: e for e in m["edges"]}
+    for ln in sh["lines"]:
+        f.add(f'<g data-edge="{esc(ln["from"])}→{esc(ln["to"])}">' if ln["count"] else "<g>")
+        if ln["id"] in edge:
+            t = edge[ln["id"]]["row"]
+            who = _st_who(t, shs) if norm(t.get("by")) else ""
+            f.add(f"<title>{esc(ln['from'])} → {esc(ln['to'])}: {esc(norm(t.get('trigger')) or norm(t.get('when')))}{f'（{esc(who)}）' if who else ''}</title>")
+        f.arrow([at(*p) for p in ln["pts"]], color=AC if ln["main"] else M, marker="aA" if ln["main"] else "a", sw=2.4 if ln["main"] else 1.4)
+        f.add("</g>")
+    for b in sh["boxes"]:
+        x, y = at(b["x"], b["y"])
+        fill, stroke, sw, wt = STATE_FILL[b["role"]]
+        w, h = b["w"] * k, b["h"] * k
+        f.add(f'<g data-state="{esc(b["state"])}">' + rect(x, y, w, h, fill=fill, stroke=stroke, sw=sw, rx=12, dash=b["role"] == "ghost"))
+        f.add(_state_lines(b["lines"], x + w / 2, y + h / 2 - len(b["lines"]) * STF.LINE_H * k * b["pt"] / STF.PT / 2, b["pt"], "middle", wt,
+                           bold_first=b["role"] == "stage") + "</g>")
+    for c in sh["marks"]:
+        f.add(_state_mark(c["kind"], *at(c["x"], c["y"]), c["r"] * k))
+    for t in sh["labels"]:
+        x, y = at(t["x"], t["y"])
+        dx, anchor = {"left": (0.04 * k, "start"), "right": ((t["w"] - 0.04) * k, "end"), "center": (t["w"] * k / 2, "middle")}[t["align"]]
+        f.add(_state_lines(t["lines"], x + dx, y + 0.02 * k, t["pt"], anchor, 400))
+    W_, H_ = STATE_W * k + 8, head + (low - cut) * k + 18
+    lx = 4.0
+    for kind, word in STF.legend(m, sh):
+        y = H_ + 8
+        if kind in ("start", "end"):
+            f.add(_state_mark(kind, lx + 10, y, 7 if kind == "start" else 9))
+            lx += 24
+        else:
+            fill, stroke, sw, _ = STATE_FILL[kind]
+            f.add(rect(lx, y - 8, 28, 16, fill=fill, stroke=stroke, sw=sw, rx=5, dash=kind == "ghost"))
+            lx += 32
+            if kind != "ghost":
+                f.arrow([(lx, y), (lx + 34, y)], color=stroke, marker="aA" if kind == "main" else "a", sw=sw)
+                lx += 38
+        f.add(_state_lines([word], lx, y - 9, 10, "start", 400, M))
+        lx += text_w(word, 13.4) + 24
+    notes = [STF.stay(m, sh), "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート。矢印にマウスを載せると、元の文と誰がを出す"]
+    if m["main_from"] == "推定":
+        notes.append("普段の流れは記載が無く、状態の並びと遷移から推した")
+    first = m["processes"][0]["id"]
+    names = [b["state"] for b in sh["boxes"]]
+    n = sum(ln["count"] for ln in sh["lines"])
+    return f.wrap(W_, H_ + 26, f"{STF.heading(m, sh)}。{STF.lead(m, sh)}" + ("段階は " if sh["kind"] == "overview" else "状態は ") + "、".join(names)
+                  + (f"。遷移は {n} 本" if n else "") + "。", purpose=purpose, detail=detail, notes=[x for x in notes if x],
+                  fig_id=f"fig-states-{first}" + ("" if sh["kind"] in ("whole", "overview") else f"-{sh['name'].split()[-1]}"))
 
-        def dec_y(n: str, px: float, bottom: bool) -> float:
-            t, b = ny(n)
-            cy, hh, hw = (t + b) / 2, (b - t) / 2, nodes[n]["w"] / 2
-            d = hh * (1 - min(1.0, abs(px - X[n]) / hw))
-            return cy + d if bottom else cy - d
 
-        f.text(0, 4, f"状態の遷移 {nid(label_of(bp, 'name'), bp.get('id'))}"
-               + (f"（対象: {m['stt'].get('of')}）" if norm(m['stt'].get('of')) and norm(m['stt'].get('of')) != norm(label_of(bp, 'name')) else ""),
-               size=14, weight=700)
-        # 線（箱より先に描く）
-        for k, (e, seq) in enumerate(zip(edges, pts_of)):
-            pts: list[tuple[float, float]] = []
-            for a, b, xa, xb in seq:
-                ra = rank[a]
-                ta, ba = ny(a)
-                tb, _ = ny(b)
-                ya = dec_y(a, xa, True) if nodes[a]["kind"] == "dec" else ba
-                yb = dec_y(b, xb, False) if nodes[b]["kind"] == "dec" else tb
-                if nodes[a]["kind"] == "start":
-                    ya = ba
-                if not pts:
-                    pts.append((xa, ya))
-                gy = band_y[ra] + band_h[ra]
-                if abs(xa - xb) > 0.5:
-                    yl = gy + 7 + lv[(ra, k)] * 7
-                    pts += [(xa, yl), (xb, yl)]
-                pts.append((xb, yb))
-            if e["back"]:
-                pts = pts[::-1]
-            col = WARN if e["tbd"] else M
-            f.arrow(pts, color=col, marker="aW" if e["tbd"] else "a", dash=e["back"], sw=1.4)
-        # 節点
-        for n, nd in nodes.items():
-            if n not in X:
-                continue
-            t, b = ny(n)
-            x = X[n]
-            if nd["kind"] == "start":
-                f.add(f'<circle cx="{x:.1f}" cy="{(t + b) / 2:.1f}" r="9" fill="{T}"/>')
-                f.text(x + 14, (t + b) / 2 - 7, "開始", size=9.5, fill=M)
-            elif nd["kind"] == "end":
-                cy = (t + b) / 2
-                f.add(f'<circle cx="{x:.1f}" cy="{cy:.1f}" r="10" fill="{BG}" stroke="{T}" stroke-width="1.6"/>'
-                      f'<circle cx="{x:.1f}" cy="{cy:.1f}" r="5.5" fill="{T}"/>')
-                f.text(x + 15, cy - 7, "終了", size=9.5, fill=M)
-            elif nd["kind"] == "state":
-                bh, bt = nd["bh"], t
-                f.box(x - nd["w"] / 2, bt, nd["w"], bh, nd["text"], size=10.5, weight=600, fill=BG2,
-                      tbd=is_tbd(nd["text"]), shadow=True)
-                if nd.get("loops"):
-                    rx_ = x + nd["w"] / 2
-                    e0 = nd["loops"][0]
-                    col = WARN if any(e["tbd"] for e in nd["loops"]) else M
-                    f.arrow([(rx_, bt + bh * 0.3), (rx_ + 22, bt + bh * 0.3 - 6), (rx_ + 22, bt + bh * 0.7 + 6),
-                             (rx_ + 1, bt + bh * 0.7)], color=col, marker="aW" if col == WARN else "a")
-                    yy = (t + b) / 2 - sum(text_h(s_, SLOTW, sz) + 1 for s_, sz, _, _ in nd["loop_lines"]) / 2
-                    f.add(f"<g><title>{esc(norm(e0['rows'][0].get('trigger')))}</title>")
-                    for s_, sz, wt, colr in nd["loop_lines"]:
-                        yy += f.text(rx_ + 30, yy, s_, size=sz, weight=wt, fill=colr, width=SLOTW) + 1
-                    f.add("</g>")
-            elif nd["kind"] == "dec":
-                f.box(x - nd["w"] / 2, t, nd["w"], nd["h"], nd["text"], size=10, weight=600, fill=BG2, stroke=T,
-                      shadow=False, shape="decision", lpad=nd["w"] * 0.22, rpad=nd["w"] * 0.22)
-            elif nd["kind"] == "slot" and nd["lines"]:
-                e = edges[nd["edge"]]
-                rows = e["rows"]
-                tip = " / ".join(f"{norm(t_.get('from'))} → {norm(t_.get('to'))}: {norm(t_.get('trigger'))}"
-                                 + (f"（{norm(t_['by'])}）" if norm(t_.get("by")) else "") + (f" 問合せ {keep_ids(t_.get('inquiry'))}"
-                                                              if t_.get("inquiry") else "") for t_ in rows)
-                f.add(f"<g><title>{esc(tip)}</title>")
-                yy = t + 2
-                for s, sz, wt, colr in nd["lines"]:
-                    yy += f.text(x + 8, yy, s, size=sz, weight=wt, fill=colr, width=SLOTW) + 1
-                f.add("</g>")
-        lg = [("box", "状態"), ("dec", "判断（出口に条件）"), ("line", "遷移（札は 条件・きっかけ・担当）"),
-              ("dashline", "戻る遷移（破線）"), ("bullet", "開始"), ("bullseye", "終了")]
-        if any(e["tbd"] for e in edges):
-            lg.append(("tbd", "担当が未定（TBD）"))
-        H += f.legend(0, H, lg, width=W)
-        ndec = sum(1 for n in nodes.values() if n["kind"] == "dec")
-        notes = [f"{nid(label_of(bp, 'name'), bp.get('id'))}の状態 {len(order)}・遷移 {len(m['trs'])}"
-                 + (f"・判断 {ndec}" if ndec else "") + "。上から下へ進む。札にマウスを載せると、遷移ごとの問合せを出す"]
-        if m["nocond"]:
-            notes.append("行き先が分かれる所に条件の記載が無い（" + "・".join(m["nocond"])
-                         + " から行き先が分かれ、きっかけに条件らしい言葉がある）。判断のひし形は推さずに、矢印のまま出した")
-        if not ndec and any(e["when"] for e in edges):
-            notes.append("判断の問いの記載が無いので、ひし形にせず矢印の札に条件を出した")
-        if m["skipped"]:
-            notes.append("図に出していない遷移: " + "。".join(m["skipped"]))
-        if m["stt"].get("note"):
-            notes.append(f"原本の注記: {m['stt'].get('note')}")
-        out.append(f.wrap(W, H, f"{nid(label_of(bp, 'name'), bp.get('id'))}の状態の遷移。状態は "
-                          + "、".join(order) + f"。遷移は {len(m['trs'])} 本"
-                          + (f"、判断は {ndec} 個" if ndec else "") + "。"
-                          + (f"終わりの状態は {'・'.join(m['finals'])}。" if m["finals"] else ""),
-                          purpose=purpose, detail=detail, notes=notes, fig_id=f"fig-states-{bp.get('id')}"))
-    return "".join(out)
+def _state_lines(lines: list[str], x: float, y: float, pt: float, anchor: str, weight: int, fill: str = T, bold_first: bool = False) -> str:
+    """折り目を決めて渡された行（state_fig の行）をそのまま置く。pt は字の大きさ（1 pt = 96/72 画素）。"""
+    px, lh = pt * STATE_PX / 72, STF.LINE_H * STATE_PX * pt / STF.PT
+    spans = "".join(f'<tspan x="{x:.1f}" y="{y + lh * (i + 0.78):.1f}"{WB if bold_first and i == 0 else ""}>{esc(t)}</tspan>' for i, t in enumerate(lines))
+    return f'<text font-size="{px:.1f}" fill="{fill}" font-weight="{weight}" text-anchor="{anchor}">{spans}</text>'
+
+
+WB = ' font-weight="700"'
 
 
 # ════════════════════════════════════════════════════════════

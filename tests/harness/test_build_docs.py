@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+import urllib.parse
 
 import pytest
 
@@ -187,7 +188,7 @@ def test_手引きの中のリンクは_飛び先がある():
         for href in re.findall(r'href="([^"]+)"', text):
             if re.match(r"[a-z]+:", href):
                 continue
-            path, _, anchor = href.partition("#")
+            path, _, anchor = urllib.parse.unquote(href).partition("#")   # 雛形集のリンクは、日本語の名前を % の形で書く
             path = path.removeprefix("./") or name
             if path in files:
                 if anchor and anchor not in ids[path]:

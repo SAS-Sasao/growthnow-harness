@@ -222,7 +222,7 @@ def test_未回答の問合せは持ち越しに出し_開発側の中で答え�
 def test_長い課題は始めの文だけを出し_番号が残る行は言い換えを頼む(root, capsys):
     C.write(root, C.RISKS, {"items": [{"id": "IS-01", "kind": "課題", "text": "業務ルール BR-009 の確かめ方が決まらない。観点は別に書く。", "owner": "PM", "due": "2027-06-10", "status": "対応中"}]})
     r = report(root)
-    assert r["carried"][-1]["text"] == "業務ルール BR-009 の確かめ方が決まらない。"
+    assert next(x for x in r["carried"] if x["ref"] == "IS-01")["text"] == "業務ルール BR-009 の確かめ方が決まらない。"
     out = capsys.readouterr().out
     assert "IS-01" in out and "短い言い方" in out
 
@@ -233,7 +233,7 @@ def test_残る課題は持ち越しに名前で出し_担当か期限の無い�
                                       {"id": "RK-01", "kind": "リスク", "text": "リスク", "status": "対応中"}]})
     r = report(root)
     assert of(r, "課題") == ("満たさない", "1 件", "残る課題 1 件のうち 1 件に無い")
-    assert [(x["ref"], x["owner"]) for x in r["carried"]] == [("INQ-001", "発注元"), ("IS-01", "未定")]
+    assert {(x["ref"], x["owner"]) for x in r["carried"]} == {("INQ-001", "発注元"), ("IS-01", "未定")}
 
 
 def test_区切りの予定は承認した計画から取り_実績の無い区切りは未確認(root):
@@ -399,13 +399,13 @@ HELD = [{"id": "INQ-011", "question": "締めの日は末日でよいですか�
 def test_仮置きの問合せは回答済みに数えず_件数を分けて出す(root):
     C.write(root, PC.INQUIRIES, {"items": [INQ["items"][0], *HELD]})
     r = report(root)
-    assert of(r, "問合せ") == ("満たさない", "1 件（仮置き 2 件）", "下の「持ち越し 1」。仮置き 2 件は、開発側が仮に置いた値で、発注元の回答を待つ（下の「持ち越し 2」）")
-    row = r["carried"][1]
+    assert of(r, "問合せ") == ("満たさない", "3 件", "未回答 1 件・仮置き 2 件（仮置きは、開発側が仮に置いた値で、発注元の回答を待つ）。下の「持ち越し 1・2」")
+    row = next(x for x in r["carried"] if x["ref"] == "仮置き")
     assert (row["text"], row["owner"], row["due"]) == ("開発側が仮に置いた値 2 件を確かめる（中身は問合せ一覧にある）", "発注元", "2027-04-30 から 2027-06-18 まで")
     C.write(root, PC.INQUIRIES, {"items": HELD})
     r = report(root)
-    assert of(r, "問合せ") == ("満たさない", "0 件（仮置き 2 件）", "仮置き 2 件は、開発側が仮に置いた値で、発注元の回答を待つ（下の「持ち越し 1」）")
-    assert "未回答の問合せ 0 件（仮置き 2 件）" in PR.summary(PHASE, r)
+    assert of(r, "問合せ") == ("満たさない", "2 件", "未回答 0 件・仮置き 2 件（仮置きは、開発側が仮に置いた値で、発注元の回答を待つ）。下の「持ち越し 1」")
+    assert "回答を待つ問合せ 2 件" in PR.summary(PHASE, r) and "未回答の問合せ" not in PR.summary(PHASE, r)
     C.write(root, PC.INQUIRIES, {"items": HELD[2:]})
     assert of(report(root), "問合せ") == ("満たす", "0 件", "すべて回答がある")
 
@@ -434,7 +434,7 @@ def test_作業が見つからず進み具合を確かめられないときは_�
     plan = C.read(root, C.PLAN)
     plan["wbs"]["items"][0].update(deliverable="名前を変えた要件")
     C.write(root, C.PLAN, plan)
-    assert of(report(root, today=dt.date(2027, 5, 28)), "予定と実績") == ("未確認", "—", "作業の名前か分け方が変わり、承認した計画の作業 1 件の進み具合を確かめられない")
+    assert of(report(root, today=dt.date(2027, 5, 28)), "予定と実績") == ("未確認", "—", "承認した計画の作業 1 件（要件定義）が、今の計画に無い。終わったかは確かめられない")
 
 
 @pytest.mark.parametrize("side", ["受託側", "発注元"])
@@ -468,6 +468,81 @@ def test_予定より早く終わった区切りは_早い日数を出す(root, 
     assert "|日程 1|要件の承認|2027-05-28|2027-05-25|3 営業日早い" in lines(sheet(build(tmp_path, r)[0]))
 
 
-def test_2_頁を超えたら_いちばん長い節を言う(tmp_path):
-    _, warn = build(tmp_path, {**REPORT, "carried": REPORT["carried"] * 40})
-    assert len(warn) == 1 and "次へ持ち越す物（40 件）" in warn[0]
+def test_1_頁目に収まらなければ_いちばん長い節を言う(tmp_path):
+    _, warn = build(tmp_path, {**REPORT, "documents": REPORT["documents"] * 13})
+    assert len(warn) == 1 and "成果物（39 件）" in warn[0]
+
+
+# ---------------------------------------------------------------- 1 頁目と、持ち越す物の一覧
+def _many(n):
+    return [{**REPORT["carried"][0], "ref": f"INQ-{i:03d}", "text": f"持ち越す物の中身 {i}"} for i in range(1, n + 1)]
+
+
+def test_持ち越す物は_5_件までを_1_頁目に出し_残りは見出しの付いた次の頁からの一覧にする(tmp_path):
+    wb, warn = build(tmp_path, {**REPORT, "carried": _many(60)})
+    ws, got = sheet(wb), lines(sheet(wb))
+    cuts = [b.id for b in ws.row_breaks.brk]
+    assert warn == [] and len(cuts) >= 2                              # 一覧が長くても、1 頁目が 1 頁なら知らせない
+    first = lines(ws)[:next(i for i, x in enumerate(got) if x.startswith("フェーズ完了の報告") and i)]
+    assert [x for x in first if "持ち越す物の中身" in x][-1].startswith("|持ち越し 5|") and any("ほか 55 件は次の頁" in x for x in first)
+    assert [x.split("|")[0] for x in first if x.split("|")[0]] == [x.split("|")[0] for x in MOCK if x.split("|")[0]]      # 1 頁目の節は見本のとおり
+    for at in cuts:                                                   # どの頁の頭にも、表の名前と見出しの行がある
+        assert "次へ持ち越す物" in str(ws.cell(row=at + 1, column=1).value)
+        assert [ws.cell(row=at + 2, column=j).value for j in range(2, 7)] == ["番号", "中身", "担当", "期限", "間に合わないと"]
+    assert sum("持ち越す物の中身" in x for x in got) == 60
+
+
+def test_持ち越す物が_5_件までなら_次の頁は作らない(tmp_path):
+    wb, warn = build(tmp_path, {**REPORT, "carried": _many(5)})
+    assert warn == [] and sheet(wb).row_breaks.brk == [] and not any("次の頁" in x for x in lines(sheet(wb)))
+
+
+def test_次の頁の一覧にある客先に出せない語も止める(tmp_path):
+    rows = _many(8)
+    rows[-1]["otherwise"] = "単金が上がる"
+    assert "客先に出せない語" in build(tmp_path, {**REPORT, "carried": rows})[1][0]
+
+
+def test_持ち越す物は_影響の大きい順に並べる(root):
+    ask = lambda i, due, blocks: {**INQ["items"][0], "id": f"INQ-{i}", "due": due, "blocks": blocks}   # noqa: E731
+    C.write(root, PC.INQUIRIES, {"items": [ask("021", "2027-06-30", ["FN-001"]), ask("022", "2027-06-11", ["FN-001"]), ask("023", "2027-07-30", ["FN-001", "FN-002"]),
+                                           ask("024", "TBD", ["FN-001"])]})
+    issue = lambda i, impact: {"id": f"IS-{i}", "kind": "課題", "text": f"課題 {i}", "owner": "PM", "due": "2027-08-10", "status": "対応中", "impact": impact}   # noqa: E731
+    C.write(root, C.RISKS, {"items": [issue("01", "低"), issue("02", "高")]})
+    r = report(root)
+    assert [x["ref"] for x in r["carried"]] == ["IS-02", "INQ-023", "INQ-022", "INQ-021", "INQ-024", "IS-01"]
+    assert of(r, "問合せ")[2] == "下の「持ち越し 2・3・4・5」"
+
+
+def test_仮置きの件数は_報告を作り直すたびに数え直し_人が書いた困ることは残る(root):
+    C.write(root, PC.INQUIRIES, {"items": HELD})
+    report(root)
+    d = C.read(root, PC.FILE)
+    d["reports"][0]["carried"][0]["otherwise"] = "請求の設計が始められない"
+    C.write(root, PC.FILE, d)
+    C.write(root, PC.INQUIRIES, {"items": [{**HELD[0], "status": "反映済"}, *HELD[1:]]})
+    r = report(root)
+    assert "1 件を確かめる" in r["carried"][0]["text"] and r["carried"][0]["otherwise"] == "請求の設計が始められない" and of(r, "問合せ")[1] == "1 件"
+
+
+def test_仮置きは_そのフェーズまでに答えが要る物だけを数える(root):
+    C.write(root, PC.INQUIRIES, {"items": [*HELD, {**HELD[0], "id": "INQ-014", "stage": "設計"}, {**HELD[0], "id": "INQ-015", "needed_by": "設計"}]})
+    assert of(report(root), "問合せ")[1] == "2 件"
+    assert of(report(root, pid="PH-3"), "問合せ")[1] == "4 件"
+
+
+def test_報告を書くと_台帳の完了の条件も同じ結果になる(root, capsys):
+    C.write(root, PC.INQUIRIES, {"items": HELD})
+    PC.check(root, "PH-2", None, True)
+    r = report(root)
+    d = C.read(root, PC.FILE)
+    ledger = {x["check"]: x["result"] for x in d["conditions"] if x["phase"] == "PH-2"}
+    assert ledger == {x["check"]: x["result"] for x in r["conditions"] if x["check"] in ledger} and ledger["問合せ"] == "満たさない"
+    assert d["phases"][0]["status"] == "実施中"
+
+
+def test_今の計画に無い区切りも_予定と実績に残す(root):
+    plan = C.read(root, C.PLAN)
+    plan["milestones"][1]["name"] = "要件の完了"
+    C.write(root, C.PLAN, plan)
+    assert ("要件の承認", "2027-05-28", "未確認") in [(x["item"], x["plan"], x["actual"]) for x in report(root)["schedule"]]

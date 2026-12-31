@@ -354,7 +354,7 @@ def test_写しは_作業の名前も日数の合計も人の目に見える形�
     """作業は、同じ作業かを見分ける印と、終わりの日と日数だけを持つ。"""
     works = PV.copy_of(one, 1)["works"]
     assert len(works) == 4 and all(re.fullmatch(r"[0-9a-f]{12}(-\d+)?", k) for k in works)
-    assert sorted(works.values()) == sorted([["2027-04-02", 20], ["2027-05-28", 40], ["2027-08-27", 64], ["2027-10-29", 85]])
+    assert sorted(works.values()) == sorted([["2027-04-02", 20, "要件定義"], ["2027-05-28", 40, "要件定義"], ["2027-08-27", 64, "設計"], ["2027-10-29", 85, "実装"]])
 
 
 # ---------------------------------------------------------------- 計画の書き方が変わったとき（公開のお試し案件の計画の写しで見る）
@@ -417,16 +417,16 @@ def test_名前の変更と行の分割で見つからない作業は_比に入�
     _put(real, "before", change)
     assert PV.progress(real, CUT) == 1.0 and _pace_codes(real) == set()
     r, why = _verdict(real)
-    assert r == "未確認" and "見つからない作業" in why                # 満たさないとは出さない
+    assert r == "未確認" and "今の計画に無い" in why                # 満たさないとは出さない
     msg = [m for lv, c, m in PV.check(real, CUT) if (lv, c) == ("warn", "PV7.小") and "見つからない" in m]
     assert len(msg) == 1
     PV.main(["check", "--root", str(real), "--today", CUT.isoformat()])
     assert "見つからない作業" in capsys.readouterr().out
 
 
-def test_少しの名前の変更なら_どちらに転んでも線を越えないので満たす(real):
+def test_少しの名前の変更でも_見つからない作業があれば満たすとは出ない(real):
     _put(real, "before", _rename(1))
-    assert _verdict(real)[0] == "満たす" and PV.progress(real, CUT) == 1.0
+    assert _verdict(real)[0] == "未確認" and PV.progress(real, CUT) == 1.0
 
 
 def test_遅れた作業を計画から消しても_満たすとは出ない(real):

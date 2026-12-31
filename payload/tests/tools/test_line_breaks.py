@@ -1,9 +1,14 @@
 """スライドの文の改行の質（オーナー指摘 115・131）: 句読点で改行する・文節で折る・文末・検査 P6〜P11。"""
+import collections
+import re
+
 import pymupdf
 import pytest
 from pptx import Presentation
 from pptx.util import Emu, Inches
 
+import business_overview as BO
+import diagrams as D
 import line_breaks as LB
 import render_slides as rs
 
@@ -252,3 +257,74 @@ def test_URL_の後ろの閉じ括弧と句読点も_幅に数えて折る():
             lines = LB.wrap_keeping_urls(text, per, cut=cut)
             assert "".join(lines) == text
             assert all(LB.zen(x.rstrip()) <= per for x in lines), (cut, per, lines)
+
+
+# ---------------------------------------------------------------- 折り直しで英数の語・ID・数を割らない（backlog 618）
+LATIN = """SKU コード（JAN/GTIN-14）ごとの在庫数を確かめる
+受注の PostgreSQL への登録を確かめる
+商品マスタの SAP S/4HANA への取込を行う
+在庫引当バッチ BT-001 を 23:30 に起動する
+EC サイトの Shopify Plus からの受注を取り込む
+Microsoft Entra ID での本人確認を必須にする
+請求書を PDF/A-3（ZUGFeRD）で送付する
+医薬品コード（YJ1234567F1020）の突合を行う
+電子帳簿保存法対応の Peppol BIS Billing での請求
+棚卸の差異が 12,500 円以上なら承認する
+得意先 1200 社の与信を毎月見直す
+配送業者の API（REST/JSON）を呼び出す
+温度記録（2.0〜8.0℃）を 10 分ごとに残す
+受注（FAX/OCR 取込）の確認を行う""".split("\n")
+IDS = ["受注登録（FR-SO-001）の処理を行う", "SC-SO-001 の画面で登録する", "決定（DC-216）に合わせて締める", "問合せ IQ-0123 の回答を待つ",
+       "業務フローBP-012を参照する", "引当処理FN-SO-012と出荷指示FN-SH-003をまとめる"]
+_TOKEN = re.compile(r"[A-Za-z0-9]+(?:[-_./,:][A-Za-z0-9]+)*")
+
+
+def _cut_tokens(text, lines):
+    """lines の折り目が中に入る英数の語・ID・数（元の文の中の位置）。"""
+    at, out = 0, collections.Counter()
+    for line in lines[:-1]:
+        for ch in line:
+            if not ch.isspace():
+                at = text.index(ch, at) + 1
+        out.update(m.span() for m in _TOKEN.finditer(text) if m.start() < at < m.end())
+    return out
+
+
+@pytest.mark.parametrize("text, width, token", [
+    ("医薬品コード（YJ1234567F1020）の突合を行う", 110, "YJ1234567F1020"),
+    ("SKU コード（JAN/GTIN-14）ごとの在庫数を確かめる", 90, "JAN/GTIN-14"),
+    ("引当処理FN-SO-012と出荷指示FN-SH-003をまとめる", 70, "FN-SO-012"),
+])
+def test_折り直しで_割れていなかったコードと_ID_を割らない(text, width, token):
+    lines = D.wrap(text, width, 11)[0]
+    assert any(token in x for x in lines), lines
+
+
+def test_折り直しで英数の語_ID_数の割れは_どの幅と字の大きさでも増えない():
+    worse, n, changed = [], 0, 0
+    for size in (9.5, 11, 11.5):
+        for text in LATIN + IDS:
+            for width in range(70, 201, 2):
+                after, before = D.wrap(text, width, size)[0], D.wrap(text, width, size, mend=False)[0]
+                n, changed = n + 1, changed + (after != before)
+                if _cut_tokens(text, after) - _cut_tokens(text, before):
+                    worse.append((size, width, before, after))
+    assert n == 20 * 3 * 66 and changed > 100, (n, changed)   # 折り直し自体は働いている
+    assert not worse, (len(worse), worse[:5])
+
+
+@pytest.mark.parametrize("text", ["請求書(PDF・郵送)", "請求書（PDF・郵送）"])
+def test_業務の全体の図は_入る幅があれば英数の語を割らない(text):
+    """「(PDF・」が入る幅では、前の行を短くして PDF を割らない。"""
+    least = int(D._tw(text[3:8], 11)) + 1
+    for width in range(least, int(D._tw(text, 11)) + 2):
+        lines = BO._wrap(text, width, 11, D._tw)
+        assert any("PDF" in x for x in lines), (width, lines)
+
+
+def test_1_行に入らない文節は_括弧の前で切り_括弧の中の語を割らない():
+    """「回収（リコール）が」が箱より長いとき、「回収（リコー／ル）が」にしない。"""
+    text = "回収（リコール）が起きる・商品とロット番号を指定"
+    for size in (8.5, 9.0, 9.5):
+        lines = D.wrap(text, 58.88, size)[0]
+        assert any("（リコール）" in x for x in lines) and len(lines) <= 6, (size, lines)

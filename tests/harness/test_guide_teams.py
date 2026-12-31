@@ -8,6 +8,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 SKILLS = {p.parent.name: p for d in ("payload", "payload-infra", ".") for p in sorted((ROOT / d / ".claude/skills").glob("*/SKILL.md"))}
 INTO_MAIN = "(./guide-pj.md#s-手で直したファイルを-main-に入れる)"   # 人が直したファイルを main に入れる手順は、ここだけに書く
+WRITES = re.compile(r"(?m)^uv run python tools/\S+ [^\n]*(--(write|apply|record|init)\b|\b(set|apply|propose|merge|approve|init)\b)")   # 原本や台帳に書くコマンド
 PAGES = ["guide-pj", "guide-req", "guide-design", "guide-build", "guide-infra", "guide-migration", "guide-lead"]
 BACK = '<a href="#s-場面から探す">場面から探すへ戻る</a></p>'
 
@@ -103,9 +104,10 @@ def test_PR_ができる物を打つ場面には_その後にマージする手�
 def test_人がファイルを直す手には_main_に入れる手順へのリンクがある(page):
     """直しただけでは、次に打つチームが作業中の変更で止まる。権限やデプロイ先は、main に入るまで効かない。"""
     for title, body in scenes(page):
-        for head, text in steps(body):
-            by_hand = re.search(r"`[\w./-]+\.yaml`|`run\.deploy`", head) or re.search(r"(?m)^uv run python tools/\S+ .*(--write|\bset )", text)
-            assert not by_hand or INTO_MAIN in text, f"{title}: {head}"
+        hands = steps(body)
+        for i, (head, text) in enumerate(hands):
+            by_hand = re.search(r"`[\w./-]+\.yaml`|`run\.deploy`", head) or WRITES.search(text)
+            assert not by_hand or any(INTO_MAIN in later for _, later in hands[i:]), f"{title}: {head}"   # その手か、後の手
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -138,3 +140,18 @@ def test_インフラの場面は_反映が動く条件の変数を_初めの手
     order = [h for h, _ in steps(body)]
     told = next(i for i, h in enumerate(order) if "反映が終わった" in h)
     assert next(i for i, h in enumerate(order) if h.startswith("反映する")) < told < next(i for i, h in enumerate(order) if "環境の記録" in h)
+
+
+@pytest.mark.parametrize("page", ["guide-build", "guide-infra"])
+def test_本番へ出す決めには_承認する人の設定が条件だと書く(page):
+    lines = [ln for ln in section((DOCS / f"{page}.md").read_text(encoding="utf-8"), "人が決めること").splitlines() if "本番" in ln]
+    assert lines and all("承認する人を設定" in ln for ln in lines)
+
+
+@pytest.mark.parametrize("page", PAGES)
+def test_原本に書くコマンドの補足と表には_main_に入れる手順へのリンクがある(page):
+    """畳んだ補足のコマンドも、打つと作業中の変更になる。"""
+    text = (DOCS / f"{page}.md").read_text(encoding="utf-8")
+    notes = [b for b in re.findall(r"(?s)<details.*?</details>", text) if WRITES.search(b)]
+    lines = [ln for ln in text.splitlines() if ln.startswith("|") and WRITES.search("\n".join(re.findall(r"`(uv run python [^`]+)`", ln)))]
+    assert [re.search(r"<summary>(.*?)</summary>", b)[1] for b in notes if INTO_MAIN not in b] + [ln for ln in lines if INTO_MAIN not in ln] == []

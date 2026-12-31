@@ -1024,6 +1024,15 @@ def test_画面の図の線も_全部同じ色と太さと矢じりで_線の太
     assert "太い線" not in h and "細い線" not in h
 
 
+def test_スライドの関連図の箱は_折り直しで行を増やさない():
+    """箱の高さは、字の幅だけで折ったときの行の数で決める。折る所を選び直しても、行は増やさない（増えると、箱の並びが変わる）。"""
+    want = {("全体テスト計画書＋4", 76): ["全体テスト", "計画書＋4"], ("エンティティ一覧（論理データモデル）＋1", 86): ["エンティティ", "一覧（論理データ", "モデル）＋1"],
+            ("詳細設計書（機能・画面ほか）＋7", 70): ["詳細設計書", "（機能・", "画面ほか）＋7"]}
+    for (name, w), lines in want.items():
+        DMG._WRAPS.clear()
+        assert DMG.wrap(name, w, False) == lines, (name, w)
+
+
 def test_Excel_の関連図の線も_全部同じ色と太さで描く(tmp_path, monkeypatch):
     image = pytest.importorskip("PIL.ImageDraw")
     m = doc_map.model(case(tmp_path, "A"), [RFP])

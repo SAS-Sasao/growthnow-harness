@@ -363,3 +363,12 @@ def test_PNG_の大きさは字体が無くても決まる(monkeypatch):
         assert Image.open(io.BytesIO(data)).size == size
     monkeypatch.setattr(doc_map, "_font_file", lambda *a, **k: None)
     assert ER.png(page) is None and ER.png_size(page) == size
+
+
+def test_注の折り返しで_閉じ括弧や句読点を行の頭に置かない():
+    t = "右の線は、どれも請求書番号（invoice_no）を参照する。必ず 1 件以上と決めた線だけ、○ を付けない。"
+    for w in range(60, 700, 7):
+        lines = ER.wrap(t, w, names=False)
+        assert "".join(lines) == t
+        assert all(x[0] not in "）」、。・ー" and x[-1] not in "（「" for x in lines[1:]) and lines[0][-1] not in "（「"
+        assert all(ER.tw(x) <= w for x in lines)

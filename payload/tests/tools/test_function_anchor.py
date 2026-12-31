@@ -301,6 +301,19 @@ def test_取り込みの遅れた枝では_main_に後から入った原則を_�
     assert "原則 2" in m and "黙って" in m
 
 
+def test_履歴を浅く取った所でも_凍結の版とは比べる(tmp_path):
+    """分かれ目が分からない（merge-base が無い）ときに、比べずに通さない。"""
+    root = project(tmp_path)
+    freeze(root)
+    git(root, "switch", "-q", "--orphan", "shallow")   # 凍結の版と履歴がつながらない枝
+    git(root, "checkout", "-q", "spec/v1", "--", ".")
+    git(root, "commit", "-qam", "同じ中身")
+    edit(root, FR, (P2, ""))
+    edit(root, FN, (C2, ""))
+    (m,) = msgs(root, "FA2")
+    assert "原則 2" in m and "黙って" in m
+
+
 # ---------------------------------------------------------------- FA3: 確かめ方
 @pytest.mark.parametrize("pairs,word", [
     ([(C2, "")], "原則 2"),                                                           # 確かめ方の行が無い

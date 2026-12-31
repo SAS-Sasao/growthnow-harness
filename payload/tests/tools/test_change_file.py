@@ -1,4 +1,6 @@
 """変更のファイル（docs/00-project/changes/CR-NNN.yaml。tools/change_file.py）の読み書きと検査（CH9〜CH13）。両向きに見る: 誤りでは知らせ、正しい物では知らせない。"""
+import pathlib
+
 import change_file as CF
 import change_log as CL
 import impact
@@ -303,5 +305,5 @@ def test_影響は_シートでは種類ごとにまとめ_たどる口では_1_
 def test_台帳の空の見本に_変更の中身の項目は混ざらない():
     import blank_templates as BT
     root = pathlib.Path(__file__).resolve().parents[2]
-    ledger = yaml.safe_load((root / "templates/blank/原本/docs/00-project/changes.yaml").read_text(encoding="utf-8"))
+    ledger = read(root, "templates/blank/原本/docs/00-project/changes.yaml")
     assert set(ledger) == {"meta", "items"} == set(BT.shapes(root)[("req", "changes")]["data"])

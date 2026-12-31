@@ -259,6 +259,72 @@ def test_社内だけの金額は_千円で書いても見つける(seg):
     assert any(r.search(seg) for r in kickoff._amount_res(2352900))
 
 
+# 表は列名か右上に千円を 1 回書き、升は数だけになる。升の数だけでも、社内だけの金額を見つける（PK4。金額の漏れに直結する所）
+LEAK_EST = {"method": {"day_rate": 50000}, "items": [{"wbs": "1", "effort_days": 100}],
+            "reserves": [{"name": "予備", "kind": "予備費", "amount": 250000}], "pricing": {"margin_rate": 0.25}}
+
+
+def _write_leak(path: pathlib.Path, unit: str, rows: list[list]) -> None:
+    """客先向けの生成物の形を、拡張子ごとに作る。unit は表の外か見出しに 1 回書く単位。"""
+    if path.suffix == ".html":
+        body = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in r) + "</tr>" for r in rows)
+        path.write_text(f"<p>{unit}</p><table>{body}</table>", encoding="utf-8")
+    elif path.suffix == ".pptx":
+        pptx = pytest.importorskip("pptx")
+        prs = pptx.Presentation()
+        sl = prs.slides.add_slide(prs.slide_layouts[6])
+        sl.shapes.add_textbox(0, 0, 3000000, 300000).text_frame.text = unit
+        t = sl.shapes.add_table(len(rows), 2, 0, 400000, 6000000, 800000).table
+        for i, r in enumerate(rows):
+            for j, c in enumerate(r):
+                t.cell(i, j).text = str(c)
+        prs.save(path)
+    elif path.suffix == ".docx":
+        docx = pytest.importorskip("docx")
+        d = docx.Document()
+        d.add_paragraph(unit)
+        t = d.add_table(rows=len(rows), cols=2)
+        for i, r in enumerate(rows):
+            for j, c in enumerate(r):
+                t.cell(i, j).text = str(c)
+        d.save(path)
+    else:
+        openpyxl = pytest.importorskip("openpyxl")
+        wb = openpyxl.Workbook()
+        wb.active.append([unit])
+        for r in rows:
+            wb.active.append([int(c.replace(",", "")) if c.replace(",", "").isdigit() else c for c in r])
+        wb.save(path)
+
+
+def _leak_hits(tmp_path, suffix: str, unit: str, rows: list[list]) -> list[tuple[str, str]]:
+    root = tmp_path / "leak"
+    plan = root / "docs/01-requirements/04-plan"
+    plan.mkdir(parents=True)
+    (plan / "estimate.yaml").write_text(yaml.safe_dump(LEAK_EST, allow_unicode=True), encoding="utf-8")
+    (root / "deliverables").mkdir()
+    _write_leak(root / "deliverables" / f"a{suffix}", unit, rows)
+    return [(lv, c) for lv, c, _ in kickoff.exposure(root)]
+
+
+@pytest.mark.parametrize("suffix", [".html", ".pptx", ".docx", ".xlsx"])
+def test_千円の表の升の数だけでも_社内の値付けの語と同じ行ならエラー(tmp_path, suffix):
+    assert _leak_hits(tmp_path, suffix, "金額（千円）", [["区分", "金額"], ["予備費", "250"]]) == [("error", "PK4")]
+
+
+@pytest.mark.parametrize("suffix", [".html", ".pptx", ".docx", ".xlsx"])
+def test_千円の表の大きい数は_語が無くても知らせる(tmp_path, suffix):
+    assert _leak_hits(tmp_path, suffix, "（単位：千円・税抜）", [["区分", "金額"], ["提示", "7,000"]]) == [("warn", "PK4.値")]
+
+
+def test_千円と書かない文書の数は_金額とみなさない(tmp_path):
+    assert _leak_hits(tmp_path, ".html", "件数", [["区分", "件"], ["予備費", "250"]]) == []
+
+
+def test_千円の文書でも_語の無い小さい数は知らせない(tmp_path):
+    assert _leak_hits(tmp_path, ".html", "金額（千円）", [["区分", "金額"], ["画面", "250"]]) == []
+
+
 # ---------------------------------------------------------------- 替え漏れの見張り
 # 道具の文の中で「円」（千円でない）を書いてよい所。新しく足すときは、単価か、金額でないことを理由に書く
 YEN_LITERALS = {

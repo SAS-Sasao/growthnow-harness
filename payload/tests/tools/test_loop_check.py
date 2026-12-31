@@ -292,3 +292,78 @@ def test_案件の_CI_と_build_の手順が二重の輪の検査を回す():
     assert steps == sorted(steps)
     for agent, word in (("test-writer", "外の輪"), ("implementer", "1 件ずつ")):
         assert word in (ROOT / f".claude/agents/{agent}.md").read_text(encoding="utf-8"), agent
+
+
+# ---------------------------------------------------------------- DL7: 仕様もテストも変えずに実装だけを変えた PR（知らせるだけ）
+SCOPE = {"project.yaml": "project: {name: 試し, anchor_businesses: [受注]}\n"}
+REFACTOR = "def login(who):\n    stopped = True\n    return not stopped\n"
+
+
+@pytest.fixture
+def built(repo):
+    """テストと実装が main に入った後の枝（範囲の設定つき）。"""
+    outer_red(repo)
+    inner_red(repo)
+    lock(repo)
+    green(repo)
+    commit(repo, "docs: 範囲の設定", SCOPE)
+    git(repo, "switch", "-q", "main")
+    git(repo, "merge", "-q", "--ff-only", "build/2026-12-25-access")
+    git(repo, "switch", "-q", "-c", "build/2027-01-05-access")
+    return repo
+
+
+def test_実装だけを変えて理由が無い_PR_は_DL7_で知らせ_止めない(built):
+    green(built, "refactor: 拒む条件を名前にする", REFACTOR)
+    res = LC.check(built, "main")
+    assert codes(res, "notice") == ["DL7"] and codes(res) == [] and res["ok"]
+    md = LC.to_markdown(res)
+    assert "DL7" in md and "仕様を変えない理由" in md and "通った" in md
+
+
+def test_理由の行があれば_DL7_は出ない(built):
+    commit(built, "refactor: 拒む条件を名前にする", {"src/app/access.py": REFACTOR}, "仕様を変えない理由: 動きは同じで、名前だけを直した")
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+def test_理由が空の行は理由に数えない(built):
+    commit(built, "refactor: 拒む条件を名前にする", {"src/app/access.py": REFACTOR}, "仕様を変えない理由:\n\n続きの文")
+    assert codes(LC.check(built, "main"), "notice") == ["DL7"]
+
+
+def test_DL7_は実装のコミットごとに見る(built):
+    """1 つのコミットに理由があっても、ほかのコミットの理由にはならない。"""
+    shas = []
+    for i in range(3):
+        green(built, f"refactor: 拒む条件を直す {i}", REFACTOR + f"# {i}\n")
+        shas.append(git(built, "rev-parse", "HEAD").strip()[:7])
+    commit(built, "refactor: 名前だけを直す", {"src/app/access.py": REFACTOR}, "仕様を変えない理由: 名前だけを直した")
+    res = LC.check(built, "main")
+    assert [i["where"] for i in res["items"] if i["code"] == "DL7"] == shas
+    assert codes(res, "notice") == ["DL7"] * 3 and codes(res) == [] and res["ok"]
+
+
+@pytest.mark.parametrize("title", ["feat: 緑 UT-702", "feat: 緑 シナリオ「止めた利用者はログインできない」"])
+def test_凍結した_UT_かシナリオを題に書いた実装は_それが理由になる(built, title):
+    green(built, title, REFACTOR)
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+@pytest.mark.parametrize("rel", ["docs/01-requirements/03-system/functional-requirements.yaml", "docs/02-design/01-functions/functions.yaml",
+                                 "specs/unit/main/access.yaml", "tests/unit/access/test_access_more.py"])
+def test_仕様かテストも変えた_PR_では_DL7_は出ない(built, rel):
+    commit(built, "test: 赤 UT-703" if rel.startswith("tests/") else "docs: 仕様を直す", {rel: "# 直した\n"}, RED)
+    green(built, "refactor: 拒む条件を名前にする", REFACTOR)
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+@pytest.mark.parametrize("text", ["project: {name: 試し}\n", "project: {name: 試し, anchor_businesses: []}\n"])
+def test_範囲の設定の無い案件では_DL7_は出ない(built, text):
+    commit(built, "docs: 範囲の設定を外す", {"project.yaml": text})
+    green(built, "refactor: 拒む条件を名前にする", REFACTOR)
+    assert codes(LC.check(built, "main"), "notice") == []
+
+
+def test_実装を変えない_PR_では_DL7_は出ない(built):
+    commit(built, "docs: 控え", {"docs/00-project/memo.md": "控え\n"})
+    assert codes(LC.check(built, "main"), "notice") == []

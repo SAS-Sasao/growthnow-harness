@@ -56,6 +56,7 @@ table:                                # Word・Excel・PowerPoint・HTML で同�
       text: { frame: line, row: line_soft, col: none }       # 項目と文章の 2 列の欄（1 列だけの表も）: 外枠と、行の間の薄い横線
       flow: { frame: none, row: line_soft, col: none }       # 業務フローを表の形で描くシート: 図の仲間なので枠も縦の線も引かない
       items: { frame: line, row: line_soft, col: line, label: none }   # 1 件 1 行の項目と内容: 内容の中の列だけ縦の線。項目の列は塗りで分かれる
+      anchor: { frame: line, row: line_soft, col: line, label: none, subhead: line }   # 機能要件: items に、中の表の見出しの行（番号・内容）の上と左の線を足す
     two_col_lists:                    # 2 列でも一覧として四方の線を引く表（見出しの始まりの文字の組と、理由）。ここに無い 2 列の表は text
       - { heads: [状態, 件数], why: 数を上下に比べる集計 }
       - { heads: [項目, 件数], why: 数を上下に比べる集計 }

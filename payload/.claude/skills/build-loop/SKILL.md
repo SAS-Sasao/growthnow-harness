@@ -45,7 +45,7 @@ model: opus
 ## 1. 読む
 
 1. 最新の凍結の版を確かめる: `git tag --list 'spec/v*' --sort=-v:refname | head -1`。**無ければ止める**（設計の凍結を待つ）。部分の凍結のとき、版の本文の feature の一覧を見る: `git tag -l --format='%(contents)' <タグ> | sed -n 's/^features: //p'`。`all` でなく、この feature が一覧に無ければ**止める**（その feature の設計のレビューと凍結を待つ。loop:blocked）
-2. 凍結した版と作業のブランチで `specs/` に差が無いことを確かめる: `git diff <タグ> -- specs/`。差があれば止める
+2. 凍結した版と作業のブランチで `specs/` に差が無いことを確かめる: `git diff <タグ> -- specs/`。差があれば止める。続けて、機能要件（目的・守る原則・決まり）が凍結の後に変わっていないかを見る: `uv run python tools/function_anchor.py diff --feature <業務>/<名前>`。FA4 が出たら、中身を PR の本文に写して人に知らせる（止めない。直す順は `.claude/rules/spec-anchor.md`）。範囲を書く前の凍結の版とは比べず、次の凍結から効く
 3. 改訂のとき: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ。前に確定した一覧は、段 1 の前に `uv run python tools/test_lock.py unlock --feature <名前>` で解き（新しい凍結の版で `specs/` が変わったときだけ解ける）、段 1 の終わりに lock し直す。「続き」で一覧がすでにあるテストは書き直させない（新しいテストだけ足して lock する）
 4. 作業の計画（対象のシナリオ・単体テスト仕様の UT）を PR の本文の表に書く。この周で書く UT は、feature が受け持つ機能の分（UT の `fn` の先頭の FN に、その `@FN` を一番多く付けた feature が受け持つ。先頭の FN が UT の `target.module` の機能〔`modules.yaml` の `fn`〕に無く、`fn` の後ろにあれば、そちらの FN で決める。同じ数なら、そのモジュールの機能の `@FN` を一番多く付けた feature。後ろの FN のタグを付けた feature が 1 つも無ければ先頭の FN に戻し、同じ数のまま絞れなければ、その feature の全部が受け持つ）。確定の後の `spec_check.py --build` の U3 は、凍結して確定した feature の受け持ちの UT だけに抜けを言う
 
@@ -54,6 +54,8 @@ model: opus
 確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）の環境（`compose.yaml`・`Dockerfile`）が無い、または技術スタックが変わったときは、先に `env-engineer` を呼ぶ（Skill `env-setup`）。`docker compose up -d` と疎通の確認が通るまで実装に進まない。
 
 **依存を足すとき**: 依存の定義と lock を書けるのは `env-engineer` だけ。`implementer`・`test-writer` がライブラリを要ると返したら、確定した技術スタックにあるもの（とその部品）は `env-engineer` に版を固定して足させ、確かめてから元の担当に戻す。技術スタックに無いものは 4 節の「確定していない技術」として止める。
+
+**実装だけを直す PR**: 仕様もテストも変えずに `src/` だけを変えるときは、コミットの本文に `仕様を変えない理由: …` の行を書く（無ければ DL7 が知らせる）。動きが変わるなら、仕様から直す（`.claude/rules/spec-anchor.md`）。
 
 ## 2.5 二重の輪（オーナー 2026-12-25「TDDの思想とBDDの思想は同居できると思っているし守ってほしい」）
 

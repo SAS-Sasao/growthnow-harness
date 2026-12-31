@@ -2408,22 +2408,30 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
                                                 ("関わる要件", 30, "text"), ("詳細設計書", 30, "link")], rows, base=rel)
     system_flow_sheet(bk, m, g)
     # 2. 機能: 機能ごとの節
+    def uses(rid: str) -> str:
+        did = lambda ops: "・".join(n for c, n in OPS if c in ops.get(rid, ""))  # noqa: E731
+        return "・".join(en + (f"（{did(ops)}）" if did(ops) else "") for en, ops in ents if ops.get(rid))
+
+    import function_anchor
+    anchored = g["name"] in function_anchor.scope_of(m.project)   # 範囲に入れた業務は「機能要件」のシートにする（無ければ今までどおり）
     blocks = []
     for k, rid in enumerate(g["functions"], 1):
         f = fns.get(rid) or {}
         fr = m.fr.get(rid) or {}
-        did = lambda ops: "・".join(n for c, n in OPS if c in ops.get(rid, ""))  # noqa: E731
-        uses = "・".join(en + (f"（{did(ops)}）" if did(ops) else "") for en, ops in ents if ops.get(rid))
         pairs = [("処理の概要", _fn_summary(m, f) or "—"), ("使う人", m.who(fr.get("roles")) or "—"),
                  ("入力", _io_names(f.get("input")) or "—"), ("出力", _io_names(f.get("output")) or "—"),
                  ("業務ルール", _names_inline(m, f.get("rules")) or "—"),
                  ("動かす画面・バッチ", _names_inline(m, as_list(f.get("screens")) + as_list(f.get("batches"))) or "—"),
-                 ("使うデータ", uses or "—"), ("関わる要件", "・".join([m.name(b) for b in as_list(fr.get("br"))]) or "—"),
+                 ("使うデータ", uses(rid) or "—"), ("関わる要件", "・".join([m.name(b) for b in as_list(fr.get("br"))]) or "—"),
                  (m.set_name("functions", "機能詳細設計書"), _link(m, "functions", rid))]
         blocks.append((f"{k}. {m.ref(rid)}", pairs))
-    if blocks:
+    if blocks and anchored:
+        import anchor_sheet
+        anchor_sheet.add(bk, m, g, fns, uses, rel)
+    elif blocks:
         bk.sections("機能", "機能ごとに、何を受け取り何を作るか（処理の概要・入力・出力）と、当てはめる業務ルールの名前を示す。"
                     "処理の手順・決定表・エラーの扱いは詳細設計書にある。", blocks, base=rel)
+    if blocks:
         bk.sections("バックエンドの処理", "機能ごとに、サーバーの側で行う処理を、入力の検査 → 業務ルール → 計算 → データの更新（どのテーブルをどの順で）"
                     "→ 外部 IF → 結果の返し方の順に示し、トランザクションの範囲と、方式設計書の異常とデータの保護のどの決め事を使うかを添える。"
                     "段ごとの条件・更新のキー・失敗したときの扱いは機能詳細設計書にある。", backend_blocks(m, [fns.get(r) or {"id": r} for r in g["functions"]]),

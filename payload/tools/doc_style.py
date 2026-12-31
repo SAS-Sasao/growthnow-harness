@@ -421,13 +421,20 @@ def _line_spec() -> dict:
 ITEMS_MARK = "_gn_items"
 
 
-def mark_items(ws) -> None:
+def mark_items(ws, kind: str = "items") -> None:
+    """kind は style.yaml の表の種類（items: 1 件 1 行の項目と内容 / anchor: 機能要件）。"""
     from openpyxl.workbook.defined_name import DefinedName
-    ws.defined_names[ITEMS_MARK] = DefinedName(ITEMS_MARK, attr_text="TRUE", hidden=True)
+    ws.defined_names[ITEMS_MARK] = DefinedName(ITEMS_MARK, attr_text="TRUE" if kind == "items" else f'"{kind}"', hidden=True)
+
+
+def items_kind(ws) -> str | None:
+    """印を付けたシートの表の種類。印が無ければ None。"""
+    mark = ws.defined_names.get(ITEMS_MARK)
+    return None if mark is None else "items" if '"' not in (mark.attr_text or "") else mark.attr_text.strip('"')
 
 
 def is_items(ws) -> bool:
-    return ITEMS_MARK in ws.defined_names
+    return items_kind(ws) == "items"
 
 
 def table_kind(cols: int, heads=()) -> str:
@@ -454,6 +461,11 @@ def label_line(kind: str) -> tuple[str | None] | None:
     """種類 kind が、項目の列と内容の間の線を別に決めているときの色（1 つ組。(None,) は引かない）。決めていなければ None。"""
     spec = _line_spec()["kinds"][kind]
     return (line_color(kind, "label"),) if "label" in spec else None
+
+
+def subhead_line(kind: str) -> str | None:
+    """種類 kind が、表の中の見出しの行の上と左の線を別に決めているときの色。決めていなければ None。"""
+    return line_color(kind, "subhead") if "subhead" in _line_spec()["kinds"][kind] else None
 
 
 def excel_pad(width: float | None = None) -> int:

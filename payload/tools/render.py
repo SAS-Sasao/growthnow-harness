@@ -66,6 +66,7 @@ import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
 import fig_zoom
+import function_anchor
 import made_files as MF
 import render_forms
 
@@ -127,6 +128,9 @@ LABELS = {
     "deliverables": "成果物", "milestones": "マイルストーン", "quality": "品質", "subject": "状態を持つ単位",
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
     "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "no": "番号",
+    # 機能要件の守る原則（tools/function_anchor.py）
+    "gap": "足りないテスト", "main_br": "主の業務要件", "number": "番号", "principle": "原則の番号", "principle_checks": "原則の確かめ方",
+    "principles_retired": "やめた原則",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
     "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
@@ -2910,6 +2914,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     dropped: list[str] = []          # 要らなくなって消した社内用のファイル
     internal_files: list[str] = []   # 社内用のファイル（一覧には出さないが、古い生成物として消さない）
     srcs = {rel: INQ.client_view(v) if rel.endswith("inquiries.yaml") else v for rel, v in srcs.items()}   # 客先向けの成果物に内部の行を出さない
+    srcs = {rel: function_anchor.plain_view(rel, v) for rel, v in srcs.items()}   # 守る原則などの欄は「機能要件」のシートにだけ出す
     parts, no_meta = assign(catalog, srcs)
     pj_manage.use_origins(root, catalog.get("documents"))   # PJ 計画書の文書管理のフォルダ構成（分ける前の目録）と開発計画の環境（インフラ方針）
     catalog, parts, views = SUBSYS.expand(catalog, parts, srcs)   # サブシステムごとに分ける（定義が無ければ 1 冊のまま）

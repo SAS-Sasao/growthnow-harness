@@ -8761,5 +8761,10 @@ no_method:
 - {target_kind: check, target: OM8, category: 汎用版の作りの決め, ref: 利用者の画面が操作マニュアルに載っているかを画面一覧と照らす（後でやること 225）}
 - {target_kind: check, target: DU1, category: 汎用版の作りの決め, ref: 作る時期の来ていない文書を「無い」と言わない（後でやること 378）}
 - {target_kind: check, target: Y7, category: 内部の整合, ref: 前の版の道具が原本の yes・no のキーを書き換えて保存した跡を知らせる（docs/changes/2026-12-25-yaml-bool-keys.md）}
+- {target_kind: check, target: FA1, category: 汎用版の作りの決め, ref: 機能ごとに、誰が・いつ・何のために行う作業かを業務フローと業務要件から引く（docs/changes/2026-12-31-function-anchor-sheet.md）}
+- {target_kind: check, target: FA2, category: 汎用版の作りの決め, ref: 守る原則は 1 機能に 5 つまでにし、番号を変えず使い回さず、根拠を書く（docs/changes/2026-12-31-function-anchor-sheet.md）}
+- {target_kind: check, target: FA2.採用, category: 汎用版の作りの決め, ref: 人が選んだ守る原則が 1 つも無い機能を、凍結の検査で知らせる（止めない。docs/changes/2026-12-31-function-anchor-sheet.md）}
+- {target_kind: check, target: FA3, category: 汎用版の作りの決め, ref: 守る原則ごとに、実在するシナリオか単体テストを 1 つ以上つなぐ（docs/changes/2026-12-31-function-anchor-sheet.md）}
+- {target_kind: check, target: FA4, category: 汎用版の作りの決め, ref: 凍結の後に機能要件が変わったことを実装の始めに知らせる（docs/changes/2026-12-31-function-anchor-sheet.md）}
 - {target_kind: check, target: D14.線, category: 汎用版の作りの決め, ref: ER 図の箱を道具が並べた結果に残った線の交わりを数で知らせる（docs/changes/2026-12-31-er-diagrams.md）}
 - {target_kind: check, target: V5, category: オーナー指摘, ref: 画面を持たない機能要件は、画面の代わりに何で作るかを書く（画面と使う人の表と一緒に出す、機能要件と画面の対応の表）}

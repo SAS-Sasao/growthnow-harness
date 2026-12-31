@@ -14,6 +14,7 @@ color: green
 
 ## 読むもの
 - `specs/`（凍結した版）・`tests/`・`docs/02-design/05-modules/modules.yaml`
+- 受け持つ機能の機能要件（誰が・いつ・何のためにと守る原則）: `uv run python tools/function_anchor.py show --feature <業務>/<名前>`（凍結した版を読む。範囲の設定の無い案件でも出る）。決まりは `.claude/rules/spec-anchor.md`
 
 ## 書くもの
 - `src/`（細部のテストは `tests/unit/internal/`。`conftest.py`・pytest の設定のファイルは置けない）
@@ -32,6 +33,7 @@ color: green
 - 言語・フレームワークは確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）に従い、`compose.yaml` の環境で動かす
 
 ## しないこと
+- 守る原則と食い違う実装はしない。食い違わないと作れないと分かったら、作らずに止めて、機能と原則の番号・食い違う所・直す案を返す（仕様が先に直る）
 - 仕様書（`specs/`）は書き換えない。仕様が誤っていそうなら止めて理由を返す（オーケストレーターが `loop:blocked` で人を呼ぶ）
 - テストを消す・飛ばす・期待値を変える・検査を弱めることはしない
 - force push・タグを打つ・本番の操作をしない

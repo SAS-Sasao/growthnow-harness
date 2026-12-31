@@ -345,9 +345,10 @@ def _forced(text: str, at: int, per: float) -> bool:
     return False
 
 
-def cell_breaks(text, per: float | None = None) -> tuple[list[str], list[str]]:
+def cell_breaks(text, per: float | None = None, names: frozenset[str] = frozenset()) -> tuple[list[str], list[str]]:
     """表の升などの、改行を入れた文を見る: (語の途中の改行, 「。」の後で改行していない所)。見方はスライドの P6・P10 と同じ。
-    per（その升の 1 行の全角の字数）を渡すと、1 行に入らない語を折った所は知らせない（書いた人には直せない）。"""
+    per（その升の 1 行の全角の字数）を渡すと、1 行に入らない語を折った所は知らせない（書いた人には直せない）。
+    names（空白を除いた名前の集まり）を渡すと、名前を 1 行に 1 つずつ並べた升として、名前の切れ目を文の終わりとみなす。"""
     lines = [x.strip() for x in str(text).split("\n")]
     ends, n = set(), 0
     for ln in lines:
@@ -367,7 +368,11 @@ def cell_breaks(text, per: float | None = None) -> tuple[list[str], list[str]]:
         if n not in ends:
             missing.append(f"「{a[-8:]}▲{b[:8]}」")
     segments, cur = [], []
-    for ln in lines:   # 折り返しは「。」で終わる行までが 1 つの文
+    tight = lambda x: re.sub(r"\s", "", x)  # noqa: E731
+    for ln in lines:   # 折り返しは「。」で終わる行までが 1 つの文。箇条の印（・ ※）で始まる文は、次の印の行の前まで（文の途中の「・」は分けない）
+        if cur and (cur[0].startswith(("・", "※ ")) and ln.startswith(("・", "※ ")) or tight("".join(cur)) in names or tight(ln) in names):
+            segments.append(cur)
+            cur = []
         cur.append(ln)
         if ln.rstrip(CLOSE_BR).endswith("。"):
             segments.append(cur)

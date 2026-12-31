@@ -4264,7 +4264,7 @@ def is_doc_map_shape(name: str) -> bool:
 
 def doc_map_key(slide, p, doc_id, text):
     """位置づけの図の読み方を、図の下の帯の所に置く。自分の箱が無い文書（サブシステム別の版など）は、どの箱に含むかを言う。"""
-    gap = Inches(0.3)   # 左に箱の読み方、右に線の読み方（1 つにつなぐと 2 行に入らない文書がある）
+    gap = Inches(0.3)   # 左に箱の読み方、右に「＋2」と束ねた線の読み方（1 つにつなぐと 2 行に入らない文書がある）
     half = int((W - 2 * MARGIN - gap) / 2)
     for k, t in enumerate(x for x in (DMG.key_of(p["m"], doc_id) + DMG.empty_key(p["lay"]), text) if x):
         textbox(slide, MARGIN + k * (half + gap), NOTE_TOP, half, Inches(0.46), t, pt=SIZES["note"], color=MUTED, name="詳細と注記", breaks="")
@@ -4333,14 +4333,13 @@ def draw_doc_map(slide, m, lay, doc_id, x0, y0, w):
         box(slide, *P(h["x"], 0), Q(h["w"] + (0 if h["last"] else DMG.TIP)), Q(h["h"]), words([h["name"]], bold=bool(h["span"]), muted=not h["span"]),
             shape=MSO_SHAPE.PENTAGON if h["first"] else MSO_SHAPE.CHEVRON, adj=[DMG.TIP / h["h"]], fill=AI if h["span"] else PAPER, color=PAPER,
             line=PAPER if h["span"] else RULE, line_w=1.25 if h["span"] else 0.75, name="フェーズ", inset=(0, 0, 0, 0))
-    for e in sorted(lay["edges"], key=lambda e: (DMG.hot_edge(e, focus), e["main"])):   # 線は箱より先に置く（箱の下になる）
-        hot, main = DMG.hot_edge(e, focus), e["main"]
+    for e in lay["edges"]:   # 線は箱より先に置く（箱の下になる）。色と太さは全部同じ
         pts = [P(*q) for q in e["pts"]]
         n = len(pts) - 1
         for k in range(n):
-            c = _flat(_seg(slide, pts[k], pts[k + 1], arrow=(k == n - 1), color=AI if main or hot else MUTED,
+            c = _flat(_seg(slide, pts[k], pts[k + 1], arrow=(k == n - 1), color=AI,
                            name=f"線:{e['u']}→{e['v']}" + (f"（{k + 1}/{n}）" if n > 1 else "")))
-            c.line.width = Pt(2.25 if hot else 1.5 if main else 0.75)
+            c.line.width = Pt(DMG.LINE_W)
     for u, b in lay["boxes"].items():
         if b["shape"] == "frame":
             box(slide, *P(b["x"], b["y"]), Q(b["w"]), Q(b["h"]), fill=PAPER, line=RULE, name=f"文書の{u}")

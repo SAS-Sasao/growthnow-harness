@@ -60,7 +60,8 @@ def tree(out: pathlib.Path) -> dict:
 
 def told(res: dict, out: pathlib.Path) -> str:
     """render の答え（作った物の一覧・知らせ・誤り・図とリンクの数など）。作った場所の違いだけを除く。"""
-    return repr({k: v for k, v in res.items() if k != "catalog"}).replace(str(out), "")
+    said = repr({k: sorted(v) if isinstance(v, set) else v for k, v in res.items() if k != "catalog"}).replace(str(out), "")
+    return re.sub(r" at 0x[0-9a-f]+", "", said)   # 答えに入っている関数の、メモリーの中の番地
 
 
 @needs_fork

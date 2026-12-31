@@ -19,7 +19,8 @@
       元の概念のエンティティ（concept）が無い・業務の状態（業務要件の states）を持つエンティティが無いか、状態の列の値が業務の状態の並びを覆わない（警告）
   D13 正規化: 番号だけ違う繰り返しの列（第 1 正規形。明細に分ける）・外部キーで引けるマスタの属性の写し（第 3 正規形。
       写すのが正しいとき〈受注の時点の単価など〉は属性に snapshot: 理由）（警告）
-  D14 ER: 主キーが無い・外部キーの先のエンティティか列が無い（エラー）/ どのエンティティとも外部キーでつながらない（警告。理由は standalone）
+  D14 ER: 主キーが無い・外部キーの先のエンティティか列が無い（エラー）/ どのエンティティとも外部キーでつながらない（警告。理由は standalone）/
+      置き場所の欄（crud.yaml の er_layout）の形・知らない ID・図に出ないエンティティ・根拠の文の無い at_least_one（警告）/ D14.線 ER 図に残った線の交わりの数（低）
   D15 規模の目安: 属性（共通カラムを除く）が目安より少ない・業務が使う概念のエンティティより論理のエンティティが少ない（警告。目安の根拠は標準のファイル）
   D25 時期で変わる値: 税率・単価のような値を持つマスタに適用期間（開始日・終了日）が無い（警告。見る名前は標準の time_varying）
 
@@ -482,7 +483,26 @@ def check(repo, rep, release: str | None = None, std: dict | None = None) -> Non
             if eid not in pointed and not _s(e.get("standalone")):
                 out.warn("D14", e.get("_file") or eid, f"{eid}（{_s(e.get('name'))}）がどのエンティティとも外部キーでつながらない（ER 図で孤立する）。"
                                                        "つながりを足すか、単独で置く理由を standalone に書く")
+    _check_er(repo, out, ents, dm)
     _check_coverage(repo, out, ents, by_name, concepts, std)
+
+
+def _check_er(repo, out, ents: dict, dm: dict) -> None:
+    """D14: ER 図の置き場所の欄（crud.yaml の er_layout）・「1 以上」の根拠（at_least_one）の形と、図に残った線の交わりの数（D14.線）。"""
+    import design_books as DB
+    import er_diagram as ER
+    cdoc = repo.d("crud.yaml") if hasattr(repo, "d") else {}
+    m = DB.Model()
+    m.entities = list(ents.values())
+    m.y = {"crud": cdoc if isinstance(cdoc, dict) else {}, "req:data-model": dm}
+    m.index()
+    where = repo.dp("crud.yaml") if hasattr(repo, "dp") else "crud.yaml"
+    for msg in ER.layout_errors(m):
+        out.warn("D14", where, msg)
+    for aid, name in m.data_areas():
+        for p in ER.area_pages(m, aid, physical=True):
+            for msg in ER.warnings_of(p, f"物理 ER 図　{name}" + (f"（{p.no}/{p.of}）" if p.of > 1 else "")):
+                out.warn("D14.線", where, msg)
 
 
 def _check_period(rep, where: str, e: dict, kind: str, std: dict) -> None:

@@ -432,7 +432,7 @@ def test_ER_図は論理も物理も描け_物理の表と定義書に共通の�
             _check_fig(fig)
             assert "…" not in fig and "描けない" not in fig
     phys = re.sub(r"\s+", "", re.sub(r"<[^>]+>", " ", dg.render_figure("er_physical", {"_design": m}, doc_id="T", of="DA-04")))
-    assert "共通の列7個" in phys and "履歴テーブル2個" in phys
+    assert "どのテーブルにも付く共通の列・履歴テーブルは、テーブル定義書にある" in phys and "作成日時" not in phys
     cols, rows, note = DB.view_rows(m, "tables")
     by = {r[1]: r for r in rows}
     assert by["order_header"][4] == str(5 + len(COMMON)) and by["order_header_history"][2] == "受注ヘッダ履歴" and by["order_header_history"][5] == "history_no"

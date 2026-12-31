@@ -247,10 +247,10 @@ def test_設計の図は箱を切らずに描け_原本が無ければ理由を�
         assert "fig-missing" in dg.render_figure(k, {"_design": DB.Model()}, doc_id="T")
     er = dg.render_figure("er", {"_design": m}, doc_id="T")
     plain = re.sub(r"\s+", "", re.sub(r"<[^>]+>", " ", er))
-    assert "主キー:受注番号" in plain and "論理ER図" in plain and "外部キー:" not in plain   # 論理はエンティティ・関連・主キーまで
-    assert re.search(r">多<", er) and re.search(r">1<", er)                                   # 線の端に多重度
+    assert "PK受注番号" in plain and "論理ER図" in plain and "order_no" not in plain         # 論理は主キー・外部キー・必須の項目まで（物理名と型は出さない）
+    assert "0以上" in plain and "1（必ずある）" in plain                                      # 端の記号の意味は凡例に
     phy = re.sub(r"\s+", "", re.sub(r"<[^>]+>", " ", dg.render_figure("er_physical", {"_design": m}, doc_id="T")))
-    assert "物理ER図" in phy and "PKorder_no:string(20)" in phy and "FKcustomer_code" in phy   # 物理は列と型、PK・FK（物理名は言い換えない）
+    assert "物理ER図" in phy and "PK受注番号order_novarchar(20)" in phy and "FK医療機関customer_codevarchar(10)" in phy   # 物理は論理名・物理名・データベースの型
 
 
 def _codes(root, level):
@@ -439,21 +439,21 @@ def test_データは論理と物理に分け_物理_ER_図は主題領域ごと
     assert m.data_areas() == [("DA-01", "取引先"), ("DA-04", "受注")]
     e1 = m.entity("EN-001")
     assert m.area_of(e1) == ("DA-04", "受注")
-    assert m.multiplicity(e1, e1["attributes"][1]) == ("多", "1")
+    assert m.multiplicity(e1, e1["attributes"][1]) == ("0 以上", "1")
     # 論理: 概念のエンティティの列があり、表の名前・型は出さない
     cols, rows, _ = DB.view_rows(m, "entities")
     heads = [c[0] for c in cols]
     assert "概念のエンティティ" in heads and "表の名前" not in heads and "受注（CE-010）" in rows[0]
     cols, rows, _ = DB.view_rows(m, "relations")
-    assert rows[0][3] == "多 対 1"
-    # 物理: 主題領域ごとに 1 枚。ほかの主題領域の相手は破線の箱
+    assert rows[0][3] == "0 以上　対　1"
+    # 論理も物理も主題領域ごと。ほかの主題領域の相手は白い細い枠の箱（名前と主題領域）
     import design_figs as DF
     assert DF.er_targets("er_physical", {"_design": m}) == ["DA-01", "DA-04"]
-    assert DF.er_targets("er", {"_design": m}) == [None]                    # 論理は 30 までなら 1 枚
+    assert DF.er_targets("er", {"_design": m}) == ["DA-01", "DA-04"]
     fig = dg.render_figure("er_physical", {"_design": m}, doc_id="T", of="DA-04")
     plain = re.sub(r"\s+", "", re.sub(r"<[^>]+>", " ", fig))
-    assert "物理ER図（受注・テーブル1・関連1）" in plain and "orders（受注）" in plain and "取引先のテーブル" in plain
-    assert "customers" in plain and "PKorder_no:" in plain and "PK・FK" not in plain   # 物理名はそのまま（言い換えない）
+    assert "物理ER図受注" in plain and "受注orders" in plain and "医療機関（取引先）customers" in plain
+    assert "PK受注番号order_no" in plain                                   # 物理名はそのまま（言い換えない）
     assert 'stroke-dasharray' in fig and "…" not in fig
     _check_fig(fig)
     out = root / "deliverables"
@@ -462,7 +462,7 @@ def test_データは論理と物理に分け_物理_ER_図は主題領域ごと
     assert d19.count('<figure class="fig"') >= 2 and 'id="fig-er-physical-DA-01"' in d19 and 'id="fig-er-physical-DA-04"' in d19
     assert f'href="{urllib.parse.quote("../DOC-D26_テーブル定義書/EN-001_受注.xlsx")}"' in d19
     wb = load_workbook(out / "30-設計/32-詳細設計/DOC-D26_テーブル定義書/EN-001_受注.xlsx")
-    assert [n for n in wb.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.列", "3.状態の遷移", "4.使う機能"]
+    assert [n for n in wb.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.列", "3.ER 図", "4.状態の遷移", "5.使う機能"]
     vals = [str(c.value) for row in wb["2.列"].iter_rows() for c in row if c.value]
     assert "customers.customer_code（医療機関）" in vals and "order_no" in vals
     over = " ".join(str(c.value) for row in wb["1.概要"].iter_rows() for c in row if c.value)

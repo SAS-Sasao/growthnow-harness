@@ -2,6 +2,7 @@
 
 tools/data_model.py の組み立てと、図（主題領域の関係・主題領域ごと）・表・Excel・検査（spec_check の DM1〜DM3）を見る。
 """
+import copy
 import re
 import xml.etree.ElementTree as ET
 
@@ -9,6 +10,7 @@ import pytest
 import yaml
 
 import data_model as DM
+import er_diagram as ER
 from conftest import graded
 import diagrams as dg
 
@@ -38,7 +40,8 @@ DMY = {
 
 
 def _data(dm=None):
-    return {"data-model": DMY if dm is None else dm, "business-requirements": BR, "functional-requirements": FR}
+    """見本は写して渡す（試験が関連を足しても、ほかの試験の見本は変わらない）。"""
+    return {"data-model": copy.deepcopy(DMY) if dm is None else dm, "business-requirements": BR, "functional-requirements": FR}
 
 
 def _svgs(html: str) -> list[ET.Element]:
@@ -75,24 +78,14 @@ def _crosses_box(lines, boxes) -> list:
     return bad
 
 
-def test_主題領域ごとの図は枠の中に自分のエンティティ_外に相手を破線で置き_線は箱を横切らない():
+def test_主題領域ごとの図は_ほかの主題領域の相手も置き_線は箱を横切らない():
     m = DM.model(_data())
-    lay = DM.area_layout(m, "DA-02")
-    assert set(lay["boxes"]) == {"CE-001", "CE-003", "CE-004", "CE-005"}
-    assert [i for i, b in lay["boxes"].items() if b["outside"]] == ["CE-001", "CE-005"] or \
-        sorted(i for i, b in lay["boxes"].items() if b["outside"]) == ["CE-001", "CE-005"]
-    fr = lay["frame"]
-    for i in ("CE-003", "CE-004"):   # 枠の中
-        b = lay["boxes"][i]
-        assert fr["x"] <= b["x"] and b["x"] + b["w"] <= fr["x"] + fr["w"] and fr["y"] <= b["y"] and b["y"] + b["h"] <= fr["y"] + fr["h"]
-    assert lay["boxes"]["CE-001"]["y"] < lay["boxes"]["CE-003"]["y"]    # 親（1 の側）は上の帯
-    assert lay["boxes"]["CE-005"]["y"] < lay["boxes"]["CE-003"]["y"]    # 請求 1 対 多 受注: 請求が親（上の帯）
-    low = DM.area_layout(m, "DA-01")                                     # 取引先の図: 子（多の側）の受注・請求は下の帯
-    assert all(low["boxes"][i]["y"] > low["boxes"]["CE-001"]["y"] for i in ("CE-003", "CE-005"))
-    boxes, lines = _boxes_and_lines(lay)
+    page, = ER.concept_pages(m, "DA-02")
+    assert {i: b["inner"] for i, b in page.boxes.items()} == {"CE-001": False, "CE-003": True, "CE-004": True, "CE-005": False}
+    boxes, lines = _boxes_and_lines({"boxes": page.boxes, "lines": [{"a": ln["rel"].child, "b": ln["rel"].parent, "pts": ln["pts"]} for ln in page.lines]})
     assert len(lines) == 3 and not _crosses_box(lines, boxes)
-    marks = {(ln["a"], ln["b"]): (ln["la"], ln["lb"]) for ln in lines}
-    assert marks[("CE-003", "CE-001")] == ("多", "1") and marks[("CE-004", "CE-003")] == ("多", "1")
+    marks = {(ln["rel"].child, ln["rel"].parent): ln["marks"] for ln in page.lines}
+    assert marks == {("CE-003", "CE-001"): ("foot", "bar"), ("CE-004", "CE-003"): ("foot", "bar"), ("CE-003", "CE-005"): ("foot", "bar")}
 
 
 def test_エンティティが多くても線は箱を横切らない():
@@ -104,9 +97,8 @@ def test_エンティティが多くても線は箱を横切らない():
                       "area": f"DA-{i % 5 + 1:02d}", "uses": [{"process": "BP-01", "ops": "R"}], "relations": rel})
     m = DM.model(_data({"areas": areas, "items": items}))
     for a in m["areas"]:
-        lay = DM.area_layout(m, a["id"])
-        boxes, lines = _boxes_and_lines(lay)
-        assert not _crosses_box(lines, boxes), a["id"]
+        for page in ER.concept_pages(m, a["id"]):
+            assert ER.measure(page)["through"] == 0 and ER.print_pt(page) >= 8, a["id"]
     lay = DM.overview_layout(m)
     boxes, lines = _boxes_and_lines(lay)
     assert not _crosses_box(lines, boxes)
@@ -118,10 +110,10 @@ def test_図は_HTML_の_figure_で凡例と多重度の字を持ち_原本が�
     svgs = _svgs(html)
     assert len(svgs) == 3                                    # of を省くと主題領域ごとに全部
     tx = "".join("".join(t.itertext()) for s in svgs for t in s.iter("text"))
-    for w in ("リソース", "イベント", "リファレンス", "ルール", "他の主題領域のエンティティ", "多", "1"):
+    for w in ("この主題領域のエンティティ", "ほかの主題領域のエンティティ（中身はその領域の図にある）", "多", "1"):
         assert w in tx, w
     assert "…" not in html and "CE-0" not in tx and "DA-0" not in tx   # 図の文字に ID を出さない・切らない
-    assert "stroke-dasharray" in html                        # 他の主題領域の箱は破線
+    assert "stroke-dasharray" not in html                    # 概念の線は全部実線。ほかの主題領域の箱も破線にしない
     one = dg.render_figure("data_area", _data(), doc_id="DOC-R04", of="DA-01")
     assert len(_svgs(one)) == 1 and "取引先" in one
     ov = dg.render_figure("data_areas", _data(), doc_id="DOC-R04")
@@ -182,7 +174,7 @@ def test_Excel_の中身は日本語の字体の有無で変わらない_字体�
     d = next(x for x in cat["documents"] if x["id"] == DM.DOC_ID)
     a, b = tmp_path / "a.xlsx", tmp_path / "b.xlsx"
     wa = DM.build_xlsx(_data(), d, a, "r04.xlsx", "2026-12-20", "v1", doc_map.model(cat), "試し")
-    for lay in [DM.overview_layout(DM.model(_data()))] + [DM.area_layout(DM.model(_data()), x["id"]) for x in DM.model(_data())["areas"]]:
+    for lay in [DM.overview_layout(DM.model(_data()))]:
         data = DM.png(lay) if lay else None
         if data:   # 字体があれば、描いた画像の大きさは png_size と同じ
             from PIL import Image
@@ -243,3 +235,77 @@ def test_spec_check_は_DM_と主題領域の_ID_を読み_関連の相手が無
     (tmp_path / "b").mkdir()
     root2 = T.make(tmp_path / "b", dict(T.OK_REQ))
     assert "DM1" in T.codes(root2, release="req") and "DM1" not in T.codes(root2)
+
+
+def test_自分を指す関連だけのエンティティにも_つながりが無いと知らせる():
+    d = _data()
+    alone = next(e for e in d["data-model"]["items"] if e["id"] == "CE-006")
+    alone["relations"] = [{"to": "CE-006", "card": "1対多", "what": "上位"}]
+    assert any(c == "DM3" and "CE-006" in m for _, c, m in DM.checks(d))
+
+
+def test_図の置き場所の知らない_ID_と重複を知らせる():
+    d = _data()
+    a = d["data-model"]["areas"][0]
+    a["er_columns"] = [["CE-001", "CE-777"], ["CE-001"]]
+    got = [m for lv, c, m in DM.checks(d) if c == "DM1" and "er_columns" in m]
+    assert len(got) == 2 and any("CE-777" in m and a["id"] in m for m in got) and any("CE-001" in m and "2 回" in m for m in got)
+    a["er_columns"] = [["CE-001"]]
+    assert not [m for _, _, m in DM.checks(d) if "er_columns" in m]
+
+
+@pytest.mark.parametrize("empty", ["", None, "欄なし"])
+def test_相手の定義が無い関連も_空の相手の関連も_一覧と注に残し_空は_DM1_で知らせる(tmp_path, empty):
+    """設計の側（指す先の定義が無い外部キー）と同じに扱う。図には描けないが、書いたことが表から消えない。"""
+    d = _data()
+    blank = {"what": "送り先"} if empty == "欄なし" else {"to": empty, "what": "送り先"}
+    d["data-model"]["items"][0]["relations"] += [{"to": "CE-099", "card": "1対多", "what": "担当"}, blank]
+    m = DM.model(d)
+    _, rows, note = DM.view_rows(m, "dm_relations")
+    assert [r[:4] for r in rows[:3]] == [["医療機関", "多 対 1", "請求先", "請求書を送る先"], ["医療機関", "1 対 多", "CE-099（定義なし）", "担当"],
+                                         ["医療機関", "? 対 ?", "（相手が空）", "送り先"]]
+    assert [r[4] for r in rows[1:3]] == ["取引先", "取引先"] and [r[6] for r in rows[1:3]] == ["CE-099", "—"]
+    assert len(rows) == 7 and "関連 7。" in note and "多重度が決まっていない関連は 1 件" in note
+    assert "「（定義なし）」の 1 件" in note and "「（相手が空）」の 1 件" in note and "図には描いていない" in note
+    mates = next(r for r in DM.view_rows(m, "dm_entities")[1] if r[-1] == "CE-001")[6]
+    assert "CE-099（定義なし）" in mates and "（相手が空）" in mates
+    html = DM.view_html(m, "dm_relations")
+    assert "CE-099（定義なし）" in html and "（相手が空）" in html and 'id="id-CE-099"' not in html
+    assert len(ER.concept_pages(m, "DA-01")[0].lines) == len(ER.concept_pages(DM.model(_data()), "DA-01")[0].lines)
+    said = [(lv, msg) for lv, c, msg in DM.checks(d) if c == "DM1" and "相手（to）が空" in msg]
+    assert len(said) == 1 and said[0][0] == "warn" and "CE-001" in said[0][1] and "送り先" in said[0][1]
+    assert [lv for lv, c, msg in graded(DM.checks(d, "req"), "req") if "相手（to）が空" in msg] == ["error"]
+
+
+def test_相手がそろっている関連の一覧には_定義なしも空も書かない():
+    _, rows, note = DM.view_rows(DM.model(_data()), "dm_relations")
+    assert "定義なし" not in note + str(rows) and "相手が空" not in note + str(rows)
+
+
+@pytest.mark.parametrize("bad", [["CE-002"], "CE-002"])
+def test_関連の行が_to_と_card_の形でなければ知らせる(bad):
+    d = _data()
+    d["data-model"]["items"][0]["relations"] = bad
+    assert [c for lv, c, msg in DM.checks(d) if "CE-001" in msg and "関連の行" in msg] == ["DM1"]
+
+
+@pytest.mark.parametrize("value", [["CE-001", "CE-002"], "CE-001", {"左": ["CE-001"]}, ["CE-001", ["CE-002"]], [[["CE-001"]]], [[{"id": "CE-001"}]]])
+def test_形の違う図の置き場所は_黙って読み替えず知らせる(value):
+    d = _data()
+    d["data-model"]["areas"][0]["er_columns"] = value
+    got = [(lv, msg) for lv, c, msg in DM.checks(d) if c == "DM1" and "er_columns" in msg and "の形でない" in msg]
+    assert len(got) == 1 and got[0][0] == "warn" and "DA-01" in got[0][1]
+
+
+@pytest.mark.parametrize("value", [None, [], [["CE-001", "CE-002"]], [["CE-001"], [], ["CE-002"]]])
+def test_正しい形の図の置き場所には何も言わない(value):
+    d = _data()
+    d["data-model"]["areas"][0]["er_columns"] = value
+    assert not [msg for _, _, msg in DM.checks(d) if "er_columns" in msg]
+
+
+def test_図の置き場所に_図に出ないほかの主題領域のエンティティを書いたら知らせる():
+    d = _data()
+    d["data-model"]["areas"][0]["er_columns"] = [["CE-001", "CE-003", "CE-006"]]     # CE-003 は CE-001 の関連の相手、CE-006 は無関係
+    got = [msg for lv, c, msg in DM.checks(d) if c == "DM1" and "er_columns" in msg]
+    assert len(got) == 1 and "CE-006" in got[0] and "図に出ない" in got[0] and "CE-003" not in got[0]

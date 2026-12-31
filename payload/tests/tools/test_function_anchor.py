@@ -6,6 +6,7 @@
 import re
 
 import function_anchor as FA
+import impact
 import pytest
 import spec_check
 from anchor_case import BR, DEC, FEATURE, FN, FR, INQ, edit, freeze, git, project, setting
@@ -356,3 +357,215 @@ def test_決定の参照は台帳にある物だけ(tmp_path):
     root = project(tmp_path, {FR: [("decided_by: [DC-001]", "decided_by: [DC-099]")]})
     assert any(i["code"] == "Y3" and "DC-099" in i["msg"] for i in spec_check.run(root, None, False).items)
     assert (root / DEC).exists()
+
+
+# ---------------------------------------------------------------- 影響の確かめ（impact）: 欄を初めて書いただけか、その後の変更か
+# 範囲は、最新の凍結の版（spec/vN）の project.yaml で見る。比べる版の既定は前回の設計が読んだ要件の版で、凍結の版より古いことがある
+FN5 = ("description: 与信の内なら確定する}",
+       "description: 与信の内なら確定する, principles: [{number: 1, text: 課長の承認なしに確定しない。, basis: [{name: 決め, decided_by: [DC-003]}]}]}")
+AFTER = ("設計", "受け入れ", "単体テスト仕様")
+
+
+def commit(root):
+    if not (root / ".git").exists():
+        git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "--allow-empty", "-m", "x")
+    return git(root, "rev-parse", "HEAD")
+
+
+def cut(text, start):
+    """受注登録（FN-001）の行から、start で始まる所から行の終わりまでを除く。"""
+    a, b = text.index(start), text.index("  - {id: FN-005")
+    return text[:a] + text[b:]
+
+
+def without_fields(root):
+    """後から増えた欄を、機能要件と機能一覧から除く。元の (機能要件, 機能一覧) を返す。"""
+    was = tuple((root / rel).read_text(encoding="utf-8") for rel in (FR, FN))
+    put(root, cut(was[0], "    when: [出荷指示"), cut(was[1], "    principle_checks:\n"))
+    return was
+
+
+def put(root, fr, fn):
+    (root / FR).write_text(fr, encoding="utf-8")
+    (root / FN).write_text(fn, encoding="utf-8")
+
+
+def impacts(root, ref, stage="設計", **kw):
+    res = impact.run_stage(root, stage, ref, None, **kw)
+    return {o["id"]: o["kind"] for o in res["origins"]}, len(res["pairs"]) + len(res["deferred"])
+
+
+def read_by_design(root, sha):
+    """前回の設計の実行の記録を置く（比べる版の既定になる）。"""
+    p = root / "docs/00-project/runs/20261231-1000-design.yaml"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(f"read_versions: {{req: '{sha}'}}\n", encoding="utf-8")
+
+
+def frozen_with_fields(tmp_path):
+    """範囲も欄も無い版を設計が読み、範囲と欄を足して凍結した案件。(原本の場所, 凍結したときの機能要件と機能一覧)。"""
+    root = project(tmp_path, None, None)
+    was = without_fields(root)
+    read_by_design(root, commit(root))
+    setting(root, "[受注]")
+    put(root, *was)
+    return root, was
+
+
+def test_初めて欄を入れたときは_どの段でも要確認にしない(tmp_path):
+    root, _ = frozen_with_fields(tmp_path)
+    for stage in AFTER:
+        assert impacts(root, None, stage) == ({"FN-001": impact.ADDED}, 0), stage
+    freeze(root)
+    for stage in AFTER:   # 凍結した後も、中身が同じなら足しただけのまま
+        assert impacts(root, None, stage) == ({"FN-001": impact.ADDED}, 0), stage
+
+
+@pytest.mark.parametrize("earlier", [1, 2])
+def test_前に凍結した案件が_版を上げた後で初めて欄を足しても_要確認にしない(tmp_path, earlier):
+    """凍結の版に範囲の設定そのものが無い（道具を新しくする前に凍結した）案件。全部の機能に足しても、件数だけになる。"""
+    root = project(tmp_path, None, None)
+    was = without_fields(root)
+    listed = ", when: [医療機関から問合せを受けたとき]"
+    edit(root, FR, (listed, ""))   # 受注一覧の「いつ」も、まだ書いていない
+    for n in range(1, earlier + 1):
+        freeze(root, f"spec/v{n}")
+    setting(root, "[受注]")
+    put(root, *was)
+    edit(root, FR, FN5, (listed, listed + ", principles_retired: []"))
+    edit(root, FN, ("process: [確定する], screens: [SC-03]}", "process: [確定する], screens: [SC-03], principle_checks: [{principle: 1, units: [UT-001]}]}"))
+    for ref in (None, "spec/v1"):
+        for stage in AFTER:
+            kinds, n = impacts(root, ref, stage)
+            assert n == 0 and kinds == dict.fromkeys(("FN-001", "FN-005", "FN-006"), impact.ADDED), (ref, stage, kinds)
+        got = {c["id"]: c["change"] for c in impact.run(root, ref, None)["changed"]}
+        assert got == dict.fromkeys(("FN-001", "FN-005", "FN-006"), impact.ADDED)
+
+
+@pytest.mark.parametrize("rel,pairs", [
+    (FR, [("同じ注文を 2 件にしない。", "同じ注文でも 2 件として受ける。")]),
+    (FR, [(P2, "")]),
+    (FR, [(P2, P2 + principle(3))]),
+    (FR, [("出荷指示を送る前に、変更の", "出荷の後でも、変更の")]),
+    (FR, [("    when: [出荷指示を送る前に、変更の連絡を受けたとき]\n", "")]),
+    (FR, [("br: [BR-001, BR-002]", "br: [BR-001, BR-002]\n    main_br: BR-002")])],
+    ids=["文を反対の意味にした", "原則を消した", "原則を足した", "いつを変えた", "いつを消した", "主の業務要件を初めて書いた"])
+def test_凍結の後の変更は_比べる版に欄が無くても要確認にする(tmp_path, rel, pairs):
+    root, _ = frozen_with_fields(tmp_path)
+    freeze(root)
+    edit(root, rel, *pairs)
+    for stage in AFTER:
+        kinds, n = impacts(root, None, stage)
+        assert kinds["FN-001"] == "中身" and n, stage
+    assert {c["id"]: c["change"] for c in impact.run(root, None, None)["changed"]}["FN-001"] == "変えた"
+
+
+def test_凍結の後に確かめ方を変えても_後の段を要確認にする(tmp_path):
+    root, _ = frozen_with_fields(tmp_path)
+    freeze(root)
+    edit(root, FN, ("units: [UT-001]", "units: []"))
+    for stage in AFTER[1:]:
+        kinds, n = impacts(root, None, stage)
+        assert kinds["FN-001"] == "中身" and n, stage
+
+
+def test_凍結の後の状態だけの変更と言い換えは_要確認にしない(tmp_path):
+    root, _ = frozen_with_fields(tmp_path)
+    edit(root, FR, ("status: 採用", "status: 案"))
+    freeze(root)
+    edit(root, FR, ("status: 案", "status: 採用"), ("同じ注文を 2 件にしない。", "同じ受注票を 2 件にしない。"))
+    (root / "docs/00-project/renames.yaml").write_text("state_values: [{old: 同じ注文, new: 同じ受注票}]\n", encoding="utf-8")
+    assert impacts(root, None) == ({"FN-001": impact.ADDED}, 0)
+
+
+@pytest.mark.parametrize("ref", ["spec/v1", None], ids=["凍結の版から", "範囲を書く前の版から"])
+def test_範囲を書いて凍結した後に_初めて書いた原則は要確認にする(tmp_path, ref):
+    root, _ = frozen_with_fields(tmp_path)
+    freeze(root)
+    edit(root, FR, FN5)
+    kinds, n = impacts(root, ref)
+    assert kinds["FN-005"] == "中身" and n
+    assert kinds.get("FN-001", impact.ADDED) == impact.ADDED   # 変えていない機能は巻き込まない
+
+
+def test_凍結の版で範囲の外だった業務は_初めて欄を足しても要確認にしない(tmp_path):
+    root = project(tmp_path, None, "[医療機関マスタ]")
+    was = without_fields(root)
+    freeze(root)
+    setting(root, "[受注, 医療機関マスタ]")
+    put(root, *was)
+    edit(root, FR, ("description: 医療機関を登録する}", "description: 医療機関を登録する, when: [契約したとき]}"))
+    kinds, _ = impacts(root, None)
+    assert kinds == {"FN-001": impact.ADDED, "FN-004": "中身"}
+
+
+def test_設計の中で確かめ方を初めて書いても_凍結の前は要確認にしない(tmp_path):
+    """範囲と原則を書いて設計に入ると、その入口の版が比べる版になる。確かめ方は、その後の設計で書く。"""
+    root = project(tmp_path)
+    fr, fn = without_fields(root)
+    (root / FR).write_text(fr, encoding="utf-8")
+    read_by_design(root, commit(root))
+    (root / FN).write_text(fn, encoding="utf-8")
+    for stage in AFTER[1:]:
+        assert impacts(root, None, stage) == ({"FN-001": impact.ADDED}, 0), stage
+
+
+def confirmed_then_added(tmp_path):
+    """機能の説明を直して組を確認済にした後、欄を初めて書いた案件。(原本の場所, 比べる版, 確認済の数)。"""
+    root = project(tmp_path, None, None)
+    was = without_fields(root)
+    ref = commit(root)
+    say = ("description: 電話の注文を登録する", "description: 電話の注文を登録して知らせる")
+    edit(root, FR, say)
+    got = impact.run_stage(root, "設計", ref, None, record=True)
+    for pair in got["pairs"] + got["deferred"]:
+        impact.confirm(root, pair["id"], "確かめた人", "直さなくてよい")
+    setting(root, "[受注]")
+    put(root, *was)
+    edit(root, FR, say)
+    return root, ref, len(got["pairs"] + got["deferred"])
+
+
+def test_確認済の組は_欄を初めて書いただけでは戻らない(tmp_path):
+    root, ref, n = confirmed_then_added(tmp_path)
+    ledger = (root / impact.REVIEWS).read_bytes()
+    for record in (False, True):
+        res = impact.run_stage(root, "設計", ref, None, record=record)
+        assert (len(res["pairs"]), len(res["deferred"]), len(res["confirmed"])) == (0, 0, n) and n
+        assert record or (root / impact.REVIEWS).read_bytes() == ledger   # 記録しないときは、記録のファイルを書き換えない
+
+
+def test_記録した後は_比べる版が進んでも確認済が戻らず_次の変更では戻る(tmp_path):
+    root, ref, n = confirmed_then_added(tmp_path)
+    impact.run_stage(root, "設計", ref, None, record=True)
+    now = commit(root)
+    assert impacts(root, now) == ({}, 0)
+    edit(root, FR, ("同じ注文を 2 件にしない。", "同じ注文でも 2 件として受ける。"))
+    assert impacts(root, now) == ({"FN-001": "中身"}, n)
+
+
+def test_確認済の組は_凍結の後に原則を変えたら戻る(tmp_path):
+    root, ref, n = confirmed_then_added(tmp_path)
+    freeze(root)
+    edit(root, FR, ("同じ注文を 2 件にしない。", "同じ注文でも 2 件として受ける。"))
+    assert impacts(root, ref) == ({"FN-001": "中身"}, n)
+
+
+def test_空で置いた欄に初めて書いたときも_足しただけにする(tmp_path):
+    root = project(tmp_path)
+    fr = (root / FR).read_text(encoding="utf-8")
+    (root / FR).write_text(cut(fr, "    principles:\n").replace("  - {id: FN-005", "    principles: []\n    principles_retired: []\n  - {id: FN-005", 1), encoding="utf-8")
+    ref = commit(root)
+    (root / FR).write_text(fr, encoding="utf-8")
+    assert impacts(root, ref) == ({"FN-001": impact.ADDED}, 0)
+
+
+def test_別のファイルの同じ名前の欄は_足しただけにしない(tmp_path):
+    """除くのは機能要件と機能一覧の欄だけ。業務要件の行に when を足したら、今までどおり中身の変更にする。"""
+    root = project(tmp_path)
+    ref = commit(root)
+    edit(root, BR, ("    purpose: 入力の誤りによる", "    when: 月末だけ行う\n    purpose: 入力の誤りによる"))
+    assert impacts(root, ref)[0] == {"BR-001": "中身"}
+    assert {c["id"]: c["change"] for c in impact.run(root, ref, None)["changed"]} == {"BR-001": "変えた"}

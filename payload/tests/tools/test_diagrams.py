@@ -492,7 +492,8 @@ def test_大日程は月が替わっても_作り直しの照合で食い違わ�
     import render
 
     def fig(d, data=None):
-        return dg.render_figure("master_schedule", data or _ms_sample(), doc_id="T", today=datetime.date(*d))
+        html = dg.render_figure("master_schedule", data or _ms_sample(), doc_id="T", today=datetime.date(*d))
+        return re.sub(r"msched\d+", "msched", html)      # 図の通し番号（同じ処理の中で描いた順）はそろえる
     assert fig(a) != fig(b) and render.norm(fig(a)) == render.norm(fig(b))
     late = _ms_sample()
     late["plan"]["master_schedule"]["phases"][0]["end"] = "2027-06"      # フェーズの期間の違いは、これまでどおり止める

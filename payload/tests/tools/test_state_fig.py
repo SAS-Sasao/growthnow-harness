@@ -280,6 +280,9 @@ def _two():
 def _deck(tmp_path, br):
     root = _case(tmp_path, br)
     prs = Presentation(str(rs.TEMPLATE))
+    for sid in list(prs.slides._sldIdLst):      # 様式の型の見本の枚は外す（道具の render と同じ外し方）
+        prs.part.drop_rel(sid.rId)
+        prs.slides._sldIdLst.remove(sid)
     d = rs.Deck(prs, "DOC-T", "試し")
     sec = {"type": "states", "source": "docs/01-requirements/02-business/business-requirements.yaml", "detail": "DOC-R01 第 3 部"}
     with rs.with_lead(d, "業務の対象が、どの状態からどの状態へ移るかを示す。上の段が普段の流れ、下の段が脇道である。"):

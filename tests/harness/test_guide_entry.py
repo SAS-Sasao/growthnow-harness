@@ -164,7 +164,8 @@ def test_実装の場面は_準備_Issue_の欄_マージ_承認の順に書く(
     scene = scene_of(text, "特定の機能を実装して、テストする")
     loop = (build_docs.DOCS.parent / "payload/.github/workflows/build-loop.yml").read_text(encoding="utf-8")
     assert loop.index("tools/deploy_gate.py check --issue-body") < loop.index("anthropics/claude-code-action")   # 環境が無いと、ループの前に止まる
-    order = ["`CLAUDE_CODE_OAUTH_TOKEN`", "GitHub App", "「反映済」", "`run.deploy`", "`VERCEL_TOKEN`", "\nuv run python tools/publish_keys.py",
+    # 公開に切り替える（run.deploy）のは、承認する人と鍵を設定した後（payload/.claude/HARNESS.md「始め方」）
+    order = ["`CLAUDE_CODE_OAUTH_TOKEN`", "GitHub App", "「反映済」", "`VERCEL_TOKEN`", "`run.deploy`", "\nuv run python tools/publish_keys.py",
              "ひな形「実装のループ」", "ラベル `loop:run` を付ける", "「Ready for review」を押し、マージする", "\ngh workflow run deploy -f target=poc\n"]
     at = [scene.index(x) for x in order]
     assert at == sorted(at), list(zip(order, at))

@@ -16,7 +16,9 @@ import guide_figs as G
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NAMES = [
     "guide-cloud-day",
+    "guide-cloud-day-narrow",
     "guide-cloud-map",
+    "guide-cloud-map-narrow",
     "guide-entry",
     "guide-entry-narrow",
     "harness-overview",

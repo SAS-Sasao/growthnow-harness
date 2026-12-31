@@ -265,6 +265,22 @@ def test_表の長い升は_1_文ごとに段を分けて見せる():
     assert re.sub(r"<[^>]+>|\s", "", cell) == re.sub(r"`|\s", "", long)    # 字は変えない
 
 
+def test_長い升は_閉じ括弧だけの番号の後でも_括弧の中で切らない():
+    """「1) …」のような閉じ括弧だけの字で深さが下がったままになると、後の（ ）の中の「。」で切れる。"""
+    long = "1) 一つ目は、置き場所の決まりを長めに書いて、何がどこに入るかを読み手に伝える（中の文。続きの文）と書く。2) 二つ目は、版と日付の扱いを書いて、読み手が迷わないようにする。"
+    parts = re.findall(r'<span class="s">(.*?)</span>', build_docs.sentences(long))
+    assert len(parts) == 2 and parts[1].startswith("2)")
+
+
+@pytest.mark.parametrize("stem", ["guide-cloud"])
+def test_横長の図は_狭い画面で縦の図に替わる(stem):
+    """幅 1054 の図を 390 の画面に縮めると、12px の字が 4px になる。"""
+    text = (build_docs.DOCS / f"{stem}.md").read_text(encoding="utf-8")
+    wide = re.findall(r'<div class="wide">\n<p class="fig">.*?src="\./img/([\w-]+)\.svg"', text)
+    narrow = re.findall(r'<div class="narrow">\n<p class="fig">.*?src="\./img/([\w-]+)\.svg"', text)
+    assert len(wide) == text.count("<img ") / 2 and narrow == [f"{w}-narrow" for w in wide]
+
+
 def test_設計の頁に_成果物の一覧を手で持たない():
     """文書は目録（documents.yaml）が増やす。手で写した表は 75 件中 36 件が欠けていた。一覧は、目録から作る雛形集に任せる。"""
     text = (build_docs.DOCS / "harness-design.md").read_text(encoding="utf-8")
@@ -274,7 +290,7 @@ def test_設計の頁に_成果物の一覧を手で持たない():
 
 def test_台帳のほかの頁に_人の発言を写さない():
     """公開の文書には、決めたことと日付だけを書く。"""
-    records = {"changelog", "backlog", "owner-decisions", "lessons", "methods", "sources",
+    records = {"changelog", "backlog", "methods", "sources",
                "guide-design"}   # 設計の頁の経緯の 1 行は、頁の書き直しで直す。直したら外す
     for p in sorted(build_docs.DOCS.glob("*.md")):
         if p.stem not in records:

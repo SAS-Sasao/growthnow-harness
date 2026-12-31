@@ -15,6 +15,12 @@ import guide_figs as G
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NAMES = [
+    "guide-cloud-day",
+    "guide-cloud-day-narrow",
+    "guide-cloud-map",
+    "guide-cloud-map-narrow",
+    "guide-entry",
+    "guide-entry-narrow",
     "harness-overview",
     "harness-scenes",
     "team-build",
@@ -44,7 +50,10 @@ def test_台本の出力と_docs_img_の図が同じ(figs, name):
 @pytest.mark.parametrize("name", NAMES)
 def test_図は_1_画面に入る大きさで_重なりが無い(figs, name):
     w, h = map(float, re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', figs[name]).groups())
-    assert w == 1054 and h <= 560
+    if name.endswith("-narrow"):
+        assert w == 350   # 狭い画面で替わる縦の図。縦に送って読む
+    else:
+        assert w == 1054 and h <= 560
     assert G.problems(figs[name]) == []
 
 

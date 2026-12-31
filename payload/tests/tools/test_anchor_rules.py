@@ -65,8 +65,8 @@ def test_案から選ばなかった原則は_欠番に残すと書いてある(
     guide = ROOT.parent / "docs/guide-design.md"   # 汎用版のリポジトリだけにある手順書
     if guide.exists():
         t = guide.read_text(encoding="utf-8")
-        part = t[t.index("### 機能ごとの守る原則を決める"):]
-        assert "principles_retired" in part[:part.index('<div class="auto"')]
+        part = t.split("\n### 機能ごとの守る原則を決める\n")[1]
+        assert "principles_retired" in re.split(r"\n#{2,3} ", part)[0]   # 次の見出しの前まで
 
 
 # 配る雛形の中身の確かめ。案件は自分の原本や設定を書き換えるので、汎用版でだけ行う

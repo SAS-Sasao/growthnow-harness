@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>オーナーに判断してほしいこと（0.4.0 の後） — GrowthNow ハーネス</title>
+<title>決定の一覧 — GrowthNow ハーネス</title>
 <style>
 :root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
 --human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
@@ -53,17 +53,24 @@ nav .makers a{color:var(--muted)}
 nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
-/* トップ頁の入口 */
-.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
-.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
-.pages a{font-weight:700;text-decoration:none}
-.pages a:hover{text-decoration:underline}
-.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
-.steps .entry{display:block;font-size:1.125rem;font-weight:700}
-.steps a.entry{text-decoration:none}
-.steps a.entry:hover{text-decoration:underline}
-.steps .pages{margin:.25rem 0 0}
-.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
 main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
 main:focus{outline:none}
@@ -93,6 +100,11 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
 .steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 .steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -103,6 +115,8 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -122,7 +136,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 nav{max-height:none;overflow:visible}
 nav .home{display:none}
 nav a{padding-top:.45rem;padding-bottom:.45rem}
-.pages li{grid-template-columns:minmax(0,1fr)}
 /* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
 .js{scroll-padding-top:4rem}
 .js .side{position:sticky;top:0;z-index:20}
@@ -146,11 +159,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -210,7 +223,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html" aria-current="page">決定の一覧</a><div class="toc">
 <ul>
 <li><a href="#s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0. 0.4.0（指摘 91〜115）で確かめてほしいこと</a></li>
-<li><a href="#s-1-今夜やったこと-0-3-0">1. 今夜やったこと（0.3.0）</a></li>
+<li><a href="#s-1-2026-12-20-の夜にやったこと-0-3-0">1. 2026-12-20 の夜にやったこと（0.3.0）</a></li>
 <li><a href="#s-2-判断してほしいこと">2. 判断してほしいこと</a></li>
 <li><a href="#s-3-仮で決めて進めたこと">3. 仮で決めて進めたこと</a></li>
 <li><a href="#s-4-次の検討">4. 次の検討</a></li>
@@ -225,7 +238,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 </div>
 <main id="main" tabindex="-1">
-<h1 id="s-オーナーに判断してほしいこと-0-4-0-の後">オーナーに判断してほしいこと（0.4.0 の後）</h1>
+<h1 id="s-決定の一覧">決定の一覧</h1>
+<p>この頁で分かること: オーナーが決めたことと、当時、判断を待っていたことと推奨の案。</p>
+<ul>
+<li>決まったことは 6〜8 章にある</li>
+<li>0〜5 章は、2026-12-20〜21 の時点の記録である。当時、判断を待っていたことは 0 章・2 章・4 章にある</li>
+<li>その後に決まった物や、形が変わった物も、当時の文のまま残っている。今の形は<a href="./changelog.html">改版履歴</a>と各頁で見る</li>
+</ul>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -236,25 +255,44 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>作成日</td>
-<td><div class="cw">2026-12-20（夜）。0 章を 2026-12-21 に、6 章を 2026-12-23 に、7 章を 2026-12-24 に足した</div></td>
+<td>対象</td>
+<td><div class="cw">汎用版と、架空の試しの案件</div></td>
 </tr>
 <tr>
 <td>読む人</td>
-<td><div class="cw">オーナー</div></td>
+<td><div class="cw">オーナー・汎用版を直す担当</div></td>
 </tr>
 <tr>
-<td>対象</td>
-<td><div class="cw">汎用版 0.4.0（0 章）・0.3.0（1〜5 章）・0.6.0〜0.7.0（6 章）と試しの案件</div></td>
-</tr>
-<tr>
-<td>元にしたもの</td>
-<td><div class="cw">夜間の各担当の判断の記録・障害管理の設計の案・オーナーの指摘の一覧</div></td>
+<td>関連</td>
+<td><div class="cw">変更の中身は<a href="./changelog.html">改版履歴</a>、使い方は<a href="./runbook.html">実行手順書</a>、残りの作業は<a href="./backlog.html">後でやること</a></div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>夜の間に進めた結果と、オーナーに決めていただきたいことをまとめました。急ぎのものから順に並べています。各項目の「推奨」は作った側の案で、決まるまでは推奨の形で動いています。変更の中身は<a href="./changelog.html">改版の記録</a>、使い方は<a href="./runbook.html">実行手順書</a>をご覧ください。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>知りたいこと</th>
+<th>見る章</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>決まったこと</td>
+<td><a href="#s-6-決まったこと-2026-12-23">2026-12-23</a>・<a href="#s-7-決まったこと-2026-12-24">2026-12-24</a>・<a href="#s-8-決まったこと-2026-12-25">2026-12-25</a></td>
+</tr>
+<tr>
+<td>当時、判断を待っていたことと、推奨の案</td>
+<td><a href="#s-2-判断してほしいこと">2 章</a>・<a href="#s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0 章</a>・<a href="#s-4-次の検討">4 章</a></td>
+</tr>
+<tr>
+<td>仮で決めて進めていること</td>
+<td><a href="#s-3-仮で決めて進めたこと">3 章</a></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0. 0.4.0（指摘 91〜115）で確かめてほしいこと</h2>
 <p>0.4.0 では、2026-12-20 昼〜夜の指摘 91〜115 に対応しました。中身は<a href="./changelog.html">改版の記録</a>の「0.4.0 の詳細」にあります。指摘 113・116〜121 は、設計チームを試しの案件で回した後にやります（<a href="./backlog.html">後でやること</a>）。</p>
 <p>作った側が仮で決めて進めたもののうち、オーナーに確かめていただきたいものです。決まるまでは「いまの形」で動いています。</p>
@@ -300,7 +338,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>上の表の「仮の値」や「既定」は、試しの案件で回して数字が合わなければ直します。</li>
 <li>上の表は、担当の判断の記録から作った側がオーナーに確かめたいと書いたものの一部です。全部を並べてはいません（未確認のものが残っている可能性があります）。</li>
 </ul>
-<h2 id="s-1-今夜やったこと-0-3-0">1. 今夜やったこと（0.3.0）</h2>
+<p><span id="s-1-今夜やったこと-0-3-0"></span></p>
+<h2 id="s-1-2026-12-20-の夜にやったこと-0-3-0">1. 2026-12-20 の夜にやったこと（0.3.0）</h2>
 <p>指摘ごとの状態です。「一部」は、残りを 2 章の判断に回したものです。</p>
 <div class="tbl stack">
 <table class="n3">
@@ -649,7 +688,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <h2 id="s-5-確かめていないこと">5. 確かめていないこと</h2>
 <ul>
-<li>本物の PowerPoint・Excel で、今夜の変更の後の文書を開いていない（LibreOffice と Chromium で見ただけ）。Excel の 2 色の塗りと列のグループの見え方も同じ</li>
+<li>本物の PowerPoint・Excel で、1 章の変更の後の文書を開いていない（LibreOffice と Chromium で見ただけ）。Excel の 2 色の塗りと列のグループの見え方も同じ</li>
 <li>結合テストの Excel を印刷していない（2.12 の 7 割は計算）</li>
 <li>サブシステムを 6 つに分けた場合の位置づけの図（3 つまで確かめた）</li>
 <li>見積の作業日数の既定値を実績と比べていない。差の理由（規模に依らない作業）も見込み</li>
@@ -736,7 +775,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 <h2 id="s-8-決まったこと-2026-12-25">8. 決まったこと（2026-12-25）</h2>
 <ul>
-<li>実装チームは TDD と BDD を両方守る（オーナー「TDDの思想とBDDの思想は同居できると思っているし守ってほしい。肝に銘じさせておいて」）。外の輪は凍結した Gherkin のシナリオ（受け入れ）、内の輪は単体テスト仕様の UT の 赤 → 緑 → リファクタとし、順と赤の記録とシナリオの結び付けを案件の CI の検査（<code class="nw">tools/loop_check.py</code>）で止める。崩してよい理由は実行の記録の <code class="nw">loop_allow</code> に書き、PR で人が読む（<a href="./backlog.html">後でやること</a> 359）。</li>
+<li>実装チームは TDD と BDD を両方守る（オーナーの決定）。外の輪は凍結した Gherkin のシナリオ（受け入れ）、内の輪は単体テスト仕様の UT の 赤 → 緑 → リファクタとし、順と赤の記録とシナリオの結び付けを案件の CI の検査（<code class="nw">tools/loop_check.py</code>）で止める。崩してよい理由は実行の記録の <code class="nw">loop_allow</code> に書き、PR で人が読む（<a href="./backlog.html">後でやること</a> 359）。</li>
 </ul>
 </main>
 </div>

@@ -53,17 +53,24 @@ nav .makers a{color:var(--muted)}
 nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
-/* トップ頁の入口 */
-.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
-.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
-.pages a{font-weight:700;text-decoration:none}
-.pages a:hover{text-decoration:underline}
-.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
-.steps .entry{display:block;font-size:1.125rem;font-weight:700}
-.steps a.entry{text-decoration:none}
-.steps a.entry:hover{text-decoration:underline}
-.steps .pages{margin:.25rem 0 0}
-.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
 main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
 main:focus{outline:none}
@@ -93,6 +100,11 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
 .steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 .steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -103,6 +115,8 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -122,7 +136,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 nav{max-height:none;overflow:visible}
 nav .home{display:none}
 nav a{padding-top:.45rem;padding-bottom:.45rem}
-.pages li{grid-template-columns:minmax(0,1fr)}
 /* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
 .js{scroll-padding-top:4rem}
 .js .side{position:sticky;top:0;z-index:20}
@@ -146,11 +159,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -309,7 +322,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">PJ 計画書</div></td>
 <td>PJ管理</td>
 <td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a>・<a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.xlsx">Excel</a></td>
-<td><div class="cw xl">プロジェクトの進め方。PJ の目標と達成基準、目的とスコープ、大日程と上位の作業、体制と会議体、課題とリスクの管理の仕方（一覧は課題管理簿・リスク管理簿）、見積もり（開発・ランニング・総額）、PJ の運営（品質・障害・エスカレーション・運用保守・変更・連絡・構成・文書・レビューの管理）、開発計画（開発の方針・工程の入口と出口・進め方の決まり・標準・環境・変更の流れ・進捗・品質・引き渡し）</div></td>
+<td><div class="cw xl"><span class="s">プロジェクトの進め方。</span><span class="s">PJ の目標と達成基準、目的とスコープ、大日程と上位の作業、体制と会議体、課題とリスクの管理の仕方（一覧は課題管理簿・リスク管理簿）、見積もり（開発・ランニング・総額）、PJ の運営（品質・障害・エスカレーション・運用保守・変更・連絡・構成・文書・レビューの管理）、開発計画（開発の方針・工程の入口と出口・進め方の決まり・標準・環境・変更の流れ・進捗・品質・引き渡し）</span></div></td>
 </tr>
 <tr>
 <td>DOC-P90</td>
@@ -330,14 +343,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">レビュー指摘表</div></td>
 <td>PJ管理</td>
 <td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P15_%E3%83%AC%E3%83%93%E3%83%A5%E3%83%BC%E6%8C%87%E6%91%98%E8%A1%A8/DOC-P15_%E3%83%AC%E3%83%93%E3%83%A5%E3%83%BC%E6%8C%87%E6%91%98%E8%A1%A8.xlsx">Excel</a></td>
-<td><div class="cw xl">客先レビューの指摘の台帳。要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。レビューの記録（対象の版・日付・結論・人ごとの工数）と、区分・重要度・原因・対応期限・状態を持つ指摘の表を 1 枚に持ち、完了の判定と集計を出す</div></td>
+<td><div class="cw xl"><span class="s">客先レビューの指摘の台帳。</span><span class="s">要件定義・基本設計の成果物ごとに 1 ファイル（Excel。共有の場で客先と回す）。</span><span class="s">レビューの記録（対象の版・日付・結論・人ごとの工数）と、区分・重要度・原因・対応期限・状態を持つ指摘の表を 1 枚に持ち、完了の判定と集計を出す</span></div></td>
 </tr>
 <tr>
 <td>DOC-D01</td>
 <td><div class="cw">方式設計書</div></td>
 <td>設計</td>
 <td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
-<td><div class="cw xl">システムをどういう方式で作るか。方式の全体（構成要素と受け持ち）、横断的な決め事、諸元、技術スタック（確定）、方式の決定（ADR）、異常とデータの保護（トランザクションの境界・楽観ロックと悲観ロックの使い分け・途中で止まったときの戻し方・バッチの再開・二重登録の防止）</div></td>
+<td><div class="cw xl"><span class="s">システムをどういう方式で作るか。</span><span class="s">方式の全体（構成要素と受け持ち）、横断的な決め事、諸元、技術スタック（確定）、方式の決定（ADR）、異常とデータの保護（トランザクションの境界・楽観ロックと悲観ロックの使い分け・途中で止まったときの戻し方・バッチの再開・二重登録の防止）</span></div></td>
 </tr>
 <tr>
 <td>DOC-D02</td>
@@ -351,7 +364,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">基本設計書</div></td>
 <td>設計</td>
 <td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8_%E6%A5%AD%E5%8B%99%E3%81%AE%E4%B8%80%E8%A6%A7.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/BP-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel（2 件）</a></td>
-<td><div class="cw xl">業務ごとの基本設計書（1 業務 1 ファイル）。機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外を言葉で。伝わりにくい所は処理の流れの図・状態が移るデータと画面とデータのつながりの表で補う）・業務の概要（機能・画面・帳票・バッチ・外部 IF・データの一覧と要件との対応）・システム化業務フロー（手順の粒度で、誰がどの画面・機能・データを使うかの図と対の表）・機能（処理の概要・入出力・業務ルール）・バックエンドの処理（検査・業務ルール・計算・更新するテーブルと順・トランザクションの範囲・外部 IF・結果の返し方）・画面（入力と出力の項目・検索条件・並び順と件数・移る先・呼ぶ機能）・帳票・バッチ・外部 IF・データ（使うエンティティと CRUD）（1 件 1 ファイル）</div></td>
+<td><div class="cw xl"><span class="s">業務ごとの基本設計書（1 業務 1 ファイル）。</span><span class="s">機能仕様（目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外を言葉で。伝わりにくい所は処理の流れの図・状態が移るデータと画面とデータのつながりの表で補う）・業務の概要（機能・画面・帳票・バッチ・外部 IF・データの一覧と要件との対応）・システム化業務フロー（手順の粒度で、誰がどの画面・機能・データを使うかの図と対の表）・機能（処理の概要・入出力・業務ルール）・バックエンドの処理（検査・業務ルール・計算・更新するテーブルと順・トランザクションの範囲・外部 IF・結果の返し方）・画面（入力と出力の項目・検索条件・並び順と件数・移る先・呼ぶ機能）・帳票・バッチ・外部 IF・データ（使うエンティティと CRUD）（1 件 1 ファイル）</span></div></td>
 </tr>
 <tr>
 <td>DOC-D11</td>
@@ -407,7 +420,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">移行設計書</div></td>
 <td>設計</td>
 <td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D04_%E7%A7%BB%E8%A1%8C%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
-<td><div class="cw xl">移行計画書を設計に下ろしたもの。移行の方式の実現、移すデータのまとまりと件数、いまのデータと新しいエンティティの対応、変換と洗い替えのルール、コードの読み替え、移行ツールの構成（抽出・変換・投入・照合）、移行の手順とリハーサル、検証の方法（件数・金額の突き合わせ）、切り戻し</div></td>
+<td><div class="cw xl"><span class="s">移行計画書を設計に下ろしたもの。</span><span class="s">移行の方式の実現、移すデータのまとまりと件数、いまのデータと新しいエンティティの対応、変換と洗い替えのルール、コードの読み替え、移行ツールの構成（抽出・変換・投入・照合）、移行の手順とリハーサル、検証の方法（件数・金額の突き合わせ）、切り戻し</span></div></td>
 </tr>
 <tr>
 <td>DOC-D10</td>
@@ -435,7 +448,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">機能詳細設計書</div></td>
 <td>設計</td>
 <td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/32-%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88/DOC-D21_%E6%A9%9F%E8%83%BD%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/FN-001_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
-<td><div class="cw xl">機能ごとの詳細設計書（1 機能 1 ファイル）。概要・入力・処理の手順・出力・業務ルール（決定表）・バックエンドの処理（段ごとの条件・更新のキー・排他・失敗したとき）・使う画面・使うエンティティ・エラー・関わる要件（1 件 1 ファイル）</div></td>
+<td><div class="cw xl"><span class="s">機能ごとの詳細設計書（1 機能 1 ファイル）。</span><span class="s">概要・入力・処理の手順・出力・業務ルール（決定表）・バックエンドの処理（段ごとの条件・更新のキー・排他・失敗したとき）・使う画面・使うエンティティ・エラー・関わる要件（1 件 1 ファイル）</span></div></td>
 </tr>
 <tr>
 <td>DOC-D22</td>
@@ -449,7 +462,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">画面詳細設計書</div></td>
 <td>設計</td>
 <td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/32-%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88/DOC-D23_%E7%94%BB%E9%9D%A2%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/SC-01_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
-<td><div class="cw xl">画面ごとの詳細設計書（1 画面 1 ファイル）。概要・レイアウト・項目定義（入力・表示）・検索条件と一覧（列・並び順・件数）・動き（ボタンとイベントと呼ぶ API・機能）・メッセージ（1 件 1 ファイル）</div></td>
+<td><div class="cw xl"><span class="s">画面ごとの詳細設計書（1 画面 1 ファイル）。</span><span class="s">概要・レイアウト・項目定義（入力・表示）・検索条件と一覧（列・並び順・件数）・動き（ボタンとイベントと呼ぶ API・機能）・メッセージ（1 件 1 ファイル）</span></div></td>
 </tr>
 <tr>
 <td>DOC-D24</td>
@@ -533,7 +546,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">変換仕様書</div></td>
 <td>設計</td>
 <td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D06_%E5%A4%89%E6%8F%9B%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-D06_%E5%A4%89%E6%8F%9B%E4%BB%95%E6%A7%98%E6%9B%B8.html">HTML</a></td>
-<td><div class="cw xl">移すときの変換の決まり。データの変換（文字コード・外字・数値と丸め・日付・コード値）と、現行の引き継ぎの変換（言語の仕様・並び順・固定長）。項目ごとの規則と例（章立てだけ。原本の形が未定義）</div></td>
+<td><div class="cw xl"><span class="s">移すときの変換の決まり。</span><span class="s">データの変換（文字コード・外字・数値と丸め・日付・コード値）と、現行の引き継ぎの変換（言語の仕様・並び順・固定長）。</span><span class="s">項目ごとの規則と例（章立てだけ。原本の形が未定義）</span></div></td>
 </tr>
 <tr>
 <td>DOC-T05</td>
@@ -603,21 +616,21 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">移行計画書</div></td>
 <td>移行</td>
 <td><a href="./templates/blank/60-%E7%A7%BB%E8%A1%8C/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/60-%E7%A7%BB%E8%A1%8C/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx">PowerPoint</a></td>
-<td><div class="cw xl">いまのシステムから新しいシステムへの移り方。移行の方針（一括か段階か・並行稼働）、移行の対象、データ移行（移行元・件数・変換・クレンジング・検証）、移行リハーサル、切り替えの手順と判断の時刻、切り戻し、体制と連絡、リスクと対策、移行の後の確かめ</div></td>
+<td><div class="cw xl"><span class="s">いまのシステムから新しいシステムへの移り方。</span><span class="s">移行の方針（一括か段階か・並行稼働）、移行の対象、データ移行（移行元・件数・変換・クレンジング・検証）、移行リハーサル、切り替えの手順と判断の時刻、切り戻し、体制と連絡、リスクと対策、移行の後の確かめ</span></div></td>
 </tr>
 <tr>
 <td>DOC-I01</td>
 <td><div class="cw">インフラ方針書</div></td>
 <td>要件定義</td>
 <td><a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx">PowerPoint</a></td>
-<td><div class="cw xl">環境と基盤をなぜそう用意するか（方針と理由）。環境の役割と段階、クラウドとサービスの選定、可用性と冗長、バックアップと DR、セキュリティ、運用と監視、コスト、IaC と変更管理、非機能要件とのつながり、未決</div></td>
+<td><div class="cw xl"><span class="s">環境と基盤をなぜそう用意するか（方針と理由）。</span><span class="s">環境の役割と段階、クラウドとサービスの選定、可用性と冗長、バックアップと DR、セキュリティ、運用と監視、コスト、IaC と変更管理、非機能要件とのつながり、未決</span></div></td>
 </tr>
 <tr>
 <td>DOC-I02</td>
 <td><div class="cw">インフラ設計書</div></td>
 <td>設計</td>
 <td><a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="./templates/blank/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
-<td><div class="cw xl">インフラ方針をどう作るか。環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積</div></td>
+<td><div class="cw xl"><span class="s">インフラ方針をどう作るか。</span><span class="s">環境一覧（アカウント・リージョン・URL・用途）、ネットワークと通信の許可、サービスごとの構成、権限・秘密情報・暗号、監視、バックアップと復旧、デプロイの流れ、コストの見積</span></div></td>
 </tr>
 <tr>
 <td>DOC-I11</td>
@@ -687,7 +700,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">変更管理台帳</div></td>
 <td>PJ管理</td>
 <td><a href="./templates/blank/10-PJ%E7%AE%A1%E7%90%86/DOC-P18_%E5%A4%89%E6%9B%B4%E7%AE%A1%E7%90%86%E5%8F%B0%E5%B8%B3/DOC-P18_%E5%A4%89%E6%9B%B4%E7%AE%A1%E7%90%86%E5%8F%B0%E5%B8%B3.xlsx">Excel</a></td>
-<td><div class="cw xl">変更の影響（期間・費用）と双方の承認を 1 件ずつ残す台帳。依頼の中身・前と後・守る原則・受け入れの条件・優先度・基準にした版・判断（判断者・判断日・会議体）・契約の扱い・反映した版も持つ</div></td>
+<td><div class="cw xl"><span class="s">変更の影響（期間・費用）と双方の承認を 1 件ずつ残す台帳。</span><span class="s">依頼の中身・前と後・守る原則・受け入れの条件・優先度・基準にした版・判断（判断者・判断日・会議体）・契約の扱い・反映した版も持つ</span></div></td>
 </tr>
 <tr>
 <td>DOC-P16</td>

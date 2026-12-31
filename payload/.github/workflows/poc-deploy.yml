@@ -1,6 +1,8 @@
 name: poc-deploy
 # PoC（poc/）を Vercel（アプリ）と Neon（PostgreSQL）に出す。手で起動する（/poc の最後に人が起動する）。
 # 鍵は environment poc の secret にだけ置き（リポジトリの secret や手元に置かない）、AI には渡さない。
+# 鍵と接続の文字列は環境変数で渡し、コマンドの引数に書かない（引数はプロセスの一覧と記録に出る）。
+# neonctl の branches create は、--no-secrets が無いと接続の文字列を記録に出す（伏せる指定より前になる）。
 # environment poc に Required reviewers（人の承認）と Deployment branches（main）を人が設定する。確かめは tools/publish_keys.py。secret と vars の名前は仮（harness-design §8。確かめていない）:
 #   secrets: VERCEL_TOKEN, NEON_API_KEY
 #   vars:    VERCEL_ORG_ID, VERCEL_PROJECT_ID, NEON_PROJECT_ID
@@ -20,11 +22,13 @@ jobs:
     env:
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI: vercel@69.5.1   # 版を固定（deploy.yml と tools/deploy_gate.py の VERCEL_CLI と同じ版）
+      NEON_CLI: neonctl@9.22.2    # 版を固定（インフラのリポジトリの tool_check と同じ版）
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22        # Vercel CLI の npm の版が Node.js 22 以上を求める（tools/deploy_gate.py の NODE_MIN）
       - name: Neon のブランチを作る（あれば使う）
         id: neon
         env:
@@ -34,9 +38,9 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$BRANCH" =~ ^poc-[a-z0-9-]+$ ]] || { echo "ブランチ名は poc- で始める"; exit 1; }
-          npx --yes neonctl@2 branches get "$BRANCH" --project-id "$NEON_PROJECT_ID" >/dev/null 2>&1 \
-            || npx --yes neonctl@2 branches create --name "$BRANCH" --project-id "$NEON_PROJECT_ID"
-          url=$(npx --yes neonctl@2 connection-string "$BRANCH" --project-id "$NEON_PROJECT_ID")
+          npx --yes "$NEON_CLI" branches get "$BRANCH" --project-id "$NEON_PROJECT_ID" >/dev/null 2>&1 \
+            || npx --yes "$NEON_CLI" branches create --no-secrets --name "$BRANCH" --project-id "$NEON_PROJECT_ID"
+          url=$(npx --yes "$NEON_CLI" connection-string "$BRANCH" --project-id "$NEON_PROJECT_ID")
           echo "::add-mask::$url"
           echo "database_url=$url" >> "$GITHUB_OUTPUT"
       - name: Vercel に出す（プレビュー）
@@ -46,9 +50,11 @@ jobs:
           DATABASE_URL: ${{ steps.neon.outputs.database_url }}
         run: |
           set -euo pipefail
-          npx --yes vercel@latest pull --yes --environment=preview --token "$VERCEL_TOKEN"
-          npx --yes vercel@latest build --token "$VERCEL_TOKEN"
-          url=$(npx --yes vercel@latest deploy --prebuilt --env DATABASE_URL="$DATABASE_URL" --token "$VERCEL_TOKEN")
+          # トークンは環境変数 VERCEL_TOKEN で渡す（https://vercel.com/docs/cli/global-options）
+          npx --yes "$VERCEL_CLI" pull --yes --environment=preview
+          npx --yes "$VERCEL_CLI" build
+          # --env に名前だけを書くと、Vercel の CLI が同じ名前の環境変数から値を読む
+          url=$(npx --yes "$VERCEL_CLI" deploy --prebuilt --env DATABASE_URL)
           echo "PoC の URL: $url" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: 疎通
         run: echo "疎通の確認は poc/README.md の筋書きで人が行う（自動の確認は未実装）" >> "$GITHUB_STEP_SUMMARY"

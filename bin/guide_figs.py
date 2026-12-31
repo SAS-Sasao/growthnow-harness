@@ -5,7 +5,7 @@
     uv run python bin/guide_figs.py --check    # 図が台本の出力と同じかと、重なり・実物に無い名前を見る（書かない）
 
 決まり（どの図も同じ。tests/harness/test_guide_figs.py が見る）:
-- 1 枚に芯を 1 つ。幅 1054・高さ 560 以内（ノートパソコンの 1 画面に入る）
+- 1 枚に芯を 1 つ。幅 1054・高さ 560 以内（ノートパソコンの 1 画面に入る）。狭い画面で替わる縦の図は、名前を -narrow で終え、幅 350
 - 緑の枠 = 人が決める所、実線 = 進む、破線 = 直して戻る。ほかの色分けをしない
 - 技術はアイコンで示す（payload/templates/icons の写し。出典は docs/img/NOTICE.md）
 - 今あるものだけを描く。版・日付・件数・「予定」は書かない。hooks と道具の一覧は頁の表が持つ
@@ -38,6 +38,11 @@ CSS = """svg{--bg:#fff;--band:#f1f4f8;--box:#fff;--t:#1b2430;--m:#55606e;--ln:#5
 text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;fill:var(--t)}
 .m{fill:var(--m)}.b{font-weight:700}.l{fill:none;stroke:var(--ln);stroke-width:1.8;stroke-linejoin:round}.d{stroke-dasharray:6 4}
 .box{fill:var(--box);stroke:var(--bd);stroke-width:1.4}.hum{fill:var(--hb);stroke:var(--h);stroke-width:2}.band{fill:var(--band)}.p{fill:none;stroke:var(--h);stroke-width:2;stroke-linecap:round}"""
+# 箱が頁へのリンクになる図にだけ足す（字の色は頁のリンクと同じ）
+LINK_CSS = """
+svg{--a:#1f5c7a}
+@media (prefers-color-scheme:dark){svg{--a:#8cc0dd}}
+a{outline:none}a .b{fill:var(--a)}a:hover .box,a:focus-visible .box{stroke:var(--a);stroke-width:3}"""
 
 
 # ---------------------------------------------------------------- 描く部品
@@ -72,13 +77,16 @@ class Fig:
         self.raw(f'<path class="l{" d" if dash else ""}" d="{d}"{head}/>')
 
     def icon(self, name: str, x, y, z=22) -> None:
-        """技術のアイコン。「人」「文書」は、この台本が描く線画。"""
+        """技術のアイコン。「人」「文書」「端末」は、この台本が描く線画。"""
         k = z / 24
         if name == "人":
             self.raw(f'<g class="p" transform="translate({x},{y}) scale({k:g})"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>')
             return
         if name == "文書":
             self.raw(f'<g transform="translate({x},{y}) scale({k:g})" fill="none" stroke="var(--ln)" stroke-width="1.8" stroke-linejoin="round"><path d="M5,2 H14.5 L19.5,7 V22 H5 Z M14.5,2 V7 H19.5 M8,12 H16 M8,16 H16"/></g>')
+            return
+        if name == "端末":   # クラウドの頁の Claude Code。公式の絵を使わない理由は、頁の出典の表にある
+            self.raw(f'<g transform="translate({x},{y}) scale({k:g})" fill="none" stroke="var(--ln)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6,9 L9.5,12 L6,15 M12,15.5 H17"/></g>')
             return
         meta = META[name]
         svg = (ICONS / meta["file"]).read_text(encoding="utf-8")
@@ -106,6 +114,20 @@ class Fig:
             self.text(cx, ty + 18 + i * 17, t, 12, "m", "middle")
         self.raw("</g>")
 
+    def page(self, stem, x, y, w, h, name, subs=(), size=14, why="") -> None:
+        """手引きの頁の箱。箱の全体がその頁へのリンクになる（字の色は頁のリンクと同じ）。"""
+        label = "。".join(t for t in (name, why or "".join(subs)) if t)   # 読み上げで、頁の名前と、どんなときに読むかが分かる
+        self.raw(f'<a href="./{stem}.html" aria-label="{escape(label)}">')
+        self.box(x, y, w, h, name, subs, size=size)
+        self.raw("</a>")
+
+    def who(self, x, y, w, name, subs=()) -> None:
+        """読む人。押せる箱と見分けられるように、枠を描かない。"""
+        self.icon("人", x + w / 2 - 13, y, 26)
+        self.text(x + w / 2, y + 43, name, 14, "b", "middle")
+        for i, t in enumerate(subs):
+            self.text(x + w / 2, y + 61 + i * 17, t, 12, "m", "middle")
+
     def legend(self, y, x=14) -> None:
         self.raw(f'<rect class="hum" x="{x}" y="{y-11}" width="26" height="14" rx="3"/>')
         self.text(x + 33, y, "人が決める所", 12, "m")
@@ -115,8 +137,10 @@ class Fig:
         self.text(x + 258, y, "直して戻る", 12, "m")
 
     def svg(self) -> str:
-        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" width="{self.w}" height="{self.h}" role="img" aria-label="{escape(self.title)}">\n'
-                f"<title>{escape(self.title)}</title><desc>{escape(self.desc)}</desc>\n<style>{CSS}</style>\n"
+        linked = any(p.startswith("<a ") for p in self.parts)
+        role = "group" if linked else "img"   # img にすると、中のリンクが読み上げから消える
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" width="{self.w}" height="{self.h}" role="{role}" aria-label="{escape(self.title)}">\n'
+                f"<title>{escape(self.title)}</title><desc>{escape(self.desc)}</desc>\n<style>{CSS}{LINK_CSS if linked else ""}</style>\n"
                 '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ln)"/></marker></defs>\n'
                 f'<rect width="{self.w}" height="{self.h}" style="fill:var(--bg)"/>\n' + "\n".join(self.parts) + "\n</svg>\n")
 
@@ -621,6 +645,252 @@ def infra() -> Fig:
     f.legend(459)
     return f
 
+# ---------------------------------------------------------------- 手引きの入口
+TEAM_PAGES = (("guide-pj", "PJ 管理", "取り決め・計画・見積"), ("guide-migration", "マイグレーション", "移行のある案件だけ"), ("guide-req", "要件定義", "要件定義書一式"),
+              ("guide-design", "設計", "設計書・テストの仕様"), ("guide-build", "実装", "コード・エビデンス"), ("guide-infra", "インフラ", "環境と反映"))
+NEEDS = ((("次に何をするか", "知りたい"), "guide-lead", "案件リード"), (("止まった・", "エラーが出た"), "guide-ops", "同期・困ったとき"), (("PC を閉じて", "続けたい"), "guide-cloud", "クラウドで動かす"),
+         (("成果物の列や形を", "知りたい"), "deliverable-specs", "成果物の形"), (("空の見本が", "ほしい"), "templates", "雛形集"), (("文の書き方を", "そろえたい"), "rules", "書き方の決まり"))
+MAKER_PAGES = (("harness-design", "ハーネスの設計", "仕組みの全体を知る"), ("lessons", "知見集", "前の失敗を避ける"), ("backlog", "後でやること", "残りの作業を見る"), ("owner-decisions", "決定の一覧", "決めることを見る"))
+ENTRY = ("どの頁から読むか", "初めて使う人は、はじめに、実行手順書、担当するチームの頁の順に読む。案件を回している人は、用事から頁を引き、読んだら作業に戻る。汎用版を直す人とオーナーの頁は分けてある。箱を押すとその頁が開く。")
+
+
+def entry() -> Fig:
+    """横長の図。読む道は 1 本で、入る所が人で違う。"""
+    f = Fig(1054, 520, *ENTRY)
+    f.band(0, 0, 1054, 412)
+    f.band(0, 424, 1054, 96)
+    # 上の道: 初めての人が読む順
+    f.who(14, 34, 140, "初めて使う人", ["左から順に読む"])
+    f.page("guide-start", 190, 38, 170, 76, "はじめに", ["仕組みと準備、", "案件の作り方"], size=16)
+    f.page("runbook", 396, 38, 170, 76, "実行手順書", ["場面ごとに、", "打つ物と確かめる物"], size=16)
+    f.frame(602, 12, 440, 128)
+    f.text(822, 31, "担当するチームの頁", 14, "b", "middle")
+    for i, (stem, name, sub) in enumerate(TEAM_PAGES):
+        f.page(stem, 610 + (i % 3) * 143, 40 + (i // 3) * 49, 138, 43, name, [sub], size=13)
+    f.line([(148, 76), (189, 76)])
+    f.line([(360, 76), (395, 76)])
+    f.line([(566, 76), (601, 76)])
+    # 下の道: 回している人が、用事から引く
+    f.line([(84, 122), (84, 193)])
+    f.text(94, 163, "案件が動いたら", 12, "m")
+    f.who(14, 200, 140, "案件を回している人", ["用事から頁を引く"])
+    f.line([(160, 232), (822, 232), (822, 141)])
+    f.line([(481, 232), (481, 115)])
+    f.text(491, 184, "打つ物を", 13)
+    f.text(491, 201, "知りたい", 13)
+    f.text(832, 184, "担当の工程を", 13)
+    f.text(832, 201, "詳しく知りたい", 13)
+    for i, (need, stem, name) in enumerate(NEEDS):
+        x = 190 + i * 143
+        c = x + 14
+        f.line([(c, 232), (c, 321)] if i < 5 else [(812, 232), (c, 232), (c, 321)])
+        for k, t in enumerate(need):
+            f.text(c + 9, 266 + k * 18, t, 13)
+        f.page(stem, x, 322, 134, 44, name, size=14, why="".join(need))
+        f.line([(x + 67, 366), (x + 67, 390)], arrow=False)
+    f.line([(190 + 5 * 143 + 67, 390), (84, 390), (84, 284)])
+    f.text(94, 338, "読んだら", 12, "m")
+    f.text(94, 355, "作業に戻る", 12, "m")
+    # 汎用版の側
+    f.who(14, 432, 140, "汎用版を直す人", ["とオーナー"])
+    f.line([(148, 472), (189, 472)])
+    for i, (stem, name, sub) in enumerate(MAKER_PAGES):
+        f.page(stem, 190 + i * 215, 442, 205, 60, name, [sub], size=14)
+    return f
+
+
+def entry_narrow() -> Fig:
+    """同じ中身を縦に組んだ図。狭い画面で、箱が指で押せる大きさになる。"""
+    f = Fig(350, 1010, *ENTRY)
+    f.band(0, 0, 350, 340)
+    f.icon("人", 12, 10, 24)
+    f.text(44, 28, "初めて使う人", 15, "b")
+    f.text(150, 28, "上から順に読む", 12, "m")
+    f.page("guide-start", 12, 44, 326, 52, "はじめに", ["仕組みと準備、案件の作り方"], size=15)
+    f.line([(175, 96), (175, 113)])
+    f.page("runbook", 12, 114, 326, 52, "実行手順書", ["場面ごとに、打つ物と確かめる物"], size=15)
+    f.line([(175, 166), (175, 189)])
+    f.text(12, 184, "担当するチームの頁", 13, "b")
+    for i, (stem, name, sub) in enumerate(TEAM_PAGES):
+        f.page(stem, 12 + (i % 2) * 166, 192 + (i // 2) * 48, 160, 44, name, [sub], size=13)
+    f.band(0, 350, 350, 470)
+    f.icon("人", 12, 360, 24)
+    f.text(44, 378, "案件を回している人", 15, "b")
+    f.text(196, 378, "用事から頁を引く", 12, "m")
+    rows = ((("打つ物を", "知りたい"), "runbook", "実行手順書"), *NEEDS)
+    for i, (need, stem, name) in enumerate(rows):
+        y = 394 + i * 52
+        for k, t in enumerate(need):
+            f.text(12, y + 20 + k * 17, t, 13)
+        f.line([(126, y + 23), (161, y + 23)])
+        f.page(stem, 162, y, 176, 46, name, size=14, why="".join(need))
+    f.text(12, 783, "読んだら作業に戻る。", 12, "m")
+    f.text(12, 801, "担当の工程は、上のチームの頁で詳しく分かる。", 12, "m")
+    f.band(0, 830, 350, 180)
+    f.icon("人", 12, 842, 24)
+    f.text(44, 860, "汎用版を直す人・オーナー", 15, "b")
+    for i, (stem, name, sub) in enumerate(MAKER_PAGES):
+        f.page(stem, 12 + (i % 2) * 166, 880 + (i // 2) * 60, 160, 54, name, [sub], size=13)
+    return f
+
+
+CLOUD_MAP = ("クラウドで運営するときの、端末・クラウド・GitHub の役目",
+             "人は PC かスマホから、クラウドの統括に頼み、答える。統括・担当・案件のセッション・毎時の見張りはクラウドの Claude Code で動き、PC を閉じても続く。"
+             "作った物は GitHub に PR で出し、CI の結果を見て直す。汎用版は CI の合格で main に入る。案件は、CI の合格のほかに人の承認が要る。"
+             "PC でしかできない確かめは、PC を開いたときに行い、結果を push する。")
+CLOUD_DAY = ("クラウドで運営する 1 日の流れ",
+             "朝に状況を聞き、決めてほしいことに答え、作業を頼む。日中は担当が作り、汎用版の PR は CI の合格の後に統括がマージする。"
+             "案件の作業は、案件のセッションに依頼文を貼って頼み、できた PR を人が承認する。閉じる前に push を頼む。夜は毎時の見張りが続け、次の朝に状況として届く。")
+
+
+def cloud_map() -> Fig:
+    """クラウドで動かす: 端末・クラウド・GitHub の役目。"""
+    f = Fig(1054, 500, *CLOUD_MAP)
+    f.band(8, 8, 226, 420)
+    f.text(121, 32, "人の端末", 14, "b", "middle")
+    f.band(300, 8, 470, 420)
+    f.text(535, 32, "クラウド（Claude Code。PC を閉じても続く）", 14, "b", "middle")
+    f.band(836, 8, 210, 420)
+    f.icon("GitHub", 892, 15, 24)
+    f.text(924, 32, "GitHub", 14, "b")
+    f.box(22, 52, 198, 78, "① PC のアプリ", ["環境を作る・頼む", "答える・マージを許す"], human=True)
+    f.box(22, 166, 198, 62, "② スマホのアプリ", ["様子を見る・短い指示"], human=True)
+    f.box(22, 334, 198, 78, "⑥ PC での確かめ", ["本物の Office での見た目など", "開いたときにまとめて"], human=True)
+    f.box(316, 52, 206, 78, "③ 統括", ["作業を分ける・結果を確かめる", "リポジトリは複数"], ["端末"])
+    f.box(570, 52, 184, 78, "担当", ["統括が起こす", "何人かで並べて作る"], ["端末"])
+    f.box(316, 206, 438, 78, "④ 案件のセッション", ["案件のリポジトリ 1 本だけで始める", "守りの hook が効くのは、ここだけ"], ["端末"])
+    f.box(316, 334, 438, 78, "⑤ 毎時の見張り", ["PR と CI を読んで、記録を残す", "GitHub のほかへは、つながせない"], ["端末"])
+    f.box(850, 52, 182, 78, "汎用版", ["PR と CI の合格で", "main に入る"])
+    f.box(850, 206, 182, 78, "案件", ["CI の合格と、人の承認で", "main に入る"], human=True)
+    f.box(850, 334, 182, 78, "統括の記録", ["非公開のリポジトリ", "決まり・台帳・記憶"])
+    f.line([(220, 80), (316, 80)])
+    f.text(267, 72, "頼む", 12, "m", "middle")
+    f.line([(316, 108), (220, 108)])
+    f.text(267, 126, "報告", 12, "m", "middle")
+    f.line([(220, 197), (268, 197), (268, 160), (356, 160), (356, 130)])
+    f.text(276, 180, "短い指示", 12, "m")
+    f.line([(522, 91), (570, 91)])
+    f.line([(470, 130), (470, 206)])
+    f.text(480, 173, "依頼文を、人が貼って始める", 12, "m")
+    f.line([(754, 80), (850, 80)])
+    f.text(802, 72, "PR", 12, "m", "middle")
+    f.line([(850, 108), (754, 108)], dash=True)
+    f.text(802, 126, "直す", 12, "m", "middle")
+    f.line([(754, 234), (850, 234)])
+    f.text(802, 226, "PR", 12, "m", "middle")
+    f.line([(850, 262), (754, 262)], dash=True)
+    f.text(802, 280, "直す", 12, "m", "middle")
+    f.line([(754, 373), (850, 373)])
+    f.text(802, 365, "記録", 12, "m", "middle")
+    f.line([(121, 412), (121, 452), (941, 452), (941, 412)])
+    f.text(535, 446, "結果を push", 12, "m", "middle")
+    f.legend(486)
+    return f
+
+
+def cloud_map_narrow() -> Fig:
+    """同じ中身を縦に組んだ図。"""
+    f = Fig(350, 996, *CLOUD_MAP)
+    f.band(0, 0, 350, 232)
+    f.text(12, 24, "人の端末", 14, "b")
+    f.box(12, 36, 326, 60, "① PC のアプリ", ["環境を作る・頼む・答える・マージを許す"], human=True)
+    f.box(12, 104, 326, 52, "② スマホのアプリ", ["様子を見る・短い指示"], human=True)
+    f.box(12, 164, 326, 60, "⑥ PC での確かめ", ["本物の Office での見た目など。結果を push"], human=True)
+    f.line([(80, 232), (80, 270)])
+    f.text(90, 256, "頼む", 12, "m")
+    f.line([(230, 270), (230, 232)])
+    f.text(240, 256, "報告", 12, "m")
+    f.band(0, 270, 350, 372)
+    f.text(12, 294, "クラウド（Claude Code。PC を閉じても続く）", 13, "b")
+    f.box(12, 308, 326, 66, "③ 統括", ["作業を分ける・結果を確かめる", "リポジトリは複数"], ["端末"])
+    f.line([(175, 374), (175, 394)])
+    f.box(12, 394, 326, 52, "担当", ["統括が起こす。何人かで並べて作る"], ["端末"])
+    f.text(12, 470, "④ は、統括の依頼文を人が貼って始める", 12, "m")
+    f.box(12, 480, 326, 66, "④ 案件のセッション", ["案件のリポジトリ 1 本だけで始める", "守りの hook が効くのは、ここだけ"], ["端末"])
+    f.box(12, 562, 326, 66, "⑤ 毎時の見張り", ["PR と CI を読んで、記録を残す", "GitHub のほかへは、つながせない"], ["端末"])
+    f.line([(80, 642), (80, 680)])
+    f.text(90, 666, "PR・記録", 12, "m")
+    f.line([(230, 680), (230, 642)], dash=True)
+    f.text(240, 666, "CI の結果で直す", 12, "m")
+    f.band(0, 680, 350, 276)
+    f.icon("GitHub", 12, 690, 24)
+    f.text(44, 708, "GitHub", 14, "b")
+    f.box(12, 724, 326, 62, "汎用版", ["PR と CI の合格で、main に入る"])
+    f.box(12, 800, 326, 62, "案件", ["CI の合格と、人の承認で、main に入る"], human=True)
+    f.box(12, 876, 326, 66, "統括の記録", ["非公開のリポジトリ", "決まり・台帳・記憶"])
+    f.legend(980, 8)
+    return f
+
+
+def cloud_day() -> Fig:
+    """クラウドで動かす: 1 日の流れ。"""
+    f = Fig(1054, 500, *CLOUD_DAY)
+    for y, h, name in ((40, 92, "人"), (144, 88, "案件"), (244, 104, "統括と担当"), (360, 88, "見張り")):
+        f.band(8, y, 1038, h)
+        f.text(58, y + h / 2 + 5, name, 13, "b", "middle")
+    for x, t in ((230, "朝"), (640, "日中"), (950, "夜")):
+        f.text(x, 28, t, 14, "b", "middle")
+    f.box(116, 54, 104, 64, "1 聞く", ["今の状況"], human=True)
+    f.box(236, 54, 104, 64, "2 答える", ["番号で選ぶ"], human=True)
+    f.box(356, 54, 104, 64, "3 頼む", ["次の作業"], human=True)
+    f.box(484, 54, 116, 64, "4 見る", ["スマホで様子を"], human=True)
+    f.box(616, 54, 116, 64, "5 案件を頼む", ["依頼文を貼る"], human=True)
+    f.box(748, 54, 126, 64, "6 案件を承認", ["PR を読んで決める"], human=True)
+    f.box(890, 54, 140, 64, "7 閉じる前", ["全部の push を頼む"], human=True)
+    f.box(616, 158, 116, 60, "作る", ["push して PR"])
+    f.box(116, 264, 104, 64, "まとめる", ["1 枚に"])
+    f.box(356, 264, 104, 64, "分ける", ["担当へ"])
+    f.box(484, 264, 116, 64, "作る", ["push して PR"])
+    f.box(656, 264, 190, 64, "汎用版の PR をマージ", ["CI の合格の後"])
+    f.box(890, 264, 140, 64, "記録を残す", ["再開の手順を書く"])
+    f.box(116, 374, 914, 60, "毎時、PR と CI を読んで記録を残す", ["PC を閉じても、夜も続く"])
+    f.line([(150, 118), (150, 264)])
+    f.line([(220, 296), (288, 296), (288, 118)])
+    f.line([(340, 86), (356, 86)])
+    f.line([(408, 118), (408, 264)])
+    f.line([(460, 296), (484, 296)])
+    f.line([(542, 264), (542, 118)])
+    f.line([(600, 284), (656, 284)])
+    f.line([(656, 310), (600, 310)], dash=True)
+    f.line([(674, 118), (674, 158)])
+    f.line([(732, 188), (811, 188), (811, 118)])
+    f.line([(960, 118), (960, 264)])
+    f.line([(168, 374), (168, 328)])
+    f.legend(486)
+    return f
+
+
+def cloud_day_narrow() -> Fig:
+    """同じ中身を縦に組んだ図。上から下へ時間が進む。"""
+    f = Fig(350, 950, *CLOUD_DAY)
+    f.text(94, 20, "人", 13, "b", "middle")
+    f.text(256, 20, "クラウド", 13, "b", "middle")
+    for y, h, name in ((30, 232, "朝"), (272, 420, "日中"), (702, 200, "夜")):
+        f.band(0, y, 350, h)
+        f.text(8, y + 20, name, 13, "b")
+    human = ((60, "1 聞く", "今の状況"), (128, "2 答える", "番号で選ぶ"), (196, "3 頼む", "次の作業"),
+             (370, "4 見る", "スマホで様子を"), (502, "5 案件を頼む", "依頼文を貼る"), (622, "6 案件を承認", "PR を読んで決める"),
+             (730, "7 閉じる前", "全部の push を頼む"))
+    cloud = ((60, "まとめる", "1 枚に"), (302, "担当が作る", "push して PR"), (434, "汎用版の PR をマージ", "CI の合格の後"),
+             (502, "案件のセッション", "作って PR を出す"), (730, "記録を残す", "再開の手順を書く"))
+    for y, n, s in human:
+        f.box(20, y, 148, 52, n, [s], human=True)
+    for y, n, s in cloud:
+        f.box(188, y, 152, 52, n, [s], size=13)
+    f.box(20, 832, 320, 56, "毎時の見張り", ["PR と CI を読んで、記録を残す"])
+    f.line([(168, 76), (188, 76)])
+    f.line([(188, 98), (176, 98), (176, 142), (168, 142)])
+    f.line([(94, 180), (94, 196)])
+    f.line([(94, 248), (94, 328), (188, 328)])
+    f.line([(264, 354), (264, 434)])
+    f.line([(264, 396), (168, 396)])
+    f.line([(168, 528), (188, 528)])
+    f.line([(264, 554), (264, 648), (168, 648)])
+    f.line([(168, 756), (188, 756)])
+    f.text(20, 812, "PC を閉じても、見張りが続く", 13, "b")
+    f.legend(934, 8)
+    return f
+
 
 FIGS = {
     "harness-overview": overview,
@@ -632,6 +902,12 @@ FIGS = {
     "team-build": build_team,
     "team-infra": infra,
     "team-lead": lead,
+    "guide-cloud-map": cloud_map,
+    "guide-cloud-map-narrow": cloud_map_narrow,
+    "guide-cloud-day": cloud_day,
+    "guide-cloud-day-narrow": cloud_day_narrow,
+    "guide-entry": entry,
+    "guide-entry-narrow": entry_narrow,
 }
 
 
@@ -698,7 +974,9 @@ def _problems(root, table) -> list[str]:
     def walk(el, owner):
         for c in el:
             t, cls = tag(c), c.get("class", "")
-            if t == "g" and cls == "bx":
+            if t == "a":
+                walk(c, owner)
+            elif t == "g" and cls == "bx":
                 r = next(k for k in c if tag(k) == "rect")
                 boxes.append((c.get("data-n"), rect(r)))
                 walk(c, boxes[-1])

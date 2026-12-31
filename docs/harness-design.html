@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>汎用版ハーネスの設計（v0.2） — GrowthNow ハーネス</title>
+<title>汎用版ハーネスの設計 — GrowthNow ハーネス</title>
 <style>
 :root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
 --human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
@@ -53,17 +53,24 @@ nav .makers a{color:var(--muted)}
 nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
-/* トップ頁の入口 */
-.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
-.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
-.pages a{font-weight:700;text-decoration:none}
-.pages a:hover{text-decoration:underline}
-.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
-.steps .entry{display:block;font-size:1.125rem;font-weight:700}
-.steps a.entry{text-decoration:none}
-.steps a.entry:hover{text-decoration:underline}
-.steps .pages{margin:.25rem 0 0}
-.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
 main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
 main:focus{outline:none}
@@ -93,6 +100,11 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
 .steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 .steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -103,6 +115,8 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -122,7 +136,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 nav{max-height:none;overflow:visible}
 nav .home{display:none}
 nav a{padding-top:.45rem;padding-bottom:.45rem}
-.pages li{grid-template-columns:minmax(0,1fr)}
 /* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
 .js{scroll-padding-top:4rem}
 .js .side{position:sticky;top:0;z-index:20}
@@ -146,11 +159,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -210,7 +223,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html" aria-current="page">ハーネスの設計</a><div class="toc">
 <ul>
 <li><a href="#s-1-汎用版と案件のリポジトリ">1. 汎用版と案件のリポジトリ</a></li>
-<li><a href="#s-2-入口は-1-つ-pj-実行のモードは-Q-A-で人が選ぶ">2. 入口は 1 つ（/pj）、実行のモードは Q&amp;A で人が選ぶ</a></li>
+<li><a href="#s-2-入口と実行のモード">2. 入口と実行のモード</a></li>
 <li><a href="#s-3-入口ごとの動き">3. 入口ごとの動き</a></li>
 <li><a href="#s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</a></li>
 <li><a href="#s-5-どの文書の元か-meta">5. どの文書の元か（meta）</a></li>
@@ -229,7 +242,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 </div>
 <main id="main" tabindex="-1">
-<h1 id="s-汎用版ハーネスの設計-v0-2">汎用版ハーネスの設計（v0.2）</h1>
+<h1 id="s-汎用版ハーネスの設計">汎用版ハーネスの設計</h1>
+<p>この頁で分かること: 汎用版が何を配り、案件のリポジトリでチームがどう動くか。</p>
+<ul>
+<li>汎用版は、仕組み（Skill・検査・文書を作る道具）を案件のリポジトリへ配る。直した分は PR で届き、人がマージする</li>
+<li>原本は YAML、人が読む文書は生成物である。両方を Git で管理する</li>
+<li>検査の警告は優先度で扱いが決まる。マージとフェーズゲートのタグは人が決める</li>
+</ul>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -240,34 +259,57 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>種別</td>
-<td><div class="cw">設計（案）</div></td>
+<td>対象</td>
+<td><div class="cw">汎用版と、そこから作った案件のリポジトリ</div></td>
 </tr>
 <tr>
-<td>原本</td>
-<td><div class="cw">cc-sier インプリメント設計 08「エージェントチームとハーネス」・09「BDD のループ」</div></td>
+<td>読む人</td>
+<td><div class="cw">汎用版を直す人・仕組みを確かめたい PM とオーナー。案件を進めるだけなら読まなくてよい</div></td>
 </tr>
 <tr>
-<td>試した案件</td>
-<td><div class="cw">growthnow-trial-app（架空の医療機器の卸の販売管理）</div></td>
+<td>関連</td>
+<td><div class="cw">打つ手順は<a href="./runbook.html">実行手順書</a>、文書の形は<a href="./deliverable-specs.html">成果物の形</a>、文書の一覧は<a href="./templates.html">雛形集</a></div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>汎用版が何を配り、案件のリポジトリでチームがどう動くかの設計である。手順は<a href="./runbook.html">実行手順書</a>の入口から、チームごとの頁（<a href="./guide-start.html">はじめに</a>・<a href="./guide-pj.html">PJ 管理</a>・<a href="./guide-req.html">要件定義</a>・<a href="./guide-design.html">設計</a>・<a href="./guide-build.html">実装</a>・<a href="./guide-infra.html">インフラ</a>・<a href="./guide-migration.html">マイグレーション</a>・<a href="./guide-ops.html">同期など</a>）へ進む。各頁は、ここに書いた仕組みを参照している。</p>
+<p>章の番号は、ほかの頁と道具の説明から指されている。章を足すときは末尾に足す。</p>
 <h2 id="s-1-汎用版と案件のリポジトリ">1. 汎用版と案件のリポジトリ</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>すること</th>
+<th>補足</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="すること"><div class="cw">汎用版（このリポジトリ）で <code class="cc nw">/new-project</code> を実行し、案件のリポジトリを作る</div></td>
+<td data-label="補足"><div class="cw">名前・公開か非公開か・インフラのリポジトリを作るかは、実行のときに聞かれる</div></td>
+</tr>
+<tr>
+<td data-label="順">2</td>
+<td data-label="すること"><div class="cw">案件のリポジトリで、チームの作業を進める</div></td>
+<td data-label="補足"><div class="cw">アプリ（元は <code class="nw">payload/</code>）とインフラ（元は <code class="nw">payload-infra/</code>）の 2 つに分かれる</div></td>
+</tr>
+<tr>
+<td data-label="順">3</td>
+<td data-label="すること"><div class="cw">汎用版を直したら <code class="cc nw">/sync-projects</code> で届ける</div></td>
+<td data-label="補足"><div class="cw">当てるリポジトリを選ぶ。PR で出し、マージは人がする</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>同期で上書きする物と、作るときに 1 度だけコピーする物は、<code class="nw">harness.yaml</code> で決める。</p>
+<p><span id="s-2-入口は-1-つ-pj-実行のモードは-Q-A-で人が選ぶ"></span></p>
+<h2 id="s-2-入口と実行のモード">2. 入口と実行のモード</h2>
+<p>入口は案件リードである。案件のリポジトリで <code class="nw">claude</code> を起動し、「進めて」と打つと、案件リードが次の作業を選ぶ。</p>
+<p>進め方を先に選ぶときは <code class="cc nw">/pj</code> を打つ。入口・どこまで進めるか・環境・上限を、選択肢で聞かれる。問いの一覧は<a href="./guide-start.html#s-聞かれること">聞かれること</a>にある。</p>
 <ul>
-<li>汎用版（このリポジトリ）で <code class="cc nw">/new-project</code> を実行し、案件のリポジトリを作る。リポジトリ名・公開か非公開か・インフラのリポジトリを作るかは、実行時に聞く</li>
-<li>案件の作業は、案件のリポジトリのチームで行う</li>
-<li>汎用版を直したら <code class="cc nw">/sync-projects</code> で同期する。当てるリポジトリは選ぶ。同期は PR で出し、マージは人</li>
-<li>何を配るか（同期で上書きするもの・作るときに 1 度だけコピーするもの）は <code class="nw">harness.yaml</code></li>
-<li>案件のリポジトリはアプリ（<code class="nw">payload/</code>）とインフラ（<code class="nw">payload-infra/</code>）の 2 つ（08 §9.1）</li>
-</ul>
-<h2 id="s-2-入口は-1-つ-pj-実行のモードは-Q-A-で人が選ぶ">2. 入口は 1 つ（<code class="cc nw">/pj</code>）、実行のモードは Q&amp;A で人が選ぶ</h2>
-<p><code class="cc nw">/pj</code> を起動したら、メタ情報だけを AskUserQuestion で聞く（1 回 4 問まで。推す案を先頭に置く）。</p>
-<p>問い（入口・どこまで・環境・入力と上限）と選択肢・既定の出し方の表は、手順の側に移した（<a href="./guide-start.html">はじめに</a>の「聞かれること」）。</p>
-<ul>
-<li>答えは実行の記録（§6）に残し、次の起動の既定にする</li>
+<li>答えは実行の記録（<a href="#s-6-決定の記録と実行の記録">6 章</a>）に残し、次の起動の既定にする</li>
 <li>Actions など人がいないときは、Issue のひな形の項目か <code class="cc nw">/pj</code> の引数で受け取る。足りなければ聞かずに止め、<code class="nw">loop:blocked</code> を付ける</li>
 <li>チームの Skill（<code class="cc nw">/req-team</code> など）を直接起動したときも、同じ Q&amp;A を出す</li>
 </ul>
@@ -305,7 +347,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="入口">壁打ち</td>
 <td data-label="起点">人が成果物を見て直したい</td>
-<td data-label="動き"><div class="cw xl">Skill <code class="nw">doc-talk</code>。チームを編成せず、人と 1 件ずつ話して原本・目録の体裁・図の元を直し、作り直した画像で合意を取る。生成器・様式の不具合は案件で直さず、汎用版への要望（<code>docs/00-project/harness-feedback.yaml</code>、HF）に残す。汎用版は <code class="nw">bin/collect_feedback.py</code> で集める</div></td>
+<td data-label="動き"><div class="cw xl"><span class="s">Skill <code class="nw">doc-talk</code>。</span><span class="s">チームを編成せず、人と 1 件ずつ話して原本・目録の体裁・図の元を直し、作り直した画像で合意を取る。</span><span class="s">生成器・様式の不具合は案件で直さず、汎用版への要望（<code>docs/00-project/harness-feedback.yaml</code>、HF）に残す。</span><span class="s">汎用版は <code class="nw">bin/collect_feedback.py</code> で集める</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -340,49 +382,29 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <h2 id="s-4-原本の-YAML-の置き場所-工程の順">4. 原本の YAML の置き場所（工程の順）</h2>
-<pre><code>docs/
-├── documents.yaml            人が読む文書の目録（汎用版が持つ）
-├── 00-project/
-│   ├── decisions.yaml        決定の記録（DC-NNN）
-│   └── runs/                 実行の記録（YYYYMMDD-HHMM-{チーム}.yaml）
-├── 01-requirements/
-│   ├── 00-input/             rfp-items.yaml・intake.yaml
-│   ├── 01-requests/          requests.yaml・scope.yaml
-│   ├── 02-business/          stakeholders.yaml・business-requirements.yaml
-│   ├── 03-system/            functional-requirements.yaml・nonfunctional-requirements.yaml・architecture.yaml・tech-stack.yaml
-│   ├── 04-plan/              plan.yaml・risks.yaml・estimate.yaml
-│   └── shared/               inquiries.yaml・glossary.yaml
-└── 02-design/
-    ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）
-    ├── 01-functions/         functions.yaml・batches.yaml
-    ├── 02-screens/           screens.yaml・reports.yaml
-    ├── 03-interfaces/        interfaces.yaml
-    ├── 04-data/              crud.yaml
-    └── 05-modules/           modules.yaml
-specs/                        AI が読む設計書（変えない: features/・design/{業務}/・unit/）
-poc/                          PoC のコード（凍結した仕様を通らない）
-</code></pre>
-<p>置き場所が違うファイルは spec-check が警告する。</p>
+<p>主な原本を工程の順に示す。文書ごとの元の YAML は、成果物一覧の「元の YAML」の列で引ける。</p>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="docs/">docs/</span><span class="ln" data-text="├── documents.yaml            人が読む文書の目録（汎用版が持つ）">├── documents.yaml            人が読む文書の目録（汎用版が持つ）</span><span class="ln" data-text="├── 00-project/">├── 00-project/</span><span class="ln" data-text="│   ├── decisions.yaml        決定の記録（DC-NNN）">│   ├── decisions.yaml        決定の記録（DC-NNN）</span><span class="ln" data-text="│   ├── phases.yaml           フェーズの区切り">│   ├── phases.yaml           フェーズの区切り</span><span class="ln" data-text="│   ├── changes.yaml          変更管理台帳">│   ├── changes.yaml          変更管理台帳</span><span class="ln" data-text="│   ├── revisions.yaml        改版の記録">│   ├── revisions.yaml        改版の記録</span><span class="ln" data-text="│   ├── test-results.yaml     テストの結果（テスト結果報告書の元）">│   ├── test-results.yaml     テストの結果（テスト結果報告書の元）</span><span class="ln" data-text="│   ├── environments.yaml     環境の記録（反映のたびに、インフラのチームが PR で書く）">│   ├── environments.yaml     環境の記録（反映のたびに、インフラのチームが PR で書く）</span><span class="ln" data-text="│   ├── lead/                 案件リードの受け箱・判断・指摘の台帳">│   ├── lead/                 案件リードの受け箱・判断・指摘の台帳</span><span class="ln" data-text="│   └── runs/                 実行の記録（YYYYMMDD-HHMM-{チーム}.yaml）">│   └── runs/                 実行の記録（YYYYMMDD-HHMM-{チーム}.yaml）</span><span class="ln" data-text="├── 01-requirements/">├── 01-requirements/</span><span class="ln" data-text="│   ├── 00-input/             rfp-items.yaml・intake.yaml">│   ├── 00-input/             rfp-items.yaml・intake.yaml</span><span class="ln" data-text="│   ├── 01-requests/          requests.yaml・scope.yaml">│   ├── 01-requests/          requests.yaml・scope.yaml</span><span class="ln" data-text="│   ├── 02-business/          stakeholders.yaml・business-requirements.yaml">│   ├── 02-business/          stakeholders.yaml・business-requirements.yaml</span><span class="ln" data-text="│   ├── 03-system/            functional-requirements.yaml・nonfunctional-requirements.yaml・data-model.yaml・architecture.yaml・tech-stack.yaml">│   ├── 03-system/            functional-requirements.yaml・nonfunctional-requirements.yaml・data-model.yaml・architecture.yaml・tech-stack.yaml</span><span class="ln" data-text="│   ├── 04-plan/              plan.yaml・risks.yaml・estimate.yaml・test-plan.yaml・migration-plan.yaml・infra-policy.yaml">│   ├── 04-plan/              plan.yaml・risks.yaml・estimate.yaml・test-plan.yaml・migration-plan.yaml・infra-policy.yaml</span><span class="ln" data-text="│   └── shared/               inquiries.yaml・glossary.yaml">│   └── shared/               inquiries.yaml・glossary.yaml</span><span class="ln" data-text="├── 02-design/">├── 02-design/</span><span class="ln" data-text="│   ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）">│   ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）</span><span class="ln" data-text="│   ├── 01-functions/         functions.yaml・function-specs.yaml・batches.yaml">│   ├── 01-functions/         functions.yaml・function-specs.yaml・batches.yaml</span><span class="ln" data-text="│   ├── 02-screens/           screens.yaml・reports.yaml・ui-parts.yaml">│   ├── 02-screens/           screens.yaml・reports.yaml・ui-parts.yaml</span><span class="ln" data-text="│   ├── 03-interfaces/        interfaces.yaml">│   ├── 03-interfaces/        interfaces.yaml</span><span class="ln" data-text="│   ├── 04-data/              crud.yaml">│   ├── 04-data/              crud.yaml</span><span class="ln" data-text="│   ├── 05-modules/           modules.yaml">│   ├── 05-modules/           modules.yaml</span><span class="ln" data-text="│   ├── 06-tests/             integration-tests.yaml・external-tests.yaml・system-tests.yaml・acceptance-tests.yaml">│   ├── 06-tests/             integration-tests.yaml・external-tests.yaml・system-tests.yaml・acceptance-tests.yaml</span><span class="ln" data-text="│   ├── 07-infra/             infra-design.yaml">│   ├── 07-infra/             infra-design.yaml</span><span class="ln" data-text="│   └── 08-migration/         migration-design.yaml・migration-mapping.yaml・conversion.yaml・incompatibilities.yaml">│   └── 08-migration/         migration-design.yaml・migration-mapping.yaml・conversion.yaml・incompatibilities.yaml</span><span class="ln" data-text="└── 03-operations/            operations.yaml・ops-procedures.yaml・user-manual.yaml・handover.yaml">└── 03-operations/            operations.yaml・ops-procedures.yaml・user-manual.yaml・handover.yaml</span><span class="ln" data-text="specs/                        AI が読む設計書（変えない: features/・design/{業務}/・unit/）">specs/                        AI が読む設計書（変えない: features/・design/{業務}/・unit/）</span><span class="ln" data-text="poc/                          PoC のコード（凍結した仕様を通らない）">poc/                          PoC のコード（凍結した仕様を通らない）</span></code></pre></figure>
+
+<p>マイグレーションの案件だけで使う原本は、<a href="./guide-migration.html">マイグレーションチーム</a>の頁にある。置き場所が目録と違うファイルは、検査（spec-check）が知らせる。</p>
 <h2 id="s-5-どの文書の元か-meta">5. どの文書の元か（<code class="nw">meta</code>）</h2>
 <p>どの原本の YAML にも、先頭に <code class="nw">meta</code> を置く。1 つの YAML が複数の文書の元になってよい。</p>
 <figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="meta:">meta:</span><span class="ln" data-text="  title: 非機能要件">  title: 非機能要件</span><span class="ln" data-text="  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）">  renders_to:                      # どの文書のどの章になるか（docs/documents.yaml の id と章）</span><span class="ln" data-text="    - {doc: DOC-R02, part: &quot;3&quot;}">    - {doc: DOC-R02, part: &quot;3&quot;}</span><span class="ln" data-text="    - {doc: DOC-R11-IPA, part: &quot;1&quot;}">    - {doc: DOC-R11-IPA, part: &quot;1&quot;}</span><span class="ln" data-text="  used_by: [system-architect, 設計チーム]">  used_by: [system-architect, 設計チーム]</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - ...">  - ...</span></code></pre></figure>
 
 <ul>
-<li><code class="nw">docs/documents.yaml</code> が文書の目録。文書ごとに名前・形式（html・docx・xlsx）・様式（章立て）を持つ</li>
+<li><code class="nw">docs/documents.yaml</code> が文書の目録。文書ごとに名前・形式（html・pptx・xlsx・docx）・様式（章立て）を持つ</li>
 <li><code class="nw">tools/render.py</code> は目録の章の順に、その章を指す YAML を集めて文書にする。逆向きの目次（文書 → 章 → 元の YAML）も出す</li>
-<li>spec-check: <code class="nw">meta</code> が無い・<code class="nw">renders_to</code> が空・目録に無い文書や章を指す → 警告（<code class="nw">meta</code> が無いは中、ほかは高。承認のタグを打つときの扱いは 10.1）</li>
-<li>生成した文書（HTML・Word・Excel・PowerPoint）は、原本の <code class="nw">docs/</code> とは分けて <strong><code class="nw">deliverables/</code></strong> に出し、<strong>Git で管理する</strong>。<code class="nw">render.py --check</code> で HTML が原本と合っているかを見る。Pages の公開元もここ</li>
+<li>spec-check: <code class="nw">meta</code> が無い・<code class="nw">renders_to</code> が空・目録に無い文書や章を指す → 警告（<code class="nw">meta</code> が無いは中、ほかは高。承認のタグを打つときの扱いは<a href="#s-10-1-検査の警告の重さ">検査の警告の重さ</a>）</li>
+<li>
+<p>生成した文書（HTML・Word・Excel・PowerPoint）は、原本の <code class="nw">docs/</code> とは分けて <strong><code class="nw">deliverables/</code></strong> に出し、<strong>Git で管理する</strong>。<code class="nw">render.py --check</code> で HTML が原本と合っているかを見る。Pages の公開元もここ</p>
+</li>
+<li>
+<p>生成した文書のフォルダは<a href="./deliverable-specs.html#s-置き場所とファイル名">成果物の形</a>、公的な様式と発注元の様式の扱いは<a href="./deliverable-specs.html#s-公的な様式と発注元の様式">同じ頁の別の節</a>にある</p>
+</li>
 </ul>
-<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物）">deliverables/             人が読む成果物（生成物）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-共通/                工程 X（用語集・RFP 対応表）。補足資料/ はデジタル庁様式">  00-共通/                工程 X（用語集・RFP 対応表）。補足資料/ はデジタル庁様式</span><span class="ln" data-text="  10-PJ管理/              工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-PJ管理/              工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-要件定義/            工程 R（業務要件・システム要件・IPA 活用シート）。インフラ方針書（I。phase が要件定義）">  20-要件定義/            工程 R（業務要件・システム要件・IPA 活用シート）。インフラ方針書（I。phase が要件定義）</span><span class="ln" data-text="  30-設計/                工程 D。31-基本設計/・32-詳細設計/ に分ける（phase）。インフラ設計書・環境一覧・パラメータシートは 31-基本設計/">  30-設計/                工程 D。31-基本設計/・32-詳細設計/ に分ける（phase）。インフラ設計書・環境一覧・パラメータシートは 31-基本設計/</span><span class="ln" data-text="  40-テスト/              工程 T。40-テスト計画/〜46-移行テスト/ に分ける（test_level）">  40-テスト/              工程 T。40-テスト計画/〜46-移行テスト/ に分ける（test_level）</span><span class="ln" data-text="  50-実装/                工程 B（受入のエビデンス）">  50-実装/                工程 B（受入のエビデンス）</span><span class="ln" data-text="  60-移行/                移行計画書・移行手順書（目録の folder: migration）">  60-移行/                移行計画書・移行手順書（目録の folder: migration）</span><span class="ln" data-text="  70-運用保守/            空けてある（目録の folder: operation）">  70-運用保守/            空けてある（目録の folder: operation）</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
-
-<ul>
-<li>置き場所はフェーズに沿う。成果物 ID の工程の文字で決まり、文字に専用のフォルダが無いインフラ（I）は目録の phase の工程に置く（tools/deliverable_paths.py）。同じ文書の HTML・Word・Excel は同じフォルダに並ぶ</li>
-<li>Word・Excel は公的な様式にも流し込む: デジタル庁 DS-120（要件定義書標準テンプレート・PJ 計画書・WBS・課題管理）と IPA 非機能要求グレード 2018 の活用シート。様式のファイルは今回は例外で <code class="nw">templates/public/</code> にコミットし、出典・使用条件・加工した旨を <code class="nw">NOTICE.md</code> に書く</li>
-<li>案件の <code class="nw">docs/templates/</code> に様式のファイルと対応表 <code class="nw">templates.yaml</code> を置けば、その様式に流し込む（同じ文書なら公的な様式より優先。様式にしか無い文書も足せる）。対応表の見出し・シート・列が様式に無ければ、生成と検査（X1）で警告する</li>
-</ul>
-<h3 id="s-5-1-成果物-ID-の付け方-素案">5.1 成果物 ID の付け方（素案）</h3>
+<p><span id="s-5-1-成果物-ID-の付け方-素案"></span></p>
+<h3 id="s-5-1-成果物-ID-の付け方">5.1 成果物 ID の付け方</h3>
 <p>文書（成果物）には <code class="nw">DOC-</code> で始まる ID を付ける。文書の中の行の ID（<code class="nw">FN-012</code> 等）とは先頭で区別する。</p>
-<p><strong>形</strong>: <code class="nw">DOC-{工程}{NN}</code>。様式が自前でないときだけ、末尾に <code class="nw">-{様式}</code> を付ける。</p>
+<p><strong>形</strong>: <code class="nw">DOC-{工程}{番号}</code>。様式が自前でないときだけ、末尾に <code class="nw">-{様式}</code> を付ける。</p>
 <div class="tbl stack">
 <table class="n1 n2">
 <thead>
@@ -429,7 +451,12 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <td data-label="意味"><div class="cw">インフラ</div></td>
 </tr>
 <tr>
-<td data-label="部分">NN</td>
+<td data-label="部分"></td>
+<td data-label="値"><code class="nw">O</code></td>
+<td data-label="意味"><div class="cw">運用保守</div></td>
+</tr>
+<tr>
+<td data-label="部分">番号</td>
 <td data-label="値"><code class="nw">00</code></td>
 <td data-label="意味"><div class="cw">その工程の文書をまとめた 1 冊</div></td>
 </tr>
@@ -445,13 +472,18 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </tr>
 <tr>
 <td data-label="部分"></td>
+<td data-label="値"><code class="nw">20</code>〜<code class="nw">29</code></td>
+<td data-label="意味"><div class="cw">1 件 1 ファイルの文書（機能詳細設計書など）</div></td>
+</tr>
+<tr>
+<td data-label="部分"></td>
 <td data-label="値"><code class="nw">90</code>〜<code class="nw">99</code></td>
 <td data-label="意味"><div class="cw">補助</div></td>
 </tr>
 <tr>
 <td data-label="部分">様式</td>
 <td data-label="値">なし</td>
-<td data-label="意味"><div class="cw">自前の様式（HTML・Word）</div></td>
+<td data-label="意味"><div class="cw">自前の様式（HTML・PowerPoint・Excel）</div></td>
 </tr>
 <tr>
 <td data-label="部分"></td>
@@ -474,173 +506,16 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <p><strong>決まり</strong></p>
 <ul>
 <li>同じ中身を別の様式で出すときは番号を共有し、様式の記号だけ変える（例 <code class="nw">DOC-P01</code> と <code class="nw">DOC-P01-DS</code>）。中身の組み立てが違えば番号を分ける</li>
-<li>ID は使い回さない。やめた文書は成果物一覧に「廃止」で残す</li>
+<li>ID は使い回さない。やめた文書は目録に「廃止」で残す</li>
+<li>サブシステムごとに分ける文書は、もとの ID に <code class="nw">-SS{番号}</code> を付ける（例 <code class="nw">DOC-R02-SS01</code>）</li>
 <li>版は ID に入れない。承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）を成果物一覧の列に出す</li>
-<li>外部の成果物番号（例 GrowthNow の成果物一覧の <code class="nw">B-1</code>・<code class="nw">C-1</code>）は、目録の <code class="nw">refs</code> に書けば成果物一覧に出る</li>
+<li>外部の成果物番号（例 <code class="nw">B-1</code>・<code class="nw">C-1</code>）は、目録の <code class="nw">refs</code> に書けば成果物一覧に出る</li>
 <li>ファイル名は <code class="nw">{ID}_{短い名前}.{拡張子}</code>（例 <code class="nw">DOC-R00-DS_要件定義書.docx</code>）</li>
-<li>置き場所は <code>deliverables/{工程}/{ID}_{短い名前}/</code>（1 文書 1 フォルダ。例 <code class="nw">20-要件定義/DOC-R01_業務要件定義書/</code>）。成果物一覧だけは直下。工程のフォルダの名前は目録の <code class="nw">legend.folders</code>、決めるのは <code class="nw">tools/deliverable_paths.py</code> の 1 か所。設計とテストは工程の下に段のフォルダを挟む（設計は <code class="nw">phase</code> で <code class="nw">31-基本設計</code>・<code class="nw">32-詳細設計</code>、テストは <code class="nw">test_level</code> で <code class="nw">40-テスト計画</code>〜<code class="nw">46-移行テスト</code>。目録の <code class="nw">legend.subfolders</code>。2026-12-25 オーナー「設計ディレクトリは基本設計と詳細設計で分けてほしい」）</li>
+<li>1 文書 1 フォルダに置く。フォルダの名前は目録の <code class="nw">legend.folders</code>・<code class="nw">legend.subfolders</code> にあり、行き先は <code class="nw">tools/deliverable_paths.py</code> だけが決める</li>
 </ul>
-<p><strong>今の文書</strong></p>
-<div class="tbl stack">
-<table class="n1">
-<thead>
-<tr>
-<th>ID</th>
-<th>名前</th>
-<th>中身</th>
-<th>形式</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td data-label="ID"><code class="nw">DOC-X01</code></td>
-<td data-label="名前"><div class="cw">成果物一覧</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML・Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-X02</code></td>
-<td data-label="名前"><div class="cw">用語集</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-X03</code></td>
-<td data-label="名前"><div class="cw">RFP 対応表</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-P01</code> / <code class="nw">DOC-P01-DS</code></td>
-<td data-label="名前"><div class="cw">PJ 計画書 / 同（デジタル庁様式）</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML・Word / Word</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-P02-DS</code></td>
-<td data-label="名前"><div class="cw">WBS（デジタル庁様式）</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-P11</code></td>
-<td data-label="名前"><div class="cw">問合せ一覧</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML・Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-P12-DS</code></td>
-<td data-label="名前"><div class="cw">課題管理簿（デジタル庁様式）</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-P13-DS</code></td>
-<td data-label="名前"><div class="cw">リスク管理簿（デジタル庁様式）</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-P14</code></td>
-<td data-label="名前"><div class="cw">決定の記録</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-R00-DS</code></td>
-<td data-label="名前"><div class="cw">要件定義書（デジタル庁 標準テンプレート）</div></td>
-<td data-label="中身"><div class="cw xl">業務・システム・非機能を 1 冊</div></td>
-<td data-label="形式">Word</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-R01</code></td>
-<td data-label="名前"><div class="cw">業務要件定義書</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML・Word</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-R02</code></td>
-<td data-label="名前"><div class="cw">システム要件定義書</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML・Word</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-R11-IPA</code></td>
-<td data-label="名前"><div class="cw">非機能要求グレード 活用シート</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-D01</code></td>
-<td data-label="名前"><div class="cw">方式設計書</div></td>
-<td data-label="中身"><div class="cw xl">0.2.x の基本設計書の方式・技術の章を引き継ぐ。6 章に異常とデータの保護: トランザクションの境界・楽観ロックか悲観ロックか・途中で止まったとき・バッチの再開・二重登録の防止</div></td>
-<td data-label="形式">HTML・PowerPoint</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-D02</code></td>
-<td data-label="名前"><div class="cw">モジュール設計書（詳細設計）</div></td>
-<td data-label="中身"><div class="cw xl">—</div></td>
-<td data-label="形式">HTML</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-D03</code></td>
-<td data-label="名前"><div class="cw">基本設計書</div></td>
-<td data-label="中身"><div class="cw xl">業務ごとに 1 ファイル。HTML は業務の一覧。1 枚目は業務を文で説明する機能仕様、機能ごとのバックエンドの処理と画面の入出力も出す</div></td>
-<td data-label="形式">HTML・Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-D11</code>〜<code class="nw">DOC-D18</code></td>
-<td data-label="名前"><div class="cw">機能一覧・バッチ一覧・画面一覧・帳票一覧・外部 IF 一覧・API 一覧・エンティティ一覧・CRUD マトリックス</div></td>
-<td data-label="中身"><div class="cw xl">画面一覧は画面遷移図、外部 IF はデータフロー、エンティティは論理データモデル（論理 ER 図）</div></td>
-<td data-label="形式">HTML・Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-D04</code>・<code class="nw">DOC-D10</code></td>
-<td data-label="名前"><div class="cw">移行設計書・データ移行の対応表</div></td>
-<td data-label="中身"><div class="cw xl">基本設計</div></td>
-<td data-label="形式">HTML・PowerPoint / HTML・Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-D19</code></td>
-<td data-label="名前"><div class="cw">テーブル一覧</div></td>
-<td data-label="中身"><div class="cw xl">詳細設計。物理データモデル。主題領域ごとの物理 ER 図（図と表）</div></td>
-<td data-label="形式">HTML・Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-D21</code>〜<code class="nw">DOC-D26</code></td>
-<td data-label="名前"><div class="cw">機能詳細設計書・バッチ詳細設計書・画面詳細設計書・帳票詳細設計書・IF 詳細設計書・テーブル定義書</div></td>
-<td data-label="中身"><div class="cw xl">詳細設計。1 件 1 ファイル。一覧と業務ごとの基本設計書の行からリンク</div></td>
-<td data-label="形式">Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-D27</code></td>
-<td data-label="名前"><div class="cw">移行ツール詳細設計書</div></td>
-<td data-label="中身"><div class="cw xl">詳細設計。1 ツール 1 ファイル。移行設計書の移行ツールの行からリンク</div></td>
-<td data-label="形式">Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-T03</code>・<code class="nw">DOC-T08</code></td>
-<td data-label="名前"><div class="cw">内部結合テスト仕様書・外部結合テスト仕様書</div></td>
-<td data-label="中身"><div class="cw xl">基本設計。置き場所は <code class="nw">40-テスト/42-内部結合テスト/</code>・<code class="nw">43-外部結合テスト/</code></div></td>
-<td data-label="形式">HTML・Excel</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-T09</code></td>
-<td data-label="名前"><div class="cw">受入テスト仕様書</div></td>
-<td data-label="中身"><div class="cw xl">要件定義で基準を合意し、総合テストまでに固める。置き場所は <code class="nw">40-テスト/45-受入テスト/</code></div></td>
-<td data-label="形式">HTML</td>
-</tr>
-<tr>
-<td data-label="ID"><code class="nw">DOC-T04</code></td>
-<td data-label="名前"><div class="cw">単体テスト仕様書</div></td>
-<td data-label="中身"><div class="cw xl">詳細設計。1 機能 1 ファイル</div></td>
-<td data-label="形式">Excel</td>
-</tr>
-</tbody>
-</table>
-</div>
+<p><strong>今ある文書</strong>: ID・名前・工程・形式・使う場面は、<a href="./templates.html">雛形集</a>で見る。目録（<code class="nw">payload/docs/documents.yaml</code>）から作るので、文書が増えると一覧も増える。廃止した文書は、目録にだけ残る。</p>
 <h3 id="s-5-2-成果物一覧と文書の体裁">5.2 成果物一覧と文書の体裁</h3>
-<p><strong>文書は 2 層で作る。</strong> HTML・PowerPoint にするのは、図で見やすくして全体を掴ませ、詳細は文書と表で決めて認識をずらさないためである。</p>
+<p><strong>文書は 2 層で作る。</strong> 図で全体をつかみ、詳細は文と表で決める。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -693,7 +568,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tbody>
 <tr>
 <td>撮り方</td>
-<td><div class="cw xl">HTML は Playwright で撮る。Word・Excel・PowerPoint は、手元に Windows の Office があれば本物の Office（<code class="nw">tools/office_export.py</code>）、無ければ LibreOffice で PDF にしてページを画像にする（LibreOffice では出ない崩れがあるため、Office を優先する）</div></td>
+<td><div class="cw xl"><span class="s">HTML は Playwright で撮る。</span><span class="s">Word・Excel・PowerPoint は、手元に Windows の Office があれば本物の Office（<code class="nw">tools/office_export.py</code>）、無ければ LibreOffice で PDF にしてページを画像にする（LibreOffice では出ない崩れがあるため、Office を優先する）</span></div></td>
 </tr>
 <tr>
 <td>HTML の図</td>
@@ -825,17 +700,13 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>それ以外は要件に合わせて選び、選んだ理由を BR・NF の ID につなぐ</li>
 </ul>
 <h2 id="s-8-インフラのチーム-インフラのリポジトリ">8. インフラのチーム（インフラのリポジトリ）</h2>
-<p>担当（<code class="nw">infra-architect</code>・<code class="nw">iac-engineer</code>・<code class="nw">infra-reviewer</code>・<code class="nw">deploy-engineer</code>）の表は、手順の側に移した（<a href="./guide-infra.html">インフラ</a>の「段と担当」）。</p>
+<p>担当・道具の用意・残す記録は<a href="./guide-infra.html#s-段と担当">インフラ</a>にある。ここには、反映の守り方だけを書く。</p>
 <ul>
-<li>
-<p>道具（AWS CLI v2・Terraform・Node.js・Vercel CLI・Neon CLI）の確かめと用意、インフラのリポジトリに残す人が読むもの（plan のレビューと実行・反映・疎通の記録）は、<a href="./guide-infra.html">インフラ</a>に書く</p>
-</li>
-<li>
-<p>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</p>
-</li>
+<li>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</li>
 <li>PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す</li>
 <li>手元で <code class="nw">terraform apply</code>・<code class="nw">terraform destroy</code>・<code class="nw">vercel --prod</code> は hooks が止める</li>
-<li>手元の hooks は誤りを止める層で、壁は鍵の置き場（GitHub の environment の secret）と人の承認である（<code class="nw">.claude/HARNESS.md</code>「脅威の見方」、<code class="nw">tools/publish_keys.py</code>）</li>
+<li>承認する人の設定が無い環境では、承認を待たずに反映される。設定は<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>、確かめる道具は <code class="nw">tools/publish_keys.py</code></li>
+<li>手元の hooks は、誤りを止めるためにある。最後の守り（壁）は、鍵の置き場（GitHub の environment の secret）と人の承認である（<code class="nw">.claude/HARNESS.md</code>「脅威の見方」）</li>
 </ul>
 <h2 id="s-9-画面-UI-UX">9. 画面（UI/UX）</h2>
 <ul>
@@ -845,7 +716,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </ul>
 <h3 id="s-9-1-画面の型と共通部品-方法と出典">9.1 画面の型と共通部品（方法と出典）</h3>
 <p>画面の繰り返しは人に聞かれる前に道具が数え、担当は候補の採否と理由を書き、決めた型と部品を原本 <code>docs/02-design/02-screens/ui-parts.yaml</code> に持つ。
-当てた方法は次のとおり。確かめ方の無い方法は「当てなかった理由」に書く。</p>
+当てた方法は次のとおり。</p>
 <div class="tbl">
 <table>
 <thead>
@@ -913,7 +784,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <td><div class="cw">表や窓の道具は共有の部品だけが読み込む</div></td>
 <td><div class="cw">部品の <code class="nw">wraps</code> と実装の検査（<code class="nw">src/web</code>）。社内向けと社外向けの読み込みも止める</div></td>
 <td><div class="cw">UI11（コメントと文字列を除いて読み込みを引く。別名は tsconfig の paths）</div></td>
-<td><div class="cw">言い換えて写した文言は機械で見ない（レビューで目視）。API の直の呼び出しと色の直書きは次の版の lint（後でやること 245）</div></td>
+<td><div class="cw">言い換えて写した文言は機械で見ない（レビューで目視）。API の直の呼び出しと色の直書きは次の版の lint</div></td>
 </tr>
 </tbody>
 </table>
@@ -923,34 +794,27 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <p>各チームの最後の段で、検査（spec-check）→ 人が読む形の生成（<code class="nw">tools/render.py</code>）→ コミット → push → PR（ドラフト）まで進める。PR の本文には、検査の結果・レビューの点・問合せと未決・確かめていないことを書く。マージとフェーズゲートのタグは人。</p>
 <h3 id="s-10-1-検査の警告の重さ">10.1 検査の警告の重さ</h3>
 <p>検査（spec-check）の警告は、番号ごとの優先度で重さを決める。道具は「直してほしいこと」を警告で出すだけにし、フェーズゲートでエラーにするかは <code class="nw">tools/check_levels.py</code> が 1 か所で決める。表は <code>templates/standards/check-levels.yaml</code>（番号・見るもの・優先度・理由の一文・効き始めるゲート）。</p>
+<p>優先度の基準は次のとおり。フェーズゲートでの扱いと、止まったときにすることは<a href="./guide-ops.html#s-承認の検査で止まったとき">承認の検査で止まったとき</a>にある。</p>
 <div class="tbl stack">
-<table class="n1 n2">
+<table class="n1">
 <thead>
 <tr>
 <th>優先度</th>
-<th>作業中</th>
-<th>フェーズゲート（<code class="nw">--release req</code>・<code class="nw">spec</code>）</th>
 <th>基準</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td data-label="優先度">高</td>
-<td data-label="作業中">警告</td>
-<td data-label="フェーズゲート（--release req・spec）">エラー</td>
-<td data-label="基準"><div class="cw">実装できない・作り間違える（参照先が無い、表が決まっていない、人が止められない）</div></td>
+<td>高</td>
+<td><div class="cw">実装できない・作り間違える（参照先が無い、表が決まっていない、人が止められない）</div></td>
 </tr>
 <tr>
-<td data-label="優先度">中</td>
-<td data-label="作業中">警告</td>
-<td data-label="フェーズゲート（--release req・spec）">残す理由を書いたものだけ通す。ほかはエラー</td>
-<td data-label="基準"><div class="cw">読み手が迷う（説明が足りない）</div></td>
+<td>中</td>
+<td><div class="cw">読み手が迷う（説明が足りない）</div></td>
 </tr>
 <tr>
-<td data-label="優先度">低</td>
-<td data-label="作業中">情報</td>
-<td data-label="フェーズゲート（--release req・spec）">止めない</td>
-<td data-label="基準"><div class="cw">書き方の揃い</div></td>
+<td>低</td>
+<td><div class="cw">書き方の揃い</div></td>
 </tr>
 </tbody>
 </table>
@@ -959,7 +823,11 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>要件の段の警告は、設計の承認（<code class="nw">spec</code>）でも見る。設計の段の警告は、要件の承認（<code class="nw">req</code>）では止めない</li>
 <li><strong>残す理由</strong>: <code>docs/00-project/check-waivers.yaml</code> に、番号・場所・理由・承認した人・期限を書く。期限切れ（C4）と書式の誤り（C3）はエラー。承認した人の欄は人が埋める（書いたのが人かは機械で確かめない）</li>
 <li><strong>ゲートの記録</strong>: <code>docs/00-project/gate-log.yaml</code>。承認のタグと改版の記録（<code class="nw">revisions.yaml</code>）には、そのとき残っていた警告が入らないため、別のファイルにした。タグを打つ前に <code>spec_check.py --release … --record-gate req/vN|spec/vN</code> で、残った中の警告を足してコミットする</li>
-<li><strong>格上げ</strong>: 中の警告が 2 回のゲートの記録に残ったか、後の記録で消えた後に再び出たら、高として扱い、出力に「格上げ」と書く。残す理由では通らない</li>
+<li><strong>格上げ</strong>: 次のどちらかに当たる中の警告は、高として扱う。出力に「格上げ」と出て、残す理由では通らない<ul>
+<li>2 回のゲートの記録に残った</li>
+<li>後の記録で消えた後に、再び出た</li>
+</ul>
+</li>
 <li>同じ警告かは、番号・場所（行番号を除く）・中身（かっこの中と件数を除く）で比べる。文の中の名前が変わると、別の警告として数え直す</li>
 </ul>
 <h2 id="s-11-担当のモデルと段上げ">11. 担当のモデルと段上げ</h2>
@@ -1027,83 +895,21 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code class="nw">agent_type</code> が入るか</li>
 <li>Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で <code class="nw">claude plugin install</code> を別に要するか（公式ドキュメントでは要る。手元では未実行）</li>
 <li>Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）</li>
-<li><code class="cc nw">/new-project</code> で GitHub にリポジトリを作る所（dry-run と <code class="nw">--local</code> は確かめた）。<code class="cc nw">/sync-projects</code> は、PR を出す所まで試しの案件で確かめた。書き込まない形と判定の結果は次のとおり<ul>
-<li>書き込まない形（dry-run。<code class="nw">--path</code>）: 足す 0・上書き 0・消す 0・衝突 0・変わらない 311</li>
-<li>3 方向の判定（使い捨ての写し）: 0.4.3 の状態に戻すと上書き 2（<code class="nw">git diff</code> と一致）。案件で 1 件変えると衝突 1</li>
-</ul>
-</li>
-<li>11 章: 実際の案件で、担当が表のモデルで動くこと（<code class="cc nw">/tasks</code> の表示かセッションの記録で見る）と、<code class="nw">model</code> を上書きした段上げが通ること</li>
+<li><code class="cc nw">/new-project</code> で GitHub にリポジトリを作る所（dry-run と <code class="nw">--local</code> は確かめた）</li>
+<li>実際の案件で、担当が表のモデルで動くこと（<code class="cc nw">/tasks</code> の表示かセッションの記録で見る）と、<code class="nw">model</code> を上書きした段上げが通ること</li>
 <li><code class="nw">fable</code> が使えないプラン・組織の設定のときの動き</li>
 <li>Actions の claude-code-action で <code class="nw">--model opus</code> が効くこと</li>
 <li>sonnet に移した担当（<code class="nw">data-architect</code> を含む）の出力の質と、かかる費用の変わり方</li>
 <li><code class="cc nw">/doc-talk</code>（壁打ち）を人と実際に回したこと。<code class="nw">bin/collect_feedback.py</code> は要望 0 件の試しのリポジトリでだけ動かした</li>
 <li><code class="cc nw">/doc-import</code>（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）</li>
 </ul>
-<details class="history">
-<summary>経緯（いつ、誰の指摘で決めたか）</summary>
-<div class="tbl stack">
-<table>
-<thead>
-<tr>
-<th>決めたこと</th>
-<th>日付と指摘</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><div class="cw xl">この設計の版 v0.2（オーナーの指示を反映した案）</div></td>
-<td><div class="cw">作成 2026-12-19</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">生成した文書は <code class="nw">deliverables/</code> に出して Git で管理する</div></td>
-<td><div class="cw">オーナー指示 2026-12-19</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">検査の警告を高・中・低に分け、残す理由と格上げを置く。税率のように時期で変わる値には適用期間を持たせる</div></td>
-<td><div class="cw">オーナー承認 2026-12-22</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">成果物 ID の付け方の素案</div></td>
-<td><div class="cw">2026-12-19</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">文書は 2 層で作る</div></td>
-<td><div class="cw">オーナーの方針 2026-12-19</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">方式設計書の 6 章に異常とデータの保護</div></td>
-<td><div class="cw">2026-12-21</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">基本設計書（DOC-D03）は業務ごとに 1 ファイル</div></td>
-<td><div class="cw">2026-12-20 オーナー指摘「1 業務レベルでまとめて」</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">基本設計書の機能仕様・バックエンドの処理・画面の入出力</div></td>
-<td><div class="cw">2026-12-21</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">担当のモデルの割り当てと段上げ（11 章）</div></td>
-<td><div class="cw">オーナー承認 2026-12-22</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">11 章の Claude Code の仕様を公式ドキュメントで確認</div></td>
-<td><div class="cw">2026-12-22</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">線の重なりの検査を業務フローにも広げる（幹と合流は通す）</div></td>
-<td><div class="cw">2026-12-22</div></td>
-</tr>
-<tr>
-<td><div class="cw xl">レビューの工数は発注元・開発側の両方をレビュー指摘表で入力して集計する（2026-12-24 オーナー訂正）。変更の影響の工数（人日）は変更管理台帳の原本にだけ持ち、客先に渡す Excel には出さない。発注元は日程・費用・品質の影響を見て承認する（2027-01-01 オーナー決定。2026-12-24 の「客先に渡す台帳に出して承認する」から変えた）。内部レビュー（受託側の中）の指摘は社内の台帳に分け、客先と共有する台帳と集計に出さない</div></td>
-<td><div class="cw">2026-12-24</div></td>
-</tr>
-</tbody>
-</table>
-</div>
-</details>
 <h2 id="s-13-汎用版のテスト-CI">13. 汎用版のテスト（CI）</h2>
-<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、<code class="nw">--durations</code> の出力で重いテストを直すか、<code class="nw">payload/tools/ci_shard.py</code> の目安の秒（SECONDS）と組の数（SHARDS）を見直す。案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。目安の秒と実測が 2 倍以上・60 秒以上ずれたファイルは、組の job が実行の頁に知らせる（<code class="nw">ci_shard.py --measured</code>）。</p>
+<p>目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、次のどちらかをする。</p>
+<ul>
+<li><code class="nw">--durations</code> の出力を見て、重いテストを直す</li>
+<li><code class="nw">payload/tools/ci_shard.py</code> の目安の秒（SECONDS）と組の数（SHARDS）を見直す</li>
+</ul>
+<p>案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。目安の秒と実測が 2 倍以上・60 秒以上ずれたファイルは、組の job が実行の頁に知らせる（<code class="nw">ci_shard.py --measured</code>）。</p>
 <div class="tbl stack">
 <table class="n2">
 <thead>
@@ -1117,12 +923,12 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="いつ"><div class="cw">PR（コードを含む）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw xl">決まりの見張り（<code class="nw">quick</code> の job。<code class="nw">bin/ci_quick.py</code> の一覧を先に回し、違反を早く知らせる）・根の tests と手順書の HTML の確かめと <code class="nw">spec_check</code>（<code class="nw">root</code> の job）・<code class="nw">payload/tests</code>（6 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）</div></td>
+<td data-label="回すもの"><div class="cw xl">決まりの見張り（<code class="nw">quick</code> の job。<code class="nw">bin/ci_quick.py</code> の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと <code class="nw">spec_check</code>（<code class="nw">root</code> の job）・<code class="nw">payload/tests</code>（6 組に分けて同時に）・Chromium が要るテスト（<code class="nw">html</code> の job）</div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">PR（md と docs/ だけ）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw xl">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす。<code class="nw">payload</code>・<code class="nw">payload-infra</code>・<code class="nw">bin</code>・<code class="nw">tests</code>・<code class="nw">.github</code> の下を変えた PR は全部を回す</div></td>
+<td data-label="回すもの"><div class="cw xl"><span class="s">根の tests と手引きの HTML の確かめ。</span><span class="s"><code class="nw">payload/tests</code> は飛ばす。</span><span class="s"><code class="nw">payload</code>・<code class="nw">payload-infra</code>・<code class="nw">bin</code>・<code class="nw">tests</code>・<code class="nw">.github</code> の下と、入口の頁と図（<code class="nw">docs/index.html</code>・<code class="nw">docs/img/guide-entry*</code>）を変えた PR は全部を回す</span></div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">main への push（PR のマージ）</div></td>
@@ -1132,7 +938,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tr>
 <td data-label="いつ"><div class="cw">版を出すだけの PR（版・改版履歴・断片の削除だけ）</div></td>
 <td data-label="workflow"><code class="nw">ci.yml</code></td>
-<td data-label="回すもの"><div class="cw xl">根の tests と手順書の HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす（中身は前の main への push で回っている）</div></td>
+<td data-label="回すもの"><div class="cw xl">根の tests と手引きの HTML の確かめ。<code class="nw">payload/tests</code> は飛ばす（中身は前の main への push で回っている）</div></td>
 </tr>
 <tr>
 <td data-label="いつ"><div class="cw">毎晩（JST 2:37）と手で起動</div></td>
@@ -1140,18 +946,18 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <td data-label="回すもの"><div class="cw xl">全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント）</div></td>
 </tr>
 <tr>
-<td data-label="いつ"><div class="cw">置き場所に関わる道具を触る PR と手で起動</div></td>
+<td data-label="いつ"><div class="cw">手で起動と、ラベル <code class="nw">run-e2e</code> を付けた PR</div></td>
 <td data-label="workflow"><code class="nw">relayout-e2e.yml</code></td>
-<td data-label="回すもの"><div class="cw xl">案件の写しに当てる E2E</div></td>
+<td data-label="回すもの"><div class="cw xl">成果物の置き場所を組み替える道具の E2E。公開の試しの案件を clone し、コミット済みの成果物と、PR の版で作り直した物を比べる。長いので、ふだんの PR では回らない</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <ul>
-<li><code class="nw">ci.yml</code> のまとめの job <code class="nw">test</code> は、テストを飛ばしたときも結果を返す。汎用版の main の枝の保護は、必須の検査が <code class="nw">test</code> だけで、最新との取り込みは求めない（strict でない。2026-12-25 に確かめた）</li>
-<li>PR に積み直すと、同じ PR の古い実行は打ち切る。main の実行と <code class="nw">nightly.yml</code> は打ち切らない（main は、走っている間に来た push が待ちに入り、待ちの古いものだけが新しいものに置き換わる）</li>
-<li><code class="nw">changes</code> の job は <code class="nw">bin/release.py check</code> で改版履歴の断片と版の決まりを見る。PR は版と改版履歴を触らず <code class="nw">docs/changes/</code> に断片を置き、区切りで版を出す PR が断片を集める（<a href="./changes/README.md">docs/changes/README.md</a>）。版と改版履歴の行を取り合わないので、PR は取り込み直さずに並べてマージできる</li>
-<li>並べてマージする前提は、main の枝の保護が「最新との取り込み」を求めない（strict でない）ことである。GitHub の merge queue は個人の持つリポジトリでは使えないため（公式は組織の持つ公開リポジトリと書く）、main への push の CI で後から拾う</li>
+<li><strong>必須の検査</strong>: <code class="nw">ci.yml</code> のまとめの job <code class="nw">test</code> だけである。テストを飛ばしたときも結果を返す。main の枝の保護は、最新との取り込みを求めない（strict でない。2026-12-25 に確かめた）</li>
+<li><strong>古い実行</strong>: PR に積み直すと、同じ PR の古い実行は打ち切る。main の実行と <code class="nw">nightly.yml</code> は打ち切らない。main は、走っている間に来た push が待ちに入り、待ちの古いものだけが新しいものに置き換わる</li>
+<li><strong>断片</strong>: <code class="nw">changes</code> の job は <code class="nw">bin/release.py check</code> で、改版履歴の断片と版の決まりを見る。PR は版と改版履歴を触らず、<code class="nw">docs/changes/</code> に断片を置く。区切りで版を出す PR が断片を集める（<a href="./changes/README.md">docs/changes/README.md</a>）。版と改版履歴の行を取り合わないので、PR は取り込み直さずに並べてマージできる</li>
+<li><strong>並べてマージする前提</strong>: main の枝の保護が「最新との取り込み」を求めないことである。GitHub の merge queue は、個人の持つリポジトリでは使えない（公式は組織の持つ公開リポジトリと書く）。そのため、main への push の CI で後から拾う</li>
 </ul>
 <h3 id="s-13-1-環境に依るテスト">13.1 環境に依るテスト</h3>
 <p><code class="nw">payload/tests</code> の目印と、回る場所は次のとおりである。飛んだ理由は <code class="nw">pytest -rs</code> で出る。</p>
@@ -1188,6 +994,77 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 </tbody>
 </table>
 </div>
+<details class="history">
+<summary>経緯（決めたことと日付）</summary>
+<div class="tbl stack">
+<table class="n2">
+<thead>
+<tr>
+<th>決めたこと</th>
+<th>日付</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw xl">この設計の最初の版</div></td>
+<td>2026-12-19</td>
+</tr>
+<tr>
+<td><div class="cw xl">生成した文書は <code class="nw">deliverables/</code> に出して Git で管理する</div></td>
+<td>2026-12-19</td>
+</tr>
+<tr>
+<td><div class="cw xl">検査の警告を高・中・低に分け、残す理由と格上げを置く。税率のように時期で変わる値には適用期間を持たせる</div></td>
+<td>2026-12-22</td>
+</tr>
+<tr>
+<td><div class="cw xl">成果物 ID の付け方</div></td>
+<td>2026-12-19</td>
+</tr>
+<tr>
+<td><div class="cw xl">文書は 2 層で作る</div></td>
+<td>2026-12-19</td>
+</tr>
+<tr>
+<td><div class="cw xl">方式設計書の 6 章に異常とデータの保護</div></td>
+<td>2026-12-21</td>
+</tr>
+<tr>
+<td><div class="cw xl">基本設計書（DOC-D03）は業務ごとに 1 ファイル</div></td>
+<td>2026-12-20</td>
+</tr>
+<tr>
+<td><div class="cw xl">基本設計書の機能仕様・バックエンドの処理・画面の入出力</div></td>
+<td>2026-12-21</td>
+</tr>
+<tr>
+<td><div class="cw xl">担当のモデルの割り当てと段上げ（11 章）</div></td>
+<td>2026-12-22</td>
+</tr>
+<tr>
+<td><div class="cw xl">11 章の Claude Code の仕様を公式ドキュメントで確認</div></td>
+<td>2026-12-22</td>
+</tr>
+<tr>
+<td><div class="cw xl">線の重なりの検査を業務フローにも広げる（幹と合流は通す）</div></td>
+<td>2026-12-22</td>
+</tr>
+<tr>
+<td><div class="cw xl"><span class="s">レビューの工数は発注元・開発側の両方をレビュー指摘表で入力して集計する。</span><span class="s">変更の影響の工数（人日）は変更管理台帳に持ち、発注元が承認する。</span><span class="s">内部レビュー（受託側の中）の指摘は社内の台帳に分け、客先と共有する台帳と集計に出さない</span></div></td>
+<td>2026-12-24</td>
+</tr>
+<tr>
+<td><div class="cw xl">変更の影響の工数（人日）は変更管理台帳の原本にだけ持ち、客先に渡す Excel には出さない。発注元は日程・費用・品質の影響を見て承認する（上の行の 2026-12-24 の決めから変えた）</div></td>
+<td>2027-01-01</td>
+</tr>
+<tr>
+<td><div class="cw xl">設計のフォルダを、基本設計と詳細設計に分ける</div></td>
+<td>2026-12-25</td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
 </main>
 </div>
 <script>

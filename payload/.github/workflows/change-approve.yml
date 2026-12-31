@@ -47,8 +47,7 @@ jobs:
           set -euo pipefail
           [[ "$CR" =~ ^CR-[0-9]+$ ]] || { echo "番号は CR-001 の形で書く"; exit 1; }
           heads=$(gh pr list --state open --limit 500 --json headRefName --jq '.[].headRefName')
-          open=$(grep -E "^change-approve/$CR-" <<< "$heads" || true)
-          if [ -n "$open" ]; then
+          if open=$(grep -E "^change-approve/$CR-" <<< "$heads"); then
             echo "::error::$CR の承認の依頼がまだ開いている（$open）。その依頼を先に main に入れるか閉じてから、もう一度起動する"
             exit 1
           fi

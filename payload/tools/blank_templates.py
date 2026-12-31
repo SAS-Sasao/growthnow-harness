@@ -61,7 +61,7 @@ HEADINGS = (("機能仕様とバックエンドの処理", "function-specs"), ("
             ("業務フローの `flow`", "business-requirements"), ("業務の区分", "business-requirements"),
             ("移行の設計", "migration-design"))
 PATTERNS = (("entities/", "entities"), ("screens/*", "screen-detail"), ("rules/*", "rules"), ("specs/unit", "units"))
-SKIP_HEADINGS = ("meta（", "問合せの候補", "目録の文書の項目")
+SKIP_HEADINGS = ("meta（", "問合せの候補", "目録の文書の項目", "変更の中身（")   # 変更の中身の雛形は change_log.py draft --cr が、前の文を写して作る
 SKIP_KEYS = {"subsystems", "subsystems_common"}   # 空の定義でサブシステム別の版に割れないように
 
 

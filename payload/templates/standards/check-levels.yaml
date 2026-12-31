@@ -90,12 +90,12 @@ levels:
   PK8: {level: 高, from: req, what: 参画者の表か取り決めの原本にメールアドレス・電話番号がある, why: 個人の連絡先は原本にも生成物にも書かない（連絡の手段の名前だけを書く）}
   # ── 計画の見直し（tools/plan_review.py。見直しの記録がある案件だけ） ──
   PV1: {level: 中, from: req, method: MT-PM-06, what: 計画の見直しの記入の欠けと選べない値（始めの計画の承認・差の理由・ほかの案）, why: 発注元が、なぜ変えるか・ほかに何を選べたかを確かめられない}
-  PV2: {level: 高, from: req, method: MT-PM-14, what: 承認した計画の写しが無いか、承認の後に変わった, why: 何を承認したかが分からず、予定と実績を比べられない}
+  PV2: {level: 高, from: req, method: MT-PM-14, what: 承認した計画の写しが無いか、承認の後に変わった（承認の欄が消えた場合も）, why: 何を承認したかが分からず、予定と実績を比べられない}
   PV3: {level: 高, from: req, method: MT-PM-06, what: フェーズを承認したのに、計画を見直した記録が無い, why: 契約のときの前提のまま、次のフェーズへ進む}
   PV4: {level: 中, from: req, method: MT-PM-09, what: 日程か費用の変わる変更・範囲の数の変化に、計画を見直した記録が無い, why: 増えた分の日程と費用を誰も承認していない}
   PV5: {level: 中, from: req, method: MT-PM-03, what: 見直しの線を越えた（遅れの営業日・進み具合の比）, why: 今の計画のままで間に合うかを確かめていない}
   PV6: {level: 中, from: req, method: MT-PM-03, what: 進み具合の比が、知らせる線を続けて下回った, why: 見直しの線を越える前に手を打てる時期を逃す}
-  PV7: {level: 高, from: req, method: MT-PM-14, what: 承認した計画と金額・里程標・工数の合計のどれかが違うのに、新しい版の案が無い, why: 承認の無い計画で進む}
+  PV7: {level: 高, from: req, method: MT-PM-14, what: 承認した計画と金額・里程標・工数の合計のどれかが違うのに、新しい版の案が無い（待つ案と、金額か工数の合計が違う場合も）, why: 承認の無い計画で進む}
   PV7.小: {level: 中, from: req, method: MT-PM-14, what: 承認した計画か承認を待つ案と、今の計画が違う, why: 承認を受ける中身と、進めている計画がずれる}
   PV8: {level: 高, from: req, method: MT-PM-06, what: 契約の変更が要るのに、締結の前に新しい計画を基準にした, why: 契約の無い作業を始める}
   PV9: {level: 中, from: req, method: MT-PM-14, what: 計画の人数が、参画者の表か体制の表の備考と食い違う, why: どちらの人数で進めるかが読み手に分からない}

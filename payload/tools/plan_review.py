@@ -708,7 +708,7 @@ def _groups(root: pathlib.Path, r: dict) -> list[tuple[str, list]]:
     money = f"{_yen(cost_change(root, rid))}（千円）"
     out = [line("見直しのきっかけ", f"{_cause(root, r)}。{_s(r.get('reason')).rstrip('。')}。"),
            line("比べる計画", f"前: 第 {old.get('version')} 版（{_s(old.get('based_on'))} に{how}で承認）。後: 第 {ver} 版（{now}）。第 {old.get('version')} 版は消さずに残す。"),
-           _table("決めて\nほしいこと", "確認", ["番号", "決めること", "開発側の案", "選ばないと", "期限"],
+           _table("決めてほしいこと", "確認", ["番号", "決めること", "開発側の案", "選ばないと", "期限"],
                   [[_s(x.get(k)).replace("{費用の差}", money) for k in ("ask", "proposal", "otherwise", "due")] for x in _rows(r, "asks")])]
     diff = diff_of(root, rid)
     for part, head in SHEETS.items():

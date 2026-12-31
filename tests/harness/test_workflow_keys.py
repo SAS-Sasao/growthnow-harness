@@ -245,7 +245,7 @@ def plan_step(tmp_path, env: dict):
 
 @pytest.mark.skipif(os.name == "nt", reason="bash の段を動かす")
 @pytest.mark.parametrize(("env", "why"), [
-    ({"BACKEND_POC": "-backend-config=x"}, "environment poc-plan"),
+    ({"BACKEND_POC": "-backend-config=x"}, "environment poc-plan に VERCEL_PLAN_TOKEN・NEON_PLAN_API_KEY"),
     ({"BACKEND_POC": "-backend-config=x", "VERCEL_API_TOKEN": "v"}, "environment poc-plan"),
     ({"VERCEL_API_TOKEN": "v", "NEON_API_KEY": "n"}, "TF_BACKEND_POC"),
 ], ids=["鍵が無い", "鍵が片方だけ", "backend が無い"])
@@ -263,10 +263,105 @@ def test_infra_plan_は_用意があれば_plan_を回す(tmp_path):
     assert "skipped=" not in out and "init" in terraform and "plan" in terraform
 
 
-def test_インフラの_README_に_poc_plan_の用意を書く():
-    readme = (ROOT / "payload-infra/README.md").read_text(encoding="utf-8")
-    section = readme.split("### environment `poc-plan` の用意", 1)[1].split("\n## ", 1)[0]
-    for word in ("Required reviewers", "リポジトリの secret", "消す", "project-scoped", "Project-scoped", "未確認",
+def test_PR_の_plan_の鍵は_反映用と別の名前の_secret_から読む():
+    """同じ名前だと、environment に無ければリポジトリの secret が渡り、前の広い鍵のまま plan が回って誰も気づかない。"""
+    step = next(s for s in infra_plan()["jobs"]["poc"]["steps"] if s.get("id") == "plan")
+    assert step["env"]["VERCEL_API_TOKEN"] == "${{ secrets.VERCEL_PLAN_TOKEN }}"
+    assert step["env"]["NEON_API_KEY"] == "${{ secrets.NEON_PLAN_API_KEY }}"
+    used = set(re.findall(r"secrets\.([A-Za-z_]\w*)", INFRA_PLAN.read_text(encoding="utf-8")))
+    assert used == {"VERCEL_PLAN_TOKEN", "NEON_PLAN_API_KEY"}
+
+
+FAKE_TERRAFORM = """#!/bin/sh
+case "$1" in
+  plan) echo "PLAN-BODY-SENTINEL token=$VERCEL_API_TOKEN" ;;
+  show) echo "Plan: 1 to add"; echo "SHOW-BODY-SENTINEL" ;;
+esac
+"""
+FAKE_GH_COMMENT = """#!/bin/sh
+while [ $# -gt 0 ]; do [ "$1" = --body-file ] && cp "$2" "$POSTED"; shift; done
+"""
+
+
+def run_poc_comment(tmp_path, env: dict):
+    """poc の job の plan の段とコメントの段を続けて動かし、(コメント, 要約, 標準の出力) を返す。"""
+    for name, body in (("terraform", FAKE_TERRAFORM), ("gh", FAKE_GH_COMMENT)):
+        fake = tmp_path / "bin" / name
+        fake.parent.mkdir(exist_ok=True)
+        fake.write_text(body, encoding="utf-8")
+        fake.chmod(0o755)
+    steps_ = infra_plan()["jobs"]["poc"]["steps"]
+    plan = next(s for s in steps_ if s.get("id") == "plan")
+    comment = next(s for s in steps_ if s.get("name") == "PR にコメント")
+    base = {"PATH": f"{tmp_path / 'bin'}{os.pathsep}/usr/bin{os.pathsep}/bin", "GITHUB_OUTPUT": str(tmp_path / "out"),
+            "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"), "POSTED": str(tmp_path / "posted")}
+    shown = []
+    for step in (plan, comment):
+        outputs = dict(x.split("=", 1) for x in (tmp_path / "out").read_text(encoding="utf-8").splitlines()) \
+            if (tmp_path / "out").exists() else {}
+        script = re.sub(r"\$\{\{\s*steps\.plan\.outputs\.(\w+)\s*\}\}", lambda m: outputs.get(m.group(1), ""), step["run"])
+        script = re.sub(r"\$\{\{[^}]*\}\}", "1", script)
+        p = subprocess.run(["bash", "-eo", "pipefail", "-c", script], cwd=tmp_path, capture_output=True, text=True, timeout=60,
+                           env={**base, **{k: env.get(k, "") for k in step.get("env", {})}})
+        assert p.returncode == 0, p.stderr
+        shown.append(p.stdout + p.stderr)
+    read = lambda n: (tmp_path / n).read_text(encoding="utf-8") if (tmp_path / n).exists() else ""   # noqa: E731
+    return read("posted"), read("summary"), "".join(shown)
+
+
+@pytest.mark.skipif(os.name == "nt", reason="bash の段を動かす")
+def test_infra_plan_のコメントと要約と出力に_鍵と_plan_の全文を出さない(tmp_path):
+    keys = {"VERCEL_API_TOKEN": "tok-SENTINEL", "NEON_API_KEY": "neon-SENTINEL"}
+    comment, summary, shown = run_poc_comment(tmp_path, {"BACKEND_POC": "-backend-config=x", **keys})
+    assert "Plan: 1 to add" in comment
+    for text in (comment, summary, shown):
+        assert "SENTINEL" not in text.replace("SHOW-BODY-SENTINEL", "") and "PLAN-BODY" not in text
+    assert "SHOW-BODY-SENTINEL" not in comment + summary
+
+
+@pytest.mark.skipif(os.name == "nt", reason="bash の段を動かす")
+def test_infra_plan_を飛ばした理由は_PR_のコメントにも出る(tmp_path):
+    comment, _, _ = run_poc_comment(tmp_path, {"BACKEND_POC": "-backend-config=x"})
+    assert "plan を飛ばした" in comment and "environment poc-plan" in comment and "VERCEL_PLAN_TOKEN" in comment
+
+
+@pytest.mark.skipif(os.name == "nt", reason="bash の段を動かす")
+@pytest.mark.parametrize(("env", "code"), [
+    ({}, 1), ({"VERCEL_API_TOKEN": "v"}, 1), ({"NEON_API_KEY": "n"}, 1), ({"VERCEL_API_TOKEN": "v", "NEON_API_KEY": "n"}, 0),
+], ids=["両方無い", "Neon が無い", "Vercel が無い", "そろう"])
+def test_PoC_の反映は_鍵が空なら_apply_の前に理由を出して止める(tmp_path, env, code):
+    job = yaml.safe_load((ROOT / "payload-infra/.github/workflows/infra-apply.yml").read_text(encoding="utf-8"))["jobs"]["poc"]
+    steps_ = job["steps"]
+    check = next(i for i, s in enumerate(steps_) if "鍵があるか" in str(s.get("name")))
+    assert check < next(i for i, s in enumerate(steps_) if "terraform apply" in str(s.get("run", "")))
+    assert steps_[check]["env"] == {"VERCEL_API_TOKEN": "${{ secrets.VERCEL_API_TOKEN }}",
+                                    "NEON_API_KEY": "${{ secrets.NEON_API_KEY }}"}
+    p = subprocess.run(["bash", "-eo", "pipefail", "-c", steps_[check]["run"]], cwd=tmp_path, capture_output=True, text=True,
+                       env={"PATH": "/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s"), "VERCEL_API_TOKEN": "",
+                            "NEON_API_KEY": "", **env}, timeout=60)
+    assert p.returncode == code, p.stdout + p.stderr
+    if code:
+        assert "environment `poc`" in (tmp_path / "s").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("path", ["payload/.github/workflows/deploy.yml", "payload-infra/.github/workflows/infra-apply.yml"])
+def test_id_token_の権限は_AWS_の資格を引き受ける_job_だけに付ける(path):
+    data = yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))
+    assert data["permissions"] == {"contents": "read"}
+    for name, job in data["jobs"].items():
+        uses = any("configure-aws-credentials" in str(s.get("uses", "")) for s in job["steps"])
+        assert ("id-token" in job.get("permissions", {})) == uses, name
+
+
+def test_鍵を移す順と用意の手順は_同期で届く_HARNESS_に書く():
+    """README は template で、今ある案件には届かない。順を誤ると、PoC の反映が鍵なしになる。"""
+    text = (ROOT / "payload-infra/.claude/HARNESS.md").read_text(encoding="utf-8")
+    section = text.split("## environment `poc-plan` の用意", 1)[1].split("\n## ", 1)[0]
+    order = [section.index(w) for w in ("1. environment `poc`", "2. environment `poc-plan`", "3. ", "リポジトリの secret")]
+    assert order == sorted(order) and "消す" in section[order[2]:]
+    for word in ("VERCEL_PLAN_TOKEN", "NEON_PLAN_API_KEY", "Required reviewers", "project-scoped", "Project-scoped", "未確認",
                  "https://vercel.com/docs/accounts/access-tokens", "https://neon.com/docs/manage/api-keys"):
         assert word in section, word
-    assert "poc-plan" in (ROOT / "payload-infra/.claude/HARNESS.md").read_text(encoding="utf-8")
+    readme = (ROOT / "payload-infra/README.md").read_text(encoding="utf-8")
+    assert ".claude/HARNESS.md" in readme and "VERCEL_PLAN_TOKEN" in readme
+    assert "HARNESS.md" in INFRA_PLAN.read_text(encoding="utf-8")

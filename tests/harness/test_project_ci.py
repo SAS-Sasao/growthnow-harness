@@ -387,3 +387,42 @@ def test_手順書に_web_の_job_が要るものを書く():
         assert word in line, word
     step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if "actions/setup-node" in s.get("uses", ""))
     assert step["with"]["node-version"] == 24                  # 手順書の版と workflow の版
+
+
+def test_毎晩の画面の試験は_落ちた画面の写しを撮る部品を読み込む(tmp_path):
+    for name in ("tests/e2e/test_a.py", "tools/e2e_capture.py"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    log, uv = tmp_path / "log", tmp_path / "bin/uv"
+    uv.parent.mkdir()
+    uv.write_text(f'#!/bin/sh\necho "$PYTEST_ADDOPTS|$PYTHONPATH|$E2E_CAPTURE_DIR" >> {log}\n')
+    uv.chmod(0o755)
+    got = subprocess.run(["bash", "-c", screen_step("画面を通す試験")], cwd=tmp_path, capture_output=True, text=True,
+                         env={"PATH": f"{uv.parent}:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s.md")})
+    assert got.returncode == 0, got.stderr
+    addopts, path, out = log.read_text().strip().split("|")
+    assert addopts == "-p e2e_capture" and path.split(":")[0] == f"{tmp_path}/tools" and out == f"{tmp_path}/out/nightly/screens"
+
+
+def test_毎晩の画面の試験が落ちたら_アプリの記録の全部を残す(tmp_path):
+    docker = tmp_path / "bin/docker"
+    docker.parent.mkdir()
+    docker.write_text('#!/bin/sh\ncase "$*" in *logs*) case "$*" in *--tail*) echo 切った;; *) seq 1 1000;; esac;; *) echo "api  Exit 1";; esac\n')
+    docker.chmod(0o755)
+    got = subprocess.run(["bash", "-e", "-c", screen_step("落ちたときのアプリの記録")], cwd=tmp_path, capture_output=True,
+                         text=True, env={"PATH": f"{docker.parent}:/usr/bin:/bin"})
+    assert got.returncode == 0, got.stderr
+    assert (tmp_path / "out/nightly/app.log").read_text().split() == [str(i) for i in range(1, 1001)]
+    assert "api  Exit 1" in (tmp_path / "out/nightly/app-ps.txt").read_text()
+    assert "1000" in got.stdout.split()                                  # 実行の記録にも末尾を出す
+
+
+def test_毎晩の画面の試験が落ちたら_写しと記録を_artifact_に残す():
+    steps = load("nightly.yml")["jobs"]["screen"]["steps"]
+    logs = next(s for s in steps if s.get("name") == "落ちたときのアプリの記録")
+    (upload,) = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
+    for step in (logs, upload):
+        assert "failure()" in step["if"] and "cancelled()" in step["if"] and "count != '0'" in step["if"]
+    assert steps.index(upload) == steps.index(logs) + 1 == len(steps) - 1
+    assert upload["with"]["path"].split() == ["out/nightly", "out/evidence", "out/shots"]
+    assert upload["with"]["retention-days"] == 14 and upload["with"]["if-no-files-found"] == "warn"

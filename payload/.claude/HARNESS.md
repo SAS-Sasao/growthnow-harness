@@ -84,6 +84,8 @@ HTML・PowerPoint にするのは、**図で見やすくして全体を掴ませ
 
 **使える範囲はプランで違う**: Required reviewers は、GitHub Free・Pro・Team では公開のリポジトリだけ（非公開は Enterprise）。非公開で使えないときは、environment の secret ＋ Deployment branches を `main` だけ ＋ `main` の保護（人のレビュー必須）を壁にする（Pro・Team。Free の非公開では environment 自体が作れないので、公開に切り替えない）。
 
+**本番へ反映する前の確かめ**: アプリの `deploy`（aws）とインフラの `infra-apply`（aws）の job は、資格を引き受ける前に `tools/approval_gate.py` が environment `production` の設定を読み、承認する人が無ければ反映せずに止まる（読めないときも止まる）。`DEPLOY_APPROVAL` の `branch-only` は、Required reviewers が使えない非公開のリポジトリの GitHub Pro・Team のための例外で、environment `production` の変数に置く。使える枝が `main` だけのときに通し、実行の記録に「承認する人なしで反映する」と出す。公開のリポジトリでは通らない。承認する人を設定できる案件では使わない。非公開の GitHub Free では environment の設定ができないので、プランを上げるまで、本番へ反映できない。設定の漏れを止める検査で、workflow を書き換える動きは止まらない。実際の実行では確かめていない。変数と secret の書き込みは、AI からは守りが止める（人が GitHub でする）。
+
 **残る穴と、それを塞ぐ人の決め**（本番の案件の前に人が決める。AI は決めない）:
 
 | 残る穴 | 塞ぐための人の決め |

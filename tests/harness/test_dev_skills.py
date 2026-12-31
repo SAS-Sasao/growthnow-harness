@@ -432,6 +432,56 @@ def test_検査を途中で止めると_0_以外で終わり_次の段へ進ま�
     assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
 
 
+def slow_git(tmp_path) -> dict:
+    """git の代わり。fetch だけが 60 秒かかる（自分・孫・止める合図を聞かない孫）。ほかは本物へ渡す。uv は何もせず合格する。"""
+    env = slow_uv(tmp_path, "__none__")
+    write(tmp_path, "bin-stub/git", f"""#!/bin/sh
+case " $* " in *" fetch "*)
+  sleep 60 & a=$!
+  (trap '' TERM INT; exec sleep 60) & b=$!
+  echo "$$ $a $b" > "{tmp_path}/pids.new"; mv "{tmp_path}/pids.new" "{tmp_path}/pids"
+  wait;;
+esac
+exec {shutil.which("git")} "$@"
+""")
+    (tmp_path / "bin-stub/git").chmod(0o755)
+    return env
+
+
+@pytest.mark.skipif(not pathlib.Path("/proc/self/stat").exists(), reason="残った処理を /proc で数える")
+@pytest.mark.parametrize("script", ["check-before-push.sh", "safe-push.sh"])
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+def test_始めの_fetch_の途中で止めても_すぐに終わり_処理を残さない(repo, tmp_path, script, sig):
+    p = subprocess.Popen(["bash", str(SCRIPTS / script), *(["-q", "origin", "HEAD"] if script == "safe-push.sh" else [])], cwd=repo,
+                         env={**os.environ, **slow_git(tmp_path)}, start_new_session=True, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.PIPE, text=True, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+    end = time.monotonic() + 20
+    while not (tmp_path / "pids").exists():
+        assert time.monotonic() < end and p.poll() is None, "fetch まで進まなかった"
+        time.sleep(0.05)
+    os.killpg(p.pid, sig) if sig == signal.SIGINT else os.kill(p.pid, sig)
+    try:
+        err, late = p.communicate(timeout=20)[1], False
+    except subprocess.TimeoutExpired:
+        err, late = "", True
+    left = left_after(tmp_path)
+    p.kill()
+    p.wait()
+    assert not late and left == [], f"止まらない: 台本 {late}・残った処理 {left}"
+    assert p.returncode in (128 + sig, -sig), (p.returncode, err)
+    assert "途中で止めた" in err and "検査は通った" not in err, err
+    assert not (tmp_path / "calls").exists(), "止めた後の段へ進んだ"
+    assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
+
+
+@pytest.mark.skipif(not pathlib.Path("/proc/self/stat").exists(), reason="残った処理を /proc で数える")
+def test_始めの_fetch_が返らなければ_打ち切って手元の基準で検査を続ける(repo, tmp_path):
+    started = time.monotonic()
+    r = check(repo, {**slow_git(tmp_path), "HARNESS_FETCH_TIMEOUT": "1"})
+    assert time.monotonic() - started < 40 and left_after(tmp_path) == []
+    assert r.returncode == 0 and "fetch できなかった" in r.stderr, r.stderr
+
+
 @pytest.mark.skipif(not pathlib.Path("/proc/self/stat").exists(), reason="残った処理を /proc で数える")
 def test_一覧の検査が時間切れになると_push_せず_処理を残さない(repo, tmp_path):
     commit(repo, "payload/tests/tools/test_marked.py", MARKED)

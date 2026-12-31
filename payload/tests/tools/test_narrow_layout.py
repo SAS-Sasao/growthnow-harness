@@ -28,6 +28,64 @@ def test_行を先に切る_URL_は割らず_句読点を行頭に置かない()
     assert out.replace("\n", "").replace(" ", "") == t.replace(" ", "")   # 文字は落とさない（改行を入れるだけ）
 
 
+
+IPA = "https://www.ipa.go.jp/archive/digital/iot-en-ci/jyouryuu/hikinou/ent03-b.html"
+
+
+def same(out: str, t: str) -> bool:
+    """入れたのは改行だけで、文字は 1 つも変えていない。"""
+    return out.replace("\n", "") == t
+
+
+def test_枠に近い長さの_URL_は_前の語とつながず_開き括弧ごと自分の行に置く():
+    """「出典と生成」の行の枠は 88 で、先に 88 の 8 割で切る。URL が前の語とつながると、枠を超えて紙の外に出る。"""
+    t = f"本表は、独立行政法人情報処理推進機構（IPA）「非機能要求グレード 2018 活用シート」（{IPA} ）を改変したものである。"
+    out = DL.hard_wrap(t, 88 * 0.8)
+    lines = out.split("\n")
+    (line,) = [x for x in lines if IPA in x]
+    assert line.strip() == f"（{IPA} ）"
+    assert all(DL.dwidth(x) <= 88 for x in lines) and all(DL.dwidth(x) <= 88 * 0.8 for x in lines if x != line), lines
+    assert not any(x.rstrip()[-1:] in DL.NO_LINE_END or x[:1] in DL.NO_LINE_START for x in lines), lines
+    assert same(out, t)
+
+
+def test_枠より長い_URL_は_割らずに_前後の文と別の行に置く():
+    long = IPA + "?from=" + "a" * 60
+    t = f"詳しい使い方は、公開のページ「{long}」に書いてある手引きを見る。"
+    out = DL.hard_wrap(t, 60)
+    lines = out.split("\n")
+    (line,) = [x for x in lines if "https" in x]
+    assert line == f"「{long}」" and all(DL.dwidth(x) <= 60 for x in lines if x != line), lines
+    assert same(out, t)
+
+
+def test_URL_だけの文は_そのまま_1_行():
+    for width in (20, 70, 200):
+        assert DL.hard_wrap(IPA, width) == IPA
+    assert DL.hard_wrap(f"（{IPA}）", 40) == f"（{IPA}）"   # 括弧だけの行を作らない
+
+
+def test_URL_が_2_つの文は_どちらも割らず_別の行に置く():
+    other = IPA.replace("ent03-b", "ent03-b-1")
+    t = f"様式は公開のページ（{IPA} ）から、使用条件は別のページ（{other} ）から取った。取った日は表紙に書く。"
+    out = DL.hard_wrap(t, 88 * 0.8)
+    lines = out.split("\n")
+    assert [x.strip() for x in lines if "https" in x] == [f"（{IPA} ）", f"（{other} ）"]
+    assert all(DL.dwidth(x) <= 88 for x in lines) and lines[-1] == "取った日は表紙に書く。"
+    assert same(out, t)
+
+
+def test_短い_URL_は_枠に入る限り前後の文とつなぐ():
+    t = "手引きは https://example.org/a にある。"
+    assert DL.hard_wrap(t, 60) == t
+
+
+def test_機能仕様のシートの折り方でも_URL_の前の開き括弧を行の終わりに残さない():
+    t = f"受け取る形は、相手の公開のページに書いてある（{IPA}）。版が上がったら見直す。"
+    lines = DL.LB.wrap_keeping_urls(t, 40)
+    assert "".join(lines) == t
+    assert not any(x.rstrip()[-1:] in DL.NO_LINE_END for x in lines), lines
+
 def test_幅に上限のあるセルと詳細の欄では_人の呼び名と参照も折り返す():
     """オーナー指摘（2026-12-20 昼）: PJ 計画書の体制の表で、長い人の呼び名（a.idl）が「誰」の列（td.c-refs。max-width あり）から
     隣の列にはみ出して字が重なった。上限のあるセル（参照・長い文・人）と詳細の欄（dl.kv）の中は、広い画面でも折り返す（略さない）"""

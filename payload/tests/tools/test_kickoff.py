@@ -783,6 +783,22 @@ def test_KO_UT_61_所属の無い人の知らせはフェーズゲートを止�
 
 
 
+def test_内数の行の元が_表に無いか自分か内数の行なら_PK7_で書き直し方を知らせる(tmp_path):
+    root = tmp_path / "p"
+    d = root / "docs/01-requirements/02-business"
+    d.mkdir(parents=True)
+    row = lambda i, role, **more: {"id": f"SH-{i:02d}", "role": role, "side": "発注元", "count": 5, **more}
+    write = lambda items: (d / "stakeholders.yaml").write_text(yaml.safe_dump({"items": items}, allow_unicode=True), encoding="utf-8")
+    found = lambda: [x for x in kickoff.name_findings(root, private=True) if "part_of" in x[2]]
+    write([row(1, "営業", count=80), row(2, "補充営業", part_of="SH-01")])
+    assert found() == []
+    write([row(1, "営業", part_of="SH-01"), row(2, "補充営業", part_of="SH-99"), row(3, "経理"), row(4, "経理の課長", part_of="SH-03"), row(5, "発送", part_of="SH-04"),
+           row(6, "与信", part_of="SH-03", count=6)])
+    got = found()
+    assert [x[:2] for x in got] == [("warn", "PK7")] * 4 and [next(r for r in ("営業", "補充営業", "発送", "与信") if x[2].startswith(f"KO.8 {r}:")) for x in got] == ["営業", "補充営業", "発送", "与信"]
+    assert all("stakeholders.yaml" in x[2] for x in got)
+
+
 def test_KO_UT_62_所属の値が決まった_4_つの外ならPK7で書ける値を添えて知らせる(tmp_path):
     import org_layout
     root = tmp_path

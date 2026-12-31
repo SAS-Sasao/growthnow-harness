@@ -1,0 +1,182 @@
+"""計画の見直しの Excel（DOC-P21。tools/plan_review.py の build）。了承済みの見本と同じ並び・同じ文字で、差の 1 枚が A4 横の 2 頁に収まる。"""
+import re
+import shutil
+
+import pytest
+from openpyxl import load_workbook
+
+import customer_words as CW
+import doc_layout as DL
+import doc_style as ST
+import plan_review as PV
+import replan_case as C
+
+DOC = next(d for d in C.read(C.ROOT, "docs/documents.yaml")["documents"] if d["id"] == "DOC-P21")
+
+# 見本の「第 2 版の差」（字の折り返しは除く）。A 列は節、B〜F は番号と中身
+MOCK = """
+計画の見直し 第 2 版
+見直しのきっかけ|要件定義の終わり。要件を決めた結果、画面と機能の数が、契約のときの前提より増えた。
+比べる計画|前: 第 1 版（2027-03-05 に契約で承認）。後: 第 2 版（この案）。第 1 版は消さずに残す。
+決めてほしいこと|番号|決めること|開発側の案|選ばないと|期限
+|確認 1|増えた画面と機能を、稼働の日までに作るか|作る。人を 3 名足し、稼働の日は変えない|下の「ほかの案」から選ぶ|2027-06-04
+|確認 2|増える費用を、変更契約で結ぶか|結ぶ。増える額は 16,729（千円）|設計に入れない|2027-06-11
+範囲|番号|対象|前|後|差と理由
+|範囲 1|画面|24|35|+11。業務の分科会で、マスタの管理と照会の画面が要ると分かった
+|範囲 2|機能|26|31|+5。パスワードの再設定や営業日の登録など、運用に要る機能を足した
+日程|番号|区切り|前|後|差と理由
+|日程 1|設計の承認|2027-08-27|2027-09-17|3 週間遅らせる。設計する画面と機能が増えた
+|日程 2|実装の終わり|2027-10-29|2027-11-12|2 週間遅らせる。人を足して、設計の遅れのうち 1 週間を取り戻す
+|日程 3|受入の承認|2027-12-20|2027-12-20|変わらない
+|日程 4|稼働|2028-01-11|2028-01-11|変わらない
+費用（単位：千円）|番号|工程|前（千円）|後（千円）|差（千円）
+|費用 1|設計（基本・詳細）|27,388|32,588|+5,200
+|費用 2|実装|31,122|36,834|+5,712
+|費用 3|内部結合テスト|6,536|8,793|+2,257
+|費用 4|総合テスト|8,403|9,742|+1,339
+|費用 5|プロジェクト管理|28,384|30,605|+2,221
+|費用 6|変わらない工程の計|55,400|55,400|0
+|合計|税抜|157,233|173,962|+16,729
+体制|番号|チーム|前|後|差と理由
+|体制 1|実装（いちばん多い月）|14 名|17 名|+3 名。2027-08 から 2027-11 まで
+|体制 2|発注元の分科会|月 2 回|月 2 回|変わらない
+計画の見直し 第 2 版
+リスク|番号|起きうること|前|後|手当て
+|リスク 1|稼働が、今のパッケージの保守の期限（2028-03-31）に間に合わない|発生の見込み 中|発生の見込み 高|2027-10-29 に進み具合を確かめ、遅れていれば稼働の後に回す画面を決める
+|リスク 2|足した 3 名の立ち上がりが遅れる|（無い）|発生の見込み 中|2027-07 の設計のレビューから参加する
+成果物の一覧|番号|成果物|前|後|差と理由
+|成果物 1|画面詳細設計書|24 冊|35 冊|+11。画面 1 つに 1 冊
+|成果物 2|機能詳細設計書|26 冊|31 冊|+5。機能 1 つに 1 冊
+|成果物 3|作る成果物の種類|—|—|変わらない
+ほかの案|番号|案|費用の差（千円）|稼働の日|選ばなかった理由
+|案 B|足した画面と機能を、稼働の後に作る|0（後で別に見積もる）|2028-01-11|マスタを画面で直せず、稼働の後の手作業が増える
+|案 C|人を足さず、稼働を後ろへずらす|+16,729|2028-03-06|今のパッケージの保守の期限まで 1 か月に満たない
+承認|番号|承認する側|承認した人|承認した日|契約の変更
+|承認 1|受託側|||要（変更契約の締結日:）
+|承認 2|発注元（ステアリング会議）|||同上
+""".strip().splitlines()
+
+
+def flat(v) -> str:
+    return re.sub(r"[\n\u3000]", "", "" if v is None else str(v))
+
+
+def lines(ws, first=4):
+    """セルの字を 1 行ずつ「|」でつなぐ（結合した升は 1 つと数える）。"""
+    merged = {(m.min_row, m.min_col): m.max_col for m in ws.merged_cells.ranges}
+    out = []
+    for r in range(first, ws.max_row + 1):
+        last = 1 if merged.get((r, 1), 1) > 1 else 2 if merged.get((r, 2), 2) > 2 else 6
+        out.append("|".join(flat(ws.cell(row=r, column=c).value) for c in range(1, last + 1)))
+    return out
+
+
+def build(root, tmp_path, name="out.xlsx"):
+    p = tmp_path / "deliverables" / name
+    data = {"plan-reviews": C.read(root, PV.FILE)}
+    assert PV.build(data, DOC, p, "2027-05-31", "2", "販売管理（架空）", root=root) == []
+    return load_workbook(p)
+
+
+@pytest.fixture(scope="module")
+def two(tmp_path_factory):
+    root = C.second(C.make(tmp_path_factory.mktemp("replan")))
+    return root, build(root, root)
+
+
+def copied(two, tmp_path):
+    shutil.copytree(two[0], tmp_path / "w")
+    return tmp_path / "w"
+
+
+def test_見本と同じ並びと文字になる(two):
+    ws = two[1]["2.第 2 版の差"]
+    assert flat(ws["A1"].value) == "2. 第 2 版の差"
+    assert flat(ws["A2"].value) == "承認した計画（前）と、見直した計画（後）の差である。承認すると、第 2 版がこの後の予定と実績を比べる基準になる。"
+    assert lines(ws) == MOCK
+
+
+def test_見直しの一覧は_版ごとに_1_行(two):
+    ws = two[1]["1.見直しの一覧"]
+    assert [[flat(c.value) for c in r] for r in ws.iter_rows(min_row=4, max_row=6)] == [
+        ["版", "きっかけ", "変わった物", "受託側の承認", "発注元の承認", "状態"],
+        ["第 1 版", "契約", "始めの計画", "2027-03-05", "2027-03-05", "承認済み"],
+        ["第 2 版", "要件定義の終わり", "範囲・日程・費用・体制・リスク・成果物の一覧", "", "", "承認待ち"]]
+    assert ws.max_row == 6
+
+
+def test_差の_1_枚は_A4_横の_2_頁に入る(two):
+    ws = two[1]["2.第 2 版の差"]
+    assert [b.id for b in ws.row_breaks.brk] == [28]   # 見本と同じ所（体制の後）で改頁する
+    assert ws.page_setup.orientation == "landscape" and ws.page_setup.fitToWidth == 1 and str(ws.page_setup.paperSize) in ("9", "None")
+
+
+def test_見本と同じ列の幅と_線と_数の右寄せ(two):
+    ws = two[1]["2.第 2 版の差"]
+    assert [ws.column_dimensions[c].width for c in "ABCDEF"] == [18, 11, 34, 26, 26, 44]
+    assert ST.items_kind(ws) == "review"
+    assert [g for b in DL.table_blocks(ws, "DOC-P21") for g in b["gaps"]] == []
+    row = next(r for r in range(4, ws.max_row + 1) if ws.cell(r, 2).value == "費用 1")
+    assert {ws.cell(row, c).alignment.horizontal for c in (4, 5, 6)} == {"right"}
+    alt = next(r for r in range(4, ws.max_row + 1) if ws.cell(r, 2).value == "案 B")
+    assert ws.cell(alt, 4).alignment.horizontal != "right"
+
+
+def test_客先に出せない語と_人日_人月が無い(two):
+    text = "\n".join(flat(c.value) for ws in two[1] for r in ws.iter_rows() for c in r if c.value)
+    assert not re.search(r"人日|人月|(?<![A-Za-z])(AI|PR)(?![A-Za-z])|propose|yaml|\.py|単金", text)
+    assert CW.find(text) == []
+
+
+def test_承認が進むと_人と日と締結日が入り_前の版の差も残る(two, tmp_path):
+    root = copied(two, tmp_path)
+    PV.approve(root, "2", "受託側", "開発側の PM", "2027-06-04")
+    PV.approve(root, "2", "発注元", "決裁者", "2027-06-04")
+    assert flat(build(root, tmp_path)["1.見直しの一覧"]["F6"].value) == "締結待ち"
+    PV.sign(root, "2", "2027-06-11")
+    got = lines(build(root, tmp_path)["2.第 2 版の差"])
+    assert got[-2:] == ["|承認 1|受託側|開発側の PM|2027-06-04|要（変更契約の締結日: 2027-06-11）", "|承認 2|発注元（ステアリング会議）|決裁者|2027-06-04|同上"]
+    assert "後: 第 2 版（2027-06-11 に承認）" in got[2]
+    plan = C.read(root, C.PLAN)
+    plan["milestones"][-1]["date"] = "2028-01-18"
+    C.write(root, C.PLAN, plan)
+    PV.propose(root, trigger="変更", changes=["CR-002"], reason="稼働の日を 1 週間後ろへずらす", today=C.dt.date(2027, 9, 1))
+    wb = build(root, tmp_path)
+    assert wb.sheetnames[2:4] == ["2.第 2 版の差", "3.第 3 版の差"]
+    assert lines(wb["2.第 2 版の差"])[6:] == got[6:]                  # 第 2 版の差は、第 3 版を起こしても変わらない
+    third = lines(wb["3.第 3 版の差"])
+    assert third[1] == "見直しのきっかけ|変更（CR-002）。稼働の日を 1 週間後ろへずらす。"
+    assert third[2].startswith("比べる計画|前: 第 2 版（2027-06-11 に要件定義の終わりの見直しで承認）。後: 第 3 版（この案）。")
+    assert "|日程 1|稼働|2028-01-11|2028-01-18|1 週間遅らせる" in third
+    assert "|範囲 —|変わらない|—|—|—" in third and "|案 —|—|—|—|—" in third
+
+
+def test_変えない見直しは一覧だけに出る(two, tmp_path):
+    root = copied(two, tmp_path)
+    PV.propose(root, trigger="フェーズの終わり", refs=["PH-3"], reason="増減なし", keep=True, today=C.dt.date(2027, 9, 17))
+    wb = build(root, tmp_path)
+    assert [flat(c.value) for c in wb["1.見直しの一覧"][7]] == ["—", "設計の終わり", "変えない（増減なし）", "", "", "確認待ち"]
+    assert [n for n in wb.sheetnames if "の差" in n] == ["2.第 2 版の差"]
+
+
+def test_人数の欄が無い案件は_原本に無いと出る(two, tmp_path):
+    root = copied(two, tmp_path)
+    for v in (1, 2):
+        rel = PV.copy_path(root, v).relative_to(root)
+        C.write(root, rel, {**C.read(root, rel), "staffing": []})
+    assert "|体制 1|開発側の人数|原本に無い|原本に無い|人数は原本に無い" in lines(build(root, tmp_path)["2.第 2 版の差"])
+
+
+def test_始めの計画だけのときと_記録の無いとき(tmp_path):
+    root = C.make(tmp_path / "r")
+    wb = build(root, tmp_path)
+    assert [n for n in wb.sheetnames if "の差" in n] == []
+    warn = PV.build({}, DOC, tmp_path / "x.xlsx", root=root)
+    assert len(warn) == 1 and not (tmp_path / "x.xlsx").exists()
+
+
+def test_2_頁に入らない差は知らせる(two, tmp_path):
+    root = copied(two, tmp_path)
+    C.human(root, "2", asks=C.ASKS * 12)
+    warn = PV.build({"plan-reviews": C.read(root, PV.FILE)}, DOC, tmp_path / "x.xlsx", root=root)
+    assert len(warn) == 1 and "2 頁" in warn[0]

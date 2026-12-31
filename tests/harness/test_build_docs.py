@@ -241,8 +241,8 @@ def test_実際の手引きの図のある頁は全部_拡大の部品と中央�
     fz = _fig_zoom()
     for p in with_fig:
         assert fz.JS in files[p], p.name
-    # MD に直に書いたインラインの SVG（クラウドの章の .cfig）も拡大の入れ物に入れ、図の色の CSS（.cfig の下）を拡大の中でも効かせる
-    inline = [p for p, text in files.items() if p.suffix == ".html" and 'class="cfig"' in text]
+    # MD に直に書いたインラインの SVG（.cfig。入口の図）も拡大の入れ物に入れ、図の色の CSS（.cfig の下）を拡大の中でも効かせる
+    inline = [p for p, text in files.items() if p.suffix == ".html" and re.search(r'class="cfig[ "]', text)]
     assert inline, "インラインの SVG の図がある頁が無い"
     assert "querySelectorAll('.fig, .cfig')" in fz.JS and "box.className" in fz.JS
     assert 'svg:not([aria-hidden="true"])' in fz.JS   # 記号だけを持つ隠れた svg を図と取り違えない

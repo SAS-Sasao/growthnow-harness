@@ -255,7 +255,7 @@ def excel(ws, row: int, items: list[Item]) -> int:
     DL.fit_rows(ws, head, r)
     ws.auto_filter.ref = f"A{head}:{last_col}{r}"
     ws.freeze_panes = f"A{head + 1}"
-    ws.print_title_rows = f"{head}:{head}"
+    ST.excel_no_formulas(ws)
     return r
 
 

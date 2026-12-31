@@ -540,6 +540,14 @@ def is_repeat(cell) -> bool:
     return _rgb(cell.font.color) == repeat_color()
 
 
+def excel_no_formulas(ws) -> None:
+    """原本の文を書いた升が「=」で始まると数式になり、Excel がブックを開けないことがある。式を書かないシートは、全部を文のままにする。"""
+    for row in ws.iter_rows():
+        for c in row:
+            if c.data_type == "f":
+                c.data_type = "s"
+
+
 def excel_body(cell) -> None:
     from openpyxl.styles import Alignment, Font
     tr = table_rule()

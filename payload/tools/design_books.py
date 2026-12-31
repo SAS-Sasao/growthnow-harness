@@ -1629,6 +1629,8 @@ class Book:
             er_sheets.page_setup(self.wb[name], scale, paper)
         self.wb.properties.creator = self.wb.properties.lastModifiedBy = render_forms.GENERATOR
         self.wb.properties.created = self.wb.properties.modified = render_forms.stamp(today)
+        for ws in self.wb.worksheets:   # この形の本は数式を書かない。「=」で始まる原本の文を数式にしない
+            ST.excel_no_formulas(ws)
         self.wb.properties.title = self.title
         path.parent.mkdir(parents=True, exist_ok=True)
         self.wb.save(path)

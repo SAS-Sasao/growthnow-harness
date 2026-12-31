@@ -182,6 +182,8 @@ def build(data: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
     render_forms.source_sheet(wb, "本表はシステム要件定義書の機能要件・想定の画面一覧と、業務要件定義書の業務（業務の順・状態の遷移）から作った。",
                               {"date": today}, origins.requirement_items(data))
     render_forms.finish_book(wb, lay or {})
+    for ws_ in wb.worksheets:   # この本は数式を書かない。「=」で始まる原本の文を数式にしない
+        ST.excel_no_formulas(ws_)
     wb.properties.creator = wb.properties.lastModifiedBy = render_forms.GENERATOR
     wb.properties.created = wb.properties.modified = render_forms.stamp(today)
     wb.save(path)

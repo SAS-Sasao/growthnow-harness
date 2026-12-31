@@ -17,7 +17,6 @@ import dataclasses
 import hashlib
 import json
 import pathlib
-import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -294,8 +293,7 @@ def guard(root, base: str, head: str, author: str) -> list[str]:
         out.append(f"依頼を出した人が、承認の workflow でない（{author or '名前が無い'}）")
     if out:
         return [f"{'・'.join(moved)} の承認・却下・判断の欄が変わっている。承認の記録は、人が GitHub の画面の「{FLOW}」で起動した依頼だけが変える: {'。'.join(out)}"]
-    m = re.fullmatch(rf"{re.escape(BRANCH)}(.+)-[^-]+", head)
-    if moved != [m.group(1) if m else ""]:
+    if moved != [head.removeprefix(BRANCH).rpartition("-")[0]]:      # 枝の名前は change-approve/<変更の番号>-<実行の番号>
         out.append(f"枝の番号と違う件の承認の欄が変わっている（{'・'.join(moved)}）")
     for c in dict.fromkeys([*was, *now]):
         a, b = ({k: v for k, v in _plain(x.get(c) or {}).items() if k not in MARKS} for x in (was, now))

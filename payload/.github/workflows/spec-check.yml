@@ -17,7 +17,7 @@ jobs:
       - run: uv sync --frozen || uv sync
       - name: 追加開発の承認の欄を、承認の workflow のほかが変えていないか
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: origin/${{ github.base_ref }}
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
         run: uv run python tools/change_log.py guard --base "$BASE" --head "$HEAD_BRANCH" --author "$AUTHOR"

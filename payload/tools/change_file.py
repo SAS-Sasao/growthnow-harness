@@ -205,6 +205,8 @@ def _target_errors(doc: dict, src: Source, gone: set[str]) -> list[str]:
             continue
         if bool(_list(m.get("keep"))) == bool(_list(m.get("live"))):
             out.append(f"{head}は、keep（残す）か live（今の値を出す）のどちらか 1 つに項目を書く")
+        if not masters:
+            out.append(f"{head}に、マスタ（fk）の名前が無い")
         have = {}
         for name in masters:
             e = src.entity(name)
@@ -417,8 +419,8 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
             continue
         left = _draft_left(doc)
         found = [x for x in _states(doc, src, others) if x[0] not in left]
-        if version:
-            ref = _ref(root, version)
+        ref = _ref(root, version)
+        if version and (ref or release != "spec"):      # 凍結していない版を先に書いただけの件は、下の凍結の検査で見る
             then = Source(root, ref) if ref else None
             lost = [_what(i, c, src) for i, c, st in _states(doc, then, others) if i not in left and st != AFTER] if then else []
             lost += [x for x in [_missing(doc, then)] if x] if then else []

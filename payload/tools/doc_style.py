@@ -15,11 +15,8 @@
 from __future__ import annotations
 
 import functools
-import operator
 import pathlib
 import re
-
-from openpyxl.utils.indexed_list import IndexedList
 
 import source_yaml as yaml
 
@@ -411,46 +408,18 @@ def excel_fonts():
     return (Font(name=name, sz=sz, color=color("ink")), Font(name=name, sz=pt("table_head", "excel"), bold=True, color=color("ink")))
 
 
-_FIELDS: dict[type, object] = {}   # 体裁の種類 → 中身の項目を 1 度に取り出す関数
-
-
-def _style_key(v) -> tuple:
-    """体裁 1 つの中身（入れ子の色と線を含む）。openpyxl の一覧が見る項目と同じ物を、文字に直さずに並べる。"""
-    from openpyxl.descriptors.serialisable import Serialisable
-    get = _FIELDS.get(v.__class__)
-    if get is None:
-        names = (*v.__attrs__, *v.__elements__)
-        get = _FIELDS[v.__class__] = operator.attrgetter(*names) if len(names) > 1 else lambda x: tuple(getattr(x, n) for n in names)
-    return (v.__class__, *[_style_key(x) if isinstance(x, Serialisable) else tuple(x) if x.__class__ is list else x for x in get(v)])
-
-
-class StyleIndex(IndexedList):
-    """ブックの体裁の一覧。並びと番号は openpyxl の一覧のまま、同じ中身を 2 度目から早く見つける。
-    openpyxl はセルに体裁を入れるたびに中身を文字に直して 2 回ずつ比べ、Excel を作る時間の半分を使っていた。
-    中身は毎回見るので、入れた後に書き換えた物を取り違えない。"""
-
-    def __init__(self, iterable=None):
-        super().__init__(iterable)
-        self._seen: dict[tuple, int] = {}
-
-    def add(self, value):
-        key = _style_key(value)
-        at = self._seen.get(key)
-        if at is None:
-            at = self._seen[key] = super().add(value)
-        return at
-
-
 def quick_styles(wb) -> None:
     """ブックの体裁の一覧（字・塗り・線・そろえ・保護）を StyleIndex に替える。様式から読んだブックにも使える（並びと番号は変わらない）。"""
+    import style_index   # openpyxl を読むので、Excel を作るときだけ
     for table in ("_fonts", "_fills", "_borders", "_alignments", "_protections"):
-        setattr(wb, table, StyleIndex(getattr(wb, table)))
+        setattr(wb, table, style_index.StyleIndex(getattr(wb, table)))
 
 
 def excel_workbook(wb) -> None:
     """新しく作ったブックの既定の字体（styles.xml の fonts[0]）を style.yaml の字体にする。
     空のセル・後で足す行・行の既定の高さもこの字体になる。様式から読んだブックには使わない（様式の既定を守る）。"""
     from openpyxl.styles import Font
+    from openpyxl.utils.indexed_list import IndexedList
     if len(wb._fonts) == 1:   # Workbook() の直後だけ（まだ誰も字体を足していない）
         wb._fonts = IndexedList([Font(name=font(), sz=pt("body", "excel"), family=3, charset=128)])
     quick_styles(wb)

@@ -376,6 +376,9 @@ def test_状態が少なくて分けたときは_多いのでと書かない():
 def test_同じ業務の中で同じ2状態の間に遷移が並ぶのは食い違いでない():
     m = model(st(["作成", "確定"], [("作成", "作成", "明細を直した"), ("作成", "作成", "端数を直した"), ("作成", "確定", "画面で確定した"), ("作成", "確定", "夜の処理で確定した")]))
     assert len(m["edges"]) == 4 and not [n for n in m["notes"] if n["kind"] == "食い違い"]
+    # 短い字（label）が同じでも、きっかけの違う 2 行は 1 本にまとめない
+    m = model({"of": "受注", "order": ["作成", "確定"], "transitions": [dict({"from": "作成", "to": "確定", "label": "確定した"}, trigger=t) for t in ("画面で確定した", "夜の処理で確定した")]})
+    assert len(m["edges"]) == 2 and not [n for n in m["notes"] if n["kind"] == "食い違い"]
     both = doc(CASES["同じ所へ2本"], CASES["同じ所へ2本"])
     assert not [n for x in SF.subjects(both) for n in x["notes"] if n["kind"] == "食い違い"]
 

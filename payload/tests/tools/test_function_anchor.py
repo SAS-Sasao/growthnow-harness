@@ -359,6 +359,65 @@ def test_決定の参照は台帳にある物だけ(tmp_path):
     assert (root / DEC).exists()
 
 
+MORE_FR = ("  - {id: FN-006,", "  - {id: FN-007, name: 受注取消, kind: 機能, br: [BR-001], roles: [営業事務], description: 取り消す, when: [取消の連絡を受けたとき],"
+           " principles: [{number: 1, text: 送った後は取り消さない。, basis: [{name: 決め, decided_by: [DC-003]}], status: 採用}]}\n  - {id: FN-006,")
+MORE_FN = ("  - {id: FN-006,", "  - {id: FN-007, name: 受注取消, input: [受注番号], output: [状態], process: [消す], screens: [SC-03],"
+           " principle_checks: [{principle: 1, units: [UT-001]}]}\n  - {id: FN-006,")
+
+
+def drop(root, fid):
+    """1 行で書いた機能を、機能要件と機能一覧から消す。"""
+    for rel in (FR, FN):
+        p = root / rel
+        p.write_text(re.sub(rf"  - \{{id: {fid}.*\n", "", p.read_text(encoding="utf-8")), encoding="utf-8")
+
+
+def diff_out(capsys, root, *args):
+    assert FA.main(["diff", *args, "--root", str(root)]) == 0
+    return capsys.readouterr().out
+
+
+def test_凍結の後に範囲の業務へ足した機能と消した機能を_1_行ずつ出す(tmp_path, capsys):
+    root = project(tmp_path)
+    freeze(root)
+    edit(root, FR, MORE_FR)
+    edit(root, FN, MORE_FN)
+    drop(root, "FN-005")
+    for args in ((), ("FN-005", "FN-007")):
+        lines = [x for x in diff_out(capsys, root, *args).splitlines() if x.startswith("- ")]
+        assert len(lines) == 2 and "変わっていない" not in "".join(lines), args
+        (gone,), (more,) = ([x for x in lines if f in x] for f in ("FN-005", "FN-007"))
+        assert "受注確定" in gone and "消した" in gone and "受注取消" in more and "足した" in more
+    assert "変わっていない" in diff_out(capsys, root, "FN-006")
+
+
+def test_原則のある機能を消したときも_消したの_1_行だけを出す(tmp_path):
+    root = project(tmp_path, {FR: [MORE_FR], FN: [MORE_FN]})
+    freeze(root)
+    drop(root, "FN-007")
+    assert [(c["fn"], c["name"]) for c in FA.changes(root)["items"]] == [("FN-007", "受注取消")]
+
+
+@pytest.mark.parametrize("fid,word", [("FN-999", "無い"), ("FN-004", "範囲")])
+def test_比べていない機能を_変わっていないと言わない(tmp_path, capsys, fid, word):
+    """どちらの版にも無い機能と、範囲の外の業務の機能（医療機関登録）。"""
+    root = project(tmp_path)
+    freeze(root)
+    out = diff_out(capsys, root, fid)
+    assert fid in out and word in out and "変わっていない" not in out
+    out = diff_out(capsys, root, "FN-006", fid)   # 比べた機能の結果も一緒に出す
+    assert fid in out and "変わっていない" in out
+
+
+def test_範囲に業務を足したときは_足した業務の機能も凍結の版と比べる(tmp_path):
+    root = project(tmp_path)
+    freeze(root)
+    setting(root, "[受注, 医療機関マスタ]")
+    assert changed(root) == []   # 凍結の版にもある機能なので、足したとは言わない
+    edit(root, FR, ("description: 医療機関を登録する}", "description: 医療機関を登録する, rules: [番号は 1 つだけ]}"))
+    assert changed(root) == [("FN-004", "決まり")]
+
+
 # ---------------------------------------------------------------- 影響の確かめ（impact）: 欄を初めて書いただけか、その後の変更か
 # 範囲は、最新の凍結の版（spec/vN）の project.yaml で見る。比べる版の既定は前回の設計が読んだ要件の版で、凍結の版より古いことがある
 FN5 = ("description: 与信の内なら確定する}",

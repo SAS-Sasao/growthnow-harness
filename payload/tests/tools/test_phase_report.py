@@ -45,9 +45,9 @@ REPORT = {
         c("計画の見直し", "次のフェーズの前に、計画を見直した", "満たす", "0 件", "計画の見直し 第 2 版を出した（承認待ち）")],
     "schedule": [{"item": "業務要件の確認", "plan": "2027-04-02", "actual": "2027-04-07", "late": 3, "note": "分科会を 1 回足した"},
                  {"item": "要件の承認", "plan": "2027-05-28", "actual": "2027-05-28", "late": 0, "note": ""}],
-    "documents": [{"id": "DOC-R01", "name": "業務要件定義書", "version": "1.0", "total": 14, "open": 0, "approved_on": "2027-05-26"},
-                  {"id": "DOC-R02", "name": "システム要件定義書", "version": "1.0", "total": 18, "open": 0, "approved_on": "2027-05-28"},
-                  {"id": "DOC-P01", "name": "PJ 計画書", "version": "1.1", "total": 5, "open": 0, "approved_on": "2027-05-28"}],
+    "documents": [{"doc": "DOC-R01", "name": "業務要件定義書", "version": "1.0", "total": 14, "open": 0, "approved_on": "2027-05-26"},
+                  {"doc": "DOC-R02", "name": "システム要件定義書", "version": "1.0", "total": 18, "open": 0, "approved_on": "2027-05-28"},
+                  {"doc": "DOC-P01", "name": "PJ 計画書", "version": "1.1", "total": 5, "open": 0, "approved_on": "2027-05-28"}],
     "carried": [{"ref": "INQ-001", "text": "請求書の宛名を、医療機関と本部のどちらにするか", "owner": "発注元 経理部", "due": "2027-06-11", "otherwise": "請求書の設計が始められない"}],
     "lessons": [{"what": "取消の期限など、例外の決まりの指摘が 9 件出た", "cause": "例外を聞く順が決まっていなかった", "fix": "確かめる表に例外の欄を足す", "start": "設計の始め（2027-06-01）から"}],
     "vendor_by": "", "vendor_on": ""}
@@ -351,3 +351,16 @@ def test_業務の言葉は_案件が許せば出せ_ほかの社内の値は止
     d["reports"][0]["lessons"] = [{"what": "担当の単価が上がった", "cause": "あ", "fix": "い", "start": "う"}]
     C.write(root, PC.FILE, d)
     assert len(build_()) == 1
+
+
+def test_報告の写しは_番号から名前を引く表に入らない(root):
+    """原本の id と name を持つ行は、ほかの文書に出す名前の元になる。写しの古い名前が、ほかの文書に出ないようにする。"""
+    import people
+    import render_slides
+    _ledger(root, "DOC-R01", "業務要件定義書", [{**ROW, "status": "完了"}])
+    names = lambda: (render_slides.index_names(root), dict(render_slides.NAMES), people.load_names(root).name("DOC-R01"))[1:]   # noqa: E731
+    before = names()
+    r = report(root)
+    assert r["documents"][0]["doc"] == "DOC-R01" and names() == before
+    walk = lambda x: [y for v in (x.values() if isinstance(x, dict) else x) if isinstance(v, (dict, list)) for y in walk(v)] + ([x] if isinstance(x, dict) else [])   # noqa: E731
+    assert [x["id"] for x in walk(r) if "id" in x] == ["PH-2"] and "name" not in r

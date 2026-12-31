@@ -536,7 +536,8 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
             if part == "col" and label and min(at[1], to[1]) == left:
                 part, want["label"] = "label", label[0]
             s = line(at, e)
-            if part == "row" and at[1] == to[1] and ST.is_repeat(cells[max(at, to)]):   # 繰り返した項目の章と名前の間は線を引かない
+            # 繰り返した項目の章と名前の間は線を引かない。上が別の行（頁の頭の見出し）なら、そこは項目の始まりと同じに線を引く
+            if part == "row" and at[1] == to[1] and ST.is_repeat(cells[max(at, to)]) and cells[min(at, to)].value == cells[max(at, to)].value:
                 if s is not None and s.style != "dashed":
                     wrong.append(f"{name}に余分な線")
                 continue

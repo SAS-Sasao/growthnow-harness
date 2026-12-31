@@ -268,8 +268,9 @@ def name_cells(path: pathlib.Path, ws, gated: dict, vals: dict) -> tuple[set[tup
     改行は、字だけでは見分けられない（「営業事務⏎本社」と「営業事⏎務」）ので、名前は原本から引く。原本が近くに無ければ None。"""
     out, now = set(), None
     if "機能要件" in ws.title:
-        for r in sorted({r for r, _ in gated}):
-            now = vals.get((r, 1)) or now   # 1 行の高さの上限で分けた続きの行には、項目の名前が無い
+        heads = {m.min_row for m in ws.merged_cells.ranges if m.min_col == 1 and m.max_col > 1}   # 機能の見出し（頁の頭で繰り返す）
+        for r in sorted({r for r, _ in gated} - heads):
+            now = vals.get((r, 1)) or now   # 1 行の高さの上限や頁の終わりで分けた続きの行には、項目の名前が無い
             if now == "誰が":
                 out.add((r, 2))
     root = next((x for x in path.resolve().parents if (x / "project.yaml").exists()), None) if out else None

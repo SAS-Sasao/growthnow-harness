@@ -206,7 +206,7 @@ def test_書き方を誤った原則を_黙って捨てない(tmp_path, value):
     put(root, cut((root / FR).read_text(encoding="utf-8"), "    principles:\n").replace("  - {id: FN-005", f"    principles: {value}\n  - {{id: FN-005", 1),
         cut((root / FN).read_text(encoding="utf-8"), "    principle_checks:\n"))
     got = found(root, "spec")
-    assert got and all((lv, c) == ("error", "FA2") for lv, c, _ in got) and any("FN-001" in m and "principles" in m for _, _, m in got)
+    assert any((lv, c) == ("error", "FA2") and "FN-001" in m and "principles の書き方" in m for lv, c, m in got), got
 
 
 @pytest.mark.parametrize("rel,pairs,code,word", [

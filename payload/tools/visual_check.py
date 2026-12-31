@@ -462,6 +462,8 @@ def check_pptx(path: pathlib.Path, rep: Rep) -> None:
 
 # ---------------------------------------------------------------- PDF（LibreOffice）
 def to_pdf(src: pathlib.Path, outdir: pathlib.Path, office: str) -> pathlib.Path | None:
+    pdf = outdir / (src.stem + ".pdf")
+    pdf.unlink(missing_ok=True)   # 本が開けないときに、前の回の PDF を新しい結果と見ない
     prof = tempfile.mkdtemp(prefix="lo-profile-")
     try:
         r = subprocess.run([office, f"-env:UserInstallation=file://{prof}", "--headless", "--norestore",
@@ -471,7 +473,6 @@ def to_pdf(src: pathlib.Path, outdir: pathlib.Path, office: str) -> pathlib.Path
         return None
     finally:
         shutil.rmtree(prof, ignore_errors=True)
-    pdf = outdir / (src.stem + ".pdf")
     return pdf if r.returncode == 0 and pdf.exists() else None
 
 

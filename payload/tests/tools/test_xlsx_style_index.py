@@ -1,12 +1,16 @@
-"""Excel の体裁（字・塗り・線・そろえ）の探し方（tools/doc_style.py の StyleIndex）。
+"""Excel の体裁（字・塗り・線・そろえ）の探し方（tools/style_index.py）。
 
 openpyxl は、セルに体裁を 1 つ入れるたびに、その中身を文字に直して 2 回ずつ比べる。成果物の Excel を作る時間の半分がこれだった。
 探し方だけを替え、並び順・番号・できるファイルが openpyxl と 1 つも変わらないことを、ここで止める。
 """
+import pathlib
 import random
+import subprocess
+import sys
 
 import doc_style as ST
 import pytest
+import style_index as SI
 from openpyxl import Workbook
 from openpyxl.descriptors.serialisable import Serialisable
 from openpyxl.styles import Alignment, Border, Color, Font, GradientFill, PatternFill, Protection, Side
@@ -31,7 +35,7 @@ def samples() -> list:
 
 
 def test_番号も並びも_openpyxl_の一覧と同じ():
-    plain, fast = IndexedList(), ST.StyleIndex()
+    plain, fast = IndexedList(), SI.StyleIndex()
     values = samples()
     assert [fast.add(v) for v in values] == [plain.add(v) for v in values]
     assert list(fast) == list(plain) and len(plain) > 20
@@ -41,12 +45,12 @@ def test_番号も並びも_openpyxl_の一覧と同じ():
 def test_途中まで入った一覧から始めても_番号が続く():
     first, rest = samples()[:30], samples()[30:]
     plain = IndexedList(first)
-    fast = ST.StyleIndex(plain)
+    fast = SI.StyleIndex(plain)
     assert [fast.add(v) for v in rest] == [plain.add(v) for v in rest] and list(fast) == list(plain)
 
 
 def test_入れた後に書き換えた物は_別の体裁として入る():
-    fast, f = ST.StyleIndex(), Font(name="A", sz=11)
+    fast, f = SI.StyleIndex(), Font(name="A", sz=11)
     assert fast.add(f) == 0
     f.b = True
     assert fast.add(f) == 1
@@ -55,7 +59,7 @@ def test_入れた後に書き換えた物は_別の体裁として入る():
 def test_新しいブックは_体裁の一覧が全部_速い探し方になる():
     wb = Workbook()
     ST.excel_workbook(wb)
-    assert [type(getattr(wb, t)) for t in TABLES] == [ST.StyleIndex] * len(TABLES)
+    assert [type(getattr(wb, t)) for t in TABLES] == [SI.StyleIndex] * len(TABLES)
     assert wb._fonts[0].name == ST.font()
 
 
@@ -93,5 +97,13 @@ def test_できるファイルは_openpyxl_の探し方で作ったものと_バ
         fix_zip(p, stamp("2026-12-23"))
         return p.read_bytes()
     fast = build(tmp_path / "a.xlsx")
-    monkeypatch.setattr(ST, "StyleIndex", IndexedList)
+    monkeypatch.setattr(SI, "StyleIndex", IndexedList)
     assert build(tmp_path / "b.xlsx") == fast
+
+
+@pytest.mark.parametrize("tool", ["doc_style", "doc_layout", "render_forms", "spec_check"])
+def test_Excel_を作らない道具は_openpyxl_が無くても読み込める(tool):
+    """原本の検査だけを回す所（汎用版の根の試験など）には、Excel の部品が入っていない。"""
+    code = f"import sys; sys.modules['openpyxl'] = None; sys.path.insert(0, {str(pathlib.Path(ST.__file__).parent)!r}); import {tool}"
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-400:]

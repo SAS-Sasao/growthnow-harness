@@ -224,6 +224,23 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 
 </details>
 
+### 追加開発（合意した後の変更の要求）
+
+変更の番号（`CR-NNN`）1 つから、理由・前と後・影響・承認・反映した版までたどれる。人がするのは承認だけで、ほかは担当が進める。
+
+1. 変更管理台帳に起こす。機能の決まりや原則が変わる件は、担当が中身のファイルを作る。
+
+   ```bash
+   uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules:2   # 前の文を原本から写した雛形
+   uv run python tools/change_log.py show CR-001                             # 理由・前と後・影響・承認・反映した版
+   ```
+
+2. 変更管理台帳の Excel（「CR-001 の中身」のシート）を発注元に見せ、日程と費用を合意する。
+3. **人が** GitHub の Actions の「変更の承認」（`change-approve`）を、受託側と発注元で 1 回ずつ実行する。できた PR を main に入れる。
+4. 担当が決定の記録・原本・影響の確認・凍結・実装の順に進め、台帳に反映した版を書く。
+
+承認が main に入る前に中身を原本へ移すと検査が止め（CH11）、承認した変更が原本に入っていなければ凍結もフェーズの締めも止まる（CH12）。
+
 ## チームの構成図
 
 入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 12・Skill 9・hooks 9・道具 16。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
@@ -240,6 +257,8 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 | `/design-team` | 直接起動 | 設計チームを編成する。ふだんは `/pj` から |
 | `/pj --mode 改訂` | 改訂 | 回答・議事録が来たとき（下の「2 回目以降（改訂）」） |
 | `gh workflow run spec-release` | 承認 | 仕様書を凍結する |
+| `uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules` | 追加開発 | 変更の中身のファイルの雛形を作る |
+| Actions の「変更の承認」（`change-approve`） | 追加開発 | 変更 1 件の承認を記録する（人が起動する） |
 
 ## 段と担当
 
@@ -300,6 +319,7 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 
 ## 確かめていないこと
 
+- 「変更の承認」（`change-approve`）を GitHub の上で起動すること（手元で、記録の中身と断る条件だけを試した）
 - `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結の範囲（`@FN` のタグからたどる）の取りこぼし
 - 設計チームの段と担当の表をこの頁に写していない（Skill の定義が正）
 - 見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る

@@ -15,9 +15,12 @@ P2 = "      - number: 2\n        text: 同じ注文を 2 件にしない。\n   
 C2 = "      - {principle: 2, scenarios: [同じ注文を 2 回送っても 1 件になる], units: [UT-001]}\n"
 
 
+UNCHOSEN = "FA2.採用"   # 人が選んだ原則がまだ無い機能の知らせ（誤りではないので found に数えない。下の「選んだ原則の無い機能」で見る）
+
+
 def found(root, release=None):
     rep = spec_check.run(root, release, False)
-    return [(i["level"], i["code"], i["msg"]) for i in rep.items if i["code"].startswith("FA")]
+    return [(i["level"], i["code"], i["msg"]) for i in rep.items if i["code"].startswith("FA") and i["rule"] != UNCHOSEN]
 
 
 def msgs(root, code):
@@ -351,6 +354,45 @@ def test_履歴を浅く取った所でも_凍結の版とは比べる(tmp_path)
     edit(root, FN, (C2, ""))
     (m,) = msgs(root, "FA2")
     assert "原則 2" in m and "黙って" in m
+
+
+# ---------------------------------------------------------------- 選んだ原則の無い機能（知らせるだけ）
+def unchosen(root, release="spec"):
+    rep = spec_check.run(root, release, False)
+    rows = [i for i in rep.items if i["rule"] == UNCHOSEN]
+    assert {i["level"] for i in rows} <= {"info"}   # 凍結を止めない
+    return [(re.search(r"FN-\d+", i["msg"]).group(), i["msg"]) for i in rows]
+
+
+def test_凍結の検査で_人が選んだ原則の無い機能を_1_行ずつ知らせる(tmp_path):
+    root = project(tmp_path)
+    got = unchosen(root)
+    assert [f for f, _ in got] == ["FN-005", "FN-006"] and all("まだ決めていない" in m for _, m in got)
+    assert unchosen(root, None) == []   # 作業中は言わない
+    edit(root, FR, (P2, P2.replace("採用", "案")))
+    assert [f for f, _ in unchosen(root)] == ["FN-005", "FN-006"]   # 1 つでも選んであれば言わない
+    edit(root, FR, ("status: 採用", "status: 案"))
+    got = dict(unchosen(root))
+    assert sorted(got) == ["FN-001", "FN-005", "FN-006"] and "案" in got["FN-001"] and "まだ決めていない" not in got["FN-001"]
+
+
+@pytest.mark.parametrize("businesses", [None, "[]", "[医療機関マスタ]"])
+def test_範囲の外の機能に原則が無いことは知らせない(tmp_path, businesses):
+    assert {f for f, _ in unchosen(project(tmp_path, None, businesses))} <= {"FN-004"}
+
+
+def test_案から選ばなかった原則を欠番にすれば_凍結の検査を通る(tmp_path):
+    """案 5 つから 1・3・5 を選ぶ。選ばなかった 2・4 は行を消すだけだと番号の欠けになるので、理由と一緒に欠番に残す。"""
+    root = project(tmp_path)
+    fr, fn = ((root / rel).read_text(encoding="utf-8") for rel in (FR, FN))
+    kept = "    principles:\n" + "".join(principle(i) for i in (1, 3, 5))
+    retired = "    principles_retired: [{number: 2, reason: 選ばなかった}, {number: 4, reason: 選ばなかった}]\n"
+    end = "  - {id: FN-005"
+    checks = "    principle_checks:\n" + "".join(check_of(i) for i in (1, 3, 5))
+    put(root, cut(fr, "    principles:\n").replace(end, kept + end, 1), cut(fn, "    principle_checks:\n").replace(end, checks + end, 1))
+    assert len(msgs(root, "FA2")) == 2
+    edit(root, FR, (kept, kept + retired))
+    assert found(root, "spec") == []
 
 
 # ---------------------------------------------------------------- FA3: 確かめ方

@@ -49,6 +49,23 @@ def test_設計の凍結で止める検査が優先度の表にある():
     assert all(table[c]["from"] == "spec" for c in ("FA1", "FA2", "FA3", "FA4"))
 
 
+def test_選んだ原則が無いことは_知らせるだけの重さ():
+    import check_levels as CL
+    e = CL.load_table(ROOT)["levels"]["FA2.採用"]
+    assert (e["level"], e["from"]) == ("低", "spec")
+    t = text(".claude/skills/req-docs/references/schemas.md")
+    assert "まだ決めていない" in t and "FA2.採用" in t and "| 必ず書く（" not in t   # 止めないのに「必ず」と書かない
+
+
+def test_案から選ばなかった原則は_欠番に残すと書いてある():
+    assert "選ばなかった" in section(text(RULE), "## 原則の選び方と番号")
+    guide = ROOT.parent / "docs/guide-design.md"   # 汎用版のリポジトリだけにある手順書
+    if guide.exists():
+        t = guide.read_text(encoding="utf-8")
+        part = t[t.index("### 機能ごとの守る原則を決める"):]
+        assert "principles_retired" in part[:part.index('<div class="auto"')]
+
+
 def test_雛形の案件の設定は_範囲が空():
     import source_yaml as yaml
     t = re.sub(r"\{\{\w+\}\}", "x", text("project.yaml"))

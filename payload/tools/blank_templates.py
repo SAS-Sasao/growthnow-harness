@@ -173,6 +173,7 @@ TYPE_VALUE = re.compile(r"^(?:string|decimal)\(\d+(?:,\d+)?\)$|^(?:string|intege
 FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage", "placeholder", "suru", "sc", "checked_by"}   # 決まった値の項目は例の値を残す
 LIST_KEYS = {"type", "area", "category", "level", "impact", "likelihood", "handling"}   # docs/lists.yaml にある値なら残す項目
 KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step", "step_minutes"}
+FILE_NUMBERS = {"plan-reviews.yaml": {"version", "delay_business_days", "progress_ratio", "progress_notice", "notice_weeks"}}   # その原本だけで例の数を残す項目（0 だと働きが変わる）
 def label(key: str, file: str = "") -> str:
     if re.match(id_shapes.of("SC"), file):   # 画面の詳細は 1 画面 1 ファイル。呼び名の表は 1 つにまとめる
         file = "screen-detail.yaml"
@@ -209,7 +210,7 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
     if isinstance(value, bool) or value is None:
         return value
     if isinstance(value, (int, float)):
-        return value if key in KEEP_NUMBERS else 0
+        return value if key in KEEP_NUMBERS or key in FILE_NUMBERS.get(file, ()) else 0
     if not isinstance(value, str):   # 日付
         return value
     t = value.strip()

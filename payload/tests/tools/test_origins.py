@@ -302,3 +302,33 @@ def test_基本設計書の項目も_業務_機能_画面_データ_帳票_バ�
         assert [n for n, ids in got.items() if inq in ids], f"{target} を指す {inq} が出ない"
     assert [sum(ids.count(i) for ids in got.values()) for i in targets] == [1] * len(targets)
     assert "INQ-101" in got["締め・請求（業務の全体）"] and "INQ-104" in got["請求ヘッダ"]
+
+
+# ---------------------------------------------------------------- 「=」で始まる文
+def _formulas(wb) -> list[str]:
+    return [f"{ws.title}!{c.coordinate}" for ws in wb.worksheets for row in ws.iter_rows() for c in row if c.data_type == "f"]
+
+
+def test_等号で始まる文は_システム要件定義書のどの升でも数式にしない(tmp_path):
+    """数式として書くと、Excel がブックを開けないことがある。"""
+    openpyxl = pytest.importorskip("openpyxl")
+    data = _data()
+    fn, screen = data["functional-requirements"]["items"][0], data["functional-requirements"]["screens"][0]
+    fn["name"], fn["description"] = "=締め", "=1+1"
+    screen["name"], screen["purpose"] = "=締めの確認", "=A1"
+    data["business-requirements"]["processes"][0]["name"] = "=締め・請求"
+    data["inquiries"]["items"][1]["summary"] = "=SUM(A1:A2)"
+    out = tmp_path / "r02.xlsx"
+    req_sheet.build(data, out, "2027-01-01")
+    wb = openpyxl.load_workbook(out)
+    assert _formulas(wb) == []
+    values = {str(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row}
+    assert {"=締め", "=1+1", "=SUM(A1:A2)"} <= values                      # 文は変えない
+
+
+def test_等号で始まる文は_出典の表でも数式にしない():
+    openpyxl = pytest.importorskip("openpyxl")
+    wb = openpyxl.Workbook()
+    OR.excel(wb.active, 1, [("=章", "=項目", [("=所", "=ID", "=概要", "=日")] * 2)])
+    assert _formulas(wb) == []
+    assert wb.active.cell(5, 2).value == "=項目"

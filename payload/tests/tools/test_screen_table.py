@@ -238,10 +238,59 @@ def test_社内は業務ごと_社外と共通は別の表(tmp_path):
 
 def test_できることは_summary_が無ければ目的の最初の文から_どちらも無ければ機能の名前(tmp_path):
     rows = screen_table_rows(deck(tmp_path))
-    assert flat(rows["SC-01"]["できること"]).rstrip("。") == "電話の注文を登録"
-    assert flat(rows["SC-02"]["できること"]).rstrip("。") == "医療機関の担当者が Web から注文を出す"   # 最初の文。括弧書きは外す
+    assert flat(rows["SC-01"]["できること"]) == "電話の注文を登録"
+    assert flat(rows["SC-02"]["できること"]) == "医療機関の担当者が Web から注文を出す"   # 最初の文。括弧書きは外す
     assert flat(rows["SC-04"]["できること"]) == "商品マスタ管理"
     assert rows["SC-05"]["できること"] == "—"
+
+
+def test_できることは_1_文なら句点を付けず_2_文以上は文の間の句点を残す(tmp_path):
+    words = {"SC-01": "医療機関ごとの受注の状態を一覧で見る", "SC-02": "Web で注文を出して内容を確かめる。",
+             "SC-03": "電話の注文を受ける。内容は後で直せる", "SC-04": "商品を登録", "SC-11": "利用者の名前と合言葉でログインする"}
+    rows = screen_table_rows(deck(tmp_path, screens=[{**s, "summary": words[s["id"]]} if s["id"] in words else s for s in SCREENS]))
+    assert flat(rows["SC-01"]["できること"]) == "医療機関ごとの受注の状態を一覧で見る"
+    assert flat(rows["SC-02"]["できること"]) == "Web で注文を出して内容を確かめる"
+    assert flat(rows["SC-03"]["できること"]) == "電話の注文を受ける。内容は後で直せる。"   # 2 文以上はスライド全体の決まりのまま
+    assert flat(rows["SC-04"]["できること"]) == "商品を登録"
+    assert flat(rows["SC-11"]["できること"]) == "利用者の名前と合言葉でログインする"       # 共通の表も同じ
+
+
+NARROW_PEOPLE = [{"id": f"SH-{k:02d}", "role": r, "side": "発注元"} for k, r in enumerate(
+    ["営業", "営業事務", "物流の事務", "経理", "経理の課長", "経理の発送", "品証の薬事", "情シス", "本社の商品部", "預託の営業"], 1)
+] + [{"id": f"SH-{k}", "role": r, "org": "医療機関", "side": "発注元の取引先"} for k, r in zip((11, 12, 13), ("注文の担当者", "消費の担当者", "請求の担当者"))]
+
+
+def head_gaps(tb):
+    """使う人の見出しの隣どうしの空き（EMU）。見出しは中央寄せなので、列の幅から一番長い行を引いた余りの半分ずつ。"""
+    head = [flat(h) for h in grid(tb)[0]]
+    names = {p["role"] for p in NARROW_PEOPLE}
+    cols = [j for j, h in enumerate(head) if h in names]
+    out = []
+    for a, b in zip(cols, cols[1:]):
+        if b != a + 1:
+            continue
+        room = []
+        for j in (a, b):
+            c = tb.table.cell(0, j)
+            pt = c.text_frame.paragraphs[0].runs[0].font.size.pt
+            wide = max(rs.text_width_em(x) for x in re.split(r"[\v\n]", c.text)) * pt * 12700
+            room.append((tb.table.columns[j].width - wide) / 2)
+        out.append((head[a], head[b], sum(room), pt * 12700 / 2))
+    return out
+
+
+def test_使う人の見出しは_隣との間に字の半分以上の空きが取れる(tmp_path):
+    inside = [p["id"] for p in NARROW_PEOPLE[:10]]
+    scs = [_sc("SC-01", "受注登録", inside[:3], fns=["FN-001"]), _sc("SC-02", "請求", inside[3:], fns=["FN-001"]),
+           _sc("SC-03", "Web 注文", ["SH-11", "SH-12", "SH-13"], fns=["FN-002"])]
+    path = deck(tmp_path, screens=scs, people=NARROW_PEOPLE)
+    tables = [tb for _, ts, _ in pages(path, TITLE) for tb in ts]
+    gaps = [g for tb in tables for g in head_gaps(tb)]
+    assert len(gaps) == 9 + 2                                                  # 社内 10 人と社外 3 人の隣どうし
+    assert [(a, b, gap / 12700) for a, b, gap, need in gaps if gap < need] == []
+    sw = Presentation(str(path)).slide_width
+    assert all(tb.left + sum(c.width for c in tb.table.columns) <= sw - rs.MARGIN + 100 for tb in tables)   # 広げた分は他の列から分ける
+    assert_fits(path)
 
 
 def test_社内の画面に端末が複数あれば端末の列を出す(tmp_path):
@@ -259,7 +308,7 @@ def test_画面を持たない機能要件は灰色で_画面の代わりの種�
     m = map_rows(deck(tmp_path))
     assert {k: v[1] for k, v in m.items() if v[2]} == NO_SCREEN
     assert m["FN-001"] == ("受注登録", "SC-01", False)
-    assert m["FN-002"][1] == "SC-01 ほか1" and m["FN-005"][1] == "SC-11 ほか2"
+    assert m["FN-002"][1] == "SC-01 ほか 1" and m["FN-005"][1] == "SC-11 ほか 2"
 
 
 def test_画面に機能が結ばれていない(tmp_path):

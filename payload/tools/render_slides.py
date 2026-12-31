@@ -1723,8 +1723,16 @@ def layout_org(sides: dict, x, y, w, pt=SIZES["box"], parents=frozenset(), ext=(
         a, b, text = boss
         frames = [it for it in items if it.get("role") == "枠"]
         items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": text, "arrow": "both",
-                      "label_x": (frames[0]["x"] + frames[0]["w"] + frames[1]["x"]) // 2})
+                      "label_x": _org_label_x(items, a, b, text, (frames[0]["x"] + frames[0]["w"] + frames[1]["x"]) // 2)})
     return items
+
+
+def _org_label_x(items, a, b, text, mid):
+    """2 つの箱を結ぶ線の名前の中心。枠と枠の間の中央に置き、そこだと端の箱にかかるときは箱と箱の間の中央に置く。"""
+    ends = {it["id"]: it for it in items if it.get("role") == "体制"}
+    lo, hi = ends[a]["x"] + ends[a]["w"], ends[b]["x"]
+    half = label_w(text, SIZES["note"]) // 2
+    return mid if mid is None or lo <= mid - half and mid + half <= hi else (lo + hi) // 2
 
 
 def items_bottom(items):
@@ -4597,10 +4605,10 @@ def _org_label(lines: list[tuple], pt=SIZES["box"]) -> list[dict]:
     return out
 
 
-def _org_items(chart: dict, mode: str, tall: int, compact: bool = False, limit: int | None = None):
-    """体制図の図形の一覧。mode・compact は org_layout.org_box_text の出し方。"""
+def _org_items(chart: dict, mode: str, tall: int, compact: bool = False, limit: int | None = None, name_cap: int | None = None):
+    """体制図の図形の一覧。mode・compact・name_cap は org_layout.org_box_text の出し方。"""
     import org_layout
-    box_ = lambda b: (b["id"], _org_label(org_layout.org_box_text(b, mode, compact)), b["tbd"])
+    box_ = lambda b: (b["id"], _org_label(org_layout.org_box_text(b, mode, compact, name_cap)), b["tbd"])
     sides = {side: [[box_(b) for b in row] for row in levels] for side, levels in chart["sides"]}
     ext = [(side, [box_(b) for b in boxes]) for side, boxes in chart["ext"]]
     boss = None
@@ -4615,7 +4623,8 @@ def _org_items(chart: dict, mode: str, tall: int, compact: bool = False, limit: 
     for j, (a, b) in enumerate(zip(ms, ms[1:])):
         if a and b:
             gap = ((frames[j]["x"] + frames[j]["w"] + frames[j + 1]["x"]) // 2) if j + 1 < len(frames) else None   # 札は枠と枠の間の中央（枠の線にかけない）
-            items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": "問合せ・回答", "label_x": gap,
+            items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": "問合せ・回答",
+                          "label_x": _org_label_x(items, a, b, "問合せ・回答", gap),
                           "arrow": "both"})   # 問合せと回答なので両向き
     return items
 
@@ -4630,6 +4639,79 @@ def _org_bad(items, chart, limit):
     ext_bad = any(slim(n) or n["y"] + n["h"] > limit or not any(f["y"] <= n["y"] and n["y"] + n["h"] <= f["y"] + f["h"] for f in frames)
                   for n in nodes if n["id"] in ext_ids)
     return side_bad, ext_bad
+
+
+def _org_fit(chart: dict, room: int):
+    """体制図の 1 枚目を room（図の下の限り）に入れる。どの箱・どの段も入る分だけ出し、残りは「ほか N」にする（字は縮めない）。
+    順に: 上の 2 段の箱を 1 行に保つ → 上の 2 段の箱の名前を入る数までにする → 担当の組を、名前を出したまま → 人数だけ → の順で試し、
+    入らなければ組をまとめて同じ順で試す → 社外は部署を表へ送り、それでも入らなければ箱をまとめる。
+    返す: (図形の一覧, 案内の文, 表の頁が要るか)。"""
+    import kickoff
+    import org_layout
+    steps = (("names", 96), ("names", 72), ("names", 0), ("count", 0), ("top", 0))
+    boxed = [p for _, levels in chart["sides"] for row in levels for b in row for p in b["people"]] + \
+            [p for _, bs in chart["ext"] for b in bs for p in b["people"]]
+    line_h = text_h("あ", W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
+    most_teams = max((len(levels[2]) for _, levels in chart["sides"]), default=0)
+    most_ext = max((len(bs) for _, bs in chart["ext"]), default=0)
+    upper: dict = {}
+
+    def build(step, team_cap=None, ext_cap=None, compact=False, name_cap=None):
+        mode, tall = steps[step]
+        view = org_layout.org_fold(chart, team_cap, ext_cap, upper)
+        if not (chart["sides"] or chart["ext"]):
+            return view, [], "", False
+        items = _org_items(view, mode, tall, compact, room - line_h, name_cap)
+        shown = "\n".join(ln["t"] for it in items if it.get("role") == "体制" for ln in it["text"])
+        team_more = any(b.get("more") for _, levels in view["sides"] for b in levels[2])
+        hidden = any(str(p.get("name")).strip() not in shown for p in boxed if kickoff.has_name(p))
+        no_dept = [p for p in boxed if org_layout.dept_of(p) and org_layout.dept_of(p) not in shown]
+        dept_moved = compact or any(kickoff.has_name(p) for p in no_dept)
+        said = [w for w, on in (("組", team_more), ("名前", hidden), ("部署", dept_moved)) if on]
+        if not said and "（次の枚）" in shown:
+            said = ["人"]
+        guide = f"1 枚目に出し切れない{'・'.join(said)}は、続く枚の表に示す。" if said else ""
+        return view, items, guide, bool(said or no_dept)
+
+    def limit_of(guide):   # 案内の場所も先に取る
+        return room - (text_h(guide, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04)) if guide else 0)
+
+    def side_bad(built):
+        view, items, guide, _ = built
+        return _org_bad(items, view, limit_of(guide))[0]
+
+    # 上の 2 段は 1 行に保つ（折ると、上下の線が下の行の箱の字を横切る）
+    for _ in range(sum(len(levels[0]) + len(levels[1]) for _, levels in chart["sides"])):
+        view, items, _, _ = build(len(steps) - 1, 1, None, True)
+        at = {it["id"]: it["y"] for it in items if it.get("role") == "体制"}
+        wrapped = [(k, lv, len(row)) for k, (_, levels) in enumerate(view["sides"]) for lv, row in enumerate(levels[:2])
+                   if len({at[b["id"]] for b in row if b["id"] in at}) > 1]
+        if not wrapped:
+            break
+        upper.update({(k, lv): max(n - 1, 1) for k, lv, n in wrapped})
+    # 上の 2 段の 1 つの箱の名前は、下の段を最も小さくしても入らない数までは出さない
+    most_names = max((sum(1 for p in b["people"] if kickoff.has_name(p))
+                      for _, levels in chart["sides"] for row in levels[:2] for b in row), default=0)
+    name_cap = most_names or None
+    while name_cap and name_cap > 1 and side_bad(build(len(steps) - 1, 2, None, True, name_cap)):
+        name_cap -= 1
+    team_cap = None
+    for team_cap, step in ((c, i) for c in [None, *range(most_teams - 1, 0, -1)] for i in range(len(steps))):
+        if not side_bad(build(step, team_cap, None, False, name_cap)):
+            break
+    compact, ext_cap = False, None
+    while True:
+        built = build(step, team_cap, ext_cap, compact, name_cap)
+        view, items, guide, detail = built
+        if not _org_bad(items, view, limit_of(guide))[1]:
+            break
+        if not compact:
+            compact = True
+        elif (ext_cap or most_ext) > 1:
+            ext_cap = (ext_cap or most_ext) - 1
+        else:
+            break
+    return items, guide, detail
 
 
 def _org_notes(unassigned):
@@ -4695,9 +4777,9 @@ def r_org(deck, root, sec):
         deck.lead_text = deck.lead_text.replace("発注元と開発側の体制", f"{present[0]}の体制").replace("左が発注元、右が開発側で、", "")
     notes = _org_notes(chart["unassigned"])
     notes += [f"このほかの{side}の利用者: " + "・".join(org_layout.role_of(p) for p in ps) for side, ps in chart["others"].items()]
-    outside = sum(org_layout.heads(ps) for ps in chart["outside"].values())
+    outside = sum(len(ps) for ps in chart["outside"].values())   # 人数は、組にいる人と重なっていると事実とずれる。役割の数で言う
     if outside:
-        said = f"組に入っていない人: {outside} 人（次の枚の表）"
+        said = f"組に入っていない役割: {outside} つ（次の枚の表）"
         joined = f"{notes[-1]}　／　{said}" if notes else ""   # 「。」でつなぐと置くときに折れる
         if joined and est_lines(joined, W - 2 * MARGIN, SIZES["note"]) == 1:   # 今ある注記の行に続け、図の場所を削らない
             notes[-1] = joined
@@ -4705,47 +4787,8 @@ def r_org(deck, root, sec):
             notes.append(said)
     ub = _org_unsided(kickoff, chart["unsided"], 0)
     note_h = sum(text_h(t, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04)) for t in notes) + (ub["h"] + Inches(0.08) if ub else 0)
-    boxed = [p for _, levels in chart["sides"] for row in levels for b in row for p in b["people"]] + \
-            [p for _, bs in chart["ext"] for b in bs for p in b["people"]]
-    # 1 枚目は組織図 1 枚。決める人・窓口と PM・社外の名前は消さない。入らないときは字を縮めず、順に減らす:
-    # 担当の組を人数にする → 部署を次の枚の表へ送る → 組と社を「ほか N 組」「ほか N 社」にまとめる
-    steps = (("names", 96), ("names", 72), ("names", 0), ("count", 0), ("top", 0))
-    step, compact, team_cap, ext_cap = 0, False, None, None
-    most_teams = max((len(levels[2]) for _, levels in chart["sides"]), default=0)
-    most_ext = max((len(bs) for _, bs in chart["ext"]), default=0)
-    room = FIG_BOTTOM - note_h - Inches(0.08)
-    line_h = text_h("あ", W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04))
-    while True:
-        mode, tall = steps[step]
-        view = org_layout.org_fold(chart, team_cap, ext_cap)
-        items = _org_items(view, mode, tall, compact, room - line_h) if sides or chart["ext"] else []
-        shown = "\n".join(ln["t"] for it in items if it.get("role") == "体制" for ln in it["text"])
-        hidden = any(str(p.get("name")).strip() not in shown for p in boxed if kickoff.has_name(p))
-        folded = any(b.get("more") for _, bs in view["ext"] for b in bs) or \
-            any(b.get("more") for _, levels in view["sides"] for b in levels[2])
-        no_dept = [p for p in boxed if org_layout.dept_of(p) and org_layout.dept_of(p) not in shown]
-        if hidden:
-            guide = "担当の組の名前と部署は、続く枚に組ごとに示す。"
-        elif folded:
-            guide = "組ごとの名前と部署は、続く枚に示す。"
-        elif compact or any(kickoff.has_name(p) for p in no_dept):
-            guide = "担当の組の部署は、続く枚に組ごとに示す。"
-        else:
-            guide = ""
-        limit = room - (text_h(guide, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04)) if guide else 0)   # 案内の場所も先に取る
-        side_bad, ext_bad = _org_bad(items, view, limit)
-        changed = False
-        if side_bad and step < len(steps) - 1:   # 2 つの側が先（側の枠が高いと社外の枠も伸びて、社外の測りが狂う）
-            step, changed = step + 1, True
-        elif side_bad and (team_cap or most_teams) > 1:
-            team_cap, changed = (team_cap or most_teams) - 1, True
-        elif ext_bad and not compact:
-            compact, changed = True, True
-        elif ext_bad and (ext_cap or most_ext) > 1:
-            ext_cap, changed = (ext_cap or most_ext) - 1, True
-        if not changed:
-            break
-    detail = bool(chart["others"] or chart["outside"]) or hidden or folded or compact or bool(no_dept)
+    items, guide, sent = _org_fit(chart, FIG_BOTTOM - note_h - Inches(0.08))
+    detail = bool(chart["others"] or chart["outside"]) or sent
     meets = st.get("meetings", [])
     title = _msg(sec, f"体制: 役割 {chart['roles']} つを会議体 {len(meets)} つでつなぐ。未決の箱 {chart['tbd']}・担当未定の役割 {len(chart['unassigned'])}")
     s = deck.add("図・表", title, covers=sec.get("covers"), detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"))

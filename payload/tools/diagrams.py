@@ -2845,13 +2845,13 @@ def _org_svg_parts(kind: str, v, w: float) -> list[tuple[str, str]]:
 
 def _org_svg_box(f: Fig, side: str, lines: list[tuple], x: float, y: float, w: float, h: float, *, strong: bool, box: dict) -> None:
     """体制図の 1 つの箱（名前と組の名前は太字の主、ほかは小さく灰色）。1 人の箱に短い呼び名があれば、全文の役割は title に置く。"""
-    p, tbd = box["people"][0], box["tbd"]
-    href = f"#id-{p.get('id')}"
+    p, tbd = (box["people"] or [{}])[0], box["tbd"]   # まとめた箱は人を持たない
     for kind, v in lines:
         if kind in ("name", "title"):
             f.note_long(v, w - 12, 11, p.get("id"))
     col = WARN if tbd else AC if strong else BD
-    f.add(f'<g class="org-box" data-side="{esc(side)}"><a href="{esc(href)}">')
+    href = f"#id-{p['id']}" if p.get("id") else ""
+    f.add(f'<g class="org-box" data-side="{esc(side)}">' + (f'<a href="{esc(href)}">' if href else ""))
     if len(box["people"]) == 1 and norm(p.get("label")) and norm(p.get("role")) != norm(p.get("label")):
         f.add(f"<title>{esc(reader(p.get('role')))}</title>")
     f.add(rect(x, y, w, h, fill=BG2, stroke=col, dash=tbd, sw=1.8 if strong else 1.3))
@@ -2860,7 +2860,8 @@ def _org_svg_box(f: Fig, side: str, lines: list[tuple], x: float, y: float, w: f
         main = kind in ("name", "title")
         cy += f.text(x + w / 2, cy, txt, size=11 if main else 9.5, weight=600 if main else 400, fill=T if main else M,
                      width=w - 12, anchor="middle", link=False)
-    f.add("</a>")
+    if href:
+        f.add("</a>")
     if tbd:
         f.add(tag(x + w - 4, y - 12, "TBD"))
     f.add("</g>")
@@ -2892,7 +2893,7 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
 
     def count(boxes: list) -> int:
         """枠の見出しの人数は、枠の中の箱の人数（2 つの箱にいる人は 1 度だけ数える）。"""
-        return _org.heads(list({str(p.get("id")): p for b in boxes for p in b["people"]}.values()))
+        return _org.heads(list({str(p.get("id")): p for b in boxes for p in [*b["people"], *b.get("folded", [])]}.values()))
 
     def min_w(boxes: list) -> float:
         """箱の幅の下限: 人の名前と組の名前の文節が途中で折れない幅。"""
@@ -2900,12 +2901,18 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
         words += [u.strip() for b in boxes for kind, v in _org.org_box_text(b) if kind == "title" for u in _lb.raw_units(v)]
         return max([80.0] + [_tw(w, 11) + 18 for w in words])
 
+    fit = lambda row: max(1, int((col_w - 20 + 10) // (min_w(row) + 10)))   # 1 行に並ぶ箱の数
+    upper = {(k, lv): fit(row) for k, (_, levels) in enumerate(sides) for lv, row in enumerate(levels[:2]) if row and len(row) > fit(row)}
+    if upper:   # 上の 2 段は 1 行に保つ（折ると、上下の線が下の行の箱の字を横切る）。並ばない箱は「ほか N 人」にまとめる
+        chart = _org.org_fold(chart, upper=upper, where="下の表")
+        sides = chart["sides"]
+
     plan, need = {}, [44.0, 44.0, 60.0]
     for k, (side, levels) in enumerate(sides):
         for lv, row in enumerate(levels):
             if not row:
                 continue
-            per = max(1, min(len(row), int((col_w - 20 + 10) // (min_w(row) + 10))))
+            per = min(len(row), fit(row))
             bw = min((col_w - 20 - 10 * (per - 1)) / per, max(210.0, min_w(row)) if lv < 2 or per == 1 else col_w)
             rows = [row[i:i + per] for i in range(0, len(row), per)]
             texts = [[_org.org_box_text(b) for b in r] for r in rows]
@@ -3040,10 +3047,10 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
     for side, ps in chart["others"].items():
         ybot += 8
         ybot += f.text(0, ybot, f"このほかの{side}の利用者: " + "・".join(_org.role_of(p) for p in ps), size=10, fill=M, width=W)
-    outside = sum(_org.heads(ps) for ps in chart["outside"].values())
+    outside = sum(len(ps) for side, ps in chart["outside"].items() if side != _org.UNSIDED)   # 所属の無い人は右の帯の箱
     if outside:
         ybot += 8
-        ybot += f.text(0, ybot, f"組に入っていない人: {outside} 人（下の表）", size=10, fill=M, width=W)
+        ybot += f.text(0, ybot, f"組に入っていない役割: {outside} つ（下の表）", size=10, fill=M, width=W)
     ybot = _org_svg_rows(f, chart, ybot + 18, W)
     y_right = ybot
     y = max(ybot, y_right) + 18

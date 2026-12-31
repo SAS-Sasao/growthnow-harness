@@ -515,6 +515,20 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>確認済の組が要確認に戻るのは、組の下流の文書の段より前の段にある起点の行の中身（注記の欄を除く）が、確認済にした時から変わったときだけである。設計の組（機能一覧・決定表など）は決定・要件の行、受け入れの組と単体テスト仕様の組は設計の行までを見る（受け入れのシナリオは ID の行を持たないので、シナリオの変更では戻らない）。比べ直すのは <code class="nw">--stage … --record</code> で段を回したときで、どの段を回しても、記録の確認済の組を全部、今の原本と比べる。変更を取り下げて元に戻した・起点の行を消した・ID を付け替えたときも戻る（下流は前の変更に合わせたままのため）。名前の対応表（<code class="nw">docs/00-project/renames.yaml</code>）で説明できる言い換えだけ・注記の欄だけの変化では戻らない。要確認と「後の段で確かめる」の組は、確認するまで段を回すたびに出力に出る（起点に出ない組も出る）。要件と同じ ID を設計の機能一覧が持つとき、設計の行だけを直すと、設計の組は戻らず、受け入れの組は要確認に戻る。単体テスト仕様の組は、設計の段を回すと「後の段で確かめる」に、受け入れか単体テスト仕様の段を回すと要確認に戻る。回す段より前の段の組（受け入れの段を回したときの設計の組など）は要確認に戻る。何も変えずに段を替えて回し直しても戻らない。</p>
 <p>決定（<code class="nw">decisions.yaml</code> の DC）の行を変えても、下流の組は出ない（下流は決定を根拠の欄でしか指さず、根拠の参照はたどらない）。<code class="nw">--stage</code> の出力に affects の先の ID が出るので、その ID を <code class="nw">--ids</code> で起点に足して下流を確かめる。</p>
 </details>
+<h3 id="s-追加開発-合意した後の変更の要求">追加開発（合意した後の変更の要求）</h3>
+<p>変更の番号（<code class="nw">CR-NNN</code>）1 つから、理由・前と後・影響・承認・反映した版までたどれる。人がするのは承認だけで、ほかは担当が進める。</p>
+<ol>
+<li>変更管理台帳に起こす。機能の決まりや原則が変わる件は、担当が中身のファイルを作る。</li>
+</ol>
+<p><code>bash
+   uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules:2   # 前の文を原本から写した雛形
+   uv run python tools/change_log.py show CR-001                             # 理由・前と後・影響・承認・反映した版</code></p>
+<ol start="2">
+<li>変更管理台帳の Excel（「CR-001 の中身」のシート）を発注元に見せ、日程と費用を合意する。</li>
+<li><strong>人が</strong> GitHub の Actions の「変更の承認」（<code class="nw">change-approve</code>）を、受託側と発注元で 1 回ずつ実行する。できた PR を main に入れる。</li>
+<li>担当が決定の記録・原本・影響の確認・凍結・実装の順に進め、台帳に反映した版を書く。</li>
+</ol>
+<p>承認が main に入る前に中身を原本へ移すと検査が止め（CH11）、承認した変更が原本に入っていなければ凍結もフェーズの締めも止まる（CH12）。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
 <p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 12・Skill 9・hooks 9・道具 16。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。</p>
 <p class="fig"><a href="./img/team-design.svg"><img src="./img/team-design.svg" alt="設計チームの構成の図" style="width:100%;height:auto"></a></p>
@@ -532,24 +546,34 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td data-label="コマンド"><code class="cc nw">/pj --until design</code></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/pj --until design</code></div></td>
 <td data-label="いつ">初回</td>
 <td data-label="備考"><div class="cw">設計まで回す</div></td>
 </tr>
 <tr>
-<td data-label="コマンド"><code class="cc nw">/design-team</code></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/design-team</code></div></td>
 <td data-label="いつ">直接起動</td>
 <td data-label="備考"><div class="cw">設計チームを編成する。ふだんは <code class="cc nw">/pj</code> から</div></td>
 </tr>
 <tr>
-<td data-label="コマンド"><code class="cc nw">/pj --mode 改訂</code></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/pj --mode 改訂</code></div></td>
 <td data-label="いつ">改訂</td>
 <td data-label="備考"><div class="cw">回答・議事録が来たとき（下の「2 回目以降（改訂）」）</div></td>
 </tr>
 <tr>
-<td data-label="コマンド"><code class="nw">gh workflow run spec-release</code></td>
+<td data-label="コマンド"><div class="cw"><code class="nw">gh workflow run spec-release</code></div></td>
 <td data-label="いつ">承認</td>
 <td data-label="備考"><div class="cw">仕様書を凍結する</div></td>
+</tr>
+<tr>
+<td data-label="コマンド"><div class="cw"><code>uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules</code></div></td>
+<td data-label="いつ">追加開発</td>
+<td data-label="備考"><div class="cw">変更の中身のファイルの雛形を作る</div></td>
+</tr>
+<tr>
+<td data-label="コマンド"><div class="cw">Actions の「変更の承認」（<code class="nw">change-approve</code>）</div></td>
+<td data-label="いつ">追加開発</td>
+<td data-label="備考"><div class="cw">変更 1 件の承認を記録する（人が起動する）</div></td>
 </tr>
 </tbody>
 </table>
@@ -749,6 +773,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>上の表の ID のうち、<code class="nw">DOC-D21</code>・<code class="nw">DOC-D23</code>・<code class="nw">DOC-T04</code> は詳細設計書・単体テスト仕様書の 1 件の見本である。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>
+<li>「変更の承認」（<code class="nw">change-approve</code>）を GitHub の上で起動すること（手元で、記録の中身と断る条件だけを試した）</li>
 <li><code class="nw">spec-release</code> の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結の範囲（<code class="nw">@FN</code> のタグからたどる）の取りこぼし</li>
 <li>設計チームの段と担当の表をこの頁に写していない（Skill の定義が正）</li>
 <li>見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る</li>

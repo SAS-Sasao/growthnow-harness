@@ -19,7 +19,7 @@ items:
     - FN-001
     documents:
     - DOC-R01
-    effort_days: 0   # 工数（社内だけ。客先と共有する台帳には出さない）
+    effort_days: 0   # 工数（人日。社内だけ。客先に渡す台帳の Excel には出さない）
     schedule_effect: ''   # 有 / 無
     schedule: ここに日程を書く
     cost_effect: ''   # 有 / 無
@@ -37,5 +37,42 @@ items:
   contract: ''   # 範囲内 / 追加費用
   contract_change: ''   # 要 / 不要（契約の条件〈納期・委託料・条項〉に影響するか）
   contract_signed_on: ''   # 変更契約の締結日（要のとき）
-  fixed_version: ''   # 反映した版（承認した変更だけ）
+  fixed_version: ''   # 反映した版（承認した変更だけ。例: spec/v3）
+  approved_file: ''   # 承認した変更の中身の指紋（workflow change-approve が書く。人も担当も書かない）
+  approved_commit: ''   # 承認した時点の commit（同上）
   source: ''   # 起票の元（指摘表の指摘・問合せ）
+id: CR-001
+base: ここに素の値を書く   # 基準にした版（凍結の版のタグ。まだ無ければ req/vN か commit）
+changes:   # 前と後
+- at: FN-001   # 番号。新しい機能は「新規」と書き、name に名前を書く（番号は承認の後に振る）
+  field: ここに項目を書く   # 欄（その番号の行の項目の名前）
+  before: ここにbeforeを書く   # 足すときは書かない。原本の文と全文が同じでなければ CH10
+  after: ここに後を書く   # 消すときは書かない
+master_values:   # 残す値と、今のマスタから出す値（あるときだけ）
+- at: EN-001
+  fk: ここに外部キーを書く
+  keep:
+  - ここに残す期間を書く
+  when: ここにいつを書く
+  reason: ここに理由を書く
+  live:
+  - ここにliveを書く
+principles:   # 守る原則との関わり。effect は 守る / 変える / 足す / やめる
+- at: FN-001
+  number: 0
+  effect: ここにeffectを書く
+  how: ここにどうを書く
+acceptance:   # 受け入れの条件
+- for:
+  - FN-001
+  given: ここにgivenを書く
+  when: ここにいつを書く
+  then: ここに結果を書く
+questions:   # 決めてほしいこと
+- ask: ここにaskを書く
+  propose: ここにproposeを書く
+  stops: ここにstopsを書く
+unchanged:   # 影響の一覧に出るが、変えない所
+- at:
+  - SC-01
+  reason: ここに理由を書く

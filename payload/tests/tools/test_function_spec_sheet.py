@@ -3,7 +3,9 @@
 決まり: 「。」の後は必ず改行する・「、」は 1 行に入らないときだけ・語の途中では折らない。文は 1 字も変えない。
 Excel の 1 行の高さの上限（409pt）を超える行は作らない。検査（visual_check の E10・E11）は、直した所だけを致命にする。
 """
+import pathlib
 import re
+import types
 
 import pytest
 
@@ -12,9 +14,11 @@ pytest.importorskip("budoux")
 
 from openpyxl import load_workbook
 
+import common_scan as UIP
 import design_books as DB
 import doc_layout as DL
 import func_design as FD
+import line_breaks as LB
 import visual_check as V
 
 LEAD = ("業務「受注」の機能を、目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外の順に言葉で説明する。"
@@ -125,6 +129,7 @@ def test_文は前後で_1_字も変わらない(tmp_path):
 
 
 def test_長い案件でも_どの行も_Excel_の上限を超えない(tmp_path):
+    """行の高さは仕上げ（finish の grow_wrapped_rows）が決め直すので、ここでは上限と中身の収まりだけを見る（書いた高さそのものは見ない）。"""
     long = "".join(f"{i} 番目の確認として、営業事務は受注の内容と与信の残りと販売許可を確かめてから確定する。" for i in range(1, 61))
     noperiod = "、".join(f"受注明細の {i} 番の項目" for i in range(1, 200))
     sp = dict(SP, data=long, rules=[long, noperiod], exceptions=[f"{noperiod} → {long}"])
@@ -239,3 +244,87 @@ def test_行を先に切る関数は_折った所の半角の空白も落とさ�
     t = "成果物の客先レビューの完了の条件: (1) 残り（完了・対応しない以外の指摘）が 0 件 (2) 重要度「高」の指摘は、直した後の再レビューで確認済み（確認日がある）"
     for width in range(24, 90):
         assert DL.hard_wrap(t, width).replace("\n", "") == t, width
+
+
+def test_新しい案件の_画面の型と共通部品の雛形は_そのまま検査に通る(tmp_path):
+    yaml = pytest.importorskip("yaml")
+    doc = yaml.safe_load((pathlib.Path(DB.__file__).parent.parent / "templates/standards/ui-parts.yaml").read_text(encoding="utf-8"))
+    m = types.SimpleNamespace(y={UIP.STEM: doc}, screen_details={}, openapi={}, name=lambda i: i)
+    bk = DB.Book("画面一覧", [("案件", "試し")], [], "")
+    DB.ui_sheets(bk, m, {"name": "画面の型と共通部品", "lead": "画面の型と共通部品を示す。"}, "")
+    p = tmp_path / "ui.xlsx"
+    bk.finish(p, "2026-12-31", "原本から作った。")
+    assert any("使いやすさ" in str(c.value) for ws in load_workbook(p) for row in ws.iter_rows() for c in row)   # 縦に並べた「項目・内容」の表がある
+    found, _ = issues(tmp_path, p)
+    assert [x for x in found if x[0] == "fatal"] == []
+
+
+# 1 列に入りきらない続きの語。道具が折るしかないので、書いた人は直せない
+LONG_WORDS = ["医療機関マスタメンテナンスアプリケーション", "クレジットカードオーソリゼーションサービス",
+              "高度管理医療機器等販売業貸与業許可の確認", "インターネットバンキングシステムメンテナンス"]
+
+
+def test_列に入らない長い語は_列の中で折り_検査は致命にしない(tmp_path):
+    p = build(tmp_path, dict(SP, relations=[f"{w}: 受け渡しの内容を読む" for w in LONG_WORDS]))
+    heads = [r[0] for r in dict(records(sheet(p)))["他の機能との関わり"]]
+    assert [h.replace("\n", "") for h in heads] == LONG_WORDS
+    assert all(LB.zen(line) <= 16 for h in heads for line in h.split("\n")), heads
+    found, _ = issues(tmp_path, p)
+    assert [x for x in found if x[1] in ("E10", "E11")] == []
+
+
+def test_列に入る語の途中の改行は_折った所が長い語でも知らせる(tmp_path):
+    p = build(tmp_path, dict(SP, relations=[f"{LONG_WORDS[0]}: 受注明細の内容を読む"]))
+    wb = load_workbook(p)
+    ws = wb["1.機能仕様"]
+    body = next(c for row in ws.iter_rows(min_row=5) for c in row if c.value == "受注明細の内容を読む")
+    body.value = "受注明\n細の内容を読む"
+    wb.save(p)
+    found, _ = issues(tmp_path, p)
+    assert ("fatal", "E10", f"シート「1.機能仕様」 {body.coordinate}") in found
+
+
+def test_URL_は_1_行に入れば割らず_長いときは斜線の後で折る(tmp_path):
+    short = "https://www.nta.go.jp/taxes/keigen.htm"
+    long = "https://www.example.co.jp/" + "/".join(f"section-{i}-of-the-guide" for i in range(1, 9))
+    rules = [f"税率の区分は国税庁の案内の頁を読んで決め、年に 1 度の見直しの前に確かめる {short}",
+             f"接続の仕様は次の頁を見る {long} を読んでから登録する"]
+    p = build(tmp_path, dict(SP, rules=rules))
+    cells = [v for _, v in texts(sheet(p)) if "http" in v or "section-" in v]
+    assert len(cells) == 2
+    assert any(short in line for line in cells[0].split("\n")), cells[0]
+    for line, after in zip(cells[1].split("\n"), cells[1].split("\n")[1:]):
+        if "section-" in after.split("/")[0]:   # URL の途中で折った行の前は、斜線で終わる
+            assert line.rstrip().endswith("/"), cells[1]
+    assert not any(x.rstrip().endswith("https:") for x in cells[1].split("\n"))
+    assert [c.replace("\n", "") for c in cells] == rules
+    found, _ = issues(tmp_path, p)
+    assert [x for x in found if x[1] in ("E10", "E11")] == []
+
+
+def test_項目の列と見出しは_内容の列と同じ字下げ(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    cells = [ws["A4"], ws["B4"]] + [ws.cell(r, 1) for r in range(5, ws.max_row + 1) if ws.cell(r, 1).value]
+    assert {(c.alignment.indent, c.alignment.horizontal) for c in cells} == {(DB.ST.excel_pad(), "left")}
+
+
+def test_折った所の半角の空白を落とさない(tmp_path):
+    head = "EDI の注文の与信の確かめで、同じ請求先の受注を画面で同時に登録・承認していて 5 秒待っても始められない"
+    ws = sheet(build(tmp_path, dict(SP, exceptions=[f"{head} → 次の回に取り直す"])))
+    cell = dict(records(ws))["例外"][0][0]
+    assert "\n" in cell and cell.replace("\n", "") == head, repr(cell)
+
+
+def test_等号で始まる文は_数式にしない(tmp_path):
+    ws = sheet(build(tmp_path, dict(SP, rules=["=SUM(A1) と書かれた欄は、そのまま文字で残す", "=A2"])))
+    cells = [c for row in ws.iter_rows(min_row=5) for c in row if str(c.value).startswith("=")]
+    assert len(cells) == 2 and all(c.data_type == "s" for c in cells)
+
+
+def test_手順の文が空なら_番号の隣に横線を出す(tmp_path):
+    ws = sheet(build(tmp_path, dict(SP, flow=["受ける", {"id": "F9", "step": ""}])))
+    assert dict(records(ws))["処理の流れ"] == [["F1", "受ける"], ["F9", DB.EMPTY]]
+
+
+def test_括弧の途中から始まる升は_括弧の中の句点を改行の漏れにしない():
+    assert LB.cell_breaks("取り消し済なら不可。確認中は返さない）の結果を返す")[1] == []

@@ -51,36 +51,36 @@ text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",s
 <path class="l d" d="M724,118 L724,138"/>
 <text x="536" y="155" font-size="12" text-anchor="start" class="m">不合格・差し戻しは直す</text>
 <text x="236" y="172" font-size="13" text-anchor="start" class="b">チームの順（選んだ範囲まで続けて進む）</text>
-<g class="bx" data-n="PJ 管理"><rect class="box" x="236" y="184" width="86" height="64" rx="6"/>
-<text x="279" y="204.04" font-size="14" text-anchor="middle" class="b">PJ 管理</text>
-<text x="279" y="222.04" font-size="12" text-anchor="middle" class="m">/pm-team</text>
-<text x="279" y="239.04" font-size="12" text-anchor="middle" class="m">計画書・WBS</text>
+<g class="bx" data-n="PJ 管理"><rect class="box" x="236" y="184" width="84" height="64" rx="6"/>
+<text x="278" y="204.04" font-size="14" text-anchor="middle" class="b">PJ 管理</text>
+<text x="278" y="222.04" font-size="12" text-anchor="middle" class="m">/pm-team</text>
+<text x="278" y="239.04" font-size="12" text-anchor="middle" class="m">計画書・WBS</text>
 </g>
-<path class="l" d="M322,216 L335,216" marker-end="url(#ar)"/>
-<g class="bx" data-n="マイグレーション"><rect class="box" x="336" y="184" width="114" height="64" rx="6"/>
-<text x="393" y="204.04" font-size="14" text-anchor="middle" class="b">マイグレーション</text>
-<text x="393" y="222.04" font-size="12" text-anchor="middle" class="m">/mig-team</text>
-<text x="393" y="239.04" font-size="12" text-anchor="middle" class="m">移行のある案件</text>
+<path class="l" d="M320,216 L333,216" marker-end="url(#ar)"/>
+<g class="bx" data-n="マイグレーション"><rect class="box" x="334" y="184" width="116" height="64" rx="6"/>
+<text x="392" y="204.04" font-size="14" text-anchor="middle" class="b">マイグレーション</text>
+<text x="392" y="222.04" font-size="12" text-anchor="middle" class="m">/mig-team</text>
+<text x="392" y="239.04" font-size="12" text-anchor="middle" class="m">移行のある案件</text>
 </g>
 <path class="l" d="M450,216 L463,216" marker-end="url(#ar)"/>
-<g class="bx" data-n="要件定義"><rect class="box" x="464" y="184" width="88" height="64" rx="6"/>
-<text x="508" y="204.04" font-size="14" text-anchor="middle" class="b">要件定義</text>
-<text x="508" y="222.04" font-size="12" text-anchor="middle" class="m">/req-team</text>
-<text x="508" y="239.04" font-size="12" text-anchor="middle" class="m">要件定義書</text>
+<g class="bx" data-n="要件定義"><rect class="box" x="464" y="184" width="86" height="64" rx="6"/>
+<text x="507" y="204.04" font-size="14" text-anchor="middle" class="b">要件定義</text>
+<text x="507" y="222.04" font-size="12" text-anchor="middle" class="m">/req-team</text>
+<text x="507" y="239.04" font-size="12" text-anchor="middle" class="m">要件定義書</text>
 </g>
-<path class="l" d="M552,216 L565,216" marker-end="url(#ar)"/>
-<g class="bx" data-n="設計"><rect class="box" x="566" y="184" width="100" height="64" rx="6"/>
-<text x="616" y="204.04" font-size="14" text-anchor="middle" class="b">設計</text>
-<text x="616" y="222.04" font-size="12" text-anchor="middle" class="m">/design-team</text>
-<text x="616" y="239.04" font-size="12" text-anchor="middle" class="m">設計書・テスト</text>
+<path class="l" d="M550,216 L563,216" marker-end="url(#ar)"/>
+<g class="bx" data-n="設計"><rect class="box" x="564" y="184" width="100" height="64" rx="6"/>
+<text x="614" y="204.04" font-size="14" text-anchor="middle" class="b">設計</text>
+<text x="614" y="222.04" font-size="12" text-anchor="middle" class="m">/design-team</text>
+<text x="614" y="239.04" font-size="12" text-anchor="middle" class="m">設計書・テスト</text>
 </g>
-<path class="l" d="M666,222 L711,222" marker-end="url(#ar)"/>
-<g class="p" transform="translate(678,188) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
-<text x="689" y="264" font-size="12" text-anchor="middle" class="m">設計の承認</text>
-<g class="bx" data-n="実装"><rect class="box" x="712" y="184" width="110" height="64" rx="6"/>
-<text x="767" y="204.04" font-size="14" text-anchor="middle" class="b">実装</text>
-<text x="767" y="222.04" font-size="12" text-anchor="middle" class="m">/build-loop</text>
-<text x="767" y="239.04" font-size="12" text-anchor="middle" class="m">コード・エビデンス</text>
+<path class="l" d="M664,222 L709,222" marker-end="url(#ar)"/>
+<g class="p" transform="translate(676,188) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="687" y="264" font-size="12" text-anchor="middle" class="m">設計の承認</text>
+<g class="bx" data-n="実装"><rect class="box" x="710" y="184" width="112" height="64" rx="6"/>
+<text x="766" y="204.04" font-size="14" text-anchor="middle" class="b">実装</text>
+<text x="766" y="222.04" font-size="12" text-anchor="middle" class="m">/build-loop</text>
+<text x="766" y="239.04" font-size="12" text-anchor="middle" class="m">コード・エビデンス</text>
 </g>
 <path class="l" d="M822,222 L867,222" marker-end="url(#ar)"/>
 <g class="p" transform="translate(834,188) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>

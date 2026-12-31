@@ -62,7 +62,7 @@
 | 4 | 案件・PM | **[要件定義チーム](./guide-req.md)**: 要件定義書一式を作る | `/req-team` |
 | 5 | 案件・PM | **[人が確かめる](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認)**: 要件定義が一通りできたか。足りなければ設計チームは止まる。客先の承認の記録を残したいときだけ、タグ `req/vN` を打つ（Actions の `req-release`） | `uv run python tools/spec_check.py --ready design` |
 | 6 | 案件・設計の担当 | **[設計チーム](./guide-design.md)**: 基本設計・詳細設計・テストの仕様を作る | `/design-team` |
-| 7 | GitHub・PM と業務の担当 | **[人が承認する](./guide-design.md#s-仕様書の承認と凍結)**: 設計を承認し、仕様書を凍結する（実装が読む版を固定する。タグ `spec/vN`）。越えるまで実装は始まらない | Actions の `spec-release` |
+| 7 | GitHub・設計の担当・PM・業務の担当 | **[人が承認する](./guide-design.md#s-仕様書の承認と凍結)**: 設計を承認し、仕様書を凍結する（実装が読む版を固定する。タグ `spec/vN`）。越えるまで実装は始まらない | Actions の `spec-release` |
 | 8 | 案件・Actions | **[実装チーム](./guide-build.md)**: 開発の環境を用意し、テスト → 実装 → レビュー → エビデンスの輪を回す | Issue にラベル `loop:run`（手元なら `/build-loop`） |
 | 9 | GitHub・PM | **[人が承認する](./guide-build.md)**: 受入（できた物を確かめて受け取る）。画面を通す試験のエビデンスを見て決める | PR の承認 |
 | 10 | インフラ・インフラの担当 | **[インフラのチーム](./guide-infra.md)**: 環境の設計と IaC を書き、plan をレビューする | `/infra-team` |
@@ -182,11 +182,12 @@ Actions で実装のループを回すなら、[Claude の GitHub App](https://g
 | リポジトリ | environment | 決めること |
 |---|---|---|
 | アプリ | `poc`・`production` | 承認する人と、反映してよい枝（`main` だけ） |
-| インフラ | `poc`・`production` | `production` に承認する人 |
+| インフラ | `poc`・`production` | `production` に承認する人。設定が無いと、変数がそろった後の AWS への反映は、承認を待たず main へのマージで動く |
 
 <div class="check" markdown="1">
 
-- アプリの設定は、案件のリポジトリで `uv run python tools/publish_keys.py` を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない
+- アプリの設定は、案件のリポジトリで `uv run python tools/publish_keys.py --target poc`（AWS は `--target aws`）を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない
+- 上のコマンドは、environment の secret と変数がそろっているかを見ない。GitHub の設定の画面で、表の名前と比べる
 - 承認する人を置けるかは、GitHub のプランと公開範囲で違う。設定の手順と、置けないときの代わりは、案件の `.claude/HARNESS.md` の「脅威の見方」にある
 
 </div>
@@ -277,29 +278,38 @@ claude --model opus
 **2. 要件定義まで回す**（PJ 管理チームから始まる）
 
 ```claude 案件のリポジトリ
-/pj --mode 初回 --until req --input {RFP のパス}
+/pj --mode 初回 --until req --input {RFP のパス} --limit 180
 ```
+
+`--limit` は上限の時間（分）である。付けないと、始めに聞かれる。移行のある案件では、現行のソースの一式の場所（`..` を含まない絶対パス）も要る。場所が分からないと、マイグレーションチームは後に回る。
 
 チームごとに出るドラフトの PR を読む。直したい所は `/doc-talk` で話して直し、よければマージする。見る所は[要件定義の確かめ](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認)にある。
 
-**3. 設計を回す**（要件定義は済んだので、設計チームだけを呼ぶ）
+**3. 設計を回す**
 
 ```claude 案件のリポジトリ
-/design-team --mode 初回
+進めて
 ```
 
-要件定義に足りない物があれば、始めに見せて止まる。終わったら、[設計](./guide-design.md#s-設計)のドラフトの PR を読み、よければマージする。
+案件リードが、要件定義がそろったかを確かめ、WBS に設計から後の仮の行を作り、設計チームを呼ぶ。足りない物があれば、設計は始まらず、先に要件定義を直す。仮の行の日付と担当を頼まれたら、割り振る。終わったら、[設計](./guide-design.md#s-設計)のドラフトの PR を読む。まだマージしない。
 
 **4. 設計を承認する**（仕様書を凍結する）
 
-作業のブランチで承認の検査を回し、エラーを 0 件にしてから、記録を足す。
+設計の PR のブランチで承認の検査を回し、エラーを 0 件にする。通ったら、記録を同じ PR に足してからマージする。
 
-```bash 案件のリポジトリ
+```bash 案件のリポジトリ（設計の PR のブランチ）
 uv run python tools/spec_check.py --release spec
 uv run python tools/spec_check.py --release spec --record-gate spec/v1
+git add docs/00-project/gate-log.yaml
+git commit -m "docs: 設計の承認の記録（spec/v1）"
+git push origin HEAD
 ```
 
-足した記録を PR で `main` に入れてから、Actions の `spec-release` を動かす。タグ `spec/v1` が付けば、設計の承認は終わりである。
+PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを見る。無いままマージすると、承認の記録が `main` に入らない。あれば「Ready for review」を押し、マージする。
+
+記録を足した後に設計を直したら、検査からやり直す。
+
+設計の担当、PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。タグ `spec/v1` が付けば、設計の承認は終わりである。
 
 ```bash 案件のリポジトリ
 gh workflow run spec-release -f version=1

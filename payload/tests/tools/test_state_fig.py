@@ -70,7 +70,15 @@ def big(n_main, n_side, extra=0):
 
 
 LONG = "医療機関の担当者が預託在庫の棚でバーコードを読み取り、数量とロット番号を確かめてから登録の釦を押した"
+ORDER13 = ["登録", "保留", "確定", "出荷指示済", "一部出荷", "出荷確定", "検収済", "請求確定", "督促中", "入金済", "返品確定", "返金済", "取り消し"]
+MAIN13 = ["登録", "確定", "出荷指示済", "出荷確定", "検収済", "請求確定", "入金済"]
+# 段階 2 の「返金済」「返品確定」へ、段階 1 の「取り消し」「一部出荷」からも移る
+TRS13 = [t for t in TRS9 if t[:2] != ("出荷確定", "請求確定")] + [
+    ("出荷確定", "検収済", "検収を受けた"), ("検収済", "請求確定", "締めで請求書に載せた"), ("請求確定", "入金済", "入金を消し込んだ"),
+    ("請求確定", "督促中", "支払の期限を過ぎた"), ("督促中", "入金済", "遅れた入金を消し込んだ"), ("返品確定", "返金済", "返金した"),
+    ("入金済", "返品確定", "入金の後の返品を登録した"), ("取り消し", "返金済", "前受け金を返した"), ("一部出荷", "返品確定", "返品を登録した")]
 CASES = {
+    "段階をまたぐ": st(ORDER13, TRS13, main=MAIN13),
     "3つ": st(["締め確定", "発行確定", "取り消し"], [(START, "締め確定", "締め日に締めた"), ("締め確定", "発行確定", "請求書を出し、発行の知らせを送った"),
               ("締め確定", "取り消し", "発行の前に誤りが見つかった"), ("発行確定", "取り消し", "発行の後に誤りが見つかった")], main=["締め確定", "発行確定"]),
     "9つ_欄あり": st(ORDER9, TRS9, main=MAIN9),
@@ -751,3 +759,100 @@ def test_覚える鍵に表の中身を入れる():
     first, second = SF.sheets(model(a), W, H), SF.sheets(model(b), W, H)
     assert first[0]["rows"] != second[0]["rows"]
     assert any("取り下げた" in str(c) for r in second[0]["rows"] for c in r)
+
+
+# ---------------------------------------------------------------- 段階の枚の、ほかの段階から入る遷移（backlog 604 の①）
+def _own(shs):
+    """段階の枚ごとの、自分の状態（破線の箱でないもの）。"""
+    return [[b["state"] for b in x["boxes"] if b["role"] != "ghost"] for x in shs if x["kind"] == "stage"]
+
+
+def _ghosts(sh):
+    return {b["state"]: flat(b["lines"]) for b in sh["boxes"] if b["role"] == "ghost"}
+
+
+def _from_word(sh):
+    return [flat(t["lines"]) for t in sh["labels"] if re.fullmatch(r"段階[\d・]+から", flat(t["lines"]))]
+
+
+def _twice_back():
+    """段階 2 の最初の状態（契約済）へ、段階 1 と段階 3 の両方から移る対象。"""
+    s = CASES["27_48"]
+    return dict(s, transitions=s["transitions"] + [{"from": "保管済", "to": "契約済", "trigger": "やり直しになった"}])
+
+
+def test_段階の枚には_ほかの段階から入る遷移を_元の状態の破線の箱から描く():
+    m = model(CASES["段階をまたぐ"])
+    shs = SF.sheets(m, W, H)
+    assert [x["kind"] for x in shs] == ["overview", "stage", "stage"]
+    second = shs[2]
+    assert _ghosts(second) == {"取り消し": "取り消し（段階1）", "一部出荷": "一部出荷（段階1）"}
+    said = {(ln["from"], ln["to"]): flat(next(t["lines"] for t in second["labels"] if t["id"] == ln["id"]))
+            for ln in second["lines"] if ln["from"] in _ghosts(second)}
+    assert said == {("取り消し", "返金済"): "前受け金を返した", ("一部出荷", "返品確定"): "返品を登録した"}
+    assert ("ghost", "ほかの段階の状態") in SF.legend(m, second)
+    assert hits(second) == [] and overlaps(second) == [] and SF.problems(second) == []
+    # 段階 1 の枚は入ってくる元が無いので、破線の箱は行き先だけ
+    assert set(_ghosts(shs[1])) == {"出荷確定", "返金済", "返品確定"}
+
+
+@pytest.mark.parametrize("name", ["段階をまたぐ", "27_48", "27_欄なし", "2段階から戻る"])
+def test_段階の枚に入る遷移は_抜けなく描かれ_本数は元の段階で1回だけ数える(name):
+    m = model(_twice_back() if name == "2段階から戻る" else CASES[name])
+    shs = SF.sheets(m, W, H)
+    own = _own(shs)
+    where = {s: k for k, g in enumerate(own) for s in g}
+    total = 0
+    for i, sh in enumerate(shs[1:]):
+        led = bool(_from_word(sh))      # 左端の「段階 n から」は、普段の流れの最初の状態へ入る遷移を受け持つ
+        want = {(e["from"], e["to"]) for e in m["edges"]
+                if e["from"] != START and where[e["from"]] != i and where[e["to"]] == i and not (led and e["to"] == sh["main"][0])}
+        total += len(want)
+        assert want <= {(ln["from"], ln["to"]) for ln in sh["lines"]}, sh["name"]
+        assert hits(sh) == [] and overlaps(sh) == [] and SF.problems(sh) == [], sh["name"]
+    assert total
+    assert sum(ln["count"] for x in shs[1:] for ln in x["lines"]) == len(m["edges"])
+
+
+def test_左端の段階nからは_入ってくる段階を全部出す():
+    shs = SF.sheets(model(_twice_back()), W, H)
+    assert _from_word(shs[2]) == ["段階1・3から"]
+    assert _from_word(shs[3]) == ["段階2から"]
+
+
+def test_入る遷移を足しても_枚の数と段階の分け方は変わらない():
+    assert [len(g) for g in _own(SF.sheets(model(CASES["27_48"]), W, H))] == [6, 7, 7, 7]
+    assert [len(g) for g in _own(SF.sheets(model(_twice_back()), W, H))] == [6, 7, 7, 7]
+    assert [sorted(g) for g in _own(SF.sheets(model(CASES["段階をまたぐ"]), W, H))] == [
+        sorted(["登録", "保留", "確定", "出荷指示済", "一部出荷", "取り消し"]),
+        sorted(["出荷確定", "検収済", "請求確定", "督促中", "入金済", "返品確定", "返金済"])]
+
+
+def test_入る遷移が置けないときは_今の形のままにして_描いていないことを知らせる(monkeypatch):
+    real = SF._layout
+
+    def no_arrivals(g, w, h):
+        if any(g["nodes"][e["from"]]["role"] == "ghost" for e in g["edges"]):
+            return None
+        return real(g, w, h)
+    monkeypatch.setattr(SF, "_layout", no_arrivals)
+    monkeypatch.setattr(SF, "_MEMO", {})
+    m = model(CASES["段階をまたぐ"])
+    shs = SF.sheets(m, W, H)
+    assert [x["kind"] for x in shs] == ["overview", "stage", "stage"]
+    assert _ghosts(shs[2]) == {} and sum(ln["count"] for x in shs[1:] for ln in x["lines"]) == len(m["edges"])
+    [note] = SF.fit_notes(m, shs)
+    assert "取り消し → 返金済" in note["text"] and "一部出荷 → 返品確定" in note["text"] and "段階 2" in note["text"]
+
+
+def test_HTML_の段階の図にも_ほかの段階から入る遷移を描く():
+    html = dg.render_figure("states", {"business-requirements": doc(CASES["段階をまたぐ"])}, doc_id="T")
+    second = re.findall(r"<figure.*?</figure>", html, re.S)[2]
+    assert second.count("（段階 1）") == 2
+    assert "<title>取り消し → 返金済: 前受け金を返した</title>" in second and "<title>一部出荷 → 返品確定: 返品を登録した</title>" in second
+    assert "ほかの段階の状態" in second
+
+
+def test_検査は段階をまたぐ対象を_道具の誤りにしない(tmp_path):
+    _case(tmp_path, doc(CASES["段階をまたぐ"]))
+    assert [i["msg"] for i in _p3(tmp_path, None) if i["level"] == "error"] == []

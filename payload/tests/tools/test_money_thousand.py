@@ -1,7 +1,9 @@
 """費用の金額は千円で書く（553）。
 
 決まり（了承した見本）: 千円未満は切り捨て、消費税と税込の正確な円は注に残す。文・題・図は「9,808（千円）」、表は列名か右上に「千円」を
-1 回書き升は数だけ。税込の行が入る表の列名は「金額（千円）」。単価・単金と客先の業務の金額は円のまま。計算（千円の切り上げ）は変えない。
+1 回書き升は数だけ。税込の行が入る表の列名は「金額（千円）」。1 人日の単価・単金と客先の業務の金額は円のまま。費用の表の「単価」の列は、
+その表の単価が全部 1,000 円の倍数なら千円、1 つでも端数があれば列の全部を円のまま（1 つの列に 2 つの単位を混ぜない）。
+計算（千円の切り上げ）は変えない。
 """
 import ast
 import copy
@@ -143,7 +145,7 @@ def test_PJ_計画書のスライドは_題も表も図も千円(tmp_path):
 
     cost = next(s for s in deck if s["title"].startswith("ランニング"))["tables"][0]
     assert cost[0][5:7] == ["月額（千円）", "年額（千円）"]
-    assert cost[1][3] == "90,000 円"                                     # 単価は円のまま
+    assert cost[1][3] == "90（千円）"                                    # 単価が全部 1,000 円の倍数の表は千円
     assert cost[1][5:7] == ["180", "2,160"]
 
     tco = next(s for s in deck if s["title"].startswith("総額"))
@@ -198,11 +200,38 @@ def test_規模からの算出の節も千円():
     assert yen_amounts(lead) == [] and all(re.fullmatch(r"[\d,]+", r[-1]) for r in rows)
 
 
-def test_PJ_計画書の_HTML_の費用の一覧は_金額が千円で単価は円():
+def test_PJ_計画書の_HTML_の費用の一覧は_金額も単価も千円():
     text = R.body_html("docs/01-requirements/04-plan/estimate.yaml", {"costs": copy.deepcopy(EST["costs"])})
-    assert "金額（千円）" in text and "単価（円）" in text
-    assert big_yen(plain(text)) == [] and "90000" in plain(text).replace(",", "")
+    assert "金額（千円）" in text and "単価（千円）" in text and "単価（円）" not in text
+    assert big_yen(plain(text)) == [] and "90000" not in plain(text).replace(",", "")
     assert re.search(r"(?<!\d)2,?001(?!\d)", plain(text))
+
+
+def _fraction_costs(**extra):
+    """単価の 1 つに千円未満の端数がある費用。端数の無い行が並んでいても、列の全部を円のままにする。"""
+    return dict(EST, costs=[dict(EST["costs"][0], unit_price=90500, amount=181000),
+                            {"id": "CT-03", "item": "監視", "category": "クラウド利用料", "env": "本番", "kind": "月額", "unit_price": 40000,
+                             "quantity": 1, "unit": "式", "amount": 40000, "basis": "試し", **extra}, EST["costs"][1]])
+
+
+def test_単価に端数がある表のスライドは_単価の列の全部が円(tmp_path):
+    cost = next(s for s in _deck(tmp_path, "p01", _fraction_costs()) if s["title"].startswith("ランニング"))["tables"][0]
+    assert [r[3] for r in cost[1:3]] == ["90,500 円", "40,000 円"]
+    assert cost[1][5:7] == ["181", "2,172"]                                # 金額の列は千円のまま
+
+
+def test_単価に端数がある費用の一覧は_単価の列が円のまま():
+    text = R.body_html("docs/01-requirements/04-plan/estimate.yaml", {"costs": copy.deepcopy(_fraction_costs()["costs"])})
+    assert "単価（円）" in text and "単価（千円）" not in text and "金額（千円）" in text
+    assert "90500" in plain(text).replace(",", "") and "40000" in plain(text).replace(",", "")
+
+
+@pytest.mark.parametrize("prices, thousand", [([90000, 250000], True), ([90000, 250500], False), ([0.025, 60000], False),
+                                              ([90000, "TBD", None], True), (["TBD", None], False)])
+def test_単価の列を千円にするのは_数の単価が全部_1000_円の倍数のときだけ(prices, thousand):
+    rows = [{"unit_price": p} if p is not None else {} for p in prices]
+    assert estimate.price_in_sen(rows) is thousand
+    assert estimate.price_in_sen(rows + [{"unit_price": 60000, "currency": "USD"}]) is False   # ドルの行がある列は換えない
 
 
 def test_インフラの費用の月額は_列名に千円を書き升は数だけ(tmp_path):

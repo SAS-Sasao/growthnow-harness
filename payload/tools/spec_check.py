@@ -2155,10 +2155,12 @@ def check_estimate_basis(repo: "Repo", rep: Report):
         return
     if empty(sb.get("change_note")):
         rep.warn("K4", where, "見積の前提に、承認の後に増える画面・機能の扱い（会議体で認識を合わせ、変更管理台帳で管理し、追加の費用になる場合がある旨。change_note）が無い")
+    import plan_review
+    replan = plan_review.scope_moved(repo.root) if (repo.root / plan_review.FILE).exists() else {}   # 承認した前提のまま一覧が変わった単位は、計画の見直し（PV4）が言う
     for r in estimate.size_rows(doc):
         u = _s(r.get("unit"))
         held = estimate.num(r.get("count"))
-        if u in counted and held is not None and held != counted[u][0]:
+        if u in counted and u not in replan and held is not None and held != counted[u][0]:
             rep.warn(
                 "K4", where, f"見積の前提の{u}の数 {held:g} が、{counted[u][1]}の件数 {counted[u][0]} と食い違う（estimate.py sizes --update で数え直す）")
         if r.get("override") is not None and empty(r.get("reason")):

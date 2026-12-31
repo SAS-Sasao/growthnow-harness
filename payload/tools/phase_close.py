@@ -155,7 +155,8 @@ def phase_docs(root: pathlib.Path, phase: dict) -> list[dict]:
     import tailor
     name = _s(phase.get("name"))
     cat = tailor.annotate(root, _load(root, "docs/documents.yaml"))
-    mine = lambda d: _s(d.get("phase") or d.get("stage")) in name or _s(d.get("stage")) == name   # noqa: E731
+    words = [w for w in re.split(r"[・／/、,と]", name) if len(w) >= 2]   # 「設計・実装」のように束ねた名前は、分けた語が成果物の工程（基本設計）に入るかで見る
+    mine = lambda d: (p := _s(d.get("phase") or d.get("stage"))) in name or _s(d.get("stage")) == name or any(w in p for w in words)   # noqa: E731
     return [d for d in review_sheet.targets(cat) if name and _s(d.get("phase") or d.get("stage")) and mine(d)]
 
 
@@ -168,6 +169,8 @@ def _reviews(root: pathlib.Path, phase: dict, today: dt.date | None = None) -> t
 
 def docs_result(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[str, str]:
     docs, data = _reviews(root, phase, today)
+    if not docs:
+        return RESULTS[3], "このフェーズには、レビュー指摘表で確かめる成果物が無い"
     ids = {_s(d["id"]) for d in docs}
     seen = [q for q in data["quality"] if q["did"] in ids]
     if not seen:
@@ -193,7 +196,7 @@ def review_results(root: pathlib.Path, phase: dict, today: dt.date) -> dict[str,
         out["予定と実績"] = (MET, f"承認した計画（第 {base['version']} 版）からの遅れは、見直しの線を越えていない")
     else:
         out["予定と実績"] = (MET, "見直しの線を越えた分は、計画の見直しに起こしてある") if PV.fresh(root, today) else (UNMET, "。".join(over))
-    row = next((r for r in reversed(PV.reviews(root)) if r.get("trigger") == PV.TRIGGERS[0] and _s(phase.get("id")) in map(_s, r.get("refs") or [])), None)
+    row = next((r for r in reversed(PV.live(root)) if r.get("trigger") == PV.TRIGGERS[0] and _s(phase.get("id")) in map(_s, r.get("refs") or [])), None)
     if row is None:
         out["計画の見直し"] = (UNMET, "このフェーズの終わりに計画を見直した記録が無い")
     elif row.get("result") == PV.KEEP:

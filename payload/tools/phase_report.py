@@ -92,7 +92,9 @@ def _documents(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[list[di
         rows.append({"doc": "", "name": f"ほかの成果物 {rest} 種" if len(rows) else f"このフェーズの成果物 {rest} 種", "version": UNKNOWN, "total": "", "open": "", "approved_on": ""})
     if bad:
         return rows, (UNMET, f"{len(bad)} 件", f"{'・'.join(r['name'] for r in bad[:3])}のレビューが終わっていない")
-    if rest or not docs:
+    if not docs:
+        return rows, (OUT, "—", "このフェーズには、レビューする成果物が無い")
+    if rest:
         return rows, (UNKNOWN, "—", f"レビューの記録が無い成果物が {rest} 種ある" if len(rows) > 1 else "レビューの記録が無い")
     return rows, (MET, "0 件", f"下の「成果物」の指摘 {total} 件が完了")
 
@@ -115,14 +117,14 @@ def _carried(root: pathlib.Path, plan: dict, phase: dict) -> tuple[list[dict], i
 def _schedule(root: pathlib.Path, plan: dict, phase: dict) -> list[dict]:
     """このフェーズの中の区切り（里程標）。予定は承認した計画（無ければ今の計画）、実績は里程標の actual か、フェーズゲートの承認の日。"""
     import revisions as RV
-    base = {m["name"]: m["date"] for m in PV.baseline(root).get("milestones") or []}
+    base = {k: m["date"] for k, m in PV._nth(PV.baseline(root).get("milestones") or []).items()}
     off, leaves = PV._holidays(plan), PC.wbs_leaves(plan, PC._numbers(phase))
     starts = [r["ps"] for r in leaves if r.get("ps")]
     first = min(starts).isoformat() if starts else _s(phase.get("start"))
     gate, out = _s(phase.get("gate")), []
-    for m in PV._rows(plan, "milestones"):
-        name = _s(m.get("name"))
-        due = base.get(name) or _s(m.get("date"))
+    for key, m in PV._nth(PV._rows(plan, "milestones")).items():
+        name = key[0]
+        due = base.get(key) or _s(m.get("date"))
         if not PV._date(due) or due < first or due[:7] > (_s(phase.get("end")) or due)[:7]:
             continue
         actual = _s(m.get("actual"))

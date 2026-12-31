@@ -10,6 +10,7 @@
   uv run python tools/plan_review.py propose --id 2                          # 起こした案の写しを、今の計画で取り直す（承認の前だけ）
   uv run python tools/plan_review.py approve 2 --side 発注元 --by 会議体か人 --on YYYY-MM-DD       # 人の承認を記録する
   uv run python tools/plan_review.py sign 2 --on YYYY-MM-DD                  # 変更契約の締結日を記録する
+  uv run python tools/plan_review.py withdraw 2 --by 会議体か人 --on YYYY-MM-DD --reason "…"        # 断られた案・承認の途中で変える案を取り下げる（記録は残る）
 
 道具は、金額と日付を決めない（PJ 計画と見積の原本に人が書いた値を写すだけ）。承認も埋めない（人が承認した後に、その記録として打つ。
 AI の判断で打たない）。差は原本に書かず、写しと写しから毎回出す。理由・ほかの案・決めてほしいこと・契約の変更の要否は人が書く。
@@ -101,7 +102,17 @@ def _source(root: pathlib.Path, name: str) -> dict:
 
 
 def reviews(root: pathlib.Path) -> list[dict]:
-    return _rows(_load(root / FILE), "reviews")
+    return [r for r in _rows(_load(root / FILE), "reviews") if not _sample(r)]
+
+
+def _sample(r: dict) -> bool:
+    """空の原本（templates/blank/）の例の行か。写して始めた案件で、起こした見直しに数えない。"""
+    return _s(r.get("trigger")).startswith("ここに") and _s(r.get("reason")).startswith("ここに")
+
+
+def live(root: pathlib.Path) -> list[dict]:
+    """取り下げていない見直し。見直した記録があるかは、これで見る。"""
+    return [r for r in reviews(root) if not withdrawn(r)]
 
 
 def review(root: pathlib.Path, rid: str) -> dict:
@@ -128,6 +139,13 @@ def _digest(path: pathlib.Path) -> str:
 
 
 # ---------------------------------------------------------------- 承認の状態
+WITHDRAWN = "取り下げ"
+
+
+def withdrawn(r: dict) -> bool:
+    return any(_s(r.get(f"withdrawn_{k}")) for k in ("by", "on", "reason"))
+
+
 def _both(r: dict) -> bool:
     return all(CL._approved(r, side) for side, _ in CL.APPROVALS)
 
@@ -138,12 +156,16 @@ def _unsigned(r: dict) -> bool:
 
 def confirmed(r: dict) -> bool:
     """この見直しで計画が決まったか。版を上げる見直しは双方の承認（と変更契約の締結）、変えない見直しは受託側の PM の確認。"""
+    if withdrawn(r):
+        return False
     if r.get("result") == KEEP:
         return CL._approved(r, "vendor")
     return _both(r) and _s(r.get("contract_change")) in CL.CONTRACT_CHANGES and not _unsigned(r)
 
 
 def state(r: dict) -> str:
+    if withdrawn(r):
+        return WITHDRAWN
     if r.get("result") == KEEP:
         return KEEP if confirmed(r) else "確認待ち"
     return "承認済み" if confirmed(r) else "締結待ち" if _both(r) and _unsigned(r) else "承認待ち"
@@ -163,7 +185,26 @@ def baseline(root: pathlib.Path, first: bool = False) -> dict:
 
 def _open(root: pathlib.Path) -> dict:
     """承認を待っている新しい版の案。"""
-    return next((r for r in reviews(root) if r.get("result") != KEEP and _s(r.get("version")) and not confirmed(r)), {})
+    return next((r for r in live(root) if r.get("result") != KEEP and _s(r.get("version")) and not confirmed(r)), {})
+
+
+def _signed_by(r: dict) -> bool:
+    """どちらかの側の承認の記録があるか。"""
+    return any(_s(r.get(f"approved_{side}_{k}")) for side, _ in CL.APPROVALS for k in ("by", "on"))
+
+
+def _again(r: dict) -> str:
+    """承認を待つ案を変えるときに、次に打つ物。どちらかが承認した案は、取り下げて新しい案を出す（受けた承認の中身を変えない）。"""
+    rid = _s(r.get("id"))
+    if not _signed_by(r):
+        return f"propose --id {rid} で写しを取り直す（案をやめるなら withdraw {rid} --by 人か会議体 --on YYYY-MM-DD --reason 理由）"
+    return (f"もう承認の記録があるので、次の 2 つを順に打つ: plan_review.py withdraw {rid} --by 人か会議体 --on YYYY-MM-DD --reason 理由 → {_renew(r)}。"
+            "前の承認は記録に残り、新しい案には引き継がない")
+
+
+def _renew(r: dict) -> str:
+    refs = "".join(f" --{opt} {_s(x)}" for opt, key in (("ref", "refs"), ("change", "changes")) for x in r.get(key) or [])
+    return f"plan_review.py propose --trigger {_s(r.get('trigger'))}{refs} --reason 理由"
 
 
 # ---------------------------------------------------------------- 今の計画を写す
@@ -196,7 +237,7 @@ def _documents(root: pathlib.Path) -> dict[str, str]:
 
 
 def _leaves(plan: dict) -> list[dict]:
-    """WBS の作業: [{phase: 工程の番号, start, end, done, actual_end}]（日付の決まった作業だけ）。"""
+    """WBS の作業: [{phase: 工程の番号, name: 名前の並び, start, end, done, actual_end}]（日付の決まった作業だけ）。"""
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
     phases = W.phases_of(plan)
     number = {name: no for no, name, _, _ in phases}
@@ -205,7 +246,7 @@ def _leaves(plan: dict) -> list[dict]:
         no = number.get(W.resolve_phase(it.get("phase"), phases)[0], _s(it.get("phase")))
         for lf in W.expand(it, wbs):
             if lf["start"] and lf["end"]:
-                out.append({"phase": no, "start": lf["start"], "end": lf["end"], "done": lf["status"] == "完了", "actual_end": lf["actual_end"]})
+                out.append({"phase": no, "name": [no, *(_s(it.get(k)) for k in ("area", "scope", "task", "deliverable")), _s(lf["step"])], "start": lf["start"], "end": lf["end"], "done": lf["status"] == "完了", "actual_end": lf["actual_end"]})
     return out
 
 
@@ -223,19 +264,21 @@ def _work_days(lf: dict, off: set[dt.date]) -> int:
     return max(1, business_days(lf["start"] - dt.timedelta(days=1), lf["end"], off))
 
 
-def _friday(d: dt.date) -> dt.date:
-    return d + dt.timedelta(days=(4 - d.weekday()) % 7)
+def _works(plan: dict) -> dict[str, list]:
+    """作業ごとの終わりの日と日数: {同じ作業かを見分ける印: [終わりの日, 日数]}。進み具合の比の元にする。印は工程・範囲・成果物・作業の名前から作る。"""
+    off, out = _holidays(plan), {}
+    for key, lf in _keyed(plan):
+        out[key] = [lf["end"].isoformat(), _work_days(lf, off)]
+    return out
 
 
-def _planned_days(plan: dict) -> list[dict]:
-    """週の終わり（金曜）までに終わるはずの作業の日数の累計。進み具合の比の元にする（作業を 1 件ずつは写さない）。"""
-    off, by = _holidays(plan), {}
+def _keyed(plan: dict) -> list[tuple[str, dict]]:
+    """[(作業の印, 作業)]。同じ名前の作業は、出た順の番号で分ける。"""
+    out, seen = [], {}
     for lf in _leaves(plan):
-        by[_friday(lf["end"])] = by.get(_friday(lf["end"]), 0) + _work_days(lf, off)
-    out, total = [], 0
-    for week in sorted(by):
-        total += by[week]
-        out.append({"week": week.isoformat(), "days": total})
+        key = hashlib.sha256("\n".join(lf["name"]).encode()).hexdigest()[:12]
+        seen[key] = seen.get(key, 0) + 1
+        out.append((key if seen[key] == 1 else f"{key}-{seen[key]}", lf))
     return out
 
 
@@ -264,10 +307,14 @@ def current(root: pathlib.Path) -> dict:
     """今の計画の写し。金額は工程ごとの合計だけを持ち、単金と工数は持たない（工数の合計は、変わったかを見分ける指紋だけ）。"""
     plan, est = _source(root, "plan.yaml"), _source(root, "estimate.yaml")
     cost: dict[str, int] = {}
-    for r in E.plan_by_phase(est, plan):
-        if r["amount"]:
-            name = _phase_name(_s(r["name"]))
-            cost[name] = cost.get(name, 0) + int(r["amount"])
+    priced = [r for r in E.plan_by_phase(est, plan) if r["amount"]]
+    full: dict[str, set[str]] = {}
+    for r in priced:
+        full.setdefault(_phase_name(_s(r["name"])), set()).add(_s(r["name"]))
+    for r in priced:   # 括弧の中だけが違う工程は、短い名前にすると 1 行にまとまるので、元の名前のまま出す
+        name = _phase_name(_s(r["name"]))
+        name = name if len(full[name]) == 1 else _s(r["name"])
+        cost[name] = cost.get(name, 0) + int(r["amount"])
     meetings = _rows(plan, "meetings") or _rows(_source(root, "stakeholders.yaml"), "meetings")
     return {
         "scope": {k: int(v) if v == int(v) else v for k, v in E.size_of(est).items()},
@@ -279,16 +326,26 @@ def current(root: pathlib.Path) -> dict:
                   if r.get("kind") == "リスク" and _s(r.get("status")) not in ("完了", "取り下げ", "削除")],
         "documents": _documents(root),
         "phase_ends": [{"name": k, "end": max(lf["end"] for lf in v).isoformat()} for k, v in _phase_leaves(plan).items()],
-        "planned_days": _planned_days(plan),
+        "works": _works(plan),
         "work": _work(root),
     }
 
 
 # ---------------------------------------------------------------- 差
+def _nth(rows: list[dict], key: str = "name") -> dict[tuple[str, int], dict]:
+    """{(名前, 同じ名前の何番目か): 行}。同じ名前の区切りや会議が 2 つあっても落とさない。"""
+    out, seen = {}, {}
+    for r in rows:
+        k = _s(r.get(key))
+        out[(k, seen.get(k, 0))] = r
+        seen[k] = seen.get(k, 0) + 1
+    return out
+
+
 def _pairs(a: list[dict], b: list[dict], key: str) -> list[tuple[str, dict, dict]]:
-    """後の並びの順に（前だけにある物は後ろに）、[(名前, 前の行, 後の行)]。"""
-    left, right = {_s(r.get(key)): r for r in a}, {_s(r.get(key)): r for r in b}
-    return [(k, left.get(k, {}), right.get(k, {})) for k in [*right, *(k for k in left if k not in right)]]
+    """後の並びの順に（前だけにある物は後ろに）、[(名前, 前の行, 後の行)]。同じ名前は、出た順に組にする。"""
+    left, right = _nth(a, key), _nth(b, key)
+    return [(k[0], left.get(k, {}), right.get(k, {})) for k in [*right, *(k for k in left if k not in right)]]
 
 
 def _count(a, b, unit: str = "") -> str:
@@ -317,9 +374,9 @@ def _signed(v: int) -> str:
 
 def _listed(rows: list[tuple[str, str, str, str]], notes: dict[str, str]) -> list[list[str]]:
     """変わった行と、人が理由の行（notes）を置いた変わらない行だけを出す。"""
-    out = []
+    out, moving = [], {name for name, a, b, _ in rows if a != b}
     for name, a, b, moved in rows:
-        if a != b or name in notes:
+        if a != b or name in notes and name not in moving:   # 同じ名前の物が動いていれば、理由はその行の物
             why = notes.get(name, "")
             out.append([name, a, b, "。".join(x for x in (moved if a != b else SAME, why) if x)])
     return out
@@ -359,8 +416,10 @@ def compare(a: dict, b: dict, r: dict | None = None) -> dict[str, list[list[str]
     out["リスク"] = []
     for _, x, y in _pairs(a.get("risks") or [], b.get("risks") or [], "id"):
         both = bool(x and y) and x["impact"] != y["impact"]
-        if not x or not y or both or x["likelihood"] != y["likelihood"]:
-            out["リスク"].append([(y or x)["text"], _risk_cell(x, both) if x else "（無い）", _risk_cell(y, both) if y else "（終わった）", y.get("response", "") or "—"])
+        same = bool(x and y) and not both and x["likelihood"] == y["likelihood"]
+        if not same or x["response"] != y["response"]:
+            out["リスク"].append([(y or x)["text"], _risk_cell(x, both) if x else "（無い）", _risk_cell(y, both) if y else "（終わった）",
+                               ("手当てを変える。" if same else "") + (y.get("response", "") or "—")])
     out["成果物の一覧"] = _document_rows(a, b)
     return out
 
@@ -405,7 +464,7 @@ def _moved(rows: list[list[str]]) -> bool:
 
 def changed_parts(root: pathlib.Path, rid: str) -> list[str]:
     d = diff_of(root, rid)
-    return [p for p in PARTS if _moved(d[p])]
+    return [p for p in PARTS if _moved(d[p]) or p == "リスク" and d[p]]   # リスクは、手当てだけが変わった行も出す
 
 
 def cost_change(root: pathlib.Path, rid: str) -> int:
@@ -420,12 +479,12 @@ def late(root: pathlib.Path, today: dt.date, first: bool = False) -> dict[str, d
     """承認した計画からの遅れ（営業日）: {milestones: {名前: 日数}, phases: {名前: 日数}}。遅れの無い物は入れない。
     フェーズは、終わっていない作業が今日より前には終わらないとみて、分かる範囲の終わりを見込む。"""
     base, plan = baseline(root, first), _source(root, "plan.yaml")
-    off, now = _holidays(plan), {_s(m.get("name")): _date(m.get("date")) for m in _rows(plan, "milestones")}
+    off = _holidays(plan)
     out: dict[str, dict[str, int]] = {"milestones": {}, "phases": {}}
-    for m in base.get("milestones") or []:
-        a, b = _date(m["date"]), now.get(m["name"])
+    for name, x, y in _pairs(base.get("milestones") or [], _rows(plan, "milestones"), "name"):
+        a, b = _date(x.get("date")), _date(y.get("date"))
         if a and b and (n := business_days(a, b, off)):
-            out["milestones"][m["name"]] = n
+            out["milestones"][name] = max(n, out["milestones"].get(name, 0))
     have = _phase_leaves(plan)
     for p in base.get("phase_ends") or []:
         rest = have.get(p["name"]) or []
@@ -438,15 +497,21 @@ def late(root: pathlib.Path, today: dt.date, first: bool = False) -> dict[str, d
 
 def progress(root: pathlib.Path, today: dt.date) -> float | None:
     """進み具合の比: 承認した計画で先の金曜までに終わるはずの作業の日数のうち、終わった作業の割合（終わっていない作業は 0 と数える）。
-    分母は承認した計画の写しから取るので、終わりの日を後ろへずらしても良くならない。終わるはずの作業がまだ無ければ None。"""
-    due = [x for x in baseline(root).get("planned_days") or [] if _date(x["week"]) <= today]
-    if not due or not due[-1]["days"]:
+    分母も分子も、承認した計画の写しの作業と日数から取る。終わりの日を後ろへずらしても、計画に無い作業を足して終えても、良くならない。
+    終わるはずの作業がまだ無ければ None。"""
+    week = today - dt.timedelta(days=(today.weekday() - 4) % 7)
+    due = {k: days for k, (end, days) in (baseline(root).get("works") or {}).items() if _date(end) <= week}
+    if not due:
         return None
-    week, plan = today - dt.timedelta(days=(today.weekday() - 4) % 7), _source(root, "plan.yaml")
-    off = _holidays(plan)
-    done = sum(_work_days(lf, off) for lf in _leaves(plan)
-               if lf["done"] and lf["end"] <= week and (lf["actual_end"] is None or lf["actual_end"] <= today))
-    return done / due[-1]["days"]
+    done = sum(due[k] for k, lf in _keyed(_source(root, "plan.yaml")) if k in due and lf["done"] and (lf["actual_end"] or lf["end"]) <= today)
+    return done / sum(due.values())
+
+
+def outside(root: pathlib.Path) -> tuple[int, int, int]:
+    """承認した計画と今の計画で、作業が食い違う数: (計画に無い作業, そのうち終わった物, 計画にあって今は見つからない作業)。"""
+    works, now = baseline(root).get("works") or {}, _keyed(_source(root, "plan.yaml"))
+    added = [lf for k, lf in now if k not in works]
+    return len(added), sum(lf["done"] for lf in added), len(set(works) - {k for k, _ in now})
 
 
 # ---------------------------------------------------------------- 確かめる
@@ -461,10 +526,15 @@ def _check_rows(root: pathlib.Path) -> list[tuple[str, str]]:
         out.append(("PV1", "始めの計画（第 1 版）を双方が承認した記録が無い。propose --trigger 契約 で写しを取り、承認の後に approve で記録する"))
     for r in reviews(root):
         at = f"見直し {_s(r.get('id'))}"
+        if withdrawn(r):   # 取り下げた案は、取り下げの記録だけを見る
+            if lack := [n for k, n in (("by", "決めた人"), ("on", "日"), ("reason", "理由")) if not _s(r.get(f"withdrawn_{k}"))]:
+                out.append(("PV1", f"{at}: 取り下げの{'・'.join(lack)}が無い。取り下げは withdraw で記録する"))
+            continue
         for v, lab, values in ((r.get("trigger"), "きっかけ", [FIRST, *TRIGGERS]), (r.get("result"), "結果", RESULTS),
                                (r.get("contract_change"), "契約の変更の要否", ["", *CL.CONTRACT_CHANGES])):
             if _s(v) not in values:
-                out.append(("PV1", f"{at}: {lab}「{_s(v)}」は選べる値（{'・'.join(x for x in values if x)}）に無い"))
+                out.append(("PV1", f"{at}: {lab}「{_s(v)}」は選べる値（{'・'.join(x for x in values if x)}）に無い"
+                                   + ("。断られた案・やめる案は withdraw で取り下げる" if lab == "結果" else "")))
         lack = [] if _s(r.get("reason")) else ["見直した理由"]
         if r.get("result") == CHANGE and r.get("trigger") != FIRST:
             lack += [] if _rows(r, "alternatives") else ["ほかの案"]
@@ -477,14 +547,32 @@ def _check_rows(root: pathlib.Path) -> list[tuple[str, str]]:
             out.append(("PV1", f"{at}: 双方の承認がそろったのに、基準にした日が無い。承認は approve で記録する"))
         if _s(r.get("based_on")) and _unsigned(r):
             out.append(("PV8", f"{at}: 契約の変更が要るのに、変更契約の締結の前に第 {_s(r.get('version'))} 版を基準にしている"))
+        if _s(r.get("based_on")) and not _both(r):
+            out.append(("PV2", f"{at}: 基準にした第 {_s(r.get('version'))} 版の承認の記録が欠けている（承認した人か日が無い）。履歴から戻す"))
         if _s(r.get("copy_sha")) and _digest(p := copy_path(root, r.get("version"))) != _s(r["copy_sha"]):
             out.append(("PV2", f"{at}: 承認した第 {_s(r.get('version'))} 版の写し（{COPIES}/{p.name}）が"
                                f"{'承認の後に変わっている' if p.exists() else '無い'}。前の版は変えずに残す"))
     return out
 
 
+def _req_closed(root: pathlib.Path) -> bool:
+    """要件定義のフェーズを承認したか。それまでは一覧を書いている途中で、数が少ないのは範囲の変化ではない。"""
+    import phase_close as PC
+    plan = _source(root, "plan.yaml")
+    level = {_s(p["id"]): PC.phase_level(plan, p) for p in PC.master_phases(plan)}
+    return any(p.get("status") == "承認済" and level.get(_s(p.get("id"))) == 1 for p in _rows(_load(root / PHASES), "phases"))
+
+
+def scope_moved(root: pathlib.Path) -> dict[str, tuple[float, int]]:
+    """一覧の数が、承認した計画の前提と違う単位: {単位: (承認した数, 今の数)}。
+    見積の前提を承認の後に変えた単位は入れない（前提と一覧の違いは K4、前提と承認した計画の違いは PV7 が言う）。"""
+    was, held, now = baseline(root).get("scope") or {}, E.size_of(_source(root, "estimate.yaml")), _counts(root)
+    out = {u: (was[u], n) for u, n in now.items() if u in was and n != was[u] and held.get(u) == was[u]}
+    return out if not any(n < a for a, n in out.values()) or _req_closed(root) else {u: (a, n) for u, (a, n) in out.items() if n > a}
+
+
 def _check_triggers(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
-    out, rows = [], reviews(root)
+    out, rows = [], live(root)
     start = _date(_bases(root)[0].get("based_on"))
     seen = {_s(x) for r in rows if r.get("trigger") == TRIGGERS[0] for x in r.get("refs") or []}
     for p in _rows(_load(root / PHASES), "phases"):
@@ -497,17 +585,17 @@ def _check_triggers(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
         going = _s(c.get("decision")) == "承認" or any(CL._approved(c, side) for side, _ in CL.APPROVALS)
         if moved and going and _s(c.get("decision")) != "却下" and _s(c.get("id")) not in known:
             out.append(("PV4", f"{_s(c.get('id'))}: {'と'.join(moved)}が変わる変更なのに、計画を見直した記録が無い"))
-    now, was = _counts(root), base.get("scope") or {}
-    moved = [f"{k} {was[k]} → {n}" for k, n in now.items() if k in was and n != was[k]]
-    if moved and not any(r.get("trigger") != FIRST and r.get("seen") == now for r in rows):
-        out.append(("PV4", f"範囲の数が、承認した計画の前提と違う（{'・'.join(moved)}）のに、計画を見直した記録が無い"))
+    now = scope_moved(root)
+    known_at = [r.get("seen") if isinstance(r.get("seen"), dict) else {} for r in rows if r.get("trigger") != FIRST]
+    if now and not any(all(x.get(u) == n for u, (_, n) in now.items()) for x in known_at):
+        out.append(("PV4", f"範囲の数が、承認した計画の前提と違う（{'・'.join(f'{u} {a} → {n}' for u, (a, n) in now.items())}）のに、計画を見直した記録が無い"))
     return out
 
 
 def fresh(root: pathlib.Path, today: dt.date) -> bool:
     """起こしたばかりの見直しがあるか（始めの計画は除く）。ある間は、線を越えたことを重ねて知らせない。"""
     wait = dt.timedelta(weeks=lines(root)["notice_weeks"])
-    return any(r.get("trigger") != FIRST and (d := _date(r.get("raised_on"))) and dt.timedelta() <= today - d <= wait for r in reviews(root))
+    return any(r.get("trigger") != FIRST and (d := _date(r.get("raised_on"))) and dt.timedelta() <= today - d <= wait for r in live(root))
 
 
 def crossed(root: pathlib.Path, today: dt.date) -> list[tuple[str, str]]:
@@ -518,7 +606,9 @@ def crossed(root: pathlib.Path, today: dt.date) -> list[tuple[str, str]]:
         out.append(("PV5", f"承認した計画から {th['delay_business_days']} 営業日以上遅れる見込み（{'・'.join(over)}）"))
     ratio = progress(root, today)
     if ratio is not None and round(ratio, 4) < th["progress_ratio"]:
-        out.append(("PV5", f"進み具合の比が {ratio:.2f} で、見直しの線 {th['progress_ratio']:.2f} を下回った"))
+        added, _, gone = outside(root)
+        note = "・".join(x for x in (f"計画に無い作業 {added} 件は入れていない" if added else "", f"今の計画に見つからない作業 {gone} 件は、終わっていないと数えた" if gone else "") if x)
+        out.append(("PV5", f"進み具合の比が {ratio:.2f} で、見直しの線 {th['progress_ratio']:.2f} を下回った" + (f"（{note}）" if note else "")))
     past = [progress(root, today - dt.timedelta(weeks=i)) for i in range(max(1, int(th["notice_weeks"])))]
     if all(x is not None and round(x, 4) < th["progress_notice"] for x in past):
         out.append(("PV6", f"進み具合の比が {len(past)} 週続けて {th['progress_notice']:.2f} を下回っている（{' → '.join(f'{x:.2f}' for x in reversed(past))}）"))
@@ -547,8 +637,9 @@ def _check_drift(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
         return []
     names = dict(zip((*AGREED, "work"), ("範囲", "里程標", "金額", "人数", "会議体", "成果物の一覧", "工数の合計")))
     what = "・".join(names[k] for k in moved)
-    if wait:
-        return [("PV7.小", f"第 {wait['version']} 版の案を出した後に、計画が変わった（{what}）。propose --id {_s(wait['id'])} で写しを取り直す")]
+    if wait:   # 案が待っていても、案に無い金額の違いは止める（断られた案を残したまま、金額だけが変わるのを見逃さない）
+        code = "PV7" if {"cost", "work"} & set(moved) else "PV7.小"
+        return [(code, f"第 {wait['version']} 版の案を出した後に、計画が変わった（{what}）。{_again(wait)}")]
     code = "PV7" if {"milestones", "cost", "work"} & set(moved) else "PV7.小"
     return [(code, f"承認した計画（第 {base['version']} 版）と今の計画が違う（{what}）。propose で新しい版の案を起こす")]
 
@@ -609,7 +700,16 @@ def _write_copy(root: pathlib.Path, version: int, now: dict, today: dt.date) -> 
     path = copy_path(root, version)
     path.parent.mkdir(parents=True, exist_ok=True)
     head = f"# 計画の第 {version} 版の写し（tools/plan_review.py が PJ 計画と見積の原本から取る）。手で直さない。承認の後は変えずに残す。\n"
-    path.write_text(head + _dump({"version": version, "taken_on": today.isoformat(), **now}), encoding="utf-8")
+    body = yaml.safe_dump({"version": version, "taken_on": today.isoformat(), **now}, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=None)
+    path.write_text(head + body, encoding="utf-8")
+
+
+def _put_reviews(text: str, rows: list[dict]) -> str:
+    """始めの行を書く（reviews が空か、空の原本の例の行だけのとき。例の行は消す）。"""
+    lines_ = text.split("\n")
+    at = next(i for i, ln in enumerate(lines_) if ln.startswith("reviews:"))
+    end = next((i for i in range(at + 1, len(lines_)) if re.match(r"[^\s#-]", lines_[i])), len(lines_))
+    return "\n".join([*lines_[:at], *_dump({"reviews": rows}).rstrip("\n").split("\n"), *lines_[end:]])
 
 
 def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: str = "", keep: bool = False,
@@ -620,35 +720,44 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
         return _no("propose: 記録の原本が無い。先に init を打つ")
     if rid:
         r = review(root, rid)
-        if not r or r.get("result") == KEEP:
+        if not r or r.get("result") == KEEP or withdrawn(r):
             return _no(f"propose: 写しを取り直せる見直し {rid} が無い")
-        if any(_s(r.get(f"approved_{side}_{k}")) for side, _ in CL.APPROVALS for k in ("by", "on")) or _s(r.get("based_on")):
-            return _no(f"propose: 見直し {rid} にはもう承認の記録がある。承認を受けた中身を変えないため、写しは取り直さない（変えるなら承認する人に戻す）")
+        if confirmed(r) or _s(r.get("based_on")):
+            return _no(f"propose: 見直し {rid} は承認が済んでいる。変えるなら、新しい見直しを起こす（{_renew(r)}）")
+        if _signed_by(r):
+            return _no(f"propose: 見直し {rid} の写しは取り直さない。{_again(r)}")
         _write_copy(root, r["version"], current(root), today)
         text = set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), {"raised_on": today.isoformat(), "seen": _counts(root), "work": _work(root)})
         _save(root, text)
         print(f"propose: 第 {r['version']} 版の案の写しを取り直した")
         return 0
     rows = reviews(root)
-    allowed = [FIRST] if not rows else TRIGGERS
+    first = not any(r.get("trigger") == FIRST for r in live(root))
+    allowed = [FIRST] if first else TRIGGERS
     if trigger not in allowed:
         return _no(f"propose: きっかけ「{trigger}」は選べない（{'・'.join(allowed)}）")
     if not _s(reason):
         return _no("propose: 見直した理由（--reason）が要る")
+    if first and keep:
+        return _no("propose: 始めの計画は、変えない（--keep）では起こせない。写しを取って、比べる元にする")
+    if trigger == TRIGGERS[0]:
+        have = {_s(p.get("id")) for p in _rows(_source(root, "plan.yaml").get("master_schedule") or {}, "phases")}
+        if not refs or (bad := [x for x in map(_s, refs) if x not in have]):
+            return _no(f"propose: 終わったフェーズの番号（--ref）が要る。大日程にある番号: {'・'.join(sorted(have)) or '無い'}" + (f"（{'・'.join(bad)} は無い）" if refs else ""))
     if not keep and (wait := _open(root)):
-        return _no(f"propose: 第 {wait['version']} 版の案が承認を待っている。直すなら propose --id {_s(wait['id'])} で写しを取り直す")
+        return _no(f"propose: 第 {wait['version']} 版の案が承認を待っている。{_again(wait)}")
     version = "" if keep else max([int(r["version"]) for r in rows if _s(r.get("version"))], default=0) + 1
     now = current(root)
     row = {"id": str(max([int(r["id"]) for r in rows if _s(r.get("id")).isdigit()], default=0) + 1), "version": version, "trigger": trigger,
            "refs": list(refs), "changes": list(changes), "raised_on": today.isoformat(), "reason": reason, "result": KEEP if keep else CHANGE,
            "asks": [], "notes": [], "alternatives": [], "meeting": "",
            **{f"approved_{side}_{k}": "" for side, _ in CL.APPROVALS for k in ("by", "on")},
-           "contract_change": "", "contract_signed_on": "", "based_on": "", "copy_sha": "", "seen": _counts(root), "work": now["work"]}
-    if not keep and rows:   # 理由を書く行を先に置く（理由は人が書く）
+           "contract_change": "", "contract_signed_on": "", "based_on": "", "copy_sha": "", "withdrawn_by": "", "withdrawn_on": "", "withdrawn_reason": "", "seen": _counts(root), "work": now["work"]}
+    if not keep and not first:   # 理由を書く行を先に置く（理由は人が書く）
         d = compare(baseline(root), now)
         row["notes"] = [{"part": p, "item": x[0], "why": ""} for p in NOTED for x in d[p] if x[1] != x[2]]
     text = (root / FILE).read_text(encoding="utf-8")
-    text = append_rows(text, "reviews", [row]) if rows else re.sub(r"(?m)^reviews:.*$", lambda _: _dump({"reviews": [row]}).rstrip("\n"), text)
+    text = append_rows(text, "reviews", [row]) if rows else _put_reviews(text, [row])
     if not keep:
         _write_copy(root, version, now, today)
     _save(root, text)
@@ -664,7 +773,7 @@ def _finish(root: pathlib.Path, rid: str) -> None:
         print(f"見直し {rid} の状態: {state(r)}")
         return
     on = max(_s(r.get(k)) for k in ("approved_vendor_on", "approved_client_on", "contract_signed_on"))
-    text = set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), {"based_on": on, "copy_sha": _digest(copy_path(root, r["version"]))})
+    text = set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), {"based_on": on})
     _save(root, text)
     print(f"見直し {rid}: 第 {r['version']} 版が、予定と実績を比べる元になった（{on}）。前の版の写しは残してある")
 
@@ -676,6 +785,8 @@ def approve(root: pathlib.Path, rid: str, side: str, by: str, on: str) -> int:
         return _no(f"approve: 見直し {rid} が無い")
     if side not in SIDES or not _s(by) or not _date(on):
         return _no("approve: 承認した側（受託側・発注元）・人か会議体（--by）・日（--on YYYY-MM-DD）が要る")
+    if withdrawn(r):
+        return _no(f"approve: 見直し {rid} は取り下げてある。{_renew(r)} で新しい案を出す")
     if CL._approved(r, SIDES[side]):
         return _no(f"approve: 見直し {rid} の{side}の承認はもう記録してある")
     if r.get("result") == CHANGE:
@@ -683,8 +794,15 @@ def approve(root: pathlib.Path, rid: str, side: str, by: str, on: str) -> int:
             return _no("approve: 契約の変更の要否（contract_change: 要・不要）を、先に人が決めて書く")
         kept, now = copy_of(root, r.get("version")), current(root)
         if any((kept.get(k) or None) != (now[k] or None) for k in AGREED):
-            return _no(f"approve: 案を出した後に計画が変わっている。propose --id {rid} で写しを取り直し、変わった計画で承認を受ける")
+            return _no(f"approve: 案を出した後に計画が変わっている。{_again(r)}")
+        if _s(r.get("copy_sha")) and _digest(copy_path(root, r["version"])) != _s(r["copy_sha"]):
+            return _no(f"approve: もう片方の承認の後に、写し（{COPIES}/v{r['version']}.yaml）が書き換わっている。履歴から戻すか、{_again(r)}")
+        old = _before(root, r)
+        if old and _date(on) < max(d for s_, _ in CL.APPROVALS if (d := _date(old.get(f"approved_{s_}_on")))):
+            return _no(f"approve: 承認の日 {on} が、前の第 {old['version']} 版の承認より前になっている")
     fields = {f"approved_{SIDES[side]}_by": by, f"approved_{SIDES[side]}_on": _date(on).isoformat()}
+    if r.get("result") == CHANGE:   # 始めの承認で写しの指紋を取り、後の承認まで中身が同じことを確かめる
+        fields["copy_sha"] = _digest(copy_path(root, r["version"]))
     _save(root, set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), fields))
     _finish(root, rid)
     return 0
@@ -695,8 +813,27 @@ def sign(root: pathlib.Path, rid: str, on: str) -> int:
     r = review(root, rid)
     if not r or _s(r.get("contract_change")) != "要" or not _date(on):
         return _no("sign: 契約の変更が「要」の見直しの番号と、締結の日（--on YYYY-MM-DD）が要る")
+    if withdrawn(r):
+        return _no(f"sign: 見直し {rid} は取り下げてある")
+    if _s(r.get("contract_signed_on")):
+        return _no(f"sign: 見直し {rid} の締結の日（{_s(r['contract_signed_on'])}）はもう記録してある")
     _save(root, set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), {"contract_signed_on": _date(on).isoformat()}))
     _finish(root, rid)
+    return 0
+
+
+def withdraw(root: pathlib.Path, rid: str, by: str, on: str, reason: str) -> int:
+    """承認を待つ案を取り下げる。行・写し・受けた承認は残し、版の番号は使い回さない。"""
+    r = review(root, rid)
+    if not r or withdrawn(r):
+        return _no(f"withdraw: 取り下げられる見直し {rid} が無い")
+    if confirmed(r) or _s(r.get("based_on")):
+        return _no(f"withdraw: 見直し {rid} は承認が済んでいる。変えるなら、新しい見直しを起こす（{_renew(r)}）")
+    if not _s(by) or not _date(on) or not _s(reason):
+        return _no("withdraw: 取り下げを決めた人か会議体（--by）・日（--on YYYY-MM-DD）・理由（--reason）が要る")
+    fields = {"withdrawn_by": by, "withdrawn_on": _date(on).isoformat(), "withdrawn_reason": reason}
+    _save(root, set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), fields))
+    print(f"withdraw: 見直し {rid} を取り下げた。記録と写しは残る。新しい案は {_renew(r)} で起こす")
     return 0
 
 
@@ -723,15 +860,22 @@ def _table(label: str, prefix: str, heads: list[str], rows: list[list[str]], num
     return label, [("head", cells(heads))] + [("", cells(x)) for x in body]
 
 
+def _when(r: dict, how: str = "") -> str:
+    """承認した日（双方の後の方）と、変更契約の締結日。"""
+    on = max(_s(r.get(f"approved_{side}_on")) for side, _ in CL.APPROVALS)
+    signed = _s(r.get("contract_signed_on"))
+    return f"{on} に{how}承認" + (f"・{signed} に締結" if signed else "")
+
+
 def _groups(root: pathlib.Path, r: dict) -> list[tuple[str, list]]:
     """差の 1 枚の節（了承済みの見本の並び）。"""
     old, rid, ver = _before(root, r), _s(r.get("id")), r["version"]
     line = lambda label, text: (label, [("", [(2, 6, [text])])])   # noqa: E731
     how = "契約" if old.get("trigger") == FIRST else f"{_cause(root, old)}の見直し"
-    now = f"{_s(r.get('based_on'))} に承認" if _s(r.get("based_on")) else "この案"
+    now = _when(r) if _s(r.get("based_on")) else "この案"
     money = f"{_yen(cost_change(root, rid))}（千円）"
     out = [line("見直しのきっかけ", f"{_cause(root, r)}。{_s(r.get('reason')).rstrip('。')}。"),
-           line("比べる計画", f"前: 第 {old['version']} 版（{_s(old.get('based_on'))} に{how}で承認）。後: 第 {ver} 版（{now}）。第 {old['version']} 版は消さずに残す。" if old
+           line("比べる計画", f"前: 第 {old['version']} 版（{_when(old, f'{how}で')}）。後: 第 {ver} 版（{now}）。第 {old['version']} 版は消さずに残す。" if old
                 else f"前: 承認した版が無い。後: 第 {ver} 版（{now}）。"),
            _table("決めてほしいこと", "確認", ["番号", "決めること", "開発側の案", "選ばないと", "期限"],
                   [[_s(x.get(k)).replace("{費用の差}", money) for k in ("ask", "proposal", "otherwise", "due")] for x in _rows(r, "asks")])]
@@ -776,13 +920,13 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     listed = []
     for r in rows:
         keep, first = r.get("result") == KEEP, r.get("trigger") == FIRST
-        moved = f"{KEEP}（{_s(r.get('reason'))}）" if keep else "始めの計画" if first else "・".join(changed_parts(root, _s(r.get("id")))) or SAME
+        moved = f"{_s(r.get('withdrawn_on'))} に取り下げた（{_s(r.get('withdrawn_reason'))}）" if withdrawn(r) else f"{KEEP}（{_s(r.get('reason'))}）" if keep else "始めの計画" if first else "・".join(changed_parts(root, _s(r.get("id")))) or SAME
         listed.append(["—" if keep else f"第 {r.get('version')} 版", FIRST if first else _cause(root, r), moved,
                        _s(r.get("approved_vendor_on")), _s(r.get("approved_client_on")), state(r)])
     bk.table(parts["1"]["name"], parts["1"]["lead"], LIST_COLS, listed)
     out = []
     for r in rows:
-        if r.get("result") == KEEP or r.get("trigger") == FIRST or not _s(r.get("version")):
+        if r.get("result") == KEEP or r.get("trigger") == FIRST or not _s(r.get("version")) or withdrawn(r):   # 取り下げた案の写しは原本に残る
             continue
         title = f"第 {r['version']} 版の差"
         ws = anchor_sheet.add_table(bk, title, parts["2"]["lead"].replace("この版", f"第 {r['version']} 版"), f"{d['name']} 第 {r['version']} 版", _groups(root, r),
@@ -802,6 +946,9 @@ def _show(root: pathlib.Path, today: dt.date) -> int:
         print(f"{'エラー' if lv == 'error' else '警告'} {code} {msg}")
     ratio = progress(root, today)
     print(f"進み具合の比: {'まだ出せない' if ratio is None else f'{ratio:.2f}'}")
+    if any(got := outside(root)) and baseline(root):
+        print(f"計画に無い作業: {got[0]} 件（うち終わった物 {got[1]} 件）。進み具合の比には入れていない")
+        print(f"承認した計画にあって、今の計画に見つからない作業: {got[2]} 件。終わっていないと数えた（作業の名前を変えたか、分けたとき）")
     for lab, first in (("直近に承認した計画から", False), ("始めの計画から", True)):
         lag = [f"{k} {n} 営業日" for part in late(root, today, first).values() for k, n in part.items()]
         print(f"{lab}の遅れ: {'・'.join(lag) or '無い'}")
@@ -811,8 +958,8 @@ def _show(root: pathlib.Path, today: dt.date) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["init", "check", "propose", "approve", "sign"])
-    ap.add_argument("review", nargs="?", default="", help="見直しの番号（approve・sign）")
+    ap.add_argument("cmd", choices=["init", "check", "propose", "approve", "sign", "withdraw"])
+    ap.add_argument("review", nargs="?", default="", help="見直しの番号（approve・sign・withdraw）")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--today", default="", help="確かめる日（YYYY-MM-DD。無ければ今日）")
     ap.add_argument("--trigger", default="", help="・".join([FIRST, *TRIGGERS]))
@@ -827,7 +974,7 @@ def main(argv: list[str] | None = None) -> int:
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
     today = _date(a.today) or dt.date.today()
-    if a.cmd in ("approve", "sign") and LA.refuse(root, f"plan_review.py {a.cmd}"):
+    if a.cmd in ("approve", "sign", "withdraw") and LA.refuse(root, f"plan_review.py {a.cmd}"):
         return 1
     if a.cmd == "init":
         return init(root)
@@ -837,6 +984,8 @@ def main(argv: list[str] | None = None) -> int:
         return propose(root, a.trigger, a.ref, a.change, a.reason, a.keep, today, a.id)
     if not (root / FILE).exists():
         return _no(f"{a.cmd}: 記録の原本 {FILE} が無い")
+    if a.cmd == "withdraw":
+        return withdraw(root, a.review, a.by, a.on, a.reason)
     return approve(root, a.review, a.side, a.by, a.on) if a.cmd == "approve" else sign(root, a.review, a.on)
 
 

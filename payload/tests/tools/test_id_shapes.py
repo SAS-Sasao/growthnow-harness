@@ -4,6 +4,7 @@
 問合せの blocks の画面も読まれなかった。
 """
 import ast
+import functools
 import pathlib
 import re
 
@@ -99,36 +100,54 @@ _KINDS = sorted({i.split("-")[0] for i in template_ids()} | set(id_shapes.KINDS)
 _IDS = [f"{k}-{n}" for k in _KINDS for n in ("1", "01", "001", "0001")] + ["C-SC-01"]   # 最後は採番前の問合せの候補
 _NOT_IDS = ("word", "ABC", "ab-cd", "word 12", "受注")    # ここにも当たる形（.+ ・ [\w-]+ ・末尾の数字 など）は ID の形ではない
 _AROUND = ("{}", "@{}", "（{}）", " {} ")                # 前後に決まった字が要る形（タグ・かっこ書き）
+# 前後の字ごとに、(ID の見本, ID でない語) を (当てる文, 始まり, 終わり) で持つ。正規表現は数千あるので、文を作り直さない
+_SAMPLES = [[[(a.format(w), a.index("{}"), a.index("{}") + len(w)) for w in words] for words in (_IDS, _NOT_IDS)] for a in _AROUND]
 _LOOKS_REGEX = re.compile(r"\\[dwsbDWSB]|\[[^\]]+\]|\(\?|^\^|\$$")
 _JS_LITERAL = re.compile(r"(?<![\w<])/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[ ])+)/[gimsuy]*(?=[\s.,;)\]]|$)")   # JS の /…/
 
 
-def _parts(node, names: dict[str, str]) -> list:
+def _walk(tree) -> tuple[list, set[int]]:
+    """(全部の節（ast.walk と同じ順）, 中で id_shapes を使う節の id)。道具の節は 170 万あるので、たどるのは 1 回だけにする。"""
+    nodes, up, shaped = [tree], {}, set()
+    for n in nodes:   # たどりながら後ろへ足す
+        for c in ast.iter_child_nodes(n):
+            nodes.append(c)
+            up[id(c)] = n
+    for n in nodes:
+        if isinstance(n, ast.Name) and n.id == "id_shapes":
+            while n is not None and id(n) not in shaped:
+                shaped.add(id(n))
+                n = up.get(id(n))
+    return nodes, shaped
+
+
+def _parts(node, names: dict[str, str], shaped: set[int]) -> list:
     """文字列の式を、定数の部分（str）と実行時に決まる部分（None）に分ける。id_shapes から読む部分は空にする。"""
     if isinstance(node, ast.Constant):
         return [node.value] if isinstance(node.value, str) else [None]
     if isinstance(node, ast.JoinedStr):
-        return [x for v in node.values for x in _parts(v.value if isinstance(v, ast.FormattedValue) else v, names)]
+        return [x for v in node.values for x in _parts(v.value if isinstance(v, ast.FormattedValue) else v, names, shaped)]
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
-        return _parts(node.left, names) + _parts(node.right, names)
+        return _parts(node.left, names, shaped) + _parts(node.right, names, shaped)
     if isinstance(node, ast.Name) and node.id in names:
         return [names[node.id]]
-    return [""] if any(isinstance(n, ast.Name) and n.id == "id_shapes" for n in ast.walk(node)) else [None]
+    return [""] if id(node) in shaped else [None]
 
 
 def regex_constants(source: str) -> list[str]:
     """ソースの中の正規表現の定数（組み立てる式は 1 本にし、JS の /…/ は取り出す）。説明の文字列は除く。
     % の書式・str.format・join で組んだものは拾わない。"""
     tree = ast.parse(source)
-    skip = {id(n.body[0].value) for n in ast.walk(tree)
+    nodes, shaped = _walk(tree)
+    skip = {id(n.body[0].value) for n in nodes
             if isinstance(n, (ast.Module, ast.FunctionDef, ast.ClassDef)) and n.body and isinstance(n.body[0], ast.Expr)}
     names = {n.targets[0].id: n.value.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name)
              and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str)}
     out = []
-    for node in ast.walk(tree):   # 外側の式を先にたどるので、組み立てた式の部品は 2 度見ない
+    for node in nodes:   # 外側の式を先にたどるので、組み立てた式の部品は 2 度見ない
         if id(node) in skip or not isinstance(node, (ast.Constant, ast.JoinedStr, ast.BinOp)):
             continue
-        parts = _parts(node, names)
+        parts = _parts(node, names, shaped)
         fixed = "".join(x for x in parts if x)
         if not fixed:
             continue
@@ -142,6 +161,7 @@ def regex_constants(source: str) -> list[str]:
     return out
 
 
+@functools.cache
 def reads_id(pattern: str) -> bool:
     """見本の ID を丸ごと読み、ID でない語は同じ所で読まない。"""
     for flags in (0, re.I):
@@ -150,12 +170,12 @@ def reads_id(pattern: str) -> bool:
         except (re.error, OverflowError):
             return False
 
-        def covers(around: str, word: str) -> bool:
-            at = around.index("{}")
-            return any(m.start() <= at and m.end() >= at + len(word) for m in rx.finditer(around.format(word)))
+        def covers(sample: tuple[str, int, int]) -> bool:
+            text, start, end = sample
+            return rx.search(text) is not None and any(m.start() <= start and m.end() >= end for m in rx.finditer(text))
 
-        for around in _AROUND:
-            if any(covers(around, i) for i in _IDS) and not any(covers(around, w) for w in _NOT_IDS):
+        for ids, words in _SAMPLES:
+            if any(map(covers, ids)) and not any(map(covers, words)):
                 return True
     return False
 

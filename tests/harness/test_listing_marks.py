@@ -6,6 +6,7 @@ push の前の検査（harness-dev の check-before-push.sh）は、印 `@pytest
 拾い方は名前の語に頼るので、そうした語を使わない名前の一覧の検査は拾えない（下の LISTS のように名指しする）。
 """
 import ast
+import functools
 import pathlib
 import re
 
@@ -80,6 +81,7 @@ def suspects(source: str) -> dict[str, bool]:
     return {name: marked for name, (marked, body) in read_tests(source).items() if NAME.search(name) and SOURCE.search(body)}
 
 
+@functools.cache
 def all_suspects() -> dict[tuple[str, str], bool]:
     return {(f.relative_to(ROOT).as_posix(), name): marked
             for d in DIRS for f in sorted((ROOT / d).glob("test_*.py")) for name, marked in suspects(f.read_text(encoding="utf-8")).items()}

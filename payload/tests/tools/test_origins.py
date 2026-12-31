@@ -126,7 +126,10 @@ def test_出典の表は_見本と同じ大きさで紙に出る(tmp_path):
     ws = _requirements_sheet(tmp_path)
     digit = max(1, round(DL.DIGIT_EM * ws.parent._fonts[0].sz * 96 / 72))
     widths = DL.col_widths(ws)
-    assert [widths[c] * digit for c in range(1, 7)] == pytest.approx([w * 7 for w in (15, 27, 21, 12, 64, 22)], abs=digit / 2)
+    # 見本を実物の Excel で印刷して測った列の幅は、w × 7 + 5 px
+    assert [widths[c] * digit for c in range(1, 7)] == pytest.approx([w * 7 + 5 for w in (15, 27, 21, 12, 64, 22)], abs=1)
+    head = next(r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "この文書の章")
+    assert [ws.cell(head, c).alignment.horizontal for c in range(1, 7)] == ["center"] * 6       # 見出しの行は中央
     m = ws.page_margins
     assert (m.left, m.right, m.top, m.bottom) == (0.5, 0.5, 0.55, 0.8)
     assert ws.oddFooter.center.text == "&P / &N"

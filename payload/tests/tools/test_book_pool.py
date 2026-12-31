@@ -255,7 +255,7 @@ here, when = pathlib.Path({here!r}), {when!r}
 me = os.getpid()
 def work(n):
     (here / f"pid{{n}}").write_text(str(os.getpid()))
-    if when == "渡す途中":
+    if when.startswith("渡す途中"):
         while not (here / "go").exists():
             time.sleep(0.01)
         return "x" * 5_000_000
@@ -267,6 +267,8 @@ if when == "受け取る途中":
     def stopped(self):
         raise KeyboardInterrupt
     connection.Connection.recv = stopped
+if when == "渡す途中（親の死の合図が届かないとき）":
+    BP._follow = lambda parent: None
 BP.run(work, range(4), 2)
 """
 
@@ -280,7 +282,7 @@ def alive(pid: int) -> bool:
 
 @needs_fork
 @pytest.mark.parametrize("when, sig", [(w, x) for w in ("作る途中", "渡す途中") for x in (signal.SIGINT, signal.SIGTERM, signal.SIGKILL)]
-                         + [("受け取る途中", None)])
+                         + [("渡す途中（親の死の合図が届かないとき）", signal.SIGKILL), ("受け取る途中", None)])
 def test_親が止まると_冊の処理も終わり_書き続けない(tmp_path, when, sig):
     """片付けの文（finally）は Ctrl-C でしか通らない。親だけが止まっても、子が自分で終わる。"""
     code = PARENT.format(tools=str(pathlib.Path(BP.__file__).parent), here=str(tmp_path), when=when)
@@ -290,7 +292,7 @@ def test_親が止まると_冊の処理も終わり_書き続けない(tmp_path
     try:
         until(lambda: p.poll() is not None or all((tmp_path / f"pid{n}").exists() and (tmp_path / f"pid{n}").read_text() for n in (0, 1)))
         pids = [int((tmp_path / f"pid{n}").read_text()) for n in (0, 1)]
-        if when == "渡す途中":   # 親を止めておき、子が答えを書き込みで待つ所まで進める
+        if when.startswith("渡す途中"):   # 親を止めておき、子が答えを書き込みで待つ所まで進める
             os.kill(p.pid, signal.SIGSTOP)
             (tmp_path / "go").touch()
             until(lambda: all("pipe" in pathlib.Path(f"/proc/{x}/wchan").read_text() for x in pids) or not wchan_readable(pids))

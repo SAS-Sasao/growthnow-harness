@@ -10,6 +10,7 @@ import yaml
 from pptx import Presentation
 
 import diagrams as dg
+import org_layout
 import render_slides as rs
 from test_org_cases import LB, Case, _html_boxes, _rects, _within, split_words
 from test_org_chart import _frames, _inside
@@ -295,6 +296,15 @@ def test_担当の_1_つの箱に名前を並べるのは_6_人まで(stage, mon
     box = next(ls for ls in boxes_in(slide, "発注元") if "実務の担当" in ls)
     assert sum(1 for i in range(n) if who(i) in box) == lines, box
     assert lines or f"{n} 人" in box, box
+
+
+@pytest.mark.parametrize("n, lines", [(6, 6), (7, 0)])
+def test_担当の箱の字は_紙の高さによらず_6_人までが名前で_7_人からは人数(n, lines):
+    c = Case()
+    c.t("実務の担当", [c.p("発注元", "実務の担当", "担当部", who(i)) for i in range(n)])
+    box = org_layout.org_chart(c.items, c.team, [])["sides"][0][1][2][0]
+    text = [v for _, v in org_layout.org_box_text(box)]
+    assert sum(1 for i in range(n) if who(i) in text) == lines and (lines or f"{n} 人" in text), text
 
 
 def test_社外の名前だけを送ったら_案内は担当の組と言わない(stage, monkeypatch):

@@ -428,9 +428,11 @@ def changes(root, fns: list[str] | None = None) -> dict:
                 continue
             old, new = was_a.row(fid), now_a.row(fid)
             for key, name in ITEMS:
-                a, b = ([impact._renamed(x, pairs) for x in _lines(r, key)] for r in (old, new))
-                if sorted(a) != sorted(b):   # 並べ替えだけは変更に数えない
-                    items.append({"fn": fid, "name": new["name"], "item": name, "was": [x for x in a if x not in b], "now": [x for x in b if x not in a]})
+                a, b = _lines(old, key), _lines(new, key)
+                same_a, same_b = ([impact._renamed(x, pairs) for x in v] for v in (a, b))   # 比べるときだけ、名前の対応表で言い換える
+                if sorted(same_a) != sorted(same_b):   # 並べ替えだけは変更に数えない
+                    items.append({"fn": fid, "name": new["name"], "item": name, "was": [x for x, y in zip(a, same_a) if y not in same_b],
+                                  "now": [x for x, y in zip(b, same_b) if y not in same_a]})
     return {"tag": tag, "note": "", "items": items}
 
 

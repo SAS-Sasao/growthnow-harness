@@ -7,6 +7,7 @@ import ast
 import copy
 import datetime
 import pathlib
+import re
 
 import pytest
 import yaml
@@ -351,6 +352,19 @@ def test_ME9_汎用版の頁が台帳と違うと出る(tmp_path):
     p = tmp_path / "h/docs/sources.md"
     p.write_text(p.read_text(encoding="utf-8") + "手で足した行\n", encoding="utf-8")
     assert "ME9" in codes(payload, "error")
+
+
+def test_頁は_先頭で要点と引き方が分かる(tmp_path):
+    ctx = M.Ctx(make(tmp_path))
+    for text in (M.methods_page(ctx), M.sources_page(ctx)):
+        head = text.split("\n## ")[0]
+        assert "この頁で分かること: " in head and "| 読む人 |" in head
+        assert 1 <= sum(x.startswith("- ") for x in head.splitlines()) <= 3
+    page = M.methods_page(ctx)
+    names = [x[3:] for x in page.splitlines() if x.startswith("## ") and x[3:5] in M.DOMAINS]
+    assert names and all(f"(#s-{re.sub(r'[^0-9A-Za-z_ぁ-んァ-ヶー一-龥]+', '-', n)})" in page.split("\n## ")[0] for n in names)   # 工程から、その表へ飛べる
+    for word in (M.APPLIED, M.PARTLY, M.NOT_YET, M.NOT_APPLIED, M.SUPERSEDED):
+        assert f"| {word} |" in page                                                       # 状態の意味を表で引ける
 
 
 # ---------------------------------------------------------------- 実務の記事の広がり

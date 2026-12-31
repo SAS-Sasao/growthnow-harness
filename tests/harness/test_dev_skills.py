@@ -242,9 +242,9 @@ def test_safe_push_は下のフォルダから回しても生成物の検査を�
 
 
 # ---------------------------------------------------------------- 一覧への載せ忘れ（push の前に、印 listing の付いた速いテストだけを回す）
-def fake_uv(tmp_path, code: int) -> dict:
+def fake_uv(tmp_path, code: int, wait: int = 0) -> dict:
     """uv の代わり。受け取った引数を calls に残し、pytest のときだけ code で終わる。"""
-    write(tmp_path, "bin-stub/uv", f'#!/bin/sh\necho "$*" >> "{tmp_path}/calls"\ncase "$*" in *pytest*) echo "FAILED test_x"; exit {code};; esac\n')
+    write(tmp_path, "bin-stub/uv", f'#!/bin/sh\necho "$*" >> "{tmp_path}/calls"\ncase "$*" in *pytest*) sleep {wait}; echo "FAILED test_x"; exit {code};; esac\n')
     (tmp_path / "bin-stub/uv").chmod(0o755)
     return {"PATH": f"{tmp_path}/bin-stub:{os.environ['PATH']}"}
 
@@ -300,16 +300,87 @@ def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無
     code, err = check()
     assert code == 0 and "一覧への載せ忘れは無い" in err, err
     schema = next(p for p in sorted((work / "payload/.claude/skills").glob("*/references/schemas.md")) if "```yaml\nitems:\n" in p.read_text(encoding="utf-8"))
-    text = schema.read_text(encoding="utf-8").replace("```yaml\nitems:\n", "```yaml\nitems:\n  - {id: X-001, forgotten_label: 載せ忘れ}\n", 1)
+    plain = schema.read_text(encoding="utf-8")
+    text = plain.replace("```yaml\nitems:\n", "```yaml\nitems:\n  - {id: X-001, forgotten_label: 載せ忘れ}\n", 1)
     commit(work, schema.relative_to(work).as_posix(), text)
     code, err = check()
     assert code == 1 and "一覧への載せ忘れ" in err and "forgotten_label" in err, err
+    # 落ちた理由の文が、足す場所を言う（要点の欄の書き忘れ・方法の ID を除かない形）
+    write(work, schema.relative_to(work).as_posix(), plain)
+    defs = work / "payload/templates/standards/deliverable-definitions.yaml"
+    body, n = re.subn(r"(?m)^    short_purpose: .*\n", "", defs.read_text(encoding="utf-8"), count=1)
+    assert n == 1
+    defs.write_text(body, encoding="utf-8")
+    shapes = work / "payload/tools/id_shapes.py"
+    shapes.write_text(shapes.read_text(encoding="utf-8") + '\nNEW_RE = re.compile(r"[A-Z]{2}-[0-9]{2}")\n', encoding="utf-8")
+    sh("git", "add", "-A", cwd=work, check=True)
+    sh("git", "commit", "-q", "-m", "forgot", cwd=work, check=True)
+    code, err = check()
+    assert code == 1 and "deliverable-definitions.yaml" in err and "short_purpose" in err and "NOT_IN_METHOD" in err, err
 
 
-def test_一覧の検査の印は_5_つの一覧のテストに付いている():
-    """印が外れると、載せ忘れは CI まで分からない。新しい一覧のテストを足すときは、テストに印を付けるだけでよい。"""
-    marked = {p.name for p in (ROOT / "payload/tests/tools").glob("test_*.py") if "pytest.mark.listing" in p.read_text(encoding="utf-8")}
-    assert {"test_render_labels.py", "test_deliverable_paths.py", "test_id_shapes.py", "test_id_shapes_methods.py", "test_deliverable_spec.py"} <= marked
+MARKED_ROOT = "tests/harness/test_marked_root.py"
+
+
+def check(repo, env):
+    return sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=repo, env=env)
+
+
+def test_check_before_push_は_tests_harness_の印の付いたテストも回し_落ちたら止める(repo, tmp_path):
+    commit(repo, MARKED_ROOT, MARKED)
+    r = check(repo, fake_uv(tmp_path, 1))
+    assert r.returncode == 1 and "一覧への載せ忘れ" in r.stderr, r.stderr
+    (call,) = pytest_calls(tmp_path)   # payload は変えていないので、根だけ
+    assert "-m listing" in call and MARKED_ROOT in call and "test_root.py" not in call
+
+
+def test_check_before_push_は_payload_を変えると_payload_と根の両方を回す(repo, tmp_path):
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    commit(repo, MARKED_ROOT, MARKED)
+    r = check(repo, fake_uv(tmp_path, 0))
+    assert r.returncode == 0, r.stderr
+    first, second = pytest_calls(tmp_path)
+    assert "tests/tools/test_marked.py" in first and MARKED_ROOT in second
+
+
+def test_check_before_push_は_payload_を変えたのに印の付いたテストが_1_つも無ければ落とす(repo, tmp_path):
+    """印の名前を変える・探し方が壊れると、何も回さずに通ってしまう。"""
+    commit(repo, "payload/tools/alpha.py", "X = 2\n")
+    r = check(repo, fake_uv(tmp_path, 0))
+    assert r.returncode == 1 and "印 listing の付いたテストが 1 つも無い" in r.stderr, r.stderr
+
+
+def test_check_before_push_は時間切れの一覧のテストを打ち切って止める(repo, tmp_path):
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    r = check(repo, {**fake_uv(tmp_path, 0, wait=5), "HARNESS_LISTING_TIMEOUT": "1"})
+    assert r.returncode == 1 and "一覧への載せ忘れがある（か、一覧のテストを回せなかった）" in r.stderr, r.stderr
+    assert 'HARNESS_LISTING_TIMEOUT:-300' in (SCRIPTS / "check-before-push.sh").read_text(encoding="utf-8")
+
+
+def test_check_before_push_は一覧の検査を_雛形の作り直しの確かめより先に回す(repo, tmp_path):
+    """blank_templates --check は数分かかる。後に置くと、載せ忘れが分かるまで約 4 分待つ。"""
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    commit(repo, "payload/tools/blank_templates.py", "\n")
+    check(repo, fake_uv(tmp_path, 0))
+    calls = (tmp_path / "calls").read_text(encoding="utf-8").splitlines()
+    at = lambda word: next(i for i, c in enumerate(calls) if word in c)   # noqa: E731
+    assert at("-m listing") < at("blank_templates.py --check"), calls
+
+
+def test_check_before_push_は_commit_していない変更を知らせるが止めない(repo, tmp_path):
+    """テストは作業中のファイルを読む。直しを commit し忘れると、送る中身が落ちるのに検査は通る。"""
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    env = fake_uv(tmp_path, 0)
+    assert "commit していない" not in check(repo, env).stderr
+    write(repo, "payload/tools/alpha.py", "X = 3\n")
+    r = check(repo, env)
+    assert r.returncode == 0 and "commit していない変更がある" in r.stderr and "payload/tools/alpha.py" in r.stderr, r.stderr
+
+
+def test_harness_dev_は_push_の前の一覧の検査と_CI_の見張りの使い分けを書く():
+    text = (DEV / "SKILL.md").read_text(encoding="utf-8")
+    line = next((ln for ln in text.splitlines() if "bin/ci_quick.py" in ln), "")
+    assert "印 listing" in line and "tests/harness" in line, line
 
 
 def test_check_before_push_は_push_を打たない():

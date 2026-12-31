@@ -5,14 +5,23 @@
 import os
 import pathlib
 import signal
+import sys
+import threading
 import time
 
 import book_pool as BP
 import pytest
 
-needs_fork = pytest.mark.skipif(not BP.can_fork(), reason="処理を枝分かれできない環境（Windows・macOS）では、いつも 1 本で回す")
+needs_fork = pytest.mark.skipif(not sys.platform.startswith("linux"), reason="処理を枝分かれしない環境（Windows・macOS）では、いつも 1 本で回す")
 
 
+@pytest.fixture(autouse=True)
+def _only_thread(monkeypatch):
+    """試験を並べて回す道具は、自分の連絡のためのスレッドを持つ。"""
+    monkeypatch.setattr(BP, "alone", lambda: True)
+
+
+@needs_fork
 @pytest.mark.parametrize("cpus, free, books, want", [
     (4, 16000, 50, 4),                    # CI（4 コア・16GB）: コアの数
     (16, 6000, 50, (6000 - BP.RESERVE_MB) // BP.BOOK_MB),   # 手元: メモリーで決まる
@@ -21,10 +30,12 @@ needs_fork = pytest.mark.skipif(not BP.can_fork(), reason="処理を枝分かれ
     (16, None, 50, 1),                    # 空きが分からない
     (16, 64000, 3, 3), (1, 64000, 50, 1), (16, 64000, 0, 1),
 ])
-def test_本数は_コアと_メモリーの空きと_冊の数の_いちばん小さいもの(cpus, free, books, want):
+def test_本数は_コアと_メモリーの空きと_冊の数の_いちばん小さいもの(monkeypatch, cpus, free, books, want):
+    monkeypatch.delenv(BP.ENV)
     assert BP.workers(books, cpus=cpus, free_mb=free) == want
 
 
+@needs_fork
 def test_本数を環境変数で決められる_おかしな値は_1_本(monkeypatch):
     for v, want in (("1", 1), ("3", 3), ("0", 1), ("たくさん", 1)):
         monkeypatch.setenv(BP.ENV, v)
@@ -37,6 +48,20 @@ def test_枝分かれできない環境では_1_本(monkeypatch):
     monkeypatch.setattr(BP, "can_fork", lambda: False)
     monkeypatch.setenv(BP.ENV, "4")
     assert BP.workers(50, cpus=16, free_mb=64000) == 1
+
+
+@needs_fork
+def test_ほかのスレッドが動いている間は_1_本(monkeypatch):
+    monkeypatch.undo()
+    monkeypatch.setenv(BP.ENV, "4")
+    stop = threading.Event()
+    t = threading.Thread(target=stop.wait)
+    t.start()
+    try:
+        assert BP.workers(50) == 1
+    finally:
+        stop.set()
+        t.join()
 
 
 def test_空きは_入れ物の上限があれば小さい方(tmp_path):

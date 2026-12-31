@@ -23,9 +23,9 @@ PJ 管理チーム（`/pm-team`）は、案件の最初に回す。進め方の�
 | 案件種別とデータ移行の印から、作る文書・客先に見せる文書・Pages に出す文書の案を出す | `tools/tailor.py` | [テーラリング](#s-テーラリング-作る文書-顧客提示-Pages) |
 | WBS の初版の案を文書の目録から起こし、Excel で直した WBS を原本に戻す | `tools/wbs_plan.py`・`/doc-import` | [WBS の初版の案](#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積) |
 | 規模 × 単位あたりの日数 × 単金で、費用と人ごとの工数を出す | `/estimate` | [見積](#s-見積の単金-作業日数-算出-estimate) |
-| フェーズ完了の条件を確かめて台帳（`DOC-P16`）に書き、人の承認を記録して基準を取る | `tools/phase_close.py` | [段と担当](#s-段と担当) |
+| フェーズ完了の条件を確かめて台帳（`DOC-P16`）に書き、人の承認を記録して基準を取る | `tools/phase_close.py` | [フェーズの完了](#s-フェーズの完了を確かめて-承認を記録する) |
 | 途中から参画する人向けの案件概要（`DOC-X05`。社内向け）を作る。質問の窓口は `plan.yaml` の `onboarding.contact` | `tools/onboarding.py`（`render.py` が一緒に作る） | — |
-| 問合せに、回答の要る時期と回答する側の案を付ける。内部で答える問合せは社内用の一覧に分ける | `tools/inquiries.py triage` | — |
+| 問合せに、回答の要る時期と回答する側の案を付ける。内部で答える問合せは、社内用の `_DOC-P11_内部問合せ一覧.xlsx` に分ける。客先向けの文書には、その番号を出さない | `tools/inquiries.py triage` | — |
 | 移行手順書（`DOC-P06`）の手順の表と時刻の線表を作り、当日に Excel に書いた実績を原本に戻す | `tools/runbook_sheet.py` | — |
 
 人の名前は参画者の表（`stakeholders.yaml` の `items`）に 1 回だけ書き、ほかの文書はそこから引く。要件・設計・コード・コミットには書かない。メールアドレス・電話番号は、どこにも書かない（`.claude/rules/security.md` の「人の名前」）。
@@ -232,6 +232,37 @@ uv run python tools/estimate.py calc                   # 人ごとの工数と�
 
 本物の Excel で直して取り込む一通りは確かめていない（openpyxl で直した Excel で確かめた）。
 
+### フェーズの完了を確かめて、承認を記録する
+
+<p class="scene" markdown="1">場面: フェーズの作業が終わり、次へ進んでよいかを決める。</p>
+
+<div class="steps" markdown="1">
+
+1. `/pm-team --mode フェーズ完了 --phase PH-1` と打ち、満たしていない条件を見る。
+2. 条件を満たすように直す。満たすと、結果が台帳に入り、承認待ちになる。
+3. 成果物の PR をマージし、手元に `main` の最新を取り込む。基準の版は、`main` にある commit から取る。
+4. 会議体で完了を決め、承認した会議体を伝える。承認が台帳に残る。
+5. 台帳の変更の PR をマージする。`main` に入ると、基準の版が決まる。
+
+</div>
+
+```claude 案件のリポジトリ
+/pm-team --mode フェーズ完了 --phase PH-1
+```
+
+<details class="note" markdown="1">
+<summary>補足: ターミナルから打つコマンド</summary>
+
+```bash 案件のリポジトリ
+uv run python tools/phase_close.py check PH-1                    # 条件を確かめる（書かない）
+uv run python tools/phase_close.py check PH-1 --apply            # 結果を台帳に書く
+uv run python tools/phase_close.py approve PH-1 --by {会議体}    # 人が承認した後に、記録する
+```
+
+条件を満たさないまま承認したときは、`approve` に `--reason` を付けて理由を残す。
+
+</details>
+
 ## WBS の運用（決まっていること。一部は未実装）
 
 今できるのは、WBS の L5 の行を目録の文書から起こすこと（`wbs_plan.py from-catalog`）と、Excel で直した WBS を原本に取り込むこと（`deliverables/_incoming/wbs/` に置いて `/doc-import`。案を見せてから書き、両方が直した欄は人が選ぶ。Excel で消した行は、人が確かめて指定したときだけ消し、実績のある行は消さない）である。
@@ -259,8 +290,8 @@ WBS の今の仕組み（Excel を `DOC-P02` で持つ・前後関係の検査�
 
 | コマンド | 備考 |
 |---|---|
-| `/pm-team [--mode 初回\|改訂\|フェーズ完了\|続き]` | フェーズ完了は `--phase PH-n` を付ける。`/pj` の初回は、このチームから回す（範囲を「PJ 管理まで」にもできる） |
-| `/estimate [--mode 単金\|作業日数\|算出]` | 見積だけを直す・出し直す |
+| `/pm-team [--mode 初回 / 改訂 / フェーズ完了 / 続き]` | フェーズ完了は `--phase PH-n` を付ける。`/pj` の初回は、このチームから回す（範囲を「PJ 管理まで」にもできる） |
+| `/estimate [--mode 単金 / 作業日数 / 算出]` | 見積だけを直す・出し直す |
 
 ## 段と担当
 

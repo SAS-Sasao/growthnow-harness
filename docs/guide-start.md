@@ -182,7 +182,7 @@ Actions で実装のループを回すなら、[Claude の GitHub App](https://g
 | リポジトリ | environment | 決めること |
 |---|---|---|
 | アプリ | `poc`・`production` | 承認する人と、反映してよい枝（`main` だけ） |
-| インフラ | `poc`・`production` | `production` に承認する人 |
+| インフラ | `poc`・`production` | `production` に承認する人。設定が無いと、変数がそろった後の AWS への反映は、承認を待たず main へのマージで動く |
 
 <div class="check" markdown="1">
 
@@ -290,7 +290,7 @@ claude --model opus
 進めて
 ```
 
-案件リードが、要件定義がそろったかを確かめ、WBS に設計から後の仮の行を作り、設計チームを呼ぶ。足りない物があれば、見せて止まる。仮の行の日付と担当を頼まれたら、割り振る。終わったら、[設計](./guide-design.md#s-設計)のドラフトの PR を読む。まだマージしない。
+案件リードが、要件定義がそろったかを確かめ、WBS に設計から後の仮の行を作り、設計チームを呼ぶ。足りない物があれば、設計は始まらず、先に要件定義を直す。仮の行の日付と担当を頼まれたら、割り振る。終わったら、[設計](./guide-design.md#s-設計)のドラフトの PR を読む。まだマージしない。
 
 **4. 設計を承認する**（仕様書を凍結する）
 
@@ -301,12 +301,14 @@ uv run python tools/spec_check.py --release spec
 uv run python tools/spec_check.py --release spec --record-gate spec/v1
 git add docs/00-project/gate-log.yaml
 git commit -m "docs: 設計の承認の記録（spec/v1）"
-git push
+git push origin HEAD
 ```
 
-push したら、GitHub の PR の画面で「Ready for review」を押し、マージする。
+PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを見る。無いままマージすると、承認の記録が `main` に入らない。あれば「Ready for review」を押し、マージする。
 
-記録を足した後に設計を直したら、検査からやり直す。マージしたら、Actions の `spec-release` を動かす。タグ `spec/v1` が付けば、設計の承認は終わりである。
+記録を足した後に設計を直したら、検査からやり直す。
+
+PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。タグ `spec/v1` が付けば、設計の承認は終わりである。
 
 ```bash 案件のリポジトリ
 gh workflow run spec-release -f version=1

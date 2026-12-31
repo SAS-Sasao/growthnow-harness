@@ -641,12 +641,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="リポジトリ">アプリ</td>
 <td data-label="environment"><code class="nw">poc</code>・<code class="nw">production</code></td>
-<td data-label="決めること">承認する人と、反映してよい枝（<code class="nw">main</code> だけ）</td>
+<td data-label="決めること"><div class="cw">承認する人と、反映してよい枝（<code class="nw">main</code> だけ）</div></td>
 </tr>
 <tr>
 <td data-label="リポジトリ">インフラ</td>
 <td data-label="environment"><code class="nw">poc</code>・<code class="nw">production</code></td>
-<td data-label="決めること"><code class="nw">production</code> に承認する人</td>
+<td data-label="決めること"><div class="cw"><code class="nw">production</code> に承認する人。設定が無いと、変数がそろった後の AWS への反映は、承認を待たず main へのマージで動く</div></td>
 </tr>
 </tbody>
 </table>
@@ -750,13 +750,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="step"><span class="no">3</span><strong>設計を回す</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="進めて">進めて</span></code></pre></figure>
 
-<p>案件リードが、要件定義がそろったかを確かめ、WBS に設計から後の仮の行を作り、設計チームを呼ぶ。足りない物があれば、見せて止まる。仮の行の日付と担当を頼まれたら、割り振る。終わったら、<a href="./guide-design.html#s-設計">設計</a>のドラフトの PR を読む。まだマージしない。</p>
+<p>案件リードが、要件定義がそろったかを確かめ、WBS に設計から後の仮の行を作り、設計チームを呼ぶ。足りない物があれば、設計は始まらず、先に要件定義を直す。仮の行の日付と担当を頼まれたら、割り振る。終わったら、<a href="./guide-design.html#s-設計">設計</a>のドラフトの PR を読む。まだマージしない。</p>
 <p class="step"><span class="no">4</span><strong>設計を承認する</strong>（仕様書を凍結する）</p>
 <p>設計の PR のブランチで承認の検査を回し、エラーを 0 件にする。通ったら、記録を同じ PR に足してからマージする。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（設計の PR のブランチ））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（設計の PR のブランチ）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec">uv run python tools/spec_check.py --release spec</span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --record-gate spec/v1">uv run python tools/spec_check.py --release spec --record-gate spec/v1</span><span class="ln cmd" data-text="git add docs/00-project/gate-log.yaml">git add docs/00-project/gate-log.yaml</span><span class="ln cmd" data-text="git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;">git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;</span><span class="ln cmd" data-text="git push">git push</span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（設計の PR のブランチ））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（設計の PR のブランチ）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec">uv run python tools/spec_check.py --release spec</span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --record-gate spec/v1">uv run python tools/spec_check.py --release spec --record-gate spec/v1</span><span class="ln cmd" data-text="git add docs/00-project/gate-log.yaml">git add docs/00-project/gate-log.yaml</span><span class="ln cmd" data-text="git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;">git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;</span><span class="ln cmd" data-text="git push origin HEAD">git push origin HEAD</span></code></pre></figure>
 
-<p>push したら、GitHub の PR の画面で「Ready for review」を押し、マージする。</p>
-<p>記録を足した後に設計を直したら、検査からやり直す。マージしたら、Actions の <code class="nw">spec-release</code> を動かす。タグ <code class="nw">spec/v1</code> が付けば、設計の承認は終わりである。</p>
+<p>PR の「Files changed」に <code>docs/00-project/gate-log.yaml</code> があることを見る。無いままマージすると、承認の記録が <code class="nw">main</code> に入らない。あれば「Ready for review」を押し、マージする。</p>
+<p>記録を足した後に設計を直したら、検査からやり直す。</p>
+<p>PM と業務の担当が承認したら、Actions の <code class="nw">spec-release</code> を動かす。検査に通っただけでは、承認ではない。タグ <code class="nw">spec/v1</code> が付けば、設計の承認は終わりである。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span><span class="ln cmd" data-text="gh run list --workflow spec-release --limit 1">gh run list --workflow spec-release --limit 1</span></code></pre></figure>
 
 <p>エラーの直し方と、一部だけ先に凍結する形は<a href="./guide-design.html#s-仕様書の承認と凍結">仕様書の承認と凍結</a>、この先は<a href="./guide-build.html">実装</a>にある。</p>

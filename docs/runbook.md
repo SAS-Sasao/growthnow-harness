@@ -36,7 +36,7 @@
 | [要件定義](./guide-req.md)<br>`/pj --until req` | 原本の YAML と、人が読む文書を作る。検査とレビューをして、ドラフトの PR を出す | 問合せの客先への送付。用語の確定。大規模ならサブシステムの分け方。Pages に顧客の情報を出してよいか | `spec_check.py --ready design` が通る |
 | [設計](./guide-design.md)<br>「進めて」 | 技術スタックを確定する。基本設計・詳細設計・テストの仕様・インフラ設計を作る。テストの抜けを点検する | レビューの点が 0.85 に届かなかった観点。設計の未決。凍結の範囲 | 仕様書の凍結（タグ `spec/vN`） |
 | [実装](./guide-build.md)<br>Issue にラベル `loop:run` | 環境を用意する。テストを書く → 実装する → レビューする → エビデンスを出す、を回す | `loop:blocked` の理由。テストや検査を緩めるか（人だけが決める）。デプロイの起動 | 受入（PR の承認） |
-| [インフラ](./guide-infra.md)<br>インフラのリポジトリで `/infra-team` | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 今ある環境を壊す変更の扱い。費用の目安。`production` の承認。環境の記録の PR のマージ | 環境の記録が「反映済」 |
+| [インフラ](./guide-infra.md)<br>インフラのリポジトリで `/infra-team` | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 今ある環境を壊す変更の扱い。費用の目安。`production` の承認（承認する人を設定したときだけ止まる）。環境の記録の PR のマージ | 環境の記録が「反映済」 |
 | [改訂](./guide-design.md#s-2-回目以降-改訂)<br>`/pj --mode 改訂` | 決めたことを記録する。影響の範囲を出し、当たるチームだけを回す | どこまで直すか | 当たる工程と同じ |
 
 工程の途中でも、次の物は人が決めるまで進まない。
@@ -655,7 +655,7 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | テストの抜けを確かめる | `uv run python tools/test_trace.py --gaps` | — | [テストの抜け](./guide-design.md#s-設計) |
 | 開発の環境を用意する | `/env-setup` | — | [実装の入口](./guide-build.md#s-入口のコマンド) |
 | 一部の機能だけ先に作って見せる | `/pj` を打ち、入口で「PoC」を選ぶ | 見せる機能 | [PoC](./guide-build.md#s-PoC) |
-| PoC や AWS の環境を作る | インフラのリポジトリで `/infra-team --env poc`（AWS は `aws`） | plan のレビューと費用の目安。PoC は PR のマージ、AWS は `production` の承認 | [インフラ](./guide-infra.md#s-インフラ-インフラのリポジトリ) |
+| PoC や AWS の環境を作る | インフラのリポジトリで `/infra-team --env poc`（AWS は `aws`） | plan のレビューと費用の目安。PoC は PR のマージ、AWS は `production` の承認（承認する人を設定したときだけ止まる） | [インフラ](./guide-infra.md#s-インフラ-インフラのリポジトリ) |
 | 案件の状況を知る | `/status` | — | [入口のコマンド](./guide-ops.md#s-入口のコマンド) |
 | どの Skill を使うかを引く | — | — | [Skill の一覧](./guide-ops.md#s-Skill-の一覧) |
 

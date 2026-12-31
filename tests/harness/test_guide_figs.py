@@ -60,6 +60,16 @@ def test_図に書いた入口と担当と道具が_実物にある(figs, name):
     assert G.unknown_names(figs[name]) == []
 
 
+@pytest.mark.parametrize(("name", "gate"), [
+    ("harness-overview", "設計の承認"), ("harness-overview", "受入"), ("harness-overview", "本番の反映"),
+    ("team-lead", "設計の承認"), ("team-lead", "受入"), ("team-lead", "本番の反映"),
+    ("team-design", "設計を承認する"), ("team-build", "受け入れる"), ("team-infra", "本番を承認する"),
+])
+def test_人の承認で止まる_3_か所が_図にある(figs, name, gate):
+    """HARNESS.md「人のフェーズゲート」の、設計の承認・受入・本番への反映。"""
+    assert gate in re.findall(r"<text[^>]*>([^<]*)</text>", figs[name])
+
+
 def test_重なりの検査は_崩れた図を見つける():
     def found(draw) -> str:
         f = G.Fig(1054, 200, "試し", "試し")

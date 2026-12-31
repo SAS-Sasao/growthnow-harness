@@ -54,7 +54,7 @@
 1. 要件定義の PR をマージした後に、「進めて」と打つ。
 2. WBS の仮の行の日付と担当を頼まれたら、割り振る。
 3. 途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。
-4. ドラフトの PR を読み、[仕様書の承認と凍結](#s-仕様書の承認と凍結)へ進む。
+4. ドラフトの PR を読む。まだマージしない。[仕様書の承認と凍結](#s-仕様書の承認と凍結)へ進む。
 
 </div>
 
@@ -158,7 +158,7 @@
 1. 凍結の範囲（全部か feature ごとか）を決める。
 2. 設計の PR のブランチで `spec_check.py --release spec` を回し、エラーを 0 件にする。高は直す。中は直すか、[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書いて人が承認する。
 3. 通ったら `--record-gate spec/vN` でゲートの記録を足し、同じ PR に push してからマージする。記録の後に設計を直したら、2 からやり直す。
-4. Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
+4. PM と業務の担当の承認を受けて、Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
 5. 一部だけ先に凍結するときは、入力 `features` に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、凍結する feature（前の版の分を含む）に関わる指摘だけで止める。ほかの feature の指摘と PJ の管理（WBS・見積もりなど）の指摘は警告に下げる。手元では `spec_check.py --release spec --features sales/order` で先に確かめられる。
 
 </div>
@@ -183,10 +183,12 @@ uv run python tools/spec_check.py --release spec
 uv run python tools/spec_check.py --release spec --record-gate spec/v1
 git add docs/00-project/gate-log.yaml
 git commit -m "docs: 設計の承認の記録（spec/v1）"
-git push
+git push origin HEAD
 ```
 
-push したら、GitHub の PR の画面で「Ready for review」を押し、マージする。
+PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを見る。無いままマージすると、承認の記録が `main` に入らない。あれば「Ready for review」を押し、マージする。
+
+PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。
 
 ```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1                                  # 全部を凍結
@@ -253,7 +255,7 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 |---|---|---|
 | 「進めて」 | 要件定義の後 | 案件リードが、入口の確かめ・WBS の仮の行・設計チームの順に回す |
 | `/pj`（範囲: 設計まで） | 案件の最初 | PJ 管理・要件定義から設計まで続けて回す |
-| `/design-team [--mode 初回\|改訂\|続き] [--limit 分]` | 設計チームだけを直に呼ぶ | WBS の仮の行は作らない |
+| `/design-team [--mode 初回 / 改訂 / 続き] [--limit 分]` | 設計チームだけを直に呼ぶ | WBS の仮の行は作らない |
 | `/pj --mode 改訂` | 改訂 | 回答・議事録が来たとき（下の「2 回目以降（改訂）」） |
 | `gh workflow run spec-release` | 承認 | 仕様書を凍結する |
 

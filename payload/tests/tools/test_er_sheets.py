@@ -153,3 +153,17 @@ def test_図を何枚かに分けたときは_どの図にも番号の行があ�
     assert [b.id for b in ws.row_breaks.brk] == [r - 1 for r in caps[1:]] + [head - 1]
     if ws._images:                                                          # 画像は番号のすぐ下から
         assert [i.anchor for i in ws._images] == [f"A{r + 1}" for r in caps]
+
+
+def test_テーブル定義書の図を分けたときも_表に図の番号の列がある():
+    import er_diagram as ER
+    import er_sheets as ES
+    from test_er_diagram import ent, fk, model
+    m = model([ent(1)] + [ent(n, fk(1)) for n in range(2, 40)])
+    pages = ER.star_pages(m, "EN-001")
+    assert len(pages) > 1
+    bk = DB.Book("テーブル定義書", [], [], "")
+    ES.entity_sheet(bk, m, m.entity("EN-001"), "2.列", "")
+    head, cols, rows = _table(bk.wb[bk.wb.sheetnames[1]])
+    assert cols[-1] == "図" and len(rows) == 38
+    assert {r[-1] for r in rows} == {f"{p.no}/{p.of}" for p in pages}

@@ -707,7 +707,8 @@ def _groups(root: pathlib.Path, r: dict) -> list[tuple[str, list]]:
     now = f"{_s(r.get('based_on'))} に承認" if _s(r.get("based_on")) else "この案"
     money = f"{_yen(cost_change(root, rid))}（千円）"
     out = [line("見直しのきっかけ", f"{_cause(root, r)}。{_s(r.get('reason')).rstrip('。')}。"),
-           line("比べる計画", f"前: 第 {old.get('version')} 版（{_s(old.get('based_on'))} に{how}で承認）。後: 第 {ver} 版（{now}）。第 {old.get('version')} 版は消さずに残す。"),
+           line("比べる計画", f"前: 第 {old['version']} 版（{_s(old.get('based_on'))} に{how}で承認）。後: 第 {ver} 版（{now}）。第 {old['version']} 版は消さずに残す。" if old
+                else f"前: 承認した版が無い。後: 第 {ver} 版（{now}）。"),
            _table("決めてほしいこと", "確認", ["番号", "決めること", "開発側の案", "選ばないと", "期限"],
                   [[_s(x.get(k)).replace("{費用の差}", money) for k in ("ask", "proposal", "otherwise", "due")] for x in _rows(r, "asks")])]
     diff = diff_of(root, rid)
@@ -757,7 +758,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     bk.table(parts["1"]["name"], parts["1"]["lead"], LIST_COLS, listed)
     out = []
     for r in rows:
-        if r.get("result") == KEEP or not _before(root, r):
+        if r.get("result") == KEEP or r.get("trigger") == FIRST or not _s(r.get("version")):
             continue
         title = f"第 {r['version']} 版の差"
         ws = anchor_sheet.add_table(bk, title, parts["2"]["lead"].replace("この版", f"第 {r['version']} 版"), f"{d['name']} 第 {r['version']} 版", _groups(root, r),

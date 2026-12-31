@@ -14,7 +14,17 @@ import pytest
 import guide_figs as G
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-NAMES = ["harness-overview", "harness-scenes", "team-build", "team-design", "team-infra", "team-lead", "team-migration", "team-pj", "team-req"]
+NAMES = [
+    "harness-overview",
+    "harness-scenes",
+    "team-build",
+    "team-design",
+    "team-infra",
+    "team-lead",
+    "team-migration",
+    "team-pj",
+    "team-req",
+]
 
 
 @pytest.fixture(scope="module")

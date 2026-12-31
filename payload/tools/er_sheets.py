@@ -61,12 +61,15 @@ def _why(m, rels: list[ER.Rel]) -> str:
 
 
 def relation_rows(m) -> tuple[list, list[list], str]:
-    rels = ER.relations(m)
-    rows = [[str(k), _names(m, r.child, False), _names(m, r.parent, False), ER.mult(r), _two(r.attrs, False), _must(r), ER.line_word(r)]
-            for k, r in enumerate(rels, 1)]
+    """関連の一覧。指す先の定義が無い外部キーも、書き漏れに気づけるように行を残す（図には描けない）。"""
+    rels, lost = ER.relations(m), ER.lost_relations(m)
+    order = {_s(e.get("id")): k for k, e in enumerate(m.entities)}
+    rows = [[str(k), _names(m, r.child, False), f"{r.parent}（定義なし）" if r in lost else _names(m, r.parent, False), ER.mult(r), _two(r.attrs, False), _must(r), ER.line_word(r)]
+            for k, r in enumerate(sorted(rels + lost, key=lambda r: order[r.child]), 1)]
     return (_cols("エンティティ", "属性"), rows,
             "多重度は「エンティティ 対 指す先」。指す先は外部キーの行き先。「0 か 1」は、相手が無いこともある関連。"
-            "実線は相手が無いと成り立たない関連、破線は相手を参照するだけの関連。" + _why(m, rels))
+            "実線は相手が無いと成り立たない関連、破線は相手を参照するだけの関連。" + _why(m, rels)
+            + (f"「（定義なし）」の {len(lost)} 件は、指す先のエンティティの定義が無い外部キーで、図には描いていない。" if lost else ""))
 
 
 # ---------------------------------------------------------------- シート

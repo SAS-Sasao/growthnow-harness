@@ -2,7 +2,8 @@
 
 - 線の端は原本から決める（relations）。子（外部キーを持つ側）の上限は、外部キーが一意か、主キーがその外部キーだけなら 1、ほかは多。
   下限は 0。属性に at_least_one（必ず 1 件以上と言える根拠の文）がある線だけ 1。親の側は、外部キーが必須か主キーなら 1、ほかは 0 か 1
-- 実線は、相手の主キーを自分の主キーに含む線。破線は参照だけの線。概念の図は 1 と多だけで、線は全部実線
+- 実線は、相手の主キーを自分の主キーに含む線。破線は参照だけの線。概念の図は 1 と多だけで、線は全部実線。
+  概念の多重度が空か決まった語でない端は「?」と描く（1 と読ませない）
 - 配置は「列の並び」で決める。箱を列に積み、線は列と列の間の通り道と、箱と箱の間のすき間だけを通す（箱を横切る線は作りから出ない）。
   並びは、原本の置き場所の欄（設計は crud.yaml の er_layout、概念は data-model.yaml の areas[].er_columns）があればそれに従い、
   無い箱は、線の交わり・長さ・紙からのはみ出しが少ない並びを探して置く（乱数の種は固定。同じ原本なら毎回同じ図になる）
@@ -34,8 +35,8 @@ SEP, TRACK = 20.0, 12.0                  # 箱の辺の口の間・通り道の�
 MARK = 28.0                              # 端の記号に要る長さ
 INK, AI, TINT, RULE, GRAY, WHITE = "ink", "indigo", "indigo_light", "rule", "gray", "white"
 
-MARKS = {(1, "1"): "bar bar", (0, "1"): "bar circle", (1, "n"): "foot bar", (0, "n"): "foot circle", (None, "1"): "bar", (None, "n"): "foot"}
-WORDS = {(1, "1"): "1", (0, "1"): "0 か 1", (1, "n"): "1 以上", (0, "n"): "0 以上", (None, "1"): "1", (None, "n"): "多"}
+MARKS = {(1, "1"): "bar bar", (0, "1"): "bar circle", (1, "n"): "foot bar", (0, "n"): "foot circle", (None, "1"): "bar", (None, "n"): "foot", (None, "?"): "unknown"}
+WORDS = {(1, "1"): "1", (0, "1"): "0 か 1", (1, "n"): "1 以上", (0, "n"): "0 以上", (None, "1"): "1", (None, "n"): "多", (None, "?"): "?"}
 
 
 def _s(v) -> str:
@@ -143,6 +144,18 @@ def relations(m) -> list[Rel]:
             out.append(Rel(_s(e.get("id")), _s(p.get("id")), group, cols, ce, pe, all(a.get("pk") for a in group), why,
                            key=f"{_s(e.get('id'))}.{'+'.join(_s(a.get('column')) or _s(a.get('name')) for a in group)}"))
     m._er_rels = out
+    return out
+
+
+def lost_relations(m) -> list[Rel]:
+    """指す先のエンティティの定義が無い外部キー（図には描けない。一覧の表に行を残すため）。"""
+    out = []
+    for e in m.entities:
+        for a in _attrs(e):
+            en, _, col = _s(a.get("fk")).partition(".")
+            if en and m.entity(en) is None:
+                ce, pe, why = ends_of(e, [a])
+                out.append(Rel(_s(e.get("id")), en, [a], [col], ce, pe, bool(a.get("pk")), why, key=f"{_s(e.get('id'))}.{_s(a.get('column')) or _s(a.get('name'))}"))
     return out
 
 
@@ -948,9 +961,14 @@ class _Pen:
         self.ops.append(("circle", x, y, 5.0, 1.5))
 
     def mark(self, p, d, marks: str):
-        """端の記号。p は箱の辺の点、d は箱から外へ向かう向き。bar は棒、circle は ○、foot は鳥の足。"""
+        """端の記号。p は箱の辺の点、d は箱から外へ向かう向き。bar は棒、circle は ○、foot は鳥の足、unknown は「?」（まだ決まっていない）。"""
         (x, y), (dx, dy) = p, d
         nx, ny = -dy, dx
+        if marks == "unknown":
+            cx, cy = x + dx * 14, y + dy * 14
+            self.rect(cx - 6, cy - 9, 12, 18, WHITE, WHITE, 1.0)   # 線を切って、字を読めるようにする
+            self.text(cx, cy + 5, "?", FS, INK, True, "middle")
+            return
 
         def bar(k):
             self.line([(x + dx * k + nx * 7, y + dy * k + ny * 7), (x + dx * k - nx * 7, y + dy * k - ny * 7)], 1.6)
@@ -1010,8 +1028,8 @@ def _draw_box(pen: _Pen, n: Node, s: dict, b: dict):
             yy += r["h"]
 
 
-def _legend(pen: _Pen, y: float, W: float, kind: str, own: str, other: str, notes: list[str]) -> float:
-    """凡例。幅に合わせて折り返す。返すのは下の端。"""
+def _legend(pen: _Pen, y: float, W: float, kind: str, own: str, other: str, notes: list[str], unknown: bool = False) -> float:
+    """凡例。幅に合わせて折り返す。unknown は、端の決まっていない線があるか。返すのは下の端。"""
     x0, right = 14.0, W - 14
     pen.line([(x0, y), (right, y)], 1.0, False, RULE)
     y += 22
@@ -1019,7 +1037,7 @@ def _legend(pen: _Pen, y: float, W: float, kind: str, own: str, other: str, note
     left = x0 + 46
     x = left
     concept = kind == "concept"
-    marks = [("bar", "1"), ("foot", "多")] if concept else [("bar bar", "1（必ずある）"), ("bar circle", "0 か 1"), ("foot bar", "1 以上"), ("foot circle", "0 以上")]
+    marks = [("bar", "1"), ("foot", "多")] + ([("unknown", "未定")] if unknown else []) if concept else [("bar bar", "1（必ずある）"), ("bar circle", "0 か 1"), ("foot bar", "1 以上"), ("foot circle", "0 以上")]
     for mk, t in marks:
         pen.line([(x, y), (x + 38, y)])
         pen.rect(x + 38, y - 10, 8, 20, TINT, AI, 1.2)
@@ -1123,7 +1141,9 @@ def _compose(kind: str, nodes: dict, rels: list[Rel], labels: dict, cols, *, lim
     if W > A3[0] and sum(n.inner for n in nodes.values()) == 1 and not any(n.tight for n in nodes.values()):
         return _compose(kind, {i: dataclasses.replace(n, tight=n.inner) for i, n in nodes.items()}, rels, labels, cols,
                         limit=limit, split=split, row_port=row_port, heads=heads, notes=notes)
-    H = _legend(pen, bottom + 26, W, kind, own, other, notes if notes is not None else NOTES[kind])
+    lack = sum(1 for r in rels if (None, "?") in (r.child_end, r.parent_end))
+    notes = list(notes if notes is not None else NOTES[kind]) + ([f"多重度が決まっていない線が {lack} 本ある（端を「?」と書いた）。"] if lack else [])
+    H = _legend(pen, bottom + 26, W, kind, own, other, notes, bool(lack))
     return Page(kind, boxes, lines, W, H, pen.ops, cols=cols)
 
 
@@ -1178,7 +1198,7 @@ def warnings_of(page: Page, name: str) -> list[str]:
     got = measure(page)
     out = []
     if got["cross"]:
-        out.append(f"{name}: 線の交わりが {got['cross']} か所残った（置き場所の欄に箱の列と段を書くと減らせる）")
+        out.append(f"{name}: 線の交わりが {got['cross']} か所残った" + ("（置き場所の欄に箱の列と段を書くと減らせる）" if page.kind != "star" else ""))   # 定義書の図の並びは欄で変えられない
     if got["through"] or got["overlap"]:
         out.append(f"{name}: 線が箱を横切る所が {got['through']}、線どうしが重なる所が {got['overlap']} ある")
     if print_pt(page) < 8:
@@ -1409,7 +1429,7 @@ def concept_pages(dm: dict, aid: str) -> list[Page]:
         lc, lp = (ea, eb) if child == r["a"] else (eb, ea)
         if r["a"] == r["b"] and lp == "多":
             lc, lp = lp, lc
-        end = lambda t: (None, "n" if t == "多" else "1")   # noqa: E731
+        end = lambda t: (None, {"1": "1", "多": "n"}.get(t, "?"))   # noqa: E731
         rels.append(Rel(child, parent, [], [], end(lc), end(lp), True, what=r["what"], key=f"{r['a']}>{r['b']}#{k}"))
 
     def node(i, inner):
@@ -1430,7 +1450,7 @@ def concept_pages(dm: dict, aid: str) -> list[Page]:
 
 
 def star_pages(m, eid: str) -> list[Page]:
-    """テーブル定義書の図: 真ん中にこのテーブル、左に参照する先、右に参照してくる元。左右の並びを口の順に合わせるので、線は交わらない。"""
+    """テーブル定義書の図: 真ん中にこのテーブル、左に参照する先、右に参照してくる元。左右の並びを口の順に合わせて、線の交わりを減らす。"""
     names = {_s(e.get("id")): _s(e.get("name")) for e in m.entities}
     rels = star_relations(m, eid)
     order = {id(a): k for k, a in enumerate(sorted(_attrs(m.entity(eid)), key=lambda a: not a.get("pk")))}   # 箱の中の行の順
@@ -1561,6 +1581,18 @@ def svg(page: Page, title: str = "") -> tuple[str, float, float]:
 
 
 ZOOM = 2.0
+SHADES = 8
+
+
+@functools.lru_cache(maxsize=1)
+def colors() -> list[tuple[int, int, int]]:
+    """画像に使う色の表: 体裁の色と、字の縁に出る中間の色。画像ごとに色を選び直すと、その計算が描く時間の 4 分の 3 を占める。"""
+    import doc_style as ST
+    c = {k: tuple(int(ST.hex(k).lstrip("#")[i:i + 2], 16) for i in (0, 2, 4)) for k in (WHITE, INK, AI, TINT, RULE, GRAY)}
+    out = list(c.values())
+    for f, b in ((INK, WHITE), (GRAY, WHITE), (AI, WHITE), (INK, TINT), (GRAY, TINT)):
+        out += [tuple(round(x * k / (SHADES + 1) + y * (1 - k / (SHADES + 1))) for x, y in zip(c[f], c[b])) for k in range(1, SHADES + 1)]
+    return list(dict.fromkeys(out))
 
 
 def png_size(page: Page) -> tuple[int, int]:
@@ -1648,6 +1680,8 @@ def png(page: Page) -> bytes | None:
             f = fb if bold else ff
             dr.text((x * z, y * z), t, font=_font(f[0], f[1], int(size * z)), fill=ST.hex(fill), anchor={"start": "ls", "middle": "ms", "end": "rs"}[anchor])
     buf = io.BytesIO()
-    im.quantize(colors=48, dither=Image.Dither.NONE).save(buf, format="PNG", compress_level=6)
+    table = Image.new("P", (1, 1))
+    table.putpalette([v for c in colors() for v in c])
+    im.quantize(palette=table, dither=Image.Dither.NONE).save(buf, format="PNG", compress_level=9)
     return buf.getvalue()
 

@@ -13,9 +13,10 @@
 
 図は 2 段（エンティティが数百でも読めるように）:
 - data_areas: 主題領域の関係図（領域の箱と、領域をまたぐ関連の本数の線）
-- data_area: 主題領域ごとの図（その領域のエンティティを枠に入れ、関連の相手のうち他の領域のものは枠の外に破線の箱で置く）
-線は箱と箱の間の通り道（段の間の横の通り道・列の間の縦の通り道）だけを通し、箱を横切らない。線の端に多重度（1・多）を書く。
-同じ配置（layout）から HTML の SVG（テーマの色の変数）と Excel の画像（PNG。style.yaml の色）を描く（成果物の関連の図と同じ作り）。
+- data_area: 主題領域ごとの図（IE 記法。その領域のエンティティは色の付いた箱、関連の相手のうちほかの領域のものは白い箱。線の端の記号が 1・多。
+  決まっていない多重度は「?」。1 頁に入らなければ頁を分ける。描くのは tools/er_diagram.py）
+線は箱と箱の間の通り道だけを通し、箱を横切らない。
+どちらの図も、同じ配置から HTML の SVG（テーマの色の変数）と Excel の画像（PNG。style.yaml の色）を描く（成果物の関連の図と同じ作り）。
 
 使い方:
   model(data) -> dict                       （data は diagrams.load_data の形。data-model・business-requirements・functional-requirements）
@@ -666,7 +667,9 @@ def view_rows(m: dict, view: str) -> tuple[list[tuple[str, float, str]], list[li
             an = lambda x: m["area_of"].get(x, {}).get("name") or "—"   # noqa: E731
             rows.append([ents[r["a"]]["name"], f"{ea or '?'} 対 {eb or '?'}", ents[r["b"]]["name"], r["what"] or "—",
                          an(aa) if aa == ab else f"{an(aa)} → {an(ab)}", r["a"], r["b"]])
-        return cols, rows, f"関連 {len(rows)}。多重度は「エンティティ 対 相手」の件数（例 多 対 1 は、相手の 1 件にこのエンティティが多数つく）。"
+        lack = sum(1 for r in m["rels"] if ends(r["card"]) == ("", ""))
+        return cols, rows, (f"関連 {len(rows)}。多重度は「エンティティ 対 相手」の件数（例 多 対 1 は、相手の 1 件にこのエンティティが多数つく）。"
+                            + (f"多重度が決まっていない関連は {lack} 件で、「?」と書いた。" if lack else ""))
     if view == "dm_crud":
         used = [p for p in m["procs"] if any(p == q for e in ents.values() for q, _ in e["uses"])]
         cols = [("主題領域", 14, "text"), ("エンティティ", 22, "text")] + [(m["procs"][p], min(16, max(8, 2 * len(m["procs"][p]))), "mark") for p in used] \
@@ -803,7 +806,7 @@ def build_xlsx(data: dict, d: dict, path: pathlib.Path, rel: str, today: str, ve
 def checks(data: dict, release: str | None = None) -> list[tuple[str, str, str]]:
     """(重さ error・warn, 検査の番号, 中身)。
     DM1 原本の形（ID の形・重複・名前・種類・主題領域・区分・多重度・業務）/ DM2 業務とのつながり（どの業務・機能要件にも使われない
-    エンティティ・どのエンティティも使わない業務）/ DM3 関連（関連が 1 本も無いエンティティ）。"""
+    エンティティ・どのエンティティも使わない業務）/ DM3 関連（ほかのエンティティとの関連が 1 本も無いエンティティ）。"""
     dm = data.get("data-model") if isinstance(data.get("data-model"), dict) else None
     out: list[tuple[str, str, str]] = []
     rel_err = "warn"   # 重さは優先度の表（check_levels）
@@ -858,6 +861,13 @@ def checks(data: dict, release: str | None = None) -> list[tuple[str, str, str]]
                     out.append(("error", "DM1", f"エンティティ {eid} の業務 {p} が業務要件の業務に無い"))
                 if not _ops(u.get("ops")):
                     out.append(("warn", "DM1", f"エンティティ {eid} の業務 {p} に CRUD（ops）が無い"))
+    for a in m["areas"]:
+        got = [i for c in a["er_columns"] for i in c]
+        for i in dict.fromkeys(got):
+            if i not in m["ents"]:
+                out.append(("warn", "DM1", f"主題領域 {a['id']} の図の置き場所（er_columns）の {i} がエンティティに無い"))
+            elif got.count(i) > 1:
+                out.append(("warn", "DM1", f"主題領域 {a['id']} の図の置き場所（er_columns）に {i} が {got.count(i)} 回ある"))
     for i, e in m["ents"].items():
         if not e["uses"] and not e["fn"] and not e["br"]:
             out.append((rel_err, "DM2", f"エンティティ {i}「{e['name']}」をどの業務も使わず、根拠の要件も無い（要らないか、業務の書き漏れ）"))
@@ -871,9 +881,11 @@ def checks(data: dict, release: str | None = None) -> list[tuple[str, str, str]]
             out.append(("warn", "DM2", f"業務 {p}「{name}」がどのエンティティも使わない（業務 × エンティティの書き漏れか、データを扱わない業務か）"))
     deg: dict[str, int] = {}
     for r in m["rels"]:
+        if r["a"] == r["b"]:   # 自分を指す関連は、ほかとのつながりに数えない
+            continue
         deg[r["a"]] = deg.get(r["a"], 0) + 1
         deg[r["b"]] = deg.get(r["b"], 0) + 1
     for i, e in m["ents"].items():
         if not deg.get(i) and len(m["ents"]) > 1:
-            out.append(("warn", "DM3", f"エンティティ {i}「{e['name']}」に関連が 1 本も無い（どのデータとつながるかを relations に書く）"))
+            out.append(("warn", "DM3", f"エンティティ {i}「{e['name']}」に、ほかのエンティティとの関連が 1 本も無い（どのデータとつながるかを relations に書く）"))
     return out

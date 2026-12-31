@@ -285,7 +285,7 @@ class Source:
         return [(s(f.get("id")), s(f.get("label") or f.get("name"))) for f in self.m.fr.values() if s(f.get("kind")) == "データ"]
 
     def data_groups(self) -> list[tuple[str, str, list[tuple[str, str]]]]:
-        """詳細設計のデータの行: 主題領域ごとに (領域の ID, 名前, [(テーブルの元の ID, 名前)])。物理 ER 図は主題領域ごとに 1 枚。
+        """詳細設計のデータの行: 主題領域ごとに (領域の ID, 名前, [(テーブルの元の ID, 名前)])。物理 ER 図も主題領域ごと（1 頁に入りきらないときは頁を分ける）。
         要件の段では、データモデル（概念）の主題領域ごとの概念のエンティティ（無ければ種類がデータの機能要件を 1 つのまとまり）。"""
         if self.mode == "design":
             areas = self.m.data_areas()

@@ -1092,7 +1092,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                 rows.append(["", h["table"], h["name"], m.area_of(e)[1], str(len(h["attributes"]) + len(h["_common"])), "history_no", "—",
                              _link(m, "entities", e.get("id")), s(e.get("id"))])
         com = [s(c.get("name")) for c in std.get("common_columns") or [] if isinstance(c, dict)]
-        note = ("並びは主題領域ごと。物理 ER 図も主題領域ごとに 1 枚。表の作成の文（DDL）は、この定義から機械で作る（詳細設計の終わり）。"
+        note = ("並びは主題領域ごと。物理 ER 図も主題領域ごと（1 頁に入りきらないときは頁を分ける）。表の作成の文（DDL）は、この定義から機械で作る（詳細設計の終わり）。"
                 f"列の数は、どのテーブルにも付く共通の列 {len(com)} 個（{'・'.join(com)}）を含む。"
                 + (f"履歴テーブル {n_hist} 個は、元のテーブルの次の行に置いた（直すたびに直した後の行の写しを足す）。" if n_hist else ""))
     elif view == "crud":

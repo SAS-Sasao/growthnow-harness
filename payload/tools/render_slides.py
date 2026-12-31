@@ -6483,13 +6483,20 @@ class StCell:
         return len(self.lines)
 
 
-def _st_text(text, width_pt, align="l") -> StCell:
-    """文の升: 列の幅で文節の区切りに折る。"""
+def _st_text(text, width_pt, align="l", maru=True) -> StCell:
+    """文の升: 列の幅で文節の区切りに折る。maru: 文なら「。」で終える。"""
     text = human(str(text)) if str(text).strip() else str(text)
-    text = LB.maru_if_sentence(text)
+    if maru:
+        text = LB.maru_if_sentence(text)
     inner = Pt(width_pt) - 2 * ST_SIDE
     lines = [ln for seg in text.split("\n") for ln in wrap_lines(seg, inner, ST_PT)] or [""]
     return StCell([[ln] for ln in lines], align)
+
+
+def _st_does(text, width_pt) -> StCell:
+    """「できること」の升: 1 文なら文末の「。」を付けず（原本にあっても外す）、2 文以上は文の升の決まりのまま。"""
+    one = str(text).strip().rstrip("。")
+    return _st_text(text, width_pt) if "。" in one else _st_text(one, width_pt, maru=False)
 
 
 def _st_ids(ids, width_pt) -> StCell:
@@ -6532,6 +6539,11 @@ def _st_head_name(name: str, width_pt: float) -> list[str]:
         lines += chunks[:-1]
         cur = chunks[-1]
     return lines + [cur]
+
+
+def _st_head_width(lines: list[str], width_pt: float) -> float:
+    """使う人の列の幅（pt）。隣の見出しとくっつかないように、一番長い行の左右に字の 4 分の 1 ずつ（隣と合わせて半分）を空ける。"""
+    return max(width_pt, max(text_width_em(x) for x in lines) * ST_PT + ST_PT * 0.5)
 
 
 def _st_height(cells) -> int:
@@ -6699,17 +6711,17 @@ def _st_screens(m, scs, users, head0, dev_col: bool, wide_user: int, dev_w: int)
         user_heads, user_w = [_st_text("使う人", who)], [who]
     else:
         u, does, fn = cols
-        user_w = [u] * len(users)
-        user_heads = []
-        for i in users:
-            lines = _st_head_name(m["users"][i]["head"], u)
-            user_heads.append(StCell([[x] for x in lines], "c", True))
+        heads = [_st_head_name(m["users"][i]["head"], u) for i in users]
+        user_w = [_st_head_width(lines, u) for lines in heads]
+        extra = sum(user_w) - u * len(users)     # 広げた分は、できることと機能要件の列から分ける
+        does, fn = does - extra * 0.6, fn - extra * 0.4
+        user_heads = [StCell([[x] for x in lines], "c", True) for lines in heads]
     widths = [ST_WIDE["group"], ST_WIDE["name"], does, fn, *user_w, *([dev_w] if dev_col else []), id_w]
     head = [_st_text(h, w) for h, w in zip((head0, "画面", "できること", "機能要件"), widths)]
     head += user_heads + ([_st_text("端末", dev_w, "c")] if dev_col else []) + [_st_text("ID", id_w)]
     rows = []
     for sc in scs:
-        row = [_st_text("", widths[0]), _st_text(sc["name"], widths[1]), _st_text(sc["does"], does), _st_ids(sc["fns"], fn)]
+        row = [_st_text("", widths[0]), _st_text(sc["name"], widths[1]), _st_does(sc["does"], does), _st_ids(sc["fns"], fn)]
         if cols is None:
             row.append(_st_text("、".join(m["users"][i]["name"] for i in sc["users"]) or "未定", user_w[0]))
         else:
@@ -6724,7 +6736,7 @@ def _st_common(m, scs) -> StBlock:
     id_w = _st_id_width([sc["id"] for sc in m["screens"]], ST_WIDE["id"])
     widths = [ST_WIDE["group"], ST_WIDE["name"], ST_WIDE["does"], ST_WIDE["fn"], 192 - (id_w - ST_WIDE["id"]), 144, id_w]
     head = [_st_text(h, w, "c" if h in ("使う人", "端末") else "l") for h, w in zip(("共通", "画面", "できること", "機能要件", "使う人", "端末", "ID"), widths)]
-    rows = [[_st_text("", widths[0]), _st_text(sc["name"], widths[1]), _st_text(sc["does"], widths[2]), _st_ids(sc["fns"], widths[3]),
+    rows = [[_st_text("", widths[0]), _st_text(sc["name"], widths[1]), _st_does(sc["does"], widths[2]), _st_ids(sc["fns"], widths[3]),
              _st_text(screen_table.who_text(sc, m), widths[4], "c"), _st_text(screen_table.devices_word(sc["devices"]), widths[5], "c"),
              StCell([[sc["id"]]])] for sc in scs]
     return StBlock(widths, head, rows, ["共通"] * len(scs))
@@ -6738,7 +6750,7 @@ def _st_map_widths(m) -> list:
     """対応の表の 1 組の列の幅（ID・機能要件・画面の ID）。番号が長ければ、名前の列を狭めて番号の列を広げる。"""
     total = sum(ST_MAP_WIDTHS)
     a = _st_id_width([f["id"] for f in m["fns"]], ST_MAP_WIDTHS[0])
-    c = _st_id_width([i for f in m["fns"] for i in f["screens"]], ST_MAP_WIDTHS[2], " ほか9")
+    c = _st_id_width([i for f in m["fns"] for i in f["screens"]], ST_MAP_WIDTHS[2], " ほか 9")
     return [a, total - a - c, c]
 
 
@@ -6748,7 +6760,7 @@ def _st_map_row(f, widths) -> list:
     elif len(f["screens"]) == 1:
         where = StCell([[f["screens"][0]]])
     else:   # 番号と「ほか N」は run を分ける（番号だけの run は、画面の名前に言い換えない）
-        where = StCell([[f["screens"][0], f" ほか{len(f['screens']) - 1}"]])
+        where = StCell([[f["screens"][0], f" ほか {len(f['screens']) - 1}"]])
     return [StCell([[f["id"]]]), _st_text(f["name"], widths[1]), where]
 
 

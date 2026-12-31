@@ -480,6 +480,9 @@ def main(argv=None) -> int:
     root = pathlib.Path(a.root).resolve()
     try:
         fns = list(dict.fromkeys(a.fn + (feature_functions(root, a.feature) if a.feature else [])))
+        if a.feature and not fns:   # 絞りが空のまま続けると、範囲の全部の機能を出してしまう
+            print(f"function_anchor: {'・'.join(a.feature)} のシナリオに機能のタグ（@FN-NNN）が無い。見る機能を ID で指定する")
+            return 0
         if a.what == "diff":
             return _diff(root, fns or None)
         return _show(root, fns, a.ref or frozen_tag(root) or WORKTREE)

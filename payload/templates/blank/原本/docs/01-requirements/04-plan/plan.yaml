@@ -236,7 +236,7 @@ wbs:
       - ここに手順を書く
       split:
         ここに項目の名前を書く: 0
-milestones:
+milestones:   # 任意で actual（終わった日）を足すと、フェーズ完了の報告の実績に出る
 - name: ここに名前を書く
   date: TBD
   gate: ここにフェーズゲートを書く

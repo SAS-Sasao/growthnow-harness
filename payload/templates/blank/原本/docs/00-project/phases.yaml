@@ -31,3 +31,43 @@ conditions:
   text: ここに条件を書く
   result: ここに結果を書く
   evidence: ''
+reports:   # 任意。フェーズ完了の報告（report PH-n が作る。作ったフェーズだけ、台帳の Excel に 1 枚足される）
+- id: PH-2
+  written_on: '2027-05-31'   # 数えた日（道具が書く。conditions から carried までも道具が数えて書き、数えられない物は 未確認）
+  asks:   # 決めてほしいこと（人が書く）
+  - ask: ここに決めることを書く
+    proposal: ここに開発側の案を書く
+    otherwise: ここに選ばないと・間に合わないとを書く
+    due: '2027-06-04'
+  conditions:
+  - check: ここに確かめる対象を書く
+    text: ここに条件を書く
+    result: ここに結果を書く
+    left: ここに残りを書く
+    evidence: ここに根拠を書く
+  schedule:   # note（理由）だけ人が書く
+  - item: ここに区切りを書く
+    plan: '2027-05-28'
+    actual: '2027-05-28'
+    late: 0
+    note: ''
+  documents:
+  - doc: DOC-R01
+    name: ここに名前を書く
+    version: ここに版を書く
+    total: 0
+    open: 0
+    approved_on: '2027-05-26'
+  carried:   # text（短い言い方）と otherwise（間に合わないと困ること）は人が直してよい
+  - ref: INQ-001
+    text: ここに条件を書く
+    owner: ここに担当を書く
+    due: '2027-06-11'
+    otherwise: ここに選ばないと・間に合わないとを書く
+  lessons:   # 次に生かすこと（人が書く）
+  - what: ここに起きたことを書く
+    cause: ここに原因を書く
+    fix: ここに直すことを書く
+    start: ここにいつからを書く
+  vendor_by: ''   # 受託側の承認（approve --side 受託側 が書く）
+  vendor_on: ''

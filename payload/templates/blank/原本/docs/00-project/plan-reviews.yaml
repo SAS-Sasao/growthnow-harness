@@ -44,6 +44,9 @@ reviews:
   contract_change: ''   # 要 / 不要。承認の前に人が書く
   contract_signed_on: ''
   based_on: ''   # 比べる元になった日
-  copy_sha: ''   # 承認した写しの指紋
+  copy_sha: ''   # 承認した写しの指紋（始めの承認で取る）
+  withdrawn_by: ''   # 取り下げの記録は withdraw が書く
+  withdrawn_on: ''
+  withdrawn_reason: ''
   seen: {}   # 起こしたときの画面・機能などの数
-  work: {}   # 起こしたときの工数の合計の指紋。道具が書く（数は書かない）
+  work: {}   # 起こしたときの工数の合計の指紋。道具が書く（数のままは書かない）

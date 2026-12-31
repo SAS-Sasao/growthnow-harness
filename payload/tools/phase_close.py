@@ -6,6 +6,8 @@
   python tools/phase_close.py check PH-2 --apply        # 結果を台帳に書く（条件がすべて満たされれば状態は承認待ち）
   python tools/phase_close.py approve PH-2 --by 会議体 [--on YYYY-MM-DD]   # 人の承認を記録する（承認で基準を取る）
 
+  python tools/phase_close.py lessons PH-2              # このフェーズで終えたレビューの指摘のうち、学ぶ仕組み（Skill feedback-intake）に渡していない物を出す
+
 承認するのは人である。approve は人が承認した後に、その記録として打つ（AI の判断で打たない）。
 approve は条件をその時点の原本で確かめ直す。基準の commit は main にあるもの（成果物の PR をマージし、main を取り込んでから打つ）。
 条件を満たさないまま承認した場合は --reason に理由を書く（台帳に残る）。
@@ -17,6 +19,10 @@ approve は条件をその時点の原本で確かめ直す。基準の commit �
   課題          残る課題（課題管理簿の kind: 課題で、完了・取り下げでない）のすべてに担当と期限がある
   WBS           このフェーズの WBS の作業がすべて完了
   取り決め      要件定義のフェーズだけ: PJ 開始前の取り決め（docs/00-project/kickoff.yaml）の指摘（spec_check の PK1〜PK6・PK8）が 0 件で、未合意の単位が無い
+次の 3 つは、計画の見直しを始めた案件（docs/00-project/plan-reviews.yaml がある案件）だけ:
+  成果物        このフェーズの成果物のレビュー指摘表が、完了の条件を満たす（指摘の残り・判定）
+  予定と実績    承認した計画からの遅れが見直しの線を越えていないか、越えた分の見直しの記録がある（tools/plan_review.py）
+  計画の見直し  このフェーズの終わりに計画を見直した記録がある。変えない場合は PM が確かめてある
 check を書かない条件の行は人が確かめる（結果は手で書く）。
 """
 from __future__ import annotations
@@ -24,6 +30,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -52,8 +59,12 @@ CONDITIONS = {   # 大日程のフェーズごとに init が足す条件（chec
     "課題": "残る課題のすべてに担当と期限がある",
     "WBS": "このフェーズの WBS の作業がすべて完了している",
     "取り決め": "PJ 開始前の取り決めに指摘が無く（spec_check の PK1〜PK6・PK8 が 0 件）、未合意の単位が無い",   # 要件定義のフェーズだけ（tools/kickoff.py）
+    "成果物": "このフェーズの成果物のレビューが完了している",
+    "予定と実績": "承認した計画からの遅れが見直しの線を越えていないか、越えた分の計画を見直している",
+    "計画の見直し": "次のフェーズの前に計画を見直した記録がある（変えない場合も残す）",
 }
 REQ_ONLY = {"取り決め"}
+REVIEW_ONLY = ("成果物", "予定と実績", "計画の見直し")   # 計画の見直しを始めた案件だけに足す条件（tools/plan_review.py）
 GATE_CODES = {"PK1", "PK2", "PK3", "PK4", "PK5", "PK6", "PK8"}   # フェーズ完了の「取り決め」が見る指摘（PK4 の語だけ・値だけの警告 PK4.語・PK4.値と、PK7 の名前の無い人は見ない）   # 大日程の並びで要件定義に当たるフェーズにだけ足す条件
 HEAD = """# フェーズ完了台帳の原本（DOC-P16）。tools/phase_close.py が作り、数と結果を書き込む。承認は人が行い、approve で記録する。
 # 承認する会議体（approver）・報告（report）と、check を書かない条件の行は人が書く。
@@ -136,7 +147,63 @@ def pr_result(root: pathlib.Path, number: int) -> tuple[str, str]:
     return (MET if state == "MERGED" else UNMET), f"変更の確認依頼 No.{number} は{note}"
 
 
-def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -> dict:
+def phase_docs(root: pathlib.Path, phase: dict) -> list[dict]:
+    """このフェーズで作り、レビュー指摘表で確かめる成果物（目録の phase。無ければ stage）。"""
+    import review_sheet
+    import tailor
+    name = _s(phase.get("name"))
+    cat = tailor.annotate(root, _load(root, "docs/documents.yaml"))
+    mine = lambda d: _s(d.get("phase") or d.get("stage")) in name or _s(d.get("stage")) == name   # noqa: E731
+    return [d for d in review_sheet.targets(cat) if name and _s(d.get("phase") or d.get("stage")) and mine(d)]
+
+
+def _reviews(root: pathlib.Path, phase: dict, today: dt.date | None = None) -> tuple[list[dict], dict]:
+    import deliverable_paths as DP
+    import review_summary
+    docs = phase_docs(root, phase)
+    return docs, review_summary.collect(root / DP.OUT, docs, root, today)
+
+
+def docs_result(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[str, str]:
+    docs, data = _reviews(root, phase, today)
+    ids = {_s(d["id"]) for d in docs}
+    seen = [q for q in data["quality"] if q["did"] in ids]
+    if not seen:
+        return UNKNOWN, "このフェーズの成果物のレビューの記録が無い"
+    left = {x["did"]: x["open"] for x in data["docs"]}
+    bad = [f"{q['name']}（{f'指摘の残り {left[q["did"]]} 件' if left.get(q['did']) else 'レビューの判定がまだ'}）" for q in seen if q["verdict"] != MET]
+    if bad:
+        return UNMET, f"レビューが完了していない成果物 {len(bad)} 件: {'・'.join(bad[:3])}"
+    rest = len(ids - {q["did"] for q in seen})
+    return (UNKNOWN, f"レビューが完了した成果物 {len(seen)} 件。レビューの記録が無い成果物 {rest} 件") if rest else (MET, f"成果物 {len(seen)} 件のレビューが完了している")
+
+
+def review_results(root: pathlib.Path, phase: dict, today: dt.date) -> dict[str, tuple[str, str]]:
+    """計画の見直しを始めた案件だけの条件（REVIEW_ONLY）。始めていなければ空。"""
+    import plan_review as PV
+    if not (root / PV.FILE).exists():
+        return {}
+    out = {"成果物": docs_result(root, phase, today)}
+    base = PV.baseline(root)
+    if not base:
+        out["予定と実績"] = (UNKNOWN, "始めの計画を承認した記録が無い")
+    elif not (over := [m for c, m in PV.crossed(root, today) if c == "PV5"]):
+        out["予定と実績"] = (MET, f"承認した計画（第 {base['version']} 版）からの遅れは、見直しの線を越えていない")
+    else:
+        out["予定と実績"] = (MET, "見直しの線を越えた分は、計画の見直しに起こしてある") if PV.fresh(root, today) else (UNMET, "。".join(over))
+    row = next((r for r in reversed(PV.reviews(root)) if r.get("trigger") == PV.TRIGGERS[0] and _s(phase.get("id")) in map(_s, r.get("refs") or [])), None)
+    if row is None:
+        out["計画の見直し"] = (UNMET, "このフェーズの終わりに計画を見直した記録が無い")
+    elif row.get("result") == PV.KEEP:
+        done = PV.confirmed(row)
+        out["計画の見直し"] = (MET if done else UNMET, "計画は変えないと" + (f"確かめた（{_s(row.get('approved_vendor_on'))}）" if done else "起こした（PM の確認待ち）"))
+    else:   # 新しい版の承認は、次のフェーズの始めにまたがってよい（契約の変更を伴うことがある）
+        done = _s(row.get("based_on"))
+        out["計画の見直し"] = (MET, f"第 {row.get('version')} 版の計画が" + f"承認された（{done}）" if done else f"第 {row.get('version')} 版の案を出した（{PV.state(row)}）")
+    return out
+
+
+def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, today: dt.date | None = None) -> dict:
     """フェーズ 1 つの確認。{results: {check: (結果, 根拠)}, open_inquiries, open_issues, actual_start, actual_end}。"""
     gate = _s(phase.get("gate"))
     res: dict[str, tuple[str, str]] = {}
@@ -171,6 +238,7 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -
                     by[c] = by.get(c, 0) + 1
                 parts = [f"{c} {n} 件" for c, n in sorted(by.items())] + ([f"未合意 {len(open_)} 単位（{'・'.join(open_[:3])}）"] if open_ else [])
                 res["取り決め"] = (UNMET, "・".join(parts) + (f"。{found[0][1][:60]}" if found else ""))
+    res |= review_results(root, phase, today or dt.date.today())
     starts = [r["as"] for r in leaves if r.get("as")]
     ends = [r["ae"] for r in leaves if r.get("ae")]
     return {"results": res, "open_inquiries": len(inq), "open_issues": len(iss),
@@ -179,7 +247,22 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None) -
 
 
 # ---------------------------------------------------------------- 書く
-def _new_rows(plan: dict, have: set[str]) -> tuple[list[dict], list[dict]]:
+def _late_rows(old: dict) -> list[dict]:
+    """途中で計画の見直しを始めた案件の、承認の前のフェーズに足す条件。"""
+    have = [c for c in old.get("conditions") or [] if isinstance(c, dict)]
+    out = []
+    for p in old.get("phases") or []:
+        if not isinstance(p, dict) or p.get("status") == STATES[-1]:
+            continue
+        pid = _s(p.get("id"))
+        mine = [c for c in have if _s(c.get("phase")) == pid]
+        n = max([int(m[1]) for c in mine if (m := re.search(r"-C(\d+)$", _s(c.get("id"))))], default=0)
+        for i, check in enumerate([x for x in REVIEW_ONLY if x not in {c.get("check") for c in mine}], n + 1):
+            out.append({"id": f"{pid}-C{i}", "phase": pid, "check": check, "text": CONDITIONS[check], "result": UNKNOWN, "evidence": ""})
+    return out
+
+
+def _new_rows(plan: dict, have: set[str], reviewed: bool = False) -> tuple[list[dict], list[dict]]:
     phases, conds = [], []
     for p in master_phases(plan):
         pid = _s(p["id"])
@@ -193,7 +276,7 @@ def _new_rows(plan: dict, have: set[str]) -> tuple[list[dict], list[dict]]:
         for check, text in CONDITIONS.items():
             if check == "ゲートの記録" and not _s(p.get("gate")):
                 continue
-            if check in REQ_ONLY and phase_level(plan, p) != 1:
+            if check in REQ_ONLY and phase_level(plan, p) != 1 or check in REVIEW_ONLY and not reviewed:
                 continue
             n += 1
             conds.append({"id": f"{pid}-C{n}", "phase": pid, "check": check, "text": text, "result": UNKNOWN, "evidence": ""})
@@ -208,10 +291,16 @@ def init(root: pathlib.Path, dry: bool) -> int:
     path = root / FILE
     old = _load(root, FILE)
     have = {_s(r.get("id")) for r in old.get("phases") or [] if isinstance(r, dict)}
-    phases, conds = _new_rows(plan, have)
-    if not phases:
+    import plan_review
+    reviewed = (root / plan_review.FILE).exists()
+    phases, conds = _new_rows(plan, have, reviewed)
+    more = _late_rows(old) if reviewed else []
+    if not phases and not more:
         print("init: 足すフェーズは無い")
         return 0
+    if more:
+        print(f"init: 承認の前のフェーズに、完了の条件を {len(more)} 件足す（{'・'.join(REVIEW_ONLY)}）")
+    conds = more + conds
     print("| ID | フェーズ | 完了の条件 |\n|---|---|---|")
     for p in phases:
         print(f"| {p['id']} | {p['name']} | {sum(1 for c in conds if c['phase'] == p['id'])} 件 |")
@@ -220,7 +309,7 @@ def init(root: pathlib.Path, dry: bool) -> int:
         return 0
     if old.get("phases"):
         text = path.read_text(encoding="utf-8")
-        text = append_rows(text, "phases", phases)
+        text = append_rows(text, "phases", phases) if phases else text
         text = append_rows(text, "conditions", conds) if old.get("conditions") else text + "\n" + _dump({"conditions": conds})
     else:
         meta = {"title": "フェーズ完了台帳", "renders_to": [{"doc": "DOC-P16", "part": "1"}, {"doc": "DOC-P16", "part": "2"}]}
@@ -228,7 +317,7 @@ def init(root: pathlib.Path, dry: bool) -> int:
     yaml.safe_load(text)   # 壊していないか
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
-    print(f"init: {len(phases)} フェーズを {FILE} に足した")
+    print(f"init: {len(phases)} フェーズと条件 {len(conds)} 件を {FILE} に足した")
     return 0
 
 
@@ -337,6 +426,28 @@ def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str) -> int:
     return 0
 
 
+def lessons(root: pathlib.Path, pid: str) -> int:
+    """このフェーズで終えたレビューの指摘のうち、指摘の台帳（FB）にまだ無い物を出す。台帳へ書くのは Skill feedback-intake（1 件ずつ仕分ける）。"""
+    import feedback_ledger
+    import naming as NM
+    row, _ = _rows(root, pid)
+    phase = {**row, **_phase_of(_load(root, PLAN), row)}
+    docs, data = _reviews(root, phase)
+    ids = {_s(d["id"]) for d in docs}
+    said = "\n".join(_s(x.get("said")) for x in _load(root, feedback_ledger.LEDGER).get("items") or [] if isinstance(x, dict))
+    found = [(who, r) for who, key in (("客先", "findings"), ("社内", "inner_findings")) for r in data[key]
+             if r["did"] in ids and NM.sumi(r.get("status")) == "完了" and _s(r.get("what")) not in said]
+    if not found:
+        print(f"lessons: {pid} で終えた指摘のうち、学ぶ仕組みに渡していない物は無い")
+        return 0
+    cell = lambda v: _s(v).replace("\n", " ").replace("|", "／")   # noqa: E731
+    print("| 成果物 | レビュー | 番号 | 指摘 | 原因 |\n|---|---|---|---|---|")
+    for who, r in found:
+        print(f"| {cell(r['name'])} | {who} | {cell(r.get('no'))} | {cell(r.get('what'))} | {cell(r.get('cause')) or '—'} |")
+    print(f"lessons: {len(found)} 件。Skill feedback-intake に 1 件ずつ渡し、仕分けと行き先を決める")
+    return 0
+
+
 # ---------------------------------------------------------------- Excel（render.py から）
 PHASE_COLS = [("ID", 8, "id"), ("フェーズ", 16, "label"), ("状態", 10, "short"), ("開始（予定）", 11, "short"), ("完了（予定）", 11, "short"),
               ("開始（実績）", 11, "short"), ("完了（実績）", 11, "short"), ("承認する会議体", 18, "text"), ("承認した人", 14, "text"),
@@ -376,7 +487,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["init", "check", "approve"])
+    ap.add_argument("cmd", choices=["init", "check", "approve", "lessons"])
     ap.add_argument("phase", nargs="?")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--pr", type=int)
@@ -393,6 +504,8 @@ def main() -> int:
         return init(root, a.dry_run)
     if not a.phase:
         ap.error("フェーズの ID（例 PH-2）が要る")
+    if a.cmd == "lessons":
+        return lessons(root, a.phase)
     if a.cmd == "check":
         return check(root, a.phase, a.pr, a.apply and not a.dry_run)
     if not a.by:

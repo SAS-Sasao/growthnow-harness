@@ -77,9 +77,18 @@ HEAD = """# 計画の見直しの記録（DOC-P21）。tools/plan_review.py が�
 _s, _date = CL._s, CL._date
 
 
-def _load(path: pathlib.Path | None) -> dict:
-    d = yaml.safe_load(path.read_text(encoding="utf-8")) if path and path.exists() else None
+@functools.lru_cache(maxsize=64)
+def _read(path: pathlib.Path, stamp: int, size: int) -> dict:
+    d = yaml.safe_load(path.read_text(encoding="utf-8"))
     return d if isinstance(d, dict) else {}
+
+
+def _load(path: pathlib.Path | None) -> dict:
+    """原本。変わらない間は 1 度だけ読む（1 回の確かめで同じ計画を何度も見るため）。返した物は書き換えない。"""
+    if not path or not path.exists():
+        return {}
+    st = path.stat()
+    return _read(path, st.st_mtime_ns, st.st_size)
 
 
 def _rows(doc: dict, key: str) -> list[dict]:
@@ -177,21 +186,10 @@ def _staff_error(r: dict) -> str:
     return "" if _s(r.get("unit")) in ("", "名") else f"単位が「{_s(r.get('unit'))}」になっている（人数は名だけで持つ）"
 
 
-@functools.lru_cache(maxsize=4)
-def _read_catalog(path: pathlib.Path, stamp: int) -> dict:
-    return _load(path)
-
-
-def _catalog(root: pathlib.Path) -> dict:
-    """文書の目録（大きいので、変わらない間は 1 度だけ読む）。返した物は書き換えない。"""
-    p = root / "docs/documents.yaml"
-    return _read_catalog(p, p.stat().st_mtime_ns) if p.exists() else {}
-
-
 def _documents(root: pathlib.Path) -> dict[str, str]:
     """この案件で作り、発注元に見せる成果物: {ID: 名前}。"""
     import tailor
-    cat = tailor.annotate(root, copy.deepcopy(_catalog(root)))
+    cat = tailor.annotate(root, copy.deepcopy(_load(root / "docs/documents.yaml")))
     gone = tailor.uncreated(cat)
     return {_s(d["id"]): _s(d.get("name")) for d in _rows(cat, "documents")
             if _s(d.get("id")) and _s(d["id"]) not in gone and not tailor.internal(d) and not d.get("supplement")}
@@ -359,7 +357,7 @@ def compare(a: dict, b: dict, r: dict | None = None) -> dict[str, list[list[str]
 
 def _each() -> dict[str, str]:
     """1 件 1 冊で作る成果物: {文書の ID: 数える範囲の単位}（目録の each.of）。"""
-    cat = _catalog(pathlib.Path(__file__).resolve().parents[1])
+    cat = _load(pathlib.Path(__file__).resolve().parents[1] / "docs/documents.yaml")
     return {_s(d.get("id")): UNITS[d["each"]["of"]] for d in _rows(cat, "documents")
             if isinstance(d.get("each"), dict) and d["each"].get("of") in UNITS}
 
@@ -496,18 +494,21 @@ def _check_triggers(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
     return out
 
 
-def _check_lines(root: pathlib.Path, today: dt.date) -> list[tuple[str, str]]:
+def fresh(root: pathlib.Path, today: dt.date) -> bool:
+    """起こしたばかりの見直しがあるか（始めの計画は除く）。ある間は、線を越えたことを重ねて知らせない。"""
+    wait = dt.timedelta(weeks=lines(root)["notice_weeks"])
+    return any(r.get("trigger") != FIRST and (d := _date(r.get("raised_on"))) and dt.timedelta() <= today - d <= wait for r in reviews(root))
+
+
+def crossed(root: pathlib.Path, today: dt.date) -> list[tuple[str, str]]:
+    """越えている見直しの線（PV5）と、続けて下回っている知らせる線（PV6）。"""
     th, out = lines(root), []
-    wait = dt.timedelta(weeks=th["notice_weeks"])
-    if any(r.get("trigger") != FIRST and (d := _date(r.get("raised_on"))) and dt.timedelta() <= today - d <= wait for r in reviews(root)):
-        return []   # 起こしたばかりの見直しがある
-    lag = late(root, today)
-    over = [f"{k} {n} 営業日" for part in lag.values() for k, n in part.items() if n >= th["delay_business_days"]]
+    over = [f"{k} {n} 営業日" for part in late(root, today).values() for k, n in part.items() if n >= th["delay_business_days"]]
     if over:
-        out.append(("PV5", f"承認した計画から {th['delay_business_days']} 営業日以上遅れる見込み（{'・'.join(over)}）。計画を見直す"))
+        out.append(("PV5", f"承認した計画から {th['delay_business_days']} 営業日以上遅れる見込み（{'・'.join(over)}）"))
     ratio = progress(root, today)
     if ratio is not None and round(ratio, 4) < th["progress_ratio"]:
-        out.append(("PV5", f"進み具合の比が {ratio:.2f} で、見直しの線 {th['progress_ratio']:.2f} を下回った。計画を見直す"))
+        out.append(("PV5", f"進み具合の比が {ratio:.2f} で、見直しの線 {th['progress_ratio']:.2f} を下回った"))
     past = [progress(root, today - dt.timedelta(weeks=i)) for i in range(max(1, int(th["notice_weeks"])))]
     if all(x is not None and round(x, 4) < th["progress_notice"] for x in past):
         out.append(("PV6", f"進み具合の比が {len(past)} 週続けて {th['progress_notice']:.2f} を下回っている（{' → '.join(f'{x:.2f}' for x in reversed(past))}）"))
@@ -549,7 +550,7 @@ def check(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[str, s
     today = today or dt.date.today()
     found, base = _check_rows(root) + _check_staffing(root), baseline(root)
     if base:
-        found += _check_triggers(root, base) + _check_lines(root, today) + _check_drift(root, base)
+        found += _check_triggers(root, base) + ([] if fresh(root, today) else crossed(root, today)) + _check_drift(root, base)
     return [(CHECKS[code][0], code, msg) for code, msg in found]
 
 

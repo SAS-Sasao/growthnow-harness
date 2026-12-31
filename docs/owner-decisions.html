@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>オーナーに判断してほしいこと（0.4.0 の後） — GrowthNow ハーネス</title>
+<title>決定の一覧 — GrowthNow ハーネス</title>
 <style>
 :root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
 --human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
@@ -223,7 +223,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html" aria-current="page">決定の一覧</a><div class="toc">
 <ul>
 <li><a href="#s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0. 0.4.0（指摘 91〜115）で確かめてほしいこと</a></li>
-<li><a href="#s-1-今夜やったこと-0-3-0">1. 今夜やったこと（0.3.0）</a></li>
+<li><a href="#s-1-2026-12-20-の夜にやったこと-0-3-0">1. 2026-12-20 の夜にやったこと（0.3.0）</a></li>
 <li><a href="#s-2-判断してほしいこと">2. 判断してほしいこと</a></li>
 <li><a href="#s-3-仮で決めて進めたこと">3. 仮で決めて進めたこと</a></li>
 <li><a href="#s-4-次の検討">4. 次の検討</a></li>
@@ -238,7 +238,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 </div>
 <main id="main" tabindex="-1">
-<h1 id="s-オーナーに判断してほしいこと-0-4-0-の後">オーナーに判断してほしいこと（0.4.0 の後）</h1>
+<h1 id="s-決定の一覧">決定の一覧</h1>
+<p>この頁で分かること: オーナーが決めたことと、判断を待っていること、それぞれの推奨の案。</p>
+<ul>
+<li>決まったことは 6〜8 章にある</li>
+<li>判断を待つことは 0 章と 2 章にある。決まるまでは、推奨の形で動いている</li>
+<li>0〜5 章は、2026-12-20〜21 の時点の記録である。その後に決まった物が残っていることがある</li>
+</ul>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -249,25 +255,44 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>作成日</td>
-<td><div class="cw">2026-12-20（夜）。0 章を 2026-12-21 に、6 章を 2026-12-23 に、7 章を 2026-12-24 に足した</div></td>
+<td>対象</td>
+<td><div class="cw">汎用版と、架空の試しの案件</div></td>
 </tr>
 <tr>
 <td>読む人</td>
-<td><div class="cw">オーナー</div></td>
+<td><div class="cw">オーナー・汎用版を直す担当</div></td>
 </tr>
 <tr>
-<td>対象</td>
-<td><div class="cw">汎用版 0.4.0（0 章）・0.3.0（1〜5 章）・0.6.0〜0.7.0（6 章）と試しの案件</div></td>
-</tr>
-<tr>
-<td>元にしたもの</td>
-<td><div class="cw">夜間の各担当の判断の記録・障害管理の設計の案・オーナーの指摘の一覧</div></td>
+<td>関連</td>
+<td><div class="cw">変更の中身は<a href="./changelog.html">改版履歴</a>、使い方は<a href="./runbook.html">実行手順書</a>、残りの作業は<a href="./backlog.html">後でやること</a></div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>夜の間に進めた結果と、オーナーに決めていただきたいことをまとめました。急ぎのものから順に並べています。各項目の「推奨」は作った側の案で、決まるまでは推奨の形で動いています。変更の中身は<a href="./changelog.html">改版の記録</a>、使い方は<a href="./runbook.html">実行手順書</a>をご覧ください。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>知りたいこと</th>
+<th>見る章</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>決まったこと</td>
+<td><a href="#s-6-決まったこと-2026-12-23">2026-12-23</a>・<a href="#s-7-決まったこと-2026-12-24">2026-12-24</a>・<a href="#s-8-決まったこと-2026-12-25">2026-12-25</a></td>
+</tr>
+<tr>
+<td>判断してほしいことと、推奨の案</td>
+<td><a href="#s-2-判断してほしいこと">2 章</a>・<a href="#s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0 章</a></td>
+</tr>
+<tr>
+<td>仮で決めて進めていること</td>
+<td><a href="#s-3-仮で決めて進めたこと">3 章</a></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-0-0-4-0-指摘-91-115-で確かめてほしいこと">0. 0.4.0（指摘 91〜115）で確かめてほしいこと</h2>
 <p>0.4.0 では、2026-12-20 昼〜夜の指摘 91〜115 に対応しました。中身は<a href="./changelog.html">改版の記録</a>の「0.4.0 の詳細」にあります。指摘 113・116〜121 は、設計チームを試しの案件で回した後にやります（<a href="./backlog.html">後でやること</a>）。</p>
 <p>作った側が仮で決めて進めたもののうち、オーナーに確かめていただきたいものです。決まるまでは「いまの形」で動いています。</p>
@@ -313,7 +338,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>上の表の「仮の値」や「既定」は、試しの案件で回して数字が合わなければ直します。</li>
 <li>上の表は、担当の判断の記録から作った側がオーナーに確かめたいと書いたものの一部です。全部を並べてはいません（未確認のものが残っている可能性があります）。</li>
 </ul>
-<h2 id="s-1-今夜やったこと-0-3-0">1. 今夜やったこと（0.3.0）</h2>
+<p><span id="s-1-今夜やったこと-0-3-0"></span></p>
+<h2 id="s-1-2026-12-20-の夜にやったこと-0-3-0">1. 2026-12-20 の夜にやったこと（0.3.0）</h2>
 <p>指摘ごとの状態です。「一部」は、残りを 2 章の判断に回したものです。</p>
 <div class="tbl stack">
 <table class="n3">
@@ -662,7 +688,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <h2 id="s-5-確かめていないこと">5. 確かめていないこと</h2>
 <ul>
-<li>本物の PowerPoint・Excel で、今夜の変更の後の文書を開いていない（LibreOffice と Chromium で見ただけ）。Excel の 2 色の塗りと列のグループの見え方も同じ</li>
+<li>本物の PowerPoint・Excel で、1 章の変更の後の文書を開いていない（LibreOffice と Chromium で見ただけ）。Excel の 2 色の塗りと列のグループの見え方も同じ</li>
 <li>結合テストの Excel を印刷していない（2.12 の 7 割は計算）</li>
 <li>サブシステムを 6 つに分けた場合の位置づけの図（3 つまで確かめた）</li>
 <li>見積の作業日数の既定値を実績と比べていない。差の理由（規模に依らない作業）も見込み</li>
@@ -749,7 +775,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 <h2 id="s-8-決まったこと-2026-12-25">8. 決まったこと（2026-12-25）</h2>
 <ul>
-<li>実装チームは TDD と BDD を両方守る（オーナー「TDDの思想とBDDの思想は同居できると思っているし守ってほしい。肝に銘じさせておいて」）。外の輪は凍結した Gherkin のシナリオ（受け入れ）、内の輪は単体テスト仕様の UT の 赤 → 緑 → リファクタとし、順と赤の記録とシナリオの結び付けを案件の CI の検査（<code class="nw">tools/loop_check.py</code>）で止める。崩してよい理由は実行の記録の <code class="nw">loop_allow</code> に書き、PR で人が読む（<a href="./backlog.html">後でやること</a> 359）。</li>
+<li>実装チームは TDD と BDD を両方守る（オーナーの決定）。外の輪は凍結した Gherkin のシナリオ（受け入れ）、内の輪は単体テスト仕様の UT の 赤 → 緑 → リファクタとし、順と赤の記録とシナリオの結び付けを案件の CI の検査（<code class="nw">tools/loop_check.py</code>）で止める。崩してよい理由は実行の記録の <code class="nw">loop_allow</code> に書き、PR で人が読む（<a href="./backlog.html">後でやること</a> 359）。</li>
 </ul>
 </main>
 </div>

@@ -240,3 +240,15 @@ def test_長い集計表は続きの枚に分け_合計の行だけを残さな�
         for x in slide.shapes:
             if x.has_table:
                 assert x.top + x.height <= rs.TABLE_ROOM
+
+
+def test_URL_の後ろの閉じ括弧と句読点も_幅に数えて折る():
+    """URL の後ろの「）。」は URL の行に付ける。付けた後の長さが指定の幅を超えないように、付ける前に幅を比べる（backlog 629）。"""
+    url = "https://example.com/aa/bb"
+    text = f"出典は公開の頁（{url}）。次の文もある。"
+    for cut in (True, False):
+        for half in range(int(LB.zen(url) * 2) + 6, 80):
+            per = half / 2
+            lines = LB.wrap_keeping_urls(text, per, cut=cut)
+            assert "".join(lines) == text
+            assert all(LB.zen(x.rstrip()) <= per for x in lines), (cut, per, lines)

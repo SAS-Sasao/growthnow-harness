@@ -20,6 +20,7 @@ def part(stem: str, heading: str) -> str:
     return re.split(rf"\n#{{1,{depth}}} ", body)[0]
 
 
+@pytest.mark.listing
 def test_足す依存の版は_配る_pyproject_と同じ():
     """1 つでも抜けると、同期の後の作り直しと道具のテストが ModuleNotFoundError で落ちる。"""
     dev = tomllib.loads((ROOT / "payload/pyproject.toml").read_text(encoding="utf-8"))["dependency-groups"]["dev"]
@@ -36,6 +37,7 @@ def test_増えた依存は_同期のブランチで足してから_マージす
     assert steps.index("#s-依存が増えたとき") < steps.index("マージする**")
 
 
+@pytest.mark.listing
 def test_同期の_PR_に出る節は_することの表に全部ある():
     source = (ROOT / "bin/sync_projects.py").read_text(encoding="utf-8")
     heads = {h.strip() for h in re.findall(r"### ([^（\\\n{\"]+)", source)} - {""}
@@ -63,12 +65,14 @@ def test_配置換えの_E2E_が回る条件は_workflow_と同じ():
     assert f"`{label}`" in row
 
 
+@pytest.mark.listing
 def test_環境に依るテストの目印は_どこで回るかの表に全部ある():
     marks = set(re.findall(r'^\s+"(needs_\w+)":', (ROOT / "payload/tests/conftest.py").read_text(encoding="utf-8"), re.M))
     rows = set(re.findall(r"^\| `(needs_\w+)`", part("harness-design", "### 13.1 "), re.M))
     assert len(marks) >= 4 and rows == marks
 
 
+@pytest.mark.listing
 def test_原本の置き場所の木に_目録のフォルダが全部ある():
     layout = yaml.safe_load((ROOT / "payload/docs/documents.yaml").read_text(encoding="utf-8"))["layout"]
     tree = part("harness-design", "## 4. ")

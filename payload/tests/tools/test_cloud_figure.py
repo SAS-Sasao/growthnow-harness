@@ -390,7 +390,8 @@ def test_HTML_の構成図は_語の区切りで折り直しても_箱と出る�
     import line_breaks as LB
 
     def shape(html):
-        return re.findall(r"<rect[^>]*>", html), "".join(re.sub(r"<[^>]+>", "", html).split())
+        return ([re.sub(r' id="[^"]*"', "", x) for x in re.findall(r"<rect[^>]*>", html)],   # アイコンの id は描くたびの通し番号
+                "".join(re.sub(r"<[^>]+>", "", html).split()))
 
     pol = copy.deepcopy(POLICY)
     for c in pol["components"]:

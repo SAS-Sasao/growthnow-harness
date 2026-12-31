@@ -6526,13 +6526,22 @@ def _st_loose(blocks, side: bool, room: int) -> int:
     return max(0, min(Pt(2), int(spare / max(1, sum(len(i) for _, i in blocks)))))
 
 
+ST_TABLE = "表:画面と使う人"    # 余白の小さい表の名前。崩れの検査（check_pptx）は、この名前の表を升の実の余白で測る
+
+
+def _st_row_need(cells, ws) -> int:
+    """詰めた表の 1 行に要る高さ。升の実の余白で、行の数を数え直す（字の大きさ ST_PT、1 行は 1.3 倍）。"""
+    lines = max(est_lines(c.text, max(w - c.margin_left - c.margin_right, Pt(ST_PT * 2)), ST_PT, "") for c, w in zip(cells, ws))
+    return int(ST_LINE * lines + max(c.margin_top + c.margin_bottom for c in cells))
+
+
 def _st_draw(slide, x, y, block: StBlock, idx, loose: int = 0) -> int:
     """表を置く。返す: 表の高さ（PowerPoint が伸ばす分を見込む）。"""
     rows = [block.head] + block.body(idx)
     ws = [int(Pt(w)) for w in block.widths]
     hts = [_st_height(r) + (loose if i else 0) for i, r in enumerate(rows)]
     gs = slide.shapes.add_table(len(rows), len(ws), int(x), int(y), sum(ws), sum(hts))
-    gs.name = "表"
+    gs.name = ST_TABLE
     t = gs.table
     tblPr = t._tbl.tblPr
     tblPr.set("firstRow", "1")
@@ -8918,7 +8927,10 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
                     return out
                 sizes = [x.font.size.pt for r in t.rows for c in r.cells for p in c.text_frame.paragraphs for x in p.runs if x.font.size]
                 tpt = max(sizes) if sizes else SIZES["table"]   # 小さい字の表は、その字で高さを見積もる
-                need = sum(max(row_height([c.text for c in r.cells], span_ws(r), tpt), r.height) for r in t.rows)
+                if shp.name == ST_TABLE:
+                    need = sum(max(_st_row_need(list(r.cells), cw), r.height) for r in t.rows)
+                else:
+                    need = sum(max(row_height([c.text for c in r.cells], span_ws(r), tpt), r.height) for r in t.rows)
                 if shp.top + need > min(BODY_BOTTOM + Inches(0.12), band):
                     out.append({"slide": n, "kind": "表が下へはみ出す見込み", "shape": shp.name,
                                 "over_pt": round((shp.top + need - band) / 12700, 1)})

@@ -332,3 +332,15 @@ def test_等号で始まる文は_出典の表でも数式にしない():
     OR.excel(wb.active, 1, [("=章", "=項目", [("=所", "=ID", "=概要", "=日")] * 2)])
     assert _formulas(wb) == []
     assert wb.active.cell(5, 2).value == "=項目"
+
+
+def test_等号で始まる文は_設計の本の形の台帳でも数式にしない(tmp_path):
+    """基本設計書・変更の記録などの本（design_books.Book）の、どのシートでも同じ守りを通す。"""
+    openpyxl = pytest.importorskip("openpyxl")
+    import change_log
+    data = {"changes": {"items": [{"id": "CR-001", "title": "=1+1", "reason": "=A1", "source": "=出どころ", "kind": "追加"}]}}
+    out = tmp_path / "cr.xlsx"
+    assert change_log.build(data, {"id": "DOC-P13", "name": "変更の記録", "layout": {}}, out, "2027-01-01", "v1", "試し", root=tmp_path) == []
+    wb = openpyxl.load_workbook(out)
+    assert _formulas(wb) == []
+    assert "=1+1" in {str(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row}

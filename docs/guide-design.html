@@ -540,13 +540,46 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ol>
 <p><code>bash
    uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules:2   # 前の文を原本から写した雛形
+   uv run python tools/change_log.py draft --cr CR-002 --at FN-010:principles:1   # 守る原則を変える件は、原則の前と後も書く
    uv run python tools/change_log.py show CR-001                             # 理由・前と後・影響・承認・反映した版</code></p>
 <ol start="2">
 <li>変更管理台帳の Excel（「CR-001 の中身」のシート）を発注元に見せ、日程と費用を合意する。</li>
-<li><strong>人が</strong> GitHub の Actions の「変更の承認」（<code class="nw">change-approve</code>）を、受託側と発注元で 1 回ずつ実行する。できた PR を main に入れる。</li>
-<li>担当が決定の記録・原本・影響の確認・凍結・実装の順に進め、台帳に反映した版を書く。</li>
+<li><strong>人が</strong> GitHub の Actions の「変更の承認」（<code class="nw">change-approve</code>）を、受託側と発注元で 1 回ずつ実行する。<strong>1 本目を main に入れてから、2 本目を実行する</strong>（1 本目の PR が開いている間は、理由を出して断る）。断るときも同じ画面で「却下」を選ぶ。</li>
+<li>担当が決定の記録・原本・影響の確認・凍結・実装の順に進め、台帳に反映した版を書く。影響の確認が終わったら記録を残す。記録が無いと凍結が止まる。</li>
 </ol>
+<p><code>bash
+   uv run python tools/change_log.py reviewed CR-001 --by 設計の担当</code></p>
 <p>承認が main に入る前に中身を原本へ移すと検査が止め（CH11）、承認した変更が原本に入っていなければ凍結もフェーズの締めも止まる（CH12）。</p>
+<p><strong>main に入った承認と却下は動かない</strong>。承認の欄・費用・日程・契約の扱い・中身を後から変えると、検査が止める（CH13）。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>したいこと</th>
+<th>方法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>承認した中身や費用を直す</td>
+<td><div class="cw">新しい番号で起こし、中身の <code class="nw">withdraws</code> に前の番号を書いて承認を受ける</div></td>
+</tr>
+<tr>
+<td>承認した変更をやめる</td>
+<td><div class="cw">同じ。もう原本に入っていれば、前と後を逆にした変更も書く</div></td>
+</tr>
+<tr>
+<td>次より後の版に入れる</td>
+<td><div class="cw">台帳の <code class="nw">target_version</code> に版（<code class="nw">spec/v3</code>）を書く。その前の凍結は止まらない</div></td>
+</tr>
+<tr>
+<td>前から手で書いてきた台帳を使う</td>
+<td><div class="cw">そのままでよい。中身のファイルが無く、main にある件は、書いてある判断を読む</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>承認の欄が変わる PR は、「変更の承認」が出した物でなければ CI が止める。承認の PR を発注元と受託側の責任者に必ず見せるには、GitHub の枝の保護で main に「コードオーナーのレビューを必須にする」を入れる。入れないと <code class="nw">CODEOWNERS</code> の行は効かない。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
 <p>段ごとに設計を書き、要件からの抜けと、実装できる細かさかを別の担当が確かめる。最後に人が承認し、実装が読む版を固定する。</p>
 <p class="fig"><a href="./img/team-design.svg"><img src="./img/team-design.svg" alt="設計チームが、要件の原本から段ごとに設計を書き、点検とレビューを通して、人の承認で凍結する流れの図" style="width:100%;height:auto"></a></p>

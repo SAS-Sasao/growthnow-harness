@@ -26,18 +26,25 @@ items:
     cost_amount: ''   # 費用の額（円。数だけ）
     cost: ここにコストの方針を書く   # 費用の内訳
     quality: ''   # 品質への影響（試験のやり直し・移行への影響など）
-  decision: ''   # 承認 / 却下 / 保留（空きは判断の前）
-  decided_by: ''   # 判断者
-  decided_on: ''   # 判断日
+  decision: ''   # 手で書くのは 保留 だけ。承認と却下は、下の記録から道具が導く（前の形の記録は、手で書いた物をそのまま読む）
+  decided_by: ''   # 判断者（書かない。道具が導く）
+  decided_on: ''   # 判断日（書かない。道具が導く）
   meeting: ''   # 会議体
-  approved_vendor_by: ''   # 受託側の責任者の承認（人）
+  approved_vendor_by: ''   # 受託側の責任者の承認（人）。approved_*・rejected_* は workflow だけが書く
   approved_vendor_on: ''   # 受託側の承認日
   approved_client_by: ''   # 発注元の責任者の承認（人）
   approved_client_on: ''   # 発注元の承認日
   contract: ''   # 範囲内 / 追加費用
   contract_change: ''   # 要 / 不要（契約の条件〈納期・委託料・条項〉に影響するか）
   contract_signed_on: ''   # 変更契約の締結日（要のとき）
+  target_version: ''   # 入れる版（例: spec/v3。空なら次の版）。これより前の版の凍結は、反映を待たない。Excel には出さない
   fixed_version: ''   # 反映した版（承認した変更だけ。例: spec/v3）
-  approved_file: ''   # 承認した変更の中身の指紋（workflow change-approve が書く。人も担当も書かない）
-  approved_commit: ''   # 承認した時点の commit（同上）
+  approved_file: ''   # 承認した中身の指紋（中身のファイルと、台帳の件名・理由・版・日程・費用・品質・契約の扱い・影響する要件）
+  approved_commit: ''   # 承認した時点の commit。承認の後、影響する所はこの版の原本から出す
+  approved_vendor_login: ''   # 受託側の承認の workflow を起動した人の GitHub の名前
+  approved_client_login: ''   # 発注元の承認の workflow を起動した人の GitHub の名前
+  rejected_side: ''   # 却下した側（受託側 / 発注元）
+  rejected_by: ''   # 却下した人
+  rejected_on: ''   # 却下した日
+  rejected_login: ''   # 却下の workflow を起動した人の GitHub の名前
   source: ''   # 起票の元（指摘表の指摘・問合せ）

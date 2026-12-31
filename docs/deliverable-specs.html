@@ -1161,15 +1161,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>起票の元</td>
-<td><div class="cw xl">レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから、<code>tools/change_log.py draft --apply</code> が案を足す。影響と判断は人が書く</div></td>
+<td><div class="cw xl">レビュー指摘表の区分「要望」と、回答で範囲か費用が変わる問合せから、<code>tools/change_log.py draft --apply</code> が案を足す。影響は人が書く。判断は承認の記録から導く</div></td>
 </tr>
 <tr>
 <td>確認</td>
-<td><div class="cw xl"><code class="nw">tools/change_log.py check</code> と <code class="nw">spec_check.py</code>（記入の欠け・一覧に無い値・判断の記録の欠け・14 日を超える判断の前・起票の漏れ・台帳と中身の片方だけ・前の文が原本に無い・承認の前の反映・承認したのに反映していない・承認の後の書き換え）</div></td>
+<td><div class="cw xl"><code class="nw">tools/change_log.py check</code> と <code class="nw">spec_check.py</code>（記入の欠け・一覧に無い値・判断の記録の欠け・14 日を超える判断の前・起票の漏れ・台帳と中身の片方だけ・前の文が原本に無い・承認の前の反映・承認したのに反映していない・影響の確かめの記録が無い・main に入った承認の書き換え）</div></td>
 </tr>
 <tr>
 <td>承認</td>
-<td><div class="cw xl">人が GitHub の画面で workflow「変更の承認」（<code class="nw">change-approve</code>）を、受託側と発注元で 1 回ずつ起動して記録する</div></td>
+<td><div class="cw xl">人が GitHub の画面で workflow「変更の承認」（<code class="nw">change-approve</code>）を、受託側と発注元で 1 回ずつ起動して記録する。main に入った記録は動かさず、直すときは新しい番号で起こす</div></td>
 </tr>
 <tr>
 <td>PJ 計画書の節</td>

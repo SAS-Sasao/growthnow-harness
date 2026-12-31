@@ -3651,7 +3651,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">627</td>
 <td data-label="中身"><div class="cw xl">追加開発の検査 CH9〜CH13（台帳と中身の片方だけ・指す先と前の文・承認の前の反映・承認したのに反映していない・承認の後の書き換え）と、承認の workflow</div></td>
-<td data-label="状態・案"><div class="cw xl">済み（0.12.0）。<code class="nw">change-approve</code> を GitHub の上で起動するのは未確認。残り: 新しい機能（<code class="nw">at: 新規</code>）は名前で突き合わせるので、反映のときに名前を変えると CH12 が「入っていない」と知らせる</div></td>
+<td data-label="状態・案"><div class="cw xl">済み（0.12.0）。<code class="nw">change-approve</code> を GitHub の上で起動するのは未確認。main に入った承認を正とし、判断・検査・CI の壁を記録から導く（<code class="nw">tools/change_record.py</code>）。残り: 新しい機能（<code class="nw">at: 新規</code>）は名前で突き合わせるので、反映のときに名前を変えると CH12 が「入っていない」と知らせる。CI の壁は依頼の側の道具で動くので、道具ごと書き換える依頼は人が見て止める</div></td>
 </tr>
 </tbody>
 </table>

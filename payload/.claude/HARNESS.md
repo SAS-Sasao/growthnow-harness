@@ -167,7 +167,7 @@ escalations:
 
 - **決定の記録**（`docs/00-project/decisions.yaml`、`DC-NNN`）: 決めたこと・日・決めた人の役割・根拠・影響を受ける ID。要件・設計の行は `decided_by` で指す
 - **テーラリング**（`docs/00-project/tailoring.yaml`。`tools/tailor.py` が書き、人が確定する）: 文書の作成の要否・顧客提示・Pages に出すか・理由・決めた日。初期値は `project.yaml` の種別と `data_migration` から出る。客先向けの語の検査に案件が足す語と許す語（`words` の `add`・`allow`）もここに持つ。作成しない・ほかで代える文書は生成しない（成果物一覧に行と理由が残る）
-- **変更管理台帳**（`docs/00-project/changes.yaml`、`CR-NNN`）と**変更の中身**（`docs/00-project/changes/CR-NNN.yaml`）: 台帳は理由・日程・費用・承認・反映した版、中身は前と後・残す値・守る原則・受け入れの条件。承認は人が GitHub の画面で workflow `change-approve` を起動して記録する。手順は Skill `design-team`「追加開発のとき」
+- **変更管理台帳**（`docs/00-project/changes.yaml`、`CR-NNN`）と**変更の中身**（`docs/00-project/changes/CR-NNN.yaml`）: 台帳は理由・日程・費用・承認・反映した版、中身は前と後・残す値・守る原則・受け入れの条件。承認と却下は人が GitHub の画面で workflow `change-approve` を起動して記録し、main に入った記録は動かさない（判断は道具が記録から導く。`tools/change_record.py`）。手順は Skill `design-team`「追加開発のとき」
 - **実行の記録**（`docs/00-project/runs/`）: 入口・Q&A の答え・きっかけ・読んだ版（設計チームは要件のコミットの SHA と入口の確かめの結果）・直した ID・結果・PR。Git に残す
 - 改訂では `uv run python tools/impact.py` で、変わった ID と影響する範囲を出してから直す
 - **AI の利用量と費用の記録**（`docs/00-project/usage/`）: Skill `usage-report` が足す。数と定義の名前だけで、会話の中身は入れない

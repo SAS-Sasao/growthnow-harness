@@ -2,8 +2,9 @@
 
 1 行 = この文書の項目 1 つ × 決めた所 1 つ。番号だけにせず概要を添える。
 - 決めた所は、システム要件定義書の機能要件・画面一覧の行、業務要件定義書の業務要件、問合せ一覧の問合せ。開発側だけで決めたこと（決定の記録）は出さない。
-- 問合せの概要は原本の summary（任意の欄）。無ければ「概要なし」と書く（問いの文を代わりにしない。足し忘れは spec_check B3 が知らせる）。
-- 社内のみの問合せ（answer_by: 内部）は客先の本に出さない。
+- 問合せの概要は原本の summary（任意の欄）。無ければ「概要なし」と書く（問いの文を代わりにしない。足し忘れは spec_check B2 が知らせる）。
+- 問合せは、項目の側の inquiry と、問合せの側の reflected_to（反映した項目の ID）の両方から引く（同じ問合せは 1 行）。blocks（回答を待っている印）は引かない。
+- 社内のみの問合せ（answer_by: 内部）と、削除した問合せは客先の本に出さない。
 - 紐づけの無い項目は「紐づけなし」と書き、使う機能の名前を示す。
 出すのは、業務ごとの基本設計書（design_books.py）とシステム要件定義書（req_sheet.py）の Excel と、同じ 2 種の文書の HTML の頁の末尾だけ。
 """
@@ -41,6 +42,11 @@ def _first(text) -> str:
     return re.sub(r"\s+", " ", _s(text)).split("。")[0]
 
 
+def _order(rid: str) -> list:
+    """番号の順（INQ-99 → INQ-100 → INQ-1000）。"""
+    return [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in re.split(r"(\d+)", rid)]
+
+
 def _inquiries():
     """問合せの道具は、読み込むと命名の決まり（templates/standards/naming.yaml）を読む。出典の表を作るときにだけ読む
     （成果物を移すだけの道具は、古い版の案件を同期する途中でそのファイルが無くても動く）。"""
@@ -67,9 +73,13 @@ class Sources:
 
     def __init__(self, br=(), fn=(), screens=(), inquiries=()):
         self.br, self.fn, self.screens = _live(br), _live(fn), _live(screens)
-        self.inquiries = {_s(r.get("id")): r for r in inquiries or [] if isinstance(r, dict)}
+        self.inquiries = _live(inquiries)
         is_internal = _inquiries().is_internal
         self.internal = {k for k, r in self.inquiries.items() if is_internal(r)}
+        self.reflected: dict[str, list[str]] = {}   # 項目の ID → その項目に反映したと書いた問合せ
+        for iid, r in self.inquiries.items():
+            for target in _ids(r.get("reflected_to") or []):
+                self.reflected.setdefault(target, []).append(iid)
 
     def br_row(self, rid: str):
         r = self.br.get(rid)
@@ -93,16 +103,18 @@ class Sources:
             return None
         day = _s((r.get("answer") if isinstance(r.get("answer"), dict) else {}).get("answered_on"))
         status = _s(r.get("status"))
+        status = status[:-1] if status.endswith("済み") else status   # 前の書き方（「回答済み」）も今の書き方にそろえる
         if status in ("下書き", "送付済"):
             day = "回答待ち"
         elif status == "仮置き":
             day = f"{day}\n（仮置き。回答待ち）" if day else "仮置き。回答待ち"
         return (INQ_PLACE, rid, _s(r.get("summary")) or NO_SUMMARY, day or "—")
 
-    def rows(self, fns=(), screens=(), brs=(), inquiries=(), uses: str = "") -> list[tuple[str, str, str, str]]:
-        """項目 1 つの行。並びは、項目のもとの機能・画面の行、業務要件、問合せ（番号の順）。無ければ「紐づけなし」の 1 行。"""
+    def rows(self, fns=(), screens=(), brs=(), inquiries=(), uses: str = "", own: str = "") -> list[tuple[str, str, str, str]]:
+        """項目 1 つの行。並びは、項目のもとの機能・画面の行、業務要件、問合せ（番号の順）。無ければ「紐づけなし」の 1 行。
+        own は項目の ID（この ID を reflected_to に書いた問合せも足す）。"""
         out = [self.fn_row(i) for i in dict.fromkeys(fns)] + [self.screen_row(i) for i in dict.fromkeys(screens)]
-        out += [self.br_row(i) for i in dict.fromkeys(brs)] + [self.inquiry_row(i) for i in sorted(set(inquiries))]
+        out += [self.br_row(i) for i in dict.fromkeys(brs)] + [self.inquiry_row(i) for i in sorted({*inquiries, *self.reflected.get(own, [])}, key=_order)]
         out = [r for r in out if r]
         return out or [(NONE, "—", f"使う機能: {uses or '—'}", "—")]
 
@@ -123,7 +135,7 @@ def _business_overview(src: Sources, m, g: dict) -> list[tuple[str, str, str, st
     bp = _s(g.get("bp"))
     brs = [k for k, b in src.br.items() if bp and _s(b.get("process")) == bp]
     fn_names = "・".join(m.name(f) for f in g.get("functions") or [])
-    return src.rows(brs=brs, inquiries=_ids((m.bp.get(bp) or {}).get("inquiry") or []), uses=fn_names)
+    return src.rows(brs=brs, inquiries=_ids((m.bp.get(bp) or {}).get("inquiry") or []), uses=fn_names, own=bp)
 
 
 def design_items(m, g: dict, labels: dict[str, str], entities) -> list[Item]:
@@ -146,19 +158,19 @@ def design_items(m, g: dict, labels: dict[str, str], entities) -> list[Item]:
             inq = _ids(x.get("inquiry") or [])
             if stem == "functions":
                 req = m.fr.get(rid) or {}
-                rows = src.rows(fns=[rid], brs=_ids(req.get("br") or []), inquiries=inq + _ids(req.get("inquiry") or []))
+                rows = src.rows(fns=[rid], brs=_ids(req.get("br") or []), inquiries=inq + _ids(req.get("inquiry") or []), own=rid)
             elif stem == "screens":
                 req = m.fr_screens.get(rid) or {}
-                rows = src.rows(screens=[rid], inquiries=inq + _ids(req.get("inquiry") or []),
+                rows = src.rows(screens=[rid], inquiries=inq + _ids(req.get("inquiry") or []), own=rid,
                                 uses="・".join(m.name(f) for f in _ids(req.get("functions") or x.get("functions") or [])))
             else:
                 fns = _ids(x.get("fn") or [])
-                rows = src.rows(fns=fns, inquiries=inq, uses="・".join(m.name(f) for f in fns))
+                rows = src.rows(fns=fns, inquiries=inq, uses="・".join(m.name(f) for f in fns), own=rid)
             out.append((label_of(*sheets), name_of(stem, rid), rows))
     for en, ops in entities:
         e = m.entity(en) or {}
         uses = "・".join(dict.fromkeys(m.name(f) for c in "CRUD" for f, o in ops.items() if c in o))
-        out.append((labels.get("データ", "データ"), m.ref(e.get("id")) if e else en, src.rows(inquiries=_ids(e.get("inquiry") or []), uses=uses)))
+        out.append((labels.get("データ", "データ"), m.ref(e.get("id")) if e else en, src.rows(inquiries=_ids(e.get("inquiry") or []), uses=uses, own=_s(e.get("id")))))
     return out
 
 
@@ -179,10 +191,10 @@ def requirement_items(data: dict) -> list[Item]:
     name = lambda r: _s(r.get("name") or r.get("label") or r.get("id"))   # noqa: E731
     out: list[Item] = []
     for f in src.fn.values():
-        out.append(("機能要件", name(f), src.rows(brs=_ids(f.get("br") or []), inquiries=_ids(f.get("inquiry") or []), uses=name(f))))
+        out.append(("機能要件", name(f), src.rows(brs=_ids(f.get("br") or []), inquiries=_ids(f.get("inquiry") or []), uses=name(f), own=_s(f.get("id")))))
     for sc in src.screens.values():
         uses = "・".join(RM.norm((src.fn.get(i) or {}).get("name") or i) for i in _ids(sc.get("functions") or []))
-        out.append(("画面一覧", name(sc), src.rows(inquiries=_ids(sc.get("inquiry") or []), uses=uses)))
+        out.append(("画面一覧", name(sc), src.rows(inquiries=_ids(sc.get("inquiry") or []), uses=uses, own=_s(sc.get("id")))))
     return out
 
 

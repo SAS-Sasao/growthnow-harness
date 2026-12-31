@@ -1044,3 +1044,44 @@ def test_範囲つきの凍結の版に欄が無ければ_記録の指紋が同�
     put(root, *was)
     kinds, n = impacts(root, None)
     assert kinds == {"FN-001": "中身"} and n
+
+
+@pytest.mark.parametrize("value", ["5", "abc", "{a: b}", "[abc, null, 3]"], ids=["数", "文字", "辞書", "行が辞書でない"])
+def test_欄の指紋の記録の書き方が崩れていても_落ちず_読める行だけを残す(tmp_path, value):
+    """人が記録を手で直して、added を行の並びでない形にしたとき。"""
+    root, _ = recorded_with_fields(tmp_path)
+    good = impact._ledger(root)["added"]
+    ledger = root / impact.REVIEWS
+    ledger.write_text(f"items: []\nadded: {value}\n", encoding="utf-8")
+    for stage in AFTER:
+        assert impacts(root, None, stage, record=True) == ({"FN-001": impact.ADDED}, 0), stage
+    assert impact._ledger(root)["added"] == good
+    edit(root, FR, FLIP)
+    pair = impact.run_stage(root, "設計", None, None, record=True)["pairs"][0]
+    ledger.write_text(ledger.read_text(encoding="utf-8").split("added:")[0] + f"added: {value}\n", encoding="utf-8")
+    impact.confirm(root, pair["id"], "確かめた人", "直した")
+    assert "added" not in impact._ledger(root)   # 確かめる操作も、読めない行を書き戻さない
+
+
+@pytest.mark.parametrize("first", [0, 1])
+def test_2_つの枝の記録を両方残したら_どちらの文でも要確認にする(tmp_path, first):
+    """同じ欄を違う文で記録した 2 つの枝を取り込むと、同じ欄に指紋が 2 つ並ぶ。どちらの文で設計したかが分からないので、確かめ直す。"""
+    root, was = recorded_with_fields(tmp_path)
+    ledger = root / impact.REVIEWS
+    mine = impact._ledger(root)["added"]
+    edit(root, FR, FLIP)
+    ledger.write_text("items: []\n", encoding="utf-8")
+    impact.run_stage(root, "設計", None, None, record=True)
+    other = impact._ledger(root)["added"]
+    assert mine != other
+    both = [mine, other][first] + [x for x in [other, mine][first] if x["field"] == "principles"]
+    for fr in ((root / FR).read_text(encoding="utf-8"), was[0]):
+        (root / FR).write_text(fr, encoding="utf-8")
+        impact._write_ledger(root, [], both)
+        assert impacts(root, None)[0] == {"FN-001": "中身"} and impacts(root, None)[1]
+        for stage in AFTER:
+            for pair in impact.run_stage(root, stage, None, None, record=True)["pairs"]:
+                impact.confirm(root, pair["id"], "確かめた人", "直した")
+        assert all(impacts(root, None, stage)[1] == 0 for stage in AFTER)   # 確かめたら戻らない
+    impact._write_ledger(root, [], mine + mine)   # 同じ指紋が 2 つなら、1 つと同じ
+    assert impacts(root, None) == ({"FN-001": impact.ADDED}, 0)

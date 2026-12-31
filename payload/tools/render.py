@@ -45,6 +45,7 @@ import id_shapes
 import source_yaml as yaml
 
 
+import book_pool
 import design_books as DB
 import mig_design
 import diagrams
@@ -1656,6 +1657,21 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
     return "".join(out), n
 
 
+def see_sources(srcs: dict, root: pathlib.Path | None = None) -> None:
+    """ID の名前・人の呼び名を引く原本を srcs にする（頁と表を作る関数が読む）。"""
+    NAMES.clear()
+    NAMES.update(build_names(srcs))
+    ALL_SRCS.clear()
+    ALL_SRCS.update(srcs)   # 機能要件を業務単位に並べるとき業務要件を引く（fr_table_html）
+    global PEOPLE, PROSE
+    sh_rows = next((d.get("items") for r, d in srcs.items() if r.endswith("stakeholders.yaml") and isinstance(d, dict)), None)
+    PEOPLE = people.People(sh_rows)
+    PROSE = people.load_names(root) if root is not None else people.Names(
+        [x for d in srcs.values() if isinstance(d, dict) for k in ("items", "processes", "screens")
+         for x in (d.get(k) or []) if isinstance(x, dict)], sh_rows)
+    render_forms.PEOPLE = PEOPLE   # 文の中の人の ID も呼び名に（render_forms.human）
+
+
 def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict, ver: str, today: str,
                   root: pathlib.Path | None = None, at: str = "", data: dict | None = None, revs: list[dict] | None = None) -> str:
     at = at or f'{d["id"]}.html'
@@ -1670,16 +1686,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
            f'<div><dt>更新日</dt><dd>{today}</dd></div>'
            f'<div><dt>様式</dt><dd>{esc(render_forms.human(d.get("template")) or "自前の様式")}</dd></div>'
            '<div class="note"><dd>表の中の ID（札の形）は、定義のある行へのリンク。</dd></div></dl>']
-    NAMES.clear()
-    NAMES.update(build_names(srcs))
-    ALL_SRCS.clear(); ALL_SRCS.update(srcs)   # 機能要件を業務単位に並べるとき業務要件を引く（fr_table_html）
-    global PEOPLE, PROSE
-    sh_rows = next((d.get("items") for r, d in srcs.items() if r.endswith("stakeholders.yaml") and isinstance(d, dict)), None)
-    PEOPLE = people.People(sh_rows)
-    PROSE = people.load_names(root) if root is not None else people.Names(
-        [x for d in srcs.values() if isinstance(d, dict) for k in ("items", "processes", "screens")
-         for x in (d.get(k) or []) if isinstance(x, dict)], sh_rows)
-    render_forms.PEOPLE = PEOPLE   # 文の中の人の ID も呼び名に（render_forms.human）
+    see_sources(srcs, root)
     global _FIG_DATA, _FIG_DOC
     _FIG_DATA, _FIG_DOC = (data or {}), d["id"]
     about = about_html(d)
@@ -2894,6 +2901,14 @@ def slides_lib():
     return render_slides
 
 
+def book_weight(item) -> int:
+    """冊の重さの目安（秒）。並べて作るとき、重い冊から始めて終わりをそろえる。外れても遅くなるだけで、できる物は変わらない。"""
+    d = item[0]
+    fmts = d.get("formats") or ["html"]
+    return (25 if d.get("xlsx") == "wbs" else 12 if d.get("each") or d.get("xlsx") == "design" else 3 if "xlsx" in fmts else 0) \
+        + (15 if "pptx" in fmts else 0) + (2 if "html" in fmts else 0)
+
+
 def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slides: str = "build", office_fit: str = "off",
            base_stamp: bool = True) -> dict:
     """slides: build（formats に pptx を持つ文書のスライドを作る。原本と生成器が作った時から変わっていなければ作り直さない）・
@@ -3004,8 +3019,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     except REV.Broken as e:
         errors.append(f"改版の記録が読めない: {e}")
         rev_recs = []
-    for d, rels, ver, stem in plan:
-        files = []
+    def book(item) -> dict:
+        """1 冊分を作る。別の処理で回ることがある（tools/book_pool.py）ので、外の一覧には足さず、答えで返す。"""
+        d, rels, ver, stem = item
+        files, pages, figs, forms, warnings, errors = [], {}, {}, {}, [], []
+        internal_files, dropped = [], []
+        slide_plan, slide_revs, slide_by, slide_res = [], {}, {}, {}
+        LINKS.start(f"{stem}.html")   # 冊ごとに、前の冊が残した番号と名前を引き継がない（作る順で中身が変わらない）
+        see_sources(views.get(d["id"], srcs), root)
         _, status_, tag_ = doc_version(root, d, rels)
         if tag_ and rels:   # 2 版目からの版に、改版の記録（種別・承認者）の欠けや食い違いがあれば黙らず出す
             warnings += [f"{d['id']}: {m}" for m in REV.doc_problems(root, rev_recs, tag_.split("/")[0], int(re.findall(r"\d+", tag_)[0]),
@@ -3235,11 +3256,30 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                         if r_["missing"]:
                             errors.append(f"{d['id']}: 必須の記載事項の一覧の残り {r_['missing']} 件")
         render_forms.REVISIONS, render_forms.BYLINE = None, []
+        return {"files": files, "byline": d["byline"], "pages": pages, "figs": figs, "forms": forms, "warnings": warnings, "errors": errors,
+                "internal_files": internal_files, "dropped": dropped,
+                "slide_plan": slide_plan, "slide_revs": slide_revs, "slide_by": slide_by, "slide_res": slide_res}
+
+    if MAP.get("order"):
+        map_plan()   # どの冊の頁でも同じ図の形。枝分かれの前に 1 回だけ決める
+    jobs = book_pool.workers(len(plan))
+    first = next((slide_maps[d["id"]] for d, _, _, _ in plan if "pptx" in (d.get("formats") or []) and d["id"] in slide_maps), None)
+    if jobs > 1 and slides != "plan" and first:
+        slides_lib().generator_digest(first)   # スライドの生成器の指紋（数秒）。どのスライドでも使うので、枝分かれの前に 1 回だけ読む
+    for (d, _, _, _), got in zip(plan, book_pool.run(book, plan, jobs, weight=book_weight)):
+        files, d = got["files"], {**d, "byline": got["byline"]}
+        for whole, part in ((pages, "pages"), (figs, "figs"), (forms, "forms"), (slide_revs, "slide_revs"), (slide_by, "slide_by"),
+                            (slide_res, "slide_res")):
+            whole.update(got[part])
+        for whole, part in ((warnings, "warnings"), (errors, "errors"), (internal_files, "internal_files"), (dropped, "dropped"),
+                            (slide_plan, "slide_plan")):
+            whole += got[part]
         made[d["id"]] = files
         written.append((d, files))
         for p in d.get("parts") or []:
             prels = parts.get((d["id"], str(p["part"])), [])
             rows.append((d, f'{p["part"]}. {p["name"]}', prels, files))
+    see_sources(srcs, root)
     if review_doc is not None and review_doc.get("status") != "廃止":
         # 要件定義・基本設計の成果物ごとの空の雛形を、無いときだけ作る（tools/review_sheet.py。実際の台帳は共有の場で客先と回し、
         # 落とした台帳は review_sheet.py import で取り込む）。置き場所は名前が _ で始まるフォルダ（作り直しで消さず、--check で比べず、

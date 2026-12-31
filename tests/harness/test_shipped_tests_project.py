@@ -5,8 +5,10 @@
 """
 from __future__ import annotations
 
+import ast
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import textwrap
@@ -105,3 +107,58 @@ def test_配る指摘の台帳は空で_書き方の説明が付いている():
     assert yaml.safe_load(text) == {"items": []}
     for key in FILLED["items"][0]:
         assert f"{key}:" in text, key
+
+
+# ---------------------------------------------------------------- 設定を書いた案件（範囲・配り方・知見の源など）で、案件の持つファイルを読むテスト
+# 案件が持つファイル（harness.yaml の template）を、配るテストが自分の根から直に読む書き方。目録（docs/documents.yaml）と雛形・道具は同期されるので数えない
+OWN = r"project\.yaml|pyproject\.toml|\.gitignore|\.mcp\.json|CODEOWNERS|(?<![\w/-])CLAUDE\.md|docs(?!/documents\.yaml)|specs|src|db"
+READS_OWN = re.compile(rf"""(?:\b(?:ROOT|PAYLOAD|REPO)|parents\[2\]\)?)\s*/\s*f?["'](?:{OWN})|\btext\(["'](?:{OWN})|\(ROOT / d\)|for d in \([^)]*["']docs["']""")
+KNOWN = {"test_雛形の案件の設定は_範囲が空", "test_ひな形の_project_yaml_の既定は_local", "test_ひな形の設定はモードが_local_で_新しい旗は無い",
+         "test_配る_project_yaml_の既定は源なしで_例だけを書く", "test_ひな形の_gitignore_は_tmp_を入れない", "test_数え方に枚と行と節を並べない",
+         "test_段のタグを_pytest_の目印に登録する", "test_案件の様式の手引きに_段を決める項目_phase_と_test_level_を書く",
+         "test_シナリオ7_PJ運営ガイドラインの初版は社内向けHTMLでツールと文書の置き場所と議事録の章を持つ"}
+
+
+def reads_own_files(files) -> dict[str, str]:
+    """案件が持つファイルを読む書き方のある配るテスト {テストの名前: ファイル}。"""
+    out = {}
+    for f in files:
+        source = f.read_text(encoding="utf-8")
+        for x in ast.parse(source).body:
+            if isinstance(x, ast.FunctionDef) and x.name.startswith("test_"):
+                body = re.sub(r"[\"']\s*/\s*[\"']", "/", ast.get_source_segment(source, x))   # "docs" / "documents.yaml" も 1 つのパスとして読む
+                if READS_OWN.search(body):
+                    out[x.name] = f.name
+    return out
+
+
+def own_settings(case: pathlib.Path) -> None:
+    """案件が持つファイルを、使い始めた案件の形に変える（設定を書き、原本に案件の言葉があり、前に配った手引きのまま）。"""
+    p = case / "project.yaml"
+    t = re.sub(r"\{\{\w+\}\}", "x", p.read_text(encoding="utf-8"))
+    for a, b in (("anchor_businesses: []", "anchor_businesses: [受注]"), ("  deploy: local", "  deploy: aws"), ("  sources: []", "  sources: [{name: 蓄え, index: ../own}]"),
+                 ("  glossary: warn", "  glossary: error"), ('project_type: "x"', "project_type: migration")):
+        assert t.count(a) == 1, a
+        t = t.replace(a, b)
+    p.write_text(t, encoding="utf-8")
+    req = case / "docs/01-requirements/03-system/functional-requirements.yaml"
+    req.parent.mkdir(parents=True, exist_ok=True)
+    req.write_text("items: [{id: FN-001, name: 帳票の印刷, kind: 機能, description: 数え方は 枚・行・節 から選ぶ}]\n", encoding="utf-8")
+    (case / "docs/templates/README.md").write_text("# 自社の様式の置き場\n", encoding="utf-8")
+    (case / LISTS).unlink()
+    (case / ".gitignore").write_text(".venv/\n", encoding="utf-8")
+    toml = case / "pyproject.toml"
+    t, n = re.subn(r"(?m)^markers = .*$", 'markers = ["e2e"]', toml.read_text(encoding="utf-8"))
+    assert n == 1
+    toml.write_text(t, encoding="utf-8")
+
+
+def test_案件が設定を書いても_案件の持つファイルを読む配るテストは通る(tmp_path):
+    found = reads_own_files(sorted((ROOT / "payload/tests/tools").glob("test_*.py")))
+    assert KNOWN <= set(found), KNOWN - set(found)   # 探し方が空振りしていない
+    case = ship(tmp_path)
+    own_settings(case)
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    r = subprocess.run(["uv", "run", "pytest", "-q", "-rfEs", "-p", "no:cacheprovider", "-m", "not needs_office", *sorted({f"tests/tools/{f}::{n}" for n, f in found.items()})],
+                       cwd=case, env=env, capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, "\n".join(x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR", "SKIPPED")) or " passed" in x)

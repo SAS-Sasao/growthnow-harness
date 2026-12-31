@@ -512,6 +512,18 @@ def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]
             out.append(("warn", "PK7.所属", f"KO.8 {who}: 所属（side）が無い。{SH_FILE} の items の {_join(it.get('id')) or who} の行に "
                                           f"side: 発注元 か side: 開発側 を書く（案: side: {org_layout.side_or_guess(it)}。部署と役割から推した。"
                                           "無いと体制図の左右に出ず、図の下の「所属が未記入」の枠に出る）"))
+    by = {_join(it.get("id")): it for it in items}
+    for it in items:   # 内数の行（part_of）の元の行
+        of = _join(it.get("part_of"))
+        if not of:
+            continue
+        up, n, most = by.get(of), it.get("count"), (by.get(of) or {}).get("count")
+        bad = ("part_of に自分の ID を書いている" if of == _join(it.get("id")) else f"part_of の「{of}」が参画者の表に無い" if up is None else
+               f"part_of の「{of}」も内数の行である（内数の内数は書けない）" if filled(up.get("part_of")) else
+               f"内数の {n} 人が、part_of の「{of}」の {most} 人より多い" if isinstance(n, int) and isinstance(most, int) and n > most else "")
+        if bad:
+            who = _join(it.get("label")) or _join(it.get("role")) or _join(it.get("id"))
+            out.append(("warn", "PK7", f"KO.8 {who}: {bad}。{SH_FILE} の items の {_join(it.get('id')) or who} の行の part_of に、この人数を含む行の ID を書く"))
     if unmarked_names(st):
         priv, how = visibility(root) if private == AUTO else (private, "呼び出しの指定")
         if priv is False:

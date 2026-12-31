@@ -2545,8 +2545,10 @@ def _ar_short(a: dict) -> str:
 
 
 def _org_svg_parts(kind: str, v, w: float) -> list[tuple[str, str]]:
-    """箱の行を「・」の切れ目で詰める（呼び名や組の名前を語の途中で折らない）。名前はそのまま。"""
-    words = v if kind == "members" else v.split("・") if kind == "title" else [v]
+    """組の名前を「・」の切れ目で折る（語の途中で折らない）。残りの 1 つの役割は 1 行に入るときだけそのまま。ほかの行はそのまま。"""
+    if kind == "last":
+        return [("role", v[0] if _tw(v[0], 9.5) <= w - 12 else v[1])]
+    words = v.split("・") if kind == "title" else [v]
     size = 11 if kind in ("name", "title") else 9.5
     out, cur = [], ""
     for i, m in enumerate(words):

@@ -203,11 +203,13 @@ class Anchor:
         if not steps and g:
             work = [f"業務「{g['name']}」（業務フローの手順には出てこない）"]
         who, seen = [], set()
+        base = lambda x: re.sub(r"（[^（）]*）$", "", x)  # noqa: E731
         actors = [s(st.get("actor")) for _, st, _, _ in steps if _set(st.get("actor"))]
         for a in actors + [s(r) for r in as_list(fr.get("roles")) if _set(r)]:
-            person = m.pp.by_id.get(a) or next((x for x in m.pp.by_id.values() if s(x.get("role")) == a), None)
-            name = m.pp.name(a) if person else SYSTEM if a in actors else a
-            if name in seen:
+            person = m.pp.by_id.get(a) or next((x for x in m.pp.by_id.values() if s(x.get("role")) == a), None) or \
+                next((x for x in m.pp.by_id.values() if base(s(x.get("role"))) == a), None)
+            name = m.pp.name(s(person.get("id"))) if person else SYSTEM if a in actors else a
+            if name in seen or a in {base(x) for x in seen}:   # 役割に括弧書きが付いていても、同じ人は 1 回だけ
                 continue
             seen.add(name)
             place = "・".join(s(x) for x in as_list((person or {}).get("location")) if _set(x))

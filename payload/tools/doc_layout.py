@@ -541,6 +541,8 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
                     wrong.append(f"{name}に余分な線")
             elif s is None:
                 wrong.append(f"{name}の線が無い")
+            elif part == "subhead" and dr and subhead(at) and subhead(to) and ST._rgb(s.color) == want["row"]:
+                continue   # 見出しの行が 2 つ続く間（機能の見出しのすぐ下に中の表の見出し）は、どちらの色でもよい
             elif s.style == "thin" and ST._rgb(s.color) != want[part]:
                 wrong.append(f"{name}の線の色が違う")
         if wrong:

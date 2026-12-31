@@ -11,6 +11,7 @@ import copy
 import datetime as dt
 import os
 import pathlib
+import pytest
 import re
 
 import yaml
@@ -190,6 +191,7 @@ def test_人の書いた日付どうしが合わないときは_直さずに知�
 
 
 # ---------------------------------------------------------------- 2 番号で指す所
+@pytest.mark.listing
 def test_番号を持つキーは全部_道具の台帳にある():
     """番号を持ちうるキーの所（見本・雛形・この試験の原本）が、道具の台帳（P.REFS）に全部ある。知らないキーがあれば落ちる。"""
     known = {path for _, path, _ in P.REFS}

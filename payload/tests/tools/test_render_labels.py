@@ -8,8 +8,10 @@ import re
 
 import blank_templates
 import id_shapes
+import pytest
 import render
 
+pytestmark = pytest.mark.listing   # 一覧への載せ忘れは push の前に見つける（目印の説明は tests/conftest.py）
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 # 見出しにならない鍵: 生成器への指定（meta・renders_to）と、項目名でなく値が鍵になっている所（役割の名前）。
 # ID が鍵になる所（例: 社内の記録の sizes は成果物 ID が鍵）は、ID の形（tools/id_shapes.py）に合う鍵だけを外す

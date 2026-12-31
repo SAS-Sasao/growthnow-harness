@@ -69,6 +69,7 @@ def test_並びは成果物一覧と同じ(tmp_path):
     assert [d["id"] for d in DS.targets(cat)] == listed
 
 
+@pytest.mark.listing
 def test_汎用版の定義は目録の全成果物の全章にあり_道具の名前や図表の形の説明を書かない(tmp_path):
     cat = catalog(make(tmp_path))
     defs = DS.definitions(ROOT)
@@ -387,13 +388,15 @@ def test_定義書そのものの承認する人は目録に書いてある(tmp_
     assert DS.approver(d, {}) == "発注元の PM"
 
 
+@pytest.mark.listing
 def test_一覧の要点は全成果物にあり_どの列も1行に収まる(tmp_path):
     """行が折り返すと 1 枚に載る数が減り、読む人が頁をめくり続ける。要点を書き忘れた定義もここで止める。"""
     cat = catalog(make(tmp_path))
     defs = DS.definitions(ROOT)
     for d in DS.documents(cat):
         if DS.listed(d) and d.get("status") != "廃止":
-            assert 0 < len(DS.entry(defs, d).get("short_purpose") or "") <= 22, d["id"]
+            assert 0 < len(DS.entry(defs, d).get("short_purpose") or "") <= 22, \
+                f"{d['id']}: templates/standards/deliverable-definitions.yaml の short_purpose（要点の欄）を 1〜22 字で書く"
     _, rows, widths = DS.overview(cat, {}, defs, {})
     ws = render_slides.col_ws(int(render_slides.W - 2 * render_slides.MARGIN), widths, render_slides.MIN_PT)
     for r in rows:

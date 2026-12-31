@@ -231,6 +231,7 @@ def test_見積の節が無い原本は_K2_K4_を見ない(tmp_path):
     assert [i for i in spec_check.run(root, "req", False).items if i["code"] in ("K2", "K3", "K4")] == []
 
 
+@pytest.mark.listing
 def test_既定値はすべての役割に単金があり架空と書いてある():
     d = yaml.safe_load((ROOT / estimate.DEFAULTS).read_text(encoding="utf-8"))
     rates = {r["role"] for r in d["rates"]["roles"]}

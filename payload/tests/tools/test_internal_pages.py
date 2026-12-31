@@ -679,6 +679,7 @@ def test_N7_図に出るのに線の無い文書と_相手も理由も無い_map
     assert all("map_reason" in m for _i, m in got)
 
 
+@pytest.mark.listing
 def test_N7_同梱の目録は_図の更新漏れが_0_件():
     import map_lint
     cat = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))

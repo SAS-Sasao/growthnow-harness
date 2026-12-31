@@ -2,6 +2,8 @@
 import pathlib
 import re
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 RULE = ".claude/rules/spec-anchor.md"
 SHOW = "tools/function_anchor.py show"
@@ -42,6 +44,7 @@ def test_実装の始めに_凍結の後の変更を確かめる():
     assert "tools/function_anchor.py diff --feature" in t and "FA4" in t
 
 
+@pytest.mark.listing
 def test_設計の凍結で止める検査が優先度の表にある():
     import check_levels as CL
     table = CL.load_table(ROOT)["levels"]

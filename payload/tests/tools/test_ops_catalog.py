@@ -1,5 +1,6 @@
 """テスト結果と運用保守の文書の置き場所・WBS の行・番号（内の輪）。通しは test_ops_catalog_flow.py。"""
 import pathlib
+import pytest
 import re
 
 import deliverable_paths as DP
@@ -38,6 +39,7 @@ def test_成果物の番号の工程の文字_O_を受ける():
     assert CATALOG["legend"]["stages"]["O"] == "運用保守"
 
 
+@pytest.mark.listing
 def test_目録の文書は_WBS_の行を持つか_持たない理由の区分に入る():
     assert C.unplaced(CATALOG) == []
     assert C.unplaced({"documents": [{"id": "DOC-O09", "name": "知らない", "stage": "運用保守"}]}) == []

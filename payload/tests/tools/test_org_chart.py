@@ -184,7 +184,7 @@ def test_組は人の所属で枠に分ける(tmp_path):
     frames = _frames(first)
     link = _box(first, "連携先・関係する案件の持ち主")
     assert _inside(link, frames["発注元"])
-    assert "".join(_lines_of(link)[1:]).replace("・", "") == "倉庫管理会計仕入と買掛の案件"
+    assert "".join(_lines_of(link)[1:]) == "倉庫管理 3\u00a0人会計 2\u00a0人仕入と買掛の案件 4\u00a0人"
     edi, keep = _box(first, "病院の EDI の持ち主"), _box(first, "いまのパッケージの保守")
     assert _inside(edi, frames["発注元の取引先"]) and _lines_of(edi)[1:] == ["EDI で注文を出す病院", "18 人"]
     assert _inside(keep, frames["関係する外部"]) and _lines_of(keep)[1:] == ["外部の会社", "3 人"]
@@ -202,7 +202,7 @@ def test_箱は組の名前と人数まで_部署の細目は次の枚の表(tmp
     assert _lines_of(_box(first, "設計・実装"))[1:] == ["14 人"]
     assert _lines_of(_box(first, "保守"))[1:] == ["設計・実装の", "14 人が担当"]
     members = "".join(_lines_of(_box(first, "業務の担当"))[1:])
-    assert members.replace("・", "") == "営業営業事務物流の事務経理品質保証薬事", members
+    assert members == "営業 80\u00a0人営業事務 25\u00a0人物流の事務 40\u00a0人経理 8\u00a0人品質保証・薬事 4\u00a0人", members   # 足した 157 人は出さない
     shown = " ".join(b.text_frame.text for b in _boxes(first))
     assert "営業本部の業務課" not in shown
     assert prs.slides[1] in _detail_pages(prs)
@@ -240,8 +240,10 @@ def test_人が多くて入らないときは字を下げず_1_枚目は組ま�
     prs = _deck(tmp_path, root, items, "many.pptx")
     first = prs.slides[0]
     assert [n for n, s in enumerate(prs.slides, 1) if _boxes(s)] == [1]
-    assert _lines_of(_box(first, "業務の担当"))[1:] == ["30 人"]
-    assert _lines_of(_box(first, "連携先・関係する案件の持ち主"))[1:] == ["18 人"]
+    for team, n in (("業務の担当", 30), ("連携先・関係する案件の持ち主", 18)):   # 入る数まで名前を出し、残りは「ほか N 人」
+        lines = next(ls for ls in map(_lines_of, _boxes(first)) if "".join(ls).endswith(team))
+        shown = [ln for ln in lines if ln in names]
+        assert shown and f"ほか {n - len(shown)} 人" in lines, lines
     for b in _boxes(first):
         assert b.text_frame.paragraphs[0].runs[0].font.size.pt == rs.SIZES["box"]
     assert not _unconnected(first), _unconnected(first)

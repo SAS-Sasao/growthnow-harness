@@ -300,7 +300,8 @@ def _box(slide, side: str, title: str) -> list[str]:
 
 def _html_box(c: Case, title: str) -> list[str]:
     html = dg.render_figure("org", {"stakeholders": {"items": c.items, "meetings": c.meet}, "plan": {"team": c.team}}, doc_id="DOC-R01")
-    return next(ls for _, ls in _html_boxes(html) if title in "".join(ls))
+    return next([ln.replace(" 人", "\u00a0人") if title not in ln and not ln.startswith("ほか ") else ln for ln in ls]   # 画面の字は、離さない空きを普通の空きで書く
+                for _, ls in _html_boxes(html) if title in "".join(ls))
 
 
 def test_名前の無い担当の箱は_足した人数を出さず_役割と人数を_1_行ずつ出す(stage, monkeypatch):

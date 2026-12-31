@@ -451,7 +451,7 @@ def units(text: str) -> tuple[tuple[str, ...], ...]:
 
 
 FIGURE_RE = re.compile(r"(?<!\d)(?:\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+)(?!\d)")   # 途中で折らない日付・時刻・金額
-_FIGURE_UNIT = re.compile(r"[（(「『【〔［\[]*" + FIGURE_RE.pattern + r"(?P<yen> ?円)?[）)」』】〕］\]、。，．・]*")   # 前後の括弧・句読点・「円」も付けて動かす
+_FIGURE_UNIT = re.compile(r"[（(「『【〔［\[]*" + FIGURE_RE.pattern + r"(?P<yen> ?円|（千円[^（）]*）)?[）)」』】〕］\]、。，．・]*")   # 前後の括弧・句読点・「円」「（千円）」も付けて動かす
 
 
 def _split_long(piece: str, per: float, wfn) -> list[str]:

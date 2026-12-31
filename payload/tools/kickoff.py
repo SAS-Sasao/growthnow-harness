@@ -592,7 +592,9 @@ def _amount_res(v: int) -> list[re.Pattern]:
         x = v / div
         if x >= 0.1 and abs(x * 10 - round(x * 10)) < 1e-9:
             t = f"{x:,.1f}".rstrip("0").rstrip(".")
-            pats.append(rf"(?<![\d,.]){re.escape(t)}\s*{unit}")
+            pats.append(rf"(?<![\d,.]){re.escape(t)}\s*[（(]?{unit}")
+    if v >= 1000:   # 生成物の金額は千円（estimate.sen。「2,353（千円）」）。計算で千円に切り上げた数と、切り捨てた数の両方を見る
+        pats += [rf"(?<![\d,.]){re.escape(f'{k:,}')}\s*[（(]?千円" for k in sorted({v // 1000, -(-v // 1000)})]
     return [re.compile(x) for x in pats]
 
 

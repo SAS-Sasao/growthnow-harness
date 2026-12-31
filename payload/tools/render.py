@@ -137,7 +137,7 @@ LABELS = {
     "device": "端末", "env": "環境", "environments": "環境", "flow": "手順の流れ", "functions": "載る機能", "grade": "グレード",
     "level": "レベル", "means": "手段", "next_process": "次の業務", "outcome": "結果", "outcomes": "結果", "per_month": "月額",
     "phases": "業務の区分", "premises": "前提", "quantity": "数量", "result": "結果", "summary": "記載概要", "type": "種類",
-    "unit_price": "単価", "unit_price_yen_per_month": "月の単価（円）", "users": "使う人", "years": "年数",
+    "unit_price": "単価", "unit_price_yen": "単価（円）", "amount_sen": "金額（千円）", "unit_price_yen_per_month": "月の単価（円）", "users": "使う人", "years": "年数",
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
     "places": "拠点", "on_overview": "全体図に描く", "on_overview_note": "全体図に描かない理由",
@@ -1537,6 +1537,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
                 continue
             if key == "costs":
                 val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない（単価が単金になる）
+        if key == "costs" and isinstance(val, list):
+            val = estimate.costs_shown(val)   # 費用の金額は千円
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'

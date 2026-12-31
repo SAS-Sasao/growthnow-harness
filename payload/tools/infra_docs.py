@@ -39,7 +39,7 @@ LABELS = {
     "deploy_mode": "実装のデプロイのモード", "data": "入れるデータ", "built_when": "作る時期", "approval": "反映の承認",
     "meets": "インフラでの受け止め方", "in_policy": "方針の項目", "account": "アカウント", "region": "リージョン",
     "url": "URL", "iac_dir": "IaC の置き場所", "network": "ネットワーク", "traffic": "通信の許可", "cidr": "アドレスの範囲",
-    "zone": "ゾーン", "routing": "経路", "action": "やること", "units": "台数", "monthly": "月額", "port": "ポート", "protocol": "プロトコル", "services": "構成", "service": "サービス",
+    "zone": "ゾーン", "routing": "経路", "action": "やること", "units": "台数", "monthly": "月額（千円）", "port": "ポート", "protocol": "プロトコル", "services": "構成", "service": "サービス",
     "size": "大きさ", "settings": "設定", "iam": "権限（IAM）", "allows": "許すこと", "secrets": "秘密情報の置き場所",
     "rotation": "入れ替え", "encryption": "暗号", "monitoring": "監視", "threshold": "閾値", "notify": "知らせる先",
     "keep": "残す期間", "rpo": "戻せる時点（RPO）", "rto": "再開までの時間（RTO）", "restore": "戻し方",

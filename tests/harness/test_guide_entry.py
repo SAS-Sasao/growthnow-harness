@@ -122,7 +122,7 @@ def test_承認の記録を足す手順は_記録が_PR_に入ったことを人
 def test_凍結は_検査の合格でなく_人の承認を受けてから動かす():
     text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
     scene = text.split("\n### 設計を承認して、仕様書を凍結する\n")[1].split("\n### ")[0]
-    assert "設計の担当、PM と業務の担当が承認したら" in scene.split("**8. 仕様書を凍結する**")[1].split("gh workflow run spec-release")[0]
+    assert "設計の担当・PM・業務の担当が承認したら" in scene.split("**8. 仕様書を凍結する**")[1].split("gh workflow run spec-release")[0]
 
 
 def test_本番の承認を書く所には_承認する人の設定が条件だと書く():
@@ -165,7 +165,7 @@ def test_実装の場面は_準備_Issue_の欄_マージ_承認の順に書く(
     loop = (build_docs.DOCS.parent / "payload/.github/workflows/build-loop.yml").read_text(encoding="utf-8")
     assert loop.index("tools/deploy_gate.py check --issue-body") < loop.index("anthropics/claude-code-action")   # 環境が無いと、ループの前に止まる
     # 公開に切り替える（run.deploy）のは、承認する人と鍵を設定した後（payload/.claude/HARNESS.md「始め方」）
-    order = ["`CLAUDE_CODE_OAUTH_TOKEN`", "GitHub App", "「反映済」", "`VERCEL_TOKEN`", "`run.deploy`", "\nuv run python tools/publish_keys.py",
+    order = ["`CLAUDE_CODE_OAUTH_TOKEN`", "GitHub App", "「反映済」", "`VERCEL_TOKEN`", "`run.deploy`", "\nuv run python tools/publish_keys.py --target poc\n",
              "ひな形「実装のループ」", "ラベル `loop:run` を付ける", "「Ready for review」を押し、マージする", "\ngh workflow run deploy -f target=poc\n"]
     at = [scene.index(x) for x in order]
     assert at == sorted(at), list(zip(order, at))
@@ -189,3 +189,23 @@ def test_PR_のマージの行は_承認者の合格が要ると書く():
     text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
     (line,) = [x for x in text.splitlines() if x.startswith("- PR のマージ。")]
     assert "承認者の合格と検査の合格がそろえば" in line and "いつも人を待つ" in line
+
+
+def test_凍結の承認者は_どの頁でも_3_者():
+    """design-team/SKILL.md 6 は「設計の担当・PM・業務の担当」。頁ごとに違うと、設計の担当の承認が抜ける。"""
+    skill = (build_docs.DOCS.parent / "payload/.claude/skills/design-team/SKILL.md").read_text(encoding="utf-8")
+    assert "人（設計の担当・PM・業務の担当）が承認したら、Actions の `spec-release`" in skill
+    for stem in ("runbook", "guide-start", "guide-design"):
+        text = (build_docs.DOCS / f"{stem}.md").read_text(encoding="utf-8")
+        assert "設計の担当・PM・業務の担当" in text, stem
+        assert "PM と業務の担当" not in text, stem
+
+
+def test_出す準備は_道具が見ない物を_道具で確かめさせない():
+    """`publish_keys.py` は、environment の secret と変数が登録済みかを見ない。出し先を付けないと、使わない環境の「未確認」が残る。"""
+    text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
+    scene = text.split("### 特定の機能を実装して、テストする")[1].split("\n### ")[0].split("**3. Issue を")[0]
+    (row,) = [x for x in scene.splitlines() if "`VERCEL_TOKEN`" in x]
+    assert "GitHub の設定の画面" in row and "同上" not in scene
+    assert "--target aws" in scene
+    assert scene.index("費用がかかる") < scene.index("| 1 | [インフラのチーム]")

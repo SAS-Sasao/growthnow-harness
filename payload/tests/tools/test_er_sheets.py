@@ -152,4 +152,4 @@ def test_図を何枚かに分けたときは_どの図にも番号の行があ�
     assert {f"図 {r[cols.index('図')]}" for r in rows} <= {ws.cell(r, 1).value for r in caps}
     assert [b.id for b in ws.row_breaks.brk] == [r - 1 for r in caps[1:]] + [head - 1]
     if ws._images:                                                          # 画像は番号のすぐ下から
-        assert [i.anchor._from.row + 1 for i in ws._images] == [r + 1 for r in caps]
+        assert [i.anchor for i in ws._images] == [f"A{r + 1}" for r in caps]

@@ -1,9 +1,9 @@
-# 案件の定義（cc-sier 08 §7）。AI と検査のスクリプトがここを読む
+# 案件の定義。AI と検査のスクリプトがここを読む
 project:
   name: "{{PROJECT_NAME}}"
   customer: "{{CUSTOMER}}"       # 記号か役割でもよい（公開のリポジトリでは実名を書かない）
   domain: ""                     # 例: 販売管理（受注・出荷・在庫・請求）
-  project_type: "{{PROJECT_TYPE}}" # standard（スクラッチ） / migration（マイグレ・混在）（08 §7）
+  project_type: "{{PROJECT_TYPE}}" # standard（スクラッチ） / migration（マイグレ・混在）
   # 混在（スクラッチとマイグレが混ざる）のとき、まとまりごとの種別を書く。混在でなければ空
   #   - {area: 受注, type: マイグレ, method: "", data_migration: 有, basis: [RFP-003]}
   #   type: スクラッチ / マイグレ。method（マイグレの段 0 の後に人が確定）: rehost / rewrite / rebuild / replace / platform

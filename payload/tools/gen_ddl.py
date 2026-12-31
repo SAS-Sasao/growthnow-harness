@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""gen_ddl — エンティティ定義の YAML から PostgreSQL の DDL（db/schema.sql）を作る（08 §5.6）。
+"""gen_ddl — エンティティ定義の YAML から PostgreSQL の DDL（db/schema.sql）を作る。
 
 AI を使わないプログラム。db/schema.sql は手で直さない（hooks が止める）。
 データ設計の標準（templates/standards/data.yaml。tools/data_std.py）に従い、全テーブルに共通カラム（作成日時・作成者・作成プログラム・

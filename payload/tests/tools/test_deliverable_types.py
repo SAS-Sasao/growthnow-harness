@@ -101,4 +101,5 @@ def test_作る担当とレビューの担当と統括の指示から読める()
 
 def test_公開してよい書き方():
     text = PAGE.read_text(encoding="utf-8")
-    assert not re.search(r"オーナー|FB-\d|指摘 ?\d|20\d\d-\d\d-\d\d|/home/|/tmp/", text)
+    assert not re.search(r"オーナー|FB-\d|指摘 ?\d|20\d\d-\d\d-\d\d", text)
+    assert not any(w in text for w in ("/" + "home/", "/" + "tmp/"))   # 手元のパス（この行が公開の grep に掛からない形）

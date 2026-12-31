@@ -292,7 +292,7 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
     return out
 
 
-URL_TOKEN = re.compile(r"https?://[^\s）)、。]+")
+URL_TOKEN = re.compile(r"https?://[!-(*-~]+")   # 半角の字だけ（空白を置かずに続く日本語は URL に入れない）。")" の手前で終わる
 _URL_CUT = re.compile(r"https?://[^/]*/?|[^/]*/|[^/]+$")   # URL を折ってよいのは「/」の後だけ
 _AFTER_URL = re.compile(r"[ 　]*[。、）)」』】〕］\]]*[ 　]*")   # URL の直後の空白・句読点・閉じ括弧は、URL の行に付ける
 
@@ -372,18 +372,27 @@ def cell_breaks(text, per: float | None = None) -> tuple[list[str], list[str]]:
         if ln.rstrip(CLOSE_BR).endswith("。"):
             segments.append(cur)
             cur = []
-    mid = []
+    # URL の端の折り目は知らせない（URL は 1 つの塊。後ろの閉じ括弧・句読点は URL の行に付く）。下でつなぐと空白が落ちて
+    # URL と後ろの語の切れ目が分からなくなるので、位置は元の文で数える（空白を除いた字の数）
+    whole = str(text).replace("\n", "")
+    edges = {len(re.sub(r"\s", "", whole[:x])) for m in URL_TOKEN.finditer(whole)
+             for x in (m.start(), m.end() + len(_AFTER_URL.match(whole, m.end()).group()))}
+    mid, base = [], 0
     for seg in segments + [cur]:
         joined, at = "".join(seg), 0
         cap = max((zen(x) for x in seg), default=0)
         for a, b in zip(seg, seg[1:]):
             at += len(a)
+            base += len(re.sub(r"\s", "", a))
+            if base in edges:
+                continue
             if not a or not b or (re.search(r"[A-Za-z]$", a) and re.match(r"[A-Za-z]", b)):   # 英語の語の間の空白で折るのはよい
                 continue
             if per and _forced(joined, at, per):
                 continue
             if why := break_kind(joined, at, cap):
                 mid.append(f"{why}で改行: 「{a[-8:]}⏎{b[:8]}」")
+        base += len(re.sub(r"\s", "", seg[-1])) if seg else 0
     return mid, missing
 
 

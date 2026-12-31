@@ -1,0 +1,388 @@
+"""システム要件定義書のスライドの「画面と使う人」の表と、機能要件と画面の対応の表（tools/screen_table.py）。
+
+画面数の表・使う人 → 画面 → 機能の図・画面の一覧（試しの案件で 35 枚）を、行が画面・列が使う人の表に替える。
+ここで守るのは、原本の画面・人・機能要件の番号が 1 つも落ちないことと、大きさが違っても同じ読み方ができること。
+"""
+import re
+from pathlib import Path
+
+import pytest
+import yaml
+
+pptx = pytest.importorskip("pptx")
+from pptx import Presentation  # noqa: E402
+
+import diagrams as dg  # noqa: E402
+import render_slides as rs  # noqa: E402
+import spec_check  # noqa: E402
+
+R = "docs/01-requirements"
+FR = f"{R}/03-system/functional-requirements.yaml"
+TITLE = "画面と使う人"
+FNT = "機能要件 "
+
+
+def _w(root: Path, rel: str, data) -> None:
+    p = root / rel
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+STAKEHOLDERS = [
+    {"id": "SH-01", "role": "営業", "dept": "営業本部", "side": "発注元"},
+    {"id": "SH-02", "role": "営業事務", "dept": "業務課", "side": "発注元"},
+    {"id": "SH-03", "role": "物流センターの事務", "abbr": "物流の事務", "dept": "物流部", "side": "発注元"},
+    {"id": "SH-04", "role": "経理", "dept": "経理", "side": "発注元"},
+    {"id": "SH-19", "role": "経理の課長（与信の承認）", "abbr": "経理課長", "dept": "経理", "side": "発注元"},
+    {"id": "SH-22", "role": "経理（郵送の封入・発送）", "abbr": "経理発送", "dept": "経理", "side": "発注元"},
+    {"id": "SH-08", "role": "医療機関の注文の担当者", "org": "医療機関", "dept": "病院", "side": "発注元の取引先"},
+    {"id": "SH-09", "role": "医療機関の消費の担当者", "dept": "医療機関（病院）", "side": "発注元の取引先"},
+]
+INTERNAL = ["SH-01", "SH-02", "SH-03", "SH-04", "SH-19", "SH-22"]
+EXTERNAL = ["SH-08", "SH-09"]
+HEAD_NAME = {"SH-01": "営業", "SH-02": "営業事務", "SH-03": "物流の事務", "SH-04": "経理", "SH-19": "経理課長", "SH-22": "経理発送",
+             "SH-08": "医療機関の注文の担当者", "SH-09": "医療機関の消費の担当者"}
+PROCESSES = [{"id": "BP-01", "name": "受注"}, {"id": "BP-07", "name": "マスタ管理"}, {"id": "BP-09", "name": "全体（受注から請求まで）"}]
+
+
+def _fn(i, name, kind="機能", **more):
+    return {"id": i, "name": name, "kind": kind, **more}
+
+
+ITEMS = [
+    _fn("FN-001", "受注登録（営業事務）"), _fn("FN-002", "単価適用"), _fn("FN-003", "受注確定"), _fn("FN-004", "商品マスタ管理"),
+    _fn("FN-005", "ログイン・アクセス制御"), _fn("FN-006", "EDI 注文受信", "外部IF"), _fn("FN-007", "出荷実績データ", "データ"),
+    _fn("FN-008", "請求書", "帳票"), _fn("FN-009", "出荷指示作成", no_screen="バッチで作る"), _fn("FN-010", "受注の画面", "画面", status="削除"),
+    _fn("FN-012", "移行データ取込"),
+]
+NO_SCREEN = {"FN-006": "外部 IF", "FN-007": "データ", "FN-008": "帳票", "FN-009": "バッチで作る", "FN-012": "処理のみ"}
+
+
+def _sc(i, name, users, type_="登録・更新", fns=(), bp="BP-01", device=("PC",), **more):
+    return {"id": i, "name": name, "users": list(users), "type": type_, "device": list(device), "functions": list(fns), "bp": [bp], "status": "想定", **more}
+
+
+ALL3 = ("PC", "スマートフォン", "タブレット")
+SCREENS = [
+    _sc("SC-01", "受注登録", ["SH-02"], fns=["FN-001", "FN-002"], summary="電話の注文を登録", purpose="営業事務が電話の注文を登録する"),
+    _sc("SC-02", "Web 注文", ["SH-08"], fns=["FN-002"], device=("PC", "スマートフォン"),
+        purpose="医療機関の担当者が Web から注文を出す（スマートフォンでも使う）。緊急の受注もある"),
+    _sc("SC-03", "受注検索", ["SH-01", "SH-02", "SH-03"], "検索と一覧", ["FN-003"], purpose="受注を探して一覧で見る"),
+    _sc("SC-04", "商品マスタ", ["SH-04"], fns=["FN-004"], bp="BP-07", group="マスタ"),
+    _sc("SC-05", "引き上げ登録", ["TBD"]),
+    _sc("SC-06", "保留受注承認", ["SH-19"], "承認", ["FN-003"]),
+    _sc("SC-07", "請求書の発送", ["SH-22"], "帳票の出力", ["FN-003"], bp="BP-09"),
+    _sc("SC-08", "消費報告", ["SH-09"], fns=["FN-003"], device=("タブレット",)),
+    _sc("SC-11", "ログイン", INTERNAL + EXTERNAL, "ログイン・認証", ["FN-005"], bp="BP-09", device=ALL3),
+    _sc("SC-14", "社内メニュー", INTERNAL, "メニュー", ["FN-005"], bp="BP-09"),
+    _sc("SC-15", "医療機関メニュー", EXTERNAL, "メニュー", ["FN-005"], bp="BP-09", device=ALL3),
+    _sc("SC-99", "消した画面", ["SH-02"], fns=["FN-001"], status="削除"),
+]
+COMMON_IDS = ["SC-11", "SC-14", "SC-15"]
+
+
+def make(tmp_path, screens=SCREENS, items=ITEMS, people=STAKEHOLDERS) -> Path:
+    root = tmp_path / "case"
+    _w(root, "project.yaml", {"project": {"name": "テストの案件"}})
+    _w(root, f"{R}/02-business/stakeholders.yaml", {"items": people})
+    _w(root, f"{R}/02-business/business-requirements.yaml", {"processes": PROCESSES})
+    _w(root, FR, {"items": items, "screens": screens})
+    return root
+
+
+def deck(tmp_path, **kw):
+    """R02 の対応表から、章の扉と画面の節だけを残して作る。"""
+    root = make(tmp_path, **kw)
+    m = yaml.safe_load((rs.SLIDES_DIR / "r02.yaml").read_text(encoding="utf-8"))
+    sec = next(s for s in m["slides"] if s["type"] == "screens")
+    m.pop("checklists", None)
+    m["slides"] = [{"type": "chapter", "title": "機能要件"}, sec]
+    mp = tmp_path / "solo" / "r02.yaml"
+    mp.parent.mkdir(exist_ok=True)
+    mp.write_text(yaml.safe_dump(m, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    res = rs.render(root, tmp_path / "out", mp, rs.build_template(tmp_path / "t.pptx"))
+    return res["path"]
+
+
+def flat(t):
+    return re.sub(r"[\v\n]", "", t)
+
+
+def pages(path, prefix):
+    """題が prefix で始まる枚。[(題, [表の図形], 枚)]"""
+    out = []
+    for s in Presentation(str(path)).slides:
+        t = s.shapes.title.text if s.shapes.title is not None else ""
+        if t.startswith(prefix):
+            out.append((flat(t), sorted((sh for sh in s.shapes if sh.has_table), key=lambda x: x.top), s))
+    return out
+
+
+def grid(shape):
+    return [[c.text for c in row.cells] for row in shape.table.rows]
+
+
+def screen_table_rows(path):
+    """画面の表の行を、見出しの名前で引ける形に。{画面の ID: {見出し: 升の文字}}（同じ ID が 2 回出たら失敗）。"""
+    out = {}
+    for _, tables, _ in pages(path, TITLE):
+        for tb in tables:
+            g = grid(tb)
+            head = [flat(h) for h in g[0]]
+            for row in g[1:]:
+                rec = dict(zip(head, row))
+                sid = rec["ID"]
+                assert sid not in out, f"{sid} が 2 回出ている"
+                out[sid] = rec
+    return out
+
+
+def users_of(rec, screen):
+    """その行が示す使う人の ID。○ の列か、使う人の文。"""
+    if "使う人" in rec:
+        t = flat(rec["使う人"])
+        if t == "全員":
+            return set(INTERNAL + EXTERNAL)
+        if t == "社内の全員":
+            return set(INTERNAL)
+        if t == "医療機関の全員":
+            return set(EXTERNAL)
+        return {u for u, n in HEAD_NAME.items() if n in t.split("、")}
+    return {u for u, n in HEAD_NAME.items() if rec.get(n) == "○"}
+
+
+def fn_ids(text):
+    return re.findall(r"FN-\d+", flat(text))
+
+
+def map_rows(path):
+    """対応の表。{機能要件の ID: (名前, 画面の升, 灰色か)}"""
+    out = {}
+    for _, tables, _ in pages(path, FNT):
+        for tb in tables:
+            g = grid(tb)
+            assert [flat(h) for h in g[0]] == ["ID", "機能要件", "画面の ID"]
+            for i, row in enumerate(g[1:], 1):
+                c = tb.table.cell(i, 0)
+                grey = c.fill.fore_color.rgb != rs.PAPER
+                assert row[0] not in out
+                out[row[0]] = (flat(row[1]), flat(row[2]), grey)
+    return out
+
+
+def assert_fits(path):
+    for s in Presentation(str(path)).slides:
+        tables = sorted((sh for sh in s.shapes if sh.has_table), key=lambda x: x.top)
+        for k, tb in enumerate(tables):
+            bottom = tb.top + sum(r.height for r in tb.table.rows)
+            assert bottom <= rs.TABLE_ROOM, f"{s.shapes.title.text}: 表が下の帯に掛かる"
+            below = [x for x in tables[k + 1:] if x.left < tb.left + tb.width and tb.left < x.left + x.width]
+            assert all(x.top >= bottom for x in below), f"{s.shapes.title.text}: 表が重なる"
+    assert [x for x in rs.check_pptx(path, toc=False) if x.get("fatal") or "字" in x["kind"] or "重なる" in x["kind"]] == []
+
+
+# ---------------------------------------------------------------- 形
+
+
+def test_画面の節は_画面と使う人の表と対応の表になり_図と画面の一覧を出さない(tmp_path):
+    path = deck(tmp_path)
+    titles = [flat(s.shapes.title.text) for s in Presentation(str(path)).slides if s.shapes.title is not None]
+    assert not [t for t in titles if "使う人 → 画面" in t or t.startswith("画面の一覧") or t.startswith("画面（想定）:")]
+    scr, fnm = pages(path, TITLE), pages(path, FNT)
+    assert scr and fnm
+    n = len(scr) + len(fnm)
+    assert [t[t.rindex("（"):] for t, _, _ in scr + fnm] == [f"（{k}/{n}）" for k in range(1, n + 1)]
+    assert_fits(path)
+
+
+def test_番号は原本から_1_つも落ちない(tmp_path):
+    path = deck(tmp_path)
+    live = [s for s in SCREENS if s.get("status") != "削除"]
+    rows = screen_table_rows(path)
+    assert sorted(rows) == sorted(s["id"] for s in live) and len(rows) == 11          # 画面: 消した行を除いて全部が 1 回
+    got_pairs = {(sid, f) for sid, rec in rows.items() for f in fn_ids(rec["機能要件"])}
+    want_pairs = {(s["id"], f) for s in live for f in s["functions"]}
+    assert got_pairs == want_pairs and len(want_pairs) == 12                          # 画面と機能要件の組
+    got_users = {(sid, u) for sid, rec in rows.items() for u in users_of(rec, sid)}
+    want_users = {(s["id"], u) for s in live for u in s["users"] if u != "TBD"}
+    assert got_users == want_users                                                    # 画面と使う人の組
+    m = map_rows(path)
+    assert sorted(m) == sorted(x["id"] for x in ITEMS if x.get("status") != "削除") and len(m) == 10
+    title = pages(path, FNT)[0][0]
+    assert title.startswith("機能要件 10 件と画面の対応: 5 件が画面に載る")
+
+
+def test_社内は業務ごと_社外と共通は別の表(tmp_path):
+    path = deck(tmp_path)
+    scr = pages(path, TITLE)
+    heads = [[flat(h) for h in grid(tb)[0]] for _, tables, _ in scr for tb in tables]
+    internal = heads[0]
+    assert internal[:4] == ["業務", "画面", "できること", "機能要件"] and internal[-1] == "ID" and "端末" not in internal
+    assert internal[4:-1] == [HEAD_NAME[u] for u in INTERNAL]
+    external = next(h for h in heads if h[0] == "医療機関")
+    assert external == ["医療機関", "画面", "できること", "機能要件", HEAD_NAME["SH-08"], HEAD_NAME["SH-09"], "端末", "ID"]
+    common = next(h for h in heads if h[0] == "共通")
+    assert common == ["共通", "画面", "できること", "機能要件", "使う人", "端末", "ID"]
+    rows = screen_table_rows(path)
+    assert [rows[i]["使う人"] for i in COMMON_IDS] == ["全員", "社内の全員", "医療機関の全員"]
+    assert flat(rows["SC-11"]["端末"]) == "PC・スマホ・タブレット" and flat(rows["SC-08"]["端末"]) == "タブレット"
+    assert flat(rows["SC-01"]["業務"]) == "受注" and flat(rows["SC-04"]["業務"]) == "マスタ"   # 欄が無ければ業務の名前、あれば group
+    assert flat(rows["SC-03"]["業務"]) == ""                                          # 同じ業務の 2 行目からは書かない
+    assert flat(rows["SC-02"]["医療機関"]) == "受注"
+    title = scr[0][0]
+    assert title.startswith("画面と使う人: 社内の受注・マスタ 7 画面")
+    assert any(t.startswith("画面と使う人: 医療機関向け 2 画面と共通 3 画面") for t, _, _ in scr)
+    note = " ".join(flat(sh.text_frame.text) for _, _, s in scr for sh in s.shapes if sh.name == "詳細と注記")
+    assert "社内の画面は PC で使う" in note and "使う人が未定" in note and "画面一覧（DOC-D13）" in note
+
+
+def test_できることは_summary_が無ければ目的の最初の文から_どちらも無ければ機能の名前(tmp_path):
+    rows = screen_table_rows(deck(tmp_path))
+    assert flat(rows["SC-01"]["できること"]).rstrip("。") == "電話の注文を登録"
+    assert flat(rows["SC-02"]["できること"]).rstrip("。") == "医療機関の担当者が Web から注文を出す"   # 最初の文。括弧書きは外す
+    assert flat(rows["SC-04"]["できること"]) == "商品マスタ管理"
+    assert rows["SC-05"]["できること"] == "—"
+
+
+def test_社内の画面に端末が複数あれば端末の列を出す(tmp_path):
+    scs = [dict(SCREENS[0]), _sc("SC-21", "在庫照会", ["SH-03"], "照会", device=("PC", "タブレット"))]
+    path = deck(tmp_path, screens=scs)
+    head = [flat(h) for h in grid(pages(path, TITLE)[0][1][0])[0]]
+    assert head[-2:] == ["端末", "ID"]
+    assert flat(screen_table_rows(path)["SC-21"]["端末"]) == "PC・タブレット"
+
+
+# ---------------------------------------------------------------- 画面を持たない機能要件
+
+
+def test_画面を持たない機能要件は灰色で_画面の代わりの種類を出す(tmp_path):
+    m = map_rows(deck(tmp_path))
+    assert {k: v[1] for k, v in m.items() if v[2]} == NO_SCREEN
+    assert m["FN-001"] == ("受注登録", "SC-01", False)
+    assert m["FN-002"][1] == "SC-01 ほか1" and m["FN-005"][1] == "SC-11 ほか2"
+
+
+def test_画面に機能が結ばれていない(tmp_path):
+    scs = [{**s, "functions": []} for s in SCREENS]
+    path = deck(tmp_path, screens=scs)
+    assert {rec["機能要件"] for rec in screen_table_rows(path).values()} == {"—"}
+    m = map_rows(path)
+    assert len(m) == 10 and all(v[2] for v in m.values())
+    assert "0 件が画面に載る" in pages(path, FNT)[0][0]
+    assert_fits(path)
+
+
+def test_画面の無い案件は_原本に無いことを_1_枚で言う(tmp_path):
+    path = deck(tmp_path, screens=[])
+    assert not pages(path, TITLE) and not pages(path, FNT)
+    assert any("原本がまだ無い" in s.shapes.title.text for s in Presentation(str(path)).slides if s.shapes.title is not None)
+
+
+def test_社外の画面が無ければ社外の表を出さない(tmp_path):
+    scs = [s for s in SCREENS if s["id"] in ("SC-01", "SC-03", "SC-14")]
+    path = deck(tmp_path, screens=scs)
+    heads = [flat(grid(tb)[0][0]) for _, tables, _ in pages(path, TITLE) for tb in tables]
+    assert heads == ["業務", "共通"]
+    assert any(t.startswith("画面と使う人: 共通の 1 画面") for t, _, _ in pages(path, TITLE))
+
+
+# ---------------------------------------------------------------- 大きい案件
+
+
+def big():
+    screens, items = [], []
+    for k in range(1, 61):
+        fns = [f"FN-{k:03d}"] + ([f"FN-{k + 60:03d}", f"FN-{k + 120:03d}", f"FN-{k + 180:03d}", f"FN-{k + 240:03d}"] if k % 7 == 0 else [])
+        items += [_fn(f, f"機能の {f[3:]} の登録") for f in fns]
+        screens.append(_sc(f"SC-{k:03d}", f"画面の {k}", [INTERNAL[k % 6]], fns=fns, bp=PROCESSES[k // 30]["id"],
+                           purpose=f"{k} 番目の対象を登録する"))
+    return screens, sorted(items, key=lambda x: x["id"])
+
+
+def test_1_枚に入らない案件は続きの枚に分け_見出しと列の並びは同じで_何も落ちない(tmp_path):
+    screens, items = big()
+    path = deck(tmp_path, screens=screens, items=items)
+    scr, fnm = pages(path, TITLE), pages(path, FNT)
+    assert len(scr) >= 4 and len(fnm) >= 2
+    heads = [grid(tb)[0] for _, tables, _ in scr for tb in tables]
+    widths = [[c.width for c in tb.table.columns] for _, tables, _ in scr for tb in tables]
+    assert all(h == heads[0] for h in heads) and all(w == widths[0] for w in widths)
+    assert all(flat(grid(tables[0])[1][0]) for _, tables, _ in scr)          # 続きの枚の 1 行目にも業務を書く
+    rows = screen_table_rows(path)
+    assert len(rows) == 60
+    assert {(i, f) for i, r in rows.items() for f in fn_ids(r["機能要件"])} == {(s["id"], f) for s in screens for f in s["functions"]}
+    assert sorted(map_rows(path)) == sorted(x["id"] for x in items)
+    assert_fits(path)
+
+
+def test_長い番号の並びは番号の途中で折れない(tmp_path):
+    items = [_fn(f"FN-SALES-{k:03d}", f"受注の機能 {k}") for k in range(1, 13)]
+    scs = [_sc("SC-SALES-01", "受注登録", ["SH-02"], fns=[x["id"] for x in items])]
+    path = deck(tmp_path, screens=scs, items=items)
+    tb = pages(path, TITLE)[0][1][0]
+    head = [flat(c) for c in grid(tb)[0]]
+    j = head.index("機能要件")
+    cell = tb.table.cell(1, j)
+    lines = [x for x in re.split(r"[\v\n]", cell.text) if x]
+    assert len(lines) > 1 and all(re.fullmatch(r"(FN-SALES-\d{3}、)*FN-SALES-\d{3}、?", x) for x in lines)
+    room = (tb.table.columns[j].width - cell.margin_left - cell.margin_right) / 12700
+    pt = cell.text_frame.paragraphs[0].runs[0].font.size.pt
+    assert all(rs.text_width_em(x) * pt <= room for x in lines)
+    for _, tables, _ in pages(path, FNT):
+        for t in tables:
+            for i in range(1, len(t.table.rows)):
+                c = t.table.cell(i, 0)
+                assert not re.search(r"[\v\n]", c.text)
+                room = (t.table.columns[0].width - c.margin_left - c.margin_right) / 12700
+                assert rs.text_width_em(c.text) * c.text_frame.paragraphs[0].runs[0].font.size.pt <= room
+    assert_fits(path)
+
+
+def test_使う人が多い案件は使う人を文の列にし_全員の名前を出す(tmp_path):
+    people = [{"id": f"SH-{k:02d}", "role": f"担当{k:02d}", "side": "発注元"} for k in range(1, 25)]
+    scs = [_sc(f"SC-{k:02d}", f"画面{k:02d}", [f"SH-{k:02d}", f"SH-{k + 1:02d}"], fns=["FN-001"]) for k in range(1, 24)]
+    path = deck(tmp_path, screens=scs, people=people)
+    rows = screen_table_rows(path)
+    assert len(rows) == 23
+    for k in range(1, 24):
+        assert flat(rows[f"SC-{k:02d}"]["使う人"]).split("、") == [f"担当{k:02d}", f"担当{k + 1:02d}"]
+    assert_fits(path)
+
+
+def test_使う人が_12_人なら_列のまま全員が並ぶ(tmp_path):
+    people = [{"id": f"SH-{k:02d}", "role": f"担当{k:02d}", "side": "発注元"} for k in range(1, 13)]
+    scs = [_sc(f"SC-{k:02d}", f"画面{k:02d}", [f"SH-{k:02d}"], fns=["FN-001"]) for k in range(1, 13)]
+    path = deck(tmp_path, screens=scs, people=people)
+    head = [flat(h) for h in grid(pages(path, TITLE)[0][1][0])[0]]
+    assert head[4:-1] == [f"担当{k:02d}" for k in range(1, 13)]
+    rows = screen_table_rows(path)
+    assert all([n for n in head[4:-1] if rows[f"SC-{k:02d}"][n] == "○"] == [f"担当{k:02d}"] for k in range(1, 13))
+    assert_fits(path)
+
+
+# ---------------------------------------------------------------- HTML の同じ図と検査
+
+
+def test_HTML_の画面の図は同じ表になり_番号が落ちない():
+    data = {"stakeholders": {"items": STAKEHOLDERS}, "business-requirements": {"processes": PROCESSES},
+            "functional-requirements": {"items": ITEMS, "screens": SCREENS}}
+    html = dg.render_figure("screen_map", data, doc_id="DOC-R02")
+    assert "<svg" not in html and html.count("<table") >= 2
+    plain = re.sub(r"<[^>]+>", " ", html)
+    for s in SCREENS:
+        assert (f'href="#id-{s["id"]}"' in html) == (s.get("status") != "削除")
+    for x in ITEMS:
+        assert (x["id"] in plain) == (x.get("status") != "削除")
+    assert "営業事務" in plain and "医療機関向け" in plain and "処理のみ" in plain
+    assert not re.search(r"SH-\d", plain) and ".yaml" not in plain
+
+
+def test_検査_画面を持たない機能と帳票に理由が無ければ知らせる(tmp_path):
+    root = make(tmp_path)
+    msgs = [i for i in spec_check.run(root, None, False).items if i["code"] == "V5"]
+    text = " ".join(i["msg"] for i in msgs)
+    assert msgs and all(i["level"] in ("warn", "info") for i in msgs)
+    assert "FN-008" in text and "FN-012" in text                  # 帳票・機能で理由が無い
+    assert "FN-009" not in text and "FN-006" not in text and "FN-007" not in text and "FN-001" not in text
+    none = make(tmp_path / "b", screens=[])
+    assert not [i for i in spec_check.run(none, None, False).items if i["code"] == "V5"]   # 画面一覧が無ければ見ない（V2 が言う）

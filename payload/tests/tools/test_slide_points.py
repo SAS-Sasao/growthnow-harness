@@ -360,14 +360,6 @@ def test_文だけを直して確かめるときは描き直さず_原本が変�
     assert calls == [1, 1]
 
 
-def test_画面の図の凡例は_破線の箱があるときだけ_その意味を書く():
-    base = {"id": "SC-01", "name": "受注", "users": ["課長"], "kind": "登録", "devices": ["PC"], "fns": [("受注の登録", "FN-001")]}
-    solid, dash = rs.screen_note([dict(base, tbd=False)]), rs.screen_note([dict(base, tbd=False), dict(base, tbd=True)])
-    assert solid.startswith("凡例: ") and "破線" not in solid
-    assert dash.startswith("凡例: ") and "破線の箱は" in dash
-    assert "答え待ち" not in dash and "問合せの記録がある" in dash   # 答えの済んだ問合せの画面も破線になる
-
-
 def test_続きの枚に道具の決まり文句が残る枚も_書く枚に数える():
     def page(no, lead):
         return SP.Page(no=no, section="体制図", title=f"体制 {no}", tables=[], figures={"箱": [f"チーム {no}"]}, lead=lead, room=(3, 0, 12))

@@ -202,7 +202,10 @@ def test_表の升と使う人に_TBD_だけを出さず_未定と書く(tmp_pat
     p = tmp_path / "docs/fr.yaml"
     p.parent.mkdir()
     p.write_text("screens:\n  - {id: SC-01, name: 受注の登録, users: [TBD]}\n", encoding="utf-8")
-    assert RS.screen_rows(tmp_path, {"source": "docs/fr.yaml"})[0]["users"] == ["使う人 未定"]
+    import screen_table
+    m = screen_table.build(yaml.safe_load(p.read_text(encoding="utf-8")), [], [])
+    assert m["screens"][0]["users"] == []   # 画面と使う人の表では ○ を付けず、注記と文の列で「未定」と書く（TBD は出さない）
+    assert screen_table.who_text(m["screens"][0], m) == "未定"
 
 
 @pytest.mark.parametrize("step, tail", [("営業事務が受注を登録する", "分岐 0"), ("営業事務が受注を登録する（TBD）", "分岐 0、うち 1 が未決")])

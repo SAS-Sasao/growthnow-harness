@@ -60,7 +60,7 @@
 
 **1. AWS なら、`production` に承認する人を設定する**
 
-設定する所は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)にある。変数の登録より先に済ませる。登録した後は、`main` へのマージだけで反映が動き、費用がかかる。
+設定する所は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)にある。変数の登録より先に済ませる。設定が無いまま登録すると、`main` へのマージだけで反映が動き、費用がかかる。
 
 **2. 使う環境の secret と変数を登録する**
 

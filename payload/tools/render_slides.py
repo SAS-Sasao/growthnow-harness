@@ -7898,11 +7898,14 @@ def r_system_flow(deck, root, sec):
         if all(p["legend_at"]["items"][0][0] * Pt(1) >= lead_w for p in pages if p["legend_at"]["items"]):
             break
     keep = deck.lead, deck.lead_text, deck.lead_w
-    n = len(m["bands"])
+    title = f"{lab}: {count_of(len(m['bands']), '業務')}で、誰がどのシステムを使うか"
     for page in pages:
-        k = f"（{page['page']}/{page['pages']}）" if page["pages"] > 1 else ""
+        if page["pages"] > 1:   # 分けた枚は、題も文もその枚の中身を言う。凡例の位置は、どの枚でも文の長さによらず同じ
+            words, lead = SF.page_words(m, page)
+            title, lead_w = f"{lab}（{page['page']}/{page['pages']}）: {words}", Pt(SF.O_LEAD_W)
+            page["legend_at"] = SF.legend_right(page["legend"], page["right"], SF.O_LEAD_W + 4)
         deck.lead, deck.lead_text, deck.lead_w = (top, text_h(lead, lead_w - Inches(0.08), LEAD_PT, pad=Inches(0.1))), lead, lead_w
-        s = deck.add("図・表", f"{lab}: {count_of(n, '業務')}で、誰がどのシステムを使うか{k}", covers=sec.get("covers"))   # 詳しい流れの場所は対の表の枚に書く
+        s = deck.add("図・表", title, covers=sec.get("covers"))   # 詳しい流れの場所は対の表の枚に書く
         SF.draw_pptx(sys.modules[__name__], s, page, int(MARGIN + (width - Pt(page["w"])) / 2), top)
     deck.lead, deck.lead_text, deck.lead_w = keep
     cols = SF.cols_for(m)

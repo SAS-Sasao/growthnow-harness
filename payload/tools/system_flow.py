@@ -1052,6 +1052,8 @@ O_MIN = 44.0          # 列の幅の下限
 O_ROOM = 30.0         # 高さの余りを 1 段に配る上限（段が少ない案件で間が空きすぎない）
 OVERVIEW_H = 417.0    # スライドの図の高さ（pt。上部の文の上端から、下の文書の名前・頁の線の手前まで。凡例の 1 行を含む）
 O_SYS = ("screen", "func", "data")
+O_MINOR = "minor"     # 1 つの業務だけの部署をまとめた列の鍵（列が図の幅に並ばない案件だけ）
+O_LEAD_W = 376.0      # 分けた枚の上部の文の幅（pt）。どの枚も同じにし、凡例の位置をそろえる
 O_LEGEND = [("biz", "業務"), ("syswork", "担当の作業"), ("screen", "画面"), ("func", "システムの機能"), ("data", "データ"), ("report", "帳票"),
             ("ext", "外部のシステム"), ("conn", "続きの記号"), ("flow", "作業の流れ"), ("info", "情報の流れ")]
 
@@ -1159,21 +1161,26 @@ def _o_lines(b: dict, w: float, tight: bool) -> list[str]:
 _O_EXTRA = {"biz": 5.0, "syswork": 4.0, "screen": 9.5, "func": 4.0, "data": 9.5, "report": 8.0, "ext": 4.0}   # 箱の字の上下（画面は台、データはふたの分を含む）
 
 
-def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w: float, max_h: float | None, lead_w: float, page_of: dict | None = None, memo: dict | None = None) -> dict:
-    """全体の図の 1 枚。1 段が 1 業務で、列は 業務｜社外の利用者｜社内の部署…｜画面｜機能｜データ・帳票｜外部のシステム。
+def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w: float, max_h: float | None, lead_w: float, page_of: dict | None = None, memo: dict | None = None,
+                   frame: dict | None = None) -> dict:
+    """frame: 分けた枚のときの、全部の枚で同じ列の形（_frame）。無ければ、この枚の業務だけで列と幅を決める。
+    全体の図の 1 枚。1 段が 1 業務で、列は 業務｜社外の利用者｜社内の部署…｜画面｜機能｜データ・帳票｜外部のシステム。
     作業の線は段の下の道を、外部の線は段の上の道を通すので、箱と字を横切らない。列の幅は、全体の高さが低くなるように配る。"""
     at = {b: i for i, b in enumerate(bps)}
     page_of = page_of or {}
-    cols = [c for c in cols if c["key"] in ("biz", *O_SYS) or any(c["key"] in cells[b] for b in bps)]
+    if not frame:   # 分けた枚は、その枚で使わない担当の列も残す（どの枚も同じ列・同じ並び・同じ幅）
+        cols = [c for c in cols if c["key"] in ("biz", *O_SYS) or any(c["key"] in cells[b] for b in bps)]
     keys = [c["key"] for c in cols]
     far = [(a, b) for a, b, _ in m["edges"] if a in at and b in at and at[b] != at[a] + 1]
     cross = [(a, b) for a, b, _ in m["edges"] if (a in at) != (b in at)]
     letters = {b: chr(ord("A") + i % 26) for i, b in enumerate(_uniq(b for a, b, _ in m["edges"] if page_of.get(a) != page_of.get(b)))}
-    n_ext = max((len(cells[b].get("ext", [])) for b in bps), default=0)
+    n_ext = max((len(cells[b].get("ext", [])) for b in (frame["bps"] if frame else bps)), default=0)
     side = {k: (O_IN, O_IN) if k in O_SYS else (4.0, 4.0) for k in keys}   # 列の左右の空き
     side["screen"] = (O_IN + 1.0, O_IN)
-    side["biz"] = (O_IN + 5.0 * len(far), 4.0)
+    side["biz"] = (O_IN + 5.0 * (frame["far"] if frame else len(far)), 4.0)
     side["ext"] = (O_IN + 3.0 + 3.5 * n_ext, 4.0)
+    if O_MINOR in side:   # 画面を使わない作業の箱が、右の縦の線とつながって見えない余白
+        side[O_MINOR] = (5.0, 16.0)
     pointed = {x for a, b, _ in m["edges"] for x in (a, b)}
     memo = {} if memo is None else memo
 
@@ -1199,8 +1206,8 @@ def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w
     def heights(w: dict, tight: bool) -> list[float]:
         return [max(tall(k, bp, w[k], tight) for k in keys) for bp in bps]
 
-    def widths(tight: bool) -> dict:
-        """列の幅。どの段もいちばん低くした所から始め、幅が max_w に入るまで、1pt 高くするごとに幅がいちばん減る段（か 2 つの段）を高くする。"""
+    def least() -> dict:
+        """列ごとの、名前が語の途中で折れない一番狭い幅。"""
         low = {}
         for c in cols:
             k = c["key"]
@@ -1211,6 +1218,11 @@ def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w
             texts = [x for b in bps for q in cells[b].get(k, []) for x in [*q["names"], q.get("head", "") + ":"]]
             word = max((_o_w(x) for q in texts for x in _O_WORD.findall(q)), default=0.0) + 4.0   # いちばん長い語が、途中で折れない幅
             low[k] = max(O_MIN, min(need, 150.0), min(word, 66.0)) + sum(side[k])
+        return low
+
+    def widths(tight: bool) -> dict:
+        """列の幅。どの段もいちばん低くした所から始め、幅が max_w に入るまで、1pt 高くするごとに幅がいちばん減る段（か 2 つの段）を高くする。"""
+        low = least()
         if sum(low.values()) > max_w:   # 列が多い案件: 名前を折ってでも、字の大きさは変えない
             rate = (max_w - 30.0 * len(keys)) / (sum(low.values()) - 30.0 * len(keys))
             return {k: 30.0 + (v - 30.0) * rate for k, v in low.items()}
@@ -1239,6 +1251,10 @@ def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w
             return {k: max(next(v for h, v in reversed(tab[k, bp]) if h <= goal[bp] + 0.1) for bp in bps) for k in keys}
 
         goal = {bp: steps[bp][0] for bp in bps}
+        if frame:
+            w = need_w(_goal_of_many(keys, bps, steps, tab, goal, max_w))
+            even = max_w / sum(w.values())
+            return {k: v * even for k, v in w.items()}
         w = need_w(goal)
         while sum(w.values()) > max_w:
             ups = [(bp, h) for bp in bps for h in steps[bp] if h > goal[bp] + 0.1]
@@ -1262,8 +1278,10 @@ def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w
         got = [(c, _wrap(c["name"], w[c["key"]] - 2, O_PT) + (_wrap(c["sub"], w[c["key"]] - 2, O_PT) if c["sub"] else [])) for c in cols]
         return got, max(2 * (O_LH + 2.0), max(len(ls) for _, ls in got) * O_LH + 4.0)
 
-    for tight in (False, True):
-        w = widths(tight)
+    if frame and "w" not in frame:   # 枚を分ける前に、全部の業務で列の幅だけを決める
+        return {"least": sum(least().values()), "w": {t: widths(t) for t in (False, True)}}
+    for tight in ((frame["tight"],) if frame else (False, True)):
+        w = frame["w"] if frame else widths(tight)
         hs = heights(w, tight)
         head, head_h = heads(w)
         if max_h is None or O_LEG + head_h + sum(hs) <= max_h:
@@ -1363,12 +1381,6 @@ def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w
 
     kinds = {s["shape"] for s in shapes.values()} | {"flow" if x["kind"] == "work" else x["kind"] for x in lines}
     legend = [(k, t) for k, t in O_LEGEND if k in kinds]
-    need = [18.0 + _o_w(t) for _, t in legend]
-    gap = max(3.0, min(10.0, (right - lead_w - sum(need)) / max(len(need), 1)))
-    lx, items = right - sum(need) - gap * (len(need) - 1), []
-    for n in need:
-        items.append((lx, (O_LEG - 14.0) / 2))
-        lx += n + gap
     sys_x = (x0["screen"], x0["data"] + w["data"])
     y0, half = O_LEG, head_h / 2
     cell = [{"x": x0[c["key"]], "y": y0 + (half if c["key"] in O_SYS else 0.0), "w": w[c["key"]], "h": half if c["key"] in O_SYS else head_h, "lines": ls} for c, ls in head]
@@ -1376,35 +1388,150 @@ def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w
     border = [y for y, a, b in zip(ys[1:], bps, bps[1:]) if a in m["linked"] and b not in m["linked"]]
     return {"w": right, "h": ys[-1], "right": right, "title": [], "title_h": 0.0, "heads": [], "head_h": 0.0, "pt": O_PT, "lh": O_LH,
             "table": {"x": xs, "y": ys, "y0": y0, "heads": cell, "strong_x": list(sys_x), "strong_y": border},
-            "shapes": list(shapes.values()), "lines": lines, "labels": [], "legend": legend, "legend_at": {"items": items}, "page": 1, "pages": 1,
+            "shapes": list(shapes.values()), "lines": lines, "labels": [], "legend": legend, "legend_at": legend_right(legend, right, lead_w), "page": 1, "pages": 1,
             "entries": set(shapes), "lane_names": ["・".join(x for x in (c["name"], c["sub"]) if x) for c in cols] + [m["system"]]}
 
 
+def legend_right(legend: list[tuple], right: float, lead_w: float) -> dict:
+    """全体の図の凡例の置き場所: 図の右の端にそろえて 1 行。間は、上部の文（lead_w）の右に入る分だけ空ける。"""
+    need = [18.0 + _o_w(t) for _, t in legend]
+    gap = max(3.0, min(10.0, (right - lead_w - sum(need)) / max(len(need), 1)))
+    x, items = right - sum(need) - gap * (len(need) - 1), []
+    for n in need:
+        items.append((x, (O_LEG - 14.0) / 2))
+        x += n + gap
+    return {"items": items}
+
+
+def _goal_of_many(keys: list[str], bps: list[str], steps: dict, tab: dict, goal: dict, max_w: float) -> dict:
+    """分けた枚の列の幅を決める段の高さ。業務が多くてもすぐ終わるように、1 段ずつか、1 つの列の幅を決めている段をまとめて高くする
+    （_overview_page の widths は 2 段の組を全部試すので、業務が 20 を超えると終わらない）。"""
+    fit_w = {(k, bp, h): next(v for x, v in reversed(tab[k, bp]) if x <= h + 0.1) for k in keys for bp in bps for h in steps[bp]}
+    total = lambda g: sum(max(fit_w[k, bp, g[bp]] for bp in bps) for k in keys)   # noqa: E731
+    goal, now = dict(goal), total(goal)
+    while now > max_w:
+        moves = [{bp: h} for bp in bps for h in [next((x for x in steps[bp] if x > goal[bp] + 0.1), None)] if h]
+        for k in keys:   # この列の幅を決めている段を、どれも幅が減る所まで高くする
+            most = max(fit_w[k, bp, goal[bp]] for bp in bps)
+            wide = [bp for bp in bps if fit_w[k, bp, goal[bp]] > most - 0.1]
+            up = {bp: next((x for x in steps[bp] if x > goal[bp] + 0.1 and fit_w[k, bp, x] < most - 0.1), None) for bp in wide}
+            if all(up.values()):
+                moves.append(up)
+        if not moves:
+            break
+        goal.update(max(moves, key=lambda mv: (now - total({**goal, **mv})) / sum(h - goal[bp] for bp, h in mv.items())))
+        now = total(goal)
+    for bp in bps:   # 余った幅で、高くしすぎた段を戻す
+        goal[bp] = next((h for h in steps[bp] if h < goal[bp] - 0.1 and total({**goal, bp: h}) <= max_w), goal[bp])
+    return goal
+
+
+def _units(m: dict) -> list[list[str]]:
+    """枚を分ける単位: つながる業務のまとまり。随時の業務は 1 つずつ。並びは、まとまりの最初の業務の順。"""
+    bps = [b for b, _ in m["bands"]]
+    group = {b: [b] for b in bps}
+    for a, b, _ in m["edges"]:
+        if group[a] is not group[b]:
+            both = group[a] + group[b]
+            for x in both:
+                group[x] = both
+    out: list[list[str]] = []
+    for b in bps:
+        if not any(b in u for u in out):
+            out.append(sorted(group[b], key=bps.index))
+    return out
+
+
+def _floor(cells: dict, bps: list[str], max_w: float) -> float:
+    """列をどんな幅にしても、図がこれより低くはならない高さ。1 枚に入らないことが、列の幅を決める前に分かる。"""
+    tall = lambda boxes: sum(len(_o_lines(b, max_w, True)) * O_LH + _O_EXTRA[b["shape"]] for b in boxes) + O_STACK * (len(boxes) - 1) + 4.0   # noqa: E731
+    return O_LEG + 2 * (O_LH + 2.0) + sum(max(tall(boxes) for boxes in cells[bp].values()) for bp in bps)
+
+
+def _merge_minor(cols: list[dict], cells: dict) -> tuple[list[dict], dict]:
+    """1 つの業務にだけ出る社内の部署を「そのほかの部署」の 1 列にまとめる。部署の名前（列の見出しにあった担当の名前も）は箱の頭に書く。"""
+    minor = {c["key"]: c for c in cols if c["key"] not in ("biz", "社外", "ext", *O_SYS) and sum(c["key"] in row for row in cells.values()) == 1}
+    if len(minor) < 2:
+        return cols, cells
+
+    def head(c: dict, b: dict) -> str:
+        who = b["head"] or ("" if "・" in c["sub"] else c["sub"])
+        return who if c["name"] in who else f"{c['name']}の{who}" if who else c["name"]
+    out = {}
+    for bp, row in cells.items():
+        out[bp] = {k: v for k, v in row.items() if k not in minor}
+        got = [{**b, "head": head(c, b)} for k, c in minor.items() for b in row.get(k, [])]
+        if got:
+            out[bp][O_MINOR] = sorted(got, key=lambda b: b.get("uses", False))   # 画面を使わない作業を上に
+    left = [c for c in cols if c["key"] not in minor]
+    left.insert(next(i for i, c in enumerate(left) if c["key"] == "screen"), {"key": O_MINOR, "name": "そのほかの部署", "sub": ""})
+    return left, out
+
+
 def _layout_overview(m: dict, max_h: float | None, max_w: float, lead_w: float = 0.0) -> list[dict]:
-    """全体の図は、7 業務ほどまで 1 枚。入らない案件は字を縮めずに分け（なるべく、続く業務と随時の業務の境で）、続きの印でつなぐ。"""
+    """全体の図は、7 業務ほどまで 1 枚。入らない案件は字を縮めずに、つながる業務のまとまりごとに分ける。どの枚も同じ列・同じ並び・同じ幅。
+    1 つのまとまりが 1 枚に入らないときだけ、途中で分けて続きの印でつなぐ。列が図の幅に並ばないときは、1 つの業務だけの部署を 1 列にまとめる。"""
     cols, cells = _o_cells(m)
     bps = [b for b, _ in m["bands"]]
     memo: dict = {}
-    make = lambda part, page_of=None: _overview_page(m, cols, cells, part, max_w, max_h, lead_w, page_of, memo)   # noqa: E731
-    fits = lambda part: make(part)["h"] <= max_h + FIT   # noqa: E731
-    if max_h is None or fits(bps):
-        return [make(bps)]
-    parts: list[list[str]] = []
-    rest = list(bps)
-    while rest:
-        n = 1
-        while n < len(rest) and fits(rest[:n + 1]):
-            n += 1
-        cut = sum(b in m["linked"] for b in rest)
-        if 0 < cut < n < len(rest) and fits(rest[cut:]):
-            n = cut
-        parts.append(rest[:n])
-        rest = rest[n:]
+    if max_h is None or _floor(cells, bps, max_w) <= max_h + FIT:
+        one = _overview_page(m, cols, cells, bps, max_w, max_h, lead_w, None, memo)
+        if max_h is None or one["h"] <= max_h + FIT:
+            return [one]
+    units = _units(m)
+    order = [b for u in units for b in u]
+    at = {b: i for i, b in enumerate(order)}
+    base = {"bps": order, "far": max(sum(a in u and at[b] != at[a] + 1 for a, b, _ in m["edges"]) for u in units)}
+    made = _overview_page(m, cols, cells, order, max_w, max_h, lead_w, None, memo, base)
+    if made["least"] > max_w:
+        cols, cells = _merge_minor(cols, cells)
+        memo = {}
+        made = _overview_page(m, cols, cells, order, max_w, max_h, lead_w, None, memo, base)
+
+    def make(frame: dict, part: list[str], page_of: dict | None = None) -> dict:
+        return _overview_page(m, cols, cells, part, max_w, max_h, lead_w, page_of, memo, frame)
+
+    def pack(frame: dict, mix: bool) -> list[list[str]]:
+        """まとまりを順に枚へ入れる。mix: 続く業務の下に、随時の業務を入れてよいか。"""
+        fits = lambda part: make(frame, part)["h"] <= max_h + FIT   # noqa: E731
+        parts: list[list[str]] = []
+        for u in units:
+            if parts and (mix or (parts[-1][-1] in m["linked"]) == (u[0] in m["linked"])) and fits(parts[-1] + u):
+                parts[-1] = parts[-1] + u
+                continue
+            rest = u
+            while rest:
+                n = next((n for n in range(len(rest), 1, -1) if fits(rest[:n])), 1)
+                parts.append(rest[:n])
+                rest = rest[n:]
+        return parts
+    # 枚の数が少ない分け方。同じなら、画面の名前を 1 行に 1 つずつ書く形、続く業務と随時の業務を分ける形を先に採る
+    frame, parts = min(((f, pack(f, mix)) for t in (False, True) for f in [{**base, "w": made["w"][t], "tight": t}] for mix in (False, True)), key=lambda x: len(x[1]))
     page_of = {b: i for i, part in enumerate(parts) for b in part}
-    pages = [make(part, page_of) for part in parts]
-    for i, p in enumerate(pages, 1):
-        p.update(page=i, pages=len(pages))
+    pages = [make(frame, part, page_of) for part in parts]
+    for i, (p, part) in enumerate(zip(pages, parts), 1):
+        p.update(page=i, pages=len(pages), bps=part)
     return pages
+
+
+O_TITLE_MAX = 21.0   # 分けた枚の題に入れる業務の名前の長さの上限（全角の字の数。越えると題が 2 行になる）
+
+
+def page_words(m: dict, page: dict) -> tuple[str, str]:
+    """分けた枚の、題に入れる業務の名前と、上部の文（この枚の段が何か）。"""
+    name, mine = dict(m["bands"]), page["bps"]
+    flow, free = [b for b in mine if b in m["linked"]], [b for b in mine if b not in m["linked"]]
+    many = f"{name[mine[0]]}など {len(mine)} 業務"
+    span = f"{name[flow[0]]}〜{name[flow[-1]]}" if len(flow) > 1 else name[mine[0]]
+    title = f"{span}と随時の業務" if flow and free else span if flow or len(free) == 1 else many
+    if len(mine) > 1 and _o_w(title) > O_TITLE_MAX * O_PT:
+        title = many
+    before = any(b in flow and a not in flow for a, b, _ in m["edges"])
+    after = any(a in flow and b not in flow for a, b, _ in m["edges"])
+    say = "前の枚の続き" if before else "次の枚へ続く流れ" if after else ""
+    if flow and free:
+        return title, f"上の {len(flow)} 段は{say}、下の {len(free)} 段は随時。" if say else f"上の {len(flow)} 段は続く流れ、下の {len(free)} 段は随時行う業務。"
+    return title, f"この枚の {len(mine)} 段は、{(say or '1 つの続く流れ') if flow else '随時行う業務'}。"
 
 
 def overview_lead(m: dict, short: bool = False) -> str:

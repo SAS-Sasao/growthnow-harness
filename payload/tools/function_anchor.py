@@ -36,6 +36,7 @@ import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import design_books as DB  # noqa: E402
+import id_shapes  # noqa: E402
 import impact  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 
@@ -219,7 +220,7 @@ class Anchor:
         for a in actors + [s(r) for r in as_list(fr.get("roles")) if _set(r)]:
             person = m.pp.by_id.get(a) or next((x for x in m.pp.by_id.values() if s(x.get("role")) == a), None) or \
                 next((x for x in m.pp.by_id.values() if base(s(x.get("role"))) == a), None)
-            name = m.pp.name(s(person.get("id"))) if person else SYSTEM if a in actors else a
+            name = m.pp.name(s(person.get("id"))) if person else SYSTEM if re.fullmatch(id_shapes.of("AR"), a) else a   # 名簿に無い名前は、人かもしれないのでそのまま出す
             if name in seen or a in {base(x) for x in seen}:   # 役割に括弧書きが付いていても、同じ人は 1 回だけ
                 continue
             seen.add(name)

@@ -20,7 +20,7 @@
       （手で回す分は総合テスト仕様書の Excel に記録する。自動にするときは tests/e2e に結び付ける）
   DL6 題の形: src/ を変えたコミットの題が `feat: 緑 …`・`fix: 緑 …`・`refactor: …` でない・テストのコミットの題が
       `test: 赤 …` でない・緑の題に UT 番号もシナリオも無い・緑の題の UT-N の赤のテスト（test_UT_N_…）が親のコミットに無い
-  DL7 実装だけの変更の理由（知らせるだけで止めない）: src/ を変え、仕様（specs/・要件と設計の原本）もテストも変えていない範囲に、理由が無い。
+  DL7 実装だけの変更の理由（知らせるだけで止めない）: src/ を変え、仕様（specs/・要件と設計の原本）もテストも変えていない範囲で、理由の無いコミットごと。
       理由は、緑の題の UT 番号かシナリオ・コミットの本文の「仕様を変えない理由: …」の行・実行の記録の loop_allow のどれか。
       機能要件の範囲（project.yaml の anchor_businesses）を書いた案件だけで見る
 
@@ -391,11 +391,13 @@ def check(root: pathlib.Path, base: str) -> dict:
 
     # DL7 実装だけの変更の理由（知らせるだけ）
     stated = lambda c: REASON_RE.search(c["message"]) or (GREEN_TITLE.match(c["title"]) and (UT_RE.search(c["title"]) or "シナリオ" in c["title"]))  # noqa: E731
-    if src_commits and not any(touches(c, SPEC_DIRS) for c in cs) and not any(stated(c) for c in src_commits) and _anchored(root):
-        add("DL7", short(src_commits[0]), "実装（src/）だけを変え、仕様もテストも変えていないのに、理由が書かれていない。動きが変わるなら仕様から直し"
-            "（決まりは .claude/rules/spec-anchor.md）、変わらないならコミットの本文に「仕様を変えない理由: …」の行を書く", src_commits[0]["sha"])
-        if items[-1]["kind"] == ERROR:
-            items[-1]["kind"] = NOTICE
+    silent = [c for c in src_commits if not stated(c)]
+    if silent and not any(touches(c, SPEC_DIRS) for c in cs) and _anchored(root):
+        for c in silent:   # 1 つに理由があっても、ほかのコミットの理由にはならない
+            add("DL7", short(c), f"{short(c)}「{c['title']}」が、仕様もテストも変えずに実装（src/）だけを変えたのに、理由が書かれていない。動きが変わるなら仕様から直し"
+                "（決まりは .claude/rules/spec-anchor.md）、変わらないならコミットの本文に「仕様を変えない理由: …」の行を書く", c["sha"])
+            if items[-1]["kind"] == ERROR:
+                items[-1]["kind"] = NOTICE
 
     return {"ok": not any(i["kind"] == ERROR for i in items), "commits": len(cs), "items": items, "pending_system": pend}
 

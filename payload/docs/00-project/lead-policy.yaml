@@ -5,7 +5,7 @@
 # 例:
 #   approvers: [owner-login]        # 受け箱に答えてよい GitHub のアカウント（ボットは不可）
 #   ops:
-#     W12: {level: notify, reason: CI 合格なら main へマージしてよい}
+#     W12: {level: notify, reason: CI と承認者の合格があれば main へマージしてよい}
 #   limits: {cost_usd: 20}
 approvers: []
 ops: {}

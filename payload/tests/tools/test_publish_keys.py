@@ -66,19 +66,30 @@ def test_環境変数と案件の_env_の鍵も見つける(tmp_path):
 
 
 # ---------------------------------------------------------------- GitHub の人の承認の設定
-PROTECTED = {"protection_rules": [{"type": "required_reviewers", "prevent_self_review": True, "reviewers": [{"type": "User"}]}],
+APPROVER = {"type": "User", "reviewer": {"login": "approver", "id": 2}}   # API の応答は、承認する人の id を持つ
+PROTECTED = {"protection_rules": [{"type": "required_reviewers", "prevent_self_review": True, "reviewers": [APPROVER]}],
              "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}, "can_admins_bypass": False}
 BARE = {"protection_rules": [], "deployment_branch_policy": None, "can_admins_bypass": True}
 
 
-def fake_gh(env=PROTECTED, secrets=(), fail=()):
+ALL_SECRETS = ("VERCEL_TOKEN", "NEON_API_KEY")
+ALL_VARS = ("VERCEL_ORG_ID", "VERCEL_PROJECT_ID", "NEON_PROJECT_ID", "AWS_DEPLOY_ROLE_ARN")
+
+
+def fake_gh(env=PROTECTED, secrets=(), fail=(), env_secrets=ALL_SECRETS, repo_vars=ALL_VARS, env_vars=(), calls=None):
+    """名前の一覧（`--paginate ... --jq .x[].name`）は 1 行に 1 つ返す。既定は、要る名前が全部ある。"""
     def run(cmd, **kw):
         if cmd[:3] == ["git", "remote", "get-url"]:
             return subprocess.CompletedProcess(cmd, 0, "https://github.com/o/r.git\n", "")
-        assert cmd[:2] == ["gh", "api"] and cmd[2].startswith("repos/o/r/"), cmd
-        path = cmd[2]
+        assert cmd[:2] == ["gh", "api"], cmd
+        (path,) = [a for a in cmd[2:] if a.startswith("repos/o/r/")]
+        if calls is not None:
+            calls.append(cmd)
         if any(f in path for f in fail):
             return subprocess.CompletedProcess(cmd, 1, "", "gh: Not Found (HTTP 404)\n")
+        if "--jq" in cmd:
+            listed = (env_secrets if "/secrets" in path else env_vars) if "environments/" in path else repo_vars
+            return subprocess.CompletedProcess(cmd, 0, "".join(f"{n}\n" for n in listed), "")
         body = {"secrets": [{"name": n} for n in secrets]} if "actions/secrets" in path else env
         return subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
     return run
@@ -104,7 +115,7 @@ def test_承認する人が空なら未設定(tmp_path):
 
 
 def test_自分で承認できる形は注意を出す(tmp_path):
-    env = dict(PROTECTED, protection_rules=[{"type": "required_reviewers", "prevent_self_review": False, "reviewers": [{}]}])
+    env = dict(PROTECTED, protection_rules=[{"type": "required_reviewers", "prevent_self_review": False, "reviewers": [APPROVER]}])
     assert states(pk.github_settings(project(tmp_path, "poc"), run=fake_gh(env=env))) == ["設定あり", "注意"]
 
 
@@ -141,11 +152,119 @@ def test_終了コード(tmp_path, monkeypatch, capsys):
     root = project(tmp_path / "p", "poc")
     for fake, code in ((fake_gh(), 0), (fake_gh(env=BARE), 1), (fake_gh(fail=("environments/",)), 2)):
         monkeypatch.setattr(pk, "github_settings", lambda r, t=None, fake=fake: pk_real(r, t, run=fake))
+        monkeypatch.setattr(pk, "github_names", lambda r, t=None, fake=fake: names_real(r, t, run=fake), raising=False)
         assert pk.main(["--root", str(root)]) == code, capsys.readouterr().out
     assert pk.main(["--root", str(root), "--local"]) == 0
 
 
 pk_real = pk.github_settings
+names_real = getattr(pk, "github_names", None)
+
+
+# ---------------------------------------------------------------- 承認する人なしで反映する設定（本番の門番と同じ判定）
+MAIN_ONLY = {"name": "production", "protection_rules": [], "can_admins_bypass": False,
+             "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}}
+
+
+def exception_gh(approval="branch-only", visibility="private", branch="main", where="environments/production/variables"):
+    plain = fake_gh(env=MAIN_ONLY)
+
+    def run(cmd, **kw):
+        path = next((a for a in cmd if a.startswith("repos/o/r")), "")
+        body = None
+        if path == "repos/o/r":
+            body = {"visibility": visibility}
+        elif path.endswith("/deployment-branch-policies"):
+            body = {"total_count": 1, "branch_policies": [{"name": branch, "type": "branch"}]}
+        elif path.endswith("/DEPLOY_APPROVAL"):
+            if where not in path or approval is None:
+                return subprocess.CompletedProcess(cmd, 1, "", "gh: Not Found (HTTP 404)\n")
+            body = {"name": "DEPLOY_APPROVAL", "value": approval}
+        return plain(cmd, **kw) if body is None else subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
+    return run
+
+
+@pytest.mark.parametrize("where", ["environments/production/variables", "actions/variables"], ids=["environment", "リポジトリ"])
+def test_例外の設定で通る案件は_未設定でなく_注意を出す(tmp_path, where):
+    found = pk.github_settings(project(tmp_path, "aws"), run=exception_gh(where=where))
+    assert states(found) == ["注意"] and "承認する人なしで反映する設定" in found[0][1], found
+
+
+@pytest.mark.parametrize("changed", [{"approval": None}, {"approval": "yes"}, {"visibility": "public"}, {"branch": "*"}],
+                         ids=["変数が無い", "別の値", "公開", "全部の枝"])
+def test_門番が止める設定は_未設定のまま(tmp_path, changed):
+    found = pk.github_settings(project(tmp_path, "aws"), run=exception_gh(**changed))
+    assert "未設定" in states(found), found
+
+
+def test_承認する人の形が読めなければ_設定ありにしない(tmp_path):
+    env = dict(PROTECTED, protection_rules=[{"type": "required_reviewers", "reviewers": [{}]}])
+    found = pk.github_settings(project(tmp_path, "poc"), run=fake_gh(env=env))
+    assert "設定あり" not in states(found) and "未確認" in states(found), found
+
+
+# ---------------------------------------------------------------- secret と変数の名前が登録されているか
+def test_要る名前がそろっていれば設定あり(tmp_path):
+    found = pk.github_names(project(tmp_path, "poc"), run=fake_gh())
+    assert states(found) == ["設定あり"] and "environment poc" in found[0][1]
+
+
+def test_何も登録していなければ_足りない名前を出す(tmp_path):
+    found = pk.github_names(project(tmp_path, "poc"), run=fake_gh(env_secrets=(), repo_vars=()))
+    assert states(found) == ["未設定", "未設定"]
+    assert "VERCEL_TOKEN・NEON_API_KEY" in found[0][1] and "environment poc" in found[0][1]
+    assert "VERCEL_ORG_ID・VERCEL_PROJECT_ID・NEON_PROJECT_ID" in found[1][1] and "リポジトリの変数" in found[1][1]
+
+
+def test_AWS_は_secret_を求めず_変数だけを見る(tmp_path):
+    calls = []
+    found = pk.github_names(project(tmp_path, "aws"), run=fake_gh(repo_vars=(), calls=calls))
+    assert states(found) == ["未設定"] and "AWS_DEPLOY_ROLE_ARN" in found[0][1] and "production" in found[0][1]
+    assert not any("/secrets" in " ".join(c) for c in calls)
+
+
+def test_environment_にだけある変数は_注意(tmp_path):
+    found = pk.github_names(project(tmp_path, "poc"), run=fake_gh(repo_vars=("VERCEL_ORG_ID",), env_vars=ALL_VARS))
+    assert states(found) == ["設定あり", "注意"] and "VERCEL_PROJECT_ID・NEON_PROJECT_ID" in found[1][1]
+
+
+def test_環境の記録で替えた名前を見る(tmp_path):
+    root = project(tmp_path, "poc")
+    put(root / "docs/00-project/environments.yaml",
+        "environments:\n  - name: poc\n    github: {environment: preview, vars: [MY_VAR], secrets: [MY_SECRET]}\n")
+    found = pk.github_names(root, run=fake_gh(env_secrets=(), repo_vars=()))
+    assert [t for _, t in found if "MY_SECRET" in t and "environment preview" in t] and [t for _, t in found if "MY_VAR" in t]
+
+
+def test_名前の一覧を読めなければ未確認(tmp_path):
+    found = pk.github_names(project(tmp_path, "poc"), run=fake_gh(fail=("environments/poc/secrets", "actions/variables")))
+    assert states(found) == ["未確認", "未確認"]
+
+
+def test_名前だけを受け取り_値は受け取らない(tmp_path):
+    calls = []
+    pk.github_names(project(tmp_path, "poc"), run=fake_gh(env_vars=ALL_VARS, repo_vars=(), calls=calls))
+    assert len(calls) == 3
+    for cmd in calls:
+        assert "--paginate" in cmd and cmd[cmd.index("--jq") + 1] in (".secrets[].name", ".variables[].name"), cmd
+
+
+def test_モードが_local_で出し先の指定が無ければ_名前は見ない(tmp_path):
+    calls = []
+    assert pk.github_names(project(tmp_path, "local"), run=fake_gh(env_secrets=(), repo_vars=(), calls=calls)) == []
+    assert calls == []
+    assert pk.github_names(project(tmp_path, "local"), "poc", run=fake_gh(env_secrets=(), repo_vars=()))
+
+
+def test_足りない名前があれば終了コード_1(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    for k in (*pk.ENV_KEYS, "XDG_DATA_HOME", "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(k, raising=False)
+    fake = fake_gh(env_secrets=(), repo_vars=())
+    monkeypatch.setattr(pk, "github_settings", lambda r, t=None: pk_real(r, t, run=fake))
+    monkeypatch.setattr(pk, "github_names", lambda r, t=None: names_real(r, t, run=fake))
+    assert pk.main(["--root", str(project(tmp_path / "p", "poc"))]) == 1
+    assert "VERCEL_TOKEN" in capsys.readouterr().out
 
 
 def test_SessionStart_が手元の鍵を知らせる(tmp_path):
@@ -210,12 +329,46 @@ APPROVALS = [
     "gh api repos/o/r/actions/runs/1/review_custom_gates -f state=approved", "gh api graphql -F query=@q.graphql",
     "gh api graphql --input q.json", "gh api graphql -f query='mutation { deleteBranchProtectionRule(input: {}) { clientMutationId } }'",
     "gh api graphql -f query='mutation { updateRepositoryRuleset(input: {}) { clientMutationId } }'",
+    "gh variable set DEPLOY_APPROVAL --body branch-only", "gh variable set DEPLOY_APPROVAL --env production --body branch-only",
+    "gh -R o/r variable set X -b y", "gh variable delete DEPLOY_APPROVAL",
+    "gh api repos/o/r/actions/variables -f name=DEPLOY_APPROVAL -f value=branch-only",
+    "gh api -X PATCH repos/o/r/actions/variables/DEPLOY_APPROVAL -f value=branch-only",
+    "gh api -X POST repos/o/r/environments/production/variables -f name=DEPLOY_APPROVAL",
+    "gh api orgs/o/actions/variables -f name=DEPLOY_APPROVAL",
+    # 前置きの語があっても同じ
+    "env gh variable set X -b y", "env FOO=1 gh variable set X -b y", "command gh secret set A -b x",
+    "timeout 5 gh variable set X -b y", "timeout -s KILL 5 gh variable delete X", "nohup gh secret delete A",
+    "echo y | xargs gh variable set X -b", "if true; then gh variable set X -b y; fi",
+    "if gh variable set X -b y; then echo; fi", "for x in 1; do gh variable delete X; done", "{ gh secret set A -b x; }",
+    'echo "$(gh variable set X -b y)"',
+    "gh api -X POST graphql -f query='mutation { createEnvironment(input: {}) { clientMutationId } }'",
+    # curl の書き込みの指定（まとめ書きも）
+    "curl -F name=x https://api.github.com/repos/o/r/actions/variables",
+    "curl --form name=x https://api.github.com/repos/o/r/actions/variables",
+    "curl -d '{}' https://api.github.com/repos/o/r/actions/variables",
+    "curl --data='{}' https://api.github.com/repos/o/r/actions/variables",
+    "curl --data-urlencode name=x https://api.github.com/repos/o/r/actions/variables",
+    "curl --json '{}' https://api.github.com/repos/o/r/actions/variables",
+    "curl -T x.json https://api.github.com/repos/o/r/environments/production",
+    "curl -X PUT https://api.github.com/repos/o/r/environments/production",
+    "curl -fsSX DELETE https://api.github.com/repos/o/r/environments/production",
+    "curl -sXPATCH https://api.github.com/repos/o/r/actions/variables/A",
+    "curl -fsSd '{}' https://api.github.com/repos/o/r/actions/variables",
+    "curl --request=PUT https://api.github.com/repos/o/r/environments/production",
 ]
 READS = [
     "gh api repos/o/r/environments/poc", "gh api repos/o/r/actions/runs/1/pending_deployments", "gh secret list",
     "gh api -X GET repos/o/r/actions/secrets -f per_page=100", "curl https://api.github.com/repos/o/r/environments",
     "uv run python tools/publish_keys.py", "grep -rn pending_deployments tools", "gh api repos/o/r/branches/main/protection",
     "gh api repos/o/r/rulesets", "gh ruleset list", "gh api graphql -f query='{ viewer { login } }'",
+    "gh variable list", "gh variable get DEPLOY_APPROVAL", "gh api repos/o/r/actions/variables",
+    # curl の小文字の -f は、失敗を値で返す指定（書き込みではない）
+    "curl -f https://api.github.com/repos/o/r/actions/variables", "curl -fsS https://api.github.com/repos/o/r/environments",
+    "curl --fail -sSL -H 'Accept: application/vnd.github+json' https://api.github.com/repos/o/r/rulesets",
+    "curl -fsSo out.json https://api.github.com/repos/o/r/environments/production",
+    "curl -fsSX GET https://api.github.com/repos/o/r/environments",
+    "env gh variable list", "timeout 5 gh api repos/o/r/environments/production",
+    "if gh variable get A; then echo; fi",
 ]
 
 

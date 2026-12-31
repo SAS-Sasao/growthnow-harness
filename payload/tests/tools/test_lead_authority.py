@@ -58,7 +58,7 @@ def test_案件の値が無ければ既定(tmp_path):
 
 def test_固定でない行は下げられ_どの行も上げられる(tmp_path):
     cfg = LA.load(project(tmp_path, {"approvers": ["owner-login"], "limits": {"cost_usd": 20},
-                                     "ops": {"W12": {"level": "notify", "reason": "CI 合格ならマージしてよい"},
+                                     "ops": {"W12": {"level": "notify", "reason": "CI と承認者の合格があればマージしてよい"},
                                              "S08": {"level": "wait"}}}))
     assert cfg["errors"] == []
     assert (cfg["ops"]["W12"]["level"], cfg["ops"]["S08"]["level"]) == ("notify", "wait")

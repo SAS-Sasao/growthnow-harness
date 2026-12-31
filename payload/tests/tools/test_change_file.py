@@ -126,7 +126,7 @@ def test_CH10_読めないファイルは止め_ほかの検査は続ける(tmp_
 def test_CH10_先に入った変更で前の文が変われば_後の変更は止まる(tmp_path):
     root = case(tmp_path)
     dump(root, "docs/00-project/changes/CR-002.yaml", {"id": "CR-002", "base": "x", "changes": [
-        {"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}]})
+        {"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}], "acceptance": BODY["acceptance"]})
     doc = read(root, LEDGER)
     doc["items"].append({**ROW, "id": "CR-002"})
     dump(root, LEDGER, doc)
@@ -320,6 +320,16 @@ def test_却下は_片方の側だけで決まり_双方が承認した後は受
         sign(root, "発注元", "発注元の PM", "2027-01-10", verdict="却下")
 
 
+def test_却下した変更は_前の文が後で変わっても鳴らない(tmp_path):
+    root = case(tmp_path, body={"master_values": []}, main=True)
+    sign(root, "発注元", "発注元の PM", "2027-01-09", verdict="却下")
+    commit(root, main=True)
+    doc, row = fr(root, "FN-001")
+    row["rules"][row["rules"].index(OLD)] = "別の決まりにした"
+    dump(root, FR, doc)
+    assert codes(root) == [] and codes(root, "spec") == []
+
+
 def test_要件が変わらない件は_中身のファイルが無くても承認を記録できる(tmp_path):
     root = case(tmp_path, file=False, main=True)
     approved(root)
@@ -481,7 +491,7 @@ def test_入れる版が先の変更は_その前の凍結を止めない(tmp_pa
     got = CF.check(root, "spec", "spec/v2")
     assert ("error" in {lv for lv, *_ in got}) is stop and (stop or [(lv, c) for lv, c, *_ in got] == [("info", "CH12.後の版")])
     assert "error" in {lv for lv, *_ in CF.check(root, "spec", "spec/v3")}
-    assert CF.unreflected(root)[1] == ([] if target == "spec/v3" else ["CR-001"])
+    assert CF.unreflected(root)[1] == ([] if target else ["CR-001"])      # フェーズの締めは、凍結した最新の版（第 1 版）で見る
 
 
 def test_入れる版は_承認の後でも延ばせて_読めない書き方は知らせる(tmp_path):
@@ -555,7 +565,7 @@ def test_機能の行ごと消す変更は_反映した後に番号が無くて�
     dump(root, FR, doc)
     approved(root)
     dump(root, FR, gone)
-    assert codes(root) == [] and not [c for lv, c, *_ in CF.check(root, "spec") if "影響の確かめ" not in _]
+    assert codes(root) == [] and not [m for *_, m in CF.check(root, "spec") if "影響の確かめ" not in m]
 
 
 def test_CH10_の文は_番号の後に空きがある(tmp_path):

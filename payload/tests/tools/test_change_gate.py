@@ -60,6 +60,14 @@ def test_承認の_workflow_は人の入力だけを使い_main_へ直に書か�
     assert not [s for s in steps if "${{" in s.get("run", "")]   # 入力は環境変数で渡す（命令に混ぜない）
 
 
+def test_承認の_workflow_は_main_の台帳と中身を読む():
+    """別の枝から起動しても、main に無い中身を承認させない。"""
+    _, _, steps = flow()
+    out = [s for s in steps if "actions/checkout" in s.get("uses", "")]
+    assert [s["with"]["ref"] for s in out] == ["main"]
+    assert not [s for s in steps if "git checkout" in s.get("run", "") or "git pull" in s.get("run", "")]
+
+
 def test_承認の_workflow_は_同じ番号の承認の依頼が開いている間は_理由を出して断る(tmp_path):
     """workflow の「開いている依頼を見る」の段を、gh の代わりを置いて走らせる。"""
     import os

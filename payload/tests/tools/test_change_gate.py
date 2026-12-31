@@ -72,6 +72,13 @@ def test_台帳と変更のファイルは_人の承認が要る置き場所に�
     assert "/docs/00-project/changes.yaml" in owned and "/docs/00-project/changes/" in owned
 
 
+@pytest.mark.parametrize("path", ["docs/00-project/changes.yaml", "docs/00-project/changes/CR-001.yaml"])
+def test_マージを任せた案件でも_承認の記録が入る依頼は人を待つ(path):
+    import fnmatch
+    waits = yaml.safe_load((ROOT / "templates/standards/lead-authority.yaml").read_text(encoding="utf-8"))["merge_always_wait_paths"]
+    assert [w for w in waits if fnmatch.fnmatch(path, w)], path
+
+
 def test_反映していない変更があると_フェーズを締められない(tmp_path):
     root = case(tmp_path)
     dump(root, PC.PLAN, {"meta": {"title": "PJ 計画"}, "master_schedule": {"phases": [{"id": "PH-1", "name": "設計", "start": "2027-01", "end": "2027-03", "wbs": ["1"]}]}})

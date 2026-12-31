@@ -113,7 +113,8 @@
 1. `project.yaml` の `anchor_businesses` に、業務の名前を書く（例: `[受注]`）。1 つの業務から始める。
 2. `/pj --until design --mode 改訂` を打つ。担当が、機能ごとに守る原則の案（5 つまで）と根拠を書く。
 3. 業務ごとの基本設計書の「機能要件」のシートで案を読み、残す原則を選ぶ。機能要件の原本の `status` を `採用` にする。選ばなかった案は行を消し、`principles_retired` に番号と理由（例: 選ばなかった）を書く（番号の欠けは凍結の前に止まる）。
-4. 仕様書を凍結する。
+4. 原則の文を直した・消したときは、もう一度 `/pj --until design --mode 改訂` を打つ。担当が、直した原則に関わる設計・テストを確かめ直す。
+5. 仕様書を凍結する。
 
 </div>
 
@@ -137,7 +138,7 @@
 | コマンド | 出すもの |
 |---|---|
 | `uv run python tools/function_anchor.py show FN-001` | 凍結した版の機能要件（守る原則と確かめ方つき） |
-| `uv run python tools/function_anchor.py diff` | 凍結の後に、目的・原則・決まりが変わった機能（FA4。知らせるだけ） |
+| `uv run python tools/function_anchor.py diff` | 凍結の後に、目的・原則・決まりが変わった機能と、案と採用が入れ替わった原則・範囲から外した業務（FA4。知らせるだけ） |
 
 </details>
 

@@ -19,11 +19,12 @@
   根拠の呼び方           … 指す問合せ・決定の状態から決める。回答の無い決めは「開発側の仮置き（発注元の回答待ち）」
 
 検査（spec_check が呼ぶ。範囲に入れた業務だけ）
-  FA1 誰が・いつ・何のためにが、引けず書いてもいない / 範囲に書いた業務が無い
+  FA1 誰が・いつ・何のためにが、引けず書いてもいない / when・main_br の書き方が違う / 範囲に書いた業務が無い
   FA2 原則が 6 つ以上・番号の重なりと欠け・根拠が無い・書き方が違って読めない / 前の版（最新の spec/vN と origin/main。今の枝との分かれ目で読む）と比べた番号の付け替え・使い回し・黙った削除
       FA2.採用 は、人が選んだ（status: 採用）原則が 1 つも無い機能を、凍結の検査（--release spec）で知らせる（止めない）
   FA3 確かめ方の無い原則・実在しないシナリオや UT・無い原則を指す行
   FA4 凍結の後に、目的・原則・決まりが変わった・範囲の機能を足した・消した（diff だけが出す。注記と名前の対応表の言い換えは数えない）。
+      案と採用の入れ替わり・範囲から外した業務・凍結の版を今の枝に取り込んでいないことは、件数に入れずに 1 行ずつ添える。
       凍結した版の project.yaml に範囲の設定があるときだけ比べる（設定を入れた後の、次の凍結から効く）
 """
 from __future__ import annotations
@@ -86,6 +87,11 @@ def _dropped(v, key: str, what: str) -> str:
         return ""
     bad = [x for x in v if not isinstance(x, dict)][:1] if isinstance(v, list) else [v]
     return f" {key} の書き方が違い、読めない（「{s(bad[0])[:30]}」）。1 行ずつ {what} の組で書く"
+
+
+def _odd(v) -> str:
+    """文か ID で書く欄に、辞書や並びが入っていれば、その中身。無ければ空。"""
+    return next((s(x)[:30] or "空" for x in as_list(v) if isinstance(x, (dict, list))), "")
 
 
 class Anchor:
@@ -243,10 +249,11 @@ class Anchor:
             tests = [s(x) for x in as_list(c.get("scenarios")) if s(x)] + \
                 [f"{names.get(s(u)) or s(u)}（単体テスト）" for u in as_list(c.get("units")) if s(u)]
             rules.append({"number": _number(p.get("number")), "label": f"原則 {s(p.get('number'))}", "text": s(p.get("text")),
-                          "basis": self.basis_text(p), "tests": tests, "gap": s(c.get("gap")), "units": [s(u) for u in as_list(c.get("units"))]})
+                          "basis": self.basis_text(p), "tests": tests, "gap": s(c.get("gap")), "units": [s(u) for u in as_list(c.get("units"))],
+                          "chosen": s(p.get("status")) == "採用"})
         return {"id": fid, "name": m.name(fid), "work": work, "who": who, "when": flow + busy + written if flow else written + busy,
                 "when_known": bool(flow or written), "why": why, "principles": rules,
-                "chosen": all(s(p.get("status")) == "採用" for p in _dicts(fr.get("principles"))),
+                "chosen": all(p["chosen"] for p in rules),
                 "rules": [s(x) for x in as_list(fr.get("rules")) if s(x)], "exceptions": [s(x) for x in as_list(fr.get("exceptions")) if s(x)]}
 
 
@@ -357,7 +364,11 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
         head = f"{fid}（{r['name']}）"
         # FA1
         brs = [s(b) for b in as_list(fr.get("br"))]
-        if s(fr.get("main_br")) and s(fr["main_br"]) not in brs:
+        if odd := _odd(fr.get("when")):
+            out.append(("warn", "FA1", fr_at, f"{head}の when の書き方が違い、文にならない（「{odd}」）。いつを文で 1 つずつ書く"))
+        if isinstance(fr.get("main_br"), (dict, list)):
+            out.append(("warn", "FA1", fr_at, f"{head}の main_br の書き方が違う（「{s(fr['main_br'])[:30]}」）。業務要件の ID を 1 つだけ書く"))
+        elif s(fr.get("main_br")) and s(fr["main_br"]) not in brs:
             out.append(("warn", "FA1", fr_at, f"{head}の main_br {s(fr['main_br'])} が、その機能の br に無い"))
         lack = [t for ok, t in (
             (r["who"], "誰が（業務フローの手順の actor か、機能要件の roles）"),
@@ -384,7 +395,9 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
         for n in sorted({n for n in nums if n and n in gone}):
             add(f"原則 {n} は欠番にした番号で、使い回している。使っていない番号を付ける")
         for p in ps:
-            label = f"原則 {s(p.get('number')) or '（番号なし）'}"
+            label = f"原則 {s(p.get('number'))} " if s(p.get("number")) else "番号の無い原則"
+            if odd := _odd(p.get("text")):
+                add(f"{label}の text の書き方が違い、文にならない（「{odd}」）")
             if not s(p.get("text")):
                 add(f"{label}に文（text）が無い")
             basis = _dicts(p.get("basis"))
@@ -419,7 +432,7 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
             if not any(_number(c.get("principle")) == n and (as_list(c.get("scenarios")) or as_list(c.get("units"))) for c in rows):
                 add3(f"原則 {n} に確かめ方が無い（principle_checks に、シナリオの名前 scenarios か単体テスト units を 1 つ以上書く）")
         for c in rows:
-            label = f"原則 {s(c.get('principle'))}"
+            label = f"原則 {s(c.get('principle'))} "
             if _number(c.get("principle")) not in nums:
                 add3(f" principle_checks が、機能要件に無い{label}を指している")
             for x in as_list(c.get("scenarios")):
@@ -440,7 +453,8 @@ def _lines(r: dict, key: str) -> list[str]:
 
 def changes(root, fns: list[str] | None = None) -> dict:
     """最新の凍結の版と作業ツリーの、機能要件の差: {tag, note, items: [{fn, name, item, was, now}], skipped: [(機能, 比べなかった理由)]}。
-    比べるのは、どちらかの版で範囲に入っている機能。片方の版にしか無い機能は、item を「機能」、足した側・消した側の一言を now にする。"""
+    比べるのは、どちらかの版で範囲に入っている機能。片方の版にしか無い機能は、item を「機能」、足した側・消した側の一言を now にする。
+    ほかに添えるもの: status（案と採用の入れ替わりの文）・left（範囲から外した業務の名前）・behind（凍結の版が今の枝の履歴に無い）。"""
     root = pathlib.Path(root)
     tag = frozen_tag(root)
     if not tag:
@@ -449,7 +463,7 @@ def changes(root, fns: list[str] | None = None) -> dict:
     if not scope_of(old_scope.get("project")):
         return {"tag": tag, "note": f"{tag} は範囲（anchor_businesses）の設定を入れる前の版なので比べない。次の凍結から比べる", "items": [], "skipped": []}
     pairs = impact.rename_pairs(root)
-    now_a, items, skipped = load(root), [], []
+    now_a, items, skipped, status = load(root), [], [], []
     with Frozen(root, tag) as was_a:
         was_all, now_all = was_a.all_functions(), now_a.all_functions()
         ours = list(dict.fromkeys(was_a.functions() + now_a.functions()))
@@ -463,13 +477,19 @@ def changes(root, fns: list[str] | None = None) -> dict:
                 items.append({"fn": fid, "name": (now_a if fid in now_all else was_a).m.name(fid), "item": "機能", "was": [], "now": [said]})
             else:
                 old, new = was_a.row(fid), now_a.row(fid)
+                before = {p["number"]: p["chosen"] for p in old["principles"]}
+                status += [f"{fid}（{new['name']}）の原則 {p['number']} は、凍結した版では{STATUS[before[p['number']]]}、いまは{STATUS[p['chosen']]}"
+                           for p in new["principles"] if before.get(p["number"], p["chosen"]) != p["chosen"]]
                 for key, name in ITEMS:
                     a, b = _lines(old, key), _lines(new, key)
                     same_a, same_b = ([impact._renamed(x, pairs) for x in v] for v in (a, b))   # 比べるときだけ、名前の対応表で言い換える
                     if sorted(same_a) != sorted(same_b):   # 並べ替えだけは変更に数えない
                         items.append({"fn": fid, "name": new["name"], "item": name, "was": [x for x, y in zip(a, same_a) if y not in same_b],
                                       "now": [x for x, y in zip(b, same_b) if y not in same_a]})
-    return {"tag": tag, "note": "", "items": items, "skipped": skipped}
+        out = (now_all if fns is None else now_all & set(fns)) - set(now_a.functions())
+        left = [g["name"] for g in was_a.m.businesses() if was_a.in_scope(g) and out & set(g["functions"])]
+    behind = impact.git(root, "merge-base", "--is-ancestor", tag, "HEAD").returncode == 1
+    return {"tag": tag, "note": "", "items": items, "skipped": skipped, "status": status, "left": left, "behind": behind}
 
 
 # ---------------------------------------------------------------- 実装の担当が読む出力
@@ -478,8 +498,9 @@ def markdown(a: Anchor, fid: str) -> str:
     out = [f"## {fid} {r['name']}", ""]
     for key, name in ITEMS[:4]:
         out.append(f"- {name}: " + (" ".join(x.replace("\n", "") for x in r[key]) or "（決まっていない）"))
-    out += ["", "守る原則" + ("" if r["chosen"] else "（案。まだ人が選んでいない）")]
-    out += [f"- {p['label']}: {p['text']} 〔根拠: {p['basis'].replace(chr(10), '')}〕〔確かめ方: "
+    draft, picked = "（案。まだ人が選んでいない）", any(p["chosen"] for p in r["principles"])   # 全部が案なら見出しで 1 回だけ言う
+    out += ["", "守る原則" + (draft if r["principles"] and not picked else "")]
+    out += [f"- {p['label']}{draft if picked and not p['chosen'] else ''}: {p['text']} 〔根拠: {p['basis'].replace(chr(10), '')}〕〔確かめ方: "
             + ("・".join([x for x in p["tests"] if not x.endswith("（単体テスト）")] + p["units"]) or "無い") + (f"。※ {p['gap']}" if p["gap"] else "") + "〕"
             for p in r["principles"]] or [f"- {UNDECIDED}"]
     for key, name in ITEMS[5:]:
@@ -532,17 +553,23 @@ def _show(root: pathlib.Path, fns: list[str], ref: str) -> int:
 
 def _diff(root: pathlib.Path, fns: list[str] | None) -> int:
     res = changes(root, fns)
+    more = [f"業務「{x}」を、凍結の後に範囲（anchor_businesses）から外している。その機能の機能要件は検査されない" for x in res.get("left", [])] + res.get("status", [])
     if res["note"]:
         print(f"function_anchor: {res['note']}")
     elif res["items"]:
+        if res["behind"]:
+            print(f"function_anchor: 凍結した版 {res['tag']} が、今の枝の履歴に無い。枝が凍結の前に分かれたのなら、取り込んでから比べる"
+                  "（取り込む前の「いま」は、変えた・消したのでなく、古いだけのことがある）")
         print(f"FA4 凍結した版 {res['tag']} の後に、機能要件が変わっている（{len(res['items'])} 件。知らせるだけ）")
         for c in res["items"]:
             if c["item"] == "機能":
                 print(f"- {c['fn']}（{c['name']}）は、{c['now'][0]}")
             else:
                 print(f"- {c['fn']}（{c['name']}）の{c['item']}\n  - 凍結した版: {'／'.join(c['was']) or '（無い）'}\n  - いま: {'／'.join(c['now']) or '（無い）'}")
-    elif fns is None or len(res["skipped"]) < len(fns):
+    elif not more and (fns is None or len(res["skipped"]) < len(fns)):
         print(f"function_anchor: 凍結した版 {res['tag']} から、機能要件は変わっていない")
+    for x in more:
+        print(f"function_anchor: {x}")
     for fid, why in res["skipped"]:
         print(f"function_anchor: {fid} は比べていない。{why}")
     return 0

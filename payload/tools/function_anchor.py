@@ -85,7 +85,7 @@ def _dropped(v, key: str, what: str) -> str:
     if v in (None, "") or isinstance(v, list) and len(v) == len(_dicts(v)):
         return ""
     bad = [x for x in v if not isinstance(x, dict)][:1] if isinstance(v, list) else [v]
-    return f"{key} の書き方が違い、読めない（「{s(bad[0])[:30]}」）。1 行ずつ {what} の組で書く"
+    return f" {key} の書き方が違い、読めない（「{s(bad[0])[:30]}」）。1 行ずつ {what} の組で書く"
 
 
 class Anchor:
@@ -389,7 +389,7 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
                 add(f"{label}に文（text）が無い")
             basis = _dicts(p.get("basis"))
             if msg := _dropped(p.get("basis"), "basis", "name と ID"):
-                add(f"{label}の {msg}")
+                add(f"{label}の{msg}")
             if not basis or any(not s(b.get("name")) or not any(as_list(b.get(k)) for k in ("inquiry", "decided_by", "source")) for b in basis):
                 add(f"{label}に根拠が無い（basis に、名前 name と、問合せ inquiry・決定 decided_by・文書 source のどれかの ID を書く）")
             if p.get("status") is not None and s(p.get("status")) not in STATUS:
@@ -421,7 +421,7 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
         for c in rows:
             label = f"原則 {s(c.get('principle'))}"
             if _number(c.get("principle")) not in nums:
-                add3(f"principle_checks が、機能要件に無い{label}を指している")
+                add3(f" principle_checks が、機能要件に無い{label}を指している")
             for x in as_list(c.get("scenarios")):
                 if s(x) not in scenarios:
                     add3(f"{label}の確かめ方が、実在しないシナリオ「{s(x)}」を指している")

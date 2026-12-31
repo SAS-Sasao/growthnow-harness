@@ -300,7 +300,7 @@ def test_形の崩れた原本でも止まらず_拾えない行を知らせる(
 
 
 # ---------------------------------------------------------------- 入り切らない材料（箱を広げる → 段階に分ける → 表の枚）
-@pytest.mark.parametrize("loops,length", itertools.product(range(5), (4, 12, 21, 43)))
+@pytest.mark.parametrize("loops,length", list(itertools.product(range(5), (4, 12, 21, 43))))
 def test_境界の入力の組み合わせで_例外も抜けも重なりも切れた字も無い(loops, length):
     for fan in (0, 3, 8, 14):
         s = edge_case(loops, length, fan)

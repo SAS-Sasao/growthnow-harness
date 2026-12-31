@@ -11,12 +11,12 @@
 | 今の場面 | 打つ物 | 終わると |
 |---|---|---|
 | [案件を始める前に、進め方を決める](#s-PJ-開始前の取り決め-pm-team) | `/pm-team` | 取り決めと、計画書・WBS・見積の初版ができる |
-| [作る文書と、客先に見せる文書を決める](#s-テーラリング-作る文書-顧客提示-Pages) | `tailor.py` | 要らない文書が作られなくなる |
+| [作る文書と、客先に見せる文書を決める](#s-テーラリング-作る文書-顧客提示-Pages) | `uv run python tools/tailor.py show` | 要らない文書が作られなくなる |
 | [見積を出す・出し直す](#s-見積の単金-作業日数-算出-estimate) | `/estimate` | 内訳と、前回との差が出る |
-| [WBS を起こす・Excel で直して戻す](#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積) | `wbs_plan.py`・`/doc-import` | WBS の行が原本に入る |
-| [フェーズを終える](#s-フェーズの完了を確かめて-承認を記録する) | `/pm-team --mode フェーズ完了` | 完了の記録と、基準の版が残る |
+| [WBS を Excel で直して戻す](#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積) | `/doc-import` | 直した日付・担当・行が原本に入る |
+| [フェーズを終える](#s-フェーズの完了を確かめて-承認を記録する) | `/pm-team --mode フェーズ完了 --phase PH-1` | 完了の記録と、基準の版が残る |
 
-<span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span>`tailor.py`・`wbs_plan.py` などの道具は、ターミナルで `uv run python tools/{名前}` と打つ。
+<span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span>`/` で始まる物は Claude Code に、`uv run` で始まる物はターミナルに打つ。どちらも案件のリポジトリで打つ。
 
 ## チームの構成図
 
@@ -96,7 +96,9 @@ PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版が入って�
 | 合意した後に、値が変わった | その取り決めを「確認中」に戻し、もう一度合意する。道具は、値が変わったことに気づかない |
 | 検査の記号（PK1 など）が出た | [検査](#s-検査)の表で引く |
 
-次へ: 要件定義。打つ物は[実行手順書](./runbook.md#s-要件定義を回して-PR-を承認する)にある。[場面から探す](#s-場面から探す)へ戻る。
+次へ: 要件定義。打つ物は[実行手順書](./runbook.md#s-要件定義を回して-PR-を承認する)にある。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 案件種別とデータ移行（`project.yaml`）
 
@@ -114,7 +116,7 @@ PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版が入って�
 
 「データ移行は無し」と読める文を書く。`無` にできるのは人だけである。RFP から「移すデータが無い」と気づいて知らせる仕組みは、まだ無い。
 
-[場面から探す](#s-場面から探す)へ戻る。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### テーラリング（作る文書・顧客提示・Pages）
 
@@ -153,7 +155,7 @@ uv run python tools/tailor.py set DOC-R01 pages=出さない
 
 | 困ったとき | すること |
 |---|---|
-| Q4.写し と出た | 案件種別を変えた後である。`tailor.py init` で写し直す |
+| Q4.写し と出た | 案件種別を変えた後である。`uv run python tools/tailor.py init` を打ち直す |
 | Q4.初期値 と出た | 人が決めた値が、今の初期値と違う。残してよいかを確かめる |
 | W8 と出た | 作らない文書の行が、WBS に残っている。行を消す |
 | 社内の呼び名が、客先向けの文書に出てほしくない | 原本（`docs/00-project/tailoring.yaml`）の `words` の `add` に足す。出してよい語は `allow` に書く |
@@ -212,7 +214,7 @@ uv run python tools/tailor.py set DOC-X05 pages=出す 理由="{理由}" 決め�
 
 </details>
 
-[場面から探す](#s-場面から探す)へ戻る。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 見積の単金・作業日数・算出（`/estimate`）
 
@@ -267,13 +269,15 @@ uv run python tools/estimate.py diff                  # 前回の算出・WBS �
 
 </details>
 
-[場面から探す](#s-場面から探す)へ戻る。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### WBS の初版の案・Excel の取り込み・人ごとの見積
 
-<p class="scene" markdown="1">場面: WBS の行を起こす。人が Excel で直した WBS を原本に戻す。</p>
+<p class="scene" markdown="1">場面: 人が Excel で直した WBS を、原本に戻す。文書が増えて、WBS に行を足す。</p>
 
 **1. 作る文書から、行の案を出す**
+
+初版の行は `/pm-team` が作る。作る文書を後から変えたときに打つ。
 
 ```bash 案件のリポジトリ
 uv run python tools/wbs_plan.py from-catalog           # 案を見る
@@ -306,10 +310,12 @@ uv run python tools/estimate.py calc
 
 | 困ったとき | すること |
 |---|---|
-| Excel で消した行が、原本に残っている | 消すと決めたら `wbs_sync.py --apply --apply-deletes` を打つ。実績のある行が混じっていると、何も書かずに止まる |
+| Excel で消した行が、原本に残っている | 消すと決めたら `uv run python tools/wbs_sync.py --apply --apply-deletes` を打つ。実績のある行が混じっていると、何も書かずに止まる |
 | 「確かめの値が無い」と出て止まった | 新しく作り直した Excel に、直しを入れ直す。前の版で作った Excel だと確かめたときだけ `--accept-unverified-base` を付ける |
 
-要件と設計の行を足す手順は[要件定義チーム](./guide-req.md#s-WBS-の行を作る-前後関係を直す)にある。[場面から探す](#s-場面から探す)へ戻る。
+要件と設計の行を足す手順は[要件定義チーム](./guide-req.md#s-WBS-の行を作る-前後関係を直す)にある。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### フェーズの完了を確かめて、承認を記録する
 
@@ -350,7 +356,7 @@ uv run python tools/phase_close.py approve PH-1 --by {会議体}    # 人が承�
 
 </details>
 
-[場面から探す](#s-場面から探す)へ戻る。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ## 検査
 

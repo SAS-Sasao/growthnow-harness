@@ -12,11 +12,11 @@
 |---|---|---|
 | [設計を始めて、承認する](./runbook.md#s-設計を承認して-仕様書を凍結する)（実行手順書） | 「進めて」 | 仕様書が凍結され、実装を始められる |
 | [回答・議事録を受けて直す](#s-2-回目以降-改訂) | `/pj --mode 改訂` | 影響のある設計だけが直る |
-| [テストの抜けを確かめる](#s-テストの抜けを確かめる) | `test_trace.py --gaps` | どのテストでも確かめない要件が分かる |
+| [テストの抜けを確かめる](#s-テストの抜けを確かめる) | `uv run python tools/test_trace.py --gaps` | どのテストでも確かめない要件が分かる |
 | [機能ごとに守ることを決める](#s-機能ごとの守る原則を決める) | `/pj --until design --mode 改訂` | 設計と実装で迷ったときに戻る所ができる |
 | [設計書の見た目や文を直す](./runbook.md#s-レビューの指摘を受けて-成果物を直す)（実行手順書） | `/doc-talk DOC-D01` | 直した文書の PR が出る |
 
-<span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span>`test_trace.py` などの道具は、ターミナルで `uv run python tools/{名前}` と打つ。
+<span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span>`/` で始まる物と「進めて」は Claude Code に、`uv run` で始まる物はターミナルに打つ。どちらも案件のリポジトリで打つ。
 
 ## チームの構成図
 
@@ -123,7 +123,9 @@ uv run python tools/test_trace.py --gaps
 | 検査の指摘だけ | `--check` |
 | 回答を待っているテスト | `--pending` |
 
-記号（TC1〜TC6）の意味は[成果物の形](./deliverable-specs.md#s-テストの点検)にある。[場面から探す](#s-場面から探す)へ戻る。
+記号（TC1〜TC6）の意味は[成果物の形](./deliverable-specs.md#s-テストの点検)にある。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 機能ごとの守る原則を決める
 
@@ -163,9 +165,9 @@ uv run python tools/test_trace.py --gaps
 | FA1〜FA3 と出て、凍結できない | 足りない物（FA1）・番号と根拠の誤り（FA2）・確かめ方の無い原則（FA3）を直す |
 | 「開発側の仮置き（発注元の回答待ち）」と出る | 回答の無い決めが根拠である。回答が入ると、表示が変わる |
 | 凍結の後に原則を変えたい | 番号を変えずに文を直す。やめるなら欠番にする |
-| 凍結の後に何が変わったか見たい | `function_anchor.py diff`。凍結した版の中身は `function_anchor.py show FN-001` |
+| 凍結の後に何が変わったか見たい | `uv run python tools/function_anchor.py diff` を打つ。凍結した版の中身は、`diff` を `show FN-001` に替えて見る |
 
-[場面から探す](#s-場面から探す)へ戻る。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ## 2 回目以降（改訂）
 
@@ -228,7 +230,7 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 
 </details>
 
-[場面から探す](#s-場面から探す)へ戻る。
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ## 作る成果物
 

@@ -497,9 +497,21 @@ def _ledger(root: pathlib.Path) -> dict:
 
 
 def _kept(root: pathlib.Path) -> list[dict]:
-    """記録の added（足しただけの欄の指紋）の行。並びでない・行が辞書でないものは読まない。"""
-    rows = _ledger(root).get("added")
-    return [x for x in rows if isinstance(x, dict)] if isinstance(rows, list) else []
+    """記録の added（足しただけの欄の指紋）の行。並びでない・欄の欠けた行があれば、所を言って止める（ValueError）。
+    読み飛ばすと、記録した後に変えた文が「足しただけ」に見え、次の --record が変えた後の指紋を書いてしまう。"""
+    doc = _ledger(root)
+    if "added" not in doc:
+        return []
+    rows, need = doc["added"], ("origin", "file", "field", "fingerprint")
+    if not isinstance(rows, list):
+        bad = ["行の並びでない"]
+    else:
+        lacks = [[k for k in need if not isinstance(x.get(k), (str, int, float)) or x[k] == ""] if isinstance(x, dict) else ["行の全部"] for x in rows]
+        bad = [f"{n} 行目の {'・'.join(ks)}" for n, ks in enumerate(lacks, 1) if ks]
+    if bad:
+        raise ValueError(f"{REVIEWS} の added（足しただけの欄の指紋）が読めない: {'／'.join(bad)}。1 行に {'・'.join(need)} の 4 つが要る。"
+                         "消すと、その後の変更が要確認にならないので、Git の前の版の行に戻してから回し直す")
+    return rows
 
 
 def _write_ledger(root: pathlib.Path, items: list[dict], added: list[dict]) -> None:

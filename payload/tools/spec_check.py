@@ -2404,7 +2404,7 @@ def check_screens(repo: "Repo", rep: Report):
         if screen_table.needs_reason(kind) and _s(it.get("status")) != "削除" and fid not in on_screen and not screen_table.filled(it.get("no_screen")):
             rep.warn("V5", where, f"機能要件 {fid}「{_s(it.get('name'))}」（種類 {kind or '未記入'}）はどの画面にも無い。"
                                   "直す場所: 画面で使うなら画面一覧 screens[].functions に足し、画面を持たないなら items[] の no_screen に"
-                                  "代わりの種類（例: 処理のみ）を書く。書くまで、機能の行は対応の表で「未記入」と出る")
+                                  f"代わりの種類（例: 処理のみ）を書く。書くまで、機能の行は対応の表で「{screen_table.NO_SCREEN_WORDS.get(kind, screen_table.UNFILLED)}」と出る")
     need: dict[str, str] = {}
     for bp in procs:
         for st in bp.get("flow") or [] if isinstance(bp.get("flow"), list) else []:

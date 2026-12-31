@@ -571,6 +571,14 @@ def test_削除の機能要件は画面の行に出さず_入れ子の括弧も�
     assert map_rows(path)["FN-001"][0] == "受注登録"
 
 
+def test_検査_表に出る言葉は種類に合わせて言う(tmp_path):
+    """帳票の行は、対応の表に「未記入」でなく「帳票」と出る。知らせの文も同じ言葉にする。"""
+    msgs = [i["msg"] for i in spec_check.run(make(tmp_path), None, False).items if i["code"] == "V5"]
+    report, plain = next(m for m in msgs if "（種類 帳票）" in m), next(m for m in msgs if "（種類 帳票）" not in m)
+    assert "「帳票」と出る" in report and "未記入" not in report
+    assert "「未記入」と出る" in plain
+
+
 def test_検査_削除の画面にだけ載る機能も知らせ_直す場所を言う(tmp_path):
     items = ITEMS + [_fn("FN-020", "消した画面の機能")]
     scs = SCREENS + [_sc("SC-98", "消した画面の 2", ["SH-02"], fns=["FN-020"], status="削除")]

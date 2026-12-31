@@ -485,6 +485,21 @@ def test_大日程は月の列に矢羽根で描き_未決とフェーズゲー�
     assert "大日程は WBS の一番上の作業から作った" not in html
 
 
+@pytest.mark.parametrize("a, b", [((2026, 12, 31), (2027, 1, 1)), ((2026, 11, 30), (2026, 12, 1)), ((2027, 12, 31), (2028, 1, 1))])
+def test_大日程は月が替わっても_作り直しの照合で食い違わない(a, b):
+    """今月の線と期間の外の注記は、作った日で変わる。手元と CI の月が違っても、原本が同じなら render --check は止まらない。"""
+    import datetime
+    import render
+
+    def fig(d, data=None):
+        html = dg.render_figure("master_schedule", data or _ms_sample(), doc_id="T", today=datetime.date(*d))
+        return re.sub(r"msched\d+", "msched", html)      # 図の通し番号（同じ処理の中で描いた順）はそろえる
+    assert fig(a) != fig(b) and render.norm(fig(a)) == render.norm(fig(b))
+    late = _ms_sample()
+    late["plan"]["master_schedule"]["phases"][0]["end"] = "2027-06"      # フェーズの期間の違いは、これまでどおり止める
+    assert render.norm(fig(a)) != render.norm(fig(a, late))
+
+
 def svg_str(html: str) -> str:
     return html[html.index("<svg"):html.index("</svg>")]
 

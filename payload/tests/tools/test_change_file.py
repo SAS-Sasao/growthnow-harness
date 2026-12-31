@@ -284,3 +284,17 @@ def test_足す_変える_消す_戻す_承認するの並びで_影響の道具
     dump(root, FR, doc)
     assert ids() == []                       # 戻す
     assert ADDED not in str(read(root, FR))
+
+
+def test_影響は_シートでは種類ごとにまとめ_たどる口では_1_つずつの内訳を出す(tmp_path):
+    body = {"unchanged": [], "master_values": [{"at": "EN-001", "fk": "商品", "keep": ["商品名", "メーカー名"], "when": "w", "reason": "r"}]}
+    root = case(tmp_path, body=body)
+    p = root / "specs/design/main/screens/SC-07.yaml"
+    p.write_text(p.read_text(encoding="utf-8").replace("商品.商品名", "商品.メーカー名"), encoding="utf-8")
+    doc = read(root, CR)
+    assert [x for x in CF.effects(root, doc) if x[0] == "画面"] == [("画面", ["受注登録", "注文履歴"], "商品名・商品のメーカー名を、残した値から出す")]
+    each = [x for x in CF.effects(root, doc, each=True) if x[0] == "画面"]
+    assert each == [("画面", ["受注登録"], "商品名を、残した値から出す"), ("画面", ["注文履歴"], "商品のメーカー名を、残した値から出す")]
+    assert "注文履歴 — 商品のメーカー名を" in CF.show(root, "CR-001")
+    # 番号でつながるだけの所は、決まりに合わせるかを人が見る
+    assert ("決まった時刻の処理", ["受注の締め"], "変更 1 の決まりに合わせるかを見る") in CF.effects(root, doc)

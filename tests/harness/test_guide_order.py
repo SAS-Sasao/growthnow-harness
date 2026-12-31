@@ -1,4 +1,5 @@
-"""設計を回して凍結するまでに打つコマンドの順が、手順を書いた 3 つの頁で同じ。頁ごとに順が違うと、読む頁によって段が抜ける。"""
+"""設計を回して凍結するまでに打つコマンドの順が、手順を書いた 2 つの頁で同じ。頁ごとに順が違うと、読む頁によって段が抜ける。
+設計の頁は、手順を書かずに実行手順書の場面へリンクする。"""
 import pathlib
 import re
 import sys
@@ -25,7 +26,6 @@ ORDER = (
 
 PAGES = [
     ("guide-start.md", "### 初めて回すとき（設計の承認まで）"),
-    ("guide-design.md", "### 設計"),
     ("runbook.md", "### 設計を承認して、仕様書を凍結する"),
 ]
 
@@ -45,6 +45,18 @@ def test_設計から凍結までに打つ順が_どの頁でも同じ(page, sta
 def test_承認の検査を回すまでは_設計の_PR_をマージしないと書く(page, start):
     before = (DOCS / page).read_text().split(f"\n{start}\n", 1)[1].split("\nuv run python tools/spec_check.py --release spec\n", 1)[0]
     assert "まだマージしない" in before
+
+
+def test_設計の頁は_承認と凍結の手順を写さず_実行手順書の場面へリンクする():
+    """同じ手順を 2 つの頁に書くと、片方だけが直る。飛び先は、その場面の見出しそのもの。"""
+    title = "設計を承認して、仕様書を凍結する"
+    assert f"\n### {title}\n" in (DOCS / "runbook.md").read_text()
+    text = (DOCS / "guide-design.md").read_text()
+    link = "(./runbook.md#s-" + re.sub(r"\W+", "-", title).strip("-") + ")"   # build_docs の飛び先の作り方と同じ
+    section = text.split("\n## 仕様書の承認と凍結\n", 1)[1].split("\n## ", 1)[0]
+    assert link in section and link in text.split("\n## 場面から探す\n", 1)[1].split("\n## ", 1)[0]
+    frames = "\n".join(re.findall(r"(?ms)^```.*?^```", text))
+    assert [c for c in ("--release spec", "--record-gate", "gate-log.yaml", "gh workflow run spec-release") if c in frames] == []
 
 
 def test_済んだ要件定義から設計へ進むときに_pj_の設計までを案内しない():

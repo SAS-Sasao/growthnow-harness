@@ -137,19 +137,14 @@ def test_Excel_は_ID_でなく名前で出し_選ぶ欄とまとめを持つ(tm
     assert len(ws.data_validations.dataValidation) == 3 or len(ws.data_validations.dataValidation) == 4
     im = wb["2.影響と承認"]
     r1 = next(r for r in im.iter_rows(values_only=True) if r[0] == "CR-001")
-    assert r1[1] == "業務要件定義書" and r1[3] == "無" and "300,000 円" in r1[4] and r1[5] == "試験の追加"
-    assert "開発側の PM" in r1[7] and "情シス" in r1[8] and r1[9] == "追加費用" and r1[10] == "要"
+    assert r1[1] == "業務要件定義書" and r1[2] == "無" and "300,000 円" in r1[3] and r1[4] == "試験の追加"
+    assert "開発側の PM" in r1[6] and "情シス" in r1[7] and r1[8] == "追加費用" and r1[9] == "要"
     blank = next(r for r in ws.iter_rows() if r[0].value == "CR-002")   # 判断の前の行は色を付ける
     assert blank[0].fill.fgColor.rgb != next(r for r in ws.iter_rows() if r[0].value == "CR-001")[0].fill.fgColor.rgb
     total = {r[0]: r for r in wb["3.判断ごとのまとめ"].iter_rows(values_only=True) if r[0] in ("承認", "判断の前")}
     assert total["承認"][1:4] == (1, 1, 300000) and total["判断の前"][1] == 1
-    # 変更の影響の工数（人日）は台帳に持ち、発注元が承認する（2026-12-24 オーナー承認）
-    heads = [str(c.value).replace("\n", "") for c in im[4] if c.value]
-    assert heads[2] == "影響の工数（人日）" and r1[2] == 3
-    sm = wb["3.判断ごとのまとめ"]
-    sh = [str(c.value).replace("\n", "") for c in sm[4] if c.value]
-    assert sh[-1] == "影響の工数の合計（人日）"
-    assert next(r for r in sm.iter_rows(values_only=True) if r[0] == "承認")[4] == 3
+    # 影響の工数（人日）は原本にだけ持ち、客先に渡す本のどのシートにも出さない（2027-01-01 の決め）
+    assert not [c.coordinate for s in wb for line in s.iter_rows() for c in line if "工数" in str(c.value) or "人日" in str(c.value)]
     assert not [p for p in tmp_path.iterdir() if "社内" in p.name]
     assert CL.build({}, DOC, tmp_path / "x.xlsx") and not (tmp_path / "x.xlsx").exists()
 
@@ -181,4 +176,7 @@ def test_PJ_計画書の台帳の列は_Excel_と同じで_原本に書いた前
     old = {"management": {"issue_change": {"ledger": {"where": "共有の場", "columns": ["番号", "影響（工数・日程・費用）"]}}}}
     lg = PM.mgmt_conf("issue_change", old)["ledger"]
     assert lg["columns"] == cols and lg["where"] == "共有の場"
+    assert not [c for c in cols if "工数" in c]
+    steps = {r["step"]: r["what"] for r in PM.section_rows("issue_change", "flow", old)}
+    assert "工数" not in steps["影響の調査"]   # 客先と共有する台帳に無い欄を、書くと言わない
     assert PM.FINDING_COLUMNS == [c[1] for c in RS.COLS] and PM.FINDING_HEADER == [h[1] for h in RS.HEAD_FIELDS]

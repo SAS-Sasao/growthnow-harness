@@ -5,6 +5,7 @@
 WBS の工程の並び・名前・行の key の頭は原本から読み、結合テストは内部結合テストと外部結合テストの行に分け、受入テストの行を持つ。
 受入テストは発注元が行い、開発側は支える（IPA 共通フレーム 2013 の 2.3.8 システム受入れ支援、DS-120 第 7 章）。
 """
+import pytest
 import yaml
 
 import wbs_deps as D
@@ -79,6 +80,7 @@ def _rows(root):
 
 
 # ---------------------------------------------------------------- 工程の並びは原本から
+@pytest.mark.listing
 def test_工程の並びと名前は原本のフェーズの順():
     names = P.targets(P.load_phases())
     assert W.KINDS == [k for k in names if k in W.KINDS]   # 原本の順

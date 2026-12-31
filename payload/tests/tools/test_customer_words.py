@@ -102,6 +102,7 @@ def test_定義書では開発の手順の語も当てる(text):
     assert CW.find(text, definition=True), text
 
 
+@pytest.mark.listing
 def test_担当の呼び名は_全部の担当の定義の名前を表が受け持つ():
     agents = sorted(p.stem for p in (ROOT / ".claude/agents").glob("*.md"))
     assert agents and [a for a in agents if not CW.find(f"{a} が作る")] == []

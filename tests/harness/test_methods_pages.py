@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import importlib.util
 import pathlib
+import pytest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 REMAKE = "`cd payload && uv run python tools/methods.py sync` で作り直してコミットする（頁は手で直さない）"
@@ -18,6 +19,7 @@ def tool():
     return mod
 
 
+@pytest.mark.listing
 def test_方法の台帳と出典の一覧の頁は台帳から作ったものと同じ():
     m = tool()
     for path, text in m.pages(m.Ctx(ROOT / "payload")).items():

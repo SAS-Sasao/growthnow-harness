@@ -183,6 +183,7 @@ def test_文書の検査の警告は_相手が分からなければ対象外(tmp
     assert scope_of(tmp_path).outside(unknown)
 
 
+@pytest.mark.listing
 def test_文書の検査の番号の指定は_番号の表にある番号に当たる():
     import check_levels
     import freeze_scope

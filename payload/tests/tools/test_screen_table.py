@@ -202,7 +202,7 @@ def test_番号は原本から_1_つも落ちない(tmp_path):
     assert sorted(rows) == sorted(s["id"] for s in live) and len(rows) == 11          # 画面: 消した行を除いて全部が 1 回
     got_pairs = {(sid, f) for sid, rec in rows.items() for f in fn_ids(rec["機能要件"])}
     want_pairs = {(s["id"], f) for s in live for f in s["functions"]}
-    assert got_pairs == want_pairs and len(want_pairs) == 12                          # 画面と機能要件の組
+    assert got_pairs == want_pairs and len(want_pairs) == 11                          # 画面と機能要件の組
     got_users = {(sid, u) for sid, rec in rows.items() for u in users_of(rec, sid)}
     want_users = {(s["id"], u) for s in live for u in s["users"] if u != "TBD"}
     assert got_users == want_users                                                    # 画面と使う人の組
@@ -230,7 +230,7 @@ def test_社内は業務ごと_社外と共通は別の表(tmp_path):
     assert flat(rows["SC-03"]["業務"]) == ""                                          # 同じ業務の 2 行目からは書かない
     assert flat(rows["SC-02"]["医療機関"]) == "受注"
     title = scr[0][0]
-    assert title.startswith("画面と使う人: 社内の受注・マスタ 7 画面")
+    assert title.startswith("画面と使う人: 社内の受注・マスタ・全体 6 画面")          # 社外 2・共通 3 は別の表
     assert any(t.startswith("画面と使う人: 医療機関向け 2 画面と共通 3 画面") for t, _, _ in scr)
     note = " ".join(flat(sh.text_frame.text) for _, _, s in scr for sh in s.shapes if sh.name == "詳細と注記")
     assert "社内の画面は PC で使う" in note and "使う人が未定" in note and "画面一覧（DOC-D13）" in note

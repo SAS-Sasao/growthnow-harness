@@ -514,11 +514,13 @@ def _kept(root: pathlib.Path) -> list[dict]:
     return rows
 
 
-def _write_ledger(root: pathlib.Path, items: list[dict], added: list[dict]) -> None:
+def _write_ledger(root: pathlib.Path, items: list[dict], added: list[dict], changes: list[dict] | None = None) -> None:
+    """記録を書き直す。changes（追加開発の変更ごとの確かめ。tools/change_file.py の reviewed）は、渡さなければ今ある物を残す。"""
+    changes = _ledger(root).get("changes") if changes is None else changes
     p = root / REVIEWS
     p.parent.mkdir(parents=True, exist_ok=True)
     head = "# 影響の確かめの記録（tools/impact.py が足し、confirm で確認済にする）。組の ID は「起点の ID>下流のファイル」\n"
-    p.write_text(head + yaml.safe_dump({"items": items} | ({"added": added} if added else {}), allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+    p.write_text(head + yaml.safe_dump({"items": items} | ({"added": added} if added else {}) | ({"changes": changes} if changes else {}), allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
 
 
 def _added_rows(root: pathlib.Path, old: dict, new: dict, stage: str, since: Since) -> list[dict]:

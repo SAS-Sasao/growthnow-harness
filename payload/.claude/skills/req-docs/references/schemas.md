@@ -1650,7 +1650,7 @@ management:
     policy: ""
     flow: [{step: 起票, who: 依頼を受けた人, what: 変更管理台帳に起こす, place: 台帳, within: 受けた日のうち}]
     ledger: {name: 変更管理台帳（Excel）, where: SharePoint, owner: 開発側の PM, columns: [番号, 内容, 影響, 判断], approve: ステアリング会議}   # 文字だけでもよい
-    deciders: [{size: 工数・日程・費用が変わる, who: 発注元の PM と開発側の PM, meeting: ステアリング会議}]   # 判断者と会議体
+    deciders: [{size: 日程・費用が変わる, who: 発注元の PM と開発側の PM, meeting: ステアリング会議}]   # 判断者と会議体
     contract: [{case: 範囲の追加・変更で工数が増える, handling: 追加費用。見積もりを出して合意してから手を付ける}]   # 契約の扱い
   communication:                     # コミュニケーション（会議体の外の連絡と報告。決める場は meetings）
     policy: ""

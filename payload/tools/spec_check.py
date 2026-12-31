@@ -1019,17 +1019,17 @@ def check_function_anchor(repo: Repo, rep: Report, release: str | None):
             getattr(rep, "err" if level == "error" else "warn")(code, where, msg)
 
 
-def check_changes(repo: Repo, rep: Report, release: str | None):
+def check_changes(repo: Repo, rep: Report, release: str | None, gate_name: str | None = None):
     """CH1〜CH13 追加開発（変更の要求）。台帳（tools/change_log.py）と変更のファイル（tools/change_file.py）。どちらも無い案件では何も出ない。"""
+    import change_record
+    if not change_record.in_use(repo.root):
+        return
     import change_file
     import change_log
-    rows = change_log.load(repo.root)
-    if rows:
-        for level, code, msg in change_log.check_items(repo.root):
-            (rep.err if level == "error" else rep.warn)(code, change_log.FILE, msg)
-    if rows or (repo.root / change_file.FOLDER).is_dir():
-        for level, code, where, msg in change_file.check(repo.root, release):
-            (rep.err if level == "error" else rep.warn)(code, where, msg)
+    for level, code, msg in change_file.ledger_levels(repo.root, change_log.check_items(repo.root), release):
+        rep.add(level, code, change_log.FILE, msg)
+    for level, code, where, msg in change_file.check(repo.root, release, gate_name):
+        rep.add(level, code, where, msg)
 
 
 def check_business_groups(repo: Repo, rep: Report):
@@ -2642,7 +2642,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_design_trace(repo, rep, release)
     check_function_anchor(repo, rep, release)
     check_design_conflicts(repo, rep, release)
-    check_changes(repo, rep, release)
+    check_changes(repo, rep, release, gate_name)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep)
     check_test_trace(repo, rep, release)

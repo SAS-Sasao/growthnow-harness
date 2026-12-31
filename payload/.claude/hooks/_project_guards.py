@@ -3,6 +3,7 @@
 - publish_reason: 外へ公開・反映するコマンド（デプロイのモードが local の案件で止める）
 - mode_file_write: project.yaml（反映の守りが読む値）を書き換え得るコマンド
 - moves_remote_record: origin/main の記録を手で動かす git の操作
+- change_approval_reason・unreadable_workflow・approval_marks: 追加開発の変更の承認（人だけが GitHub の画面で起動する）を、起動する・手で書くコマンドと書き込み
 - dependency_reason: アプリの依存の定義と lock を書き換えるコマンド
 コマンドの文字列で見分けるため漏れは残る（シェルのスクリプトの中身・MCP の道具は見ない）。"""
 import pathlib
@@ -330,6 +331,59 @@ def approves(words: list[str]) -> str | None:
 
 def approval_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := approves(words))), None)
+
+
+# 追加開発の変更の承認。記録は workflow「変更の承認」（change-approve）だけが書き、人だけが起動する
+APPROVE_FLOW = re.compile(r"\bworkflow\s+(run|enable)\b[^;&|]*((?<![\w-])change-approve|変更の承認)|workflows/change-approve|"
+                          r"change_log\.py\b[^;&|]*\sapprove\b|\bchange_file\b(?!\.py)[\s\S]*?(\bapprove\s*\(|\bimport\s[^\n;]*\bapprove\b)")
+MARK = r"(?:approved_(?:vendor|client)_\w+|approved_file|approved_commit|rejected_\w+|decided_by|decided_on|decision)"
+MARK_VALUE = re.compile(rf"(?<!\w)[\"']?(id|{MARK})[\"']?[ \t]*:[ \t]*(\"[^\"\n]*\"|'[^'\n]*'|[^,}}\n]*)([^\n]*)\n?([ \t]*)([^\n]*)")
+LEDGER = "docs/00-project/changes.yaml"
+LEDGER_WRITE = re.compile(r"(\bsed\b[^;|]*\s(-\w*i|--in-place)|\bperl\b[^;|]*\s-\w*i|\byq\b[^;|]*\s(-\w*i|--inplace)|>\s*[\"']?\S*changes\.yaml|"
+                          r"\btee\b[^;|]*changes\.yaml|write_text|\bopen\([^)]*[\"'][wa]\+?[\"'])")
+UNREAD_NAME = re.compile(r"^\d+$|[$`{]")
+UNREAD_PATH = re.compile(r"workflows/(\d+|[^/\s]*[$`{][^/\s]*)/(dispatches|enable)")
+
+
+def change_approval_reason(cmd: str) -> str | None:
+    """変更の承認を起動する・道具の中から記録する・台帳の承認の欄をコマンドで書くなら、その呼び名。"""
+    if APPROVE_FLOW.search(cmd):
+        return "承認の起動"
+    if "changes.yaml" in cmd and LEDGER_WRITE.search(cmd) and re.search(rf"\b{MARK}\b(?!\\?[\"']?\s*:\s*(\\?''|\\?\"\\?\"|保留)?\s*($|[\n,}}/|]))", cmd):
+        return "台帳の承認の欄への書き込み"
+    return None
+
+
+def unreadable_workflow(cmd: str) -> str | None:
+    """名前を読めない workflow の起動（番号・変数・名前なし）。承認の起動かどうかを見分けられない。"""
+    for words in commands(cmd):
+        head, args = tool_name(words[0]), words[1:]
+        if head == "gh" and "--help" not in args and "-h" not in args:
+            found = positionals("gh", args)
+            if found[:2] in (["workflow", "run"], ["workflow", "enable"]) and (len(found) < 3 or UNREAD_NAME.search(found[2])):
+                return f"gh {' '.join(found[:3])}"
+        if head in ("gh", "curl", "wget", "http", "https") and (hit := next((a for a in args if UNREAD_PATH.search(a)), None)):
+            return f"{head} {hit}"
+    return None
+
+
+def approval_marks(text: str) -> list[tuple[str, str, str]]:
+    """台帳の本文にある承認の欄 [(番号, 欄, 値)]。空の欄と、判断の「保留」は数えない。行の書き方（1 行の組・折り返し）は問わない。"""
+    out, cid = [], ""
+    body = "\n".join(x for x in text.splitlines() if not x.lstrip().startswith("#")) + "\n"
+    pos = 0
+    while m := MARK_VALUE.search(body, pos):
+        pos = m.end(2)
+        key, value = m.group(1), re.sub(r"\s+#.*$", "", m.group(2)).strip()
+        if value in ("", "|", ">", "|-", ">-", "|+", ">+") and not m.group(3).strip():      # 次の行に書いた値
+            indent = len(body[body.rfind("\n", 0, m.start()) + 1:m.start()].replace("-", " "))
+            value = m.group(5).strip() if len(m.group(4)) > indent else ""
+        value = value.strip("\"'").strip()
+        if key == "id":
+            cid = value
+        elif value and value not in ("null", "~") and not (key == "decision" and value == "保留"):
+            out.append((cid, key, value))
+    return sorted(out)
 
 
 def tunnel_reason(cmd: str) -> str | None:

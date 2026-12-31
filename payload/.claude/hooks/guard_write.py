@@ -8,7 +8,7 @@ from _fail_closed import deny_unsure, fail_closed, read_strict
 fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
 from _common import (LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, local_source, match, mode_in,
                      policy, rel, root, test_locks, who)
-from _project_guards import is_user_config
+from _project_guards import LEDGER, approval_marks, is_user_config
 
 inp = read_strict()
 base = root(inp)
@@ -47,6 +47,17 @@ if r == "project.yaml" and deploy_mode(base) == "local":
     after = after_edit(base / r)
     if after is None or mode_in(after) != "local":
         deny(f"run.deploy を local から緩めるのは人だけ（AI は書き換えない）。{SWITCH}")
+
+if str(path).replace("\\", "/").endswith(LEDGER):      # 変更管理台帳。承認・却下の欄は、人が起動する workflow だけが書く
+    ledger = base / path      # path が絶対なら path のまま
+    after = after_edit(ledger)
+    if after is None:          # 直す前の文が無い（道具も失敗する）か、新しいファイル。書く文だけを見る
+        after = "\n".join(str(e.get("new_string") or "") for e in ti.get("edits") or [ti])
+        before = []
+    else:
+        before = approval_marks(ledger.read_text(encoding="utf-8")) if ledger.exists() else []
+    if approval_marks(after) != before:
+        deny(f"{LEDGER} の承認・却下・判断の欄は手で書かない。人が GitHub の画面（Actions の「変更の承認」）で起動して記録する（判断は記録から導く。「保留」は書ける）")
 
 if r is not None and match(r, pol["generated"]):
     deny(f"{r} は生成物。手で書かない（tools/gen_ddl.py がエンティティ定義の YAML から作る）")

@@ -250,7 +250,7 @@ def mgmt_default(skey: str, plan: dict) -> dict:
         return {
             "policy": "合意した範囲・日程・費用を変える依頼は、全件を変更管理台帳に番号（CR）で起こし、影響を調べてから判断する。"
                       "承認の前には手を付けない",
-            "review": f"{reg}で、判断の前と反映の前の変更を毎回見る。工数・日程・費用が変わる変更は{steer}で判断する",
+            "review": f"{reg}で、判断の前と反映の前の変更を毎回見る。日程・費用が変わる変更は{steer}で判断する",
             "ledger": {**ledger, "states": "判断の欄で表す（空きは判断の前・承認・却下・保留）。承認した変更は、反映した版を書いて終える",
                        "columns": columns,
                        "customer": "依頼の受け付け・影響の説明・判断の記録は、この台帳で発注元と共有する",
@@ -267,8 +267,8 @@ def mgmt_default(skey: str, plan: dict) -> dict:
                 {"step": "完了", "who": "開発側の PM", "what": "直した成果物のレビューが終わったら、反映した版を書く", "place": "台帳", "within": "—"},
             ],
             "deciders": [
-                {"size": "工数・日程・費用が変わらない", "who": "開発側の PM と発注の窓口", "meeting": reg},
-                {"size": "工数・日程・費用のどれかが変わる", "who": "発注元の PM と開発側の PM", "meeting": steer},
+                {"size": "日程・費用が変わらない", "who": "開発側の PM と発注の窓口", "meeting": reg},
+                {"size": "日程・費用のどちらかが変わる", "who": "発注元の PM と開発側の PM", "meeting": steer},
             ],
             "contract": [
                 {"case": "合意した範囲の中（誤りの直し・解釈の明確化）", "handling": "範囲内。追加の費用なし"},

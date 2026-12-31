@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -84,7 +85,7 @@ def groups(row: dict, doc: dict, src: CF.Source, root) -> list[tuple]:
     changes = [[f"変更 {i}", s(c.get("name")) + "（新しい機能）" if s(c.get("at")) == CF.NEW else src.name(s(c.get("at"))),
                 s(c.get("before")) or "（無い。新しく足す）", s(c.get("after")) or ("（まだ書いていない）" if "after" in c else "（消す）")]
                for i, c in enumerate(_dicts(doc.get("changes")), 1)]
-    asks = [[f"確認 {i}", s(q.get("ask")), s(q.get("propose")), s(q.get("stops"))] for i, q in enumerate(_dicts(doc.get("questions")), 1)]
+    asks = [[f"確認 {i}", s(q.get("ask")), [s(q.get("propose")), f"決まったこと: {s(q['answer'])}"] if s(q.get("answer")) else s(q.get("propose")), s(q.get("stops"))] for i, q in enumerate(_dicts(doc.get("questions")), 1)]
     hits = [[f"影響 {i}", kind, "・".join(names), what] for i, (kind, names, what) in enumerate(CF.effects(root, doc, src), 1)]
     tests = [[f"条件 {i}", s(a.get("given")), s(a.get("when")), s(a.get("then"))] for i, a in enumerate(_dicts(doc.get("acceptance")), 1)]
     reason = s(row.get("reason"))
@@ -99,7 +100,7 @@ def groups(row: dict, doc: dict, src: CF.Source, root) -> list[tuple]:
 
 
 def _bold_new(ws, title: str, changes: list[dict]) -> None:
-    """前の文がある変更は、後の文のうち前に無い文を太字にする（折り返しの改行はそのまま残す）。"""
+    """前の文がある変更は、後の文を「。」と「、」で区切り、前に無い所を太字にする（折り返しの改行はそのまま残す）。"""
     from openpyxl.cell.rich_text import CellRichText, TextBlock
     from openpyxl.cell.text import InlineFont
     fresh: list[bool] | None = None
@@ -111,7 +112,7 @@ def _bold_new(ws, title: str, changes: list[dict]) -> None:
         if no:
             c = changes[int(no[3:]) - 1] if no.startswith("変更 ") else {}
             old, k = CF._flat(c.get("before")), 0
-            fresh = [new for x in s(c.get("after")).split("。") for new in [CF._flat(x) not in old] * (len(x) + 1)] if old and s(c.get("after")) else None
+            fresh = [new for x in re.split(r"[。、]", s(c.get("after"))) for new in [CF._flat(x) not in old] * (len(x) + 1)] if old and s(c.get("after")) else None
         if not fresh or not isinstance(cell.value, str):
             continue
         runs: list[list] = []

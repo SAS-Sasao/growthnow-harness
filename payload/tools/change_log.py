@@ -7,8 +7,11 @@
   uv run python tools/change_log.py draft --cr CR-001 --at FN-001:rules:2 --at 新規:定期の注文   # 変更の中身のファイルの雛形を作る（前の文は原本から写す）
   uv run python tools/change_log.py show CR-001      # 番号 1 つから、理由・前と後・影響・承認・反映した版までを出す
 
+  uv run python tools/change_log.py reviewed CR-001 --by 設計の担当 --note "…"   # 反映した後に、影響する所を確かめ終えた記録を残す（凍結の検査が見る）
+
 台帳は費用・日程・承認を持ち、何をどう変えるかは 1 件 1 ファイル（docs/00-project/changes/CR-NNN.yaml。tools/change_file.py。CH9〜CH13）が持つ。
-承認の記録（approve）は、人が GitHub の画面で起動する workflow「変更の承認」（change-approve）だけが打つ。
+承認と却下の記録（approve）は、人が GitHub の画面で起動する workflow「変更の承認」（change-approve）だけが打つ。判断は、その記録から導く（tools/change_record.py）。
+guard は CI が打つ: 承認の欄が変わる依頼を、承認の workflow が出した物でなければ止める。
 
 判断（承認・却下・保留）は人がする。draft は依頼の中身を写すだけで、影響・判断・契約の扱いは書かない。
 
@@ -108,6 +111,13 @@ def next_id(items: list[dict]) -> str:
     return f"CR-{max(nums, default=0) + 1:03d}"
 
 
+def settled(root: pathlib.Path, rows: list[dict], docs: dict | None = None) -> list[dict]:
+    """判断・判断した人・判断した日を、承認の記録から導いて入れた行（tools/change_record.py の decide）。手元の台帳と中身だけで決まる。"""
+    import change_record as REC
+    docs = REC.files(root) if docs is None else docs
+    return [{**r, **REC.decide(r, docs.get(_s(r.get("id"))), _s(r.get("id")) not in docs and REC.by_hand(r))} for r in rows]
+
+
 # ---------------------------------------------------------------- 起票の元
 def _doc_names(root: pathlib.Path) -> dict[str, str]:
     cat = _load(root, "docs/documents.yaml")
@@ -163,7 +173,9 @@ def candidates(root: pathlib.Path, today: dt.date | None = None) -> list[dict]:
 
 # ---------------------------------------------------------------- 確かめる
 def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[str, str, str]]:
-    """[(level, code, msg)]。level は error / warn。"""
+    """[(level, code, msg)]。level は error / warn。判断は承認の記録から導いた物で見る（前の形の記録は、手で書いた判断のまま）。"""
+    import change_record as REC
+    book, ids = REC.book(root), [_s(r.get("id")) for r in load(root)]
     today = today or dt.date.today()
     out: list[tuple[str, str, str]] = []
     items = load(root)
@@ -171,6 +183,11 @@ def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[
     for i, r in enumerate(items, 1):
         rid = _s(r.get("id"))
         at = rid or f"{i} 行目"
+        case = book.get(rid)
+        if ids.count(rid) > 1:      # 番号が重なっている行は、行ごとに見る
+            r = {**r, **REC.decide(r, case.doc, case.doc is None and REC.by_hand(r))}
+        elif case is not None and case.row is not None:
+            r = {**r, **REC.decide(case.row, case.doc, case.old)}
         lack = [lab for k, lab in (("id", "番号"), ("raised_on", "起票日"), ("requested_by", "依頼元"), ("title", "件名"),
                                    ("reason", "理由"), ("kind", "種類")) if not _s(r.get(k))]
         if lack:
@@ -217,7 +234,7 @@ def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[
             out.append(("warn", "CH5", f"{at}: 起票から {(today - raised).days} 日たつのに判断が無い"))
         if _s(r.get("fixed_version")):
             if dec != "承認":
-                out.append(("warn", "CH6", f"{at}: 承認していないのに反映した版がある"))
+                out.append(("error" if case is not None and case.doc is not None else "warn", "CH6", f"{at}: 承認していないのに反映した版がある"))
             elif not all(_approved(r, side) for side, _ in APPROVALS):
                 out.append(("error", "CH8", f"{at}: 双方の承認が無いのに版に反映している"))
             elif _s(r.get("contract_change")) == "要" and not _s(r.get("contract_signed_on")):
@@ -236,7 +253,7 @@ def _row(cid: str, c: dict) -> dict:
                        "cost_effect": "", "cost_amount": "", "cost": "", "quality": ""},
             "decision": "", "decided_by": "", "decided_on": "", "meeting": "",
             "approved_vendor_by": "", "approved_vendor_on": "", "approved_client_by": "", "approved_client_on": "",
-            "contract": "", "contract_change": "", "contract_signed_on": "", "fixed_version": "",
+            "contract": "", "contract_change": "", "contract_signed_on": "", "target_version": "", "fixed_version": "",
             "source": c["source"]}
 
 
@@ -321,20 +338,24 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     if doc is None:
         return ["変更管理台帳: 原本（docs/00-project/changes.yaml）が無いので作らなかった"]
     rows = _items(doc)
+    contents = _contents(root, rows)
+    if root is not None:
+        rows = settled(root, rows)
     names = _names_of(root)
     nm = lambda v: "・".join(names.get(_s(x), _s(x)) for x in (v if isinstance(v, list) else [v]) if _s(x))  # noqa: E731
     bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
                  DB.about_pairs(d), "")
     parts = {str(p.get("part")): p for p in d.get("parts") or [] if isinstance(p, dict)}
     body, impacts = [], []
-    contents = _contents(root, rows)
     targets = {cid: _targets(root, doc, src) for cid, (_, doc, src) in contents.items()}
+    over = {_s(x): cid for cid, (r, doc, _) in contents.items() if _done(root, r, doc) for x in doc.get("withdraws") or []}   # {やめた件: やめる件}
     for r in rows:
         what = "\n".join(x for x in (_s(r.get("title")), _s(r.get("content"))) if x)
         if _s(r.get("content")).startswith(_s(r.get("title"))) and _s(r.get("content")):
             what = _s(r.get("content"))
         body.append([_s(r.get("id")), _s(r.get("raised_on")), nm(r.get("requested_by")), _s(r.get("priority")), what, _s(r.get("reason")),
-                     _s(r.get("kind")), _s(r.get("baseline")), _s(r.get("decision")), _s(r.get("fixed_version")), _s(r.get("source"))])
+                     _s(r.get("kind")), _s(r.get("baseline")), _s(r.get("decision")),
+                     _s(r.get("fixed_version")) or (f"{over[_s(r.get('id'))]} でやめた" if _s(r.get("id")) in over else ""), _s(r.get("source"))])
         impacts.append(_impact_row(r, nm, targets.get(_s(r.get("id")))))
     bk.table(parts.get("1", {}).get("name") or "変更の一覧",
              (parts.get("1", {}).get("lead") or "") + "色の付いた行は、まだ判断していない依頼である。", COLS, body)
@@ -376,8 +397,13 @@ def _contents(root: pathlib.Path | None, rows: list[dict]) -> dict[str, tuple]:
     import change_file as CF
     docs = CF.files(root)
     hit = [(r, docs[_s(r.get("id"))]) for r in rows if isinstance(docs.get(_s(r.get("id"))), dict)]
-    src = CF.Source(root) if hit else None
-    return {_s(r.get("id")): (r, doc, src) for r, doc in hit}
+    now = CF.Source(root) if hit else None
+    return {_s(r.get("id")): (r, doc, CF.source_of(root, r, now)) for r, doc in hit}
+
+
+def _done(root: pathlib.Path, r: dict, doc: dict) -> bool:
+    import change_record as REC
+    return REC.is_approved(r, doc)
 
 
 def _targets(root: pathlib.Path, doc: dict, src) -> list[str]:
@@ -414,9 +440,7 @@ def _mark_undecided(ws, rows: list[dict], ncols: int) -> None:
 
 
 def _one(a, root: pathlib.Path) -> int:
-    """1 件の変更の中身（tools/change_file.py）を扱う口: draft --cr・show・approve。"""
-    import os
-
+    """1 件の変更の中身（tools/change_file.py）を扱う口: draft --cr・show・approve・reviewed。"""
     import change_file as CF
     if a.cmd != "draft" and not a.id:
         print("change_log: 変更管理の番号（例 CR-001）が要る", file=sys.stderr)
@@ -426,11 +450,13 @@ def _one(a, root: pathlib.Path) -> int:
             print(f"draft: {CF.draft(root, a.cr, a.at).relative_to(root).as_posix()} を作った。後の文（after）と、要る節を書く")
         elif a.cmd == "show":
             print(CF.show(root, a.id))
-        elif os.environ.get("GITHUB_ACTIONS") != "true":
-            raise ValueError("承認は、人が GitHub の画面（Actions の「変更の承認」）で起動して記録する。手元では打たない")
+        elif a.cmd == "reviewed":
+            CF.reviewed(root, a.id, a.by or "", a.note)
+            print(f"reviewed: {a.id} の影響の確かめを記録した")
         else:
-            got = CF.approve(root, a.id, a.side or "", a.by or "", a.on or "")
-            print(f"approve: {a.id} の{a.side}の承認を記録した" + ("。双方の承認がそろい、判断を「承認」にした" if got.get("decision") else "。もう一方の承認を待つ"))
+            CF.approve(root, a.id, a.side or "", a.by or "", a.on or "", verdict=a.verdict)
+            now = next(r for r in settled(root, load(root)) if _s(r.get("id")) == a.id)
+            print(f"approve: {a.id} の{a.side}の{a.verdict}を記録した。" + (f"判断は「{now['decision']}」" if now["decision"] else "もう一方の承認を待つ"))
     except ValueError as e:
         print(f"change_log: {e}", file=sys.stderr)
         return 2
@@ -439,24 +465,34 @@ def _one(a, root: pathlib.Path) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["check", "draft", "show", "approve"])
-    ap.add_argument("id", nargs="?", help="変更管理の番号（show・approve）")
+    ap.add_argument("cmd", choices=["check", "draft", "show", "approve", "reviewed", "guard"])
+    ap.add_argument("id", nargs="?", help="変更管理の番号（show・approve・reviewed）")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--apply", action="store_true")
     ap.add_argument("--cr", help="draft: この番号の、変更の中身のファイルの雛形を作る")
     ap.add_argument("--at", action="append", default=[], help="draft --cr: 変える所。番号:欄 / 番号:欄:何番目の文 / 番号:欄:+（足す） / 新規:名前")
     ap.add_argument("--side", help="approve: 受託側 か 発注元")
-    ap.add_argument("--by", help="approve: 承認した人")
+    ap.add_argument("--verdict", default="承認", choices=["承認", "却下"], help="approve: 承認か却下")
+    ap.add_argument("--by", help="approve: 承認した人 / reviewed: 確かめた担当")
+    ap.add_argument("--note", default="", help="reviewed: 確かめた結果")
+    ap.add_argument("--base", default="origin/main", help="guard: 比べる元")
+    ap.add_argument("--head", default="", help="guard: 依頼の枝の名前")
+    ap.add_argument("--author", default="", help="guard: 依頼を出した人の GitHub の名前")
     ap.add_argument("--on", help="approve: 承認した日（YYYY-MM-DD）")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
-    if a.cmd in ("show", "approve") or a.cr:
+    if a.cmd == "guard":
+        import change_record as REC
+        bad = REC.guard(root, a.base, a.head, a.author)
+        print("\n".join(f"エラー CH13 {x}" for x in bad) or "guard: 承認の欄の変わり方に問題は無い")
+        return 1 if bad else 0
+    if a.cmd in ("show", "approve", "reviewed") or a.cr:
         return _one(a, root)
     if a.cmd == "check":
         import change_file
         res = check_items(root) + [(lv, code, msg) for lv, code, _, msg in change_file.check(root)]
         for lv, code, msg in res:
-            print(f"{'エラー' if lv == 'error' else '警告'} {code} {msg}")
+            print(f"{ {'error': 'エラー', 'warn': '警告'}.get(lv, '情報') } {code} {msg}")
         print(f"check: {len(load(root))} 件。エラー {sum(1 for x in res if x[0] == 'error')}・警告 {sum(1 for x in res if x[0] == 'warn')}")
         return 1 if any(x[0] == "error" for x in res) else 0
     rows = draft(root, a.apply)

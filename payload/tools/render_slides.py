@@ -6695,6 +6695,12 @@ def _st_draw(slide, x, y, block: StBlock, idx, loose: int = 0) -> int:
     return int(sum(hts) * ST_SCALE)
 
 
+def _st_device_width(scs, most: int) -> int:
+    """端末の列の幅（pt）。「PC」「未定」だけなら狭くし、使う人の列に幅を回す。"""
+    wide = max(text_width_em(screen_table.devices_word(sc["devices"])) for sc in scs) * ST_PT
+    return min(most, max(36, -int(-(wide + 2 * ST_SIDE / Pt(1) + 4) // 1)))
+
+
 def _st_columns(n: int, dev: int, wide_user: int, id_w: float):
     """使う人の列の幅（pt）と、できること・機能要件の列の幅。列に並べきれないときは None（使う人を文の列にする）。"""
     total = (W - 2 * MARGIN) / Pt(1)
@@ -6702,13 +6708,16 @@ def _st_columns(n: int, dev: int, wide_user: int, id_w: float):
     avail, want = total - fixed, ST_WIDE["does"] + ST_WIDE["fn"]
     if not n:
         return 0, avail - ST_WIDE["fn"], ST_WIDE["fn"]
-    u = min(wide_user, max(28.0, (avail - want) / n))
-    rest = avail - u * n
-    if rest >= want:
-        does = ST_WIDE["does"] + (rest - want) * 0.6
-        return u, does, rest - does
-    fn = max(100.0, ST_WIDE["fn"] - (want - rest) * 0.5)
-    return (u, rest - fn, fn) if rest - fn >= 130 else None
+    for least in (33.0, 28.0):   # 33pt: 見出しに 3 字が入る幅（「情シス」を割らない）。人が多ければ 28pt まで詰める
+        u = min(wide_user, max(least, (avail - want) / n))
+        rest = avail - u * n
+        if rest >= want:
+            does = ST_WIDE["does"] + (rest - want) * 0.6
+            return u, does, rest - does
+        fn = max(100.0, ST_WIDE["fn"] - (want - rest) * 0.5)
+        if rest - fn >= 130:
+            return u, rest - fn, fn
+    return None
 
 
 def _st_screens(m, scs, users, head0, dev_col: bool, wide_user: int, dev_w: int) -> StBlock:
@@ -6832,7 +6841,7 @@ def r_screens(deck, root, sec):
         users = [u for u in users if any(u in sc["users"] for sc in m["screens"])]
         kinds = {tuple(sc["devices"]) for sc in internal}
         unsure = any(sc["tbd_device"] for sc in internal)
-        block = _st_screens(m, internal, users, "業務", len(kinds) > 1 or unsure, 48, 96)
+        block = _st_screens(m, internal, users, "業務", len(kinds) > 1 or unsure, 48, _st_device_width(internal, 96))
         for idx in _st_paginate(block, room):
             scs = [internal[i] for i in idx]
             notes = []

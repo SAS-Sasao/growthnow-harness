@@ -105,6 +105,14 @@ def test_見直しの一覧は_版ごとに_1_行(two):
     assert ws.max_row == 6
 
 
+def test_表紙と一覧の体裁も_見本と同じ(two):
+    cover = {flat(r[0].value): flat(r[1].value) for r in two[1]["表紙"].iter_rows(min_row=1, max_row=12, max_col=2) if r[0].value}
+    assert cover["目的"] == "承認した計画と、見直した計画の差を 1 版に 1 枚で示し、承認を残す"
+    assert cover["読む人"] == "発注元の PM と決裁者・開発側の PM" and "概要" not in cover
+    ws = two[1]["1.見直しの一覧"]
+    assert [ws.cell(5, c).alignment.horizontal for c in range(1, 7)] == ["center", "left", "left", "left", "left", "center"]
+
+
 def test_差の_1_枚は_A4_横の_2_頁に入る(two):
     ws = two[1]["2.第 2 版の差"]
     assert [b.id for b in ws.row_breaks.brk] == [28]   # 見本と同じ所（体制の後）で改頁する

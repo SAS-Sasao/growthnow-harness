@@ -9,7 +9,6 @@ pytest.importorskip("budoux")
 
 import business_overview as BO
 import diagrams as D
-import doc_map as DM
 import er_diagram as ER
 import func_design as FD
 import line_breaks as LB
@@ -27,7 +26,7 @@ CASES = {
     "HTML の図の箱（体制図の組の名前）": (lambda: D.wrap("関係する案件の持ち主", 90, 11)[0], "持ち主"),
     "HTML の会議体の行": (lambda: D.wrap("毎週。必要に応じて臨時に開く。", 80, 9.5)[0], "応じて"),
     "業務の全体の図": (lambda: BO._wrap("関係する案件の持ち主", 60, 11, D._tw), "案件"),
-    "成果物の関連の図": (lambda: DM.wrap("関係する案件の持ち主", 50, 11), "持ち主"),
+    "業務の全体の図（スライドの幅の測り方）": (lambda: BO._wrap("関係する案件の持ち主", 60, 11, RS._bo_width), "案件"),
     "ER 図の名前": (lambda: ER.wrap("医療機関ごとの締め日で請求する", 50, 11), "請求"),
     "構成の図の箱": (lambda: R.wrap("関係する案件の持ち主", 4, 3), "持ち主"),
     "機能仕様の処理の流れの図": (lambda: FD._flow_wrap("取引先マスタの登録を依頼する", 11, 50), "マスタ"),
@@ -76,6 +75,7 @@ NOT_FOLDING = {   # 名前に wrap があるか、幅を測って切り出すが
     "diagrams.py:svg_wrap": "SVG の外枠を付ける（文の折り返しではない）",
     "diagrams.py:Fig.wrap": "図の部品を SVG の外枠で包む（文の折り返しではない）",
     "doc_layout.py:grow_wrapped_rows": "行の高さを決める（折る位置を決めない）",
+    "doc_map.py:wrap": "成果物の関連の図（doc_map_grid）の下請け。折り方を変えると行の数と箱の置き場所が動き、了承した列と順が崩れる",
     "doc_layout.py:text_lines": "描き手（Excel）の行の数の見積もり。折る位置を決めない",
     "doc_map_grid.py:wrap": "成果物の名前は文節の区切りが無い長い複合名詞で、語の辞書（WORDS）で切れ目を選ぶ",
     "doc_map_grid.py:_balance": "doc_map_grid.wrap の中（語の切れ目で行の長さをそろえる）",

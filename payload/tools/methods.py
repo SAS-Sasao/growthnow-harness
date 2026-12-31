@@ -764,7 +764,7 @@ def methods_page(ctx: Ctx) -> str:
            f"当てている割合は **{got} / {total}** である（「当てた」と「一部」の数を、「当てない」「置き換え」を除いた数で割る）。", "",
            "| 状態 | 数 | 意味 |", "|---|---|---|"]
     out += [f"| {k} | {counts.get(k, 0)} | {STATUS_MEANS[k]} |" for k in STATUS_MEANS]
-    out += ["", "出典の本文を確かめていない方法と、出典が第三者の転載だけの方法は、「当てた」にしない。本文を確かめていない出典に依る方法: "
+    out += ["", "出典の本文を確かめていない方法、出典が第三者の転載だけの方法、出典が実務の記事だけの方法は、「当てた」にしない。本文を確かめていない出典に依る方法: "
             + ("、".join(m["id"] for m in ctx.methods if (m.get("source") or {}).get("body") == "未確認") or "無い") + "。", "",
             "この頁は `payload/tools/methods.py sync` が、`payload/templates/standards/methods.yaml` から作る（手で直さない）。", ""]
     for dom in DOMAINS:

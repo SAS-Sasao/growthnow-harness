@@ -215,7 +215,7 @@ uv run python tools/lead_authority.py show
 ```yaml
 approvers: [owner-login]
 ops:
-  W12: {level: notify, reason: CI 合格なら main へマージしてよい}
+  W12: {level: notify, reason: CI と承認者の合格があれば main へマージしてよい}
 limits: {cost_usd: 20}
 ```
 

@@ -494,7 +494,7 @@ INTRO = """この頁で分かること: 案件で作る文書の一覧と、文�
 
 - 形式の名前（HTML・Excel など）を押すと、見本が開く。Office のファイルは手元に落ちる
 - 見本では、値の所に「ここに○○を書く」とある。表は書き方の例が 1 行、図は「ここに図」の枠である
-- 並びは工程の順である。「使う場面」で、作る文書かどうかが分かる
+- 並びは工程の順である。移行・インフラの文書は、作る工程（設計・テストなど）の表にもある。「使う場面」に、文書の中身がある
 
 | 項目 | 内容 |
 |---|---|
@@ -537,6 +537,7 @@ def listing(result: dict, link) -> str:
                     shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
             use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
             note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
+            note += "（補足資料。顧客が様式を指定した案件だけ）" if d.get("supplement") else ""
             out.append(f'| {d["id"]} | {d["name"]} | {"・".join(shown) or "—"} | {use}{note} |')
         out.append("")
     return "\n".join(out).rstrip()
@@ -555,7 +556,7 @@ def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
     source = "https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/" + DEST + "/" + quote(SOURCES)
     return {
         root.parent / "docs/templates.md":
-            head.rstrip("\n") + "\n| 関連 | 置き場所と列は[成果物の形](./deliverable-specs.md)、作る手順は[要件定義](./guide-req.md)・[設計](./guide-design.md)チームの頁 |\n\n"
+            head.rstrip("\n") + "\n| 関連 | 置き場所と列は[成果物の形](./deliverable-specs.md)、作る手順は[要件定義](./guide-req.md)・[設計](./guide-design.md)チームの頁。作る文書を決める手順は[テーラリング](./guide-pj.md#s-テーラリング-作る文書-顧客提示-Pages) |\n\n"
             "工程から探す: " + "・".join(f"[{n}](#s-{n})" for n in stages_of(result)) + "\n\n"
             f"案件のリポジトリで `uv run python tools/blank_templates.py` を回すと、同じ見本が `{LOCAL}/` にできる。"
             f"原本の YAML の空の形は [{SOURCES}/]({source}) にある（項目の説明は注記）。{MADE}\n\n"

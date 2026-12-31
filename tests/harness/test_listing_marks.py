@@ -15,7 +15,7 @@ pytestmark = pytest.mark.listing   # この見張りも push の前に回す
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 DIRS = ("payload/tests/tools", "tests/harness")
-NAME = re.compile(r"全部|全成果物|全章|どれも|すべて|全ての|漏れ|載せ|登録|台帳に|表にある|表が受け持|持たない理由|区分に入る|原本の.*順")
+NAME = re.compile(r"全部|全成果物|全章|どれも|すべて|全ての|漏れ|載せ|登録|台帳に|表にある|表が受け持|持たない理由|区分に入る|原本の.*順|missing|every|_in_the_")
 SOURCE = re.compile(r"\bCATALOG\b|\bROOT\b|\bREPO\b|\.ROOT\b|__file__|load_phases\(\)|id_shapes\.")
 # 名指しで印を求める一覧（始めの 5 つと、名前の語で拾えないもの）
 LISTS = {
@@ -24,6 +24,11 @@ LISTS = {
     "ID の形": ("payload/tests/tools/test_id_shapes.py", "test_ID_の形は_id_shapes_だけに書く"),
     "成果物定義書の要点の欄": ("payload/tests/tools/test_deliverable_spec.py", "test_一覧の要点は全成果物にあり_どの列も1行に収まる"),
     "方法の ID": ("payload/tests/tools/test_id_shapes_methods.py", "test_方法の_ID_の一部をほかの形が読まない"),
+    "撮影の起動条件": ("payload/tests/tools/test_visual_check_triggers.py", "test_全部を撮る条件は_どれも_workflow_が起動する"),
+    "撮影が読み込む道具": ("payload/tests/tools/test_visual_check_triggers.py", "test_見る道具が読み込む道具は_全部を撮る条件にある"),
+    "担当のモデルの表": ("tests/harness/test_agent_models.py", "test_no_agent_is_missing_from_table"),
+    "手順書の頁の表": ("tests/harness/test_build_docs.py", "test_every_md_is_in_the_page_table"),
+    "方法の頁": ("tests/harness/test_methods_pages.py", "test_方法の台帳と出典の一覧の頁は台帳から作ったものと同じ"),
     "YAML を直に読む所": ("tests/harness/test_source_yaml_entry.py", "test_PyYAML_を直に読み込むのは_入口と_理由を書いた所だけ"),
 }
 # 拾うが印を付けないもの: (ファイル, テスト): 理由
@@ -45,8 +50,7 @@ EXCLUDE = {
     ("payload/tests/tools/test_pj_dev.py", "test_開発計画に出る役割の名前は体制の表にあるものだけ"): "成果物を作って出力を見る",
     ("payload/tests/tools/test_review_sheet.py", "test_規模と_規模で割った値を_台帳にも集計にも取込の案にも出さない"): "出力の動き",
     ("payload/tests/tools/test_wbs_phases.py", "test_W12_は確かめの段の表にある"): "決まった 1 つの番号",
-    ("payload/tests/tools/test_visual_check.py", "test_見る道具が読み込む道具は_全部を撮る条件にある"):
-        "このファイルは読み込むだけで Chromium と Office の有無を調べ、手元で 13 秒かかる。撮影の起動条件は CI に任せる",
+    ("payload/tests/tools/test_agent_models.py", "test_every_agent_uses_alias"): "担当の定義の書き方の決まりで、一覧ではない",
     ("tests/harness/test_dev_skills.py", "test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無ければ通る"): "この検査そのものを写しで回す（印を付けると入れ子になる）",
     ("tests/harness/test_new_and_sync.py", "test_作り直しで消した古い生成物は_全部の名前を_PR_の本文に出す"): "同期の出力の動き",
     ("tests/harness/test_new_and_sync.py", "test_作り直しで残った人のファイルは_全部の名前を_PR_の本文に出す"): "同期の出力の動き",

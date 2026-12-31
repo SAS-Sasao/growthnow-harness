@@ -235,13 +235,6 @@ def client_view(doc):
     return doc
 
 
-def without_summary(doc):
-    """文書の問合せの表に使う中身（概要の欄を除く。概要は「どこで決まったか」の表にだけ出す。tools/origins.py）。"""
-    if isinstance(doc, dict) and isinstance(doc.get("items"), list):
-        return {**doc, "items": [{k: v for k, v in r.items() if k != "summary"} if isinstance(r, dict) else r for r in doc["items"]]}
-    return doc
-
-
 HIDDEN = "\ue000"   # 内部の問合せの ID を消した所の印（tidy が前後の語ごと落とす。文書には残さない）
 HIDDEN_WORD = "開発側の確認事項"   # 文の中の名詞で、落とすと文が壊れる所に置く言い方
 # 問合せの ID（「INQ-115〜119」の形の範囲も）

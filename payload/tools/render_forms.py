@@ -33,7 +33,6 @@ import doc_layout as DL
 import doc_style as ST
 import origins
 import estimate
-import inquiries
 import people
 import revisions as REV
 
@@ -545,7 +544,7 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
     els = []
     for rel, src in rels:
         if pathlib.PurePosixPath(rel).name == "inquiries.yaml":
-            src = inquiries.without_summary(src)
+            src = origins.without_summary(src)
         for key, val in pick(src, part):
             if pathlib.PurePosixPath(rel).name == "estimate.yaml":   # 客先向けの見積（tools/estimate.py）
                 got = _estimate_content(doc, key, val, src, h)

@@ -37,6 +37,11 @@ def color(name: str) -> str:
     return v.lstrip("#").upper()
 
 
+def repeat_color() -> str:
+    """繰り返して書く項目の名前の字の色。様式を直している・古い版のままの案件の様式には無いことがあるので、そのときは既定の色。"""
+    return color("repeat") if "repeat" in (load().get("color") or {}) else "56636F"
+
+
 def hex(name: str) -> str:  # noqa: A001  （HTML 用。組み込みの hex とは別の名前空間で使う）
     return "#" + color(name)
 
@@ -527,12 +532,12 @@ def excel_repeat_labels(ws, first: int, last: int, col: int = 1) -> None:
         if r > first:
             c.value = top.value
             f = c.font
-            c.font = Font(name=f.name, sz=f.sz, bold=False, color=color("repeat"))
+            c.font = Font(name=f.name, sz=f.sz, bold=False, color=repeat_color())
 
 
 def is_repeat(cell) -> bool:
     """繰り返して書いた項目の名前（excel_repeat_labels の 2 行目から）か。上の行との間に線を引かない。"""
-    return _rgb(cell.font.color) == color("repeat").upper()
+    return _rgb(cell.font.color) == repeat_color()
 
 
 def excel_body(cell) -> None:

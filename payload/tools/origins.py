@@ -12,7 +12,6 @@ from __future__ import annotations
 import html as _html
 import re
 
-import inquiries as INQ
 import req_model as RM
 
 NONE = "紐づけなし"
@@ -42,6 +41,23 @@ def _first(text) -> str:
     return re.sub(r"\s+", " ", _s(text)).split("。")[0]
 
 
+def _inquiries():
+    """問合せの道具は、読み込むと命名の決まり（templates/standards/naming.yaml）を読む。出典の表を作るときにだけ読む
+    （成果物を移すだけの道具は、古い版の案件を同期する途中でそのファイルが無くても動く）。"""
+    try:
+        import inquiries
+    except FileNotFoundError as e:
+        raise SystemExit(f"出典の表（どこで決まったか）を作れない: {e.filename} が無い。汎用版の同期で templates/standards を取り込む") from None
+    return inquiries
+
+
+def without_summary(doc):
+    """文書の問合せの表に使う中身（概要の欄を除く。概要は「どこで決まったか」の表にだけ出す）。"""
+    if isinstance(doc, dict) and isinstance(doc.get("items"), list):
+        return {**doc, "items": [{k: v for k, v in r.items() if k != "summary"} if isinstance(r, dict) else r for r in doc["items"]]}
+    return doc
+
+
 def _live(rows) -> dict[str, dict]:
     return {_s(r.get("id")): r for r in rows or [] if isinstance(r, dict) and _s(r.get("status")) != "削除"}
 
@@ -52,7 +68,8 @@ class Sources:
     def __init__(self, br=(), fn=(), screens=(), inquiries=()):
         self.br, self.fn, self.screens = _live(br), _live(fn), _live(screens)
         self.inquiries = {_s(r.get("id")): r for r in inquiries or [] if isinstance(r, dict)}
-        self.internal = {k for k, r in self.inquiries.items() if INQ.is_internal(r)}
+        is_internal = _inquiries().is_internal
+        self.internal = {k for k, r in self.inquiries.items() if is_internal(r)}
 
     def br_row(self, rid: str):
         r = self.br.get(rid)

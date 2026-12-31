@@ -1490,7 +1490,7 @@ def file_labels(rel: str):
 def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
     """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
     if pathlib.PurePosixPath(rel).name == "inquiries.yaml":
-        doc = INQ.without_summary(doc)
+        doc = origins.without_summary(doc)
     with file_labels(rel):
         return _body_html(rel, doc, old_figure, part)
 

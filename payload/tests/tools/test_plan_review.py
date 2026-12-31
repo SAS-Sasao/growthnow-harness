@@ -401,6 +401,7 @@ def test_spec_check_が同じ検査を回し_始めていない案件では何�
     assert _spec(root) == set()
 
 
+@pytest.mark.listing
 def test_検査の番号は_警告の優先度の表にある():
     levels = C.read(C.ROOT, "templates/standards/check-levels.yaml")["levels"]
     assert set(PV.CHECKS) <= set(levels)

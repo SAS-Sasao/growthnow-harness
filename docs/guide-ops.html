@@ -452,7 +452,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </figure>
 <figure aria-label="ターミナル（案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/render.py --office-fit off">uv run python tools/render.py --office-fit off</span><span class="ln cmd" data-text="git add -A deliverables .harness/made-files.txt">git add -A deliverables .harness/made-files.txt</span><span class="ln cmd" data-text="git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;">git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;</span><span class="ln cmd" data-text="git push">git push</span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/render.py --office-fit off">uv run python tools/render.py --office-fit off</span><span class="ln cmd" data-text="git add -A deliverables .harness/made-files.txt">git add -A deliverables .harness/made-files.txt</span><span class="ln cmd" data-text="git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;">git commit -m &quot;docs: 同期の後の成果物の作り直し&quot;</span><span class="ln cmd" data-text="git push origin HEAD">git push origin HEAD</span></code></pre>
 </figure>
 <figure aria-label="ターミナル（案件のリポジトリ（同期のブランチで、画像の確かめ））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（同期のブランチで、画像の確かめ）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
@@ -839,7 +839,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td><code class="nw">reviewer_stop</code></td>
 <td><code class="nw">SubagentStop</code></td>
-<td><div class="cw"><strong>終わらせない</strong>: レビューの担当の返しが、決めた形でない</div></td>
+<td><div class="cw"><strong>終わらせない</strong>: レビュアーの出力が、決めた JSON の形でない</div></td>
 <td>○</td>
 <td>○</td>
 </tr>

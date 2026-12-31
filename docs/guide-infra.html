@@ -231,8 +231,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>インフラのチーム（<code class="cc nw">/infra-team</code>）は、アプリを動かす環境を用意する。アプリのリポジトリの設計を写し、環境を作るコード（IaC）を書き、確かめてから反映する。</p>
 <p><strong>この頁で分かること</strong>: 環境の作り方、道具のそろえ方、人が承認する所。</p>
 <ul>
-<li>コマンドは、いつもインフラのリポジトリで打つ</li>
-<li>試しの環境（PoC）は、PR をマージすると反映される。AWS は、GitHub で人が承認するまで反映されない</li>
+<li>試しの環境（PoC）は、PR をマージすると反映される</li>
+<li>AWS は、GitHub の environment <code class="nw">production</code> に承認する人を設定しておくと、承認するまで反映されない。設定が無いと、変数を登録した後は、マージしただけで本番の環境が変わり、費用も動く（設定は<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）</li>
 <li>反映の後に、アプリのリポジトリへ環境の記録の PR が出る。マージすると、アプリをその環境へ出せる</li>
 </ul>
 <div class="tbl stack">
@@ -324,7 +324,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="この頁の節"><a href="#s-インフラ-インフラのリポジトリ">インフラ（インフラのリポジトリ）</a></td>
 </tr>
 <tr>
-<td data-label="やりたいこと">secret と変数を登録する</td>
+<td data-label="やりたいこと">secret・変数・承認する人を登録する</td>
 <td data-label="コマンド・操作"><div class="cw">GitHub の設定</div></td>
 <td data-label="この頁の節"><a href="./guide-start.html#s-GitHub-の-secret-と変数">はじめにの「GitHub の secret と変数」</a></td>
 </tr>
@@ -338,7 +338,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>コマンドはインフラのリポジトリで打つ。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
-<p>アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。人の承認で止まる所は、PoC では PR のマージ、AWS では <code class="nw">production</code> の承認である。</p>
+<p>アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。人の承認で止まる所は、PoC では PR のマージ、AWS では <code class="nw">production</code> の承認である。AWS で止まるのは、承認する人を先に設定したときだけである（<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）。</p>
 <p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラのチームが、設計を写して IaC を書き、レビューと承認を通して反映する流れの図" style="width:100%;height:auto"></a></p>
 
 <p>図をクリックすると原寸で開く。</p>
@@ -385,32 +385,32 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="段">0 道具の確かめ</td>
 <td data-label="担当">リード</td>
-<td data-label="すること"><div class="cw"><code class="nw">tools/tool_check.py</code>。足りない道具は、人が承認した物だけ入れる</div></td>
+<td data-label="すること"><div class="cw xl"><code class="nw">tools/tool_check.py</code>。足りない道具は、人が承認した物だけ入れる</div></td>
 </tr>
 <tr>
 <td data-label="段">1 環境の設計</td>
 <td data-label="担当"><code class="nw">infra-architect</code></td>
-<td data-label="すること"><div class="cw">アプリのリポジトリのインフラ設計を写す</div></td>
+<td data-label="すること"><div class="cw xl">アプリのリポジトリのインフラ設計を写し、<code class="nw">tools/infra_check.py</code> を通す</div></td>
 </tr>
 <tr>
 <td data-label="段">2 IaC</td>
 <td data-label="担当"><code class="nw">iac-engineer</code></td>
-<td data-label="すること"><div class="cw"><code class="nw">envs/</code>・<code class="nw">modules/</code> を書き、<code class="nw">fmt</code>・<code class="nw">validate</code>・<code class="nw">tools/infra_check.py</code> を通す</div></td>
+<td data-label="すること"><div class="cw xl"><code class="nw">envs/</code>・<code class="nw">modules/</code> を書き、<code class="nw">fmt</code>・<code class="nw">validate</code> を通す</div></td>
 </tr>
 <tr>
 <td data-label="段">3 plan とレビュー</td>
 <td data-label="担当">workflow <code class="nw">infra-plan</code>・<code class="nw">infra-reviewer</code></td>
-<td data-label="すること"><div class="cw">plan を PR に出し、4 つの観点で採点する</div></td>
+<td data-label="すること"><div class="cw xl">plan を PR に出し、4 つの観点で採点する</div></td>
 </tr>
 <tr>
 <td data-label="段">4 反映</td>
 <td data-label="担当">workflow <code class="nw">infra-apply</code></td>
-<td data-label="すること"><div class="cw">PoC は main に入ると動く。AWS は <code class="nw">production</code> の承認の後に動く</div></td>
+<td data-label="すること"><div class="cw xl">PoC は main に入ると動く。AWS は、<code class="nw">production</code> に承認する人を設定してあれば、承認の後に動く。設定が無いと、変数がそろっていれば main に入るだけで動く</div></td>
 </tr>
 <tr>
 <td data-label="段">5 疎通と記録</td>
 <td data-label="担当"><code class="nw">deploy-engineer</code>・リード</td>
-<td data-label="すること"><div class="cw">動いているかを確かめ、アプリのリポジトリの環境の記録を直す PR を出す</div></td>
+<td data-label="すること"><div class="cw xl">動いているかを確かめ、アプリのリポジトリの環境の記録を直す PR を出す</div></td>
 </tr>
 </tbody>
 </table>
@@ -481,7 +481,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="環境">AWS</td>
 <td data-label="AI が進めるところ"><div class="cw">アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR）</div></td>
-<td data-label="人がやること"><div class="cw">environment <code class="nw">production</code> で承認する。環境の記録の PR をマージする</div></td>
+<td data-label="人がやること"><div class="cw">先に、<code class="nw">production</code> に承認する人を設定する。plan を読んで承認する。環境の記録の PR をマージする</div></td>
 </tr>
 </tbody>
 </table>

@@ -123,18 +123,18 @@
 4. 凍結の範囲を決める（全部か、feature ごと）。
 5. 設計の PR のブランチで承認の検査（`spec_check.py --release spec`。部分の凍結は `--features` に凍結する feature を付ける）を回し、エラーを 0 件にする。直し方は次の表。
 6. 通ったら `--record-gate spec/vN` でゲートの記録（`docs/00-project/gate-log.yaml`）を足し、同じ PR に push してからマージする。記録の後に設計を直したら、5 からやり直す。
-7. Actions の `spec-release` を、版の番号を入れて実行する。部分の凍結は `features` に feature の名前を入れる。
+7. PM と業務の担当の承認を受けて、Actions の `spec-release` を、版の番号を入れて実行する。部分の凍結は `features` に feature の名前を入れる。
 
 </div>
+
+```claude 案件のリポジトリ
+進めて
+```
 
 | エラーの行の「優先度」 | すること |
 |---|---|
 | 高・— | 直す。残す理由では通らない |
 | 中 | 直す。直さないなら、残す理由を `docs/00-project/check-waivers.yaml` に書く |
-
-```claude 案件のリポジトリ
-進めて
-```
 
 残す理由の例。番号と場所は、出力の「検査」と「場所」を写す。
 
@@ -172,10 +172,12 @@ uv run python tools/spec_check.py --release spec
 uv run python tools/spec_check.py --release spec --record-gate spec/v1
 git add docs/00-project/gate-log.yaml
 git commit -m "docs: 設計の承認の記録（spec/v1）"
-git push
+git push origin HEAD
 ```
 
-push したら、GitHub の PR の画面で「Ready for review」を押し、マージする。
+PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを見る。無いままマージすると、承認の記録が `main` に入らない。あれば「Ready for review」を押し、マージする。
+
+PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。
 
 ```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1

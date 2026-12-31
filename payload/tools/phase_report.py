@@ -24,6 +24,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import change_log as CL  # noqa: E402
 import customer_words as CW  # noqa: E402
 import doc_style as ST  # noqa: E402
+import id_shapes  # noqa: E402
 import phase_close as PC  # noqa: E402
 import plan_review as PV  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
@@ -31,7 +32,7 @@ from intake import append_rows, set_fields  # noqa: E402
 LEAD = "{name}を終えてよいかを決めるための報告である。"
 TEXTS = {   # 条件の check → 客先に見せる文
     "ゲートの記録": "フェーズの終わりの確かめを行った",
-    "PR": "成果物の変更が、すべて取り込まれている",
+    PC.PULLED: "成果物の変更が、すべて取り込まれている",
     "問合せ": "未回答の問合せが無い",
     "課題": "残る課題に、担当と期限がある",
     "WBS": "作業がすべて終わっている",
@@ -41,19 +42,18 @@ TEXTS = {   # 条件の check → 客先に見せる文
     "計画の見直し": "次のフェーズの前に、計画を見直した",
 }
 SHORT = {   # まとめの文で、満たさない条件を言う形（{left} は残りの数）
-    "ゲートの記録": "フェーズの終わりの確かめ", "PR": "成果物の変更の取り込み", "問合せ": "未回答の問合せ {left}", "課題": "担当か期限の無い課題 {left}",
+    "ゲートの記録": "フェーズの終わりの確かめ", PC.PULLED: "成果物の変更の取り込み", "問合せ": "未回答の問合せ {left}", "課題": "担当か期限の無い課題 {left}",
     "WBS": "終わっていない作業 {left}", "取り決め": "合意されていない取り決め {left}", "成果物": "レビューの終わっていない成果物 {left}",
     "予定と実績": "見直しの線を越えた遅れ", "計画の見直し": "計画の見直し",
 }
 MET, UNMET, UNKNOWN, OUT = PC.RESULTS
 NOT_YET = "（まだ書いていない）"
-INNER = re.compile(r"単金|単価|利益率|粗利|原価|人日|人月|(?<![A-Za-z])(?:AI|PR)(?![A-Za-z])")
 _s = PC._s
 
 
 def forbidden(text: str, root: pathlib.Path | None = None) -> list[str]:
     """客先に出せない語（社内の値と、作り方の語）。"""
-    return sorted({*CW.find(text, root), *INNER.findall(text)})
+    return CW.decision_words(text, root)
 
 
 # ---------------------------------------------------------------- 数える
@@ -140,7 +140,7 @@ def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tupl
     gate = next((g for g in PC._load(root, PC.GATE_LOG).get("gates") or [] if isinstance(g, dict) and _s(g.get("version")) == _s(phase.get("gate"))), {})
     out["ゲートの記録"] = {MET: (MET, "0 件", f"{_s(gate.get('date'))} に行った" if _s(gate.get("date")) else "行った記録がある"),
                       UNMET: (UNMET, "1 件", "行った記録が無い")}.get(res["ゲートの記録"], (OUT, "—", "このフェーズでは行わない"))
-    out["PR"] = {MET: (MET, "0 件", "取り込んだ"), UNMET: (UNMET, "1 件", "まだ取り込まれていない")}.get(res["PR"], (UNKNOWN, "—", "取り込みを確かめていない"))
+    out[PC.PULLED] = {MET: (MET, "0 件", "取り込んだ"), UNMET: (UNMET, "1 件", "まだ取り込まれていない")}.get(res[PC.PULLED], (UNKNOWN, "—", "取り込みを確かめていない"))
     asked = a["open_inquiries"] - inner
     where = f"下の「持ち越し 1{f'〜{asked}' if asked > 1 else ''}」" if asked else ""
     own = (f"ほかの {inner} 件は、" if asked else f"{inner} 件とも、" if inner > 1 else "") + "開発側の中で答える" if inner else ""
@@ -236,7 +236,7 @@ def write(root: pathlib.Path, pid: str, pr: int | None = None, today: dt.date | 
     empty = [n for k, n in (("asks", "決めてほしいこと（asks）"), ("lessons", "次に生かすこと（lessons）")) if not r.get(k)]
     if empty:
         print(f"report: まだ空の欄: {'・'.join(empty)}。人が書く")
-    if refs := [_s(x.get("ref")) for x in r["carried"] if re.search(r"(?<![A-Za-z])[A-Z]{2,4}-\d", _s(x.get("text")))]:
+    if refs := [_s(x.get("ref")) for x in r["carried"] if id_shapes.TEXT_RE.search(_s(x.get("text")))]:
         print(f"report: 持ち越す物の文に番号が残る行がある（{'・'.join(refs)}）。carried の text を、番号の無い短い言い方に直す")
     if bad := forbidden(_text(_groups(row, r)), root):
         print(f"report: 客先に出せない語がある（{'・'.join(bad)}）。言い換えるまで、シートは作らない")

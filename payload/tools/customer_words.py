@@ -40,7 +40,7 @@ TEAM_SOURCES = (("docs/01-requirements/02-business/stakeholders.yaml", "items", 
 @functools.lru_cache(maxsize=None)
 def _patterns(path: pathlib.Path) -> dict[str, re.Pattern]:
     groups = yaml.safe_load(path.read_text(encoding="utf-8"))
-    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition", "overview") if k in groups}
+    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition", "decision", "overview") if k in groups}
     words["team"] = list(groups["all"].get(TEAMS) or [])
     words["broken"] = [w for ws in (groups.get("broken") or {}).values() for w in ws]
     return {k: re.compile("|".join(f"(?:{w})" for w in ws) or r"(?!)") for k, ws in words.items()}
@@ -116,6 +116,12 @@ def project_words(root: pathlib.Path | None) -> tuple[re.Pattern | None, re.Patt
     except OSError:
         st = None
     return _project_words(path, st.st_mtime_ns, st.st_size) if st else (None, None)
+
+
+def decision_words(text: str, root: pathlib.Path | None = None) -> list[str]:
+    """発注元が承認する 1 枚に出せない語: 客先に出せない語の全部と、社内の値（単金・利益率・工数など）・開発の手順の語。"""
+    rx = _pats(root).get("decision") or _patterns(HERE / FILE)["decision"]
+    return sorted({*find(text, root), *(m.group(0) for m in rx.finditer(str(text)))})
 
 
 def overview_words(text: str, root: pathlib.Path | None = None) -> list[str]:

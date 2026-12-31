@@ -516,8 +516,12 @@ def crossed(root: pathlib.Path, today: dt.date) -> list[tuple[str, str]]:
 
 
 def _check_drift(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
+    import tailor
     now, wait = current(root), _open(root)
     ref = copy_of(root, wait.get("version")) if wait else base
+    # 目録の同期で増えただけの成果物は、人が作ると決める（テーラリング）までは計画の違いに数えない
+    chosen = {did for did, row in tailor.rows(_load(root / tailor.FILE), "items", "doc").items() if tailor.decided(row)}
+    now["documents"] = {k: v for k, v in now["documents"].items() if k in (ref.get("documents") or {}) or k in chosen}
     moved = [k for k in AGREED if (ref.get(k) or None) != (now[k] or None)]
     if not moved:
         return []

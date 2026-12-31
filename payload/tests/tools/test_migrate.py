@@ -42,19 +42,26 @@ def test_土台は前の構成の全部のファイルを作り_移す先は_1_�
 def test_土台の台帳は同じ中身を_1_回だけ作り_案件ごとに別のファイルで置く(tmp_path, monkeypatch):
     """台帳を作るのに 1 冊で約 1 秒かかる。案件ごとに作り直すと、このファイルだけで CI の 1 組の時間を決めてしまう。"""
     import review_sheet
-    made, real = [], review_sheet.build
+    made = []
+
+    def build(p, d, people, lists, today, internal):
+        made.append((d["id"], internal))
+        p.write_text(f"{d} {people} {lists} {today} {internal}", encoding="utf-8")
     monkeypatch.setattr(C, "_LEDGERS", {})
-    monkeypatch.setattr(review_sheet, "build", lambda p, d, *a, **k: made.append((d["id"], k["internal"])) or real(p, d, *a, **k))
-    one = C.legacy_case(tmp_path / "1")
-    flat_case(tmp_path / "2")
-    assert len(made) == len(set(made)) > 5
-    old = "10-pm/_review/" + next(p.name for p in sorted((one / "deliverables/10-pm/_review").glob("*.xlsx")) if "集計" not in p.name)
-    (did, internal), again = next((d, i) for d, i in made if d in old and i == review_sheet.is_internal(one / "deliverables" / old)), tmp_path / "again.xlsx"
-    real(again, {"id": did, "name": did}, [], None, C.TODAY, internal=internal)
-    assert (one / "deliverables" / old).read_bytes() == again.read_bytes()   # 使い回した物は、そのつど作った物と同じ
+    monkeypatch.setattr(review_sheet, "build", build)
+
+    def ledgers(root):
+        return {p: p.read_text(encoding="utf-8") for d in ("_review", "_レビュー") for p in root.rglob(f"{d}/**/*.xlsx") if "集計" not in p.name}
+    one, two = C.legacy_case(tmp_path / "1"), flat_case(tmp_path / "2")
+    assert len(ledgers(two)) > len(ledgers(one)) == 2 * (len(C.TEMPLATES) + len(C.RECEIVED))
+    assert len(made) == len(set(made)) < len(ledgers(one))
+    for p, body in {**ledgers(one), **ledgers(two)}.items():   # どの台帳も、そのファイルの ID と、社内の台帳かに合う中身
+        did = re.search(r"DOC-(?!P15)[A-Z]\d+", p.name).group(0)
+        assert body == f"{ {'id': did, 'name': did} } [] None {C.TODAY} {review_sheet.is_internal(p)}", p
+    first = min(ledgers(one))
+    first.write_text("書き換えた", encoding="utf-8")   # 1 つの案件で書き換えても、ほかの案件に響かない
     three = C.legacy_case(tmp_path / "3")
-    (one / "deliverables" / old).write_bytes(b"x")   # 1 つの案件で書き換えても、ほかの案件に響かない
-    assert (three / "deliverables" / old).read_bytes() == again.read_bytes()
+    assert (three / first.relative_to(one)).read_text(encoding="utf-8") != "書き換えた"
 
 
 def test_全部を新しい置き場所に移し_中身は変えない(tmp_path):

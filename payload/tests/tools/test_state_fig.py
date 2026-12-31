@@ -342,6 +342,7 @@ def test_遷移の無い対象は箱だけの図にし_書くよう知らせる(
     assert sh["lines"] == sh["marks"] == sh["labels"] == [] and hits(sh) == []
     assert any(n["kind"] == "遷移無し" and "transitions" in n["text"] for n in m["notes"])
     assert "まだ" in SF.lead(m, sh)
+    assert SF.heading(m, sh) == "見積の状態"      # 流れが決まっていないので「〜から〜まで」と書かない
     many = model({"of": "見積", "order": [f"状態{i}" for i in range(20)]})
     got = SF.sheets(many, W, H)
     assert whole_text(many, got) == []
@@ -526,6 +527,9 @@ def test_入り切らない対象があっても_原本の対象が全部スラ�
     assert ["確定", "完了", "終えた", "—"] in cells
     said = "\n".join(x.text_frame.text for s in prs.slides for x in s.shapes if x.has_text_frame)
     assert "続きは表" not in said
+    for of, want in (("見積", False), ("納品", False), ("受注", True)):      # 遷移が無い対象は、Excel の「状態」のシートに行が無いので案内しない
+        [sl] = [s for s in prs.slides if s.shapes.title.text.startswith(f"{of}の状態")]
+        assert ("「状態」のシート" in "".join(x.text_frame.text for x in sl.shapes if x.has_text_frame)) is want, of
     assert rs.check_pptx(path, toc=False) == []
 
 

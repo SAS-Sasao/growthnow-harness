@@ -54,9 +54,6 @@ def anchor_per(c1: int, c2: int) -> float:
     return sum(ANCHOR_WIDTHS[c1 - 1:c2]) / 2 * 1.15
 
 
-ANCHOR_LISTS = ("支える作業", "誰が")   # 1 行に 1 つずつ並べる項目（行の終わりが文の終わりでないので、改行の検査の対象にしない）
-
-
 def item_parts(kind: str) -> dict[tuple[int, int], float | None]:
     """1 件 1 行のシートの種類（items・anchor）ごとの {(左の列, 右の列): 1 行の全角の字数}。書く側と検査（visual_check）が同じ値を使う。"""
     if kind == "anchor":

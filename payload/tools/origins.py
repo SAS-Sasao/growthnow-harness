@@ -184,12 +184,15 @@ def excel(ws, row: int, items: list[Item]) -> int:
     """row の行から表を書く。返すのは最後の行。項目の章と名前は全部の行に書き、2 行目からは薄い字（doc_style.excel_repeat_labels）。"""
     from openpyxl.styles import Alignment, Font
     from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.page import PageMargins
 
     import doc_layout as DL
     import doc_style as ST
     last_col = get_column_letter(len(HEADS))
-    for c, w in enumerate(WIDTHS, 1):
-        ws.column_dimensions[get_column_letter(c)].width = w
+    for c, w in enumerate(WIDTHS, 1):   # WIDTHS は 1 単位 = 7px の幅。本の標準の字の数字幅が違っても、紙の上の幅を同じにする
+        ws.column_dimensions[get_column_letter(c)].width = round(w * 7 / DL.digit_px(ws), 2)
+    ws.page_margins = PageMargins(left=0.5, right=0.5, top=0.55, bottom=0.8)
+    ws.oddFooter.center.text = "&P / &N"
     title = ws.cell(row=row, column=1, value=TITLE)
     ST.excel_title(title)
     note = ws.cell(row=row + 1, column=1, value=lead(items))
@@ -242,7 +245,8 @@ def html(items: list[Item]) -> str:
     for chapter, name, rows in items:
         for k, (place, rid, summary, day) in enumerate(rows):
             cls = "rep" if k else "item"
-            cells = [(cls, chapter), (cls, name), ("", place), ("c-id", rid), ("", summary), ("", day)]
+            # c-short は折り返さない（原本の改行の所だけで折る）。任せると日付や文書の名前が字の途中で割れる
+            cells = [(f"{cls} c-short", chapter), (cls, name), ("c-short", place), ("c-id", rid), ("", summary), ("c-short", day)]
             body.append('<tbody class="rec"><tr>' + "".join(
                 f'<td class="{c}" data-label="{esc(h)}">{br(v)}</td>' for h, (c, v) in zip(HEADS, cells)) + "</tr></tbody>")
     n = len(body)

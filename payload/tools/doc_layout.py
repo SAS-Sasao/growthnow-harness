@@ -144,9 +144,14 @@ def text_lines(text: str, width_pt: float, size_pt: float) -> int:
     return n
 
 
+def digit_px(ws) -> int:
+    """列幅 1 の画素数（本の標準の字の数字 1 つ分）。自前の字体のブック用。"""
+    return max(1, round(DIGIT_EM * float(ws.parent._fonts[0].sz or 10) * 96 / 72))
+
+
 def text_width_pt(ws, width_chars: float, indent: float = 0) -> float:
     """列幅 width_chars（Excel の単位）のうち、折り返しの見積もりで字に使える幅（pt）。自前の字体のブック用。"""
-    digit = max(1, round(DIGIT_EM * float(ws.parent._fonts[0].sz or 10) * 96 / 72))
+    digit = digit_px(ws)
     return max(1.0, ((width_chars * digit - CELL_PAD_PX) * 0.75 - indent * INDENT_PT) * WRAP_SAFETY)
 
 

@@ -3,15 +3,20 @@
 - 第 1 版: 画面 24・機能 26 の前提で契約した計画。2027-03-05 に双方が承認した
 - 第 2 版: 要件定義の終わりに画面 35・機能 31 に増え、実装の人を 3 名足す案。承認はまだ
 """
+import contextlib
 import datetime as dt
 import pathlib
 import shutil
 
 import yaml
 
+import doc_style as ST
 import plan_review as PV
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+FIXTURES = pathlib.Path(__file__).resolve().parent / "fixtures"
+CATALOG = FIXTURES / "replan-documents.yaml"   # 試験だけの目録と体裁。案件が自分の物を直しても、試験は変わらない
+STYLE = FIXTURES / "replan-style.yaml"
 PLAN = "docs/01-requirements/04-plan/plan.yaml"
 EST = "docs/01-requirements/04-plan/estimate.yaml"
 RISKS = "docs/01-requirements/04-plan/risks.yaml"
@@ -29,6 +34,23 @@ COST_2 = {"2": 55400, "3": 32588, "5": 36834, "6": 8793, "8": 9742, "13": 30605}
 
 def read(root, rel):
     return yaml.safe_load((root / rel).read_text(encoding="utf-8"))
+
+
+def doc(did: str) -> dict:
+    """試験の目録の 1 件。"""
+    return next(d for d in yaml.safe_load(CATALOG.read_text(encoding="utf-8"))["documents"] if d["id"] == did)
+
+
+@contextlib.contextmanager
+def own_style():
+    """体裁を、試験だけの写しで当てる。"""
+    was, ST.STYLE = ST.STYLE, STYLE
+    ST.load.cache_clear()
+    try:
+        yield
+    finally:
+        ST.STYLE = was
+        ST.load.cache_clear()
 
 
 def write(root, rel, data):
@@ -97,7 +119,7 @@ def scope_of(screens: int, functions: int) -> dict:
 def make(root: pathlib.Path, approved: bool = True) -> pathlib.Path:
     """第 1 版の計画の PJ。approved なら、契約の計画を双方が承認した所まで進める。"""
     (root / "docs").mkdir(parents=True, exist_ok=True)
-    shutil.copy(ROOT / "docs/documents.yaml", root / "docs/documents.yaml")
+    shutil.copy(CATALOG, root / "docs/documents.yaml")
     apply_plan(root, False)
     write(root, FR, scope_of(24, 26))
     assert PV.init(root) == 0

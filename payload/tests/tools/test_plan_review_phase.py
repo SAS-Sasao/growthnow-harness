@@ -117,6 +117,25 @@ def test_成果物の条件は_このフェーズの文書の指摘の残りで�
     assert "方式設計書" not in result(root, "成果物")[1]
 
 
+def _at(root, i, name, **phase):
+    plan = C.read(root, C.PLAN)
+    p = {**plan["master_schedule"]["phases"][i], **phase}
+    return PC.assess(root, plan, p, today=D("2027-05-28"))["results"][name]
+
+
+def test_レビューする成果物の無いフェーズは対象外で_未確認と分ける(root):
+    assert _at(root, 2, "成果物") == ("対象外", "このフェーズには、レビュー指摘表で確かめる成果物が無い")   # 実装
+    assert _at(root, 0, "成果物")[0] == "未確認"
+    for name in ("設計・実装", "設計／実装", "設計と実装", "設計"):                # 束ねた名前でも、基本設計の成果物を見落とさない
+        assert _at(root, 1, "成果物", name=name)[0] == "未確認", name
+
+
+def test_取り下げた見直しは_完了の条件の記録に数えない(root):
+    C.second(root)
+    PV.withdraw(root, "2", "ステアリング会議", "2027-06-03", "費用が合わない")
+    assert result(root, "計画の見直し")[0] == "満たさない"
+
+
 def test_終えた指摘のうち_学ぶ仕組みに渡していない物を出す(root, capsys):
     _ledger(root, "DOC-R01", "業務要件定義書", [{**ROW, "status": "完了"}, {**ROW, "no": 2, "what": "用語が文書で違う", "status": "完了"}])
     PC.init(root, False)

@@ -11,7 +11,15 @@ import doc_style as ST
 import plan_review as PV
 import replan_case as C
 
-DOC = next(d for d in C.read(C.ROOT, "docs/documents.yaml")["documents"] if d["id"] == "DOC-P21")
+DOC = C.doc("DOC-P21")
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _style():
+    with C.own_style():
+        yield
+
+
 
 # 見本の「第 2 版の差」（字の折り返しは除く）。A 列は節、B〜F は番号と中身
 MOCK = """
@@ -144,7 +152,7 @@ def test_承認が進むと_人と日と締結日が入り_前の版の差も残
     PV.sign(root, "2", "2027-06-11")
     got = lines(build(root, tmp_path)["2.第 2 版の差"])
     assert got[-2:] == ["|承認 1|受託側|開発側の PM|2027-06-04|要（変更契約の締結日: 2027-06-11）", "|承認 2|発注元（ステアリング会議）|決裁者|2027-06-04|同上"]
-    assert "後: 第 2 版（2027-06-11 に承認）" in got[2]
+    assert "後: 第 2 版（2027-06-04 に承認・2027-06-11 に締結）" in got[2]   # 承認の日は、一覧と承認の欄と同じ日にする
     plan = C.read(root, C.PLAN)
     plan["milestones"][-1]["date"] = "2028-01-18"
     C.write(root, C.PLAN, plan)
@@ -154,7 +162,7 @@ def test_承認が進むと_人と日と締結日が入り_前の版の差も残
     assert lines(wb["2.第 2 版の差"])[6:] == got[6:]                  # 第 2 版の差は、第 3 版を起こしても変わらない
     third = lines(wb["3.第 3 版の差"])
     assert third[1] == "見直しのきっかけ|変更（CR-002）。稼働の日を 1 週間後ろへずらす。"
-    assert third[2].startswith("比べる計画|前: 第 2 版（2027-06-11 に要件定義の終わりの見直しで承認）。後: 第 3 版（この案）。")
+    assert third[2].startswith("比べる計画|前: 第 2 版（2027-06-04 に要件定義の終わりの見直しで承認・2027-06-11 に締結）。後: 第 3 版（この案）。")
     assert "|日程 1|稼働|2028-01-11|2028-01-18|1 週間遅らせる" in third
     assert "|範囲 —|変わらない|—|—|—" in third and "|案 —|—|—|—|—" in third
 
@@ -165,6 +173,15 @@ def test_変えない見直しは一覧だけに出る(two, tmp_path):
     wb = build(root, tmp_path)
     assert [flat(c.value) for c in wb["1.見直しの一覧"][7]] == ["—", "設計の終わり", "変えない（増減なし）", "", "", "確認待ち"]
     assert [n for n in wb.sheetnames if "の差" in n] == ["2.第 2 版の差"]
+
+
+def test_取り下げた案は_一覧に日と理由が残り_差のシートは作らない(two, tmp_path):
+    root = copied(two, tmp_path)
+    PV.approve(root, "2", "受託側", "開発側の PM", "2027-06-02")
+    PV.withdraw(root, "2", "開発側の PM", "2027-06-03", "稼働の日を直す")
+    wb = build(root, tmp_path)
+    assert [flat(c.value) for c in wb["1.見直しの一覧"][6]] == ["第 2 版", "要件定義の終わり", "2027-06-03 に取り下げた（稼働の日を直す）", "2027-06-02", "", "取り下げ"]
+    assert [n for n in wb.sheetnames if "の差" in n] == []
 
 
 def test_人数の欄が無い案件は_原本に無いと出る(two, tmp_path):

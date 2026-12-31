@@ -18,7 +18,15 @@ import revisions
 from test_plan_review_phase import ROW, _ledger
 from test_plan_review_sheet import flat, lines
 
-DOC = next(d for d in C.read(C.ROOT, "docs/documents.yaml")["documents"] if d["id"] == "DOC-P16")
+DOC = C.doc("DOC-P16")
+
+
+@pytest.fixture(autouse=True, scope="module")
+def _style():
+    with C.own_style():
+        yield
+
+
 END = dt.date(2027, 5, 31)
 INQ = {"items": [
     {"id": "INQ-001", "question": "請求書の宛名は、医療機関と本部のどちらですか？ 本部のときは締めの日も教えてください。", "status": "送付済", "stage": "要件",
@@ -364,3 +372,19 @@ def test_報告の写しは_番号から名前を引く表に入らない(root):
     assert r["documents"][0]["doc"] == "DOC-R01" and names() == before
     walk = lambda x: [y for v in (x.values() if isinstance(x, dict) else x) if isinstance(v, (dict, list)) for y in walk(v)] + ([x] if isinstance(x, dict) else [])   # noqa: E731
     assert [x["id"] for x in walk(r) if "id" in x] == ["PH-2"] and "name" not in r
+
+
+def test_レビューする成果物の無いフェーズの報告は_対象外と出し_未確認にしない(root, tmp_path):
+    r = report(root, pid="PH-5")
+    assert of(r, "成果物") == ("対象外", "—", "このフェーズには、レビューする成果物が無い") and r["documents"] == []
+
+
+def test_同じ名前の区切りは_それぞれの予定と実績を出す(root):
+    plan = C.read(root, C.PLAN)
+    plan["milestones"] += [{"name": "中間報告", "date": "2027-04-09", "actual": "2027-04-12"}, {"name": "中間報告", "date": "2027-05-14", "actual": "2027-05-14"}]
+    C.write(root, C.PLAN, plan)
+    PV.propose(root, trigger="範囲か体制の変化", reason="報告を足した", today=dt.date(2027, 3, 8))
+    C.human(root, "2", contract_change="不要")
+    for side in ("受託側", "発注元"):
+        assert PV.approve(root, "2", side, "人", "2027-03-09") == 0
+    assert [(x["plan"], x["actual"], x["late"]) for x in report(root)["schedule"] if x["item"] == "中間報告"] == [("2027-04-09", "2027-04-12", 1), ("2027-05-14", "2027-05-14", 0)]

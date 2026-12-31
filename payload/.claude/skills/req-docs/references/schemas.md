@@ -117,15 +117,15 @@ conditions:
   # result は 満たす / 満たさない / 未確認 / 対象外
 reports:                     # 任意。フェーズ完了の報告（report PH-n が作る。作ったフェーズだけ、台帳の Excel に 1 枚足される）
   - id: PH-2
-    written_on: "2027-05-31" # 数えた日（道具が書く）
+    written_on: "2027-05-31" # 数えた日（道具が書く。conditions から carried までも道具が数えて書き、数えられない物は 未確認）
     asks:                    # 決めてほしいこと（人が書く）
       - {ask: 残る問合せを設計へ持ち越して、要件定義を終えるか, proposal: 終える, otherwise: 設計の始まりが遅れる, due: "2027-06-04"}
-    conditions:              # ここから carried まで、道具が数えて書く。数えられない物は 未確認
+    conditions:
       - {check: 問合せ, text: 未回答の問合せが無い, result: 満たさない, left: 1 件, evidence: 下の「持ち越し 1」}
     schedule:                # note（理由）だけ人が書く
       - {item: 要件の承認, plan: "2027-05-28", actual: "2027-05-28", late: 0, note: ""}
     documents:
-      - {id: DOC-R01, name: 業務要件定義書, version: v1, total: 14, open: 0, approved_on: "2027-05-26"}
+      - {doc: DOC-R01, name: 業務要件定義書, version: v1, total: 14, open: 0, approved_on: "2027-05-26"}
     carried:                 # text（短い言い方）と otherwise（間に合わないと困ること）は人が直してよい
       - {ref: INQ-001, text: 請求書の宛名をどちらにするか, owner: 発注元, due: "2027-06-11", otherwise: 請求書の設計が始められない}
     lessons:                 # 次に生かすこと（人が書く）

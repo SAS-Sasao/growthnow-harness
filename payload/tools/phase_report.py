@@ -72,7 +72,8 @@ def _approved_version(root: pathlib.Path, d: dict, recs: list[dict] | None) -> t
 
 
 def _documents(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[list[dict], tuple[str, str, str]]:
-    """成果物の行と、条件「成果物」の (結果, 残り, 根拠)。レビューの記録の無い成果物は 1 行にまとめる。"""
+    """成果物の行と、条件「成果物」の (結果, 残り, 根拠)。レビューの記録の無い成果物は 1 行にまとめる。
+    行の番号は doc に書く（id と name を持つ行は、ほかの文書に出す名前の元になるため、写しには使わない）。"""
     import revisions as RV
     docs, data = PC._reviews(root, phase, today)
     try:
@@ -84,11 +85,11 @@ def _documents(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[list[di
     for d in docs:
         if (did := _s(d["id"])) in verdict:
             ver, on = _approved_version(root, d, recs)
-            rows.append({"id": did, "name": _s(d.get("name")), "version": ver, "total": count[did]["total"], "open": count[did]["open"], "approved_on": on})
+            rows.append({"doc": did, "name": _s(d.get("name")), "version": ver, "total": count[did]["total"], "open": count[did]["open"], "approved_on": on})
     rest, total = len(docs) - len(rows), sum(r["total"] for r in rows)
-    bad = [r for r in rows if verdict[r["id"]] != MET]
+    bad = [r for r in rows if verdict[r["doc"]] != MET]
     if rest:
-        rows.append({"id": "", "name": f"ほかの成果物 {rest} 種" if len(rows) else f"このフェーズの成果物 {rest} 種", "version": UNKNOWN, "total": "", "open": "", "approved_on": ""})
+        rows.append({"doc": "", "name": f"ほかの成果物 {rest} 種" if len(rows) else f"このフェーズの成果物 {rest} 種", "version": UNKNOWN, "total": "", "open": "", "approved_on": ""})
     if bad:
         return rows, (UNMET, f"{len(bad)} 件", f"{'・'.join(r['name'] for r in bad[:3])}のレビューが終わっていない")
     if rest or not docs:

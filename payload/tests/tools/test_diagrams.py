@@ -362,6 +362,9 @@ def test_試しの原本で全部の図が描ける():
             continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
+        if k == "screen_map":                    # 画面と使う人の表（2026-12-26。線の図でなく表の図）
+            assert '<figure class="fig"' in html and html.count("<table") >= 2 and "https://" not in html
+            continue
         _check_fig(html)
     for bp in dg._items(data["business-requirements"], "processes"):
         if bp.get("id") in ("BP-01", "BP-02"):

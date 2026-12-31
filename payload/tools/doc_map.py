@@ -23,12 +23,10 @@
 """
 from __future__ import annotations
 
-import functools
 import pathlib
 import re
 import unicodedata
 
-import line_breaks as LB
 import tailor
 
 CROSS = "横断"
@@ -81,12 +79,7 @@ def text_w(s: str, pt: float) -> float:
 
 
 def wrap(s: str, width: float, pt: float) -> list[str]:
-    """箱の幅で折り返す（切らない）。日本語も英数も、語の途中では折らない。"""
-    return LB.mend(str(s), by_width(s, width, pt), width, functools.partial(text_w, pt=pt), f"doc_map:{pt}") or [""]
-
-
-def by_width(s: str, width: float, pt: float) -> list[str]:
-    """字の幅だけで折った行。関連図の格子（doc_map_grid.py）が、箱の高さになる行の数を数えるのに使う（切れ目は格子が語の辞書で選び直す）。"""
+    """箱の幅で折り返す（切らない）。英数の語の途中では折らない。"""
     out, cur, w = [], "", 0.0
     toks = re.findall(r"（[^（）]{1,6}）|[A-Za-z0-9][A-Za-z0-9.\-_/]*|.", str(s))   # 短い括弧書き（「（8 種）」など）は途中で折らない
     for tok in [c for t in toks for c in ([t] if text_w(t, pt) <= width else t)]:   # 1 行に入らない語は、はみ出させずに途中で折る

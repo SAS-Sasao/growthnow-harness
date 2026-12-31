@@ -24,12 +24,26 @@ def links(name: str) -> list[ET.Element]:
     return [el for el in root.iter() if el.tag.endswith("}a")]
 
 
-def test_入口は_何の頁か_要点_図_頁の説明の順に並ぶ(main):
-    marks = ["<h1>", 'class="lead"', 'class="points"', 'class="maps"', 'class="guide-list"', "作る人・オーナー向け</h2>"]
+def test_入口は_何の手引きかの_1_文のすぐ後に図が来る(main):
+    """読む頁を選ぶ所なので、開いた 1 画面目に図を見せる。図の前に置くのは、題・1 文・図の見出しだけ。"""
+    marks = ["<h1>", 'class="lead"', 'class="pick"', 'class="maps"', 'class="guide-list"', "作る人・オーナー向け</h2>"]
     at = [main.index(m) for m in marks]
     assert at == sorted(at)
-    points = main[at[2] : main.index("</ul>", at[2])]
-    assert 1 <= points.count("<li>") <= 3
+    before = main[: at[3]]
+    assert len(re.findall(r"<(?:h[1-6]|p|ul|ol|table)\b", before)) == 4, before   # 題・1 文・図の見出し・押し方の 1 文
+    assert "<ul" not in before
+
+
+def test_実行手順書の場面は_終わりが分かり_場面の表へ戻れる():
+    text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
+    body = text[text.index("\n## PM 向け\n") : text.index("\n## 止まった・エラーが出た\n")]
+    scenes = re.split(r"\n### ", body)[1:]
+    assert len(scenes) == 10
+    table = text[text.index("\n## 場面から探す\n") : text.index("\n## 自動でやることと人が確かめること\n")]
+    assert table.count("](#s-") == len(scenes) + 1   # 場面ごとに 1 行と、ほかの頁にある手順
+    for scene in scenes:
+        tail = re.sub(r"\n## .*", "", scene, flags=re.S).rstrip()
+        assert tail.endswith('<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>'), scene[:30]
 
 
 def test_頁へのリンクは_図の外では_1_回だけ(main):

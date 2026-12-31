@@ -115,8 +115,7 @@ OWN = r"project\.yaml|pyproject\.toml|\.gitignore|\.mcp\.json|CODEOWNERS|(?<![\w
 READS_OWN = re.compile(rf"""(?:\b(?:ROOT|PAYLOAD|REPO)|parents\[2\]\)?)\s*/\s*f?["'](?:{OWN})|\btext\(["'](?:{OWN})|\(ROOT / d\)|for d in \([^)]*["']docs["']""")
 KNOWN = {"test_雛形の案件の設定は_範囲が空", "test_ひな形の_project_yaml_の既定は_local", "test_ひな形の設定はモードが_local_で_新しい旗は無い",
          "test_配る_project_yaml_の既定は源なしで_例だけを書く", "test_ひな形の_gitignore_は_tmp_を入れない", "test_数え方に枚と行と節を並べない",
-         "test_段のタグを_pytest_の目印に登録する", "test_案件の様式の手引きに_段を決める項目_phase_と_test_level_を書く",
-         "test_シナリオ7_PJ運営ガイドラインの初版は社内向けHTMLでツールと文書の置き場所と議事録の章を持つ"}
+         "test_段のタグを_pytest_の目印に登録する", "test_案件の様式の手引きに_段を決める項目_phase_と_test_level_を書く"}
 
 
 def reads_own_files(files) -> dict[str, str]:

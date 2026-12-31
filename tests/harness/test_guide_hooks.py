@@ -15,8 +15,9 @@ def wired(payload: str) -> dict[str, set[str]]:
     for event, groups in json.loads((ROOT / payload / ".claude/settings.json").read_text())["hooks"].items():
         for group in groups:
             for hook in group["hooks"]:
-                for name in re.findall(r"hooks/(\w+)\.py", json.dumps(hook)):
+                for name in re.findall(r"hooks/run\.sh (\w+)\.py", hook["command"]):
                     out.setdefault(name, set()).add(event)
+    assert out, f"{payload} の settings.json から hooks を 1 本も読めない"
     return out
 
 

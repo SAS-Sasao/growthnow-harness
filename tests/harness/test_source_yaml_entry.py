@@ -49,7 +49,10 @@ def test_PyYAML_を直に読み込むのは_入口と_理由を書いた所だ�
 
 
 @pytest.mark.parametrize("text", ["import yaml\n", "from yaml import safe_load\n", "def f():\n    import yaml as y\n", "import ruamel.yaml\n",
-                                  "import importlib\ny = importlib.import_module('yaml')\n"])
+                                  "import importlib\ny = importlib.import_module('yaml')\n",
+                                  "import os, yaml\n", "import os, \\\n    yaml\n", "import  yaml.nodes as n\n", "import os; import yaml\n",
+                                  "from  yaml.nodes  import Node\n", "from \\\n  yaml import load\n", "import source_yaml as yaml, yaml as y\n",
+                                  "from _yaml import (\n    CParser)\n", "y = __import__('yaml')\n", "y = __import__(\n    'ya' 'ml')\n"])
 def test_直の読み込みはどの書き方でも見つける(text):
     assert uses_pyyaml(text)
     assert not uses_pyyaml("import source_yaml as yaml\nyaml.safe_load('a: 1')\n")

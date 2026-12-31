@@ -29,6 +29,8 @@ LISTS = {
     "担当のモデルの表": ("tests/harness/test_agent_models.py", "test_no_agent_is_missing_from_table"),
     "手順書の頁の表": ("tests/harness/test_build_docs.py", "test_every_md_is_in_the_page_table"),
     "方法の頁": ("tests/harness/test_methods_pages.py", "test_方法の台帳と出典の一覧の頁は台帳から作ったものと同じ"),
+    "成果物の関連の図の線": ("payload/tests/tools/test_doc_map_fit.py", "test_同梱の目録のどの箱にも線があるか_下の帯にある"),
+    "この見張り": ("tests/harness/test_listing_marks.py", "test_一覧の検査らしいテストには_印か_除いた理由がある"),
     "YAML を直に読む所": ("tests/harness/test_source_yaml_entry.py", "test_PyYAML_を直に読み込むのは_入口と_理由を書いた所だけ"),
 }
 # 拾うが印を付けないもの: (ファイル, テスト): 理由

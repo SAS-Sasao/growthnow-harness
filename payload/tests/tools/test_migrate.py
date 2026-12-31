@@ -39,6 +39,24 @@ def test_土台は前の構成の全部のファイルを作り_移す先は_1_�
     assert len(set(C.MOVES.values())) == len(C.MOVES) and not set(C.MOVES) & set(C.MOVES.values())
 
 
+def test_土台の台帳は同じ中身を_1_回だけ作り_案件ごとに別のファイルで置く(tmp_path, monkeypatch):
+    """台帳を作るのに 1 冊で約 1 秒かかる。案件ごとに作り直すと、このファイルだけで CI の 1 組の時間を決めてしまう。"""
+    import review_sheet
+    made, real = [], review_sheet.build
+    monkeypatch.setattr(C, "_LEDGERS", {})
+    monkeypatch.setattr(review_sheet, "build", lambda p, d, *a, **k: made.append((d["id"], k["internal"])) or real(p, d, *a, **k))
+    one = C.legacy_case(tmp_path / "1")
+    flat_case(tmp_path / "2")
+    assert len(made) == len(set(made)) > 5
+    old = "10-pm/_review/" + next(p.name for p in sorted((one / "deliverables/10-pm/_review").glob("*.xlsx")) if "集計" not in p.name)
+    (did, internal), again = next((d, i) for d, i in made if d in old and i == review_sheet.is_internal(one / "deliverables" / old)), tmp_path / "again.xlsx"
+    real(again, {"id": did, "name": did}, [], None, C.TODAY, internal=internal)
+    assert (one / "deliverables" / old).read_bytes() == again.read_bytes()   # 使い回した物は、そのつど作った物と同じ
+    three = C.legacy_case(tmp_path / "3")
+    (one / "deliverables" / old).write_bytes(b"x")   # 1 つの案件で書き換えても、ほかの案件に響かない
+    assert (three / "deliverables" / old).read_bytes() == again.read_bytes()
+
+
 def test_全部を新しい置き場所に移し_中身は変えない(tmp_path):
     root = C.legacy_case(tmp_path)
     out = root / "deliverables"

@@ -474,7 +474,7 @@ def _two():
     return doc(st(ORDER9, TRS9, main=MAIN9), b, dict(CASES["3つ"], of="請求"))
 
 
-def _deck(tmp_path, br):
+def _deck(tmp_path, br, lead="業務の対象が、どの状態からどの状態へ移るかを示す。上の段が普段の流れ、下の段が脇道である。"):
     root = _case(tmp_path, br)
     prs = Presentation(str(rs.TEMPLATE))
     for sid in list(prs.slides._sldIdLst):      # 様式の型の見本の枚は外す（道具の render と同じ外し方）
@@ -482,7 +482,7 @@ def _deck(tmp_path, br):
         prs.slides._sldIdLst.remove(sid)
     d = rs.Deck(prs, "DOC-T", "試し")
     sec = {"type": "states", "source": "docs/01-requirements/02-business/business-requirements.yaml", "detail": "DOC-R01 第 3 部"}
-    with rs.with_lead(d, "業務の対象が、どの状態からどの状態へ移るかを示す。上の段が普段の流れ、下の段が脇道である。"):
+    with rs.with_lead(d, lead):
         rs.r_states(d, root, sec)
     out = tmp_path / "x.pptx"
     prs.save(out)
@@ -664,3 +664,90 @@ def test_図の材料の知らせは_フェーズゲートでも止めない():
     root = pathlib.Path(SF.__file__).resolve().parents[1]
     e = CL.load_table(root)["levels"]["P3"]
     assert e["level"] == "低" and e["from"] == "req" and e["what"] and e["why"]
+
+
+# ---------------------------------------------------------------- 表の枚の残り（backlog 604 の④〜⑦）
+def _one_per_state(monkeypatch):
+    """1 枚の図にも、まとまった段階にも分けられない込み方を、段階の分け方を差し替えて作る。"""
+    monkeypatch.setattr(SF, "_whole", lambda *a: None)
+    monkeypatch.setattr(SF, "_stages", lambda m, cap: [[s] for s in m["order"]])
+
+
+def test_分ける枚が状態の数に届くなら_表の枚にする(monkeypatch):
+    _one_per_state(monkeypatch)
+    m = model(st(ORDER9, TRS9, of="分かれる対象", main=MAIN9))
+    shs = SF.sheets(m, W, H)
+    assert [x["kind"] for x in shs] == ["table"], [x["kind"] for x in shs]
+    [note] = SF.fit_notes(m, shs)
+    assert note["kind"] == "表の枚" and "状態の数" in note["text"], note
+
+
+def test_分ける枚が状態の数より少なければ_図のまま():
+    m = model(big(10, 8))
+    shs = SF.sheets(m, W, H)
+    assert shs[0]["kind"] == "overview" and len(shs) < len(m["order"]), [x["kind"] for x in shs]
+
+
+LONG_NO_PERIOD = "担当者が画面で数量とロット番号を確かめてから登録の釦を押し、" * 18      # 「。」の無い 500 字を超える文
+
+
+def test_句点の無い長い升は_枚に入る高さの行に分け_文は_1_字も変えない():
+    from pptx.util import Inches
+    ws = [Inches(2), Inches(2), Inches(4), Inches(4)]
+    avail = Inches(3.5)
+    rows = rs.split_tall_row(["確定", "完了", LONG_NO_PERIOD, ""], ws, 10.5, avail)
+    assert len(rows) > 1 and all(rs.row_height(r, ws, 10.5) <= avail for r in rows), [rs.row_height(r, ws, 10.5) / avail for r in rows]
+    assert "".join(str(r[2]) for r in rows) == LONG_NO_PERIOD
+
+
+def test_句点の無い長いきっかけの表の枚は_下へはみ出さない(tmp_path):
+    bad = dict(wide(), of="長い返品")
+    bad["transitions"][1]["trigger"] = LONG_NO_PERIOD
+    prs, path = _deck(tmp_path, doc(bad))
+    assert rs.check_pptx(path, toc=False) == []
+
+
+NAMES_ONLY = [{"of": "見積"}, {"of": "納品"}]
+
+
+def test_全部の対象が名前だけでも_対象の名前をスライドと_HTML_に出す(tmp_path):
+    br = doc(*NAMES_ONLY)
+    prs, path = _deck(tmp_path, br)
+    said = "\n".join(x.text_frame.text for s in prs.slides for x in s.shapes if x.has_text_frame)
+    html = dg.render_figure("states", {"business-requirements": br}, doc_id="T")
+    for of in ("見積", "納品"):
+        assert of in said and of in html, (of, said)
+
+
+def test_遷移が無くて表の枚にした対象は_状態を並べたと知らせる():
+    m = model({"of": "見積", "order": [f"状態{i}" for i in range(30)]})
+    assert SF.sheets(m, W, H)[0]["kind"] == "table"
+    [t] = [n["text"] for n in m["notes"] if n["kind"] == "遷移無し"]
+    assert "状態だけを並べた" in t and "箱" not in t
+
+
+def test_表の枚の表は_冒頭の文の下から始める(tmp_path):
+    """節の冒頭の文（1 行）より、対象ごとに書き分ける冒頭の文（2 行）の方が高いときも、表は文の下から始める。"""
+    prs, _ = _deck(tmp_path, doc(wide()), lead="状態。")
+    slides = [s for s in prs.slides if any(x.has_table for x in s.shapes)]
+    assert slides
+    for s in slides:
+        [table] = [x for x in s.shapes if x.has_table]
+        [lead] = [x for x in s.shapes if x.name == "冒頭の文"]
+        assert table.top >= lead.top + lead.height, (table.top, lead.top + lead.height)
+
+
+def test_覚えた配置は写して返す(monkeypatch):
+    m = model(wide())
+    SF.sheets(m, W, H)[0]["rows"].clear()
+    assert len(SF.sheets(m, W, H)[0]["rows"]) == 17
+
+
+def test_覚える鍵に表の中身を入れる():
+    """図の字（label）が同じでも、表に出る原本の文が違えば、別の対象の表を返さない。"""
+    a, b = wide(), wide()
+    for x, word in ((a, "返品の依頼を受けた"), (b, "返品の依頼を取り下げた")):
+        x["transitions"][1].update(trigger=word, label="依頼")
+    first, second = SF.sheets(model(a), W, H), SF.sheets(model(b), W, H)
+    assert first[0]["rows"] != second[0]["rows"]
+    assert any("取り下げた" in str(c) for r in second[0]["rows"] for c in r)

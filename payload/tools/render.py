@@ -3019,6 +3019,10 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     except REV.Broken as e:
         errors.append(f"改版の記録が読めない: {e}")
         rev_recs = []
+    def variant_of(d: dict):
+        """スライドの絞り方: サブシステムごとに分けた版・節を絞る版（無ければ None）。関数を含むので、冊の答えでは渡さない。"""
+        return SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])
+
     def book(item) -> dict:
         """1 冊分を作る。別の処理で回ることがある（tools/book_pool.py）ので、外の一覧には足さず、答えで返す。"""
         d, rels, ver, stem = item
@@ -3226,7 +3230,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             if mp is None:
                 errors.append(f"{d['id']}: formats に pptx があるが、templates/slides/ に document.id が {d['id']} の対応表が無い")
             elif slides == "plan":
-                slide_plan.append((d["id"], name, mp, SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])))
+                slide_plan.append((d["id"], name, mp))
                 slide_revs[d["id"]], slide_by[d["id"]] = render_forms.REVISIONS, d["byline"]
                 files.append(name)
             else:
@@ -3235,7 +3239,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                       "byline": d["byline"],
                                       "catalog": catalog}   # この文書について・位置づけは、サブシステムごとに分けた版を含む目録で作る
                 old_p = out / name
-                variant = SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])   # サブシステムごとに分けた版・節を絞る版
+                variant = variant_of(d)
                 if old_p.exists() and IB.read_stamp(old_p) and not lib.stale_reasons(
                         root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant, catalog=catalog, byline=d["byline"]):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
@@ -3273,9 +3277,9 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         for whole, part in ((pages, "pages"), (figs, "figs"), (forms, "forms"), (slide_revs, "slide_revs"), (slide_by, "slide_by"),
                             (slide_res, "slide_res")):
             whole.update(got[part])
-        for whole, part in ((warnings, "warnings"), (errors, "errors"), (internal_files, "internal_files"), (dropped, "dropped"),
-                            (slide_plan, "slide_plan")):
+        for whole, part in ((warnings, "warnings"), (errors, "errors"), (internal_files, "internal_files"), (dropped, "dropped")):
             whole += got[part]
+        slide_plan += [(*x, variant_of(d)) for x in got["slide_plan"]]
         made[d["id"]] = files
         written.append((d, files))
         for p in d.get("parts") or []:

@@ -20,7 +20,7 @@ from multiprocessing import connection
 import source_yaml
 
 ENV = "RENDER_JOBS"
-BOOK_MB = 700 + source_yaml.KEEP_BYTES // 2 ** 20   # 1 本が使う量の見込み（いちばん重い冊の実測の最大＋読んだ原本を覚える上限）
+BOOK_MB = 410 + source_yaml.KEEP_BYTES // 2 ** 20   # 1 本が使う量の見込み（実測の最大 273 MB の 1.5 倍＋読んだ原本を覚える上限）
 RESERVE_MB = 1500   # 残しておく空き（親の処理と、同じ PC のほかの道具の分）
 
 

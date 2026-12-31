@@ -243,7 +243,7 @@ def test_何回目の枝分かれに失敗しても_残りを_1_本でやり直�
 
     def together(pipes, timeout=None):   # 動いている物が全部そろって終わった形にする
         for x in pipes:
-            x.poll(None)
+            wait([x])
         return wait(pipes, timeout)
     monkeypatch.setattr(multiprocessing.context.ForkProcess, "start", full)
     monkeypatch.setattr(BP.connection, "wait", together)

@@ -44,7 +44,7 @@ def overlaps(text: str, word: str) -> list[str]:
 @pytest.mark.parametrize("word", METHOD_IDS)
 @pytest.mark.parametrize("around", AROUND)
 def test_方法の_ID_の一部をほかの形が読まない(word, around):
-    assert overlaps(around.format(word), word) == []
+    assert overlaps(around.format(word), word) == [], "tools/id_shapes.py に足した形は、頭に NOT_IN_METHOD を置く（方法の ID の一部を別の ID と読まない）"
 
 
 @pytest.mark.parametrize("word", METHOD_IDS)

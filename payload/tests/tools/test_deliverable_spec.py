@@ -395,7 +395,8 @@ def test_一覧の要点は全成果物にあり_どの列も1行に収まる(tm
     defs = DS.definitions(ROOT)
     for d in DS.documents(cat):
         if DS.listed(d) and d.get("status") != "廃止":
-            assert 0 < len(DS.entry(defs, d).get("short_purpose") or "") <= 22, d["id"]
+            assert 0 < len(DS.entry(defs, d).get("short_purpose") or "") <= 22, \
+                f"{d['id']}: templates/standards/deliverable-definitions.yaml の short_purpose（要点の欄）を 1〜22 字で書く"
     _, rows, widths = DS.overview(cat, {}, defs, {})
     ws = render_slides.col_ws(int(render_slides.W - 2 * render_slides.MARGIN), widths, render_slides.MIN_PT)
     for r in rows:

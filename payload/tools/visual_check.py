@@ -88,7 +88,7 @@ ID_TOKEN = id_shapes.LINK_RE
 KINDS = {".html": "html", ".htm": "html", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx"}
 # これが変わったら --changed-from でも全部を見る（fnmatch の形。* は / もまたぐ）
 FULL_WHEN = (".github/workflows/visual-check.yml", "tools/ci_apt.sh", "tools/visual_check.py", "tools/line_breaks.py", "tools/xlsx_figures.py", "tools/doc_layout.py", "tools/doc_style.py", "tools/id_shapes.py",
-             "tools/render*.py", "tools/diagrams.py", "templates/*")
+             "tools/function_anchor.py", "tools/render*.py", "tools/diagrams.py", "templates/*")
 
 
 class Rep:

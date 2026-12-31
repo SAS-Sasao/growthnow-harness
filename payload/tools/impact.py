@@ -351,11 +351,13 @@ class Since:
         return {"tag_note": f"凍結の版（spec/vN）が手元に無いので、「{ADDED}」は凍結の前とみなして数えた。凍結した案件なら `git fetch --tags` で取ってから回し直す"}
 
     @functools.cached_property
-    def seen(self) -> dict[tuple[str, str, str], str]:
-        """--record が残した、足しただけの欄の指紋 {(機能, ファイル, 欄): 指紋}。前の形の記録には無い。"""
-        rows = _ledger(self.root).get("added")
-        return {(str(x.get("origin")), str(x.get("file")), str(x.get("field"))): str(x.get("fingerprint"))
-                for x in (rows if isinstance(rows, list) else []) if isinstance(x, dict)}
+    def seen(self) -> dict[tuple[str, str, str], set[str]]:
+        """--record が残した、足しただけの欄の指紋 {(機能, ファイル, 欄): 指紋の組}。前の形の記録には無い。
+        2 つの枝の記録を両方残すと、同じ欄に違う指紋が並ぶ。どちらで設計したかが分からないので、全部と合わなければ要確認にする。"""
+        out: dict[tuple[str, str, str], set[str]] = {}
+        for x in _kept(self.root):
+            out.setdefault((str(x.get("origin")), str(x.get("file")), str(x.get("field"))), set()).add(str(x.get("fingerprint")))
+        return out
 
     @functools.cached_property
     def _scoped(self) -> set[str]:
@@ -373,8 +375,7 @@ class Since:
         if _empty(was):
             if i in self._scoped:
                 return value is None
-            kept = self.seen.get((i, rel, key))
-            return kept is None or kept in (_value_print(value), _value_print(value, [(n, o) for o, n in self.renames]))
+            return self.seen.get((i, rel, key), set()) <= {_value_print(value), _value_print(value, [(n, o) for o, n in self.renames])}
         return _canon(value, True) in (_canon(was, True), _renamed(_canon(was, True), self.renames))
 
 
@@ -495,6 +496,24 @@ def _ledger(root: pathlib.Path) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
+def _kept(root: pathlib.Path) -> list[dict]:
+    """記録の added（足しただけの欄の指紋）の行。並びでない・欄の欠けた行があれば、所を言って止める（ValueError）。
+    読み飛ばすと、記録した後に変えた文が「足しただけ」に見え、次の --record が変えた後の指紋を書いてしまう。"""
+    doc = _ledger(root)
+    if "added" not in doc:
+        return []
+    rows, need = doc["added"], ("origin", "file", "field", "fingerprint")
+    if not isinstance(rows, list):
+        bad = ["行の並びでない"]
+    else:
+        lacks = [[k for k in need if not isinstance(x.get(k), (str, int, float)) or x[k] == ""] if isinstance(x, dict) else ["行の全部"] for x in rows]
+        bad = [f"{n} 行目の {'・'.join(ks)}" for n, ks in enumerate(lacks, 1) if ks]
+    if bad:
+        raise ValueError(f"{REVIEWS} の added（足しただけの欄の指紋）が読めない: {'／'.join(bad)}。1 行に {'・'.join(need)} の 4 つが要る。"
+                         "消すと、その後の変更が要確認にならないので、Git の前の版の行に戻してから回し直す")
+    return rows
+
+
 def _write_ledger(root: pathlib.Path, items: list[dict], added: list[dict]) -> None:
     p = root / REVIEWS
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -504,7 +523,7 @@ def _write_ledger(root: pathlib.Path, items: list[dict], added: list[dict]) -> N
 
 def _added_rows(root: pathlib.Path, old: dict, new: dict, stage: str, since: Since) -> list[dict]:
     """記録に残す、足しただけの欄の指紋（確かめる段より前の段のファイルだけ）。前からある行は書き換えない。"""
-    out = list(_ledger(root).get("added") or [])
+    out = _kept(root)
     for i in sorted(set(old) & set(new)):
         was = _plain(old[i])
         for rel, row in sorted(_plain(new[i]).items()):
@@ -645,7 +664,7 @@ def confirm(root: pathlib.Path, pair_id: str, by: str, result: str, note: str = 
         raise LookupError(f"記録に組 {pair_id} が無い（先に --stage … --record で足す）")
     row.update({"status": DONE, "result": result, "by": by, "on": today or dt.date.today().isoformat(), "note": note or None})
     row.pop("due", None)
-    _write_ledger(root, items, _ledger(root).get("added") or [])
+    _write_ledger(root, items, _kept(root))
     return row
 
 

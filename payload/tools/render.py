@@ -159,7 +159,7 @@ FILE_LABELS["acceptance-tests.yaml"] = {"policy": "受入テストの進め方",
 FILE_LABELS["plan.yaml"] = {"development": "開発計画", "stages": "工程", "progress": "進捗管理", "delay": "遅れと行き詰まりの扱い", "escalate": "上に上げる基準", "release": "引き渡し", "merge": "反映の条件", "optional": "必要なときだけ"}
 FILE_LABELS["glossary.yaml"] = {"yes": "当てはまる例", "no": "当てはまらない例"}   # no は、ほかの原本では番号
 FILE_LABELS["migration-design.yaml"] = {"no": "段"}
-FILE_LABELS["impact-reviews.yaml"] = {"on": "確かめた日"}   # 影響の確かめの記録
+FILE_LABELS["impact-reviews.yaml"] = {"on": "確かめた日", "added": "初めて書いた欄"}   # 影響の確かめの記録
 # フェーズ完了台帳（tools/phase_close.py）。phases は業務要件では「業務の区分」なので、このファイルでは別の見出し
 FILE_LABELS["functional-requirements.yaml"] = {"summary": "できること", "group": "業務の組", "no_screen": "画面が無い理由"}   # 画面と使う人の表の任意の欄
 FILE_LABELS["phases.yaml"] = {

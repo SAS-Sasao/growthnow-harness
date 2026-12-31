@@ -295,3 +295,20 @@ def test_置いてある見本が_今の道具で作り直したものと合っ�
     if result["unseen"]:
         warnings.warn(B.unseen_note(result["unseen"]), stacklevel=1)   # 合格でも試験の最後の一覧に出る
     assert diffs == [], "`uv run python tools/blank_templates.py` で作り直してコミットする"
+
+
+@GENERIC
+@pytest.mark.listing
+def test_全部の見本の_Excel_の_出典と生成の行は_列の幅に入る():
+    """行を先に切るシートなので、列の幅を超える行は紙の外に出る。前の試験は URL のある行を幅の照合から外していて、気づけなかった。"""
+    from openpyxl import load_workbook
+    import doc_layout as DL
+    seen, wide = 0, []
+    for p in sorted((B.places(ROOT)["blank"]).rglob("*.xlsx")):
+        wb = load_workbook(p, read_only=True)
+        if "出典と生成" in wb.sheetnames:
+            seen += 1
+            wide += [(p.name, line) for (v,) in wb["出典と生成"].iter_rows(max_col=1, values_only=True) if v
+                     for line in str(v).split("\n") if DL.dwidth(line) > 88]
+        wb.close()
+    assert seen >= 40 and not wide, (seen, wide)

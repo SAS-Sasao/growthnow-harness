@@ -298,6 +298,11 @@ def test_外部結合のテストは相手の環境があると回る(tmp_path):
     assert "1 failed" in run_external(tmp_path, "partner").stdout
 
 
+# 配る雛形の中身の確かめ。案件は自分の原本や設定を書き換えるので、汎用版でだけ行う
+GENERIC = pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
+
+
+@GENERIC
 def test_段のタグを_pytest_の目印に登録する():
     import tomllib
     marks = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["pytest"]["ini_options"]["markers"]

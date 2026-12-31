@@ -294,19 +294,22 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
 
 URL_TOKEN = re.compile(r"https?://[!-(*-~]+")   # 半角の字だけ（空白を置かずに続く日本語は URL に入れない）。")" の手前で終わる
 _URL_CUT = re.compile(r"https?://[^/]*/?|[^/]*/|[^/]+$")   # URL を折ってよいのは「/」の後だけ
+_BEFORE_URL = re.compile(r"[（(「『【〔［\[]+$")   # URL の直前の開き括弧も、URL の行に付ける（行の終わりに開き括弧を残さない）
 _AFTER_URL = re.compile(r"[ 　]*[。、）)」』】〕］\]]*[ 　]*")   # URL の直後の空白・句読点・閉じ括弧は、URL の行に付ける
 
 
-def wrap_keeping_urls(text: str, per: float) -> list[str]:
+def wrap_keeping_urls(text: str, per: float, wfn=None, key: str | None = None, cut: bool = True) -> list[str]:
     """wrap と同じ決めで行にする。URL は 1 行に入れば割らず、入らないときだけ「/」の後で折る（「https:」の後で割ると、写しても開けない）。
+    cut=False なら、入らなくても割らずに自分の行に置く。wfn・key は wrap と同じ（字の幅の関数。既定は全角で数える zen）。
     行をつなぐと元の文に戻る。"""
     if not URL_TOKEN.search(text):
-        return wrap(text, per)
+        return wrap(text, per, wfn, key)
+    size = wfn or zen
     lines: list[str] = []
 
     def add(pieces: list[str]) -> None:
         for k, x in enumerate(pieces):   # 前の行に続けられるのは先頭の 1 つだけ（後ろは自分の行の切り方を変えない）
-            if not k and lines and not lines[-1].rstrip().endswith("。") and zen(lines[-1] + x.rstrip()) <= per:
+            if not k and lines and not lines[-1].rstrip().endswith("。") and size(lines[-1] + x.rstrip()) <= per:
                 lines[-1] += x
             else:
                 lines.append(x)
@@ -318,12 +321,14 @@ def wrap_keeping_urls(text: str, per: float) -> list[str]:
             tail = _AFTER_URL.match(seg).group()
             lines[-1] += tail
             seg = seg[len(tail):]
+        head = got.group() if m and (got := _BEFORE_URL.search(seg)) else ""
+        seg = seg[:len(seg) - len(head)]
         if seg:
-            add(wrap(seg, per))
+            add(wrap(seg, per, wfn, key))
         if m:
-            parts = [""]
-            for tok in _URL_CUT.findall(m.group()):
-                if parts[-1] and zen(parts[-1] + tok) > per:
+            parts = [head]
+            for tok in _URL_CUT.findall(m.group()) if cut else [m.group()]:
+                if parts[-1] != head and size(parts[-1] + tok) > per:
                     parts.append("")
                 parts[-1] += tok
             add(parts)

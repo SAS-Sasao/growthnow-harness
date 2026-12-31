@@ -165,7 +165,7 @@ def refold(p, item, old, new):
     return [i["code"] for i in rep.issues if "機能要件" in i["where"] and c.coordinate in i["where"]]
 
 
-@pytest.mark.parametrize("item,old,new", [("支える作業", LONG_STEP[:35], LONG_STEP[:33] + "\n" + LONG_STEP[33:35]), ("支える作業", "受注受付", "受注受\n付"),
+@pytest.mark.parametrize("item,old,new", [("支える作業", "医療機関", "医療機\n関"), ("支える作業", "受注受付", "受注受\n付"),
                                           ("誰が", "営業事務", "営業事\n務"), ("誰が", "本社（13 名）", "本\n社（13 名）")])
 def test_支える作業と誰がを語の途中で折ると_見た目の検査が鳴る(tmp_path, item, old, new):
     p = book(project(tmp_path, {BR: [("label: 電話の注文を登録,", f"label: {LONG_STEP},")]}))

@@ -11,6 +11,7 @@ import doc_layout as DL
 import function_anchor as FA
 import line_breaks as LB
 import pytest
+import render
 import visual_check as V
 import yaml
 from anchor_case import FR, project
@@ -200,3 +201,14 @@ def test_中身は_function_anchor_の引き方から作る(tmp_path):
     got = dict(blocks(sheet(book(root)))[0][1])
     for key, name in (("work", "支える作業"), ("who", "誰が"), ("when", "いつ"), ("why", "何のために")):
         assert flat(got[name][0][0]) == flat("".join(a[key]))
+
+
+def test_ほかの文書には_機能要件の欄が出ない(tmp_path):
+    """原則はシート「機能要件」の 1 か所に出す。システム要件定義書などの表に、欄の名前（main_br・number）のまま並べない。"""
+    root = project(tmp_path)
+    render.render(root, root / "deliverables", today="2026-12-31", office_fit="off")
+    (p,) = (root / "deliverables").rglob("DOC-R02_*.html")
+    text = p.read_text(encoding="utf-8")
+    for word in ("main_br", "出荷指示を送る前に、変更", "同じ注文を 2 件にしない", "principle"):
+        assert word not in text, word
+    assert "与信の限度との比べを通す" in text   # 今までの欄は残る

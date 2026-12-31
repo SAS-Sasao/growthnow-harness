@@ -327,3 +327,11 @@ def test_数えた報告が_そのままシートになる(root, tmp_path):
     rep = V.Rep(tmp_path / "x.xlsx", tmp_path)
     V.check_xlsx(tmp_path / "x.xlsx", rep)
     assert [(x["level"], x["code"], x["msg"]) for x in rep.issues] == []
+
+
+def test_参画者の表にあるチームの名前は_担当として出せる(root, tmp_path):
+    C.write(root, C.SH, {"items": [{"id": "SH-20", "name": "", "role": "要件定義チーム", "side": "開発側"}]})
+    C.write(root, C.RISKS, {"items": [{"id": "IS-01", "kind": "課題", "text": "帳票の見本が届いていない", "owner": "SH-20", "due": "2027-06-10", "status": "対応中"}]})
+    report(root)
+    assert PC.build({"phases": C.read(root, PC.FILE)}, DOC, tmp_path / "x.xlsx", root=root) == []
+    assert any("|要件定義チーム|" in x for x in lines(sheet(load_workbook(tmp_path / "x.xlsx"))))

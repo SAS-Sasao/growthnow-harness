@@ -1,6 +1,10 @@
 # インフラ（インフラのリポジトリ）
 
-インフラのチームは、インフラのリポジトリで、アプリのリポジトリのインフラ設計を IaC にして plan のレビューと反映まで進める。この頁は、その手順をまとめる。
+インフラのチーム（`/infra-team`）は、アプリのリポジトリのインフラ設計を写し、環境を作るコード（IaC）を書き、変更の計画（plan）をレビューして、反映まで進める。
+
+- いつもインフラのリポジトリで打つ
+- PoC（Vercel + Neon）は、PR のマージが承認になり、反映まで進む。AWS は、GitHub の environment `production` で人が承認するまで止まる
+- 反映が終わると、アプリのリポジトリの環境の記録を直す PR が出る。それをマージすると、`poc`・`aws` へのデプロイが使えるようになる
 
 | 項目 | 内容 |
 |---|---|
@@ -11,7 +15,7 @@
 ## このチームでできること
 
 - アプリのリポジトリのインフラ設計を写して、環境の設計（`infra.yaml`）と IaC を書く
-- plan をセキュリティ・コスト・壊す変更の観点でレビューする
+- plan を、セキュリティ・コスト・壊す変更・設計との一致の 4 つの観点でレビューする
 - PoC（Vercel + Neon）は反映・疎通まで進め、AWS は承認待ちまで進める
 - 反映と疎通の後に、アプリのリポジトリの環境の記録を直す PR を出す
 - 足りない道具（AWS CLI・Terraform・Vercel CLI・Neon CLI）を、署名を確かめて承認の後に入れる
@@ -32,17 +36,18 @@
 | 足りない道具を入れる | `tool_check.py install --tool aws --yes`（承認の後） | [インフラ（インフラのリポジトリ）](#s-インフラ-インフラのリポジトリ) |
 | PoC の環境を作る | `/infra-team --env poc` | [インフラ（インフラのリポジトリ）](#s-インフラ-インフラのリポジトリ) |
 | AWS の環境を作る | `/infra-team --env aws` | [インフラ（インフラのリポジトリ）](#s-インフラ-インフラのリポジトリ) |
+| secret と変数を登録する | GitHub の設定 | [はじめにの「GitHub の secret と変数」](./guide-start.md#s-GitHub-の-secret-と変数) |
 | 担当の受け持ちを引く | — | [段と担当](#s-段と担当) |
 
 コマンドはインフラのリポジトリで打つ。
 
 ## チームの構成図
 
-入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 4・Skill 1・hooks 7・道具 4。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。人の承認で止まる所は、PoC では PR のマージ、AWS では `production` の承認である。
 
-<p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラ（インフラのリポジトリ）の構成の図" style="width:100%;height:auto"></a></p>
+<p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラのチームが、設計を写して IaC を書き、レビューと承認を通して反映する流れの図" style="width:100%;height:auto"></a></p>
 
-色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+図をクリックすると原寸で開く。
 
 ## 入口のコマンド
 
@@ -54,14 +59,23 @@
 
 ## 段と担当
 
-インフラのチームの担当は次のとおり（[ハーネスの設計 8](./harness-design.md) から移した表）。
+| 段 | 担当 | すること |
+|---|---|---|
+| 0 道具の確かめ | リード | `tools/tool_check.py`。足りない道具は、人が承認した物だけ入れる |
+| 1 環境の設計 | `infra-architect` | アプリのリポジトリのインフラ設計を写す |
+| 2 IaC | `iac-engineer` | `envs/`・`modules/` を書き、`fmt`・`validate`・`tools/infra_check.py` を通す |
+| 3 plan とレビュー | workflow `infra-plan`・`infra-reviewer` | plan を PR に出し、4 つの観点で採点する |
+| 4 反映 | workflow `infra-apply` | PoC は main に入ると動く。AWS は `production` の承認の後に動く |
+| 5 疎通と記録 | `deploy-engineer`・リード | 動いているかを確かめ、アプリのリポジトリの環境の記録を直す PR を出す |
 
 | 担当 | やること |
 |---|---|
 | `infra-architect` | アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（`infra.yaml`。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない。PoC は Vercel + Neon、本番は AWS |
-| `iac-engineer` | IaC を書く（`envs/`・`modules/`）。何で書くかは cc-sier の N41 で未決のため、Terraform を仮置きにする |
-| `infra-reviewer` | plan の差分を、セキュリティ・コスト・壊す変更の観点で見る（読むだけ） |
+| `iac-engineer` | IaC を書く（`envs/`・`modules/`）。Terraform で書く（仮置き。何で書くかは決めていない） |
+| `infra-reviewer` | plan の差分を、セキュリティ・コスト・壊す変更・設計との一致の観点で見る（読むだけ） |
 | `deploy-engineer` | workflow を書き、反映の結果を確かめる（疎通・ヘルスチェック）。疎通の後に、アプリのリポジトリの環境の記録に書く行を作る |
+
+書いてよい場所・止める操作などの守り（hooks）は、どのチームも同じである（[hooks の一覧](./guide-ops.md#s-hooks-の一覧)）。手元での反映と削除も、hooks が止める。
 
 ## 作る成果物
 
@@ -125,7 +139,7 @@ python3 tools/tool_check.py install --tool aws --yes   # 人が承認した後�
 
 ## 道具の版と確かめ方
 
-`tools/tool_check.py` が、足りない道具を次の版で入れる。何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求める。IaC を何で書くかは GrowthNow の N41 で未決のため、Terraform を仮置きにしている。
+`tools/tool_check.py` が、足りない道具を次の版で入れる。何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求める。
 
 | 道具 | 固定の版・使う環境 | 入れ方と確かめ方 | Actions |
 |---|---|---|---|
@@ -148,22 +162,23 @@ python3 tools/tool_check.py install --tool aws --yes   # 人が承認した後�
 
 ## 見本
 
-見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ `req/2026-12-19-medical-sales`、設計はブランチ `design/2026-12-21-first` にある。
+見本は、試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。HTML は[試しの案件のサイト](https://sas-sasao.github.io/growthnow-trial-app/)、ほかは GitHub のファイル画面で開く。
 
-| ID | 名前 | 見本（GitHub のファイル画面） |
+| ID | 名前 | 見本 |
 |---|---|---|
-| `DOC-I01` | インフラ方針書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx) |
-| `DOC-I02` | インフラ設計書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx) |
-| `DOC-I11` | 環境一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-I12` | パラメータシート | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88.xlsx) |
+| `DOC-I01` | インフラ方針書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx) |
+| `DOC-I02` | インフラ設計書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx) |
+| `DOC-I11` | 環境一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-I12` | パラメータシート | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88.xlsx) |
 
-インフラのリポジトリ（IaC・plan・反映の記録）の見本は無い（確かめていない）。
+インフラのリポジトリ（IaC・plan・反映の記録）の見本は無い。
 
 ## 確かめていないこと
 
 - Actions の `build-loop`・`poc-deploy`・`infra-plan`・`infra-apply` は一度も動かしていない
 - Terraform は手元に無く、`fmt`・`validate` を回していない。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない
-- インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない
+- インフラ方針書・インフラ設計書・環境一覧・パラメータシートを、本物の PowerPoint・Excel で見ること（LibreOffice と Chromium では見た）
+- インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない
 - 道具の用意（`tool_check.py install`）は、手元の仮の HOME（WSL の Ubuntu・x86_64）で 4 つとも入れて署名と版を確かめた。arm64・Mac・本物の HOME では試していない。Actions の `check --ci` は GitHub の上で動かしていない（setup-terraform の wrapper の出力で版を読めるかは未確認）
 
 <details class="history" markdown="1">

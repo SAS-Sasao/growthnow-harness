@@ -100,6 +100,26 @@ def page_setup(ws, scale: int, paper: str) -> None:
         setattr(ws.page_margins, side, inch)
 
 
+def _table_breaks(ws, head: int, last: int, end: int, scale: int, paper: str) -> None:
+    """表の改頁を決めておく。Excel に任せると、表がちょうど 1 頁に入りきったときに、下の注だけの頁ができる。
+
+    Excel の行は計算より少し低く刷られることがある（高くはならない）ので、計算で入る行数で切れば、頁の中に必ず収まる。"""
+    from openpyxl.worksheet.pagebreak import Break
+
+    def h(r: int) -> float:
+        return ws.row_dimensions[r].height or 15.0
+    room = ({"A4": 595.3}.get(paper, 841.9) - 72) / (scale / 100) - 36      # 上下の余白 0.5 インチずつと、ゆとり
+    first, used = head + 1, h(head)
+    for r in range(head + 1, last + 1):
+        tail = sum(h(x) for x in range(r, end + 1))                         # この行から注の終わりまで
+        if used + tail <= room:
+            return
+        if r > first and (used + h(r) > room or r == last - 2):             # 入らないか、残り 3 行と注が入らない
+            ws.row_breaks.append(Break(id=r - 1))
+            first, used = r, h(head)
+        used += h(r)
+
+
 def _sheet(bk, name: str, lead: str, pages: list[ER.Page], cols: list, rows: list[list], note: str, base: str, empty: str = "") -> None:
     """図（1 頁に 1 枚）→ 改頁 → 表 → 注。"""
     import design_books as DB
@@ -160,6 +180,7 @@ def _sheet(bk, name: str, lead: str, pages: list[ER.Page], cols: list, rows: lis
         ST.excel_note(nc)
         ws.merge_cells(start_row=last + 2, end_row=last + 2, start_column=1, end_column=n)
         ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
+    _table_breaks(ws, head, last, last + 2 if note else last, *bk.scales[ws.title])
 
 
 def _warn(pages: list[ER.Page], what: str) -> None:

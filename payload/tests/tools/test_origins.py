@@ -344,3 +344,41 @@ def test_等号で始まる文は_設計の本の形の台帳でも数式にし�
     wb = openpyxl.load_workbook(out)
     assert _formulas(wb) == []
     assert "=1+1" in {str(c.value) for ws in wb.worksheets for row in ws.iter_rows() for c in row}
+
+
+# ---------------------------------------------------------------- 作った物の中身で見る（道具のつなぎ忘れを落とす）
+def test_基本設計書の本に_どこで決まったかの表が入り_見出しは毎頁に出る(tmp_path):
+    openpyxl = pytest.importorskip("openpyxl")
+    from anchor_case import project
+    root = project(tmp_path)
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    pr = yaml.safe_load((root / "project.yaml").read_text(encoding="utf-8"))["project"]
+    m = DB.Model(root, cat, pr)
+    g = next(g for g in m.businesses() if g["name"] == "受注")
+    d = next(x for x in cat["documents"] if x["id"] == "DOC-D03")
+    out = tmp_path / "受注.xlsx"
+    DB.business_book(m, g, out, "30-設計/31-基本設計/DOC-D03_基本設計書/受注.xlsx", "2027-01-01", "0.1", d, None, "試し")
+    ws = openpyxl.load_workbook(out)["出典と生成"]
+    head = next(r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "この文書の章")
+    assert "どこで決まったか" in [ws.cell(r, 1).value for r in range(1, head)]
+    assert any(r[1] == "受注登録" for r in _rows(ws))
+    assert ws.print_title_rows.replace("$", "") == f"{head}:{head}"
+
+
+def test_帳票_バッチ_外部_IF_の行にも_元の機能が出る(tmp_path):
+    m = DB.Model(_root(tmp_path))
+    rows = {"reports": [{"id": "RP-01", "name": "請求書", "fn": ["FN-025"]}], "batches": [{"id": "BT-01", "name": "締めのバッチ", "fn": "FN-025"}],
+            "interfaces": [{"id": "IF-01", "name": "会計への連携", "fn": ["FN-025"]}]}
+    m.items = lambda stem: rows.get(stem, [])
+    g = {"id": "BP-05", "bp": "BP-05", "name": "締め・請求", "functions": [], "screens": [],
+         "reports": ["RP-01"], "batches": ["BT-01"], "interfaces": ["IF-01"]}
+    got = {name: [r[1] for r in found] for _, name, found in OR.design_items(m, g, {}, [])}
+    assert [got[n] for n in ("請求書", "締めのバッチ", "会計への連携")] == [["FN-025"]] * 3
+
+
+def test_spec_check_は_概要の足し忘れを_B2_で知らせる(tmp_path):
+    import spec_check
+    root = _root(tmp_path)
+    (root / "project.yaml").write_text("project: {name: 試し}\n", encoding="utf-8")
+    got = [i for i in spec_check.run(root, None, False).items if i["code"] == "B2"]
+    assert len(got) == 1 and "INQ-004" in got[0]["msg"]

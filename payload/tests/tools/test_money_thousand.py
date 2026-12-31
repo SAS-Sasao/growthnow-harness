@@ -569,3 +569,21 @@ def test_どこで決まったかは_HTML_の目次に出る():
     assert re.search(rf'<details[^>]* id="{anchor}"', page)
     empty = R.document_html(d, {}, {}, set(), {}, "v1", "2027-01-01", data={}, revs=[])
     assert "どこで決まったか" not in empty                                   # 表が無い頁の目次には出さない
+
+
+# ---------------------------------------------------------------- 作った物の中身で見る（注と列のつなぎ忘れを落とす）
+def test_ランニングの費用のスライドは_税込の正確な円を注に残す(tmp_path):
+    slide = next(s for s in _deck(tmp_path, "p01", _fraction_costs()) if s["title"].startswith("ランニング"))
+    assert "千円未満は切り捨て。税込の正確な額は月額243,100円（消費税22,100円）" in re.sub(r"\s", "", _all_text(slide))
+
+
+def test_Word_の費用の一覧も_列名に千円を書く():
+    docx = pytest.importorskip("docx")
+    import render_forms
+    d = docx.Document()
+    h = {"labels": R.LABELS, "columns": R.columns, "text_of": R.text_of, "file_labels": R.file_labels, "layout": {}, "width": 9000}
+    els = render_forms._content(d, {}, [("docs/01-requirements/04-plan/estimate.yaml", {"costs": copy.deepcopy(EST["costs"])})], set(), h)
+    for el in els:
+        d.element.body.insert(len(d.element.body) - 1, el)
+    cells = [c.text for t in d.tables for r in t.rows for c in r.cells]
+    assert "金額（千円）" in cells and "単価（千円）" in cells and "180000" not in "".join(cells).replace(",", "")

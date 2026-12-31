@@ -100,43 +100,43 @@ text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",s
 <text x="62" y="430.54" font-size="14" text-anchor="middle" class="b">PJ 管理</text>
 <text x="62" y="448.54" font-size="12" text-anchor="middle" class="m">/pm-team</text>
 </g>
-<path class="l" d="M110,434 L133,434" marker-end="url(#ar)"/>
-<g class="bx" data-n="マイグレーション"><rect class="box" x="134" y="406" width="120" height="56" rx="6"/>
-<text x="194" y="430.54" font-size="14" text-anchor="middle" class="b">マイグレーション</text>
-<text x="194" y="448.54" font-size="12" text-anchor="middle" class="m">/mig-team</text>
+<path class="l" d="M110,434 L131,434" marker-end="url(#ar)"/>
+<g class="bx" data-n="マイグレーション"><rect class="box" x="132" y="406" width="120" height="56" rx="6"/>
+<text x="192" y="430.54" font-size="14" text-anchor="middle" class="b">マイグレーション</text>
+<text x="192" y="448.54" font-size="12" text-anchor="middle" class="m">/mig-team</text>
 </g>
-<text x="194" y="478" font-size="12" text-anchor="middle" class="m">移行のある案件だけ</text>
-<path class="l" d="M254,434 L277,434" marker-end="url(#ar)"/>
-<g class="bx" data-n="要件定義"><rect class="box" x="278" y="406" width="100" height="56" rx="6"/>
-<text x="328" y="430.54" font-size="14" text-anchor="middle" class="b">要件定義</text>
-<text x="328" y="448.54" font-size="12" text-anchor="middle" class="m">/req-team</text>
+<text x="192" y="478" font-size="12" text-anchor="middle" class="m">移行のある案件だけ</text>
+<path class="l" d="M252,434 L273,434" marker-end="url(#ar)"/>
+<g class="bx" data-n="要件定義"><rect class="box" x="274" y="406" width="100" height="56" rx="6"/>
+<text x="324" y="430.54" font-size="14" text-anchor="middle" class="b">要件定義</text>
+<text x="324" y="448.54" font-size="12" text-anchor="middle" class="m">/req-team</text>
 </g>
-<path class="l" d="M378,434 L401,434" marker-end="url(#ar)"/>
-<g class="bx" data-n="設計"><rect class="box" x="402" y="406" width="110" height="56" rx="6"/>
-<text x="457" y="430.54" font-size="14" text-anchor="middle" class="b">設計</text>
-<text x="457" y="448.54" font-size="12" text-anchor="middle" class="m">/design-team</text>
+<path class="l" d="M374,434 L395,434" marker-end="url(#ar)"/>
+<g class="bx" data-n="設計"><rect class="box" x="396" y="406" width="110" height="56" rx="6"/>
+<text x="451" y="430.54" font-size="14" text-anchor="middle" class="b">設計</text>
+<text x="451" y="448.54" font-size="12" text-anchor="middle" class="m">/design-team</text>
 </g>
-<g class="p" transform="translate(535,405) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
-<text x="546" y="478" font-size="12" text-anchor="middle" class="m">設計の承認</text>
-<path class="l" d="M512,438 L579,438" marker-end="url(#ar)"/>
-<g class="bx" data-n="環境の用意"><rect class="box" x="580" y="406" width="104" height="56" rx="6"/>
-<text x="632" y="430.54" font-size="14" text-anchor="middle" class="b">環境の用意</text>
-<text x="632" y="448.54" font-size="12" text-anchor="middle" class="m">/env-setup</text>
+<g class="p" transform="translate(529,405) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="540" y="478" font-size="12" text-anchor="middle" class="m">設計の承認</text>
+<path class="l" d="M506,438 L571,438" marker-end="url(#ar)"/>
+<g class="bx" data-n="環境の用意"><rect class="box" x="572" y="406" width="104" height="56" rx="6"/>
+<text x="624" y="430.54" font-size="14" text-anchor="middle" class="b">環境の用意</text>
+<text x="624" y="448.54" font-size="12" text-anchor="middle" class="m">/env-setup</text>
 </g>
-<path class="l" d="M684,434 L707,434" marker-end="url(#ar)"/>
-<g class="bx" data-n="実装"><rect class="box" x="708" y="406" width="100" height="56" rx="6"/>
-<text x="758" y="430.54" font-size="14" text-anchor="middle" class="b">実装</text>
-<text x="758" y="448.54" font-size="12" text-anchor="middle" class="m">/build-loop</text>
+<path class="l" d="M676,434 L697,434" marker-end="url(#ar)"/>
+<g class="bx" data-n="実装"><rect class="box" x="698" y="406" width="100" height="56" rx="6"/>
+<text x="748" y="430.54" font-size="14" text-anchor="middle" class="b">実装</text>
+<text x="748" y="448.54" font-size="12" text-anchor="middle" class="m">/build-loop</text>
 </g>
-<g class="p" transform="translate(831,405) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
-<text x="842" y="478" font-size="12" text-anchor="middle" class="m">受入</text>
-<path class="l" d="M808,438 L875,438" marker-end="url(#ar)"/>
-<g class="bx" data-n="インフラ"><rect class="box" x="876" y="406" width="104" height="56" rx="6"/>
-<text x="928" y="430.54" font-size="14" text-anchor="middle" class="b">インフラ</text>
-<text x="928" y="448.54" font-size="12" text-anchor="middle" class="m">/infra-team</text>
+<g class="p" transform="translate(821,405) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="832" y="478" font-size="12" text-anchor="middle" class="m">受入</text>
+<path class="l" d="M798,438 L863,438" marker-end="url(#ar)"/>
+<g class="bx" data-n="インフラ"><rect class="box" x="864" y="406" width="104" height="56" rx="6"/>
+<text x="916" y="430.54" font-size="14" text-anchor="middle" class="b">インフラ</text>
+<text x="916" y="448.54" font-size="12" text-anchor="middle" class="m">/infra-team</text>
 </g>
-<g class="p" transform="translate(1003,405) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
-<text x="1014" y="478" font-size="12" text-anchor="middle" class="m">本番の反映</text>
+<g class="p" transform="translate(991,405) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="1002" y="478" font-size="12" text-anchor="middle" class="m">本番の反映</text>
 <rect class="hum" x="14" y="503" width="26" height="14" rx="3"/>
 <text x="47" y="514" font-size="12" text-anchor="start" class="m">人が決める所</text>
 <path class="l" d="M144,510 L178,510" marker-end="url(#ar)"/>

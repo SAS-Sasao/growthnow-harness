@@ -444,7 +444,7 @@ def lessons(root: pathlib.Path, pid: str) -> int:
     print("| 成果物 | レビュー | 番号 | 指摘 | 原因 |\n|---|---|---|---|---|")
     for who, r in found:
         print(f"| {cell(r['name'])} | {who} | {cell(r.get('no'))} | {cell(r.get('what'))} | {cell(r.get('cause')) or '—'} |")
-    print(f"lessons: {len(found)} 件。Skill feedback-intake に 1 件ずつ渡し、仕分けと行き先を決める")
+    print(f"lessons: {len(found)} 件。feedback-intake に 1 件ずつ渡し、仕分けと行き先を決める")
     return 0
 
 

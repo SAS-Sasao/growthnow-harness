@@ -1,6 +1,7 @@
 """手引きに写した版・節の名前・表の行が、元の物とそろっている。頁を書き直すと消えやすく、消えても読む人は気づけない。"""
 import pathlib
 import re
+import subprocess
 import tomllib
 
 import pytest
@@ -46,10 +47,40 @@ def test_同期の_PR_に出る節は_することの表に全部ある():
     assert not {h for h in heads if h not in table}
 
 
-def test_権限をゆるめる行を_そのまま写すように書かない():
-    for line in page("guide-ops").splitlines():
-        if "W12" in line:
-            assert "足さない" in line or "置かない" in line, line
+def test_権限をゆるめる例は_写さないことと_足した後の条件を書く():
+    """同期の PR に出る例の行（W12）を写すと、案件リードが main へマージするようになる。承認者の合格は、足した後も要る（lead_merge.py）。"""
+    table = part("guide-ops", "## 汎用版を直したとき").split("| 出る行 | 足すか |", 1)[1].split("\n\n", 1)[0]
+    row = next(x for x in table.splitlines() if "W12" in x)
+    assert "足さない" in row and "承認者の合格" in row
+    assert "承認者の合格が無い" in (ROOT / "payload/tools/lead_merge.py").read_text(encoding="utf-8")
+
+
+@pytest.mark.listing
+def test_Actions_のループに要る_App_は_手引きと配る物で同じことを書く():
+    """`build-loop.yml` は `github_token` を渡さないので、Claude の GitHub App が無いと認証で失敗する。secret だけを書くと、入れ忘れる。"""
+    workflow = (ROOT / "payload/.github/workflows/build-loop.yml").read_text(encoding="utf-8")
+    assert "github_token:" not in workflow
+    url = "https://github.com/apps/claude"
+    guide = next(x for x in page("guide-start").splitlines() if url in x)
+    assert "Claude の GitHub App" in guide and "リポジトリの管理" in guide
+    readme = (ROOT / "payload/README.md").read_text(encoding="utf-8").split("\n## Actions に要るもの", 1)[1].split("\n## ", 1)[0]
+    skill = (ROOT / ".claude/skills/new-project/SKILL.md").read_text(encoding="utf-8").split("\n## 3. 終わったら", 1)[1]
+    places = {"build-loop.yml の先頭の注記": workflow.split("\non:", 1)[0], "案件の README": readme, "new-project の次の手順": skill}
+    for name, text in places.items():
+        for word in ("Claude の GitHub App", url, "リポジトリの管理者", "入れないと"):
+            assert word in text, (name, word)
+
+
+@pytest.mark.listing
+def test_CI_の合格だけで_main_に入ると読める例を_書かない():
+    """`lead_merge.py` は、W12 を notify にしても、承認者の合格を求める。「CI 合格なら」だけの例は、承認が要らないと読める。"""
+    listed = subprocess.run(["git", "ls-files", "bin", ".claude", "docs/*.md", "payload", "payload-infra"],
+                            cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    files = [p for p in listed if p.endswith((".py", ".md", ".yaml", ".yml")) and p != "docs/changelog.md"]
+    assert "bin/sync_projects.py" in files and "docs/guide-lead.md" in files
+    bad = [f"{p}:{n}" for p in files for n, line in enumerate((ROOT / p).read_text(encoding="utf-8").splitlines(), 1)
+           if re.search(r"CI ?(の|に)?合格なら", line)]
+    assert not bad, bad
 
 
 @pytest.mark.parametrize("name", ["ci", "nightly", "relayout-e2e"])

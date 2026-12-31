@@ -286,7 +286,8 @@ def test_処理の流れを行で書けば_手順ごとの担当と画面とデ�
     render.render(root, out, office_fit="off")
     wb = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
     vals = [str(c.value) for ws in wb.worksheets if ws.title.startswith("1-") for row in ws.iter_rows() for c in row if c.value]
-    assert "F1. 注文を受ける\nF2. 受注を登録する\nF3. 確定か保留にする" in vals
+    for k, step in enumerate(("注文を受ける", "受注を登録する", "確定か保留にする"), 1):   # 1 手順 1 行。ID は番号の列
+        assert vals[vals.index(f"F{k}") + 1] == step
     assert any(v.startswith("表 1") for v in vals)
     f2 = next(v for v in vals if v.startswith("受注を登録する\n"))
     assert "画面・機能: 受注登録（画面一覧 No.3）・受注登録（機能一覧 No.1）" in f2 and "扱うデータ: 受注" in f2

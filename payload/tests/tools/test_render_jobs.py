@@ -1,4 +1,5 @@
 """成果物の作り直し（tools/render.py）を何本で並べても、できる物・知らせ・誤りが 1 本のときと同じこと。"""
+import ast
 import os
 import pathlib
 import re
@@ -60,7 +61,7 @@ def tree(out: pathlib.Path) -> dict:
 
 def told(res: dict, out: pathlib.Path) -> str:
     """render の答え（作った物の一覧・知らせ・誤り・図とリンクの数など）。作った場所の違いだけを除く。"""
-    said = repr({k: sorted(v) if isinstance(v, set) else v for k, v in res.items() if k != "catalog"}).replace(str(out), "")
+    said = repr({k: sorted(v) if isinstance(v, set) else v for k, v in res.items() if k not in ("catalog", "jobs")}).replace(str(out), "")
     return re.sub(r" at 0x[0-9a-f]+", "", said)   # 答えに入っている関数の、メモリーの中の番地
 
 
@@ -84,6 +85,7 @@ def test_並べて作っても_できる物と知らせは_1_本のときと同�
     assert [d for d, r in one["slide_results"].items() if r["slides"]] and [p for p in (tmp_path / "one").rglob("_*内部問合せ一覧.xlsx")]
     a, b = tree(tmp_path / "one"), tree(tmp_path / "three")
     assert list(a) == list(b) and [k for k in a if a[k] != b[k]] == []
+    assert (one["jobs"], three["jobs"]) == (1, 3)
     assert told(one, tmp_path / "one") == told(three, tmp_path / "three")
     assert render_forms.REVISIONS is None and render_forms.BYLINE == []
 
@@ -148,6 +150,87 @@ def test_冊を_1_つだけ作っても_続けて作っても_順を逆にして
         got = tree(tmp_path / w)
         assert list(got) == list(want) and [k for k in want if got[k] != want[k]] == [], w
         assert (tmp_path / f"{w}.txt").read_text(encoding="utf-8") == (tmp_path / "続けて.txt").read_text(encoding="utf-8"), w
+
+
+@needs_fork
+def test_スライドのメモリー不足は_壊れた物を残さず_1_本でやり直す(tmp_path, monkeypatch, capfd):
+    root, me = plain(tmp_path), os.getpid()
+    monkeypatch.setattr(BP, "alone", lambda: True)
+    lib = render.slides_lib()
+    build = lib.build
+
+    def short(*a, **k):
+        if os.getpid() != me:
+            raise MemoryError("足りない")
+        return build(*a, **k)
+    monkeypatch.setattr(lib, "build", short)
+    monkeypatch.setenv(BP.ENV, "3")
+    res = render.render(root, tmp_path / "out", today=DAY)
+    err = capfd.readouterr().err
+    assert not [e for e in res["errors"] if "作れなかった" in e] and [d for d, r in res["slide_results"].items() if r["slides"]]
+    assert "1 本でやり直す（DOC-R0" in err and "MemoryError" in err
+
+
+@needs_fork
+def test_本物の_PowerPoint_で測るときは_並べない(tmp_path, monkeypatch):
+    """PowerPoint は 1 つの起動を分け合うので、並べると、ほかの冊が測っている物を閉じる。"""
+    root = test_render.make(tmp_path, test_render.FILES)
+    monkeypatch.setattr(BP, "alone", lambda: True)
+    monkeypatch.setenv(BP.ENV, "3")
+    for fit, want in (("auto", 1), ("off", 3)):   # slides="plan" なので、PowerPoint は起動しない
+        assert render.render(root, tmp_path / fit, today=DAY, slides="plan", office_fit=fit)["jobs"] == want
+
+
+def test_どの冊も_前の冊が残した番号と名前を引き継がずに始まる(tmp_path, monkeypatch):
+    root = test_render.make(tmp_path, test_render.FILES)
+    run, seen = BP.run, []
+
+    def dirty(work, items, jobs, **k):
+        def one(x):
+            render.NAMES["前の冊の ID"] = "前の冊の名前"
+            render.LINKS.start("前の冊の頁")
+            render.LINKS.anchored.add("FN-001")
+            got = work(x)
+            seen.append((x[0]["id"], "前の冊の ID" in render.NAMES, render.LINKS.page))
+            return got
+        return run(one, items, jobs, **k)
+    monkeypatch.setattr(BP, "run", dirty)
+    render.render(root, tmp_path / "out", today=DAY, slides="plan")
+    assert len(seen) > 3 and [x for x in seen if x[1] or x[2] == "前の冊の頁"] == []
+
+
+def test_使い回す字と塗りは_成果物を作った後も_作り直した物と同じ(tmp_path):
+    """1 か所で書き換えると、同じ物を使うほかのセルと、次に作る文書まで変わる。"""
+    import doc_style as ST
+    import wbs_sheet
+    root = whole(tmp_path)
+    render.render(root, tmp_path / "out", today=DAY, slides="plan")
+    assert repr(ST.excel_fonts()) == repr(ST.excel_fonts.__wrapped__()) and repr(ST.excel_grid()) == repr(ST.excel_grid.__wrapped__())
+    for key in (*wbs_sheet.LEVEL_WHITE, "off", "today", "warn", "late", "over", "chip_late"):
+        assert repr(wbs_sheet._fill(key)) == repr(wbs_sheet._fill.__wrapped__(key)), key
+
+
+# 広く受け止めてよい所（ファイル → その文の始まり）。作る物の中身に関わらないか、親の処理だけが通る
+SWALLOW = {
+    "cloud_figure.py": ["import line_breaks"],
+    "render.py": ["m_ = OB_.model(", "here = posixpath.dirname(name)"],
+    "render_slides.py": ["ast = shp.auto_shape_type"],
+}
+
+
+@pytest.mark.parametrize("tool", ["cloud_figure.py", "design_books.py", "diagrams.py", "render.py", "render_slides.py", "state_fig.py"])
+def test_図とスライドを作る所は_メモリー不足を受け止めて先へ進まない(tool):
+    """広い except が受け止めると、図や画像の欠けた成果物ができ、1 本でのやり直しにもならない。"""
+    path = pathlib.Path(render.__file__).with_name(tool)
+    left = []
+    for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+        for k, h in enumerate(getattr(n, "handlers", [])):
+            wide = h.type is None or {"Exception", "BaseException"} & {x.id for x in ast.walk(h.type) if isinstance(x, ast.Name)}
+            passed = any(isinstance(b.type, ast.Name) and b.type.id == "MemoryError" and isinstance(b.body[0], ast.Raise) for b in n.handlers[:k])
+            first = ast.unparse(n.body[0])
+            if wide and not passed and not first.startswith(tuple(SWALLOW.get(tool, ()))):
+                left.append((h.lineno, first[:60]))
+    assert left == []
 
 
 @needs_fork

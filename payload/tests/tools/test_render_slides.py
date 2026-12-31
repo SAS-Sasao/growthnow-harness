@@ -495,7 +495,7 @@ def test_30_字を超える名前も_ID_でなく名前を主に出す(tmp_path)
     rs.NAMES.clear()
 
 
-def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は分かれ目と条件(tmp_path, case):
+def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は1枚の遷移図(tmp_path, case):
     """オーナー指摘 2026-12-19: 目的・背景・前提・制約は表にせず文で、ID は後ろに小さく。R02 に画面（想定）。状態の遷移は分岐を入れる。"""
     r = "docs/01-requirements"
     _w(case, f"{r}/04-plan/plan.yaml", dict(yaml.safe_load((case / f"{r}/04-plan/plan.yaml").read_text(encoding="utf-8")),
@@ -523,13 +523,12 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     # 目的は文章（オーナー 2026-12-20: 背景・目的は箇条書きでなく文で）。根拠は文書の名前と節で、後ろに小さく灰色
     assert runs[0].text.startswith("受注から請求までをつなぐ") and runs[-1].text.startswith("（RFP") and runs[-1].font.color.rgb == rs.MUTED
     st = [s for s in prs.slides if s.shapes.title is not None and "の状態:" in s.shapes.title.text]
-    assert [s.shapes.title.text for s in st] == ["受注の状態: 3 つ・遷移 2・分かれ目 1", "請求書の状態: 3 つ・遷移 2・分かれ目 1"]
+    # 2026-12-31: 対象ごとに 1 枚の状態遷移図（箱は 1 つずつ・矢印にきっかけと［条件］）。判断のひし形・番号・誰が・件数は図から外し、Excel の「状態」のシートで読む
+    assert [s.shapes.title.text for s in st] == ["受注の状態: 登録から確定まで", "請求書の状態: 作成から確定まで"]
     st_text = " ".join(sh.text_frame.text for sh in st[0].shapes if sh.has_text_frame)
-    assert "判断: 与信の限度を超えるか" in st_text and "① 超えない" in st_text and "誰が: 窓口" in st_text and "SH-02" not in st_text
-    assert any(sh.name.startswith("判断") for sh in st[0].shapes)
-    assert "◇ は分かれ目" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame) and "① 締めた" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame)
-    band = [next(sh.text_frame.text for sh in s.shapes if sh.name == "詳細と注記" and "◇" in sh.text_frame.text).replace("\v", "") for s in st]
-    assert "推定" not in band[0] and "判断の記載が無い" in band[1] and "推定" in band[1]   # 道具が推した分かれ目は、推定と断る
+    assert "［超えない］" in st_text and "［超える］" in st_text and "SH-02" not in st_text and "◇" not in st_text
+    assert not any(sh.name.startswith(("判断", "条件")) for sh in st[0].shapes)
+    assert sorted(sh.name for sh in st[1].shapes if sh.name.startswith("状態:")) == ["状態:作成", "状態:取消", "状態:確定"]
     assert "窓口" in cells and "SH-0" not in cells   # 会議体の出席の行は役割の呼び名（人は ID で見せない）
     # R02: 画面（想定）
     res = rs.render(case, tmp_path / "o2", MAPS["r02"], tpl)

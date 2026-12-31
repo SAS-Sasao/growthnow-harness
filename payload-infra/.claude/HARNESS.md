@@ -63,6 +63,7 @@ escalations:
 ## フェーズゲート
 
 - **本番の反映**: GitHub の environment `production` の承認（人）。PoC の環境 `poc` は承認なし
+- **PR の plan の鍵**: environment `poc-plan` の secret に置く（リポジトリの secret に置かない）。用意は人がする（README「environment `poc-plan` の用意」）
 - アプリの版: アプリのリポジトリの `spec/vN`（確定した技術スタック）を読む
 
 ## やってはいけないこと

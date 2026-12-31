@@ -392,3 +392,112 @@ def test_道具の文に_千円でない円の書き方が足されていない(
                 continue
             bad.append((f.name, line, text))
     assert bad == []
+
+
+# ---------------------------------------------------------------- 原本の月額の書き方の違い（読み違えて 1,000 倍・10 倍にしない）
+READABLE = [(180000, "180"), ("180000", "180"), ("180,000", "180"), ("¥180,000", "180"), ("￥180,000", "180"), ("¥180,000円", "180"),
+            ("約 18～20 万円", "約 180～200"), ("18 万〜20 万円", "180〜200"), ("18 万円〜20 万円", "180〜200"), ("1 億 2,000 万円", "120,000"),
+            ("1 万 5 千円", "15"), ("1 万 5,000 円", "15"), ("１８万円", "180"), ("180 千円", "180"), ("1.5〜2 万円", "15〜20"),
+            ("約 18〜20万円程度（税込 22 万円）", "約 180〜200 程度（税込 220）"), ("3 万円×2 台=6 万円", "30×2 台=60"),
+            ("5,000 円/月", "5/月"), ("0 円", "0"), ("無料", "無料"), ("別途", "別途"), (None, "—"), ("", "—"),
+            ("TBD（有料の枠なら 1 人あたり月 20 ドルの見込み）", "TBD（有料の枠なら 1 人あたり月 20 ドルの見込み）"),
+            ("約 2 万円（1 vCPU・2 GB を 4 台。db.r7g.large は 2 台）", "約 20（1 vCPU・2 GB を 4 台。db.r7g.large は 2 台）")]
+UNREADABLE = ["月 200 ドル", "20 USD", "$200", "数万円", "十八万円", "18 万", "180（千円）", "月 18,000", "約 180000", "18〜20",
+              "5,000〜1 万円", "約 18 万から 20 万円", "約 18 万円台", "約 3 万円×2", "約 18 万円 ＋ 従量 200"]
+
+
+@pytest.mark.parametrize("value, shown", READABLE, ids=[str(v) for v, _ in READABLE])
+def test_月額の書き方の違いでも_正しい千円の数になる(value, shown):
+    assert estimate.monthly_column([value], ["費目"])[:2] == (True, [shown])
+
+
+@pytest.mark.parametrize("value", UNREADABLE)
+def test_読み切れない月額は_千円の列にしない(value):
+    in_sen, cells, note = estimate.monthly_column(["約 18 万円", value, 180000], ["a", "b", "c"])
+    assert not in_sen and note is None
+    assert cells == ["約 18 万円", value, "180,000 円"]                    # 原文のまま。数だけの値は単位を付ける
+
+
+def test_月額で千円未満を切ったときは_正確な円を注に残す():
+    in_sen, cells, note = estimate.monthly_column([1234567, "約 1,500〜2,500 円", "300 円", "約 18 万円"], ["画面", "DB", "DNS", "受入"])
+    assert (in_sen, cells) == (True, ["1,234", "約 1〜2", "0.3", "約 180"])
+    assert note == "千円未満は切り捨て。正確な額は 画面 1,234,567 円・DB 1,500 円・DB 2,500 円"
+
+
+def _infra(values):
+    return {"costs": [{"id": f"CS-{n:02d}", "env": "ENV-04", "item": f"費目{n}", **({} if v == "欄なし" else {"monthly": v}), "basis": "試し"}
+                      for n, v in enumerate(values, 1)]}
+
+
+INFRA = "docs/02-design/07-infra/infra-design.yaml"
+MIXED = [180000, "¥180,000", "約 18～20 万円", "18 万〜20 万円", "1 億 2,000 万円", "1 万 5 千円", None]
+SHOWN = ["180", "180", "約 180～200", "180〜200", "120,000", "15", "—"]
+
+
+def _cells(table, head):
+    k = table[0].index(head)
+    return [r[k].replace("\n", "").replace("\x0b", "") for r in table[1:]]
+
+
+def _infra_deck(tmp_path, doc):
+    pytest.importorskip("pptx")
+    from pptx import Presentation
+
+    import render_slides as rs
+    root = _case(tmp_path, extra={INFRA: doc})
+    res = rs.build(root, tmp_path / "out" / "i.pptx", rs.SLIDES_DIR / "i02.yaml", office_fit="off")
+    slides = list(Presentation(str(res["path"])).slides)
+    tables = [[[c.text for c in r.cells] for r in sh.table.rows] for s in slides for sh in s.shapes if sh.has_table]
+    text = "\n".join(sh.text_frame.text for s in slides for sh in s.shapes if sh.has_text_frame).replace("\x0b", "").replace("\n", "")
+    return tables, text
+
+
+def _html_table(markup):
+    return [[plain(c).strip() for c in re.findall(r"(?s)<t[hd][^>]*>(.*?)</t[hd]>", row)] for row in re.findall(r"(?s)<tr[^>]*>.*?</tr>", markup)]
+
+
+def _word(doc):
+    docx = pytest.importorskip("docx")
+    import render_forms
+    d = docx.Document()
+    h = {"labels": R.LABELS, "text_of": str, "file_labels": R.file_labels, "layout": {}, "width": 9000}
+    els = render_forms._content(d, {}, [(INFRA, doc)], set(), h)
+    for el in els:
+        d.element.body.insert(len(d.element.body) - 1, el)
+    tables = [[[c.text for c in r.cells] for r in t.rows] for t in d.tables]
+    return tables, "\n".join(p.text for p in d.paragraphs)
+
+
+def test_月額の書き方の違いは_HTML_と_Word_とスライドで同じ千円の数(tmp_path):
+    doc = _infra(MIXED)
+    page = R.body_html(INFRA, copy.deepcopy(doc))
+    assert _cells(_html_table(page), "月額（千円）") == SHOWN and "None" not in plain(page)
+    assert _cells(_word(copy.deepcopy(doc))[0][0], "月額（千円）") == SHOWN
+    tables, _ = _infra_deck(tmp_path, doc)
+    assert _cells(next(t for t in tables if "月額（千円）" in t[0]), "月額（千円）") == SHOWN
+
+
+def test_読み切れない月額がある表は_列名から千円を外して原文を出す(tmp_path):
+    doc = _infra(["約 18 万円", "月 200 ドル", 180000])
+    want = ["約 18 万円", "月 200 ドル", "180,000 円"]
+    for table in (_html_table(R.body_html(INFRA, copy.deepcopy(doc))), _word(copy.deepcopy(doc))[0][0]):
+        assert "月額（千円）" not in table[0] and _cells(table, "月額") == want
+    tables, _ = _infra_deck(tmp_path, doc)
+    cost = next(t for t in tables if "月額" in t[0])
+    assert "月額（千円）" not in cost[0] and _cells(cost, "月額") == want
+
+
+def test_月額の切り捨ての注は_HTML_と_Word_とスライドに出る(tmp_path):
+    doc = _infra([1234567, "約 18 万円"])
+    note = "千円未満は切り捨て。正確な額は 費目1 1,234,567 円"
+    assert note in plain(R.body_html(INFRA, copy.deepcopy(doc)))
+    assert note in _word(copy.deepcopy(doc))[1]
+    assert note in _infra_deck(tmp_path, doc)[1]
+
+
+def test_読み切れない月額は_spec_check_が知らせる():
+    import infra_docs
+    got = [(code, msg) for _, code, msg in infra_docs.check_design(_infra(["約 18 万円", "月 200 ドル", None, "TBD"]), None)
+           if "monthly" in msg]
+    assert [c for c, _ in got] == ["I2.月額"]
+    assert "CS-02" in got[0][1] and "月 200 ドル" in got[0][1]

@@ -535,7 +535,7 @@ def test_入り切らない対象があっても_原本の対象が全部_HTML_�
     assert "fig-missing" not in html and "失敗" not in html
     for bp in br["processes"]:
         assert f"{bp['states']['of']}の状態" in html
-    [tb] = re.findall(r"<table.*?</table>", html[html.index("返品の状態（表）"):], re.S)[:1]
+    [tb] = [x for x in re.findall(r"<table.*?</table>", html, re.S) if "返品の状態（表）" in x]
     assert tb.count("<tr") == 18 and "終えた" in tb
     assert html.count("<svg") >= 3
 
@@ -545,7 +545,7 @@ def test_HTML_の矢印に載せると_条件と_まとめた業務の全部の�
     b = _by("SH-01", trigger="伝票を締めた", when="同じ数量", label="確認［通る］")
     svg = dg.render_figure("states", {"business-requirements": doc(a, b)}, doc_id="T")
     [tip] = {x for x in re.findall(r"<title>(.*?)</title>", svg, re.S) if x.startswith("登録 → 確定")}
-    assert all(x in tip for x in ("登録の時に確かめる（自動）", "通る（限度の中）", "伝票を締めた", "同じ数量", "BP-01", "BP-02", "INQ-012"))
+    assert all(x in tip for x in ("登録の時に確かめる（自動）", "通る（限度の中）", "伝票を締めた", "同じ数量", "業務1", "業務2", "INQ-012"))      # 業務は読み手の名前で出る
     assert svg.count(f"<title>{tip}</title>") == 2      # 線の上でも、矢印の字の上でも出る
 
 
@@ -561,7 +561,7 @@ def test_検査は表にした対象と分けた対象と遷移の無い対象�
     got = [i for i in _p3(tmp_path, br, "req")]
     assert {i["level"] for i in got} == {"info"}
     msg = {of: "\n".join(i["msg"] for i in got if i["msg"].startswith(of)) for of in ("受注", "返品", "見積", "請求", "契約", "納品")}
-    assert "表の枚にした" in msg["返品"] and "14" in msg["返品"] and "分け" in msg["返品"]
+    assert "表の枚にした" in msg["返品"] and "15 の状態" in msg["返品"] and "分け" in msg["返品"]
     assert "表の枚にした" in msg["請求"] and "20 字以内" in msg["請求"] and "4 本" in msg["請求"]
     assert "transitions" in msg["見積"] and "transitions" in msg["納品"]
     n = len(SF.sheets(model(CASES["27_48"]), W, H)) - 1

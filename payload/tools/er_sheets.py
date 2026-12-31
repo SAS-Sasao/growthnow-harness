@@ -237,7 +237,10 @@ def entity_sheet(bk, m, e: dict, column_sheet: str, base: str) -> None:
     import design_books as DB
     eid = _s(e.get("id"))
     pages = ER.star_pages(m, eid)
-    at = {id(a): k for k, a in enumerate(data_std.physical_attributes(e, data_std.load_standard()), 5)}
+    std = getattr(m, "_er_std", None)   # 標準のファイルは 1 冊ごとに読み直さない
+    if std is None:
+        std = m._er_std = data_std.load_standard()
+    at = {id(a): k for k, a in enumerate(data_std.physical_attributes(e, std), 5)}
     split = len(pages) > 1
     no = {id(ln["rel"]): f"{p.no}/{p.of}" for p in pages for ln in p.lines}   # 線を描いた図の番号
     rows = []

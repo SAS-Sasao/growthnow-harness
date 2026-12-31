@@ -1,5 +1,6 @@
 """運用保守とテスト結果の検査が spec_check につながっているか（内の輪）。"""
 import pathlib
+import pytest
 import re
 
 import blank_templates
@@ -46,6 +47,7 @@ def test_書く時期の決まりは_目録に_due_のある文書だけに効�
     assert [(i["level"], i["where"]) for i in items] == [("error", "DOC-O01")]
 
 
+@pytest.mark.listing
 def test_警告の番号は優先度の表にある():
     table = check_levels.load_table(ROOT)["levels"]
     for m in (OP, SR, doc_due):

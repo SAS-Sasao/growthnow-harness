@@ -5,6 +5,7 @@ PJ 計画書の開発計画の工程の表（大日程が無いときの既定�
 """
 import deliverable_spec as DS
 import pj_manage
+import pytest
 import wbs_catalog
 import wbs_phases as P
 import wbs_plan as W
@@ -34,6 +35,7 @@ def test_目録から作る行の工程と成果物定義書の承認の引き�
     assert set(wbs_catalog.KIND_OF_STAGE.values()) <= set(_names())
 
 
+@pytest.mark.listing
 def test_承認する会議体は原本の工程の名前と_PJ_管理で引け_目録の文書の工程はどれも引ける():
     import yaml
     names = _names()

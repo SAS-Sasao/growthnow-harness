@@ -69,6 +69,7 @@ def test_並びは成果物一覧と同じ(tmp_path):
     assert [d["id"] for d in DS.targets(cat)] == listed
 
 
+@pytest.mark.listing
 def test_汎用版の定義は目録の全成果物の全章にあり_道具の名前や図表の形の説明を書かない(tmp_path):
     cat = catalog(make(tmp_path))
     defs = DS.definitions(ROOT)

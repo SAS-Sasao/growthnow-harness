@@ -242,6 +242,7 @@ def test_ID_だけの項目に名前を書くと_Y6(tmp_path):
 CATALOG = yaml.safe_load((PAYLOAD / "docs/documents.yaml").read_text(encoding="utf-8"))
 
 
+@pytest.mark.listing
 def test_ID_の種類は全部_名前と_一覧が載っている文書を持つ():
     """種類を足したら名前と文書も書く（書かないと、読み手が ID の意味を引けない）。"""
     assert [k for k in id_shapes.KINDS if not id_shapes.KIND_NAMES.get(k) or not id_shapes.KIND_DOCS.get(k)] == []

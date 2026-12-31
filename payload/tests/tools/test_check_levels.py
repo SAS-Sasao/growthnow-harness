@@ -37,6 +37,7 @@ def row(**kw):
 
 
 # ---------------------------------------------------------------- 優先度の表
+@pytest.mark.listing
 def test_表は高中低と理由を持ち_道具が警告で出す番号が全部ある():
     table = CL.load_table(ROOT)
     for code, e in table["levels"].items():

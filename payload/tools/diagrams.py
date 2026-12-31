@@ -33,6 +33,7 @@ ERP の図は座標を手で決めているが、ここでは件数や文の長�
 from __future__ import annotations
 
 import argparse
+import contextlib
 import functools
 import html
 import itertools
@@ -220,8 +221,26 @@ def _reader_words(s: str) -> str:
     return s
 
 
-def wrap(s: Any, width: float, size: float, max_lines: int | None = None) -> tuple[list[str], bool]:
-    """幅に収まるように折り返す。図では max_lines を渡さない（切らない）。返り値は (行, 切ったか)。"""
+_keep_count = False
+
+
+@contextlib.contextmanager
+def same_line_count():
+    """この中では、行の数が変わる折り直しをしない（行の数で、図に出す中身や線の引き方が変わる図。backlog 618）。"""
+    global _keep_count
+    before, _keep_count = _keep_count, True
+    try:
+        yield
+    finally:
+        _keep_count = before
+
+
+def wrap(s: Any, width: float, size: float, max_lines: int | None = None, mend: bool | None = None) -> tuple[list[str], bool]:
+    """幅に収まるように折り返す。図では max_lines を渡さない（切らない）。返り値は (行, 切ったか)。
+    語の途中で折れるときは文節の区切りで折り直す。mend=False は字の幅だけで折る（行の数を内容の判断に使うとき）。"""
+    if mend is None and _keep_count:
+        got, plain = wrap(s, width, size, max_lines, True), wrap(s, width, size, max_lines, False)
+        return got if len(got[0]) == len(plain[0]) else plain
     s = norm(reader(s))
     lines: list[str] = []
     cur = ""
@@ -241,7 +260,7 @@ def wrap(s: Any, width: float, size: float, max_lines: int | None = None) -> tup
             cur = tok.lstrip()
     if cur.strip():
         lines.append(cur.rstrip())
-    mended = LB.mend(s, lines, width, functools.partial(_tw, size=size), f"diagrams:{size}")
+    mended = LB.mend(s, lines, width, functools.partial(_tw, size=size), f"diagrams:{size}") if mend is not False else lines
     if max_lines is None or len(mended) <= max(max_lines, 0) or len(lines) > max_lines:   # 切らずに見えていた文を、折り直しで切らない
         lines = mended
     for k in range(1, len(lines)):   # 行頭に閉じ括弧・句読点を置かない（前の行の最後の字を送る）
@@ -367,7 +386,7 @@ class Fig:
         return h
 
     def note_long(self, s: Any, width: float, size: float, ref: Any) -> None:
-        if ref and n_lines(s, width, size) > LONG_LINES and str(ref) not in self.long:
+        if ref and len(wrap(s, width, size, mend=False)[0]) > LONG_LINES and str(ref) not in self.long:
             self.long.append(str(ref))
 
     def box(self, x, y, w, h, label, *, sub="", fill=BG2, stroke=BD, dash=False, size=11.5,

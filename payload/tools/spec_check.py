@@ -78,6 +78,7 @@
      V3 種類「画面」の機能要件が残っている（画面は画面一覧に一本化。移す案を出す）・共通の画面（templates/checklists/common-screens.yaml）が画面一覧に無い /
      V4 アプリとして要る機能（templates/checklists/common-functions.yaml。パスワードの再設定・ロック・ログアウト・一覧の出力・
      同時の更新 など）が機能要件・画面・非機能要件に無い・除外（functions_excluded）に理由が無い（警告。オーナー指摘 2026-12-20 夕）。
+     V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に、画面の代わりの種類（no_screen）が無い（TBD を含む。警告。画面一覧があるときだけ） /
      V3・V4 の抜けは tools/common_check.py propose で問合せの候補（種類「提案」）にでき、出した提案の状態も添える
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
@@ -191,6 +192,7 @@ import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
 import state_fig  # noqa: E402  （状態遷移図の組み立てと配置。スライド・HTML と同じ）
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
+import screen_table  # noqa: E402  （画面が無ければ理由を書く種類。画面と使う人の表と同じ決まり）
 import source_yaml as yaml  # noqa: E402
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
@@ -2337,7 +2339,8 @@ SCREEN_DEVICES = ("PC", "スマートフォン", "タブレット")
 def check_screens(repo: "Repo", rep: Report):
     """V1 想定の画面（functional-requirements の screens）が原本に無い機能・人・業務・遷移先を指す（エラー）/
     V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告）/
-    V3 種類「画面」の機能要件が残っている・共通の画面の点検表の画面が無い（警告。オーナー指摘 2026-12-20）。"""
+    V3 種類「画面」の機能要件が残っている・共通の画面の点検表の画面が無い（警告。オーナー指摘 2026-12-20）/
+    V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に no_screen が無い・TBD（警告）。"""
     where = repo.rp("functional-requirements.yaml")
     doc = repo.r("functional-requirements.yaml")
     if not isinstance(doc, dict) or not items_of(doc):
@@ -2367,7 +2370,8 @@ def check_screens(repo: "Repo", rep: Report):
             f = _s(f)
             if not f or f == "TBD":
                 continue
-            on_screen.add(f)
+            if _s(sc.get("status")) != "削除":
+                on_screen.add(f)
             if f not in fns:
                 rep.err("V1", where, f"画面 {sid} の機能 {f} が機能要件に無い")
         for u in as_list(sc.get("users")):
@@ -2387,6 +2391,12 @@ def check_screens(repo: "Repo", rep: Report):
         for dv in as_list(sc.get("device")):
             if _s(dv) and _s(dv) not in SCREEN_DEVICES and _s(dv) != "TBD":
                 rep.warn("V2", where, f"画面 {sid} の端末「{dv}」が決まった語（{'・'.join(SCREEN_DEVICES)}）に無い")
+    for fid, it in fns.items():
+        kind = _s(it.get("kind"))
+        if screen_table.needs_reason(kind) and _s(it.get("status")) != "削除" and fid not in on_screen and not screen_table.filled(it.get("no_screen")):
+            rep.warn("V5", where, f"機能要件 {fid}「{_s(it.get('name'))}」（種類 {kind or '未記入'}）はどの画面にも無い。"
+                                  "直す場所: 画面で使うなら画面一覧 screens[].functions に足し、画面を持たないなら items[] の no_screen に"
+                                  "代わりの種類（例: 処理のみ）を書く。書くまで、機能の行は対応の表で「未記入」と出る")
     need: dict[str, str] = {}
     for bp in procs:
         for st in bp.get("flow") or [] if isinstance(bp.get("flow"), list) else []:

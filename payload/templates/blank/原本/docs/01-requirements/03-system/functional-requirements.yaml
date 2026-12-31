@@ -29,6 +29,7 @@ items:
       - INQ-001
     status: 案   # 案 / 採用（採用は人が選んだもの。書かなければ案）
   principles_retired: []   # やめた原則 [{number: 3, reason: やめた理由}]。ほかの番号は詰めない
+  no_screen: ここに画面が無い理由を書く   # 任意。画面を持たない機能要件だけ。画面の代わりに何で作るか（機能と画面の対応の表の右の列）
   counterpart: ここに相手を書く   # 任意。相手（名前に「{相手}からの」や末尾の括弧が無いときに書く。図の列になる）
   direction: ここに送受の区分を書く   # 任意。in（相手から受ける）/ out（相手へ送る）/ both。無ければ名前から読み、読めなければ矢じりを付けない
   common:   # 点検表の言葉と書き方が違うときに、どの項目を満たすかを書く（任意）
@@ -64,6 +65,7 @@ items:
       - INQ-001
     status: 案
   principles_retired: []
+  no_screen: ここに画面が無い理由を書く
   counterpart: ここに相手を書く
   direction: ここに送受の区分を書く
   common:
@@ -99,6 +101,7 @@ items:
       - INQ-001
     status: 案
   principles_retired: []
+  no_screen: ここに画面が無い理由を書く
   counterpart: ここに相手を書く
   direction: ここに送受の区分を書く
   common:
@@ -134,6 +137,7 @@ items:
       - INQ-001
     status: 案
   principles_retired: []
+  no_screen: ここに画面が無い理由を書く
   counterpart: ここに相手を書く
   direction: ここに送受の区分を書く
   common:
@@ -143,7 +147,9 @@ items:
 screens:   # 想定の画面一覧
 - id: SC-01
   name: ここに名前を書く
-  label: ここに短い名前を書く   # 任意。20 字以内（図の箱に出す）
+  label: ここに短い名前を書く   # 任意。20 字以内（図の箱と表の画面の欄に出す）
+  summary: ここにできることを書く   # 任意。画面と使う人の表の「できること」の 1 行。無ければ purpose の最初の文
+  group: ここに業務の組を書く   # 任意。画面と使う人の表の「業務」の組の名前。無ければ bp の最初の業務の名前
   users:   # 使う人（SH の ID。社外の人も）
   - SH-01
   purpose: ここに目的を書く   # 文に ID（FN・SH・INQ）を書かない。つながりは下の項目で持つ

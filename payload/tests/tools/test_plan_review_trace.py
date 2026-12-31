@@ -198,7 +198,7 @@ def test_人が理由を書いた作業だけを外し_件数を報告に出す(
 
 def test_変更管理の番号でも外せるが_台帳に無い番号と却下した変更では外せない(one, capsys):
     marks = _gone(one)
-    row = lambda decision: {"changes": [{"id": "CR-001", "title": "範囲を減らす", "decision": decision}]}   # noqa: E731
+    row = lambda decision: {"items": [{"id": "CR-001", "title": "範囲を減らす", "decision": decision}]}   # noqa: E731
     assert PV.drop(one, marks, "PM", "2027-06-01", change="CR-001") == 1
     C.write(one, C.CHANGES, row("却下"))
     assert PV.drop(one, marks, "PM", "2027-06-01", change="CR-001") == 1

@@ -478,13 +478,14 @@ def _many(n):
     return [{**REPORT["carried"][0], "ref": f"INQ-{i:03d}", "text": f"持ち越す物の中身 {i}"} for i in range(1, n + 1)]
 
 
-def test_持ち越す物は_5_件までを_1_頁目に出し_残りは見出しの付いた次の頁からの一覧にする(tmp_path):
+def test_持ち越す物は_1_頁目に入る分だけを_5_件まで出し_残りは見出しの付いた次の頁からの一覧にする(tmp_path):
     wb, warn = build(tmp_path, {**REPORT, "carried": _many(60)})
     ws, got = sheet(wb), lines(sheet(wb))
     cuts = [b.id for b in ws.row_breaks.brk]
     assert warn == [] and len(cuts) >= 2                              # 一覧が長くても、1 頁目が 1 頁なら知らせない
     first = lines(ws)[:next(i for i, x in enumerate(got) if x.startswith("フェーズ完了の報告") and i)]
-    assert [x for x in first if "持ち越す物の中身" in x][-1].startswith("|持ち越し 5|") and any("ほか 55 件は次の頁" in x for x in first)
+    n = sum("持ち越す物の中身" in x for x in first)
+    assert 1 <= n <= 5 and any(f"ほか {60 - n} 件は次の頁" in x for x in first)
     assert [x.split("|")[0] for x in first if x.split("|")[0]] == [x.split("|")[0] for x in MOCK if x.split("|")[0]]      # 1 頁目の節は見本のとおり
     for at in cuts:                                                   # どの頁の頭にも、表の名前と見出しの行がある
         assert "次へ持ち越す物" in str(ws.cell(row=at + 1, column=1).value)
@@ -493,8 +494,12 @@ def test_持ち越す物は_5_件までを_1_頁目に出し_残りは見出し�
 
 
 def test_持ち越す物が_5_件までなら_次の頁は作らない(tmp_path):
-    wb, warn = build(tmp_path, {**REPORT, "carried": _many(5)})
+    short = {**REPORT, "documents": REPORT["documents"][:1], "schedule": REPORT["schedule"][1:]}
+    wb, warn = build(tmp_path, {**short, "carried": _many(5)})
     assert warn == [] and sheet(wb).row_breaks.brk == [] and not any("次の頁" in x for x in lines(sheet(wb)))
+    wb, warn = build(tmp_path, {**short, "carried": _many(6), "schedule": []})
+    got = lines(sheet(wb))
+    assert warn == [] and got[got.index(next(x for x in got if "ほか 1 件は次の頁" in x)) - 1].startswith("|持ち越し 5|")      # 入るだけの高さがあれば 5 件
 
 
 def test_次の頁の一覧にある客先に出せない語も止める(tmp_path):

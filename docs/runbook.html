@@ -417,7 +417,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>PM と業務の担当が承認したら、Actions の <code class="nw">spec-release</code> を動かす。検査に通っただけでは、承認ではない。</p>
 <figure aria-label="ターミナル（案件のリポジトリ（マージの後））で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（マージの後）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 部分の凍結</span></span></code></pre>
+<pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;sales/order sales/shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;sales/order sales/shipment&quot;  <span class="cm"> # 部分の凍結</span></span></code></pre>
 </figure>
 <p>部分の凍結を先に確かめるときは、<code>uv run python tools/spec_check.py --release spec --features sales/order sales/shipment</code> と打つ（<code class="nw">specs/features</code> からの名前）。</p>
 </details>

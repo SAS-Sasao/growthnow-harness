@@ -682,7 +682,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="cc">/pm-team --mode フェーズ完了 --phase PH-1</code> と打ち、満たしていない条件を見る。</li>
 <li>条件を満たすように直す。満たすと、結果が台帳に入り、承認待ちになる。</li>
 <li>成果物の PR をマージし、手元に <code class="nw">main</code> の最新を取り込む。基準の版は、<code class="nw">main</code> にある commit から取る。</li>
-<li>会議体で完了を決め、承認した会議体を伝える。承認が台帳に残り、基準の版が決まる。</li>
+<li>会議体で完了を決め、承認した会議体を伝える。承認が台帳に残る。</li>
+<li>台帳の変更の PR をマージする。<code class="nw">main</code> に入ると、基準の版が決まる。</li>
 </ol>
 </div>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pm-team --mode フェーズ完了 --phase PH-1">/pm-team --mode フェーズ完了 --phase PH-1</span></code></pre></figure>

@@ -181,7 +181,7 @@ PM と業務の担当が承認したら、Actions の `spec-release` を動か�
 
 ```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1
-gh workflow run spec-release -f version=1 -f features="order shipment"   # 部分の凍結
+gh workflow run spec-release -f version=1 -f features="sales/order sales/shipment"   # 部分の凍結
 ```
 
 部分の凍結を先に確かめるときは、`uv run python tools/spec_check.py --release spec --features sales/order sales/shipment` と打つ（`specs/features` からの名前）。

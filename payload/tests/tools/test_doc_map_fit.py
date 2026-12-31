@@ -600,6 +600,7 @@ def test_配置を組む回数は_スライドと画面を合わせて_300_回�
     assert 0 < n[0] <= 300
 
 
+@pytest.mark.listing
 def test_同梱の目録のどの箱にも線があるか_下の帯にある(tmp_path, monkeypatch):
     """統括の指摘 2026-12-25「今の画像で移行計画書がどことも線でつながらず浮いている」。"""
     m = doc_map.model(case(tmp_path, "A"), [RFP])

@@ -15,10 +15,35 @@
 #      印を付ける。この台本は直さない）。payload を変えたときは payload/tests/tools と tests/harness の、bin か tests/harness だけを
 #      変えたときは tests/harness のものを回す。payload を変えたのに payload の印が 1 つも無ければ落とす。
 #      目安の 30 秒（HARNESS_LISTING_SECONDS）を超えたら知らせる（止めない）。300 秒（HARNESS_LISTING_TIMEOUT）で打ち切って落とす
+# 途中で止める（Ctrl+C・SIGTERM）と、回している検査も一緒に止めて、0 以外（130・143）で終わる。続きの検査へは進まない
 # commit していない変更（payload・bin・tests）があれば知らせる（止めない。テストは作業中のファイルを読む）
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"   # 下のフォルダから回しても、有無で飛ばす検査が黙って抜けないようにする
+top=$PWD
 base=${HARNESS_BASE:-origin/main}
+# 検査を 1 つ回す（$1 = 打ち切る秒）。timeout は検査を自分の組で動かすので、端末の Ctrl+C が検査に届かない。裏で回して待ち、
+# 止める合図はこの台本が受けて組の全体へ渡す。検査が起こした処理が残らないよう、打ち切りと中断の後は組ごと止める
+exec 3>&2   # 検査の出力をファイルへ向けている間も、止めた知らせを画面に出す
+child=""
+limited() {
+  local rc=0
+  timeout --kill-after=10 "$@" 3>&- & child=$!
+  wait "$child" || rc=$?
+  if [ $rc -ge 124 ]; then kill -KILL -- "-$child" 2>/dev/null || true; fi
+  child=""
+  return $rc
+}
+stop() {   # $1 = 終わりの値
+  trap '' INT TERM HUP
+  if [ -n "$child" ]; then
+    kill -TERM "$child" 2>/dev/null || true
+    wait "$child" 2>/dev/null || true
+    kill -KILL -- "-$child" 2>/dev/null || true
+  fi
+  echo "check-before-push: 途中で止めた。検査は終わっていない（push しない）" >&3
+  exit "$1"
+}
+trap 'stop 129' HUP; trap 'stop 130' INT; trap 'stop 143' TERM
 git fetch -q origin || echo "check-before-push: fetch できなかった。手元の $base で比べる" >&2
 dirty=$(git status --porcelain -- payload bin tests)
 if [ -n "$dirty" ]; then
@@ -45,7 +70,7 @@ if [ -n "${HARNESS_PRIVATE_WORDS_FILE:-}" ] && [ -s "$HARNESS_PRIVATE_WORDS_FILE
   fi
 fi
 if [ -f bin/build_docs.py ]; then
-  if ! uv run python bin/build_docs.py --check >"$log" 2>&1; then
+  if ! limited 300 uv run python bin/build_docs.py --check >"$log" 2>&1; then
     echo "check-before-push: build_docs が古い。uv run python bin/build_docs.py で作り直す" >&2; tail -3 "$log" >&2; ng=1
   fi
 elif [ -f .harness/lock.yaml ]; then
@@ -57,7 +82,11 @@ fi
 # 印のあるファイルだけを渡す（全部のテストを読み込むと、それだけで時間がかかる）
 marked() { grep -rl --include='test_*.py' 'pytest\.mark\.listing' "$1" 2>/dev/null | sort; }
 run_listing() {   # $1 = pytest を打つフォルダ、残り = テストのファイル
-  (cd "$1" && shift && timeout "${HARNESS_LISTING_TIMEOUT:-300}" uv run pytest -q -rfE -p no:cacheprovider -m listing "$@") >"$log" 2>&1 && return
+  local rc=0
+  cd "$1"; shift
+  limited "${HARNESS_LISTING_TIMEOUT:-300}" uv run pytest -q -rfE -p no:cacheprovider -m listing "$@" >"$log" 2>&1 || rc=$?
+  cd "$top"
+  [ $rc -ne 0 ] || return 0
   echo "check-before-push: 一覧への載せ忘れがある（か、一覧のテストを回せなかった）。落ちたテストの文が、足す場所を書いている" >&2
   # 同じ理由は 1 回だけ出す（組み合わせで回るテストは同じ行が何十も並び、ほかのテストの理由が押し出される）
   grep -E '^(E  +[A-Za-z]*(Error|Exception)|FAILED|ERROR)' "$log" | cut -c1-400 | awk '!seen[$0]++' | head -12 >&2 || tail -5 "$log" >&2
@@ -83,12 +112,12 @@ if [ $((${#in_payload[@]} + ${#in_root[@]})) -gt 0 ]; then
   fi
 fi
 if [ -f payload/tools/blank_templates.py ] && git diff --name-only "$base"...HEAD | grep -qE '^payload/(templates|docs)/|blank_templates'; then
-  if ! timeout 580 uv --project payload run python payload/tools/blank_templates.py --check >"$log" 2>&1; then
+  if ! limited 580 uv --project payload run python payload/tools/blank_templates.py --check >"$log" 2>&1; then
     echo "check-before-push: blank_templates --check が 0 件でない" >&2; tail -3 "$log" >&2; ng=1
   fi
 fi
 if [ -f payload/tools/methods.py ]; then
-  if ! uv --project payload run python payload/tools/methods.py --check >"$log" 2>&1; then
+  if ! limited 300 uv --project payload run python payload/tools/methods.py --check >"$log" 2>&1; then
     echo "check-before-push: methods --check が通らない" >&2; tail -5 "$log" >&2; ng=1
   fi
 fi

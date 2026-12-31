@@ -15,7 +15,9 @@ import os
 import pathlib
 import re
 import shutil
+import signal
 import subprocess
+import time
 
 import pytest
 import yaml
@@ -282,13 +284,21 @@ def test_check_before_push_は一覧の検査が目安の秒を超えたら知�
     assert "超えた" not in sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=repo, env=env).stderr
 
 
+KEEP = ("test_render_labels.py", "test_deliverable_spec.py", "test_id_shapes_methods.py")   # 下で確かめる 3 つの載せ忘れを見るテスト
+
+
 def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無ければ通る(tmp_path):
-    """今の汎用版の写しで、原本の形に項目を 1 つ足して見出しの表（render.py の LABELS）に載せ忘れた見本を作る。"""
+    """今の汎用版の写しで、載せ忘れを 3 つ作る。ほかの印のテストは CI の全件が元の場所で回すので、写しでは印を外して回さない。"""
     work = tmp_path / "work"
     for rel in sh("git", "ls-files", "-z", cwd=ROOT, check=True).stdout.split("\0"):
         if rel and (ROOT / rel).is_file():
             (work / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, work / rel)
+    for d in ("payload/tests/tools", "tests/harness"):
+        for t in (work / d).glob("test_*.py"):
+            text = t.read_text(encoding="utf-8")
+            if t.name not in KEEP and "pytest.mark.listing" in text:
+                t.write_text(text.replace("pytest.mark.listing", "pytest.mark.filterwarnings"), encoding="utf-8")
     sh("git", "init", "-q", "-b", "main", cwd=work, check=True)
     sh("git", "add", "-A", "-f", cwd=work, check=True)
     sh("git", "commit", "-q", "-m", "base", cwd=work, check=True)
@@ -300,13 +310,8 @@ def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無
     code, err = check()
     assert code == 0 and "一覧への載せ忘れは無い" in err, err
     schema = next(p for p in sorted((work / "payload/.claude/skills").glob("*/references/schemas.md")) if "```yaml\nitems:\n" in p.read_text(encoding="utf-8"))
-    plain = schema.read_text(encoding="utf-8")
-    text = plain.replace("```yaml\nitems:\n", "```yaml\nitems:\n  - {id: X-001, forgotten_label: 載せ忘れ}\n", 1)
+    text = schema.read_text(encoding="utf-8").replace("```yaml\nitems:\n", "```yaml\nitems:\n  - {id: X-001, forgotten_label: 載せ忘れ}\n", 1)
     commit(work, schema.relative_to(work).as_posix(), text)
-    code, err = check()
-    assert code == 1 and "一覧への載せ忘れ" in err and "forgotten_label" in err, err
-    # 落ちた理由の文が、足す場所を言う（要点の欄の書き忘れ・方法の ID を除かない形）
-    write(work, schema.relative_to(work).as_posix(), plain)
     shapes = work / "payload/tools/id_shapes.py"
     commit(work, shapes.relative_to(work).as_posix(), shapes.read_text(encoding="utf-8") + '\nNEW_RE = re.compile(r"[A-Z]{2}-[0-9]{2}")\n')
     # 定義は commit しない（templates の下を commit すると、数分かかる blank_templates --check まで回る。テストは作業中のファイルを読む）
@@ -315,7 +320,9 @@ def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無
     assert n == 1
     defs.write_text(body, encoding="utf-8")
     code, err = check()
-    assert code == 1 and "deliverable-definitions.yaml" in err and "short_purpose" in err and "NOT_IN_METHOD" in err, err
+    assert code == 1 and "一覧への載せ忘れ" in err, err
+    for word in ("forgotten_label", "deliverable-definitions.yaml", "short_purpose", "NOT_IN_METHOD"):
+        assert word in err, err
 
 
 MARKED_ROOT = "tests/harness/test_marked_root.py"
@@ -354,6 +361,84 @@ def test_check_before_push_は時間切れの一覧のテストを打ち切っ�
     r = check(repo, {**fake_uv(tmp_path, 0, wait=5), "HARNESS_LISTING_TIMEOUT": "1"})
     assert r.returncode == 1 and "一覧への載せ忘れがある（か、一覧のテストを回せなかった）" in r.stderr, r.stderr
     assert 'HARNESS_LISTING_TIMEOUT:-300' in (SCRIPTS / "check-before-push.sh").read_text(encoding="utf-8")
+
+
+def slow_uv(tmp_path, word: str) -> dict:
+    """uv の代わり。word を含む呼び出しだけが 60 秒かかる。自分・孫・止める合図を聞かない孫の番号を pids に残す。"""
+    write(tmp_path, "bin-stub/uv", f"""#!/bin/sh
+echo "$*" >> "{tmp_path}/calls"
+case "$*" in *{word}*)
+  sleep 60 & a=$!
+  (trap '' TERM INT; exec sleep 60) & b=$!
+  echo "$$ $a $b" > "{tmp_path}/pids.new"; mv "{tmp_path}/pids.new" "{tmp_path}/pids"
+  wait;;
+esac
+""")
+    (tmp_path / "bin-stub/uv").chmod(0o755)
+    return {"PATH": f"{tmp_path}/bin-stub:{os.environ['PATH']}"}
+
+
+def running(pid: int) -> bool:
+    try:   # 終わって片付けを待っているだけの物（Z）は数えない
+        return pathlib.Path(f"/proc/{pid}/stat").read_text().rsplit(")", 1)[1].split()[0] != "Z"
+    except OSError:
+        return False
+
+
+def left_after(tmp_path, seconds: float = 5) -> list[int]:
+    """seconds 待っても残っている処理。確かめた後に止める。"""
+    pids, end = [int(x) for x in (tmp_path / "pids").read_text().split()], time.monotonic() + seconds
+    while time.monotonic() < end and any(map(running, pids)):
+        time.sleep(0.05)
+    left = [p for p in pids if running(p)]
+    for p in left:
+        os.kill(p, signal.SIGKILL)
+    return left
+
+
+STAGES = {"build_docs": "bin/build_docs.py", "pytest": "payload/tests/tools/test_marked.py", "blank_templates": "payload/tools/blank_templates.py",
+          "methods": "payload/tools/methods.py"}   # 検査の段（uv の引数の語）→ その段を回させるファイル
+
+
+@pytest.mark.skipif(not pathlib.Path("/proc/self/stat").exists(), reason="残った処理を /proc で数える")
+@pytest.mark.parametrize("script", ["check-before-push.sh", "safe-push.sh"])
+@pytest.mark.parametrize("sig", [signal.SIGINT, signal.SIGTERM])
+@pytest.mark.parametrize("stage", STAGES)
+def test_検査を途中で止めると_0_以外で終わり_次の段へ進まず_処理を残さない(repo, tmp_path, script, sig, stage):
+    """途中で止めたつもりの push が出ない。SIGINT は端末の Ctrl+C と同じく、台本の組の全体へ送る。SIGTERM は台本だけに届く。"""
+    for word, rel in STAGES.items():
+        if word != "build_docs":
+            commit(repo, rel, MARKED if word == "pytest" else "\n")
+    p = subprocess.Popen(["bash", str(SCRIPTS / script), *(["-q", "origin", "HEAD"] if script == "safe-push.sh" else [])], cwd=repo,
+                         env={**os.environ, **slow_uv(tmp_path, stage)}, start_new_session=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                         text=True, preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
+    end = time.monotonic() + 20
+    while not (tmp_path / "pids").exists():
+        assert time.monotonic() < end and p.poll() is None, "止める段まで進まなかった"
+        time.sleep(0.05)
+    calls = (tmp_path / "calls").read_text(encoding="utf-8")
+    os.killpg(p.pid, sig) if sig == signal.SIGINT else os.kill(p.pid, sig)
+    try:
+        err, late = p.communicate(timeout=20)[1], False
+    except subprocess.TimeoutExpired:
+        err, late = "", True
+    left = left_after(tmp_path)
+    p.kill()
+    p.wait()
+    assert not late and left == [], f"止まらない: 台本 {late}・残った処理 {left}"
+    assert p.returncode in (128 + sig, -sig), (p.returncode, err)
+    assert (tmp_path / "calls").read_text(encoding="utf-8") == calls, "止めた後の段へ進んだ"
+    assert "途中で止めた" in err and "検査は通った" not in err, err
+    assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
+
+
+@pytest.mark.skipif(not pathlib.Path("/proc/self/stat").exists(), reason="残った処理を /proc で数える")
+def test_一覧の検査が時間切れになると_push_せず_処理を残さない(repo, tmp_path):
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    r = push(repo, "-q", "origin", "HEAD", env={**slow_uv(tmp_path, "pytest"), "HARNESS_LISTING_TIMEOUT": "1"})
+    assert left_after(tmp_path) == []
+    assert r.returncode == 1 and "一覧への載せ忘れがある（か、一覧のテストを回せなかった）" in r.stderr, r.stderr
+    assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
 
 
 def test_check_before_push_は一覧の検査を_雛形の作り直しの確かめより先に回す(repo, tmp_path):

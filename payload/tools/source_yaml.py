@@ -17,6 +17,8 @@ from __future__ import annotations
 import collections
 import pickle
 import re
+import sys
+import threading
 
 import yaml as _yaml
 from yaml import (BaseLoader, CollectionEndEvent, CollectionStartEvent, MappingNode, NodeEvent, ScalarEvent, ScalarNode,  # noqa: F401
@@ -49,8 +51,40 @@ else:   # libyaml の無い環境
     CSafeLoader = SafeLoader
 
 
-KEEP_CHARS = 64_000_000   # 覚えておく原本の量（字数の合計）。試しの案件は YAML 300 本あまりで、これより 1 桁小さい
-_KEPT: collections.OrderedDict[str, bytes] = collections.OrderedDict()   # 原本の中身 → 読んだ結果（pickle）
+KEEP_BYTES = 128 * 2 ** 20   # 覚えておく量（原本の文字と読んだ結果の、メモリーのバイト数の合計）。試しの案件は原本 300 本あまりで 26 MB ほど
+
+
+class Kept:
+    """原本の中身 → 読んだ結果（pickle）。量が KEEP_BYTES を超えたら、しばらく使っていない物から忘れる。
+    見つけてから使った印を付けるまでに別のスレッドが忘れさせると壊れるので、出し入れは 1 つずつ通す（組み立てと写しは外でする）。"""
+
+    def __init__(self):
+        self.items: collections.OrderedDict[str, bytes] = collections.OrderedDict()
+        self.size = 0
+        self._lock = threading.Lock()
+
+    def get(self, text: str) -> bytes | None:
+        with self._lock:
+            made = self.items.get(text)
+            if made is not None:
+                self.items.move_to_end(text)
+            return made
+
+    def put(self, text: str, made: bytes) -> None:
+        with self._lock:
+            self._forget(text)
+            self.items[text] = made
+            self.size += sys.getsizeof(text) + sys.getsizeof(made)
+            while self.size > KEEP_BYTES:   # 1 本で上限を超える物は、それ自身も残らない
+                self._forget(next(iter(self.items)))
+
+    def _forget(self, text: str) -> None:
+        made = self.items.pop(text, None)
+        if made is not None:
+            self.size -= sys.getsizeof(text) + sys.getsizeof(made)
+
+
+_KEPT = Kept()
 
 
 def safe_load(stream):
@@ -60,15 +94,11 @@ def safe_load(stream):
     - 誤りは覚えない。読めない原本は、毎回同じ文の誤りになる"""
     if not isinstance(stream, str):
         return load(stream, Loader=SafeLoader)
-    kept = _KEPT.get(stream)
-    if kept is not None:
-        _KEPT.move_to_end(stream)
-        return pickle.loads(kept)   # noqa: S301（この関数が作った物だけを読む）
+    made = _KEPT.get(stream)
+    if made is not None:
+        return pickle.loads(made)   # noqa: S301（この関数が作った物だけを読む）
     data = load(stream, Loader=SafeLoader)
-    if len(stream) <= KEEP_CHARS:
-        _KEPT[stream] = pickle.dumps(data, pickle.HIGHEST_PROTOCOL)
-        while sum(map(len, _KEPT)) > KEEP_CHARS:
-            _KEPT.popitem(last=False)
+    _KEPT.put(stream, pickle.dumps(data, pickle.HIGHEST_PROTOCOL))
     return data
 
 

@@ -6,6 +6,7 @@ push の前の検査（harness-dev の check-before-push.sh）は、印 `@pytest
 拾い方は名前の語に頼るので、そうした語を使わない名前の一覧の検査は拾えない（下の LISTS のように名指しする）。
 """
 import ast
+import functools
 import pathlib
 import re
 
@@ -29,6 +30,8 @@ LISTS = {
     "担当のモデルの表": ("tests/harness/test_agent_models.py", "test_no_agent_is_missing_from_table"),
     "手順書の頁の表": ("tests/harness/test_build_docs.py", "test_every_md_is_in_the_page_table"),
     "方法の頁": ("tests/harness/test_methods_pages.py", "test_方法の台帳と出典の一覧の頁は台帳から作ったものと同じ"),
+    "成果物の関連の図の線": ("payload/tests/tools/test_doc_map_fit.py", "test_同梱の目録のどの箱にも線があるか_下の帯にある"),
+    "この見張り": ("tests/harness/test_listing_marks.py", "test_一覧の検査らしいテストには_印か_除いた理由がある"),
     "YAML を直に読む所": ("tests/harness/test_source_yaml_entry.py", "test_PyYAML_を直に読み込むのは_入口と_理由を書いた所だけ"),
 }
 # 拾うが印を付けないもの: (ファイル, テスト): 理由
@@ -78,6 +81,7 @@ def suspects(source: str) -> dict[str, bool]:
     return {name: marked for name, (marked, body) in read_tests(source).items() if NAME.search(name) and SOURCE.search(body)}
 
 
+@functools.cache
 def all_suspects() -> dict[tuple[str, str], bool]:
     return {(f.relative_to(ROOT).as_posix(), name): marked
             for d in DIRS for f in sorted((ROOT / d).glob("test_*.py")) for name, marked in suspects(f.read_text(encoding="utf-8")).items()}

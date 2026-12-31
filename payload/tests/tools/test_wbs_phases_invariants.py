@@ -197,9 +197,10 @@ def test_番号を持つキーは全部_道具の台帳にある():
     known = {path for _, path, _ in P.REFS}
     root = pathlib.Path(P.ROOT)
     srcs = {f"fixture:{rel}": yaml.safe_load(body) for rel, body in FILES.items()}
+    fast = getattr(yaml, "CSafeLoader", yaml.SafeLoader)   # push の前に回すので速い読み手で読む（キーの名前を見るだけ）
     for p in sorted((root / "templates").rglob("*.yaml")):
         try:
-            srcs[str(p.relative_to(root))] = yaml.safe_load(p.read_text(encoding="utf-8"))
+            srcs[str(p.relative_to(root))] = yaml.load(p.read_text(encoding="utf-8"), Loader=fast)
         except yaml.YAMLError:
             continue
     unknown = sorted({(src, path) for src, d in srcs.items() for path, _ in _walk(d) if path not in known})

@@ -54,9 +54,23 @@ def test_鍵の値を引数に書かない():
     """--token などの引数と、run の中への secret の式の埋め込みは、プロセスの一覧と記録に値が出る。"""
     bad = []
     for where, _, script in runs():
-        for pattern in (r"--token\b", r"--api-key\b", r"\$\{\{[^}]*secrets\.", r"(--env|--build-env)[ =]+[A-Za-z_]\w*="):
+        for pattern in (r"--token\b", r"--api-key\b", r"\$\{\{[^}]*secrets\.", r"(--env|--build-env)[ =]+[A-Za-z_]\w*=",
+                        r"(vercel|VERCEL_CLI)[^\n]*\s-[eb][ =]+[A-Za-z_]\w*="):
             if re.search(pattern, script):
                 bad.append((where, pattern))
+    assert bad == []
+
+
+def test_鍵を持つ環境変数は_引数にも記録にも展開しない():
+    """secret（と接続の文字列）を受けた環境変数を $名前 で使ってよいのは、空かの確かめと、伏せる指定と、段の出力だけ。"""
+    allowed = re.compile(r"""\[ -[nz] |::add-mask::|>> "\$GITHUB_OUTPUT\"""")
+    bad = []
+    for where, env, script in runs():
+        held = [k for k, v in env.items() if "secrets." in str(v) or "database_url" in str(v)]
+        for line in script.splitlines():
+            for name in held:
+                if re.search(rf"\$\{{?{name}\b", line) and not allowed.search(line) and name != "GH_TOKEN":
+                    bad.append((where, name, line.strip()[:80]))
     assert bad == []
 
 
@@ -90,6 +104,9 @@ FAKE_NPX = """#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$ARGS_LOG"
 case "$*" in
   *"branches get"*) exit 1 ;;
+  # 本物の branches create は、--no-secrets が無いと接続の文字列（パスワード入り）を出す（https://neon.com/docs/reference/cli-branches）
+  *"branches create"*--no-secrets*) echo "branch created" ;;
+  *"branches create"*) echo "Connection URI"; echo "$FAKE_DB_URL" ;;
   *"connection-string"*) echo "$FAKE_DB_URL" ;;
   *deploy*) printf '%s\\n' "${DATABASE_URL:-}" > "$DEPLOY_ENV_LOG"; echo "https://poc.example.invalid" ;;
 esac
@@ -131,6 +148,8 @@ def test_poc_deploy_を偽の_npx_で通すと_鍵と接続の文字列が引数
             outputs.update(x.split("=", 1) for x in (tmp_path / "out").read_text(encoding="utf-8").splitlines())
 
     args = (tmp_path / "args").read_text(encoding="utf-8")
+    assert "branches create" in args                                   # 新しいブランチを作る回を通している
+    assert f"::add-mask::{db_url}" in "".join(logs).splitlines()       # このあとの段の記録でも伏せる
     shown = "\n".join(x for x in "".join(logs).splitlines() if not x.startswith("::add-mask::"))
     summary = (tmp_path / "summary").read_text(encoding="utf-8")
     for sentinel in ("tok-SENTINEL", "neon-SENTINEL", "pw-SENTINEL"):

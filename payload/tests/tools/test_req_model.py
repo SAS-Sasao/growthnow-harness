@@ -244,3 +244,79 @@ def test_同じ画面へ入る線は入る高さを分け_重ならない_飛ぶ
         for (f2, t2), s2 in segs.items():
             if (f1, t1) < (f2, t2) and f1 != f2:
                 assert not any(RM._orth_cross(a, b, c, d) for a, b in s1 for c, d in s2), ((f1, t1), (f2, t2))
+
+
+# ---------------------------------------------------------------- 状態のシートの「問合せ」の列（backlog 604 の③）
+_INQ_ROWS = [{"id": "INQ-001", "question": "保留にする限度はいくらか？", "stage": "要件", "status": "下書き"},
+             {"id": "INQ-002", "question": "限度の残りをいつ計算するかを開発側で決める", "stage": "要件", "status": "下書き", "answer_by": "内部"},
+             {"id": "INQ-003", "question": "返品の扱いはどうするか？", "stage": "要件", "status": "下書き"}]
+
+
+def _asked():
+    """遷移に問合せを書いた業務要件。1 本目は客先向けと社内向けの 2 件、2 本目は社内向けだけ、3 本目は無し、4 本目は 2 件。"""
+    trs = [{"from": "登録", "to": "確定", "trigger": "確かめた", "inquiry": ["INQ-001", "INQ-002"]},
+           {"from": "登録", "to": "保留", "trigger": "限度を超えた", "inquiry": "INQ-002"},
+           {"from": "保留", "to": "確定", "trigger": "承認した"},
+           {"from": "確定", "to": "保留", "trigger": "直した", "inquiry": ["INQ-003", "INQ-001"]}]
+    bp = dict(BR["processes"][0], states={"of": "受注", "order": ["登録", "保留", "確定"], "transitions": trs})
+    return dict(BR, processes=[bp] + BR["processes"][1:])
+
+
+def _state_sheet(tmp_path, inquiries):
+    openpyxl = pytest.importorskip("openpyxl")
+    import req_sheet
+    p = tmp_path / "r02.xlsx"
+    data = {"functional-requirements": FR, "business-requirements": _asked(), **({"inquiries": {"items": inquiries}} if inquiries is not None else {})}
+    assert req_sheet.build(data, p, "2026-12-20") == []
+    return openpyxl.load_workbook(p)["状態"]
+
+
+def _column(ws, head):
+    i = [c.value for c in ws[1]].index(head)
+    return [r[i] or "" for r in ws.iter_rows(min_row=2, max_row=5, values_only=True)]
+
+
+def test_状態の行は_遷移に書いた問合せの番号を持つ():
+    assert [r["inquiry"] for r in RM.state_rows(_asked())] == [["INQ-001", "INQ-002"], ["INQ-002"], [], ["INQ-003", "INQ-001"]]
+
+
+def test_状態のシートの右端に問合せの列があり_社内向けの番号は出さない(tmp_path):
+    ws = _state_sheet(tmp_path, _INQ_ROWS)
+    head = [c.value for c in ws[1]]
+    assert head == ["業務", "対象", "遷移元", "遷移先", "きっかけ", "判断", "条件", "誰が", "関わる機能", "機能の出どころ", "問合せ"]
+    assert _column(ws, "問合せ") == ["INQ-001", "", "", "INQ-003\nINQ-001"]
+    assert "INQ-002" not in "".join(str(c.value or "") for r in ws.iter_rows() for c in r)
+
+
+def test_状態のシートは_客先向けに絞った問合せ一覧を渡しても_社内向けの番号を出さない(tmp_path):
+    import inquiries as IQ
+    ws = _state_sheet(tmp_path, IQ.client_view({"items": _INQ_ROWS})["items"])      # render.py はこの形で渡す
+    assert _column(ws, "問合せ") == ["INQ-001", "", "", "INQ-003\nINQ-001"]
+
+
+def test_状態のシートは_問合せ一覧の原本が無ければ_書いた番号をそのまま出す(tmp_path):
+    ws = _state_sheet(tmp_path, None)
+    assert _column(ws, "問合せ") == ["INQ-001\nINQ-002", "INQ-002", "", "INQ-003\nINQ-001"]
+
+
+def test_状態のシートの列の幅は合計_232_のままで_説明に問合せの読み方を書く(tmp_path):
+    ws = _state_sheet(tmp_path, _INQ_ROWS)
+    widths = {c.value: ws.column_dimensions[c.column_letter].width for c in ws[1]}
+    assert (widths["対象"], widths["遷移元"], widths["遷移先"], widths["問合せ"]) == (10, 13, 13, 10)
+    assert sum(widths.values()) == 232
+    text = "".join(str(c.value or "") for r in ws.iter_rows() for c in r)
+    assert "問合せは、その遷移の決めに関わる問合せの番号（中身は問合せ一覧）。" in text
+
+
+def test_作った_Excel_の状態のシートに_社内向けの問合せの番号が出ない(tmp_path):
+    """render.py を通して作る（客先向けに絞った一覧と、作った後の番号の消し込みの両方を通る）。"""
+    openpyxl = pytest.importorskip("openpyxl")
+    import test_render as TR
+    y = lambda v: yaml.safe_dump(v, allow_unicode=True, sort_keys=False)
+    root = TR.make(tmp_path, {"docs/01-requirements/02-business/business-requirements.yaml": y(_asked()),
+                              "docs/01-requirements/03-system/functional-requirements.yaml": y(FR),
+                              "docs/01-requirements/shared/inquiries.yaml": y({"items": _INQ_ROWS})})
+    out = root / "deliverables"
+    TR.render.render(root, out, today="2027-05-28")
+    ws = openpyxl.load_workbook(TR.one(out, "DOC-R02", "xlsx"))["状態"]
+    assert _column(ws, "問合せ") == ["INQ-001", "", "", "INQ-003\nINQ-001"]

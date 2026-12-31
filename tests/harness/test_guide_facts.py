@@ -54,6 +54,22 @@ def test_権限をゆるめる例は_写さないことと_足した後の条件
     assert "承認者の合格が無い" in (ROOT / "payload/tools/lead_merge.py").read_text(encoding="utf-8")
 
 
+@pytest.mark.listing
+def test_Actions_のループに要る_App_は_手引きと配る物で同じことを書く():
+    """`build-loop.yml` は `github_token` を渡さないので、Claude の GitHub App が無いと認証で失敗する。secret だけを書くと、入れ忘れる。"""
+    workflow = (ROOT / "payload/.github/workflows/build-loop.yml").read_text(encoding="utf-8")
+    assert "github_token:" not in workflow
+    url = "https://github.com/apps/claude"
+    guide = next(x for x in page("guide-start").splitlines() if url in x)
+    assert "Claude の GitHub App" in guide and "リポジトリの管理" in guide
+    readme = (ROOT / "payload/README.md").read_text(encoding="utf-8").split("\n## Actions に要るもの", 1)[1].split("\n## ", 1)[0]
+    skill = (ROOT / ".claude/skills/new-project/SKILL.md").read_text(encoding="utf-8").split("\n## 3. 終わったら", 1)[1]
+    places = {"build-loop.yml の先頭の注記": workflow.split("\non:", 1)[0], "案件の README": readme, "new-project の次の手順": skill}
+    for name, text in places.items():
+        for word in ("Claude の GitHub App", url, "リポジトリの管理者", "入れないと"):
+            assert word in text, (name, word)
+
+
 @pytest.mark.parametrize("name", ["ci", "nightly", "relayout-e2e"])
 def test_汎用版の_CI_の表に_どの_workflow_もある(name):
     assert (ROOT / f".github/workflows/{name}.yml").is_file()

@@ -490,8 +490,18 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
 
 # ---------------------------------------------------------------- 一覧の頁
 FORMATS = {".html": "HTML", ".pptx": "PowerPoint", ".xlsx": "Excel", ".docx": "Word"}
-INTRO = ("文書ごとの空の見本である。値の所は「ここに○○を書く」、表は見出しと 1 行の書き方の例、図は「ここに図」の枠にしてある。"
-         "tools/blank_templates.py が目録・原本の形・render の仕組みから作る（手で直さない）。")
+INTRO = """この頁で分かること: 案件で作る文書の一覧と、文書ごとの空の見本。
+
+- 形式の名前（HTML・Excel など）を押すと、見本が開く。Office のファイルは手元に落ちる
+- 見本では、値の所に「ここに○○を書く」とある。表は書き方の例が 1 行、図は「ここに図」の枠である
+- 並びは工程の順である。「使う場面」で、作る文書かどうかが分かる
+
+| 項目 | 内容 |
+|---|---|
+| 対象 | 文書の目録にある、廃止していない文書の全部 |
+| 読む人 | 文書を作る担当者・何を作るかを決める PM |
+"""
+MADE = "この頁は `tools/blank_templates.py` が、文書の目録と原本の形から作る（手で直さない）。"
 
 
 def generic(root: pathlib.Path) -> bool:
@@ -506,38 +516,50 @@ def places(root: pathlib.Path) -> dict[str, pathlib.Path]:
     return {"blank": root / LOCAL, "sources": root / LOCAL / SOURCES}
 
 
+def stages_of(result: dict) -> dict[str, list]:
+    """工程の名前 → 文書の行。並びは成果物のフォルダと同じ（番号の順）。成果物一覧は直下に置くが、工程は共通。"""
+    found: dict[str, list] = {}
+    for row in result["documents"]:
+        found.setdefault((DP.stage_dir(row[0]) or DP.STAGES["X"]).split("/")[0], []).append(row)
+    return {k.split("-", 1)[1]: found[k] for k in sorted(found)}
+
+
 def listing(result: dict, link) -> str:
-    """一覧の表（Markdown）。link(DEST からの相対パス) → リンク先。見本のリンク（形式の名前）は、横に送らずに見える位置に置く。"""
-    out = ["| 文書 ID | 名前 | 工程 | 見本（形式） | 使う場面 |", "|---|---|---|---|---|"]
-    for d, files, ok in result["documents"]:
-        shown = []
-        for suf, name in FORMATS.items():
-            hit = [f for f in files if f.endswith(suf)]
-            if hit:
-                shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
-        use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
-        note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
-        stage = (DP.stage_dir(d) or DP.STAGES["X"]).split("-", 1)[1]   # 成果物一覧は直下に置くが工程は共通
-        out.append(f'| {d["id"]} | {d["name"]} | {stage} | {"・".join(shown) or "—"} | {use}{note} |')
-    return "\n".join(out)
+    """工程ごとの表（Markdown）。link(DEST からの相対パス) → リンク先。見本のリンク（形式の名前）は、横に送らずに見える位置に置く。"""
+    out = []
+    for stage, rows in stages_of(result).items():
+        out += [f"## {stage}", "", "| 文書 ID | 名前 | 見本（形式） | 使う場面 |", "|---|---|---|---|"]
+        for d, files, ok in rows:
+            shown = []
+            for suf, name in FORMATS.items():
+                hit = [f for f in files if f.endswith(suf)]
+                if hit:
+                    shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
+            use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
+            note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
+            out.append(f'| {d["id"]} | {d["name"]} | {"・".join(shown) or "—"} | {use}{note} |')
+        out.append("")
+    return "\n".join(out).rstrip()
 
 
 def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
     """一覧の頁。汎用版: docs/templates.md（build_docs が HTML にする）と payload/templates/blank/README.md。案件: tmp/blank/README.md と .gitignore。"""
     from urllib.parse import quote
-    head = f"# 雛形集\n\n{INTRO}\n\n"
+    head = f"# 雛形集\n\n{INTRO}\n"
     if not generic(root):
         return {root / LOCAL / "README.md":
-                head + f"- 原本の YAML の空の形: [{SOURCES}/]({quote(SOURCES)}/)（項目の説明は注記）\n\n"
+                head + f"原本の YAML の空の形は [{SOURCES}/]({quote(SOURCES)}/) にある（項目の説明は注記）。{MADE}\n\n"
                 + listing(result, lambda f: quote(f)) + "\n",
                 # .gitignore を足す前に作った案件でも、出力が Git に入らないようにする
                 root / LOCAL / ".gitignore": "*\n"}
     source = "https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/" + DEST + "/" + quote(SOURCES)
     return {
         root.parent / "docs/templates.md":
-            head + f"リンクを押すと、HTML は開き、PowerPoint・Excel・Word は手元に落ちる。原本の YAML の空の形は [{SOURCES}/]({source}) に"
-            "ある（項目の説明は注記）。案件のリポジトリでは `uv run python tools/blank_templates.py` を回すと、"
-            f"同じ雛形が `{LOCAL}/` にできる。\n\n" + listing(result, lambda f: f"./{PAGES}/{quote(f)}") + "\n",
+            head.rstrip("\n") + "\n| 関連 | 置き場所と列は[成果物の形](./deliverable-specs.md)、作る手順は[要件定義](./guide-req.md)・[設計](./guide-design.md)チームの頁 |\n\n"
+            "工程から探す: " + "・".join(f"[{n}](#s-{n})" for n in stages_of(result)) + "\n\n"
+            f"案件のリポジトリで `uv run python tools/blank_templates.py` を回すと、同じ見本が `{LOCAL}/` にできる。"
+            f"原本の YAML の空の形は [{SOURCES}/]({source}) にある（項目の説明は注記）。{MADE}\n\n"
+            + listing(result, lambda f: f"./{PAGES}/{quote(f)}") + "\n",
         root / DEST / "README.md":
             f"# 雛形集（空の原本）\n\n`{SOURCES}/` は、原本の YAML の空の形である（案件のリポジトリと同じパス。項目の説明は注記。手で直さない）。\n\n"
             "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）は、ここには置かない。\n"

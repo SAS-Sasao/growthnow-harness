@@ -307,6 +307,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="この頁の節"><a href="#s-テストの抜けを確かめる">テストの抜けを確かめる</a></td>
 </tr>
 <tr>
+<td data-label="やりたいこと">機能の守る原則を決める</td>
+<td data-label="コマンド・操作"><code class="nw">project.yaml</code> に業務の名前を書く</td>
+<td data-label="この頁の節"><a href="#s-機能ごとの守る原則を決める">機能ごとの守る原則を決める</a></td>
+</tr>
+<tr>
 <td data-label="やりたいこと">仕様書を凍結する</td>
 <td data-label="コマンド・操作">Actions の <code class="nw">spec-release</code></td>
 <td data-label="この頁の節"><a href="#s-仕様書の承認と凍結">仕様書の承認と凍結</a></td>
@@ -402,6 +407,51 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td><code class="nw">--pending</code></td>
 <td><div class="cw">回答待ちのテストの一覧</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+</details>
+<h3 id="s-機能ごとの守る原則を決める">機能ごとの守る原則を決める</h3>
+<p class="scene">場面: 詳細設計と実装で迷ったときに戻る所を、機能ごとに決めておきたい。</p>
+<div class="steps">
+<ol>
+<li><code class="nw">project.yaml</code> の <code class="nw">anchor_businesses</code> に、業務の名前を書く（例: <code class="nw">[受注]</code>）。1 つの業務から始める。</li>
+<li><code class="cc nw">/pj --until design --mode 改訂</code> を打つ。担当が、機能ごとに守る原則の案（5 つまで）と根拠を書く。</li>
+<li>業務ごとの基本設計書の「機能要件」のシートで案を読み、残す原則を選ぶ。機能要件の原本の <code class="nw">status</code> を <code class="nw">採用</code> にする。</li>
+<li>仕様書を凍結する。</li>
+</ol>
+</div>
+<div class="auto">
+<p class="box-title">AI が自動でやること</p>
+<p>誰が・いつ・何のためには、業務フローと業務要件から引かれる。回答の無い決めに基づく原則は「開発側の仮置き（発注元の回答待ち）」と出て、回答が入ると表示が変わる。足りない物（FA1）・番号と根拠の誤り（FA2）・確かめ方の無い原則（FA3）は、凍結の前に止まる。業務の名前を書かない案件では、文書も検査も変わらない。</p>
+</div>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li>原則が、どう作るかでなく、何を守るかの文になっているか</li>
+<li>「守る原則（案）」が残っていないか（人が選ぶと「守る原則」になる）</li>
+<li>原則を後から変えるときは、番号を変えずに文を直す。やめるときは欠番にする</li>
+</ul>
+</div>
+<details class="note">
+<summary>補足: 凍結の後に変わったものを見るコマンド</summary>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>コマンド</th>
+<th>出すもの</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code>uv run python tools/function_anchor.py show FN-001</code></div></td>
+<td><div class="cw">凍結した版の機能要件（守る原則と確かめ方つき）</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code>uv run python tools/function_anchor.py diff</code></div></td>
+<td><div class="cw">凍結の後に、目的・原則・決まりが変わった機能（FA4。知らせるだけ）</div></td>
 </tr>
 </tbody>
 </table>

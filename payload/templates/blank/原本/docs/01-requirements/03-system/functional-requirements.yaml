@@ -17,11 +17,23 @@ items:
   - ここに使う人を書く
   exceptions:
   - ここに例外を書く
+  when:   # いつ。業務フローと業務要件から引けない分だけ
+  - ここにいつを書く
+  main_br: BR-001   # 主の業務要件（br の中の 1 つ）。br が 2 つ以上で、業務フローの手順から 1 つに決まらないときだけ
+  principles:   # 守る原則（5 つまで）
+  - number: 0   # 番号。付けたら変えない・使い回さない
+    text: ここに本文を書く
+    basis:   # 根拠。名前と、問合せ inquiry・決定 decided_by・文書 source のどれかの ID
+    - name: ここに名前を書く
+      inquiry:   # 画面の有無・分け方が決まらないときの問合せ・未決（question も可）
+      - INQ-001
+    status: 案   # 案 / 採用（採用は人が選んだもの。書かなければ案）
+  principles_retired: []   # やめた原則 [{number: 3, reason: やめた理由}]。ほかの番号は詰めない
   counterpart: ここに相手を書く   # 任意。相手（名前に「{相手}からの」や末尾の括弧が無いときに書く。図の列になる）
   direction: ここに送受の区分を書く   # 任意。in（相手から受ける）/ out（相手へ送る）/ both。無ければ名前から読み、読めなければ矢じりを付けない
   common:   # 点検表の言葉と書き方が違うときに、どの項目を満たすかを書く（任意）
   - CF-17
-  inquiry:   # 画面の有無・分け方が決まらないときの問合せ・未決（question も可）
+  inquiry:
   - INQ-001
 - id: FN-002
   name: ここに名前を書く
@@ -40,6 +52,18 @@ items:
   - ここに使う人を書く
   exceptions:
   - ここに例外を書く
+  when:
+  - ここにいつを書く
+  main_br: BR-001
+  principles:
+  - number: 0
+    text: ここに本文を書く
+    basis:
+    - name: ここに名前を書く
+      inquiry:
+      - INQ-001
+    status: 案
+  principles_retired: []
   counterpart: ここに相手を書く
   direction: ここに送受の区分を書く
   common:
@@ -63,6 +87,18 @@ items:
   - ここに使う人を書く
   exceptions:
   - ここに例外を書く
+  when:
+  - ここにいつを書く
+  main_br: BR-001
+  principles:
+  - number: 0
+    text: ここに本文を書く
+    basis:
+    - name: ここに名前を書く
+      inquiry:
+      - INQ-001
+    status: 案
+  principles_retired: []
   counterpart: ここに相手を書く
   direction: ここに送受の区分を書く
   common:
@@ -86,6 +122,18 @@ items:
   - ここに使う人を書く
   exceptions:
   - ここに例外を書く
+  when:
+  - ここにいつを書く
+  main_br: BR-001
+  principles:
+  - number: 0
+    text: ここに本文を書く
+    basis:
+    - name: ここに名前を書く
+      inquiry:
+      - INQ-001
+    status: 案
+  principles_retired: []
   counterpart: ここに相手を書く
   direction: ここに送受の区分を書く
   common:
@@ -108,7 +156,7 @@ screens:   # 想定の画面一覧
   fn: FN-001   # 旧: kind 画面の FN（移し終えたら外す。下の「種類『画面』の廃止」）
   bp:   # 使われる業務
   - BP-01
-  status: 想定   # 要件定義の段は「想定」。設計で確定する
+  status: 想定
   source:
   - RFP-001
   inquiry: []

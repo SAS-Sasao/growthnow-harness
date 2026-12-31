@@ -367,7 +367,10 @@ def cell_breaks(text, per: float | None = None) -> tuple[list[str], list[str]]:
         if n not in ends:
             missing.append(f"「{a[-8:]}▲{b[:8]}」")
     segments, cur = [], []
-    for ln in lines:   # 折り返しは「。」で終わる行までが 1 つの文
+    for ln in lines:   # 折り返しは「。」で終わる行か、箇条の印（・ ※）で始まる次の行の前までが 1 つの文
+        if cur and ln.startswith(("・", "※ ")):
+            segments.append(cur)
+            cur = []
         cur.append(ln)
         if ln.rstrip(CLOSE_BR).endswith("。"):
             segments.append(cur)

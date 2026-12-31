@@ -14,6 +14,8 @@
   python tools/impact.py confirm <組の ID> --by <呼び名> --result 直した|直さなくてよい --note "…"
   python tools/impact.py --rows                   # 行の単位の出し方（--stage を付けないときと同じ。互換のため）
   - 注記の欄（status・inquiry・source など）だけの変更と、名前の対応表（docs/00-project/renames.yaml）の言い換えだけの変更は要確認にしない
+  - 原本の書き方に後から増えた欄（ADDED_KEYS）を初めて書いただけの変更は「欄を足しただけ」として件数だけ出し、要確認にしない。
+    次からの変更は今までどおり中身の変更にする
   - 根拠の参照（basis・inquiry・blocks・source・decided_by・affects・supersedes・question）はたどらない。後の段へだけたどる
   - 確認済の組は、起点の中身の指紋がまた変わるまで出さない
 
@@ -56,6 +58,9 @@ REVIEWS = "docs/00-project/impact-reviews.yaml"   # 組ごとの確かめの記�
 RENAMES = "docs/00-project/renames.yaml"           # 名前の対応表（旧 → 新）。案件にあれば言い換えの区別に使う
 # 注記の欄: ここだけが変わっても下流の作りは変わらない（問合せの状態・出典・反映先・札）
 NOTE_KEYS = {"status", "inquiry", "source", "decided_by", "open", "blocks", "answer", "answered_on", "note", "notes", "label", "reflected_to"}
+# 原本の書き方に後から増えた欄: 前の版の行に無く、今の行に初めて書いただけなら、下流の作りは変わらない（今ある決めを、読む人のために並べ直す欄）
+ADDED_KEYS = {"docs/01-requirements/": {"when", "main_br", "principles", "principles_retired"}, "docs/02-design/": {"principle_checks"}}
+ADDED = "欄を足しただけ"
 # 根拠の参照: 後の段が前の段を根拠に挙げるだけの参照。たどると要件の中・前の段へ広がる（試しの案件で 612 件）
 BASIS_KEYS = {"basis", "inquiry", "blocks", "source", "decided_by", "affects", "supersedes", "question", "decision", "decisions"}
 RESULTS = ("直した", "直さなくてよい")
@@ -240,13 +245,18 @@ def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[
     old_snap, new_snap = snapshot(root, ref_from), snapshot(root, ref_to)
     old, new = records(old_snap), records(new_snap)
     changed = diff(old, new)
+    for c in changed:
+        o, n = old.get(c["id"], {}), new.get(c["id"], {})
+        m = _without_added(o, n)
+        if c["change"] == "変えた" and m != n and set(o) == set(m) and all(_canon(o[f]) == _canon(m[f]) for f in o):
+            c["change"] = ADDED
     if ids:   # 指定した ID だけ。版の間で変わっていない ID も、起点として下流をたどる
         changed = [c for c in changed if c["id"] in ids] + [
             {"id": i, "change": "指定（版の間では変わっていない）" if i in new or i in old else "指定（どちらの版にも無い）",
              "files": sorted(new.get(i) or old.get(i) or {})}
             for i in ids if i not in {c["id"] for c in changed}]
     return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "ids": ids or [], "changed": changed,
-            "downstream": downstream(changed, new_snap, new)}
+            "downstream": downstream([c for c in changed if ids or c["change"] != ADDED], new_snap, new)}
 
 
 # ---------------------------------------------------------------- 確かめる段を選び、「起点 × 下流の文書」の組で出す（backlog 132）
@@ -293,8 +303,18 @@ def _fields(old: dict, new: dict) -> list[str]:
     return sorted(keys)
 
 
+def _without_added(old: dict, new: dict) -> dict:
+    """new の行から、後から増えた欄のうち old の行に無かったものを除く {ファイル: 行}。"""
+    out = {}
+    for rel, row in new.items():
+        keys = next((k for pf, k in ADDED_KEYS.items() if rel.startswith(pf)), set())
+        was = old.get(rel)
+        out[rel] = {k: v for k, v in row.items() if k not in keys or k in was} if isinstance(row, dict) and isinstance(was, dict) else row
+    return out
+
+
 def origins(old_snap: dict, new_snap: dict, stage: str, renames: list[tuple[str, str]]) -> list[dict]:
-    """確かめる段より前の段のファイルの中で変わった ID と、その変化の種類（中身・注記だけ・言い換えだけ）。"""
+    """確かめる段より前の段のファイルの中で変わった ID と、その変化の種類（中身・注記だけ・言い換えだけ・欄を足しただけ）。"""
     before = lambda rel: ORDER.get(stage_of(rel), 99) < ORDER[stage]   # noqa: E731
     old = records({k: v for k, v in old_snap.items() if before(k)})
     new = records({k: v for k, v in new_snap.items() if before(k)})
@@ -307,6 +327,8 @@ def origins(old_snap: dict, new_snap: dict, stage: str, renames: list[tuple[str,
             kind = "注記だけ"
         elif {f: _renamed(_canon(v, True), renames) for f, v in o.items()} == {f: _canon(v, True) for f, v in n.items()}:
             kind = "言い換えだけ"
+        elif (m := _without_added(o, n)) != n and set(o) == set(m) and _soft_rows(o, m, renames):
+            kind = ADDED
         else:
             kind = "中身"
         out.append(c | {"kind": kind, "fields": _fields(o, n), "fingerprint": _fingerprint(n)})
@@ -326,10 +348,14 @@ def _fingerprint(rows: dict, before: str | None = None) -> str:
 
 
 def _soft(old: dict, new: dict, before: str, renames: list[tuple[str, str]]) -> bool:
-    """組の下流の段（before）より前の段の行の全部で、変化が注記だけか名前の対応表の言い換えだけか。"""
+    """組の下流の段（before）より前の段の行の全部で、変化が注記だけか、名前の対応表の言い換えだけか、欄を足しただけか。"""
     pick = lambda d: {r: v for r, v in d.items() if ORDER.get(stage_of(r), 99) < ORDER[before]}   # noqa: E731
     o, n = pick(old), pick(new)
-    return set(o) == set(n) and all(_canon(n[f], True) in (_canon(o[f], True), _renamed(_canon(o[f], True), renames)) for f in o)
+    return set(o) == set(n) and _soft_rows(o, _without_added(o, n), renames)
+
+
+def _soft_rows(o: dict, n: dict, renames: list[tuple[str, str]]) -> bool:
+    return all(_canon(n[f], True) in (_canon(o[f], True), _renamed(_canon(o[f], True), renames)) for f in o)
 
 
 def forward(starts: list[str], snap: dict[str, str], recs: dict[str, dict[str, object]], stage: str) -> list[dict]:
@@ -510,11 +536,11 @@ def confirm(root: pathlib.Path, pair_id: str, by: str, result: str, note: str = 
 
 def stage_markdown(res: dict) -> str:
     frm = res["from"] + (f"。{res['from_note']}" if res.get("from_note") else "")
-    kinds = {k: sum(1 for o in res["origins"] if o["kind"] == k) for k in ("中身", "注記だけ", "言い換えだけ")}
+    kinds = {k: sum(1 for o in res["origins"] if o["kind"] == k) for k in ("中身", "注記だけ", "言い換えだけ", ADDED)}
     lines = [f"## 影響の確かめ（{res['stage']}。{frm} → {res['to']}）", "",
              f"要確認の組: {len(res['pairs'])} 件（確認済 {len(res['confirmed'])} 件）・下流の文書: {len({p['file'] for p in res['pairs']})} 件",
              f"後の段で確かめる組: {len(res.get('deferred') or [])} 件（確かめる段の行を経てだけ届く組。その段を --stage で確かめるまで関門を止める）",
-             f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件（注記だけ・言い換えだけは要確認にしない）",]
+             f"起点（{res['stage']}より前の段で変わった ID）: 中身 {kinds['中身']} 件・注記だけ {kinds['注記だけ']} 件・言い換えだけ {kinds['言い換えだけ']} 件・{ADDED} {kinds[ADDED]} 件（中身の変更だけを要確認にする）",]
     for dc, ids in (res.get("decision_affects") or {}).items():   # 決定ごとに 1 行。affects の先は件数と先頭 3 件（全部は --json）
         top = ids[:DECISION_TOP]
         more = f" ほか {len(ids) - len(top)} 件" if len(ids) > len(top) else ""

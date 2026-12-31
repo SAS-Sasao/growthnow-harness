@@ -131,6 +131,13 @@ def open_inquiries(root: pathlib.Path, plan: dict, phase: dict) -> list[str]:
             and naming.sumi(r.get("status")) not in spec_check.DONE_INQ and r.get("status") != "削除" and needed_level(r) <= level]
 
 
+def held_inquiries(root: pathlib.Path, plan: dict, phase: dict) -> list[dict]:
+    """このフェーズまでに答えが要る問合せのうち、開発側が仮に値を置き、発注元の回答を待っている物（仮置き。開発側の中で答える物は除く）。"""
+    level = phase_level(plan, phase)
+    return [r for r in spec_check.items_of(_load(root, INQUIRIES)) if isinstance(r, dict) and r.get("id")
+            and _s(r.get("status")) == "仮置き" and not INQ.is_internal(r) and needed_level(r) <= level]
+
+
 def open_issues(root: pathlib.Path) -> list[dict]:
     return [r for r in spec_check.items_of(_load(root, RISKS))
             if isinstance(r, dict) and r.get("kind") == "課題" and r.get("status") not in ("完了", "取り下げ", "削除")]
@@ -192,7 +199,9 @@ def review_results(root: pathlib.Path, phase: dict, today: dt.date) -> dict[str,
     base = PV.baseline(root)
     if not base:
         out["予定と実績"] = (UNKNOWN, "始めの計画を承認した記録が無い")
-    elif not (over := [m for c, m in PV.crossed(root, today) if c == "PV5"]):
+    elif not (over := [m for c, m in PV.crossed(root, today) if c == "PV5"]) and (n := PV.unsure(root, today)):
+        out["予定と実績"] = (UNKNOWN, f"承認した計画にあって、今の計画に見つからない作業が {n} 件あり、進み具合を確かめられない")
+    elif not over:
         out["予定と実績"] = (MET, f"承認した計画（第 {base['version']} 版）からの遅れは、見直しの線を越えていない")
     else:
         out["予定と実績"] = (MET, "見直しの線を越えた分は、計画の見直しに起こしてある") if PV.fresh(root, today) else (UNMET, "。".join(over))
@@ -217,8 +226,8 @@ def agreements(root: pathlib.Path) -> tuple[list[tuple[str, str]], list[str]]:
     return found, [kickoff.group_name(cl, g) for g in cl.get("groups") or {} if (ag.get(g) or {}).get("status") not in kickoff.DONE]
 
 
-def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, today: dt.date | None = None) -> dict:
-    """フェーズ 1 つの確認。{results: {check: (結果, 根拠)}, open_inquiries, open_issues, actual_start, actual_end}。"""
+def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, today: dt.date | None = None, report: bool = False) -> dict:
+    """フェーズ 1 つの確認。report は完了の報告を作るとき（報告を作ったフェーズと同じく、仮置きの問合せも答えを待つ物に数える）。{results: {check: (結果, 根拠)}, open_inquiries, open_issues, actual_start, actual_end}。"""
     gate = _s(phase.get("gate"))
     res: dict[str, tuple[str, str]] = {}
     if gate:
@@ -227,6 +236,8 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, t
     res["PR"] = pr_result(root, pr) if pr else (UNKNOWN, "変更の確認依頼の番号が無い（--pr で渡す）")
     inq = open_inquiries(root, plan, phase)
     res["問合せ"] = (MET, "未回答は 0 件") if not inq else (UNMET, f"未回答 {len(inq)} 件（{inq[0]} ほか）" if len(inq) > 1 else f"未回答 1 件（{inq[0]}）")
+    if (report or _reported(root, _s(phase.get("id")))) and (held := held_inquiries(root, plan, phase)):
+        res["問合せ"] = (UNMET, f"{res['問合せ'][1]}・仮置き {len(held)} 件（開発側が仮に置いた値で、発注元の回答を待つ）")
     iss = open_issues(root)
     bad = [_s(r.get("id")) for r in iss if not _s(r.get("owner")) or _s(r.get("due")) in ("", "TBD")]
     res["課題"] = ((MET, f"残る課題 {len(iss)} 件。すべてに担当と期限がある") if not bad
@@ -422,10 +433,18 @@ def _reported(root: pathlib.Path, pid: str) -> bool:
 
 
 def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str, side: str = "発注元") -> int:
+    import change_log
     row, conds = _rows(root, pid)
+    if not change_log._date(on):   # 承認の日は、発注元に見せる台帳と報告に出る
+        print(f"approve: 承認の日「{on}」が日付でない（--on YYYY-MM-DD）")
+        return 1
+    on = change_log._date(on).isoformat()
     if side == "受託側":   # 報告の承認の欄にだけ書く。フェーズの状態は、発注元の承認で変わる
         if not _reported(root, pid):
             print(f"approve: {pid} の報告が無い。先に report {pid} で作る")
+            return 1
+        if done := next((_s(r.get("vendor_on")) for r in _load(root, FILE)["reports"] if _s(r.get("id")) == pid and _s(r.get("vendor_by"))), ""):
+            print(f"approve: {pid} の受託側の承認（{done}）はもう記録してある")
             return 1
         text = set_fields((root / FILE).read_text(encoding="utf-8"), "reports", pid, {"vendor_by": by, "vendor_on": on})
         (root / FILE).write_text(text.rstrip("\n") + "\n", encoding="utf-8")

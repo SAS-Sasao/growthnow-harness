@@ -48,6 +48,7 @@ SHORT = {   # まとめの文で、満たさない条件を言う形（{left} �
 }
 MET, UNMET, UNKNOWN, OUT = PC.RESULTS
 NOT_YET = "（まだ書いていない）"
+ALLOW = "業務の言葉なら、docs/00-project/tailoring.yaml の words の allow に前後の語と一緒に足す（例: 商品の単価）"
 _s = PC._s
 
 
@@ -93,14 +94,15 @@ def _documents(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[list[di
     if bad:
         return rows, (UNMET, f"{len(bad)} 件", f"{'・'.join(r['name'] for r in bad[:3])}のレビューが終わっていない")
     if not docs:
-        return rows, (OUT, "—", "このフェーズには、レビューする成果物が無い")
+        return rows, (OUT, "—", "発注元がレビューする成果物は無い")
     if rest:
         return rows, (UNKNOWN, "—", f"レビューの記録が無い成果物が {rest} 種ある" if len(rows) > 1 else "レビューの記録が無い")
     return rows, (MET, "0 件", f"下の「成果物」の指摘 {total} 件が完了")
 
 
-def _carried(root: pathlib.Path, plan: dict, phase: dict) -> tuple[list[dict], int]:
-    """次へ持ち越す物（未回答の問合せと、残る課題）と、中身を出さない問合せ（開発側の中で答える物）の数。"""
+def _carried(root: pathlib.Path, plan: dict, phase: dict) -> tuple[list[dict], int, int]:
+    """次へ持ち越す物（未回答の問合せ・仮置きの問合せ・残る課題）と、中身を出さない問合せ（開発側の中で答える物）の数、仮置きの数。
+    仮置きは数が多いので 1 行にまとめ、中身は問合せ一覧で見る。"""
     import inquiries as INQ
     names, ids = CL._names_of(root), set(PC.open_inquiries(root, plan, phase))
     rows = [r for r in PC.spec_check.items_of(PC._load(root, PC.INQUIRIES)) if isinstance(r, dict) and _s(r.get("id")) in ids]
@@ -109,23 +111,26 @@ def _carried(root: pathlib.Path, plan: dict, phase: dict) -> tuple[list[dict], i
     when = lambda v: "未定" if _s(v) in ("", "TBD") else _s(v)   # noqa: E731
     out = [{"ref": _s(r["id"]), "text": first(r.get("question")), "owner": "発注元", "due": when(r.get("due")), "otherwise": ""}
            for r in rows if r not in inner]
+    if held := PC.held_inquiries(root, plan, phase):
+        dues = sorted({_s(r.get("due")) for r in held if PV._date(r.get("due"))})
+        out.append({"ref": "仮置き", "text": f"開発側が仮に置いた値 {len(held)} 件を確かめる（中身は問合せ一覧にある）", "owner": "発注元",
+                    "due": f"{dues[0]} から {dues[-1]} まで" if len(dues) > 1 else dues[0] if dues else "未定", "otherwise": ""})
     out += [{"ref": _s(r.get("id")), "text": first(r.get("text")), "owner": names.get(_s(r.get("owner")), when(r.get("owner"))), "due": when(r.get("due")), "otherwise": ""}
             for r in PC.open_issues(root)]
-    return out, len(inner)
+    return out, len(inner), len(held)
 
 
 def _schedule(root: pathlib.Path, plan: dict, phase: dict) -> list[dict]:
     """このフェーズの中の区切り（里程標）。予定は承認した計画（無ければ今の計画）、実績は里程標の actual か、フェーズゲートの承認の日。"""
     import revisions as RV
-    base = {k: m["date"] for k, m in PV._nth(PV.baseline(root).get("milestones") or []).items()}
+    pairs = PV._pairs(PV.baseline(root).get("milestones") or [], PV._rows(plan, "milestones"), "name")
     off, leaves = PV._holidays(plan), PC.wbs_leaves(plan, PC._numbers(phase))
     starts = [r["ps"] for r in leaves if r.get("ps")]
     first = min(starts).isoformat() if starts else _s(phase.get("start"))
     gate, out = _s(phase.get("gate")), []
-    for key, m in PV._nth(PV._rows(plan, "milestones")).items():
-        name = key[0]
-        due = base.get(key) or _s(m.get("date"))
-        if not PV._date(due) or due < first or due[:7] > (_s(phase.get("end")) or due)[:7]:
+    for name, was, m in pairs:
+        due = _s(was.get("date")) or _s(m.get("date"))
+        if not m or not PV._date(due) or due < first or due[:7] > (_s(phase.get("end")) or due)[:7]:
             continue
         actual = _s(m.get("actual"))
         if not actual and gate and _s(m.get("gate")) == gate and RV._tag(root, gate):
@@ -136,7 +141,7 @@ def _schedule(root: pathlib.Path, plan: dict, phase: dict) -> list[dict]:
     return out
 
 
-def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tuple, carried: list[dict], inner: int, today: dt.date) -> dict[str, tuple[str, str, str]]:
+def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tuple, carried: list[dict], inner: int, held: int, today: dt.date) -> dict[str, tuple[str, str, str]]:
     """check → (結果, 残り, 客先に見せる根拠)。結果は phase_close.assess と同じ物を使い、言い方だけを客先向けにする。"""
     res = {k: a["results"].get(k, (OUT if k in ("ゲートの記録", "取り決め") else UNKNOWN, ""))[0] for k in TEXTS}
     out: dict[str, tuple[str, str, str]] = {}
@@ -147,7 +152,8 @@ def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tupl
     asked = a["open_inquiries"] - inner
     where = f"下の「持ち越し 1{f'〜{asked}' if asked > 1 else ''}」" if asked else ""
     own = (f"ほかの {inner} 件は、" if asked else f"{inner} 件とも、" if inner > 1 else "") + "開発側の中で答える" if inner else ""
-    out["問合せ"] = (res["問合せ"], f"{a['open_inquiries']} 件", "。".join(x for x in (where, own) if x) or "すべて回答がある")
+    wait = f"仮置き {held} 件は、開発側が仮に置いた値で、発注元の回答を待つ（下の「持ち越し {asked + 1}」）" if held else ""
+    out["問合せ"] = (res["問合せ"], f"{a['open_inquiries']} 件" + (f"（仮置き {held} 件）" if held else ""), "。".join(x for x in (where, own, wait) if x) or "すべて回答がある")
     issues = PC.open_issues(root)
     lack = [r for r in issues if not _s(r.get("owner")) or _s(r.get("due")) in ("", "TBD")]
     out["課題"] = (res["課題"], f"{len(lack)} 件", f"残る課題 {len(issues)} 件のうち {len(lack)} 件に無い" if lack
@@ -179,10 +185,20 @@ def _plan(root: pathlib.Path, results: dict, today: dt.date) -> tuple[tuple[str,
     if not (root / PV.FILE).exists():
         return (UNKNOWN, "—", "承認した計画の写しが無く、数えていない"), (UNKNOWN, "—", "計画を見直した記録を取っていない")
     r, why = results["予定と実績"]
-    line = PV.lines(root)["delay_business_days"]
+    th = PV.lines(root)
+    line = th["delay_business_days"]
     days = max([n for part in PV.late(root, today).values() for n in part.values()], default=0)
-    late = ((UNKNOWN, "—", "始めの計画を承認した記録が無い") if r == UNKNOWN
-            else (r, f"{days} 営業日", why if r == UNMET else f"{line} 営業日から計画を見直す決まりである" if days < line else "越えた分は、計画の見直しに出してある"))
+    slow = PV._below(PV.pace(root, today), th["progress_ratio"])
+    ratio = f"{PV.progress(root, today) or 0:.2f}"
+    said = [x for x in (f"承認した計画から {days} 営業日遅れる見込みで、{line} 営業日の線を越えた" if days >= line else "",
+                        f"終わるはずの作業のうち終わった割合が {ratio} で、計画を見直す線の {th['progress_ratio']:.2f} を下回った" if slow else "") if x]
+    if r == UNKNOWN:
+        n = PV.unsure(root, today) if PV.baseline(root) else 0
+        late = (r, "—", f"作業の名前か分け方が変わり、承認した計画の作業 {n} 件の進み具合を確かめられない" if n else "始めの計画を承認した記録が無い")
+    elif r == UNMET:
+        late = (r, f"{days} 営業日" if days >= line else f"比 {ratio}", "。".join(said))
+    else:
+        late = (r, f"{days} 営業日", "越えた分は、計画の見直しに出してある" if said else f"{line} 営業日から計画を見直す決まりである")
     r, why = results["計画の見直し"]
     review = (r, "1 件", "見直した記録が無い") if "記録が無い" in why else (r, "0 件" if r == MET else "1 件", why if why.startswith("計画") else f"計画の見直し {why}")
     return late, review
@@ -199,10 +215,10 @@ def measure(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None, to
     plan = PC._load(root, PC.PLAN)
     phase = {**row, **PC._phase_of(plan, row)}
     pr = pr or (int(row["pr"]) if _s(row.get("pr")).isdigit() else None)
-    a = PC.assess(root, plan, phase, pr, today)
+    a = PC.assess(root, plan, phase, pr, today, report=True)
     documents, docs = _documents(root, phase, today)
-    carried, inner = _carried(root, plan, phase)
-    got = _conditions(root, plan, phase, a, docs, carried, inner, today)
+    carried, inner, held = _carried(root, plan, phase)
+    got = _conditions(root, plan, phase, a, docs, carried, inner, held, today)
     by_hand = [c for c in conds if _s(c.get("check")) not in TEXTS]   # check を書かない条件は、人が確かめて台帳に書いた結果を写す
     return {"conditions": [{"check": k, "text": TEXTS[k], "result": r, "left": left, "evidence": why} for k, (r, left, why) in got.items()]
             + [{"check": "", "text": _s(c.get("text")), "result": _s(c.get("result")) or UNKNOWN, "left": "—", "evidence": _s(c.get("evidence"))} for c in by_hand],
@@ -242,7 +258,7 @@ def write(root: pathlib.Path, pid: str, pr: int | None = None, today: dt.date | 
     if refs := [_s(x.get("ref")) for x in r["carried"] if id_shapes.TEXT_RE.search(_s(x.get("text")))]:
         print(f"report: 持ち越す物の文に番号が残る行がある（{'・'.join(refs)}）。carried の text を、番号の無い短い言い方に直す")
     if bad := forbidden(_text(_groups(row, r)), root):
-        print(f"report: 客先に出せない語がある（{'・'.join(bad)}）。言い換えるまで、シートは作らない。業務の言葉なら、docs/00-project/tailoring.yaml の words の allow に足す")
+        print(f"report: 客先に出せない語がある（{'・'.join(bad)}）。言い換えるまで、シートは作らない。{ALLOW}")
     return 0
 
 
@@ -298,7 +314,7 @@ def _groups(phase: dict, r: dict) -> list[tuple[str, list]]:
         table("予定と実績", "日程", ["区切り", "予定", "実績", "差と理由"], [[_s(x.get("item")), _s(x.get("plan")), _s(x.get("actual")), gap(x)] for x in rows("schedule")]),
         table("成果物", "成果物", ["成果物", "版", "レビューの指摘", "承認"],
               [[_s(x.get("name")), _s(x.get("version")), found(x), f"{_s(x['approved_on'])} に承認" if _s(x.get("approved_on")) else UNKNOWN if x.get("version") == UNKNOWN else "承認前"]
-               for x in rows("documents")]),
+               for x in rows("documents")], ("発注元がレビューする物は無い", "—", "—", "—")),
         table("次へ持ち越す物", "持ち越し", ["中身", "担当", "期限", "間に合わないと"], hand("carried", ("text", "owner", "due", "otherwise"))),
         table("次に生かすこと", "学び", ["起きたこと", "原因", "直すこと", "いつから"], hand("lessons", ("what", "cause", "fix", "start")), not_yet),
         table("承認", "承認", ["承認する側", "承認した人", "承認した日", "条件"],
@@ -317,7 +333,7 @@ def add(bk, phase: dict, r: dict, root: pathlib.Path | None = None) -> list[str]
     from openpyxl.styles import Font, PatternFill
     groups, name = _groups(phase, r), _s(phase.get("name"))
     if bad := forbidden(_text(groups), root):
-        return [f"フェーズ完了の報告: {_s(phase.get('id'))} に客先に出せない語がある（{'・'.join(bad)}）。シートを作らなかった。reports の文を言い換える。業務の言葉なら、docs/00-project/tailoring.yaml の words の allow に前後の語と一緒に足す（例: 商品の単価）"]
+        return [f"フェーズ完了の報告: {_s(phase.get('id'))} に客先に出せない語がある（{'・'.join(bad)}）。シートを作らなかった。reports の文を言い換える。{ALLOW}"]
     ws = anchor_sheet.add_table(bk, f"{name}の完了の報告", LEAD.format(name=name), f"フェーズ完了の報告 {name}", groups, "review")
     fill = PatternFill("solid", fgColor="FF" + ST.mix(ST.color("warn"), ST.color("white"), 0.8).lstrip("#").upper())
     for i in range(5, ws.max_row + 1):   # 満たさない条件の結果と残りだけに、変更管理台帳・レビュー指摘表と同じ、対応が要る色を付ける
@@ -326,4 +342,7 @@ def add(bk, phase: dict, r: dict, root: pathlib.Path | None = None) -> list[str]
                 c = ws.cell(row=i, column=j)
                 c.fill, c.font = fill, Font(name=c.font.name, sz=c.font.sz, bold=True, color="FF" + ST.color("ng").lstrip("#").upper())
     pages = len(ws.row_breaks.brk) + 1
-    return [f"フェーズ完了の報告: {name}の報告が {pages} 頁になる。決めてほしいことと、次に生かすことを短くする"] if pages > 2 else []
+    if pages <= 2:
+        return []
+    label, body = max(groups, key=lambda g: sum(len(t) for _, cells in g[1] for *_, texts in cells for t in texts))
+    return [f"フェーズ完了の報告: {name}の報告が {pages} 頁になる。いちばん長い節は、{label}（{len(body) - 1} 件）。文を短くするか、終えた物を片づける"]

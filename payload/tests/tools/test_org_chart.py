@@ -68,13 +68,13 @@ def _boxes(slide):
 
 
 def _box(slide, first_line):
-    found = [x for x in _boxes(slide) if x.text_frame.paragraphs[0].text == first_line]
-    assert len(found) == 1, (first_line, [x.text_frame.paragraphs[0].text for x in _boxes(slide)])
+    found = [x for x in _boxes(slide) if _lines_of(x)[0] == first_line]
+    assert len(found) == 1, (first_line, [_lines_of(x)[0] for x in _boxes(slide)])
     return found[0]
 
 
 def _lines_of(box):
-    return [p.text for p in box.text_frame.paragraphs]
+    return [p.text.replace("\v", "") for p in box.text_frame.paragraphs]   # 箱の幅で入れた行の区切りは文字に数えない
 
 
 def _frames(slide):

@@ -56,6 +56,15 @@ def test_システムの手順と人の手順が両方ある機能は_続けて�
     assert r["why"] == ["回収できない売掛を増やさない。"]   # 目標が TBD のときは出さない
 
 
+def test_括弧書きの付いた役割と_同じ人を二度出さない(tmp_path):
+    """ステークホルダーの役割に括弧書きがあり、機能要件の使う人には無いとき、同じ人を 2 行にしない。別の人は残す。"""
+    root = project(tmp_path, {"docs/01-requirements/02-business/stakeholders.yaml": [("role: 営業事務,", "role: 営業事務（受注の担当）,")]})
+    assert row(root, "FN-001")["who"] == ["営業事務（受注の担当）", "本社（13 名）・営業所（6 か所）"]
+    edit(root, FR, ("roles: [営業事務]\n", "roles: [営業事務, 営業]\n"))
+    assert row(root, "FN-001")["who"][-1] == "営業"
+    assert row(root, "FN-006")["who"] == ["営業事務（受注の担当）", "本社（13 名）・営業所（6 か所）"]   # 手順に出てこない機能も、同じ人の行から引く
+
+
 def test_手順に出てこない機能は_いつを機能要件から引く(tmp_path):
     root = project(tmp_path)
     r = row(root, "FN-006")

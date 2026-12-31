@@ -105,14 +105,18 @@ def page_room(ws, kind: str = "anchor") -> float:
     return page / min(1.0, DL.printable_width_pt(ws, True, False) / wide) * 0.98
 
 
-def _pages(rows: list[dict], first: float, room: float) -> list[list[dict]]:
-    """1 機能の行を頁に分ける。first は始めの頁に残る高さ、room は次からの頁の高さ（どちらも機能の見出しを除く）。"""
-    out, left = [[]], first
+def _pages(rows: list[dict], first: float, room: float, repeat: bool = False) -> list[list[dict]]:
+    """1 機能の行を頁に分ける。first は始めの頁に残る高さ、room は次からの頁の高さ（どちらも機能の見出しを除く）。repeat は、頁の頭に表の見出しの行も繰り返す。"""
+    out, left, head = [[]], first, None
     for i, r in enumerate(rows):
         need = r["height"] + (rows[i + 1]["height"] if r["kind"] == "head" and i + 1 < len(rows) else 0)   # 表の見出しだけを頁の終わりに残さない
         if need > left and out[-1]:
             out.append([])
             left = room
+            if repeat and head and r["kind"] != "head":
+                out[-1].append(head)
+                left -= head["height"]
+        head = r if r["kind"] == "head" else head
         out[-1].append(r)
         left -= r["height"]
     return out
@@ -139,14 +143,14 @@ def _sheet(bk: DB.Book, name: str, lead: str, kind: str) -> tuple:
     return ws, float(ST.excel_fonts()[0].sz), room, room - sum(ws.row_dimensions[i].height for i in (1, 2, 3))
 
 
-def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, kind: str) -> tuple[int, float, list]:
+def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, kind: str, repeat: bool = False) -> tuple[int, float, list]:
     """_measure の行を r 行目から書く。頁をまたぐときは、次の頁の頭に title を繰り返す: (次の行, 頁に残る高さ, リンクの行)。"""
     from openpyxl.styles import Border, Side
     from openpyxl.worksheet.pagebreak import Break
     cols, head_pt = len(DL.SHEET_WIDTHS[kind]), _head_pt(float(ST.excel_fonts()[0].sz))
     line, soft = (Side(style="thin", color=ST.line_color(kind, k)) for k in ("frame", "row"))
     top, heads, subs, spans, links = r, [], [], [], []
-    for i, page in enumerate(_pages(rows, left - head_pt, room - head_pt)):
+    for i, page in enumerate(_pages(rows, left - head_pt, room - head_pt, repeat)):
         if i:
             ws.row_breaks.append(Break(id=r - 1))
             left = room
@@ -193,6 +197,22 @@ def add_table(bk: DB.Book, name: str, lead: str, title: str, groups: list, kind:
             cell = ws.cell(row=r, column=c)
             cell.alignment = Alignment(wrap_text=True, vertical=cell.alignment.vertical, horizontal="right", indent=1)
     return ws
+
+
+def add_front(bk: DB.Book, name: str, lead: str, title: str, tries: list[tuple[list, list]], kind: str, more: str) -> tuple:
+    """1 頁目に収める表と、次の頁から始める続きの一覧を、1 枚のシートに書く。tries は (1 頁目の節, 続きの節) の候補で、始めの節が 1 頁に入る最初の物を使う（どれも入らなければ最後の物）。
+    続きは表の名前を more とし、各頁の頭に表の名前と見出しの行を繰り返す。返すのは (シート, 1 頁目に入ったか)。"""
+    from openpyxl.worksheet.pagebreak import Break
+    ws, size, room, left = _sheet(bk, name, lead, kind)
+    for groups, rest in tries:
+        rows = _measure(ws, groups, size, kind)
+        if fit := _head_pt(size) + sum(x["height"] for x in rows) <= left:
+            break
+    r = _write(ws, rows, title, 4, left, room, kind)[0]
+    if rest:
+        ws.row_breaks.append(Break(id=r - 1))
+        _write(ws, _measure(ws, rest, size, kind), more, r, room, room, kind, repeat=True)
+    return ws, fit
 
 
 def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:

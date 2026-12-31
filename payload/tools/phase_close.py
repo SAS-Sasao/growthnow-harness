@@ -174,6 +174,38 @@ def _reviews(root: pathlib.Path, phase: dict, today: dt.date | None = None) -> t
     return docs, review_summary.collect(root / DP.OUT, docs, root, today)
 
 
+def schedule(root: pathlib.Path, plan: dict, phase: dict) -> list[dict]:
+    """このフェーズの中の区切り（里程標）。予定は承認した計画（無ければ今の計画）、実績は里程標の actual か、フェーズゲートの承認の日。今の計画に無い区切りも残す。"""
+    import plan_review as PV
+    import revisions as RV
+    pairs = PV._pairs(PV.baseline(root).get("milestones") or [], PV._rows(plan, "milestones"), "name")
+    off, leaves = PV._holidays(plan), wbs_leaves(plan, _numbers(phase))
+    starts = [r["ps"] for r in leaves if r.get("ps")]
+    first = min(starts).isoformat() if starts else _s(phase.get("start"))
+    gate, out = _s(phase.get("gate")), []
+    for name, was, m in pairs:
+        due = _s(was.get("date")) or _s(m.get("date"))
+        if not PV._date(due) or due < first or due[:7] > (_s(phase.get("end")) or due)[:7]:
+            continue
+        actual = _s(m.get("actual"))
+        if not actual and gate and _s(m.get("gate")) == gate and RV._tag(root, gate):
+            actual = next((_s(r.get("date")) for r in _load(root, GATE_LOG).get("gates") or [] if isinstance(r, dict) and _s(r.get("version")) == gate), "")
+        a, b = PV._date(due), PV._date(actual)
+        out.append({"item": name, "plan": due, "actual": actual or UNKNOWN,
+                    "late": PV.business_days(a, b, off) - PV.business_days(b, a, off) if b else "", "note": ""})
+    return out
+
+
+def lag(root: pathlib.Path, phase: dict, today: dt.date) -> dict[str, dict[str, int]]:
+    """フェーズを終えるときの遅れ: 承認した計画からの遅れに、このフェーズの遅れて終わった作業と、遅れて済んだ区切りを足す。"""
+    import plan_review as PV
+    out = PV.late(root, today, closing=_s(phase.get("name")))
+    for x in schedule(root, _load(root, PLAN), phase):
+        if isinstance(x["late"], int) and x["late"] > out["milestones"].get(x["item"], 0):
+            out["milestones"][x["item"]] = x["late"]
+    return out
+
+
 def docs_result(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[str, str]:
     docs, data = _reviews(root, phase, today)
     if not docs:
@@ -199,12 +231,15 @@ def review_results(root: pathlib.Path, phase: dict, today: dt.date) -> dict[str,
     base = PV.baseline(root)
     if not base:
         out["予定と実績"] = (UNKNOWN, "始めの計画を承認した記録が無い")
-    elif not (over := [m for c, m in PV.crossed(root, today) if c == "PV5"]) and (n := PV.unsure(root, today)):
-        out["予定と実績"] = (UNKNOWN, f"承認した計画にあって、今の計画に見つからない作業が {n} 件あり、進み具合を確かめられない")
-    elif not over:
-        out["予定と実績"] = (MET, f"承認した計画（第 {base['version']} 版）からの遅れは、見直しの線を越えていない")
     else:
-        out["予定と実績"] = (MET, "見直しの線を越えた分は、計画の見直しに起こしてある") if PV.fresh(root, today) else (UNMET, "。".join(over))
+        over, gone, n = [m for c, m in PV.crossed(root, today, lag(root, phase, today)) if c == "PV5"], PV.unknown_text(root, today), PV.dropped_count(root)
+        if over and not PV.fresh(root, today):
+            r, why = UNMET, over + ([gone] if gone else [])
+        elif gone:   # 1 件でも確かめられない作業があれば、遅れていないとは言わない
+            r, why = UNKNOWN, [gone]
+        else:
+            r, why = MET, ["見直しの線を越えた分は、計画の見直しに起こしてある" if over else f"承認した計画（第 {base['version']} 版）からの遅れは、見直しの線を越えていない"]
+        out["予定と実績"] = (r, "。".join(why + ([f"変更の番号か理由を残して計画から外した作業 {n} 件は、数えていない"] if n else [])))
     row = next((r for r in reversed(PV.live(root)) if r.get("trigger") == PV.TRIGGERS[0] and _s(phase.get("id")) in map(_s, r.get("refs") or [])), None)
     if row is None:
         out["計画の見直し"] = (UNMET, "このフェーズの終わりに計画を見直した記録が無い")
@@ -224,6 +259,11 @@ def agreements(root: pathlib.Path) -> tuple[list[tuple[str, str]], list[str]]:
     found = [(c, m) for lv, c, m in kickoff.check(ko, cl, root) + kickoff.exposure(root) if lv != "info" and c in GATE_CODES]
     ag = ko.get("agreements") if isinstance(ko.get("agreements"), dict) else {}
     return found, [kickoff.group_name(cl, g) for g in cl.get("groups") or {} if (ag.get(g) or {}).get("status") not in kickoff.DONE]
+
+
+def _left_behind(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[int, int]:
+    import plan_review as PV
+    return PV.left_behind(root, _s(phase.get("name")), today) if (root / PV.FILE).exists() and PV.baseline(root) else (0, 0)
 
 
 def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, today: dt.date | None = None, report: bool = False) -> dict:
@@ -260,10 +300,16 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, t
                     by[c] = by.get(c, 0) + 1
                 parts = [f"{c} {n} 件" for c, n in sorted(by.items())] + ([f"未合意 {len(open_)} 単位（{'・'.join(open_[:3])}）"] if open_ else [])
                 res["取り決め"] = (UNMET, "・".join(parts) + (f"。{found[0][1][:60]}" if found else ""))
-    res |= review_results(root, phase, today or dt.date.today())
+    today = today or dt.date.today()
+    res |= review_results(root, phase, today)
+    moved, gone = _left_behind(root, phase, today)
+    if moved:   # 今の計画の行だけでなく、承認した計画でこのフェーズにあった作業を見る
+        res["WBS"] = (UNMET, f"{res['WBS'][1]}。ほかのフェーズへ移した {moved} 件が、まだ終わっていない")
+    elif gone and res["WBS"][0] != UNMET:
+        res["WBS"] = (UNKNOWN, f"{res['WBS'][1]}。承認した計画でこのフェーズにあった作業 {gone} 件が、今の計画に無い")
     starts = [r["as"] for r in leaves if r.get("as")]
     ends = [r["ae"] for r in leaves if r.get("ae")]
-    return {"results": res, "open_inquiries": len(inq), "open_issues": len(iss),
+    return {"results": res, "moved": moved, "gone": gone, "open_inquiries": len(inq), "open_issues": len(iss),
             "actual_start": min(starts).isoformat() if starts else "",
             "actual_end": max(ends).isoformat() if ends and not left else ""}
 
@@ -359,12 +405,12 @@ def _phase_of(plan: dict, row: dict) -> dict:
     return next((p for p in master_phases(plan) if _s(p["id"]) == _s(row.get("id"))), {"id": row.get("id"), "gate": row.get("gate")})
 
 
-def evaluate(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None) -> tuple[dict, dict, dict, int | None]:
+def evaluate(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None, today: dt.date | None = None) -> tuple[dict, dict, dict, int | None]:
     """条件を今の原本で確かめる。(大日程のフェーズ, assess の結果, {条件の ID: (条件, 結果, 根拠)}, PR の番号)。"""
     plan = _load(root, PLAN)
     phase = _phase_of(plan, row)
     pr = pr or (int(row["pr"]) if _s(row.get("pr")).isdigit() else None)
-    a = assess(root, plan, phase, pr)
+    a = assess(root, plan, phase, pr, today)
     results = {}
     for c in conds:
         r, why = a["results"].get(_s(c.get("check")), (_s(c.get("result")) or UNKNOWN, _s(c.get("evidence")) or "人が確かめる"))
@@ -404,17 +450,28 @@ def _record(root: pathlib.Path, pid: str, phase: dict, a: dict, results: dict, p
 def check(root: pathlib.Path, pid: str, pr: int | None, apply: bool) -> int:
     row, conds = _rows(root, pid)
     phase, a, results, pr = evaluate(root, row, conds, pr)
-    unmet = _show(pid, row, a, results)
+    _show(pid, row, a, results)
     if not apply:
         print("check: 台帳は書いていない（--apply で書く）")
         return 0
     if row.get("status") == "承認済":
         print("承認済のフェーズは書き換えない")
         return 1
-    status = "実施中" if unmet else "承認待ち"
-    _record(root, pid, phase, a, results, pr, {"status": status})
-    print(f"check: 台帳に書いた（状態: {status}）")
+    print(f"check: 台帳に書いた（状態: {_apply(root, pid, phase, a, results, pr)}）")
     return 0
+
+
+def _apply(root: pathlib.Path, pid: str, phase: dict, a: dict, results: dict, pr: int | None) -> str:
+    status = "実施中" if any(r not in (MET, RESULTS[3]) for _, r, _ in results.values()) else "承認待ち"
+    _record(root, pid, phase, a, results, pr, {"status": status})
+    return status
+
+
+def sync(root: pathlib.Path, pid: str, pr: int | None, today: dt.date | None) -> str:
+    """完了の条件の結果を、今の数で台帳に書く（報告を書いた後に呼び、同じ冊の台帳と報告を食い違わせない）。返すのは状態。"""
+    row, conds = _rows(root, pid)
+    phase, a, results, pr = evaluate(root, row, conds, pr, today)
+    return _apply(root, pid, phase, a, results, pr)
 
 
 def baseline_commit(root: pathlib.Path) -> str:

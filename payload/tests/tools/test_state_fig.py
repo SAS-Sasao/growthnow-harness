@@ -244,6 +244,15 @@ def test_箱の状態の名前は語の途中で折らない():
             assert {b["state"]: tuple(b["lines"]) for b in sh["boxes"]} == {s: (s,) for s in ORDER9}
 
 
+def test_名前を_1_行で置くと入らないときは_折って_1_枚に収める():
+    """5 字の状態が 10 個並ぶと、1 行の箱では横に入らない。図を分けずに、名前を折って 1 枚に収める。"""
+    main = [f"{a}{b}済" for a, b in zip("受付 審査 見積 契約 発注 入荷 検品 引当 出荷 請求".split(), "登録 完了 提出 締結 送信 受領 合格 完了 確定 確定".split())]
+    m = SF.subjects(doc(st(main, [(START, main[0], "申し込みを受けた")] + [(a, b, "次へ進めた") for a, b in zip(main, main[1:])], main=main)))[0]
+    sh, = SF.sheets(m, W, H)
+    assert sh["kind"] == "whole" and SF.problems(sh) == []
+    assert all("".join(b["lines"]) == b["state"] for b in sh["boxes"]) and any(len(b["lines"]) > 1 for b in sh["boxes"])
+
+
 def test_欄が無ければ推して_推したことを知らせる():
     m = model(CASES["9つ_欄なし"])
     assert m["main"] == MAIN9 and m["main_from"] == "推定"

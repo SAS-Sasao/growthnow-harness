@@ -272,47 +272,47 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td data-label="できること"><div class="cw">始める前の取り決め（開発方式・ツール・文書の置き場所・議事録の承認・レビューの期限・会議体・体制・見積の前提）を、PM と話して決める</div></td>
+<td data-label="できること"><div class="cw xl">始める前の取り決め（開発方式・ツール・文書の置き場所・議事録の承認・レビューの期限・会議体・体制・見積の前提）を、PM と話して決める</div></td>
 <td data-label="使う物"><code class="cc nw">/pm-team</code>・<code class="nw">tools/kickoff.py</code></td>
 <td data-label="詳しくは"><a href="#s-PJ-開始前の取り決め-pm-team">PJ 開始前の取り決め</a></td>
 </tr>
 <tr>
-<td data-label="できること"><div class="cw">PJ 計画書（<code class="nw">DOC-P01</code>）と、社内向けの PJ 運営ガイドライン（<code class="nw">DOC-P19</code>）の初版を作る</div></td>
+<td data-label="できること"><div class="cw xl">PJ 計画書（<code class="nw">DOC-P01</code>）と、社内向けの PJ 運営ガイドライン（<code class="nw">DOC-P19</code>）の初版を作る</div></td>
 <td data-label="使う物"><code class="cc nw">/pm-team</code></td>
 <td data-label="詳しくは"><a href="#s-段と担当">段と担当</a></td>
 </tr>
 <tr>
-<td data-label="できること"><div class="cw">案件種別とデータ移行の印から、作る文書・客先に見せる文書・Pages に出す文書の案を出す</div></td>
+<td data-label="できること"><div class="cw xl">案件種別とデータ移行の印から、作る文書・客先に見せる文書・Pages に出す文書の案を出す</div></td>
 <td data-label="使う物"><code class="nw">tools/tailor.py</code></td>
 <td data-label="詳しくは"><a href="#s-テーラリング-作る文書-顧客提示-Pages">テーラリング</a></td>
 </tr>
 <tr>
-<td data-label="できること"><div class="cw">WBS の初版の案を文書の目録から起こし、Excel で直した WBS を原本に戻す</div></td>
+<td data-label="できること"><div class="cw xl">WBS の初版の案を文書の目録から起こし、Excel で直した WBS を原本に戻す</div></td>
 <td data-label="使う物"><code class="nw">tools/wbs_plan.py</code>・<code class="cc nw">/doc-import</code></td>
 <td data-label="詳しくは"><a href="#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積">WBS の初版の案</a></td>
 </tr>
 <tr>
-<td data-label="できること"><div class="cw">規模 × 単位あたりの日数 × 単金で、費用と人ごとの工数を出す</div></td>
+<td data-label="できること"><div class="cw xl">規模 × 単位あたりの日数 × 単金で、費用と人ごとの工数を出す</div></td>
 <td data-label="使う物"><code class="cc nw">/estimate</code></td>
 <td data-label="詳しくは"><a href="#s-見積の単金-作業日数-算出-estimate">見積</a></td>
 </tr>
 <tr>
-<td data-label="できること"><div class="cw">フェーズ完了の条件を確かめて台帳（<code class="nw">DOC-P16</code>）に書き、人の承認を記録して基準を取る</div></td>
+<td data-label="できること"><div class="cw xl">フェーズ完了の条件を確かめて台帳（<code class="nw">DOC-P16</code>）に書き、人の承認を記録して基準を取る</div></td>
 <td data-label="使う物"><code class="nw">tools/phase_close.py</code></td>
-<td data-label="詳しくは"><a href="#s-段と担当">段と担当</a></td>
+<td data-label="詳しくは"><a href="#s-フェーズの完了を確かめて-承認を記録する">フェーズの完了</a></td>
 </tr>
 <tr>
-<td data-label="できること"><div class="cw">途中から参画する人向けの案件概要（<code class="nw">DOC-X05</code>。社内向け）を作る。質問の窓口は <code class="nw">plan.yaml</code> の <code class="nw">onboarding.contact</code></div></td>
+<td data-label="できること"><div class="cw xl">途中から参画する人向けの案件概要（<code class="nw">DOC-X05</code>。社内向け）を作る。質問の窓口は <code class="nw">plan.yaml</code> の <code class="nw">onboarding.contact</code></div></td>
 <td data-label="使う物"><code class="nw">tools/onboarding.py</code>（<code class="nw">render.py</code> が一緒に作る）</td>
 <td data-label="詳しくは">—</td>
 </tr>
 <tr>
-<td data-label="できること"><div class="cw">問合せに、回答の要る時期と回答する側の案を付ける。内部で答える問合せは社内用の一覧に分ける</div></td>
+<td data-label="できること"><div class="cw xl">問合せに、回答の要る時期と回答する側の案を付ける。内部で答える問合せは、社内用の <code class="nw">_DOC-P11_内部問合せ一覧.xlsx</code> に分ける。客先向けの文書には、その番号を出さない</div></td>
 <td data-label="使う物"><code class="nw">tools/inquiries.py triage</code></td>
 <td data-label="詳しくは">—</td>
 </tr>
 <tr>
-<td data-label="できること"><div class="cw">移行手順書（<code class="nw">DOC-P06</code>）の手順の表と時刻の線表を作り、当日に Excel に書いた実績を原本に戻す</div></td>
+<td data-label="できること"><div class="cw xl">移行手順書（<code class="nw">DOC-P06</code>）の手順の表と時刻の線表を作り、当日に Excel に書いた実績を原本に戻す</div></td>
 <td data-label="使う物"><code class="nw">tools/runbook_sheet.py</code></td>
 <td data-label="詳しくは">—</td>
 </tr>
@@ -675,6 +675,26 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 <p>本物の Excel で直して取り込む一通りは確かめていない（openpyxl で直した Excel で確かめた）。</p>
+<h3 id="s-フェーズの完了を確かめて-承認を記録する">フェーズの完了を確かめて、承認を記録する</h3>
+<p class="scene">場面: フェーズの作業が終わり、次へ進んでよいかを決める。</p>
+<div class="steps">
+<ol>
+<li><code class="cc">/pm-team --mode フェーズ完了 --phase PH-1</code> と打ち、満たしていない条件を見る。</li>
+<li>条件を満たすように直す。満たすと、結果が台帳に入り、承認待ちになる。</li>
+<li>成果物の PR をマージし、手元に <code class="nw">main</code> の最新を取り込む。基準の版は、<code class="nw">main</code> にある commit から取る。</li>
+<li>会議体で完了を決め、承認した会議体を伝える。承認が台帳に残り、基準の版が決まる。</li>
+</ol>
+</div>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pm-team --mode フェーズ完了 --phase PH-1">/pm-team --mode フェーズ完了 --phase PH-1</span></code></pre></figure>
+
+<details class="note">
+<summary>補足: ターミナルから打つコマンド</summary>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python tools/phase_close.py check PH-1">uv run python tools/phase_close.py check PH-1                   <span class="cm"> # 条件を確かめる（書かない）</span></span><span class="ln cmd" data-text="uv run python tools/phase_close.py check PH-1 --apply">uv run python tools/phase_close.py check PH-1 --apply           <span class="cm"> # 結果を台帳に書く</span></span><span class="ln cmd" data-text="uv run python tools/phase_close.py approve PH-1 --by {会議体}">uv run python tools/phase_close.py approve PH-1 --by <span class="ph">{会議体}</span>   <span class="cm"> # 人が承認した後に、記録する</span></span></code></pre>
+</figure>
+<p>条件を満たさないまま承認したときは、<code class="nw">approve</code> に <code class="nw">--reason</code> を付けて理由を残す。</p>
+</details>
 <h2 id="s-WBS-の運用-決まっていること-一部は未実装">WBS の運用（決まっていること。一部は未実装）</h2>
 <p>今できるのは、WBS の L5 の行を目録の文書から起こすこと（<code class="nw">wbs_plan.py from-catalog</code>）と、Excel で直した WBS を原本に取り込むこと（<code class="nw">deliverables/_incoming/wbs/</code> に置いて <code class="cc nw">/doc-import</code>。案を見せてから書き、両方が直した欄は人が選ぶ。Excel で消した行は、人が確かめて指定したときだけ消し、実績のある行は消さない）である。</p>
 <div class="tbl stack">
@@ -730,11 +750,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td><div class="cw"><code class="cc">/pm-team [--mode 初回\|改訂\|フェーズ完了\|続き]</code></div></td>
+<td><div class="cw"><code class="cc">/pm-team [--mode 初回 / 改訂 / フェーズ完了 / 続き]</code></div></td>
 <td><div class="cw">フェーズ完了は <code class="nw">--phase PH-n</code> を付ける。<code class="cc nw">/pj</code> の初回は、このチームから回す（範囲を「PJ 管理まで」にもできる）</div></td>
 </tr>
 <tr>
-<td><div class="cw"><code class="cc">/estimate [--mode 単金\|作業日数\|算出]</code></div></td>
+<td><div class="cw"><code class="cc">/estimate [--mode 単金 / 作業日数 / 算出]</code></div></td>
 <td><div class="cw">見積だけを直す・出し直す</div></td>
 </tr>
 </tbody>

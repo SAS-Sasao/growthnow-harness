@@ -74,7 +74,7 @@
 
 - `loop:blocked` の理由と対処
 - テストや検査の緩和（人だけが決める）
-- `production` の承認
+- `production` の承認。止まるのは、承認する人を先に設定したときだけである（[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)）
 
 </div>
 

@@ -1,4 +1,5 @@
 """手引きの「hooks の一覧」が、配る物の settings.json と 1 本ずつ同じ。図の外の表は、直した人が気づかないまま古くなるので、ここで止める。"""
+import ast
 import json
 import pathlib
 import re
@@ -43,3 +44,28 @@ def test_動く時の名前が_配る物と同じ():
     app, infra = wired("payload"), wired("payload-infra")
     for name, row in table().items():
         assert set(re.findall(r"`(\w+)`", row[1])) == app.get(name, set()) | infra.get(name, set()), name
+
+
+def source(name: str) -> str:
+    path = next(p for d in ("payload", "payload-infra") if (p := ROOT / d / ".claude/hooks" / f"{name}.py").exists())
+    return path.read_text(encoding="utf-8")
+
+
+def test_止める_hook_だけ_すること_が太字で始まる():
+    """太字は「止める・終わらせない・完了にしない」。止めない物を止めると書くと、守りがあると取り違える。"""
+    for name, row in table().items():
+        stops = re.search(r"\bdeny\(|exit\(2\)|[\"']block[\"']", source(name)) is not None
+        assert row[2].startswith("**") == stops, name
+
+
+def test_すること_は_その_hook_の頭の説明にいちばん近い():
+    """行の取り違えと、別の物の説明を止める。言い回しの違いは見ない。"""
+    def pairs(text: str) -> set[str]:
+        words = re.findall(r"[一-龥ァ-ヶー]{2,}|[A-Za-z]{3,}", text)
+        return {w[i:i + 2].lower() for w in words for i in range(len(w) - 1)}
+
+    heads = {n: pairs(ast.get_docstring(ast.parse(source(n))).split("—", 1)[1]) for n in table()}
+    for name, row in table().items():
+        does = pairs(row[2])
+        score = {n: len(does & h) / len(does) for n, h in heads.items()}
+        assert max(score, key=score.get) == name and score[name] >= 0.4, (name, score)

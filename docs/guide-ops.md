@@ -115,7 +115,7 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name}                 # ブ
 uv run python tools/render.py --office-fit off
 git add -A deliverables .harness/made-files.txt
 git commit -m "docs: 同期の後の成果物の作り直し"
-git push
+git push origin HEAD
 ```
 
 ```bash 案件のリポジトリ（同期のブランチで、画像の確かめ）
@@ -261,7 +261,7 @@ hooks は、Claude Code が決まった時に自動で動かす小さな確か�
 | `post_edit` | `PostToolUse` | 書いた YAML・Gherkin が読めるかを確かめて知らせる | ○ | — |
 | `mask_mcp` | `PostToolUse` | MCP で読んだ文の個人の情報を、AI に渡す前に伏せる | ○ | ○ |
 | `stop_check` | `Stop` | **終わらせない**: 実装のループで検査が落ちたまま・案件リードの記録が権限の表に合わないまま | ○ | — |
-| `reviewer_stop` | `SubagentStop` | **終わらせない**: レビューの担当の返しが、決めた形でない | ○ | ○ |
+| `reviewer_stop` | `SubagentStop` | **終わらせない**: レビュアーの出力が、決めた JSON の形でない | ○ | ○ |
 | `task_completed` | `TaskCompleted` | **完了にしない**: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている | ○ | — |
 | `session_end` | `SessionEnd` | 実行の記録を手元に残す（Git には入れない） | ○ | ○ |
 

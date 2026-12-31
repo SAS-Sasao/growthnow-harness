@@ -14,7 +14,7 @@
 | [作る文書と、客先に見せる文書を決める](#s-テーラリング-作る文書-顧客提示-Pages) | `tailor.py` | 要らない文書が作られなくなる |
 | [見積を出す・出し直す](#s-見積の単金-作業日数-算出-estimate) | `/estimate` | 内訳と、前回との差が出る |
 | [WBS を起こす・Excel で直して戻す](#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積) | `wbs_plan.py`・`/doc-import` | WBS の行が原本に入る |
-| [フェーズを終える](#s-フェーズを終える) | `/pm-team --mode フェーズ完了` | 完了の記録と、基準の版が残る |
+| [フェーズを終える](#s-フェーズの完了を確かめて-承認を記録する) | `/pm-team --mode フェーズ完了` | 完了の記録と、基準の版が残る |
 
 <span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span>`tailor.py`・`wbs_plan.py` などの道具は、ターミナルで `uv run python tools/{名前}` と打つ。
 
@@ -311,7 +311,7 @@ uv run python tools/estimate.py calc
 
 要件と設計の行を足す手順は[要件定義チーム](./guide-req.md#s-WBS-の行を作る-前後関係を直す)にある。[場面から探す](#s-場面から探す)へ戻る。
 
-### フェーズを終える
+### フェーズの完了を確かめて、承認を記録する
 
 <p class="scene" markdown="1">場面: フェーズの作業が終わり、次へ進んでよいかを決める。</p>
 
@@ -332,6 +332,19 @@ uv run python tools/estimate.py calc
 **4. 会議体で完了を決め、承認を伝える**
 
 起きること: 承認した会議体と日が台帳（`DOC-P16`）に残り、そのときの版が基準になる。基準の後の変更は、変更管理を通す。
+
+<details class="note" markdown="1">
+<summary>補足: ターミナルから打つとき</summary>
+
+```bash 案件のリポジトリ
+uv run python tools/phase_close.py check PH-1                    # 条件を確かめる（書かない）
+uv run python tools/phase_close.py check PH-1 --apply            # 結果を台帳に書く
+uv run python tools/phase_close.py approve PH-1 --by {会議体}    # 人が承認した後に、記録する
+```
+
+条件を満たさないまま承認したときは、`approve` に `--reason` を付けて理由を残す。
+
+</details>
 
 [場面から探す](#s-場面から探す)へ戻る。
 
@@ -378,7 +391,7 @@ uv run python tools/estimate.py calc
 | `DOC-X05` | 案件概要（途中から参画する人向け。社内向け） | 案件の原本の全体。質問の窓口は `plan.yaml` の `onboarding.contact` |
 | `DOC-P06` | 移行手順書の手順の表と時刻の線表 | `migration-runbook.yaml`。当日の実績は `runbook_sheet.py pull` で戻す |
 
-問合せ一覧（`DOC-P11`）には、回答の要る時期と、回答する側の案を付ける（`inquiries.py triage`）。開発側で答える問合せは、社内用の一覧に分かれる。
+問合せ一覧（`DOC-P11`）には、回答の要る時期と、回答する側の案を付ける（`inquiries.py triage`）。開発側で答える問合せは、社内用の `_DOC-P11_内部問合せ一覧.xlsx` に分かれる。客先向けの文書には、その番号を出さない。
 
 まだ作れない物は 3 つある。
 

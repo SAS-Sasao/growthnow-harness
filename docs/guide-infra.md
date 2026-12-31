@@ -4,8 +4,8 @@
 
 **この頁で分かること**: 環境の作り方、道具のそろえ方、人が承認する所。
 
-- コマンドは、いつもインフラのリポジトリで打つ
-- 試しの環境（PoC）は、PR をマージすると反映される。AWS は、GitHub で人が承認するまで反映されない
+- 試しの環境（PoC）は、PR をマージすると反映される
+- AWS は、GitHub の environment `production` に承認する人を設定しておくと、承認するまで反映されない。設定が無いと、変数を登録した後は、マージしただけで本番の環境が変わり、費用も動く（設定は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)）
 - 反映の後に、アプリのリポジトリへ環境の記録の PR が出る。マージすると、アプリをその環境へ出せる
 
 | 項目 | 内容 |
@@ -38,14 +38,14 @@
 | 足りない道具を入れる | `tool_check.py install --tool aws --yes`（承認の後） | [インフラ（インフラのリポジトリ）](#s-インフラ-インフラのリポジトリ) |
 | PoC の環境を作る | `/infra-team --env poc` | [インフラ（インフラのリポジトリ）](#s-インフラ-インフラのリポジトリ) |
 | AWS の環境を作る | `/infra-team --env aws` | [インフラ（インフラのリポジトリ）](#s-インフラ-インフラのリポジトリ) |
-| secret と変数を登録する | GitHub の設定 | [はじめにの「GitHub の secret と変数」](./guide-start.md#s-GitHub-の-secret-と変数) |
+| secret・変数・承認する人を登録する | GitHub の設定 | [はじめにの「GitHub の secret と変数」](./guide-start.md#s-GitHub-の-secret-と変数) |
 | 担当の受け持ちを引く | — | [段と担当](#s-段と担当) |
 
 コマンドはインフラのリポジトリで打つ。
 
 ## チームの構成図
 
-アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。人の承認で止まる所は、PoC では PR のマージ、AWS では `production` の承認である。
+アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。人の承認で止まる所は、PoC では PR のマージ、AWS では `production` の承認である。AWS で止まるのは、承認する人を先に設定したときだけである（[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)）。
 
 <p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラのチームが、設計を写して IaC を書き、レビューと承認を通して反映する流れの図" style="width:100%;height:auto"></a></p>
 
@@ -64,10 +64,10 @@
 | 段 | 担当 | すること |
 |---|---|---|
 | 0 道具の確かめ | リード | `tools/tool_check.py`。足りない道具は、人が承認した物だけ入れる |
-| 1 環境の設計 | `infra-architect` | アプリのリポジトリのインフラ設計を写す |
-| 2 IaC | `iac-engineer` | `envs/`・`modules/` を書き、`fmt`・`validate`・`tools/infra_check.py` を通す |
+| 1 環境の設計 | `infra-architect` | アプリのリポジトリのインフラ設計を写し、`tools/infra_check.py` を通す |
+| 2 IaC | `iac-engineer` | `envs/`・`modules/` を書き、`fmt`・`validate` を通す |
 | 3 plan とレビュー | workflow `infra-plan`・`infra-reviewer` | plan を PR に出し、4 つの観点で採点する |
-| 4 反映 | workflow `infra-apply` | PoC は main に入ると動く。AWS は `production` の承認の後に動く |
+| 4 反映 | workflow `infra-apply` | PoC は main に入ると動く。AWS は、`production` に承認する人を設定してあれば、承認の後に動く。設定が無いと、変数がそろっていれば main に入るだけで動く |
 | 5 疎通と記録 | `deploy-engineer`・リード | 動いているかを確かめ、アプリのリポジトリの環境の記録を直す PR を出す |
 
 | 担当 | やること |
@@ -107,7 +107,7 @@
 | 環境 | AI が進めるところ | 人がやること |
 |---|---|---|
 | PoC（Vercel + Neon） | アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 反映 → 疎通の確認 → アプリのリポジトリの環境の記録を直す PR | PR を読んでマージする（両方のリポジトリ） |
-| AWS | アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR） | environment `production` で承認する。環境の記録の PR をマージする |
+| AWS | アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR） | 先に、`production` に承認する人を設定する。plan を読んで承認する。環境の記録の PR をマージする |
 
 <div class="auto" markdown="1">
 

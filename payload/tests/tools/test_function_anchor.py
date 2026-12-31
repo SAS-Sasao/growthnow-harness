@@ -296,6 +296,15 @@ def test_注記だけ_言い換えだけ_並べ替えだけの変更では出さ
     assert changed(root) == []
 
 
+def test_名前の対応表は比べるときだけに使い_出す文は原本のまま(tmp_path):
+    root = project(tmp_path)
+    (root / "docs/00-project/renames.yaml").write_text("tables: [{old_name: 注文, new_name: 注文ヘッダ}]\n", encoding="utf-8")
+    freeze(root)
+    edit(root, FR, ("同じ注文を 2 件にしない。", "同じ注文は 1 件にまとめる。"))
+    (c,) = FA.changes(root)["items"]
+    assert c["was"] == ["原則 2: 同じ注文を 2 件にしない。"] and c["now"] == ["原則 2: 同じ注文は 1 件にまとめる。"]
+
+
 def test_今の凍結の版に範囲の設定が無ければ_比べない(tmp_path):
     """範囲の設定を入れる前に凍結した版との差では鳴らさない。次の凍結から効く。"""
     root = project(tmp_path, None, None)

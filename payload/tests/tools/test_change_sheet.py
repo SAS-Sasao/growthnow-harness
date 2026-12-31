@@ -121,3 +121,18 @@ def test_いつからは_足した原則では追加と出て_承認の無い変
     approved(root)
     fixed(root, "spec/v1")
     assert CF.since(root) == {("FN-001", "2"): "第 1 版から（CR-001 で追加）"}
+
+
+def test_いつからが出ても_機能要件のシートの列と幅と_ほかの升は変わらない(tmp_path):
+    from test_anchor_sheet import book, sheet
+    root = case(tmp_path, body={"principles": [{"at": "FN-001", "number": 2, "effect": "変える", "how": "x"}]})
+    approved(root)
+    old = sheet(book(root))
+    fixed(root)
+    new = sheet(book(root))
+    size = lambda ws: ({k: d.width for k, d in ws.column_dimensions.items()}, ws.max_column, ws.max_row, ws.page_setup.orientation)   # noqa: E731
+    assert size(new) == size(old)
+    diff = {c.coordinate: (old[c.coordinate].value, c.value) for r in new.iter_rows() for c in r if c.value != old[c.coordinate].value}
+    assert len(diff) == 1
+    (was, now), = diff.values()
+    assert now == was + "\n第 2 版から（CR-001 で変更）"

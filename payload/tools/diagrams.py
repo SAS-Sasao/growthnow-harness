@@ -2607,10 +2607,6 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     col_w = (W - ext_w - sep - gap * (n - 1)) / n
     top, head, lv_gap = 36.0, 36.0, 32.0
 
-    def count(boxes: list) -> int:
-        """枠の見出しの人数は、枠の中の箱の人数（2 つの箱にいる人は 1 度だけ数える）。"""
-        return _org.heads(list({str(p.get("id")): p for b in boxes for p in [*b["people"], *b.get("folded", [])]}.values()))
-
     def min_w(boxes: list) -> float:
         """箱の幅の下限: 人の名前と組の名前の文節が途中で折れない幅。"""
         words = [v for b in boxes for kind, v in _org.org_box_text(b) if kind == "name"]
@@ -2652,15 +2648,15 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     needs = [36 + sum(hs) + 6 * (len(hs) - 1) for hs in right_hs]
     frame_h = max(frame_h, sum(needs) + 12 * max(len(right) - 1, 0))
 
-    def frame(name: str, x: float, y: float, w: float, h: float, title: str) -> None:
+    def frame(name: str, x: float, y: float, w: float, h: float) -> None:
         tint = {"開発側": AC, "発注元の取引先": INFO, "関係する外部": M}.get(name, T)
         f.add(rect(x, y, w, h, fill=f"color-mix(in srgb,{tint} 5%,{BG})", stroke=BD, rx=10))
-        f.text(x + 10, y + 7, title, size=11.5, weight=700, fill=tint)
+        f.text(x + 10, y + 7, name, size=11.5, weight=700, fill=tint)
 
     pos: dict[str, tuple] = {}
     for k, (side, levels) in enumerate(sides):
         x0 = k * (col_w + gap)
-        frame(side, x0, top, col_w, frame_h, f"{side}（{count([b for row in levels for b in row])}）")
+        frame(side, x0, top, col_w, frame_h)   # 人数の合計は出さない（別の行の内数の行があり、足すと二重になる）
         prev, below = [], set()
         for lv, row in enumerate(levels):
             if not row:
@@ -2705,7 +2701,7 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
         else:
             heights = [n_ + max(avail - sum(needs), 0) / len(right) for n_ in needs]
         for (name, boxes, un), fh, hs in zip(right, heights, right_hs):
-            frame(name, x0, y, ext_w, fh, f"{name}（{len(boxes) if un else count(boxes)}）")
+            frame(name, x0, y, ext_w, fh)
             by = y + 28 + max((fh - 36 - sum(hs) - 6 * (len(boxes) - 1)) / 2, 0)
             for b, hh in zip(boxes, hs):
                 _org_svg_box(f, name, side_lines(b, un), x0 + 10, by, ext_w - 20, hh, strong=False, box=b)

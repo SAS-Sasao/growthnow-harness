@@ -2,10 +2,11 @@
 
 使い回しで壊れうること（書き換えた後に古い中身が返る・呼び手が書き換えた物がほかの呼び手に見える・誤りを 2 回目に見逃す）を、ここで止める。
 """
-import collections
 import datetime as dt
 import io
 import os
+import sys
+import threading
 
 import pytest
 import source_yaml
@@ -14,7 +15,7 @@ import source_yaml
 @pytest.fixture
 def built(monkeypatch):
     """組み立てた（構文から読んだ）回数。前の試験で読んだ物が残っていないところから数える。"""
-    monkeypatch.setattr(source_yaml, "_KEPT", collections.OrderedDict(), raising=False)
+    monkeypatch.setattr(source_yaml, "_KEPT", source_yaml.Kept())
     calls, real = [], source_yaml.load
     monkeypatch.setattr(source_yaml, "load", lambda text, Loader: calls.append(text) or real(text, Loader=Loader))
     return calls
@@ -70,7 +71,7 @@ def test_文字でない物_開いたファイルとバイト列_も今までど
 
 
 def test_覚えておく量には上限があり_超えたら古い物から忘れる(built, monkeypatch):
-    monkeypatch.setattr(source_yaml, "KEEP_CHARS", 3000, raising=False)
+    monkeypatch.setattr(source_yaml, "KEEP_BYTES", 6000)   # 1 本は原本と結果で 2 千バイト弱
     texts = [f"k{i}: {'x' * 900}\n" for i in range(6)]
     for t in texts:
         source_yaml.safe_load(t)
@@ -80,3 +81,42 @@ def test_覚えておく量には上限があり_超えたら古い物から忘�
     assert len(built) == 7
     big = f"k: {'y' * 5000}\n"        # 上限より大きい 1 本も読める
     assert source_yaml.safe_load(big) == source_yaml.safe_load(big) == {"k": "y" * 5000}
+
+
+def test_覚えておく量は字数でなく_メモリーのバイト数で数える(built):
+    """字数で数えると、日本語や絵文字の原本では、上限の字数の何倍ものメモリーを使う。"""
+    texts = [f"k{i}: {'受注' * 300}😀\n" for i in range(5)]
+    for t in texts:
+        source_yaml.safe_load(t)
+    kept = source_yaml._KEPT
+    assert kept.size == sum(sys.getsizeof(k) + sys.getsizeof(v) for k, v in kept.items.items()) > sum(map(len, texts)) * 4
+    assert source_yaml.KEEP_BYTES <= 128 * 2 ** 20
+
+
+def test_忘れた分と_同じ中身を覚え直した分は_数え直しで二重にならない(built, monkeypatch):
+    monkeypatch.setattr(source_yaml, "KEEP_BYTES", 6000)
+    kept = source_yaml._KEPT
+    for i in range(12):
+        source_yaml.safe_load(f"k{i}: {'x' * 900}\n")
+        kept.put(next(reversed(kept.items)), b"again")   # 2 つのスレッドが同じ原本を同時に組み立てた形
+        assert kept.size == sum(sys.getsizeof(k) + sys.getsizeof(v) for k, v in kept.items.items()) <= 6000
+
+
+def test_別のスレッドが同時に読んで_使おうとした物を忘れさせても壊れない(built, monkeypatch):
+    """見つけた後、使った印を付ける前に、別のスレッドがそれを忘れさせる順番を、わざと作る。"""
+    monkeypatch.setattr(source_yaml, "KEEP_BYTES", 6000)
+    mine, others = f"a: {'x' * 900}\n", [f"k{i}: {'x' * 900}\n" for i in range(6)]
+    source_yaml.safe_load(mine)
+    kept, started = source_yaml._KEPT, []
+
+    class Interrupted(type(kept.items)):
+        def move_to_end(self, key, last=True):
+            if not started:
+                started.append(threading.Thread(target=lambda: [source_yaml.safe_load(t) for t in others]))
+                started[0].start()
+                started[0].join(0.5)   # 守りがあれば相手はここで待つので、時間で先へ進む
+            super().move_to_end(key, last)
+    kept.items = Interrupted(kept.items)
+    assert source_yaml.safe_load(mine) == {"a": "x" * 900}
+    started[0].join()
+    assert len(built) == 7

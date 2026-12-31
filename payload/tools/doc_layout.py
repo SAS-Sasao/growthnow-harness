@@ -70,18 +70,18 @@ SHEET_WIDTHS["change"] = (20, 11, 30, 48, 50)
 
 def hard_wrap(text: str, width_chars: float) -> str:
     """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。改行の決まりはスライドと同じ（line_breaks.wrap）:
-    「。」の後は必ず改行し、「、」は 1 行に入らないときだけ、語の途中では折らない。URL は割らない。文字は変えない（段落の末尾の空白だけ落とす）。
+    「。」の後は必ず改行し、「、」は 1 行に入らないときだけ、語の途中では折らない。URL は割らず、前後の文とつなぐと入らないときは自分の行に置く
+    （URL だけで width_chars を超える行は残る）。文字は変えない（段落の末尾の空白だけ落とす）。
 
     LibreOffice は、セルの字体が無い環境（CI の Ubuntu）で、測った幅と描いた幅がずれて折り返しが紙の外へ出ることがある。
     描き手の折り返しに頼らず、行を先に切っておく。"""
     out = []
     for para in str(text).split("\n"):
-        urls = [m.span() for m in URL_TOKEN.finditer(para)]
         cuts, at = [0], 0
-        for line in LB.wrap(para, width_chars, wfn=dwidth, key="dwidth")[:-1]:
+        for line in LB.wrap_keeping_urls(para, width_chars, dwidth, "dwidth", cut=False)[:-1]:
             at += len(line)
             end = at + len(para[at:]) - len(para[at:].lstrip(" "))   # 切る所の空白は、前の行の末尾に残す（文字を変えない）
-            if not any(a < at < b for a, b in urls) and cuts[-1] < end < len(para):
+            if cuts[-1] < end < len(para):
                 cuts.append(end)
         out += [para[a:b] for a, b in zip(cuts, cuts[1:] + [len(para.rstrip())])]
     return "\n".join(out)

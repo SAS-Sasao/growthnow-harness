@@ -69,6 +69,11 @@ def test_案から選ばなかった原則は_欠番に残すと書いてある(
         assert "principles_retired" in part[:part.index('<div class="auto"')]
 
 
+# 配る雛形の中身の確かめ。案件は自分の原本や設定を書き換えるので、汎用版でだけ行う
+GENERIC = pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
+
+
+@GENERIC
 def test_雛形の案件の設定は_範囲が空():
     import source_yaml as yaml
     t = re.sub(r"\{\{\w+\}\}", "x", text("project.yaml"))

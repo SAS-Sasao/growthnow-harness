@@ -414,3 +414,19 @@ def test_任せている間は_承認と締結の記録を道具が断る(tmp_pa
     for cmd in (["approve", "2", "--side", "受託側", "--by", "PM", "--on", "2027-06-04"], ["sign", "2", "--on", "2027-06-11"]):
         assert PV.main([*cmd, "--root", str(root)]) == 1
     assert (root / PV.FILE).read_text(encoding="utf-8") == before
+
+
+def test_目録の同期で増えた成果物は_人が作ると決めるまで計画の違いに数えない(tmp_path):
+    root = C.make(tmp_path)
+    cat = C.read(root, "docs/documents.yaml")
+    new = {**next(d for d in cat["documents"] if d["id"] == "DOC-P18"), "id": "DOC-P98", "name": "足した台帳"}
+    C.write(root, "docs/documents.yaml", {**cat, "documents": [*cat["documents"], new]})
+    hit = lambda: [m for _, c, m in PV.check(root, C.REQ_END) if c == "PV7.小" and "成果物の一覧" in m]   # noqa: E731
+    assert hit() == []
+    row = {"doc": "DOC-P98", "auto": True, "create": "作成する"}
+    C.write(root, "docs/00-project/tailoring.yaml", {"items": [row]})
+    assert hit() == []                                   # 初期値の写しは、人の決定ではない
+    C.write(root, "docs/00-project/tailoring.yaml", {"items": [{**row, "auto": False, "reason": "要る", "decided_on": "2027-05-20"}]})
+    assert len(hit()) == 1
+    C.write(root, "docs/00-project/tailoring.yaml", {"items": [{"doc": "DOC-R02", "create": "作成しない", "reason": "要らない", "decided_on": "2027-05-20"}]})
+    assert len(hit()) == 1                               # やめた成果物は、いつも数える

@@ -222,8 +222,8 @@ gh workflow run spec-release -f version=1 -f features="order shipment"   # 部�
 | [設計の PR](./guide-design.md#s-設計) | 0.85 未満の観点・要件への依頼・確かめていないこと | 仕様書の凍結（全部か feature ごとか） | `gh workflow run spec-release -f version=1` |
 | [実装が止まったとき](./guide-build.md#s-実装) | `loop:blocked` の理由（Issue のコメント） | 設計へ戻すか。テストや検査の緩和は人だけが決める | Issue で指示する |
 | [デプロイ（`poc`・`aws`）](./guide-build.md#s-実装) | 環境の記録・テストの結果 | 起動する。`aws` は `production` で承認する | `gh workflow run deploy -f target=poc` |
-| [インフラの反映](./guide-infra.md#s-インフラ-インフラのリポジトリ) | plan のレビュー・費用の目安 | PoC は PR のマージ、AWS は `production` の承認。環境の記録の PR のマージ | GitHub で承認・マージする |
 | [受入](./guide-start.md#s-全体の流れ) | E2E のエビデンス | 実装を受け入れるか | PR を承認する |
+| [インフラの反映](./guide-infra.md#s-インフラ-インフラのリポジトリ) | plan のレビュー・費用の目安 | PoC は PR のマージ、AWS は `production` の承認。環境の記録の PR のマージ | GitHub で承認・マージする |
 | [回答・議事録が来たとき](./guide-design.md#s-2-回目以降-改訂) | 影響の範囲 | どこまで直すか | `/pj --mode 改訂` |
 | [汎用版の同期の PR](./guide-ops.md#s-汎用版を直したとき-sync-projects) | 衝突の一覧 | どちらを残すか・マージ | PR を読んでマージする |
 

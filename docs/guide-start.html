@@ -405,24 +405,30 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="#">9</td>
-<td data-label="どこで・誰が">インフラ・インフラの担当</td>
-<td data-label="何をする"><div class="cw xl"><strong><a href="./guide-infra.html">インフラのチーム</a></strong>: 環境を作り、反映する。動く環境へ出すとき（<code class="nw">poc</code>・<code class="nw">aws</code>）は 8 より先に回す</div></td>
-<td data-label="コマンド"><div class="cw"><code class="cc nw">/infra-team</code></div></td>
-</tr>
-<tr>
-<td data-label="#">10</td>
 <td data-label="どこで・誰が">GitHub・PM</td>
 <td data-label="何をする"><div class="cw xl"><strong><a href="./guide-build.html">人が承認する</a></strong>: 受入（できた物を確かめて受け取る）。画面を通す試験のエビデンスを見て決める</div></td>
 <td data-label="コマンド"><div class="cw">PR の承認</div></td>
 </tr>
 <tr>
+<td data-label="#">10</td>
+<td data-label="どこで・誰が">インフラ・インフラの担当</td>
+<td data-label="何をする"><div class="cw xl"><strong><a href="./guide-infra.html">インフラのチーム</a></strong>: 環境の設計と IaC を書き、plan をレビューする</div></td>
+<td data-label="コマンド"><div class="cw"><code class="cc nw">/infra-team</code></div></td>
+</tr>
+<tr>
 <td data-label="#">11</td>
+<td data-label="どこで・誰が">GitHub・PM</td>
+<td data-label="何をする"><div class="cw xl"><strong><a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">人が承認する</a></strong>: 本番の反映。plan のレビューと費用の目安を見て、環境ごとに決める</div></td>
+<td data-label="コマンド"><div class="cw">GitHub の environment <code class="nw">production</code> の承認</div></td>
+</tr>
+<tr>
+<td data-label="#">12</td>
 <td data-label="どこで・誰が">案件・PM</td>
 <td data-label="何をする"><div class="cw xl">回答・議事録が来たら、影響のある所だけを直す（2 回目以降）。<a href="./guide-design.html#s-2-回目以降-改訂">手順</a></div></td>
 <td data-label="コマンド"><div class="cw"><code class="cc nw">/doc-import</code> の後に <code class="cc nw">/pj</code>（入口: 改訂）</div></td>
 </tr>
 <tr>
-<td data-label="#">12</td>
+<td data-label="#">13</td>
 <td data-label="どこで・誰が">汎用版・汎用版の担当</td>
 <td data-label="何をする"><div class="cw xl"><a href="./guide-ops.html">汎用版の直しを案件へ配る</a></div></td>
 <td data-label="コマンド"><div class="cw"><code class="cc nw">/sync-projects</code></div></td>
@@ -430,6 +436,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p>実装したアプリを動く環境（<code class="nw">poc</code>・<code class="nw">aws</code>）へ反映するときは、8 の実装より先に、10 のインフラのチームで環境を用意する。</p>
 <p>工程ごとに AI がやること・人が確かめること・次へ進む条件は、<a href="./runbook.html#s-自動でやることと人が確かめること">手順書の入口の表</a>にある。タグを打てるのは workflow だけで、手で打つと hooks と設定が止める。</p>
 <h2 id="s-準備">準備</h2>
 <h3 id="s-手元">手元</h3>

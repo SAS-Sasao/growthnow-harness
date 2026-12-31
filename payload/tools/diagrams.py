@@ -2193,7 +2193,7 @@ def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> st
             lx += 32
             if kind != "ghost":
                 f.arrow([(lx, y), (lx + 34, y)], color=stroke, marker="aA" if kind == "main" else "a", sw=sw)
-                lx += 38
+                lx += 44
         f.add(_state_lines([word], lx, y - 9, 10, "start", 400, M))
         lx += text_w(word, 13.4) + 24
     notes = [STF.stay(m, sh), "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート。矢印にマウスを載せると、元の文と誰がを出す"]

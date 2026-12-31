@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import functools
 import itertools
+import math
 import re
 import unicodedata
 
@@ -153,7 +154,7 @@ def _subject(of: str, rows: list, say) -> dict:
     for i, e in enumerate(edges):
         e["id"] = f"e{i}"
         if LB.zen(e["text"]) > LONG_LABEL:
-            note("長い字", f"{e['from']} → {e['to']} の矢印の字が長い（{LB.zen(e['text']):.0f} 字）。短い字（label）を {LONG_LABEL} 字までで書く")
+            note("長い字", f"{e['from']} → {e['to']} の矢印の字が長い（{math.ceil(LB.zen(e['text']))} 字）。短い字（label）を {LONG_LABEL} 字までで書く")
         if not e["text"]:
             note("きっかけ無し", f"{e['from']} → {e['to']} にきっかけ（trigger）も条件（when）も無い")
     outs = {e["from"] for e in edges if e["to"] != e["from"]}

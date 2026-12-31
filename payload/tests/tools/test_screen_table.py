@@ -668,7 +668,8 @@ def test_TBD_と書いた欄は_客先の表に_TBD_のまま出さない(tmp_pa
     assert flat(rows["SC-01"]["機能要件"]) == "FN-001、FN-002、未定"           # 番号は名前に言い換えない
     assert flat(rows["SC-02"]["機能要件"]) == "未定"
     assert [flat(rows[i]["できること"]) for i in ("SC-01", "SC-02", "SC-03")] == ["未定"] * 3
-    assert flat(rows["SC-02"]["画面"]) == "未定" and flat(rows["SC-02"]["業務"]) == "受注"   # 組の名前が未定なら業務の名前
+    assert flat(rows["SC-02"]["画面"]) == "未定"
+    assert flat(rows["SC-01"]["業務"]) == "受注" and rows["SC-02"]["業務"] == ""   # 組の名前が未定なら業務の名前（同じ組の 2 行目は書かない）
     assert rows["SC-03"]["注文の担当者"] == "○" and "社外" in rows["SC-03"]                  # 呼び名と所属の TBD は使わない
     m = map_rows(path)
     assert m["FN-003"][0] == "未定" and m["FN-010"][1] == "未記入" and m["FN-011"][1] == "帳票"

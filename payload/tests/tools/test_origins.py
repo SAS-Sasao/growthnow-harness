@@ -166,6 +166,14 @@ def test_HTML_の表は閉じておき_印刷では開く():
     assert "beforeprint" in render.JS and "details.origins" in render.JS
 
 
+def test_HTML_の表の章と決まった所と日付は_字の途中で折り返さない():
+    """幅の割り付けに任せると、日付が「2027-03-」と「19」に割れ、決まった所が 4 行になった。原本の改行の所だけで折る。"""
+    h = OR.html(OR.requirement_items(_data()))
+    for head in ("この文書の章", "決まった所", "決まった日"):
+        cells = [c for c in h.split("<td ")[1:] if f'data-label="{head}"' in c]
+        assert cells and all("c-short" in c.split(">", 1)[0] for c in cells), head
+
+
 def test_HTML_の頁に足すのは_システム要件定義書と基本設計書だけ():
     assert OR.on_page({"xlsx": "req"}) and OR.on_page({"each": {"of": "businesses"}})
     assert not OR.on_page({"xlsx": "design"}) and not OR.on_page({"each": {"of": "functions"}}) and not OR.on_page({})

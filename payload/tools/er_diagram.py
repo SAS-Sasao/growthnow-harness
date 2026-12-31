@@ -1581,7 +1581,7 @@ def svg(page: Page, title: str = "") -> tuple[str, float, float]:
 
 
 ZOOM = 2.0
-SHADES = 8
+SHADES = 3                               # 字の縁の中間の色の段数。8 と見分けがつかず、画像が 1 割小さい
 
 
 @functools.lru_cache(maxsize=1)
@@ -1682,6 +1682,6 @@ def png(page: Page) -> bytes | None:
     buf = io.BytesIO()
     table = Image.new("P", (1, 1))
     table.putpalette([v for c in colors() for v in c])
-    im.quantize(palette=table, dither=Image.Dither.NONE).save(buf, format="PNG", compress_level=9)
+    im.quantize(palette=table, dither=Image.Dither.NONE).save(buf, format="PNG", compress_level=6)
     return buf.getvalue()
 

@@ -54,6 +54,11 @@ def _cols(noun: str, attr: str) -> list[tuple[str, float, str]]:
     return [("No.", 5, "short"), (noun, 28, "text"), ("指す先", 28, "text"), ("多重度", 18, "short"), (attr, 22, "text"), ("必須", 7, "short"), ("線", 16, "text")]
 
 
+def _unshown(lost: list[ER.Rel]) -> str:
+    """指す先の定義が無い外部キーは図にも図の下の表にも出ないので、件数を書く。"""
+    return f"指す先の定義が無い（定義なし）の外部キー {len(lost)} 件は、図と表に出していない。" if lost else ""
+
+
 def _why(m, rels: list[ER.Rel]) -> str:
     """「1 以上」の線の根拠。"""
     got = [f"{_names(m, r.child, False)}と{_names(m, r.parent, False)}は「{r.reason}」" for r in rels if r.reason]
@@ -226,8 +231,9 @@ def area_sheets(bk, m, view: str, base: str) -> bool:
         lead = f"主題領域「{name}」の{noun}と、直接つながるほかの主題領域の{noun}を示す。図でつながりをつかみ、下の表で線を 1 本ずつ確かめる。"
         if split:
             lead += f"{noun}が多いので、図を {len(pages)} 枚に分けた。表の「図」の列が、線を描いた図の番号である。"
-        note = f"多重度は「{noun} 対 指す先」。" + ("テーブルと列は、上が論理名、下が物理名。" if physical else "") + _why(m, rels)
-        _sheet(bk, f"{kind} {name}", lead, pages, cols, rows, note, base, empty=f"この主題領域の{noun}に、外部キーのつながりは無い。")
+        lost = [r for r in ER.lost_relations(m) if r.child in ER._area_ids(m, aid)]
+        note = f"多重度は「{noun} 対 指す先」。" + ("テーブルと列は、上が論理名、下が物理名。" if physical else "") + _why(m, rels) + _unshown(lost)
+        _sheet(bk, f"{kind} {name}", lead, pages, cols, rows, note, base, empty=_unshown(lost) or f"この主題領域の{noun}に、外部キーのつながりは無い。")
     return done
 
 
@@ -240,7 +246,8 @@ def entity_sheet(bk, m, e: dict, column_sheet: str, base: str) -> None:
     std = getattr(m, "_er_std", None)   # 標準のファイルは 1 冊ごとに読み直さない
     if std is None:
         std = m._er_std = data_std.load_standard()
-    at = {id(a): k for k, a in enumerate(data_std.physical_attributes(e, std), 5)}
+    attrs = data_std.physical_attributes(e, std)   # id() で引くので、並びは使い終わるまで持つ（手放すと、番号が別の辞書に使い回される）
+    at = {id(a): k for k, a in enumerate(attrs, 5)}
     split = len(pages) > 1
     no = {id(ln["rel"]): f"{p.no}/{p.of}" for p in pages for ln in p.lines}   # 線を描いた図の番号
     rows = []
@@ -260,10 +267,11 @@ def entity_sheet(bk, m, e: dict, column_sheet: str, base: str) -> None:
         if r.child != eid:
             row(r, False)
     _warn(pages, f"テーブル定義書 {_s(e.get('name'))} の ER 図")
+    lost = [r for r in ER.lost_relations(m) if r.child == eid]
     d = m.set_doc.get("entities") or {}
     whole = "全体の図は、テーブル一覧の物理 ER 図のシートにある。" if d else ""
     _sheet(bk, "ER 図", "このテーブルと、外部キーで直接つながるテーブルを示す。" + whole, pages,
            [("No.", 5, "short"), ("相手のテーブル", 30, "text"), ("向き", 12, "short"), ("多重度", 20, "short"), ("このテーブルの列", 20, "text"), ("相手の列", 20, "text"),
             ("線", 16, "text")] + ([("図", 7, "short")] if split else []), rows,
            "テーブルと列は、上が論理名、下が物理名。多重度は「このテーブル 対 相手のテーブル」。相手のテーブルを押すと定義書が、"
-           f"このテーブルの列を押すと「{column_sheet.replace('.', '. ', 1)}」の行が開く。" + _why(m, rels), base, empty=NONE)
+           f"このテーブルの列を押すと「{column_sheet.replace('.', '. ', 1)}」の行が開く。" + _why(m, rels) + _unshown(lost), base, empty=_unshown(lost) or NONE)

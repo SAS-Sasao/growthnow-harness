@@ -1520,7 +1520,8 @@ def _pointed(m, eid: str, rg) -> str:
 
 
 def layout_errors(m) -> list[str]:
-    """設計の任意の欄の誤り: er_layout の知らない主題領域・エンティティ・重複、at_least_one が根拠の文でない。"""
+    """設計の任意の欄の誤り: er_layout の形・知らない主題領域・エンティティ・重複・図に出ないエンティティ、at_least_one が根拠の文でない。"""
+    import data_model
     out = []
     areas = {a or "その他" for a, _ in m.data_areas()}
     ids = {_s(e.get("id")) for e in m.entities}
@@ -1529,6 +1530,9 @@ def layout_errors(m) -> list[str]:
         if a not in areas:
             out.append(f"ER 図の置き場所（er_layout）の主題領域 {a or '（空）'} に、エンティティが無い")
         got = [i for c in _columns(row.get("columns")) for i in c]
+        if not data_model.columns_shaped(row.get("columns")):
+            out.append(f"ER 図の置き場所（er_layout）の {a} の columns が、列の並び（[[EN-001], [EN-002, EN-003]]）の形でない")
+        near = set(_area_ids(m, a)) | {x for r in area_relations(m, a) for x in (r.child, r.parent)}
         if not got:
             out.append(f"ER 図の置き場所（er_layout）の {a} に columns（列ごとのエンティティの並び）が無い")
         for i in dict.fromkeys(got):
@@ -1536,6 +1540,8 @@ def layout_errors(m) -> list[str]:
                 out.append(f"ER 図の置き場所（er_layout）の {a} の {i} がエンティティに無い")
             elif got.count(i) > 1:
                 out.append(f"ER 図の置き場所（er_layout）の {a} に {i} が 2 回ある")
+            if i in ids and a in areas and i not in near:
+                out.append(f"ER 図の置き場所（er_layout）の {a} の {i} は、この主題領域のエンティティでも線の相手でもないので、図に出ない")
     for e in m.entities:
         for a in _attrs(e):
             v = a.get("at_least_one")

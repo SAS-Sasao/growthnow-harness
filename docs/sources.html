@@ -232,8 +232,37 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-出典の一覧">出典の一覧</h1>
-<p><a href="./methods.html">方法の台帳</a> が引く出典である。原本は <code>payload/templates/standards/methods.yaml</code> の <code class="nw">sources:</code>、この頁は <code>payload/tools/methods.py sync</code> が作る（手で直さない）。原文はリポジトリに置かない。取り直すときは URL と取得日で取る。</p>
-<p>種別: 規格 ／ 公的な手引き・方法の原典 ／ 実務の記事（1 社・1 人の実例）。方法の手順は規格と手引きに依り、実務の記事は現場の数・失敗・工夫として引く（記事 1 本を決まりにしない）。</p>
+<p>この頁で分かること: 方法の台帳が引く、規格・手引き・記事の題と版と URL。</p>
+<ul>
+<li>方法の手順は、規格と公的な手引きに依る</li>
+<li>実務の記事は、現場の数・失敗・工夫として引く。1 社・1 人の実例である</li>
+<li>原文はリポジトリに置かない。取り直すときは、URL と取得日で取る</li>
+</ul>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>対象</td>
+<td><a href="./methods.html">方法の台帳</a>が引く出典の全部</td>
+</tr>
+<tr>
+<td>読む人</td>
+<td>決まりの根拠の原文を読みたい人、汎用版を直す担当</td>
+</tr>
+<tr>
+<td>関連</td>
+<td>どの方法に当てたかは<a href="./methods.html">方法の台帳</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>この頁は <code>payload/tools/methods.py sync</code> が、<code>payload/templates/standards/methods.yaml</code> の <code class="nw">sources:</code> から作る（手で直さない）。</p>
 <h2 id="s-規格-公的な手引き-方法の原典">規格・公的な手引き・方法の原典</h2>
 <p>「原本か転載か」: 原本 = 発行元が公開している版。著者の頁 = 著者が自分で置いた版。第三者の転載 = 発行元でない所の写し、またはほかの文書が引いた値（原本と照らすまで、その値を既定にしない）。</p>
 <div class="tbl">

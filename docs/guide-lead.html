@@ -567,7 +567,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p class="step"><span class="no">2</span><strong><code>docs/00-project/lead-policy.yaml</code> を、人が直す</strong></p>
-<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="approvers: [owner-login]">approvers: [owner-login]</span><span class="ln" data-text="ops:">ops:</span><span class="ln" data-text="  W12: {level: notify, reason: CI 合格なら main へマージしてよい}">  W12: {level: notify, reason: CI 合格なら main へマージしてよい}</span><span class="ln" data-text="limits: {cost_usd: 20}">limits: {cost_usd: 20}</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="approvers: [owner-login]">approvers: [owner-login]</span><span class="ln" data-text="ops:">ops:</span><span class="ln" data-text="  W12: {level: notify, reason: CI と承認者の合格があれば main へマージしてよい}">  W12: {level: notify, reason: CI と承認者の合格があれば main へマージしてよい}</span><span class="ln" data-text="limits: {cost_usd: 20}">limits: {cost_usd: 20}</span></code></pre></figure>
 
 <p>表で「固定」の行は、下げられない。</p>
 <p>直したら、<a href="./guide-pj.html#s-手で直したファイルを-main-に入れる">手で直したファイルを <code class="nw">main</code> に入れる</a>。<code class="nw">main</code> に入るまで、変えた範囲は効かない。</p>

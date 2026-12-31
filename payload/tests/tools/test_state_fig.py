@@ -349,7 +349,10 @@ def test_検査は推した事_食い違い_機能の空きを知らせ_止め�
     items = [i for i in spec_check.run(tmp_path, None, False).items if i["code"] == "P3"]
     msgs = "\n".join(i["msg"] for i in items)
     assert "普段の流れ" in msgs and "食い違" in msgs and "関わる機能" in msgs
-    assert {i["level"] for i in items} == {"warn"}
+    # 警告（中）はフェーズゲートでエラーになるので、「知らせるが止めない」は情報（低）。作業中もゲートでも止めない
+    assert {i["level"] for i in items} == {"info"}
+    for gate in ("req", "spec"):
+        assert {i["level"] for i in spec_check.run(tmp_path, gate, False).items if i["code"] == "P3"} == {"info"}
 
 
 def test_Excel_の状態の行で_外した条件と誰がと機能を読める():

@@ -117,10 +117,10 @@ def test_成果物の条件は_このフェーズの文書の指摘の残りで�
     assert "方式設計書" not in result(root, "成果物")[1]
 
 
-def _at(root, i, name, **phase):
+def _at(root, i, check, **phase):
     plan = C.read(root, C.PLAN)
     p = {**plan["master_schedule"]["phases"][i], **phase}
-    return PC.assess(root, plan, p, today=D("2027-05-28"))["results"][name]
+    return PC.assess(root, plan, p, today=D("2027-05-28"))["results"][check]
 
 
 def test_レビューする成果物の無いフェーズは対象外で_未確認と分ける(root):

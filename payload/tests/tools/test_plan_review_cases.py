@@ -228,7 +228,7 @@ def _k4(root):
 
 def test_範囲の数の違いは_見積の前提の検査と見直しの検査の片方だけが言う(one):
     def held(n):
-        edit(one, C.EST, lambda e: e["scope_basis"]["sizes"].__setitem__(0, {"unit": "画面", "count": n, "from": "画面一覧"}))
+        edit(one, C.EST, lambda e: e["scope_basis"].update(sizes=[{"unit": u, "count": k, "from": "一覧"} for u, k in (("画面", n), ("機能", 26), ("帳票", 5))]))
     held(24)
     C.write(one, C.FR, C.scope_of(35, 26))
     assert _k4(one) == [] and len(said(one, code="PV4")) == 1     # 承認した前提のまま増えた: 計画の見直しが要る

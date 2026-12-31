@@ -1372,11 +1372,15 @@ class Book:
                     ws.cell(row=i, column=j).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         ws.auto_filter.ref = f"A4:{get_column_letter(len(cols))}{last}"
         DL.fit_rows(ws, 5, last)
-        if note:
-            nc = ws.cell(row=last + 2, column=1, value=DL.hard_wrap(note, sum(w for _, w, _ in cols[:8]) * 0.85))
-            ST.excel_note(nc)
-            ws.merge_cells(start_row=last + 2, end_row=last + 2, start_column=1, end_column=min(len(cols), 8))
-            ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
+        if note:   # 1 行の高さの上限に入らない長い注は、次の行に続ける（切れて読めない額を作らない）
+            size = ST.pt("note", "excel")
+            most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
+            lines = DL.hard_wrap(note, sum(w for _, w, _ in cols[:8]) * 0.85).split("\n")
+            for k in range(0, len(lines), most):
+                at, chunk = last + 2 + k // most, lines[k:k + most]
+                ST.excel_note(ws.cell(row=at, column=1, value="\n".join(chunk)))
+                ws.merge_cells(start_row=at, end_row=at, start_column=1, end_column=min(len(cols), 8))
+                ws.row_dimensions[at].height = DL.row_height_pt(len(chunk), size)
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
 
     def system_flow(self, name: str, lead: str, pages, cols: list[tuple[str, float]], rows: list[list]) -> None:

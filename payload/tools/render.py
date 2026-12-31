@@ -148,6 +148,7 @@ LABELS = {
     "revise_within": "指摘があったときの再提出", "pricing": "値付けの前提", "margin_rate": "利益率の想定", "cost_ratio": "原価の割合",
 }
 # 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
+LABELS.update({"dev_total": "開発費"})
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
 LABELS.update({"work": "作業", "maker": "作る担当がすること", "checker": "確認する担当がすること", "decide": "決める人", "deploy": "反映の仕方", "object": "発注元の異議"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
@@ -1552,6 +1553,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
                 continue
             if key == "costs":
                 val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない（単価が単金になる）
+            if key == "assumptions":
+                val = estimate.assumptions_shown(val)
         note = None
         if key == "costs" and isinstance(val, list):
             note = estimate.monthly_note(val)
@@ -1826,6 +1829,8 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
         else:
             got = origins.business_list_items(DESIGN, DESIGN.businesses(), "1. 業務の一覧")
         out.append(origins.html(got))
+        if got:
+            toc.append((1, "", origins.TITLE, origins.ANCHOR))
     nav = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>{toc_html(toc)}'
            f'<p class="back"><a href="{up}index.html">成果物一覧へ</a></p></nav>')
     return page(f'{d["id"]} {d["name"]}', "".join(out), nav, at, top)

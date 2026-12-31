@@ -497,12 +497,22 @@ def costs_shown(rows: list) -> list:
                 out["amount_sen"] = v if num(v) is None else sen(num(v))
             elif k == "amount" and c.get("currency") != "USD" and num(v) is not None:
                 out[k] = sen_yen(num(v))
+            elif k in ("amount", "unit_price") and num(v) is not None:   # ドルが混ざる表は、列の全部の升に単位を書く
+                out[k] = f"{v:,} {'USD' if c.get('currency') == 'USD' else '円'}"
             elif k == "monthly":
                 out["monthly_sen" if in_sen else "monthly"] = next(cells)
             else:
                 out[k] = v
         return out
     return [one(c) for c in rows]
+
+
+def assumptions_shown(val):
+    """客先向けの「前提」の欄。開発費（dev_total）は単位を付けて出す（原本の数のままだと、円か千円かが分からない）。"""
+    v = num(val.get("dev_total")) if isinstance(val, dict) else None
+    if v is None:
+        return val
+    return {**val, "dev_total": sen_yen(v, "税抜") + (f"。正確な額は {round(v):,} 円" if cut(v) else "")}
 
 
 def table(head: list[str], rows: list[list[str]]) -> str:

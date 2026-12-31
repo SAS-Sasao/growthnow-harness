@@ -20,6 +20,7 @@ NO_SUMMARY = "概要なし"
 HEADS = ("この文書の章", "項目", "決まった所", "ID", "概要", "決まった日")
 WIDTHS = (15, 27, 21, 12, 64, 22)
 TITLE = "どこで決まったか"
+ANCHOR = "decided"   # HTML の目次からの行き先
 BR_PLACE = "業務要件定義書\n3-1 業務要件"
 FN_PLACE = "システム要件定義書\n機能要件"
 SC_PLACE = "システム要件定義書\n画面一覧"
@@ -284,6 +285,6 @@ def html(items: list[Item]) -> str:
     filt = (f'<div class="tbar"><label>表の中を絞り込む <input type="search" data-filter="origins" placeholder="名前・ID"></label>'
             f'<span class="count" id="origins-n" aria-live="polite">{n} 件</span></div>') if n > 12 else ""
     head = "".join(f'<th scope="col">{esc(h)}</th>' for h in HEADS)
-    return (f'<details class="origins"><summary>{esc(TITLE)}（{n} 行）</summary><p class="sec-lead">{br(lead(items))}</p>{filt}'
+    return (f'<details class="origins" id="{ANCHOR}"><summary>{esc(TITLE)}（{n} 行）</summary><p class="sec-lead">{br(lead(items))}</p>{filt}'
             f'<div class="table-wrap{" tall" if n > 12 else ""}" tabindex="0" role="region" aria-label="{esc(TITLE)}（{n} 件）">'
             f'<table class="rt" id="origins"><thead><tr>{head}</tr></thead>{"".join(body)}</table></div></details>')

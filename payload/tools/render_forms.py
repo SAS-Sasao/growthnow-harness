@@ -553,6 +553,8 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
                     continue
                 if key == "costs":
                     val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない
+                if key == "assumptions":
+                    val = estimate.assumptions_shown(val)
             note = None
             if key == "costs" and isinstance(val, list):
                 note = estimate.monthly_note(val)

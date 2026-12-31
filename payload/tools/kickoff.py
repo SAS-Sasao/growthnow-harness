@@ -598,7 +598,8 @@ def _segments(p: pathlib.Path) -> list[tuple[str, bool]]:
 def _thousand_res(v: int) -> tuple[int, re.Pattern]:
     """千円の表の升の数（単位の字が付かない）。返す: (千円の数, 式)。番号（INQ-250）や件数（250 件）の一部は数えない。"""
     ks = sorted({v // 1000, -(-v // 1000)})
-    alt = "|".join(dict.fromkeys(x for k in ks for x in (re.escape(f"{k:,}"), str(k))))
+    year = r"(?!/(?:0?[1-9]|1[0-2])(?!\d))"   # 「2027/01/01」の年は金額でない
+    alt = "|".join(dict.fromkeys(x for k in ks for x in (re.escape(f"{k:,}"), str(k) + (year if 1900 <= k <= 2099 else ""))))
     return ks[0], re.compile(rf"(?<![\d,.A-Za-z])(?<![A-Za-z0-9]-)(?:{alt})(?![\d,.A-Za-z%％]|\s*[件名人日時分秒年月]|-[A-Za-z0-9])")
 
 

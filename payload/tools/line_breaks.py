@@ -323,7 +323,7 @@ def wrap_keeping_urls(text: str, per: float, wfn=None, key: str | None = None, c
             add(wrap(seg, per, wfn, key))
         if m:
             tail = _AFTER_URL.match(text, m.end()).group()
-            toks = _URL_CUT.findall(m.group()) if cut else [m.group()]
+            toks = _URL_CUT.findall(m.group()) if cut and size(m.group()) > per else [m.group()]   # URL だけで入れば割らない（検査と同じ決め）
             toks[-1] += tail   # 後ろの括弧・句読点は URL の行に付けるので、幅を比べる前に足しておく
             parts = [head]
             for tok in toks:

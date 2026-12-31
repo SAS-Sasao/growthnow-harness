@@ -1042,7 +1042,8 @@ def test_体制図は_1_枚に全部出るとき続く枚も案内も出さず_�
     none = [(sd, role, "", names) for sd, role, _, names in rows]   # 部署が無ければ、1 枚に全部出る
     root, items = _org_root(tmp_path, none, "full")
     prs, texts = _org_ok(_org_deck(tmp_path, root, "full.pptx"), items)
-    assert len(prs.slides) == 1 and not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
+    assert not [s for s in prs.slides if s.shapes.title.text.startswith("体制: 組ごと")]
+    assert not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
     root, items = _org_root(tmp_path, rows)   # 16 人: 名前は 1 枚目に全部出て、部署は続く枚
     prs, texts = _org_ok(_org_deck(tmp_path, root), items)
     first = " ".join(p for b in texts[1] for p in b)

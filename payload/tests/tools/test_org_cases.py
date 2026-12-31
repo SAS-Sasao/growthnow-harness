@@ -236,7 +236,7 @@ def page_text(slide) -> str:
 
 
 def cells_of(prs) -> list[str]:
-    return [c.text for s in prs.slides for x in s.shapes if x.has_table for row in x.table.rows for c in row.cells]
+    return [c.text.replace("\v", "") for s in prs.slides for x in s.shapes if x.has_table for row in x.table.rows for c in row.cells]
 
 
 def split_words(paragraph) -> list[str]:

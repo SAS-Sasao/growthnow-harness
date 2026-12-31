@@ -47,6 +47,7 @@ import source_yaml as yaml
 import org_layout as _org
 from naming import external_if
 import people as _people
+import screen_table
 
 import doc_style as ST
 
@@ -3395,12 +3396,12 @@ def fig_interfaces(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
 
 
 # ════════════════════════════════════════════════════════════
-# 想定の画面の地図（functional-requirements の screens。DOC-R02 2.1 章）
+# 想定の画面の地図（functional-requirements の screens。DOC-R02 2.1 章）: 画面と使う人の表と、機能要件と画面の対応の表
+# 線の図は画面が多いと追えないので、スライド（render_slides.r_screens）と同じ表にする（2026-12-26）。組み立ては screen_table
 # ════════════════════════════════════════════════════════════
 SCREEN_TYPE_MARK = {"一覧": "一覧", "登録・更新": "登録", "照会": "照会", "承認": "承認", "帳票の出力": "帳票",
                     "ダッシュボード": "集計", "設定": "設定", "ログイン・認証": "認証", "取り込み": "取込",
                     "メニュー": "メニュー", "検索と一覧": "一覧", "マスタの保守": "マスタ", "利用者と権限": "権限", "通知": "通知"}
-DEVICE_MARK = {"PC": "PC", "スマートフォン": "スマホ", "タブレット": "タブ"}
 
 
 def screen_open(sc: dict) -> bool:
@@ -3408,122 +3409,74 @@ def screen_open(sc: dict) -> bool:
     return "未決" in norm(sc.get("name")) or any(is_tbd(u) for u in _as_list(sc.get("users"))) or not _as_list(sc.get("users"))
 
 
+def _id_link(i: str) -> str:
+    return f'<a href="#id-{esc(i)}">{esc(i)}</a>'
+
+
+def _html_table(caption: str, head: list[str], rows: list[tuple[list[str], str]]) -> str:
+    """head は文、rows は (升の HTML の並び, 行の style)。"""
+    th = "".join(f'<th scope="col">{esc(reader(h))}</th>' for h in head)
+    mark = ' style="text-align:center"'
+    body = "".join(f"<tr{st}>" + "".join(f"<td{mark if c == '○' else ''}>{c}</td>" for c in cells) + "</tr>" for cells, st in rows)
+    return (f'<div class="ft-wrap"><table class="flow-table"><caption>{esc(reader(caption))}</caption>'
+            f"<thead><tr>{th}</tr></thead><tbody>{body}</tbody></table></div>\n")
+
+
 def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
-    """使う人（左。社外 → 社内）→ 画面（中。種類と端末の札・名前）→ 機能（右。名前）。名前が主、ID は小さく従。
-
-    - 機能は、最初に載る画面の行に並べる（線がなるべく横に流れる）。kind 画面の FN（fn）は画面の箱の中に ID で出す
-    - ログイン・認証の画面は全員が使うので、人からの線を引かず箱の中に「全員（N）」と書く
-    """
-    scs = _items(data.get("functional-requirements"), "screens")
-    if not scs:
+    """画面と使う人（○）の表を社内・社外・共通に分けて出し、最後に機能要件の番号から画面を引く表を出す。"""
+    doc = data.get("functional-requirements") or {}
+    m = screen_table.build(doc, _items(data.get("stakeholders")), _items(data.get("business-requirements"), "processes"))
+    if not m["screens"]:
         return missing("想定の画面の地図", "機能要件に想定の画面一覧が無い")
-    shs = _sh_index(data)
-    fns = {x.get("id"): x for x in _items(data.get("functional-requirements"))}
-    f = Fig("scr", doc_id)
-    W = 980
-    UX, UW, SX, SW_, FX = 0, 200, 290, 250, 610
-    FW = W - FX
-    every = [sc for sc in scs if norm(sc.get("type")) == "ログイン・認証"]
-    users: list[str] = []
-    for sc in scs:
-        for u in _as_list(sc.get("users")):
-            if norm(u) and norm(u) not in users:
-                users.append(norm(u))
+    open_ids = {norm(sc.get("id")) for sc in _items(doc, "screens") if screen_open(sc)}
+    internal, external, common = screen_table.segments(m)
 
-    def ext(u):
-        return u in shs and side_of(shs[u]) in EXT_SIDES
-    first = {u: i for i, u in enumerate(users)}
-    users.sort(key=lambda u: (0 if ext(u) else 1, first[u]))
-    fids: list[str] = []
-    rows: list[tuple[dict, list[str]]] = []
-    for sc in scs:
-        mine = [norm(x) for x in _as_list(sc.get("functions")) if norm(x) and norm(x) not in fids]
-        fids += mine
-        rows.append((sc, mine))
-    f.text(0, 4, f"想定の画面の地図（画面 {len(scs)}・載る機能 {len(fids)}）", size=14, weight=700)
-    f.text(UX, 30, "使う人", size=10.5, fill=M, weight=700)
-    f.text(SX, 30, "画面［種類・端末］", size=10.5, fill=M, weight=700)
-    f.text(FX, 30, "載る機能", size=10.5, fill=M, weight=700)
-    TOP, FH, FG = 50, 0, 4
-    spos: dict[str, tuple[float, float]] = {}
-    fpos: dict[str, tuple[float, float]] = {}
-    y = TOP
-    for sc, mine in rows:
-        sid = norm(sc.get("id"))
-        name = norm(sc.get("label")) or norm(sc.get("name")) or sid
-        marks = [SCREEN_TYPE_MARK.get(norm(sc.get("type")), norm(sc.get("type")))] if norm(sc.get("type")) else []
-        marks += [DEVICE_MARK.get(norm(d), norm(d)) for d in _as_list(sc.get("device")) if norm(d)]
-        ids = " ".join([sid] + [norm(x) for x in _as_list(sc.get("fn")) if norm(x)])
-        sub = ("［" + "・".join(m for m in marks if m) + "］ " if marks else "") + ids
-        if sc in every:
-            sub = f"使う人: 全員（{len([u for u in _as_list(sc.get('users')) if norm(u)])}）　" + sub
-        # この画面の行の機能を先に測る（画面の箱と機能の列の高い方が行の高さ）
-        fy, fh_ = y, []
-        for fid in mine:
-            it = fns.get(fid) or {}
-            nm = norm(it.get("label")) or norm(it.get("name")) or fid
-            fh_.append(max(24, box_need(nid(nm, fid), FW, size=10) ))
-        col_h = sum(fh_) + FG * max(0, len(fh_) - 1)
-        sh_need = max(46, box_need(name, SW_, size=11.5, sub=sub, rpad=0) + 11)
-        row_h = max(sh_need, col_h)
-        h = f.box(SX, y + (row_h - sh_need) / 2, SW_, sh_need, name, sub=sub, size=11.5, fill=SYSF, stroke=AC,
-                  shape="screen", tbd=screen_open(sc), href=f"#id-{sid}", title=re.sub(rf"\s*[（(]?{id_shapes.of('SH')}[）)]?", "", norm(sc.get("purpose"))) or None, ref=sid)
-        spos[sid] = (y + (row_h - sh_need) / 2, h)
-        fy = y + (row_h - col_h) / 2
-        for fid, hh in zip(mine, fh_):
-            it = fns.get(fid) or {}
-            nm = norm(it.get("label")) or norm(it.get("name")) or fid
-            f.box(FX, fy, FW, hh, nid(nm, fid), size=10, weight=500, fill=BG2, stroke=BD, href=f"#id-{fid}",
-                  shadow=False, tbd=not it, ref=fid, rx=4)
-            fpos[fid] = (fy, hh)
-            fy += hh + FG
-        y += max(row_h, h) + 16
-    HS = y
-    # 人（左）: 画面の列の高さに散らす
-    uh = []
-    for u in users:
-        sh = shs.get(u)
-        name = _role_short(sh, u) if sh else ("未定（問合せ中）" if is_tbd(u) else u)
-        sub = side_of(sh) if sh else ("" if is_tbd(u) else "人の一覧に無い")   # 人は ID で見せない（オーナー 2026-12-19）
-        uh.append((u, name, sub, max(42, box_need(name, UW, size=11, sub=sub, lpad=30))))
-    gap = max(12.0, (HS - 16 - TOP - sum(h for *_, h in uh)) / max(1, len(uh) - 1)) if len(uh) > 1 else 0
-    gap = min(gap, 70.0)
-    upos: dict[str, tuple[float, float]] = {}
-    uy = TOP
-    for u, name, sub, hh in uh:
-        h = f.box(UX, uy, UW, hh, name, sub=sub, size=11, fill=BG2, stroke=WARN if ext(u) else BD, lpad=30,
-                  tbd=is_tbd(u), href=None if is_tbd(u) else f"#id-{u}", ref=None)
-        f.add(glyph("user_ext" if ext(u) else "user", UX + 9, uy + h / 2 - 9, 18, WARN if ext(u) else M))
-        upos[u] = (uy, h)
-        uy += h + gap
-    # 線: 人 → 画面（ログインの画面は引かない）、画面 → 機能
-    for sc in scs:
-        sid = norm(sc.get("id"))
-        sy, sh_ = spos[sid]
-        cy = sy + sh_ / 2
-        if sc not in every:
-            for u in _as_list(sc.get("users")):
-                u = norm(u)
-                if u in upos:
-                    y0 = upos[u][0] + upos[u][1] / 2
-                    f.arrow([(UX + UW + 1, y0), (SX - 3, cy)], color=WARN if ext(u) else M, sw=1.0)
-        for x in _as_list(sc.get("functions")):
-            x = norm(x)
-            if x in fpos:
-                y1 = fpos[x][0] + fpos[x][1] / 2
-                f.arrow([(SX + SW_ + 1, cy), (FX - 3, y1)], color=AC, sw=1.0)
-    H = max(HS, uy) + 4
-    lg = [("glyph:user_ext", "社外の人"), ("glyph:user", "社内の人"), ("shape:screen", "画面（想定）"),
-          ("box", "機能"), ("dline", "有無・分け方・使う人が未決")]
-    H += f.legend(0, H, lg, width=W)
-    notes = ["［ ］は画面の種類と端末（登録 = 登録・更新、帳票 = 帳票の出力、認証 = ログイン・認証、スマホ = スマートフォン、タブ = タブレット）。"
-             "機能は最初に載る画面の横に置き、2 つ目からの画面からは線だけ引く。"
-             "画面は要件定義の段の想定で、設計の画面一覧（DOC-D13）で SC の ID を引き継いで確定する"]
-    if every:
-        notes.append("ログイン・認証の画面は全員が使うため、人からの線を引いていない（使う人は表を見る）")
-    return f.wrap(W, H, f"想定の画面の地図。使う人 {len(users)}、画面 {len(scs)}、載る機能 {len(fids)}。"
-                  "使う人から画面へ、画面から載る機能へ線を引く。", purpose=purpose, detail=detail, notes=notes,
-                  fig_id="fig-screen-map")
+    def screen_rows(scs, users, dev: bool):
+        rows, last = [], None
+        for sc in scs:
+            name = esc(reader(sc["name"])) + (' <span class="tag">未決</span>' if sc["id"] in open_ids else "")
+            cells = ["" if sc["group"] == last else esc(reader(sc["group"])), name, esc(reader(sc["does"])),
+                     "、".join(map(_id_link, sc["fns"])) or "—"]
+            last = sc["group"]
+            if users is None:
+                cells.append(esc(reader(screen_table.who_text(sc, m))))
+            else:
+                cells += ["○" if u in sc["users"] else "" for u in users]
+            if dev:
+                cells.append(esc(screen_table.devices_word(sc["devices"])))
+            rows.append((cells + [_id_link(sc["id"])], ""))
+        return rows
+
+    out = []
+    head = ["画面", "できること", "機能要件"]
+    notes = []
+    if internal:
+        users = [u for u in m["users"] if not m["users"][u]["ext"] or any(u in sc["users"] for sc in internal)]
+        users = [u for u in users if any(u in sc["users"] for sc in m["screens"])]
+        kinds = {tuple(sc["devices"]) for sc in internal}
+        dev = len(kinds) > 1
+        out.append(_html_table(f"社内の画面 {len(internal)}", ["業務", *head, *[m["users"][u]["head"] for u in users],
+                                                          *(["端末"] if dev else []), "ID"], screen_rows(internal, users, dev)))
+        if not dev and next(iter(kinds)):
+            notes.append(f"社内の画面は {screen_table.devices_word(list(next(iter(kinds))))} で使う")
+    if external:
+        users = [u for u in m["external"] if any(u in sc["users"] for sc in external)]
+        out.append(_html_table(f"{m['ext_label']}向けの画面 {len(external)}",
+                               [m["ext_label"], *head, *[m["users"][u]["head"] for u in users], "端末", "ID"], screen_rows(external, users, True)))
+    if common:
+        rows = screen_rows([{**sc, "group": "共通"} for sc in common], None, True)
+        out.append(_html_table(f"共通の画面 {len(common)}", ["共通", *head, "使う人", "端末", "ID"], rows))
+    fr = []
+    for x in m["fns"]:
+        where = "、".join(map(_id_link, x["screens"])) or esc(reader(x["reason"]))
+        fr.append(([_id_link(x["id"]), esc(reader(x["name"])), where], "" if x["screens"] else ' style="background:var(--bg2)"'))
+    if fr:
+        out.append(_html_table(f"機能要件 {len(fr)} 件と画面の対応: {m['on_screen']} 件が画面に載る", ["ID", "機能要件", "画面の ID"], fr))
+        if any(not x["screens"] for x in m["fns"]):
+            notes.append("灰色は画面を持たない機能要件。右の列は、画面の代わりの種類")
+    cap = f'<figcaption class="fig-purpose">この図で分かること: {_linkify_html(purpose)}</figcaption>\n' if purpose else ""
+    nt = "".join(f'<p class="fig-note">{_linkify_html(n)}</p>\n' for n in notes)
+    return f'<figure class="fig">\n{"".join(out)}{cap}{nt}</figure>\n'
 
 
 def fig_screen_flow(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import copy
+import dataclasses
 import datetime
 import fnmatch
 import hashlib
@@ -59,6 +60,7 @@ import import_base as IB  # noqa: E402  （取り込みの前の確かめの記�
 import estimate as EST  # noqa: E402  （見積: 客先向けの要約と社内用の内訳）
 import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けのスライドに出さない）
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
+import screen_table  # noqa: E402  （画面と使う人の表の組み立て。HTML の図と共通）
 import slide_points as SP  # noqa: E402  （冒頭の文に出す、その 1 枚の要点の文）
 import source_yaml as yaml  # noqa: E402
 import tailor  # noqa: E402  （社内向けの文書を Pages に出すと決めたか。表紙の札）
@@ -5962,7 +5964,7 @@ def r_appendix(deck, root, sec):
 
 TYPE_LABEL = {"business_overview": "業務全体図", "org": "体制図", "arch": "アーキテクチャ全体図", "table": "表", "matrix": "会議体の表", "compare": "比較表", "flow": "業務フロー",
               "money": "見積・費用", "nfr_grade": "非機能要求グレード", "bullets": "本文", "master_schedule": "大日程", "tally": "件数の表",
-              "gates": "里程標とフェーズゲート", "wbs": "WBS", "points": "要点", "screens": "画面の図と表", "states": "状態の遷移", "manage": "PJ の運営", "item_tables": "1 件ごとの表"}
+              "gates": "里程標とフェーズゲート", "wbs": "WBS", "points": "要点", "screens": "画面と使う人の表", "states": "状態の遷移", "manage": "PJ の運営", "item_tables": "1 件ごとの表"}
 
 
 def group_mappings(mapping_path, file: str, group) -> list:
@@ -6370,149 +6372,380 @@ def r_points(deck, root, sec):
             _put_rich(para, runs, width - Inches(0.2) - ind)   # 枠の左右の余白（既定 0.1in ずつ）の内側
 
 
-# ---------------------------------------------------------------- 画面（想定）: 画面数の要約と、使う人 → 画面 → 機能
-def _as_list(v):
-    if v in (None, "", []):
-        return []
-    return v if isinstance(v, list) else [x.strip() for x in re.split(r"[・、,]", str(v)) if x.strip()]
+# ---------------------------------------------------------------- 画面（想定）: 画面と使う人の表・機能要件と画面の対応の表
+# 行が画面・列が使う人の表にまとめる（2026-12-26。画面数の表・図・画面の一覧はやめた）。組み立ては tools/screen_table.py（HTML の図と共通）。
+ST_PT = MIN_PT                    # 表の字。行の多い案件でも読める下限で、枚を増やさない
+ST_LINE = Pt(ST_PT * 1.3)         # 1 行の高さ
+ST_PAD = Pt(4)                    # 升の上下の余り
+ST_SIDE, ST_SIDE_NARROW = Pt(4), Pt(1)   # 升の左右の余白（○ の列は狭く）
+ST_SCALE = 1.1                    # PowerPoint が行を伸ばす分の見込み（ROW_SCALE と同じ考え。行の高さは行の数で決めているので小さめ）
+ST_GAP = Pt(12)                   # 表と表の間
+ST_GREY = RGBColor(0xEE, 0xEE, 0xEE)
+ST_WIDE = {"group": 60, "name": 108, "does": 180, "fn": 156, "id": 48}   # 列の幅（pt）。合計に残る幅が使う人の列
 
 
-def screen_rows(root, sec):
-    """functional-requirements.yaml の screens（SC-NN）を読む。返す: [{id, name, users: [名前], kind, devices: [..], fns: [(名前, ID)]}]。"""
-    d = load_yaml(root, sec["source"]) or {}
-    fns = {str(x.get("id")): x for x in d.get("items") or [] if isinstance(x, dict)}
-    out = []
-    for sc in d.get(sec.get("path", "screens")) or []:
-        if not isinstance(sc, dict):
+@dataclasses.dataclass
+class StCell:
+    lines: list                   # 行ごとの run の並び [[str, …], …]
+    align: str = "l"
+    narrow: bool = False
+
+    @property
+    def height(self) -> int:
+        return len(self.lines)
+
+
+def _st_text(text, width_pt, align="l") -> StCell:
+    """文の升: 列の幅で文節の区切りに折る。"""
+    text = human(str(text)) if str(text).strip() else str(text)
+    text = LB.maru_if_sentence(text)
+    inner = Pt(width_pt) - 2 * ST_SIDE
+    lines = [ln for seg in text.split("\n") for ln in wrap_lines(seg, inner, ST_PT)] or [""]
+    return StCell([[ln] for ln in lines], align)
+
+
+def _st_ids(ids, width_pt) -> StCell:
+    """番号の並びの升: 番号の途中では折らず、「、」の後で折る。"""
+    if not ids:
+        return StCell([["—"]])
+    room = (Pt(width_pt) - 2 * ST_SIDE) / Pt(ST_PT)
+    lines, cur = [], ""
+    for k, i in enumerate(ids):
+        part = i + ("、" if k + 1 < len(ids) else "")
+        if cur and text_width_em(cur + part) > room:
+            lines.append(cur)
+            cur = ""
+        cur += part
+    lines.append(cur)
+    # 行の末の「、」は run を分ける（番号だけの run は、画面や機能の名前に言い換えない）
+    return StCell([[ln[:-1], "、"] if ln.endswith("、") else [ln] for ln in lines])
+
+
+def _st_id_width(ids, at_least: float, more: str = "") -> float:
+    """番号の列の幅（pt）。番号の途中で折れない幅にする。"""
+    return max([at_least] + [-int(-(text_width_em(str(i) + more) * ST_PT * 1.15 + 2 * ST_SIDE / Pt(1) + 2) // 1) for i in ids])
+
+
+def _st_head_name(name: str, width_pt: float) -> list[str]:
+    """使う人の列の見出し。「の」「・」の後で折り、それでも入らない塊は同じ長さに分ける。"""
+    per = max(2, int((width_pt - 2 * ST_SIDE_NARROW / Pt(1)) / ST_PT))
+    if LB.zen(name) <= per:
+        return [name]
+    lines, cur = [], ""
+    for piece in [x for x in re.split(r"(?<=[の・])", name) if x]:
+        if cur and LB.zen(cur + piece) <= per:
+            cur += piece
             continue
-        users = []
-        for u in _as_list(sc.get("users") or sc.get("roles") or sc.get("actor") or sc.get("by") or sc.get("who") or sc.get("user")):
-            uid = u.get("id") if isinstance(u, dict) else str(u)
-            users.append(NAMES[uid][0] if uid in NAMES else (u.get("name") if isinstance(u, dict) else str(u)))
-            if uid in NAMES:
-                READ.add(NAMES[uid][1])
-        f_ = []
-        for f in _as_list(sc.get("functions") or sc.get("fn") or sc.get("features")):
-            if isinstance(f, dict):
-                f_.append((str(f.get("name") or f.get("label") or f.get("id")), str(f.get("id") or "")))
-            elif str(f) in fns:
-                f_.append((str(fns[str(f)].get("label") or fns[str(f)].get("name") or f), str(f)))
-            else:
-                f_.append((str(f), ""))
-        out.append({"id": str(sc.get("id", "")), "name": str(sc.get("label") or sc.get("name") or sc.get("id")), "users": [u for u in users if u != "TBD"] or ["使う人 未定"],
-                    "kind": str(sc.get("type") or sc.get("kind") or "—"), "devices": [str(x) for x in _as_list(sc.get("device") or sc.get("devices") or sc.get("terminal"))] or ["端末 未定"],
-                    "fns": f_, "tbd": "TBD" in str(sc) or bool(sc.get("inquiry") or sc.get("question"))})
-        if sc.get("label") or sc.get("name"):
-            NAMES.setdefault(str(sc.get("id")), (str(sc.get("label") or sc.get("name")), sec["source"]))
-        READ.add(sec["source"])
+        if cur:
+            lines.append(cur)
+        n = max(1, -int(-LB.zen(piece) // per))
+        size = -(-len(piece) // n)
+        chunks = [piece[i:i + size] for i in range(0, len(piece), size)]
+        lines += chunks[:-1]
+        cur = chunks[-1]
+    return lines + [cur]
+
+
+def _st_height(cells) -> int:
+    return int(ST_LINE * max(c.height for c in cells) + ST_PAD)
+
+
+@dataclasses.dataclass
+class StBlock:
+    """1 つの表。head と rows は升（StCell）。group_col: 同じ組の 2 行目からは 1 列目を空ける。"""
+    widths: list                  # pt
+    head: list
+    rows: list
+    groups: list                  # 行ごとの組の名前（1 列目に出す。組の無い表は None）
+    grey: set = dataclasses.field(default_factory=set)
+
+    def body(self, idx) -> list:
+        """行の番号の並びを、枚に置く形にする（組の名前は組の最初の行と、枚の最初の行に書く）。"""
+        out, last = [], None
+        for i in idx:
+            row = list(self.rows[i])
+            g = self.groups[i]
+            if g is not None:
+                row[0] = _st_text(g if g != last else "", self.widths[0])
+                last = g
+            out.append(row)
+        return out
+
+    def height(self, idx) -> int:
+        return _st_height(self.head) + sum(_st_height(r) for r in self.body(idx))
+
+
+def _st_paginate(block: StBlock, room: int) -> list[list[int]]:
+    """行を枚に分ける。組は切らない（1 組が 1 枚を超えるときだけ分ける）。枚の数を最少にし、次に行の数をそろえる（同じなら後の枚を多く）。"""
+    n = len(block.rows)
+    fits = lambda idx: block.height(idx) * ST_SCALE <= room   # noqa: E731
+    if fits(range(n)):
+        return [list(range(n))]
+    units: list[list[int]] = []
+    for i in range(n):
+        if units and block.groups[i] is not None and block.groups[units[-1][0]] == block.groups[i]:
+            units[-1].append(i)
+        else:
+            units.append([i])
+    cut = []
+    for u in units:
+        if fits(u):
+            cut.append(u)
+            continue
+        k = 2
+        while True:
+            size = -(-len(u) // k)
+            parts = [u[a:a + size] for a in range(0, len(u), size)]
+            if size <= 1 or all(fits(p) for p in parts):
+                break
+            k += 1
+        cut += parts
+    best: dict = {len(cut): (0, 0, ())}
+    for a in range(len(cut) - 1, -1, -1):
+        cands, idx = [], []
+        for b in range(a, len(cut)):
+            idx = idx + cut[b]
+            if b > a and not fits(idx):
+                break
+            pages, most, counts = best[b + 1]
+            cands.append((pages + 1, max(len(idx), most), (len(idx), *counts)))
+        best[a] = min(cands)
+    out, at = [], 0
+    flat = [i for u in cut for i in u]
+    for k in best[0][2]:
+        out.append(flat[at:at + k])
+        at += k
     return out
 
 
-def layout_screen_map(user, scs, x, y, w, h, pt=10):
-    """使う人 → 画面 → 機能（HTML の screen_map と同じ形）。左に使う人の箱、中に画面の箱（名前が主・ID と種類・端末は灰色）、右に機能の名前の箱。
-    返す: (図形の一覧, 高さ, 入ったか)。"""
-    items = []
-    uw, sw = Inches(1.7), Inches(3.6)
-    gap = Inches(0.45)
-    fw = w - uw - sw - 2 * gap
+def _st_loose(blocks, side: bool, room: int) -> int:
+    """枚に余りがあれば、本文の行を少しだけ（2pt まで）広げる。枚の分け方は詰めた高さで決めるので、枚の数は変わらない。"""
+    if side:
+        return max(0, min([Pt(2)] + [int((room / ST_SCALE - b.height(i)) / max(1, len(i))) for b, i in blocks]))
+    spare = room / ST_SCALE - sum(b.height(i) for b, i in blocks) - ST_GAP * (len(blocks) - 1)
+    return max(0, min(Pt(2), int(spare / max(1, sum(len(i) for _, i in blocks)))))
+
+
+def _st_draw(slide, x, y, block: StBlock, idx, loose: int = 0) -> int:
+    """表を置く。返す: 表の高さ（PowerPoint が伸ばす分を見込む）。"""
+    rows = [block.head] + block.body(idx)
+    ws = [int(Pt(w)) for w in block.widths]
+    hts = [_st_height(r) + (loose if i else 0) for i, r in enumerate(rows)]
+    gs = slide.shapes.add_table(len(rows), len(ws), int(x), int(y), sum(ws), sum(hts))
+    gs.name = "表"
+    t = gs.table
+    tblPr = t._tbl.tblPr
+    tblPr.set("firstRow", "1")
+    tblPr.set("bandRow", "0")
+    sid = tblPr.find(qn("a:tableStyleId"))
+    if sid is not None:
+        sid.text = "{5940675A-B579-460E-94D1-54222C63F5DA}"
+    for j, w in enumerate(ws):
+        t.columns[j].width = w
+    for i, h in enumerate(hts):
+        t.rows[i].height = h
+    amap = {"l": PP_ALIGN.LEFT, "r": PP_ALIGN.RIGHT, "c": PP_ALIGN.CENTER}
+    for i, row in enumerate(rows):
+        for j, cell in enumerate(row):
+            c = t.cell(i, j)
+            c.text = ""
+            c.margin_left = c.margin_right = ST_SIDE_NARROW if cell.narrow else ST_SIDE
+            c.margin_top = c.margin_bottom = Pt(1)
+            c.vertical_anchor = MSO_ANCHOR.MIDDLE
+            c.text_frame.word_wrap = True
+            p = c.text_frame.paragraphs[0]
+            p.alignment = amap[cell.align]
+            for k, line in enumerate(cell.lines):
+                if k:
+                    p.add_line_break()
+                for text in line:
+                    if not text:
+                        continue
+                    r = p.add_run()
+                    r.text = text
+                    _font(r, ST_PT, i == 0, MUTED if text == "—" else INK)
+            # 空の升は段落の終わりの字の大きさで行の高さが決まる（指定が無いと 18pt になり、表が下へ伸びる）
+            end = p._p.find(qn("a:endParaRPr"))
+            if end is None:
+                end = etree.SubElement(p._p, qn("a:endParaRPr"))
+            end.set("sz", str(ST_PT * 100))
+            c.fill.solid()
+            grey = i > 0 and idx[i - 1] in block.grey
+            c.fill.fore_color.rgb = AI_TINT if i == 0 else (ST_GREY if grey else PAPER)
+            _cell_borders(c, top=AI if i == 0 else None, bottom=AI if i == 0 else RULE, w=HEAD_RULE_PT if i == 0 else ROW_RULE_PT)
+    return int(sum(hts) * ST_SCALE)
+
+
+def _st_columns(n: int, dev: int, wide_user: int, id_w: float):
+    """使う人の列の幅（pt）と、できること・機能要件の列の幅。列に並べきれないときは None（使う人を文の列にする）。"""
+    total = (W - 2 * MARGIN) / Pt(1)
+    fixed = ST_WIDE["group"] + ST_WIDE["name"] + id_w + dev
+    avail, want = total - fixed, ST_WIDE["does"] + ST_WIDE["fn"]
+    if not n:
+        return 0, avail - ST_WIDE["fn"], ST_WIDE["fn"]
+    u = min(wide_user, max(28.0, (avail - want) / n))
+    rest = avail - u * n
+    if rest >= want:
+        does = ST_WIDE["does"] + (rest - want) * 0.6
+        return u, does, rest - does
+    fn = max(100.0, ST_WIDE["fn"] - (want - rest) * 0.5)
+    return (u, rest - fn, fn) if rest - fn >= 130 else None
+
+
+def _st_screens(m, scs, users, head0, dev_col: bool, wide_user: int, dev_w: int) -> StBlock:
+    """画面の表（社内・社外）。users: 列にする人。"""
+    id_w = _st_id_width([sc["id"] for sc in m["screens"]], ST_WIDE["id"])
+    cols = _st_columns(len(users), dev_w if dev_col else 0, wide_user, id_w)
+    if cols is None:
+        does, fn = ST_WIDE["does"], ST_WIDE["fn"]
+        who = (W - 2 * MARGIN) / Pt(1) - sum(ST_WIDE.values()) - (id_w - ST_WIDE["id"]) - (dev_w if dev_col else 0)
+        user_heads, user_w = [_st_text("使う人", who)], [who]
+    else:
+        u, does, fn = cols
+        user_w = [u] * len(users)
+        user_heads = []
+        for i in users:
+            lines = _st_head_name(m["users"][i]["head"], u)
+            user_heads.append(StCell([[x] for x in lines], "c", True))
+    widths = [ST_WIDE["group"], ST_WIDE["name"], does, fn, *user_w, *([dev_w] if dev_col else []), id_w]
+    head = [_st_text(h, w) for h, w in zip((head0, "画面", "できること", "機能要件"), widths)]
+    head += user_heads + ([_st_text("端末", dev_w, "c")] if dev_col else []) + [_st_text("ID", id_w)]
     rows = []
     for sc in scs:
-        sub = "・".join(x for x in [sc["id"], sc["kind"] if sc["kind"] != "—" else "", "・".join(sc["devices"])] if x)
-        sh_ = text_h(sc["name"], sw - Inches(0.12), pt, pad=Inches(0.04)) + text_h(sub, sw - Inches(0.12), pt, pad=0) + Inches(0.06)
-        flines = [n for n, i in sc["fns"]] or ["機能 未定（原本に無い）"]   # 機能は名前だけ（FN の ID は画面の一覧の表にも出さない。オーナー指摘 2026-12-19）
-        fh = sum(text_h(t, fw - Inches(0.12), pt, pad=0) for t in flines) + Inches(0.1)
-        rows.append((sc, sub, flines, max(sh_, fh, Inches(0.45))))
-    total = sum(r[3] for r in rows) + Inches(0.08) * (len(rows) - 1)
-    cy = y
-    for i, (sc, sub, flines, rh) in enumerate(rows):
-        sid = f"scr{i}"
-        items.append({"type": "node", "id": sid, "role": f"画面:{sc['id']}", "x": x + uw + gap, "y": cy, "w": sw, "h": rh,
-                      "text": [{"t": sc["name"], "bold": True}, {"t": sub, "muted": True}], "pt": pt, "style": "tbd" if sc["tbd"] else "node"})
-        items.append({"type": "node", "id": f"fn{i}", "role": f"機能:{sc['id']}", "x": x + uw + sw + 2 * gap, "y": cy, "w": fw, "h": rh,
-                      "text": flines, "pt": pt, "style": "lane", "align": "left", "valign": "middle"})
-        items.append({"type": "edge", "from": sid, "to": f"fn{i}", "from_side": "right", "to_side": "left"})
-        cy += rh + Inches(0.08)
-    items.insert(0, {"type": "node", "id": "user", "role": "使う人", "x": x, "y": y, "w": uw, "h": max(Inches(0.6), total), "text": [{"t": user, "bold": True}],
-                     "pt": pt + 1, "style": "lane_head"})
-    for i in range(len(rows)):
-        items.append({"type": "edge", "from": "user", "to": f"scr{i}", "from_side": "right", "to_side": "left"})
-    total = max(Inches(0.6), total)   # 使う人の箱は 0.6in より低くしない。描く高さで積む（画面 1 つの人で帯に 1pt はみ出した）
-    return items, total, total <= h
+        row = [_st_text("", widths[0]), _st_text(sc["name"], widths[1]), _st_text(sc["does"], does), _st_ids(sc["fns"], fn)]
+        if cols is None:
+            row.append(_st_text("、".join(m["users"][i]["name"] for i in sc["users"]) or "未定", user_w[0]))
+        else:
+            row += [StCell([["○" if i in sc["users"] else ""]], "c", True) for i in users]
+        if dev_col:
+            row.append(_st_text(screen_table.devices_word(sc["devices"]), dev_w, "c"))
+        rows.append(row + [StCell([[sc["id"]]])])
+    return StBlock(widths, head, rows, [sc["group"] for sc in scs])
 
 
-def screen_note(scs) -> str:
-    """使う人 → 画面 → 機能 の図の凡例。破線の意味は、その枚に破線の箱があるときだけ書く。"""
-    return ("凡例: 画面の箱は上が名前、灰色が画面の ID・種類・端末。右は載る機能の名前"
-            + ("。破線の箱は、決まっていない点か、問合せの記録がある画面" if any(sc["tbd"] for sc in scs) else ""))
+def _st_common(m, scs) -> StBlock:
+    id_w = _st_id_width([sc["id"] for sc in m["screens"]], ST_WIDE["id"])
+    widths = [ST_WIDE["group"], ST_WIDE["name"], ST_WIDE["does"], ST_WIDE["fn"], 192 - (id_w - ST_WIDE["id"]), 144, id_w]
+    head = [_st_text(h, w, "c" if h in ("使う人", "端末") else "l") for h, w in zip(("共通", "画面", "できること", "機能要件", "使う人", "端末", "ID"), widths)]
+    rows = [[_st_text("", widths[0]), _st_text(sc["name"], widths[1]), _st_text(sc["does"], widths[2]), _st_ids(sc["fns"], widths[3]),
+             _st_text(screen_table.who_text(sc, m), widths[4], "c"), _st_text(screen_table.devices_word(sc["devices"]), widths[5], "c"),
+             StCell([[sc["id"]]])] for sc in scs]
+    return StBlock(widths, head, rows, ["共通"] * len(scs))
+
+
+ST_MAP_WIDTHS = (56, 156, 76)     # 対応の表の 1 組の列（ID・機能要件・画面）。ID の列は、字の幅が見積もりより広い描き方でも番号が折れない幅
+ST_MAP_SETS = 3                   # 横に並べる組の数
+
+
+def _st_map_widths(m) -> list:
+    """対応の表の 1 組の列の幅（ID・機能要件・画面の ID）。番号が長ければ、名前の列を狭めて番号の列を広げる。"""
+    total = sum(ST_MAP_WIDTHS)
+    a = _st_id_width([f["id"] for f in m["fns"]], ST_MAP_WIDTHS[0])
+    c = _st_id_width([i for f in m["fns"] for i in f["screens"]], ST_MAP_WIDTHS[2], " ほか9")
+    return [a, total - a - c, c]
+
+
+def _st_map_row(f, widths) -> list:
+    if not f["screens"]:
+        where = _st_text(f["reason"], widths[2])
+    elif len(f["screens"]) == 1:
+        where = StCell([[f["screens"][0]]])
+    else:   # 番号と「ほか N」は run を分ける（番号だけの run は、画面の名前に言い換えない）
+        where = StCell([[f["screens"][0], f" ほか{len(f['screens']) - 1}"]])
+    return [StCell([[f["id"]]]), _st_text(f["name"], widths[1]), where]
+
+
+def _st_map_pages(m, room: int) -> list[list[StBlock]]:
+    """対応の表を枚に分ける。枚ごとに、行の数をそろえた 3 組を横に並べる。"""
+    widths = _st_map_widths(m)
+    rows = [_st_map_row(f, widths) for f in m["fns"]]
+    head = [_st_text(h, w) for h, w in zip(("ID", "機能要件", "画面の ID"), widths)]
+    if not rows:
+        return []
+    pages = 1
+    while True:
+        per_page = -(-len(rows) // pages)
+        out = []
+        for a in range(0, len(rows), per_page):
+            chunk = list(range(a, min(a + per_page, len(rows))))
+            size = -(-len(chunk) // ST_MAP_SETS)
+            blocks = []
+            for b in range(0, len(chunk), size):
+                ids = chunk[b:b + size]
+                blocks.append(StBlock(list(widths), head, [rows[i] for i in ids], [None] * len(ids),
+                                      {k for k, i in enumerate(ids) if not m["fns"][i]["screens"]}))
+            out.append(blocks)
+        if per_page <= ST_MAP_SETS or all(b.height(range(len(b.rows))) * ST_SCALE <= room for p in out for b in p):
+            return out
+        pages += 1
+
+
+def _st_group_title(groups) -> str:
+    """題に出す業務の組の名前（組の名前の「・」より前をつなぐ）。長ければ先頭の 3 つ。"""
+    heads = list(dict.fromkeys(g.split("・")[0] for g in groups))
+    t = "・".join(heads)
+    return t if LB.zen(t) <= 16 else "・".join(heads[:3]) + "ほか"
 
 
 def r_screens(deck, root, sec):
-    """システム要件の「画面（想定）」: 1 枚目に画面数の要約（使う人 × 端末）、続いて使う人ごとに 使う人 → 画面 → 機能 の図、最後に一覧の表。"""
-    scs = screen_rows(root, sec)
+    """システム要件の「画面（想定）」: 画面と使う人の表（社内は業務ごと、社外と共通は別の表）と、機能要件と画面の対応の表。"""
+    doc = load_yaml(root, sec["source"]) or {}
+    sh = [x for p in sec.get("with") or [] for x in ((load_yaml(root, p) or {}).get("items") or [])]
+    br = load_yaml(root, sec["by_process"]) if sec.get("by_process") else {}
+    m = screen_table.build(doc, sh, (br or {}).get("processes") or [])
     covers = sec.get("covers")
-    if not scs:
+    if not m["screens"]:
         s = deck.add("本文", f"{sec.get('label', '画面（想定）')}: 原本がまだ無い", covers=covers, detail=sec.get("detail"), source=sec.get("source_label"))
-        body_text(s, [f"{human(str(sec['source']))} に画面（SC-NN）が無い。画面の書き方で足すと、画面数の要約と 使う人 → 画面 → 機能 の図が出る"])
+        body_text(s, [f"{human(str(sec['source']))} に画面（SC-NN）が無い。画面の書き方で足すと、画面と使う人の表と、機能要件との対応の表が出る"])
         return
-    users = list(dict.fromkeys(u for sc in scs for u in sc["users"]))
-    devs = list(dict.fromkeys(d_ for sc in scs for d_ in sc["devices"]))
-    cnt = {(u, d_): sum(1 for sc in scs if u in sc["users"] and d_ in sc["devices"]) for u in users for d_ in devs}
-    rows = [[u] + [str(cnt[(u, d_)] or "") for d_ in devs] + [str(sum(1 for sc in scs if u in sc["users"]))] for u in users]
-    rows.append(["計（画面の数）"] + [str(sum(1 for sc in scs if d_ in sc["devices"])) for d_ in devs] + [str(len(scs))])
-    nf = sum(len(sc["fns"]) for sc in scs)
-    title = _msg(sec, f"画面（想定）: {len(scs)} 画面に機能 {nf}。使う人 {len(users)}・端末 {len(devs)}")
-    first = human(rows[0][0])   # 成果物の印（covers）は 1 枚目だけに付ける
-    paged_table(deck, title, ["使う人 ＼ 端末"] + devs + ["計"], rows, [3.2] + [1.5] * (len(devs) + 1), ["l"] + ["c"] * (len(devs) + 1),
-                covers_of=lambda chunk: covers if chunk and chunk[0][0] == first else [], detail=sec.get("detail"),
-                note=sec.get("note") or "同じ画面を複数の人・端末で使うと、行・列の数の和は画面の数より多い", source=sec.get("source_label"),
-                width=int(Inches(min(12.3, 3.2 + 1.5 * (len(devs) + 1)))), strong_last=True)
-    # 使う人のまとまりを、入るかぎり 1 枚に縦に積む（1 人で入らなければその人の画面を枚に分ける）
-    blocks = []
-    for u in users:
-        mine = [sc for sc in scs if u in sc["users"]]
-        cur = []
-        for sc in mine:
-            if cur and not layout_screen_map(u, cur + [sc], MARGIN, BODY_TOP, W - 2 * MARGIN, FIG_BOTTOM - BODY_TOP)[2]:
-                blocks.append((u, cur))
-                cur = []
-            cur.append(sc)
-        if cur:
-            blocks.append((u, cur))
-    room = FIG_BOTTOM - BODY_TOP
-    gap = Inches(0.22)
-    pages, cur, used = [], [], 0
-    for u, scl in blocks:
-        hh = layout_screen_map(u, scl, 0, 0, W - 2 * MARGIN, room)[1]
-        if cur and used + gap + hh > room:
-            pages.append(cur)
-            cur, used = [], 0
-        cur.append((u, scl, hh))
-        used += hh + (gap if len(cur) > 1 else 0)
-    if cur:
-        pages.append(cur)
-    for k, pg in enumerate(pages):
-        names = "・".join(dict.fromkeys(u for u, _, _ in pg))
-        t = f"使う人 → 画面 → 機能: {names}" if len(names) <= 34 else f"使う人 → 画面 → 機能（{len(pg)} 人）"
-        if len(pages) > 1:
-            t += f"（{k + 1}/{len(pages)}）"
-        s = deck.add("図・表", t, detail=sec.get("detail"), source=sec.get("source_label"), note=screen_note([sc for _, scl, _ in pg for sc in scl]))
-        y = BODY_TOP
-        its_all = []
-        for bi, (u, scl, hh) in enumerate(pg):
-            its = layout_screen_map(u, scl, MARGIN, y, W - 2 * MARGIN, room)[0]
-            for it in its:   # まとまりごとに ID を分ける
-                for key in ("id", "from", "to"):
-                    if key in it:
-                        it[key] = f"b{bi}_{it[key]}"
-            its_all += its
-            y += hh + gap
-        draw_layout(s, its_all)
-    goes = screen_goes(root, sec)
-    trs = [[sc["name"], "、".join(sc["users"]), sc["kind"], "・".join(sc["devices"]), "、".join(n for n, _ in sc["fns"]) or "—",
-            goes.get(sc["id"]) or "—", sc["id"]] for sc in scs]
-    paged_table(deck, f"画面の一覧 {len(scs)}（画面ごとの機能と行き先）", ["画面の名前", "使う人", "種類", "端末", "機能の名前", "行き先の画面", "ID"], trs,
-                [2.3, 1.9, 1.1, 1.2, 3.3, 2.0, 0.8], detail=sec.get("detail"), source=sec.get("source_label"),
-                note="凡例: 行き先の画面の（推定）は、遷移先の記載が無く画面の種類から推したもの")
+    room = TABLE_ROOM - BODY_TOP
+    internal, external, common = screen_table.segments(m)
+    specs = []   # [(題, [(表, 行の番号)], 横に並べるか, 注記)]
+    if internal:
+        used = [u for u in m["users"] if any(u in sc["users"] for sc in internal)]
+        users = [u for u in m["users"] if not m["users"][u]["ext"] or u in used]
+        users = [u for u in users if any(u in sc["users"] for sc in m["screens"])]
+        kinds = {tuple(sc["devices"]) for sc in internal}
+        block = _st_screens(m, internal, users, "業務", len(kinds) > 1, 48, 96)
+        for idx in _st_paginate(block, room):
+            scs = [internal[i] for i in idx]
+            notes = []
+            if len(kinds) == 1 and next(iter(kinds)):
+                notes.append(f"社内の画面は {screen_table.devices_word(list(next(iter(kinds))))} で使う")
+            if any(not sc["users"] for sc in scs):
+                notes.append("○ の無い画面は、使う人が未定")
+            specs.append((f"画面と使う人: 社内の{_st_group_title([sc['group'] for sc in scs])} {len(scs)} 画面", [(block, idx)], False,
+                          "注: " + "。".join(notes) if notes else ""))
+    pair = []
+    if external:
+        users = [u for u in m["external"] if any(u in sc["users"] for sc in external)]
+        pair.append((_st_screens(m, external, users, m["ext_label"], True, 64, 144 if len(users) <= 3 else 96),
+                     f"{m['ext_label']}向け", len(external)))
+    if common:
+        pair.append((_st_common(m, common), "共通の", len(common)))
+    title = lambda parts: "画面と使う人: " + "と".join(f"{w} {k} 画面" if w.endswith("向け") else (f"共通 {k} 画面" if len(parts) > 1 else f"共通の {k} 画面")   # noqa: E731
+                                                  for _, w, k in parts)
+    if pair and sum(b.height(range(len(b.rows))) * ST_SCALE for b, _, _ in pair) + ST_GAP * (len(pair) - 1) <= room:
+        specs.append((title(pair), [(b, list(range(len(b.rows)))) for b, _, _ in pair], False, ""))
+    else:
+        for b, w, _ in pair:
+            specs += [(title([(b, w, len(idx))]), [(b, idx)], False, "") for idx in _st_paginate(b, room)]
+    total, linked = len(m["fns"]), m["on_screen"]
+    for blocks in _st_map_pages(m, room):
+        note = "凡例: 灰色は画面を持たない機能要件。右の列は、画面の代わりの種類" if any(b.grey for b in blocks) else ""
+        specs.append((f"機能要件 {total} 件と画面の対応: {linked} 件が画面に載る", [(b, list(range(len(b.rows)))) for b in blocks], True, note))
+    for k, (t, blocks, side, note) in enumerate(specs):
+        if len(specs) > 1:
+            t += f"（{k + 1}/{len(specs)}）"
+        s = deck.add("図・表", t, covers=covers if k == 0 else [], detail=sec.get("detail"), source=sec.get("source_label"), note=sec.get("note") or note or None)
+        x, y = MARGIN, BODY_TOP
+        loose = _st_loose(blocks, side, room)
+        for block, idx in blocks:
+            h = _st_draw(s, x, y, block, idx, loose)
+            if side:
+                x += Pt(sum(block.widths)) + ST_GAP
+            else:
+                y += h + ST_GAP
 
 
 # ---------------------------------------------------------------- 状態の遷移（判断のひし形と出口の条件）
@@ -7421,17 +7654,6 @@ def len_fill(root, sec, text):
     return re.sub(r"\{len:([^}]+)\}", lambda m_: str(len(RM.live(RM.rows(d, m_[1])))), str(text))
 
 
-def screen_goes(root, sec) -> dict:
-    """画面 → 行き先の画面の名前（推したものは「（推定）」）。"""
-    d = load_yaml(root, sec["source"]) or {}
-    scs = RM.live(RM.rows(d, sec.get("path", "screens")))
-    nm = {str(s.get("id")): str(s.get("label") or s.get("name") or s.get("id")) for s in scs}
-    out: dict[str, list[str]] = {}
-    for e in RM.screen_edges(scs):
-        out.setdefault(e["from"], []).append(nm.get(e["to"], e["to"]) + ("（推定）" if e["inferred"] else ""))
-    return {k: "、".join(v) for k, v in out.items()}
-
-
 SF_GX, SF_GY = Inches(0.5), Inches(0.24)   # 画面の遷移図: 列の間（縦の通り道）・段の間（横の通り道）
 
 
@@ -8053,6 +8275,7 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
              pathlib.Path(doc_map.__file__).resolve(), pathlib.Path(DMG.__file__).resolve(), pathlib.Path(REFS.__file__).resolve(), pathlib.Path(REV.__file__).resolve()]
     files += [CHECKLISTS / c["file"] for c in m.get("checklists", [])]
     files += [pathlib.Path(RM.__file__).resolve(), RM.COMMON_SCREENS]   # 機能要件の業務単位・画面の遷移の組み立て
+    files.append(pathlib.Path(screen_table.__file__).resolve())            # 画面と使う人の表の組み立て
     if variant:
         files.append(pathlib.Path(__file__).resolve().parent / "subsystems.py")
     if any(isinstance(sl, dict) and sl.get("type") == "manage" for sl in m.get("slides") or []):

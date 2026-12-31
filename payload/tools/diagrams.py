@@ -2998,7 +2998,10 @@ def _org_svg_rows(f: Fig, chart: dict, y: float, W: float) -> float:
         return y
     f.text(0, y, f"組ごとの名前と部署（{len(rows)}）", size=11.5, weight=700)
     y += 22
-    cols = [(10, 150), (170, 260), (440, 150), (600, W - 610)]
+    cols = [(10, 110), (130, 230), (370, 120), (500, 230), (740, W - 750)]
+    for v, (x, w) in zip(("側", "組", "名前か人数", "部署", "役割"), cols):
+        f.text(x, y, v, size=10, weight=700, fill=M)
+    y += 18
     for r in rows:
         hh = max(text_h(v, w, 10) for v, (_, w) in zip(r, cols)) + 10
         f.add(rect(0, y, W, hh, fill="none", stroke=BD, rx=4))

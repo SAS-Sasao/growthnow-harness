@@ -4649,7 +4649,7 @@ def _org_unsided(kickoff, unsided, y):
 def _org_detail_page(deck, sec, rows):
     """組ごとの名前と部署の表（組織図の箱に出さない細目）。"""
     keep, deck.lead_text = deck.lead_text, "組ごとに、名前か人数と、部署・役割を示す。"
-    paged_table(deck, "体制: 組ごとの名前と部署", ["側", "組", "名前か人数", "部署・役割"], rows, [1.8, 3.4, 2.2, 4.6],
+    paged_table(deck, "体制: 組ごとの名前と部署", ["側", "組", "名前か人数", "部署", "役割"], rows, [1.7, 3.0, 1.7, 2.8, 2.8],
                 detail=sec.get("detail"), source=sec.get("source_label"))
     deck.lead_text = keep
 

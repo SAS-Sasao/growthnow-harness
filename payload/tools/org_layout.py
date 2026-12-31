@@ -243,14 +243,15 @@ def org_box_text(box: dict, mode: str = "names") -> list[tuple]:
 
 
 def org_detail_rows(chart: dict) -> list[list[str]]:
-    """組ごとの名前と部署の表の行（側・組・名前か人数・部署と役割）。"""
+    """組ごとの名前と部署の表の行（側・組・名前か人数・部署・役割）。役割が部署と同じ文字なら「—」。"""
     import kickoff
     rows = []
 
     def one(side, team, p):
         who = str(p.get("name")).strip() if kickoff.has_name(p) else f"{p['count']} 人" if isinstance(p.get("count"), int) else "名前は未確認"
         role = str(p.get("label") or p.get("role") or "")
-        rows.append([side, team, who, "・".join(v for v in (dept_of(p), role) if v)])
+        dept = dept_of(p)
+        rows.append([side, team, who, dept or "—", role if role and role != dept else "—"])
 
     for side, levels in chart["sides"]:
         for b in (b for row in levels for b in row):

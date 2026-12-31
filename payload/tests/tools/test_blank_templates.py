@@ -78,6 +78,7 @@ def test_一覧の頁は_先頭で要点が分かり_工程ごとに分かれる
 
 
 @GENERIC
+@pytest.mark.listing
 def test_手引きの雛形集は_工程の節へ飛べ_全部の文書が_1_回ずつ載る():
     root = ROOT
     docs = [d for d in catalog()["documents"] if d.get("status") != "廃止"]

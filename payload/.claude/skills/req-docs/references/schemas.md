@@ -2,6 +2,8 @@
 
 例は架空の販売管理（受注・与信）のもの。形を示すだけで、この案件の要件ではない。
 
+**書く・直す前に、成果物の種類ごとの決まりを、元になる文書の番号で引いて当てる**（出た行だけを読む。例の番号は `DOC-R01`）: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 置き場所は `docs/01-requirements/` の下の工程ごとのディレクトリ（下の表。`docs/documents.yaml` の `layout` が原本）。1 ファイル 1 文書。
 どのファイルも先頭に `meta`（どの文書の元か）を置き、`items:` の下に 1 行 1 件で並べ、各行に `id` を持たせる。
 ID は他の文書から外部キーとして引かれるので、**一度付けた ID は変えない・使い回さない**（消すときは `status: 削除` にする）。生きている行が削除にした行を指したまま（例: アーキテクチャの `fn`・見積の `fn`）だと spec_check が Y4 で警告する（履歴の項目 `replaced_by`・`affects`・`decided_by`・`blocks` などと決定の記録は見ない）。

@@ -17,6 +17,8 @@ color: yellow
 - スコープ（`01-requests/scope.yaml`）・ステークホルダー（`02-business/stakeholders.yaml`）
 - PJ 計画（`04-plan/plan.yaml`。移行と稼働の判定の WBS・大日程）
 
+**書く・直す前に**: 文書の番号（DOC-P03）で種類ごとの決まりを引き、出た行だけを当てる: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 ## 書くもの
 - `docs/01-requirements/04-plan/migration-plan.yaml`（移行計画書 DOC-P03 の元）
 

@@ -21,6 +21,8 @@ color: orange
 - 現行のソース・DDL・画面定義・バッチ・JCL（リードが渡す手元のパス。案件のリポジトリの外）と、現行の文書
 - `project.yaml` の `scopes`（混在は `type: マイグレ` のまとまりだけを読む）
 
+**書く・直す前に**: 文書の番号（DOC-R05・DOC-R14・DOC-T05・DOC-P17・DOC-T11）で種類ごとの決まりを引き、出た行だけを当てる: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 ## 書くもの
 - `docs/01-requirements/00-input/legacy-assets.yaml`（現行資産一覧 DOC-R14）・`legacy-spec.yaml`（現行仕様書 DOC-R05）
 - `docs/01-requirements/04-plan/compare-policy.yaml`（現新比較方針書 DOC-T05）

@@ -211,6 +211,14 @@ def test_未回答の問合せは持ち越しに出し_開発側の中で答え�
     assert r["carried"][0]["owner"] == "発注元" and r["carried"][0]["due"] == "2027-06-11"
 
 
+def test_長い課題は始めの文だけを出し_番号が残る行は言い換えを頼む(root, capsys):
+    C.write(root, C.RISKS, {"items": [{"id": "IS-01", "kind": "課題", "text": "業務ルール BR-009 の確かめ方が決まらない。観点は別に書く。", "owner": "PM", "due": "2027-06-10", "status": "対応中"}]})
+    r = report(root)
+    assert r["carried"][-1]["text"] == "業務ルール BR-009 の確かめ方が決まらない。"
+    out = capsys.readouterr().out
+    assert "IS-01" in out and "短い言い方" in out
+
+
 def test_残る課題は持ち越しに名前で出し_担当か期限の無い数を数える(root):
     C.write(root, C.RISKS, {"items": [{"id": "IS-01", "kind": "課題", "text": "帳票の見本が届いていない", "owner": "", "due": "2027-06-10", "status": "対応中"},
                                       {"id": "IS-02", "kind": "課題", "text": "済んだ課題", "owner": "PM", "due": "2027-05-10", "status": "完了"},

@@ -36,7 +36,7 @@ PR で回る plan の鍵（`VERCEL_PLAN_TOKEN`・`NEON_PLAN_API_KEY`）の置き
 
 ## 確かめていないこと
 
-- IaC を何で書くか（cc-sier の N41 で未決。Terraform は仮置き）
+- IaC を何で書くか（未決。Terraform は仮置き）
 - プロバイダの版（`vercel/vercel ~> 3.0`・`kislerdm/neon ~> 0.6`・`hashicorp/aws ~> 6.0`）と terraform 1.9.8。どれも動かしていない
 - Neon の Terraform のプロバイダに公式のものがあるか
 - PoC の state の置き場所（HCP Terraform・S3・pg の backend のどれにするか）

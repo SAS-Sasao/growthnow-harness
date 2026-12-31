@@ -241,8 +241,67 @@ def test_実際の手引きの図のある頁は全部_拡大の部品と中央�
     fz = _fig_zoom()
     for p in with_fig:
         assert fz.JS in files[p], p.name
-    # MD に直に書いたインラインの SVG（クラウドの章の .cfig）も拡大の入れ物に入れ、図の色の CSS（.cfig の下）を拡大の中でも効かせる
-    inline = [p for p, text in files.items() if p.suffix == ".html" and 'class="cfig"' in text]
+    # MD に直に書いたインラインの SVG（.cfig。入口の図）も拡大の入れ物に入れ、図の色の CSS（.cfig の下）を拡大の中でも効かせる
+    inline = [p for p, text in files.items() if p.suffix == ".html" and re.search(r'class="cfig[ "]', text)]
     assert inline, "インラインの SVG の図がある頁が無い"
     assert "querySelectorAll('.fig, .cfig')" in fz.JS and "box.className" in fz.JS
     assert 'svg:not([aria-hidden="true"])' in fz.JS   # 記号だけを持つ隠れた svg を図と取り違えない
+
+
+def test_手引きの図は_拡大できる入れ物に入れる():
+    """`![](…)` で置いた図は幅が決まらず、スマホの幅で頁ごと横にはみ出す。`<p class="fig">` に入れると、幅に縮み、拡大もできる。"""
+    for path, text in build_docs.build().items():
+        if path.suffix == ".html":
+            assert "<img" not in re.sub(r'<p class="fig">.*?</p>', "", text, flags=re.S), path.name
+
+
+def test_表の長い升は_1_文ごとに段を分けて見せる():
+    long = "一つ目の文は、置き場所の決まりを長めに書いて、何がどこに入るかを読み手に伝える。（中の。は切らない。）二つ目の文は、版と日付の扱いを書く。最後の文は `a。b` を含めて、道具の名前と検査の番号を添える。"
+    page = build_docs.decorate(build_docs.markdown.markdown(f"| 項目 | 内容 |\n|---|---|\n| 短い | 一文だけ。二文目。 |\n| 長い | {long} |\n", extensions=["tables"]))
+    before, cell = page.split("長い</td>")
+    parts = re.findall(r'<span class="s">(.*?)</span>', cell, re.S)
+    assert len(parts) == 3 and parts[1].startswith("（中の。は切らない。）") and "a。b" in parts[2]
+    assert 'class="s"' not in before                                       # 短い升はそのまま
+    assert re.sub(r"<[^>]+>|\s", "", cell) == re.sub(r"`|\s", "", long)    # 字は変えない
+
+
+def test_長い升は_閉じ括弧だけの番号の後でも_括弧の中で切らない():
+    """「1) …」のような閉じ括弧だけの字で深さが下がったままになると、後の（ ）の中の「。」で切れる。"""
+    long = "1) 一つ目は、置き場所の決まりを長めに書いて、何がどこに入るかを読み手に伝える（中の文。続きの文）と書く。2) 二つ目は、版と日付の扱いを書いて、読み手が迷わないようにする。3) 三つ目は、道具の名前と検査の番号を添えて、確かめ方を伝える。"
+    parts = re.findall(r'<span class="s">(.*?)</span>', build_docs.sentences(long))
+    assert len(parts) == 3 and [p[:2] for p in parts] == ["1)", "2)", "3)"]
+
+
+@pytest.mark.parametrize("stem", ["guide-cloud"])
+def test_横長の図は_狭い画面で縦の図に替わる(stem):
+    """幅 1054 の図を 390 の画面に縮めると、12px の字が 4px になる。"""
+    text = (build_docs.DOCS / f"{stem}.md").read_text(encoding="utf-8")
+    wide = re.findall(r'<div class="wide">\n<p class="fig">.*?src="\./img/([\w-]+)\.svg"', text)
+    narrow = re.findall(r'<div class="narrow">\n<p class="fig">.*?src="\./img/([\w-]+)\.svg"', text)
+    assert len(wide) == text.count("<img ") / 2 and narrow == [f"{w}-narrow" for w in wide]
+
+
+def test_設計の頁に_成果物の一覧を手で持たない():
+    """文書は目録（documents.yaml）が増やす。手で写した表は 75 件中 36 件が欠けていた。一覧は、目録から作る雛形集に任せる。"""
+    text = (build_docs.DOCS / "harness-design.md").read_text(encoding="utf-8")
+    assert not re.findall(r"^\| `DOC-[A-Z0-9-]+`", text, re.M)
+    assert "](./templates.md)" in text
+
+
+def test_台帳のほかの頁に_人の発言を写さない():
+    """公開の文書には、決めたことと日付だけを書く。"""
+    records = {"changelog", "backlog", "methods", "sources"}
+    for p in sorted(build_docs.DOCS.glob("*.md")):
+        if p.stem not in records:
+            hit = re.findall(r"(?:オーナー|指摘)[^。「」が\n]{0,40}「[^」\n]{8,}」", p.read_text(encoding="utf-8"))
+            assert not hit, (p.name, hit)
+
+
+def test_台帳の頁は_先頭で要点と_引き方が分かる():
+    """長い台帳は、先頭に「この頁で分かること」と、どこを見るかの表が無いと、読む所が決まらない。"""
+    for stem in ("lessons", "owner-decisions", "backlog"):
+        text = (build_docs.DOCS / f"{stem}.md").read_text(encoding="utf-8")
+        head = text.split("\n## ")[0]
+        assert "この頁で分かること: " in head and "| 読む人 |" in head, stem
+        assert 1 <= len(re.findall(r"^- ", head, re.M)) <= 3, stem
+        assert not re.search(r"\d\.\d\.\d", text.split("\n", 1)[0]), stem   # 題に版を書かない

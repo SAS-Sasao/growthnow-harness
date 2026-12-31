@@ -178,6 +178,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -455,6 +456,27 @@ def _width(fragment: str) -> float:
     return sum(1 if unicodedata.east_asian_width(c) in "WFA" else 0.55 for c in text)
 
 
+LONG_CELL = 90   # この幅（全角の字数）を超える升は、1 文ごとに段を分けて見せる
+
+
+def sentences(content: str) -> str:
+    """長い升の文を、「。」の後で段に分ける。括弧・かぎ括弧・タグ・code の中の「。」では切らない。字は変えない。"""
+    if _width(content) <= LONG_CELL or re.search(r"<(?:br|p|ul|ol|div|pre)\b", content):
+        return content
+    out, now, depth = [], "", 0
+    for part in re.findall(r"<code\b.*?</code>|<[^>]+>|[^<]", content, re.S):
+        now += part
+        if part.startswith("<"):
+            depth += 0 if part.startswith("<code") else (-1 if part.startswith("</") else 1)
+        else:
+            depth = max(0, depth + (part in "（「『(") - (part in "）」』)"))   # 「1)」のような閉じ括弧だけの字で、深さを負にしない
+        if part == "。" and depth <= 0:
+            out, now, depth = [*out, now], "", 0
+    if now.strip():
+        out.append(now)
+    return "".join(f'<span class="s">{x.strip()}</span>' for x in out) if len(out) > 1 else content
+
+
 def table_to_html(m: re.Match) -> str:
     """表を横に動かせる枠で包み、列の長さから「折り返さない列」と「幅を与える列」を決める。"""
     inner = m.group(1)
@@ -473,7 +495,7 @@ def table_to_html(m: re.Match) -> str:
         def cell(cm: re.Match) -> str:
             nonlocal i
             i += 1
-            attrs, content = cm.group(1), cm.group(2)
+            attrs, content = cm.group(1), sentences(cm.group(2))
             if i < n and widest[i] > 24:
                 content = f'<div class="cw{" xl" if widest[i] > 70 else ""}">{content}</div>'
             if 3 <= n <= 4 and i < n:

@@ -98,6 +98,7 @@ def test_台帳の検査は_spec_check_からも動き_ファイルの検査と�
     assert "CH3" in got and "CH6" in got and len(got) == len(set(got))
 
 
+@pytest.mark.listing
 def test_検査の記号は_重さの表に全部ある():
     levels = yaml.safe_load((ROOT / "templates/standards/check-levels.yaml").read_text(encoding="utf-8"))["levels"]
     assert {f"CH{i}" for i in range(1, 14)} | {"CH10.書きかけ", "CH13.記録"} <= set(levels)

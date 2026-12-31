@@ -167,3 +167,28 @@ def test_テーブル定義書の図を分けたときも_表に図の番号の�
     head, cols, rows = _table(bk.wb[bk.wb.sheetnames[1]])
     assert cols[-1] == "図" and len(rows) == 38
     assert {r[-1] for r in rows} == {f"{p.no}/{p.of}" for p in pages}
+
+
+@pytest.mark.parametrize("paper,size", [("A3", 420), ("A4", 297)])
+def test_いちばん幅の広い図でも_右の端の列までが_1_頁の幅に入る(paper, size):
+    """Excel は列の境で頁を分ける。図の右の端がかかる列が紙からはみ出すと、その列ごと次の頁へ送られて図が切れる。"""
+    import er_diagram as ER
+    import er_sheets as ES
+    from openpyxl.utils import get_column_letter
+    from test_er_diagram import many
+    m = many(12)
+    for made in ("area", "star"):
+        bk = DB.Book("テーブル一覧", [], [], "")
+        ES.area_sheets(bk, m, "tables", "") if made == "area" else ES.entity_sheet(bk, m, m.entity("EN-001"), "2.列", "")
+        ws = bk.wb[bk.wb.sheetnames[1]]
+        ES.page_setup(ws, ER.SCALE, paper)
+        g = ws.page_margins
+        room = (size / 25.4 - g.left - g.right) * 96 / (ER.SCALE / 100)
+        for digit in (7, 8):                                                # 数字 1 字の幅は、本の字体で 7 か 8 px
+            x = k = 0
+            while x < {"A3": ER.A3, "A4": ER.A4}[paper][0]:
+                k += 1
+                d = ws.column_dimensions
+                w = d[get_column_letter(k)].width if get_column_letter(k) in d else 8.43
+                x += int(w * digit + 5)
+            assert x <= room, (made, paper, digit, x, room)

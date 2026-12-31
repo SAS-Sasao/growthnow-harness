@@ -16,7 +16,8 @@
   - 注記の欄（status・inquiry・source など）だけの変更と、名前の対応表（docs/00-project/renames.yaml）の言い換えだけの変更は要確認にしない
   - 原本の書き方に後から増えた欄（ADDED_KEYS）を初めて書いただけの変更は「欄を足しただけ」として件数だけ出し、要確認にしない。
     次からの変更は今までどおり中身の変更にする。初めてかどうかは、比べる版に加えて最新の凍結の版（spec/vN）で決める:
-    凍結の版に欄があれば中身が今と同じとき、無ければその版で機能の業務が範囲（anchor_businesses）に入っていないときだけ「初めて」とみなす
+    凍結の版に欄があれば中身が今と同じとき、無ければその版で機能の業務が範囲（anchor_businesses）に入っていないときだけ「初めて」とみなす。
+    初めての凍結の前は、--record が記録（impact-reviews.yaml の added）に残した欄の指紋と比べ、違えば中身の変更にする
   - 根拠の参照（basis・inquiry・blocks・source・decided_by・affects・supersedes・question）はたどらない。後の段へだけたどる
   - 確認済の組は、起点の中身の指紋がまた変わるまで出さない
 
@@ -247,7 +248,8 @@ def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[
     ref_from, note = run_base(root, ref_from)
     old_snap, new_snap = snapshot(root, ref_from), snapshot(root, ref_to)
     old, new = records(old_snap), records(new_snap)
-    changed, since = diff(old, new), Since(root, rename_pairs(root))
+    since = Since(root, rename_pairs(root))
+    changed = _changed(old, new, since)
     for c in changed:
         o, n = old.get(c["id"], {}), new.get(c["id"], {})
         if c["change"] == "変えた" and set(o) == set(n):
@@ -335,6 +337,13 @@ class Since:
         return records(snapshot(self.root, self._tag)) if self._tag else {}
 
     @functools.cached_property
+    def seen(self) -> dict[tuple[str, str, str], str]:
+        """--record が残した、足しただけの欄の指紋 {(機能, ファイル, 欄): 指紋}。前の形の記録には無い。"""
+        rows = _ledger(self.root).get("added")
+        return {(str(x.get("origin")), str(x.get("file")), str(x.get("field"))): str(x.get("fingerprint"))
+                for x in (rows if isinstance(rows, list) else []) if isinstance(x, dict)}
+
+    @functools.cached_property
     def _scoped(self) -> set[str]:
         """最新の凍結の版で、範囲に入っていた機能。"""
         import function_anchor
@@ -345,11 +354,28 @@ class Since:
 
     def first(self, i: str, rel: str, key: str, value) -> bool:
         """比べる版に無い欄 key の今の中身 value（無ければ None）が、初めて書いただけのものか。凍結の版に欄があれば、中身が同じとき。
-        欄が無ければ、その版で範囲に入っていない機能のとき（凍結の版が無いときも）。"""
+        欄が無ければ、その版で範囲に入っていない機能（凍結の版が無いときも）で、記録に指紋が無いか、指紋が同じとき。"""
         was = ((self._rows.get(i) or {}).get(rel) or {}).get(key)
         if _empty(was):
-            return value is None or i not in self._scoped
+            if i in self._scoped:
+                return value is None
+            kept = self.seen.get((i, rel, key))
+            return kept is None or kept in (_value_print(value), _value_print(value, [(n, o) for o, n in self.renames]))
         return _canon(value, True) in (_canon(was, True), _renamed(_canon(was, True), self.renames))
+
+
+def _value_print(value, renames=()) -> str:
+    """欄 1 つの中身（注記の欄を除く）の指紋。記録には前の文が残らないので、言い換えは今の文を旧い名前に戻して比べる。"""
+    return hashlib.sha1(_renamed(_canon(value, True), sorted(renames, key=lambda x: -len(x[0]))).encode()).hexdigest()[:12]
+
+
+def _changed(old: dict, new: dict, since: Since) -> list[dict]:
+    """diff に、記録した後に欄を全部消して比べる版と同じ中身に戻った ID を足す（2 つの版の差には出ない）。"""
+    out = diff(old, new)
+    have = {c["id"] for c in out}
+    back = {i for i, rel, k in since.seen if i in old and i in new and i not in have and rel in new[i]
+            and _empty(new[i][rel].get(k)) and not since.first(i, rel, k, None)}
+    return sorted(out + [{"id": i, "change": "変えた", "files": sorted(new[i])} for i in back], key=lambda c: c["id"])
 
 
 def _plain(rows: dict) -> dict:
@@ -373,9 +399,9 @@ def origins(old_snap: dict, new_snap: dict, stage: str, since: Since) -> list[di
     old = records({k: v for k, v in old_snap.items() if before(k)})
     new = records({k: v for k, v in new_snap.items() if before(k)})
     out, renames = [], since.renames
-    for c in diff(old, new):
+    for c in _changed(old, new, since):
         o, n = old.get(c["id"], {}), new.get(c["id"], {})
-        if c["change"] != "変えた":
+        if c["change"] != "変えた" or _canon(o) == _canon(n):   # 同じなのは、記録した後に欄を消した ID（_changed）だけ
             kind = "中身"
         elif {f: _canon(v, True) for f, v in o.items()} == {f: _canon(v, True) for f, v in n.items()}:
             kind = "注記だけ"
@@ -455,11 +481,23 @@ def _ledger(root: pathlib.Path) -> dict:
     return doc if isinstance(doc, dict) else {}
 
 
-def _write_ledger(root: pathlib.Path, items: list[dict]) -> None:
+def _write_ledger(root: pathlib.Path, items: list[dict], added: list[dict]) -> None:
     p = root / REVIEWS
     p.parent.mkdir(parents=True, exist_ok=True)
     head = "# 影響の確かめの記録（tools/impact.py が足し、confirm で確認済にする）。組の ID は「起点の ID>下流のファイル」\n"
-    p.write_text(head + yaml.safe_dump({"items": items}, allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+    p.write_text(head + yaml.safe_dump({"items": items} | ({"added": added} if added else {}), allow_unicode=True, sort_keys=False, width=200), encoding="utf-8")
+
+
+def _added_rows(root: pathlib.Path, old: dict, new: dict, stage: str, since: Since) -> list[dict]:
+    """記録に残す、足しただけの欄の指紋（確かめる段より前の段のファイルだけ）。前からある行は書き換えない。"""
+    out = list(_ledger(root).get("added") or [])
+    for i in sorted(set(old) & set(new)):
+        was = _plain(old[i])
+        for rel, row in sorted(_plain(new[i]).items()):
+            if ORDER.get(stage_of(rel), 99) < ORDER[stage] and rel in was:
+                out += [{"origin": i, "file": rel, "field": k, "fingerprint": _value_print(row[k])} for k in sorted(added_keys(rel))
+                        if k in row and k not in was[rel] and (i, rel, k) not in since.seen and since.first(i, rel, k, row[k])]
+    return out
 
 
 def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str | None, record: bool = False,
@@ -557,7 +595,7 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
                 items.append(row)
                 by_id[g["id"]] = row
     if record:
-        _write_ledger(root, items)
+        _write_ledger(root, items, _added_rows(root, old_recs, recs, stage, since))
     # 決定の行の変更は下流の組に出ない（下流は決定を根拠の欄でしか指さず、根拠はたどらない）。affects の先を案内する
     decided = {}
     for o in content:
@@ -593,7 +631,7 @@ def confirm(root: pathlib.Path, pair_id: str, by: str, result: str, note: str = 
         raise LookupError(f"記録に組 {pair_id} が無い（先に --stage … --record で足す）")
     row.update({"status": DONE, "result": result, "by": by, "on": today or dt.date.today().isoformat(), "note": note or None})
     row.pop("due", None)
-    _write_ledger(root, items)
+    _write_ledger(root, items, _ledger(root).get("added") or [])
     return row
 
 

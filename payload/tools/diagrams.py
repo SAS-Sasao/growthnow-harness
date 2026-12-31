@@ -44,6 +44,7 @@ import id_shapes
 
 import source_yaml as yaml
 
+import line_breaks as _lb
 import org_layout as _org
 from naming import external_if
 import people as _people
@@ -2828,6 +2829,211 @@ def _ar_short(a: dict) -> str:
     return nid(norm(a.get("label")) or "アーキテクチャの決め事", a.get("id"))
 
 
+def _org_svg_parts(kind: str, v, w: float) -> list[tuple[str, str]]:
+    """箱の行を「・」の切れ目で詰める（呼び名や組の名前を語の途中で折らない）。名前はそのまま。"""
+    words = v if kind == "members" else v.split("・") if kind == "title" else [v]
+    size = 11 if kind in ("name", "title") else 9.5
+    out, cur = [], ""
+    for i, m in enumerate(words):
+        cand = f"{cur}・{m}" if cur else m
+        if cur and _tw(cand, size) > w - 12:
+            out.append((kind, cur + ("・" if kind == "title" else "")))
+            cur = m
+        else:
+            cur = cand
+    return out + [(kind, cur)]
+
+
+def _org_svg_box(f: Fig, side: str, lines: list[tuple], x: float, y: float, w: float, h: float, *, strong: bool, box: dict) -> None:
+    """体制図の 1 つの箱（名前と組の名前は太字の主、ほかは小さく灰色）。1 人の箱に短い呼び名があれば、全文の役割は title に置く。"""
+    p, tbd = (box["people"] or [{}])[0], box["tbd"]   # まとめた箱は人を持たない
+    for kind, v in lines:
+        if kind in ("name", "title"):
+            f.note_long(v, w - 12, 11, p.get("id"))
+    col = WARN if tbd else AC if strong else BD
+    href = f"#id-{p['id']}" if p.get("id") else ""
+    f.add(f'<g class="org-box" data-side="{esc(side)}">' + (f'<a href="{esc(href)}">' if href else ""))
+    if len(box["people"]) == 1 and norm(p.get("label")) and norm(p.get("role")) != norm(p.get("label")):
+        f.add(f"<title>{esc(reader(p.get('role')))}</title>")
+    f.add(rect(x, y, w, h, fill=BG2, stroke=col, dash=tbd, sw=1.8 if strong else 1.3))
+    cy = y + (h - _org_svg_h(lines, w) + 12) / 2
+    for kind, txt in (p_ for kind, v in lines for p_ in _org_svg_parts(kind, v, w)):
+        main = kind in ("name", "title")
+        cy += f.text(x + w / 2, cy, txt, size=11 if main else 9.5, weight=600 if main else 400, fill=T if main else M,
+                     width=w - 12, anchor="middle", link=False)
+    if href:
+        f.add("</a>")
+    if tbd:
+        f.add(tag(x + w - 4, y - 12, "TBD"))
+    f.add("</g>")
+
+
+def _org_svg_h(lines: list[tuple], w: float) -> float:
+    return sum(text_h(txt, w - 12, 11 if kind in ("name", "title") else 9.5)
+               for k, v in lines for kind, txt in _org_svg_parts(k, v, w)) + 12
+
+
+def _org_line(f: Fig, x1: float, y1: float, x2: float, y2: float) -> None:
+    f.add(f'<path class="org-line" d="M{x1:.1f},{y1:.1f} L{x2:.1f},{y2:.1f}" fill="none" stroke="{T}" stroke-width="1.3"/>')
+
+
+def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
+    """1 枚の組織図（スライドと同じ形: 左右の枠に 決める人 → 窓口・PM → 担当の組を線でつなぎ、社外の枠は右）。使った下端を返す。"""
+    import kickoff
+    right = [(name, boxes, False) for name, boxes in chart["ext"]]
+    unsided = [s for s in shs if _org.side_of(s) == _org.UNSIDED]   # 所属（side）の無い人は推さずに右の帯の最後に置く（独立レビュー T2）
+    if unsided:
+        right.append((_org.UNSIDED, [{"id": f"u{s.get('id')}", "title": _org.role_of(s), "people": [s],
+                                      "level": 2, "tbd": False, "same_as": None} for s in unsided], True))
+    sides = chart["sides"]
+    n = max(len(sides), 1)
+    ext_w, sep = (190.0, 20.0) if right else (0.0, 0.0)
+    gap = 76.0 if right else 100.0
+    col_w = (W - ext_w - sep - gap * (n - 1)) / n
+    top, head, lv_gap = 36.0, 36.0, 32.0
+
+    def count(boxes: list) -> int:
+        """枠の見出しの人数は、枠の中の箱の人数（2 つの箱にいる人は 1 度だけ数える）。"""
+        return _org.heads(list({str(p.get("id")): p for b in boxes for p in [*b["people"], *b.get("folded", [])]}.values()))
+
+    def min_w(boxes: list) -> float:
+        """箱の幅の下限: 人の名前と組の名前の文節が途中で折れない幅。"""
+        words = [v for b in boxes for kind, v in _org.org_box_text(b) if kind == "name"]
+        words += [u.strip() for b in boxes for kind, v in _org.org_box_text(b) if kind == "title" for u in _lb.raw_units(v)]
+        return max([80.0] + [_tw(w, 11) + 18 for w in words])
+
+    fit = lambda row: max(1, int((col_w - 20 + 10) // (min_w(row) + 10)))   # 1 行に並ぶ箱の数
+    upper = {(k, lv): fit(row) for k, (_, levels) in enumerate(sides) for lv, row in enumerate(levels[:2]) if row and len(row) > fit(row)}
+    if upper:   # 上の 2 段は 1 行に保つ（折ると、上下の線が下の行の箱の字を横切る）。並ばない箱は「ほか N 人」にまとめる
+        chart = _org.org_fold(chart, upper=upper, where="下の表")
+        sides = chart["sides"]
+
+    plan, need = {}, [44.0, 44.0, 60.0]
+    for k, (side, levels) in enumerate(sides):
+        for lv, row in enumerate(levels):
+            if not row:
+                continue
+            per = min(len(row), fit(row))
+            bw = min((col_w - 20 - 10 * (per - 1)) / per, max(210.0, min_w(row)) if lv < 2 or per == 1 else col_w)
+            rows = [row[i:i + per] for i in range(0, len(row), per)]
+            texts = [[_org.org_box_text(b) for b in r] for r in rows]
+            hs = [max(_org_svg_h(t, bw) for t in ts) for ts in texts]
+            plan[(k, lv)] = (rows, texts, hs, bw)
+            need[lv] = max(need[lv], sum(hs) + 10 * (len(rows) - 1) + (12 if len(rows) > 1 else 0))
+    used = [any(levels[lv] for _, levels in sides) for lv in range(3)]
+    tops, cur = [], top + head
+    for lv in range(3):
+        tops.append(cur)
+        if used[lv]:
+            cur += need[lv] + lv_gap
+    frame_h = cur - lv_gap + 14 - top if any(used) else 0
+
+    def side_lines(b: dict, un: bool) -> list[tuple]:
+        if un and not kickoff.has_name(b["people"][0]) and not isinstance(b["people"][0].get("count"), int):
+            return [("title", b["title"]), ("sub", "・".join(v for v in ("名前は未確認", _org.dept_of(b["people"][0])) if v))]
+        return _org.org_box_text(b)
+
+    right_hs = [[_org_svg_h(side_lines(b, un), ext_w - 20) for b in bs] for _, bs, un in right]
+    needs = [36 + sum(hs) + 6 * (len(hs) - 1) for hs in right_hs]
+    frame_h = max(frame_h, sum(needs) + 12 * max(len(right) - 1, 0))
+
+    def frame(name: str, x: float, y: float, w: float, h: float, title: str) -> None:
+        tint = {"開発側": AC, "発注元の取引先": INFO, "関係する外部": M}.get(name, T)
+        f.add(rect(x, y, w, h, fill=f"color-mix(in srgb,{tint} 5%,{BG})", stroke=BD, rx=10))
+        f.text(x + 10, y + 7, title, size=11.5, weight=700, fill=tint)
+
+    pos: dict[str, tuple] = {}
+    for k, (side, levels) in enumerate(sides):
+        x0 = k * (col_w + gap)
+        frame(side, x0, top, col_w, frame_h, f"{side}（{count([b for row in levels for b in row])}）")
+        prev, below = [], set()
+        for lv, row in enumerate(levels):
+            if not row:
+                continue
+            rows, texts, hs, bw = plan[(k, lv)]
+            grp = len(rows) > 1
+            yy = tops[lv] + (6 if grp else 0)
+            placed = []
+            if grp:
+                f.add(rect(x0 + 6, tops[lv], col_w - 12, need[lv], fill="none", stroke=BD, rx=8))
+                placed.append((f"grp{k}_{lv}", x0 + col_w / 2, tops[lv], need[lv]))
+            for r, ts, hh in zip(rows, texts, hs):
+                hh = hh if grp else need[lv]   # 同じ段の箱は左右で高さをそろえる
+                bx = x0 + (col_w - (bw * len(r) + 10 * (len(r) - 1))) / 2
+                for b, lines in zip(r, ts):
+                    _org_svg_box(f, side, lines, bx, yy, bw, hh, strong=lv == 0, box=b)
+                    pos[b["id"]] = (bx, yy, bw, hh)
+                    if not grp:
+                        placed.append((b["id"], bx + bw / 2, yy, hh))
+                    bx += bw + 10
+                yy += hh + 10
+            ids = [b["id"] for b in row]
+            if prev:
+                main = next((i for i in prev if i in chart["pm"]), prev[0])
+                for up in [main] + [i for i in prev if i != main and i not in below]:   # 上から線の来ない箱も下の段へつなぐ
+                    px, py, pw, ph = pos[up]
+                    px, pb = px + pw / 2, py + ph
+                    bus = tops[lv] - lv_gap / 2
+                    _org_line(f, px, pb, px, bus)
+                    xs = [px] + [c[1] for c in placed]
+                    _org_line(f, min(xs), bus, max(xs), bus)
+                    for _, cx, cy, _h in placed:
+                        _org_line(f, cx, bus, cx, cy)
+                below = set(ids)
+            prev = ids
+    if right:
+        x0 = W - ext_w
+        y = top
+        avail = frame_h - 12 * (len(right) - 1)
+        if max(needs) <= avail / len(right):   # どの枠も入るなら同じ高さ。そうでなければ人数の多い枠に高さを回す
+            heights = [avail / len(right)] * len(right)
+        else:
+            heights = [n_ + max(avail - sum(needs), 0) / len(right) for n_ in needs]
+        for (name, boxes, un), fh, hs in zip(right, heights, right_hs):
+            frame(name, x0, y, ext_w, fh, f"{name}（{len(boxes) if un else count(boxes)}）")
+            by = y + 28 + max((fh - 36 - sum(hs) - 6 * (len(boxes) - 1)) / 2, 0)
+            for b, hh in zip(boxes, hs):
+                _org_svg_box(f, name, side_lines(b, un), x0 + 10, by, ext_w - 20, hh, strong=False, box=b)
+                by += hh + 6
+            y += fh + 12
+
+    def link(a: str, b: str, label: str) -> None:
+        if a not in pos or b not in pos:
+            return
+        ax, ay, aw, ah = pos[a]
+        bx, _, _, _ = pos[b]
+        yy = ay + ah / 2
+        f.arrow([(ax + aw, yy), (bx, yy)], color=AC, marker="aA", both=True)
+        f.text(col_w + gap / 2, yy - 16, label, size=10, fill=M, anchor="middle")
+
+    mids = chart["mids"]
+    if len(sides) >= 2 and sides[0][0] in mids and sides[1][0] in mids:
+        link(mids[sides[0][0]][0], mids[sides[1][0]][0], "問合せ・回答")
+    if chart["boss"] and [s for s, _ in sides][:2] == list(_org.INNER_SIDES):
+        link(*chart["boss_ids"], chart["boss"])
+    return top + max(frame_h, 0)
+
+
+def _org_svg_rows(f: Fig, chart: dict, y: float, W: float) -> float:
+    """組ごとの名前と部署（箱に出さない細目）。使った下端を返す。"""
+    rows = _org.org_detail_rows(chart)
+    if not rows:
+        return y
+    f.text(0, y, f"組ごとの名前と部署（{len(rows)}）", size=11.5, weight=700)
+    y += 22
+    cols = [(10, 110), (130, 230), (370, 120), (500, 230), (740, W - 750)]
+    for v, (x, w) in zip(("側", "組", "名前か人数", "部署", "役割"), cols):
+        f.text(x, y, v, size=10, weight=700, fill=M)
+    y += 18
+    for r in rows:
+        hh = max(text_h(v, w, 10) for v, (_, w) in zip(r, cols)) + 10
+        f.add(rect(0, y, W, hh, fill="none", stroke=BD, rx=4))
+        for v, (x, w) in zip(r, cols):
+            f.text(x, y + 5, v, size=10, width=w)
+        y += hh + 4
+    return y + 10
+
+
 def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
     st = data.get("stakeholders")
     shs = _items(st)
@@ -2836,65 +3042,18 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
     idx = _sh_index(data)
     f = Fig("org", doc_id)
     W = 980
-    groups: dict[str, list[dict]] = {}
-    for sh in shs:
-        groups.setdefault(_org.side_of(sh), []).append(sh)   # 体制図は推さない
-    col_def = [("発注元", 0, 470, 2), ("開発側", 492, 220, 1), ("発注元の取引先", 734, 246, 1), ("関係する外部", 734, 246, 1),
-               (_org.UNSIDED, 734, 246, 1)]   # 所属（side）の無い人は推さずに右の帯の最後に置く（独立レビュー T2）
-    pos: dict[str, tuple[float, float, float, float]] = {}
     f.text(0, 4, "体制図（ステークホルダーと会議体）", size=14, weight=700)
-    ybot = 0.0
-    y_right = 36.0
-    for name, x, w, ncol in col_def:
-        items = groups.get(name, [])
-        if not items:
-            continue
-        y = y_right if x == 734 else 36
-        items = sorted(items, key=lambda s: (0 if re.search(r"経営|決裁", str(s.get("role"))) else
-                                             1 if re.search(r"窓口|PM", str(s.get("role"))) else 2))
-        bw = (w - 16 - (ncol - 1) * 8) / ncol
-
-        import kickoff
-
-        def main_of(sh: dict) -> str:   # 箱の主: 名前（参画者の表の name）。名前が無ければ役割
-            if kickoff.has_name(sh):
-                return str(sh.get("name")).strip()
-            return nid(_role_short(sh), sh.get("id"))
-
-        def sub_of(sh: dict) -> str:   # 2 行目（小さく）: 名前があれば役割、無ければ「名前は未確認」（集まりは人数）。部署を添える
-            cnt = f"{sh.get('count')} 人" if isinstance(sh.get("count"), int) else ""
-            dept = "部署 TBD" if is_tbd(sh.get("dept")) else norm(sh.get("dept"))
-            head = _role_short(sh) if kickoff.has_name(sh) else "" if kickoff.is_group(sh) else "名前は未確認"
-            return "・".join(v for v in (head, dept, cnt) if v)
-
-        rows = [items[i:i + ncol] for i in range(0, len(items), ncol)]
-        rh = [max(box_need(main_of(s), bw, size=10, sub=sub_of(s), lpad=24) for s in r) + 2
-              for r in rows]
-        h = 30 + sum(r + 10 for r in rh) + 4
-        tint = {"開発側": AC, "発注元の取引先": INFO, "関係する外部": M}.get(name, T)
-        f.add(rect(x, y, w, h, fill=f"color-mix(in srgb,{tint} 5%,{BG})", stroke=BD, rx=10))
-        f.text(x + 10, y + 7, f"{name}（{len(items)}）", size=11.5, weight=700, fill=tint)
-        by = y + 30
-        for r, hh in zip(rows, rh):
-            for i, sh in enumerate(r):
-                bx = x + 8 + i * (bw + 8)
-                key = bool(re.search(r"経営|決裁|窓口|PM", str(sh.get("role"))))
-                ext = name in EXT_SIDES
-                f.box(bx, by, bw, hh, main_of(sh), sub=sub_of(sh), size=10, weight=600,
-                      shadow=False, href=f"#id-{sh.get('id')}", stroke=AC if key else BD, fill=BG2, lpad=24,
-                      title=full_of(sh, "role") if norm(sh.get("label")) else None)
-                f.add(glyph("user_ext" if ext else "user", bx + 6, by + hh / 2 - 8, 16, AC if key else M))
-                pos[str(sh.get("id"))] = (bx, by, bw, hh)
-            by += hh + 10
-        ybot = max(ybot, y + h)
-        if x == 734:
-            y_right = y + h + 14
-    # 上下の関係（reports_to がある行だけ。同じ列の中だけ線を引く）
-    for sh in shs:
-        up = norm(sh.get("reports_to"))
-        if up in pos and str(sh.get("id")) in pos:
-            a, b = pos[str(sh.get("id"))], pos[up]
-            f.arrow([(a[0] + a[2] / 2, a[1]), (b[0] + b[2] / 2, b[1] + b[3] + 1)], color=T)
+    chart = _org.org_chart(shs, (data.get("plan") or {}).get("team"), _as_list((st or {}).get("meetings")))
+    ybot = _org_svg_chart(f, chart, shs, W)
+    for side, ps in chart["others"].items():
+        ybot += 8
+        ybot += f.text(0, ybot, f"このほかの{side}の利用者: " + "・".join(_org.role_of(p) for p in ps), size=10, fill=M, width=W)
+    outside = sum(len(ps) for side, ps in chart["outside"].items() if side != _org.UNSIDED)   # 所属の無い人は右の帯の箱
+    if outside:
+        ybot += 8
+        ybot += f.text(0, ybot, f"組に入っていない役割: {outside} つ（下の表）", size=10, fill=M, width=W)
+    ybot = _org_svg_rows(f, chart, ybot + 18, W)
+    y_right = ybot
     y = max(ybot, y_right) + 18
     # やり取り（communication）: 誰から → 誰へ を 1 行ずつ（線を図の上に這わせない）
     comms = [c for c in _as_list((st or {}).get("communication")) if isinstance(c, dict)]
@@ -2942,10 +3101,10 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
             f.text(186, y + 8, norm(m.get("frequency")), size=9.5, fill=M, width=110)
             y += hh + 6
     H = y + 8
-    H += f.legend(0, H, [("glyph:user", "社内の人"), ("glyph:user_ext", "社外の人"), ("box", "ステークホルダー"),
-                         ("line", "上下の関係（reports_to があるときだけ）"), ("fill:" + AC, "やり取りの向き")], width=W)
+    H += f.legend(0, H, [("box", "人の名前か、組の名前と人数"), ("line", "上下の関係（決める人・窓口と PM・担当の組）"),
+                         ("fill:" + AC, "やり取りの向き")], width=W)
     notes = ["区画は参画者の表の所属（side）のとおり。書かれていない人は推さずに「所属が未記入」に置いた。"
-             "上下の関係の記載が無いため線を引いていない（推して足さない）。"
+             "線は PJ 計画の体制の役割を、決める人・窓口と PM・担当の組の順につないだ。"
              "やり取りは誰から誰へを 1 行ずつ並べた（つながりの線はステークホルダーの関係図にある）"]
     return f.wrap(W, H, f"体制図。ステークホルダー {len(shs)} 人（役割）を発注元・開発側・発注元の取引先・関係する外部に分け、"
                   f"やり取り {len(comms)} 本と会議体 {len(mts)} 個を示す。", purpose=purpose, detail=detail,

@@ -1,0 +1,181 @@
+"""「出典と生成」に、この文書の項目が、どの要件・どの問合せで決まったかを出す（554）。
+
+1 行 = 項目 1 つ × 決めた所 1 つ。番号だけにせず概要を添える。概要の無い問合せは「概要なし」（問いの文を代わりにしない）。
+社内のみの問合せ（answer_by: 内部）は客先の本に出さない。紐づけの無い項目は「紐づけなし」と、使う機能を示す。
+Excel は業務ごとの基本設計書とシステム要件定義書、HTML は同じ 2 種の文書の頁の末尾（閉じておき、印刷では開く）。"""
+import copy
+import pathlib
+import sys
+
+import pytest
+import yaml
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
+import design_books as DB  # noqa: E402
+import origins as OR  # noqa: E402
+import req_sheet  # noqa: E402
+
+BUSINESS = {
+    "processes": [{"id": "BP-05", "name": "締め・請求", "inquiry": ["INQ-002"]}],
+    "items": [{"id": "BR-014", "title": "締めて請求書を発行する", "process": "BP-05"}],
+}
+REQUIREMENTS = {
+    "items": [{"id": "FN-025", "name": "締め", "kind": "機能", "br": ["BR-014"], "inquiry": ["INQ-003", "INQ-004", "INQ-900"],
+               "description": "締め日に請求対象を区切る。残りは次の締めに回す"}],
+    "screens": [{"id": "SC-12", "name": "締めの確認", "purpose": "締めの結果を確かめる。取り消せる", "functions": ["FN-025"], "inquiry": []}],
+}
+INQUIRIES = {"items": [
+    {"id": "INQ-002", "status": "反映済", "question": "締め日はいつですか", "summary": "締め日は医療機関ごとに持つ",
+     "answer": {"text": "はい", "answered_on": "2027-04-16"}},
+    {"id": "INQ-003", "status": "仮置き", "question": "土曜はどうしますか", "summary": "土曜なら 17 時から締める",
+     "answer": {"text": "A", "answered_on": "2026-12-24"}},
+    {"id": "INQ-004", "status": "下書き", "question": "問いの文は概要の代わりにしない", "answer": {}},
+    {"id": "INQ-900", "status": "回答済", "answer_by": "内部", "question": "社内の問い", "summary": "社内だけの概要",
+     "answer": {"text": "はい", "answered_on": "2027-01-05"}},
+]}
+
+
+def _root(tmp_path, inquiries=INQUIRIES) -> pathlib.Path:
+    root = tmp_path / "p"
+    for rel, data in {"docs/01-requirements/02-business/business-requirements.yaml": BUSINESS,
+                      "docs/01-requirements/03-system/functional-requirements.yaml": REQUIREMENTS,
+                      "docs/01-requirements/shared/inquiries.yaml": inquiries}.items():
+        p = root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    return root
+
+
+def _data(inquiries=INQUIRIES) -> dict:
+    return {"business-requirements": copy.deepcopy(BUSINESS), "functional-requirements": copy.deepcopy(REQUIREMENTS),
+            "inquiries": copy.deepcopy(inquiries)}
+
+
+def _rows(ws) -> list[list[str]]:
+    """「どこで決まったか」の表の見出しより下の行。"""
+    head = next(r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "この文書の章")
+    return [[str(ws.cell(r, c).value or "") for c in range(1, 7)] for r in range(head + 1, ws.max_row + 1)]
+
+
+def _requirements_sheet(tmp_path, data=None):
+    openpyxl = pytest.importorskip("openpyxl")
+    out = tmp_path / "r02.xlsx"
+    req_sheet.build(data or _data(), out, "2027-01-01")
+    return openpyxl.load_workbook(out)["出典と生成"]
+
+
+# ---------------------------------------------------------------- 行の中身
+def test_システム要件定義書は_項目ごとに_要件と問合せを_1_行ずつ出す(tmp_path):
+    ws = _requirements_sheet(tmp_path)
+    assert [ws.cell(1, 1).value, ws.cell(3, 1).value] == ["出典", "更新日: 2027-01-01。"]     # 今の 3 行は残す
+    texts = [str(ws.cell(r, 1).value or "") for r in range(1, 8)]
+    assert "どこで決まったか" in texts
+    assert [t for t in texts if t.startswith("この文書の項目 2 件が、どの要件・どの問合せで決まったかを示す。")]
+    head = next(r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "この文書の章")
+    assert [ws.cell(head, c).value for c in range(1, 7)] == ["この文書の章", "項目", "決まった所", "ID", "概要", "決まった日"]
+    rows = _rows(ws)
+    fn = [r for r in rows if r[1] == "締め"]
+    assert [r[3] for r in fn] == ["BR-014", "INQ-003", "INQ-004"]
+    assert fn[0][2:] == ["業務要件定義書\n3-1 業務要件", "BR-014", "締めて請求書を発行する", "—"]
+    assert fn[1][2:] == ["問合せ一覧", "INQ-003", "土曜なら 17 時から締める", "2026-12-24\n（仮置き。回答待ち）"]
+    assert fn[2][4:] == ["概要なし", "回答待ち"]
+    assert {r[0] for r in fn} == {"機能要件"}
+
+
+def test_社内のみの問合せは_客先の本に出さない(tmp_path):
+    ws = _requirements_sheet(tmp_path)
+    cells = "\n".join(str(c.value or "") for row in ws.iter_rows() for c in row)
+    assert "INQ-900" not in cells and "社内だけの概要" not in cells
+    html = OR.html(OR.requirement_items(_data()))
+    assert "INQ-900" not in html and "社内だけの概要" not in html
+
+
+def test_問いの文は概要の代わりにしない(tmp_path):
+    cells = "\n".join(str(c.value or "") for row in _requirements_sheet(tmp_path).iter_rows() for c in row)
+    assert "問いの文は概要の代わりにしない" not in cells
+
+
+def test_紐づけの無い項目は_紐づけなしと使う機能を出す(tmp_path):
+    ws = _requirements_sheet(tmp_path)
+    sc = [r for r in _rows(ws) if r[1] == "締めの確認"]
+    assert sc == [["画面一覧", "締めの確認", "紐づけなし", "—", "使う機能: 締め", "—"]]
+    lead = "\n".join(str(ws.cell(r, 1).value or "") for r in range(1, 8)).replace("\n", "")
+    assert "要件・問合せに直接ひも付かない項目は 1 件（画面一覧）で、「紐づけなし」と書き、使う機能を示す。" in lead
+
+
+# ---------------------------------------------------------------- 形
+def test_項目の列は全部の行に書き_2_行目からは薄い字_紙は横(tmp_path):
+    import doc_layout as DL
+    import doc_style as ST
+    ws = _requirements_sheet(tmp_path)
+    head = next(r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "この文書の章")
+    first, second = ws.cell(head + 1, 2), ws.cell(head + 2, 2)
+    assert first.value == second.value == "締め" and first.font.b and not second.font.b
+    assert ST.is_repeat(second) and ST.is_repeat(ws.cell(head + 2, 1)) and not ST.is_repeat(first)
+    assert ws.page_setup.orientation == "landscape"
+    assert ws.print_title_rows.replace("$", "") == f"{head}:{head}"
+    assert ws.auto_filter.ref.startswith(f"A{head}:F")
+    assert DL.line_gaps(ws) == []
+
+
+def test_表の無い本の出典は_今までどおり縦の_3_行():
+    openpyxl = pytest.importorskip("openpyxl")
+    import render_forms
+    wb = openpyxl.Workbook()
+    ws = render_forms.source_sheet(wb, "本表は試しである。", {"date": "2027-01-01", "revisions": None})
+    assert ws.max_row == 3 and ws.page_setup.orientation == "portrait"
+
+
+# ---------------------------------------------------------------- 業務ごとの基本設計書
+def test_基本設計書の項目は_業務の全体と_機能と_画面と_データ(tmp_path):
+    m = DB.Model(_root(tmp_path))
+    g = {"id": "BP-05", "bp": "BP-05", "name": "締め・請求", "functions": ["FN-025"], "screens": ["SC-12"],
+         "reports": [], "batches": [], "interfaces": []}
+    labels = {"業務の概要": "2. 業務の概要", "機能": "4. 機能", "画面": "6. 画面", "データ": "10. データ"}
+    items = OR.design_items(m, g, labels, [("請求ヘッダ", {"FN-025": "CR"})])
+    got = [(chapter, name, [r[1] for r in rows]) for chapter, name, rows in items]
+    assert got == [("2. 業務の概要", "締め・請求（業務の全体）", ["BR-014", "INQ-002"]),
+                   ("4. 機能", "締め", ["FN-025", "BR-014", "INQ-003", "INQ-004"]),
+                   ("6. 画面", "締めの確認", ["SC-12"]),
+                   ("10. データ", "請求ヘッダ", ["—"])]
+    assert items[1][2][0] == ("システム要件定義書\n機能要件", "FN-025", "締め日に請求対象を区切る", "—")
+    assert items[2][2][0] == ("システム要件定義書\n画面一覧", "SC-12", "締めの結果を確かめる", "—")
+    assert items[3][2][0] == ("紐づけなし", "—", "使う機能: 締め", "—")
+
+
+# ---------------------------------------------------------------- HTML
+def test_HTML_の表は閉じておき_印刷では開く():
+    html = OR.html(OR.requirement_items(_data()))
+    assert html.startswith("<details") and "<details open" not in html and "どこで決まったか" in html
+    assert "INQ-003" in html and "概要なし" in html
+    import render
+    assert "beforeprint" in render.JS and "details.origins" in render.JS
+
+
+def test_HTML_の頁に足すのは_システム要件定義書と基本設計書だけ():
+    assert OR.on_page({"xlsx": "req"}) and OR.on_page({"each": {"of": "businesses"}})
+    assert not OR.on_page({"xlsx": "design"}) and not OR.on_page({"each": {"of": "functions"}}) and not OR.on_page({})
+
+
+def test_システム要件定義書の頁は_末尾に表を足す():
+    import render
+    d = {"id": "DOC-R02", "name": "システム要件定義書", "xlsx": "req", "parts": []}
+    page = render.document_html(d, {}, {}, set(), {}, "v1", "2027-01-01", data=_data(), revs=[])
+    assert page.index('id="revisions"') < page.index('<details class="origins"')
+    assert "INQ-003" in page and "INQ-900" not in page
+    other = render.document_html({"id": "DOC-R04", "name": "データモデル", "parts": []}, {}, {}, set(), {}, "v1", "2027-01-01", data=_data())
+    assert "origins" not in other
+
+
+# ---------------------------------------------------------------- 概要の欄
+def test_概要の欄は_文書の問合せの表に列を足さない():
+    import render
+    text = render.body_html("docs/01-requirements/shared/inquiries.yaml", copy.deepcopy(INQUIRIES))
+    assert "締め日は医療機関ごとに持つ" not in text and "記載概要" not in text
+
+
+def test_概要の足し忘れは検査が知らせる(tmp_path):
+    import spec_check as SC
+    gaps = SC.inquiry_summary_gaps(INQUIRIES["items"])
+    assert gaps == ["INQ-004"]                                     # 社内のみの行は見ない
+    assert SC.inquiry_summary_gaps([{**r, "summary": "x"} for r in INQUIRIES["items"]]) == []

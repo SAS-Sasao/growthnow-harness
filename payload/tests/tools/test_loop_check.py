@@ -331,6 +331,18 @@ def test_理由が空の行は理由に数えない(built):
     assert codes(LC.check(built, "main"), "notice") == ["DL7"]
 
 
+def test_DL7_は実装のコミットごとに見る(built):
+    """1 つのコミットに理由があっても、ほかのコミットの理由にはならない。"""
+    shas = []
+    for i in range(3):
+        green(built, f"refactor: 拒む条件を直す {i}", REFACTOR + f"# {i}\n")
+        shas.append(git(built, "rev-parse", "HEAD").strip()[:7])
+    commit(built, "refactor: 名前だけを直す", {"src/app/access.py": REFACTOR}, "仕様を変えない理由: 名前だけを直した")
+    res = LC.check(built, "main")
+    assert [i["where"] for i in res["items"] if i["code"] == "DL7"] == shas
+    assert codes(res, "notice") == ["DL7"] * 3 and codes(res) == [] and res["ok"]
+
+
 @pytest.mark.parametrize("title", ["feat: 緑 UT-702", "feat: 緑 シナリオ「止めた利用者はログインできない」"])
 def test_凍結した_UT_かシナリオを題に書いた実装は_それが理由になる(built, title):
     green(built, title, REFACTOR)

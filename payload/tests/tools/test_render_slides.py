@@ -1038,22 +1038,19 @@ def test_体制図で窓口の無い側は_PM_へつなぎ_文も窓口と_PM_�
 
 def test_体制図は_1_枚に全部出るとき続く枚も案内も出さず_名前だけ出ているときの案内は部署だけを言う(tmp_path):
     """続く枚と案内は、1 枚目で出し切れない物があるときだけ。案内は送った中身だけを言う（名前が全部出ていれば「名前」と言わない）。"""
-    rows = [("発注元",) + CUST[i] + ([SHORT[i]],) for i in range(4)] + [("開発側",) + DEV[i] + ([SHORT[8 + i]],) for i in (1, 4, 5)]
-    root, items = _org_root(tmp_path, rows, "seven")
-    prs, texts = _org_ok(_org_deck(tmp_path, root, "seven.pptx"), items)
-    assert set(texts) == {1}, sorted(texts)   # 7 人: 1 枚に名前も部署も入る
-    assert not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
     rows = [("発注元",) + c + ([SHORT[i]],) for i, c in enumerate(CUST)] + [("開発側",) + d + ([SHORT[8 + i]],) for i, d in enumerate(DEV)]
-    root, items = _org_root(tmp_path, rows)
+    none = [(sd, role, "", names) for sd, role, _, names in rows]   # 部署が無ければ、1 枚に全部出る
+    root, items = _org_root(tmp_path, none, "full")
+    prs, texts = _org_ok(_org_deck(tmp_path, root, "full.pptx"), items)
+    assert len(prs.slides) == 1 and not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
+    root, items = _org_root(tmp_path, rows)   # 16 人: 名前は 1 枚目に全部出て、部署は続く枚
     prs, texts = _org_ok(_org_deck(tmp_path, root), items)
     first = " ".join(p for b in texts[1] for p in b)
-    for it in items:   # 16 人: 名前は 1 枚目に全部出る
+    for it in items:
         assert it["name"] in first
+    assert len(prs.slides) > 1
     guide = [x.text_frame.text for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
-    if len(texts) > 1:   # 部署を続く枚に送ったときの案内は、部署だけを言う
-        assert guide and "部署" in guide[0] and "名前" not in guide[0], guide
-    else:
-        assert not guide
+    assert guide and "部署" in guide[0] and "名前" not in guide[0], guide
 
 
 def test_体制図は担当だけの側も空の枠にしない_3_つの側(tmp_path):

@@ -929,3 +929,11 @@ def test_機能要件を足したら_前の注のスライドは作り直しに�
     assert not [r for r in rs.stale_reasons(root, out, mapping, template=tpl) if "原本" in r]
     _write_fr(root, FN)
     assert [r for r in rs.stale_reasons(root, out, mapping, template=tpl) if FR_REL in r]
+
+
+def test_スライドの_ほかの段階から入る矢印も_遷移の名前の図形にする(tmp_path):
+    prs, path = _deck(tmp_path, doc(CASES["段階をまたぐ"]))
+    names = [x.name for x in list(prs.slides)[2].shapes]
+    assert "遷移:取り消し→返金済" in names and "遷移:一部出荷→返品確定" in names
+    assert not [n for n in names if n.startswith("入口→") and n != "入口→出荷確定"]   # 「入口」は左端の「段階 n から」の矢印だけ
+    assert rs.check_pptx(path, toc=False) == []

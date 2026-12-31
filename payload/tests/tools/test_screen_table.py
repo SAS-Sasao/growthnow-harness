@@ -178,7 +178,7 @@ def assert_fits(path):
             assert bottom <= rs.TABLE_ROOM, f"{s.shapes.title.text}: 表が下の帯に掛かる"
             below = [x for x in tables[k + 1:] if x.left < tb.left + tb.width and tb.left < x.left + x.width]
             assert all(x.top >= bottom for x in below), f"{s.shapes.title.text}: 表が重なる"
-    assert [x for x in rs.check_pptx(path, toc=False) if x.get("fatal") or "字" in x["kind"] or "重なる" in x["kind"]] == []
+    assert [x for x in rs.check_pptx(path, toc=False) if x.get("fatal") or "字" in x["kind"] or "重なる" in x["kind"] or "はみ出す" in x["kind"]] == []   # render.py が止める崩れ
 
 
 # ---------------------------------------------------------------- 形

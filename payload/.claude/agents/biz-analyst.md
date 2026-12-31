@@ -31,6 +31,7 @@ color: cyan
   - **誰が（`actor`）は、RFP に書いてあればそこから取る**（RFP 項目一覧の `who`、無ければ RFP の本文）。取った手順には出典 `source: [RFP-NNN]` を付ける。人は RFP の言葉に当たる SH の ID にする（無ければ stakeholder-analyst に SH の追加を頼む）。外部のシステムで ID が無いものは RFP の名前のまま書いてよい。RFP・議事録・問合せの回答のどれにも書いていない担当は推さず `TBD` にし、問合せの候補にする
   - 各手順に、誰が（`actor`: SH の ID、システムなら AR か外部のシステムの ID・名前）・何で（`means`: manual・screen・auto・external・paper・phone・fax・email）・どの機能か（`fn`: screen と auto のとき FN の ID）を書く。人が画面で操作する手順は actor を人にして means を screen にする（人とシステムのどちらがやるかを曖昧にしない）
   - 分かれ目は `kind: decision` にし、問いと出口の条件（`branch: [{when, to}]`）を 2 本以上書く。差し戻しも `to` で前の手順を指す
+  - 状態を持つ対象の `states` には、普段の流れの並び（`main_path`）と、矢印の短い字（`transitions[].label`。「きっかけ［条件］」で 30 字まで）も書く。無いと図は推した並びと長い字で出る（spec_check の P3 が知らせる。形は `schemas.md` の「状態遷移図」）
   - 分からない分かれ目・担当は推測で作らず `TBD` にし、問合せの候補にする
 - **業務全体図（DOC-R01 の 3 章の最初の図）に要る分を書く**（形は `schemas.md` の「業務全体図」）。作るシステムの呼び名（`overview.system`）、社外の相手と渡すもの（`overview.links`。注文・請求書・納品する物など。手順や外部IF から分からないものだけ）、担当の場所と違う拠点（`processes[].places`）。日々の業務でないもの（移行など）は `on_overview: false` と理由。渡すものが分からなければ推して書かず、問合せの候補にする
 - 図の箱になる行（手順・AR・SH・会議・リスク・WBS など）で文が 20 字を超えるときは、図に出す短い名前 `label`（20 字まで）も書く。全文は元の項目に残す（図では文字を切らない。長い文は図が読みにくくなる）

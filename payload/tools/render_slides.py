@@ -61,6 +61,7 @@ import inquiries as INQ  # noqa: E402  （内部の問合せは客先向けの�
 import line_breaks as LB  # noqa: E402  （文節の区切りで改行の位置を決める。オーナー指摘 115）
 import slide_points as SP  # noqa: E402  （冒頭の文に出す、その 1 枚の要点の文）
 import source_yaml as yaml  # noqa: E402
+import state_fig as STF  # noqa: E402  （状態遷移図の組み立てと配置。HTML と同じ）
 import tailor  # noqa: E402  （社内向けの文書を Pages に出すと決めたか。表紙の札）
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -6603,144 +6604,116 @@ def r_screens(deck, root, sec):
                 note="凡例: 行き先の画面の（推定）は、遷移先の記載が無く画面の種類から推したもの")
 
 
-# ---------------------------------------------------------------- 状態の遷移（判断のひし形と出口の条件）
-def state_model(bp):
-    """BP の states（order・transitions）を読む。transitions の decision（判断の問い）が同じ from の行は 1 つのひし形にまとめ、出口に when。
-    返す: (状態の並び, 遷移 [{from, to, label, decision, by}])。"""
-    stt = bp.get("states")
-    trs = bp.get("transitions") or []
-    order = []
-    if isinstance(stt, dict):
-        order, trs = list(stt.get("order") or []), stt.get("transitions") or trs
-    elif isinstance(stt, list):
-        order = list(stt)
-    out = []
-    for t in trs:
-        if not isinstance(t, dict):
-            continue
-        out.append({"from": str(t.get("from")), "to": str(t.get("to")), "when": t.get("when"), "trigger": t.get("trigger"),
-                    "decision": t.get("decision"), "by": t.get("by")})
-        for k in ("from", "to"):
-            if str(t.get(k)) not in order:
-                order.append(str(t.get(k)))
-    # 原本に decision が無くても、同じ状態から 2 つ以上の行き先に分かれるところは判断のひし形にする（問いは「次はどれか」・推した印）
-    outs = {}
-    for t in out:
-        outs.setdefault(t["from"], []).append(t)
-    for frm, ts in outs.items():
-        if len(ts) >= 2 and not any(t.get("decision") for t in ts) and not frm.startswith("（"):
-            for t in ts:
-                t["decision"], t["derived"] = f"{frm}の次はどれか", True
-    return order, out
+# ---------------------------------------------------------------- 状態遷移図（業務の対象ごとに 1 枚。組み立てと配置は tools/state_fig.py。HTML と同じ座標）
+STATE_STYLE = {"main": dict(fill=AI_TINT, line=AI, line_w=2, bold=True), "stage": dict(fill=AI_TINT, line=AI, line_w=2),
+               "side": dict(fill=PAPER, line=MUTED), "ghost": dict(fill=PAPER, line=MUTED, dash=True)}
 
 
-def state_rows(order, trs, x, w, pt=10):
-    """状態ごとに 1 行: [状態] →（分かれるなら ◇）→ [① 条件・きっかけ / 誰が] → [次の状態]。線が交わらない形。
-    返す: [(行の高さ, 行を y に置いて図形を返す関数)]。"""
-    sw, dw, nw = Inches(2.3), Inches(0.5), Inches(2.0)
-    ex = x + sw + Inches(0.25) + dw + Inches(0.3)
-    nx = x + w - nw
-    ew = nx - Inches(0.35) - ex
-    outs = {}
-    for k, t in enumerate(trs, 1):
-        outs.setdefault(t["from"], []).append((k, t))
-    rows = []
-    for si, st in enumerate(order):
-        ts = outs.get(st) or []
-        if not ts:
-            continue
-        real_q = next((str(t["decision"]) for _, t in ts if t.get("decision") and not t.get("derived")), None)
-        exits = []
-        for k, t in ts:
-            cond = human(t.get("when") or t.get("trigger") or "条件 未記入")
-            line1 = f"{circled(k)} {cond}"
-            who = fmt_cell(named(t.get("by")))
-            lines = [line1] + ([{"t": f"誰が: {who}", "muted": True}] if who != "—" else [])
-            eh = sum(text_h(line_text(l_), ew - Inches(0.12), pt, pad=0) for l_ in lines) + Inches(0.1)
-            nh = text_h(t["to"], nw - Inches(0.12), pt, pad=Inches(0.06))
-            exits.append((k, t, lines, max(eh, nh, Inches(0.34))))
-        stext = [{"t": st, "bold": True}] + ([{"t": f"判断: {real_q}", "muted": True}] if real_q else [])
-        sh_ = max(Inches(0.42), sum(text_h(line_text(l_), sw - Inches(0.12), pt, pad=0) for l_ in stext) + Inches(0.12))
-        gap = Inches(0.06)
-        eh_tot = sum(e[3] for e in exits) + gap * (len(exits) - 1)
-        rh = max(sh_, eh_tot)
+def _state_mark(slide, kind, x, y, r, name):
+    """始まり（黒丸）・終わり（二重丸）。x・y は真ん中。"""
+    box(slide, x - r, y - r, 2 * r, 2 * r, fill=INK if kind == "start" else PAPER, line=INK, shape=MSO_SHAPE.OVAL, name=name)
+    if kind == "end":
+        box(slide, x - r // 2, y - r // 2, r, r, fill=INK, line=INK, shape=MSO_SHAPE.OVAL, name=name + "（中）")
 
-        def make(y, si=si, st=st, exits=exits, stext=stext, sh_=sh_, rh=rh, eh_tot=eh_tot, gap=gap):
-            its = []
-            sid = f"s{si}"
-            its.append({"type": "node", "id": sid, "role": f"状態:{st}", "x": x, "y": y + (rh - sh_) // 2, "w": sw, "h": sh_, "text": stext, "pt": pt,
-                        "style": "start" if st.startswith("（") else "node", "shape": "terminator" if st.startswith("（") else "round2"})
-            src = sid
-            if len(exits) >= 2:
-                did = f"d{si}"
-                its.append({"type": "node", "id": did, "role": "判断", "x": x + sw + Inches(0.25), "y": y + (rh - Inches(0.42)) // 2, "w": dw, "h": Inches(0.42),
-                            "text": "", "shape": "diamond", "style": "node"})
-                its.append({"type": "edge", "from": sid, "to": did, "from_side": "right", "to_side": "left"})
-                src = did
-            cy = y + (rh - eh_tot) // 2
-            for k, t, lines, eh in exits:
-                eid, nid = f"e{si}_{k}", f"n{si}_{k}"
-                its.append({"type": "node", "id": eid, "role": f"条件:{k}", "x": ex, "y": cy, "w": ew, "h": eh, "text": lines, "pt": pt,
-                            "style": "lane", "align": "left", "valign": "middle"})
-                its.append({"type": "node", "id": nid, "role": f"次の状態:{t['to']}", "x": nx, "y": cy + (eh - Inches(0.34)) // 2 if eh > Inches(0.34) else cy,
-                            "w": nw, "h": min(eh, max(Inches(0.34), text_h(t["to"], nw - Inches(0.12), pt, pad=Inches(0.06)))), "text": t["to"], "pt": pt,
-                            "style": "tbd" if "TBD" in t["to"] else "node", "shape": "round2"})
-                its.append({"type": "edge", "from": src, "to": eid, "from_side": "right", "to_side": "left"})
-                its.append({"type": "edge", "from": eid, "to": nid, "from_side": "right", "to_side": "left"})
-                cy += eh + gap
-            return its
-        rows.append((rh, make))
-    return rows
+
+def _state_line(slide, pts, main, name):
+    """矢印 1 本を 1 つの図形で描く（人が 1 つの物として動かせる。折れ線のコネクタは PowerPoint が描き直すと形が崩れる）。"""
+    fb = slide.shapes.build_freeform(*pts[0])
+    fb.add_line_segments(pts[1:], close=False)
+    s = fb.convert_to_shape()
+    s.name = name
+    s.fill.background()
+    s.shadow.inherit = False
+    _line_style(s, AI if main else MUTED, arrow=True, w=2.25 if main else 1.25)
+
+
+def _state_legend(slide, y, items):
+    x = MARGIN + Inches(0.05)
+
+    def word(t):
+        nonlocal x
+        w = int(Pt(SIZES["note"]) * text_width_em(t) * 1.06) + Inches(0.1)
+        textbox(slide, x, y - Inches(0.12), w, Inches(0.24), t, pt=SIZES["note"], color=MUTED, anchor=MSO_ANCHOR.MIDDLE, name="凡例")
+        x += w + Inches(0.22)
+    for kind, t in items:
+        if kind in ("start", "end"):
+            r = Inches(0.08 if kind == "start" else 0.11)
+            _state_mark(slide, kind, x + r, y, r, "凡例の印")
+            x += 2 * r + Inches(0.04)
+        else:
+            box(slide, x, y - Inches(0.09), Inches(0.32), Inches(0.18), shape=MSO_SHAPE.ROUNDED_RECTANGLE, adj=[0.25], name="凡例の箱", **STATE_STYLE[kind])
+            x += Inches(0.36)
+            if kind != "ghost":
+                _state_line(slide, [(x, y), (x + Inches(0.4), y)], kind == "main", "凡例の線")
+                x += Inches(0.44)
+        word(t)
 
 
 def r_states(deck, root, sec):
-    """業務の対象の状態の遷移（BP の states）。状態ごとに 1 行で、分かれる所は判断のひし形と出口の条件・誰が、行き先の状態。
-    行が入らなければ枚を分ける。原本に decision があれば状態の箱に「判断: 問い」、when があれば出口の条件に when を出す。"""
-    b = load_yaml(root, sec["source"]) or {}
-    found = False
-    for bp in b.get("processes", []):
-        order, trs = state_model(bp)
-        if not trs:
-            continue
-        found = True
-        stt = bp.get("states") if isinstance(bp.get("states"), dict) else {}
-        of = stt.get("of") or bp.get("subject") or bp.get("name")
-        ofs = [((x.get("states") or {}).get("of") if isinstance(x.get("states"), dict) else x.get("subject")) for x in b.get("processes", [])]
-        if ofs.count(of) > 1 and bp.get("name") and bp["name"] != of:
-            of = f"{of}（{bp['name']}の業務）"
-        n_dec = len({t["from"] for t in trs if t.get("decision")})
-        ends = [o for o in order if o not in {t["from"] for t in trs}]
-        title = f"{of}の状態: {len([o for o in order if not o.startswith('（')])} つ・遷移 {len(trs)}・分かれ目 {n_dec}"
-        deck.sub(f"{of}の状態")
-        note = "凡例: ◇ は分かれ目（出口ごとに条件・きっかけと誰が）" + \
-            ("。判断の記載が無い所の ◇ は、2 つ以上に分かれる所に置いた（推定）" if any(t.get("derived") for t in trs) else "") + ("。終わりの状態は " + "・".join(ends) if ends else "")
-        if sec.get("note"):   # 例: 遷移ごとの表（機能・条件）は Excel にある、の案内
-            note += ("" if note.endswith("。") else "。") + str(sec["note"])
-        det = f"{sec['detail']}・{bp['id']}" if sec.get("detail") else bp["id"]
-        rows = state_rows(order, trs, MARGIN, W - 2 * MARGIN)
-        room = FIG_BOTTOM - BODY_TOP
-        gap = Inches(0.14)
-        pages, cur, used = [], [], 0
-        for rh, mk in rows:
-            if cur and used + rh > room:
-                pages.append(cur)
-                cur, used = [], 0
-            cur.append((rh, mk))
-            used += rh + gap
-        if cur:
-            pages.append(cur)
-        for k, pg in enumerate(pages):
-            t_ = title if len(pages) == 1 else (f"{title}（{k + 1}/{len(pages)}）" if k == 0 else f"{of}の状態（続き {k + 1}/{len(pages)}）")
-            s_ = deck.add("図・表", t_, covers=sec.get("covers") if k == 0 else None, detail=det, note=note, source=sec.get("source_label"))
-            y = BODY_TOP
-            its = []
-            for rh, mk in pg:
-                its += mk(y)
-                y += rh + gap
-            draw_layout(s_, its)
-    if not found:
+    """業務の対象の状態遷移図。対象ごとに 1 枚（同じ対象が 2 つの業務にあれば 1 枚にまとめる）。1 枚に入らなければ全体の 1 枚と段階ごとの枚、
+    それでも入らない対象は表の枚にする（どの対象も必ず出す。遷移がまだ無い対象は箱だけ）。
+    誰が・詳しい条件・関わる機能は図に書かず、注記で Excel の「状態」のシートを指す。"""
+    global BODY_TOP
+    ms = STF.subjects(load_yaml(root, sec["source"]) or {}, say=human)
+    if not any(m["order"] for m in ms):
+        ms = []
+    first = True
+    for m in ms:
+        deck.sub(f"{m['of']}の状態")
+        ids = [p["id"] for p in m["processes"] if p["id"]]
+        det = "・".join(([sec["detail"]] if sec.get("detail") else []) + ids)
+        floor = FIG_BOTTOM - Inches(0.18)      # 凡例の線の高さ
+        for sh in STF.sheets(m, *STF.SIZE):
+            note = "。".join(x for x in (sec.get("note") or STATE_NOTE, STF.stay(m, sh).rstrip("。")) if x) + "。" if m["edges"] else None
+            keep = getattr(deck, "lead_text", None)
+            box_, top = deck.lead, BODY_TOP + Inches(0.05)
+            if box_:       # 冒頭の文は対象ごとに変える
+                deck.lead_text = STF.lead(m, sh)
+                deck.lead = (box_[0], lead_box(deck.lead_text))
+                top = sum(deck.lead) + LEAD_GAP
+            covers = sec.get("covers") if first else None
+            first = False
+            if sh["kind"] == "table":
+                body, BODY_TOP = BODY_TOP, top
+                try:
+                    paged_table(deck, STF.heading(m, sh), STF.TABLE_COLS, STF.table_cells(sh), STF.TABLE_W, detail=det, note=note, source=sec.get("source_label"),
+                                covers_of=lambda ch: covers or [])
+                finally:
+                    BODY_TOP = body
+                deck.lead, deck.lead_text = box_, keep
+                continue
+            s = deck.add("図・表", STF.heading(m, sh), covers=covers, detail=det, note=note, source=sec.get("source_label"))
+            deck.lead, deck.lead_text = box_, keep
+            draw_states(s, sh, MARGIN, top)
+            _state_legend(s, floor, STF.legend(m, sh))
+    if first:
         s = deck.add("本文", "状態の遷移: 原本がまだ無い", covers=sec.get("covers"), detail=sec.get("detail"), source=sec.get("source_label"))
-        body_text(s, ["業務（processes）に states と transitions が無い"])
+        body_text(s, ["業務の対象の状態と遷移が、まだ書かれていない"])
+
+
+STATE_NOTE = "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート"
+
+
+def draw_states(slide, sh, x0, y0):
+    """state_fig の配置（inch）を、PowerPoint の図形で描く。"""
+    def at(p):
+        return x0 + Inches(p[0]), y0 + Inches(p[1])
+    for ln in sh["lines"]:
+        name = f"遷移:{ln['from']}→{ln['to']}" if ln["count"] or ln["to"] == "終わり" or sh["kind"] == "overview" else f"入口→{ln['to']}"
+        _state_line(slide, [at(p) for p in ln["pts"]], ln["main"], name)
+    for b in sh["boxes"]:
+        x, y = at((b["x"], b["y"]))
+        st = STATE_STYLE[b["role"]]
+        text = [{"t": t, "bold": b["role"] == "main" or (b["role"] == "stage" and i == 0)} for i, t in enumerate(b["lines"])]
+        box(slide, x, y, Inches(b["w"]), Inches(b["h"]), text, pt=b["pt"], shape=MSO_SHAPE.ROUNDED_RECTANGLE, adj=[0.25 if b["h"] < 0.8 else 0.08],
+            name=f"状態:{b['state']}", **st)
+    for k in sh["marks"]:
+        x, y = at((k["x"], k["y"]))
+        _state_mark(slide, k["kind"], x, y, Inches(k["r"]), "始まり" if k["kind"] == "start" else "終わり")
+    al = {"left": PP_ALIGN.LEFT, "right": PP_ALIGN.RIGHT, "center": PP_ALIGN.CENTER}
+    for t in sh["labels"]:
+        x, y = at((t["x"], t["y"]))
+        textbox(slide, x, y, Inches(t["w"]), Inches(t["h"]), list(t["lines"]), pt=t["pt"], align=al[t["align"]], name="きっかけ", breaks="")
 
 
 # ---------------------------------------------------------------- PJ の目標と運営（文＋表、文＋絵。tools/pj_manage.py）

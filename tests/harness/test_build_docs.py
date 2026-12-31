@@ -169,6 +169,34 @@ def test_trial_usage_page_appears_only_with_records(docs):
     assert [e.get("g") for e in entries(files) if e["p"] == "trial-usage/index"] == [1]
 
 
+def test_番号で始まる太字の段落は_手順の番号の丸で出す(docs):
+    """間に打つ物の枠や表が入る手順は、番号つきの一覧にできない。見た目は番号つきの一覧とそろえる。"""
+    (docs / "steps.md").write_text("# 手順\n\n**1. 頼む**\n\n```claude 案件のリポジトリ\n/pj\n```\n\n**12. 読む**（1 回だけ）\n\n**強い言葉**で始まる文。\n", encoding="utf-8")
+    page = build_docs.build()[docs / "steps.html"]
+    assert '<p class="step"><span class="no">1</span><strong>頼む</strong></p>' in page
+    assert '<p class="step"><span class="no">12</span><strong>読む</strong>（1 回だけ）</p>' in page
+    assert "<p><strong>強い言葉</strong>で始まる文。</p>" in page
+
+
+def test_手引きの中のリンクは_飛び先がある():
+    """見出しを変えると、ほかの頁からの飛び先（#）が切れる。"""
+    files = {p.name: text for p, text in build_docs.build().items() if p.suffix == ".html" and p.parent == build_docs.DOCS}
+    ids = {name: set(re.findall(r'\bid="([^"]+)"', text)) for name, text in files.items()}
+    lost = []
+    for name, text in files.items():
+        for href in re.findall(r'href="([^"]+)"', text):
+            if re.match(r"[a-z]+:", href):
+                continue
+            path, _, anchor = href.partition("#")
+            path = path.removeprefix("./") or name
+            if path in files:
+                if anchor and anchor not in ids[path]:
+                    lost.append(f"{name} → {href}")
+            elif path.endswith(".html") and not (build_docs.DOCS / path).exists():
+                lost.append(f"{name} → {href}")
+    assert not lost, lost
+
+
 FIG_MD = """# 図のある頁
 
 本文。

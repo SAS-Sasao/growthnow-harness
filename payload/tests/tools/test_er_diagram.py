@@ -12,6 +12,7 @@ import design_books as DB
 import design_figs as DF
 import diagrams as dg
 import er_diagram as ER
+import line_breaks as LB
 from test_diagrams import _check_fig
 
 
@@ -636,3 +637,24 @@ def test_置き場所の欄に_図に出ないほかの主題領域のエンテ�
               crud={"er_layout": [{"area": "DA-01", "columns": [["EN-001", "EN-002"], ["EN-003"]]}]})
     got = ER.layout_errors(m)
     assert len(got) == 1 and "EN-003" in got[0] and "図に出ない" in got[0]                 # EN-002 は線の相手なので言わない
+
+
+@pytest.mark.parametrize("kind", ["concept", "logical", "physical"])
+def test_凡例の注は語の途中で折らず_字も落とさない(kind):
+    """注は幅に合わせて折る。「決め／る」のように語の途中で折らない。HTML にも同じ文が出るので、シートとは言わない。"""
+    folded = 0
+    for w in range(420, 1500, 35):
+        pen = ER._Pen()
+        ER._legend(pen, 0.0, float(w), kind, "", "", ER.NOTES[kind])
+        rows = [o[3] for o in pen.ops if o[0] == "text"]
+        for note in ER.NOTES[kind]:
+            i = next(k for k, t in enumerate(rows) if note.startswith(t) and t)
+            got = []
+            while "".join(got).replace(" ", "") != note.replace(" ", ""):
+                got.append(rows[i + len(got)])
+            assert all(ER.tw(t, ER.SMALL) <= w - 14 - 60 for t in got), (w, got)
+            assert not [x for x in LB.judge(got, "note", text=note) if x[0] in ("P6", "P7", "P8")], (w, got)
+            folded += len(got) > 1
+    assert folded
+    assert not [n for n in ER.NOTES[kind] if "シート" in n]
+

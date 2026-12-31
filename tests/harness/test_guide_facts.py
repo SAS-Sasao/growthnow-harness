@@ -46,10 +46,12 @@ def test_同期の_PR_に出る節は_することの表に全部ある():
     assert not {h for h in heads if h not in table}
 
 
-def test_権限をゆるめる行を_そのまま写すように書かない():
-    for line in page("guide-ops").splitlines():
-        if "W12" in line:
-            assert "足さない" in line or "置かない" in line, line
+def test_権限をゆるめる例は_写さないことと_足した後の条件を書く():
+    """同期の PR に出る例の行（W12）を写すと、案件リードが main へマージするようになる。承認者の合格は、足した後も要る（lead_merge.py）。"""
+    table = part("guide-ops", "## 汎用版を直したとき").split("| 出る行 | 足すか |", 1)[1].split("\n\n", 1)[0]
+    row = next(x for x in table.splitlines() if "W12" in x)
+    assert "足さない" in row and "承認者の合格" in row
+    assert "承認者の合格が無い" in (ROOT / "payload/tools/lead_merge.py").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("name", ["ci", "nightly", "relayout-e2e"])

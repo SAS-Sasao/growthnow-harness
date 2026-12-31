@@ -1,6 +1,6 @@
 # 図のアイコンの出典
 
-このフォルダの図（`harness-*.svg`・`team-*.svg`）は、`bin/guide_figs.py` が描く。図に入れたアイコンは、[`payload/templates/icons/`](../../payload/templates/icons/NOTICE.md) の写しである。出典・使用条件・商標の注意は、写しの元の NOTICE が持つ。
+このフォルダの図（`guide-*.svg`・`harness-*.svg`・`team-*.svg`）は、`bin/guide_figs.py` が描く。図に入れたアイコンは、[`payload/templates/icons/`](../../payload/templates/icons/NOTICE.md) の写しである。出典・使用条件・商標の注意は、写しの元の NOTICE が持つ。
 
 | 図の中のアイコン | 元のファイル | 出典 |
 |---|---|---|

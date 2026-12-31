@@ -678,7 +678,7 @@ def sign(root: pathlib.Path, rid: str, on: str) -> int:
 
 # ---------------------------------------------------------------- Excel（render.py から）
 SHEETS = {"範囲": "対象", "日程": "区切り", "費用": "工程", "体制": "チーム", "リスク": "起きうること", "成果物の一覧": "成果物"}   # 節 → 2 列目の見出し
-LIST_COLS = [("版", 8, "short"), ("きっかけ", 30, "text"), ("変わった物", 50, "text"), ("受託側の承認", 18, "short"), ("発注元の承認", 18, "short"), ("状態", 14, "short")]
+LIST_COLS = [("版", 8, "short"), ("きっかけ", 30, "text"), ("変わった物", 50, "text"), ("受託側の承認", 18, "text"), ("発注元の承認", 18, "text"), ("状態", 14, "short")]
 PAGES = 2   # 差の 1 枚が収まる頁の数
 
 
@@ -746,7 +746,8 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     if not rows:
         return ["計画の見直し: 見直しの記録が無い（tools/plan_review.py init と propose。作らなかった）"]
     parts = {_s(p.get("part")): p for p in _rows(d, "parts")}
-    bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", d["name"]), ("版", ver), ("更新日", today)], DB.about_pairs(d), "")
+    about = [("目的", _s(d.get("purpose"))), ("読む人", "・".join(_s(x.get("who")) for x in _rows(d, "readers")))]   # 了承済みの見本の表紙
+    bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", d["name"]), ("版", ver), ("更新日", today)], about, "")
     listed = []
     for r in rows:
         keep, first = r.get("result") == KEEP, r.get("trigger") == FIRST

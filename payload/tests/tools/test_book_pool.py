@@ -84,14 +84,25 @@ def test_答えは_渡した順に並ぶ(jobs):
     assert BP.run(work, range(5), jobs) == [0, 10, 20, 30, 40]
 
 
+def until(ok, seconds: float = 30) -> None:
+    """ok になるまで待つ（決まった秒を待つ形にすると、PC が混んだときに順が入れ替わる）。"""
+    end = time.monotonic() + seconds
+    while not ok():
+        assert time.monotonic() < end, "待っても起きなかった"
+        time.sleep(0.01)
+
+
 @needs_fork
 def test_重い順に始める(tmp_path):
+    """2 本で回すと、重い 2 つがそろって始まるまで、軽い物は始まらない。"""
     def work(n):
-        (tmp_path / f"{time.monotonic_ns()}_{n}").touch()
-        time.sleep(0.05)
-        return n
-    BP.run(work, [1, 5, 3], 2, weight=lambda n: n)
-    assert sorted(x.name.split("_")[1] for x in sorted(tmp_path.iterdir())[:2]) == ["3", "5"]
+        began = sorted(int(x.name) for x in tmp_path.iterdir())
+        (tmp_path / str(n)).touch()
+        if n != 1:
+            until(lambda: (tmp_path / "5").exists() and (tmp_path / "3").exists())
+        return began
+    first, _, _ = BP.run(work, [1, 5, 3], 2, weight=lambda n: n)
+    assert first == [3, 5]
 
 
 @needs_fork
@@ -105,18 +116,28 @@ def test_冊どうしで_覚えた値が混ざらない():
 
 
 @needs_fork
-def test_途中で落ちた冊と残りは_1_本でやり直し_そう知らせる(capfd):
+def test_途中で落ちた冊と残りは_1_本でやり直し_そう知らせる(capfd, tmp_path):
     """メモリーが足りずに OS が処理を止めたとき（SIGKILL）も、答えがそろう。"""
-    me, redone = os.getpid(), []
+    me, redone, died = os.getpid(), [], tmp_path / "died"
+
+    def gone() -> bool:   # 0 の処理が終わったか（片付けを待っているだけの物も数える）
+        try:
+            return pathlib.Path(f"/proc/{died.read_text()}/stat").read_text().rsplit(")", 1)[1].split()[0] == "Z"
+        except OSError:
+            return died.exists()
 
     def work(n):
-        if os.getpid() != me and n == 1:
-            os.kill(os.getpid(), signal.SIGKILL)
         if os.getpid() == me:
             redone.append(n)
+        elif n == 0:
+            (tmp_path / "new").write_text(str(os.getpid()))
+            (tmp_path / "new").rename(died)
+            os.kill(os.getpid(), signal.SIGKILL)
+        else:
+            until(gone)   # 0 が落ちたことが、必ず先に伝わる
         return n
     assert BP.run(work, range(6), 2) == list(range(6))
-    assert 1 in redone and len(redone) >= 2
+    assert redone == [0, 2, 3, 4, 5]
     assert "1 本でやり直す" in capfd.readouterr().err
 
 
@@ -143,9 +164,11 @@ def test_大きな答えでも止まらない():
 
 @needs_fork
 def test_子の処理を残さない():
-    BP.run(lambda n: n, range(4), 2)
-    with pytest.raises(ChildProcessError):
-        os.waitpid(-1, os.WNOHANG)
+    pids = BP.run(lambda n: os.getpid(), range(4), 2)
+    assert len(set(pids)) == 4 and os.getpid() not in pids
+    for pid in pids:   # 片付けまで済んでいる（ほかの試験が起こした処理は数えない）
+        with pytest.raises(ChildProcessError):
+            os.waitpid(pid, os.WNOHANG)
 
 
 def test_試験の中では_1_本で回す():

@@ -6559,7 +6559,7 @@ def _st_head_name(name: str, width_pt: float) -> list[str]:
         chunks = [piece[i:i + size] for i in range(0, len(piece), size)]
         lines += chunks[:-1]
         cur = chunks[-1]
-    return lines + [cur]
+    return LB.mend(name, lines + [cur], per)
 
 
 def _st_head_width(lines: list[str], width_pt: float) -> float:
@@ -9157,8 +9157,12 @@ def visual(path: pathlib.Path, out: pathlib.Path, soffice: str | None = None, dp
         if engine == "office":
             return {"error": why}
     soffice = soffice or shutil.which("soffice") or str(pathlib.Path.home() / ".local/bin/soffice")
-    r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out), str(path)], capture_output=True, text=True, timeout=600)
     pdf = out / (path.stem + ".pdf")
+    mine = re.compile(rf"{re.escape(path.stem)}(\.pdf|-\d{{3,}}\.png)")
+    for p in out.iterdir():   # 本が開けないときに、前の回の PDF と画像を新しい結果と見ない
+        if mine.fullmatch(p.name):
+            p.unlink()
+    r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out), str(path)], capture_output=True, text=True, timeout=600)
     if not pdf.exists():
         return {"error": "PDF にできない", "stderr": r.stderr[-500:]}
     doc = pymupdf.open(pdf)

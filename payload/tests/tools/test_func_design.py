@@ -322,3 +322,22 @@ def test_処理の流れの図の大きさは字体に依らず_字体が無く�
     assert with_font == without                                   # セルの中身と位置が字体の有無で変わらない
     assert any(str(v).startswith("図 1") for _, _, v in without)
     assert "処理の流れの図を作れなかった" in capsys.readouterr().err
+
+
+def test_機能仕様の引用符なしの相手と内容は_そのまま読めて知らせない(tmp_path):
+    files = _files()
+    assert "relations: [出荷: 確定した受注を出荷指示に載せる]" in files["docs/02-design/01-functions/function-specs.yaml"]
+    assert _d(make(tmp_path, files), codes=("D18", "D18.仕様")) == []
+
+
+def test_機能仕様のシートに出せない形は_D18_で知らせる(tmp_path):
+    files = _files()
+    p = "docs/02-design/01-functions/function-specs.yaml"
+    files[p] = files[p].replace("relations: [出荷: 確定した受注を出荷指示に載せる]",
+                                "relations: [出荷: [確定した受注, 出荷指示], {what: 請求の元にする, to: 請求}]") \
+                       .replace("rules: [与信の残りを超えたら保留（与信確認）]", "rules: [[与信の残りを超えたら保留]]")
+    got = _d(make(tmp_path, files), codes=("D18",))
+    errs = [m for lv, _, m in got if lv == "error"]
+    assert any("受注" in m and "他の機能との関わり" in m for m in errs), got
+    assert any("受注" in m and "業務ルール" in m for m in errs), got
+    assert any(lv == "warn" and "他の機能との関わり" in m and "to" in m for lv, _, m in got), got

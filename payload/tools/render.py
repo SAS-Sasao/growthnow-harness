@@ -54,6 +54,7 @@ import estimate
 import infra_docs
 import import_base as IB
 import inquiries as INQ
+import line_breaks as LB
 import people
 import kickoff
 import pj_manage
@@ -1235,9 +1236,13 @@ def diagram_model(doc: dict) -> tuple[list[dict], list[dict]] | None:
 
 
 def wrap(text: str, n: int, lines: int = 2) -> list[str]:
-    out = [text[i:i + n] for i in range(0, len(text), n)][:lines]
-    if len(text) > n * lines:
-        out[-1] = out[-1][:-1] + "…"
+    cut = [text[i:i + n] for i in range(0, len(text), n)]
+    got = LB.mend(text, cut, n, len, "len")
+    if len(got) > lines >= len(cut):   # 切らずに出ていた文を、折り直しで切らない
+        got = cut
+    out = got[:lines]
+    if len(got) > lines:
+        out[-1] = out[-1][:n - 1] + "…"
     return out
 
 

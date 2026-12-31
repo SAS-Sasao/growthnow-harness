@@ -349,7 +349,7 @@ timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行
 
 ## 見本
 
-同期の PR の見本は、試しの案件の[同期の PR](https://github.com/SAS-Sasao/growthnow-trial-app/pull/16) である（本文の件数と一覧は道具が書いた物）。困ったときの見本の成果物は無い。
+同期の PR の見本は、試しの案件の[同期の PR](https://github.com/SAS-Sasao/growthnow-trial-app/pull/10) である（本文は道具が書いた形。マージ済み）。困ったときの見本の成果物は無い。
 
 ## 確かめていないこと
 
@@ -359,7 +359,7 @@ timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行
 |---|---|
 | 1. 書き込まない形（dry-run。`--path` で手元の clone を指定） | 確かめた。足す 0・上書き 0・消す 0・衝突 0・変わらない 311 |
 | 2. 3 方向の判定（案件の使い捨ての写し） | 確かめた。0.4.3 の状態に戻すと上書き 2（`git diff` と一致）。案件で 1 件変えると衝突 1 |
-| 3. PR を出す経路（`--repo` の clone・push・PR） | 確かめた。試しの案件に、道具の書いた本文の PR が出た（2026-12-24） |
+| 3. PR を出す経路（`--repo` の clone・push・PR） | 確かめた。試しの案件に PR が出て、マージした |
 
 ほかに確かめていないこと。
 

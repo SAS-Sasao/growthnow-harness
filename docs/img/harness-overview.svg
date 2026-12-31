@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1054 546" width="1054" height="546" role="img" aria-label="ハーネス全体の動き（2 つの輪）">
-<title>ハーネス全体の動き（2 つの輪）</title><desc>案件のリポジトリでは、人が頼み、案件リードが次の作業を選び、チームが作り、検査とレビューを通り、人が承認して、次のチームへ進む輪が回る。不合格と差し戻しは直して戻る。人の指摘は汎用版への要望になり、汎用版で直して試験と承認を通し、今ある案件と次の案件へ配る。</desc>
+<title>ハーネス全体の動き（2 つの輪）</title><desc>案件のリポジトリでは、人が頼み、案件リードが次の作業を選び、チームが作り、検査とレビューを通り、人が承認する輪が、選んだ範囲ごとに回る。チームは選んだ範囲まで続けて進み、設計の承認と受入で人を待つ。不合格と差し戻しは直して戻る。人の指摘は汎用版への要望になり、汎用版で直して試験と承認を通し、今ある案件と次の案件へ配る。</desc>
 <style>svg{--bg:#fff;--band:#f1f4f8;--box:#fff;--t:#1b2430;--m:#55606e;--ln:#5a6675;--bd:#aeb8c4;--h:#1a7a56;--hb:#e8f5ef}
 @media (prefers-color-scheme:dark){svg{--bg:#14181e;--band:#1d242d;--box:#28313c;--t:#e8ecf1;--m:#b0bac6;--ln:#a3afbd;--bd:#566372;--h:#5cc79a;--hb:#1d3a30}}
 text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;fill:var(--t)}
@@ -10,7 +10,7 @@ text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",s
 <rect class="band" x="0" y="0" width="1054" height="352" rx="8"/>
 <rect class="band" x="0" y="384" width="1054" height="126" rx="8"/>
 <text x="236" y="25" font-size="15" text-anchor="start" class="b">案件を進める輪</text>
-<text x="350" y="25" font-size="12" text-anchor="start" class="m">案件のリポジトリで、チームごとに 1 周する</text>
+<text x="350" y="25" font-size="12" text-anchor="start" class="m">案件のリポジトリで、選んだ範囲ごとに 1 周する</text>
 <g class="bx" data-n="人が頼む"><rect class="hum" x="14" y="40" width="160" height="78" rx="6"/>
 <g class="p" transform="translate(23,68.0) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
 <text x="111.5" y="67.04" font-size="14" text-anchor="middle" class="b">人が頼む</text>
@@ -50,7 +50,7 @@ text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",s
 <path class="l d" d="M926,118 L926,128 Q926,138 916,138 L532,138 Q522,138 522,129 L522,120" marker-end="url(#ar)"/>
 <path class="l d" d="M724,118 L724,138"/>
 <text x="536" y="155" font-size="12" text-anchor="start" class="m">不合格・差し戻しは直す</text>
-<text x="236" y="172" font-size="13" text-anchor="start" class="b">1 周ごとに、次のチームへ</text>
+<text x="236" y="172" font-size="13" text-anchor="start" class="b">チームの順（選んだ範囲まで続けて進む）</text>
 <g class="bx" data-n="PJ 管理"><rect class="box" x="236" y="184" width="94" height="64" rx="6"/>
 <text x="283" y="204.04" font-size="14" text-anchor="middle" class="b">PJ 管理</text>
 <text x="283" y="222.04" font-size="12" text-anchor="middle" class="m">/pm-team</text>

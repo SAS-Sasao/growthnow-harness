@@ -3,7 +3,7 @@
 汎用版から案件のリポジトリを作り、AI のチームを動かし始めるまでの手順である。先に次の 3 つを押さえる。
 
 - **始め方は 2 つ打つだけ**: 汎用版で `/new-project`、できた案件のリポジトリで `/pj`
-- **人は決める所だけを受け持つ**: チームが作り、検査を通してから PR を出す。人が承認するまで次のチームは動かない
+- **人は決める所だけを受け持つ**: 次の工程へ進む前に人の承認を待つ所は、設計の承認・受入・本番への反映である。`/pj` で選んだ範囲の中では、PJ 管理 → 要件定義 → 設計は、道具の確かめを通りながら続けて進む。要件定義を読んでから設計に進みたいときは、範囲を「要件定義まで」にする
 - **直しは全部の案件に届く**: 案件で受けた指摘を汎用版で直し、`/sync-projects` で配る
 
 | 項目 | 内容 |
@@ -25,7 +25,7 @@
 
 ### 全体の動き
 
-輪が 2 つ回る。上は 1 つの案件を進める輪で、チームごとに「頼む → 作る → 検査 → 人の承認」を 1 周する。下は仕組みを育てる輪で、案件で受けた指摘を汎用版で直し、今ある案件と次の案件へ配る。
+輪が 2 つ回る。上は 1 つの案件を進める輪で、人が範囲を選んで頼むと、チームがその範囲まで続けて作り、検査を通して PR に出し、人が読んで決める。下は仕組みを育てる輪で、案件で受けた指摘を汎用版で直し、今ある案件と次の案件へ配る。
 
 <p class="fig"><a href="./img/harness-overview.svg"><img src="./img/harness-overview.svg" alt="ハーネス全体の動きの図。案件を進める輪と、仕組みを育てる輪" style="width:100%;height:auto"></a></p>
 
@@ -33,7 +33,7 @@
 
 ### 使う場面
 
-今したいことから入口を選ぶ。どの入口から入っても、検査を通り、PR で人が承認する。
+今したいことから入口を選ぶ。案件のリポジトリでは、どの入口から入っても、検査を通り、PR で人が承認する。
 
 <p class="fig"><a href="./img/harness-scenes.svg"><img src="./img/harness-scenes.svg" alt="使う場面の図。したいことから入口を選び、検査と人の承認を通る" style="width:100%;height:auto"></a></p>
 
@@ -52,7 +52,7 @@
 
 ## 全体の流れ
 
-案件を進める順である。チームの行は `/pj` が範囲に合わせて順に呼ぶので、ふだんはチームのコマンドを打たない（インフラだけは、インフラのリポジトリで打つ）。
+案件を進める順である。チームの行は `/pj` が範囲に合わせて順に呼ぶので、ふだんはチームのコマンドを打たない。1 つのチームだけを回すときに打つ。インフラだけは、いつもインフラのリポジトリで打つ。
 
 | # | どこで・誰が | 何をする | コマンド |
 |---|---|---|---|
@@ -62,10 +62,10 @@
 | 4 | 案件・PM | **[要件定義チーム](./guide-req.md)**: 要件定義書一式を作る | `/req-team` |
 | 5 | 案件・PM | **[人が確かめる](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認)**: 要件定義が一通りできたか。足りなければ設計チームは止まる。客先の承認の記録を残したいときだけ、タグ `req/vN` を打つ（Actions の `req-release`） | `uv run python tools/spec_check.py --ready design` |
 | 6 | 案件・設計の担当 | **[設計チーム](./guide-design.md)**: 基本設計・詳細設計・テストの仕様を作る | `/design-team` |
-| 7 | GitHub・PM と業務の担当 | **[人が承認する](./guide-design.md#s-仕様書の承認と凍結)**: 設計を承認し、仕様書を凍結する（タグ `spec/vN`） | Actions の `spec-release` |
+| 7 | GitHub・PM と業務の担当 | **[人が承認する](./guide-design.md#s-仕様書の承認と凍結)**: 設計を承認し、仕様書を凍結する（実装が読む版を固定する。タグ `spec/vN`）。越えるまで実装は始まらない | Actions の `spec-release` |
 | 8 | 案件・Actions | **[実装チーム](./guide-build.md)**: 開発の環境を用意し、テスト → 実装 → レビュー → エビデンスの輪を回す | Issue にラベル `loop:run`（手元なら `/build-loop`） |
 | 9 | インフラ・インフラの担当 | **[インフラのチーム](./guide-infra.md)**: 環境を作り、反映する。動く環境へ出すとき（`poc`・`aws`）は 8 より先に回す | `/infra-team` |
-| 10 | GitHub・PM | **[人が承認する](./guide-build.md)**: 受入。E2E のエビデンスを見て決める | PR の承認 |
+| 10 | GitHub・PM | **[人が承認する](./guide-build.md)**: 受入（できた物を確かめて受け取る）。画面を通す試験のエビデンスを見て決める | PR の承認 |
 | 11 | 案件・PM | 回答・議事録が来たら、影響のある所だけを直す（2 回目以降）。[手順](./guide-design.md#s-2-回目以降-改訂) | `/doc-import` の後に `/pj`（入口: 改訂） |
 | 12 | 汎用版・汎用版の担当 | [汎用版の直しを案件へ配る](./guide-ops.md) | `/sync-projects` |
 
@@ -78,12 +78,11 @@
 <div class="steps" markdown="1">
 
 1. 下の表の道具をそろえる。
-2. 案件のリポジトリを clone するたびに、依存・Chromium・Plugin `frontend-design` を入れる。
-3. 対話の `claude` を 1 回起動し、フォルダを信頼するかの確認で「信頼する」を選ぶ。選ばないと、設定の許可が効かない。
+2. 案件のリポジトリができたら、clone するたびに[初めて回すとき](#s-初めて回すとき-設計の承認まで)の 1 を打つ。
 
 </div>
 
-| もの | 確かめ方 | 備考 |
+| もの | 確かめ方・入れ方 | 備考 |
 |---|---|---|
 | Ubuntu（WSL 可） | `uname -a` | 開発の既定は Ubuntu と Docker |
 | git・GitHub CLI | `gh auth status`・`git config user.name`・`git config user.email` | リポジトリを作る・PR を出すのに使う。名前とメールが無いと、`/new-project` が最初のコミットで止まる |
@@ -95,7 +94,7 @@
 | Plugin `frontend-design` | `claude plugin install frontend-design@claude-plugins-official --scope project` | 案件のリポジトリを clone するたびに 1 回。設定で有効にしてあっても、手元に入れないと使えない |
 
 <details class="note" markdown="1">
-<summary>補足: まとめて確かめる・clone した直後のコマンド</summary>
+<summary>補足: まとめて確かめるコマンド</summary>
 
 ```bash 手元（どこでも）
 uname -a
@@ -109,14 +108,6 @@ soffice --headless --version
 fc-list :lang=ja | head -3
 ```
 
-```bash 案件のリポジトリ（clone した直後に 1 回）
-cd ~/{name}
-uv sync
-uv run playwright install chromium
-claude plugin install frontend-design@claude-plugins-official --scope project
-claude                                  # 起動したら「信頼する」を選び、/exit で抜ける
-```
-
 </details>
 
 ### ヘッドレス（`claude -p`）で回すとき
@@ -126,7 +117,7 @@ claude                                  # 起動したら「信頼する」を�
 <div class="steps" markdown="1">
 
 1. 先に一度、対話で開いてフォルダを信頼しておく。
-2. 統括は opus で回すので、`claude -p` に `--model opus` を付ける。担当のモデルは担当の定義のとおりで、指定しない。
+2. 統括（担当を呼んで進める、メインのセッション）は opus で回すので、`claude -p` に `--model opus` を付ける。担当のモデルは担当の定義のとおりで、指定しない。
 3. 環境変数 `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1` と `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` を付ける。付けないと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の結果が捨てられる。全体の上限は `timeout` で持つ。
 4. 信頼していないフォルダで回すときは、`--allowedTools` に `.claude/settings.json` の許可と同じもの（少なくとも `git add`・`git commit`・`git push`・`uv run python tools/*`。PR は `tools/gh_rest.py` で出す）を渡す。
 
@@ -161,7 +152,7 @@ timeout 10800 claude -p "{頼むこと}" --model opus --permission-mode acceptEd
 
 ### GitHub の secret と変数
 
-使うものだけを、使う前に登録する。要件定義と設計だけなら要らない。
+使うものだけを、使う前に登録する。要件定義と設計だけなら要らない。名前は仮で、アプリのデプロイの名前は環境の記録（`docs/00-project/environments.yaml`）の `github` で変えられる。
 
 **アプリのリポジトリ**
 
@@ -172,12 +163,14 @@ timeout 10800 claude -p "{頼むこと}" --model opus --permission-mode acceptEd
 | `VERCEL_ORG_ID`・`VERCEL_PROJECT_ID`・`NEON_PROJECT_ID` | 変数 | リポジトリ | PoC の反映 |
 | `AWS_DEPLOY_ROLE_ARN`・`AWS_REGION` | 変数 | リポジトリ | AWS への反映。OIDC で引き受けるロールと地域。長期の鍵は置かない |
 
+Actions で実装のループを回すなら、[Claude の GitHub App](https://github.com/apps/claude) もリポジトリに入れる（[公式の手順](https://github.com/anthropics/claude-code-action/blob/v1/docs/setup.md)）。入れられるのはリポジトリの管理者である。
+
 **インフラのリポジトリ**
 
 | 名前 | 種類 | 置く所 | 何に使う |
 |---|---|---|---|
 | `VERCEL_API_TOKEN`・`NEON_API_KEY` | secret | リポジトリ | PoC の環境の plan と反映（アプリの `VERCEL_TOKEN` とは名前が違う） |
-| `TF_BACKEND_POC` | 変数 | リポジトリ | PoC の環境の状態の置き場所 |
+| `TF_BACKEND_POC` | 変数 | リポジトリ | PoC の環境の状態の置き場所。どこに置くかは決まっていない |
 | `AWS_ROLE_ARN`・`AWS_APPLY_ROLE_ARN` | 変数 | リポジトリ | AWS の plan（読み取り）と反映のロール |
 | `TF_STATE_BUCKET`・`AWS_REGION` | 変数 | リポジトリ | AWS の環境の状態の置き場所と地域 |
 
@@ -262,26 +255,74 @@ uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibil
 
 <p class="scene" markdown="1">場面: 案件のリポジトリができた。ここからの作業は、すべて案件のリポジトリのチームで行う。</p>
 
+### 初めて回すとき（設計の承認まで）
+
+上から順に打つ。先に、RFP などの入力のファイルを用意しておく（初回は、入力が無いと止まる）。
+
+**1. 案件のリポジトリを開く**（clone した直後に 1 回）
+
+```bash 案件のリポジトリ
+cd ~/{name}
+uv sync
+uv run playwright install chromium
+claude plugin install frontend-design@claude-plugins-official --scope project
+claude --model opus
+```
+
+`claude` が開いたら、フォルダを信頼するかの確認で「信頼する」を選ぶ。選ばないと、設定の許可が効かない。
+
+**2. 要件定義まで回す**（PJ 管理チームから始まる）
+
+```claude 案件のリポジトリ
+/pj --mode 初回 --until req --input {RFP のパス}
+```
+
+チームごとに出るドラフトの PR を読む。直したい所は `/doc-talk` で話して直し、よければマージする。見る所は[要件定義の確かめ](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認)にある。
+
+**3. 設計を回す**（要件定義は済んだので、設計チームだけを呼ぶ）
+
+```claude 案件のリポジトリ
+/design-team --mode 初回
+```
+
+要件定義に足りない物があれば、始めに見せて止まる。終わったら、[設計](./guide-design.md#s-設計)のドラフトの PR を読み、よければマージする。
+
+**4. 設計を承認する**（仕様書を凍結する）
+
+作業のブランチで承認の検査を回し、エラーを 0 件にしてから、記録を足す。
+
+```bash 案件のリポジトリ
+uv run python tools/spec_check.py --release spec
+uv run python tools/spec_check.py --release spec --record-gate spec/v1
+```
+
+足した記録を PR で `main` に入れてから、Actions の `spec-release` を動かす。タグ `spec/v1` が付けば、設計の承認は終わりである。
+
+```bash 案件のリポジトリ
+gh workflow run spec-release -f version=1
+gh run list --workflow spec-release --limit 1
+```
+
+エラーの直し方と、一部だけ先に凍結する形は[仕様書の承認と凍結](./guide-design.md#s-仕様書の承認と凍結)、この先は[実装](./guide-build.md)にある。
+
+### 2 回目から
+
 <div class="steps" markdown="1">
 
-1. 案件のリポジトリを最新にして `claude --model opus` で起動する（起動済みなら `/model opus`。統括は opus で回す）。
+1. `git pull` で最新にし、`claude --model opus` で起動する（起動済みなら `/model opus`）。
 2. 開いたときの表示を読む。そのまま対応させるなら「進めて」と打つ（[案件リード](./guide-lead.md)）。
 3. 回し方を決めて始めるなら `/pj` を打ち、下の問いに答える。
 
 </div>
 
-```claude 案件のリポジトリ
-/pj
-```
-
 ### 聞かれること
 
 | 問い | 選択肢（先頭が既定） | いつ聞かれるか・既定の出し方 |
 |---|---|---|
-| 入口 | 初回 / 改訂 / PoC / 続き / 壁打ち | 要件の原本が無ければ初回。前回が途中で止まっていれば続き、反映していない回答があれば改訂が先頭に出る |
+| 入口 | 初回 / 改訂 / PoC / 続き / 壁打ち | 要件の原本が無ければ初回。設計の原本か設計チームの実行の記録があれば改訂。前回が途中で止まっていれば続き、反映していない回答があれば改訂が先頭に出る |
 | どこまで進めるか | PJ 管理まで / 要件定義まで / 設計まで / 実装まで / インフラまで | 入口が壁打ちのときは聞かれない |
 | 環境 | PoC は Vercel + Neon / AWS まで作る / 作らない | 「インフラまで」か、入口が PoC のとき |
-| 上限 | 180 分 / 90 分 / 360 分 | いつも聞かれる。残りが 20 分を切ると、次の段に入らずに PR まで出して終わる |
+| 上限 | 180 分 / 90 分 / 360 分 | いつも聞かれる。壁打ちの既定は 60 分。残りが 20 分を切ると、次の段に入らずに PR まで出して終わる |
 | 入力 | 前回と同じ / パスを指定する | 要るときだけ。RFP・問合せの回答（Excel）・議事録のパス |
 | 実装のデプロイ | 手元で動かすまで（`local`）/ Vercel + Neon（`poc`）/ AWS（`aws`） | 「実装まで」か「インフラまで」のとき。`poc`・`aws` は、環境が先に無ければ選べない |
 
@@ -307,17 +348,6 @@ uv run python bin/new_project.py --payload app --repo SAS-Sasao/{name} --visibil
 /pj --mode 初回 --until req --input samples/rfp/xxx.md --limit 180
 ```
 
-<details class="note" markdown="1">
-<summary>補足: 端末で最新にするコマンド</summary>
-
-```bash 案件のリポジトリ
-cd ~/{name}
-git pull
-claude
-```
-
-</details>
-
 ## 見本
 
 汎用版を当てている試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）で、出る物と置き場所を見られる。
@@ -331,7 +361,7 @@ claude
 
 - ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
 - `/new-project` で GitHub にリポジトリを作る所。dry-run と、GitHub を使わずに手元へ作る形（`--local`）は動かして確かめた
-- 動く環境への反映（`deploy`・`poc-deploy`・`infra-apply`）と、Actions で回す実装のループ。secret と変数の名前は workflow の定義から写した
+- 動く環境の plan と反映（`infra-plan`・`infra-apply`・`deploy`・`poc-deploy`）と、Actions で回す実装のループ（Claude の GitHub App が要ることを含む）。secret と変数の名前は workflow の定義から写した
 - Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
 
 <details class="history" markdown="1">

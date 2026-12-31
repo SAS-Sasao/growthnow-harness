@@ -45,16 +45,18 @@ SURE = {"移す", "段を切り直す", "日付だけ延ばす"}   # 今の計�
 
 def _case(root, how, size, late):
     """要件定義と設計（どちらも 2027-09-30 より 10 営業日以上前に終わるはず）の作業のうち size の分を、late なら終わっていない形にして、how のとおりに書き換える。
-    段の番号は切り直しの前後で違うので、作業は元の計画の行の順で選ぶ。"""
+    段の番号も行の並びも切り直しの前後で違うので、作業は元の計画で選び、名前で引き当てる。"""
     src = C.read(C.FIXTURES, "replan-recut.yaml")["before"]["items"]
     ended = [i for i, r in enumerate(src) if str(r["phase"]) in ("2", "3") and r["end"] <= "2027-09-10"]
-    pick = set(ended[::-1][:SIZES[size](len(ended))])
+    name = lambda r: tuple(str(r.get(k)) for k in ("area", "scope", "task", "deliverable"))   # noqa: E731
+    pick, hit = {name(src[i]) for i in ended[::-1][:SIZES[size](len(ended))]}, []
 
     def change(items):
-        assert len(items) == len(src)
-        return [x for i, r in enumerate(items) for x in (CHANGES[how](_undo(r) if late else r, late) if i in pick else [r])]
+        hit.extend(r for r in items if name(r) in pick)
+        return [x for r in items for x in (CHANGES[how](_undo(r) if late else r, late) if name(r) in pick else [r])]
     _put(root, "after" if how == "段を切り直す" else "before", change)
-    return len(pick)
+    assert len(hit) >= len(pick) >= 1
+    return len(hit)
 
 
 @pytest.fixture(scope="module")

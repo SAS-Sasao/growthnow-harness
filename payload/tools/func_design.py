@@ -381,9 +381,29 @@ def flow_steps(sp: dict) -> list[dict]:
     return out
 
 
-def flow_lines(sp: dict) -> str:
-    """機能仕様の「処理の流れ」の文（ID つき。図 1 の箱・表 1 の行と同じ ID）。"""
-    return "\n".join(f"{x['id']}. {x['step']}" for x in flow_steps(sp))
+def _texts(v) -> list[str]:
+    """文か並びを、1 件ずつの文字にする（読み方は text_lines と同じ）。"""
+    if isinstance(v, dict):
+        return text_lines(v).split("\n")
+    return [t for x in as_list(v) if (t := text_lines([x]))]
+
+
+def spec_rows(sp: dict) -> list[tuple[str, list[tuple]]]:
+    """機能仕様のシートの行: [(項目の名前, [行, …])]。1 件を 1 行にする（行の形は design_books.Book.items）。
+    処理の流れは ID、業務ルールは 1 からの番号を付け、他の機能との関わりは「相手: 内容」、例外は「起きること → すること」で 2 つの列に分ける。"""
+    out = []
+    for key, name in SPEC_ITEMS:
+        if key == "flow":
+            rows = [("no", x["id"], x["step"]) for x in flow_steps(sp)]
+        elif key == "rules":
+            rows = [("no", str(i), t) for i, t in enumerate(_texts(sp.get(key)), 1)]
+        elif key in ("relations", "exceptions"):
+            sep = ": " if key == "relations" else " → "
+            rows = [("pair", *t.split(sep, 1)) if sep in t else ("full", t) for t in _texts(sp.get(key))]
+        else:
+            rows = [("full", p) for t in _texts(sp.get(key)) for p in t.split("\n") if p.strip()]
+        out.append((name, rows))
+    return out
 
 
 def wants(sp: dict, kind: str, default: bool) -> bool:

@@ -24,6 +24,7 @@ import re
 import unicodedata
 
 import doc_style as ST
+import line_breaks as LB
 
 LIST_SHEET = "リスト"
 LINE = 1.3          # 行の高さ ÷ 文字の大きさ
@@ -40,34 +41,28 @@ def dwidth(s: str) -> float:
 
 NO_LINE_START = set("、。，．,.）)」』】〕・ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ")
 NO_LINE_END = set("（(「『【〔")
-URL_TOKEN = re.compile(r"https?://[^\s）)、。]+")
+URL_TOKEN = LB.URL_TOKEN
+# 1 件 1 行のシート（design_books.Book.items）: 行の形ごとの (左の列, 右の列, 1 行の全角の字数。None は折らない) と、題の下の文の幅の上限
+ITEM_PARTS = {"full": ((2, 4, LB.BODY_MAX),), "no": ((2, 2, None), (3, 4, LB.BODY_MAX)), "pair": ((2, 3, 16), (4, 4, 37))}
+ITEM_LEAD = 96   # 列幅の単位（全角で 48 字）
 
 
 def hard_wrap(text: str, width_chars: float) -> str:
-    """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。URL は割らない。
+    """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。改行の決まりはスライドと同じ（line_breaks.wrap）:
+    「。」の後は必ず改行し、「、」は 1 行に入らないときだけ、語の途中では折らない。URL は割らない。文字は変えない（段落の末尾の空白だけ落とす）。
 
     LibreOffice は、セルの字体が無い環境（CI の Ubuntu）で、測った幅と描いた幅がずれて折り返しが紙の外へ出ることがある。
     描き手の折り返しに頼らず、行を先に切っておく。"""
     out = []
     for para in str(text).split("\n"):
-        toks, i = [], 0
-        for m in URL_TOKEN.finditer(para):
-            toks += list(para[i:m.start()]) + [m.group(0)]
-            i = m.end()
-        toks += list(para[i:])
-        line, w = "", 0.0
-        for t in toks:
-            tw = dwidth(t)
-            # 句読点・閉じ括弧は行頭に置かない（余裕の内で前の行に付ける）。空白では切らない（次の字で切り、行末の空白は落とす）
-            if line and w + tw > width_chars and t not in NO_LINE_START and t != " ":
-                carry = ""
-                while line and line[-1] in NO_LINE_END:   # 開き括弧は行末に置かない（次の行へ送る）
-                    carry, line = line[-1] + carry, line[:-1]
-                out.append(line.rstrip())
-                line, w = carry, dwidth(carry)
-            line += t
-            w += tw
-        out.append(line.rstrip())
+        urls = [m.span() for m in URL_TOKEN.finditer(para)]
+        cuts, at = [0], 0
+        for line in LB.wrap(para, width_chars, wfn=dwidth, key="dwidth")[:-1]:
+            at += len(line)
+            end = at + len(para[at:]) - len(para[at:].lstrip(" "))   # 切る所の空白は、前の行の末尾に残す（文字を変えない）
+            if not any(a < at < b for a, b in urls) and cuts[-1] < end < len(para):
+                cuts.append(end)
+        out += [para[a:b] for a, b in zip(cuts, cuts[1:] + [len(para.rstrip())])]
     return "\n".join(out)
 
 
@@ -502,8 +497,10 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
             rows.setdefault(r, []).append((r, c))
     cols = max(len(x) for x in rows.values())
     first = [cells[(box[at].min_row, box[at].min_col) if at in box else at].value for at in rows[min(rows)]]
-    kind = ST.table_kind(cols, first)
+    left = min(c for _, c in body)
+    kind = "items" if ST.is_items(ws) else ST.table_kind(cols, first)
     want = {p: ST.line_color(kind, p) for p in ("frame", "row", "col")}
+    label = ST.label_line(kind)   # 項目の列と内容の間の線（別の決めを持つ種類だけ）
     gaps = []
     for at in sorted(body):
         m, wrong = box.get(at), []
@@ -512,6 +509,8 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
             if m is not None and m.min_row <= to[0] <= m.max_row and m.min_col <= to[1] <= m.max_col:
                 continue   # 結合した範囲の中
             part = ("row" if dr else "col") if to in body else "frame"
+            if part == "col" and label and min(at[1], to[1]) == left:
+                part, want["label"] = "label", label[0]
             s = line(at, e)
             if want[part] is None:
                 if s is not None and s.style != "dashed":   # 破線は未決の印（doc_style.excel_undecided）

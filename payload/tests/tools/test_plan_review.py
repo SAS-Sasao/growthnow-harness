@@ -180,7 +180,8 @@ def test_案件リードに任せている間は承認を受けない(two, monke
 
 
 # ---------------------------------------------------------------- 見直しの線
-def test_線の始めの値と_根拠の書き方(one):
+def test_線の始めの値と_根拠の書き方(tmp_path):
+    one = C.make(tmp_path, approved=False)   # 人の欄を書き足す前の、道具が置いたままの原本
     assert PV.lines(one) == {"delay_business_days": 10, "progress_ratio": 0.80, "progress_notice": 0.90, "notice_weeks": 2}
     text = (one / PV.FILE).read_text(encoding="utf-8")
     assert "始めの値" in text and "広い出典は無い" in text

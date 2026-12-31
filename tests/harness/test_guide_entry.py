@@ -99,6 +99,10 @@ def test_頁の一言は_分かることを書き_作りかけの状態や番号
     assert not re.search(r"未実装|まだ無い|（\d+）|\d+\.\d+\.\d+", NOTES[stem]), NOTES[stem]
 
 
+def scene_of(text: str, title: str) -> str:
+    return text.split(f"\n### {title}\n")[1].split("\n### ")[0].split("\n## ")[0]
+
+
 def test_手引きで打つ_push_は_送り先を書く():
     """送り先の無い `git push` は、上流の無いブランチで値 128 で止まる。気づかずにマージすると、記録が main に入らない。"""
     bare = [f"{p.name}:{n}" for p in sorted(build_docs.DOCS.glob("*.md"))
@@ -124,7 +128,54 @@ def test_凍結は_検査の合格でなく_人の承認を受けてから動か
 def test_本番の承認を書く所には_承認する人の設定が条件だと書く():
     """environment `production` に承認する人の設定が無いと、承認を待たずに反映される。先頭の要点と、本番へ出す場面の両方で言う。"""
     text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
-    point = next(x for x in text.splitlines() if x.startswith("- **人の承認を待つ所は 3 つ**"))
-    deploy = text.split("**4. 動く環境へ出すときは、デプロイを起動する**")[1].split("\n### ")[0]
+    point = next(x for x in text.splitlines() if x.startswith("- **次の工程へ進む前に、人の承認を待つ所は 3 つ**"))
+    deploy = scene_of(text, "特定の機能を実装して、テストする").split("\ngh workflow run deploy ")[0]
     for part in (point, deploy):
         assert "承認する人" in part and "設定が無いと" in part and "./guide-start.md#s-GitHub-の-secret-と変数" in part
+
+
+def test_場面の表の行き先は_同じ場面から始まり_打つ物がその中にある():
+    """行き先を取り違えても、リンクの本数は変わらない。場面の名前と、打つ物で突き合わせる。"""
+    text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
+    table = text.split("\n## 場面から探す\n")[1].split("\n## ")[0]
+    slug = {"s-" + re.sub(r"\W+", "-", t).strip("-"): t for t in re.findall(r"^### (.+)$", text, re.M)}
+    rows = re.findall(r"^\| \[(.+?)\]\(#(s-[^)]+)\) \| (.+?) \|", table, re.M)
+    assert len(rows) == 10 and len({to for _, to, _ in rows}) == 10
+    for label, to, typed in rows:
+        scene = scene_of(text, slug[to])
+        assert f'<p class="scene" markdown="1">場面: {label}' in scene, (label, slug[to])
+        assert (re.search(r"`([^`]+)`", typed) or re.search(r"「(.+?)」", typed))[1].split()[-1] in scene.split("</p>", 1)[1], (label, typed)
+
+
+def test_部分の凍結の例は_検査と記録と凍結で_同じ_feature_を業務の名前から書く():
+    """`spec-release` は `specs/features/{業務}/{名前}` を探す。業務の名前が無いと「無い」と言って止まる。"""
+    for page in ("runbook.md", "guide-design.md"):
+        text = (build_docs.DOCS / page).read_text(encoding="utf-8")
+        for names in re.findall(r"^gh workflow run spec-release .*-f features=\"([^\"]+)\"", text, re.M):
+            assert all("/" in n for n in names.split()), (page, names)
+    scene = scene_of((build_docs.DOCS / "runbook.md").read_text(encoding="utf-8"), "設計を承認して、仕様書を凍結する")
+    checks = [x for x in scene.splitlines() if x.startswith("uv run python tools/spec_check.py") and "--features" in x]
+    names = re.search(r'-f features="([^"]+)"', scene)[1]
+    assert len(checks) == 2 and all(f"--features {names}" in x for x in checks) and "--record-gate" in checks[1]
+
+
+def test_実装の場面は_準備_Issue_の欄_マージ_承認の順に書く():
+    text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
+    scene = scene_of(text, "特定の機能を実装して、テストする")
+    order = ["`CLAUDE_CODE_OAUTH_TOKEN`", "GitHub App", "ひな形「実装のループ」", "ラベル `loop:run` を付ける", "「Ready for review」を押し、マージする",
+             "\nuv run python tools/publish_keys.py", "\ngh workflow run deploy -f target=poc\n"]
+    at = [scene.index(x) for x in order]
+    assert at == sorted(at), list(zip(order, at))
+    form = (build_docs.DOCS.parent / "payload/.github/ISSUE_TEMPLATE/build-loop.md").read_text(encoding="utf-8")
+    fields = [re.sub(r"（.*", "", f) for f in re.findall(r"^- ([^:：]+): ", form, re.M)]
+    assert "入口" in fields and "上限" in fields
+    for field in fields:                                   # 欄が足りないと loop:blocked で止まる
+        assert f"| {field}" in scene, field
+    before = scene[: at[-1]]
+    assert "`poc`" in before and "`production`" in before and "承認する人" in before
+
+
+def test_実行手順書の_前からある飛び先を残す():
+    page = build_docs.build()[build_docs.DOCS / "runbook.html"]
+    for old in ("s-成果物を直す", "s-回答-議事録を反映する", "s-実装-テストする", "s-環境-汎用版-状況", "s-頁の一覧"):
+        assert f'id="{old}"' in page, old

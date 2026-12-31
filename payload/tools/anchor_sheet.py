@@ -25,7 +25,6 @@ NAME = "機能要件"
 LEAD = ("機能ごとに、誰が・いつ・何のために行う作業かと、守る原則を示す。詳細設計と実装で迷ったら、守る原則に戻って決める。"
         "処理の手順・決定表・エラーの扱いは詳細設計書にある。")
 COLS = len(DL.ANCHOR_WIDTHS)
-UNDECIDED = "（まだ決めていない）"
 GAP_PT = 15.0   # 機能と機能の間の空の行
 
 
@@ -61,7 +60,7 @@ def _groups(m: DB.Model, a: FA.Anchor, rid: str, f: dict, uses: str) -> list[tup
         return label, [("head", [(2, 2, ["番号"]), (3, COLS, ["内容"])])] + \
             [("", [(2, 2, [f"{prefix} {i}"]), (3, COLS, [x])]) for i, x in enumerate(rows, 1)]
 
-    principles = one("守る原則", UNDECIDED)
+    principles = one("守る原則", FA.UNDECIDED)
     if r["principles"]:
         principles = ("守る原則" + ("" if r["chosen"] else "（案）"),
                       [("head", [(2, 2, ["番号"]), (3, 3, ["原則"]), (4, 4, ["根拠"]), (5, 5, ["確かめるシナリオ"])])]

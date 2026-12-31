@@ -21,6 +21,7 @@
 検査（spec_check が呼ぶ。範囲に入れた業務だけ）
   FA1 誰が・いつ・何のためにが、引けず書いてもいない / 範囲に書いた業務が無い
   FA2 原則が 6 つ以上・番号の重なりと欠け・根拠が無い・書き方が違って読めない / 前の版（最新の spec/vN と origin/main。今の枝との分かれ目で読む）と比べた番号の付け替え・使い回し・黙った削除
+      FA2.採用 は、人が選んだ（status: 採用）原則が 1 つも無い機能を、凍結の検査（--release spec）で知らせる（止めない）
   FA3 確かめ方の無い原則・実在しないシナリオや UT・無い原則を指す行
   FA4 凍結の後に、目的・原則・決まりが変わった・範囲の機能を足した・消した（diff だけが出す。注記と名前の対応表の言い換えは数えない）。
       凍結した版の project.yaml に範囲の設定があるときだけ比べる（設定を入れた後の、次の凍結から効く）
@@ -48,6 +49,7 @@ PROVISIONAL = "仮置き"                      # 決定の文の頭に付ける�
 WAITING = "開発側の仮置き（発注元の回答待ち）"
 SYSTEM = "システム（自動）"
 WORKTREE = "作業ツリー"
+UNDECIDED = "（まだ決めていない）"
 FR_FILE, FN_FILE = "functional-requirements.yaml", "functions.yaml"
 ITEMS = (("work", "支える作業"), ("who", "誰が"), ("when", "いつ"), ("why", "何のために"), ("principles", "守る原則"), ("rules", "決まり"),
          ("exceptions", "例外"))
@@ -395,6 +397,9 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
         for p in retired:
             if not s(p.get("reason")):
                 add(f"欠番の原則 {s(p.get('number'))} に理由（reason）が無い")
+        if release == "spec" and not any(s(p.get("status")) == "採用" for p in ps):
+            out.append(("warn", "FA2.採用", fr_at, f"{head}に、人が選んだ守る原則が 1 つも無い（" + (
+                f"案が {len(ps)} つ。文書には「守る原則（案）」と出る" if ps else f"文書には「{UNDECIDED}」と出る") + "。知らせるだけで、凍結は止めない）"))
         found: dict[str, str] = {}
         for ref, rows in before:
             for k, msg in _number_changes(fr, rows.get(fid) or {}, ref).items():
@@ -476,7 +481,7 @@ def markdown(a: Anchor, fid: str) -> str:
     out += ["", "守る原則" + ("" if r["chosen"] else "（案。まだ人が選んでいない）")]
     out += [f"- {p['label']}: {p['text']} 〔根拠: {p['basis'].replace(chr(10), '')}〕〔確かめ方: "
             + ("・".join([x for x in p["tests"] if not x.endswith("（単体テスト）")] + p["units"]) or "無い") + (f"。※ {p['gap']}" if p["gap"] else "") + "〕"
-            for p in r["principles"]] or ["- （まだ決めていない）"]
+            for p in r["principles"]] or [f"- {UNDECIDED}"]
     for key, name in ITEMS[5:]:
         out += ["", name] + ([f"- {name} {i}: {t}" for i, t in enumerate(r[key], 1)] or ["- 無い"])
     return "\n".join(out)

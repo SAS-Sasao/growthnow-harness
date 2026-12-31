@@ -1347,6 +1347,8 @@ class Book:
             for j, v in enumerate(r, 1):
                 kind = cols[j - 1][2]
                 c = ws.cell(row=i, column=j, value=cell_text(v) or None)
+                if c.data_type == "f":   # 「=」で始まる文を数式にしない
+                    c.data_type = "s"
                 c.alignment = Alignment(wrap_text=True, vertical="top", horizontal="center" if kind in ("mark", "short") else None)
                 if isinstance(v, Link) and v.target:
                     _hyperlink(c, v.target, base)
@@ -1633,8 +1635,6 @@ class Book:
             er_sheets.page_setup(self.wb[name], scale, paper)
         self.wb.properties.creator = self.wb.properties.lastModifiedBy = render_forms.GENERATOR
         self.wb.properties.created = self.wb.properties.modified = render_forms.stamp(today)
-        for ws in self.wb.worksheets:   # この形の本は数式を書かない。「=」で始まる原本の文を数式にしない
-            ST.excel_no_formulas(ws)
         self.wb.properties.title = self.title
         path.parent.mkdir(parents=True, exist_ok=True)
         self.wb.save(path)

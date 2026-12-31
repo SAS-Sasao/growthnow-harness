@@ -844,13 +844,21 @@ def test_記録した後の状態だけの変更と言い換えと_ほかの欄�
         assert impacts(root, None, stage) == ({"FN-001": impact.ADDED}, 0), stage
 
 
+def gate(root):
+    """設計の凍結の検査で、影響の要確認の組（OB5）が言うこと。"""
+    return [(i["level"], i["msg"]) for i in spec_check.run(root, "spec", False).items if i["code"] == "OB5"]
+
+
 def test_記録した後の変更は_確かめるまで関門を止め_確かめたら戻らず_元の文に戻したらまた出る(tmp_path):
     root, _ = recorded_with_fields(tmp_path)
     edit(root, FR, FLIP)
+    impact.run_stage(root, "設計", None, None, record=True)
+    assert [lv for lv, _ in gate(root)] == ["error"]   # 要確認が残る間は、設計の凍結を止める
     for stage in AFTER:
         res = impact.run_stage(root, stage, None, None, record=True)
         for pair in res["pairs"]:
             impact.confirm(root, pair["id"], "確かめた人", "直した")
+    assert gate(root) == []
     for stage in AFTER:   # 確かめる操作で、欄の指紋の記録は消えない
         assert impacts(root, None, stage, record=True) == ({"FN-001": "中身"}, 0), stage
     edit(root, FR, FLIP[::-1])

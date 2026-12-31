@@ -9,7 +9,9 @@
   transitions[].label  矢印の短い字（「登録時の確認［通る］」）。無ければ trigger と when から、括弧の補足を外して作る
 
 subjects(業務要件) → 対象ごとの組（同じ対象が 2 つの業務にあれば 1 つにまとめ、食い違いを notes に入れる）
-sheets(組, 幅, 高さ) → 枚ごとの配置（inch）。12 状態・18 遷移を超えたら、全体の 1 枚と段階ごとの枚に分ける
+sheets(組, 幅, 高さ) → 枚ごとの配置（inch）。1 枚に入らなければ、箱を広げる → 全体の 1 枚と段階ごとの枚に分ける → 表の枚にする。
+                       字は切らない。どの対象も必ず 1 枚以上を返す（例外にしない）
+fit_notes(組, 枚)    → 段階に分けた・表の枚にした対象と、図 1 枚にするための直し方
 problems(配置)       → 線が箱・字にかかる、字や箱が重なる、図の外へ出る所
 
 配置の作り: 普段の流れを 1 段に並べ、上下の段をつなぐ矢印は 1 本ずつ自分の縦の通り道と字の場所を持つ。
@@ -17,8 +19,10 @@ problems(配置)       → 線が箱・字にかかる、字や箱が重なる�
 """
 from __future__ import annotations
 
+import copy
 import functools
 import itertools
+import json
 import math
 import re
 import unicodedata
@@ -29,7 +33,7 @@ START = "（始まり）"
 SIZE = (12.33, 4.15)                # 図の広さ（inch。16:9 のスライドの、冒頭の文と凡例の間）
 MAX_STATES, MAX_EDGES = 12, 18      # 1 枚に入れる限り。超えたら段階に分ける
 LONG_LABEL = 30                     # 矢印の字がこれ（全角の字数）を超えたら、短い字（label）を書くよう知らせる
-CUT = "（続きは表）"                # 入らない字を切ったときの印
+LONG_NAME = 20                      # 状態の名前の字数の目安
 PT, BOX_PT, LINE_H = 10.5, 12, 0.19
 _START = re.compile(r"[（(]?(始まり|開始|start)[）)]?", re.I)
 _SIDE = re.compile(r"保留|取り?消|返品|差し?戻|却下|否認|一部|中止|打ち?切|失注|無効|失敗|エラー|破棄|辞退|期限切れ|停止")
@@ -59,7 +63,7 @@ def _edge(t: dict, bid: str, say) -> dict:
     trigger, when = _bare(t.get("trigger")), _bare(t.get("when"))
     text = norm(t.get("label")) or trigger + (f"［{when}］" if when else "")
     return {"from": START if not norm(t.get("from")) or _START.fullmatch(norm(t.get("from"))) else norm(t.get("from")), "to": norm(t.get("to")),
-            "text": say(text), "labeled": bool(norm(t.get("label"))), "bps": [bid], "by": norm(t.get("by")), "row": t,
+            "text": say(text), "labeled": bool(norm(t.get("label"))), "bps": [bid], "by": norm(t.get("by")), "rows": [(bid, t)],
             "core": (trigger, when, norm(t.get("by")))}
 
 
@@ -86,10 +90,15 @@ def subjects(br_doc, say=None) -> list[dict]:
         if not isinstance(bp, dict):
             continue
         st, order, trs = _rows(bp)
-        if trs:
+        if trs or order or norm(st.get("of")):      # 遷移がまだ無い対象も捨てない
             of = norm(st.get("of")) or norm(bp.get("subject")) or norm(bp.get("name")) or norm(bp.get("id"))
             groups.setdefault(of, []).append((bp, st, order, trs))
     return [_subject(of, rows, say) for of, rows in groups.items()]
+
+
+def _differ(a: tuple, b: tuple, aid: str, bid: str) -> str:
+    """2 つの業務の遷移の、違う項目の名前と両方の値。a・b は (きっかけ, 条件, 誰が)。"""
+    return "、".join(f"{name}が違う（{aid} は「{x or '記載なし'}」、{bid} は「{y or '記載なし'}」）" for name, x, y in zip(("きっかけ", "条件", "誰が"), a, b) if x != y)
 
 
 def _subject(of: str, rows: list, say) -> dict:
@@ -115,15 +124,33 @@ def _subject(of: str, rows: list, say) -> dict:
             mine.append(e)
             own += [s for s in (e["from"], e["to"]) if s not in own and s != START]
         states = set(own)
-        for e in mine:
-            same = [x for x in edges if (x["from"], x["to"]) == (e["from"], e["to"])]
-            hit = next((x for x in same if x["core"] == e["core"]), None) or next((x for x in same if x["text"] == e["text"]), None)
-            if same and (hit is None or hit["core"] != e["core"]):
-                note("食い違い", f"{e['from']} → {e['to']} のきっかけ・条件・誰がが、{'・'.join(same[0]['bps'])}（{same[0]['text']}）と {bid}（{e['text']}）で違う")
-            if hit:
+        pair = lambda x: (x["from"], x["to"])
+        rest = []
+        for core in (True, False):       # 先に中身の同じ遷移を 1 本にまとめ、次に、短い字が同じ遷移をまとめる（同じ業務の中の行どうしは比べない）
+            for e in mine if core else rest:
+                hit = next((x for x in edges if pair(x) == pair(e) and bid not in x["bps"] and (x["core"] == e["core"] if core else x["text"] == e["text"])), None)
+                if not hit:
+                    (rest if core else edges).append(e)
+                    continue
+                if not core:
+                    note("食い違い", f"{e['from']} → {e['to']} の{_differ(hit['core'], e['core'], hit['bps'][0], bid)}")
+                if e["labeled"] and hit["labeled"] and e["text"] != hit["text"]:
+                    note("短い字", f"{e['from']} → {e['to']} の短い字（label）が、{hit['bps'][0]}（{hit['text']}）と {bid}（{e['text']}）で違う。図には {hit['bps'][0]} の字を出す")
+                elif e["labeled"]:
+                    hit.update(text=e["text"], labeled=True)
                 hit["bps"].append(bid)
-            else:
-                edges.append(e)
+                hit["rows"] += e["rows"]
+        for oid, _, oedges in seen:
+            for k in dict.fromkeys(pair(x) for x in oedges if any(pair(y) == pair(x) for y in mine)):
+                one, two = ([x for x in edges if pair(x) == k and i in x["bps"] and j not in x["bps"]] for i, j in ((oid, bid), (bid, oid)))
+                said = ["・".join(x["text"] for x in v) for v in (one, two)]
+                if len(one) == len(two) == 1:
+                    note("食い違い", f"{k[0]} → {k[1]} の{_differ(one[0]['core'], two[0]['core'], oid, bid)}")
+                elif one and two:
+                    note("食い違い", f"{k[0]} → {k[1]} の遷移が、{oid}（{said[0]}）と {bid}（{said[1]}）で違う")
+                elif one or two:
+                    has, lacks, t = (oid, bid, said[0]) if one else (bid, oid, said[1])
+                    note("食い違い", f"{k[0]} → {k[1]} の遷移「{t}」は {has} にあり、{lacks} に無い")
         for oid, ostates, oedges in seen:
             for a, b, has, lacks in ((oedges, mine, oid, bid), (mine, oedges, bid, oid)):
                 for f, to in dict.fromkeys((x["from"], x["to"]) for x in a):
@@ -146,10 +173,13 @@ def _subject(of: str, rows: list, say) -> dict:
         for a, b in zip(main, main[1:]):
             if not any((e["from"], e["to"]) == (a, b) for e in edges):
                 note("普段の流れの誤り", f"普段の流れ（main_path）の {a} → {b} の遷移が無い")
-    if not main:
+    if not edges:
+        main = order
+        note("遷移無し", f"状態の遷移（transitions）が無い。{'箱だけを並べた' if order else '状態の並び（order）も無い'}。どの状態からどの状態へ、何をきっかけに移るかを書く")
+    elif not main:
         main_from, main = "推定", infer_main(order, edges)
         note("推定", f"普段の流れの記載（main_path）が無く、{'→'.join(main)} と推した。合っていれば原本に書く")
-    if not any(e["from"] == START for e in edges):
+    if edges and not any(e["from"] == START for e in edges):
         note("始まり", f"始まりからの遷移が無い。図では {main[0] if main else '最初の状態'} を始まりにした")
     for i, e in enumerate(edges):
         e["id"] = f"e{i}"
@@ -159,9 +189,18 @@ def _subject(of: str, rows: list, say) -> dict:
             note("きっかけ無し", f"{e['from']} → {e['to']} にきっかけ（trigger）も条件（when）も無い")
     outs = {e["from"] for e in edges if e["to"] != e["from"]}
     if len(order) > MAX_STATES or len(edges) > MAX_EDGES:
-        note("枚数", f"状態 {len(order)}・遷移 {len(edges)} は 1 枚に入らない（目安は {MAX_STATES} 状態・{MAX_EDGES} 遷移まで）。全体の 1 枚と段階ごとの枚に分けた")
+        note("枚数", f"状態 {len(order)}・遷移 {len(edges)} は、1 枚の目安（{MAX_STATES} 状態・{MAX_EDGES} 遷移まで）を超える")
     return {"of": of, "processes": [{"id": norm(bp.get("id")), "name": norm(bp.get("name"))} for bp, *_ in rows], "order": order, "main": main,
-            "main_from": main_from, "edges": edges, "finals": [s for s in order if s not in outs], "notes": notes}
+            "main_from": main_from, "edges": edges, "finals": [s for s in order if s not in outs] if edges else [], "notes": notes, "table": _table(order, edges, say)}
+
+
+def _table(order: list[str], edges: list[dict], say) -> list[tuple[str, str, str, str]]:
+    """表の枚の行（元の状態, 移る先, きっかけ, 条件）。原本の文のまま。遷移の無い状態は、移る先を空にして残す。"""
+    def said(e, key):
+        return "／".join(dict.fromkeys(say(norm(t.get(key))) for _, t in e["rows"] if norm(t.get(key))))
+    used = {s for e in edges for s in (e["from"], e["to"])}
+    return [(e["from"], e["to"], said(e, "trigger") or ("" if said(e, "when") else e["text"]), said(e, "when")) for e in edges] + \
+        [(s, "", "", "") for s in order if s not in used]
 
 
 # ---------------------------------------------------------------- 字
@@ -190,17 +229,6 @@ def _fit(text: str, limit: int, pt: float = PT, lo: float = 0.8, hi: float = 4.0
             return lines, max(width_em(x) for x in lines) * pt * 1.05 / 72 + 0.1, len(lines) * LINE_H * pt / PT + 0.04
         w += 0.1
     return None
-
-
-def _clip(text: str, n: int | None) -> str:
-    if n is None or LB.zen(text) <= n:
-        return text
-    out = ""
-    for u in LB.phrases(text):
-        if out and LB.zen(out + u) > n:
-            break
-        out += u
-    return out[:2 * n].rstrip("、・［") + ("］" if out.count("［") > out.count("］") else "") + CUT
 
 
 # ---------------------------------------------------------------- 位置を決める部品
@@ -267,6 +295,21 @@ def _channel(nets: list[tuple[float, float]], straight: list[float]) -> tuple[li
     return lv, k
 
 
+def _loop_ports(n_left: int, slots: list[float], n_right: int) -> tuple[list[float], float]:
+    """自分へ戻る線を横に並べるときの口の位置（箱の真ん中から）と、箱に要る幅。slots: 線ごとの字の幅。"""
+    x, out = 0.0, []
+    for _ in range(n_left):
+        out.append(x)
+        x += 0.2
+    for w in slots:
+        out += [x + w / 2 - 0.17, x + w / 2 + 0.17]
+        x += w
+    for k in range(n_right):
+        out.append(x + 0.2 * k)
+    mid = (out[0] + out[-1]) / 2
+    return [v - mid for v in out], out[-1] - out[0] + 0.3
+
+
 def _port_offsets(n_left: int, n_self: int, n_right: int, w: float, center_free: bool) -> list[float] | None:
     """箱の辺の口の位置（箱の真ん中から）。左へ向かう線・自分へ戻る線・右へ向かう線の順。center_free: 真ん中を終わりの印に空ける。"""
     n = n_left + n_self + n_right
@@ -288,14 +331,15 @@ def _port_offsets(n_left: int, n_self: int, n_right: int, w: float, center_free:
     return [(i - (n - 1) / 2) * step for i in range(n)]
 
 
-def _arcs(arcs: list[tuple[str, float, float, str]], width: float):
-    """同じ段の箱どうしを、段の外側を回ってつなぐ線。返す: ({id: (外側への距離, 字の行, 字の x, 幅, 高さ)}, 全体の高さ)。"""
+def _arcs(arcs: list[tuple[str, float, float, str]], width: float, room: bool = False):
+    """同じ段の箱どうしを、段の外側を回ってつなぐ線。返す: ({id: (外側への距離, 字の行, 字の x, 幅, 高さ)}, 全体の高さ)。
+    room: 字の場所を、自分より外側を回る線だけよけて決める（内側の線は字の高さまで来ない）。"""
     lv: dict[str, int] = {}
     ext: dict[str, tuple[float, float]] = {}
     lab: dict[str, tuple] = {}
     for aid, x1, x2, text in sorted(arcs, key=lambda a: abs(a[1] - a[2])):
         a, b = min(x1, x2), max(x1, x2)
-        cuts = sorted([0.0, width] + [x for o in arcs if o[0] != aid for x in o[1:3]])
+        cuts = sorted([0.0, width] + [x for o in arcs if o[0] != aid and not (room and o[0] in lv) for x in o[1:3]])
         best = None
         for limit in (1, 2, 3, 4, 6, 9):
             f = _fit(text, limit, lo=0.8 if limit > 2 else 1.0)
@@ -364,11 +408,27 @@ def _free_port(want: float, x: float, w: float, used: list[float], avoid: list[f
     return min(ok, key=lambda c: abs(c - want), default=None)
 
 
+def _slot(text: str) -> float:
+    """自分へ戻る線を横に並べるときの、線 1 本の幅。"""
+    f = _fit(text, 3, lo=0.6) or _fit(text, 9, lo=0.6)
+    return max(0.6, (f[1] if f else 4.0) + 0.1)
+
+
+def _need(s: str, arcs: list[dict], free: bool, room: str) -> float:
+    """箱の外を回る線の口を並べるのに要る、箱の幅。free: 真ん中を終わりの印に空ける。"""
+    own = [e for e in arcs if e["from"] == e["to"] == s]
+    n = sum((e["from"] == s) + (e["to"] == s) for e in arcs)
+    if room == "横" and own and not free:
+        return _loop_ports(n - 2 * len(own), [_slot(e["text"]) for e in own], 0)[1]
+    return 0.0 if n < 2 else 0.64 + 0.24 * n if free else 0.24 + (0.34 if own else 0.18) * (n - 1)
+
+
 def _place(g: dict, sides: list[str], W: float, H: float, o: dict, flip: bool) -> dict | None:
     """1 通りの配置。入らなければ None。g: {nodes, main, lead, edges, finals}。"""
     nodes, main, edges = g["nodes"], g["main"], g["edges"]
     mi, si = {s: i for i, s in enumerate(main)}, {s: i for i, s in enumerate(sides)}
-    text = {e["id"]: _clip(e["text"], o["clip"]) for e in edges + ([g["lead"]] if g["lead"] else [])}
+    room = o.get("room")
+    text = {e["id"]: e["text"] for e in edges + ([g["lead"]] if g["lead"] else [])}
     straight, top, mid, low = {}, [], [], []
     for e in edges:
         a, b = e["from"], e["to"]
@@ -395,14 +455,16 @@ def _place(g: dict, sides: list[str], W: float, H: float, o: dict, flip: bool) -
             continue
         ghost = n["role"] == "ghost"        # 名前と段階の 2 行。ほかの箱と同じ高さに収める
         pt = PT if ghost else BOX_PT if o["wide"] else 11
-        for k in ((1, 2, 3) if o["wide"] else (2, 3, 4)):
-            f = [_fit(t, k, pt, lo=0.5, hi=1.4 if o["wide"] else 0.95) for t in n["text"].split("\n")]
+        for k in range(1, 8) if room else (1, 2, 3) if o["wide"] else (2, 3, 4):
+            f = [_fit(t, k, pt, lo=0.5, hi=(2.2 if o["wide"] else 1.5) if room else 1.4 if o["wide"] else 0.95) for t in n["text"].split("\n")]
             if all(f):
                 break
         else:
             return None
         lines = [x for t in f for x in t[0]]
         w = max(max(t[1] for t in f) + 0.1, 1.15 if o["wide"] else 0.68, 0.2 * down[s] + 0.24)
+        if room:       # 箱の外を回る線の口（自分へ戻る線は 2 つ）が並ぶだけの幅にする
+            w = max(w, _need(s, top if s in mi else low, s in si and s in g["finals"], room))
         size[s] = (lines, w, max(0.5, sum(t[2] for t in f) + (0.04 if ghost else 0.08)), pt)
     ww = {s: size[s][1] for s in size}
     hM, hS = max(size[s][2] for s in main), max([size[s][2] for s in sides], default=0.0)
@@ -420,7 +482,13 @@ def _place(g: dict, sides: list[str], W: float, H: float, o: dict, flip: bool) -
                 for me, you, end in ((a, b, 0), (b, a, 1)):
                     if me == idx[s]:
                         (left if you < me else right).append((abs(you - me) if you < me else -abs(you - me), k if you < me else -k, (e["id"], s, end)))
-            off = _port_offsets(len(left), len(own), len(right), ww[s], row is sides and s in g["finals"])
+            free = row is sides and s in g["finals"]
+            if room == "横" and own and not free:
+                off = _loop_ports(len(left), [_slot(text[x[2][0]]) for x in own if not x[1]], len(right))[0]
+            else:
+                off = _port_offsets(len(left), len(own), len(right), ww[s], free)
+                if room == "入れ子":      # 内側から順に回す
+                    own = [(k if not end else 2 * len(arcs) - k, 0, key) for k, end, key in own]
             if off is None:
                 return None
             keys = [x[2] for x in sorted(left) + sorted(own) + sorted(right)]
@@ -571,9 +639,9 @@ def _place(g: dict, sides: list[str], W: float, H: float, o: dict, flip: bool) -
     lu, nu = _channel([(pin_m[k], lx[k]) for k in up], [])
     ld, nd = _channel([(lx[k], pin_s[k]) for k in dn], [])
     # 段の外側を回る線
-    ta = _arcs([(e["id"], X[e["from"]] + ports[(e["id"], e["from"], 0)], X[e["to"]] + ports[(e["id"], e["to"], 1)], text[e["id"]]) for e in top], W)
+    ta = _arcs([(e["id"], X[e["from"]] + ports[(e["id"], e["from"], 0)], X[e["to"]] + ports[(e["id"], e["to"], 1)], text[e["id"]]) for e in top], W, bool(room))
     loops = [e for e in low if e not in [v["e"] for v in adj.values()]]
-    ba = _arcs([(e["id"], X[e["from"]] + ports[(e["id"], e["from"], 0)], X[e["to"]] + ports[(e["id"], e["to"], 1)], text[e["id"]]) for e in loops], W)
+    ba = _arcs([(e["id"], X[e["from"]] + ports[(e["id"], e["from"], 0)], X[e["to"]] + ports[(e["id"], e["to"], 1)], text[e["id"]]) for e in loops], W, bool(room))
     if ta is None or ba is None:
         return None
     # 縦の位置
@@ -688,7 +756,7 @@ def _place(g: dict, sides: list[str], W: float, H: float, o: dict, flip: bool) -
             pts, c = [(X[s], yS + hS), (X[s], yS + hS + 0.23)], (X[s], yS + hS + 0.34)
         lines.append({"id": f"end:{s}", "from": s, "to": "終わり", "pts": pts, "main": False, "count": False})
         marks.append({"kind": "end", "state": s, "x": c[0], "y": c[1], "r": 0.11})
-    sh = {"boxes": boxes, "lines": lines, "labels": labels, "marks": marks, "w": W, "h": H, "cut": o["clip"] is not None and any(text[e["id"]] != e["text"] for e in edges)}
+    sh = {"boxes": boxes, "lines": lines, "labels": labels, "marks": marks, "w": W, "h": H}
     sh["cost"] = 12 * crossings(sh) + 3 * (nu + nd) + len(dn) + 2 * len(loops) + 4 * sum(1 for a, b in [(pin_m[k], lx[k]) for k in up] + [(pin_s[k], lx[k]) for k in dn] if abs(a - b) < 0.12) + sum(1.5 * max(0, len(t["lines"]) - 3) for t in labels) + (0 if o["wide"] else 8)
     return sh
 
@@ -737,22 +805,25 @@ OPTS = [dict(wide=w, couple=c, lane=ln, main=m, over=ov) for w in (True, False) 
         for m, ov in ((2, False), (3, False), (3, True), (5, False), (5, True), (8, True))]
 
 
+# 今までの組で入らないときの 2 周目: 箱を、線の口と長い名前が入るだけ広げる
+ROOMY = [dict(wide=w, couple=c, lane=ln, main=m, over=ov, room=r) for w in (True, False) for r in ("横", "入れ子") for c in (True, False) for ln in (3, 6, 9)
+         for m, ov in ((3, False), (3, True), (6, True))]
+
+
 def _layout(g: dict, W: float, H: float) -> dict | None:
-    """入る配置のうち、線の交わりと折れ・長い字の少ないもの。字を切らずに入らなければ、切って入れる。"""
+    """入る配置のうち、線の交わりと折れ・長い字の少ないもの。字は切らない。入らなければ箱を広げてもう 1 度探し、それでも無ければ None。"""
     mi = {s: i for i, s in enumerate(g["main"])}
     mid = [(mi[e["from"]], e["to"]) if e["from"] in mi else (mi[e["to"]], e["from"]) for e in g["edges"] if (e["from"] in mi) != (e["to"] in mi)]
     low = [(e["from"], e["to"]) for e in g["edges"] if e["from"] not in mi and e["to"] not in mi and e["from"] != e["to"]]
     orders = _side_orders(g["sides"], mid, low, len(g["main"])) if g["sides"] else [[]]
-    for clip in (None, 40, 26, 16, 9):
-        if clip and all(LB.zen(e["text"]) <= clip for e in g["edges"]):
-            continue
+    for opts, enough in ((OPTS, 24), (ROOMY, 8)):
         found: list[dict] = []
-        for o in OPTS:
-            if found and (not o["wide"] or len(found) >= 24):
+        for o in opts:
+            if found and (not o["wide"] or len(found) >= enough):
                 break
             for od in orders:
                 for flip in (False, True):
-                    sh = _place(g, od, W, H, dict(o, clip=clip), flip)
+                    sh = _place(g, od, W, H, o, flip)
                     if sh and not problems(sh):
                         found.append(sh)
         if found:
@@ -826,10 +897,11 @@ def _overview(m: dict, stages: list[list[str]], W: float, H: float) -> dict | No
     for e in m["edges"]:
         if e["from"] != START and where[e["from"]] != where[e["to"]]:
             pairs.setdefault((where[e["from"]], where[e["to"]]), []).append(e)
-    es = [{"id": f"s{a}_{b}", "from": names[a], "to": names[b], "count": False,
-           "text": _clip(v[0]["text"], 16).replace(CUT, "") + (f" ほか {len(v) - 1} 本" if len(v) > 1 else "")} for (a, b), v in pairs.items()]
     lead = {"id": "lead", "from": START, "to": names[0], "text": "", "count": False}
-    for share in (0.66, 0.55, 0.75, 0.45):
+    # 字は切らない。全文が入らなければ、本数だけを書く（全文は段階の枚にある）
+    for full, share in itertools.product((True, False), (0.66, 0.55, 0.75, 0.45)):
+        es = [{"id": f"s{a}_{b}", "from": names[a], "to": names[b], "count": False,
+               "text": v[0]["text"] + (f" ほか {len(v) - 1} 本" if len(v) > 1 else "") if full else f"移る矢印 {len(v)} 本"} for (a, b), v in pairs.items()]
         w = min(2.8, W * share / len(names))
         text = {n: {"role": "stage", "w": w, "text": f"{n}\n" + "・".join(stages[k])} for k, n in enumerate(names)}
         sh = _layout(_graph(names, names, es, [], {}, lead, text), W, H)
@@ -838,29 +910,83 @@ def _overview(m: dict, stages: list[list[str]], W: float, H: float) -> dict | No
     return None
 
 
-def sheets(m: dict, W: float, H: float) -> list[dict]:
-    """対象 1 つの枚の並び。1 枚に入れば [{kind: whole}]、入らなければ [{kind: overview}, {kind: stage}, …]。"""
-    if not m["order"]:
-        return []
+def _figure(m: dict, W: float, H: float) -> list[dict] | None:
+    """図の枚の並び。1 枚に入れば [{kind: whole}]、入らなければ [{kind: overview}, {kind: stage}, …]。どちらも入らなければ None。"""
+    if not m["edges"]:       # 遷移がまだ無い: 箱だけを並べる
+        sh = _layout(_graph(m["order"], m["order"], [], [], {}, None), W, H) if 0 < len(m["order"]) <= MAX_STATES else None
+        return [dict(sh, kind="whole", name=m["of"], main=m["main"], boxes=[dict(b, role="side") for b in sh["boxes"]])] if sh else None
     if len(m["order"]) <= MAX_STATES and len(m["edges"]) <= MAX_EDGES:
         sh = _whole(m, W, H)
         if sh:
             return [dict(sh, kind="whole", name=m["of"], main=m["main"])]
+    alone = [[s] for s in m["order"]]
+    tried: list = []
     for cap in range(MAX_STATES, 0, -1):
         n = len(_stages(m, cap))
         even = next(c for c in range(1, cap + 1) if len(_stages(m, c)) == n)      # 枚の数を変えずに、1 枚の状態の数をそろえる
         stages = _stages(m, even)
+        if stages in tried:
+            continue
+        tried.append(stages)
         body = []
         for i in range(n):
             sh = _stage(m, stages, i, W, H)
             if sh is None:
+                if any(_stage(m, alone, m["order"].index(s), W, H) is None for s in stages[i]):      # 状態 1 つでも入らない: いくら分けても入らない
+                    return None
                 break
             own = [s for s in m["main"] if s in stages[i]] or stages[i][:1]
             body.append(dict(sh, kind="stage", name=f"段階 {i + 1}", main=own))
         top = _overview(m, stages, W, H) if len(body) == n else None
         if top:
             return [dict(top, kind="overview", name="全体", main=m["main"])] + body
-    raise ValueError(f"{m['of']} の状態遷移図を配置できない（状態 {len(m['order'])}・遷移 {len(m['edges'])}）")
+    return None
+
+
+_MEMO: dict[str, list[dict]] = {}
+
+
+def sheets(m: dict, W: float, H: float) -> list[dict]:
+    """対象 1 つの枚の並び（1 枚以上）。図に入り切らない対象と、配置の途中で誤りの出た対象（error に誤り）は、[{kind: table, rows}] にする。
+    同じ対象の配置は 1 度だけ計算して覚えておく。"""
+    key = json.dumps([W, H, m["of"], m["order"], m["main"], m["finals"], m["table"], [[e["id"], e["from"], e["to"], e["text"]] for e in m["edges"]]], ensure_ascii=False)
+    if key not in _MEMO:
+        error = ""
+        try:
+            got = _figure(m, W, H)
+        except Exception as e:  # noqa: BLE001  1 つの対象の誤りで、ほかの対象と文書を道連れにしない（検査 P3 がエラーで知らせる）
+            got, error = None, f"{type(e).__name__}: {e}"
+        _MEMO[key] = got or [{"kind": "table", "name": m["of"], "main": m["main"], "rows": m["table"], "error": error,
+                              "boxes": [], "lines": [], "labels": [], "marks": [], "w": W, "h": H}]
+    return copy.deepcopy(_MEMO[key])
+
+
+def fit_notes(m: dict, shs: list[dict]) -> list[dict]:
+    """段階に分けた・表の枚にしたことと、図 1 枚にするための直し方。"""
+    if not m["edges"] or shs[0]["kind"] == "whole" or shs[0].get("error"):
+        return []
+    how = []
+    if len(m["order"]) > MAX_STATES or len(m["edges"]) > MAX_EDGES:
+        how.append(f"対象を 2 つに分ける（目安は {MAX_STATES} 状態・{MAX_EDGES} 遷移まで）")
+    names = [s for s in m["order"] if LB.zen(s) > LONG_NAME]
+    if names:
+        how.append(f"状態の名前を {LONG_NAME} 字以内にする（{'・'.join(names[:3])}{'など' if len(names) > 3 else ''}）")
+    long = [e for e in m["edges"] if LB.zen(e["text"]) > LONG_LABEL]
+    if long:
+        how.append(f"矢印の短い字（label）を {LONG_LABEL} 字までで書く（{'・'.join(f'{e_['from']} → {e_['to']}' for e_ in long[:3])}{'など' if len(long) > 3 else ''}）")
+    for s in m["order"]:
+        own = sum(e["from"] == e["to"] == s for e in m["edges"])
+        to = {e["to"] for e in m["edges"] if e["from"] == s} - {s}
+        if own > 2:
+            how.append(f"同じ状態の中で直す遷移を 1 つにまとめる（{s} に {own} 本）")
+        if len(to) > 7:
+            how.append(f"1 つの状態から分かれる先を、間の状態で分ける（{s} から {len(to)} の状態へ）")
+    if m["main_from"] == "推定":
+        how.append("普段の流れ（main_path）を書く")
+    fix = "／".join(how or ["矢印の短い字（label）を書く", "対象を 2 つに分ける"])
+    if shs[0]["kind"] == "table":
+        return [{"kind": "表の枚", "text": f"図に入り切らないので、表の枚にした（状態 {len(m['order'])}・遷移 {len(m['edges'])}）。図にするには: {fix}"}]
+    return [{"kind": "段階", "text": f"1 枚に入らないので、全体の 1 枚と段階 {len(shs) - 1} 枚に分けた。1 枚にするには: {fix}"}]
 
 
 # ---------------------------------------------------------------- 検査
@@ -907,17 +1033,23 @@ def problems(sh: dict) -> list[str]:
 
 # ---------------------------------------------------------------- 図に添える言葉（スライドと HTML で同じ）
 def heading(m: dict, sh: dict) -> str:
-    a, b = sh["main"][0], sh["main"][-1]
+    a, b = (sh["main"][0], sh["main"][-1]) if sh["main"] else ("", "")
     span = f"{a}から{b}まで" if a != b else a
-    part = {"whole": "", "overview": "（全体）", "stage": f"（{sh['name']}）"}[sh["kind"]]
-    return f"{m['of']}の状態{part}: {span}"
+    head = f"{m['of']}の状態" + {"whole": "", "overview": "（全体）", "stage": f"（{sh['name']}）", "table": "（表）"}[sh["kind"]]
+    return f"{head}: {span}" if span and LB.zen(f"{head}: {span}") <= LB.TITLE_MAX else head
 
 
 def lead(m: dict, sh: dict) -> str:
     """図の上に置く説明。2 文で、1 文は 1 行（全角 LB.LEAD_MAX 字）に入る長さにする。"""
-    of, a, b = m["of"], sh["main"][0], sh["main"][-1]
+    of = m["of"]
+    if not m["edges"] and sh["kind"] != "overview":
+        return f"{of}の状態の並びを示す。どの状態からどの状態へ移るかは、まだ決まっていない。" if m["order"] else f"{of}の状態と、その移り方は、まだ決まっていない。"
+    if sh["kind"] == "table":
+        return f"{of}の状態がどう移るかを、表で示す。1 行が 1 つの移り方で、移るきっかけと、そのときの条件を並べる。"
+    a, b = sh["main"][0], sh["main"][-1]
     if sh["kind"] == "overview":
-        return f"{of}の状態は多いので、段階に分けて示す。この図は段階どうしの移り方で、段階の中の動きは次の枚から示す。"
+        many = len(m["order"]) > MAX_STATES or len(m["edges"]) > MAX_EDGES
+        return f"{of}の状態{'は多い' if many else 'の移り方は 1 枚に入り切らない'}ので、段階に分けて示す。この図は段階どうしの移り方で、段階の中の動きは次の枚から示す。"
     side = [x["state"] for x in sh["boxes"] if x["role"] == "side"]
     go = f"{of}が、{a}から{b}までどう進" if a != b else f"{of}が、{a}からどう進"
     ways = [f"{go}み、どこで{'・'.join(side[:n])}{'など' if len(side) > n else ''}に分かれるかを示す。" for n in range(min(5, len(side)), 0, -1)]
@@ -928,6 +1060,8 @@ def lead(m: dict, sh: dict) -> str:
 
 def legend(m: dict, sh: dict) -> list[tuple[str, str]]:
     """凡例の (種類, 言葉)。図に出ている物だけ。"""
+    if not m["edges"] or sh["kind"] == "table":
+        return []
     roles = {b["role"] for b in sh["boxes"]}
     kinds = {k["kind"] for k in sh["marks"]}
     side = [b["state"] for b in sh["boxes"] if b["role"] == "side"]
@@ -941,7 +1075,17 @@ def legend(m: dict, sh: dict) -> list[tuple[str, str]]:
     return out + ([("ghost", "ほかの段階の状態")] if "ghost" in roles else [])
 
 
+TABLE_COLS, TABLE_W = ["元の状態", "移る先", "きっかけ", "条件"], [2, 2, 4, 4]      # 表の枚の見出しと、列の幅の割合
+
+
+def table_cells(sh: dict) -> list[list[str]]:
+    """表の枚の升の字。移る先の無い行は、遷移がまだ書かれていない状態。"""
+    return [[a or "（未定）", b or "（未定）", c or "—", d or "—"] for a, b, c, d in sh["rows"] or [("", "", "", "")]]
+
+
 def stay(m: dict, sh: dict) -> str:
     """普段の流れの最後が終わりの状態でないとき、そのまま残ることの説明。"""
+    if not m["edges"] or sh["kind"] == "table":
+        return ""
     last = m["main"][-1]
     return "" if last in m["finals"] or sh["kind"] == "overview" or last not in sh["main"] else f"脇道に進まない{m['of']}は、{last}のまま残る。"

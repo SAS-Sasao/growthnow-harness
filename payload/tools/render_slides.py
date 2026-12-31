@@ -6650,9 +6650,13 @@ def _state_legend(slide, y, items):
 
 
 def r_states(deck, root, sec):
-    """業務の対象の状態遷移図。対象ごとに 1 枚（同じ対象が 2 つの業務にあれば 1 枚にまとめる）。12 状態・18 遷移を超えたら全体の 1 枚と段階ごとの枚。
+    """業務の対象の状態遷移図。対象ごとに 1 枚（同じ対象が 2 つの業務にあれば 1 枚にまとめる）。1 枚に入らなければ全体の 1 枚と段階ごとの枚、
+    それでも入らない対象は表の枚にする（どの対象も必ず出す。遷移がまだ無い対象は箱だけ）。
     誰が・詳しい条件・関わる機能は図に書かず、注記で Excel の「状態」のシートを指す。"""
-    ms = [m for m in STF.subjects(load_yaml(root, sec["source"]) or {}, say=human) if m["edges"]]
+    global BODY_TOP
+    ms = STF.subjects(load_yaml(root, sec["source"]) or {}, say=human)
+    if not any(m["order"] for m in ms):
+        ms = []
     first = True
     for m in ms:
         deck.sub(f"{m['of']}の状態")
@@ -6667,9 +6671,19 @@ def r_states(deck, root, sec):
                 deck.lead_text = STF.lead(m, sh)
                 deck.lead = (box_[0], lead_box(deck.lead_text))
                 top = sum(deck.lead) + LEAD_GAP
-            s = deck.add("図・表", STF.heading(m, sh), covers=sec.get("covers") if first else None, detail=det, note=note, source=sec.get("source_label"))
-            deck.lead, deck.lead_text = box_, keep
+            covers = sec.get("covers") if first else None
             first = False
+            if sh["kind"] == "table":
+                body, BODY_TOP = BODY_TOP, top
+                try:
+                    paged_table(deck, STF.heading(m, sh), STF.TABLE_COLS, STF.table_cells(sh), STF.TABLE_W, detail=det, note=note, source=sec.get("source_label"),
+                                covers_of=lambda ch: covers or [])
+                finally:
+                    BODY_TOP = body
+                deck.lead, deck.lead_text = box_, keep
+                continue
+            s = deck.add("図・表", STF.heading(m, sh), covers=covers, detail=det, note=note, source=sec.get("source_label"))
+            deck.lead, deck.lead_text = box_, keep
             draw_states(s, sh, MARGIN, top)
             _state_legend(s, floor, STF.legend(m, sh))
     if first:

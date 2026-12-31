@@ -2128,13 +2128,32 @@ def _st_who(t: dict, shs: dict) -> str:
 
 def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, detail=None) -> str:
     """状態遷移図。業務の対象ごとに 1 つ（同じ対象が 2 つの業務にあれば 1 つにまとめる）。配置は state_fig で、スライドと同じ座標を描く。
-    上の段が普段の流れ、下の段が脇道。誰が・元の文は、矢印の字にマウスを載せると出る。"""
+    上の段が普段の流れ、下の段が脇道。誰が・元の文は、矢印か矢印の字にマウスを載せると出る。図に入り切らない対象は表にする。"""
     br = data.get("business-requirements") or {}
-    ms = [m for m in STF.subjects(br, say=reader) if m["edges"] and (of is None or of in [p["id"] for p in m["processes"]])]
-    if not ms:
+    ms = [m for m in STF.subjects(br, say=reader) if of is None or of in [p["id"] for p in m["processes"]]]
+    if not any(m["order"] for m in ms):
         return missing("状態の遷移", f"{of or '業務'} に状態の並びと遷移の記載が無い")
     shs = _sh_index(data)
-    return "".join(_fig_state(m, sh, shs, doc_id, purpose, detail) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
+    return "".join(_state_table(m, sh) if sh["kind"] == "table" else _fig_state(m, sh, shs, doc_id, purpose, detail) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
+
+
+def _state_table(m: dict, sh: dict) -> str:
+    """図に入り切らない対象の表（スライドの表の枚と同じ行）。"""
+    head = "".join(f"<th>{esc(c)}</th>" for c in STF.TABLE_COLS)
+    cols = "".join(f'<col style="width:{100 * w / sum(STF.TABLE_W):.0f}%">' for w in STF.TABLE_W)
+    body = "".join("<tr>" + "".join(f"<td>{_linkify_html(c)}</td>" for c in r) + "</tr>" for r in STF.table_cells(sh))
+    return (f'<div class="ft-wrap"><table class="flow-table"><caption>{esc(STF.heading(m, sh))}。{esc(STF.lead(m, sh))}</caption><colgroup>{cols}</colgroup>'
+            f'<thead><tr>{head}</tr></thead><tbody>{body}</tbody></table></div>\n')
+
+
+def _state_tip(e: dict, shs: dict) -> str:
+    """矢印に載せると出る字: 原本の元の文（きっかけ［条件］・誰が・問合せ）。2 つの業務をまとめた矢印は、業務ごとの文を並べる。"""
+    said: dict[str, list[str]] = {}
+    for bid, t in e["rows"]:
+        who = _st_who(t, shs) if norm(t.get("by")) else ""
+        when, inq = norm(t.get("when")), [norm(x) for x in _as_list(t.get("inquiry")) if norm(x)]
+        said.setdefault(norm(t.get("trigger")) + (f"［{when}］" if when else "") + (f"（{who}）" if who else "") + (f" 問合せ {keep_ids(inq)}" if inq else ""), []).append(bid)
+    return f"{e['from']} → {e['to']}: " + "／".join(x if len(said) == 1 else f"{'・'.join(b)} {x}" for x, b in said.items())
 
 
 (STATE_W, STATE_H), STATE_PX = STF.SIZE, 96   # 図の広さ（inch。スライドの図と同じ）と、1 inch の画素の数
@@ -2163,9 +2182,7 @@ def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> st
     for ln in sh["lines"]:
         f.add(f'<g data-edge="{esc(ln["from"])}→{esc(ln["to"])}">' if ln["count"] else "<g>")
         if ln["id"] in edge:
-            t = edge[ln["id"]]["row"]
-            who = _st_who(t, shs) if norm(t.get("by")) else ""
-            f.add(f"<title>{esc(ln['from'])} → {esc(ln['to'])}: {esc(norm(t.get('trigger')) or norm(t.get('when')))}{f'（{esc(who)}）' if who else ''}</title>")
+            f.add(f"<title>{esc(_state_tip(edge[ln['id']], shs))}</title>")
         f.arrow([at(*p) for p in ln["pts"]], color=AC if ln["main"] else M, marker="aA" if ln["main"] else "a", sw=2.4 if ln["main"] else 1.4)
         f.add("</g>")
     for b in sh["boxes"]:
@@ -2180,7 +2197,8 @@ def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> st
     for t in sh["labels"]:
         x, y = at(t["x"], t["y"])
         dx, anchor = {"left": (0.04 * k, "start"), "right": ((t["w"] - 0.04) * k, "end"), "center": (t["w"] * k / 2, "middle")}[t["align"]]
-        f.add(_state_lines(t["lines"], x + dx, y + 0.02 * k, t["pt"], anchor, 400))
+        tip = f"<title>{esc(_state_tip(edge[t['id']], shs))}</title>" if t["id"] in edge else ""
+        f.add(f"<g>{tip}{_state_lines(t['lines'], x + dx, y + 0.02 * k, t['pt'], anchor, 400)}</g>")
     W_, H_ = STATE_W * k + 8, head + (low - cut) * k + 18
     lx = 4.0
     for kind, word in STF.legend(m, sh):
@@ -2197,8 +2215,10 @@ def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> st
                 lx += 44
         f.add(_state_lines([word], lx, y - 9, 10, "start", 400, M))
         lx += text_w(word, 13.4) + 24
-    notes = [STF.stay(m, sh), "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート。矢印にマウスを載せると、元の文と誰がを出す"]
-    if m["main_from"] == "推定":
+    notes = [STF.stay(m, sh), "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート。矢印か矢印の字にマウスを載せると、元の文と誰がを出す"]
+    if not m["edges"]:
+        notes = ["状態の遷移がまだ書かれていないので、箱だけを並べた"]
+    elif m["main_from"] == "推定":
         notes.append("普段の流れは記載が無く、状態の並びと遷移から推した")
     first = m["processes"][0]["id"]
     names = [b["state"] for b in sh["boxes"]]

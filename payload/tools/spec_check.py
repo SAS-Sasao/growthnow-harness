@@ -1849,7 +1849,7 @@ def check_flows(repo: "Repo", rep: Report):
 
 
 def check_states(repo: "Repo", rep: Report):
-    """P2 状態の遷移の判断（decision）の書き方（警告）。同じ from・同じ decision の行が 1 つのひし形になり、
+    """P2 状態の遷移の判断（decision）の書き方（警告）。同じ from・同じ decision の行が 1 つの判断になり、
     各行の when が、出口ごとの条件になる（図では矢印の［ ］の中、Excel の「状態」のシートでは条件の列）。"""
     where = repo.rp("business-requirements.yaml")
     doc = repo.r("business-requirements.yaml")
@@ -1865,7 +1865,7 @@ def check_states(repo: "Repo", rep: Report):
             groups.setdefault((_s(t.get("from")), _s(t.get("decision"))), []).append(t)
             if not _s(t.get("when")):
                 rep.warn("P2", where, f"{bid} の状態の遷移 {_s(t.get('from'))} → {_s(t.get('to'))} に判断（decision）があるが、"
-                                      "条件（when）が無い（ひし形の出口に条件が出ない）")
+                                      "条件（when）が無い（図の矢印の［ ］の中が空になる）")
         for (a, q), rows in groups.items():
             if len({_s(t.get("to")) for t in rows}) < 2:
                 rep.warn("P2", where, f"{bid} の状態の遷移 {a} の判断「{q}」の出口が 1 つしか無い"
@@ -1874,29 +1874,29 @@ def check_states(repo: "Repo", rep: Report):
 
 def check_state_figs(repo: "Repo", rep: Report):
     """P3 状態遷移図（業務の対象ごとに 1 枚）の材料と形。推したこと・長い字・枚を分けたこと・関わる機能の空きは知らせるだけ（優先度は低）、業務どうしの食い違いは優先度が中、
-    線が箱や字にかかる・矢印の数が遷移の数と違う・同じ状態の箱が 2 つあるのはエラー（道具の誤り。tools/state_fig.py）。"""
+    線が箱や字にかかる・矢印の数が遷移の数と違う・同じ状態の箱が 2 つある・配置の途中で止まるのはエラー（道具の誤り。tools/state_fig.py）。
+    図に入り切らない対象は表の枚になる。段階に分けた・表の枚にしたことは、図 1 枚にするための直し方を添えて知らせる。"""
     where = repo.rp("business-requirements.yaml")
     doc = repo.r("business-requirements.yaml")
     if not isinstance(doc, dict):
         return
+    bug = "（道具の誤り。原本は直さなくてよい）"
     for m in state_fig.subjects(doc):
-        for n in m["notes"]:
+        shs = state_fig.sheets(m, *state_fig.SIZE)
+        for n in m["notes"] + state_fig.fit_notes(m, shs):
             msg = f"{m['of']}の状態遷移図（{n['kind']}）: {n['text']}"
             if n["kind"] == "食い違い":       # 仕様の誤り。直すか、残す理由を書く
                 rep.warn("P3.食い違い", where, msg)
             else:
                 rep.warn("P3", where, msg)
-        try:
-            shs = state_fig.sheets(m, *state_fig.SIZE)
-        except ValueError as e:
-            rep.err("P3", where, str(e))
-            continue
         for sh in shs:
+            if sh.get("error"):
+                rep.err("P3", where, f"{m['of']}の状態遷移図の配置が途中で止まり、表の枚にした: {sh['error']}{bug}")
             for x in state_fig.problems(sh):
-                rep.err("P3", where, f"{state_fig.heading(m, sh)}: {x}")
-        drawn = sum(ln["count"] for sh in shs for ln in sh["lines"])
+                rep.err("P3", where, f"{state_fig.heading(m, sh)}: {x}{bug}")
+        drawn = sum(ln["count"] for sh in shs for ln in sh["lines"]) + sum(bool(r[1]) for sh in shs for r in sh.get("rows", []))
         if m["order"] and drawn != len(m["edges"]):
-            rep.err("P3", where, f"{m['of']}の状態遷移図の矢印 {drawn} 本が、原本の遷移 {len(m['edges'])} 本と違う")
+            rep.err("P3", where, f"{m['of']}の状態遷移図の矢印 {drawn} 本が、原本の遷移 {len(m['edges'])} 本と違う{bug}")
     fr = repo.r("functional-requirements.yaml")
     empty: dict[str, list[str]] = {}
     total: dict[str, int] = {}

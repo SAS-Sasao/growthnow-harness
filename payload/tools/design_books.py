@@ -332,12 +332,11 @@ class Model:
         return sorted(got, key=lambda a: (0, order[a[0]]) if a[0] in order else ((2, 0) if not a[0] else (1, a[0])))
 
     def multiplicity(self, e: dict, a: dict) -> tuple[str, str]:
-        """外部キー a の関連の多重度 (指す側, 指される側)。主キーと同じ列なら 1 対 1、そうでなければ 多 対 1。
-        外部キーが必須でなければ指される側は 0..1。"""
-        pk = [s(x.get("name")) for x in e.get("attributes") or [] if isinstance(x, dict) and x.get("pk")]
-        fks = [s(x.get("name")) for x in e.get("attributes") or [] if isinstance(x, dict) and _fk(x)[0] == _fk(a)[0]]
-        one = bool(pk) and sorted(pk) == sorted(fks)
-        return ("1" if one else "多"), ("1" if a.get("required") or a.get("pk") else "0..1")
+        """外部キー a の関連の多重度 (指す側, 指される側)。決め方は ER 図と同じ（tools/er_diagram.py）。"""
+        import er_diagram as ER
+        group = next((g for _, g, _ in ER.groups_of(self, e) if any(x is a for x in g)), [a])
+        mine, theirs, _ = ER.ends_of(e, group)
+        return ER.WORDS[mine], ER.WORDS[theirs]
 
     def kind_items(self, kind: str) -> list[dict]:
         if kind == "entities":
@@ -1068,18 +1067,8 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
         if m.concepts and not cons:
             note = "どのエンティティにも元の概念のエンティティが書かれていない（要件定義のデータモデル（概念）とのつながりが追えない）。"
     elif view == "relations":
-        cols = [("No.", 5, "short"), ("エンティティ", 22, "text"), ("指す先", 22, "text"), ("多重度", 12, "short"), ("属性", 22, "text"), ("必須", 6, "short")]
-        rows, k = [], 0
-        for e in m.entities:
-            for a in e.get("attributes") or []:
-                en, _ = _fk(a)
-                if en:
-                    k += 1
-                    tgt = m.entity(en)
-                    mine, theirs = m.multiplicity(e, a)
-                    rows.append([str(k), s(e.get("name")), s(tgt.get("name")) if tgt else en, f"{mine} 対 {theirs}", s(a.get("name")),
-                                 "○" if a.get("required") or a.get("pk") else ""])
-        note = "多重度は「このエンティティ 対 指す先」。指す先は外部キーの行き先で、図の矢印は指す向き。0..1 は指さないこともある関連。"
+        import er_sheets
+        cols, rows, note = er_sheets.relation_rows(m)
     elif view == "tables":
         # 物理データモデル（詳細設計）: テーブルの一覧。列・型・桁・キーはテーブル定義書
         cols = [("No.", 5, "short"), ("テーブル", 18, "text"), ("エンティティ", 20, "text"), ("主題領域", 14, "text"), ("列の数", 7, "short"),
@@ -1105,7 +1094,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                 rows.append(["", h["table"], h["name"], m.area_of(e)[1], str(len(h["attributes"]) + len(h["_common"])), "history_no", "—",
                              _link(m, "entities", e.get("id")), s(e.get("id"))])
         com = [s(c.get("name")) for c in std.get("common_columns") or [] if isinstance(c, dict)]
-        note = ("並びは主題領域ごと。物理 ER 図も主題領域ごとに 1 枚。表の作成の文（DDL）は、この定義から機械で作る（詳細設計の終わり）。"
+        note = ("並びは主題領域ごと。物理 ER 図も主題領域ごと（1 頁に入りきらないときは頁を分ける）。表の作成の文（DDL）は、この定義から機械で作る（詳細設計の終わり）。"
                 f"列の数は、どのテーブルにも付く共通の列 {len(com)} 個（{'・'.join(com)}）を含む。"
                 + (f"履歴テーブル {n_hist} 個は、元のテーブルの次の行に置いた（直すたびに直した後の行の写しを足す）。" if n_hist else ""))
     elif view == "crud":
@@ -1325,6 +1314,7 @@ class Book:
         self.cover_ws = self.wb.active
         self.cover_ws.title = TOC_SHEET
         self.drawings: dict = {}   # シート名 → system_flow.Drawing（保存した後に部品を足す）
+        self.scales: dict = {}     # シート名 → (印刷の縮尺 %, 用紙)。図の字の大きさを決めて刷るシート（er_sheets）
 
     def _new(self, name: str, lead: str, sub: int = 0):
         """sub は 1 つの章を何枚かに分けるときの枝番（1 始まり。1 枚目で章の番号が進む）。"""
@@ -1637,6 +1627,9 @@ class Book:
         extra = [n for n in ("改版履歴", "出典と生成") if n in self.wb.sheetnames]
         self._cover(extra)
         render_forms.finish_book(self.wb, lay or {})
+        for name, (scale, paper) in self.scales.items():
+            import er_sheets
+            er_sheets.page_setup(self.wb[name], scale, paper)
         self.wb.properties.creator = self.wb.properties.lastModifiedBy = render_forms.GENERATOR
         self.wb.properties.created = self.wb.properties.modified = render_forms.stamp(today)
         self.wb.properties.title = self.title
@@ -1891,11 +1884,16 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
         if p["view"] == "ui_design":
             ui_sheets(bk, m, p, rel)
             continue
+        name, lead = str(p["name"]), str(p.get("lead") or "")
+        if p["view"] in ("relations", "tables"):   # 主題領域ごとの ER 図のシート（図と表）を先に
+            import er_sheets
+            if er_sheets.area_sheets(bk, m, p["view"], rel):
+                name, lead = er_sheets.TABLE_NAMES[p["view"]], er_sheets.TABLE_LEADS[p["view"]]
         cols, rows, note = view_rows(m, str(p["view"]))
         if p["view"] in RECORD_COLS:   # テストの時に記入する列（成績）
             cols = cols + RECORD_COLS[p["view"]]
             rows = [r + [""] * len(RECORD_COLS[p["view"]]) for r in rows]
-        bk.table(str(p["name"]), str(p.get("lead") or ""), cols, rows, note=note, base=rel)
+        bk.table(name, lead, cols, rows, note=note, base=rel)
     bk.finish(path, today, f"本表（{d['name']}）は、基本設計と詳細の設計の内容から作った。個別の設計書はリンクの列から開く。")
     return []
 
@@ -2207,6 +2205,8 @@ def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_
              "表の作成の文（DDL）はこの定義から機械で作る。",
              [("No.", 5, "short"), ("列", 16, "text"), ("属性（論理名）", 18, "text"), ("型", 10, "text"), ("桁", 7, "short"), ("主キー", 7, "short"),
               ("必須", 6, "short"), ("外部キーの参照先", 24, "text"), ("説明", 30, "text")], rows, base=rel)
+    import er_sheets
+    er_sheets.entity_sheet(bk, m, e, bk.toc[-1][1], rel)
     bk.table("状態の遷移", "状態がどこからどこへ移れるかを示す。ここに無い移り方は禁止で、単体テストで禁止も確かめる。",
              [("No.", 5, "short"), ("遷移元", 16, "text"), ("遷移先", 16, "text"), ("誰が", 22, "text"), ("条件", 34, "text")],
              [[str(k), s(t.get("from")), s(t.get("to")), m.who(t.get("by")) or "—", s(t.get("when")) or "—"]

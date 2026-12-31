@@ -665,4 +665,5 @@ def test_体制図の_HTML_だけは所属の無い人を推さずに所属が�
                                        {"id": "SH-16", "role": "開発側の PM", "dept": "開発部", "side": "開発側", "name": "鈴木 花子"}]},
             "plan": {"team": [{"role": "医療機関の担当者", "who": "SH-08"}, {"role": "開発側の PM", "who": "SH-16"}]}}
     html = dg.fig_org(data, doc_id="DOC-R01")
-    assert "所属が未記入（1）" in html and "発注元の取引先（" not in html
+    words = re.findall(r"<tspan[^>]*>([^<]+)</tspan>", html)
+    assert "所属が未記入" in words and not [w for w in words if w.startswith("発注元の取引先")], words

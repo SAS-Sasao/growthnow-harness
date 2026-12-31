@@ -221,6 +221,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html" aria-current="page">成果物の形</a><div class="toc">
 <ul>
+<li><a href="#s-知りたいことから探す">知りたいことから探す</a></li>
 <li><a href="#s-置き場所とファイル名">置き場所とファイル名</a></li>
 <li><a href="#s-文書の種類ごとの形式">文書の種類ごとの形式</a></li>
 <li><a href="#s-公的な様式と発注元の様式">公的な様式と発注元の様式</a></li>
@@ -249,10 +250,84 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-成果物の形">成果物の形</h1>
-<p>人が読む成果物の置き場所・形式・列・図の決まりである。手順は<a href="./guide-req.html">要件定義チーム</a>、文章の書き方は<a href="./rules.html">書き方の決まり</a>にある。</p>
+<p>この頁で分かること: 成果物がどこに出て、どんな形式と列を持つか。</p>
+<ul>
+<li>成果物は <code class="nw">deliverables/</code> に、フェーズの順のフォルダで出る。手で直さず、原本を直して作り直す</li>
+<li>文書は HTML・PowerPoint・Excel のどれで出るかが、種類ごとに決まっている</li>
+<li>台帳（WBS・レビュー指摘表・変更管理台帳）は Excel で、発注元と回す</li>
+</ul>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>項目</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>対象</td>
+<td><div class="cw">案件のリポジトリが作る、人が読む文書の全部</div></td>
+</tr>
+<tr>
+<td>読む人</td>
+<td><div class="cw">文書を作る担当者・受け取る PM</div></td>
+</tr>
+<tr>
+<td>関連</td>
+<td><div class="cw">空の見本と全部の文書の一覧は<a href="./templates.html">雛形集</a>、文章の書き方は<a href="./rules.html">書き方の決まり</a>、作る手順は<a href="./guide-req.html">要件定義</a>・<a href="./guide-design.html">設計</a>チームの頁</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-知りたいことから探す">知りたいことから探す</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>知りたいこと</th>
+<th>見る所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ファイルがどこにあるか</td>
+<td><div class="cw"><a href="#s-置き場所とファイル名">置き場所とファイル名</a></div></td>
+</tr>
+<tr>
+<td>どの文書がどの形式か</td>
+<td><div class="cw"><a href="#s-文書の種類ごとの形式">文書の種類ごとの形式</a></div></td>
+</tr>
+<tr>
+<td>発注元の様式で出したい</td>
+<td><div class="cw"><a href="#s-公的な様式と発注元の様式">公的な様式と発注元の様式</a></div></td>
+</tr>
+<tr>
+<td>図の見方</td>
+<td><div class="cw"><a href="#s-位置づけの図と成果物の関連の図">位置づけの図と成果物の関連の図</a></div></td>
+</tr>
+<tr>
+<td>要件定義の文書の中身</td>
+<td><div class="cw"><a href="#s-業務要件定義書と関係者の一覧">業務要件定義書と関係者の一覧</a>・<a href="#s-システム要件定義書">システム要件定義書</a></div></td>
+</tr>
+<tr>
+<td>計画と見積の中身</td>
+<td><div class="cw"><a href="#s-PJ-計画書-DOC-P01">PJ 計画書</a>・<a href="#s-WBS-DOC-P02-の-Excel">WBS</a>・<a href="#s-見積">見積</a></div></td>
+</tr>
+<tr>
+<td>発注元と回す台帳</td>
+<td><div class="cw"><a href="#s-レビュー指摘表-DOC-P15-の-Excel-の台帳">レビュー指摘表</a>・<a href="#s-変更管理台帳-DOC-P18-の-Excel">変更管理台帳</a></div></td>
+</tr>
+<tr>
+<td>テストと移行の文書</td>
+<td><div class="cw"><a href="#s-全体テスト計画書-総合テスト観点表-DOC-T01-DOC-T02">全体テスト計画書</a>・<a href="#s-移行計画書-DOC-P03">移行計画書</a>・<a href="#s-移行の設計の文書-設計チームが作る">移行の設計の文書</a>・<a href="#s-テストの点検">テストの点検</a></div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-置き場所とファイル名">置き場所とファイル名</h2>
-<p>人が読む成果物は、原本の YAML（<code class="nw">docs/</code>）とは分けて <code class="nw">deliverables/</code> に出る。Git で管理し、GitHub Pages でブラウザから読む。生成した文書も Git で管理し、チームは原本の YAML と一緒にコミットする。</p>
-<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-共通/                横断（用語集・RFP 対応表）">  00-共通/                横断（用語集・RFP 対応表）</span><span class="ln" data-text="    補足資料/             補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）">    補足資料/             補足資料（デジタル庁様式の Word・Excel。成果物一覧と関連の図には出さない）</span><span class="ln" data-text="  10-PJ管理/              PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）">  10-PJ管理/              PJ 管理（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）</span><span class="ln" data-text="  20-要件定義/            要件定義（業務要件・システム要件・IPA 活用シート・全体テスト計画の元・インフラ方針書）">  20-要件定義/            要件定義（業務要件・システム要件・IPA 活用シート・全体テスト計画の元・インフラ方針書）</span><span class="ln" data-text="  30-設計/                設計">  30-設計/                設計</span><span class="ln" data-text="    31-基本設計/          方式設計書・業務ごとの基本設計書・一覧・インフラ設計書・環境一覧・パラメータシート">    31-基本設計/          方式設計書・業務ごとの基本設計書・一覧・インフラ設計書・環境一覧・パラメータシート</span><span class="ln" data-text="    32-詳細設計/          機能・画面・帳票・バッチ・IF の詳細設計書・テーブル定義書">    32-詳細設計/          機能・画面・帳票・バッチ・IF の詳細設計書・テーブル定義書</span><span class="ln" data-text="  40-テスト/              テスト（40-テスト計画・41-単体テスト・42-内部結合テスト・43-外部結合テスト・44-総合テスト・45-受入テスト・46-移行テスト）">  40-テスト/              テスト（40-テスト計画・41-単体テスト・42-内部結合テスト・43-外部結合テスト・44-総合テスト・45-受入テスト・46-移行テスト）</span><span class="ln" data-text="  50-実装/                実装（受入のエビデンス）">  50-実装/                実装（受入のエビデンス）</span><span class="ln" data-text="  60-移行/                移行計画書・移行手順書（移行の設計とテストは設計・テストの段）">  60-移行/                移行計画書・移行手順書（移行の設計とテストは設計・テストの段）</span><span class="ln" data-text="  70-運用保守/            運用と保守の文書のために空けてある">  70-運用保守/            運用と保守の文書のために空けてある</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
+<p>人が読む成果物は、原本の YAML（<code class="nw">docs/</code>）とは分けて <code class="nw">deliverables/</code> に出る。チームは、原本と生成した文書を一緒にコミットする。GitHub Pages を有効にすると、ブラウザから読める。</p>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="deliverables/             人が読む成果物（生成物。手で直さない）">deliverables/             人が読む成果物（生成物。手で直さない）</span><span class="ln" data-text="  index.html              成果物一覧（入口）">  index.html              成果物一覧（入口）</span><span class="ln" data-text="  DOC-X01_成果物一覧.xlsx">  DOC-X01_成果物一覧.xlsx</span><span class="ln" data-text="  00-共通/                用語集・RFP 対応表・成果物定義書・案件概要">  00-共通/                用語集・RFP 対応表・成果物定義書・案件概要</span><span class="ln" data-text="    補足資料/             デジタル庁様式の Word・Excel（成果物一覧と関連の図には出さない）">    補足資料/             デジタル庁様式の Word・Excel（成果物一覧と関連の図には出さない）</span><span class="ln" data-text="  10-PJ管理/              PJ 計画書・WBS・見積内訳・問合せ・課題・リスク・決定の記録・レビュー指摘表・変更管理台帳">  10-PJ管理/              PJ 計画書・WBS・見積内訳・問合せ・課題・リスク・決定の記録・レビュー指摘表・変更管理台帳</span><span class="ln" data-text="  20-要件定義/            業務要件・システム要件・関係者と会議体の一覧・現行の資産と仕様・インフラ方針書">  20-要件定義/            業務要件・システム要件・関係者と会議体の一覧・現行の資産と仕様・インフラ方針書</span><span class="ln" data-text="  30-設計/">  30-設計/</span><span class="ln" data-text="    31-基本設計/          方式設計書・業務ごとの基本設計書・一覧・移行設計書・インフラ設計書・環境一覧・パラメータシート">    31-基本設計/          方式設計書・業務ごとの基本設計書・一覧・移行設計書・インフラ設計書・環境一覧・パラメータシート</span><span class="ln" data-text="    32-詳細設計/          機能・画面・帳票・バッチ・IF の詳細設計書・テーブル定義書・移行ツール詳細設計書">    32-詳細設計/          機能・画面・帳票・バッチ・IF の詳細設計書・テーブル定義書・移行ツール詳細設計書</span><span class="ln" data-text="  40-テスト/              テストの段ごと（40-テスト計画・41-単体・42-内部結合・43-外部結合・44-総合・45-受入・46-移行）">  40-テスト/              テストの段ごと（40-テスト計画・41-単体・42-内部結合・43-外部結合・44-総合・45-受入・46-移行）</span><span class="ln" data-text="  50-実装/                受入のエビデンス">  50-実装/                受入のエビデンス</span><span class="ln" data-text="  60-移行/                移行計画書・移行手順書">  60-移行/                移行計画書・移行手順書</span><span class="ln" data-text="  70-運用保守/            運用・保守設計書・運用手順書・操作マニュアル・引継ぎ一覧">  70-運用保守/            運用・保守設計書・運用手順書・操作マニュアル・引継ぎ一覧</span><span class="ln" data-text="  assets/                 共通の CSS・JS・アイコン">  assets/                 共通の CSS・JS・アイコン</span><span class="ln" data-text="docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）">docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）</span></code></pre></figure>
 
 <div class="tbl stack">
 <table class="n1">
@@ -265,7 +340,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>フォルダ</td>
-<td><div class="cw xl"><span class="s">フェーズに沿う（オーナー 2026-12-25「フェーズ準拠で分ける。PJ 管理系と共通だけは専用のディレクトリ」）。</span><span class="s">成果物 ID の工程の文字で決まり（<code class="nw">DOC-R…</code> は <code class="nw">20-要件定義/</code>）、その下は 1 文書 1 フォルダ。</span><span class="s">インフラ（<code class="nw">DOC-I…</code>）は目録の <code class="nw">phase</code> の工程、移行計画書・移行手順書は目録の <code class="nw">folder: migration</code> で <code class="nw">60-移行/</code>。</span><span class="s">設計は <code class="nw">phase</code>、テストは <code class="nw">test_level</code> で段のフォルダに入る。</span><span class="s">同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ。</span><span class="s">決まりは <code class="nw">tools/deliverable_paths.py</code></span></div></td>
+<td><div class="cw xl"><span class="s">フェーズに沿う。</span><span class="s">PJ 管理と共通だけは、専用のフォルダに分ける。</span><span class="s">成果物 ID の工程の文字で決まり（<code class="nw">DOC-R…</code> は <code class="nw">20-要件定義/</code>）、その下は 1 文書 1 フォルダ。</span><span class="s">インフラ（<code class="nw">DOC-I…</code>）は目録の <code class="nw">phase</code> の工程、移行計画書・移行手順書は目録の <code class="nw">folder: migration</code> で <code class="nw">60-移行/</code>。</span><span class="s">設計は <code class="nw">phase</code>、テストは <code class="nw">test_level</code> で段のフォルダに入る。</span><span class="s">同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ。</span><span class="s">決まりは <code class="nw">tools/deliverable_paths.py</code></span></div></td>
 </tr>
 <tr>
 <td>ファイル名</td>
@@ -281,7 +356,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>成果物の一覧</td>
-<td><div class="cw xl"><code class="nw">DOC-X01_成果物一覧.xlsx</code> と <code class="nw">index.html</code> の先頭で見る。ID の付け方は凡例（同じブックの「凡例」シート、詳しくは<a href="./harness-design.html">ハーネスの設計</a>の 5.1）</div></td>
+<td><div class="cw xl"><code class="nw">DOC-X01_成果物一覧.xlsx</code> と <code class="nw">index.html</code> の先頭で見る。ID の付け方は凡例（同じブックの「凡例」シート、詳しくは<a href="./harness-design.html#s-5-1-成果物-ID-の付け方">成果物 ID の付け方</a>）</div></td>
 </tr>
 <tr>
 <td>成果物の定義</td>
@@ -347,6 +422,36 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p>設計の文書のうち、名前だけでは中身が分からない物:</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>文書</th>
+<th>中身</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>方式設計書</td>
+<td><div class="cw">方式と技術スタックの確定。異常とデータの保護も持つ（トランザクションの境界・同時の更新・途中で止まったとき・バッチの再開・二重登録の防止）</div></td>
+</tr>
+<tr>
+<td>業務ごとの基本設計書</td>
+<td><div class="cw">1 枚目に、業務を文で説明する機能仕様を置く。機能ごとのバックエンドの処理と、画面の入出力も出す</div></td>
+</tr>
+<tr>
+<td>画面一覧・外部 IF 一覧</td>
+<td><div class="cw">前者は画面遷移図、後者はデータフローの図を持つ</div></td>
+</tr>
+<tr>
+<td>エンティティ一覧・テーブル一覧</td>
+<td><div class="cw">前者が論理データモデル（論理 ER 図）、後者が物理データモデル（主題領域ごとの物理 ER 図）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ここに無い文書の形式と使う場面は、<a href="./templates.html">雛形集</a>で引ける。</p>
 <h2 id="s-公的な様式と発注元の様式">公的な様式と発注元の様式</h2>
 <div class="tbl stack">
 <table class="n1">
@@ -380,7 +485,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><code class="nw">render.py --check</code> がエラーにするもの</td>
-<td><div class="cw xl"><span class="s">目録の <code class="nw">formats</code> に書いた形式のファイルが無い。</span><span class="s">原本や生成器・様式・対応表が作った後に変わった。</span><span class="s">要件定義ガイドの記載事項に受け持ちの無いものがある（「パワポが作られていない」をここで止める）</span></div></td>
+<td><div class="cw xl">目録の <code class="nw">formats</code> に書いた形式のファイルが無い。原本や生成器・様式・対応表が作った後に変わった。要件定義ガイドの記載事項に受け持ちの無いものがある</div></td>
 </tr>
 <tr>
 <td>版と日付</td>
@@ -434,7 +539,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <h2 id="s-位置づけの図と成果物の関連の図">位置づけの図と成果物の関連の図</h2>
-<p>図は 1 種類で、成果物一覧でも各文書の 3 番目の頁でも同じ絵を出す（配置と描画は <code class="nw">tools/doc_map_grid.py</code>。スライドは編集できる図形）。</p>
+<p>成果物一覧と、各文書の 3 番目の頁に、同じ図が出る。見方は次のとおり。</p>
+<ul>
+<li>左から右がフェーズの順、上から下が分野である</li>
+<li>線は「前の文書の中身を、次の文書が引き継ぐ」ことを示す</li>
+<li>太い枠の箱が、今開いている文書である</li>
+</ul>
+<p>作り方の決まりは次のとおり。図は <code class="nw">tools/doc_map_grid.py</code> が描き、スライドでは編集できる図形になる。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -1469,123 +1580,123 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <details class="history">
-<summary>経緯（いつ、誰の指摘で決めたか）</summary>
+<summary>経緯（決めたことと日付）</summary>
 <div class="tbl stack">
-<table>
+<table class="n2">
 <thead>
 <tr>
 <th>決めたこと</th>
-<th>日付と指摘</th>
+<th>日付</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><div class="cw">補足資料（0.4.0 は <code class="nw">99-補足資料/</code>、0.9 から <code class="nw">00-共通/補足資料/</code>）</div></td>
-<td><div class="cw xl">オーナー指摘 99・オーナー 2026-12-25</div></td>
+<td>2026-12-25</td>
 </tr>
 <tr>
 <td><div class="cw">関係図は体制図の配置</div></td>
-<td><div class="cw xl">2026-12-20 オーナー指摘</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">文書の作り（並び・図）</div></td>
-<td><div class="cw xl">オーナー方針 2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">位置づけの図は全部の文書で同じ 1 枚</div></td>
-<td><div class="cw xl">オーナー指摘 103。1 枚に固定するのはオーナーの決定 2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">関連の図の線は 2 種類だけ</div></td>
-<td><div class="cw xl">オーナー指摘 104</div></td>
+<td>2026-12-21 まで</td>
 </tr>
 <tr>
 <td><div class="cw">関係者と会議体の詳細は Excel</div></td>
-<td><div class="cw xl">2026-12-20、オーナー指摘 101</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">「課題」の表記</div></td>
-<td><div class="cw xl">2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">想定の画面一覧・画面の遷移図・機能要件の業務単位・Excel のシート</div></td>
-<td><div class="cw xl">2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">画面は画面一覧に一本化し、点検表で足す</div></td>
-<td><div class="cw xl">2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">抜けを「提案」で出す</div></td>
-<td><div class="cw xl">2026-12-20 夕。オーナー指摘「パスワードを忘れた人どうするのか記載がない」</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">PJ 計画書の最初の頁は目標</div></td>
-<td><div class="cw xl">2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">第 2 部は管理の仕方だけ</div></td>
-<td><div class="cw xl">2026-12-20、オーナー指摘 98</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">第 4 部は PJ の運営</div></td>
-<td><div class="cw xl">2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">詳細な WBS は Excel で持つ</div></td>
-<td><div class="cw xl">2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">WBS 番号は別紙</div></td>
-<td><div class="cw xl">2026-12-20 オーナー指摘 106</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">同じ値は最初の行だけ黒字</div></td>
-<td><div class="cw xl">オーナー指摘 108</div></td>
+<td>2026-12-21 まで</td>
 </tr>
 <tr>
 <td><div class="cw">チームと担当者は一覧から選ぶ</div></td>
-<td><div class="cw xl">オーナー指摘 109</div></td>
+<td>2026-12-21 まで</td>
 </tr>
 <tr>
 <td><div class="cw">設計以降の行を細かくする</div></td>
-<td><div class="cw xl">2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">前後関係を確かめて直す</div></td>
-<td><div class="cw xl">2026-12-20 オーナー指摘 110</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">指摘は成果物ごとの台帳で回す</div></td>
-<td><div class="cw xl">2026-12-20 オーナー指摘 111</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">台帳の欄と見出しの色</div></td>
-<td><div class="cw xl">2026-12-21 オーナー指摘「ヘッダ項目として対応工数、レビュー指摘対応者、指摘対応者、レビュー日、完了日、起票日と工数を管理して、表は指摘箇所や指摘内容、レビュー者、指摘対応者に絞りたい」「レビュー者（発注元）と指摘対応者（開発側）で表のヘッダの色を分けてほしい」</div></td>
+<td>2026-12-21</td>
 </tr>
 <tr>
 <td><div class="cw">テスト計画・移行計画は要件定義チームが作る</div></td>
-<td><div class="cw xl">2026-12-20</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">品質の目標は 3 つで決める</div></td>
-<td><div class="cw xl">オーナー 2026-12-20 昼</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">移行の設計は設計チームが作る</div></td>
-<td><div class="cw xl">2026-12-20 オーナー指摘「設計の中に移行ツールの設計が入っていないかも」</div></td>
+<td>2026-12-20</td>
 </tr>
 <tr>
 <td><div class="cw">テストの点検は要件と設計の部品ごとに見る</div></td>
-<td><div class="cw xl">2026-12-21 オーナー指摘「テストも同様だよ！」</div></td>
+<td>2026-12-21</td>
 </tr>
 <tr>
 <td><div class="cw">クラウドの構成図の原本を要件の承認で求める（I4）</div></td>
-<td><div class="cw xl">2026-12-21</div></td>
+<td>2026-12-21</td>
 </tr>
 <tr>
 <td><div class="cw">単金は社内だけ</div></td>
-<td><div class="cw xl">オーナー指摘 2026-12-20・決定 96</div></td>
+<td>2026-12-20</td>
 </tr>
 </tbody>
 </table>

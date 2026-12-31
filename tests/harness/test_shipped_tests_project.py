@@ -152,6 +152,34 @@ def own_settings(case: pathlib.Path) -> None:
     toml.write_text(t, encoding="utf-8")
 
 
+READ_FORMS = {
+    "直に": 'def test_a():\n    (ROOT / "project.yaml").read_text()\n',
+    "定数": 'P = ROOT / "project.yaml"\ndef test_a():\n    P.read_text()\n',
+    "定数から作った定数": 'D = ROOT / "docs"\nF = D / "lists.yaml"\ndef test_a():\n    F.read_text()\n',
+    "補助の関数": 'def rd():\n    return (ROOT / "project.yaml").read_text()\ndef test_a():\n    rd()\n',
+    "補助の関数の先の関数": 'def rd():\n    return (ROOT / "specs").glob("*")\ndef mid():\n    return rd()\ndef test_a():\n    mid()\n',
+    "parametrize の飾り": 'import pytest\n@pytest.mark.parametrize("p", sorted((ROOT / "docs").rglob("*.yaml")))\ndef test_a(p):\n    p.read_text()\n',
+    "クラスの中": 'class TestX:\n    def test_a(self):\n        (ROOT / "project.yaml").read_text()\n',
+    "joinpath": 'def test_a():\n    ROOT.joinpath("project.yaml").read_text()\n',
+    "README": 'def test_a():\n    (ROOT / "README.md").read_text()\n',
+    "tests/unit": 'def test_a():\n    (ROOT / "tests" / "unit").rglob("*")\n',
+}
+
+
+@pytest.mark.parametrize("form", list(READ_FORMS))
+def test_案件の持つファイルを読む書き方を_定数や補助の関数の先でも拾う(tmp_path, form):
+    p = tmp_path / "test_x.py"
+    p.write_text("ROOT = __import__('pathlib').Path('.')\n" + READ_FORMS[form], encoding="utf-8")
+    assert [n.split("::")[-1] for n in reads_own_files([p])] == ["test_a"]
+
+
+def test_同期する物だけを読むテストは拾わない(tmp_path):
+    p = tmp_path / "test_x.py"
+    p.write_text("P = ROOT / 'docs/documents.yaml'\ndef rd():\n    return (ROOT / 'templates').glob('*')\n"
+                 "def test_a():\n    P.read_text(); rd(); (ROOT / '.claude/skills').glob('*')\n", encoding="utf-8")
+    assert reads_own_files([p]) == {}
+
+
 def test_案件が設定を書いても_案件の持つファイルを読む配るテストは通る(tmp_path):
     found = reads_own_files(sorted((ROOT / "payload/tests/tools").glob("test_*.py")))
     assert KNOWN <= set(found), KNOWN - set(found)   # 探し方が空振りしていない

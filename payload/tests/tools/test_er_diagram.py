@@ -372,3 +372,35 @@ def test_注の折り返しで_閉じ括弧や句読点を行の頭に置かな�
         assert "".join(lines) == t
         assert all(x[0] not in "）」、。・ー" and x[-1] not in "（「" for x in lines[1:]) and lines[0][-1] not in "（「"
         assert all(ER.tw(x) <= w for x in lines)
+
+
+def struck(page):
+    """名札（外部キーの役割の名前）の字の上を、別の線の横の線が通る所。"""
+    bad = []
+    names = {x for ln in page.lines for x in ln["lab"]}
+    for o in page.ops:
+        if o[0] != "text" or o[3] not in names or o[4] != ER.SMALL:
+            continue
+        x, y, w = o[1], o[2], ER.tw(o[3], o[4])
+        a = x - w if o[6][1] == "end" else x
+        for _, (x1, y1), (x2, y2) in segs(page):                            # 自分の線は字の 5px 下にあるので当たらない
+            if y1 == y2 and min(x1, x2) < a + w and max(x1, x2) > a and y - 12 < y1 < y + 2:
+                bad.append((o[3], round(y1 - y)))
+    return bad
+
+
+@pytest.mark.parametrize("head,detail", [(a, b) for a in range(2, 16, 3) for b in range(1, 16, 3)])
+def test_名札の字を_隣の線が消さない(head, detail):
+    """同じ相手へ役割の違う線が 3 本出るとき、口の高さをずらしても、名札の高さの分は空ける。"""
+    m = model([ent(1, *[plain(k, True) for k in range(head)], fk(3, "受付者", "a_by", required=True), fk(3, "与信承認者", "b_by"), name="受注ヘッダ"),
+               ent(2, *[plain(k, True) for k in range(detail)], fk(1, required=True), fk(3, "打ち切り者", "c_by"), name="受注明細"),
+               ent(3, name="利用者"), ent(4, fk(1), name="出荷指示")],
+              crud={"er_layout": [{"area": "DA-01", "columns": [["EN-001", "EN-002"], ["EN-004", "EN-003"]]}]})
+    for physical in (True, False):
+        for p in ER.area_pages(m, "DA-01", physical=physical):
+            assert struck(p) == []
+
+
+def test_大きな案件でも_名札の字を隣の線が消さない():
+    m = many(150)
+    assert [(a, p.no, struck(p)) for a, _ in m.data_areas() for p in ER.area_pages(m, a, physical=True) if struck(p)] == []

@@ -2137,7 +2137,8 @@ def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, 
     br = data.get("business-requirements") or {}
     ms = [m for m in STF.subjects(br, say=reader) if of is None or of in [p["id"] for p in m["processes"]]]
     if not any(m["order"] for m in ms):
-        return missing("状態の遷移", f"{of or '業務'} に状態の並びと遷移の記載が無い")
+        named = f"（対象: {'・'.join(m['of'] for m in ms)}）" if ms else ""
+        return missing("状態の遷移", f"{of or '業務'} に状態の並びと遷移の記載が無い{named}")
     shs = _sh_index(data)
     return "".join(_state_table(m, sh) if sh["kind"] == "table" else _fig_state(m, sh, shs, doc_id, purpose, detail) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
 

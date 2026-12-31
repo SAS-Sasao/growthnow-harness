@@ -1371,15 +1371,21 @@ def table_height(rows, widths, w, pt=SIZES["table"]):
 
 def split_tall_row(row, ws, pt, avail) -> list[list]:
     """1 行だけで 1 枚に入らない行は、一番高い升を「。」の区切りで分けて続きの行にする（文ごとの改行で升が高くなる。131）。
+    「。」の区切りで分けても入らないときは「、」の区切り、それでも入らないときは行の切れ目で分ける（文は変えない）。
     続きの行は 1 列目に「（続き）」を付け、ほかの短い升は繰り返し、長い升は空にする。"""
     if row_height(row, ws, pt) <= avail:
         return [row]
     lines = lambda v, k: est_lines(LB.maru_if_sentence(v), max(ws[k] - Inches(0.14), Inches(0.3)), pt)  # noqa: E731
     j = max(range(len(row)), key=lambda k: lines(row[k], k) if isinstance(row[k], str) else 0)
-    parts = LB.sentence_parts(str(row[j]), "。\n")
     rest = [c if k == j or not isinstance(c, str) or lines(c, k) <= 3 else "" for k, c in enumerate(row)]
     if j and isinstance(rest[0], str) and rest[0]:
         rest[0] = f"{rest[0]}（続き）"
+    tall = lambda t: row_height([t if k == j else c for k, c in enumerate(rest)], ws, pt) > avail  # noqa: E731
+    width = max(ws[j] - Inches(0.14), Inches(0.3))
+    parts = []
+    for part in LB.sentence_parts(str(row[j]), "。\n"):   # 「。」の無い長い文は「、」で、それでも入らなければ行の切れ目で分ける
+        for bit in LB.sentence_parts(part, "、") if tall(part) else [part]:
+            parts += wrap_lines(bit, width, pt, breaks="") if tall(bit) else [bit]
     out, cur = [], ""
     for part in parts:
         base = rest if out else row
@@ -6944,8 +6950,9 @@ def r_states(deck, root, sec):
     誰が・詳しい条件・関わる機能は図に書かず、注記で Excel の「状態」のシートを指す。"""
     global BODY_TOP
     ms = STF.subjects(load_yaml(root, sec["source"]) or {}, say=human)
+    named = []      # 状態の並びがどの対象にも無いときも、対象の名前は出す
     if not any(m["order"] for m in ms):
-        ms = []
+        named, ms = [m["of"] for m in ms], []
     first = True
     for m in ms:
         deck.sub(f"{m['of']}の状態")
@@ -6977,7 +6984,7 @@ def r_states(deck, root, sec):
             _state_legend(s, floor, STF.legend(m, sh))
     if first:
         s = deck.add("本文", "状態の遷移: 原本がまだ無い", covers=sec.get("covers"), detail=sec.get("detail"), source=sec.get("source_label"))
-        body_text(s, ["業務の対象の状態と遷移が、まだ書かれていない"])
+        body_text(s, ["業務の対象の状態と遷移が、まだ書かれていない"] + ([f"対象: {'・'.join(named)}"] if named else []))
 
 
 STATE_NOTE = "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート"

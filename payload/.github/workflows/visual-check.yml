@@ -28,6 +28,7 @@ on:
       - "tools/render*.py"
       - "tools/diagrams.py"
       - "tools/doc_layout.py"
+      - "tools/doc_style.py"
       - "tools/line_breaks.py"
       - "tools/xlsx_figures.py"
       - "tools/id_shapes.py"

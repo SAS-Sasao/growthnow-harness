@@ -3274,7 +3274,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     first = next((slide_maps[d["id"]] for d, _, _, _ in plan if "pptx" in (d.get("formats") or []) and d["id"] in slide_maps), None)
     if jobs > 1 and slides != "plan" and first:
         slides_lib().generator_digest(first)   # スライドの生成器の指紋（数秒）。どのスライドでも使うので、枝分かれの前に 1 回だけ読む
-    for (d, _, _, _), got in zip(plan, book_pool.run(book, plan, jobs, weight=book_weight, name=lambda x: x[0]["id"])):
+    fell: list[str] = []
+    for (d, _, _, _), got in zip(plan, book_pool.run(book, plan, jobs, weight=book_weight, name=lambda x: x[0]["id"], fell=fell)):
         files, d = got["files"], {**d, "byline": got["byline"]}
         for whole, part in ((pages, "pages"), (figs, "figs"), (forms, "forms"), (slide_revs, "slide_revs"), (slide_by, "slide_by"),
                             (slide_res, "slide_res")):
@@ -3448,7 +3449,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             elif rels_of.get(c["owner"]) and not made.get(c["owner"]) and c["owner"] not in skipped:   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
     return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
-            "errors": errors, "jobs": jobs, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "slide_byline": slide_by, "catalog": catalog,
+            "errors": errors, "jobs": 1 if fell else jobs, "jobs_began": jobs, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "slide_byline": slide_by, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links,
             "keep": keep, "gone": sorted([*gone, *dropped]), "kept": kept,
             "map_backward": [(MAP["docs"][e["from"]]["name"], MAP["docs"][e["to"]]["name"]) for e in doc_map.backward(MAP)],
@@ -3549,6 +3550,12 @@ def check(root: pathlib.Path, out: pathlib.Path, kept: list[str] | None = None) 
     return diffs
 
 
+def jobs_line(res: dict) -> str:
+    """何本で作ったか。途中で 1 本に切り替えた回は、始めの本数ではなく、作り終えた形を先に書く。"""
+    again = f"{res['jobs_began']} 本で始め、途中から 1 本でやり直した。" if res["jobs"] != res["jobs_began"] else ""
+    return f"  作った本数: {res['jobs']} 本（{again}並べる本数は {book_pool.ENV}=数 で決められる。1 なら並べない）"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(ROOT))
@@ -3591,7 +3598,7 @@ def main(argv=None) -> int:
     n = sum(len(fs) for _, fs in res["documents"])
     print(f"render: {out.relative_to(root) if out.is_relative_to(root) else out}/ に {len(res['documents'])} 文書（{n} ファイル）と成果物一覧（index.html）を書いた"
           f"・meta なし {len(res['no_meta'])} 件・どの文書にも入らない YAML {len(res['orphans'])} 件・様式との食い違い {len(res['warnings'])} 件")
-    print(f"  作った本数: {res['jobs']} 本（並べる本数は {book_pool.ENV}=数 で決められる。1 なら並べない）")
+    print(jobs_line(res))
     print("  図: " + "・".join(f"{k} {v} 枚" for k, v in res["figures"].items() if v)
           + f"・ID のリンク 同じ頁 {res['links']['same']}・他の頁 {res['links']['other']}・定義が無く外した {res['links']['dropped']}")
     # 関連の図に線を引かないつながり（表と位置づけの文には出る）。後ろ向きは目録の phase の誤りの印（親の決定 104）

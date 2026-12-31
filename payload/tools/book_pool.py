@@ -26,6 +26,7 @@ from multiprocessing import connection
 import source_yaml
 
 ENV = "RENDER_JOBS"
+LAST_SECONDS = 10   # 答えを受け取った後、その処理が終わるのを待つ秒。過ぎたら止める（答えはもう受け取ってある）
 LIMIT = 4           # 人が本数を決めないときの上限。ほかの作業と同時に使う PC で、コアの数だけ起こさない
 BOOK_MB = 410 + source_yaml.KEEP_BYTES // 2 ** 20   # 1 本が使う量の見込み（実測の最大 273 MB の 1.5 倍＋読んだ原本を覚える上限）
 RESERVE_MB = 1500   # 残しておく空き（親の処理と、同じ PC のほかの道具の分）
@@ -115,6 +116,14 @@ def _child(work, item, pipe, parent: int, not_mine: list) -> None:
         pipe.close()
 
 
+def _end(p) -> None:
+    """答えを受け取った（か、口が閉じた）処理の終わりを見届ける。冊の中で動かした物が残って終わらなければ止める。"""
+    p.join(LAST_SECONDS)
+    if p.is_alive():
+        p.kill()
+        p.join()
+
+
 def _ended(code: int | None) -> str:
     """答えを出さずに落ちた処理の終わり方。"""
     if code is not None and code < 0:
@@ -123,8 +132,9 @@ def _ended(code: int | None) -> str:
     return f"終わりの値 {code}"
 
 
-def run(work, items, jobs: int, weight=None, name=str) -> list:
+def run(work, items, jobs: int, weight=None, name=str, fell: list | None = None) -> list:
     """work を items の 1 つずつに回し、渡した順の答えを返す。weight は重さ（大きい物から始める）。name は知らせに出す名前。
+    fell を渡すと、途中から 1 本でやり直したときに、そのわけを足す。
     work の答えは、処理の間で渡せる物（文字・数・一覧・表）にする。"""
     items = list(items)
     if jobs < 2 or len(items) < 2:
@@ -153,13 +163,15 @@ def run(work, items, jobs: int, weight=None, name=str) -> list:
                 going[here] = (i, p)
                 there.close()
                 waiting.pop(0)
+            if not going:   # 1 つも起こせなかった。待つ相手がいないまま待つと、いつまでも終わらない
+                break
             for pipe in connection.wait(list(going)):
                 i, p = going[pipe]
                 try:
                     ok, value = pipe.recv()
                 except (EOFError, OSError, pickle.UnpicklingError):   # 答えを出さずに落ちた・渡す途中で落ちた
                     ok, value = False, ""
-                p.join()
+                _end(p)
                 del going[pipe]   # 終わりまで済んでから外す（途中で止められても、下の片付けから漏れない）
                 pipe.close()
                 if ok:
@@ -173,5 +185,7 @@ def run(work, items, jobs: int, weight=None, name=str) -> list:
             p.join()
             pipe.close()
     if why:
+        if fell is not None:
+            fell.append(why)
         print(f"  並べて作るのをやめ、残り {len(items) - len(done)} 冊を 1 本でやり直す（{why}）", file=sys.stderr)
     return [done[i] if i in done else work(x) for i, x in enumerate(items)]

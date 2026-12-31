@@ -2,6 +2,8 @@
 
 例は架空の販売管理（受注・与信）のもの。形を示すだけで、この案件の設計ではない。
 
+**書く・直す前に、成果物の種類ごとの決まりを、元になる文書の番号で引いて当てる**（出た行だけを読む。例の番号は `DOC-D26`）: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 基本設計（人が読む設計書の原本）は `docs/02-design/` の下の工程ごとのディレクトリ、詳細（AI 用の設計書）は `specs/design/{業務}/`。
 業務の名前は `project.yaml` の `business`。一覧の設計書は 1 行を ID で特定し、ほかの設計書はその ID を外部キーで持つ（特許庁の設計書関連図の考え方）。
 `docs/02-design/` の YAML は先頭に `meta`（どの文書のどの章の元か。形は要件と同じ、`req-docs` の schemas.md）を置く。置き場所の原本は `docs/documents.yaml` の `layout`。

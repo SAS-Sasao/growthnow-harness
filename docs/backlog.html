@@ -3606,6 +3606,46 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<h3 id="s-598-611-614-成果物の考え方と種類ごとの決まりのうち-検査に無い物-2027-01-01">598・611〜614 成果物の考え方と種類ごとの決まりのうち、検査に無い物（2027-01-01）</h3>
+<p>決まりの本文は <code>payload/.claude/skills/customer-docs/references/deliverable-types.md</code>。種類の行の右端の列（検査に無く、見て確かめること）を、検査にできる物から順に減らす。検査を足したら、番号をその行の「止める検査」に移す。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>番号</th>
+<th>中身</th>
+<th>状態・案</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">598</td>
+<td data-label="中身"><div class="cw xl">成果物に当てる考え方 13 個と、種類ごとの決まり 18 行（当てる文書・当てること・止める検査・検査に無い物）を配り、作る担当・レビューの担当・統括が文書の番号で要る行だけを引く形にする</div></td>
+<td data-label="状態・案"><div class="cw xl">対応（未リリース）。目録の文書・検査の番号・試験の名前・引く道がずれると <code class="nw">test_deliverable_types.py</code> が落ちる。担当が実際に引いて当てたかは、試しの案件で未確認</div></td>
+</tr>
+<tr>
+<td data-label="番号">611</td>
+<td data-label="中身"><div class="cw xl">図の見せ方で検査に無い物: 矢印の向き（左から右・下へは真下）と束ね方・意味の無い色と太さの違い・成果物の関連の図のほかの図が 1366×768 の 1 画面に入るか・導入の効果の図に「いま」と「後」の両方があるか・分けた枚の並びと見出しがそろうか・差し戻しの描き漏れ</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。向き・色・太さ・画面の大きさは、図の座標と描いた頁から数えられる（<code class="nw">tools/figure_lint.py</code> と <code class="nw">visual_check.py</code> に足す）。効果の図と差し戻しは、原本の欄の有無で見る</div></td>
+</tr>
+<tr>
+<td data-label="番号">612</td>
+<td data-label="中身"><div class="cw xl">文と重複で検査に無い物: 番号だけで概要の無い引用・同じ中身を 2 つの文書や章に書いた所・1 つの升に 2 件以上の決め・背景と目的が項目の並びになっている所・1 つの文書での円と千円の混ざり</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。番号だけの升と単位の混ざりは、作った文書の全文から数えられる。重複は、同じ文が 2 つの文書に出る所から始める。伝票の項目が「今のマスタを引く」理由の欄は、原本の形を足す別の番号（607）で扱う</div></td>
+</tr>
+<tr>
+<td data-label="番号">613</td>
+<td data-label="中身"><div class="cw xl">合意した形を変えたときに、前の形から減った物・動いた物・変わった物が一覧に出ない</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。<code class="nw">render.py</code> の前後の文書で、見出し・列・図の要素・行の数の差を一覧にし、変更の確認依頼の本文に貼れる形で出す</div></td>
+</tr>
+<tr>
+<td data-label="番号">614</td>
+<td data-label="中身"><div class="cw xl">アプリの画面で検査に無い物: 見本を人が触って合意した記録・ログインと戻るとメニューの置き場所・キーだけの操作</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。合意は決定の記録の番号を画面の原本から指させ、無ければ知らせる。置き場所とキーの操作は、画面の試験で見る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 </main>
 </div>
 <script>

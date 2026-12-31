@@ -927,3 +927,101 @@ def test_凍結のタグが手元に無ければ_足しただけと数えたこ�
     now = commit(root)
     edit(root, FR, ("description: 電話の注文を登録する", "description: 電話の注文を登録して知らせる"))
     assert not any(NO_TAG in x for x in say(now))   # 足しただけと数えた物が無ければ言わない
+
+
+# ---------------------------------------------------------------- 凍結の後に、文でなく扱いが変わったときの知らせ
+def show_out(capsys, root, *args):
+    assert FA.main(["show", *args, "--root", str(root)]) == 0
+    return capsys.readouterr().out
+
+
+def test_一部だけ採用のときは_案の原則にだけ案と付ける(tmp_path, capsys):
+    root = project(tmp_path, {FR: [(P2, P2.replace("採用", "案"))]})
+    out = show_out(capsys, root, "FN-001").splitlines()
+    assert "守る原則" in out and any(x.startswith("- 原則 1: ") for x in out)
+    assert any(x.startswith("- 原則 2（案。まだ人が選んでいない）: ") for x in out)
+    edit(root, FR, ("status: 採用", "status: 案"))   # 全部が案なら、見出しに 1 回だけ
+    out = show_out(capsys, root, "FN-001").splitlines()
+    assert "守る原則（案。まだ人が選んでいない）" in out and sum("まだ人が選んでいない" in x for x in out) == 1
+
+
+@pytest.mark.parametrize("a,b", [("案", "採用"), ("採用", "案")])
+def test_凍結の後に採用が変わったら_1_行で知らせる(tmp_path, capsys, a, b):
+    root = project(tmp_path, {FR: [(P2, P2.replace("採用", a))]})
+    freeze(root)
+    assert "変わっていない" in diff_out(capsys, root)
+    edit(root, FR, (P2.replace("採用", a), P2.replace("採用", b)))
+    out = diff_out(capsys, root)
+    (line,) = [x for x in out.splitlines() if "原則 2" in x]
+    assert "FN-001" in line and f"凍結した版では{a}" in line and f"いまは{b}" in line and "変わっていない" not in out
+    assert "変わっていない" in diff_out(capsys, root, "FN-006")   # 名指しした機能に無ければ言わない
+    edit(root, FR, FLIP)   # 文も変えたときは、両方を出す
+    out = diff_out(capsys, root)
+    assert "FA4" in out and FLIP[1] in out and f"いまは{b}" in out
+
+
+@pytest.mark.parametrize("left", ["[]", None, "[医療機関マスタ]"])
+def test_凍結の後に範囲から外した業務を_1_行で知らせる(tmp_path, capsys, left):
+    root = project(tmp_path)
+    freeze(root)
+    setting(root, left)
+    out = diff_out(capsys, root)
+    (line,) = [x for x in out.splitlines() if "範囲" in x]
+    assert "「受注」" in line and "外" in line and "変わっていない" not in out
+    assert "「受注」" in diff_out(capsys, root, "FN-001")
+
+
+def test_業務の名前を変えて範囲も直したときは_外したと言わない(tmp_path, capsys):
+    root = project(tmp_path)
+    freeze(root)
+    setting(root, "[販売受注]")
+    edit(root, BR, ("name: 受注\n", "name: 販売受注\n"))
+    assert "範囲" not in diff_out(capsys, root)
+
+
+def test_凍結の版を取り込んでいない枝では_消したと読ませない(tmp_path, capsys):
+    root = project(tmp_path)
+    was = without_fields(root)
+    freeze(root, "req/v1")
+    put(root, *was)
+    freeze(root)
+    assert "取り込" not in diff_out(capsys, root)
+    edit(root, FR, FLIP)
+    assert "取り込" not in diff_out(capsys, root)   # 今の枝に入っている版との差には添えない
+    git(root, "commit", "-qam", "直した")
+    git(root, "switch", "-q", "-c", "old", "req/v1")
+    out = diff_out(capsys, root)
+    lines = out.splitlines()
+    at = next(i for i, x in enumerate(lines) if "spec/v1" in x and "取り込" in x)
+    assert at < next(i for i, x in enumerate(lines) if x.startswith("- FN-001"))   # 差より先に言う
+
+
+# ---------------------------------------------------------------- 書き方の誤り（1 つの値に、辞書や並びを書いた）
+@pytest.mark.parametrize("value,bad", [("{a: b}", True), ("[{出荷の前: 変更の連絡}]", True), ("[[月末]]", True), ("月末", False), ("[月末, TBD]", False), ("[]", False)])
+def test_いつを文で書いていなければ知らせる(tmp_path, value, bad):
+    root = project(tmp_path, {FR: [("when: [出荷指示を送る前に、変更の連絡を受けたとき]", f"when: {value}")]})
+    got = [m for m in msgs(root, "FA1") if "when" in m and "書き方" in m]
+    assert bool(got) is bad and all("FN-001" in m for m in got)
+    assert (("error", "FA1") in {(lv, c) for lv, c, _ in found(root, "spec")}) is bad
+
+
+@pytest.mark.parametrize("value,bad", [("[BR-001]", True), ("{id: BR-001}", True), ("BR-001", False)])
+def test_主の業務要件を_1_つの_ID_で書いていなければ知らせる(tmp_path, value, bad):
+    root = project(tmp_path, {FR: [("br: [BR-001, BR-002]", f"br: [BR-001, BR-002]\n    main_br: {value}")]})
+    got = [m for m in msgs(root, "FA1") if "main_br" in m]
+    assert len(got) == bad and all("書き方" in m and "FN-001" in m for m in got)
+
+
+def test_原則の文に辞書を書いたら知らせる(tmp_path):
+    root = project(tmp_path, {FR: [("text: 同じ注文を 2 件にしない。", "text: {同じ注文: 2 件にしない}")]})
+    (m,) = msgs(root, "FA2")
+    assert "原則 2" in m and "書き方" in m
+
+
+@pytest.mark.parametrize("rel,pairs", [
+    (FN, [("principle: 2", "principle: 7")]), (FN, [("UT-001", "UT-999")]), (FN, [("同じ注文を 2 回送っても 1 件になる]", "無い名前]")]),
+    (FR, [("text: 同じ注文を 2 件にしない。", "text: ")]), (FR, [("basis: [{name: 二重の登録, inquiry: [INQ-002]}]", "basis: []")]),
+    (FR, [("basis: [{name: 二重の登録, inquiry: [INQ-002]}]", "basis: INQ-002")]), (FR, [(P2, P2.replace("採用", "決定"))])])
+def test_検査の文の番号の後に空白を入れる(tmp_path, rel, pairs):
+    got = [m for _, c, m in found(project(tmp_path, {rel: pairs})) if c in ("FA2", "FA3")]
+    assert got and not [m for m in got if re.search(r"原則 \d+[^\d 。、）（]", m)], got

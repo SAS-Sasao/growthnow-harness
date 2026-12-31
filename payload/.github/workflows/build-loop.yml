@@ -1,6 +1,8 @@
 name: build-loop
 # Issue にラベル loop:run を付けると、凍結した仕様で BDD のループを 1 周回す（Skill build-loop）
 # 要るもの: リポジトリの secret CLAUDE_CODE_OAUTH_TOKEN（`claude setup-token` で作る）
+# 要るもの: Claude の GitHub App（https://github.com/apps/claude）。リポジトリの管理者が、このリポジトリに入れる。
+#   入れないと claude-code-action の段が認証で失敗し、ループは回らない（github_token を渡していないので、App のトークンで動く）
 on:
   issues:
     types: [labeled]

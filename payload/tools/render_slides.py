@@ -4697,7 +4697,12 @@ def r_org(deck, root, sec):
     notes += [f"このほかの{side}の利用者: " + "・".join(org_layout.role_of(p) for p in ps) for side, ps in chart["others"].items()]
     outside = sum(org_layout.heads(ps) for ps in chart["outside"].values())
     if outside:
-        notes.append(f"組に入っていない人: {outside} 人（次の枚の表）")
+        said = f"組に入っていない人: {outside} 人（次の枚の表）"
+        joined = f"{notes[-1]}　／　{said}" if notes else ""   # 「。」でつなぐと置くときに折れる
+        if joined and est_lines(joined, W - 2 * MARGIN, SIZES["note"]) == 1:   # 今ある注記の行に続け、図の場所を削らない
+            notes[-1] = joined
+        else:
+            notes.append(said)
     ub = _org_unsided(kickoff, chart["unsided"], 0)
     note_h = sum(text_h(t, W - 2 * MARGIN, SIZES["note"], pad=Inches(0.04)) for t in notes) + (ub["h"] + Inches(0.08) if ub else 0)
     boxed = [p for _, levels in chart["sides"] for row in levels for b in row for p in b["people"]] + \

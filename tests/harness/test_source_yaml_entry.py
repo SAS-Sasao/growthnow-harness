@@ -5,6 +5,7 @@ PyYAML を直に使うと、原本の `no:`・`yes:` のキーが真偽値にな
 """
 import ast
 import pathlib
+import re
 
 import pytest
 
@@ -23,7 +24,14 @@ DIRECT = {
 }
 
 
+# 直に読み込む文なら必ず当たる字（構文を読むのは遅いので、当たらないファイルは読まない）。`import source_yaml as yaml` だけなら当たらない。
+# import の名前は 1 行に並ぶ（折り返すのは行末の \\ だけ。from の後の ( より前に、読み込む元の名前が来る）
+MAYBE = re.compile(r"\b(?:import|from)\b[^\n]*(?<![\w.])(?<!\bas )(?:_?yaml|ruamel)\b|import_module|__import__")
+
+
 def uses_pyyaml(text: str) -> bool:
+    if not MAYBE.search(text.replace("\\\n", " ")):
+        return False
     for n in ast.walk(ast.parse(text)):
         names = [a.name for a in n.names] if isinstance(n, ast.Import) else [n.module or ""] if isinstance(n, ast.ImportFrom) and not n.level else []
         if any(x.split(".")[0] in ("yaml", "_yaml", "ruamel") for x in names):
@@ -49,7 +57,10 @@ def test_PyYAML_を直に読み込むのは_入口と_理由を書いた所だ�
 
 
 @pytest.mark.parametrize("text", ["import yaml\n", "from yaml import safe_load\n", "def f():\n    import yaml as y\n", "import ruamel.yaml\n",
-                                  "import importlib\ny = importlib.import_module('yaml')\n"])
+                                  "import importlib\ny = importlib.import_module('yaml')\n",
+                                  "import os, yaml\n", "import os, \\\n    yaml\n", "import  yaml.nodes as n\n", "import os; import yaml\n",
+                                  "from  yaml.nodes  import Node\n", "from \\\n  yaml import load\n", "import source_yaml as yaml, yaml as y\n",
+                                  "from _yaml import (\n    CParser)\n", "y = __import__('yaml')\n", "y = __import__(\n    'ya' 'ml')\n"])
 def test_直の読み込みはどの書き方でも見つける(text):
     assert uses_pyyaml(text)
     assert not uses_pyyaml("import source_yaml as yaml\nyaml.safe_load('a: 1')\n")

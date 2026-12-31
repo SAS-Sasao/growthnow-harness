@@ -355,6 +355,11 @@ def test_置き場所を差し替えると_設計の道具と_WBS_の道具が�
         assert W.has_file(base, ref), rel
 
 
+# 配る雛形の中身の確かめ。案件は自分の原本や設定を書き換えるので、汎用版でだけ行う
+GENERIC = pytest.mark.skipif(not (pathlib.Path(__file__).resolve().parents[2].parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する")
+
+
+@GENERIC
 def test_案件の様式の手引きに_段を決める項目_phase_と_test_level_を書く():
     """案件が足した設計とテストの文書に phase・test_level が無いと段が決まらず工程の直下に置く（独立レビュー 9）。"""
     text = (pathlib.Path(__file__).resolve().parents[2] / "docs/templates/README.md").read_text(encoding="utf-8")

@@ -299,7 +299,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <h2 id="s-担当者の早見表">担当者の早見表</h2>
 <div class="tbl stack">
-<table class="n2 n3">
+<table class="n3">
 <thead>
 <tr>
 <th>やりたいこと</th>
@@ -310,32 +310,32 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="やりたいこと">移行計画書を作る</td>
-<td data-label="コマンド・操作"><code class="cc nw">/req-team</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/req-team</code></div></td>
 <td data-label="この頁の節"><a href="#s-このチームでできること">このチームでできること</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">移行設計書・データ移行の対応表を作る</td>
-<td data-label="コマンド・操作"><code class="cc nw">/design-team</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/design-team</code></div></td>
 <td data-label="この頁の節"><a href="#s-手順">手順</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">現行資産を解析する・仕様を復元する</td>
-<td data-label="コマンド・操作"><code class="cc nw">/mig-team</code></td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/mig-team</code></div></td>
 <td data-label="この頁の節"><a href="#s-手順">手順</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">移行を照合する SQL を作る</td>
-<td data-label="コマンド・操作"><strong>案（未実装）</strong></td>
+<td data-label="コマンド・操作"><div class="cw"><strong>案（未実装）</strong></div></td>
 <td data-label="この頁の節"><a href="#s-作る成果物">作る成果物</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">トレーサビリティマトリックスを作る</td>
-<td data-label="コマンド・操作"><strong>案（未実装）</strong></td>
+<td data-label="コマンド・操作"><div class="cw">原本があれば <code class="nw">render.py</code> が Excel と HTML を出す。<code class="cc nw">/mig-team</code> が原本を埋める段は<strong>案（未実装）</strong></div></td>
 <td data-label="この頁の節"><a href="#s-作る成果物">作る成果物</a></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">未決の事項を確かめる</td>
-<td data-label="コマンド・操作">—</td>
+<td data-label="コマンド・操作"><div class="cw">—</div></td>
 <td data-label="この頁の節"><a href="#s-決まっていないこと">決まっていないこと</a></td>
 </tr>
 </tbody>
@@ -466,27 +466,27 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><div class="cw">現行資産一覧（<code class="nw">DOC-R14</code>。<code class="nw">legacy-assets.yaml</code>、<code class="nw">LA-NNN</code>）</div></td>
-<td><div class="cw">今ある（Excel と HTML）</div></td>
+<td><div class="cw xl">今ある（Excel と HTML）</div></td>
 </tr>
 <tr>
 <td><div class="cw">現行仕様書（<code class="nw">DOC-R05</code>。<code class="nw">legacy-spec.yaml</code>）</div></td>
-<td><div class="cw">今ある（Excel と HTML）</div></td>
+<td><div class="cw xl">今ある（Excel と HTML）</div></td>
 </tr>
 <tr>
-<td><div class="cw">ほかの引き継ぎの文書（<code class="nw">DOC-R06</code>・<code class="nw">R15</code>・<code class="nw">R16</code>・<code class="nw">P17</code>・<code class="nw">D05</code>・<code class="nw">D06</code>・<code class="nw">T05</code>・<code class="nw">T11</code>）</div></td>
-<td><div class="cw">目録にはある。原本を作る道具は未実装</div></td>
+<td><div class="cw">ほかの引き継ぎの文書（<code class="nw">DOC-R06</code>・<code class="nw">R16</code>・<code class="nw">P17</code>・<code class="nw">D05</code>・<code class="nw">D06</code>・<code class="nw">T05</code>・<code class="nw">T11</code>）</div></td>
+<td><div class="cw xl">目録にはある。原本を作る道具は未実装</div></td>
 </tr>
 <tr>
 <td><div class="cw">移行の照合の SQL</div></td>
-<td><div class="cw">未実装。まとまりごとの件数・金額の合計・キーの突き合わせ（127）</div></td>
+<td><div class="cw xl">未実装。まとまりごとの件数・金額の合計・キーの突き合わせ（127）</div></td>
 </tr>
 <tr>
-<td><div class="cw">トレーサビリティマトリックス</div></td>
-<td><div class="cw">未実装。現行の機能 1 行ごとに、移す・変える・捨てる・足す。新しい要件・設計・テスト・データ移行の対応表まで ID でつなぐ（128）</div></td>
+<td><div class="cw">トレーサビリティマトリックス（<code class="nw">DOC-R15</code>。<code class="nw">traceability.yaml</code>）</div></td>
+<td><div class="cw xl">原本から Excel と HTML を作る道具は今ある（現行の機能 → 新しい要件まで）。<code class="cc nw">/mig-team</code> が原本を埋める段と、設計・テスト・データ移行までつなぐ所は未実装（128）</div></td>
 </tr>
 <tr>
 <td><div class="cw">次期のプログラム一覧</div></td>
-<td><div class="cw">未実装。モジュールで集計できる形（135）</div></td>
+<td><div class="cw xl">未実装。モジュールで集計できる形（135）</div></td>
 </tr>
 </tbody>
 </table>

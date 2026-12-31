@@ -133,3 +133,23 @@ def test_spec_check_は_ER_図の欄の形を見る(tmp_path):
     rep = spec_check.run(make(tmp_path, files), None, False)
     msgs = [i["msg"] for i in rep.items if i["code"] == "D14"]
     assert any("EN-777" in x for x in msgs) and any("at_least_one" in x and "根拠" in x for x in msgs)
+
+
+def test_図を何枚かに分けたときは_どの図にも番号の行があり_番号の行から頁が変わる():
+    """表の「図」の列（1/2 など）から図を引けるように、図の上に同じ番号を書く。"""
+    import er_diagram as ER
+    import er_sheets as ES
+    from test_er_diagram import many
+    m = many(40, per=40)
+    pages = ER.area_pages(m, "DA-01", physical=True)
+    assert len(pages) > 1
+    bk = DB.Book("テーブル一覧", [], [], "")
+    assert ES.area_sheets(bk, m, "tables", "")
+    ws = bk.wb[bk.wb.sheetnames[1]]
+    caps = [r for r in range(1, ws.max_row + 1) if str(ws.cell(r, 1).value or "").startswith("図 ")]
+    assert [ws.cell(r, 1).value for r in caps] == [f"図 {p.no}/{p.of}" for p in pages]
+    head, cols, rows = _table(ws)
+    assert {f"図 {r[cols.index('図')]}" for r in rows} <= {ws.cell(r, 1).value for r in caps}
+    assert [b.id for b in ws.row_breaks.brk] == [r - 1 for r in caps[1:]] + [head - 1]
+    if ws._images:                                                          # 画像は番号のすぐ下から
+        assert [i.anchor._from.row + 1 for i in ws._images] == [r + 1 for r in caps]

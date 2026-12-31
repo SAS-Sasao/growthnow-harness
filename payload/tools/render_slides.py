@@ -3957,6 +3957,16 @@ def load_yaml(root: pathlib.Path, rel: str):
     return VIEW(key, data) if VIEW else data
 
 
+def _whole_yaml(root: pathlib.Path, rel: str):
+    """分けた版でも、絞る前の原本を読む（版をまたぐ対応を引くため）。"""
+    global VIEW
+    view, VIEW = VIEW, None
+    try:
+        return load_yaml(root, rel)
+    finally:
+        VIEW = view
+
+
 def load_checklist(name):
     return yaml.safe_load((CHECKLISTS / name).read_text(encoding="utf-8"))
 
@@ -6721,7 +6731,7 @@ def _st_screens(m, scs, users, head0, dev_col: bool, wide_user: int, dev_w: int)
     head += user_heads + ([_st_text("端末", dev_w, "c")] if dev_col else []) + [_st_text("ID", id_w)]
     rows = []
     for sc in scs:
-        row = [_st_text("", widths[0]), _st_text(sc["name"], widths[1]), _st_does(sc["does"], does), _st_ids(sc["fns"], fn)]
+        row = [_st_text("", widths[0]), _st_text(screen_table.screen_name(sc), widths[1]), _st_does(sc["does"], does), _st_ids(sc["fns"], fn)]
         if cols is None:
             row.append(_st_text("、".join(m["users"][i]["name"] for i in sc["users"]) or "未定", user_w[0]))
         else:
@@ -6736,7 +6746,7 @@ def _st_common(m, scs) -> StBlock:
     id_w = _st_id_width([sc["id"] for sc in m["screens"]], ST_WIDE["id"])
     widths = [ST_WIDE["group"], ST_WIDE["name"], ST_WIDE["does"], ST_WIDE["fn"], 192 - (id_w - ST_WIDE["id"]), 144, id_w]
     head = [_st_text(h, w, "c" if h in ("使う人", "端末") else "l") for h, w in zip(("共通", "画面", "できること", "機能要件", "使う人", "端末", "ID"), widths)]
-    rows = [[_st_text("", widths[0]), _st_text(sc["name"], widths[1]), _st_does(sc["does"], widths[2]), _st_ids(sc["fns"], widths[3]),
+    rows = [[_st_text("", widths[0]), _st_text(screen_table.screen_name(sc), widths[1]), _st_does(sc["does"], widths[2]), _st_ids(sc["fns"], widths[3]),
              _st_text(screen_table.who_text(sc, m), widths[4], "c"), _st_text(screen_table.devices_word(sc["devices"]), widths[5], "c"),
              StCell([[sc["id"]]])] for sc in scs]
     return StBlock(widths, head, rows, ["共通"] * len(scs))
@@ -6751,16 +6761,18 @@ def _st_map_widths(m) -> list:
     total = sum(ST_MAP_WIDTHS)
     a = _st_id_width([f["id"] for f in m["fns"]], ST_MAP_WIDTHS[0])
     c = _st_id_width([i for f in m["fns"] for i in f["screens"]], ST_MAP_WIDTHS[2], " ほか 9")
+    if any(f["elsewhere"] for f in m["fns"]):    # 分けた版: 「SC-01 ほか 9（別の版）」が 1 行に入る幅
+        c = max(c, _st_id_width([i for f in m["fns"] for i in f["elsewhere"]], ST_MAP_WIDTHS[2], " ほか 9（別の版）"))
     return [a, total - a - c, c]
 
 
 def _st_map_row(f, widths) -> list:
-    if not f["screens"]:
-        where = _st_text(f["reason"], widths[2])
-    elif len(f["screens"]) == 1:
-        where = StCell([[f["screens"][0]]])
-    else:   # 番号と「ほか N」は run を分ける（番号だけの run は、画面の名前に言い換えない）
-        where = StCell([[f["screens"][0], f" ほか {len(f['screens']) - 1}"]])
+    lines = []
+    for ids, tail in ((f["screens"], ""), (f["elsewhere"], "（別の版）")):
+        if ids:   # 番号と「ほか N」は run を分ける（番号だけの run は、画面の名前に言い換えない）
+            rest = (f" ほか {len(ids) - 1}" if len(ids) > 1 else "") + tail
+            lines.append([ids[0], rest] if rest else [ids[0]])
+    where = StCell(lines) if lines else _st_text(f["reason"], widths[2])
     return [StCell([[f["id"]]]), _st_text(f["name"], widths[1]), where]
 
 
@@ -6782,7 +6794,7 @@ def _st_map_pages(m, room: int) -> list[list[StBlock]]:
             for b in range(0, len(chunk), size):
                 ids = chunk[b:b + size]
                 blocks.append(StBlock(list(widths), head, [rows[i] for i in ids], [None] * len(ids),
-                                      {k for k, i in enumerate(ids) if not m["fns"][i]["screens"]}))
+                                      {k for k, i in enumerate(ids) if not m["fns"][i]["screens"] and not m["fns"][i]["elsewhere"]}))
             out.append(blocks)
         if per_page <= ST_MAP_SETS or all(b.height(range(len(b.rows))) * ST_SCALE <= room for p in out for b in p):
             return out
@@ -6801,9 +6813,13 @@ def r_screens(deck, root, sec):
     doc = load_yaml(root, sec["source"]) or {}
     sh = [x for p in sec.get("with") or [] for x in ((load_yaml(root, p) or {}).get("items") or [])]
     br = load_yaml(root, sec["by_process"]) if sec.get("by_process") else {}
-    m = screen_table.build(doc, sh, (br or {}).get("processes") or [])
+    whole = _whole_yaml(root, sec["source"])
+    asked = None
+    if any(sc.get("inquiry") for sc in (doc.get("screens") or []) if isinstance(sc, dict)):
+        asked = (_whole_yaml(root, "docs/01-requirements/shared/inquiries.yaml") or {}).get("items")
+    m = screen_table.build(doc, sh, (br or {}).get("processes") or [], whole, asked)
     covers = sec.get("covers")
-    if not m["screens"]:
+    if not m["screens"] and not m["split"]:
         s = deck.add("本文", f"{sec.get('label', '画面（想定）')}: 原本がまだ無い", covers=covers, detail=sec.get("detail"), source=sec.get("source_label"))
         body_text(s, [f"{human(str(sec['source']))} に画面（SC-NN）が無い。画面の書き方で足すと、画面と使う人の表と、機能要件との対応の表が出る"])
         return
@@ -6815,14 +6831,16 @@ def r_screens(deck, root, sec):
         users = [u for u in m["users"] if not m["users"][u]["ext"] or u in used]
         users = [u for u in users if any(u in sc["users"] for sc in m["screens"])]
         kinds = {tuple(sc["devices"]) for sc in internal}
-        block = _st_screens(m, internal, users, "業務", len(kinds) > 1, 48, 96)
+        unsure = any(sc["tbd_device"] for sc in internal)
+        block = _st_screens(m, internal, users, "業務", len(kinds) > 1 or unsure, 48, 96)
         for idx in _st_paginate(block, room):
             scs = [internal[i] for i in idx]
             notes = []
-            if len(kinds) == 1 and next(iter(kinds)):
+            if len(kinds) == 1 and next(iter(kinds)) and not unsure:
                 notes.append(f"社内の画面は {screen_table.devices_word(list(next(iter(kinds))))} で使う")
             if any(not sc["users"] for sc in scs):
                 notes.append("○ の無い画面は、使う人が未定")
+            notes += screen_table.open_notes(scs)
             specs.append((f"画面と使う人: 社内の{_st_group_title([sc['group'] for sc in scs])} {len(scs)} 画面", [(block, idx)], False,
                           "注: " + "。".join(notes) if notes else ""))
     pair = []
@@ -6835,14 +6853,18 @@ def r_screens(deck, root, sec):
     title = lambda parts: "画面と使う人: " + "と".join(f"{w} {k} 画面" if w.endswith("向け") else (f"共通 {k} 画面" if len(parts) > 1 else f"共通の {k} 画面")   # noqa: E731
                                                   for _, w, k in parts)
     if pair and sum(b.height(range(len(b.rows))) * ST_SCALE for b, _, _ in pair) + ST_GAP * (len(pair) - 1) <= room:
-        specs.append((title(pair), [(b, list(range(len(b.rows)))) for b, _, _ in pair], False, ""))
+        notes = screen_table.open_notes(external + common)
+        specs.append((title(pair), [(b, list(range(len(b.rows)))) for b, _, _ in pair], False, "注: " + "。".join(notes) if notes else ""))
     else:
         for b, w, _ in pair:
-            specs += [(title([(b, w, len(idx))]), [(b, idx)], False, "") for idx in _st_paginate(b, room)]
-    total, linked = len(m["fns"]), m["on_screen"]
+            scs = common if w == "共通の" else external
+            for idx in _st_paginate(b, room):
+                notes = screen_table.open_notes([scs[i] for i in idx])
+                specs.append((title([(b, w, len(idx))]), [(b, idx)], False, "注: " + "。".join(notes) if notes else ""))
     for blocks in _st_map_pages(m, room):
-        note = "凡例: 灰色は画面を持たない機能要件。右の列は、画面の代わりの種類" if any(b.grey for b in blocks) else ""
-        specs.append((f"機能要件 {total} 件と画面の対応: {linked} 件が画面に載る", [(b, list(range(len(b.rows)))) for b in blocks], True, note))
+        legend = screen_table.map_note(m)
+        specs.append((screen_table.map_title(m), [(b, list(range(len(b.rows)))) for b in blocks], True,
+                      "凡例: " + legend if legend else ""))
     for k, (t, blocks, side, note) in enumerate(specs):
         if len(specs) > 1:
             t += f"（{k + 1}/{len(specs)}）"

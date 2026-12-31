@@ -2324,7 +2324,8 @@ def check_screens(repo: "Repo", rep: Report):
             f = _s(f)
             if not f or f == "TBD":
                 continue
-            on_screen.add(f)
+            if _s(sc.get("status")) != "削除":
+                on_screen.add(f)
             if f not in fns:
                 rep.err("V1", where, f"画面 {sid} の機能 {f} が機能要件に無い")
         for u in as_list(sc.get("users")):
@@ -2348,7 +2349,8 @@ def check_screens(repo: "Repo", rep: Report):
         kind = _s(it.get("kind"))
         if kind in screen_table.NEEDS_REASON and _s(it.get("status")) != "削除" and fid not in on_screen and not _s(it.get("no_screen")):
             rep.warn("V5", where, f"機能要件 {fid}「{_s(it.get('name'))}」（種類 {kind}）はどの画面にも無い。"
-                                  "画面で使うなら画面の functions に足し、画面を持たないなら no_screen に代わりの種類（例: 処理のみ）を書く")
+                                  "直す場所: 画面で使うなら画面一覧 screens[].functions に足し、画面を持たないなら items[] の no_screen に"
+                                  "代わりの種類（例: 処理のみ）を書く。書くまで、機能の行は対応の表で「未記入」と出る")
     need: dict[str, str] = {}
     for bp in procs:
         for st in bp.get("flow") or [] if isinstance(bp.get("flow"), list) else []:

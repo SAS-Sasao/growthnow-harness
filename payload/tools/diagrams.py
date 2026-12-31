@@ -3584,8 +3584,10 @@ def _html_table(caption: str, head: list[str], rows: list[tuple[list[str], str]]
 def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
     """画面と使う人（○）の表を社内・社外・共通に分けて出し、最後に機能要件の番号から画面を引く表を出す。"""
     doc = data.get("functional-requirements") or {}
-    m = screen_table.build(doc, _items(data.get("stakeholders")), _items(data.get("business-requirements"), "processes"))
-    if not m["screens"]:
+    whole = next((v for k, v in (data.get("_subsystems_srcs") or {}).items() if str(k).endswith("functional-requirements.yaml")), None)
+    m = screen_table.build(doc, _items(data.get("stakeholders")), _items(data.get("business-requirements"), "processes"),
+                           whole, _items(data.get("inquiries")) if data.get("inquiries") else None)
+    if not m["screens"] and not m["split"]:
         return missing("想定の画面の地図", "機能要件に想定の画面一覧が無い")
     open_ids = {norm(sc.get("id")) for sc in _items(doc, "screens") if screen_open(sc)}
     internal, external, common = screen_table.segments(m)
@@ -3593,7 +3595,7 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
     def screen_rows(scs, users, dev: bool):
         rows, last = [], None
         for sc in scs:
-            name = esc(reader(sc["name"])) + (' <span class="tag">未決</span>' if sc["id"] in open_ids else "")
+            name = esc(reader(screen_table.screen_name(sc))) + (' <span class="tag">未決</span>' if sc["id"] in open_ids else "")
             cells = ["" if sc["group"] == last else esc(reader(sc["group"])), name, esc(reader(sc["does"])),
                      "、".join(map(_id_link, sc["fns"])) or "—"]
             last = sc["group"]
@@ -3613,7 +3615,8 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
         users = [u for u in m["users"] if not m["users"][u]["ext"] or any(u in sc["users"] for sc in internal)]
         users = [u for u in users if any(u in sc["users"] for sc in m["screens"])]
         kinds = {tuple(sc["devices"]) for sc in internal}
-        dev = len(kinds) > 1
+        unsure = any(sc["tbd_device"] for sc in internal)
+        dev = len(kinds) > 1 or unsure
         out.append(_html_table(f"社内の画面 {len(internal)}", ["業務", *head, *[m["users"][u]["head"] for u in users],
                                                           *(["端末"] if dev else []), "ID"], screen_rows(internal, users, dev)))
         if not dev and next(iter(kinds)):
@@ -3627,14 +3630,18 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
         out.append(_html_table(f"共通の画面 {len(common)}", ["共通", *head, "使う人", "端末", "ID"], rows))
     fr = []
     for x in m["fns"]:
-        where = "、".join(map(_id_link, x["screens"])) or esc(reader(x["reason"]))
-        fr.append(([_id_link(x["id"]), esc(reader(x["name"])), where], "" if x["screens"] else ' style="background:var(--bg2)"'))
+        linked = "、".join(map(_id_link, x["screens"]))
+        if x["elsewhere"]:   # 別の版の画面はこの頁に無いので、リンクにしない
+            linked += ("、" if linked else "") + esc("、".join(x["elsewhere"]) + "（別の版）")
+        where = linked or esc(reader(x["reason"]))
+        fr.append(([_id_link(x["id"]), esc(reader(x["name"])), where], "" if linked else ' style="background:var(--bg2)"'))
     if fr:
-        out.append(_html_table(f"機能要件 {len(fr)} 件と画面の対応: {m['on_screen']} 件が画面に載る", ["ID", "機能要件", "画面の ID"], fr))
-        if any(not x["screens"] for x in m["fns"]):
-            notes.append("灰色は画面を持たない機能要件。右の列は、画面の代わりの種類")
+        out.append(_html_table(screen_table.map_title(m), ["ID", "機能要件", "画面の ID"], fr))
+        if screen_table.map_note(m):
+            notes.append(screen_table.map_note(m))
+    asked = screen_table.open_notes(m["screens"])     # 問合せの番号を残すので、本文の言い換えを通さない
     cap = f'<figcaption class="fig-purpose">この図で分かること: {_linkify_html(purpose)}</figcaption>\n' if purpose else ""
-    nt = "".join(f'<p class="fig-note">{_linkify_html(n)}</p>\n' for n in notes)
+    nt = "".join(f'<p class="fig-note">{_linkify_html(n)}</p>\n' for n in notes) + "".join(f'<p class="fig-note">{esc(n)}</p>\n' for n in asked)
     return f'<figure class="fig">\n{"".join(out)}{cap}{nt}</figure>\n'
 
 

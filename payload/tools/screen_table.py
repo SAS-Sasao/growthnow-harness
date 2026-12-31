@@ -6,19 +6,22 @@
 原本（functional-requirements.yaml）の任意の欄。どれも無くても表は作れる。
   screens[].summary   表の「できること」の 1 行。無ければ purpose の最初の文（括弧書きを外す）、それも無ければ載る機能の名前
   screens[].group     表の「業務」の欄の組の名前。無ければ screens[].bp の最初の業務の名前
-  items[].no_screen   画面を持たない機能要件の、画面の代わりの種類（例: 処理のみ）。無ければ種類（kind）から出す
+  items[].no_screen   画面を持たない機能要件の、画面の代わりの種類（例: 処理のみ）。無ければ、種類（kind）が 外部IF・データ・帳票の
+                      行はその言葉を、ほか（機能）は「未記入」を出す（推して言い切らない）
 表の列の見出しの人の呼び名は、参画者の表の abbr（略した呼び名）→ label → role。括弧書きは、ほかの人と同じ名前にならなければ外す。
 """
 from __future__ import annotations
 
 import re
 
+import inquiries as INQ
 import org_layout
 
 COMMON_TYPES = ("ログイン・認証", "メニュー")             # この種類の画面は、使う人の数によらず共通の表に出す
 COMMON_ORDER = ("ログイン・認証", "設定", "メニュー", "通知")  # 共通の表の行の順（ほかの種類は後ろ）
 COMMON_MIN_USERS = 3                                     # 「使う人の全員」で共通と見なすのは、使う人がこの数以上のとき
-NO_SCREEN_WORDS = {"外部IF": "外部 IF", "データ": "データ", "帳票": "帳票", "機能": "処理のみ"}
+NO_SCREEN_WORDS = {"外部IF": "外部 IF", "データ": "データ", "帳票": "帳票"}   # 種類そのものが根拠になる物だけ
+UNFILLED = "未記入"                                       # 画面も、画面の代わりの種類も原本に無い
 NEEDS_REASON = ("機能", "帳票")                           # 画面が無ければ、理由の欄（no_screen）を書く種類
 EXTERNAL_DEFAULT = "社外"
 
@@ -38,8 +41,13 @@ def live(rows) -> list[dict]:
 
 
 def bare(name: str) -> str:
-    """名前の括弧書きを外す。"""
-    return re.sub(r"\s*[（(][^（）()]*[）)]", "", name).strip() or name
+    """名前の括弧書きを外す（入れ子は内側から繰り返す）。"""
+    out = name
+    while True:
+        cut = re.sub(r"\s*[（(][^（）()]*[）)]", "", out)
+        if cut == out:
+            return out.strip() or name
+        out = cut
 
 
 def is_tbd(u: str) -> bool:
@@ -79,12 +87,26 @@ def _does(sc: dict, fn_names: dict[str, str], fns: list[str]) -> str:
     return "、".join(bare(fn_names.get(f, f)) for f in fns) or "—"
 
 
-def build(doc: dict, stakeholders: list[dict], processes: list[dict]) -> dict:
-    """返す: {screens, users, internal, external, ext_label, fns, on_screen}。画面が無ければ screens は空。"""
+def _screen_fns(sc: dict, known) -> list[str]:
+    """画面に載る機能要件の ID（重なりを除く）。"""
+    ids = [_s(f.get("id") or f.get("name")) if isinstance(f, dict) else _s(f)
+           for f in _list(sc.get("functions") or sc.get("features")) + [x for x in _list(sc.get("fn")) if _s(x) in known]]
+    return list(dict.fromkeys(i for i in ids if i))
+
+
+def build(doc: dict, stakeholders: list[dict], processes: list[dict], whole: dict | None = None, inquiries: list | None = None) -> dict:
+    """返す: {screens, users, internal, external, ext_label, fns, on_screen, split, unfilled}。画面が無ければ screens は空。
+
+    whole: 分けた版（サブシステムごと）の、絞る前の原本。機能要件と画面の対応はここから引き、この版に無い画面は elsewhere に入れる。
+    inquiries: 問合せの行。画面の inquiry のうち、客先向けに出せるもの（内部の問合せでない行）だけを注に添える。"""
     doc = doc or {}
+    whole = whole or doc
     items = live(doc.get("items"))
     fns = {_s(x.get("id")): x for x in items if x.get("id")}
-    fn_names = {i: _s(x.get("name") or x.get("label") or i) for i, x in fns.items()}
+    every = {_s(x.get("id")): x for x in whole.get("items") or [] if isinstance(x, dict) and x.get("id")}
+    gone = {i for i, x in every.items() if _s(x.get("status")) == "削除"}
+    fn_names = {i: _s(x.get("name") or x.get("label") or i) for i, x in every.items()}
+    shown = None if inquiries is None else {_s(q.get("id")) for q in inquiries if isinstance(q, dict) and not INQ.is_internal(q)}
     procs = {_s(p.get("id")): (k, bare(_s(p.get("name")))) for k, p in enumerate(processes or []) if isinstance(p, dict)}
     screens = []
     for sc in live(doc.get("screens")):
@@ -93,14 +115,16 @@ def build(doc: dict, stakeholders: list[dict], processes: list[dict]) -> dict:
             u = _s(u.get("id") or u.get("name")) if isinstance(u, dict) else _s(u)
             if u and not is_tbd(u) and u not in users:
                 users.append(u)
-        ids = [_s(f.get("id") or f.get("name")) if isinstance(f, dict) else _s(f)
-               for f in _list(sc.get("functions") or sc.get("features")) + [x for x in _list(sc.get("fn")) if _s(x) in fns]]
-        ids = list(dict.fromkeys(i for i in ids if i))
+        raw = sc.get("users") or sc.get("roles") or sc.get("actor") or sc.get("by") or sc.get("who") or sc.get("user")
+        partial = bool(users) and any(is_tbd(_s(u.get("id") or u.get("name")) if isinstance(u, dict) else _s(u)) for u in _list(raw))
+        ids = [i for i in _screen_fns(sc, every) if i not in gone]
+        devices = [_s(d) for d in _list(sc.get("device") or sc.get("devices") or sc.get("terminal"))]
+        asked = [q for q in (_s(x) for x in _list(sc.get("inquiry"))) if q and q != "TBD" and (shown is None or q in shown)]
         bps = [_s(b) for b in _list(sc.get("bp"))]
         bp = next((b for b in bps if b in procs), None)
         screens.append({"id": _s(sc.get("id")), "name": _s(sc.get("label") or sc.get("name") or sc.get("id")),
                         "type": _s(sc.get("type") or sc.get("kind")), "users": users, "fns": ids,
-                        "devices": [_s(d) for d in _list(sc.get("device") or sc.get("devices") or sc.get("terminal"))],
+                        "devices": devices, "tbd_users": partial, "tbd_device": any(is_tbd(d) for d in devices), "inquiry": asked,
                         "does": _does(sc, fn_names, ids), "group": _s(sc.get("group")) or (procs[bp][1] if bp else "その他"),
                         "order": procs[bp][0] if bp else len(procs)})
     used = list(dict.fromkeys(u for sc in screens for u in sc["users"]))
@@ -115,15 +139,59 @@ def build(doc: dict, stakeholders: list[dict], processes: list[dict]) -> dict:
     for sc in screens:
         for f in sc["fns"]:
             on.setdefault(f, []).append(sc["id"])
+    here = {sc["id"] for sc in screens}
+    away: dict[str, list[str]] = {}   # 分けた版: 別の版の画面
+    for sc in live(whole.get("screens")):
+        if _s(sc.get("id")) not in here:
+            for f in _screen_fns(sc, every):
+                away.setdefault(f, []).append(_s(sc.get("id")))
+    split = bool({_s(s.get("id")) for s in live(whole.get("screens"))} - here
+                 or {_s(x.get("id")) for x in live(whole.get("items")) if x.get("id")} - set(fns))
     rows = []
     for i, x in fns.items():
-        kind = _s(x.get("kind"))
-        reason = _s(x.get("no_screen")) or NO_SCREEN_WORDS.get(kind, kind or "—")
-        if not on and kind == "機能" and not _s(x.get("no_screen")):
-            reason = "—"   # 画面と機能が 1 つも結ばれていない原本で、「処理のみ」と言い切らない
-        rows.append({"id": i, "name": bare(fn_names[i]), "screens": on.get(i, []), "reason": reason})
+        reason = _s(x.get("no_screen")) or NO_SCREEN_WORDS.get(_s(x.get("kind")), UNFILLED)
+        rows.append({"id": i, "name": bare(fn_names[i]), "screens": on.get(i, []), "elsewhere": away.get(i, []), "reason": reason})
     return {"screens": screens, "users": people, "ext_label": ext_label, "fns": rows, "on_screen": sum(1 for r in rows if r["screens"]),
+            "split": split, "unfilled": sum(1 for r in rows if not r["screens"] and not r["elsewhere"] and r["reason"] == UNFILLED),
             "internal": [u for u, v in people.items() if not v["ext"]], "external": [u for u, v in people.items() if v["ext"]]}
+
+
+def map_title(m: dict) -> str:
+    """対応の表の題。分けた版は、数えた画面がこの版の物であることを言う。"""
+    return f"機能要件 {len(m['fns'])} 件と画面の対応: {m['on_screen']} 件が{'この版の' if m['split'] else ''}画面に載る"
+
+
+def map_note(m: dict) -> str:
+    """対応の表の注（灰色の意味と、未記入の件数）。灰色の行が無ければ空。"""
+    if not any(not r["screens"] and not r["elsewhere"] for r in m["fns"]):
+        return ""
+    if m["unfilled"]:
+        return f"灰色は画面に結び付いていない機能要件。右の列は、画面の代わりの種類。画面との対応が未記入: {m['unfilled']} 件"
+    return "灰色は画面を持たない機能要件。右の列は、画面の代わりの種類"
+
+
+def screen_name(sc: dict) -> str:
+    """表に出す画面の名前。使う人の一部が未定の画面には印を付ける（全員が未定の画面は、○ が無いことで分かる）。"""
+    return sc["name"] + ("（未定あり）" if sc["tbd_users"] else "")
+
+
+def _asked(rows: list[dict]) -> str:
+    ids = list(dict.fromkeys(q for sc in rows for q in sc["inquiry"]))
+    if not ids:
+        return ""
+    return f"（問合せ {'、'.join(ids[:3])}{f' ほか {len(ids) - 3}' if len(ids) > 3 else ''}）"
+
+
+def open_notes(scs: list[dict]) -> list[str]:
+    """この表の画面で決まっていないことの注。件数と、原本にある問合せの番号。"""
+    out = []
+    users = [sc for sc in scs if sc["tbd_users"]]
+    if users:
+        out.append(f"（未定あり）の画面は、使う人の一部が未定: {len(users)} 画面{_asked(users)}")
+    devices = [sc for sc in scs if sc["tbd_device"]]
+    if devices:
+        out.append(f"端末が未定の画面: {len(devices)} 画面{_asked(devices)}")
+    return out
 
 
 def who_text(sc: dict, m: dict) -> str:
@@ -155,6 +223,7 @@ def segments(m: dict) -> tuple[list[dict], list[dict], list[dict]]:
 
 
 def devices_word(devices: list[str]) -> str:
-    """端末の並び。3 つを超える長さになるときは、スマートフォンをスマホと書いて 1 行に入れる。"""
-    words = ["スマホ" if d == "スマートフォン" and len(devices) > 2 else d for d in devices]
+    """端末の並び（TBD は「未定」）。3 つを超える長さになるときは、スマートフォンをスマホと書いて 1 行に入れる。"""
+    words = ["未定" if is_tbd(d) else "スマホ" if d == "スマートフォン" and len(devices) > 2 else d for d in devices]
+    words = list(dict.fromkeys(words))
     return "・".join(words) or "未定"

@@ -1556,6 +1556,8 @@ class Book:
                 if it[2]:
                     try:
                         img = XLImage(io.BytesIO(it[2]))
+                    except MemoryError:
+                        raise
                     except Exception:   # 画像を読めない（Pillow が無い等）ときは載せない（文と表は残る）
                         img = None
                 size = it[3] or (img and (img.width, img.height))
@@ -2104,6 +2106,8 @@ def _add_image(ws, p: pathlib.Path, row: int) -> None:
     try:
         from openpyxl.drawing.image import Image
         im = Image(str(p))
+    except MemoryError:
+        raise
     except Exception:   # 画像を読めない（Pillow が無い等）ときは載せない（表は残る）
         return
     if im.width > 900:

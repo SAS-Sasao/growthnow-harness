@@ -198,7 +198,7 @@ uv run pytest -q                                # テスト
 uv run python tools/red_check.py <テストのファイル> # 実装より先のテストが正しい理由で落ちたか（テストの誤り・未確認・実装の前から通るテストがあれば終了コード 1。build-loop の段 1）
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
 uv run python tools/data_std.py                 # データ設計の標準の検査だけ（spec_check の D9〜D15。共通カラム・履歴・名前・網羅・正規化・ER・規模）
-uv run python tools/render.py --office-fit off  # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する）。既定は off。`--office-fit auto` は Windows の PowerPoint があると起動して高さを測るので、人が指定したときだけ
+uv run python tools/render.py --office-fit off  # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する）。既定は off。`--office-fit auto` は Windows の PowerPoint があると起動して高さを測るので、人が指定したときだけ。メモリーの空きに合わせて 4 本まで並べて作る（`RENDER_JOBS=1` なら並べない）
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（業務ごとの基本設計書と 1 件 1 ファイルの詳細設計書も）。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）
 uv run python tools/visual_check.py             # 人が読む形の見かけ（Excel・Word・PowerPoint・HTML を描いて PNG で見る。Skill visual-check。スライドの改行と文末 P6〜P11、下の帯への重なり P3・字の重なり P12 も見る）
 uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）

@@ -955,6 +955,8 @@ def sheets(m: dict, W: float, H: float) -> list[dict]:
         error = ""
         try:
             got = _figure(m, W, H)
+        except MemoryError:
+            raise
         except Exception as e:  # noqa: BLE001  1 つの対象の誤りで、ほかの対象と文書を道連れにしない（検査 P3 がエラーで知らせる）
             got, error = None, f"{type(e).__name__}: {e}"
         _MEMO[key] = got or [{"kind": "table", "name": m["of"], "main": m["main"], "rows": m["table"], "error": error,

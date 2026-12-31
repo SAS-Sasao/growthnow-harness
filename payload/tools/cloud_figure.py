@@ -1548,6 +1548,8 @@ def _png(rel: str):
         try:
             doc = pymupdf.open(str(root / rel))
             doc[0].get_pixmap(dpi=144, alpha=True).save(str(out))
+        except MemoryError:
+            raise
         except Exception:
             return None
     return out

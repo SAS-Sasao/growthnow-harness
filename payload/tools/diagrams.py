@@ -4946,6 +4946,8 @@ def render_figure(kind: str, data: dict, *, doc_id: str = "", of: str | None = N
         return missing(title, "元になる記載が無い: " + "・".join(FILE_WORDS.get(n, n) for n in lack))
     try:
         return fn(data, doc_id=doc_id, of=of, purpose=purpose, detail=detail, **opts)
+    except MemoryError:   # 図の欠けた文書を作らない。並べているときは 1 本でやり直す（tools/book_pool.py）
+        raise
     except Exception as e:  # 図が壊れても文書の生成は止めない
         return missing(title, f"描く途中で失敗した（{type(e).__name__}: {e}）")
 

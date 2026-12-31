@@ -3862,6 +3862,8 @@ def index_names(root: pathlib.Path) -> None:
     for f in sorted((rootp / "docs").rglob("*.yaml")) if (rootp / "docs").exists() else []:
         try:
             d = yaml.safe_load(f.read_text(encoding="utf-8"))
+        except MemoryError:
+            raise
         except Exception:
             continue
         rel = f.relative_to(rootp).as_posix()
@@ -4905,6 +4907,8 @@ def tech_icons(text, limit=2):
             try:
                 doc = pymupdf.open(str(ICONS / f))
                 doc[0].get_pixmap(dpi=144, alpha=True).save(str(png))
+            except MemoryError:
+                raise
             except Exception:
                 continue
         out.append(png)

@@ -212,3 +212,24 @@ def test_ほかの文書には_機能要件の欄が出ない(tmp_path):
     for word in ("main_br", "出荷指示を送る前に、変更", "同じ注文を 2 件にしない", "principle"):
         assert word not in text, word
     assert "与信の限度との比べを通す" in text   # 今までの欄は残る
+
+
+def test_頁の頭の見出しのすぐ下に_中の表の見出しが来ても線の検査が鳴らない(tmp_path):
+    hit = 0
+    for n in range(18, 40):   # 決まりの行を増やし、「例外」の表の始まりが頁の頭に来る所を探す
+        ws = long_case(tmp_path / str(n), n)
+        heads = [b.id + 1 for b in ws.row_breaks.brk if ws.cell(b.id + 1, 1).value == "1. 受注登録（機能一覧 No.1）"]
+        if any(ws.cell(r + 1, 2).value == "番号" for r in heads):
+            hit += 1
+            assert DL.line_gaps(ws, "受注.xlsx") == []
+            break
+    assert hit
+
+
+def test_中の表の見出しの線を消すと_線の検査が鳴る(tmp_path):
+    from openpyxl.styles import Border
+    ws = sheet(book(project(tmp_path)))
+    r = next(r for r in range(5, ws.max_row + 1) if ws.cell(r, 2).value == "番号")
+    ws.cell(r, 2).border = Border()
+    ws.cell(r - 1, 2).border = Border()
+    assert DL.line_gaps(ws, "受注.xlsx")

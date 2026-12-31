@@ -751,3 +751,15 @@ def test_覚える鍵に表の中身を入れる():
     first, second = SF.sheets(model(a), W, H), SF.sheets(model(b), W, H)
     assert first[0]["rows"] != second[0]["rows"]
     assert any("取り下げた" in str(c) for r in second[0]["rows"] for c in r)
+
+
+def test_長い升が_2_列あっても_枚に入る高さの行に分ける():
+    """一番高い 1 列だけを分けると、もう 1 列の長い升が下へはみ出す（backlog 604）。"""
+    from pptx.util import Inches
+    ws = [Inches(2), Inches(2), Inches(4), Inches(4)]
+    avail = Inches(3.5)
+    other = "担当者が理由を書いて、責任者が画面で内容を確かめてから差し戻す。" * 14
+    rows = rs.split_tall_row(["確定", "完了", LONG_NO_PERIOD, other], ws, 10.5, avail)
+    assert len(rows) > 1 and all(rs.row_height(r, ws, 10.5) <= avail for r in rows), [rs.row_height(r, ws, 10.5) / avail for r in rows]
+    assert "".join(str(r[2]) for r in rows) == LONG_NO_PERIOD and "".join(str(r[3]) for r in rows) == other
+    assert [r[1] for r in rows] == ["完了"] * len(rows) and rows[0][0] == "確定"

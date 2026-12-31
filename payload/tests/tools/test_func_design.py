@@ -10,6 +10,8 @@
 import doc_map
 import re
 
+import pytest
+
 import func_design as FD
 import render
 import spec_check
@@ -341,3 +343,30 @@ def test_機能仕様のシートに出せない形は_D18_で知らせる(tmp_p
     assert any("受注" in m and "他の機能との関わり" in m for m in errs), got
     assert any("受注" in m and "業務ルール" in m for m in errs), got
     assert any(lv == "warn" and "他の機能との関わり" in m and "to" in m for lv, _, m in got), got
+
+
+@pytest.mark.parametrize("item", [{"text": None, "相手": "出荷"}, {"text": "", "相手": "出荷"}, {"name": [], "what": None, "相手": "出荷"}],
+                         ids=["text が空の値", "text が空の文字", "name が空の並び"])
+def test_文のキーが空なら_ほかのキーの中身を出す(item):
+    """`- text:` だけ書いて中身を別のキーに書いた行が、シートにも検査にも出ずに消えていた（backlog 600）。"""
+    import func_design as FD
+    rows = dict(FD.spec_rows({"relations": [item]}))
+    assert rows["他の機能との関わり"] == [("pair", "相手", "出荷")], rows
+    assert FD.unshown([item], "relations") == ([], [])
+
+
+@pytest.mark.parametrize("v", [[{"出荷": ["A", "B"]}], {"出荷": ["A", "B"]}, [{"data": ["A", "B"]}], {"text": "受注", "相手": "出荷"}],
+                         ids=["組の値が並び", "組を直に書く", "流れのキーと同じ名前の組", "直の辞書に text と組"])
+def test_シートに全部出る書き方は_出せないと言わない(v):
+    import func_design as FD
+    [rows] = [r for name, r in FD.spec_rows({"relations": v}) if name == "他の機能との関わり"]
+    said = str(rows)
+    assert all(w in said for w in ("出荷",) if "出荷" in str(v)) and all(w in said for w in ("A", "B") if "'A'" in str(v)), rows
+    assert FD.unshown(v, "relations") == ([], []), FD.unshown(v, "relations")
+
+
+@pytest.mark.parametrize("v", [[{"出荷": [["A"], "B"]}], [{"出荷": [{"a": 1}]}], [{"data": {"a": 1}}], {"出荷": {"内容": "載せる"}}],
+                         ids=["並びの中の並び", "並びの中の辞書", "値が辞書", "直の辞書の値が辞書"])
+def test_組の値が入れ子なら_出せないと言う(v):
+    import func_design as FD
+    assert FD.unshown(v, "relations")[0], v

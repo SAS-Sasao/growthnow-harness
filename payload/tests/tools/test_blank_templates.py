@@ -311,8 +311,11 @@ def test_全部の見本の_Excel_の_出典と生成の行は_列の幅に入�
             ws = wb["出典と生成"]
             widths = DL.col_widths(ws)
             for (cell,) in ws.iter_rows(max_col=1):
-                # 「どこで決まったか」の表がある本は、上の文を表の幅いっぱいに結合する。結合した幅で測る（ほかは A 列の 88）
+                # 「どこで決まったか」の表がある本は、上の文を表の幅いっぱいに結合する。結合した幅に字の大きさで 1 行に入るかを見る
+                # （本の標準の字が 10pt の本は列の幅 1 単位が 10px なので、全角 = 2 単位の数え方は合わない）。ほかは A 列の 88
                 over = next((sum(widths.get(c, 9) for c in range(m.min_col, m.max_col + 1)) for m in ws.merged_cells.ranges
-                             if cell.coordinate in m), 88)
-                wide += [(p.name, line) for line in str(cell.value or "").split("\n") if DL.dwidth(line) > over]
+                             if cell.coordinate in m), None)
+                wide += [(p.name, line) for line in str(cell.value or "").split("\n")
+                         if (DL.dwidth(line) > 88 if over is None
+                             else DL.text_lines(line, DL.text_width_pt(ws, over), DL.font_size(cell)) > 1)]
     assert seen >= 40 and not wide, (seen, wide)

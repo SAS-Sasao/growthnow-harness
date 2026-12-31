@@ -419,6 +419,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="nw">project.yaml</code> の <code class="nw">anchor_businesses</code> に、業務の名前を書く（例: <code class="nw">[受注]</code>）。1 つの業務から始める。</li>
 <li><code class="cc nw">/pj --until design --mode 改訂</code> を打つ。担当が、機能ごとに守る原則の案（5 つまで）と根拠を書く。</li>
 <li>業務ごとの基本設計書の「機能要件」のシートで案を読み、残す原則を選ぶ。機能要件の原本の <code class="nw">status</code> を <code class="nw">採用</code> にする。選ばなかった案は行を消し、<code class="nw">principles_retired</code> に番号と理由（例: 選ばなかった）を書く（番号の欠けは凍結の前に止まる）。</li>
+<li>原則の文を直した・消したときは、もう一度 <code class="cc nw">/pj --until design --mode 改訂</code> を打つ。担当が、直した原則に関わる設計・テストを確かめ直す。</li>
 <li>仕様書を凍結する。</li>
 </ol>
 </div>
@@ -451,7 +452,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/function_anchor.py diff</code></div></td>
-<td><div class="cw">凍結の後に、目的・原則・決まりが変わった機能（FA4。知らせるだけ）</div></td>
+<td><div class="cw">凍結の後に、目的・原則・決まりが変わった機能と、案と採用が入れ替わった原則・範囲から外した業務（FA4。知らせるだけ）</div></td>
 </tr>
 </tbody>
 </table>

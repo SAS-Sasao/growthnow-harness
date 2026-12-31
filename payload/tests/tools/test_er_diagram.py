@@ -12,6 +12,7 @@ import design_books as DB
 import design_figs as DF
 import diagrams as dg
 import er_diagram as ER
+import line_breaks as LB
 from test_diagrams import _check_fig
 
 
@@ -476,10 +477,10 @@ def test_PNG_の大きさは字体が無くても決まる(monkeypatch):
 def test_注の折り返しで_閉じ括弧や句読点を行の頭に置かない():
     t = "右の線は、どれも請求書番号（invoice_no）を参照する。必ず 1 件以上と決めた線だけ、○ を付けない。"
     for w in range(60, 700, 7):
-        lines = ER.wrap(t, w, names=False)
+        lines = ER.note_lines(t, w)
         assert "".join(lines) == t
         assert all(x[0] not in "）」、。・ー" and x[-1] not in "（「" for x in lines[1:]) and lines[0][-1] not in "（「"
-        assert all(ER.tw(x) <= w for x in lines)
+        assert all(ER.tw(x.rstrip(), ER.SMALL) <= w for x in lines)   # 行の終わりの空白は見えない
 
 
 def struck(page):
@@ -636,3 +637,24 @@ def test_置き場所の欄に_図に出ないほかの主題領域のエンテ�
               crud={"er_layout": [{"area": "DA-01", "columns": [["EN-001", "EN-002"], ["EN-003"]]}]})
     got = ER.layout_errors(m)
     assert len(got) == 1 and "EN-003" in got[0] and "図に出ない" in got[0]                 # EN-002 は線の相手なので言わない
+
+
+@pytest.mark.parametrize("kind", ["concept", "logical", "physical"])
+def test_凡例の注は語の途中で折らず_字も落とさない(kind):
+    """注は幅に合わせて折る。「決め／る」のように語の途中で折らない。HTML にも同じ文が出るので、シートとは言わない。"""
+    folded = 0
+    for w in range(420, 1500, 35):
+        pen = ER._Pen()
+        ER._legend(pen, 0.0, float(w), kind, "", "", ER.NOTES[kind])
+        rows = [o[3] for o in pen.ops if o[0] == "text"]
+        for note in ER.NOTES[kind]:
+            i = next(k for k, t in enumerate(rows) if note.startswith(t) and t)
+            got = []
+            while "".join(got).replace(" ", "") != note.replace(" ", ""):
+                got.append(rows[i + len(got)])
+            assert all(ER.tw(t, ER.SMALL) <= w - 14 - 60 for t in got), (w, got)
+            assert not [x for x in LB.judge(got, "note", text=note) if x[0] in ("P6", "P7", "P8")], (w, got)
+            folded += len(got) > 1
+    assert folded
+    assert not [n for n in ER.NOTES[kind] if "シート" in n]
+

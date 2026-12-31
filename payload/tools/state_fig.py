@@ -455,7 +455,7 @@ def _place(g: dict, sides: list[str], W: float, H: float, o: dict, flip: bool) -
             continue
         ghost = n["role"] == "ghost"        # 名前と段階の 2 行。ほかの箱と同じ高さに収める
         pt = PT if ghost else BOX_PT if o["wide"] else 11
-        for k in range(1, 8) if room else (1, 2, 3) if o["wide"] else (2, 3, 4):
+        for k in range(1, 8) if room else (1, 2, 3) if o["wide"] else (1, 2, 3, 4) if o.get("whole") else (2, 3, 4):
             f = [_fit(t, k, pt, lo=0.5, hi=(2.2 if o["wide"] else 1.5) if room else 1.4 if o["wide"] else 0.95) for t in n["text"].split("\n")]
             if all(f):
                 break
@@ -801,8 +801,9 @@ def _graph(states: list[str], main: list[str], edges: list[dict], finals: list[s
     return {"nodes": nodes, "main": main, "sides": [s for s in nodes if s not in main], "edges": out, "finals": set(finals), "lead": first}
 
 
-OPTS = [dict(wide=w, couple=c, lane=ln, main=m, over=ov) for w in (True, False) for c in (True, False) for ln in (3, 4, 2, 6, 9)
-        for m, ov in ((2, False), (3, False), (3, True), (5, False), (5, True), (8, True))]
+# 箱の幅は、広い → 狭いが名前は 1 行（whole）→ 狭くて名前を折る、の順に試す
+OPTS = [dict(wide=w, whole=wh, couple=c, lane=ln, main=m, over=ov) for w, wh in ((True, True), (False, True), (False, False)) for c in (True, False)
+        for ln in (3, 4, 2, 6, 9) for m, ov in ((2, False), (3, False), (3, True), (5, False), (5, True), (8, True))]
 
 
 # 今までの組で入らないときの 2 周目: 箱を、線の口と長い名前が入るだけ広げる

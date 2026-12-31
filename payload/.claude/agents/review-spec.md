@@ -14,6 +14,7 @@ PR の差分を観点「仕様との一致（凍結したシナリオ・詳細�
 
 ## 読むもの
 - PR の差分（`uv run python tools/gh_rest.py pr-diff <番号>`）・`specs/`・`docs/02-design/`
+- 受け持つ機能の守る原則（`uv run python tools/function_anchor.py show --feature <業務>/<名前>`）と、決まり `.claude/rules/spec-anchor.md`
 
 ## 書くもの
 - 無し（結果は返答で返す）
@@ -22,6 +23,7 @@ PR の差分を観点「仕様との一致（凍結したシナリオ・詳細�
 
 ## 書き方
 - JSON の形は `.claude/skills/review/references/viewpoints.md`
+- 差分を守る原則ごとに照らし、食い違いは「FN-NNN の原則 N」の形で指す。仕様を変えずに動きを変えた所も指摘する
 - 指摘には場所（ファイルと行）と直し方を書く
 
 ## しないこと

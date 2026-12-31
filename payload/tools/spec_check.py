@@ -1011,6 +1011,14 @@ def check_function_details(repo: Repo, rep: Report):
             rep.warn("D7", repo.dp("batches.yaml"), f"{b.get('id')} に{'・'.join(lack)}が無い")
 
 
+def check_function_anchor(repo: Repo, rep: Report, release: str | None):
+    """FA1〜FA3 機能要件（誰が・いつ・何のためにと守る原則。tools/function_anchor.py）。範囲を書いていない案件では何も出ない。"""
+    if repo.project.get("anchor_businesses") if isinstance(repo.project, dict) else None:
+        import function_anchor
+        for level, code, where, msg in function_anchor.check(repo, release):
+            getattr(rep, "err" if level == "error" else "warn")(code, where, msg)
+
+
 def check_business_groups(repo: Repo, rep: Report):
     """D8 業務ごとの基本設計書の分け方（tools/design_books.py の Model.businesses と同じ判定）: 機能と画面は要件の業務に入れる。
     ログイン・メニューの画面ではないのに共通に落ちたもの（機能要件に業務要件が無い・画面に業務が無い）を警告で出す。
@@ -2619,6 +2627,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_func_design(repo, rep, release)
     check_operations(repo, rep)
     check_design_trace(repo, rep, release)
+    check_function_anchor(repo, rep, release)
     check_design_conflicts(repo, rep, release)
     check_gherkin(repo, rep, release)
     check_unit_spec(repo, rep)

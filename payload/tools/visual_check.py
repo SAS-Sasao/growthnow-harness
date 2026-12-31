@@ -58,6 +58,7 @@ from __future__ import annotations
 import argparse
 import concurrent.futures
 import datetime as dt
+import functools
 import json
 import math
 import os
@@ -87,7 +88,7 @@ ID_TOKEN = id_shapes.LINK_RE
 KINDS = {".html": "html", ".htm": "html", ".docx": "docx", ".xlsx": "xlsx", ".pptx": "pptx"}
 # これが変わったら --changed-from でも全部を見る（fnmatch の形。* は / もまたぐ）
 FULL_WHEN = (".github/workflows/visual-check.yml", "tools/ci_apt.sh", "tools/visual_check.py", "tools/line_breaks.py", "tools/xlsx_figures.py", "tools/doc_layout.py", "tools/doc_style.py", "tools/id_shapes.py",
-             "tools/render*.py", "tools/diagrams.py", "templates/*")
+             "tools/function_anchor.py", "tools/render*.py", "tools/diagrams.py", "templates/*")
 
 
 class Rep:
@@ -248,11 +249,32 @@ def gated_cells(ws, book: str, vals: dict) -> dict[tuple[int, int], float | None
         wide = max(60.0, sum(ws.column_dimensions[get_column_letter(c)].width or 9 for c in range(1, merged.get((2, 1), 1) + 1))) * 0.9
         out[(2, 1)] = (min(wide, L.ITEM_LEAD) if ST.is_items(ws) else wide) / 2
     for b in L.table_blocks(ws, book):
-        if b["kind"] == "items":
+        if b["kind"] in ("items", "anchor"):
             c1, r1, c2, r2 = range_boundaries(b["range"])
-            per = {(x, y): n for parts in L.ITEM_PARTS.values() for x, y, n in parts}
+            per = L.item_parts(b["kind"])
             out.update({(r, c): per.get((c, merged.get((r, c), c))) for r in range(r1, r2 + 1) for c in range(c1, c2 + 1)})
     return out
+
+
+@functools.lru_cache(maxsize=8)
+def _people(root: pathlib.Path) -> frozenset[str]:
+    import function_anchor
+    a = function_anchor.load(root)
+    return frozenset(re.sub(r"\s", "", x) for f in a.functions() for x in a.row(f)["who"])
+
+
+def name_cells(path: pathlib.Path, ws, gated: dict, vals: dict) -> tuple[set[tuple[int, int]], frozenset[str] | None]:
+    """「機能要件」のシートの「誰が」の升（人の名前と場所を 1 行に 1 つずつ並べる）と、並べる名前の集まり。名前の切れ目と、名前の途中の
+    改行は、字だけでは見分けられない（「営業事務⏎本社」と「営業事⏎務」）ので、名前は原本から引く。原本が近くに無ければ None。"""
+    out, now = set(), None
+    if "機能要件" in ws.title:
+        heads = {m.min_row for m in ws.merged_cells.ranges if m.min_col == 1 and m.max_col > 1}   # 機能の見出し（頁の頭で繰り返す）
+        for r in sorted({r for r, _ in gated} - heads):
+            now = vals.get((r, 1)) or now   # 1 行の高さの上限や頁の終わりで分けた続きの行には、項目の名前が無い
+            if now == "誰が":
+                out.add((r, 2))
+    root = next((x for x in path.resolve().parents if (x / "project.yaml").exists()), None) if out else None
+    return out, _people(root) if root else None
 
 
 def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
@@ -297,6 +319,7 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
         maxc = ws.max_column   # 右のセルを読むのに ws.cell を使うと、無いセルを作って max_column が延びる
         vals = {(c.row, c.column): c.value for row in ws.iter_rows() for c in row if c.value is not None}
         gated = gated_cells(ws, path.name, vals)
+        listed, names = name_cells(path, ws, gated, vals)
         for row in ws.iter_rows():
             for cell in row:
                 v = cell.value
@@ -313,7 +336,9 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                     continue
                 samples(rep, f"{sh} {cell.coordinate}", v)
                 al = cell.alignment
-                mid, missing = LB.cell_breaks(v, gated.get((r, c))) if al.wrap_text else ([], [])
+                mid, missing = LB.cell_breaks(v, gated.get((r, c)), names or frozenset() if (r, c) in listed else frozenset()) if al.wrap_text else ([], [])
+                if (r, c) in listed and names is None:   # 原本の無い所に写したブックでは、名前の切れ目が分からないので見ない
+                    mid = []
                 if (r, c) not in gated:
                     rep.loose_breaks[0] += bool(mid)
                     rep.loose_breaks[1] += bool(missing)

@@ -9,6 +9,9 @@ project:
   #   type: スクラッチ / マイグレ。method（マイグレの段 0 の後に人が確定）: rehost / rewrite / rebuild / replace / platform
   scopes: []
   data_migration: 有            # 有 / 無（既定は有。無にするのは人だけで、理由を決定の記録 DC に残す）
+  # 機能要件（誰が・いつ・何のためにと守る原則）の形にする業務の名前。例: [受注]。空なら、基本設計書も検査も今までどおり
+  # （決まりは .claude/rules/spec-anchor.md。1 つの業務から始め、原則を人が選んでから広げる）
+  anchor_businesses: []
   business: main                 # specs/{features,design,unit}/{業務}/ の業務の名前
   repo: "{{REPO}}"
   infra_repo: "{{INFRA_REPO}}"   # 空ならインフラのリポジトリはまだ無い

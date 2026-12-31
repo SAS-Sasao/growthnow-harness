@@ -15,8 +15,11 @@
 from __future__ import annotations
 
 import functools
+import operator
 import pathlib
 import re
+
+from openpyxl.utils.indexed_list import IndexedList
 
 import source_yaml as yaml
 
@@ -31,6 +34,7 @@ def load(path: str | None = None) -> dict:
     return yaml.safe_load(p.read_text(encoding="utf-8")) or {}
 
 
+@functools.lru_cache(maxsize=None)
 def color(name: str) -> str:
     """色の名前（ink・indigo…）か "#RRGGBB" を、# なしの大文字の 6 桁にする。"""
     v = str((load().get("color") or {}).get(name, name))
@@ -41,6 +45,7 @@ def hex(name: str) -> str:  # noqa: A001  （HTML 用。組み込みの hex と�
     return "#" + color(name)
 
 
+@functools.lru_cache(maxsize=None)
 def pt(kind: str, medium: str) -> float:
     v = (load().get("size") or {}).get(kind)
     if isinstance(v, dict):
@@ -75,6 +80,7 @@ def is_tbd(text: str) -> bool:
     return str(text).strip().upper().startswith("TBD")
 
 
+@functools.lru_cache(maxsize=None)
 def mix(a: str, b: str, t: float) -> str:
     """色 a と b を t（0〜1、b の割合）で混ぜる。ダークの表示の色を style.yaml の色から作るのに使う。"""
     ca, cb = color(a), color(b)
@@ -397,19 +403,57 @@ def word_page(doc) -> None:
 
 
 # ---------------------------------------------------------------- Excel
+@functools.lru_cache(maxsize=None)
 def excel_fonts():
+    """(本文の字, 見出しの字)。どのセルにも同じ 1 つを使う。書き換えない（変えたいときは新しい Font を作る）。"""
     from openpyxl.styles import Font
     name, sz = font(), pt("table", "excel")
     return (Font(name=name, sz=sz, color=color("ink")), Font(name=name, sz=pt("table_head", "excel"), bold=True, color=color("ink")))
+
+
+_FIELDS: dict[type, object] = {}   # 体裁の種類 → 中身の項目を 1 度に取り出す関数
+
+
+def _style_key(v) -> tuple:
+    """体裁 1 つの中身（入れ子の色と線を含む）。openpyxl の一覧が見る項目と同じ物を、文字に直さずに並べる。"""
+    from openpyxl.descriptors.serialisable import Serialisable
+    get = _FIELDS.get(v.__class__)
+    if get is None:
+        names = (*v.__attrs__, *v.__elements__)
+        get = _FIELDS[v.__class__] = operator.attrgetter(*names) if len(names) > 1 else lambda x: tuple(getattr(x, n) for n in names)
+    return (v.__class__, *[_style_key(x) if isinstance(x, Serialisable) else tuple(x) if x.__class__ is list else x for x in get(v)])
+
+
+class StyleIndex(IndexedList):
+    """ブックの体裁の一覧。並びと番号は openpyxl の一覧のまま、同じ中身を 2 度目から早く見つける。
+    openpyxl はセルに体裁を入れるたびに中身を文字に直して 2 回ずつ比べ、Excel を作る時間の半分を使っていた。
+    中身は毎回見るので、入れた後に書き換えた物を取り違えない。"""
+
+    def __init__(self, iterable=None):
+        super().__init__(iterable)
+        self._seen: dict[tuple, int] = {}
+
+    def add(self, value):
+        key = _style_key(value)
+        at = self._seen.get(key)
+        if at is None:
+            at = self._seen[key] = super().add(value)
+        return at
+
+
+def quick_styles(wb) -> None:
+    """ブックの体裁の一覧（字・塗り・線・そろえ・保護）を StyleIndex に替える。様式から読んだブックにも使える（並びと番号は変わらない）。"""
+    for table in ("_fonts", "_fills", "_borders", "_alignments", "_protections"):
+        setattr(wb, table, StyleIndex(getattr(wb, table)))
 
 
 def excel_workbook(wb) -> None:
     """新しく作ったブックの既定の字体（styles.xml の fonts[0]）を style.yaml の字体にする。
     空のセル・後で足す行・行の既定の高さもこの字体になる。様式から読んだブックには使わない（様式の既定を守る）。"""
     from openpyxl.styles import Font
-    from openpyxl.utils.indexed_list import IndexedList
     if len(wb._fonts) == 1:   # Workbook() の直後だけ（まだ誰も字体を足していない）
         wb._fonts = IndexedList([Font(name=font(), sz=pt("body", "excel"), family=3, charset=128)])
+    quick_styles(wb)
 
 
 def _line_spec() -> dict:
@@ -451,6 +495,7 @@ def table_kind(cols: int, heads=()) -> str:
     return "text"
 
 
+@functools.lru_cache(maxsize=None)
 def line_color(kind: str, part: str) -> str | None:
     """種類 kind の表の、外枠（frame）・行の間（row）・列の間（col）の線の色。引かないなら None。"""
     v = _line_spec()["kinds"][kind][part]
@@ -481,14 +526,17 @@ def excel_lines(ws, r1: int, c1: int, r2: int, c2: int, kind: str) -> None:
     side["label"] = side["col"]
     if label := label_line(kind):
         side["label"] = Side(style="thin", color=label[0]) if label[0] else Side()
+    made: dict[tuple, Border] = {}   # 四方の線の組は多くて十数とおりなので、セルごとに作らない
     for r in range(r1, r2 + 1):
         for c in range(c1, c2 + 1):
-            ws.cell(row=r, column=c).border = Border(
-                left=side["frame" if c == c1 else "label" if c == c1 + 1 else "col"],
-                right=side["frame" if c == c2 else "label" if c == c1 else "col"],
-                top=side["frame" if r == r1 else "row"], bottom=side["frame" if r == r2 else "row"])
+            around = ("frame" if c == c1 else "label" if c == c1 + 1 else "col", "frame" if c == c2 else "label" if c == c1 else "col",
+                      "frame" if r == r1 else "row", "frame" if r == r2 else "row")
+            if around not in made:
+                made[around] = Border(**{edge: side[k] for edge, k in zip(("left", "right", "top", "bottom"), around)})
+            ws.cell(row=r, column=c).border = made[around]
 
 
+@functools.lru_cache(maxsize=None)
 def excel_grid():
     """一覧の表のセル 1 つの四方の線。範囲で引けない所（入力の欄が離れて並ぶ上の欄など）だけで使う。"""
     from openpyxl.styles import Border, Side
@@ -514,8 +562,14 @@ def excel_label(cell) -> None:
     cell.alignment = Alignment(wrap_text=True, vertical="top")
 
 
+@functools.lru_cache(maxsize=None)
+def _body_align(wrap: bool, horizontal: str | None):
+    from openpyxl.styles import Alignment
+    return Alignment(wrap_text=wrap, vertical="top", horizontal=horizontal)
+
+
 def excel_body(cell) -> None:
-    from openpyxl.styles import Alignment, Font
+    from openpyxl.styles import Font
     tr = table_rule()
     bf, _ = excel_fonts()
     v = cell.value
@@ -534,7 +588,7 @@ def excel_body(cell) -> None:
             cell.number_format = "#,##0" if float(v).is_integer() else "#,##0.###"
     elif isinstance(v, str) and is_num(v):
         horiz = "right"
-    cell.alignment = Alignment(wrap_text=True if al.wrap_text is None else al.wrap_text, vertical="top", horizontal=horiz)
+    cell.alignment = _body_align(True if al.wrap_text is None else al.wrap_text, horiz)
 
 
 def excel_table(ws, head_row: int, first_col: int, last_row: int, last_col: int, label_col: bool = False,

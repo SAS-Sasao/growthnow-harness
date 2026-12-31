@@ -927,6 +927,7 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
     from openpyxl import load_workbook
     from openpyxl.styles import Alignment, Font
     wb = load_workbook(str(tpl))
+    ST.quick_styles(wb)
     counts, warnings = {"rows": 0}, []
     if form.get("writer"):
         if form["writer"] not in WRITERS:

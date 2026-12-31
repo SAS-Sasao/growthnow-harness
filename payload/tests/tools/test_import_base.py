@@ -27,7 +27,7 @@ def test_項目の指紋は_コメントや並びや別の項目の直しでは�
     assert IB.changed_items(tmp_path, base) == ["a.yaml:items/A-2"]
     assert IB.differences(tmp_path, base, [("b.yaml", "items/A-1")])                    # 記録に無い書き先
     assert IB.differences(tmp_path, None, []) and IB.differences(tmp_path, {}, [])       # 記録が無い
-    (tmp_path / "c.yaml").write_text("items:\n- {id: A-1, on: x, name: あ, 1: y}\n", encoding="utf-8")   # on は真偽値のキーになる
+    (tmp_path / "c.yaml").write_text("items:\n- {id: A-1, on: x, name: あ, 1: y}\n", encoding="utf-8")   # 文字のキーと番号のキーが混ざる
     assert IB.item_base(tmp_path, ["c.yaml"])["c.yaml"]
     deep = {"paths": {"/a": {"get": {"responses": {"200": {"x": 1}}, "parameters": [{"name": "q"}]}}}}
     (tmp_path / "d.yaml").write_text(json.dumps(deep), encoding="utf-8")   # 深い定義は 3 段で 1 項目
@@ -46,6 +46,7 @@ EXEMPT = {   # 持ち帰ったファイルを読んで書くが、共通の確�
     "deliverable_paths.py": "持ち帰ったファイルは読まない（INCOMING は受け口の場所の定義だけ）。書くのは移し替えの記録と、案件の文書の中の前のパスの書き換え（refs --apply）",
     "visual_check.py": "生成物を読んで out/ に報告を書くだけで、原本に書かない",
     "wbs_sync.py": "Excel に持つ取込の基準と欄ごとに突き合わせ、衝突は人が選ぶ（自前の基準の確かめ）",
+    "kickoff.py": "生成物（deliverables/ の Excel・PowerPoint）を読むのは社内の値の混入の検査だけ。書くのは init の空の見本（原本が無いときだけ）で、持ち帰ったファイルから原本に書き戻さない",
     "review_sheet.py": "未対応（backlog 300）。前の台帳を中身で比べずに入れ替える。別の作り直しとぶつかるので後で直す",
 }
 

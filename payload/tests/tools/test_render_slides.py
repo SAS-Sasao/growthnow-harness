@@ -3,6 +3,7 @@ from pathlib import Path
 
 import pytest
 import yaml
+from lxml import etree
 
 pptx = pytest.importorskip("pptx")
 from pptx import Presentation  # noqa: E402
@@ -168,7 +169,8 @@ def test_対応表は文書ごとに_1_つで_廃止の_R03_は無い():
     ms = rs.mappings()
     assert set(ms) == {"DOC-R01", "DOC-R02", "DOC-P01", "DOC-D01", "DOC-T01", "DOC-P03", "DOC-I01", "DOC-I02", "DOC-D04",   # I01・I02 はインフラ・D04 は移行設計（2026-12-20）
                        "DOC-P90",   # 社内用の見積内訳（2026-12-20 決定 96）
-                       "DOC-X04"}   # 成果物定義書（目録から作る）
+                       "DOC-X04",   # 成果物定義書（目録から作る）
+                       "DOC-O01", "DOC-O03"}   # 運用・保守設計書と操作マニュアル
     assert not (rs.SLIDES_DIR / "slides.yaml").exists()
 
 
@@ -375,8 +377,10 @@ def test_大日程の見本は表の格子に矢羽根を重ね_未決と仮の�
     assert gs.top + sum(r.height for r in t.rows) <= rs.TABLE_ROOM
     names = [sh.name for sh in s.shapes]
     arrows = [sh for sh in s.shapes if sh.name.startswith("矢羽根:")]
-    assert len(arrows) == 6 and arrows[0].auto_shape_type == rs.MSO_SHAPE.PENTAGON and arrows[1].auto_shape_type == rs.MSO_SHAPE.CHEVRON
-    assert names.count("印:終了 未決") == 1 and names.count("印:開始 未決") == 1 and names.count("印:仮") == 5
+    # 見本はフェーズの原本の単位（基本設計・詳細設計、内部結合・外部結合・総合・受入）で切る（CI の W12 の後に見本を切り直した）
+    assert [p["name"] for p in sm["phases"]][2:4] == ["基本設計", "詳細設計"], [p["name"] for p in sm["phases"]]
+    assert len(arrows) == 10 and arrows[0].auto_shape_type == rs.MSO_SHAPE.PENTAGON and arrows[1].auto_shape_type == rs.MSO_SHAPE.CHEVRON
+    assert names.count("印:終了 未決") == 1 and names.count("印:開始 未決") == 1 and names.count("印:仮") == 9
     assert sum(n.startswith("里程標:") for n in names) == 4 and "今月の線" in names
 
 
@@ -491,7 +495,7 @@ def test_30_字を超える名前も_ID_でなく名前を主に出す(tmp_path)
     rs.NAMES.clear()
 
 
-def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は分かれ目と条件(tmp_path, case):
+def test_文の項目は箇条書き_画面は使う人の表_状態は1枚の遷移図(tmp_path, case):
     """オーナー指摘 2026-12-19: 目的・背景・前提・制約は表にせず文で、ID は後ろに小さく。R02 に画面（想定）。状態の遷移は分岐を入れる。"""
     r = "docs/01-requirements"
     _w(case, f"{r}/04-plan/plan.yaml", dict(yaml.safe_load((case / f"{r}/04-plan/plan.yaml").read_text(encoding="utf-8")),
@@ -519,19 +523,21 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は�
     # 目的は文章（オーナー 2026-12-20: 背景・目的は箇条書きでなく文で）。根拠は文書の名前と節で、後ろに小さく灰色
     assert runs[0].text.startswith("受注から請求までをつなぐ") and runs[-1].text.startswith("（RFP") and runs[-1].font.color.rgb == rs.MUTED
     st = [s for s in prs.slides if s.shapes.title is not None and "の状態:" in s.shapes.title.text]
-    assert [s.shapes.title.text for s in st] == ["受注の状態: 3 つ・遷移 2・分かれ目 1", "請求書の状態: 3 つ・遷移 2・分かれ目 1"]
+    # 2026-12-31: 対象ごとに 1 枚の状態遷移図（箱は 1 つずつ・矢印にきっかけと［条件］）。判断のひし形・番号・誰が・件数は図から外し、Excel の「状態」のシートで読む
+    assert [s.shapes.title.text for s in st] == ["受注の状態: 登録から確定まで", "請求書の状態: 作成から確定まで"]
     st_text = " ".join(sh.text_frame.text for sh in st[0].shapes if sh.has_text_frame)
-    assert "判断: 与信の限度を超えるか" in st_text and "① 超えない" in st_text and "誰が: 窓口" in st_text and "SH-02" not in st_text
-    assert any(sh.name.startswith("判断") for sh in st[0].shapes)
-    assert "推定" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame) and "① 締めた" in " ".join(sh.text_frame.text for sh in st[1].shapes if sh.has_text_frame)
+    assert "［超えない］" in st_text and "［超える］" in st_text and "SH-02" not in st_text and "◇" not in st_text
+    assert not any(sh.name.startswith(("判断", "条件")) for sh in st[0].shapes)
+    assert sorted(sh.name for sh in st[1].shapes if sh.name.startswith("状態:")) == ["状態:作成", "状態:取消", "状態:確定"]
     assert "窓口" in cells and "SH-0" not in cells   # 会議体の出席の行は役割の呼び名（人は ID で見せない）
     # R02: 画面（想定）
     res = rs.render(case, tmp_path / "o2", MAPS["r02"], tpl)
     titles, names, texts, cells = _deck_text(res["path"])
-    assert "画面（想定）: 2 画面に機能 3。使う人 2・端末 2" in titles
-    assert any(t.startswith("使う人 → 画面 → 機能: 窓口・開発側の PM") for t in titles)
-    assert "単価の当てはめ" in texts and "FN-002" not in texts and "SC-01・登録・更新・PC" in texts   # 機能は名前だけ
-    assert "画面の一覧 2（画面ごとの機能と行き先）" in titles and "受注登録、単価の当てはめ" in cells
+    # 画面は「画面と使う人」の表と、機能要件との対応の表（2026-12-26。図と画面の一覧はやめた。中身は test_screen_table.py）
+    assert any(t.startswith("画面と使う人: ") for t in titles) and any(t.startswith("機能要件 2 件と画面の対応") for t in titles)
+    assert not any("使う人 → 画面" in t or t.startswith("画面の一覧") for t in titles)
+    flat_cells = cells.replace("\v", "")
+    assert "FN-001、FN-002" in flat_cells and "SC-01" in flat_cells and "SH-0" not in flat_cells
 
 
 def test_人の_ID_と_YAML_の名前は人が読む面に出さない_出たら崩れの検査が拾う(tmp_path):
@@ -811,3 +817,391 @@ def test_高さの確かめと描き手の既定は本物の_Office_を使わな
     monkeypatch.setattr(rs, "build", lambda root, out_file, mp, office_fit="?": seen(office_fit=office_fit))
     with pytest.raises(Seen, match="^off$"):
         rs.main(["render", "--root", str(case), "--mapping", str(MAPS["p01"]), "--out", str(tmp_path)])
+
+
+# ---------------------------------------------------------------- 体制図（独立レビュー T2。2026-12-25）
+# 左右は参画者の表の side だけで分ける（部署の文字の会社名で分けない）。箱は 1 行目が名前（太字）、2 行目が役割・部署（小さく）。
+# 名前の分からない人は 1 行目が役割、2 行目が「名前は未確認」。同じ役割の何人かは 1 つの箱に 1 行 1 人。
+# 1 枚に入らなければ字を縮めずに分ける（1 枚目は全体: 決める人・PM・窓口と担当の組の名前と人数、続く枚に組ごとの名前）。
+# 見本の名前は 30 人とも別の人（発注元と開発側で同じ名前が出ない組。名前の並びの長さは 30 人の形の人数）
+SHORT = ["佐藤 一郎", "鈴木 花子", "高橋 次郎", "田中 三郎", "伊藤 四郎", "渡辺 五郎", "山本 六子", "中村 七美", "小林 八郎", "加藤 九美",
+         "吉田 十和", "山田 一花", "佐々木 二葉", "山口 三咲", "松本 四季", "井上 五月", "木村 六実", "林 七海", "斎藤 八雲", "清水 九実",
+         "山崎 十和子", "森 一樹", "池田 二郎", "橋本 三奈", "阿部 四葉", "石川 五郎", "山下 六花", "中島 七瀬", "石井 八千代", "小川 九郎"]
+NAME20 = "勘解由小路左衛門三郎太郎兵衛之丞助右衛門"
+CUST = [("決裁者", "経営企画部"), ("発注元の PM", "情報システム部"), ("発注元の窓口", "営業管理部"), ("営業", "営業部"), ("倉庫", "物流部"),
+        ("経理", "経理部"), ("購買", "購買部"), ("品質", "品質保証部")]
+DEV = [("開発側の決裁者", "開発本部"), ("開発側の PM", "開発部"), ("開発側の窓口", "開発部"), ("アーキテクト", "開発部"), ("設計の担当", "開発部"),
+       ("テストの担当", "品質部"), ("インフラの担当", "基盤部"), ("移行の担当", "開発部")]
+
+
+def _org_root(tmp_path, rows, tag="org"):
+    """rows: [(side, role, dept, [名前, …])]。名前の数だけ参画者の行を作り、PJ 計画の役割 1 つにまとめる（side が None なら書かない）。"""
+    root = tmp_path / tag
+    items, team, n = [], [], 0
+    for side, role, dept, names in rows:
+        ids = []
+        for nm in names:
+            n += 1
+            it = {"id": f"SH-{n:02d}", "role": role, "dept": dept, "name": nm}
+            if side:
+                it["side"] = side
+            items.append(it)
+            ids.append(it["id"])
+        team.append({"role": role, "who": ids if len(ids) > 1 else ids[0], "duty": "受け持つ"})
+    _w(root, "docs/01-requirements/02-business/stakeholders.yaml",
+       {"meta": {"names": "fictional"}, "items": items,
+        "meetings": [{"name": "定例", "purpose": "進み具合の確認", "frequency": "週 1 回", "attendees": [i["id"] for i in items]}]})
+    _w(root, "docs/01-requirements/04-plan/plan.yaml", {"team": team})
+    return root, items
+
+
+def _org_deck(tmp_path, root, name="org.pptx"):
+    sec = next(s for s in yaml.safe_load(MAPS["p01"].read_text(encoding="utf-8"))["slides"] if isinstance(s, dict) and s.get("type") == "org")
+    prs = Presentation(str(rs.TEMPLATE))
+    lst = prs.slides._sldIdLst   # 様式の型の見本の枚は外す（体制図の枚だけを見る。道具の render と同じ外し方）
+    for sid in list(lst):
+        prs.part.drop_rel(sid.rId)
+        lst.remove(sid)
+    deck = rs.Deck(prs, "DOC-T", "試し")
+    with rs.with_lead(deck, sec.get("lead")):
+        rs.r_org(deck, root, sec)
+    out = tmp_path / name
+    prs.save(str(out))
+    return out
+
+
+def _org_boxes(prs):
+    """枚ごとの体制の箱（名前が「体制:」で始まる図形）。"""
+    return [(n, sh) for n, s in enumerate(prs.slides, 1) for sh in s.shapes if sh.name.startswith("体制:")]
+
+
+def _overlap(a, b):
+    return a.left < b.left + b.width and b.left < a.left + a.width and a.top < b.top + b.height and b.top < a.top + a.height
+
+
+def _org_ok(path, items):
+    """崩れ 0・枚の外 0・箱と注記の重なり 0・名前の途中の折れ 0・字は縮めない。返す: 箱の段落の文字の一覧（枚ごと）。"""
+    bad = [x for x in rs.check_pptx(path, toc=False)]
+    assert not bad, bad
+    prs = Presentation(str(path))
+    sw, sh_ = prs.slide_width, prs.slide_height
+    texts = {}
+    for n, s in enumerate(prs.slides, 1):
+        boxes = [x for x in s.shapes if x.name.startswith("体制:")]
+        others = [x for x in s.shapes if x.width and not x.name.startswith(("体制:", "枠", "線", "印", "担当のまとまり")) and x.name not in ("見出し",)
+                  and not x.is_placeholder]
+        for i, a in enumerate(boxes):
+            assert a.left >= 0 and a.top >= 0 and a.left + a.width <= sw and a.top + a.height <= sh_, a.name
+            assert a.height <= a.width * 1.5, f"{a.name}: 細く高い箱（{a.width}×{a.height}）"
+            for b in boxes[i + 1:]:
+                assert not _overlap(a, b), (a.name, b.name)
+            for o in others:
+                assert not _overlap(a, o), (a.name, o.name)
+            inner = a.width - a.text_frame.margin_left - a.text_frame.margin_right
+            paras = a.text_frame.paragraphs
+            for p in paras:
+                for r in p.runs:
+                    assert r.font.size.pt >= rs.MIN_PT
+            texts.setdefault(n, []).append([p.text for p in paras])
+            for it in items:   # 名前は途中で折らない（1 行に入る幅の箱）
+                for p in paras:
+                    if it.get("name") and p.text.startswith(it["name"]):
+                        assert rs.est_lines(p.text, inner, p.runs[0].font.size.pt) == 1, (it["name"], a.width)
+                        assert p.runs[0].font.bold and p.runs[0].font.size.pt == rs.SIZES["box"]   # 名前が主（太字・縮めない）
+    return prs, texts
+
+
+def _all_paras(texts):
+    return [p for v in texts.values() for b in v for p in b]
+
+
+def _org_cells(prs):
+    """体制図に続く表の升の文字（組の細目は箱でなく表に出す）。"""
+    return [c.text for s in prs.slides for x in s.shapes if x.has_table for row in x.table.rows for c in row.cells]
+
+
+def test_体制図の左右は参画者の表の_side_だけで分け_無い人は推さずに図の下と検査で知らせる(tmp_path):
+    import kickoff
+    rows = [("発注元", "決裁者", "経営企画部", ["佐藤 一郎"]), ("発注元", "発注元の PM", "GrowthNow 情報システム部", ["鈴木 花子"]),
+            ("開発側", "開発側の PM", "開発部", ["高橋 次郎"]), ("開発側", "設計の担当", "開発部", ["田中 三郎"]),
+            (None, "営業", "営業部", ["伊藤 四郎"])]
+    root, items = _org_root(tmp_path, rows)
+    path = _org_deck(tmp_path, root)
+    prs, texts = _org_ok(path, items)
+    s = prs.slides[0]
+    frames = sorted([x for x in s.shapes if x.name.startswith("枠")], key=lambda x: x.left)
+    side_txt = [x.text_frame.text for x in s.shapes if x.has_text_frame and x.text_frame.text in ("発注元", "開発側")]
+    assert sorted(side_txt) == ["発注元", "開発側"] and len(frames) == 2
+    def where(name):
+        b = next(x for x in s.shapes if x.name.startswith("体制:") and x.text_frame.paragraphs[0].text.startswith(name))
+        return next(i for i, f in enumerate(frames) if f.left <= b.left and b.left + b.width <= f.left + f.width)
+    assert where("鈴木 花子") == 0   # 部署に GrowthNow とあっても side が発注元なら左
+    assert where("高橋 次郎") == 1 and where("田中 三郎") == 1
+    assert not any("伊藤 四郎" in p for p in _all_paras(texts))   # side の無い人は推して置かない
+    note = " ".join(x.text_frame.text for x in s.shapes if x.has_text_frame)
+    fr = [x for x in s.shapes if x.name.startswith("所属が未記入")]   # 黙って空にしない: 図の下の枠に人数と名前（統括の 4 点の 4）
+    assert fr and "所属が未記入（1 人）" in fr[0].text_frame.text and "伊藤 四郎" in fr[0].text_frame.text
+    assert fr[0].top + fr[0].height <= rs.FIG_BOTTOM and "side" not in note   # 原本の項目名（side）は面に出さない（検査の決まり）
+    f = [x for x in kickoff.name_findings(root, private=True) if "所属" in x[2]]
+    assert f and f[0][0] == "warn" and f[0][1] == "PK7.所属" and "営業" in f[0][2] and "side" in f[0][2]
+    # PK7 の文に、どのファイルのどの欄に何を書くかを出す
+    assert "docs/01-requirements/02-business/stakeholders.yaml" in f[0][2] and "SH-05" in f[0][2] and "side: 発注元" in f[0][2], f[0][2]
+    # 部署の文字の会社名で分ける規則を、ハーネスの対応表・道具に持たない
+    for m in ("p01", "r01"):
+        assert "GrowthNow" not in "".join(l for l in MAPS[m].read_text(encoding="utf-8").splitlines() if "dept:" in l)
+    assert "GrowthNow" not in Path(rs.__file__).read_text(encoding="utf-8").split("def r_org", 1)[1].split("\ndef ", 1)[0]
+
+
+@pytest.mark.parametrize("n", [7, 16, 30])
+def test_体制図は_7_人_16_人_30_人で崩れず_名前が主で途中で折れない(tmp_path, n):
+    if n == 7:
+        rows = [("発注元",) + CUST[i] + ([SHORT[i]],) for i in range(4)] + [("開発側",) + DEV[i] + ([SHORT[4 + i]],) for i in (1, 4, 5)]
+    elif n == 16:
+        rows = [("発注元",) + c + ([SHORT[i]],) for i, c in enumerate(CUST)] + [("開発側",) + d + ([SHORT[8 + i]],) for i, d in enumerate(DEV)]
+    else:
+        cnt = [1, 1, 1, 3, 3, 3, 2, 1]
+        cnt2 = [1, 1, 1, 1, 3, 3, 2, 3]
+        rows = [("発注元",) + c + ([SHORT[sum(cnt[:i]) + j] for j in range(cnt[i])],) for i, c in enumerate(CUST)]
+        rows += [("開発側",) + d + ([SHORT[sum(cnt) + sum(cnt2[:i]) + j] for j in range(cnt2[i])],) for i, d in enumerate(DEV)]
+    root, items = _org_root(tmp_path, rows)
+    assert len(items) == n
+    prs, texts = _org_ok(_org_deck(tmp_path, root), items)
+    paras = _all_paras(texts) + _org_cells(prs)
+    for it in items:   # 全員の名前がどこかの枚に出る（何人もいる組は 1 行 1 人。入らなければ組ごとの表）
+        assert any(p == it["name"] for p in paras), it["name"]
+    for b in (b for v in texts.values() for b in v):
+        assert b[0] and not b[0].startswith("名前は未確認")
+    if n == 30:
+        first = [b for b in texts[1]]
+        assert set(texts) == {1} and len(prs.slides) >= 2   # 組織図は 1 枚。入らない細目は続く枚の表
+        assert any(b[0] == "営業" and any("3 人" in p for p in b[1:]) for b in first)   # 1 枚目は組の名前と人数
+        assert any(b[0] == "佐藤 一郎" for b in first)   # 決める人・PM・窓口は 1 枚目に名前で
+
+
+
+def test_体制図を分けたとき_1_枚目に続く枚の案内を必ず出す_30_人(tmp_path):
+    """1 枚目が全体の形（組を人数で示す）になったら、組ごとの名前が続く枚にあることを 1 枚目の図の下に必ず書く（場所が無いからと落とさない）。"""
+    cnt, cnt2 = [1, 1, 1, 3, 3, 3, 2, 1], [1, 1, 1, 1, 3, 3, 2, 3]
+    rows = [("発注元",) + c + ([SHORT[sum(cnt[:i]) + j] for j in range(cnt[i])],) for i, c in enumerate(CUST)]
+    rows += [("開発側",) + d + ([SHORT[sum(cnt) + sum(cnt2[:i]) + j] for j in range(cnt2[i])],) for i, d in enumerate(DEV)]
+    root, items = _org_root(tmp_path, rows)
+    prs = Presentation(str(_org_deck(tmp_path, root)))
+    assert {n for n, _ in _org_boxes(prs)} == {1} and len(prs.slides) >= 2
+    for page in list(prs.slides)[1:]:   # 組の枚の冒頭の文は、その枚の中身を言う（矢印の無い枚で矢印を説明しない）
+        lead = next(x for x in page.shapes if x.name == "冒頭の文").text_frame.text
+        assert "矢印" not in lead, lead
+        if page.shapes.title.text.startswith("体制: 組ごとの名前と部署"):
+            assert "組ごと" in lead, lead
+    first = prs.slides[0]
+    guide = [sh for sh in first.shapes if sh.name == "続く枚の案内"]
+    assert guide and "続く枚" in guide[0].text_frame.text
+    assert guide[0].top + guide[0].height <= rs.FIG_BOTTOM
+
+
+def _edge(slide, a, b):
+    """体制図の問合せ・回答の線（名前「線:a→b」。折れ線は何本かの直線に分かれる）。"""
+    return [x for x in slide.shapes if x.name.startswith(f"線:{a}→{b}")]
+
+
+def _ends(cs):
+    xml = "".join(etree.tostring(c._element, encoding="unicode") for c in cs)
+    return "headEnd" in xml, "tailEnd" in xml
+
+
+def test_体制図の問合せの矢印は両向きで_窓口を内側に置いて窓口どうしをつなぐ_16_人(tmp_path):
+    rows = [("発注元",) + c + ([SHORT[i]],) for i, c in enumerate(CUST)] + [("開発側",) + d + ([SHORT[8 + i]],) for i, d in enumerate(DEV)]
+    root, items = _org_root(tmp_path, rows)
+    prs, _ = _org_ok(_org_deck(tmp_path, root), items)
+    s = prs.slides[0]
+    box = lambda nid: next(x for x in s.shapes if x.name == f"体制:{nid}")
+    cust_win, dev_pm, dev_win = "team2", "team9", "team10"   # CUST[2] 発注元の窓口・DEV[1] 開発側の PM・DEV[2] 開発側の窓口
+    assert box(dev_win).left < box(dev_pm).left   # 開発側は窓口を内側（左）、PM を外側
+    cs = _edge(s, cust_win, dev_win)
+    assert cs and _ends(cs) == (True, True)   # 問合せと回答なので両向き
+    assert not _edge(s, cust_win, dev_pm)
+    names = [x.name for x in s.shapes]
+    assert any(n.startswith("線:team9") for n in names) and not any(n.startswith("線:team10") for n in names)   # 担当は PM の下につなぐ（窓口の下にしない）
+    lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text
+    assert "2 つの窓口をつなぐ" in lead and "{" not in lead
+
+
+def test_体制図で窓口の無い側は_PM_へつなぎ_文も窓口と_PM_にする_7_人(tmp_path):
+    rows = [("発注元",) + CUST[i] + ([SHORT[i]],) for i in range(4)] + [("開発側",) + DEV[i] + ([SHORT[8 + i]],) for i in (1, 4, 5)]
+    root, items = _org_root(tmp_path, rows)
+    prs, _ = _org_ok(_org_deck(tmp_path, root), items)
+    s = prs.slides[0]
+    cs = _edge(s, "team2", "team4")   # 発注元の窓口 → 開発側の PM（開発側に窓口が無い）
+    assert cs and _ends(cs) == (True, True)
+    lead = next(x for x in s.shapes if x.name == "冒頭の文").text_frame.text
+    assert "発注元の窓口と開発側の PM をつなぐ" in lead and "2 つの窓口" not in lead, lead
+
+
+def test_体制図は_1_枚に全部出るとき続く枚も案内も出さず_名前だけ出ているときの案内は部署だけを言う(tmp_path):
+    """続く枚と案内は、1 枚目で出し切れない物があるときだけ。案内は送った中身だけを言う（名前が全部出ていれば「名前」と言わない）。"""
+    rows = [("発注元",) + c + ([SHORT[i]],) for i, c in enumerate(CUST)] + [("開発側",) + d + ([SHORT[8 + i]],) for i, d in enumerate(DEV)]
+    none = [(sd, role, "", names) for sd, role, _, names in rows]   # 部署が無ければ、1 枚に全部出る
+    root, items = _org_root(tmp_path, none, "full")
+    prs, texts = _org_ok(_org_deck(tmp_path, root, "full.pptx"), items)
+    assert not [s for s in prs.slides if s.shapes.title.text.startswith("体制: 組ごと")]
+    assert not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
+    root, items = _org_root(tmp_path, rows)   # 16 人: 名前は 1 枚目に全部出て、部署は続く枚
+    prs, texts = _org_ok(_org_deck(tmp_path, root), items)
+    first = " ".join(p for b in texts[1] for p in b)
+    for it in items:
+        assert it["name"] in first
+    assert len(prs.slides) > 1
+    guide = [x.text_frame.text for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
+    assert guide and "部署" in guide[0] and "名前" not in guide[0], guide
+
+
+def test_体制図は担当だけの側も空の枠にしない_3_つの側(tmp_path):
+    """決める人・PM・窓口の無い側（担当だけ）は、1 枚目で担当を続く枚に送っても、枠を空にしない（rev105 V3）。"""
+    rows = [("発注元",) + c + ([NAME20 if i in (0, 1, 2) else SHORT[i]],) for i, c in enumerate(CUST)] + \
+           [("開発側",) + d + ([NAME20 + "二" if i in (0, 1, 2) else SHORT[8 + i]],) for i, d in enumerate(DEV)] + \
+           [("発注元の取引先", "取引先の担当", "取引先の会社", [SHORT[20], SHORT[21]])]
+    root, items = _org_root(tmp_path, rows)
+    prs, texts = _org_ok(_org_deck(tmp_path, root), items)
+    s = prs.slides[0]
+    boxes = [x for x in s.shapes if x.name.startswith("体制:")]
+    for f in (x for x in s.shapes if x.name.startswith("枠:")):
+        assert any(f.left <= b.left and b.left + b.width <= f.left + f.width for b in boxes), f.name
+
+def test_体制図は所属の無い参画者を黙って空にせず_図の下の枠に人数と名前で出す_お試し案件の形(tmp_path):
+    """0.9.0 を取り込んだ案件は所属の無い形から始まる（お試し案件の 22 人）。左右の枠が空でも、図の下に誰が未記入かを出す。"""
+    import kickoff
+    root = tmp_path / "noside"
+    items = [{"id": "SH-01", "role": "経営層・決裁者", "dept": "経営層", "name": SHORT[0]},
+             {"id": "SH-02", "role": "発注の窓口", "dept": "情報システム部", "count": 9},
+             {"id": "SH-03", "role": "開発側の PM", "dept": "開発部", "name": SHORT[1]},
+             {"id": "SH-04", "role": "営業", "dept": "営業本部", "count": 80}]
+    _w(root, "docs/01-requirements/02-business/stakeholders.yaml", {"meta": {"names": "fictional"}, "items": items, "meetings": []})
+    _w(root, "docs/01-requirements/04-plan/plan.yaml", {"team": [{"role": x["role"], "who": x["id"]} for x in items]
+                                                       + [{"role": "業務の担当", "who": ["SH-04", "SH-01"]}]})   # 2 つの役割にいる人は 1 度だけ数える
+    prs, _ = _org_ok(_org_deck(tmp_path, root, "noside.pptx"), items)
+    s = prs.slides[0]
+    fr = [x for x in s.shapes if x.name.startswith("所属が未記入")]
+    assert fr, [x.name for x in s.shapes]
+    t = fr[0].text_frame.text
+    assert "所属が未記入（91 人）" in t   # 名前の分かる 2 人と、集まり 9 人・80 人
+    assert t.count(SHORT[0]) == 1
+    for want in (SHORT[0], SHORT[1], "情報システム部・発注の窓口（9 人）", "営業本部・営業（80 人）"):
+        assert want in t, (want, t)
+    assert fr[0].top + fr[0].height <= rs.FIG_BOTTOM
+    assert s.shapes.title.text.startswith("体制: 役割 5 つ"), s.shapes.title.text   # 題の役割の数は、所属が未記入の役割も数える
+    f = [x for x in kickoff.name_findings(root, private=True) if x[1] == "PK7.所属"]
+    assert len(f) == 4 and all("stakeholders.yaml" in x[2] for x in f)
+
+
+def _trial8(root):
+    """お試し案件の 8 役の形（名前が無く、人数の集まりと 1 人の役割が混ざる。2 つの役割にいる人がいる）。"""
+    groups = [("営業", "営業本部", 80), ("営業事務", "営業本部の業務課", 25), ("倉庫", "物流部", 40), ("経理", "経理", 8), ("品質", "品質保証の部署", 4)]
+    items = [{"id": "SH-07", "role": "経営層・決裁者", "dept": "経営層", "side": "発注元"},
+             {"id": "SH-06", "role": "情報システム部（発注の窓口）", "dept": "情報システム部", "count": 9, "side": "発注元"},
+             {"id": "SH-16", "role": "開発側の PM", "dept": "開発部", "side": "開発側"},
+             {"id": "SH-17", "role": "開発側の要件定義チーム", "dept": "開発部", "count": 6, "side": "開発側"},
+             {"id": "SH-18", "role": "開発側の設計・実装チーム", "dept": "開発部", "count": 14, "side": "開発側"},
+             {"id": "SH-20", "role": "連携先のシステムの持ち主", "dept": "外部の会社", "count": 3, "side": "関係する外部"}]
+    items += [{"id": f"SH-{i:02d}", "role": r, "dept": d, "count": c, "side": "発注元"} for i, (r, d, c) in enumerate(groups, 1)]
+    _w(root, "docs/01-requirements/02-business/stakeholders.yaml", {"meta": {"names": "fictional"}, "items": items, "meetings": []})
+    _w(root, "docs/01-requirements/04-plan/plan.yaml", {"team": [
+        {"role": "経営層・決裁者", "who": "SH-07"}, {"role": "情報システム部（発注の窓口）", "who": "SH-06"},
+        {"role": "業務の担当", "who": [f"SH-{i:02d}" for i in range(1, 6)]}, {"role": "品質の確認", "who": ["SH-05", "SH-04"]},
+        {"role": "開発側の PM", "who": "SH-16"}, {"role": "開発側の要件定義チーム", "who": "SH-17"},
+        {"role": "開発側の設計・実装チーム", "who": "SH-18"}, {"role": "連携先", "who": "SH-20"}]})
+    return items
+
+
+def _org_shapes_text(prs):
+    return [x.text_frame.text for s in prs.slides for x in s.shapes
+            if x.has_text_frame and x.name.startswith(("体制:", "所属が未記入"))]
+
+
+@pytest.mark.parametrize("form", ["7", "16", "36", "none", "noside", "trial8"])
+def test_体制図はどの形でも原本の人_部署_役割の全部をどこかの枚に出す(tmp_path, form):
+    """抜けを止める: 参画者の表の人（名前）・部署・役割（PJ 計画の役割）の全部が、体制図のどこかの枚に出る。
+    人数は人を 1 回だけ数える（所属が未記入の枠の「N 人」は、2 つの役割にいる人を 2 度数えない）。"""
+    root = tmp_path / form
+    if form == "trial8":
+        items = _trial8(root)
+    else:
+        if form == "7":
+            rows = [("発注元",) + CUST[i] + ([SHORT[i]],) for i in range(4)] + [("開発側",) + DEV[i] + ([SHORT[8 + i]],) for i in (1, 4, 5)]
+        elif form in ("16", "none", "noside"):
+            nm = (lambda i: "") if form == "none" else (lambda i: SHORT[i])
+            sd = (lambda s_: None) if form == "noside" else (lambda s_: s_)
+            rows = [(sd("発注元"),) + c + ([nm(i)],) for i, c in enumerate(CUST)] + [(sd("開発側"),) + d + ([nm(8 + i)],) for i, d in enumerate(DEV)]
+        else:
+            cnt, cnt2 = [1, 1, 1, 3, 4, 4, 3, 1], [1, 1, 1, 2, 3, 4, 3, 3]
+            rows = [("発注元",) + c + ([SHORT[(sum(cnt[:i]) + j) % 30] if sum(cnt[:i]) + j < 30 else f"見本 {sum(cnt[:i]) + j}" for j in range(cnt[i])],)
+                    for i, c in enumerate(CUST)]
+            rows += [("開発側",) + d + ([f"見本 開発{sum(cnt2[:i]) + j}" for j in range(cnt2[i])],) for i, d in enumerate(DEV)]
+        root, items = _org_root(tmp_path, rows, form)
+        if form == "36":
+            assert len(items) == 36
+    prs, _ = _org_ok(_org_deck(tmp_path, root, f"{form}.pptx"), items)
+    allt = "\n".join(_org_shapes_text(prs) + _org_cells(prs))
+    plan = yaml.safe_load((root / "docs/01-requirements/04-plan/plan.yaml").read_text(encoding="utf-8"))
+    for it in items:
+        if it.get("name"):
+            assert it["name"] in allt, (form, it["name"])
+        assert it["dept"] in allt, (form, it["dept"])
+    for t in plan["team"]:
+        assert t["role"] in allt, (form, t["role"])
+    for t in (x.text_frame.text for s in prs.slides for x in s.shapes if x.name.startswith("所属が未記入")):
+        heads = sum(int(it.get("count") or 1) for it in items)
+        assert f"所属が未記入（{heads} 人）" in t, (form, t)
+
+def test_体制図は_20_字の名前でも折れず_全員の名前が分からなければ役割が_1_行目(tmp_path):
+    rows = [("発注元",) + c + ([NAME20 if i in (0, 3) else SHORT[i]],) for i, c in enumerate(CUST)] + \
+           [("開発側",) + d + ([NAME20 + "二" if i == 1 else SHORT[8 + i]],) for i, d in enumerate(DEV)]
+    root, items = _org_root(tmp_path, rows, "long")
+    prs, _ = _org_ok(_org_deck(tmp_path, root, "long.pptx"), items)
+    for page in list(prs.slides)[1:]:   # 1 人ずつの組だけの枚で「何人もいる組は先頭を責任者」と書かない（中身と合わない文を出さない）
+        lead = next((x.text_frame.text for x in page.shapes if x.name == "冒頭の文"), "")
+        assert "責任者" not in lead, lead
+    rows = [("発注元",) + c + ([""],) for c in CUST] + [("開発側",) + d + ([""],) for d in DEV]
+    root, items = _org_root(tmp_path, rows, "none")
+    prs, texts = _org_ok(_org_deck(tmp_path, root, "none.pptx"), items)
+    boxes = [b for v in texts.values() for b in v]   # 1 枚に入らなければ全体の枚と組の枚に分かれ、担当の組は両方に出る
+    roles = {r for r, _ in CUST + DEV}
+    assert {b[0] for b in boxes} == roles
+    for b in boxes:
+        assert b[0] in roles and b[1].startswith("名前は未確認"), b
+    s = prs.slides[0]
+    small = [x for x in s.shapes if x.name.startswith("体制:")][0].text_frame.paragraphs[1].runs[0].font.size.pt
+    assert rs.MIN_PT <= small < rs.SIZES["box"]
+
+
+def test_体制図は_1_つの役割の_3_人を_1_つの箱に_1_行_1_人で並べ_責任者の印は原本に無ければ付けない(tmp_path):
+    """前は並びの先頭に「（責任者）」を付けた。参画者の表に責任者を書く欄は無く、先頭が責任者とは限らないので、
+    事実でないことを客先の文書に書かない（統括の V5）。欄を足すまでは印を付けない。"""
+    rows = [("発注元", "決裁者", "経営企画部", ["佐藤 一郎"]), ("発注元", "発注元の PM", "情報システム部", ["鈴木 花子"]),
+            ("発注元", "営業", "営業部", ["田中 三郎", "伊藤 四郎", "渡辺 五郎"]), ("開発側", "開発側の PM", "開発部", ["高橋 次郎"])]
+    root, items = _org_root(tmp_path, rows)
+    prs, texts = _org_ok(_org_deck(tmp_path, root), items)
+    b = next(b for b in texts[1] if b[0].startswith("田中 三郎"))
+    assert b == ["田中 三郎", "伊藤 四郎", "渡辺 五郎", "営業"]   # 部署は続く枚の表
+    for s in prs.slides:
+        assert "責任者" not in " ".join(x.text_frame.text for x in s.shapes if x.has_text_frame and x.name != "見出し"), s.shapes.title.text
+
+
+def test_体制図は人数の集まりを部署と役割と人数で出し_部署を落とさない_お試し案件の形(tmp_path):
+    """お試し案件と同じ形: 個人の名前が無く、人数のある集まり（count）が 1 つの役割に並ぶ。"""
+    root = tmp_path / "trial"
+    groups = [("営業", "営業本部", 80), ("営業事務", "営業本部の業務課", 25), ("倉庫", "物流部", 40), ("経理", "経理", 8), ("品質", "品質保証の部署", 4)]
+    items = [{"id": "SH-07", "role": "経営層・決裁者", "dept": "経営層", "side": "発注元"},
+             {"id": "SH-06", "role": "情報システム部（発注の窓口）", "dept": "情報システム部", "count": 9, "side": "発注元"},
+             {"id": "SH-16", "role": "開発側の PM", "dept": "開発部", "side": "開発側"},
+             {"id": "SH-17", "role": "開発側の要件定義チーム", "dept": "開発部", "count": 6, "side": "開発側"}]
+    items += [{"id": f"SH-{i:02d}", "role": r, "dept": d, "count": c, "side": "発注元"} for i, (r, d, c) in enumerate(groups, 1)]
+    _w(root, "docs/01-requirements/02-business/stakeholders.yaml", {"meta": {"names": "fictional"}, "items": items, "meetings": []})
+    _w(root, "docs/01-requirements/04-plan/plan.yaml", {"team": [
+        {"role": "経営層・決裁者", "who": "SH-07"}, {"role": "情報システム部（発注の窓口）", "who": "SH-06"},
+        {"role": "業務の担当", "who": [f"SH-{i:02d}" for i in range(1, 6)]},
+        {"role": "開発側の PM", "who": "SH-16"}, {"role": "開発側の要件定義チーム", "who": "SH-17"}]})
+    prs, texts = _org_ok(_org_deck(tmp_path, root, "trial.pptx"), items)
+    cells = _org_cells(prs)
+    for r, d, c in groups:
+        assert d in cells and (r in cells if r != d else "—" in cells) and f"{c} 人" in cells, (r, cells)
+    paras = _all_paras(texts)
+    assert "9 人" in paras and "6 人" in paras, paras   # 箱は組の名前と人数まで

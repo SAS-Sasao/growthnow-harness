@@ -206,7 +206,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html" aria-current="page">書き方の決まり</a><div class="toc">
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html" aria-current="page">書き方の決まり</a><div class="toc">
 <ul>
 <li><a href="#s-名前の付け方">名前の付け方</a></li>
 <li><a href="#s-人が読む面">人が読む面</a></li>
@@ -217,7 +217,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 </li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
-<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
@@ -400,7 +400,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>自前の様式は同じ体裁にする</td>
-<td><div class="cw xl">PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書が対象。HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）</div></td>
+<td><div class="cw xl">PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書が対象。HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）。Excel の表の線だけは表の種類で決める: 一覧の表（3 列以上で 1 行が 1 件）は四方の細い線、項目と文章の 2 列の欄は外枠と行の間の薄い横線、図・業務フロー・題・注記・説明の文には引かない（決めは <code class="nw">templates/style.yaml</code> の <code class="nw">table.excel_lines</code>、種類どおりかは <code class="nw">visual_check.py</code> の E8、見分けた結果の一覧は <code class="nw">visual_check.py --tables</code>）</div></td>
 </tr>
 <tr>
 <td>公的な様式と発注元の様式は様式に従う</td>

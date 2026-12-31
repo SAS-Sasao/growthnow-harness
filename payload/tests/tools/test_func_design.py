@@ -143,7 +143,7 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     root = make(tmp_path, _files())
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
-    wb = load_workbook(out / "30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
+    wb = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
     names = [n for n in wb.sheetnames if re.match(r"\d+(-\d+)?\.", n)]   # 章を分けた枝番（1-1）も拾う
     # 機能仕様は言葉のシートの後に、図と表を 1 つ 1 枚で置く（表ごとに列の見出しを続きの頁に出すため）
     # この見本の処理の流れは文字だけなので、表 1（flow を行で書いたときだけ出る）のシートは無い
@@ -152,7 +152,8 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     spec = [str(c.value) for n in names if n.startswith("1-") for row in wb[n].iter_rows() for c in row if c.value]
     for label, _ in ((n, k) for k, n in FD.SPEC_ITEMS):
         assert label in spec
-    assert "F1. 注文を受ける\nF2. 医療機関と数量を入れる\nF3. 与信の残りと比べる\nF4. 確定か保留にする" in spec   # 処理の流れは ID つきの文
+    for k, step in enumerate(("注文を受ける", "医療機関と数量を入れる", "与信の残りと比べる", "確定か保留にする"), 1):   # 処理の流れは 1 手順 1 行。ID は番号の列
+        assert spec[spec.index(f"F{k}") + 1] == step
     # 言葉を主に、図と表で補う（オーナー「機能仕様は言葉と必要なら絵や票でも説明ね」）。図の箱・表の行は文と同じ ID
     ws = wb["1-2.図 1 処理の流れ"]
     # 図 1 処理の流れ。日本語の字体が無い環境（CI）では画像を作らない決め（0.4.1 の fix041）なので 0 枚
@@ -172,12 +173,12 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     assert "受注日の降順、受注番号の大きい順。1 ページ 50 件、上限 1000 件" in sc
     assert "受注番号・受注日・医療機関・状態・受注番号" in sc   # 一覧の列 + 表示の項目
     # 機能詳細設計書: 段ごとの条件・キー・失敗したとき。表の下にトランザクションの範囲と保護
-    fb = load_workbook(out / "30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")["6.バックエンドの処理"]
+    fb = load_workbook(out / "30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx")["6.バックエンドの処理"]
     vals = [str(c.value) for row in fb.iter_rows() for c in row if c.value]
     assert any("NO_MASTER" in v for v in vals) and "ロールバックして DB_ERROR を返す" in vals
     assert any(v.startswith("トランザクションの範囲: 受注の作成を 1 つのトランザクションにする") and "楽観ロック" in v for v in vals)
     # 画面詳細設計書: 検索条件・一覧・動きの呼ぶ API
-    sd = load_workbook(out / "30-設計/DOC-D23_画面詳細設計書/SC-06_受注検索.xlsx")
+    sd = load_workbook(out / "30-設計/32-詳細設計/DOC-D23_画面詳細設計書/SC-06_受注検索.xlsx")
     assert [n for n in sd.sheetnames if re.match(r"\d+\.", n)] == ["1.概要", "2.レイアウト", "3.項目定義", "4.検索条件", "5.一覧", "6.動き",
                                                                    "7.メッセージ", "8.関わる機能"]
     cond = [str(c.value) for row in sd["4.検索条件"].iter_rows(min_row=5) for c in row if c.value]
@@ -283,9 +284,10 @@ def test_処理の流れを行で書けば_手順ごとの担当と画面とデ�
     root = make(tmp_path, files)
     out = root / "deliverables"
     render.render(root, out, office_fit="off")
-    wb = load_workbook(out / "30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
+    wb = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
     vals = [str(c.value) for ws in wb.worksheets if ws.title.startswith("1-") for row in ws.iter_rows() for c in row if c.value]
-    assert "F1. 注文を受ける\nF2. 受注を登録する\nF3. 確定か保留にする" in vals
+    for k, step in enumerate(("注文を受ける", "受注を登録する", "確定か保留にする"), 1):   # 1 手順 1 行。ID は番号の列
+        assert vals[vals.index(f"F{k}") + 1] == step
     assert any(v.startswith("表 1") for v in vals)
     f2 = next(v for v in vals if v.startswith("受注を登録する\n"))
     assert "画面・機能: 受注登録（画面一覧 No.3）・受注登録（機能一覧 No.1）" in f2 and "扱うデータ: 受注" in f2
@@ -311,7 +313,7 @@ def test_処理の流れの図の大きさは字体に依らず_字体が無く�
         root = make(d, _files())
         out = root / "deliverables"
         render.render(root, out, office_fit="off")
-        wb = load_workbook(out / "30-設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
+        wb = load_workbook(out / "30-設計/31-基本設計/DOC-D03_基本設計書/BP-01_受注.xlsx")
         return [(ws.title, c.coordinate, c.value) for ws in wb.worksheets if ws.title.startswith("1-")
                 for row in ws.iter_rows() for c in row if c.value is not None]
 

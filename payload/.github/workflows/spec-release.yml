@@ -48,6 +48,7 @@ jobs:
           echo "list=$list" >> "$GITHUB_OUTPUT"
       - name: 検査（--release spec）
         env:
+          GH_TOKEN: ${{ github.token }}   # 参画者の名前の検査（PK6）が、event に repository が無いとき gh で公開・非公開を確かめる
           VERSION: ${{ inputs.version }}
           LIST: ${{ steps.list.outputs.list }}
         # --gate-name: このゲートの記録（docs/00-project/gate-log.yaml）は、中の警告の格上げに数えない

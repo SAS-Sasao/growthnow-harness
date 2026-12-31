@@ -61,7 +61,7 @@
 3. ドラフトの PR を読む。
 4. 問合せ一覧（Excel）を客先に出し、用語の候補を確定する。
 5. PR をマージする。
-6. 客先の承認を記録するときだけ、`revisions.yaml` に変更の概要と承認者を書き、承認の検査とゲートの記録（[設計の承認](#s-設計を承認して-仕様書を凍結する)と同じ手順で `req`）を済ませて、Actions の `req-release` を実行する（任意）。
+6. 客先の承認を記録するときだけ、`revisions.yaml` に変更の概要と、改版者・レビュー者・承認者を書き、承認の検査とゲートの記録（[設計の承認](#s-設計を承認して-仕様書を凍結する)と同じ手順で `req`）を済ませて、Actions の `req-release` を実行する（任意）。
 
 </div>
 
@@ -216,7 +216,7 @@ gh workflow run spec-release -f version=1 -f features="order shipment"   # 部�
 | [リポジトリを作る前](./guide-start.md#s-案件のリポジトリを作る-new-project) | dry-run の結果 | 公開範囲・Pages の公開・インフラのリポジトリの同時作成 | `/new-project` の問いに答える |
 | [要件定義の PR](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認) | 検査の結果・レビューの点・問合せと未決・確かめていないこと | 問合せの送付・用語の確定・PR のマージ | `uv run python tools/spec_check.py --ready design` |
 | [不足があるまま設計に入るとき](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認) | 不足の一覧 | 進めるか（オーナーが決める） | 「足りないまま進めて」と伝える |
-| [客先の承認を記録するとき（任意）](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認) | 版の変更の概要 | 変更の概要と承認者（`revisions.yaml`） | `gh workflow run req-release -f version=1` |
+| [客先の承認を記録するとき（任意）](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認) | 版の変更の概要 | 変更の概要と、改版者・レビュー者・承認者（`revisions.yaml`） | `gh workflow run req-release -f version=1` |
 | [見積を出すとき](./guide-pj.md#s-見積の単金-作業日数-算出-estimate) | 内訳の表・前回との差 | 単金・作業日数・見積の前提 | `/estimate` |
 | [WBS を作り直すとき](./guide-req.md#s-人が読む成果物-deliverables) | 仮の行・消える候補の行・人の行を動かす案 | 日付と担当の割り振り・行の削除と移動 | `uv run python tools/wbs_plan.py from-design`（差を見る） |
 | [設計の PR](./guide-design.md#s-設計) | 0.85 未満の観点・要件への依頼・確かめていないこと | 仕様書の凍結（全部か feature ごとか） | `gh workflow run spec-release -f version=1` |

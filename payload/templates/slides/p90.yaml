@@ -4,7 +4,7 @@
 # 原本は見積の原本 1 つ（estimate.yaml）。何をどこに出すかは生成器が決める（tools/estimate.py の customer_parts・internal_model）。
 # - 目録の DOC-P90 は audience: 社内。ファイル名が _ で始まり、Pages と成果物一覧に出ない（社内向けの _trace.html に載せる）
 # - type: estimate_internal の part: sizes（規模 × 作業日数 → 工数）・rates（単金）・by_phase・by_role（工程・役割ごとの内訳）・
-#   reserves（予備費・リスクの積み）・gap（計画値と算出の差と理由）・basis（前提と根拠）・items（計画値の内訳）
+#   reserves（予備費・リスクの積み）・pricing（利益率・原価・提示額の目安。PJ 開始前の取り決め backlog 116）・gap（計画値と算出の差と理由）・basis（前提と根拠）・items（計画値の内訳）
 document:
   id: DOC-P90
   title: 見積内訳（社内用）
@@ -64,6 +64,14 @@ slides:
     lead: 予備費とリスクの積みを、積み方（率か金額）と根拠、関係するリスクとともに示す。
     source: *src
     detail: 見積の原本の予備費・リスクの積み・リスクの一覧（PJ 計画書 2 章）
+    source_label: estimate.yaml
+
+  - type: estimate_internal
+    part: pricing
+    toc: 利益率と提示額の目安
+    lead: 原価と予備費・リスクの積みに利益率の想定を当てた提示額の目安を、今の開発の金額と並べて示す。客先向けの金額は変えない。
+    source: *src
+    detail: 見積の原本の社内の節（利益率の想定・原価の割合）と予備費・リスクの積み
     source_label: estimate.yaml
 
   - type: estimate_internal

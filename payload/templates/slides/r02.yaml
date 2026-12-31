@@ -46,14 +46,14 @@ slides:
   # システム化業務フロー（全体。目録の 1.1 章と同じ中身。tools/system_flow.py）。手順の粒度の図は業務ごとの基本設計書（DOC-D03）
   - type: system_flow
     label: システム化業務フロー
-    lead: 1 段が 1 業務。実線は作業の流れ、点線は情報の流れである。
+    lead: 1 段が 1 つの業務である。   # 1 行に収める。描くときに、続く業務と随時の業務の段の数の文へ替える（system_flow.overview_lead）
     source: docs/01-requirements/02-business/business-requirements.yaml
     with:
       - docs/01-requirements/02-business/stakeholders.yaml
       - docs/01-requirements/03-system/functional-requirements.yaml
       - docs/01-requirements/03-system/data-model.yaml
       - docs/01-requirements/03-system/architecture.yaml   # 担当が AR（新しいシステム）の手順の列を決める
-    detail: DOC-R02 第 1 部（システム化業務フロー）
+    detail: DOC-R02 第 1 部（システム化業務フロー）・業務ごとの手順と画面の操作は基本設計書 DOC-D03
 
   - type: chapter
     title: 機能要件
@@ -92,13 +92,15 @@ slides:
     detail: DOC-R02 第 2 部（機能要件）・システム要件定義書（Excel）の機能要件のシート（業務で絞り込める）
     source_label: functional-requirements.yaml（kind 機能）と business-requirements.yaml の業務
 
-  - type: screens         # 画面（想定）: 画面数の内訳（使う人 × 端末）・使う人 → 画面 → 機能・画面ごとの機能の一覧（オーナー指摘 2026-12-19）
-    lead: 想定する画面を、使う人 → 画面 → 機能のつながりで示す。画面の数と、どの人がどの画面を使うかを先に見る。
+  - type: screens         # 画面（想定）: 画面と使う人の表（行が画面・列が使う人）と、機能要件と画面の対応の表（2026-12-26）
+    lead: 画面ごとに、使う人（○）と、載る機能要件の番号を示す。最後の枚は、機能要件の番号から画面を引く表である。
     label: 画面（想定）
     source: docs/01-requirements/03-system/functional-requirements.yaml
+    with: [docs/01-requirements/02-business/stakeholders.yaml]   # 使う人の名前と側（社内・社外）
+    by_process: docs/01-requirements/02-business/business-requirements.yaml   # 業務の欄
     path: screens
-    detail: DOC-R02 第 2 部（機能要件）
-    source_label: functional-requirements.yaml の screens（SC-NN）
+    detail: 画面ごとの項目は、画面一覧（DOC-D13）と基本設計書（DOC-D03）
+    source_label: functional-requirements.yaml の screens（SC-NN）と機能要件
     covers: ["GUIDE:DD.8.2", "GUIDE:DD.8.2-*"]
 
   # 画面の遷移図（2026-12-20 オーナー指摘）: メニュー → 各画面、検索と一覧 → 照会 → 登録・更新。遷移先（to）が無い画面は種類から推す（破線・推定）

@@ -378,7 +378,7 @@ def flow_sheet(ws, models: list, lay: dict | None = None, data: dict | None = No
         phase_runs.append((start, r - 1, cur))
         bp_rows.append((r0, r - 1))
     last = r - 1
-    ST.excel_table(ws, 1, 1, last, last_col)
+    ST.excel_table(ws, 1, 1, last, last_col, kind="flow")
     # 担当の見出し: 呼び名（太字）の下に小さく灰色で組織（ID は出さない）
     _, hf = ST.excel_fonts()
     for c, h in heads.items():
@@ -403,6 +403,7 @@ def flow_sheet(ws, models: list, lay: dict | None = None, data: dict | None = No
             ws.merge_cells(start_row=a, end_row=b, start_column=2, end_column=2)
         c.alignment = Alignment(wrap_text=True, vertical="top")
         ST.excel_body(c)
+    ST.excel_lines(ws, 1, 1, last, last_col, "flow")   # 帯の体裁を当てた後で、線を業務フローの引き方に戻す
     # 手順のセル: 判断は網、未決の手順と未定の担当の列は未決の枠
     wside = Side(style="dashed", color=ST.color("warn"))
     tbd_cols = {lcol[c] for c, h in heads.items() if h["type"] == "tbd"}

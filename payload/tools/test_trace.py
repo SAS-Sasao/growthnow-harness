@@ -11,7 +11,8 @@
             方式の横断の決め（排他・異常時の戻し。architecture の data_protection〔DP-NN〕と crosscutting）
 テストの段（列）:
   T02 総合テストの観点（test-plan.yaml の system_test.viewpoints。req で要件を指す）
-  T03 結合テストのシナリオのパターン（integration-tests.yaml。fn・screens・apis・batches・interfaces で部品を指す）
+  T02 には総合テストの原本（system-tests.yaml）のパターンも入る（手順の作業と期待の文で、業務の状態の移りに当てる）
+  T03 結合テストのシナリオのパターン（内部結合は integration-tests.yaml、外部結合は external-tests.yaml。fn・screens・apis・batches・interfaces で部品を指す）
   T04 単体テストのケース（specs/unit。fn・from・target で部品を指す）
 異常系と境界値（観点の種類 aspect。T02 の観点・T03 のパターン・T04 のケースに書く）:
   入力の誤り・境界値・排他の衝突・途中で止まったときの戻し・二重登録・権限（と 正常）。
@@ -52,7 +53,17 @@ import naming
 
 ASPECTS = ("正常", "入力の誤り", "境界値", "排他の衝突", "途中で止まったときの戻し", "二重登録", "権限")
 TECHNIQUE_ASPECT = {"境界値": "境界値", "権限": "権限"}   # 単体テストの技法のうち、観点の種類として数えるもの
-LEVELS = (("T02", "総合テスト"), ("T03", "結合テスト"), ("T04", "単体テスト"))
+def _levels() -> tuple:
+    """テストの側の段（文書 → 段の名前）。名前はフェーズの原本から引く（T03 の結合テストのシナリオは内部結合テストと外部結合テストの両方。
+    独立レビュー F7: 文字で書いた「結合テスト」が原本の段と食い違っていた）。"""
+    import wbs_phases
+    ph = wbs_phases.load_phases()
+    by = {p.get("prefix"): p["name"] for p in ph if p.get("prefix")}
+    unit = next(p["name"] for p in ph if p.get("wbs_group"))
+    return (("T02", by["st"]), ("T03", f"{by['it']}・{by['xt']}"), ("T04", unit))
+
+
+LEVELS = _levels()
 VAGUE = re.compile(r"正しく|正常に|適切に?|問題なく|問題(が|は)?無い|問題ない|想定(どおり|通り)|仕様(どおり|通り)|期待(どおり|通り)|"
                    r"うまく|ちゃんと|きちんと|動作する|動くこと|エラーにならない|^\s*(OK|成功|可)\s*$")
 CONCRETE = re.compile(rf"\d|「|『|架空|{id_shapes.ACRONYM_NUMBER}")   # 数・名前（かぎ括弧）・架空のデータ・ID
@@ -65,6 +76,7 @@ INQ_ID = re.compile(rf"\b{id_shapes.of('INQ')}\b")
 PENDING_ID = re.compile(rf"^({id_shapes.of('INQ')}|{id_shapes.CANDIDATE_LOOSE})$")   # 問合せか、採番前の問合せの候補（shared/candidates/）
 ANSWERED = {"回答済", "反映済"}   # 回答が出た問合せ（仮置きは回答待ちのまま扱う）
 ERR_CODE = re.compile(r"\b[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+\b")   # エラーのコード（英大文字とアンダースコア）
+OWN_CHECK = ("external-tests.yaml", "system-tests.yaml")   # 書き方を level_cover が見る原本（ここでは表と抜けにだけ使う）
 SAME_WHEN = 0.5   # 語の重なり（2 文字の組の含まれる割合）がこれ以上なら、同じ条件と見る
 
 
@@ -123,14 +135,30 @@ def tests_of(repo) -> list[dict]:
                     "row": v, "fn": set(), "screens": set(), "apis": set(), "batches": set(), "interfaces": set(),
                     "req": {_s(x) for x in _list(v.get("req"))}, "aspect": _s(v.get("aspect")), "error": _s(v.get("error")),
                     "text": _text([v.get("viewpoint"), v.get("criteria")]), "pending": _pending(v), "expect": _text(v.get("criteria"))})
-    for sc in _items(repo.d("integration-tests.yaml")):
+    # 結合テスト（T03 の列）: 内部結合は integration-tests.yaml、外部結合は external-tests.yaml（外部結合の原本はこれ 1 つ。決め 2026-12-25）
+    import level_cover   # 段を返す所は level_cover.scenario_levels の 1 つ（前の版の形の外部結合も同じに数える）
+    its_doc, xts_doc = repo.d("integration-tests.yaml"), repo.d("external-tests.yaml")
+    lv = level_cover.scenario_levels(its_doc, xts_doc)
+    own_ids = {id(x) for x in _items(its_doc)}
+    for sc in lv["内部結合"] + lv["外部結合"]:
+        src = "integration-tests.yaml" if id(sc) in own_ids else "external-tests.yaml"
         base = {k: {_s(x) for x in _list(sc.get(k))} for k in ("fn", "screens", "apis", "batches", "interfaces")}
         for p in [x for x in _list(sc.get("patterns")) if isinstance(x, dict)]:
             own = {k: base[k] | {_s(x) for x in _list(p.get(k))} for k in base}
             out.append({"level": "T03", "key": f"{_s(sc.get('name'))} の {_s(p.get('name')) or _s(p.get('id'))}（{_s(sc.get('id'))} {_s(p.get('id'))}）",
-                        "where": repo.dp("integration-tests.yaml"), "row": p, "scenario": sc, **own, "req": set(),
+                        "where": repo.dp(src), "row": p, "scenario": sc, **own, "req": set(), "doc": src,
                         "aspect": _s(p.get("aspect")), "error": _s(p.get("error")), "text": _text([p.get("name"), p.get("expected")]),
                         "pending": _pending(sc, p), "expect": _text(p.get("expected"))})
+    # 総合テスト（T02 の列）: 総合テストの原本（system-tests.yaml）のパターン。手順の作業と期待を文として持つ（業務の状態の移りに当てる）
+    for sc in _items(repo.d("system-tests.yaml")):
+        for p in [x for x in _list(sc.get("patterns")) if isinstance(x, dict)]:
+            steps = [x for x in _list(p.get("steps")) if isinstance(x, dict)]
+            exp = [p.get("expected")] + [x.get("expected") for x in steps]
+            out.append({"level": "T02", "key": f"{_s(sc.get('name'))} の {_s(p.get('name')) or _s(p.get('id'))}（{_s(sc.get('id'))} {_s(p.get('id'))}）",
+                        "where": repo.dp("system-tests.yaml"), "row": p, "scenario": sc, "doc": "system-tests.yaml",
+                        "fn": set(), "screens": set(), "apis": set(), "batches": set(), "interfaces": set(), "req": set(),
+                        "aspect": "", "error": "", "text": _text([p.get("name"), [x.get("step") for x in steps], exp]),
+                        "pending": _pending(sc, p), "expect": _text(exp)})
     for where, ut in repo.units:
         tech = _s(ut.get("technique"))
         src = _s(ut.get("from"))
@@ -420,6 +448,8 @@ def check_writing(repo, release: str | None = None) -> list[tuple[str, str, str,
     crud = _crud(repo)
     for t in tests_of(repo):
         r, w, key = t["row"], t["where"], t["key"]
+        if t.get("doc") in OWN_CHECK:
+            continue   # 外部結合・総合の原本の書き方（観点・期待・前提）は level_cover の LV2・LV3 が見る（同じ検査を 2 つ持たない）
         if t["aspect"] and t["aspect"] not in ASPECTS:
             out.append(("error", "TC2", w, f"{key} の観点の種類「{t['aspect']}」が決まった語（{'・'.join(ASPECTS)}）でない"))
         if t["level"] == "T02":
@@ -565,7 +595,7 @@ def check_it_errors(repo, tests: list[dict]) -> list[tuple[str, str, str, str]]:
     common = set(re.findall(r"\b[A-Z][A-Z0-9_]{3,}\b", _text(arch.get("crosscutting") if isinstance(arch, dict) else None)))   # 方式の横断の共通のコード（FORBIDDEN など）
     out: list[tuple[str, str, str, str]] = []
     for t in tests:
-        if t["level"] != "T03" or t["pending"]:
+        if t["level"] != "T03" or t["pending"] or t.get("doc") in OWN_CHECK:
             continue
         fs = sorted(t["fn"])
         apis = set(t["apis"]) | {_s(a) for f in fs for a in _list((fns.get(f) or {}).get("apis"))}
@@ -612,7 +642,7 @@ def _cell(ts: list[dict]) -> str:
 
 def markdown(rows: list[dict], gaps_only: bool = False) -> str:
     names = dict(LEVELS)
-    lines = ["| 区分 | 確かめる対象 | 総合テスト | 結合テスト | 単体テスト | 足りないもの |", "|---|---|---|---|---|---|"]
+    lines = ["| 区分 | 確かめる対象 | " + " | ".join(n for _, n in LEVELS) + " | 足りないもの |", "|---|---|---|---|---|---|"]
     for r in rows:
         lack = [("どのテストも無い" if lv == "any" else f"{names[lv]}が無い") for lv in r["lack_levels"] if lv not in r.get("quiet", set())]
         lack += [f"「{a}」が無い" for a in r["lack_aspects"]]

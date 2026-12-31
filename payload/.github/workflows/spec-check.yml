@@ -17,6 +17,8 @@ jobs:
       - run: uv sync --frozen || uv sync
       - name: 検査
         id: check
+        env:
+          GH_TOKEN: ${{ github.token }}   # 参画者の名前の検査（PK6）が、event に repository が無いとき gh で公開・非公開を確かめる
         run: |
           set -o pipefail
           uv run python tools/spec_check.py | tee report.md

@@ -146,8 +146,10 @@ def test_layout_の上書き_シートごと_向き_用紙_列幅():
 
 
 # ---------------------------------------------------------------- 選択肢のプルダウン
-def test_プルダウンは隠しシートのリストを名前で指す():
-    lists, notes = DL.load_lists(REPO)
+def test_プルダウンは隠しシートのリストを名前で指す(tmp_path):
+    (tmp_path / "docs").mkdir()
+    shutil.copy(LISTS, tmp_path / "docs/lists.yaml")
+    lists, notes = DL.load_lists(tmp_path)
     assert notes == [] and "未着手" in lists["deliverable_status"]["values"]
     wb = Workbook()
     ws = wb.active
@@ -156,7 +158,8 @@ def test_プルダウンは隠しシートのリストを名前で指す():
     lst = wb[DL.LIST_SHEET]
     dv = ws.data_validations.dataValidation[0]
     assert dv.type == "list" and dv.formula1 == "L_risk_status" and "B2:B50" in str(dv.sqref)
-    assert dv.showErrorMessage and "docs/lists.yaml" in dv.error
+    # 客先も開く表なので、案内に作る側のファイルの名前を出さず、一覧の名前で伝える
+    assert dv.showErrorMessage and lists["risk_status"]["label"] in dv.error and ".yaml" not in dv.error
     ref = wb.defined_names["L_risk_status"].attr_text
     assert ref.startswith("'リスト'!$") and [c.value for c in next(lst.iter_cols(min_col=1, max_col=1))][1:5] == \
         lists["risk_status"]["values"][:4]
@@ -419,7 +422,7 @@ def test_業務が多く名前が長い案件の_render_の表は列が潰れな
     render.render(root, root / "deliverables", today="2026-12-19")
     # 撮る物に、潰れる形の表が入っていること（入っていなければ、下の 0 件は何も確かめていない）
     r02 = next((root / "deliverables").rglob("DOC-R02_*.html")).read_text(encoding="utf-8")
-    pair = r02[r02.index("図の対の表（業務 × 担当）"):]
+    pair = r02[r02.index("図の対の表（業務ごと）"):]
     pair = pair[:pair.index("</table>")]
     assert all(f"<td>{n}</td>" in pair for n in LONG_BUSINESS)
     assert 'class="flow-table bo-table"' in "".join(p.read_text(encoding="utf-8") for p in (root / "deliverables").rglob("DOC-R0*.html"))
@@ -489,14 +492,14 @@ def test_字の色が背景と同じセルは隠れても_E1_にしない_背景
 def test_変わった文書だけを見て_見る側の道具か_templates_が変わったら全部():
     files, why = V.select_changed([
         "docs/02-design/01-functions/functions.yaml",                  # 原本は見ない（生成した文書で見る）
-        "deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx",
-        "deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html",
+        "deliverables/30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx",
+        "deliverables/30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html",
         "deliverables/30-設計/_incoming/手で直した.xlsx",             # _ で始まるフォルダは生成物ではない
         "deliverables/30-設計/~$開いている.xlsx",
         "deliverables/30-設計/図/構成図.png",                          # 文書の種類でない
         "tools/spec_check.py",                                          # 見る側の道具ではない
     ])
-    assert files == ["deliverables/30-設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html", "deliverables/30-設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"]
+    assert files == ["deliverables/30-設計/31-基本設計/DOC-D11_機能一覧/DOC-D11_機能一覧.html", "deliverables/30-設計/32-詳細設計/DOC-D21_機能詳細設計書/FN-001_受注登録.xlsx"]
     assert "2 件" in why
     assert V.select_changed(["docs/02-design/x.yaml"])[0] == []                 # 変わった文書が無い
     for full in ("tools/visual_check.py", "tools/render_slides.py", "tools/line_breaks.py", "templates/slides/i01.yaml",

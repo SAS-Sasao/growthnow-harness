@@ -1,16 +1,21 @@
-"""汎用版の CI（.github/workflows/ci.yml・nightly.yml と bin/ci_shard.py・bin/ci_changes.py）で、回すはずのテストを落とさないことのテスト。"""
+"""汎用版の CI（.github/workflows/ci.yml・nightly.yml と payload/tools/ci_shard.py・bin/ci_changes.py）で、回すはずのテストを落とさないことのテスト。"""
 from __future__ import annotations
 
 import pathlib
+import sys
 import tomllib
 
 import pytest
+import workflow_masks
 import yaml
 
-import ci_changes
-import ci_shard
-
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "payload/tools"))   # 組分けの道具は案件へ配るものと同じ
+
+import ci_changes  # noqa: E402
+import ci_quick  # noqa: E402
+import ci_shard  # noqa: E402
+
 WORKFLOW = yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))
 MATRIX = WORKFLOW["jobs"]["shard"]["strategy"]["matrix"]["shard"]
 NIGHTLY = yaml.safe_load((ROOT / ".github/workflows/nightly.yml").read_text(encoding="utf-8"))
@@ -33,12 +38,16 @@ def test_拾う名前は_pytest_の集め方と合っている():
 
 
 def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ちる():
-    assert MATRIX == list(range(1, len(MATRIX) + 1))
-    assert f"ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)}" in runs(WORKFLOW["jobs"]["shard"])
+    assert MATRIX == list(range(1, ci_shard.SHARDS + 1))
+    assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(WORKFLOW["jobs"]["shard"])
+    assert "-n logical --dist worksteal" in runs(WORKFLOW["jobs"]["shard"])   # 案件へ配る CI と同じ並べ方（ここで先に測れる）
     total = WORKFLOW["jobs"]["test"]
-    assert total["needs"] == ["changes", "shard", "html"] and total["if"] == "always()"   # 組を飛ばしても必ず結果を返す
+    assert sorted(total["needs"]) == sorted(set(WORKFLOW["jobs"]) - {"test"}) and total["if"] == "always()"   # 組を飛ばしても必ず結果を返す
     judge = total["steps"][0]["run"]
-    assert 'test "$CHANGES" = success' in judge and 'test "$SHARD" = success' in judge
+    assert 'test "$CHANGES" = success' in judge
+    for name in ("QUICK", "ROOT", "SHARD", "HTML"):   # 飛ばしてよいのは、文書だけの変更のときだけ
+        assert f'test "${name}" = success' in judge and f'test "${name}" = skipped' in judge, name
+        assert total["steps"][0]["env"][name] == f"${{{{ needs.{name.lower()}.result }}}}"
     assert WORKFLOW["jobs"]["shard"]["if"] == "needs.changes.outputs.docs_only != 'true'"
     assert "bin/ci_changes.py" in runs(WORKFLOW["jobs"]["changes"])
 
@@ -54,13 +63,18 @@ def test_PR_の_CI_は_Chromium_が要るテストも回し_起動できない�
 def test_nightly_は組の全部と根のテストを回す():
     job = NIGHTLY["jobs"]["full"]
     assert job["strategy"]["matrix"]["shard"] == MATRIX
-    assert f"ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)}" in runs(job)
+    assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(job)
     assert "pytest -q -rs tests" in runs(job)
 
 
 @pytest.mark.parametrize("workflow", [WORKFLOW, NIGHTLY], ids=["ci", "nightly"])
 def test_全部の_job_に時間の上限がある(workflow):
     assert all(job.get("timeout-minutes") for job in workflow["jobs"].values())
+
+
+@pytest.mark.parametrize("path", sorted((ROOT / ".github/workflows").glob("*.yml")), ids=lambda p: p.name)
+def test_失敗を握りつぶす書き方が無い(path):
+    assert workflow_masks.masks(path.name, yaml.safe_load(path.read_text(encoding="utf-8"))) == []
 
 
 @pytest.mark.parametrize("paths, expected", [
@@ -86,9 +100,39 @@ def test_CLAUDE_md_や_Skill_や_docs_だけを変えても根のテストは回
     assert any("uv run pytest -q -rs tests" in r for r in docs_runs)
 
 
-def test_組を回すときは_1_組目が根のテストを回す():
+def test_根のテストは組と別の_job_で回し_一番遅い組に載せない():
+    jobs = WORKFLOW["jobs"]
+    root = runs(jobs["root"])
+    assert "uv run pytest -q -rs tests\n" in root + "\n" and "bin/build_docs.py --check" in root
+    assert "tools/spec_check.py" in root and "tools/methods.py --check" in root
+    assert jobs["root"]["needs"] == "changes" and jobs["root"]["if"] == jobs["shard"]["if"]
+    assert "pytest -q -rs tests\n" not in runs(jobs["shard"]) and "matrix.shard == 1" not in str(jobs["shard"]["steps"])
+
+
+def test_決まりの見張りは_ほかの_job_を待たずに先に回す():
+    """決まりの違反を、一番遅い組が終わる前に知らせる。後の全件からは外さない（足すだけ）。"""
+    job = WORKFLOW["jobs"]["quick"]
+    assert job["needs"] == "changes" and job["timeout-minutes"] <= 10
+    assert "bin/ci_quick.py root" in runs(job) and "bin/ci_quick.py payload" in runs(job)
+    assert all("quick" not in str(WORKFLOW["jobs"][n]["needs"]) for n in ("root", "shard", "html"))
+
+
+@pytest.mark.parametrize("side, base", [("root", ROOT), ("payload", ROOT / "payload")])
+def test_先に回す一覧のファイルは全部あり_後の全件でも回る(side, base):
+    paths = ci_quick.paths(side)
+    assert paths and len(paths) == len(set(paths))
+    assert not [p for p in paths if not (base / p).is_file()], "名前を変えたか消した。bin/ci_quick.py を直す"
+    if side == "payload":
+        assert set(paths) <= set(ci_shard.files())
+        heavy = [p for p in paths if ci_shard.seconds(p) > 90]
+        assert not heavy, "重いファイルを入れると、先に知らせる意味が無くなる"
+
+
+def test_組の実測を目安と比べて知らせる():
     steps = WORKFLOW["jobs"]["shard"]["steps"]
-    assert any("uv run pytest -q -rs tests" in s.get("run", "") and s.get("if") == "matrix.shard == 1" for s in steps)
+    run = next(s["run"] for s in steps if "tools/ci_shard.py ${{" in s.get("run", ""))
+    assert run.startswith("set -euo pipefail") and "| tee" in run        # pipefail が無いと、落ちたテストが tee で隠れる
+    assert "--measured" in runs(WORKFLOW["jobs"]["shard"])
 
 
 @pytest.mark.parametrize("argv", [["0", "3"], ["4", "3"]])

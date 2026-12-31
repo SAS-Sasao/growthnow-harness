@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import re
 
-import yaml
+import source_yaml as yaml
 
 import id_shapes
 import tailor

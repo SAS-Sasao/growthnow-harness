@@ -59,7 +59,7 @@ ISSUE_RE = re.compile(r"デプロイ先\s*[:：]\s*`?\s*(local|poc|aws)\b", re.I
 
 
 def _load_yaml(path: pathlib.Path):
-    import yaml
+    import source_yaml as yaml
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 

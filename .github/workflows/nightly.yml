@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -53,7 +53,8 @@ jobs:
         working-directory: payload
         run: |
           set -euo pipefail
-          files=$(python3 ../bin/ci_shard.py ${{ matrix.shard }} 3)
+          files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 6)
+          # LibreOffice が要るテストを同時に起動しすぎないよう、PR の CI（-n logical --dist worksteal）より控えめに並べる
           uv run --with pytest-xdist==3.8.0 pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 $files
       - name: 配るもの（payload）の検査
         if: matrix.shard == 1

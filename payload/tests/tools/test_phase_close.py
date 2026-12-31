@@ -59,7 +59,7 @@ def test_台帳は大日程のフェーズから作り_ある行は変えない(
     d = ledger(root)
     assert [p["id"] for p in d["phases"]] == ["PH-1", "PH-2"] and d["phases"][0]["status"] == "未着手"
     ph2 = [c for c in d["conditions"] if c["phase"] == "PH-2"]
-    assert [c["check"] for c in ph2] == ["ゲートの記録", "PR", "問合せ", "課題", "WBS"]
+    assert [c["check"] for c in ph2] == ["ゲートの記録", "PR", "問合せ", "課題", "WBS", "取り決め"]   # 取り決めは要件定義のフェーズだけ（kickoff.py）
     assert "ゲートの記録" not in [c["check"] for c in d["conditions"] if c["phase"] == "PH-1"]   # フェーズゲートが無い
     text = (root / PC.FILE).read_text(encoding="utf-8")
     (root / PC.FILE).write_text(text.replace("approver: ''", "approver: 要件の承認の会議", 1), encoding="utf-8")
@@ -82,7 +82,8 @@ def test_確認は条件と数を出し_applyでだけ台帳に書く(tmp_path, 
     d = ledger(root)
     row = d["phases"][1]
     res = {c["check"]: c["result"] for c in d["conditions"] if c["phase"] == "PH-2"}
-    assert res == {"ゲートの記録": "満たさない", "PR": "未確認", "問合せ": "満たさない", "課題": "満たす", "WBS": "満たさない"}
+    assert res == {"ゲートの記録": "満たさない", "PR": "未確認", "問合せ": "満たさない", "課題": "満たす", "WBS": "満たさない",
+                   "取り決め": "対象外"}   # 取り決めの原本が無い案件（PJ 管理チームを回していない）は対象外
     assert row["status"] == "実施中" and row["open_inquiries"] == 2 and row["open_issues"] == 1
     assert row["actual_start"] == "2027-03-02" and row["actual_end"] == ""     # 終わっていない作業がある
     assert (root / PC.FILE).read_text(encoding="utf-8").startswith("# フェーズ完了台帳の原本")

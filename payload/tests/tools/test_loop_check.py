@@ -228,6 +228,33 @@ def test_許しは規則とコミットと理由が合うものだけに効く(r
     assert "DL3" not in codes(res) and "DL3" in codes(res, "allowed")
 
 
+@pytest.mark.parametrize("written", ["0102342", "1234567", "1e12345", "12_3456", "'0102342'"])
+def test_許しのコミットの番号は_数の形でも書いた字のまま読む(tmp_path, written):
+    """番号の頭 7 字が数字だけだと YAML は数に読み、頭の 0 が消えて許しが効かなかった。"""
+    p = tmp_path / LC.RUNS / "20261227-0100-build.yaml"
+    p.parent.mkdir(parents=True)
+    p.write_text(f"loop_allow:\n  - {{rule: DL3, commit: {written}, reason: 名前だけ直した}}\n", encoding="utf-8")
+    sha = written.strip("'")
+    assert [a["commit"] for a in LC.allowances(tmp_path)] == [sha]
+    assert LC._allowed(LC.allowances(tmp_path), "DL3", sha + "abcdef")
+
+
+def test_main_が進んだ後の枝でも_PR_のコミットだけを数え_浅い履歴なら数えずに止める(repo, tmp_path_factory):
+    """比べる元を --depth=1 で取ると、main の前の履歴が切れ、過去のコミットの全部を PR の物と数えていた。"""
+    commit(repo, "docs: PR の変更", {"docs/a.md": "a\n"})
+    git(repo, "switch", "-q", "main")
+    commit(repo, "docs: 先に main に入った変更", {"docs/b.md": "b\n"})
+    git(repo, "switch", "-q", "build/2026-12-25-access")
+    assert LC.check(repo, "main")["commits"] == 1
+    ci = tmp_path_factory.mktemp("ci") / "clone"
+    git(repo, "clone", "-q", "--branch", "build/2026-12-25-access", f"file://{repo}", str(ci))
+    git(ci, "fetch", "-q", "--no-tags", "origin", "main")
+    assert LC.check(ci, "FETCH_HEAD")["commits"] == 1
+    git(ci, "fetch", "-q", "--no-tags", "--depth=1", "origin", "main")
+    with pytest.raises(LC.GitError, match="浅い"):
+        LC.check(ci, "FETCH_HEAD")
+
+
 def test_実装もテストも変えない範囲は何も言わない(repo):
     commit(repo, "docs: 設計の直し", {"docs/02-design/x.yaml": "a: 1\n"})
     res = LC.check(repo, "main")
@@ -257,6 +284,7 @@ def test_CLI_は誤りで_1_を返し_比べる枝が無いと_2(repo):
 def test_案件の_CI_と_build_の手順が二重の輪の検査を回す():
     ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "tools/loop_check.py --base" in ci
+    assert "--depth" not in "".join(x.split("#")[0] for x in ci.splitlines() if "git fetch" in x)   # 浅く取ると、PR のコミットを数えられない
     skill = (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
     for word in ("二重の輪", "loop_check.py", "test: 赤", "feat: 緑", "refactor:", "red_check.py", "--trailer"):
         assert word in skill, word

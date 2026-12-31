@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+import contract_tests
 import lead_merge
 import lead_run
 import spec_check
@@ -429,6 +430,46 @@ def test_src_の_import_で走り方を書き換えたら_U4(tmp_path, patch):
         "tests/unit/test_a.py": "from app import order\n" + FAIL, "src/app/__init__.py": "", "src/app/order.py": patch,
         "pyproject.toml": "[tool.pytest.ini_options]\npythonpath = ['src']\n"})
     assert u4(root)
+
+
+# 確定の一覧（feature）の組ごとの時間の上限。1 つが止まっても、ほかの feature の結果は出す（feature が増えても合計の上限に当たらない）
+
+def two_features(tmp_path):
+    root = project(tmp_path, {"tests/unit/a/test_a.py": "import time\ndef test_UT_001_止まる():\n    time.sleep(40)\n",
+                              "tests/unit/b/test_b.py": "def test_UT_002_落ちる():\n    assert 1 == 2\n"})
+    lock_file(root, "a-order", ["tests/unit/a/test_a.py"])
+    lock_file(root, "b-ship", ["tests/unit/b/test_b.py"])
+    return root
+
+
+def test_時間切れの組は名前と秒数を出し_ほかの組の結果も出す(tmp_path, monkeypatch):
+    monkeypatch.setattr(contract_tests, "PART_TIMEOUT", 15, raising=False)
+    msgs = dict(contract_tests.run(two_features(tmp_path)))
+    late = [m for m in msgs.values() if "秒で終わらない" in m]
+    assert len(late) == 1 and "a-order" in late[0] and "15 秒" in late[0], msgs
+    assert "b-ship" not in late[0]
+    assert "tests/unit/b/test_b.py::test_UT_002_落ちる" in msgs
+
+
+def test_一覧に無い組の時間切れは先頭のファイルを出す(tmp_path):
+    root = project(tmp_path, {"tests/unit/a/test_a.py": "import time\ndef test_UT_001_止まる():\n    time.sleep(40)\n"})
+    [(_, msg)] = contract_tests.run_part(root, contract_tests.groups(root, ["tests/unit/a/test_a.py"])[0], 5)
+    assert "tests/unit/a/test_a.py" in msg and " 5 秒で終わらない" in msg
+
+
+def test_前の組にかかった時間は後の組の上限を減らさない(tmp_path, monkeypatch):
+    root, limits, clock = two_features(tmp_path), [], [0.0]
+
+    def part(_root, _part, limit):
+        limits.append(limit)
+        clock[0] += 300                                   # 1 組に 5 分かかったことにする
+        return []
+
+    monkeypatch.setattr(contract_tests, "run_part", part)
+    with monkeypatch.context() as m:
+        m.setattr("time.monotonic", lambda: clock[0])
+        assert contract_tests.run(root) == []
+    assert limits == [900, 900]
 
 
 def test_シナリオの一部だけを集めないのは_U4(tmp_path):

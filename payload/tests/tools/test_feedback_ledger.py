@@ -119,8 +119,18 @@ def test_案件リードの_verify_も台帳を見る(tmp_path, monkeypatch):
     assert any("FB-0001" in f for f in LA.verify(tmp_path))
 
 
-def test_台帳の雛形と_feedback_intake_の_Skill_がある():
-    assert yaml.safe_load((ROOT / FL.LEDGER).read_text(encoding="utf-8"))["items"] == []
+@pytest.mark.parametrize("ledger", [None, {"items": []}, {"items": [row()]}], ids=["台帳が無い", "雛形のまま", "行がある"])
+def test_台帳の道具は_台帳が無くても_雛形のままでも_行があっても動く(tmp_path, capsys, ledger):
+    """台帳は同期しないファイル。前からある案件には無く、使い始めた案件では行が入る。"""
+    put(tmp_path, FL.HF, {"items": [{"id": "HF-001"}]})
+    if ledger is not None:
+        put(tmp_path, FL.LEDGER, ledger)
+    assert FL.main(["check", "--root", str(tmp_path)]) == 0
+    assert "feedback_ledger: 0 件" in capsys.readouterr().out
+
+
+def test_feedback_intake_の_Skill_があり_案件リードの手引きが指す():
+    """この案件の台帳の中身は見ない（雛形の中身は、汎用版の tests/harness/test_shipped_tests_project.py が見る）。"""
     skill = (ROOT / ".claude/skills/feedback-intake/SKILL.md").read_text(encoding="utf-8")
     assert skill.startswith("---\nname: feedback-intake\n")
     for word in ("原文", "目的", "仕分け", "行き先", "止める", "2 回目", FL.LEDGER, FL.HF):

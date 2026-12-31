@@ -24,13 +24,12 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import doc_style as ST  # noqa: E402
 import id_shapes  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 
 FILE = "docs/00-project/changes.yaml"
 INQUIRIES = "docs/01-requirements/shared/inquiries.yaml"
@@ -136,7 +135,7 @@ def candidates(root: pathlib.Path, today: dt.date | None = None) -> list[dict]:
                 if any(x in have_ids for x in written):
                     continue
                 src = f"{names.get(did) or p.stem}の指摘（第 {_s(r.get('round')) or '?'} 回 No {_s(r.get('no')) or '?'}）"
-                if src in have_src:
+                if src in have_src or src in {x["source"] for x in out}:   # 新しい形へ移した台帳に書き写した指摘は 1 件
                     continue
                 what = _s(r.get("what"))
                 out.append({"source": src, "title": what.split("\n")[0][:40], "content": what,
@@ -359,7 +358,7 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
             dv = DataValidation(type="list", formula1=f'"{",".join(DROPDOWNS[label])}"', allow_blank=True)
             ws.add_data_validation(dv)
             dv.add(f"{ws.cell(row=5, column=j).coordinate}:{ws.cell(row=ws.max_row + 50, column=j).coordinate}")
-    bk.finish(path, today, "本表は PJ 管理の変更管理台帳の原本から作った。判断と契約の扱いは、記録した会議体で決めたものである。")
+    bk.finish(path, today, "本表は PJ 管理の変更の記録から作った。判断と契約の扱いは、記録した会議体で決めたものである。")
     return []
 
 

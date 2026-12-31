@@ -20,7 +20,7 @@ import spec_check
 import visual_check as V
 import yaml
 from test_doc_import import edit_pptx
-from test_review_sheet import PLAN_YAML, _fill, _log
+from test_review_sheet import PLAN_YAML, _fill
 
 
 @dataclasses.dataclass(frozen=True)
@@ -34,7 +34,7 @@ class Layout:
 
 R01 = "20-要件定義/DOC-R01_業務要件定義書"
 R02 = "20-要件定義/DOC-R02_システム要件定義書"
-D11 = "30-設計/DOC-D11_機能一覧"
+D11 = "30-設計/31-基本設計/DOC-D11_機能一覧"
 P11 = "10-PJ管理/DOC-P11_問合せ一覧"
 NAME = "DOC-P15_レビュー指摘の集計.xlsx"
 NEW_REVIEW = {"DOC-R01": f"{R01}/_レビュー", "DOC-R02": f"{R02}/_レビュー"}
@@ -135,9 +135,7 @@ def rows_of(n: int) -> list[dict]:
              "answer": "直す", "handler": "要件定義チーム"} for i in range(n)]
 
 
-HEAD = {"reviewers": ["情シス"], "handlers": ["要件定義チーム"], "raised": "2027-04-13", "reviewed": "2027-04-12"}
-# 指摘の回が「レビューの記録」の客先の回を指していないと、社内と客先の振り分けができず取り込めない（RV16）
-LOG = [{"round": 1, "rtype": "客先", "person": "情シス", "work": "レビュー", "date": "2027-04-12"}]
+HEAD = {"version": "0.1 版", "reviewers": [("情シス", 1)], "handlers": [("要件定義チーム", 2)], "raised": "2027-04-13", "reviewed": "2027-04-12"}
 
 
 @pytest.mark.parametrize("layout", [
@@ -204,7 +202,6 @@ def test_生成から取り込みの往復(tmp_path, layout):
         ledgers[did] = inbox[k] / templates[did].name
         shutil.copy(templates[did], ledgers[did])
         _fill(ledgers[did], HEAD, rows_of(n))
-        _log(ledgers[did], LOG)
     template_bytes = {did: t.read_bytes() for did, t in templates.items()}
     assert RS.main(["check", "--root", str(root), "--today", "2027-04-20"]) == 0
     assert RS.main(["import", "--root", str(root), "--today", "2027-04-20", "--apply", "--no-render"]) == 0

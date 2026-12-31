@@ -74,7 +74,7 @@ items:
   - {id: M.11.6, number: "11.6", level: 2, chapter: リスク管理, name: 見直しの頻度, key: management.risks.review, default: true}
   # 客先レビューの指摘の管理の仕方（PJ 計画書の第 4 部。オーナー指摘 111。2026-12-20）。一覧は成果物ごとのレビュー指摘表（Excel。DOC-P15）
   - {id: M.12, number: "12", level: 1, chapter: 客先レビューの指摘, name: 客先レビューの指摘}
-  - {id: M.12.1, number: "12.1", level: 2, chapter: 客先レビューの指摘, name: 管理する台帳と置き場所・ヘッダの欄と記載する項目・発注元とのやり取り, key: management.findings.ledger, default: true}
+  - {id: M.12.1, number: "12.1", level: 2, chapter: 客先レビューの指摘, name: 管理する台帳と置き場所・上の欄と記載する項目・発注元とのやり取り, key: management.findings.ledger, default: true}
   - {id: M.12.2, number: "12.2", level: 2, chapter: 客先レビューの指摘, name: 起票・回答と修正・客先の確認・完了の流れと連携の場, key: management.findings.flow, default: true}
   - {id: M.12.3, number: "12.3", level: 2, chapter: 客先レビューの指摘, name: 何をもって完了とするか（成果物の台帳の残りが 0 件）, key: management.findings.done, default: true}
   - {id: M.12.4, number: "12.4", level: 2, chapter: 客先レビューの指摘, name: WBS とのつながり, key: management.findings.wbs, default: true}

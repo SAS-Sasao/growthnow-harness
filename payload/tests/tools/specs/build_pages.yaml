@@ -1,0 +1,14 @@
+# tools/build_pages.py と、render が書く Pages に載せる社内向けの一覧の単体の仕様（内の輪）。試験は tests/tools/test_build_pages.py
+# 外の輪のシナリオは tests/tools/test_pm_team_flow.py のシナリオ 9
+target: tools/build_pages.py
+items:
+  - {id: BP-UT-01, scenario: 9, what: サイトが非公開と言えるのは、リポジトリの公開の範囲が private か internal で、かつ Pages のサイトの public が false のときだけ。API が答えないときは非公開と言わない}
+  - {id: BP-UT-02, scenario: 9, what: 非公開のサイトでだけ、一覧（_pages-internal.txt）にある社内向けの頁を main とプレビューに載せる。一覧に無い社内向けの頁・一覧そのもの・外を指す行は載せない}
+  - {id: BP-UT-03, scenario: 9, what: render が書く一覧は、社内向けで目録の pages が 出す の文書のファイルだけを並べる}
+  # 公開の守り（外の輪は features/byname.feature の「サイト全体を配信しない」。統括 2026-12-26）
+  - {id: BP-UT-04, scenario: 公開の守り, what: 参画者の表に名前のある人がいて、架空の印（meta.names が fictional）が無い・行だけにあるとき、または表が読めない・形が違うときに、その理由を返す。印があれば何も返さない}
+  - {id: BP-UT-05, scenario: 公開の守り, what: 印の無い確認依頼（PR）は、そのプレビューだけを外して知らせ、main とほかのプレビューは配信する}
+  - {id: BP-UT-06, scenario: 公開の守り, what: main に文書がまだ無ければ、main の参画者の表は見ない（出す名前が無い）}
+  - {id: BP-UT-07, scenario: 公開の守り, what: リポジトリが非公開でも、Pages のサイトが公開か、公開か分からないときは、印の無い名前があれば止め、直し方（印を足す・サイトを非公開にする・伏せ字にする）を出す。サイトが非公開と確かめられたときだけ配信する}
+  - {id: BP-UT-08, scenario: 公開の守り, what: 名前のある人が 1 人もいない案件（役割だけ・伏せ字だけ・0 件・表が無い）は、印が無くても止めない。条件は検査 PK6 と同じ関数。原本の docs/ ごと無いときは、名前があるか分からないので止める}
+  - {id: BP-UT-09, scenario: 公開の守り, what: 改版の記録の承認者・改版者・レビュー者に、参画者の表に無い名前が直に書いてあれば、印があっても表が空でも止める。改版の記録が読めないときも止める。理由に名前は出さない}

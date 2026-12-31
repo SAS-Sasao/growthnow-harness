@@ -48,8 +48,8 @@ def test_工程はフェーズの名前から推し_設計は基本と詳細に�
     assert W.kinds_of_name("設計") == ["基本設計", "詳細設計"]
     assert W.kinds_of_name("基本設計") == ["基本設計"]
     assert W.kinds_of_name("要件定義") == []
-    assert W.kinds_of_name("テスト") == ["結合テスト", "総合テスト"]
-    assert W.kinds_of_name("受入テスト") == []
+    assert W.kinds_of_name("テスト") == ["内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト"]   # 原本の工程（2026-12-25）
+    assert W.kinds_of_name("受入テスト") == ["受入テスト"]   # 受入テストも WBS の行を持つ（発注元の実施と開発側の支援）
     assert W.kinds_of_name("実装と単体テスト") == ["実装"]
     pk = W.phase_kinds(yaml.safe_load(PLAN))
     assert pk["基本設計"]["phase"] == pk["詳細設計"]["phase"] == "2"
@@ -62,6 +62,7 @@ def test_工程はフェーズの名前から推し_設計は基本と詳細に�
 def test_基本設計は業務ごと_詳細設計と実装は_L3_が画面_L4_が機能名(tmp_path):
     """基本設計は 1 業務 1 行（業務ごとの基本設計書）。詳細設計は実装と同じ単位で、1 件ごとの詳細設計書と単体テスト仕様書（オーナー指摘 2026-12-20）。"""
     files = _biz_files()
+    files[XT_FILE] = XT_TEXT   # 外部結合の原本がある今の形（無い前の版の形は test_phase_cases）
     files["docs/01-requirements/04-plan/plan.yaml"] = PLAN
     root = make(tmp_path, files)
     rows, split, sizes = W.proposals(root, _plan(root), W.load(root / W.CATALOG), "design")
@@ -86,7 +87,8 @@ def test_基本設計は業務ごと_詳細設計と実装は_L3_が画面_L4_�
     assert by["dd:ER:BP-01"]["deliverable"] == "物理 ER 図（受注）" and by["dd:ER:BP-01"]["task"] == "データ（受注）"
     assert by["dd:DDL"]["deliverable"] == "DDL（表の作成の文）" and by["dd:DDL"]["phase"] == by["dd:EN-001"]["phase"]
     assert "bd:DOC-D17" in by and "bd:DOC-D19" not in by                            # テーブル一覧は詳細設計（物理 ER 図の行）
-    assert by["it:IT-01:P1"]["task"] == "注文から出荷指示まで" and by["it:IT-01:P1"]["deliverable"] == "与信の内"
+    # 外部結合の原本がある案件では、結合テストの原本のシナリオは外部 IF（IF-01）を通っても内部結合テストの行（外の相手は模擬。決め 2026-12-25）
+    assert by["it:IT-01:P1"]["task"] == "注文から出荷指示まで" and by["it:IT-01:P1"]["deliverable"] == "与信の内" and "xt:IT-01:P1" not in by
     # 業務は基本設計書と同じ分け方（マスタは画面ごと）。ログインとメニューの画面は共通
     assert by["impl:FN-004"]["scope"] == "医療機関マスタ" and by["impl:SC-01"]["scope"] == "共通"
     assert by["impl:SC-03"]["deliverable"] == "画面の表示と入力"
@@ -192,3 +194,92 @@ def test_総合テストの名前は観点と要件の_label_が先_問いの文
     m = wbs_sheet.model(plan)
     l5 = [r for sh in m["sheets"] for r in sh["rows"] if r["level"] == 5 and r.get("L5") == "誤りを登録の前に止める"]
     assert l5 and l5[0]["L5_full"] == "誤りの注文を登録の前に止められるか"
+
+
+def test_大日程に置くフェーズの無い工程の行は_黙って落とさず知らせる(tmp_path, capsys):
+    """第 1 階層に内部結合テストはあるが外部結合テストが無いと、外部結合テストの原本のシナリオの行は置く所が無い。黙って落とさず数を出す（独立レビュー F9）。"""
+    root = _level_case(tmp_path)
+    text = (root / W.PLAN).read_text(encoding="utf-8").replace("label: テスト,", "label: 内部結合テスト,")
+    (root / W.PLAN).write_text(text, encoding="utf-8")
+    assert W.run(root, "design", False) == 0
+    out = capsys.readouterr().out
+    assert "外部結合テスト" in out and "置くフェーズが無い" in out, out
+
+
+def test_前の版の_it_の行は_外部_IF_を通るシナリオなら_xt_の行と同じとみなし_key_を直す():
+    """切り直しの前に from-design --write を回しても、前の版の it: の行と新しい xt: の行が二重にならない（独立レビュー S1）。"""
+    old = {"key": "it:IT-01:P1", "from": "設計", "phase": "4", "area": "アプリ", "scope": "受注", "task": "注文から出荷指示まで", "deliverable": "与信の内"}
+    new = {**old, "key": "xt:IT-01:P1"}
+    d = W.diff({"wbs": {"items": [old]}}, [new], "design")
+    assert not d["add"] and not d["gone"] and d["rekey"] == [(old, new)]
+
+
+def test_古い名前の工程の対応と作業の段も効く():
+    plan = yaml.safe_load(PLAN)
+    plan["wbs"]["phase_kinds"] = {"4": ["結合テスト", "総合テスト"]}
+    plan["wbs"]["kind_steps"] = {"結合テスト": ["準備", "実施"]}
+    pk = W.phase_kinds(plan)
+    assert pk[W.INNER]["phase"] == pk[W.OUTER]["phase"] == "4" and "総合テスト" in pk
+    assert W.kind_steps(plan, W.INNER)[0] == ["準備", "実施"] and W.kind_steps(plan, W.OUTER)[0] == ["準備", "実施"]
+
+
+# ── テストの段の原本（決め 2026-12-25）: 外部結合の行は external-tests.yaml、総合の行は system-tests.yaml から起こす ──
+XT_FILE = "docs/02-design/06-tests/external-tests.yaml"
+ST_FILE = "docs/02-design/06-tests/system-tests.yaml"
+XT_TEXT = """
+meta: {title: 外部結合テスト}
+items:
+  - id: XT-01
+    name: 倉庫出荷指示の送信
+    interfaces: [IF-01]
+    fn: [FN-003]
+    patterns:
+      - {id: P1, name: 1 時間分を送る, aspect: 正常, steps: [毎時 0 分の送信を待つ], expected: [相手の取り込みの記録が 5 行]}
+      - {id: P2, name: 置き場が満杯, aspect: 相手の異常, steps: [相手の置き場を満杯にする], expected: [5 分後に送り直す]}
+"""
+ST_TEXT = """
+meta: {title: 総合テスト}
+items:
+  - id: ST-01
+    name: 電話の注文から出荷まで
+    processes: [BP-01]
+    patterns:
+      - id: P1
+        name: 与信の内の注文が出荷まで進む
+        outcomes: [BP-01#OC-1]
+        steps:
+          - {flow: BP-01-S01, who: SH-02, step: 受注を登録する, expected: [受注が確定]}
+"""
+
+
+def _level_case(tmp_path, xt=True, st=True):
+    files = dict(DESIGN)
+    files["docs/01-requirements/04-plan/plan.yaml"] = PLAN
+    if xt:
+        files[XT_FILE] = XT_TEXT
+    if st:
+        files[ST_FILE] = ST_TEXT
+    return make(tmp_path, files)
+
+
+def test_段の原本_外部結合の行は外部結合テストの原本から_結合テストの原本は外部_IF_があっても内部結合(tmp_path):
+    root = _level_case(tmp_path)
+    rows, _, sizes = W.proposals(root, _plan(root), W.load(root / W.CATALOG), "design")
+    by = {r["key"]: r for r in rows}
+    assert by["it:IT-01:P1"]["task"] == "注文から出荷指示まで"                  # 外部 IF を持つ IT も内部結合（外の相手は模擬）
+    assert "xt:IT-01:P1" not in by
+    assert by["xt:XT-01:P1"]["task"] == "倉庫出荷指示の送信" and by["xt:XT-01:P1"]["deliverable"] == "1 時間分を送る"
+    assert by["xt:XT-01:P2"]["deliverable"] == "置き場が満杯"
+    assert W.scenario_levels(root) == {"IT-01": W.INNER, "XT-01": W.OUTER, "ST-01": "総合テスト"}
+    assert sizes["外部結合テストのシナリオ"] == 1 and sizes["総合テストのシナリオ"] == 1
+
+
+def test_段の原本_総合の行は総合テストの原本から_無ければ全体テスト計画の観点から(tmp_path):
+    root = _level_case(tmp_path)
+    rows, _, _ = W.proposals(root, _plan(root), W.load(root / W.CATALOG), "design")
+    st = [r for r in rows if r["key"].startswith("st:")]
+    assert [(r["key"], r["task"], r["deliverable"]) for r in st] == [("st:ST-01:P1", "電話の注文から出荷まで", "与信の内の注文が出荷まで進む")]
+    (tmp_path / "old").mkdir()
+    old = _level_case(tmp_path / "old", st=False)
+    rows, _, _ = W.proposals(old, _plan(old), W.load(old / W.CATALOG), "design")
+    assert not any(r["key"].startswith("st:ST-") for r in rows)                # 原本が無ければ前のとおり観点から（観点が無ければ行も無い）

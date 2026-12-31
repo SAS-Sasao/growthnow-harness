@@ -33,11 +33,10 @@ import re
 import shutil
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import lead_authority as LA  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import wbs_plan as WP  # noqa: E402
 import wbs_sheet as WS  # noqa: E402
 

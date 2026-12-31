@@ -120,6 +120,17 @@ def test_知らない項目と段の名前の無い行はエラー_標準の段�
     assert any(lv == "warn" and "結合テスト が無い" in m for lv, _, m in _codes("test", t))
 
 
+def test_結合テストの段は_内部結合と外部結合に分けて書いてもよい():
+    """テストの段を内部結合テストと外部結合テストに分けた計画は、結合テストの段の欠けとして警告しない（2026-12-25）。"""
+    t = copy.deepcopy(TEST)
+    it = next(x for x in t["levels"] if x["name"] == "結合テスト")
+    t["levels"] = [x for x in t["levels"] if x["name"] != "結合テスト"] + [{**it, "name": "内部結合テスト", "pairs_with": "詳細設計"},
+                                                                       {**it, "name": "外部結合テスト", "pairs_with": "基本設計"}]
+    assert not any("結合テスト が無い" in m or "結合テスト・" in m for _, _, m in _codes("test", t))
+    t["levels"] = [x for x in t["levels"] if x["name"] != "外部結合テスト"]   # 片方だけなら、無い方を言う
+    assert any(lv == "warn" and "外部結合テスト が無い" in m for lv, _, m in _codes("test", t))
+
+
 def test_品質の目標の数値は根拠か仮が要る():
     t = copy.deepcopy(TEST)
     t["quality"]["targets"][0]["status"] = ""
@@ -336,7 +347,7 @@ def _case(tmp_path):
 
 @pytest.mark.parametrize("tmpl,checklist,fig_shape", [("t01.yaml", "test-plan.yaml", "V 字の工程"),
                                                       ("p03.yaml", "migration-plan.yaml", "判断の時刻")])
-def test_スライドは崩れず_記載事項を残り_0_で受け持ち_文の無い枚が無い(tmp_path, tmpl, checklist, fig_shape):
+def test_スライドは崩れず_記載事項を残り_0_で受け持ち_文の無い枚は要点の文を待つ続きの枚だけ(tmp_path, tmpl, checklist, fig_shape):
     pytest.importorskip("pptx")
     import render_slides as rs
     from pptx import Presentation
@@ -345,7 +356,7 @@ def test_スライドは崩れず_記載事項を残り_0_で受け持ち_文の
     assert res["issues"] == [], res["issues"][:3]
     assert res["coverage"][checklist]["missing"] == []
     prs = Presentation(res["path"])
-    assert rs.toc_mismatches(prs) == [] and rs.bare_slides(prs) == []
+    assert rs.toc_mismatches(prs) == [] and {w["slide"] for w in rs.bare_slides(prs)} <= {n for n, _ in res["points"]["empty"]}
     names = {sh.name.split(":")[0] for s in prs.slides for sh in s.shapes}
     assert fig_shape in names
     texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)

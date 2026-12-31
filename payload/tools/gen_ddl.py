@@ -19,10 +19,9 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import data_std  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 

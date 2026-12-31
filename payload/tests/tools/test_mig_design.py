@@ -304,7 +304,7 @@ def test_スライドは崩れず_記載事項を残り_0_で受け持ち_移行
     assert res["issues"] == [], res["issues"][:3]
     assert res["coverage"]["migration-design.yaml"]["missing"] == []
     prs = Presentation(res["path"])
-    assert rs.toc_mismatches(prs) == [] and rs.bare_slides(prs) == []
+    assert rs.toc_mismatches(prs) == [] and {w["slide"] for w in rs.bare_slides(prs)} <= {n for n, _ in res["points"]["empty"]}
     names = {sh.name.split(":")[0] for s in prs.slides for sh in s.shapes}
     assert {"移行ツールの段", "照合のツール"} <= names
     texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)

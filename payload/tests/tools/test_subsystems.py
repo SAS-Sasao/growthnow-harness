@@ -9,6 +9,7 @@ import subsystems as SS
 import yaml
 
 CATALOG = pathlib.Path(__file__).resolve().parents[2] / "docs/documents.yaml"
+LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
 BR = """
 meta: {title: 業務要件, renders_to: [{doc: DOC-R01, part: "3"}]}
@@ -85,7 +86,7 @@ def make(tmp: pathlib.Path, *, arch: str = ARCH, fr: str | None = None, word: bo
         "project.yaml": "project: {name: 試しの案件, business: main}\n",
         "docs/documents.yaml": CATALOG.read_text(encoding="utf-8").replace("formats: [html, pptx, xlsx]", "formats: [html, docx, xlsx]")
         .replace("formats: [html, pptx]", "formats: [html, docx]") if word else CATALOG.read_text(encoding="utf-8"),
-        "docs/lists.yaml": (CATALOG.parent / "lists.yaml").read_text(encoding="utf-8"),
+        "docs/lists.yaml": LISTS.read_text(encoding="utf-8"),
         "docs/01-requirements/02-business/business-requirements.yaml": BR,
         "docs/01-requirements/02-business/stakeholders.yaml": "items: [{id: SH-01, role: 営業事務}, {id: SH-02, role: 経理}]\n",
         "docs/01-requirements/03-system/functional-requirements.yaml": assigned(FR) if fr is None else fr,
@@ -225,7 +226,8 @@ def test_スライドは版ごとに作り_崩れ0_全体の版を参照する�
     assert any("受注の範囲" in t for t in sub) and any("共通の部分は全体の版を見る" in t for t in sub)
     for t_ in ("この文書について", "この文書の位置づけ", "改版履歴"):
         assert any(t_ in t for t in sub[:6]), t_   # 表紙の後ろの枚（分けた版にも付く）
-    assert any("サブシステム別" in t and "要件定義のフェーズの成果物" in t for t in sub[:6])   # 関連の図: 全体の版の右隣の列
+    pos = next(t for t in sub[:6] if "この文書の位置づけ" in t).replace("\x0b", "")
+    assert "太い枠は、この文書（サブシステム別の版）を含める「システム要件定義書 全体」の箱。" in pos   # 関連の図: 全体の版の箱に含める
     assert any("0. このサブシステムの範囲" in t and "1. 機能要件" in t for t in sub)   # 前に足す章は 0（後ろの章は分けない版と同じ番号）
     assert not any("技術スタックの案" in t and "件" in t for t in sub)   # 全体の版を参照する章の枚は出さない
     assert render.check(root, out) == []

@@ -31,7 +31,7 @@ CASES = {
     "ER 図の名前": (lambda: ER.wrap("医療機関ごとの締め日で請求する", 50, 11), "請求"),
     "構成の図の箱": (lambda: R.wrap("関係する案件の持ち主", 4, 3), "持ち主"),
     "機能仕様の処理の流れの図": (lambda: FD._flow_wrap("取引先マスタの登録を依頼する", 11, 50), "マスタ"),
-    "状態の表の列の見出し": (lambda: RS._st_head_name("営業の担当者の承認", 40), "担当者"),
+    "状態の表の列の見出し": (lambda: RS._st_head_name("情報システム部の担当", 50), "システム"),
 }
 
 
@@ -74,12 +74,12 @@ NOT_FOLDING = {   # 名前に wrap があるか、幅を測って切り出すが
     "data_model.py:_wrap": "diagrams.wrap を呼ぶ",
     "design_books.py:_wrapped_lines": "行の数の見積もり。折る位置を決めない",
     "diagrams.py:svg_wrap": "SVG の外枠を付ける（文の折り返しではない）",
+    "diagrams.py:Fig.wrap": "図の部品を SVG の外枠で包む（文の折り返しではない）",
     "doc_layout.py:grow_wrapped_rows": "行の高さを決める（折る位置を決めない）",
     "doc_layout.py:text_lines": "描き手（Excel）の行の数の見積もり。折る位置を決めない",
     "doc_map_grid.py:wrap": "成果物の名前は文節の区切りが無い長い複合名詞で、語の辞書（WORDS）で切れ目を選ぶ",
     "doc_map_grid.py:_balance": "doc_map_grid.wrap の中（語の切れ目で行の長さをそろえる）",
     "doc_map_grid.py:_nice": "doc_map_grid.wrap の中（切れ目を選び直す）",
-    "system_flow.py:_wrap": "render_slides.wrap_lines を呼ぶ",
 }
 
 
@@ -103,16 +103,18 @@ def _folds(fn) -> bool:
 
 
 def homegrown(source: str, file: str) -> list[str]:
-    """line_breaks を通さずに文を折っていそうな関数（"ファイル:関数"）。"""
+    """line_breaks を通さずに文を折っていそうな関数（"ファイル:関数"。メソッドは "ファイル:クラス.関数"）。"""
     out = []
-    for fn in ast.walk(ast.parse(source)):
+    tree = ast.parse(source)
+    owner = {f: f"{c.name}." for c in ast.walk(tree) if isinstance(c, ast.ClassDef) for f in c.body}   # 同じ名前の関数とメソッドを混ぜない
+    for fn in ast.walk(tree):
         if not (isinstance(fn, ast.FunctionDef) and _folds(fn)):
             continue
         calls = [n for n in ast.walk(fn) if isinstance(n, ast.Call)]
         shared = any(isinstance(c.func, ast.Attribute) and isinstance(c.func.value, ast.Name) and c.func.value.id in ("LB", "line_breaks")
                      or _name(c) in DELEGATES for c in calls)
         if not shared:
-            out.append(f"{file}:{fn.name}")
+            out.append(f"{file}:{owner.get(fn, '')}{fn.name}")
     return out
 
 

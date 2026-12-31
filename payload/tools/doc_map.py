@@ -23,12 +23,10 @@
 """
 from __future__ import annotations
 
-import functools
 import pathlib
 import re
 import unicodedata
 
-import line_breaks as LB
 import tailor
 
 CROSS = "横断"
@@ -98,7 +96,7 @@ def wrap(s: str, width: float, pt: float) -> list[str]:
         w += tw
     if cur.strip():
         out.append(cur.rstrip())
-    return LB.mend(str(s), out, width, functools.partial(text_w, pt=pt), f"doc_map:{pt}") or [""]
+    return out or [""]
 
 
 # ---------------------------------------------------------------- 目録から

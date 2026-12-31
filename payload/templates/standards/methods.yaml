@@ -8759,3 +8759,4 @@ no_method:
 - {target_kind: check, target: OM8, category: 汎用版の作りの決め, ref: 利用者の画面が操作マニュアルに載っているかを画面一覧と照らす（後でやること 225）}
 - {target_kind: check, target: DU1, category: 汎用版の作りの決め, ref: 作る時期の来ていない文書を「無い」と言わない（後でやること 378）}
 - {target_kind: check, target: Y7, category: 内部の整合, ref: 前の版の道具が原本の yes・no のキーを書き換えて保存した跡を知らせる（docs/changes/2026-12-25-yaml-bool-keys.md）}
+- {target_kind: check, target: D14.線, category: 汎用版の作りの決め, ref: ER 図の箱を道具が並べた結果に残った線の交わりを数で知らせる（docs/changes/2026-12-31-er-diagrams.md）}

@@ -19,6 +19,7 @@ TABLE_LEADS = {
     "relations": "エンティティどうしの関連と多重度を、全部の主題領域について 1 本 1 行で示す。図は、主題領域ごとの論理 ER 図のシートにある。",
     "tables": "テーブルを主題領域の順に並べ、列の数・主キー・外部キーの参照先を示す。図は、主題領域ごとの物理 ER 図のシートにある。",
 }
+SPARE = 60   # 表の右の、幅の狭い列の数。Excel は列の境で頁を分けるので、図の右の端がかかる列を狭くして、図を切らない
 NONE = "外部キーで直接つながるテーブルは無い。"
 
 
@@ -95,8 +96,8 @@ def page_setup(ws, scale: int, paper: str) -> None:
     ws.page_setup.scale = scale
     ws.page_setup.orientation = "landscape"
     ws.page_setup.paperSize = ws.PAPERSIZE_A4 if paper == "A4" else ws.PAPERSIZE_A3
-    for side in ("left", "right", "top", "bottom"):
-        setattr(ws.page_margins, side, 0.5)
+    for side, inch in (("left", 0.3), ("right", 0.3), ("top", 0.5), ("bottom", 0.5)):
+        setattr(ws.page_margins, side, inch)
 
 
 def _sheet(bk, name: str, lead: str, pages: list[ER.Page], cols: list, rows: list[list], note: str, base: str, empty: str = "") -> None:
@@ -111,6 +112,8 @@ def _sheet(bk, name: str, lead: str, pages: list[ER.Page], cols: list, rows: lis
     n = len(cols)
     for j, (_, w, _) in enumerate(cols, 1):
         ws.column_dimensions[get_column_letter(j)].width = w
+    for j in range(n + 1, n + 1 + SPARE):
+        ws.column_dimensions[get_column_letter(j)].width = 4
     ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=n)
     bk._lead(ws, lead, n)
     ws.row_dimensions[1].height, ws.row_dimensions[3].height = 24.0, 8.0

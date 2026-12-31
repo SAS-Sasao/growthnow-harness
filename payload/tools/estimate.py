@@ -392,7 +392,7 @@ def costs_shown(rows: list) -> list:
             elif k == "amount" and c.get("currency") != "USD" and num(v) is not None:
                 out[k] = sen_yen(num(v))
             elif k == "monthly":
-                out[k] = sen_text(v)
+                out["monthly_sen"] = sen_text(v)
             else:
                 out[k] = v
         return out

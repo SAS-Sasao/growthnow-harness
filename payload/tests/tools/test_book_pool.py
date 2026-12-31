@@ -105,7 +105,7 @@ def test_冊どうしで_覚えた値が混ざらない():
 
 
 @needs_fork
-def test_途中で落ちた冊と残りは_1_本でやり直す():
+def test_途中で落ちた冊と残りは_1_本でやり直し_そう知らせる(capfd):
     """メモリーが足りずに OS が処理を止めたとき（SIGKILL）も、答えがそろう。"""
     me, redone = os.getpid(), []
 
@@ -117,6 +117,7 @@ def test_途中で落ちた冊と残りは_1_本でやり直す():
         return n
     assert BP.run(work, range(6), 2) == list(range(6))
     assert 1 in redone and len(redone) >= 2
+    assert "1 本でやり直す" in capfd.readouterr().err
 
 
 @needs_fork

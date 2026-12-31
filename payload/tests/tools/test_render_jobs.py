@@ -15,11 +15,11 @@ needs_fork = pytest.mark.skipif(not BP.sys.platform.startswith("linux"), reason=
 
 
 def plain(tmp):
-    """様式の Word・Excel・決定の記録・内部の問合せ・WBS を持つ案件。"""
-    return test_render.make(tmp, {
+    """スライド・決定の記録・内部の問合せ・WBS を持つ案件。成果物定義書のスライドは枚が多いので作らない。"""
+    root = test_render.make(tmp, {
         **test_render.FILES,
         "docs/01-requirements/shared/inquiries.yaml": test_render.FILES["docs/01-requirements/shared/inquiries.yaml"]
-        + "          - {id: INQ-002, question: 単価の扱いは？, status: 下書き, internal: true}\n",
+        .rstrip() + "\n          - {id: INQ-002, question: 単価の扱いは？, status: 下書き, answer_by: 内部}\n",
         "docs/00-project/plan.yaml": """
             meta: {title: 計画}
             phases: [{id: PH-1, name: 要件定義, start: 2027-04-01, end: 2027-05-31}]
@@ -27,7 +27,10 @@ def plain(tmp):
               items:
                 - {id: W-1, phase: 要件定義, area: 業務, work: 業務要件, task: 聞き取り, start: 2027-04-01, end: 2027-04-09}
         """,
-    })
+    }, word=False)
+    cat = root / "docs/documents.yaml"
+    cat.write_text(cat.read_text(encoding="utf-8").replace("formats: [pptx]", "formats: [html]"), encoding="utf-8")
+    return root
 
 
 def split(tmp):
@@ -60,13 +63,21 @@ def told(res: dict, out: pathlib.Path) -> str:
 def test_並べて作っても_できる物と知らせは_1_本のときと同じ(tmp_path, monkeypatch, make):
     root = make(tmp_path)
     monkeypatch.setattr(BP, "alone", lambda: True)
-    asked, run = [], BP.run
-    monkeypatch.setattr(BP, "run", lambda work, items, jobs, **k: asked.append((jobs, len(items))) or run(work, items, jobs, **k))
+    asked, run, here = [], BP.run, []
+
+    def watched(work, items, jobs, **k):
+        """本数と、枝分かれせずにこの処理で作った冊を残す（並べたのに答えを渡せないと、黙ってこの処理でやり直す）。"""
+        asked.append((jobs, len(items)))
+        return run(lambda x: here.append((jobs, x[0]["id"])) or work(x), items, jobs, **k)
+    monkeypatch.setattr(BP, "run", watched)
     monkeypatch.setenv(BP.ENV, "1")
     one = render.render(root, tmp_path / "one", today=DAY)
     monkeypatch.setenv(BP.ENV, "3")
     three = render.render(root, tmp_path / "three", today=DAY)
     assert [j for j, _ in asked] == [1, 3] and asked[0][1] == asked[1][1] > 3
+    assert [x for x in here if x[0] == 3] == [] and not [e for e in one["errors"] if "作れなかった" in e]
+    if make is plain:
+        assert [d for d, r in one["slide_results"].items() if r["slides"]] and [p for p in (tmp_path / "one").rglob("_*内部問合せ一覧.xlsx")]
     a, b = tree(tmp_path / "one"), tree(tmp_path / "three")
     assert list(a) == list(b) and [k for k in a if a[k] != b[k]] == []
     assert told(one, tmp_path / "one") == told(three, tmp_path / "three")

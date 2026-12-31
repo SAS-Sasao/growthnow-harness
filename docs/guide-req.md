@@ -1,6 +1,12 @@
 # 要件定義チーム
 
-要件定義チームは、RFP・議事録・問合せの回答から、要件定義書一式を原本の YAML と人が読む成果物として作る。この頁は手順だけをまとめる。
+要件定義チーム（`/req-team`）は、RFP・議事録・問合せの回答から、要件定義書の一式を作る。
+
+**この頁で分かること**: 要件定義の始め方、できた文書の読み方と直し方、設計へ進む条件。
+
+- 中身は、原本（`docs/` の YAML）に 1 回だけ書く。人が読む文書は、道具が原本から作る
+- 文書を手で直したら、`/doc-import` で原本に戻す。戻さないと、次に作り直したときに消える
+- 答えの出ていない問合せがあっても、一覧に残して進む。文書がそろわなければ、設計チームは始まらない
 
 | 項目 | 内容 |
 |---|---|
@@ -158,7 +164,7 @@ uv run python tools/visual_check.py --changed-from main   # main から変わっ
 <details class="note" markdown="1">
 <summary>補足: PR の CI が見る範囲</summary>
 
-PR の CI（workflow `visual-check`）は、変わった `deliverables/` の文書だけを見る。見る側の道具（`visual_check`・文の改行・レイアウト・`render`・図）・`templates/`・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から `visual-check` を手で起動する。形式の組（xlsx・pptx と docx・html）ごとの job に分け、件数の多い xlsx はさらに 3 つに分けて同時に回し、結果は `visual-check` の job が 1 つにまとめて PR に書く。上限は組ごとに 60 分。最後まで回らなかった組は、書き込みのその組の所に「打ち切り」と出る。
+PR の CI（workflow `visual-check`）は、変わった `deliverables/` の文書だけを見る。見る側の道具（`visual_check`・文の改行・レイアウト・`render`・図）・`templates/`・workflow そのものが変わった PR は全部を見る。全部を見たいときは Actions から `visual-check` を手で起動する。形式の組（xlsx・pptx と docx・html）ごとの job に分け、件数の多い xlsx はさらに 2 つに分けて同時に回し、結果は `visual-check` の job が 1 つにまとめて PR に書く。上限は組ごとに 60 分。最後まで回らなかった組は、書き込みのその組の所に「打ち切り」と出る。
 
 </details>
 
@@ -342,6 +348,7 @@ uv run python bin/collect_feedback.py --all --json
 | `minutes/` | 議事録（.md・.txt・.docx・.pdf） |
 | `inquiries/` | 客先が回答を書いて返した問合せ一覧の Excel |
 | `review/` | [レビュー指摘表](#s-客先のレビュー指摘を取り込む) |
+| `wbs/` | 日付・状況・行を直した WBS の Excel（1 つだけ。[取り込み方](./guide-pj.md#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積)） |
 
 #### 手で直した文書を取り込む
 
@@ -428,11 +435,11 @@ uv run python tools/intake.py --apply --plan out/intake/plan.json   # 人が確�
 
 ## チームの構成図
 
-入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 16・Skill 9・hooks 9・道具 22。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+担当は 4 つの段で原本を書き、段 5 で図を足す。道具の検査と別の AI のレビューを通ると、PR が出る。人は PR を読み、問合せを客先に出す。
 
-<p class="fig"><a href="./img/team-req.svg"><img src="./img/team-req.svg" alt="要件定義チームの構成の図" style="width:100%;height:auto"></a></p>
+<p class="fig"><a href="./img/team-req.svg"><img src="./img/team-req.svg" alt="要件定義チームが、RFP などの入力から段ごとに原本を書き、検査とレビューを通して PR を出す流れの図" style="width:100%;height:auto"></a></p>
 
-色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+図をクリックすると原寸で開く。
 
 ## 入口のコマンド
 
@@ -449,10 +456,13 @@ uv run python tools/intake.py --apply --plan out/intake/plan.json   # 人が確�
 | 段 | 担当 | 出すもの（`docs/01-requirements/`） |
 |---|---|---|
 | 1 何を作るか | `req-elicitor`・`stakeholder-analyst`・`scope-analyst` | `00-input/`（RFP 項目・入力の整理）・`01-requests/`（要望・スコープと未決）・`shared/`（用語の候補・問合せ） |
-| 2 業務要件 | `biz-analyst` | `02-business/`（業務要件・業務フロー・ステークホルダー） |
+| 2 業務要件 | `biz-analyst`・`stakeholder-analyst`・`scope-analyst`・`doc-visualizer` | `02-business/`（業務要件・業務フロー・ステークホルダー） |
 | 3 システム要件 | `fr-analyst`・`nfr-analyst`・`system-architect`・`data-architect` | `03-system/`（機能要件・非機能要件・アーキテクチャ全体図・技術スタックの案・**データモデル（概念）**〈`data-model.yaml` → DOC-R04。data-architect は機能要件が書けてから〉） |
 | 4 計画 | `pm-planner`・`risk-manager`・`estimator`・`test-planner`・`migration-planner`・`infra-planner` | `04-plan/`（PJ 計画・課題とリスク・見積もり・全体テスト計画と総合テストの観点・移行計画・**インフラ方針**〈`infra-policy.yaml` → インフラ方針書 DOC-I01〉） |
-| レビュー | `req-reviewer`（観点ごとに採点） | 点と指摘。不合格なら 1 回だけ直して採点し直す |
+| 5 図解 | `doc-visualizer` | 章ごとの図とキャプション・生成した文書 |
+| レビュー | `req-reviewer`（観点ごとに採点。0.85 以上で合格） | 点と指摘。不合格なら 1 回だけ直して採点し直す |
+
+書いてよい場所・止める操作などの守り（hooks）は、どのチームも同じである（[hooks の一覧](./guide-ops.md#s-hooks-の一覧)）。
 
 ## 作る成果物
 
@@ -473,35 +483,34 @@ uv run python tools/intake.py --apply --plan out/intake/plan.json   # 人が確�
 
 ## 見本
 
-見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ `req/2026-12-19-medical-sales`、設計はブランチ `design/2026-12-21-first` にある。
+見本は、試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。HTML は[試しの案件のサイト](https://sas-sasao.github.io/growthnow-trial-app/)、ほかは GitHub のファイル画面で開く。
 
-| ID | 名前 | 見本（GitHub のファイル画面） |
+| ID | 名前 | 見本 |
 |---|---|---|
-| `DOC-X02` | 用語集 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/00-common/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86.html) |
-| `DOC-X03` | RFP 対応表 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/00-common/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8.html) |
-| `DOC-R01` | 業務要件定義書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) |
-| `DOC-R02` | システム要件定義書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) |
-| `DOC-R04` | データモデル（概念） | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.xlsx) |
-| `DOC-R11-IPA` | 非機能要求グレード 活用シート | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88_IPA%E6%A7%98%E5%BC%8F.xlsx) |
-| `DOC-R12` | ステークホルダー一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-R13` | 会議体一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/20-requirements/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-P11` | 問合せ一覧 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-P03` | 移行計画書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx) |
-| `DOC-T01` | 全体テスト計画書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/40-test/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/40-test/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.pptx) |
-| `DOC-T02` | 総合テスト観点表 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/40-test/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/40-test/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.xlsx) |
-| `DOC-I01` | インフラ方針書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx) |
+| `DOC-X02` | 用語集 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/00-%E5%85%B1%E9%80%9A/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86/DOC-X02_%E7%94%A8%E8%AA%9E%E9%9B%86.html) |
+| `DOC-X03` | RFP 対応表 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/00-%E5%85%B1%E9%80%9A/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8/DOC-X03_RFP%E5%AF%BE%E5%BF%9C%E8%A1%A8.html) |
+| `DOC-R01` | 業務要件定義書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) |
+| `DOC-R02` | システム要件定義書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8/DOC-R02_%E3%82%B7%E3%82%B9%E3%83%86%E3%83%A0%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.xlsx) |
+| `DOC-R04` | データモデル（概念） | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5/DOC-R04_%E3%83%87%E3%83%BC%E3%82%BF%E3%83%A2%E3%83%87%E3%83%AB_%E6%A6%82%E5%BF%B5.xlsx) |
+| `DOC-R11-IPA` | 非機能要求グレード 活用シート | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88/DOC-R11-IPA_%E9%9D%9E%E6%A9%9F%E8%83%BD%E8%A6%81%E6%B1%82%E3%82%B0%E3%83%AC%E3%83%BC%E3%83%89%E6%B4%BB%E7%94%A8%E3%82%B7%E3%83%BC%E3%83%88.xlsx) |
+| `DOC-R12` | ステークホルダー一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7/DOC-R12_%E3%82%B9%E3%83%86%E3%83%BC%E3%82%AF%E3%83%9B%E3%83%AB%E3%83%80%E3%83%BC%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-R13` | 会議体一覧 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7/DOC-R13_%E4%BC%9A%E8%AD%B0%E4%BD%93%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-P11` | 問合せ一覧 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-P03` | 移行計画書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/60-%E7%A7%BB%E8%A1%8C/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/60-%E7%A7%BB%E8%A1%8C/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P03_%E7%A7%BB%E8%A1%8C%E8%A8%88%E7%94%BB%E6%9B%B8.pptx) |
+| `DOC-T01` | 全体テスト計画書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/40-%E3%83%86%E3%82%B9%E3%83%88/40-%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/40-%E3%83%86%E3%82%B9%E3%83%88/40-%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-T01_%E5%85%A8%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E8%A8%88%E7%94%BB%E6%9B%B8.pptx) |
+| `DOC-T02` | 総合テスト観点表 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/40-%E3%83%86%E3%82%B9%E3%83%88/44-%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/40-%E3%83%86%E3%82%B9%E3%83%88/44-%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8/DOC-T02_%E7%B7%8F%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E8%A6%B3%E7%82%B9%E8%A1%A8.xlsx) |
+| `DOC-I01` | インフラ方針書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx) |
 
 ## 確かめていないこと
 
 - Mac の手元で Office を使った画像化（`tools/office_export.py` は Windows の Office を WSL から動かす形だけ。Mac では LibreOffice で描く）
 - 本物の Word・Excel の画像化は、試しの Word 1 つ・Excel 1 つでだけ確かめた
-- workflow `visual-check` の形式の組ごとの job と「打ち切り」の書き込みを GitHub の上で動かすこと（分ける前の 1 本の形は試しの案件の PR で動いた）
+- workflow `visual-check` が時間切れになったときの「打ち切り」の書き込み（組に分けて回す形は、試しの案件の CI で動いている）
 - 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか
 - 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合
 - 状態遷移図・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない
-- PJ の目標と運営（`project_goals`・`management`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）
-- 全体テスト計画・総合テストの観点・移行計画（`test-plan.yaml`・`migration-plan.yaml`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（要件の承認では Z1・Z3 のエラーになる）。V 字・移行の全体像・切り替えのタイムラインの図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）。テストの記載事項の一覧は共通フレーム 2013・ISO/IEC/IEEE 29119-3 と照合していない。品質の目標の数値の目安は持たない（案件で出典を書くか「仮」にする）
-- 見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る
+- V 字・移行の全体像・切り替えのタイムラインなどの図を、本物の PowerPoint で見ること（LibreOffice と Chromium では見た）
+- テストの記載事項の一覧と、共通フレーム 2013・ISO/IEC/IEEE 29119-3 との照合
 
 <details class="history" markdown="1">
 <summary>経緯（いつ、誰の指摘で決めたか）</summary>

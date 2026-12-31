@@ -1,6 +1,12 @@
 # 設計チーム
 
-設計チームは、要件の原本を読んで、技術スタックの確定・基本設計・詳細設計・テストの仕様・AI が読む設計書を作る。この頁は、手順と、問合せの回答が来たときの改訂の手順をまとめる。
+設計チーム（`/design-team`）は、要件定義の原本から、設計書とテストの仕様を作る。人が読む設計書と、AI が実装に使う設計書の両方ができる。
+
+**この頁で分かること**: 設計の始め方、承認のしかた、回答や議事録が来たときの直し方。
+
+- 要件定義の PR をマージした後に、「進めて」と打つと始まる
+- 設計ができたら、人が承認して仕様書を凍結する（実装が読む版を固定する）。凍結するまで、実装は始まらない
+- 凍結は、全部まとめてでも、機能のまとまり（feature）ごとでもよい
 
 | 項目 | 内容 |
 |---|---|
@@ -20,7 +26,7 @@
 
 | 見る点 | 内容 |
 |---|---|
-| いつ回すか | 要件定義が一通りできた後（`/pj --until design`）。回答・議事録が来たら改訂 |
+| いつ回すか | 要件定義が一通りできた後（「進めて」）。回答・議事録が来たら改訂 |
 | 次へ進む条件 | `spec_check --release spec` が通り、人が承認して仕様書を凍結する（タグ `spec/vN`） |
 | PM が判断する所 | 0.85 未満で残った観点・設計の未決・凍結の範囲（全部か feature ごとか）・WBS の行の削除と移動 |
 
@@ -28,13 +34,14 @@
 
 | やりたいこと | コマンド・操作 | この頁の節 |
 |---|---|---|
-| 設計を回す | `/pj --until design` | [設計](#s-設計) |
+| 設計を回す | 「進めて」（案件リード） | [設計](#s-設計) |
 | テストの抜けを確かめる | `test_trace.py --gaps`（手元） | [テストの抜けを確かめる](#s-テストの抜けを確かめる) |
 | 機能の守る原則を決める | `project.yaml` に業務の名前を書く | [機能ごとの守る原則を決める](#s-機能ごとの守る原則を決める) |
 | 仕様書を凍結する | Actions の `spec-release` | [仕様書の承認と凍結](#s-仕様書の承認と凍結) |
 | 一部の feature だけ凍結する | `spec-release` の入力 `features` | [仕様書の承認と凍結](#s-仕様書の承認と凍結) |
 | 回答・議事録を受けて直す | `/pj --mode 改訂 --input {ファイル}` | [2 回目以降（改訂）](#s-2-回目以降-改訂) |
 | 影響の範囲を調べる | `impact.py --ids FN-012`（手元） | [2 回目以降（改訂）](#s-2-回目以降-改訂) |
+| 追加開発の変更を承認する | Actions の「変更の承認」（`change-approve`） | [追加開発](#s-追加開発-合意した後の変更の要求) |
 | 特定の成果物の見た目を直す | `/doc-talk DOC-D01` | [要件定義チームの「文書の壁打ち」](./guide-req.md#s-文書の壁打ち-doc-talk) |
 
 ## 手順
@@ -45,19 +52,20 @@
 
 <div class="steps" markdown="1">
 
-1. `/pj --until design` を打つ。
-2. 途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。
-3. ドラフトの PR を読み、マージする。
+1. 要件定義の PR をマージした後に、「進めて」と打つ。
+2. WBS の仮の行の日付と担当を頼まれたら、割り振る。
+3. 途中で要件の直しが要ると分かったら、要件の原本を直す（か要件定義のリードに渡す）。
+4. ドラフトの PR を読む。まだマージしない。[仕様書の承認と凍結](#s-仕様書の承認と凍結)へ進む。
 
 </div>
 
 ```claude 案件のリポジトリ
-/pj --until design
+進めて
 ```
 
 <div class="auto" markdown="1">
 
-要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（[要件定義チーム](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認)）。読んだコミットは実行の記録（`docs/00-project/runs/*-design.yaml` の `read_versions.req`）に残る。設計に響く行は `impact.py` が前回読んだコミットからの差で出す。インフラ設計とテストの点検もこの中で行う（決まりは[成果物の形](./deliverable-specs.md#s-インフラ設計の原本)）。
+案件リードが、WBS に設計から後の仮の行を作り、設計チームを呼ぶ。設計チームは要件の原本をそのまま読み、入口で要件定義が一通りできているかを確かめる（[要件定義チーム](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認)）。読んだコミットは実行の記録（`docs/00-project/runs/*-design.yaml` の `read_versions.req`）に残る。設計に響く行は `impact.py` が前回読んだコミットからの差で出す。インフラ設計とテストの点検もこの中で行う（決まりは[成果物の形](./deliverable-specs.md#s-インフラ設計の原本)）。
 
 </div>
 
@@ -144,14 +152,14 @@
 
 ### 仕様書の承認と凍結
 
-<p class="scene" markdown="1">場面: 設計の PR がマージできる状態になった。</p>
+<p class="scene" markdown="1">場面: 設計の PR を読み終え、マージできる状態になった。</p>
 
 <div class="steps" markdown="1">
 
 1. 凍結の範囲（全部か feature ごとか）を決める。
-2. 手元で `spec_check.py --release spec` を回し、エラーを 0 件にする。高は直す。中は直すか、[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書いて人が承認する。
-3. 通ったら `--record-gate spec/vN` でゲートの記録を足し、PR で `main` に入れる。
-4. Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
+2. 設計の PR のブランチで `spec_check.py --release spec` を回し、エラーを 0 件にする。高は直す。中は直すか、[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書いて人が承認する。
+3. 通ったら `--record-gate spec/vN` でゲートの記録を足し、同じ PR に push してからマージする。記録の後に設計を直したら、2 からやり直す。
+4. PM と業務の担当の承認を受けて、Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
 5. 一部だけ先に凍結するときは、入力 `features` に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、凍結する feature（前の版の分を含む）に関わる指摘だけで止める。ほかの feature の指摘と PJ の管理（WBS・見積もりなど）の指摘は警告に下げる。手元では `spec_check.py --release spec --features sales/order` で先に確かめられる。
 
 </div>
@@ -171,11 +179,21 @@
 <details class="note" markdown="1">
 <summary>補足: ターミナルから打つコマンド</summary>
 
-```bash 案件のリポジトリ
-uv run python tools/spec_check.py --release spec                              # 承認の検査
-uv run python tools/spec_check.py --release spec --record-gate spec/v1        # 通ったらゲートの記録を足す
+```bash 案件のリポジトリ（設計の PR のブランチ）
+uv run python tools/spec_check.py --release spec
+uv run python tools/spec_check.py --release spec --record-gate spec/v1
+git add docs/00-project/gate-log.yaml
+git commit -m "docs: 設計の承認の記録（spec/v1）"
+git push origin HEAD
+```
+
+PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを見る。無いままマージすると、承認の記録が `main` に入らない。あれば「Ready for review」を押し、マージする。
+
+PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。
+
+```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1                                  # 全部を凍結
-gh workflow run spec-release -f version=1 -f features="order shipment"   # 受注と出荷だけ先に凍結
+gh workflow run spec-release -f version=1 -f features="sales/order sales/shipment"   # 受注と出荷だけ先に凍結
 gh workflow run spec-release -f version=2                                  # 残りを含めて全部を凍結
 ```
 
@@ -243,18 +261,19 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 
 ## チームの構成図
 
-入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 12・Skill 9・hooks 9・道具 16。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+段ごとに設計を書き、要件からの抜けと、実装できる細かさかを別の担当が確かめる。最後に人が承認し、実装が読む版を固定する。
 
-<p class="fig"><a href="./img/team-design.svg"><img src="./img/team-design.svg" alt="設計チームの構成の図" style="width:100%;height:auto"></a></p>
+<p class="fig"><a href="./img/team-design.svg"><img src="./img/team-design.svg" alt="設計チームが、要件の原本から段ごとに設計を書き、点検とレビューを通して、人の承認で凍結する流れの図" style="width:100%;height:auto"></a></p>
 
-色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+図をクリックすると原寸で開く。
 
 ## 入口のコマンド
 
 | コマンド | いつ | 備考 |
 |---|---|---|
-| `/pj --until design` | 初回 | 設計まで回す |
-| `/design-team` | 直接起動 | 設計チームを編成する。ふだんは `/pj` から |
+| 「進めて」 | 要件定義の後 | 案件リードが、入口の確かめ・WBS の仮の行・設計チームの順に回す |
+| `/pj`（範囲: 設計まで） | 案件の最初 | PJ 管理・要件定義から設計まで続けて回す |
+| `/design-team [--mode 初回 / 改訂 / 続き] [--limit 分]` | 設計チームだけを直に呼ぶ | WBS の仮の行は作らない |
 | `/pj --mode 改訂` | 改訂 | 回答・議事録が来たとき（下の「2 回目以降（改訂）」） |
 | `gh workflow run spec-release` | 承認 | 仕様書を凍結する |
 | `uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules` | 追加開発 | 変更の中身のファイルの雛形を作る |
@@ -262,12 +281,18 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 
 ## 段と担当
 
-段と担当の定義は Skill `/design-team`（`payload/.claude/skills/design-team/SKILL.md`）にある。この頁には写していない（確かめていない）。
+| 段 | 担当 | 出すもの |
+|---|---|---|
+| 1 方式と技術 | `system-architect`・`infra-planner` | 方式・確定した技術スタック・インフラ設計 |
+| 2 データと構造 | `data-architect`・`module-designer`・`interface-designer` | エンティティ・CRUD・モジュール・外部 IF・API |
+| 3 機能と画面 | `function-designer`・`ux-designer` | 機能・決定表・画面。先に `ux-designer` 1 人が画面の型ごとに 1 本を書き、共通の部品を決めてから、残りを並べて書く |
+| 4 仕様とテスト | `spec-writer`・`test-designer` → `spec-challenger` | シナリオ（Gherkin）・単体から総合までのテストの仕様。`spec-challenger` が抜けを探す |
+| 5 図解 | `doc-visualizer` | 章ごとの図・生成した文書 |
+| 6 要件からの抜けの点検 | `spec-challenger` | 要件ごとに当たる設計があるか（`tools/design_trace.py --gaps`） |
+| 7 実装できるかの点検 | `spec-challenger` | 機能ごとに、実装に要る決めがあるか（`tools/design_trace.py --impl`） |
+| レビュー | `design-reviewer`（観点ごとに採点。0.85 以上で合格） | データ・セキュリティ・テストのしやすさ・図と詳細・技術スタックと非機能・画面の揃い |
 
-| 担当 | 受け持ち |
-|---|---|
-| `system-architect` | 技術スタックの確定（[ハーネスの設計 7](./harness-design.md)） |
-| `infra-planner` | インフラ設計 |
+点検で見つかった抜けは、その段の担当が直す。書いてよい場所・止める操作などの守り（hooks）は、どのチームも同じである（[hooks の一覧](./guide-ops.md#s-hooks-の一覧)）。
 
 ## 作る成果物
 
@@ -297,32 +322,32 @@ uv run python tools/impact.py confirm "FN-012>specs/unit/main/rl-01.yaml" --by <
 
 ## 見本
 
-見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ `req/2026-12-19-medical-sales`、設計はブランチ `design/2026-12-21-first` にある。
+見本は、試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。HTML は[試しの案件のサイト](https://sas-sasao.github.io/growthnow-trial-app/)、ほかは GitHub のファイル画面で開く。
 
-| ID | 名前 | 見本（GitHub のファイル画面） |
+| ID | 名前 | 見本 |
 |---|---|---|
-| `DOC-D01` | 方式設計書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx) |
-| `DOC-D03` | 基本設計書（業務の一覧） | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8_%E6%A5%AD%E5%8B%99%E3%81%AE%E4%B8%80%E8%A6%A7.html) |
-| `DOC-D03` | 基本設計書（受注） | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/BP-01_%E5%8F%97%E6%B3%A8.xlsx) |
-| `DOC-D11` | 機能一覧 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-D13` | 画面一覧 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-D17` | エンティティ一覧 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-D18` | CRUD マトリックス | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.xlsx) |
-| `DOC-D19` | テーブル一覧 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.xlsx) |
-| `DOC-D21` | 機能詳細設計書（受注登録） | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E6%A9%9F%E8%83%BD%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/FN-001_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx) |
-| `DOC-D23` | 画面詳細設計書（受注登録） | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/30-design/%E7%94%BB%E9%9D%A2%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/SC-01_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx) |
-| `DOC-T03` | 結合テスト仕様書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/DOC-T03_%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx) |
-| `DOC-T04` | 単体テスト仕様書（受注登録） | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/40-test/%E5%8D%98%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/FN-001_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx) |
-| `DOC-I02` | インフラ設計書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx) |
+| `DOC-D01` | 方式設計書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D01_%E6%96%B9%E5%BC%8F%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx) |
+| `DOC-D03` | 基本設計書（業務の一覧） | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8_%E6%A5%AD%E5%8B%99%E3%81%AE%E4%B8%80%E8%A6%A7.html) |
+| `DOC-D03` | 基本設計書（受注） | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D03_%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88%E6%9B%B8/BP-01_%E5%8F%97%E6%B3%A8.xlsx) |
+| `DOC-D11` | 機能一覧 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7/DOC-D11_%E6%A9%9F%E8%83%BD%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-D13` | 画面一覧 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7/DOC-D13_%E7%94%BB%E9%9D%A2%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-D17` | エンティティ一覧 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7/DOC-D17_%E3%82%A8%E3%83%B3%E3%83%86%E3%82%A3%E3%83%86%E3%82%A3%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-D18` | CRUD マトリックス | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9/DOC-D18_CRUD%E3%83%9E%E3%83%88%E3%83%AA%E3%83%83%E3%82%AF%E3%82%B9.xlsx) |
+| `DOC-D19` | テーブル一覧 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/32-%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/32-%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7/DOC-D19_%E3%83%86%E3%83%BC%E3%83%96%E3%83%AB%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-D21` | 機能詳細設計書（受注登録） | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/32-%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88/DOC-D21_%E6%A9%9F%E8%83%BD%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/FN-001_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx) |
+| `DOC-D23` | 画面詳細設計書（受注登録） | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/32-%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88/DOC-D23_%E7%94%BB%E9%9D%A2%E8%A9%B3%E7%B4%B0%E8%A8%AD%E8%A8%88%E6%9B%B8/SC-01_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx) |
+| `DOC-T03` | 内部結合テスト仕様書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/40-%E3%83%86%E3%82%B9%E3%83%88/42-%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T03_%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T03_%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/40-%E3%83%86%E3%82%B9%E3%83%88/42-%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T03_%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T03_%E5%86%85%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx) |
+| `DOC-T08` | 外部結合テスト仕様書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/40-%E3%83%86%E3%82%B9%E3%83%88/43-%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T08_%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T08_%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/40-%E3%83%86%E3%82%B9%E3%83%88/43-%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88/DOC-T08_%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/DOC-T08_%E5%A4%96%E9%83%A8%E7%B5%90%E5%90%88%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8.xlsx) |
+| `DOC-T04` | 単体テスト仕様書（受注登録） | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/40-%E3%83%86%E3%82%B9%E3%83%88/41-%E5%8D%98%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88/DOC-T04_%E5%8D%98%E4%BD%93%E3%83%86%E3%82%B9%E3%83%88%E4%BB%95%E6%A7%98%E6%9B%B8/FN-001_%E5%8F%97%E6%B3%A8%E7%99%BB%E9%8C%B2%EF%BC%88%E5%96%B6%E6%A5%AD%E4%BA%8B%E5%8B%99%EF%BC%89.xlsx) |
+| `DOC-I02` | インフラ設計書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx) |
 
-上の表の ID のうち、`DOC-D21`・`DOC-D23`・`DOC-T04` は詳細設計書・単体テスト仕様書の 1 件の見本である。
+`DOC-D21`・`DOC-D23`・`DOC-T04` は、1 件 1 ファイルのうちの 1 つである。
 
 ## 確かめていないこと
 
+- 部分の凍結で、凍結する feature に関わる指摘を取りこぼさないか（`@FN` のタグからたどる）。`spec-release` で一部の feature を凍結すること自体は、試しの案件で 3 回動いた
+- 「進めて」から設計の凍結までを、1 つの案件で通して回すこと
 - 「変更の承認」（`change-approve`）を GitHub の上で起動すること（手元で、記録の中身と断る条件だけを試した）
-- `spec-release` の部分の凍結を GitHub の上で動かすこと（手元の仮のリポジトリでタグの積み上げだけ試した）。部分の凍結の範囲（`@FN` のタグからたどる）の取りこぼし
-- 設計チームの段と担当の表をこの頁に写していない（Skill の定義が正）
-- 見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る
 
 <details class="history" markdown="1">
 <summary>経緯（いつ、誰の指摘で決めたか）</summary>

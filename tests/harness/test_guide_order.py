@@ -8,7 +8,7 @@ ORDER = (
     "```claude 案件のリポジトリ\n進めて\n```",             # 案件リードが、入口の確かめ・WBS の仮の行・設計チームの順に回す
     "tools/spec_check.py --release spec",
     "tools/spec_check.py --release spec --record-gate spec/v1",
-    "gh pr merge",                                       # 記録まで入れてから、設計の PR を 1 本でマージする
+    "「Ready for review」を押し、マージする",                                       # 記録まで入れてから、設計の PR を 1 本でマージする
     "gh workflow run spec-release -f version=1",
 )
 

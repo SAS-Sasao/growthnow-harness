@@ -49,11 +49,16 @@ def test_途中まで入った一覧から始めても_番号が続く():
     assert [fast.add(v) for v in rest] == [plain.add(v) for v in rest] and list(fast) == list(plain)
 
 
-def test_入れた後に書き換えた物は_別の体裁として入る():
-    fast, f = SI.StyleIndex(), Font(name="A", sz=11)
-    assert fast.add(f) == 0
-    f.b = True
-    assert fast.add(f) == 1
+def test_入れた後に書き換えた物の番号も_openpyxl_の一覧と同じ():
+    """openpyxl の一覧は、入れた後に書き換えた物の番号を約束しない（起動ごとに変わるハッシュの並びで 0 か 1 になる）。
+    どちらになっても openpyxl と同じになることだけを見る。"""
+    got = []
+    for index in (IndexedList(), SI.StyleIndex()):
+        f = Font(name="A", sz=11)
+        first = index.add(f)
+        f.b = True
+        got.append((first, index.add(f), len(index)))
+    assert got[0] == got[1] and got[0][0] == 0
 
 
 def test_新しいブックは_体裁の一覧が全部_速い探し方になる():

@@ -24,7 +24,7 @@ def _style_key(v) -> tuple:
 class StyleIndex(IndexedList):
     """ブックの体裁の一覧。並びと番号は openpyxl の一覧のまま、同じ中身を 2 度目から早く見つける。
     openpyxl はセルに体裁を入れるたびに中身を文字に直して 2 回ずつ比べ、Excel を作る時間の半分を使っていた。
-    中身は毎回見るので、入れた後に書き換えた物を取り違えない。"""
+    入れた体裁は書き換えない（変えたいときは新しく作る）。書き換えた物の番号は、openpyxl の一覧でも決まらない。"""
 
     def __init__(self, iterable=None):
         super().__init__(iterable)

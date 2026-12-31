@@ -6998,7 +6998,7 @@ def draw_states(slide, sh, x0, y0):
     def at(p):
         return x0 + Inches(p[0]), y0 + Inches(p[1])
     for ln in sh["lines"]:
-        name = f"遷移:{ln['from']}→{ln['to']}" if ln["count"] or ln["to"] == "終わり" or sh["kind"] == "overview" else f"入口→{ln['to']}"
+        name = f"遷移:{ln['from']}→{ln['to']}" if ln["count"] or ln.get("arrival") or ln["to"] == "終わり" or sh["kind"] == "overview" else f"入口→{ln['to']}"
         _state_line(slide, [at(p) for p in ln["pts"]], ln["main"], name)
     for b in sh["boxes"]:
         x, y = at((b["x"], b["y"]))

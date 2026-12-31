@@ -335,3 +335,19 @@ def test_参画者の表にあるチームの名前は_担当として出せる(
     report(root)
     assert PC.build({"phases": C.read(root, PC.FILE)}, DOC, tmp_path / "x.xlsx", root=root) == []
     assert any("|要件定義チーム|" in x for x in lines(sheet(load_workbook(tmp_path / "x.xlsx"))))
+
+
+def test_業務の言葉は_案件が許せば出せ_ほかの社内の値は止まったまま(root, tmp_path):
+    """販売管理では、単価・粗利・原価が業務の言葉として問合せに出る。初めは止め、案件が tailoring の words の allow で許す。"""
+    C.write(root, PC.INQUIRIES, {"items": [{**INQ["items"][0], "question": "商品の単価の端数は、切り捨てますか？"}]})
+    report(root)
+    build_ = lambda: PC.build({"phases": C.read(root, PC.FILE)}, DOC, tmp_path / "x.xlsx", root=root)   # noqa: E731
+    warn = build_()
+    assert len(warn) == 1 and "単価" in warn[0] and "tailoring.yaml" in warn[0] and "allow" in warn[0]
+    t = C.read(root, "docs/00-project/tailoring.yaml") if (root / "docs/00-project/tailoring.yaml").exists() else {"items": []}
+    C.write(root, "docs/00-project/tailoring.yaml", {**t, "words": {"allow": ["商品の単価"]}})
+    assert build_() == [] and any("商品の単価の端数" in x.replace("\n", "") for x in lines(sheet(load_workbook(tmp_path / "x.xlsx"))))
+    d = C.read(root, PC.FILE)
+    d["reports"][0]["lessons"] = [{"what": "担当の単価が上がった", "cause": "あ", "fix": "い", "start": "う"}]
+    C.write(root, PC.FILE, d)
+    assert len(build_()) == 1

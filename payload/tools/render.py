@@ -128,6 +128,9 @@ LABELS = {
     "deliverables": "成果物", "milestones": "マイルストーン", "quality": "品質", "subject": "状態を持つ単位",
     "deliverable": "成果物", "cadence": "頻度", "members": "出る人", "minutes": "議事録", "reviews": "レビュー",
     "from_candidate": "元の候補", "from_check": "点検の項目", "alternatives": "代案", "no": "番号",
+    # 機能要件の守る原則（tools/function_anchor.py）
+    "gap": "足りないテスト", "main_br": "主の業務要件", "number": "番号", "principle": "原則の番号", "principle_checks": "原則の確かめ方",
+    "principles_retired": "やめた原則",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
     "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",

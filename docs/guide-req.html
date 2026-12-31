@@ -227,11 +227,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-要件定義チーム">要件定義チーム</h1>
-<p>要件定義チーム（<code class="cc nw">/req-team</code>）は、RFP・議事録・問合せの回答から、要件定義書一式を作る。中身は原本の YAML に書き、人が読む文書は道具が原本から作る。</p>
+<p>要件定義チーム（<code class="cc nw">/req-team</code>）は、RFP・議事録・問合せの回答から、要件定義書の一式を作る。</p>
+<p><strong>この頁で分かること</strong>: 要件定義の始め方、できた文書の読み方と直し方、設計へ進む条件。</p>
 <ul>
-<li>直すのは原本である。文書を手で直したら <code class="cc nw">/doc-import</code> で原本に戻す</li>
-<li>答えの出ていない問合せがあっても止まらない。一覧に残して進む</li>
-<li>要件定義がそろったかは道具が確かめ、足りなければ設計チームが止まる。人の承認（タグ <code class="nw">req/vN</code>）は任意である</li>
+<li>中身は、原本（<code class="nw">docs/</code> の YAML）に 1 回だけ書く。人が読む文書は、道具が原本から作る</li>
+<li>文書を手で直したら、<code class="cc nw">/doc-import</code> で原本に戻す。戻さないと、次に作り直したときに消える</li>
+<li>答えの出ていない問合せがあっても、一覧に残して進む。文書がそろわなければ、設計チームは始まらない</li>
 </ul>
 <div class="tbl stack">
 <table class="n1">

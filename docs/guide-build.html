@@ -227,11 +227,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-実装チームと-PoC">実装チームと PoC</h1>
-<p>実装チーム（<code class="cc nw">/build-loop</code>）は、凍結した仕様を読み、機能のまとまり（feature）ごとに、テストを先に書いてから実装する。レビューとエビデンスまでそろえて PR を出し、人が受け入れる。</p>
+<p>実装チーム（<code class="cc nw">/build-loop</code>）は、凍結した仕様書（実装が読む版を固定した物）から、機能のまとまり（feature）ごとにアプリを作る。テストを先に書き、実装し、レビューして、証拠を付けた PR を出す。</p>
+<p><strong>この頁で分かること</strong>: 実装の始め方、止まったときに人が決めること、動く環境への出し方、先に一部だけ作って見せる方法（PoC）。</p>
 <ul>
-<li>読むのは凍結した仕様（タグ <code class="nw">spec/vN</code>）だけである。凍結していない feature は始まらない</li>
-<li>テストは確定してから実装する。通すためにテストを緩めることは、人だけが決める</li>
-<li>既定では手元で動かすまで（<code class="nw">local</code>）。動く環境へ出すには、先に<a href="./guide-infra.html">インフラのチーム</a>が環境を用意する</li>
+<li>凍結していない feature は、始まらない（PoC は別）</li>
+<li>テストは、確定してから実装する。通すためにテストを緩めてよいかは、人だけが決める</li>
+<li>何も選ばなければ、手元で動かすまでで終わる。動く環境へ出すには、先に<a href="./guide-infra.html">インフラのチーム</a>が環境を用意する</li>
 </ul>
 <div class="tbl stack">
 <table class="n1">

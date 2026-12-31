@@ -228,11 +228,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-インフラ-インフラのリポジトリ">インフラ（インフラのリポジトリ）</h1>
-<p>インフラのチーム（<code class="cc nw">/infra-team</code>）は、アプリのリポジトリのインフラ設計を写し、環境を作るコード（IaC）を書き、変更の計画（plan）をレビューして、反映まで進める。</p>
+<p>インフラのチーム（<code class="cc nw">/infra-team</code>）は、アプリを動かす環境を用意する。アプリのリポジトリの設計を写し、環境を作るコード（IaC）を書き、確かめてから反映する。</p>
+<p><strong>この頁で分かること</strong>: 環境の作り方、道具のそろえ方、人が承認する所。</p>
 <ul>
-<li>いつもインフラのリポジトリで打つ</li>
-<li>PoC（Vercel + Neon）は、PR のマージが承認になり、反映まで進む。AWS は、GitHub の environment <code class="nw">production</code> で人が承認するまで止まる</li>
-<li>反映が終わると、アプリのリポジトリの環境の記録を直す PR が出る。それをマージすると、<code class="nw">poc</code>・<code class="nw">aws</code> へのデプロイが使えるようになる</li>
+<li>コマンドは、いつもインフラのリポジトリで打つ</li>
+<li>試しの環境（PoC）は、PR をマージすると反映される。AWS は、GitHub で人が承認するまで反映されない</li>
+<li>反映の後に、アプリのリポジトリへ環境の記録の PR が出る。マージすると、アプリをその環境へ出せる</li>
 </ul>
 <div class="tbl stack">
 <table class="n1">

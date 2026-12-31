@@ -136,6 +136,37 @@ def overlaps(sh):
     return out
 
 
+def flat(x):
+    return re.sub(r"\s+", "", "".join(x) if isinstance(x, list) else str(x))
+
+
+def whole_text(m, shs):
+    """原本の状態の名前と矢印の字のうち、全文が枚に出ていない物（図なら箱と矢印の字、表の枚なら行）。"""
+    body = [x for x in shs if x["kind"] != "overview"]
+    table = [r for x in body for r in x.get("rows", [])]
+    names = {flat(b["lines"]) for x in body for b in x["boxes"]} | {flat(c) for r in table for c in r[:2]}
+    said = {t["id"]: flat(t["lines"]) for x in body for t in x["labels"]}
+    out = [s for s in m["order"] if not any(flat(s) in n for n in names)]
+    if table:
+        rows_ = [flat("".join(r[2:])) for r in table]
+        return out + [e["text"] for e in m["edges"] if not any(all(flat(p) in r for p in re.split(r"[［］]", e["text"]) if p) for r in rows_)]
+    out += [e["text"] for e in m["edges"] if said.get(e["id"], "") != flat(e["text"])]
+    return out + [x for x in said.values() if "続きは表" in x or "…" in x]
+
+
+NAME = "出荷の指示を倉庫へ送る前に数量と届け先を確かめ直している状態の受注で承認を待つものである"
+
+
+def edge_case(loops, length, fan):
+    """自分へ戻る矢印 loops 本・length 字の名前・fan 個への分岐を持つ対象。"""
+    a = NAME[:length]
+    side = [f"保留{i}" for i in range(fan)]
+    trs = [(START, a, "受けた"), (a, "確定", "確かめた"), ("確定", "完了", "終えた")]
+    trs += [(a, a, t) for t in ["明細を直した", "端数を直した", "宛名を直した", "届け先の部署を直した"][:loops]]
+    trs += [(a, x, f"理由{i}が見つかった") for i, x in enumerate(side)]
+    return st([a, "確定", "完了"] + side, trs, main=[a, "確定", "完了"])
+
+
 @pytest.mark.parametrize("name", CASES)
 def test_矢印の数は原本の遷移の数_箱は1つずつ_線は箱と字にかからない(name):
     s = CASES[name]
@@ -210,11 +241,15 @@ def test_矢印の字は_label_を使い_無ければきっかけから括弧の
     assert t == {("登録", "確定"): "出荷の実績を受け取った［少ない］", ("登録", "保留"): "登録時の確認［与信の超過］"}
 
 
-def test_長すぎる字は切ったと書き_欄を足すよう知らせる():
+def test_長い字は切らずに全部を出し_欄を足すよう知らせる():
+    """前の版はこの例で字を切っていなかったので、切る動きを確かめていなかった。1 枚では字が入らない例も足し、全文が出ることを見る。"""
     m = model(CASES["長い字"])
-    lab = ["".join(t["lines"]) for x in SF.sheets(m, W, H) for t in x["labels"]]
-    assert all(x == LONG or x.endswith("（続きは表）") for x in lab) and "…" not in "".join(lab)
+    assert whole_text(m, SF.sheets(m, W, H)) == []
     assert any(n["kind"] == "長い字" for n in m["notes"])
+    s = big(6, 6, 3)      # 12 状態・18 遷移のどれも長い字
+    s["transitions"] = [dict(t, trigger=LONG + str(i)) for i, t in enumerate(s["transitions"])]
+    m = model(s)
+    assert whole_text(m, SF.sheets(m, W, H)) == []
 
 
 def test_1つの対象が2つの業務にあれば1つにまとめ_重複は1本():
@@ -262,6 +297,137 @@ def test_形の崩れた原本でも止まらず_拾えない行を知らせる(
     assert SF.subjects({}) == [] and SF.subjects({"processes": [{"id": "BP-01", "name": "受注"}]}) == []
     m = model({"of": "受注", "order": ["登録", "確定"], "main_path": ["登録", "出荷"], "transitions": [{"from": "登録", "to": "確定", "trigger": "確かめた"}]})
     assert any("出荷" in n["text"] and n["kind"] == "普段の流れの誤り" for n in m["notes"])
+
+
+# ---------------------------------------------------------------- 入り切らない材料（箱を広げる → 段階に分ける → 表の枚）
+@pytest.mark.parametrize("loops,length", itertools.product(range(5), (4, 12, 21, 43)))
+def test_境界の入力の組み合わせで_例外も抜けも重なりも切れた字も無い(loops, length):
+    for fan in (0, 3, 8, 14):
+        s = edge_case(loops, length, fan)
+        m = model(s)
+        shs = SF.sheets(m, W, H)
+        body = [x for x in shs if x["kind"] != "overview"]
+        drawn = [(ln["from"], ln["to"]) for x in body for ln in x["lines"] if ln["count"]] + [tuple(r[:2]) for x in body for r in x.get("rows", [])]
+        assert sorted(drawn) == sorted((t["from"], t["to"]) for t in s["transitions"]), fan
+        assert whole_text(m, shs) == [], fan
+        assert [hits(x) + overlaps(x) + SF.problems(x) for x in shs] == [[]] * len(shs), fan
+        if fan <= 3:       # 12 状態までで分岐が少なければ、箱を広げて 1 枚の図にする
+            assert [x["kind"] for x in shs] == ["whole"], fan
+
+
+def wide():
+    """1 つの状態から 14 の状態へ分かれる対象（図には入り切らない）。"""
+    return dict(edge_case(0, 4, 14), of="返品")
+
+
+def test_図に入り切らない対象は表の枚にし_全文を載せる():
+    m = model(wide())
+    [sh] = SF.sheets(m, W, H)
+    assert sh["kind"] == "table" and len(sh["rows"]) == 17 and sh["boxes"] == sh["lines"] == sh["labels"] == []
+    assert ("確定", "完了", "終えた", "") in [tuple(r) for r in sh["rows"]]
+    assert "（表）" in SF.heading(m, sh) and "表" in SF.lead(m, sh) and "図" not in SF.lead(m, sh)
+
+
+def test_配置の途中で思わぬ誤りが出ても_その対象だけを表の枚にする(monkeypatch):
+    monkeypatch.setattr(SF, "_layout", lambda *a: 1 / 0)
+    m = model(dict(CASES["3つ"], of="思わぬ誤り"))
+    [sh] = SF.sheets(m, W, H)
+    assert sh["kind"] == "table" and len(sh["rows"]) == 4 and "ZeroDivisionError" in sh["error"]
+
+
+def test_遷移の無い対象は箱だけの図にし_書くよう知らせる():
+    m = model({"of": "見積", "order": ["作成中", "提出済", "失効"]})
+    [sh] = SF.sheets(m, W, H)
+    assert sh["kind"] == "whole" and [b["state"] for b in sh["boxes"]] == ["作成中", "提出済", "失効"]
+    assert sh["lines"] == sh["marks"] == sh["labels"] == [] and hits(sh) == []
+    assert any(n["kind"] == "遷移無し" and "transitions" in n["text"] for n in m["notes"])
+    assert "まだ" in SF.lead(m, sh)
+    many = model({"of": "見積", "order": [f"状態{i}" for i in range(20)]})
+    got = SF.sheets(many, W, H)
+    assert whole_text(many, got) == []
+
+
+def test_対象の名前だけの記載も消えない():
+    ms = SF.subjects(doc({"of": "見積"}, CASES["3つ"], {"of": "納品", "order": [], "transitions": []}))
+    assert [m["of"] for m in ms] == ["見積", "受注", "納品"]
+    assert all(SF.sheets(m, W, H) for m in ms) and any(n["kind"] == "遷移無し" for n in ms[0]["notes"])
+
+
+def test_全体の枚の字も切らない():
+    s = big(15, 3)
+    s["transitions"] = [dict(t, trigger=f"{t['trigger']}ので次の担当の部署へ回した") for t in s["transitions"]]
+    m = model(s)
+    top = SF.sheets(m, W, H)[0]
+    assert top["kind"] == "overview"
+    texts_ = {flat(e["text"]) for e in m["edges"]}
+    for t in top["labels"]:
+        x = re.sub(r"ほか\d+本$", "", flat(t["lines"]))
+        assert x in texts_ or re.fullmatch(r"移る矢印\d+本", x), x
+
+
+def test_状態が少なくて分けたときは_多いのでと書かない():
+    few, many = {"of": "受注", "order": ["a"] * 5, "edges": [], "main": ["a"], "finals": []}, model(CASES["27_48"])
+    sh = {"kind": "overview", "main": ["a", "b"], "boxes": []}
+    assert "多い" not in SF.lead(few, sh) and "段階に分けて" in SF.lead(few, sh) and "多い" in SF.lead(many, sh)
+
+
+# ---------------------------------------------------------------- 知らせの中身
+def test_同じ業務の中で同じ2状態の間に遷移が並ぶのは食い違いでない():
+    m = model(st(["作成", "確定"], [("作成", "作成", "明細を直した"), ("作成", "作成", "端数を直した"), ("作成", "確定", "画面で確定した"), ("作成", "確定", "夜の処理で確定した")]))
+    assert len(m["edges"]) == 4 and not [n for n in m["notes"] if n["kind"] == "食い違い"]
+    both = doc(CASES["同じ所へ2本"], CASES["同じ所へ2本"])
+    assert not [n for x in SF.subjects(both) for n in x["notes"] if n["kind"] == "食い違い"]
+
+
+def _by(by, **kw):
+    return {"of": "受注", "order": ["登録", "確定"], "transitions": [dict({"from": "登録", "to": "確定", "trigger": "確かめた", "when": "通る", "by": by}, **kw)]}
+
+
+@pytest.mark.parametrize("a,b,has,no", [
+    (_by("営業"), _by("経理"), ("誰が", "営業", "経理"), ("きっかけ", "条件")),
+    (_by("営業"), _by("営業", trigger="承認した"), ("きっかけ", "確かめた", "承認した"), ("条件", "誰が")),
+    (_by("営業"), _by("営業", when="同じ数量"), ("条件", "通る", "同じ数量"), ("きっかけ", "誰が"))])
+def test_食い違いは_違う項目の名前と両方の値を書く(a, b, has, no):
+    [m] = SF.subjects(doc(a, b))
+    [n] = [n["text"] for n in m["notes"] if n["kind"] == "食い違い"]
+    assert all(x in n for x in has + ("BP-01", "BP-02")) and not any(x in n for x in no), n
+
+
+def test_片方の業務にだけ並ぶもう1本の遷移は_その字を書いて知らせる():
+    a = _by("営業")
+    b = _by("営業")
+    b["transitions"].append({"from": "登録", "to": "確定", "trigger": "期限が来た"})
+    [m] = SF.subjects(doc(a, b))
+    [n] = [n["text"] for n in m["notes"] if n["kind"] == "食い違い"]
+    assert "期限が来た" in n and "確かめた" not in n and len(m["edges"]) == 2
+
+
+def test_後の業務にだけ短い字があれば使う():
+    [m] = SF.subjects(doc(_by("営業"), _by("営業", label="確認済み")))
+    assert [e["text"] for e in m["edges"]] == ["確認済み"] and not [n for n in m["notes"] if n["kind"] == "食い違い"]
+
+
+def test_重なって走る線を見つける():
+    [sh] = SF.sheets(model(CASES["3つ"]), W, H)
+    assert SF.problems(sh) == []
+    ln = max(sh["lines"], key=lambda x: abs(x["pts"][0][0] - x["pts"][-1][0]) + abs(x["pts"][0][1] - x["pts"][-1][1]))
+    bad = dict(sh, lines=sh["lines"] + [dict(ln, id="別", to="別の先")])
+    assert any("重なって走る" in x for x in SF.problems(bad))
+
+
+def test_普段の流れの最後に先があれば_そのまま残ると書く():
+    m = model(CASES["9つ_欄あり"])
+    [sh] = SF.sheets(m, W, H)
+    assert SF.stay(m, sh) == "脇道に進まない受注は、請求確定のまま残る。"
+    m = model(CASES["普段の流れだけ12"])
+    assert SF.stay(m, SF.sheets(m, W, H)[0]) == ""
+
+
+def test_段階の枚には_どの段階から来るかを描く():
+    shs = SF.sheets(model(CASES["27_48"]), W, H)[1:]
+    said = [[flat(t["lines"]) for t in x["labels"] if re.fullmatch(r"段階\d+から", flat(t["lines"]))] for x in shs]
+    assert said[0] == [] and all(len(x) == 1 for x in said[1:])
+    assert said[1] == ["段階1から"]
 
 
 # ---------------------------------------------------------------- 描いた物（スライド・HTML・検査・Excel）
@@ -341,6 +507,84 @@ def test_HTML_も同じ形_対象ごとに1つの図():
     first = min(pos)
     want = min((b["x"], b["y"]) for b in sh["boxes"])
     assert len(pos) == 9 and abs((max(p[0] for p in pos) - first[0]) / 96 - (max(b["x"] for b in sh["boxes"]) - want[0])) < 0.05
+
+
+def _mixed():
+    """描ける対象・入り切らない対象・遷移の無い対象・名前だけの対象が並ぶ原本。"""
+    return doc(st(ORDER9, TRS9, main=MAIN9), wide(), {"of": "見積", "order": ["作成中", "提出済"]}, dict(edge_case(3, 21, 0), of="請求"), {"of": "納品"})
+
+
+def test_入り切らない対象があっても_原本の対象が全部スライドに出る(tmp_path):
+    br = _mixed()
+    prs, path = _deck(tmp_path, br)
+    t = [s.shapes.title.text for s in prs.slides]
+    for bp in br["processes"]:
+        assert any(x.startswith(f"{bp['states']['of']}の状態") for x in t), bp["states"]["of"]
+    tables = [x.table for s in prs.slides for x in s.shapes if x.has_table and s.shapes.title.text.startswith("返品の状態（表）")]
+    cells = [[c.text.replace("\v", "").replace("\n", "") for c in r.cells] for tb in tables for r in tb.rows]
+    assert cells[0] == ["元の状態", "移る先", "きっかけ", "条件"] and len([c for c in cells if c != cells[0]]) == 17
+    assert ["確定", "完了", "終えた", "—"] in cells
+    said = "\n".join(x.text_frame.text for s in prs.slides for x in s.shapes if x.has_text_frame)
+    assert "続きは表" not in said
+    assert rs.check_pptx(path, toc=False) == []
+
+
+def test_入り切らない対象があっても_原本の対象が全部_HTML_に出る():
+    br = _mixed()
+    html = dg.render_figure("states", {"business-requirements": br}, doc_id="T")
+    assert "fig-missing" not in html and "失敗" not in html
+    for bp in br["processes"]:
+        assert f"{bp['states']['of']}の状態" in html
+    [tb] = re.findall(r"<table.*?</table>", html[html.index("返品の状態（表）"):], re.S)[:1]
+    assert tb.count("<tr") == 18 and "終えた" in tb
+    assert html.count("<svg") >= 3
+
+
+def test_HTML_の矢印に載せると_条件と_まとめた業務の全部の元の文が出る():
+    a = _by("SH-01", trigger="登録の時に確かめる（自動）", when="通る（限度の中）", label="確認［通る］", inquiry=["INQ-012"])
+    b = _by("SH-01", trigger="伝票を締めた", when="同じ数量", label="確認［通る］")
+    svg = dg.render_figure("states", {"business-requirements": doc(a, b)}, doc_id="T")
+    [tip] = {x for x in re.findall(r"<title>(.*?)</title>", svg, re.S) if x.startswith("登録 → 確定")}
+    assert all(x in tip for x in ("登録の時に確かめる（自動）", "通る（限度の中）", "伝票を締めた", "同じ数量", "BP-01", "BP-02", "INQ-012"))
+    assert svg.count(f"<title>{tip}</title>") == 2      # 線の上でも、矢印の字の上でも出る
+
+
+def _p3(tmp_path, br, gate=None):
+    return [i for i in spec_check.run(tmp_path, gate, False).items if i["code"] == "P3"]
+
+
+def test_検査は表にした対象と分けた対象と遷移の無い対象を_直し方を添えて低で知らせる(tmp_path):
+    br = _mixed()
+    br["processes"].append({"id": "BP-06", "name": "業務6", "states": dict(CASES["27_48"], of="契約")})
+    br["processes"][3]["states"] = dict(edge_case(4, 43, 14), of="請求")
+    _case(tmp_path, br)
+    got = [i for i in _p3(tmp_path, br, "req")]
+    assert {i["level"] for i in got} == {"info"}
+    msg = {of: "\n".join(i["msg"] for i in got if i["msg"].startswith(of)) for of in ("受注", "返品", "見積", "請求", "契約", "納品")}
+    assert "表の枚にした" in msg["返品"] and "14" in msg["返品"] and "分け" in msg["返品"]
+    assert "表の枚にした" in msg["請求"] and "20 字以内" in msg["請求"] and "4 本" in msg["請求"]
+    assert "transitions" in msg["見積"] and "transitions" in msg["納品"]
+    n = len(SF.sheets(model(CASES["27_48"]), W, H)) - 1
+    assert f"段階 {n} 枚" in msg["契約"]
+    assert "表の枚" not in msg["受注"] and "段階" not in msg["受注"]
+
+
+@pytest.mark.parametrize("break_,word", [
+    (lambda sh: dict(sh, boxes=[dict(b, x=0.0, y=0.0) for b in sh["boxes"]]), "重なる"),
+    (lambda sh: dict(sh, lines=sh["lines"][:-1] if sh["lines"][-1]["count"] else [x for x in sh["lines"] if not x["count"]]), "本と違う"),
+    (lambda sh: dict(sh, kind="table", rows=[("a", "b", "c", "")] * 4, boxes=[], lines=[], labels=[], marks=[], error="ZeroDivisionError: x"), "ZeroDivisionError")])
+def test_道具の誤りはエラーにし_原本の誤りでないと書く(tmp_path, monkeypatch, break_, word):
+    _case(tmp_path, doc(CASES["3つ"]))
+    real = SF.sheets
+    monkeypatch.setattr(SF, "sheets", lambda *a: [break_(sh) for sh in real(*a)])
+    err = [i["msg"] for i in _p3(tmp_path, None) if i["level"] == "error"]
+    assert any(word in x and "道具の誤り" in x for x in err), err
+
+
+def test_判断の検査の文に_図に無い形の名前を出さない(tmp_path):
+    _case(tmp_path, doc({"of": "受注", "order": ["登録", "確定"], "transitions": [{"from": "登録", "to": "確定", "trigger": "確かめた", "decision": "通るか"}]}))
+    got = [i["msg"] for i in spec_check.run(tmp_path, None, False).items if i["code"] == "P2"]
+    assert got and not any("ひし形" in x for x in got)
 
 
 def test_検査は推した事_食い違い_機能の空きを知らせ_止めない(tmp_path):

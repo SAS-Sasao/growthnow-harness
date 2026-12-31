@@ -641,7 +641,7 @@ def test_体制図の_HTML_も_side_だけで分け_名前が主で_分からな
     sub = re.findall(r'font-weight="400" text-anchor="middle"><tspan[^>]*>([^<]+)</tspan>', html)
     assert "佐藤 一郎" in main and "開発側の PM" in main and "倉庫" in main
     assert any(s.startswith("名前は未確認") for s in sub)
-    assert "発注元（1）" in html and "開発側（1）" in html and "所属が未記入（1）" in html
+    assert {"発注元", "開発側", "所属が未記入"} <= set(re.findall(r"<tspan[^>]*>([^<]+)</tspan>", html))
     assert "部署と役割から推した" not in html
 
 

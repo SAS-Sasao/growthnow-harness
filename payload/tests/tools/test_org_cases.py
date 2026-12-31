@@ -367,7 +367,21 @@ def test_組に入っていない発注元と開発側の人は_注記と次の�
     html = figure(c)
     plain = re.sub(r"<[^>]+>", "", html)
     assert "組に入っていない役割: 2 つ" in plain and nm(6) in plain and nm(7) in plain
-    assert "発注元（3）" in plain and "開発側（2）" in plain, plain[:400]
+
+
+def test_体制図の枠の見出しは_側の名前だけで_人数の合計を出さない():
+    """人数の行には、別の行の内数（営業 80 人の内の 24 人）がある。原本から重なりは分からないので、足した数を出さない。スライドの枠と同じ。"""
+    row = lambda i, side, role, n: {"id": f"SH-{i:02}", "side": side, "role": role, "dept": f"{role}の部署", "count": n}
+    items = [row(1, "発注元", "決裁者", 1), row(2, "発注元", "営業", 80), row(3, "発注元", "預託在庫の補充を決める営業", 24),
+             row(4, "開発側", "開発側の PM", 1), row(5, "開発側", "設計の担当", 14), row(6, "発注元の取引先", "病院の担当者", 18),
+             row(7, "関係する外部", "いまの保守の会社", 3), {"id": "SH-08", "role": "倉庫", "count": 5}]
+    team = [{"role": "業務の担当", "who": ["SH-02", "SH-03"]}, {"role": "設計", "who": ["SH-05"]}]
+    html = dg.render_figure("org", {"stakeholders": {"items": items}, "plan": {"team": team}}, doc_id="T")
+    sides = ["発注元", "開発側", "発注元の取引先", "関係する外部", "所属が未記入"]
+    texts = [re.sub(r"<[^>]+>", "", t) for t in re.findall(r"<text[^>]*>.*?</text>", html, re.S)]
+    heads = [t for t in texts if any(re.fullmatch(re.escape(s) + r"(?:（.*）)?", t) for s in sides)]
+    assert set(sides) <= set(heads) and not [t for t in heads if "（" in t], heads
+    assert {"80 人", "24 人", "14 人"} <= set(texts), texts   # 組ごとの表の人数はそのまま
 
 
 def test_役割が空でも止まらず_担当の段に役割は未確認と出す(tmp_path):

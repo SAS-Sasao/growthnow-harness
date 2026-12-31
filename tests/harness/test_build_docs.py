@@ -280,3 +280,13 @@ def test_台帳のほかの頁に_人の発言を写さない():
         if p.stem not in records:
             hit = re.findall(r"(?:オーナー|指摘)[^。「」が\n]{0,40}「[^」\n]{8,}」", p.read_text(encoding="utf-8"))
             assert not hit, (p.name, hit)
+
+
+def test_台帳の頁は_先頭で要点と_引き方が分かる():
+    """長い台帳は、先頭に「この頁で分かること」と、どこを見るかの表が無いと、読む所が決まらない。"""
+    for stem in ("lessons", "owner-decisions", "backlog"):
+        text = (build_docs.DOCS / f"{stem}.md").read_text(encoding="utf-8")
+        head = text.split("\n## ")[0]
+        assert "この頁で分かること: " in head and "| 読む人 |" in head, stem
+        assert 1 <= len(re.findall(r"^- ", head, re.M)) <= 3, stem
+        assert not re.search(r"\d\.\d\.\d", text.split("\n", 1)[0]), stem   # 題に版を書かない

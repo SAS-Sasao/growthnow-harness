@@ -181,6 +181,19 @@ def test_誰がに名前が続いても_名前の切れ目では鳴らない(tmp
     assert "E10" in refold(p, "誰が", "倉庫責任者", "倉庫責\n任者")
 
 
+def test_誰がが頁をまたいで続いても_名前の切れ目では鳴らない(tmp_path):
+    """次の頁の頭には機能の見出しを繰り返すが、「誰が」の項目の名前は繰り返さない。続きの升も、名前の並びとして見る。"""
+    roles = ", ".join(f"担当の役割その{i}番" for i in range(1, 120))
+    p = book(project(tmp_path, {FR: [("roles: [営業事務]\n", f"roles: [{roles}]\n")]}))
+    ws = sheet(p)
+    tops = [r for r in range(4, ws.max_row + 1) if str(ws.cell(r, 1).value or "").startswith("1. 受注登録")]
+    assert len(tops) > 1 and ws.cell(tops[1] + 1, 1).value is None   # 「誰が」の途中で頁が変わる例になっている
+    rep = V.Rep(p, p.parent)
+    V.check_xlsx(p, rep)
+    assert [i for i in rep.issues if i["code"] == "E10"] == []
+    assert "E10" in refold(p, "誰が", "その3番", "その3\n番")
+
+
 def test_名前の並びは_名前の切れ目でだけ折る():
     names = "・".join(["受注ヘッダ（作る・読む・更新）", "受注明細（作る・読む・更新）", "医療機関（読む）", "納品先（読む）", "商品（読む）", "契約単価（読む）",
                       "標準単価（読む）", "販売許可（読む）", "利用者（読む）", "税区分（読む）", "受付記録（作る・読む・更新・消す）"])

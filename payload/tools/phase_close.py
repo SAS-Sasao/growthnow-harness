@@ -6,6 +6,7 @@
   python tools/phase_close.py check PH-2 --apply        # 結果を台帳に書く（条件がすべて満たされれば状態は承認待ち）
   python tools/phase_close.py approve PH-2 --by 会議体 [--on YYYY-MM-DD]   # 人の承認を記録する（承認で基準を取る）
 
+  python tools/phase_close.py report PH-2                # 発注元に見せる完了の報告を、台帳の reports に書く（tools/phase_report.py。Excel に 1 枚足される）
   python tools/phase_close.py lessons PH-2              # このフェーズで終えたレビューの指摘のうち、学ぶ仕組み（Skill feedback-intake）に渡していない物を出す
 
 承認するのは人である。approve は人が承認した後に、その記録として打つ（AI の判断で打たない）。
@@ -203,6 +204,15 @@ def review_results(root: pathlib.Path, phase: dict, today: dt.date) -> dict[str,
     return out
 
 
+def agreements(root: pathlib.Path) -> tuple[list[tuple[str, str]], list[str]]:
+    """PJ 開始前の取り決め（tools/kickoff.py）の指摘と、合意していない単位の名前。"""
+    import kickoff
+    ko, cl = kickoff.load(root), kickoff.load_checklist(root)
+    found = [(c, m) for lv, c, m in kickoff.check(ko, cl, root) + kickoff.exposure(root) if lv != "info" and c in GATE_CODES]
+    ag = ko.get("agreements") if isinstance(ko.get("agreements"), dict) else {}
+    return found, [kickoff.group_name(cl, g) for g in cl.get("groups") or {} if (ag.get(g) or {}).get("status") not in kickoff.DONE]
+
+
 def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, today: dt.date | None = None) -> dict:
     """フェーズ 1 つの確認。{results: {check: (結果, 根拠)}, open_inquiries, open_issues, actual_start, actual_end}。"""
     gate = _s(phase.get("gate"))
@@ -226,10 +236,7 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, t
         if not (pathlib.Path(root) / kickoff.FILE).exists():   # PJ 管理チームを回していない案件は止めない
             res["取り決め"] = (RESULTS[3], f"取り決めの原本 {kickoff.FILE} が無い（PJ 管理チーム /pm-team を回していない）")
         else:
-            ko, cl = kickoff.load(root), kickoff.load_checklist(root)
-            found = [(c, m) for lv, c, m in kickoff.check(ko, cl, root) + kickoff.exposure(root) if lv != "info" and c in GATE_CODES]
-            ag = ko.get("agreements") if isinstance(ko.get("agreements"), dict) else {}
-            open_ = [kickoff.group_name(cl, g) for g in cl.get("groups") or {} if (ag.get(g) or {}).get("status") not in kickoff.DONE]
+            found, open_ = agreements(root)
             if not found and not open_:
                 res["取り決め"] = (MET, "PK1〜PK6 の指摘は 0 件。合意の単位はすべて合意か対象外")
             else:
@@ -406,8 +413,20 @@ def baseline_commit(root: pathlib.Path) -> str:
     return ""
 
 
-def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str) -> int:
+def _reported(root: pathlib.Path, pid: str) -> bool:
+    return any(isinstance(r, dict) and _s(r.get("id")) == pid for r in _load(root, FILE).get("reports") or [])
+
+
+def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str, side: str = "発注元") -> int:
     row, conds = _rows(root, pid)
+    if side == "受託側":   # 報告の承認の欄にだけ書く。フェーズの状態は、発注元の承認で変わる
+        if not _reported(root, pid):
+            print(f"approve: {pid} の報告が無い。先に report {pid} で作る")
+            return 1
+        text = set_fields((root / FILE).read_text(encoding="utf-8"), "reports", pid, {"vendor_by": by, "vendor_on": on})
+        (root / FILE).write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+        print(f"approve: {pid} の報告に、受託側の承認を記録した（{on}）")
+        return 0
     if row.get("status") == "承認済":
         print(f"{pid} は承認済（{row.get('approved_on')}）")
         return 1
@@ -419,6 +438,9 @@ def approve(root: pathlib.Path, pid: str, by: str, on: str, reason: str) -> int:
     fields = {"status": "承認済", "approved_by": by, "approved_on": on, "baseline_on": on, "baseline_commit": baseline_commit(root)}
     if reason:
         fields["approve_reason"] = reason
+    if _reported(root, pid):   # 報告は、承認の時点の数で固める
+        import phase_report
+        phase_report.refresh(root, pid)
     _record(root, pid, phase, a, results, pr, fields)
     print(f"approve: {pid} を承認済にし、{on} を基準を取った日にした。台帳の変更の確認依頼が main に取り込まれると基準になる")
     if not fields["baseline_commit"]:
@@ -458,7 +480,7 @@ PHASE_KEYS = ["id", "name", "status", "plan_start", "plan_end", "actual_start", 
 COND_COLS = [("ID", 10, "id"), ("フェーズ", 16, "label"), ("条件", 46, "text"), ("結果", 11, "short"), ("根拠", 56, "text")]
 
 
-def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "", project_name: str = "") -> list[str]:
+def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "", project_name: str = "", root: pathlib.Path | None = None) -> list[str]:
     """フェーズ完了台帳の Excel（表紙・フェーズ・完了の条件・改版履歴・出典と生成）。"""
     import design_books as DB
     doc = data.get("phases") if isinstance(data.get("phases"), dict) else {}
@@ -481,13 +503,18 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
         dv = DataValidation(type="list", formula1=f'"{",".join(values)}"', allow_blank=True)
         ws.add_data_validation(dv)
         dv.add(f"{ws.cell(row=5, column=col).coordinate}:{ws.cell(row=ws.max_row + 20, column=col).coordinate}")
+    warn = []
+    for row in rows:   # フェーズ完了の報告（report で作ったフェーズだけ。tools/phase_report.py）
+        if r := next((x for x in doc.get("reports") or [] if isinstance(x, dict) and _s(x.get("id")) == _s(row.get("id"))), None):
+            import phase_report
+            warn += phase_report.add(bk, row, r, root)
     bk.finish(path, today, "本表は PJ 管理のフェーズ完了の記録から作った。数と条件の結果は、問合せ一覧・課題管理簿・WBS・フェーズゲートの記録から確かめた値である。")
-    return []
+    return warn
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["init", "check", "approve", "lessons"])
+    ap.add_argument("cmd", choices=["init", "check", "report", "approve", "lessons"])
     ap.add_argument("phase", nargs="?")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--pr", type=int)
@@ -496,6 +523,7 @@ def main() -> int:
     ap.add_argument("--by", default="")
     ap.add_argument("--on", default=dt.date.today().isoformat())
     ap.add_argument("--reason", default="")
+    ap.add_argument("--side", choices=["発注元", "受託側"], default="発注元")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
     if a.cmd == "approve" and LA.refuse(root, "phase_close.py approve"):
@@ -504,13 +532,16 @@ def main() -> int:
         return init(root, a.dry_run)
     if not a.phase:
         ap.error("フェーズの ID（例 PH-2）が要る")
+    if a.cmd == "report":
+        import phase_report
+        return phase_report.write(root, a.phase, a.pr)
     if a.cmd == "lessons":
         return lessons(root, a.phase)
     if a.cmd == "check":
         return check(root, a.phase, a.pr, a.apply and not a.dry_run)
     if not a.by:
         ap.error("approve には承認した会議体か人（--by）が要る")
-    return approve(root, a.phase, a.by, a.on, a.reason)
+    return approve(root, a.phase, a.by, a.on, a.reason, a.side)
 
 
 if __name__ == "__main__":

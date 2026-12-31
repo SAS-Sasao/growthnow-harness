@@ -115,7 +115,26 @@ conditions:
     evidence: ""
   # check は ゲートの記録 / PR / 問合せ / 課題 / WBS / 取り決め（要件定義のフェーズだけ）。書かない行は人が確かめて result を書く
   # result は 満たす / 満たさない / 未確認 / 対象外
+reports:                     # 任意。フェーズ完了の報告（report PH-n が作る。作ったフェーズだけ、台帳の Excel に 1 枚足される）
+  - id: PH-2
+    written_on: "2027-05-31" # 数えた日（道具が書く）
+    asks:                    # 決めてほしいこと（人が書く）
+      - {ask: 残る問合せを設計へ持ち越して、要件定義を終えるか, proposal: 終える, otherwise: 設計の始まりが遅れる, due: "2027-06-04"}
+    conditions:              # ここから carried まで、道具が数えて書く。数えられない物は 未確認
+      - {check: 問合せ, text: 未回答の問合せが無い, result: 満たさない, left: 1 件, evidence: 下の「持ち越し 1」}
+    schedule:                # note（理由）だけ人が書く
+      - {item: 要件の承認, plan: "2027-05-28", actual: "2027-05-28", late: 0, note: ""}
+    documents:
+      - {id: DOC-R01, name: 業務要件定義書, version: v1, total: 14, open: 0, approved_on: "2027-05-26"}
+    carried:                 # text（短い言い方）と otherwise（間に合わないと困ること）は人が直してよい
+      - {ref: INQ-001, text: 請求書の宛名をどちらにするか, owner: 発注元, due: "2027-06-11", otherwise: 請求書の設計が始められない}
+    lessons:                 # 次に生かすこと（人が書く）
+      - {what: 例外の決まりの指摘が多く出た, cause: 例外を聞く順が決まっていなかった, fix: 確かめる表に例外の欄を足す, start: 設計の始めから}
+    vendor_by: ""            # 受託側の承認（approve --side 受託側 が書く）
+    vendor_on: ""
 ```
+
+**フェーズ完了の報告**: `phase_close.py report PH-n` が、発注元に見せる 1 枚の中身を `reports` に書く。もう一度打つと数だけが新しくなり、人が書いた欄は残る。まとめの文は、条件の結果と `asks` から作る。受託側の承認は `approve PH-n --side 受託側 --by 人`、発注元の承認は今までの `approve PH-n --by 会議体` で記録する（どちらも人の承認の記録として打つ）。承認した後は書き直さない。区切りの実績は、`plan.yaml` の `milestones` の行に任意の `actual`（終わった日）を書くと出る。無ければ「未確認」になる。社内の値（単金・利益率・工数など）と作り方の語がどこかにあれば、シートを作らずに知らせる。
 
 フェーズで終えたレビューの指摘は `tools/phase_close.py lessons PH-n` で一覧にし、Skill `feedback-intake` に 1 件ずつ渡す（台帳は書き換えない）。
 
@@ -822,7 +841,7 @@ team: [{role: PM, who: SH-03}]
 staffing: [{team: 実装（いちばん多い月）, count: 14, side: 開発側}]   # 任意。計画の人数。名だけで持ち、人日・人月は書かない。計画の見直し（DOC-P21）の体制の差に出る。無ければ「人数は原本に無い」と出る
 schedule: [{wbs: "1.1", task: 要件定義, start: TBD, end: TBD, after: [], deliverable: "", owner: PM, status: 未着手}]   # status は任意（一覧 wbs_status）。after は先に終わる行の WBS 番号（前の書き方の depends_on も読む。「作業の前後関係」の節）
 wbs: {items: []}                     # 詳細な WBS（L2〜L6 と予実。WBS の Excel DOC-P02）。下の「詳細な WBS」の節
-milestones: [{name: 要件の承認, date: TBD, gate: req/v1}]
+milestones: [{name: 要件の承認, date: TBD, gate: req/v1}]   # 任意で actual（終わった日）を足すと、フェーズ完了の報告の実績に出る
 master_schedule:                     # 大日程（フェーズ単位。月ごとの列に矢羽根で描く。PJ 計画書 DOC-P01 の 1 部の先頭）
   from: "2027-03"                    # 表の最初の月（YYYY-MM）。無ければフェーズの最初の月
   to: "2028-03"                      # 表の最後の月

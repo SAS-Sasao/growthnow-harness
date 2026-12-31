@@ -168,6 +168,10 @@ FILE_LABELS["phases.yaml"] = {
     "open_inquiries": "未回答の問合せ", "open_issues": "残る課題", "baseline_on": "基準を取った日", "baseline_commit": "基準のコミット",
     "report": "報告", "approve_reason": "条件を満たさずに承認した理由", "check": "確かめる対象", "text": "条件",
     "result": "結果", "evidence": "根拠",
+    "reports": "完了の報告", "written_on": "数えた日", "asks": "決めてほしいこと", "ask": "決めること", "proposal": "開発側の案", "otherwise": "選ばないと・間に合わないと",
+    "due": "期限", "left": "残り", "schedule": "予定と実績", "item": "区切り", "plan": "予定", "actual": "実績", "late": "遅れの営業日", "note": "理由",
+    "documents": "成果物", "version": "版", "total": "指摘の数", "open": "残る指摘の数", "carried": "次へ持ち越す物", "ref": "元の番号", "owner": "担当",
+    "lessons": "次に生かすこと", "what": "起きたこと", "cause": "原因", "fix": "直すこと", "start": "いつから", "vendor_by": "受託側の承認者", "vendor_on": "受託側の承認日",
 }
 # 計画の見直し（tools/plan_review.py）
 FILE_LABELS["plan-reviews.yaml"] = {
@@ -3150,7 +3154,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             import phase_close
             name = f"{stem}.xlsx"
             pdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
-            w = phase_close.build(pdata, d, out / name, today, ver, project.get("name", ""))
+            w = phase_close.build(pdata, d, out / name, today, ver, project.get("name", ""), root)
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)

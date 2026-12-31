@@ -250,6 +250,39 @@ def test_文だけを直しても_番号の検査は鳴らない(tmp_path):
     assert found(root) == []
 
 
+def on_main(root):
+    """今の commit を origin/main の先端にする。"""
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+
+THIRD = {FR: (P2, P2 + principle(3)), FN: (C2, C2 + check_of(3))}
+
+
+def test_欠番の記録を黙って消したら出す(tmp_path):
+    root = project(tmp_path, {FR: [(P2, ""), ("    principles:\n", "    principles_retired: [{number: 2, reason: やめた}]\n    principles:\n")],
+                              FN: [(C2, "")]})
+    freeze(root)
+    edit(root, FR, ("    principles_retired: [{number: 2, reason: やめた}]\n", ""))
+    (m,) = msgs(root, "FA2")
+    assert "FN-001" in m and "原則 2" in m and "欠番の記録" in m
+
+
+def test_凍結の後に_main_へ入った原則を_枝で黙って消したら出す(tmp_path):
+    """凍結の版には無い原則 3 は、origin/main と比べないと、消したことが分からない。"""
+    root = project(tmp_path)
+    freeze(root)
+    for rel, pair in THIRD.items():
+        edit(root, rel, pair)
+    git(root, "commit", "-qam", "main に入れた")
+    on_main(root)
+    git(root, "switch", "-q", "-c", "work")
+    assert found(root) == []
+    for rel, (a, b) in THIRD.items():
+        edit(root, rel, (b, a))
+    (m,) = msgs(root, "FA2")
+    assert "原則 3" in m and "origin/main" in m and "黙って" in m
+
+
 # ---------------------------------------------------------------- FA3: 確かめ方
 @pytest.mark.parametrize("pairs,word", [
     ([(C2, "")], "原則 2"),                                                           # 確かめ方の行が無い

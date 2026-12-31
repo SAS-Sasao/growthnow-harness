@@ -99,6 +99,16 @@ def test_根拠は問合せと決定の状態から呼び方を決める(tmp_pat
     assert row(root, "FN-001")["principles"][0]["basis"] == want
 
 
+def test_問合せに回答があっても_決定が仮置きなら仮置きと呼ぶ(tmp_path):
+    """回答済の問合せ（INQ-001）を根拠にした決定でも、決定の文の頭が「仮置き」なら、発注元の回答とは言わない。"""
+    root = project(tmp_path, {DEC: [("decision: 仮置き。後から直した人に知らせる, decided_on: 2027-01-08, decided_by: 開発側, basis: [INQ-002]",
+                                     "decision: 仮置き。後から直した人に知らせる, decided_on: 2027-01-08, decided_by: 開発側, basis: [INQ-001]")],
+                              FR: [("[{name: 二重の登録, inquiry: [INQ-002]}]", "[{name: 直した後の知らせ, decided_by: [DC-002]}]")]})
+    assert row(root, "FN-001")["principles"][1]["basis"] == "開発側の仮置き（発注元の回答待ち）"
+    edit(root, DEC, ("decision: 仮置き。後から", "decision: 後から"))
+    assert row(root, "FN-001")["principles"][1]["basis"] == "発注元の回答（直した後の知らせ）"
+
+
 def test_回答が反映されると_仮置きの表示が消える(tmp_path):
     root = project(tmp_path)
     assert row(root, "FN-001")["principles"][1]["basis"] == "開発側の仮置き（発注元の回答待ち）"

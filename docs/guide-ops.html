@@ -407,11 +407,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>CLAUDE.md の読み込み</td>
+<td>「CLAUDE.md の読み込み（人が足す）」</td>
 <td><div class="cw">案内の 1 行を、案件の <code class="nw">CLAUDE.md</code> に足す</div></td>
 </tr>
 <tr>
-<td>成果物の作り直しを「自動で作り直せなかった」</td>
+<td>「同期で入らないもの（人が足す）」</td>
+<td><div class="cw">並んだ行を、案件のファイルに足す</div></td>
+</tr>
+<tr>
+<td>成果物の作り直しが「自動で作り直せなかった」</td>
 <td><div class="cw">書かれた手順で作り直し、PR に足す（コマンドは下の補足）</div></td>
 </tr>
 <tr>
@@ -561,17 +565,17 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td data-label="いつ">ふだんの PR</td>
+<td data-label="いつ"><div class="cw">ふだんの PR</div></td>
 <td data-label="回す物"><div class="cw">案件のテストの全部と、道具のテスト</div></td>
 <td data-label="回さない物">道具のテストの重いファイル・画面を通す試験</td>
 </tr>
 <tr>
-<td data-label="いつ">同期の PR と、ラベル <code class="nw">full-test</code> を付けた PR</td>
-<td data-label="回す物"><div class="cw">上に加えて、道具のテストの全部</div></td>
+<td data-label="いつ"><div class="cw">同期の PR・道具の側のファイルを変えた PR・ラベル <code class="nw">full-test</code> を付けた PR・手で起動</div></td>
+<td data-label="回す物"><div class="cw">案件のテストの全部と、道具のテストの全部</div></td>
 <td data-label="回さない物">画面を通す試験</td>
 </tr>
 <tr>
-<td data-label="いつ">毎晩（<code class="nw">main</code>）</td>
+<td data-label="いつ"><div class="cw">毎晩（<code class="nw">main</code>）</div></td>
 <td data-label="回す物"><div class="cw">画面を通す試験（<code class="nw">tests/e2e/</code>）・道具のテストの全件・原本の検査。落ちたら Issue を立てる</div></td>
 <td data-label="回さない物">LibreOffice・Chromium が要る試験は毎晩も飛ぶ</td>
 </tr>
@@ -583,7 +587,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>道具の試験（<code class="nw">tools</code>。全部のときは 6 組に分かれる）</li>
 <li>案件のテスト（<code class="nw">app</code>）。PostgreSQL 17 を立て、<code class="nw">db/schema.sql</code> を流す</li>
-<li>画面のプログラムの型の確かめと組み立て（<code class="nw">web</code>。Node 24）。<code class="nw">src/web/package.json</code> の <code class="nw">typecheck</code> と <code class="nw">build</code>、<code class="nw">src/web/package-lock.json</code> が要る</li>
+<li>画面のプログラムの型の確かめと組み立て（<code class="nw">web</code>。Node 24）。<code class="nw">src/web/package.json</code> の <code class="nw">typecheck</code> と <code class="nw">build</code>、<code class="nw">src/web/package-lock.json</code> が要る。画面の無い案件では、何もせずに合格する</li>
 <li>まとめ（<code class="nw">test</code>）。組ごとの結果・時間・時間切れは、実行の頁の要約に出る</li>
 </ul>
 <div class="tbl stack">

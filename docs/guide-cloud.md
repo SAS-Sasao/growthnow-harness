@@ -20,7 +20,7 @@
 
 ## 全体の形
 
-![クラウドで運営するときの全体。人は端末から統括に頼む。統括・担当・案件のセッション・毎時の見張りはクラウドで動き、作った物を GitHub へ出す](./img/guide-cloud-map.svg)
+<p class="fig"><a href="./img/guide-cloud-map.svg"><img src="./img/guide-cloud-map.svg" alt="クラウドで運営するときの全体。人は端末から統括に頼む。統括・担当・案件のセッション・毎時の見張りはクラウドで動き、作った物を GitHub へ出す" style="width:100%;height:auto"></a></p>
 
 | 番号 | 何か | PC を閉じたら |
 |---|---|---|
@@ -100,7 +100,7 @@
 
 ### 頼む・答える
 
-![1 日の流れ。朝に状況を聞いて答え、作業を頼む。日中は担当が作り、CI の合格の後に統括がマージする。閉じる前に push を頼み、夜は見張りが続ける](./img/guide-cloud-day.svg)
+<p class="fig"><a href="./img/guide-cloud-day.svg"><img src="./img/guide-cloud-day.svg" alt="1 日の流れ。朝に状況を聞いて答え、作業を頼む。日中は担当が作り、CI の合格の後に統括がマージする。閉じる前に push を頼み、夜は見張りが続ける" style="width:100%;height:auto"></a></p>
 
 | 場面 | すること |
 |---|---|

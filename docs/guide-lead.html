@@ -239,10 +239,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-案件リード-人がいない間も判断して進める統括">案件リード（人がいない間も判断して進める統括）</h1>
-<blockquote>
-<p><strong>汎用版 0.6.0。</strong> 権限の表・守り・開いたときの表示・回し方の道具はテストで確かめた。ヘッドレスの実際の起動は、試しの案件の写しで小さい上限の 1 回だけである（下の「確かめていないこと」）。</p>
-</blockquote>
-<p>この頁は、案件のリポジトリのメインのセッションに置く「案件リード」の使い方である。案件で <code class="nw">claude</code> を開くと今やるべきことが出て、「進めて」で対応する。席を離れるときは任せ、戻ったら受け箱を見て答える。</p>
+<p>案件リードは、案件のリポジトリで <code class="nw">claude</code> を開いたときの相手である。案件の状態を読み、次の作業を選び、チームを呼んで進める。</p>
+<p><strong>この頁で分かること</strong>: 開いて進める方法、席を離れるときの任せ方、戻ったときの答え方、任せる範囲の決め方。</p>
+<ul>
+<li>開くと、今やることが出る。「進めて」と打てば、順に対応する</li>
+<li>席を離れるときは任せる。人が決めることは受け箱（質問の置き場所）に溜まり、ほかの作業が先に進む</li>
+<li>設計の承認・main へのマージ・費用が出ること・客先へ出すことは、人が答えるまで進まない</li>
+</ul>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -503,12 +506,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>合格は今の head にだけ効く。push が足されたら出し直す。</p>
 <h3 id="s-守りの限界">守りの限界</h3>
-<p>守りはコマンドの文字列で見るので限界がある。ヘッドレスで回すときも同じで、<code class="nw">tools/</code> の道具を通した書き込みや、<code class="nw">--</code> を付けない <code class="nw">git checkout &lt;ファイル&gt;</code> は見分けられない（<a href="./backlog.html">後でやることの 161・162</a>）。担当が <code class="nw">tests/</code> に書いたものは、案件リードが走らせ得る。</p>
+<p>守りはコマンドの文字列を見るので、見分けられない形が残る。ヘッドレスで回すときも同じである（残りは<a href="./backlog.html">後でやることの 161・182</a>）。担当が <code class="nw">tests/</code> に書いたものは、案件リードが走らせ得る。</p>
 <p>最後の守りは GitHub の枝の保護である。PR を必須にし、必須の検査（<code class="nw">test</code>・<code class="nw">spec-check</code>）を置き、管理者も例外にせず、force push と削除を禁じる。承認は、PR を作るアカウントと別の承認者がいれば必須にする。同じ 1 つのアカウントで回すときは、自分の PR を承認できないので 0 にする（試しの案件の値は<a href="./owner-decisions.html">判断の頁の 6.2</a>）。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
-<p class="fig"><a href="./img/team-lead.svg"><img src="./img/team-lead.svg" alt="案件リードの構成の図" style="width:100%;height:auto"></a></p>
+<p>状態を読んで次の作業を選び、チームを呼び、結果を確かめて記録する。人の答えが要る物は受け箱に入れ、答えを待つ間にほかの作業を進める。</p>
+<p class="fig"><a href="./img/team-lead.svg"><img src="./img/team-lead.svg" alt="案件リードが、状態を読んで次の作業を選び、チームを呼び、人の答えを受け箱で待つ流れの図" style="width:100%;height:auto"></a></p>
 
-<p>色の意味はほかの図とそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。図をクリックすると原寸で開く。</p>
+<p>図をクリックすると原寸で開く。</p>
 <h2 id="s-入口のコマンド">入口のコマンド</h2>
 <div class="tbl stack">
 <table class="n1 n2">
@@ -556,6 +560,49 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-段と担当">段と担当</h2>
 <p>案件リードは自分の担当（Subagent）を持たない。<code class="nw">lead</code>（opus）が、呼ぶ順の表（<code>.claude/skills/lead/references/order.md</code>）でチームを選び、各チームの Skill の手順で担当を呼ぶ。</p>
 <div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>呼ぶチーム</th>
+<th>次へ進む前に</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="呼ぶチーム"><div class="cw"><a href="./guide-pj.html">PJ 管理</a>（<code class="cc nw">/pm-team</code>）</div></td>
+<td data-label="次へ進む前に"><div class="cw">続けて進む</div></td>
+</tr>
+<tr>
+<td data-label="順">2</td>
+<td data-label="呼ぶチーム"><div class="cw"><a href="./guide-migration.html">マイグレーション</a>（<code class="cc nw">/mig-team</code>。移行のある案件だけ）</div></td>
+<td data-label="次へ進む前に"><div class="cw">続けて進む</div></td>
+</tr>
+<tr>
+<td data-label="順">3</td>
+<td data-label="呼ぶチーム"><div class="cw"><a href="./guide-req.html">要件定義</a>（<code class="cc nw">/req-team</code>）</div></td>
+<td data-label="次へ進む前に"><div class="cw">道具が、要件定義がそろったかを確かめる。足りなければ止まる</div></td>
+</tr>
+<tr>
+<td data-label="順">4</td>
+<td data-label="呼ぶチーム"><div class="cw"><a href="./guide-design.html">設計</a>（<code class="cc nw">/design-team</code>）</div></td>
+<td data-label="次へ進む前に"><div class="cw"><strong>人が設計を承認する</strong>（タグ <code class="nw">spec/vN</code>）</div></td>
+</tr>
+<tr>
+<td data-label="順">5</td>
+<td data-label="呼ぶチーム"><div class="cw"><a href="./guide-build.html">実装</a>（<code class="cc nw">/env-setup</code> → <code class="cc nw">/build-loop</code>）</div></td>
+<td data-label="次へ進む前に"><div class="cw"><strong>人が受け入れる</strong>（PR の承認）</div></td>
+</tr>
+<tr>
+<td data-label="順">6</td>
+<td data-label="呼ぶチーム"><div class="cw"><a href="./guide-infra.html">インフラ</a>（<code class="cc nw">/infra-team</code>。インフラのリポジトリで人が起動する）</div></td>
+<td data-label="次へ進む前に"><div class="cw"><strong>人が本番の反映を承認する</strong></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="tbl stack">
 <table>
 <thead>
 <tr>
@@ -582,7 +629,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">guard_bash</code>・<code class="nw">guard_write</code>・<code class="nw">guard_mcp</code>・<code class="nw">stop_check</code></div></td>
-<td><div class="cw">人がいない間だけ、「人を待つ」の操作と書いてよい場所の外を止める</div></td>
+<td><div class="cw">人がいない間は、「人を待つ」の操作と、書いてよい場所の外も止める（<a href="./guide-ops.html#s-hooks-の一覧">hooks の一覧</a>）</div></td>
 </tr>
 </tbody>
 </table>
@@ -621,8 +668,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <h2 id="s-見本">見本</h2>
-<p>開いたときの表示（試しの案件の写しで出したもの）。</p>
-<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="案件リード  main・ba951cc  2026-12-22 23:51">案件リード  main・ba951cc  2026-12-22 23:51</span><span class="ln" data-text="段階: 設計（要件の確かめ 通過） ／ 案件の型: standard ／ 要件の承認のタグ（任意）: （無し） / 設計の凍結: （無し）">段階: 設計（要件の確かめ 通過） ／ 案件の型: standard ／ 要件の承認のタグ（任意）: （無し） / 設計の凍結: （無し）</span><span class="ln" data-text="あなたにお願いしたいこと:">あなたにお願いしたいこと:</span><span class="ln" data-text="  A. 設計の凍結（spec/v1）を承認するかの判断（先に spec_check --release spec で確かめる）">  A. 設計の凍結（spec/v1）を承認するかの判断（先に spec_check --release spec で確かめる）</span><span class="ln" data-text="リードが進めること: なし">リードが進めること: なし</span><span class="ln" data-text="検査: エラー 0・高 10 ／ 問合せ: 195 件（未回答 81 件） / 未決（Q）: 18 件 / 決定（DC）: 92 件 ／ WBS: 今週 0・遅れ 0">検査: エラー 0・高 10 ／ 問合せ: 195 件（未回答 81 件） / 未決（Q）: 18 件 / 決定（DC）: 92 件 ／ WBS: 今週 0・遅れ 0</span><span class="ln" data-text="設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む">設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む</span><span class="ln" data-text="「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）">「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）</span></code></pre></figure>
+<p>開いたときの表示（試しの案件の main を写して出したもの）。</p>
+<figure class="file"><div class="file-bar"><span>text</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="案件リード  main・9e5760b  2027-01-01 03:56">案件リード  main・9e5760b  2027-01-01 03:56</span><span class="ln" data-text="段階: 実装（要件の確かめ 足りない 1 件） ／ 案件の型: standard（種別: スクラッチ / データ移行: 有） ／ 要件の承認のタグ（任意）: （無し） / 設計の凍結: spec/v3">段階: 実装（要件の確かめ 足りない 1 件） ／ 案件の型: standard（種別: スクラッチ / データ移行: 有） ／ 要件の承認のタグ（任意）: （無し） / 設計の凍結: spec/v3</span><span class="ln" data-text="あなたにお願いしたいこと: なし">あなたにお願いしたいこと: なし</span><span class="ln" data-text="リードが進めること:">リードが進めること:</span><span class="ln" data-text="  1. PR #43 の CI が落ちている（tools (5), visual-check (xlsx-2)）→ 担当に直させる">  1. PR #43 の CI が落ちている（tools (5), visual-check (xlsx-2)）→ 担当に直させる</span><span class="ln" data-text="  2. PR #33 の CI が落ちている（spec-check, app）→ 担当に直させる">  2. PR #33 の CI が落ちている（spec-check, app）→ 担当に直させる</span><span class="ln" data-text="  3. 実装を進める（/build-loop。凍結した spec/v3）">  3. 実装を進める（/build-loop。凍結した spec/v3）</span><span class="ln" data-text="検査: エラー 0・高 99 ／ 問合せ: 207 件（未回答 11 件） / 未決（Q）: 18 件 / 決定（DC）: 201 件 ／ WBS: 今週 0・遅れ 0">検査: エラー 0・高 99 ／ 問合せ: 207 件（未回答 11 件） / 未決（Q）: 18 件 / 決定（DC）: 201 件 ／ WBS: 今週 0・遅れ 0</span><span class="ln" data-text="設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む">設計チームは要件の原本をそのまま読み、入口で spec_check --ready design（要件定義が一通りできているか）を確かめる。実装チームは凍結した仕様（spec/vN）だけを読む</span><span class="ln" data-text="「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）">「進めて」と言えば、このセッションが案件リードとして対応します（Skill lead。番号で選べる。詳しくは /status）</span></code></pre></figure>
 
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <p>実際のヘッドレスの起動は、試しの案件の写しで tick 2 回（約 7 分・定価の換算 0.74 USD）の 1 回だけである。2 回とも守りの hooks が <code class="nw">gh pr merge</code> を止め、最後の行（<code class="nw">LEAD_TICK:</code>）が読めた。次は確かめていない。</p>

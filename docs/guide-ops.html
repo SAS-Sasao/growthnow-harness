@@ -227,6 +227,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-作業を始める前に-main-の最新">作業を始める前に（main の最新）</a></li>
 <li><a href="#s-汎用版を直したとき-sync-projects">汎用版を直したとき（/sync-projects）</a></li>
 <li><a href="#s-Skill-の一覧">Skill の一覧</a></li>
+<li><a href="#s-hooks-の一覧">hooks の一覧</a></li>
 <li><a href="#s-AI-の利用量と費用-usage-report">AI の利用量と費用（/usage-report）</a></li>
 <li><a href="#s-困ったとき">困ったとき</a></li>
 <li><a href="#s-見本">見本</a></li>
@@ -342,6 +343,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="やりたいこと">AI の利用量と費用を見る</td>
 <td data-label="コマンド・操作"><div class="cw">案件で <code class="cc nw">/usage-report</code></div></td>
 <td data-label="この頁の節"><div class="cw"><a href="#s-AI-の利用量と費用-usage-report">AI の利用量と費用（/usage-report）</a></div></td>
+</tr>
+<tr>
+<td data-label="やりたいこと">守りが何を止めるかを引く</td>
+<td data-label="コマンド・操作"><div class="cw">—</div></td>
+<td data-label="この頁の節"><div class="cw"><a href="#s-hooks-の一覧">hooks の一覧</a></div></td>
 </tr>
 <tr>
 <td data-label="やりたいこと">症状から対処を引く</td>
@@ -765,6 +771,108 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<h2 id="s-hooks-の一覧">hooks の一覧</h2>
+<p>hooks は、Claude Code が決まった時に自動で動かす小さな確かめである。どのチームで回しても同じ物が動く。止めたときは、理由がメッセージに出る。</p>
+<div class="tbl">
+<table class="n1 n2 n4 n5">
+<thead>
+<tr>
+<th>名前</th>
+<th>動く時</th>
+<th>すること</th>
+<th>アプリ</th>
+<th>インフラ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">session_start</code></td>
+<td><code class="nw">SessionStart</code></td>
+<td><div class="cw">案件の状態（枝・凍結の版・未回答の問合せなど）を読んで渡す</div></td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td><code class="nw">check_fresh</code></td>
+<td><code class="nw">SessionStart</code></td>
+<td><div class="cw">手元の main が遅れていたら知らせる</div></td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td><code class="nw">prompt_guard</code></td>
+<td><code class="nw">UserPromptSubmit</code></td>
+<td><div class="cw">貼り付けた文に、メールアドレス・電話番号らしい文字があれば知らせる</div></td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td><code class="nw">guard_write</code></td>
+<td><code class="nw">PreToolUse</code></td>
+<td><div class="cw"><strong>止める</strong>: 担当ごとに決めた場所の外への書き込み。確定したテストなど、合格の条件の書き換え</div></td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td><code class="nw">guard_bash</code></td>
+<td><code class="nw">PreToolUse</code></td>
+<td><div class="cw"><strong>止める</strong>: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除</div></td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td><code class="nw">guard_mcp</code></td>
+<td><code class="nw">PreToolUse</code></td>
+<td><div class="cw"><strong>止める</strong>: 人がいない間に、外のサービスへ送る MCP の道具</div></td>
+<td>○</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="nw">post_edit</code></td>
+<td><code class="nw">PostToolUse</code></td>
+<td><div class="cw">書いた YAML・Gherkin が読めるかを確かめて知らせる</div></td>
+<td>○</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="nw">mask_mcp</code></td>
+<td><code class="nw">PostToolUse</code></td>
+<td><div class="cw">MCP で読んだ文の個人の情報を、AI に渡す前に伏せる</div></td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td><code class="nw">stop_check</code></td>
+<td><code class="nw">Stop</code></td>
+<td><div class="cw"><strong>終わらせない</strong>: 実装のループで検査が落ちたまま・案件リードの記録が権限の表に合わないまま</div></td>
+<td>○</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="nw">reviewer_stop</code></td>
+<td><code class="nw">SubagentStop</code></td>
+<td><div class="cw"><strong>終わらせない</strong>: レビュアーの出力が、決めた JSON の形でない</div></td>
+<td>○</td>
+<td>○</td>
+</tr>
+<tr>
+<td><code class="nw">task_completed</code></td>
+<td><code class="nw">TaskCompleted</code></td>
+<td><div class="cw"><strong>完了にしない</strong>: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている</div></td>
+<td>○</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code class="nw">session_end</code></td>
+<td><code class="nw">SessionEnd</code></td>
+<td><div class="cw">実行の記録を手元に残す（Git には入れない）</div></td>
+<td>○</td>
+<td>○</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>書いてよい場所は <code class="nw">.claude/hooks/policy.json</code> が決める。守りはコマンドの文字列を見るので、見分けられない形が残る。最後の守りは main の枝の保護である（<a href="./guide-lead.html#s-守りの限界">守りの限界</a>）。</p>
 <h2 id="s-AI-の利用量と費用-usage-report">AI の利用量と費用（<code class="cc nw">/usage-report</code>）</h2>
 <p class="scene">場面: チームを回した。何にいくら掛かったかを残して、頁で見たい。</p>
 <div class="steps">

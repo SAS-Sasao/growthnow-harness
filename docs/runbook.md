@@ -520,7 +520,7 @@ uv run python tools/lead_run.py
 | 1 | [インフラのチーム](./guide-infra.md#s-インフラ-インフラのリポジトリ)が環境を作る。環境の記録の PR をマージする | 環境の記録が「反映済」 |
 | 2 | GitHub の environment（`poc` か `production`）に、承認する人を設定する | 下のコマンドで「未設定」「警告」が出ない |
 | 3 | 反映に使う secret と変数を登録する。PoC なら `VERCEL_TOKEN`・`NEON_API_KEY` など | GitHub の設定の画面に、[要る名前](./guide-start.md#s-GitHub-の-secret-と変数)がそろっている |
-| 4 | 2 と 3 が済んだら、`project.yaml` の `run.deploy` を人が `poc` か `aws` に変える | その PR が `main` にマージされている |
+| 4 | 2 と 3 が済んだら、`project.yaml` の `run.deploy` を人が `poc` か `aws` に変える（[`main` に入れる手順](./guide-pj.md#s-手で直したファイルを-main-に入れる)） | その PR が `main` にマージされている |
 
 承認する人の設定が無いと、承認を待たずに反映される。順 2 を、次のコマンドで確かめる。
 

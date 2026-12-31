@@ -316,7 +316,7 @@ gh workflow run spec-release -f version=1
 gh run list --workflow spec-release --limit 1
 ```
 
-エラーの直し方と、一部だけ先に凍結する形は[仕様書の承認と凍結](./guide-design.md#s-仕様書の承認と凍結)、この先は[実装](./guide-build.md)にある。
+エラーの直し方と、一部だけ先に凍結する形は[実行手順書](./runbook.md#s-設計を承認して-仕様書を凍結する)、この先は[実装](./guide-build.md)にある。
 
 ### 2 回目から
 

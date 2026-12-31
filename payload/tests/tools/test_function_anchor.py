@@ -787,3 +787,241 @@ def test_別のファイルの同じ名前の欄は_足しただけにしない(
     edit(root, BR, ("    purpose: 入力の誤りによる", "    when: 月末だけ行う\n    purpose: 入力の誤りによる"))
     assert impacts(root, ref)[0] == {"BR-001": "中身"}
     assert {c["id"]: c["change"] for c in impact.run(root, ref, None)["changed"]} == {"BR-001": "変えた"}
+
+
+# ---------------------------------------------------------------- 影響の確かめ: 範囲を書いてから、初めて凍結するまでの間
+# 凍結の版が無い間は、--record で「足しただけ」と判じた欄の指紋を記録（impact-reviews.yaml の added）に残し、次からはそれと比べる
+FLIP = ("同じ注文を 2 件にしない。", "同じ注文でも 2 件として受ける。")
+
+
+def recorded_with_fields(tmp_path):
+    """欄の無い版を設計が読み、範囲と欄を書いて 3 つの段を記録した、まだ凍結していない案件。"""
+    root, was = frozen_with_fields(tmp_path)
+    for stage in AFTER:
+        assert impacts(root, None, stage, record=True) == ({"FN-001": impact.ADDED}, 0), stage
+    return root, was
+
+
+@pytest.mark.parametrize("pairs", [
+    [FLIP], [(P2, "")], [(P2, P2 + principle(3))],
+    [("出荷指示を送る前に、変更の", "出荷の後でも、変更の")],
+    [("    when: [出荷指示を送る前に、変更の連絡を受けたとき]\n", "")]],
+    ids=["文を反対の意味にした", "原則を消した", "原則を足した", "いつを変えた", "いつを消した"])
+def test_初めての凍結の前でも_記録した後の変更は要確認にする(tmp_path, pairs):
+    root, _ = recorded_with_fields(tmp_path)
+    edit(root, FR, *pairs)
+    for stage in AFTER:
+        kinds, n = impacts(root, None, stage)
+        assert kinds["FN-001"] == "中身" and n, stage
+    assert {c["id"]: c["change"] for c in impact.run(root, None, None)["changed"]}["FN-001"] == "変えた"
+
+
+def test_記録した後に欄を全部消しても_要確認にする(tmp_path):
+    """全部消すと比べる版と同じ中身に戻り、2 つの版の差には出ない。"""
+    root, _ = recorded_with_fields(tmp_path)
+    without_fields(root)
+    for stage in AFTER:
+        kinds, n = impacts(root, None, stage)
+        assert kinds == {"FN-001": "中身"} and n, stage
+    assert {c["id"]: c["change"] for c in impact.run(root, None, None)["changed"]} == {"FN-001": "変えた"}
+
+
+def test_記録した後に確かめ方を変えたら_後の段を要確認にする(tmp_path):
+    root, _ = recorded_with_fields(tmp_path)
+    edit(root, FN, ("units: [UT-001]", "units: []"))
+    assert impacts(root, None) == ({"FN-001": impact.ADDED}, 0)   # 設計の行は、設計の段の起点にならない
+    for stage in AFTER[1:]:
+        kinds, n = impacts(root, None, stage)
+        assert kinds["FN-001"] == "中身" and n, stage
+
+
+def test_記録した後の状態だけの変更と言い換えと_ほかの欄の初めての記入は_要確認にしない(tmp_path):
+    root, _ = recorded_with_fields(tmp_path)
+    edit(root, FR, ("status: 採用", "status: 案"), ("同じ注文を 2 件にしない。", "同じ受注票を 2 件にしない。"),
+         ("br: [BR-001, BR-002]", "br: [BR-001, BR-002]\n    main_br: BR-001"))
+    (root / "docs/00-project/renames.yaml").write_text("state_values: [{old: 同じ注文, new: 同じ受注票}]\n", encoding="utf-8")
+    for stage in AFTER:
+        assert impacts(root, None, stage) == ({"FN-001": impact.ADDED}, 0), stage
+
+
+def test_記録した後の変更は_確かめるまで関門を止め_確かめたら戻らず_元の文に戻したらまた出る(tmp_path):
+    root, _ = recorded_with_fields(tmp_path)
+    edit(root, FR, FLIP)
+    for stage in AFTER:
+        res = impact.run_stage(root, stage, None, None, record=True)
+        for pair in res["pairs"]:
+            impact.confirm(root, pair["id"], "確かめた人", "直した")
+    for stage in AFTER:   # 確かめる操作で、欄の指紋の記録は消えない
+        assert impacts(root, None, stage, record=True) == ({"FN-001": "中身"}, 0), stage
+    edit(root, FR, FLIP[::-1])
+    assert impacts(root, None)[1] > 0
+
+
+def test_記録しなければ_欄の指紋は残らず_足しただけのままにする(tmp_path):
+    root, _ = frozen_with_fields(tmp_path)
+    impacts(root, None)
+    assert not (root / impact.REVIEWS).exists()
+    edit(root, FR, FLIP)
+    assert impacts(root, None) == ({"FN-001": impact.ADDED}, 0)
+
+
+def test_指紋の無い前の形の記録でも動き_次の記録から残る(tmp_path):
+    root, ref, n = confirmed_then_added(tmp_path)
+    ledger = root / impact.REVIEWS
+    assert "added" not in impact._ledger(root)   # 範囲も欄も無い間の記録は、今までと同じ形
+    assert impacts(root, ref)[1] == 0
+    impact.run_stage(root, "設計", ref, None, record=True)
+    assert {(x["origin"], x["file"], x["field"]) for x in impact._ledger(root)["added"]} == {("FN-001", FR, "when"), ("FN-001", FR, "principles")}
+    before = ledger.read_bytes()
+    impact.run_stage(root, "設計", ref, None, record=True)
+    assert ledger.read_bytes() == before   # 2 回目で増えない
+    edit(root, FR, FLIP)
+    assert impacts(root, ref) == ({"FN-001": "中身"}, n)
+
+
+def test_凍結した後は_記録の指紋より凍結の版を採る(tmp_path):
+    root, _ = recorded_with_fields(tmp_path)
+    edit(root, FR, FLIP)
+    freeze(root)
+    assert impacts(root, None) == ({"FN-001": impact.ADDED}, 0)
+    edit(root, FR, FLIP[::-1])
+    kinds, n = impacts(root, None)
+    assert kinds["FN-001"] == "中身" and n
+
+
+def swapped(text, first, second, end):
+    """first で始まる行のまとまりと second で始まる行のまとまりを入れ替える。"""
+    a = text.index(first)
+    b = text.index(second, a)
+    c = text.index(end, b)
+    return text[:a] + text[b:c] + text[a:b] + text[c:]
+
+
+def test_原則と確かめ方を並べ替えただけなら_変更に数えない(tmp_path):
+    root, was = frozen_with_fields(tmp_path)
+    freeze(root)
+    put(root, swapped(was[0], "      - number: 1\n", "      - number: 2\n", "  - {id: FN-005"),
+        swapped(was[1], "      - {principle: 1,", "      - {principle: 2,", "  - {id: FN-005"))
+    assert (root / FR).read_text(encoding="utf-8") != was[0] and (root / FN).read_text(encoding="utf-8") != was[1]
+    for stage in AFTER:
+        assert impacts(root, "spec/v1", stage) == ({}, 0), stage
+        assert impacts(root, None, stage) == ({"FN-001": impact.ADDED}, 0), stage
+    assert impact.run(root, "spec/v1", None)["changed"] == []
+    edit(root, FR, ("number: 1\n", "number: 9\n"), ("number: 2\n", "number: 1\n"), ("number: 9\n", "number: 2\n"))   # 番号の付け替えは変更に数える
+    kinds, n = impacts(root, "spec/v1")
+    assert kinds == {"FN-001": "中身"} and n
+
+
+NO_TAG = "凍結の版（spec/vN）が手元に無い"
+
+
+def test_凍結のタグが手元に無ければ_足しただけと数えたことに_1_行添える(tmp_path):
+    """タグを取っていない写しでは、凍結の後の変更も「足しただけ」に見える。"""
+    root, _ = frozen_with_fields(tmp_path)
+    freeze(root)
+    edit(root, FR, FLIP)
+    say = lambda ref=None: (impact.stage_markdown(impact.run_stage(root, "設計", ref, None)), impact.to_markdown(impact.run(root, ref, None)))  # noqa: E731
+    assert not any(NO_TAG in x for x in say())
+    git(root, "tag", "-d", "spec/v1")
+    assert all(x.count(NO_TAG) == 1 and "git fetch --tags" in x for x in say())
+    now = commit(root)
+    edit(root, FR, ("description: 電話の注文を登録する", "description: 電話の注文を登録して知らせる"))
+    assert not any(NO_TAG in x for x in say(now))   # 足しただけと数えた物が無ければ言わない
+
+
+# ---------------------------------------------------------------- 凍結の後に、文でなく扱いが変わったときの知らせ
+def show_out(capsys, root, *args):
+    assert FA.main(["show", *args, "--root", str(root)]) == 0
+    return capsys.readouterr().out
+
+
+def test_一部だけ採用のときは_案の原則にだけ案と付ける(tmp_path, capsys):
+    root = project(tmp_path, {FR: [(P2, P2.replace("採用", "案"))]})
+    out = show_out(capsys, root, "FN-001").splitlines()
+    assert "守る原則" in out and any(x.startswith("- 原則 1: ") for x in out)
+    assert any(x.startswith("- 原則 2（案。まだ人が選んでいない）: ") for x in out)
+    edit(root, FR, ("status: 採用", "status: 案"))   # 全部が案なら、見出しに 1 回だけ
+    out = show_out(capsys, root, "FN-001").splitlines()
+    assert "守る原則（案。まだ人が選んでいない）" in out and sum("まだ人が選んでいない" in x for x in out) == 1
+
+
+@pytest.mark.parametrize("a,b", [("案", "採用"), ("採用", "案")])
+def test_凍結の後に採用が変わったら_1_行で知らせる(tmp_path, capsys, a, b):
+    root = project(tmp_path, {FR: [(P2, P2.replace("採用", a))]})
+    freeze(root)
+    assert "変わっていない" in diff_out(capsys, root)
+    edit(root, FR, (P2.replace("採用", a), P2.replace("採用", b)))
+    out = diff_out(capsys, root)
+    (line,) = [x for x in out.splitlines() if "原則 2" in x]
+    assert "FN-001" in line and f"凍結した版では{a}" in line and f"いまは{b}" in line and "変わっていない" not in out
+    assert "変わっていない" in diff_out(capsys, root, "FN-006")   # 名指しした機能に無ければ言わない
+    edit(root, FR, FLIP)   # 文も変えたときは、両方を出す
+    out = diff_out(capsys, root)
+    assert "FA4" in out and FLIP[1] in out and f"いまは{b}" in out
+
+
+@pytest.mark.parametrize("left", ["[]", None, "[医療機関マスタ]"])
+def test_凍結の後に範囲から外した業務を_1_行で知らせる(tmp_path, capsys, left):
+    root = project(tmp_path)
+    freeze(root)
+    setting(root, left)
+    out = diff_out(capsys, root)
+    (line,) = [x for x in out.splitlines() if "範囲" in x]
+    assert "「受注」" in line and "外" in line and "変わっていない" not in out
+    assert "「受注」" in diff_out(capsys, root, "FN-001")
+
+
+def test_業務の名前を変えて範囲も直したときは_外したと言わない(tmp_path, capsys):
+    root = project(tmp_path)
+    freeze(root)
+    setting(root, "[販売受注]")
+    edit(root, BR, ("name: 受注\n", "name: 販売受注\n"))
+    assert "範囲" not in diff_out(capsys, root)
+
+
+def test_凍結の版を取り込んでいない枝では_消したと読ませない(tmp_path, capsys):
+    root = project(tmp_path)
+    was = without_fields(root)
+    freeze(root, "req/v1")
+    put(root, *was)
+    freeze(root)
+    assert "取り込" not in diff_out(capsys, root)
+    edit(root, FR, FLIP)
+    assert "取り込" not in diff_out(capsys, root)   # 今の枝に入っている版との差には添えない
+    git(root, "commit", "-qam", "直した")
+    git(root, "switch", "-q", "-c", "old", "req/v1")
+    out = diff_out(capsys, root)
+    lines = out.splitlines()
+    at = next(i for i, x in enumerate(lines) if "spec/v1" in x and "取り込" in x)
+    assert at < next(i for i, x in enumerate(lines) if x.startswith("- FN-001"))   # 差より先に言う
+
+
+# ---------------------------------------------------------------- 書き方の誤り（1 つの値に、辞書や並びを書いた）
+@pytest.mark.parametrize("value,bad", [("{a: b}", True), ("[{出荷の前: 変更の連絡}]", True), ("[[月末]]", True), ("月末", False), ("[月末, TBD]", False), ("[]", False)])
+def test_いつを文で書いていなければ知らせる(tmp_path, value, bad):
+    root = project(tmp_path, {FR: [("when: [出荷指示を送る前に、変更の連絡を受けたとき]", f"when: {value}")]})
+    got = [m for m in msgs(root, "FA1") if "when" in m and "書き方" in m]
+    assert bool(got) is bad and all("FN-001" in m for m in got)
+    assert (("error", "FA1") in {(lv, c) for lv, c, _ in found(root, "spec")}) is bad
+
+
+@pytest.mark.parametrize("value,bad", [("[BR-001]", True), ("{id: BR-001}", True), ("BR-001", False)])
+def test_主の業務要件を_1_つの_ID_で書いていなければ知らせる(tmp_path, value, bad):
+    root = project(tmp_path, {FR: [("br: [BR-001, BR-002]", f"br: [BR-001, BR-002]\n    main_br: {value}")]})
+    got = [m for m in msgs(root, "FA1") if "main_br" in m]
+    assert len(got) == bad and all("書き方" in m and "FN-001" in m for m in got)
+
+
+def test_原則の文に辞書を書いたら知らせる(tmp_path):
+    root = project(tmp_path, {FR: [("text: 同じ注文を 2 件にしない。", "text: {同じ注文: 2 件にしない}")]})
+    (m,) = msgs(root, "FA2")
+    assert "原則 2" in m and "書き方" in m
+
+
+@pytest.mark.parametrize("rel,pairs", [
+    (FN, [("principle: 2", "principle: 7")]), (FN, [("UT-001", "UT-999")]), (FN, [("同じ注文を 2 回送っても 1 件になる]", "無い名前]")]),
+    (FR, [("text: 同じ注文を 2 件にしない。", "text: ")]), (FR, [("basis: [{name: 二重の登録, inquiry: [INQ-002]}]", "basis: []")]),
+    (FR, [("basis: [{name: 二重の登録, inquiry: [INQ-002]}]", "basis: INQ-002")]), (FR, [(P2, P2.replace("採用", "決定"))])])
+def test_検査の文の番号の後に空白を入れる(tmp_path, rel, pairs):
+    got = [m for _, c, m in found(project(tmp_path, {rel: pairs})) if c in ("FA2", "FA3")]
+    assert got and not [m for m in got if re.search(r"原則 \d+[^\d 。、）（]", m)], got

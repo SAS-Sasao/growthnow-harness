@@ -4,6 +4,7 @@
 問合せの blocks の画面も読まれなかった。
 """
 import ast
+import bisect
 import functools
 import pathlib
 import re
@@ -108,16 +109,22 @@ _JS_LITERAL = re.compile(r"(?<![\w<])/((?:\\.|\[(?:\\.|[^\]\\\n])*\]|[^/\\\n\[ ]
 
 def _walk(tree) -> tuple[list, set[int]]:
     """(全部の節（ast.walk と同じ順）, 中で id_shapes を使う節の id)。道具の節は 170 万あるので、たどるのは 1 回だけにする。"""
-    nodes, up, shaped = [tree], {}, set()
-    for n in nodes:   # たどりながら後ろへ足す
-        for c in ast.iter_child_nodes(n):
-            nodes.append(c)
-            up[id(c)] = n
-    for n in nodes:
+    nodes, begins, users = [tree], [], []
+    for n in nodes:   # たどりながら後ろへ足す。n の子は nodes[begins[n の番目] : 次の始まり]
+        begins.append(len(nodes))
+        for field in n._fields:
+            v = getattr(n, field, None)
+            if isinstance(v, ast.AST):
+                nodes.append(v)
+            elif isinstance(v, list):
+                nodes += [x for x in v if isinstance(x, ast.AST)]
         if isinstance(n, ast.Name) and n.id == "id_shapes":
-            while n is not None and id(n) not in shaped:
-                shaped.add(id(n))
-                n = up.get(id(n))
+            users.append(len(begins) - 1)
+    shaped: set[int] = set()
+    for i in users:   # 親は、始まりが i 以下の最後の節
+        while id(nodes[i]) not in shaped:
+            shaped.add(id(nodes[i]))
+            i = bisect.bisect_right(begins, i) - 1 if i else 0
     return nodes, shaped
 
 

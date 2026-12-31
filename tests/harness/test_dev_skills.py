@@ -282,13 +282,21 @@ def test_check_before_push_は一覧の検査が目安の秒を超えたら知�
     assert "超えた" not in sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=repo, env=env).stderr
 
 
+KEEP = ("test_render_labels.py", "test_deliverable_spec.py", "test_id_shapes_methods.py")   # 下で確かめる 3 つの載せ忘れを見るテスト
+
+
 def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無ければ通る(tmp_path):
-    """今の汎用版の写しで、原本の形に項目を 1 つ足して見出しの表（render.py の LABELS）に載せ忘れた見本を作る。"""
+    """今の汎用版の写しで、載せ忘れを 3 つ作る。ほかの印のテストは CI の全件が元の場所で回すので、写しでは印を外して回さない。"""
     work = tmp_path / "work"
     for rel in sh("git", "ls-files", "-z", cwd=ROOT, check=True).stdout.split("\0"):
         if rel and (ROOT / rel).is_file():
             (work / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / rel, work / rel)
+    for d in ("payload/tests/tools", "tests/harness"):
+        for t in (work / d).glob("test_*.py"):
+            text = t.read_text(encoding="utf-8")
+            if t.name not in KEEP and "pytest.mark.listing" in text:
+                t.write_text(text.replace("pytest.mark.listing", "pytest.mark.filterwarnings"), encoding="utf-8")
     sh("git", "init", "-q", "-b", "main", cwd=work, check=True)
     sh("git", "add", "-A", "-f", cwd=work, check=True)
     sh("git", "commit", "-q", "-m", "base", cwd=work, check=True)
@@ -300,13 +308,8 @@ def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無
     code, err = check()
     assert code == 0 and "一覧への載せ忘れは無い" in err, err
     schema = next(p for p in sorted((work / "payload/.claude/skills").glob("*/references/schemas.md")) if "```yaml\nitems:\n" in p.read_text(encoding="utf-8"))
-    plain = schema.read_text(encoding="utf-8")
-    text = plain.replace("```yaml\nitems:\n", "```yaml\nitems:\n  - {id: X-001, forgotten_label: 載せ忘れ}\n", 1)
+    text = schema.read_text(encoding="utf-8").replace("```yaml\nitems:\n", "```yaml\nitems:\n  - {id: X-001, forgotten_label: 載せ忘れ}\n", 1)
     commit(work, schema.relative_to(work).as_posix(), text)
-    code, err = check()
-    assert code == 1 and "一覧への載せ忘れ" in err and "forgotten_label" in err, err
-    # 落ちた理由の文が、足す場所を言う（要点の欄の書き忘れ・方法の ID を除かない形）
-    write(work, schema.relative_to(work).as_posix(), plain)
     shapes = work / "payload/tools/id_shapes.py"
     commit(work, shapes.relative_to(work).as_posix(), shapes.read_text(encoding="utf-8") + '\nNEW_RE = re.compile(r"[A-Z]{2}-[0-9]{2}")\n')
     # 定義は commit しない（templates の下を commit すると、数分かかる blank_templates --check まで回る。テストは作業中のファイルを読む）
@@ -315,7 +318,9 @@ def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無
     assert n == 1
     defs.write_text(body, encoding="utf-8")
     code, err = check()
-    assert code == 1 and "deliverable-definitions.yaml" in err and "short_purpose" in err and "NOT_IN_METHOD" in err, err
+    assert code == 1 and "一覧への載せ忘れ" in err, err
+    for word in ("forgotten_label", "deliverable-definitions.yaml", "short_purpose", "NOT_IN_METHOD"):
+        assert word in err, err
 
 
 MARKED_ROOT = "tests/harness/test_marked_root.py"

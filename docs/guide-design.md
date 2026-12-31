@@ -158,7 +158,7 @@
 1. 凍結の範囲（全部か feature ごとか）を決める。
 2. 設計の PR のブランチで `spec_check.py --release spec` を回し、エラーを 0 件にする。高は直す。中は直すか、[残す理由](./runbook.md#s-設計を承認して-仕様書を凍結する)を書いて人が承認する。
 3. 通ったら `--record-gate spec/vN` でゲートの記録を足し、同じ PR に push してからマージする。記録の後に設計を直したら、2 からやり直す。
-4. PM と業務の担当の承認を受けて、Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
+4. 設計の担当、PM と業務の担当の承認を受けて、Actions の `spec-release` を、版の番号を入れて実行する（タグ `spec/vN`）。
 5. 一部だけ先に凍結するときは、入力 `features` に、レビューを済ませた feature を空白区切りで書く（空なら全部）。検査は、凍結する feature（前の版の分を含む）に関わる指摘だけで止める。ほかの feature の指摘と PJ の管理（WBS・見積もりなど）の指摘は警告に下げる。手元では `spec_check.py --release spec --features sales/order` で先に確かめられる。
 
 </div>
@@ -188,7 +188,7 @@ git push origin HEAD
 
 PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを見る。無いままマージすると、承認の記録が `main` に入らない。あれば「Ready for review」を押し、マージする。
 
-PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。
+設計の担当、PM と業務の担当が承認したら、Actions の `spec-release` を動かす。検査に通っただけでは、承認ではない。
 
 ```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1                                  # 全部を凍結

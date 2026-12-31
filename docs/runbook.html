@@ -368,7 +368,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>工程の途中でも、次の物は人が決めるまで進まない。</p>
 <ul>
-<li>PR のマージ。案件の設定で、検査の合格で進める形にもできる</li>
+<li>PR のマージ。案件の設定で、承認者の合格と検査の合格がそろえば、案件リードがマージする形にもできる。ドラフトの PR と、仕様・道具・決定の記録に触る PR は、いつも人を待つ</li>
 <li>取り込みの案・用語の確定・検査の警告を残す理由</li>
 <li>客先へ出す物と、費用が出る物</li>
 <li>要件定義に足りない物があるまま、設計に進むこと</li>
@@ -580,7 +580,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>PR の「Files changed」に <code>docs/00-project/gate-log.yaml</code> があることを見る。無いままマージすると、承認の記録が <code class="nw">main</code> に入らない。</p>
 <p>あれば「Ready for review」を押し、マージする。</p>
 <p class="step"><span class="no">8</span><strong>仕様書を凍結する</strong></p>
-<p>PM と業務の担当が承認したら動かす。検査に通っただけでは、承認ではない。</p>
+<p>設計の担当、PM と業務の担当が承認したら動かす。検査に通っただけでは、承認ではない。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（マージの後））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（マージの後）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span></code></pre></figure>
 
 <p>起きること: 検査が通ったときだけ、タグ <code class="nw">spec/v1</code> が付く。タグは、人も AI も手で打たない。</p>
@@ -790,7 +790,47 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>登録する所は<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>にある。手元で回すなら、どちらも要らない。</p>
-<p class="step"><span class="no">2</span><strong>Issue をひな形「実装のループ」で作る</strong></p>
+<p class="step"><span class="no">2</span><strong>動く環境へ出すなら、出す準備を先に済ませる（<code class="nw">poc</code>・<code class="nw">aws</code> のとき）</strong></p>
+<p>手元で実施するだけなら（<code class="nw">local</code>）、要らない。環境が無いままラベルを付けると、実装が始まる前に <code class="nw">loop:blocked</code> で止まる。</p>
+<p>順 1 の前に、インフラのリポジトリの environment <code class="nw">production</code> にも、承認する人を設定する。設定が無いと、変数を登録した後は <code class="nw">main</code> へのマージだけで反映が動き、費用がかかる。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>すること</th>
+<th>済んだ印</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="すること"><div class="cw"><a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラのチーム</a>が環境を作る。環境の記録の PR をマージする</div></td>
+<td data-label="済んだ印">環境の記録が「反映済」</td>
+</tr>
+<tr>
+<td data-label="順">2</td>
+<td data-label="すること"><div class="cw">GitHub の environment（<code class="nw">poc</code> か <code class="nw">production</code>）に、承認する人を設定する</div></td>
+<td data-label="済んだ印">下のコマンドで「未設定」「警告」が出ない</td>
+</tr>
+<tr>
+<td data-label="順">3</td>
+<td data-label="すること"><div class="cw">反映に使う secret と変数を登録する。PoC なら <code class="nw">VERCEL_TOKEN</code>・<code class="nw">NEON_API_KEY</code> など</div></td>
+<td data-label="済んだ印">GitHub の設定の画面に、<a href="./guide-start.html#s-GitHub-の-secret-と変数">要る名前</a>がそろっている</td>
+</tr>
+<tr>
+<td data-label="順">4</td>
+<td data-label="すること"><div class="cw">2 と 3 が済んだら、<code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> を人が <code class="nw">poc</code> か <code class="nw">aws</code> に変える</div></td>
+<td data-label="済んだ印">その PR が <code class="nw">main</code> にマージされている</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>承認する人の設定が無いと、承認を待たずに反映される。順 2 を、次のコマンドで確かめる。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/publish_keys.py --target poc">uv run python tools/publish_keys.py --target poc</span></code></pre></figure>
+
+<p>AWS へ出すときは <code class="nw">--target aws</code> にする。順 3 の登録の漏れは、このコマンドでは分からない。</p>
+<p class="step"><span class="no">3</span><strong>Issue をひな形「実装のループ」で作る</strong></p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -831,24 +871,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p class="step"><span class="no">3</span><strong>Issue にラベル <code class="nw">loop:run</code> を付ける</strong></p>
+<p class="step"><span class="no">4</span><strong>Issue にラベル <code class="nw">loop:run</code> を付ける</strong></p>
 <p>起きること: Actions が環境を用意し、テストを先に書いて確定してから実装する。3 つの観点のレビューがどれも 0.85 以上になるまで回し、エビデンスとドラフトの PR を出す。</p>
 <p>手元で回すなら、ラベルの代わりに次を打つ。</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/build-loop {Issue 番号}">/build-loop {Issue 番号}</span></code></pre></figure>
 
-<p class="step"><span class="no">4</span><strong>PR を読み、承認してマージする（受入）</strong></p>
+<p class="step"><span class="no">5</span><strong>PR を読み、承認してマージする（受入）</strong></p>
 <p>テストの結果・レビューの点・エビデンスを見る。よければ「Ready for review」を押し、マージする。</p>
 <p>デプロイ先が <code class="nw">local</code> なら、ここで終わる。</p>
-<p class="step"><span class="no">5</span><strong>動く環境へ出す準備をする（<code class="nw">poc</code>・<code class="nw">aws</code> のとき）</strong></p>
-<ul>
-<li>インフラのチームが環境を作り、環境の記録が「反映済」になっている（<a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラ</a>）</li>
-<li><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> を、人が <code class="nw">poc</code> か <code class="nw">aws</code> に変えて PR にする</li>
-<li>GitHub の environment（<code class="nw">poc</code> か <code class="nw">production</code>）に、承認する人を設定する（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）</li>
-</ul>
-<p>設定が無いと、承認を待たずに反映される。次のコマンドで確かめる。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/publish_keys.py">uv run python tools/publish_keys.py</span></code></pre></figure>
-
-<p>インフラのリポジトリの反映も、同じように <code class="nw">production</code> の設定で待つ。変数を登録した後に設定が無いと、<code class="nw">main</code> へのマージだけで反映が動き、費用がかかる。</p>
 <p class="step"><span class="no">6</span><strong>デプロイを起動する</strong></p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc</span></code></pre></figure>
 
@@ -881,11 +911,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">poc</code>・<code class="nw">aws</code> で、環境が無いと止まった</td>
-<td><div class="cw">先に<a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラのチーム</a>で環境を作る</div></td>
+<td><div class="cw">2 の準備を済ませ、ラベル <code class="nw">loop:run</code> を付け直す</div></td>
 </tr>
 <tr>
 <td>外へ公開するコマンドが止められた</td>
-<td><div class="cw"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code> のままである。5 の準備をする</div></td>
+<td><div class="cw"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code> のままである。2 の準備をする</div></td>
 </tr>
 </tbody>
 </table>
@@ -941,7 +971,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h2 id="s-止まった-エラーが出た">止まった・エラーが出た</h2>
-<p>場面ごとの「困ったとき」に無い物を、ここで引く。</p>
+<p>場面ごとの「困ったとき」に無い物を、ここで引く。時間切れ・<code class="nw">loop:blocked</code>・文書の崩れは、<a href="./guide-ops.html#s-困ったとき">困ったとき</a>にも症状ごとにある。</p>
 <div class="tbl stack">
 <table class="n3">
 <thead>
@@ -952,11 +982,6 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 </thead>
 <tbody>
-<tr>
-<td data-label="症状"><div class="cw">時間切れで止まった</div></td>
-<td data-label="すること"><div class="cw"><code class="cc nw">/pj</code> を打ち、入口で「続き」を選ぶ</div></td>
-<td data-label="詳しい手順"><a href="./guide-ops.html#s-困ったとき">困ったとき</a></td>
-</tr>
 <tr>
 <td data-label="症状"><div class="cw">案件リードが止まった</div></td>
 <td data-label="すること"><div class="cw">受け箱の「止まったこと」を読み、<code class="cc nw">/lead 戻り</code> を打つ</div></td>
@@ -971,16 +996,6 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="症状"><div class="cw">検査（spec-check）のエラーが出た・hooks に止められた</div></td>
 <td data-label="すること"><div class="cw">表示された記号と理由を引く</div></td>
 <td data-label="詳しい手順"><a href="./guide-ops.html#s-困ったとき">困ったとき</a></td>
-</tr>
-<tr>
-<td data-label="症状"><div class="cw">ラベル <code class="nw">loop:blocked</code> が付いた</div></td>
-<td data-label="すること"><div class="cw">Issue のコメントの理由を読む</div></td>
-<td data-label="詳しい手順"><a href="#s-特定の機能を実装して-テストする">機能の実装</a></td>
-</tr>
-<tr>
-<td data-label="症状"><div class="cw">文書を作る道具・様式の不具合を見つけた</div></td>
-<td data-label="すること"><div class="cw"><code>docs/00-project/harness-feedback.yaml</code> に書く。案件では直さない</div></td>
-<td data-label="詳しい手順"><a href="./guide-req.html#s-文書の壁打ち-doc-talk">文書の壁打ち</a></td>
 </tr>
 </tbody>
 </table>

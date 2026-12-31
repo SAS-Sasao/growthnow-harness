@@ -41,7 +41,7 @@
 
 工程の途中でも、次の物は人が決めるまで進まない。
 
-- PR のマージ。案件の設定で、検査の合格で進める形にもできる
+- PR のマージ。案件の設定で、承認者の合格と検査の合格がそろえば、案件リードがマージする形にもできる。ドラフトの PR と、仕様・道具・決定の記録に触る PR は、いつも人を待つ
 - 取り込みの案・用語の確定・検査の警告を残す理由
 - 客先へ出す物と、費用が出る物
 - 要件定義に足りない物があるまま、設計に進むこと
@@ -274,7 +274,7 @@ PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを�
 
 **8. 仕様書を凍結する**
 
-PM と業務の担当が承認したら動かす。検査に通っただけでは、承認ではない。
+設計の担当、PM と業務の担当が承認したら動かす。検査に通っただけでは、承認ではない。
 
 ```bash 案件のリポジトリ（マージの後）
 gh workflow run spec-release -f version=1
@@ -509,7 +509,28 @@ uv run python tools/lead_run.py
 
 登録する所は[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)にある。手元で回すなら、どちらも要らない。
 
-**2. Issue をひな形「実装のループ」で作る**
+**2. 動く環境へ出すなら、出す準備を先に済ませる（`poc`・`aws` のとき）**
+
+手元で実施するだけなら（`local`）、要らない。環境が無いままラベルを付けると、実装が始まる前に `loop:blocked` で止まる。
+
+順 1 の前に、インフラのリポジトリの environment `production` にも、承認する人を設定する。設定が無いと、変数を登録した後は `main` へのマージだけで反映が動き、費用がかかる。
+
+| 順 | すること | 済んだ印 |
+|---|---|---|
+| 1 | [インフラのチーム](./guide-infra.md#s-インフラ-インフラのリポジトリ)が環境を作る。環境の記録の PR をマージする | 環境の記録が「反映済」 |
+| 2 | GitHub の environment（`poc` か `production`）に、承認する人を設定する | 下のコマンドで「未設定」「警告」が出ない |
+| 3 | 反映に使う secret と変数を登録する。PoC なら `VERCEL_TOKEN`・`NEON_API_KEY` など | GitHub の設定の画面に、[要る名前](./guide-start.md#s-GitHub-の-secret-と変数)がそろっている |
+| 4 | 2 と 3 が済んだら、`project.yaml` の `run.deploy` を人が `poc` か `aws` に変える | その PR が `main` にマージされている |
+
+承認する人の設定が無いと、承認を待たずに反映される。順 2 を、次のコマンドで確かめる。
+
+```bash 案件のリポジトリ
+uv run python tools/publish_keys.py --target poc
+```
+
+AWS へ出すときは `--target aws` にする。順 3 の登録の漏れは、このコマンドでは分からない。
+
+**3. Issue をひな形「実装のループ」で作る**
 
 | 欄 | 書く物 |
 |---|---|
@@ -521,7 +542,7 @@ uv run python tools/lead_run.py
 | 仕様の版 | 凍結した版。例 `spec/v1` |
 | 単体テスト仕様 | 例 `specs/unit/sales/order.yaml` |
 
-**3. Issue にラベル `loop:run` を付ける**
+**4. Issue にラベル `loop:run` を付ける**
 
 起きること: Actions が環境を用意し、テストを先に書いて確定してから実装する。3 つの観点のレビューがどれも 0.85 以上になるまで回し、エビデンスとドラフトの PR を出す。
 
@@ -531,25 +552,11 @@ uv run python tools/lead_run.py
 /build-loop {Issue 番号}
 ```
 
-**4. PR を読み、承認してマージする（受入）**
+**5. PR を読み、承認してマージする（受入）**
 
 テストの結果・レビューの点・エビデンスを見る。よければ「Ready for review」を押し、マージする。
 
 デプロイ先が `local` なら、ここで終わる。
-
-**5. 動く環境へ出す準備をする（`poc`・`aws` のとき）**
-
-- インフラのチームが環境を作り、環境の記録が「反映済」になっている（[インフラ](./guide-infra.md#s-インフラ-インフラのリポジトリ)）
-- `project.yaml` の `run.deploy` を、人が `poc` か `aws` に変えて PR にする
-- GitHub の environment（`poc` か `production`）に、承認する人を設定する（[設定する所](./guide-start.md#s-GitHub-の-secret-と変数)）
-
-設定が無いと、承認を待たずに反映される。次のコマンドで確かめる。
-
-```bash 案件のリポジトリ
-uv run python tools/publish_keys.py
-```
-
-インフラのリポジトリの反映も、同じように `production` の設定で待つ。変数を登録した後に設定が無いと、`main` へのマージだけで反映が動き、費用がかかる。
 
 **6. デプロイを起動する**
 
@@ -574,8 +581,8 @@ gh workflow run deploy -f target=poc
 |---|---|
 | ラベル `loop:blocked` が付いた | Issue のコメントの理由を読む。仕様の誤りなら設計に戻す。仕様は実装の側で直さない |
 | Issue の欄が足りないと言われて止まった | 欄を埋めて、ラベル `loop:run` を付け直す |
-| `poc`・`aws` で、環境が無いと止まった | 先に[インフラのチーム](./guide-infra.md#s-インフラ-インフラのリポジトリ)で環境を作る |
-| 外へ公開するコマンドが止められた | `project.yaml` の `run.deploy` が `local` のままである。5 の準備をする |
+| `poc`・`aws` で、環境が無いと止まった | 2 の準備を済ませ、ラベル `loop:run` を付け直す |
+| 外へ公開するコマンドが止められた | `project.yaml` の `run.deploy` が `local` のままである。2 の準備をする |
 
 <details class="note" markdown="1">
 <summary>補足: Issue もターミナルから作るとき</summary>
@@ -631,16 +638,13 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 
 ## 止まった・エラーが出た
 
-場面ごとの「困ったとき」に無い物を、ここで引く。
+場面ごとの「困ったとき」に無い物を、ここで引く。時間切れ・`loop:blocked`・文書の崩れは、[困ったとき](./guide-ops.md#s-困ったとき)にも症状ごとにある。
 
 | 症状 | すること | 詳しい手順 |
 |---|---|---|
-| 時間切れで止まった | `/pj` を打ち、入口で「続き」を選ぶ | [困ったとき](./guide-ops.md#s-困ったとき) |
 | 案件リードが止まった | 受け箱の「止まったこと」を読み、`/lead 戻り` を打つ | [戻ったら答える](./guide-lead.md#s-戻ったら答える) |
 | 画面なしの実行（ヘッドレス）が上限で止まった | `claude -p --model opus --resume {セッション ID}` | [時間切れからの再開](./guide-ops.md#s-時間切れからの再開-ヘッドレス) |
 | 検査（spec-check）のエラーが出た・hooks に止められた | 表示された記号と理由を引く | [困ったとき](./guide-ops.md#s-困ったとき) |
-| ラベル `loop:blocked` が付いた | Issue のコメントの理由を読む | [機能の実装](#s-特定の機能を実装して-テストする) |
-| 文書を作る道具・様式の不具合を見つけた | `docs/00-project/harness-feedback.yaml` に書く。案件では直さない | [文書の壁打ち](./guide-req.md#s-文書の壁打ち-doc-talk) |
 
 ## ほかの頁にある手順
 

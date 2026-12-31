@@ -71,14 +71,24 @@ PROTECTED = {"protection_rules": [{"type": "required_reviewers", "prevent_self_r
 BARE = {"protection_rules": [], "deployment_branch_policy": None, "can_admins_bypass": True}
 
 
-def fake_gh(env=PROTECTED, secrets=(), fail=()):
+ALL_SECRETS = ("VERCEL_TOKEN", "NEON_API_KEY")
+ALL_VARS = ("VERCEL_ORG_ID", "VERCEL_PROJECT_ID", "NEON_PROJECT_ID", "AWS_DEPLOY_ROLE_ARN")
+
+
+def fake_gh(env=PROTECTED, secrets=(), fail=(), env_secrets=ALL_SECRETS, repo_vars=ALL_VARS, env_vars=(), calls=None):
+    """名前の一覧（`--paginate ... --jq .x[].name`）は 1 行に 1 つ返す。既定は、要る名前が全部ある。"""
     def run(cmd, **kw):
         if cmd[:3] == ["git", "remote", "get-url"]:
             return subprocess.CompletedProcess(cmd, 0, "https://github.com/o/r.git\n", "")
-        assert cmd[:2] == ["gh", "api"] and cmd[2].startswith("repos/o/r/"), cmd
-        path = cmd[2]
+        assert cmd[:2] == ["gh", "api"], cmd
+        (path,) = [a for a in cmd[2:] if a.startswith("repos/o/r/")]
+        if calls is not None:
+            calls.append(cmd)
         if any(f in path for f in fail):
             return subprocess.CompletedProcess(cmd, 1, "", "gh: Not Found (HTTP 404)\n")
+        if "--jq" in cmd:
+            listed = (env_secrets if "/secrets" in path else env_vars) if "environments/" in path else repo_vars
+            return subprocess.CompletedProcess(cmd, 0, "".join(f"{n}\n" for n in listed), "")
         body = {"secrets": [{"name": n} for n in secrets]} if "actions/secrets" in path else env
         return subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
     return run
@@ -141,11 +151,77 @@ def test_終了コード(tmp_path, monkeypatch, capsys):
     root = project(tmp_path / "p", "poc")
     for fake, code in ((fake_gh(), 0), (fake_gh(env=BARE), 1), (fake_gh(fail=("environments/",)), 2)):
         monkeypatch.setattr(pk, "github_settings", lambda r, t=None, fake=fake: pk_real(r, t, run=fake))
+        monkeypatch.setattr(pk, "github_names", lambda r, t=None, fake=fake: names_real(r, t, run=fake), raising=False)
         assert pk.main(["--root", str(root)]) == code, capsys.readouterr().out
     assert pk.main(["--root", str(root), "--local"]) == 0
 
 
 pk_real = pk.github_settings
+names_real = getattr(pk, "github_names", None)
+
+
+# ---------------------------------------------------------------- secret と変数の名前が登録されているか
+def test_要る名前がそろっていれば設定あり(tmp_path):
+    found = pk.github_names(project(tmp_path, "poc"), run=fake_gh())
+    assert states(found) == ["設定あり"] and "environment poc" in found[0][1]
+
+
+def test_何も登録していなければ_足りない名前を出す(tmp_path):
+    found = pk.github_names(project(tmp_path, "poc"), run=fake_gh(env_secrets=(), repo_vars=()))
+    assert states(found) == ["未設定", "未設定"]
+    assert "VERCEL_TOKEN・NEON_API_KEY" in found[0][1] and "environment poc" in found[0][1]
+    assert "VERCEL_ORG_ID・VERCEL_PROJECT_ID・NEON_PROJECT_ID" in found[1][1] and "リポジトリの変数" in found[1][1]
+
+
+def test_AWS_は_secret_を求めず_変数だけを見る(tmp_path):
+    calls = []
+    found = pk.github_names(project(tmp_path, "aws"), run=fake_gh(repo_vars=(), calls=calls))
+    assert states(found) == ["未設定"] and "AWS_DEPLOY_ROLE_ARN" in found[0][1] and "production" in found[0][1]
+    assert not any("/secrets" in " ".join(c) for c in calls)
+
+
+def test_environment_にだけある変数は_注意(tmp_path):
+    found = pk.github_names(project(tmp_path, "poc"), run=fake_gh(repo_vars=("VERCEL_ORG_ID",), env_vars=ALL_VARS))
+    assert states(found) == ["設定あり", "注意"] and "VERCEL_PROJECT_ID・NEON_PROJECT_ID" in found[1][1]
+
+
+def test_環境の記録で替えた名前を見る(tmp_path):
+    root = project(tmp_path, "poc")
+    put(root / "docs/00-project/environments.yaml",
+        "environments:\n  - name: poc\n    github: {environment: preview, vars: [MY_VAR], secrets: [MY_SECRET]}\n")
+    found = pk.github_names(root, run=fake_gh(env_secrets=(), repo_vars=()))
+    assert [t for _, t in found if "MY_SECRET" in t and "environment preview" in t] and [t for _, t in found if "MY_VAR" in t]
+
+
+def test_名前の一覧を読めなければ未確認(tmp_path):
+    found = pk.github_names(project(tmp_path, "poc"), run=fake_gh(fail=("environments/poc/secrets", "actions/variables")))
+    assert states(found) == ["未確認", "未確認"]
+
+
+def test_名前だけを受け取り_値は受け取らない(tmp_path):
+    calls = []
+    pk.github_names(project(tmp_path, "poc"), run=fake_gh(env_vars=ALL_VARS, repo_vars=(), calls=calls))
+    assert len(calls) == 3
+    for cmd in calls:
+        assert "--paginate" in cmd and cmd[cmd.index("--jq") + 1] in (".secrets[].name", ".variables[].name"), cmd
+
+
+def test_モードが_local_で出し先の指定が無ければ_名前は見ない(tmp_path):
+    calls = []
+    assert pk.github_names(project(tmp_path, "local"), run=fake_gh(env_secrets=(), repo_vars=(), calls=calls)) == []
+    assert calls == []
+    assert pk.github_names(project(tmp_path, "local"), "poc", run=fake_gh(env_secrets=(), repo_vars=()))
+
+
+def test_足りない名前があれば終了コード_1(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    for k in (*pk.ENV_KEYS, "XDG_DATA_HOME", "XDG_CONFIG_HOME"):
+        monkeypatch.delenv(k, raising=False)
+    fake = fake_gh(env_secrets=(), repo_vars=())
+    monkeypatch.setattr(pk, "github_settings", lambda r, t=None: pk_real(r, t, run=fake))
+    monkeypatch.setattr(pk, "github_names", lambda r, t=None: names_real(r, t, run=fake))
+    assert pk.main(["--root", str(project(tmp_path / "p", "poc"))]) == 1
+    assert "VERCEL_TOKEN" in capsys.readouterr().out
 
 
 def test_SessionStart_が手元の鍵を知らせる(tmp_path):

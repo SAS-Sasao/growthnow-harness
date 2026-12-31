@@ -317,22 +317,21 @@ def wrap_keeping_urls(text: str, per: float, wfn=None, key: str | None = None, c
     at = 0
     for m in [*URL_TOKEN.finditer(text), None]:
         seg = text[at:m.start() if m else len(text)]
-        if at:
-            tail = _AFTER_URL.match(seg).group()
-            lines[-1] += tail
-            seg = seg[len(tail):]
         head = got.group() if m and (got := _BEFORE_URL.search(seg)) else ""
         seg = seg[:len(seg) - len(head)]
         if seg:
             add(wrap(seg, per, wfn, key))
         if m:
+            tail = _AFTER_URL.match(text, m.end()).group()
+            toks = _URL_CUT.findall(m.group()) if cut else [m.group()]
+            toks[-1] += tail   # 後ろの括弧・句読点は URL の行に付けるので、幅を比べる前に足しておく
             parts = [head]
-            for tok in _URL_CUT.findall(m.group()) if cut else [m.group()]:
-                if parts[-1] != head and size(parts[-1] + tok) > per:
+            for tok in toks:
+                if parts[-1] != head and size((parts[-1] + tok).rstrip()) > per:
                     parts.append("")
                 parts[-1] += tok
             add(parts)
-            at = m.end()
+            at = m.end() + len(tail)
     return lines
 
 

@@ -514,6 +514,25 @@ def _kept(root: pathlib.Path) -> list[dict]:
     return rows
 
 
+def _items(root: pathlib.Path) -> list[dict]:
+    """記録の items。並びでない・行に id が無いときは、所を言って止める（ValueError）。同じ組の行は 1 つにまとめる。
+    2 つの枝の記録を両方残すと同じ組が 2 行並び、confirm と run_stage が別の行を見て、確かめても要確認のまま止まり続けるため。
+    まとめるときは確認済でない行を残す（片方の枝だけ確かめた組は、確かめ直す）。どちらも確認済なら後の行を残す。"""
+    rows = _ledger(root).get("items") or []
+    if not isinstance(rows, list):
+        bad = ["行の並びでない"]
+    else:
+        bad = [f"{n} 行目{'の id が無い' if isinstance(x, dict) else 'が行の形でない'}" for n, x in enumerate(rows, 1)
+               if not (isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"])]
+    if bad:
+        raise ValueError(f"{REVIEWS} の items が読めない: {'／'.join(bad)}。書き足した行は直し、手で崩した所は Git の前の版の行に戻してから回し直す")
+    out: dict[str, dict] = {}
+    for x in rows:
+        if x["id"] not in out or out[x["id"]].get("status") == DONE:
+            out[x["id"]] = x
+    return list(out.values())
+
+
 def _write_ledger(root: pathlib.Path, items: list[dict], added: list[dict]) -> None:
     p = root / REVIEWS
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -550,10 +569,10 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     orig = origins(old_snap, new_snap, stage, since)
     content = [o for o in orig if o["kind"] == "中身"]
     recs = records(new_snap)
-    items = list(_ledger(root).get("items") or [])
-    by_id = {i.get("id"): i for i in items if isinstance(i, dict)}
+    items = _items(root)
+    by_id = {i["id"]: i for i in items}
     # 手で書いた行の file が決まった置き場所の外だと、段が決まらず確かめられない。黙って飛ばさず、行を言って止める（記録は書かない）
-    outside = [i for i in items if isinstance(i, dict) and i.get("file") and stage_of(str(i["file"])) not in ORDER]
+    outside = [i for i in items if i.get("file") and stage_of(str(i["file"])) not in ORDER]
     if outside:
         raise ValueError(f"{REVIEWS} の {len(outside)} 行の file が決まった置き場所（{'・'.join(p for p, _ in STAGES)}）の外にある。file を直すか行を消す: "
                          + "／".join(f"id: {i.get('id')}（file: {i['file']}）" for i in outside))
@@ -561,7 +580,7 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
     # 確かめた後に、後から増えた欄を初めて書いただけの組は戻さない。記録の指紋は今の原本の指紋に進める（進めないと、比べる版が
     # 進んだときに全部戻る。record のときだけファイルに残る）。次からの変更は戻る
     for i in items:
-        if isinstance(i, dict) and i.get("status") == DONE and i.get("origin") and i.get("file"):
+        if i.get("status") == DONE and i.get("origin") and i.get("file"):
             o, at = str(i["origin"]), stage_of(str(i["file"]))
             now, full = recs.get(o, {}), _fingerprint(recs.get(o, {}), at)
             if i.get("fingerprint") != full and i.get("fingerprint") == _fingerprint(_without_added(old_recs.get(o, {}), now, since, o), at):
@@ -658,8 +677,8 @@ def confirm(root: pathlib.Path, pair_id: str, by: str, result: str, note: str = 
         raise ValueError(f"--result は {'・'.join(RESULTS)} のどちらか（受けた値: {result}）")
     if not by.strip():
         raise ValueError("--by に確かめた人の呼び名を書く")
-    items = list(_ledger(root).get("items") or [])
-    row = next((i for i in items if isinstance(i, dict) and i.get("id") == pair_id), None)
+    items = _items(root)
+    row = next((i for i in items if i["id"] == pair_id), None)
     if row is None:
         raise LookupError(f"記録に組 {pair_id} が無い（先に --stage … --record で足す）")
     row.update({"status": DONE, "result": result, "by": by, "on": today or dt.date.today().isoformat(), "note": note or None})

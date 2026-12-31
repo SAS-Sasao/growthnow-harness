@@ -495,7 +495,7 @@ def test_30_字を超える名前も_ID_でなく名前を主に出す(tmp_path)
     rs.NAMES.clear()
 
 
-def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は1枚の遷移図(tmp_path, case):
+def test_文の項目は箇条書き_画面は使う人の表_状態は1枚の遷移図(tmp_path, case):
     """オーナー指摘 2026-12-19: 目的・背景・前提・制約は表にせず文で、ID は後ろに小さく。R02 に画面（想定）。状態の遷移は分岐を入れる。"""
     r = "docs/01-requirements"
     _w(case, f"{r}/04-plan/plan.yaml", dict(yaml.safe_load((case / f"{r}/04-plan/plan.yaml").read_text(encoding="utf-8")),
@@ -533,10 +533,11 @@ def test_文の項目は箇条書き_画面は使う人_画面_機能_状態は1
     # R02: 画面（想定）
     res = rs.render(case, tmp_path / "o2", MAPS["r02"], tpl)
     titles, names, texts, cells = _deck_text(res["path"])
-    assert "画面（想定）: 2 画面に機能 3。使う人 2・端末 2" in titles
-    assert any(t.startswith("使う人 → 画面 → 機能: 窓口・開発側の PM") for t in titles)
-    assert "単価の当てはめ" in texts and "FN-002" not in texts and "SC-01・登録・更新・PC" in texts   # 機能は名前だけ
-    assert "画面の一覧 2（画面ごとの機能と行き先）" in titles and "受注登録、単価の当てはめ" in cells
+    # 画面は「画面と使う人」の表と、機能要件との対応の表（2026-12-26。図と画面の一覧はやめた。中身は test_screen_table.py）
+    assert any(t.startswith("画面と使う人: ") for t in titles) and any(t.startswith("機能要件 2 件と画面の対応") for t in titles)
+    assert not any("使う人 → 画面" in t or t.startswith("画面の一覧") for t in titles)
+    flat_cells = cells.replace("\v", "")
+    assert "FN-001、FN-002" in flat_cells and "SC-01" in flat_cells and "SH-0" not in flat_cells
 
 
 def test_人の_ID_と_YAML_の名前は人が読む面に出さない_出たら崩れの検査が拾う(tmp_path):

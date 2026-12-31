@@ -362,6 +362,9 @@ def test_試しの原本で全部の図が描ける():
             continue
         assert "fig-missing" not in html, (k, html[:200])
         assert "…" not in html, k                # 図の中の文字は切らない
+        if k == "screen_map":                    # 画面と使う人の表（2026-12-26。線の図でなく表の図）
+            assert '<figure class="fig"' in html and html.count("<table") >= 2 and "https://" not in html
+            continue
         _check_fig(html)
     for bp in dg._items(data["business-requirements"], "processes"):
         if bp.get("id") in ("BP-01", "BP-02"):
@@ -562,16 +565,14 @@ def test_想定の画面の地図は_人を呼び名で出し_人の_ID_と_YAML
                  "device": ["スマートフォン"], "functions": ["FN-003", "FN-001"]},
                 {"id": "SC-03", "name": "ログイン", "users": ["SH-02", "SH-08"], "type": "ログイン・認証", "functions": []},
             ]}}
-    html = dg.render_figure("screen_map", data, doc_id="DOC-R02")
-    svg = _check_fig(html)[0]
-    text = " ".join(svg.itertext()) + " " + html
+    html = dg.render_figure("screen_map", data, doc_id="DOC-R02")   # 画面と使う人の表（2026-12-26。線の図はやめた）
     plain = re.sub(r"<[^>]+>", " ", html)
-    assert "画面 3・載る機能 2" in plain                      # 題に画面の数と機能の数
-    assert "営業事務" in plain and "医療機関の担当者" in plain and "未定（問合せ中）" in plain
+    assert "<svg" not in html and 'class="fig' in html
+    assert "営業事務" in plain and "医療機関の担当者" in plain and "未定" in plain
     assert not re.search(r"SH-\d", plain)                      # 人は ID で見せない
-    assert ".yaml" not in text
-    assert "#id-SC-01" in _links(svg) and "#id-FN-001" in _links(svg)
-    assert "TBD" in plain                                      # 未決の画面に札
+    assert ".yaml" not in html
+    assert 'href="#id-SC-01"' in html and 'href="#id-FN-001"' in html
+    assert "TBD" not in plain
     assert dg.render_figure("screen_map", {"functional-requirements": {"items": [{"id": "FN-001"}]}},
                             doc_id="DOC-R02").startswith('<p class="fig-missing">')
 

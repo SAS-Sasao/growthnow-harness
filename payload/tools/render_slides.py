@@ -6664,7 +6664,7 @@ def r_states(deck, root, sec):
         det = "・".join(([sec["detail"]] if sec.get("detail") else []) + ids)
         floor = FIG_BOTTOM - Inches(0.18)      # 凡例の線の高さ
         for sh in STF.sheets(m, *STF.SIZE):
-            note = "。".join(x for x in (sec.get("note") or STATE_NOTE, STF.stay(m, sh).rstrip("。")) if x) + "。"
+            note = "。".join(x for x in (sec.get("note") or STATE_NOTE, STF.stay(m, sh).rstrip("。")) if x) + "。" if m["edges"] else None
             keep = getattr(deck, "lead_text", None)
             box_, top = deck.lead, BODY_TOP + Inches(0.05)
             if box_:       # 冒頭の文は対象ごとに変える

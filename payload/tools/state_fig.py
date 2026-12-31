@@ -1036,7 +1036,7 @@ def heading(m: dict, sh: dict) -> str:
     a, b = (sh["main"][0], sh["main"][-1]) if sh["main"] else ("", "")
     span = f"{a}から{b}まで" if a != b else a
     head = f"{m['of']}の状態" + {"whole": "", "overview": "（全体）", "stage": f"（{sh['name']}）", "table": "（表）"}[sh["kind"]]
-    return f"{head}: {span}" if span and LB.zen(f"{head}: {span}") <= LB.TITLE_MAX else head
+    return f"{head}: {span}" if span and m["edges"] and LB.zen(f"{head}: {span}") <= LB.TITLE_MAX else head
 
 
 def lead(m: dict, sh: dict) -> str:

@@ -233,3 +233,9 @@ def test_機能仕様のシートは_紙の幅に合わせて縮めても_字が
     ws = sheet(build(tmp_path, SP))
     # 幅を紙に合わせて印刷するので、列の幅の合計が大きいほど紙の字が小さくなる（116 で 10pt の字が約 8.4pt）
     assert sum(ws.column_dimensions[c].width for c in "ABCD") <= 116
+
+
+def test_行を先に切る関数は_折った所の半角の空白も落とさない():
+    t = "成果物の客先レビューの完了の条件: (1) 残り（完了・対応しない以外の指摘）が 0 件 (2) 重要度「高」の指摘は、直した後の再レビューで確認済み（確認日がある）"
+    for width in range(24, 90):
+        assert DL.hard_wrap(t, width).replace("\n", "") == t, width

@@ -146,8 +146,12 @@ def test_本番の_job_は_資格を引き受ける前に承認の設定を確�
     assert step["run"].strip() == "python3 tools/approval_gate.py --environment production"
     assert step["env"] == {"GH_TOKEN": "${{ github.token }}", "DEPLOY_APPROVAL": "${{ vars.DEPLOY_APPROVAL }}"}
     assert "if" not in step and "continue-on-error" not in step
-    # 前にあってよいのは、コードの取り出しだけ
-    assert [str(s.get("uses", "")).split("@")[0] for s in steps[:found[0]]] == ["actions/checkout"]
+    # 資格を引き受ける段より前。その前にあってよいのは、コードと道具の取り出しと、デプロイの門番（job の最初の実行。test_deploy_gate）だけ
+    creds = next(i for i, s in enumerate(steps) if "configure-aws-credentials" in str(s.get("uses", "")))
+    assert found[0] < creds
+    for before in steps[:found[0]]:
+        assert str(before.get("uses", "")).split("@")[0] in ("actions/checkout", "astral-sh/setup-uv") \
+            or "tools/deploy_gate.py check" in before.get("run", ""), before
 
 
 def test_承認なしの決まりの_PoC_の_job_は変えない():

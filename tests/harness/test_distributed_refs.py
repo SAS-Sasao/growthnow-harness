@@ -43,7 +43,7 @@ def test_配る物は_作った側のリポジトリの物を指さない():
             text = p.read_text(encoding="utf-8")
         except UnicodeDecodeError:
             continue
-        hits += [f"{p.relative_to(ROOT)}:{i}: {line.strip()[:80]}" for i, line in enumerate(text.splitlines(), 1) if "cc-sier" in line]
+        hits += [f"{p.relative_to(ROOT)}:{i}: {line.strip()[:80]}" for i, line in enumerate(text.splitlines(), 1) if re.search(r"cc-sier|GrowthNow の N\d|（N5\d）", line)]
     assert not hits, "\n".join(hits)
 
 

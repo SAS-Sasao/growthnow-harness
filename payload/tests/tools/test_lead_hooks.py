@@ -433,6 +433,7 @@ def test_捨てない形は_人の会話では通す(project, cmd):
     "uv run python tools/doc_import.py --apply --accept-changed-base",
     "uv run python tools/intake.py --apply --plan out/intake/plan.json --accept-changed-base",
     "uv run python tools/runbook_sheet.py pull --from 当日.xlsx --accept-changed-base",
+    "uv run python tools/plan_review.py approve 2 --side 発注元 --by 決裁者 --on 2027-06-04", "uv run python tools/plan_review.py --root . sign 2 --on 2027-06-11",
 ])
 def test_フェーズの承認とテーラリングの確定は_人を待つ(project, cmd):
     assert bash(cmd, root=project) == "deny", cmd

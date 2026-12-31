@@ -383,3 +383,34 @@ def test_人数の欄は名だけで_ほかの単位と数でない値を知ら�
     plan["staffing"] = [row]
     C.write(one, C.PLAN, plan)
     assert ("warn", "PV1") in codes(one, "2027-04-01")
+
+
+# ---------------------------------------------------------------- spec_check と、任せている間の守り
+def _spec(root):
+    import spec_check
+    rep = spec_check.Report()
+    spec_check.check_plan_review(spec_check.Repo(root, rep), rep)
+    return {(i["code"], i["level"]) for i in rep.items}
+
+
+def test_spec_check_が同じ検査を回し_始めていない案件では何も見ない(tmp_path):
+    root = C.make(tmp_path)
+    PV.copy_path(root, 1).unlink()
+    assert ("PV2", "error") in _spec(root)
+    (root / PV.FILE).rename(root / "x.yaml")
+    assert _spec(root) == set()
+
+
+def test_検査の番号は_警告の優先度の表にある():
+    levels = C.read(C.ROOT, "templates/standards/check-levels.yaml")["levels"]
+    assert set(PV.CHECKS) <= set(levels)
+
+
+def test_任せている間は_承認と締結の記録を道具が断る(tmp_path, monkeypatch):
+    import lead_authority as LA
+    root = C.second(C.make(tmp_path))
+    before = (root / PV.FILE).read_text(encoding="utf-8")
+    monkeypatch.setattr(LA, "refuse", lambda *a, **k: True)
+    for cmd in (["approve", "2", "--side", "受託側", "--by", "PM", "--on", "2027-06-04"], ["sign", "2", "--on", "2027-06-11"]):
+        assert PV.main([*cmd, "--root", str(root)]) == 1
+    assert (root / PV.FILE).read_text(encoding="utf-8") == before

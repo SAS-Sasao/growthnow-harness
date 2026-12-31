@@ -178,7 +178,7 @@ FILE_LABELS["plan-reviews.yaml"] = {
     "alternatives": "ほかの案", "plan": "案", "cost_diff": "費用の差（円）", "cost_note": "費用の補足", "go_live": "稼働の日", "why_not": "選ばなかった理由",
     "meeting": "承認する会議体", "approved_vendor_by": "受託側の承認者", "approved_vendor_on": "受託側の承認日", "approved_client_by": "発注元の承認者",
     "approved_client_on": "発注元の承認日", "contract_change": "契約の変更", "contract_signed_on": "変更契約の締結日", "based_on": "基準にした日",
-    "copy_sha": "写しの指紋", "seen": "起こしたときの数",
+    "copy_sha": "写しの指紋", "seen": "起こしたときの数", "work": "工数の合計の指紋",
 }
 # 移行手順書（tools/runbook_sheet.py）
 FILE_LABELS["migration-runbook.yaml"] = {

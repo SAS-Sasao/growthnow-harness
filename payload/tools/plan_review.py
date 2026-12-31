@@ -59,7 +59,7 @@ CHECKS = {   # 番号 → (重さ, 知らせること)。重さは spec_check �
     "PV4": ("warn", "日程か費用の変わる変更・範囲の数の変化があるのに、見直した記録が無い"),
     "PV5": ("warn", "見直しの線を越えた（遅れの営業日・進み具合の比）"),
     "PV6": ("warn", "進み具合の比が、知らせる線を続けて下回った"),
-    "PV7": ("error", "承認した計画と金額か里程標が違うのに、新しい版の案が無い"),
+    "PV7": ("error", "承認した計画と金額・里程標・工数の合計のどれかが違うのに、新しい版の案が無い"),
     "PV7.小": ("warn", "承認した計画か、承認を待つ案と、今の計画が違う"),
     "PV8": ("error", "契約の変更が要るのに、締結の前に新しい計画を基準にした"),
     "PV9": ("warn", "計画の人数が、参画者の表か体制の表の備考と食い違う（どちらが正しいかは人が決める）"),
@@ -251,8 +251,17 @@ def _phase_leaves(plan: dict) -> dict[str, list[dict]]:
     return out
 
 
+def _work(root: pathlib.Path) -> dict[str, str]:
+    """工数の合計の指紋（見積の行の合計と、WBS の行の合計）。変わったかだけを見分け、数は写しに書かない（金額と並ぶと単金が割り出せる）。
+    WBS は、工数の無い行が残る間は合計が決まらないので持たない。"""
+    plan, est = _source(root, "plan.yaml"), _source(root, "estimate.yaml")
+    rows, missing, _ = E.wbs_efforts(plan)
+    totals = {"estimate": sum(E.num(r.get("effort_days")) or 0 for r in _rows(est, "items")), "wbs": 0 if missing else sum(r["days"] for r in rows)}
+    return {k: hashlib.sha256(f"{k}:{v:.2f}".encode()).hexdigest()[:16] for k, v in totals.items() if v}
+
+
 def current(root: pathlib.Path) -> dict:
-    """今の計画の写し。金額は工程ごとの合計だけを持ち、単金と工数は持たない。"""
+    """今の計画の写し。金額は工程ごとの合計だけを持ち、単金と工数は持たない（工数の合計は、変わったかを見分ける指紋だけ）。"""
     plan, est = _source(root, "plan.yaml"), _source(root, "estimate.yaml")
     cost: dict[str, int] = {}
     for r in E.plan_by_phase(est, plan):
@@ -271,6 +280,7 @@ def current(root: pathlib.Path) -> dict:
         "documents": _documents(root),
         "phase_ends": [{"name": k, "end": max(lf["end"] for lf in v).isoformat()} for k, v in _phase_leaves(plan).items()],
         "planned_days": _planned_days(plan),
+        "work": _work(root),
     }
 
 
@@ -515,6 +525,14 @@ def crossed(root: pathlib.Path, today: dt.date) -> list[tuple[str, str]]:
     return out
 
 
+def _work_moved(root: pathlib.Path, ref: dict, now: dict) -> bool:
+    """工数の合計が、承認した計画（その後に「変えない」と確かめた見直しがあれば、その時点）と違うか。どちらかに無い合計は比べない。"""
+    rows = reviews(root)
+    at = next((i for i, r in enumerate(rows) if _s(r.get("version")) == _s(ref.get("version"))), 0)
+    was = next((r["work"] for r in reversed(rows[at + 1:]) if r.get("result") == KEEP and confirmed(r) and r.get("work")), ref.get("work") or {})
+    return any(was[k] != v for k, v in now["work"].items() if k in was)
+
+
 def _check_drift(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
     import tailor
     now, wait = current(root), _open(root)
@@ -523,13 +541,15 @@ def _check_drift(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
     chosen = {did for did, row in tailor.rows(_load(root / tailor.FILE), "items", "doc").items() if tailor.decided(row)}
     now["documents"] = {k: v for k, v in now["documents"].items() if k in (ref.get("documents") or {}) or k in chosen}
     moved = [k for k in AGREED if (ref.get(k) or None) != (now[k] or None)]
+    if _work_moved(root, ref, now):
+        moved.append("work")
     if not moved:
         return []
-    names = dict(zip(AGREED, ("範囲", "里程標", "金額", "人数", "会議体", "成果物の一覧")))
+    names = dict(zip((*AGREED, "work"), ("範囲", "里程標", "金額", "人数", "会議体", "成果物の一覧", "工数の合計")))
     what = "・".join(names[k] for k in moved)
     if wait:
         return [("PV7.小", f"第 {wait['version']} 版の案を出した後に、計画が変わった（{what}）。propose --id {_s(wait['id'])} で写しを取り直す")]
-    code = "PV7" if {"milestones", "cost"} & set(moved) else "PV7.小"
+    code = "PV7" if {"milestones", "cost", "work"} & set(moved) else "PV7.小"
     return [(code, f"承認した計画（第 {base['version']} 版）と今の計画が違う（{what}）。propose で新しい版の案を起こす")]
 
 
@@ -605,7 +625,7 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
         if any(_s(r.get(f"approved_{side}_{k}")) for side, _ in CL.APPROVALS for k in ("by", "on")) or _s(r.get("based_on")):
             return _no(f"propose: 見直し {rid} にはもう承認の記録がある。承認を受けた中身を変えないため、写しは取り直さない（変えるなら承認する人に戻す）")
         _write_copy(root, r["version"], current(root), today)
-        text = set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), {"raised_on": today.isoformat(), "seen": _counts(root)})
+        text = set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), {"raised_on": today.isoformat(), "seen": _counts(root), "work": _work(root)})
         _save(root, text)
         print(f"propose: 第 {r['version']} 版の案の写しを取り直した")
         return 0
@@ -623,7 +643,7 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
            "refs": list(refs), "changes": list(changes), "raised_on": today.isoformat(), "reason": reason, "result": KEEP if keep else CHANGE,
            "asks": [], "notes": [], "alternatives": [], "meeting": "",
            **{f"approved_{side}_{k}": "" for side, _ in CL.APPROVALS for k in ("by", "on")},
-           "contract_change": "", "contract_signed_on": "", "based_on": "", "copy_sha": "", "seen": _counts(root)}
+           "contract_change": "", "contract_signed_on": "", "based_on": "", "copy_sha": "", "seen": _counts(root), "work": now["work"]}
     if not keep and rows:   # 理由を書く行を先に置く（理由は人が書く）
         d = compare(baseline(root), now)
         row["notes"] = [{"part": p, "item": x[0], "why": ""} for p in NOTED for x in d[p] if x[1] != x[2]]

@@ -150,6 +150,9 @@ def test_図を何枚かに分けたときは_どの図にも番号の行があ�
     assert [ws.cell(r, 1).value for r in caps] == [f"図 {p.no}/{p.of}" for p in pages]
     head, cols, rows = _table(ws)
     assert {f"図 {r[cols.index('図')]}" for r in rows} <= {ws.cell(r, 1).value for r in caps}
+    nm = lambda i: f"{m.entity(i)['name']}\n{m.entity(i)['table']}"             # noqa: E731
+    drew = {(nm(ln["rel"].child), nm(ln["rel"].parent), "・".join(a["name"] for a in ln["rel"].attrs)): f"{p.no}/{p.of}" for p in pages for ln in p.lines}
+    assert len(drew) == len(rows) and [r[-1] for r in rows] == [drew[(r[1], r[2], r[4].split("\n")[0])] for r in rows]   # 行ごとに、その線を描いた図
     assert [b.id for b in ws.row_breaks.brk if b.id < head] == [r - 1 for r in caps[1:]] + [head - 1]   # 表の途中の改頁は下の試験で見る
     if ws._images:                                                          # 画像は番号のすぐ下から
         assert [i.anchor for i in ws._images] == [f"A{r + 1}" for r in caps]
@@ -166,7 +169,8 @@ def test_テーブル定義書の図を分けたときも_表に図の番号の�
     ES.entity_sheet(bk, m, m.entity("EN-001"), "2.列", "")
     head, cols, rows = _table(bk.wb[bk.wb.sheetnames[1]])
     assert cols[-1] == "図" and len(rows) == 38
-    assert {r[-1] for r in rows} == {f"{p.no}/{p.of}" for p in pages}
+    drew = {f"{m.entity(ln['rel'].child)['name']}\n{m.entity(ln['rel'].child)['table']}": f"{p.no}/{p.of}" for p in pages for ln in p.lines}
+    assert {r[-1] for r in rows} == set(drew.values()) and [r[-1] for r in rows] == [drew[r[1]] for r in rows]   # 行ごとに、その線を描いた図
 
 
 @pytest.mark.parametrize("paper,size", [("A3", 420), ("A4", 297)])

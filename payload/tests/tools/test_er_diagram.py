@@ -195,7 +195,115 @@ def test_記号の部品は端の値と同じ():
         r = ln["rel"]
         assert ln["marks"] == (ER.MARKS[r.child_end], ER.MARKS[r.parent_end])
     assert ER.MARKS == {(1, "1"): "bar bar", (0, "1"): "bar circle", (1, "n"): "foot bar", (0, "n"): "foot circle",
-                        (None, "1"): "bar", (None, "n"): "foot"}
+                        (None, "1"): "bar", (None, "n"): "foot", (None, "?"): "unknown"}
+
+
+# ── 描いた図形から読み戻す（道具の marks を見ない） ─────────────
+SHAPE = {(1, "1"): "棒棒", (0, "1"): "棒○", (1, "n"): "足棒", (0, "n"): "足○", (None, "1"): "棒", (None, "n"): "足", (None, "?"): "?"}
+
+
+def drawn_end(page, p, d):
+    """箱の辺の点 p から外の向き d に描いてある記号を、箱に近い順に読む。"""
+    (x, y), (dx, dy) = p, d
+    at = lambda q: ((q[0] - x) * dx + (q[1] - y) * dy, (q[0] - x) * -dy + (q[1] - y) * dx)   # noqa: E731  (外への距離, 横へのずれ)
+    got = []
+    for o in page.ops:
+        if o[0] == "circle":
+            k, s = at((o[1], o[2]))
+            if 0 < k < 27 and abs(s) < 1:
+                got.append((k, "○"))
+        elif o[0] == "text" and o[3] == "?":
+            k, s = at((o[1], o[2] - 5))
+            if 0 < k < 27 and abs(s) < 1:
+                got.append((k, "?"))
+        elif o[0] == "line" and len(o[1]) == 2:
+            (k1, s1), (k2, s2) = at(o[1][0]), at(o[1][1])
+            if abs(k1 - k2) < .01 and 0 < k1 < 27 and sorted((round(s1), round(s2))) == [-7, 7]:
+                got.append((k1, "棒"))
+            elif round(max(k1, k2)) == 14 and abs(min(k1, k2)) < .01 and sorted((round(abs(s1)), round(abs(s2)))) == [0, 7]:
+                got.append((0, "足" if min(s1, s2) < -1 else ""))              # 足は 2 本の斜めの線。片方だけ数える
+    return "".join(w for _, w in sorted(got))
+
+
+def outward(p, q):
+    n = max(abs(q[0] - p[0]), abs(q[1] - p[1]))
+    return ((q[0] - p[0]) / n, (q[1] - p[1]) / n)
+
+
+def assert_drawn(page):
+    """どの線も、描いた記号・線種が、その関連の端と依存の値に合う。凡例の記号と字の組も合う。"""
+    for ln in page.lines:
+        r, pts = ln["rel"], ln["pts"]
+        body = [o for o in page.ops if o[0] == "line" and o[1] == tuple(pts)]
+        assert [o[3] for o in body] == [not r.solid], (r.key, "線種")
+        assert drawn_end(page, pts[0], outward(pts[0], pts[1])) == SHAPE[r.child_end], (r.key, "子の端")
+        assert drawn_end(page, pts[-1], outward(pts[-1], pts[-2])) == SHAPE[r.parent_end], (r.key, "親の端")
+    words = {"1": "棒", "多": "足", "未定": "?"} if page.kind == "concept" else {"1（必ずある）": "棒棒", "0 か 1": "棒○", "1 以上": "足棒", "0 以上": "足○"}
+    legend = {o[3]: drawn_end(page, (o[1] - 15, o[2] - 5), (-1, 0)) for o in page.ops if o[0] == "text" and o[3] in words}
+    if page.kind == "concept" and not any((None, "?") in (ln["rel"].child_end, ln["rel"].parent_end) for ln in page.lines):
+        words.pop("未定")
+    assert legend == words
+    if page.kind != "concept":
+        for head, dash in (("実線:", False), ("破線:", True)):
+            x, y = next((o[1], o[2]) for o in page.ops if o[0] == "text" and o[3].startswith(head))
+            assert [o[3] for o in page.ops if o[0] == "line" and o[1] == ((x - 52, y - 5), (x - 8, y - 5))] == [dash], head
+
+
+def test_描いた記号と線種と凡例は_どの線でも原本の値に合う():
+    m = many(52)
+    for k, e in enumerate(m.entities):                                      # 端の 4 種と実線・破線を全部混ぜる
+        for a in e["attributes"]:
+            if a.get("fk"):
+                a.update({"unique": True} if k % 5 == 1 else {"at_least_one": "必ず作る"} if k % 5 == 2 else {"pk": True} if k % 5 == 3 else {})
+    seen = {x for r in ER.relations(m) for x in (r.child_end, r.parent_end)} | {r.solid for r in ER.relations(m)}
+    assert seen == {(0, "1"), (1, "1"), (0, "n"), (1, "n"), True, False}
+    pages = [p for a, _ in m.data_areas() for ph in (True, False) for p in ER.area_pages(m, a, physical=ph)]
+    for p in pages + [p for e in m.entities for p in ER.star_pages(m, e["id"])]:
+        assert_drawn(p)
+
+
+def concept(*cards):
+    """1 つの主題領域に、多重度 cards の関連を 1 本ずつ。"""
+    items = [{"id": "CE-001", "name": "受注", "area": "DA-01", "relations": [{"to": f"CE-{k:03d}", "card": c, "what": "相手"} for k, c in enumerate(cards, 2)]}]
+    return DM.model({"data-model": {"areas": [{"id": "DA-01", "name": "受注", "kind": "マスタ"}],
+                                    "items": items + [{"id": f"CE-{k:03d}", "name": f"相手{k}", "area": "DA-01"} for k, _ in enumerate(cards, 2)]}})
+
+
+@pytest.mark.parametrize("cards,n", [(["1対1", "1対多", "多対1", "多対多"], 0), (["", "1対多"], 1), (["N:1", None, "1 対 多"], 2)])
+def test_概念の端は_決まっていない多重度を_1_と描かず_図と表で同じ言い方にする(cards, n):
+    dm = concept(*cards)
+    page, = ER.concept_pages(dm, "DA-01")
+    assert_drawn(page)
+    flat = lambda t: t.replace("\u3000", "").replace(" ", "")   # noqa: E731
+    drawn = {}
+    for ln in page.lines:
+        r = ln["rel"]
+        drawn[r.key] = flat(ER.mult(r, turn=r.child != r.key.split(">")[0]))
+    _, rows, note = DM.view_rows(dm, "dm_relations")
+    assert [drawn[f"{r[5]}>{r[6]}#{k}"] for k, r in enumerate(rows)] == [flat(r[1]) for r in rows]
+    assert sum("?対?" == flat(r[1]) for r in rows) == n
+    said = "".join(page.texts())
+    assert (f"多重度が決まっていない線が {n} 本ある" in said) == bool(n) and (f"多重度が決まっていない関連は {n} 件" in note) == bool(n)
+
+
+def test_残った交わりは_数を書いて知らせ_置き場所の案内は効く図にだけ付ける():
+    m = model([ent(i) for i in (1, 2, 3)] + [ent(i, fk(1), fk(2), fk(3)) for i in (4, 5, 6)])      # どう並べても交わる形（3 対 3 の全部）
+    page, = ER.area_pages(m, "DA-01", physical=True)
+    n = crossings(page)
+    assert n and any(f"線の交わりが {n} か所" in w and "置き場所の欄" in w for w in ER.warnings_of(page, "図"))
+    m = model([ent(1), ent(2, *[fk(1, name=f"相手{k}", column=f"c{k}") for k in range(20)])])
+    got = [(crossings(p), ER.warnings_of(p, "図")) for p in ER.star_pages(m, "EN-001")]
+    assert any(c for c, _ in got)
+    for c, ws in got:
+        assert any(f"線の交わりが {c} か所" in w for w in ws) == bool(c) and not any("置き場所" in w for w in ws)
+
+
+def test_相手の定義が無い外部キーも_関連の一覧には残す():
+    m = model([ent(1), ent(2, fk(1, required=True), fk(9, name="消えた相手", required=True)), ent(3, fk(2))])
+    _, rows, note = DB.view_rows(m, "relations")
+    assert [(r[0], r[1], r[2], r[4]) for r in rows] == [("1", "台帳2", "台帳1", "台帳1"), ("2", "台帳2", "EN-009（定義なし）", "消えた相手"), ("3", "台帳3", "台帳2", "台帳2")]
+    assert rows[1][3] == "0 以上　対　1" and rows[1][5] == "○" and "（定義なし）" in note and "図には描いていない" in note
+    assert "定義なし" not in DB.view_rows(model([ent(1), ent(2, fk(1))]), "relations")[2]
 
 
 # ── 大きさ・線の型 ─────────────────────────────────────────
@@ -404,3 +512,28 @@ def test_名札の字を_隣の線が消さない(head, detail):
 def test_大きな案件でも_名札の字を隣の線が消さない():
     m = many(150)
     assert [(a, p.no, struck(p)) for a, _ in m.data_areas() for p in ER.area_pages(m, a, physical=True) if struck(p)] == []
+
+
+def test_テーブル一覧の注は_図の枚数を_1_枚と言い切らない():
+    note = DB.view_rows(many(10), "tables")[2]
+    assert "1 枚" not in note and "物理 ER 図も主題領域ごと（1 頁に入りきらないときは頁を分ける）" in note
+
+
+def test_画像の色は体裁の色と字の縁の中間色だけで_体裁の色はそのまま出る():
+    """色は決まった表から引く（画像ごとに色を選び直さない。速く、同じ図なら同じ画像になる）。"""
+    import io
+
+    from PIL import Image
+
+    import doc_style as ST
+    page = ER.area_pages(many(10), "DA-01", physical=True)[0]
+    data = ER.png(page)
+    if data is None:
+        pytest.skip("日本語の字体が無い")
+    im = Image.open(io.BytesIO(data))
+    assert im.mode == "P" and im.size == ER.png_size(page)
+    used = {c for _, c in im.convert("RGB").getcolors(1 << 20)}
+    table = [tuple(c) for c in ER.colors()]
+    assert used <= set(table) and len(table) <= 64
+    rgb = lambda k: tuple(int(ST.hex(k).lstrip("#")[i:i + 2], 16) for i in (0, 2, 4))   # noqa: E731
+    assert {rgb(k) for k in ("ink", "indigo", "indigo_light", "gray", "white")} <= used

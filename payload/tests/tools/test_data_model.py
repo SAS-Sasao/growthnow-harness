@@ -233,3 +233,20 @@ def test_spec_check_は_DM_と主題領域の_ID_を読み_関連の相手が無
     (tmp_path / "b").mkdir()
     root2 = T.make(tmp_path / "b", dict(T.OK_REQ))
     assert "DM1" in T.codes(root2, release="req") and "DM1" not in T.codes(root2)
+
+
+def test_自分を指す関連だけのエンティティにも_つながりが無いと知らせる():
+    d = _data()
+    alone = next(e for e in d["data-model"]["items"] if e["id"] == "CE-006")
+    alone["relations"] = [{"to": "CE-006", "card": "1対多", "what": "上位"}]
+    assert any(c == "DM3" and "CE-006" in m for _, c, m in DM.checks(d))
+
+
+def test_図の置き場所の知らない_ID_と重複を知らせる():
+    d = _data()
+    a = d["data-model"]["areas"][0]
+    a["er_columns"] = [["CE-001", "CE-777"], ["CE-001"]]
+    got = [m for lv, c, m in DM.checks(d) if c == "DM1" and "er_columns" in m]
+    assert len(got) == 2 and any("CE-777" in m and a["id"] in m for m in got) and any("CE-001" in m and "2 回" in m for m in got)
+    a["er_columns"] = [["CE-001"]]
+    assert not [m for _, _, m in DM.checks(d) if "er_columns" in m]

@@ -192,3 +192,35 @@ def test_いちばん幅の広い図でも_右の端の列までが_1_頁の幅�
                 w = d[get_column_letter(k)].width if get_column_letter(k) in d else 8.43
                 x += int(w * digit + 5)
             assert x <= room, (made, paper, digit, x, room)
+
+
+def _last_page_rows(ws, head, last, room):
+    """表の最後の頁に、データの行が何行のるか。行の高さと改頁から、Excel と同じ順に上から詰めて数える。"""
+    brk = {b.id for b in ws.row_breaks.brk}
+    h = lambda r: ws.row_dimensions[r].height or 15.0                       # noqa: E731
+    used, n = h(head), 0
+    for r in range(head + 1, ws.max_row + 1):
+        if r - 1 in brk or used + h(r) > room:
+            used, n = h(head), 0                                            # 見出しの行は頁ごとに刷る
+        used += h(r)
+        n += r <= last
+    return n
+
+
+def test_表の下の注だけの頁を作らない():
+    """表がちょうど 1 頁に入りきると、下の注だけが次の頁へ送られる。表の最後の行を何行か一緒に送る。"""
+    import er_diagram as ER
+    import er_sheets as ES
+    from test_er_diagram import ent, fk, model
+    pages = ER.star_pages(model([ent(1), ent(2, fk(1))]), "EN-001")
+    pages[0].paper = "A3"
+    got = {}
+    for n in range(20, 80):
+        bk = DB.Book("テーブル一覧", [], [], "")
+        ES._sheet(bk, "表", "", pages, ES._cols("テーブル", "列"), [[str(k), "名前\nname", "名前\nname", "0 以上　対　1", "列\ncol", "○", "破線（参照）"] for k in range(1, n + 1)],
+                  "多重度は「テーブル 対 指す先」。テーブルと列は、上が論理名、下が物理名。", "")
+        ws = bk.wb[bk.wb.sheetnames[-1]]
+        head, _, rows = _table(ws)
+        for gap in (0, 15, 30):                                             # Excel の行の高さのわずかな差
+            got[(n, gap)] = _last_page_rows(ws, head, head + len(rows), (841.9 - 72) / (ER.print_scale(pages[0]) / 100) - gap)
+    assert {k: v for k, v in got.items() if v < 1} == {}

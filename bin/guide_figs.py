@@ -10,6 +10,12 @@
 - 技術はアイコンで示す（payload/templates/icons の写し。出典は docs/img/NOTICE.md）
 - 今あるものだけを描く。版・日付・件数・「予定」は書かない。hooks と道具の一覧は頁の表が持つ
 - 色は図の中の CSS が持ち、明るい画面と暗い画面で切り替わる
+
+図の足し方（1 枚 = 1 つの関数。ほかの図に触らない）:
+1. 引数の無い関数を足し、Fig(幅, 高さ, 題, 説明) に box・line・icon・text・legend で描いて返す
+2. FIGS に「ファイルの名前: 関数」を 1 行、tests/harness/test_guide_figs.py の NAMES に名前を 1 行足す（名前の順）
+3. uv run python bin/guide_figs.py で書き出す。重なり・はみ出しが 1 件でもあれば 1 で終わる
+4. 新しいアイコンを使ったら、docs/img/NOTICE.md の表に足す
 """
 from __future__ import annotations
 
@@ -616,8 +622,15 @@ def infra() -> Fig:
 
 
 FIGS = {
-    "harness-overview": overview, "harness-scenes": scenes,
-    "team-pj": pj, "team-migration": migration, "team-req": req, "team-design": design, "team-build": build_team, "team-infra": infra, "team-lead": lead,
+    "harness-overview": overview,
+    "harness-scenes": scenes,
+    "team-pj": pj,
+    "team-migration": migration,
+    "team-req": req,
+    "team-design": design,
+    "team-build": build_team,
+    "team-infra": infra,
+    "team-lead": lead,
 }
 
 

@@ -273,6 +273,20 @@ def _work_days(lf: dict, off: set[dt.date]) -> int:
     return max(1, business_days(lf["start"] - dt.timedelta(days=1), lf["end"], off))
 
 
+@functools.lru_cache(maxsize=8)
+def _keyed_at(path: pathlib.Path, stamp: int, size: int) -> list[tuple[str, dict]]:
+    return _keyed(_load(path))
+
+
+def _now(root: pathlib.Path) -> list[tuple[str, dict]]:
+    """今の計画の作業。計画が変わらない間は 1 度だけほどく（1 回の確かめで何度もたどるため）。返した物は書き換えない。"""
+    path = E.find(root, "plan.yaml")
+    if not path or not path.exists():
+        return []
+    st = path.stat()
+    return _keyed_at(path, st.st_mtime_ns, st.st_size)
+
+
 def _works(plan: dict) -> dict[str, list]:
     """作業ごとの終わりの日・日数・フェーズ: {同じ作業かを見分ける印: [終わりの日, 日数, フェーズの名前]}。遅れと進み具合の元にする。印は範囲・成果物・作業の名前から作る
     （工程の番号は、段を切り直すと中身が同じでも変わるので入れない）。"""
@@ -490,7 +504,7 @@ def _trace(root: pathlib.Path, first: bool = False) -> tuple[list[dict], list[di
     for k, (end, days, phase) in (baseline(root, first).get("works") or {}).items():
         was.setdefault(k.split("-")[0], []).append({"work": k, "end": end, "days": days, "phase": phase, "now": None, "blur": False})
     now: dict[str, list[dict]] = {}
-    for k, lf in _keyed(_source(root, "plan.yaml")):
+    for k, lf in _now(root):
         now.setdefault(k.split("-")[0], []).append(lf)
     added = []
     for name in {**was, **now}:
@@ -576,7 +590,7 @@ def late(root: pathlib.Path, today: dt.date, first: bool = False, closing: str =
         if a and b and (n := business_days(a, b, off)):
             out["milestones"][name] = max(n, out["milestones"].get(name, 0))
     rows, added = _trace(root, first)
-    names = {lf["phase"] for _, lf in _keyed(plan)}
+    names = {lf["phase"] for _, lf in _now(root)}
     for phase in dict.fromkeys(r["phase"] for r in rows):
         mine = [r for r in rows if r["phase"] == phase]
         got = [r["now"] for r in mine if r["now"]] + [lf for lf in added if lf["phase"] == phase]

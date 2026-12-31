@@ -763,9 +763,12 @@ def draw_layout(slide, items):
             if it.get("label"):
                 a, b = shapes[it["from"]], shapes[it["to"]]
                 mx = it.get("label_x") or (a.left + a.width + b.left) // 2   # label_x: 札の中心の横の位置（枠の線をまたがせないとき）
-                lw = label_w(it["label"], SIZES["note"])
+                lw, lh = label_w(it["label"], SIZES["note"]), Inches(0.28)
+                if it.get("label_max") and lw > it["label_max"]:
+                    lw = it["label_max"]
+                    lh = text_h(it["label"], lw, SIZES["note"], pad=Inches(0.04))
                 my = min(a.top + a.height // 2, b.top + b.height // 2)
-                textbox(slide, mx - lw // 2, my - Inches(0.32), lw, Inches(0.28), it["label"], pt=SIZES["note"], color=MUTED, align=PP_ALIGN.CENTER, name="線の名前")
+                textbox(slide, mx - lw // 2, my - Inches(0.04) - lh, lw, lh, it["label"], pt=SIZES["note"], color=MUTED, align=PP_ALIGN.CENTER, name="線の名前")
         elif it["type"] == "tree" and it["parent"] in shapes:
             tree(slide, shapes[it["parent"]], [shapes[c] for c in it["children"] if c in shapes], name=f"線:{it['parent']}")
     return shapes
@@ -1723,16 +1726,18 @@ def layout_org(sides: dict, x, y, w, pt=SIZES["box"], parents=frozenset(), ext=(
         a, b, text = boss
         frames = [it for it in items if it.get("role") == "枠"]
         items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": text, "arrow": "both",
-                      "label_x": _org_label_x(items, a, b, text, (frames[0]["x"] + frames[0]["w"] + frames[1]["x"]) // 2)})
+                      **_org_label_at(items, a, b, text, (frames[0]["x"] + frames[0]["w"] + frames[1]["x"]) // 2)})
     return items
 
 
-def _org_label_x(items, a, b, text, mid):
-    """2 つの箱を結ぶ線の名前の中心。枠と枠の間の中央に置き、そこだと端の箱にかかるときは箱と箱の間の中央に置く。"""
+def _org_label_at(items, a, b, text, mid):
+    """2 つの箱を結ぶ線の名前の置き方。中心は枠と枠の間の中央、そこだと端の箱にかかるときは箱と箱の間の中央。
+    幅は箱と箱の間まで（名前が長ければ折って線の上に積む）。"""
     ends = {it["id"]: it for it in items if it.get("role") == "体制"}
     lo, hi = ends[a]["x"] + ends[a]["w"], ends[b]["x"]
     half = label_w(text, SIZES["note"]) // 2
-    return mid if mid is None or lo <= mid - half and mid + half <= hi else (lo + hi) // 2
+    fits = mid is not None and lo <= mid - half and mid + half <= hi
+    return {"label_x": mid if fits or mid is None else (lo + hi) // 2, "label_max": hi - lo}
 
 
 def items_bottom(items):
@@ -4624,7 +4629,7 @@ def _org_items(chart: dict, mode: str, tall: int, compact: bool = False, limit: 
         if a and b:
             gap = ((frames[j]["x"] + frames[j]["w"] + frames[j + 1]["x"]) // 2) if j + 1 < len(frames) else None   # 札は枠と枠の間の中央（枠の線にかけない）
             items.append({"type": "edge", "from": a, "to": b, "from_side": "right", "to_side": "left", "label": "問合せ・回答",
-                          "label_x": _org_label_x(items, a, b, "問合せ・回答", gap),
+                          **_org_label_at(items, a, b, "問合せ・回答", gap),
                           "arrow": "both"})   # 問合せと回答なので両向き
     return items
 

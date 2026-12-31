@@ -111,6 +111,71 @@ def discards_changes(c: str) -> bool:
 DISCARDS = "作業中の変更を捨てる操作は人が手で行う（git の --discard-changes・-f・checkout --・restore・clean -f・reset --hard）"
 
 
+# 人の承認と鍵の設定（environment・承認の待ち・secret・変数・枝の保護）。AI は読むだけ。アプリのリポジトリの守りと同じ対象
+APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/(secrets|variables)|deployment_protection_rule"
+                           r"|review_custom_gates|/branches/.+?/protection|/rulesets(/|\?|$)")
+WRITE_FLAGS = ("-f", "-F", "-d", "--field", "--raw-field", "--input", "--data", "--data-raw", "--data-binary", "--form")
+
+
+def segments(c: str, depth: int = 0):
+    """区切り（; | & ( ) 改行）で分けた語の並び。bash -c・eval の中身も見る。引用符の中の文はコマンドに数えない。"""
+    lex = shlex.shlex(c.replace("\\\n", " ").replace("`", ";"), posix=True, punctuation_chars=";|&()<>\n")
+    lex.whitespace, lex.whitespace_split, lex.commenters = " \t\r", True, ""
+    try:
+        toks = list(lex)
+    except ValueError:          # 引用符が閉じていないときは、空白で分けて見る
+        toks = c.split()
+    parts = [[]]
+    for t in toks:
+        if set(t) <= set(";|&()\n"):
+            parts.append([])
+        else:
+            parts[-1].append(t)
+    for words in parts:
+        yield words
+        for i, t in enumerate(words):
+            name = t.rpartition("/")[2]
+            if depth < 2 and name == "eval":
+                yield from segments(" ".join(words[i + 1:]), depth + 1)
+            if depth < 2 and name in ("bash", "sh", "zsh"):
+                for j in range(i + 1, len(words) - 1):
+                    if re.fullmatch(r"-\w*c", words[j]):
+                        yield from segments(words[j + 1], depth + 1)
+
+
+def writes(args: list[str]) -> bool:
+    """gh api・curl の指定が、読み取りでない形か。"""
+    for i, a in enumerate(args):
+        if a in ("-X", "--method", "--request"):
+            return args[i + 1:i + 2] != [] and args[i + 1].upper() not in ("GET", "HEAD")
+        if a.startswith(("--method=", "--request=")) or (a.startswith("-X") and len(a) > 2):
+            return a.rpartition("=" if "=" in a else "-X")[2].upper() not in ("GET", "HEAD")
+    return any(a.partition("=")[0] in WRITE_FLAGS or (a[:2] in ("-f", "-F", "-d") and len(a) > 2) for a in args)
+
+
+def changes_approval(c: str) -> bool:
+    for words in segments(c):
+        head = next((w for w in words if not re.fullmatch(r"[A-Za-z_]\w*=.*", w)), "").rpartition("/")[2]
+        args = words[next((i for i, w in enumerate(words) if w.rpartition("/")[2] == head), 0) + 1:] if head else []
+        if head == "gh":
+            found, skip = [], False
+            for a in args:              # -R・--repo の値は副コマンドに数えない
+                if skip or a.startswith("-"):
+                    skip = not skip and a in ("-R", "--repo")
+                else:
+                    found.append(a)
+            if found[:1] and found[0] in ("secret", "variable") and found[1:2] and found[1] in ("set", "delete", "remove"):
+                return True
+            if found[:1] == ["api"] and any(APPROVAL_PATH.search(a) for a in args) and writes(args):
+                return True
+        if head in ("curl", "wget") and writes(args) and any("api.github.com" in a and APPROVAL_PATH.search(a) for a in args):
+            return True
+    return False
+
+
+if changes_approval(cmd):
+    deny("承認・environment・secret・変数・枝の保護の書き込みは人が GitHub でする（本番の承認の設定を AI が動かさない）")
+
 if injects_command(cmd):
     deny("任意のコマンドが走るため、この形は使えない（git fetch・git pull の --upload-pack・-u・--receive-pack・-c・--config）")
 

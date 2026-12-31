@@ -291,8 +291,8 @@ def publish_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := publishes(words))), None)
 
 
-# 人の承認と鍵の設定（environment・承認の待ち・secret）。AI は読むだけ
-APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/secrets|deployment_protection_rule|review_custom_gates"
+# 人の承認と鍵の設定（environment・承認の待ち・secret・変数）。AI は読むだけ。変数は、本番の承認の例外（DEPLOY_APPROVAL）を持つ
+APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/(secrets|variables)|deployment_protection_rule|review_custom_gates"
                            r"|/branches/.+?/protection|/rulesets(/|\?|$)")          # main の保護は、非公開のリポジトリの代わりの壁
 APPROVAL_GRAPHQL = re.compile(r"approveDeployments|rejectDeployments|(create|update|delete)(Environment|BranchProtectionRule|RepositoryRuleset)")
 GRAPHQL_FILE = re.compile(r"^(-[fF]|--field=|--raw-field=)?query=@|^--input")            # 中身が読めない形
@@ -312,8 +312,8 @@ def approves(words: list[str]) -> str | None:
     head, args = tool_name(words[0]), words[1:]
     if head == "gh":
         found = positionals("gh", args)
-        if found[:1] == ["secret"] and found[1:2] and found[1] in ("set", "delete", "remove"):
-            return f"gh secret {found[1]}"
+        if found[:1] and found[0] in ("secret", "variable") and found[1:2] and found[1] in ("set", "delete", "remove"):
+            return f"gh {found[0]} {found[1]}"
         if found[:1] == ["api"]:
             if "graphql" in found[1:2]:
                 if any(APPROVAL_GRAPHQL.search(a) for a in args):
@@ -321,10 +321,10 @@ def approves(words: list[str]) -> str | None:
                 if any(GRAPHQL_FILE.search(a) for a in args):
                     return "gh api graphql（query をファイルから渡すと中身が読めない。-f query='...' で渡す）"
             if any(APPROVAL_PATH.search(a) for a in args) and sends_write(args):
-                return "gh api（承認・environment・secret・枝の保護への書き込み）"
+                return "gh api（承認・environment・secret・変数・枝の保護への書き込み）"
     if head in ("curl", "wget", "http", "https") and sends_write(args) \
             and any("api.github.com" in a and APPROVAL_PATH.search(a) for a in args):
-        return f"{head}（承認・environment・secret・枝の保護への書き込み）"
+        return f"{head}（承認・environment・secret・変数・枝の保護への書き込み）"
     return None
 
 

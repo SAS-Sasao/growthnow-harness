@@ -6,6 +6,7 @@
   uv run python tools/publish_keys.py --local          # 手元の鍵だけ（GitHub を読まない）
   uv run python tools/publish_keys.py --target poc     # 確かめる出し先（既定は project.yaml のモード。local なら poc と aws の両方）
 
+secret と変数は名前だけを見る。値を読むのは、秘密でない設定の DEPLOY_APPROVAL（本番の承認の例外。tools/approval_gate.py）だけ。
 終了コード: 0 = 問題なし / 1 = 手元に鍵があるか、設定が足りない / 2 = 読めず「未確認」だけがある。
 見られる範囲は下の名前とファイルだけ（OS の鍵の保管庫・ほかの道具の設定・組織の secret は見ない）。"""
 import argparse
@@ -16,6 +17,7 @@ import re
 import subprocess
 import sys
 
+import approval_gate
 import deploy_gate
 import gh_rest as GR
 
@@ -104,6 +106,39 @@ def _api(root: pathlib.Path, path: str, run) -> tuple[dict | None, str]:
     return (data, "") if data else (None, "応答を読めない")
 
 
+def _reader(root: pathlib.Path, run):
+    """承認の門番（tools/approval_gate.py）の判定に渡す読み取り。path は repos/<owner>/<repo> から始まる。"""
+    def read(path: str):
+        try:
+            p = run(["gh", "api", path], cwd=root, capture_output=True, text=True, timeout=TIMEOUT)
+        except (OSError, subprocess.TimeoutExpired) as e:
+            return None, type(e).__name__
+        if p.returncode:
+            return None, (p.stderr.strip().splitlines() or ["gh が失敗した"])[0][:120]
+        data = _json(p.stdout)
+        return (data, "") if data else (None, "応答を読めない")
+    return read
+
+
+def _excepted(root: pathlib.Path, name: str, run) -> bool:
+    """本番の門番が「承認する人なし」の例外として通す設定か。読む値は、秘密でない設定の DEPLOY_APPROVAL だけ。"""
+    def via(cmd, cwd, timeout):
+        got = run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
+        return got.returncode, got.stdout
+    try:
+        repo = GR.repo(root, via)
+    except (OSError, subprocess.TimeoutExpired, GR.GhError):
+        return False
+    read = _reader(root, run)
+    value = ""
+    for where in (f"environments/{name}/variables", "actions/variables"):   # environment の値が勝つ
+        data, _ = read(f"repos/{repo}/{where}/DEPLOY_APPROVAL")
+        if data is not None:
+            value = str(data.get("value", ""))
+            break
+    return approval_gate.judge(repo, name, value, read)[0] == approval_gate.EXCEPTED
+
+
 def environment_names(root: pathlib.Path, target: str | None = None) -> list[str]:
     mode = target or deploy_gate.default_mode(root)
     rows = deploy_gate.environments(root)[0] or []
@@ -117,22 +152,28 @@ def environment_names(root: pathlib.Path, target: str | None = None) -> list[str
 def github_settings(root: pathlib.Path, target: str | None = None, run=subprocess.run) -> list[tuple[str, str]]:
     """(設定あり・未設定・未確認・注意, 文) の並び。"""
     out = []
+    production = environment_names(root, "aws")   # 本番の門番（承認の例外がある）を通る environment
     for name in environment_names(root, target):
         data, why = _api(root, f"environments/{name}", run)
         if data is None:
             out.append(("未確認", f"environment {name}: 読めない（無いか、読む権限が無い）: {why}"))
             continue
-        rule = next((r for r in data.get("protection_rules") or []
-                     if r.get("type") == "required_reviewers" and r.get("reviewers")), None)
-        if rule is None:
-            out.append(("未設定", f"environment {name}: 人の承認（Required reviewers）が無い。承認なしで外に出る"))
-        else:
+        found = approval_gate.has_reviewers(data.get("protection_rules") or [])
+        if found is None:
+            out.append(("未確認", f"environment {name}: 承認する人の応答の形が違う。GitHub の画面で見る"))
+        elif found:
             out.append(("設定あり", f"environment {name}: 人の承認（Required reviewers）"))
-            if not rule.get("prevent_self_review"):
-                out.append(("注意", f"environment {name}: 起動した人が自分で承認できる（AI がその人の認証を使うと AI も承認できる）"))
+            for note in approval_gate.weak_points(data):
+                more = "（AI がその人の認証を使うと AI も承認できる）" if note == approval_gate.SELF_REVIEW else ""
+                out.append(("注意", f"environment {name}: {note}{more}"))
+        elif name in production and _excepted(root, name, run):
+            out.append(("注意", f"environment {name}: 承認する人なしで反映する設定（DEPLOY_APPROVAL={approval_gate.EXCEPTION}。"
+                              "使える枝は main だけ）"))
+        else:
+            out.append(("未設定", f"environment {name}: 人の承認（Required reviewers）が無い。承認なしで外に出る"))
         if data.get("deployment_branch_policy") is None:
             out.append(("未設定", f"environment {name}: 使える枝が絞られていない（Deployment branches を main だけにする）"))
-        if data.get("can_admins_bypass"):
+        if not found and data.get("can_admins_bypass"):
             out.append(("注意", f"environment {name}: 管理者は承認を飛ばせる"))
     data, why = _api(root, "actions/secrets?per_page=100", run)
     if data is None:

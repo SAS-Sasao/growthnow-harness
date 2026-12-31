@@ -76,6 +76,8 @@ escalations:
 
 用意するまで、`plan (poc)` は理由を出して飛ぶ。反映の `infra-apply`（poc）は、鍵が空なら理由を出して止まる。fork からの PR では `plan (poc)` は動かない。
 
+非公開の GitHub Free では environment の設定ができないので、順 1 から進めない。リポジトリの secret を消さなければ反映は続き、`plan (poc)` は飛ぶ。
+
 | 鍵 | 絞れる範囲 | 確かめていないこと |
 |---|---|---|
 | Vercel の access token | 1 つのプロジェクトだけ（project-scoped）。出典: https://vercel.com/docs/accounts/access-tokens | 読むだけの token があるか、絞った token で `terraform plan` が通るかは未確認 |

@@ -297,6 +297,9 @@ APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/(
 APPROVAL_GRAPHQL = re.compile(r"approveDeployments|rejectDeployments|(create|update|delete)(Environment|BranchProtectionRule|RepositoryRuleset)")
 GRAPHQL_FILE = re.compile(r"^(-[fF]|--field=|--raw-field=)?query=@|^--input")            # 中身が読めない形
 BODY_FLAGS = ("-f", "-F", "-d", "--field", "--raw-field", "--input", "--data", "--data-raw", "--data-binary", "--form", "--post-data")
+CURL_BODY = ("--data", "--data-raw", "--data-binary", "--data-ascii", "--data-urlencode", "--json", "--form", "--form-string",
+             "--upload-file")
+CURL_VALUE = "AbcCdDeEFhHKmoPQrtTuUwxXyYz"            # 値を取る 1 文字の指定
 
 
 def sends_write(args: list[str]) -> bool:
@@ -306,6 +309,25 @@ def sends_write(args: list[str]) -> bool:
     if method:
         return method.upper() not in ("GET", "HEAD")
     return any(a.partition("=")[0] in BODY_FLAGS or (a[:2] in ("-f", "-F", "-d") and len(a) > 2) for a in args)
+
+
+def curl_writes(args: list[str]) -> bool:
+    """curl の指定が、読み取りでない形か。小文字の -f は失敗を値で返す指定。まとめ書き（-fsSX）も読む。"""
+    method, body = None, False
+    for i, a in enumerate(args):
+        if a.startswith("--"):
+            key, eq, value = a.partition("=")
+            if key == "--request":
+                method = value if eq else "".join(args[i + 1:i + 2])
+            body |= key in CURL_BODY
+        elif a.startswith("-"):
+            for j, letter in enumerate(a[1:], 1):
+                if letter == "X":
+                    method = a[j + 1:] or "".join(args[i + 1:i + 2])
+                body |= letter in "dFT"
+                if letter in CURL_VALUE:          # この後ろの文字は値
+                    break
+    return method.upper() not in ("GET", "HEAD") if method else body
 
 
 def approves(words: list[str]) -> str | None:
@@ -322,7 +344,7 @@ def approves(words: list[str]) -> str | None:
                     return "gh api graphql（query をファイルから渡すと中身が読めない。-f query='...' で渡す）"
             if any(APPROVAL_PATH.search(a) for a in args) and sends_write(args):
                 return "gh api（承認・environment・secret・変数・枝の保護への書き込み）"
-    if head in ("curl", "wget", "http", "https") and sends_write(args) \
+    if head in ("curl", "wget", "http", "https") and (curl_writes if head == "curl" else sends_write)(args) \
             and any("api.github.com" in a and APPROVAL_PATH.search(a) for a in args):
         return f"{head}（承認・environment・secret・変数・枝の保護への書き込み）"
     return None

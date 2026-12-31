@@ -114,7 +114,19 @@ DISCARDS = "作業中の変更を捨てる操作は人が手で行う（git の 
 # 人の承認と鍵の設定（environment・承認の待ち・secret・変数・枝の保護）。AI は読むだけ。アプリのリポジトリの守りと同じ対象
 APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/(secrets|variables)|deployment_protection_rule"
                            r"|review_custom_gates|/branches/.+?/protection|/rulesets(/|\?|$)")
-WRITE_FLAGS = ("-f", "-F", "-d", "--field", "--raw-field", "--input", "--data", "--data-raw", "--data-binary", "--form")
+APPROVAL_GRAPHQL = re.compile(r"approveDeployments|rejectDeployments|(create|update|delete)(Environment|BranchProtectionRule|RepositoryRuleset)")
+GRAPHQL_FILE = re.compile(r"^(-[fF]|--field=|--raw-field=)?query=@|^--input")            # 中身が読めない形
+WRITE_FLAGS = ("-f", "-F", "-d", "--field", "--raw-field", "--input", "--data", "--data-raw", "--data-binary", "--form", "--post-data")
+CURL_BODY = ("--data", "--data-raw", "--data-binary", "--data-ascii", "--data-urlencode", "--json", "--form", "--form-string",
+             "--upload-file")
+CURL_VALUE = "AbcCdDeEFhHKmoPQrtTuUwxXyYz"            # 値を取る 1 文字の指定
+# コマンドの前に置く語と、その値を次の語に取る指定。ここを読み飛ばして、走らせるコマンドを見る
+PREFIXES = {"env": ("-u", "-C", "--unset", "--chdir"), "command": (), "builtin": (), "exec": ("-a",), "nohup": (), "setsid": (),
+            "time": ("-o", "-f"), "timeout": ("-s", "-k", "--signal", "--kill-after"), "nice": ("-n", "--adjustment"),
+            "ionice": ("-c", "-n", "-p"), "stdbuf": ("-i", "-o", "-e"), "doas": ("-u", "-C"),
+            "sudo": ("-u", "-g", "-h", "-p", "-C", "-D", "-r", "-t", "-U"),
+            "xargs": ("-I", "-n", "-P", "-L", "-d", "-E", "-a", "-s")}
+SHELL_WORDS = ("if", "then", "elif", "else", "while", "until", "do", "!", "{")
 
 
 def segments(c: str, depth: int = 0):
@@ -143,6 +155,42 @@ def segments(c: str, depth: int = 0):
                         yield from segments(words[j + 1], depth + 1)
 
 
+def curl_writes(args: list[str]) -> bool:
+    """curl の指定が、読み取りでない形か。小文字の -f は失敗を値で返す指定。まとめ書き（-fsSX）も読む。"""
+    method, body = None, False
+    for i, a in enumerate(args):
+        if a.startswith("--"):
+            key, eq, value = a.partition("=")
+            if key == "--request":
+                method = value if eq else "".join(args[i + 1:i + 2])
+            body |= key in CURL_BODY
+        elif a.startswith("-"):
+            for j, letter in enumerate(a[1:], 1):
+                if letter == "X":
+                    method = a[j + 1:] or "".join(args[i + 1:i + 2])
+                body |= letter in "dFT"
+                if letter in CURL_VALUE:          # この後ろの文字は値
+                    break
+    return method.upper() not in ("GET", "HEAD") if method else body
+
+
+def bare(words: list[str]) -> list[str]:
+    """前置きの語・制御の語・代入・timeout の秒数を外した、走らせるコマンドからの語。"""
+    words = list(words)
+    while words:
+        name = words[0].rpartition("/")[2]
+        if name in PREFIXES:
+            takes, words = PREFIXES[name], words[1:]
+            while words and words[0].startswith("-"):
+                if words.pop(0) in takes and words:
+                    words.pop(0)
+        elif name in SHELL_WORDS or re.fullmatch(r"[A-Za-z_]\w*=.*|\d+(\.\d+)?[smhd]?", words[0]):
+            words = words[1:]
+        else:
+            break
+    return words
+
+
 def writes(args: list[str]) -> bool:
     """gh api・curl の指定が、読み取りでない形か。"""
     for i, a in enumerate(args):
@@ -153,10 +201,13 @@ def writes(args: list[str]) -> bool:
     return any(a.partition("=")[0] in WRITE_FLAGS or (a[:2] in ("-f", "-F", "-d") and len(a) > 2) for a in args)
 
 
-def changes_approval(c: str) -> bool:
+def changes_approval(c: str, depth: int = 0) -> bool:
+    if depth < 2:      # 引用符の中の $( ) はシェルが走らせる
+        if any("<<" not in inner and changes_approval(inner, depth + 1) for inner in re.findall(r"\$\(([^()]*)\)", c)):
+            return True
     for words in segments(c):
-        head = next((w for w in words if not re.fullmatch(r"[A-Za-z_]\w*=.*", w)), "").rpartition("/")[2]
-        args = words[next((i for i, w in enumerate(words) if w.rpartition("/")[2] == head), 0) + 1:] if head else []
+        words = bare(words)
+        head, args = (words[0].rpartition("/")[2], words[1:]) if words else ("", [])
         if head == "gh":
             found, skip = [], False
             for a in args:              # -R・--repo の値は副コマンドに数えない
@@ -166,12 +217,15 @@ def changes_approval(c: str) -> bool:
                     found.append(a)
             if found[:1] and found[0] in ("secret", "variable") and found[1:2] and found[1] in ("set", "delete", "remove"):
                 return True
-            if found[:1] == ["api"] and any(APPROVAL_PATH.search(a) for a in args) and writes(args):
-                return True
-        if head in ("curl", "wget") and writes(args) and any("api.github.com" in a and APPROVAL_PATH.search(a) for a in args):
+            if found[:1] == ["api"]:
+                if "graphql" in found and any(APPROVAL_GRAPHQL.search(a) or GRAPHQL_FILE.search(a) for a in args):
+                    return True
+                if any(APPROVAL_PATH.search(a) for a in args) and writes(args):
+                    return True
+        if head in ("curl", "wget", "http", "https") and (curl_writes if head == "curl" else writes)(args) \
+                and any("api.github.com" in a and APPROVAL_PATH.search(a) for a in args):
             return True
     return False
-
 
 if changes_approval(cmd):
     deny("承認・environment・secret・変数・枝の保護の書き込みは人が GitHub でする（本番の承認の設定を AI が動かさない）")

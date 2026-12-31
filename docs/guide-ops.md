@@ -34,6 +34,7 @@
 | 案件の状況を知る | `/status` | [入口のコマンド](#s-入口のコマンド) |
 | 案件からの要望を集める | 汎用版で `collect_feedback.py` | [入口のコマンド](#s-入口のコマンド) |
 | AI の利用量と費用を見る | 案件で `/usage-report` | [AI の利用量と費用（/usage-report）](#s-AI-の利用量と費用-usage-report) |
+| 守りが何を止めるかを引く | — | [hooks の一覧](#s-hooks-の一覧) |
 | 症状から対処を引く | — | [困ったとき](#s-困ったとき) |
 | 時間切れから再開する | `claude -p --model opus --resume {セッション ID}` | [時間切れからの再開（ヘッドレス）](#s-時間切れからの再開-ヘッドレス) |
 
@@ -114,7 +115,7 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name}                 # ブ
 uv run python tools/render.py --office-fit off
 git add -A deliverables .harness/made-files.txt
 git commit -m "docs: 同期の後の成果物の作り直し"
-git push
+git push origin HEAD
 ```
 
 ```bash 案件のリポジトリ（同期のブランチで、画像の確かめ）
@@ -244,6 +245,27 @@ uv run playwright install chromium
 | Skill | 人が起動 | 何をするか | 手順の頁 |
 |---|---|---|---|
 | `/infra-team` | ○ | インフラのチームを編成し、アプリのリポジトリのインフラ設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで。反映と疎通の後にアプリのリポジトリの環境の記録を直す PR | [インフラ](./guide-infra.md) |
+
+## hooks の一覧
+
+hooks は、Claude Code が決まった時に自動で動かす小さな確かめである。どのチームで回しても同じ物が動く。止めたときは、理由がメッセージに出る。
+
+| 名前 | 動く時 | すること | アプリ | インフラ |
+|---|---|---|---|---|
+| `session_start` | `SessionStart` | 案件の状態（枝・凍結の版・未回答の問合せなど）を読んで渡す | ○ | ○ |
+| `check_fresh` | `SessionStart` | 手元の main が遅れていたら知らせる | ○ | ○ |
+| `prompt_guard` | `UserPromptSubmit` | 貼り付けた文に、メールアドレス・電話番号らしい文字があれば知らせる | ○ | ○ |
+| `guard_write` | `PreToolUse` | **止める**: 担当ごとに決めた場所の外への書き込み。確定したテストなど、合格の条件の書き換え | ○ | ○ |
+| `guard_bash` | `PreToolUse` | **止める**: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除 | ○ | ○ |
+| `guard_mcp` | `PreToolUse` | **止める**: 人がいない間に、外のサービスへ送る MCP の道具 | ○ | — |
+| `post_edit` | `PostToolUse` | 書いた YAML・Gherkin が読めるかを確かめて知らせる | ○ | — |
+| `mask_mcp` | `PostToolUse` | MCP で読んだ文の個人の情報を、AI に渡す前に伏せる | ○ | ○ |
+| `stop_check` | `Stop` | **終わらせない**: 実装のループで検査が落ちたまま・案件リードの記録が権限の表に合わないまま | ○ | — |
+| `reviewer_stop` | `SubagentStop` | **終わらせない**: レビュアーの出力が、決めた JSON の形でない | ○ | ○ |
+| `task_completed` | `TaskCompleted` | **完了にしない**: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている | ○ | — |
+| `session_end` | `SessionEnd` | 実行の記録を手元に残す（Git には入れない） | ○ | ○ |
+
+書いてよい場所は `.claude/hooks/policy.json` が決める。守りはコマンドの文字列を見るので、見分けられない形が残る。最後の守りは main の枝の保護である（[守りの限界](./guide-lead.md#s-守りの限界)）。
 
 ## AI の利用量と費用（`/usage-report`）
 

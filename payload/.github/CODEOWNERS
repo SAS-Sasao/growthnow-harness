@@ -6,6 +6,9 @@
 /project.yaml                             @SAS-Sasao
 # 決定の記録 → PM
 /docs/00-project/decisions.yaml           @SAS-Sasao
+# 追加開発の費用・日程・承認の記録と、変更の中身 → PM
+/docs/00-project/changes.yaml             @SAS-Sasao
+/docs/00-project/changes/                 @SAS-Sasao
 # 案件リードの権限の案件の値 → PM
 /docs/00-project/lead-policy.yaml         @SAS-Sasao
 # 設計書・技術スタックの確定 → 設計の担当

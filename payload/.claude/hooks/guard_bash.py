@@ -184,6 +184,8 @@ if injects_command(cmd):
 
 if (re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) and re.search(r"git\s+tag(?![\w-])", drop_read_tags(cmd))) or re.search(r"git\s+push\b.*\b(req|spec)/v", cmd):
     deny("フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
+if re.search(r"\bworkflow\s+(run|enable)\b[^;&|]*(?<![\w-])change-approve|workflows/change-approve|change_log\.py\b[^;&|]*\sapprove\b", cmd):
+    deny("変更の承認は、人が GitHub の画面（Actions の「変更の承認」）で起動して記録する。担当もリードも打たない")
 if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
 if (what := publish_reason(cmd)) and (source := local_source(root(inp))):     # 下の反映の止めより先（理由を分かるようにする）

@@ -1,0 +1,59 @@
+name: 変更の承認
+# 追加開発の変更 1 件の承認を、変更管理台帳（docs/00-project/changes.yaml）に記録する。受託側と発注元で 1 回ずつ、人が画面から起動する（AI は起動しない）
+# main にある変更の中身（docs/00-project/changes/CR-NNN.yaml）の指紋と commit を一緒に残す。記録は変更の確認依頼（PR）で出し、人が main に入れる
+# main に入るまで、承認した中身を原本に反映できない（spec_check の CH11）
+on:
+  workflow_dispatch:
+    inputs:
+      cr:
+        description: "変更管理の番号（例 CR-001）"
+        required: true
+      side:
+        description: "承認する側"
+        required: true
+        type: choice
+        options: [受託側, 発注元]
+      by:
+        description: "承認した人（名前か役割）"
+        required: true
+      date:
+        description: "承認した日（例 2027-01-08）"
+        required: true
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: change-approve
+jobs:
+  approve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 承認を記録して、変更の確認依頼を出す
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CR: ${{ inputs.cr }}
+          SIDE: ${{ inputs.side }}
+          BY: ${{ inputs.by }}
+          ON: ${{ inputs.date }}
+          RUN: ${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          [[ "$CR" =~ ^CR-[0-9]+$ ]] || { echo "番号は CR-001 の形で書く"; exit 1; }
+          uv run python tools/change_log.py approve "$CR" --side "$SIDE" --by "$BY" --on "$ON"
+          branch="change-approve/$CR-$RUN"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add docs/00-project/changes.yaml
+          git commit -m "docs: $CR の承認を記録する（$SIDE）"
+          git push origin "$branch"
+          printf '%s\n' "$CR の承認（$SIDE・$ON）を変更管理台帳に記録する。" "" \
+            "- 承認した人が、記録の中身を確かめて main に入れる" \
+            "- 自動の検査が始まらないときは、この依頼をいったん閉じて開き直す（道具が出した依頼では始まらないことがある）" > "$RUNNER_TEMP/body.md"
+          gh pr create --base main --head "$branch" --title "$CR の承認の記録（$SIDE）" --body-file "$RUNNER_TEMP/body.md"

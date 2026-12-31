@@ -42,6 +42,7 @@ SIDES = {label: side for side, label in CL.APPROVALS}   # 受託側 → vendor�
 BEFORE, AFTER, BOTH, NEITHER, MANY = "前", "後", "両方ある", "どちらも無い", "前が 2 つ以上"
 FR_NAME = "functional-requirements.yaml"
 KINDS = (("SC", "画面"), ("RP", "帳票"), ("IF", "外部との連携"), ("BT", "決まった時刻の処理"))
+DOCS = {kind: id_shapes.KIND_DOCS[k][-1:] for k, kind in KINDS} | {"データ": ("DOC-D17",)}   # 影響する所の種類 → 一覧が載る設計の成果物
 NOTES = {
     "changes": "前と後。at = 番号（新しい機能は「新規」と name）、field = 欄、before = 前の文の写し（足すときは書かない）、after = 後の文（消すときは書かない）",
     "master_values": "残す値と、今のマスタから出す値（あるときだけ）。{at: 残す先のデータ, fk: マスタの名前, keep か live: [項目], when: 時点, reason: 理由}",

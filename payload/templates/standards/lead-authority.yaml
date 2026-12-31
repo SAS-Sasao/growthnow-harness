@@ -48,12 +48,14 @@ ops:
   W01:
     level: wait
     fixed: true
-    what: 設計の凍結（workflow spec-release・タグ spec/vN）
+    what: 設計の凍結（workflow spec-release・タグ spec/vN）と、追加開発の変更の承認（workflow change-approve）
     why: HARNESS の人のフェーズゲート
     guard:
       bash:
         - 'gh\s+workflow\s+run\b[^;&|]*(?<![\w-])spec-release'
         - 'git\s+push\b[^;&|]*\bspec/v'
+        - 'gh\s+workflow\s+run\b[^;&|]*(?<![\w-])change-approve'
+        - 'change_log\.py\b[^;&|]*\sapprove\b'
   W02:
     level: wait
     fixed: true

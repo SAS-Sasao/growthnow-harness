@@ -73,6 +73,22 @@ levels:
   J2: {level: 中, from: req, what: 大日程の表の範囲の外・TBD に問合せが無い, why: 日程のどこが未定かを読み手が追えない}
   OB1: {level: 高, from: req, what: 書いた原本の、案件概要の 2・3・8・9 章の元の欄（目的・目標・範囲・体制・会議体・大日程・マイルストーン）の欠け, why: 途中から入る人が目的・範囲・体制・日程をつかめない}
   OB2: {level: 低, from: file, what: 質問の窓口と決定の根拠（決めた日・決めた人・根拠）の欠け・PJ 計画と範囲の原本が無い, why: 聞く先と決定の経緯を追えない。窓口の決め方は案件ごとに違い、PJ 計画の原本を持つかは PJ 計画の検査（O1〜O3・Z1〜Z5）と同じく原本のある案件だけで見るので止めない}
+  # ── 追加開発（変更管理台帳 tools/change_log.py・変更の中身 tools/change_file.py。どちらかがある案件だけ） ──
+  CH1: {level: 中, from: req, method: MT-PM-06, what: 変更管理台帳の記入の欠け（理由・優先度）, why: 何のための変更かを発注元が確かめられない}
+  CH2: {level: 高, from: req, method: MT-PM-06, what: 変更の番号の形と重なり, why: 番号 1 つから中身と承認をたどれない}
+  CH3: {level: 中, from: req, method: MT-PM-06, what: 変更管理台帳の選べない値・日付でない日・数でない額, why: 一覧と集計が狂う}
+  CH4: {level: 中, from: req, method: MT-PM-06, what: 判断の記録（判断者・日・会議体・影響・契約の扱い）の欠け, why: 誰がどこで何を見て決めたかを後から確かめられない}
+  CH5: {level: 低, from: req, method: MT-PM-06, what: 起票から判断の無いまま日がたった変更, why: 依頼が置き去りになる}
+  CH6: {level: 高, from: req, method: MT-PM-06, what: 承認していない変更に反映した版がある, why: 承認の無い変更が版に入っている}
+  CH7: {level: 中, from: req, method: MT-PM-06, what: 指摘表の要望と範囲を変える問合せの起票の漏れ, why: 合意した範囲の外の作業が台帳に残らない}
+  CH8: {level: 中, from: req, method: MT-PM-06, what: 双方の承認がそろっていない承認, why: 変更が確定していない}
+  CH9: {level: 中, from: req, method: MT-PM-06, what: 変更管理台帳と変更の中身のファイルの片方だけ, why: 何を承認するか、いくらかかるかのどちらかが分からない}
+  CH10: {level: 高, from: req, method: MT-PM-14, what: 変更の中身の指す先（番号・欄・原則・値）が無い・前の文が原本に無い, why: 古い文を元に承認し、ほかの変更を消してしまう}
+  CH10.書きかけ: {level: 中, from: req, method: MT-PM-14, what: 変更の後の文がまだ空, why: 何に変えるかが決まっていない}
+  CH11: {level: 高, from: req, method: MT-PM-14, what: 承認の記録が main に無いのに、変更の後の文が原本に入っている, why: 承認していない変更が仕様とコードに入る}
+  CH12: {level: 高, from: spec, method: MT-PM-14, what: 承認した変更が原本に入っていない, why: 発注元が承認した中身が作られない}
+  CH13: {level: 高, from: req, method: MT-PM-14, what: 承認の後に変更の中身が変わった, why: 承認した物と作る物が違う}
+  CH13.記録: {level: 中, from: req, method: MT-PM-14, what: 承認に、変更の中身の指紋が無い, why: 何を承認したかを後から確かめられない}
   OB5: {level: 高, from: req, what: 影響の要確認の組（起点 × 下流のファイル）の残り, why: 要件・決定の変更を後の段の文書で確かめないまま承認・凍結に進む}
   O1: {level: 中, from: req, what: PJ の目標の測る時・観点の欠け・TBD・目標の理由, why: 達成の判断の仕方が分からない}
   O2: {level: 中, from: req, what: PJ の運営の記載事項の空き, why: 進め方の説明が足りない}

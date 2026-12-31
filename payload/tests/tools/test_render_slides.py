@@ -915,6 +915,11 @@ def _all_paras(texts):
     return [p for v in texts.values() for b in v for p in b]
 
 
+def _org_cells(prs):
+    """体制図に続く表の升の文字（組の細目は箱でなく表に出す）。"""
+    return [c.text for s in prs.slides for x in s.shapes if x.has_table for row in x.table.rows for c in row.cells]
+
+
 def test_体制図の左右は参画者の表の_side_だけで分け_無い人は推さずに図の下と検査で知らせる(tmp_path):
     import kickoff
     rows = [("発注元", "決裁者", "経営企画部", ["佐藤 一郎"]), ("発注元", "発注元の PM", "GrowthNow 情報システム部", ["鈴木 花子"]),
@@ -961,14 +966,14 @@ def test_体制図は_7_人_16_人_30_人で崩れず_名前が主で途中で�
     root, items = _org_root(tmp_path, rows)
     assert len(items) == n
     prs, texts = _org_ok(_org_deck(tmp_path, root), items)
-    paras = _all_paras(texts)
-    for it in items:   # 全員の名前がどこかの枚に出る（何人もいる組は 1 行 1 人）
-        assert any(p == it["name"] or p == it["name"] + "（責任者）" for p in paras), it["name"]
+    paras = _all_paras(texts) + _org_cells(prs)
+    for it in items:   # 全員の名前がどこかの枚に出る（何人もいる組は 1 行 1 人。入らなければ組ごとの表）
+        assert any(p == it["name"] for p in paras), it["name"]
     for b in (b for v in texts.values() for b in v):
         assert b[0] and not b[0].startswith("名前は未確認")
     if n == 30:
         first = [b for b in texts[1]]
-        assert len(texts) >= 2   # 1 枚に入らなければ分ける
+        assert set(texts) == {1} and len(prs.slides) >= 2   # 組織図は 1 枚。入らない細目は続く枚の表
         assert any(b[0] == "営業" and any("3 人" in p for p in b[1:]) for b in first)   # 1 枚目は組の名前と人数
         assert any(b[0] == "佐藤 一郎" for b in first)   # 決める人・PM・窓口は 1 枚目に名前で
 
@@ -981,12 +986,12 @@ def test_体制図を分けたとき_1_枚目に続く枚の案内を必ず出�
     rows += [("開発側",) + d + ([SHORT[sum(cnt) + sum(cnt2[:i]) + j] for j in range(cnt2[i])],) for i, d in enumerate(DEV)]
     root, items = _org_root(tmp_path, rows)
     prs = Presentation(str(_org_deck(tmp_path, root)))
-    assert len({n for n, _ in _org_boxes(prs)}) >= 2
+    assert {n for n, _ in _org_boxes(prs)} == {1} and len(prs.slides) >= 2
     for page in list(prs.slides)[1:]:   # 組の枚の冒頭の文は、その枚の中身を言う（矢印の無い枚で矢印を説明しない）
         lead = next(x for x in page.shapes if x.name == "冒頭の文").text_frame.text
         assert "矢印" not in lead, lead
-        if page.shapes.title.text.endswith(("担当の組と名前", "担当の組と名前（2）")):
-            assert "担当の組" in lead, lead
+        if page.shapes.title.text.startswith("体制: 組ごとの名前と部署"):
+            assert "組ごと" in lead, lead
     first = prs.slides[0]
     guide = [sh for sh in first.shapes if sh.name == "続く枚の案内"]
     assert guide and "続く枚" in guide[0].text_frame.text
@@ -1033,22 +1038,20 @@ def test_体制図で窓口の無い側は_PM_へつなぎ_文も窓口と_PM_�
 
 def test_体制図は_1_枚に全部出るとき続く枚も案内も出さず_名前だけ出ているときの案内は部署だけを言う(tmp_path):
     """続く枚と案内は、1 枚目で出し切れない物があるときだけ。案内は送った中身だけを言う（名前が全部出ていれば「名前」と言わない）。"""
-    rows = [("発注元",) + CUST[i] + ([SHORT[i]],) for i in range(4)] + [("開発側",) + DEV[i] + ([SHORT[8 + i]],) for i in (1, 4, 5)]
-    root, items = _org_root(tmp_path, rows, "seven")
-    prs, texts = _org_ok(_org_deck(tmp_path, root, "seven.pptx"), items)
-    assert set(texts) == {1}, sorted(texts)   # 7 人: 1 枚に名前も部署も入る
-    assert not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
     rows = [("発注元",) + c + ([SHORT[i]],) for i, c in enumerate(CUST)] + [("開発側",) + d + ([SHORT[8 + i]],) for i, d in enumerate(DEV)]
-    root, items = _org_root(tmp_path, rows)
+    none = [(sd, role, "", names) for sd, role, _, names in rows]   # 部署が無ければ、1 枚に全部出る
+    root, items = _org_root(tmp_path, none, "full")
+    prs, texts = _org_ok(_org_deck(tmp_path, root, "full.pptx"), items)
+    assert not [s for s in prs.slides if s.shapes.title.text.startswith("体制: 組ごと")]
+    assert not [x for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
+    root, items = _org_root(tmp_path, rows)   # 16 人: 名前は 1 枚目に全部出て、部署は続く枚
     prs, texts = _org_ok(_org_deck(tmp_path, root), items)
     first = " ".join(p for b in texts[1] for p in b)
-    for it in items:   # 16 人: 名前は 1 枚目に全部出る
+    for it in items:
         assert it["name"] in first
+    assert len(prs.slides) > 1
     guide = [x.text_frame.text for x in prs.slides[0].shapes if x.name == "続く枚の案内"]
-    if len(texts) > 1:   # 部署を続く枚に送ったときの案内は、部署だけを言う
-        assert guide and "部署" in guide[0] and "名前" not in guide[0], guide
-    else:
-        assert not guide
+    assert guide and "部署" in guide[0] and "名前" not in guide[0], guide
 
 
 def test_体制図は担当だけの側も空の枠にしない_3_つの側(tmp_path):
@@ -1136,7 +1139,7 @@ def test_体制図はどの形でも原本の人_部署_役割の全部をどこ
         if form == "36":
             assert len(items) == 36
     prs, _ = _org_ok(_org_deck(tmp_path, root, f"{form}.pptx"), items)
-    allt = "\n".join(_org_shapes_text(prs))
+    allt = "\n".join(_org_shapes_text(prs) + _org_cells(prs))
     plan = yaml.safe_load((root / "docs/01-requirements/04-plan/plan.yaml").read_text(encoding="utf-8"))
     for it in items:
         if it.get("name"):
@@ -1177,7 +1180,7 @@ def test_体制図は_1_つの役割の_3_人を_1_つの箱に_1_行_1_人で�
     root, items = _org_root(tmp_path, rows)
     prs, texts = _org_ok(_org_deck(tmp_path, root), items)
     b = next(b for b in texts[1] if b[0].startswith("田中 三郎"))
-    assert b[:3] == ["田中 三郎", "伊藤 四郎", "渡辺 五郎"] and b[3] == "営業・営業部"
+    assert b == ["田中 三郎", "伊藤 四郎", "渡辺 五郎", "営業"]   # 部署は続く枚の表
     for s in prs.slides:
         assert "責任者" not in " ".join(x.text_frame.text for x in s.shapes if x.has_text_frame and x.name != "見出し"), s.shapes.title.text
 
@@ -1197,8 +1200,8 @@ def test_体制図は人数の集まりを部署と役割と人数で出し_部�
         {"role": "業務の担当", "who": [f"SH-{i:02d}" for i in range(1, 6)]},
         {"role": "開発側の PM", "who": "SH-16"}, {"role": "開発側の要件定義チーム", "who": "SH-17"}]})
     prs, texts = _org_ok(_org_deck(tmp_path, root, "trial.pptx"), items)
-    paras = _all_paras(texts)
+    cells = _org_cells(prs)
     for r, d, c in groups:
-        assert f"{d}・{r}（{c} 人）" in paras, (r, paras)
-    assert not any(re.fullmatch(r"[\d 人・]+", p) for p in paras), paras   # 人数だけの行を出さない
-    assert "情報システム部（9 人）" in " ".join(paras) and "開発部（6 人）" in " ".join(paras)
+        assert d in cells and (r in cells if r != d else "—" in cells) and f"{c} 人" in cells, (r, cells)
+    paras = _all_paras(texts)
+    assert "9 人" in paras and "6 人" in paras, paras   # 箱は組の名前と人数まで

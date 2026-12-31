@@ -3250,6 +3250,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                         lib.FRONT.pop(d["id"], None)   # この案件の目録を次の呼び出し（別の案件の render_slides.render）へ持ち越さない
                     if r_ is not None:
                         files.append(name)
+                        r_["points"].pop("pages", None)   # 枚の中身（要点の文を書く道具だけが使う）は、処理の間で渡せない
                         slide_res[d["id"]] = r_
                         if r_["issues"]:
                             errors.append(f"{d['id']}: スライドの崩れ {len(r_['issues'])} 件（例 {r_['issues'][0]}）")

@@ -66,8 +66,8 @@ def workers(books: int, cpus: int | None = None, free_mb: int | None = -1) -> in
 def _child(work, item, pipe) -> None:
     try:
         pipe.send((True, work(item)))
-    except BaseException:   # noqa: BLE001  中身は親がやり直して、そのままの例外で出す
-        pipe.send((False, None))
+    except BaseException as ex:   # noqa: BLE001  冊の中の失敗は、親がやり直してそのままの例外で出す
+        pipe.send((False, f"{type(ex).__name__}: {ex}"))
     finally:
         pipe.close()
 
@@ -99,13 +99,15 @@ def run(work, items, jobs: int, weight=None) -> list:
                 try:
                     ok, value = pipe.recv()
                 except EOFError:   # 答えを出さずに落ちた
-                    ok, value = False, None
+                    ok, value = False, ""
                 pipe.close()
                 p.join()
                 if ok:
                     done[i] = value
                 else:
                     broken = True
+                    print(f"  並べて作るのをやめ、残り {len(items) - len(done) - len(going)} 冊を 1 本でやり直す"
+                          f"（途中で落ちた: {value or f'終わりの値 {p.exitcode}'}）", file=sys.stderr)
     finally:
         for _, p in going.values():   # 途中でやめたとき（Ctrl-C など）に、起こした処理を残さない
             p.terminate()

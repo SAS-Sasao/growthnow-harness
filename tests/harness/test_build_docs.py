@@ -290,8 +290,7 @@ def test_設計の頁に_成果物の一覧を手で持たない():
 
 def test_台帳のほかの頁に_人の発言を写さない():
     """公開の文書には、決めたことと日付だけを書く。"""
-    records = {"changelog", "backlog", "methods", "sources",
-               "guide-design"}   # 設計の頁の経緯の 1 行は、頁の書き直しで直す。直したら外す
+    records = {"changelog", "backlog", "methods", "sources"}
     for p in sorted(build_docs.DOCS.glob("*.md")):
         if p.stem not in records:
             hit = re.findall(r"(?:オーナー|指摘)[^。「」が\n]{0,40}「[^」\n]{8,}」", p.read_text(encoding="utf-8"))

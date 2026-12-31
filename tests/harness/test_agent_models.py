@@ -27,6 +27,7 @@ def model_of(path: pathlib.Path) -> str | None:
     return found.group(1) if found else None
 
 
+@pytest.mark.listing
 @pytest.mark.parametrize("folder,groups", [("payload", TABLE["agents"]), ("payload-infra", TABLE["infra"]["agents"])])
 def test_no_agent_is_missing_from_table(folder, groups):
     defined = {p.stem for p in (ROOT / folder / ".claude/agents").glob("*.md")}

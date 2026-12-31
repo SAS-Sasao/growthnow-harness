@@ -5,7 +5,7 @@
 - Skill に書いた決めの「止める」に挙げたテストが、実在する（名前が変わって指す先が消えたら落ちる）
 - 台本に手元のパスを書かない（公開リポジトリ）
 - 台本の決め: changed-tests.sh は変えた道具を読むテストを選ぶ／heavy.sh は payload の全件の pytest を止める／
-  safe-push.sh は衝突の印・手元のパス・公開しない語があれば push しない／check-before-push.sh は検査だけで push しない
+  safe-push.sh は衝突の印・手元のパス・公開しない語・一覧への載せ忘れがあれば push しない／check-before-push.sh は検査だけで push しない
 - 汎用版の根の CLAUDE.md が harness-dev と食い違わない（版を PR で上げる・全件を手元で回す、と書かない）
 - 汎用版を直す Skill・決まりに、改版履歴の断片（docs/changes/）より前の流れの文（未リリースの変更に書く等）が無く、断片を指す
 """
@@ -14,6 +14,7 @@ from __future__ import annotations
 import os
 import pathlib
 import re
+import shutil
 import subprocess
 
 import pytest
@@ -238,6 +239,147 @@ def test_safe_push_は下のフォルダから回しても生成物の検査を�
     commit(repo, "docs/a.md", "ふつうの文\n")
     r = sh("bash", str(SCRIPTS / "safe-push.sh"), "-q", "origin", "HEAD", cwd=repo / "docs")
     assert r.returncode == 1 and "build_docs が古い" in r.stderr, r.stderr
+
+
+# ---------------------------------------------------------------- 一覧への載せ忘れ（push の前に、印 listing の付いた速いテストだけを回す）
+def fake_uv(tmp_path, code: int, wait: int = 0) -> dict:
+    """uv の代わり。受け取った引数を calls に残し、pytest のときだけ code で終わる。"""
+    write(tmp_path, "bin-stub/uv", f'#!/bin/sh\necho "$*" >> "{tmp_path}/calls"\ncase "$*" in *pytest*) sleep {wait}; echo "FAILED test_x"; exit {code};; esac\n')
+    (tmp_path / "bin-stub/uv").chmod(0o755)
+    return {"PATH": f"{tmp_path}/bin-stub:{os.environ['PATH']}"}
+
+
+def pytest_calls(tmp_path) -> list[str]:
+    return [ln for ln in (tmp_path / "calls").read_text(encoding="utf-8").splitlines() if "pytest" in ln]
+
+
+MARKED = "import pytest\n\n\n@pytest.mark.listing\ndef test_a():\n    pass\n"
+
+
+def test_check_before_push_は印の付いたテストのファイルだけを回し_落ちたら止める(repo, tmp_path):
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    r = push(repo, "-q", "origin", "HEAD", env=fake_uv(tmp_path, 1))
+    assert r.returncode == 1 and "一覧への載せ忘れ" in r.stderr and "FAILED test_x" in r.stderr, r.stderr
+    assert "feat/x" not in sh("git", "ls-remote", "origin", cwd=repo).stdout
+    (call,) = pytest_calls(tmp_path)
+    assert "-m listing" in call and "tests/tools/test_marked.py" in call and "test_alpha.py" not in call
+
+
+def test_check_before_push_は_payload_に変更が無ければ一覧の検査を飛ばす(repo, tmp_path):
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    sh("git", "push", "-q", "origin", "HEAD:main", cwd=repo, check=True)
+    commit(repo, "docs/a.md", "ふつうの文\n")
+    r = sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=repo, env=fake_uv(tmp_path, 1))
+    assert r.returncode == 0, r.stderr
+    assert pytest_calls(tmp_path) == []
+
+
+def test_check_before_push_は一覧の検査が目安の秒を超えたら知らせるが止めない(repo, tmp_path):
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    env = fake_uv(tmp_path, 0)
+    r = sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=repo, env={**env, "HARNESS_LISTING_SECONDS": "-1"})
+    assert r.returncode == 0 and "目安の -1 秒を超えた" in r.stderr, r.stderr
+    assert "超えた" not in sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=repo, env=env).stderr
+
+
+def test_一覧の検査は_本物の載せ忘れで止まり_載せ忘れが無ければ通る(tmp_path):
+    """今の汎用版の写しで、原本の形に項目を 1 つ足して見出しの表（render.py の LABELS）に載せ忘れた見本を作る。"""
+    work = tmp_path / "work"
+    for rel in sh("git", "ls-files", "-z", cwd=ROOT, check=True).stdout.split("\0"):
+        if rel and (ROOT / rel).is_file():
+            (work / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / rel, work / rel)
+    sh("git", "init", "-q", "-b", "main", cwd=work, check=True)
+    sh("git", "add", "-A", "-f", cwd=work, check=True)
+    sh("git", "commit", "-q", "-m", "base", cwd=work, check=True)
+
+    def check():
+        r = sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=work, env={"HARNESS_BASE": "HEAD~1", "VIRTUAL_ENV": ""})
+        return r.returncode, r.stderr
+    commit(work, "payload/tools/memo.txt", "一覧に関わらない変更\n")
+    code, err = check()
+    assert code == 0 and "一覧への載せ忘れは無い" in err, err
+    schema = next(p for p in sorted((work / "payload/.claude/skills").glob("*/references/schemas.md")) if "```yaml\nitems:\n" in p.read_text(encoding="utf-8"))
+    plain = schema.read_text(encoding="utf-8")
+    text = plain.replace("```yaml\nitems:\n", "```yaml\nitems:\n  - {id: X-001, forgotten_label: 載せ忘れ}\n", 1)
+    commit(work, schema.relative_to(work).as_posix(), text)
+    code, err = check()
+    assert code == 1 and "一覧への載せ忘れ" in err and "forgotten_label" in err, err
+    # 落ちた理由の文が、足す場所を言う（要点の欄の書き忘れ・方法の ID を除かない形）
+    write(work, schema.relative_to(work).as_posix(), plain)
+    shapes = work / "payload/tools/id_shapes.py"
+    commit(work, shapes.relative_to(work).as_posix(), shapes.read_text(encoding="utf-8") + '\nNEW_RE = re.compile(r"[A-Z]{2}-[0-9]{2}")\n')
+    # 定義は commit しない（templates の下を commit すると、数分かかる blank_templates --check まで回る。テストは作業中のファイルを読む）
+    defs = work / "payload/templates/standards/deliverable-definitions.yaml"
+    body, n = re.subn(r"(?m)^    short_purpose: .*\n", "", defs.read_text(encoding="utf-8"), count=1)
+    assert n == 1
+    defs.write_text(body, encoding="utf-8")
+    code, err = check()
+    assert code == 1 and "deliverable-definitions.yaml" in err and "short_purpose" in err and "NOT_IN_METHOD" in err, err
+
+
+MARKED_ROOT = "tests/harness/test_marked_root.py"
+
+
+def check(repo, env):
+    return sh("bash", str(SCRIPTS / "check-before-push.sh"), cwd=repo, env=env)
+
+
+def test_check_before_push_は_tests_harness_の印の付いたテストも回し_落ちたら止める(repo, tmp_path):
+    commit(repo, MARKED_ROOT, MARKED)
+    r = check(repo, fake_uv(tmp_path, 1))
+    assert r.returncode == 1 and "一覧への載せ忘れ" in r.stderr, r.stderr
+    (call,) = pytest_calls(tmp_path)   # payload は変えていないので、根だけ
+    assert "-m listing" in call and MARKED_ROOT in call and "test_root.py" not in call
+
+
+def test_check_before_push_は_payload_を変えると_payload_と根の両方を回す(repo, tmp_path):
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    commit(repo, MARKED_ROOT, MARKED)
+    r = check(repo, fake_uv(tmp_path, 0))
+    assert r.returncode == 0, r.stderr
+    first, second = pytest_calls(tmp_path)
+    assert "tests/tools/test_marked.py" in first and MARKED_ROOT in second
+
+
+def test_check_before_push_は_payload_を変えたのに印の付いたテストが_1_つも無ければ落とす(repo, tmp_path):
+    """印の名前を変える・探し方が壊れると、何も回さずに通ってしまう。"""
+    commit(repo, "payload/tools/alpha.py", "X = 2\n")
+    r = check(repo, fake_uv(tmp_path, 0))
+    assert r.returncode == 1 and "印 listing の付いたテストが 1 つも無い" in r.stderr, r.stderr
+
+
+def test_check_before_push_は時間切れの一覧のテストを打ち切って止める(repo, tmp_path):
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    r = check(repo, {**fake_uv(tmp_path, 0, wait=5), "HARNESS_LISTING_TIMEOUT": "1"})
+    assert r.returncode == 1 and "一覧への載せ忘れがある（か、一覧のテストを回せなかった）" in r.stderr, r.stderr
+    assert 'HARNESS_LISTING_TIMEOUT:-300' in (SCRIPTS / "check-before-push.sh").read_text(encoding="utf-8")
+
+
+def test_check_before_push_は一覧の検査を_雛形の作り直しの確かめより先に回す(repo, tmp_path):
+    """blank_templates --check は数分かかる。後に置くと、載せ忘れが分かるまで約 4 分待つ。"""
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    commit(repo, "payload/tools/blank_templates.py", "\n")
+    check(repo, fake_uv(tmp_path, 0))
+    calls = (tmp_path / "calls").read_text(encoding="utf-8").splitlines()
+    at = lambda word: next(i for i, c in enumerate(calls) if word in c)   # noqa: E731
+    assert at("-m listing") < at("blank_templates.py --check"), calls
+
+
+def test_check_before_push_は_commit_していない変更を知らせるが止めない(repo, tmp_path):
+    """テストは作業中のファイルを読む。直しを commit し忘れると、送る中身が落ちるのに検査は通る。"""
+    commit(repo, "payload/tests/tools/test_marked.py", MARKED)
+    env = fake_uv(tmp_path, 0)
+    assert "commit していない" not in check(repo, env).stderr
+    write(repo, "payload/tools/alpha.py", "X = 3\n")
+    r = check(repo, env)
+    assert r.returncode == 0 and "commit していない変更がある" in r.stderr and "payload/tools/alpha.py" in r.stderr, r.stderr
+
+
+def test_harness_dev_は_push_の前の一覧の検査と_CI_の見張りの使い分けを書く():
+    text = (DEV / "SKILL.md").read_text(encoding="utf-8")
+    line = next((ln for ln in text.splitlines() if "bin/ci_quick.py" in ln), "")
+    assert "印 listing" in line and "tests/harness" in line, line
 
 
 def test_check_before_push_は_push_を打たない():

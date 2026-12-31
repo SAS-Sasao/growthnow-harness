@@ -188,6 +188,7 @@ def test_ID_でない形は拾わない(code):
 NOT_ID: dict[tuple[str, str], str] = {}   # (ファイル, 正規表現): ID の形ではないと言える理由
 
 
+@pytest.mark.listing
 def test_ID_の形は_id_shapes_だけに書く():
     files = [p for base in ("tools", ".claude/hooks") for p in sorted((PAYLOAD / base).rglob("*.py")) if p.name != "id_shapes.py"]
     assert len(files) > 50
@@ -241,6 +242,7 @@ def test_ID_だけの項目に名前を書くと_Y6(tmp_path):
 CATALOG = yaml.safe_load((PAYLOAD / "docs/documents.yaml").read_text(encoding="utf-8"))
 
 
+@pytest.mark.listing
 def test_ID_の種類は全部_名前と_一覧が載っている文書を持つ():
     """種類を足したら名前と文書も書く（書かないと、読み手が ID の意味を引けない）。"""
     assert [k for k in id_shapes.KINDS if not id_shapes.KIND_NAMES.get(k) or not id_shapes.KIND_DOCS.get(k)] == []

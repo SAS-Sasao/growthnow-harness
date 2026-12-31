@@ -422,7 +422,7 @@ ITEMS_MARK = "_gn_items"
 
 
 def mark_items(ws, kind: str = "items") -> None:
-    """kind は style.yaml の表の種類（items: 1 件 1 行の項目と内容 / anchor: 機能要件）。"""
+    """kind は style.yaml の表の種類（items: 1 件 1 行の項目と内容 / anchor: 機能要件 / review: 計画の見直しの差）。"""
     from openpyxl.workbook.defined_name import DefinedName
     ws.defined_names[ITEMS_MARK] = DefinedName(ITEMS_MARK, attr_text="TRUE" if kind == "items" else f'"{kind}"', hidden=True)
 

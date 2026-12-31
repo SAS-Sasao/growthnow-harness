@@ -61,7 +61,7 @@ def tree(out: pathlib.Path) -> dict:
 
 def told(res: dict, out: pathlib.Path) -> str:
     """render の答え（作った物の一覧・知らせ・誤り・図とリンクの数など）。作った場所の違いだけを除く。"""
-    said = repr({k: sorted(v) if isinstance(v, set) else v for k, v in res.items() if k not in ("catalog", "jobs")}).replace(str(out), "")
+    said = repr({k: sorted(v) if isinstance(v, set) else v for k, v in res.items() if k not in ("catalog", "jobs", "jobs_began")}).replace(str(out), "")
     return re.sub(r" at 0x[0-9a-f]+", "", said)   # 答えに入っている関数の、メモリーの中の番地
 
 
@@ -141,9 +141,14 @@ def test_冊を_1_つだけ作っても_続けて作っても_順を逆にして
     root = whole(tmp_path)
     here = pathlib.Path(__file__)
     going = {w: subprocess.Popen([sys.executable, str(here), w, str(root), str(tmp_path / w)], stderr=subprocess.PIPE, text=True) for w in WAYS}
-    for w, p in going.items():
-        err = p.communicate()[1]
-        assert p.returncode == 0 and "やり直す" not in err, (w, err[-2000:])
+    try:
+        for w, p in going.items():
+            err = p.communicate(timeout=600)[1]
+            assert p.returncode == 0 and "やり直す" not in err, (w, err[-2000:])
+    finally:
+        for p in going.values():   # 1 つが赤でも、ほかの処理を残さない
+            p.kill()
+            p.wait()
     want = tree(tmp_path / "続けて")
     assert len({pathlib.PurePosixPath(k).name[:7] for k in want}) > 25 and any("環境一覧" in k for k in want)
     for w in ("逆", "1冊ずつ"):
@@ -169,6 +174,14 @@ def test_スライドのメモリー不足は_壊れた物を残さず_1_本で�
     err = capfd.readouterr().err
     assert not [e for e in res["errors"] if "作れなかった" in e] and [d for d, r in res["slide_results"].items() if r["slides"]]
     assert "1 本でやり直す（DOC-R0" in err and "MemoryError" in err
+    assert (res["jobs"], res["jobs_began"]) == (1, 3)
+
+
+@pytest.mark.parametrize("jobs, began, want, no", [(3, 3, "作った本数: 3 本", "やり直した"), (1, 1, "作った本数: 1 本", "やり直した"),
+                                                   (1, 3, "作った本数: 1 本（3 本で始め、途中から 1 本でやり直した", "作った本数: 3 本")])
+def test_画面には_実際に作った本数を出す(jobs, began, want, no):
+    line = render.jobs_line({"jobs": jobs, "jobs_began": began})
+    assert want in line and no not in line
 
 
 @needs_fork

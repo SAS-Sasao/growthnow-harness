@@ -26,6 +26,22 @@ def _only_thread(monkeypatch):
     monkeypatch.setattr(BP, "alone", lambda: True)
 
 
+@pytest.fixture(autouse=True)
+def _never_hang():
+    """並べる部品が待ったまま終わらないとき、CI の時間切れまで黙って待たずに、赤にする。"""
+    if not sys.platform.startswith("linux"):
+        yield
+        return
+
+    def late(*_):
+        pytest.fail("60 秒たっても終わらない（待つ相手がいないのに待っている）")
+    before = signal.signal(signal.SIGALRM, late)
+    signal.alarm(60)
+    yield
+    signal.alarm(0)
+    signal.signal(signal.SIGALRM, before)
+
+
 @needs_fork
 @pytest.mark.parametrize("cpus, free, books, want", [
     (4, 16000, 50, 4), (2, 16000, 50, 2),   # コアの数
@@ -214,19 +230,56 @@ def test_答えを渡す途中で落ちた冊も_1_本でやり直す(monkeypatc
 
 
 @needs_fork
-def test_枝分かれできなくなったら_残りを_1_本でやり直す(monkeypatch, capfd):
-    start, count = multiprocessing.context.ForkProcess.start, []
+@pytest.mark.parametrize("at", [1, 2, 3, 4])
+def test_何回目の枝分かれに失敗しても_残りを_1_本でやり直す(at, monkeypatch, capfd):
+    """1 回目の失敗と、動いている処理が 1 つも無いときの失敗では、待つ相手がいない。"""
+    start, wait, count = multiprocessing.context.ForkProcess.start, connection.wait, []
 
     def full(self):
         count.append(1)
-        if len(count) == 2:
+        if len(count) == at:
             raise OSError(errno.ENOMEM, "Cannot allocate memory")
         start(self)
+
+    def together(pipes, timeout=None):   # 動いている物が全部そろって終わった形にする
+        for x in pipes:
+            x.poll(None)
+        return wait(pipes, timeout)
     monkeypatch.setattr(multiprocessing.context.ForkProcess, "start", full)
-    before = len(os.listdir("/proc/self/fd"))
-    assert BP.run(lambda n: n * 10, range(4), 2) == [0, 10, 20, 30]
-    assert len(count) == 2 and "1 本でやり直す" in capfd.readouterr().err
-    assert len(os.listdir("/proc/self/fd")) == before, "答えの口を閉じていない"
+    monkeypatch.setattr(BP.connection, "wait", together)
+    before, fell = len(os.listdir("/proc/self/fd")), []
+    signal.alarm(15)
+    assert BP.run(lambda n: n * 10, range(4), 2, name=lambda n: f"DOC-X{n:02d}", fell=fell) == [0, 10, 20, 30]
+    err = capfd.readouterr().err
+    assert len(count) == at and "1 本でやり直す" in err and f"DOC-X{at - 1:02d} の処理を起こせない" in err
+    assert len(fell) == 1 and len(os.listdir("/proc/self/fd")) == before, "答えの口を閉じていない"
+
+
+@needs_fork
+@pytest.mark.skipif(sys.platform.startswith("linux") and os.geteuid() == 0, reason="処理の数の上限は、管理者には効かない")
+def test_処理の数の上限で_1_つも起こせなくても_止まらずに作り終える():
+    """本物の枝分かれの失敗。ulimit -u 1 と同じ形。"""
+    import resource
+    code = f"import sys; sys.path.insert(0, {str(pathlib.Path(BP.__file__).parent)!r}); import book_pool as BP; print(BP.run(lambda n: n * 10, range(4), 3))"
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=20,
+                       preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_NPROC, (1, 1)))
+    assert r.returncode == 0 and r.stdout.strip() == "[0, 10, 20, 30]" and "起こせない" in r.stderr, r.stderr[-400:]
+
+
+@needs_fork
+def test_答えを出した後に終わらない処理を_待ち続けない(monkeypatch):
+    """冊の中で動かした物が終わらないと、答えを渡した後も処理が残る。"""
+    monkeypatch.setattr(BP, "LAST_SECONDS", 0.3, raising=False)
+    me = os.getpid()
+
+    def work(n):
+        if n == 1 and os.getpid() != me:
+            threading.Thread(target=time.sleep, args=(600,)).start()
+        return n * 10, os.getpid()
+    signal.alarm(20)
+    got = BP.run(work, range(3), 2)
+    assert [x for x, _ in got] == [0, 10, 20] and me not in [p for _, p in got], "答えは受け取ってあるので、やり直さない"
+    assert not alive(got[1][1])
 
 
 @needs_fork

@@ -110,5 +110,5 @@ def test_できるファイルは_openpyxl_の探し方で作ったものと_バ
 def test_Excel_を作らない道具は_openpyxl_が無くても読み込める(tool):
     """原本の検査だけを回す所（汎用版の根の試験など）には、Excel の部品が入っていない。"""
     code = f"import sys; sys.modules['openpyxl'] = None; sys.path.insert(0, {str(pathlib.Path(ST.__file__).parent)!r}); import {tool}"
-    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, timeout=60)
     assert r.returncode == 0, r.stderr[-400:]

@@ -364,3 +364,10 @@ def test_雛形と書き方の説明に_足した欄がある():
     root = pathlib.Path(SF.__file__).resolve().parents[1]
     assert "main_path" in (root / ".claude/skills/req-docs/references/schemas.md").read_text(encoding="utf-8")
     assert "main_path" in (root / "templates/blank/原本/docs/01-requirements/02-business/business-requirements.yaml").read_text(encoding="utf-8")
+
+
+def test_図の材料の知らせは_フェーズゲートでも止めない():
+    import check_levels as CL
+    root = pathlib.Path(SF.__file__).resolve().parents[1]
+    e = CL.load_table(root)["levels"]["P3"]
+    assert e["level"] == "低" and e["from"] == "req" and e["what"] and e["why"]

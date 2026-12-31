@@ -851,6 +851,29 @@ def test_組み立ては_架空の印の無い案件の案件概要を_公開の
     assert not [p for p in site.rglob("*DOC-X05*") if p.is_file()]
 
 
+@pytest.mark.parametrize("note", ["SAMPLE_NOTE", "INTERNAL_NOTE"])
+def test_公開の関門は_名前を変えた社内向けの頁を_頁の印で外す(tmp_path, capsys, note):
+    """見本の頁（上の 1 行が「架空の案件の見本」）と社内向けの頁の控え・改名は、文でなく頁の印（class="internal-note"）で
+    見分けて、公開の木に入れない。同じ語を本文に書いただけの頁は外さない。"""
+    import build_pages
+    import render
+    root = _issue_case(tmp_path, "照会の並び順")
+    out = root / "deliverables"
+    page = render.mark_internal_page("<html><body><h1>案件概要</h1></body></html>", getattr(tailor, note))
+    copies = ["案件概要_控え.html", f"{X05_DIR}/案件概要 - コピー.html", "控え/案件概要.HTML", "案件概要.htm"]
+    for rel in copies:
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_text(page, encoding="utf-8")
+    (out / "用語.html").write_text(f"<html><body><p>{tailor.SAMPLE_NOTE}を作る</p></body></html>", encoding="utf-8")
+    site = tmp_path / "main"
+    assert build_pages.build(out, [], site) == 1
+    assert not [r for r in copies if (site / r).exists()] and (site / "用語.html").exists(), _files(site)
+    assert "案件概要_控え.html" in capsys.readouterr().err
+    pr = tmp_path / "pr"
+    assert build_pages.build(None, [("7", out, "控え")], pr) == 0          # 確認依頼のプレビューは、その 1 本だけを外す
+    assert not (pr / "pr" / "7").exists()
+
+
 def test_止まった_PR_はプレビューだけ外して知らせ_main_とほかの_PR_は載せる(tmp_path, capsys):
     import build_pages
     main, good, bad, stop = (_issue_case(tmp_path / n, "照会の並び順") for n in ("main", "good", "bad", "stop"))

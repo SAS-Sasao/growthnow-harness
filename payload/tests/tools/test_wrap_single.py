@@ -77,6 +77,7 @@ NOT_FOLDING = {   # 名前に wrap があるか、幅を測って切り出すが
     "doc_layout.py:grow_wrapped_rows": "行の高さを決める（折る位置を決めない）",
     "doc_map.py:wrap": "成果物の関連の図（doc_map_grid）の下請け。折り方を変えると行の数と箱の置き場所が動き、了承した列と順が崩れる",
     "doc_layout.py:text_lines": "描き手（Excel）の行の数の見積もり。折る位置を決めない",
+    "e2e_capture.py:wrapper": "画面を開く関数を包んで、開いた画面を覚える（文の折り返しではない）",
     "doc_map_grid.py:wrap": "成果物の名前は文節の区切りが無い長い複合名詞で、語の辞書（WORDS）で切れ目を選ぶ",
     "doc_map_grid.py:_balance": "doc_map_grid.wrap の中（語の切れ目で行の長さをそろえる）",
     "doc_map_grid.py:_nice": "doc_map_grid.wrap の中（切れ目を選び直す）",

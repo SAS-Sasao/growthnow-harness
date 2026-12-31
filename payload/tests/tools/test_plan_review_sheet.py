@@ -197,3 +197,13 @@ def test_改行と体裁の検査に_致命も警告も出ない(two, tmp_path):
     rep = V.Rep(p, tmp_path)
     V.check_xlsx(p, rep)
     assert [(x["level"], x["code"], x["msg"]) for x in rep.issues] == []
+
+
+def test_承認した版が無い案は_前が無いと分かる差の形で出る(two, tmp_path):
+    """雛形（空の原本）と、始めの計画を承認しないまま起こした案。様式の全部の節を出す。"""
+    (tmp_path / "docs").mkdir()
+    row = {**PV.review(two[0], "2"), "alternatives": [], "asks": []}
+    assert PV.build({"plan-reviews": {"reviews": [row]}}, DOC, tmp_path / "x.xlsx", root=tmp_path) == []
+    got = lines(load_workbook(tmp_path / "x.xlsx")["2.第 2 版の差"])
+    assert got[2] == "比べる計画|前: 承認した版が無い。後: 第 2 版（この案）。"
+    assert [x.split("|")[0] for x in got if x.split("|")[0]] == [x.split("|")[0] for x in MOCK if x.split("|")[0]]

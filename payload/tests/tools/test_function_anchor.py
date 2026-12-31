@@ -66,6 +66,14 @@ def test_括弧書きの付いた役割と_同じ人を二度出さない(tmp_pa
     assert row(root, "FN-006")["who"] == ["営業事務（受注の担当）", "本社（13 名）・営業所（6 か所）"]   # 手順に出てこない機能も、同じ人の行から引く
 
 
+@pytest.mark.parametrize("actor,want", [("経理の担当", "経理の担当"), ("外部の与信サービス", "外部の与信サービス"), ("AR-01", "システム（自動）"),
+                                        ("営業事務", "営業事務")])
+def test_名簿に無い担当の名前は_そのまま出す(tmp_path, actor, want):
+    """「システム（自動）」にするのは、システムの構成の ID のときだけ。人の名前をシステムと言い換えない。"""
+    root = project(tmp_path, {BR: [("actor: SH-01, means: screen, fn: [FN-001]", f"actor: {actor}, means: screen, fn: [FN-001]")]})
+    assert row(root, "FN-001")["who"][0] == want
+
+
 def test_手順に出てこない機能は_いつを機能要件から引く(tmp_path):
     root = project(tmp_path)
     r = row(root, "FN-006")

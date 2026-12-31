@@ -10,6 +10,7 @@ import re
 import shlex
 import subprocess
 
+import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -55,6 +56,7 @@ def known_codes() -> set[str]:
     return known
 
 
+@pytest.mark.listing
 def test_目録の文書はどれも種類の行を持ち_行の文書は目録にある():
     listed = {d for r in rows() for d in DOC.findall(r[1])}
     now = {d["id"] for d in catalogue()}
@@ -65,6 +67,7 @@ def test_目録の文書はどれも種類の行を持ち_行の文書は目録�
     assert formats and all(f in general for f in formats), formats
 
 
+@pytest.mark.listing
 def test_止める検査の番号と試験は実在する():
     defined = {f.name: set(re.findall(r"^def (test_\w+)", f.read_text(encoding="utf-8"), re.M))
                for f in (ROOT / "tests/tools").glob("test_*.py")}
@@ -81,6 +84,7 @@ def test_止める検査の番号と試験は実在する():
     assert bad == [] and seen > 30
 
 
+@pytest.mark.listing
 def test_考え方と種類の行は_1_つも消えない():
     assert [r[0] for r in rows()] == THOUGHTS + TYPES
 
@@ -96,6 +100,7 @@ def pulled(text: str, doc: str) -> list[str]:
     return [ln.strip("| ").split(" | ")[0] for ln in r.stdout.splitlines()]
 
 
+@pytest.mark.listing
 def test_指示に書いた引くコマンドを打つと_考え方の全部とその文書の行が返る():
     places = sorted(p for p in (ROOT / ".claude").rglob("*.md") if COMMAND.search(p.read_text(encoding="utf-8")))
     assert len(places) >= 7, places
@@ -116,6 +121,7 @@ def test_番号で引くと要る行だけが返る():
         assert sum(map(len, hit)) < total * 0.7, d["id"]
 
 
+@pytest.mark.listing
 def test_作る担当とレビューの担当と統括の指示から読める():
     harness = (ROOT / ".claude/HARNESS.md").read_text(encoding="utf-8")
     assert sum("deliverable-types.md" in ln for ln in harness.splitlines()) == 1

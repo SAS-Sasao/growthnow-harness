@@ -354,7 +354,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="工程と打つ物"><a href="./guide-infra.html">インフラ</a><br>インフラのリポジトリで <code class="cc nw">/infra-team</code></td>
 <td data-label="AI が自動でやること"><div class="cw">環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める</div></td>
-<td data-label="人が確かめること"><div class="cw">今ある環境を壊す変更の扱い。費用の目安。<code class="nw">production</code> の承認。環境の記録の PR のマージ</div></td>
+<td data-label="人が確かめること"><div class="cw">今ある環境を壊す変更の扱い。費用の目安。<code class="nw">production</code> の承認（承認する人を設定したときだけ止まる）。環境の記録の PR のマージ</div></td>
 <td data-label="次へ進む条件">環境の記録が「反映済」</td>
 </tr>
 <tr>
@@ -1054,7 +1054,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="やりたいこと">PoC や AWS の環境を作る</td>
 <td data-label="打つ物"><div class="cw">インフラのリポジトリで <code class="cc nw">/infra-team --env poc</code>（AWS は <code class="nw">aws</code>）</div></td>
-<td data-label="人が決めること"><div class="cw">plan のレビューと費用の目安。PoC は PR のマージ、AWS は <code class="nw">production</code> の承認</div></td>
+<td data-label="人が決めること"><div class="cw">plan のレビューと費用の目安。PoC は PR のマージ、AWS は <code class="nw">production</code> の承認（承認する人を設定したときだけ止まる）</div></td>
 <td data-label="手順"><a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラ</a></td>
 </tr>
 <tr>

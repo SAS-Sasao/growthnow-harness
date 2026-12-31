@@ -6954,13 +6954,16 @@ def r_states(deck, root, sec):
     if not any(m["order"] for m in ms):
         named, ms = [m["of"] for m in ms], []
     first = True
+    said = sec.get("note")
+    if not said or str(said).strip().rstrip("。") == STF.EXCEL_NOTE:      # 案件が書き替えていない注は、機能要件の有無で切り替える
+        said = STF.excel_note(bool(RM.rows(load_yaml(root, STATE_FR))))
     for m in ms:
         deck.sub(f"{m['of']}の状態")
         ids = [p["id"] for p in m["processes"] if p["id"]]
         det = "・".join(([sec["detail"]] if sec.get("detail") else []) + ids)
         floor = FIG_BOTTOM - Inches(0.18)      # 凡例の線の高さ
         for sh in STF.sheets(m, *STF.SIZE):
-            note = "。".join(x for x in (sec.get("note") or STATE_NOTE, STF.stay(m, sh).rstrip("。")) if x) + "。" if m["edges"] else None
+            note = "。".join(x for x in (said, STF.stay(m, sh).rstrip("。")) if x) + "。" if m["edges"] else None
             keep = getattr(deck, "lead_text", None)
             box_, top = deck.lead, BODY_TOP + Inches(0.05)
             if box_:       # 冒頭の文は対象ごとに変える
@@ -6987,7 +6990,7 @@ def r_states(deck, root, sec):
         body_text(s, ["業務の対象の状態と遷移が、まだ書かれていない"] + ([f"対象: {'・'.join(named)}"] if named else []))
 
 
-STATE_NOTE = "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート"
+STATE_FR = "docs/01-requirements/03-system/functional-requirements.yaml"      # 状態の図の注を決めるのに読む
 
 
 def draw_states(slide, sh, x0, y0):
@@ -8381,6 +8384,7 @@ def mapping_sources(mapping_path: pathlib.Path) -> list:
         src = sec.get("source")
         vals = [src] if isinstance(src, str) else list(src.values()) if isinstance(src, dict) else []
         vals += [sec[k] for k in ("by_process", "states_source") if isinstance(sec.get(k), str)]   # 業務単位の表・画面の遷移が引く業務要件
+        vals += [STATE_FR] if sec.get("type") == "states" else []     # 状態の図の注は、機能要件の有無で変わる
         out += [v for v in vals if isinstance(v, str) and v.endswith((".yaml", ".yml"))]
     return list(dict.fromkeys(out))
 

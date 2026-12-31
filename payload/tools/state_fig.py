@@ -1133,6 +1133,14 @@ def table_cells(sh: dict) -> list[list[str]]:
     return [[a or "（未定）", b or "（未定）", c or "—", d or "—"] for a, b, c, d in sh["rows"] or [("", "", "", "")]]
 
 
+EXCEL_NOTE = "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート"
+
+
+def excel_note(has_functional: bool) -> str:
+    """図に書かないことを読む所を指す注。機能要件が 1 件も無いと Excel はまだ作られない（tools/req_sheet.py と同じ条件）ので、後で作ると書く。"""
+    return EXCEL_NOTE if has_functional else EXCEL_NOTE.replace("は、システム", "は、機能要件をまとめた後に作るシステム")
+
+
 def stay(m: dict, sh: dict) -> str:
     """普段の流れの最後が終わりの状態でないとき、そのまま残ることの説明。"""
     if not m["edges"] or sh["kind"] == "table":

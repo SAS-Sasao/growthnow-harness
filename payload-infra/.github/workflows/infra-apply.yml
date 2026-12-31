@@ -11,7 +11,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  id-token: write
 concurrency:
   group: infra-apply
   cancel-in-progress: false
@@ -23,6 +22,17 @@ jobs:
     environment: poc
     steps:
       - uses: actions/checkout@v4
+      - name: 鍵があるか（無ければ理由を出して止める）
+        env:
+          VERCEL_API_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$VERCEL_API_TOKEN" ] && [ -n "$NEON_API_KEY" ] && exit 0
+          why='environment `poc` に VERCEL_API_TOKEN・NEON_API_KEY が無い。反映用の鍵を environment `poc` の secret に置く（.claude/HARNESS.md の鍵を移す順）'
+          echo "::error title=PoC の反映::$why"
+          echo "反映を止めた。$why" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8   # 仮

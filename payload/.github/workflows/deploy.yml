@@ -21,7 +21,6 @@ on:
         required: true
 permissions:
   contents: read
-  id-token: write
 concurrency:
   group: deploy-${{ inputs.target }}
   cancel-in-progress: false

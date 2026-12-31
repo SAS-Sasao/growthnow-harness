@@ -63,8 +63,25 @@ escalations:
 ## フェーズゲート
 
 - **本番の反映**: GitHub の environment `production` の承認（人）。PoC の環境 `poc` は承認なし
-- **PR の plan の鍵**: environment `poc-plan` の secret に置く（リポジトリの secret に置かない）。用意は人がする（README「environment `poc-plan` の用意」）
+- **PR の plan の鍵**: environment `poc-plan` の secret に置く（リポジトリの secret に置かない）。用意は人がする（下の「environment `poc-plan` の用意」）
 - アプリの版: アプリのリポジトリの `spec/vN`（確定した技術スタック）を読む
+
+## environment `poc-plan` の用意
+
+反映の environment `poc` は使える枝を `main` にするので、PR で回る plan は別の environment `poc-plan` の鍵を使う。secret の名前も分ける（反映は `VERCEL_API_TOKEN`・`NEON_API_KEY`、plan は `VERCEL_PLAN_TOKEN`・`NEON_PLAN_API_KEY`）。前の置き方（鍵を environment でなくリポジトリに置く）の案件は、次の順で移す（順を変えると、PoC の反映が鍵なしになる）。人が GitHub の Settings でする。
+
+1. environment `poc` を作り（あればそのまま）、使える枝を `main` だけにして、secret に反映用の `VERCEL_API_TOKEN`・`NEON_API_KEY` を置く
+2. environment `poc-plan` を作り、secret に `VERCEL_PLAN_TOKEN`・`NEON_PLAN_API_KEY` を置く。反映用とは別の、範囲の狭い鍵にする（下の表）。使える枝は絞らない（PR の実行が使うため）。使えるプランなら **Required reviewers** を入れる（PR の plan のたびに承認を待つ）。入れないと、このリポジトリに枝を push できる人は、workflow を書き換えてこの鍵を読める。非公開のリポジトリの GitHub Free・Pro・Team では入れられない（[公式の説明](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)）
+3. `gh secret list --env poc` と `gh secret list --env poc-plan` で名前がそろったことを見て、`infra-plan` の `plan (poc)` が飛ばずに回ることを確かめる。その後で、リポジトリの secret の `VERCEL_API_TOKEN`・`NEON_API_KEY` を消す
+
+用意するまで、`plan (poc)` は理由を出して飛ぶ。反映の `infra-apply`（poc）は、鍵が空なら理由を出して止まる。fork からの PR では `plan (poc)` は動かない。
+
+| 鍵 | 絞れる範囲 | 確かめていないこと |
+|---|---|---|
+| Vercel の access token | 1 つのプロジェクトだけ（project-scoped）。出典: https://vercel.com/docs/accounts/access-tokens | 読むだけの token があるか、絞った token で `terraform plan` が通るかは未確認 |
+| Neon の API key | 1 つのプロジェクトだけ（Project-scoped。作れるのは組織の Admin。そのプロジェクトの中は変更・削除もできる）。出典: https://neon.com/docs/manage/api-keys | 絞った鍵で `terraform plan` が通るかは未確認。プロジェクトを作る前は、絞る先が無い |
+
+`TF_BACKEND_POC`（変数）には鍵やパスワードを書かない。変数の値は、実行の記録に伏せずに出る。
 
 ## やってはいけないこと
 

@@ -1,7 +1,8 @@
 name: infra-plan
 # PR ごとに fmt・validate・plan を回し、結果を PR にコメントする。反映はしない。
 # 要るもの（名前は仮。harness-design §8）:
-#   poc: environment poc-plan の secrets VERCEL_API_TOKEN・NEON_API_KEY（用意の手順は README）、vars TF_BACKEND_POC（backend の設定。未決）
+#   poc: environment poc-plan の secrets VERCEL_PLAN_TOKEN・NEON_PLAN_API_KEY（用意の手順は .claude/HARNESS.md）、vars TF_BACKEND_POC（backend の設定。未決）
+#     反映用の鍵と別の名前にする（同じ名前だと、environment に無いときにリポジトリの secret の前の鍵が渡る）
 #   aws: vars AWS_ROLE_ARN（OIDC で引き受ける読み取りのロール）・TF_STATE_BUCKET・AWS_REGION
 # 鍵と vars が無い環境は、validate までにして plan を飛ばす（飛ばした理由を PR に書く）
 # 反映の environment poc は使える枝を main にするので、PR では poc-plan を使う。AWS の job に environment を付けると OIDC の sub が
@@ -45,14 +46,14 @@ jobs:
         id: plan
         working-directory: envs/poc
         env:
-          VERCEL_API_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          VERCEL_API_TOKEN: ${{ secrets.VERCEL_PLAN_TOKEN }}
+          NEON_API_KEY: ${{ secrets.NEON_PLAN_API_KEY }}
           BACKEND_POC: ${{ vars.TF_BACKEND_POC }}
         run: |
           set -euo pipefail
           skip() { echo "skipped=$1" >> "$GITHUB_OUTPUT"; echo "plan (poc) を飛ばした: $1" >> "$GITHUB_STEP_SUMMARY"; exit 0; }
           [ -n "$BACKEND_POC" ] || skip "TF_BACKEND_POC が無い"
-          [ -n "$VERCEL_API_TOKEN" ] && [ -n "$NEON_API_KEY" ] || skip "environment poc-plan に VERCEL_API_TOKEN・NEON_API_KEY が無い（用意の手順は README）"
+          [ -n "$VERCEL_API_TOKEN" ] && [ -n "$NEON_API_KEY" ] || skip "environment poc-plan に VERCEL_PLAN_TOKEN・NEON_PLAN_API_KEY が無い（用意の手順は .claude/HARNESS.md）"
           terraform init -input=false -reconfigure $BACKEND_POC
           terraform plan -input=false -no-color -out=tfplan > plan.txt
           terraform show -no-color tfplan | grep -E '^Plan:|No changes' > summary.txt || echo "要約を取れなかった" > summary.txt

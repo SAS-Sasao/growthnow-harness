@@ -26,9 +26,10 @@ import sys
 import xml.etree.ElementTree as ET
 from xml.sax.saxutils import escape
 
-import yaml
-
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "payload/tools"))
+import source_yaml as yaml  # noqa: E402
+
 OUT = ROOT / "docs/img"
 ICONS = ROOT / "payload/templates/icons"
 META = {i["name"]: i for i in yaml.safe_load((ICONS / "icons.yaml").read_text(encoding="utf-8"))["icons"]}

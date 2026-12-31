@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""本番へ反映する job の最初で、GitHub の environment に承認する人が設定されているかを読み、無ければ止める。
+"""本番へ反映する job が資格を使う前に、GitHub の environment に承認する人が設定されているかを読み、無ければ止める。
 
   python3 tools/approval_gate.py --environment production
 

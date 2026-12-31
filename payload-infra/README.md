@@ -25,7 +25,7 @@ claude      # 起動して /infra-team
 
 ### AWS の反映の前の、承認の確かめ
 
-`infra-apply` の aws の job は、最初に `tools/approval_gate.py` が environment `production` の設定を読み、承認する人（Required reviewers）が無ければ反映せずに止まる。設定を読めないときも止まる。アプリのリポジトリの `deploy`（aws）も同じ。
+`infra-apply` の aws の job は、資格を引き受ける前に `tools/approval_gate.py` が environment `production` の設定を読み、承認する人（Required reviewers）が無ければ反映せずに止まる。設定を読めないときも止まる。アプリのリポジトリの `deploy`（aws）も同じ。
 
 - 変数 `DEPLOY_APPROVAL` に `branch-only` を入れるのは、Required reviewers が使えないプラン（非公開のリポジトリの GitHub Free・Pro・Team）のときだけで、承認する人を設定できる案件では使わない。入れると、`production` の使える枝の指定が `main` の 1 つだけのときに反映し、実行の記録に「承認する人なしで反映する」と毎回出る
 - job の `GITHUB_TOKEN`（`actions: read`）で読む。実際の実行では確かめていない

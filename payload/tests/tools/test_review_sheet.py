@@ -726,10 +726,11 @@ def test_数え方に枚と行と節を並べない():
         assert OLD_UNITS.search(bad), bad
     for ok in ("1 行 = 1 指摘", "表の行・列", "図の枚数", "3 枚、2 行の見出し", '{"枚": "スライド", "行": "件", "節": "見出し"}'):
         assert not OLD_UNITS.search(ok), ok
-    places = [ROOT / d for d in ("tools", ".claude", "docs", "templates")]
-    if (ROOT.parent / "bin/release.py").exists():   # 汎用版のリポジトリでは、手引きも見る（版の履歴と調べた記録は、当時の言葉のまま残す）
-        places.append(ROOT.parent / "docs")
-    hits = [f"{f.relative_to(ROOT.parent)}:{n}" for d in places for f in sorted(d.rglob("*"))
+    places = [ROOT / d for d in ("tools", ".claude", "templates")]
+    if (ROOT.parent / "bin/release.py").exists():   # 汎用版のリポジトリでは、配る原本の雛形と手引きも見る（版の履歴と調べた記録は、当時の言葉のまま残す）
+        places += [ROOT / "docs", ROOT.parent / "docs"]
+    # 案件の docs は案件の言葉なので、同期で配る目録だけを見る
+    hits = [f"{f.relative_to(ROOT.parent)}:{n}" for f in {ROOT / "docs/documents.yaml", *(f for d in places for f in d.rglob("*"))}
             if f.suffix in (".py", ".md", ".yaml", ".json", ".txt") and f.is_file() and not {"notes", "changes"} & set(f.parts) and f.name not in ("changelog.md", "search-index.json")
             for n, x in enumerate(f.read_text(encoding="utf-8", errors="ignore").splitlines(), 1) if OLD_UNITS.search(x)]
     assert hits == []

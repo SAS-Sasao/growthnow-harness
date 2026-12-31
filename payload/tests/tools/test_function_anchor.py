@@ -844,13 +844,21 @@ def test_記録した後の状態だけの変更と言い換えと_ほかの欄�
         assert impacts(root, None, stage) == ({"FN-001": impact.ADDED}, 0), stage
 
 
+def gate(root):
+    """設計の凍結の検査で、影響の要確認の組（OB5）が言うこと。"""
+    return [(i["level"], i["msg"]) for i in spec_check.run(root, "spec", False).items if i["code"] == "OB5"]
+
+
 def test_記録した後の変更は_確かめるまで関門を止め_確かめたら戻らず_元の文に戻したらまた出る(tmp_path):
     root, _ = recorded_with_fields(tmp_path)
     edit(root, FR, FLIP)
+    impact.run_stage(root, "設計", None, None, record=True)
+    assert [lv for lv, _ in gate(root)] == ["error"]   # 要確認が残る間は、設計の凍結を止める
     for stage in AFTER:
         res = impact.run_stage(root, stage, None, None, record=True)
         for pair in res["pairs"]:
             impact.confirm(root, pair["id"], "確かめた人", "直した")
+    assert gate(root) == []
     for stage in AFTER:   # 確かめる操作で、欄の指紋の記録は消えない
         assert impacts(root, None, stage, record=True) == ({"FN-001": "中身"}, 0), stage
     edit(root, FR, FLIP[::-1])
@@ -1025,3 +1033,72 @@ def test_原則の文に辞書を書いたら知らせる(tmp_path):
 def test_検査の文の番号の後に空白を入れる(tmp_path, rel, pairs):
     got = [m for _, c, m in found(project(tmp_path, {rel: pairs})) if c in ("FA2", "FA3")]
     assert got and not [m for m in got if re.search(r"原則 \d+[^\d 。、）（]", m)], got
+
+
+def test_範囲つきの凍結の版に欄が無ければ_記録の指紋が同じでも要確認にする(tmp_path):
+    """記録は凍結の前の物。欄を消して凍結した後に同じ文を書き戻しても、凍結の版から見れば初めて書いた原則になる。"""
+    root, was = recorded_with_fields(tmp_path)
+    without_fields(root)
+    freeze(root)
+    assert impacts(root, None) == ({}, 0)   # 消したまま凍結したので、消えていることは変更に数えない
+    put(root, *was)
+    kinds, n = impacts(root, None)
+    assert kinds == {"FN-001": "中身"} and n
+
+
+def _no(row_key):
+    """1 行目の row_key の欄を消した added。"""
+    return lambda rows: [{k: v for k, v in rows[0].items() if k != row_key}] + rows[1:]
+
+
+@pytest.mark.parametrize("broken", [
+    lambda rows: 5, lambda rows: "abc", lambda rows: rows[0], lambda rows: None, lambda rows: rows + ["abc"],
+    _no("origin"), _no("file"), _no("field"), _no("fingerprint"), lambda rows: [rows[0] | {"origin": ""}] + rows[1:],
+    lambda rows: [rows[0] | {"origin": ["FN-001"]}] + rows[1:]],
+    ids=["数", "文字", "辞書", "空", "行が文字", "origin が無い", "file が無い", "field が無い", "fingerprint が無い", "origin が空", "origin が並び"])
+def test_欄の指紋の記録が崩れていたら_所を言って止め_記録を書かない(tmp_path, broken, capsys, monkeypatch):
+    """人が記録を手で直して added を崩したとき。読み飛ばすと、記録した後に変えた原則が「足しただけ」に見え、
+    その回の --record が変えた後の文の指紋を書くので、次の回からも要確認にならない。"""
+    root, _ = recorded_with_fields(tmp_path)
+    ledger = root / impact.REVIEWS
+    good = impact._ledger(root)["added"]
+    edit(root, FR, FLIP)
+    pair = impact.run_stage(root, "設計", None, None, record=True)["pairs"][0]
+    items = impact._ledger(root)["items"]
+    ledger.write_text(impact.yaml.safe_dump({"items": items, "added": broken(good)}, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    before = ledger.read_bytes()
+    for stage in AFTER:
+        for record in (False, True):
+            with pytest.raises(ValueError, match=r"impact-reviews\.yaml の added"):
+                impact.run_stage(root, stage, None, None, record=record)
+    with pytest.raises(ValueError, match=r"impact-reviews\.yaml の added"):
+        impact.confirm(root, pair["id"], "確かめた人", "直した")
+    monkeypatch.setattr("sys.argv", ["impact.py", "--root", str(root), "--stage", "設計", "--record"])
+    assert impact.main() == 2 and "added" in capsys.readouterr().err   # 道具として回しても、落ちずに文で止まる
+    assert ledger.read_bytes() == before
+    impact._write_ledger(root, items, good)   # 正しい行に戻せば、変えた原則が要確認になる
+    assert impacts(root, None, "設計")[1]
+
+
+@pytest.mark.parametrize("first", [0, 1])
+def test_2_つの枝の記録を両方残したら_どちらの文でも要確認にする(tmp_path, first):
+    """同じ欄を違う文で記録した 2 つの枝を取り込むと、同じ欄に指紋が 2 つ並ぶ。どちらの文で設計したかが分からないので、確かめ直す。"""
+    root, was = recorded_with_fields(tmp_path)
+    ledger = root / impact.REVIEWS
+    mine = impact._ledger(root)["added"]
+    edit(root, FR, FLIP)
+    ledger.write_text("items: []\n", encoding="utf-8")
+    impact.run_stage(root, "設計", None, None, record=True)
+    other = impact._ledger(root)["added"]
+    assert mine != other
+    both = [mine, other][first] + [x for x in [other, mine][first] if x["field"] == "principles"]
+    for fr in ((root / FR).read_text(encoding="utf-8"), was[0]):
+        (root / FR).write_text(fr, encoding="utf-8")
+        impact._write_ledger(root, [], both)
+        assert impacts(root, None)[0] == {"FN-001": "中身"} and impacts(root, None)[1]
+        for stage in AFTER:
+            for pair in impact.run_stage(root, stage, None, None, record=True)["pairs"]:
+                impact.confirm(root, pair["id"], "確かめた人", "直した")
+        assert all(impacts(root, None, stage)[1] == 0 for stage in AFTER)   # 確かめたら戻らない
+    impact._write_ledger(root, [], mine + mine)   # 同じ指紋が 2 つなら、1 つと同じ
+    assert impacts(root, None) == ({"FN-001": impact.ADDED}, 0)

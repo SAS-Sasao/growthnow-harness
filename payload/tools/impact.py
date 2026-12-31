@@ -65,6 +65,7 @@ NOTE_KEYS = {"status", "inquiry", "source", "decided_by", "open", "blocks", "ans
 ADDED_KEYS = {("docs/01-requirements/", "functional-requirements.yaml"): {"when", "main_br", "principles", "principles_retired"},
               ("docs/02-design/", "functions.yaml"): {"principle_checks"}}
 ADDED = "欄を足しただけ"
+NUMBERED = {"principles": "number", "principles_retired": "number", "principle_checks": "principle"}   # 番号で指す行の並び。並べ替えても中身は同じ
 # 根拠の参照: 後の段が前の段を根拠に挙げるだけの参照。たどると要件の中・前の段へ広がる（試しの案件で 612 件）
 BASIS_KEYS = {"basis", "inquiry", "blocks", "source", "decided_by", "affects", "supersedes", "question", "decision", "decisions"}
 RESULTS = ("直した", "直さなくてよい")
@@ -156,6 +157,13 @@ def _load(text: str):
     return _PARSED[key]
 
 
+def _by_number(rel: str, row: dict) -> dict:
+    """後から増えた欄のうち、番号で指す行の並びを番号の順にそろえる（番号の無い行は後ろ）。"""
+    keys = [k for k in added_keys(rel) if k in NUMBERED and isinstance(row.get(k), list)]
+    at = lambda k: lambda x: n if isinstance(x, dict) and isinstance(n := x.get(NUMBERED[k]), int) else float("inf")  # noqa: E731
+    return row | {k: sorted(row[k], key=at(k)) for k in keys} if keys else row
+
+
 def records(snap: dict[str, str]) -> dict[str, dict[str, object]]:
     """{ID: {ファイル: 中身}}。items の行・processes・1 ファイル 1 件（エンティティ・決定表・画面）・API。"""
     out: dict[str, dict[str, object]] = {}
@@ -174,7 +182,7 @@ def records(snap: dict[str, str]) -> dict[str, dict[str, object]]:
                     rows.append(op | {"id": op["x-id"], "_op": f"{method.upper()} {path}"})
         for row in rows:
             if row.get("id"):
-                out.setdefault(str(row["id"]), {})[rel] = row
+                out.setdefault(str(row["id"]), {})[rel] = _by_number(rel, row)
     return out
 
 
@@ -262,7 +270,7 @@ def run(root: pathlib.Path, ref_from: str | None, ref_to: str | None, ids: list[
              "files": sorted(new.get(i) or old.get(i) or {})}
             for i in ids if i not in {c["id"] for c in changed}]
     return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "ids": ids or [], "changed": changed,
-            "downstream": downstream([c for c in changed if ids or c["change"] != ADDED], new_snap, new)}
+            "downstream": downstream([c for c in changed if ids or c["change"] != ADDED], new_snap, new)} | since.note([c["change"] for c in changed])
 
 
 # ---------------------------------------------------------------- 確かめる段を選び、「起点 × 下流の文書」の組で出す（backlog 132）
@@ -335,6 +343,12 @@ class Since:
     @functools.cached_property
     def _rows(self) -> dict:
         return records(snapshot(self.root, self._tag)) if self._tag else {}
+
+    def note(self, kinds) -> dict[str, str]:
+        """「足しただけ」と数えた物があるのに、凍結の版が手元に無いときの一言 {tag_note: 文}。ほかのときは空。"""
+        if ADDED not in kinds or self._tag:
+            return {}
+        return {"tag_note": f"凍結の版（spec/vN）が手元に無いので、「{ADDED}」は凍結の前とみなして数えた。凍結した案件なら `git fetch --tags` で取ってから回し直す"}
 
     @functools.cached_property
     def seen(self) -> dict[tuple[str, str, str], str]:
@@ -603,7 +617,7 @@ def run_stage(root: pathlib.Path, stage: str, ref_from: str | None, ref_to: str 
             if stage_of(rel) == DECISION and isinstance(row, dict):
                 decided[o["id"]] = sorted(set(ID_RE.findall(json.dumps(row.get("affects") or [], ensure_ascii=False))))
     return {"from": ref_from, "from_note": note, "to": ref_to or "作業ツリー", "stage": stage, "origins": orig,
-            "pairs": pairs, "confirmed": confirmed, "deferred": deferred, "decision_affects": decided}
+            "pairs": pairs, "confirmed": confirmed, "deferred": deferred, "decision_affects": decided} | since.note([o["kind"] for o in orig])
 
 
 def run_base(root: pathlib.Path, ref_from: str | None) -> tuple[str, str]:
@@ -647,6 +661,7 @@ def stage_markdown(res: dict) -> str:
         more = f" ほか {len(ids) - len(top)} 件" if len(ids) > len(top) else ""
         lines.append(f"決定 {dc} の変更は下流の組に出ない。affects の先 {len(ids)} 件（{'・'.join(top) or 'affects が空'}{more}）を手で起点に足す"
                      f"（下流は `python tools/impact.py --ids {','.join(top) or '<ID>'}` で出す。全部は --json の decision_affects）")
+    lines += [res["tag_note"]] if "tag_note" in res else []
     lines.append("")
     if res["pairs"]:
         lines += ["### 要確認の組", "", "| 組の ID | 起点 | 下流の文書 | 段 | 内訳（行） |", "|---|---|---|---|---|"]
@@ -665,7 +680,8 @@ def stage_markdown(res: dict) -> str:
 
 def to_markdown(res: dict) -> str:
     frm = res["from"] + (f"。{res['from_note']}" if res.get("from_note") else "")
-    lines = [f"## 影響範囲（{frm} → {res['to']}）", "", f"変わった ID: {len(res['changed'])} 件・影響する下流: {len(res['downstream'])} 件", ""]
+    lines = [f"## 影響範囲（{frm} → {res['to']}）", "", f"変わった ID: {len(res['changed'])} 件・影響する下流: {len(res['downstream'])} 件",
+             *([res["tag_note"]] if "tag_note" in res else []), ""]
     if res["changed"]:
         lines += ["### 変わった ID", "", "| 段 | 変化 | ID | ファイル |", "|---|---|---|---|"]
         lines += [f"| {stage_of(c['files'][0]) if c['files'] else '—'} | {c['change']} | {c['id']} | {'<br>'.join(c['files'])} |" for c in res["changed"]]

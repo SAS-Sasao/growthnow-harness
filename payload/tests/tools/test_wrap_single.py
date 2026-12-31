@@ -131,3 +131,18 @@ def test_自前の折り返しの探し方は_足した折り返しを拾う():
     assert homegrown(by_width, "x.py") == ["x.py:fold"]
     assert homegrown("def wrap(t, n):\n    return [t[i:i + n] for i in range(0, len(t), n)]\n", "x.py") == ["x.py:wrap"]
     assert homegrown("def wrap(t, n):\n    return LB.wrap(t, n)\n", "x.py") == []
+
+
+def test_短い名前の無い長い文の知らせは_折り直しで行が増えても変えない(monkeypatch):
+    """知らせは「短い名前を書き足す」対象の一覧。折り直しのたびに対象が増えると、図の中身が変わったように見える（backlog 618）。"""
+    def ids():
+        out = []
+        for width in range(50, 200, 6):
+            f = D.Fig("t", "T")
+            f.note_long("受注の内容を確かめて出荷を指示し、毎週の定例で進み具合を報告する", width, 11, f"BP-{width:03d}")
+            out += f.long
+        return out
+
+    got = ids()
+    monkeypatch.setattr(LB, "mend", lambda text, lines, *a, **k: lines)
+    assert got == ids() and got, got

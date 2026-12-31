@@ -2,6 +2,7 @@
 「インフラ方針書にクラウド環境の全体図がほしい」）。図の値は架空の構成。"""
 import copy
 import pathlib
+import re
 
 import pytest
 import yaml
@@ -382,3 +383,20 @@ def test_スライドの検査は構成図の線どうしが重なって走る�
     assert rs.line_overlaps(slide(True, 5)) == []            # 間 5pt は別の線
     assert rs.line_overlaps(slide(False, 1)) == []           # 構成図でも業務フローでもない枚は見ない（業務フローの決めは test_line_overlaps.py）
     assert rs.line_overlaps(slide(False, 1), everywhere=True)
+
+
+def test_HTML_の構成図は_語の区切りで折り直しても_箱と出る中身を変えない(monkeypatch):
+    """行の数が変わると箱の高さと線の引き方が変わり、「していること」を外す方が選ばれて中身が消えた（backlog 618）。"""
+    import line_breaks as LB
+
+    def shape(html):
+        return re.findall(r"<rect[^>]*>", html), "".join(re.sub(r"<[^>]+>", "", html).split())
+
+    pol = copy.deepcopy(POLICY)
+    for c in pol["components"]:
+        if c.get("does"):
+            c["does"] += "。受注から入金の消し込みまでの記録を引き当てて確かめる"
+    got = html_of(pol)
+    monkeypatch.setattr(LB, "mend", lambda text, lines, *a, **k: lines)
+    plain = html_of(pol)
+    assert shape(got) == shape(plain)

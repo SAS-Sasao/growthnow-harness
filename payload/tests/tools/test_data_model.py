@@ -9,6 +9,7 @@ import pytest
 import yaml
 
 import data_model as DM
+import er_diagram as ER
 from conftest import graded
 import diagrams as dg
 
@@ -75,24 +76,14 @@ def _crosses_box(lines, boxes) -> list:
     return bad
 
 
-def test_主題領域ごとの図は枠の中に自分のエンティティ_外に相手を破線で置き_線は箱を横切らない():
+def test_主題領域ごとの図は_ほかの主題領域の相手も置き_線は箱を横切らない():
     m = DM.model(_data())
-    lay = DM.area_layout(m, "DA-02")
-    assert set(lay["boxes"]) == {"CE-001", "CE-003", "CE-004", "CE-005"}
-    assert [i for i, b in lay["boxes"].items() if b["outside"]] == ["CE-001", "CE-005"] or \
-        sorted(i for i, b in lay["boxes"].items() if b["outside"]) == ["CE-001", "CE-005"]
-    fr = lay["frame"]
-    for i in ("CE-003", "CE-004"):   # 枠の中
-        b = lay["boxes"][i]
-        assert fr["x"] <= b["x"] and b["x"] + b["w"] <= fr["x"] + fr["w"] and fr["y"] <= b["y"] and b["y"] + b["h"] <= fr["y"] + fr["h"]
-    assert lay["boxes"]["CE-001"]["y"] < lay["boxes"]["CE-003"]["y"]    # 親（1 の側）は上の帯
-    assert lay["boxes"]["CE-005"]["y"] < lay["boxes"]["CE-003"]["y"]    # 請求 1 対 多 受注: 請求が親（上の帯）
-    low = DM.area_layout(m, "DA-01")                                     # 取引先の図: 子（多の側）の受注・請求は下の帯
-    assert all(low["boxes"][i]["y"] > low["boxes"]["CE-001"]["y"] for i in ("CE-003", "CE-005"))
-    boxes, lines = _boxes_and_lines(lay)
+    page, = ER.concept_pages(m, "DA-02")
+    assert {i: b["inner"] for i, b in page.boxes.items()} == {"CE-001": False, "CE-003": True, "CE-004": True, "CE-005": False}
+    boxes, lines = _boxes_and_lines({"boxes": page.boxes, "lines": [{"a": ln["rel"].child, "b": ln["rel"].parent, "pts": ln["pts"]} for ln in page.lines]})
     assert len(lines) == 3 and not _crosses_box(lines, boxes)
-    marks = {(ln["a"], ln["b"]): (ln["la"], ln["lb"]) for ln in lines}
-    assert marks[("CE-003", "CE-001")] == ("多", "1") and marks[("CE-004", "CE-003")] == ("多", "1")
+    marks = {(ln["rel"].child, ln["rel"].parent): ln["marks"] for ln in page.lines}
+    assert marks == {("CE-003", "CE-001"): ("foot", "bar"), ("CE-004", "CE-003"): ("foot", "bar"), ("CE-003", "CE-005"): ("foot", "bar")}
 
 
 def test_エンティティが多くても線は箱を横切らない():
@@ -104,9 +95,8 @@ def test_エンティティが多くても線は箱を横切らない():
                       "area": f"DA-{i % 5 + 1:02d}", "uses": [{"process": "BP-01", "ops": "R"}], "relations": rel})
     m = DM.model(_data({"areas": areas, "items": items}))
     for a in m["areas"]:
-        lay = DM.area_layout(m, a["id"])
-        boxes, lines = _boxes_and_lines(lay)
-        assert not _crosses_box(lines, boxes), a["id"]
+        for page in ER.concept_pages(m, a["id"]):
+            assert ER.measure(page)["through"] == 0 and ER.print_pt(page) >= 8, a["id"]
     lay = DM.overview_layout(m)
     boxes, lines = _boxes_and_lines(lay)
     assert not _crosses_box(lines, boxes)
@@ -118,10 +108,10 @@ def test_図は_HTML_の_figure_で凡例と多重度の字を持ち_原本が�
     svgs = _svgs(html)
     assert len(svgs) == 3                                    # of を省くと主題領域ごとに全部
     tx = "".join("".join(t.itertext()) for s in svgs for t in s.iter("text"))
-    for w in ("リソース", "イベント", "リファレンス", "ルール", "他の主題領域のエンティティ", "多", "1"):
+    for w in ("この主題領域のエンティティ", "ほかの主題領域のエンティティ（中身はその領域の図にある）", "多", "1"):
         assert w in tx, w
     assert "…" not in html and "CE-0" not in tx and "DA-0" not in tx   # 図の文字に ID を出さない・切らない
-    assert "stroke-dasharray" in html                        # 他の主題領域の箱は破線
+    assert "stroke-dasharray" not in html                    # 概念の線は全部実線。ほかの主題領域の箱も破線にしない
     one = dg.render_figure("data_area", _data(), doc_id="DOC-R04", of="DA-01")
     assert len(_svgs(one)) == 1 and "取引先" in one
     ov = dg.render_figure("data_areas", _data(), doc_id="DOC-R04")
@@ -182,7 +172,7 @@ def test_Excel_の中身は日本語の字体の有無で変わらない_字体�
     d = next(x for x in cat["documents"] if x["id"] == DM.DOC_ID)
     a, b = tmp_path / "a.xlsx", tmp_path / "b.xlsx"
     wa = DM.build_xlsx(_data(), d, a, "r04.xlsx", "2026-12-20", "v1", doc_map.model(cat), "試し")
-    for lay in [DM.overview_layout(DM.model(_data()))] + [DM.area_layout(DM.model(_data()), x["id"]) for x in DM.model(_data())["areas"]]:
+    for lay in [DM.overview_layout(DM.model(_data()))]:
         data = DM.png(lay) if lay else None
         if data:   # 字体があれば、描いた画像の大きさは png_size と同じ
             from PIL import Image

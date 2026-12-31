@@ -54,6 +54,7 @@ import estimate
 import infra_docs
 import import_base as IB
 import inquiries as INQ
+import origins
 import people
 import kickoff
 import pj_manage
@@ -436,6 +437,10 @@ table>tbody:not(.rec)>tr:nth-last-child(-n+2),table>tbody.rec:nth-last-of-type(-
 }
 """
 CSS += """
+details.origins{margin:2rem 0}details.origins>summary{cursor:pointer;font-weight:700;color:var(--accent)}
+details.origins td.rep{color:var(--muted)}details.origins td.item{font-weight:700}
+"""
+CSS += """
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
 .tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem;max-width:100%;min-width:0}
 .tbar label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.3rem;max-width:100%;min-width:0}
@@ -470,6 +475,14 @@ JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
 });
 """
 # 図の拡大・縮小は汎用版の手引きの頁（bin/build_docs.py）と同じ部品を読む（tools/fig_zoom.py）
+JS += """
+window.addEventListener('beforeprint', function () {   // 閉じた表（どこで決まったか）は、印刷では開いて刷る
+  document.querySelectorAll('details.origins').forEach(function (d) { if (!d.open) { d.open = true; d.setAttribute('data-was-closed', ''); } });
+});
+window.addEventListener('afterprint', function () {
+  document.querySelectorAll('details.origins[data-was-closed]').forEach(function (d) { d.open = false; d.removeAttribute('data-was-closed'); });
+});
+"""
 JS += fig_zoom.JS
 JS += DMG.JS
 JS += """
@@ -1476,6 +1489,8 @@ def file_labels(rel: str):
 
 def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
     """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
+    if pathlib.PurePosixPath(rel).name == "inquiries.yaml":
+        doc = INQ.without_summary(doc)
     with file_labels(rel):
         return _body_html(rel, doc, old_figure, part)
 
@@ -1801,6 +1816,12 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
     if revs is not None:   # 改版履歴（末尾。オーナー 2026-12-20）
         out.append(revisions_html(revs))
         toc.append((1, "", "改版履歴", "revisions"))
+    if origins.on_page(d):   # どこで決まったか（頁の末尾。閉じておく。tools/origins.py）
+        if d.get("xlsx") == "req":
+            got = origins.requirement_items(data or {})
+        else:
+            got = origins.business_list_items(DESIGN, DESIGN.businesses(), "1. 業務の一覧")
+        out.append(origins.html(got))
     nav = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>{toc_html(toc)}'
            f'<p class="back"><a href="{up}index.html">成果物一覧へ</a></p></nav>')
     return page(f'{d["id"]} {d["name"]}', "".join(out), nav, at, top)

@@ -1618,9 +1618,9 @@ class Book:
         ws.merge_cells(start_row=2, end_row=2, start_column=1, end_column=max(1, min(ncol, 8)))
         ws.row_dimensions[2].height = DL.row_height_pt(text.count("\n") + 1, ST.pt("body", "excel"))
 
-    def finish(self, path: pathlib.Path, today: str, note: str, lay: dict | None = None) -> None:
+    def finish(self, path: pathlib.Path, today: str, note: str, lay: dict | None = None, items: list | None = None) -> None:
         import render_forms
-        render_forms.source_sheet(self.wb, note, {"date": today})   # 改版履歴（render が入れた行）と出典と生成
+        render_forms.source_sheet(self.wb, note, {"date": today}, items)   # 改版履歴（render が入れた行）と出典と生成
         extra = [n for n in ("改版履歴", "出典と生成") if n in self.wb.sheetnames]
         self._cover(extra)
         render_forms.finish_book(self.wb, lay or {})
@@ -2465,8 +2465,10 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
         bk.table("データ", "この業務の機能が使うデータ（エンティティ）と、どの機能が作る・読む・更新する・消すかを示す（CRUD マトリックスのこの業務の行）。"
                  "列の型と桁・状態の遷移は詳細設計のテーブル定義書にある。",
                  [("エンティティ", 22, "text")] + [(n, 20, "text") for n in ("作る機能", "読む機能", "更新する機能", "消す機能")] + [(m.set_name("entities", "テーブル定義書"), 28, "link")], rows, base=rel)
+    import origins
+    labels = {label.split(". ", 1)[-1]: label for label, _, _ in bk.toc}   # 出典の表の「この文書の章」は、シートの名前
     bk.finish(path, today, "本表は機能一覧・画面一覧・帳票一覧・バッチ一覧・外部 IF 一覧・CRUD マトリックスと、機能要件・業務要件を"
-              "業務ごとに集めて作った。")
+              "業務ごとに集めて作った。", items=origins.design_items(m, g, labels, ents))
 
 
 def mig_tool_book(m: Model, t: dict, path, rel, today, ver, d, map_model, project_name) -> None:

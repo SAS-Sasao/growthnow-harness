@@ -532,7 +532,7 @@ def excel_repeat_labels(ws, first: int, last: int, col: int = 1) -> None:
 
 def is_repeat(cell) -> bool:
     """繰り返して書いた項目の名前（excel_repeat_labels の 2 行目から）か。上の行との間に線を引かない。"""
-    return _rgb(cell.font.color) == color("repeat") and cell.fill.fill_type == "solid" and _rgb(cell.fill.fgColor) == color(table_rule().get("head_fill", "indigo_light"))
+    return _rgb(cell.font.color) == color("repeat").upper()
 
 
 def excel_body(cell) -> None:

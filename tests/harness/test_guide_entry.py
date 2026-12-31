@@ -97,3 +97,19 @@ def test_図を頁に埋めても_色と矢印の名前がほかへ漏れない(
 def test_頁の一言は_分かることを書き_作りかけの状態や番号を書かない(stem):
     """状態は、その頁の「決まっていないこと」が持つ。入口に写すと、直したときに古いまま残る。"""
     assert not re.search(r"未実装|まだ無い|（\d+）|\d+\.\d+\.\d+", NOTES[stem]), NOTES[stem]
+
+
+def test_手引きで打つ_push_は_送り先を書く():
+    """送り先の無い `git push` は、上流の無いブランチで値 128 で止まる。気づかずにマージすると、記録が main に入らない。"""
+    bare = [f"{p.name}:{n}" for p in sorted(build_docs.DOCS.glob("*.md"))
+            for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1) if re.match(r"\s*git push\s*(#.*)?$", line)]
+    assert not bare, bare
+
+
+def test_承認の記録を足す手順は_記録が_PR_に入ったことを人が確かめる():
+    text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
+    scene = text.split("\n### 設計を承認して、仕様書を凍結する\n")[1].split("\n### ")[0]
+    record, merge = scene.index("--record-gate"), scene.index("**7. PR をマージする**")
+    assert "gate-log.yaml" in scene[merge:].split("```")[0]            # マージの手順の中で見る
+    check = scene.split('<div class="check" markdown="1">')[1].split("</div>")[0]
+    assert "承認の記録" in check and "gate-log.yaml" in check and record < merge

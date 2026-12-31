@@ -13,7 +13,7 @@
 | [実装](./guide-build.md)<br>Issue にラベル `loop:run` | 環境を用意する。テストを書く → 実装する → レビューする → エビデンスを出す、を回す | `loop:blocked` の理由。テストや検査の緩和（人だけが決める）。デプロイの起動 | 受入（PR の承認） |
 | [インフラ](./guide-infra.md)<br>`/infra-team`（インフラのリポジトリ） | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 壊す変更の扱い。費用の目安。`production` の承認。環境の記録の PR のマージ | 環境の記録が「反映済」 |
 | [改訂](./guide-design.md#s-2-回目以降-改訂)<br>`/pj --mode 改訂` | 決定の記録を起こす。影響の範囲を出し、当たるチームだけを回す | どこまで直すか | 当たる工程と同じ |
-| [PJ 管理](./guide-pj.md)（未実装） | **案（未実装）**。今あるのは見積の算出 `/estimate` | 単金・作業日数・見積の前提 | 案（未実装） |
+| [PJ 管理](./guide-pj.md)<br>`/pm-team` | 始める前の取り決めを壁打ちでまとめ、PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版を作る | 取り決めの値と合意の状態・開発方式・単金・作業日数・見積の前提 | `uv run python tools/kickoff.py check` が 0 件 |
 | [マイグレーション](./guide-migration.md)（最初の版）<br>`/mig-team` | 現行資産の解析と現行仕様の復元（段 3 以降は未実装） | 現行資産の範囲・まとまりごとの方式・unknown の回答 | 段ごとの終わりの条件とドラフトの PR の確認 |
 
 デプロイのモードが `local`（既定）なら、インフラは要らない。`poc`・`aws` は、実装のループより先にインフラを回す。
@@ -412,7 +412,8 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | 原本を直した後、文書を作り直す | `uv run python tools/render.py --office-fit off` | [人が読む成果物](./guide-req.md#s-人が読む成果物-deliverables) |
 | 文書の見た目の崩れを確かめる | `uv run python tools/visual_check.py` | [人が読む成果物](./guide-req.md#s-人が読む成果物-deliverables) |
 | 見積を出し直す | `/estimate --mode 算出` | [見積の算出](./guide-pj.md#s-見積の単金-作業日数-算出-estimate) |
-| 提案書・PJ 運営ガイドラインを作る | **案（未実装）** | [PJ 管理の成果物](./guide-pj.md#s-作る成果物) |
+| PJ 運営ガイドラインを作る | `/pm-team` | [PJ 開始前の取り決め](./guide-pj.md#s-PJ-開始前の取り決め-pm-team) |
+| 提案書を作る | **案（未実装）** | [PJ 管理の成果物](./guide-pj.md#s-作る成果物) |
 
 #### 回答・議事録を反映する
 
@@ -466,7 +467,7 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | 頁 | 中身 |
 |---|---|
 | [はじめに](./guide-start.md) | 全体の流れ・準備・案件の作り方 |
-| [PJ 管理チーム](./guide-pj.md) | 見積。チームは案（未実装） |
+| [PJ 管理チーム](./guide-pj.md) | PJ 開始前の取り決め・PJ 計画書と PJ 運営ガイドライン・WBS と見積 |
 | [要件定義チーム](./guide-req.md) | 要件定義の手順・壁打ち・取り込み |
 | [設計チーム](./guide-design.md) | 設計・凍結・改訂の手順 |
 | [実装チーム](./guide-build.md) | 実装のループ・デプロイ・PoC |

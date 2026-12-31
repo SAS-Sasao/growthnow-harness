@@ -267,10 +267,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="次へ進む条件">当たる工程と同じ</td>
 </tr>
 <tr>
-<td data-label="工程とコマンド"><a href="./guide-pj.html">PJ 管理</a>（未実装）</td>
-<td data-label="AI が自動でやること"><div class="cw"><strong>案（未実装）</strong>。今あるのは見積の算出 <code class="cc nw">/estimate</code></div></td>
-<td data-label="人が確かめること"><div class="cw">単金・作業日数・見積の前提</div></td>
-<td data-label="次へ進む条件">案（未実装）</td>
+<td data-label="工程とコマンド"><a href="./guide-pj.html">PJ 管理</a><br><code class="cc nw">/pm-team</code></td>
+<td data-label="AI が自動でやること"><div class="cw">始める前の取り決めを壁打ちでまとめ、PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版を作る</div></td>
+<td data-label="人が確かめること"><div class="cw">取り決めの値と合意の状態・開発方式・単金・作業日数・見積の前提</div></td>
+<td data-label="次へ進む条件"><code>uv run python tools/kickoff.py check</code> が 0 件</td>
 </tr>
 <tr>
 <td data-label="工程とコマンド"><a href="./guide-migration.html">マイグレーション</a>（最初の版）<br><code class="cc nw">/mig-team</code></td>
@@ -706,7 +706,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="読む節"><a href="./guide-pj.html#s-見積の単金-作業日数-算出-estimate">見積の算出</a></td>
 </tr>
 <tr>
-<td data-label="やりたいこと">提案書・PJ 運営ガイドラインを作る</td>
+<td data-label="やりたいこと">PJ 運営ガイドラインを作る</td>
+<td data-label="コマンド・操作"><div class="cw"><code class="cc nw">/pm-team</code></div></td>
+<td data-label="読む節"><a href="./guide-pj.html#s-PJ-開始前の取り決め-pm-team">PJ 開始前の取り決め</a></td>
+</tr>
+<tr>
+<td data-label="やりたいこと">提案書を作る</td>
 <td data-label="コマンド・操作"><div class="cw"><strong>案（未実装）</strong></div></td>
 <td data-label="読む節"><a href="./guide-pj.html#s-作る成果物">PJ 管理の成果物</a></td>
 </tr>
@@ -894,43 +899,43 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><a href="./guide-start.html">はじめに</a></td>
-<td>全体の流れ・準備・案件の作り方</td>
+<td><div class="cw">全体の流れ・準備・案件の作り方</div></td>
 </tr>
 <tr>
 <td><a href="./guide-pj.html">PJ 管理チーム</a></td>
-<td>見積。チームは案（未実装）</td>
+<td><div class="cw">PJ 開始前の取り決め・PJ 計画書と PJ 運営ガイドライン・WBS と見積</div></td>
 </tr>
 <tr>
 <td><a href="./guide-req.html">要件定義チーム</a></td>
-<td>要件定義の手順・壁打ち・取り込み</td>
+<td><div class="cw">要件定義の手順・壁打ち・取り込み</div></td>
 </tr>
 <tr>
 <td><a href="./guide-design.html">設計チーム</a></td>
-<td>設計・凍結・改訂の手順</td>
+<td><div class="cw">設計・凍結・改訂の手順</div></td>
 </tr>
 <tr>
 <td><a href="./guide-build.html">実装チーム</a></td>
-<td>実装のループ・デプロイ・PoC</td>
+<td><div class="cw">実装のループ・デプロイ・PoC</div></td>
 </tr>
 <tr>
 <td><a href="./guide-infra.html">インフラ</a></td>
-<td>インフラのリポジトリの手順</td>
+<td><div class="cw">インフラのリポジトリの手順</div></td>
 </tr>
 <tr>
 <td><a href="./guide-migration.html">マイグレーションチーム</a></td>
-<td>現行資産の解析・現行仕様の復元（最初の版）</td>
+<td><div class="cw">現行資産の解析・現行仕様の復元（最初の版）</div></td>
 </tr>
 <tr>
 <td><a href="./guide-ops.html">同期・Skill・困ったとき</a></td>
-<td>汎用版の同期・Skill の一覧・対処</td>
+<td><div class="cw">汎用版の同期・Skill の一覧・対処</div></td>
 </tr>
 <tr>
 <td><a href="./rules.html">書き方の決まり</a></td>
-<td>人が読む面・名前・スライドの改行の決まり</td>
+<td><div class="cw">人が読む面・名前・スライドの改行の決まり</div></td>
 </tr>
 <tr>
 <td><a href="./deliverable-specs.html">成果物の形</a></td>
-<td>成果物ごとの形式・列・図の決まり</td>
+<td><div class="cw">成果物ごとの形式・列・図の決まり</div></td>
 </tr>
 </tbody>
 </table>

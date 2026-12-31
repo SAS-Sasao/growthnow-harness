@@ -1027,7 +1027,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <li>Agent Teams でチームメイトとして動かしたとき、hooks の入力に <code class="nw">agent_type</code> が入るか</li>
 <li>Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で <code class="nw">claude plugin install</code> を別に要するか（公式ドキュメントでは要る。手元では未実行）</li>
 <li>Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）</li>
-<li><code class="cc nw">/sync-projects</code> で PR を出す経路（<code class="nw">--repo</code> の clone・push・PR）。次の 2 つは 2026-12-22 に架空の試しの案件で確かめた<ul>
+<li><code class="cc nw">/new-project</code> で GitHub にリポジトリを作る所（dry-run と <code class="nw">--local</code> は確かめた）。<code class="cc nw">/sync-projects</code> は、PR を出す所まで試しの案件で確かめた。書き込まない形と判定の結果は次のとおり<ul>
 <li>書き込まない形（dry-run。<code class="nw">--path</code>）: 足す 0・上書き 0・消す 0・衝突 0・変わらない 311</li>
 <li>3 方向の判定（使い捨ての写し）: 0.4.3 の状態に戻すと上書き 2（<code class="nw">git diff</code> と一致）。案件で 1 件変えると衝突 1</li>
 </ul>

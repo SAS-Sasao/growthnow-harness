@@ -349,7 +349,7 @@ timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行
 
 ## 見本
 
-この頁の手順（同期・困ったとき）の見本の成果物は無い。同期の PR を実際の案件のリポジトリで出した実例は確かめていない。
+同期の PR の見本は、試しの案件の[同期の PR](https://github.com/SAS-Sasao/growthnow-trial-app/pull/10) である（本文は道具が書いた形。マージ済み）。困ったときの見本の成果物は無い。
 
 ## 確かめていないこと
 
@@ -359,11 +359,11 @@ timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行
 |---|---|
 | 1. 書き込まない形（dry-run。`--path` で手元の clone を指定） | 確かめた。足す 0・上書き 0・消す 0・衝突 0・変わらない 311 |
 | 2. 3 方向の判定（案件の使い捨ての写し） | 確かめた。0.4.3 の状態に戻すと上書き 2（`git diff` と一致）。案件で 1 件変えると衝突 1 |
-| 3. PR を出す経路（`--repo` の clone・push・PR） | 確かめていない |
+| 3. PR を出す経路（`--repo` の clone・push・PR） | 確かめた。試しの案件に PR が出て、マージした |
 
 ほかに確かめていないこと。
 
-- GitHub を実際に使う経路（`/new-project` でリポジトリを作る・`/sync-projects` で PR を出す）は、手元の偽のリポジトリでしか試していない
+- `/new-project` で GitHub にリポジトリを作る所（dry-run と `--local` は確かめた）
 - ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
 
 <details class="history" markdown="1">

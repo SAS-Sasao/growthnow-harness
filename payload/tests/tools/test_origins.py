@@ -382,3 +382,16 @@ def test_spec_check_は_概要の足し忘れを_B2_で知らせる(tmp_path):
     (root / "project.yaml").write_text("project: {name: 試し}\n", encoding="utf-8")
     got = [i for i in spec_check.run(root, None, False).items if i["code"] == "B2"]
     assert len(got) == 1 and "INQ-004" in got[0]["msg"]
+
+
+def test_道具が書いた数式は_数式のまま残す(tmp_path):
+    """移行手順書のタイムチャートは、手順のシートの値を数式で読む。原本の文の守りで壊さない。"""
+    openpyxl = pytest.importorskip("openpyxl")
+    bk = DB.Book("試し", [("案件", "試し")], [("この文書", "試し")], "")
+    bk.table("手順", "手順の表。", [("内容", 40, "text")], [["=原本の文"]])
+    ws = bk.wb[bk.toc[-1][1]]
+    ws["C9"] = "=A5"
+    out = tmp_path / "b.xlsx"
+    bk.finish(out, "2027-01-01", "試し")
+    got = openpyxl.load_workbook(out)[ws.title]
+    assert (got["C9"].data_type, got["A5"].data_type, got["A5"].value) == ("f", "s", "=原本の文")

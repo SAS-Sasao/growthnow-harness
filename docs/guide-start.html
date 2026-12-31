@@ -762,7 +762,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>設計の担当、PM と業務の担当が承認したら、Actions の <code class="nw">spec-release</code> を動かす。検査に通っただけでは、承認ではない。タグ <code class="nw">spec/v1</code> が付けば、設計の承認は終わりである。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span><span class="ln cmd" data-text="gh run list --workflow spec-release --limit 1">gh run list --workflow spec-release --limit 1</span></code></pre></figure>
 
-<p>エラーの直し方と、一部だけ先に凍結する形は<a href="./guide-design.html#s-仕様書の承認と凍結">仕様書の承認と凍結</a>、この先は<a href="./guide-build.html">実装</a>にある。</p>
+<p>エラーの直し方と、一部だけ先に凍結する形は<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">実行手順書</a>、この先は<a href="./guide-build.html">実装</a>にある。</p>
 <h3 id="s-2-回目から">2 回目から</h3>
 <div class="steps">
 <ol>

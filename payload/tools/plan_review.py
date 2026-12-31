@@ -676,6 +676,97 @@ def sign(root: pathlib.Path, rid: str, on: str) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- Excel（render.py から）
+SHEETS = {"範囲": "対象", "日程": "区切り", "費用": "工程", "体制": "チーム", "リスク": "起きうること", "成果物の一覧": "成果物"}   # 節 → 2 列目の見出し
+LIST_COLS = [("版", 8, "short"), ("きっかけ", 30, "text"), ("変わった物", 50, "text"), ("受託側の承認", 18, "short"), ("発注元の承認", 18, "short"), ("状態", 14, "short")]
+PAGES = 2   # 差の 1 枚が収まる頁の数
+
+
+def _cause(root: pathlib.Path, r: dict) -> str:
+    """きっかけの言い方。フェーズの終わりはフェーズの名前、変更は変更管理の番号を添える。"""
+    if r.get("trigger") == TRIGGERS[0]:
+        names = {_s(p.get("id")): _s(p.get("name")) for p in _rows(_source(root, "plan.yaml").get("master_schedule") or {}, "phases")}
+        return "・".join(names.get(x, x) for x in map(_s, r.get("refs") or [])) + "の終わり"
+    ids = [_s(x) for x in [*(r.get("changes") or []), *(r.get("refs") or [])]]
+    return _s(r.get("trigger")) + (f"（{'・'.join(ids)}）" if ids else "")
+
+
+def _table(label: str, prefix: str, heads: list[str], rows: list[list[str]], numbers: list[str] | None = None) -> tuple[str, list]:
+    """anchor_sheet の 1 節。行の頭に番号（範囲 1 など）を付ける。中身が無い節は「—」の行にする。"""
+    cells = lambda v: [(j, j, [_s(x) or ""]) for j, x in enumerate(v, 2)]   # noqa: E731
+    numbers = numbers or [f"{prefix} {i}" for i in range(1, len(rows) + 1)]
+    body = [[n, *r] for n, r in zip(numbers, rows)] or [[f"{prefix} —", *["—"] * (len(heads) - 1)]]
+    return label, [("head", cells(heads))] + [("", cells(x)) for x in body]
+
+
+def _groups(root: pathlib.Path, r: dict) -> list[tuple[str, list]]:
+    """差の 1 枚の節（了承済みの見本の並び）。"""
+    old, rid, ver = _before(root, r), _s(r.get("id")), r["version"]
+    line = lambda label, text: (label, [("", [(2, 6, [text])])])   # noqa: E731
+    how = "契約" if old.get("trigger") == FIRST else f"{_cause(root, old)}の見直し"
+    now = f"{_s(r.get('based_on'))} に承認" if _s(r.get("based_on")) else "この案"
+    money = f"{_yen(cost_change(root, rid))}（千円）"
+    out = [line("見直しのきっかけ", f"{_cause(root, r)}。{_s(r.get('reason')).rstrip('。')}。"),
+           line("比べる計画", f"前: 第 {old.get('version')} 版（{_s(old.get('based_on'))} に{how}で承認）。後: 第 {ver} 版（{now}）。第 {old.get('version')} 版は消さずに残す。"),
+           _table("決めて\nほしいこと", "確認", ["番号", "決めること", "開発側の案", "選ばないと", "期限"],
+                  [[_s(x.get(k)).replace("{費用の差}", money) for k in ("ask", "proposal", "otherwise", "due")] for x in _rows(r, "asks")])]
+    diff = diff_of(root, rid)
+    for part, head in SHEETS.items():
+        rows, no = diff[part], part.split("の")[0]
+        if part == "費用":
+            nums = [f"費用 {i}" for i in range(1, len(rows) + 1)]
+            if rows[-1][0] == "合計":
+                nums[-1], rows = "合計", [*rows[:-1], ["税抜", *rows[-1][1:]]]
+            out.append(_table(MONEY, no, ["番号", head, "前（千円）", "後（千円）", "差（千円）"], rows, nums))
+        else:
+            out.append(_table(part, no, ["番号", head, "前", "後", "手当て" if part == "リスク" else "差と理由"], rows or [[SAME, "—", "—", "—"]], None if rows else [f"{no} —"]))
+    others = [[_s(x.get("plan")), ("" if x.get("cost_diff") in (None, "") else _signed(int(x["cost_diff"]))) + (f"（{_s(x['cost_note'])}）" if _s(x.get("cost_note")) else "") or "—",
+               _s(x.get("go_live")) or "—", _s(x.get("why_not"))] for x in _rows(r, "alternatives")]
+    out.append(_table("ほかの案", "案", ["番号", "案", "費用の差（千円）", "稼働の日", "選ばなかった理由"], others, [f"案 {chr(ord('B') + i)}" for i in range(len(others))]))
+    contract = _s(r.get("contract_change")) or "（決めていない）"
+    if contract == "要":
+        signed = _s(r.get("contract_signed_on"))
+        contract = f"要（変更契約の締結日:{' ' + signed if signed else '　　　　　'}）"
+    meet = _s(r.get("meeting"))
+    out.append(_table("承認", "承認", ["番号", "承認する側", "承認した人", "承認した日", "契約の変更"],
+                      [[label + (f"（{meet}）" if side == "client" and meet else ""), _s(r.get(f"approved_{side}_by")), _s(r.get(f"approved_{side}_on")),
+                        contract if side == "vendor" else "同上"] for side, label in CL.APPROVALS]))
+    return out
+
+
+MONEY = "費用\n（単位：千円）"
+
+
+def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "", project_name: str = "", root: pathlib.Path | None = None) -> list[str]:
+    """計画の見直しの Excel（表紙・見直しの一覧・版ごとの差）。始めの計画と、計画を変えない見直しは一覧だけに出す。"""
+    import anchor_sheet
+    import design_books as DB
+    root = pathlib.Path(root) if root else pathlib.Path(__file__).resolve().parents[1]
+    rows = _rows(data.get("plan-reviews") or {}, "reviews")
+    if not rows:
+        return ["計画の見直し: 見直しの記録が無い（tools/plan_review.py init と propose。作らなかった）"]
+    parts = {_s(p.get("part")): p for p in _rows(d, "parts")}
+    bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", d["name"]), ("版", ver), ("更新日", today)], DB.about_pairs(d), "")
+    listed = []
+    for r in rows:
+        keep, first = r.get("result") == KEEP, r.get("trigger") == FIRST
+        moved = f"{KEEP}（{_s(r.get('reason'))}）" if keep else "始めの計画" if first else "・".join(changed_parts(root, _s(r.get("id")))) or SAME
+        listed.append(["—" if keep else f"第 {r.get('version')} 版", FIRST if first else _cause(root, r), moved,
+                       _s(r.get("approved_vendor_on")), _s(r.get("approved_client_on")), state(r)])
+    bk.table(parts["1"]["name"], parts["1"]["lead"], LIST_COLS, listed)
+    out = []
+    for r in rows:
+        if r.get("result") == KEEP or not _before(root, r):
+            continue
+        title = f"第 {r['version']} 版の差"
+        ws = anchor_sheet.add_table(bk, title, parts["2"]["lead"].replace("この版", f"第 {r['version']} 版"), f"{d['name']} 第 {r['version']} 版", _groups(root, r),
+                                    "review", {MONEY: (4, 5, 6)})
+        if len(ws.row_breaks.brk) >= PAGES:
+            out.append(f"計画の見直し: {title}が {PAGES} 頁に入らない（{len(ws.row_breaks.brk) + 1} 頁）。決めてほしいこと・理由・ほかの案を短くする")
+    bk.finish(path, today, "本表は PJ 計画と見積の記録から作った。")
+    return out
+
+
 def _show(root: pathlib.Path, today: dt.date) -> int:
     if not (root / FILE).exists():
         print(f"check: 記録の原本 {FILE} が無い（計画の見直しを始めていない）。init で置く")

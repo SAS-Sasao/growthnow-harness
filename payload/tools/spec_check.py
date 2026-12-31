@@ -2019,6 +2019,14 @@ def check_kickoff(repo: "Repo", rep: Report, release):
         (rep.err if level == "error" else rep.warn)(code, kickoff.FILE, msg)
 
 
+def check_plan_review(repo: "Repo", rep: Report):
+    """PV1〜PV9 計画の見直し（tools/plan_review.py）。見直しの記録の原本がある案件だけ見る。"""
+    import plan_review
+    if (repo.root / plan_review.FILE).exists():
+        for level, code, msg in plan_review.check(repo.root):
+            (rep.err if level == "error" else rep.warn)(code, plan_review.FILE, msg)
+
+
 def check_rate_exposure(repo: "Repo", rep: Report):
     """K5 客先向けの文書に単金が出ている（オーナー指摘 2026-12-20「単金は開発側の内部の管理。PJ 計画には載せない」）。
     見積の原本のうち客先向けの文書に出る文（社内だけの節と method.day_rate・internal_notes を除く）と、deliverables/ の生成物
@@ -2601,6 +2609,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_onboarding(repo, rep)
     check_pj_manage(repo, rep, release)
     check_kickoff(repo, rep, release)
+    check_plan_review(repo, rep)
     check_plan_docs(repo, rep, release)
     check_infra(repo, rep, release)
     check_wbs(repo, rep)

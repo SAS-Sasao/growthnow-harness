@@ -295,10 +295,16 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
 def cell_breaks(text) -> tuple[list[str], list[str]]:
     """表の升などの、改行を入れた文を見る: (語の途中の改行, 「。」の後で改行していない所)。見方はスライドの P6・P10 と同じ。"""
     lines = [x.strip() for x in str(text).split("\n")]
-    missing = []
+    ends, n = set(), 0
     for ln in lines:
-        parts = sentence_parts(ln, BREAK_ALWAYS)
-        missing += [f"「{a[-8:]}▲{b[:8]}」" for a, b in zip(parts, parts[1:])]
+        n += len(re.sub(r"\s", "", ln))
+        ends.add(n)
+    missing, n = [], 0
+    parts = sentence_parts(re.sub(r"\s", "", "".join(lines)), BREAK_ALWAYS)   # 括弧は行をまたぐので、升の全体で数える
+    for a, b in zip(parts, parts[1:]):
+        n += len(a)
+        if n not in ends:
+            missing.append(f"「{a[-8:]}▲{b[:8]}」")
     segments, cur = [], []
     for ln in lines:   # 折り返しは「。」で終わる行までが 1 つの文
         cur.append(ln)

@@ -1525,7 +1525,7 @@ class Book:
             ws.cell(row=i, column=2).alignment = Alignment(wrap_text=True, vertical="top", horizontal="center")
         for top, last in spans:   # openpyxl は読むときに結合の左上の線を端のセルへ写すので、下の線は最後の行と同じにしておく
             ws.cell(row=top, column=1).border = copy.copy(ws.cell(row=last, column=1).border)
-        DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze=None)
+        DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5")
 
     def extras(self, items: list[tuple]) -> None:
         """直前の項目と内容のシート（kv の sub=1）の後に、言葉の説明を補う図と表を 1 つ 1 枚のシートで足す

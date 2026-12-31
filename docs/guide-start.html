@@ -405,7 +405,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="#">7</td>
-<td data-label="どこで・誰が">GitHub・PM と業務の担当</td>
+<td data-label="どこで・誰が">GitHub・設計の担当・PM・業務の担当</td>
 <td data-label="何をする"><div class="cw xl"><strong><a href="./guide-design.html#s-仕様書の承認と凍結">人が承認する</a></strong>: 設計を承認し、仕様書を凍結する（実装が読む版を固定する。タグ <code class="nw">spec/vN</code>）。越えるまで実装は始まらない</div></td>
 <td data-label="コマンド"><div class="cw">Actions の <code class="nw">spec-release</code></div></td>
 </tr>
@@ -654,7 +654,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
-<li>アプリの設定は、案件のリポジトリで <code>uv run python tools/publish_keys.py</code> を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない</li>
+<li>アプリの設定は、案件のリポジトリで <code>uv run python tools/publish_keys.py --target poc</code>（AWS は <code class="nw">--target aws</code>）を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない</li>
+<li>上のコマンドは、environment の secret と変数がそろっているかを見ない。GitHub の設定の画面で、表の名前と比べる</li>
 <li>承認する人を置けるかは、GitHub のプランと公開範囲で違う。設定の手順と、置けないときの代わりは、案件の <code class="nw">.claude/HARNESS.md</code> の「脅威の見方」にある</li>
 </ul>
 </div>
@@ -757,7 +758,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <p>PR の「Files changed」に <code>docs/00-project/gate-log.yaml</code> があることを見る。無いままマージすると、承認の記録が <code class="nw">main</code> に入らない。あれば「Ready for review」を押し、マージする。</p>
 <p>記録を足した後に設計を直したら、検査からやり直す。</p>
-<p>PM と業務の担当が承認したら、Actions の <code class="nw">spec-release</code> を動かす。検査に通っただけでは、承認ではない。タグ <code class="nw">spec/v1</code> が付けば、設計の承認は終わりである。</p>
+<p>設計の担当、PM と業務の担当が承認したら、Actions の <code class="nw">spec-release</code> を動かす。検査に通っただけでは、承認ではない。タグ <code class="nw">spec/v1</code> が付けば、設計の承認は終わりである。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span><span class="ln cmd" data-text="gh run list --workflow spec-release --limit 1">gh run list --workflow spec-release --limit 1</span></code></pre></figure>
 
 <p>エラーの直し方と、一部だけ先に凍結する形は<a href="./guide-design.html#s-仕様書の承認と凍結">仕様書の承認と凍結</a>、この先は<a href="./guide-build.html">実装</a>にある。</p>

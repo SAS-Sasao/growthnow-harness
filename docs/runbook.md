@@ -513,20 +513,22 @@ uv run python tools/lead_run.py
 
 手元で実施するだけなら（`local`）、要らない。環境が無いままラベルを付けると、実装が始まる前に `loop:blocked` で止まる。
 
+順 1 の前に、インフラのリポジトリの environment `production` にも、承認する人を設定する。設定が無いと、変数を登録した後は `main` へのマージだけで反映が動き、費用がかかる。
+
 | 順 | すること | 済んだ印 |
 |---|---|---|
 | 1 | [インフラのチーム](./guide-infra.md#s-インフラ-インフラのリポジトリ)が環境を作る。環境の記録の PR をマージする | 環境の記録が「反映済」 |
-| 2 | GitHub の environment（`poc` か `production`）に、承認する人を設定する | 下のコマンドで、足りない物が出ない |
-| 3 | 反映に使う secret と変数を登録する。PoC なら `VERCEL_TOKEN`・`NEON_API_KEY` など | 同上 |
-| 4 | 足りない物が無くなったら、`project.yaml` の `run.deploy` を人が `poc` か `aws` に変える | その PR が `main` にマージされている |
+| 2 | GitHub の environment（`poc` か `production`）に、承認する人を設定する | 下のコマンドで「未設定」「警告」が出ない |
+| 3 | 反映に使う secret と変数を登録する。PoC なら `VERCEL_TOKEN`・`NEON_API_KEY` など | GitHub の設定の画面に、[要る名前](./guide-start.md#s-GitHub-の-secret-と変数)がそろっている |
+| 4 | 2 と 3 が済んだら、`project.yaml` の `run.deploy` を人が `poc` か `aws` に変える | その PR が `main` にマージされている |
 
-2 と 3 の名前と置き場所は、[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)にある。承認する人の設定が無いと、承認を待たずに反映される。
+承認する人の設定が無いと、承認を待たずに反映される。順 2 を、次のコマンドで確かめる。
 
 ```bash 案件のリポジトリ
-uv run python tools/publish_keys.py
+uv run python tools/publish_keys.py --target poc
 ```
 
-インフラのリポジトリの反映も、`production` に承認する人の設定が無いと、変数を登録した後は `main` へのマージだけで動き、費用がかかる。
+AWS へ出すときは `--target aws` にする。順 3 の登録の漏れは、このコマンドでは分からない。
 
 **3. Issue をひな形「実装のループ」で作る**
 

@@ -792,6 +792,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>登録する所は<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>にある。手元で回すなら、どちらも要らない。</p>
 <p class="step"><span class="no">2</span><strong>動く環境へ出すなら、出す準備を先に済ませる（<code class="nw">poc</code>・<code class="nw">aws</code> のとき）</strong></p>
 <p>手元で実施するだけなら（<code class="nw">local</code>）、要らない。環境が無いままラベルを付けると、実装が始まる前に <code class="nw">loop:blocked</code> で止まる。</p>
+<p>順 1 の前に、インフラのリポジトリの environment <code class="nw">production</code> にも、承認する人を設定する。設定が無いと、変数を登録した後は <code class="nw">main</code> へのマージだけで反映が動き、費用がかかる。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -810,25 +811,25 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="順">2</td>
 <td data-label="すること"><div class="cw">GitHub の environment（<code class="nw">poc</code> か <code class="nw">production</code>）に、承認する人を設定する</div></td>
-<td data-label="済んだ印">下のコマンドで、足りない物が出ない</td>
+<td data-label="済んだ印">下のコマンドで「未設定」「警告」が出ない</td>
 </tr>
 <tr>
 <td data-label="順">3</td>
 <td data-label="すること"><div class="cw">反映に使う secret と変数を登録する。PoC なら <code class="nw">VERCEL_TOKEN</code>・<code class="nw">NEON_API_KEY</code> など</div></td>
-<td data-label="済んだ印">同上</td>
+<td data-label="済んだ印">GitHub の設定の画面に、<a href="./guide-start.html#s-GitHub-の-secret-と変数">要る名前</a>がそろっている</td>
 </tr>
 <tr>
 <td data-label="順">4</td>
-<td data-label="すること"><div class="cw">足りない物が無くなったら、<code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> を人が <code class="nw">poc</code> か <code class="nw">aws</code> に変える</div></td>
+<td data-label="すること"><div class="cw">2 と 3 が済んだら、<code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> を人が <code class="nw">poc</code> か <code class="nw">aws</code> に変える</div></td>
 <td data-label="済んだ印">その PR が <code class="nw">main</code> にマージされている</td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>2 と 3 の名前と置き場所は、<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>にある。承認する人の設定が無いと、承認を待たずに反映される。</p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/publish_keys.py">uv run python tools/publish_keys.py</span></code></pre></figure>
+<p>承認する人の設定が無いと、承認を待たずに反映される。順 2 を、次のコマンドで確かめる。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/publish_keys.py --target poc">uv run python tools/publish_keys.py --target poc</span></code></pre></figure>
 
-<p>インフラのリポジトリの反映も、<code class="nw">production</code> に承認する人の設定が無いと、変数を登録した後は <code class="nw">main</code> へのマージだけで動き、費用がかかる。</p>
+<p>AWS へ出すときは <code class="nw">--target aws</code> にする。順 3 の登録の漏れは、このコマンドでは分からない。</p>
 <p class="step"><span class="no">3</span><strong>Issue をひな形「実装のループ」で作る</strong></p>
 <div class="tbl stack">
 <table class="n1">

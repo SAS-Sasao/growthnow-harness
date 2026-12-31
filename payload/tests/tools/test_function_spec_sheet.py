@@ -1,0 +1,215 @@
+"""機能仕様のシート（業務ごとの基本設計書）: 1 件を 1 行にし、改行をスライドの決まり（line_breaks）に合わせる。
+
+決まり: 「。」の後は必ず改行する・「、」は 1 行に入らないときだけ・語の途中では折らない。文は 1 字も変えない。
+Excel の 1 行の高さの上限（409pt）を超える行は作らない。検査（visual_check の E10・E11）は、直した所だけを致命にする。
+"""
+import re
+
+import pytest
+
+pytest.importorskip("openpyxl")
+pytest.importorskip("budoux")
+
+from openpyxl import load_workbook
+
+import design_books as DB
+import doc_layout as DL
+import func_design as FD
+import visual_check as V
+
+LEAD = ("業務「受注」の機能を、目的・使う人と場面・処理の流れ・扱うデータ・業務ルール・他の機能との関わり・例外の順に言葉で説明する。"
+        "言葉で伝わりにくい所は、この後の図と表のシートで補う（処理の流れの F1… は図と表と同じ ID）。"
+        "1 つずつの機能・画面の中身は、この後のシートと詳細設計書にある。")
+SP = {
+    "purpose": "医療機関から電話・FAX・メール・Web・EDI で届く注文を受注として登録し、契約単価の当てはめと販売許可確認と与信確認を通して確定か保留にする。 "
+               "確定した受注は出荷指示へ渡す。",
+    "users": "営業事務は、電話・FAX・メールで受けた注文を受注登録の画面から登録し、EDI から取り込めなかった注文を取込エラー注文一覧から直して登録する。"
+             "医療機関担当者は、医療機関向けの Web 注文の画面（パソコンとスマートフォン）から注文を出す。",
+    "flow": [{"step": "電話・FAX・メールの注文は、営業事務が受注登録の画面で入れる（医療機関・納品先・商品・数量・希望納品日・緊急受注の印・受け方）"},
+             "EDI の注文は、ファイルを 15 分ごとに取り込み、注文ごとに受注にする。取り込めない注文は取込エラーとして残す",
+             "明細ごとに、受注日に合う契約単価か標準単価を当てる"],
+    "data": "受注と受注明細を作る。状態は受注明細ごとに持ち、登録・保留・確定・出荷指示済・一部出荷・出荷確定と移る。",
+    "rules": ["受注日に合う承認済みの契約単価を当て、無ければ標準単価を当てる。どちらも無ければ保留にする（単価適用）",
+              "高度管理医療機器の明細は、受注日に有効な販売許可が医療機関に無ければ、その明細の登録を拒否する（販売許可確認）"],
+    "relations": ["出荷指示・出荷実績: 確定した受注明細から出荷指示を作り、出荷実績を受けて一部出荷・出荷確定にする",
+                  "医療機関マスタ登録・商品マスタ登録・契約単価登録: 医療機関・納品先・販売許可・与信限度・商品・契約単価を読む"],
+    "exceptions": ["与信の限度を超える（限度の登録が無い請求先を含む） → 保留にし、経理の課長の承認で確定する。受注を受けた日の翌営業日から知らせる",
+                   "矢印の無い例外は、行の全体を内容の列に書く"],
+}
+# 改行で割れてはいけない語（原本に出る回数と、行の中に丸ごと出る回数が同じ）
+WORDS = ["受注", "医療機関", "出荷指示", "取込エラー", "販売許可", "緊急受注", "契約単価", "営業事務", "スマートフォン", "15 分", "EDI"]
+
+
+def build(tmp_path, sp, lead=LEAD, name="bp.xlsx"):
+    bk = DB.Book("基本設計書", [("案件", "試し")], [], "")
+    bk.items("機能仕様", lead, FD.spec_rows(sp))
+    p = tmp_path / name
+    bk.finish(p, "2026-12-31", "原本から作った。")
+    return p
+
+
+def sheet(p):
+    wb = load_workbook(p)
+    return wb[next(n for n in wb.sheetnames if n.endswith("機能仕様"))]
+
+
+def records(ws):
+    """[(項目, [[B〜D の値], …])]。項目の列は、項目の行の数だけ縦に結合している。"""
+    out = []
+    for r in range(5, ws.max_row + 1):
+        label = ws.cell(r, 1).value
+        vals = [ws.cell(r, c).value for c in (2, 3, 4) if ws.cell(r, c).value is not None]
+        if label is not None:
+            out.append((label, []))
+        out[-1][1].append([str(v) for v in vals])
+    return out
+
+
+def texts(ws):
+    return [(c.coordinate, str(c.value)) for row in ws.iter_rows(min_row=5, min_col=2, max_col=4) for c in row if c.value is not None]
+
+
+def bare(t: str) -> str:
+    return re.sub(r"\s", "", t)
+
+
+def flat(row):
+    return [bare(v) for v in row]
+
+
+def test_1_件が_1_行になる(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    assert [ws.cell(4, 1).value, ws.cell(4, 2).value] == ["項目", "内容"]
+    got = records(ws)
+    assert [k for k, _ in got] == ["目的", "使う人と場面", "処理の流れ", "扱うデータ", "業務ルール", "他の機能との関わり", "例外"]
+    by = dict(got)
+    assert [len(by[k]) for k, _ in got] == [1, 1, 3, 1, 2, 2, 2]
+    assert [r[0] for r in by["処理の流れ"]] == ["F1", "F2", "F3"]
+    assert [r[0] for r in by["業務ルール"]] == ["1", "2"]
+    assert [bare(r[0]) for r in by["他の機能との関わり"]] == [bare("出荷指示・出荷実績"), bare("医療機関マスタ登録・商品マスタ登録・契約単価登録")]
+    assert bare(by["例外"][0][0]) == bare("与信の限度を超える（限度の登録が無い請求先を含む）") and by["例外"][0][1].startswith("保留にし")
+    assert len(by["例外"][1]) == 1   # 区切りの無い行は、分けずに書く
+
+
+def test_句点の後は必ず改行する(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    for at, v in texts(ws) + [("A2", ws["A2"].value)]:
+        for line in v.split("\n"):
+            assert "。" not in line.rstrip("。）) 　"), (at, line)
+    assert len(ws["A2"].value.split("\n")) >= 3
+
+
+def test_語の途中で折らない(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    source = [LEAD] + [x if isinstance(x, str) else x["step"] for k, v in SP.items() for x in ([v] if isinstance(v, str) else v)]
+    lines = [ln for _, v in texts(ws) + [("A2", ws["A2"].value)] for ln in v.split("\n")]
+    for w in WORDS:
+        assert sum(ln.count(w) for ln in lines) == sum(t.count(w) for t in source), w
+    assert any("\n" in v for _, v in texts(ws))   # 折り返しが起きた上で
+    for at, v in texts(ws):
+        for line in v.split("\n"):
+            assert not line[:1] in DL.NO_LINE_START, (at, line)
+
+
+def test_文は前後で_1_字も変わらない(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    flow = [x if isinstance(x, str) else x["step"] for x in SP["flow"]]
+    want = [SP["purpose"], SP["users"]]
+    want += [t for i, x in enumerate(flow, 1) for t in (f"F{i}", x)]
+    want += [SP["data"]]
+    want += [t for i, x in enumerate(SP["rules"], 1) for t in (str(i), x)]
+    want += [t for x in SP["relations"] for t in x.split(": ", 1)]
+    want += [t for x in SP["exceptions"] for t in x.split(" → ", 1)]
+    assert bare("".join(v for _, v in texts(ws))) == bare("".join(want))
+    assert bare(ws["A2"].value) == bare(LEAD)
+
+
+def test_長い案件でも_どの行も_Excel_の上限を超えない(tmp_path):
+    long = "".join(f"{i} 番目の確認として、営業事務は受注の内容と与信の残りと販売許可を確かめてから確定する。" for i in range(1, 61))
+    noperiod = "、".join(f"受注明細の {i} 番の項目" for i in range(1, 200))
+    sp = dict(SP, data=long, rules=[long, noperiod], exceptions=[f"{noperiod} → {long}"])
+    p = build(tmp_path, sp)
+    ws = sheet(p)
+    widths = DL.col_widths(ws)
+    anchors, _ = DL.merges(ws)
+    for r in range(5, ws.max_row + 1):
+        assert ws.row_dimensions[r].height and ws.row_dimensions[r].height <= DL.MAX_ROW_PT, r
+        for c in (2, 3, 4):
+            cell = ws.cell(r, c)
+            if cell.value is None:
+                continue
+            need = DL.cell_need_pt(ws, cell, DL.avail_width(widths, anchors, r, c))
+            assert need <= ws.row_dimensions[r].height and need < DL.MAX_ROW_PT, (cell.coordinate, need)
+    by = dict(records(ws))
+    assert len(by["扱うデータ"]) > 1 and [r[0] for r in by["業務ルール"] if len(r) == 2] == ["1", "2"]   # 続きの行に番号は付けない
+    assert bare("".join("".join(r) for r in by["扱うデータ"])) == bare(long)
+    got = V.run(tmp_path, [str(p)], tmp_path / "v", pdf=False, html=False)
+    assert [i for f in got["files"] for i in f["issues"] if i["code"] in ("E2", "E10", "E11")] == []
+
+
+def issues(tmp_path, p):
+    got = V.run(tmp_path, [str(p)], tmp_path / "v", pdf=False, html=False)
+    return [(i["level"], i["code"], i["where"]) for f in got["files"] for i in f["issues"]], got["notes"]
+
+
+def test_検査は_正しい本では黙る(tmp_path):
+    found, notes = issues(tmp_path, build(tmp_path, SP))
+    assert [x for x in found if x[1] in ("E2", "E4", "E8", "E9", "E10", "E11")] == []
+    assert not any("改行" in n for n in notes)
+
+
+def test_検査は_直した所を壊した本では知らせる(tmp_path):
+    p = build(tmp_path, SP)
+    wb = load_workbook(p)
+    ws = wb["1.機能仕様"]
+    rule = next(c for row in ws.iter_rows(min_row=5) for c in row if str(c.value).startswith("受注日に合う"))
+    rule.value = str(rule.value).replace("\n", "")   # 「。」の後の改行を消す
+    data = next(c for row in ws.iter_rows(min_row=5) for c in row if str(c.value).startswith("受注と受注明細"))
+    data.value = "受注と受\n注明細を作る。"            # 熟語の途中で折る
+    ws["A2"] = "機能を説明する。順に書く。"
+    wb.save(p)
+    found, _ = issues(tmp_path, p)
+    assert ("fatal", "E11", f"シート「1.機能仕様」 {rule.coordinate}") in found
+    assert ("fatal", "E10", f"シート「1.機能仕様」 {data.coordinate}") in found
+    assert ("fatal", "E11", "シート「1.機能仕様」 A2") in found
+
+
+def test_検査は_ほかの表は件数を出すだけ(tmp_path):
+    bk = DB.Book("基本設計書", [("案件", "試し")], [], "")
+    bk.table("一覧", "一覧を示す。", [("名前", 20, "text"), ("内容", 40, "text"), ("備考", 20, "text")],
+             [["受注", "受注を登録する。与信を確認する", "受\n注明細"]])
+    p = tmp_path / "t.xlsx"
+    bk.finish(p, "2026-12-31", "原本から作った。")
+    found, notes = issues(tmp_path, p)
+    assert [x for x in found if x[1] in ("E10", "E11")] == []
+    assert any("語の途中の改行 1 升" in n and "「。」の後の改行なし 1 升" in n for n in notes), notes
+
+
+def test_題の下の説明の文は_どのシートでも同じ決まりで改行する(tmp_path):
+    lead = "業務の一覧を示す。関わる要件の列で要件との対応を確かめ、詳しい設計は詳細設計書の列から開く。"
+    bk = DB.Book("基本設計書", [("案件", "試し")], [], "")
+    bk.table("業務の概要", lead, [("種類", 9, "short"), ("名前", 30, "text"), ("何をするか", 46, "text")], [["機能", "受注登録", "受注を登録する"]])
+    text = bk.wb["1.業務の概要"]["A2"].value
+    assert text.split("\n")[0] == "業務の一覧を示す。" and bare(text) == bare(lead)
+
+
+def test_行を先に切る関数は_語の途中で折らず_句点の後で改行する():
+    t = "言葉で伝わりにくい所は、この後の図と表のシートで補う。取込エラー注文一覧から直して登録する。"
+    out = DL.hard_wrap(t, 30)
+    lines = out.split("\n")
+    assert lines[[i for i, x in enumerate(lines) if x.endswith("補う。")][0] + 1].startswith("取込エラー")
+    assert all(DL.dwidth(x) <= 30 for x in lines), lines
+    for w in ("シート", "取込エラー", "注文一覧", "登録"):
+        assert any(w in x for x in lines), (w, lines)
+    assert bare(out) == bare(t)
+
+
+def test_1_件_1_行の表は_ほかのシートからも呼べて_表紙の目次とそろう(tmp_path):
+    bk = DB.Book("基本設計書", [("案件", "試し")], [], "")
+    bk.items("機能要件", "機能ごとの要件を示す。", [("受注登録", [("no", "1", "受注を登録する。"), ("pair", "与信", "確認する"), ("full", "以上")])])
+    p = tmp_path / "x.xlsx"
+    bk.finish(p, "2026-12-31", "原本から作った。")
+    ws = load_workbook(p)["1.機能要件"]
+    assert records(ws) == [("受注登録", [["1", "受注を登録する。"], ["与信", "確認する"], ["以上"]])]
+    assert ws.print_title_rows == "$4:$4"
+    assert DB.toc_mismatches(p) == []

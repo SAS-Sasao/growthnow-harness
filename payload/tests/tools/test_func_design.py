@@ -152,7 +152,8 @@ def test_業務ごとの基本設計書に機能仕様とバックエンドの�
     spec = [str(c.value) for n in names if n.startswith("1-") for row in wb[n].iter_rows() for c in row if c.value]
     for label, _ in ((n, k) for k, n in FD.SPEC_ITEMS):
         assert label in spec
-    assert "F1. 注文を受ける\nF2. 医療機関と数量を入れる\nF3. 与信の残りと比べる\nF4. 確定か保留にする" in spec   # 処理の流れは ID つきの文
+    for k, step in enumerate(("注文を受ける", "医療機関と数量を入れる", "与信の残りと比べる", "確定か保留にする"), 1):   # 処理の流れは 1 手順 1 行。ID は番号の列
+        assert spec[spec.index(f"F{k}") + 1] == step
     # 言葉を主に、図と表で補う（オーナー「機能仕様は言葉と必要なら絵や票でも説明ね」）。図の箱・表の行は文と同じ ID
     ws = wb["1-2.図 1 処理の流れ"]
     # 図 1 処理の流れ。日本語の字体が無い環境（CI）では画像を作らない決め（0.4.1 の fix041）なので 0 枚

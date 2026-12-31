@@ -8756,6 +8756,8 @@ no_method:
 - {target_kind: check, target: U3, category: 内部の整合, ref: 単体テスト仕様とテストの対応の抜けを見ていない分を黙らせない（改版履歴の未リリースの変更。U3 の絞り）}
 - {target_kind: check, target: TR4, category: 汎用版の作りの決め, ref: 不具合を外部の台帳で数える案件の書き方（後でやること 219）}
 - {target_kind: check, target: OM2, category: 汎用版の作りの決め, ref: 手順書の要否は客先との約束と誤ったときの影響で決める（後でやること 225）}
+- {target_kind: check, target: P3, category: 汎用版の作りの決め, ref: 状態遷移図の任意の欄（main_path・label）が無いときに推した並びと長い字を知らせ、関わる機能の空きを数える（変更の断片 2026-12-31-state-diagram）}
+- {target_kind: check, target: P3.食い違い, category: 内部の整合, ref: 同じ対象の状態を 2 つの業務に書いたときの遷移と普段の流れの突き合わせ（変更の断片 2026-12-31-state-diagram）}
 - {target_kind: check, target: OM8, category: 汎用版の作りの決め, ref: 利用者の画面が操作マニュアルに載っているかを画面一覧と照らす（後でやること 225）}
 - {target_kind: check, target: DU1, category: 汎用版の作りの決め, ref: 作る時期の来ていない文書を「無い」と言わない（後でやること 378）}
 - {target_kind: check, target: Y7, category: 内部の整合, ref: 前の版の道具が原本の yes・no のキーを書き換えて保存した跡を知らせる（docs/changes/2026-12-25-yaml-bool-keys.md）}

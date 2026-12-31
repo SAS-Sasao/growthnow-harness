@@ -87,6 +87,8 @@ states:
   of: ここに対象を書く
   order:
   - ここに順を書く
+  main_path:
+  - ここに普段の流れを書く
   transitions:
   - from: ここに元を書く
     to: ここに行き先を書く
@@ -94,3 +96,4 @@ states:
     by: SH-01
     decision: ここに決めたことを書く
     when: ここにいつを書く
+    label: ここに短い名前を書く

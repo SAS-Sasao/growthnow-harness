@@ -349,10 +349,22 @@ def test_検査は推した事_食い違い_機能の空きを知らせ_止め�
     items = [i for i in spec_check.run(tmp_path, None, False).items if i["code"] == "P3"]
     msgs = "\n".join(i["msg"] for i in items)
     assert "普段の流れ" in msgs and "食い違" in msgs and "関わる機能" in msgs
-    # 警告（中）はフェーズゲートでエラーになるので、「知らせるが止めない」は情報（低）。作業中もゲートでも止めない
-    assert {i["level"] for i in items} == {"info"}
-    for gate in ("req", "spec"):
-        assert {i["level"] for i in spec_check.run(tmp_path, gate, False).items if i["code"] == "P3"} == {"info"}
+    # 材料の空きは情報（低）で、ゲートでも止めない。業務どうしの食い違いは仕様の誤りなので警告（中）で、ゲートでは直すか残す理由を書くまで止める
+    for gate, diff in ((None, "warn"), ("req", "error"), ("spec", "error")):
+        got = [i for i in spec_check.run(tmp_path, gate, False).items if i["code"] == "P3"]
+        assert {i["level"] for i in got if "（食い違い）" in i["msg"]} == {diff}, gate
+        assert {i["level"] for i in got if "（食い違い）" not in i["msg"]} == {"info"}, gate
+
+
+def test_業務どうしの食い違いは_残す理由を書けばゲートを通る(tmp_path):
+    br = doc(CASES["9つ_欄なし"], st(["出荷指示済", "出荷確定"], [("出荷指示済", "出荷確定", "伝票を締めた")]))
+    _case(tmp_path, br)
+    p = tmp_path / "docs/00-project/check-waivers.yaml"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(yaml.safe_dump({"waivers": [{"code": "P3", "where": "docs/01-requirements/02-business/business-requirements.yaml", "reason": "締めの日だけ別のきっかけで移る",
+                                              "approved_by": "業務の担当", "until": "2099-12-31"}]}, allow_unicode=True), encoding="utf-8")
+    got = [i for i in spec_check.run(tmp_path, "req", False).items if i["code"] == "P3" and "（食い違い）" in i["msg"]]
+    assert got and {i["level"] for i in got} == {"warn"} and all("残す理由" in i["msg"] for i in got)
 
 
 def test_Excel_の状態の行で_外した条件と誰がと機能を読める():

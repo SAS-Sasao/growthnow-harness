@@ -553,11 +553,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <p>エラーが 0 件になるまで直す。</p>
 <p class="step"><span class="no">6</span><strong>検査が通ったら、記録を同じ PR に足す</strong></p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（設計の PR のブランチ））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（設計の PR のブランチ）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --record-gate spec/v1">uv run python tools/spec_check.py --release spec --record-gate spec/v1</span><span class="ln cmd" data-text="git add docs/00-project/gate-log.yaml">git add docs/00-project/gate-log.yaml</span><span class="ln cmd" data-text="git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;">git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;</span><span class="ln cmd" data-text="git push">git push</span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（設計の PR のブランチ））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（設計の PR のブランチ）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --record-gate spec/v1">uv run python tools/spec_check.py --release spec --record-gate spec/v1</span><span class="ln cmd" data-text="git add docs/00-project/gate-log.yaml">git add docs/00-project/gate-log.yaml</span><span class="ln cmd" data-text="git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;">git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;</span><span class="ln cmd" data-text="git push origin HEAD">git push origin HEAD</span></code></pre></figure>
 
+<p>起きること: PR に、記録のファイル <code>docs/00-project/gate-log.yaml</code> の変更が加わる。</p>
 <p>記録の後に設計を直したら、5 からやり直す。</p>
 <p class="step"><span class="no">7</span><strong>PR をマージする</strong></p>
-<p>GitHub の PR の画面で「Ready for review」を押し、マージする。</p>
+<p>PR の「Files changed」に <code>docs/00-project/gate-log.yaml</code> があることを見る。無いままマージすると、承認の記録が <code class="nw">main</code> に入らない。</p>
+<p>あれば「Ready for review」を押し、マージする。</p>
 <p class="step"><span class="no">8</span><strong>仕様書を凍結する</strong></p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（マージの後））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（マージの後）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span></code></pre></figure>
 
@@ -565,6 +567,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
+<li>マージの前に、承認の記録（<code class="nw">gate-log.yaml</code>）が PR に入ったこと</li>
 <li>レビューの点が 0.85 に届かなかった観点と、設計の未決</li>
 <li>要件への依頼と、確かめていないこと</li>
 <li>WBS の行の削除と移動</li>
@@ -590,6 +593,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>検査のエラーの「優先度」が中</td>
 <td><div class="cw">直す。直さないなら、残す理由を書いて人が承認する（書き方は下の補足）</div></td>
+</tr>
+<tr>
+<td>PR に承認の記録が無い</td>
+<td><div class="cw"><code class="nw">git push origin HEAD</code> の出力を見て、送れていなければ打ち直す</div></td>
 </tr>
 <tr>
 <td>前は中だった警告が、高になった</td>

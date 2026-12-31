@@ -230,14 +230,18 @@ uv run python tools/spec_check.py --release spec
 uv run python tools/spec_check.py --release spec --record-gate spec/v1
 git add docs/00-project/gate-log.yaml
 git commit -m "docs: 設計の承認の記録（spec/v1）"
-git push
+git push origin HEAD
 ```
+
+起きること: PR に、記録のファイル `docs/00-project/gate-log.yaml` の変更が加わる。
 
 記録の後に設計を直したら、5 からやり直す。
 
 **7. PR をマージする**
 
-GitHub の PR の画面で「Ready for review」を押し、マージする。
+PR の「Files changed」に `docs/00-project/gate-log.yaml` があることを見る。無いままマージすると、承認の記録が `main` に入らない。
+
+あれば「Ready for review」を押し、マージする。
 
 **8. 仕様書を凍結する**
 
@@ -249,6 +253,7 @@ gh workflow run spec-release -f version=1
 
 <div class="check" markdown="1">
 
+- マージの前に、承認の記録（`gate-log.yaml`）が PR に入ったこと
 - レビューの点が 0.85 に届かなかった観点と、設計の未決
 - 要件への依頼と、確かめていないこと
 - WBS の行の削除と移動
@@ -260,6 +265,7 @@ gh workflow run spec-release -f version=1
 | 要件定義に足りない物があると言われて止まった | 足りない物を作る。残したまま進めるかは、オーナーが決める |
 | 検査のエラーの「優先度」が高か — | 直す。残す理由を書いても通らない |
 | 検査のエラーの「優先度」が中 | 直す。直さないなら、残す理由を書いて人が承認する（書き方は下の補足） |
+| PR に承認の記録が無い | `git push origin HEAD` の出力を見て、送れていなければ打ち直す |
 | 前は中だった警告が、高になった | 2 回のゲートに残ったか、直した後にまた出た。直す |
 
 <details class="note" markdown="1">

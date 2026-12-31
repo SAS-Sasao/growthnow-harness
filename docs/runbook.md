@@ -11,7 +11,7 @@
 | [要件定義](./guide-req.md)<br>`/pj --until req` | 原本の YAML と文書（HTML・PowerPoint・Excel・Word）を作る。検査と AI のレビューをして、ドラフトの PR を出す | 問合せの客先への送付。用語の確定。サブシステムの分け方（大規模）。Pages に顧客の情報を出してよいか | `spec_check.py --ready design` が通る |
 | [設計](./guide-design.md)<br>「進めて」（案件リード） | 技術スタックを確定する。基本設計・詳細設計・テストの仕様・インフラ設計を作る。テストの抜けを点検する | 0.85 未満で残った観点。設計の未決。凍結の範囲（全部か feature ごと） | 仕様書の凍結（タグ `spec/vN`） |
 | [実装](./guide-build.md)<br>Issue にラベル `loop:run` | 環境を用意する。テストを書く → 実装する → レビューする → エビデンスを出す、を回す | `loop:blocked` の理由。テストや検査の緩和（人だけが決める）。デプロイの起動 | 受入（PR の承認） |
-| [インフラ](./guide-infra.md)<br>`/infra-team`（インフラのリポジトリ） | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 壊す変更の扱い。費用の目安。`production` の承認。環境の記録の PR のマージ | 環境の記録が「反映済」 |
+| [インフラ](./guide-infra.md)<br>`/infra-team`（インフラのリポジトリ） | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 壊す変更の扱い。費用の目安。`production` の承認（承認する人を設定したときだけ止まる）。環境の記録の PR のマージ | 環境の記録が「反映済」 |
 | [改訂](./guide-design.md#s-2-回目以降-改訂)<br>`/pj --mode 改訂` | 決定の記録を起こす。影響の範囲を出し、当たるチームだけを回す | どこまで直すか | 当たる工程と同じ |
 | [PJ 管理](./guide-pj.md)<br>`/pm-team` | 始める前の取り決めを壁打ちでまとめ、PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版を作る | 取り決めの値と合意の状態・開発方式・単金・作業日数・見積の前提 | `uv run python tools/kickoff.py check` が 0 件 |
 | [マイグレーション](./guide-migration.md)<br>`/mig-team` | 現行資産の解析と現行仕様の復元（段 3 以降は未実装） | 現行資産の範囲・まとまりごとの方式・unknown の回答 | 段ごとの終わりの条件とドラフトの PR の確認 |
@@ -232,9 +232,9 @@ gh workflow run spec-release -f version=1 -f features="sales/order sales/shipmen
 | [WBS を作り直すとき](./guide-req.md#s-人が読む成果物-deliverables) | 仮の行・消える候補の行・人の行を動かす案 | 日付と担当の割り振り・行の削除と移動 | `uv run python tools/wbs_plan.py from-design`（差を見る） |
 | [設計の PR](./guide-design.md#s-設計) | 0.85 未満の観点・要件への依頼・確かめていないこと | 仕様書の凍結（全部か feature ごとか） | `gh workflow run spec-release -f version=1` |
 | [実装が止まったとき](./guide-build.md#s-実装) | `loop:blocked` の理由（Issue のコメント） | 設計へ戻すか。テストや検査の緩和は人だけが決める | Issue で指示する |
-| [デプロイ（`poc`・`aws`）](./guide-build.md#s-実装) | 環境の記録・テストの結果 | 起動する。`aws` は `production` で承認する | `gh workflow run deploy -f target=poc` |
+| [デプロイ（`poc`・`aws`）](./guide-build.md#s-実装) | 環境の記録・テストの結果 | 起動する。`aws` は `production` で承認する（承認する人を設定したときだけ止まる） | `gh workflow run deploy -f target=poc` |
 | [受入](./guide-start.md#s-全体の流れ) | E2E のエビデンス | 実装を受け入れるか | PR を承認する |
-| [インフラの反映](./guide-infra.md#s-インフラ-インフラのリポジトリ) | plan のレビュー・費用の目安 | PoC は PR のマージ、AWS は `production` の承認。環境の記録の PR のマージ | GitHub で承認・マージする |
+| [インフラの反映](./guide-infra.md#s-インフラ-インフラのリポジトリ) | plan のレビュー・費用の目安 | PoC は PR のマージ、AWS は `production` の承認（承認する人を設定したときだけ止まる）。環境の記録の PR のマージ | GitHub で承認・マージする |
 | [回答・議事録が来たとき](./guide-design.md#s-2-回目以降-改訂) | 影響の範囲 | どこまで直すか | `/pj --mode 改訂` |
 | [汎用版の同期の PR](./guide-ops.md#s-汎用版を直したとき-sync-projects) | 衝突の一覧 | どちらを残すか・マージ | PR を読んでマージする |
 
@@ -353,7 +353,7 @@ gh workflow run spec-release -f version=1 -f features="sales/order sales/shipmen
 
 - `loop:blocked` が付いたら、Issue のコメントの理由。仕様の誤りなら設計に戻す（仕様は実装の側で直さない）
 - テストや検査の緩和は、人だけが決める
-- `aws` は environment `production` で承認する
+- `aws` は environment `production` で承認する。止まるのは、[承認する人を設定](./guide-start.md#s-GitHub-の-secret-と変数)したときだけである
 
 </div>
 

@@ -257,7 +257,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="工程とコマンド"><a href="./guide-infra.html">インフラ</a><br><code class="cc nw">/infra-team</code>（インフラのリポジトリ）</td>
 <td data-label="AI が自動でやること"><div class="cw">環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める</div></td>
-<td data-label="人が確かめること"><div class="cw">壊す変更の扱い。費用の目安。<code class="nw">production</code> の承認。環境の記録の PR のマージ</div></td>
+<td data-label="人が確かめること"><div class="cw">壊す変更の扱い。費用の目安。<code class="nw">production</code> の承認（承認する人を設定したときだけ止まる）。環境の記録の PR のマージ</div></td>
 <td data-label="次へ進む条件">環境の記録が「反映済」</td>
 </tr>
 <tr>
@@ -509,7 +509,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="いつ（読む節）"><a href="./guide-build.html#s-実装">デプロイ（<code class="nw">poc</code>・<code class="nw">aws</code>）</a></td>
 <td data-label="何を見るか"><div class="cw">環境の記録・テストの結果</div></td>
-<td data-label="何を決めるか"><div class="cw">起動する。<code class="nw">aws</code> は <code class="nw">production</code> で承認する</div></td>
+<td data-label="何を決めるか"><div class="cw">起動する。<code class="nw">aws</code> は <code class="nw">production</code> で承認する（承認する人を設定したときだけ止まる）</div></td>
 <td data-label="コマンド・操作"><div class="cw"><code>gh workflow run deploy -f target=poc</code></div></td>
 </tr>
 <tr>
@@ -521,7 +521,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="いつ（読む節）"><a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラの反映</a></td>
 <td data-label="何を見るか"><div class="cw">plan のレビュー・費用の目安</div></td>
-<td data-label="何を決めるか"><div class="cw">PoC は PR のマージ、AWS は <code class="nw">production</code> の承認。環境の記録の PR のマージ</div></td>
+<td data-label="何を決めるか"><div class="cw">PoC は PR のマージ、AWS は <code class="nw">production</code> の承認（承認する人を設定したときだけ止まる）。環境の記録の PR のマージ</div></td>
 <td data-label="コマンド・操作"><div class="cw">GitHub で承認・マージする</div></td>
 </tr>
 <tr>
@@ -629,7 +629,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li><code class="nw">loop:blocked</code> が付いたら、Issue のコメントの理由。仕様の誤りなら設計に戻す（仕様は実装の側で直さない）</li>
 <li>テストや検査の緩和は、人だけが決める</li>
-<li><code class="nw">aws</code> は environment <code class="nw">production</code> で承認する</li>
+<li><code class="nw">aws</code> は environment <code class="nw">production</code> で承認する。止まるのは、<a href="./guide-start.html#s-GitHub-の-secret-と変数">承認する人を設定</a>したときだけである</li>
 </ul>
 </div>
 <details class="note">

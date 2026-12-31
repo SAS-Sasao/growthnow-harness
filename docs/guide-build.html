@@ -471,6 +471,22 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>起きること: 確定した技術から、Docker・依存の定義・テストの用意ができる。技術が確定していなければ、止まる。ドラフトの PR が出る。</p>
 <p class="step"><span class="no">2</span><strong>ドラフトの PR を読み、マージする</strong></p>
 <p>よければ「Ready for review」を押し、マージする。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>確定した技術が無いと言われて止まった</td>
+<td>設計を<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">実行手順書</a>の順で凍結してから打つ</td>
+</tr>
+</tbody>
+</table>
+</div>
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-実装が止まった">実装が止まった</h3>
@@ -567,6 +583,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="step"><span class="no">2</span><strong>残りの準備を、実行手順書の順に済ませる</strong></p>
 <p>順は<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>の「動く環境へ出すなら」の表にある。順を変えない。承認する人の設定が無いまま外へ出す設定に変えると、承認を待たずに反映される。</p>
 <p class="step"><span class="no">3</span><strong>Issue を作って、実装を始める</strong></p>
+<p><code class="nw">local</code> で受け入れた後に出すと決めたときは、Issue は要らない。1 と 2 の後に、<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>の「デプロイを起動する」へ進む。</p>
 <div class="tbl stack">
 <table>
 <thead>
@@ -639,6 +656,26 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="nw">poc/</code> のコードを、本体に使うか。凍結した仕様を通っていないので、そのまま混ぜない</li>
 <li>本物のデータが入っていないか</li>
 </ul>
+</div>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「ブランチ名は poc- で始める」と出た</td>
+<td><div class="cw"><code class="nw">branch_name</code> を <code class="nw">poc-</code> で始め、英小文字・数字・<code class="nw">-</code> だけにする</div></td>
+</tr>
+<tr>
+<td>承認を待たずに反映された</td>
+<td><div class="cw">environment <code class="nw">poc</code> に承認する人の設定が無い。<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する</a></div></td>
+</tr>
+</tbody>
+</table>
 </div>
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 

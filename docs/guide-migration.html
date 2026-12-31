@@ -480,12 +480,20 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>始まらずに、理由が出た</td>
-<td>案件の型か、パスを直す。型を直すのは人である</td>
+<td><div class="cw">「案件種別がスクラッチ」「案件種別が未定」と出た</div></td>
+<td><div class="cw">1 に戻り、人が型を直す</div></td>
 </tr>
 <tr>
-<td>人のいない実行（<code class="nw">claude -p</code>）で、ソースを読めない</td>
-<td><code class="nw">--add-dir {現行資産のパス}</code> を付ける</td>
+<td><div class="cw">「scopes に type: マイグレ のまとまりが無い」と出た</div></td>
+<td><div class="cw"><code class="nw">project.yaml</code> の <code class="nw">scopes</code> に、置き換えるまとまりを書く</div></td>
+</tr>
+<tr>
+<td><div class="cw">「現行資産のパス … 」と出た</div></td>
+<td><div class="cw">場所が違うか、案件のリポジトリの中にある。外に置き、パスを直す</div></td>
+</tr>
+<tr>
+<td><div class="cw">人のいない実行（<code class="nw">claude -p</code>）で、ソースを読めない</div></td>
+<td><div class="cw"><code class="nw">--add-dir {現行資産のパス}</code> を付ける</div></td>
 </tr>
 </tbody>
 </table>
@@ -509,6 +517,22 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>ソースの本文・接続の文字列・パスワード・実際のデータが写っていないか</li>
 </ul>
 </div>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「一式の中身が写っている」（LG2）と出た</td>
+<td>PR をマージせず、チームに写しを消させる</td>
+</tr>
+</tbody>
+</table>
+</div>
 <p>次へ: <a href="#s-現行の仕様を書き起こす">現行の仕様を書き起こす</a>。</p>
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
@@ -527,6 +551,30 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>復元しない資産の理由</li>
 <li>復元の率が低い業務は、根拠の行の引き方</li>
 </ul>
+</div>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>現行資産一覧が無いと出た</td>
+<td><div class="cw"><a href="#s-現行の資産を一覧にする">現行の資産を一覧にする</a>の PR をマージしてから打つ</div></td>
+</tr>
+<tr>
+<td>LG3（根拠の誤り）と出た</td>
+<td><div class="cw">根拠の行を直させる。根拠が無いことは、問合せに回す</div></td>
+</tr>
+<tr>
+<td>LG4 と出た</td>
+<td><div class="cw">復元していない資産である。復元させるか、しない理由を人が決める</div></td>
+</tr>
+</tbody>
+</table>
 </div>
 <p>次へ: 要件定義。<code class="cc nw">/req-team</code> を打つ。<code class="cc nw">/pj</code> で始めたときは、続けて回る。</p>
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>

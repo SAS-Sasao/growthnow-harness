@@ -771,7 +771,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>「台帳に PH-1 が無い」と出た</td>
+<td>「台帳に … が無い」と出た</td>
 <td><div class="cw"><code>uv run python tools/phase_close.py init</code> を打つ。大日程のフェーズが、台帳に入る。打ったら、<a href="./guide-pj.html#s-手で直したファイルを-main-に入れる">手で直したファイルを <code class="nw">main</code> に入れる</a></div></td>
 </tr>
 </tbody>
@@ -794,7 +794,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="git fetch origin">git fetch origin</span><span class="ln cmd" data-text="git switch -c {枝の名前} --no-track origin/main">git switch -c <span class="ph">{枝の名前}</span> --no-track origin/main</span></code></pre></figure>
 
 <p class="step"><span class="no">2</span><strong>ファイルを直す</strong></p>
-<p class="step"><span class="no">3</span><strong>文書の元になるファイルを直したら、文書を作り直す</strong></p>
+<p class="step"><span class="no">3</span><strong>文書を作り直す</strong></p>
+<p><code class="nw">project.yaml</code> の 1 行だけでも打つ。打たないと、PR の検査で落ちる。<code class="nw">lead-policy.yaml</code> だけを直したときと、文書がまだ 1 つも無いときは要らない。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/render.py">uv run python tools/render.py</span></code></pre></figure>
 
 <p class="step"><span class="no">4</span><strong>PR を作る</strong></p>
@@ -815,12 +816,16 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>枝を作る前に、直してしまった</td>
+<td><div class="cw">枝を作る前に、直してしまった</div></td>
 <td><div class="cw">そのまま 1 を打つ。直した中身は、新しい枝に移る</div></td>
 </tr>
 <tr>
-<td>1 で「上書きされる」と出て止まった</td>
-<td><div class="cw">同じファイルが <code class="nw">main</code> でも変わっている。直した中身を控えてから、枝を作り直す</div></td>
+<td><div class="cw">1 で <code>would be overwritten by checkout</code> と出て止まった</div></td>
+<td><div class="cw">同じファイルが <code class="nw">main</code> でも変わっている。直した中身を控え、<code class="nw">git restore {ファイル}</code> で戻す。1 を打ってから、控えた中身を書き直す</div></td>
+</tr>
+<tr>
+<td><div class="cw">検査で「原本と合わない」と出て落ちた</div></td>
+<td><div class="cw">3 を打ち、4 の <code class="nw">git add</code> から <code class="nw">git push</code> までを打つ</div></td>
 </tr>
 </tbody>
 </table>

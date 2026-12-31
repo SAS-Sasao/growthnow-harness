@@ -25,6 +25,8 @@ import io
 import math
 import re
 
+import line_breaks as LB
+
 FS, SMALL, RH = 13.6, 13.4, 20.0        # 字の大きさ（px）と行の高さ
 SCALE = 80                               # Excel の印刷の縮尺（%）
 PT = 0.75 * SCALE / 100                  # 刷ったときの 1px（pt）
@@ -48,21 +50,24 @@ def tw(t: str, size: float = FS) -> float:
     return sum(size * (1.0 if ord(c) > 255 else 0.62) for c in str(t))
 
 
-def wrap(t: str, width: float, size: float = FS, names: bool = True) -> list[str]:
-    """幅に収まるように折り返す（切らない）。物理名はできるだけ _ の後で折る。"""
+def wrap(t: str, width: float, size: float = FS) -> list[str]:
+    """名前を幅に収まるように折り返す（切らない）。物理名はできるだけ _ の後で折る。文は LB.wrap で折る。"""
     t = _s(t)
     out = []
     while t and tw(t, size) > width:
         k = 1
         while k < len(t) and tw(t[:k + 1], size) <= width:
             k += 1
-        cut = max(t.rfind("_", 0, k), t.rfind(" ", 0, k)) + 1 if names else 0
+        cut = max(t.rfind("_", 0, k), t.rfind(" ", 0, k)) + 1
         k = cut if cut > k * 0.4 else k
-        while not names and k > 1 and (t[k] in "）」、。・ー" or t[k - 1] in "（「"):   # 行の頭の閉じ括弧・句読点、行の終わりの開き括弧
-            k -= 1
         out.append(t[:k])
         t = t[k:]
     return out + [t] if t or not out else out
+
+
+def note_lines(t: str, width: float) -> list[str]:
+    """凡例の注を、ほかの成果物の文と同じ決まり（語の途中で折らない）で行にする。"""
+    return LB.wrap(_s(t), width, functools.partial(tw, size=SMALL), key="er_small", breaks="")
 
 
 # ---------------------------------------------------------------- 関連（原本の外部キーから）
@@ -1068,7 +1073,7 @@ def _legend(pen: _Pen, y: float, W: float, kind: str, own: str, other: str, note
         if x > left and x + tw(t, SMALL) <= right:
             pen.text(item(tw(t, SMALL)), y + 5, t, SMALL, GRAY)
             continue
-        for k, ln in enumerate(wrap(t, right - left, SMALL, names=False)):
+        for k, ln in enumerate(note_lines(t, right - left)):
             y += 24 if not k else 19
             pen.text(left, y + 5, ln, SMALL, GRAY, run="note" + t[:6])
         x = right
@@ -1077,7 +1082,7 @@ def _legend(pen: _Pen, y: float, W: float, kind: str, own: str, other: str, note
 
 NOTE_ZERO = "○ の付いた端は「0 件のこともある」。必ず 1 件以上と決めた線だけ、○ を付けない。"
 NOTES = {
-    "concept": ["線の意味（例: 注文した医療機関）は、関連の一覧のシートにある。0 件があるかと、線の実線・破線の区別は、論理 ER 図で決める。"],
+    "concept": ["線の意味（例: 注文した医療機関）は、関連の一覧にある。0 件があるかと、線の実線・破線の区別は、論理 ER 図で決める。"],
     "logical": [NOTE_ZERO, "項目は、主キー（PK）・外部キー（FK）と、必ず値の入る項目だけ。残りは「ほか N 項目」で、型・桁と一緒にテーブル定義書にある。"],
     "physical": [NOTE_ZERO, "1 行は、論理名・物理名（列の名前）・データベースの型の順。区分の値・必須・説明と、どのテーブルにも付く共通の列・履歴テーブルは、テーブル定義書にある。"],
 }

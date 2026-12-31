@@ -477,10 +477,10 @@ def test_PNG_の大きさは字体が無くても決まる(monkeypatch):
 def test_注の折り返しで_閉じ括弧や句読点を行の頭に置かない():
     t = "右の線は、どれも請求書番号（invoice_no）を参照する。必ず 1 件以上と決めた線だけ、○ を付けない。"
     for w in range(60, 700, 7):
-        lines = ER.wrap(t, w, names=False)
+        lines = ER.note_lines(t, w)
         assert "".join(lines) == t
         assert all(x[0] not in "）」、。・ー" and x[-1] not in "（「" for x in lines[1:]) and lines[0][-1] not in "（「"
-        assert all(ER.tw(x) <= w for x in lines)
+        assert all(ER.tw(x.rstrip(), ER.SMALL) <= w for x in lines)   # 行の終わりの空白は見えない
 
 
 def struck(page):

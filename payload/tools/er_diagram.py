@@ -736,12 +736,13 @@ class _Router:
                 if not any(j != k and abs(z - now) < 6 for j, z in left.items()):
                     continue
                 i = v[1][1]
-                mates = [end_y(j, v) for j, _ in self.port[(i, "l")] if j != k]
+                named = {j: 18 if self.lab[j] and self._is_parent(j, i) else 14 for j, _ in self.port[(i, "l")]}   # 名札は線の上に書く
+                mates = [(end_y(j, v), named[j]) for j in named if j != k]
                 top = y[v]
                 for d in (4, -4, 6, -6, 8, -8, 10, -10, 12, -12):
                     q = now + d
                     if top + 10 <= q <= top + self.h[i] - 10 and all(abs(q - z) >= 6 for j, z in left.items() if j != k) and all(
-                            abs(q - z) >= 14 and (q - z) * (now - z) > 0 for z in mates):
+                            abs(q - z) >= (named[k] if q > z else low) and (q - z) * (now - z) > 0 for z, low in mates):
                         off[(k, i)] += d
                         break
 

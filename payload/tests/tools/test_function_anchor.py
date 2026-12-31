@@ -887,3 +887,43 @@ def test_凍結した後は_記録の指紋より凍結の版を採る(tmp_path)
     edit(root, FR, FLIP[::-1])
     kinds, n = impacts(root, None)
     assert kinds["FN-001"] == "中身" and n
+
+
+def swapped(text, first, second, end):
+    """first で始まる行のまとまりと second で始まる行のまとまりを入れ替える。"""
+    a = text.index(first)
+    b = text.index(second, a)
+    c = text.index(end, b)
+    return text[:a] + text[b:c] + text[a:b] + text[c:]
+
+
+def test_原則と確かめ方を並べ替えただけなら_変更に数えない(tmp_path):
+    root, was = frozen_with_fields(tmp_path)
+    freeze(root)
+    put(root, swapped(was[0], "      - number: 1\n", "      - number: 2\n", "  - {id: FN-005"),
+        swapped(was[1], "      - {principle: 1,", "      - {principle: 2,", "  - {id: FN-005"))
+    assert (root / FR).read_text(encoding="utf-8") != was[0] and (root / FN).read_text(encoding="utf-8") != was[1]
+    for stage in AFTER:
+        assert impacts(root, "spec/v1", stage) == ({}, 0), stage
+        assert impacts(root, None, stage) == ({"FN-001": impact.ADDED}, 0), stage
+    assert impact.run(root, "spec/v1", None)["changed"] == []
+    edit(root, FR, ("number: 1\n", "number: 9\n"), ("number: 2\n", "number: 1\n"), ("number: 9\n", "number: 2\n"))   # 番号の付け替えは変更に数える
+    kinds, n = impacts(root, "spec/v1")
+    assert kinds == {"FN-001": "中身"} and n
+
+
+NO_TAG = "凍結の版（spec/vN）が手元に無い"
+
+
+def test_凍結のタグが手元に無ければ_足しただけと数えたことに_1_行添える(tmp_path):
+    """タグを取っていない写しでは、凍結の後の変更も「足しただけ」に見える。"""
+    root, _ = frozen_with_fields(tmp_path)
+    freeze(root)
+    edit(root, FR, FLIP)
+    say = lambda ref=None: (impact.stage_markdown(impact.run_stage(root, "設計", ref, None)), impact.to_markdown(impact.run(root, ref, None)))  # noqa: E731
+    assert not any(NO_TAG in x for x in say())
+    git(root, "tag", "-d", "spec/v1")
+    assert all(x.count(NO_TAG) == 1 and "git fetch --tags" in x for x in say())
+    now = commit(root)
+    edit(root, FR, ("description: 電話の注文を登録する", "description: 電話の注文を登録して知らせる"))
+    assert not any(NO_TAG in x for x in say(now))   # 足しただけと数えた物が無ければ言わない

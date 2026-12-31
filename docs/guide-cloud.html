@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -598,7 +599,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="種別">実務の記事</td>
 <td data-label="題"><div class="cw xl">Claude Code のクラウドセッション: セットアップスクリプトとキャッシュの仕組み（Zenn、2026-12-20、https://zenn.dev/systemdesignsim/articles/claude-code-cloud-environments-setup-script ）</div></td>
-<td data-label="使った所"><div class="cw xl">立場: 同じ。「複数のリポジトリがあるセッションでは、どのリポジトリの .claude/settings.json からもフックを読み込まない」。キャッシュの期限を約 7 日と書くが、公式の今の資料は約 2 日なので公式に従った</div></td>
+<td data-label="使った所"><div class="cw xl"><span class="s">立場: 同じ。</span><span class="s">「複数のリポジトリがあるセッションでは、どのリポジトリの .claude/settings.json からもフックを読み込まない」。</span><span class="s">キャッシュの期限を約 7 日と書くが、公式の今の資料は約 2 日なので公式に従った</span></div></td>
 </tr>
 <tr>
 <td data-label="種別">実務の記事</td>

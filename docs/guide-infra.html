@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -438,7 +439,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><code class="nw">infra-architect</code></td>
-<td><div class="cw xl">アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（<code class="nw">infra.yaml</code>。出典はインフラ設計の行の ID）を書く。値を新しく決めない。人が読む設計書は作らない。PoC は Vercel + Neon、本番は AWS</div></td>
+<td><div class="cw xl"><span class="s">アプリのリポジトリのインフラ設計（設計チームの原本。DOC-I02・I11・I12）を写して、環境の設計（<code class="nw">infra.yaml</code>。出典はインフラ設計の行の ID）を書く。</span><span class="s">値を新しく決めない。</span><span class="s">人が読む設計書は作らない。</span><span class="s">PoC は Vercel + Neon、本番は AWS</span></div></td>
 </tr>
 <tr>
 <td><code class="nw">iac-engineer</code></td>

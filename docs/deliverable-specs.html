@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -264,7 +265,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>フォルダ</td>
-<td><div class="cw xl">フェーズに沿う（オーナー 2026-12-25「フェーズ準拠で分ける。PJ 管理系と共通だけは専用のディレクトリ」）。成果物 ID の工程の文字で決まり（<code class="nw">DOC-R…</code> は <code class="nw">20-要件定義/</code>）、その下は 1 文書 1 フォルダ。インフラ（<code class="nw">DOC-I…</code>）は目録の <code class="nw">phase</code> の工程、移行計画書・移行手順書は目録の <code class="nw">folder: migration</code> で <code class="nw">60-移行/</code>。設計は <code class="nw">phase</code>、テストは <code class="nw">test_level</code> で段のフォルダに入る。同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ。決まりは <code class="nw">tools/deliverable_paths.py</code></div></td>
+<td><div class="cw xl"><span class="s">フェーズに沿う（オーナー 2026-12-25「フェーズ準拠で分ける。PJ 管理系と共通だけは専用のディレクトリ」）。</span><span class="s">成果物 ID の工程の文字で決まり（<code class="nw">DOC-R…</code> は <code class="nw">20-要件定義/</code>）、その下は 1 文書 1 フォルダ。</span><span class="s">インフラ（<code class="nw">DOC-I…</code>）は目録の <code class="nw">phase</code> の工程、移行計画書・移行手順書は目録の <code class="nw">folder: migration</code> で <code class="nw">60-移行/</code>。</span><span class="s">設計は <code class="nw">phase</code>、テストは <code class="nw">test_level</code> で段のフォルダに入る。</span><span class="s">同じ文書の HTML・PowerPoint・Excel は同じフォルダに並ぶ。</span><span class="s">決まりは <code class="nw">tools/deliverable_paths.py</code></span></div></td>
 </tr>
 <tr>
 <td>ファイル名</td>
@@ -272,7 +273,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>補足資料</td>
-<td><div class="cw xl">目録で <code class="nw">supplement: true</code> の文書（デジタル庁様式の <code class="nw">DOC-R00-DS</code>・<code class="nw">DOC-P01-DS</code>・<code class="nw">DOC-P02-DS</code>）は <code class="nw">00-共通/補足資料/</code> に出し、成果物一覧・関連の図・位置づけの図には出さない。作る仕組みは残す。前の置き場所に残った生成物は <code class="nw">render.py</code> が消し、<code class="nw">--check</code> は「原本に無い（古い）」と出す</div></td>
+<td><div class="cw xl"><span class="s">目録で <code class="nw">supplement: true</code> の文書（デジタル庁様式の <code class="nw">DOC-R00-DS</code>・<code class="nw">DOC-P01-DS</code>・<code class="nw">DOC-P02-DS</code>）は <code class="nw">00-共通/補足資料/</code> に出し、成果物一覧・関連の図・位置づけの図には出さない。</span><span class="s">作る仕組みは残す。</span><span class="s">前の置き場所に残った生成物は <code class="nw">render.py</code> が消し、<code class="nw">--check</code> は「原本に無い（古い）」と出す</span></div></td>
 </tr>
 <tr>
 <td>補足資料にしない台帳</td>
@@ -284,11 +285,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>成果物の定義</td>
-<td><div class="cw xl"><code class="nw">DOC-X04_成果物定義書.pptx</code>。成果物一覧で「作成する」顧客提示の成果物ごとに、章に何を書くか（記載項目）と、どこまでをどの単位で書くか（範囲と粒度）を一覧表で示す。定義は汎用版の既定と、案件の <code>docs/00-project/deliverable-definitions.yaml</code> の差分で持つ。成果物一覧と食い違うと spec_check の N3、定義の抜けや誤りは N4</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">DOC-X04_成果物定義書.pptx</code>。</span><span class="s">成果物一覧で「作成する」顧客提示の成果物ごとに、章に何を書くか（記載項目）と、どこまでをどの単位で書くか（範囲と粒度）を一覧表で示す。</span><span class="s">定義は汎用版の既定と、案件の <code>docs/00-project/deliverable-definitions.yaml</code> の差分で持つ。</span><span class="s">成果物一覧と食い違うと spec_check の N3、定義の抜けや誤りは N4</span></div></td>
 </tr>
 <tr>
 <td>案件概要</td>
-<td><div class="cw xl"><code class="nw">_DOC-X05_案件概要.html</code>（社内向け。置き場所は <code class="nw">tools/deliverable_paths.py</code> が決める）。途中から参画する人が最初に読む頁で、原本から 14 章（読む順・目的と目標・範囲・業務・システム・インフラ・規模・体制・日程・決まったこと・まだ決まっていないこと・言葉・前回からの変化・どこに何があるか）を作る。本文は写さず、原本と成果物へリンクする。冒頭に作った日・最新の承認・影響の要確認の組の数・元の原本の数を出す。ファイル名が _ で始まるので Pages と成果物一覧には出ない（<code class="nw">_trace.html</code> にだけ載る）。欄の欠けは spec_check の OB1・OB2、要確認の残りは OB5</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">_DOC-X05_案件概要.html</code>（社内向け。置き場所は <code class="nw">tools/deliverable_paths.py</code> が決める）。</span><span class="s">途中から参画する人が最初に読む頁で、原本から 14 章（読む順・目的と目標・範囲・業務・システム・インフラ・規模・体制・日程・決まったこと・まだ決まっていないこと・言葉・前回からの変化・どこに何があるか）を作る。</span><span class="s">本文は写さず、原本と成果物へリンクする。</span><span class="s">冒頭に作った日・最新の承認・影響の要確認の組の数・元の原本の数を出す。</span><span class="s">ファイル名が _ で始まるので Pages と成果物一覧には出ない（<code class="nw">_trace.html</code> にだけ載る）。</span><span class="s">欄の欠けは spec_check の OB1・OB2、要確認の残りは OB5</span></div></td>
 </tr>
 <tr>
 <td>Excel のプルダウン</td>
@@ -317,7 +318,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw xl">データモデル（概念）（DOC-R04）</div></td>
-<td><div class="cw xl">HTML と Excel（主題領域の関係図・主題領域ごとの図〈Excel は画像のシート〉・主題領域の一覧・関連の一覧・エンティティ一覧・業務 × エンティティ・種類の分け方）。ER・DDL の前の段で、属性は持たない。基本設計のエンティティ一覧（DOC-D17）へ引き継ぐ</div></td>
+<td><div class="cw xl"><span class="s">HTML と Excel（主題領域の関係図・主題領域ごとの図〈Excel は画像のシート〉・主題領域の一覧・関連の一覧・エンティティ一覧・業務 × エンティティ・種類の分け方）。</span><span class="s">ER・DDL の前の段で、属性は持たない。</span><span class="s">基本設計のエンティティ一覧（DOC-D17）へ引き継ぐ</span></div></td>
 </tr>
 <tr>
 <td><div class="cw xl">一覧・台帳（成果物一覧・問合せ一覧・WBS・課題・リスク）</div></td>
@@ -358,11 +359,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>公的な様式</td>
-<td><div class="cw xl">Word・Excel は、デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シートにも流し込む。様式は汎用版の <code class="nw">templates/public/</code>（出典と使用条件は同じ場所の <code class="nw">NOTICE.md</code>）</div></td>
+<td><div class="cw xl"><span class="s">Word・Excel は、デジタル庁 DS-120 の要件定義書標準テンプレート・PJ 計画書・WBS・課題管理、IPA 非機能要求グレードの活用シートにも流し込む。</span><span class="s">様式は汎用版の <code class="nw">templates/public/</code>（出典と使用条件は同じ場所の <code class="nw">NOTICE.md</code>）</span></div></td>
 </tr>
 <tr>
 <td>顧客の指定の様式</td>
-<td><div class="cw xl">案件のリポジトリの <code class="nw">docs/templates/</code> に様式のファイルと対応表 <code class="nw">templates.yaml</code> を置く。置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。書き方は <code class="nw">docs/templates/README.md</code></div></td>
+<td><div class="cw xl"><span class="s">案件のリポジトリの <code class="nw">docs/templates/</code> に様式のファイルと対応表 <code class="nw">templates.yaml</code> を置く。</span><span class="s">置いた文書は公的な様式の代わりにそれを使い、様式にしか無い文書も足せる。</span><span class="s">書き方は <code class="nw">docs/templates/README.md</code></span></div></td>
 </tr>
 </tbody>
 </table>
@@ -379,7 +380,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><code class="nw">render.py --check</code> がエラーにするもの</td>
-<td><div class="cw xl">目録の <code class="nw">formats</code> に書いた形式のファイルが無い。原本や生成器・様式・対応表が作った後に変わった。要件定義ガイドの記載事項に受け持ちの無いものがある（「パワポが作られていない」をここで止める）</div></td>
+<td><div class="cw xl"><span class="s">目録の <code class="nw">formats</code> に書いた形式のファイルが無い。</span><span class="s">原本や生成器・様式・対応表が作った後に変わった。</span><span class="s">要件定義ガイドの記載事項に受け持ちの無いものがある（「パワポが作られていない」をここで止める）</span></div></td>
 </tr>
 <tr>
 <td>版と日付</td>
@@ -407,7 +408,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="順">2</td>
 <td data-label="頁">この文書について</td>
-<td data-label="中身と元"><div class="cw xl">目的・概要・読む人・作成者とレビュー者と承認者（名前と所属）・根拠の表し方を文で。人は改版履歴の行から引く。元は目録（<code class="nw">docs/documents.yaml</code>）の各文書の <code class="nw">purpose</code>・<code class="nw">summary</code>・<code class="nw">readers</code> と、<code class="nw">project.yaml</code> の <code class="nw">inputs</code>（RFP などの入力の文書）</div></td>
+<td data-label="中身と元"><div class="cw xl"><span class="s">目的・概要・読む人・作成者とレビュー者と承認者（名前と所属）・根拠の表し方を文で。</span><span class="s">人は改版履歴の行から引く。</span><span class="s">元は目録（<code class="nw">docs/documents.yaml</code>）の各文書の <code class="nw">purpose</code>・<code class="nw">summary</code>・<code class="nw">readers</code> と、<code class="nw">project.yaml</code> の <code class="nw">inputs</code>（RFP などの入力の文書）</span></div></td>
 </tr>
 <tr>
 <td data-label="順">3</td>
@@ -445,15 +446,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>横（列）</td>
-<td><div class="cw xl">フェーズの名前（目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。上の帯に、フェーズの全部を左から右へ切れ目なく続く矢羽根で並べる。どの矢羽根も、自分のフェーズの列の真上に置く。文書のあるフェーズは塗り、文書の無いフェーズは枠だけの細い矢羽根にして、列の側にも同じ幅の空きを取る。同じフェーズの中で引き継ぎが続くときは、フェーズの中を左右の列に分ける</div></td>
+<td><div class="cw xl"><span class="s">フェーズの名前（目録の <code class="nw">legend.phases</code> と各文書の <code class="nw">phase</code>）。</span><span class="s">上の帯に、フェーズの全部を左から右へ切れ目なく続く矢羽根で並べる。</span><span class="s">どの矢羽根も、自分のフェーズの列の真上に置く。</span><span class="s">文書のあるフェーズは塗り、文書の無いフェーズは枠だけの細い矢羽根にして、列の側にも同じ幅の空きを取る。</span><span class="s">同じフェーズの中で引き継ぎが続くときは、フェーズの中を左右の列に分ける</span></div></td>
 </tr>
 <tr>
 <td>縦（帯）</td>
-<td><div class="cw xl">分野（PJ 管理・業務と機能・データと移行・テスト・基盤）。文書の <code class="nw">map_area</code> → 目録の <code class="nw">legend.map_areas</code>（<code>{name, letters, ids, default}</code> の並び）→ 道具の既定の順で決まる。フェーズをまたいで使う文書（<code class="nw">phase: 横断</code>）は、図の下の帯に並べる。作る工程は決まっているが終わりまで直して使う一覧は、<code class="nw">map_phase: 横断</code> で図の置き場所だけを帯にする（<code class="nw">phase</code> はレビュー指摘表と承認者の欄にも使うので変えない）</div></td>
+<td><div class="cw xl"><span class="s">分野（PJ 管理・業務と機能・データと移行・テスト・基盤）。</span><span class="s">文書の <code class="nw">map_area</code> → 目録の <code class="nw">legend.map_areas</code>（<code>{name, letters, ids, default}</code> の並び）→ 道具の既定の順で決まる。</span><span class="s">フェーズをまたいで使う文書（<code class="nw">phase: 横断</code>）は、図の下の帯に並べる。</span><span class="s">作る工程は決まっているが終わりまで直して使う一覧は、<code class="nw">map_phase: 横断</code> で図の置き場所だけを帯にする（<code class="nw">phase</code> はレビュー指摘表と承認者の欄にも使うので変えない）</span></div></td>
 </tr>
 <tr>
 <td>箱</td>
-<td><div class="cw xl">書類の形。2 冊以上を含む箱は重ねた書類の形にし、名前の後に「＋2」のように含める文書の数を付ける。含める文書の名前は、画面では箱に触れたときの説明、スライドでは発表者ノートと、成果物の全体を説明する資料（目録で <code class="nw">map_names: true</code> の文書。成果物定義書と PJ 計画書）の「図の箱に含む文書」の枚に出す。ほかの資料の凡例は、その資料の名前を案内する（同じ表を全部の資料に出すと、読む枚数が増えるため）。線の無い台帳や <code class="nw">map_group</code> が同じ文書は、1 つの枠の中の小さな行に並べる。名前は略さない</div></td>
+<td><div class="cw xl"><span class="s">書類の形。</span><span class="s">2 冊以上を含む箱は重ねた書類の形にし、名前の後に「＋2」のように含める文書の数を付ける。</span><span class="s">含める文書の名前は、画面では箱に触れたときの説明、スライドでは発表者ノートと、成果物の全体を説明する資料（目録で <code class="nw">map_names: true</code> の文書。成果物定義書と PJ 計画書）の「図の箱に含む文書」の枚に出す。</span><span class="s">ほかの資料の凡例は、その資料の名前を案内する（同じ表を全部の資料に出すと、読む枚数が増えるため）。</span><span class="s">線の無い台帳や <code class="nw">map_group</code> が同じ文書は、1 つの枠の中の小さな行に並べる。</span><span class="s">名前は略さない</span></div></td>
 </tr>
 <tr>
 <td>案件の入力・分けた版</td>
@@ -469,11 +470,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>字が下限を割るとき</td>
-<td><div class="cw xl">1 枚のまま、次の順で足りる所まで場所を作る。(1) 画面では、成果物一覧でも各文書の頁でも、頁の幅いっぱいの枠に置く（各文書の頁は、題・記載目的・位置づけの図を目次の上に置く）。(2) <code class="nw">map_group</code> が同じ文書と、線の無い台帳を 1 つの箱に含める（フェーズの文書を全部隠すまとまりは最後）。(3) 行の高さを詰める。(4) 同じフェーズ・同じ分野の箱を 6 組まで 1 つにする（つながりが 3 本以上の文書は名前を残す）。目録で <code class="nw">map_keep: true</code> の文書（WBS）は、どの順でもほかの箱に含めない。それでも割るときの備えが、全体図と分野ごとの図（全体図も割るときは、(2) と (3) を当てる）。含めた文書の頁では、含める箱を太い枠にし、図の説明に箱の名前を書く</div></td>
+<td><div class="cw xl"><span class="s">1 枚のまま、次の順で足りる所まで場所を作る。</span><span class="s">(1) 画面では、成果物一覧でも各文書の頁でも、頁の幅いっぱいの枠に置く（各文書の頁は、題・記載目的・位置づけの図を目次の上に置く）。</span><span class="s">(2) <code class="nw">map_group</code> が同じ文書と、線の無い台帳を 1 つの箱に含める（フェーズの文書を全部隠すまとまりは最後）。</span><span class="s">(3) 行の高さを詰める。</span><span class="s">(4) 同じフェーズ・同じ分野の箱を 6 組まで 1 つにする（つながりが 3 本以上の文書は名前を残す）。</span><span class="s">目録で <code class="nw">map_keep: true</code> の文書（WBS）は、どの順でもほかの箱に含めない。</span><span class="s">それでも割るときの備えが、全体図と分野ごとの図（全体図も割るときは、(2) と (3) を当てる）。</span><span class="s">含めた文書の頁では、含める箱を太い枠にし、図の説明に箱の名前を書く</span></div></td>
 </tr>
 <tr>
 <td>画面とスライドの並び</td>
-<td><div class="cw xl">画面の配置を先に決め、スライドはそれを手本にする。画面でほかの箱に含めた文書はスライドでも含め、両方に出ている箱の左右と上下の順は変えない。違うのは、縦横の比・含める文書の数（スライドの方が多い）・そのために減る列の数。手本の並びで字が下限を割るときだけ、並びを変えて探し直す</div></td>
+<td><div class="cw xl"><span class="s">画面の配置を先に決め、スライドはそれを手本にする。</span><span class="s">画面でほかの箱に含めた文書はスライドでも含め、両方に出ている箱の左右と上下の順は変えない。</span><span class="s">違うのは、縦横の比・含める文書の数（スライドの方が多い）・そのために減る列の数。</span><span class="s">手本の並びで字が下限を割るときだけ、並びを変えて探し直す</span></div></td>
 </tr>
 <tr>
 <td>線の無い箱</td>
@@ -485,7 +486,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>関連の書き方</td>
-<td><div class="cw xl">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める。図の線は相手の箱から引き、位置づけの文と「関連の一覧」の表には、その文書の名前でつながりを書く。相手が無ければ <code class="nw">map_reason</code> に理由を書く）。図に箱が出るのに線が 1 本も無い文書と、相手も理由も無い <code class="nw">map: false</code> は spec_check の N7（<code class="nw">tools/map_lint.py</code>）がエラーにする。線は中身を受け渡すものだけ書く</div></td>
+<td><div class="cw xl"><span class="s">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。</span><span class="s">図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める。図の線は相手の箱から引き、位置づけの文と「関連の一覧」の表には、その文書の名前でつながりを書く。相手が無ければ <code class="nw">map_reason</code> に理由を書く）。</span><span class="s">図に箱が出るのに線が 1 本も無い文書と、相手も理由も無い <code class="nw">map: false</code> は spec_check の N7（<code class="nw">tools/map_lint.py</code>）がエラーにする。</span><span class="s">線は中身を受け渡すものだけ書く</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -518,7 +519,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="項目"><div class="cw">下限を割るとき・引けない線（後ろ向きを除く）が出るとき</div></td>
-<td data-label="画面（HTML）"><div class="cw xl">線をフェーズと分野ごとに束ねた全体図（全部の文書の名前が 1 枚にある）の後に、分野ごとの図を並べる。各文書の頁では、その文書の分野の図だけ。分野の図も割るときは、ほかの分野の文書を 1 つの枠にまとめる</div></td>
+<td data-label="画面（HTML）"><div class="cw xl"><span class="s">線をフェーズと分野ごとに束ねた全体図（全部の文書の名前が 1 枚にある）の後に、分野ごとの図を並べる。</span><span class="s">各文書の頁では、その文書の分野の図だけ。</span><span class="s">分野の図も割るときは、ほかの分野の文書を 1 つの枠にまとめる</span></div></td>
 <td data-label="スライド"><div class="cw">全体図の枚の次に「この文書の位置づけ（分野の図）」の枚を足す</div></td>
 </tr>
 <tr>
@@ -547,11 +548,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>版と日付</td>
-<td><div class="cw xl">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と、改版者・レビュー者・承認者は <code>docs/00-project/revisions.yaml</code> に書く。タグを打つ前は「v(N+1)案」の行になる。2 版目からは改訂の種別（内容 / 誤字・体裁）・理由・承認者を <code class="nw">revisions.yaml</code> に書く。小さい版（vN.M の形）は作らない。内容の改訂は発注元、誤字・体裁だけの直しは開発側の PM が承認する（行の追加・削除と数字・ID の変更がある版は誤字・体裁にできない）</div></td>
+<td><div class="cw xl"><span class="s">承認のタグ（<code class="nw">req/vN</code>・<code class="nw">spec/vN</code>）から作り、変更の概要と、改版者・レビュー者・承認者は <code>docs/00-project/revisions.yaml</code> に書く。</span><span class="s">タグを打つ前は「v(N+1)案」の行になる。</span><span class="s">2 版目からは改訂の種別（内容 / 誤字・体裁）・理由・承認者を <code class="nw">revisions.yaml</code> に書く。</span><span class="s">小さい版（vN.M の形）は作らない。</span><span class="s">内容の改訂は発注元、誤字・体裁だけの直しは開発側の PM が承認する（行の追加・削除と数字・ID の変更がある版は誤字・体裁にできない）</span></div></td>
 </tr>
 <tr>
 <td>根拠の ID の出し方</td>
-<td><div class="cw xl">文書の名前と場所で出す。RFP は「RFP §1.3」、決定の記録・問合せ一覧などの一覧は「決定の記録 No.4」「問合せ一覧 No.27」（ID の番号。根拠の列のほか、決定・問合せの番号だけの列と文の後ろの札も同じ形）、他の成果物は「業務要件定義書 4 章」、同じ文書の中は PowerPoint なら「本書 p.12」、HTML なら節の番号とリンク。短い名前（「RFP」）が何を指すかは「この文書について」に書く</div></td>
+<td><div class="cw xl"><span class="s">文書の名前と場所で出す。</span><span class="s">RFP は「RFP §1.3」、決定の記録・問合せ一覧などの一覧は「決定の記録 No.4」「問合せ一覧 No.27」（ID の番号。根拠の列のほか、決定・問合せの番号だけの列と文の後ろの札も同じ形）、他の成果物は「業務要件定義書 4 章」、同じ文書の中は PowerPoint なら「本書 p.12」、HTML なら節の番号とリンク。</span><span class="s">短い名前（「RFP」）が何を指すかは「この文書について」に書く</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -568,7 +569,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>ステークホルダーの関係図</td>
-<td><div class="cw xl">体制図の配置で描く。左に発注元、右に開発側（発注元と開発側の 2 つの側の体制図と同じ）、上から決める人・窓口と PM・担当。社外の関係者（発注元の取引先・関係する外部）は 2 つの側の外の帯（下）に置く</div></td>
+<td><div class="cw xl"><span class="s">体制図の配置で描く。</span><span class="s">左に発注元、右に開発側（発注元と開発側の 2 つの側の体制図と同じ）、上から決める人・窓口と PM・担当。</span><span class="s">社外の関係者（発注元の取引先・関係する外部）は 2 つの側の外の帯（下）に置く</span></div></td>
 </tr>
 <tr>
 <td>関係図の線</td>
@@ -580,7 +581,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>詳細の Excel</td>
-<td><div class="cw xl">部署・関心事・影響度などの一人ひとりの詳細はステークホルダー一覧（DOC-R12）。会議体の出る人・時期・ここで決めることなどは会議体一覧（DOC-R13）。原本は <code class="nw">stakeholders.yaml</code> のまま（Excel は生成物）</div></td>
+<td><div class="cw xl"><span class="s">部署・関心事・影響度などの一人ひとりの詳細はステークホルダー一覧（DOC-R12）。</span><span class="s">会議体の出る人・時期・ここで決めることなどは会議体一覧（DOC-R13）。</span><span class="s">原本は <code class="nw">stakeholders.yaml</code> のまま（Excel は生成物）</span></div></td>
 </tr>
 <tr>
 <td>「課題」の表記</td>
@@ -588,7 +589,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>状態遷移図</td>
-<td><div class="cw xl">業務の対象ごとに 1 枚。状態の箱は 1 つずつ、上の段に普段の流れ（<code class="nw">main_path</code>）、下の段に脇道を置き、矢印に「きっかけ［条件］」（<code class="nw">label</code>。無ければ <code class="nw">trigger</code> と <code class="nw">when</code>）を書く。開始は黒丸、終了は二重丸。1 枚に入り切らなければ（目安は 12 状態・18 遷移）段階に分け、それでも入らない対象は表の枚にする。字は切らない。遷移がまだ無い対象は箱だけを並べる。誰が・判断・関わる機能は Excel の「状態」のシート</div></td>
+<td><div class="cw xl"><span class="s">業務の対象ごとに 1 枚。</span><span class="s">状態の箱は 1 つずつ、上の段に普段の流れ（<code class="nw">main_path</code>）、下の段に脇道を置き、矢印に「きっかけ［条件］」（<code class="nw">label</code>。無ければ <code class="nw">trigger</code> と <code class="nw">when</code>）を書く。</span><span class="s">開始は黒丸、終了は二重丸。</span><span class="s">1 枚に入り切らなければ（目安は 12 状態・18 遷移）段階に分け、それでも入らない対象は表の枚にする。</span><span class="s">字は切らない。</span><span class="s">遷移がまだ無い対象は箱だけを並べる。</span><span class="s">誰が・判断・関わる機能は Excel の「状態」のシート</span></div></td>
 </tr>
 <tr>
 <td>第 7 部（決定の記録）</td>
@@ -610,7 +611,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>章「画面（想定）」</td>
-<td><div class="cw xl">想定の画面一覧を出す。原本は機能要件の <code class="nw">screens</code>（<code class="nw">SC-NN</code>・使う人・種類・端末・載る機能・状態は想定）。画面と使う人の表（行が画面・列が使う人。社内は業務ごと、社外の人の画面と共通の画面は別の表）と、機能要件と画面の対応の表が出る。HTML には画面数の要約と画面の一覧の表も出る。設計の担当は SC の ID を引き継いで確定する</div></td>
+<td><div class="cw xl"><span class="s">想定の画面一覧を出す。</span><span class="s">原本は機能要件の <code class="nw">screens</code>（<code class="nw">SC-NN</code>・使う人・種類・端末・載る機能・状態は想定）。</span><span class="s">画面と使う人の表（行が画面・列が使う人。社内は業務ごと、社外の人の画面と共通の画面は別の表）と、機能要件と画面の対応の表が出る。</span><span class="s">HTML には画面数の要約と画面の一覧の表も出る。</span><span class="s">設計の担当は SC の ID を引き継いで確定する</span></div></td>
 </tr>
 <tr>
 <td>画面の無い機能</td>
@@ -618,15 +619,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>画面は画面一覧に一本化</td>
-<td><div class="cw xl">機能要件の種類に「画面」は書かない（残っていれば検査 V3 が移し方を出す。移した行は <code class="nw">status: 削除</code> と <code class="nw">replaced_by</code> で残す）。内訳は「機能要件 N 件: 機能・外部IF・データ・帳票。画面は想定 M（画面一覧）」と出る</div></td>
+<td><div class="cw xl"><span class="s">機能要件の種類に「画面」は書かない（残っていれば検査 V3 が移し方を出す。移した行は <code class="nw">status: 削除</code> と <code class="nw">replaced_by</code> で残す）。</span><span class="s">内訳は「機能要件 N 件: 機能・外部IF・データ・帳票。画面は想定 M（画面一覧）」と出る</span></div></td>
 </tr>
 <tr>
 <td>共通の画面</td>
-<td><div class="cw xl">業務の機能から起こした後に、点検表 <code>templates/checklists/common-screens.yaml</code>（メニュー・検索と一覧・詳細の照会・マスタの一覧と保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果・パスワードの再設定）で足す。要らないものは <code class="nw">screens_excluded</code> に理由を書く（無い画面と理由の無い除外は V3 の警告）</div></td>
+<td><div class="cw xl"><span class="s">業務の機能から起こした後に、点検表 <code>templates/checklists/common-screens.yaml</code>（メニュー・検索と一覧・詳細の照会・マスタの一覧と保守・利用者と権限・通知・ログイン・操作の記録・取り込みの結果・パスワードの再設定）で足す。</span><span class="s">要らないものは <code class="nw">screens_excluded</code> に理由を書く（無い画面と理由の無い除外は V3 の警告）</span></div></td>
 </tr>
 <tr>
 <td>画面の遷移図</td>
-<td><div class="cw xl">画面の <code class="nw">to</code>（遷移先）を書くと実線。書かない画面は種類から推した遷移が破線と「推定」で出る。左からログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順。HTML は SVG（拡大できる）、スライドは図形（メニューごとに枚を分ける）、Excel は「画面の遷移」のシート。線は箱を横切らない</div></td>
+<td><div class="cw xl"><span class="s">画面の <code class="nw">to</code>（遷移先）を書くと実線。</span><span class="s">書かない画面は種類から推した遷移が破線と「推定」で出る。</span><span class="s">左からログイン → メニュー → 検索と一覧 → 照会 → 登録・更新 の順。</span><span class="s">HTML は SVG（拡大できる）、スライドは図形（メニューごとに枚を分ける）、Excel は「画面の遷移」のシート。</span><span class="s">線は箱を横切らない</span></div></td>
 </tr>
 <tr>
 <td>機能要件の並び</td>
@@ -659,7 +660,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>状態</td>
-<td><div class="cw xl">業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。業務と対象のプルダウン。関わる機能は遷移の <code class="nw">fn</code>、無ければ推したもの（「推定」）。状態の図は業務要件定義書に残し、その注記に「詳細は システム要件定義書（Excel）の状態のシート」と出る</div></td>
+<td><div class="cw xl"><span class="s">業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。</span><span class="s">業務と対象のプルダウン。</span><span class="s">関わる機能は遷移の <code class="nw">fn</code>、無ければ推したもの（「推定」）。</span><span class="s">状態の図は業務要件定義書に残し、その注記に「詳細は システム要件定義書（Excel）の状態のシート」と出る</span></div></td>
 </tr>
 <tr>
 <td>出典と生成</td>
@@ -714,15 +715,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>先頭の大日程</td>
-<td><div class="cw xl">フェーズ単位・1 か月 1 列・矢羽根。原本は <code class="nw">plan.yaml</code> の <code class="nw">master_schedule</code>（フェーズごとの始めと終わりの月・WBS・フェーズゲート・仮か）。無ければ WBS の一番上の階層から作り、その旨を注記する</div></td>
+<td><div class="cw xl"><span class="s">フェーズ単位・1 か月 1 列・矢羽根。</span><span class="s">原本は <code class="nw">plan.yaml</code> の <code class="nw">master_schedule</code>（フェーズごとの始めと終わりの月・WBS・フェーズゲート・仮か）。</span><span class="s">無ければ WBS の一番上の階層から作り、その旨を注記する</span></div></td>
 </tr>
 <tr>
 <td>大日程の表示</td>
-<td><div class="cw xl">月が決まっていない端は破線と「未決」の札。里程標が多いときは月の列に◆と短い名前を 2 段まで置き、入らない分は「里程標の一覧」に出す。HTML の図・Excel の表（シート「大日程」）・スライドで同じものが出る</div></td>
+<td><div class="cw xl"><span class="s">月が決まっていない端は破線と「未決」の札。</span><span class="s">里程標が多いときは月の列に◆と短い名前を 2 段まで置き、入らない分は「里程標の一覧」に出す。</span><span class="s">HTML の図・Excel の表（シート「大日程」）・スライドで同じものが出る</span></div></td>
 </tr>
 <tr>
 <td>最初の頁</td>
-<td><div class="cw xl">開発側の PJ の目標と達成基準。原本は <code class="nw">plan.yaml</code> の <code class="nw">project_goals</code>（なぜこの目標かの文と、納期・範囲・品質・費用の観点ごとの目標・達成の基準・測り方・測る時）。発注元の業務の目的（<code class="nw">purpose</code>。RFP の写し）とは分けて置く。無いと spec_check が O1 のエラーにする</div></td>
+<td><div class="cw xl"><span class="s">開発側の PJ の目標と達成基準。</span><span class="s">原本は <code class="nw">plan.yaml</code> の <code class="nw">project_goals</code>（なぜこの目標かの文と、納期・範囲・品質・費用の観点ごとの目標・達成の基準・測り方・測る時）。</span><span class="s">発注元の業務の目的（<code class="nw">purpose</code>。RFP の写し）とは分けて置く。</span><span class="s">無いと spec_check が O1 のエラーにする</span></div></td>
 </tr>
 <tr>
 <td>目標の表の下</td>
@@ -730,7 +731,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>WBS の章</td>
-<td><div class="cw xl">大日程（<code class="nw">schedule</code> の上の段）まで。一番上の段の作業だけを出し、下の段は「WBS（DOC-P02 の Excel）を参照」と書く。細かい作業は <code class="nw">plan.yaml</code> の <code class="nw">wbs</code> に書く（形は <code class="nw">schemas.md</code> の「詳細な WBS」）</div></td>
+<td><div class="cw xl"><span class="s">大日程（<code class="nw">schedule</code> の上の段）まで。</span><span class="s">一番上の段の作業だけを出し、下の段は「WBS（DOC-P02 の Excel）を参照」と書く。</span><span class="s">細かい作業は <code class="nw">plan.yaml</code> の <code class="nw">wbs</code> に書く（形は <code class="nw">schemas.md</code> の「詳細な WBS」）</span></div></td>
 </tr>
 <tr>
 <td>第 2 部「課題とリスク」</td>
@@ -750,7 +751,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>第 4 部「PJ の運営」</td>
-<td><div class="cw xl">品質管理・障害管理・エスカレーション・運用保守・変更管理（変更の決め事と変更管理台帳）・コミュニケーション（決める場は会議体）・構成管理・文書管理の 8 節。原本は <code class="nw">plan.yaml</code> の <code class="nw">management</code>（形は <code class="nw">schemas.md</code> の「PJ の目標と運営」。依頼の場所とフォルダの名前は案件で変えられる）</div></td>
+<td><div class="cw xl"><span class="s">品質管理・障害管理・エスカレーション・運用保守・変更管理（変更の決め事と変更管理台帳）・コミュニケーション（決める場は会議体）・構成管理・文書管理の 8 節。</span><span class="s">原本は <code class="nw">plan.yaml</code> の <code class="nw">management</code>（形は <code class="nw">schemas.md</code> の「PJ の目標と運営」。依頼の場所とフォルダの名前は案件で変えられる）</span></div></td>
 </tr>
 <tr>
 <td>エスカレーションの図</td>
@@ -762,7 +763,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>第 5 部「開発計画」</td>
-<td><div class="cw xl">開発の方針・工程と入口・出口（図）・開発の進め方の決まり・開発の標準・開発環境とツール（図）・ソースの構成管理と変更の流れ（図）・進捗管理・開発の品質管理・リリースと移行への引き渡し の 9 節。原本は <code class="nw">plan.yaml</code> の <code class="nw">development</code>（形は <code class="nw">schemas.md</code> の「開発計画」）。方針は案件が書き、ほかは書かなければハーネスの進め方が出る。記載事項は <code>templates/checklists/dev-plan.yaml</code>（<code class="nw">DEV:</code>・spec_check の O3）</div></td>
+<td><div class="cw xl"><span class="s">開発の方針・工程と入口・出口（図）・開発の進め方の決まり・開発の標準・開発環境とツール（図）・ソースの構成管理と変更の流れ（図）・進捗管理・開発の品質管理・リリースと移行への引き渡し の 9 節。</span><span class="s">原本は <code class="nw">plan.yaml</code> の <code class="nw">development</code>（形は <code class="nw">schemas.md</code> の「開発計画」）。</span><span class="s">方針は案件が書き、ほかは書かなければハーネスの進め方が出る。</span><span class="s">記載事項は <code>templates/checklists/dev-plan.yaml</code>（<code class="nw">DEV:</code>・spec_check の O3）</span></div></td>
 </tr>
 <tr>
 <td>決定の記録の要約</td>
@@ -797,7 +798,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>成果物（L5）</td>
-<td><div class="cw xl">文書なら文書の目録の ID・名前・章の範囲（「DOC-R01 業務要件定義書（1〜3 章）」）。章の名前とファイルの置き場所はセルのコメントと「WBS 番号の一覧」に出す。原本は行の <code class="nw">doc</code>・<code class="nw">parts</code>（無ければ <code class="nw">key</code> か <code class="nw">deliverable</code> の名前から引く）</div></td>
+<td><div class="cw xl"><span class="s">文書なら文書の目録の ID・名前・章の範囲（「DOC-R01 業務要件定義書（1〜3 章）」）。</span><span class="s">章の名前とファイルの置き場所はセルのコメントと「WBS 番号の一覧」に出す。</span><span class="s">原本は行の <code class="nw">doc</code>・<code class="nw">parts</code>（無ければ <code class="nw">key</code> か <code class="nw">deliverable</code> の名前から引く）</span></div></td>
 </tr>
 <tr>
 <td>日付と状況</td>
@@ -846,11 +847,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>同じ値の並び</td>
-<td><div class="cw xl">かたまりの最初の行だけ黒字で、狭い幅の列から右の空いた列へはみ出して読ませる。2 行目からは字を背景の色にして見せない（条件付き書式。並べ替え・絞り込みの後も最初の見える行が黒になる）</div></td>
+<td><div class="cw xl"><span class="s">かたまりの最初の行だけ黒字で、狭い幅の列から右の空いた列へはみ出して読ませる。</span><span class="s">2 行目からは字を背景の色にして見せない（条件付き書式。並べ替え・絞り込みの後も最初の見える行が黒になる）</span></div></td>
 </tr>
 <tr>
 <td>はみ出しの限り</td>
-<td><div class="cw xl">L1 の名前は担当者の列まで（状況から右はまとめの数式）、L2〜L5 の名前は遅延の列まではみ出せる。入りきらないシートは L6 作業の列を広げる（略さない）。そのときは spec_check の W4 が原本に短い名前を書くよう促す</div></td>
+<td><div class="cw xl"><span class="s">L1 の名前は担当者の列まで（状況から右はまとめの数式）、L2〜L5 の名前は遅延の列まではみ出せる。</span><span class="s">入りきらないシートは L6 作業の列を広げる（略さない）。</span><span class="s">そのときは spec_check の W4 が原本に短い名前を書くよう促す</span></div></td>
 </tr>
 <tr>
 <td>文の列</td>
@@ -895,7 +896,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>呼び名</td>
-<td><div class="cw xl">短い呼び名で出す。SH の ID なら <code class="nw">stakeholders.yaml</code> の <code class="nw">abbr</code> → <code class="nw">label</code> → <code class="nw">role</code> の順。<code class="nw">abbr</code> は WBS の狭い列だけに使う 8 字までの略した呼び名。元の呼び名と違えばセルのコメントに元の呼び名を入れる</div></td>
+<td><div class="cw xl"><span class="s">短い呼び名で出す。</span><span class="s">SH の ID なら <code class="nw">stakeholders.yaml</code> の <code class="nw">abbr</code> → <code class="nw">label</code> → <code class="nw">role</code> の順。</span><span class="s"><code class="nw">abbr</code> は WBS の狭い列だけに使う 8 字までの略した呼び名。</span><span class="s">元の呼び名と違えばセルのコメントに元の呼び名を入れる</span></div></td>
 </tr>
 <tr>
 <td>長い呼び名</td>
@@ -1087,7 +1088,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>全シート集計</td>
-<td><div class="cw xl">「レビュー指摘の集計」（<code class="nw">tools/review_summary.py</code>。成果物ごと・人ごと・全指摘・完了と結論・区分と原因・回と工数・人ごとの工数・品質の指標）を作り直す。内部レビューの分と内部で取れた割合は社内の集計（<code class="nw">_DOC-P15_内部レビューの集計_社内.xlsx</code>）に出す</div></td>
+<td><div class="cw xl"><span class="s">「レビュー指摘の集計」（<code class="nw">tools/review_summary.py</code>。成果物ごと・人ごと・全指摘・完了と結論・区分と原因・回と工数・人ごとの工数・品質の指標）を作り直す。</span><span class="s">内部レビューの分と内部で取れた割合は社内の集計（<code class="nw">_DOC-P15_内部レビューの集計_社内.xlsx</code>）に出す</span></div></td>
 </tr>
 <tr>
 <td>WBS への反映</td>
@@ -1099,15 +1100,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>完了</td>
-<td><div class="cw xl">残りが 0 件、重要度「高」は再レビューで確認済み、要望と確認の依頼は起票済み、横展開先の直しが済、結論（最後の回）が合格か条件つき合格（条件つき合格は、対応期限を過ぎた指摘が残っていないこと）。満たしたら客先が上の欄の完了日を入れる</div></td>
+<td><div class="cw xl"><span class="s">残りが 0 件、重要度「高」は再レビューで確認済み、要望と確認の依頼は起票済み、横展開先の直しが済、結論（最後の回）が合格か条件つき合格（条件つき合格は、対応期限を過ぎた指摘が残っていないこと）。</span><span class="s">満たしたら客先が上の欄の完了日を入れる</span></div></td>
 </tr>
 <tr>
 <td>品質の指標</td>
-<td><div class="cw xl">レビューの工数・1 時間あたりの指摘の数・重要度「高」の件数・原因の偏り・回答の日数。内部で取れた割合と打つ手は社内の集計に出す。基準値は PJ 計画書の品質管理で決め、決めていない値は「仮」と出す</div></td>
+<td><div class="cw xl"><span class="s">レビューの工数・1 時間あたりの指摘の数・重要度「高」の件数・原因の偏り・回答の日数。</span><span class="s">内部で取れた割合と打つ手は社内の集計に出す。</span><span class="s">基準値は PJ 計画書の品質管理で決め、決めていない値は「仮」と出す</span></div></td>
 </tr>
 <tr>
 <td>PJ 計画書の節</td>
-<td><div class="cw xl">第 4 部「客先レビューの指摘」の節は、課題管理と同じ書き方で管理の仕方だけを書く（台帳・流れの図と表・区分と重要度の定義・完了の条件・WBS とのつながり）。個々の指摘は載せない。案件で変えるときは <code class="nw">plan.yaml</code> の <code class="nw">management.findings</code> に書く</div></td>
+<td><div class="cw xl"><span class="s">第 4 部「客先レビューの指摘」の節は、課題管理と同じ書き方で管理の仕方だけを書く（台帳・流れの図と表・区分と重要度の定義・完了の条件・WBS とのつながり）。</span><span class="s">個々の指摘は載せない。</span><span class="s">案件で変えるときは <code class="nw">plan.yaml</code> の <code class="nw">management.findings</code> に書く</span></div></td>
 </tr>
 <tr>
 <td>形</td>
@@ -1203,7 +1204,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>V 字の順</td>
-<td><div class="cw xl">要件定義で全体テスト計画（DOC-T01。HTML と PowerPoint）と総合テスト計画、基本設計で内部結合テスト仕様書と外部結合テスト仕様書、詳細設計で単体テスト仕様書、総合テストまでに受入テスト仕様書（設計チーム）。置き場所はテストの段ごとのフォルダ（<code class="nw">40-テスト/41-単体テスト/</code> 〜 <code class="nw">46-移行テスト/</code>）</div></td>
+<td><div class="cw xl"><span class="s">要件定義で全体テスト計画（DOC-T01。HTML と PowerPoint）と総合テスト計画、基本設計で内部結合テスト仕様書と外部結合テスト仕様書、詳細設計で単体テスト仕様書、総合テストまでに受入テスト仕様書（設計チーム）。</span><span class="s">置き場所はテストの段ごとのフォルダ（<code class="nw">40-テスト/41-単体テスト/</code> 〜 <code class="nw">46-移行テスト/</code>）</span></div></td>
 </tr>
 <tr>
 <td>総合テスト計画</td>
@@ -1235,7 +1236,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>検査</td>
-<td><div class="cw xl">PJ 計画がある案件では spec_check の Z1〜Z3 が、原本が無い・記載事項の空き・観点の無い要件を警告し、要件の承認（<code class="nw">--release req</code>）ではエラーにする。Z4 は品質の目標の中身（結合・総合の段の障害の割合の %・合格率の目標と最低ライン・業務に影響の無い重要度と重要度の表の食い違い・非機能の指標と要件のつながり）を見る</div></td>
+<td><div class="cw xl"><span class="s">PJ 計画がある案件では spec_check の Z1〜Z3 が、原本が無い・記載事項の空き・観点の無い要件を警告し、要件の承認（<code class="nw">--release req</code>）ではエラーにする。</span><span class="s">Z4 は品質の目標の中身（結合・総合の段の障害の割合の %・合格率の目標と最低ライン・業務に影響の無い重要度と重要度の表の食い違い・非機能の指標と要件のつながり）を見る</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -1330,7 +1331,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>検査 Z5</td>
-<td><div class="cw xl">原本が無い・まとまりの無い移行計画のデータ・ツールの 4 つの役割の欠け・対応表の行き先も理由も無い行・移行ツールを通す結合テストが無い、を警告し、設計の承認（<code class="nw">--release spec</code>）ではエラーにする。知らない ID はいつもエラー</div></td>
+<td><div class="cw xl"><span class="s">原本が無い・まとまりの無い移行計画のデータ・ツールの 4 つの役割の欠け・対応表の行き先も理由も無い行・移行ツールを通す結合テストが無い、を警告し、設計の承認（<code class="nw">--release spec</code>）ではエラーにする。</span><span class="s">知らない ID はいつもエラー</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -1430,19 +1431,19 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>原本</td>
-<td><div class="cw xl"><code>docs/01-requirements/04-plan/estimate.yaml</code> の <code class="nw">scope_basis</code>（見積の前提）・<code class="nw">rates</code>（単金）・<code class="nw">work_days</code>（作業日数）・<code class="nw">calculated</code>（算出の結果）。形は <code class="nw">req-docs</code> の schemas.md「見積の算出」</div></td>
+<td><div class="cw xl"><span class="s"><code>docs/01-requirements/04-plan/estimate.yaml</code> の <code class="nw">scope_basis</code>（見積の前提）・<code class="nw">rates</code>（単金）・<code class="nw">work_days</code>（作業日数）・<code class="nw">calculated</code>（算出の結果）。</span><span class="s">形は <code class="nw">req-docs</code> の schemas.md「見積の算出」</span></div></td>
 </tr>
 <tr>
 <td>見積の前提</td>
-<td><div class="cw xl">何画面・何機能分の見積かを原本に持ち、PJ 計画書の見積の章に出す。「要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある」の文も前提として持つ</div></td>
+<td><div class="cw xl"><span class="s">何画面・何機能分の見積かを原本に持ち、PJ 計画書の見積の章に出す。</span><span class="s">「要件の承認の後に増える画面・機能は、会議体で認識を合わせたうえで変更管理台帳で管理する。前提の数を超える分は、追加の費用になる場合がある」の文も前提として持つ</span></div></td>
 </tr>
 <tr>
 <td>客先向けに出すもの</td>
-<td><div class="cw xl"><strong>単金は社内だけ</strong>。PJ 計画書（客先向け）の見積の章には、開発の金額（工程ごとの金額と合計）と前提だけを出す。人日・単金・作業日数・役割ごとの工数は出さない（人日と金額が並ぶと単金が割り出せる）</div></td>
+<td><div class="cw xl"><span class="s"><strong>単金は社内だけ</strong>。</span><span class="s">PJ 計画書（客先向け）の見積の章には、開発の金額（工程ごとの金額と合計）と前提だけを出す。</span><span class="s">人日・単金・作業日数・役割ごとの工数は出さない（人日と金額が並ぶと単金が割り出せる）</span></div></td>
 </tr>
 <tr>
 <td>社内用の内訳</td>
-<td><div class="cw xl">内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-PJ管理/DOC-P90_見積内訳_社内用/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code class="nw">_trace.html</code> にだけ載る）</div></td>
+<td><div class="cw xl"><span class="s">内訳と根拠は社内用の見積内訳（DOC-P90。PowerPoint。<code>deliverables/10-PJ管理/DOC-P90_見積内訳_社内用/_DOC-P90_見積内訳_社内用.pptx</code>）に出る。</span><span class="s">ファイル名が _ で始まるので Pages と成果物一覧には出ない（社内向けの <code class="nw">_trace.html</code> にだけ載る）</span></div></td>
 </tr>
 <tr>
 <td>単金を書いた前提の文</td>

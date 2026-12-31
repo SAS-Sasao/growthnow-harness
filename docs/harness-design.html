@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -317,7 +318,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="入口">壁打ち</td>
 <td data-label="起点">人が成果物を見て直したい</td>
-<td data-label="動き"><div class="cw xl">Skill <code class="nw">doc-talk</code>。チームを編成せず、人と 1 件ずつ話して原本・目録の体裁・図の元を直し、作り直した画像で合意を取る。生成器・様式の不具合は案件で直さず、汎用版への要望（<code>docs/00-project/harness-feedback.yaml</code>、HF）に残す。汎用版は <code class="nw">bin/collect_feedback.py</code> で集める</div></td>
+<td data-label="動き"><div class="cw xl"><span class="s">Skill <code class="nw">doc-talk</code>。</span><span class="s">チームを編成せず、人と 1 件ずつ話して原本・目録の体裁・図の元を直し、作り直した画像で合意を取る。</span><span class="s">生成器・様式の不具合は案件で直さず、汎用版への要望（<code>docs/00-project/harness-feedback.yaml</code>、HF）に残す。</span><span class="s">汎用版は <code class="nw">bin/collect_feedback.py</code> で集める</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -705,7 +706,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <tbody>
 <tr>
 <td>撮り方</td>
-<td><div class="cw xl">HTML は Playwright で撮る。Word・Excel・PowerPoint は、手元に Windows の Office があれば本物の Office（<code class="nw">tools/office_export.py</code>）、無ければ LibreOffice で PDF にしてページを画像にする（LibreOffice では出ない崩れがあるため、Office を優先する）</div></td>
+<td><div class="cw xl"><span class="s">HTML は Playwright で撮る。</span><span class="s">Word・Excel・PowerPoint は、手元に Windows の Office があれば本物の Office（<code class="nw">tools/office_export.py</code>）、無ければ LibreOffice で PDF にしてページを画像にする（LibreOffice では出ない崩れがあるため、Office を優先する）</span></div></td>
 </tr>
 <tr>
 <td>HTML の図</td>
@@ -1107,7 +1108,7 @@ poc/                          PoC のコード（凍結した仕様を通らな�
 <td><div class="cw">2026-12-22</div></td>
 </tr>
 <tr>
-<td><div class="cw xl">レビューの工数は発注元・開発側の両方をレビュー指摘表で入力して集計する（2026-12-24 オーナー訂正）。変更の影響の工数（人日）は変更管理台帳に持ち、発注元が承認する（2026-12-24 オーナー承認）。内部レビュー（受託側の中）の指摘は社内の台帳に分け、客先と共有する台帳と集計に出さない</div></td>
+<td><div class="cw xl"><span class="s">レビューの工数は発注元・開発側の両方をレビュー指摘表で入力して集計する（2026-12-24 オーナー訂正）。</span><span class="s">変更の影響の工数（人日）は変更管理台帳に持ち、発注元が承認する（2026-12-24 オーナー承認）。</span><span class="s">内部レビュー（受託側の中）の指摘は社内の台帳に分け、客先と共有する台帳と集計に出さない</span></div></td>
 <td><div class="cw">2026-12-24</div></td>
 </tr>
 </tbody>

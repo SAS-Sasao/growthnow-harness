@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -348,11 +349,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>次へ進む条件</td>
-<td><div class="cw xl"><code>uv run python tools/kickoff.py check</code> が 0 件で終わる（知らせは数えない）。合意にした単位は相手と合意した日を持ち、客先と合意していない取り決めは合意の期限と問合せの番号を持つ（期限を過ぎると PK2）</div></td>
+<td><div class="cw xl"><span class="s"><code>uv run python tools/kickoff.py check</code> が 0 件で終わる（知らせは数えない）。</span><span class="s">合意にした単位は相手と合意した日を持ち、客先と合意していない取り決めは合意の期限と問合せの番号を持つ（期限を過ぎると PK2）</span></div></td>
 </tr>
 <tr>
 <td>PM が判断する所</td>
-<td><div class="cw xl">取り決めの値と合意の状態・開発方式・単金・作業日数・見積の前提（何画面・何機能分か）・利益率の想定。客先向けの文書には金額と前提だけを出す（利益率・予備費の金額が出ると PK4 が止める）</div></td>
+<td><div class="cw xl"><span class="s">取り決めの値と合意の状態・開発方式・単金・作業日数・見積の前提（何画面・何機能分か）・利益率の想定。</span><span class="s">客先向けの文書には金額と前提だけを出す（利益率・予備費の金額が出ると PK4 が止める）</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -463,7 +464,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>PK4</td>
-<td><div class="cw xl">客先向けの文書の同じ行（表の行・段落）に、社内の値付けの語と社内だけの金額か率が出ている（エラー）。語だけは PK4.語、金額だけは PK4.値 の警告。社内向けの文書（目録の audience 社内）と名前が <code class="nw">_</code> で始まる生成物は見ない</div></td>
+<td><div class="cw xl"><span class="s">客先向けの文書の同じ行（表の行・段落）に、社内の値付けの語と社内だけの金額か率が出ている（エラー）。</span><span class="s">語だけは PK4.語、金額だけは PK4.値 の警告。</span><span class="s">社内向けの文書（目録の audience 社内）と名前が <code class="nw">_</code> で始まる生成物は見ない</span></div></td>
 </tr>
 <tr>
 <td>PK5</td>
@@ -471,11 +472,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>PK6</td>
-<td><div class="cw xl">公開のリポジトリ（非公開と確かめられないときも）で、参画者の表に架空の印（<code class="nw">meta.names: fictional</code>）の無い名前がある（エラー）。印は架空の人にだけ付ける。CI では event の <code class="nw">repository.private</code>、無ければ gh（段に <code class="nw">GH_TOKEN</code>）で確かめ、分からなければ理由と次の手を出す</div></td>
+<td><div class="cw xl"><span class="s">公開のリポジトリ（非公開と確かめられないときも）で、参画者の表に架空の印（<code class="nw">meta.names: fictional</code>）の無い名前がある（エラー）。</span><span class="s">印は架空の人にだけ付ける。</span><span class="s">CI では event の <code class="nw">repository.private</code>、無ければ gh（段に <code class="nw">GH_TOKEN</code>）で確かめ、分からなければ理由と次の手を出す</span></div></td>
 </tr>
 <tr>
 <td>PK7</td>
-<td><div class="cw xl">決める人・窓口の名前が無いか、hooks H13 の伏せ字のまま（警告。ほかの人は知らせだけ。人数のある集まりは見ない）。参画者に所属（<code class="nw">side</code>）が無い（警告。体制図は所属だけで左右に分け、無い人は推さない）</div></td>
+<td><div class="cw xl"><span class="s">決める人・窓口の名前が無いか、hooks H13 の伏せ字のまま（警告。ほかの人は知らせだけ。人数のある集まりは見ない）。</span><span class="s">参画者に所属（<code class="nw">side</code>）が無い（警告。体制図は所属だけで左右に分け、無い人は推さない）</span></div></td>
 </tr>
 <tr>
 <td>PK8</td>
@@ -595,7 +596,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">data_migration: 無</code></td>
-<td><div class="cw xl">移行設計書（D04）・データ移行の対応表（D10）・移行ツール詳細設計書（D27）・移行結果の報告書（P07）・データの照合・移行リハーサルは作成しない。移行計画書（P03）は切り替えと切り戻しの節だけ</div></td>
+<td><div class="cw xl"><span class="s">移行設計書（D04）・データ移行の対応表（D10）・移行ツール詳細設計書（D27）・移行結果の報告書（P07）・データの照合・移行リハーサルは作成しない。</span><span class="s">移行計画書（P03）は切り替えと切り戻しの節だけ</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -807,7 +808,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="段">フェーズ完了</td>
 <td data-label="担当">リード</td>
-<td data-label="すること"><div class="cw xl"><code class="nw">phase_close.py check</code> で条件を確かめ、承認は人が行う（<code class="nw">approve</code> は人の指示で打つ）。要件定義のフェーズは、取り決めの指摘（PK1〜PK6・PK8）が 0 件で、合意していない単位が無いことも条件になる</div></td>
+<td data-label="すること"><div class="cw xl"><span class="s"><code class="nw">phase_close.py check</code> で条件を確かめ、承認は人が行う（<code class="nw">approve</code> は人の指示で打つ）。</span><span class="s">要件定義のフェーズは、取り決めの指摘（PK1〜PK6・PK8）が 0 件で、合意していない単位が無いことも条件になる</span></div></td>
 </tr>
 </tbody>
 </table>

@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -859,7 +860,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="Skill"><code class="cc nw">/infra-team</code></td>
 <td data-label="人が起動">○</td>
-<td data-label="何をするか"><div class="cw xl">インフラのチーム。アプリのリポジトリの設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで進める。反映の後に、アプリのリポジトリの環境の記録を直す PR を出す</div></td>
+<td data-label="何をするか"><div class="cw xl"><span class="s">インフラのチーム。</span><span class="s">アプリのリポジトリの設計を写して IaC を書き、plan をレビューする。</span><span class="s">PoC は反映まで、AWS は承認待ちまで進める。</span><span class="s">反映の後に、アプリのリポジトリの環境の記録を直す PR を出す</span></div></td>
 <td data-label="手順の頁"><a href="./guide-infra.html">インフラ</a></td>
 </tr>
 </tbody>
@@ -1055,7 +1056,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><div class="cw">表が見づらい・Word や Excel の見た目が崩れている</div></td>
-<td><div class="cw xl"><code>uv run python tools/visual_check.py</code> を打ち、<code class="nw">.claude/state/visual/</code> の画像を見る。原本の YAML か、目録の <code class="nw">layout:</code>（列幅・向き・折り返し）を直して作り直す。道具の不具合なら、汎用版に PR を出す</div></td>
+<td><div class="cw xl"><span class="s"><code>uv run python tools/visual_check.py</code> を打ち、<code class="nw">.claude/state/visual/</code> の画像を見る。</span><span class="s">原本の YAML か、目録の <code class="nw">layout:</code>（列幅・向き・折り返し）を直して作り直す。</span><span class="s">道具の不具合なら、汎用版に PR を出す</span></div></td>
 </tr>
 <tr>
 <td><div class="cw">図が出ない・箱を並べただけになる</div></td>

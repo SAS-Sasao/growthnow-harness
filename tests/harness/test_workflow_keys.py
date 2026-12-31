@@ -139,3 +139,115 @@ def test_poc_deploy_を偽の_npx_で通すと_鍵と接続の文字列が引数
     assert (tmp_path / "deploy-env").read_text(encoding="utf-8").strip() == db_url
     assert re.search(r"deploy --prebuilt .*--env DATABASE_URL(\s|$)", args), args
     assert "https://poc.example.invalid" in summary
+
+
+# ---------------------------------------------------------------- 鍵を読む job は environment を使う（backlog 625）
+# リポジトリの secret に置くと決めてある物だけ（Actions の実装のループが使う。手引き「GitHub の secret と変数」）
+REPOSITORY_SECRETS = {"GITHUB_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
+INFRA_PLAN = ROOT / "payload-infra/.github/workflows/infra-plan.yml"
+
+
+def infra_plan():
+    return yaml.safe_load(INFRA_PLAN.read_text(encoding="utf-8"))
+
+
+def test_鍵を読む_job_は_environment_を使う():
+    bad = []
+    for path in WORKFLOWS:
+        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        for name, job in data["jobs"].items():
+            read = set(re.findall(r"secrets\.([A-Za-z_]\w*)", str(job))) - REPOSITORY_SECRETS
+            if read and not job.get("environment"):
+                bad.append((path.name, name, sorted(read)))
+    assert bad == []
+
+
+def test_infra_plan_の_PoC_の鍵は_environment_poc_plan_に置き_AWS_の_job_は_environment_を使わない():
+    """反映の environment `poc` は main だけなので PR では使えない。AWS の job に environment を付けると OIDC の sub が変わる。"""
+    jobs = infra_plan()["jobs"]
+    assert jobs["poc"]["environment"] == {"name": "poc-plan", "deployment": False}
+    assert "environment" not in jobs["aws"] and "secrets." not in str(jobs["aws"])
+    assert jobs["aws"]["permissions"]["id-token"] == "write" and "id-token" not in jobs["poc"]["permissions"]
+    assert [jobs[n]["name"] for n in ("poc", "aws")] == ["plan (poc)", "plan (aws)"]   # 検査の名前は変えない
+
+
+def test_infra_plan_の_2_つの_job_の検査の段は同じ():
+    def shared(job, env):
+        return [{**s, **({"working-directory": s["working-directory"].replace(env, "ENV")} if "working-directory" in s else {}),
+                 **({"run": s["run"].replace(f"--env {env}", "--env ENV")} if "run" in s else {})}
+                for s in job["steps"] if s.get("id") != "plan" and s.get("name") != "PR にコメント"
+                and "configure-aws-credentials" not in str(s.get("uses"))]
+
+    jobs = infra_plan()["jobs"]
+    assert shared(jobs["poc"], "poc") == shared(jobs["aws"], "aws") and len(shared(jobs["poc"], "poc")) >= 5
+
+
+def condition(expr: str, context: dict) -> bool:
+    """`if:` の式のうち、==・!=・&&・||・文字列・github.x.y だけを読む。無い値は空（GitHub と同じ）。"""
+    def look(m):
+        node = context
+        for key in m.group(0).split(".")[1:]:
+            node = node.get(key, {}) if isinstance(node, dict) else {}
+        return repr(node if isinstance(node, str) else "")
+
+    text = re.sub(r"\bgithub(\.\w+)+", look, expr).replace("&&", " and ").replace("||", " or ")
+    return bool(eval(text, {"__builtins__": {}}))   # noqa: S307 読むのは配る workflow の式だけ
+
+
+def test_infra_plan_の鍵の_job_は_fork_からの_PR_では動かない():
+    doc = infra_plan()
+    when = doc["jobs"]["poc"]["if"]
+
+    def pr(head):
+        return {"event_name": "pull_request", "repository": "o/infra",
+                "event": {"pull_request": {"head": {"repo": {"full_name": head} if head else {}}}}}
+
+    assert condition(when, pr("o/infra"))
+    assert not condition(when, pr("someone/infra"))
+    assert not condition(when, pr(None))                       # fork が消された PR
+    assert condition(when, {"event_name": "workflow_dispatch", "repository": "o/infra"})
+    on = doc.get("on", doc.get(True))
+    assert "pull_request_target" not in on
+
+
+def plan_step(tmp_path, env: dict):
+    step = next(s for s in infra_plan()["jobs"]["poc"]["steps"] if s.get("id") == "plan")
+    fake = tmp_path / "bin" / "terraform"
+    fake.parent.mkdir(exist_ok=True)
+    fake.write_text('#!/bin/sh\necho "$*" >> "$TF_LOG_FILE"\ncase "$1" in show) echo "Plan: 1 to add";; esac\n', encoding="utf-8")
+    fake.chmod(0o755)
+    base = {"PATH": f"{fake.parent}{os.pathsep}/usr/bin{os.pathsep}/bin", "TF_LOG_FILE": str(tmp_path / "tf"),
+            "GITHUB_OUTPUT": str(tmp_path / "out"), "GITHUB_STEP_SUMMARY": str(tmp_path / "summary")}
+    p = subprocess.run(["bash", "-eo", "pipefail", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True,
+                       env={**base, **{k: "" for k in step["env"]}, **env}, timeout=60)
+    read = lambda n: (tmp_path / n).read_text(encoding="utf-8") if (tmp_path / n).exists() else ""   # noqa: E731
+    return p, read("out"), read("summary"), read("tf")
+
+
+@pytest.mark.skipif(os.name == "nt", reason="bash の段を動かす")
+@pytest.mark.parametrize(("env", "why"), [
+    ({"BACKEND_POC": "-backend-config=x"}, "environment poc-plan"),
+    ({"BACKEND_POC": "-backend-config=x", "VERCEL_API_TOKEN": "v"}, "environment poc-plan"),
+    ({"VERCEL_API_TOKEN": "v", "NEON_API_KEY": "n"}, "TF_BACKEND_POC"),
+], ids=["鍵が無い", "鍵が片方だけ", "backend が無い"])
+def test_infra_plan_は_用意が無ければ_赤にせず理由を出して_plan_を飛ばす(tmp_path, env, why):
+    p, out, summary, terraform = plan_step(tmp_path, env)
+    assert p.returncode == 0, p.stderr
+    assert out.startswith("skipped=") and why in out and why in summary and terraform == ""
+
+
+@pytest.mark.skipif(os.name == "nt", reason="bash の段を動かす")
+def test_infra_plan_は_用意があれば_plan_を回す(tmp_path):
+    p, out, summary, terraform = plan_step(tmp_path, {"BACKEND_POC": "-backend-config=x", "VERCEL_API_TOKEN": "v",
+                                                      "NEON_API_KEY": "n"})
+    assert p.returncode == 0, p.stderr
+    assert "skipped=" not in out and "init" in terraform and "plan" in terraform
+
+
+def test_インフラの_README_に_poc_plan_の用意を書く():
+    readme = (ROOT / "payload-infra/README.md").read_text(encoding="utf-8")
+    section = readme.split("### environment `poc-plan` の用意", 1)[1].split("\n## ", 1)[0]
+    for word in ("Required reviewers", "リポジトリの secret", "消す", "project-scoped", "Project-scoped", "未確認",
+                 "https://vercel.com/docs/accounts/access-tokens", "https://neon.com/docs/manage/api-keys"):
+        assert word in section, word
+    assert "poc-plan" in (ROOT / "payload-infra/.claude/HARNESS.md").read_text(encoding="utf-8")

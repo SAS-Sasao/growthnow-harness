@@ -6509,8 +6509,9 @@ def _st_does(text, width_pt) -> StCell:
     return _st_text(text, width_pt) if "。" in one else _st_text(one, width_pt, maru=False)
 
 
-def _st_ids(ids, width_pt) -> StCell:
-    """番号の並びの升: 番号の途中では折らず、「、」の後で折る。"""
+def _st_ids(ids, width_pt, tbd=False) -> StCell:
+    """番号の並びの升: 番号の途中では折らず、「、」の後で折る。tbd: 番号の決まっていない物があれば、末に「未定」を添える。"""
+    ids = [*ids, "未定"] if tbd else ids
     if not ids:
         return StCell([["—"]])
     room = (Pt(width_pt) - 2 * ST_SIDE) / Pt(ST_PT)
@@ -6523,7 +6524,10 @@ def _st_ids(ids, width_pt) -> StCell:
         cur += part
     lines.append(cur)
     # 行の末の「、」は run を分ける（番号だけの run は、画面や機能の名前に言い換えない）
-    return StCell([[ln[:-1], "、"] if ln.endswith("、") else [ln] for ln in lines])
+    runs = [[ln[:-1], "、"] if ln.endswith("、") else [ln] for ln in lines]
+    if tbd and runs[-1][0].endswith("、未定"):   # 「未定」も run を分ける（同じ run にあると、番号が名前に言い換わる）
+        runs[-1] = [runs[-1][0][:-len("、未定")], "、", "未定"]
+    return StCell(runs)
 
 
 def _st_id_width(ids, at_least: float, more: str = "") -> float:
@@ -6740,7 +6744,7 @@ def _st_screens(m, scs, users, head0, dev_col: bool, wide_user: int, dev_w: int)
     head += user_heads + ([_st_text("端末", dev_w, "c")] if dev_col else []) + [_st_text("ID", id_w)]
     rows = []
     for sc in scs:
-        row = [_st_text("", widths[0]), _st_text(screen_table.screen_name(sc), widths[1]), _st_does(sc["does"], does), _st_ids(sc["fns"], fn)]
+        row = [_st_text("", widths[0]), _st_text(screen_table.screen_name(sc), widths[1]), _st_does(sc["does"], does), _st_ids(sc["fns"], fn, sc["tbd_fns"])]
         if cols is None:
             row.append(_st_text("、".join(m["users"][i]["name"] for i in sc["users"]) or "未定", user_w[0]))
         else:
@@ -6755,7 +6759,7 @@ def _st_common(m, scs) -> StBlock:
     id_w = _st_id_width([sc["id"] for sc in m["screens"]], ST_WIDE["id"])
     widths = [ST_WIDE["group"], ST_WIDE["name"], ST_WIDE["does"], ST_WIDE["fn"], 192 - (id_w - ST_WIDE["id"]), 144, id_w]
     head = [_st_text(h, w, "c" if h in ("使う人", "端末") else "l") for h, w in zip(("共通", "画面", "できること", "機能要件", "使う人", "端末", "ID"), widths)]
-    rows = [[_st_text("", widths[0]), _st_text(screen_table.screen_name(sc), widths[1]), _st_does(sc["does"], widths[2]), _st_ids(sc["fns"], widths[3]),
+    rows = [[_st_text("", widths[0]), _st_text(screen_table.screen_name(sc), widths[1]), _st_does(sc["does"], widths[2]), _st_ids(sc["fns"], widths[3], sc["tbd_fns"]),
              _st_text(screen_table.who_text(sc, m), widths[4], "c"), _st_text(screen_table.devices_word(sc["devices"]), widths[5], "c"),
              StCell([[sc["id"]]])] for sc in scs]
     return StBlock(widths, head, rows, ["共通"] * len(scs))
@@ -6840,12 +6844,12 @@ def r_screens(deck, root, sec):
         users = [u for u in m["users"] if not m["users"][u]["ext"] or u in used]
         users = [u for u in users if any(u in sc["users"] for sc in m["screens"])]
         kinds = {tuple(sc["devices"]) for sc in internal}
-        unsure = any(sc["tbd_device"] for sc in internal)
-        block = _st_screens(m, internal, users, "業務", len(kinds) > 1 or unsure, 48, _st_device_width(internal, 96))
+        dev = screen_table.device_column(internal)
+        block = _st_screens(m, internal, users, "業務", dev, 48, _st_device_width(internal, 96))
         for idx in _st_paginate(block, room):
             scs = [internal[i] for i in idx]
             notes = []
-            if len(kinds) == 1 and next(iter(kinds)) and not unsure:
+            if not dev and next(iter(kinds)):
                 notes.append(f"社内の画面は {screen_table.devices_word(list(next(iter(kinds))))} で使う")
             if any(not sc["users"] for sc in scs):
                 notes.append("○ の無い画面は、使う人が未定")

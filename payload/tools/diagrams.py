@@ -3587,7 +3587,7 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
     whole = next((v for k, v in (data.get("_subsystems_srcs") or {}).items() if str(k).endswith("functional-requirements.yaml")), None)
     m = screen_table.build(doc, _items(data.get("stakeholders")), _items(data.get("business-requirements"), "processes"),
                            whole, _items(data.get("inquiries")) if data.get("inquiries") else None)
-    if not m["screens"] and not m["split"]:
+    if not m["screens"] and not (m["split"] and m["fns"]):   # 分けた版でも、表が 1 つも出ないなら描けないと言う
         return missing("想定の画面の地図", "機能要件に想定の画面一覧が無い")
     open_ids = {norm(sc.get("id")) for sc in _items(doc, "screens") if screen_open(sc)}
     internal, external, common = screen_table.segments(m)
@@ -3597,7 +3597,7 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
         for sc in scs:
             name = esc(reader(screen_table.screen_name(sc))) + (' <span class="tag">未決</span>' if sc["id"] in open_ids else "")
             cells = ["" if sc["group"] == last else esc(reader(sc["group"])), name, esc(reader(sc["does"])),
-                     "、".join(map(_id_link, sc["fns"])) or "—"]
+                     "、".join([*map(_id_link, sc["fns"]), *(["未定"] if sc["tbd_fns"] else [])]) or "—"]
             last = sc["group"]
             if users is None:
                 cells.append(esc(reader(screen_table.who_text(sc, m))))
@@ -3615,8 +3615,7 @@ def fig_screen_map(data: dict, *, doc_id: str, of=None, purpose=None, detail=Non
         users = [u for u in m["users"] if not m["users"][u]["ext"] or any(u in sc["users"] for sc in internal)]
         users = [u for u in users if any(u in sc["users"] for sc in m["screens"])]
         kinds = {tuple(sc["devices"]) for sc in internal}
-        unsure = any(sc["tbd_device"] for sc in internal)
-        dev = len(kinds) > 1 or unsure
+        dev = screen_table.device_column(internal)
         out.append(_html_table(f"社内の画面 {len(internal)}", ["業務", *head, *[m["users"][u]["head"] for u in users],
                                                           *(["端末"] if dev else []), "ID"], screen_rows(internal, users, dev)))
         if not dev and next(iter(kinds)):

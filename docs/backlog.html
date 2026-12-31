@@ -3079,7 +3079,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">615</td>
 <td data-label="確かめたこと"><div class="cw xl">道具と試験の時間の多くが、同じ原本の読み直しだった。試しの案件で、1 回の実行に <code class="nw">spec_check</code> は 1,686 回、<code class="nw">render</code> は 3,109 回 YAML を読み（別々の中身は 300 本ほど）、プロファイルでは時間の 58% と 78% を占めた</div></td>
-<td data-label="未確認・案"><div class="cw xl">一部済み（未リリース）: <code class="nw">tools/source_yaml.py</code> が、同じ中身を 1 回の実行で 1 回だけ組み立てる。CI の組の目安の秒を取り直す。残り: できた HTML を 3 つの検査（社内の値・客先向けの語・取り決めの露出）が別々に読み直す分、道具を別のプロセスで起こすたびの最初の読み込み、試験が同じ成果物を何度も作る分、壊し試験で回す範囲の選び方</div></td>
+<td data-label="未確認・案"><div class="cw xl">一部済み（未リリース）: <code class="nw">tools/source_yaml.py</code> が、同じ中身を 1 回の実行で 1 回だけ組み立てる。CI の組の目安の秒も取り直した。残り: <code class="nw">test_migrate.py</code> 1 本が CI の 1 組を占め、組を増やしても速くならない（試験の単位で分けるか、試験を速くする）、<code class="nw">render</code> が変わっていない冊も作り直す分、できた HTML を 3 つの検査（社内の値・客先向けの語・取り決めの露出）が別々に読み直す分、道具を別のプロセスで起こすたびの最初の読み込み、試験が同じ成果物を何度も作る分、壊し試験で回す範囲の選び方</div></td>
 </tr>
 <tr>
 <td data-label="番号">282</td>

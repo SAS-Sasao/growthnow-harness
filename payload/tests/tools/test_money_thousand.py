@@ -106,10 +106,11 @@ def _deck(tmp_path, mapping, est=EST, plan=PLAN):
     import render_slides as rs
     res = rs.build(_case(tmp_path, est, plan=plan), tmp_path / "out" / f"{mapping}.pptx", rs.SLIDES_DIR / f"{mapping}.yaml", office_fit="off")
     out = []
+    joined = lambda t: t.replace("\x0b", "")   # 題や升の中の行替え（<a:br/>）は、比べる前に除く
     for s in Presentation(str(res["path"])).slides:
-        out.append({"title": s.shapes.title.text if s.shapes.title is not None else "",
-                    "texts": [sh.text_frame.text for sh in s.shapes if sh.has_text_frame],
-                    "tables": [[[c.text for c in r.cells] for r in sh.table.rows] for sh in s.shapes if sh.has_table]})
+        out.append({"title": joined(s.shapes.title.text) if s.shapes.title is not None else "",
+                    "texts": [joined(sh.text_frame.text) for sh in s.shapes if sh.has_text_frame],
+                    "tables": [[[joined(c.text) for c in r.cells] for r in sh.table.rows] for sh in s.shapes if sh.has_table]})
     return out
 
 

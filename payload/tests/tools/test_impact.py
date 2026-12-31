@@ -862,12 +862,12 @@ def test_2_つの枝の記録で同じ組が_2_行並んでも_確かめれば�
     mine = _ledger_rows(root)
     theirs = [dict(x, **other) for x in mine]
     _write_rows(root, mine + theirs if after else theirs + mine)
-    res = impact.run_stage(root, "設計", "req/v1", None)
-    assert {p["id"] for p in res["pairs"]} == {x["id"] for x in mine}
-    for p in res["pairs"]:
+    res = impact.run_stage(root, "設計", "req/v1", None, record=True)   # 記録してから確かめる（手順どおり）
+    assert {p["id"] for p in res["pairs"] + res["deferred"]} == {x["id"] for x in mine} and res["confirmed"] == []
+    for p in res["pairs"] + res["deferred"]:
         impact.confirm(root, p["id"], by="担当", result="直した", today="2027-01-01")
     res = impact.run_stage(root, "設計", "req/v1", None, record=True)
-    assert res["pairs"] == [] and {p["id"] for p in res["confirmed"]} == {x["id"] for x in mine}
+    assert res["pairs"] + res["deferred"] == [] and {p["id"] for p in res["confirmed"]} == {x["id"] for x in mine}
     ids = [x["id"] for x in _ledger_rows(root)]
     assert len(ids) == len(set(ids)), "同じ組の行は 1 つにまとめる"
 

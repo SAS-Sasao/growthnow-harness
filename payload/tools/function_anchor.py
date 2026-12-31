@@ -238,8 +238,8 @@ class Anchor:
 
 def plain_view(rel: str, doc):
     """機能要件のシートのための欄（impact.ADDED_KEYS）を除いた原本。ほかの文書は、これで作って今までの形のままにする。"""
-    keys = next((k for pf, k in impact.ADDED_KEYS.items() if rel.startswith(pf)), None)
-    if not keys or pathlib.PurePosixPath(rel).name not in (FR_FILE, FN_FILE) or not isinstance(doc, dict) or not isinstance(doc.get("items"), list):
+    keys = impact.added_keys(rel)
+    if not keys or not isinstance(doc, dict) or not isinstance(doc.get("items"), list):
         return doc
     return doc | {"items": [{k: v for k, v in x.items() if k not in keys} if isinstance(x, dict) else x for x in doc["items"]]}
 

@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1054 392" width="1054" height="392" role="img" aria-label="クラウドで運営する 1 日の流れ">
+<title>クラウドで運営する 1 日の流れ</title><desc>朝に状況を聞き、決めてほしいことに答え、作業を頼む。日中は担当が作る。CI が落ちたら直し、合格したら統括がマージする。人はスマホで様子を見る。閉じる前に push を頼む。夜は毎時の見張りが続け、次の朝に状況として届く。</desc>
+<style>svg{--bg:#fff;--band:#f1f4f8;--box:#fff;--t:#1b2430;--m:#55606e;--ln:#5a6675;--bd:#aeb8c4;--h:#1a7a56;--hb:#e8f5ef}
+@media (prefers-color-scheme:dark){svg{--bg:#14181e;--band:#1d242d;--box:#28313c;--t:#e8ecf1;--m:#b0bac6;--ln:#a3afbd;--bd:#566372;--h:#5cc79a;--hb:#1d3a30}}
+text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;fill:var(--t)}
+.m{fill:var(--m)}.b{font-weight:700}.l{fill:none;stroke:var(--ln);stroke-width:1.8;stroke-linejoin:round}.d{stroke-dasharray:6 4}
+.box{fill:var(--box);stroke:var(--bd);stroke-width:1.4}.hum{fill:var(--hb);stroke:var(--h);stroke-width:2}.band{fill:var(--band)}.p{fill:none;stroke:var(--h);stroke-width:2;stroke-linecap:round}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ln)"/></marker></defs>
+<rect width="1054" height="392" style="fill:var(--bg)"/>
+<rect class="band" x="8" y="40" width="1038" height="92" rx="8"/>
+<text x="58" y="91" font-size="13" text-anchor="middle" class="b">人</text>
+<rect class="band" x="8" y="144" width="1038" height="104" rx="8"/>
+<text x="58" y="201" font-size="13" text-anchor="middle" class="b">統括と担当</text>
+<rect class="band" x="8" y="260" width="1038" height="88" rx="8"/>
+<text x="58" y="309" font-size="13" text-anchor="middle" class="b">見張り</text>
+<text x="230" y="28" font-size="14" text-anchor="middle" class="b">朝</text>
+<text x="570" y="28" font-size="14" text-anchor="middle" class="b">日中</text>
+<text x="900" y="28" font-size="14" text-anchor="middle" class="b">夜</text>
+<g class="bx" data-n="1 聞く"><rect class="hum" x="116" y="54" width="104" height="64" rx="6"/>
+<text x="168" y="82.54" font-size="14" text-anchor="middle" class="b">1 聞く</text>
+<text x="168" y="100.54" font-size="12" text-anchor="middle" class="m">今の状況</text>
+</g>
+<g class="bx" data-n="2 答える"><rect class="hum" x="240" y="54" width="104" height="64" rx="6"/>
+<text x="292" y="82.54" font-size="14" text-anchor="middle" class="b">2 答える</text>
+<text x="292" y="100.54" font-size="12" text-anchor="middle" class="m">番号で選ぶ</text>
+</g>
+<g class="bx" data-n="3 頼む"><rect class="hum" x="364" y="54" width="112" height="64" rx="6"/>
+<text x="420" y="82.54" font-size="14" text-anchor="middle" class="b">3 頼む</text>
+<text x="420" y="100.54" font-size="12" text-anchor="middle" class="m">次の作業</text>
+</g>
+<g class="bx" data-n="4 見る"><rect class="hum" x="504" y="54" width="126" height="64" rx="6"/>
+<text x="567" y="82.54" font-size="14" text-anchor="middle" class="b">4 見る</text>
+<text x="567" y="100.54" font-size="12" text-anchor="middle" class="m">スマホで様子を</text>
+</g>
+<g class="bx" data-n="5 案件を頼む"><rect class="hum" x="674" y="54" width="126" height="64" rx="6"/>
+<text x="737" y="82.54" font-size="14" text-anchor="middle" class="b">5 案件を頼む</text>
+<text x="737" y="100.54" font-size="12" text-anchor="middle" class="m">依頼文を貼る</text>
+</g>
+<g class="bx" data-n="6 閉じる前"><rect class="hum" x="826" y="54" width="204" height="64" rx="6"/>
+<text x="928" y="82.54" font-size="14" text-anchor="middle" class="b">6 閉じる前</text>
+<text x="928" y="100.54" font-size="12" text-anchor="middle" class="m">全部の push を頼む</text>
+</g>
+<g class="bx" data-n="まとめる"><rect class="box" x="178" y="164" width="104" height="64" rx="6"/>
+<text x="230" y="192.54" font-size="14" text-anchor="middle" class="b">まとめる</text>
+<text x="230" y="210.54" font-size="12" text-anchor="middle" class="m">1 枚に</text>
+</g>
+<g class="bx" data-n="分ける"><rect class="box" x="364" y="164" width="112" height="64" rx="6"/>
+<text x="420" y="192.54" font-size="14" text-anchor="middle" class="b">分ける</text>
+<text x="420" y="210.54" font-size="12" text-anchor="middle" class="m">担当へ</text>
+</g>
+<g class="bx" data-n="作る"><rect class="box" x="504" y="164" width="126" height="64" rx="6"/>
+<text x="567" y="192.54" font-size="14" text-anchor="middle" class="b">作る</text>
+<text x="567" y="210.54" font-size="12" text-anchor="middle" class="m">push して PR</text>
+</g>
+<g class="bx" data-n="マージする"><rect class="box" x="674" y="164" width="126" height="64" rx="6"/>
+<text x="737" y="192.54" font-size="14" text-anchor="middle" class="b">マージする</text>
+<text x="737" y="210.54" font-size="12" text-anchor="middle" class="m">CI の合格の後</text>
+</g>
+<g class="bx" data-n="記録を残す"><rect class="box" x="826" y="164" width="204" height="64" rx="6"/>
+<text x="928" y="192.54" font-size="14" text-anchor="middle" class="b">記録を残す</text>
+<text x="928" y="210.54" font-size="12" text-anchor="middle" class="m">再開の手順を書き直す</text>
+</g>
+<g class="bx" data-n="毎時、PR と CI を読んで記録を残す"><rect class="box" x="178" y="274" width="852" height="60" rx="6"/>
+<text x="604" y="300.54" font-size="14" text-anchor="middle" class="b">毎時、PR と CI を読んで記録を残す</text>
+<text x="604" y="318.54" font-size="12" text-anchor="middle" class="m">PC を閉じても、夜も続く</text>
+</g>
+<path class="l" d="M200,118 L200,164" marker-end="url(#ar)"/>
+<path class="l" d="M264,164 L264,118" marker-end="url(#ar)"/>
+<path class="l" d="M344,86 L364,86" marker-end="url(#ar)"/>
+<path class="l" d="M420,118 L420,164" marker-end="url(#ar)"/>
+<path class="l" d="M476,196 L504,196" marker-end="url(#ar)"/>
+<path class="l" d="M567,164 L567,118" marker-end="url(#ar)"/>
+<path class="l" d="M630,184 L674,184" marker-end="url(#ar)"/>
+<path class="l d" d="M674,210 L630,210" marker-end="url(#ar)"/>
+<path class="l" d="M928,118 L928,164" marker-end="url(#ar)"/>
+<path class="l" d="M230,274 L230,228" marker-end="url(#ar)"/>
+<rect class="hum" x="14" y="367" width="26" height="14" rx="3"/>
+<text x="47" y="378" font-size="12" text-anchor="start" class="m">人が決める所</text>
+<path class="l" d="M144,374 L178,374" marker-end="url(#ar)"/>
+<text x="186" y="378" font-size="12" text-anchor="start" class="m">進む</text>
+<path class="l d" d="M230,374 L264,374" marker-end="url(#ar)"/>
+<text x="272" y="378" font-size="12" text-anchor="start" class="m">直して戻る</text>
+</svg>

@@ -238,14 +238,20 @@ def invisible(cell) -> bool:
     return isinstance(bg, str) and fc.rgb[-6:].upper() == bg[-6:].upper()
 
 
-def gated_cells(ws, book: str, vals: dict) -> set[tuple[int, int]]:
-    """改行の決め（E10・E11）を守らせる升: 題の下の説明の文（A2）と、1 件 1 行の表（種類 items）。"""
-    from openpyxl.utils import range_boundaries
-    out = {(2, 1)} if (1, 1) in vals and ST.is_excel_title(ws.cell(row=1, column=1)) else set()
+def gated_cells(ws, book: str, vals: dict) -> dict[tuple[int, int], float | None]:
+    """改行の決め（E10・E11）を守らせる升と、その升の 1 行の全角の字数（折るしかない語を見分ける）:
+    題の下の説明の文（A2）と、1 件 1 行の表（種類 items）。"""
+    from openpyxl.utils import get_column_letter, range_boundaries
+    merged = {(m.min_row, m.min_col): m.max_col for m in ws.merged_cells.ranges}
+    out: dict[tuple[int, int], float | None] = {}
+    if (1, 1) in vals and ST.is_excel_title(ws.cell(row=1, column=1)):   # 幅は Book._lead の折り方と同じ式
+        wide = max(60.0, sum(ws.column_dimensions[get_column_letter(c)].width or 9 for c in range(1, merged.get((2, 1), 1) + 1))) * 0.9
+        out[(2, 1)] = (min(wide, L.ITEM_LEAD) if ST.is_items(ws) else wide) / 2
     for b in L.table_blocks(ws, book):
         if b["kind"] == "items":
             c1, r1, c2, r2 = range_boundaries(b["range"])
-            out |= {(r, c) for r in range(r1, r2 + 1) for c in range(c1, c2 + 1)}
+            per = {(x, y): n for parts in L.ITEM_PARTS.values() for x, y, n in parts}
+            out.update({(r, c): per.get((c, merged.get((r, c), c))) for r in range(r1, r2 + 1) for c in range(c1, c2 + 1)})
     return out
 
 
@@ -307,7 +313,7 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
                     continue
                 samples(rep, f"{sh} {cell.coordinate}", v)
                 al = cell.alignment
-                mid, missing = LB.cell_breaks(v) if al.wrap_text else ([], [])
+                mid, missing = LB.cell_breaks(v, gated.get((r, c))) if al.wrap_text else ([], [])
                 if (r, c) not in gated:
                     rep.loose_breaks[0] += bool(mid)
                     rep.loose_breaks[1] += bool(missing)

@@ -1487,7 +1487,7 @@ class Book:
         for j, w in enumerate(ITEM_WIDTHS, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells("A1:D1")
-        self._lead(ws, lead, len(ITEM_WIDTHS), most=ITEM_LEAD)
+        self._lead(ws, lead, len(ITEM_WIDTHS), most=DL.ITEM_LEAD)
         ws["A4"], ws["B4"] = "項目", "内容"
         ws.merge_cells("B4:D4")
         size = float(ST.excel_fonts()[0].sz)
@@ -1497,7 +1497,8 @@ class Book:
             top = r
             for kind, *parts in rows or [("full", EMPTY)]:
                 cells = []   # 列のかたまりごとの (左の列, 右の列, 行に分けた中身)
-                for (c1, c2, per), text in zip(ITEM_PARTS[kind], parts):
+                for (c1, c2, per), text in zip(DL.ITEM_PARTS[kind], parts):
+                    text = str(text) if str(text).strip() else EMPTY
                     width = DL.text_width_pt(ws, sum(ITEM_WIDTHS[c1 - 1:c2]), 0 if per is None else ST.excel_pad())
                     lines = [str(text)] if per is None else _item_lines(text, per)
                     cells.append((c1, c2, _row_chunks(lines, [DL.text_lines(x, width, size) for x in lines], most)))
@@ -1505,7 +1506,9 @@ class Book:
                     high = 1
                     for c1, c2, chunks in cells:
                         text, n = chunks[k] if k < len(chunks) else ([], 0)
-                        ws.cell(row=r, column=c1, value="\n".join(text) or None)
+                        cell = ws.cell(row=r, column=c1, value="\n".join(text) or None)
+                        if cell.data_type == "f":   # 「=」で始まる文を数式にしない
+                            cell.data_type = "s"
                         if c2 > c1:
                             ws.merge_cells(start_row=r, end_row=r, start_column=c1, end_column=c2)
                         high = max(high, n)
@@ -1517,10 +1520,15 @@ class Book:
             if r - 1 > top:
                 ws.merge_cells(start_row=top, end_row=r - 1, start_column=1, end_column=1)
                 spans.append((top, r - 1))
-        ST.excel_table(ws, 4, 1, r - 1, len(ITEM_WIDTHS), label_col=True)
+        ST.mark_items(ws)
+        ST.excel_table(ws, 4, 1, r - 1, len(ITEM_WIDTHS), label_col=True, kind="items")
         for i in range(5, r):
             for c in range(2, len(ITEM_WIDTHS) + 1):
                 ws.cell(row=i, column=c).alignment = Alignment(wrap_text=True, vertical="top", horizontal="left", indent=ST.excel_pad())
+        # 項目の列は列の幅が狭くても内容の列と同じ字下げにする（字が枠の線に寄らないように）
+        ws["A4"].alignment = Alignment(wrap_text=True, vertical="center", horizontal="left", indent=ST.excel_pad())
+        for i in range(5, r):
+            ws.cell(row=i, column=1).alignment = Alignment(wrap_text=True, vertical="top", horizontal="left", indent=ST.excel_pad())
         for i in marks:
             ws.cell(row=i, column=2).alignment = Alignment(wrap_text=True, vertical="top", horizontal="center")
         for top, last in spans:   # openpyxl は読むときに結合の左上の線を端のセルへ写すので、下の線は最後の行と同じにしておく
@@ -1698,15 +1706,13 @@ class Book:
         DL.print_setup(ws, None, {"orientation": "portrait", "fit_width": True}, freeze="A2")   # 目次が長くても文書の名前が見えるように
 
 
-# 1 件 1 行のシート（Book.items）: 列の幅（項目・番号・見出し・内容）と、行の形ごとの (左の列, 右の列, 1 行の全角の字数。None は折らない)
+# 1 件 1 行のシート（Book.items）の列の幅（項目・番号・見出し・内容）。行の形ごとの列と 1 行の字数は doc_layout.ITEM_PARTS（検査も使う）
 ITEM_WIDTHS = (17.5, 5.25, 24.5, 68.25)   # 紙の幅に合わせて印刷するので、合計を大きくすると紙の字が小さくなる
-ITEM_PARTS = {"full": ((2, 4, LB.BODY_MAX),), "no": ((2, 2, None), (3, 4, LB.BODY_MAX)), "pair": ((2, 3, 16), (4, 4, 37))}
-ITEM_LEAD = 96   # 題の下の文の 1 行の幅の上限（列幅の単位。全角で 48 字）
 
 
 def _item_lines(text: str, per: float) -> list[str]:
-    """1 件の文を行にする。原本の折り返しが残した「。」の後の空白は落とす。"""
-    return [x.strip() for para in str(text).split("\n") for x in LB.wrap(re.sub(r"。[ 　]+", "。", para.strip()), per)]
+    """1 件の文を行にする。原本の折り返しが残した「。」の後の空白は落とす。折った所のほかの空白は前の行の末尾に残す。"""
+    return [x for para in str(text).split("\n") for x in LB.wrap_keeping_urls(re.sub(r"。[ 　]+", "。", para.strip()), per)]
 
 
 def _row_chunks(lines: list[str], counts: list[int], most: int) -> list[tuple[list[str], int]]:

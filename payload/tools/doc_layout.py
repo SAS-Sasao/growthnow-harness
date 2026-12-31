@@ -24,6 +24,7 @@ import re
 import unicodedata
 
 import doc_style as ST
+import line_breaks as LB
 
 LIST_SHEET = "リスト"
 LINE = 1.3          # 行の高さ ÷ 文字の大きさ
@@ -40,7 +41,10 @@ def dwidth(s: str) -> float:
 
 NO_LINE_START = set("、。，．,.）)」』】〕・ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ")
 NO_LINE_END = set("（(「『【〔")
-URL_TOKEN = re.compile(r"https?://[^\s）)、。]+")
+URL_TOKEN = LB.URL_TOKEN
+# 1 件 1 行のシート（design_books.Book.items）: 行の形ごとの (左の列, 右の列, 1 行の全角の字数。None は折らない) と、題の下の文の幅の上限
+ITEM_PARTS = {"full": ((2, 4, LB.BODY_MAX),), "no": ((2, 2, None), (3, 4, LB.BODY_MAX)), "pair": ((2, 3, 16), (4, 4, 37))}
+ITEM_LEAD = 96   # 列幅の単位（全角で 48 字）
 
 
 def hard_wrap(text: str, width_chars: float) -> str:
@@ -49,7 +53,6 @@ def hard_wrap(text: str, width_chars: float) -> str:
 
     LibreOffice は、セルの字体が無い環境（CI の Ubuntu）で、測った幅と描いた幅がずれて折り返しが紙の外へ出ることがある。
     描き手の折り返しに頼らず、行を先に切っておく。"""
-    import line_breaks as LB
     out = []
     for para in str(text).split("\n"):
         urls = [m.span() for m in URL_TOKEN.finditer(para)]
@@ -495,7 +498,7 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
     cols = max(len(x) for x in rows.values())
     first = [cells[(box[at].min_row, box[at].min_col) if at in box else at].value for at in rows[min(rows)]]
     left = min(c for _, c in body)
-    kind = ST.table_kind(cols, first, max(c for _, c in body) - left + 1)
+    kind = "items" if ST.is_items(ws) else ST.table_kind(cols, first)
     want = {p: ST.line_color(kind, p) for p in ("frame", "row", "col")}
     label = ST.label_line(kind)   # 項目の列と内容の間の線（別の決めを持つ種類だけ）
     gaps = []

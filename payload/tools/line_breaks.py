@@ -292,15 +292,76 @@ def judge(lines: list[str], kind: str, line_cap: float | None = None, text: str 
     return out
 
 
-def cell_breaks(text) -> tuple[list[str], list[str]]:
-    """表の升などの、改行を入れた文を見る: (語の途中の改行, 「。」の後で改行していない所)。見方はスライドの P6・P10 と同じ。"""
+URL_TOKEN = re.compile(r"https?://[^\s）)、。]+")
+_URL_CUT = re.compile(r"https?://[^/]*/?|[^/]*/|[^/]+$")   # URL を折ってよいのは「/」の後だけ
+_AFTER_URL = re.compile(r"[ 　]*[。、）)」』】〕］\]]*[ 　]*")   # URL の直後の空白・句読点・閉じ括弧は、URL の行に付ける
+
+
+def wrap_keeping_urls(text: str, per: float) -> list[str]:
+    """wrap と同じ決めで行にする。URL は 1 行に入れば割らず、入らないときだけ「/」の後で折る（「https:」の後で割ると、写しても開けない）。
+    行をつなぐと元の文に戻る。"""
+    if not URL_TOKEN.search(text):
+        return wrap(text, per)
+    lines: list[str] = []
+
+    def add(pieces: list[str]) -> None:
+        for k, x in enumerate(pieces):   # 前の行に続けられるのは先頭の 1 つだけ（後ろは自分の行の切り方を変えない）
+            if not k and lines and not lines[-1].rstrip().endswith("。") and zen(lines[-1] + x.rstrip()) <= per:
+                lines[-1] += x
+            else:
+                lines.append(x)
+
+    at = 0
+    for m in [*URL_TOKEN.finditer(text), None]:
+        seg = text[at:m.start() if m else len(text)]
+        if at:
+            tail = _AFTER_URL.match(seg).group()
+            lines[-1] += tail
+            seg = seg[len(tail):]
+        if seg:
+            add(wrap(seg, per))
+        if m:
+            parts = [""]
+            for tok in _URL_CUT.findall(m.group()):
+                if parts[-1] and zen(parts[-1] + tok) > per:
+                    parts.append("")
+                parts[-1] += tok
+            add(parts)
+            at = m.end()
+    return lines
+
+
+def _forced(text: str, at: int, per: float) -> bool:
+    """text の at の折り目が、折るしかない所か: 折れない塊（語・短い括弧・URL）が 1 行 per（全角の字数）に入らない。"""
+    for m in URL_TOKEN.finditer(text):
+        if m.start() < at < m.end():
+            return text[at - 1] == "/" and zen(m.group()) > per
+    i = 0
+    for grp in units(text):
+        word = "".join(grp)
+        if i < at < i + len(word):
+            return zen(word.rstrip()) > per
+        i += len(word)
+    return False
+
+
+def cell_breaks(text, per: float | None = None) -> tuple[list[str], list[str]]:
+    """表の升などの、改行を入れた文を見る: (語の途中の改行, 「。」の後で改行していない所)。見方はスライドの P6・P10 と同じ。
+    per（その升の 1 行の全角の字数）を渡すと、1 行に入らない語を折った所は知らせない（書いた人には直せない）。"""
     lines = [x.strip() for x in str(text).split("\n")]
     ends, n = set(), 0
     for ln in lines:
         n += len(re.sub(r"\s", "", ln))
         ends.add(n)
     missing, n = [], 0
-    parts = sentence_parts(re.sub(r"\s", "", "".join(lines)), BREAK_ALWAYS)   # 括弧は行をまたぐので、升の全体で数える
+    bare, depth, extra = re.sub(r"\s", "", "".join(lines)), 0, 0
+    for ch in bare:   # 括弧の途中から始まる升（分けた続きの行）は、開き括弧を補って括弧の中とみなす
+        if ch in OPEN_BR:
+            depth += 1
+        elif ch in CLOSE_BR:
+            depth, extra = (depth - 1, extra) if depth else (0, extra + 1)
+    parts = sentence_parts("（" * extra + bare, BREAK_ALWAYS)   # 括弧は行をまたぐので、升の全体で数える
+    parts[0] = parts[0][extra:]
     for a, b in zip(parts, parts[1:]):
         n += len(a)
         if n not in ends:
@@ -318,6 +379,8 @@ def cell_breaks(text) -> tuple[list[str], list[str]]:
         for a, b in zip(seg, seg[1:]):
             at += len(a)
             if not a or not b or (re.search(r"[A-Za-z]$", a) and re.match(r"[A-Za-z]", b)):   # 英語の語の間の空白で折るのはよい
+                continue
+            if per and _forced(joined, at, per):
                 continue
             if why := break_kind(joined, at, cap):
                 mid.append(f"{why}で改行: 「{a[-8:]}⏎{b[:8]}」")

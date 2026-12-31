@@ -117,6 +117,81 @@ conditions:
   # result は 満たす / 満たさない / 未確認 / 対象外
 ```
 
+フェーズで終えたレビューの指摘は `tools/phase_close.py lessons PH-n` で一覧にし、Skill `feedback-intake` に 1 件ずつ渡す（台帳は書き換えない）。
+
+計画の見直しを始めた案件（`plan-reviews.yaml` がある案件）だけ、条件が 3 つ増える。途中から始めたときは、`init` が承認の前のフェーズに足す。
+
+| check | 満たすとき |
+|---|---|
+| 成果物 | このフェーズの成果物のレビュー指摘表が、完了の条件を満たす |
+| 予定と実績 | 承認した計画からの遅れが見直しの線を越えていないか、越えた分を見直しに起こしてある |
+| 計画の見直し | このフェーズの終わりの見直しの記録がある。新しい版の案を出してあるか、変えないと PM が確かめてある |
+
+## plan-reviews.yaml（計画の見直し DOC-P21。`docs/00-project/`）
+
+承認した計画と、見直した計画の差・理由・ほかの案・承認を残す。新規の PJ と追加開発で同じ入口を使う（追加開発は変更の番号を `changes` に入れる）。道具は `tools/plan_review.py`。
+
+| すること | 打つ物 |
+|---|---|
+| 始める | `init` → `propose --trigger 契約 --reason 始めの計画`（第 1 版の写しを取る） |
+| 見直しが要るかを見る | `check`（`--today YYYY-MM-DD` で日を変えられる） |
+| 新しい版の案を起こす | 計画と見積の原本を直してから `propose --trigger フェーズの終わり --ref PH-2 --reason "…"`。追加開発は `--trigger 変更 --change CR-002` |
+| 変えないと残す | 同じ形に `--keep` を付ける。版は上げず、受託側の PM の確認だけを取る |
+| 案を直した後に写しを取り直す | `propose --id 2`（どちらかが承認した後は取り直さない） |
+| 人の承認を記録する | `approve 2 --side 受託側 --by 人か会議体 --on YYYY-MM-DD`、`--side 発注元` も同じ。変更契約は `sign 2 --on YYYY-MM-DD` |
+
+- **道具は金額と日付を決めず、承認を埋めない**。承認は人がし、その記録として打つ（AI の判断で打たない）
+- 差は原本に書かない。版ごとの写し `plan-baselines/v{N}.yaml` から毎回出す。写しは道具が取り、手で直さず、前の版も消さない（commit の番号だけでは、浅い写しで前の版を読めないため）
+- 版が基準になるのは、双方が承認し、契約の変更が要るときは変更契約を締結した後である。その日から、予定と実績はその版と比べる。始めの計画からの遅れも並べて出す
+
+```yaml
+meta: {title: 計画の見直し, renders_to: [{doc: DOC-P21, part: "1"}, {doc: DOC-P21, part: "2"}]}
+thresholds:                  # 見直しの線。始めの値であり、広い出典は無い。案件ごとに変えてよい
+  delay_business_days: 10    # 里程標かフェーズの終わりの遅れ（営業日。この日数から）
+  progress_ratio: 0.8        # 今日までに終わるはずの作業の日数のうち、終わった割合（これを下回ったら）
+  progress_notice: 0.9       # 知らせる線。notice_weeks の週だけ続けて下回ったら
+  notice_weeks: 2            # 見直しを起こした後、この週を過ぎてまだ越えていれば、また知らせる
+reviews:
+  - id: "2"                  # 見直しの番号（行は複数行で書く。道具が値を書き換えるため）
+    version: 2               # 計画の版。変えない見直しは空
+    trigger: フェーズの終わり # 契約（第 1 版だけ）/ フェーズの終わり / 変更 / 遅れ / 範囲か体制の変化 / リスクか課題 / 制度か方針
+    refs: [PH-2]             # きっかけの元の番号（フェーズ・リスク・決定など）
+    changes: []              # 任意。変更管理台帳の番号（追加開発・変更）
+    raised_on: "2027-05-31"
+    reason: 要件を決めた結果、画面の数が前提より増えた
+    result: 見直す            # 見直す / 変えない
+    asks:                    # 発注元に決めてほしいこと。{費用の差} は、写しから出した額「16,729（千円）」に置き換わる
+      - {ask: 増える費用を変更契約で結ぶか, proposal: "結ぶ。増える額は {費用の差}", otherwise: 設計に入れない, due: "2027-06-11"}
+    notes:                   # 差の理由。part は 範囲 / 日程 / 体制。変わらない物も、行を置けば「変わらない」と出る
+      - {part: 範囲, item: 画面, why: マスタの管理の画面が要ると分かった}
+    alternatives:            # 選ばなかった案。cost_diff は円
+      - {plan: 足した画面を稼働の後に作る, cost_diff: 0, cost_note: 後で別に見積もる, go_live: "2028-01-11", why_not: 手作業が増える}
+    meeting: ステアリング会議  # 発注元が承認する会議体
+    approved_vendor_by: ""   # ここから下の承認の欄は approve・sign が書く
+    approved_vendor_on: ""
+    approved_client_by: ""
+    approved_client_on: ""
+    contract_change: ""      # 要 / 不要。承認の前に人が書く
+    contract_signed_on: ""
+    based_on: ""             # 比べる元になった日
+    copy_sha: ""             # 承認した写しの指紋
+    seen: {}                 # 起こしたときの画面・機能などの数
+```
+
+検査（`tools/plan_review.py check`。`spec_check` も同じ物を見る。この原本が無い案件では見ない）:
+
+| 番号 | 知らせること | 重さ |
+|---|---|---|
+| PV1 | 記入の欠けと選べない値（始めの計画の承認・差の理由・ほかの案が無いなど） | 知らせる |
+| PV2 | 承認した版の写しが無いか、承認の後に変わった | 止める |
+| PV3 | フェーズを承認したのに、見直しの記録が無い | 止める |
+| PV4 | 日程か費用の変わる変更・範囲の数の変化に、見直しの記録が無い | 知らせる |
+| PV5 | 見直しの線を越えた（遅れ・進み具合の比） | 知らせる |
+| PV6 | 進み具合の比が、知らせる線を続けて下回った | 知らせる |
+| PV7 | 承認した計画と金額か里程標が違うのに、新しい版の案が無い。ほかの違いは PV7.小 で知らせる | 止める |
+| PV8 | 契約の変更が要るのに、締結の前に基準にした | 止める |
+| PV9 | 計画の人数が、参画者の表か体制の表の備考と違う。道具はどちらにも合わせない | 知らせる |
+
 ## kickoff.yaml（PJ 開始前の取り決め。PJ 運営ガイドライン DOC-P19。`docs/00-project/`）
 
 PJ 管理チーム（`/pm-team`）が PM と壁打ちで書く。`tools/kickoff.py init` が空の見本を置き、`questions` が決めていない問い（点検表 `templates/checklists/pj-kickoff.yaml`）を出し、`check` が検査する（spec_check の PK1〜PK7。原本が無い・空・読めないときも PK1 で止まる）。
@@ -743,6 +818,7 @@ project_goals: {policy: "", items: []}   # 開発側の PJ の目標と達成基
 purpose: ""                          # 発注元の業務の目的（RFP の写し）。project_goals とは別
 management: {}                       # PJ の運営（品質管理〜レビュー管理の節。PJ 計画書の第 4 部）
 team: [{role: PM, who: SH-03}]
+staffing: [{team: 実装（いちばん多い月）, count: 14, side: 開発側}]   # 任意。計画の人数。名だけで持ち、人日・人月は書かない。計画の見直し（DOC-P21）の体制の差に出る。無ければ「人数は原本に無い」と出る
 schedule: [{wbs: "1.1", task: 要件定義, start: TBD, end: TBD, after: [], deliverable: "", owner: PM, status: 未着手}]   # status は任意（一覧 wbs_status）。after は先に終わる行の WBS 番号（前の書き方の depends_on も読む。「作業の前後関係」の節）
 wbs: {items: []}                     # 詳細な WBS（L2〜L6 と予実。WBS の Excel DOC-P02）。下の「詳細な WBS」の節
 milestones: [{name: 要件の承認, date: TBD, gate: req/v1}]

@@ -856,3 +856,76 @@ def test_HTML_の段階の図にも_ほかの段階から入る遷移を描く()
 def test_検査は段階をまたぐ対象を_道具の誤りにしない(tmp_path):
     _case(tmp_path, doc(CASES["段階をまたぐ"]))
     assert [i["msg"] for i in _p3(tmp_path, None) if i["level"] == "error"] == []
+
+
+# ---------------------------------------------------------------- 注が指す Excel（backlog 604 の②）
+NOW = "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート"
+BEFORE = "誰が・詳しい条件・関わる機能は、機能要件をまとめた後に作るシステム要件定義書（Excel）の「状態」のシート"
+FR_REL = "docs/01-requirements/03-system/functional-requirements.yaml"
+R01 = pathlib.Path(SF.__file__).resolve().parents[1] / "templates/slides/r01.yaml"
+
+
+def _states_section():
+    return next(s for s in yaml.safe_load(R01.read_text(encoding="utf-8"))["slides"] if s["type"] == "states")
+
+
+def _write_fr(root, items):
+    p = root / FR_REL
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(yaml.safe_dump({"items": items}, allow_unicode=True), encoding="utf-8")
+
+
+def _noted(tmp_path, items, **over):
+    """案件の r01.yaml の状態の節（over で上書き）でスライドを作り、枚の字を返す。items: 機能要件（None はファイル無し）。"""
+    root = _case(tmp_path, doc(CASES["9つ_欄あり"]))
+    if items is not None:
+        _write_fr(root, items)
+    prs = Presentation(str(rs.TEMPLATE))
+    for sid in list(prs.slides._sldIdLst):
+        prs.part.drop_rel(sid.rId)
+        prs.slides._sldIdLst.remove(sid)
+    d = rs.Deck(prs, "DOC-T", "試し")
+    rs.r_states(d, root, dict(_states_section(), **over))
+    return "\n".join(x.text_frame.text for s in prs.slides for x in s.shapes if x.has_text_frame).replace("\v", "").replace("\n", "")
+
+
+FN = [{"id": "FN-001", "name": "受注確定", "kind": "機能"}]
+
+
+@pytest.mark.parametrize("items", [None, []])
+def test_機能要件が_1_件も無い段の注は_後で作る_Excel_と書く(tmp_path, items):
+    said = _noted(tmp_path, items)      # 雛形の r01.yaml は note を持つ。書き替えていなければ道具が切り替える
+    assert BEFORE in said and NOW not in said
+
+
+def test_機能要件がある段の注は_今の文のまま(tmp_path):
+    said = _noted(tmp_path, FN)
+    assert NOW in said and "後に作る" not in said
+
+
+def test_案件が書き替えた注は_機能要件が無くても上書きしない(tmp_path):
+    said = _noted(tmp_path, None, note="詳しい条件は別紙の条件の一覧")
+    assert "詳しい条件は別紙の条件の一覧" in said and "システム要件定義書" not in said
+
+
+@pytest.mark.parametrize("data,want", [({}, BEFORE), ({"functional-requirements": {"items": []}}, BEFORE),
+                                       ({"functional-requirements": {"items": FN}}, NOW)])
+def test_HTML_の注も_機能要件の有無で切り替える(data, want):
+    html = dg.render_figure("states", dict(data, **{"business-requirements": doc(CASES["9つ_欄あり"])}), doc_id="T")
+    assert want + "。" in html and (BEFORE if want == NOW else NOW) not in html
+
+
+@pytest.mark.parametrize("start", [None, []])
+def test_機能要件を足したら_前の注のスライドは作り直しになる(tmp_path, start):
+    root = _case(tmp_path, doc(CASES["9つ_欄あり"]))
+    if start is not None:
+        _write_fr(root, start)
+    m = yaml.safe_load(R01.read_text(encoding="utf-8"))
+    mapping = tmp_path / "states.yaml"
+    mapping.write_text(yaml.safe_dump(dict(m, slides=[_states_section()], checklists=[]), allow_unicode=True, sort_keys=False), encoding="utf-8")
+    out = tmp_path / "out/states.pptx"
+    tpl = rs.build_template(tmp_path / "t.pptx")
+    rs.build(root, out, mapping, template=tpl)
+    assert not [r for r in rs.stale_reasons(root, out, mapping, template=tpl) if "原本" in r]
+    _write_fr(root, FN)
+    assert [r for r in rs.stale_reasons(root, out, mapping, template=tpl) if FR_REL in r]

@@ -227,3 +227,9 @@ def test_検査は_行をまたぐ括弧の中の句点を_改行の漏れにし
 
 def test_機能仕様のシートは_見出しの行を固定する(tmp_path):
     assert sheet(build(tmp_path, SP)).freeze_panes == "A5"
+
+
+def test_機能仕様のシートは_紙の幅に合わせて縮めても_字が小さくならない(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    # 幅を紙に合わせて印刷するので、列の幅の合計が大きいほど紙の字が小さくなる（116 で 10pt の字が約 8.4pt）
+    assert sum(ws.column_dimensions[c].width for c in "ABCD") <= 116

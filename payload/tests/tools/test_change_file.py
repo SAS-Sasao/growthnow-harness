@@ -298,3 +298,10 @@ def test_影響は_シートでは種類ごとにまとめ_たどる口では_1_
     assert "注文履歴 — 商品のメーカー名を" in CF.show(root, "CR-001")
     # 番号でつながるだけの所は、決まりに合わせるかを人が見る
     assert ("決まった時刻の処理", ["受注の締め"], "変更 1 の決まりに合わせるかを見る") in CF.effects(root, doc)
+
+
+def test_台帳の空の見本に_変更の中身の項目は混ざらない():
+    import blank_templates as BT
+    root = pathlib.Path(__file__).resolve().parents[2]
+    ledger = yaml.safe_load((root / "templates/blank/原本/docs/00-project/changes.yaml").read_text(encoding="utf-8"))
+    assert set(ledger) == {"meta", "items"} == set(BT.shapes(root)[("req", "changes")]["data"])

@@ -177,6 +177,10 @@ management:   # PJ の運営（品質管理〜レビュー管理の節。PJ 計�
 team:
 - role: ここに役割を書く
   who: SH-01
+staffing:   # 任意。計画の人数。名だけで持ち、人日・人月は書かない。計画の見直し（DOC-P21）の体制の差に出る。無ければ「人数は原本に無い」と出る
+- team: ここに体制を書く
+  count: 0
+  side: ここに区分を書く
 schedule:   # status は任意（一覧 wbs_status）。after は先に終わる行の WBS 番号（前の書き方の depends_on も読む。「作業の前後関係」の節）
 - wbs: '1.1'
   task: ここに作業を書く   # L4 タスク

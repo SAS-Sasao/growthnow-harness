@@ -1,0 +1,49 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 計画の見直し
+  renders_to:
+  - doc: DOC-P21
+    part: '1'
+  - doc: DOC-P21
+    part: '2'
+thresholds:   # 見直しの線。始めの値であり、広い出典は無い。案件ごとに変えてよい
+  delay_business_days: 10   # 里程標かフェーズの終わりの遅れ（営業日。この日数から）
+  progress_ratio: 0.8   # 今日までに終わるはずの作業の日数のうち、終わった割合（これを下回ったら）
+  progress_notice: 0.9   # 知らせる線。notice_weeks の週だけ続けて下回ったら
+  notice_weeks: 2   # 見直しを起こした後、この週を過ぎてまだ越えていれば、また知らせる
+reviews:
+- id: '2'   # 見直しの番号（行は複数行で書く。道具が値を書き換えるため）
+  version: 2   # 計画の版。変えない見直しは空
+  trigger: ここにきっかけを書く   # 契約（第 1 版だけ）/ フェーズの終わり / 変更 / 遅れ / 範囲か体制の変化 / リスクか課題 / 制度か方針
+  refs:   # きっかけの元の番号（フェーズ・リスク・決定など）
+  - PH-2
+  changes: []   # 任意。変更管理台帳の番号（追加開発・変更）
+  raised_on: '2027-05-31'
+  reason: ここに見直した理由を書く
+  result: 見直す   # 見直す / 変えない
+  asks:   # 発注元に決めてほしいこと。{費用の差} は、写しから出した額「16,729（千円）」に置き換わる
+  - ask: ここに決めることを書く
+    proposal: ここに開発側の案を書く
+    otherwise: ここに選ばないとを書く
+    due: '2027-06-11'
+  notes:   # 差の理由。part は 範囲 / 日程 / 体制。変わらない物も、行を置けば「変わらない」と出る
+  - part: ここに節を書く
+    item: ここに対象を書く
+    why: ここに理由を書く
+  alternatives:   # 選ばなかった案。cost_diff は円
+  - plan: ここに案を書く
+    cost_diff: 0
+    cost_note: ここに費用の補足を書く
+    go_live: '2028-01-11'
+    why_not: ここに選ばなかった理由を書く
+  meeting: ここに承認する会議体を書く   # 発注元が承認する会議体
+  approved_vendor_by: ''   # ここから下の承認の欄は approve・sign が書く
+  approved_vendor_on: ''
+  approved_client_by: ''
+  approved_client_on: ''
+  contract_change: ''   # 要 / 不要。承認の前に人が書く
+  contract_signed_on: ''
+  based_on: ''   # 比べる元になった日
+  copy_sha: ''   # 承認した写しの指紋
+  seen: {}   # 起こしたときの画面・機能などの数
+  work: {}   # 起こしたときの工数の合計の指紋。道具が書く（数は書かない）

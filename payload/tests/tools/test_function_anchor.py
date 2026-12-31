@@ -1025,3 +1025,14 @@ def test_原則の文に辞書を書いたら知らせる(tmp_path):
 def test_検査の文の番号の後に空白を入れる(tmp_path, rel, pairs):
     got = [m for _, c, m in found(project(tmp_path, {rel: pairs})) if c in ("FA2", "FA3")]
     assert got and not [m for m in got if re.search(r"原則 \d+[^\d 。、）（]", m)], got
+
+
+def test_範囲つきの凍結の版に欄が無ければ_記録の指紋が同じでも要確認にする(tmp_path):
+    """記録は凍結の前の物。欄を消して凍結した後に同じ文を書き戻しても、凍結の版から見れば初めて書いた原則になる。"""
+    root, was = recorded_with_fields(tmp_path)
+    without_fields(root)
+    freeze(root)
+    assert impacts(root, None) == ({}, 0)   # 消したまま凍結したので、消えていることは変更に数えない
+    put(root, *was)
+    kinds, n = impacts(root, None)
+    assert kinds == {"FN-001": "中身"} and n

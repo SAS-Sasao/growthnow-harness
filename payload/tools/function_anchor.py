@@ -20,7 +20,7 @@
 
 検査（spec_check が呼ぶ。範囲に入れた業務だけ）
   FA1 誰が・いつ・何のためにが、引けず書いてもいない / 範囲に書いた業務が無い
-  FA2 原則が 6 つ以上・番号の重なりと欠け・根拠が無い / 前の版（最新の spec/vN と origin/main。今の枝との分かれ目で読む）と比べた番号の付け替え・使い回し・黙った削除
+  FA2 原則が 6 つ以上・番号の重なりと欠け・根拠が無い・書き方が違って読めない / 前の版（最新の spec/vN と origin/main。今の枝との分かれ目で読む）と比べた番号の付け替え・使い回し・黙った削除
   FA3 確かめ方の無い原則・実在しないシナリオや UT・無い原則を指す行
   FA4 凍結の後に、目的・原則・決まりが変わった・範囲の機能を足した・消した（diff だけが出す。注記と名前の対応表の言い換えは数えない）。
       凍結した版の project.yaml に範囲の設定があるときだけ比べる（設定を入れた後の、次の凍結から効く）
@@ -75,6 +75,14 @@ def _number(v) -> int | None:
 
 def _dicts(v) -> list[dict]:
     return [x for x in as_list(v) if isinstance(x, dict)]
+
+
+def _dropped(v, key: str, what: str) -> str:
+    """_dicts で捨てる物（並びでない値・辞書でない行）があれば、書き方の誤りの文。無ければ空。"""
+    if v in (None, "") or isinstance(v, list) and len(v) == len(_dicts(v)):
+        return ""
+    bad = [x for x in v if not isinstance(x, dict)][:1] if isinstance(v, list) else [v]
+    return f"{key} の書き方が違い、読めない（「{s(bad[0])[:30]}」）。1 行ずつ {what} の組で書く"
 
 
 class Anchor:
@@ -358,6 +366,10 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
         # FA2
         ps, retired = _dicts(fr.get("principles")), _dicts(fr.get("principles_retired"))
         add = lambda msg: out.append(("warn", "FA2", fr_at, f"{head}の{msg}"))  # noqa: E731
+        for msg in (_dropped(fr.get("principles"), "principles", "number・text・basis"),
+                    _dropped(fr.get("principles_retired"), "principles_retired", "number・reason")):
+            if msg:
+                add(msg)
         if len(ps) > MOST:
             add(f"原則が {len(ps)} ある。{MOST} つまでに絞る（外した原則は principles_retired に番号と理由を残す）")
         nums = [_number(p.get("number")) for p in ps]
@@ -373,6 +385,8 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
             if not s(p.get("text")):
                 add(f"{label}に文（text）が無い")
             basis = _dicts(p.get("basis"))
+            if msg := _dropped(p.get("basis"), "basis", "name と ID"):
+                add(f"{label}の {msg}")
             if not basis or any(not s(b.get("name")) or not any(as_list(b.get(k)) for k in ("inquiry", "decided_by", "source")) for b in basis):
                 add(f"{label}に根拠が無い（basis に、名前 name と、問合せ inquiry・決定 decided_by・文書 source のどれかの ID を書く）")
             if p.get("status") is not None and s(p.get("status")) not in STATUS:
@@ -392,7 +406,9 @@ def check(repo, release: str | None = None) -> list[tuple[str, str, str, str]]:
                 add(msg)
         # FA3
         add3 = lambda msg: out.append(("warn", "FA3", fn_at, f"{head}の{msg}"))  # noqa: E731
-        rows = a.checks_of(fid)
+        rows, line = a.checks_of(fid), next((f for f in a.m.items("functions") if s(f.get("id")) == fid), {})
+        if msg := _dropped(line.get("principle_checks"), "principle_checks", "principle と scenarios・units"):
+            add3(msg)
         for n in sorted({n for n in nums if n}):
             if not any(_number(c.get("principle")) == n and (as_list(c.get("scenarios")) or as_list(c.get("units"))) for c in rows):
                 add3(f"原則 {n} に確かめ方が無い（principle_checks に、シナリオの名前 scenarios か単体テスト units を 1 つ以上書く）")

@@ -283,3 +283,20 @@ def test_中の表の見出しの線を消すと_線の検査が鳴る(tmp_path)
     ws.cell(r, 2).border = Border()
     ws.cell(r - 1, 2).border = Border()
     assert DL.line_gaps(ws, "受注.xlsx")
+
+
+@pytest.mark.parametrize("color", ["00FF0000", "00D3DAE0"], ids=["決めに無い色", "行の間の色"])
+def test_中の表の見出しの線の色を変えると_線の検査が鳴る(tmp_path, color):
+    """どちらの色でもよいのは、機能の見出しのすぐ下に中の表の見出しが来たときだけ。"""
+    from copy import copy
+
+    from openpyxl.styles import Side
+    ws = sheet(book(project(tmp_path)))
+    r = next(r for r in range(5, ws.max_row + 1) if ws.cell(r, 2).value == "番号")
+    assert DL.line_gaps(ws, "受注.xlsx") == []
+    for row, edge in ((r, "top"), (r - 1, "bottom")):   # 隣り合う 2 つの升の、同じ線
+        for col in range(2, 6):
+            b = copy(ws.cell(row, col).border)
+            setattr(b, edge, Side(style="thin", color=color))
+            ws.cell(row, col).border = b
+    assert any("色が違う" in why for _, why in DL.line_gaps(ws, "受注.xlsx"))

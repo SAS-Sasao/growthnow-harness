@@ -3079,7 +3079,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">615</td>
 <td data-label="確かめたこと"><div class="cw xl">道具と試験の時間の多くが、同じ原本の読み直しだった。試しの案件で、1 回の実行に <code class="nw">spec_check</code> は 1,686 回、<code class="nw">render</code> は 3,109 回 YAML を読み（別々の中身は 300 本ほど）、プロファイルでは時間の 58% と 78% を占めた</div></td>
-<td data-label="未確認・案"><div class="cw xl">一部済み（未リリース）: <code class="nw">tools/source_yaml.py</code> が、同じ中身を 1 回の実行で 1 回だけ組み立てる。CI の組の目安の秒も取り直した。残り: <code class="nw">test_migrate.py</code> 1 本が CI の 1 組を占め、組を増やしても速くならない（試験の単位で分けるか、試験を速くする）、<code class="nw">render</code> が変わっていない冊も作り直す分、できた HTML を 3 つの検査（社内の値・客先向けの語・取り決めの露出）が別々に読み直す分、道具を別のプロセスで起こすたびの最初の読み込み、試験が同じ成果物を何度も作る分、壊し試験で回す範囲の選び方</div></td>
+<td data-label="未確認・案"><div class="cw xl">一部済み（未リリース）: <code class="nw">tools/source_yaml.py</code> が、同じ中身を 1 回の実行で 1 回だけ組み立てる。CI の組の目安の秒も取り直した。移し替えの試験は、同じ空の台帳を 1 回だけ作る形にした。<code class="nw">render</code> は、Excel の体裁の探し方と構成図の線引きの繰り返しをやめ、冊ごとに並べて作る（<code class="nw">tools/book_pool.py</code>）。変わった原本に関わる冊だけを作る形は見送った: 並べた後の短縮の見込みは経過で 40〜50 秒で、冊が頼りにしている物（まとめて読む原本・共有の名前の表・ファイルの有無）を 1 つでも取りこぼすと、古い冊が黙って残るため。残り: <code class="nw">render</code> の終わりの処理（633）、できた HTML を 3 つの検査（社内の値・客先向けの語・取り決めの露出）が別々に読み直す分、道具を別のプロセスで起こすたびの最初の読み込み、試験が同じ成果物を何度も作る分、壊し試験で回す範囲の選び方</div></td>
 </tr>
 <tr>
 <td data-label="番号">282</td>
@@ -3647,6 +3647,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">614</td>
 <td data-label="中身"><div class="cw xl">アプリの画面で検査に無い物: 見本を人が触って合意した記録・ログインと戻るとメニューの置き場所・キーだけの操作</div></td>
 <td data-label="状態・案"><div class="cw xl">未着手。合意は決定の記録の番号を画面の原本から指させ、無ければ知らせる。置き場所とキーの操作は、画面の試験で見る</div></td>
+</tr>
+<tr>
+<td data-label="番号">633</td>
+<td data-label="中身"><div class="cw xl">成果物の作り直し（<code class="nw">render</code>）で、冊を作った後の処理が 1 本のまま残る。試しの案件で、空の出力先に作る回は CPU で約 60 秒、ふだんの作り直しは約 38 秒だった（各 1 回）</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。次の順に縮める。(1) 空のレビュー指摘表 56 冊（約 38 秒。初めて作る回だけ）を、冊と同じ部品（<code class="nw">tools/book_pool.py</code>）で並べる。(2) 内部の問合せの ID を隠す処理（5〜8 秒）と刻印（4〜5 秒）を、冊を作る処理の中で済ませる。(3) 案件概要の図（11〜16 秒。ほぼ構成図の線引き）を、ほかの冊と同時に作る。見送り: 台帳がある回に 56 冊を開いて前の形かを見る約 6 秒を省く形は、古い雛形を見落とすおそれがある</div></td>
 </tr>
 </tbody>
 </table>

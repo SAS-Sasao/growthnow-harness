@@ -262,8 +262,14 @@ def test_客先向けの見積は工程ごとの金額と前提だけ_人日と�
     for k in ("rates", "work_days", "calculated", "items", "reserves", "gap_reasons"):
         assert estimate.customer_parts(k, est.get(k), est, plan) == []         # 社内だけの節は出さない
     assert estimate.customer_parts("costs", [], est, plan) is None             # 費用はほかの組み立てに任せる
-    text = estimate.parts_html(estimate.customer_parts("method", est["method"], est, plan), html.escape)
-    assert "要件定義" in text and "600,000 円" in text and "1,200,000 円" in text   # 工程ごとの金額（設計は 20 人日 × 60,000）
+    parts = estimate.customer_parts("method", est["method"], est, plan)
+    head, rows = next((p[1], p[2]) for p in parts if p[0] == "table")
+    assert head[:2] == ["工程", "金額（千円）"]                                 # 金額は千円。升は数だけ
+    amounts = {r[0]: r[1] for r in rows}
+    assert (amounts["要件定義"], amounts["設計"], amounts["合計（税抜）"]) == ("600", "1,200", "1,800")   # 設計は 20 人日 × 60,000
+    assert sum(r["amount"] or 0 for r in estimate.plan_by_phase(est, plan)) == 1_800_000      # 円の計算は変えない（千円にするのは表示だけ）
+    text = estimate.parts_html(parts, html.escape)
+    assert "金額（千円）" in text
     assert "1 件" in text                                                       # 金額が未定の作業
     assert "人日" not in text and "60,000" not in text and "単価" not in text   # 人日と 1 人日の単価を出さない
     assert "SE の単価" not in text and "保守は含めない" in text and "見積に含めないもの" in text

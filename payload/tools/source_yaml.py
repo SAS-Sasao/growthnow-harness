@@ -14,6 +14,8 @@ YAML 1.2 では `no`・`yes`・`on`・`off` は文字なので、ここではキ
 """
 from __future__ import annotations
 
+import collections
+import pickle
 import re
 
 import yaml as _yaml
@@ -47,8 +49,27 @@ else:   # libyaml の無い環境
     CSafeLoader = SafeLoader
 
 
+KEEP_CHARS = 64_000_000   # 覚えておく原本の量（字数の合計）。試しの案件は YAML 300 本あまりで、これより 1 桁小さい
+_KEPT: collections.OrderedDict[str, bytes] = collections.OrderedDict()   # 原本の中身 → 読んだ結果（pickle）
+
+
 def safe_load(stream):
-    return load(stream, Loader=SafeLoader)
+    """同じ中身は 1 回の実行で 1 回だけ組み立てる（検査は同じ原本を何度も読み、時間の 6 割が読み直しだった）。
+    - 鍵はパスや時刻でなく中身そのもの。書き換えたファイルに、前の結果が返ることはない
+    - 覚えるのは pickle の形で、返すのは毎回新しい物。呼び手が書き換えても、ほかの呼び手には見えない
+    - 誤りは覚えない。読めない原本は、毎回同じ文の誤りになる"""
+    if not isinstance(stream, str):
+        return load(stream, Loader=SafeLoader)
+    kept = _KEPT.get(stream)
+    if kept is not None:
+        _KEPT.move_to_end(stream)
+        return pickle.loads(kept)   # noqa: S301（この関数が作った物だけを読む）
+    data = load(stream, Loader=SafeLoader)
+    if len(stream) <= KEEP_CHARS:
+        _KEPT[stream] = pickle.dumps(data, pickle.HIGHEST_PROTOCOL)
+        while sum(map(len, _KEPT)) > KEEP_CHARS:
+            _KEPT.popitem(last=False)
+    return data
 
 
 # ---------------------------------------------------------------- 書き換わったキーを見つける

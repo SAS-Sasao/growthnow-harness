@@ -53,17 +53,24 @@ nav .makers a{color:var(--muted)}
 nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
-/* トップ頁の入口 */
-.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
-.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
-.pages a{font-weight:700;text-decoration:none}
-.pages a:hover{text-decoration:underline}
-.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
-.steps .entry{display:block;font-size:1.125rem;font-weight:700}
-.steps a.entry{text-decoration:none}
-.steps a.entry:hover{text-decoration:underline}
-.steps .pages{margin:.25rem 0 0}
-.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
 main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
 main:focus{outline:none}
@@ -93,6 +100,11 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
 .steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 .steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -103,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -122,7 +135,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 nav{max-height:none;overflow:visible}
 nav .home{display:none}
 nav a{padding-top:.45rem;padding-bottom:.45rem}
-.pages li{grid-template-columns:minmax(0,1fr)}
 /* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
 .js{scroll-padding-top:4rem}
 .js .side{position:sticky;top:0;z-index:20}
@@ -146,11 +158,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -393,7 +405,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="#">7</td>
-<td data-label="どこで・誰が">GitHub・PM と業務の担当</td>
+<td data-label="どこで・誰が">GitHub・設計の担当・PM・業務の担当</td>
 <td data-label="何をする"><div class="cw xl"><strong><a href="./guide-design.html#s-仕様書の承認と凍結">人が承認する</a></strong>: 設計を承認し、仕様書を凍結する（実装が読む版を固定する。タグ <code class="nw">spec/vN</code>）。越えるまで実装は始まらない</div></td>
 <td data-label="コマンド"><div class="cw">Actions の <code class="nw">spec-release</code></div></td>
 </tr>
@@ -642,7 +654,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
-<li>アプリの設定は、案件のリポジトリで <code>uv run python tools/publish_keys.py</code> を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない</li>
+<li>アプリの設定は、案件のリポジトリで <code>uv run python tools/publish_keys.py --target poc</code>（AWS は <code class="nw">--target aws</code>）を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない</li>
+<li>上のコマンドは、environment の secret と変数がそろっているかを見ない。GitHub の設定の画面で、表の名前と比べる</li>
 <li>承認する人を置けるかは、GitHub のプランと公開範囲で違う。設定の手順と、置けないときの代わりは、案件の <code class="nw">.claude/HARNESS.md</code> の「脅威の見方」にある</li>
 </ul>
 </div>
@@ -726,29 +739,29 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene">場面: 案件のリポジトリができた。ここからの作業は、すべて案件のリポジトリのチームで行う。</p>
 <h3 id="s-初めて回すとき-設計の承認まで">初めて回すとき（設計の承認まで）</h3>
 <p>上から順に打つ。先に、RFP などの入力のファイルを用意しておく（初回は、入力が無いと止まる）。</p>
-<p><strong>1. 案件のリポジトリを開く</strong>（clone した直後に 1 回）</p>
+<p class="step"><span class="no">1</span><strong>案件のリポジトリを開く</strong>（clone した直後に 1 回）</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="cd ~/{name}">cd ~/<span class="ph">{name}</span></span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="uv run playwright install chromium">uv run playwright install chromium</span><span class="ln cmd" data-text="claude plugin install frontend-design@claude-plugins-official --scope project">claude plugin install frontend-design@claude-plugins-official --scope project</span><span class="ln cmd" data-text="claude --model opus">claude --model opus</span></code></pre></figure>
 
 <p><code class="nw">claude</code> が開いたら、フォルダを信頼するかの確認で「信頼する」を選ぶ。選ばないと、設定の許可が効かない。</p>
-<p><strong>2. 要件定義まで回す</strong>（PJ 管理チームから始まる）</p>
+<p class="step"><span class="no">2</span><strong>要件定義まで回す</strong>（PJ 管理チームから始まる）</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 初回 --until req --input {RFP のパス} --limit 180">/pj --mode 初回 --until req --input {RFP のパス} --limit 180</span></code></pre></figure>
 
 <p><code class="nw">--limit</code> は上限の時間（分）である。付けないと、始めに聞かれる。移行のある案件では、現行のソースの一式の場所（<code class="nw">..</code> を含まない絶対パス）も要る。場所が分からないと、マイグレーションチームは後に回る。</p>
 <p>チームごとに出るドラフトの PR を読む。直したい所は <code class="cc nw">/doc-talk</code> で話して直し、よければマージする。見る所は<a href="./guide-req.html#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認">要件定義の確かめ</a>にある。</p>
-<p><strong>3. 設計を回す</strong></p>
+<p class="step"><span class="no">3</span><strong>設計を回す</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="進めて">進めて</span></code></pre></figure>
 
 <p>案件リードが、要件定義がそろったかを確かめ、WBS に設計から後の仮の行を作り、設計チームを呼ぶ。足りない物があれば、設計は始まらず、先に要件定義を直す。仮の行の日付と担当を頼まれたら、割り振る。終わったら、<a href="./guide-design.html#s-設計">設計</a>のドラフトの PR を読む。まだマージしない。</p>
-<p><strong>4. 設計を承認する</strong>（仕様書を凍結する）</p>
+<p class="step"><span class="no">4</span><strong>設計を承認する</strong>（仕様書を凍結する）</p>
 <p>設計の PR のブランチで承認の検査を回し、エラーを 0 件にする。通ったら、記録を同じ PR に足してからマージする。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（設計の PR のブランチ））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（設計の PR のブランチ）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec">uv run python tools/spec_check.py --release spec</span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --record-gate spec/v1">uv run python tools/spec_check.py --release spec --record-gate spec/v1</span><span class="ln cmd" data-text="git add docs/00-project/gate-log.yaml">git add docs/00-project/gate-log.yaml</span><span class="ln cmd" data-text="git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;">git commit -m &quot;docs: 設計の承認の記録（spec/v1）&quot;</span><span class="ln cmd" data-text="git push origin HEAD">git push origin HEAD</span></code></pre></figure>
 
 <p>PR の「Files changed」に <code>docs/00-project/gate-log.yaml</code> があることを見る。無いままマージすると、承認の記録が <code class="nw">main</code> に入らない。あれば「Ready for review」を押し、マージする。</p>
 <p>記録を足した後に設計を直したら、検査からやり直す。</p>
-<p>PM と業務の担当が承認したら、Actions の <code class="nw">spec-release</code> を動かす。検査に通っただけでは、承認ではない。タグ <code class="nw">spec/v1</code> が付けば、設計の承認は終わりである。</p>
+<p>設計の担当、PM と業務の担当が承認したら、Actions の <code class="nw">spec-release</code> を動かす。検査に通っただけでは、承認ではない。タグ <code class="nw">spec/v1</code> が付けば、設計の承認は終わりである。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1</span><span class="ln cmd" data-text="gh run list --workflow spec-release --limit 1">gh run list --workflow spec-release --limit 1</span></code></pre></figure>
 
-<p>エラーの直し方と、一部だけ先に凍結する形は<a href="./guide-design.html#s-仕様書の承認と凍結">仕様書の承認と凍結</a>、この先は<a href="./guide-build.html">実装</a>にある。</p>
+<p>エラーの直し方と、一部だけ先に凍結する形は<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">実行手順書</a>、この先は<a href="./guide-build.html">実装</a>にある。</p>
 <h3 id="s-2-回目から">2 回目から</h3>
 <div class="steps">
 <ol>

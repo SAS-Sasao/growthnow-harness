@@ -5,7 +5,7 @@
     uv run python bin/guide_figs.py --check    # 図が台本の出力と同じかと、重なり・実物に無い名前を見る（書かない）
 
 決まり（どの図も同じ。tests/harness/test_guide_figs.py が見る）:
-- 1 枚に芯を 1 つ。幅 1054・高さ 560 以内（ノートパソコンの 1 画面に入る）
+- 1 枚に芯を 1 つ。幅 1054・高さ 560 以内（ノートパソコンの 1 画面に入る）。狭い画面で替わる縦の図は、名前を -narrow で終え、幅 350
 - 緑の枠 = 人が決める所、実線 = 進む、破線 = 直して戻る。ほかの色分けをしない
 - 技術はアイコンで示す（payload/templates/icons の写し。出典は docs/img/NOTICE.md）
 - 今あるものだけを描く。版・日付・件数・「予定」は書かない。hooks と道具の一覧は頁の表が持つ
@@ -38,6 +38,11 @@ CSS = """svg{--bg:#fff;--band:#f1f4f8;--box:#fff;--t:#1b2430;--m:#55606e;--ln:#5
 text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;fill:var(--t)}
 .m{fill:var(--m)}.b{font-weight:700}.l{fill:none;stroke:var(--ln);stroke-width:1.8;stroke-linejoin:round}.d{stroke-dasharray:6 4}
 .box{fill:var(--box);stroke:var(--bd);stroke-width:1.4}.hum{fill:var(--hb);stroke:var(--h);stroke-width:2}.band{fill:var(--band)}.p{fill:none;stroke:var(--h);stroke-width:2;stroke-linecap:round}"""
+# 箱が頁へのリンクになる図にだけ足す（字の色は頁のリンクと同じ）
+LINK_CSS = """
+svg{--a:#1f5c7a}
+@media (prefers-color-scheme:dark){svg{--a:#8cc0dd}}
+a{outline:none}a .b{fill:var(--a)}a:hover .box,a:focus-visible .box{stroke:var(--a);stroke-width:3}"""
 
 
 # ---------------------------------------------------------------- 描く部品
@@ -106,6 +111,20 @@ class Fig:
             self.text(cx, ty + 18 + i * 17, t, 12, "m", "middle")
         self.raw("</g>")
 
+    def page(self, stem, x, y, w, h, name, subs=(), size=14, why="") -> None:
+        """手引きの頁の箱。箱の全体がその頁へのリンクになる（字の色は頁のリンクと同じ）。"""
+        label = "。".join(t for t in (name, why or "".join(subs)) if t)   # 読み上げで、頁の名前と、どんなときに読むかが分かる
+        self.raw(f'<a href="./{stem}.html" aria-label="{escape(label)}">')
+        self.box(x, y, w, h, name, subs, size=size)
+        self.raw("</a>")
+
+    def who(self, x, y, w, name, subs=()) -> None:
+        """読む人。押せる箱と見分けられるように、枠を描かない。"""
+        self.icon("人", x + w / 2 - 13, y, 26)
+        self.text(x + w / 2, y + 43, name, 14, "b", "middle")
+        for i, t in enumerate(subs):
+            self.text(x + w / 2, y + 61 + i * 17, t, 12, "m", "middle")
+
     def legend(self, y, x=14) -> None:
         self.raw(f'<rect class="hum" x="{x}" y="{y-11}" width="26" height="14" rx="3"/>')
         self.text(x + 33, y, "人が決める所", 12, "m")
@@ -115,8 +134,10 @@ class Fig:
         self.text(x + 258, y, "直して戻る", 12, "m")
 
     def svg(self) -> str:
-        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" width="{self.w}" height="{self.h}" role="img" aria-label="{escape(self.title)}">\n'
-                f"<title>{escape(self.title)}</title><desc>{escape(self.desc)}</desc>\n<style>{CSS}</style>\n"
+        linked = any(p.startswith("<a ") for p in self.parts)
+        role = "group" if linked else "img"   # img にすると、中のリンクが読み上げから消える
+        return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {self.w} {self.h}" width="{self.w}" height="{self.h}" role="{role}" aria-label="{escape(self.title)}">\n'
+                f"<title>{escape(self.title)}</title><desc>{escape(self.desc)}</desc>\n<style>{CSS}{LINK_CSS if linked else ""}</style>\n"
                 '<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ln)"/></marker></defs>\n'
                 f'<rect width="{self.w}" height="{self.h}" style="fill:var(--bg)"/>\n' + "\n".join(self.parts) + "\n</svg>\n")
 
@@ -621,6 +642,95 @@ def infra() -> Fig:
     f.legend(459)
     return f
 
+# ---------------------------------------------------------------- 手引きの入口
+TEAM_PAGES = (("guide-pj", "PJ 管理", "取り決め・計画・見積"), ("guide-migration", "マイグレーション", "移行のある案件だけ"), ("guide-req", "要件定義", "要件定義書一式"),
+              ("guide-design", "設計", "設計書・テストの仕様"), ("guide-build", "実装", "コード・エビデンス"), ("guide-infra", "インフラ", "環境と反映"))
+NEEDS = ((("次に何をするか", "知りたい"), "guide-lead", "案件リード"), (("止まった・", "エラーが出た"), "guide-ops", "同期・困ったとき"), (("PC を閉じて", "続けたい"), "guide-cloud", "クラウドで動かす"),
+         (("成果物の列や形を", "知りたい"), "deliverable-specs", "成果物の形"), (("空の見本が", "ほしい"), "templates", "雛形集"), (("文の書き方を", "そろえたい"), "rules", "書き方の決まり"))
+MAKER_PAGES = (("harness-design", "ハーネスの設計", "仕組みの全体を知る"), ("lessons", "知見集", "前の失敗を避ける"), ("backlog", "後でやること", "残りの作業を見る"), ("owner-decisions", "決定の一覧", "決めることを見る"))
+ENTRY = ("どの頁から読むか", "初めて使う人は、はじめに、実行手順書、担当するチームの頁の順に読む。案件を回している人は、用事から頁を引き、読んだら作業に戻る。汎用版を直す人とオーナーの頁は分けてある。箱を押すとその頁が開く。")
+
+
+def entry() -> Fig:
+    """横長の図。読む道は 1 本で、入る所が人で違う。"""
+    f = Fig(1054, 520, *ENTRY)
+    f.band(0, 0, 1054, 412)
+    f.band(0, 424, 1054, 96)
+    # 上の道: 初めての人が読む順
+    f.who(14, 34, 140, "初めて使う人", ["左から順に読む"])
+    f.page("guide-start", 190, 38, 170, 76, "はじめに", ["仕組みと準備、", "案件の作り方"], size=16)
+    f.page("runbook", 396, 38, 170, 76, "実行手順書", ["場面ごとに、", "打つ物と確かめる物"], size=16)
+    f.frame(602, 12, 440, 128)
+    f.text(822, 31, "担当するチームの頁", 14, "b", "middle")
+    for i, (stem, name, sub) in enumerate(TEAM_PAGES):
+        f.page(stem, 610 + (i % 3) * 143, 40 + (i // 3) * 49, 138, 43, name, [sub], size=13)
+    f.line([(148, 76), (189, 76)])
+    f.line([(360, 76), (395, 76)])
+    f.line([(566, 76), (601, 76)])
+    # 下の道: 回している人が、用事から引く
+    f.line([(84, 122), (84, 193)])
+    f.text(94, 163, "案件が動いたら", 12, "m")
+    f.who(14, 200, 140, "案件を回している人", ["用事から頁を引く"])
+    f.line([(160, 232), (822, 232), (822, 141)])
+    f.line([(481, 232), (481, 115)])
+    f.text(491, 184, "打つ物を", 13)
+    f.text(491, 201, "知りたい", 13)
+    f.text(832, 184, "担当の工程を", 13)
+    f.text(832, 201, "詳しく知りたい", 13)
+    for i, (need, stem, name) in enumerate(NEEDS):
+        x = 190 + i * 143
+        c = x + 14
+        f.line([(c, 232), (c, 321)] if i < 5 else [(812, 232), (c, 232), (c, 321)])
+        for k, t in enumerate(need):
+            f.text(c + 9, 266 + k * 18, t, 13)
+        f.page(stem, x, 322, 134, 44, name, size=14, why="".join(need))
+        f.line([(x + 67, 366), (x + 67, 390)], arrow=False)
+    f.line([(190 + 5 * 143 + 67, 390), (84, 390), (84, 284)])
+    f.text(94, 338, "読んだら", 12, "m")
+    f.text(94, 355, "作業に戻る", 12, "m")
+    # 汎用版の側
+    f.who(14, 432, 140, "汎用版を直す人", ["とオーナー"])
+    f.line([(148, 472), (189, 472)])
+    for i, (stem, name, sub) in enumerate(MAKER_PAGES):
+        f.page(stem, 190 + i * 215, 442, 205, 60, name, [sub], size=14)
+    return f
+
+
+def entry_narrow() -> Fig:
+    """同じ中身を縦に組んだ図。狭い画面で、箱が指で押せる大きさになる。"""
+    f = Fig(350, 1010, *ENTRY)
+    f.band(0, 0, 350, 340)
+    f.icon("人", 12, 10, 24)
+    f.text(44, 28, "初めて使う人", 15, "b")
+    f.text(150, 28, "上から順に読む", 12, "m")
+    f.page("guide-start", 12, 44, 326, 52, "はじめに", ["仕組みと準備、案件の作り方"], size=15)
+    f.line([(175, 96), (175, 113)])
+    f.page("runbook", 12, 114, 326, 52, "実行手順書", ["場面ごとに、打つ物と確かめる物"], size=15)
+    f.line([(175, 166), (175, 189)])
+    f.text(12, 184, "担当するチームの頁", 13, "b")
+    for i, (stem, name, sub) in enumerate(TEAM_PAGES):
+        f.page(stem, 12 + (i % 2) * 166, 192 + (i // 2) * 48, 160, 44, name, [sub], size=13)
+    f.band(0, 350, 350, 470)
+    f.icon("人", 12, 360, 24)
+    f.text(44, 378, "案件を回している人", 15, "b")
+    f.text(196, 378, "用事から頁を引く", 12, "m")
+    rows = ((("打つ物を", "知りたい"), "runbook", "実行手順書"), *NEEDS)
+    for i, (need, stem, name) in enumerate(rows):
+        y = 394 + i * 52
+        for k, t in enumerate(need):
+            f.text(12, y + 20 + k * 17, t, 13)
+        f.line([(126, y + 23), (161, y + 23)])
+        f.page(stem, 162, y, 176, 46, name, size=14, why="".join(need))
+    f.text(12, 783, "読んだら作業に戻る。", 12, "m")
+    f.text(12, 801, "担当の工程は、上のチームの頁で詳しく分かる。", 12, "m")
+    f.band(0, 830, 350, 180)
+    f.icon("人", 12, 842, 24)
+    f.text(44, 860, "汎用版を直す人・オーナー", 15, "b")
+    for i, (stem, name, sub) in enumerate(MAKER_PAGES):
+        f.page(stem, 12 + (i % 2) * 166, 880 + (i // 2) * 60, 160, 54, name, [sub], size=13)
+    return f
+
+
 
 FIGS = {
     "harness-overview": overview,
@@ -632,6 +742,8 @@ FIGS = {
     "team-build": build_team,
     "team-infra": infra,
     "team-lead": lead,
+    "guide-entry": entry,
+    "guide-entry-narrow": entry_narrow,
 }
 
 
@@ -698,7 +810,9 @@ def _problems(root, table) -> list[str]:
     def walk(el, owner):
         for c in el:
             t, cls = tag(c), c.get("class", "")
-            if t == "g" and cls == "bx":
+            if t == "a":
+                walk(c, owner)
+            elif t == "g" and cls == "bx":
                 r = next(k for k in c if tag(k) == "rect")
                 boxes.append((c.get("data-n"), rect(r)))
                 walk(c, boxes[-1])

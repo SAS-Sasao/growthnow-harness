@@ -91,6 +91,12 @@ def test_テストを飛ばすのは_md_と_docs_だけを変えたとき(paths,
     assert ci_changes.docs_only(paths) is expected
 
 
+@pytest.mark.parametrize("path", ["docs/index.html", "docs/img/guide-entry.svg", "docs/img/guide-entry-narrow.svg"])
+def test_入口の頁と図だけの変更でも_画面の試験を回す(path):
+    """文書だけの変更では html の job が飛び、図が 1 画面目から外れても緑のままになる。"""
+    assert not ci_changes.docs_only([path])
+
+
 @pytest.mark.parametrize("path", ["CLAUDE.md", ".claude/skills/new-project/SKILL.md",
                                   ".claude/skills/sync-projects/SKILL.md", "docs/zz-probe.md"])
 def test_CLAUDE_md_や_Skill_や_docs_だけを変えても根のテストは回る(path):

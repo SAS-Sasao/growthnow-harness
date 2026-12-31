@@ -283,6 +283,24 @@ def test_凍結の後に_main_へ入った原則を_枝で黙って消したら�
     assert "原則 3" in m and "origin/main" in m and "黙って" in m
 
 
+@pytest.mark.parametrize("tag", [None, "spec/v2"], ids=["main に入った", "次の凍結まで済んだ"])
+def test_取り込みの遅れた枝では_main_に後から入った原則を_消えたと言わない(tmp_path, tag):
+    root = project(tmp_path)
+    freeze(root)
+    for rel, pair in THIRD.items():
+        edit(root, rel, pair)
+    git(root, "commit", "-qam", "main に入れた")
+    if tag:
+        freeze(root, tag)
+    on_main(root)
+    git(root, "switch", "-q", "-c", "work", "spec/v1")
+    assert found(root) == []
+    edit(root, FR, (P2, ""))   # 枝を切った所にあった原則を消したときは、今までどおり出す
+    edit(root, FN, (C2, ""))
+    (m,) = msgs(root, "FA2")
+    assert "原則 2" in m and "黙って" in m
+
+
 # ---------------------------------------------------------------- FA3: 確かめ方
 @pytest.mark.parametrize("pairs,word", [
     ([(C2, "")], "原則 2"),                                                           # 確かめ方の行が無い

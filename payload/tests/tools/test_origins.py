@@ -119,6 +119,19 @@ def test_項目の列は全部の行に書き_2_行目からは薄い字_紙は�
     assert DL.line_gaps(ws) == []
 
 
+def test_出典の表は_見本と同じ大きさで紙に出る(tmp_path):
+    """了承した見本は、1 単位 = 7px の本で列の幅 15・27・21・12・64・22、余白 左右 0.5・上 0.55・下 0.8、下に「頁 / 全頁」。
+    本の標準の字（10pt）は 1 単位が 10px なので、同じ数を置くと紙が 1.4 倍に広がり、字が 0.6 倍に縮んで読めない。紙の上の幅（画素）で見る。"""
+    import doc_layout as DL
+    ws = _requirements_sheet(tmp_path)
+    digit = max(1, round(DL.DIGIT_EM * ws.parent._fonts[0].sz * 96 / 72))
+    widths = DL.col_widths(ws)
+    assert [widths[c] * digit for c in range(1, 7)] == pytest.approx([w * 7 for w in (15, 27, 21, 12, 64, 22)], abs=digit / 2)
+    m = ws.page_margins
+    assert (m.left, m.right, m.top, m.bottom) == (0.5, 0.5, 0.55, 0.8)
+    assert ws.oddFooter.center.text == "&P / &N"
+
+
 def test_表の無い本の出典は_今までどおり縦の_3_行():
     openpyxl = pytest.importorskip("openpyxl")
     import render_forms

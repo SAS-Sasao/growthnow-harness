@@ -553,7 +553,9 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
                     continue
                 if key == "costs":
                     val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない
+            note = None
             if key == "costs" and isinstance(val, list):
+                note = estimate.monthly_note(val)
                 val = estimate.costs_shown(val)   # 費用の金額は千円
             with h["file_labels"](rel):   # no・yes などの見出しは原本の種類ごとに違う（render.FILE_LABELS）
                 els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
@@ -561,6 +563,8 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
                     els += _rows_table(doc, val, h)
                 else:
                     els.append(_note(doc, h["text_of"](val)))
+            if note:
+                els.append(_note(doc, note))
     return els
 
 

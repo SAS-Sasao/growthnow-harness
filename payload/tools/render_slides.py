@@ -5466,17 +5466,27 @@ def r_table(deck, root, sec):
     items = select_items(root, sec)
     cols = sec["columns"]
     def cell(c, it):
-        v = ref_cell(deck, c, _get(it, c["key"])) or value_text(c["key"], _get(it, c["key"])) or \
+        return ref_cell(deck, c, _get(it, c["key"])) or value_text(c["key"], _get(it, c["key"])) or \
             fmt_cell(_get(it, c["key"]) if c["key"] in ("id", ".") or c.get("raw") else named(_get(it, c["key"])), c.get("kind"))
-        return EST.sen_text(v) if c.get("money") == "千円" else v   # 原本の文の金額（「約 18 万円」）は、列名の単位の数にする
     all_rows = [[cell(c, it) for c in cols] for it in items]
+    labels, note = [c["label"] for c in cols], sec.get("note")
+    for j, c in enumerate(cols):   # 原本の文の金額（「約 18 万円」）は、列名の単位の数にする。読み切れない値があれば原文のまま
+        if c.get("money") != "千円":
+            continue
+        in_sen, got, lost = EST.monthly_column([_get(it, c["key"]) for it in items], [it.get("item") or it.get("id") or "" for it in items])
+        for row, v in zip(all_rows, got):
+            row[j] = v
+        if not in_sen:
+            labels[j] = labels[j].replace("（千円）", "")
+        if lost:
+            note = "。".join(x for x in (note, lost) if x)
     rows = all_rows[: sec["limit"]] if sec.get("limit") else all_rows
     idx = next((i for i, c in enumerate(cols) if c["key"] == "id"), None)
     prefix = sec.get("cover_prefix")
     emph_of = lambda ch: {(ri, cj) for ri, r in enumerate(ch) for cj, v in enumerate(r) if isinstance(v, str) and v.startswith("TBD")}
     target = deck.appendix if sec.get("appendix") else None
     title = _fill_title(sec["title"], rows, len(all_rows), items)
-    args = (title, [c["label"] for c in cols], rows, [c.get("width", 1) for c in cols], [c.get("align", "l") for c in cols])
+    args = (title, labels, rows, [c.get("width", 1) for c in cols], [c.get("align", "l") for c in cols])
     cov = (lambda ch: [f"{prefix}{r[idx]}" for r in ch]) if (prefix and idx is not None) else None
     if not rows and sec.get("if_none"):   # 0 件のときは空の表でなく、無いと書く
         args = args[:2] + ([[sec["if_none"] if i == 1 else "—" for i in range(len(cols))]],) + args[3:]
@@ -5485,7 +5495,7 @@ def r_table(deck, root, sec):
         target.append(args + (cov,))
         return
     paged_table(deck, *args[:2], args[2], args[3], args[4], covers_of=cov or (lambda ch: sec.get("covers", [])),
-                detail=sec.get("detail"), note=sec.get("note"), source=sec.get("source_label"), emph_of=emph_of)
+                detail=sec.get("detail"), note=note, source=sec.get("source_label"), emph_of=emph_of)
     if sec.get("limit") and len(all_rows) > len(rows) and sec.get("rest_title"):   # 上位だけ本編に出し、全件は付録へ
         deck.appendix.append((_fill_title(sec["rest_title"], all_rows, len(all_rows), items),) + args[1:2] + (all_rows,) + args[3:] + (cov,))
 

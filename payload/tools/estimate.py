@@ -356,23 +356,115 @@ def sum_note(groups: list[tuple[list, object]]) -> str | None:
     return MISMATCH_NOTE if off else None
 
 
-_SEN_TEXT = re.compile(r"(\d[\d,]*(?:\.\d+)?)(?:( ?[〜~\-–—] ?)(\d[\d,]*(?:\.\d+)?))? ?(億|千万|百万|万|千)? ?円(?![滑安])")
-_SEN_SCALE = {"億": 10 ** 8, "千万": 10 ** 7, "百万": 10 ** 6, "万": 10 ** 4, "千": 10 ** 3, None: 1}
+# 原本の自由な文の費用（インフラ設計の月額）の読み方。全部を読めた値だけを千円の数にする（読み違えると 1,000 倍や 10 倍の字になる）。
+_NUM = r"\d+(?:[,，]\d{3})*(?:[.．]\d+)?"
+_TERM = _NUM + r" ?(?:億|千万|百万|万|千)?"
+_AMT = rf"{_TERM}(?: ?{_TERM})*"                       # 「1 億 2,000 万」「1 万 5 千」は 1 つの額
+_RANGE = r" ?[〜～~\-–—―－] ?"
+_MONEY = re.compile(rf"(?:[¥￥] ?(?P<a1>{_AMT})(?:(?P<s1>{_RANGE})(?:[¥￥] ?)?(?P<b1>{_AMT}))?(?: ?円)?"
+                    rf"|(?P<a2>{_AMT})(?:(?P<s2>{_RANGE})(?P<b2>{_AMT}))? ?円(?![滑安高台]))")
+_SCALE = {"億": 10 ** 8, "千万": 10 ** 7, "百万": 10 ** 6, "万": 10 ** 4, "千": 10 ** 3, "": 1}
+_WIDE = str.maketrans("０１２３４５６７８９．", "0123456789.", ",，")
+_COUNTED = r"台|人|件|回|か月|ヶ月|カ月|ケ月|箇月|年|月|日|週|時|分|秒|%|％|本|個|枚|社|拠点|環境|ノード|段|割|倍|名|ゾーン|世代|つ|面|系|層|式|席|[A-Za-z]"
 
 
-def sen_text(text: str) -> str:
-    """原本の自由な文の費用（「約 18 万円」）を、千円の数だけにする（「約 180」。列名に千円を書く表で使う）。
-    1 千円に満たない額は小数で書く（0 にしない）。金額でない字はそのまま。"""
-    def one(x: str, scale: int) -> str:
-        v = Fraction(x.replace(",", "")) * scale / 1000
-        return f"{int(v):,}" if v >= 1 else f"{float(v):g}"
+def _amount(text: str) -> tuple[Fraction, list[int]] | None:
+    """1 つの額の円の値と、付いている単位の大きさの並び。単位の並びが大きい順でなければ読めない。"""
+    terms = re.findall(rf"({_NUM}) ?(億|千万|百万|万|千)?", text)
+    units = [_SCALE[u] for _, u in terms]
+    if any(a <= b for a, b in zip(units, units[1:])):
+        return None
+    return sum(Fraction(n.translate(_WIDE)) * k for (n, _), k in zip(terms, units)), units
+
+
+def _range(low: str, high: str | None) -> list[Fraction] | None:
+    """額か、範囲の 2 つの額（円）。「3〜5 万円」の 3 は後ろの単位を借りる。大小が合わなければ読めない。"""
+    a = _amount(low)
+    if a is None or high is None:
+        return None if a is None else [a[0]]
+    b = _amount(high)
+    if b is None:
+        return None
+    value = a[0]
+    if a[1] == [1] and b[1][0] > 1:
+        if value > Fraction(re.match(_NUM, high)[0].translate(_WIDE)):
+            return None
+        value *= b[1][0]
+    return [value, b[0]] if value <= b[0] else None
+
+
+def _sen_num(yen_: Fraction) -> str:
+    v = yen_ / 1000
+    return f"{int(v):,}" if v >= 1 or not v else f"{float(v):g}"   # 1 千円に満たない額は小数で書く（0 にしない）
+
+
+def _left_over(rest: str) -> bool:
+    """額として読めた所を除いた文に、金額らしい字が残っているか。台数などの数え方が付く数は金額にしない。"""
+    if re.search(r"[¥￥$＄]|ドル|USD|JPY|EUR|ユーロ|[\d数十百千万億何幾] ?円(?![滑安高])|[\d数十百何幾] ?[万億](?![一全人件回名台社本個])", rest):
+        return True
+    for m in re.finditer(_NUM, rest):
+        before, after = rest[:m.start()], rest[m.end():].lstrip(" ")
+        if not (re.search(r"(?:[A-Za-z][-.]?|第 ?)$", before) or re.match(_COUNTED, after) or re.match(r"[万億][一全人件回名台社本個]", after)):
+            return True
+    return False
+
+
+def read_monthly(value) -> tuple[str, list[int]] | None:
+    """原本の月額の値を (千円の列の字, 千円未満を切った円の額) にする。読み切れなければ None。空は「—」。"""
+    if value is None or str(value).strip() == "":
+        return "—", []
+    text = str(value)
+    found: list[Fraction] = []
+    bad = []
 
     def put(m) -> str:
-        scale = _SEN_SCALE[m[4]]
-        out = one(m[1], scale) + (m[2] + one(m[3], scale) if m[3] else "")
+        got = _range(m["a1"] or m["a2"], m["b1"] or m["b2"])
+        if got is None:
+            bad.append(m[0])
+            return m[0]
+        found.extend(got)
+        out = (m["s1"] or m["s2"] or "").join(_sen_num(v) for v in got)
         after = m.string[m.end():m.end() + 1]
         return out + (" " if re.match(r"[ぁ-んァ-ヶ一-龠A-Za-z]", after) else "")
-    return _SEN_TEXT.sub(put, str(text))
+    if re.fullmatch(rf"\s*{_NUM}\s*", text):   # 数だけの値は円
+        yen_ = Fraction(text.strip().translate(_WIDE))
+        found.append(yen_)
+        shown = _sen_num(yen_)
+    else:
+        shown = _MONEY.sub(put, text)
+        undecided = re.match(r"\s*(TBD|未定|未確定)", text)   # 決まっていないと書いた文は、金額の値ではない（中の説明はそのまま）
+        if bad or (not undecided and _left_over(_MONEY.sub("\x00", text))):
+            return None
+    return shown, [int(v) for v in found if v >= 1000 and v % 1000]
+
+
+def as_written(value) -> str:
+    """千円の列にできない表の字。原文のまま出し、数だけの値には単位を付ける。"""
+    if value is None or str(value).strip() == "":
+        return "—"
+    text = str(value).strip()
+    return f"{text} 円" if re.fullmatch(_NUM, text) and not text.translate(_WIDE).count(".") > 1 else text
+
+
+def monthly_column(values: list, names: list) -> tuple[bool, list[str], str | None]:
+    """月額の列: (千円の列にできるか, 升の字, 正確な円の注)。1 つでも読み切れない値があれば、列の全部を原文のままにする
+    （1 つの列に 2 つの単位を混ぜない）。"""
+    got = [read_monthly(v) for v in values]
+    if any(g is None for g in got):
+        return False, [as_written(f"{v:,}" if isinstance(v, (int, float)) else v) for v in values], None
+    return True, [g[0] for g in got], exact_note([(str(n), v) for n, g in zip(names, got) for v in g[1]])
+
+
+def sen_text(text) -> str:
+    """原本の費用の文 1 つを、千円の数にする（「約 18 万円」→「約 180」）。読み切れないものは原文のまま。"""
+    got = read_monthly(text)
+    return got[0] if got else as_written(text)
+
+
+def monthly_note(rows: list) -> str | None:
+    """費用の一覧の月額の列の、千円未満を切った正確な円の注。"""
+    hit = [c for c in rows or [] if isinstance(c, dict) and "monthly" in c]
+    return monthly_column([c["monthly"] for c in hit], [c.get("item") or c.get("id") or "" for c in hit])[2] if hit else None
 
 
 def price_in_sen(rows: list) -> bool:
@@ -388,6 +480,9 @@ def costs_shown(rows: list) -> list:
     usd = any(isinstance(c, dict) and c.get("currency") == "USD" for c in rows or [])   # ドルの行がある表は、升に単位を書く
 
     short = price_in_sen(rows)
+    months = [c["monthly"] for c in rows or [] if isinstance(c, dict) and "monthly" in c]
+    in_sen, cells, _ = monthly_column(months, [""] * len(months))
+    cells = iter(cells)
 
     def one(c):
         if not isinstance(c, dict):
@@ -403,7 +498,7 @@ def costs_shown(rows: list) -> list:
             elif k == "amount" and c.get("currency") != "USD" and num(v) is not None:
                 out[k] = sen_yen(num(v))
             elif k == "monthly":
-                out["monthly_sen"] = sen_text(v)
+                out["monthly_sen" if in_sen else "monthly"] = next(cells)
             else:
                 out[k] = v
         return out

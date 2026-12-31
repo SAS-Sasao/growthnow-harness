@@ -1552,7 +1552,9 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
                 continue
             if key == "costs":
                 val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない（単価が単金になる）
+        note = None
         if key == "costs" and isinstance(val, list):
+            note = estimate.monthly_note(val)
             val = estimate.costs_shown(val)   # 費用の金額は千円
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
@@ -1565,6 +1567,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
             out.append(label + ((paragraphs(val) if key in PARA_KEYS else prose(val)) if prose_mode(key, val, part, doc) else table(val)))
         else:
             out.append(label + f'<div class="val">{cell(val)}</div>')
+        if note:
+            out.append(f'<p class="note">{esc(note)}</p>')
     return "".join(out)
 
 

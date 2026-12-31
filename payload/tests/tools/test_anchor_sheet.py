@@ -14,7 +14,7 @@ import pytest
 import render
 import visual_check as V
 import yaml
-from anchor_case import FR, project
+from anchor_case import BR, FR, project
 from openpyxl import load_workbook
 
 HEADS = ["支える作業", "誰が", "いつ", "何のために", "処理の概要", "守る原則", "決まり", "例外", "入力", "出力", "業務ルール",
@@ -129,11 +129,10 @@ def test_改行の決まりに合い_見た目の検査が鳴らない(tmp_path)
     assert DL.line_gaps(ws, p.name) == []
     gated = V.gated_cells(ws, p.name, {(c.row, c.column): c.value for row in ws.iter_rows() for c in row if c.value is not None})
     assert len(gated) > 50   # 改行の検査の対象に入っている（鳴らないのが、見ていないためではない）
-    out = {ws.cell(c.row, 1).value for row in ws.iter_rows(min_row=4) for c in row if c.value and (c.row, c.column) not in gated}
-    assert out == {"支える作業", "誰が"}   # 1 行に 1 つずつ並べる項目だけは、文の折り返しではないので見ない
+    assert not [c.coordinate for row in ws.iter_rows(min_row=4) for c in row if c.value and (c.row, c.column) not in gated]   # 見ない升を作らない
     for row in ws.iter_rows(min_row=4):
         for c in row:
-            if c.value and (c.row, c.column) in gated:
+            if c.value and ws.cell(c.row, 1).value != "誰が":   # 「誰が」は名前の並び。切れ目は下の試験で見る
                 mid, missing = LB.cell_breaks(c.value, gated[(c.row, c.column)])
                 assert not mid and not missing, (c.coordinate, c.value)
 
@@ -148,6 +147,38 @@ def test_語の途中の改行を入れると_見た目の検査が鳴る(tmp_pa
     rep = V.Rep(p, p.parent)
     V.check_xlsx(p, rep)
     assert any(i["code"] == "E10" and c.coordinate in i["where"] for i in rep.issues)
+
+
+LONG_STEP = "電話とファクシミリで受けた医療機関からの注文を受注の画面で一件ずつ登録し契約の単価と販売の許可の有無を確かめて控えを残して保管し翌朝の打ち合わせで件数を報告する"
+
+
+def refold(p, item, old, new):
+    """出来たブックの、項目 item の升（始めの機能）の文を書き換え、見た目の検査が知らせた (番号, 所) を返す。"""
+    wb = load_workbook(p)
+    ws = wb[next(n for n in wb.sheetnames if "機能要件" in n)]
+    c = next(ws.cell(r, 2) for r in range(4, ws.max_row + 1) if ws.cell(r, 1).value == item)
+    assert old in c.value
+    c.value = c.value.replace(old, new)
+    wb.save(p)
+    rep = V.Rep(p, p.parent)
+    V.check_xlsx(p, rep)
+    return [i["code"] for i in rep.issues if "機能要件" in i["where"] and c.coordinate in i["where"]]
+
+
+@pytest.mark.parametrize("item,old,new", [("支える作業", LONG_STEP[:35], LONG_STEP[:33] + "\n" + LONG_STEP[33:35]), ("支える作業", "受注受付", "受注受\n付"),
+                                          ("誰が", "営業事務", "営業事\n務"), ("誰が", "本社（13 名）", "本\n社（13 名）")])
+def test_支える作業と誰がを語の途中で折ると_見た目の検査が鳴る(tmp_path, item, old, new):
+    p = book(project(tmp_path, {BR: [("label: 電話の注文を登録,", f"label: {LONG_STEP},")]}))
+    assert refold(p, item, old, old) == []   # 折り方が正しいうちは鳴らない
+    assert "E10" in refold(p, item, old, new)
+
+
+def test_誰がに名前が続いても_名前の切れ目では鳴らない(tmp_path):
+    """人の名前と場所を 1 行に 1 つずつ並べる。漢字の名前が続いても、語の途中の改行とは言わない。"""
+    root = project(tmp_path, {FR: [("roles: [営業事務]\n", "roles: [営業事務, 経理の課長, 出荷担当, 倉庫責任者, 委託先の配送業者]\n")]})
+    p = book(root)
+    assert refold(p, "誰が", "出荷担当\n倉庫責任者", "出荷担当\n倉庫責任者") == []
+    assert "E10" in refold(p, "誰が", "倉庫責任者", "倉庫責\n任者")
 
 
 def test_名前の並びは_名前の切れ目でだけ折る():
@@ -192,6 +223,12 @@ def test_箇条の行は別の文として見て_文の途中の改行は今ま�
     assert LB.cell_breaks("・受注は 1 件になる\n・二重の登録を断る\n※ 画面のテストは無い", 30) == ([], [])
     mid, _ = LB.cell_breaks("・受注は 1 件になる\n・二重の登\n録を断る", 30)
     assert len(mid) == 1
+
+
+@pytest.mark.parametrize("text", ["受注ヘッダと受注明細\n・納品先を更新する", "在庫の引き当てを行い、出荷\n・請求の両方に渡す"])
+def test_文の途中の改行は_次の行が箇条の印で始まっていても知らせる(text):
+    """箇条とみなすのは、まとまりの 1 行目も箇条の印で始まるときだけ（どの文書でも、文の途中の「・」の前の改行を見逃さない）。"""
+    assert len(LB.cell_breaks(text, 30)[0]) == 1
 
 
 def test_中身は_function_anchor_の引き方から作る(tmp_path):

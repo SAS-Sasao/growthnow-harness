@@ -97,7 +97,7 @@ def test_PR_ができる物を打つ場面には_その後にマージする手�
     for title, body in scenes(page):
         made = [i for i, (_, text) in enumerate(steps(body)) if any(makes_pr(x) for x in typed(text))]
         merged = [i for i, (head, _) in enumerate(steps(body)) if "マージ" in head]
-        assert not made or (merged and merged[-1] > made[-1]), title
+        assert not made or (merged and merged[-1] > made[-1]), f"{title}: PR を作る物を打つ手の後に、題に「マージ」と書いた手を置く"
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -107,7 +107,7 @@ def test_人がファイルを直す手には_main_に入れる手順へのリ�
         hands = steps(body)
         for i, (head, text) in enumerate(hands):
             by_hand = re.search(r"`[\w./-]+\.yaml`|`run\.deploy`", head) or WRITES.search(text)
-            assert not by_hand or any(INTO_MAIN in later for _, later in hands[i:]), f"{title}: {head}"   # その手か、後の手
+            assert not by_hand or any(INTO_MAIN in later or "この PR に足して" in later for _, later in hands[i:]), f"{title}: {head}"   # その手か、後の手
 
 
 @pytest.mark.parametrize("page", PAGES)
@@ -129,17 +129,26 @@ def test_設計の頁の場面は_承認の検査と記録の前にマージさ�
             assert next(h for h in heads if "マージ" in h).startswith("承認の検査と記録をしてから"), title
 
 
-def test_インフラの場面は_反映が動く条件の変数を_初めの手で登録させる():
-    """変数が無い環境の job は、エラーを出さずに飛ばされる。PoC でも AWS でも同じ。"""
+def test_インフラの場面は_承認する人_変数_チームの順に書く():
+    """変数が無い環境の job は、エラーを出さずに飛ばされる。変数を登録した後は、承認する人の設定が無いと、マージだけで本番へ反映される。"""
     flow = (ROOT / "payload-infra/.github/workflows/infra-apply.yml").read_text(encoding="utf-8")
     names = {n for cond in re.findall(r"(?m)^    if: (.+)$", flow) for n in re.findall(r"vars\.(\w+)", cond)}
-    body = dict(scenes("guide-infra"))["インフラ（インフラのリポジトリ）"]
-    head, text = steps(body)[0]
-    assert "secret と変数" in head and "AWS" not in head
-    assert names and [n for n in sorted(names) if n not in text] == []
-    order = [h for h, _ in steps(body)]
-    told = next(i for i, h in enumerate(order) if "反映が終わった" in h)
-    assert next(i for i, h in enumerate(order) if h.startswith("反映する")) < told < next(i for i, h in enumerate(order) if "環境の記録" in h)
+    hands = steps(dict(scenes("guide-infra"))["インフラ（インフラのリポジトリ）"])
+
+    def at(what, ok) -> int:
+        found = [i for i, (head, text) in enumerate(hands) if ok(head, text)]
+        assert len(found) == 1, (what, found)
+        return found[0]
+
+    approver = at("承認する人", lambda head, _: "承認する人を設定" in head and "`production`" in head)
+    register = at("変数", lambda head, _: "secret と変数を登録" in head)
+    team = at("チーム", lambda _, text: any(x.startswith("/infra-team") for x in typed(text)))
+    apply = at("反映", lambda head, _: head.startswith("反映する"))
+    told = at("伝える", lambda head, _: "反映が終わった" in head)
+    record = at("記録", lambda head, _: "環境の記録" in head)
+    assert approver < register < team < apply < told < record
+    assert "AWS" not in hands[register][0]   # PoC でも要る
+    assert names and [n for n in sorted(names) if n not in hands[register][1]] == []
 
 
 @pytest.mark.parametrize("page", ["guide-build", "guide-infra"])
@@ -155,3 +164,38 @@ def test_原本に書くコマンドの補足と表には_main_に入れる手�
     notes = [b for b in re.findall(r"(?s)<details.*?</details>", text) if WRITES.search(b)]
     lines = [ln for ln in text.splitlines() if ln.startswith("|") and WRITES.search("\n".join(re.findall(r"`(uv run python [^`]+)`", ln)))]
     assert [re.search(r"<summary>(.*?)</summary>", b)[1] for b in notes if INTO_MAIN not in b] + [ln for ln in lines if INTO_MAIN not in ln] == []
+
+
+def test_改訂の場面は_承認の前に_影響の確かめの残りを見る():
+    """残ったままだと、凍結の検査（OB5）で止まる。段の名前は impact.py が持つ。"""
+    names = re.search(r"(?m)^STAGE_NAMES = \((.+)\)$", (ROOT / "payload/tools/impact.py").read_text(encoding="utf-8"))[1]
+    heads = steps(dict(scenes("guide-design"))["2 回目以降（改訂）"])
+    look = next((i for i, (_, text) in enumerate(heads) if "impact.py --stage 単体テスト仕様 --record" in text), None)
+    assert look is not None and "OB5" in heads[look][1] and "--stage 受け入れ --record" in heads[look][1]
+    assert all(f'"{x}"' in names for x in re.findall(r"--stage (\S+) --record", heads[look][1]))
+    assert look < next(i for i, (head, _) in enumerate(heads) if head.startswith("承認の検査と記録をしてから"))
+
+
+@pytest.mark.parametrize("page", [p for p in PAGES if p != "guide-lead"])
+def test_頁に_困ったときの表があり_かぎ括弧の文は_道具が出す文と同じ(page):
+    text = (DOCS / f"{page}.md").read_text(encoding="utf-8")
+    tables = re.findall(r"(?m)^\| 困ったとき \| すること \|\n\|---\|---\|\n((?:\|.*\n)+)", text)
+    assert tables and max(len(t.splitlines()) for t in tables) <= 8
+    said = "".join(f.read_text(encoding="utf-8") for d in ("payload", "payload-infra") for pat in ("tools/*.py", ".github/workflows/*.yml", ".claude/skills/**/*.md")
+                   for f in sorted((ROOT / d).glob(pat)))
+    for row in "".join(tables).splitlines():
+        cell = row.split("|")[1]
+        for quote in re.findall(r"「([^」]+)」", cell) if re.search(r"と出(?:る|た|て)", cell) else []:
+            for part in re.split(r" … ", quote):
+                assert part.strip(" 件") in said, (page, quote)
+
+
+def test_手で直したファイルを入れる手順は_文書の作り直しを飛ばさせない():
+    """CI は `render.py --check` を回す。project.yaml の 1 行を変えただけでも、作り直さないと落ちる。"""
+    hands = steps(dict(scenes("guide-pj"))["手で直したファイルを `main` に入れる"])
+    render = next(i for i, (_, text) in enumerate(hands) if "tools/render.py" in text)
+    assert hands[render][0] == "文書を作り直す"   # 条件を題に書くと、「設定を直しただけ」と読んで飛ばす
+    assert "`project.yaml`" in hands[render][1] and render < next(i for i, (head, _) in enumerate(hands) if head == "PR を作る")
+    assert "「原本と合わない」" in hands[-1][1]
+    row = next(ln for ln in (DOCS / "runbook.md").read_text(encoding="utf-8").splitlines() if ln.startswith("| 4 |") and "`run.deploy`" in ln)
+    assert INTO_MAIN in row

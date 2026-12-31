@@ -239,7 +239,7 @@ def write(root: pathlib.Path, pid: str, pr: int | None = None, today: dt.date | 
     if refs := [_s(x.get("ref")) for x in r["carried"] if id_shapes.TEXT_RE.search(_s(x.get("text")))]:
         print(f"report: 持ち越す物の文に番号が残る行がある（{'・'.join(refs)}）。carried の text を、番号の無い短い言い方に直す")
     if bad := forbidden(_text(_groups(row, r)), root):
-        print(f"report: 客先に出せない語がある（{'・'.join(bad)}）。言い換えるまで、シートは作らない")
+        print(f"report: 客先に出せない語がある（{'・'.join(bad)}）。言い換えるまで、シートは作らない。業務の言葉なら、docs/00-project/tailoring.yaml の words の allow に足す")
     return 0
 
 
@@ -314,7 +314,7 @@ def add(bk, phase: dict, r: dict, root: pathlib.Path | None = None) -> list[str]
     from openpyxl.styles import Font, PatternFill
     groups, name = _groups(phase, r), _s(phase.get("name"))
     if bad := forbidden(_text(groups), root):
-        return [f"フェーズ完了の報告: {_s(phase.get('id'))} に客先に出せない語がある（{'・'.join(bad)}）。シートを作らなかった。reports の文を言い換える"]
+        return [f"フェーズ完了の報告: {_s(phase.get('id'))} に客先に出せない語がある（{'・'.join(bad)}）。シートを作らなかった。reports の文を言い換える。業務の言葉なら、docs/00-project/tailoring.yaml の words の allow に前後の語と一緒に足す（例: 商品の単価）"]
     ws = anchor_sheet.add_table(bk, f"{name}の完了の報告", LEAD.format(name=name), f"フェーズ完了の報告 {name}", groups, "review")
     fill = PatternFill("solid", fgColor="FF" + ST.mix(ST.color("warn"), ST.color("white"), 0.8).lstrip("#").upper())
     for i in range(5, ws.max_row + 1):   # 満たさない条件の結果と残りだけに、変更管理台帳・レビュー指摘表と同じ、対応が要る色を付ける

@@ -119,9 +119,11 @@ def project_words(root: pathlib.Path | None) -> tuple[re.Pattern | None, re.Patt
 
 
 def decision_words(text: str, root: pathlib.Path | None = None) -> list[str]:
-    """発注元が承認する 1 枚に出せない語: 客先に出せない語の全部と、社内の値（単金・利益率・工数など）・開発の手順の語。"""
+    """発注元が承認する 1 枚に出せない語: 客先に出せない語の全部と、社内の値（単金・利益率・工数など）・開発の手順の語。案件の許す語は除く。"""
+    allow = project_words(root)[1]
+    text = allow.sub("\0", str(text)) if allow else str(text)
     rx = _pats(root).get("decision") or _patterns(HERE / FILE)["decision"]
-    return sorted({*find(text, root), *(m.group(0) for m in rx.finditer(str(text)))})
+    return sorted({*find(text, root), *(m.group(0) for m in rx.finditer(text))})
 
 
 def overview_words(text: str, root: pathlib.Path | None = None) -> list[str]:

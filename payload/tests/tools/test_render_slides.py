@@ -1204,6 +1204,6 @@ def test_体制図は人数の集まりを部署と役割と人数で出し_部�
     prs, texts = _org_ok(_org_deck(tmp_path, root, "trial.pptx"), items)
     cells = _org_cells(prs)
     for r, d, c in groups:
-        assert f"{d}・{r}" in cells and f"{c} 人" in cells, (r, cells)
+        assert d in cells and (r in cells if r != d else "—" in cells) and f"{c} 人" in cells, (r, cells)
     paras = _all_paras(texts)
     assert "9 人" in paras and "6 人" in paras, paras   # 箱は組の名前と人数まで

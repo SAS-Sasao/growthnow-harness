@@ -284,3 +284,21 @@ def test_HTML_の体制図も同じ形(ext, execu):
         assert want in labels, want
     for it in items:   # 部署の細目は図の下の表に出す
         assert it["dept"] in re.sub(r"<[^>]+>", "", html), it["dept"]
+
+
+def test_表は部署と役割を別の列にし_役割が部署と同じ文字なら線にする(tmp_path):
+    root, items = _proj(tmp_path, ext=True, execu=False)
+    prs = _deck(tmp_path, root, items)
+    tables = [x.table for s in _detail_pages(prs) for x in s.shapes if x.has_table]
+    assert tables
+    for t in tables:
+        assert [c.text for c in t.rows[0].cells] == ["側", "組", "名前か人数", "部署", "役割"]
+    pairs = [(r.cells[3].text, r.cells[4].text) for t in tables for r in list(t.rows)[1:]]
+    for want in (("経理", "—"), ("品質保証・薬事の部署", "—"), ("経営層", "経営層の担当役員"), ("営業本部の業務課", "営業事務")):
+        assert want in pairs, (want, pairs)
+    html = dg.render_figure("org", {"stakeholders": {"items": items, "meetings": []}, "plan": {"team": _team(True)}}, doc_id="DOC-R01")
+    _check_fig(html)
+    words = re.findall(r">([^<>]+)</tspan>", html.split("組ごとの名前と部署（", 1)[1])
+    for want in ("部署", "役割", "—"):
+        assert want in words, (want, words)
+    assert not [w for w in words if "経理・経理" in w or "薬事の部署・品質保証" in w], words

@@ -113,3 +113,18 @@ def test_承認の記録を足す手順は_記録が_PR_に入ったことを人
     assert "gate-log.yaml" in scene[merge:].split("```")[0]            # マージの手順の中で見る
     check = scene.split('<div class="check" markdown="1">')[1].split("</div>")[0]
     assert "承認の記録" in check and "gate-log.yaml" in check and record < merge
+
+
+def test_凍結は_検査の合格でなく_人の承認を受けてから動かす():
+    text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
+    scene = text.split("\n### 設計を承認して、仕様書を凍結する\n")[1].split("\n### ")[0]
+    assert "PM と業務の担当が承認したら" in scene.split("**8. 仕様書を凍結する**")[1].split("gh workflow run spec-release")[0]
+
+
+def test_本番の承認を書く所には_承認する人の設定が条件だと書く():
+    """environment `production` に承認する人の設定が無いと、承認を待たずに反映される。先頭の要点と、本番へ出す場面の両方で言う。"""
+    text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
+    point = next(x for x in text.splitlines() if x.startswith("- **人の承認を待つ所は 3 つ**"))
+    deploy = text.split("**4. 動く環境へ出すときは、デプロイを起動する**")[1].split("\n### ")[0]
+    for part in (point, deploy):
+        assert "承認する人" in part and "設定が無いと" in part and "./guide-start.md#s-GitHub-の-secret-と変数" in part

@@ -39,6 +39,7 @@ def scripts() -> list[pathlib.Path]:
     return [p for p in out if not {".venv", "node_modules", "tests"} & set(p.relative_to(ROOT).parts)]
 
 
+@pytest.mark.listing
 def test_PyYAML_を直に読み込むのは_入口と_理由を書いた所だけ():
     files = scripts()
     assert len(files) > 80, "道具を数えられていない"

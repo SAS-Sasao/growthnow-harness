@@ -121,6 +121,7 @@ def test_check_sees_missing_and_stale_index(docs, monkeypatch, capsys):
     assert not index.exists()  # --check は書かない
 
 
+@pytest.mark.listing
 def test_every_md_is_in_the_page_table():
     """docs に頁を足したら、区分と短い名前の表にも足す。"""
     assert sorted(build_docs.ORDER) == sorted(p.stem for p in build_docs.DOCS.glob("*.md"))

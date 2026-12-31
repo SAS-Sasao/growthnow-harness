@@ -74,7 +74,9 @@ hooks:
 - コミット: `{type}: {概要} by <操作した人>` + 空行 + `Co-Authored-By:` の行（指示に従う）。区切りごとにコミットする（回線が切れても手元に残る）。止める: なし
 - add は明示のパスだけ（`__pycache__`・`.pytest_cache`・`out/`・`.venv`・画像を入れない）。止める: なし
 - push の前の検査だけを回すときは `bash .claude/skills/harness-dev/scripts/check-before-push.sh`（push しない。テストの後に続けて回してよい）。止める: check-before-push.sh
-- push は `bash .claude/skills/harness-dev/scripts/safe-push.sh <git push の引数>` で打つ。中で check-before-push.sh を回し、衝突の印・手元のパス・メール・公開しない語・build_docs --check・blank_templates --check・methods --check のどれかが落ちたら push しない。案件のリポジトリ（`.harness/lock.yaml` がある）では build_docs の検査を飛ばしたと出す。汎用版でも案件でもない場所では push しない。push はテストとは別の呼び出しで打つ。止める: safe-push.sh・tests/harness/test_conflict_markers.py::test_no_conflict_marker_is_left
+- push は `bash .claude/skills/harness-dev/scripts/safe-push.sh <git push の引数>` で打つ。中で check-before-push.sh を回し、衝突の印・手元のパス・メール・公開しない語・build_docs --check・blank_templates --check・methods --check・一覧への載せ忘れのどれかが落ちたら push しない。案件のリポジトリ（`.harness/lock.yaml` がある）では build_docs の検査を飛ばしたと出す。汎用版でも案件でもない場所では push しない。push はテストとは別の呼び出しで打つ。止める: safe-push.sh・tests/harness/test_conflict_markers.py::test_no_conflict_marker_is_left
+- 新しい項目・文書・番号の「一覧への載せ忘れ」を見るテストを足したら、テストに `@pytest.mark.listing` を付ける。push の前の検査が印の付いたものだけを回す（`payload/tests/tools` と `tests/harness`。全部で 30 秒が目安。検査の台本は直さない）。付けないときは `tests/harness/test_listing_marks.py` の `EXCLUDE` に理由を書く。止める: tests/harness/test_listing_marks.py::test_一覧の検査らしいテストには_印か_除いた理由がある（名前に「全部・どれも・登録」や every・missing の語があるテストだけを拾う。読み込むだけで時間がかかるファイルの一覧の検査は、別のファイルに分けて印を付ける）
+- 速いテストの束は 2 つあり、役目が違う。印 listing は「push の前に、手元で載せ忘れを見つける」束で `payload/tests/tools` と `tests/harness` の印を回し、`bin/ci_quick.py` は「CI の最初に、決まりの違反を知らせる」束である（片方に足しても、もう片方には入らない）。止める: tests/harness/test_dev_skills.py::test_harness_dev_は_push_の前の一覧の検査と_CI_の見張りの使い分けを書く
 - 公開リポジトリなので、個人名・メール・実在の顧客名・社内の事情・手元のパスを、コード・文書・コミット・PR 本文に書かない。止める: check-before-push.sh（パスとメールの形と、`HARNESS_PRIVATE_WORDS_FILE` に書いた語だけ。社内の事情は見ない）
 - push が回線で失敗したら待つ。force push・`git reset --hard`・作業場所の作り直しはしない。止める: なし（auto モードの規則が force push を止める環境はある）
 - 動いている台本（見張り等）を直すときは、別のファイルに書いてから `mv` で置き換える（同じファイルを書き換えると、走っている側が途中から読んで壊れる）。止める: なし

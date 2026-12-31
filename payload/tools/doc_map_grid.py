@@ -184,14 +184,14 @@ def words(s: str) -> list[str]:
 def wrap(s: str, w: float, whole: bool = True) -> list[str]:
     """幅 w での折り返し。
     whole（画面）: 語の切れ目だけで折り、行の数は最も少なく、行の長さをそろえる。1 語が幅に入らないときだけ、語の中で折る。
-    whole でない（スライド）: 行の数は D.wrap と同じまま（箱の高さを増やさない）、切れ目を選び直す。"""
+    whole でない（スライド）: 行の数は D.by_width と同じまま（箱の高さを増やさない）、切れ目を選び直す。"""
     k = (s, round(w, 1), whole)
     if k not in _WRAPS:
         lim = w / D.FIT
         if whole:
-            got = _balance(s, [c for t in words(s) for c in ([t] if D.text_w(t.rstrip(), FONT) <= lim else D.wrap(t, lim, FONT))], lim)
+            got = _balance(s, [c for t in words(s) for c in ([t] if D.text_w(t.rstrip(), FONT) <= lim else D.by_width(t, lim, FONT))], lim)
         else:
-            got = _nice(s, lim, D.wrap(s, lim, FONT))
+            got = _nice(s, lim, D.by_width(s, lim, FONT))
             tail = re.search(r"＋\d+$", s)
             if tail and len(got) > 1 and len(got[-1]) < len(tail[0]):   # 「＋」と冊数を別の行に分けない
                 rest = "".join(got[-2:])[:-len(tail[0])]
@@ -295,7 +295,7 @@ def _size(m: dict, x: dict, w: float, z: Rows, plain: bool = False, whole: bool 
     words_of: 行の数を増やしてでも、語の切れ目で折る文書。"""
     def fold(i, width):
         s = _label(m, i)
-        return D.wrap(s, width / D.FIT, FONT) if plain else wrap(s, width, whole or i in words_of)
+        return D.by_width(s, width / D.FIT, FONT) if plain else wrap(s, width, whole or i in words_of)
     if x.get("flow"):   # 全体図の枠: 名前を左から並べ、入らなければ次の行へ
         rows, px, y, h = [], PAD, FRAME_PAD + 1, FONT * z.line + 1
         for i in x["items"]:

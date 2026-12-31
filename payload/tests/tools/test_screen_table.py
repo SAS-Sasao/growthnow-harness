@@ -295,6 +295,17 @@ def test_使う人の見出しは_隣との間に字の半分以上の空きが�
     assert_fits(path)
 
 
+def test_端末の列があっても_使う人の見出しは_2_行までで_端末の列は中身の幅にする(tmp_path):
+    inside = [p["id"] for p in NARROW_PEOPLE[:10]]
+    scs = [_sc("SC-01", "受注登録", inside[:3], fns=["FN-001"]), _sc("SC-02", "請求", inside[3:], fns=["FN-001"], device=("TBD",))]
+    tb = pages(deck(tmp_path, screens=scs, people=NARROW_PEOPLE), TITLE)[0][1][0]
+    head = [flat(h) for h in grid(tb)[0]]
+    assert head[-2:] == ["端末", "ID"]
+    assert max(len(re.split(r"[\v\n]", h)) for h in grid(tb)[0]) <= 2
+    assert tb.table.columns[len(head) - 2].width <= rs.Pt(48)      # 「PC」「未定」だけなら狭い列
+    assert all(gap >= need for _, _, gap, need in head_gaps(tb))
+
+
 def test_社内の画面に端末が複数あれば端末の列を出す(tmp_path):
     scs = [dict(SCREENS[0]), _sc("SC-21", "在庫照会", ["SH-03"], "照会", device=("PC", "タブレット"))]
     path = deck(tmp_path, screens=scs)

@@ -361,7 +361,9 @@ YEN_LITERALS = {
     "doc_style.py": {r"^[+\-]?(\d{1,3}(,\d{3})+|\d+)(\.\d+)?\s*(%|円|万円|人日|人月|件|日|時間|h)?$": "数の升の見分け"},
     "estimate.py": {"単金（役割ごとの単価・円・税抜）。estimate.py rates set で直す": "単金", "単価（円／人日）": "単金", "単価（円／人月）": "単金",
                     " 円": "単金と、端末に出す算出の確認", "円": "通貨の名前（検査の読み方）",
-                    r"(\d[\d,]*(?:\.\d+)?)(?:( ?[〜~\-–—] ?)(\d[\d,]*(?:\.\d+)?))? ?(億|千万|百万|万|千)? ?円(?![滑安])": "原本の文の金額を読んで千円に直す"},
+                    r"))?(?: ?円)?|(?P<a2>": "原本の文の金額を読んで千円に直す", r"))? ?円(?![滑安高台]))": "原本の文の金額を読んで千円に直す",
+                    r"[¥￥$＄]|ドル|USD|JPY|EUR|ユーロ|[\d数十百千万億何幾] ?円(?![滑安高])|[\d数十百何幾] ?[万億](?![一全人件回名台社本個])": "読み残した金額らしい字を見つける"},
+    "infra_docs.py": {"」を金額として読み切れないので、費用の表は千円にせず原文のまま出る（「約 18 万円」「18〜20 万円」「180000」の形で書く。ドルは円にする）": "原本の書き方の案内"},
     "line_breaks.py": {r"(?P<yen> ?円|（千円[^（）]*）)?[）)」』】〕］\]、。，．・]*": "折り返しの位置"},
     "render.py": {"月の単価（円）": "単価", "単価（円）": "単価"},
     "render_slides.py": {r"\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+(?: ?円|（千円[^（）]*）)?|\d{1,3}（千円[^（）]*）": "折らない金額",
@@ -460,7 +462,7 @@ def _word(doc):
     docx = pytest.importorskip("docx")
     import render_forms
     d = docx.Document()
-    h = {"labels": R.LABELS, "text_of": str, "file_labels": R.file_labels, "layout": {}, "width": 9000}
+    h = {"labels": R.LABELS, "columns": R.columns, "text_of": str, "file_labels": R.file_labels, "layout": {}, "width": 9000}
     els = render_forms._content(d, {}, [(INFRA, doc)], set(), h)
     for el in els:
         d.element.body.insert(len(d.element.body) - 1, el)

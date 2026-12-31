@@ -381,7 +381,7 @@ uv run python tools/estimate.py calc
 
 | 困ったとき | すること |
 |---|---|
-| 「台帳に PH-1 が無い」と出た | `uv run python tools/phase_close.py init` を打つ。大日程のフェーズが、台帳に入る。打ったら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる) |
+| 「台帳に … が無い」と出た | `uv run python tools/phase_close.py init` を打つ。大日程のフェーズが、台帳に入る。打ったら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる) |
 
 <details class="note" markdown="1">
 <summary>補足: ターミナルから打つとき</summary>
@@ -413,7 +413,9 @@ git switch -c {枝の名前} --no-track origin/main
 
 **2. ファイルを直す**
 
-**3. 文書の元になるファイルを直したら、文書を作り直す**
+**3. 文書を作り直す**
+
+`project.yaml` の 1 行だけでも打つ。打たないと、PR の検査で落ちる。`lead-policy.yaml` だけを直したときと、文書がまだ 1 つも無いときは要らない。
 
 ```bash 案件のリポジトリ
 uv run python tools/render.py
@@ -442,7 +444,8 @@ git pull --ff-only origin main
 | 困ったとき | すること |
 |---|---|
 | 枝を作る前に、直してしまった | そのまま 1 を打つ。直した中身は、新しい枝に移る |
-| 1 で「上書きされる」と出て止まった | 同じファイルが `main` でも変わっている。直した中身を控えてから、枝を作り直す |
+| 1 で `would be overwritten by checkout` と出て止まった | 同じファイルが `main` でも変わっている。直した中身を控え、`git restore {ファイル}` で戻す。1 を打ってから、控えた中身を書き直す |
+| 検査で「原本と合わない」と出て落ちた | 3 を打ち、4 の `git add` から `git push` までを打つ |
 
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 

@@ -189,8 +189,8 @@ def excel(ws, row: int, items: list[Item]) -> int:
     import doc_layout as DL
     import doc_style as ST
     last_col = get_column_letter(len(HEADS))
-    for c, w in enumerate(WIDTHS, 1):   # WIDTHS は 1 単位 = 7px の幅。本の標準の字の数字幅が違っても、紙の上の幅を同じにする
-        ws.column_dimensions[get_column_letter(c)].width = round(w * 7 / DL.digit_px(ws), 2)
+    for c, w in enumerate(WIDTHS, 1):   # 了承した見本の列の幅（1 単位 = 7px に余白 5px）を、本の標準の字の数字幅に割り直す
+        ws.column_dimensions[get_column_letter(c)].width = round((w * 7 + 5) / DL.digit_px(ws), 2)
     ws.page_margins = PageMargins(left=0.5, right=0.5, top=0.55, bottom=0.8)
     ws.oddFooter.center.text = "&P / &N"
     title = ws.cell(row=row, column=1, value=TITLE)
@@ -212,6 +212,8 @@ def excel(ws, row: int, items: list[Item]) -> int:
                 ws.cell(row=r, column=c, value=v)
         spans.append((first, r))
     ST.excel_table(ws, head, 1, r, len(HEADS))
+    for c in range(1, len(HEADS) + 1):
+        ws.cell(row=head, column=c).alignment = Alignment(wrap_text=True, vertical="center", horizontal="center")
     for first, end in spans:
         f = ws.cell(row=first, column=2).font
         ws.cell(row=first, column=2).font = Font(name=f.name, sz=f.sz, color=f.color, bold=True)

@@ -4,7 +4,10 @@
 社内のみの問合せ（answer_by: 内部）は客先の本に出さない。紐づけの無い項目は「紐づけなし」と、使う機能を示す。
 Excel は業務ごとの基本設計書とシステム要件定義書、HTML は同じ 2 種の文書の頁の末尾（閉じておき、印刷では開く）。"""
 import copy
+import os
 import pathlib
+import shutil
+import subprocess
 import sys
 
 import pytest
@@ -219,3 +222,18 @@ def test_業務ごとの本と_業務の一覧にも_社内のみの問合せを
     for items in (OR.design_items(m, g, {}, []), OR.business_list_items(m, [g], "1. 業務の一覧")):
         text = repr(items)
         assert "INQ-002" in text and "INQ-900" not in text and "社内だけの概要" not in text
+
+
+def test_出典の道具は_読み込むだけでは名前の決まりが要らず_表を作るときに無ければ何が無いかを知らせる(tmp_path):
+    """古い版の案件を同期する途中は、新しい道具があって templates/standards/naming.yaml がまだ無い。成果物を移すだけの道具
+    （deliverable_paths.py migrate）は様式の道具を読み込むので、読み込むだけで落ちると同期が止まる。"""
+    here = pathlib.Path(__file__).resolve().parents[2]
+    shutil.copytree(here / "tools", tmp_path / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(here / "templates", tmp_path / "templates", ignore=shutil.ignore_patterns("blank", "naming.yaml"))
+    run = lambda code: subprocess.run([sys.executable, "-c", code], cwd=tmp_path / "tools", capture_output=True, text=True,  # noqa: E731
+                                      encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    r = run("import render_forms, origins")
+    assert r.returncode == 0, r.stderr[-800:]
+    r = run("import origins; origins.Sources()")
+    assert r.returncode != 0 and "Traceback" not in r.stderr
+    assert "出典の表" in r.stderr and "naming.yaml が無い" in r.stderr

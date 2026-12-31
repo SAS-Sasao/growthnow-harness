@@ -102,11 +102,16 @@ def make(root: pathlib.Path, approved: bool = True) -> pathlib.Path:
     write(root, FR, scope_of(24, 26))
     assert PV.init(root) == 0
     if approved:
-        assert PV.propose(root, trigger="契約", reason="始めの計画", today=dt.date(2027, 3, 1)) == 0
-        human(root, "1", contract_change="不要")
-        assert PV.approve(root, "1", "受託側", "開発側の PM", "2027-03-05") == 0
-        assert PV.approve(root, "1", "発注元", "ステアリング会議", "2027-03-05") == 0
+        approve_first(root)
     return root
+
+
+def approve_first(root: pathlib.Path) -> None:
+    """始めの計画の写しを取り、契約で双方が承認した所まで進める。"""
+    assert PV.propose(root, trigger="契約", reason="始めの計画", today=dt.date(2027, 3, 1)) == 0
+    human(root, "1", contract_change="不要")
+    assert PV.approve(root, "1", "受託側", "開発側の PM", "2027-03-05") == 0
+    assert PV.approve(root, "1", "発注元", "ステアリング会議", "2027-03-05") == 0
 
 
 def human(root: pathlib.Path, rid: str, **fields) -> None:

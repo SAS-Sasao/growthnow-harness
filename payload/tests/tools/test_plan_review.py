@@ -431,3 +431,70 @@ def test_目録の同期で増えた成果物は_人が作ると決めるまで�
     assert len(hit()) == 1
     C.write(root, "docs/00-project/tailoring.yaml", {"items": [{"doc": "DOC-R02", "create": "作成しない", "reason": "要らない", "decided_on": "2027-05-20"}]})
     assert len(hit()) == 1                               # やめた成果物は、いつも数える
+
+
+# ---------------------------------------------------------------- 工数の合計
+def _work(root, wbs=None, est=None):
+    """WBS の行の工数を差し替える（wbs は 1 行ごとの値）。est は見積の 1 行目に足す日数。"""
+    plan, e = C.read(root, C.PLAN), C.read(root, C.EST)
+    if wbs is not None:
+        items = plan["wbs"]["items"]
+        plan["wbs"]["items"] = [{**items[min(i, len(items) - 1)], **({} if v is None else {"effort": v})} for i, v in enumerate(wbs)]
+    e["items"][0]["effort_days"] += est or 0
+    C.write(root, C.PLAN, plan)
+    C.write(root, C.EST, e)
+
+
+def _said(root):
+    return [(lv, c) for lv, c, m in PV.check(root, D("2027-04-01")) if "工数の合計" in m]
+
+
+@pytest.fixture
+def worked(tmp_path):
+    root = C.make(tmp_path, approved=False)
+    _work(root, [10, 20, 30, 40])
+    C.approve_first(root)
+    assert "人日" not in PV.copy_path(root, 1).read_text(encoding="utf-8")
+    return root
+
+
+def test_WBS_の行を分けただけなら知らせず_工数の合計が変わると金額と同じ重さで知らせる(worked):
+    assert _said(worked) == []
+    _work(worked, [10, 20, 30, 15, 25])                   # 行を分けただけ
+    assert _said(worked) == [] and ("error", "PV7") not in codes(worked, "2027-04-01")
+    _work(worked, [10, 20, 30, 15, 26])
+    assert _said(worked) == [("error", "PV7")]
+
+
+def test_単価が無く金額が出ない見積でも_工数の合計が変わると知らせる(tmp_path):
+    root = C.make(tmp_path, approved=False)
+    est = C.read(root, C.EST)
+    est["method"] = {}
+    C.write(root, C.EST, est)
+    C.approve_first(root)
+    assert _said(root) == []
+    _work(root, est=1)
+    assert _said(root) == [("error", "PV7")]
+
+
+def test_工数を入れている途中と_工数の無い写しでは知らせない(tmp_path):
+    root = C.make(tmp_path)                               # 承認のときは WBS に工数が無い
+    _work(root, [10, 20, 30, 40])
+    assert _said(root) == []
+    root = C.make(tmp_path / "b", approved=False)
+    _work(root, [10, 20, 30, 40])
+    C.approve_first(root)
+    plan = C.read(root, C.PLAN)
+    plan["wbs"]["items"].append({k: v for k, v in plan["wbs"]["items"][-1].items() if k != "effort"})
+    C.write(root, C.PLAN, plan)                           # まだ工数を入れていない行がある間は、合計が決まらない
+    assert _said(root) == []
+
+
+def test_金額の変わらない工数の違いは_変えないと確かめれば止まらない(worked):
+    _work(worked, [10, 20, 30, 41])
+    PV.propose(worked, trigger="範囲か体制の変化", reason="工数だけを直した", keep=True, today=D("2027-03-20"))
+    assert _said(worked) == [("error", "PV7")]            # PM がまだ確かめていない
+    PV.approve(worked, "2", "受託側", "開発側の PM", "2027-03-22")
+    assert _said(worked) == []
+    _work(worked, [10, 20, 30, 42])
+    assert _said(worked) == [("error", "PV7")]            # その後にまた変われば、もう一度知らせる

@@ -498,3 +498,10 @@ def test_金額の変わらない工数の違いは_変えないと確かめれ�
     assert _said(worked) == []
     _work(worked, [10, 20, 30, 42])
     assert _said(worked) == [("error", "PV7")]            # その後にまた変われば、もう一度知らせる
+
+
+def test_空の原本は_見直しの線の始めの値と_版の番号を持つ():
+    """0 のままだと、写して使った案件で、見直しの線がいつも越えた扱いになる。"""
+    d = C.read(C.ROOT, f"templates/blank/原本/{PV.FILE}")
+    assert d["thresholds"] == PV.LINES
+    assert d["reviews"][0]["version"] == 2

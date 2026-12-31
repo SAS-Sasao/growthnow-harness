@@ -517,10 +517,10 @@ def test_括弧を外すと同じ呼び名になる人は_外さない(tmp_path)
 
 
 def test_端末が未定なら_未定と書いて_件数と問合せを注に出す(tmp_path):
-    scs = [{**SCREENS[0], "device": ["TBD"], "inquiry": ["INQ-005"]}, {**SCREENS[2], "device": ["PC", "TBD"]}]
+    scs = [{**SCREENS[0], "device": ["TBD"], "inquiry": ["INQ-005"]}, {**SCREENS[5], "device": ["PC", "TBD"]}]   # 2 つとも社内の表の画面
     path = deck(tmp_path, screens=scs)
     rows = screen_table_rows(path)
-    assert flat(rows["SC-01"]["端末"]) == "未定" and flat(rows["SC-03"]["端末"]) == "PC・未定"
+    assert flat(rows["SC-01"]["端末"]) == "未定" and flat(rows["SC-06"]["端末"]) == "PC・未定"
     notes = " ".join(band_notes(tmp_path / "out", TITLE))
     assert "端末が未定の画面: 2 画面（問合せ INQ-005）" in notes and "社内の画面は" not in notes
     assert "TBD" not in all_text(path)

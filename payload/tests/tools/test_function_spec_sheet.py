@@ -328,3 +328,31 @@ def test_手順の文が空なら_番号の隣に横線を出す(tmp_path):
 
 def test_括弧の途中から始まる升は_括弧の中の句点を改行の漏れにしない():
     assert LB.cell_breaks("取り消し済なら不可。確認中は返さない）の結果を返す")[1] == []
+
+
+def test_項目の列は_項目の行の数だけ縦に結合する(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    tops = [r for r in range(5, ws.max_row + 1) if ws.cell(r, 1).value]
+    spans = {(m.min_row, m.max_row) for m in ws.merged_cells.ranges if m.min_col == m.max_col == 1}
+    want = {(a, b - 1) for a, b in zip(tops, tops[1:] + [ws.max_row + 1]) if b - a > 1}
+    assert want and spans == want
+
+
+def test_上限で分けるときは_句点で終わる行の後で切る(tmp_path):
+    # 1 文が 2 行。分ける所を「。」の後に寄せないと、文の 1 行目で切れる
+    sentence = "営業事務は、受注の内容と与信の残りと販売許可の有効な期間と納品先の受け入れの時間と緊急の印を画面で確かめてから確定する。"
+    ws = sheet(build(tmp_path, dict(SP, data=sentence * 60)))
+    parts = [r[0] for r in dict(records(ws))["扱うデータ"]]
+    assert len(parts) > 1 and all(x.endswith("。") for x in parts[:-1]), [x[-10:] for x in parts]
+
+
+def test_例外は_最初の矢印で起きることとすることに分ける(tmp_path):
+    ws = sheet(build(tmp_path, dict(SP, exceptions=["与信を超える → 保留にする → 課長が承認する"])))
+    head, body = dict(records(ws))["例外"][0]
+    assert head == "与信を超える" and body.replace("\n", "") == "保留にする → 課長が承認する"
+
+
+def test_番号の列は中央に寄せる(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    nums = [ws.cell(r, 2) for r in range(5, ws.max_row + 1) if re.fullmatch(r"F?\d+", str(ws.cell(r, 2).value or ""))]
+    assert len(nums) == len(SP["flow"]) + len(SP["rules"]) and {c.alignment.horizontal for c in nums} == {"center"}

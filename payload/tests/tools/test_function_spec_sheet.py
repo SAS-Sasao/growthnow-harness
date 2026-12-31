@@ -213,3 +213,17 @@ def test_1_件_1_行の表は_ほかのシートからも呼べて_表紙の目�
     assert records(ws) == [("受注登録", [["1", "受注を登録する。"], ["与信", "確認する"], ["以上"]])]
     assert ws.print_title_rows == "$4:$4"
     assert DB.toc_mismatches(p) == []
+
+
+def test_検査は_行をまたぐ括弧の中の句点を_改行の漏れにしない(tmp_path):
+    rule = ("別のファイルで同じ伝票番号の注文が届いた（病院の送り直し・送り間違い）ときは、受注を増やさず、"
+            "前の注文の結果（受付の番号と、前の回に病院へ返した受注番号と、取り込んだ日時と、取り込んだファイルの名前と、取り込んだ明細の数。取り消し済なら不可）で返す")
+    p = build(tmp_path, dict(SP, rules=[rule]))
+    cell = next(v for _, v in texts(sheet(p)) if v.startswith("別のファイル"))
+    assert "\n" in cell and not any(x.endswith("明細の数。") for x in cell.split("\n"))   # 括弧の中の「。」では改行しない
+    found, _ = issues(tmp_path, p)
+    assert [x for x in found if x[1] in ("E10", "E11")] == []
+
+
+def test_機能仕様のシートは_見出しの行を固定する(tmp_path):
+    assert sheet(build(tmp_path, SP)).freeze_panes == "A5"

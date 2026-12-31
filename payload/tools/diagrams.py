@@ -3578,6 +3578,8 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
     """大日程。列は 1 か月ごと（幅はそろえる）、行はフェーズで、期間を矢羽根で描く。
     日付が TBD の端は破線の矢羽根と「未決」の札。位置は並びの順で置いたもので期間を表さない。"""
     import datetime as _dt
+    import onboarding
+    dated = dated or onboarding._dated   # 作った日で変わる所を囲む印。render --check はこの中を比べない
     phases, from_wbs = _master_phases(data)
     if not phases:
         return missing("大日程", "plan.yaml に master_schedule も、WBS（schedule）の一番上の階層も無い")
@@ -3728,10 +3730,9 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
     tk = td.year * 12 + td.month - 1
     if has_axis and a0 <= tk <= a1:
         tx = X(tk) + colw / 2
-        mark = dated or (lambda s: s)   # 作った日で変わる今月の線を囲む印（案件概要は作り直しの検査で比べない。tools/onboarding.py）
-        f.add(mark(f'<line x1="{tx:.1f}" y1="{top - 40:.1f}" x2="{tx:.1f}" y2="{y:.1f}" stroke="{NG}" stroke-width="1.6"/>'
-                   + tag(tx + text_w("今月", 9.5) / 2 + 5, top - 58, "今月", color=NG)))
-    elif has_axis and dated:
+        f.add(dated(f'<line x1="{tx:.1f}" y1="{top - 40:.1f}" x2="{tx:.1f}" y2="{y:.1f}" stroke="{NG}" stroke-width="1.6"/>'
+                    + tag(tx + text_w("今月", 9.5) / 2 + 5, top - 58, "今月", color=NG)))
+    elif has_axis:
         f.add(dated(""))   # 期間の外でも同じ場所に印を置く（月が期間に入ったときに、印の外の改行だけが違わないように）
     H = y + 8
     H += f.legend(0, H, [("box", "フェーズの期間（矢羽根）"), ("tbd", "日付が未決（破線・橙）"), ("dec", "フェーズゲート・里程標（◆）")], width=W)
@@ -3757,7 +3758,7 @@ def fig_master_schedule(data: dict, *, doc_id: str, of=None, purpose=None, detai
     label = ("大日程。" + (f"{_ym(a0)} から {_ym(a1)} までの {nmon} か月。" if has_axis else "期間は未決。")
              + "フェーズは " + "→".join(p["name"] for p in phases) + "。")
     out = f.wrap(W, H, label, purpose=purpose, detail=detail, notes=notes, fig_id="fig-master-schedule")
-    if dated and outside in notes:   # 期間の外の注記も作った日で変わる（見直し 7eb0726f の G）。今月の線と同じ印で囲む
+    if outside in notes:   # 期間の外の注記も作った日で変わる（見直し 7eb0726f の G）。今月の線と同じ印で囲む
         p_note = f'<p class="fig-note">{_linkify_html(outside)}</p>\n'   # 後ろの改行も印の中（期間に入ると行ごと無くなる）
         assert p_note in out, "大日程の注記の形が変わった（印で囲めない）"
         out = out.replace(p_note, dated(p_note), 1)

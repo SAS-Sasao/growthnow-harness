@@ -1,6 +1,12 @@
 # 実装チームと PoC
 
-実装チームは、凍結した仕様をもとに、環境の用意と feature ごとの実装のループを回す。この頁は、手順と、要件定義の途中で画面の動きを見せる PoC の手順をまとめる。
+実装チーム（`/build-loop`）は、凍結した仕様書（実装が読む版を固定した物）から、機能のまとまり（feature）ごとにアプリを作る。テストを先に書き、実装し、レビューして、証拠を付けた PR を出す。
+
+**この頁で分かること**: 実装の始め方、止まったときに人が決めること、動く環境への出し方、先に一部だけ作って見せる方法（PoC）。
+
+- 凍結していない feature は、始まらない（PoC は別）
+- テストは、確定してから実装する。通すためにテストを緩めてよいかは、人だけが決める
+- 何も選ばなければ、手元で動かすまでで終わる。動く環境へ出すには、先に[インフラのチーム](./guide-infra.md)が環境を用意する
 
 | 項目 | 内容 |
 |---|---|
@@ -68,7 +74,7 @@
 
 - `loop:blocked` の理由と対処
 - テストや検査の緩和（人だけが決める）
-- `production` の承認
+- `production` の承認。止まるのは、承認する人を先に設定したときだけである（[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)）
 
 </div>
 
@@ -122,11 +128,11 @@ uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通と
 
 ## チームの構成図
 
-入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 9・Skill 6・hooks 7・道具 5。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。
+テストを先に書いて確定し、実装し、3 つの観点のレビューを通すまで回す。仕様の誤りやテストの緩和が要るときは、止まって人に聞く。最後に人が受け入れる。
 
-<p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームと PoC の構成の図" style="width:100%;height:auto"></a></p>
+<p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームが、テスト・実装・レビュー・エビデンスの順に回し、人が受け入れる流れの図" style="width:100%;height:auto"></a></p>
 
-色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+図をクリックすると原寸で開く。
 
 ## 入口のコマンド
 
@@ -139,29 +145,55 @@ uv run python tools/deploy_gate.py smoke --target poc --md  # 手元で疎通と
 
 ## 段と担当
 
-- 環境の用意: `env-engineer`（Dockerfile・`compose.yaml`）。確定した技術スタックだけを読む（[ハーネスの設計 7](./harness-design.md)）
-- feature ごとのループ: テストを書く → 確定する → 実装する → レビュー。止まったときはラベル `loop:blocked` が付き、Issue に理由が書かれる
+| 段 | 担当 | すること |
+|---|---|---|
+| 環境の用意 | `env-engineer` | 確定した技術スタックから、Dockerfile・`compose.yaml`・依存の定義と lock を書く（`/env-setup`） |
+| 1 テスト | `test-writer` | シナリオのステップ定義と単体テストを書き、落ちることを確かめる。リードが確定する |
+| 2 実装 | `implementer` | テストを 1 件ずつ通し、形を整える |
+| 3 レビュー | `review-spec`・`review-security`・`review-quality` | 仕様・セキュリティ・保守性の 3 つの観点で採点する（それぞれ 0.85 以上で合格） |
+| 4 エビデンス | `evidence-reporter` | 要件・シナリオ・テストの対応と結果を PR にまとめる |
+| 5 見た目 | リード（Skill `visual-check`） | 画面の崩れを確かめる |
+| 6 デプロイ | workflow `deploy` | `poc`・`aws` のときだけ。人が起動する。`deploy/aws.sh` は `release-engineer` が書く |
+| PoC | `poc-builder` | 一部の機能だけを `poc/` に作る |
+
+次のときは、ラベル `loop:blocked` を付けて止まり、Issue に理由を書く: 5 周しても通らない・仕様が誤っている・テストか検査の緩和が要る・凍結した仕様に無い振る舞いが要る・担当が「テストが間違っている」と返した。
+
+書いてよい場所・止める操作などの守り（hooks）は、どのチームも同じである（[hooks の一覧](./guide-ops.md#s-hooks-の一覧)）。
+
 - テストの確定: 統括が `tools/test_lock.py lock` で feature ごとの一覧（`docs/00-project/test-locks/`）に残し、Git に入れる。確定の時点で `tests/` の下にあったデータ・補助のモジュールも載る。載ったファイルは担当が書き換えられない。仕様の改訂（新しい凍結の版で `specs/` が変わった）のときは統括が `unlock` してから直す。それ以外で期待値を直すのは人で、一覧を消してからテストを直す
 - 契約のテスト（`tests/unit/` の internal 以外と `tests/steps/`）は、飛ばし・除外・収集の失敗があると `spec_check.py --build`（U4）が落ちる。一覧がある案件では、一覧に無い契約のテスト（U6）も落ちる。PR の CI は、main にあった一覧が消えるか、載っていたファイルの指紋が変わると落ちる（仕様の改訂で確定し直した分と、同期が直した分は通る）。人が期待値を直した PR も落ちるので、人が差分を確かめてマージする
-- デプロイ: `release-engineer` が `deploy/aws.sh` を書く（モード `aws`）
-- PoC: `poc-builder`
-
-ループの中の担当の一覧は、この手順書に無い（Skill `/build-loop` の定義が正。確かめていない）。
 
 ## 作る成果物
 
-- 実装のコードとテスト（置き場はこの手順書に書いていない。確かめていない）・受入のエビデンス（PR の本文の要件・シナリオ・テストの対応表。テストの成績書は `out/evidence/成績書/{テストの段}/` に出し、Git に入れない）・デプロイのエビデンス（workflow `deploy` の成果物 `deploy-evidence-…`）
-- PoC のコード（`poc/`。凍結した仕様を通らない。そのまま本体には混ぜない）
+| 作る物 | 置く所 |
+|---|---|
+| 実装のコード | `src/` |
+| 単体テスト | `tests/unit/{feature}/` |
+| 内部結合のシナリオのステップ定義 | `tests/steps/{feature}/` |
+| 外部結合のテスト | `tests/external/{feature}/` |
+| 画面を通すテスト | `tests/e2e/` |
+| 確定したテストの一覧 | `docs/00-project/test-locks/` |
+| 受入のエビデンス | PR の本文（要件・シナリオ・テストの対応表）。テストの成績書は `out/evidence/成績書/{テストの段}/` に出し、Git に入れない |
+| デプロイのエビデンス | workflow `deploy` の成果物 `deploy-evidence-…` |
+
+PoC のコードは `poc/` に置く。凍結した仕様を通らないので、そのまま本体には混ぜない。
 
 ## 見本
 
-実装のループと PoC は、試しの案件で回していない。見本の成果物は無い（確かめていない）。環境の用意の元になる設計の見本は[設計チームの頁](./guide-design.md)、環境の設計の見本は[インフラの頁](./guide-infra.md)を見る。
+試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）で、手元で回した実装のループの PR と記録である。
+
+| 作った物 | PR | 実行の記録 |
+|---|---|---|
+| 画面の共通部品 | [#25](https://github.com/SAS-Sasao/growthnow-trial-app/pull/25) | [記録](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261224-2320-build.yaml) |
+| ログイン・利用者と権限 | [#27](https://github.com/SAS-Sasao/growthnow-trial-app/pull/27) | [記録](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261225-0053-build.yaml) |
+| マスタの保守 | [#28](https://github.com/SAS-Sasao/growthnow-trial-app/pull/28) | [記録](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261225-0446-build.yaml) |
+
+PoC とデプロイの見本は無い。
 
 ## 確かめていないこと
 
-- Actions の `build-loop`・`poc-deploy`・`infra-plan`・`infra-apply` は一度も動かしていない
+- Actions で回す実装のループ（`build-loop`）と、PoC の反映（`poc-deploy`）。どちらも一度も動かしていない
 - 実装チームのデプロイ（workflow `deploy`・`build-loop` のフェーズゲートの step）は GitHub の上で動かしていない。Vercel・AWS への実際のデプロイと、`deploy/aws.sh` の中身は未確認。フェーズゲートはインフラのリポジトリの状態を直接は見ない（環境の記録だけを見る）
-- 試しの案件で実装のループを回した見本が無い
 
 <details class="history" markdown="1">
 <summary>経緯（いつ決めたか）</summary>

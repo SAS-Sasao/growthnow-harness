@@ -1,8 +1,12 @@
 # PJ 管理チーム
 
-> **チーム（`/pm-team`）は、PJ 開始前の取り決め・PJ 計画書と PJ 運営ガイドラインの初版・WBS と見積の初版・フェーズ完了の確かめまでを受け持つ。** 提案書・計画の見直し・開発方式による成果物の切り替えは、まだ無い（下の「作る成果物」）。
+PJ 管理チーム（`/pm-team`）は、案件の最初に回す。進め方の取り決めを PM と決め、PJ 計画書・WBS・見積の初版を作る。フェーズの終わりには、完了の条件を確かめる。
 
-この頁は、提案・PJ 計画・WBS と見積・計画の見直しを受け持つ PJ 管理チームの頁である。初回は要件定義チームより前にこのチームを回す。
+**この頁で分かること**: 始める前に決めること、WBS と見積の直し方、フェーズの閉じ方。
+
+- 取り決めの値を決めるのは人である。`/pm-team` は、決めていない物を 1 つずつ聞く
+- 客先とまだ合意していない取り決めには、合意の期限と問合せの番号を残す
+- 提案書の作成と、計画の見直しは、まだできない（[作る成果物](#s-作る成果物)）
 
 | 項目 | 内容 |
 |---|---|
@@ -12,26 +16,19 @@
 
 ## このチームでできること
 
-今ある（実装済み）:
+| できること | 使う物 | 詳しくは |
+|---|---|---|
+| 始める前の取り決め（開発方式・ツール・文書の置き場所・議事録の承認・レビューの期限・会議体・体制・見積の前提）を、PM と話して決める | `/pm-team`・`tools/kickoff.py` | [PJ 開始前の取り決め](#s-PJ-開始前の取り決め-pm-team) |
+| PJ 計画書（`DOC-P01`）と、社内向けの PJ 運営ガイドライン（`DOC-P19`）の初版を作る | `/pm-team` | [段と担当](#s-段と担当) |
+| 案件種別とデータ移行の印から、作る文書・客先に見せる文書・Pages に出す文書の案を出す | `tools/tailor.py` | [テーラリング](#s-テーラリング-作る文書-顧客提示-Pages) |
+| WBS の初版の案を文書の目録から起こし、Excel で直した WBS を原本に戻す | `tools/wbs_plan.py`・`/doc-import` | [WBS の初版の案](#s-WBS-の初版の案-Excel-の取り込み-人ごとの見積) |
+| 規模 × 単位あたりの日数 × 単金で、費用と人ごとの工数を出す | `/estimate` | [見積](#s-見積の単金-作業日数-算出-estimate) |
+| フェーズ完了の条件を確かめて台帳（`DOC-P16`）に書き、人の承認を記録して基準を取る | `tools/phase_close.py` | [フェーズの完了](#s-フェーズの完了を確かめて-承認を記録する) |
+| 途中から参画する人向けの案件概要（`DOC-X05`。社内向け）を作る。質問の窓口は `plan.yaml` の `onboarding.contact` | `tools/onboarding.py`（`render.py` が一緒に作る） | — |
+| 問合せに、回答の要る時期と回答する側の案を付ける。内部で答える問合せは、社内用の `_DOC-P11_内部問合せ一覧.xlsx` に分ける。客先向けの文書には、その番号を出さない | `tools/inquiries.py triage` | — |
+| 移行手順書（`DOC-P06`）の手順の表と時刻の線表を作り、当日に Excel に書いた実績を原本に戻す | `tools/runbook_sheet.py` | — |
 
-- 見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（`/estimate`）
-- PJ 計画・課題とリスク・見積もりの原本と文書を、要件定義チームの段 4 が作る（[要件定義チームの頁](./guide-req.md)）
-- WBS の初版の案を目録の文書から起こし、Excel で直した WBS を原本に取り込み、見積に人ごとの工数と金額を出す（0.6.1。下の「手順」）
-- 案件種別とデータ移行の印から、作る文書・顧客提示・Pages を決める（`tools/tailor.py`。0.5.0）。値を確定するのは人
-- フェーズ完了の条件を確かめて台帳（`DOC-P16`）に書き、人の承認を記録して基準を取る（`tools/phase_close.py check`・`approve`。基準の commit は main にあるもの。0.5.1）
-- 問合せに回答の要る時期と回答する側の初期値の案を出す（`tools/inquiries.py triage`。0.5.1）。内部で答える問合せは社内用の `_DOC-P11_内部問合せ一覧.xlsx` に出し、客先向けの文書では番号を前後の語ごと落とす（文の中の名詞なら「開発側の確認事項」と書く）
-- 移行手順書（`DOC-P06`）の手順の表と時刻の線表を作る（`tools/runbook_sheet.py`。当日に Excel に書いた実績は `pull` で原本に戻す。0.5.1）
-- PJ を始める前の取り決め（開発方式・PJ 管理ツール・会議ツール・文書の置き場所・議事録の承認・レビューの返す期限・会議体・体制の参画者・社内の見積の前提）を、PM と壁打ちで決めて合意の状態つきで原本に持つ（`/pm-team`・`tools/kickoff.py`。下の「PJ 開始前の取り決め」）
-- 取り決めから PJ 運営ガイドライン（`DOC-P19`。社内向けの HTML）を作り、PJ 計画書のコミュニケーションの節・開発の方針の表、会議体一覧の列、見積内訳（社内用）の利益の行に流す
-- 要件定義のフェーズ完了の条件に、取り決めの指摘が無く（PK1〜PK6 が 0 件）、未合意の単位が無いことを足した
-- 参画者は名前で書く。名前は参画者の表（`stakeholders.yaml` の `items`）に 1 回だけ書き、ステークホルダー一覧・PJ 計画書の体制と体制図・会議体一覧の出る人はそこから引く。要件・設計・コード・コミットには書かない。メールアドレス・電話番号はどこにも書かない。決まりは `.claude/rules/security.md` の「人の名前」
-- 途中から参画する人向けの案件概要（社内向けの `_DOC-X05_案件概要.html`）を原本から作る（`tools/onboarding.py`。`render.py` が一緒に作る）。目的・範囲・体制・日程・決まったこと・まだ決まっていないこと・前回からの変化を 1 頁にまとめ、詳しくは原本と成果物へリンクする。質問の窓口は `plan.yaml` の `onboarding.contact`（任意。客先向けの PJ 計画書には出さない）。欄の欠けは spec_check の OB1・OB2、影響の要確認の残りは OB5
-
-決まっている案（まだ無い）:
-
-- 提案書を作るために、WBS と見積の初版を作る（[118](./backlog.md#s-118-RFP-から提案書を起こす)）
-- 計画の見直しと、フェーズ完了の作業の残り（次のフェーズの計画を見直す・指摘を学ぶ仕組みに回す・フェーズ完了の報告）を行う
-- 選んだ開発方式で、以降の成果物を切り替える（379）
+人の名前は参画者の表（`stakeholders.yaml` の `items`）に 1 回だけ書き、ほかの文書はそこから引く。要件・設計・コード・コミットには書かない。メールアドレス・電話番号は、どこにも書かない（`.claude/rules/security.md` の「人の名前」）。
 
 ## PM が見る要点
 
@@ -69,14 +66,14 @@
 2. 出てくる問いに答える。決まらない問いは「確認中」にし、合意の期限と相手（役割）を書く。客先に聞くものは問合せの候補になる。
 3. 開発方式でアジャイルか混在を選んだら、契約前の確認の 9 項目に 1 つずつ答える。
 4. PJ 計画書・PJ 運営ガイドライン・WBS と見積の初版ができたら、変更の確認依頼で中身を見る。
-5. 合意の後に値を変えたら、その単位の状態を「確認中」に戻し、もう一度相手と合意する（道具は変更を見分けないので、変えた人が戻す。backlog 461）。
+5. 合意の後に値を変えたら、その単位の状態を「確認中」に戻し、もう一度相手と合意する（道具は変更を見分けないので、変えた人が戻す）。
 
 </div>
 
 ```bash 案件のリポジトリ
 uv run python tools/kickoff.py init        # 空の見本を置く（ある原本は上書きしない）
 uv run python tools/kickoff.py questions   # 決めていない問い（--all で全部）
-uv run python tools/kickoff.py check       # PK1〜PK7（--release で警告もエラーにする。原本が無い・空・読めないときも 1 で終わる）
+uv run python tools/kickoff.py check       # PK1〜PK8（--release で警告もエラーにする。原本が無い・空・読めないときも 1 で終わる）
 ```
 
 | 検査 | 見ること |
@@ -111,7 +108,7 @@ uv run python tools/kickoff.py check       # PK1〜PK7（--release で警告も�
 
 - 種別（スクラッチ・マイグレ・混在・未定）は持たず、`project_type` と `scopes` から導く。セッションの始まりの表示に出る
 - `spec_check` の Q1（`project_type` の語。空の「未定のまま」は情報で知らせる）・Q2（`scopes` の形と `project_type` との食い違い）・Q3（`data_migration` の語、無なのに移行計画にデータのまとまりがある食い違い、無の理由の決定の記録）が見る。理由は、決定の記録に「データ移行は無し」と読める文を書く
-- AI は `data_migration` を「有」で読む。RFP に移すデータが無いと読める記述があれば知らせるだけで、無にするのは人である（RFP を読んで知らせる所は `/pm-team` の実装で入る）
+- AI は `data_migration` を「有」で読む。無にするのは人である。RFP から「移すデータが無い」と読み取って知らせる所は、まだ無い
 
 ### テーラリング（作る文書・顧客提示・Pages）
 
@@ -235,6 +232,37 @@ uv run python tools/estimate.py calc                   # 人ごとの工数と�
 
 本物の Excel で直して取り込む一通りは確かめていない（openpyxl で直した Excel で確かめた）。
 
+### フェーズの完了を確かめて、承認を記録する
+
+<p class="scene" markdown="1">場面: フェーズの作業が終わり、次へ進んでよいかを決める。</p>
+
+<div class="steps" markdown="1">
+
+1. `/pm-team --mode フェーズ完了 --phase PH-1` と打ち、満たしていない条件を見る。
+2. 条件を満たすように直す。満たすと、結果が台帳に入り、承認待ちになる。
+3. 成果物の PR をマージし、手元に `main` の最新を取り込む。基準の版は、`main` にある commit から取る。
+4. 会議体で完了を決め、承認した会議体を伝える。承認が台帳に残る。
+5. 台帳の変更の PR をマージする。`main` に入ると、基準の版が決まる。
+
+</div>
+
+```claude 案件のリポジトリ
+/pm-team --mode フェーズ完了 --phase PH-1
+```
+
+<details class="note" markdown="1">
+<summary>補足: ターミナルから打つコマンド</summary>
+
+```bash 案件のリポジトリ
+uv run python tools/phase_close.py check PH-1                    # 条件を確かめる（書かない）
+uv run python tools/phase_close.py check PH-1 --apply            # 結果を台帳に書く
+uv run python tools/phase_close.py approve PH-1 --by {会議体}    # 人が承認した後に、記録する
+```
+
+条件を満たさないまま承認したときは、`approve` に `--reason` を付けて理由を残す。
+
+</details>
+
 ## WBS の運用（決まっていること。一部は未実装）
 
 今できるのは、WBS の L5 の行を目録の文書から起こすこと（`wbs_plan.py from-catalog`）と、Excel で直した WBS を原本に取り込むこと（`deliverables/_incoming/wbs/` に置いて `/doc-import`。案を見せてから書き、両方が直した欄は人が選ぶ。Excel で消した行は、人が確かめて指定したときだけ消し、実績のある行は消さない）である。
@@ -252,18 +280,18 @@ WBS の今の仕組み（Excel を `DOC-P02` で持つ・前後関係の検査�
 
 ## チームの構成図
 
-入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。**図は `/pm-team` を足す前の時点のまま**で、取り決めの段・道具（`kickoff.py`）・PJ 運営ガイドラインは描いていない（描き直しは 382）。数は 担当 3・Skill 2・hooks 9・道具 10（うち案 2）・担当が未決の段 3。拾った元は、案件のリポジトリの雛形（`payload/`・`payload-infra/`）の `.claude/skills/`・`.claude/agents/`・`.claude/hooks/`・`tools/`。実線は今ある担当・道具、破線は作る予定のもの（案）。
+取り決めは人が決め、担当がそれぞれの原本に書き、道具が文書を作る。要件定義チームは、同じ原本を引き継いで直す。客先との合意は、要件定義のフェーズを閉じるまでに済ませる。
 
-<p class="fig"><a href="./img/team-pj.svg"><img src="./img/team-pj.svg" alt="PJ 管理チームの構成（今ある部分と案）の図" style="width:100%;height:auto"></a></p>
+<p class="fig"><a href="./img/team-pj.svg"><img src="./img/team-pj.svg" alt="PJ 管理チームが、取り決めから計画書・WBS・見積を作り、フェーズ完了を確かめる流れの図" style="width:100%;height:auto"></a></p>
 
-色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。
+図をクリックすると原寸で開く。
 
 ## 入口のコマンド
 
-| コマンド | 状態 | 備考 |
-|---|---|---|
-| `/estimate` | 今ある | 見積の算出。下の「手順」 |
-| `/pm-team` | 今ある | 初回・改訂・フェーズ完了・続き。`/pj` の初回は、このチームから回す（範囲は「PJ 管理まで」`--until pm` も選べる） |
+| コマンド | 備考 |
+|---|---|
+| `/pm-team [--mode 初回 / 改訂 / フェーズ完了 / 続き]` | フェーズ完了は `--phase PH-n` を付ける。`/pj` の初回は、このチームから回す（範囲を「PJ 管理まで」にもできる） |
+| `/estimate [--mode 単金 / 作業日数 / 算出]` | 見積だけを直す・出し直す |
 
 ## 段と担当
 
@@ -273,21 +301,27 @@ WBS の今の仕組み（Excel を `DOC-P02` で持つ・前後関係の検査�
 | 2 取り決めを原本に書く | `pm-planner`・`stakeholder-analyst`・`estimator` | 取り決め・文書の置き場所・会議体と体制・社内の見積の前提を、それぞれの原本に書く |
 | 3 PJ 計画書と PJ 運営ガイドラインの初版 | `pm-planner`・`risk-manager` | PJ 計画書の運営の節・課題とリスク。ガイドラインは原本から生成する |
 | 4 WBS と見積の初版 | `pm-planner`・`estimator` | `wbs_plan.py`・`estimate.py` を呼ぶ |
-| フェーズ完了 | リード | `phase_close.py check` で条件を確かめ、承認は人が行う（`approve` は人の指示で打つ） |
+| フェーズ完了 | リード | `phase_close.py check` で条件を確かめ、承認は人が行う（`approve` は人の指示で打つ）。要件定義のフェーズは、取り決めの指摘（PK1〜PK6・PK8）が 0 件で、合意していない単位が無いことも条件になる |
 
-- 担当は要件定義チームから移さない。`pm-planner`・`risk-manager`・`estimator`・`migration-planner` は、PJ 管理チームと要件定義チームの両方で使う（オーナー決定）
+- `pm-planner`・`risk-manager`・`estimator`・`stakeholder-analyst` は、要件定義チームでも使う
+- 書いてよい場所・止める操作などの守り（hooks）は、どのチームも同じである（[hooks の一覧](./guide-ops.md#s-hooks-の一覧)）。
 
 ## 作る成果物
 
-受け持ちと、今ある所は次のとおり。
+| 成果物 | 中身 |
+|---|---|
+| PJ 計画書（`DOC-P01`） | 段 3 で初版を作る。要件定義チームの段 4 が、同じ原本を直す |
+| PJ 運営ガイドライン（`DOC-P19`。社内向けの HTML） | 開発方式と進め方・使うツール・文書の置き場所・会議体と議事録・成果物のレビュー・合意の状態。原本は取り決め（`kickoff.yaml`）とほかの原本 |
+| WBS（`DOC-P02`）・見積内訳（`DOC-P90`。社内用） | 段 4 で初版を作る |
+| フェーズ完了台帳（`DOC-P16`） | フェーズごとの、完了の条件の結果・人の承認・基準 |
 
-| 成果物 | 状態 | 備考 |
-|---|---|---|
-| 提案書 | 未実装 | 形式はパワポ。RFP から起こす。関連の図の「提案」の列に置く。自社の会社情報は今は仮で置き、仮であることをスライドに見える形で書く（[118](./backlog.md#s-118-RFP-から提案書を起こす)） |
-| PJ 運営ガイドライン | 今ある（`DOC-P19`。社内向けの HTML） | 章は 開発方式と進め方・使うツール・文書の置き場所・会議体と議事録・成果物のレビュー・取り決めの合意の状態。原本は取り決め（`kickoff.yaml`）とほかの原本 |
-| PJ 計画書の初版・WBS と見積の初版 | 今ある（PJ 管理チームの段 3・段 4。要件定義チームの段 4 は、その原本を直す） | WBS の Excel は `DOC-P02`、PJ 計画書は `DOC-P01` |
-| 計画の見直し | 未実装 | 見直しの回の起点は決まっていない |
-| フェーズ完了の作業 | 一部実装（条件の確かめ・台帳・承認の記録と基準は 0.5.1。要件定義のフェーズの取り決めの条件を足した。残りは未実装） | 成果物の承認の状態・未回答の問合せと課題・WBS の予実を確かめる → 基準（ベースライン）を取る → 次のフェーズの計画を見直す → 指摘を学ぶ仕組みに回す → フェーズ完了の報告。**フェーズ完了台帳**でフェーズの状態を持つ |
+まだ無い物。
+
+| 無い物 | 今の扱い |
+|---|---|
+| 提案書 | RFP からパワポを起こす形で決めてある（[118](./backlog.md#s-118-RFP-から提案書を起こす)） |
+| 計画の見直し | 見直しを始めるきっかけが決まっていない |
+| フェーズ完了の残り | 次のフェーズの計画の見直し・指摘を学ぶ仕組みに回す・完了の報告 |
 
 ## 決まっていないこと
 
@@ -295,8 +329,6 @@ WBS の今の仕組み（Excel を `DOC-P02` で持つ・前後関係の検査�
 - 開発方式（アジャイルなど）で変える成果物と変えない成果物（379）
 - 自社の会社情報の原本の置き場所・過去の提案書の置き場所と取り込み方（118）
 - フェーズごとの契約形態（準委任・請負）と客先に出す成果物の整理（120）、WBS の行の区分（顧客レビューあり・内部作業。119）の持ち方
-- 成果物一覧のテーラリング（140）・見積の単位（千円・0.5 人月。141）・文書管理（143）・WBS の見せ方（138）
-- 作る前に、2 チームの「やること」の定義（入口・段・担当・作る成果物・ほかのチームとの受け渡し・終わりの条件）を 1 枚ずつ出して確認を取る（[次の進め方](./backlog.md#s-次の進め方-2026-12-21-決定)）
 
 詳しくは[後でやることと決定](./backlog.md)の「131〜144 と 2026-12-21 の決定」の節を見る。
 
@@ -317,23 +349,25 @@ WBS の今の仕組み（Excel を `DOC-P02` で持つ・前後関係の検査�
 
 ## 見本
 
-PJ 管理チームそのものの見本は無い。下は、今の要件定義チームの段 4 が作った PJ 管理の成果物である。見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ `req/2026-12-19-medical-sales`、設計はブランチ `design/2026-12-21-first` にある。
+PJ 管理チームが作った見本は無い。下は、要件定義チームの段 4 が作った PJ 管理の成果物である。
 
-| ID | 名前 | 見本（GitHub のファイル画面） |
+見本は、試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。HTML は[試しの案件のサイト](https://sas-sasao.github.io/growthnow-trial-app/)、ほかは GitHub のファイル画面で開く。
+
+| ID | 名前 | 見本 |
 |---|---|---|
-| `DOC-P01` | PJ 計画書 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.xlsx) |
-| `DOC-P02` | WBS | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P02_WBS.xlsx) |
-| `DOC-P12-DS` | 課題管理簿 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx) |
-| `DOC-P13-DS` | リスク管理簿 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF_%E3%83%87%E3%82%B8%E3%82%BF%E3%83%AB%E5%BA%81%E6%A7%98%E5%BC%8F.xlsx) |
-| `DOC-P14` | 決定の記録 | [HTML](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.xlsx) |
-| `DOC-P90` | 見積内訳（社内用） | [PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/req/2026-12-19-medical-sales/deliverables/10-pm/_DOC-P90_%E8%A6%8B%E7%A9%8D%E5%86%85%E8%A8%B3_%E7%A4%BE%E5%86%85%E7%94%A8.pptx) |
+| `DOC-P01` | PJ 計画書 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.html)・[PowerPoint](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.pptx)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8/DOC-P01_PJ%E8%A8%88%E7%94%BB%E6%9B%B8.xlsx) |
+| `DOC-P02` | WBS | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P02_WBS/DOC-P02_WBS.xlsx) |
+| `DOC-P11` | 問合せ一覧 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7/DOC-P11_%E5%95%8F%E5%90%88%E3%81%9B%E4%B8%80%E8%A6%A7.xlsx) |
+| `DOC-P12-DS` | 課題管理簿 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF/DOC-P12-DS_%E8%AA%B2%E9%A1%8C%E7%AE%A1%E7%90%86%E7%B0%BF.xlsx) |
+| `DOC-P13-DS` | リスク管理簿 | [Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF/DOC-P13-DS_%E3%83%AA%E3%82%B9%E3%82%AF%E7%AE%A1%E7%90%86%E7%B0%BF.xlsx) |
+| `DOC-P14` | 決定の記録 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/10-PJ%E7%AE%A1%E7%90%86/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.html)・[Excel](https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/10-PJ%E7%AE%A1%E7%90%86/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2/DOC-P14_%E6%B1%BA%E5%AE%9A%E3%81%AE%E8%A8%98%E9%8C%B2.xlsx) |
+| `DOC-X05` | 案件概要 | [HTML](https://sas-sasao.github.io/growthnow-trial-app/00-%E5%85%B1%E9%80%9A/DOC-X05_%E6%A1%88%E4%BB%B6%E6%A6%82%E8%A6%81/DOC-X05_%E6%A1%88%E4%BB%B6%E6%A6%82%E8%A6%81.html) |
 
 ## 確かめていないこと
 
 - 見積の算出（`/estimate`・`tools/estimate.py`）は試しの案件の写しでだけ回した。Skill を人と対話で回したことは無い。作業日数の既定値は架空の目安で、実績と比べていない。WBS の L6 の行との突き合わせ（K3）は、L6 の行を持つ WBS の原本でまだ確かめていない
-- PJ の目標と運営（`project_goals`・`management`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）
+- エスカレーションと文書管理の図を、本物の PowerPoint で見ること（LibreOffice と Chromium では見た）
 - `/pm-team` を人と対話で回したことは無い。取り決めの道具・検査・文書への流し込みは試験の案件の原本で確かめた
-- 上の見本は要件定義チームの段 4 が作ったもので、PJ 管理チームが作ったものではない
 
 <details class="history" markdown="1">
 <summary>経緯（いつ、誰の指摘で決めたか）</summary>

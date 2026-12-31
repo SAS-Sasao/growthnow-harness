@@ -228,7 +228,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-インフラ-インフラのリポジトリ">インフラ（インフラのリポジトリ）</h1>
-<p>インフラのチームは、インフラのリポジトリで、アプリのリポジトリのインフラ設計を IaC にして plan のレビューと反映まで進める。この頁は、その手順をまとめる。</p>
+<p>インフラのチーム（<code class="cc nw">/infra-team</code>）は、アプリを動かす環境を用意する。アプリのリポジトリの設計を写し、環境を作るコード（IaC）を書き、確かめてから反映する。</p>
+<p><strong>この頁で分かること</strong>: 環境の作り方、道具のそろえ方、人が承認する所。</p>
+<ul>
+<li>試しの環境（PoC）は、PR をマージすると反映される</li>
+<li>AWS は、GitHub の environment <code class="nw">production</code> に承認する人を設定しておくと、承認するまで反映されない。設定が無いと、変数を登録した後は、マージしただけで本番の環境が変わり、費用も動く（設定は<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）</li>
+<li>反映の後に、アプリのリポジトリへ環境の記録の PR が出る。マージすると、アプリをその環境へ出せる</li>
+</ul>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -256,7 +262,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-このチームでできること">このチームでできること</h2>
 <ul>
 <li>アプリのリポジトリのインフラ設計を写して、環境の設計（<code class="nw">infra.yaml</code>）と IaC を書く</li>
-<li>plan をセキュリティ・コスト・壊す変更の観点でレビューする</li>
+<li>plan を、セキュリティ・コスト・壊す変更・設計との一致の 4 つの観点でレビューする</li>
 <li>PoC（Vercel + Neon）は反映・疎通まで進め、AWS は承認待ちまで進める</li>
 <li>反映と疎通の後に、アプリのリポジトリの環境の記録を直す PR を出す</li>
 <li>足りない道具（AWS CLI・Terraform・Vercel CLI・Neon CLI）を、署名を確かめて承認の後に入れる</li>
@@ -288,7 +294,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <h2 id="s-担当者の早見表">担当者の早見表</h2>
 <div class="tbl stack">
-<table class="n1">
+<table>
 <thead>
 <tr>
 <th>やりたいこと</th>
@@ -318,6 +324,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="この頁の節"><a href="#s-インフラ-インフラのリポジトリ">インフラ（インフラのリポジトリ）</a></td>
 </tr>
 <tr>
+<td data-label="やりたいこと">secret・変数・承認する人を登録する</td>
+<td data-label="コマンド・操作"><div class="cw">GitHub の設定</div></td>
+<td data-label="この頁の節"><a href="./guide-start.html#s-GitHub-の-secret-と変数">はじめにの「GitHub の secret と変数」</a></td>
+</tr>
+<tr>
 <td data-label="やりたいこと">担当の受け持ちを引く</td>
 <td data-label="コマンド・操作"><div class="cw">—</div></td>
 <td data-label="この頁の節"><a href="#s-段と担当">段と担当</a></td>
@@ -327,10 +338,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>コマンドはインフラのリポジトリで打つ。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
-<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 4・Skill 1・hooks 7・道具 4。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。</p>
-<p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラ（インフラのリポジトリ）の構成の図" style="width:100%;height:auto"></a></p>
+<p>アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。人の承認で止まる所は、PoC では PR のマージ、AWS では <code class="nw">production</code> の承認である。AWS で止まるのは、承認する人を先に設定したときだけである（<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）。</p>
+<p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラのチームが、設計を写して IaC を書き、レビューと承認を通して反映する流れの図" style="width:100%;height:auto"></a></p>
 
-<p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
+<p>図をクリックすると原寸で開く。</p>
 <h2 id="s-入口のコマンド">入口のコマンド</h2>
 <div class="tbl stack">
 <table class="n1">
@@ -361,7 +372,49 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <h2 id="s-段と担当">段と担当</h2>
-<p>インフラのチームの担当は次のとおり（<a href="./harness-design.html">ハーネスの設計 8</a> から移した表）。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>段</th>
+<th>担当</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="段">0 道具の確かめ</td>
+<td data-label="担当">リード</td>
+<td data-label="すること"><div class="cw xl"><code class="nw">tools/tool_check.py</code>。足りない道具は、人が承認した物だけ入れる</div></td>
+</tr>
+<tr>
+<td data-label="段">1 環境の設計</td>
+<td data-label="担当"><code class="nw">infra-architect</code></td>
+<td data-label="すること"><div class="cw xl">アプリのリポジトリのインフラ設計を写し、<code class="nw">tools/infra_check.py</code> を通す</div></td>
+</tr>
+<tr>
+<td data-label="段">2 IaC</td>
+<td data-label="担当"><code class="nw">iac-engineer</code></td>
+<td data-label="すること"><div class="cw xl"><code class="nw">envs/</code>・<code class="nw">modules/</code> を書き、<code class="nw">fmt</code>・<code class="nw">validate</code> を通す</div></td>
+</tr>
+<tr>
+<td data-label="段">3 plan とレビュー</td>
+<td data-label="担当">workflow <code class="nw">infra-plan</code>・<code class="nw">infra-reviewer</code></td>
+<td data-label="すること"><div class="cw xl">plan を PR に出し、4 つの観点で採点する</div></td>
+</tr>
+<tr>
+<td data-label="段">4 反映</td>
+<td data-label="担当">workflow <code class="nw">infra-apply</code></td>
+<td data-label="すること"><div class="cw xl">PoC は main に入ると動く。AWS は、<code class="nw">production</code> に承認する人を設定してあれば、承認の後に動く。設定が無いと、変数がそろっていれば main に入るだけで動く</div></td>
+</tr>
+<tr>
+<td data-label="段">5 疎通と記録</td>
+<td data-label="担当"><code class="nw">deploy-engineer</code>・リード</td>
+<td data-label="すること"><div class="cw xl">動いているかを確かめ、アプリのリポジトリの環境の記録を直す PR を出す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -377,11 +430,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">iac-engineer</code></td>
-<td><div class="cw xl">IaC を書く（<code class="nw">envs/</code>・<code class="nw">modules/</code>）。何で書くかは cc-sier の N41 で未決のため、Terraform を仮置きにする</div></td>
+<td><div class="cw xl">IaC を書く（<code class="nw">envs/</code>・<code class="nw">modules/</code>）。Terraform で書く（仮置き。何で書くかは決めていない）</div></td>
 </tr>
 <tr>
 <td><code class="nw">infra-reviewer</code></td>
-<td><div class="cw xl">plan の差分を、セキュリティ・コスト・壊す変更の観点で見る（読むだけ）</div></td>
+<td><div class="cw xl">plan の差分を、セキュリティ・コスト・壊す変更・設計との一致の観点で見る（読むだけ）</div></td>
 </tr>
 <tr>
 <td><code class="nw">deploy-engineer</code></td>
@@ -390,6 +443,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p>書いてよい場所・止める操作などの守り（hooks）は、どのチームも同じである（<a href="./guide-ops.html#s-hooks-の一覧">hooks の一覧</a>）。手元での反映と削除も、hooks が止める。</p>
 <h2 id="s-作る成果物">作る成果物</h2>
 <ul>
 <li>人が読むインフラの設計書は、アプリのリポジトリの <code class="nw">deliverables/20-要件定義/</code>（<code class="nw">DOC-I01</code> インフラ方針書。要件定義チームが作る）と <code class="nw">deliverables/30-設計/31-基本設計/</code>（<code class="nw">DOC-I02</code> インフラ設計書・<code class="nw">DOC-I11</code> 環境一覧・<code class="nw">DOC-I12</code> パラメータシート。設計チームが作る）</li>
@@ -427,7 +481,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="環境">AWS</td>
 <td data-label="AI が進めるところ"><div class="cw">アプリのリポジトリのインフラ設計を写す → IaC → plan → レビュー → 承認待ちで止める（承認・反映の後に疎通と環境の記録の PR）</div></td>
-<td data-label="人がやること"><div class="cw">environment <code class="nw">production</code> で承認する。環境の記録の PR をマージする</div></td>
+<td data-label="人がやること"><div class="cw">先に、<code class="nw">production</code> に承認する人を設定する。plan を読んで承認する。環境の記録の PR をマージする</div></td>
 </tr>
 </tbody>
 </table>
@@ -456,7 +510,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </figure>
 </details>
 <h2 id="s-道具の版と確かめ方">道具の版と確かめ方</h2>
-<p><code class="nw">tools/tool_check.py</code> が、足りない道具を次の版で入れる。何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求める。IaC を何で書くかは GrowthNow の N41 で未決のため、Terraform を仮置きにしている。</p>
+<p><code class="nw">tools/tool_check.py</code> が、足りない道具を次の版で入れる。何を・どこから・どう確かめて・どこへ入れるかを見せて承認を求める。</p>
 <div class="tbl stack">
 <table>
 <thead>
@@ -507,46 +561,47 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </details>
 <h2 id="s-見本">見本</h2>
-<p>見本は試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。要件はブランチ <code class="nw">req/2026-12-19-medical-sales</code>、設計はブランチ <code class="nw">design/2026-12-21-first</code> にある。</p>
+<p>見本は、試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。HTML は<a href="https://sas-sasao.github.io/growthnow-trial-app/">試しの案件のサイト</a>、ほかは GitHub のファイル画面で開く。</p>
 <div class="tbl stack">
 <table class="n1 n2 n3">
 <thead>
 <tr>
 <th>ID</th>
 <th>名前</th>
-<th>見本（GitHub のファイル画面）</th>
+<th>見本</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td data-label="ID"><code class="nw">DOC-I01</code></td>
 <td data-label="名前">インフラ方針書</td>
-<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx">PowerPoint</a></td>
+<td data-label="見本"><a href="https://sas-sasao.github.io/growthnow-trial-app/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/20-%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8/DOC-I01_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E6%96%B9%E9%87%9D%E6%9B%B8.pptx">PowerPoint</a></td>
 </tr>
 <tr>
 <td data-label="ID"><code class="nw">DOC-I02</code></td>
 <td data-label="名前">インフラ設計書</td>
-<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
+<td data-label="見本"><a href="https://sas-sasao.github.io/growthnow-trial-app/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.html">HTML</a>・<a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8/DOC-I02_%E3%82%A4%E3%83%B3%E3%83%95%E3%83%A9%E8%A8%AD%E8%A8%88%E6%9B%B8.pptx">PowerPoint</a></td>
 </tr>
 <tr>
 <td data-label="ID"><code class="nw">DOC-I11</code></td>
 <td data-label="名前">環境一覧</td>
-<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td data-label="見本"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7/DOC-I11_%E7%92%B0%E5%A2%83%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
 </tr>
 <tr>
 <td data-label="ID"><code class="nw">DOC-I12</code></td>
 <td data-label="名前">パラメータシート</td>
-<td data-label="見本（GitHub のファイル画面）"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/design/2026-12-21-first/deliverables/60-infra/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88.xlsx">Excel</a></td>
+<td data-label="見本"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/deliverables/30-%E8%A8%AD%E8%A8%88/31-%E5%9F%BA%E6%9C%AC%E8%A8%AD%E8%A8%88/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88/DOC-I12_%E3%83%91%E3%83%A9%E3%83%A1%E3%83%BC%E3%82%BF%E3%82%B7%E3%83%BC%E3%83%88.xlsx">Excel</a></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>インフラのリポジトリ（IaC・plan・反映の記録）の見本は無い（確かめていない）。</p>
+<p>インフラのリポジトリ（IaC・plan・反映の記録）の見本は無い。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>
 <li>Actions の <code class="nw">build-loop</code>・<code class="nw">poc-deploy</code>・<code class="nw">infra-plan</code>・<code class="nw">infra-apply</code> は一度も動かしていない</li>
 <li>Terraform は手元に無く、<code class="nw">fmt</code>・<code class="nw">validate</code> を回していない。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない</li>
-<li>インフラ方針書・インフラ設計書・環境一覧・パラメータシートは、試しの案件の写しに架空の値を入れて描いただけ（LibreOffice と Chromium で見た。本物の PowerPoint・Excel では見ていない）。インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない</li>
+<li>インフラ方針書・インフラ設計書・環境一覧・パラメータシートを、本物の PowerPoint・Excel で見ること（LibreOffice と Chromium では見た）</li>
+<li>インフラのリポジトリがインフラ設計を写す手順と、環境の記録を直す PR を出す手順は動かしていない</li>
 <li>道具の用意（<code class="nw">tool_check.py install</code>）は、手元の仮の HOME（WSL の Ubuntu・x86_64）で 4 つとも入れて署名と版を確かめた。arm64・Mac・本物の HOME では試していない。Actions の <code class="nw">check --ci</code> は GitHub の上で動かしていない（setup-terraform の wrapper の出力で版を読めるかは未確認）</li>
 </ul>
 <details class="history">

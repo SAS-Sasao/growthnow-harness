@@ -33,6 +33,7 @@ ERP の図は座標を手で決めているが、ここでは件数や文の長�
 from __future__ import annotations
 
 import argparse
+import functools
 import html
 import itertools
 import pathlib
@@ -44,7 +45,7 @@ import id_shapes
 
 import source_yaml as yaml
 
-import line_breaks as _lb
+import line_breaks as LB
 import org_layout as _org
 from naming import external_if
 import people as _people
@@ -240,6 +241,9 @@ def wrap(s: Any, width: float, size: float, max_lines: int | None = None) -> tup
             cur = tok.lstrip()
     if cur.strip():
         lines.append(cur.rstrip())
+    mended = LB.mend(s, lines, width, functools.partial(_tw, size=size), f"diagrams:{size}")
+    if max_lines is None or len(mended) <= max(max_lines, 0) or len(lines) > max_lines:   # 切らずに見えていた文を、折り直しで切らない
+        lines = mended
     for k in range(1, len(lines)):   # 行頭に閉じ括弧・句読点を置かない（前の行の最後の字を送る）
         if lines[k][:1] in "）)」』】、。，．・：:" and len(lines[k - 1]) > 1:
             if _tw(lines[k - 1] + lines[k][0], size) <= width * 1.08:   # まず前の行にぶら下げる
@@ -2610,7 +2614,7 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     def min_w(boxes: list) -> float:
         """箱の幅の下限: 人の名前と組の名前の文節が途中で折れない幅。"""
         words = [v for b in boxes for kind, v in _org.org_box_text(b) if kind == "name"]
-        words += [u.strip() for b in boxes for kind, v in _org.org_box_text(b) if kind == "title" for u in _lb.raw_units(v)]
+        words += [u.strip() for b in boxes for kind, v in _org.org_box_text(b) if kind == "title" for u in LB.raw_units(v)]
         return max([80.0] + [_tw(w, 11) + 18 for w in words])
 
     fit = lambda row: max(1, int((col_w - 20 + 10) // (min_w(row) + 10)))   # 1 行に並ぶ箱の数

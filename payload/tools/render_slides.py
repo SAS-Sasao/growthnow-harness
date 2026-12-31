@@ -6553,7 +6553,7 @@ def _st_head_name(name: str, width_pt: float) -> list[str]:
         chunks = [piece[i:i + size] for i in range(0, len(piece), size)]
         lines += chunks[:-1]
         cur = chunks[-1]
-    return lines + [cur]
+    return LB.mend(name, lines + [cur], per)
 
 
 def _st_head_width(lines: list[str], width_pt: float) -> float:

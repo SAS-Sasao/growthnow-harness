@@ -568,6 +568,46 @@ def wrap(text: str, per: float, wfn=None, key: str | None = None, breaks: str | 
     return out
 
 
+SPLIT_KINDS = ("カタカナ語の途中", "漢字の熟語の途中", "文節の途中", "助詞の前", "数と単位の間")   # break_kind のうち、日本語の語を割る物
+HEAD_PUNCT = "、。，．）)」』】〕］"   # 行の頭に置かない句読点と閉じ括弧
+
+
+def _bad_folds(text: str, lines: list[str], line_cap: float) -> int:
+    """text を lines に折った所のうち、日本語の語の途中と、句読点が行の頭に来る所の数。line_cap は 1 行に入る全角の字数。"""
+    at, n = 0, 0
+    for line, after in zip(lines, lines[1:]):
+        for ch in line:   # 折った所の空白は行から落ちるので、字を拾って位置を出す
+            if not ch.isspace():
+                at = text.find(ch, at) + 1
+        if after[:1] and after[0] in HEAD_PUNCT:
+            n += 1
+        elif 0 < at < len(text) and not text[at - 1].isspace() and not text[at].isspace():
+            japanese = {_kind(text[at - 1]), _kind(text[at])} & {"kanji", "kata", "hira"}
+            n += bool(japanese) and break_kind(text, at, line_cap) in SPLIT_KINDS
+    return n
+
+
+def mend(text: str, lines: list[str], per: float, wfn=None, key: str | None = None) -> list[str]:
+    """字の幅だけで折った結果 lines に、日本語の語の途中の折れ（か行の頭の句読点）があれば、wrap（文節の区切り）で折り直す。
+    無ければ lines をそのまま返す（図の折り方を、直す所の外では変えない）。折り直しで減らないとき・幅を超える行が出るとき・
+    budoux が無いときも lines のまま。per・wfn・key は wrap と同じ。"""
+    if len(lines) < 2:
+        return lines
+    size = wfn or zen
+    cap = per / size("あ")
+    try:
+        bad = _bad_folds(text, lines, cap)
+        if not bad:
+            return lines
+        new = [x.strip() for x in wrap(text, per, wfn, key, breaks="")]
+        new = [x for x in new if x]
+        if any(size(x) > per for x in new) or _bad_folds(text, new, cap) >= bad:
+            return lines
+    except ImportError:
+        return lines
+    return new
+
+
 def _pack(part: str, per: float, key: str) -> list[str]:
     """必ず改行する字で分けた 1 つ分を行にする: 1 行に入ればそのまま。入らなければ「、」の後を改行の位置にして詰め、
     「、」の間がまだ 1 行に入らないときだけ文節の区切りで折る。そうすると文節だけで折るより行が増える場合は、

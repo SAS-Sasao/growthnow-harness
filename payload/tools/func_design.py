@@ -28,6 +28,7 @@ spec_check の検査（このモジュールの checks が返す。警告の重�
 """
 from __future__ import annotations
 
+import functools
 import pathlib
 import re
 
@@ -488,7 +489,12 @@ def _flow_wrap(t: str, size: float, width: float) -> list[str]:
             lines.append(u[:k])
             u = u[k:]
         cur += u
-    return lines + ([cur] if cur else [])
+    lines = lines + ([cur] if cur else [])
+    try:
+        import line_breaks as LB
+        return LB.mend(t, lines, width, functools.partial(_text_w, size=size), f"flow:{size}")
+    except ImportError:
+        return lines
 
 
 def _flow_layout(steps: list[dict], title: str) -> tuple[list[tuple], int, int] | None:

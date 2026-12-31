@@ -66,7 +66,8 @@ def test_環境変数と案件の_env_の鍵も見つける(tmp_path):
 
 
 # ---------------------------------------------------------------- GitHub の人の承認の設定
-PROTECTED = {"protection_rules": [{"type": "required_reviewers", "prevent_self_review": True, "reviewers": [{"type": "User"}]}],
+APPROVER = {"type": "User", "reviewer": {"login": "approver", "id": 2}}   # API の応答は、承認する人の id を持つ
+PROTECTED = {"protection_rules": [{"type": "required_reviewers", "prevent_self_review": True, "reviewers": [APPROVER]}],
              "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}, "can_admins_bypass": False}
 BARE = {"protection_rules": [], "deployment_branch_policy": None, "can_admins_bypass": True}
 
@@ -114,7 +115,7 @@ def test_承認する人が空なら未設定(tmp_path):
 
 
 def test_自分で承認できる形は注意を出す(tmp_path):
-    env = dict(PROTECTED, protection_rules=[{"type": "required_reviewers", "prevent_self_review": False, "reviewers": [{}]}])
+    env = dict(PROTECTED, protection_rules=[{"type": "required_reviewers", "prevent_self_review": False, "reviewers": [APPROVER]}])
     assert states(pk.github_settings(project(tmp_path, "poc"), run=fake_gh(env=env))) == ["設定あり", "注意"]
 
 
@@ -158,6 +159,48 @@ def test_終了コード(tmp_path, monkeypatch, capsys):
 
 pk_real = pk.github_settings
 names_real = getattr(pk, "github_names", None)
+
+
+# ---------------------------------------------------------------- 承認する人なしで反映する設定（本番の門番と同じ判定）
+MAIN_ONLY = {"name": "production", "protection_rules": [], "can_admins_bypass": False,
+             "deployment_branch_policy": {"protected_branches": False, "custom_branch_policies": True}}
+
+
+def exception_gh(approval="branch-only", visibility="private", branch="main", where="environments/production/variables"):
+    plain = fake_gh(env=MAIN_ONLY)
+
+    def run(cmd, **kw):
+        path = next((a for a in cmd if a.startswith("repos/o/r")), "")
+        body = None
+        if path == "repos/o/r":
+            body = {"visibility": visibility}
+        elif path.endswith("/deployment-branch-policies"):
+            body = {"total_count": 1, "branch_policies": [{"name": branch, "type": "branch"}]}
+        elif path.endswith("/DEPLOY_APPROVAL"):
+            if where not in path or approval is None:
+                return subprocess.CompletedProcess(cmd, 1, "", "gh: Not Found (HTTP 404)\n")
+            body = {"name": "DEPLOY_APPROVAL", "value": approval}
+        return plain(cmd, **kw) if body is None else subprocess.CompletedProcess(cmd, 0, json.dumps(body), "")
+    return run
+
+
+@pytest.mark.parametrize("where", ["environments/production/variables", "actions/variables"], ids=["environment", "リポジトリ"])
+def test_例外の設定で通る案件は_未設定でなく_注意を出す(tmp_path, where):
+    found = pk.github_settings(project(tmp_path, "aws"), run=exception_gh(where=where))
+    assert states(found) == ["注意"] and "承認する人なしで反映する設定" in found[0][1], found
+
+
+@pytest.mark.parametrize("changed", [{"approval": None}, {"approval": "yes"}, {"visibility": "public"}, {"branch": "*"}],
+                         ids=["変数が無い", "別の値", "公開", "全部の枝"])
+def test_門番が止める設定は_未設定のまま(tmp_path, changed):
+    found = pk.github_settings(project(tmp_path, "aws"), run=exception_gh(**changed))
+    assert "未設定" in states(found), found
+
+
+def test_承認する人の形が読めなければ_設定ありにしない(tmp_path):
+    env = dict(PROTECTED, protection_rules=[{"type": "required_reviewers", "reviewers": [{}]}])
+    found = pk.github_settings(project(tmp_path, "poc"), run=fake_gh(env=env))
+    assert "設定あり" not in states(found) and "未確認" in states(found), found
 
 
 # ---------------------------------------------------------------- secret と変数の名前が登録されているか
@@ -286,12 +329,19 @@ APPROVALS = [
     "gh api repos/o/r/actions/runs/1/review_custom_gates -f state=approved", "gh api graphql -F query=@q.graphql",
     "gh api graphql --input q.json", "gh api graphql -f query='mutation { deleteBranchProtectionRule(input: {}) { clientMutationId } }'",
     "gh api graphql -f query='mutation { updateRepositoryRuleset(input: {}) { clientMutationId } }'",
+    "gh variable set DEPLOY_APPROVAL --body branch-only", "gh variable set DEPLOY_APPROVAL --env production --body branch-only",
+    "gh -R o/r variable set X -b y", "gh variable delete DEPLOY_APPROVAL",
+    "gh api repos/o/r/actions/variables -f name=DEPLOY_APPROVAL -f value=branch-only",
+    "gh api -X PATCH repos/o/r/actions/variables/DEPLOY_APPROVAL -f value=branch-only",
+    "gh api -X POST repos/o/r/environments/production/variables -f name=DEPLOY_APPROVAL",
+    "gh api orgs/o/actions/variables -f name=DEPLOY_APPROVAL",
 ]
 READS = [
     "gh api repos/o/r/environments/poc", "gh api repos/o/r/actions/runs/1/pending_deployments", "gh secret list",
     "gh api -X GET repos/o/r/actions/secrets -f per_page=100", "curl https://api.github.com/repos/o/r/environments",
     "uv run python tools/publish_keys.py", "grep -rn pending_deployments tools", "gh api repos/o/r/branches/main/protection",
     "gh api repos/o/r/rulesets", "gh ruleset list", "gh api graphql -f query='{ viewer { login } }'",
+    "gh variable list", "gh variable get DEPLOY_APPROVAL", "gh api repos/o/r/actions/variables",
 ]
 
 

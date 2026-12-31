@@ -41,6 +41,31 @@ def test_インフラの_hook_も任意のコマンドが走る_fetch_を止め�
         assert decision(cmd) == "allow", cmd
 
 
+def test_インフラの_hook_は_承認と鍵と変数の書き込みを止める():
+    def decision(cmd: str) -> str:
+        inp = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}}
+        p = subprocess.run([sys.executable, str(ROOT / "payload-infra/.claude/hooks/guard_bash.py")], input=json.dumps(inp),
+                           capture_output=True, text=True, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT / "payload-infra")))
+        assert p.returncode == 0, p.stderr
+        return json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"] if p.stdout.strip() else "allow"
+
+    for cmd in ("gh variable set DEPLOY_APPROVAL --body branch-only", "gh variable set DEPLOY_APPROVAL --env production -b branch-only",
+                "gh -R o/r variable set X -b y", "gh --repo=o/r variable delete X", "gh secret set VERCEL_TOKEN -b x",
+                "gh secret delete NEON_API_KEY", "bash -c 'gh variable set X -b y'", "FOO=1 gh variable set X -b y",
+                "cd x && gh variable set X -b y", "echo branch-only | gh variable set DEPLOY_APPROVAL",
+                "gh api -X PUT repos/o/r/environments/production", "gh api repos/o/r/actions/variables -f name=DEPLOY_APPROVAL",
+                "gh api -XPATCH repos/o/r/actions/variables/DEPLOY_APPROVAL", "gh api orgs/o/actions/variables --input x.json",
+                "gh api --method=POST repos/o/r/environments/production/variables",
+                "gh api repos/o/r/actions/runs/1/pending_deployments -f state=approved",
+                "gh api -X DELETE repos/o/r/branches/main/protection", "gh api repos/o/r/rulesets --input r.json",
+                "curl -X POST https://api.github.com/repos/o/r/actions/variables -d '{}'"):
+        assert decision(cmd) == "deny", cmd
+    for cmd in ("gh variable list", "gh variable get DEPLOY_APPROVAL", "gh secret list", "gh api repos/o/r/environments/production",
+                "gh api repos/o/r/actions/variables", "gh run list", "git commit -m 'gh variable set は人がする'",
+                "grep -rn 'gh variable set' .claude", "python3 tools/gh_rest.py pr-view 1"):
+        assert decision(cmd) == "allow", cmd
+
+
 def test_インフラとルートのSkillに始める前の段がある():
     for rel, word in (("payload-infra/.claude/skills/infra-team/SKILL.md", "git-start.md"),
                       ("payload-infra/.claude/HARNESS.md", "git-start.md"),

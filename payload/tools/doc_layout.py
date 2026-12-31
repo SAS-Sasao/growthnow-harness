@@ -531,6 +531,10 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
             if part == "col" and label and min(at[1], to[1]) == left:
                 part, want["label"] = "label", label[0]
             s = line(at, e)
+            if part == "row" and at[1] == left == to[1] and ST.is_repeat(cells[max(at, to)]):   # 繰り返した項目の名前の間は線を引かない
+                if s is not None and s.style != "dashed":
+                    wrong.append(f"{name}に余分な線")
+                continue
             if sub and part != "frame" and subhead(at if e in ("top", "left") else to):
                 part, want["subhead"] = "subhead", sub
             if want[part] is None:

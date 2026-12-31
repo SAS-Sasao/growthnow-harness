@@ -17,7 +17,6 @@ specs/unit/ の単体テスト仕様、specs/features/ の受け入れのシナ�
 """
 from __future__ import annotations
 
-import copy
 import html
 import pathlib
 import posixpath
@@ -1469,8 +1468,8 @@ class Book:
 
     def items(self, name: str, lead: str, groups: list[tuple[str, list[tuple]]], sub: int = 0) -> None:
         """1 件を 1 行にする項目と内容のシート。groups = [(項目, 行の並び)]。行は ("full", 文)・("no", 番号, 文)・("pair", 見出し, 内容)。
-        項目の列は、その項目の行の数だけ縦に結合する。改行はスライドの決まり（line_breaks.wrap）。1 行の高さの上限（409pt）を超える文は、
-        番号と見出しを付けない続きの行に分ける。"""
+        項目の名前は全部の行に書く（2 行目からは薄い字。doc_style.excel_repeat_labels）。改行はスライドの決まり（line_breaks.wrap）。
+        1 行の高さの上限（409pt）を超える文は、番号と見出しを付けない続きの行に分ける。"""
         from openpyxl.styles import Alignment
         from openpyxl.utils import get_column_letter
         ws, lead = self._new(name, lead, sub)
@@ -1507,9 +1506,7 @@ class Book:
                         marks.append(r)
                     r += 1
             ws.cell(row=top, column=1, value=label)
-            if r - 1 > top:
-                ws.merge_cells(start_row=top, end_row=r - 1, start_column=1, end_column=1)
-                spans.append((top, r - 1))
+            spans.append((top, r - 1))
         ST.mark_items(ws)
         ST.excel_table(ws, 4, 1, r - 1, len(ITEM_WIDTHS), label_col=True, kind="items")
         for i in range(5, r):
@@ -1521,8 +1518,8 @@ class Book:
             ws.cell(row=i, column=1).alignment = Alignment(wrap_text=True, vertical="top", horizontal="left", indent=ST.excel_pad())
         for i in marks:
             ws.cell(row=i, column=2).alignment = Alignment(wrap_text=True, vertical="top", horizontal="center")
-        for top, last in spans:   # openpyxl は読むときに結合の左上の線を端のセルへ写すので、下の線は最後の行と同じにしておく
-            ws.cell(row=top, column=1).border = copy.copy(ws.cell(row=last, column=1).border)
+        for top, last in spans:
+            ST.excel_repeat_labels(ws, top, last)
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5")
 
     def extras(self, items: list[tuple]) -> None:

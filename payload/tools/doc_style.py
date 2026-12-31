@@ -514,6 +514,27 @@ def excel_label(cell) -> None:
     cell.alignment = Alignment(wrap_text=True, vertical="top")
 
 
+def excel_repeat_labels(ws, first: int, last: int, col: int = 1) -> None:
+    """項目名の列の first〜last の行（同じ項目）の全部に first の行の名前を書く。印刷で頁をまたいでも、続きの先頭で何の項目かが分かり、
+    フィルターで項目ごとに絞れる（縦の結合はしない）。2 行目からは薄い字で太くせず、項目の中の行の間には線を引かない。
+    excel_table の後（線と項目の体裁を当てた後）に呼ぶ。"""
+    from openpyxl.styles import Border, Font
+    top = ws.cell(row=first, column=col)
+    for r in range(first, last + 1):
+        c = ws.cell(row=r, column=col)
+        o = c.border
+        c.border = Border(left=o.left, right=o.right, top=o.top if r == first else None, bottom=o.bottom if r == last else None)
+        if r > first:
+            c.value = top.value
+            f = c.font
+            c.font = Font(name=f.name, sz=f.sz, bold=False, color=color("repeat"))
+
+
+def is_repeat(cell) -> bool:
+    """繰り返して書いた項目の名前（excel_repeat_labels の 2 行目から）か。上の行との間に線を引かない。"""
+    return _rgb(cell.font.color) == color("repeat") and cell.fill.fill_type == "solid" and _rgb(cell.fill.fgColor) == color(table_rule().get("head_fill", "indigo_light"))
+
+
 def excel_body(cell) -> None:
     from openpyxl.styles import Alignment, Font
     tr = table_rule()

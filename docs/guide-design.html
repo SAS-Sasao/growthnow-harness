@@ -158,11 +158,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -495,7 +495,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <summary>補足: ターミナルから打つコマンド</summary>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec">uv run python tools/spec_check.py --release spec                             <span class="cm"> # 承認の検査</span></span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --record-gate spec/v1">uv run python tools/spec_check.py --release spec --record-gate spec/v1       <span class="cm"> # 通ったらゲートの記録を足す</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1                                 <span class="cm"> # 全部を凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec">uv run python tools/spec_check.py --release spec                             <span class="cm"> # 承認の検査</span></span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --record-gate spec/v1">uv run python tools/spec_check.py --release spec --record-gate spec/v1       <span class="cm"> # 通ったらゲートの記録を足す</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1">gh workflow run spec-release -f version=1                                 <span class="cm"> # 全部を凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;sales/order sales/shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;sales/order sales/shipment&quot;  <span class="cm"> # 受注と出荷だけ先に凍結</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=2">gh workflow run spec-release -f version=2                                 <span class="cm"> # 残りを含めて全部を凍結</span></span></code></pre>
 </figure>
 </details>
 <h3 id="s-2-回目以降-改訂">2 回目以降（改訂）</h3>

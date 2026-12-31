@@ -158,11 +158,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -239,10 +239,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <ul>
 <li><strong>場面から探す</strong>: 下の表で今の場面を選び、手順へ進む。</li>
-<li><strong>人の承認を待つ所は 3 つ</strong>: 設計の承認・受入・本番への反映。ほかは、道具の確かめを通れば続けて進む。本番で待つのは、GitHub の environment <code class="nw">production</code> に承認する人を設定したときだけである。設定が無いと、承認を待たずに反映される（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）。</li>
+<li><strong>次の工程へ進む前に、人の承認を待つ所は 3 つ</strong>: 設計の承認・受入・本番への反映。本番で待つのは、GitHub の environment <code class="nw">production</code> に承認する人を設定したときだけである。設定が無いと、承認を待たずに反映される（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）。</li>
 <li><strong>止まったら</strong>: <a href="#s-止まった-エラーが出た">止まった・エラーが出た</a>の表で、することを引く。</li>
 </ul>
 <h2 id="s-場面から探す">場面から探す</h2>
+<p><span id="s-成果物を直す"></span><span id="s-回答-議事録を反映する"></span><span id="s-実装-テストする"></span><span id="s-環境-汎用版-状況"></span></p>
 <div class="tbl stack">
 <table>
 <thead>
@@ -269,7 +270,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="終わると"><div class="cw">回答が記録され、直す所の候補が出る</div></td>
 </tr>
 <tr>
-<td data-label="今の場面"><a href="#s-設計を承認して-仕様書を凍結する">要件定義が一通りできた</a></td>
+<td data-label="今の場面"><a href="#s-設計を承認して-仕様書を凍結する">要件定義が一通りでき、PR をマージした</a></td>
 <td data-label="打つ物">「進めて」</td>
 <td data-label="終わると"><div class="cw">仕様書が凍結され、実装を始められる</div></td>
 </tr>
@@ -365,20 +366,32 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p>工程の途中でも、次の物は人が決めるまで進まない。</p>
+<ul>
+<li>PR のマージ。案件の設定で、検査の合格で進める形にもできる</li>
+<li>取り込みの案・用語の確定・検査の警告を残す理由</li>
+<li>客先へ出す物と、費用が出る物</li>
+<li>要件定義に足りない物があるまま、設計に進むこと</li>
+</ul>
 <p>実装したアプリを手元で動かすだけなら、インフラは要らない（デプロイ先 <code class="nw">local</code>。既定）。動く環境へ出すとき（<code class="nw">poc</code>・<code class="nw">aws</code>）は、実装より先にインフラを回す。</p>
 <h2 id="s-PM-向け">PM 向け</h2>
 <h3 id="s-新しい案件を立ち上げる">新しい案件を立ち上げる</h3>
 <p class="scene">場面: 案件のリポジトリがまだ無い。</p>
 <p class="step"><span class="no">1</span><strong>手元の道具をそろえる</strong></p>
 <p>道具と確かめ方は<a href="./guide-start.html#s-準備">準備</a>にある。</p>
-<p class="step"><span class="no">2</span><strong>汎用版で <code class="cc nw">/new-project</code> を打つ</strong></p>
+<p class="step"><span class="no">2</span><strong>汎用版のリポジトリを最新にして、<code class="nw">claude</code> を開く</strong></p>
+<p>手元の中身がそのまま配られる。</p>
+<figure class="term term-shell" aria-label="ターミナル（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="git pull">git pull</span><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="claude">claude</span></code></pre></figure>
+
+<p class="step"><span class="no">3</span><strong>案件のリポジトリを作り始める</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（汎用版のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">汎用版のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/new-project">/new-project</span></code></pre></figure>
 
 <p>リポジトリ名・公開範囲・案件の型・インフラのリポジトリ・Pages を聞かれる。答えると、まず書き込まない形（dry-run）の結果が出る。</p>
-<p class="step"><span class="no">3</span><strong>dry-run の結果を読み、よければ実行する</strong></p>
+<p class="step"><span class="no">4</span><strong>dry-run の結果を読み、よければ実行する</strong></p>
 <p>起きること: GitHub のリポジトリとラベルができ、担当・Skill・hooks・検査・Actions が配られる。</p>
-<p class="step"><span class="no">4</span><strong>案件のリポジトリを開き、フォルダを信頼する</strong></p>
-<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="claude --model opus">claude --model opus</span></code></pre></figure>
+<p class="step"><span class="no">5</span><strong>案件のリポジトリに道具を入れて、<code class="nw">claude</code> を開く</strong></p>
+<p>clone するたびに 1 回打つ。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv sync">uv sync</span><span class="ln cmd" data-text="uv run playwright install chromium">uv run playwright install chromium</span><span class="ln cmd" data-text="claude plugin install frontend-design@claude-plugins-official --scope project">claude plugin install frontend-design@claude-plugins-official --scope project</span><span class="ln cmd" data-text="claude --model opus">claude --model opus</span></code></pre></figure>
 
 <p>信頼するかの確認で「信頼する」を選ぶ。</p>
 <div class="check">
@@ -408,7 +421,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>次へ: 要件定義を回す。問いの選択肢と、最初に入れる道具は<a href="./guide-start.html#s-案件のリポジトリを作る-new-project">はじめに</a>にある。</p>
+<p>次へ: <a href="#s-要件定義を回して-PR-を承認する">要件定義を回す</a>。問いの選択肢は<a href="./guide-start.html#s-案件のリポジトリを作る-new-project">はじめに</a>にある。</p>
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-要件定義を回して-PR-を承認する">要件定義を回して、PR を承認する</h3>
@@ -422,6 +435,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>検査の結果・レビューの点・問合せと未決・確かめていないことが書いてある。直したい所は <code class="cc nw">/doc-talk</code> で話して直す。</p>
 <p class="step"><span class="no">3</span><strong>問合せ一覧（Excel）を客先に出し、用語の候補を確定する</strong></p>
 <p class="step"><span class="no">4</span><strong>PR をマージする</strong></p>
+<p>GitHub の画面で「Ready for review」を押し、マージする。</p>
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
@@ -441,15 +455,19 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </thead>
 <tbody>
 <tr>
-<td>入力が無いと言われて止まった</td>
+<td><div class="cw">入力が無いと言われて止まった</div></td>
 <td><div class="cw">RFP などのファイルを用意し、<code class="nw">--input</code> にパスを書く</div></td>
 </tr>
 <tr>
-<td>時間切れで止まった</td>
+<td><div class="cw">移行のある案件で、マイグレーションチームが後に回された</div></td>
+<td><div class="cw">現行のソースの一式の場所を、<code class="nw">..</code> を含まない絶対パスで伝える</div></td>
+</tr>
+<tr>
+<td><div class="cw">時間切れで止まった</div></td>
 <td><div class="cw"><code class="cc nw">/pj</code> を打ち、入口で「続き」を選ぶ</div></td>
 </tr>
 <tr>
-<td>足りない物があるまま設計に入りたい</td>
+<td><div class="cw">足りない物があるまま設計に入りたい</div></td>
 <td><div class="cw">不足の一覧を見て、オーナーが決める。進めるなら「足りないまま進めて」と伝える</div></td>
 </tr>
 </tbody>
@@ -472,7 +490,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-客先の回答-議事録を反映する">客先の回答・議事録を反映する</h3>
-<p class="scene">場面: 問合せの回答（Excel）や議事録が届いた。</p>
+<p class="scene">場面: 問合せの回答・議事録が届いた。</p>
 <p class="step"><span class="no">1</span><strong>届いたファイルを置く</strong></p>
 <div class="tbl stack">
 <table class="n1">
@@ -502,6 +520,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>決められない回答には、問合せの番号を伝える。</p>
 <p>起きること: 回答・決定・課題・入力の整理が記録され、影響の候補が示される。要件の行は書き換えない。</p>
 <p class="step"><span class="no">4</span><strong>PR を読み、マージする</strong></p>
+<p>「Ready for review」を押し、マージする。</p>
 <p class="step"><span class="no">5</span><strong>要件から後の工程まで直すときは、改訂を回す</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/pj --mode 改訂 --input {ファイル}">/pj --mode 改訂 --input <span class="ph">{ファイル}</span></span></code></pre></figure>
 
@@ -537,17 +556,17 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-設計を承認して-仕様書を凍結する">設計を承認して、仕様書を凍結する</h3>
-<p class="scene">場面: 要件定義の PR をマージした。凍結すると、実装が読む仕様の版が決まる。</p>
+<p class="scene">場面: 要件定義が一通りでき、PR をマージした。凍結すると、実装が読む仕様の版が決まる。</p>
 <p class="step"><span class="no">1</span><strong>設計を頼む</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="進めて">進めて</span></code></pre></figure>
 
-<p>起きること: 案件リードが、要件定義がそろったかを確かめ、設計チームを呼ぶ。基本設計・詳細設計・テストの仕様ができ、ドラフトの PR が出る。</p>
-<p class="step"><span class="no">2</span><strong>WBS の仮の行に、日付と担当を割り振る</strong></p>
-<p>設計から後の仮の行は、案件リードが作る。</p>
+<p>起きること: 案件リードが、要件定義がそろったかを確かめ、WBS に設計から後の仮の行を作る。</p>
+<p class="step"><span class="no">2</span><strong>頼まれたら、WBS の仮の行に日付と担当を割り振る</strong></p>
+<p>起きること: 続けて設計チームが、基本設計・詳細設計・テストの仕様を作り、ドラフトの PR を出す。</p>
 <p class="step"><span class="no">3</span><strong>設計の PR を読む</strong></p>
 <p>まだマージしない。</p>
 <p class="step"><span class="no">4</span><strong>凍結の範囲を決める</strong></p>
-<p>全部を凍結するか、機能（feature）ごとに先に凍結するかを選ぶ。</p>
+<p>全部を凍結するか、機能（feature）ごとに先に凍結するかを選ぶ。機能ごとなら、5・6・8 は下の「補足: 機能ごとに先に凍結するとき」の形で打つ。</p>
 <p class="step"><span class="no">5</span><strong>設計の PR のブランチで、承認の検査を回す</strong></p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ（設計の PR のブランチ））で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（設計の PR のブランチ）</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec">uv run python tools/spec_check.py --release spec</span></code></pre></figure>
 
@@ -588,11 +607,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">足りない物を作る。残したまま進めるかは、オーナーが決める</div></td>
 </tr>
 <tr>
-<td>検査のエラーの「優先度」が高か —</td>
+<td>検査の表の「優先度」の欄が「高」か「—」</td>
 <td><div class="cw">直す。残す理由を書いても通らない</div></td>
 </tr>
 <tr>
-<td>検査のエラーの「優先度」が中</td>
+<td>検査の表の「優先度」の欄が「中」</td>
 <td><div class="cw">直す。直さないなら、残す理由を書いて人が承認する（書き方は下の補足）</div></td>
 </tr>
 <tr>
@@ -616,10 +635,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </details>
 <details class="note">
 <summary>補足: 機能ごとに先に凍結するとき</summary>
-<p><code class="nw">specs/features</code> にある機能の名前を付ける。</p>
-<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
-<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --features sales/order sales/shipment">uv run python tools/spec_check.py --release spec --features sales/order sales/shipment  <span class="cm"> # 先に確かめる</span></span><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;order shipment&quot;                  <span class="cm"> # 凍結する</span></span></code></pre>
+<p><code class="nw">specs/features</code> の下の場所（<code class="nw">{業務}/{名前}</code>）で書く。前の版で凍結した機能も、検査では並べる。</p>
+<figure aria-label="ターミナル（案件のリポジトリ（設計の PR のブランチ。5 と 6 の代わり））で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（設計の PR のブランチ。5 と 6 の代わり）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --features sales/order sales/shipment">uv run python tools/spec_check.py --release spec --features sales/order sales/shipment</span><span class="ln cmd" data-text="uv run python tools/spec_check.py --release spec --features sales/order sales/shipment --record-gate spec/v1">uv run python tools/spec_check.py --release spec --features sales/order sales/shipment --record-gate spec/v1</span></code></pre>
+</figure>
+<p>記録のコミットから PR のマージまでは、6・7 と同じである。</p>
+<figure aria-label="ターミナル（案件のリポジトリ（マージの後。8 の代わり））で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（マージの後。8 の代わり）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="gh workflow run spec-release -f version=1 -f features=&quot;sales/order sales/shipment&quot;">gh workflow run spec-release -f version=1 -f features=&quot;sales/order sales/shipment&quot;</span></code></pre>
 </figure>
 </details>
 <p>次へ: <a href="#s-特定の機能を実装して-テストする">実装</a>。詳しくは<a href="./guide-design.html#s-設計">設計チーム</a>。</p>
@@ -634,9 +658,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="step"><span class="no">3</span><strong>書き込まない形（dry-run）の結果を読む</strong></p>
 <p>足す・上書き・消す・衝突の件数と、衝突したファイルを確かめて進める。</p>
 <p>起きること: 配ったままのファイルは上書きされる。案件で書き換えたファイルは残り、汎用版の側が <code class="nw">.harness/conflicts/</code> に置かれる。案件に PR が出る。マージはされない。</p>
-<p class="step"><span class="no">4</span><strong>案件の PR を読み、衝突を決めてマージする</strong></p>
-<p>汎用版の側を取り込むなら、手で合わせてから <code class="nw">.harness/conflicts/</code> を消す。</p>
-<p class="step"><span class="no">5</span><strong>依存が増えていたら、案件に足す</strong></p>
+<p class="step"><span class="no">4</span><strong>案件の PR を読み、書かれたことを済ませる</strong></p>
+<ul>
+<li>衝突は、どちらを残すかを決める。汎用版の側を取り込むなら、手で合わせ、<code class="nw">.harness/conflicts/</code> を消す</li>
+<li>「自動で作り直せなかった」「人が足す」と出た物は、書かれた手順で PR に足す</li>
+</ul>
+<p class="step"><span class="no">5</span><strong>PR をマージする</strong></p>
+<p class="step"><span class="no">6</span><strong>依存が増えていたら、案件に足す</strong></p>
 <p>足し方は<a href="./guide-ops.html#s-依存が増えたとき-pyproject-toml-は同期しない">依存が増えたとき</a>にある。</p>
 <div class="check">
 <p class="box-title">人が確かめること</p>
@@ -649,7 +677,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-開いて-進めて-と言う-案件リードに任せる">開いて「進めて」と言う・案件リードに任せる</h3>
-<p class="scene">場面: 次に何をするかを知りたい。夜間や外出中も進めたい。</p>
+<p class="scene">場面: 次に何をするか知りたい・席を離れる。夜間や外出中も進められる。</p>
 <p class="step"><span class="no">1</span><strong>案件のリポジトリで <code class="nw">claude</code> を開き、表示を読む</strong></p>
 <p>「あなたにお願いしたいこと」と「リードが進めること」が出る。</p>
 <p class="step"><span class="no">2</span><strong>そのまま進めるなら、一言打つ</strong></p>
@@ -676,7 +704,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <h2 id="s-担当者向け">担当者向け</h2>
 <h3 id="s-レビューの指摘を受けて-成果物を直す">レビューの指摘を受けて、成果物を直す</h3>
-<p class="scene">場面: 社内や客先のレビューで「ここを直して」と言われた。</p>
+<p class="scene">場面: 文書に「ここを直して」と言われた。社内と客先のどちらのレビューでもよい。</p>
 <p class="step"><span class="no">1</span><strong>直す文書の ID を付けて、話し始める</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/doc-talk DOC-R01">/doc-talk DOC-R01</span></code></pre></figure>
 
@@ -684,6 +712,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>起きること: AI が原本の YAML や図の指定を直し、文書を作り直して、前と後の画像を見せる。</p>
 <p class="step"><span class="no">3</span><strong>画像を見て、「OK」か「もう少し」を返す</strong></p>
 <p class="step"><span class="no">4</span><strong>PR を読み、マージする</strong></p>
+<p>「Ready for review」を押し、マージする。</p>
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
@@ -695,7 +724,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-客先が手で直した文書を取り込む">客先が手で直した文書を取り込む</h3>
-<p class="scene">場面: 客先が PowerPoint・Excel・Word・HTML を直接直して返した。</p>
+<p class="scene">場面: 客先が直した文書を返してきた。PowerPoint・Excel・Word・HTML を取り込める。</p>
 <p class="step"><span class="no">1</span><strong>直した文書を <code class="nw">deliverables/_incoming/</code> に置く</strong></p>
 <p>ファイルの名前は、作ったときのまま変えない。日付や実績を直した WBS は <code class="nw">deliverables/_incoming/wbs/</code> に置く。</p>
 <p class="step"><span class="no">2</span><strong>取り込む</strong></p>
@@ -706,6 +735,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>当てはまる項目が複数ある差は、どれかを選ぶ。</p>
 <p>起きること: 原本の YAML へ書き戻し、全部の文書を作り直して検査し、ドラフトの PR を出す。置いた文書は <code class="nw">done/</code> に移る。</p>
 <p class="step"><span class="no">4</span><strong>PR を読み、マージする</strong></p>
+<p>「Ready for review」を押し、マージする。</p>
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
@@ -737,21 +767,94 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-特定の機能を実装して-テストする">特定の機能を実装して、テストする</h3>
-<p class="scene">場面: その機能の仕様が凍結されている（タグ <code class="nw">spec/vN</code>）。</p>
-<p class="step"><span class="no">1</span><strong>Issue をひな形「実装のループ」で作る</strong></p>
-<p>対象の機能・仕様の版・デプロイ先を書く。</p>
-<p class="step"><span class="no">2</span><strong>Issue にラベル <code class="nw">loop:run</code> を付ける</strong></p>
-<p>起きること: Actions が環境を用意し、テストを先に書いて確定してから実装する。3 つの観点のレビューがどれも 0.85 以上になるまで回し、エビデンスと PR を出す。</p>
+<p class="scene">場面: 仕様書を凍結した。その機能が、タグ <code class="nw">spec/vN</code> に入っている。</p>
+<p class="step"><span class="no">1</span><strong>Actions で回す準備をする（最初の 1 回）</strong></p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>要る物</th>
+<th>用意の仕方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>secret <code class="nw">CLAUDE_CODE_OAUTH_TOKEN</code></td>
+<td><div class="cw">手元で <code class="nw">claude setup-token</code> を打って作り、案件のリポジトリに登録する</div></td>
+</tr>
+<tr>
+<td>Claude の GitHub App</td>
+<td><div class="cw">リポジトリの管理者が入れる</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>登録する所は<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>にある。手元で回すなら、どちらも要らない。</p>
+<p class="step"><span class="no">2</span><strong>Issue をひな形「実装のループ」で作る</strong></p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>欄</th>
+<th>書く物</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>入口</td>
+<td><div class="cw">「初回」「改訂」「続き」から 1 つを残す</div></td>
+</tr>
+<tr>
+<td>上限（分）</td>
+<td><div class="cw">既定は 180</div></td>
+</tr>
+<tr>
+<td>デプロイ先</td>
+<td><div class="cw">手元で実施するだけなら <code class="nw">local</code>、動く環境へ出すなら <code class="nw">poc</code> か <code class="nw">aws</code></div></td>
+</tr>
+<tr>
+<td>きっかけ</td>
+<td><div class="cw">改訂のときだけ書く。例 <code class="nw">spec/v1 → spec/v2</code></div></td>
+</tr>
+<tr>
+<td>feature</td>
+<td><div class="cw">実装する機能のファイル。例 <code>specs/features/sales/order.feature</code></div></td>
+</tr>
+<tr>
+<td>仕様の版</td>
+<td><div class="cw">凍結した版。例 <code class="nw">spec/v1</code></div></td>
+</tr>
+<tr>
+<td>単体テスト仕様</td>
+<td><div class="cw">例 <code class="nw">specs/unit/sales/order.yaml</code></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="step"><span class="no">3</span><strong>Issue にラベル <code class="nw">loop:run</code> を付ける</strong></p>
+<p>起きること: Actions が環境を用意し、テストを先に書いて確定してから実装する。3 つの観点のレビューがどれも 0.85 以上になるまで回し、エビデンスとドラフトの PR を出す。</p>
 <p>手元で回すなら、ラベルの代わりに次を打つ。</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/build-loop {Issue 番号}">/build-loop {Issue 番号}</span></code></pre></figure>
 
-<p class="step"><span class="no">3</span><strong>PR を読み、承認する（受入）</strong></p>
-<p>テストの結果・レビューの点・エビデンスを見る。</p>
-<p class="step"><span class="no">4</span><strong>動く環境へ出すときは、デプロイを起動する</strong></p>
+<p class="step"><span class="no">4</span><strong>PR を読み、承認してマージする（受入）</strong></p>
+<p>テストの結果・レビューの点・エビデンスを見る。よければ「Ready for review」を押し、マージする。</p>
+<p>デプロイ先が <code class="nw">local</code> なら、ここで終わる。</p>
+<p class="step"><span class="no">5</span><strong>動く環境へ出す準備をする（<code class="nw">poc</code>・<code class="nw">aws</code> のとき）</strong></p>
+<ul>
+<li>インフラのチームが環境を作り、環境の記録が「反映済」になっている（<a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラ</a>）</li>
+<li><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> を、人が <code class="nw">poc</code> か <code class="nw">aws</code> に変えて PR にする</li>
+<li>GitHub の environment（<code class="nw">poc</code> か <code class="nw">production</code>）に、承認する人を設定する（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）</li>
+</ul>
+<p>設定が無いと、承認を待たずに反映される。次のコマンドで確かめる。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/publish_keys.py">uv run python tools/publish_keys.py</span></code></pre></figure>
+
+<p>インフラのリポジトリの反映も、同じように <code class="nw">production</code> の設定で待つ。変数を登録した後に設定が無いと、<code class="nw">main</code> へのマージだけで反映が動き、費用がかかる。</p>
+<p class="step"><span class="no">6</span><strong>デプロイを起動する</strong></p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc</span></code></pre></figure>
 
-<p><code class="nw">aws</code> へ出すときは <code class="nw">target=aws</code> にし、GitHub の environment <code class="nw">production</code> で承認する。</p>
-<p>先に、<code class="nw">production</code> に承認する人を設定しておく（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）。設定が無いと、承認を待たずに反映される。インフラのリポジトリでは、反映の変数を登録した後は <code class="nw">main</code> へのマージだけで反映が動き、費用がかかる。</p>
+<p><code class="nw">main</code> の中身が出る。<code class="nw">aws</code> へ出すときは <code class="nw">target=aws</code> にする。</p>
+<p class="step"><span class="no">7</span><strong>GitHub の Actions の画面で、反映を承認する</strong></p>
+<p>起きること: 承認の後に反映が動く。出した先の URL と疎通の結果が、実行の要約に出る。</p>
 <div class="check">
 <p class="box-title">人が確かめること</p>
 <ul>
@@ -773,12 +876,16 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">Issue のコメントの理由を読む。仕様の誤りなら設計に戻す。仕様は実装の側で直さない</div></td>
 </tr>
 <tr>
+<td>Issue の欄が足りないと言われて止まった</td>
+<td><div class="cw">欄を埋めて、ラベル <code class="nw">loop:run</code> を付け直す</div></td>
+</tr>
+<tr>
 <td><code class="nw">poc</code>・<code class="nw">aws</code> で、環境が無いと止まった</td>
 <td><div class="cw">先に<a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラのチーム</a>で環境を作る</div></td>
 </tr>
 <tr>
 <td>外へ公開するコマンドが止められた</td>
-<td><div class="cw"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code> のままである。出す段階になったら、人が変えて PR にする</div></td>
+<td><div class="cw"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code> のままである。5 の準備をする</div></td>
 </tr>
 </tbody>
 </table>
@@ -794,12 +901,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 <h3 id="s-見た目の崩れを確かめて直す">見た目の崩れを確かめて直す</h3>
-<p class="scene">場面: 文書の表が見づらい、図が崩れている。</p>
+<p class="scene">場面: 表が見づらい・図が崩れている。</p>
 <p class="step"><span class="no">1</span><strong>崩れている所を伝える</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/doc-talk DOC-R01">/doc-talk DOC-R01</span></code></pre></figure>
 
 <p class="step"><span class="no">2</span><strong>描き直した画像を見て確かめる</strong></p>
 <p class="step"><span class="no">3</span><strong>PR を読み、マージする</strong></p>
+<p>「Ready for review」を押し、マージする。</p>
 <p>起きること: PR の CI も、変わった文書の見た目を確かめる。</p>
 <div class="check">
 <p class="box-title">人が確かめること</p>
@@ -964,7 +1072,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>まだ作っていない物は 3 つある。<a href="./guide-pj.html#s-作る成果物">提案書</a>、<a href="./guide-migration.html#s-段と担当">移行の照合</a>、<a href="./backlog.html#s-131-144-と-2026-12-21-の決定-オーナーとの話から">文書名・機能名・画面名から直し始める入口</a>である。</p>
+<p>まだ作っていない物は、各チームの頁に書いてある。</p>
+<ul>
+<li>PJ 管理: <a href="./guide-pj.html#s-作る成果物">提案書・計画の見直しなど</a></li>
+<li>マイグレーション: <a href="./guide-migration.html#s-段と担当">材料から後の段</a></li>
+<li>入口: <a href="./backlog.html#s-131-144-と-2026-12-21-の決定-オーナーとの話から">文書名・機能名・画面名から直し始める入口</a></li>
+</ul>
 <p><span id="s-頁の一覧"></span>頁の一覧は<a href="./index.html">手引きの入口</a>にある。</p>
 <details id="s-元の章の番号から新しい頁への対応表">
 <summary>元の章の番号から新しい頁への対応表</summary>

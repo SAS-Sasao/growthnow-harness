@@ -175,7 +175,7 @@
 uv run python tools/spec_check.py --release spec                              # 承認の検査
 uv run python tools/spec_check.py --release spec --record-gate spec/v1        # 通ったらゲートの記録を足す
 gh workflow run spec-release -f version=1                                  # 全部を凍結
-gh workflow run spec-release -f version=1 -f features="order shipment"   # 受注と出荷だけ先に凍結
+gh workflow run spec-release -f version=1 -f features="sales/order sales/shipment"   # 受注と出荷だけ先に凍結
 gh workflow run spec-release -f version=2                                  # 残りを含めて全部を凍結
 ```
 

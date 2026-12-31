@@ -498,7 +498,7 @@ uv run python tools/intake.py --apply --plan out/intake/plan.json   # 人が確�
 - workflow `visual-check` の形式の組ごとの job と「打ち切り」の書き込みを GitHub の上で動かすこと（分ける前の 1 本の形は試しの案件の PR で動いた）
 - 技術のアイコン（AWS Architecture Icons・Simple Icons）の使用条件を、配る形（汎用版から案件へ写す）に当てはめてよいか
 - 文書の様式（`docs/documents.yaml`）と IPA などの原典との照合
-- 状態遷移の判断のひし形・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない
+- 状態遷移図・想定の画面一覧・縦の全体業務フローは、試しの案件と見本でしか描いていない
 - PJ の目標と運営（`project_goals`・`management`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（O1 のエラーになる）。エスカレーションと文書管理の図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）
 - 全体テスト計画・総合テストの観点・移行計画（`test-plan.yaml`・`migration-plan.yaml`）は、試しの案件の写しに架空の値を入れて描いただけ。試しの案件そのものの値はまだ無い（要件の承認では Z1・Z3 のエラーになる）。V 字・移行の全体像・切り替えのタイムラインの図は LibreOffice と Chromium で見た（本物の PowerPoint では見ていない）。テストの記載事項の一覧は共通フレーム 2013・ISO/IEC/IEEE 29119-3 と照合していない。品質の目標の数値の目安は持たない（案件で出典を書くか「仮」にする）
 - 見本のリンクは GitHub のファイル画面である。HTML は描画されずソースで出る

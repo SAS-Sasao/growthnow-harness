@@ -152,12 +152,12 @@ slides:
     source_label: business-requirements.yaml の items
     covers: ["GUIDE:DD.3.1", "GUIDE:DD.3.1-*", "GUIDE:DD.5.5", "GUIDE:DD.5.5-*"]
 
-  # 業務の対象の状態の遷移（判断のひし形と出口の条件。transitions の decision・when）。
-  # 図は残す（状態の数と分かれ目を一目で見せる）。遷移ごとの条件・判断・関わる機能の表は Excel に置く（2026-12-20 オーナー指摘）
+  # 業務の対象ごとに 1 枚の状態遷移図（普段の流れは main_path、矢印の短い字は transitions の label。tools/state_fig.py）。
+  # 冒頭の文は対象ごとに道具が作る。遷移ごとの誰が・条件・判断・関わる機能の表は Excel に置く（2026-12-20 オーナー指摘）
   - type: states
-    lead: 業務の対象（受注・請求など）が、どの状態からどの状態へ移るかを示す。ひし形は分かれ目で、出口ごとに条件と誰が決めるかを書いた。
+    lead: 業務の対象（受注・請求など）が、どの状態からどの状態へ移るかを示す。上の段が普段の流れ、下の段が脇道である。
     source: docs/01-requirements/02-business/business-requirements.yaml
-    note: 詳細（遷移ごとのきっかけ・判断・条件・関わる機能）は システム要件定義書（Excel）の状態のシート
+    note: 誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート
     detail: DOC-R01 第 3 部（業務要件と業務フロー）
     source_label: business-requirements.yaml の processes の states
 

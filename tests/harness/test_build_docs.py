@@ -253,3 +253,29 @@ def test_手引きの図は_拡大できる入れ物に入れる():
     for path, text in build_docs.build().items():
         if path.suffix == ".html":
             assert "<img" not in re.sub(r'<p class="fig">.*?</p>', "", text, flags=re.S), path.name
+
+
+def test_表の長い升は_1_文ごとに段を分けて見せる():
+    long = "一つ目の文は、置き場所の決まりを長めに書いて、何がどこに入るかを読み手に伝える。（中の。は切らない。）二つ目の文は、版と日付の扱いを書く。最後の文は `a。b` を含めて、道具の名前と検査の番号を添える。"
+    page = build_docs.decorate(build_docs.markdown.markdown(f"| 項目 | 内容 |\n|---|---|\n| 短い | 一文だけ。二文目。 |\n| 長い | {long} |\n", extensions=["tables"]))
+    before, cell = page.split("長い</td>")
+    parts = re.findall(r'<span class="s">(.*?)</span>', cell, re.S)
+    assert len(parts) == 3 and parts[1].startswith("（中の。は切らない。）") and "a。b" in parts[2]
+    assert 'class="s"' not in before                                       # 短い升はそのまま
+    assert re.sub(r"<[^>]+>|\s", "", cell) == re.sub(r"`|\s", "", long)    # 字は変えない
+
+
+def test_設計の頁に_成果物の一覧を手で持たない():
+    """文書は目録（documents.yaml）が増やす。手で写した表は 75 件中 36 件が欠けていた。一覧は、目録から作る雛形集に任せる。"""
+    text = (build_docs.DOCS / "harness-design.md").read_text(encoding="utf-8")
+    assert not re.findall(r"^\| `DOC-[A-Z0-9-]+`", text, re.M)
+    assert "](./templates.md)" in text
+
+
+def test_台帳のほかの頁に_人の発言を写さない():
+    """公開の文書には、決めたことと日付だけを書く。"""
+    records = {"changelog", "backlog", "owner-decisions", "lessons", "methods", "sources"}
+    for p in sorted(build_docs.DOCS.glob("*.md")):
+        if p.stem not in records:
+            hit = re.findall(r"(?:オーナー|指摘)[^。「」が\n]{0,40}「[^」\n]{8,}」", p.read_text(encoding="utf-8"))
+            assert not hit, (p.name, hit)

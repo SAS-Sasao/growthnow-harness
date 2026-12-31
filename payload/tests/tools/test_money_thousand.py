@@ -503,3 +503,69 @@ def test_読み切れない月額は_spec_check_が知らせる():
            if "monthly" in msg]
     assert [c for c, _ in got] == ["I2.月額"]
     assert "CS-02" in got[0][1] and "月 200 ドル" in got[0][1]
+
+
+# ---------------------------------------------------------------- 残りの書き方（ドルが混ざる表・開発費の単位・件数の多い注・日付）
+def test_ドルの行がある費用の一覧は_金額と単価の列の全部に単位を書く():
+    rows = [{"id": "CT-1", "item": "a", "kind": "月額", "unit_price": 60, "currency": "USD", "quantity": 2, "amount": 120},
+            {"id": "CT-2", "item": "b", "kind": "月額", "unit_price": 50000, "quantity": 1, "amount": 50000},
+            {"id": "CT-3", "item": "c", "kind": "月額", "unit_price": "TBD", "amount": "TBD"}]
+    table = _html_table(R.body_html("docs/01-requirements/04-plan/estimate.yaml", {"costs": rows}))
+    assert _cells(table, "金額") == ["120 USD", "50（千円）", "TBD"]
+    assert _cells(table, "単価") == ["60 USD", "50,000 円", "TBD"]
+
+
+@pytest.mark.parametrize("dev, shown", [(30000000, "30,000（千円・税抜）"),
+                                        (1234567, "1,234（千円・税抜）。正確な額は 1,234,567 円")])
+def test_前提の開発費は_単位を付けて書く(dev, shown):
+    doc = {"assumptions": {"years": 5, "dev_total": dev}}
+    before = copy.deepcopy(doc)
+    text = plain(R.body_html("docs/01-requirements/04-plan/estimate.yaml", doc))
+    assert shown in text and f"{dev:,} " not in text.replace("正確な額は " + f"{dev:,} 円", "") and doc == before
+    docx = pytest.importorskip("docx")
+    import render_forms
+    d = docx.Document()
+    h = {"labels": R.LABELS, "columns": R.columns, "text_of": R.text_of, "file_labels": R.file_labels, "layout": {}, "width": 9000}
+    els = render_forms._content(d, {}, [("docs/01-requirements/04-plan/estimate.yaml", doc)], set(), h)
+    for el in els:
+        d.element.body.insert(len(d.element.body) - 1, el)
+    assert shown in "\n".join(p.text for p in d.paragraphs)
+
+
+def test_変更の記録の正確な円の注は_件数が多くても切れない(tmp_path):
+    from openpyxl import load_workbook
+
+    import doc_layout as DL
+    import doc_style as ST
+    items = [{"id": f"CR-{n:03d}", "raised_on": "2026-12-16", "title": "返品の画面", "kind": "追加",
+              "impact": {"cost_effect": "有", "cost_amount": 1234567}, "decision": "承認"} for n in range(1, 301)]
+    out = tmp_path / "cr.xlsx"
+    assert CL.build({"changes": {"items": items}}, {"id": "DOC-P13", "name": "変更の記録", "layout": {}}, out, "2026-12-24", "v1", "試し",
+                    root=tmp_path) == []
+    ws = load_workbook(out)["2.影響と承認"]
+    notes = [c for c in ws["A"] if c.row > 305 and isinstance(c.value, str)]
+    text = "".join(c.value for c in notes).replace("\n", "")
+    assert text.count("1,234,567 円") == 300 and "CR-300" in text
+    size = ST.pt("note", "excel")
+    for c in notes:
+        need = (c.value.count("\n") + 1) * size * DL.LINE + DL.PAD_PT
+        assert need <= ws.row_dimensions[c.row].height <= DL.MAX_ROW_PT, (c.coordinate, need)
+
+
+@pytest.mark.parametrize("seg, seen", [("更新日 2027/01/01", False), ("期限は 2027/1/31 まで", False), ("予備費 2,027", True),
+                                       ("予備費 2027", True), ("予備費は 2027/月", True)])
+def test_社内だけの値の見張りは_日付の年を金額にしない(seg, seen):
+    _, bare = kickoff._thousand_res(2027000)
+    assert bool(bare.search(seg)) is seen
+
+
+def test_どこで決まったかは_HTML_の目次に出る():
+    d = {"id": "DOC-R02", "name": "システム要件定義書", "xlsx": "req", "parts": []}
+    data = {"functional-requirements": {"items": [{"id": "FN-001", "name": "締め"}]}}
+    page = R.document_html(d, {}, {}, set(), {}, "v1", "2027-01-01", data=data, revs=[])
+    nav = re.search(r'(?s)<nav class="toc".*?</nav>', page)[0]
+    assert "どこで決まったか" in nav
+    anchor = re.search(r'href="#([^"]+)"[^>]*>(?:(?!</a>).)*どこで決まったか', nav)[1]
+    assert re.search(rf'<details[^>]* id="{anchor}"', page)
+    empty = R.document_html(d, {}, {}, set(), {}, "v1", "2027-01-01", data={}, revs=[])
+    assert "どこで決まったか" not in empty                                   # 表が無い頁の目次には出さない

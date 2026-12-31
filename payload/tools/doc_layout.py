@@ -45,6 +45,20 @@ URL_TOKEN = LB.URL_TOKEN
 # 1 件 1 行のシート（design_books.Book.items）: 行の形ごとの (左の列, 右の列, 1 行の全角の字数。None は折らない) と、題の下の文の幅の上限
 ITEM_PARTS = {"full": ((2, 4, LB.BODY_MAX),), "no": ((2, 2, None), (3, 4, LB.BODY_MAX)), "pair": ((2, 3, 16), (4, 4, 37))}
 ITEM_LEAD = 96   # 列幅の単位（全角で 48 字）
+# 「機能要件」のシート（anchor_sheet）の列の幅（項目・番号・原則・根拠・確かめるシナリオ）。1 行の字数は anchor_per
+ANCHOR_WIDTHS = (20, 11, 54, 32, 42)
+
+
+def anchor_per(c1: int, c2: int) -> float:
+    """「機能要件」のシートの c1〜c2 列に入れる 1 行の全角の字数。横の紙に縮めて刷るので、列の幅いっぱいまで使う。"""
+    return sum(ANCHOR_WIDTHS[c1 - 1:c2]) / 2 * 1.15
+
+
+def item_parts(kind: str) -> dict[tuple[int, int], float | None]:
+    """1 件 1 行のシートの種類（items・anchor）ごとの {(左の列, 右の列): 1 行の全角の字数}。書く側と検査（visual_check）が同じ値を使う。"""
+    if kind == "anchor":
+        return {(a, b): anchor_per(a, b) for a, b in ((2, 5), (3, 5), (2, 2), (3, 3), (4, 4), (5, 5))}
+    return {(x, y): n for parts in ITEM_PARTS.values() for x, y, n in parts}
 
 
 def hard_wrap(text: str, width_chars: float) -> str:
@@ -498,9 +512,14 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
     cols = max(len(x) for x in rows.values())
     first = [cells[(box[at].min_row, box[at].min_col) if at in box else at].value for at in rows[min(rows)]]
     left = min(c for _, c in body)
-    kind = "items" if ST.is_items(ws) else ST.table_kind(cols, first)
+    kind = ST.items_kind(ws) or ST.table_kind(cols, first)
     want = {p: ST.line_color(kind, p) for p in ("frame", "row", "col")}
     label = ST.label_line(kind)   # 項目の列と内容の間の線（別の決めを持つ種類だけ）
+    sub = ST.subhead_line(kind)   # 表の中の見出しの行（番号・内容など）の上と左の線（別の決めを持つ種類だけ）
+
+    def subhead(x) -> bool:
+        m = box.get(x)   # 結合した範囲の体裁は、左上のセルで見る
+        return x in body and ST.has_head_fill(cells[(m.min_row, m.min_col) if m else x]) and (m.max_col if m else x[1]) > left
     gaps = []
     for at in sorted(body):
         m, wrong = box.get(at), []
@@ -512,11 +531,15 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
             if part == "col" and label and min(at[1], to[1]) == left:
                 part, want["label"] = "label", label[0]
             s = line(at, e)
+            if sub and part != "frame" and subhead(at if e in ("top", "left") else to):
+                part, want["subhead"] = "subhead", sub
             if want[part] is None:
                 if s is not None and s.style != "dashed":   # 破線は未決の印（doc_style.excel_undecided）
                     wrong.append(f"{name}に余分な線")
             elif s is None:
                 wrong.append(f"{name}の線が無い")
+            elif part == "subhead" and dr and subhead(at) and subhead(to) and ST._rgb(s.color) == want["row"]:
+                continue   # 見出しの行が 2 つ続く間（機能の見出しのすぐ下に中の表の見出し）は、どちらの色でもよい
             elif s.style == "thin" and ST._rgb(s.color) != want[part]:
                 wrong.append(f"{name}の線の色が違う")
         if wrong:

@@ -773,3 +773,70 @@ def test_記録の_file_が決まった置き場所の外なら_落ちずに行�
     assert bad["id"] in err and f"file: {bad['file']}" in err and impact.REVIEWS in err
     assert good["id"] not in err
     assert ledger.read_bytes() == before, "止まるときは記録を書き換えない"
+
+
+# ---------------------------------------------------------------- 原本の書き方に欄が増えたとき（機能要件の守る原則など）
+FR_ROW = "docs/01-requirements/03-system/functional-requirements.yaml"
+NEW_FIELDS = ("br: [BR-001], when: [電話を受けたとき], main_br: BR-001, principles: [{number: 1, text: 二重に登録しない, basis: [{name: 決め}]}], "
+              "principles_retired: [{number: 2, reason: やめた}]}")
+
+
+def _write(root, rel, a, b):
+    p = root / rel
+    t = p.read_text(encoding="utf-8")
+    assert a in t
+    p.write_text(t.replace(a, b), encoding="utf-8")
+
+
+def _commit(root, tag):
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", tag)
+    git(root, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "tag", "-a", tag, "-m", tag)
+
+
+def test_決まった名前の欄を足しただけなら_要確認にせず件数だけ出す(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "br: [BR-001]}", NEW_FIELDS)
+    _write(root, "docs/02-design/01-functions/functions.yaml", "rules: [RL-01]}", "rules: [RL-01], principle_checks: [{principle: 1, units: [UT-001]}]}")
+    for stage in ("設計", "受け入れ"):
+        res = impact.run_stage(root, stage, None, None)
+        assert [(o["id"], o["kind"]) for o in res["origins"]] == [("FN-001", "欄を足しただけ")]
+        assert res["pairs"] == [] and res["deferred"] == []
+        assert "欄を足しただけ 1 件" in impact.stage_markdown(res)
+    rows = impact.run(root, None, None)
+    assert [(c["id"], c["change"]) for c in rows["changed"]] == [("FN-001", "欄を足しただけ")] and rows["downstream"] == []
+
+
+def test_欄を足すのと一緒に中身を変えたら_今までどおり要確認にする(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "name: 受注登録, br: [BR-001]}", "name: 受注の登録と変更, " + NEW_FIELDS)
+    res = impact.run_stage(root, "設計", None, None)
+    assert [o["kind"] for o in res["origins"]] == ["中身"] and res["pairs"]
+    assert impact.run(root, None, None)["downstream"]
+
+
+def test_2_回目からの変更は_今までどおり中身の変更にする(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "br: [BR-001]}", NEW_FIELDS)
+    _commit(root, "req/v2")
+    _write(root, FR_ROW, "二重に登録しない", "二重に登録したら知らせる")
+    res = impact.run_stage(root, "設計", "req/v2", None)
+    assert [o["kind"] for o in res["origins"]] == ["中身"] and res["pairs"]
+
+
+def test_ほかの欄を足したときは_今までどおり中身の変更にする(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "br: [BR-001]}", "br: [BR-001], rules: [二重に登録しない]}")
+    assert [o["kind"] for o in impact.run_stage(root, "設計", None, None)["origins"]] == ["中身"]
+
+
+def test_欄を足しただけなら_確認済の組も戻らない(tmp_path):
+    root = make(tmp_path)
+    _write(root, FR_ROW, "name: 受注登録", "name: 受注の登録")
+    got = impact.run_stage(root, "設計", None, None, record=True)
+    for pair in got["pairs"] + got["deferred"]:
+        impact.confirm(root, pair["id"], "確かめた人", "直さなくてよい")
+    _commit(root, "req/v2")
+    _write(root, FR_ROW, "br: [BR-001]}", NEW_FIELDS)
+    res = impact.run_stage(root, "設計", "req/v2", None, record=True)
+    assert res["pairs"] == [] and [o["kind"] for o in res["origins"]] == ["欄を足しただけ"]

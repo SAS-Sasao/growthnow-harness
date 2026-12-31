@@ -122,7 +122,7 @@ def test_承認の記録を足す手順は_記録が_PR_に入ったことを人
 def test_凍結は_検査の合格でなく_人の承認を受けてから動かす():
     text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
     scene = text.split("\n### 設計を承認して、仕様書を凍結する\n")[1].split("\n### ")[0]
-    assert "設計の担当・PM・業務の担当が承認したら" in scene.split("**8. 仕様書を凍結する**")[1].split("gh workflow run spec-release")[0]
+    assert "設計の担当、PM と業務の担当が承認したら" in scene.split("**8. 仕様書を凍結する**")[1].split("gh workflow run spec-release")[0]
 
 
 def test_本番の承認を書く所には_承認する人の設定が条件だと書く():
@@ -197,8 +197,8 @@ def test_凍結の承認者は_どの頁でも_3_者():
     assert "人（設計の担当・PM・業務の担当）が承認したら、Actions の `spec-release`" in skill
     for stem in ("runbook", "guide-start", "guide-design"):
         text = (build_docs.DOCS / f"{stem}.md").read_text(encoding="utf-8")
-        assert "設計の担当・PM・業務の担当" in text, stem
-        assert "PM と業務の担当" not in text, stem
+        assert "設計の担当、PM と業務の担当が承認したら" in text, stem
+        assert not re.search(r"(?<!設計の担当、)PM と業務の担当", text), stem
 
 
 def test_出す準備は_道具が見ない物を_道具で確かめさせない():

@@ -1,6 +1,7 @@
 """手引きに写した版・節の名前・表の行が、元の物とそろっている。頁を書き直すと消えやすく、消えても読む人は気づけない。"""
 import pathlib
 import re
+import subprocess
 import tomllib
 
 import pytest
@@ -68,6 +69,18 @@ def test_Actions_のループに要る_App_は_手引きと配る物で同じこ
     for name, text in places.items():
         for word in ("Claude の GitHub App", url, "リポジトリの管理者", "入れないと"):
             assert word in text, (name, word)
+
+
+@pytest.mark.listing
+def test_CI_の合格だけで_main_に入ると読める例を_書かない():
+    """`lead_merge.py` は、W12 を notify にしても、承認者の合格を求める。「CI 合格なら」だけの例は、承認が要らないと読める。"""
+    listed = subprocess.run(["git", "ls-files", "bin", ".claude", "docs/*.md", "payload", "payload-infra"],
+                            cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines()
+    files = [p for p in listed if p.endswith((".py", ".md", ".yaml", ".yml")) and p != "docs/changelog.md"]
+    assert "bin/sync_projects.py" in files and "docs/guide-lead.md" in files
+    bad = [f"{p}:{n}" for p in files for n, line in enumerate((ROOT / p).read_text(encoding="utf-8").splitlines(), 1)
+           if re.search(r"CI ?(の|に)?合格なら", line)]
+    assert not bad, bad
 
 
 @pytest.mark.parametrize("name", ["ci", "nightly", "relayout-e2e"])

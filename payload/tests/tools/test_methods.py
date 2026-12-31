@@ -365,6 +365,8 @@ def test_頁は_先頭で要点と引き方が分かる(tmp_path):
     assert names and all(f"(#s-{re.sub(r'[^0-9A-Za-z_ぁ-んァ-ヶー一-龥]+', '-', n)})" in page.split("\n## ")[0] for n in names)   # 工程から、その表へ飛べる
     for word in (M.APPLIED, M.PARTLY, M.NOT_YET, M.NOT_APPLIED, M.SUPERSEDED):
         assert f"| {word} |" in page                                                       # 状態の意味を表で引ける
+    for why in ("本文を確かめていない", "第三者の転載だけ", "実務の記事だけ"):              # capped の 3 つの理由を全部書く
+        assert why in page.split("\n## ")[0], why
 
 
 # ---------------------------------------------------------------- 実務の記事の広がり

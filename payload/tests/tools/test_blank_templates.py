@@ -89,6 +89,29 @@ def test_手引きの雛形集は_工程の節へ飛べ_全部の文書が_1_回
     assert all(text.count(f'| {d["id"]} |') == 1 for d in docs)
 
 
+def test_一覧の頁は_補足資料の行に_いつ使うかの印を付ける(tmp_path):
+    """工程の表に分けると、顧客が様式を指定した案件だけの文書が、ふだん作る文書と同じ並びになる。"""
+    docs = [{"id": "DOC-R00-DS", "name": "要件定義書（様式）", "summary": "様式で出したもの", "supplement": True},
+            {"id": "DOC-R01", "name": "業務要件定義書", "summary": "中身"}]
+    root = tmp_path / "project"
+    text = B.pages(root, {"documents": [(d, [], True) for d in docs]})[root / "tmp/blank/README.md"]
+    rows = {x.split("|")[1].strip(): x for x in text.splitlines() if x.startswith("| DOC-")}
+    assert rows["DOC-R00-DS"].endswith("（補足資料。顧客が様式を指定した案件だけ） |")
+    assert "補足資料" not in rows["DOC-R01"]
+
+
+@GENERIC
+def test_手引きの雛形集の先頭は_欄の中身と_作るかを決める所を書く():
+    """「使う場面」は文書の中身の説明で、作るかどうかは書いていない。決める所はテーラリングである。"""
+    root = ROOT
+    pages = B.pages(root, {"documents": [({"id": "DOC-R01", "name": "業務要件定義書"}, [], True)]})
+    head = head_of(pages[root.parent / "docs/templates.md"])
+    assert "作る文書かどうかが分かる" not in head
+    assert "「使う場面」に、文書の中身がある" in head and "移行・インフラの文書は、作る工程" in head
+    assert "(./guide-pj.md#s-テーラリング-作る文書-顧客提示-Pages)" in head
+    assert "\n### テーラリング（作る文書・顧客提示・Pages）\n" in (root.parent / "docs/guide-pj.md").read_text(encoding="utf-8")
+
+
 @GENERIC
 def test_ひな形の_gitignore_は_tmp_を入れない():
     assert "/tmp/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()

@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -820,7 +821,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="順">4</td>
-<td data-label="すること"><div class="cw">2 と 3 が済んだら、<code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> を人が <code class="nw">poc</code> か <code class="nw">aws</code> に変える</div></td>
+<td data-label="すること"><div class="cw">2 と 3 が済んだら、<code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> を人が <code class="nw">poc</code> か <code class="nw">aws</code> に変える（<a href="./guide-pj.html#s-手で直したファイルを-main-に入れる"><code class="nw">main</code> に入れる手順</a>）</div></td>
 <td data-label="済んだ印">その PR が <code class="nw">main</code> にマージされている</td>
 </tr>
 </tbody>

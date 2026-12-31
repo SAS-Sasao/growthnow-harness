@@ -1,106 +1,115 @@
 # 汎用版の同期・Skill の一覧・困ったとき
 
-この頁は、汎用版を直したときの同期の手順と、Skill の一覧と、困ったときの対処をまとめる。
+止まったときと、ふだんの手入れのときに引く頁である。
+
+**この頁で分かること**: 症状ごとの直し方、汎用版の直しを案件へ配る手順、Skill と hooks の一覧、AI の利用量の見方。
+
+- 止まったら、[困ったとき](#s-困ったとき)の表で症状を探す
+- 汎用版を直したら、`/sync-projects` で案件へ PR を出す。マージは人がする
+- AI の費用は `/usage-report` で記録する。出る額は定価の換算で、請求額ではない
 
 | 項目 | 内容 |
 |---|---|
 | 対象 | 汎用版（版は[改版履歴](./changelog.md)） |
-| 読む人 | 汎用版の担当・案件の全員 |
+| 読む人 | 案件の全員・汎用版の担当 |
 | 関連 | [はじめに](./guide-start.md)・[ハーネスの設計](./harness-design.md) |
 
-## この頁でできること
+## 用事から探す
 
-- 汎用版を直したとき、案件のリポジトリへ PR で同期する（`/sync-projects`）
-- AI のチームが使ったトークンと費用を記録し、頁で見る（`/usage-report`）
-- どの Skill を人が起動するか・どの章に手順があるかを引く
-- 困ったときの症状から対処を引く。時間切れで止まったヘッドレスの実行を再開する
+<span id="s-この頁でできること"></span><span id="s-PM-が見る要点"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span>
 
-## PM が見る要点
-
-| 見る点 | 内容 |
-|---|---|
-| いつ回すか | 汎用版を直したときに同期する。止まったとき・エラーのときに引く |
-| 次へ進む条件 | 同期の PR を人が確かめてマージする |
-| PM が判断する所 | 同期する案件・衝突したファイルはどちらを残すか・依存の追加 |
-
-## 担当者の早見表
-
-| やりたいこと | コマンド・操作 | この頁の節 |
-|---|---|---|
-| 汎用版の直しを案件に配る | 汎用版で `/sync-projects` | [汎用版を直したとき（/sync-projects）](#s-汎用版を直したとき-sync-projects) |
-| 配る前に差分だけを見る | `sync_projects.py --repo … --dry-run` | [汎用版を直したとき（/sync-projects）](#s-汎用版を直したとき-sync-projects) |
-| 増えた依存を入れる | `uv add`（案件で 1 回） | [依存が増えたとき（pyproject.toml は同期しない）](#s-依存が増えたとき-pyproject-toml-は同期しない) |
-| どの Skill を使うかを引く | — | [Skill の一覧](#s-Skill-の一覧) |
-| 案件の状況を知る | `/status` | [入口のコマンド](#s-入口のコマンド) |
-| 案件からの要望を集める | 汎用版で `collect_feedback.py` | [入口のコマンド](#s-入口のコマンド) |
-| AI の利用量と費用を見る | 案件で `/usage-report` | [AI の利用量と費用（/usage-report）](#s-AI-の利用量と費用-usage-report) |
-| 守りが何を止めるかを引く | — | [hooks の一覧](#s-hooks-の一覧) |
-| 症状から対処を引く | — | [困ったとき](#s-困ったとき) |
-| 時間切れから再開する | `claude -p --model opus --resume {セッション ID}` | [時間切れからの再開（ヘッドレス）](#s-時間切れからの再開-ヘッドレス) |
-
-## 入口のコマンド
-
-| 打つ場所 | コマンド | 備考 |
-|---|---|---|
-| 汎用版のリポジトリ | `/sync-projects` | 案件のリポジトリへ同期の PR を出す |
-| 案件のリポジトリ | `/status` | 案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える |
-| 汎用版のリポジトリ | `bin/collect_feedback.py` | 案件から集めた汎用版への要望を並べる（[要件定義チームの頁](./guide-req.md)の「文書の壁打ち」） |
+| 用事 | 打つ物 | 打つ場所 | 読む所 |
+|---|---|---|---|
+| 止まった・エラーが出た | — | — | [困ったとき](#s-困ったとき) |
+| 時間切れから続ける | 節のコマンドを写す | 案件 | [時間切れからの再開](#s-時間切れからの再開-ヘッドレス) |
+| 案件の状況を知る | `/status` | 案件 | フェーズゲート・問合せ・未決・検査・ループの状態を答える |
+| 作業を始める | — | 案件 | [作業を始める前に](#s-作業を始める前に-main-の最新) |
+| 汎用版の直しを案件に配る | `/sync-projects` | 汎用版 | [汎用版を直したとき](#s-汎用版を直したとき-sync-projects) |
+| 増えた依存を入れる | `uv add` | 案件 | [依存が増えたとき](#s-依存が増えたとき-pyproject-toml-は同期しない) |
+| CI と毎晩の検査を知る | — | — | [案件の CI と毎晩の検査](#s-案件の-CI-と毎晩の検査) |
+| 使う Skill を選ぶ | — | — | [Skill の一覧](#s-Skill-の一覧) |
+| 守りが何を止めるかを知る | — | — | [hooks の一覧](#s-hooks-の一覧) |
+| AI の利用量と費用を見る | `/usage-report` | 案件 | [AI の利用量と費用](#s-AI-の利用量と費用-usage-report) |
+| 案件から出た要望を並べる | `uv run python bin/collect_feedback.py` | 汎用版 | 要望の出し方は、[要件定義チーム](./guide-req.md)の「文書の壁打ち」 |
 
 ## 作業を始める前に（main の最新）
 
-どの作業・どのチームから始める場合も、先に main の最新を取り込む（2026-12-22 の決定）。
+どのチームの作業でも、先に `main` の最新を取り込む。
+
+1. `git fetch origin` を打つ
+2. 作業中の変更が無ければ、`main` で `git pull --ff-only` を打つ。変更があれば、何も動かさず人に見せる
+3. 新しい作業のブランチは、最新の `origin/main` から切る。前からのブランチで続けるときは、`origin/main` を取り込む
 
 | どこで | 決まりの場所 | 機械の知らせ |
 |---|---|---|
 | 案件のリポジトリ（アプリ・インフラ） | `.claude/rules/git-start.md`（いつも読み込まれる）。チームの Skill の最初の段がここを指す | セッションの始めに、手元の `main` が `origin/main` より遅れていれば 1 行で知らせる（hook `check_fresh.py`。取得は 5 秒で打ち切り、pull はしない） |
 | 汎用版のリポジトリ | ルートの `CLAUDE.md`「作業を始める前に」 | `bin/sync_projects.py`・`bin/new_project.py` が、手元の版が `origin/main` より遅れていれば知らせる |
 
-手順は、`git fetch origin` → 作業中の変更が無ければ `main` を `git pull --ff-only` → 作業のブランチは最新の `origin/main` から切る。作業中のブランチで続けるときは、`origin/main` を取り込んでから始める。作業中の変更があるときは、何も動かさず人に見せる。
-
-この手順の `git fetch`・`git pull --ff-only`・`git merge origin/main` は、案件の `settings.json` の許可の一覧に入れてある（確認の問いを出さないため）。
+これらの `git` の操作は、案件の `settings.json` の許可の一覧に入っている。確認の問いは出ない。
 
 ## 汎用版を直したとき（`/sync-projects`）
 
 <p class="scene" markdown="1">場面: 汎用版を直した。案件のリポジトリへ配りたい。</p>
 
-<div class="steps" markdown="1">
+**1. 汎用版のリポジトリを、配りたい状態にする**
 
-1. 汎用版のリポジトリを、配りたい状態（ふだんは最新の `main`）にする。手元の中身がそのまま配られる。
-2. 汎用版のリポジトリで `/sync-projects` を打つ。
-3. 版と遅れの表から、当てる案件を選ぶ。
-4. 書き込まない形（dry-run）の結果で、件数と衝突のファイルを確かめて進める。
-5. 案件ごとに出る PR を読み、衝突を決めて、マージする。PR に「CLAUDE.md の読み込み」が出たら、案内の 1 行を案件の `CLAUDE.md` に足す。PR の「成果物の作り直し」が「自動で作り直せなかった」なら、書かれた手順で作り直して PR に足してからマージする。
+ふだんは最新の `main` にする。手元の中身がそのまま配られる。
 
-</div>
+**2. 同期を始める**
 
 ```claude 汎用版のリポジトリ
 /sync-projects
 ```
 
-<div class="auto" markdown="1">
+起きること: 案件のリポジトリが、版と遅れの表で並ぶ。
 
-- トピック `growthnow-project` の付いたリポジトリを、版と遅れの表で並べる
-- 当てる前に、リポジトリごとの「足す・上書き・消す・衝突」の件数と衝突のファイルを見せる
-- 案件にブランチ `chore/harness-sync-{版}-{コミット}` を作り、コミット・push・PR まで行う。マージはしない
-- 道具・様式・目録（`tools/`・`templates/`・`docs/documents.yaml`）が変わり、案件に `deliverables/` があれば、案件で `render.py --office-fit off` を回し、作り直した成果物を同じ PR の別のコミットにする（崩れのエラーが残っても、書けた分は入れて、エラーを PR に挙げる）
+**3. 配る案件を選ぶ**
 
-</div>
+起きること: 書き込む前に、「足す・上書き・消す・衝突」の件数と、衝突したファイルが出る。
+
+**4. 件数と衝突を見て、進める**
+
+起きること: 案件ごとに、ブランチ `chore/harness-sync-{版}-{コミット}` と PR ができる。マージはしない。
+
+**5. 案件ごとの PR を読む**
+
+PR の本文に次の節が出たら、マージの前に対応する。直した分は、同期のブランチに足す。
+
+| PR に出る節 | すること |
+|---|---|
+| 衝突 | どちらを残すかを決める。汎用版の版は `.harness/conflicts/` にある。取り込むなら手で合わせ、`.harness/conflicts/` を消す |
+| CLAUDE.md の読み込み | 案内の 1 行を、案件の `CLAUDE.md` に足す |
+| 同期で入らないもの | 1 行ずつ読み、案件に当たる行だけに対応する。全部を写さない（次の表） |
+| 設計の承認に効く変更 | 物理名の決まりに合わない表を改訂で直すか、残す理由を書く。残すと、設計の承認の検査が止まる |
+| テストの確定の一覧 | 期待値が決まっているテストを、書かれたコマンドで確定し、PR に足す。どれを確定するかは人が決める |
+| 成果物の作り直し | 「自動で作り直せなかった」なら、手で作り直して PR に足す（コマンドは下の補足）。`ModuleNotFoundError` とあれば、先に依存を足す（次の手順）。「成果物を移さず、作り直していない」なら、先に目録の衝突を解く |
+| 成果物の置き場所を変えた | 共有の場のフォルダを同じ構成にする。開いている文書の PR には `main` を取り込む。共有した Pages の URL を張り直す |
+| 古い生成物を消した | 消えた物の一覧に、人が取った控えが無いかを見る。あれば、書かれた `git checkout` で戻す |
+| 人が置いたファイルを残した | 要る物は合うフォルダへ移し、要らない物は消す |
+
+「同期で入らないもの」に出る行は、次のように分ける。
+
+| 出る行 | 足すか |
+|---|---|
+| `.github/CODEOWNERS` に `lead-policy.yaml` の行を足す | 足す。案件リードの権限の値を変える PR が、PM の確かめに回る |
+| `docs/00-project/lead-policy.yaml` を置く | ふだんは置かない。無ければ、`main` へのマージは人の承認を待つ。権限を変えると PM が決めた案件だけ、決めた行だけを書く |
+| 例にある `W12: notify` | そのまま写して足さない。CI に合格しただけで `main` に入るようになり、人の承認を待つ守りが無くなる |
+| 枝 `lead/records` | 足す行ではない。枝の保護か、マージの後の自動の削除を設定した案件だけ、この枝をその設定から外す |
+
+**6. 依存が増えた版なら、依存を足す**
+
+汎用版の `payload/pyproject.toml` の `dev` に、案件の `pyproject.toml` に無い物があるかを見る。あれば、マージの前に[同期のブランチで足す](#s-依存が増えたとき-pyproject-toml-は同期しない)。
+
+**7. CI の合格を見て、PR をマージする**
 
 <div class="check" markdown="1">
 
-- dry-run の件数と、衝突のファイル
-- 成果物の作り直しは PowerPoint で高さを測らない。作り直されたスライドは、表の重なりを開いて見る
-- 画像で確かめる `visual_check` の既定は LibreOffice である（本物の Office は `--engine office` を指定したときだけ）。道具が変わる同期では全部の文書が対象になり、時間がかかる。案件の CI は形式の組ごと（xlsx は 3 つ）の job に分けて回す（[後でやることの 169](./backlog.md)）
-- 案件の CI の `test` は、同期の PR（枝が `chore/harness-sync-`）では汎用版の道具のテストを全部回す。ふだんの PR は重いファイルを外す（案件のテストはいつも全部）。全部を回したい PR にはラベル `full-test` を付ける
-- 案件の CI の `test` は PostgreSQL 17 を立てて `db/schema.sql` を流す。画面を通す結合（`@e2e` と `tests/e2e/`）は PR の CI では飛ぶので、手元で回して結果を PR に書く。毎晩の `nightly` が main で `tests/e2e/`・道具の試験の全件・原本の検査を回し、落ちたら Issue を立てる。`tests/e2e/` がある案件は `docker/e2e-up.sh`（起動の台本）を置くまで `nightly` が落ちる
-- 毎晩の道具の試験の全件は、main が前に全件へ合格した晩と同じ版なら飛ばす（実行の要約に「前に合格した版と同じなので飛ばした」と版と日が出る）。回すのは、手で起動した・実行を回し直した・前の晩が成功でない・記録が無い・版が変わった・全件の合格が 1 週間より前・GitHub の記録が読めない、のいずれか。原本の検査（期限切れの判定がある）と画面の試験（アプリと見本データが日付で変わりうる）は毎晩回す。道具の試験は LibreOffice と Chromium を入れずに回すので、LibreOffice・Chromium が要る試験は毎晩も飛ぶ
-- 非公開の案件では、毎晩の実行の時間がアカウントの込みの利用額（Team は月 18 USD）から引かれる。道具の試験の全件は、汎用版の 4 CPU の実測（6 組で延べ約 57 分）から、2 CPU で倍と見る見積もりで 1 回約 115 分・0.7 USD（実測していない）。30 晩毎回なら約 3,450 分・約 21 USD、main が 1 か月変わらなければ 5 回で約 575 分・約 3.5 USD、main が毎日変われば減らない。原本の検査と画面の試験の分は、この外にかかる。支払いの設定が無いと、込みの分を使い切った時点で Actions が止まり、必須の検査が返らなくなる
-- 案件の CI は、道具の試験（`tools`。全部のときは 6 組）・案件のテスト（`app`）・画面のプログラムの型の確かめと組み立て（`web`。Node 24 で回す。`src/web/package.json` に `typecheck` と `build` が要り、`npm ci` を使うので `src/web/package-lock.json` も要る）・まとめ（`test`）の job に分かれる。必須の検査は今までどおり `test` だけでよい。組ごとの結果と時間、時間切れかどうかは、実行の頁の要約に出る
-- 案件で `.github/workflows/ci.yml` を書き換えていると、CI の新しい形は入らず衝突に出る（`tools/` の道具だけが入り、案件の `ci.yml` は今までどおり動く）。ただし、書き換えた `ci.yml` が `tools/ci_result.py` を呼んでいて `web` の job が無いと、まとめの `test` が「web: 結果が無い」で落ちる（下の形で `web` の job を足し、`test` の `needs` にも入れる）。`.harness/conflicts/.github/workflows/ci.yml` を元に、案件で足した段を `app` の job へ移して取り込む
-- 衝突したファイルは、どちらを残すか。汎用版の版は `.harness/conflicts/` にあり、PR に含まれる
-- 汎用版の版を取り込むなら手で合わせ、`.harness/conflicts/` を消してからマージする
+- 作り直されたスライドは、開いて表の重なりを見る。同期での作り直しは、PowerPoint で高さを測らない
+- 作り直しで崩れのエラーが残った物は、PR に挙がっている
 
 </div>
+
+成果物の作り直しは、道具・様式・目録（`tools/`・`templates/`・`docs/documents.yaml`）が変わり、案件に `deliverables/` があるときに行われる。作り直した物は、同じ PR の別のコミットに入る。
 
 <details class="note" markdown="1">
 <summary>補足: 手元で打つコマンド</summary>
@@ -111,7 +120,11 @@ uv run python bin/sync_projects.py --repo SAS-Sasao/{name} --dry-run       # 差
 uv run python bin/sync_projects.py --repo SAS-Sasao/{name}                 # ブランチ・コミット・push・PR
 ```
 
-```bash 案件のリポジトリ（自動で作り直せなかったとき。同期のブランチで）
+同期のブランチは GitHub の上にある。手元の案件のリポジトリで、先にそのブランチへ移る。
+
+```bash 案件のリポジトリ（自動で作り直せなかったとき）
+git fetch origin
+git switch {同期のブランチ}
 uv run python tools/render.py --office-fit off
 git add -A deliverables .harness/made-files.txt
 git commit -m "docs: 同期の後の成果物の作り直し"
@@ -122,21 +135,23 @@ git push origin HEAD
 uv run python tools/visual_check.py --changed-from origin/main --engine libreoffice
 ```
 
+画像の確かめは、既定では LibreOffice で描く。本物の Office で見るときは `--engine office` を付ける。道具が変わる同期では全部の文書が対象になり、時間がかかる。案件の CI は、形式の組ごと（xlsx は 3 つ）の job に分けて回す。
+
 </details>
 
 ### 同期できる案件
 
 | 案件のリポジトリの状態 | 同期できるか |
 |---|---|
-| `.harness/lock.yaml` があり、トピック `growthnow-project` が付いている | 一覧（`--list`）に出る。選んで当てる |
-| `.harness/lock.yaml` はあるが、トピックが無い | 一覧に出ない。`/sync-projects {owner}/{name}`（コマンドなら `--repo`）で名指しすれば当てられる |
-| `.harness/lock.yaml` が無い | 同期できない。後から lock を作るコマンドは無い（未実装） |
+| `.harness/lock.yaml` があり、トピック `growthnow-project` が付いている | できる。一覧に出るので選ぶ |
+| `.harness/lock.yaml` はあるが、トピックが無い | できる。一覧に出ないので、`/sync-projects {owner}/{name}` で名指しする |
+| `.harness/lock.yaml` が無い | できない。後から作るコマンドは無い |
 
-`/new-project` で作った案件には、lock とトピックの両方が付く。
+`/new-project` で作った案件には、両方が付いている。
 
 ### ファイルごとの扱い
 
-lock には、写した汎用版の版・コミットと、同期の対象のファイルごとの sha256 がある（試しの案件で 311 件）。同期は、**前回（lock）・案件の今・汎用版の今** の 3 つを比べて決める。
+同期は、ファイルごとに 3 つを比べて決める。前回の同期の記録（`.harness/lock.yaml`）・案件の今・汎用版の今である。
 
 | ファイルの状態 | 同期での扱い |
 |---|---|
@@ -148,13 +163,11 @@ lock には、写した汎用版の版・コミットと、同期の対象のフ
 | 汎用版で消えたが、案件で変えた | 残す（衝突）。PR に挙げる |
 | 作るときに 1 度だけコピーしたもの（`CLAUDE.md`・`project.yaml`・`src/` など） | 触らない |
 
-同期の対象は、汎用版の `harness.yaml` の `sync` に書いてある（`.claude/` の担当・Skill・hooks・rules、`tools/`、workflow、`templates/`、`docs/documents.yaml` など。インフラのリポジトリは一部だけ）。
-
-知っておくと迷わないこと。
+同期の対象は、汎用版の `harness.yaml` の `sync` にある。`.claude/` の担当・Skill・hooks・rules、`tools/`、workflow、`templates/`、`docs/documents.yaml` などである。インフラのリポジトリは一部だけになる。
 
 - 案件で書き換えたまま残したファイルは、次の同期でも衝突に出る
-- ファイルの差が 0 件でも、汎用版のコミットが進んでいれば、lock だけを直す PR が出る
-- 一覧の「遅れ」はコミットの数である。文書だけのコミットも数える
+- ファイルの差が 0 件でも、汎用版のコミットが進んでいれば、同期の記録だけを直す PR が出る
+- 一覧の「遅れ」は、コミットの数である。文書だけのコミットも数える
 
 ### 改版者を埋める（2 版目以後の承認を記録した案件）
 
@@ -182,69 +195,154 @@ uv run python tools/spec_check.py | grep "改版の記録"
 
 ### 依存が増えたとき（`pyproject.toml` は同期しない）
 
-<p class="scene" markdown="1">場面: 汎用版で依存が増えた。`pyproject.toml` は作るときに 1 度だけコピーするので、同期では入らない。</p>
+<p class="scene" markdown="1">場面: 汎用版で依存が増えた。`pyproject.toml` は案件を作るときに 1 度だけ写すので、同期では入らない。</p>
 
-<div class="steps" markdown="1">
+同期の PR をマージする前に、同じブランチで足す。足さないと、作り直しと道具のテストが `ModuleNotFoundError` で落ち、必須の `test` に合格しない。
 
-1. 同期の PR を入れた後、案件のリポジトリで依存を足す。版は汎用版の `payload/pyproject.toml` と同じにする。
-2. 新しく増えた設定（`docs/lists.yaml`・`docs/00-project/harness-feedback.yaml`）が案件に無ければ、汎用版の `payload/docs/` から写す。
+**1. 同期のブランチに移る**
 
-</div>
-
-`docs/documents.yaml` は同期の対象なので写さなくてよい。
-
-<details class="note" markdown="1">
-<summary>補足: 依存を足すコマンド</summary>
+ブランチの名前は、同期の PR に出ている（`chore/harness-sync-{版}-{コミット}`）。
 
 ```bash 案件のリポジトリ
-uv add --dev playwright==1.66.1 pymupdf==2.3 python-pptx==1.0.2
+git fetch origin
+git switch {同期のブランチ}
+```
+
+**2. 依存を足す**
+
+版は、汎用版の `payload/pyproject.toml` と同じにする。もう入っている物は、打っても変わらない。案件で版を変えた物は、並びから外す。
+
+```bash 案件のリポジトリ
+uv add --dev pytest==9.2.0 pytest-bdd==9.0.1 pyyaml==6.0.5 openpyxl==3.1.5 \
+  gherkin-official==43.1.1 python-docx==1.2.0 xlrd==2.0.2 playwright==1.66.1 \
+  pymupdf==2.3 python-pptx==1.0.2 budoux==0.11.0
 uv run playwright install chromium
 ```
 
+**3. 新しい設定のファイルが無ければ写す**
+
+`docs/lists.yaml` と `docs/00-project/harness-feedback.yaml` が案件に無ければ、汎用版の `payload/docs/` から写す。`docs/documents.yaml` は同期で入るので、写さない。
+
+**4. 成果物を作り直す**
+
+`deliverables/` がある案件だけ打つ。
+
+```bash 案件のリポジトリ
+uv run python tools/render.py --office-fit off
+```
+
+**5. 同じブランチに commit して、push する**
+
+写したファイルがあれば、`git add` に足す。`deliverables/` が無い案件は、2 行目を打たない。
+
+```bash 案件のリポジトリ
+git add pyproject.toml uv.lock
+git add -A deliverables .harness/made-files.txt
+git commit -m "chore: 汎用版で増えた依存を足し、成果物を作り直す"
+git push origin HEAD
+```
+
+**6. PR の CI に合格したら、マージする**
+
+## 案件の CI と毎晩の検査
+
+PR のテストは `ci.yml`、毎晩の検査は `nightly.yml` が回す。必須の検査は、まとめの `test` だけでよい。
+
+PR では、ほかに 2 つが回る。
+
+- `spec-check.yml`: 全部の PR。原本のつながりと、成果物が原本と合うかを見る
+- `visual-check.yml`: 文書・様式・描く道具を変えた PR。文書を描いて、見た目の崩れを見る
+
+| いつ | 回す物 | 回さない物 |
+|---|---|---|
+| ふだんの PR | 案件のテストの全部と、道具のテスト | 道具のテストの重いファイル・画面を通す試験 |
+| 同期の PR・道具の側のファイルを変えた PR・ラベル `full-test` を付けた PR・手で起動 | 案件のテストの全部と、道具のテストの全部 | 画面を通す試験 |
+| 毎晩（`main`） | 画面を通す試験（`tests/e2e/`）・道具のテストの全件・原本の検査。落ちたら Issue を立てる | 道具のテストのうち、LibreOffice・Chromium が要る試験は毎晩も飛ぶ |
+
+画面を通す試験（`@e2e` と `tests/e2e/`）は、PR の前に手元で回し、結果を PR に書く。
+
+**CI の job**
+
+- 道具の試験（`tools`。全部のときは 6 組に分かれる）
+- 案件のテスト（`app`）。PostgreSQL 17 を立て、`db/schema.sql` を流す
+- 画面のプログラムの型の確かめと組み立て（`web`。Node 24）。`src/web/package.json` の `typecheck` と `build`、`src/web/package-lock.json` が要る。画面の無い案件では、何もせずに合格する
+- まとめ（`test`）。組ごとの結果・時間・時間切れは、実行の頁の要約に出る
+
+| 困ったとき | すること |
+|---|---|
+| `nightly` が、画面を通す試験で落ちる | `tests/e2e/` がある案件には、起動の台本 `docker/e2e-up.sh` を置く |
+| CI の新しい形が入らず、衝突に出た | 案件で `ci.yml` を書き換えている。CI は今までの形で動き続ける。`.harness/conflicts/.github/workflows/ci.yml` を元に、案件で足した段を `app` の job へ移す |
+| まとめの `test` が「web: 結果が無い」で落ちる | 書き換えた `ci.yml` に `web` の job が無い。job を足し、`test` の `needs` にも入れる |
+
+**道具のテストの全件を飛ばす晩**: `main` が、前に合格した版と同じ晩は飛ばす。実行の要約に、版と日が出る。原本の検査と画面を通す試験は、日付で結果が変わるので毎晩回す。
+
+<details class="note" markdown="1">
+<summary>補足: 同じ版でも、全件を回すとき</summary>
+
+次のどれかに当たると回す。
+
+- 手で起動した、または実行を回し直した
+- 前の晩が成功でない、または記録が無い
+- 全件の合格が 1 週間より前
+- GitHub の記録が読めない
+
 </details>
+
+**非公開の案件の費用**: 毎晩の実行の時間は、アカウントの込みの利用額（Team は月 18 USD）から引かれる。支払いの設定が無いと、使い切った時点で Actions が止まり、必須の検査が返らなくなる。
+
+| 30 晩での道具のテストの全件（見積もり。実測していない） | 時間 | 費用 |
+|---|---|---|
+| `main` が毎日変わる（毎晩回る） | 約 3,450 分 | 約 21 USD |
+| `main` が 1 か月変わらない（5 回だけ回る） | 約 575 分 | 約 3.5 USD |
+
+1 回は約 115 分・約 0.7 USD と見た。汎用版の 4 CPU の実測（延べ約 57 分）から、2 CPU なら倍と置いた。原本の検査と画面を通す試験の分は、この外にかかる。
 
 ## Skill の一覧
 
-人が起動するのは「人が起動」の欄に ○ が付いたもの。それ以外は、チームのリードや担当が中で使う手順で、人が直接呼ぶことはふだん無い（呼んでも動く）。
+人が打つのは、「人が起動」に ○ がある物である。ほかは、AI のチームが中で使う。人が打っても動くが、ふだんは要らない。
 
 **汎用版のリポジトリ**
 
 | Skill | 人が起動 | 何をするか | 手順の頁 |
 |---|---|---|---|
-| `/new-project` | ○ | 汎用版から案件のリポジトリ（アプリ・インフラ）を作る。リポジトリ名・公開範囲・Pages などを Q&A で聞く | [はじめに](./guide-start.md) |
-| `/sync-projects` | ○ | 汎用版の更新を、選んだ案件のリポジトリへ PR で同期する | この頁 |
+| `/new-project` | ○ | 汎用版から、案件のリポジトリ（アプリ・インフラ）を作る。リポジトリ名・公開範囲などを順に聞く | [はじめに](./guide-start.md) |
+| `/sync-projects` | ○ | 汎用版の更新を、選んだ案件へ PR で配る | [この頁](#s-汎用版を直したとき-sync-projects) |
+| `harness-dev` | — | 汎用版を直すときの進め方。作業場所の作り方・テストの選び方・push の前の検査 | — |
 
 **案件のリポジトリ（アプリ）**
 
 | Skill | 人が起動 | 何をするか | 手順の頁 |
 |---|---|---|---|
-| `/lead` | ○ | 案件リード。「進めて」でそのまま対応し、任せる・戻り・止めるも受ける | [案件リード](./guide-lead.md) |
-| `/pj` | ○ | 回し方を決めて始める入口（互換）。入口（初回・改訂・PoC・続き・壁打ち）・どこまで・環境・上限を Q&A で決め、`/lead 始める` として回す | [はじめに](./guide-start.md) |
-| `/doc-talk` | ○ | 文書の壁打ち。成果物を見ながら人と話して、原本・体裁・図の元を直す。生成器の不具合は汎用版への要望に残す | [要件定義チーム](./guide-req.md) |
-| `/feedback-intake` | ○（ふだんは案件リードが自分で使う） | 人の指摘の取り込み。原文・目的・仕分け・行き先・止める検査を指摘の台帳（`docs/00-project/lead/feedback.yaml`）に 1 行足し、どの案件にも要るものは汎用版への要望に上げる。流れ漏れは `tools/feedback_ledger.py check` が止める | [案件リード](./guide-lead.md) |
-| `/doc-import` | ○ | 取込の入口。`deliverables/_incoming/` に置いた手で直した文書・議事録・回答の入った問合せ一覧の Excel を原本の YAML に取り込み、全文書を作り直して PR に積む（マージの後でも） | [要件定義チーム](./guide-req.md) |
-| `/estimate` | ○ | 見積の単金・作業日数を対話で設定し、規模 × 単位あたりの日数 × 単金 で費用を算出する（前回との差を見せる） | [PJ 管理チーム](./guide-pj.md) |
+| `/lead` | ○ | 案件リード。「進めて」で次の作業へ進む。任せる・戻る・止めるも受ける | [案件リード](./guide-lead.md) |
+| `/pj` | ○ | 回し方を決めて始める。入口・どこまで・環境・上限を順に聞き、`/lead 始める` として回す | [はじめに](./guide-start.md) |
+| `/pm-team` | ○（ふだんは案件リードから） | PJ 管理チーム。始める前の取り決めを PM と決め、PJ 計画書・PJ 運営ガイドライン・WBS・見積の初版を作る | [PJ 管理チーム](./guide-pj.md) |
+| `/mig-team` | ○（同上） | マイグレーションチーム。現行のシステムを引き継ぐ部分の材料を作る。移行のある案件だけで回す | [マイグレーションチーム](./guide-migration.md) |
+| `/req-team` | ○（同上） | 要件定義チーム。要件定義書一式を作る・直す。大きな案件では、システム要件定義書をサブシステムごとに分ける（`--mode 分割`） | [要件定義チーム](./guide-req.md) |
+| `/design-team` | ○（同上） | 設計チーム。技術スタックを決め、基本設計書・詳細設計書・結合テストのシナリオ・AI 用の設計書・単体テスト仕様を作る | [設計チーム](./guide-design.md) |
+| `/env-setup` | ○（同上） | 決めた技術スタックから、開発の環境（Docker・compose・devcontainer）を用意する | [実装チーム](./guide-build.md) |
+| `/build-loop` | ○（同上） | 凍結した仕様の 1 つの feature を、テスト → 実装 → レビュー → エビデンスの順で作る。出す先は `local`（既定）・`poc`・`aws`。`poc`・`aws` は、環境が無ければフェーズゲートで止まる | [実装チーム](./guide-build.md) |
+| `/poc` | ○（同上） | 一部の機能だけを先に作り、Vercel + Neon に出して画面の動きを見せる | [実装チーム](./guide-build.md) |
+| `/doc-talk` | ○ | 文書の壁打ち。成果物を見ながら話し、原本・体裁・図の元を直す。道具の不具合は、汎用版への要望に残す | [要件定義チーム](./guide-req.md) |
+| `/doc-import` | ○ | 手で直した文書・議事録・回答の入った問合せ一覧を、`deliverables/_incoming/` から原本に取り込む。文書を作り直して PR に足す | [要件定義チーム](./guide-req.md) |
+| `/feedback-intake` | ○（ふだんは案件リードが使う） | 人の指摘を台帳（`docs/00-project/lead/feedback.yaml`）に残し、直す先を決める。どの案件にも要る物は、汎用版への要望に上げる | [案件リード](./guide-lead.md) |
+| `/estimate` | ○ | 見積の単金と作業日数を対話で決め、費用を計算する。前回との差を見せる | [PJ 管理チーム](./guide-pj.md) |
 | `/status` | ○ | 案件の状態（フェーズゲート・問合せ・未決・検査・ループ）を答える | — |
-| `/usage-report` | ○ | AI のチームが使ったトークンと費用を記録に足し、頁を作って PR を出す | この頁 |
-| `/req-team` | ○（ふだんは `/pj` から） | 要件定義チームを編成し、要件定義書一式を作る・直す。大規模ではシステム要件定義書をサブシステムごとに分ける（`--mode 分割`） | [要件定義チーム](./guide-req.md) |
-| `/design-team` | ○（同上） | 設計チームを編成し、技術スタックの確定・業務ごとの基本設計書と一覧・詳細設計書・結合テストのシナリオ・AI 用の設計書・単体テスト仕様を作る | [設計チーム](./guide-design.md) |
-| `/env-setup` | ○（同上） | 確定した技術スタックから開発の環境（Docker・compose・devcontainer）を用意する | [実装チーム](./guide-build.md) |
-| `/build-loop` | ○（同上） | 凍結した仕様の 1 つの feature について、テスト → 実装 → レビュー → エビデンスのループを回す。デプロイのモード（`local` 既定・`poc`・`aws`）。`poc`・`aws` は環境が用意されていなければフェーズゲートで止まる | [実装チーム](./guide-build.md) |
-| `/poc` | ○（同上） | 一部の機能だけ先に作り、Vercel + Neon に出して画面の動きを見せる | [実装チーム](./guide-build.md)（PoC） |
-| `doc-render` | — | 原本の YAML を目録と様式に流し込み、`deliverables/` に HTML・PowerPoint・Excel（公的な様式は Word・Excel）を作る | [要件定義チーム](./guide-req.md) |
-| `visual-check` | — | 人が読む形と画面を実際に描いて、見かけの崩れを確かめて直す（各チームが PR の前に使う） | [要件定義チーム](./guide-req.md) |
-| `req-extract` | — | RFP・議事録などを読み、RFP 項目一覧と入力の整理表にする（req-elicitor） | — |
-| `req-docs` | — | 要件定義書一式の YAML の形と書き方（要件定義チームの担当） | — |
-| `design-docs` | — | 基本設計の原本（業務ごとの基本設計書・一覧・詳細設計書・結合テストの元）と詳細の YAML の形と書き方（設計チームの担当） | — |
-| `spec-gen` | — | AI 用の設計書（Gherkin）の書き方（spec-writer） | — |
-| `test-plan` | — | 単体テスト仕様の書き方と網羅の条件（test-designer） | — |
-| `review` | — | 観点を分けた AI のレビューの採点の形（各レビュアー） | — |
+| `/usage-report` | ○ | AI のチームが使ったトークンと費用を記録に足し、頁を作って PR を出す | [この頁](#s-AI-の利用量と費用-usage-report) |
+| `doc-render` | — | 原本の YAML から、HTML・PowerPoint・Excel・Word の文書を作る | [要件定義チーム](./guide-req.md) |
+| `visual-check` | — | 文書と画面を実際に描いて、崩れを見つけて直す。各チームが PR の前に使う | [要件定義チーム](./guide-req.md) |
+| `customer-docs` | — | 客先が読む文書の語と、出し方の決まり | — |
+| `req-extract` | — | RFP・議事録などを、RFP 項目一覧と入力の整理表にする | — |
+| `req-docs` | — | 要件定義書一式の原本の形と書き方 | — |
+| `design-docs` | — | 基本設計と詳細設計の原本の形と書き方 | — |
+| `spec-gen` | — | AI 用の設計書（Gherkin）の書き方 | — |
+| `test-plan` | — | 単体テスト仕様の書き方と、網羅の条件 | — |
+| `review` | — | 観点を分けた AI のレビューの、採点の形 | — |
 
 **案件のリポジトリ（インフラ）**
 
 | Skill | 人が起動 | 何をするか | 手順の頁 |
 |---|---|---|---|
-| `/infra-team` | ○ | インフラのチームを編成し、アプリのリポジトリのインフラ設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで。反映と疎通の後にアプリのリポジトリの環境の記録を直す PR | [インフラ](./guide-infra.md) |
+| `/infra-team` | ○ | インフラのチーム。アプリのリポジトリの設計を写して IaC を書き、plan をレビューする。PoC は反映まで、AWS は承認待ちまで進める。反映の後に、アプリのリポジトリの環境の記録を直す PR を出す | [インフラ](./guide-infra.md) |
 
 ## hooks の一覧
 
@@ -271,37 +369,45 @@ hooks は、Claude Code が決まった時に自動で動かす小さな確か�
 
 <p class="scene" markdown="1">場面: チームを回した。何にいくら掛かったかを残して、頁で見たい。</p>
 
-<div class="steps" markdown="1">
+**1. チームを回した PC で、案件のリポジトリを開く**
 
-1. チームを回した PC で、案件のリポジトリを開く（対話の記録はその PC の `~/.claude/projects/` にある）。
-2. 費用を見せてよい相手を確かめる。Pages は誰でも開けることがある。出さないときは `gh variable set USAGE_PAGES --body off` を打つ。
-3. `/usage-report` を打つ。
-4. 出た PR の合計と「確かめていないこと」を読む。PR はドラフトなので、GitHub の PR の画面で「Ready for review」を押してからマージする（ドラフトを外す口は GitHub の REST に無く、クラウドのセッションからは外せない）。
-5. 手元の `docs/00-project/usage/index.html` か、Pages の `usage/` を開く。
+対話の記録は、その PC の `~/.claude/projects/` にある。
 
-</div>
+**2. 費用を見せてよい相手を確かめる**
+
+Pages は、誰でも開けることがある。出さないときは次を打つ。
+
+```bash 案件のリポジトリ
+gh variable set USAGE_PAGES --body off
+```
+
+**3. 記録と頁を作る**
 
 ```claude 案件のリポジトリ
 /usage-report
 ```
 
-<div class="auto" markdown="1">
+起きること: この PC の、このリポジトリの対話の記録を読み、呼び出しごとの数を `docs/00-project/usage/` に足す。ブランチ `usage/{日付}` で、ドラフトの PR を出す。
 
-- この PC の、このリポジトリの対話の記録を読み、呼び出し 1 回を 1 行の数にして `docs/00-project/usage/` に足す。同じ呼び出しは 2 度足さない
-- 会話の中身・指示の文・ファイルのパス・個人の情報は入れない
-- 期間の合計・日ごとの費用・回からの掘り下げ・作業の種類・注意の一覧を 1 つの頁にする
-- ブランチ `usage/{日付}` に記録と頁をコミットして、ドラフトの PR を出す。マージはしない
-- main にマージすると、workflow `docs-pages` が Pages の `usage/` に出す（毎日 6:30 にも組み直す）
+**4. PR を読んで、マージする**
 
-</div>
+合計と「確かめていないこと」を読む。GitHub の画面で「Ready for review」を押してからマージする。
+
+起きること: workflow `docs-pages` が Pages の `usage/` に出す。毎日 6:30 にも作り直す。
+
+**5. 頁を開く**
+
+手元の `docs/00-project/usage/index.html` か、Pages の `usage/` を開く。期間の合計・日ごとの費用・作業の種類・注意の一覧が見られる。
 
 <div class="check" markdown="1">
 
 - 費用は定価の換算で、請求額ではない。単価と確かめた日は `templates/usage/pricing.yaml` にある
-- 「単価が無い」モデルは合計に入っていない
+- 「単価が無い」モデルは、合計に入っていない
 - ほかの人の PC で回した分は、その人が `/usage-report` を打つまで入らない
 
 </div>
+
+会話の中身・指示の文・ファイルのパス・個人の情報は、記録に入れない。同じ呼び出しは 2 度足さない。
 
 <details class="note" markdown="1">
 <summary>補足: 手元で打つコマンドと、Actions で回した分</summary>
@@ -318,19 +424,52 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 
 ## 困ったとき
 
-| 症状 | 対処 |
+**止まった・止められた**
+
+| 症状 | すること |
 |---|---|
-| 文書の表が見づらい・Word や Excel の見た目が崩れている | `uv run python tools/visual_check.py` の PNG（`.claude/state/visual/`）を見る。原本の YAML か、目録の `layout:`（列幅・向き・折り返し）で直して作り直す。生成器そのものの不具合は汎用版に PR を出す |
-| 図が出ない・図が箱を並べただけになる | 図の元の項目（業務の手順の順序と担当・連携の向き・期間など）が YAML に足りない。`doc-visualizer` の指摘を見て、書いた担当に直させる |
-| Pages の配信が「参画者の表に、名前が架空である印が無い」で止まる | 参画者の表（`docs/01-requirements/02-business/stakeholders.yaml`）に名前があり、先頭に印が無い。リポジトリが非公開でも、Pages のサイトが非公開と確かめられなければ止まる。名前が全部架空なら `meta: {names: fictional}` を書いて main に入れる。実在の人がいるなら印を付けず、リポジトリと Pages のサイトを非公開にするか、名前を伏せ字か役割だけにして文書を作り直す。「表に無い名前が直に書いてある」と出たら、表に行を足し、改版の記録には ID を書く。前に配信した版は残るので、実在の名前が載っていれば Pages の設定で公開をやめる |
-| Pages に文書が出ない | workflow `docs-pages` の実行を見る（`gh run list --workflow docs-pages.yml`）。workflow が main に入っているか、リポジトリの設定で Pages が「GitHub Actions」になっているかを確かめる |
-| 時間切れで止まった | 実行の記録に段が残る。`/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、下の「時間切れからの再開」 |
-| `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（[はじめに](./guide-start.md)の「手元」） |
-| ヘッドレスで回したら `git add`・`git commit` で止まり、実行の記録の結果が「止めた（人を呼ぶ）」になった | フォルダを信頼していないため許可が無視された（hooks は動く）。信頼するか、`--allowedTools` に git と `uv run python tools/*`（PR は `tools/gh_rest.py` で出す）を渡して回し直す（[はじめに](./guide-start.md)の「手元」）。止まった回の作業はブランチに残っているので、人がコミット・push・draft の PR を出せばよい |
-| `[lead-guard]` で止められた | 人がいない間の守り。受け箱に聞くか、人が対話で打つ。対話のセッションで出るなら `.claude/state/lead/active` が残っている（`! rm .claude/state/lead/active` で消す） |
-| hooks に止められた | 止めた理由がメッセージに出る。担当ごとに書いてよい場所は `.claude/hooks/policy.json` |
-| 検査（spec-check）のエラー | 表の「検査」の記号を見る。R = 要件のつながり、M = meta と置き場所、C = 決定の記録、T = 用語、G = Gherkin、U = 単体テスト仕様、O = PJ の目標と運営。承認の検査で止まったら[下の節](#s-承認の検査で止まったとき) |
-| ループが `loop:blocked` で止まった | Issue のコメントの理由を読み、仕様の誤りなら設計に戻す（仕様は実装の側で直さない） |
+| 時間切れで止まった | `/pj` の入口で「続き」を選ぶ。ヘッドレスで回していたなら、[時間切れからの再開](#s-時間切れからの再開-ヘッドレス) |
+| hooks に止められた | メッセージの理由を読む。担当ごとに書いてよい場所は `.claude/hooks/policy.json` にある |
+| `[lead-guard]` で止められた | 人がいない間の守りである。受け箱に聞くか、人が対話で打つ。対話のセッションで出るなら、`! rm .claude/state/lead/active` で残った印を消す |
+| 検査（spec-check）でエラーが出た | 表の「検査」の記号で、見る所が分かる（下の表）。承認の検査なら、[承認の検査で止まったとき](#s-承認の検査で止まったとき) |
+| ループが `loop:blocked` で止まった | Issue のコメントの理由を読む。仕様の誤りなら設計に戻す。仕様は、実装の側で直さない |
+| `settings.json の許可を無視する` と出る | フォルダを信頼していない。対話の `claude` を 1 回起動して信頼する（[ヘッドレスで回すとき](./guide-start.md#s-ヘッドレス-claude-p-で回すとき)） |
+| ヘッドレスの実行が、`git add`・`git commit` で「止めた（人を呼ぶ）」になった | 上と同じ理由で、許可が無視された。信頼するか、`--allowedTools` を渡して回し直す（[ヘッドレスで回すとき](./guide-start.md#s-ヘッドレス-claude-p-で回すとき)）。止まった回の作業はブランチに残る。人がコミット・push・ドラフトの PR を出してもよい |
+
+**文書がおかしい**
+
+| 症状 | すること |
+|---|---|
+| 表が見づらい・Word や Excel の見た目が崩れている | `uv run python tools/visual_check.py` を打ち、`.claude/state/visual/` の画像を見る。原本の YAML か、目録の `layout:`（列幅・向き・折り返し）を直して作り直す。道具の不具合なら、汎用版に PR を出す |
+| 図が出ない・箱を並べただけになる | 図の元の項目（手順の順序と担当・連携の向き・期間など）が YAML に足りない。`doc-visualizer` の指摘を見て、書いた担当に直させる |
+| Pages に文書が出ない | `gh run list --workflow docs-pages.yml` で実行を見る。workflow が `main` に入っているか、Pages の設定が「GitHub Actions」かを確かめる |
+| Pages の配信が「参画者の表に、名前が架空である印が無い」で止まる | 下の[名前の印が無いとき](#s-名前の印が無くて-Pages-の配信が止まったとき) |
+
+**検査の主な記号**
+
+| 記号 | 見る所 |
+|---|---|
+| R | 要件のつながり |
+| M | meta と置き場所 |
+| C | 決定の記録 |
+| T | 用語 |
+| G | Gherkin |
+| U | 単体テスト仕様 |
+| O | PJ の目標と運営 |
+
+ほかの記号の意味は、`templates/standards/check-levels.yaml` にある。
+
+### 名前の印が無くて、Pages の配信が止まったとき
+
+参画者の表（`docs/01-requirements/02-business/stakeholders.yaml`）に名前があり、架空の名前だという印が無い。リポジトリが非公開でも、Pages のサイトが非公開と確かめられなければ止まる。
+
+| 名前 | すること |
+|---|---|
+| 全部が架空 | 表の先頭に `meta: {names: fictional}` を書き、`main` に入れる |
+| 実在の人がいる | 印は付けない。リポジトリと Pages のサイトを非公開にするか、名前を伏せ字か役割だけにして文書を作り直す |
+| 「表に無い名前が直に書いてある」と出た | 表に行を足し、改版の記録には ID を書く |
+
+前に配信した版は残る。実在の名前が載っていれば、Pages の設定で公開をやめる。
 
 ### 承認の検査で止まったとき
 
@@ -355,13 +494,13 @@ Actions で回したチーム（`build-loop` など）の記録は、自動で�
 
 <p class="scene" markdown="1">場面: ヘッドレスの実行が、時間切れで止まった。</p>
 
-<div class="steps" markdown="1">
+**1. セッション ID を確かめる**
 
-1. セッション ID を確かめる。実行の記録（`docs/00-project/runs/`）か、`~/.claude/projects/` の下のファイル名で分かる。
-2. `claude -p --model opus --resume {セッション ID}` で再開する（統括は opus。対話で続けるときは `/model opus`）。
-3. 信頼していないフォルダでは、[はじめに](./guide-start.md#s-手元)の `--allowedTools` も付ける。
+実行の記録（`docs/00-project/runs/`）か、`~/.claude/projects/` の下のファイル名で分かる。
 
-</div>
+**2. 再開する**
+
+次のコマンドは、opus で最長 3 時間・400 手番まで続く。使った分は、契約の利用枠から引かれる。短くするなら、`timeout` の秒と `--max-turns` を減らしてから打つ。
 
 ```bash 案件のリポジトリ
 CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 \
@@ -369,28 +508,21 @@ timeout 10800 claude -p --model opus --resume {セッション ID} "前の実行
   --permission-mode acceptEdits --max-turns 400
 ```
 
+信頼していないフォルダでは、[ヘッドレスで回すとき](./guide-start.md#s-ヘッドレス-claude-p-で回すとき)の `--allowedTools` も付ける。対話で続けるときは、`/model opus` で統括のモデルをそろえる。
+
 ## 見本
 
-同期の PR の見本は、試しの案件の[同期の PR](https://github.com/SAS-Sasao/growthnow-trial-app/pull/10) である（本文は道具が書いた形。マージ済み）。困ったときの見本の成果物は無い。
+試しの案件の[同期の PR](https://github.com/SAS-Sasao/growthnow-trial-app/pull/10) である。本文は道具が書いた。
 
 ## 確かめていないこと
 
-同期の確かめは次の 3 つに分かれる。案件は架空の試しのもので、2026-12-22 に回した。
+- `/new-project` で GitHub にリポジトリを作る所。書き込まない形（dry-run）と `--local` は確かめた
+- ヘッドレスで `--allowedTools` を渡せば、信頼していないフォルダでもコミットと PR まで止まらずに通るか
+
+同期は、架空の試しの案件で 2026-12-22 に確かめた。
 
 | 範囲 | 結果 |
 |---|---|
-| 1. 書き込まない形（dry-run。`--path` で手元の clone を指定） | 確かめた。足す 0・上書き 0・消す 0・衝突 0・変わらない 311 |
-| 2. 3 方向の判定（案件の使い捨ての写し） | 確かめた。0.4.3 の状態に戻すと上書き 2（`git diff` と一致）。案件で 1 件変えると衝突 1 |
-| 3. PR を出す経路（`--repo` の clone・push・PR） | 確かめた。試しの案件に PR が出て、マージした |
-
-ほかに確かめていないこと。
-
-- `/new-project` で GitHub にリポジトリを作る所（dry-run と `--local` は確かめた）
-- ヘッドレスで `--allowedTools` を渡したとき、信頼していないフォルダでもコミットと PR まで止まらずに通るか（2026-12-21 に止まったのは渡さずに回した回。渡した回は試していない）
-
-<details class="history" markdown="1">
-<summary>経緯（いつ決めたか）</summary>
-
-- この頁は、旧 実行手順書から分割した（2026-12-21）
-
-</details>
+| 書き込まない形（dry-run） | 足す・上書き・消す・衝突が 0 件 |
+| 3 つを比べる判定 | 古い版に戻すと、上書きが 2 件（`git diff` と一致）。案件で 1 件変えると、衝突が 1 件 |
+| PR を出す所まで | 試しの案件に PR が出て、マージした |

@@ -54,7 +54,7 @@ def test_シナリオ_起票から反映した版まで_1_つの番号でたど�
 
     # 番号 1 つから全部をたどれる
     text = CF.show(root, "CR-001")
-    for word in ("商品名をマスタで直すと", OLD, NEW, ADDED, "受注一覧", "発注元の PM", "2027-01-09", "spec/v2"):
+    for word in ("商品名をマスタで直すと", OLD, NEW, ADDED, "画面: 受注登録", "発注元の PM", "2027-01-09", "spec/v2"):
         assert word in text, word
 
     # 承認の後に中身を変えると止まる

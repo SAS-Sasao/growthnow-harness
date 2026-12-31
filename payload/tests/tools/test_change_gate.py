@@ -47,7 +47,7 @@ def test_承認の記録は_GitHub_の実行の外では断る(tmp_path):
 def test_承認の_workflow_は人の入力だけを使い_main_へ直に書かない():
     doc = yaml.safe_load(FLOW.read_text(encoding="utf-8"))
     on = doc.get("on") or doc.get(True)
-    assert list(on) == ["workflow_dispatch"] and set(on["workflow_dispatch"]["inputs"]) == {"cr", "side", "by", "on"}
+    assert list(on) == ["workflow_dispatch"] and set(on["workflow_dispatch"]["inputs"]) == {"cr", "side", "by", "date"}   # on は YAML で真偽値に読まれる
     text = FLOW.read_text(encoding="utf-8")
     assert "change_log.py approve" in text and "pr create" in text and "git push origin HEAD:main" not in text
     runs = [s.get("run", "") for j in doc["jobs"].values() for s in j["steps"]]

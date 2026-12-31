@@ -121,17 +121,19 @@ def test_改行の決まりに合い_見た目の検査が鳴らない(tmp_path)
     long = "同じデータを 2 人が同時に直したときは版を比べ、後から保存した人に知らせを出して最新の内容を見てから直させる。先に保存した人の変更は消さない"
     p = book(project(tmp_path, {FR: [("与信の限度との比べを通す]", f"{long}]")]}))
     ws = sheet(p)
-    rep = V.Rep(p)
+    rep = V.Rep(p, p.parent)
     V.check_xlsx(p, rep)
     bad = [i for i in rep.issues if i["code"] in ("E1", "E2", "E5", "E8", "E9", "E10", "E11") and "機能要件" in i["where"]]
     assert bad == []
     assert DL.line_gaps(ws, p.name) == []
     gated = V.gated_cells(ws, p.name, {(c.row, c.column): c.value for row in ws.iter_rows() for c in row if c.value is not None})
     assert len(gated) > 50   # 改行の検査の対象に入っている（鳴らないのが、見ていないためではない）
+    out = {ws.cell(c.row, 1).value for row in ws.iter_rows(min_row=4) for c in row if c.value and (c.row, c.column) not in gated}
+    assert out == {"支える作業", "誰が"}   # 1 行に 1 つずつ並べる項目だけは、文の折り返しではないので見ない
     for row in ws.iter_rows(min_row=4):
         for c in row:
-            if c.value and c.alignment.wrap_text:
-                mid, missing = LB.cell_breaks(c.value, gated.get((c.row, c.column)))
+            if c.value and (c.row, c.column) in gated:
+                mid, missing = LB.cell_breaks(c.value, gated[(c.row, c.column)])
                 assert not mid and not missing, (c.coordinate, c.value)
 
 
@@ -142,7 +144,7 @@ def test_語の途中の改行を入れると_見た目の検査が鳴る(tmp_pa
     c = next(c for row in ws.iter_rows() for c in row if c.value == "与信の限度との比べを通す")
     c.value = "与信の限\n度との比べを通す"
     wb.save(p)
-    rep = V.Rep(p)
+    rep = V.Rep(p, p.parent)
     V.check_xlsx(p, rep)
     assert any(i["code"] == "E10" and c.coordinate in i["where"] for i in rep.issues)
 
@@ -177,8 +179,18 @@ def test_頁をまたぐ機能は_次の頁の頭に機能の見出しを繰り�
 
 def test_1_頁に入る機能は途中で切らない(tmp_path):
     ws = sheet(book(project(tmp_path)))
-    heads = [ws.cell(r, 1).value for r in range(4, ws.max_row + 1) if re.match(r"\d+\. ", str(ws.cell(r, 1).value or ""))]
-    assert len(heads) == len(set(heads))   # 短い機能の見出しは 1 回だけ
+    rows = {}
+    for r in range(4, ws.max_row + 1):
+        if m := re.match(r"(\d+)\. ", str(ws.cell(r, 1).value or "")):
+            rows.setdefault(m.group(1), []).append(r)
+    assert {k: len(v) for k, v in rows.items()} == {"1": 1, "2": 1, "3": 1}   # 見出しは 1 回だけ
+    assert [b.id + 1 for b in ws.row_breaks.brk] == rows["2"]   # 残りに入りきらない機能は次の頁の頭から、入る機能は続けて置く
+
+
+def test_箇条の行は別の文として見て_文の途中の改行は今までどおり知らせる():
+    assert LB.cell_breaks("・受注は 1 件になる\n・二重の登録を断る\n※ 画面のテストは無い", 30) == ([], [])
+    mid, _ = LB.cell_breaks("・受注は 1 件になる\n・二重の登\n録を断る", 30)
+    assert len(mid) == 1
 
 
 def test_中身は_function_anchor_の引き方から作る(tmp_path):

@@ -833,8 +833,9 @@ def test_ほかの欄を足したときは_今までどおり中身の変更に�
 def test_欄を足しただけなら_確認済の組も戻らない(tmp_path):
     root = make(tmp_path)
     _write(root, FR_ROW, "name: 受注登録", "name: 受注の登録")
-    (pair, *_) = impact.run_stage(root, "設計", None, None, record=True)["pairs"]
-    impact.confirm(root, pair["id"], "確かめた人", "直さなくてよい")
+    got = impact.run_stage(root, "設計", None, None, record=True)
+    for pair in got["pairs"] + got["deferred"]:
+        impact.confirm(root, pair["id"], "確かめた人", "直さなくてよい")
     _commit(root, "req/v2")
     _write(root, FR_ROW, "br: [BR-001]}", NEW_FIELDS)
     res = impact.run_stage(root, "設計", "req/v2", None, record=True)

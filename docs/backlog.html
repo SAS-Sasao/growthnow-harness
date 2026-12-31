@@ -3665,6 +3665,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="中身"><div class="cw xl">成果物の作り直し（<code class="nw">render</code>）で、冊を作った後の処理が 1 本のまま残る。試しの案件で、空の出力先に作る回は CPU で約 60 秒、ふだんの作り直しは約 38 秒だった（各 1 回）</div></td>
 <td data-label="状態・案"><div class="cw xl">未着手。次の順に縮める。(1) 空のレビュー指摘表 56 冊（約 38 秒。初めて作る回だけ）を、冊と同じ部品（<code class="nw">tools/book_pool.py</code>）で並べる。(2) 内部の問合せの ID を隠す処理（5〜8 秒）と刻印（4〜5 秒）を、冊を作る処理の中で済ませる。(3) 案件概要の図（11〜16 秒。ほぼ構成図の線引き）を、ほかの冊と同時に作る。見送り: 台帳がある回に 56 冊を開いて前の形かを見る約 6 秒を省く形は、古い雛形を見落とすおそれがある</div></td>
 </tr>
+<tr>
+<td data-label="番号">635</td>
+<td data-label="中身"><div class="cw xl">成果物を作るたびに、アイコンの画像を置く一時フォルダ（<code class="nw">gn-icons-…</code>・<code class="nw">gn-cloud-icons-…</code>）が PC の一時の置き場に残る。並べて作ると、スライドと構成図の冊ごとに 1 つずつ増える</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。<code class="nw">render_slides.py</code> と <code class="nw">cloud_figure.py</code> が一時フォルダを作る所で、処理の終わりに消す。並べた冊の処理が途中で止められたときの分は、親が消す</div></td>
+</tr>
 </tbody>
 </table>
 </div>

@@ -54,8 +54,11 @@ nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
 /* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
-.points{margin:.25rem 0 0;padding-left:1.25rem}
-.maps{container-type:inline-size;margin:1.25rem 0 1.5rem}
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
 .maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
 .maps .narrow{display:none}
 @container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
@@ -112,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -405,6 +409,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>次へ: 要件定義を回す。問いの選択肢と、最初に入れる道具は<a href="./guide-start.html#s-案件のリポジトリを作る-new-project">はじめに</a>にある。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-要件定義を回して-PR-を承認する">要件定義を回して、PR を承認する</h3>
 <p class="scene">場面: RFP などの入力がそろった。</p>
 <p class="step"><span class="no">1</span><strong>要件定義までを頼む</strong></p>
@@ -463,6 +469,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </figure>
 </details>
 <p>次へ: 設計。できたかの確かめ方は<a href="./guide-req.html#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認">要件定義チーム</a>にある。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-客先の回答-議事録を反映する">客先の回答・議事録を反映する</h3>
 <p class="scene">場面: 問合せの回答（Excel）や議事録が届いた。</p>
 <p class="step"><span class="no">1</span><strong>届いたファイルを置く</strong></p>
@@ -526,6 +534,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>次へ: 直した工程を、<a href="#s-自動でやることと人が確かめること">工程の表</a>の条件で進める。詳しくは<a href="./guide-req.html#s-手で直した文書-議事録-問合せの回答の取り込み-doc-import">取り込み</a>と<a href="./guide-design.html#s-2-回目以降-改訂">改訂</a>。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-設計を承認して-仕様書を凍結する">設計を承認して、仕様書を凍結する</h3>
 <p class="scene">場面: 要件定義の PR をマージした。凍結すると、実装が読む仕様の版が決まる。</p>
 <p class="step"><span class="no">1</span><strong>設計を頼む</strong></p>
@@ -605,6 +615,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </figure>
 </details>
 <p>次へ: <a href="#s-特定の機能を実装して-テストする">実装</a>。詳しくは<a href="./guide-design.html#s-設計">設計チーム</a>。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-汎用版の直しを取り込む">汎用版の直しを取り込む</h3>
 <p class="scene">場面: 汎用版が直された。</p>
 <p class="step"><span class="no">1</span><strong>汎用版のリポジトリを最新の <code class="nw">main</code> にして、同期を始める</strong></p>
@@ -626,6 +638,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 <p>次へ: 案件の作業に戻る。ファイルごとの扱いは<a href="./guide-ops.html#s-汎用版を直したとき-sync-projects">汎用版を直したとき</a>にある。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-開いて-進めて-と言う-案件リードに任せる">開いて「進めて」と言う・案件リードに任せる</h3>
 <p class="scene">場面: 次に何をするかを知りたい。夜間や外出中も進めたい。</p>
 <p class="step"><span class="no">1</span><strong>案件のリポジトリで <code class="nw">claude</code> を開き、表示を読む</strong></p>
@@ -650,6 +664,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 <p>次へ: 答えた物から、止まっていた作業が進む。詳しくは<a href="./guide-lead.html">案件リード</a>。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h2 id="s-担当者向け">担当者向け</h2>
 <h3 id="s-レビューの指摘を受けて-成果物を直す">レビューの指摘を受けて、成果物を直す</h3>
 <p class="scene">場面: 社内や客先のレビューで「ここを直して」と言われた。</p>
@@ -668,6 +684,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </ul>
 </div>
 <p>次へ: 客先がレビュー指摘表（Excel）で返したときは、<code>deliverables/_incoming/review/</code> に置いて <code class="cc nw">/doc-import</code> を打つ（<a href="./guide-req.html#s-客先のレビュー指摘を取り込む">手順</a>）。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-客先が手で直した文書を取り込む">客先が手で直した文書を取り込む</h3>
 <p class="scene">場面: 客先が PowerPoint・Excel・Word・HTML を直接直して返した。</p>
 <p class="step"><span class="no">1</span><strong>直した文書を <code class="nw">deliverables/_incoming/</code> に置く</strong></p>
@@ -708,6 +726,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>次へ: 詳しくは<a href="./guide-req.html#s-手で直した文書-議事録-問合せの回答の取り込み-doc-import">取り込み</a>。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-特定の機能を実装して-テストする">特定の機能を実装して、テストする</h3>
 <p class="scene">場面: その機能の仕様が凍結されている（タグ <code class="nw">spec/vN</code>）。</p>
 <p class="step"><span class="no">1</span><strong>Issue をひな形「実装のループ」で作る</strong></p>
@@ -762,6 +782,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </figure>
 </details>
 <p>次へ: 詳しくは<a href="./guide-build.html#s-実装">実装チーム</a>。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h3 id="s-見た目の崩れを確かめて直す">見た目の崩れを確かめて直す</h3>
 <p class="scene">場面: 文書の表が見づらい、図が崩れている。</p>
 <p class="step"><span class="no">1</span><strong>崩れている所を伝える</strong></p>
@@ -799,6 +821,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/visual_check.py">uv run python tools/visual_check.py                     <span class="cm"> # deliverables/ を撮って崩れを見る</span></span><span class="ln cmd" data-text="uv run python tools/visual_check.py --changed-from main">uv run python tools/visual_check.py --changed-from main <span class="cm"> # main から変わった文書だけ</span></span></code></pre></figure>
 
 <p>次へ: 詳しくは<a href="./guide-req.html#s-人が読む成果物-deliverables">人が読む成果物</a>。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h2 id="s-止まった-エラーが出た">止まった・エラーが出た</h2>
 <p>場面ごとの「困ったとき」に無い物を、ここで引く。</p>
 <div class="tbl stack">

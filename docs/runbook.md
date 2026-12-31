@@ -83,6 +83,8 @@ claude --model opus
 
 次へ: 要件定義を回す。問いの選択肢と、最初に入れる道具は[はじめに](./guide-start.md#s-案件のリポジトリを作る-new-project)にある。
 
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 ### 要件定義を回して、PR を承認する
 
 <p class="scene" markdown="1">場面: RFP などの入力がそろった。</p>
@@ -137,6 +139,8 @@ gh workflow run req-release -f version=1
 
 次へ: 設計。できたかの確かめ方は[要件定義チーム](./guide-req.md#s-要件定義が一通りできたかの確かめ-と-任意の要件の承認)にある。
 
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 ### 客先の回答・議事録を反映する
 
 <p class="scene" markdown="1">場面: 問合せの回答（Excel）や議事録が届いた。</p>
@@ -185,6 +189,8 @@ gh workflow run req-release -f version=1
 | 議事録の発言が「分けなかった発言」に出た | 議事録に「確認事項」「要望」「決定事項」「宿題」の見出しを付けるか、問合せの番号を書いて置き直す |
 
 次へ: 直した工程を、[工程の表](#s-自動でやることと人が確かめること)の条件で進める。詳しくは[取り込み](./guide-req.md#s-手で直した文書-議事録-問合せの回答の取り込み-doc-import)と[改訂](./guide-design.md#s-2-回目以降-改訂)。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 設計を承認して、仕様書を凍結する
 
@@ -287,6 +293,8 @@ gh workflow run spec-release -f version=1 -f features="order shipment"          
 
 次へ: [実装](#s-特定の機能を実装して-テストする)。詳しくは[設計チーム](./guide-design.md#s-設計)。
 
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 ### 汎用版の直しを取り込む
 
 <p class="scene" markdown="1">場面: 汎用版が直された。</p>
@@ -321,6 +329,8 @@ gh workflow run spec-release -f version=1 -f features="order shipment"          
 </div>
 
 次へ: 案件の作業に戻る。ファイルごとの扱いは[汎用版を直したとき](./guide-ops.md#s-汎用版を直したとき-sync-projects)にある。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 開いて「進めて」と言う・案件リードに任せる
 
@@ -363,6 +373,8 @@ uv run python tools/lead_run.py
 
 次へ: 答えた物から、止まっていた作業が進む。詳しくは[案件リード](./guide-lead.md)。
 
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 ## 担当者向け
 
 ### レビューの指摘を受けて、成果物を直す
@@ -391,6 +403,8 @@ uv run python tools/lead_run.py
 </div>
 
 次へ: 客先がレビュー指摘表（Excel）で返したときは、`deliverables/_incoming/review/` に置いて `/doc-import` を打つ（[手順](./guide-req.md#s-客先のレビュー指摘を取り込む)）。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 客先が手で直した文書を取り込む
 
@@ -429,6 +443,8 @@ uv run python tools/lead_run.py
 | 「古い値に戻すおそれ」と出て止まった | 文書を作った後に、原本が変わっている。今の文書に直しを移して、置き直す |
 
 次へ: 詳しくは[取り込み](./guide-req.md#s-手で直した文書-議事録-問合せの回答の取り込み-doc-import)。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ### 特定の機能を実装して、テストする
 
@@ -485,6 +501,8 @@ uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run
 
 次へ: 詳しくは[実装チーム](./guide-build.md#s-実装)。
 
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 ### 見た目の崩れを確かめて直す
 
 <p class="scene" markdown="1">場面: 文書の表が見づらい、図が崩れている。</p>
@@ -518,6 +536,8 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 ```
 
 次へ: 詳しくは[人が読む成果物](./guide-req.md#s-人が読む成果物-deliverables)。
+
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
 ## 止まった・エラーが出た
 

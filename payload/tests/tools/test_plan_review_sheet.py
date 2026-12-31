@@ -206,4 +206,5 @@ def test_承認した版が無い案は_前が無いと分かる差の形で出�
     assert PV.build({"plan-reviews": {"reviews": [row]}}, DOC, tmp_path / "x.xlsx", root=tmp_path) == []
     got = lines(load_workbook(tmp_path / "x.xlsx")["2.第 2 版の差"])
     assert got[2] == "比べる計画|前: 承認した版が無い。後: 第 2 版（この案）。"
-    assert [x.split("|")[0] for x in got if x.split("|")[0]] == [x.split("|")[0] for x in MOCK if x.split("|")[0]]
+    heads = lambda rows: list(dict.fromkeys(x.split("|")[0] for x in rows if x.split("|")[0]))   # noqa: E731  2 頁目の頭の繰り返しは数えない
+    assert heads(got) == heads(MOCK)

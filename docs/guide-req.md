@@ -69,6 +69,8 @@ uv run python tools/common_check.py propose   # 抜けを、問合せの候補�
 uv run python tools/inquiries.py merge        # 候補に、問合せの番号を振る
 ```
 
+原本や台帳に書いたら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
+
 </details>
 
 ## 検査
@@ -85,11 +87,11 @@ uv run python tools/inquiries.py merge        # 候補に、問合せの番号�
 
 ### 要件定義が一通りできたかの確かめ（と、任意の要件の承認）
 
-<p class="scene" markdown="1">場面: 要件定義の PR を読み、設計に進みたい。</p>
+<p class="scene" markdown="1">場面: 要件定義の PR を読み、設計に進みたい。まだマージしていない。</p>
 
-**1. 設計に入れるかを確かめる**
+**1. 要件定義の PR のブランチで、設計に入れるかを確かめる**
 
-```bash 案件のリポジトリ
+```bash 案件のリポジトリ（要件定義の PR のブランチ）
 uv run python tools/spec_check.py --ready design
 ```
 
@@ -101,6 +103,7 @@ uv run python tools/spec_check.py --ready design
 
 | 困ったとき | すること |
 |---|---|
+| 作ったはずの文書が、足りないと出る | `main` で打っている。マージの前は、PR のブランチで打つ |
 | 足りない物があるまま進めたい | オーナーが「足りないまま進めて」と言う。足りない物と、進めると言った人が記録に残る |
 | 客先の承認を残したい | [実行手順書](./runbook.md#s-要件定義を回して-PR-を承認する)の補足のとおりに、タグ `req/vN` を打つ |
 
@@ -246,13 +249,21 @@ uv run python bin/collect_feedback.py --all --json
 /doc-import
 ```
 
-起きること: 確かめる所の一覧、対応の要る指摘の一覧、集計、WBS の行の案が出る。適用すると、最新の指摘表が文書のフォルダの `_レビュー/` に入る。
+起きること: 確かめる所の一覧、対応の要る指摘の一覧、集計、WBS の行の案が出る。
 
-**5. 指摘に対応し、状態を「完了」か「対応しない」にする**
+**5. 案を確かめ、承認する**
+
+起きること: 最新の指摘表が文書のフォルダの `_レビュー/` に入り、ドラフトの PR が出る。
+
+**6. ドラフトの PR を読み、マージする**
+
+よければ「Ready for review」を押し、マージする。
+
+**7. 指摘に対応し、状態を「完了」か「対応しない」にする**
 
 「対応しない」は、客先が合意した物だけである。
 
-**6. 全部閉じたら、客先が完了日を入れる**
+**8. 全部閉じたら、客先が完了日を入れる**
 
 残りが 0 件で、重要度「高」の再レビュー・要望と確認の依頼の起票・ほかの所の同じ直しが済んでいることが条件である。
 
@@ -276,6 +287,8 @@ uv run python tools/review_sheet.py check           # 確かめる所の一覧
 uv run python tools/review_sheet.py import          # 集計・WBS の案・対応の要る指摘
 uv run python tools/review_sheet.py import --apply  # 適用する
 ```
+
+原本や台帳に書いたら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
 
 </details>
 
@@ -337,6 +350,8 @@ uv run python tools/intake.py --apply --plan out/intake/plan.json   # 確かめ�
 
 案の `plan.json` では、`status` を `ok` か `skip` にする。当てられない回答は、`inq` に問合せの番号を入れる。
 
+原本や台帳に書いたら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
+
 </details>
 
 <details class="note" markdown="1">
@@ -373,9 +388,13 @@ uv run python tools/intake.py --apply --plan out/intake/plan.json   # 確かめ�
 | 持ち主 | 開発側のチームの呼び名 |
 | 共通の部分の持ち主 | アーキテクト。ログイン・メニュー・非機能要件・使う技術・用語は、全体の版に載る |
 
-**3. 割り当ての案を確かめる**
+**3. 割り当ての案を確かめ、承認する**
 
-起きること: 全体の版（`DOC-R02`）と、サブシステムごとの版（`DOC-R02-SS01` から）ができる。
+起きること: 全体の版（`DOC-R02`）と、サブシステムごとの版（`DOC-R02-SS01` から）ができる。ドラフトの PR が出る。
+
+**4. ドラフトの PR を読み、マージする**
+
+よければ「Ready for review」を押し、マージする。
 
 <div class="check" markdown="1">
 
@@ -400,6 +419,8 @@ uv run python tools/subsystems.py apply     # 案を原本に書く
 
 分け方は `architecture.yaml` の `subsystems` に入る。要件の担当は、サブシステムごとに並べて動ける。共通の行は `system-architect` と `nfr-analyst` だけが直す。
 
+原本や台帳に書いたら、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
+
 </details>
 
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
@@ -420,6 +441,10 @@ uv run python tools/subsystems.py apply     # 案を原本に書く
 
 起きること: 設計の終わりに、設計チームが仮の行を、設計に合わせた行に置き換える。
 
+**3. 設計の PR と一緒に、承認してマージする**
+
+行の変更は、設計の PR に入る。順は[実行手順書](./runbook.md#s-設計を承認して-仕様書を凍結する)にある。
+
 <div class="check" markdown="1">
 
 - 人が日付を書いた行を動かす案。自動では書き換えない
@@ -438,7 +463,7 @@ uv run python tools/wbs_plan.py from-design         # 設計から、行を置�
 uv run python tools/wbs_plan.py deps                # 前後関係の破れと、直す案
 ```
 
-`deps` で人の日付の行も書くときは、`--write --move-human` を付ける。
+`deps` で人の日付の行も書くときは、`--write --move-human` を付ける。書いたら `uv run python tools/render.py` で Excel を作り直し、[手で直したファイルを `main` に入れる](./guide-pj.md#s-手で直したファイルを-main-に入れる)。
 
 </details>
 

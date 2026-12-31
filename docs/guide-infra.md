@@ -58,11 +58,22 @@
 
 <p class="scene" markdown="1">場面: アプリを `poc` か `aws` へ出したい。アプリのリポジトリに、インフラ設計がある。</p>
 
-**1. AWS へ出すなら、承認する人を先に設定する**
+**1. 使う環境の secret と変数を登録する**
 
-設定する所は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)にある。secret と変数も、同じ所で登録する。
+PoC でも要る。名前と置く所は[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)の「インフラのリポジトリ」にある。
 
-**2. インフラのリポジトリで、チームを呼ぶ**
+| 環境 | これが無いと、反映が動かない |
+|---|---|
+| PoC | 変数 `TF_BACKEND_POC` |
+| AWS | 変数 `AWS_APPLY_ROLE_ARN`・`TF_STATE_BUCKET` |
+
+無いまま PR をマージすると、反映は飛ばされる。エラーは出ない。
+
+**2. AWS なら、`production` に承認する人を設定する**
+
+設定する所は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)にある。
+
+**3. インフラのリポジトリで `claude` を開き、チームを呼ぶ**
 
 ```claude インフラのリポジトリ
 /infra-team
@@ -70,20 +81,28 @@
 
 起きること: 環境・アプリの版・上限の時間を聞かれる。初めから決まっていれば `--env poc` か `--env aws` を付ける。
 
-**3. 足りない道具が出たら、入れてよいかを答える**
+**4. 足りない道具が出たら、入れてよいかを答える**
 
 入れる所は、自分のホームの下だけである。`sudo` は使わない。
 
-**4. PR の plan とレビューを読む**
+**5. PR の plan とレビューを読む**
 
-**5. 反映する**
+**6. 反映する**
 
 | 環境 | 人がすること |
 |---|---|
 | PoC | PR をマージする。`main` に入ると反映される |
 | AWS | PR をマージし、GitHub の Actions の画面で承認する |
 
-**6. アプリのリポジトリに出た、環境の記録の PR をマージする**
+**7. 反映が終わったことを、チームに伝える**
+
+```claude インフラのリポジトリ
+反映が終わった
+```
+
+起きること: 動いているかを確かめ、アプリのリポジトリに環境の記録の PR を出す。
+
+**8. アプリのリポジトリに出た、環境の記録の PR をマージする**
 
 起きること: 記録が「反映済」になり、アプリをその環境へ出せる。
 
@@ -97,7 +116,9 @@
 | 困ったとき | すること |
 |---|---|
 | アプリのリポジトリに、インフラ設計が無いと出た | 設計チームを先に回す。PoC だけを急ぐなら、要件定義のインフラ方針から作れる |
-| 環境の記録の PR が出ない | 疎通が通っていない。`docs/runs/` の記録を読む |
+| インフラのリポジトリが無い | 汎用版のリポジトリで `/new-project` を打ち、作る（[はじめに](./guide-start.md#s-案件のリポジトリを作る-new-project)） |
+| マージしたのに、反映が動かない | 1 の表の変数が登録してあるかを見る |
+| 環境の記録の PR が出ない | 7 で伝えたかを見る。伝えていれば、疎通が通っていない。`docs/runs/` の記録を読む |
 | 手元で認証が要ると出た | `aws configure sso`・`vercel login`・`neon login` は、人が打つ。チームは認証を設定しない |
 | 設計に無い値が要ると出た | インフラのリポジトリでは決めない。アプリのリポジトリのインフラ設計を直す |
 
@@ -121,7 +142,11 @@ python3 tools/tool_check.py check --env all
 python3 tools/tool_check.py plan --env aws
 ```
 
-**3. よければ入れる**
+PoC なら `--env poc` にする。
+
+**3. よければ、1 の表の「やること」に出たコマンドを打つ**
+
+AWS CLI の例である。道具ごとに 1 回打つ。
 
 ```bash インフラのリポジトリ
 python3 tools/tool_check.py install --tool aws --yes
@@ -148,9 +173,9 @@ python3 tools/tool_check.py install --tool aws --yes
 /infra-team --app-version spec/v2
 ```
 
-**2. plan の差分を読む**
+**2. plan の差分を読み、マージする**
 
-後は、環境を作るときの 4 から 6 と同じである。
+この後は、[環境を作るとき](#s-インフラ-インフラのリポジトリ_1)の 6 から 8 と同じである。
 
 <p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
 
@@ -226,7 +251,7 @@ AWS CLI は、版つきの zip（`awscli-exe-linux-{x86_64,aarch64}-2.44.0.zip`�
 - Terraform の `fmt`・`validate`。プロバイダの版と、Neon の公式プロバイダがあるかも確かめていない
 - インフラ設計を写す手順と、環境の記録の PR を出す手順
 - 道具を入れる手順の、arm64・Mac・ふだん使うホームでの動き。x86_64 の Ubuntu（WSL）の仮のホームでは、4 つとも入った
-- Actions の中での版の確かめ（`check --ci`）
+- Actions の中での版の確かめ（`check --ci`）。setup-terraform が入れた Terraform の版を読めるかも含む
 - インフラの文書を、本物の PowerPoint・Excel で見ること
 
 <details class="history" markdown="1">

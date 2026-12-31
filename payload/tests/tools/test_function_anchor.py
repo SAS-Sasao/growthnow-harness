@@ -418,6 +418,20 @@ def test_範囲に業務を足したときは_足した業務の機能も凍結�
     assert changed(root) == [("FN-004", "決まり")]
 
 
+@pytest.mark.parametrize("businesses", ["[受注]", None])
+@pytest.mark.parametrize("what", ["show", "diff"])
+def test_機能のタグの無い_feature_では_ほかの機能を出さずにそう言う(tmp_path, capsys, what, businesses):
+    root = project(tmp_path, {FEATURE: [("@FN-001", "@SC-03")]}, businesses)
+    freeze(root)
+    edit(root, BR, ("purpose: 回収できない売掛を増やさない", "purpose: 与信の審査を早くする"))
+    assert FA.main([what, "--feature", "main/order", "--root", str(root)]) == 0
+    out, err = capsys.readouterr()
+    assert "main/order" in out and "機能のタグ" in out and "FN-0" not in out + err
+    FA.main([what, "FN-005", "--feature", "main/order", "--root", str(root)])   # 機能を一緒に名指ししたら、その機能だけを出す
+    out = capsys.readouterr().out
+    assert "FN-006" not in out and ("FN-005" in out or businesses is None)
+
+
 # ---------------------------------------------------------------- 影響の確かめ（impact）: 欄を初めて書いただけか、その後の変更か
 # 範囲は、最新の凍結の版（spec/vN）の project.yaml で見る。比べる版の既定は前回の設計が読んだ要件の版で、凍結の版より古いことがある
 FN5 = ("description: 与信の内なら確定する}",

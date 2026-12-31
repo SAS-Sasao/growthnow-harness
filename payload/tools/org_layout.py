@@ -23,7 +23,7 @@ _LEVEL_ALIASES = {"決裁": 0, "窓口・PM": 1, "実務": 2}   # 前の名前�
 
 def tier_of(role: str) -> int:
     """役割の文字から段の番号（0 = 決める人・1 = 窓口と PM・2 = 担当）。"""
-    return next(i for i, (_, pat) in enumerate(LEVELS) if re.search(pat, str(role or "")))
+    return next((i for i, (_, pat) in enumerate(LEVELS) if re.search(pat, str(role or ""))), len(LEVELS) - 1)   # 役割が空なら担当
 
 
 def side_or_guess(sh: dict) -> str:
@@ -79,6 +79,14 @@ def org_model(people: list[dict]) -> list[dict]:
 ORG_RULES = {LEVEL_NAMES[0]: "決裁|経営", LEVEL_NAMES[1]: "PM|窓口", LEVEL_NAMES[2]: "."}   # 様式の levels が無いとき
 _MEMBER_TAIL = re.compile(r"(のシステムの持ち主|の持ち主|の部署|の担当)$")
 _DEPT_NOTE = re.compile(r"^(.*?)（(.+)）$")
+_TEAM_TAIL = re.compile(r"チーム(?=$|・|（)")   # 組の名前の結び（語の中の「チーム」は残す）
+ORG_MAX_NAMES = 6                            # 担当の 1 つの箱に名前を並べる上限。越えたら人数にする（スライドと HTML で同じ）
+NO_ROLE = "役割は未確認"
+
+
+def role_of(p: dict) -> str:
+    """人の役割の呼び名（label が先）。どちらも空なら「役割は未確認」。"""
+    return str(p.get("label") or p.get("role") or "").strip() or NO_ROLE
 
 
 def heads(people: list[dict]) -> int:
@@ -101,7 +109,7 @@ def _team_title(label: str, side: str, level: int) -> str:
     """担当の組の名前は、枠で分かる「開発側の」と「チーム」を外す。"""
     if level < 2:
         return label
-    return label.removeprefix(f"{side}の").replace("チーム", "") or label
+    return _TEAM_TAIL.sub("", label.removeprefix(f"{side}の")).strip() or label
 
 
 def _ids(who) -> list:
@@ -113,26 +121,28 @@ def org_chart(people: list[dict], team: list[dict] | None, meetings=(), rules: d
     """体制図の中身（座標を持たない）。組は人の所属（side）で枠に分ける。社外の側は人ごとの箱。
 
     返す: sides [(側, [決める人の箱, 窓口と PM の箱, 担当の箱])]、ext [(側, [箱])]、others {社外の側: 組に入らない人}、
-    unsided [(役割, 人)]、unassigned [役割]、roles（担当の決まった役割の数）、tbd、boss（役員どうしが出る会議の名前か None）、
+    outside {発注元か開発側: 組に入っていない人}、unsided [(役割, 人)]、unassigned [役割]、roles（担当の決まった役割の数）、tbd、
+    boss（役員どうしが出る会議の名前か None）、boss_ids（その会議に出る人の箱のうち、内側の 2 つ）、
     mids {側: (箱の id, 窓口か PM か)}、pm（PM の箱の id）。箱: id・title・role・side・people・level・ext・exec・tbd・same_as。"""
     idx = {p["id"]: p for p in people if isinstance(p, dict) and p.get("id")}
     patterns = list((rules or ORG_RULES).values())
     if not team:   # PJ 計画の体制が無いときは 1 人（1 行）を 1 組にする
-        team = [{"role": str(p.get("label") or p.get("role") or ""), "who": i} for i, p in idx.items()]
+        team = [{"role": role_of(p), "who": i} for i, p in idx.items()]
     sides: dict[str, list] = {}
     ext: dict[str, list] = {}
     unassigned, unsided, roles, tbd_n, boxed = [], [], 0, 0, set()
 
     def person_box(p, side, nid):
-        return {"id": nid, "title": str(p.get("label") or p.get("role") or ""), "role": str(p.get("role") or ""), "side": side,
+        return {"id": nid, "title": role_of(p), "role": str(p.get("role") or ""), "side": side,
                 "people": [p], "level": 2, "ext": True, "tbd": dept_of(p) == "" and str(p.get("dept")) == "TBD"}
 
     for i, t in enumerate(team):
         ids = _ids(t.get("who"))
+        duty_role = str(t.get("role") or "").strip()
         if not ids:
-            unassigned.append(t["role"])
+            unassigned.append(duty_role or NO_ROLE)
             continue
-        label = str(t.get("label") or t["role"])
+        label = str(t.get("label") or duty_role or NO_ROLE)
         ps = [idx[x] for x in ids if x in idx]
         no_side = [p for p in ps if side_of(p) == UNSIDED]
         if no_side or not ps:
@@ -140,7 +150,7 @@ def org_chart(people: list[dict], team: list[dict] | None, meetings=(), rules: d
         roles += 1
         duty_tbd = "TBD" in str(t.get("duty", ""))
         tbd_n += duty_tbd or any(str(p.get("dept", "")) == "TBD" for p in ps if side_of(p) != UNSIDED)
-        for side in dict.fromkeys(side_of(p) for p in ps if side_of(p) != UNSIDED):
+        for k, side in enumerate(dict.fromkeys(side_of(p) for p in ps if side_of(p) != UNSIDED)):
             sub = [p for p in ps if side_of(p) == side]
             if side in EXT_SIDES:
                 for p in sub:
@@ -148,11 +158,11 @@ def org_chart(people: list[dict], team: list[dict] | None, meetings=(), rules: d
                         ext.setdefault(side, []).append(person_box(p, side, f"ext{p['id']}"))
                         boxed.add(p["id"])
                 continue
-            lv = next(j for j, pat in enumerate(patterns) if re.search(pat, t["role"]))
+            lv = next((j for j, pat in enumerate(patterns) if re.search(pat, duty_role)), len(patterns) - 1)
             if all(level_of(p) == 0 for p in sub):
                 lv = 0
             sides.setdefault(side, [[], [], []])[lv].append(
-                {"id": f"team{i}" + ("" if side in INNER_SIDES else f"_{len(sides)}"), "title": _team_title(label, side, lv), "role": label,
+                {"id": f"team{i}" + (f"_{k}" if k else ""), "title": _team_title(label, side, lv), "role": label,
                  "side": side, "people": sub, "level": lv, "ext": False, "tbd": duty_tbd or any(str(p.get("dept", "")) == "TBD" for p in sub)})
             boxed.update(p["id"] for p in sub)
     # 開発側の役員: 参画者の表に 所属=開発側・段=決める人 の人がいるときだけ
@@ -161,7 +171,7 @@ def org_chart(people: list[dict], team: list[dict] | None, meetings=(), rules: d
     for p in idx.values():
         if side_of(p) == dev and level_of(p) == 0 and p["id"] not in seen:
             sides.setdefault(dev, [[], [], []])[0].append(
-                {"id": f"exec{p['id']}", "title": str(p.get("label") or p.get("role") or ""), "role": str(p.get("role") or ""), "side": dev,
+                {"id": f"exec{p['id']}", "title": role_of(p), "role": str(p.get("role") or ""), "side": dev,
                  "people": [p], "level": 0, "ext": False, "exec": True, "tbd": False})
             boxed.add(p["id"])
     # 社外の側に、組に入る人が 1 人もいなければ全員を箱にする（参画者の表にいる側の枠は出す）
@@ -172,9 +182,12 @@ def org_chart(people: list[dict], team: list[dict] | None, meetings=(), rules: d
             ext[side] = [person_box(p, side, f"ext{p['id']}") for p in rest]
         elif rest:
             others[side] = rest
+    # 発注元・開発側で組に入っていない人は、箱を作らずに数と表で出す
+    outside = {side: rest for side in INNER_SIDES if (rest := [p for p in idx.values() if side_of(p) == side and p["id"] not in boxed])}
     order = [s for s in SIDES if s in sides] + [s for s in sides if s not in SIDES]
-    out = {"sides": [(s, sides[s]) for s in order], "ext": [(s, ext[s]) for s in EXT_SIDES if s in ext], "others": others,
-           "unsided": unsided, "unassigned": unassigned, "roles": roles, "tbd": tbd_n, "boss": None, "mids": {}, "pm": frozenset()}
+    out = {"sides": [(s, sides[s]) for s in order], "ext": [(s, ext[s]) for s in EXT_SIDES if s in ext], "others": others, "outside": outside,
+           "unsided": unsided, "unassigned": unassigned, "roles": roles, "tbd": tbd_n, "boss": None, "boss_ids": None, "mids": {},
+           "pm": frozenset()}
     # 同じ側の同じ段で、人がすでに前の箱にいる組は「〜の N 人が担当」
     for _, levels in out["sides"]:
         for row in levels:
@@ -191,24 +204,52 @@ def org_chart(people: list[dict], team: list[dict] | None, meetings=(), rules: d
             end = levels[1][-1 if n == 0 else 0]["id"]
             out["mids"][side] = (end, kind[end])
     out["pm"] = frozenset(pm)
-    # 役員どうし: 両側の決める人が同じ会議に出るときだけ、会議の名前でつなぐ
-    top = [{p["id"] for b in sides.get(s, [[]])[0] for p in b["people"]} for s in INNER_SIDES]
-    names = [str(m.get("name")) for m in meetings or () if isinstance(m, dict) and m.get("name")
-             and all(t & {str(a) for a in (m.get("attendees") or [])} for t in top)]
-    has_exec = any(b.get("exec") or b["level"] == 0 for b in sides.get(dev, [[]])[0])
-    if names and has_exec:
-        out["boss"] = next((n for n in names if "ステアリング" in n), names[0])
-        for b in sides[dev][0]:
+    # 役員どうし: 両側の決める人が同じ会議に出るときだけ、会議の名前でつなぐ。線と「出る」の文は出席者の箱だけ
+    lv0 = [dict(out["sides"]).get(s, [[]])[0] for s in INNER_SIDES]
+    found = []
+    for m in meetings or ():
+        if not isinstance(m, dict) or not m.get("name"):
+            continue
+        who = {str(a) for a in (m.get("attendees") or [])}
+        att = [[b for b in row if who & {p["id"] for p in b["people"]}] for row in lv0]
+        if all(att):
+            found.append((str(m["name"]), att))
+    if found:
+        out["boss"], att = next((f for f in found if "ステアリング" in f[0]), found[0])
+        for b in att[1]:
             b["meeting"] = out["boss"]
+        ids = [{b["id"] for b in row} for row in att]
+        lv0[0].sort(key=lambda b: b["id"] in ids[0])      # 出る人を内側に（線がほかの箱を通らない）
+        lv0[1].sort(key=lambda b: b["id"] not in ids[1])
+        out["boss_ids"] = ([b["id"] for b in lv0[0] if b["id"] in ids[0]][-1], next(b["id"] for b in lv0[1] if b["id"] in ids[1]))
     return out
 
 
-def org_box_text(box: dict, mode: str = "names") -> list[tuple]:
+def org_fold(chart: dict, team_cap: int | None = None, ext_cap: int | None = None) -> dict:
+    """1 枚に入らないときの形: 担当の組を team_cap 個、社外の箱を ext_cap 個までにし、残りは「ほか N 組（次の枚）」
+    「ほか N 社（次の枚）」の 1 つにまとめる（中身は次の枚の表。元の chart は変えない）。"""
+    def fold(boxes, cap, bid, unit, level):
+        if cap is None or len(boxes) <= max(cap, 1):
+            return boxes
+        keep, rest = boxes[:max(cap, 1) - 1], boxes[max(cap, 1) - 1:]
+        return keep + [{"id": bid, "title": f"ほか {len(rest)} {unit}（次の枚）", "role": "", "side": rest[0]["side"], "people": [],
+                        "level": level, "ext": unit == "社", "more": len(rest), "tbd": any(b["tbd"] for b in rest)}]
+
+    return dict(chart,
+                sides=[(side, levels[:2] + [fold(levels[2], team_cap, f"more{k}", "組", 2)]) for k, (side, levels) in enumerate(chart["sides"])],
+                ext=[(side, fold(boxes, ext_cap, f"extmore{k}", "社", 2)) for k, (side, boxes) in enumerate(chart["ext"])])
+
+
+def org_box_text(box: dict, mode: str = "names", compact: bool = False) -> list[tuple]:
     """箱の中の行 [(種類, 中身)]。種類は name（人の名前。主）・title（組の名前。主）・sub（小さい行）・members（短い呼び名の並び）。
-    mode: names（分かる名前を全部）・count（何人もいる担当の組は人数）・top（担当の組はどれも人数。決める人・窓口と PM は名前）・
-    tight（どの箱も組の名前と人数）。部署の細目と出し切れない名前は表。"""
+    mode: names（分かる名前を出す。担当の 1 つの箱が ORG_MAX_NAMES 人を越えたら人数）・count（何人もいる担当の組は人数）・
+    top（担当の組はどれも人数）。決める人・窓口と PM・社外の名前はどの mode でも出す。
+    compact: 社外の箱の部署を次の枚の表へ送る。部署の細目と出し切れない名前は表。"""
     import kickoff
-    ps, lv, title = box["people"], box["level"], box["title"]
+    title = box["title"]
+    if box.get("more"):
+        return [("title", title)]
+    ps, lv = box["people"], box["level"]
     named = [p for p in ps if kickoff.has_name(p)]
     name = lambda p: str(p.get("name")).strip()
     counted = all(isinstance(p.get("count"), int) for p in ps)
@@ -220,11 +261,13 @@ def org_box_text(box: dict, mode: str = "names") -> list[tuple]:
             dept = m.group(2)
         if "会社" in dept:
             title = title.removesuffix("の会社")
+        if compact:
+            dept = ""
         cnt = f"{p['count']} 人" if isinstance(p.get("count"), int) else ""
-        if named and mode != "tight":
+        if named:
             return [("name", name(p))] + [("sub", v) for v in (title, dept, cnt) if v]
         return [("title", title)] + [("sub", v) for v in (dept, cnt or "名前は未確認") if v]
-    if named and mode != "tight" and (mode == "names" or lv < 2 or (mode == "count" and len(ps) == 1)):
+    if named and (lv < 2 or (mode == "names" and len(named) <= ORG_MAX_NAMES) or (mode == "count" and len(ps) == 1)):
         rest = [p for p in ps if not kickoff.has_name(p)]
         return [("name", name(p)) for p in named] + ([("sub", f"ほか {heads(rest)} 人")] if rest else []) + [("sub", title)]
     head = [("title", title)]
@@ -249,9 +292,9 @@ def org_detail_rows(chart: dict) -> list[list[str]]:
 
     def one(side, team, p):
         who = str(p.get("name")).strip() if kickoff.has_name(p) else f"{p['count']} 人" if isinstance(p.get("count"), int) else "名前は未確認"
-        role = str(p.get("label") or p.get("role") or "")
+        role = role_of(p)
         dept = dept_of(p)
-        rows.append([side, team, who, dept or "—", role if role and role != dept else "—"])
+        rows.append([side, team, who, dept or "—", role if role != dept else "—"])
 
     for side, levels in chart["sides"]:
         for b in (b for row in levels for b in row):
@@ -260,7 +303,7 @@ def org_detail_rows(chart: dict) -> list[list[str]]:
     for side, boxes in chart["ext"]:
         for b in boxes:
             one(side, b["title"], b["people"][0])
-    for side, ps in chart["others"].items():
+    for side, ps in list(chart["outside"].items()) + list(chart["others"].items()):
         for p in ps:
             one(side, "（組の外）", p)
     return rows

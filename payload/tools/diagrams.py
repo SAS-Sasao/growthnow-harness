@@ -44,6 +44,7 @@ import id_shapes
 
 import source_yaml as yaml
 
+import line_breaks as _lb
 import org_layout as _org
 from naming import external_if
 import people as _people
@@ -2880,7 +2881,7 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     right = [(name, boxes, False) for name, boxes in chart["ext"]]
     unsided = [s for s in shs if _org.side_of(s) == _org.UNSIDED]   # 所属（side）の無い人は推さずに右の帯の最後に置く（独立レビュー T2）
     if unsided:
-        right.append((_org.UNSIDED, [{"id": f"u{s.get('id')}", "title": str(s.get("label") or s.get("role") or ""), "people": [s],
+        right.append((_org.UNSIDED, [{"id": f"u{s.get('id')}", "title": _org.role_of(s), "people": [s],
                                       "level": 2, "tbd": False, "same_as": None} for s in unsided], True))
     sides = chart["sides"]
     n = max(len(sides), 1)
@@ -2889,16 +2890,23 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     col_w = (W - ext_w - sep - gap * (n - 1)) / n
     top, head, lv_gap = 36.0, 36.0, 32.0
 
-    def count(name: str) -> int:
-        return sum(1 for s in shs if _org.side_of(s) == name)
+    def count(boxes: list) -> int:
+        """枠の見出しの人数は、枠の中の箱の人数（2 つの箱にいる人は 1 度だけ数える）。"""
+        return _org.heads(list({str(p.get("id")): p for b in boxes for p in b["people"]}.values()))
+
+    def min_w(boxes: list) -> float:
+        """箱の幅の下限: 人の名前と組の名前の文節が途中で折れない幅。"""
+        words = [v for b in boxes for kind, v in _org.org_box_text(b) if kind == "name"]
+        words += [u.strip() for b in boxes for kind, v in _org.org_box_text(b) if kind == "title" for u in _lb.raw_units(v)]
+        return max([80.0] + [_tw(w, 11) + 18 for w in words])
 
     plan, need = {}, [44.0, 44.0, 60.0]
     for k, (side, levels) in enumerate(sides):
         for lv, row in enumerate(levels):
             if not row:
                 continue
-            per = max(1, min(len(row), int((col_w - 20 + 10) // 90)))
-            bw = min((col_w - 20 - 10 * (per - 1)) / per, 210.0 if lv < 2 or per == 1 else col_w)
+            per = max(1, min(len(row), int((col_w - 20 + 10) // (min_w(row) + 10))))
+            bw = min((col_w - 20 - 10 * (per - 1)) / per, max(210.0, min_w(row)) if lv < 2 or per == 1 else col_w)
             rows = [row[i:i + per] for i in range(0, len(row), per)]
             texts = [[_org.org_box_text(b) for b in r] for r in rows]
             hs = [max(_org_svg_h(t, bw) for t in ts) for ts in texts]
@@ -2911,8 +2919,15 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
         if used[lv]:
             cur += need[lv] + lv_gap
     frame_h = cur - lv_gap + 14 - top if any(used) else 0
-    right_need = sum(28 + sum(_org_svg_h(_org.org_box_text(b), ext_w - 20) + 6 for b in bs) + 8 for _, bs, _ in right) + 12 * max(len(right) - 1, 0)
-    frame_h = max(frame_h, right_need)
+
+    def side_lines(b: dict, un: bool) -> list[tuple]:
+        if un and not kickoff.has_name(b["people"][0]) and not isinstance(b["people"][0].get("count"), int):
+            return [("title", b["title"]), ("sub", "・".join(v for v in ("名前は未確認", _org.dept_of(b["people"][0])) if v))]
+        return _org.org_box_text(b)
+
+    right_hs = [[_org_svg_h(side_lines(b, un), ext_w - 20) for b in bs] for _, bs, un in right]
+    needs = [36 + sum(hs) + 6 * (len(hs) - 1) for hs in right_hs]
+    frame_h = max(frame_h, sum(needs) + 12 * max(len(right) - 1, 0))
 
     def frame(name: str, x: float, y: float, w: float, h: float, title: str) -> None:
         tint = {"開発側": AC, "発注元の取引先": INFO, "関係する外部": M}.get(name, T)
@@ -2922,7 +2937,7 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     pos: dict[str, tuple] = {}
     for k, (side, levels) in enumerate(sides):
         x0 = k * (col_w + gap)
-        frame(side, x0, top, col_w, frame_h, f"{side}（{count(side)}）")
+        frame(side, x0, top, col_w, frame_h, f"{side}（{count([b for row in levels for b in row])}）")
         prev, below = [], set()
         for lv, row in enumerate(levels):
             if not row:
@@ -2961,16 +2976,16 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     if right:
         x0 = W - ext_w
         y = top
-        fh = (frame_h - 12 * (len(right) - 1)) / len(right)
-        for name, boxes, un in right:
-            frame(name, x0, y, ext_w, fh, f"{name}（{len(boxes) if un else count(name)}）")
-            hs = [_org_svg_h(_org.org_box_text(b), ext_w - 20) for b in boxes]
+        avail = frame_h - 12 * (len(right) - 1)
+        if max(needs) <= avail / len(right):   # どの枠も入るなら同じ高さ。そうでなければ人数の多い枠に高さを回す
+            heights = [avail / len(right)] * len(right)
+        else:
+            heights = [n_ + max(avail - sum(needs), 0) / len(right) for n_ in needs]
+        for (name, boxes, un), fh, hs in zip(right, heights, right_hs):
+            frame(name, x0, y, ext_w, fh, f"{name}（{len(boxes) if un else count(boxes)}）")
             by = y + 28 + max((fh - 36 - sum(hs) - 6 * (len(boxes) - 1)) / 2, 0)
             for b, hh in zip(boxes, hs):
-                lines = _org.org_box_text(b)
-                if un and not kickoff.has_name(b["people"][0]) and not isinstance(b["people"][0].get("count"), int):
-                    lines = [("title", b["title"]), ("sub", "・".join(v for v in ("名前は未確認", _org.dept_of(b["people"][0])) if v))]
-                _org_svg_box(f, name, lines, x0 + 10, by, ext_w - 20, hh, strong=False, box=b)
+                _org_svg_box(f, name, side_lines(b, un), x0 + 10, by, ext_w - 20, hh, strong=False, box=b)
                 by += hh + 6
             y += fh + 12
 
@@ -2987,7 +3002,7 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     if len(sides) >= 2 and sides[0][0] in mids and sides[1][0] in mids:
         link(mids[sides[0][0]][0], mids[sides[1][0]][0], "問合せ・回答")
     if chart["boss"] and [s for s, _ in sides][:2] == list(_org.INNER_SIDES):
-        link(sides[0][1][0][-1]["id"], sides[1][1][0][0]["id"], chart["boss"])
+        link(*chart["boss_ids"], chart["boss"])
     return top + max(frame_h, 0)
 
 
@@ -3024,8 +3039,11 @@ def fig_org(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> s
     ybot = _org_svg_chart(f, chart, shs, W)
     for side, ps in chart["others"].items():
         ybot += 8
-        ybot += f.text(0, ybot, f"このほかの{side}の利用者: " + "・".join(str(p.get("label") or p.get("role") or "") for p in ps),
-                       size=10, fill=M, width=W)
+        ybot += f.text(0, ybot, f"このほかの{side}の利用者: " + "・".join(_org.role_of(p) for p in ps), size=10, fill=M, width=W)
+    outside = sum(_org.heads(ps) for ps in chart["outside"].values())
+    if outside:
+        ybot += 8
+        ybot += f.text(0, ybot, f"組に入っていない人: {outside} 人（下の表）", size=10, fill=M, width=W)
     ybot = _org_svg_rows(f, chart, ybot + 18, W)
     y_right = ybot
     y = max(ybot, y_right) + 18

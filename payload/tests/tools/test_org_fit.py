@@ -348,3 +348,20 @@ def test_組に入っていない決裁者と_PM_も_箱にして名前を出し
     assert who(1) in page and who(3) in page and "ステアリング会議" in page, page
     assert "組に入っていない" not in page, page
     assert not slide_problems(slide), slide_problems(slide)
+
+
+@pytest.mark.parametrize("name", ["ステアリング会議", "プロジェクト全体の定例の進捗会議"])
+@pytest.mark.parametrize("a, b", [(2, 2), (4, 12)])
+def test_両側の決める人の箱が並んでも_会議の名前は箱にかからない(stage, monkeypatch, name, a, b):
+    c = Case()
+    _base(c, "boss")
+    ids = [c.pt("発注元", f"決裁者 {i:02d}", "本部", who(i)) for i in range(a)]
+    ids += [c.pt("開発側", f"開発側の決裁者 {i:02d}", "本部", who(20 + i), level="決裁") for i in range(b)]
+    _duty(c, "発注元", 1)
+    _duty(c, "開発側", 2)
+    _ext(c, 2)   # 社外の枠があると、側の間が狭くなる
+    _meet(c, ids)
+    c.meet[0]["name"] = name
+    slide, _ = draw(stage, monkeypatch, c)
+    assert not slide_problems(slide), slide_problems(slide)
+    assert any(plain(x).replace("\n", "") == name for x in slide.shapes if x.name == "線の名前")

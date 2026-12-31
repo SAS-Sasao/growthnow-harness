@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1054 546" width="1054" height="546" role="img" aria-label="ハーネス全体の動き（2 つの輪）">
-<title>ハーネス全体の動き（2 つの輪）</title><desc>案件のリポジトリでは、人が頼み、案件リードが次の作業を選び、チームが作り、検査とレビューを通り、人が承認する輪が、選んだ範囲ごとに回る。チームは選んだ範囲まで続けて進み、設計の承認と受入で人を待つ。不合格と差し戻しは直して戻る。人の指摘は汎用版への要望になり、汎用版で直して試験と承認を通し、今ある案件と次の案件へ配る。</desc>
+<title>ハーネス全体の動き（2 つの輪）</title><desc>案件のリポジトリでは、人が頼み、案件リードが次の作業を選び、チームが作り、検査とレビューを通り、人が承認する輪が、選んだ範囲ごとに回る。チームは選んだ範囲まで続けて進み、設計の承認・受入・本番の反映で人を待つ。不合格と差し戻しは直して戻る。人の指摘は汎用版への要望になり、汎用版で直して試験と承認を通し、今ある案件と次の案件へ配る。</desc>
 <style>svg{--bg:#fff;--band:#f1f4f8;--box:#fff;--t:#1b2430;--m:#55606e;--ln:#5a6675;--bd:#aeb8c4;--h:#1a7a56;--hb:#e8f5ef}
 @media (prefers-color-scheme:dark){svg{--bg:#14181e;--band:#1d242d;--box:#28313c;--t:#e8ecf1;--m:#b0bac6;--ln:#a3afbd;--bd:#566372;--h:#5cc79a;--hb:#1d3a30}}
 text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;fill:var(--t)}
@@ -51,45 +51,47 @@ text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",s
 <path class="l d" d="M724,118 L724,138"/>
 <text x="536" y="155" font-size="12" text-anchor="start" class="m">不合格・差し戻しは直す</text>
 <text x="236" y="172" font-size="13" text-anchor="start" class="b">チームの順（選んだ範囲まで続けて進む）</text>
-<g class="bx" data-n="PJ 管理"><rect class="box" x="236" y="184" width="94" height="64" rx="6"/>
-<text x="283" y="204.04" font-size="14" text-anchor="middle" class="b">PJ 管理</text>
-<text x="283" y="222.04" font-size="12" text-anchor="middle" class="m">/pm-team</text>
-<text x="283" y="239.04" font-size="12" text-anchor="middle" class="m">計画書・WBS</text>
+<g class="bx" data-n="PJ 管理"><rect class="box" x="236" y="184" width="84" height="64" rx="6"/>
+<text x="278" y="204.04" font-size="14" text-anchor="middle" class="b">PJ 管理</text>
+<text x="278" y="222.04" font-size="12" text-anchor="middle" class="m">/pm-team</text>
+<text x="278" y="239.04" font-size="12" text-anchor="middle" class="m">計画書・WBS</text>
 </g>
-<path class="l" d="M330,216 L345,216" marker-end="url(#ar)"/>
-<g class="bx" data-n="マイグレーション"><rect class="box" x="346" y="184" width="116" height="64" rx="6"/>
-<text x="404" y="204.04" font-size="14" text-anchor="middle" class="b">マイグレーション</text>
-<text x="404" y="222.04" font-size="12" text-anchor="middle" class="m">/mig-team</text>
-<text x="404" y="239.04" font-size="12" text-anchor="middle" class="m">移行のある案件</text>
+<path class="l" d="M320,216 L333,216" marker-end="url(#ar)"/>
+<g class="bx" data-n="マイグレーション"><rect class="box" x="334" y="184" width="116" height="64" rx="6"/>
+<text x="392" y="204.04" font-size="14" text-anchor="middle" class="b">マイグレーション</text>
+<text x="392" y="222.04" font-size="12" text-anchor="middle" class="m">/mig-team</text>
+<text x="392" y="239.04" font-size="12" text-anchor="middle" class="m">移行のある案件</text>
 </g>
-<path class="l" d="M462,216 L477,216" marker-end="url(#ar)"/>
-<g class="bx" data-n="要件定義"><rect class="box" x="478" y="184" width="98" height="64" rx="6"/>
-<text x="527" y="204.04" font-size="14" text-anchor="middle" class="b">要件定義</text>
-<text x="527" y="222.04" font-size="12" text-anchor="middle" class="m">/req-team</text>
-<text x="527" y="239.04" font-size="12" text-anchor="middle" class="m">要件定義書</text>
+<path class="l" d="M450,216 L463,216" marker-end="url(#ar)"/>
+<g class="bx" data-n="要件定義"><rect class="box" x="464" y="184" width="86" height="64" rx="6"/>
+<text x="507" y="204.04" font-size="14" text-anchor="middle" class="b">要件定義</text>
+<text x="507" y="222.04" font-size="12" text-anchor="middle" class="m">/req-team</text>
+<text x="507" y="239.04" font-size="12" text-anchor="middle" class="m">要件定義書</text>
 </g>
-<path class="l" d="M576,216 L591,216" marker-end="url(#ar)"/>
-<g class="bx" data-n="設計"><rect class="box" x="592" y="184" width="104" height="64" rx="6"/>
-<text x="644" y="204.04" font-size="14" text-anchor="middle" class="b">設計</text>
-<text x="644" y="222.04" font-size="12" text-anchor="middle" class="m">/design-team</text>
-<text x="644" y="239.04" font-size="12" text-anchor="middle" class="m">設計書・テスト</text>
+<path class="l" d="M550,216 L563,216" marker-end="url(#ar)"/>
+<g class="bx" data-n="設計"><rect class="box" x="564" y="184" width="100" height="64" rx="6"/>
+<text x="614" y="204.04" font-size="14" text-anchor="middle" class="b">設計</text>
+<text x="614" y="222.04" font-size="12" text-anchor="middle" class="m">/design-team</text>
+<text x="614" y="239.04" font-size="12" text-anchor="middle" class="m">設計書・テスト</text>
 </g>
-<g class="p" transform="translate(707,188) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
-<path class="l" d="M696,222 L739,222" marker-end="url(#ar)"/>
-<text x="718" y="264" font-size="12" text-anchor="middle" class="m">設計の承認</text>
-<g class="bx" data-n="実装"><rect class="box" x="740" y="184" width="118" height="64" rx="6"/>
-<text x="799" y="204.04" font-size="14" text-anchor="middle" class="b">実装</text>
-<text x="799" y="222.04" font-size="12" text-anchor="middle" class="m">/build-loop</text>
-<text x="799" y="239.04" font-size="12" text-anchor="middle" class="m">コード・エビデンス</text>
+<path class="l" d="M664,222 L709,222" marker-end="url(#ar)"/>
+<g class="p" transform="translate(676,188) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="687" y="264" font-size="12" text-anchor="middle" class="m">設計の承認</text>
+<g class="bx" data-n="実装"><rect class="box" x="710" y="184" width="112" height="64" rx="6"/>
+<text x="766" y="204.04" font-size="14" text-anchor="middle" class="b">実装</text>
+<text x="766" y="222.04" font-size="12" text-anchor="middle" class="m">/build-loop</text>
+<text x="766" y="239.04" font-size="12" text-anchor="middle" class="m">コード・エビデンス</text>
 </g>
-<path class="l" d="M858,216 L873,216" marker-end="url(#ar)"/>
-<g class="bx" data-n="インフラ"><rect class="box" x="874" y="184" width="98" height="64" rx="6"/>
-<text x="923" y="204.04" font-size="14" text-anchor="middle" class="b">インフラ</text>
-<text x="923" y="222.04" font-size="12" text-anchor="middle" class="m">/infra-team</text>
-<text x="923" y="239.04" font-size="12" text-anchor="middle" class="m">IaC・環境</text>
+<path class="l" d="M822,222 L867,222" marker-end="url(#ar)"/>
+<g class="p" transform="translate(834,188) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="845" y="264" font-size="12" text-anchor="middle" class="m">受入</text>
+<g class="bx" data-n="インフラ"><rect class="box" x="868" y="184" width="90" height="64" rx="6"/>
+<text x="913" y="204.04" font-size="14" text-anchor="middle" class="b">インフラ</text>
+<text x="913" y="222.04" font-size="12" text-anchor="middle" class="m">/infra-team</text>
+<text x="913" y="239.04" font-size="12" text-anchor="middle" class="m">IaC・環境</text>
 </g>
-<g class="p" transform="translate(981,205) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
-<text x="992" y="242" font-size="12" text-anchor="middle" class="m">受入</text>
+<g class="p" transform="translate(981,188) scale(0.916667)"><circle cx="12" cy="7.5" r="4.3"/><path d="M3.5,21.5 C3.5,15.5 7,13.8 12,13.8 C17,13.8 20.5,15.5 20.5,21.5 Z" stroke-linejoin="round"/></g>
+<text x="992" y="264" font-size="12" text-anchor="middle" class="m">本番の反映</text>
 <g class="bx" data-n="main"><rect class="box" x="236" y="284" width="774" height="54" rx="6"/>
 <text x="252" y="316" font-size="14" text-anchor="start" class="b">承認した物が、読める・動く形になる</text>
 <g><title>GitHub</title><rect x="492" y="300" width="22" height="22" rx="4.4" fill="#fff" stroke="var(--bd)"/><svg x="495.08" y="303.08" width="15.84" height="15.84" viewBox="0 0 24 24" fill="#181717"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></g>

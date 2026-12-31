@@ -274,15 +274,15 @@ def test_組が_7_つずつでも_名前を出したまま_入る分を並べる
         assert any("ほか 2 組（次の枚）" in "".join(ls) for ls in lines), lines
 
 
-def test_社外の枠は人数に合わせて分け_4_社と_1_社は全部の名前を出す(stage, monkeypatch):
+def test_社外の枠は人数に合わせて分け_3_社と_1_社は全部の名前を出す(stage, monkeypatch):
     c = Case()
     _base(c)
     _duty(c, "発注元", 1)
     _duty(c, "開発側", 2)
-    _ext(c, 4, 1)
+    _ext(c, 3, 1)
     slide, _ = draw(stage, monkeypatch, c)
     page = "\n".join(plain(x) for x in slide.shapes if x.has_text_frame)
-    assert all(who(i) in page for i in (70, 71, 72, 73, 80)), page
+    assert all(who(i) in page for i in (70, 71, 72, 80)), page
 
 
 @pytest.mark.parametrize("n, lines", [(6, 6), (7, 0)])

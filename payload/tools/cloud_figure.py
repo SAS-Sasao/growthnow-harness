@@ -776,12 +776,10 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None, grid
     grid = grid or _grid(lay, order, margin)
     xs, ys, ok, moves, ports, face, near_y, near_x = (grid[k] for k in ("xs", "ys", "ok", "moves", "ports", "face", "near_y", "near_x"))
     ny = len(ys)
-    occ_hpt: dict[int, list] = {}   # 格子の点 → そこを横に通る線
-    occ_vpt: dict[int, list] = {}
-    occ_he: dict[int, list] = {}    # 横の辺 → 使う線
-    occ_ve: dict[int, list] = {}
-    occ_hn: dict[int, list] = {}    # 横の辺のすぐ上下（間が _gap 未満）の辺を使う線（並んで走ると見分けにくい）
-    occ_vn: dict[int, list] = {}
+    # 点か辺の番号 → そこを使う線（無い所は空の組。ほとんどが空なので、辞書を引くより速い）
+    occ_hpt, occ_vpt = [()] * len(moves), [()] * len(moves)   # 格子の点を横に通る線・縦に通る線
+    occ_he, occ_ve = [()] * len(moves), [()] * len(moves)     # 横の辺・縦の辺を使う線
+    occ_hn, occ_vn = [()] * len(moves), [()] * len(moves)     # 辺のすぐ隣（間が _gap 未満）の辺を使う線（並んで走ると見分けにくい）
 
     def penalty(f, step, same, near, across) -> float:
         """辺 1 つの罰。same = 同じ辺を走る線（交わってはいけない線は重い罰、合わさってよい線も長さに応じた罰。束にしない）・
@@ -802,6 +800,7 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None, grid
             return None
         return i * ny + j, ((port[0], ys[j]) if d in (0, 1) else (xs[i], port[1]))
 
+    push, pop = heapq.heappush, heapq.heappop
     used_port: dict[tuple, int] = {}   # 使った口（同じ口から出る・入る線は、出口の短い線分を共有して重なる）
 
     out = []
@@ -821,10 +820,10 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None, grid
         prev: dict[int, tuple | int] = {}
         gx = [[abs(x - xs[n // ny]) for n in goals] for x in xs]
         gy = [[abs(y - ys[n % ny]) for n in goals] for y in ys]
-        left: dict[int, float] = {}
+        left: list = [None] * len(moves)
 
         def hval(n) -> float:   # 残りの道の長さの下限（A*。罰は長さに足すだけなので、最短の道は変わらない）
-            v = left.get(n)
+            v = left[n]
             if v is None:
                 v = left[n] = min(map(operator.add, gx[n // ny], gy[n % ny]), default=0.0)
             return v
@@ -839,7 +838,7 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None, grid
         heapq.heapify(pq)
         best, best_cost, best_goal = None, 1e18, None
         while pq:
-            low, c, st = heapq.heappop(pq)
+            low, c, st = pop(pq)
             if low >= best_cost:   # 残りはどれも、見つけた道より短くならない
                 break
             if c > dist[st]:
@@ -857,15 +856,16 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None, grid
                 if nc >= dist[ns]:   # 罰は足すだけなので、ここで負けていれば短くならない
                     continue
                 if nd < 2:
-                    same, near, across = occ_he.get(edge, ()), occ_hn.get(edge, ()), occ_vpt.get(to, ())
+                    same, near, across = occ_he[edge], occ_hn[edge], occ_vpt[to]
                 else:
-                    same, near, across = occ_ve.get(edge, ()), occ_vn.get(edge, ()), occ_hpt.get(to, ())
+                    same, near, across = occ_ve[edge], occ_vn[edge], occ_hpt[to]
                 pen = penalty(f, step, same, near, across) if same or near or across else 0.0
                 nc = nc + (pen + (BORDER if border else 0)) + (BEND if nd != d else 0)
                 if nc < dist[ns]:
                     dist[ns] = nc
                     prev[ns] = st
-                    heapq.heappush(pq, (nc + hval(to), nc, ns))
+                    low = left[to]
+                    push(pq, (nc + (hval(to) if low is None else low), nc, ns))
         if best is None:
             out.append({"flow": f, "pts": [], "cost": None})
             continue
@@ -884,18 +884,18 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None, grid
         for (i1, j1), (i2, j2) in zip(cells, cells[1:]):
             if j1 == j2:
                 i = min(i1, i2)
-                occ_he.setdefault(i * ny + j1, []).append(f)
+                occ_he[i * ny + j1] += (f,)
                 for q in near_y[j1]:
-                    occ_hn.setdefault(i * ny + q, []).append(f)
+                    occ_hn[i * ny + q] += (f,)
                 for ii in (i1, i2):
-                    occ_hpt.setdefault(ii * ny + j1, []).append(f)
+                    occ_hpt[ii * ny + j1] += (f,)
             else:
                 j = min(j1, j2)
-                occ_ve.setdefault(i1 * ny + j, []).append(f)
+                occ_ve[i1 * ny + j] += (f,)
                 for q in near_x[i1]:
-                    occ_vn.setdefault(q * ny + j, []).append(f)
+                    occ_vn[q * ny + j] += (f,)
                 for jj in (j1, j2):
-                    occ_vpt.setdefault(i1 * ny + jj, []).append(f)
+                    occ_vpt[i1 * ny + jj] += (f,)
         out.append({"flow": f, "pts": simplify(pts), "cost": best_cost})
     return out
 

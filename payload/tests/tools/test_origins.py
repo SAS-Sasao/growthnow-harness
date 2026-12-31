@@ -113,6 +113,7 @@ def test_項目の列は全部の行に書き_2_行目からは薄い字_紙は�
     assert first.value == second.value == "締め" and first.font.b and not second.font.b
     assert ST.is_repeat(second) and ST.is_repeat(ws.cell(head + 2, 1)) and not ST.is_repeat(first)
     assert ws.page_setup.orientation == "landscape"
+    assert {ws.cell(head + 1, c).alignment.vertical for c in range(1, 7)} == {"center"}     # 見本は、升の字を縦の中央に置く
     assert ws.print_title_rows.replace("$", "") == f"{head}:{head}"
     assert ws.auto_filter.ref.startswith(f"A{head}:F")
     assert DL.line_gaps(ws) == []

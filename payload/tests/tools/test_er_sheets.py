@@ -150,7 +150,7 @@ def test_図を何枚かに分けたときは_どの図にも番号の行があ�
     assert [ws.cell(r, 1).value for r in caps] == [f"図 {p.no}/{p.of}" for p in pages]
     head, cols, rows = _table(ws)
     assert {f"図 {r[cols.index('図')]}" for r in rows} <= {ws.cell(r, 1).value for r in caps}
-    assert [b.id for b in ws.row_breaks.brk] == [r - 1 for r in caps[1:]] + [head - 1]
+    assert [b.id for b in ws.row_breaks.brk if b.id < head] == [r - 1 for r in caps[1:]] + [head - 1]   # 表の途中の改頁は下の試験で見る
     if ws._images:                                                          # 画像は番号のすぐ下から
         assert [i.anchor for i in ws._images] == [f"A{r + 1}" for r in caps]
 

@@ -1,0 +1,94 @@
+"""成果物の作り直し（tools/render.py）を何本で並べても、できる物・知らせ・誤りが 1 本のときと同じこと。"""
+import pathlib
+import zipfile
+
+import book_pool as BP
+import pytest
+import render
+import render_forms
+import test_render
+import test_subsystems
+
+DAY = "2026-12-23"
+needs_fork = pytest.mark.skipif(not BP.sys.platform.startswith("linux"), reason="処理を枝分かれしない環境（Windows・macOS）では、いつも 1 本で回す")
+
+
+def plain(tmp):
+    """様式の Word・Excel・決定の記録・内部の問合せ・WBS を持つ案件。"""
+    return test_render.make(tmp, {
+        **test_render.FILES,
+        "docs/01-requirements/shared/inquiries.yaml": test_render.FILES["docs/01-requirements/shared/inquiries.yaml"]
+        + "          - {id: INQ-002, question: 単価の扱いは？, status: 下書き, internal: true}\n",
+        "docs/00-project/plan.yaml": """
+            meta: {title: 計画}
+            phases: [{id: PH-1, name: 要件定義, start: 2027-04-01, end: 2027-05-31}]
+            wbs:
+              items:
+                - {id: W-1, phase: 要件定義, area: 業務, work: 業務要件, task: 聞き取り, start: 2027-04-01, end: 2027-04-09}
+        """,
+    })
+
+
+def split(tmp):
+    """サブシステムごとに文書を分ける案件（冊ごとに、見る原本が違う）。"""
+    return test_subsystems.make(tmp)
+
+
+def body(p: pathlib.Path):
+    """ファイルの中身。スライドは、入れ物の中の時刻が作った時刻になるので、中の部品で比べる。"""
+    if p.suffix != ".pptx":
+        return p.read_bytes()
+    with zipfile.ZipFile(p) as z:
+        return [(n, z.read(n)) for n in z.namelist()]
+
+
+def tree(out: pathlib.Path) -> dict:
+    return {p.relative_to(out).as_posix(): body(p) for p in sorted(out.rglob("*")) if p.is_file()}
+
+
+def told(res: dict) -> dict:
+    return {k: v for k, v in res.items() if k != "catalog"}
+
+
+@needs_fork
+@pytest.mark.parametrize("make", [plain, split])
+def test_並べて作っても_できる物と知らせは_1_本のときと同じ(tmp_path, monkeypatch, make):
+    root = make(tmp_path)
+    monkeypatch.setattr(BP, "alone", lambda: True)
+    asked, run = [], BP.run
+    monkeypatch.setattr(BP, "run", lambda work, items, jobs, **k: asked.append((jobs, len(items))) or run(work, items, jobs, **k))
+    monkeypatch.setenv(BP.ENV, "1")
+    one = render.render(root, tmp_path / "one", today=DAY)
+    monkeypatch.setenv(BP.ENV, "3")
+    three = render.render(root, tmp_path / "three", today=DAY)
+    assert [j for j, _ in asked] == [1, 3] and asked[0][1] == asked[1][1] > 3
+    a, b = tree(tmp_path / "one"), tree(tmp_path / "three")
+    assert list(a) == list(b) and [k for k in a if a[k] != b[k]] == []
+    assert told(one) == told(three)
+    assert render_forms.REVISIONS is None and render_forms.BYLINE == []
+
+
+@needs_fork
+def test_どの冊から始めても_できる物は同じ(tmp_path, monkeypatch):
+    """冊の間で覚えた値を頼りにしていれば、順を逆にしたときに違いが出る。"""
+    root = split(tmp_path)
+    monkeypatch.setattr(BP, "alone", lambda: True)
+    render.render(root, tmp_path / "one", today=DAY)
+    monkeypatch.setattr(BP, "run", lambda work, items, jobs, **k: [work(x) for x in list(items)[::-1]][::-1])
+    render.render(root, tmp_path / "back", today=DAY)
+    a, b = tree(tmp_path / "one"), tree(tmp_path / "back")
+    assert list(a) == list(b) and [k for k in a if a[k] != b[k]] == []
+
+
+@needs_fork
+def test_冊の中の失敗は_並べて作っても同じ例外で止まる(tmp_path, monkeypatch):
+    root = plain(tmp_path)
+    monkeypatch.setattr(BP, "alone", lambda: True)
+
+    def broken(*a, **k):
+        raise RuntimeError("様式が壊れている")
+    monkeypatch.setattr(render, "document_html", broken)
+    for jobs in ("1", "3"):
+        monkeypatch.setenv(BP.ENV, jobs)
+        with pytest.raises(RuntimeError, match="様式が壊れている"):
+            render.render(root, tmp_path / jobs, today=DAY)

@@ -71,12 +71,14 @@
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
      （図で見せる層 ＋ 表で押さえる詳細の層。tools/diagrams.py の KINDS）
   P  業務の流れ（processes の flow）: P1 開始から辿れない・終了へ着かない・分かれ目の出口が 2 本未満・行き先が無い・
-     画面や自動の手順に機能（fn）が無い・手順の業務の区分（phase）が phases に無い / P2 誰が（actor）・きっかけ（trigger）・終わり（outcomes）・業務の区分（phases）が分からない
+     画面や自動の手順に機能（fn）が無い・手順の業務の区分（phase）が phases に無い / P2 誰が（actor）・きっかけ（trigger）・終わり（outcomes）・業務の区分（phases）が分からない /
+     P3 状態遷移図の材料（推した普段の流れ・30 字を超える矢印の字・段階に分けた対象・関わる機能の空き。優先度は低で、ゲートでも止めない）・業務どうしの食い違い（優先度は中）と形（線が箱や字にかかる・矢印の数が遷移の数と違う。エラー）
   S  図の短い名前（label）: 20 字を超える・40 字を超える文に label が無い（図の箱が大きくなる）。業務フローの手順は 20 字を超えて label が無いとエラー
   V  想定の画面（functional-requirements の screens）: V1 画面が原本に無い機能・人・業務・遷移先（to）を指す / V2 人が画面で使う機能がどの画面にも無い・screens が無い（--release req ではエラー）/
      V3 種類「画面」の機能要件が残っている（画面は画面一覧に一本化。移す案を出す）・共通の画面（templates/checklists/common-screens.yaml）が画面一覧に無い /
      V4 アプリとして要る機能（templates/checklists/common-functions.yaml。パスワードの再設定・ロック・ログアウト・一覧の出力・
      同時の更新 など）が機能要件・画面・非機能要件に無い・除外（functions_excluded）に理由が無い（警告。オーナー指摘 2026-12-20 夕）。
+     V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に、画面の代わりの種類（no_screen）が無い（TBD を含む。警告。画面一覧があるときだけ） /
      V3・V4 の抜けは tools/common_check.py propose で問合せの候補（種類「提案」）にでき、出した提案の状態も添える
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
@@ -188,7 +190,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
 import deliverable_paths as DP  # noqa: E402
 import render_forms  # noqa: E402
+import state_fig  # noqa: E402  （状態遷移図の組み立てと配置。スライド・HTML と同じ）
 import req_model  # noqa: E402  （機能要件 → 業務・画面の遷移・共通の画面の点検。文書と同じ判定）
+import screen_table  # noqa: E402  （画面が無ければ理由を書く種類。画面と使う人の表と同じ決まり）
 import source_yaml as yaml  # noqa: E402
 import subsystems  # noqa: E402  （サブシステムごとに分けて作るときの割り当て。文書と同じ判定）
 import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
@@ -1847,8 +1851,8 @@ def check_flows(repo: "Repo", rep: Report):
 
 
 def check_states(repo: "Repo", rep: Report):
-    """P2 状態の遷移の判断（decision）の書き方（警告）。同じ from・同じ decision の行が 1 つのひし形になり、
-    各行の when が出口の条件になる（tools/diagrams.py の states_model と同じ読み方）。"""
+    """P2 状態の遷移の判断（decision）の書き方（警告）。同じ from・同じ decision の行が 1 つの判断になり、
+    各行の when が、出口ごとの条件になる（図では矢印の［ ］の中、Excel の「状態」のシートでは条件の列）。"""
     where = repo.rp("business-requirements.yaml")
     doc = repo.r("business-requirements.yaml")
     for bp in (doc.get("processes") or [] if isinstance(doc, dict) else []):
@@ -1863,11 +1867,47 @@ def check_states(repo: "Repo", rep: Report):
             groups.setdefault((_s(t.get("from")), _s(t.get("decision"))), []).append(t)
             if not _s(t.get("when")):
                 rep.warn("P2", where, f"{bid} の状態の遷移 {_s(t.get('from'))} → {_s(t.get('to'))} に判断（decision）があるが、"
-                                      "条件（when）が無い（ひし形の出口に条件が出ない）")
+                                      "条件（when）が無い（図の矢印の［ ］の中が空になる）")
         for (a, q), rows in groups.items():
             if len({_s(t.get("to")) for t in rows}) < 2:
                 rep.warn("P2", where, f"{bid} の状態の遷移 {a} の判断「{q}」の出口が 1 つしか無い"
                                       "（行き先が 1 つなら判断にしない。ほかの行き先の行に同じ decision を書く）")
+
+
+def check_state_figs(repo: "Repo", rep: Report):
+    """P3 状態遷移図（業務の対象ごとに 1 枚）の材料と形。推したこと・長い字・枚を分けたこと・関わる機能の空きは知らせるだけ（優先度は低）、業務どうしの食い違いは優先度が中、
+    線が箱や字にかかる・矢印の数が遷移の数と違う・同じ状態の箱が 2 つある・配置の途中で止まるのはエラー（道具の誤り。tools/state_fig.py）。
+    図に入り切らない対象は表の枚になる。段階に分けた・表の枚にしたことは、図 1 枚にするための直し方を添えて知らせる。"""
+    where = repo.rp("business-requirements.yaml")
+    doc = repo.r("business-requirements.yaml")
+    if not isinstance(doc, dict):
+        return
+    bug = "（道具の誤り。原本は直さなくてよい）"
+    for m in state_fig.subjects(doc):
+        shs = state_fig.sheets(m, *state_fig.SIZE)
+        for n in m["notes"] + state_fig.fit_notes(m, shs):
+            msg = f"{m['of']}の状態遷移図（{n['kind']}）: {n['text']}"
+            if n["kind"] == "食い違い":       # 仕様の誤り。直すか、残す理由を書く
+                rep.warn("P3.食い違い", where, msg)
+            else:
+                rep.warn("P3", where, msg)
+        for sh in shs:
+            if sh.get("error"):
+                rep.err("P3", where, f"{m['of']}の状態遷移図の配置が途中で止まり、表の枚にした: {sh['error']}{bug}")
+            for x in state_fig.problems(sh):
+                rep.err("P3", where, f"{state_fig.heading(m, sh)}: {x}{bug}")
+        drawn = sum(ln["count"] for sh in shs for ln in sh["lines"]) + sum(bool(r[1]) for sh in shs for r in sh.get("rows", []))
+        if m["order"] and drawn != len(m["edges"]):
+            rep.err("P3", where, f"{m['of']}の状態遷移図の矢印 {drawn} 本が、原本の遷移 {len(m['edges'])} 本と違う{bug}")
+    fr = repo.r("functional-requirements.yaml")
+    empty: dict[str, list[str]] = {}
+    total: dict[str, int] = {}
+    for r in req_model.state_rows(doc, fr if isinstance(fr, dict) else None):
+        total[r["of"]] = total.get(r["of"], 0) + 1
+        if not r["fns"]:
+            empty.setdefault(r["of"], []).append(f"{r['from'] or state_fig.START} → {r['to']}（{r['process']}）")
+    for of, rows in empty.items():
+        rep.warn("P3", where, f"{of}の状態の表で、関わる機能が空の遷移が {total[of]} 行のうち {len(rows)} 行ある。遷移に機能（fn）を書く: " + "、".join(rows))
 
 
 def check_labels(repo: "Repo", rep: Report):
@@ -2291,7 +2331,8 @@ SCREEN_DEVICES = ("PC", "スマートフォン", "タブレット")
 def check_screens(repo: "Repo", rep: Report):
     """V1 想定の画面（functional-requirements の screens）が原本に無い機能・人・業務・遷移先を指す（エラー）/
     V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告）/
-    V3 種類「画面」の機能要件が残っている・共通の画面の点検表の画面が無い（警告。オーナー指摘 2026-12-20）。"""
+    V3 種類「画面」の機能要件が残っている・共通の画面の点検表の画面が無い（警告。オーナー指摘 2026-12-20）/
+    V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に no_screen が無い・TBD（警告）。"""
     where = repo.rp("functional-requirements.yaml")
     doc = repo.r("functional-requirements.yaml")
     if not isinstance(doc, dict) or not items_of(doc):
@@ -2321,7 +2362,8 @@ def check_screens(repo: "Repo", rep: Report):
             f = _s(f)
             if not f or f == "TBD":
                 continue
-            on_screen.add(f)
+            if _s(sc.get("status")) != "削除":
+                on_screen.add(f)
             if f not in fns:
                 rep.err("V1", where, f"画面 {sid} の機能 {f} が機能要件に無い")
         for u in as_list(sc.get("users")):
@@ -2341,6 +2383,12 @@ def check_screens(repo: "Repo", rep: Report):
         for dv in as_list(sc.get("device")):
             if _s(dv) and _s(dv) not in SCREEN_DEVICES and _s(dv) != "TBD":
                 rep.warn("V2", where, f"画面 {sid} の端末「{dv}」が決まった語（{'・'.join(SCREEN_DEVICES)}）に無い")
+    for fid, it in fns.items():
+        kind = _s(it.get("kind"))
+        if screen_table.needs_reason(kind) and _s(it.get("status")) != "削除" and fid not in on_screen and not screen_table.filled(it.get("no_screen")):
+            rep.warn("V5", where, f"機能要件 {fid}「{_s(it.get('name'))}」（種類 {kind or '未記入'}）はどの画面にも無い。"
+                                  "直す場所: 画面で使うなら画面一覧 screens[].functions に足し、画面を持たないなら items[] の no_screen に"
+                                  "代わりの種類（例: 処理のみ）を書く。書くまで、機能の行は対応の表で「未記入」と出る")
     need: dict[str, str] = {}
     for bp in procs:
         for st in bp.get("flow") or [] if isinstance(bp.get("flow"), list) else []:
@@ -2536,6 +2584,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_overview(repo, rep)
     check_system_flow(repo, rep)
     check_states(repo, rep)
+    check_state_figs(repo, rep)
     check_labels(repo, rep)
     check_costs(repo, rep, release)
     check_estimate_basis(repo, rep)

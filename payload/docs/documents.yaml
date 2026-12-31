@@ -401,7 +401,7 @@ documents:
         expects: [docs/01-requirements/03-system/functional-requirements.yaml]
         keys: [screens, screens_excluded]   # 機能要件の YAML の screens（と共通の画面の除外）だけを出す（meta に無くてもこの章に入る）。確定は設計（DOC-D01 4 章）
         figures:
-          - {kind: screen_map, purpose: "誰がどの画面を使い、各画面にどの機能が載るか（何がどう作られるか）", detail: "下の想定の画面一覧"}
+          - {kind: screen_map, purpose: "誰がどの画面を使い、各画面にどの機能要件が載るか。画面を持たない機能要件は何として作るか", detail: "下の想定の画面一覧"}
           - {kind: screen_flow, purpose: "メニューからどの画面へ進み、検索と一覧 → 照会 → 登録・更新 とどう移るか（想定）", detail: "下の画面の遷移の表"}
       - part: "3"
         name: 非機能要件

@@ -147,3 +147,55 @@ def test_短い名前の無い長い文の知らせは_折り直しで行が増�
     got = ids()
     monkeypatch.setattr(LB, "mend", lambda text, lines, *a, **k: lines)
     assert got == ids() and got, got
+
+
+# ---------------------------------------------------------------- 折り直しを入れない条件（壊すと落ちることを見る）
+def test_行を切る上限があるときは_折り直しで行が増える文も切らない():
+    """字の幅だけなら上限に入るが、折り直すと 1 行増える文は、字の幅で折ったまま全部を出す。"""
+    text = "受注の内容を確かめて出荷を指示する"
+    plain = D.wrap(text, 40, 11, mend=False)[0]
+    assert len(D.wrap(text, 40, 11)[0]) > len(plain)
+    lines, cut = D.wrap(text, 40, 11, max_lines=len(plain))
+    assert not cut and "".join(lines) == text, lines
+
+
+def test_構成の図の箱は_折り直しで行が上限を超える文を切らない():
+    text = "毎週の定例で進み具合を報告する PM。"
+    assert len(LB.mend(text, [text[:10], text[10:]], 10, len, "len")) > 2
+    assert R.wrap(text, 10) == [text[:10], text[10:]]
+
+
+def test_同じ回に幅の測り方が違う図を作っても_それぞれの幅で折る():
+    """HTML とスライドを同じ回で作る。先に使った測り方の幅で、後の図を折らない。"""
+    def narrow(t, size):
+        return D._tw(t, size)
+
+    def wide(t, size):
+        return D._tw(t, size) * 1.5
+
+    def forget():   # 覚えた測り方と折った結果を捨てて、1 つ目の呼び出しからにする
+        for k in [k for k in LB._WFN if k != "zen"]:
+            del LB._WFN[k]
+        LB._wrap.cache_clear()
+
+    text = "関係する案件の持ち主を確かめて受注を登録する"
+    for width in range(60, 150, 4):
+        forget()
+        alone = BO._wrap(text, width, 11, wide)
+        forget()
+        BO._wrap(text, width, 11, narrow)
+        assert BO._wrap(text, width, 11, wide) == alone, width
+
+
+def test_折り直しで語の途中の折れが減らなければ_元の行のまま():
+    text = "医薬品卸の基幹システムを刷新する"
+    lines = ["医薬品卸", "の基幹シ", "ステムを", "刷新する"]
+    assert [x.strip() for x in LB.wrap(text, 4, len, "len", breaks="")] != lines
+    assert LB.mend(text, lines, 4, len, "len") is lines
+
+
+def test_折り直すと幅を超える行が出るなら_元の行のまま():
+    text = "ABCDEFGHIJKL sheetの内容を確かめて出荷を指示する"
+    lines = ["ABCDEF", "GHIJKL", " sheet", "の内容を確か", "めて出荷を指", "示する"]
+    assert any(len(x.strip()) > 6 for x in LB.wrap(text, 6, len, "len", breaks=""))
+    assert LB.mend(text, lines, 6, len, "len") is lines

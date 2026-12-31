@@ -328,3 +328,13 @@ def test_1_行に入らない文節は_括弧の前で切り_括弧の中の語�
     for size in (8.5, 9.0, 9.5):
         lines = D.wrap(text, 58.88, size)[0]
         assert any("（リコール）" in x for x in lines) and len(lines) <= 6, (size, lines)
+
+
+def test_URL_を分けるとき_最後の行は後ろの括弧と句点も入れて幅に収める():
+    """URL を「/」の後で 2 行以上に分けるとき、最後の一片に閉じ括弧と句点を足した幅で次の行へ送る（backlog 629）。"""
+    url = "https://a.jp/aaaaaaaa/bbbbbbbb"
+    text = f"出典（{url}）。"
+    for half in range(15, int(LB.zen(url) * 2)):   # 頭の「（https://a.jp/」が入る幅から、URL が入らない幅まで
+        per = half / 2
+        lines = LB.wrap_keeping_urls(text, per)
+        assert "".join(lines) == text and all(LB.zen(x.rstrip()) <= per for x in lines), (per, lines)

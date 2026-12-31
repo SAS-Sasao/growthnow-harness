@@ -237,3 +237,68 @@ def test_出典の道具は_読み込むだけでは名前の決まりが要ら�
     r = run("import origins; origins.Sources()")
     assert r.returncode != 0 and "Traceback" not in r.stderr
     assert "出典の表" in r.stderr and "naming.yaml が無い" in r.stderr
+
+
+# ---------------------------------------------------------------- 問合せの側の「反映先」（reflected_to）も引く
+def _with(*extra):
+    return {"items": copy.deepcopy(INQUIRIES["items"]) + list(extra)}
+
+
+def _ids_of(items, name: str) -> list[str]:
+    return [r[1] for _, n, rows in items if n == name for r in rows]
+
+
+def _inq(iid: str, **kw) -> dict:
+    return {"id": iid, "status": "反映済", "summary": f"{iid} の概要", "answer": {"text": "はい", "answered_on": "2027-02-01"}, **kw}
+
+
+def test_問合せの側だけが指す項目にも_決まった所が出る():
+    items = OR.requirement_items(_data(_with(_inq("INQ-010", reflected_to=["SC-12", "DC-001"]))))
+    assert _ids_of(items, "締めの確認") == ["INQ-010"]
+    assert "直接ひも付かない" not in OR.lead(items)                        # 「紐づけなし」の件数も同じ数え方
+
+
+def test_両側から出る問合せは_1_行():
+    items = OR.requirement_items(_data({"items": [{**r, "reflected_to": ["FN-025"]} if r["id"] == "INQ-003" else r
+                                                  for r in copy.deepcopy(INQUIRIES["items"])]}))
+    assert _ids_of(items, "締め") == ["BR-014", "INQ-003", "INQ-004"]
+
+
+def test_反映先でも_社内のみと削除の問合せは出さず_待っている印の_blocks_は引かない():
+    items = OR.requirement_items(_data(_with(_inq("INQ-010", reflected_to=["SC-12"], answer_by="内部"),
+                                             _inq("INQ-011", reflected_to=["SC-12"], status="削除"),
+                                             _inq("INQ-012", blocks=["SC-12"], status="送付済"))))
+    assert _ids_of(items, "締めの確認") == ["—"]
+    assert "INQ-010" not in OR.html(items)
+
+
+def test_削除した問合せは_項目の側が指していても出さない():
+    data = _data(_with(_inq("INQ-005", status="削除")))
+    data["functional-requirements"]["items"][0]["inquiry"].append("INQ-005")
+    assert "INQ-005" not in _ids_of(OR.requirement_items(data), "締め")
+
+
+def test_問合せは番号の順に並ぶ():
+    data = _data(_with(*(_inq(i, reflected_to=["SC-12"]) for i in ("INQ-1000", "INQ-99", "INQ-100"))))
+    assert _ids_of(OR.requirement_items(data), "締めの確認") == ["INQ-99", "INQ-100", "INQ-1000"]
+
+
+def test_状態の_済み_の書き方も同じに扱う():
+    data = _data(_with(_inq("INQ-010", reflected_to=["SC-12"], status="送付済み", answer={})))
+    (row,) = [r for _, n, rows in OR.requirement_items(data) if n == "締めの確認" for r in rows]
+    assert row[3] == "回答待ち"
+
+
+def test_基本設計書の項目も_業務_機能_画面_データ_帳票_バッチ_外部_IF_の反映先を引く(tmp_path):
+    targets = {"INQ-101": "BP-05", "INQ-102": "FN-025", "INQ-103": "SC-12", "INQ-104": "EN-001", "INQ-105": "RP-01",
+               "INQ-106": "BT-01", "INQ-107": "IF-01"}
+    m = DB.Model(_root(tmp_path, _with(*(_inq(i, reflected_to=[t]) for i, t in targets.items()))))
+    m.entity = lambda name: {"id": "EN-001"}
+    m.ref = lambda rid: "請求ヘッダ" if rid == "EN-001" else str(rid)
+    g = {"id": "BP-05", "bp": "BP-05", "name": "締め・請求", "functions": ["FN-025"], "screens": ["SC-12"],
+         "reports": ["RP-01"], "batches": ["BT-01"], "interfaces": ["IF-01"]}
+    got = {name: [r[1] for r in rows] for _, name, rows in OR.design_items(m, g, {}, [("請求ヘッダ", {"FN-025": "C"})])}
+    for inq, target in targets.items():
+        assert [n for n, ids in got.items() if inq in ids], f"{target} を指す {inq} が出ない"
+    assert [sum(ids.count(i) for ids in got.values()) for i in targets] == [1] * len(targets)
+    assert "INQ-101" in got["締め・請求（業務の全体）"] and "INQ-104" in got["請求ヘッダ"]

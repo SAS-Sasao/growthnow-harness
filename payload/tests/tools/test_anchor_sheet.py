@@ -1,0 +1,190 @@
+"""「機能要件」のシート（業務ごとの基本設計書）: 誰が・いつ・何のためにと守る原則を、機能ごとのまとまりで出す（tools/anchor_sheet.py）。
+
+形は了承された見本のとおり: 横の紙・5 列（項目・番号・原則・根拠・確かめるシナリオ）・決まりと例外は 1 件 1 行・番号は「原則 1」「決まり 1」「例外 1」。
+範囲（project.yaml の anchor_businesses）に入れた業務だけがこの形になり、設定の無い案件と範囲の外の業務は今までの「機能」のシートのまま。
+"""
+import re
+
+import anchor_sheet as AS
+import design_books as DB
+import doc_layout as DL
+import function_anchor as FA
+import line_breaks as LB
+import pytest
+import visual_check as V
+import yaml
+from anchor_case import FR, project
+from openpyxl import load_workbook
+
+HEADS = ["支える作業", "誰が", "いつ", "何のために", "処理の概要", "守る原則", "決まり", "例外", "入力", "出力", "業務ルール",
+         "動かす画面・バッチ", "使うデータ", "関わる要件", "機能詳細設計書"]
+
+
+def book(root, name="受注"):
+    cat = yaml.safe_load((root / "docs/documents.yaml").read_text(encoding="utf-8"))
+    pr = yaml.safe_load((root / "project.yaml").read_text(encoding="utf-8"))["project"]
+    m = DB.Model(root, cat, pr)
+    g = next(g for g in m.businesses() if g["name"] == name)
+    d = next(x for x in cat["documents"] if x["id"] == "DOC-D03")
+    p = root / "out" / f"{name}.xlsx"
+    DB.business_book(m, g, p, f"30-設計/31-基本設計/DOC-D03_基本設計書/{name}.xlsx", "2026-12-31", "0.1", d, None, "試しの案件")
+    return p
+
+
+def sheet(p):
+    wb = load_workbook(p)
+    return wb[next(n for n in wb.sheetnames if "機能要件" in n)]
+
+
+def blocks(ws):
+    """[(機能の見出し, [(項目, [行の値…])])]。見出しの行は A〜E を結合している。頁の続きの見出しは同じ機能にまとめる。"""
+    wide = {m.min_row for m in ws.merged_cells.ranges if (m.min_col, m.max_col) == (1, 5) and m.min_row > 2}
+    out = []
+    for r in range(4, ws.max_row + 1):
+        vals = [ws.cell(r, c).value for c in range(1, 6)]
+        if r in wide:
+            if not out or out[-1][0] != vals[0]:
+                out.append((vals[0], []))
+        elif any(v is not None for v in vals):
+            if vals[0] is not None:
+                out[-1][1].append((vals[0], []))
+            out[-1][1][-1][1].append([v for v in vals[1:] if v is not None])
+    return out
+
+
+def flat(t):
+    return re.sub(r"\s", "", str(t))
+
+
+def test_見本の形で出る(tmp_path):
+    ws = sheet(book(project(tmp_path)))
+    assert re.fullmatch(r"\d\. 機能要件", ws["A1"].value)
+    assert flat(ws["A2"].value) == flat("機能ごとに、誰が・いつ・何のために行う作業かと、守る原則を示す。詳細設計と実装で迷ったら、守る原則に戻って決める。"
+                                        "処理の手順・決定表・エラーの扱いは詳細設計書にある。")
+    assert ws.page_setup.orientation == "landscape"
+    assert [ws.column_dimensions[c].width for c in "ABCDE"] == [20, 11, 54, 32, 42]
+    got = blocks(ws)
+    assert [h for h, _ in got] == ["1. 受注登録（機能一覧 No.1）", "2. 受注確定（機能一覧 No.5）", "3. 受注一覧（機能一覧 No.6）"]
+    items = dict(got[0][1])
+    assert [k for k, _ in got[0][1]] == HEADS
+    assert items["誰が"] == [["営業事務\n本社（13 名）・営業所（6 か所）"]]
+    assert items["守る原則"] == [["番号", "原則", "根拠", "確かめるシナリオ"],
+                             ["原則 1", "単価は登録のときにシステムが当てる。\n営業事務は単価を書き換えない。", "発注元の回答（契約の単価の承認）",
+                              "・契約の単価を当てる\n※ 書き換えられないことを見るテストは無い"],
+                             ["原則 2", "同じ注文を 2 件にしない。", items["守る原則"][2][2], items["守る原則"][2][3]]]
+    assert flat(items["守る原則"][2][2]) == "開発側の仮置き（発注元の回答待ち）"
+    assert flat(items["守る原則"][2][3]).startswith(flat("・同じ注文を 2 回送っても 1 件になる"))
+    assert items["決まり"] == [["番号", "内容"], ["決まり 1", "単価は契約の単価を当てる。\n手で書き換えない"], ["決まり 2", "与信の限度との比べを通す"]]
+    assert items["例外"] == [["番号", "内容"], ["例外 1", "与信の限度を超えたら保留にする"]]
+
+
+def test_見本にだけあった説明と案の印は出さない(tmp_path):
+    ws = sheet(book(project(tmp_path)))
+    text = "\n".join(str(c.value) for row in ws.iter_rows() for c in row if c.value)
+    assert "（案）" not in text and "見本" not in text
+
+
+def test_まだ選ばれていない原則は_案と出す(tmp_path):
+    ws = sheet(book(project(tmp_path, {FR: [("status: 採用\n  - {id: FN-005", "status: 案\n  - {id: FN-005")]})))
+    heads = [k for k, _ in blocks(ws)[0][1]]
+    assert "守る原則（案）" in heads and "守る原則" not in heads
+
+
+def test_原則も決まりも無い機能でも作れる(tmp_path):
+    ws = sheet(book(project(tmp_path)))
+    items = dict(blocks(ws)[2][1])   # 受注一覧
+    assert items["守る原則"] == [["（まだ決めていない）"]] and items["決まり"] == [["—"]] and items["例外"] == [["—"]]
+
+
+@pytest.mark.parametrize("businesses", [None, "[]", "[医療機関マスタ]"])
+def test_設定の無い案件と範囲の外の業務は_今までのシートのまま(tmp_path, businesses):
+    wb = load_workbook(book(project(tmp_path, None, businesses)))
+    name = next(n for n in wb.sheetnames if re.fullmatch(r"\d+\.機能", n))
+    assert not any("機能要件" in n for n in wb.sheetnames)
+    ws = wb[name]
+    text = [str(c.value) for row in ws.iter_rows() for c in row if c.value]
+    assert "使う人" in text and "守る原則" not in text and ws.page_setup.orientation == "portrait"
+
+
+def test_使う人は誰がにまとめ_今までの項目は減らない(tmp_path):
+    old = load_workbook(book(project(tmp_path / "a", None, None)))
+    ws = old[next(n for n in old.sheetnames if re.fullmatch(r"\d+\.機能", n))]
+    before = {ws.cell(r, 1).value: ws.cell(r, 2).value for r in range(5, ws.max_row + 1)}
+    after = dict(blocks(sheet(book(project(tmp_path / "b"))))[2][1])   # 受注一覧（どちらも最後のまとまり）
+    for k, v in before.items():
+        if k and k != "使う人" and v:
+            assert flat(after[k][0][0]) == flat(v), k
+    assert before["使う人"] in after["誰が"][0][0]
+
+
+def test_改行の決まりに合い_見た目の検査が鳴らない(tmp_path):
+    long = "同じデータを 2 人が同時に直したときは版を比べ、後から保存した人に知らせを出して最新の内容を見てから直させる。先に保存した人の変更は消さない"
+    p = book(project(tmp_path, {FR: [("与信の限度との比べを通す]", f"{long}]")]}))
+    ws = sheet(p)
+    rep = V.Rep(p)
+    V.check_xlsx(p, rep)
+    bad = [i for i in rep.issues if i["code"] in ("E1", "E2", "E5", "E8", "E9", "E10", "E11") and "機能要件" in i["where"]]
+    assert bad == []
+    assert DL.line_gaps(ws, p.name) == []
+    gated = V.gated_cells(ws, p.name, {(c.row, c.column): c.value for row in ws.iter_rows() for c in row if c.value is not None})
+    assert len(gated) > 50   # 改行の検査の対象に入っている（鳴らないのが、見ていないためではない）
+    for row in ws.iter_rows(min_row=4):
+        for c in row:
+            if c.value and c.alignment.wrap_text:
+                mid, missing = LB.cell_breaks(c.value, gated.get((c.row, c.column)))
+                assert not mid and not missing, (c.coordinate, c.value)
+
+
+def test_語の途中の改行を入れると_見た目の検査が鳴る(tmp_path):
+    p = book(project(tmp_path))
+    wb = load_workbook(p)
+    ws = wb[next(n for n in wb.sheetnames if "機能要件" in n)]
+    c = next(c for row in ws.iter_rows() for c in row if c.value == "与信の限度との比べを通す")
+    c.value = "与信の限\n度との比べを通す"
+    wb.save(p)
+    rep = V.Rep(p)
+    V.check_xlsx(p, rep)
+    assert any(i["code"] == "E10" and c.coordinate in i["where"] for i in rep.issues)
+
+
+def test_名前の並びは_名前の切れ目でだけ折る():
+    names = "・".join(["受注ヘッダ（作る・読む・更新）", "受注明細（作る・読む・更新）", "医療機関（読む）", "納品先（読む）", "商品（読む）", "契約単価（読む）",
+                      "標準単価（読む）", "販売許可（読む）", "利用者（読む）", "税区分（読む）", "受付記録（作る・読む・更新・消す）"])
+    got = AS.name_lines(names, 30)
+    assert "".join(got) == names and len(got) > 2 and all(LB.zen(x) <= 30 for x in got)
+    assert all(x.endswith("・") and x.count("（") == x.count("）") for x in got[:-1])
+    assert AS.name_lines("とても長い名前" * 10, 30) != ["とても長い名前" * 10]   # 1 つの名前が 1 行に入らないときは、ふつうの折り方
+
+
+def long_case(tmp_path, n):
+    rules = ", ".join(f"{i} 番目の確認として内容と残りを確かめてから確定する" for i in range(1, n + 1))
+    return sheet(book(project(tmp_path, {FR: [("[単価は契約の単価を当てる。手で書き換えない, 与信の限度との比べを通す]", f"[{rules}]")]})))
+
+
+def test_頁をまたぐ機能は_次の頁の頭に機能の見出しを繰り返す(tmp_path):
+    ws = long_case(tmp_path, 60)
+    head = "1. 受注登録（機能一覧 No.1）"
+    rows = [r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == head]
+    breaks = sorted(b.id for b in ws.row_breaks.brk)
+    assert len(rows) >= 3 and [r - 1 for r in rows[1:]] == [b for b in breaks if b + 1 in rows]   # 2 つ目からは、改頁のすぐ後
+    room = AS.page_room(ws)
+    tops = [1] + [b + 1 for b in breaks] + [ws.max_row + 1]
+    for a, b in zip(tops, tops[1:]):
+        assert sum(ws.row_dimensions[r].height or 15 for r in range(a, b)) <= room, (a, b)
+    got = dict(blocks(ws)[0][1])
+    assert [x[0] for x in got["決まり"][1:]] == [f"決まり {i}" for i in range(1, 61)]   # 欠けも重なりも無い
+
+
+def test_1_頁に入る機能は途中で切らない(tmp_path):
+    ws = sheet(book(project(tmp_path)))
+    heads = [ws.cell(r, 1).value for r in range(4, ws.max_row + 1) if re.match(r"\d+\. ", str(ws.cell(r, 1).value or ""))]
+    assert len(heads) == len(set(heads))   # 短い機能の見出しは 1 回だけ
+
+
+def test_中身は_function_anchor_の引き方から作る(tmp_path):
+    """シートに別の引き方を持たない。実装の担当が読む出力（function_anchor.py show）と、客先が読む文書が食い違わない。"""
+    root = project(tmp_path)
+    a = FA.load(root).row("FN-001")
+    got = dict(blocks(sheet(book(root)))[0][1])
+    for key, name in (("work", "支える作業"), ("who", "誰が"), ("when", "いつ"), ("why", "何のために")):
+        assert flat(got[name][0][0]) == flat("".join(a[key]))

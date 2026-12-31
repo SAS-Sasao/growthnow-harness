@@ -1,0 +1,340 @@
+"""機能要件（守る原則つき）: 誰が・いつ・何のためにを引く道具と、検査 FA1〜FA4（tools/function_anchor.py）。
+
+検査は、誤りで鳴ることと、正しい物で鳴らないことを両方見る。範囲（project.yaml の anchor_businesses）の設定が無い案件では何も出さない。
+原則の番号は、付けたら変えない・使い回さない（消した番号は principles_retired に残す）。ほかの文書が「機能の番号と原則の番号」の組で指すため。
+"""
+import re
+
+import function_anchor as FA
+import pytest
+import spec_check
+from anchor_case import BR, DEC, FEATURE, FN, FR, INQ, edit, freeze, git, project, setting
+
+P2 = "      - number: 2\n        text: 同じ注文を 2 件にしない。\n        basis: [{name: 二重の登録, inquiry: [INQ-002]}]\n        status: 採用\n"
+C2 = "      - {principle: 2, scenarios: [同じ注文を 2 回送っても 1 件になる], units: [UT-001]}\n"
+
+
+def found(root, release=None):
+    rep = spec_check.run(root, release, False)
+    return [(i["level"], i["code"], i["msg"]) for i in rep.items if i["code"].startswith("FA")]
+
+
+def msgs(root, code):
+    return [m for _, c, m in found(root) if c == code]
+
+
+def row(root, fid):
+    return FA.load(root).row(fid)
+
+
+def principle(n, text="守ること。", basis="[{name: 決め, decided_by: [DC-003]}]"):
+    return f"      - {{number: {n}, text: {text}, basis: {basis}, status: 採用}}\n"
+
+
+def check_of(n):
+    return f"      - {{principle: {n}, units: [UT-001]}}\n"
+
+
+# ---------------------------------------------------------------- 誰が・いつ・何のために
+def test_業務フローの手順と業務要件から引く(tmp_path):
+    r = row(project(tmp_path), "FN-001")
+    assert r["work"] == ["電話の注文を登録（業務「受注」の受注受付）"]
+    assert r["who"] == ["営業事務", "本社（13 名）・営業所（6 か所）"]   # 手順の担当と機能の使う人は同じ人なので 1 回だけ
+    assert r["when"] == ["「医療機関が注文する」の後、注文の経路が「電話」のとき。", "山は 9〜11 時。利用時間は平日 7 時〜22 時。",
+                         "出荷指示を送る前に、変更の連絡を受けたとき。"]
+    assert r["why"] == ["入力の誤りによる誤出荷を減らす。", "目標: 誤出荷の件数を月 5 件以下"]
+
+
+def test_システムの手順と人の手順が両方ある機能は_続けて条件をたどる(tmp_path):
+    r = row(project(tmp_path), "FN-005")
+    assert r["work"] == ["受注を確定する（業務「受注」の受注確認）", "与信の超過を承認する（業務「受注」の受注確認）"]
+    assert r["who"] == ["システム（自動）", "経理の課長"]
+    assert r["when"] == ["「電話の注文を登録」の後、「与信の限度を超えるか」が「超えない」のとき。",   # 問いの形の名前は「」で包む
+                         "「Web で注文を出す」の後、「与信の限度を超えるか」が「超えない」のとき。", "「与信の超過を承認する」の後。",
+                         "「電話の注文を登録」の後、「与信の限度を超えるか」が「超える」のとき。",
+                         "「Web で注文を出す」の後、「与信の限度を超えるか」が「超える」のとき。"]
+    assert r["why"] == ["回収できない売掛を増やさない。"]   # 目標が TBD のときは出さない
+
+
+def test_手順に出てこない機能は_いつを機能要件から引く(tmp_path):
+    root = project(tmp_path)
+    r = row(root, "FN-006")
+    assert r["when"] == ["医療機関から問合せを受けたとき。", "山は 9〜11 時。利用時間は平日 7 時〜22 時。"]
+    assert r["who"][0] == "営業事務" and r["work"] == ["業務「受注」（業務フローの手順には出てこない）"]
+    assert found(root) == []
+
+
+def test_業務要件が_2_つ以上で手順から決まらないときは_主の要件を書く(tmp_path):
+    root = project(tmp_path, {BR: [("fn: [FN-001], ref: BR-001", "fn: [FN-001]")]})
+    assert row(root, "FN-001")["why"] == []
+    assert len(msgs(root, "FA1")) == 1 and "FN-001" in msgs(root, "FA1")[0] and "main_br" in msgs(root, "FA1")[0]
+    edit(root, FR, ("br: [BR-001, BR-002]", "br: [BR-001, BR-002]\n    main_br: BR-002"))
+    assert row(root, "FN-001")["why"] == ["回収できない売掛を増やさない。"] and found(root) == []
+    edit(root, FR, ("main_br: BR-002", "main_br: BR-007"))
+    assert any("BR-007" in m and "br に無い" in m for m in msgs(root, "FA1"))
+
+
+# ---------------------------------------------------------------- 根拠の呼び方
+@pytest.mark.parametrize("basis,want", [
+    ("[{name: 単価の承認, inquiry: [INQ-001]}]", "発注元の回答（単価の承認）"),
+    ("[{name: 単価の承認, decided_by: [DC-001]}]", "発注元の回答（単価の承認）"),
+    ("[{name: 二重の登録, inquiry: [INQ-002]}]", "開発側の仮置き（発注元の回答待ち）"),
+    ("[{name: 二重の登録, decided_by: [DC-002]}]", "開発側の仮置き（発注元の回答待ち）"),
+    ("[{name: 単価の承認, inquiry: [INQ-001]}, {name: 直した後の知らせ, decided_by: [DC-002]}]",
+     "発注元の回答（単価の承認）。\n直した後の知らせは開発側の仮置き"),
+    ("[{name: 受付の番号, decided_by: [DC-003]}]", "開発側の決め（受付の番号）"),
+    ("[{name: 提案依頼書の業務の章, source: [RFP-001]}]", "発注元の文書（提案依頼書の業務の章）")])
+def test_根拠は問合せと決定の状態から呼び方を決める(tmp_path, basis, want):
+    root = project(tmp_path, {FR: [("[{name: 契約の単価の承認, inquiry: [INQ-001], decided_by: [DC-001]}]", basis)]})
+    assert row(root, "FN-001")["principles"][0]["basis"] == want
+
+
+def test_回答が反映されると_仮置きの表示が消える(tmp_path):
+    root = project(tmp_path)
+    assert row(root, "FN-001")["principles"][1]["basis"] == "開発側の仮置き（発注元の回答待ち）"
+    edit(root, INQ, ("status: 仮置き", "status: 回答済"))
+    assert row(root, "FN-001")["principles"][1]["basis"] == "発注元の回答（二重の登録）"
+
+
+def test_人が選んだ原則だけなら_chosen_になる(tmp_path):
+    root = project(tmp_path)
+    assert row(root, "FN-001")["chosen"] is True
+    edit(root, FR, (P2, P2.replace("採用", "案")))
+    assert row(root, "FN-001")["chosen"] is False
+    edit(root, FR, ("        status: 案\n", ""))   # 書いていなければ、まだ選ばれていない
+    assert row(root, "FN-001")["chosen"] is False
+
+
+# ---------------------------------------------------------------- 範囲
+def test_正しい原本では何も出ない(tmp_path):
+    root = project(tmp_path)
+    assert found(root) == [] and found(root, "spec") == []
+
+
+@pytest.mark.parametrize("businesses", [None, "[]"])
+def test_範囲の設定が無い案件では_誤りがあっても何も出さない(tmp_path, businesses):
+    root = project(tmp_path, {FR: [("number: 2", "number: 1"), ("when: [医療機関から問合せを受けたとき]", "volume: 少し")]}, businesses)
+    assert found(root) == [] and found(root, "spec") == []
+
+
+def test_範囲の外の業務の機能は見ない(tmp_path):
+    root = project(tmp_path)   # 医療機関登録（FN-004）は、いつも何のためにも引けない
+    assert found(root) == []
+    setting(root, "[受注, 医療機関マスタ]")
+    assert {re.search(r"FN-\d+", m).group() for m in msgs(root, "FA1")} == {"FN-004"}
+
+
+@pytest.mark.parametrize("businesses,word", [("[受注, 受註]", "受註"), ("受注", "並び")])
+def test_範囲の業務の名前の書き誤りは止める(tmp_path, businesses, word):
+    root = project(tmp_path, None, businesses)
+    assert any(word in m for m in msgs(root, "FA1"))
+    assert ("error", "FA1") in {(lv, c) for lv, c, _ in found(root, "spec")}
+
+
+# ---------------------------------------------------------------- FA1
+def test_いつが引けず書いてもいない機能は_設計の凍結で止める(tmp_path):
+    root = project(tmp_path, {FR: [(", when: [医療機関から問合せを受けたとき]", "")]})
+    (m,) = msgs(root, "FA1")
+    assert "FN-006" in m and "いつ" in m and "when" in m
+    assert [lv for lv, _, _ in found(root)] == ["warn"] and [lv for lv, _, _ in found(root, "spec")] == ["error"]
+
+
+def test_誰がと何のためにが無いときも出す(tmp_path):
+    root = project(tmp_path, {FR: [("br: [BR-001], roles: [営業事務], description: 受注を探す", "br: [BR-001], description: 受注を探す")],
+                              BR: [("    purpose: 入力の誤りによる誤出荷を減らす\n", "")]})
+    got = msgs(root, "FA1")
+    assert any("FN-006" in m and "誰が" in m and "何のために" in m for m in got)
+    assert any("FN-001" in m and "何のために" in m and "誰が" not in m for m in got)
+
+
+# ---------------------------------------------------------------- FA2: 件数・番号・根拠
+@pytest.mark.parametrize("n,bad", [(0, False), (5, False), (6, True)])
+def test_原則は_5_つまで(tmp_path, n, bad):
+    root = project(tmp_path)
+    t = (root / FR).read_text(encoding="utf-8")
+    a, b = t.index("    principles:\n"), t.index("  - {id: FN-005")
+    (root / FR).write_text(t[:a] + ("    principles:\n" + "".join(principle(i) for i in range(1, n + 1)) if n else "") + t[b:], encoding="utf-8")
+    t = (root / FN).read_text(encoding="utf-8")
+    a, b = t.index("    principle_checks:\n"), t.index("  - {id: FN-005")
+    (root / FN).write_text(t[:a] + ("    principle_checks:\n" + "".join(check_of(i) for i in range(1, n + 1)) if n else "") + t[b:], encoding="utf-8")
+    assert len(row(root, "FN-001")["principles"]) == n
+    got = found(root, "spec")
+    assert [(lv, c) for lv, c, _ in got] == ([("error", "FA2")] if bad else [])
+    assert not bad or "5" in got[0][2]
+
+
+@pytest.mark.parametrize("pairs,word", [
+    ([("number: 2", "number: 1")], "重な"),
+    ([("number: 2", "number: 3")], "2 が無い"),                      # 番号の欠け（消した記録も無い）
+    ([("number: 2", "number: 二")], "1 からの数"),
+    ([("      - number: 2\n        text", "      - text")], "1 からの数"),
+    ([("[{name: 二重の登録, inquiry: [INQ-002]}]", "[]")], "根拠"),
+    ([("[{name: 二重の登録, inquiry: [INQ-002]}]", "[{name: 二重の登録}]")], "根拠"),   # 名前だけでは、だれの決めかをたどれない
+    ([("text: 同じ注文を 2 件にしない。", "text: ''")], "文"),
+    ([("status: 採用\n  - {id: FN-005", "status: 承認\n  - {id: FN-005")], "status")])
+def test_原則の番号と根拠の誤りは_設計の凍結で止める(tmp_path, pairs, word):
+    root = project(tmp_path, {FR: pairs})
+    got = [m for m in msgs(root, "FA2")]
+    assert got and any(word in m and "FN-001" in m for m in got), got
+    assert ("error", "FA2") in {(lv, c) for lv, c, _ in found(root, "spec")}
+
+
+def test_消した原則は欠番にし_ほかを詰めない(tmp_path):
+    root = project(tmp_path)
+    one = re.search(r"      - number: 1\n(?:        .*\n)+", (root / FR).read_text(encoding="utf-8")).group()
+    edit(root, FR, (one, ""), ("    principles:\n", "    principles_retired: [{number: 1, reason: 単価の決めが契約の側に移った}]\n    principles:\n"))
+    edit(root, FN, ("      - {principle: 1, scenarios: [契約の単価を当てる], gap: 書き換えられないことを見るテストは無い}\n", ""))
+    assert found(root) == []
+    assert [p["label"] for p in row(root, "FN-001")["principles"]] == ["原則 2"]   # 番号は残る
+
+
+@pytest.mark.parametrize("retired,word", [
+    ("[{number: 2, reason: やめた}]", "使い回"),              # 欠番の番号を、生きている原則が使っている
+    ("[{number: 3}]", "理由"), ("[{reason: やめた}]", "1 からの数")])
+def test_欠番の記録の誤り(tmp_path, retired, word):
+    root = project(tmp_path, {FR: [("    principles:\n", f"    principles_retired: {retired}\n    principles:\n")]})
+    assert any(word in m for m in msgs(root, "FA2"))
+
+
+def test_並べ替えても番号は残り_検査も鳴らない(tmp_path):
+    root = project(tmp_path)
+    freeze(root)
+    edit(root, FR, (P2, ""), ("    principles:\n", "    principles:\n" + P2))
+    assert found(root) == [] and [p["label"] for p in row(root, "FN-001")["principles"]] == ["原則 2", "原則 1"]
+
+
+def test_前の版と比べて_いちばん後ろの番号を黙って消したら出す(tmp_path):
+    """今の原本だけでは、いちばん大きい番号を消したことが分からない（1 から続いて見える）。凍結の版と比べる。"""
+    root = project(tmp_path)
+    freeze(root)
+    edit(root, FR, (P2, ""))
+    edit(root, FN, (C2, ""))
+    (m,) = msgs(root, "FA2")
+    assert "FN-001" in m and "原則 2" in m and "principles_retired" in m
+    edit(root, FR, ("    principles:\n", "    principles_retired: [{number: 2, reason: 別の機能に移した}]\n    principles:\n"))
+    assert found(root) == []
+
+
+def test_前の版と比べて_番号の付け替えと使い回しを出す(tmp_path):
+    root = project(tmp_path)
+    freeze(root)
+    edit(root, FR, ("number: 1", "number: 9"), ("number: 2", "number: 1"), ("number: 9", "number: 2"))
+    edit(root, FN, ("principle: 1", "principle: 9"), ("principle: 2", "principle: 1"), ("principle: 9", "principle: 2"))
+    assert any("付け替え" in m for m in msgs(root, "FA2"))
+
+
+def test_前の版で欠番にした番号は_記録を消しても使い回せない(tmp_path):
+    root = project(tmp_path, {FR: [(P2, ""), ("    principles:\n", "    principles_retired: [{number: 2, reason: やめた}]\n    principles:\n")],
+                              FN: [(C2, "")]})
+    freeze(root)
+    assert found(root) == []
+    edit(root, FR, ("    principles_retired: [{number: 2, reason: やめた}]\n", ""), ("    principles:\n", "    principles:\n" + P2))
+    edit(root, FN, ("    principle_checks:\n", "    principle_checks:\n" + C2))
+    assert any("使い回" in m for m in msgs(root, "FA2"))
+
+
+def test_文だけを直しても_番号の検査は鳴らない(tmp_path):
+    root = project(tmp_path)
+    freeze(root)
+    edit(root, FR, ("同じ注文を 2 件にしない。", "同じ注文を二重に登録しない。"))
+    assert found(root) == []
+
+
+# ---------------------------------------------------------------- FA3: 確かめ方
+@pytest.mark.parametrize("pairs,word", [
+    ([(C2, "")], "原則 2"),                                                           # 確かめ方の行が無い
+    ([("scenarios: [同じ注文を 2 回送っても 1 件になる], units: [UT-001]", "gap: まだ無い")], "原則 2"),   # 無いと書いただけ
+    ([("同じ注文を 2 回送っても 1 件になる]", "同じ注文を 3 回送っても 1 件になる]")], "同じ注文を 3 回送っても 1 件になる"),
+    ([("UT-001", "UT-999")], "UT-999"),
+    ([("principle: 2", "principle: 7")], "原則 7")])
+def test_確かめ方の無い原則と_実在しないテストは_設計の凍結で止める(tmp_path, pairs, word):
+    root = project(tmp_path, {FN: pairs})
+    assert any(word in m and "FN-001" in m for m in msgs(root, "FA3")), found(root)
+    assert ("error", "FA3") in {(lv, c) for lv, c, _ in found(root, "spec")}
+
+
+def test_シナリオの名前が変わったら_実在しないと出る(tmp_path):
+    root = project(tmp_path)
+    edit(root, FEATURE, ("シナリオ: 契約の単価を当てる", "シナリオ: 契約単価を当てる"))
+    assert any("契約の単価を当てる" in m for m in msgs(root, "FA3"))
+
+
+# ---------------------------------------------------------------- FA4: 凍結の後の変更
+def changed(root, **kw):
+    return [(c["fn"], c["item"]) for c in FA.changes(root, **kw)["items"]]
+
+
+def test_凍結の後に_目的と原則と決まりが変わったら出す(tmp_path):
+    root = project(tmp_path)
+    freeze(root)
+    assert changed(root) == []
+    edit(root, BR, ("purpose: 回収できない売掛を増やさない", "purpose: 与信の審査を早くする"))
+    edit(root, FR, ("同じ注文を 2 件にしない。", "同じ注文は 1 件にまとめる。"), ("与信の限度との比べを通す]", "与信の残りとの比べを通す]"))
+    assert changed(root) == [("FN-001", "守る原則"), ("FN-001", "決まり"), ("FN-005", "何のために")]
+    got = {c["item"]: c for c in FA.changes(root)["items"] if c["fn"] == "FN-001"}
+    assert got["守る原則"]["was"] == ["原則 2: 同じ注文を 2 件にしない。"] and got["守る原則"]["now"] == ["原則 2: 同じ注文は 1 件にまとめる。"]
+    assert changed(root, fns=["FN-005"]) == [("FN-005", "何のために")]
+
+
+def test_注記だけ_言い換えだけ_並べ替えだけの変更では出さない(tmp_path):
+    root = project(tmp_path)
+    freeze(root)
+    edit(root, INQ, ("status: 仮置き", "status: 回答済"))
+    edit(root, FR, ("status: 採用", "status: 案"), ("与信の限度との比べを通す]", "掛けの上限との比べを通す]"))
+    (root / "docs/00-project/renames.yaml").write_text("state_values: [{old: 与信の限度, new: 掛けの上限}]\n", encoding="utf-8")
+    edit(root, FR, ("与信の限度を超えたら保留にする", "掛けの上限を超えたら保留にする"))
+    edit(root, FR, ("[単価は契約の単価を当てる。手で書き換えない, 掛けの上限との比べを通す]", "[掛けの上限との比べを通す, 単価は契約の単価を当てる。手で書き換えない]"))
+    assert changed(root) == []
+
+
+def test_今の凍結の版に範囲の設定が無ければ_比べない(tmp_path):
+    """範囲の設定を入れる前に凍結した版との差では鳴らさない。次の凍結から効く。"""
+    root = project(tmp_path, None, None)
+    freeze(root, "spec/v2")
+    setting(root, "[受注]")
+    edit(root, FR, ("与信の限度との比べを通す]", "与信の残りとの比べを通す]"))
+    res = FA.changes(root)
+    assert res["items"] == [] and res["tag"] == "spec/v2" and "次の凍結" in res["note"]
+    freeze(root, "spec/v10")   # 版の番号は数として比べる
+    edit(root, FR, ("与信の残りとの比べを通す]", "与信の限度との比べを通す]"))
+    assert FA.changes(root)["tag"] == "spec/v10" and changed(root) == [("FN-001", "決まり")]
+
+
+def test_凍結の版が無ければ比べない(tmp_path):
+    root = project(tmp_path)
+    assert FA.changes(root)["items"] == []
+    git(root, "init", "-q")
+    assert FA.changes(root)["items"] == [] and FA.changes(root)["tag"] is None
+
+
+# ---------------------------------------------------------------- 実装の担当が読む出力
+def test_凍結した版の機能要件を_作業中の変更に関わらず読める(tmp_path, capsys):
+    root = project(tmp_path)
+    freeze(root)
+    edit(root, FR, ("同じ注文を 2 件にしない。", "作業中の書き換え。"))
+    assert FA.main(["show", "FN-001", "--root", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert "spec/v1" in out and "同じ注文を 2 件にしない。" in out and "作業中の書き換え" not in out
+    for t in ("誰が", "いつ", "何のために", "原則 1", "決まり 2", "例外 1", "契約の単価を当てる", "UT-001", "開発側の仮置き（発注元の回答待ち）"):
+        assert t in out, t
+    assert FA.main(["show", "--feature", "main/order", "--ref", "作業ツリー", "--root", str(root)]) == 0   # feature のタグの機能を全部
+    assert "作業中の書き換え。" in capsys.readouterr().out
+    assert FA.main(["show", "FN-999", "--root", str(root)]) == 2
+
+
+def test_差の出力は_知らせるだけで止めない(tmp_path, capsys):
+    root = project(tmp_path)
+    freeze(root)
+    edit(root, FR, ("同じ注文を 2 件にしない。", "同じ注文は 1 件にまとめる。"))
+    assert FA.main(["diff", "--feature", "main/order", "--root", str(root)]) == 0
+    out = capsys.readouterr().out
+    assert "FA4" in out and "FN-001" in out and "同じ注文は 1 件にまとめる。" in out
+    assert FA.main(["diff", "FN-006", "--root", str(root)]) == 0
+    assert "変わっていない" in capsys.readouterr().out
+
+
+def test_決定の参照は台帳にある物だけ(tmp_path):
+    """根拠の ID は、ほかの参照と同じ検査（Y3: 実在しない ID）に掛かる。"""
+    root = project(tmp_path, {FR: [("decided_by: [DC-001]", "decided_by: [DC-099]")]})
+    assert any(i["code"] == "Y3" and "DC-099" in i["msg"] for i in spec_check.run(root, None, False).items)
+    assert (root / DEC).exists()

@@ -204,3 +204,18 @@ def test_概要の足し忘れは検査が知らせる(tmp_path):
     gaps = SC.inquiry_summary_gaps(INQUIRIES["items"])
     assert gaps == ["INQ-004"]                                     # 社内のみの行は見ない
     assert SC.inquiry_summary_gaps([{**r, "summary": "x"} for r in INQUIRIES["items"]]) == []
+
+
+def test_業務ごとの本と_業務の一覧にも_社内のみの問合せを出さない(tmp_path):
+    """社内のみの問合せが業務にも機能にもひも付いていても、設計の本（Excel の行）と業務の一覧の頁のどちらにも、番号も概要も出ない。"""
+    business = copy.deepcopy(BUSINESS)
+    business["processes"][0]["inquiry"] = ["INQ-002", "INQ-900"]
+    root = _root(tmp_path)
+    (root / "docs/01-requirements/02-business/business-requirements.yaml").write_text(
+        yaml.safe_dump(business, allow_unicode=True), encoding="utf-8")
+    m = DB.Model(root)
+    g = {"id": "BP-05", "bp": "BP-05", "name": "締め・請求", "functions": ["FN-025"], "screens": ["SC-12"],
+         "reports": [], "batches": [], "interfaces": []}
+    for items in (OR.design_items(m, g, {}, []), OR.business_list_items(m, [g], "1. 業務の一覧")):
+        text = repr(items)
+        assert "INQ-002" in text and "INQ-900" not in text and "社内だけの概要" not in text

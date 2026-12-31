@@ -1046,21 +1046,38 @@ def test_範囲つきの凍結の版に欄が無ければ_記録の指紋が同�
     assert kinds == {"FN-001": "中身"} and n
 
 
-@pytest.mark.parametrize("value", ["5", "abc", "{a: b}", "[abc, null, 3]"], ids=["数", "文字", "辞書", "行が辞書でない"])
-def test_欄の指紋の記録の書き方が崩れていても_落ちず_読める行だけを残す(tmp_path, value):
-    """人が記録を手で直して、added を行の並びでない形にしたとき。"""
+def _no(row_key):
+    """1 行目の row_key の欄を消した added。"""
+    return lambda rows: [{k: v for k, v in rows[0].items() if k != row_key}] + rows[1:]
+
+
+@pytest.mark.parametrize("broken", [
+    lambda rows: 5, lambda rows: "abc", lambda rows: rows[0], lambda rows: None, lambda rows: rows + ["abc"],
+    _no("origin"), _no("file"), _no("field"), _no("fingerprint"), lambda rows: [rows[0] | {"origin": ""}] + rows[1:],
+    lambda rows: [rows[0] | {"origin": ["FN-001"]}] + rows[1:]],
+    ids=["数", "文字", "辞書", "空", "行が文字", "origin が無い", "file が無い", "field が無い", "fingerprint が無い", "origin が空", "origin が並び"])
+def test_欄の指紋の記録が崩れていたら_所を言って止め_記録を書かない(tmp_path, broken, capsys, monkeypatch):
+    """人が記録を手で直して added を崩したとき。読み飛ばすと、記録した後に変えた原則が「足しただけ」に見え、
+    その回の --record が変えた後の文の指紋を書くので、次の回からも要確認にならない。"""
     root, _ = recorded_with_fields(tmp_path)
-    good = impact._ledger(root)["added"]
     ledger = root / impact.REVIEWS
-    ledger.write_text(f"items: []\nadded: {value}\n", encoding="utf-8")
-    for stage in AFTER:
-        assert impacts(root, None, stage, record=True) == ({"FN-001": impact.ADDED}, 0), stage
-    assert impact._ledger(root)["added"] == good
+    good = impact._ledger(root)["added"]
     edit(root, FR, FLIP)
     pair = impact.run_stage(root, "設計", None, None, record=True)["pairs"][0]
-    ledger.write_text(ledger.read_text(encoding="utf-8").split("added:")[0] + f"added: {value}\n", encoding="utf-8")
-    impact.confirm(root, pair["id"], "確かめた人", "直した")
-    assert "added" not in impact._ledger(root)   # 確かめる操作も、読めない行を書き戻さない
+    items = impact._ledger(root)["items"]
+    ledger.write_text(impact.yaml.safe_dump({"items": items, "added": broken(good)}, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    before = ledger.read_bytes()
+    for stage in AFTER:
+        for record in (False, True):
+            with pytest.raises(ValueError, match=r"impact-reviews\.yaml の added"):
+                impact.run_stage(root, stage, None, None, record=record)
+    with pytest.raises(ValueError, match=r"impact-reviews\.yaml の added"):
+        impact.confirm(root, pair["id"], "確かめた人", "直した")
+    monkeypatch.setattr("sys.argv", ["impact.py", "--root", str(root), "--stage", "設計", "--record"])
+    assert impact.main() == 2 and "added" in capsys.readouterr().err   # 道具として回しても、落ちずに文で止まる
+    assert ledger.read_bytes() == before
+    impact._write_ledger(root, items, good)   # 正しい行に戻せば、変えた原則が要確認になる
+    assert impacts(root, None, "設計")[1]
 
 
 @pytest.mark.parametrize("first", [0, 1])

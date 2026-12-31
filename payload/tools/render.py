@@ -3027,6 +3027,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
         slide_plan, slide_revs, slide_by, slide_res = [], {}, {}, {}
         LINKS.start(f"{stem}.html")   # 冊ごとに、前の冊が残した番号と名前を引き継がない（作る順で中身が変わらない）
         see_sources(views.get(d["id"], srcs), root)
+        diagrams.set_people(base_data)   # 図の道具の ID の名前の表。環境一覧のように、自分では用意しない冊がある
         _, status_, tag_ = doc_version(root, d, rels)
         if tag_ and rels:   # 2 版目からの版に、改版の記録（種別・承認者）の欠けや食い違いがあれば黙らず出す
             warnings += [f"{d['id']}: {m}" for m in REV.doc_problems(root, rev_recs, tag_.split("/")[0], int(re.findall(r"\d+", tag_)[0]),
@@ -3281,6 +3282,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             prels = parts.get((d["id"], str(p["part"])), [])
             rows.append((d, f'{p["part"]}. {p["name"]}', prels, files))
     see_sources(srcs, root)
+    diagrams.set_people(base_data)
     if review_doc is not None and review_doc.get("status") != "廃止":
         # 要件定義・基本設計の成果物ごとの空の雛形を、無いときだけ作る（tools/review_sheet.py。実際の台帳は共有の場で客先と回し、
         # 落とした台帳は review_sheet.py import で取り込む）。置き場所は名前が _ で始まるフォルダ（作り直しで消さず、--check で比べず、

@@ -20,7 +20,7 @@
 
 検査（spec_check が呼ぶ。範囲に入れた業務だけ）
   FA1 誰が・いつ・何のためにが、引けず書いてもいない / 範囲に書いた業務が無い
-  FA2 原則が 6 つ以上・番号の重なりと欠け・根拠が無い / 前の版（最新の spec/vN と origin/main）と比べた番号の付け替え・使い回し・黙った削除
+  FA2 原則が 6 つ以上・番号の重なりと欠け・根拠が無い / 前の版（最新の spec/vN と origin/main。今の枝との分かれ目で読む）と比べた番号の付け替え・使い回し・黙った削除
   FA3 確かめ方の無い原則・実在しないシナリオや UT・無い原則を指す行
   FA4 凍結の後に、目的・原則・決まりが変わった・範囲の機能を足した・消した（diff だけが出す。注記と名前の対応表の言い換えは数えない）。
       凍結した版の project.yaml に範囲の設定があるときだけ比べる（設定を入れた後の、次の凍結から効く）
@@ -297,10 +297,12 @@ def _numbers(fr: dict) -> tuple[dict[int, str], set[int]]:
 
 
 def _before(root: pathlib.Path, rel: str) -> list[tuple[str, dict[str, dict]]]:
-    """番号を比べる前の版: [(呼び名, {機能: 行})]。最新の凍結の版と origin/main（どちらも無ければ空）。"""
+    """番号を比べる前の版: [(呼び名, {機能: 行})]。最新の凍結の版と origin/main（どちらも無ければ空）。
+    どちらも、今の枝との分かれ目（merge-base）で読む。先端で読むと、取り込みの遅れた枝で、後から入った原則が消えたように見える。"""
     out = []
     for ref in (frozen_tag(root), "origin/main"):
-        text = _at(root, ref, rel) if ref else ""
+        fork = impact.git(root, "merge-base", "HEAD", ref).stdout.strip() or ref if ref else ""   # 浅く取った所では分かれ目が分からないので先端で読む
+        text = _at(root, fork, rel) if fork else ""
         try:
             doc = yaml.safe_load(text) if text else None
         except yaml.YAMLError:

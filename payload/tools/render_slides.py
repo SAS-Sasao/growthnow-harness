@@ -1376,6 +1376,11 @@ def split_tall_row(row, ws, pt, avail) -> list[list]:
     if row_height(row, ws, pt) <= avail:
         return [row]
     lines = lambda v, k: est_lines(LB.maru_if_sentence(v), max(ws[k] - Inches(0.14), Inches(0.3)), pt)  # noqa: E731
+    over = [k for k, v in enumerate(row) if isinstance(v, str) and row_height([v if i == k else "" for i in range(len(row))], ws, pt) > avail]
+    if len(over) > 1:   # 1 枚に入らない升が 2 列以上: 列ごとに分けて、同じ順の行に並べる
+        cut = {j: split_tall_row(["" if k in over and k != j else c for k, c in enumerate(row)], ws, pt, avail) for j in over}
+        base = max(cut.values(), key=len)
+        return [[(cut[k][i][k] if i < len(cut[k]) else "") if k in over else c for k, c in enumerate(r)] for i, r in enumerate(base)]
     j = max(range(len(row)), key=lambda k: lines(row[k], k) if isinstance(row[k], str) else 0)
     rest = [c if k == j or not isinstance(c, str) or lines(c, k) <= 3 else "" for k, c in enumerate(row)]
     if j and isinstance(rest[0], str) and rest[0]:

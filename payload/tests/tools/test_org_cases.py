@@ -1,7 +1,7 @@
 """体制図を 24 通りの原本で作り、図形の座標と文字を計算で確かめる（見本の形の外: 名前がある・社外が多い・組が多い・両側にまたがる組など）。
 
 決め: 決裁者・窓口・PM の名前はどの出し方でも 1 枚目に出る。名前のある人に「名前は未確認」と出さない。入らないときは担当の組を人数にし、
-部署を次の枚の表へ送り、それでも入らなければ「ほか N 組（次の枚）」「ほか N 社（次の枚）」にまとめる。字は下げず、語の途中で折らない。"""
+部署を次の枚の表へ送り、それでも入らなければ「ほか N 組（次の枚）」「ほか N 人（次の枚）」にまとめる。字は下げず、語の途中で折らない。"""
 import re
 from pathlib import Path
 
@@ -303,14 +303,14 @@ def test_決裁者と_PM_の名前は_1_枚目にあり_1_枚目と表の人は�
 
 
 @pytest.mark.parametrize("case", list(CASES))
-def test_まとめた箱の_N_はまとめた組と社の数(tmp_path, case):
+def test_まとめた箱の_N_はまとめた組の数と社外の人の数(tmp_path, case):
     c = make(case)
     _, prs = deck(tmp_path, c)
     first = prs.slides[0]
     chart = org_layout.org_chart(c.items, c.team, c.meet)
     frames = _frames(first)
     wants = [(side, sum(len(row) for row in levels), "組") for side, levels in chart["sides"]]
-    wants += [(side, len(bs), "社") for side, bs in chart["ext"]]
+    wants += [(side, len(bs), "人") for side, bs in chart["ext"]]
     for side, total, unit in wants:
         inside = [b for b in boxes_of(first) if _inside(b, frames[side])]
         more = [text_of(b) for b in inside if text_of(b).startswith("ほか ")]
@@ -321,8 +321,8 @@ def test_まとめた箱の_N_はまとめた組と社の数(tmp_path, case):
         assert any(s.shapes.title.text.startswith("体制: 組ごとの名前と部署") for s in prs.slides)
 
 
-def test_組が多いとき社が多いときは_ほか_N_組と社にまとめる(tmp_path):
-    for case, unit in (("teams14", "組"), ("ext5_plus3", "社")):
+def test_組が多いとき社外が多いときは_ほか_N_組と人にまとめる(tmp_path):
+    for case, unit in (("teams14", "組"), ("ext5_plus3", "人")):
         _, prs = deck(tmp_path, make(case), case)
         assert re.search(rf"ほか \d+ {unit}（次の枚）", page_text(prs.slides[0])), (case, page_text(prs.slides[0]))
 
@@ -361,12 +361,12 @@ def test_会議の線と出るの文は_その会議体の出席者どうしだ�
 def test_組に入っていない発注元と開発側の人は_注記と次の枚の表に出す(tmp_path):
     c = make("not_in_team")
     _, prs = deck(tmp_path, c)
-    assert "組に入っていない人: 2 人" in page_text(prs.slides[0])
+    assert "組に入っていない役割: 2 つ" in page_text(prs.slides[0])
     cells = cells_of(prs)
     assert nm(6) in cells and nm(7) in cells, cells
     html = figure(c)
     plain = re.sub(r"<[^>]+>", "", html)
-    assert "組に入っていない人: 2 人" in plain and nm(6) in plain and nm(7) in plain
+    assert "組に入っていない役割: 2 つ" in plain and nm(6) in plain and nm(7) in plain
     assert "発注元（3）" in plain and "開発側（2）" in plain, plain[:400]
 
 
@@ -464,7 +464,7 @@ def test_reports_to_は体制図の線に使わないと決まりの文に書く
         assert any("体制図の線には使わない" in ln for ln in lines), (rel, lines)
 
 
-def test_組に入っていない人の注記は_今ある注記の行に続けて_図を縮めない(tmp_path):
+def test_組に入っていない役割の注記は_今ある注記の行に続けて_図を縮めない(tmp_path):
     def build(extra: bool) -> Case:
         c = Case()
         c.pt("発注元", "経営層・決裁者", "経営層", count=1)
@@ -486,5 +486,5 @@ def test_組に入っていない人の注記は_今ある注記の行に続け�
 
     _, plain = deck(tmp_path, build(False), "plain")
     _, noted = deck(tmp_path, build(True), "noted")
-    assert "組に入っていない人: 1 人" in page_text(noted.slides[0])
+    assert "組に入っていない役割: 1 つ" in page_text(noted.slides[0])
     assert shapes(noted) == shapes(plain)

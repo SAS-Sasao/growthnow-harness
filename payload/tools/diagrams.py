@@ -2247,7 +2247,7 @@ def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> st
         notes.append("普段の流れは記載が無く、状態の並びと遷移から推した")
     first = m["processes"][0]["id"]
     names = [b["state"] for b in sh["boxes"]]
-    n = sum(ln["count"] for ln in sh["lines"])
+    n = sum(bool(ln["count"] or ln.get("arrival")) for ln in sh["lines"])    # この図に描いた遷移の数
     return f.wrap(W_, H_ + 26, f"{STF.heading(m, sh)}。{STF.lead(m, sh)}" + ("段階は " if sh["kind"] == "overview" else "状態は ") + "、".join(names)
                   + (f"。遷移は {n} 本" if n else "") + "。", purpose=purpose, detail=detail, notes=[x for x in notes if x],
                   fig_id=f"fig-states-{first}" + ("" if sh["kind"] in ("whole", "overview") else f"-{sh['name'].split()[-1]}"))

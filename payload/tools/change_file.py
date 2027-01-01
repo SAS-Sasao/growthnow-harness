@@ -320,8 +320,8 @@ def _rivals(root: pathlib.Path, cid: str, doc: dict, book: dict[str, REC.Case], 
         version = s((k.row or {}).get("fixed_version"))
         if version and (_ref(root, version) or not version_of(version)) or cid in map(s, _list(k.doc.get("withdraws"))) or other in map(s, _list(doc.get("withdraws"))):
             continue
-        hit = [i for i, c in enumerate(_dicts(doc.get("changes")), 1)
-               if any(_clash(c, o, src) and state(o, src.now(o)) != AFTER for o in _dicts(k.doc.get("changes")))]
+        hit = [i for i, c in enumerate(_dicts(doc.get("changes")), 1) if state(c, src.now(c)) != AFTER
+               and any(_clash(c, o, src) and state(o, src.now(o)) != AFTER for o in _dicts(k.doc.get("changes")))]
         if hit:
             out[other] = hit
     return out
@@ -370,7 +370,8 @@ def _leaks(doc: dict, src: Source, olds: list[Source], approved: list[dict]) -> 
         new = _flat(c.get("after"))
         if len(new) < MIN_TEXT or new in granted:
             continue
-        out += [f"変更 {i} の後の文に似た文が、{fid}「{src.name(fid)}」の {f} にある（「{x}」）" for fid, f, x in fresh if _alike(x, c)]
+        lost = (src.id_of(c), s(c.get("field"))) if state(c, src.now(c)) == NEITHER else None      # 直す先の欄の言い換えは、CH10 が言う
+        out += [f"変更 {i} の後の文に似た文が、{fid}「{src.name(fid)}」の {f} にある（「{x}」）" for fid, f, x in fresh if (fid, f) != lost and _alike(x, c)]
         out += [f"変更 {i} の後の文が、{rel} に出ている" for rel, text in sorted(src.flat().items())
                 if new in text and olds and not all(new in old.flat().get(rel, "") for old in olds)]
     return out

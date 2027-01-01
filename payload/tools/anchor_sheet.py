@@ -124,6 +124,30 @@ def _pages(rows: list[dict], first: float, room: float, repeat: bool = False) ->
     return out
 
 
+def _whole(rows: list[dict], first: float, room: float) -> list[list[dict]]:
+    """節の途中で頁を分けない分け方。残りに入らない節は、次の頁の頭から始める。1 頁より長い節だけは、その場から行の間で分ける。"""
+    groups: list[list[dict]] = []
+    for x in rows:
+        if x["label"] is not None or not groups:
+            groups.append([])
+        groups[-1].append(x)
+    out, left = [[]], first
+    for g in groups:
+        high = sum(x["height"] for x in g)
+        if high > room:
+            head, *more = _pages(g, left if out[-1] else first, room)
+            out[-1] += head
+            out += more
+            left = room - sum(x["height"] for x in out[-1]) if more else left - high
+            continue
+        if high > left and out[-1]:
+            out.append([])
+            left = room
+        out[-1] += g
+        left -= high
+    return out
+
+
 def _head_pt(size: float) -> float:
     """表の頭の行（機能の名前など）の高さ。"""
     return DL.row_height_pt(1, size) + DL.HEAD_PAD_PT - DL.PAD_PT
@@ -145,15 +169,15 @@ def _sheet(bk: DB.Book, name: str, lead: str, kind: str) -> tuple:
     return ws, float(ST.excel_fonts()[0].sz), room, room - sum(ws.row_dimensions[i].height for i in (1, 2, 3))
 
 
-def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, kind: str, repeat: bool = False) -> tuple[int, float, list]:
-    """_measure の行を r 行目から書く。頁をまたぐときは、次の頁の頭に title を繰り返す: (次の行, 頁に残る高さ, リンクの行)。"""
+def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, kind: str, repeat: bool = False, whole: bool = False) -> tuple[int, float, list]:
+    """_measure の行を r 行目から書く。頁をまたぐときは、次の頁の頭に title を繰り返す: (次の行, 頁に残る高さ, リンクの行)。whole は、節の途中で頁を分けない（_whole）。"""
     from openpyxl.styles import Border, Font, Side
     from openpyxl.worksheet.pagebreak import Break
     cols, head_pt = len(DL.SHEET_WIDTHS[kind]), _head_pt(float(ST.excel_fonts()[0].sz))
     line, soft = (Side(style="thin", color=ST.line_color(kind, k)) for k in ("frame", "row"))
     top, heads, subs, spans, links = r, [], [], [], []   # spans: 頁の中で同じ項目が続く行 [始め, 終わり, 項目の始めの頁か]
     label = None
-    for i, page in enumerate(_pages(rows, left - head_pt, room - head_pt, repeat)):
+    for i, page in enumerate(_whole(rows, left - head_pt, room - head_pt) if whole else _pages(rows, left - head_pt, room - head_pt, repeat)):
         if i:
             ws.row_breaks.append(Break(id=r - 1))
             left = room
@@ -198,14 +222,15 @@ def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, k
 
 
 def add_table(bk: DB.Book, name: str, lead: str, title: str, groups: list, kind: str, right: dict[str, tuple] | None = None):
-    """項目ごとの表を 1 枚のシートに書く（groups は _groups と同じ形）。right は {項目: 右に寄せる列}（金額）。返すのはシート。"""
+    """項目ごとの表を 1 枚のシートに書く（groups は _groups と同じ形）。節の途中では頁を分けない。right は {項目: 右に寄せる列}（金額）。返すのはシート。"""
     from openpyxl.styles import Alignment
     ws, size, room, left = _sheet(bk, name, lead, kind)
-    last = _write(ws, _measure(ws, groups, size, kind), title, 4, left, room, kind)[0] - 1
+    last = _write(ws, _measure(ws, groups, size, kind), title, 4, left, room, kind, whole=True)[0] - 1
     now = ()
     for r in range(5, last + 1):
-        now = (right or {}).get(label, ()) if (label := ws.cell(row=r, column=1).value) else now
-        for c in now:
+        label = ws.cell(row=r, column=1).value
+        now = (right or {}).get(label, ()) if label and label != title else now
+        for c in now if label != title else ():
             cell = ws.cell(row=r, column=c)
             cell.alignment = Alignment(wrap_text=True, vertical=cell.alignment.vertical, horizontal="right", indent=1)
     return ws

@@ -529,8 +529,8 @@ def move_rows(root: pathlib.Path, rid: str) -> list[list[str]]:
 
 
 def _stirred(rows: list[list[str]]) -> list[str]:
-    """理由が要る、動いた行の名前。"""
-    return [x[0] for x in rows if not x[3].startswith(SAME)]
+    """動いた行の名前（差の理由が要る）。"""
+    return [x[0] for x in rows if x[1] != x[2] and not x[3].startswith(SAME)]
 
 
 def _before(root: pathlib.Path, r: dict) -> dict:
@@ -541,12 +541,14 @@ def _before(root: pathlib.Path, r: dict) -> dict:
 
 
 def diff_of(root: pathlib.Path, rid: str) -> dict[str, list[list[str]]]:
+    """前の版との差（compare に、作業の動きを足した物）。"""
     r = review(root, rid)
-    return compare(copy_of(root, _before(root, r).get("version")), copy_of(root, r.get("version")), r)
+    d = compare(copy_of(root, _before(root, r).get("version")), copy_of(root, r.get("version")), r)
+    return {**d, "日程": d["日程"] + move_rows(root, rid)}
 
 
 def _moved(rows: list[list[str]]) -> bool:
-    return any(x[1] != x[2] for x in rows)
+    return bool(_stirred(rows))
 
 
 def changed_parts(root: pathlib.Path, rid: str) -> list[str]:
@@ -1038,8 +1040,7 @@ def _check_rows(root: pathlib.Path) -> list[tuple[str, str]]:
             lack += [] if _rows(r, "alternatives") else ["ほかの案"]
             have = {(n.get("part"), _s(n.get("item"))) for n in _rows(r, "notes") if _s(n.get("why"))}
             d = diff_of(root, _s(r.get("id")))
-            lack += [f"{p}の「{x[0]}」の差の理由" for p in NOTED for x in d[p] if x[1] != x[2] and (p, x[0]) not in have]
-            lack += [f"日程の「{x}」の差の理由" for x in _stirred(move_rows(root, _s(r.get("id")))) if ("日程", x) not in have]
+            lack += [f"{p}の「{x}」の差の理由" for p in NOTED for x in _stirred(d[p]) if (p, x) not in have]
         if lack:
             out.append(("PV1", f"{at}: {'・'.join(lack)}が無い"))
         if r.get("result") == CHANGE and confirmed(r) and not _s(r.get("based_on")):

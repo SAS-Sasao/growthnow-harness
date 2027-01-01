@@ -603,14 +603,14 @@ def mock_state(p: dict) -> str:
     if not rows:
         return "模擬でもまだ"
     if ran_problems(rows):
-        return "模擬の記録の不足"
+        return "記録が読めない"
     return "模擬で合格" if _s(rows[-1].get("result")) == "合格" else "模擬で不合格"
 
 
 def mock_counts(repo) -> dict[str, int]:
     """未実施（本物でまだ）の内訳。はじめの 4 つを足すと未実施の数になる。模擬だけと決めた分も未実施から引かない。"""
     import partner_mock
-    n = dict.fromkeys(("模擬で合格", "模擬で不合格", "模擬の記録の不足", "模擬でもまだ", "模擬だけと決めた", "仮の値のある模擬で合格"), 0)
+    n = dict.fromkeys(("模擬で合格", "模擬で不合格", "記録が読めない", "模擬でもまだ", "模擬だけと決めた", "仮の値のある模擬で合格"), 0)
     kari = {p["id"] for p in partner_mock.plan(_items(repo.d("interfaces.yaml"))) if p["assumed"]}
     for t, p, st in _runs(repo):
         if st != "未実施":
@@ -625,10 +625,10 @@ def mock_counts(repo) -> dict[str, int]:
 def _mock_line(repo) -> str:
     """未実施の内訳の文。模擬の記録も、模擬だけの決めも無ければ空。"""
     n = mock_counts(repo)
-    if not sum(v for k, v in n.items() if k != "模擬でもまだ"):
+    if not (n["模擬で合格"] or n["模擬で不合格"] or n["模擬だけと決めた"]):
         return ""
     kari = f"。模擬で合格のうち、仮に置いた値のある外部 IF を通る {n['仮の値のある模擬で合格']} 本は、値が決まったら回し直す" if n["仮の値のある模擬で合格"] else ""
-    return ("。未実施の内訳: " + "・".join(f"{k} {n[k]} 本" for k in ("模擬で合格", "模擬で不合格", "模擬の記録の不足", "模擬でもまだ"))
+    return ("。未実施の内訳: " + "・".join(f"{k} {n[k]} 本" for k in ("模擬で合格", "模擬で不合格", "記録が読めない", "模擬でもまだ"))
             + f"（うち模擬だけと決めた {n['模擬だけと決めた']} 本）{kari}")
 
 

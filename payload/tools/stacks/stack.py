@@ -697,7 +697,7 @@ def wanted(locked: dict[str, list[tuple[str, str]]]) -> dict[str, list[str]]:
 
 def pending(root: pathlib.Path, d: D.Definition, counts: dict[str, collections.Counter], want: dict[str, list[str]]) -> dict[str, str]:
     """「まだ試験が無い」部品 → 知らせの文。契約の試験のファイルも、確定の一覧の行も 1 件も無い間だけ（1 件でも確定した後の 0 件は不合格）。"""
-    held = {at.component for lock in test_lock.load(root)[0].values() for at in map(d.place, lock["files"]) if at.kind == "test"} | set(want)
+    held = {at.component for lock in test_lock.load(root)[0].values() for at in map(d.place, lock["files"]) if at.kind != "control"} | set(want)
     out = {}
     for c in d.components:
         if c.globs["test"] and not counts[c.id]["test"] and c.id not in held:

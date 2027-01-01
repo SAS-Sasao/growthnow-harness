@@ -280,6 +280,13 @@ def test_状態の行は_遷移に書いた問合せの番号を持つ():
     assert [r["inquiry"] for r in RM.state_rows(_asked())] == [["INQ-001", "INQ-002"], ["INQ-002"], [], ["INQ-003", "INQ-001"]]
 
 
+def test_1_つの文字列に番号を_2_つ書いても_番号ごとに拾う():
+    trs = [{"from": "登録", "to": "確定", "trigger": "確かめた", "inquiry": "INQ-001、INQ-002"},
+           {"from": "確定", "to": "保留", "trigger": "直した", "inquiry": ["INQ-003・INQ-001", "C-01-02"]}]
+    bp = dict(BR["processes"][0], states={"of": "受注", "order": ["登録", "保留", "確定"], "transitions": trs})
+    assert [r["inquiry"] for r in RM.state_rows(dict(BR, processes=[bp]))] == [["INQ-001", "INQ-002"], ["INQ-003", "INQ-001", "C-01-02"]]
+
+
 def test_状態のシートの右端に問合せの列があり_社内向けの番号は出さない(tmp_path):
     ws = _state_sheet(tmp_path, _INQ_ROWS)
     head = [c.value for c in ws[1]]

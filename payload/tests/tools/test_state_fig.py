@@ -6,6 +6,7 @@
 """
 import itertools
 import pathlib
+import random
 import re
 
 import pytest
@@ -13,6 +14,7 @@ import yaml
 from pptx import Presentation
 
 import diagrams as dg
+import line_breaks as LB
 import render_slides as rs
 import req_model as RM
 import spec_check
@@ -937,3 +939,151 @@ def test_スライドの_ほかの段階から入る矢印も_遷移の名前の
     assert "遷移:取り消し→返金済" in names and "遷移:一部出荷→返品確定" in names
     assert not [n for n in names if n.startswith("入口→") and n != "入口→出荷確定"]   # 「入口」は左端の「段階 n から」の矢印だけ
     assert rs.check_pptx(path, toc=False) == []
+
+
+# ---------------------------------------------------------------- 置けなかった入る遷移を、紙の上でも分かるようにする
+def _random(seed, extra=22):
+    """遷移の多い無作為の対象（置けない遷移が出る）。"""
+    r = random.Random(seed)
+    n = r.randint(13, 24)
+    nm = r.randint(5, min(12, n - 3))
+    names = [f"状態{i:02d}" for i in range(n)]
+    main, side = names[:nm], names[nm:]
+    es = [(START, main[0])] + list(zip(main, main[1:])) + [(r.choice(main), x) for x in side]
+    es += [(r.choice(names), r.choice(names)) for _ in range(r.randint(1, extra))]
+    words = ["確認した", "承認した", "差し戻して直した内容を登録した", "取り消した", "締めで請求書に載せた"]
+    trs = [({"to": b, "trigger": r.choice(words)} if a == START else {"from": a, "to": b, "trigger": r.choice(words)})
+           for a, b in dict.fromkeys((a, b) for a, b in es if a != b)]
+    return {"of": "対象", "order": names, "main_path": main, "transitions": trs}
+
+
+def _incoming(m, shs):
+    """段階の枚ごとの (枚, ほかの段階から入る遷移の組, 段階の番号の引き)。"""
+    own = _own(shs)
+    where = {s: k for k, g in enumerate(own) for s in g}
+    return [(sh, [(e["from"], e["to"]) for e in m["edges"] if e["from"] != START and where[e["from"]] != i and where[e["to"]] == i], where)
+            for i, sh in enumerate(shs[1:])]
+
+
+def _label_stages(sh):
+    return [int(x) for w in _from_word(sh) for x in re.findall(r"\d+", w)]
+
+
+def _accounted(sh, into, where, note):
+    """入る遷移の全部が、図の矢印・左端の字・注に書いた名前・注の「N 本」のどれかに、ちょうど 1 回ある。"""
+    drawn = [(ln["from"], ln["to"]) for ln in sh["lines"] if ln.get("arrival")]
+    first = sh["main"][0]
+    led = [(a, b) for a, b in into if b == first and where[a] + 1 in _label_stages(sh) and (a, b) not in drawn]
+    named = [(a, b) for a, k, b in re.findall(r"(状態\d\d|[^、:（）\s]+)（段階 (\d+)）→ ([^、（）]+)", note)]
+    rest = re.search(r"(?:ほか|遷移) (\d+) 本は", note)
+    assert not set(named) & (set(drawn) | set(led))
+    assert len(drawn) + len(led) + len(named) + (int(rest.group(1)) if rest else 0) == len(into), (sh["name"], note, into)
+    assert set(drawn) | set(named) <= set(into)
+
+
+@pytest.mark.parametrize("seed", [6, 9])
+def test_置けない遷移がある対象でも_描いた物と注に書いた物を合わせると_入る遷移の全部になる(seed):
+    m = model(_random(seed))
+    shs = SF.sheets(m, W, H)
+    missed = 0
+    for sh, into, where in _incoming(m, shs):
+        note = SF.missed_note(sh, True)
+        assert bool(note) == bool(sh["missed"])
+        _accounted(sh, into, where, note)
+        missed += len(sh["missed"])
+        assert all(where[a] + 1 in _label_stages(sh) for a, _ in sh["missed"]) or not _label_stages(sh), sh["name"]      # 置けなかった物の段階も左端に書く
+        assert LB.zen(note) <= SF.MISSED_LINE
+        assert hits(sh) == [] and overlaps(sh) == [] and SF.problems(sh) == [], sh["name"]
+    assert missed
+
+
+def _refuse(monkeypatch, bad):
+    """bad(元の状態, 移る先) の入る矢印は置けないことにする。"""
+    real = SF._layout
+
+    def layout(g, w, h):
+        if any(g["nodes"][e["from"]]["role"] == "ghost" and bad(e["from"], e["to"]) for e in g["edges"]):
+            return None
+        return real(g, w, h)
+    monkeypatch.setattr(SF, "_layout", layout)
+    monkeypatch.setattr(SF, "_MEMO", {})
+
+
+def test_全部が置けなければ_置ける分だけは描き_残りを注に書く(monkeypatch):
+    _refuse(monkeypatch, lambda a, b: a == "取り消し")
+    m = model(CASES["段階をまたぐ"])
+    second = SF.sheets(m, W, H)[2]
+    assert list(_ghosts(second)) == ["一部出荷"]
+    assert [x[:2] for x in second["missed"]] == [("取り消し", "返金済")]
+    assert SF.missed_note(second, True) == "この枚に描いていない遷移: 取り消し（段階 1）→ 返金済（前受け金を返した）"
+
+
+def test_置けなかった遷移の元の段階も_左端の字に書く(monkeypatch):
+    _refuse(monkeypatch, lambda a, b: True)
+    shs = SF.sheets(model(_twice_back()), W, H)
+    assert _from_word(shs[2]) == ["段階1・3から"]
+    second = SF.sheets(model(CASES["27_48"]), W, H)
+    for sh, into, where in _incoming(model(CASES["27_48"]), second):
+        if sh["missed"] and _label_stages(sh):
+            assert {where[a] + 1 for a, _ in [x[:2] for x in sh["missed"]]} <= set(_label_stages(sh))
+
+
+def test_注が1行に入らなければ_ほか何本と_Excel_を指す():
+    sh = {"missed": [(f"状態{i:02d}の長い名前", "受け付けた後の確認中", 1, "差し戻して直した内容を登録した") for i in range(4)]}
+    note = SF.missed_note(sh, True)
+    assert note.startswith("この枚に描いていない遷移: 状態00の長い名前（段階 1）→ 受け付けた後の確認中")
+    assert note.endswith("本は、システム要件定義書（Excel）の「状態」のシートにある") and "ほか " in note and LB.zen(note) <= SF.MISSED_LINE
+    assert SF.missed_note(sh, False).endswith("本は、機能要件をまとめた後に作るシステム要件定義書（Excel）の「状態」のシートにある")
+    assert SF.missed_note({"missed": []}, True) == SF.missed_note({}, True) == ""
+    long = {"missed": [("と" * 60, "に" * 30, 2, "")]}
+    assert SF.missed_note(long, True) == "この枚に描いていない遷移 1 本は、システム要件定義書（Excel）の「状態」のシートにある"
+
+
+@pytest.mark.parametrize("items,book", [(None, "機能要件をまとめた後に作るシステム要件定義書"), (FN, "システム要件定義書")])
+def test_スライドと_HTML_は_置けなかった物がある枚の注にだけ書き足す(tmp_path, monkeypatch, items, book):
+    plain, _ = _deck(tmp_path / "plain", doc(CASES["段階をまたぐ"]))
+    before = [[x.text_frame.text for x in s.shapes if x.name == "詳細と注記"] for s in plain.slides]
+    assert "描いていない" not in str(before)
+    _refuse(monkeypatch, lambda a, b: True)
+    root = _case(tmp_path / "x", doc(CASES["段階をまたぐ"]))
+    if items:
+        _write_fr(root, items)
+    d = rs.Deck(Presentation(str(rs.TEMPLATE)), "DOC-T", "試し")
+    rs.r_states(d, root, _states_section())
+    said = ["".join(x.text_frame.text for x in s.shapes if x.name == "詳細と注記").replace("\v", "").replace("\n", "") for s in d.prs.slides]
+    said = said[-3:]
+    assert "描いていない" not in said[0] + said[1]
+    assert "この枚に描いていない遷移: " in said[2] and "取り消し（段階 1）→ 返金済" in said[2]
+    data = {"business-requirements": doc(CASES["段階をまたぐ"]), **({"functional-requirements": {"items": items}} if items else {})}
+    figs = re.findall(r"<figure.*?</figure>", dg.render_figure("states", data, doc_id="T"), re.S)
+    assert "描いていない" not in figs[0] + figs[1] and "この図に描いていない遷移: " in figs[2]
+
+
+def test_破線の箱の段階の行は_途中で折らない():
+    for m in (model(_random(9)), model(CASES["段階をまたぐ"])):
+        for sh in SF.sheets(m, W, H):
+            for b in sh["boxes"]:
+                if b["role"] == "ghost":
+                    assert re.fullmatch(r"（段階 \d+）", b["lines"][-1]), b["lines"]
+
+
+def test_箱の字の行が箱の高さを超える所を見つける():
+    box = {"state": "受付", "role": "ghost", "x": 1, "y": 1, "w": 0.7, "h": 0.5, "lines": ["受付", "（段階", "1）"], "pt": 10.5}
+    sh = {"boxes": [box], "lines": [], "labels": [], "marks": [], "w": 12, "h": 4}
+    assert SF.problems(sh) == ["箱「受付」の字が箱の高さを超える"]
+    assert SF.problems(dict(sh, boxes=[dict(box, h=0.7)])) == []
+
+
+def test_脇道の箱が無くても_入る矢印だけの枚の凡例に_戻る_別の道を出す():
+    m = model(CASES["段階をまたぐ"])
+    sh = {"kind": "stage", "boxes": [{"state": "確定", "role": "main"}, {"state": "取り消し", "role": "ghost"}], "marks": [],
+          "lines": [{"from": "取り消し", "to": "確定", "main": False, "count": False, "arrival": True}]}
+    assert ("side", "戻る・別の道") in SF.legend(m, sh)
+
+
+def test_HTML_の読み上げの遷移の本数は_入る矢印も数える():
+    html = dg.render_figure("states", {"business-requirements": doc(CASES["段階をまたぐ"])}, doc_id="T")
+    second = re.findall(r"<figure.*?</figure>", html, re.S)[2]
+    sh = SF.sheets(model(CASES["段階をまたぐ"]), W, H)[2]
+    n = sum(bool(ln["count"] or ln.get("arrival")) for ln in sh["lines"])
+    assert n > sum(ln["count"] for ln in sh["lines"]) and f"。遷移は {n} 本。" in second

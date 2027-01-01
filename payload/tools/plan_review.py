@@ -1070,7 +1070,9 @@ def _trails(layers: list[dict], rows: list[dict], first: bool) -> list[dict]:
 def unsourced(root: pathlib.Path, rid: str) -> list[str]:
     """見直し rid の版で足した作業のうち、元の記録が無いか、使えない物を言う文（理由ごとに 1 つ）。"""
     layer = next((x for x in _layers(root)[1:] if _s(x["r"].get("id")) == _s(rid)), None)
-    return _bad_text(layer, layer["bad"]) if layer else []
+    if layer:
+        return _bad_text(layer, layer["bad"])
+    return ["足した作業の元を確かめられない（この版の写しが無いか、ほかの案が承認を待っている）"] if _before(root, review(root, rid)) else []
 
 
 def _bad_text(layer: dict, bad: dict[str, str]) -> list[str]:

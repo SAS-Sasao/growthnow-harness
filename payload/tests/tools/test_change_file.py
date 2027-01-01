@@ -344,7 +344,8 @@ def test_却下した変更は_前の文が後で変わっても鳴らない(tmp
     row["rules"][row["rules"].index(OLD)] = "別の決まりにした"
     row["principles"] = [p for p in row["principles"] if p["number"] != 1]      # 指す先の原則も、後で無くなった
     dump(root, FR, doc)
-    assert codes(root) == [] and codes(root, "spec") == []
+    assert codes(root) == codes(root, "spec") == ["CH14"]        # 却下した件は鳴らない。記録なしで原則を消したことだけを知らせる
+    assert "CR-001" not in msgs(root)
 
 
 def test_要件が変わらない件は_中身のファイルが無くても承認を記録できる(tmp_path):
@@ -734,7 +735,7 @@ def test_却下した件とは重ならない(tmp_path):
 @pytest.mark.parametrize("first, other, hit", [
     ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}, {"at": "FN-001", "field": "rules", "before": OLD}, True),             # 直す件と消す件
     ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}, {"at": "FN-001", "field": "name", "before": "受注登録"}, True),       # 機能ごと消す件
-    ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}, {"at": "FN-001", "field": "rules", "before": OLD, "after": "別の  文"}, False),   # 同じ直し
+    ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の 文"}, {"at": "FN-001", "field": "rules", "before": OLD, "after": "別の\n  文"}, False),   # 同じ直し
     ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}, {"at": "FN-001", "field": "rules", "after": "明細は 50 行まで"}, False),
     ({"at": "FN-005", "field": "rules", "after": ADDED}, {"at": "FN-005", "field": "rules", "after": "明細は 50 行まで"}, False),
 ])

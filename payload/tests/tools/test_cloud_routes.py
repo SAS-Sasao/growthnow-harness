@@ -1,6 +1,6 @@
 """クラウドの構成図の線引き（tools/cloud_figure.py の route_all）を速くしても、線の道が 1 点も変わらないこと。
 
-道の値は、速くする前の実装で取って固定した物。道を変える直しをするときは、図を見て確かめてから取り直す:
+道の値は、速くする前の線引き（main の 4919448c = 0.11.1）で取って固定した物。道を変える直しをするときは、図を見て確かめてから取り直す:
     python tests/tools/test_cloud_routes.py
 """
 import hashlib
@@ -32,9 +32,9 @@ WANT = json.loads("""
   "6ae2ba046d84aeff"
  ],
  "方針_サブネットを2列": [
-  "68eaf60aeaa4e6c4",
-  "9f0a46b7639aba40",
-  "14e6bb4c7ef415cc"
+  "3ccb97ddc614eae2",
+  "00e7b97c1fc952f3",
+  "7b9b9c9e1f33d004"
  ],
  "方針_右に2列_帯をまとめる": [
   "23b328438b9d30fd",

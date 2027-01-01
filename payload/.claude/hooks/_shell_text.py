@@ -87,6 +87,11 @@ def closing(text: str, i: int, close: str = ")") -> int | None:
                 return None
             i = end
             continue
+        elif close == ")" and not quote and not text.startswith("<<<", i) and (m := HEREDOC.match(text, i)) \
+                and (line := text.find("\n", m.end())) >= 0 and not re.search(r"[()'\"`\\]|<<", text[m.end():line]):
+            word = next(g for g in m.groups()[1:] if g is not None)          # 本文の引用符と括弧（it's・1)）は、閉じに数えない
+            i = heredoc_end(text, line + 1, re.sub(r"\\(.)", r"\1", word), bool(m[1]))[1]
+            continue
         elif close == ")" and not quote and c == "(":
             depth += 1
         elif close == ")" and not quote and c == ")":

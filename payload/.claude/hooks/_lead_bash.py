@@ -11,7 +11,7 @@ import re
 import shlex
 import subprocess
 
-from _shell_text import braces, lex
+from _shell_text import LITERAL, braces, lex, read_shell
 
 SHELLS = ("bash", "sh", "zsh", "dash", "ksh", "rbash", "ash", "mksh")
 PUSH_VALUE = ("-o", "--push-option", "--receive-pack", "--exec", "--repo")
@@ -349,16 +349,65 @@ def uv_inner(words: list[str]) -> tuple[list[str], list[str]]:
     return ["@cd=" + v for v in to] + env, w
 
 
-def found_commands(words: list[str]):
-    """find の -exec などで走らせる語の並び。{} は探し始める場所を付けた形（src/{}）にする。"""
+# 番号の付いた出力の書き先（1>）と、上書きの書き先（>|）。どちらも引用符の外だけを見る
+REDIRECT = re.compile(r"(?:>\||(?<![^\s;&|(){}])1>>?(?![&(|>]))[ \t]*((?:\\.|'[^']*'|\"[^\"]*\"|[^\s;&|<>()'\"\\])+)")
+
+
+def redirect_targets(cmd: str) -> list[str]:
+    """1> と >| の書き先。heredoc の本文・コメントの中は数えない。"""
+    out, left = [], [cmd]
+    while left:
+        text = left.pop()
+        if found := read_shell(text):
+            text, more = found
+            left += more
+        i = 0
+        while i < len(text):
+            if m := REDIRECT.match(text, i):
+                out.append(re.sub(r"\\(.)|['\"]", r"\1", m[1]).replace(LITERAL, "$"))
+                i = m.end()
+            elif m := re.compile(r"\\.|'[^']*'|\"(?:\\.|[^\"\\])*\"", re.S).match(text, i):
+                i = m.end()
+            else:
+                i += 1
+    return out
+
+
+def find_starts(words: list[str]) -> list[str]:
+    """find の探し始める場所（書いていなければ .）。"""
     rest = words[1:] if words[0] not in FIND_RUNS + FIND_PRINTS else []
     while rest and re.fullmatch(r"-[HLPD]|-O\d?", rest[0]):
         rest = rest[2 if rest[0] == "-D" else 1:]
-    starts = list(itertools.takewhile(lambda x: not x.startswith("-") and x not in ("(", ")", "!", ","), rest)) or ["."]      # 探す場所は式の手前まで
+    return list(itertools.takewhile(lambda x: not x.startswith("-") and x not in ("(", ")", "!", ","), rest)) or ["."]      # 探す場所は式の手前まで
+
+
+FIND_NAMES = ("-name", "-iname", "-path", "-ipath", "-wholename", "-iwholename")
+
+
+def find_names(words: list[str]) -> dict:
+    """find が選ぶ名前の条件。{"take": 当たる形, "drop": 除く形（! と -prune）, "any": どれか 1 つに当たればよいか（-o がある）}。"""
+    take, drop, groups, negative = [], [], [], False
+    for i, w in enumerate(words):
+        if w in ("!", "-not"):
+            negative = True
+            continue
+        if w == "(":
+            groups.append(negative or bool(groups and groups[-1]))
+        elif w == ")":
+            groups = groups[:-1]
+        elif w in FIND_NAMES and i + 1 < len(words):
+            pruned = words[i + 2:i + 3] == ["-prune"]
+            (drop if negative or pruned or (groups and groups[-1]) else take).append([w, words[i + 1]])
+        negative = False
+    return {"take": take, "drop": drop, "any": "-o" in words or "-or" in words}
+
+
+def found_commands(words: list[str]):
+    """find の -exec などで走らせる語の並び。{} は探し始める場所を付けた形（src/{}）にする。"""
     for i, a in enumerate(words):
         if a in FIND_RUNS:
             found = list(itertools.takewhile(lambda x: x not in (";", "+", *FIND_RUNS), words[i + 1:]))
-            for start in starts:
+            for start in find_starts(words):
                 yield [x.replace("{}", start.rstrip("/") + "/{}") for x in found]
 
 
@@ -496,8 +545,10 @@ def inside(env: list[str], words: list[str], depth: int, at: pathlib.Path | None
     elif head == "find" or words[0] in FIND_RUNS + FIND_PRINTS:     # \; の後ろは別の区切りになる
         printed = [words[i + 1] for i, a in enumerate(words[:-1]) if a in FIND_PRINTS]
         out[0] = (env + ["@out=" + f for f in printed if not f.startswith("/dev/")], words, at)
+        names = ["@names=" + json.dumps(find_names(words))]
         for found in found_commands(words):
             more, inner = unwrap(found)
+            more = more + names
             if inner:
                 out += inside(env + more, inner, depth, at, shells)
     elif shells and head in SHELLS and (text := shell_args(words)[0]):

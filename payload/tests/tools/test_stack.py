@@ -43,6 +43,9 @@ def put(root: pathlib.Path, files: dict) -> None:
         p = root / rel
         if text is None:
             p.unlink()
+            while p.parent != root and not any(p.parent.iterdir()):      # Git は空のフォルダを持たない
+                p = p.parent
+                p.rmdir()
             continue
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
@@ -311,7 +314,7 @@ def test_SD_UT_111_配る一番上のフォルダはどれも置き場所の一�
     roots = {r.split("/")[0] for c in d.components for r in c.roots}
     given = {p.name for p in ROOT.iterdir() if p.is_dir() and p.name not in (".git", ".venv", "out", ".pytest_cache", ".ruff_cache", "__pycache__", "node_modules")}
     if (ROOT.parent / "harness.yaml").is_file():       # 案件では、案件が足したフォルダがあってよい
-        assert sorted(given - roots - set(D.HARNESS_DIRS)) == []
+        assert sorted(given - roots - {x.split("/")[0] for x in D.HARNESS_PLACES}) == []
 
 
 @pytest.mark.listing

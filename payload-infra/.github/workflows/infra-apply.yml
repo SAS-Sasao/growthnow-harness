@@ -2,6 +2,8 @@ name: infra-apply
 # main へのマージで反映する。反映はこの workflow だけが行う（AI と人の手元は plan まで）。
 # poc: environment `poc`（承認なし）。aws: environment `production`（GitHub の設定で必須の承認者を入れる）
 # vars が無い環境の job は動かない（設定してから動く）
+# aws の job は、最初に tools/approval_gate.py が environment production の承認する人の設定を読み、無ければ止める
+# （Required reviewers が使えないプランだけ、変数 DEPLOY_APPROVAL=branch-only。使える枝が main だけのときに通す）
 on:
   push:
     branches: [main]
@@ -9,7 +11,6 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
-  id-token: write
 concurrency:
   group: infra-apply
   cancel-in-progress: false
@@ -21,6 +22,17 @@ jobs:
     environment: poc
     steps:
       - uses: actions/checkout@v4
+      - name: 鍵があるか（無ければ理由を出して止める）
+        env:
+          VERCEL_API_TOKEN: ${{ secrets.VERCEL_API_TOKEN }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+        run: |
+          set -euo pipefail
+          [ -n "$VERCEL_API_TOKEN" ] && [ -n "$NEON_API_KEY" ] && exit 0
+          why='environment `poc` に VERCEL_API_TOKEN・NEON_API_KEY が無い。反映用の鍵を environment `poc` の secret に置く（.claude/HARNESS.md の鍵を移す順）'
+          echo "::error title=PoC の反映::$why"
+          echo "反映を止めた。$why" >> "$GITHUB_STEP_SUMMARY"
+          exit 1
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8   # 仮
@@ -50,8 +62,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     environment: production
+    permissions:
+      contents: read
+      id-token: write
+      actions: read   # environment の承認の設定を読む
     steps:
       - uses: actions/checkout@v4
+      - name: 人の承認の設定を確かめる（承認する人が無ければ止める。tools/approval_gate.py）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_APPROVAL: ${{ vars.DEPLOY_APPROVAL }}
+        run: python3 tools/approval_gate.py --environment production
       - uses: hashicorp/setup-terraform@v3
         with:
           terraform_version: 1.9.8   # 仮

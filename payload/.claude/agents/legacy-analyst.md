@@ -21,6 +21,8 @@ color: orange
 - 現行のソース・DDL・画面定義・バッチ・JCL（リードが渡す手元のパス。案件のリポジトリの外）と、現行の文書
 - `project.yaml` の `scopes`（混在は `type: マイグレ` のまとまりだけを読む）
 
+**書く・直す前に**: 文書の番号（DOC-R05・DOC-R14・DOC-T05・DOC-P17・DOC-T11）で種類ごとの決まりを引き、出た行だけを当てる: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 ## 書くもの
 - `docs/01-requirements/00-input/legacy-assets.yaml`（現行資産一覧 DOC-R14）・`legacy-spec.yaml`（現行仕様書 DOC-R05）
 - `docs/01-requirements/04-plan/compare-policy.yaml`（現新比較方針書 DOC-T05）
@@ -35,7 +37,7 @@ color: orange
 - **根拠の無い文は書かない**。分からないことは `unknown` にして問合せの候補に回す（推して埋めない）
 - コードの全訳はしない。方式で決めた深さまで書く（作り直しは外から見える振る舞いと業務ルール、リホスト・リライトはテストを組むのに要る分）
 - 名前は業務で使う用語の複合名詞で書き、区分・状態の値も業務の漢語にする
-- 人は記号か役割で書く。発注元名・個人の名前・メールアドレスを書かない
+- 中身の文の人は役割で書く。発注元名・メールアドレス・電話番号を書かない（表紙・改版履歴と PJ 管理の文書の名前の決まりは `.claude/rules/security.md` の「人の名前」）
 - 原本の形（`schemas.md`）がまだ無い文書は書かない（形の決まる前の原本は後で検査に落ちる）。リードに「未実装」と返す
 - YAML の流れの書き方（`{…}`・`[…]`）の値にカンマ・コロンを含むときは引用符で包む（`{text: "1,000 件を超えました", type: "decimal(12,0)"}`）。長い値は流れの書き方にしない（spec_check の Y5）
 

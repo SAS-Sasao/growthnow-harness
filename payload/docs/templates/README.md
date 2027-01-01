@@ -1,6 +1,8 @@
 # 案件の様式（docs/templates/）
 
-発注元や社内の決まった様式（Word・Excel）で文書を出したいときは、**このディレクトリに様式のファイルを置き、`templates.yaml` に対応表を書く**。`uv run python tools/render.py` が原本の YAML を流し込み、`deliverables/{工程のフォルダ}/{成果物 ID}_{短い名前}/{成果物 ID}_{file_name}.docx`（か `.xlsx`）を作る（工程のフォルダは成果物 ID の工程の文字で決まり、補足資料は `99-補足資料/`。例 DOC-R00-DS → `99-補足資料/DOC-R00-DS_要件定義書/`）。
+発注元や社内の決まった様式（Word・Excel）で文書を出したいときは、**このディレクトリに様式のファイルを置き、`templates.yaml` に対応表を書く**。`uv run python tools/render.py` が原本の YAML を流し込み、`deliverables/{工程のフォルダ}/{成果物 ID}_{短い名前}/{成果物 ID}_{file_name}.docx`（か `.xlsx`）を作る（工程のフォルダは成果物 ID の工程の文字で決まり、補足資料は `00-共通/補足資料/`。例 DOC-R00-DS → `00-共通/補足資料/DOC-R00-DS_要件定義書/`）。
+
+**設計とテストの文書を足すときは、段を決める項目を書く。** 設計（`DOC-D…`）は `phase`（基本設計・詳細設計）、テスト（`DOC-T…`）は `test_level`（テスト計画・単体テスト・内部結合テスト・外部結合テスト・総合テスト・受入テスト・移行テスト）。無ければ段が決まらず、工程のフォルダの直下に置き、`render.py` が「段が決まらない」と警告する。インフラ（`DOC-I…`）は `phase` の工程に置く（無ければ `90-その他`）。移行の計画と手順のように専用のフォルダに置く文書は `folder: migration`（`60-移行`）
 
 - 選び方: 文書の id ごとに、`templates.yaml` にあればそれを使う。無ければ `docs/documents.yaml`（公的な様式 `templates/public/` を含む）を使う
 - 同じ id を書くと、`docs/documents.yaml` のその文書を**書いたキーだけ**上書きする（`parts` を書かなければ目録の章をそのまま使う）。新しい id を書けば文書が増える

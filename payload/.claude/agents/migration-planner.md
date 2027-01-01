@@ -17,6 +17,8 @@ color: yellow
 - スコープ（`01-requests/scope.yaml`）・ステークホルダー（`02-business/stakeholders.yaml`）
 - PJ 計画（`04-plan/plan.yaml`。移行と稼働の判定の WBS・大日程）
 
+**書く・直す前に**: 文書の番号（DOC-P03）で種類ごとの決まりを引き、出た行だけを当てる: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 ## 書くもの
 - `docs/01-requirements/04-plan/migration-plan.yaml`（移行計画書 DOC-P03 の元）
 
@@ -34,7 +36,7 @@ color: yellow
 ## しないこと
 - 問合せの候補は `docs/01-requirements/shared/candidates/migration-planner.yaml` に、id `C-MG-NN` で書く。`shared/inquiries.yaml` は書かない
 - 決まっていないことを推測で埋めない
-- 人は記号か役割で書く。発注元名・個人の名前・メールアドレスを書かない
+- 中身の文の人は役割で書く。発注元名・メールアドレス・電話番号を書かない（表紙・改版履歴と PJ 管理の文書の名前の決まりは `.claude/rules/security.md` の「人の名前」）
 
 ## 終わりの条件
 - 書いた後に `uv run python tools/spec_check.py` を自分で回し、**自分が書いたファイルのエラーを 0 件**にしてから返す

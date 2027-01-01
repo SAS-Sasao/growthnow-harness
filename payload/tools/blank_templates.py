@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """blank_templates — 文書ごとの空の見本（雛形集）を作る。
 
-  uv run python tools/blank_templates.py           # 作り直す（中身の文字が変わったファイルだけを書き換える）
+  uv run python tools/blank_templates.py           # 作り直す（字か体裁が変わったファイルだけを書き換える）
   uv run python tools/blank_templates.py --check   # 汎用版: 書かずに、置いてある雛形が今の目録・原本の形・生成器と合うかを見る
 
 出力先は、回す場所で決まる。
@@ -29,12 +29,16 @@ import re
 import shutil
 import sys
 import tempfile
+import zipfile
 
-import yaml
+import source_yaml as yaml
 
 import deliverable_paths as DP
+import doc_map
+import doc_style as ST
 import id_shapes
 import render as R
+import tailor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEST = "templates/blank"      # payload の中。空の原本（YAML）と説明だけを置く
@@ -58,7 +62,7 @@ HEADINGS = (("機能仕様とバックエンドの処理", "function-specs"), ("
             ("業務フローの `flow`", "business-requirements"), ("業務の区分", "business-requirements"),
             ("移行の設計", "migration-design"))
 PATTERNS = (("entities/", "entities"), ("screens/*", "screen-detail"), ("rules/*", "rules"), ("specs/unit", "units"))
-SKIP_HEADINGS = ("meta（", "問合せの候補", "目録の文書の項目")
+SKIP_HEADINGS = ("meta（", "問合せの候補", "目録の文書の項目", "変更の中身（")   # 変更の中身の雛形は change_log.py draft --cr が、前の文を写して作る
 SKIP_KEYS = {"subsystems", "subsystems_common"}   # 空の定義でサブシステム別の版に割れないように
 
 
@@ -170,6 +174,7 @@ TYPE_VALUE = re.compile(r"^(?:string|decimal)\(\d+(?:,\d+)?\)$|^(?:string|intege
 FIXED_KEYS = {"kind", "status", "means", "op", "io", "currency", "technique", "stage", "placeholder", "suru", "sc", "checked_by"}   # 決まった値の項目は例の値を残す
 LIST_KEYS = {"type", "area", "category", "level", "impact", "likelihood", "handling"}   # docs/lists.yaml にある値なら残す項目
 KEEP_NUMBERS = {"order", "level", "no", "seq", "priority", "years", "days_per_month", "phase", "step", "step_minutes"}
+FILE_NUMBERS = {"plan-reviews.yaml": {"version", "delay_business_days", "progress_ratio", "progress_notice", "notice_weeks"}}   # その原本だけで例の数を残す項目（0 だと働きが変わる）
 def label(key: str, file: str = "") -> str:
     if re.match(id_shapes.of("SC"), file):   # 画面の詳細は 1 画面 1 ファイル。呼び名の表は 1 つにまとめる
         file = "screen-detail.yaml"
@@ -190,8 +195,6 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
             return {"ここに項目の名前を書く": blank(v, key, comments, fixed, file)}
         out = {}
         for k, v in value.items():
-            if isinstance(k, bool):   # 例の「yes:」「no:」は YAML では真偽の鍵になる
-                k = "yes" if k else "no"
             if k not in SKIP_KEYS:
                 keep = k == "meta" or (file == "ui-parts.yaml" and k in ("tokens", "contrast"))   # 色と寸法と対比の組は例の値を残す
                 out[k] = v if keep else blank(v, str(k), comments, fixed, file)
@@ -208,7 +211,7 @@ def blank(value, key: str, comments: dict, fixed: set[str], file: str = ""):
     if isinstance(value, bool) or value is None:
         return value
     if isinstance(value, (int, float)):
-        return value if key in KEEP_NUMBERS else 0
+        return value if key in KEEP_NUMBERS or key in FILE_NUMBERS.get(file, ()) else 0
     if not isinstance(value, str):   # 日付
         return value
     t = value.strip()
@@ -263,7 +266,8 @@ def point_refs(value, ids: dict[str, str]):
 
 # 種類ごとに別の表・別の枚になる項目は、種類ごとに 1 行の例を置く（(原本, 並び, 項目, 足す値)）
 ROWS_PER_KIND = (("functional-requirements", "items", "kind", ("帳票", "データ", "外部IF")),
-                 ("nonfunctional-requirements", "items", "category", ("移行性",)))
+                 ("nonfunctional-requirements", "items", "category", ("移行性",)),
+                 ("operations", "tasks", "area", ("保守",)))
 
 
 def rows_per_kind(stem: str, data: dict) -> dict:
@@ -339,7 +343,7 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
     out: dict[str, str] = {}
     made, ids = {}, {}
     for rel, key in source_paths(catalog).items():
-        s = shp.get(key)
+        s = shp.get(key) or shp.get(("design" if key[0] == "req" else "req", key[1]))   # 置き場と、形を書いた Skill が違う原本（テスト結果・運用保守）
         if s:
             made[rel] = (blank(s["data"], "", s["comments"], fixed, pathlib.PurePosixPath(rel).name), s["comments"])
             defined_ids(made[rel][0], ids)
@@ -349,7 +353,9 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに業務フローを書く", "ここに処理の手順を書く"))
         if rel.endswith(("/legacy-spec.yaml", "/traceability.yaml")):   # function は設計では関数、現行の引き継ぎの原本では機能
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに関数の名前を書く", "ここに機能を書く"))
-        if rel.startswith("docs/01"):
+        if rel.endswith("/test-results.yaml"):   # 段の名前は、全体テスト計画の段（levels の name）と同じ字にする
+            data = json.loads(json.dumps(data, ensure_ascii=False, default=str).replace("ここに段を書く", "ここに名前を書く"))
+        if rel.startswith(("docs/01", "docs/02-design/06-tests", "docs/03")):
             data = rows_per_kind(pathlib.PurePosixPath(rel).stem, data)
         out[rel] = dump(data, comments)
     out[f"specs/design/{BIZ}/openapi.yaml"] = OPENAPI
@@ -416,6 +422,10 @@ def project_dir(root: pathlib.Path, catalog: dict, tmp: pathlib.Path, sources: d
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     for f in ("documents.yaml", "lists.yaml"):
         shutil.copy(root / "docs" / f, tmp / "docs" / f)
+    # 案件が決めるまで待つ成果物も、ほかの成果物と同じく作る案として空の見本を置く（tools/tailor.py の waiting）
+    tbl = tailor.table(root)
+    (tmp / tailor.DEFAULTS).parent.mkdir(parents=True, exist_ok=True)
+    (tmp / tailor.DEFAULTS).write_text(yaml.safe_dump({**tbl, "rules": [r for r in tbl.get("rules") or [] if not r.get("wait")]}, allow_unicode=True, sort_keys=False), encoding="utf-8")
     # 成果物定義書の案件の定義は、空の見本の値が汎用版の既定の定義を差し替えてしまうので流し込まない（空の原本としては配る）
     skip = {"docs/00-project/environments.yaml", "docs/00-project/revisions.yaml", "docs/00-project/deliverable-definitions.yaml"}
     for rel, body in sources.items():
@@ -486,8 +496,18 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
 
 # ---------------------------------------------------------------- 一覧の頁
 FORMATS = {".html": "HTML", ".pptx": "PowerPoint", ".xlsx": "Excel", ".docx": "Word"}
-INTRO = ("文書ごとの空の見本である。値の所は「ここに○○を書く」、表は見出しと 1 行の書き方の例、図は「ここに図」の枠にしてある。"
-         "tools/blank_templates.py が目録・原本の形・render の仕組みから作る（手で直さない）。")
+INTRO = """この頁で分かること: 案件で作る文書の一覧と、文書ごとの空の見本。
+
+- 形式の名前（HTML・Excel など）を押すと、見本が開く。Office のファイルは手元に落ちる
+- 見本では、値の所に「ここに○○を書く」とある。表は書き方の例が 1 行、図は「ここに図」の枠である
+- 並びは工程の順である。移行・インフラの文書は、作る工程（設計・テストなど）の表にもある。「使う場面」に、文書の中身がある
+
+| 項目 | 内容 |
+|---|---|
+| 対象 | 文書の目録にある、廃止していない文書の全部 |
+| 読む人 | 文書を作る担当者・何を作るかを決める PM |
+"""
+MADE = "この頁は `tools/blank_templates.py` が、文書の目録と原本の形から作る（手で直さない）。"
 
 
 def generic(root: pathlib.Path) -> bool:
@@ -502,38 +522,51 @@ def places(root: pathlib.Path) -> dict[str, pathlib.Path]:
     return {"blank": root / LOCAL, "sources": root / LOCAL / SOURCES}
 
 
+def stages_of(result: dict) -> dict[str, list]:
+    """工程の名前 → 文書の行。並びは成果物のフォルダと同じ（番号の順）。成果物一覧は直下に置くが、工程は共通。"""
+    found: dict[str, list] = {}
+    for row in result["documents"]:
+        found.setdefault((DP.stage_dir(row[0]) or DP.STAGES["X"]).split("/")[0], []).append(row)
+    return {k.split("-", 1)[1]: found[k] for k in sorted(found)}
+
+
 def listing(result: dict, link) -> str:
-    """一覧の表（Markdown）。link(DEST からの相対パス) → リンク先。見本のリンク（形式の名前）は、横に送らずに見える位置に置く。"""
-    out = ["| 文書 ID | 名前 | 工程 | 見本（形式） | 使う場面 |", "|---|---|---|---|---|"]
-    for d, files, ok in result["documents"]:
-        shown = []
-        for suf, name in FORMATS.items():
-            hit = [f for f in files if f.endswith(suf)]
-            if hit:
-                shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
-        use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
-        note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
-        stage = (DP.stage_dir(d) or DP.STAGES["X"]).split("-", 1)[1]   # 成果物一覧は直下に置くが工程は共通
-        out.append(f'| {d["id"]} | {d["name"]} | {stage} | {"・".join(shown) or "—"} | {use}{note} |')
-    return "\n".join(out)
+    """工程ごとの表（Markdown）。link(DEST からの相対パス) → リンク先。見本のリンク（形式の名前）は、横に送らずに見える位置に置く。"""
+    out = []
+    for stage, rows in stages_of(result).items():
+        out += [f"## {stage}", "", "| 文書 ID | 名前 | 見本（形式） | 使う場面 |", "|---|---|---|---|"]
+        for d, files, ok in rows:
+            shown = []
+            for suf, name in FORMATS.items():
+                hit = [f for f in files if f.endswith(suf)]
+                if hit:
+                    shown.append(f'[{name}{f"（{len(hit)} 件）" if len(hit) > 1 else ""}]({link(hit[0])})')
+            use = str(d.get("summary") or "").replace("|", "／").replace("\n", " ")
+            note = ("（1 件 1 ファイル）" if d.get("each") else "") + ("" if ok else "（章立てだけ。原本の形が未定義）")
+            note += "（補足資料。顧客が様式を指定した案件だけ）" if d.get("supplement") else ""
+            out.append(f'| {d["id"]} | {d["name"]} | {"・".join(shown) or "—"} | {use}{note} |')
+        out.append("")
+    return "\n".join(out).rstrip()
 
 
 def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
     """一覧の頁。汎用版: docs/templates.md（build_docs が HTML にする）と payload/templates/blank/README.md。案件: tmp/blank/README.md と .gitignore。"""
     from urllib.parse import quote
-    head = f"# 雛形集\n\n{INTRO}\n\n"
+    head = f"# 雛形集\n\n{INTRO}\n"
     if not generic(root):
         return {root / LOCAL / "README.md":
-                head + f"- 原本の YAML の空の形: [{SOURCES}/]({quote(SOURCES)}/)（項目の説明は注記）\n\n"
+                head + f"原本の YAML の空の形は [{SOURCES}/]({quote(SOURCES)}/) にある（項目の説明は注記）。{MADE}\n\n"
                 + listing(result, lambda f: quote(f)) + "\n",
                 # .gitignore を足す前に作った案件でも、出力が Git に入らないようにする
                 root / LOCAL / ".gitignore": "*\n"}
     source = "https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/" + DEST + "/" + quote(SOURCES)
     return {
         root.parent / "docs/templates.md":
-            head + f"リンクを押すと、HTML は開き、PowerPoint・Excel・Word は手元に落ちる。原本の YAML の空の形は [{SOURCES}/]({source}) に"
-            "ある（項目の説明は注記）。案件のリポジトリでは `uv run python tools/blank_templates.py` を回すと、"
-            f"同じ雛形が `{LOCAL}/` にできる。\n\n" + listing(result, lambda f: f"./{PAGES}/{quote(f)}") + "\n",
+            head.rstrip("\n") + "\n| 関連 | 置き場所と列は[成果物の形](./deliverable-specs.md)、作る手順は[要件定義](./guide-req.md)・[設計](./guide-design.md)チームの頁。作る文書を決める手順は[テーラリング](./guide-pj.md#s-テーラリング-作る文書-顧客提示-Pages) |\n\n"
+            "工程から探す: " + "・".join(f"[{n}](#s-{n})" for n in stages_of(result)) + "\n\n"
+            f"案件のリポジトリで `uv run python tools/blank_templates.py` を回すと、同じ見本が `{LOCAL}/` にできる。"
+            f"原本の YAML の空の形は [{SOURCES}/]({source}) にある（項目の説明は注記）。{MADE}\n\n"
+            + listing(result, lambda f: f"./{PAGES}/{quote(f)}") + "\n",
         root / DEST / "README.md":
             f"# 雛形集（空の原本）\n\n`{SOURCES}/` は、原本の YAML の空の形である（案件のリポジトリと同じパス。項目の説明は注記。手で直さない）。\n\n"
             "文書ごとの空の見本（HTML・PowerPoint・Excel・Word）は、ここには置かない。\n"
@@ -543,7 +576,7 @@ def pages(root: pathlib.Path, result: dict) -> dict[pathlib.Path, str]:
 
 # ---------------------------------------------------------------- 照合と書き込み
 def text_of(p: pathlib.Path) -> str:
-    """比べるための文字列（Office のファイルは作るたびにバイトが変わるため、中の文字で比べる）。"""
+    """ファイルの字だけを取り出した文字列（Office のファイルの体裁は same_office で比べる）。"""
     if p.suffix == ".pptx":
         from pptx import Presentation
         out = []
@@ -558,10 +591,56 @@ def text_of(p: pathlib.Path) -> str:
     return R.norm(R.render_forms.text_of_file(p))
 
 
+OFFICE = (".xlsx", ".pptx", ".docx")
+
+
+def _plain(data: bytes) -> str:
+    """部品の中身から、版と日付（タグとコミットで変わる）を外した文字列。openpyxl は日本語を文字参照で書くので、先に戻す。"""
+    t = html.unescape(data.decode("utf-8", errors="replace"))
+    for rx, to in ((R.render_forms.VERSION_RE, "{版}"), (R.render_forms.DATE_RES[0], r"\g<1>{日付}"), (R.render_forms.DATE_RES[1], "{日付}")):
+        t = rx.sub(to, t)
+    return R.norm(t)
+
+
+def _png_size(data: bytes) -> bytes:
+    """PNG の縦横の大きさ（IHDR の幅と高さ）。PNG でなければ中身の全部。"""
+    return data[16:24] if data[:8] == b"\x89PNG\r\n\x1a\n" else data
+
+
+def has_media(p: pathlib.Path) -> bool:
+    with zipfile.ZipFile(p) as z:
+        return any("/media/" in n for n in z.namelist())
+
+
+def no_font_for(fresh: pathlib.Path, placed: pathlib.Path) -> bool:
+    """この PC に日本語の字体が無く、図を作れなかったファイルか（字体が無い かつ 置いてある見本の側にだけ画像がある）。
+    字体があるのに画像が消えたファイルは含めない（道具の間違いなので「違う」と知らせる）。"""
+    return (placed.suffix in OFFICE and has_media(placed) and not has_media(fresh)
+            and doc_map._font_file(str((ST.load().get("font") or {}).get("family_en") or "BIZ UDPGothic")) is None)
+
+
+def unseen_note(names: list[str]) -> str:
+    return f"字体が無いので体裁は見ていない: {len(names)} 冊（{'・'.join(names)}）"
+
+
+def same_office(a: pathlib.Path, b: pathlib.Path) -> bool:
+    """Office のファイルの中の部品（XML）を全部比べる。字だけでなく、行の高さ・列の幅・字の大きさ・結合・罫線・塗り・図形の位置も違えば「違う」。
+    見る属性を並べないのは、並べ忘れた体裁が古いまま残るため。圧縮の時刻と文書情報（docProps/。画面に出ない）は比べない。
+    貼った画像（PNG）は縦横の大きさで比べる。画素は、図を描く字体が PC ごとに違うと変わるため。"""
+    with zipfile.ZipFile(a) as x, zipfile.ZipFile(b) as y:
+        names = [{n for n in z.namelist() if not n.startswith("docProps/")} for z in (x, y)]
+        if names[0] != names[1]:
+            return False
+        pairs = ((n, x.read(n), y.read(n)) for n in sorted(names[0]))
+        return all(u == v or (_png_size(u) == _png_size(v) if "/media/" in n else _plain(u) == _plain(v)) for n, u, v in pairs)
+
+
 def same(a: pathlib.Path, b: pathlib.Path) -> bool:
     if filecmp.cmp(a, b, shallow=False):
         return True
-    return a.suffix in (".html", ".xlsx", ".pptx", ".docx") and text_of(a) == text_of(b)
+    if a.suffix in OFFICE:
+        return same_office(a, b)
+    return a.suffix == ".html" and text_of(a) == text_of(b)   # HTML は体裁も字として書いてあるので、これで両方を見ている
 
 
 def files_under(base: pathlib.Path) -> dict[str, pathlib.Path]:
@@ -569,8 +648,10 @@ def files_under(base: pathlib.Path) -> dict[str, pathlib.Path]:
             if p.is_file() and not p.name.startswith("~$") and p.name != ".DS_Store"} if base.is_dir() else {}
 
 
-def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write: bool) -> list[str]:
-    """fresh と dest を突き合わせる。write なら dest を fresh にそろえる（文字の中身が同じファイルは書き換えない）。"""
+def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write: bool,
+             unseen: list[str] | None = None) -> list[str]:
+    """fresh と dest を突き合わせる。write なら dest を fresh にそろえる（字も体裁も同じファイルは書き換えない）。
+    字体が無くて図を作れなかったファイルは字だけを比べ、名前を unseen に足す。図の入った見本を、図の無い物で上書きしない。"""
     want, have = files_under(fresh), files_under(dest)
     base = root.parent if generic(root) else root
     diffs = []
@@ -583,7 +664,14 @@ def sync_dir(fresh: pathlib.Path, dest: pathlib.Path, root: pathlib.Path, write:
             continue
         if n in have and same(want[n], have[n]):
             continue
-        diffs.append(f"{'中身が違う' if n in have else '無い'}: {shown}")
+        if n in have and no_font_for(want[n], have[n]):
+            if unseen is not None:
+                unseen.append(want[n].name)
+            if text_of(want[n]) != text_of(have[n]):
+                diffs.append(f"{'字体が無いので作り直せない' if write else '中身が違う'}: {shown}")
+            continue
+        what = "無い" if n not in have else "体裁が違う" if want[n].suffix in OFFICE and text_of(want[n]) == text_of(have[n]) else "中身が違う"
+        diffs.append(f"{what}: {shown}")
         if write:
             (dest / n).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(want[n], dest / n)
@@ -600,15 +688,16 @@ def run(root: pathlib.Path, write: bool) -> tuple[list[str], dict]:
         fresh = pathlib.Path(t) / "blank"
         fresh.mkdir()
         result = build(root, fresh)
+        unseen = result["unseen"] = []   # 字体が無いので体裁を見ていないファイル
         to = places(root)
         if generic(root):   # 空の原本は payload に、雛形は Pages に分ける
             src = pathlib.Path(t) / "sources"
             shutil.move(fresh / SOURCES, src)
-            diffs = sync_dir(src, to["sources"], root, write) + sync_dir(fresh, to["blank"], root, write)
+            diffs = sync_dir(src, to["sources"], root, write) + sync_dir(fresh, to["blank"], root, write, unseen)
         else:
             for p, text in pages(root, result).items():
                 (fresh / p.name).write_text(text, encoding="utf-8")
-            return sync_dir(fresh, to["blank"], root, write), result
+            return sync_dir(fresh, to["blank"], root, write, unseen), result
         for p, text in pages(root, result).items():
             if not p.exists() or p.read_text(encoding="utf-8") != text:
                 diffs.append(f"中身が違う: {os.path.relpath(p, root.parent)}")
@@ -631,6 +720,8 @@ def main(argv=None) -> int:
     n = len(result["documents"])
     outline_only = [d["id"] for d, _, ok in result["documents"] if not ok]
     where = os.path.relpath(places(root)["blank"], root.parent if generic(root) else root)
+    if result["unseen"]:
+        print(f"blank_templates: {unseen_note(result['unseen'])}")
     if a.check:
         if diffs:
             print(f"blank_templates --check: {where}/ が合わない（{len(diffs)} 件）。`uv run python tools/blank_templates.py` で作り直す")
@@ -639,12 +730,15 @@ def main(argv=None) -> int:
             return 1
         print(f"blank_templates --check: {n} 文書の雛形が合っている")
         return 0
-    print(f"blank_templates: {n} 文書の雛形を {where}/ に作った（書き換え {len(diffs)} 件）")
+    stuck = [x for x in diffs if x.startswith("字体が無いので作り直せない")]
+    print(f"blank_templates: {n} 文書の雛形を {where}/ に作った（書き換え {len(diffs) - len(stuck)} 件）")
+    for x in stuck:
+        print(f"  - {x}")
     if outline_only:
         print("  章立てだけ（原本の形が未定義）: " + "・".join(outline_only))
     for e in result["errors"]:
         print(f"  空の値のため検査に残ったもの: {e}")
-    return 0
+    return 1 if stuck else 0
 
 
 if __name__ == "__main__":

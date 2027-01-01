@@ -30,12 +30,11 @@ import sys
 import threading
 import time
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import gh_rest as GR  # noqa: E402
 import lead_authority as LA  # noqa: E402
 import lead_brief as LB  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import usage_report as UR  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]

@@ -19,15 +19,16 @@ from pptx import Presentation
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 CATALOG = ROOT / "docs/documents.yaml"
+LISTS = pathlib.Path(__file__).with_name("fixtures") / "lists.yaml"   # 配る既定の一覧の写し。案件の docs/lists.yaml は読まない
 
-HOURS_TOTAL = "回・人・所属ごとの工数の集計"
+HOURS_TOTAL = "人・所属ごとの工数の集計"
 
 
 def make(tmp: pathlib.Path, files: dict[str, str] | None = None) -> pathlib.Path:
     (tmp / "project.yaml").write_text("project: {name: 試しの案件, project_type: standard, business: main}\n", encoding="utf-8")
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     (tmp / "docs/documents.yaml").write_text(CATALOG.read_text(encoding="utf-8"), encoding="utf-8")
-    (tmp / "docs/lists.yaml").write_text((CATALOG.parent / "lists.yaml").read_text(encoding="utf-8"), encoding="utf-8")
+    (tmp / "docs/lists.yaml").write_text(LISTS.read_text(encoding="utf-8"), encoding="utf-8")
     for rel, body in (files or {}).items():
         p = tmp / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -68,6 +69,7 @@ def test_並びは成果物一覧と同じ(tmp_path):
     assert [d["id"] for d in DS.targets(cat)] == listed
 
 
+@pytest.mark.listing
 def test_汎用版の定義は目録の全成果物の全章にあり_道具の名前や図表の形の説明を書かない(tmp_path):
     cat = catalog(make(tmp_path))
     defs = DS.definitions(ROOT)
@@ -363,20 +365,21 @@ def test_確定待ちは別の節に載せ_spec_check_は承認の関門でエ�
     assert graded[0]["level"] == "error", graded
 
 
-@pytest.mark.parametrize("did, hours", [("DOC-P15", "作業と工数"), ("DOC-P18", "変更の影響（工数・期間・費用）")])
+@pytest.mark.parametrize("did, hours", [("DOC-P15", "と工数"), ("DOC-P18", "変更の影響（期間・費用）")])
 def test_指摘表と変更管理台帳は客先と共有する範囲と工数を書く(did, hours):
     mine = DS.definitions(ROOT)[did]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
     assert "客先と共有するのは" in text and hours in text and "社内用" not in text, (did, text)
+    assert did != "DOC-P18" or "工数" not in text   # 変更の影響の工数は、客先に渡す本に出さない
     assert mine["kind"] == DS.ADMIN and mine["meeting"] and mine["approval"]
 
 
-def test_レビュー指摘表はレビューの記録と工数の集計を書き_目録の概要も同じ形にする(tmp_path):
+def test_レビュー指摘表は人ごとの工数と集計を書き_目録の概要も同じ形にする(tmp_path):
     cat = catalog(make(tmp_path))
     d = next(d for d in cat["documents"] if d["id"] == "DOC-P15")
     mine = DS.definitions(ROOT)["DOC-P15"]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
-    assert "所属（発注元か開発側か）と氏名" in text and HOURS_TOTAL in text
+    assert "発注元のレビュー者と工数" in text and "開発側の指摘対応者と工数" in text and HOURS_TOTAL in text
     assert "工数" in d["purpose"] and "発注元と開発側" in d["purpose"] and "社内用" not in d["summary"] + d["purpose"]
 
 
@@ -386,13 +389,15 @@ def test_定義書そのものの承認する人は目録に書いてある(tmp_
     assert DS.approver(d, {}) == "発注元の PM"
 
 
+@pytest.mark.listing
 def test_一覧の要点は全成果物にあり_どの列も1行に収まる(tmp_path):
     """行が折り返すと 1 枚に載る数が減り、読む人が頁をめくり続ける。要点を書き忘れた定義もここで止める。"""
     cat = catalog(make(tmp_path))
     defs = DS.definitions(ROOT)
     for d in DS.documents(cat):
         if DS.listed(d) and d.get("status") != "廃止":
-            assert 0 < len(DS.entry(defs, d).get("short_purpose") or "") <= 22, d["id"]
+            assert 0 < len(DS.entry(defs, d).get("short_purpose") or "") <= 22, \
+                f"{d['id']}: templates/standards/deliverable-definitions.yaml の short_purpose（要点の欄）を 1〜22 字で書く"
     _, rows, widths = DS.overview(cat, {}, defs, {})
     ws = render_slides.col_ws(int(render_slides.W - 2 * render_slides.MARGIN), widths, render_slides.MIN_PT)
     for r in rows:

@@ -42,15 +42,15 @@ import re
 import shutil
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
+import pdf_guard
 import deliverable_paths as DP  # noqa: E402
 import impact  # noqa: E402
 import import_base as IB  # noqa: E402
 import inquiries as INQ  # noqa: E402
 import lead_authority as LA  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 from spec_check import LABEL_MAX, items_of  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -113,6 +113,7 @@ def iso(v) -> str | None:
     return None
 
 
+@pdf_guard.guard()
 def minutes_lines(path: pathlib.Path) -> list[str]:
     """議事録を行の並びに（見出しは「# 」で始める）。"""
     suf = path.suffix.lower()
@@ -914,6 +915,8 @@ def apply_plan(root: pathlib.Path, plan: dict, stamp: str, accept: bool = False)
         if not DP.in_inbox(root, str(f["file"]), tuple(KINDS)):
             raise ValueError(f"案の files が受け口（{INCOMING}/ の {'・'.join(KINDS)}）の外を指す: {f['file']}"
                              "（案を作り直す: uv run python tools/intake.py）")
+    if any(x["status"] == "ok" for x in plan["candidates"]):
+        INQ.check_candidates(root)   # 最後の merge で止まると、ほかの原本だけが書かれて残る
     plan["accepted"] = check_base(root, plan, accept)
     done_dir = f"{INCOMING}/{DONE}/{stamp}"
     dropped = {x["key"] for k in ("candidates", "decisions", "issues", "records") for x in plan[k] if x["status"] != "ok"}

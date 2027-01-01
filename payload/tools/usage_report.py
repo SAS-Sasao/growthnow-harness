@@ -26,7 +26,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-import yaml
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # 手順書の生成（汎用版の bin/build_docs.py）がファイル 1 本で読み込む
+import source_yaml as yaml  # noqa: E402
 
 RECORDS = "docs/00-project/usage"
 PRICES = "templates/usage/pricing.yaml"

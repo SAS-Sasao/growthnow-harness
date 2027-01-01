@@ -44,10 +44,9 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
 LEDGER = "templates/standards/methods.yaml"
@@ -735,21 +734,39 @@ DOMAIN_NAMES = {"PM": "PJ 管理", "RQ": "要件定義", "DS": "設計", "IM": "
                 "KZ": "改善の回し方", "CI": "CI とテストの速さ"}
 
 
+STATUS_MEANS = {APPLIED: "求めることの全部を、検査が確かめている", PARTLY: "求めることの 1 つ以上を、検査が確かめている",
+                NOT_YET: "確かめる検査がまだ無い", NOT_APPLIED: "当てないと決めた。理由は表にある", SUPERSEDED: "ほかの方法に替えた"}
+
+
+def anchor(heading: str) -> str:
+    """見出しの飛び先の名前（手引きの HTML を作る bin/build_docs.py と同じ決まり）。"""
+    return re.sub(r"\W+", "-", heading).strip("-")
+
+
 def methods_page(ctx: Ctx) -> str:
     got, total = coverage(ctx)
     counts = {}
     for m in ctx.methods:
         counts[status(ctx, m)[0]] = counts.get(status(ctx, m)[0], 0) + 1
+    used = [d for d in DOMAINS if any(m.get("domain") == d for m in ctx.methods)]
+    heads = [f"{d} {DOMAIN_NAMES[d]}" for d in used]
     out = ["# 方法の台帳", "",
-           "AI のチームが成果物を作るときに照らす、分野の実務の方法の一覧である。原本は `payload/templates/standards/methods.yaml`、"
-           "この頁は `payload/tools/methods.py sync` が台帳から作る（手で直さない）。",
-           "", "状態は宣言しない。方法の「求めること」の項目ごとに、確かめる検査と、その検査の番号がわざと崩した見本で出ることを"
-           "確かめる単体テストがあるかから、道具が計算する（全部の項目 → 当てた、1 つ以上 → 一部、0 → 未）。"
-           "出典の本文を確かめていない方法と、出典が第三者の転載だけの方法は、当てた にしない。出典の題・版・URL は [出典の一覧](./sources.md)。",
-           "", f"- 当て率: **{got} / {total}**（当てた か 一部 の方法 ÷ 当てない・置き換え を除いた方法）",
-           "- 状態の内訳: " + "・".join(f"{k} {counts.get(k, 0)}" for k in (APPLIED, PARTLY, NOT_YET, NOT_APPLIED, SUPERSEDED)),
-           "- 本文を確かめていない出典に依る方法: " + ("、".join(m["id"] for m in ctx.methods if (m.get("source") or {}).get("body") == "未確認") or "無い"),
-           ""]
+           "この頁で分かること: AI のチームが成果物を作るときに照らす、分野の実務の方法と、当てているかどうか。", "",
+           "- 工程ごとの表で、方法・出典・求めること・今の状態を引く",
+           "- 状態は人が書かず、確かめる検査とそのテストがあるかを道具が見て決める",
+           "- 実務の記事は実例として引く。1 本の記事を決まりにはしない", "",
+           "| 項目 | 内容 |", "|---|---|",
+           "| 対象 | PJ 管理から運用・保守までの方法と、ハーネスの直し方の方法 |",
+           "| 読む人 | 成果物の決まりの根拠を知りたい PM・担当者、汎用版を直す担当 |",
+           "| 関連 | 出典の題・版・URL は[出典の一覧](./sources.md)、書き方の決まりは[書き方の決まり](./rules.md) |", "",
+           "工程から探す: " + "・".join(f"[{h.split(' ', 1)[1]}](#s-{anchor(h)})" for h in heads), "",
+           "**今の状態**", "",
+           f"当てている割合は **{got} / {total}** である（「当てた」と「一部」の数を、「当てない」「置き換え」を除いた数で割る）。", "",
+           "| 状態 | 数 | 意味 |", "|---|---|---|"]
+    out += [f"| {k} | {counts.get(k, 0)} | {STATUS_MEANS[k]} |" for k in STATUS_MEANS]
+    out += ["", "出典の本文を確かめていない方法、出典が第三者の転載だけの方法、出典が実務の記事だけの方法は、「当てた」にしない。本文を確かめていない出典に依る方法: "
+            + ("、".join(m["id"] for m in ctx.methods if (m.get("source") or {}).get("body") == "未確認") or "無い") + "。", "",
+            "この頁は `payload/tools/methods.py sync` が、`payload/templates/standards/methods.yaml` から作る（手で直さない）。", ""]
     for dom in DOMAINS:
         ms = [m for m in ctx.methods if m.get("domain") == dom]
         if not ms:
@@ -819,10 +836,15 @@ def sources_page(ctx: Ctx) -> str:
             users.setdefault((u or {}).get("ref"), set()).add(c.get("id"))
     who = lambda sid: "・".join(sorted(users.get(sid, set()))) or "—"
     out = ["# 出典の一覧", "",
-           "[方法の台帳](./methods.md) が引く出典である。原本は `payload/templates/standards/methods.yaml` の `sources:`、"
-           "この頁は `payload/tools/methods.py sync` が作る（手で直さない）。原文はリポジトリに置かない。取り直すときは URL と取得日で取る。",
-           "", "種別: 規格 ／ 公的な手引き・方法の原典 ／ 実務の記事（1 社・1 人の実例）。方法の手順は規格と手引きに依り、"
-           "実務の記事は現場の数・失敗・工夫として引く（記事 1 本を決まりにしない）。", "",
+           "この頁で分かること: 方法の台帳が引く、規格・手引き・記事の題と版と URL。", "",
+           "- 方法の手順は、規格と公的な手引きに依る",
+           "- 実務の記事は、現場の数・失敗・工夫として引く。1 社・1 人の実例である",
+           "- 原文はリポジトリに置かない。取り直すときは、URL と取得日で取る", "",
+           "| 項目 | 内容 |", "|---|---|",
+           "| 対象 | [方法の台帳](./methods.md)が引く出典の全部 |",
+           "| 読む人 | 決まりの根拠の原文を読みたい人、汎用版を直す担当 |",
+           "| 関連 | どの方法に当てたかは[方法の台帳](./methods.md) |", "",
+           "この頁は `payload/tools/methods.py sync` が、`payload/templates/standards/methods.yaml` の `sources:` から作る（手で直さない）。", "",
            "## 規格・公的な手引き・方法の原典", "",
            "「原本か転載か」: 原本 = 発行元が公開している版。著者の頁 = 著者が自分で置いた版。第三者の転載 = 発行元でない所の写し、"
            "またはほかの文書が引いた値（原本と照らすまで、その値を既定にしない）。", "",

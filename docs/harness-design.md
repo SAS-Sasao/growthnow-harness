@@ -1,28 +1,38 @@
-# 汎用版ハーネスの設計（v0.2）
+# 汎用版ハーネスの設計
+
+この頁で分かること: 汎用版が何を配り、案件のリポジトリでチームがどう動くか。
+
+- 汎用版は、仕組み（Skill・検査・文書を作る道具）を案件のリポジトリへ配る。直した分は PR で届き、人がマージする
+- 原本は YAML、人が読む文書は生成物である。両方を Git で管理する
+- 検査の警告は優先度で扱いが決まる。マージとフェーズゲートのタグは人が決める
 
 | 項目 | 内容 |
 |---|---|
-| 種別 | 設計（案） |
-| 原本 | cc-sier インプリメント設計 08「エージェントチームとハーネス」・09「BDD のループ」 |
-| 試した案件 | growthnow-trial-app（架空の医療機器の卸の販売管理） |
+| 対象 | 汎用版と、そこから作った案件のリポジトリ |
+| 読む人 | 汎用版を直す人・仕組みを確かめたい PM とオーナー。案件を進めるだけなら読まなくてよい |
+| 関連 | 打つ手順は[実行手順書](./runbook.md)、文書の形は[成果物の形](./deliverable-specs.md)、文書の一覧は[雛形集](./templates.md) |
 
-汎用版が何を配り、案件のリポジトリでチームがどう動くかの設計である。手順は[実行手順書](./runbook.md)の入口から、チームごとの頁（[はじめに](./guide-start.md)・[PJ 管理](./guide-pj.md)・[要件定義](./guide-req.md)・[設計](./guide-design.md)・[実装](./guide-build.md)・[インフラ](./guide-infra.md)・[マイグレーション](./guide-migration.md)・[同期など](./guide-ops.md)）へ進む。各頁は、ここに書いた仕組みを参照している。
+章の番号は、ほかの頁と道具の説明から指されている。章を足すときは末尾に足す。
 
 ## 1. 汎用版と案件のリポジトリ
 
-- 汎用版（このリポジトリ）で `/new-project` を実行し、案件のリポジトリを作る。リポジトリ名・公開か非公開か・インフラのリポジトリを作るかは、実行時に聞く
-- 案件の作業は、案件のリポジトリのチームで行う
-- 汎用版を直したら `/sync-projects` で同期する。当てるリポジトリは選ぶ。同期は PR で出し、マージは人
-- 何を配るか（同期で上書きするもの・作るときに 1 度だけコピーするもの）は `harness.yaml`
-- 案件のリポジトリはアプリ（`payload/`）とインフラ（`payload-infra/`）の 2 つ（08 §9.1）
+| 順 | すること | 補足 |
+|---|---|---|
+| 1 | 汎用版（このリポジトリ）で `/new-project` を実行し、案件のリポジトリを作る | 名前・公開か非公開か・インフラのリポジトリを作るかは、実行のときに聞かれる |
+| 2 | 案件のリポジトリで、チームの作業を進める | アプリ（元は `payload/`）とインフラ（元は `payload-infra/`）の 2 つに分かれる |
+| 3 | 汎用版を直したら `/sync-projects` で届ける | 当てるリポジトリを選ぶ。PR で出し、マージは人がする |
 
-## 2. 入口は 1 つ（`/pj`）、実行のモードは Q&A で人が選ぶ
+同期で上書きする物と、作るときに 1 度だけコピーする物は、`harness.yaml` で決める。
 
-`/pj` を起動したら、メタ情報だけを AskUserQuestion で聞く（1 回 4 問まで。推す案を先頭に置く）。
+<span id="s-2-入口は-1-つ-pj-実行のモードは-Q-A-で人が選ぶ"></span>
 
-問い（入口・どこまで・環境・入力と上限）と選択肢・既定の出し方の表は、手順の側に移した（[はじめに](./guide-start.md)の「聞かれること」）。
+## 2. 入口と実行のモード
 
-- 答えは実行の記録（§6）に残し、次の起動の既定にする
+入口は案件リードである。案件のリポジトリで `claude` を起動し、「進めて」と打つと、案件リードが次の作業を選ぶ。
+
+進め方を先に選ぶときは `/pj` を打つ。入口・どこまで進めるか・環境・上限を、選択肢で聞かれる。問いの一覧は[聞かれること](./guide-start.md#s-聞かれること)にある。
+
+- 答えは実行の記録（[6 章](#s-6-決定の記録と実行の記録)）に残し、次の起動の既定にする
 - Actions など人がいないときは、Issue のひな形の項目か `/pj` の引数で受け取る。足りなければ聞かずに止め、`loop:blocked` を付ける
 - チームの Skill（`/req-team` など）を直接起動したときも、同じ Q&A を出す
 
@@ -47,31 +57,43 @@
 
 ## 4. 原本の YAML の置き場所（工程の順）
 
-```
+主な原本を工程の順に示す。文書ごとの元の YAML は、成果物一覧の「元の YAML」の列で引ける。
+
+```text
 docs/
 ├── documents.yaml            人が読む文書の目録（汎用版が持つ）
 ├── 00-project/
 │   ├── decisions.yaml        決定の記録（DC-NNN）
+│   ├── phases.yaml           フェーズの区切り
+│   ├── changes.yaml          変更管理台帳
+│   ├── revisions.yaml        改版の記録
+│   ├── test-results.yaml     テストの結果（テスト結果報告書の元）
+│   ├── environments.yaml     環境の記録（反映のたびに、インフラのチームが PR で書く）
+│   ├── lead/                 案件リードの受け箱・判断・指摘の台帳
 │   └── runs/                 実行の記録（YYYYMMDD-HHMM-{チーム}.yaml）
 ├── 01-requirements/
 │   ├── 00-input/             rfp-items.yaml・intake.yaml
 │   ├── 01-requests/          requests.yaml・scope.yaml
 │   ├── 02-business/          stakeholders.yaml・business-requirements.yaml
-│   ├── 03-system/            functional-requirements.yaml・nonfunctional-requirements.yaml・architecture.yaml・tech-stack.yaml
-│   ├── 04-plan/              plan.yaml・risks.yaml・estimate.yaml
+│   ├── 03-system/            functional-requirements.yaml・nonfunctional-requirements.yaml・data-model.yaml・architecture.yaml・tech-stack.yaml
+│   ├── 04-plan/              plan.yaml・risks.yaml・estimate.yaml・test-plan.yaml・migration-plan.yaml・infra-policy.yaml
 │   └── shared/               inquiries.yaml・glossary.yaml
-└── 02-design/
-    ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）
-    ├── 01-functions/         functions.yaml・batches.yaml
-    ├── 02-screens/           screens.yaml・reports.yaml
-    ├── 03-interfaces/        interfaces.yaml
-    ├── 04-data/              crud.yaml
-    └── 05-modules/           modules.yaml
+├── 02-design/
+│   ├── 00-architecture/      architecture.yaml・tech-stack.yaml（確定）
+│   ├── 01-functions/         functions.yaml・function-specs.yaml・batches.yaml
+│   ├── 02-screens/           screens.yaml・reports.yaml・ui-parts.yaml
+│   ├── 03-interfaces/        interfaces.yaml
+│   ├── 04-data/              crud.yaml
+│   ├── 05-modules/           modules.yaml
+│   ├── 06-tests/             integration-tests.yaml・external-tests.yaml・system-tests.yaml・acceptance-tests.yaml
+│   ├── 07-infra/             infra-design.yaml
+│   └── 08-migration/         migration-design.yaml・migration-mapping.yaml・conversion.yaml・incompatibilities.yaml
+└── 03-operations/            operations.yaml・ops-procedures.yaml・user-manual.yaml・handover.yaml
 specs/                        AI が読む設計書（変えない: features/・design/{業務}/・unit/）
 poc/                          PoC のコード（凍結した仕様を通らない）
 ```
 
-置き場所が違うファイルは spec-check が警告する。
+マイグレーションの案件だけで使う原本は、[マイグレーションチーム](./guide-migration.md)の頁にある。置き場所が目録と違うファイルは、検査（spec-check）が知らせる。
 
 ## 5. どの文書の元か（`meta`）
 
@@ -88,35 +110,20 @@ items:
   - ...
 ```
 
-- `docs/documents.yaml` が文書の目録。文書ごとに名前・形式（html・docx・xlsx）・様式（章立て）を持つ
+- `docs/documents.yaml` が文書の目録。文書ごとに名前・形式（html・pptx・xlsx・docx）・様式（章立て）を持つ
 - `tools/render.py` は目録の章の順に、その章を指す YAML を集めて文書にする。逆向きの目次（文書 → 章 → 元の YAML）も出す
-- spec-check: `meta` が無い・`renders_to` が空・目録に無い文書や章を指す → 警告（`meta` が無いは中、ほかは高。承認のタグを打つときの扱いは 10.1）
+- spec-check: `meta` が無い・`renders_to` が空・目録に無い文書や章を指す → 警告（`meta` が無いは中、ほかは高。承認のタグを打つときの扱いは[検査の警告の重さ](#s-10-1-検査の警告の重さ)）
 - 生成した文書（HTML・Word・Excel・PowerPoint）は、原本の `docs/` とは分けて **`deliverables/`** に出し、**Git で管理する**。`render.py --check` で HTML が原本と合っているかを見る。Pages の公開元もここ
 
-```text
-deliverables/             人が読む成果物（生成物）
-  index.html              成果物一覧（入口）
-  DOC-X01_成果物一覧.xlsx
-  00-common/              工程 X（用語集・RFP 対応表）
-  10-pm/                  工程 P（PJ 計画書・WBS・問合せ・課題・リスク・決定の記録）
-  20-requirements/        工程 R（業務要件・システム要件・デジタル庁様式・IPA 活用シート）
-  30-design/              工程 D
-  40-test/                工程 T
-  50-build/               工程 B（受入のエビデンス）
-  60-infra/               工程 I
-  assets/                 共通の CSS・JS・アイコン
-docs/                     原本の YAML・目録・様式と選択肢の設定（人が直接読むものではない）
-```
+- 生成した文書のフォルダは[成果物の形](./deliverable-specs.md#s-置き場所とファイル名)、公的な様式と発注元の様式の扱いは[同じ頁の別の節](./deliverable-specs.md#s-公的な様式と発注元の様式)にある
 
-- 置き場所は成果物 ID の工程の文字で決まる。同じ文書の HTML・Word・Excel は同じフォルダに並ぶ
-- Word・Excel は公的な様式にも流し込む: デジタル庁 DS-120（要件定義書標準テンプレート・PJ 計画書・WBS・課題管理）と IPA 非機能要求グレード 2018 の活用シート。様式のファイルは今回は例外で `templates/public/` にコミットし、出典・使用条件・加工した旨を `NOTICE.md` に書く
-- 案件の `docs/templates/` に様式のファイルと対応表 `templates.yaml` を置けば、その様式に流し込む（同じ文書なら公的な様式より優先。様式にしか無い文書も足せる）。対応表の見出し・シート・列が様式に無ければ、生成と検査（X1）で警告する
+<span id="s-5-1-成果物-ID-の付け方-素案"></span>
 
-### 5.1 成果物 ID の付け方（素案）
+### 5.1 成果物 ID の付け方
 
 文書（成果物）には `DOC-` で始まる ID を付ける。文書の中の行の ID（`FN-012` 等）とは先頭で区別する。
 
-**形**: `DOC-{工程}{NN}`。様式が自前でないときだけ、末尾に `-{様式}` を付ける。
+**形**: `DOC-{工程}{番号}`。様式が自前でないときだけ、末尾に `-{様式}` を付ける。
 
 | 部分 | 値 | 意味 |
 |---|---|---|
@@ -127,11 +134,13 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 | | `T` | テスト |
 | | `B` | 実装 |
 | | `I` | インフラ |
-| NN | `00` | その工程の文書をまとめた 1 冊 |
+| | `O` | 運用保守 |
+| 番号 | `00` | その工程の文書をまとめた 1 冊 |
 | | `01`〜`09` | 主な文書 |
 | | `10`〜`19` | 一覧・台帳 |
+| | `20`〜`29` | 1 件 1 ファイルの文書（機能詳細設計書など） |
 | | `90`〜`99` | 補助 |
-| 様式 | なし | 自前の様式（HTML・Word） |
+| 様式 | なし | 自前の様式（HTML・PowerPoint・Excel） |
 | | `-DS` | デジタル庁 DS-120 の様式 |
 | | `-IPA` | IPA の様式 |
 | | `-C1`・`-C2`… | 案件の `docs/templates/` に置いた顧客の様式 |
@@ -139,43 +148,18 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 **決まり**
 
 - 同じ中身を別の様式で出すときは番号を共有し、様式の記号だけ変える（例 `DOC-P01` と `DOC-P01-DS`）。中身の組み立てが違えば番号を分ける
-- ID は使い回さない。やめた文書は成果物一覧に「廃止」で残す
+- ID は使い回さない。やめた文書は目録に「廃止」で残す
+- サブシステムごとに分ける文書は、もとの ID に `-SS{番号}` を付ける（例 `DOC-R02-SS01`）
 - 版は ID に入れない。承認のタグ（`req/vN`・`spec/vN`）を成果物一覧の列に出す
-- 外部の成果物番号（例 GrowthNow の成果物一覧の `B-1`・`C-1`）は、目録の `refs` に書けば成果物一覧に出る
+- 外部の成果物番号（例 `B-1`・`C-1`）は、目録の `refs` に書けば成果物一覧に出る
 - ファイル名は `{ID}_{短い名前}.{拡張子}`（例 `DOC-R00-DS_要件定義書.docx`）
-- 置き場所は `deliverables/{工程}/{ID}_{短い名前}/`（1 文書 1 フォルダ。例 `20-要件定義/DOC-R01_業務要件定義書/`）。成果物一覧だけは直下。工程のフォルダの名前は目録の `legend.folders`、決めるのは `tools/deliverable_paths.py` の 1 か所
+- 1 文書 1 フォルダに置く。フォルダの名前は目録の `legend.folders`・`legend.subfolders` にあり、行き先は `tools/deliverable_paths.py` だけが決める
 
-**今の文書**
-
-| ID | 名前 | 中身 | 形式 |
-|---|---|---|---|
-| `DOC-X01` | 成果物一覧 | — | HTML・Excel |
-| `DOC-X02` | 用語集 | — | HTML |
-| `DOC-X03` | RFP 対応表 | — | HTML |
-| `DOC-P01` / `DOC-P01-DS` | PJ 計画書 / 同（デジタル庁様式） | — | HTML・Word / Word |
-| `DOC-P02-DS` | WBS（デジタル庁様式） | — | Excel |
-| `DOC-P11` | 問合せ一覧 | — | HTML・Excel |
-| `DOC-P12-DS` | 課題管理簿（デジタル庁様式） | — | Excel |
-| `DOC-P13-DS` | リスク管理簿（デジタル庁様式） | — | Excel |
-| `DOC-P14` | 決定の記録 | — | HTML |
-| `DOC-R00-DS` | 要件定義書（デジタル庁 標準テンプレート） | 業務・システム・非機能を 1 冊 | Word |
-| `DOC-R01` | 業務要件定義書 | — | HTML・Word |
-| `DOC-R02` | システム要件定義書 | — | HTML・Word |
-| `DOC-R11-IPA` | 非機能要求グレード 活用シート | — | Excel |
-| `DOC-D01` | 方式設計書 | 0.2.x の基本設計書の方式・技術の章を引き継ぐ。6 章に異常とデータの保護: トランザクションの境界・楽観ロックか悲観ロックか・途中で止まったとき・バッチの再開・二重登録の防止 | HTML・PowerPoint |
-| `DOC-D02` | モジュール設計書（詳細設計） | — | HTML |
-| `DOC-D03` | 基本設計書 | 業務ごとに 1 ファイル。HTML は業務の一覧。1 枚目は業務を文で説明する機能仕様、機能ごとのバックエンドの処理と画面の入出力も出す | HTML・Excel |
-| `DOC-D11`〜`DOC-D18` | 機能一覧・バッチ一覧・画面一覧・帳票一覧・外部 IF 一覧・API 一覧・エンティティ一覧・CRUD マトリックス | 画面一覧は画面遷移図、外部 IF はデータフロー、エンティティは論理データモデル（論理 ER 図） | HTML・Excel |
-| `DOC-D04`・`DOC-D10` | 移行設計書・データ移行の対応表 | 基本設計 | HTML・PowerPoint / HTML・Excel |
-| `DOC-D19` | テーブル一覧 | 詳細設計。物理データモデル。主題領域ごとの物理 ER 図 | HTML・Excel |
-| `DOC-D21`〜`DOC-D26` | 機能詳細設計書・バッチ詳細設計書・画面詳細設計書・帳票詳細設計書・IF 詳細設計書・テーブル定義書 | 詳細設計。1 件 1 ファイル。一覧と業務ごとの基本設計書の行からリンク | Excel |
-| `DOC-D27` | 移行ツール詳細設計書 | 詳細設計。1 ツール 1 ファイル。移行設計書の移行ツールの行からリンク | Excel |
-| `DOC-T03` | 結合テスト仕様書 | 基本設計 | HTML・Excel |
-| `DOC-T04` | 単体テスト仕様書 | 詳細設計。1 機能 1 ファイル | Excel |
+**今ある文書**: ID・名前・工程・形式・使う場面は、[雛形集](./templates.md)で見る。目録（`payload/docs/documents.yaml`）から作るので、文書が増えると一覧も増える。廃止した文書は、目録にだけ残る。
 
 ### 5.2 成果物一覧と文書の体裁
 
-**文書は 2 層で作る。** HTML・PowerPoint にするのは、図で見やすくして全体を掴ませ、詳細は文書と表で決めて認識をずらさないためである。
+**文書は 2 層で作る。** 図で全体をつかみ、詳細は文と表で決める。
 
 | 項目 | 内容 |
 |---|---|
@@ -242,14 +226,13 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 ## 8. インフラのチーム（インフラのリポジトリ）
 
-担当（`infra-architect`・`iac-engineer`・`infra-reviewer`・`deploy-engineer`）の表は、手順の側に移した（[インフラ](./guide-infra.md)の「段と担当」）。
-
-- 道具（AWS CLI v2・Terraform・Node.js・Vercel CLI・Neon CLI）の確かめと用意、インフラのリポジトリに残す人が読むもの（plan のレビューと実行・反映・疎通の記録）は、[インフラ](./guide-infra.md)に書く
+担当・道具の用意・残す記録は[インフラ](./guide-infra.md#s-段と担当)にある。ここには、反映の守り方だけを書く。
 
 - 反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）
 - PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す
 - 手元で `terraform apply`・`terraform destroy`・`vercel --prod` は hooks が止める
-- 手元の hooks は誤りを止める層で、壁は鍵の置き場（GitHub の environment の secret）と人の承認である（`.claude/HARNESS.md`「脅威の見方」、`tools/publish_keys.py`）
+- `production` に承認する人の設定が無いと、AWS への反映は止まる。PoC は、設定が無いと承認を待たずに反映される。設定は[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)、確かめる道具は `tools/publish_keys.py`
+- 手元の hooks は、誤りを止めるためにある。最後の守り（壁）は、鍵の置き場（GitHub の environment の secret）と人の承認である（`.claude/HARNESS.md`「脅威の見方」）
 
 ## 9. 画面（UI/UX）
 
@@ -260,7 +243,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 ### 9.1 画面の型と共通部品（方法と出典）
 
 画面の繰り返しは人に聞かれる前に道具が数え、担当は候補の採否と理由を書き、決めた型と部品を原本 `docs/02-design/02-screens/ui-parts.yaml` に持つ。
-当てた方法は次のとおり。確かめ方の無い方法は「当てなかった理由」に書く。
+当てた方法は次のとおり。
 
 | 方法 | 出典 | 実務で何をするか | 当てた所 | 確かめ方 | 当てなかった理由 |
 |---|---|---|---|---|---|
@@ -270,7 +253,7 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 | 値を素の値と意味の名前の 2 段で持つ（デザイントークン） | https://www.designtokens.org/tr/drafts/format/ （下書きの版）・https://github.com/digital-go-jp/design-tokens | 色と寸法に名前を付け、画面と実装は意味の名前で引く | `ui-parts.yaml` の `tokens` | UI13（切れた参照はエラー・値の直書き・文字の対比） | 色の成分の表現と他の道具への書き出しは未実装 |
 | 使いやすさの基準 | WCAG 2.2 https://www.w3.org/TR/WCAG22/ | 対比・キーボード・押す所の大きさ・状態の知らせを部品ごとに決める | 部品の `a11y` と `contrast` の組 | UI12・UI13 | 支援技術の利用者の評価は人が要る |
 | 決まりを機械で読める形にし、機械で見られない分を分けて持つ | 記事「DESIGN.md + 壊れたら気づくハーネス」https://zenn.dev/tsubotax/articles/7f0d3693f70e2f （個人。禁止の型 76 件のうち自動で見つかるのは 19 件だった例）・デジタル庁 DS-930 1.0 の 4.2 | 規則ごとに自動か人かの印を付け、人が見る量を知る | 部品の決め事の各行の `checked_by`（検査の番号か 目視） | UI15（目視の件数） | 目視の行を機械に移すのは、誤検知を数えてから |
-| 業務の画面は部品の元の道具を直接使わせない | DS-930 1.0 の 3.4.3（点検表と自動の検査を合わせる） | 表や窓の道具は共有の部品だけが読み込む | 部品の `wraps` と実装の検査（`src/web`）。社内向けと社外向けの読み込みも止める | UI11（コメントと文字列を除いて読み込みを引く。別名は tsconfig の paths） | 言い換えて写した文言は機械で見ない（レビューで目視）。API の直の呼び出しと色の直書きは次の版の lint（後でやること 245） |
+| 業務の画面は部品の元の道具を直接使わせない | DS-930 1.0 の 3.4.3（点検表と自動の検査を合わせる） | 表や窓の道具は共有の部品だけが読み込む | 部品の `wraps` と実装の検査（`src/web`）。社内向けと社外向けの読み込みも止める | UI11（コメントと文字列を除いて読み込みを引く。別名は tsconfig の paths） | 言い換えて写した文言は機械で見ない（レビューで目視）。API の直の呼び出しと色の直書きは次の版の lint |
 
 止める相手は、担当が気づかずに作る繰り返しと作り直しである。わざと避ける書き方（実行時に組み立てた読み込み・名前を変えた再公開）までは止めず、そこはレビューで見る。
 
@@ -282,16 +265,20 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 
 検査（spec-check）の警告は、番号ごとの優先度で重さを決める。道具は「直してほしいこと」を警告で出すだけにし、フェーズゲートでエラーにするかは `tools/check_levels.py` が 1 か所で決める。表は `templates/standards/check-levels.yaml`（番号・見るもの・優先度・理由の一文・効き始めるゲート）。
 
-| 優先度 | 作業中 | フェーズゲート（`--release req`・`spec`） | 基準 |
-|---|---|---|---|
-| 高 | 警告 | エラー | 実装できない・作り間違える（参照先が無い、表が決まっていない、人が止められない） |
-| 中 | 警告 | 残す理由を書いたものだけ通す。ほかはエラー | 読み手が迷う（説明が足りない） |
-| 低 | 情報 | 止めない | 書き方の揃い |
+優先度の基準は次のとおり。フェーズゲートでの扱いと、止まったときにすることは[承認の検査で止まったとき](./guide-ops.md#s-承認の検査で止まったとき)にある。
+
+| 優先度 | 基準 |
+|---|---|
+| 高 | 実装できない・作り間違える（参照先が無い、表が決まっていない、人が止められない） |
+| 中 | 読み手が迷う（説明が足りない） |
+| 低 | 書き方の揃い |
 
 - 要件の段の警告は、設計の承認（`spec`）でも見る。設計の段の警告は、要件の承認（`req`）では止めない
 - **残す理由**: `docs/00-project/check-waivers.yaml` に、番号・場所・理由・承認した人・期限を書く。期限切れ（C4）と書式の誤り（C3）はエラー。承認した人の欄は人が埋める（書いたのが人かは機械で確かめない）
 - **ゲートの記録**: `docs/00-project/gate-log.yaml`。承認のタグと改版の記録（`revisions.yaml`）には、そのとき残っていた警告が入らないため、別のファイルにした。タグを打つ前に `spec_check.py --release … --record-gate req/vN|spec/vN` で、残った中の警告を足してコミットする
-- **格上げ**: 中の警告が 2 回のゲートの記録に残ったか、後の記録で消えた後に再び出たら、高として扱い、出力に「格上げ」と書く。残す理由では通らない
+- **格上げ**: 次のどちらかに当たる中の警告は、高として扱う。出力に「格上げ」と出て、残す理由では通らない
+    - 2 回のゲートの記録に残った
+    - 後の記録で消えた後に、再び出た
 - 同じ警告かは、番号・場所（行番号を除く）・中身（かっこの中と件数を除く）で比べる。文の中の名前が変わると、別の警告として数え直す
 
 ## 11. 担当のモデルと段上げ
@@ -322,53 +309,36 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 - Agent Teams でチームメイトとして動かしたとき、hooks の入力に `agent_type` が入るか
 - Plugin をプロジェクトの設定で有効にしたとき、clone した人の手元で `claude plugin install` を別に要するか（公式ドキュメントでは要る。手元では未実行）
 - Terraform の Neon のプロバイダの扱い（公式のものがあるかは未確認）
-- `/sync-projects` で PR を出す経路（`--repo` の clone・push・PR）。次の 2 つは 2026-12-22 に架空の試しの案件で確かめた
-    - 書き込まない形（dry-run。`--path`）: 足す 0・上書き 0・消す 0・衝突 0・変わらない 311
-    - 3 方向の判定（使い捨ての写し）: 0.4.3 の状態に戻すと上書き 2（`git diff` と一致）。案件で 1 件変えると衝突 1
-- 11 章: 実際の案件で、担当が表のモデルで動くこと（`/tasks` の表示かセッションの記録で見る）と、`model` を上書きした段上げが通ること
+- `/new-project` で GitHub にリポジトリを作る所（dry-run と `--local` は確かめた）
+- 実際の案件で、担当が表のモデルで動くこと（`/tasks` の表示かセッションの記録で見る）と、`model` を上書きした段上げが通ること
 - `fable` が使えないプラン・組織の設定のときの動き
 - Actions の claude-code-action で `--model opus` が効くこと
 - sonnet に移した担当（`data-architect` を含む）の出力の質と、かかる費用の変わり方
 - `/doc-talk`（壁打ち）を人と実際に回したこと。`bin/collect_feedback.py` は要望 0 件の試しのリポジトリでだけ動かした
 - `/doc-import`（取り込み）で、人が本物の PowerPoint・Excel で直して保存した文書を取り込んだこと（試しは python-pptx・openpyxl で文字を書き換えた文書で回した。Office で保存すると図形の ID や段落の分かれ方が変わる可能性がある）
 
-<details class="history" markdown="1">
-<summary>経緯（いつ、誰の指摘で決めたか）</summary>
-
-| 決めたこと | 日付と指摘 |
-|---|---|
-| この設計の版 v0.2（オーナーの指示を反映した案） | 作成 2026-12-19 |
-| 生成した文書は `deliverables/` に出して Git で管理する | オーナー指示 2026-12-19 |
-| 検査の警告を高・中・低に分け、残す理由と格上げを置く。税率のように時期で変わる値には適用期間を持たせる | オーナー承認 2026-12-22 |
-| 成果物 ID の付け方の素案 | 2026-12-19 |
-| 文書は 2 層で作る | オーナーの方針 2026-12-19 |
-| 方式設計書の 6 章に異常とデータの保護 | 2026-12-21 |
-| 基本設計書（DOC-D03）は業務ごとに 1 ファイル | 2026-12-20 オーナー指摘「1 業務レベルでまとめて」 |
-| 基本設計書の機能仕様・バックエンドの処理・画面の入出力 | 2026-12-21 |
-| 担当のモデルの割り当てと段上げ（11 章） | オーナー承認 2026-12-22 |
-| 11 章の Claude Code の仕様を公式ドキュメントで確認 | 2026-12-22 |
-| 線の重なりの検査を業務フローにも広げる（幹と合流は通す） | 2026-12-22 |
-| レビューの工数は発注元・開発側の両方をレビュー指摘表で入力して集計する（2026-12-24 オーナー訂正）。変更の影響の工数（人日）は変更管理台帳に持ち、発注元が承認する（2026-12-24 オーナー承認）。内部レビュー（受託側の中）の指摘は社内の台帳に分け、客先と共有する台帳と集計に出さない | 2026-12-24 |
-
-</details>
-
 ## 13. 汎用版のテスト（CI）
 
-目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、`--durations` の出力で重いテストを直すか、`bin/ci_shard.py` の目安の秒と組の数を見直す。
+目標は、普段の PR の CI が 10 分以内に終わることである。超えてきたら、次のどちらかをする。
+
+- `--durations` の出力を見て、重いテストを直す
+- `payload/tools/ci_shard.py` の目安の秒（SECONDS）と組の数（SHARDS）を見直す
+
+案件へ配る CI も同じ道具で分けるので、直すのは 1 か所でよい。目安の秒と実測が 2 倍以上・60 秒以上ずれたファイルは、組の job が実行の頁に知らせる（`ci_shard.py --measured`）。
 
 | いつ | workflow | 回すもの |
 |---|---|---|
-| PR（コードを含む） | `ci.yml` | 根の tests・手順書の HTML の確かめ・`payload/tests`（3 組に分けて同時に）・Chromium が要るテスト（`html` の job）・`spec_check` |
-| PR（md と docs/ だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下を変えた PR は全部を回す |
+| PR（コードを含む） | `ci.yml` | 決まりの見張り（`quick` の job。`bin/ci_quick.py` の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと `spec_check`（`root` の job）・`payload/tests`（6 組に分けて同時に）・Chromium が要るテスト（`html` の job） |
+| PR（md と docs/ だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下と、入口の頁と図（`docs/index.html`・`docs/img/guide-entry*`）を変えた PR は全部を回す |
 | main への push（PR のマージ） | `ci.yml` | PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる |
-| 版を出すだけの PR（版・改版履歴・断片の削除だけ） | `ci.yml` | 根の tests と手順書の HTML の確かめ。`payload/tests` は飛ばす（中身は前の main への push で回っている） |
+| 版を出すだけの PR（版・改版履歴・断片の削除だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす（中身は前の main への push で回っている） |
 | 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント） |
-| 置き場所に関わる道具を触る PR と手で起動 | `relayout-e2e.yml` | 案件の写しに当てる E2E |
+| 手で起動と、ラベル `run-e2e` を付けた PR | `relayout-e2e.yml` | 成果物の置き場所を組み替える道具の E2E。公開の試しの案件を clone し、コミット済みの成果物と、PR の版で作り直した物を比べる。長いので、ふだんの PR では回らない |
 
-- `ci.yml` のまとめの job `test` は、テストを飛ばしたときも結果を返す。汎用版の main の枝の保護は、必須の検査が `test` だけで、最新との取り込みは求めない（strict でない。2026-12-25 に確かめた）
-- PR に積み直すと、同じ PR の古い実行は打ち切る。main の実行と `nightly.yml` は打ち切らない（main は、走っている間に来た push が待ちに入り、待ちの古いものだけが新しいものに置き換わる）
-- `changes` の job は `bin/release.py check` で改版履歴の断片と版の決まりを見る。PR は版と改版履歴を触らず `docs/changes/` に断片を置き、区切りで版を出す PR が断片を集める（[docs/changes/README.md](./changes/README.md)）。版と改版履歴の行を取り合わないので、PR は取り込み直さずに並べてマージできる
-- 並べてマージする前提は、main の枝の保護が「最新との取り込み」を求めない（strict でない）ことである。GitHub の merge queue は個人の持つリポジトリでは使えないため（公式は組織の持つ公開リポジトリと書く）、main への push の CI で後から拾う
+- **必須の検査**: `ci.yml` のまとめの job `test` だけである。テストを飛ばしたときも結果を返す。main の枝の保護は、最新との取り込みを求めない（strict でない。2026-12-25 に確かめた）
+- **古い実行**: PR に積み直すと、同じ PR の古い実行は打ち切る。main の実行と `nightly.yml` は打ち切らない。main は、走っている間に来た push が待ちに入り、待ちの古いものだけが新しいものに置き換わる
+- **断片**: `changes` の job は `bin/release.py check` で、改版履歴の断片と版の決まりを見る。PR は版と改版履歴を触らず、`docs/changes/` に断片を置く。区切りで版を出す PR が断片を集める（[docs/changes/README.md](./changes/README.md)）。版と改版履歴の行を取り合わないので、PR は取り込み直さずに並べてマージできる
+- **並べてマージする前提**: main の枝の保護が「最新との取り込み」を求めないことである。GitHub の merge queue は、個人の持つリポジトリでは使えない（公式は組織の持つ公開リポジトリと書く）。そのため、main への push の CI で後から拾う
 
 ### 13.1 環境に依るテスト
 
@@ -380,3 +350,25 @@ docs/                     原本の YAML・目録・様式と選択肢の設定�
 | `needs_chromium` | Playwright の Chromium | PR（`html` の job）・nightly・手元 |
 | `needs_trial` | 公開の試しの案件の clone（ホームの `growthnow-trial-app`） | nightly・手元 |
 | `needs_office` | Windows の本物の Office（PowerPoint・Word・Excel） | 手元だけ（CI と nightly では回らない） |
+
+<details class="history" markdown="1">
+<summary>経緯（決めたことと日付）</summary>
+
+| 決めたこと | 日付 |
+|---|---|
+| この設計の最初の版 | 2026-12-19 |
+| 生成した文書は `deliverables/` に出して Git で管理する | 2026-12-19 |
+| 検査の警告を高・中・低に分け、残す理由と格上げを置く。税率のように時期で変わる値には適用期間を持たせる | 2026-12-22 |
+| 成果物 ID の付け方 | 2026-12-19 |
+| 文書は 2 層で作る | 2026-12-19 |
+| 方式設計書の 6 章に異常とデータの保護 | 2026-12-21 |
+| 基本設計書（DOC-D03）は業務ごとに 1 ファイル | 2026-12-20 |
+| 基本設計書の機能仕様・バックエンドの処理・画面の入出力 | 2026-12-21 |
+| 担当のモデルの割り当てと段上げ（11 章） | 2026-12-22 |
+| 11 章の Claude Code の仕様を公式ドキュメントで確認 | 2026-12-22 |
+| 線の重なりの検査を業務フローにも広げる（幹と合流は通す） | 2026-12-22 |
+| レビューの工数は発注元・開発側の両方をレビュー指摘表で入力して集計する。変更の影響の工数（人日）は変更管理台帳に持ち、発注元が承認する。内部レビュー（受託側の中）の指摘は社内の台帳に分け、客先と共有する台帳と集計に出さない | 2026-12-24 |
+| 変更の影響の工数（人日）は変更管理台帳の原本にだけ持ち、客先に渡す Excel には出さない。発注元は日程・費用・品質の影響を見て承認する（上の行の 2026-12-24 の決めから変えた） | 2027-01-01 |
+| 設計のフォルダを、基本設計と詳細設計に分ける | 2026-12-25 |
+
+</details>

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import pathlib
 
-import yaml
+import source_yaml as yaml
 
 import cloud_figure as CF
 
@@ -534,6 +534,11 @@ def check_design(doc, policy: dict | None, release: str | None = None, has_desig
             if lack:
                 out.append((soft, "I2", f"インフラ設計の「{name}」の {i} 行目（{_s(r.get('name') or r.get('item') or r.get('id'))}）に "
                                         f"{'・'.join(lack)} が無い"))
+    import estimate
+    for i, r in enumerate(_rows(doc.get("costs")), 1):
+        if estimate.read_monthly(r.get("monthly")) is None:
+            out.append((soft, "I2.月額", f"インフラ設計の「コストの見積」の {_s(r.get('id')) or f'{i} 行目'} の monthly「{_s(r.get('monthly'))}」を金額として読み切れないので、"
+                                        "費用の表は千円にせず原文のまま出る（「約 18 万円」「18〜20 万円」「180000」の形で書く。ドルは円にする）"))
     envs = {_s(r.get("id")) for r in _rows(doc.get("environments"))}
     for key, name in DESIGN_PARTS:
         if key == "environments":

@@ -53,17 +53,24 @@ nav .makers a{color:var(--muted)}
 nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
 nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
 nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
-/* トップ頁の入口 */
-.pages{list-style:none;margin:.25rem 0 1.25rem;padding:0;max-width:52rem}
-.pages li{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:0 1rem;max-width:none;margin:0;padding:.45rem 0;border-bottom:1px solid var(--rule)}
-.pages a{font-weight:700;text-decoration:none}
-.pages a:hover{text-decoration:underline}
-.pages span,.steps .about{color:var(--muted);font-size:.9375rem}
-.steps .entry{display:block;font-size:1.125rem;font-weight:700}
-.steps a.entry{text-decoration:none}
-.steps a.entry:hover{text-decoration:underline}
-.steps .pages{margin:.25rem 0 0}
-.makers-entry{margin-top:3.5rem;font-size:.9375rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
 main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
 main{min-width:0}
 main:focus{outline:none}
@@ -93,6 +100,11 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
 .steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 .steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
 /* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
 .check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
 .check{border:2px solid var(--human);background:var(--human-bg)}
@@ -103,6 +115,8 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
 details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
@@ -122,7 +136,6 @@ details.note[open],details.history[open]{border-left:2px solid var(--rule);paddi
 nav{max-height:none;overflow:visible}
 nav .home{display:none}
 nav a{padding-top:.45rem;padding-bottom:.45rem}
-.pages li{grid-template-columns:minmax(0,1fr)}
 /* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
 .js{scroll-padding-top:4rem}
 .js .side{position:sticky;top:0;z-index:20}
@@ -146,11 +159,11 @@ nav a{padding-top:.45rem;padding-bottom:.45rem}
 
 .term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
 .term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
-.term-kind{font-weight:700;letter-spacing:.02em}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
 .term-shell .term-kind{color:#8fb8de}
 .term-claude .term-kind{color:#e3b866}
 .term-where{color:#8b96a3}
-.term-copy{margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
 .term-copy:hover{border-color:#8b96a3;color:#fff}
 .term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
 .term-copy.done{color:#9fd3a6;border-color:#5d8f66}
@@ -206,280 +219,563 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理（未実装）</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html" aria-current="page">実装</a><div class="toc">
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html" aria-current="page">実装</a><div class="toc">
 <ul>
-<li><a href="#s-このチームでできること">このチームでできること</a></li>
-<li><a href="#s-PM-が見る要点">PM が見る要点</a></li>
-<li><a href="#s-担当者の早見表">担当者の早見表</a></li>
-<li><a href="#s-手順">手順</a></li>
+<li><a href="#s-場面から探す">場面から探す</a></li>
 <li><a href="#s-チームの構成図">チームの構成図</a></li>
-<li><a href="#s-入口のコマンド">入口のコマンド</a></li>
+<li><a href="#s-人が決めること">人が決めること</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
+<li><a href="#s-検査">検査</a></li>
+<li><a href="#s-手順">手順</a></li>
 <li><a href="#s-作る成果物">作る成果物</a></li>
 <li><a href="#s-見本">見本</a></li>
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
-<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+</li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-実装チームと-PoC">実装チームと PoC</h1>
-<p>実装チームは、凍結した仕様をもとに、環境の用意と feature ごとの実装のループを回す。この頁は、手順と、要件定義の途中で画面の動きを見せる PoC の手順をまとめる。</p>
-<div class="tbl stack">
-<table class="n1">
-<thead>
-<tr>
-<th>項目</th>
-<th>内容</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>対象</td>
-<td>汎用版（版は<a href="./changelog.html">改版履歴</a>）</td>
-</tr>
-<tr>
-<td>読む人</td>
-<td>PM・実装の担当</td>
-</tr>
-<tr>
-<td>関連</td>
-<td><a href="./guide-design.html">設計チーム</a>・<a href="./guide-infra.html">インフラ</a>・<a href="./harness-design.html">ハーネスの設計</a></td>
-</tr>
-</tbody>
-</table>
-</div>
-<h2 id="s-このチームでできること">このチームでできること</h2>
-<ul>
-<li>凍結した仕様（タグ <code class="nw">spec/vN</code>）の feature ごとに、テストを書く → 確定する → 実装する → レビューのループを回す（<code class="nw">build-loop</code>）</li>
-<li>環境（Dockerfile・<code class="nw">compose.yaml</code>・<code class="nw">.devcontainer/</code>）と、アプリの依存の定義・lock を用意する（<code class="nw">env-engineer</code>。実装の担当は依存を書けず、足したいときは <code class="nw">env-engineer</code> に頼む）</li>
-<li><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code>（既定。未設定も同じ）の間は、AI が外へ公開・反映するコマンドを守りが止める（push・PR・CI・マージはふだんどおり。<code class="nw">poc</code>・<code class="nw">aws</code> に変えるのは人で、main にマージする。守りは作業中の値と main の値の両方を読む）</li>
-<li>デプロイのモード（<code class="nw">local</code> 既定・<code class="nw">poc</code>・<code class="nw">aws</code>）を選んで、受入のエビデンスを出す</li>
-<li>要件定義の途中で画面の動きを見せたいとき、一部の機能だけ先に作る（PoC）</li>
-</ul>
-<h2 id="s-PM-が見る要点">PM が見る要点</h2>
-<div class="tbl stack">
-<table class="n1">
-<thead>
-<tr>
-<th>見る点</th>
-<th>内容</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td>いつ回すか</td>
-<td><div class="cw">仕様書の凍結（<code class="nw">spec/vN</code>）の後、feature ごと。PoC は要件定義の途中でも回せる</div></td>
-</tr>
-<tr>
-<td>次へ進む条件</td>
-<td><div class="cw">ループの PR がそろう（テストが通る・レビュー 3 観点が 0.85 以上・エビデンス）。人が PR を承認する</div></td>
-</tr>
-<tr>
-<td>PM が判断する所</td>
-<td><div class="cw">デプロイのモード（<code class="nw">local</code>・<code class="nw">poc</code>・<code class="nw">aws</code>）・<code class="nw">loop:blocked</code> の対処・テストや検査の緩和（人だけ）・<code class="nw">production</code> の承認・PoC のコードを本体に使うか</div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<h2 id="s-担当者の早見表">担当者の早見表</h2>
-<div class="tbl stack">
-<table class="n3">
-<thead>
-<tr>
-<th>やりたいこと</th>
-<th>コマンド・操作</th>
-<th>この頁の節</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td data-label="やりたいこと">特定の機能を実装・テストする</td>
-<td data-label="コマンド・操作">Issue にラベル <code class="nw">loop:run</code></td>
-<td data-label="この頁の節"><a href="#s-実装">実装</a></td>
-</tr>
-<tr>
-<td data-label="やりたいこと">手元でループを回す</td>
-<td data-label="コマンド・操作"><code class="cc nw">/build-loop {Issue 番号}</code></td>
-<td data-label="この頁の節"><a href="#s-実装">実装</a></td>
-</tr>
-<tr>
-<td data-label="やりたいこと">開発の環境を用意する</td>
-<td data-label="コマンド・操作"><code class="cc nw">/env-setup</code></td>
-<td data-label="この頁の節"><a href="#s-入口のコマンド">入口のコマンド</a></td>
-</tr>
-<tr>
-<td data-label="やりたいこと">デプロイの用意を確かめる</td>
-<td data-label="コマンド・操作"><code>deploy_gate.py check --target aws</code>（手元）</td>
-<td data-label="この頁の節"><a href="#s-実装">実装</a></td>
-</tr>
-<tr>
-<td data-label="やりたいこと">デプロイする</td>
-<td data-label="コマンド・操作">Actions の <code class="nw">deploy</code></td>
-<td data-label="この頁の節"><a href="#s-実装">実装</a></td>
-</tr>
-<tr>
-<td data-label="やりたいこと">一部の機能だけ先に作る</td>
-<td data-label="コマンド・操作"><code class="cc nw">/pj</code> の入口で「PoC」か <code class="cc nw">/poc</code></td>
-<td data-label="この頁の節"><a href="#s-PoC">PoC</a></td>
-</tr>
-</tbody>
-</table>
-</div>
-<h2 id="s-手順">手順</h2>
-<h3 id="s-実装">実装</h3>
-<p class="scene">場面: 仕様書を凍結した（タグ <code class="nw">spec/vN</code>）。</p>
-<div class="steps">
-<ol>
-<li>Issue をひな形「実装のループ」で作る。デプロイのモードを選ぶ。</li>
-<li>ラベル <code class="nw">loop:run</code> を付ける（手元で回すときは <code class="cc nw">/pj</code>〈範囲: 実装まで〉か <code class="cc nw">/build-loop {Issue 番号}</code>）。</li>
-<li>PR のテスト・レビュー・エビデンスを確かめ、承認する。</li>
-<li><code class="nw">poc</code>・<code class="nw">aws</code> のときは、Actions の <code class="nw">deploy</code> を起動する。</li>
-</ol>
-</div>
-<p>モードは、Issue のひな形の「デプロイ先」か <code class="cc nw">/build-loop --deploy</code> で選ぶ。指定が無ければ <code class="nw">project.yaml</code> の <code class="nw">run.deploy</code>（既定 <code class="nw">local</code>）。</p>
-<div class="tbl stack">
-<table class="n1">
-<thead>
-<tr>
-<th>モード</th>
-<th>どこまで</th>
-<th>用意が要るもの</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td data-label="モード"><code class="nw">local</code>（既定）</td>
-<td data-label="どこまで">ローカルで実施まで（テストとエビデンス）</td>
-<td data-label="用意が要るもの"><div class="cw">無し</div></td>
-</tr>
-<tr>
-<td data-label="モード"><code class="nw">poc</code></td>
-<td data-label="どこまで">Vercel + Neon の簡易デプロイまで</td>
-<td data-label="用意が要るもの"><div class="cw">インフラのリポジトリの <code class="cc nw">/infra-team --env poc</code> で PoC の環境を作り、環境の記録が「反映済」</div></td>
-</tr>
-<tr>
-<td data-label="モード"><code class="nw">aws</code></td>
-<td data-label="どこまで">AWS へのデプロイ</td>
-<td data-label="用意が要るもの"><div class="cw">インフラのリポジトリの <code class="cc nw">/infra-team --env aws</code> で AWS の環境を作り、環境の記録が「反映済」。<code class="nw">project.yaml</code> の <code class="nw">infra_repo</code></div></td>
-</tr>
-</tbody>
-</table>
-</div>
-<div class="auto">
-<p class="box-title">AI が自動でやること</p>
-<p>環境の用意（<code class="nw">env-engineer</code>：Dockerfile・<code class="nw">compose.yaml</code>）と、feature ごとのループ（テストを書く → 確定する → 実装する → レビュー）を回す。確定の前に、テストが落ちた理由を <code class="nw">tools/red_check.py</code> で分け、テストの誤り・未確認（足りない名前が設計と合いきらないもの）・実装の前から通るテストが無いことを確かめる。ループは二重の輪で回す（受け入れのシナリオのステップ定義を先に書いて赤を見る → 単体テストの赤 → 確定 → 1 件ずつ緑とリファクタ → シナリオの緑。手順は Skill <code class="nw">build-loop</code> の 2.5 節）。順・赤の記録・テストと実装を混ぜないこと・シナリオの結び付けは、案件の CI が PR で <code class="nw">tools/loop_check.py</code> で見る。止まったときはラベル <code class="nw">loop:blocked</code> が付き、Issue に理由が書かれる。</p>
-</div>
-<div class="check">
-<p class="box-title">人が確かめること</p>
-<ul>
-<li><code class="nw">loop:blocked</code> の理由と対処</li>
-<li>テストや検査の緩和（人だけが決める）</li>
-<li><code class="nw">production</code> の承認</li>
-</ul>
-</div>
-<details class="note">
-<summary>補足: <code class="nw">poc</code>・<code class="nw">aws</code> が止まる条件（デプロイのフェーズゲート）</summary>
-<p><code class="nw">poc</code>・<code class="nw">aws</code> は、環境の記録（<code>docs/00-project/environments.yaml</code>。<strong>インフラのチームが反映と疎通の後に PR で書く</strong>）を見るフェーズゲート（<code class="nw">tools/deploy_gate.py</code>）が、Skill の頭（ループに入る前）と Actions（<code class="nw">build-loop</code> の最初の step・<code class="nw">deploy</code> の <code class="nw">gate</code> の job と各 job の頭）の両方で止める（<code class="nw">gate</code> の job は secret を読まず、secret は environment を使う job の頭で見る）。外に出す job は environment（<code class="nw">poc</code>・<code class="nw">production</code>）を使い、人の承認を待つ（設定の手順は <code class="nw">.claude/HARNESS.md</code>「脅威の見方」、確かめは <code class="nw">tools/publish_keys.py</code>）。止まると、足りないもの（環境の記録が無い・状態が「反映済」でない・URL や反映日が無い・Actions の変数が空 など）と「先にインフラのリポジトリで <code class="cc nw">/infra-team --env aws</code>」が出る。AI の判断で <code class="nw">local</code> に落として進めることはしない。</p>
-<p><code class="nw">aws</code> の job は <code class="nw">deploy/aws.sh</code>（<code class="nw">release-engineer</code> が書く。中身は案件の技術スタックで決まる）を呼ぶ。無ければ止まる。</p>
-<p>Actions のフェーズゲート（<code class="nw">--ci</code>）は道具も見る: <code class="nw">poc</code> は Node.js 22 以上と npx（Vercel CLI は <code class="nw">vercel@69.5.1</code> に固定して npx で呼ぶ。トークンは環境変数 <code class="nw">VERCEL_TOKEN</code> で渡し、<code class="nw">--token</code> は使わない）、<code class="nw">aws</code> は AWS CLI v2（runner の image に入っている前提。無ければ止まる）。Vercel CLI の版はインフラのリポジトリの <code class="nw">tool_check.py</code> と同じにし、汎用版のテストが突き合わせる。</p>
-</details>
-<details class="note">
-<summary>補足: ターミナルから打つコマンド</summary>
-<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
-<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/gh_rest.py issue-create --title &quot;実装: {feature の名前}&quot; --label team:build --body-file {.github/ISSUE_TEMPLATE/build-loop.md の --- の後を写して埋めたファイル}">uv run python tools/gh_rest.py issue-create --title &quot;実装: {feature の名前}&quot; --label team:build --body-file {.github/ISSUE_TEMPLATE/build-loop.md の --- の後を写して埋めたファイル}</span><span class="ln cmd" data-text="uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run">uv run python tools/gh_rest.py issue-labels {Issue 番号} --add loop:run   <span class="cm"> # Actions のループが動き出す</span></span><span class="ln cmd" data-text="uv run python tools/deploy_gate.py check --target aws">uv run python tools/deploy_gate.py check --target aws     <span class="cm"> # 用意ができているか（止まれば終了コード 1）</span></span><span class="ln cmd" data-text="gh workflow run deploy -f target=poc">gh workflow run deploy -f target=poc                       <span class="cm"> # ループの後に人が起動する。疎通の後に成果物 deploy-evidence-poc（URL・アプリの版・インフラの版・応答）</span></span><span class="ln cmd" data-text="uv run python tools/deploy_gate.py smoke --target poc --md">uv run python tools/deploy_gate.py smoke --target poc --md <span class="cm"> # 手元で疎通とエビデンス</span></span></code></pre>
-</figure>
-</details>
-<h3 id="s-PoC">PoC</h3>
-<p class="scene">場面: 要件定義の途中で画面の動きを見せたい。</p>
-<div class="steps">
-<ol>
-<li><code class="cc nw">/pj</code> の入口で「PoC」を選ぶ（か <code class="cc nw">/poc</code>）。</li>
-<li>出た画面を顧客に見せ、反応を要望と決定として要件に戻す。</li>
-<li><code class="nw">poc/</code> のコードを本体へ持ち上げるかを決める。</li>
-</ol>
-</div>
-<div class="auto">
-<p class="box-title">AI が自動でやること</p>
-<p><code class="nw">poc-builder</code> が、凍結していない仕様で一部の機能だけを <code class="nw">poc/</code> に作り、Vercel + Neon に出す（workflow <code class="nw">poc-deploy</code>）。画面は Skill <code class="nw">frontend-design</code> に従って作る（決まりきった見た目を避ける）。</p>
-</div>
-<div class="check">
-<p class="box-title">人が確かめること</p>
-<ul>
-<li><code class="nw">poc/</code> のコードを本体へ持ち上げるかは人が決める。そのまま本体には混ぜない</li>
-</ul>
-</div>
-<h2 id="s-チームの構成図">チームの構成図</h2>
-<p>入口の Skill、段ごとの担当（model つき）、道具と検査、hooks、成果物、人がかかわる所を 1 枚にした。数は 担当 9・Skill 6・hooks 7・道具 5。拾った元は、案件のリポジトリの雛形（<code class="nw">payload/</code>・<code class="nw">payload-infra/</code>）の <code class="nw">.claude/skills/</code>・<code class="nw">.claude/agents/</code>・<code class="nw">.claude/hooks/</code>・<code class="nw">tools/</code>。</p>
-<p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームと PoC の構成の図" style="width:100%;height:auto"></a></p>
+<p class="lead">凍結した仕様書から、機能のまとまり（feature）ごとにアプリを作るチームである。テストを先に書き、実装し、レビューして、証拠を付けた PR を出す。</p>
 
-<p>色の意味は全部の図でそろえてある（青 = 入口・段、緑 = 担当・チーム、橙 = 道具・検査、紫 = hooks、赤 = 人、灰 = 成果物）。破線は案（未実装）。◆ は model が opus の担当。図をクリックすると原寸で開く。</p>
-<h2 id="s-入口のコマンド">入口のコマンド</h2>
+<ul>
+<li><strong>凍結してから始まる</strong>: 凍結した仕様書に入っていない feature は、始まらない。先に一部だけ見せる PoC は別である。</li>
+<li><strong>テストは緩めない</strong>: テストを確定してから実装する。緩めてよいかは、人だけが決める。</li>
+<li><strong>ふだんは手元まで</strong>: 何も選ばなければ、手元で動かして終わる。動く環境へ出すには、先に<a href="./guide-infra.html">インフラのチーム</a>が環境を作る。</li>
+</ul>
+<h2 id="s-場面から探す">場面から探す</h2>
 <div class="tbl stack">
-<table class="n2">
+<table>
 <thead>
 <tr>
-<th>コマンド</th>
-<th>いつ</th>
-<th>備考</th>
+<th>今の場面</th>
+<th>打つ物</th>
+<th>終わると</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td data-label="コマンド"><div class="cw">Issue のラベル <code class="nw">loop:run</code></div></td>
-<td data-label="いつ">凍結の後</td>
-<td data-label="備考">Actions がループを回す</td>
+<td data-label="今の場面"><a href="./runbook.html#s-特定の機能を実装して-テストする">仕様書を凍結した</a>（実行手順書）</td>
+<td data-label="打つ物"><div class="cw">Issue にラベル <code class="nw">loop:run</code></div></td>
+<td data-label="終わると">テスト済みの実装と証拠が、PR に出る</td>
 </tr>
 <tr>
-<td data-label="コマンド"><div class="cw"><code class="cc nw">/pj</code>（範囲: 実装まで）・<code class="cc nw">/build-loop {Issue 番号}</code></div></td>
-<td data-label="いつ">手元で回すとき</td>
-<td data-label="備考"></td>
+<td data-label="今の場面"><a href="#s-開発の環境を先に作る">開発の環境だけを先に作る</a></td>
+<td data-label="打つ物"><div class="cw"><code class="cc nw">/env-setup</code></div></td>
+<td data-label="終わると">テストを回せる環境ができる</td>
 </tr>
 <tr>
-<td data-label="コマンド"><div class="cw"><code class="cc nw">/env-setup</code></div></td>
-<td data-label="いつ">環境の用意</td>
-<td data-label="備考">ふだんは <code class="cc nw">/pj</code> から</td>
+<td data-label="今の場面"><a href="#s-実装が止まった">実装が止まった</a></td>
+<td data-label="打つ物"><div class="cw"><code class="cc">/build-loop {Issue 番号} --mode 続き</code></div></td>
+<td data-label="終わると">止まった所から続きが進む</td>
 </tr>
 <tr>
-<td data-label="コマンド"><div class="cw"><code class="cc nw">/pj</code>（入口: PoC）・<code class="cc nw">/poc</code></div></td>
-<td data-label="いつ">PoC</td>
-<td data-label="備考">凍結していない仕様で一部の機能だけ</td>
+<td data-label="今の場面"><a href="#s-動く環境へ出すと決めた">動く環境へ出すと決めた</a></td>
+<td data-label="打つ物"><div class="cw"><code>uv run python tools/deploy_gate.py check --target poc</code></div></td>
+<td data-label="終わると">実装を始める前に、環境が足りているかが分かる</td>
+</tr>
+<tr>
+<td data-label="今の場面"><a href="#s-PoC">要件定義の途中で、画面を見せたい</a></td>
+<td data-label="打つ物"><div class="cw"><code class="cc nw">/poc</code></div></td>
+<td data-label="終わると">一部の機能だけが動く試作ができる</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span><code class="nw">/</code> で始まる物は Claude Code に、<code class="nw">uv run</code> で始まる物はターミナルに打つ。どちらも案件のリポジトリで打つ。</p>
+<h2 id="s-チームの構成図">チームの構成図</h2>
+<p>テストを先に書いて確定し、実装し、3 つの観点のレビューを通すまで回す。仕様の誤りやテストの緩和が要るときは、止まって人に聞く。最後に人が受け入れる。</p>
+<p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームが、テスト・実装・レビュー・エビデンスの順に回し、人が受け入れる流れの図" style="width:100%;height:auto"></a></p>
+
+<p>図をクリックすると原寸で開く。</p>
+<h2 id="s-人が決めること">人が決めること</h2>
+<p><span id="s-PM-が見る要点"></span></p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>決めること</th>
+<th>いつ</th>
+<th>気をつけること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="決めること">どこまで出すか（<code class="nw">local</code>・<code class="nw">poc</code>・<code class="nw">aws</code>）</td>
+<td data-label="いつ">Issue を作るとき</td>
+<td data-label="気をつけること"><div class="cw">既定は <code class="nw">local</code>。Issue の「デプロイ先」か、<code class="cc nw">/build-loop --deploy poc</code> で選ぶ。<code class="nw">poc</code> と <code class="nw">aws</code> は、環境の用意が要る</div></td>
+</tr>
+<tr>
+<td data-label="決めること">止まったときの直し方</td>
+<td data-label="いつ">ラベル <code class="nw">loop:blocked</code> が付いたとき</td>
+<td data-label="気をつけること"><div class="cw">仕様の誤りは設計に戻す。実装の側で直さない</div></td>
+</tr>
+<tr>
+<td data-label="決めること">テストや検査を緩めるか</td>
+<td data-label="いつ">担当が求めたとき</td>
+<td data-label="気をつけること"><div class="cw">人だけが決める</div></td>
+</tr>
+<tr>
+<td data-label="決めること">受け入れるか</td>
+<td data-label="いつ">実装の PR</td>
+<td data-label="気をつけること"><div class="cw">証拠を見て、承認する</div></td>
+</tr>
+<tr>
+<td data-label="決めること">本番へ出すか</td>
+<td data-label="いつ">デプロイのとき</td>
+<td data-label="気をつけること"><div class="cw">先に、承認する人を設定する。設定が無いと、AWS への反映は止まり、PoC は待たずに反映される（<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）</div></td>
+</tr>
+<tr>
+<td data-label="決めること">PoC のコードを本体に使うか</td>
+<td data-label="いつ">PoC を見せた後</td>
+<td data-label="気をつけること"><div class="cw">そのまま混ぜない</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <h2 id="s-段と担当">段と担当</h2>
+<p><span id="s-実装"></span></p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>段</th>
+<th>担当</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="段">環境の用意</td>
+<td data-label="担当"><code class="nw">env-engineer</code></td>
+<td data-label="すること"><div class="cw">確定した技術から、Dockerfile・<code class="nw">compose.yaml</code>・依存の定義と lock を書く</div></td>
+</tr>
+<tr>
+<td data-label="段">1 テスト</td>
+<td data-label="担当"><code class="nw">test-writer</code></td>
+<td data-label="すること"><div class="cw">シナリオのステップ定義と単体テストを書き、落ちることを確かめる。リードが確定する</div></td>
+</tr>
+<tr>
+<td data-label="段">2 実装</td>
+<td data-label="担当"><code class="nw">implementer</code></td>
+<td data-label="すること"><div class="cw">テストを 1 件ずつ通し、形を整える</div></td>
+</tr>
+<tr>
+<td data-label="段">3 レビュー</td>
+<td data-label="担当"><code class="nw">review-spec</code>・<code class="nw">review-security</code>・<code class="nw">review-quality</code></td>
+<td data-label="すること"><div class="cw">仕様・セキュリティ・保守性の 3 つの観点で採点する</div></td>
+</tr>
+<tr>
+<td data-label="段">4 エビデンス</td>
+<td data-label="担当"><code class="nw">evidence-reporter</code></td>
+<td data-label="すること"><div class="cw">要件・シナリオ・テストの対応と結果を、PR にまとめる</div></td>
+</tr>
+<tr>
+<td data-label="段">5 見た目</td>
+<td data-label="担当">リード</td>
+<td data-label="すること"><div class="cw">画面の崩れを確かめる</div></td>
+</tr>
+<tr>
+<td data-label="段">6 デプロイ</td>
+<td data-label="担当">Actions の <code class="nw">deploy</code></td>
+<td data-label="すること"><div class="cw"><code class="nw">poc</code>・<code class="nw">aws</code> のときだけ。人が起動する</div></td>
+</tr>
+<tr>
+<td data-label="段">PoC</td>
+<td data-label="担当"><code class="nw">poc-builder</code></td>
+<td data-label="すること"><div class="cw">一部の機能だけを <code class="nw">poc/</code> に作る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>依存を足せるのは <code class="nw">env-engineer</code> だけである。<code class="nw">aws</code> へ出す台本（<code class="nw">deploy/aws.sh</code>）は、<code class="nw">release-engineer</code> が書く。</p>
+<p>書いてよい場所と止められる操作は、どのチームも同じである（<a href="./guide-ops.html#s-hooks-の一覧">hooks の一覧</a>）。</p>
+<h2 id="s-検査">検査</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>何を確かめるか</th>
+<th>道具・担当</th>
+<th>通る条件</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="何を確かめるか">確定の前に、テストが正しく落ちるか</td>
+<td data-label="道具・担当"><code class="nw">red_check.py</code></td>
+<td data-label="通る条件"><div class="cw">テストの誤り・未確認・前から通るテストが 0 件</div></td>
+</tr>
+<tr>
+<td data-label="何を確かめるか">テストを飛ばしていないか</td>
+<td data-label="道具・担当"><code class="nw">spec_check.py --build</code>（U4・U6）</td>
+<td data-label="通る条件"><div class="cw">飛ばし・除外・一覧に無いテストが 0 件</div></td>
+</tr>
+<tr>
+<td data-label="何を確かめるか">順番を守ったか</td>
+<td data-label="道具・担当"><code class="nw">loop_check.py</code>（PR の CI）</td>
+<td data-label="通る条件"><div class="cw">赤の記録があり、テストと実装が別の commit にある</div></td>
+</tr>
+<tr>
+<td data-label="何を確かめるか">確定したテストを変えていないか</td>
+<td data-label="道具・担当">PR の CI</td>
+<td data-label="通る条件"><div class="cw">一覧に載ったファイルが、前と同じ</div></td>
+</tr>
+<tr>
+<td data-label="何を確かめるか">できばえ</td>
+<td data-label="道具・担当">レビューの担当 3 人</td>
+<td data-label="通る条件"><div class="cw">それぞれ 0.85 以上</div></td>
+</tr>
+<tr>
+<td data-label="何を確かめるか">外へ出してよいか</td>
+<td data-label="道具・担当"><code class="nw">deploy_gate.py</code></td>
+<td data-label="通る条件"><div class="cw">環境の記録が「反映済」で、値がそろっている</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="note">
+<summary>補足: テストの確定と、直し方</summary>
+<p>リードが、feature ごとの一覧を <code class="nw">docs/00-project/test-locks/</code> に残す。<code class="nw">tests/</code> の下のデータと補助のファイルも載る。載ったファイルは、担当が書き換えられない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>直したい理由</th>
+<th>直し方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>仕様が改訂され、新しい版で凍結した</td>
+<td><div class="cw">リードが一覧を外し、テストを直して、確定し直す</div></td>
+</tr>
+<tr>
+<td>期待値が誤っていた</td>
+<td><div class="cw">人が一覧を消して、テストを直す。PR の CI は落ちるので、人が差分を確かめてマージする</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>見る対象は、<code class="nw">tests/unit/</code>（<code class="nw">internal</code> を除く）と <code class="nw">tests/steps/</code> である。</p>
+</details>
+<h2 id="s-手順">手順</h2>
+<p>実装を始めてから受け入れるまでの手順は、<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>にある。</p>
+<h3 id="s-開発の環境を先に作る">開発の環境を先に作る</h3>
+<p class="scene">場面: 仕様書を凍結した。実装の前に、手元で動かせる環境がほしい。ふだんは、実装の始めに自動で用意される。</p>
+<p class="step"><span class="no">1</span><strong>環境を作らせる</strong></p>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/env-setup">/env-setup</span></code></pre></figure>
+
+<p>起きること: 確定した技術から、Docker・依存の定義・テストの用意ができる。技術が確定していなければ、止まる。ドラフトの PR が出る。</p>
+<p class="step"><span class="no">2</span><strong>ドラフトの PR を読み、マージする</strong></p>
+<p>よければ「Ready for review」を押し、マージする。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>確定した技術が無いと言われて止まった</td>
+<td>設計を<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">実行手順書</a>の順で凍結してから打つ</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h3 id="s-実装が止まった">実装が止まった</h3>
+<p class="scene">場面: Issue にラベル <code class="nw">loop:blocked</code> が付いた。上限の時間で終わった。</p>
+<p class="step"><span class="no">1</span><strong>Issue のコメントで、理由を読む</strong></p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>止まる理由</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">仕様が誤っている・凍結した仕様に無い動きか技術が要る</div></td>
+<td>設計を直し、次の版で凍結する（<a href="./guide-design.html#s-2-回目以降-改訂">改訂</a>）</td>
+</tr>
+<tr>
+<td><div class="cw">テストか検査を緩めないと進まない</div></td>
+<td>緩めてよいかを、人が決める</td>
+</tr>
+<tr>
+<td><div class="cw">担当が「テストが間違っている」と言った</div></td>
+<td>仕様と見比べる。テストが誤っていれば、人が直す</td>
+</tr>
+<tr>
+<td><div class="cw">5 周しても通らない</div></td>
+<td>レビューの指摘を読み、直す所を決める</td>
+</tr>
+<tr>
+<td><div class="cw">動く環境が無い</div></td>
+<td><a href="#s-動く環境へ出すと決めた">準備</a>を済ませる</td>
+</tr>
+<tr>
+<td><div class="cw">Issue の欄が足りない</div></td>
+<td>欄を埋める</td>
+</tr>
+<tr>
+<td><div class="cw">feature が、凍結した版に入っていない</div></td>
+<td>その feature を凍結する（<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">実行手順書</a>）</td>
+</tr>
+<tr>
+<td><div class="cw">上限の時間で終わった（ラベルは付かない）</div></td>
+<td>そのまま続きを頼む</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="step"><span class="no">2</span><strong>直したら、ラベル <code class="nw">loop:blocked</code> を外す</strong></p>
+<p>残っていると、案件リードの表示が「止まっている」のままになる。</p>
+<p class="step"><span class="no">3</span><strong>続きを頼む</strong></p>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/build-loop {Issue 番号} --mode 続き">/build-loop {Issue 番号} --mode 続き</span></code></pre></figure>
+
+<p>新しい版で凍結し直したときは、<code class="nw">続き</code> を <code class="nw">改訂</code> に替える。Actions で回すなら、Issue の入口の欄を同じ値に直し、ラベル <code class="nw">loop:run</code> を付け直す。</p>
+<p class="step"><span class="no">4</span><strong>PR を読み、承認してマージする</strong></p>
+<p>見る所は<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>にある。</p>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h3 id="s-動く環境へ出すと決めた">動く環境へ出すと決めた</h3>
+<p class="scene">場面: アプリを <code class="nw">poc</code> か <code class="nw">aws</code> へ出したい。Issue を作る前に済ませる。</p>
+<div class="tbl stack">
+<table class="n1 n2">
+<thead>
+<tr>
+<th>出す先</th>
+<th>どこまで</th>
+<th>要る用意</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="出す先"><code class="nw">local</code>（既定）</td>
+<td data-label="どこまで">手元でテストと証拠まで</td>
+<td data-label="要る用意"><div class="cw">無し</div></td>
+</tr>
+<tr>
+<td data-label="出す先"><code class="nw">poc</code></td>
+<td data-label="どこまで">Vercel と Neon</td>
+<td data-label="要る用意"><div class="cw">インフラのリポジトリで <code class="cc nw">/infra-team --env poc</code> を回し、環境の記録が「反映済」</div></td>
+</tr>
+<tr>
+<td data-label="出す先"><code class="nw">aws</code></td>
+<td data-label="どこまで">AWS</td>
+<td data-label="要る用意"><div class="cw">同じく <code class="cc nw">/infra-team --env aws</code>。<code class="nw">project.yaml</code> に <code class="nw">infra_repo</code> も書く</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="step"><span class="no">1</span><strong>環境の記録に、足りない物が無いかを見る</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/deploy_gate.py check --target poc">uv run python tools/deploy_gate.py check --target poc</span></code></pre></figure>
+
+<p>このコマンドが見るのは、環境の記録だけである。承認する人と鍵の設定は、次の手で確かめる。</p>
+<p class="step"><span class="no">2</span><strong>残りの準備を、実行手順書の順に済ませる</strong></p>
+<p>順は<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>の「動く環境へ出すなら」の表にある。順を変えない。承認する人の設定が無いまま外へ出す設定に変えると、PoC は承認を待たずに反映される。AWS への反映は止まる。</p>
+<p class="step"><span class="no">3</span><strong>Issue を作って、実装を始める</strong></p>
+<p><code class="nw">local</code> で受け入れた後に出すと決めたときは、Issue は要らない。1 と 2 の後に、<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>の「デプロイを起動する」へ進む。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>環境の記録が無い・「反映済」でない</td>
+<td><div class="cw"><a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラのチーム</a>で環境を作り、記録の PR をマージする</div></td>
+</tr>
+<tr>
+<td>外へ出すコマンドが止められた</td>
+<td><div class="cw">出す先が <code class="nw">local</code> のままである。push・PR・CI は、<code class="nw">local</code> でも動く</div></td>
+</tr>
+<tr>
+<td>Actions の変数が空だと出た</td>
+<td><div class="cw"><a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>を登録する</div></td>
+</tr>
+<tr>
+<td><code class="nw">deploy/aws.sh</code> が無いと出た</td>
+<td><div class="cw"><code class="nw">release-engineer</code> に書かせる。中身は、案件の技術で決まる</div></td>
+</tr>
+<tr>
+<td>反映が「承認する人が設定されていない」で止まった</td>
+<td><div class="cw">environment <code class="nw">production</code> に承認する人を設定し、起動し直す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="note">
+<summary>補足: 確かめが動く所と、見る道具</summary>
 <ul>
-<li>環境の用意: <code class="nw">env-engineer</code>（Dockerfile・<code class="nw">compose.yaml</code>）。確定した技術スタックだけを読む（<a href="./harness-design.html">ハーネスの設計 7</a>）</li>
-<li>feature ごとのループ: テストを書く → 確定する → 実装する → レビュー。止まったときはラベル <code class="nw">loop:blocked</code> が付き、Issue に理由が書かれる</li>
-<li>テストの確定: 統括が <code class="nw">tools/test_lock.py lock</code> で feature ごとの一覧（<code class="nw">docs/00-project/test-locks/</code>）に残し、Git に入れる。確定の時点で <code class="nw">tests/</code> の下にあったデータ・補助のモジュールも載る。載ったファイルは担当が書き換えられない。仕様の改訂（新しい凍結の版で <code class="nw">specs/</code> が変わった）のときは統括が <code class="nw">unlock</code> してから直す。それ以外で期待値を直すのは人で、一覧を消してからテストを直す</li>
-<li>契約のテスト（<code class="nw">tests/unit/</code> の internal 以外と <code class="nw">tests/steps/</code>）は、飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code>（U4）が落ちる。一覧がある案件では、一覧に無い契約のテスト（U6）も落ちる。PR の CI は、main にあった一覧が消えるか、載っていたファイルの指紋が変わると落ちる（仕様の改訂で確定し直した分と、同期が直した分は通る）。人が期待値を直した PR も落ちるので、人が差分を確かめてマージする</li>
-<li>デプロイ: <code class="nw">release-engineer</code> が <code class="nw">deploy/aws.sh</code> を書く（モード <code class="nw">aws</code>）</li>
-<li>PoC: <code class="nw">poc-builder</code></li>
+<li>同じ確かめが、実装を始める前と、Actions の始めの両方で動く</li>
+<li>AI が自分の判断で <code class="nw">local</code> に替えて進めることはしない</li>
+<li><code class="nw">poc</code> では、Node.js 22 以上と npx を見る。Vercel CLI は決まった版（69.5.1）を使う。トークンは環境変数 <code class="nw">VERCEL_TOKEN</code> で渡す</li>
+<li><code class="nw">aws</code> では、AWS CLI v2 を見る</li>
 </ul>
-<p>ループの中の担当の一覧は、この手順書に無い（Skill <code class="cc nw">/build-loop</code> の定義が正。確かめていない）。</p>
+<p>出した後の疎通は、手元でも確かめられる。応答の番号（既定 200）と、本文の手がかりの両方を見る。手がかりは、出したコミット（凍結の版は、前の版の本文にも同じ値で出るので数えない）。本文のコミットが違えば「落ちた」になる。本文にコミットが出ないとき、異常でも 200 を返す作りのときは、正しく動いているときだけ出る語を、環境の記録の <code class="nw">health_text</code> に書く。別の URL へ転送されたら不合格になる。「確かめていない」は合格ではない。</p>
+<figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
+<div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
+<pre><code><span class="ln cmd" data-text="uv run python tools/deploy_gate.py smoke --target poc --md">uv run python tools/deploy_gate.py smoke --target poc --md</span></code></pre>
+</figure>
+</details>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
+<h3 id="s-PoC">PoC</h3>
+<p class="scene">場面: 要件定義の途中で、画面の動きを発注元に見せたい。仕様書の凍結は要らない。</p>
+<p class="step"><span class="no">1</span><strong>作る機能を選んで頼む</strong></p>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/poc FN-001,FN-004">/poc FN-001,FN-004</span></code></pre></figure>
+
+<p>番号を付けなければ、機能の一覧から選べる。</p>
+<p>起きること: 見せる操作を 3〜5 本に絞り、<code class="nw">poc/</code> に作る。画面には「試作」と出る。データは架空の物だけを使う。</p>
+<p class="step"><span class="no">2</span><strong>手元で動かして見る</strong></p>
+<p>起動の仕方と、見せる操作は <code class="nw">poc/README.md</code> にある。</p>
+<p class="step"><span class="no">3</span><strong>ドラフトの PR を読み、マージする</strong></p>
+<p>よければ「Ready for review」を押し、マージする。<code class="nw">poc/</code> は、本体のコードとは別のフォルダのまま残る。手元で見せるだけなら、6 へ進む。</p>
+<p class="step"><span class="no">4</span><strong>Vercel と Neon へ出すなら、準備をする</strong></p>
+<ul>
+<li>Vercel と Neon に、PoC のプロジェクトを作る。その番号を、変数 <code class="nw">VERCEL_PROJECT_ID</code>・<code class="nw">NEON_PROJECT_ID</code> に登録する</li>
+<li>残りは<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>の「動く環境へ出すなら」の表の、承認する人の設定から後と同じである。インフラのチームの環境の記録は要らない</li>
+</ul>
+<p class="step"><span class="no">5</span><strong><code class="nw">main</code> から反映を起動し、GitHub の Actions の画面で承認する</strong></p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="gh workflow run poc-deploy -f branch_name=poc-20270115">gh workflow run poc-deploy -f branch_name=poc-20270115</span></code></pre></figure>
+
+<p><code class="nw">branch_name</code> は Neon の枝の名前である。<code class="nw">poc-</code> で始め、英小文字・数字・<code class="nw">-</code> だけで書く。違うと止まる。</p>
+<p class="step"><span class="no">6</span><strong>発注元に見せ、反応を要件に戻す</strong></p>
+<p>反応は、要望と決定の候補として記録される。</p>
+<div class="check">
+<p class="box-title">人が確かめること</p>
+<ul>
+<li><code class="nw">poc/</code> のコードを、本体に使うか。凍結した仕様を通っていないので、そのまま混ぜない</li>
+<li>本物のデータが入っていないか</li>
+</ul>
+</div>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>困ったとき</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「ブランチ名は poc- で始める」と出た</td>
+<td><div class="cw"><code class="nw">branch_name</code> を <code class="nw">poc-</code> で始め、英小文字・数字・<code class="nw">-</code> だけにする</div></td>
+</tr>
+<tr>
+<td>承認を待たずに反映された</td>
+<td><div class="cw">environment <code class="nw">poc</code> に承認する人の設定が無い。<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する</a></div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p class="scene-end">この場面はここまで。<a href="#s-場面から探す">場面から探すへ戻る</a></p>
+
 <h2 id="s-作る成果物">作る成果物</h2>
-<ul>
-<li>実装のコードとテスト（置き場はこの手順書に書いていない。確かめていない）・受入のエビデンス（<code class="nw">deliverables/50-build/</code>。E2E のエビデンス）・デプロイのエビデンス（workflow <code class="nw">deploy</code> の成果物 <code class="nw">deploy-evidence-…</code>）</li>
-<li>PoC のコード（<code class="nw">poc/</code>。凍結した仕様を通らない。そのまま本体には混ぜない）</li>
-</ul>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>作る物</th>
+<th>置く所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>実装のコード</td>
+<td><div class="cw"><code class="nw">src/</code></div></td>
+</tr>
+<tr>
+<td>単体テスト</td>
+<td><div class="cw"><code class="nw">tests/unit/{feature}/</code></div></td>
+</tr>
+<tr>
+<td>内部結合のシナリオのステップ定義</td>
+<td><div class="cw"><code class="nw">tests/steps/{feature}/</code></div></td>
+</tr>
+<tr>
+<td>外部結合のテスト</td>
+<td><div class="cw"><code class="nw">tests/external/{feature}/</code></div></td>
+</tr>
+<tr>
+<td>画面を通すテスト</td>
+<td><div class="cw"><code class="nw">tests/e2e/</code></div></td>
+</tr>
+<tr>
+<td>確定したテストの一覧</td>
+<td><div class="cw"><code class="nw">docs/00-project/test-locks/</code></div></td>
+</tr>
+<tr>
+<td>受入の証拠（エビデンス）</td>
+<td><div class="cw">PR の本文。テストの成績書は <code class="nw">out/evidence/成績書/</code>（Git に入れない）</div></td>
+</tr>
+<tr>
+<td>デプロイの証拠</td>
+<td><div class="cw">Actions の成果物 <code class="nw">deploy-evidence-…</code>（URL・アプリの版・インフラの版・応答）</div></td>
+</tr>
+<tr>
+<td>PoC</td>
+<td><div class="cw"><code class="nw">poc/</code></div></td>
+</tr>
+</tbody>
+</table>
+</div>
 <h2 id="s-見本">見本</h2>
-<p>実装のループと PoC は、試しの案件で回していない。見本の成果物は無い（確かめていない）。環境の用意の元になる設計の見本は<a href="./guide-design.html">設計チームの頁</a>、環境の設計の見本は<a href="./guide-infra.html">インフラの頁</a>を見る。</p>
+<p>試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）で、手元で回した実装の PR と記録である。</p>
+<div class="tbl stack">
+<table class="n1 n2 n3">
+<thead>
+<tr>
+<th>作った物</th>
+<th>PR</th>
+<th>実行の記録</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="作った物">画面の共通部品</td>
+<td data-label="PR"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/pull/25">#25</a></td>
+<td data-label="実行の記録"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261224-2320-build.yaml">記録</a></td>
+</tr>
+<tr>
+<td data-label="作った物">ログイン・利用者と権限</td>
+<td data-label="PR"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/pull/27">#27</a></td>
+<td data-label="実行の記録"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261225-0053-build.yaml">記録</a></td>
+</tr>
+<tr>
+<td data-label="作った物">マスタの保守</td>
+<td data-label="PR"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/pull/28">#28</a></td>
+<td data-label="実行の記録"><a href="https://github.com/SAS-Sasao/growthnow-trial-app/blob/main/docs/00-project/runs/20261225-0446-build.yaml">記録</a></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>PoC とデプロイの見本は無い。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>
-<li>Actions の <code class="nw">build-loop</code>・<code class="nw">poc-deploy</code>・<code class="nw">infra-plan</code>・<code class="nw">infra-apply</code> は一度も動かしていない</li>
-<li>実装チームのデプロイ（workflow <code class="nw">deploy</code>・<code class="nw">build-loop</code> のフェーズゲートの step）は GitHub の上で動かしていない。Vercel・AWS への実際のデプロイと、<code class="nw">deploy/aws.sh</code> の中身は未確認。フェーズゲートはインフラのリポジトリの状態を直接は見ない（環境の記録だけを見る）</li>
-<li>試しの案件で実装のループを回した見本が無い</li>
+<li>Actions で回す実装（<code class="nw">build-loop</code>）と、PoC の反映（<code class="nw">poc-deploy</code>）。どちらも一度も動かしていない</li>
+<li>Actions の <code class="nw">deploy</code> と、Vercel・AWS への実際の反映</li>
+<li><code class="nw">deploy/aws.sh</code> の中身</li>
+<li>インフラの今の状態。デプロイの確かめは環境の記録だけを見て、環境そのものは見ない</li>
 </ul>
 <details class="history">
-<summary>経緯（いつ決めたか）</summary>
+<summary>経緯</summary>
 <ul>
-<li>この頁は、旧 実行手順書から分割した（2026-12-21）</li>
-<li>デプロイのモード（<code class="nw">local</code>・<code class="nw">poc</code>・<code class="nw">aws</code>）: 2026-12-20</li>
+<li>2026-12-21 に、実行手順書から分けた</li>
+<li>デプロイ先の 3 つ（<code class="nw">local</code>・<code class="nw">poc</code>・<code class="nw">aws</code>）は 2026-12-20 に決めた</li>
 </ul>
 </details>
 </main>

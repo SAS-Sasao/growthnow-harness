@@ -1,0 +1,25 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 運用手順書
+  renders_to:
+  - doc: DOC-O02
+    part: '1'
+  - doc: DOC-O02
+    part: '2'
+items:
+- id: OP-01
+  task: OW-01   # 運用・保守設計書の作業
+  name: ここに名前を書く
+  before:   # 事前条件（満たさなければ始めない）
+  - ここに事前条件を書く
+  done:   # 完了条件（作業の目的を満たしたか）
+  - ここに完了条件を書く
+  minutes: 0   # 目安の時間（分）
+  caution: ''   # 任意。作業の全体の注意
+  steps:
+  - do: ここに操作を書く   # 操作（1 行に 1 つ）
+    expect: ここに期待値を書く   # 期待値（目で見比べられる形）
+    on_fail: OP-01   # 失敗のときの対応（手順の ID か連絡先）
+    danger: false   # 取り返せない操作は true（【注意】と出る）
+  rehearsed_on: ''   # 通しで確かめた日（運用テスト）
+  rehearsed_by: ''

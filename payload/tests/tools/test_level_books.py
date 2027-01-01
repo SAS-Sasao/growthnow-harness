@@ -1,6 +1,6 @@
 """テストの段ごとの仕様書（内部結合 DOC-T03・外部結合 DOC-T08・総合 DOC-T10）の章の表（design_books の view）のテスト。
 
-オーナー（2026-12-25）「内部と外部結合の分けは必須だね」。章と列は design-docs の schemas.md「段ごとの仕様書の章と列」。
+結合テストは内部結合と外部結合に分ける。章と列は design-docs の schemas.md「段ごとの仕様書の章と列」。
 """
 import copy
 
@@ -82,15 +82,13 @@ def test_内部結合_受け入れのシナリオとの対応は内部結合の�
     assert "受注を登録すると確定する" in names and "倉庫へ出荷指示を送る" not in names and "受注から請求まで" not in names
 
 
-def test_外部結合_成績書のパターンの表に回した相手を出し_外部_IF_との対応に本物でまだの数を出す():
-    xts = copy.deepcopy(XTS)
-    xts["items"][0]["patterns"][0]["ran"] = [{"with": "模擬", "on": "2027-08-01", "result": "合格"}]
-    m = model(**{"external-tests": xts})
-    cols, rows = rows_of(m, "xt_patterns")
-    assert "回した相手" in cols
-    i = cols.index("回した相手")
-    assert "模擬 合格（2027-08-01）" in rows[0][i] and "本物 まだ" in rows[0][i]
-    cols, rows = rows_of(m, "xt_cover")
-    assert "本物でまだ" in cols
-    line = next(r for r in rows if "倉庫出荷指示" in r[0])
-    assert line[cols.index("本物でまだ")] == str(len(xts["items"][0]["patterns"]))
+def test_rev103_内部結合の対応は_links_の無いシナリオを_通るかは未確認_と出し_外部結合は未実施の数を注記に出す():
+    its = copy.deepcopy(ITS)
+    for p in its["items"][0]["patterns"]:
+        p.pop("links", None)
+    m = model(**{"integration-tests": its})
+    cols, rows = rows_of(m, "it_links")
+    cell = next(r for r in rows if r[2] == "SC-01→SC-02")[3]
+    assert "通るかは未確認" in cell
+    cols, rows, note = DB.view_rows(model(), "xt_patterns")
+    assert "未実施 9 本" in note

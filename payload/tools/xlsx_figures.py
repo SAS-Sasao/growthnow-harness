@@ -8,7 +8,9 @@
 セルに置いた図（大きさは固定）は次の表にかぶる。そのため、高さを指定していない行は小さい側（標準の字の大きさ × 1.2）で見積もる。
 openpyxl は図形（DrawingML の sp・cxnSp）を読まないので、図は xl/drawings の XML を直接読む。
 
-かぶりが 1 件でもあれば終了コード 1。
+「図」と名の付くシートに図が 1 つも無い所も知らせる（字体の無い環境で作ると、図だけが抜けた Excel になる）。
+
+どちらかが 1 件でもあれば終了コード 1。
 """
 from __future__ import annotations
 
@@ -16,6 +18,7 @@ import argparse
 import dataclasses
 import pathlib
 import posixpath
+import re
 import sys
 import warnings
 import xml.etree.ElementTree as ET
@@ -217,6 +220,14 @@ def overlaps(path, wb=None) -> list[Overlap]:
     return [o for ws in wb.worksheets if ws.title in drawn and ws.sheet_state == "visible" for o in sheet_overlaps(ws, drawn[ws.title])]
 
 
+def missing(path) -> list[str]:
+    """名前に「図」と付くのに、図（画像・グラフ・図形）が 1 つも無いシート。字体の無い環境で作った Excel を見つける。"""
+    with zipfile.ZipFile(path) as z:
+        names = [s.get("name") for s in ET.fromstring(z.read("xl/workbook.xml")).iter(f"{NS_MAIN}sheet") if s.get("state", "visible") == "visible"]
+    drawn = anchors(path)
+    return [n for n in names if re.search(r"(^|[\s.0-9-])(ER )?図($|\s)", n) and not drawn.get(n)]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("paths", nargs="*", default=["deliverables"], help="Excel のファイルかディレクトリ")
@@ -224,8 +235,11 @@ def main() -> int:
     files = []
     for p in map(pathlib.Path, a.paths):
         files += sorted(p.rglob("*.xlsx")) if p.is_dir() else [p]
-    books = sheets = total = 0
+    books = sheets = total = lost = 0
     for f in files:
+        for name in missing(f):
+            lost += 1
+            print(f"{f}\tシート「{name}」\t図が無い（日本語の字体か Pillow の無い環境で作った）")
         found = overlaps(f)
         if not found:
             continue
@@ -238,8 +252,8 @@ def main() -> int:
             total += len({o.what for o in items})
             print(f"{f}\tシート「{name}」\tかぶるセル {len({o.what for o in items})}\t図 {len({id(o.figure) for o in items})}\t例 "
                   f"{items[0].figure.label} → {items[0].what} {items[0].text[:20]}")
-    print(f"xlsx_figures: {len(files)} ファイル中、かぶりのあるファイル {books}・シート {sheets}・セル {total}")
-    return 1 if total else 0
+    print(f"xlsx_figures: {len(files)} ファイル中、かぶりのあるファイル {books}・シート {sheets}・セル {total}・図の無いシート {lost}")
+    return 1 if total or lost else 0
 
 
 if __name__ == "__main__":

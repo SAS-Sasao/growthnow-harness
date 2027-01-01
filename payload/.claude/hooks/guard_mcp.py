@@ -3,12 +3,15 @@
 道具の名前で見分けるため漏れは残る。人と話しているふつうのセッションは止めない。"""
 import re
 
-from _common import LEAD_MARK, deny, lead_session, read_input
+from _fail_closed import deny_unsure, fail_closed, read_strict
+
+fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
+from _common import LEAD_MARK, deny, lead_session
 
 SEND = {"send", "post", "reply", "share", "forward", "publish", "upload", "invite", "respond", "comment"}
 READ = {"get", "list", "read", "search", "fetch", "query", "describe"}
 
-inp = read_input()
+inp = read_strict()
 if not lead_session(inp):
     raise SystemExit(0)
 tool = str(inp.get("tool_name", "")).split("__")[-1]

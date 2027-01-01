@@ -56,8 +56,8 @@ slides:
   - type: chapter
     title: 技術スタックと方式の決定
   - type: table
-    lead: 確定した技術スタック {n} 件を、層・版・状態の組で示す。非機能の列は、その技術で満たす非機能要件である。
-    title: "技術スタック（確定）{n} 件。{tbd?TBD は # 件|TBD は無い}"
+    lead: 技術スタック {n} 件を、層・版・状態の組で示す。非機能の列は、その技術で満たす非機能要件である。
+    title: "技術スタック {n} 件（{dist:status}）。{tbd?TBD は # 件|TBD は無い}"
     label: 技術スタック（確定）
     source: docs/02-design/00-architecture/tech-stack.yaml
     columns:

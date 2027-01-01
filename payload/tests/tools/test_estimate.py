@@ -130,11 +130,11 @@ def test_CLI_初期化_単金_作業日数_前提_算出_差(tmp_path, monkeypat
     roles = {r["role"]: r for r in est_of(root)["rates"]["roles"]}
     assert roles["SE"] == {"role": "SE", "rate": 1300000, "basis": "DC-011"} and roles["保守"]["rate"] == 1200000
 
-    assert run(root, "days", "set", "設計-画面", "--step", "作成=4", monkeypatch=monkeypatch) == 0
-    t = next(x for x in est_of(root)["work_days"]["types"] if x["key"] == "設計-画面")
+    assert run(root, "days", "set", "基本設計-画面", "--step", "作成=4", monkeypatch=monkeypatch) == 0
+    t = next(x for x in est_of(root)["work_days"]["types"] if x["key"] == "基本設計-画面")
     assert t["per_unit"]["作成"] == 4 and list(t["per_unit"]) == estimate.STEPS
     with pytest.raises(SystemExit):
-        run(root, "days", "set", "設計-画面", "--step", "読み合わせ=1", monkeypatch=monkeypatch)   # L6 に無い名前
+        run(root, "days", "set", "基本設計-画面", "--step", "読み合わせ=1", monkeypatch=monkeypatch)   # L6 に無い名前
 
     assert run(root, "sizes", "set", "移行データ", "4", "--reason", "移すデータ 4 種", monkeypatch=monkeypatch) == 0
     assert run(root, "sizes", "set", "画面", "5", "--reason", "メニューが増える見込み", monkeypatch=monkeypatch) == 0
@@ -231,6 +231,7 @@ def test_見積の節が無い原本は_K2_K4_を見ない(tmp_path):
     assert [i for i in spec_check.run(root, "req", False).items if i["code"] in ("K2", "K3", "K4")] == []
 
 
+@pytest.mark.listing
 def test_既定値はすべての役割に単金があり架空と書いてある():
     d = yaml.safe_load((ROOT / estimate.DEFAULTS).read_text(encoding="utf-8"))
     rates = {r["role"] for r in d["rates"]["roles"]}
@@ -261,8 +262,14 @@ def test_客先向けの見積は工程ごとの金額と前提だけ_人日と�
     for k in ("rates", "work_days", "calculated", "items", "reserves", "gap_reasons"):
         assert estimate.customer_parts(k, est.get(k), est, plan) == []         # 社内だけの節は出さない
     assert estimate.customer_parts("costs", [], est, plan) is None             # 費用はほかの組み立てに任せる
-    text = estimate.parts_html(estimate.customer_parts("method", est["method"], est, plan), html.escape)
-    assert "要件定義" in text and "600,000 円" in text and "1,200,000 円" in text   # 工程ごとの金額（設計は 20 人日 × 60,000）
+    parts = estimate.customer_parts("method", est["method"], est, plan)
+    head, rows = next((p[1], p[2]) for p in parts if p[0] == "table")
+    assert head[:2] == ["工程", "金額（千円）"]                                 # 金額は千円。升は数だけ
+    amounts = {r[0]: r[1] for r in rows}
+    assert (amounts["要件定義"], amounts["設計"], amounts["合計（税抜）"]) == ("600", "1,200", "1,800")   # 設計は 20 人日 × 60,000
+    assert sum(r["amount"] or 0 for r in estimate.plan_by_phase(est, plan)) == 1_800_000      # 円の計算は変えない（千円にするのは表示だけ）
+    text = estimate.parts_html(parts, html.escape)
+    assert "金額（千円）" in text
     assert "1 件" in text                                                       # 金額が未定の作業
     assert "人日" not in text and "60,000" not in text and "単価" not in text   # 人日と 1 人日の単価を出さない
     assert "SE の単価" not in text and "保守は含めない" in text and "見積に含めないもの" in text
@@ -321,6 +328,56 @@ def test_K5_客先にも出している費用の数と同じ単金は数えな�
            "costs": [{"id": "CT-07", "unit_price": 80000, "quantity": 1, "unit": "式", "amount": 80000}]}
     assert 80000 in estimate.rate_values(est)
     assert estimate.rate_hits("検証の環境 80,000 円", {80000}) == ["80,000"]   # 数だけでは見分けられない（spec_check が費用の数を除く）
+
+
+# 単金の数は書き方を変えても見つける（backlog 493）。単金 1,600,000 円に対する書き方
+RATE_FORMS = [
+    "1,600,000 円", "1600000円", "1,600,000", "１，６００，０００円", "１６０００００円", "1， 600， 000 円", "1 600 000 円", "¥1,600,000", "￥1,600,000",
+    "160 万円", "160万円", "１６０万円", "１６０　万円", "160 万", "PM の単価は 160 万", "160.0 万円", "1,600 千円", "1,600千円", "１，６００千円",
+    "1.6 百万円", "1.6百万円", "0.016 億円", "160 万 0 円", "百六十万円", "百六十万", "一六〇万円", "壱百六拾万円", "一、六〇〇、〇〇〇円", "百六十 万円",
+    "150〜160 万円", "160〜180 万円", "160・130 万円", "160\u200b万円", "1,600,000&nbsp;円", "160&#19975;円",
+    # 後ろに月・人・時間が続いても単金（数える物の名詞が直に続くときだけ除く）
+    "160万 月額", "160 万 人月", "160万 時間外込み", "百六十万人", "160万 本人希望", "160（万円）", "1,600K 円", "1.6M 円", "160 萬円", "1,600,000 人月",
+]
+NOT_RATE = [
+    "3,160 万円", "1160 万円", "160 万 5,000 円", "1 億 160 万円", "16 万円", "1,600 万円", "1,600 円", "160 円", "1.60 万円", "二百六十万円",
+    "160 万件の受注", "160万行", "約 160 万 明細", "160 万錠", "160 万ケース", "1,600,000 件", "11,600,000 円", "1,600,000,000 円", "160 万画素",
+]
+
+
+@pytest.mark.parametrize("form", RATE_FORMS)
+def test_K5_単金は_万円_千円_全角_漢数字_空白入りの書き方でも見つける(form):
+    assert estimate.rate_hits(f"体制の PM は {form} で見積る", {1600000}) == ["1,600,000"]
+
+
+@pytest.mark.parametrize("form", NOT_RATE)
+def test_K5_単金と違う金額と_金額でない数は_単金と読まない(form):
+    assert estimate.rate_hits(f"体制の費用は {form} で見積る", {1600000}) == []
+
+
+def test_K5_隣の文の数とくっつけて読まない():
+    assert estimate.rate_hits("PM の単価は 160 万 12 最初に覚える言葉", {1600000}) == ["1,600,000"]
+
+
+def test_K5_端数のある単金も_万円と千円の書き方で見つける():
+    assert estimate.rate_hits("1 人日は 6 万 5,000 円", {65000}) == ["65,000"]
+    assert estimate.rate_hits("1 人日は 6.5 万円（六万五千円）", {65000}) == ["65,000"]
+    assert estimate.rate_hits("1 人日は 47.5 千円", {47500}) == ["47,500"]
+
+
+def test_K5_単金の言い方は_全角と空白の違いがあっても見つける():
+    assert estimate.rate_hits("1人日あたりの費用", set()) == ["1 人日あたり"]
+    assert estimate.rate_hits("単価（円/人日）", set()) == ["単価（円／人日）"]
+    assert estimate.rate_hits("手順が簡単 金額は別紙", set()) == []            # 語の切れ目をまたいで読まない
+
+
+def test_K5_客先向けの原本の文の万円の書き方も止める(tmp_path):
+    root = make(tmp_path, {EST: EST_BODY, FR: FR_BODY})
+    write_est(root, rates=RATES)
+    raw = (root / EST).read_text(encoding="utf-8").replace(
+        "  day_rate: 60000\n", "  day_rate: 60000\n  common_assumptions: [\"SE は １２０万円\"]\n")
+    (root / EST).write_text(raw, encoding="utf-8")
+    assert ["1,200,000" in i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "K5"] == [True]
 
 
 def test_社内用の見積内訳は_名前が_で始まり_成果物一覧に出さず_trace_に載せる(tmp_path):

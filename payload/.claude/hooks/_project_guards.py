@@ -3,6 +3,7 @@
 - publish_reason: 外へ公開・反映するコマンド（デプロイのモードが local の案件で止める）
 - mode_file_write: project.yaml（反映の守りが読む値）を書き換え得るコマンド
 - moves_remote_record: origin/main の記録を手で動かす git の操作
+- change_approval_reason・unreadable_workflow・approval_marks: 追加開発の変更の承認（人だけが GitHub の画面で起動する）を、起動する・手で書くコマンドと書き込み
 - dependency_reason: アプリの依存の定義と lock を書き換えるコマンド
 コマンドの文字列で見分けるため漏れは残る（シェルのスクリプトの中身・MCP の道具は見ない）。"""
 import pathlib
@@ -291,12 +292,15 @@ def publish_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := publishes(words))), None)
 
 
-# 人の承認と鍵の設定（environment・承認の待ち・secret）。AI は読むだけ
-APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/secrets|deployment_protection_rule|review_custom_gates"
+# 人の承認と鍵の設定（environment・承認の待ち・secret・変数）。AI は読むだけ。変数は、本番の承認の例外（DEPLOY_APPROVAL）を持つ
+APPROVAL_PATH = re.compile(r"pending_deployments|/environments(/|\?|$)|actions/(secrets|variables)|deployment_protection_rule|review_custom_gates"
                            r"|/branches/.+?/protection|/rulesets(/|\?|$)")          # main の保護は、非公開のリポジトリの代わりの壁
 APPROVAL_GRAPHQL = re.compile(r"approveDeployments|rejectDeployments|(create|update|delete)(Environment|BranchProtectionRule|RepositoryRuleset)")
 GRAPHQL_FILE = re.compile(r"^(-[fF]|--field=|--raw-field=)?query=@|^--input")            # 中身が読めない形
 BODY_FLAGS = ("-f", "-F", "-d", "--field", "--raw-field", "--input", "--data", "--data-raw", "--data-binary", "--form", "--post-data")
+CURL_BODY = ("--data", "--data-raw", "--data-binary", "--data-ascii", "--data-urlencode", "--json", "--form", "--form-string",
+             "--upload-file")
+CURL_VALUE = "AbcCdDeEFhHKmoPQrtTuUwxXyYz"            # 値を取る 1 文字の指定
 
 
 def sends_write(args: list[str]) -> bool:
@@ -308,12 +312,31 @@ def sends_write(args: list[str]) -> bool:
     return any(a.partition("=")[0] in BODY_FLAGS or (a[:2] in ("-f", "-F", "-d") and len(a) > 2) for a in args)
 
 
+def curl_writes(args: list[str]) -> bool:
+    """curl の指定が、読み取りでない形か。小文字の -f は失敗を値で返す指定。まとめ書き（-fsSX）も読む。"""
+    method, body = None, False
+    for i, a in enumerate(args):
+        if a.startswith("--"):
+            key, eq, value = a.partition("=")
+            if key == "--request":
+                method = value if eq else "".join(args[i + 1:i + 2])
+            body |= key in CURL_BODY
+        elif a.startswith("-"):
+            for j, letter in enumerate(a[1:], 1):
+                if letter == "X":
+                    method = a[j + 1:] or "".join(args[i + 1:i + 2])
+                body |= letter in "dFT"
+                if letter in CURL_VALUE:          # この後ろの文字は値
+                    break
+    return method.upper() not in ("GET", "HEAD") if method else body
+
+
 def approves(words: list[str]) -> str | None:
     head, args = tool_name(words[0]), words[1:]
     if head == "gh":
         found = positionals("gh", args)
-        if found[:1] == ["secret"] and found[1:2] and found[1] in ("set", "delete", "remove"):
-            return f"gh secret {found[1]}"
+        if found[:1] and found[0] in ("secret", "variable") and found[1:2] and found[1] in ("set", "delete", "remove"):
+            return f"gh {found[0]} {found[1]}"
         if found[:1] == ["api"]:
             if "graphql" in found[1:2]:
                 if any(APPROVAL_GRAPHQL.search(a) for a in args):
@@ -321,15 +344,72 @@ def approves(words: list[str]) -> str | None:
                 if any(GRAPHQL_FILE.search(a) for a in args):
                     return "gh api graphql（query をファイルから渡すと中身が読めない。-f query='...' で渡す）"
             if any(APPROVAL_PATH.search(a) for a in args) and sends_write(args):
-                return "gh api（承認・environment・secret・枝の保護への書き込み）"
-    if head in ("curl", "wget", "http", "https") and sends_write(args) \
+                return "gh api（承認・environment・secret・変数・枝の保護への書き込み）"
+    if head in ("curl", "wget", "http", "https") and (curl_writes if head == "curl" else sends_write)(args) \
             and any("api.github.com" in a and APPROVAL_PATH.search(a) for a in args):
-        return f"{head}（承認・environment・secret・枝の保護への書き込み）"
+        return f"{head}（承認・environment・secret・変数・枝の保護への書き込み）"
     return None
 
 
 def approval_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := approves(words))), None)
+
+
+# 追加開発の変更の承認。記録は workflow「変更の承認」（change-approve）だけが書き、人だけが起動する。
+# ここで止めるのは、うっかりの起動と書き込みである。最後の壁は CI（tools/change_record.py の guard）に置く
+TALK = {"git", "grep", "egrep", "fgrep", "rg"}      # 引数の文を走らせない道具。探す語や commit の文に承認の命令が出てきても止めない（$( ) の中は別に見る）
+APPROVE_FLOW = re.compile(r"\bworkflow\s+(run|enable)\b[^;&|]*((?<![\w-])change-approve|変更の承認)|workflows/change-approve[^/\s]*/(dispatches|enable)|"
+                          r"change_log\.py[\"']?(\s+-\S+(\s+[^-\s]\S*)?)*\s+approve\b|\bchange_file\b(?!\.py)[\s\S]*?(\bapprove\s*\(|\bimport\s[^\n;]*\bapprove\b)")
+MARK = r"(?:approved_(?:vendor|client)_\w+|approved_file|approved_commit|new_ids|rejected_\w+|decided_by|decided_on|decision)"
+MARK_VALUE = re.compile(rf"(?<!\w)[\"']?(id|{MARK})[\"']?[ \t]*:[ \t]*(\"[^\"\n]*\"|'[^'\n]*'|[^,}}\n]*)([^\n]*)\n?([ \t]*)([^\n]*)")
+LEDGER = "docs/00-project/changes.yaml"
+LEDGER_WRITE = re.compile(r"(\bsed\b[^;|]*\s(-\w*i|--in-place)|\bperl\b[^;|]*\s-\w*i|\byq\b[^;|]*\s(-\w*i|--inplace)|>\s*[\"']?\S*changes\.yaml|"
+                          r"\btee\b[^;|]*changes\.yaml|write_text|\bopen\([^)]*[\"'][wa]\+?[\"'])")
+UNREAD_NAME = re.compile(r"^\d+$|[$`{]")
+UNREAD_PATH = re.compile(r"workflows/(\d+|[^/\s]*[$`{][^/\s]*)/(dispatches|enable)")
+
+
+def change_approval_reason(cmd: str) -> str | None:
+    """変更の承認を起動する・道具の中から記録する・台帳の承認の欄をコマンドで書くなら、その呼び名。"""
+    ran = list(commands(cmd))
+    runs = [" ".join(words) for words in ran if tool_name(words[0]) not in TALK]
+    if any(map(APPROVE_FLOW.search, runs)) or (runs and "<<" in cmd or not ran) and APPROVE_FLOW.search(cmd):     # heredoc の本文は語に分けないので、全文でも見る
+        return "承認の起動"
+    if "changes.yaml" in cmd and LEDGER_WRITE.search(cmd) and re.search(rf"\b{MARK}\b(?!\\?[\"']?\s*:\s*(\\?''|\\?\"\\?\"|保留)?\s*($|[\n,}}/|]))", cmd):
+        return "台帳の承認の欄への書き込み"
+    return None
+
+
+def unreadable_workflow(cmd: str) -> str | None:
+    """名前を読めない workflow の起動（番号・変数・名前なし）。承認の起動かどうかを見分けられない。"""
+    for words in commands(cmd):
+        head, args = tool_name(words[0]), words[1:]
+        if head == "gh" and "--help" not in args and "-h" not in args:
+            found = positionals("gh", args)
+            if found[:2] in (["workflow", "run"], ["workflow", "enable"]) and (len(found) < 3 or UNREAD_NAME.search(found[2])):
+                return f"gh {' '.join(found[:3])}"
+        if head in ("gh", "curl", "wget", "http", "https") and (hit := next((a for a in args if UNREAD_PATH.search(a)), None)):
+            return f"{head} {hit}"
+    return None
+
+
+def approval_marks(text: str) -> list[tuple[str, str, str]]:
+    """台帳の本文にある承認の欄 [(番号, 欄, 値)]。空の欄と、判断の「保留」は数えない。行の書き方（1 行の組・折り返し）は問わない。"""
+    out, cid = [], ""
+    body = "\n".join(x for x in text.splitlines() if not x.lstrip().startswith("#")) + "\n"
+    pos = 0
+    while m := MARK_VALUE.search(body, pos):
+        pos = m.end(2)
+        key, value = m.group(1), re.sub(r"\s+#.*$", "", m.group(2)).strip()
+        if value in ("", "|", ">", "|-", ">-", "|+", ">+") and not m.group(3).strip():      # 次の行に書いた値
+            indent = len(body[body.rfind("\n", 0, m.start()) + 1:m.start()].replace("-", " "))
+            value = m.group(5).strip() if len(m.group(4)) > indent else ""
+        value = value.strip("\"'").strip()
+        if key == "id":
+            cid = value
+        elif value and value not in ("null", "~") and not (key == "decision" and value == "保留"):
+            out.append((cid, key, value))
+    return sorted(out)
 
 
 def tunnel_reason(cmd: str) -> str | None:

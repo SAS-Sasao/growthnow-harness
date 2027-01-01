@@ -20,12 +20,17 @@
   python tools/deploy_gate.py check --target poc --ci --no-secrets   # environment を使わない job（secret は読めない）
   python tools/deploy_gate.py check --issue-body body.md     # Issue の本文の「デプロイ先: aws」を読む（無ければ local）
   python tools/deploy_gate.py smoke --target aws [--url URL] [--out evidence.json]   # 疎通を確かめ、エビデンス（URL・版・結果）を出す
-終了コード: check は通れば 0・止めれば 1。smoke は疎通が通れば 0・落ちれば 1。
+    期待する番号（環境の記録の health_status。200〜299。既定 200）と、本文の手がかり（health_text。無ければ、出したはずのコミット）の両方を見る。
+    本文のコミットが出したはずの物と違えば「落ちた」（前の版が動いている）。凍結の版は前の版の本文にも出るので数えない。
+    200 のまま本文で異常を返す health は見分けられない（異常なら 200 以外を返すか、health_text を書く）。
+    別の URL へ転送されたら「落ちた」。何を見るかが決まらない・URL が無いときは「確かめていない」（合格にしない）
+終了コード: check は通れば 0・止めれば 1。smoke は疎通が通れば 0・落ちるか確かめていなければ 1。
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import json
 import os
 import pathlib
@@ -38,6 +43,9 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENV_FILE = "docs/00-project/environments.yaml"
 MODES = ("local", "poc", "aws")
+UNSURE = "確かめていない"   # 疎通の結果。合格にも不合格にも数えず、終了コードは 1
+CLUE_MIN = 3                 # 本文の手がかり（health_text）の最短の文字数
+BODY_LIMIT = 1_000_000       # 疎通で読む本文の上限（バイト）
 DEFAULT_MODE = "local"
 READY = "反映済"
 STATUSES = ("未構築", "構築中", READY, "止めた")
@@ -59,7 +67,7 @@ ISSUE_RE = re.compile(r"デプロイ先\s*[:：]\s*`?\s*(local|poc|aws)\b", re.I
 
 
 def _load_yaml(path: pathlib.Path):
-    import yaml
+    import source_yaml as yaml
     return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
 
 
@@ -188,6 +196,8 @@ def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | Non
         url = _s(env.get("url"))
         if url and not url.startswith("https://"):
             missing.append(f"{LABEL[target]} の環境の URL が https:// で始まらない（{url}）")
+        if wrong := status_wanted(env)[1]:
+            missing.append(wrong)
     if ci:
         need = github_needs(target, env or {})
         for kind in ("vars", "secrets") if secrets else ("vars",):
@@ -232,8 +242,63 @@ def app_version(root: pathlib.Path) -> dict:
     return {"spec": tags[0] if tags else "", "commit": _git(root, "rev-parse", "--short", "HEAD")}
 
 
+def _has(body: str, text: str) -> bool:
+    """本文に手がかりの語があるか。HTML・JSON での書き換えも読む。数字で始まる・終わる語は、続きの数字（rev-2 と rev-20）に当てない。"""
+    left, right = r"(?<!\d)" if text[0].isdigit() else "", r"(?!\.?\d)" if text[-1].isdigit() else ""
+    return any(re.search(left + re.escape(c) + right, body) for c in (text, html.escape(text), json.dumps(text)[1:-1]))
+
+
+# 本文でコミットに付く名前（commit・git_sha・commitHash・revision など）と値。previousCommit のように、前に語の付く名前と、日付（20261231）は数えない
+NAMED_COMMIT = re.compile(r"(?i)(?<![\w-])(?:git[_-]?)?(?:commit|sha|revision)(?:[_-]?(?:hash|sha|id|ref))?\b\W{1,5}(?:<\w+>)?(?!20\d{6}\b)([0-9a-f]{7,40})\b")
+
+
+def _version(body: str, app: dict) -> tuple[bool, str]:
+    """(本文に出したはずのコミットがあるか, コミットの名前で書いてある別のコミット)。省く長さの違いは同じと読む。
+    凍結の版（spec/vN）は、同じ版のまま出し直した前の本文にも出るので、手がかりにしない。"""
+    commit = (app.get("commit") or "").lower()
+    if not commit:
+        return False, ""
+
+    def same(x: str) -> bool:
+        return x.startswith(commit) or commit.startswith(x)
+
+    found = re.findall(r"(?<![\w-])[0-9a-f]{7,40}(?![\w-])", body.lower())
+    return any(map(same, found)), next((x for x in NAMED_COMMIT.findall(body) if not same(x.lower())), "")
+
+
+def status_wanted(env: dict) -> tuple[int | None, str]:
+    """(疎通で期待する番号, 設定の誤り)。404 や 500 を合格にする書き方は受けない。"""
+    raw = _s(env.get("health_status")) or "200"
+    if not re.fullmatch(r"2\d\d", raw):
+        return None, f"環境の記録の health_status は 200〜299 だけ（{raw}）"
+    return int(raw), ""
+
+
+def judge(status: int, body: str, env: dict, app: dict) -> tuple[str, str]:
+    """応答の (結果, 注記)。番号と本文の手がかりの両方が合ったときだけ「通った」。"""
+    want, wrong = status_wanted(env)
+    if want is None:
+        return UNSURE, f"設定の誤り: {wrong}"
+    if status != want:
+        return "落ちた", f"応答の番号が {status}（期待は {want}）"
+    same, other = _version(body, app)
+    if other:            # ほかに正しいコミットや手がかりの語があっても、前の版が動いている
+        return "落ちた", f"本文のコミットが {other[:12]}（出したはずの版は {app.get('commit')}）。前の版が動いている"
+    text = _s(env.get("health_text"))
+    if text and len(text) < CLUE_MIN:
+        return UNSURE, f"環境の記録の health_text（{text}）が短く、どの頁にも当たる。{CLUE_MIN} 文字以上の語にする"
+    if text:
+        unseen = "" if same else "本文に出したはずのコミットが無いので、前の版が動いたままかは見ていない"
+        return ("通った", unseen) if _has(body, text) else ("落ちた", f"本文に手がかり「{text}」が無い（別の頁が返っている）")
+    if same:
+        return "通った", ""
+    return UNSURE, (f"番号は {status} だが、本文に出したはずのコミットが無く、このアプリの今の版が動いているか分からない"
+                    "（案件の名前はエラーの頁にも、凍結の版は前の版の本文にも出るので数えない）。"
+                    "本文にコミットを出すか、環境の記録の health_text に、正しく動いているときだけ本文に出る語を書く")
+
+
 def smoke(root: pathlib.Path, target: str, url: str | None = None, timeout: float = 15.0, opener=None) -> dict:
-    """デプロイの後の疎通。URL（+ 環境の記録の health のパス）に GET し、500 未満なら通った。エビデンスの dict を返す。"""
+    """デプロイの後の疎通。URL（+ 環境の記録の health のパス）に GET し、番号と本文を judge で見る。エビデンスの dict を返す。"""
     env = None
     if target in ("poc", "aws"):
         rows, _ = environments(root)
@@ -248,18 +313,21 @@ def smoke(root: pathlib.Path, target: str, url: str | None = None, timeout: floa
         ev.update(result="対象外", note="local はデプロイしない（疎通は手元の docker compose のヘルスチェックで見る）")
         return ev
     if not full:
-        ev["note"] = "URL が無い（環境の記録の url か --url を渡す）"
+        ev.update(result=UNSURE, note="URL が無いので疎通を見ていない（環境の記録の url か --url を渡す。URL の無いバッチなどは、別の手で動いたことを確かめて記録する）")
         return ev
     try:
         op = opener or urllib.request.urlopen
         with op(urllib.request.Request(full, headers={"User-Agent": "growthnow-deploy-gate"}), timeout=timeout) as r:
-            ev["status"] = int(getattr(r, "status", 200))
+            ev["status"], body, at = int(getattr(r, "status", 200)), r.read(BODY_LIMIT), r.geturl()
     except urllib.error.HTTPError as e:
-        ev["status"] = int(e.code)
+        ev["status"], body, at = int(e.code), e.read(BODY_LIMIT), e.geturl()
     except Exception as e:  # 届かない: 落ちたとして記録する（握り潰さない）
         ev["note"] = f"届かない（{type(e).__name__}: {e}）"
         return ev
-    ev["result"] = "通った" if ev["status"] is not None and ev["status"] < 500 else "落ちた"
+    if at and at != full and status_wanted(env or {})[0]:
+        ev["note"] = f"{at} へ転送された（入口の頁などの応答で、確かめたい頁ではない）。環境の記録の url・health を、転送されない先にする"
+        return ev
+    ev["result"], ev["note"] = judge(ev["status"], body.decode("utf-8", "replace"), env or {}, ev["app"])
     return ev
 
 

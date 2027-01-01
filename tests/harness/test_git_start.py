@@ -1,6 +1,7 @@
 """汎用版の側の「始める前に main の最新を取り込む」（インフラ・ルートの Skill、管理コマンドの知らせ、同期の PR の案内）。"""
 from __future__ import annotations
 
+import ast
 import json
 import os
 import pathlib
@@ -39,6 +40,49 @@ def test_インフラの_hook_も任意のコマンドが走る_fetch_を止め�
     for cmd in ("git fetch origin", "git pull --ff-only origin main", "git push -u origin chore/x",
                 "git switch -c x --no-track origin/main", "git restore --staged f", "git commit -m 'git reset --hard はしない'"):
         assert decision(cmd) == "allow", cmd
+
+
+def test_インフラの_hook_は_承認と鍵と変数の書き込みを止める():
+    def decision(cmd: str) -> str:
+        inp = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}}
+        p = subprocess.run([sys.executable, str(ROOT / "payload-infra/.claude/hooks/guard_bash.py")], input=json.dumps(inp),
+                           capture_output=True, text=True, env=dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT / "payload-infra")))
+        assert p.returncode == 0, p.stderr
+        return json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"] if p.stdout.strip() else "allow"
+
+    for cmd in ("gh variable set DEPLOY_APPROVAL --body branch-only", "gh variable set DEPLOY_APPROVAL --env production -b branch-only",
+                "gh -R o/r variable set X -b y", "gh --repo=o/r variable delete X", "gh secret set VERCEL_TOKEN -b x",
+                "gh secret delete NEON_API_KEY", "bash -c 'gh variable set X -b y'", "FOO=1 gh variable set X -b y",
+                "cd x && gh variable set X -b y", "echo branch-only | gh variable set DEPLOY_APPROVAL",
+                "gh api -X PUT repos/o/r/environments/production", "gh api repos/o/r/actions/variables -f name=DEPLOY_APPROVAL",
+                "gh api -XPATCH repos/o/r/actions/variables/DEPLOY_APPROVAL", "gh api orgs/o/actions/variables --input x.json",
+                "gh api --method=POST repos/o/r/environments/production/variables",
+                "gh api repos/o/r/actions/runs/1/pending_deployments -f state=approved",
+                "gh api -X DELETE repos/o/r/branches/main/protection", "gh api repos/o/r/rulesets --input r.json",
+                "curl -X POST https://api.github.com/repos/o/r/actions/variables -d '{}'"):
+        assert decision(cmd) == "deny", cmd
+    for cmd in ("gh variable list", "gh variable get DEPLOY_APPROVAL", "gh secret list", "gh api repos/o/r/environments/production",
+                "gh api repos/o/r/actions/variables", "gh run list", "git commit -m 'gh variable set は人がする'",
+                "grep -rn 'gh variable set' .claude", "python3 tools/gh_rest.py pr-view 1"):
+        assert decision(cmd) == "allow", cmd
+
+
+def test_インフラの_hook_は_アプリの_hook_と同じ例を止めて通す():
+    """承認と設定の守りの例は、アプリの試験の一覧（APPROVALS・READS）を正にする。片方だけ抜ける形を作らない。"""
+    tree = ast.parse((ROOT / "payload/tests/tools/test_publish_keys.py").read_text(encoding="utf-8"))
+    lists = {n.targets[0].id: ast.literal_eval(n.value) for n in tree.body
+             if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") in ("APPROVALS", "READS")}
+    hook = str(ROOT / "payload-infra/.claude/hooks/guard_bash.py")
+
+    def denied(cmd: str) -> bool:
+        inp = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": cmd}}
+        p = subprocess.run([sys.executable, hook], input=json.dumps(inp), capture_output=True, text=True,
+                           env=dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT / "payload-infra")))
+        assert p.returncode == 0, p.stderr
+        return bool(p.stdout.strip()) and json.loads(p.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+
+    assert [c for c in lists["APPROVALS"] if not denied(c)] == []
+    assert [c for c in lists["READS"] if denied(c)] == []
 
 
 def test_インフラとルートのSkillに始める前の段がある():

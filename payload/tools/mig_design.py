@@ -18,7 +18,7 @@ import pathlib
 import re
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 FILE = "docs/02-design/08-migration/migration-design.yaml"
 MAP_FILE = "docs/02-design/08-migration/migration-mapping.yaml"
@@ -46,7 +46,7 @@ SECTIONS: list[dict] = [
      "read": "いまの表と新しいエンティティの対応を、エンティティの単位で示す。項目の単位の対応はデータ移行の対応表（Excel）にあり、右の列はその行の数",
      "texts": [], "lists": [],
      "tables": [("_md_entities", "エンティティの対応", [("_entity", "新しいエンティティ"), ("_old", "いまの表"), ("_set", "まとまり"),
-                                                    ("_rows", "対応表の行"), ("_unmapped", "対応しない項目")])]},
+                                                    ("_rows", "対応表の行数（行）"), ("_unmapped", "対応しない項目の数（項目）")])]},
     {"key": "rules", "title": "変換と洗い替えのルール",
      "read": "移すときにデータをどう変えるか（変換）、何を外すか（クレンジング）、入れ直すか足すか（洗い替え）を決める",
      "texts": [], "lists": [],
@@ -207,8 +207,9 @@ def derived(key: str, doc: dict, data: dict | None) -> list[dict] | None:
                 olds = list(dict.fromkeys(_s(m.get("old_table")) for m in rows if _s(m.get("old_table"))))
                 un = [m for m in rows if _s(m.get("unmapped"))]
                 out.append({"_entity": nm.get(en, en) if en else "（エンティティに無い）", "_old": "・".join(olds) or _s(st.get("source")) or "—",
-                            "_set": _s(st.get("name")) or sid, "_rows": f"{len(rows)} 行" if rows else "まだ無い",
-                            "_unmapped": f"{len(un)} 項目" if un else "無し"})
+                            "_set": _s(st.get("name")) or sid, "_rows": str(len(rows)) if rows else "まだ無い",
+                            "_unmapped": str(len(un)) if un else "未確認（表の定義を受け取った後に数える）" if any(
+                                "TBD" in (_s(m.get("old_table")), _s(m.get("old_field"))) for m in rows) else "無し"})
         return out
     if key == "_md_rules":
         return [dict(r, _sets=_sets_text(r.get("sets"), doc, nm)) for r in _rows(doc.get("rules"))]

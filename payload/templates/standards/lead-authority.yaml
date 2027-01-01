@@ -48,12 +48,14 @@ ops:
   W01:
     level: wait
     fixed: true
-    what: 設計の凍結（workflow spec-release・タグ spec/vN）
+    what: 設計の凍結（workflow spec-release・タグ spec/vN）と、追加開発の変更の承認（workflow change-approve）
     why: HARNESS の人のフェーズゲート
     guard:
       bash:
         - 'gh\s+workflow\s+run\b[^;&|]*(?<![\w-])spec-release'
         - 'git\s+push\b[^;&|]*\bspec/v'
+        - 'gh\s+workflow\s+run\b[^;&|]*(?<![\w-])change-approve'
+        - 'change_log\.py\b[^;&|]*\sapprove\b'
   W02:
     level: wait
     fixed: true
@@ -134,13 +136,14 @@ ops:
   W10:
     level: wait
     fixed: true
-    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・単金と見積の金額・WBS の Excel の衝突と行の削除と確かめの値の無い基準の受け入れ・取り込みで原本が変わった所の上書き・フェーズ完了と PJ 計画書の承認）
+    what: PJ 管理の人が決める項目（案件種別・データ移行の有無・開発方式・テーラリング・単金と見積の金額・WBS の Excel の衝突と行の削除と確かめの値の無い基準の受け入れ・取り込みで原本が変わった所の上書き・フェーズ完了と PJ 計画書と計画の見直しの承認）
     why: 人が決める項目
     guard:
       note: 受け箱で人の答えを待つ。変更は PR の人のレビューで確かめる
       # 文字の照合は引用符や変数で抜けられる。壁は道具の側（tools/lead_authority.py の refuse。任せている間は指定を受ける道具が断る）
       bash:        # フェーズの承認、テーラリングの値の確定（人が決めた値の作り直しを含む）、単金、WBS の Excel の衝突の選択と行の削除、確かめの値の無い基準の受け入れ、取り込みの上書きはコマンドでも打たない
         - 'phase_close\.py\b[^;&|]*\sapprove\b'
+        - 'plan_review\.py\b[^;&|]*\s(approve|sign|withdraw|drop)\b'
         - 'tailor\.py\b[^;&|]*\s(set|--force)\b'
         - 'estimate\.py\b[^;&|]*\srates\s+set\b'
         - 'wbs_sync\.py\b[^;&|]*\s--(apply-deletes|choose|prefer|accept-unverified-base)\b'
@@ -218,6 +221,8 @@ merge_always_wait_paths:
   - docs/CODEOWNERS
   - docs/00-project/lead-policy.yaml
   - docs/00-project/check-waivers.yaml
+  - docs/00-project/changes.yaml        # 追加開発の費用・日程・承認の記録
+  - docs/00-project/changes/*           # 変更の中身
   - docs/00-project/decisions.yaml      # 決定の記録は人が読んでから main に入る
 
 # 止める条件（tools/lead_run.py）。案件の lead-policy.yaml の limits で変えられる。値は案で、試しで決め直す

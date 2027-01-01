@@ -39,7 +39,10 @@ INTERNAL_TOOLS = {
     "usage_report.py",      # 利用量の社内向けの頁
 }
 ALLOWED_LITERALS = {("diagrams.py", "AI"),   # 図で折らない英字の語の一覧
-                    ("phase_close.py", "PR")}   # 条件の check の値（識別子。台帳の表には出さない）
+                    ("phase_close.py", "PR"),   # 条件の check の値（識別子。台帳の表には出さない）
+                    # 0.7 の途中までの生成物に入っている作成者の名前。古い生成物を見分ける比較だけに使い、どこにも書き出さない
+                    # （test_keep_human_files.py の「昔の版の作成者の名前は_知らせにも成果物にも出ない」で確かめる）
+                    ("made_files.py", "GrowthNow ハーネス")}
 
 # 客先向けの文では「変更の確認依頼」と書く（番号は「変更の確認依頼 No.12」。オーナー決定 2026-12-24）
 REQUEST_WORDS = re.compile(r"プル・?リクエスト|(?<![A-Za-z0-9_])PR(?![A-Za-z0-9_])")

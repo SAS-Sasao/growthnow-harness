@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 996" width="350" height="996" role="img" aria-label="クラウドで運営するときの、端末・クラウド・GitHub の役目">
+<title>クラウドで運営するときの、端末・クラウド・GitHub の役目</title><desc>人は PC かスマホから、クラウドの統括に頼み、答える。統括・担当・案件のセッション・毎時の見張りはクラウドの Claude Code で動き、PC を閉じても続く。作った物は GitHub に PR で出し、CI の結果を見て直す。汎用版は CI の合格で main に入る。案件は、CI の合格のほかに人の承認が要る。PC でしかできない確かめは、PC を開いたときに行い、結果を push する。</desc>
+<style>svg{--bg:#fff;--band:#f1f4f8;--box:#fff;--t:#1b2430;--m:#55606e;--ln:#5a6675;--bd:#aeb8c4;--h:#1a7a56;--hb:#e8f5ef}
+@media (prefers-color-scheme:dark){svg{--bg:#14181e;--band:#1d242d;--box:#28313c;--t:#e8ecf1;--m:#b0bac6;--ln:#a3afbd;--bd:#566372;--h:#5cc79a;--hb:#1d3a30}}
+text{font-family:"BIZ UDPGothic","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;fill:var(--t)}
+.m{fill:var(--m)}.b{font-weight:700}.l{fill:none;stroke:var(--ln);stroke-width:1.8;stroke-linejoin:round}.d{stroke-dasharray:6 4}
+.box{fill:var(--box);stroke:var(--bd);stroke-width:1.4}.hum{fill:var(--hb);stroke:var(--h);stroke-width:2}.band{fill:var(--band)}.p{fill:none;stroke:var(--h);stroke-width:2;stroke-linecap:round}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" markerUnits="userSpaceOnUse" orient="auto"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--ln)"/></marker></defs>
+<rect width="350" height="996" style="fill:var(--bg)"/>
+<rect class="band" x="0" y="0" width="350" height="232" rx="8"/>
+<text x="12" y="24" font-size="14" text-anchor="start" class="b">人の端末</text>
+<g class="bx" data-n="① PC のアプリ"><rect class="hum" x="12" y="36" width="326" height="60" rx="6"/>
+<text x="175" y="62.54" font-size="14" text-anchor="middle" class="b">① PC のアプリ</text>
+<text x="175" y="80.54" font-size="12" text-anchor="middle" class="m">環境を作る・頼む・答える・マージを許す</text>
+</g>
+<g class="bx" data-n="② スマホのアプリ"><rect class="hum" x="12" y="104" width="326" height="52" rx="6"/>
+<text x="175" y="126.54" font-size="14" text-anchor="middle" class="b">② スマホのアプリ</text>
+<text x="175" y="144.54" font-size="12" text-anchor="middle" class="m">様子を見る・短い指示</text>
+</g>
+<g class="bx" data-n="⑥ PC での確かめ"><rect class="hum" x="12" y="164" width="326" height="60" rx="6"/>
+<text x="175" y="190.54" font-size="14" text-anchor="middle" class="b">⑥ PC での確かめ</text>
+<text x="175" y="208.54" font-size="12" text-anchor="middle" class="m">本物の Office での見た目など。結果を push</text>
+</g>
+<path class="l" d="M80,232 L80,270" marker-end="url(#ar)"/>
+<text x="90" y="256" font-size="12" text-anchor="start" class="m">頼む</text>
+<path class="l" d="M230,270 L230,232" marker-end="url(#ar)"/>
+<text x="240" y="256" font-size="12" text-anchor="start" class="m">報告</text>
+<rect class="band" x="0" y="270" width="350" height="372" rx="8"/>
+<text x="12" y="294" font-size="13" text-anchor="start" class="b">クラウド（Claude Code。PC を閉じても続く）</text>
+<g class="bx" data-n="③ 統括"><rect class="box" x="12" y="308" width="326" height="66" rx="6"/>
+<g transform="translate(21,330.0) scale(0.916667)" fill="none" stroke="var(--ln)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6,9 L9.5,12 L6,15 M12,15.5 H17"/></g>
+<text x="192.5" y="329.04" font-size="14" text-anchor="middle" class="b">③ 統括</text>
+<text x="192.5" y="347.04" font-size="12" text-anchor="middle" class="m">作業を分ける・結果を確かめる</text>
+<text x="192.5" y="364.04" font-size="12" text-anchor="middle" class="m">リポジトリは複数</text>
+</g>
+<path class="l" d="M175,374 L175,394" marker-end="url(#ar)"/>
+<g class="bx" data-n="担当"><rect class="box" x="12" y="394" width="326" height="52" rx="6"/>
+<g transform="translate(21,409.0) scale(0.916667)" fill="none" stroke="var(--ln)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6,9 L9.5,12 L6,15 M12,15.5 H17"/></g>
+<text x="192.5" y="416.54" font-size="14" text-anchor="middle" class="b">担当</text>
+<text x="192.5" y="434.54" font-size="12" text-anchor="middle" class="m">統括が起こす。何人かで並べて作る</text>
+</g>
+<text x="12" y="470" font-size="12" text-anchor="start" class="m">④ は、統括の依頼文を人が貼って始める</text>
+<g class="bx" data-n="④ 案件のセッション"><rect class="box" x="12" y="480" width="326" height="66" rx="6"/>
+<g transform="translate(21,502.0) scale(0.916667)" fill="none" stroke="var(--ln)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6,9 L9.5,12 L6,15 M12,15.5 H17"/></g>
+<text x="192.5" y="501.04" font-size="14" text-anchor="middle" class="b">④ 案件のセッション</text>
+<text x="192.5" y="519.04" font-size="12" text-anchor="middle" class="m">案件のリポジトリ 1 本だけで始める</text>
+<text x="192.5" y="536.04" font-size="12" text-anchor="middle" class="m">守りの hook が効くのは、ここだけ</text>
+</g>
+<g class="bx" data-n="⑤ 毎時の見張り"><rect class="box" x="12" y="562" width="326" height="66" rx="6"/>
+<g transform="translate(21,584.0) scale(0.916667)" fill="none" stroke="var(--ln)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M6,9 L9.5,12 L6,15 M12,15.5 H17"/></g>
+<text x="192.5" y="583.04" font-size="14" text-anchor="middle" class="b">⑤ 毎時の見張り</text>
+<text x="192.5" y="601.04" font-size="12" text-anchor="middle" class="m">PR と CI を読んで、記録を残す</text>
+<text x="192.5" y="618.04" font-size="12" text-anchor="middle" class="m">GitHub のほかへは、つながせない</text>
+</g>
+<path class="l" d="M80,642 L80,680" marker-end="url(#ar)"/>
+<text x="90" y="666" font-size="12" text-anchor="start" class="m">PR・記録</text>
+<path class="l d" d="M230,680 L230,642" marker-end="url(#ar)"/>
+<text x="240" y="666" font-size="12" text-anchor="start" class="m">CI の結果で直す</text>
+<rect class="band" x="0" y="680" width="350" height="276" rx="8"/>
+<g><title>GitHub</title><rect x="12" y="690" width="24" height="24" rx="4.8" fill="#fff" stroke="var(--bd)"/><svg x="15.36" y="693.36" width="17.28" height="17.28" viewBox="0 0 24 24" fill="#181717"><path d="M12 .297c-6.63 0-12 5.373-12 12 0 5.303 3.438 9.8 8.205 11.385.6.113.82-.258.82-.577 0-.285-.01-1.04-.015-2.04-3.338.724-4.042-1.61-4.042-1.61C4.422 18.07 3.633 17.7 3.633 17.7c-1.087-.744.084-.729.084-.729 1.205.084 1.838 1.236 1.838 1.236 1.07 1.835 2.809 1.305 3.495.998.108-.776.417-1.305.76-1.605-2.665-.3-5.466-1.332-5.466-5.93 0-1.31.465-2.38 1.235-3.22-.135-.303-.54-1.523.105-3.176 0 0 1.005-.322 3.3 1.23.96-.267 1.98-.399 3-.405 1.02.006 2.04.138 3 .405 2.28-1.552 3.285-1.23 3.285-1.23.645 1.653.24 2.873.12 3.176.765.84 1.23 1.91 1.23 3.22 0 4.61-2.805 5.625-5.475 5.92.42.36.81 1.096.81 2.22 0 1.606-.015 2.896-.015 3.286 0 .315.21.69.825.57C20.565 22.092 24 17.592 24 12.297c0-6.627-5.373-12-12-12"/></svg></g>
+<text x="44" y="708" font-size="14" text-anchor="start" class="b">GitHub</text>
+<g class="bx" data-n="汎用版"><rect class="box" x="12" y="724" width="326" height="62" rx="6"/>
+<text x="175" y="751.54" font-size="14" text-anchor="middle" class="b">汎用版</text>
+<text x="175" y="769.54" font-size="12" text-anchor="middle" class="m">PR と CI の合格で、main に入る</text>
+</g>
+<g class="bx" data-n="案件"><rect class="hum" x="12" y="800" width="326" height="62" rx="6"/>
+<text x="175" y="827.54" font-size="14" text-anchor="middle" class="b">案件</text>
+<text x="175" y="845.54" font-size="12" text-anchor="middle" class="m">CI の合格と、人の承認で、main に入る</text>
+</g>
+<g class="bx" data-n="統括の記録"><rect class="box" x="12" y="876" width="326" height="66" rx="6"/>
+<text x="175" y="897.04" font-size="14" text-anchor="middle" class="b">統括の記録</text>
+<text x="175" y="915.04" font-size="12" text-anchor="middle" class="m">非公開のリポジトリ</text>
+<text x="175" y="932.04" font-size="12" text-anchor="middle" class="m">決まり・台帳・記憶</text>
+</g>
+<rect class="hum" x="8" y="969" width="26" height="14" rx="3"/>
+<text x="41" y="980" font-size="12" text-anchor="start" class="m">人が決める所</text>
+<path class="l" d="M138,976 L172,976" marker-end="url(#ar)"/>
+<text x="180" y="980" font-size="12" text-anchor="start" class="m">進む</text>
+<path class="l d" d="M224,976 L258,976" marker-end="url(#ar)"/>
+<text x="266" y="980" font-size="12" text-anchor="start" class="m">直して戻る</text>
+</svg>

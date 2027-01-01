@@ -35,6 +35,9 @@ EXEMPT = ("docs/backlog.md", "docs/notes/", f"{FRAG_DIR}/README.md")
 UNRELEASED = ("版を上げていない変更は、`docs/changes/` に 1 件 1 ファイルの断片で置く（書き方は `docs/changes/README.md`）。"
               "版を出すときに `bin/release.py build` が断片を集め、下の表と詳細の節へ移して断片を消す。この節には書かない。")
 TABLE_SEP = "|---|---|---|---|"
+BUILD = "uv run python bin/release.py build"
+# 公開する改版履歴に残さない形: 人の発言の引用と、その日付（「オーナーに出す」のような役割の語は書いてよい）
+QUOTE = re.compile(r"オーナー(?:の)?(?:指摘|発言|指示|判断|決定)?[ \t（(:：]*(?:「|(?:\d{4}[-/])?\d{1,2}[-/]\d{1,2})")
 DETAIL_HEAD = re.compile(r"^## \d+\.\d+\.\d+ の詳細$", re.M)
 
 
@@ -102,6 +105,8 @@ def parse_fragment(text: str, name: str) -> Fragment:
     if not summary:
         problems.append("概要（前書きの次の 1 行）が無い")
     detail = "\n".join(body[1:]).strip("\n").rstrip()
+    if m := QUOTE.search("\n".join(body)):
+        problems.append(f"人の発言の引用か日付がある（「{m[0]}」）。改版履歴は公開するので、決めた中身だけを書く")
     if problems:
         raise FragmentError(f"{name}: " + "。".join(problems))
     return Fragment(name, kind, level, summary, detail, pr)
@@ -154,8 +159,16 @@ def escape(s: str) -> str:
 
 
 def first_sentence(s: str) -> str:
-    i = s.find("。")
-    return s[: i + 1] if i >= 0 else s
+    """最初の文（詳細の見出し）。括弧の中の「。」では切らない。括弧が閉じていなければ全文。"""
+    depth = 0
+    for i, c in enumerate(s):
+        if c in "（(「『":
+            depth += 1
+        elif c in "）)」』":
+            depth = max(depth - 1, 0)
+        elif c == "。" and not depth:
+            return s[: i + 1]
+    return s
 
 
 def ordered(frags: list[Fragment]) -> list[Fragment]:
@@ -260,6 +273,25 @@ def build(root: pathlib.Path, version: str | None = None, date: str | None = Non
     return new
 
 
+def build_with_html(root: pathlib.Path, version: str | None = None, date: str | None = None) -> str:
+    """版を出し、HTML を作り直す。HTML を作れなければ、断片・改版履歴・版を元のままにして止める。"""
+    def failed(err: str) -> ReleaseError:
+        why = (err.strip().splitlines() or ["理由の出力なし"])[-1]
+        return ReleaseError(f"HTML を作れないので、断片も版も変えていない（{why}）。`{BUILD}` で打つ")
+
+    r = subprocess.run([sys.executable, "-B", "-c", "import build_docs"], cwd=root / "bin", capture_output=True, text=True)
+    if r.returncode != 0:
+        raise failed(r.stderr)
+    before = {p: p.read_bytes() for p in (root / CHANGELOG, root / MANIFEST, *fragments(root))}
+    new = build(root, version, date)
+    r = subprocess.run([sys.executable, "-B", str(root / "bin/build_docs.py")], cwd=root, stderr=subprocess.PIPE, text=True)
+    if r.returncode != 0:   # 読み込めても、作る途中で落ちることがある
+        for p, data in before.items():
+            p.write_bytes(data)
+        raise failed(r.stderr)
+    return new
+
+
 # ---------- PR の検査 ----------
 
 def generated(path: str) -> bool:
@@ -350,9 +382,7 @@ def main(argv: list[str] | None = None) -> int:
             print(f"release_only={'true' if r.release and not r.problems else 'false'}")
             return 1 if r.problems else 0
         n = len(fragments(root))
-        new = build(root, a.version, a.date)
-        if not a.no_html:
-            subprocess.run([sys.executable, str(root / "bin/build_docs.py")], cwd=root, check=True)
+        new = (build if a.no_html else build_with_html)(root, a.version, a.date)
         print(f"release: 版を {new} にした（断片 {n} 件を {CHANGELOG} へ移して消した）。"
               f"git add {MANIFEST} {CHANGELOG} docs/changelog.html docs/search-index.json {FRAG_DIR} して、版を出す PR を 1 本出す")
         return 0

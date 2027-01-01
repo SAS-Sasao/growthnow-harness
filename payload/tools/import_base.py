@@ -30,7 +30,8 @@ import re
 import shutil
 import zipfile
 
-import yaml
+import source_yaml as yaml
+import wbs_uid
 
 ACCEPT = "--accept-changed-base"
 KEY = "growthnow-base"
@@ -58,7 +59,7 @@ def digest(path: pathlib.Path) -> str | None:
 
 
 def _plain(x):
-    """指紋を取る形。キーを文字にそろえる（YAML の `on:`・番号のキーは真偽値・数になり、文字のキーと並べ替えられない）。"""
+    """指紋を取る形。キーを文字にそろえる（番号のキーは数になり、文字のキーと並べ替えられない）。"""
     if isinstance(x, dict):
         return {repr(k): _plain(v) for k, v in x.items()}
     return [_plain(v) for v in x] if isinstance(x, list) else x
@@ -110,7 +111,8 @@ def _items(path: pathlib.Path) -> dict:
         got = None
         if path.suffix in (".yaml", ".yml"):
             try:
-                got = {k: _h(v) for k, v in _units(yaml.safe_load(path.read_text(encoding="utf-8")) or {})}
+                data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+                got = {k: _h(v) for k, v in _units(wbs_uid.hidden(data) if path.name == "plan.yaml" else data)}   # 計画の行の変わらない印は、人の直しではない
             except (yaml.YAMLError, UnicodeDecodeError):
                 got = None
         _CACHE[key] = got if got is not None else {"": digest(path)}
@@ -167,6 +169,8 @@ def swap(path: pathlib.Path, read: str, new: str) -> None:
     """読んだ時の中身のままなら new に入れ替える（compare-and-swap）。比べた後に入った別の保存を消さないために、書く直前にもう一度比べる。
     別の名前に書いてから置き換えるので、書きかけは残らない。比べると置き換えるの間の瞬間は、ファイルでは塞げない。"""
     path = pathlib.Path(path)
+    if path.suffix in (".yaml", ".yml"):
+        yaml.check_keys(read, new, path.name)
     tmp = path.with_name(path.name + ".importing")
     tmp.write_text(new, encoding="utf-8")
     shutil.copymode(path, tmp)

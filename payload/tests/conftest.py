@@ -5,6 +5,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
+os.environ["RENDER_JOBS"] = "1"   # 試験はもう並べて回す。その中の成果物の作り直しは 1 本（tools/book_pool.py）
 
 
 def graded(results, release=None):
@@ -22,8 +23,11 @@ ENV_MARKERS = {
     "needs_trial": "公開の試しの案件の clone（ホームの growthnow-trial-app）が要る（汎用版の CI では nightly が clone して回す。案件の CI では飛ぶ）",
 }
 
+# 新しい項目・文書・番号を足したときの、一覧への載せ忘れを見る速いテストの目印。汎用版の push の前の検査が、これだけを回す（全部で 30 秒以内）
+LISTING_WHY = "一覧への載せ忘れ（見出しの表・置き場所の表・ID の形・要点の欄・方法の ID）を見る速いテスト。汎用版の push の前の検査が回す"
 
-E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は手元だけで回す（案件の CI はアプリの起動とブラウザを用意しない）"
+
+E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は変更のたびには回さない（tests/e2e/ は毎晩の nightly がまとめて回し、ほかの @e2e は手元で回す）"
 
 
 EXTERNAL_SKIP_WHY = ("外部結合（@外部結合・tests/external/）は相手が要る。相手とつなぐ日に EXTERNAL_IF_MODE=partner を付けて回す"
@@ -44,6 +48,22 @@ def pytest_collection_modifyitems(config, items):
     for item in items:
         if item.get_closest_marker("e2e") or e2e_dir in item.path.parents:
             item.add_marker(pytest.mark.skip(reason=E2E_SKIP_WHY))
+
+
+def pytest_terminal_summary(terminalreporter):
+    """外部結合を相手とつながずに飛ばした本数を、終わりの要約と CI の要約（GITHUB_STEP_SUMMARY）に出す。
+    飛ばしは合格でない（相手とつなぐ日に回すまで、外部結合は済みでない）。"""
+    n = sum(1 for r in terminalreporter.stats.get("skipped", [])
+            if isinstance(r.longrepr, tuple) and EXTERNAL_SKIP_WHY in str(r.longrepr[-1]))
+    if not n:
+        return
+    line = f"外部結合 未実施 {n} 本（相手の検証環境とつないでいない。飛ばしは合格に数えない。EXTERNAL_IF_MODE=partner で回す）"
+    terminalreporter.write_sep("-", "外部結合")
+    terminalreporter.write_line(line)
+    summary = os.environ.get("GITHUB_STEP_SUMMARY")
+    if summary:
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"- {line}\n")
 
 
 @pytest.fixture(autouse=True)
@@ -69,3 +89,4 @@ def _lint_every_figure(monkeypatch):
 def pytest_configure(config):
     for name, why in ENV_MARKERS.items():
         config.addinivalue_line("markers", f"{name}: {why}")
+    config.addinivalue_line("markers", f"listing: {LISTING_WHY}")

@@ -11,6 +11,7 @@ import sys
 
 import pytest
 
+import contract_tests
 import lead_merge
 import lead_run
 import spec_check
@@ -431,6 +432,46 @@ def test_src_の_import_で走り方を書き換えたら_U4(tmp_path, patch):
     assert u4(root)
 
 
+# 確定の一覧（feature）の組ごとの時間の上限。1 つが止まっても、ほかの feature の結果は出す（feature が増えても合計の上限に当たらない）
+
+def two_features(tmp_path):
+    root = project(tmp_path, {"tests/unit/a/test_a.py": "import time\ndef test_UT_001_止まる():\n    time.sleep(40)\n",
+                              "tests/unit/b/test_b.py": "def test_UT_002_落ちる():\n    assert 1 == 2\n"})
+    lock_file(root, "a-order", ["tests/unit/a/test_a.py"])
+    lock_file(root, "b-ship", ["tests/unit/b/test_b.py"])
+    return root
+
+
+def test_時間切れの組は名前と秒数を出し_ほかの組の結果も出す(tmp_path, monkeypatch):
+    monkeypatch.setattr(contract_tests, "PART_TIMEOUT", 15, raising=False)
+    msgs = dict(contract_tests.run(two_features(tmp_path)))
+    late = [m for m in msgs.values() if "秒で終わらない" in m]
+    assert len(late) == 1 and "a-order" in late[0] and "15 秒" in late[0], msgs
+    assert "b-ship" not in late[0]
+    assert "tests/unit/b/test_b.py::test_UT_002_落ちる" in msgs
+
+
+def test_一覧に無い組の時間切れは先頭のファイルを出す(tmp_path):
+    root = project(tmp_path, {"tests/unit/a/test_a.py": "import time\ndef test_UT_001_止まる():\n    time.sleep(40)\n"})
+    [(_, msg)] = contract_tests.run_part(root, contract_tests.groups(root, ["tests/unit/a/test_a.py"])[0], 5)
+    assert "tests/unit/a/test_a.py" in msg and " 5 秒で終わらない" in msg
+
+
+def test_前の組にかかった時間は後の組の上限を減らさない(tmp_path, monkeypatch):
+    root, limits, clock = two_features(tmp_path), [], [0.0]
+
+    def part(_root, _part, limit):
+        limits.append(limit)
+        clock[0] += 300                                   # 1 組に 5 分かかったことにする
+        return []
+
+    monkeypatch.setattr(contract_tests, "run_part", part)
+    with monkeypatch.context() as m:
+        m.setattr("time.monotonic", lambda: clock[0])
+        assert contract_tests.run(root) == []
+    assert limits == [900, 900]
+
+
 def test_シナリオの一部だけを集めないのは_U4(tmp_path):
     files = {
         "specs/features/main/a.feature": "# language: ja\n機能: 受注\n  シナリオ: 登録\n    もし 受注を登録する\n"
@@ -735,6 +776,75 @@ def test_CI_で飛ばす理由の文は_conftest_と見張りで同じ():
     text = (ROOT / "tools/contract_plugin.py").read_text(encoding="utf-8")
     why = (ROOT / "tests/conftest.py").read_text(encoding="utf-8").split('E2E_SKIP_WHY = "')[1].split('"')[0]
     assert f'E2E_SKIP_WHY = "{why}"' in text
+
+
+# ── 画面の単体の試験（src/web の *.test.*・*.spec.*・__tests__・写しの期待値）も契約のテスト ──
+
+WEB = "src/web/shared/money.test.ts"
+WEB_TEXT = 'import { test } from "node:test";\ntest("桁区切り", () => {});\n'
+
+
+@pytest.mark.parametrize("path", [
+    WEB, "src/web/internal/src/Order.spec.tsx", "src/web/a.test.mjs", "src/web/shared/__tests__/helper.ts",
+    "src/web/shared/__snapshots__/Table.test.tsx.snap",
+])
+def test_画面の単体の試験は_試験の担当が書き_実装の担当は書けない(tmp_path, path):
+    put(tmp_path, path, WEB_TEXT)
+    assert write(tmp_path, "test-writer", path) == "allow"
+    assert bash(tmp_path, "test-writer", f"echo x > {path}") == "allow"
+    assert write(tmp_path, "implementer", path) == "deny"
+    for cmd in (f"echo x > {path}", f"sed -i 's/a/b/' {path}", f"rm {path}", f"mv {path} src/web/old.ts", "rm -r src/web"):
+        assert bash(tmp_path, "implementer", cmd) == "deny", cmd
+
+
+def test_画面のプログラムは_今までどおり実装の担当だけが書く(tmp_path):
+    for path in ("src/web/shared/money.ts", "src/web/shared/testing.ts", "src/web/x.test.d/a.ts", "src/app/a.test.ts"):
+        assert write(tmp_path, "implementer", path) == "allow", path
+        assert bash(tmp_path, "implementer", f"echo x > {path}") == "allow", path
+        assert write(tmp_path, "test-writer", path) == "deny", path
+
+
+def test_画面の単体の試験も確定の一覧に入り_後から書き換えられない(tmp_path):
+    put(tmp_path, WEB, WEB_TEXT)
+    put(tmp_path, "src/web/shared/money.ts", "")
+    put(tmp_path, "src/web/node_modules/x/a.test.js", "")
+    put(tmp_path, "src/web/dist/a.test.js", "")
+    assert tool(tmp_path, "check", "--require-all").returncode == 1
+    lock(tmp_path, "order")
+    assert list(read(tmp_path, "order")["files"]) == [WEB]
+    assert tool(tmp_path, "check", "--require-all").returncode == 0
+    assert write(tmp_path, "test-writer", WEB) == "deny"
+    assert bash(tmp_path, "test-writer", f"sed -i 's/a/b/' {WEB}") == "deny"
+    assert write(tmp_path, "test-writer", "src/web/shared/date.test.ts") == "allow"      # 次の試験は足せる
+    put(tmp_path, WEB, WEB_TEXT + "// x\n")
+    assert tool(tmp_path, "check").returncode == 1
+
+
+@pytest.mark.parametrize("name", ["vitest.config.ts", "vitest.workspace.ts", "jest.config.js", "portal/vitest.config.mts"])
+def test_画面の試験の集め方を決める設定は_環境の担当だけが書く(tmp_path, name):
+    path = f"src/web/{name}"
+    put(tmp_path, path, "")
+    assert write(tmp_path, "env-engineer", path) == "allow"
+    for agent in ("implementer", "test-writer"):
+        assert write(tmp_path, agent, path) == "deny", agent
+        for cmd in (f"echo x > {path}", f"rm {path}", f"mv {path} src/web/old.ts"):
+            assert bash(tmp_path, agent, cmd) == "deny", (agent, cmd)
+    assert write(tmp_path, "implementer", "src/web/vite.config.ts") == "allow"
+
+
+def test_飛ばすのは_作った物の置き場だけで_同じ名前の画面は試験として数える(tmp_path):
+    for path in ("src/web/screens/coverage/a.test.ts", "src/web/screens/dist/a.test.ts"):
+        assert write(tmp_path, "implementer", path) == "deny", path
+        put(tmp_path, path, WEB_TEXT)
+    for path in ("src/web/dist/a.test.js", "src/web/coverage/a.test.js", "src/web/portal/node_modules/x/a.test.js"):
+        put(tmp_path, path, "")
+    lock(tmp_path, "order")
+    assert list(read(tmp_path, "order")["files"]) == ["src/web/screens/coverage/a.test.ts", "src/web/screens/dist/a.test.ts"]
+
+
+def test_書いてよい場所の表と_試験の置き場所の決まりがそろう():
+    policy = json.loads((HOOKS / "policy.json").read_text(encoding="utf-8"))
+    assert policy["agents"]["test-writer"] == ["tests/*", *test_lock.WEB_TESTS]
 
 
 def test_外部結合のテストは確定で指紋を取るが_契約のテストの範囲には入れない(tmp_path):

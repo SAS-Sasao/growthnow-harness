@@ -18,4 +18,5 @@ package = false
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["bin"]
-markers = ["e2e: 試しの案件の写しに当てる長いテスト（GROWTHNOW_E2E=1 か GROWTHNOW_TRIAL_PATH で回す）"]
+markers = ["e2e: 試しの案件の写しに当てる長いテスト（GROWTHNOW_E2E=1 か GROWTHNOW_TRIAL_PATH で回す）",
+           "listing: 一覧への載せ忘れを見る速いテスト（push の前の検査が回す）"]

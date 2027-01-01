@@ -1,10 +1,16 @@
 """案件へ配る CI（payload/.github/workflows）の形を守るテスト。必須の検査の名前・どの PR でも結果が返ること・時間の上限。"""
 from __future__ import annotations
 
+import copy
 import importlib.util
+import json
+import os
+import re
+import subprocess
 import pathlib
 
 import pytest
+import workflow_masks
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -22,7 +28,12 @@ def test_必須の検査は_どの_PR_でも必ず結果を返す(name, job):
     wf = load(name)
     on = wf["on"]["pull_request"] or {}
     assert not set(on) & {"paths", "paths-ignore", "branches", "branches-ignore"}
-    assert job in wf["jobs"] and not set(wf["jobs"][job]) & {"if", "name", "needs", "strategy"}
+    j = wf["jobs"][job]
+    assert not set(j) & {"name", "strategy"}                    # 名前が変わると、枝の保護の必須の検査が永久に待つ
+    if "needs" in j:                                            # 前の job が落ちても飛ばされず、必ず結果を返す
+        assert j["if"] == "always()"
+    else:
+        assert "if" not in j
 
 
 @pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
@@ -31,23 +42,95 @@ def test_全部の_job_に時間の上限がある(path):
     assert not [k for k, j in jobs.items() if not j.get("timeout-minutes")]
 
 
-def test_CI_のテストは範囲を道具に聞き_飛んだ理由と時間を出し_案件のテストは全部回す():
-    job = load("ci.yml")["jobs"]["test"]
-    assert job["timeout-minutes"] == 30
-    steps = {s.get("name") or s.get("uses") or s.get("run"): s for s in job["steps"]}
-    assert steps["actions/checkout@v4"]["with"]["fetch-depth"] == 0
-    step = steps["テスト"]
-    assert step["env"] == {"CI_SCOPE": "auto"}                  # ${{ }} を使わない（汎用版の E2E が run をそのまま回せる）
-    run = step["run"]
-    assert "${{" not in run and "tools/ci_scope.py" in run
-    assert run.count("-rs") == 2 and run.count("--durations=0") == 2
-    assert "pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 tests/tools $args" in run
-    assert "--ignore=tests/tools || [ $? -eq 5 ]" in run        # 案件のテストは並べずに全部（無ければ 5）
-    assert any("spec_check.py --build" in s.get("run", "") for s in job["steps"])
+def runs(job: dict) -> str:
+    return "\n".join(s.get("run", "") for s in job["steps"])
 
 
-def test_必須の検査の_job_は_PostgreSQL_17_を立てて接続先を_PG_の環境変数で渡し_e2e_を飛ばす():
-    job = load("ci.yml")["jobs"]["test"]
+def test_CI_は範囲と組の数を道具に聞き_道具の試験を組に分けて同時に回す():
+    jobs = load("ci.yml")["jobs"]
+    plan, tools = jobs["plan"], jobs["tools"]
+    assert plan["steps"][0]["with"]["fetch-depth"] == 0         # 変わったファイルを base と比べる
+    step = next(s for s in plan["steps"] if s.get("id") == "plan")
+    assert step["env"] == {"CI_SCOPE": "auto"} and "tools/ci_shard.py --plan --under tests/tools" in step["run"]
+    assert plan["outputs"] == {k: f"${{{{ steps.plan.outputs.{k} }}}}" for k in ("scope", "count", "shards")}
+    assert tools["needs"] == "plan" and "if" not in tools         # 道具の試験を飛ばしてよい PR は無い
+    assert tools["strategy"] == {"fail-fast": False, "matrix": {"shard": "${{ fromJSON(needs.plan.outputs.shards) }}"}}
+    assert tools["env"] == {"SHARD": "${{ matrix.shard }}", "SHARDS": "${{ needs.plan.outputs.count }}",
+                            "SCOPE": "${{ needs.plan.outputs.scope }}", "CI_SKIP_E2E": "1"}
+    run = runs(tools)
+    # ${{ }} を run に使わない。環境変数が無い所（汎用版の E2E が run をそのまま回す）では、全部を 1 組で回す
+    assert "${{" not in run
+    assert 'tools/ci_shard.py "${SHARD:-1}" "${SHARDS:-1}" --under tests/tools --scope "${SCOPE:-full}"' in run
+    assert "-rs" in run and "--durations=0" in run and "$files" in run
+    # auto は物理コアの数（GitHub の 4 vCPU では 2）になり、loadfile は重いファイル 1 本が最後に残る
+    assert "-n logical --dist worksteal" in run
+
+
+def test_案件のテストは道具の試験を待たず_いつも全部を回す():
+    app = load("ci.yml")["jobs"]["app"]
+    assert not set(app) & {"needs", "if", "strategy"}           # 道具の試験が落ちても・遅くても回る（backlog 270）
+    assert app["steps"][0]["with"]["fetch-depth"] == 0
+    run = runs(app)
+    assert "--ignore=tests/tools || [ $? -eq 5 ]" in run        # 並べずに全部（案件のテストが無ければ 5）
+    assert "-rs" in run and "--durations=0" in run
+    for tool in ("spec_check.py --build", "test_lock.py check --base", "loop_check.py --base"):
+        assert tool in run, tool
+
+
+def test_まとめの_job_は_全部の_job_の結果を道具に渡し_時間の上限も同じ値を渡す():
+    wf = load("ci.yml")
+    jobs, total = wf["jobs"], wf["jobs"]["test"]
+    assert sorted(total["needs"]) == sorted(set(jobs) - {"test"})   # job を足して needs に入れ忘れると、落ちても緑になる
+    assert total["if"] == "always()" and total["permissions"] == {"contents": "read", "actions": "read"}
+    step = next(s for s in total["steps"] if "tools/ci_result.py" in s.get("run", ""))
+    assert step["env"]["NEEDS"] == "${{ toJSON(needs) }}" and "if" not in step and "continue-on-error" not in step
+    assert json.loads(step["env"]["LIMITS"]) == {k: j["timeout-minutes"] for k, j in jobs.items() if k != "test"}
+    assert max(j["timeout-minutes"] for j in jobs.values()) <= 30   # 上限を延ばして直したことにしない
+
+
+def test_まとめの道具が壊れても_前の_job_が成功でなければ_test_は落ちる():
+    """合否を決める道具も PR で変えられる。道具を使わない段が、同じ結果を別に見る。"""
+    steps = load("ci.yml")["jobs"]["test"]["steps"]
+    (guard,) = [s for s in steps if "contains(needs.*.result" in str(s.get("if", ""))]
+    assert guard["if"].startswith("always() && (") and "||" in guard["if"]     # まとめの段が落ちても・通っても回る
+    for result in ("failure", "cancelled", "skipped"):
+        assert f"contains(needs.*.result, '{result}')" in guard["if"], result
+    assert guard["run"].splitlines()[-1] == "exit 1" and "tools/" not in guard["run"] and set(guard) == {"name", "if", "env", "run"}
+    assert guard["env"] == {"RESULTS": "${{ join(needs.*.result, ' ') }}"}      # 式があるので、手元で run を回す写しの E2E は拾わない
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=lambda p: p.name)
+def test_失敗を握りつぶす書き方が無い(path):
+    assert workflow_masks.masks(path.name, load(path.name)) == []
+
+
+def test_失敗を握りつぶすと見つかる():
+    """job・段の continue-on-error と、行の終わりの || true。CI の合否を決める所を 1 つずつ壊した見本。"""
+    good = load("ci.yml")
+    assert workflow_masks.masks("ci.yml", good) == []
+    for job in ("tools", "app", "test"):
+        bad = copy.deepcopy(good)
+        bad["jobs"][job]["continue-on-error"] = True
+        assert workflow_masks.masks("ci.yml", bad), job
+        for i, step in enumerate(good["jobs"][job]["steps"]):
+            bad = copy.deepcopy(good)
+            bad["jobs"][job]["steps"][i]["continue-on-error"] = True
+            assert workflow_masks.masks("ci.yml", bad), (job, i)
+            for tail in (" || true", " ||true", " || :", " || exit 0"):
+                if "run" in step:
+                    bad = copy.deepcopy(good)
+                    bad["jobs"][job]["steps"][i]["run"] = step["run"].rstrip() + tail
+                    assert workflow_masks.masks("ci.yml", bad), (job, i, tail)
+
+
+def test_握りつぶしを許す一覧は_今ある行だけを_理由つきで挙げる():
+    texts = {p.name: p.read_text(encoding="utf-8") for p in [*WORKFLOWS, *(ROOT / ".github/workflows").glob("*.yml")]}
+    for (name, part), why in workflow_masks.ALLOWED.items():
+        assert part in texts.get(name, "") and why, f"{name} にもう無い。ALLOWED から消す: {part}"
+
+
+def test_案件のテストの_job_は_PostgreSQL_17_を立てて接続先を_PG_の環境変数で渡し_e2e_を飛ばす():
+    job = load("ci.yml")["jobs"]["app"]
     db = job["services"]["db"]
     assert db["image"] == "postgres:17" and db["ports"] == ["5432:5432"] and "pg_isready" in db["options"]
     env = job["env"]
@@ -56,7 +139,7 @@ def test_必須の検査の_job_は_PostgreSQL_17_を立てて接続先を_PG_�
         db["env"][k] for k in ("POSTGRES_USER", "POSTGRES_PASSWORD", "POSTGRES_DB"))
     assert "secrets." not in yaml.safe_dump(job)              # パスワードは CI の中だけの値
     names = [s.get("name") for s in job["steps"]]
-    assert names.index("DB に表を作る") < names.index("テスト")
+    assert names.index("DB に表を作る") < names.index("案件のテスト")
     run = job["steps"][names.index("DB に表を作る")]["run"]
     # PGHOST の無い所（汎用版の E2E が run を手元で回すとき）では何もしない
     assert "${PGHOST:-}" in run and "-f db/schema.sql" in run and "ON_ERROR_STOP=1" in run and "${{" not in run
@@ -145,3 +228,246 @@ def test_週_1_回の全部撮りが落ちたら_Issue_を立てる():
     run = job["steps"][-1]["run"]
     assert "set -euo pipefail" in run and "gh issue create" in run and "gh issue comment" in run and "--state open" in run
     assert "|| true" not in run and "2>/dev/null" not in run
+
+
+def test_PR_で_画面のプログラムの型の確かめと組み立てをする():
+    """画面を通す試験は PR では飛ぶ。型の誤りと組み立ての失敗だけは、PR で数分のうちに止める。"""
+    job = load("ci.yml")["jobs"]["web"]
+    assert not set(job) & {"needs", "if", "strategy"}           # ほかの job が落ちても、画面の無い案件でも、必ず結果を返す
+    assert any("actions/setup-node" in s.get("uses", "") for s in job["steps"])
+    run = runs(job)
+    assert "src/web/package.json" in run and "npm ci" in run and "npm run typecheck" in run and "npm run build" in run
+
+
+WEB_TEST = "src/web/shared/money.test.ts"
+# npm の代わり。通るか落ちるかを決め、COLLECT=1 なら試験の中の throw の文で落ちる（試験が本当に走る形）
+NPM = """#!/bin/sh
+echo "npm $*"
+[ "$COLLECT" = 1 ] && grep -rhoE 'throw new Error.*' --include='*.test.ts' . && exit 1
+exit $NPM_CODE
+"""
+
+
+@pytest.mark.parametrize("files, npm_code, collect, code, word", [
+    ({}, 0, 1, 0, "まだ無い"),                                                                      # 画面の無い案件
+    ({"src/web/package.json": "{}"}, 0, 1, 0, "まだ無い"),                                           # 試験がまだ 1 本も無い
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 0, 1, 0, "npm test"),
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 1, 1, 1, "npm test"),      # 試験が落ちたら止まる
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 0, 0, 1, "走っていない"),  # 走らないのに通ったら止まる
+    ({"src/web/package.json": "{}", WEB_TEST: ""}, 0, 1, 1, "scripts"),                              # 試験があるのに走らせ方が無い
+    ({WEB_TEST: ""}, 0, 1, 1, "package.json"),
+])
+def test_PR_で_画面の単体の試験を回し_無ければ_まだ無いと出す(tmp_path, files, npm_code, collect, code, word):
+    step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if s.get("name") == "画面の単体の試験")
+    assert not set(step) & {"if", "continue-on-error"} and "${{" not in step["run"]
+    tools = {f"tools/{n}": (ROOT / "payload/tools" / n).read_text(encoding="utf-8") for n in ("test_lock.py", "web_tests.py")}
+    for rel, text in {**tools, **files}.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    npm = tmp_path / "bin/npm"
+    npm.parent.mkdir()
+    npm.write_text(NPM)
+    npm.chmod(0o755)
+    summary = tmp_path / "summary.md"
+    got = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True,
+                         env={"PATH": f"{npm.parent}:{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(summary),
+                              "NPM_CODE": str(npm_code), "COLLECT": str(collect)})
+    assert got.returncode == code, got.stdout + got.stderr
+    assert word in got.stdout + got.stderr
+    assert ("まだ無い" in word) == (summary.exists() and "まだ無い" in summary.read_text(encoding="utf-8"))
+
+
+def test_案件のテストの前に_決めた版の_Node_を入れる():
+    """画面の計算（.ts）の単体の試験は、Node が型を外して読む。実行環境に初めから入っている版に頼らない。"""
+    steps = load("ci.yml")["jobs"]["app"]["steps"]
+    at = next((i for i, s in enumerate(steps) if "actions/setup-node" in s.get("uses", "")), None)
+    assert at is not None and at < next(i for i, s in enumerate(steps) if s.get("name") == "案件のテスト")
+    assert re.fullmatch(r"actions/setup-node@[0-9a-f]{40}", steps[at]["uses"])
+    assert re.fullmatch(r"24\.\d+\.\d+", steps[at]["with"]["node-version"])      # 版は 3 つ目の数まで固定。大きい版は web と同じ
+    assert not set(steps[at]) & {"if"} and "cache" not in steps[at]["with"]        # Node を使わない案件でも落ちない
+
+
+NIGHTLY = ("tools", "checks", "screen")
+
+
+def test_毎晩_道具の全件と原本の検査と画面を通す試験を回す():
+    wf = load("nightly.yml")
+    assert "schedule" in wf["on"] and "workflow_dispatch" in wf["on"] and "pull_request" not in wf["on"]
+    jobs = wf["jobs"]
+    assert set(jobs) == {"plan", *NIGHTLY, "report"}
+    assert not [n for n in ("plan", "checks", "screen") if "needs" in jobs[n] or "if" in jobs[n]]   # 1 つが落ちても、ほかの結果を見る
+    shards = jobs["tools"]["strategy"]["matrix"]["shard"]
+    assert shards == list(range(1, len(shards) + 1))
+    assert f'tools/ci_shard.py "${{SHARD:-1}}" {len(shards)} --under tests/tools' in runs(jobs["tools"])
+    assert "--scope" not in runs(jobs["tools"])                 # 重いテストも外さない
+    for tool in ("tools/spec_check.py", "tools/gen_ddl.py --check", "tools/render.py --check"):
+        assert tool in runs(jobs["checks"]), tool
+
+
+def test_毎晩の画面の試験は_飛ばす印を付けず_起動の台本が無ければ落ちる():
+    """飛んだまま緑になると、画面の試験が 1 本も回っていないことに誰も気づかない。"""
+    job = load("nightly.yml")["jobs"]["screen"]
+    run = runs(job)
+    assert "CI_SKIP_E2E" not in json.dumps(job, ensure_ascii=False)
+    assert "docker/e2e-up.sh" in run and "tests/e2e" in run and "exit 1" in run and "playwright install" in run
+    assert "-rs" in run
+
+
+def test_毎晩_道具の全件は_判定が_skip_と言ったときだけ飛ばす():
+    """判定の job が落ちた・何も返さないときは回す。原本の検査と画面の試験は日付で結果が変わるので飛ばさない。"""
+    wf = load("nightly.yml")
+    assert wf["permissions"] == {"contents": "read"}
+    plan, tools = wf["jobs"]["plan"], wf["jobs"]["tools"]
+    assert plan["permissions"] == {"contents": "read", "actions": "read"}   # 前の実行と job の結果を読む
+    assert plan["outputs"] == {"tools": "${{ steps.plan.outputs.tools }}"}
+    (step,) = [s for s in plan["steps"] if s.get("id") == "plan"]
+    shards = len(tools["strategy"]["matrix"]["shard"])
+    assert step["run"] == f"python3 tools/nightly_plan.py --workflow nightly.yml --shards {shards}"
+    assert step["env"] == {"GH_TOKEN": "${{ github.token }}"} and "if" not in step
+    assert tools["needs"] == "plan" and tools["if"] == "${{ !cancelled() && needs.plan.outputs.tools != 'skip' }}"
+    assert tools["name"].startswith("nightly (道具 ")          # 判定は、この名前で前の実行の組を探す
+
+
+def test_判定の道具が探す_job_の名前は_workflow_の名前と同じ():
+    name = load("nightly.yml")["jobs"]["tools"]["name"]
+    source = (ROOT / "payload/tools/nightly_plan.py").read_text(encoding="utf-8")
+    assert f'TOOL_JOB = "{name.split("$")[0]}"' in source
+
+
+def test_毎晩の実行が落ちたら_Issue_を立てる():
+    job = load("nightly.yml")["jobs"]["report"]
+    assert sorted(job["needs"]) == sorted(["plan", *NIGHTLY]) and job["permissions"] == {"issues": "write"}
+    assert "!cancelled()" in job["if"] and "failure" in job["if"] and "cancelled" in job["if"]
+    run = job["steps"][-1]["run"]
+    assert "gh issue create" in run and "gh issue comment" in run and "|| true" not in run
+
+
+def test_HARNESS_に_毎晩の実行と起動の台本を書く():
+    text = (ROOT / "payload/.claude/HARNESS.md").read_text(encoding="utf-8")
+    section = text.split("### 案件の CI", 1)[1].split("\n## ", 1)[0]
+    for word in ("`nightly`", "docker/e2e-up.sh", "`web`", "Issue", "前に合格した版と同じ", "tools/nightly_plan.py"):
+        assert word in section, word
+    assert "docker/e2e-up.sh" in (ROOT / "payload/.claude/agents/env-engineer.md").read_text(encoding="utf-8")
+
+
+def test_毎晩の画面の試験は_フォルダごとに別の実行で全部を回す(tmp_path):
+    """フォルダごとにブラウザを開いたままにする試験は、1 回の実行にまとめると 2 つ目のフォルダから先が全部落ちる。"""
+    step = next(s for s in load("nightly.yml")["jobs"]["screen"]["steps"] if s.get("name") == "画面を通す試験")
+    for name in ("access", "master"):
+        (tmp_path / "tests/e2e" / name).mkdir(parents=True)
+        (tmp_path / "tests/e2e" / name / "test_a.py").write_text("")
+    log = tmp_path / "log"
+    uv = tmp_path / "bin/uv"
+    uv.parent.mkdir()
+    uv.write_text(f'#!/bin/sh\necho "$*" >> {log}\ncase "$*" in *access*) exit 1;; esac\n')
+    uv.chmod(0o755)
+    got = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True,
+                         env={"PATH": f"{uv.parent}:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s.md")})
+    lines = log.read_text().splitlines()
+    assert len(lines) == 2 and "tests/e2e/access" in lines[0] and "tests/e2e/master" in lines[1]   # 1 つ目が落ちても次を回す
+    assert got.returncode == 1
+
+
+def test_手順書に_道具の全件を飛ばす条件と非公開の案件の費用を書く():
+    text = (ROOT / "docs/guide-ops.md").read_text(encoding="utf-8")
+    for word in ("前に合格した版と同じ", "手で起動", "非公開の案件", "見積もり", "3,450 分"):
+        assert word in text, word
+
+
+def screen_step(name: str) -> str:
+    return next(s["run"] for s in load("nightly.yml")["jobs"]["screen"]["steps"] if s.get("name") == name)
+
+
+@pytest.mark.parametrize("files", [["access/flow_test.py"], ["access/test_a.py", "access/flow_test.py", "master/b_test.py"]],
+                         ids=["後ろの_test_だけ", "両方の名前"])
+def test_毎晩の画面の試験は_pytest_が集める両方の名前を数えて回す(tmp_path, files):
+    """`*_test.py` だけの案件で 0 ファイルと数えると、1 本も回らないまま緑になる。"""
+    for name in files:
+        (tmp_path / "tests/e2e" / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / "tests/e2e" / name).write_text("")
+    (tmp_path / "tests/e2e/access/helper.py").write_text("")             # 試験でないファイルは数えない
+    (tmp_path / "docker").mkdir()
+    (tmp_path / "docker/e2e-up.sh").write_text("")
+    log, uv = tmp_path / "log", tmp_path / "bin/uv"
+    uv.parent.mkdir()
+    uv.write_text(f'#!/bin/sh\necho "$*" >> {log}\n')
+    uv.chmod(0o755)
+    env = {"PATH": f"{uv.parent}:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s.md"), "GITHUB_OUTPUT": str(tmp_path / "o")}
+    for step in ("画面を通す試験があるか", "画面を通す試験"):
+        got = subprocess.run(["bash", "-c", screen_step(step)], cwd=tmp_path, capture_output=True, text=True, env=env, check=False)
+        assert got.returncode == 0, got.stderr
+    assert (tmp_path / "o").read_text().strip() == f"count={len(files)}"
+    run = log.read_text().split()
+    assert sorted(w for w in run if w.endswith(".py")) == sorted(f"tests/e2e/{name}" for name in files)
+
+
+def test_画面の結合を飛ばす理由は_回している場所を正しく言う():
+    """毎晩回すようになったので、「手元だけで回す」は事実と違う。2 か所の文は同じ（違うと CI の記録を見張りが数えられない）。"""
+    texts = {p: (ROOT / "payload" / p).read_text(encoding="utf-8") for p in ("tests/conftest.py", "tools/contract_plugin.py")}
+    why = {p: t.split('E2E_SKIP_WHY = "')[1].split('"')[0] for p, t in texts.items()}
+    assert len(set(why.values())) == 1
+    (text,) = set(why.values())
+    assert "手元だけで回す" not in text and "nightly" in text and "変更のたびには回さない" in text
+
+
+def test_毎晩の道具の試験で_道具が無くて飛ぶ分があると書く():
+    """nightly は LibreOffice と Chromium を入れない。「全件」と読んだ人が、その分も回ったと思わないようにする。"""
+    head = (ROOT / "payload/.github/workflows/nightly.yml").read_text(encoding="utf-8").split("\non:", 1)[0]
+    harness = (ROOT / "payload/.claude/HARNESS.md").read_text(encoding="utf-8").split("### 案件の CI", 1)[1].split("\n## ", 1)[0]
+    guide = (ROOT / "docs/guide-ops.md").read_text(encoding="utf-8")
+    for text in (head, harness, guide):
+        assert "LibreOffice・Chromium が要る試験は毎晩も飛ぶ" in text
+
+
+def test_手順書に_web_の_job_が要るものを書く():
+    text = (ROOT / "docs/guide-ops.md").read_text(encoding="utf-8")
+    line = next(x for x in text.splitlines() if "画面のプログラムの型の確かめと組み立て（`web`" in x)
+    for word in ("typecheck", "build", "npm test", "package-lock.json", "Node 24"):
+        assert word in line, word
+    step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if "actions/setup-node" in s.get("uses", ""))
+    assert step["with"]["node-version"] == 24                  # 手順書の版と workflow の版
+
+
+def test_毎晩の画面の試験は_落ちた画面の写しを撮る部品を読み込む(tmp_path):
+    for name in ("tests/e2e/test_a.py", "tools/e2e_capture.py"):
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text("")
+    log, uv = tmp_path / "log", tmp_path / "bin/uv"
+    uv.parent.mkdir()
+    uv.write_text(f'#!/bin/sh\necho "$PYTEST_ADDOPTS|$PYTHONPATH|$E2E_CAPTURE_DIR" >> {log}\n')
+    uv.chmod(0o755)
+    got = subprocess.run(["bash", "-c", screen_step("画面を通す試験")], cwd=tmp_path, capture_output=True, text=True,
+                         env={"PATH": f"{uv.parent}:/usr/bin:/bin", "GITHUB_STEP_SUMMARY": str(tmp_path / "s.md")})
+    assert got.returncode == 0, got.stderr
+    addopts, path, out = log.read_text().strip().split("|")
+    assert addopts == "-p e2e_capture" and path.split(":")[0] == f"{tmp_path}/tools" and out == f"{tmp_path}/out/nightly/screens"
+
+
+def test_毎晩の画面の試験が落ちたら_アプリの記録の全部を残す(tmp_path):
+    docker = tmp_path / "bin/docker"
+    docker.parent.mkdir()
+    docker.write_text('#!/bin/sh\ncase "$*" in *logs*) case "$*" in *--tail*) echo 切った;; *) seq 1 1000;; esac;; *) echo "api  Exit 1";; esac\n')
+    docker.chmod(0o755)
+    got = subprocess.run(["bash", "-e", "-c", screen_step("落ちたときのアプリの記録")], cwd=tmp_path, capture_output=True,
+                         text=True, env={"PATH": f"{docker.parent}:/usr/bin:/bin"})
+    assert got.returncode == 0, got.stderr
+    assert (tmp_path / "out/nightly/app.log").read_text().split() == [str(i) for i in range(1, 1001)]
+    assert "api  Exit 1" in (tmp_path / "out/nightly/app-ps.txt").read_text()
+    assert "1000" in got.stdout.split()                                  # 実行の記録にも末尾を出す
+
+
+def test_毎晩の画面の試験が落ちたら_写しと記録を_artifact_に残す():
+    steps = load("nightly.yml")["jobs"]["screen"]["steps"]
+    logs = next(s for s in steps if s.get("name") == "落ちたときのアプリの記録")
+    (upload,) = [s for s in steps if str(s.get("uses", "")).startswith("actions/upload-artifact@")]
+    for step in (logs, upload):
+        assert "failure()" in step["if"] and "cancelled()" in step["if"] and "count != '0'" in step["if"]
+    assert steps.index(upload) == steps.index(logs) + 1 == len(steps) - 1
+    assert upload["with"]["path"].split() == ["out/nightly", "out/evidence", "out/shots"]
+    assert upload["with"]["retention-days"] == 14 and upload["with"]["if-no-files-found"] == "warn"
+
+
+def test_環境の記録のひな形に_異常のときの返し方を書く():
+    """疎通は、200 のまま本文で異常を返す health を見分けられない。案件に配った後は中身が変わるので、ここで見る。"""
+    text = (ROOT / "payload/docs/00-project/environments.yaml").read_text(encoding="utf-8")
+    assert re.search(r"異常.{0,20}200 以外.{0,40}health_text", text)

@@ -22,6 +22,8 @@ color: cyan
 - 現行資産一覧（`00-input/legacy-assets.yaml`）・現行仕様書（`legacy-spec.yaml`）・移行計画（`04-plan/migration-plan.yaml`）
 - 現行のソース（リードが渡す手元のパス。案件のリポジトリの外）
 
+**書く・直す前に**: 文書の番号（DOC-R15・DOC-R16・DOC-D05・DOC-D06・DOC-R14）で種類ごとの決まりを引き、出た行だけを当てる: `grep -e 全種類 -e {文書の番号} .claude/skills/customer-docs/references/deliverable-types.md`
+
 ## 書くもの
 - `docs/01-requirements/03-system/traceability.yaml`（対応表 DOC-R15 の現行の列。区分と新しい要件は要件定義）・`fit-gap.yaml`（現行の業務・機能の行）
 - `docs/02-design/08-migration/incompatibilities.yaml`（非互換の一覧 DOC-D05 の下書き）・`conversion.yaml`（変換の材料）

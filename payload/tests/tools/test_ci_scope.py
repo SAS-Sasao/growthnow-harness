@@ -51,6 +51,13 @@ def test_ふだんの_PR_は重いテストだけを外す(changed):
     assert "test_check_levels.py" not in ignored and "test_ci_scope.py" not in ignored
 
 
+def test_作った成果物の記録だけでは全部を回さない():
+    """記録は文書を作り直すたびに変わる。道具の側に数えると、文書だけの PR でも毎回全部が回る。"""
+    changed = ["docs/01-requirements/shared/inquiries.yaml", ".harness/made-files.txt"]
+    assert S.full_reason(changed, "req/x", [], "pull_request") is None
+    assert S.full_reason([*changed, ".harness/lock.yaml"], "req/x", [], "pull_request")
+
+
 def test_重いテストの一覧のファイルは全部ある():
     missing = [n for n in S.HEAVY if not (REPO / "tests/tools" / n).is_file()]
     assert not missing, f"名前を変えたか消した。tools/ci_scope.py の HEAVY を直す: {missing}"

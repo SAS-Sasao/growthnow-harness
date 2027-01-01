@@ -33,13 +33,13 @@ import re
 import shutil
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import lead_authority as LA  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import wbs_plan as WP  # noqa: E402
 import wbs_sheet as WS  # noqa: E402
+import wbs_uid  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 INCOMING = f"{DP.OUT}/{DP.INCOMING}/wbs"
@@ -766,6 +766,7 @@ def run(root: pathlib.Path, do_apply: bool, prefer: str = "", choose: str = "", 
             print(f"wbs_sync: 取り込むのは消した行 {pending} 件だけ。消すなら --apply --apply-deletes（書かなかった）")
             return 0
         done = apply(root, plan, diff, picked, base, catalog, deletes)
+        wbs_uid.keep(root)
     except Error as e:
         print(f"wbs_sync: {e}")
         return 1

@@ -108,7 +108,7 @@ slides:
     kind: test
     part: defect_rate
     title: 障害の割合と密度
-    lead: 結合テストと総合テストで、見つかった障害がどれだけ多ければ品質が足りないと見るかを示す。上の表で何を何で割るかを確かめ、下の表で段ごとの上限を読む。
+    lead: 内部結合テスト・外部結合テスト・総合テストで、見つかった障害がどれだけ多ければ品質が足りないと見るかを示す。上の表で何を何で割るかを確かめ、下の表で段ごとの上限を読む。
     source: docs/01-requirements/04-plan/test-plan.yaml
     detail: DOC-T01 第 3 部
     source_label: test-plan.yaml の quality の defect_rate
@@ -119,7 +119,7 @@ slides:
     kind: test
     part: pass_rate
     title: テストの合格率とフェーズゲートの判定
-    lead: 結合テストと総合テストを終えてよいかを合格率で判定する。最低ライン以上でも業務に影響のある不合格が残れば終えない。下の表は上の行から順に当てはめる。
+    lead: 内部結合テスト・外部結合テスト・総合テストを終えてよいかを合格率で判定する。最低ライン以上でも業務に影響のある不合格が残れば終えない。下の表は上の行から順に当てはめる。
     source: docs/01-requirements/04-plan/test-plan.yaml
     detail: DOC-T01 第 3 部
     source_label: test-plan.yaml の quality の pass_rate

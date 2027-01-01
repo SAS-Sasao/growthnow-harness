@@ -26,7 +26,7 @@
 - **インフラの方針と設計の原本はアプリのリポジトリにある**: 要件定義チームのインフラ方針（`docs/01-requirements/04-plan/infra-policy.yaml`。インフラ方針書 DOC-I01）と、設計チームのインフラ設計（`docs/02-design/07-infra/infra-design.yaml`。インフラ設計書 DOC-I02・環境一覧 DOC-I11・パラメータシート DOC-I12）。この repo の `infra.yaml` と IaC は、インフラ設計を写したもの（二重に設計しない）。違う値にしたいときはアプリのリポジトリのインフラ設計を直す PR を出す
 - **環境の記録**: 反映と疎通の後、リードがアプリのリポジトリの `docs/00-project/environments.yaml` を直す PR を出す。アプリの実装チームのデプロイのモード（`local`・`poc`・`aws`）のうち `poc`・`aws` は、この記録が「反映済」になるまでフェーズゲート（アプリの `tools/deploy_gate.py`）で止まり、「先にインフラのリポジトリで `/infra-team --env poc|aws`」と促す
 
-人が読む形のインフラの文書（成果物 ID が `DOC-I…`）は、アプリのリポジトリの `tools/render.py` が `deliverables/60-インフラ/` に出す。**この repo では人が読む設計書・構成図を作らない**。この repo に残す人が読むものは、plan のレビュー（PR のコメントと本文）と、実行・反映・疎通の記録（`docs/runs/`）だけ。
+人が読む形のインフラの文書（成果物 ID が `DOC-I…`）は、アプリのリポジトリの `tools/render.py` が `deliverables/20-要件定義/`（インフラ方針書）と `deliverables/30-設計/31-基本設計/`（インフラ設計書・環境一覧・パラメータシート） に出す。**この repo では人が読む設計書・構成図を作らない**。この repo に残す人が読むものは、plan のレビュー（PR のコメントと本文）と、実行・反映・疎通の記録（`docs/runs/`）だけ。
 
 ## 担当のモデルと段上げ
 
@@ -63,7 +63,27 @@ escalations:
 ## フェーズゲート
 
 - **本番の反映**: GitHub の environment `production` の承認（人）。PoC の環境 `poc` は承認なし
+- **PR の plan の鍵**: environment `poc-plan` の secret に置く（リポジトリの secret に置かない）。用意は人がする（下の「environment `poc-plan` の用意」）
 - アプリの版: アプリのリポジトリの `spec/vN`（確定した技術スタック）を読む
+
+## environment `poc-plan` の用意
+
+反映の environment `poc` は使える枝を `main` にするので、PR で回る plan は別の environment `poc-plan` の鍵を使う。secret の名前も分ける（反映は `VERCEL_API_TOKEN`・`NEON_API_KEY`、plan は `VERCEL_PLAN_TOKEN`・`NEON_PLAN_API_KEY`）。前の置き方（鍵を environment でなくリポジトリに置く）の案件は、次の順で移す（順を変えると、PoC の反映が鍵なしになる）。人が GitHub の Settings でする。
+
+1. environment `poc` を作り（あればそのまま）、使える枝を `main` だけにして、secret に反映用の `VERCEL_API_TOKEN`・`NEON_API_KEY` を置く
+2. environment `poc-plan` を作り、secret に `VERCEL_PLAN_TOKEN`・`NEON_PLAN_API_KEY` を置く。反映用とは別の、範囲の狭い鍵にする（下の表）。使える枝は絞らない（PR の実行が使うため）。使えるプランなら **Required reviewers** を入れる（PR の plan のたびに承認を待つ）。入れないと、このリポジトリに枝を push できる人は、workflow を書き換えてこの鍵を読める。非公開のリポジトリの GitHub Free・Pro・Team では入れられない（[公式の説明](https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments)）
+3. `gh secret list --env poc` と `gh secret list --env poc-plan` で名前がそろったことを見て、`infra-plan` の `plan (poc)` が飛ばずに回ることを確かめる。その後で、リポジトリの secret の `VERCEL_API_TOKEN`・`NEON_API_KEY` を消す
+
+用意するまで、`plan (poc)` は理由を出して飛ぶ。反映の `infra-apply`（poc）は、鍵が空なら理由を出して止まる。fork からの PR では `plan (poc)` は動かない。
+
+非公開の GitHub Free では environment の設定ができないので、順 1 から進めない。リポジトリの secret を消さなければ反映は続き、`plan (poc)` は飛ぶ。
+
+| 鍵 | 絞れる範囲 | 確かめていないこと |
+|---|---|---|
+| Vercel の access token | 1 つのプロジェクトだけ（project-scoped）。出典: https://vercel.com/docs/accounts/access-tokens | 読むだけの token があるか、絞った token で `terraform plan` が通るかは未確認 |
+| Neon の API key | 1 つのプロジェクトだけ（Project-scoped。作れるのは組織の Admin。そのプロジェクトの中は変更・削除もできる）。出典: https://neon.com/docs/manage/api-keys | 絞った鍵で `terraform plan` が通るかは未確認。プロジェクトを作る前は、絞る先が無い |
+
+`TF_BACKEND_POC`（変数）には鍵やパスワードを書かない。変数の値は、実行の記録に伏せずに出る。
 
 ## やってはいけないこと
 

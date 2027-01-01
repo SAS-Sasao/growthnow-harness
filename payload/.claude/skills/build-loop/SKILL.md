@@ -45,15 +45,17 @@ model: opus
 ## 1. 読む
 
 1. 最新の凍結の版を確かめる: `git tag --list 'spec/v*' --sort=-v:refname | head -1`。**無ければ止める**（設計の凍結を待つ）。部分の凍結のとき、版の本文の feature の一覧を見る: `git tag -l --format='%(contents)' <タグ> | sed -n 's/^features: //p'`。`all` でなく、この feature が一覧に無ければ**止める**（その feature の設計のレビューと凍結を待つ。loop:blocked）
-2. 凍結した版と作業のブランチで `specs/` に差が無いことを確かめる: `git diff <タグ> -- specs/`。差があれば止める
-3. 改訂のとき: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ。前に確定した一覧は、段 1 の前に `uv run python tools/test_lock.py unlock --feature <名前>` で解き（新しい凍結の版で `specs/` が変わったときだけ解ける）、段 1 の終わりに lock し直す。「続き」で一覧がすでにあるテストは書き直させない（新しいテストだけ足して lock する）
-4. 作業の計画（対象のシナリオ・単体テスト仕様の UT）を PR の本文の表に書く。この周で書く UT は、feature が受け持つ機能の分（UT の `fn` の先頭の FN に、その `@FN` を一番多く付けた feature が受け持つ）。確定の後の `spec_check.py --build` の U3 は、凍結して確定した feature の受け持ちの UT だけに抜けを言う
+2. 凍結した版と作業のブランチで `specs/` に差が無いことを確かめる: `git diff <タグ> -- specs/`。差があれば止める。続けて、機能要件（目的・守る原則・決まり）が凍結の後に変わっていないかを見る: `uv run python tools/function_anchor.py diff --feature <業務>/<名前>`。FA4 が出たら、中身を PR の本文に写して人に知らせる（止めない。直す順は `.claude/rules/spec-anchor.md`）。範囲を書く前の凍結の版とは比べず、次の凍結から効く
+3. 改訂のとき（追加開発〈変更管理台帳の CR〉も同じ。承認と反映が済んだ中身は凍結した版に入っているので、`docs/00-project/changes/` は仕様として読まない）: `uv run python tools/impact.py --from <前の spec/vN>` で、この feature で変わったシナリオと UT を出す。直すのはそこだけ。前に確定した一覧は、段 1 の前に `uv run python tools/test_lock.py unlock --feature <名前>` で解き（新しい凍結の版で `specs/` が変わったときだけ解ける）、段 1 の終わりに lock し直す。「続き」で一覧がすでにあるテストは書き直させない（新しいテストだけ足して lock する）
+4. 作業の計画（対象のシナリオ・単体テスト仕様の UT）を PR の本文の表に書く。この周で書く UT は、feature が受け持つ機能の分（UT の `fn` の先頭の FN に、その `@FN` を一番多く付けた feature が受け持つ。先頭の FN が UT の `target.module` の機能〔`modules.yaml` の `fn`〕に無く、`fn` の後ろにあれば、そちらの FN で決める。同じ数なら、そのモジュールの機能の `@FN` を一番多く付けた feature。後ろの FN のタグを付けた feature が 1 つも無ければ先頭の FN に戻し、同じ数のまま絞れなければ、その feature の全部が受け持つ）。確定の後の `spec_check.py --build` の U3 は、凍結して確定した feature の受け持ちの UT だけに抜けを言う
 
 ## 2. 環境（最初の 1 回）
 
 確定した技術スタック（`docs/02-design/00-architecture/tech-stack.yaml`）の環境（`compose.yaml`・`Dockerfile`）が無い、または技術スタックが変わったときは、先に `env-engineer` を呼ぶ（Skill `env-setup`）。`docker compose up -d` と疎通の確認が通るまで実装に進まない。
 
 **依存を足すとき**: 依存の定義と lock を書けるのは `env-engineer` だけ。`implementer`・`test-writer` がライブラリを要ると返したら、確定した技術スタックにあるもの（とその部品）は `env-engineer` に版を固定して足させ、確かめてから元の担当に戻す。技術スタックに無いものは 4 節の「確定していない技術」として止める。
+
+**実装だけを直す PR**: 仕様もテストも変えずに `src/` だけを変えるときは、コミットの本文に `仕様を変えない理由: …` の行を書く（無ければ DL7 が知らせる）。動きが変わるなら、仕様から直す（`.claude/rules/spec-anchor.md`）。
 
 ## 2.5 二重の輪（オーナー 2026-12-25「TDDの思想とBDDの思想は同居できると思っているし守ってほしい」）
 
@@ -88,7 +90,7 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 | 4 | エビデンス | evidence-reporter | 要件 ↔ シナリオ ↔ テストの対応表に全ての要件がある |
 | 5 | 見かけ | （自分で）Skill `visual-check` | 画面のある feature: Playwright の E2E で画面ごとにスクリーンショット（ライト・ダーク・スマホ幅）を撮り、`tools/visual_check.py --files <HTML か URL を保存したもの>` と PNG を Read で見る。見る観点は Skill `frontend-design`（文字の詰まり・揃え・余白・色の対比・はみ出し）。崩れは 2 へ戻す（この段のやり直しは 1 回まで。残りは PR に書く） |
 
-| 6 | デプロイと疎通（`poc`・`aws` のときだけ。全部の周が終わった後に 1 回） | （自分で）workflow `deploy` | 人が `gh workflow run deploy -f target=<モード>` で起動する（AI は起動しない。environment `poc`・`production` の人の承認がある。起動の前に `uv run python tools/publish_keys.py` で承認の設定を確かめる）。終わったら `gh run view` で結果と、成果物 `deploy-evidence-<モード>` のエビデンス（URL・アプリの版・インフラの版・応答）を読み、PR の本文のエビデンスの表に足す。workflow を待たずに終えるときは「デプロイは未実施」と書く。手元で確かめるときは `uv run python tools/deploy_gate.py smoke --target <モード> --md` |
+| 6 | デプロイと疎通（`poc`・`aws` のときだけ。全部の周が終わった後に 1 回） | （自分で）workflow `deploy` | 人が `gh workflow run deploy -f target=<モード>` で起動する（AI は起動しない。environment `poc`・`production` の人の承認がある。起動の前に `uv run python tools/publish_keys.py` で承認の設定を確かめる）。終わったら `gh run view` で結果と、成果物 `deploy-evidence-<モード>` のエビデンス（URL・アプリの版・インフラの版・応答）を読み、PR の本文のエビデンスの表に足す。結果が「確かめていない」のときは通ったと書かない。workflow を待たずに終えるときは「デプロイは未実施」と書く。手元で確かめるときは `uv run python tools/deploy_gate.py smoke --target <モード> --md` |
 
 各周の結果（何周目・残りのシナリオ・失敗の内容）を PR の本文の表とコメントに書き、実行の記録の `stages` に足す（状態はランナーの外に置く）。**周の終わりごとに上限の残りを確かめる**（`qa.md` §6）。
 
@@ -102,8 +104,9 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 | 外部結合 | `@外部結合` | `tests/external/<feature>/` | 段 1 で、この feature が使う外部 IF のシナリオを書き、相手の模擬（`tools/partner_mock.py write` と `docker compose -f tests/external/mocks/compose.yaml up -d`）で `EXTERNAL_IF_MODE=mock` を付けて赤を見る | 周ごとに模擬で回し、相手とつなぐ日（外部結合テスト仕様書の 1 章の日程）に `EXTERNAL_IF_MODE=partner uv run pytest tests/external`。どちらでもなければ理由つきで飛ぶ（U4 に数えない） |
 | 総合 | `@総合` | 自動にするものは `tests/e2e/` | 全部の feature の周が終わった後（業務フローが全部つながってから） | 手で回す分は総合テスト仕様書の手順で、Excel の成績の列に記入する |
 
-- 始める前に `uv run python tools/level_cover.py --check` を回す。LV1〜LV4 が残っていれば、設計の仕様の抜けとして止め（4 節の「仕様の誤りが疑われる」）、設計チームに返す。この周で仕様を書き足さない
-- PR の本文に `uv run python tools/level_cover.py --counts` の表（段ごとの 要る行・足りない・外した）と、外部結合を回したか（回した日・相手が模擬か本物か・結果。原本のパターンの `ran` に残す。`--counts` の「本物でまだ」の数も書き、模擬で済ませた分を本物で確かめたことにしない）を書く
+- 始める前に `uv run python tools/level_cover.py --check --build` を回す。エラーが残っていれば、設計の仕様の抜けとして止め（4 節の「仕様の誤りが疑われる」）、設計チームに返す。この周で仕様を書き足さない。凍結した仕様（最後の `spec/vN`）に段の原本（外部結合・総合）が 1 つも無いとき（段の検査の入る前の作り方で凍結した仕様）は、道具が止めずに数を出すので、その数を PR の本文に書いて進め、次の仕様の改訂で設計チームに段の原本を足してもらう
+- PR の本文に `uv run python tools/level_cover.py --counts` の表（段ごとの 要る行・つなぎを申告した（手順との照合はしていない）・両方を含むが通るかは未確認・足りない・外した・要らない）と、外部結合の 未実施・不合格・記録の不足 の本数（回した記録 `ran` の `with`・`date`・`result` で数える。回していなければ「外部結合は未実施（相手の環境の日程待ち）」）を書く。pytest の終わりの要約と CI の要約にも「外部結合 未実施 N 本」が出る。飛ばしは合格に数えない
+- 結び付け（DL5）: `@外部結合` のシナリオは `tests/external/` の結び付けだけを数える（`tests/steps/` に模擬で結び付けても外部結合を済ませたことにならず DL5）。`@総合` のシナリオは結び付けを求めず、`loop_check` が「総合 未実施 N 本」として出す（総合の周で回して成績を記録する）
 
 ## 4. 止めて人を呼ぶ（`uv run python tools/gh_rest.py issue-labels <N> --add loop:blocked` と、理由のコメント `uv run python tools/gh_rest.py issue-comment <N> --body-file <理由>`）
 

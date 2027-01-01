@@ -13,10 +13,9 @@ import datetime as dt
 import pathlib
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import doc_style as ST  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import wbs_sheet as W  # noqa: E402
 import import_base as IB  # noqa: E402
 import lead_authority as LA  # noqa: E402

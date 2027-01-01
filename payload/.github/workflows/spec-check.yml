@@ -15,8 +15,17 @@ jobs:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --frozen || uv sync
+      - name: 追加開発の承認の欄を、承認の workflow のほかが変えていないか
+        env:
+          BASE: origin/${{ github.base_ref }}
+          HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          AUTHOR: ${{ github.event.pull_request.user.login }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: uv run python tools/change_log.py guard --base "$BASE" --head "$HEAD_BRANCH" --author "$AUTHOR" --sha "$SHA"
       - name: 検査
         id: check
+        env:
+          GH_TOKEN: ${{ github.token }}   # 参画者の名前の検査（PK6）が、event に repository が無いとき gh で公開・非公開を確かめる
         run: |
           set -o pipefail
           uv run python tools/spec_check.py | tee report.md

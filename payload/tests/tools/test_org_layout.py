@@ -6,25 +6,28 @@ import org_layout as O
 from test_diagrams import _check_fig, _links, _texts
 
 SHS = [
-    {"id": "SH-01", "role": "営業", "dept": "営業本部"},
-    {"id": "SH-06", "role": "情報システム部（発注の窓口）", "dept": "情報システム部"},
-    {"id": "SH-07", "role": "経営層の担当役員（決裁者）", "dept": "経営層"},
-    {"id": "SH-08", "role": "医療機関の担当者", "dept": "医療機関"},
-    {"id": "SH-09", "role": "病院の担当者", "dept": "病院"},
-    {"id": "SH-16", "role": "開発側の PM", "dept": "GrowthNow"},
-    {"id": "SH-17", "role": "開発側の要件定義チーム", "dept": "GrowthNow"},
+    {"id": "SH-01", "role": "営業", "dept": "営業本部", "side": "発注元"},
+    {"id": "SH-06", "role": "情報システム部（発注の窓口）", "dept": "情報システム部", "side": "発注元"},
+    {"id": "SH-07", "role": "経営層の担当役員（決裁者）", "dept": "経営層", "side": "発注元"},
+    {"id": "SH-08", "role": "医療機関の担当者", "dept": "医療機関", "side": "発注元の取引先"},
+    {"id": "SH-09", "role": "病院の担当者", "dept": "病院", "side": "発注元の取引先"},
+    {"id": "SH-16", "role": "開発側の PM", "dept": "開発部", "side": "開発側"},
+    {"id": "SH-17", "role": "開発側の要件定義チーム", "dept": "開発部", "side": "開発側"},
     {"id": "SH-30", "role": "営業部長", "dept": "営業本部", "side": "発注元", "level": "決裁"},
 ]
 
 
-def test_側と段は原本の記載が先_無ければ部署と役割から推す():
+def test_側は原本の_side_だけ_無ければ推さずに所属が未記入_段は原本の記載が先で無ければ役割から推す():
+    # 独立レビュー T2（2026-12-25）: 部署の文字（会社名・医療機関など）から側を推さない。ハーネスに特定の会社名を持たない
     m = {g["side"]: g for g in O.org_model(SHS)}
     assert list(m) == ["発注元", "開発側", "発注元の取引先"]
     assert [[p["id"] for p in lv] for lv in m["発注元"]["levels"]] == [["SH-07", "SH-30"], ["SH-06"], ["SH-01"]]
     assert [[p["id"] for p in lv] for lv in m["開発側"]["levels"]] == [[], ["SH-16"], ["SH-17"]]
     assert m["発注元の取引先"]["ext"] and not m["発注元"]["ext"]
     assert dg.side_of(SHS[3]) == O.side_of(SHS[3]) == "発注元の取引先"   # 体制図と関係図で同じ推し方
-    assert O.side_of({"role": "いまのパッケージの保守の会社", "dept": "外部の会社"}) == "関係する外部"   # 社外は 2 つの側の外の帯
+    assert O.side_of({"role": "いまのパッケージの保守の会社", "side": "関係する外部"}) == "関係する外部"   # 社外は 2 つの側の外の帯
+    assert O.side_of({"role": "開発側の PM", "dept": "GrowthNow"}) == O.side_of({"role": "x", "dept": "病院"}) == O.UNSIDED == "所属が未記入"
+    assert [g["side"] for g in O.org_model(SHS + [{"id": "SH-40", "role": "倉庫"}])][-1] == O.UNSIDED   # 未記入は最後の群
     # 段の推し方はエスカレーションの図（pj_manage.esc_tier）と同じ。前の名前（決裁・実務）も受ける
     assert [O.tier_of(r) for r in ("ステアリング会議の議長", "経営層", "発注元の PM", "窓口", "営業")] == [0, 0, 1, 1, 2]
     assert O.level_of({"level": "実務", "role": "経営層"}) == 2 and O.LEVEL_NAMES[O.level_of({"level": "決裁"})] == "決める人"

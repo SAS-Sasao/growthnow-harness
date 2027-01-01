@@ -30,12 +30,11 @@ import pathlib
 import re
 import sys
 
-import yaml
-
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
 import id_shapes  # noqa: E402
 import req_model as RM  # noqa: E402
+import source_yaml as yaml  # noqa: E402
 import tailor  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

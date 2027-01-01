@@ -30,7 +30,7 @@ import sys
 import unicodedata
 import id_shapes
 
-import yaml
+import source_yaml as yaml
 
 import legacy
 import mig_entry

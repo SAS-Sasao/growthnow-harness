@@ -34,6 +34,11 @@ CHAINS = {
     "決まり 3 件": [rules(rule(OLD, B)), rules(rule(B, C)), rules(rule(C, D))],
     "決まり 5 件": [rules(rule(OLD, B)), rules(rule(B, C)), rules(rule(C, D)), rules(rule(D, E)), rules(rule(E, F))],
     "3 件目が 2 件目をやめて直す": [rules(rule(OLD, B)), rules(rule(B, C)), rules(rule(C, D), withdraws=["CR-002"])],
+    "3 件目が前の 2 件をやめて直す": [rules(rule(OLD, B)), rules(rule(B, C)), rules(rule(C, D), withdraws=["CR-001", "CR-002"])],
+    "3 件目が 1 件目だけをやめて直す": [rules(rule(OLD, B)), rules(rule(B, C)), rules(rule(C, D), withdraws=["CR-001"])],
+    "3 件目で前の 2 件をやめた後に直す": [rules(rule(OLD, B)), rules(rule(B, C)), rules(rule(C, D), withdraws=["CR-001", "CR-002"]), rules(rule(D, E))],
+    "足した決まりを 3 件目でまとめてやめて直す": [rules(rule("", B, "FN-005")), rules(rule(B, C, "FN-005")), rules(rule(C, D, "FN-005"), withdraws=["CR-001", "CR-002"])],
+    "原則の 3 件目が前の 2 件をやめて直す": [principle(P1, B), principle(B, C), {**principle(C, D), "withdraws": ["CR-001", "CR-002"]}],
     "決まりを足して 2 件直す": [rules(rule("", B, "FN-005")), rules(rule(B, C, "FN-005")), rules(rule(C, D, "FN-005"))],
     "決まりを 2 回直して消す": [rules(rule(OLD, B)), rules(rule(B, C)), rules(rule(C, ""))],
     "新しい機能を 1 件直す": [ADD_FN, rules(rule(B, C, "FN-090"))],
@@ -209,3 +214,11 @@ def test_承認の前の件は_機能ごと消されても_入ったとはみな
     apply(root, rules(rule("受注確定", "", "FN-005", "name")))
     got = [(c, m) for c, m in stops(root) if m.startswith("CR-002")]
     assert {c for c, _ in got} == {"CH10"} and "FN-005 が原本に無い" in got[0][1]
+
+
+def test_続けた_2_件のどちらも承認の前なら_先に入れた文で止まる(tmp_path):
+    root = started(tmp_path)
+    raise_(root, "CR-001", rules(rule(OLD, B)))
+    raise_(root, "CR-002", rules(rule(B, C)))
+    put(root, "FN-001", "rules", C, instead_of=OLD)
+    assert "CH11" in codes(root) and "CH11" in codes(root, "spec")

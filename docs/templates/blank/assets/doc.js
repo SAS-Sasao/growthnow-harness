@@ -11,6 +11,12 @@ document.querySelectorAll('[data-filter]').forEach(function (inp) {
     out.textContent = q ? (total + ' 件中 ' + n + ' 件') : (total + ' 件');
   });
 });
+window.addEventListener('beforeprint', function () {   // 閉じた表（どこで決まったか）は、印刷では開いて刷る
+  document.querySelectorAll('details.origins').forEach(function (d) { if (!d.open) { d.open = true; d.setAttribute('data-was-closed', ''); } });
+});
+window.addEventListener('afterprint', function () {
+  document.querySelectorAll('details.origins[data-was-closed]').forEach(function (d) { d.open = false; d.removeAttribute('data-was-closed'); });
+});
 (function () {
   var figs = document.querySelectorAll('.fig, .cfig');
   if (!figs.length) return;

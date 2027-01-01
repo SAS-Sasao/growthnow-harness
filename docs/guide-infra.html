@@ -243,7 +243,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <ul>
 <li><strong>試しの環境（PoC）</strong>: PR をマージすると反映される。</li>
-<li><strong>AWS は承認で止める</strong>: GitHub の environment <code class="nw">production</code> に承認する人を設定しておくと、承認するまで AWS に反映されない。設定が無いと、変数を登録した後は、マージしただけで本番の環境が変わり、費用も動く（設定は<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）。</li>
+<li><strong>AWS は承認で止める</strong>: GitHub の environment <code class="nw">production</code> に承認する人を設定しておく。承認するまで、AWS には反映されない。設定が無いと、反映は理由を出して止まる（設定は<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）。</li>
 <li><strong>終わりは環境の記録</strong>: 反映の後に、アプリのリポジトリへ環境の記録の PR が出る。マージすると、アプリをその環境へ出せる。</li>
 </ul>
 <h2 id="s-場面から探す">場面から探す</h2>
@@ -277,7 +277,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p><span id="s-このチームでできること"></span><span id="s-担当者の早見表"></span><span id="s-入口のコマンド"></span>コマンドは、いつもインフラのリポジトリで打つ。</p>
 <h2 id="s-チームの構成図">チームの構成図</h2>
-<p>アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。PoC は、PR をマージするまで反映されない。AWS は、<code class="nw">production</code> に承認する人を設定しておくと、承認まで反映されない。</p>
+<p>アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。PoC は、PR をマージするまで反映されない。AWS は、<code class="nw">production</code> に承認する人を設定しておく。承認まで反映されず、設定が無いと反映は止まる。</p>
 <p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラのチームが、設計を写して IaC を書き、レビューと承認を通して反映する流れの図" style="width:100%;height:auto"></a></p>
 
 <p>図をクリックすると原寸で開く。</p>
@@ -365,7 +365,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="段">4 反映</td>
 <td data-label="担当">Actions の <code class="nw">infra-apply</code></td>
-<td data-label="すること"><div class="cw">PoC は、<code class="nw">main</code> に入ると動く。AWS は、<code class="nw">production</code> に承認する人を設定してあれば、承認の後に動く</div></td>
+<td data-label="すること"><div class="cw">PoC は、<code class="nw">main</code> に入ると動く。AWS は、<code class="nw">production</code> に承認する人を設定してあれば、承認の後に動く。設定が無いと止まる</div></td>
 <td data-label="終わりの条件">反映が終わる</td>
 </tr>
 <tr>
@@ -383,7 +383,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h3 id="s-インフラ-インフラのリポジトリ_1">インフラ（インフラのリポジトリ）</h3>
 <p class="scene">場面: アプリを <code class="nw">poc</code> か <code class="nw">aws</code> へ出したい。アプリのリポジトリに、インフラ設計がある。</p>
 <p class="step"><span class="no">1</span><strong>AWS なら、<code class="nw">production</code> に承認する人を設定する</strong></p>
-<p>設定する所は<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>にある。変数の登録より先に済ませる。設定が無いまま登録すると、<code class="nw">main</code> へのマージだけで反映が動き、費用がかかる。</p>
+<p>設定する所は<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>にある。変数の登録より先に済ませる。設定が無いと、AWS への反映は理由を出して止まる。</p>
 <p class="step"><span class="no">2</span><strong>使う環境の secret と変数を登録する</strong></p>
 <p>PoC でも要る。名前と置く所は<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>の「インフラのリポジトリ」にある。</p>
 <div class="tbl stack">
@@ -407,6 +407,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>無いまま PR をマージすると、反映は飛ばされる。エラーは出ない。</p>
+<p>PoC は、鍵も要る。反映の鍵は environment <code class="nw">poc</code> に、PR の plan の鍵は environment <code class="nw">poc-plan</code> に置く。反映の鍵が無いと、反映は理由を出して止まる。plan の鍵が無いと、plan は理由を出して飛ぶ。</p>
+<p><code class="nw">poc-plan</code> は人が作る。手順はインフラのリポジトリの <code class="nw">.claude/HARNESS.md</code> の「environment <code class="nw">poc-plan</code> の用意」にある。前に鍵をリポジトリに置いた案件は、その順で移す。</p>
 <p class="step"><span class="no">3</span><strong>インフラのリポジトリで <code class="nw">claude</code> を開き、チームを呼ぶ</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（インフラのリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">インフラのリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/infra-team">/infra-team</span></code></pre></figure>
 
@@ -468,6 +470,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>マージしたのに、反映が動かない</td>
 <td><div class="cw">2 の表の変数が登録してあるかを見る</div></td>
+</tr>
+<tr>
+<td>反映が理由を出して止まった</td>
+<td><div class="cw">理由を読む。承認する人は environment <code class="nw">production</code> に、反映の鍵は environment <code class="nw">poc</code> の secret に置く。そのあと起動し直す</div></td>
+</tr>
+<tr>
+<td>PR に「plan を飛ばした」と出た</td>
+<td><div class="cw">書いてある理由を見る。PoC は、<code class="nw">TF_BACKEND_POC</code> と environment <code class="nw">poc-plan</code> の鍵を確かめる</div></td>
 </tr>
 <tr>
 <td>環境の記録の PR が出ない</td>

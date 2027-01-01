@@ -251,7 +251,7 @@ def test_見積に費用_costs_があれば初期と月額と総額を出す():
     _check_fig(html)
     assert "(b) 費用" in html and "(c) 5 年の総額" in html
     # 総額 = 初期 30,000 + 開発 10 × 50,000 + 月額 (2,000 + 10,000) × 12 × 5
-    assert "1,250,000 円" in html
+    assert "1,250（千円）" in html
     assert "CT-04" in html                           # 金額の無い行は足さずに注記
     data["estimate"].pop("costs")
     html = dg.render_figure("estimate", data, doc_id="T")

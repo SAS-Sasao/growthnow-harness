@@ -112,7 +112,8 @@ def test_配る指摘の台帳は空で_書き方の説明が付いている():
 
 # ---------------------------------------------------------------- 設定を書いた案件（範囲・配り方・知見の源など）で、案件の持つファイルを読むテスト
 # 案件が持つファイル（harness.yaml の template）を、配るテストが自分の根から直に読む書き方。目録（docs/documents.yaml）と雛形・道具は同期されるので数えない
-OWN = r"project\.yaml|pyproject\.toml|\.gitignore|\.mcp\.json|CODEOWNERS|(?<![\w/-])CLAUDE\.md|docs(?!/documents\.yaml)|specs|src|db"
+OWN = (r"project\.yaml|pyproject\.toml|\.gitignore|\.mcp\.json|CODEOWNERS|(?<![\w/-])CLAUDE\.md|(?<![\w/-])README\.md|docs(?!/documents\.yaml)|specs|src|db|"
+       r"tests/(?:unit|steps|e2e)")
 READS_OWN = re.compile(rf"""(?:\b(?:ROOT|PAYLOAD|REPO)|parents\[2\]\)?)\s*/\s*f?["'](?:{OWN})|\btext\(["'](?:{OWN})|\(ROOT / d\)|for d in \([^)]*["']docs["']""")
 KNOWN = {"test_雛形の案件の設定は_範囲が空", "test_ひな形の_project_yaml_の既定は_local", "test_ひな形の設定はモードが_local_で_新しい旗は無い",
          "test_配る_project_yaml_の既定は源なしで_例だけを書く", "test_ひな形の_gitignore_は_tmp_を入れない", "test_数え方に枚と行と節を並べない",
@@ -120,15 +121,41 @@ KNOWN = {"test_雛形の案件の設定は_範囲が空", "test_ひな形の_pro
 
 
 def reads_own_files(files) -> dict[str, str]:
-    """案件が持つファイルを読む書き方のある配るテスト {テストの名前: ファイル}。"""
+    """案件が持つファイルを読む書き方のある配るテスト {テストの名前: ファイル}。クラスの中のテストは「クラス::テスト」。
+    テストの関数（飾りを含む）と、そこから名前で引くファイル内の定数・補助の関数の先まで読む。
+    拾わない形: 道具に根を渡して中で読ませるもの（spec_check.run(ROOT, …)・cwd=ROOT）と、READS_OWN に無い名前の根（HERE.parent.parent）。"""
     out = {}
     for f in files:
         source = f.read_text(encoding="utf-8")
-        for x in ast.parse(source).body:
-            if isinstance(x, ast.FunctionDef) and x.name.startswith("test_"):
-                body = re.sub(r"[\"']\s*/\s*[\"']", "/", ast.get_source_segment(source, x))   # "docs" / "documents.yaml" も 1 つのパスとして読む
-                if READS_OWN.search(body):
-                    out[x.name] = f.name
+        tree = ast.parse(source)
+        named = {}   # ファイルの中で名前を引ける定義 {名前: [文]}
+        for x in tree.body:
+            if isinstance(x, (ast.FunctionDef, ast.ClassDef)):
+                named.setdefault(x.name, []).append(x)
+            elif isinstance(x, (ast.Assign, ast.AnnAssign)):
+                for target in x.targets if isinstance(x, ast.Assign) else [x.target]:
+                    for n in ast.walk(target):
+                        if isinstance(n, ast.Name):
+                            named.setdefault(n.id, []).append(x)
+        tests = [(x.name, x) for x in tree.body if isinstance(x, ast.FunctionDef)]
+        tests += [(f"{c.name}::{x.name}", x) for c in tree.body if isinstance(c, ast.ClassDef) for x in c.body if isinstance(x, ast.FunctionDef)]
+        for name, test in tests:
+            if not test.name.startswith("test_"):
+                continue
+            seen, queue, bodies = set(), [test], []
+            while queue:
+                node = queue.pop()
+                bodies += [ast.get_source_segment(source, x) for x in [*getattr(node, "decorator_list", []), node]]
+                for n in ast.walk(node):
+                    ref = n.id if isinstance(n, ast.Name) else n.arg if isinstance(n, ast.arg) else None   # 引数の名前は fixture
+                    if ref in named and ref not in seen:
+                        seen.add(ref)
+                        queue += [x for x in named[ref] if not isinstance(x, ast.ClassDef)]
+            body = "\n".join(bodies)
+            body = re.sub(r"\.joinpath\(\s*", " / ", body)
+            body = re.sub(r"[\"']\s*/\s*[\"']", "/", body)   # "docs" / "documents.yaml" も 1 つのパスとして読む
+            if READS_OWN.search(body):
+                out[name] = f.name
     return out
 
 
@@ -151,6 +178,34 @@ def own_settings(case: pathlib.Path) -> None:
     t, n = re.subn(r"(?m)^markers = .*$", 'markers = ["e2e"]', toml.read_text(encoding="utf-8"))
     assert n == 1
     toml.write_text(t, encoding="utf-8")
+
+
+READ_FORMS = {
+    "直に": 'def test_a():\n    (ROOT / "project.yaml").read_text()\n',
+    "定数": 'P = ROOT / "project.yaml"\ndef test_a():\n    P.read_text()\n',
+    "定数から作った定数": 'D = ROOT / "docs"\nF = D / "lists.yaml"\ndef test_a():\n    F.read_text()\n',
+    "補助の関数": 'def rd():\n    return (ROOT / "project.yaml").read_text()\ndef test_a():\n    rd()\n',
+    "補助の関数の先の関数": 'def rd():\n    return (ROOT / "specs").glob("*")\ndef mid():\n    return rd()\ndef test_a():\n    mid()\n',
+    "parametrize の飾り": 'import pytest\n@pytest.mark.parametrize("p", sorted((ROOT / "docs").rglob("*.yaml")))\ndef test_a(p):\n    p.read_text()\n',
+    "クラスの中": 'class TestX:\n    def test_a(self):\n        (ROOT / "project.yaml").read_text()\n',
+    "joinpath": 'def test_a():\n    ROOT.joinpath("project.yaml").read_text()\n',
+    "README": 'def test_a():\n    (ROOT / "README.md").read_text()\n',
+    "tests/unit": 'def test_a():\n    (ROOT / "tests" / "unit").rglob("*")\n',
+}
+
+
+@pytest.mark.parametrize("form", list(READ_FORMS))
+def test_案件の持つファイルを読む書き方を_定数や補助の関数の先でも拾う(tmp_path, form):
+    p = tmp_path / "test_x.py"
+    p.write_text("ROOT = __import__('pathlib').Path('.')\n" + READ_FORMS[form], encoding="utf-8")
+    assert [n.split("::")[-1] for n in reads_own_files([p])] == ["test_a"]
+
+
+def test_同期する物だけを読むテストは拾わない(tmp_path):
+    p = tmp_path / "test_x.py"
+    p.write_text("P = ROOT / 'docs/documents.yaml'\ndef rd():\n    return (ROOT / 'templates').glob('*')\n"
+                 "def test_a():\n    P.read_text(); rd(); (ROOT / '.claude/skills').glob('*')\n", encoding="utf-8")
+    assert reads_own_files([p]) == {}
 
 
 def test_案件が設定を書いても_案件の持つファイルを読む配るテストは通る(tmp_path):

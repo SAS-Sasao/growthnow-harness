@@ -54,6 +54,8 @@ import estimate
 import infra_docs
 import import_base as IB
 import inquiries as INQ
+import line_breaks as LB
+import origins
 import people
 import kickoff
 import pj_manage
@@ -132,12 +134,12 @@ LABELS = {
     "gap": "足りないテスト", "main_br": "主の業務要件", "number": "番号", "principle": "原則の番号", "principle_checks": "原則の確かめ方",
     "principles_retired": "やめた原則",
     # 2026-12-20 試しの作り直しで見出しに項目名が出ていた分（人が読む面に YAML の項目名を出さない）
-    "label": "短い名前", "abbr": "略称", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
+    "label": "短い名前", "abbr": "略称", "part_of": "人数が含まれる元の行", "answered_on": "回答の日", "amount": "金額", "ar": "構成要素", "bp": "業務", "branch": "分岐",
     "cost_basis": "費用の根拠", "costs": "費用", "currency": "通貨", "day_rate": "1 人日の単価", "days_per_month": "1 か月の日数",
     "device": "端末", "env": "環境", "environments": "環境", "flow": "手順の流れ", "functions": "載る機能", "grade": "グレード",
     "level": "レベル", "means": "手段", "next_process": "次の業務", "outcome": "結果", "outcomes": "結果", "per_month": "月額",
     "phases": "業務の区分", "premises": "前提", "quantity": "数量", "result": "結果", "summary": "記載概要", "type": "種類",
-    "unit_price": "単価", "unit_price_yen_per_month": "月の単価（円）", "users": "使う人", "years": "年数",
+    "unit_price": "単価", "unit_price_yen": "単価（円）", "unit_price_sen": "単価（千円）", "unit_price_usd": "単価（USD）", "amount_usd": "金額（USD）", "amount_sen": "金額（千円）", "monthly_sen": "月額（千円）", "unit_price_yen_per_month": "月の単価（円）", "users": "使う人", "years": "年数",
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
     "places": "拠点", "on_overview": "全体図に描く", "on_overview_note": "全体図に描かない理由",
@@ -147,6 +149,7 @@ LABELS = {
     "revise_within": "指摘があったときの再提出", "pricing": "値付けの前提", "margin_rate": "利益率の想定", "cost_ratio": "原価の割合",
 }
 # 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
+LABELS.update({"dev_total": "開発費"})
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
 LABELS.update({"work": "作業", "maker": "作る担当がすること", "checker": "確認する担当がすること", "decide": "決める人", "deploy": "反映の仕方", "object": "発注元の異議"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
@@ -451,6 +454,10 @@ table>tbody:not(.rec)>tr:nth-last-child(-n+2),table>tbody.rec:nth-last-of-type(-
 }
 """
 CSS += """
+details.origins{margin:2rem 0}details.origins>summary{cursor:pointer;font-weight:700;color:var(--accent)}
+details.origins td.rep{color:var(--muted)}details.origins td.item{font-weight:700}
+"""
+CSS += """
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
 .tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem;max-width:100%;min-width:0}
 .tbar label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.3rem;max-width:100%;min-width:0}
@@ -485,6 +492,14 @@ JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
 });
 """
 # 図の拡大・縮小は汎用版の手引きの頁（bin/build_docs.py）と同じ部品を読む（tools/fig_zoom.py）
+JS += """
+window.addEventListener('beforeprint', function () {   // 閉じた表（どこで決まったか）は、印刷では開いて刷る
+  document.querySelectorAll('details.origins').forEach(function (d) { if (!d.open) { d.open = true; d.setAttribute('data-was-closed', ''); } });
+});
+window.addEventListener('afterprint', function () {
+  document.querySelectorAll('details.origins[data-was-closed]').forEach(function (d) { d.open = false; d.removeAttribute('data-was-closed'); });
+});
+"""
 JS += fig_zoom.JS
 JS += DMG.JS
 JS += """
@@ -714,9 +729,8 @@ def on_pages(d: dict) -> bool:
 
 
 INTERNAL_PAGES_HEAD = "社内向けの文書（Pages に出すと決めたもの）"
-INTERNAL_NOTE = tailor.INTERNAL_NOTE
-_NOTE_HTML = (f'<p role="note" class="internal-note" style="margin:0;padding:.4rem 1rem;background:#fff4d6;color:#4a3400;'
-              f'border-bottom:1px solid #d9b860;font-weight:bold">{INTERNAL_NOTE}</p>')
+INTERNAL_NOTE, SAMPLE_NOTE = tailor.INTERNAL_NOTE, tailor.SAMPLE_NOTE
+_NOTE_MARK = tailor.NOTE_MARK
 
 
 def block_public(d: dict, why: str) -> None:
@@ -750,12 +764,14 @@ def decide_public(root: pathlib.Path, catalog: dict, srcs: dict, project: dict, 
     return notes
 
 
-def mark_internal_page(text: str) -> str:
-    """頁の上（body の直後）に「社内向けの文書（客先には出さない）」の 1 行を入れる。既に入っていれば変えない（統括 2026-12-25）。"""
-    if INTERNAL_NOTE in text:
+def mark_internal_page(text: str, note: str = INTERNAL_NOTE) -> str:
+    """頁の上（body の直後）に note の 1 行（既定は「社内向けの文書（客先には出さない）」）を入れる。既に入っていれば変えない（統括 2026-12-25）。"""
+    if INTERNAL_NOTE in text or _NOTE_MARK in text:
         return text
+    line = (f'<p role="note" {_NOTE_MARK} style="margin:0;padding:.4rem 1rem;background:#fff4d6;color:#4a3400;'
+            f'border-bottom:1px solid #d9b860;font-weight:bold">{note}</p>')
     m = re.search(r"<body[^>]*>", text, re.I)
-    return text[: m.end()] + _NOTE_HTML + text[m.end():] if m else _NOTE_HTML + text
+    return text[: m.end()] + line + text[m.end():] if m else line + text
 
 
 def pages_internal_rows(written: list[tuple[dict, list[str]]]) -> list[tuple[str, bool]]:
@@ -779,9 +795,9 @@ def write_pages_internal(out: pathlib.Path, written: list[tuple[dict, list[str]]
         p.unlink()
 
 
-def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]]) -> None:
+def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]], fictional: bool = False) -> None:
     """Pages に載せる社内向けの文書（公開でも載るものと、非公開のサイトでだけ載るもの）の HTML に、頁の上の 1 行を入れる
-    （作った道具に依らず、書いた後に入れる）。"""
+    （作った道具に依らず、書いた後に入れる）。公開に出す文書で、案件が架空（fictional）なら、見本の 1 行にする（backlog 580）。"""
     for d, fs in written:
         if not on_pages(d):
             continue
@@ -789,7 +805,7 @@ def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]]
             p = out / f
             if f.endswith(".html") and p.is_file():
                 text = p.read_text(encoding="utf-8")
-                new = mark_internal_page(text)
+                new = mark_internal_page(text, SAMPLE_NOTE if fictional and tailor.published(d) else INTERNAL_NOTE)
                 if new != text:
                     p.write_text(new, encoding="utf-8")
 
@@ -1250,9 +1266,13 @@ def diagram_model(doc: dict) -> tuple[list[dict], list[dict]] | None:
 
 
 def wrap(text: str, n: int, lines: int = 2) -> list[str]:
-    out = [text[i:i + n] for i in range(0, len(text), n)][:lines]
-    if len(text) > n * lines:
-        out[-1] = out[-1][:-1] + "…"
+    cut = [text[i:i + n] for i in range(0, len(text), n)]
+    got = LB.mend(text, cut, n, len, "len")
+    if len(got) > lines >= len(cut):   # 切らずに出ていた文を、折り直しで切らない
+        got = cut
+    out = got[:lines]
+    if len(got) > lines:
+        out[-1] = out[-1][:n - 1] + "…"
     return out
 
 
@@ -1491,6 +1511,8 @@ def file_labels(rel: str):
 
 def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
     """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
+    if pathlib.PurePosixPath(rel).name == "inquiries.yaml":
+        doc = origins.without_summary(doc)
     with file_labels(rel):
         return _body_html(rel, doc, old_figure, part)
 
@@ -1552,6 +1574,12 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
                 continue
             if key == "costs":
                 val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない（単価が単金になる）
+            if key == "assumptions":
+                val = estimate.assumptions_shown(val)
+        note = None
+        if key == "costs" and isinstance(val, list):
+            note = estimate.monthly_note(val)
+            val = estimate.costs_shown(val)   # 費用の金額は千円
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
@@ -1563,6 +1591,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
             out.append(label + ((paragraphs(val) if key in PARA_KEYS else prose(val)) if prose_mode(key, val, part, doc) else table(val)))
         else:
             out.append(label + f'<div class="val">{cell(val)}</div>')
+        if note:
+            out.append(f'<p class="note">{esc(note)}</p>')
     return "".join(out)
 
 
@@ -1814,6 +1844,14 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
     if revs is not None:   # 改版履歴（末尾。オーナー 2026-12-20）
         out.append(revisions_html(revs))
         toc.append((1, "", "改版履歴", "revisions"))
+    if origins.on_page(d):   # どこで決まったか（頁の末尾。閉じておく。tools/origins.py）
+        if d.get("xlsx") == "req":
+            got = origins.requirement_items(data or {})
+        else:
+            got = origins.business_list_items(DESIGN, DESIGN.businesses(), "1. 業務の一覧")
+        out.append(origins.html(got))
+        if got:
+            toc.append((1, "", origins.TITLE, origins.ANCHOR))
     nav = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>{toc_html(toc)}'
            f'<p class="back"><a href="{up}index.html">成果物一覧へ</a></p></nav>')
     return page(f'{d["id"]} {d["name"]}', "".join(out), nav, at, top)
@@ -3380,7 +3418,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     links = resolve_links(pages, [n for n in pages if n not in ("index.html", TRACE)] + ["index.html", TRACE])
     for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）をフェーズゲートの呼び名にする
         (out / name).write_text(text if name == TRACE else REV.gate_words(text), encoding="utf-8")
-    mark_internal_files(out, written)
+    mark_internal_files(out, written, tailor.fictional_names(root))
     write_pages_internal(out, written)
     keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
     gone, kept = split_others(root, out, keep, catalog)   # 目録から消えた文書・置き場所の変わった古い生成物は消す。道具が作ったと分からない物は残して知らせる

@@ -530,7 +530,7 @@ def test_位置づけの図は冒頭の文の下に収め_全部の文書で同�
         hot = [x.name for x in boxes if x.line.width == rs.Pt(2.25)]
         assert hot == [f"文書:{focus}"]
         key = "".join(x.text_frame.text.replace("\x0b", "") for x in s.shapes if x.name == "詳細と注記")   # 左が箱、右が線の読み方。文節の改行（指摘 115）は除いて比べる
-        assert key.startswith("太い枠はこの文書。") and "太い線は同じ分野の中の引き継ぎ、細い線は分野をまたぐ引き継ぎ。" in key and "図の" not in lead.text_frame.text
+        assert key.startswith("太い枠はこの文書。") and "太い線" not in key and "細い線" not in key and "図の" not in lead.text_frame.text
         seen.append(_shapes(s))
     assert seen[0] == seen[1] == seen[2]
     assert {x.auto_shape_type for x in boxes} <= {rs.MSO_SHAPE.FLOWCHART_DOCUMENT, rs.MSO_SHAPE.RECTANGLE}
@@ -612,7 +612,8 @@ def test_見積の金額の表はフェーズの原本の段の数と長い工�
     for d in made:
         s = d["slide"]
         tb = next(x for x in s.shapes if x.has_table)
-        assert [c.text for c in tb.table.rows[0].cells] == rs.MONEY_COLS      # どの枚も見出しの行がある
+        taxed = any(r.cells[0].text == "合計（税込）" for r in tb.table.rows)   # 税込の行がある枚の列名は、税抜と書かない
+        assert [c.text for c in tb.table.rows[0].cells] == ["工程", "金額（千円）" if taxed else "金額（千円・税抜）", "金額が未定の作業（件）"]
         body += [r.cells[0].text for r in list(tb.table.rows)[1:]]
         # 表の字の大きさで見積もった下端と、下の帯の間（_band_slack は既定の字で測るので、字を下げた表は表の字で測る）
         pts = [x.font.size.pt for r in tb.table.rows for c in r.cells for q in c.text_frame.paragraphs for x in q.runs if x.font.size]
@@ -669,11 +670,11 @@ def test_見積は客先向けなので金額のサマリだけ_人日と単価�
     deck.front = False
     rs.r_money(deck, tmp_path, {"source": {"estimate": "docs/estimate.yaml", "plan": "docs/plan.yaml"}})
     titles = [d["title"] for d in deck.slides]
-    assert "見積: 開発の金額は 600,000 円（税抜）" in titles, titles
+    assert "見積: 開発の金額は 600（千円・税抜）" in titles, titles
     text = " ".join(sh.text_frame.text if sh.has_text_frame else " ".join(c.text for r in sh.table.rows for c in r.cells) if sh.has_table else ""
                     for d in deck.slides for sh in d["slide"].shapes)
     assert "人日" not in text and "50,000" not in text and "単価（円／人日）" not in text   # 人日と 1 人日の単価を出さない
-    assert "1,200,000" not in text and "2,400,000" in text                                # 人の作業の費用は単価を消し、金額だけ
+    assert "1,200,000" not in text and "1,200" not in text and "2,400" in text            # 人の作業の費用は単価を消し、金額（千円）だけ
     pre = next(d["slide"] for d in deck.slides if d["title"].startswith("見積の前提"))
     inc, exc = [p.text_frame.text for p in pre.placeholders if p.placeholder_format.idx != 0][:2]
     assert "見積の合計の範囲: 提案と契約を除く" in inc and "保守は含めない" in exc

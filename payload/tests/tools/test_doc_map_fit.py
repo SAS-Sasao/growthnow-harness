@@ -713,7 +713,7 @@ def test_凡例は_その図に実際にある印だけを書く(deck, tmp_path,
     small = {"legend": {"phases": [{"name": "要件定義", "letters": ["R"]}, {"name": "基本設計", "letters": ["D"]}]},
              "documents": [{"id": "DOC-R01", "name": "要件", "feeds": ["DOC-D01"]}, {"id": "DOC-D01", "name": "設計"}]}
     lay = DMG.web_plan(doc_map.model(small))["lay"]
-    assert "＋" not in DMG.legend(lay) and "太い線" in DMG.legend(lay) and "細い線" not in DMG.legend(lay)
+    assert DMG.legend(lay) == ""   # 線は 1 種類なので、線の読み方は書かない（後でやること 578）
     monkeypatch.setattr(render, "MAP", doc_map.model(small))
     assert "＋" not in re.search(r"<figcaption.*?</figcaption>", render.map_figure_html("index.html"), re.S).group(0)
     s = _slides(deck, small, tmp_path, "DOC-R01", monkeypatch)[0]
@@ -999,3 +999,47 @@ def test_一覧の図の下の表で_箱に含めた文書の名前を全部読�
     cells = {str(r[0]): str(r[1]) for r in wb["図の箱に含む文書"].iter_rows(values_only=True) if r[0] and len(r) > 1}
     for box, names in held:
         assert all(n in cells[f"{box}＋{len(names)}"] for n in names), box
+
+
+# ---------------------------------------------------------------- 線の色と太さ（後でやること 578）
+@pytest.mark.parametrize("n", ["A", "C"])
+def test_スライドの線は_どの文書の図でも全部同じ色と太さで_線の太さの注を書かない(deck, tmp_path, monkeypatch, n):
+    cat = case(tmp_path, n)
+    for did in ("DOC-R02", "DOC-P01", "DOC-X04"):   # つながりの多い文書・少ない文書・自分の箱の無い文書
+        for s in _slides(deck, cat, tmp_path, did, monkeypatch):
+            lines = [x for x in s.shapes if x.name.startswith("線:")]
+            assert lines and {(str(x.line.color.rgb), x.line.width) for x in lines} == {(str(rs.AI), rs.Pt(1))}
+            notes = "".join(x.text_frame.text for x in s.shapes if x.name == "詳細と注記")
+            assert "太い線" not in notes and "細い線" not in notes
+
+
+@pytest.mark.parametrize("n", ["A", "C"])
+def test_画面の図の線も_全部同じ色と太さと矢じりで_線の太さの注を書かない(tmp_path, monkeypatch, n):
+    h = _html(monkeypatch, case(tmp_path, n), "DOC-R02")
+    for fig in re.findall(r"<svg.*?</svg>", h, re.S):
+        lines = re.findall(r'<path class="dm-e"[^>]*? stroke="([^"]+)" stroke-width="([^"]+)"[^>]*? marker-end="url\(#([^"]+)\)"', fig)
+        assert len(lines) == fig.count('class="dm-e"') > 0
+        assert {(c, w) for c, w, _ in lines} == {(DMG.CSS_COLORS["accent"], "1")} and len({k for _, _, k in lines}) == 1
+        assert fig.count("<marker ") == 1
+        assert re.findall(r"<marker .*?</marker>", fig, re.S)[0].count(f'fill="{DMG.CSS_COLORS["accent"]}"') == 1   # 矢じりの塗りも、線と同じ色
+    assert "太い線" not in h and "細い線" not in h
+
+
+def test_スライドの関連図の箱は_折り直しで行を増やさない():
+    """箱の高さは、字の幅だけで折ったときの行の数で決める。折る所を選び直しても、行は増やさない（増えると、箱の並びが変わる）。"""
+    want = {("全体テスト計画書＋4", 76): ["全体テスト", "計画書＋4"], ("エンティティ一覧（論理データモデル）＋1", 86): ["エンティティ", "一覧（論理データ", "モデル）＋1"],
+            ("詳細設計書（機能・画面ほか）＋7", 70): ["詳細設計書", "（機能・", "画面ほか）＋7"]}
+    for (name, w), lines in want.items():
+        DMG._WRAPS.clear()
+        assert DMG.wrap(name, w, False) == lines, (name, w)
+
+
+def test_Excel_の関連図の線も_全部同じ色と太さで描く(tmp_path, monkeypatch):
+    image = pytest.importorskip("PIL.ImageDraw")
+    m = doc_map.model(case(tmp_path, "A"), [RFP])
+    p, seen, line = DMG.web_plan(m), [], image.ImageDraw.line
+    monkeypatch.setattr(image.ImageDraw, "line", lambda self, xy, fill=None, width=0, joint=None: (seen.append((fill, width)) if joint else None, line(self, xy, fill, width, joint))[1])
+    colors = {"white": "FFFFFF", "indigo": "234E70", "gray": "5E666E", "rule": "C5CCD3", "ink": "1A1A1A"}
+    if DMG.png(p["lay"], p["m"], colors) is None:
+        pytest.skip("日本語の字体が無い")
+    assert len(seen) == len(p["lay"]["edges"]) and set(seen) == {("#234E70", 2)}

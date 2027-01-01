@@ -37,6 +37,11 @@ def color(name: str) -> str:
     return v.lstrip("#").upper()
 
 
+def repeat_color() -> str:
+    """繰り返して書く項目の名前の字の色。様式を直している・古い版のままの案件の様式には無いことがあるので、そのときは既定の色。"""
+    return color("repeat") if "repeat" in (load().get("color") or {}) else "56636F"
+
+
 def hex(name: str) -> str:  # noqa: A001  （HTML 用。組み込みの hex とは別の名前空間で使う）
     return "#" + color(name)
 
@@ -512,6 +517,35 @@ def excel_label(cell) -> None:
     cell.font = excel_fonts()[1]
     cell.fill = PatternFill("solid", fgColor=color(table_rule().get("head_fill", "indigo_light")))
     cell.alignment = Alignment(wrap_text=True, vertical="top")
+
+
+def excel_repeat_labels(ws, first: int, last: int, col: int = 1) -> None:
+    """項目名の列の first〜last の行（同じ項目）の全部に first の行の名前を書く。印刷で頁をまたいでも、続きの先頭で何の項目かが分かり、
+    フィルターで項目ごとに絞れる（縦の結合はしない）。2 行目からは薄い字で太くせず、項目の中の行の間には線を引かない。
+    excel_table の後（線と項目の体裁を当てた後）に呼ぶ。"""
+    from openpyxl.styles import Border, Font
+    top = ws.cell(row=first, column=col)
+    for r in range(first, last + 1):
+        c = ws.cell(row=r, column=col)
+        o = c.border
+        c.border = Border(left=o.left, right=o.right, top=o.top if r == first else None, bottom=o.bottom if r == last else None)
+        if r > first:
+            c.value = top.value
+            f = c.font
+            c.font = Font(name=f.name, sz=f.sz, bold=False, color=repeat_color())
+
+
+def is_repeat(cell) -> bool:
+    """繰り返して書いた項目の名前（excel_repeat_labels の 2 行目から）か。上の行との間に線を引かない。"""
+    return _rgb(cell.font.color) == repeat_color()
+
+
+def excel_no_formulas(ws) -> None:
+    """原本の文を書いた升が「=」で始まると数式になり、Excel がブックを開けないことがある。式を書かないシートは、全部を文のままにする。"""
+    for row in ws.iter_rows():
+        for c in row:
+            if c.data_type == "f":
+                c.data_type = "s"
 
 
 def excel_body(cell) -> None:

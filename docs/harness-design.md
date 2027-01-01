@@ -231,7 +231,7 @@ items:
 - 反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）
 - PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す
 - 手元で `terraform apply`・`terraform destroy`・`vercel --prod` は hooks が止める
-- 承認する人の設定が無い環境では、承認を待たずに反映される。設定は[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)、確かめる道具は `tools/publish_keys.py`
+- `production` に承認する人の設定が無いと、AWS への反映は止まる。PoC は、設定が無いと承認を待たずに反映される。設定は[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)、確かめる道具は `tools/publish_keys.py`
 - 手元の hooks は、誤りを止めるためにある。最後の守り（壁）は、鍵の置き場（GitHub の environment の secret）と人の承認である（`.claude/HARNESS.md`「脅威の見方」）
 
 ## 9. 画面（UI/UX）

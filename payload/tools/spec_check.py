@@ -8,12 +8,12 @@
   中は、ゲートの記録（docs/00-project/gate-log.yaml。--record-gate）に 2 回残るか、直した後に再び出ると高に格上げする。
   C3 残す理由の形の誤り / C4 期限切れ / C5 ゲートの記録の形の誤り（エラー）/ C6 ゲートの記録がまだ無い（情報）
 
-見るもの（cc-sier インプリメント設計「エージェントチームとハーネス」の節）:
-  R  要件のつながり（§4.5 RFP の行き先・§4.8 業務要件 ⇔ システム要件）
-  A  問合せの候補（§4.6 設計に要る項目の欠け・曖昧な言葉）
-  T  用語（§4.7）。T4 名前の決まり（業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前が業務用語の複合名詞でない。T4.状態 状態の値・T4.文 文の中の呼び名が和語。
+見るもの:
+  R  要件のつながり（RFP の行き先・業務要件 ⇔ システム要件）
+  A  問合せの候補（設計に要る項目の欠け・曖昧な言葉）
+  T  用語。T4 名前の決まり（業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前が業務用語の複合名詞でない。T4.状態 状態の値・T4.文 文の中の呼び名が和語。
      「受注の受け付け」の形・文の形。tools/naming.py。警告）
-  D  設計書のつながり（§5.4）。詳細設計書の中身（オーナー 2026-12-20）: D4 画面詳細設計書（項目・動き・メッセージ）/
+  D  設計書のつながり。詳細設計書の中身（オーナー 2026-12-20）: D4 画面詳細設計書（項目・動き・メッセージ）/
      D5 IF 詳細設計書（項目の対応・エラー・再送）/ D6 結合テスト（シナリオ・パターン・期待値・IF の網羅）/
      D7 機能詳細設計書・バッチ詳細設計書（入力・処理・出力・失敗の扱い）/
      D8 業務ごとの基本設計書の分け方（業務に入らず共通に落ちる機能・画面）/
@@ -38,7 +38,7 @@
   LG 現行の引き継ぎ（tools/legacy.py。/mig-team）: LG1 現行資産の行に業務の名前も unknown も無い / LG2 原本にソースの本文の行が写っている / LG3 現行仕様書の根拠の誤り / LG4 復元の対象の資産に根拠の行も復元しない理由も無い / LG5 原本にパスワード・接続文字列・鍵らしい文字列
   MG 現行の引き継ぎの対応（tools/mig_check.py）: MG1 トレーサビリティマトリックス — 現行仕様書の機能に対応の行が無い・区分が未決（件数）・踏襲と変更に新しい要件が無い・廃止に理由か決定が無い・指す ID が原本に無い（エラー）
   G  Gherkin（構文・タグ・要件ごとのシナリオ）
-  U  単体テスト仕様の網羅（§5.7）と、テストとの対応
+  U  単体テスト仕様の網羅と、テストとの対応
   TC テストの側の点検（tools/test_trace.py。オーナー指摘 2026-12-21「テストも同様だよ！」。設計の原本 functions.yaml がある案件だけ）:
      TC1 確かめるテストの段の抜け（結合テストで通らない機能・画面・API・バッチ / 単体テストの無い機能〔単体テストの仕様を書き始めた後〕/
      総合テストの観点の無い業務ルールの業務要件 / どのテストでも確かめない業務の状態の移り）/
@@ -57,7 +57,7 @@
      U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.12）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
-  B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
+  B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）/ B2 概要の無い問合せ
   BO 業務全体図: BO1 呼び名・外部 IF の相手と向き・渡すものが原本に無い（図の下の注記と同じ判定）
   X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
   L  選択肢（docs/lists.yaml）: 原本の YAML の値が一覧に無い（Excel のプルダウンで選べない値になる）
@@ -213,7 +213,7 @@ REF_KEYS = {
     "inquiry", "question", "depends_on", "x-fn", "decided_by", "affects", "basis", "supersedes",
     "interfaces", "area", "concept",   # area: データモデル（概念）の主題領域 / concept: 設計のエンティティの元の概念のエンティティ
 }
-# 用語・曖昧な言葉を見る本文の項目（RFP の写し・要望の原文・問合せは対象外。§4.7）
+# 用語・曖昧な言葉を見る本文の項目（RFP の写し・要望の原文・問合せは対象外）
 TEXT_KEYS = {
     "title", "purpose", "problem", "change", "description", "requirement", "name", "rules",
     "inputs", "outputs", "input", "output", "process", "exceptions", "then", "when", "continuity",
@@ -673,12 +673,12 @@ def check_deleted_refs(repo: Repo, rep: Report):
 
 
 def check_requirements(repo: Repo, rep: Report):
-    # R1 RFP の全項目に行き先がある（§4.5）
+    # R1 RFP の全項目に行き先がある
     for it in items_of(repo.r("rfp-items.yaml")):
         route = it.get("route") or {}
         if not as_list(route.get("to")) and not route.get("out_of_scope"):
             rep.err("R1", repo.rp("rfp-items.yaml"), f"{it.get('id')} に行き先（要望・問合せ・対象外と理由）が無い")
-    # R2 要件にした要望は、どれかの業務要件につながる（§4.8）
+    # R2 要件にした要望は、どれかの業務要件につながる
     brs = items_of(repo.r("business-requirements.yaml"))
     linked_rq = {i for br in brs for i in as_list(br.get("requests"))}
     for it in items_of(repo.r("requests.yaml")):
@@ -869,6 +869,24 @@ def check_backrefs(repo: Repo, rep: Report):
         for t in sorted(refs):
             if t in targets and rid not in targets[t][1]:
                 rep.warn("B1", where, f"{rid} が {t} を指しているが、{t} の blocks に {rid} が無い（tools/inquiries.py link でそろう）")
+
+
+def inquiry_summary_gaps(rows: list) -> list[str]:
+    """概要（summary）の無い問合せの ID。社内のみの行と削除の行は、客先の本に出ないので見ない。"""
+    import inquiries as INQ
+    return [str(r.get("id")) for r in rows or [] if isinstance(r, dict) and r.get("id") and str(r.get("status") or "") != "削除"
+            and not INQ.is_internal(r) and empty(r.get("summary"))]
+
+
+def check_inquiry_summaries(repo: Repo, rep: Report):
+    """B2 概要の無い問合せ。出典の「どこで決まったか」の表（tools/origins.py）に「概要なし」と出る。要件がある案件だけ見る。"""
+    if not repo.r("functional-requirements.yaml"):
+        return
+    gaps = inquiry_summary_gaps(items_of(repo.r("inquiries.yaml")))
+    if gaps:
+        more = f" ほか {len(gaps) - 5} 件" if len(gaps) > 5 else ""
+        rep.warn("B2", repo.rp("inquiries.yaml"), f"概要（summary）の無い問合せが {len(gaps)} 件（{'・'.join(gaps[:5])}{more}）。出典の「どこで決まったか」に"
+                                                  "「概要なし」と出る。決まった中身（答えの無い物は何を聞いているか）を 1 文で書く")
 
 
 def check_design(repo: Repo, rep: Report):
@@ -1158,7 +1176,7 @@ def check_gherkin(repo: Repo, rep: Report, release: str | None):
 
 
 def required_patterns(repo: Repo) -> dict[str, int]:
-    """詳細の YAML から、単体テスト仕様に要るパターン（出どころ → 要る数）を数える（§5.7）。"""
+    """詳細の YAML から、単体テスト仕様に要るパターン（出どころ → 要る数）を数える。"""
     need: dict[str, int] = {}
     for rid, r in repo.rules.items():
         for rule in r.get("rules", []):
@@ -1968,7 +1986,15 @@ def check_costs(repo: "Repo", rep: Report, release: str | None):
         if not isinstance(ct, dict):
             continue
         cid = _s(ct.get("id")) or "?"
-        up, q, amt = ct.get("unit_price"), ct.get("quantity"), ct.get("amount")
+        import estimate
+        dollar = ct.get("currency") == "USD"
+        for key in ("amount", "unit_price"):
+            v = ct.get(key)
+            if isinstance(v, str) and estimate.yen_value(v, dollar) is None and not re.match(r"\s*(TBD|未定|未確定)", v) \
+                    and (re.search(r"\d", v) or estimate.read_monthly(v) is None):
+                rep.warn("K1", where, f"{cid} の {key}「{v}」は数として読めないので、合計に入らない。税抜の数で書く")
+        up, amt = (estimate.yen_value(ct.get(k), dollar) for k in ("unit_price", "amount"))
+        q = ct.get("quantity")
         if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (up, q, amt)) and abs(up * q - amt) > 0.5:
             rep.err("K1", where, f"{cid} の金額 {amt:,} が 単価 {up:,} × 数量 {q:,} = {up * q:,.0f} と合わない")
         if _s(ct.get("kind")) in ("月額", "年額") and empty(ct.get("basis")):
@@ -2588,6 +2614,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_decisions(repo, rep)
     check_project(repo, rep)
     check_backrefs(repo, rep)
+    check_inquiry_summaries(repo, rep)
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
     check_definition_list(repo, rep)

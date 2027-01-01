@@ -17,6 +17,7 @@ from __future__ import annotations
 import pathlib
 import re
 
+import id_shapes
 import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -443,7 +444,8 @@ def _guess_fns(t: dict, cand: list[str], fns: dict, of: str) -> list[str]:
 
 
 def state_rows(br_doc, fr_doc=None) -> list[dict]:
-    """業務の states を 1 遷移 1 行に。返す: [{process, of, unit, order, from, to, trigger, decision, when, by, fns, fn_from}]。
+    """業務の states を 1 遷移 1 行に。返す: [{process, of, unit, order, from, to, trigger, decision, when, by, fns, fn_from, inquiry}]。
+    inquiry: 遷移に書いた問合せの ID（社内向けも含む。客先向けに出すかは、出す側が決める）。
     fns: 遷移の fn（この遷移を起こす機能）。無ければ、その業務の機能要件（種類 機能）から推す（fn_from = "推定"。_guess_fns）。
     推せなければ空（機能の欄を空にして、原本に fn を書くよう促す。対象の機能を全部並べると、どの行も同じになり役に立たない）。"""
     fps = fn_processes(fr_doc, br_doc) if fr_doc else {}
@@ -474,7 +476,8 @@ def state_rows(br_doc, fr_doc=None) -> list[dict]:
             out.append({"process": bid, "process_name": process_name(bp), "of": of, "unit": unit, "order": order,
                         "from": norm(t.get("from")), "to": norm(t.get("to")), "trigger": norm(t.get("trigger")),
                         "decision": norm(t.get("decision")), "when": norm(t.get("when")), "by": t.get("by"),
-                        "fns": given or guess, "fn_from": "記載" if given else ("推定" if guess else "")})
+                        "fns": given or guess, "fn_from": "記載" if given else ("推定" if guess else ""),
+                        "inquiry": [i for x in as_list(t.get("inquiry")) if norm(x) for i in re.findall(id_shapes.of("INQ"), norm(x)) or [norm(x)]]})
     return out
 
 

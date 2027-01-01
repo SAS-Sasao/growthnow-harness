@@ -9,6 +9,7 @@ import re
 import types
 
 import pytest
+import yaml
 
 pytest.importorskip("openpyxl")
 pytest.importorskip("budoux")
@@ -59,14 +60,24 @@ def sheet(p):
 
 
 def records(ws):
-    """[(項目, [[B〜D の値], …])]。項目の列は、項目の行の数だけ縦に結合している。"""
+    """[(項目, [[B〜D の値], …])]。項目の名前は全部の行にある（同じ名前が続く行が 1 つの項目）。"""
     out = []
     for r in range(5, ws.max_row + 1):
         label = ws.cell(r, 1).value
         vals = [ws.cell(r, c).value for c in (2, 3, 4) if ws.cell(r, c).value is not None]
-        if label is not None:
+        if not out or label != out[-1][0]:
             out.append((label, []))
         out[-1][1].append([str(v) for v in vals])
+    return out
+
+
+def group_rows(ws) -> list[list[int]]:
+    """項目ごとの行の番号。"""
+    out = []
+    for r in range(5, ws.max_row + 1):
+        if not out or ws.cell(r, 1).value != ws.cell(out[-1][-1], 1).value:
+            out.append([])
+        out[-1].append(r)
     return out
 
 
@@ -331,12 +342,58 @@ def test_括弧の途中から始まる升は_括弧の中の句点を改行の�
     assert LB.cell_breaks("取り消し済なら不可。確認中は返さない）の結果を返す")[1] == []
 
 
-def test_項目の列は_項目の行の数だけ縦に結合する(tmp_path):
+# 頁をまたいだ続きの先頭でも、何の項目の続きかが分かるように、全部の行に項目の名前を書く（601。了承した見本の案 B）
+LABELS = ["目的", "使う人と場面", "処理の流れ", "扱うデータ", "業務ルール", "他の機能との関わり", "例外"]
+FAINT = "56636F"   # 2 行目からの項目の名前の字の色（見本と同じ）
+
+
+def test_項目の名前は全部の行にあり_項目の列は縦に結合しない(tmp_path):
     ws = sheet(build(tmp_path, SP))
-    tops = [r for r in range(5, ws.max_row + 1) if ws.cell(r, 1).value]
-    spans = {(m.min_row, m.max_row) for m in ws.merged_cells.ranges if m.min_col == m.max_col == 1}
-    want = {(a, b - 1) for a, b in zip(tops, tops[1:] + [ws.max_row + 1]) if b - a > 1}
-    assert want and spans == want
+    assert [ws.cell(r, 1).value for r in range(5, ws.max_row + 1)] == [k for k, n in zip(LABELS, [1, 1, 3, 1, 2, 2, 2]) for _ in range(n)]
+    assert [str(m) for m in ws.merged_cells.ranges if m.min_col == 1 and m.max_col == 1] == []
+
+
+def test_項目の名前は_2_行目から薄い字で太くしない(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    head = ws["A4"].font
+    for rows in group_rows(ws):
+        top, rest = ws.cell(rows[0], 1), [ws.cell(r, 1) for r in rows[1:]]
+        assert (top.font.b, top.font.color.rgb[-6:]) == (True, head.color.rgb[-6:]), top.coordinate
+        for c in rest:
+            assert (c.font.b, c.font.color.rgb[-6:], c.font.sz, c.font.name) == (False, FAINT, top.font.sz, top.font.name), c.coordinate
+        assert {(c.fill.fgColor.rgb, c.alignment.indent, c.alignment.horizontal, c.alignment.vertical) for c in rest} <= {
+            (top.fill.fgColor.rgb, top.alignment.indent, top.alignment.horizontal, top.alignment.vertical)}
+
+
+def test_薄い字は_項目の地の色の上で読める(tmp_path):
+    """白黒で刷っても読めるように、字と地の明るさの比は 4.5 対 1 以上（WCAG 2.1 の 1.4.3）。"""
+    ws = sheet(build(tmp_path, SP))
+    rows = next(r for r in group_rows(ws) if len(r) > 1)
+    c = ws.cell(rows[1], 1)
+
+    def lum(rgb):
+        v = [int(rgb[-6:][i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+    a, b = sorted((lum(c.font.color.rgb), lum(c.fill.fgColor.rgb)), reverse=True)
+    assert (a + 0.05) / (b + 0.05) >= 4.5
+
+
+def test_項目の列は_同じ項目の行の間に線を引かない(tmp_path):
+    ws = sheet(build(tmp_path, SP))
+    for rows in group_rows(ws):
+        for r in rows:
+            b = ws.cell(r, 1).border
+            assert (b.top is not None and b.top.style is not None) == (r == rows[0]), ("上", r)
+            assert (b.bottom is not None and b.bottom.style is not None) == (r == rows[-1]), ("下", r)
+
+
+def test_分けて続く行にも項目の名前を書く(tmp_path):
+    long = "".join(f"{i} 番目の確認として、営業事務は受注の内容と与信の残りと販売許可を確かめてから確定する。" for i in range(1, 61))
+    ws = sheet(build(tmp_path, dict(SP, data=long)))
+    rows = next(r for r in group_rows(ws) if ws.cell(r[0], 1).value == "扱うデータ")
+    assert len(rows) > 1 and {ws.cell(r, 1).value for r in rows} == {"扱うデータ"}
 
 
 def test_上限で分けるときは_句点で終わる行の後で切る(tmp_path):
@@ -388,3 +445,47 @@ def test_URL_を混ぜた文を道具が折った結果に_検査は_1_件も出
         if any(LB.cell_breaks(cell, per)):
             bad.append((per, cell, LB.cell_breaks(cell, per)))
     assert len(bad) == 0, (len(bad), bad[:3])
+
+
+def test_薄い字の色が様式に無い案件でも_項目の名前を書ける(monkeypatch):
+    """様式（templates/style.yaml）を案件で直している・古い版のままの案件には color.repeat が無い。色の名前がそのまま入ると、
+    本を書く所で落ちる。"""
+    from openpyxl import Workbook
+
+    import doc_style as ST
+    old = dict(ST.load(), color={k: v for k, v in ST.load()["color"].items() if k != "repeat"})
+    monkeypatch.setattr(ST, "load", lambda path=None: old)
+    ws = Workbook().active
+    ws.cell(1, 1, "業務ルール")
+    ST.excel_repeat_labels(ws, 1, 3, 1)
+    assert ws.cell(2, 1).value == "業務ルール" and ws.cell(2, 1).font.color.rgb.endswith("56636F")
+    assert ST.is_repeat(ws.cell(2, 1)) and not ST.is_repeat(ws.cell(1, 1))
+
+
+# 引用符なしの「[相手: 内容]」は、YAML では 1 組の辞書になる。辞書でも中身を落とさない（backlog 600）
+UNQUOTED = """
+purpose: [注文を受注にする, 補足: 与信の範囲で確定する]
+users: [営業事務: 受注を登録する]
+flow: [注文を受ける, 与信を確かめる: 限度を超えたら保留にする]
+data: [受注: 作る]
+rules: [単価適用: 契約単価が無ければ標準単価を当てる]
+relations: [出荷: 確定した受注を出荷指示に載せる, 請求: 出荷した受注を請求の元にする]
+exceptions: [与信を超える: 保留にして承認へ回す, 同じ受注を直した → 後の人に知らせる: 読み直させる]
+"""
+
+
+def test_引用符なしの_相手と内容_は_2_つの列に出る(tmp_path):
+    ws = sheet(build(tmp_path, yaml.safe_load(UNQUOTED)))
+    got = {k: [flat(row) for row in v] for k, v in records(ws)}
+    assert got["他の機能との関わり"] == [["出荷", bare("確定した受注を出荷指示に載せる")], ["請求", bare("出荷した受注を請求の元にする")]]
+    assert got["例外"] == [["与信を超える", bare("保留にして承認へ回す")],
+                         [bare("同じ受注を直した"), bare("後の人に知らせる: 読み直させる")]]
+
+
+def test_引用符なしで辞書になった行は_どの項目でも消えない(tmp_path):
+    ws = sheet(build(tmp_path, yaml.safe_load(UNQUOTED)))
+    got = {k: bare("".join("".join(row) for row in v)) for k, v in records(ws)}
+    for name, t in (("目的", "補足: 与信の範囲で確定する"), ("使う人と場面", "営業事務: 受注を登録する"),
+                    ("処理の流れ", "与信を確かめる: 限度を超えたら保留にする"), ("扱うデータ", "受注: 作る"),
+                    ("業務ルール", "単価適用: 契約単価が無ければ標準単価を当てる")):
+        assert bare(t) in got[name], (name, got[name])

@@ -31,6 +31,7 @@ import shutil
 import zipfile
 
 import source_yaml as yaml
+import wbs_uid
 
 ACCEPT = "--accept-changed-base"
 KEY = "growthnow-base"
@@ -110,7 +111,8 @@ def _items(path: pathlib.Path) -> dict:
         got = None
         if path.suffix in (".yaml", ".yml"):
             try:
-                got = {k: _h(v) for k, v in _units(yaml.safe_load(path.read_text(encoding="utf-8")) or {})}
+                data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+                got = {k: _h(v) for k, v in _units(wbs_uid.hidden(data) if path.name == "plan.yaml" else data)}   # 計画の行の変わらない印は、人の直しではない
             except (yaml.YAMLError, UnicodeDecodeError):
                 got = None
         _CACHE[key] = got if got is not None else {"": digest(path)}

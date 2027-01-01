@@ -254,11 +254,14 @@ def impact_label(imp: dict) -> str:
     return f'{imp["stale"]} 件'
 
 
+COPIED = ("docs/00-project/plan-baselines/", "docs/00-project/plan-reviews.yaml")   # 計画の版の写しと見直しの記録。同じ言葉を写した物なので、使われている回数に数えない
+
+
 def _terms(srcs: dict) -> list[dict]:
     gl_rel, gl = find(srcs, "glossary.yaml")
     items = [t for t in _rows((gl or {}).get("items") if isinstance(gl, dict) else None)
              if _s(t.get("status")) == "確定" and _s(t.get("term"))]
-    corpus = "\n".join("\n".join(_texts(d)) for r, d in sorted(srcs.items()) if r != gl_rel)
+    corpus = "\n".join("\n".join(_texts(d)) for r, d in sorted(srcs.items()) if r != gl_rel and not r.startswith(COPIED))
     items = [{**t, "_count": corpus.count(_s(t["term"]))} for t in items]   # 写しに書く。原本の辞書はほかの文書と共有する
     return sorted(items, key=lambda t: (-t["_count"], _s(t.get("id"))))[:GLOSSARY_TOP]
 

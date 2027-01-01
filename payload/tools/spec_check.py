@@ -2059,7 +2059,7 @@ def check_kickoff(repo: "Repo", rep: Report, release):
 
 
 def check_plan_review(repo: "Repo", rep: Report):
-    """PV1〜PV12 計画の見直し（tools/plan_review.py）。見直しの記録の原本がある案件だけ見る。"""
+    """PV1〜PV14 計画の見直し（tools/plan_review.py）。見直しの記録の原本がある案件だけ見る。"""
     import plan_review
     if (repo.root / plan_review.FILE).exists():
         for level, code, msg in plan_review.check(repo.root):

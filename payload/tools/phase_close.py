@@ -231,8 +231,8 @@ def review_results(root: pathlib.Path, phase: dict, today: dt.date, w: dict | No
         return {}
     out = {"成果物": docs_result(root, phase, today)}
     out["予定と実績"] = plan_result(root, phase, today, w)
-    row = next((r for r in reversed(PV.live(root)) if r.get("trigger") == PV.TRIGGERS[0] and _s(phase.get("id")) in map(_s, r.get("refs") or [])), None)
-    if row is None:
+    row = PV.closing(root, phase)
+    if not row:
         out["計画の見直し"] = (UNMET, "このフェーズの終わりに計画を見直した記録が無い")
     elif row.get("result") == PV.KEEP:
         done = PV.confirmed(row)

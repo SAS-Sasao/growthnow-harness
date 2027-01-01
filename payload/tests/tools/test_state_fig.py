@@ -991,7 +991,7 @@ def test_置けない遷移がある対象でも_描いた物と注に書いた�
         assert bool(note) == bool(sh["missed"])
         _accounted(sh, into, where, note)
         missed += len(sh["missed"])
-        assert all(where[a] + 1 in _label_stages(sh) for a, _ in sh["missed"]) or not _label_stages(sh), sh["name"]      # 置けなかった物の段階も左端に書く
+        assert all(where[a] + 1 in _label_stages(sh) for a, *_ in sh["missed"]) or not _label_stages(sh), sh["name"]      # 置けなかった物の段階も左端に書く
         assert LB.zen(note) <= SF.MISSED_LINE
         assert hits(sh) == [] and overlaps(sh) == [] and SF.problems(sh) == [], sh["name"]
     assert missed
@@ -1029,9 +1029,9 @@ def test_置けなかった遷移の元の段階も_左端の字に書く(monkey
 
 
 def test_注が1行に入らなければ_ほか何本と_Excel_を指す():
-    sh = {"missed": [(f"状態{i:02d}の長い名前", "受け付けた後の確認中", 1, "差し戻して直した内容を登録した") for i in range(4)]}
+    sh = {"missed": [(f"状態{i:02d}", "確認中", 1, "直した") for i in range(6)]}
     note = SF.missed_note(sh, True)
-    assert note.startswith("この枚に描いていない遷移: 状態00の長い名前（段階 1）→ 受け付けた後の確認中")
+    assert note.startswith("この枚に描いていない遷移: 状態00（段階 1）→ 確認中（直した）、")
     assert note.endswith("本は、システム要件定義書（Excel）の「状態」のシートにある") and "ほか " in note and LB.zen(note) <= SF.MISSED_LINE
     assert SF.missed_note(sh, False).endswith("本は、機能要件をまとめた後に作るシステム要件定義書（Excel）の「状態」のシートにある")
     assert SF.missed_note({"missed": []}, True) == SF.missed_note({}, True) == ""

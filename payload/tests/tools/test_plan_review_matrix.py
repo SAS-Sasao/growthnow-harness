@@ -149,7 +149,7 @@ def journey(t, style):
         how, approved = t.origins[j - 1], t.approved or j < len(t.path) - 1
         value = {"番号": [before], "フェーズ": [f"PH-{t.path[j - 1] + 1}"], "新しい": "新しい作業", "無し": "",
                  "誤り": {"無い番号": ["ffffffffffff"], "後のフェーズ": [f"PH-{to + 2}"], "同じフェーズ": [f"PH-{to + 1}"], "混ぜた": [before, "新しい作業"], "文": "棚卸の残り"}[t.wrong]}[how]
-        added = None if how == "無し" and approved else [{"work": mark(x), "name": x["deliverable"], "phase": STEPS[to], "from": value}]
+        added = None if how == "無し" and approved else [{"mark": mark(x), "name": x["deliverable"], "phase": STEPS[to], "from": value}]
         copies.append(copy_of(j + 1, whole(STEPS, spans, items), t.change[1]))
         reviews.append(review(j + 1, added, approved))
         sent.append(x)

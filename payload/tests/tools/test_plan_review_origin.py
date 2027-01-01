@@ -47,7 +47,7 @@ def test_版の案を起こすと_足した作業の_1_件ごとに_元を書く
     send(twin, f"{DESIGN}（残り）")
     start(twin)
     (x,) = C.read(twin, PV.FILE)["reviews"][-1]["added"]
-    assert x == {"work": C.mark_in(twin, 2, "内部結合テスト", f"{DESIGN}（残り）"), "name": f"{DESIGN}（残り）・作成", "phase": "内部結合テスト", "from": ""}
+    assert x == {"mark": C.mark_in(twin, 2, "内部結合テスト", f"{DESIGN}（残り）"), "name": f"{DESIGN}（残り）・作成", "phase": "内部結合テスト", "from": ""}
     assert all(r["added"] == [] for r in C.read(twin, PV.FILE)["reviews"][:1])      # 始めの計画には、足した作業が無い
     assert [p["id"] for p in PV.copy_of(twin, 2)["phases"]] == ["PH-2", "PH-3", "PH-5", "PH-6"]
 
@@ -75,7 +75,7 @@ def _pair(root, x="設計から送った物", y="その残り", to=("5", "6")):
     for name, phase in zip((x, y), to):
         send(root, name, task="見直し", phase=phase)
     start(root)
-    names = {r["name"].split("・")[0]: r["work"] for r in C.read(root, PV.FILE)["reviews"][-1]["added"]}
+    names = {r["name"].split("・")[0]: r["mark"] for r in C.read(root, PV.FILE)["reviews"][-1]["added"]}
     return names[x], names[y]
 
 
@@ -97,11 +97,11 @@ def test_つながりが輪になるか_自分を指すか_同じ作業の行が
     """大日程に無い工程どうしは前後が決まらないので、輪は並びの検査だけでは止まらない。"""
     edit(twin, C.PLAN, lambda p: p["schedule"].extend({"wbs": n, "task": t, "start": "2027-06-01", "end": "2027-11-30"} for n, t in (("20", "研修"), ("21", "広報"))))
     x, y = _pair(twin, to=("20", "21"))
-    C.origins(twin, "2", lambda r: [y if r["work"] == x else x])
+    C.origins(twin, "2", lambda r: [y if r["mark"] == x else x])
     assert "輪" in stops(twin)[0] and all_of(twin, "PH-3", "PH-5") == {"PH-3": UNSURE, "PH-5": UNSURE}
-    C.origins(twin, "2", lambda r: [x] if r["work"] == x else NEW)
+    C.origins(twin, "2", lambda r: [x] if r["mark"] == x else NEW)
     assert "輪" in stops(twin)[0]
-    rows = [{"work": x, "name": "a", "phase": "研修", "from": NEW}, {"work": y, "name": "b", "phase": "広報", "from": [x]}]
+    rows = [{"mark": x, "name": "a", "phase": "研修", "from": NEW}, {"mark": y, "name": "b", "phase": "広報", "from": [x]}]
     C.human(twin, "2", added=rows)
     assert stops(twin) == [] and all_of(twin, "PH-3") == {"PH-3": OK}
     C.human(twin, "2", added=[*rows, {**rows[0], "from": ["PH-3"]}])
@@ -116,7 +116,7 @@ def test_印が前の計画にも足した作業にもあれば_選ばずに_フ
     edit(twin, C.PLAN, front)
     send(twin, "その残り", task="見直し")
     start(twin)
-    rows = {r["phase"]: r["work"] for r in C.read(twin, PV.FILE)["reviews"][-1]["added"]}
+    rows = {r["phase"]: r["mark"] for r in C.read(twin, PV.FILE)["reviews"][-1]["added"]}
     assert rows["実装"] == design(twin)                                                     # 印が重なる形になっている
     C.origins(twin, "2", lambda r: [design(twin)])
     (msg,) = stops(twin)
@@ -168,18 +168,18 @@ def test_承認した後も_残りが終わるまで_元のフェーズを満た
 
 def test_同じ版の中で_2_回送っても_始めまでたどる(twin):   # noqa: F811
     x, _ = _pair(twin)
-    C.origins(twin, "2", lambda r: [design(twin)] if r["work"] == x else [x])
+    C.origins(twin, "2", lambda r: [design(twin)] if r["mark"] == x else [x])
     done(twin, "設計から送った物")
     assert stops(twin) == [] and all_of(twin, "PH-3", "PH-5") == {"PH-3": LEFT, "PH-5": LEFT}
     assert rows_of(twin, "2")["延びた作業"][1:] == ["1 件", "設計 1 件。いちばん長い延びは 50 営業日"]      # 2027-08-27 から 2027-11-05 まで
-    C.origins(twin, "2", lambda r: "" if r["work"] == x else [x])                                          # 途中の 1 件の元が無い
+    C.origins(twin, "2", lambda r: "" if r["mark"] == x else [x])                                          # 途中の 1 件の元が無い
     assert all_of(twin, "PH-3", "PH-5") == {"PH-3": UNSURE, "PH-5": LEFT}
 
 
 def test_残りを別のフェーズへ移して版を承認しても_通ったフェーズを全部たどる(twin):   # noqa: F811
     send(twin, "送った物", task="見直し", phase="5", end="2027-10-15")
     assert version(twin, "2027-08-27", why="設計が残った", origin=[design(twin)]) == [0, 0]
-    edit(twin, C.PLAN, lambda p: p["wbs"]["items"][-1].update(phase="6"))
+    edit(twin, C.PLAN, lambda p: (p["wbs"]["items"][-1].update(phase="6"), p["wbs"]["items"][-1]["steps"][0].update(start="2027-11-01", end="2027-11-05")))
     assert version(twin, "2027-11-01", "3", why="実装でも残った") == [0, 0]
     assert all_of(twin, "PH-3", "PH-5") == {"PH-3": LEFT, "PH-5": LEFT}
 
@@ -392,7 +392,7 @@ def _example():
 def test_手引きの見本の_3_通りの元を_そのまま書けば_検査を通る(twin, capsys):   # noqa: F811
     rows = _example()
     kinds = ["印" if isinstance(r["from"], list) and re.fullmatch(r"[0-9a-f]{12}(-\d+)?", r["from"][0]) else "フェーズ" if isinstance(r["from"], list) else r["from"] for r in rows]
-    assert kinds == ["印", "フェーズ", NEW] and all(list(r) == ["work", "name", "phase", "from"] for r in rows)
+    assert kinds == ["印", "フェーズ", NEW] and all(list(r) == ["mark", "name", "phase", "from"] for r in rows)
     for r in rows:
         send(twin, r["name"], task="作成")
     start(twin)
@@ -404,6 +404,15 @@ def test_手引きの見本の_3_通りの元を_そのまま書けば_検査を
     assert stops(twin) == [] and all_of(twin, "PH-3")["PH-3"] == LEFT
 
 
-def test_空の原本にも_元を書く欄がある():
-    blank = SCHEMAS.parents[4] / "templates/blank/原本/docs/00-project/plan-reviews.yaml"
-    assert list(yaml.safe_load(blank.read_text(encoding="utf-8"))["reviews"][0]["added"][0]) == ["work", "name", "phase", "from"]
+def test_空の原本から始めても_元を書く欄があり_書けば検査を通る(tmp_path):
+    blank = (SCHEMAS.parents[4] / "templates/blank/原本/docs/00-project/plan-reviews.yaml").read_text(encoding="utf-8")
+    assert list(yaml.safe_load(blank)["reviews"][0]["added"][0]) == ["mark", "name", "phase", "from"]
+    assert all(w in blank for w in ('["3fa9c1d2e4b5"]', "[PH-3]", NEW))                       # 3 通りの書き方の例
+    (tmp_path / PV.FILE).parent.mkdir(parents=True)
+    (tmp_path / PV.FILE).write_text(blank, encoding="utf-8")
+    root = C.make(tmp_path)
+    send(root, "送った物", task="見直し", phase="5")
+    start(root)
+    assert len(stops(root)) == 1
+    C.origins(root, "2", ["PH-3"])
+    assert stops(root) == [] and C.read(root, PV.FILE)["reviews"][-1]["added"][0]["from"] == ["PH-3"]

@@ -58,6 +58,6 @@ reviews:
   crossed: []   # 遅れの見直しを起こしたときに、線を越えていた項目。道具が書く
   seen: {}   # 起こしたときの画面・機能などの数
   work: {}   # 起こしたときの工数の合計の指紋。道具が書く（数のままは書かない）
-dropped: []   # 任意。承認した変更で減らした作業と手順。drop が {version, works: [印], by, on, change} の行を書く
+dropped: []   # 任意。承認した変更で減らした作業と手順。承認したかは変更管理の側の決まりで見る（判断の欄に手で書いただけの物・ほかの変更でやめた物は使えない）。drop が {version, works: [印], by, on, change} の行を書く
 moved_phases: []   # 任意。無くなったフェーズの行き先。propose が空の行を置き、人が to を書く {version, uid, name, to, why}
 renamed_steps: []   # 任意。無くなった手順の今の名前。同じく {version, step, works: [印], to, change}

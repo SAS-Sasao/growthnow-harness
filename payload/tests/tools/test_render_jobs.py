@@ -271,7 +271,7 @@ SWALLOW = {
     "import_base.py": ["if path.suffix == '.html':"],   # 記録が読めなければ、スライドを作り直す側になる
     "intake.py": ["import render", "return names.prose("],   # 取り込みの案を出す命令だけが通る
     "kickoff.py": ["got = gh_rest.api(", "from openpyxl import load_workbook"],   # リポジトリの公開の範囲と、出す前の確かめの命令
-    "office_export.py": ["r = _run(", "with pymupdf.open(pdf)"],   # 本物の Office で測るとき（1 本で回す）
+    "office_export.py": ["r = _run("],   # 本物の Office で測るとき（1 本で回す）
     "render.py": ["m_ = OB_.model(", "here = posixpath.dirname(name)"],   # 親の処理だけが通る
     "render_forms.py": ["if form.get('kind') == 'docx':"],   # 様式の点検
     "render_slides.py": ["ast = shp.auto_shape_type"],
@@ -332,6 +332,28 @@ def test_冊を作る関数は_外の一覧に足さない():
                 if base(t) in outer:
                     wrote.append((n.lineno, ast.unparse(n)[:60]))
     assert wrote == []
+
+
+def test_名前の表が変わったら_前の表で測った折り方を使い回さない():
+    """幅を ID の呼び名に直して測る折り方は、呼び名の表が冊ごとに違うと、前の冊の折り方が残る。"""
+    import diagrams as dg
+    import line_breaks as LB
+    text = "BR-001 を受注の担当が確かめて BR-001 の在庫を引き当てる"
+
+    def table(name):
+        return {"items": {"items": [{"id": "BR-001", "name": name}]}}
+
+    def fold():
+        return LB.wrap(text, 100, lambda t: dg.text_w(t, 12), "overview:test:12")
+    long_ = "受注内容の確認を受け持つ担当者"
+    LB.forget()
+    dg.set_people(table(long_))
+    want = fold()
+    LB.forget()
+    dg.set_people(table("係"))
+    assert fold() != want
+    dg.set_people(table(long_))
+    assert fold() == want
 
 
 @needs_fork

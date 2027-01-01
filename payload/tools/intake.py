@@ -44,6 +44,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
+import pdf_guard
 import deliverable_paths as DP  # noqa: E402
 import impact  # noqa: E402
 import import_base as IB  # noqa: E402
@@ -112,6 +113,7 @@ def iso(v) -> str | None:
     return None
 
 
+@pdf_guard.guard()
 def minutes_lines(path: pathlib.Path) -> list[str]:
     """議事録を行の並びに（見出しは「# 」で始める）。"""
     suf = path.suffix.lower()

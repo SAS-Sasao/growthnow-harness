@@ -25,6 +25,7 @@ import shutil
 import subprocess
 import sys
 import uuid
+import pdf_guard
 
 TIMEOUT = 600
 
@@ -151,16 +152,21 @@ def _clear(out: pathlib.Path, stem: str) -> None:
                 p.unlink()
 
 
+@pdf_guard.guard()
 def _readable(pdf: pathlib.Path) -> bool:
     """1 頁以上ある PDF として開けるか。"""
     import pymupdf
     try:
-        with pymupdf.open(pdf) as doc:
-            return doc.page_count > 0
+        with pdf_guard.guard():
+            with pymupdf.open(pdf) as doc:
+                return doc.page_count > 0
+    except MemoryError:   # 開けない PDF と、メモリーが足りないのを分ける
+        raise
     except Exception:  # noqa: BLE001
         return False
 
 
+@pdf_guard.guard()
 def export(path: pathlib.Path, out: pathlib.Path, width: int = 1600, height: int = 900, dpi: int = 110, pngs: bool = True) -> dict:
     """path を本物の Office で PNG（と PDF）にして out に置く。pngs=False なら PDF だけ。返す: {"engine", "pdf", "pngs"} か {"error"}。"""
     path, out = pathlib.Path(path), pathlib.Path(out)

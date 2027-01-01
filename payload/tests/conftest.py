@@ -5,6 +5,7 @@ import sys
 import pytest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "tools"))
+os.environ["RENDER_JOBS"] = "1"   # 試験はもう並べて回す。その中の成果物の作り直しは 1 本（tools/book_pool.py）
 
 
 def graded(results, release=None):

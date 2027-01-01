@@ -1,6 +1,7 @@
 """実装チームのデプロイのモードのフェーズゲート（tools/deploy_gate.py）と、それを使う workflow・Skill。オーナー指示 2026-12-20。"""
 import http.server
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -124,6 +125,14 @@ PAGES = {
     "/v31": (200, '{"spec": "spec/v31"}'), "/v3.1": (200, '{"spec": "spec/v3.1"}'), "/v3": (200, '{"spec": "spec/v3"}'), "/end": (200, "版は spec/v3."),
     "/full": (200, '{"commit": "ABC1234567890abcdef1234567890abcdef12345"}'), "/inside": (200, "9abc1234"), "/num": (200, "<p>100 件</p>"),
     "/json": (200, json.dumps({"note": "稼働中"})), "/down": (500, "試し abc1234"), "/rev20": (200, "rev-20"),
+    # 反映が失敗して前の版が動いたまま。凍結の版は、前の版の本文にも同じ値で出る
+    "/old-version": (200, '{"version": "1111111", "spec": "spec/v3"}'), "/old-build": (200, '{"build": "1111111", "spec": "spec/v3"}'),
+    "/old-git": (200, '{"git_sha": "1111111", "spec": "spec/v3"}'), "/old-hash": (200, '{"commitHash": "1111111", "spec": "spec/v3"}'),
+    "/old-prev": (200, '{"commit": "1111111", "previous": "abc1234"}'), "/old-two": (200, '{"app": {"commit": "abc1234"}, "api": {"commit": "1111111"}}'),
+    "/old-text": (200, '{"commit": "1111111", "status": "database: ok"}'), "/now-git": (200, '{"gitSha": "abc1234567", "spec": "spec/v3"}'),
+    "/now-prev": (200, '{"commit": "abc1234", "previousCommit": "1111111", "previous_sha": "1111111"}'), "/now-html": (200, "<p>commit: <b>abc1234</b></p>"),
+    "/dated": (200, '{"revision": "20261231", "status": "database: ok"}'),
+    "/short": (200, '{"commit": "abc12345", "text": "database: ok"}'),
 }
 
 
@@ -184,8 +193,9 @@ def test_smoke_unreachable_is_failure(tmp_path):
 
 @pytest.mark.parametrize("path, extra, want, word", [
     ("/health", {}, "通った", ""),                                                   # 本文に今の版がある
-    ("/v3", {}, "通った", ""),
-    ("/end", {}, "通った", ""),
+    ("/now-git", {}, "通った", ""),
+    ("/now-prev", {}, "通った", ""),
+    ("/now-html", {}, "通った", ""),
     ("/full", {}, "通った", ""),                                                     # コミットを省かずに書いた本文
     ("/json", {"health_text": "稼働中"}, "通った", ""),                              # JSON が日本語を番号で書いていても読む
     ("/made", {"health_status": 201, "health_text": "rev-2"}, "通った", ""),
@@ -206,6 +216,16 @@ def test_smoke_unreachable_is_failure(tmp_path):
     ("/v31", {}, "確かめていない", "health_text"),
     ("/v3.1", {}, "確かめていない", "health_text"),
     ("/inside", {}, "確かめていない", "health_text"),
+    ("/v3", {}, "確かめていない", "凍結の版"),                                       # 前の版の本文にも同じ値で出るので、手がかりにしない
+    ("/end", {}, "確かめていない", "凍結の版"),
+    ("/old-version", {}, "確かめていない", "凍結の版"),
+    ("/old-build", {}, "確かめていない", "凍結の版"),
+    ("/old-git", {}, "落ちた", "1111111"),
+    ("/old-hash", {}, "落ちた", "1111111"),
+    ("/old-prev", {}, "落ちた", "1111111"),
+    ("/old-two", {}, "落ちた", "1111111"),
+    ("/old-text", {"health_text": "database: ok"}, "落ちた", "1111111"),            # 語が合っていても、別のコミットなら前の版
+    ("/dated", {"health_text": "database: ok"}, "通った", ""),                       # 日付の版は、コミットと読まない
     # 転送されたら、行き先の本文が合っていても落とす
     ("/moved", {}, "落ちた", "/login"),
     ("/moved", {"health_text": "試し"}, "落ちた", "/login"),
@@ -235,6 +255,20 @@ def test_本文の手がかりは版でもよい(tmp_path, server, monkeypatch):
     monkeypatch.setitem(PAGES, "/version", (200, '{"commit": "abc1234"}'))
     monkeypatch.setattr(dg, "app_version", lambda root: {"spec": "", "commit": "abc1234"})
     assert dg.smoke(tmp_path, "poc", url=server + "/version")["result"] == "通った"
+
+
+def test_省く長さの違うコミットは_同じ版と読む(tmp_path, server, monkeypatch):
+    """git は衝突を避けて省く長さを変えるので、手元の 9 文字と本文の 8 文字が並ぶことがある。"""
+    project(tmp_path)
+    monkeypatch.setattr(dg, "app_version", lambda root: {"spec": "", "commit": "abc123456"})
+    assert dg.smoke(tmp_path, "poc", url=server + "/short")["result"] == "通った"
+
+
+@pytest.mark.parametrize("path", ["docs/00-project/environments.yaml", ".claude/skills/design-docs/references/schemas.md"])
+def test_記録の説明に_異常のときの返し方を書く(path):
+    """200 のまま本文で異常を返す health は、道具では見分けられない。"""
+    text = (ROOT / path).read_text(encoding="utf-8")
+    assert re.search(r"異常.{0,20}200 以外.{0,40}health_text", text)
 
 
 def test_出す前に_期待する番号の誤りを止める(tmp_path):

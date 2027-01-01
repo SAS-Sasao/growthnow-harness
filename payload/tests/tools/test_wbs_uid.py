@@ -290,3 +290,13 @@ def test_PJ_計画書の元にも_印を渡さない(tmp_path):
     assert doc == {"master_schedule": {"phases": [{"id": "PH-1", "name": "要件定義"}]}, "wbs": {"items": [{"phase": "1", "deliverable": "決まり"}]}}
     html = render.body_html(U.PLAN, doc)
     assert "要件定義" in html and "0a1b2c3d" not in html and "変わらない印" not in html
+
+
+def test_大日程に番号の無い工程は_同じ計画の中の同じ名前のフェーズに入れる():
+    """大日程のフェーズが工程の下の段の番号（11.4）だけを指す計画。番号で結べる工程は、番号が勝つ。"""
+    plan = {"schedule": [{"wbs": "10", "task": "移行"}, {"wbs": "11", "task": "切り替え"}, {"wbs": "12", "task": "保守"}],
+            "master_schedule": {"phases": [{"uid": "p-a", "id": "PH-1", "name": "切り替え", "wbs": ["11.4"]}, {"uid": "p-b", "id": "PH-2", "name": "移行", "wbs": ["12"]}]},
+            "wbs": {"items": [{"uid": f"w-{n}", "phase": n, "deliverable": "物", "start": "2027-06-01", "end": "2027-06-04", "steps": []} for n in ("10", "11", "12")]}}
+    assert {r["uid"]: (r["pid"], r["phase"]) for r in PV.plan_rows(plan)} == {"w-10": ("p-b", "移行"), "w-11": ("p-a", "切り替え"), "w-12": ("p-b", "移行")}
+    plan["master_schedule"]["phases"].pop(0)
+    assert next(r["pid"] for r in PV.plan_rows(plan) if r["uid"] == "w-11") == "/切り替え"

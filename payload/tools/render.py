@@ -183,7 +183,7 @@ FILE_LABELS["plan-reviews.yaml"] = {
     "notice_weeks": "続いた週の数", "reviews": "見直し", "id": "番号", "version": "計画の版", "trigger": "きっかけ", "refs": "きっかけの元",
     "changes": "変更管理の番号", "raised_on": "起こした日", "reason": "見直した理由", "result": "結果", "asks": "決めてほしいこと", "ask": "決めること",
     "proposal": "開発側の案", "otherwise": "選ばないと", "due": "期限", "notes": "差の理由", "part": "節", "item": "対象", "why": "理由",
-    "alternatives": "ほかの案", "plan": "案", "cost_diff": "費用の差（円）", "cost_note": "費用の補足", "go_live": "稼働の日", "why_not": "選ばなかった理由",
+    "alternatives": "ほかの案", "plan": "案", "cost_diff": "費用の差", "cost_note": "費用の補足", "go_live": "稼働の日", "why_not": "選ばなかった理由",
     "meeting": "承認する会議体", "approved_vendor_by": "受託側の承認者", "approved_vendor_on": "受託側の承認日", "approved_client_by": "発注元の承認者",
     "approved_client_on": "発注元の承認日", "contract_change": "契約の変更", "contract_signed_on": "変更契約の締結日", "based_on": "基準にした日",
     "copy_sha": "写しの指紋", "withdrawn_by": "取り下げを決めた人", "withdrawn_on": "取り下げた日", "withdrawn_reason": "取り下げの理由", "crossed": "線を越えた項目", "linked": "名前の変更を結んだ記録", "dropped": "計画から外した作業", "seen": "起こしたときの数", "work": "工数の合計の指紋",

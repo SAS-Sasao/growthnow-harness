@@ -67,14 +67,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [1, 2, 3, 4]
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: 総当たり（4 つに分けた 1 つ）
+      - name: 総当たり（8 つに分けた 1 つ）
         working-directory: payload
         env:
-          CHANGE_REPLAY: ${{ matrix.part }}/4
+          CHANGE_REPLAY: ${{ matrix.part }}/8
         run: uv run pytest -q -s tests/tools/test_change_replay.py
 
   report:

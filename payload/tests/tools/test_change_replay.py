@@ -16,8 +16,8 @@ from change_world import SECOND, WRONG, Story, World, errors, reviewed, warned
 NUMBERS = (5, 2, 7, 1, 6, 3, 9, 4, 8)      # 番号の順と、承認の順を違える
 MODE = os.environ.get("CHANGE_REPLAY", "")
 PART, PARTS = map(int, MODE.split("/")) if "/" in MODE else (1, 1)
-EVERY = 1 if MODE else 397                  # 長さ 3 は、何本に 1 本を回すか
-WRONG_EVERY = 1 if MODE else 6              # 間違った依頼は、何本に 1 本で試すか
+EVERY = 1 if MODE else 29                  # 長さ 3 は、何本に 1 本を回すか
+WRONG_EVERY = 1 if MODE else 3              # 間違った依頼は、何本に 1 本で試すか
 
 
 # ---------------------------------------------------------------- 操作（起こす件の並びを返す。できない所では None）

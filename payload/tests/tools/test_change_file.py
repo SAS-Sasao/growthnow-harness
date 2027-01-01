@@ -177,7 +177,7 @@ def test_CH12_反映した版を書いたのに_その版の原本に無けれ�
     assert codes(root) == ["CH12"]   # 作業ツリーでなく、書いた版の原本を見る
 
 
-def test_CH12_反映した版の後に_次の変更が同じ文を直しても知らせない(tmp_path):
+def test_CH12_反映した版の後に_文を別の物に替えても止めず_知らせるだけにする(tmp_path):
     root = case(tmp_path, body={"master_values": []})
     approved(root)
     reflect(root)
@@ -187,7 +187,7 @@ def test_CH12_反映した版の後に_次の変更が同じ文を直しても�
     doc, row = fr(root, "FN-001")
     row["rules"] = ["まったく別の文"]
     dump(root, FR, doc)
-    assert codes(root, "spec") == []
+    assert codes(root, "spec") == ["CH12.凍結の後"] and "error" not in {lv for lv, *_ in CF.check(root, "spec")}
 
 
 def test_CH12_版と読めない文は_反映していてもいなくても止め_書き方を言う(tmp_path):

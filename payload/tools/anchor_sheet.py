@@ -245,7 +245,7 @@ def add_front(bk: DB.Book, name: str, lead: str, title: str, tries: list[tuple[l
         rows = _measure(ws, groups, size, kind)
         if fit := _head_pt(size) + sum(x["height"] for x in rows) <= left:
             break
-    r = _write(ws, rows, title, 4, left, room, kind)[0]
+    r = _write(ws, rows, title, 4, left, room, kind, whole=not fit)[0]   # あふれるときも、節の名前と見出しを中身から離さない
     if rest:
         ws.row_breaks.append(Break(id=r - 1))
         _write(ws, _measure(ws, rest, size, kind), more, r, room, room, kind, repeat=True)

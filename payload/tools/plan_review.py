@@ -821,27 +821,40 @@ def judge(root: pathlib.Path, today: dt.date, first: bool = False) -> list[dict]
 def _drops(root: pathlib.Path) -> tuple[list[tuple[str, str, set[str]]], list[str]]:
     """承認した変更で外した物 [(記録したときの基準の版, 変更の番号, 印の集まり)] と、記録の欠け。承認した変更の番号と、人・日がそろった行だけを使う。"""
     got, bad = [], []
-    for i, r in enumerate(_rows(_load(root / FILE), "dropped"), 1):
-        if why := _drop_error(root, r):
+    rows, steps = _rows(_load(root / FILE), "dropped"), [r for r in _rows(_load(root / FILE), STEPS_TO) if _said(r, "to") == [GONE]]
+    book = _changes(root) if rows or steps else {}
+    for i, r in enumerate(rows, 1):
+        if why := _drop_error(book, r):
             bad.append(f"計画から外した作業の記録 {i} 行目: {why}")
         else:
             got.append((_s(r.get("version")), _s(r.get("change")), {_s(x) for x in r.get("works") or []}))
     got += [(_s(r.get("version")), _s(r.get("change")), {f"{u}#{_s(r.get('step'))}" for u in _said(r, "works")})
-            for r in _rows(_load(root / FILE), STEPS_TO) if _said(r, "to") == [GONE] and not _change_error(root, r)]   # 無くした手順
+            for r in steps if not _change_error(book, r)]   # 無くした手順
     return got, bad
 
 
-def _drop_error(root: pathlib.Path, r: dict) -> str:
+def _changes(root: pathlib.Path) -> dict:
+    """{番号: 変更 1 件}。承認したかの見分けは、変更管理の側（change_record）に任せる。"""
+    import change_record as REC
+    return REC.book(root)
+
+
+def _drop_error(book: dict, r: dict) -> str:
     if not _s(r.get("by")) or not _date(r.get("on")):
         return "決めた人か会議体と、日（YYYY-MM-DD）が要る"
-    return _change_error(root, r)
+    return _change_error(book, r)
 
 
-def _change_error(root: pathlib.Path, r: dict) -> str:
+def _change_error(book: dict, r: dict) -> str:
+    """記録に書いた変更が、承認されて今も効いている物でなければ、その理由。"""
     if not (cid := _s(r.get("change"))):
         return "変更管理台帳で承認した変更の番号が要る（理由だけでは外せない）"
-    row = next((c for c in CL.load(root) if _s(c.get("id")) == cid), None)
-    return f"変更管理台帳に {cid} が無い" if row is None else "" if _s(row.get("decision")) == "承認" else f"{cid} は、まだ承認していないか、却下・取り下げになっている"
+    k = book.get(cid)
+    if k is None or k.row is None:
+        return f"変更管理台帳に {cid} が無い"
+    if k.dropped:
+        return f"{cid} は、{k.dropped} でやめた変更である"
+    return "" if k.decision == CL.DECISIONS[0] else f"{cid} は、まだ承認していないか、却下・取り下げになっている"
 
 
 # ---------------------------------------------------------------- 承認した中身が変わっていないか
@@ -1575,6 +1588,7 @@ def closing(root: pathlib.Path, phase: dict) -> dict:
 
 
 def _check_triggers(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
+    import change_record as REC
     out, rows = [], live(root)
     start = _date(_bases(root)[0].get("based_on"))
     ends = [r for r in rows if r.get("trigger") == TRIGGERS[0]]
@@ -1589,11 +1603,12 @@ def _check_triggers(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
         if p.get("status") == "承認済" and not reviewed(p) and not (on and start and on < start):
             out.append(("PV3", f"{_s(p.get('id'))} {_s(p.get('name'))} を承認したのに、計画を見直した記録が無い。変えない場合も propose --keep で残す"))
     known = {_s(x) for r in rows for x in r.get("changes") or []}
-    for c in CL.load(root):
+    for cid, k in _changes(root).items():
+        c = k.row or {}
         moved = [lab for k, lab in (("schedule_effect", "日程"), ("cost_effect", "費用")) if _s(CL._impact(c).get(k)) == "有"]
-        going = _s(c.get("decision")) == "承認" or any(CL._approved(c, side) for side, _ in CL.APPROVALS)
-        if moved and going and _s(c.get("decision")) != "却下" and _s(c.get("id")) not in known:
-            out.append(("PV4", f"{_s(c.get('id'))}: {'と'.join(moved)}が変わる変更なのに、計画を見直した記録が無い"))
+        going = k.decision == REC.APPROVED or REC.signed(c)
+        if moved and going and k.decision != REC.REJECTED and not k.dropped and cid not in known:
+            out.append(("PV4", f"{cid}: {'と'.join(moved)}が変わる変更なのに、計画を見直した記録が無い"))
     now = scope_moved(root)
     known_at = [r.get("seen") if isinstance(r.get("seen"), dict) else {} for r in rows if r.get("trigger") != FIRST]
     if now and not any(all(x.get(u) == n for u, (_, n) in now.items()) for x in known_at):
@@ -1969,7 +1984,7 @@ def drop(root: pathlib.Path, works: list[str], by: str, on: str, change: str = "
     if not works or (bad := [x for x in works if x not in have]):
         return _no(f"drop: 今の計画に見つからない作業の印（--work か --phase）が要る。印は check --all に出る{f'（{chr(12539).join(bad)} は無い）' if works else ''}")
     row = {"version": baseline(root)["version"], "works": works, "by": by, "on": on, "change": change}
-    if why := _drop_error(root, row):
+    if why := _drop_error(_changes(root), row):
         return _no(f"drop: {why}")
     row["on"] = _date(on).isoformat()
     _add_row(root, "dropped", [row])

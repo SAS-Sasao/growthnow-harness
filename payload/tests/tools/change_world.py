@@ -4,8 +4,9 @@
 - Story: 起票・承認・反映・確かめの記録・凍結を進める人。正解は、道具の関数を使わずに、次の決まりだけから作る
   1. 1 つの文は 1 つの升。升の期待する文は、効く件のうち、いちばん後に承認された件の後の文。効く件が無ければ元の文
   2. 効く件は、双方の承認が main にある件から、効く件がやめた件を除いた物（やめる件がやめられれば、元の件がまた効く）
-  3. 反映した件は、承認の後に main へ入った変更で、その升の文が本当に変わった件
-  4. 凍結・締めが通るのは、どの升も期待する文と同じで、効く件が全部反映され、確かめの記録があるときだけ。入れる版が後の件は、入れるまで数えない
+  3. 反映した件は、起票の後に main へ入った変更で、その升の文が本当に変わった件。入った時に、別の件にやめられていても、入った事実は変わらない
+  4. 凍結・締めが通るのは、どの升も期待する文と同じで、効く件が全部反映され、確かめの記録があるときだけ。入れる版が後の件は、今の原本がその件を除いて当て直した形と
+     同じなら数えない（一度入れても、やめて取り除けば、入れる前と同じに戻る）。1 行でも今の原本に見えていれば、残りの行も要る。やめることは、入れる版に関わらず、承認で効く
   5. 新しい機能は、承認の時に振った番号で決まる。同じ名前でも、番号が違えば別の機能である
 """
 import copy
@@ -143,8 +144,14 @@ class Story:
         return alive[::-1]
 
     def waiting(self, gate):
-        """gate 番目の凍結より後の版に入れると書いてあり、まだ入れていない件の番号。"""
-        return {k["id"] for k in self.effective() if k["target"] > gate and not any((k["id"], c) in self.entered for c in k["lines"])}
+        """gate 番目の凍結より後の版に入れると書いてあり、今の原本に見えている行が無い件の番号。見えている行とは、後の版の件を除いて当て直した文と違う、その件の後の文。"""
+        late = [k for k in self.effective() if k["target"] > gate]
+        while True:                  # 見えている件は待たないので、その件は入れた形で、もう一度比べる
+            plain = self.target({k["id"] for k in late})
+            rest = [k for k in late if not any(self.shown(c) == b != self.shown(c, plain) for c, (_, b) in k["lines"].items())]
+            if rest == late:
+                return {k["id"] for k in late}
+            late = rest
 
     def want(self, cell, drop=(), out=()):
         """升の期待する文: 効く件のうち、いちばん後に承認された件の後の文。無ければ元の文。out は、まだ入れなくてよい件。"""
@@ -182,9 +189,9 @@ class Story:
         return self.same(self.src, out) and all(k["id"] in self.seen for k in self.asked() if k["id"] not in out)
 
     def may_review(self, k):
-        """確かめの記録を残してよいか: 原本が期待する文と同じで、その件の変更が、起票の後に本当に入っている。"""
-        out = self.waiting(self.version + 1)
-        return k["id"] not in out and self.same(self.src, out) and all((k["id"], c) in self.entered for c in k["lines"])
+        """確かめの記録を残してよいか: 原本が期待する文（その件は、入れる版が後でも入れた形で見る）と同じで、その件の変更が、起票の後に本当に入っている。"""
+        out = self.waiting(self.version + 1) - {k["id"]}
+        return self.same(self.src, out) and all((k["id"], c) in self.entered for c in k["lines"])
 
     # ---- 原本と台帳を書く
     def files(self, src=None, extra=()):
@@ -273,12 +280,21 @@ class Story:
         was, now = ({self.shown(c, x) for c, at in self.cells.items() if at == self.cells[cell]} - {None} for x in (self.src, src))
         return self.shown(cell) != self.shown(cell, src) and bool({self.shown(cell), self.shown(cell, src)} & (was ^ now))
 
-    def merge(self, src):
-        """反映の変更が main に入った。文が変わった升に触る効く件は、反映した件になる。"""
+    def arrive(self, src, early=()):
+        """原本が src になると入る物を、反映した物に足す。升の文が、その件の後の文か、その後に承認した件の後の文（2 件を 1 つの依頼で入れた形）に変われば、入る。承認の前に入れる件は early。
+        やめられている件は、その件の後の文そのものが入ったときに入る（履歴に残る事実なので、後でまた効いたときに使える）。"""
         # 消す件は、差し引き 0 で残っていた前の文が、後の依頼で無くなったときに入る
         rows = lambda x, at: {self.shown(c, x) for c, y in self.cells.items() if y == at}   # noqa: E731
-        gone = {c for k in self.asked() for c, (a, b) in k["lines"].items() if b is None and a in rows(self.src, self.cells[c]) - rows(src, self.cells[c])}
-        self.entered |= {(k["id"], cell) for k in self.asked() for cell in k["lines"] if cell in gone or self.moved(cell, src)}
+        come = [*self.asked(), *early]
+        gone = {c for k in come for c, (a, b) in k["lines"].items() if b is None and a in rows(self.src, self.cells[c]) - rows(src, self.cells[c])}
+        self.entered |= {(k["id"], cell) for n, k in enumerate(come) for cell in k["lines"] if cell in gone or self.moved(cell, src) and (
+            not self.there(cell, src) or self.shown(cell, src) in {x["lines"][cell][1] for x in come[n:] if cell in x["lines"]})}
+        alive = {k["id"] for k in self.effective()}
+        self.entered |= {(k["id"], c) for k in self.order if k["id"] not in alive for c, (_, b) in k["lines"].items() if self.moved(c, src) and self.shown(c, src) == b}
+
+    def merge(self, src):
+        """反映の変更が main に入った。"""
+        self.arrive(src)
         self.src = dict(src)
         self.commit()
 

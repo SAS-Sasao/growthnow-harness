@@ -18,7 +18,7 @@ color: orange
 
 ## 書くもの
 - `Dockerfile`・`docker/`・`compose.yaml`・`.devcontainer/`
-- アプリの依存の定義と lock: `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`（`src/` の下の画面のものを含む）。ほかの担当は書けない。`uv add`・`npm install <名前>` で版を固定して足し、lock も一緒に残す。画面の単体の試験の走らせ方（`package.json` の `scripts` の `test`）と集め方の設定（`vitest.config.*`・`vitest.workspace.*`・`jest.config.*`）も書く（`vite.config.*` には試験の設定を書かない）。技術スタックに無いライブラリは足さず、理由を返す。`pyproject.toml` は依存のほかの所（テストの設定など）を変えない
+- アプリの依存の定義と lock: `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`（`src/` の下の画面のものを含む）。ほかの担当は書けない。`uv add`・`npm install <名前>` で版を固定して足し、lock も一緒に残す。画面の単体の試験の走らせ方（`package.json` の `scripts` の `test`）と集め方の設定（`vitest.config.*`・`vitest.workspace.*`・`jest.config.*`）も書く（`vite.config.*` には試験の設定を書かない。`test`・`test:*` は `&&` でつなぎ、`-t`・`--changed` などの絞る指定を入れない）。技術スタックに無いライブラリは足さず、理由を返す。`pyproject.toml` は依存のほかの所（テストの設定など）を変えない
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 

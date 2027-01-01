@@ -145,7 +145,7 @@ jobs:
           npm run typecheck
           npm run build
       - name: 画面の単体の試験
-        run: python3 tools/web_tests.py   # 通った後に、写しの試験を落として、全部のファイルが本当に走ったかも見る
+        run: python3 tools/web_tests.py   # 通った後に、道具の結果の記録で、全部のファイルが走って通ったかも見る
 
   test:
     needs: [plan, tools, app, web]

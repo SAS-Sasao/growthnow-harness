@@ -657,7 +657,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>道具の試験（<code class="nw">tools</code>。全部のときは 6 組に分かれる）</li>
 <li>案件のテスト（<code class="nw">app</code>）。PostgreSQL 17 を立て、<code class="nw">db/schema.sql</code> を流す</li>
-<li>画面のプログラムの型の確かめと組み立て（<code class="nw">web</code>。Node 24）と、画面の単体の試験（<code class="nw">tools/web_tests.py</code>。<code class="nw">npm test</code> が通り、全部の試験のファイルが本当に走ったときだけ合格する）。<code class="nw">src/web/package.json</code> の <code class="nw">typecheck</code> と <code class="nw">build</code>（試験があれば <code class="nw">test</code> も）、<code class="nw">src/web/package-lock.json</code> が要る。画面の無い案件では、何もせずに合格する。画面の単体の試験が 1 本も無いときは「まだ無い」と出す</li>
+<li>画面のプログラムの型の確かめと組み立て（<code class="nw">web</code>。Node 24）と、画面の単体の試験（<code class="nw">tools/web_tests.py</code>。<code class="nw">npm test</code> が通り、全部の試験のファイルが走って通ったと道具の記録にあるときだけ合格する。試験を絞る指定と、<code class="nw">;</code>・<code class="nw">|</code> など前の失敗を隠すつなぎ方は不合格になる）。<code class="nw">src/web/package.json</code> の <code class="nw">typecheck</code> と <code class="nw">build</code>（試験があれば <code class="nw">test</code> も）、<code class="nw">src/web/package-lock.json</code> が要る。画面の無い案件では、何もせずに合格する。画面の単体の試験が 1 本も無いときは「まだ無い」と出す</li>
 <li>まとめ（<code class="nw">test</code>）。組ごとの結果・時間・時間切れは、実行の頁の要約に出る</li>
 </ul>
 <div class="tbl stack">

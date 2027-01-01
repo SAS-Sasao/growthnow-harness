@@ -213,3 +213,8 @@ items:
   - {id: SD-UT-123, what: 文字として読めない原本・読めない仕様・読めない同期の記録は、無い物と見ずに止まる（終了コード 2）}
   - {id: SD-UT-124, what: moved は、比べる元の定義に誤りがあれば、同梱の定義に落ちずに止まる（終了コード 2）}
   - {id: SD-UT-125, what: 技術スタックの番号の形でない行, case: {set: {components.0.stack: [Java]}}, finds: [[S2, components.api.stack]], says: TS-01}
+  - {id: SD-UT-126, what: 起きたことの確かめ方は、応答（url と expect）か終了コード（exit）のどちらか, case: {set: {components.0.alive: {url: /health, exit: 0}}}, finds: [[S2, components.api.alive]]}
+  - {id: SD-UT-127, what: 画面の置き場所に、共通の部品の置き場所が無い, case: {set: {components.0.absent: null, components.0.screens: {internal: apps/api/src/main/internal}}}, finds: [[S2, components.api.screens.shared]]}
+  - {id: SD-UT-128, what: 待つ秒が 0・依存を変える命令が空, case: {set: {components.0.timeout: 0, components.0.dependency_commands: [" "]}}, finds: [[S2, components.api.timeout], [S2, components.api.dependency_commands]]}
+  - {id: SD-UT-129, what: 守りが読む側は、知らない形の版・無い同梱の部品・文字として読めない JSON・先の無いリンクの原本を、同梱の定義に落ちずに止める}
+  - {id: SD-UT-130, what: "始まりの無い } は書けない書き方"}

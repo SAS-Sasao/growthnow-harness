@@ -193,6 +193,24 @@ def test_SD_UT_102_守りの読み手は同梱の定義に落ちずに止まる(
     assert read(root, "src/app/a.py").startswith("読めた False")
 
 
+def test_SD_UT_129_読めない写しと原本で止まる(tmp_path):
+    root = project(tmp_path)
+    made = json.loads((root / JSON).read_text(encoding="utf-8"))
+    for data, says in (({**made, "schema": 2}, "同期"), ({**made, "components": [{"id": "w", "bundle": "no-such"}]}, "no-such")):
+        (root / JSON).write_text(json.dumps(data), encoding="utf-8")
+        assert read(root).startswith("止めた") and says in read(root)
+    (root / JSON).write_bytes(b"\xff")
+    assert read(root).startswith("止めた")
+    (root / JSON).unlink()
+    (root / DEF).unlink()
+    (root / DEF).symlink_to("no-such.yaml")
+    assert read(root).startswith("止めた")
+
+
+def test_SD_UT_130_始まりの無い閉じ():
+    assert "閉じて" in (mod("definition").glob_error("a}/b") or "")
+
+
 def test_SD_UT_103_原本の名前の書き間違い(tmp_path):
     root = project(tmp_path, own=False)
     put(root, {DEF.replace(".yaml", ".yml"): "schema: 1\n"})

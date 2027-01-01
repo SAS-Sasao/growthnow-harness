@@ -4,6 +4,7 @@ import os
 import pathlib
 import re
 import subprocess
+import symtable
 import sys
 import zipfile
 
@@ -223,27 +224,95 @@ def test_使い回す字と塗りは_成果物を作った後も_作り直した
         assert repr(wbs_sheet._fill(key)) == repr(wbs_sheet._fill.__wrapped__(key)), key
 
 
-# 広く受け止めてよい所（ファイル → その文の始まり）。作る物の中身に関わらないか、親の処理だけが通る
+TOOLS = pathlib.Path(render.__file__).parent
+
+
+def reached() -> list[str]:
+    """tools/render.py から読み込みでたどれる道具（関数の中の import を含む）。名前を並べて持つと、後から足した道具が漏れる。"""
+    have = {p.stem: p for p in TOOLS.glob("*.py")}
+    seen, todo = set(), ["render"]
+    while todo:
+        n = todo.pop()
+        if n in seen:
+            continue
+        seen.add(n)
+        for x in ast.walk(ast.parse(have[n].read_text(encoding="utf-8"))):
+            names = [a.name for a in x.names] if isinstance(x, ast.Import) else [x.module or ""] if isinstance(x, ast.ImportFrom) else []
+            todo += [m for m in (m.split(".")[0] for m in names) if m in have]
+    return sorted(f"{n}.py" for n in seen)
+
+
+# 広く受け止めてよい所（ファイル → その文の始まり）。作る物の中身に関わらないか、親の処理だけが通るか、失敗が安全な側に倒れる
 SWALLOW = {
+    "book_pool.py": ["_follow(parent)"],   # 冊の中の失敗は全部受けて、親へ渡す
     "cloud_figure.py": ["import line_breaks"],
-    "render.py": ["m_ = OB_.model(", "here = posixpath.dirname(name)"],
+    "deliverable_paths.py": ["cat = yaml.safe_load(", "catalog = load_catalog("],   # 置き場所の一覧（親の処理）
+    "design_trace.py": ["import data_std"],   # 設計の点検（tools/spec_check.py）だけが通る
+    "doc_import.py": ["if path.suffix == '.pptx':", "import render_slides"],   # 取り込みの命令だけが通る
+    "import_base.py": ["if path.suffix == '.html':"],   # 記録が読めなければ、スライドを作り直す側になる
+    "intake.py": ["import render", "return names.prose("],   # 取り込みの案を出す命令だけが通る
+    "kickoff.py": ["got = gh_rest.api(", "from openpyxl import load_workbook"],   # リポジトリの公開の範囲と、出す前の確かめの命令
+    "office_export.py": ["r = _run(", "with pymupdf.open(pdf)"],   # 本物の Office で測るとき（1 本で回す）
+    "render.py": ["m_ = OB_.model(", "here = posixpath.dirname(name)"],   # 親の処理だけが通る
+    "render_forms.py": ["if form.get('kind') == 'docx':"],   # 様式の点検
     "render_slides.py": ["ast = shp.auto_shape_type"],
+    "review_sheet.py": ["wb = load_workbook(path, read_only=True"],   # 落とした台帳を読む命令
+    "spec_check.py": ["import openpyxl", "cat = render_forms.load_catalog(", "doc = Parser()"],   # 点検の命令
+    "wbs_phases.py": ["levels = WP.scenario_levels(", "kk = scenario_kind(root)", "for rel in changed:", "for rel, data in orig.items():"],   # 計画の命令
 }
 
 
-@pytest.mark.parametrize("tool", ["cloud_figure.py", "design_books.py", "diagrams.py", "render.py", "render_slides.py", "state_fig.py"])
+def test_調べる道具は_成果物を作る道具から読み込みでたどる():
+    got = reached()
+    assert {"cloud_figure.py", "design_books.py", "diagrams.py", "func_design.py", "line_breaks.py", "org_layout.py", "origins.py",
+            "render.py", "render_forms.py", "render_slides.py", "state_fig.py", "system_flow.py"} <= set(got)
+    assert set(SWALLOW) <= set(got)
+
+
+@pytest.mark.parametrize("tool", reached())
 def test_図とスライドを作る所は_メモリー不足を受け止めて先へ進まない(tool):
     """広い except が受け止めると、図や画像の欠けた成果物ができ、1 本でのやり直しにもならない。"""
-    path = pathlib.Path(render.__file__).with_name(tool)
-    left = []
-    for n in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+    left, used = [], set()
+    for n in ast.walk(ast.parse((TOOLS / tool).read_text(encoding="utf-8"))):
         for k, h in enumerate(getattr(n, "handlers", [])):
             wide = h.type is None or {"Exception", "BaseException"} & {x.id for x in ast.walk(h.type) if isinstance(x, ast.Name)}
             passed = any(isinstance(b.type, ast.Name) and b.type.id == "MemoryError" and isinstance(b.body[0], ast.Raise) for b in n.handlers[:k])
-            first = ast.unparse(n.body[0])
-            if wide and not passed and not first.startswith(tuple(SWALLOW.get(tool, ()))):
-                left.append((h.lineno, first[:60]))
+            if wide and not passed:
+                first = ast.unparse(n.body[0])
+                ok = [s for s in SWALLOW.get(tool, ()) if first.startswith(s)]
+                used.update(ok)
+                if not ok:
+                    left.append((h.lineno, first[:60]))
     assert left == []
+    assert used == set(SWALLOW.get(tool, ())), "当たる所の無い行が SWALLOW に残っている"
+
+
+def test_冊を作る関数は_外の一覧に足さない():
+    """別の処理で回るので、render の一覧に足した物は黙って消える（1 本のときは残るので、中身を比べても、足す所を通る原本が要る）。
+    main の取り込みで、繰り返しの中に足す行が増えても、ここで止まる。渡した先の関数が書き足す形は、上の中身を比べる試験が見る。"""
+    src = (TOOLS / "render.py").read_text(encoding="utf-8")
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "render")
+    book = next(n for n in fn.body if isinstance(n, ast.FunctionDef) and n.name == "book")
+    scope = next(c for c in symtable.symtable(src, "render.py", "exec").get_children() if c.get_name() == "render")
+    outer = set(next(c for c in scope.get_children() if c.get_name() == "book").get_frees())
+    assert {"srcs", "no_meta", "views"} <= outer
+    grow = {"append", "extend", "update", "add", "setdefault", "pop", "clear", "remove", "insert", "discard", "sort", "reverse", "popitem"}
+
+    def base(e):
+        while isinstance(e, (ast.Attribute, ast.Subscript)):
+            e = e.value
+        return e.id if isinstance(e, ast.Name) else None
+    wrote = []
+    for n in ast.walk(book):
+        if isinstance(n, (ast.Global, ast.Nonlocal)):
+            wrote.append((n.lineno, n.names))
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr in grow and base(n.func.value) in outer:
+            wrote.append((n.lineno, ast.unparse(n)[:60]))
+        elif isinstance(n, (ast.Assign, ast.AugAssign, ast.Delete)):
+            for t in getattr(n, "targets", None) or [n.target]:
+                if base(t) in outer:
+                    wrote.append((n.lineno, ast.unparse(n)[:60]))
+    assert wrote == []
 
 
 @needs_fork

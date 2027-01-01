@@ -116,8 +116,10 @@ def test_見本と同じ並びと文字になる(sample):
 def test_区切りと同じ日のフェーズの終わりは出さず_消えた作業は_0_件でも出す(two):
     """区切りと作業が同じ日に動いた案件では、フェーズの終わりの行が無い。"""
     at = next(i for i, x in enumerate(MOCK) if x.startswith("|日程 5|"))
+    rest = MOCK[at + 4:]                                # 2 頁目の頭の題の後
+    rest.insert(next(i for i, x in enumerate(rest) if x.startswith("体制|")), MOCK[0])     # 行が少ないので、費用の節まで 1 頁目に入る
     assert lines(two[1]["2.第 2 版の差"]) == [*MOCK[:at], "|日程 5|延びた作業|—|2 件|設計 1 件・実装 1 件。いちばん長い延びは 15 営業日。設計する画面と機能が増えた",
-                                          "|日程 6|消えた作業|—|0 件|変わらない", *MOCK[at + 3:]]
+                                          "|日程 6|消えた作業|—|0 件|変わらない", *rest]
 
 
 def test_前の版が無い案には_作業の動きの行を出さない(two, tmp_path):
@@ -144,11 +146,11 @@ def test_表紙と一覧の体裁も_見本と同じ(two):
 
 
 def test_差の_1_枚は_A4_横の_2_頁に入り_節の途中で分かれない(sample, two):
-    for wb, last in ((sample[1], "日程 7"), (two[1], "日程 6")):
+    for wb, last, head in ((sample[1], "日程 7", "費用（単位：千円）"), (two[1], "合計", "体制")):
         ws = wb["2.第 2 版の差"]
         (b,) = ws.row_breaks.brk
-        assert ws.cell(b.id, 2).value == last                     # 見本と同じ所（日程の後）で改頁する
-        assert [flat(ws.cell(b.id + i, 1).value) for i in (1, 2)] == ["計画の見直し 第 2 版", "費用（単位：千円）"]
+        assert ws.cell(b.id, 2).value == last                     # 見本は日程の後で改頁する
+        assert [flat(ws.cell(b.id + i, 1).value) for i in (1, 2)] == ["計画の見直し 第 2 版", head]
     ws = sample[1]["2.第 2 版の差"]
     assert ws.page_setup.orientation == "landscape" and ws.page_setup.fitToWidth == 1 and str(ws.page_setup.paperSize) in ("9", "None")
 

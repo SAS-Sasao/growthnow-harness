@@ -448,7 +448,9 @@ def test_SD_UT_157_分け直しで見落とさない(tmp_path):
         return [x.split("\t") for x in run(root, "moved", "--base", "HEAD").stdout.splitlines()]
 
     assert rows({}) == []
-    assert rows({"components.0.files.control": None, "components.0.files.other.1": {"glob": control, "reason": "設定"}})[0] == [control, "api control", "api other"]
+    assert rows({"components.0.files.control": None, "components.0.files.other.1": {"glob": control, "reason": "設定"}}) == [
+        [control, "api control", "api other"], ["（定義）api の control", control, "-"], ["（定義）api の other", "apps/api/README.md", f"apps/api/README.md {control}"]]
+    assert rows({"components.0.files.generated": [{"glob": "apps/api/gen/**", "reason": "道具"}]}) == [["（定義）api の generated", "-", "apps/api/gen/**"]]
     assert rows({"components.0.roots.1": "b", "components.0.files.test.2": "!**/New*"}) == [
         ["（定義）api の根", "apps/api", "apps/api b"],
         ["（定義）api の test", "apps/api/src/test/java/** !**/*DetailTest.java", "apps/api/src/test/java/** !**/*DetailTest.java !**/New*"]]
@@ -459,6 +461,28 @@ def test_SD_UT_157_分け直しで見落とさない(tmp_path):
     put(root, {old: None, "apps/api/src/main/app/Credit.java": None})
     assert rows({"components.0.files.internal.1": "apps/api/detail/**"})[0] == [old, "api test", "消えた"]      # 実装が消えるのは普通なので言わない
     put(root, here)
+
+
+def test_SD_UT_171_同梱の部品の空のfiles():
+    text = "schema: 1\ncomponents:\n  - {id: web, bundle: react-web, stack: [TS-01], files: }\n"
+    assert [f.where for f in mod("stack").read_text(text, "定義")[1]] == ["components.web.files"]
+
+
+def test_SD_UT_172_元の版の同梱の定義(tmp_path):
+    bundle = "tools/stacks/python-react/build-definition.json"
+    old = json.loads((ROOT / bundle).read_text(encoding="utf-8"))
+    old["components"][1]["files"]["source"] = ["src/web/**"]
+    own = {"schema": 1, "components": [{"id": "web", "bundle": "react-web", "stack": ["TS-01"]}]}
+    for name, definition in (("none", None), ("own", own)):
+        root = project(tmp_path / name, {"files": {bundle: json.dumps(old), "src/web/a.scss": ""}}, own=False)
+        if definition:
+            put(root, {DEF: yaml.safe_dump(definition)})
+            assert run(root, "compile").returncode == 0
+        commit(root)
+        got = [x.split("\t") for x in run(root, "moved", "--base", "HEAD").stdout.splitlines()]
+        who = "web" if definition else "react-web"
+        assert got[0] == ["src/web/a.scss", f"{who} source", f"{who} -"]
+        assert [x[0] for x in got[1:]] == (["（定義）web の source"] if definition else [])
 
 
 def test_SD_UT_155_実行の印(tmp_path):

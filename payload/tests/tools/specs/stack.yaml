@@ -162,11 +162,11 @@ items:
   - {id: SD-UT-75, what: 確定の一覧の、定義に無い部品・形の違う行, case: {files: {docs/00-project/test-locks/a.json: '{"files": {}, "uts": [{"id": "UT-001", "component": "apy"}]}', docs/00-project/test-locks/b.json: '{"files": {}, "uts": ["UT-001"]}'}}, finds: [[S8, docs/00-project/test-locks/a.json], [S8, docs/00-project/test-locks/b.json]]}
   - {id: SD-UT-76, what: 求める UT は、確定の一覧に載った物だけ（仕様をまとめて凍結しても、まだ作っていない機能の分は求めない）, case: {files: {specs/unit/a.yaml: "items: [{id: UT-001}, {id: UT-002}, {id: UT-003}]", docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "UT-001", "component": "api"}]}'}}, finds: [], wanted: {api: [UT-001]}}
   # ---- まだ無い
-  - {id: SD-UT-80, what: 部品のフォルダがまだ無いときも、落ちずに「まだ無い」と言う, case: {files: {apps/api/pom.xml: null, apps/api/src/main/app/Credit.java: null, apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {api: apps/api}}
+  - {id: SD-UT-80, what: 部品のフォルダがまだ無いときも、落ちずに「まだ無い」と言う, case: {files: {apps/api/pom.xml: null, apps/api/src/main/app/Credit.java: null, apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {api: apps/api}, unseen: []}
   - {id: SD-UT-81, what: 実装だけがあり試験も確定も無い, case: {files: {apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {api: 実装は 1 件}}
   - {id: SD-UT-82, what: 試験が 1 件でもあれば「まだ無い」でない, case: {}, finds: [], pending: {}}
   - {id: SD-UT-83, what: 試験のファイルを消しても、確定の一覧に残っていれば「まだ無い」でない, case: {files: {apps/api/src/test/java/app/CreditTest.java: null, docs/00-project/test-locks/credit.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}}'}}, finds: [], pending: {}}
-  - {id: SD-UT-84, what: 契約の試験を持たない部品は「まだ無い」と言わない（これからも無い）, case: {set: {components.0.files.test: null, components.0.entry.test: null, components.0.results: null, components.0.red: null, components.0.absent.test: 単体の道具が無い}, files: {apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {}}
+  - {id: SD-UT-84, what: 契約の試験を持たない部品は「まだ無い」と言わない（これからも無い）, case: {set: {components.0.files.test: null, components.0.entry.test: null, components.0.results: null, components.0.red: null, components.0.absent.test: 単体の道具が無い}, files: {apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {}, unseen: []}
   # ---- 想定した技術（設計の試しで動かした 5 つの定義と同じ形）
   - id: SD-UT-90
     what: 試験を実装の隣に置く（Go）
@@ -309,14 +309,17 @@ items:
       - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {sauce: ["src/web/a"]}}}, finds: [components.web.files.sauce]}
       - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], roots: [src/web]}}, finds: [components.web.roots]}
       - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: [a]}}, finds: [components.web.files]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: src/web/a}}}, finds: [components.web.files.source]}
+      - {set: {components.1: {id: web, bundle: vue-web, stack: [TS-01], files: {source: [x/a]}}}, finds: [components.web.bundle]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {generated: [{glob: src/web/g, from: [a], command: script/gn/web/g}, {glob: "!src/web/g", from: [a], command: script/gn/web/g}]}}}, finds: [components.web.files.generated]}
   - id: SD-UT-138
     what: 直下の汎用版のファイルと汎用版の試験の設定は、* や ? のある glob では部品の物にならない。名前で指したときだけなる
     definition: {components: [{id: app, roots: ["."], files: {source: ["**"], test: ["**/*_test.go"], depends: ["{pyproject,x}.toml"]}}]}
     place: {CLAUDE.md: app -, project.yaml: app -, .mcp.json: app -, compose.yaml: app -, .env.example: app -, tests/conftest.py: app -, pyproject.toml: app depends, main.go: app source, sub/project.yaml: app source, tests/a.go: app source}
   - id: SD-UT-139
     what: 根がフォルダの部品の、直下への広い glob でも同じ
-    definition: {components: [{id: app, roots: [apps/api], files: {source: ["*.yaml", "*.md", "?NOTICE"], depends: [go.work, README.md]}}]}
-    place: {project.yaml: "- -", CLAUDE.md: "- -", other.yaml: app source, go.work: app depends, README.md: app depends}
+    definition: {components: [{id: app, roots: [apps/api], files: {source: ["*.yaml", "*.md", "?NOTICE"], depends: [go.work, README.md, NOTES.md, "!N*"]}}]}
+    place: {NOTES.md: "- -", project.yaml: "- -", CLAUDE.md: "- -", other.yaml: app source, go.work: app depends, README.md: app depends}
   - {id: SD-UT-140, what: 汎用版が配ったファイル（同期の記録にある物）は、部品の根の下でどの分類に当たらなくても止めない。記録に無い物は止める, case: {set: {components.0.roots: [apps/api, tests]}, files: {.harness/lock.yaml: "files: {tests/conftest.py: x, tests/shared.txt: x}", tests/conftest.py: a, tests/shared.txt: a, tests/mine.txt: a}}, finds: [[S3, tests/mine.txt]]}
   - id: SD-UT-141
     what: 同梱の部品に足した glob で、同梱に無い種類のファイルを分けられる。同梱の分類と重なれば、実装（source）とでも止める
@@ -324,6 +327,7 @@ items:
       set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: ["src/web/**/*.scss", "src/web/package.json"], control: [src/web/.browserslist], other: [{glob: "src/web/x/**", reason: 見本}]}}}
       files: {src/web/a.scss: a, src/web/.browserslist: a, src/web/x/a.tsx: a, src/web/x/readme.txt: a, src/web/package.json: "{}", src/web/b.mp4: a}
     finds: [[S5, src/web/x/a.tsx], [S5, src/web/package.json], [S3, src/web/b.mp4]]
+    says: files で足せる
   - {id: SD-UT-142, what: 確定した試験が、定義の変更で実装の担当の分類や分類の外になったら止める。シナリオの手順と試験の走り方のファイルは確定の対象のまま, case: {files: {apps/api/src/test/java/app/ADetailTest.java: a, tests/steps/o/test_s.py: a, docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/ADetailTest.java": "0", "apps/api/src/main/app/Credit.java": "0", "apps/api/src/test/java/app/CreditTest.java": "0", "apps/api/src/test/resources/junit-platform.properties": "0", "tests/steps/o/test_s.py": "0", "tests/conftest.py": "0", "apps/api/gone.txt": "0"}}'}}, finds: [[S8, apps/api/src/test/java/app/ADetailTest.java], [S8, apps/api/src/main/app/Credit.java], [S8, apps/api/gone.txt]], says: 確定の対象でない}
   - {id: SD-UT-143, what: 確定の一覧にある UT の番号が、確定したファイルのどれにも無い, case: {files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "UT-001", "component": "api"}, {"id": "UT-777", "component": "api"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: UT-777}
   - {id: SD-UT-144, what: 確定したファイルの中の UT が、どの一覧の uts にも無い（載せ忘れ）。注記の中の番号は数えない, case: {files: {apps/api/src/test/java/app/BTest.java: "// UT-003 と同じ条件\nvoid UT_002() {}", docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0", "apps/api/src/test/java/app/BTest.java": "0"}, "uts": [{"id": "UT-001", "component": "api"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: UT-002}
@@ -361,3 +365,18 @@ items:
   - {id: SD-UT-160, what: 先の版で欄を足しても、今の定義が誤りにならない決まり（後から足す欄は任意だけ）と、部品の名前を変えない決まりが、手引きの「後で変えるとき」にある}
   - {id: SD-UT-161, what: 確定の対象の場所（シナリオの手順）を根に書いて、実装や細部の試験にはできない, case: {set: {components.0.roots: [apps/api, tests/steps], components.0.files.source: ["apps/api/src/main/**", "tests/steps/**"], components.0.files.test: ["apps/api/src/test/java/**", "!**/*DetailTest.java", "tests/steps/ok/**"]}, files: {tests/steps/o/a.java: a, tests/steps/ok/b.java: a}}, finds: [[S5, tests/steps/o/a.java]], says: 確定の対象}
   - {id: SD-UT-162, what: 確定した試験が別の分類に移っても、「まだ無い・確定もしていない」とは言わない, case: {set: {components.0.files.test: ["apps/api/src/test/java/**", "!**/Credit*", "!**/*DetailTest.java"], components.0.files.other: [{glob: "**/CreditTest.java", reason: x}, {glob: apps/api/README.md, reason: 説明だけ}]}, files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}}'}}, finds: [[S8, apps/api/src/test/java/app/CreditTest.java]], pending: {}}
+  - {id: SD-UT-163, what: 汎用版の試験の設定は、同期の記録が無い案件でも、部品の中と外のどちらにあっても言わない, case: {set: {components.0.roots: [apps/api, tests]}, files: {conftest.py: a, __init__.py: a, tests/conftest.py: a, tests/__init__.py: a}}, finds: []}
+  - {id: SD-UT-164, what: 実装らしいファイルの知らせは、同期の記録が無いときの道具の場所・適合の例だけのフォルダ・試験だけにある拡張子・データの拡張子では出さない, case: {files: {.github/a.java: a, tools/a.java: a, script/gn/api/conform/a.java: a, apps/api/src/test/java/app/K.kt: a, docker/b.kt: a, apps/api/src/main/a.yaml: a, specs/a.yaml: a}}, finds: []}
+  - {id: SD-UT-165, what: 同期の記録があれば、道具の場所に案件が足した実装らしいファイルも知らせる。汎用版が配った物は言わない, case: {files: {.harness/lock.yaml: "files: {.claude/a.java: x}", .claude/a.java: a, .github/a.java: a}}, finds: [[S4, .github]], levels: [notice]}
+  - {id: SD-UT-166, what: 確定の一覧の部品が定義に無い, case: {files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "UT-001", "component": "apy"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: component が定義に無い}
+  - {id: SD-UT-167, what: 確定の一覧の UT の番号の形が違う, case: {files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "IT-001", "component": "api"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: component が定義に無い, locked: {a: []}}
+  - {id: SD-UT-168, what: 確定の一覧の uts が並びでない, case: {files: {docs/00-project/test-locks/a.json: '{"files": {}, "uts": 5}'}}, finds: [[S8, docs/00-project/test-locks/a.json]]}
+  - {id: SD-UT-169, what: 理由（absent）が要らない定義と、依存だけを持つ部品, case: {set: {components.0.absent: null, components.0.screens: {shared: apps/api/src/main/shared}, components.1: {id: b, stack: [TS-01], roots: [b], files: {depends: [b/x]}, absent: {setup: x, build: x, test: x, lint: x, start: x, env: x, dependency_commands: x, screens: x}}}, files: {b/x: a}}, finds: [], unseen: []}
+  - id: SD-UT-170
+    what: schema は整数の番号だけ
+    edits:
+      - {set: {schema: true}, finds: [schema]}
+      - {set: {schema: "1"}, finds: [schema]}
+      - {set: {schema: 0}, finds: [schema]}
+  - {id: SD-UT-171, what: 同梱の部品の files が空（値を書き忘れた）}
+  - {id: SD-UT-172, what: moved は、比べる元の版の同梱の定義で分ける（同期で同梱の定義が変わった差も出す）}

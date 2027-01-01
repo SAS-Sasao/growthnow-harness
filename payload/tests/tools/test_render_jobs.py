@@ -262,10 +262,9 @@ def reached() -> list[str]:
     return sorted(f"{n}.py" for n in seen)
 
 
-# 広く受け止めてよい所（ファイル → その文の始まり）。作る物の中身に関わらないか、親の処理だけが通るか、失敗が安全な側に倒れる
+# 広く受け止めてよい所（ファイル → その文の始まり）。作る物の中身に関わらないか、render が通らないか、失敗が作り直しの側に倒れる
 SWALLOW = {
     "book_pool.py": ["_follow(parent)"],   # 冊の中の失敗は全部受けて、親へ渡す
-    "cloud_figure.py": ["import line_breaks"],
     "deliverable_paths.py": ["cat = yaml.safe_load(", "catalog = load_catalog("],   # 置き場所の一覧（親の処理）
     "design_trace.py": ["import data_std"],   # 設計の点検（tools/spec_check.py）だけが通る
     "doc_import.py": ["if path.suffix == '.pptx':", "import render_slides"],   # 取り込みの命令だけが通る
@@ -276,7 +275,7 @@ SWALLOW = {
     "render.py": ["m_ = OB_.model(", "here = posixpath.dirname(name)"],   # 親の処理だけが通る
     "render_forms.py": ["if form.get('kind') == 'docx':"],   # 様式の点検
     "render_slides.py": ["ast = shp.auto_shape_type"],
-    "review_sheet.py": ["wb = load_workbook(path, read_only=True"],   # 落とした台帳を読む命令
+    "review_sheet.py": ["wb = load_workbook(path, read_only=True"],   # 台帳を読む（render では親の処理。読めない雛形は前のまま残る）
     "spec_check.py": ["import openpyxl", "cat = render_forms.load_catalog(", "doc = Parser()"],   # 点検の命令
     "wbs_phases.py": ["levels = WP.scenario_levels(", "kk = scenario_kind(root)", "for rel in changed:", "for rel, data in orig.items():"],   # 計画の命令
 }

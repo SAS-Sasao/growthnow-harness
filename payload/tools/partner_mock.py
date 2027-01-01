@@ -9,8 +9,8 @@
 書いてあるかは、1 つに決まる書き方だけを決まっていると読む（候補が 2 つ・未定・仮と書いた物は決まっていない）。
 
   uv run python tools/partner_mock.py plan             # IF ごとの模擬の種類と、観点ごとに起こすこと（書かない）
-  uv run python tools/partner_mock.py write            # tests/external/mocks/ に書く（compose.yaml・WireMock の対応・見本のファイル）
-  docker compose -f tests/external/mocks/compose.yaml up -d
+  uv run python tools/partner_mock.py write            # tests/external/mocks/ に見本と WireMock の対応、docker/partner-mock/ に compose.yaml を書く
+  docker compose -f docker/partner-mock/compose.yaml up -d
   EXTERNAL_IF_MODE=mock uv run pytest tests/external    # 模擬の相手で外部結合のテストを回す
 
 模擬の種類（外部 IF の方式から決める）:
@@ -26,6 +26,7 @@ import argparse
 import csv
 import io
 import json
+import os
 import pathlib
 import re
 import sys
@@ -35,18 +36,10 @@ import level_cover as LC  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 
 OUT = "tests/external/mocks"
-# 像は版の名前と digest で固定する（同じ物で何度でも回せるように）。digest が今も取れることと更新の時期は、2027-01-02 に registry の API と GitHub で確かめた（像は取っていない）
-IMAGES = {
-    "wiremock": "wiremock/wiremock:3.13.3@sha256:69813a9bda7dc3b9761d009a93bc7ea1cd716d148eb0616572faba9b6cc079a3",
-    "sftp": "atmoz/sftp@sha256:cf3fbb95fb4577657af5962164a3dc020df68d56ad416014f5b9fafdec62dbb3",
-    "toxiproxy": "ghcr.io/shopify/toxiproxy:2.13.0@sha256:5d3dae09bc185dcc5ff6cf43abf6062a4a720aff0c4306a471e773acdcd107aa",
-}
-# 道具ごとのライセンスと最後の更新（更新が止まった物は既定にしない。1 年を超えて止まっていれば代わりを比べ直す）
-TOOLS = {
-    "wiremock": {"license": "Apache-2.0", "last_update": "2026-12-15（3.13.3 の公開）。リポジトリの最後の push 2026-12-28", "checked": "2027-01-02"},
-    "sftp": {"license": "MIT", "last_update": "2026-12-09（Debian trixie に上げた）。その前は 2024-09-14 で、2 年あまり止まっていた。固定した像は 2026-12-23 の版で、付いているタグが無い", "checked": "2027-01-02"},
-    "toxiproxy": {"license": "MIT", "last_update": "2026-10-14（2.13.0 の公開）。リポジトリの最後の push 2026-12-29", "checked": "2027-01-02"},
-}
+COMPOSE = "docker/partner-mock/compose.yaml"   # 人がいない間の守り（.claude/hooks/_unattended.py）が docker compose に認める置き場
+# 像の版（digest）・ライセンス・最後の更新
+TOOLS = yaml.safe_load((pathlib.Path(__file__).resolve().parents[1] / "templates/standards/partner-mock-images.yaml").read_text(encoding="utf-8"))["items"]
+IMAGES = {k: v["image"] for k, v in TOOLS.items()}
 SFTP_USER = "partner"
 PORT_BASE = 20001
 TIMEOUT_MS = 60000   # 時間切れの見本（こちらの待ちの上限より長くする。待ちの上限は案件の方式設計で決める）
@@ -352,7 +345,7 @@ def assumed_line(plans: list[dict]) -> str:
 def _readme(plans: list[dict]) -> str:
     lines = ["# 外部結合の相手の模擬", "",
              "`tools/partner_mock.py write` が外部 IF の原本（interfaces.yaml）から作った。手で直さず、原本を直して作り直す。", "",
-             "```bash", "docker compose -f tests/external/mocks/compose.yaml up -d",
+             "```bash", f"docker compose -f {COMPOSE} up -d",
              "EXTERNAL_IF_MODE=mock uv run pytest tests/external   # 模擬の相手で回す", "```", "",
              "回した結果は、外部結合テストの原本（external-tests.yaml）のパターンの `ran` に `{with: 模擬, date: 回した日, result: 合格}` で残す。"
              "模擬で通っても本物の相手で確かめたことにはならない。本物の相手でまだのパターンは `tools/level_cover.py --counts` の未実施に出る。", "",
@@ -384,8 +377,11 @@ def _clean(out: pathlib.Path, keep: set[str]) -> None:
                 f.parent.rmdir()
 
 
-def write(out: pathlib.Path, items: list[dict]) -> list[dict]:
+def write(out: pathlib.Path, items: list[dict], compose: pathlib.Path | None = None) -> list[dict]:
+    """out に見本・対応・README を、compose（無ければ out の中）に docker compose のファイルを書く。"""
     out = pathlib.Path(out)
+    compose = compose or out / "compose.yaml"
+    here = os.path.relpath(out, compose.parent)   # compose のファイルから見た、見本の置き場
     plans = plan(items)
     files: dict[pathlib.Path, bytes] = {}
     for p in plans:
@@ -393,18 +389,18 @@ def write(out: pathlib.Path, items: list[dict]) -> list[dict]:
     sftp = [p for p in plans if p["mock"] == "sftp"]
     local = "127.0.0.1:"   # 合言葉が固定なので、ほかの PC からつながせない
     services = {
-        "wiremock": {"image": IMAGES["wiremock"], "volumes": ["./wiremock:/home/wiremock"], "ports": [local + "8080:8080"]},
+        "wiremock": {"image": IMAGES["wiremock"], "volumes": [f"{here}/wiremock:/home/wiremock"], "ports": [local + "8080:8080"]},
         "sftp": {"image": IMAGES["sftp"], "command": f"{SFTP_USER}:{SFTP_USER}:${{MOCK_UID:-1000}}:${{MOCK_GID:-1000}}",
-                 "volumes": [f"./{p['id']}:/home/{SFTP_USER}/{p['id']}" for p in sftp], "ports": [local + "2222:22"]},
+                 "volumes": [f"{here}/{p['id']}:/home/{SFTP_USER}/{p['id']}" for p in sftp], "ports": [local + "2222:22"]},
         "toxiproxy": {"image": IMAGES["toxiproxy"], "command": ["-host=0.0.0.0", "-config=/config/toxiproxy.json"],
-                      "volumes": ["./toxiproxy.json:/config/toxiproxy.json:ro"],
+                      "volumes": [f"{here}/toxiproxy.json:/config/toxiproxy.json:ro"],
                       "ports": [local + "8474:8474", *[f"{local}{p['port']}:{p['port']}" for p in plans if p["mock"] != "caller"]]},
     }
     tox = [{"name": p["id"], "listen": f"0.0.0.0:{p['port']}", "upstream": "sftp:22" if p["mock"] == "sftp" else "wiremock:8080",
             "enabled": True} for p in plans if p["mock"] != "caller"]
-    files |= {out / "compose.yaml": ("# tools/partner_mock.py が作った（手で直さない）\n" + yaml.safe_dump({"services": services}, allow_unicode=True, sort_keys=False)).encode("utf-8"),
+    files |= {compose: ("# tools/partner_mock.py が作った（手で直さない）\n" + yaml.safe_dump({"services": services}, allow_unicode=True, sort_keys=False)).encode("utf-8"),
               out / "toxiproxy.json": _json(tox), out / "README.md": (_readme(plans) + "\n").encode("utf-8"), out / "wiremock/mappings/.keep": b""}
-    names = {f.relative_to(out).as_posix() for f in files}
+    names = {f.relative_to(out).as_posix() for f in files if f.is_relative_to(out)}
     _clean(out, names)
     for f, body in files.items():
         f.parent.mkdir(parents=True, exist_ok=True)
@@ -425,7 +421,7 @@ def main(argv=None) -> int:
     if not plan(items):
         print("partner_mock: 外部 IF の一覧（docs/02-design/03-interfaces/interfaces.yaml）が無いか、1 本も無い。模擬は作らない")
         return 1
-    plans = plan(items) if a.cmd == "plan" else write(root / OUT, items)
+    plans = plan(items) if a.cmd == "plan" else write(root / OUT, items, root / COMPOSE)
     for p in plans:
         print(f"{p['id']} {p['name']}: {p['mock']}（{p['direction']}・{p['encoding']}）")
         if a.cmd == "plan":
@@ -434,7 +430,7 @@ def main(argv=None) -> int:
         for x in p["assumed"]:
             print(f"  - 仮: {x['item']} = {x['value']}（{x['why']}）")
     if a.cmd == "write":
-        print(f"partner_mock: {len(plans)} 本の外部 IF の模擬を {OUT}/ に書いた")
+        print(f"partner_mock: {len(plans)} 本の外部 IF の模擬を {OUT}/ と {COMPOSE} に書いた")
     print(f"partner_mock: {assumed_line(plans)}。相手と決めて原本に書き、作り直す" if any(p["assumed"] for p in plans) else f"partner_mock: {assumed_line(plans)}")
     return 0
 

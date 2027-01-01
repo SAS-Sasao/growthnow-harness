@@ -266,8 +266,8 @@ CRUD（`crud.yaml`）のある案件では、機能の受け渡しのうち、�
 
 ```bash
 uv run python tools/partner_mock.py plan     # IF ごとの模擬の種類と、観点ごとの起こし方（書かない）
-uv run python tools/partner_mock.py write    # tests/external/mocks/ に compose.yaml・WireMock の対応・見本のファイル・README を書く
-docker compose -f tests/external/mocks/compose.yaml up -d
+uv run python tools/partner_mock.py write    # tests/external/mocks/ に見本・WireMock の対応・README、docker/partner-mock/ に compose.yaml を書く
+docker compose -f docker/partner-mock/compose.yaml up -d
 EXTERNAL_IF_MODE=mock uv run pytest tests/external   # 模擬の相手で回す（本物の相手は EXTERNAL_IF_MODE=partner）
 ```
 
@@ -278,7 +278,7 @@ EXTERNAL_IF_MODE=mock uv run pytest tests/external   # 模擬の相手で回す�
 | 相手から呼ばれる API | 要求の見本（JSON） | 相手の代わりに正常・形の誤り・二重・外字の要求を送る |
 | どれも | 間に挟む代理（Toxiproxy） | IF ごとの口に latency（遅延）・timeout（応答なし）・reset_peer（切断）を足し、外して戻す |
 
-使う道具（2027-01-02 に GitHub・Docker Hub・ghcr.io で確かめた。像は digest で固定する。`tools/partner_mock.py` の `IMAGES`・`TOOLS`）:
+使う道具（2027-01-02 に GitHub・Docker Hub・ghcr.io で確かめた。像は digest で固定する。`templates/standards/partner-mock-images.yaml`）:
 
 | 道具 | ライセンス | 最後の更新 | 既定にするか |
 |---|---|---|---|

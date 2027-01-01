@@ -1,0 +1,20 @@
+# 外部結合の相手の模擬に使う像と道具（tools/partner_mock.py が読む）。方法の台帳は MT-TS-16。
+#
+# 像は digest で固定する（同じ物で何度でも回せるように）。替えるときは、registry の API で digest が取れることと、ライセンス・最後の更新を確かめ、
+# checked の日を直す。更新が 1 年を超えて止まった道具は、代わりを比べ直す（design-docs の schemas.md「相手の模擬」の表）。
+items:
+  wiremock:
+    image: wiremock/wiremock:3.13.3@sha256:69813a9bda7dc3b9761d009a93bc7ea1cd716d148eb0616572faba9b6cc079a3
+    license: Apache-2.0
+    last_update: 2026-12-15（3.13.3 の公開）。リポジトリの最後の push 2026-12-28
+    checked: "2027-01-02"
+  sftp:
+    image: atmoz/sftp@sha256:cf3fbb95fb4577657af5962164a3dc020df68d56ad416014f5b9fafdec62dbb3
+    license: MIT
+    last_update: 2026-12-09（Debian trixie に上げた）。その前は 2024-09-14 で、2 年あまり止まっていた。固定した像は 2026-12-23 の版で、付いているタグが無い
+    checked: "2027-01-02"
+  toxiproxy:
+    image: ghcr.io/shopify/toxiproxy:2.13.0@sha256:5d3dae09bc185dcc5ff6cf43abf6062a4a720aff0c4306a471e773acdcd107aa
+    license: MIT
+    last_update: 2026-10-14（2.13.0 の公開）。リポジトリの最後の push 2026-12-29
+    checked: "2027-01-02"

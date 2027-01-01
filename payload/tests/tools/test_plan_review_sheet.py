@@ -240,6 +240,17 @@ def test_1_頁より長い節は_行の間で分け_金額は次の頁でも右�
     assert len(rows) == 80 and {ws.cell(r, 4).alignment.horizontal for r in rows} == {"right"}
 
 
+@pytest.mark.parametrize("first", [20, 50, 90, 100])
+def test_頁の分け方は_どの頁も高さを越えず_長い節も見出しだけを残さない(first):
+    import anchor_sheet as AS
+    row = lambda label, kind, h: {"label": label, "kind": kind, "height": h}   # noqa: E731
+    rows = [row("短い", "", 15), row("長い", "head", 10), *[row(None, "", 10) for _ in range(25)], row("次", "head", 10), row(None, "", 30)]
+    pages = AS._whole(rows, first, 100)
+    assert [x for p in pages for x in p] == rows and all(pages)
+    assert [sum(x["height"] for x in p) <= (100 if i else first) for i, p in enumerate(pages)] == [True] * len(pages)
+    assert not any(p[-1]["kind"] == "head" for p in pages) and [x["label"] for x in pages[-1]][-2:] == ["次", None]
+
+
 def test_2_頁に入らない差は知らせる(two, tmp_path):
     root = copied(two, tmp_path)
     C.human(root, "2", asks=C.ASKS * 12)

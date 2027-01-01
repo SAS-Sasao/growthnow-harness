@@ -10,7 +10,7 @@
     fields               欄の表と分類の表（手引きに貼る物）
 
   S1 JSON が原本と合わない / S2 定義の欄の誤り・理由の無い空・入口の実物が無い / S3 部品の中の、どの分類にも当たらないファイル /
-  S4 部品でも汎用版の置き場所でもないファイル・同期の記録に無い道具のファイル（汎用版の場所にある実装らしいファイルは知らせるだけ）/ S5 2 つ以上の分類か部品に当たるファイル /
+  S4 部品でも汎用版の置き場所でもないファイル・同期の記録に無い道具のファイル（汎用版の場所にある実装らしいファイルは知らせるだけ）/ S5 2 つ以上の分類か部品に当たるファイル・確定の対象の場所（tests/steps など）にある実装 /
   S6 実装の担当が書ける分類のファイルに、契約の試験の番号（UT）がある / S7 1 つの実体に 2 つの名前（大文字と小文字だけの違い・リンク）/
   S8 単体テスト仕様と確定の一覧の UT の部品が決まらない・確定の一覧が仕様やファイルと合わない / S9 実装に汎用版の内部の語がある
 
@@ -39,7 +39,7 @@ TECH = "docs/02-design/00-architecture/tech-stack.yaml"
 MODULES = "docs/02-design/05-modules/modules.yaml"
 UNITS = "specs/unit"
 SYNC = ".harness/lock.yaml"
-CODES = {"S1": "JSON が原本と合わない", "S2": "定義の欄の誤り", "S3": "分類に当たらない", "S4": "置き場所が分からない", "S5": "2 つに当たる",
+CODES = {"S1": "JSON が原本と合わない", "S2": "定義の欄の誤り", "S3": "分類に当たらない", "S4": "置き場所が分からない", "S5": "2 つに当たる・確定の対象の場所が実装",
          "S6": "実装の側に契約の試験の番号", "S7": "1 つの実体に 2 つの名前", "S8": "UT の部品が決まらない・確定の一覧と合わない", "S9": "実装に汎用版の内部の語"}
 ENTRIES = ("setup", "build", "test", "lint", "start", "db_reset")
 FORMATS = ("junit-xml",)                                      # results に書ける結果の形
@@ -581,6 +581,8 @@ def sort_files(root: pathlib.Path, d: D.Definition, specified: set[int], files: 
             out.append(Finding("S3", f, f"部品 {at.component} のどの分類にも当たらない。{tail}"))
         elif at.kind is None:
             out.append(Finding("S5", f, f"2 つ以上に当たる（{'・'.join(f'{c} の {k}' for c, k in at.claims)}）。片方の glob から ! で除く"))
+        elif at.kind in ("source", "internal") and d.held(f):
+            out.append(Finding("S5", f, f"確定の対象の場所なのに、分類が {at.kind}。test か control にする"))
         else:
             counts[at.component][at.kind] += 1
             if not link and at.kind in ("source", "internal", "test"):

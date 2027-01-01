@@ -106,6 +106,20 @@ def copied(two, tmp_path):
     return tmp_path / "w"
 
 
+def test_試験の体裁は_案件の体裁を先に読んでいても効く(tmp_path, monkeypatch):
+    """字の大きさと色は控えから返るので、差し替えるときに控えが残ると、案件の体裁で測ってしまう。"""
+    case = tmp_path / "style.yaml"
+    text = C.STYLE.read_text(encoding="utf-8")
+    assert "table: { word: 10, excel: 10," in text
+    case.write_text(text.replace("table: { word: 10, excel: 10,", "table: { word: 10, excel: 11,"), encoding="utf-8")
+    monkeypatch.setattr(C, "STYLE", case)
+    with C.own_style():
+        assert ST.pt("table", "excel") == ST.excel_fonts()[0].sz == 11
+        monkeypatch.undo()
+        with C.own_style():
+            assert ST.pt("table", "excel") == ST.excel_fonts()[0].sz == 10
+
+
 def test_見本と同じ並びと文字になる(sample):
     ws = sample[1]["2.第 2 版の差"]
     assert flat(ws["A1"].value) == "2. 第 2 版の差"

@@ -41,16 +41,23 @@ def doc(did: str) -> dict:
     return next(d for d in yaml.safe_load(CATALOG.read_text(encoding="utf-8"))["documents"] if d["id"] == did)
 
 
+def _forget() -> None:
+    """体裁の控えを全部消す（字の大きさ・色・字体も、読んだ体裁の値を控えている）。"""
+    for f in vars(ST).values():
+        if hasattr(f, "cache_clear"):
+            f.cache_clear()
+
+
 @contextlib.contextmanager
 def own_style():
     """体裁を、試験だけの写しで当てる。"""
     was, ST.STYLE = ST.STYLE, STYLE
-    ST.load.cache_clear()
+    _forget()
     try:
         yield
     finally:
         ST.STYLE = was
-        ST.load.cache_clear()
+        _forget()
 
 
 def write(root, rel, data):

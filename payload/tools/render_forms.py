@@ -1122,6 +1122,8 @@ def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
     tb = doc.add_table(rows=1 + len(body), cols=len(REV.COLUMNS))
     try:
         tb.style = "Table Grid"
+    except MemoryError:
+        raise
     except Exception:   # 様式に「表 (格子)」が無い
         pass
     for j, x in enumerate(REV_HEAD):

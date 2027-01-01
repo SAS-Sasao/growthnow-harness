@@ -44,10 +44,12 @@ def rows_of(root, rid):
     return {x[0]: x[1:] for x in PV.move_rows(root, rid)}
 
 
-def version(root, on, rid="2", **notes):
-    """今の計画で版を上げ、理由を書いて、双方の承認まで進める。返すのは 2 つの承認の終了の値。"""
+def version(root, on, rid="2", origin="新しい作業", **notes):
+    """今の計画で版を上げ、足した作業の元（origin。値か、行を受けて値を返す関数）と理由を書いて、双方の承認まで進める。返すのは 2 つの承認の終了の値。"""
     assert PV.propose(root, trigger="変更", reason="別の件", today=D(on)) == 0
+    C.origins(root, rid, origin)
     have = C.read(root, PV.FILE)["reviews"][-1]["notes"]
+    have += [{"part": "日程", "item": x} for x in PV._stirred(PV.move_rows(root, rid)) if x not in {n["item"] for n in have}]      # 延びた作業の行は、元を書いた後に要ると分かる
     C.human(root, rid, contract_change="不要", alternatives=C.ALTERNATIVES, notes=[{**n, "why": notes.get("why", "")} for n in have])
     return [PV.approve(root, rid, side, "人", on) for side in ("受託側", "発注元")]
 
@@ -61,7 +63,7 @@ def test_遅れた作業を延ばすか消して版を上げると_動きが必�
               "残りを次へ足す": lambda p: (p["wbs"]["items"][1].update(status="完了", actual_end="2027-05-28"), _rest(p))}[how]
     edit(one, C.PLAN, change)
     capsys.readouterr()
-    assert version(one, "2027-07-30") == [1, 1]
+    assert version(one, "2027-07-30", origin=lambda x: [C.mark_in(one, 1, "要件定義", "要件 2")]) == [1, 1]
     assert item in capsys.readouterr().out
     rows = rows_of(one, "2")
     assert rows[item][1] == "1 件" and rows[item][2].startswith("要件定義 1 件")

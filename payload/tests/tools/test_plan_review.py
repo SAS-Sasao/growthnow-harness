@@ -31,7 +31,7 @@ def two(one):
 def test_検査の一覧と重さ():
     assert {k: v[0] for k, v in PV.CHECKS.items()} == {
         "PV1": "warn", "PV2": "error", "PV3": "error", "PV4": "warn", "PV5": "warn", "PV6": "warn", "PV7": "error", "PV7.小": "warn",
-        "PV8": "error", "PV9": "warn"}
+        "PV8": "error", "PV9": "warn", "PV10": "error", "PV10.小": "warn"}
 
 
 def test_きっかけは契約のほかに_6_つで_ほかの言葉は受けない(one, capsys):

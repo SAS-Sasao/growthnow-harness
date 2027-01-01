@@ -318,11 +318,14 @@ def test_名前を残して終わらせ_残りを別のフェーズへ足すと_
     assert said[0] == UNKNOWN and "1 件" in said[2]
 
 
-def test_同じ成果物でない作業を後のフェーズに足しても_満たすのままで_件数は出る(bases):
-    for name in ("返品の画面", "要件 20"):                          # 数字の続きは、別の成果物
+def test_後のフェーズに足した作業は_新しい作業と記録すれば満たすのままで_件数は出る(bases):
+    for name in ("返品の画面", "要件 20", "要件 2", "要件 2（残り）"):      # 名前では変わらない
         root = put(bases, "ある", lambda p: _rest(p, name))
-        r, why = results(root, D("2027-06-04"))["予定と実績"]
-        assert r == MET and "足した 1 件" in why, name
+        assert results(root, D("2027-06-04"))["予定と実績"][0] == UNKNOWN, name                # 元の記録がまだ無い
+        assert PV.propose(root, trigger="変更", reason="足した", today=D("2027-06-04")) == 0
+        C.origins(root, "2", "新しい作業")
+        got = results(root, D("2027-06-04"))
+        assert got["予定と実績"][0] == got["WBS"][0] == MET and "足した 1 件" in got["予定と実績"][1], name
 
 
 def test_このフェーズに足した作業が終わっていなければ_作業の条件は満たさず_件数を予定と実績の根拠にも書く(bases):

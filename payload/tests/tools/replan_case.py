@@ -150,6 +150,17 @@ def human(root: pathlib.Path, rid: str, **fields) -> None:
     write(root, PV.FILE, d)
 
 
+def origins(root: pathlib.Path, rid: str, value) -> None:
+    """足した作業の元を書く（道具は行だけを置く）。value は値か、行を受けて値を返す関数。"""
+    rows = next(r for r in read(root, PV.FILE)["reviews"] if r["id"] == rid)["added"]
+    human(root, rid, added=[{**x, "from": value(x) if callable(value) else value} for x in rows])
+
+
+def mark_in(root: pathlib.Path, version: int, phase: str, name: str, step: str = "") -> str:
+    """計画の版の写しにある、作業の印。name は成果物の名前。"""
+    return next(k for k, v in PV.copy_of(root, version)["works"].items() if v[2] == phase and v[4][3] == name and step in v[4][4])
+
+
 ASKS = [{"ask": "増えた画面と機能を、稼働の日までに作るか", "proposal": "作る。人を 3 名足し、稼働の日は変えない",
          "otherwise": "下の「ほかの案」から選ぶ", "due": "2027-06-04"},
         {"ask": "増える費用を、変更契約で結ぶか", "proposal": "結ぶ。増える額は {費用の差}", "otherwise": "設計に入れない", "due": "2027-06-11"}]

@@ -465,3 +465,9 @@ def test_毎晩の画面の試験が落ちたら_写しと記録を_artifact_に
     assert steps.index(upload) == steps.index(logs) + 1 == len(steps) - 1
     assert upload["with"]["path"].split() == ["out/nightly", "out/evidence", "out/shots"]
     assert upload["with"]["retention-days"] == 14 and upload["with"]["if-no-files-found"] == "warn"
+
+
+def test_環境の記録のひな形に_異常のときの返し方を書く():
+    """疎通は、200 のまま本文で異常を返す health を見分けられない。案件に配った後は中身が変わるので、ここで見る。"""
+    text = (ROOT / "payload/docs/00-project/environments.yaml").read_text(encoding="utf-8")
+    assert re.search(r"異常.{0,20}200 以外.{0,40}health_text", text)

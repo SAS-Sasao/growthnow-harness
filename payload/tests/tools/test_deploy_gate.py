@@ -273,10 +273,9 @@ def test_手がかりの語だけで通ったときは_前の版かを見てい�
     assert dg.smoke(tmp_path, "aws")["note"] == ""                     # 出したはずのコミットも本文にある
 
 
-@pytest.mark.parametrize("path", ["docs/00-project/environments.yaml", ".claude/skills/design-docs/references/schemas.md"])
-def test_記録の説明に_異常のときの返し方を書く(path):
+def test_記録の説明に_異常のときの返し方を書く():
     """200 のまま本文で異常を返す health は、道具では見分けられない。"""
-    text = (ROOT / path).read_text(encoding="utf-8")
+    text = (ROOT / ".claude/skills/design-docs/references/schemas.md").read_text(encoding="utf-8")
     assert re.search(r"異常.{0,20}200 以外.{0,40}health_text", text)
 
 

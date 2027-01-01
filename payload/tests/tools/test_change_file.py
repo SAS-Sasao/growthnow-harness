@@ -1,4 +1,5 @@
 """変更のファイル（docs/00-project/changes/CR-NNN.yaml。tools/change_file.py）の読み書きと検査（CH9〜CH13）。両向きに見る: 誤りでは知らせ、正しい物では知らせない。"""
+import datetime as dt
 import pathlib
 
 import change_file as CF
@@ -6,7 +7,7 @@ import change_log as CL
 import impact
 import pytest
 from anchor_case import FR, freeze
-from change_case import (ADDED, BODY, CR, LEDGER, NEW, OLD, ROW, approved, case, commit, dump, fixed, keep_name, read, reflect, reviewed, set_row,
+from change_case import (ADDED, BODY, CR, LEDGER, NEW, OLD, ROW, approved, case, commit, dump, fixed, keep_name, on_github, read, reflect, reviewed, set_row,
                          sign)
 
 
@@ -280,6 +281,21 @@ def test_承認の関数は_workflow_の外と_道具の利用者では断る(tm
     assert (root / LEDGER).read_text(encoding="utf-8") == was
 
 
+@pytest.mark.parametrize("key, value", [("GITHUB_ACTIONS", ""), ("GITHUB_EVENT_NAME", "push"), ("GITHUB_WORKFLOW", "ci")])
+def test_承認の関数は_人の名前があっても_ほかの_workflow_では断る(tmp_path, monkeypatch, key, value):
+    root = case(tmp_path)
+    with on_github("pm-login"):
+        monkeypatch.setenv(key, value)
+        with pytest.raises(ValueError, match="ほかの workflow では記録しない"):
+            CF.approve(root, "CR-001", "受託側", "開発側の PM", "2027-01-08", today=dt.date(2027, 3, 1))
+
+
+def test_指紋の無い双方の承認は_台帳の_Excel_でも承認と出さない(tmp_path):
+    root = case(tmp_path, row={"decision": "承認", "approved_vendor_by": "a", "approved_vendor_on": "2027-01-08", "approved_client_by": "b",
+                               "approved_client_on": "2027-01-09"}, main=True)
+    assert CL.settled(root, CL.load(root))[0]["decision"] == ""
+
+
 def test_承認は_起動した人の名前を残し_費用と日程と契約と判断の欄を書かない(tmp_path):
     root = case(tmp_path)
     was = CL.load(root)[0]
@@ -321,11 +337,12 @@ def test_却下は_片方の側だけで決まり_双方が承認した後は受
 
 
 def test_却下した変更は_前の文が後で変わっても鳴らない(tmp_path):
-    root = case(tmp_path, body={"master_values": []}, main=True)
+    root = case(tmp_path, body={"master_values": [], "principles": [{"at": "FN-001", "number": 1, "effect": "守る", "how": "x"}]}, main=True)
     sign(root, "発注元", "発注元の PM", "2027-01-09", verdict="却下")
     commit(root, main=True)
     doc, row = fr(root, "FN-001")
     row["rules"][row["rules"].index(OLD)] = "別の決まりにした"
+    row["principles"] = [p for p in row["principles"] if p["number"] != 1]      # 指す先の原則も、後で無くなった
     dump(root, FR, doc)
     assert codes(root) == [] and codes(root, "spec") == []
 

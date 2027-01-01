@@ -183,6 +183,7 @@ def test_承認の欄が変わる依頼は_承認の_workflow_の枝でなけれ
     wall = lambda head, author: REC.guard(root, "origin/main", head, author)   # noqa: E731
     assert wall(BRANCH, BOT) == []
     assert "枝" in " ".join(wall("feat/x", BOT)) and "出した人" in " ".join(wall(BRANCH, "someone"))
+    assert wall("CR-001-77", BOT)                           # 番号は合うが、承認の workflow の枝の名前でない
     assert "番号" in " ".join(wall("change-approve/CR-002-1", BOT))
     set_row(root, impact={"cost_amount": 1})
     assert wall(BRANCH, BOT)                                # 承認の枝に、承認でない欄の直しを混ぜる

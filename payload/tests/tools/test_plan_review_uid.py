@@ -42,13 +42,18 @@ class Case:
         self.copies.append(copy.deepcopy(copy_of(n, self.plan())))
         self.reviews.append(review(n, [{"uid": u, "name": "", "phase": "", "from": v} for u, v in added], approved, [x for k in self.more.values() for x in k if x["version"] == n - 1]))
 
+    def _last(self, has):
+        """has に当たる物が最後にあった版までで、最後に承認した版の番号（道具が行に書く version と同じ）。"""
+        at = max((i for i, c in enumerate(self.copies) if has(c)), default=len(self.copies) - 1)
+        return max((r["version"] for r in self.reviews[:at + 1] if r.get("based_on")), default=0)
+
     def goes(self, uid, to, why=""):
         """無くなったフェーズの行き先を書く。"""
-        self.more["moved_phases"].append({"version": len(self.copies), "uid": uid, "name": "", "to": to, "why": why})
+        self.more["moved_phases"].append({"version": self._last(lambda c: uid in {p["uid"] for p in c["phases"]}), "uid": uid, "name": "", "to": to, "why": why})
 
     def swaps(self, step, to, *works, change=""):
         """替えた手順を書く。"""
-        self.more["renamed_steps"].append({"version": len(self.copies), "step": step, "works": list(works), "to": to, "change": change})
+        self.more["renamed_steps"].append({"version": self._last(lambda c: step in {s[0] for m in works if m in c["works"] for s in c["works"][m][3]}), "step": step, "works": list(works), "to": to, "change": change})
 
     def split(self):
         """設計（p-2）を、基本設計（p-a）と詳細設計（p-b。工程 9）に分ける。"""
@@ -60,7 +65,14 @@ class Case:
             return p
         self.edit = cut
 
+    def _signed(self):
+        """この台では、記録をそろえてから承認した形にする（承認の後に変えた形は、本物の命令の試験で見る）。"""
+        for r in self.reviews:
+            if "added_sha" in r:
+                r["added_sha"] = PV.seal(r.get("added") or [], [x for k in self.more.values() for x in k if x["version"] == r["version"] - 1])
+
     def works(self, i):
+        self._signed()
         got = self.ask(self.reviews, self.copies, self.plan(), DAY, i, self.dropped, self.more)
         return got[0][0], counted(got[2])
 
@@ -271,6 +283,9 @@ def test_手順を直しても足しても_全部終わっていれば満たす(
     if ("作る", True) in steps:
         assert c.works(1)[0] == UNKNOWN
         c.swaps("作成", "作る", "w-a")
+    if not steps:                                                          # 終わっていない手順を、分けない完了の 1 行に直したときも同じ
+        assert c.works(1)[0] == UNKNOWN
+        c.swaps("作成", ONE, "w-a"), c.swaps("レビュー", ONE, "w-a")
     assert c.works(1) == DONE
 
 
@@ -632,7 +647,6 @@ def test_12_H1_無くなった手順の行き先に_前からある手順の名�
     c.more["renamed_steps"].clear()
     c.version()
     c.swaps("客先レビュー", "発注元の確かめ", "w-a")
-    c.more["renamed_steps"][0]["version"] = 1
     assert c.stops() == [] and c.works(1) == DONE
 
 
@@ -642,8 +656,6 @@ def test_12_H1_2_つの手順を_新しい名前_1_つにまとめる形は通�
     c.version()
     for k in ("作成", "客先レビュー"):
         c.swaps(k, "作成と確かめ", "w-a")
-    for r in c.more["renamed_steps"]:
-        r["version"] = 1
     assert c.stops() == [] and c.works(1)[0] == UNMET
     _steps(x, ("作成と確かめ", True))
     assert c.works(1) == DONE
@@ -656,7 +668,6 @@ def test_12_M1_未了の手順を持つ行を_手順なしの完了に直すと_
     c.version()
     assert any("客先レビュー" in m and "作成" not in m.split("」")[0] for m in c.stops()) and c.works(1)[0] == UNKNOWN
     c.swaps("客先レビュー", ONE, "w-a")                                         # 行にまとめたと書く
-    c.more["renamed_steps"][0]["version"] = 1
     assert c.stops() == [] and c.works(1) == DONE
     c.more["renamed_steps"][0].update(to="無くした")
     assert c.stops() and c.works(1)[0] == UNKNOWN

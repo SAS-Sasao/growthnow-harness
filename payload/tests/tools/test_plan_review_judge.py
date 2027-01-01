@@ -209,9 +209,12 @@ def test_区切りの分けも_作業と同じ表で決まる(bases, was):
         assert r == (UNKNOWN if kind == UNSURE else MET), (now, done, date, when)
 
 
-def test_関門の承認の日も_区切りの実績になる(bases, monkeypatch):
+def test_関門の承認の日も_区切りの実績になる(tmp_path, monkeypatch):
+    """承認した計画の区切りに付いている関門だけを見る（後から付けた関門では、済んだことにしない。test_plan_review_line.py）。"""
     import revisions as RV
-    root = put(bases, "ある", lambda p: p["milestones"][1].update(actual="", gate="req/v1"))
+    root = C.make(tmp_path, approved=False)
+    edit(root, C.PLAN, lambda p: p["milestones"][1].update(gate="req/v1"))
+    C.approve_first(root)
     kind = lambda: next(r["kind"] for r in PV.judge(root, D("2027-06-04")) if r["name"] == "要件の承認")   # noqa: E731
     assert kind() == OVERDUE
     C.write(root, PC.GATE_LOG, {"gates": [{"version": "req/v1", "date": "2027-05-27"}]})

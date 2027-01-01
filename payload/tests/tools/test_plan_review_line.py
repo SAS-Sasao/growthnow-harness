@@ -95,6 +95,7 @@ WEAK = {   # 何を弱くしたか → (直し方, 断る文に出る名前)
     "日付の表から消す": (plan(lambda p: p.update(dates=[])), "保守の期限"),
     "大日程のゲートを外す": (plan(lambda p: p["master_schedule"]["phases"][1].pop("gate")), "ゲート（設計）"),
     "大日程のゲートを替える": (plan(lambda p: p["master_schedule"]["phases"][1].update(gate="req/v1")), "ゲート（設計）"),
+    "大日程の終わりだけを延ばす": (plan(lambda p: p["master_schedule"]["phases"][2].update(end="2027-12")), "大日程の終わり（実装）"),
     "休日を足す": (plan(lambda p: p["wbs"].update(holidays=[{"date": "2027-10-18", "name": "休み"}])), "休日"),
     "遅れの線を緩める": (line(delay_business_days=999), "見直しの線（遅れの営業日）"),
     "比の線を緩める": (line(progress_ratio=0), "見直しの線（進み具合の比）"),
@@ -139,6 +140,24 @@ def test_弱くならない直しは_理由が無くても承認できる(one, c
     change(one)
     propose(one)
     assert approve(one)
+
+
+def test_金額に出ない工数の変更は_理由を求めるが_差の_1_枚には出さない(one, capsys):
+    """工数は客先に出さない数なので、理由は社内の記録にだけ残す。"""
+    edit(one, C.EST, lambda e: (e["method"].update(day_rate=2000), [x.update(effort_days=x["effort_days"] / 2) for x in e["items"]]))
+    assert {k: PV.current(one)[k] == PV.baseline(one)[k] for k in ("cost", "work")} == {"cost": True, "work": False}
+    propose(one)
+    capsys.readouterr()
+    assert not approve(one) and "工数の合計" in capsys.readouterr().out and reason(one, "手間の見込みを直した") == 1 and approve(one)
+    assert not any("工数" in x or "手間の見込み" in x for x in sheet(one))
+
+
+def test_名前を直した物は_差の_1_枚に出る(one):
+    """前と後で別の物にすり替えた名前の直しを、人が見つけられるようにする。理由は求めない。"""
+    edit(one, C.PLAN, lambda p: (p["master_schedule"]["phases"][2].update(name="作る"), p["wbs"]["items"][3].update(deliverable="別の成果物")))
+    propose(one)
+    rows = {x[0]: x[3] for x in PV.diff_of(one, "2")["日程"]}
+    assert "実装 → 作る" in rows["名前を直したフェーズ"] and "別の成果物" in rows["名前を直した作業"] and approve(one)
 
 
 def test_終わったリスクと_一覧から消したリスクを分けて出す(one):
@@ -196,7 +215,7 @@ def test_12_H2_済んでいない区切りは_どう直しても理由なしに�
     capsys.readouterr()
     assert verdict(one) in (UNMET, UNKNOWN) and not approve(one)
     assert NAME in capsys.readouterr().out or how.startswith("名前")
-    assert reason(one) == 1
+    assert reason(one) == (2 if how in ("印を替える", "消して別の名前で足す") else 1)     # 足した区切りにも、今までどおり理由が要る
     assert verdict(one) in (UNMET, UNKNOWN)                                             # 理由を書いただけで、承認の前に判定から消えない
     assert approve(one)
     assert any("発注元の都合で決め直した" in x for x in sheet(one)) and any(NAME in x for x in sheet(one))
@@ -242,7 +261,7 @@ def test_消えた区切りの行き先に_足した区切りを書けば_遅れ
     assert verdict(one) == UNMET and approve(one)
     assert NAME in PV.late(one, D(TODAY), first=True)["milestones"]                        # 始めの計画からの遅れは、行き先の区切りで続けて数える
     edit(one, C.PLAN, _stone(actual="2027-09-24"))
-    assert PV.late(one, D(TODAY), first=True)["milestones"][NAME] == 20
+    assert PV.late(one, D(TODAY), first=True, closing="設計")["milestones"][NAME] == 20
 
 
 @pytest.mark.parametrize("to, why, version", [("m-3", "理由", 1), ("m-nai", "理由", 1), ("m-2", "理由", 1), ("無くした", "", 1), ("無くした", "理由", 2), ("無くした", "理由", 7), (["無くした", "m-3"], "理由", 1)],
@@ -267,9 +286,11 @@ def test_区切りのゲートを_済んだ版に書き替えても_済んだこ
     import revisions as RV
     monkeypatch.setattr(RV, "_tag", lambda root, name: name if name == "req/v1" else "")
     C.write(one, PC.GATE_LOG, {"gates": [{"version": "req/v1", "date": "2027-05-28"}]})
+    edit(one, C.PLAN, _stone(gate="req/v1"))                                       # ゲートの無い区切りに、承認済みの版を付ける
+    assert verdict(one) == UNMET
     edit(one, C.PLAN, _stone(gate="spec/v1"))
     propose(one)
-    assert approve(one) and verdict(one) == UNMET
+    assert not approve(one) and reason(one) == 1 and approve(one) and verdict(one) == UNMET
     edit(one, C.PLAN, _stone(gate="req/v1"))
     assert verdict(one) == UNMET
     propose(one, "3")

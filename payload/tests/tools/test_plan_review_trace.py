@@ -155,7 +155,10 @@ def test_遅れて済んだ区切りも_そのフェーズの報告で遅れと�
 
 
 def test_区切りの名前を変えるかやめると_満たすとは出さない(one):
-    stone(one, 2, date="2027-10-08", name="設計の完了")
+    stone(one, 2, date="2027-10-08", name="設計の完了")                         # 名前を直しても、印が同じなら同じ区切り。延ばした分の遅れが残る
+    r, why = assess(one, "2027-06-01")["予定と実績"]
+    assert r == UNMET and "設計の承認" in why
+    edit(one, C.PLAN, lambda p: p["milestones"].pop(2))
     r, why = assess(one, "2027-06-01")["予定と実績"]
     assert r == UNKNOWN and "区切り 1 件" in why
 

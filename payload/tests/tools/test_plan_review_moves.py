@@ -92,7 +92,7 @@ def test_フェーズの終わりの動きは_同じ日の区切りの行が無�
     stone(one, 2, date="2027-09-10")                                                  # 後の日だけが違う
     PV.propose(one, rid="2", today=D("2027-06-04"))
     assert "フェーズの終わり（設計）" in rows_of(one, "2")
-    stone(one, 2, date="2027-09-17", name="設計の完了")                                # 前の日を持つ同じ区切りが無い
+    stone(one, 2, date="2027-09-17", name="設計の完了", uid="m-betsu")                 # 前の日を持つ同じ区切りが無い
     PV.propose(one, rid="2", today=D("2027-06-04"))
     assert "フェーズの終わり（設計）" in rows_of(one, "2")
 

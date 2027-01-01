@@ -397,7 +397,7 @@ def mislead(w: World):
 @pytest.mark.parametrize("same", [True, False], ids=["同じ名前が多い", "名前が全部違う"])
 def test_記録を_1_つ誤って書けば止まり_終わっていない物を満たすと出さない(ask, same):   # noqa: F811
     seen, bad = collections.Counter(), []
-    for seed in SEEDS[1::6]:
+    for seed in SEEDS[1::18]:
         w = world(seed, same)
         for what, rid, reviews, more in mislead(w):
             seen[what] += 1

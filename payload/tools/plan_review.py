@@ -58,8 +58,8 @@ TRIGGERS = ["フェーズの終わり", "変更", "遅れ", "範囲か体制の�
 RESULTS = ["見直す", "変えない"]
 CHANGE, KEEP = RESULTS
 SIDES = {label: side for side, label in CL.APPROVALS}   # 受託側 → vendor・発注元 → client
-PARTS = ["範囲", "日程", "費用", "体制", "リスク", "成果物の一覧"]
-NOTED = ("範囲", "日程", "体制")   # 動いた物の全部に、差の理由（notes）が要る所。ほかの節は、無くなった・弱くなった物にだけ要る（_Line の weak）
+OTHER = "ほかの動き"   # どの節にも書いていない違いが、自分で入る節（_other_lines）
+PARTS = ["範囲", "日程", "費用", "体制", "リスク", "成果物の一覧", OTHER]
 LINES = {"delay_business_days": 10, "progress_ratio": 0.80, "progress_notice": 0.90, "notice_weeks": 2}
 UNITS = {"screens": "画面", "functions": "機能", "reports": "帳票", "interfaces": "外部IF"}   # 1 件 1 冊の設計書（目録の each.of）→ 範囲の単位
 AGREED = {"scope": "範囲", "milestones": "里程標", "cost": "金額", "staffing": "人数", "meetings": "会議体", "documents": "成果物の一覧", "gates": "大日程のゲート", "lines": "見直しの線",
@@ -347,10 +347,10 @@ def _was(copy_: dict) -> list[dict]:
     return [{"uid": k, "pid": v[0], "phase": v[1], "names": v[2], "steps": _keyed([dict(zip(("step", "start", "end", "days"), s)) for s in v[3]])} for k, v in (copy_.get("works") or {}).items()]
 
 
-def ended_in(plan: dict, rows: list[dict] | None = None) -> dict[str, str]:
-    """計画の中で、もう終わっている物 {印: 終わった日}。印は、行の uid・行の uid#手順・区切りの uid。写しに持ち、後で消えたときに、終わっていたかを見分ける。"""
-    out = {_s(m.get("uid")): d.isoformat() for m in _rows(plan, "milestones") if _s(m.get("uid")) and (d := _date(m.get("actual")))}
-    return out | {(x["uid"] if s["step"] == W.ONE_ROW else f"{x['uid']}#{s['key']}"): s["actual"].isoformat() for x in (plan_rows(plan) if rows is None else rows) for s in x["steps"] if s["done"] and s["actual"]}
+def ended_in(plan: dict, rows: list[dict] | None = None, day: dt.date | None = None) -> dict[str, str]:
+    """計画の中で、もう終わっている物 {印: 終わった日}。day より先の日の実績は、終わったとみない。印は、行の uid・行の uid#手順・区切りの uid。写しに持ち、後で消えたときに、終わっていたかを見分ける。"""
+    out = {_s(m.get("uid")): d.isoformat() for m in _rows(plan, "milestones") if _s(m.get("uid")) and (d := _date(m.get("actual"))) and (not day or d <= day)}
+    return out | {(x["uid"] if s["step"] == W.ONE_ROW else f"{x['uid']}#{s['key']}"): s["actual"].isoformat() for x in (plan_rows(plan) if rows is None else rows) for s in x["steps"] if s["done"] and s["actual"] and (not day or s["actual"] <= day)}
 
 
 def uid_errors(plan: dict) -> list[str]:
@@ -381,8 +381,8 @@ def _work(root: pathlib.Path) -> dict[str, str]:
     return {k: hashlib.sha256(f"{k}:{v:.2f}".encode()).hexdigest()[:16] for k, v in totals.items() if v}
 
 
-def current(root: pathlib.Path) -> dict:
-    """今の計画の写し。金額は工程ごとの合計だけを持ち、単金と工数は持たない（工数の合計は、変わったかを見分ける指紋だけ）。"""
+def current(root: pathlib.Path, today: dt.date | None = None) -> dict:
+    """今の計画の写し。today は写しを取る日。金額は工程ごとの合計だけを持ち、単金と工数は持たない（工数の合計は、変わったかを見分ける指紋だけ）。"""
     plan, est = _source(root, "plan.yaml"), _source(root, "estimate.yaml")
     cost: dict[str, int] = {}
     priced = [r for r in E.plan_by_phase(est, plan) if r["amount"]]
@@ -405,17 +405,17 @@ def current(root: pathlib.Path) -> dict:
         "meetings": [{"name": _s(m.get("name")), "frequency": _s(m.get("frequency") or m.get("cadence"))} for m in meetings],
         "risks": [{k: _s(r.get(k)) for k in ("id", "text", "impact", "likelihood", "response")} for r in _rows(_source(root, "risks.yaml"), "items")
                   if r.get("kind") == "リスク" and _s(r.get("status")) not in CLOSED],
-        "closed": sorted(_s(r.get("id")) for r in _rows(_source(root, "risks.yaml"), "items") if _s(r.get("status")) in CLOSED),
+        "closed": {_s(r.get("id")): _s(r.get("status")) for r in _rows(_source(root, "risks.yaml"), "items") if r.get("kind") == "リスク" and _s(r.get("status")) in CLOSED},
         "documents": _documents(root),
         "phases": [{k: v for k, v in p.items() if k != "wbs"} for p in _phase_rows(plan)],
         "holidays": sorted(d.isoformat() for d in _holidays(plan)),
         "works": _works(plan),
-        "ended": ended_in(plan),
+        "ended": ended_in(plan, None, today),
         "work": _work(root),
     }
 
 
-CLOSED = ("完了", "取り下げ", "削除")   # 終わったリスクの状況
+CLOSED = {"完了": "（終わった）", "取り下げ": "（取り下げた）", "削除": "（削除した）"}   # 閉じたリスクの状況 → 差の言い方
 
 
 def _assumptions(plan: dict, est: dict) -> list[str]:
@@ -498,30 +498,67 @@ def _signed(v: int) -> str:
     return "0" if round(v / 1000) == 0 else f"{round(v / 1000):+,}"
 
 
+MUST, MAY = "要る", "知らせる"   # 差の理由: 無ければ承認を断る・無ければ検査が知らせる
+
+
 class _Line(list):
-    """差の 1 行 [対象, 前, 後, 差と理由]。item は理由（notes）の名前、moved は動いたか、weak は無くなったか弱くなったか（理由が無ければ、承認を断る）。"""
+    """差の 1 行 [対象, 前, 後, 差と理由]。mark は物ごとの印（理由を引く鍵）、item は理由（notes）の名前、ask は理由が要るか（MUST・MAY・空）、moved は動いたか、keep は動いていなくても出すか、
+    covers はこの行に出ている写しの値の場所（_leaves の場所の頭）、place は理由を入れる所。"""
 
-    def __init__(self, cells, item: str = "", moved: bool = True, weak: bool = False):
+    def __init__(self, cells, mark: str, item: str = "", ask: str = "", moved: bool = True, keep: bool = False, covers=(), place: str = ""):
         super().__init__(cells)
-        self.item, self.moved, self.weak = item or cells[0], moved, moved and weak
+        self.mark, self.item, self.moved, self.ask, self.keep, self.covers, self.place, self.why = mark, item or cells[0], moved, ask if moved else "", keep, [*covers], place, ""
+
+    def tell(self, why: str) -> None:
+        self.why = why
+        if why and self.place == "対象":
+            self[0] += f"（{why}）"
+        elif why:
+            self[3] = "。".join(x for x in (self[3], f"理由: {why}" if self.place == "理由" else why) if x)
 
 
-def _listed(rows: list[tuple], notes: dict[str, str]) -> list[list[str]]:
-    """変わった行と、人が理由の行（notes）を置いた変わらない行だけを出す。rows は (対象, 前, 後, 動きの言い方, 弱くなったか, 前と後の字が同じでも動いたか)。"""
-    rows = [(*x, *(False, False)[len(x) - 4:]) for x in rows]
-    out, moving = [], {name for name, a, b, _, _, same in rows if a != b or same}
-    for name, a, b, moved, weak, same in rows:
-        if a != b or same or name in notes and name not in moving:   # 同じ名前の物が動いていれば、理由はその行の物
-            go = a != b or same
-            out.append(_Line([name, a, b, "。".join(x for x in (moved if go else SAME, notes.get(name, "")) if x)], moved=go, weak=weak))
+def _told(lines: list[list[str]], r: dict | None, part: str) -> list[list[str]]:
+    """差の行に、人が書いた理由（notes）を入れる。理由は物ごとの印（mark）で引く。印の無い理由は、同じ名前で動いた物が 1 つだけのときに、名前で引く。動いていない物は、理由の行があるときだけ「変わらない」と出す。"""
+    notes = [n for n in _rows(r or {}, "notes") if n.get("part") == part]
+    by, loose = ({_s(n.get(k)): _s(n.get("why")) for n in notes if bool(_s(n.get("mark"))) is (k == "mark")} for k in ("mark", "item"))
+    moving, out = [x.item for x in lines if isinstance(x, _Line) and x.moved], []
+    for x in lines:
+        if isinstance(x, _Line):
+            free = x.item in loose and moving.count(x.item) == int(x.moved)
+            if not (x.moved or x.keep or free or x.mark in by):
+                continue
+            x.tell(by.get(x.mark) or (loose[x.item] if free else ""))
+        out.append(x)
+    return out
+
+
+def _line(name: str, a: str, b: str, how: str, ask: str, mark: str, covers, forced: bool = False) -> _Line:
+    """前と後を並べる行。字が同じなら（forced でなければ）動いていない行にする。"""
+    moved = a != b or forced
+    return _Line([name, a, b, how if moved else SAME], mark, ask=ask, moved=moved, covers=covers if moved else ())
+
+
+def _marked(rows: list[tuple[str, dict, dict]]) -> list[tuple[str, str, dict, dict]]:
+    """_pairs の組に、物ごとの印（名前。同じ名前の 2 つ目からは「名前#2」）を付ける: [(印, 名前, 前, 後)]。"""
+    seen: dict[str, int] = {}
+    out = []
+    for name, x, y in rows:
+        seen[name] = seen.get(name, 0) + 1
+        out.append((name if seen[name] == 1 else f"{name}#{seen[name]}", name, x, y))
     return out
 
 
 def _tied(a: list[dict], b: list[dict]) -> list[tuple[dict, dict]]:
     """前と後の区切りの組 [(前の行, 後の行)]（後の並びの順。前だけにある物は後ろ）。同じ区切りかは uid だけで見る。"""
+    return [(x, y) for _, x, y in _by_uid(a, b)]
+
+
+def _by_uid(a: list[dict], b: list[dict]) -> list[tuple[str, dict, dict]]:
+    """uid で組にした [(印, 前の行, 後の行)]。uid の無い行は、どれとも組にしない（印は ? で始まる）。"""
     left = {_s(x.get("uid")): x for x in a if _s(x.get("uid"))}
     have = {_s(y.get("uid")) for y in b}
-    return [(left.get(_s(y.get("uid")), {}) if _s(y.get("uid")) else {}, y) for y in b] + [(x, {}) for x in a if not _s(x.get("uid")) or _s(x["uid"]) not in have]
+    return ([(_s(y.get("uid")) or f"?後{i}", left.get(_s(y.get("uid")), {}) if _s(y.get("uid")) else {}, y) for i, y in enumerate(b, 1)]
+            + [(_s(x.get("uid")) or f"?前{i}", x, {}) for i, x in enumerate(a, 1) if not _s(x.get("uid")) or _s(x["uid"]) not in have])
 
 
 def _day(v) -> dt.date | None:
@@ -541,36 +578,38 @@ def _gate_text(v) -> str:
     return CL.version_text(v) or NO_PHASE
 
 
-def _stone_lines(a: dict, b: dict, notes: dict[str, str], over: frozenset | set, said: dict[str, str]) -> list[list[str]]:
-    """区切りの差の行。over は済んだ区切りの uid（直しても、弱くなったとみない）、said は無くなった区切りの、記録に書いた行き先と理由。"""
-    rows, why = [], dict(notes)
-    for x, y in _tied(a.get("milestones") or [], b.get("milestones") or []):
-        was, now, uid = _s(x.get("date")), _s(y.get("date")), _s(x.get("uid"))
+def _stone_lines(a: dict, b: dict, over: frozenset | set, said: dict[str, str]) -> list[_Line]:
+    """区切りの差の行。over は済んだ区切りの uid（名前とゲートを直しても、弱くなったとみない）、said は無くなった区切りの、記録に書いた行き先と理由。消えた区切りの理由は、行き先の記録に書く（PV13）。"""
+    rows = []
+    for mark, x, y in _by_uid(a.get("milestones") or [], b.get("milestones") or []):
+        was, now, uid, at = _s(x.get("date")), _s(y.get("date")), _s(x.get("uid")), ("milestones", mark)
         named, gated = bool(x and y) and x["name"] != y["name"], bool(x and y) and _s(x.get("gate")) != _s(y.get("gate"))
         how = ([f"名前を直す（前は「{x['name']}」）"] if named else []) + ([f"ゲートを変える（{_gate_text(x.get('gate'))} → {_gate_text(y.get('gate'))}）"] if gated else [])
         if was != now or not x or not y:
             how.append("足した区切り" if not x else "やめた区切り" if not y else "日を決める" if not was else "日を無くす" if not now else _shift(was, now))
-        weak = bool(x and y) and uid not in over and (named or gated or _later(was, now))
-        rows.append(((y or x)["name"], was or NO_PHASE, now or NO_PHASE, "。".join([*how, *([said[uid]] if not y and uid in said else [])]), weak, bool(how)))
-    got = _listed(rows, why)
-    for line in got:   # 記録に理由を書いた物には、理由の行を求めない
-        line.moved = line.moved and not any(line[3].startswith(f"やめた区切り。{s}") for s in said.values())
-    return got
+        ask = MAY if not x else "" if not y else MUST if _later(was, now) or uid not in over and (named or gated) else ""
+        rows.append(_line((y or x)["name"], was or NO_PHASE, now or NO_PHASE, "。".join([*how, *([said[uid]] if not y and uid in said else [])]), ask, "/".join(at),
+                          [at] if not x or not y else [(*at, k) for k, hit in (("name", named), ("gate", gated), ("date", was != now)) if hit], bool(how)))
+    return rows
 
 
-def _rest_lines(a: dict, b: dict, notes: dict[str, str]) -> list[list[str]]:
+def _rest_lines(a: dict, b: dict) -> list[_Line]:
     """日程の節に出す、区切りと作業のほかの差: 日付の表・大日程のゲート・休日・見直しの線。"""
-    rows = [(k, _s(x.get("date")) or NO_PHASE, _s(y.get("date")) or NO_PHASE, "日付の表に足す" if not x else "日付の表から消す" if not y else _shift(_s(x.get("date")), _s(y.get("date"))),
-             bool(x) and (not y or _later(_s(x.get("date")), _s(y.get("date"))))) for k, x, y in _pairs(a.get("dates") or [], b.get("dates") or [], "name")]
+    rows = []
+    for mark, k, x, y in _marked(_pairs(a.get("dates") or [], b.get("dates") or [], "name")):
+        was, now = _s(x.get("date")), _s(y.get("date"))
+        rows.append(_line(k, was or NO_PHASE, now or NO_PHASE, "日付の表に足す" if not x else "日付の表から消す" if not y else _shift(was, now),
+                          MAY if not x else MUST if not y or _later(was, now) else "", f"dates/{mark}", [("dates", mark)], not x or not y))
     names = {**_names_by(a), **_names_by(b)}
-    rows += [(f"ゲート（{names[q]}）", _gate_text(x), _gate_text(y), "ゲートを足す" if not x else "ゲートを外す" if not y else "ゲートを変える", bool(x)) for q, x, y in _gate_moves(a, b)]
+    rows += [_line(f"ゲート（{names[q]}）", _gate_text(x), _gate_text(y), "ゲートを足す" if not x else "ゲートを外す" if not y else "ゲートを変える", MUST if x else MAY, f"phases/{q}/gate", [("phases", q, "gate")], True)
+             for q, x, y in _gate_moves(a, b)]
     ha, hb = (set(x.get("holidays") or []) for x in (a, b))
     plus, minus = sorted(hb - ha), sorted(ha - hb)
     said = "。".join(f"{len(x)} 日を{w}（{x[0]}{f' 〜 {x[-1]}' if len(x) > 1 else ''}）" for w, x in (("足す", plus), ("外す", minus)) if x)
-    rows.append(("休日", f"{len(ha)} 日", f"{len(hb)} 日", said, bool(plus), bool(plus or minus)))
+    rows.append(_line("休日", f"{len(ha)} 日", f"{len(hb)} 日", said, MUST if plus else "", "holidays", [("holidays",)], bool(plus or minus)))
     la, lb = a.get("lines") or {}, b.get("lines") or {}
-    rows += [(f"見直しの線（{label}）", _s(la[k]), _s(lb[k]), "緩める" if _looser(k, la[k], lb[k]) else "厳しくする", _looser(k, la[k], lb[k])) for k, label in LINE_NAMES.items() if k in la and k in lb]
-    return _listed(rows, notes)
+    return rows + [_line(f"見直しの線（{label}）", _s(la[k]), _s(lb[k]), "緩める" if _looser(k, la[k], lb[k]) else "厳しくする", MUST if _looser(k, la[k], lb[k]) else "", f"lines/{k}", [("lines", k)])
+                   for k, label in LINE_NAMES.items() if k in la and k in lb]
 
 
 LINE_NAMES = {"delay_business_days": "遅れの営業日", "progress_ratio": "進み具合の比", "progress_notice": "知らせる比", "notice_weeks": "知らせる週の数"}
@@ -580,51 +619,44 @@ def _risk_cell(r: dict, both: bool) -> str:
     return f"発生の見込み {r['likelihood'] or '未定'}" + (f"・影響 {r['impact'] or '未定'}" if both else "")
 
 
-def compare(a: dict, b: dict, r: dict | None = None, over: frozenset | set = frozenset(), said: dict[str, str] | None = None) -> dict[str, list[list[str]]]:
-    """2 つの写し（前・後）の差: {節: [[対象, 前, 後, 差と理由]]}。費用は千円。無くなった・弱くなった行は、weak を持つ（_Line）。over と said は _stone_lines と同じ。"""
-    notes = {p: {_s(n.get("item")): _s(n.get("why")) for n in _rows(r or {}, "notes") if n.get("part") == p} for p in PARTS}
+def compare(a: dict, b: dict, over: frozenset | set = frozenset(), said: dict[str, str] | None = None) -> dict[str, list[list[str]]]:
+    """2 つの写し（前・後）の差: {節: [[対象, 前, 後, 差]]}。費用は千円。作業の動き（_moves）と、どの節にも出ない違い（_other_lines）は入れない。over と said は _stone_lines と同じ。"""
     out: dict[str, list[list[str]]] = {}
     sa, sb = a.get("scope") or {}, b.get("scope") or {}
-    out["範囲"] = _listed([(k, _s(sa.get(k)) or "（無い）", _s(sb.get(k)) or "（無い）", _count(sa.get(k, 0), sb.get(k, 0)), sb.get(k, 0) < sa.get(k, 0)) for k in dict.fromkeys([*sb, *sa])],
-                        notes["範囲"])
+    out["範囲"] = [_line(k, _s(sa.get(k)) or NO_PHASE, _s(sb.get(k)) or NO_PHASE, _count(sa.get(k, 0), sb.get(k, 0)), MUST if sb.get(k, 0) < sa.get(k, 0) else MAY, f"scope/{k}", [("scope", k)]) for k in dict.fromkeys([*sb, *sa])]
     pa, pb = a.get("assumptions") or [], b.get("assumptions") or []
     plus, minus = [x for x in pb if x not in pa], [x for x in pa if x not in pb]
-    out["範囲"] += _listed([("前提", f"{len(pa)} 件", f"{len(pb)} 件", "。".join(f"{w}: {'・'.join(x)}" for w, x in (("足す", plus), ("やめる", minus)) if x), bool(minus), bool(plus or minus))], notes["範囲"])
-    out["日程"] = _stone_lines(a, b, notes["日程"], over, said or {}) + _rest_lines(a, b, {k: v for k, v in notes["日程"].items() if k not in {_s(m.get("name")) for x in (a, b) for m in x.get("milestones") or []}})
-    cost = [(k, x.get("amount", 0), y.get("amount", 0)) for k, x, y in _pairs(a.get("cost") or [], b.get("cost") or [], "name")]
+    out["範囲"].append(_line("前提", f"{len(pa)} 件", f"{len(pb)} 件", "。".join(f"{w}: {'・'.join(x)}" for w, x in (("足す", plus), ("やめる", minus)) if x), MUST if minus else MAY, "assumptions",
+                            [("assumptions", x) for x in (*plus, *minus)], bool(plus or minus)))
+    out["日程"] = _stone_lines(a, b, over, said or {}) + _rest_lines(a, b)
+    cost = [(m, k, x.get("amount", 0), y.get("amount", 0)) for m, k, x, y in _marked(_pairs(a.get("cost") or [], b.get("cost") or [], "name"))]
     # 無くなったフェーズの工程は、合計が減っていなければ、分けるか束ねた先へ移っただけ（行き先と理由は moved_phases が持つ）
-    split = {x["name"] for x in a.get("cost") or []} - {x["name"] for x in b.get("cost") or []} if set(_names_by(a)) - set(_names_by(b)) and sum(y - x for _, x, y in cost) >= 0 else set()
-    moved = [_Line([k + (f"（{w}）" if (w := notes["費用"].get(k)) else ""), _yen(x), _yen(y), _signed(y - x)], item=k, weak=y < x and k not in split) for k, x, y in cost if x != y]
+    split = {x["name"] for x in a.get("cost") or []} - {x["name"] for x in b.get("cost") or []} if set(_names_by(a)) - set(_names_by(b)) and sum(y - x for *_, x, y in cost) >= 0 else set()
+    moved = [_Line([k, _yen(x), _yen(y), _signed(y - x)], f"cost/{m}", ask=MUST if y < x and k not in split else "", place="対象", covers=[("cost", m)] if _yen(x) != _yen(y) else ()) for m, k, x, y in cost if x != y]
     if cost:
-        same, before, after = sum(x for _, x, y in cost if x == y), sum(x for _, x, _ in cost), sum(y for _, _, y in cost)
+        same, before, after = sum(x for *_, x, y in cost if x == y), sum(x for *_, x, _ in cost), sum(y for *_, y in cost)
         moved += ([["変わらない工程の計", _yen(same), _yen(same), "0"]] if same else []) + [["合計", _yen(before), _yen(after), _signed(after - before)]]
     out["費用"] = moved or [["金額は原本に無い", "—", "—", "—"]]
     lack = "原本に無い"
-    people = lambda x, src: f"{x['count']} 名" if x else "（無い）" if src.get("staffing") else lack   # noqa: E731
-    staff = [(k, people(x, a), people(y, b), _count(x["count"], y["count"], "名") if x and y else "足したチーム" if y and a.get("staffing")
-              else "やめたチーム" if x and b.get("staffing") else NO_STAFF, bool(x) and (not y or y["count"] < x["count"])) for k, x, y in _pairs(a.get("staffing") or [], b.get("staffing") or [], "team")]
-    if not staff:
-        staff = [("開発側の人数", lack, lack, NO_STAFF, False)]
-        notes["体制"].setdefault("開発側の人数", "")
-    team = _listed(staff, notes["体制"])
-    if staff[0][3] == NO_STAFF and staff[0][1] == lack and staff[0][2] == lack:
-        team = [["開発側の人数", lack, lack, NO_STAFF]]
-    out["体制"] = team + _listed([(k, _s(x.get("frequency")) or "（無い）", _s(y.get("frequency")) or "（無い）", "回数を変える" if x and y else "足した会議" if y else "やめた会議", bool(x), bool(x) != bool(y))
-                               for k, x, y in _pairs(a.get("meetings") or [], b.get("meetings") or [], "name")], notes["体制"])
+    people = lambda x, src: f"{x['count']} 名" if x else NO_PHASE if src.get("staffing") else lack   # noqa: E731
+    out["体制"] = [_line(k, people(x, a), people(y, b), _count(x["count"], y["count"], "名") if x and y else "足したチーム" if y and a.get("staffing") else "やめたチーム" if x and b.get("staffing") else NO_STAFF,
+                       MUST if x and (not y or y["count"] < x["count"]) else MAY, f"staffing/{m}", [("staffing", m, "count")] if x and y else [("staffing", m)])
+                 for m, k, x, y in _marked(_pairs(a.get("staffing") or [], b.get("staffing") or [], "team"))] or [["開発側の人数", lack, lack, NO_STAFF]]
+    out["体制"] += [_line(k, _s(x.get("frequency")) or NO_PHASE, _s(y.get("frequency")) or NO_PHASE, "回数を変える" if x and y else "足した会議" if y else "やめた会議", MUST if x else MAY, f"meetings/{m}", [("meetings", m)], not x or not y)
+                  for m, k, x, y in _marked(_pairs(a.get("meetings") or [], b.get("meetings") or [], "name"))]
     out["リスク"] = []
-    for _, x, y in _pairs(a.get("risks") or [], b.get("risks") or [], "id"):
+    for m, _, x, y in _marked(_pairs(a.get("risks") or [], b.get("risks") or [], "id")):
         both = bool(x and y) and x["impact"] != y["impact"]
         same = bool(x and y) and not both and x["likelihood"] == y["likelihood"]
-        said = bool(x and y) and x["text"] != y["text"]
-        if same and x["response"] == y["response"] and not said:
+        named = bool(x and y) and x["text"] != y["text"]
+        if same and x["response"] == y["response"] and not named:
             continue
-        lost = bool(x) and not y and x["id"] not in (b.get("closed") or [])
-        weak = lost or said or bool(x and y) and (any(LEVELS.get(y[k], 0) < LEVELS.get(x[k], 0) for k in ("impact", "likelihood")) or bool(x["response"]) and not y["response"])
-        how = ("手当てを変える。" if same and x["response"] != y["response"] else "") + (f"文を書き替える（前は「{x['text']}」）。" if said else "") + (y.get("response", "") or "—")
-        text = (y or x)["text"]
-        out["リスク"].append(_Line([text, _risk_cell(x, both) if x else "（無い）", _risk_cell(y, both) if y else "（一覧から消えた）" if lost else "（終わった）",
-                                 how + (f"。理由: {w}" if (w := notes["リスク"].get(text)) else "")], weak=weak))
-    out["成果物の一覧"] = _document_rows(a, b, notes["成果物の一覧"])
+        weak = not y or named or bool(x) and (any(LEVELS.get(y[k], 0) < LEVELS.get(x[k], 0) for k in ("impact", "likelihood")) or bool(x["response"]) and not y["response"])
+        how = ("手当てを変える。" if same and x["response"] != y["response"] else "") + (f"文を書き替える（前は「{x['text']}」）。" if named else "") + (y.get("response", "") or "—")
+        shut = CLOSED.get((b.get("closed") or {}).get((x or y)["id"]), "（一覧から消えた）")
+        out["リスク"].append(_Line([(y or x)["text"], _risk_cell(x, both) if x else NO_PHASE, _risk_cell(y, both) if y else shut, how], f"risks/{m}", ask=MUST if weak else "", place="理由",
+                                 covers=[("risks", m), ("closed", (x or y)["id"])]))
+    out["成果物の一覧"] = _document_rows(a, b)
     return out
 
 
@@ -638,7 +670,7 @@ def _each() -> dict[str, str]:
             if isinstance(d.get("each"), dict) and d["each"].get("of") in UNITS}
 
 
-def _document_rows(a: dict, b: dict, notes: dict[str, str]) -> list[list[str]]:
+def _document_rows(a: dict, b: dict) -> list[list[str]]:
     da, db, sa, sb = a.get("documents") or {}, b.get("documents") or {}, a.get("scope") or {}, b.get("scope") or {}
     out = []
     order = list(UNITS.values())
@@ -650,15 +682,15 @@ def _document_rows(a: dict, b: dict, notes: dict[str, str]) -> list[list[str]]:
     if not plus and not minus:
         return out + [["作る成果物の種類", "—", "—", SAME]]
     why = "。".join(f"{w}: {'・'.join(x)}" for w, x in (("足す", plus), ("やめる", minus)) if x)
-    what = "作る成果物の種類"
-    return out + [_Line([what, f"{len(da)} 種", f"{len(db)} 種", "。".join(x for x in (why, notes.get(what, "")) if x)], weak=bool(minus))]
+    return out + [_Line(["作る成果物の種類", f"{len(da)} 種", f"{len(db)} 種", why], "documents", ask=MUST if minus else "", covers=[("documents", k) for k in {*da} ^ {*db}])]
 
 
-def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[str, str]]] | None = None, names: dict[str, tuple[dict[str, str], set[str]]] | None = None,
-           sent: dict[str, tuple[set[str], str]] | None = None) -> list[list[str]]:
+def _moves(a: dict, b: dict, good: dict[str, list[tuple[str, str]]] | None = None, names: dict[str, tuple[dict[str, str], set[str]]] | None = None,
+           sent: dict[str, tuple[set[str], str]] | None = None) -> list[_Line]:
     """2 つの写しの、作業の動き: [[対象, 前, 後, 差と理由]]。フェーズの終わりの動き（同じ日の動きの区切りがあれば出さない）・分けたフェーズと行き先・延びた作業・消えた作業（この 2 つは 0 件でも出す）・足した作業・移した作業・増えたフェーズ（あるときだけ）。
     同じ作業・同じフェーズかは uid だけで見る。件数は手順で数える。前の作業の残りとして足した行は、見直しの記録に書いた元（good: {足した行の uid: 元}）の延びた作業にも数える。元をフェーズで書いた物は、そのフェーズの終わりから数える。
-    フェーズの終わりの日は、前も後も、その版でそのフェーズにある作業だけから取る（計画の原本と同じ日になる）。names は {行の uid: (前の手順の今の名前, 無くなった手順)}（_Story.traced）、sent は無くなったフェーズの行き先（_Story.goes）。"""
+    フェーズの終わりの日は、前も後も、その版でそのフェーズにある作業だけから取る（計画の原本と同じ日になる）。names は {行の uid: (前の手順の今の名前, 無くなった手順)}（_Story.traced）、sent は無くなったフェーズの行き先（_Story.goes）。
+    早める・足すだけの動きと、無くなったフェーズから行き先へ移っただけの作業には、理由を求めない。"""
     off, was, now, good = _off(a), _was(a), _was(b), good or {}
     left, right = {r["uid"]: r for r in was}, {x["uid"]: x for x in now}
     pairs = [(r, x, *p) for r in was if (x := right.get(r["uid"])) for p in _same_steps(r, x, *(names or {}).get(r["uid"], ()))]
@@ -666,11 +698,13 @@ def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[s
     gone = [r["pid"] for r in was if r["uid"] not in right for _ in r["steps"]] + [r["pid"] for r, _, _, got in pairs if not got]
     extra = [(x, s) for x in now for s in x["steps"] if (x["uid"], s["key"]) not in used]
     longer: dict[tuple, tuple[str, int | None]] = {}
+    grew: list[tuple] = []   # 「延びた作業」の行に出ている、写しの値の場所
 
-    def grow(key, pid, due, end):   # 2 つに分けた残りは、遅い方で数える
+    def grow(key, pid, due, end, at=None):   # 2 つに分けた残りは、遅い方で数える
         if _date(due) and (not _date(end) or _date(end) > _date(due)):
             n, had = business_days(_date(due), _date(end), off) if _date(end) else None, longer.get(key, (pid, 0))[1]
             longer[key] = (pid, None if n is None or had is None else max(n, had))
+            grew.extend([at] if at else [])
 
     tail = lambda steps: max(steps, key=lambda s: s["end"] or "9")["key"]   # noqa: E731
 
@@ -684,7 +718,7 @@ def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[s
                 yield from roots(k, (*seen, uid))
     for r, _, old, got in pairs:
         if got:
-            grow((r["uid"], tail(old)), r["pid"], _last(old), _last(got))
+            grow((r["uid"], tail(old)), r["pid"], _last(old), _last(got), ("works", r["uid"], "steps", _step_mark(old, got), "end"))
     for x in {x["uid"]: x for x, _ in extra if x["uid"] not in left}.values():
         for key, pid, due in roots(x["uid"]):
             grow(key, pid, due, _last(x["steps"]))
@@ -698,44 +732,202 @@ def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[s
     ends_a, ends_b = ({_s(p.get("uid")): _s(p.get("end")) for p in _rows(c, "phases")} for c in (a, b))
     for q in old:
         before, after = _phase_end(q, was, a), _phase_end(q, now, b)
+        ends = (ends_a.get(q, ""), ends_b.get(q, ""))
+        seen = [("phases", q, "end")] if after[:7] == ends[1][:7] else []   # 大日程の終わりの月が、行に出る日と同じ月なら、この行に出ている
         if before != after and (before, after) not in stones:
+            lost_ = after == NO_PHASE
             gone_ = "作業がすべて無くなった（後は大日程の月）" if _date(before) and not any(x["pid"] == q for x in now) else ""
             label = old[q] if new.get(q, old[q]) == old[q] else f"{old[q]} → {new[q]}"
-            out.append([f"フェーズの終わり（{label}）", before, after, "無くなったフェーズ" + (f"（行き先は {goes(q) or '無い'}）" if q in sent and not sent[q][1] else "") if after == NO_PHASE else gone_ or (_shift(before, after) if before != NO_PHASE else "日付を変える")])
-        elif old[q] and q in new and _later(*(was_to := (ends_a.get(q, ""), ends_b.get(q, "")))):   # 作業の日は同じで、大日程の月だけを先へ動かした
-            out.append([f"大日程の終わり（{new[q]}）", *(x or NO_PHASE for x in was_to), _shift(*was_to) if all(was_to) else "日を無くす"])
-    if called := [f"{old[q]} → {new[q]}" for q in old if q in new and old[q] != new[q]]:
-        out.append([PHASE_NAMED, "—", f"{len(called)} 件", "・".join(called)])
+            out.append(_Line([f"フェーズの終わり（{label}）", before, after, "無くなったフェーズ" + (f"（行き先は {goes(q) or '無い'}）" if q in sent and not sent[q][1] else "") if lost_ else gone_ or (_shift(before, after) if before != NO_PHASE else "日付を変える")],
+                             f"phases/{q}/end", ask=MUST if lost_ or gone_ or _later(before, after) else "", covers=[("phases", q)] if lost_ else seen))
+        elif old[q] and q in new and _later(*ends):   # 作業の日は同じで、大日程の月だけを先へ動かした
+            out.append(_Line([f"大日程の終わり（{new[q]}）", *(x or NO_PHASE for x in ends), _shift(*ends) if all(ends) else "日を無くす"], f"phases/{q}/end", ask=MUST, covers=[("phases", q, "end")]))
+        elif before != after:   # 区切りの行に、同じ日の動きが出ている
+            grew += seen
+    only = lambda cells, mark, covers: out.append(_Line(cells, mark, moved=False, keep=True)) or out[-1].covers.extend(covers)   # noqa: E731  見せるだけの行
+    if called := [q for q in old if q in new and old[q] != new[q]]:
+        only([PHASE_NAMED, "—", f"{len(called)} 件", "・".join(f"{old[q]} → {new[q]}" for q in called)], PHASE_NAMED, [("phases", q, "name") for q in called])
     if cut := [q for q, (to, why) in sent.items() if len(to) > 1 and not why]:
-        out.append([CUT, "—", f"{len(cut)} 件", "。".join(f"{name(q)} → {goes(q)}" for q in cut)])
+        only([CUT, "—", f"{len(cut)} 件", "。".join(f"{name(q)} → {goes(q)}" for q in cut)], CUT, [])
     most = max((n for _, n in longer.values() if n), default=0)
     blank = sum(n is None for _, n in longer.values())
     grown = "。".join(x for x in (where([q for q, _ in longer.values()]), f"いちばん長い延びは {most} 営業日" if most else "", f"日が決まらなくなった物 {blank} 件" if blank else "",
                                   f"元が記録に無い作業が {lost} 件あり、延びたかは分からない" if lost else "") if x)
-    out += [["延びた作業", "—", f"{len(longer)} 件", grown or SAME], ["消えた作業", "—", f"{len(gone)} 件", where(gone) or SAME]]
-    out += [["足した作業", "—", f"{len(extra)} 件", where([x["pid"] for x, _ in extra], new)]] if extra else []
-    went = [(f"{name(r['pid']) or NO_PHASE} → {new.get(x['pid']) or NO_PHASE}", _last(got)) for r, x, _, got in pairs if got and r["pid"] != x["pid"]]
+    out.append(_Line(["延びた作業", "—", f"{len(longer)} 件", grown or SAME], "延びた作業", ask=MUST, moved=bool(longer), keep=True, covers=grew))
+    out.append(_Line(["消えた作業", "—", f"{len(gone)} 件", where(gone) or SAME], "消えた作業", ask=MUST, moved=bool(gone), keep=True,
+                     covers=[("works", r["uid"]) for r in was if r["uid"] not in right] + [("works", r["uid"], "steps", _step_mark(s, [])) for r, _, s, got in pairs if not got]))
+    if extra:
+        out.append(_Line(["足した作業", "—", f"{len(extra)} 件", where([x["pid"] for x, _ in extra], new)], "足した作業",
+                         covers=[("works", x["uid"]) if x["uid"] not in left else ("works", x["uid"], "steps", f"+{s['key']}") for x, s in extra]))
+    went = [(r, x, _last(got)) for r, x, _, got in pairs if got and r["pid"] != x["pid"]]
     if went:
-        ends = [d for _, d in went if _date(d)]
-        out.append(["移した作業", "—", f"{len(went)} 件", "。".join(x for x in (
-            "・".join(f"{k} {n} 件" for k, n in _tally(k for k, _ in went).items()), f"いちばん遅い終わりの日は {max(ends)}" if ends else "",
-            f"終わりの日が決まっていない物 {len(went) - len(ends)} 件" if len(ends) < len(went) else "") if x)])
-    called = [(old_, new_) for m in right if m in left for old_, new_ in (names or {}).get(m, ({}, ()))[0].items()]
+        ends = [d for *_, d in went if _date(d)]
+        sure = all(r["pid"] in sent and (x["pid"] in sent[r["pid"]][0] or sent[r["pid"]][1] == NOT_SAID) for r, x, _ in went)   # 段と一緒に、行き先へ入った（行き先がまだ空なら、PV13 が先に聞く）
+        out.append(_Line(["移した作業", "—", f"{len(went)} 件", "。".join(x for x in (
+            "・".join(f"{k} {n} 件" for k, n in _tally(f"{name(r['pid']) or NO_PHASE} → {new.get(x['pid']) or NO_PHASE}" for r, x, _ in went).items()), f"いちばん遅い終わりの日は {max(ends)}" if ends else "",
+            f"終わりの日が決まっていない物 {len(went) - len(ends)} 件" if len(ends) < len(went) else "") if x)], "移した作業", ask="" if sure else MUST, covers=[("works", r["uid"], "pid") for r, _, _ in went]))
+    called = [(m, old_, new_) for m in right if m in left for old_, new_ in (names or {}).get(m, ({}, ()))[0].items()]
     if called:
-        out.append([CALLED, "—", f"{len(called)} 件", "・".join(f"{a_} → {b_ if b_ != W.ONE_ROW else '手順に分けない 1 行'} {n} 件" for (a_, b_), n in _tally_of(called))])
-    if said := [(r["names"][3] or r["names"][2], right[r["uid"]]["names"][3] or right[r["uid"]]["names"][2]) for r in was if r["uid"] in right and r["names"][2:] != right[r["uid"]]["names"][2:]]:
-        out.append([RENAMED, "—", f"{len(said)} 件", "・".join(f"{a_} → {b_}" if a_ != b_ else a_ for a_, b_ in said[:3]) + (" ほか" if len(said) > 3 else "")])
+        only([CALLED, "—", f"{len(called)} 件", "・".join(f"{a_} → {b_ if b_ != W.ONE_ROW else '手順に分けない 1 行'} {n} 件" for (a_, b_), n in _tally_of([x[1:] for x in called]))], CALLED,
+             [("works", m, "steps", k, "step") for m, old_, _ in called for k in (old_, "=")])
+    said = [(r["uid"], "deliverable" if r["names"][3] else "task", r["names"][3] or r["names"][2], right[r["uid"]]["names"][3] or right[r["uid"]]["names"][2]) for r in was if r["uid"] in right and r["names"][2:] != right[r["uid"]]["names"][2:]]
+    if said:
+        only([RENAMED, "—", f"{len(said)} 件", "・".join(f"{a_} → {b_}" if a_ != b_ else a_ for *_, a_, b_ in said[:3]) + (" ほか" if len(said) > 3 else "")], RENAMED, [("works", u, k) for u, k, a_, b_ in said if a_ != b_])
     for q in new:
         if q not in old:
             n = sum(len(x["steps"]) for x in now if x["pid"] == q)
-            out.append([f"増えたフェーズ（{new[q]}）", NO_PHASE, _phase_end(q, now, b), f"作業 {n} 件" if n else "作業はまだ無い"])
-    return [[*x[:3], "。".join(v for v in (x[3], notes.get(x[0], "")) if v)] for x in out]
+            out.append(_Line([f"増えたフェーズ（{new[q]}）", NO_PHASE, _phase_end(q, now, b), f"作業 {n} 件" if n else "作業はまだ無い"], f"phases/{q}", covers=[("phases", q)]))
+    return out
 
 
 NO_PHASE = "（無い）"
 CUT = "分けたフェーズと行き先"
 CALLED, RENAMED, PHASE_NAMED = "名前を直した手順", "名前を直した作業", "名前を直したフェーズ"
-SHOWN_ONLY = (CUT, CALLED, RENAMED, PHASE_NAMED)   # 見せるだけで、理由を求めない行
+
+
+# ---------------------------------------------------------------- 写しの値を全部比べる
+# 2 つの写しを、1 つ 1 つの値まで機械で比べる。違いは必ず、今ある節の行（_Line の covers）・「ほかの動き」の行・出さないと決めた一覧（LEFT_OUT）のどれかに入れる。写しに項目が増えても、黙って抜けない。
+ORDER = "並び"
+LEFT_OUT = [   # (値の場所。None は何でも, 差に出さない理由)
+    (("version",), "写しそのものの番号で、計画の中身ではない"), (("taken_on",), "写しを取った日で、計画の中身ではない"),
+    (("ended",), "終わった実績で、計画の動きではない。フェーズ完了の条件と報告に出る"),
+    (("work",), "工数の合計の指紋。工数は客先に出さない数なので、理由を社内の記録にだけ求める（WORK_SUM）"),
+    (("works", None, "phase"), "フェーズの名前の写しで、フェーズの行とフェーズの移し替えに出る"),
+    (("works", None, "steps", None, "days"), "始めと終わりの日と休日から出る日数で、元の日の動きに出る"),
+    ((ORDER,), "並びの順と、空の入れ方だけの違いで、中身は同じである"),
+]
+KEYS = {"risks": "id", "staffing": "team"}   # 行を組にする名前の欄（uid のある行は uid。ほかは name）
+WORK_FIELDS = ("area", "scope", "task", "deliverable")
+
+
+def _step_mark(old: list[dict], got: list[dict]) -> str:
+    """前と後の手順の組の印。手順の分け方が変わった組は「=」。"""
+    return old[0]["key"] if len(old) == 1 and len(got) < 2 else "="
+
+
+def _leaves(a: dict, b: dict, names: dict | None = None) -> tuple[dict[tuple, tuple[str, str]], dict[tuple, str]]:
+    """2 つの写しで違う値の全部 {場所: (前, 後)} と、物の名前 {(項目, 印): 名前}。行は uid か名前で組にし、並びは見ない。names は _moves と同じ。"""
+    out: dict[tuple, tuple[str, str]] = {}
+    called: dict[tuple, str] = {}
+
+    def put(path, x, y):
+        kinds = {type(v) for v in (x, y) if v not in (None, "", [], {})}
+        if kinds == {dict}:
+            for k in dict.fromkeys([*(x or {}), *(y or {})]):
+                put((*path, _s(k)), (x or {}).get(k), (y or {}).get(k))
+        elif kinds == {list} and all(isinstance(v, dict) for v in [*(x or []), *(y or [])]):
+            uid, key = any("uid" in v for v in [*(x or []), *(y or [])]), KEYS.get(path[0], "name")
+            for mark, name, p, q in [(m, _s((q or p).get("name")), p, q) for m, p, q in _by_uid(x or [], y or [])] if uid else _marked(_pairs(x or [], y or [], key)):
+                called[(*path, mark)] = _s((q or p).get("text")) or name
+                put((*path, mark), p, q)
+        elif kinds == {list}:
+            left, right = ([_s(v) for v in z or []] for z in (x, y))
+            for v in dict.fromkeys([*left, *right]):
+                if left.count(v) != right.count(v):
+                    out[(*path, v)] = tuple(f"{z.count(v)} 件" if z.count(v) else "" for z in (left, right))
+        elif (was := _s(x)) != (now := _s(y)):
+            out[path] = (was, now)
+    for top in dict.fromkeys([*a, *b]):
+        if top != "works":
+            put((top,), a.get(top), b.get(top))
+    wa, wb = a.get("works") or {}, b.get("works") or {}
+    apart = [u for u in dict.fromkeys([*wa, *wb]) if wa.get(u) != wb.get(u)]
+    left, right = ({r["uid"]: r for r in _was({"works": {u: w[u] for u in apart if u in w}})} for w in (wa, wb))
+    day = lambda steps, k: {"step": "・".join(s["step"] for s in steps), "start": min((s["start"] for s in steps), default=""), "end": _last(steps), "days": sum(s["days"] or 0 for s in steps)}[k]   # noqa: E731
+    for u in apart:
+        r, x = left.get(u), right.get(u)
+        row = lambda v: {"pid": v["pid"], "phase": v["phase"], **dict(zip(WORK_FIELDS, v["names"]))} if v else {}   # noqa: E731
+        called[("works", u)] = _label((x or r)["names"])
+        put(("works", u), row(r), row(x))
+        pairs = _same_steps(r, x, *(names or {}).get(u, ())) if r and x else [([s], []) for s in (r or {}).get("steps", [])]
+        used = {s["key"] for _, got in pairs for s in got}
+        pairs += [([], [s]) for s in (x or {}).get("steps", []) if s["key"] not in used]
+        for old, got in pairs:
+            at = ("works", u, "steps", _step_mark(old, got) if old else f"+{got[0]['key']}")
+            for k in ("step", "start", "end", "days"):
+                put((*at, k), day(old, k) if old else "", day(got, k) if got else "")
+    return out, called
+
+
+def _hit(path: tuple, rule: tuple) -> bool:
+    return len(path) >= len(rule) and all(k is None or k == v for k, v in zip(rule, path))
+
+
+def _why_left(path: tuple) -> str:
+    """差に出さないと決めた値なら、その理由。"""
+    return next((why for rule, why in LEFT_OUT if _hit(path, rule)), "")
+
+
+def _bare(v):
+    """並びの順と空の入れ方を除いた中身（2 つの写しの項目が、本当に同じかを見る）。"""
+    if isinstance(v, dict):
+        return sorted(([_s(k), x] for k, y in v.items() if (x := _bare(y)) not in ("", [])), key=repr)
+    return sorted((x for y in v if (x := _bare(y)) not in ("", [])), key=repr) if isinstance(v, list) else _s(v)
+
+
+def _unseen(leaves, lines: list[list[str]]) -> list[tuple]:
+    """差のどの行にも出ておらず、出さないと決めてもいない値の場所。"""
+    seen = {c for x in lines if isinstance(x, _Line) for c in x.covers}
+    return [k for k in leaves if not any(k[:n] in seen for n in range(1, len(k) + 1)) and not _why_left(k)]
+
+
+NAMES = {"scope": "範囲", "milestones": "区切り", "dates": "日付の表", "assumptions": "前提", "lines": "見直しの線", "cost": "工程", "staffing": "チーム", "meetings": "会議", "risks": "リスク", "closed": "閉じたリスク",
+         "documents": "成果物", "phases": "フェーズ", "holidays": "休日", "works": "作業"}   # 「ほかの動き」の言い方。無い項目は、写しの名前のまま出す
+FIELDS = {"uid": "印", "id": "番号", "name": "名前", "date": "日", "gate": "ゲート", "amount": "金額（円）", "team": "名前", "count": "人数", "side": "人を出す側", "frequency": "回数", "text": "文", "impact": "影響",
+          "likelihood": "発生の見込み", "response": "手当て", "pid": "フェーズ", "area": "領域", "scope": "範囲", "task": "名前", "deliverable": "成果物の名前", "step": "手順の分け方", "start": "始め", "end": "終わり"}
+DAY_FIELDS = {("works", "start"): "始めの日", ("works", "end"): "終わりの日", ("phases", "start"): "始めの月", ("phases", "end"): "終わりの月"}
+SHOW_ONLY = {("works", k) for k in (*WORK_FIELDS, "step", "start")} | {("phases", "start"), ("phases", "name"), ("documents", ""), ("closed", "")}   # 前と後を見せるだけで、理由は任意にする物
+
+
+def _other_lines(a: dict, b: dict, leaves: dict, called: dict, left: list[tuple]) -> list[_Line]:
+    """「ほかの動き」の行。どの節にも出ていない違い（left）を、どこの・前・後で出す。作業の値は、項目とフェーズごとに 1 行にまとめる。足す・早める・済んだ作業の直しと SHOW_ONLY のほかは、理由が要る。"""
+    done, homes, many, out = {**(a.get("ended") or {}), **(b.get("ended") or {})}, {**(a.get("works") or {}), **(b.get("works") or {})}, {}, []
+
+    def ask(path, field) -> bool:
+        x, y = leaves[path]
+        if not x or (path[0], field) in SHOW_ONLY or path[0] == "works" and (path[1] in done or len(path) > 3 and f"{path[1]}#{path[3]}" in done):
+            return False
+        return _later(x, y) if field in ("date", "end") else True
+    for path in left:
+        top, field = path[0], path[-1] if len(path) > 2 else ""
+        if top == "works":
+            many.setdefault((field, *homes[path[1]][:2]), []).append(path)
+            continue
+        what = NAMES.get(top, top)
+        who = called.get(path[:2]) or (NO_PHASE if len(path) < 2 else (b.get("documents") or {}).get(path[1], path[1]) if top == "documents" else LINE_NAMES.get(path[1], path[1]))
+        tail = "の" + "・".join(DAY_FIELDS.get((top, k)) or FIELDS.get(k, k) for k in path[2:]) if len(path) > 2 else "の名前" if top == "documents" else ""
+        out.append(_Line([f"{what}「{who}」{tail}" if len(path) > 1 else what, *(x or NO_PHASE for x in leaves[path]), ""], "/".join(path), ask=MUST if ask(path, field) else "", covers=[path]))
+    for (field, pid, phase), paths in many.items():
+        what, who = DAY_FIELDS.get(("works", field)) or FIELDS.get(field, field), phase or "フェーズの無い作業"
+        tell = lambda p: " → ".join(x or NO_PHASE for x in leaves[p])   # noqa: E731
+        if len(paths) == 1:
+            cells = [f"作業の{what}（{who}・{called[paths[0][:2]]}）", *(x or NO_PHASE for x in leaves[paths[0]]), ""]
+        else:
+            tally = list(_tally_of([tell(p) for p in paths]))
+            cells = [f"作業の{what}（{who}）", "—", f"{len(paths)} 件", "・".join(f"{k} {n} 件" for k, n in tally[:3]) + (f" ほか {sum(n for _, n in tally[3:])} 件" if len(tally) > 3 else "")]
+        out.append(_Line(cells, f"works/{field}/{pid}", item=f"作業の{what}（{who}）", ask=MUST if any(ask(p, field) for p in paths) else "", covers=paths))
+    return out
+
+
+def unsorted(root: pathlib.Path, rid: str) -> list[str]:
+    """見直し rid の写しの違いのうち、差のどの節にも出ておらず、出さないと決めてもいない物の場所。1 つでもあれば、承認を断る。"""
+    a, b, names, _, _ = _two(root, rid)
+    if not a:
+        return []
+    leaves = _leaves(a, b, names)[0]
+    lines_ = [x for rows in diff_of(root, rid).values() for x in rows]
+    tops = {k[0] for k in leaves}
+    return ["・".join(k) for k in _unseen(leaves, lines_)] + [k for k in dict.fromkeys([*a, *b]) if k not in tops and _bare(a.get(k)) != _bare(b.get(k))]
+
+
+def left_out(root: pathlib.Path, rid: str) -> list[tuple[str, str]]:
+    """見直し rid の写しの違いのうち、差に出さないと決めた物 [(理由, 場所)]。"""
+    a, b, names, _, _ = _two(root, rid)
+    leaves = _leaves(a, b, names)[0] if a else {}
+    tops = {k[0] for k in leaves}
+    return [(why, "・".join(k)) for k in leaves if (why := _why_left(k))] + [(_why_left((ORDER,)), k) for k in a if k not in tops and a[k] != b.get(k)]
+
+
 
 
 def _names_in(copy_: dict, rows: list[dict]) -> dict[str, str]:
@@ -769,47 +961,50 @@ def _tally(names) -> dict[str, int]:
     return out
 
 
-def _notes_of(r: dict, part: str) -> dict[str, str]:
-    return {_s(n.get("item")): _s(n.get("why")) for n in _rows(r, "notes") if n.get("part") == part}
+def _two(root: pathlib.Path, rid: str) -> tuple[dict, dict, dict, dict, dict]:
+    """見直し rid で比べる (前の写し, 後の写し, 手順の今の名前, 足した作業の元, 無くなったフェーズの行き先)。前の版が無ければ、前の写しは空。取り下げた案では、元を読まない。"""
+    r = review(root, rid)
+    old = _before(root, r)
+    b = copy_of(root, r.get("version"))
+    if not old:
+        return {}, b, {}, {}, {}
+    story, (at, layer) = _story(root), _layer_of(root, rid)
+    return copy_of(root, old["version"]), b, story.traces(old["version"], at) if layer else {}, {} if withdrawn(r) else story.origins, layer.get("sent") or {}
 
 
 def move_rows(root: pathlib.Path, rid: str) -> list[list[str]]:
-    """この版で、作業とフェーズの終わりがどう動いたか（_moves）。前の版が無ければ空。取り下げた案では、元を読まない。"""
-    r = review(root, rid)
-    old = _before(root, r)
-    if not old:
-        return []
-    story, (at, layer) = _story(root), _layer_of(root, rid)
-    return _moves(copy_of(root, old["version"]), copy_of(root, r["version"]), _notes_of(r, "日程"), {} if withdrawn(r) else story.origins, story.traces(old["version"], at) if layer else {}, layer.get("sent"))
+    """この版で、作業とフェーズの終わりがどう動いたか（_moves）。前の版が無ければ空。"""
+    a, b, names, good, sent = _two(root, rid)
+    return _told(_moves(a, b, good, names, sent), review(root, rid), "日程") if a else []
 
 
 def _stirred(rows: list[list[str]]) -> list[str]:
-    """動いた行の名前（差の理由が要る。分けたフェーズの行き先と、名前を直した件数は、見せるだけ）。"""
-    return list(dict.fromkeys(x.item if isinstance(x, _Line) else x[0] for x in rows if (x.moved if isinstance(x, _Line) else x[0] not in SHOWN_ONLY and x[1] != x[2] and x[2] != "0 件" and not x[3].startswith(SAME))))
+    """動いた行の名前（分けたフェーズの行き先と、名前を直した件数は入れない）。"""
+    return list(dict.fromkeys(x.item if isinstance(x, _Line) else x[0] for x in rows if (x.moved if isinstance(x, _Line) else x[1] != x[2] and not x[3].startswith(SAME))))
+
+
+def _asking(root: pathlib.Path, rid: str) -> list[tuple[str, str, str, str, str]]:
+    """見直し rid の差のうち、理由を求める物 [(節, 名前, 印, MUST か MAY, 書いてある理由)]。"""
+    r = review(root, rid)
+    got = [(p, x.item, x.mark, x.ask, x.why) for p, rows in diff_of(root, rid).items() for x in rows if isinstance(x, _Line) and x.ask]
+    if _before(root, r) and _hidden_work(copy_of(root, _before(root, r)["version"]), copy_of(root, r.get("version"))):
+        got.append(("費用", WORK_SUM, "work", MUST, next((_s(n.get("why")) for n in _rows(r, "notes") if n.get("part") == "費用" and n.get("item") == WORK_SUM), "")))
+    return got
 
 
 def unexplained(root: pathlib.Path, rid: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
-    """見直し rid の差のうち、理由の無い物: (無くなった・弱くなった物と、作業の動き, そのほかの動いた物)。[(節, 対象)]。始めの物が 1 つでもあれば、承認を断る。"""
-    r, must, rest = review(root, rid), [], []
-    d, moves = diff_of(root, rid), _stirred(move_rows(root, rid))
-    for p in PARTS:
-        why = _notes_of(r, p)
-        weak = {x.item for x in d[p] if isinstance(x, _Line) and x.weak} | set(moves if p == "日程" else ())
-        for x in _stirred(d[p]) if p in NOTED else sorted(weak):
-            if not why.get(x):
-                (must if x in weak else rest).append((p, x))
-    if _hidden_work(copy_of(root, _before(root, r).get("version")), copy_of(root, r.get("version"))) and not _notes_of(r, "費用").get(WORK_SUM):
-        must.append(("費用", WORK_SUM))
-    return must, rest
+    """見直し rid の差のうち、理由の無い物: (無くなった・弱くなった物と、ほかの動き, 増えた・足した物)。[(節, 対象)]。始めの物が 1 つでもあれば、承認を断る。名前が同じ物が 2 つあれば、印を添える。"""
+    rows = _asking(root, rid)
+    name = lambda p, k, mark: k if sum(x[:2] == (p, k) for x in rows) == 1 else f"{k}（mark: {mark}）"   # noqa: E731
+    return tuple([(p, name(p, k, m)) for p, k, m, ask, why in rows if ask == kind and not why] for kind in (MUST, MAY))
 
 
 WORK_SUM = "工数の合計"
 
 
 def _hidden_work(a: dict, b: dict) -> bool:
-    """金額は同じで、工数の合計だけが違うか。工数は客先に出さない数なので差の 1 枚には出さず、理由を社内の記録（notes）にだけ求める。"""
-    x, y = a.get("work") or {}, b.get("work") or {}
-    return (a.get("cost") or []) == (b.get("cost") or []) and any(x[k] != v for k, v in y.items() if k in x)
+    """金額は同じで、工数の合計だけが違うか（片方にだけ合計がある形も、違いとみる）。工数は客先に出さない数なので差の 1 枚には出さず、理由を社内の記録（notes）にだけ求める。"""
+    return (a.get("cost") or []) == (b.get("cost") or []) and (a.get("work") or {}) != (b.get("work") or {})
 
 
 def _before(root: pathlib.Path, r: dict) -> dict:
@@ -825,19 +1020,26 @@ def _is_first(root: pathlib.Path, r: dict) -> bool:
 
 
 def diff_of(root: pathlib.Path, rid: str) -> dict[str, list[list[str]]]:
-    """前の版との差（compare に、作業の動きを足した物）。"""
+    """前の版との差 {節: 行}。今ある節（compare）と作業の動き（_moves）に出ない違いは、「ほかの動き」に入れる。"""
     r, old = review(root, rid), _before(root, review(root, rid))
     at, layer = _layer_of(root, rid)
-    a, b = copy_of(root, old.get("version")), copy_of(root, r.get("version"))
-    d = compare(a, b, r, _stones_over(root, a, b), _stones_said(root, at) if layer and old else {})
-    return {**d, "日程": d["日程"] + move_rows(root, rid)}
+    a, b, names, good, sent = _two(root, rid)
+    d = compare(a, b, _stones_over(root, a, b), _stones_said(root, at) if layer and old else {})
+    d["日程"] += _moves(a, b, good, names, sent) if old else []
+    d[OTHER] = []
+    if old:   # 始めの計画には、比べる前の版が無い
+        leaves, called = _leaves(a, b, names)
+        d[OTHER] = _other_lines(a, b, leaves, called, _unseen(leaves, [x for rows in d.values() for x in rows]))
+    return {p: _told(rows, r, p) for p, rows in d.items()}
 
 
 def _stones_over(root: pathlib.Path, a: dict, b: dict) -> set[str]:
-    """もう済んでいる区切りの uid（写しを取ったときか今、実績があるか、承認した計画のゲートが承認済み）。"""
+    """後の写しを取った日までに済んでいる区切りの uid（実績があるか、承認した計画のゲートが承認済み）。先の日の実績は、済みとみない。"""
     was = {_s(m.get("uid")): m for m in a.get("milestones") or []}
     now = {_s(m.get("uid")): m for m in _rows(_source(root, "plan.yaml"), "milestones")}
-    return {u for u, m in was.items() if u in (a.get("ended") or {}) or u in (b.get("ended") or {}) or stone_done(root, {**now.get(u, {}), "gate": m.get("gate")})}
+    day = _date(b.get("taken_on"))
+    ok = lambda v: bool(d := _date(v)) and (not day or d <= day)   # noqa: E731
+    return {u for u, m in was.items() if ok((a.get("ended") or {}).get(u)) or ok((b.get("ended") or {}).get(u)) or ok(stone_done(root, {**now.get(u, {}), "gate": m.get("gate")}))}
 
 
 def _stones_said(root: pathlib.Path, i: int) -> dict[str, str]:
@@ -2155,12 +2357,16 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
             return _no(f"propose: 見直し {rid} の写しは取り直さない。{_again(r)}")
         if bad := _stamp(root) or "。".join(loose_phases(_source(root, "plan.yaml"))):
             return _no(f"propose: {bad}")
-        now = current(root)
+        if bad := _ahead(root, today):
+            return _no(f"propose: {bad}")
+        now = current(root, today)
         fields = {"raised_on": today.isoformat(), "seen": _counts(root), "work": now["work"], "added": _added(_known(root), _now(root), _rows(r, "added"))}   # 書いてある元は残す
         _write_copy(root, r["version"], now, today)
         text = set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), fields)
         _save(root, text)
-        print(f"propose: 第 {r['version']} 版の案の写しを取り直した{_left_to(_ask_rows(root, _s(rid)))}")
+        left = _ask_rows(root, _s(rid))
+        _ask_notes(root, _s(rid))
+        print(f"propose: 第 {r['version']} 版の案の写しを取り直した{_left_to(left)}")
         return 0
     rows = reviews(root)
     first = not any(r.get("trigger") == FIRST for r in live(root))
@@ -2177,12 +2383,12 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
             return _no(f"propose: 終わったフェーズの番号（--ref）が要る。大日程にある番号: {'・'.join(sorted(have)) or '無い'}" + (f"（{'・'.join(bad)} は無い）" if refs else ""))
     if not keep and (wait := _open(root)):
         return _no(f"propose: 第 {wait['version']} 版の案が承認を待っている。{_again(wait)}")
-    if bad := "" if keep else _stamp(root) or "。".join(loose_phases(_source(root, "plan.yaml"))):
+    if bad := "" if keep else _stamp(root) or "。".join(loose_phases(_source(root, "plan.yaml"))) or _ahead(root, today):
         return _no(f"propose: {bad}")
     if keep and (what := _changed_things(root)):
         return _no(f"propose: 計画の{what}が、承認した計画から変わっているので、「変えない」とは残せない。--keep を外して新しい版の案を起こすか、計画を戻す")
     version = "" if keep else max([int(r["version"]) for r in rows if _s(r.get("version"))], default=0) + 1
-    now = current(root)
+    now = current(root, today)
     uids = {_s(p.get("id")): _s(p.get("uid")) for p in U.rows_of(_source(root, "plan.yaml"), "p") if isinstance(p, dict)} if trigger == TRIGGERS[0] else {}
     row = {"id": str(max([int(r["id"]) for r in rows if _s(r.get("id")).isdigit()], default=0) + 1), "version": version, "trigger": trigger,
            "refs": list(refs), "ref_uids": got if all(got := [uids.get(_s(x), "") for x in refs]) else [], "changes": list(changes), "raised_on": today.isoformat(), "reason": reason, "result": KEEP if keep else CHANGE,
@@ -2190,32 +2396,42 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
            **{f"approved_{side}_{k}": "" for side, _ in CL.APPROVALS for k in ("by", "on")},
            "contract_change": "", "contract_signed_on": "", "based_on": "", "copy_sha": "", "added_sha": "", "withdrawn_by": "", "withdrawn_on": "", "withdrawn_reason": "", "crossed": _crossing(root, today) if trigger == "遅れ" else [],
            "seen": _counts(root), "work": now["work"]}
-    if not keep and not first:   # 理由を書く行を先に置く（理由は人が書く）
-        was, story, old = baseline(root), _story(root), rows[-1] if withdrawn(rows[-1]) else {}   # 取り下げて出し直すときは、人が書いた文を引き継ぐ（承認と契約の要否は引き継がない）
-        d = compare(was, now, None, _stones_over(root, was, now), _stones_said(root, len(story.layers) - 1))
+    old = {}
+    if not keep and not first:
+        old = rows[-1] if withdrawn(rows[-1]) else {}   # 取り下げて出し直すときは、人が書いた文を引き継ぐ（承認と契約の要否は引き継がない）
         row |= {k: old[k] for k in ("asks", "alternatives", "meeting") if old.get(k)}
-        why = {(n.get("part"), _s(n.get("item"))): _s(n.get("why")) for n in _rows(old, "notes")}
-        asked = {x["name"] for m, x in _layer_was(story)["stones"].items() if m in story.now["stray"]}   # 無くなった区切りの理由は、行き先の行に書く
-        items = [(p, x) for p in PARTS for x in (_stirred(d[p]) if p in NOTED else [x.item for x in d[p] if isinstance(x, _Line) and x.weak])]
-        items += [("日程", x) for x in _stirred(_moves(was, now, {}, None, story.traces(was["version"])))]
-        items += [("費用", WORK_SUM)] if _hidden_work(was, now) else []
-        cut_ = asked - {x[0] for x in d["日程"] if x[2] != NO_PHASE}   # 同じ名前で足した区切りの理由は要る
-        row["notes"] = [{"part": p, "item": x, "why": why.get((p, x), "")} for p, x in dict.fromkeys(items) if p != "日程" or x not in cut_]
         row["added"] = _added(_known(root), _now(root), _rows(old, "added"))
     text = (root / FILE).read_text(encoding="utf-8")
     text = append_rows(text, "reviews", [row]) if rows else _put_reviews(text, [row])
     if not keep:
         _write_copy(root, version, now, today)
     _save(root, text)
+    left = 0 if keep or first else _ask_rows(root, row["id"])
+    if not keep and not first:
+        _ask_notes(root, row["id"], _rows(old, "notes"))
     print(f"propose: 見直し {row['id']} を起こした（{'計画は変えない' if keep else f'第 {version} 版の案。{COPIES}/v{version}.yaml に写しを取った'}）。"
           + ("契約の変更の要否（contract_change: 要・不要）だけを書いてから、承認を受ける" if first else "差の理由・ほかの案・契約の変更の要否を書いてから、承認を受ける")
-          + (f"。足した作業 {len(row['added'])} 件の元（added の from）も書く" if row["added"] else "") + ("" if keep or first else _left_to(_ask_rows(root, row["id"]))))
+          + (f"。足した作業 {len(row['added'])} 件の元（added の from）も書く" if row["added"] else "") + _left_to(left))
     return 0
 
 
-def _layer_was(story: _Story) -> dict:
-    """今の計画の 1 つ前の版。"""
-    return story.layers[-2]
+def _ahead(root: pathlib.Path, today: dt.date) -> str:
+    """写しを取る日より先の日を実績に書いた区切りがあれば、直し方を言う文。始めの計画には、比べて弱くなる物が無いので見ない（先の日の実績は、写しに終わりとして残さない）。"""
+    if not _bases(root):
+        return ""
+    bad = [f"「{_s(m.get('name'))}」（{d.isoformat()}）" for m in _rows(_source(root, "plan.yaml"), "milestones") if (d := _date(m.get("actual"))) and d > today]
+    return f"区切り{'・'.join(bad)}の実績（actual）が、写しを取る日 {today.isoformat()} より先になっている。実績は済んだ日だけを書く（予定は date に書く）" if bad else ""
+
+
+def _ask_notes(root: pathlib.Path, rid: str, past: list[dict] = ()) -> None:
+    """差の理由を書く行（notes）を、物ごとの印を付けて置く。書いてある行は変えない。空の行は、今も要る物だけにする。past は、取り下げた案で人が書いた行。"""
+    have = _rows(review(root, rid), "notes")
+    kept, rows = [n for n in have if _s(n.get("why"))], _asking(root, rid)
+    once = {(p, k) for p, k, *_ in rows if sum(x[:2] == (p, k) for x in rows) == 1}
+    was = {(n.get("part"), _s(n.get("mark")) or _s(n.get("item"))): _s(n.get("why")) for n in past}
+    new = [{"part": p, "item": k, "mark": m, "why": was.get((p, m)) or ((p, k) in once and was.get((p, k))) or ""} for p, k, m, _, why in rows if not why]
+    if [*kept, *new] != have:
+        _save(root, set_fields((root / FILE).read_text(encoding="utf-8"), "reviews", _s(rid), {"notes": [*kept, *new]}))
 
 
 def _changed_things(root: pathlib.Path) -> str:
@@ -2280,7 +2496,10 @@ def approve(root: pathlib.Path, rid: str, side: str, by: str, on: str) -> int:
         if bad := unsourced(root, rid):   # どのフェーズの残りかが分からないまま、承認させない
             return _no(f"approve: {'。'.join(bad)}")
         if lack := unexplained(root, rid)[0] if not _is_first(root, r) else []:   # 無くなった・弱くなった物を、知らないまま承認させない
-            return _no(f"approve: 承認した計画からの動き（{'・'.join(f'{p}の「{x}」' for p, x in lack)}）の理由が無い。見直し {rid} の notes に、part: 節・item: 「」の中の名前・why: 理由を書いてから承認を受ける")
+            twin = "。同じ名前の物が 2 つあるので、mark（印）も書く" if any("（mark: " in x for _, x in lack) else ""
+            return _no(f"approve: 承認した計画からの動き（{'・'.join(f'{p}の「{x}」' for p, x in lack)}）の理由が無い。見直し {rid} の notes に、part: 節・item: 「」の中の名前・why: 理由を書いてから承認を受ける{twin}")
+        if missed := [] if _is_first(root, r) else unsorted(root, rid):
+            return _no(f"approve: 前の版との違い（{_some(missed)}）が、差のどこにも出ていない。双方が知らないまま承認させないために止める。差を作る道具（tools/plan_review.py）の直しが要る")
         old = _before(root, r)
         if old and _date(on) < max(d for s_, _ in CL.APPROVALS if (d := _date(old.get(f"approved_{s_}_on")))):
             return _no(f"approve: 承認の日 {on} が、前の第 {old['version']} 版の承認より前になっている")
@@ -2393,7 +2612,7 @@ def withdraw(root: pathlib.Path, rid: str, by: str, on: str, reason: str) -> int
 
 
 # ---------------------------------------------------------------- Excel（render.py から）
-SHEETS = {"範囲": "対象", "日程": "区切り", "費用": "工程", "体制": "チーム", "リスク": "起きうること", "成果物の一覧": "成果物"}   # 節 → 2 列目の見出し
+SHEETS = {"範囲": "対象", "日程": "区切り", "費用": "工程", "体制": "チーム", "リスク": "起きうること", "成果物の一覧": "成果物", OTHER: "どこの"}   # 節 → 2 列目の見出し。「ほかの動き」は、あるときだけ出す
 LIST_COLS = [("版", 8, "short"), ("きっかけ", 30, "text"), ("変わった物", 50, "text"), ("受託側の承認", 18, "text"), ("発注元の承認", 18, "text"), ("状態", 14, "short")]
 PAGES = 2   # 差の 1 枚が収まる頁の数
 
@@ -2437,6 +2656,8 @@ def _groups(root: pathlib.Path, r: dict) -> list[tuple[str, list]]:
     diff = diff_of(root, rid)
     for part, head in SHEETS.items():
         rows, no = diff[part], part.split("の")[0]
+        if part == OTHER and not rows:
+            continue
         if part == "費用":
             nums = [f"費用 {i}" for i in range(1, len(rows) + 1)]
             if rows[-1][0] == "合計":

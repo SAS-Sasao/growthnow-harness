@@ -309,6 +309,16 @@ def test_仮の数を_CLI_と_README_に_IF_ごとと合計で出す(tmp_path, c
     assert re.search(r"\| IF-07 \| 件数の上限 \| [^|]+ \| [^|]+ \|", readme) and "| IF-03 |" not in readme
 
 
+def test_README_の_IF_ごとの見出しの仮は_数えた仮と食い違わない(tmp_path):
+    """API の JSON は UTF-8 と決まっている（RFC 8259 8.1）。見出しにだけ仮と出て、数に入らない物を作らない。"""
+    called = dict(API_SEND, id="IF-08", direction="受ける")
+    sjis = dict(API_SEND, id="IF-09", note="文字コードは Shift_JIS")
+    plans = PM.write(tmp_path, [DECIDED, dict(DECIDED, id="IF-07", format="CSV"), API_SEND, called, sjis])
+    heads = {ln.split()[1]: ln for ln in (tmp_path / "README.md").read_text(encoding="utf-8").splitlines() if ln.startswith("### ")}
+    assert {i for i, h in heads.items() if "仮" in h} == {p["id"] for p in plans if "文字コード" in {a["item"] for a in p["assumed"]}} == {"IF-07", "IF-09"}
+    assert "Toxiproxy" in heads["IF-04"] and "Toxiproxy" not in heads["IF-08"]      # 相手から呼ばれる API に、間の代理の口は無い
+
+
 # ── 起こし方に書いた物が、作った物の中に全部ある ──
 def test_起こし方に書いた見本と要求の頭は_全部作られている(tmp_path):
     api = dict(API_SEND, note="1 回の上限 20 件。文字コード UTF-8")

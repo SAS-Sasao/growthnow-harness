@@ -26,15 +26,15 @@ MET, UNMET, UNKNOWN, OUT = PC.RESULTS
 START = dt.date(2027, 3, 1)
 
 
-def row(phase, task, deliverable, start, end, scope="棚卸"):
-    return {"phase": str(phase + 1), "area": "アプリ", "scope": scope, "task": task, "deliverable": deliverable, "by": "PM", "steps": [],
+def row(phase, task, deliverable, start, end, scope="棚卸", uid=""):
+    return {"uid": uid or f"w-{phase}{scope}{deliverable}{task}", "phase": str(phase + 1), "area": "アプリ", "scope": scope, "task": task, "deliverable": deliverable, "by": "PM", "steps": [],
             "start": start.isoformat(), "end": end.isoformat(), "status": "未着手"}
 
 
 def whole(names, spans, items):
     """PJ 計画の原本の形。"""
     return {"milestones": [], "wbs": {"holidays": [], "items": items},
-            "master_schedule": {"phases": [{"id": f"PH-{i + 1}", "name": n, "start": a.isoformat()[:7], "end": b.isoformat()[:7], "wbs": [str(i + 1)]} for i, (n, (a, b)) in enumerate(zip(names, spans))]},
+            "master_schedule": {"phases": [{"uid": f"p-{i + 1}", "id": f"PH-{i + 1}", "name": n, "start": a.isoformat()[:7], "end": b.isoformat()[:7], "wbs": [str(i + 1)]} for i, (n, (a, b)) in enumerate(zip(names, spans))]},
             "schedule": [{"wbs": str(i + 1), "task": n, "start": a.isoformat(), "end": b.isoformat()} for i, (n, (a, b)) in enumerate(zip(names, spans))]}
 
 
@@ -42,9 +42,9 @@ def finish(x, on=""):
     x.update(status="完了", actual_start=on or x["start"], actual_end=on or x["end"])
 
 
-def copy_of(version, p, ids=True):
-    """計画の版の写し。ids が偽なら、フェーズの番号を持たない（前の道具が取った）写し。"""
-    phases = [{k: v for k, v in x.items() if k != "wbs" and (ids or k != "id")} for x in p["master_schedule"]["phases"]]
+def copy_of(version, p):
+    """計画の版の写し。"""
+    phases = [{k: v for k, v in x.items() if k != "wbs"} for x in p["master_schedule"]["phases"]]
     return {"version": version, "phases": phases, "holidays": [], "milestones": [], "works": PV._works(p)}
 
 
@@ -52,7 +52,7 @@ def review(version, added=None, approved=True):
     """計画の見直しの 1 行。added は足した作業の元の行（None なら欄ごと無い）。"""
     sure = {f"approved_{s}_{k}": v for s in ("vendor", "client") for k, v in (("by", "人"), ("on", START.isoformat()))} if approved else {}
     return {"id": str(version), "version": version, "trigger": PV.TRIGGERS[0], "result": "見直す", "contract_change": "不要",
-            **({"based_on": START.isoformat(), "copy_sha": "x"} if approved else {}), **sure, **({} if added is None else {"added": added})}
+            **({"based_on": START.isoformat(), "copy_sha": "x", "added_sha": PV.seal(added or [])} if approved else {}), **sure, **({} if added is None else {"added": added})}
 
 
 # ---------------------------------------------------------------- 道具に答えさせる
@@ -71,13 +71,14 @@ def ask(tmp_path_factory):
         m.setattr(PC, "_load", lambda root, rel: held.get(rel.split("/")[-1], {}))
         m.setattr(PC, "docs_result", lambda *_: (OUT, ""))
         m.setattr(PR.CL, "_names_of", lambda root: {})
+        m.setattr(PV.CL, "load", lambda root: [{"id": "CR-001", "decision": "承認"}])
         m.setattr(wbs_sheet, "default_catalog", lambda: {"documents": []})                  # 文書の目録は、作業の数に関わらない
 
-        def run(reviews, copies, p, today, i):
+        def run(reviews, copies, p, today, i, dropped=()):
             root = roots[reviews is not None]
-            keyed = held["now"] if held.get("plan.yaml") is p else PV._keyed(p)
+            now = held["now"] if held.get("plan.yaml") is p else PV.plan_rows(p)
             held.clear()
-            held.update({"plan.yaml": p, "now": keyed, "plan-reviews.yaml": {"reviews": reviews or []}} | {f"v{c['version']}.yaml": c for c in copies})
+            held.update({"plan.yaml": p, "now": now, "plan-reviews.yaml": {"reviews": reviews or [], "dropped": list(dropped)}} | {f"v{c['version']}.yaml": c for c in copies})
             phase = p["master_schedule"]["phases"][i]
             a = PC.assess(root, p, phase, today=today, report=True)
             carried, inner, kept = PR._carried(root, p, phase, a["works"])
@@ -99,7 +100,7 @@ WRONG = ("無い番号", "後のフェーズ", "同じフェーズ", "混ぜた"
 STYLES = ("同じ", "違う", "（…の残り）", "紛らわしい")
 STATES = ("まだ", "終わった", "日の記録が無い")
 LAYOUTS = [(False, False, False), (True, False, False), (True, True, False), (True, False, True), (False, True, False)]   # どのフェーズにも初めから同じ名前の作業がある / 足した作業を一覧の前に置く / 終わりの日もその作業と同じ
-CHANGES = [("", True), ("", False), ("元", False), ("元", True), ("先", False), ("先", True)]                            # 今の計画で名前を直したフェーズ / 写しがフェーズの番号を持つか
+CHANGES = ("", "元", "先", "番号")                                                                                      # 今の計画で名前を直したフェーズ（番号は、先頭に段を足して PH-1 から振り直す）
 Trail = collections.namedtuple("Trail", "path origins wrong state approved layout change")
 TASK, MADE = "棚卸（画面）", "画面詳細設計書（棚卸）"
 
@@ -111,7 +112,7 @@ def trails(full=False):
         if full:
             yield from (Trail(path, origins, w, state, approved, x, c) for w in (WRONG if origins[-1] == "誤り" else WRONG[:1]) for x in LAYOUTS for c in CHANGES)
         else:
-            yield Trail(path, origins, WRONG[n // 7 % 5], state, approved, LAYOUTS[n % 5], CHANGES[n % 6])
+            yield Trail(path, origins, WRONG[n // 7 % 5], state, approved, LAYOUTS[n % 5], CHANGES[n % 4])
 
 
 def told(t):
@@ -140,20 +141,19 @@ def journey(t, style):
     items = [row(i, f"{STEPS[i]}の取りまとめ", f"{STEPS[i]}の記録", a, b, "共通") for i, (a, b) in enumerate(spans)]
     items += [row(i, TASK, MADE, a, b - dt.timedelta(days=7)) for i, (a, b) in enumerate(spans) if twins or i == t.path[0]]
     sent = [next(x for x in items if x["phase"] == str(t.path[0] + 1) and x["deliverable"] == MADE)]
-    mark = lambda x: next(k for k, y in zip(PV._works(whole(STEPS, spans, items)), items) if y is x)   # noqa: E731
-    copies, reviews = [copy_of(1, whole(STEPS, spans, items), t.change[1])], [review(1)]
+    copies, reviews = [copy_of(1, whole(STEPS, spans, items))], [review(1)]
     for j, to in enumerate(t.path[1:], 1):
-        before = mark(sent[-1])
-        x = row(to, *style_of(style, j, to), spans[to][0], spans[to][1] - dt.timedelta(days=7 if same else 10))
+        before = sent[-1]["uid"]
+        x = row(to, *style_of(style, j, to), spans[to][0], spans[to][1] - dt.timedelta(days=7 if same else 10), uid=f"w-sent{j}")
         items.insert(0 if front else len(items), x)
         how, approved = t.origins[j - 1], t.approved or j < len(t.path) - 1
         value = {"番号": [before], "フェーズ": [f"PH-{t.path[j - 1] + 1}"], "新しい": "新しい作業", "無し": "",
-                 "誤り": {"無い番号": ["ffffffffffff"], "後のフェーズ": [f"PH-{to + 2}"], "同じフェーズ": [f"PH-{to + 1}"], "混ぜた": [before, "新しい作業"], "文": "棚卸の残り"}[t.wrong]}[how]
-        added = None if how == "無し" and approved else [{"mark": mark(x), "name": x["deliverable"], "phase": STEPS[to], "from": value}]
-        copies.append(copy_of(j + 1, whole(STEPS, spans, items), t.change[1]))
+                 "誤り": {"無い番号": ["w-ffffffff"], "後のフェーズ": [f"PH-{to + 2}"], "同じフェーズ": [f"PH-{to + 1}"], "混ぜた": [before, "新しい作業"], "文": "棚卸の残り"}[t.wrong]}[how]
+        added = None if how == "無し" and approved else [{"uid": x["uid"], "name": x["deliverable"], "phase": STEPS[to], "from": value}]
+        copies.append(copy_of(j + 1, whole(STEPS, spans, items)))
         reviews.append(review(j + 1, added, approved))
         sent.append(x)
-    turned, today = {"元": t.path[0], "先": t.path[-1]}.get(t.change[0]), spans[t.path[-1] - 1][1]
+    turned, today = {"元": t.path[0], "先": t.path[-1]}.get(t.change), spans[t.path[-1] - 1][1]
     last = sent[-1]
     for x in items:
         if x is not last and x["end"] <= today.isoformat():
@@ -162,7 +162,13 @@ def journey(t, style):
         finish(last, today.isoformat())
     elif t.state == "日の記録が無い":
         last.update(status="完了")
-    return reviews, copies, whole([f"改めた工程 {i + 1}" if i == turned else n for i, n in enumerate(STEPS)], spans, items), today
+    p = whole([f"改めた工程 {i + 1}" if i == turned else n for i, n in enumerate(STEPS)], spans, items)
+    if t.change == "番号":
+        phases = p["master_schedule"]["phases"]
+        phases.append({**phases[0], "uid": "p-new", "name": "方式の確かめ", "wbs": ["9"]})
+        for i, x in enumerate([phases[-1], *phases[:-1]], 1):
+            x["id"] = f"PH-{i}"
+    return reviews, copies, p, today
 
 
 def expected(t, i):

@@ -1,0 +1,333 @@
+"""版を重ねる計画の歴史をくじで作り、行の uid と見直しの記録だけで、道具の答えが正解と合うことを総当たりで確かめる（tools/plan_review.py・phase_close.py・phase_report.py）。
+
+正解は、試験の側が持つ歴史（World）から、次の決まりだけで出す。道具の関数は使わない。
+- 行が通ったフェーズ = 各版でその行があったフェーズと、元をたどった先の行が通ったフェーズの全部
+- フェーズの「作業」は、そのフェーズを通った行が全部終わっているときだけ「満たす」。後のフェーズへ移した行も、終わるまで「満たさない」
+- 元・外した記録・引き継いだ記録がそろった計画は、止めない。1 つ欠ければ止め、終わっていない物が通ったフェーズを「満たす」と出さない
+
+くじの種は固定する。名前は、同じ名前が多い組と、全部違う組の両方を回す。
+"""
+import collections
+import copy
+import datetime as dt
+import random
+
+import pytest
+
+import plan_review as PV
+import replan_case as C
+from test_plan_review_matrix import MET, START, UNMET, ask, counted, review  # noqa: F401
+
+D = dt.date.fromisoformat
+NEW = "新しい作業"
+SPAN = [(START + dt.timedelta(days=i * 42), START + dt.timedelta(days=i * 42 + 39)) for i in range(6)]
+FEW = [("画面", "棚卸の画面"), ("見直し", "棚卸の画面"), ("画面", "棚卸の画面（残り）")]
+STEPS = ("作成", "レビュー")
+
+
+class World:
+    """くじで動かす計画。フェーズと行は、作った順の番号で持つ（道具には uid と記録だけが見える）。"""
+
+    def __init__(self, seed: int, same: bool):
+        self.rnd, self.same, self.n = random.Random(seed), same, 0
+        self.phases = [{"k": f"P{i}", "name": n, "at": i, "id": f"PH-{i + 1}"} for i, n in enumerate(("要件定義", "設計", "実装", "結合テスト", "総合テスト"))]
+        self.rows, self.every, self.dropped, self.log = [], {}, [], []
+        for i in range(5):
+            self.add(f"P{i}", ("取りまとめ", f"{self.phases[i]['name']}の記録"))
+        for i in (1, 1, 2, 2, 3):
+            self.add(f"P{i}", self.name())
+        self.copies, self.reviews = [], []
+
+    # ---- 部品
+    def name(self):
+        self.n += 1
+        return self.rnd.choice(FEW) if self.same else (f"作業 {self.n}", f"成果物 {self.n}")
+
+    def phase(self, k):
+        return next(p for p in self.phases if p["k"] == k)
+
+    def spot(self, k):
+        return next(i for i, p in enumerate(self.phases) if p["k"] == k)
+
+    def add(self, k, name, src=None, at=None, end=""):
+        r = {"u": f"w-{len(self.every):08x}", "phase": k, "task": name[0], "made": name[1], "src": src, "was": set(), "done": {}, "off": False,
+             "end": end or SPAN[self.phase(k)["at"]][1].isoformat(), "steps": self.rnd.random() < .5}
+        self.every[r["u"]] = r
+        self.rows.insert(len(self.rows) if at is None else at, r)
+        return r
+
+    def finish(self, r, on):
+        r["done"] = dict.fromkeys(STEPS, min(r["end"], on))
+
+    def ended(self, r):
+        return len(r["done"]) == 2
+
+    # ---- 版と版の間に起きること
+    def turn(self, now: int):
+        """now 番目のフェーズの終わりに、計画を 1 回組み直す。"""
+        rnd, today = self.rnd, SPAN[now][1].isoformat()
+        for r in self.rows:                                                   # 予定どおり終わった物と、途中で残った物
+            if r["end"] <= today and not self.ended(r):
+                if rnd.random() < .6:
+                    self.finish(r, today)
+                elif r["steps"]:
+                    r["done"] = {STEPS[0]: r["end"]}                              # 始めの手順だけ終わった
+        left = [r for r in self.rows if not self.ended(r) and self.phase(r["phase"])["at"] <= now]
+        rnd.shuffle(left)
+        for r in left[:3]:
+            if r not in self.rows or self.ended(r):                           # 先に束ねた
+                continue
+            later = [p["k"] for p in self.phases if p["at"] > max(now, self.phase(r["phase"])["at"]) or p["at"] == 4]
+            self.move(r, rnd.choice(later), today)
+        if rnd.random() < .5:
+            self.add(rnd.choice(self.phases)["k"], self.name(), at=rnd.choice((None, 0)))
+            self.log.append("新しい行")
+        for r in rnd.sample(self.rows, 2):
+            how = rnd.choice(("名前を直す", "成果物を替える", "日を直す", "そのまま", "そのまま"))
+            self.log.append(f"{how} {r['u'][-2:]}")
+            if how == "名前を直す":
+                r["task"] += "（改）"
+            elif how == "成果物を替える":
+                r["made"] = self.name()[1]
+            elif how == "日を直す" and not r["done"]:
+                r["end"] = SPAN[max(now + 1, self.phase(r["phase"])["at"]) % 5][1].isoformat() if now < 4 else r["end"]
+        self.recut(now)
+        if rnd.random() < .4:
+            rnd.shuffle(self.rows)
+            self.log.append("並べ替える")
+
+    def move(self, r, to, today):
+        """終わらなかった行を、後のフェーズへ送る 7 通り。"""
+        how = self.rnd.choice(("残りを足す", "残りを足す", "フェーズで書く", "移す", "移す", "分ける", "束ねる", "消す"))
+        self.log.append(f"{how} {r['u'][-2:]}（{r['phase']} → {to}）")
+        name = (r["task"], r["made"]) if self.rnd.random() < .6 else self.name()
+        at = self.rnd.choice((None, 0, 3))
+        if how == "残りを足す":
+            self.finish(r, today)
+            self.add(to, name, [r["u"]], at)
+        elif how == "フェーズで書く" and self.spot(r["phase"]) >= self.spot(to):   # 同じ段の中なら、番号では書けない
+            self.finish(r, today)
+            self.add(to, name, [r["u"]], at)
+        elif how == "フェーズで書く":
+            self.finish(r, today)
+            self.add(to, name, r["phase"], at)
+        elif how == "移す":
+            r.update(phase=to, end=SPAN[self.phase(to)["at"]][1].isoformat())
+        elif how == "分ける":                                                  # 元の行は無くなり、前半は終わり、後半が残る
+            half = self.add(r["phase"], name, [r["u"]], at, r["end"])
+            self.finish(half, today)
+            self.add(to, self.name(), [r["u"]])
+            self.rows.remove(r)
+        elif how == "束ねる":
+            other = next((x for x in self.rows if x is not r and x["was"] and not self.ended(x)), None)
+            if other:
+                self.add(to, name, [r["u"], other["u"]], at)
+                self.rows.remove(r)
+                self.rows.remove(other)
+        elif how == "消す":
+            r["off"] = True
+            self.rows.remove(r)
+            self.dropped.append({"version": len(self.copies), "works": [r["u"]], "by": "会議", "on": today, "change": "CR-001"})
+
+    def recut(self, now):
+        """大日程の段を直す 6 通り。"""
+        rnd = self.rnd
+        how = rnd.choice(("足す", "分ける", "両方を新しくして分ける", "合わせる", "改名", "番号を振り直す", "そのまま", "そのまま"))
+        p = rnd.choice(self.phases)
+        k = f"Q{len(self.copies)}"
+        if how == "足す":
+            self.phases.insert(self.spot(p["k"]), {"k": k, "name": "方式の確かめ", "at": p["at"], "id": f"PH-{20 + len(self.copies)}"})
+        elif how in ("分ける", "両方を新しくして分ける"):
+            i = self.spot(p["k"])
+            self.phases.insert(i + 1, {"k": k, "name": f"{p['name']}の後半", "at": p["at"], "id": f"PH-{20 + len(self.copies)}"})
+            first = p["k"]
+            if how != "分ける":
+                first = f"{k}a"
+                self.phases[i] = {**p, "k": first, "name": f"{p['name']}の前半"}
+            for r in self.rows:
+                if r["phase"] == p["k"]:
+                    r["phase"] = rnd.choice((first, k))
+        elif how == "合わせる" and len(self.phases) > 4 and self.spot(p["k"]) > 0:
+            into = self.phases[self.spot(p["k"]) - 1]
+            self.phases.remove(p)
+            for r in self.rows:
+                if r["phase"] == p["k"]:
+                    r["phase"] = into["k"]
+        elif how == "改名":
+            p["name"] += "の工程"
+        if how in ("番号を振り直す", "足す") and rnd.random() < .7:
+            for i, x in enumerate(self.phases):
+                x["id"] = f"PH-{i + 1}"
+        self.log.append(f"段: {how} {p['k']}")
+
+    # ---- 道具に見せる形
+    def plan(self):
+        no = {p["k"]: str(i + 1) for i, p in enumerate(self.phases)}
+        items = []
+        for r in self.rows:
+            step = lambda s, r=r: {"status": "完了", "actual_start": r["done"][s], "actual_end": r["done"][s]} if s in r["done"] else {"status": "未着手"}   # noqa: E731
+            head = {"phase": no[r["phase"]], "area": "アプリ", "scope": "棚卸", "task": r["task"], "deliverable": r["made"], "by": "PM", "uid": r["u"],
+                    "start": SPAN[0][0].isoformat(), "end": r["end"]}
+            items.append({**head, "steps": [{"step": s, "start": head["start"], "end": r["end"], **step(s)} for s in STEPS]} if r["steps"] else {**head, "steps": [], **step(STEPS[-1])})
+        at = lambda p: SPAN[p["at"]]   # noqa: E731
+        return {"milestones": [], "wbs": {"holidays": [], "items": items},
+                "master_schedule": {"phases": [{"uid": f"p-{p['k']}", "id": p["id"], "name": p["name"], "start": at(p)[0].isoformat()[:7], "end": at(p)[1].isoformat()[:7], "wbs": [no[p["k"]]]} for p in self.phases]},
+                "schedule": [{"wbs": no[p["k"]], "task": p["name"], "start": at(p)[0].isoformat(), "end": at(p)[1].isoformat()} for p in self.phases]}
+
+    def version(self, approved=True):
+        """今の計画で版を 1 つ上げ、足した行の元を正直に書く。"""
+        n, p, old = len(self.copies) + 1, self.plan(), {u for c in self.copies for u in c["works"]}
+        ids = {x["k"]: x["id"] for x in self.phases}
+        added = []
+        for r in self.rows:
+            if r["u"] not in old and n > 1:
+                src = r["src"]
+                value = NEW if src is None or src == r["phase"] else [ids.get(src, f"p-{src}")] if isinstance(src, str) else src       # 無くなったフェーズは、印で書く
+                added.append({"uid": r["u"], "name": r["made"], "phase": "", "from": value})
+        self.copies.append({"version": n, "phases": [{k: v for k, v in x.items() if k != "wbs"} for x in p["master_schedule"]["phases"]],
+                            "holidays": [], "milestones": [], "works": PV._works(p)})
+                r["before"] = {x["k"] for x in self.phases[:self.spot(r["phase"])]}      # 元が分からなければ「未確認」にするフェーズ
+        self.reviews.append(review(n, added, approved))
+        self.see()
+
+    def see(self):
+        for r in self.rows:
+            r["was"].add(r["phase"])
+
+    # ---- 正解
+    def passed(self, r):
+        out = set(r["was"])
+        for s in [r["src"]] if isinstance(r["src"], str) else r["src"] or []:
+            out |= {s} if s not in self.every else self.passed(self.every[s])
+        return out
+
+    def open_in(self, k):
+        """フェーズを通った、終わっていない行: (このフェーズにある件数, ほかのフェーズにある件数)。件数は手順で数える。"""
+        mine = [r for r in self.rows if not self.ended(r) and k in self.passed(r)]
+        size = lambda rows: sum(2 - len(r["done"]) if r["steps"] else 1 for r in rows)   # noqa: E731
+        return size(r for r in mine if r["phase"] == k), size(r for r in mine if r["phase"] != k)
+
+
+def world(seed: int, same: bool) -> World:
+    w = World(seed, same)
+    w.version()
+    rounds = w.rnd.choice((1, 2, 3))
+    for v in range(rounds):
+        w.turn(1 + v)
+        w.version(approved=v < rounds - 1 or w.rnd.random() < .6)
+    share = w.rnd.choice((1, .75, .75, .5))                                   # 終わりの日まで進めた今の計画。いくつかは残る
+    for r in w.rows:
+        if w.rnd.random() < share and not w.ended(r):
+            w.finish(r, r["end"])
+    if w.rnd.random() < .3:
+        w.rnd.shuffle(w.rows)
+    return w
+
+
+def told(ask, w: World, records=None):   # noqa: F811
+    """道具の答え: {フェーズ: (作業の条件, 予定と実績, 持ち越しの件数, 根拠)}。"""
+    p, out = w.plan(), {}
+    for i, x in enumerate(w.phases):
+        works, late, carried = ask(records or w.reviews, w.copies, p, SPAN[5][1], i, w.dropped)
+        out[x["k"]] = (works[0], late[0], counted(carried), works[2])
+    return out
+
+
+SEEDS = range(150)
+
+
+@pytest.mark.parametrize("same", [True, False], ids=["同じ名前が多い", "名前が全部違う"])
+@pytest.mark.parametrize("part", range(3))
+def test_歴史の総当たりで_終わっていない物を満たすと出さず_正しい計画を止めない(ask, same, part):   # noqa: F811
+    bad, seen = [], collections.Counter()
+    for seed in SEEDS[part::3]:
+        w = world(seed, same)
+        got = told(ask, w)
+        for r in w.reviews:
+            seen["版"] += 1
+            if why := PV.unsourced(ask.root, r["id"]):
+                bad.append(("正しい計画が止まる", seed, r["id"], why, w.log))
+        for k, (works, late, left, why) in got.items():
+            here, away = w.open_in(k)
+            seen["フェーズ"] += 1
+            seen["終わっていない"] += bool(here + away)
+            want = UNMET if here + away else MET
+            calm = w.reviews[-1].get("based_on") and all(map(w.ended, w.rows)) and any(k == r["phase"] for r in w.rows)
+            if calm and late != MET:
+                bad.append(("正しい計画の予定と実績が満たさない", seed, k, late, w.log))
+            if works != want or left != here + away or away and late == MET:
+                bad.append(("偽の「満たす」" if here + away and MET in (works, late) or left < here + away else "余分", seed, k, (here, away), (works, late, left, why), w.log))
+    print(dict(seen), collections.Counter(x[0] for x in bad))
+    assert seen["終わっていない"] > 100 and (len(bad), bad[:2]) == (0, [])
+
+
+def lessen(w: World):
+    """記録を 1 つずつ欠いた歴史: (何を欠いたか, 見直しの番号, 響く行, 見直し, 外した記録)。"""
+    for i, r in enumerate(w.reviews):
+        for j, x in enumerate(r.get("added") or []):
+            reviews = copy.deepcopy(w.reviews)
+            reviews[i] = review(r["version"], [{**y, "from": ""} if j == n else y for n, y in enumerate(r["added"])], bool(r.get("based_on")))
+            yield "元", r["id"], x["uid"], reviews, w.dropped
+    for j, x in enumerate(w.dropped):
+        yield "外した記録", str(x["version"] + 1), x["works"][0], w.reviews, w.dropped[:j] + w.dropped[j + 1:]
+
+
+@pytest.mark.parametrize("same", [True, False], ids=["同じ名前が多い", "名前が全部違う"])
+def test_記録を_1_つ欠けば止まり_終わっていない物が通ったフェーズを満たすと出さない(ask, same):   # noqa: F811
+    seen, bad = collections.Counter(), []
+    for seed in SEEDS[::6]:
+        w = world(seed, same)
+        for what, rid, uid, reviews, dropped in lessen(w):
+            p = w.plan()
+            want = {k["k"]: w.open_in(k["k"]) for k in w.phases}
+            row = w.every[uid]
+            lost = w.passed(row) if what == "外した記録" else set()              # 記録の無いまま消えた行が通ったフェーズ
+            known = {k["k"] for k in w.phases} if what == "外した記録" else row["before"] | row["was"]
+            seen[what] += 1
+            for i, x in enumerate(w.phases):
+                works, late, _ = ask(reviews, w.copies, p, SPAN[5][1], i, dropped)
+                if x["k"] in known and (sum(want[x["k"]]) or x["k"] in lost) and works[0] == MET:
+                    bad.append((what, seed, x["k"], works[2], w.log))
+            if not PV.unsourced(ask.root, rid):
+                bad.append((what, seed, rid, "止まらない", w.log))
+    print(dict(seen))
+    assert min(seen["元"], seen["外した記録"]) > 10 and (len(bad), bad[:2]) == (0, [])
+
+
+# ---------------------------------------------------------------- 本物の原本と命令で、同じ歴史を通す
+@pytest.mark.parametrize("seed", range(4))
+def test_本物の命令で版を重ねても_同じ答えになる(tmp_path, seed):
+    import phase_close as PC
+    w = World(seed, True)
+    root = C.make(tmp_path, approved=False)
+    est = C.read(root, C.EST)
+
+    def save():
+        p = w.plan()
+        C.write(root, C.PLAN, {**C.read(root, C.PLAN), **p})
+        C.write(root, C.EST, {**est, "items": []})
+    save()
+    C.approve_first(root)
+    C.write(root, C.CHANGES, {"items": [{"id": "CR-001", "title": "減らす", "decision": "承認"}]})
+    w.version()
+    for v in (1, 2):
+        w.turn(v)
+        save()
+        on, rid = SPAN[v][1].isoformat(), str(v + 1)
+        gone = [x["works"][0] for x in w.dropped if x["version"] == v]
+        assert not gone or PV.drop(root, gone, "会議", on, change="CR-001") == 0
+        assert PV.propose(root, trigger="変更", reason="組み直した", today=D(on)) == 0
+        w.version()
+        C.origins(root, rid, lambda r: next(x["from"] for x in w.reviews[-1]["added"] if x["uid"] == r["uid"]))
+        assert PV.unsourced(root, rid) == []
+        have = C.read(root, PV.FILE)["reviews"][-1]["notes"]
+        have += [{"part": "日程", "item": x} for x in PV._stirred(PV.move_rows(root, rid)) if x not in {n["item"] for n in have}]
+        C.human(root, rid, contract_change="不要", alternatives=C.ALTERNATIVES, notes=[{**n, "why": "要る"} for n in have])
+        assert [PV.approve(root, rid, s, "人", on) for s in ("受託側", "発注元")] == [0, 0]
+        assert [m for lv, c, m in PV.check(root, D(on)) if lv == "error"] == []
+    save()
+    p = C.read(root, C.PLAN)
+    for i, x in enumerate(w.phases):
+        got = PC.assess(root, p, p["master_schedule"]["phases"][i], today=SPAN[5][1])
+        here, away = w.open_in(x["k"])
+        assert (got["results"]["WBS"][0], got["works"]["open"] + got["works"]["away"]) == (UNMET if here + away else MET, here + away), (x, got["results"]["WBS"], w.log)

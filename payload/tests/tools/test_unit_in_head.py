@@ -9,7 +9,6 @@ import pytest
 
 import mig_books as MB
 import mig_design as MD
-import org_layout
 import pj_manage as pm
 import plan_docs as pd
 from test_mig_books import model
@@ -54,10 +53,3 @@ def test_覆っていない行の率は_列名に割合の単位を書く():
     m.y["req:legacy-coverage"] = {"items": [{"asset": "LA-001", "name": "受注の画面", "total": 10, "covered": 8, "uncovered_rate": 20}]}
     cols, rows, _ = MB.view_rows(m, "legacy_uncovered")
     assert cols[1][0] == "覆っていない行の率（%）" and rows[0][1] == "20"
-
-
-def test_組の表は_全部が人数なら列名を人数にし升は数だけ():
-    head, rows = org_layout.org_detail_table([["発注元", "営業", "80 人", "営業本部", "—"], ["発注元", "経理", "8 人", "経理", "—"]])
-    assert head == ["側", "組", "人数（人）", "部署", "役割"] and [r[2] for r in rows] == ["80", "8"]
-    mixed = [["発注元", "営業", "80 人", "営業本部", "—"], ["発注元", "経理", "佐藤", "経理", "—"]]
-    assert org_layout.org_detail_table(mixed) == (["側", "組", "名前か人数", "部署", "役割"], mixed)

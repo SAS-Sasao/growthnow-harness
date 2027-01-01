@@ -114,7 +114,7 @@ def test_案件を検査して出る指摘(item, tmp_path):
         got = {p["component"]: p["message"] for p in r["pending"]}
         assert got.keys() == item["pending"].keys()
         assert all(part in got[c] for c, part in item["pending"].items()), got
-    for key in ("units", "locked"):
+    for key in ("units", "locked", "wanted"):
         if key in item:
             assert r[key] == item[key]
     if "unseen" in item:
@@ -321,7 +321,8 @@ def test_SD_UT_112_手引きの頁に欄と符号と分類が全部ある():
         pytest.skip("手引きは汎用版のリポジトリだけにある")
     text, stack, D = page.read_text(encoding="utf-8"), mod("stack"), mod("definition")
     assert stack.field_table() in text, "欄の表を作り直して貼る: uv run python tools/stacks/stack.py fields"
-    assert [n for n in [*stack.CODES, *D.CLASSES] if f"`{n}`" not in text] == []
+    assert stack.class_table() in text and set(D.WRITERS) == set(D.CLASSES)
+    assert [n for n in stack.CODES if f"`{n}`" not in text] == []
 
 
 def test_SD_UT_113_classify(tmp_path):
@@ -378,6 +379,39 @@ def test_SD_UT_116_同梱の定義の版は今のCIと同じ():
     services = [c.data["env"]["services"] for c in d.components if "services" in c.data["env"]]
     text = "".join((ROOT / s).read_text(encoding="utf-8") for s in services)
     assert re.findall(r"image: (postgres:\S+)", text) == re.findall(r"image: (postgres:\S+)", ci)[:1]
+
+
+def test_SD_UT_117_入れ子のリポジトリ(tmp_path):
+    root = project(tmp_path, {"files": {"apps/api/src/main/app/Sub/a.java": "", "other/sub/a": ""}})
+    for place in ("apps/api/src/main/app/Sub", "other/sub"):
+        subprocess.run(["git", "init", "-q", str(root / place)], check=True)
+        commit(root / place)
+    want = [["S3", "apps/api/src/main/app/Sub"], ["S4", "other/sub"]]
+    assert found(report(root)) == want
+    subprocess.run(["git", "-C", str(root), "-c", "advice.addEmbeddedRepo=false", "add", "-A"], check=True)     # サブモジュールと同じ形で Git に入る
+    assert found(report(root)) == want
+
+
+def test_SD_UT_118_定義の置き場所は目録にある(tmp_path):
+    import spec_check
+    root = project(tmp_path, {"files": {"project.yaml": "project: {name: x}\n", "docs/documents.yaml": (ROOT / "docs/documents.yaml").read_text(encoding="utf-8")}})
+    rep = spec_check.Report()
+    spec_check.check_meta(spec_check.Repo(root, rep), rep)
+    assert "build-definition" not in repr(vars(rep))
+
+
+def test_SD_UT_119_適合の件の一覧():
+    data = yaml.safe_load((ROOT / "tools/stacks/conform-cases.yaml").read_text(encoding="utf-8"))
+    rows, guards = data["cases"], data["guards"]
+    assert len({r["id"] for r in rows}) == len(rows) >= 40
+    for r in rows:
+        assert set(r) <= {"id", "title", "do", "want", "by", "tags", "where", "why"} and r["title"] and r["do"], r
+        assert r["want"] in ("通す", "止める", "見ない") and r["where"] in ("案件", "汎用版"), r
+        assert bool(r.get("by")) == (r["want"] == "止める") and set(r.get("by") or []) <= set(guards), r
+        assert r["want"] != "見ない" or r.get("why"), r
+    tags = collections.Counter(t for r in rows for t in r.get("tags") or [])
+    assert set(tags) == set(data["tags"]) and {"2 つ目の機能", "部品 2 つ", "まとめて凍結", "重い違反", "中の違反"} <= set(tags)
+    assert {r["want"] for r in rows if "2 つ目の機能" in r.get("tags", [])} >= {"通す", "止める"}
 
 
 def test_仕様の行に試験がある():

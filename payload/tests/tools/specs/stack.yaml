@@ -158,6 +158,7 @@ items:
   - {id: SD-UT-73, what: 仕様の拡張子が .yml だと、どの道具も読まずに黙って消える, case: {files: {specs/unit/a.yml: "items: [{id: UT-001}]"}}, finds: [[S8, specs/unit/a.yml]]}
   - {id: SD-UT-74, what: "確定の一覧の uts は {id, component} の並び。欄の無い一覧は、そのファイルの番号と、ファイルの部品で読む", case: {files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}}', docs/00-project/test-locks/b.json: '{"files": {}, "uts": [{"id": "UT-002", "component": "api"}]}'}}, finds: [], locked: {a: [[UT-001, api]], b: [[UT-002, api]]}}
   - {id: SD-UT-75, what: 確定の一覧の、定義に無い部品・形の違う行, case: {files: {docs/00-project/test-locks/a.json: '{"files": {}, "uts": [{"id": "UT-001", "component": "apy"}]}', docs/00-project/test-locks/b.json: '{"files": {}, "uts": ["UT-001"]}'}}, finds: [[S8, docs/00-project/test-locks/a.json], [S8, docs/00-project/test-locks/b.json]]}
+  - {id: SD-UT-76, what: 求める UT は、確定の一覧に載った物だけ（仕様をまとめて凍結しても、まだ作っていない機能の分は求めない）, case: {files: {specs/unit/a.yaml: "items: [{id: UT-001}, {id: UT-002}, {id: UT-003}]", docs/00-project/test-locks/a.json: '{"files": {}, "uts": [{"id": "UT-001", "component": "api"}]}'}}, finds: [], wanted: {api: [UT-001]}}
   # ---- まだ無い
   - {id: SD-UT-80, what: 部品のフォルダがまだ無いときも、落ちずに「まだ無い」と言う, case: {files: {apps/api/pom.xml: null, apps/api/src/main/app/Credit.java: null, apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {api: apps/api}}
   - {id: SD-UT-81, what: 実装だけがあり試験も確定も無い, case: {files: {apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {api: 実装は 1 件}}
@@ -198,8 +199,11 @@ items:
   - {id: SD-UT-109, what: 終了コードは 0 = 誤り無し・1 = 誤り・2 = 走らせられない（Git でない・原本が YAML として読めない）。読める文で出し、例外の跡を出さない}
   - {id: SD-UT-110, what: 中核（tools/stacks/ の直下）に言語の語が無い。許す行は表に理由つきで持ち、使わない許しは残せず、行数は上限を超えない}
   - {id: SD-UT-111, what: 汎用版が配る一番上のフォルダは、どれも置き場所の一覧か同梱の定義にある}
-  - {id: SD-UT-112, what: 手引きの頁の欄の表は、道具の持つ 1 か所の表から作った物と同じ。指摘の符号と分類も全部載っている}
+  - {id: SD-UT-112, what: 手引きの頁の欄の表と分類の表（誰が書くか）は、道具の持つ 1 か所の表から作った物と同じ。指摘の符号も全部載っている}
   - {id: SD-UT-113, what: classify は、渡したパスの部品と分類を 1 行ずつ出す。まだ無いファイルでも答える}
   - {id: SD-UT-114, what: 名前が UTF-8 でないファイルがあっても、落ちずに出す}
   - {id: SD-UT-115, what: moved は、比べる元の定義で今のファイルを分け直し、実装・契約の試験から外れたファイルを並べる。元に定義が無ければ同梱の定義で分ける}
   - {id: SD-UT-116, what: 同梱の定義の道具と DB の版は、今の CI の段の版と同じ}
+  - {id: SD-UT-117, what: 部品の中の入れ子のリポジトリ（サブモジュールも、足しただけの物も）を、黙って落とさずに止める。部品の外なら置き場所の指摘にする}
+  - {id: SD-UT-118, what: 定義の置き場所は目録にあり、設計の検査（M1・M3）が知らないファイルと言わない}
+  - {id: SD-UT-119, what: "適合の件の一覧は、番号が重ならず、すること・望む結果・止める守りを持つ。2 つ目の機能・部品 2 つ・まとめて凍結・重い違反・中の違反の件がある。見ない件は理由を持つ"}

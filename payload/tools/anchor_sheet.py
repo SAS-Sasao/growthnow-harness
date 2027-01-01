@@ -135,7 +135,10 @@ def _whole(rows: list[dict], first: float, room: float) -> list[list[dict]]:
     for g in groups:
         high = sum(x["height"] for x in g)
         if high > room:
-            head, *more = _pages(g, left if out[-1] else first, room)
+            if out[-1] and sum(x["height"] for x in g[:2]) > left:   # 見出しと始めの行も入らなければ、次の頁から書く
+                out.append([])
+                left = room
+            head, *more = _pages(g, left, room)
             out[-1] += head
             out += more
             left = room - sum(x["height"] for x in out[-1]) if more else left - high

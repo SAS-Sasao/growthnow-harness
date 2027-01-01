@@ -20,7 +20,9 @@
   python tools/deploy_gate.py check --target poc --ci --no-secrets   # environment を使わない job（secret は読めない）
   python tools/deploy_gate.py check --issue-body body.md     # Issue の本文の「デプロイ先: aws」を読む（無ければ local）
   python tools/deploy_gate.py smoke --target aws [--url URL] [--out evidence.json]   # 疎通を確かめ、エビデンス（URL・版・結果）を出す
-    期待する番号（環境の記録の health_status。200〜299。既定 200）と、本文の手がかり（health_text。無ければ、出したはずのアプリの版）の両方を見る。
+    期待する番号（環境の記録の health_status。200〜299。既定 200）と、本文の手がかり（health_text。無ければ、出したはずのコミット）の両方を見る。
+    本文のコミットが出したはずの物と違えば「落ちた」（前の版が動いている）。凍結の版は前の版の本文にも出るので数えない。
+    200 のまま本文で異常を返す health は見分けられない（異常なら 200 以外を返すか、health_text を書く）。
     別の URL へ転送されたら「落ちた」。何を見るかが決まらない・URL が無いときは「確かめていない」（合格にしない）
 終了コード: check は通れば 0・止めれば 1。smoke は疎通が通れば 0・落ちるか確かめていなければ 1。
 """
@@ -246,16 +248,22 @@ def _has(body: str, text: str) -> bool:
     return any(re.search(left + re.escape(c) + right, body) for c in (text, html.escape(text), json.dumps(text)[1:-1]))
 
 
+# 本文でコミットに付く名前（commit・git_sha・commitHash・revision など）と値。previousCommit のように、前に語の付く名前と、日付（20261231）は数えない
+NAMED_COMMIT = re.compile(r"(?i)(?<![\w-])(?:git[_-]?)?(?:commit|sha|revision)(?:[_-]?(?:hash|sha|id|ref))?\b\W{1,5}(?:<\w+>)?(?!20\d{6}\b)([0-9a-f]{7,40})\b")
+
+
 def _version(body: str, app: dict) -> tuple[bool, str]:
-    """本文の版が、出したはずの版（凍結の版かコミット）か。(合っているか, 本文に書いてある別のコミット)。語の区切りで比べる。"""
-    commit, spec = app.get("commit") or "", app.get("spec") or ""
+    """(本文に出したはずのコミットがあるか, コミットの名前で書いてある別のコミット)。省く長さの違いは同じと読む。
+    凍結の版（spec/vN）は、同じ版のまま出し直した前の本文にも出るので、手がかりにしない。"""
+    commit = (app.get("commit") or "").lower()
+    if not commit:
+        return False, ""
+
+    def same(x: str) -> bool:
+        return x.startswith(commit) or commit.startswith(x)
+
     found = re.findall(r"(?<![\w-])[0-9a-f]{7,40}(?![\w-])", body.lower())
-    if commit and any(x.startswith(commit.lower()) for x in found):      # 省かずに書いたコミットも同じ版
-        return True, ""
-    named = re.search(r"(?i)\b(?:commit|sha|revision)\b\W{1,5}([0-9a-f]{7,40})\b", body)
-    if commit and named:
-        return False, named[1]
-    return bool(spec) and re.search(rf"(?<![\w./-]){re.escape(spec)}(?!\.?\w)", body) is not None, ""
+    return any(map(same, found)), next((x for x in NAMED_COMMIT.findall(body) if not same(x.lower())), "")
 
 
 def status_wanted(env: dict) -> tuple[int | None, str]:
@@ -273,18 +281,20 @@ def judge(status: int, body: str, env: dict, app: dict) -> tuple[str, str]:
         return UNSURE, f"設定の誤り: {wrong}"
     if status != want:
         return "落ちた", f"応答の番号が {status}（期待は {want}）"
+    same, other = _version(body, app)
+    if other:            # ほかに正しいコミットや手がかりの語があっても、前の版が動いている
+        return "落ちた", f"本文のコミットが {other[:12]}（出したはずの版は {app.get('commit')}）。前の版が動いている"
     text = _s(env.get("health_text"))
     if text and len(text) < CLUE_MIN:
         return UNSURE, f"環境の記録の health_text（{text}）が短く、どの頁にも当たる。{CLUE_MIN} 文字以上の語にする"
     if text:
-        return ("通った", "") if _has(body, text) else ("落ちた", f"本文に手がかり「{text}」が無い（別の頁が返っている）")
-    same, other = _version(body, app)
+        unseen = "" if same else "本文に出したはずのコミットが無いので、前の版が動いたままかは見ていない"
+        return ("通った", unseen) if _has(body, text) else ("落ちた", f"本文に手がかり「{text}」が無い（別の頁が返っている）")
     if same:
         return "通った", ""
-    if other:
-        return "落ちた", f"本文のコミットが {other[:12]}（出したはずの版は {app.get('commit')}）。前の版が動いている"
-    return UNSURE, (f"番号は {status} だが、本文に出したはずのアプリの版が無く、このアプリが動いているか分からない（案件の名前はエラーの頁にも出るので数えない）。"
-                    "本文に版を出すか、環境の記録の health_text に、正しく動いているときだけ本文に出る語を書く")
+    return UNSURE, (f"番号は {status} だが、本文に出したはずのコミットが無く、このアプリの今の版が動いているか分からない"
+                    "（案件の名前はエラーの頁にも、凍結の版は前の版の本文にも出るので数えない）。"
+                    "本文にコミットを出すか、環境の記録の health_text に、正しく動いているときだけ本文に出る語を書く")
 
 
 def smoke(root: pathlib.Path, target: str, url: str | None = None, timeout: float = 15.0, opener=None) -> dict:

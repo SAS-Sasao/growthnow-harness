@@ -31,7 +31,7 @@ def forms(f):
     return [
         f"mv {f} src/p/", f"mv -t src/p {f}", f"mv {d} src/p/old", f"git mv {f} src/p/", f"unlink {f}", f"cd {d} && unlink {b}",
         f"echo x 1> {f}", f"echo x 1>{f}", f"echo x 1>> {f}", f"echo x >| {f}", f"echo x >|'{f}'", f"if true; then echo x 1> {f}; fi",
-        f"cp -t {d} src/p/p.patch", f"cp -rt {d} src/p/p.patch", f"cp --target-directory={d} src/p/p.patch", f"cp --target-directory {d} src/p/p.patch",
+        f"cp -t {d} src/p/{b}", f"cp -rt {d} src/p/{b}", f"cp --target-directory={d} src/p/{b}", f"cp --target-directory {d} src/p/{b}", f"cp src/p/{b} {d}/",
         f"find {d} -type f -delete", f"find {d} -delete", f"find {d} -name '{b}' -delete",
         f"curl -o {f} http://x.invalid/", f"curl http://x.invalid/ --output {f}", f"curl --output={f} http://x.invalid/", f"curl -sSfLo {f} http://x.invalid/",
         f"curl -o{f} http://x.invalid/", f"cd {d} && curl -O http://x.invalid/{b}", f"curl --output-dir {d} -O http://x.invalid/{b}",
@@ -69,7 +69,8 @@ SPREAD = [
 
 @pytest.mark.parametrize("cmd", SPREAD)
 def test_まとめて書き換える形は_その中に画面の試験があれば止め_除き方を知らせる(project, cmd):
-    for env in (LEAD, LOOP, {}):
+    assert asked(project, cmd, "implementer", LEAD) == "deny"              # rm -r は、消す操作の守りが先に止める
+    for env in (LOOP, {}):
         out = run("guard_bash.py", {"agent_type": "implementer", "tool_input": {"command": cmd}}, env, project)
         assert out and "画面の単体の試験" in out["hookSpecificOutput"]["permissionDecisionReason"], (cmd, env)
     assert "! -name" in out["hookSpecificOutput"]["permissionDecisionReason"]
@@ -96,7 +97,8 @@ PASSED = [
     "find src/web -type f -not \\( -name '*.test.*' -o -name '*.snap' \\) -exec sed -i 's/a/b/' {} +", "find src/web -name '*.css' -delete",
     "rm -f src/web/internal/*.css", "rm -f src/web/dist/*", "rm src/web/portal/*.tsx", "sed -i 's/a/b/' src/web/portal/*",
     "for f in orders items; do echo x > src/web/internal/$f.ts; done", "for d in orders items; do mkdir -p src/web/$d; echo x > src/web/$d/index.ts; done",
-    "find .claude/state/tmp -mmin +60 -type f -delete", "unlink src/p/a.txt", "cp -t src/p docs/a.md", f"cp -t src/p {STEP}", f"cp {STEP} src/p/",
+    "find .claude/state/tmp -mmin +60 -type f -delete", "unlink src/p/a.txt", "cp -t src/p docs/a.md", "cp -t src/web/internal src/p/p.patch", "cp src/p/p.patch src/web/internal/", "mv src/p/a.txt src/web/internal",
+    "cp src/p/*.txt src/web/internal/", f"cp -t src/p {STEP}", f"cp {STEP} src/p/",
     "mv src/web/internal/money.ts src/web/portal/", "mv -t src/p src/web/internal/money.ts", "git mv src/web/internal/money.ts src/web/portal/money.ts",
     "curl -s -o /dev/null -w '%{http_code}' http://localhost:8000/", "curl -sf -m 5 http://127.0.0.1:18000/health", "curl -so .claude/state/tmp/a.json http://localhost:8000/x",
     "curl -fsS http://localhost:8000/o", "echo x 1> .claude/state/tmp/a", "echo x >| src/p/a", "ls 1>&2", "ls 2>/dev/null 1>/dev/null", "ls src 2>&1 | tail -3",

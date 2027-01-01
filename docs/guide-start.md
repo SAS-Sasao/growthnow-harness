@@ -172,7 +172,8 @@ Actions で実装のループを回すなら、[Claude の GitHub App](https://g
 
 | 名前 | 種類 | 置く所 | 何に使う |
 |---|---|---|---|
-| `VERCEL_API_TOKEN`・`NEON_API_KEY` | secret | リポジトリ | PoC の環境の plan と反映（アプリの `VERCEL_TOKEN` とは名前が違う） |
+| `VERCEL_API_TOKEN`・`NEON_API_KEY` | secret | environment `poc` | PoC の環境への反映（アプリの `VERCEL_TOKEN` とは名前が違う） |
+| `VERCEL_PLAN_TOKEN`・`NEON_PLAN_API_KEY` | secret | environment `poc-plan` | PR で回る PoC の plan。反映用とは別の、範囲の狭い鍵にする |
 | `TF_BACKEND_POC` | 変数 | リポジトリ | PoC の環境の状態の置き場所。どこに置くかは決まっていない |
 | `AWS_ROLE_ARN`・`AWS_APPLY_ROLE_ARN` | 変数 | リポジトリ | AWS の plan（読み取り）と反映のロール |
 | `TF_STATE_BUCKET`・`AWS_REGION` | 変数 | リポジトリ | AWS の環境の状態の置き場所と地域 |
@@ -182,13 +183,17 @@ Actions で実装のループを回すなら、[Claude の GitHub App](https://g
 | リポジトリ | environment | 決めること |
 |---|---|---|
 | アプリ | `poc`・`production` | 承認する人と、反映してよい枝（`main` だけ） |
-| インフラ | `poc`・`production` | `production` に承認する人。設定が無いと、変数がそろった後の AWS への反映は、承認を待たず main へのマージで動く |
+| インフラ | `poc`・`poc-plan`・`production` | `poc` は反映してよい枝（`main` だけ）。`poc-plan` は PR の plan の鍵を置く。`production` は承認する人と、反映してよい枝（`main` だけ）。承認する人の設定が無いと、AWS への反映は止まる |
 
 <div class="check" markdown="1">
 
 - アプリの設定は、案件のリポジトリで `uv run python tools/publish_keys.py --target poc`（AWS は `--target aws`）を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない
-- 上のコマンドは、environment の secret と変数がそろっているかを見ない。GitHub の設定の画面で、表の名前と比べる
-- 承認する人を置けるかは、GitHub のプランと公開範囲で違う。設定の手順と、置けないときの代わりは、案件の `.claude/HARNESS.md` の「脅威の見方」にある
+- 上のコマンドは、デプロイに要る secret と変数の足りない名前も出す。値は読まない。組織に置いた物は見ない
+- インフラのリポジトリには、このコマンドが無い。GitHub の設定の画面で、表の名前と比べる
+- 承認する人を置けるかは、GitHub のプランと公開範囲で違う。設定の手順は、案件の `.claude/HARNESS.md` の「脅威の見方」にある
+- 非公開のリポジトリの GitHub Pro・Team で承認する人を置けないときは、使える枝を `main` だけにする。そのうえで、environment `production` の変数 `DEPLOY_APPROVAL` に `branch-only` を入れる
+- この変数は、公開のリポジトリでは使えない。承認する人を設定できる案件では使わない
+- 非公開の GitHub Free では、プランを上げるまで本番へ反映できない
 
 </div>
 

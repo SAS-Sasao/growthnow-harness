@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -235,218 +236,370 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <main id="main" tabindex="-1">
 <h1 id="s-書き方の決まり">書き方の決まり</h1>
-<p>AI のチームが成果物を作るときに守る決まりである。1 行が 1 つの決まりである。手順は<a href="./guide-req.html">要件定義チーム</a>、成果物ごとの列や図の形は<a href="./deliverable-specs.html">成果物の形</a>にある。</p>
-<h2 id="s-名前の付け方">名前の付け方</h2>
+<p>AI のチームが成果物を作るときに守る決まりである。人が直すときも、同じ決まりにそろえる。</p>
+<p><strong>この頁で分かること</strong>: 名前・文・図・スライド・体裁の決まりと、合わないときに何が知らせるか。</p>
+<ul>
+<li>名前は「受注受付」のような業務用語にし、ID は脇に添える</li>
+<li>図で全体を見せ、表で細かい所を決める。どちらかだけの枚を作らない</li>
+<li>合わない所は、<code class="nw">spec_check</code> と <code class="nw">visual_check</code> が知らせる。体裁は <code class="nw">templates/style.yaml</code> の 1 か所で変える</li>
+</ul>
 <div class="tbl stack">
-<table>
+<table class="n1">
 <thead>
 <tr>
-<th>決まり</th>
+<th>項目</th>
 <th>内容</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>名前は業務用語の複合名詞にする</td>
-<td><div class="cw xl">業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前と用語集の用語が対象。「受注受付」「受注確認」「出荷指示」「在庫引当」「請求締め」の形にする。言葉が曖昧にならないため</div></td>
+<td>対象</td>
+<td><div class="cw">汎用版（版は<a href="./changelog.html">改版履歴</a>）</div></td>
 </tr>
 <tr>
-<td>言い換えや文を名前にしない</td>
-<td><div class="cw xl">「受注の受け付け」のような「〜の〜」の言い換えや文（「注文を受ける」）にしない</div></td>
+<td>読む人</td>
+<td><div class="cw">成果物を読む人・直す人・AI のチーム</div></td>
 </tr>
 <tr>
-<td>補いは括弧書きにする</td>
-<td><div class="cw xl">例「受注登録（営業事務）」。説明の文は平易なままにする</div></td>
-</tr>
-<tr>
-<td>用語は用語集に足す</td>
-<td><div class="cw xl">名前に使う用語は用語集に足す</div></td>
-</tr>
-<tr>
-<td>名前を変えても ID は変えない</td>
-<td><div class="cw xl">spec_check の T4（警告）が、合わない名前と案を出す（<code>uv run python tools/naming.py 受注の受け付け</code> で案だけ見られる）</div></td>
+<td>関連</td>
+<td><div class="cw">手順は<a href="./guide-req.html">要件定義チーム</a>、成果物ごとの列と図は<a href="./deliverable-specs.html">成果物の形</a></div></td>
 </tr>
 </tbody>
 </table>
 </div>
+<h2 id="s-名前の付け方">名前の付け方</h2>
+<p>対象は、業務・業務の区分・機能・画面・帳票・バッチ・外部 IF の名前と、用語集の用語である。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>決まり</th>
+<th>良い例</th>
+<th>避ける例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="決まり">業務用語の複合名詞にする</td>
+<td data-label="良い例">受注受付・出荷指示・在庫引当・請求締め</td>
+<td data-label="避ける例">受注の受け付け（言い換え）・注文を受ける（文）</td>
+</tr>
+<tr>
+<td data-label="決まり">補いは括弧に入れる</td>
+<td data-label="良い例">受注登録（営業事務）</td>
+<td data-label="避ける例">営業事務の受注登録</td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>名前に使う用語は、用語集に足す</li>
+<li>名前を変えても、ID は変えない</li>
+<li>説明の文は、平易な言葉のままにする</li>
+</ul>
+<p>合わない名前は、<code class="nw">spec_check</code> の T4（警告）が案と一緒に出す。案だけを見るときは次を打つ。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/naming.py 受注の受け付け">uv run python tools/naming.py 受注の受け付け</span></code></pre></figure>
+
 <h2 id="s-人が読む面">人が読む面</h2>
 <div class="tbl stack">
-<table>
+<table class="n2 n3">
 <thead>
 <tr>
 <th>決まり</th>
-<th>内容</th>
+<th>良い例</th>
+<th>避ける例</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>名前が主・ID は従</td>
-<td><div class="cw xl">図の箱・表のセル・スライドに ID や番号だけを置かない（「受注（BP-01）」の形）</div></td>
+<td data-label="決まり"><div class="cw">名前を主にし、ID を添える。図の箱・表のセル・スライドに、ID や番号だけを置かない</div></td>
+<td data-label="良い例">受注（BP-01）</td>
+<td data-label="避ける例">BP-01</td>
 </tr>
 <tr>
-<td>人は呼び名で書く</td>
-<td><div class="cw xl">人は ID でなく呼び名にする（「SH-16」ではなく「開発側の PM」）。生成器は <code class="nw">tools/people.py</code> を通す</div></td>
-</tr>
-<tr>
-<td>説明の文に ID を並べない</td>
-<td><div class="cw xl">説明・規則・例外の文が対象。他の機能・業務は名前で書き、問合せ・RFP の出所は専用の列とリンクで出す</div></td>
-</tr>
-<tr>
-<td>YAML の名前を出典にしない</td>
-<td><div class="cw xl">YAML のファイル名・項目名を出典・参照として書かない（文書どうしの参照と RFP の箇所は書く）。どの文書がどの YAML から作られたかは社内向けの <code class="nw">deliverables/_trace.html</code> にあり、Pages には出さない</div></td>
-</tr>
-<tr>
-<td>目的・背景は段落にする</td>
-<td><div class="cw xl">箇条書きにしない。同じ根拠の文は 1 段落にまとめ、根拠は段落の後ろに小さく出す</div></td>
-</tr>
-<tr>
-<td>箇条書きと表を使い分ける</td>
-<td><div class="cw xl">前提・制約など文で読む項目は箇条書きの文。ID と複数の属性で比べる項目だけ表。表は横に長くてよく、文の列を広く取る</div></td>
-</tr>
-<tr>
-<td>崩れは致命にする</td>
-<td><div class="cw xl"><code class="nw">visual_check</code> は、人の ID・YAML の名が見える、線が箱や札を横切る、を致命にする</div></td>
+<td data-label="決まり"><div class="cw">人は呼び名で書く</div></td>
+<td data-label="良い例">開発側の PM</td>
+<td data-label="避ける例">SH-16</td>
 </tr>
 </tbody>
 </table>
 </div>
+<ul>
+<li>説明・規則・例外の文に、ID を並べない。ほかの機能と業務は名前で書く。問合せと RFP の出所は、専用の列とリンクで出す</li>
+<li>YAML のファイル名と項目名を、出典や参照に書かない。文書どうしの参照と、RFP の箇所は書く</li>
+<li>目的と背景は、箇条書きにせず段落で書く。同じ根拠の文は 1 段落にまとめ、根拠は段落の後ろに小さく出す</li>
+<li>前提と制約のように文で読む物は、箇条書きの文にする。ID と複数の属性で比べる物だけを表にする。表は横に長くてよく、文の列を広く取る</li>
+</ul>
+<p>人の ID か YAML の名前が見えると、<code class="nw">visual_check</code> が致命にする。線が箱や札を横切ったときも同じである。</p>
+<details class="note">
+<summary>補足: どの文書がどの YAML から作られたかを見る</summary>
+<p>社内向けの <code class="nw">deliverables/_trace.html</code> にある。Pages には出さない。人の呼び名は、生成する道具が <code class="nw">tools/people.py</code> を通して出す。</p>
+</details>
 <h2 id="s-図と詳細の-2-層">図と詳細の 2 層</h2>
+<p>章ごとに、図と詳細の表を対にする。図は、業務フロー・体制図・ステークホルダーの関係図・アーキテクチャ全体図（技術のアイコンつき）・ガントチャート・見積の内訳などである。</p>
+<ul>
+<li>図の要素は、ID で詳細の行につなぐ。図と表は同じ YAML から作るので、食い違わない</li>
+<li>表だけ・図だけの枚を作らない。何を言う枚かと、どう読むかを、冒頭の文で書く</li>
+<li>目次と本文の見出しを合わせる</li>
+</ul>
 <div class="tbl stack">
 <table>
 <thead>
 <tr>
-<th>決まり</th>
-<th>内容</th>
+<th>書く所</th>
+<th>書く物</th>
+<th>欠けたとき</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>「図で見せる層」と「詳細で決める層」で作る</td>
-<td><div class="cw xl">章ごとに図（業務フロー・体制図・ステークホルダーの関係図・アーキテクチャ全体図〈技術のアイコンつき〉・ガントチャート・見積の内訳など）と詳細の表を対にする</div></td>
+<td data-label="書く所"><div class="cw">スライドの対応表（<code class="nw">templates/slides/*.yaml</code>）の各節</div></td>
+<td data-label="書く物"><div class="cw">冒頭の文 <code class="nw">lead</code>（2〜4 文）</div></td>
+<td data-label="欠けたとき"><code class="nw">render_slides</code> の検査が警告する</td>
 </tr>
 <tr>
-<td>図と表は ID でつなぐ</td>
-<td><div class="cw xl">図の要素は ID で詳細の行にリンクする。図と表は同じ YAML から出るので食い違わない</div></td>
+<td data-label="書く所"><div class="cw">目録（<code class="nw">docs/documents.yaml</code>）の各文書と各章</div></td>
+<td data-label="書く物"><div class="cw">目的 <code class="nw">purpose</code>・読む人 <code class="nw">readers</code>・章の冒頭の文 <code class="nw">lead</code>（1〜3 文）</div></td>
+<td data-label="欠けたとき"><code class="nw">spec_check</code> が警告する（E1・E2）</td>
 </tr>
 <tr>
-<td>表だけ・図だけの枚を作らない</td>
-<td><div class="cw xl">スライドの対応表（<code class="nw">templates/slides/*.yaml</code>）の各節に <code class="nw">lead</code>（2〜4 文。この枚で何を言うか・どう読むか）、目録の各章に <code class="nw">lead</code>（1〜3 文）を書く</div></td>
+<td data-label="書く所"><div class="cw">目録の <code class="nw">feeds</code></div></td>
+<td data-label="書く物"><div class="cw">目録にある文書</div></td>
+<td data-label="欠けたとき"><code class="nw">spec_check</code> の E3 が出る</td>
 </tr>
 <tr>
-<td>冒頭の文と目録の欄は必須</td>
-<td><div class="cw xl">冒頭の文の無い表だけ・図だけの枚は <code class="nw">render_slides</code> の検査が警告する。目録に <code class="nw">purpose</code>・<code class="nw">readers</code>・<code class="nw">lead</code> が無いと spec_check が警告する（E1・E2。<code class="nw">feeds</code> の行き先が目録に無いと E3）</div></td>
-</tr>
-<tr>
-<td>目次と本文を合わせる</td>
-<td><div class="cw xl">本文の枚の見出しが目次の項目と合わない・章の扉の題が目次と違う・目次の頁がずれている、は <code class="nw">render_slides</code> の検査で崩れ（致命）になる</div></td>
+<td data-label="書く所"><div class="cw">目次</div></td>
+<td data-label="書く物"><div class="cw">本文の見出し・章の扉の題・頁の番号と同じ物</div></td>
+<td data-label="欠けたとき"><code class="nw">render_slides</code> の検査が致命にする</td>
 </tr>
 </tbody>
 </table>
 </div>
 <h2 id="s-スライドの改行と字数">スライドの改行と字数</h2>
+<p>改行は、生成する道具が入れて固定する。PowerPoint の自動の折り返しには任せない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>所</th>
+<th>決まり</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「。」の後</td>
+<td><div class="cw">必ず改行する</div></td>
+</tr>
+<tr>
+<td>「、」の後</td>
+<td><div class="cw">1 行に入らないときだけ、ここで改行する。それで行が増えるなら、文節の区切りで折る</div></td>
+</tr>
+<tr>
+<td>「、」の間が 1 行に入らない</td>
+<td><div class="cw">文節の区切りで折る</div></td>
+</tr>
+<tr>
+<td>括弧の中</td>
+<td><div class="cw">句読点があっても、そこでは改行しない。長い括弧は文節の区切りで折る。閉じ括弧は前の行に付ける</div></td>
+</tr>
+<tr>
+<td>語・数と単位・ID・短い括弧</td>
+<td><div class="cw">途中で折らない</div></td>
+</tr>
+<tr>
+<td>行の頭</td>
+<td><div class="cw">「ー」「）」「、」を置かない</div></td>
+</tr>
+<tr>
+<td>箇条書き</td>
+<td><div class="cw">「・」の字を書かず、PowerPoint の段落の箇条書きにする</div></td>
+</tr>
+<tr>
+<td>文末</td>
+<td><div class="cw">箇条書き・本文・冒頭の文は「。」で終える</div></td>
+</tr>
+<tr>
+<td>表の升の文末</td>
+<td><div class="cw">文だけ「。」で終える。名前・値・体言止めには付けない</div></td>
+</tr>
+<tr>
+<td>1 行だけで 1 枚に入らない表の行</td>
+<td><div class="cw">「。」の区切りで分け、続きの行を次の枚へ送る</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>題・下の帯の注記・構成図の凡例には、句読点での改行の決まりを当てない。表の升の「文」は、「。」を含むか、用言で終わる 12 字以上の物である。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
 <tr>
-<th>決まり</th>
-<th>内容</th>
+<th>1 行の上限（全角）</th>
+<th>字数</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td>句読点で改行する</td>
-<td><div class="cw xl">「。」の後は必ず改行する。「、」の後は、1 行に入らないときの改行の位置にする（そうすると行が増える場合は、文節の区切りだけで折る）。括弧の中では必ず改行せず、直後の閉じ括弧は前の行に付ける。題・下の帯の注記・構成図の凡例は対象にしない</div></td>
+<td>本文</td>
+<td>45</td>
 </tr>
 <tr>
-<td>文節の区切りで折る</td>
-<td><div class="cw xl">「、」の間が 1 行に入らないときだけ、文節の区切りで折る。改行は生成器が入れて固定し、PowerPoint の自動の折り返しに任せない</div></td>
+<td>冒頭の文</td>
+<td>55</td>
 </tr>
 <tr>
-<td>箇条書き</td>
-<td><div class="cw xl">文字の「・」を書かず、PowerPoint の段落の箇条書きにする</div></td>
+<td>表のセル</td>
+<td>30</td>
 </tr>
 <tr>
-<td>文末</td>
-<td><div class="cw xl">箇条書き・本文・冒頭の文は「。」で終える。表の升は、文（「。」を含むか、用言で終わる 12 字以上）だけ「。」で終え、名前・値・体言止めには付けない</div></td>
-</tr>
-<tr>
-<td>長い表の行</td>
-<td><div class="cw xl">1 行だけで 1 枚に入らない行は、「。」の区切りで続きの行に分けて次の枚へ送る</div></td>
-</tr>
-<tr>
-<td>折らない所</td>
-<td><div class="cw xl">語・数と単位・ID・短い括弧の途中では折らない</div></td>
-</tr>
-<tr>
-<td>行頭の禁則</td>
-<td><div class="cw xl">行頭に「ー」「）」「、」を置かない</div></td>
-</tr>
-<tr>
-<td>1 行の上限（全角）</td>
-<td><div class="cw xl">本文 45 字・冒頭の文 55 字・表のセル 30 字・題 32 字（越える題は 18pt の 2 行）</div></td>
-</tr>
-<tr>
-<td>検査</td>
-<td><div class="cw xl"><code class="nw">visual_check</code> は LibreOffice で描いた行を見て、語の途中の改行（P6）・最後の行が切れ端だけ（P7）・行頭の禁則（P8）・横に長すぎる行（P9）・「。」の後の改行の漏れ（P10）・文末の「。」の漏れ（P11）を警告にする。優先度は <code class="nw">check-levels.yaml</code> の VC.P9〜VC.P11（低）。本文が下の帯や紙の外に届けば P3（致命）、字の行どうしが重なれば P12（警告）</div></td>
-</tr>
-<tr>
-<td>1 つのデッキだけ見る</td>
-<td><div class="cw xl"><code>uv run python tools/line_breaks.py DECK.pptx DECK.pdf</code></div></td>
+<td>題</td>
+<td>32（越える題は 18pt の 2 行）</td>
 </tr>
 </tbody>
 </table>
 </div>
+<p><code class="nw">visual_check</code> が、LibreOffice で描いた行を見て知らせる。</p>
+<div class="tbl stack">
+<table class="n1 n3">
+<thead>
+<tr>
+<th>番号</th>
+<th>見る物</th>
+<th>重さ</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="番号">P3</td>
+<td data-label="見る物">本文が、下の帯や紙の外に届く</td>
+<td data-label="重さ">致命</td>
+</tr>
+<tr>
+<td data-label="番号">P6</td>
+<td data-label="見る物">語の途中の改行</td>
+<td data-label="重さ">警告</td>
+</tr>
+<tr>
+<td data-label="番号">P7</td>
+<td data-label="見る物">最後の行が切れ端だけ</td>
+<td data-label="重さ">警告</td>
+</tr>
+<tr>
+<td data-label="番号">P8</td>
+<td data-label="見る物">行の頭に置かない字</td>
+<td data-label="重さ">警告</td>
+</tr>
+<tr>
+<td data-label="番号">P9</td>
+<td data-label="見る物">横に長すぎる行</td>
+<td data-label="重さ">警告（優先度は低）</td>
+</tr>
+<tr>
+<td data-label="番号">P10</td>
+<td data-label="見る物">「。」の後の改行の漏れ</td>
+<td data-label="重さ">警告（優先度は低）</td>
+</tr>
+<tr>
+<td data-label="番号">P11</td>
+<td data-label="見る物">文末の「。」の漏れ</td>
+<td data-label="重さ">警告（優先度は低）</td>
+</tr>
+<tr>
+<td data-label="番号">P12</td>
+<td data-label="見る物">字の行どうしの重なり</td>
+<td data-label="重さ">警告（優先度は中）</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>優先度の意味は、<a href="./guide-ops.html#s-承認の検査で止まったとき">承認の検査で止まったとき</a>にある。1 つのスライドだけを見るときは次を打つ。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/line_breaks.py DECK.pptx DECK.pdf">uv run python tools/line_breaks.py DECK.pptx DECK.pdf</span></code></pre></figure>
+
 <h2 id="s-体裁">体裁</h2>
+<p>字体・色・表は、<code class="nw">templates/style.yaml</code> の 1 か所で決める。変えたいときはここを直し、生成する道具のコードは直さない。</p>
 <div class="tbl stack">
 <table>
 <thead>
 <tr>
-<th>決まり</th>
-<th>内容</th>
+<th>文書</th>
+<th>体裁</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td><code class="nw">templates/style.yaml</code> の 1 か所で決める</td>
-<td><div class="cw xl">字体・色・表が対象。体裁を変えたいときは <code class="nw">style.yaml</code> を直し、生成器のコードは直さない</div></td>
+<td><div class="cw">公的な様式か、発注元の様式がある</div></td>
+<td><div class="cw">その様式に従う。様式に無い所に足す表とシートだけ、下の体裁に合わせる</div></td>
 </tr>
 <tr>
-<td>自前の様式は同じ体裁にする</td>
-<td><div class="cw xl">PJ 計画書・業務要件定義書・成果物一覧など、公的な様式の無い文書が対象。HTML・Word・Excel・PowerPoint とも同じ字体（BIZ UDPゴシック）・同じ 5 色・同じ表の作り（見出しの行だけ薄い藍の網、縦罫なし、行の区切りは細い横線、数は右寄せ、空欄は「—」、TBD は太字と下線）。Excel の表の線だけは表の種類で決める: 一覧の表（3 列以上で 1 行が 1 件）は四方の細い線、項目と文章の 2 列の欄は外枠と行の間の薄い横線、図・業務フロー・題・注記・説明の文には引かない（決めは <code class="nw">templates/style.yaml</code> の <code class="nw">table.excel_lines</code>、種類どおりかは <code class="nw">visual_check.py</code> の E8、見分けた結果の一覧は <code class="nw">visual_check.py --tables</code>）</div></td>
-</tr>
-<tr>
-<td>公的な様式と発注元の様式は様式に従う</td>
-<td><div class="cw xl">その様式の体裁を守る（様式に無い所に足す表・シートだけ合わせる）</div></td>
+<td><div class="cw">様式が無い（PJ 計画書・業務要件定義書・成果物一覧など）</div></td>
+<td><div class="cw">HTML・Word・Excel・PowerPoint とも、下の体裁にする</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<h2 id="s-取り込み">取り込み</h2>
+<ul>
+<li>字体は BIZ UDPゴシック、色は同じ 5 色を使う</li>
+<li>表は、見出しの行だけ薄い藍の網にする。縦罫は引かず、行の区切りは細い横線にする</li>
+<li>数は右寄せ、空欄は「—」、TBD は太字と下線にする</li>
+</ul>
+<p>Excel の線だけは、表の種類で決める。</p>
 <div class="tbl stack">
 <table>
 <thead>
 <tr>
-<th>決まり</th>
-<th>内容</th>
+<th>Excel の表</th>
+<th>線</th>
 </tr>
 </thead>
 <tbody>
+<tr>
+<td>一覧の表（3 列以上で、1 行が 1 件）</td>
+<td>四方の細い線</td>
+</tr>
+<tr>
+<td>項目と文章の 2 列の欄</td>
+<td>外枠と、行の間の薄い横線</td>
+</tr>
+<tr>
+<td>図・業務フロー・題・注記・説明の文</td>
+<td>引かない</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>線の決まりは <code class="nw">templates/style.yaml</code> の <code class="nw">table.excel_lines</code> にある。種類どおりかは <code class="nw">visual_check.py</code> の E8 が見る。見分けた結果は <code class="nw">visual_check.py --tables</code> で出る。</p>
+<h2 id="s-取り込み">取り込み</h2>
+<p>議事録・問合せの回答を <code class="cc nw">/doc-import</code> で取り込むとき、書き換えるのは、影響の根拠を示せる項目だけである。要件をどう直すかは、案の「影響の候補」を見て、人・<code class="cc nw">/doc-talk</code>・担当のチームが決める。</p>
+<details class="history">
+<summary>経緯（いつ決めたか）</summary>
+<div class="tbl stack">
+<table class="n2">
+<thead>
+<tr>
+<th>決まり</th>
+<th>日付</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>人が読む面の書き方</td>
+<td>2026-12-19</td>
+</tr>
+<tr>
+<td>名前は業務用語の複合名詞にする</td>
+<td>2026-12-20</td>
+</tr>
 <tr>
 <td>根拠を示せる項目だけ書き換える</td>
-<td><div class="cw xl"><code class="cc nw">/doc-import</code> が議事録・問合せの回答を書き換えるのは、影響の根拠を示せる項目だけ。要件をどう直すかは、案の「影響の候補」を見て人・<code class="cc nw">/doc-talk</code>・担当のチームが決める</div></td>
+<td>2026-12-20</td>
+</tr>
+<tr>
+<td>段落の箇条書き・句読点の改行・文末の「。」</td>
+<td>2026-12-22</td>
 </tr>
 </tbody>
 </table>
 </div>
-<details class="history">
-<summary>経緯（いつ、誰の指摘で決めたか）</summary>
-<ul>
-<li>名前は業務用語の複合名詞にする: オーナー指摘 102、2026-12-20</li>
-<li>人が読む面の書き方: オーナー方針 2026-12-19</li>
-<li>崩れの検査とスライドの改行: オーナー指摘 115</li>
-<li>段落の箇条書き・句読点の改行・文末の「。」: オーナー指摘 131、2026-12-22</li>
-<li>根拠を示せる項目だけ書き換える: オーナー 2026-12-20「何でもかんでも更新すればいいわけではない。あくまでも影響がある個所を更新」</li>
-</ul>
 </details>
 </main>
 </div>

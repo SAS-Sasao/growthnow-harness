@@ -1434,6 +1434,12 @@ def _html_textw(t: str, size: float) -> float:
 
 def fig_cloud(data: dict, *, doc_id: str, of=None, purpose=None, detail=None) -> str:
     import diagrams as DG
+    with DG.same_line_count():   # 箱の高さが変わると線の引き方が変わり、「していること」を外す置き方が選ばれる
+        return _fig_cloud(data, doc_id=doc_id, of=of, purpose=purpose, detail=detail)
+
+
+def _fig_cloud(data: dict, *, doc_id: str, of, purpose, detail) -> str:
+    import diagrams as DG
     pol, des = _data(data, of)
     m = model(pol, des)
     if not m:

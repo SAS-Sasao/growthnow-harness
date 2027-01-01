@@ -57,6 +57,23 @@ def test_社内向けの文書は_理由と決めた日のある行でだけ_Pag
     assert [lv for lv, c, m in got if c == "Q4" and "DOC-P90" in m] == ["error"]
 
 
+@pytest.mark.parametrize("pages, fictional, sample", [("出す", True, True), ("出す", False, False), ("出さない", True, False)])
+def test_頁の上の_1_行は_公開に出す架空の案件だけ見本の文にする(tmp_path, pages, fictional, sample):
+    """公開に出さない版（非公開のサイトだけ）と、架空の印の無い案件は、社内向けの 1 行のまま（backlog 580）。"""
+    import render
+    out = tmp_path / "deliverables"
+    out.mkdir()
+    name = "DOC-X05_案件概要.html"
+    (out / name).write_text("<html><body><h1>案件概要</h1></body></html>", encoding="utf-8")
+    d = {"id": "DOC-X05", "audience": "社内", "tailoring": {"pages": pages, "private_only": "" if pages == "出す" else "行"}}
+    render.mark_internal_files(out, [(d, [name])], fictional=fictional)
+    text = (out / name).read_text(encoding="utf-8")
+    want, other = (tailor.SAMPLE_NOTE, tailor.INTERNAL_NOTE) if sample else (tailor.INTERNAL_NOTE, tailor.SAMPLE_NOTE)
+    assert text.count(want) == 1 and other not in text and text.index(want) < text.index("<h1>")
+    render.mark_internal_files(out, [(d, [name])], fictional=fictional)
+    assert (out / name).read_text(encoding="utf-8") == text
+
+
 # ---------------------------------------------------------------- 生成物と Pages
 def _p90_case(tmp_path):
     import test_estimate as E
@@ -99,10 +116,11 @@ def test_出すと決めた社内向けの文書は_Pages_と成果物一覧の�
     items = spec_check.run(root, None, False).items
     assert not [i for i in items if i["code"] in ("K5", "N5") and "DOC-X05" in i["where"]]      # 社内向けとして見る
     assert not [i for i in items if i["code"] == "Q4"]
-    assert render.INTERNAL_NOTE in (out / shown).read_text(encoding="utf-8")
+    page = (out / shown).read_text(encoding="utf-8")   # 公開に出す頁で「客先には出さない」と言うのは食い違う（backlog 580）
+    assert page.count(tailor.SAMPLE_NOTE) == 1 and tailor.INTERNAL_NOTE not in page
     site = tmp_path / "_site"
     build_pages.build(out, [], site)
-    assert (site / shown).exists()
+    assert (site / shown).read_bytes() == (out / shown).read_bytes()                            # 見せた版と公開の版で行が増えない
 
     tailoring(root, "items: []\n")                                                               # 「出さない」に戻す
     render.render(root, out, today="2027-06-05")
@@ -414,7 +432,8 @@ def _internal_in(site: pathlib.Path) -> set[str]:
     for p in site.rglob("*"):
         if p.is_file() and not p.name.startswith("_"):
             did = p.name.split("_")[0]
-            if did == "DOC-P90" or (p.suffix == ".html" and tailor.INTERNAL_NOTE in p.read_text(encoding="utf-8", errors="ignore")):
+            if did == "DOC-P90" or (p.suffix == ".html" and any(n in p.read_text(encoding="utf-8", errors="ignore")
+                                                           for n in (tailor.INTERNAL_NOTE, tailor.SAMPLE_NOTE))):
                 got.add(did)
     return got
 
@@ -830,6 +849,29 @@ def test_組み立ては_架空の印の無い案件の案件概要を_公開の
     site = tmp_path / "s"
     assert build_pages.build(root / "deliverables", [], site) == 1
     assert not [p for p in site.rglob("*DOC-X05*") if p.is_file()]
+
+
+@pytest.mark.parametrize("note", ["SAMPLE_NOTE", "INTERNAL_NOTE"])
+def test_公開の関門は_名前を変えた社内向けの頁を_頁の印で外す(tmp_path, capsys, note):
+    """見本の頁（上の 1 行が「架空の案件の見本」）と社内向けの頁の控え・改名は、文でなく頁の印（class="internal-note"）で
+    見分けて、公開の木に入れない。同じ語を本文に書いただけの頁は外さない。"""
+    import build_pages
+    import render
+    root = _issue_case(tmp_path, "照会の並び順")
+    out = root / "deliverables"
+    page = render.mark_internal_page("<html><body><h1>案件概要</h1></body></html>", getattr(tailor, note))
+    copies = ["案件概要_控え.html", f"{X05_DIR}/案件概要 - コピー.html", "控え/案件概要.HTML", "案件概要.htm"]
+    for rel in copies:
+        (out / rel).parent.mkdir(parents=True, exist_ok=True)
+        (out / rel).write_text(page, encoding="utf-8")
+    (out / "用語.html").write_text(f"<html><body><p>{tailor.SAMPLE_NOTE}を作る</p></body></html>", encoding="utf-8")
+    site = tmp_path / "main"
+    assert build_pages.build(out, [], site) == 1
+    assert not [r for r in copies if (site / r).exists()] and (site / "用語.html").exists(), _files(site)
+    assert "案件概要_控え.html" in capsys.readouterr().err
+    pr = tmp_path / "pr"
+    assert build_pages.build(None, [("7", out, "控え")], pr) == 0          # 確認依頼のプレビューは、その 1 本だけを外す
+    assert not (pr / "pr" / "7").exists()
 
 
 def test_止まった_PR_はプレビューだけ外して知らせ_main_とほかの_PR_は載せる(tmp_path, capsys):

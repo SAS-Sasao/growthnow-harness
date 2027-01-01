@@ -62,7 +62,8 @@ def wrap(t: str, width: float, size: float = FS) -> list[str]:
         k = cut if cut > k * 0.4 else k
         out.append(t[:k])
         t = t[k:]
-    return out + [t] if t or not out else out
+    out = out + [t] if t or not out else out
+    return LB.mend("".join(out), out, width, functools.partial(tw, size=size), f"er:{size}")
 
 
 def note_lines(t: str, width: float) -> list[str]:

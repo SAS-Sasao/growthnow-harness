@@ -3,7 +3,7 @@
 <p class="lead">アプリを動かす環境を用意するチームである。アプリの設計を写し、環境を作るコード（IaC）を書き、確かめてから反映する。</p>
 
 - **試しの環境（PoC）**: PR をマージすると反映される。
-- **AWS は承認で止める**: GitHub の environment `production` に承認する人を設定しておくと、承認するまで AWS に反映されない。設定が無いと、変数を登録した後は、マージしただけで本番の環境が変わり、費用も動く（設定は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)）。
+- **AWS は承認で止める**: GitHub の environment `production` に承認する人を設定しておく。承認するまで、AWS には反映されない。設定が無いと、反映は理由を出して止まる（設定は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)）。
 - **終わりは環境の記録**: 反映の後に、アプリのリポジトリへ環境の記録の PR が出る。マージすると、アプリをその環境へ出せる。
 
 ## 場面から探す
@@ -18,7 +18,7 @@
 
 ## チームの構成図
 
-アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。PoC は、PR をマージするまで反映されない。AWS は、`production` に承認する人を設定しておくと、承認まで反映されない。
+アプリの設計を写して IaC を書き、道具と別の AI が確かめてから反映する。PoC は、PR をマージするまで反映されない。AWS は、`production` に承認する人を設定しておく。承認まで反映されず、設定が無いと反映は止まる。
 
 <p class="fig"><a href="./img/team-infra.svg"><img src="./img/team-infra.svg" alt="インフラのチームが、設計を写して IaC を書き、レビューと承認を通して反映する流れの図" style="width:100%;height:auto"></a></p>
 
@@ -45,7 +45,7 @@
 | 1 環境の設計 | `infra-architect` | アプリのインフラ設計を `infra.yaml` に写す。値を新しく決めない | `infra_check.py` が通る |
 | 2 IaC | `iac-engineer` | `envs/`・`modules/` を書く | `fmt`・`validate` が通る |
 | 3 plan とレビュー | Actions の `infra-plan`・`infra-reviewer` | plan を PR に出し、採点する | 4 つの観点がどれも 0.85 以上 |
-| 4 反映 | Actions の `infra-apply` | PoC は、`main` に入ると動く。AWS は、`production` に承認する人を設定してあれば、承認の後に動く | 反映が終わる |
+| 4 反映 | Actions の `infra-apply` | PoC は、`main` に入ると動く。AWS は、`production` に承認する人を設定してあれば、承認の後に動く。設定が無いと止まる | 反映が終わる |
 | 5 疎通と記録 | `deploy-engineer`・リード | 動いているかを確かめ、環境の記録を直す PR を出す | 疎通が通る |
 
 4 つの観点は、セキュリティ・コスト・壊す変更・設計との一致である。IaC は Terraform で書く。何で書くかは、まだ仮の決めである。
@@ -60,7 +60,7 @@
 
 **1. AWS なら、`production` に承認する人を設定する**
 
-設定する所は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)にある。変数の登録より先に済ませる。設定が無いまま登録すると、`main` へのマージだけで反映が動き、費用がかかる。
+設定する所は[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)にある。変数の登録より先に済ませる。設定が無いと、AWS への反映は理由を出して止まる。
 
 **2. 使う環境の secret と変数を登録する**
 
@@ -72,6 +72,10 @@ PoC でも要る。名前と置く所は[GitHub の secret と変数](./guide-st
 | AWS | 変数 `AWS_APPLY_ROLE_ARN`・`TF_STATE_BUCKET` |
 
 無いまま PR をマージすると、反映は飛ばされる。エラーは出ない。
+
+PoC は、鍵も要る。反映の鍵は environment `poc` に、PR の plan の鍵は environment `poc-plan` に置く。反映の鍵が無いと、反映は理由を出して止まる。plan の鍵が無いと、plan は理由を出して飛ぶ。
+
+`poc-plan` は人が作る。手順はインフラのリポジトリの `.claude/HARNESS.md` の「environment `poc-plan` の用意」にある。前に鍵をリポジトリに置いた案件は、その順で移す。
 
 **3. インフラのリポジトリで `claude` を開き、チームを呼ぶ**
 
@@ -118,6 +122,8 @@ PoC でも要る。名前と置く所は[GitHub の secret と変数](./guide-st
 | アプリのリポジトリに、インフラ設計が無いと出た | 設計チームを先に回す。PoC だけを急ぐなら、要件定義のインフラ方針から作れる |
 | インフラのリポジトリが無い | 汎用版のリポジトリで `/new-project` を打ち、作る（[はじめに](./guide-start.md#s-案件のリポジトリを作る-new-project)） |
 | マージしたのに、反映が動かない | 2 の表の変数が登録してあるかを見る |
+| 反映が理由を出して止まった | 理由を読む。承認する人は environment `production` に、反映の鍵は environment `poc` の secret に置く。そのあと起動し直す |
+| PR に「plan を飛ばした」と出た | 書いてある理由を見る。PoC は、`TF_BACKEND_POC` と environment `poc-plan` の鍵を確かめる |
 | 環境の記録の PR が出ない | 7 で伝えたかを見る。伝えていれば、疎通が通っていない。`docs/runs/` の記録を読む |
 | 手元で認証が要ると出た | `aws configure sso`・`vercel login`・`neon login` は、人が打つ。チームは認証を設定しない |
 | 設計に無い値が要ると出た | インフラのリポジトリでは決めない。アプリのリポジトリのインフラ設計を直す |

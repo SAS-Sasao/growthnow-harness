@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -325,7 +326,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="決めること">本番へ出すか</td>
 <td data-label="いつ">デプロイのとき</td>
-<td data-label="気をつけること"><div class="cw">承認する人を設定しておかないと、待たずに反映される（<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）</div></td>
+<td data-label="気をつけること"><div class="cw">先に、承認する人を設定する。設定が無いと、AWS への反映は止まり、PoC は待たずに反映される（<a href="./guide-start.html#s-GitHub-の-secret-と変数">environment の表</a>）</div></td>
 </tr>
 <tr>
 <td data-label="決めること">PoC のコードを本体に使うか</td>
@@ -581,7 +582,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <p>このコマンドが見るのは、環境の記録だけである。承認する人と鍵の設定は、次の手で確かめる。</p>
 <p class="step"><span class="no">2</span><strong>残りの準備を、実行手順書の順に済ませる</strong></p>
-<p>順は<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>の「動く環境へ出すなら」の表にある。順を変えない。承認する人の設定が無いまま外へ出す設定に変えると、承認を待たずに反映される。</p>
+<p>順は<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>の「動く環境へ出すなら」の表にある。順を変えない。承認する人の設定が無いまま外へ出す設定に変えると、PoC は承認を待たずに反映される。AWS への反映は止まる。</p>
 <p class="step"><span class="no">3</span><strong>Issue を作って、実装を始める</strong></p>
 <p><code class="nw">local</code> で受け入れた後に出すと決めたときは、Issue は要らない。1 と 2 の後に、<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>の「デプロイを起動する」へ進む。</p>
 <div class="tbl stack">
@@ -608,6 +609,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td><code class="nw">deploy/aws.sh</code> が無いと出た</td>
 <td><div class="cw"><code class="nw">release-engineer</code> に書かせる。中身は、案件の技術で決まる</div></td>
+</tr>
+<tr>
+<td>反映が「承認する人が設定されていない」で止まった</td>
+<td><div class="cw">environment <code class="nw">production</code> に承認する人を設定し、起動し直す</div></td>
 </tr>
 </tbody>
 </table>

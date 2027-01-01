@@ -162,7 +162,7 @@ TEST_SECTIONS: list[dict] = [
     {"key": "system_test", "title": "総合テスト計画",
      "read": "総合テストで、業務要件と非機能要件のそれぞれを何の観点で確かめ、何をもって合格とするかを決める。観点の全件は総合テストの観点表（Excel）にある",
      "texts": [("system_test.policy", None)], "lists": [("system_test.approach", "進め方")],
-     "tables": [("_st_summary", "要件ごとの観点の数", [("_kind", "要件の種類"), ("_reqs", "要件の数"), ("_points", "観点の数"),
+     "tables": [("_st_summary", "要件ごとの観点の数", [("_kind", "要件の種類"), ("_reqs", "要件の数（件）"), ("_points", "観点の数（件）"),
                                                      ("_missing", "観点の無い要件")]),
                 ("_not_tested", "総合テストで確かめない要件", [("_req", "要件"), ("reason", "理由"), ("_id", "要件の ID")])]},
 ]
@@ -444,10 +444,10 @@ def _derived(kind: str, key: str, doc: dict, data: dict | None, name) -> list[di
         rows = []
         for k, nreq, npt, miss in cov["kinds"]:
             idx = req_index(data)
-            rows.append({"_kind": k, "_reqs": f"{nreq} 件", "_points": f"{npt} 件",
+            rows.append({"_kind": k, "_reqs": str(nreq), "_points": str(npt),
                          "_missing": "・".join(idx[i]["name"] for i in miss) if miss else "無し"})
         if not rows and cov["total"]:
-            rows.append({"_kind": "（要件の原本が無い）", "_reqs": "—", "_points": f"{cov['total']} 件", "_missing": "—"})
+            rows.append({"_kind": "（要件の原本が無い）", "_reqs": "—", "_points": str(cov["total"]), "_missing": "—"})
         return rows
     if kind == "test" and key == "_not_tested":
         idx = req_index(data)

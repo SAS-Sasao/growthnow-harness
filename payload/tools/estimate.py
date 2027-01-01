@@ -35,6 +35,7 @@ import math
 import pathlib
 import re
 import sys
+from fractions import Fraction
 
 import money
 import source_yaml as yaml
@@ -308,6 +309,260 @@ def yen(v) -> str:
     return "—" if v is None else f"{int(round(v)):,} 円"
 
 
+# ---------------------------------------------------------------- 費用の金額は千円で書く（553）
+# 千円未満は切り捨て、消費税と税込の正確な円は注に残す。文・題・図は「9,808（千円）」、表は列名か右上に千円を 1 回書き升は数だけ。
+# 単価・単金と、客先の業務の金額は円のまま。計算（千円の切り上げ。ceil_yen）は変えない。丸めるのは表示だけ。
+MISMATCH_NOTE = "千円未満を切り捨てたので、合計が内訳の和と合わない所がある"
+CUT_NOTE = "千円未満は切り捨て。"
+
+
+def thousand(v) -> int:
+    """円の額を千円の数にする（千円未満は切り捨て。0 の側に寄せる）。"""
+    n = round(float(v))
+    return n // 1000 if n >= 0 else -(-n // 1000)
+
+
+def sen(v) -> str:
+    """千円の数の字（表の升。単位は列名か右上に書く）。"""
+    return "—" if v is None else f"{thousand(v):,}"
+
+
+def sen_yen(v, tail: str = "") -> str:
+    """文・題・図の金額。「9,808（千円）」か「9,808（千円・税抜）」。"""
+    return "—" if v is None else f"{sen(v)}（千円{'・' + tail if tail else ''}）"
+
+
+def cut(v) -> bool:
+    """千円にすると、字に出なくなる端があるか。"""
+    return v is not None and round(float(v)) % 1000 != 0
+
+
+def tax_note(tax, gross) -> str | None:
+    """消費税か税込の合計が千円で割り切れないとき、正確な円を残す注。"""
+    if not (cut(tax) or cut(gross)):
+        return None
+    return f"{CUT_NOTE}税込の正確な額は {round(gross):,} 円（消費税 {round(tax):,} 円）"
+
+
+def exact_note(items: list[tuple[str, object]]) -> str | None:
+    """(名前, 円の額) のうち、千円で割り切れないものの正確な円を残す注。"""
+    lost = [f"{name} {round(float(v)):,} 円" for name, v in items if cut(v)]
+    return f"{CUT_NOTE}正確な額は " + "・".join(lost) if lost else None
+
+
+def sum_note(groups: list[tuple[list, object]]) -> str | None:
+    """[(内訳の円の額, 合計の円の額)] のどれかで、千円にした内訳の和が千円にした合計と合わないときの注。升の数は動かさない。"""
+    off = any(sum(thousand(p) for p in parts if p is not None) != thousand(total) for parts, total in groups if total is not None)
+    return MISMATCH_NOTE if off else None
+
+
+# 原本の自由な文の費用（インフラ設計の月額）の読み方。全部を読めた値だけを千円の数にする（読み違えると 1,000 倍や 10 倍の字になる）。
+_NUM = r"\d+(?:[,，]\d{3})*(?:[.．]\d+)?"
+_TERM = _NUM + r" ?(?:億|千万|百万|万|千)?"
+_AMT = rf"{_TERM}(?: ?{_TERM})*"                       # 「1 億 2,000 万」「1 万 5 千」は 1 つの額
+_RANGE = r" ?[〜～~\-–—―－] ?"
+_MONEY = re.compile(rf"(?:[¥￥] ?(?P<a1>{_AMT})(?:(?P<s1>{_RANGE})(?:[¥￥] ?)?(?P<b1>{_AMT}))?(?: ?円)?"
+                    rf"|(?P<a2>{_AMT})(?:(?P<s2>{_RANGE})(?P<b2>{_AMT}))? ?円(?![滑安高台]))")
+_SCALE = {"億": 10 ** 8, "千万": 10 ** 7, "百万": 10 ** 6, "万": 10 ** 4, "千": 10 ** 3, "": 1}
+_WIDE = str.maketrans("０１２３４５６７８９．", "0123456789.", ",，")
+_COUNTED = r"台|人|件|回|か月|ヶ月|カ月|ケ月|箇月|年|月|日|週|時|分|秒|%|％|本|個|枚|社|拠点|環境|ノード|段|割|倍|名|ゾーン|世代|つ|面|系|層|式|席|[A-Za-z]"
+
+
+def _amount(text: str) -> tuple[Fraction, list[int]] | None:
+    """1 つの額の円の値と、付いている単位の大きさの並び。単位の並びが大きい順でなければ読めない。"""
+    terms = re.findall(rf"({_NUM}) ?(億|千万|百万|万|千)?", text)
+    units = [_SCALE[u] for _, u in terms]
+    if any(a <= b for a, b in zip(units, units[1:])):
+        return None
+    return sum(Fraction(n.translate(_WIDE)) * k for (n, _), k in zip(terms, units)), units
+
+
+def _range(low: str, high: str | None) -> list[Fraction] | None:
+    """額か、範囲の 2 つの額（円）。「3〜5 万円」の 3 は後ろの単位を借りる。大小が合わなければ読めない。"""
+    a = _amount(low)
+    if a is None or high is None:
+        return None if a is None else [a[0]]
+    b = _amount(high)
+    if b is None:
+        return None
+    value = a[0]
+    if a[1] == [1] and b[1][0] > 1:
+        if value > Fraction(re.match(_NUM, high)[0].translate(_WIDE)):
+            return None
+        value *= b[1][0]
+    return [value, b[0]] if value <= b[0] else None
+
+
+def _sen_num(yen_: Fraction) -> str:
+    v = yen_ / 1000
+    return f"{int(v):,}" if v >= 1 or not v else f"{float(v):g}"   # 1 千円に満たない額は小数で書く（0 にしない）
+
+
+def _left_over(rest: str) -> bool:
+    """額として読めた所を除いた文に、金額らしい字が残っているか。台数などの数え方が付く数は金額にしない。"""
+    if re.search(r"[¥￥$＄]|ドル|USD|JPY|EUR|ユーロ|[\d数十百千万億何幾] ?円(?![滑安高])|[\d数十百何幾] ?[万億](?![一全人件回名台社本個])", rest):
+        return True
+    for m in re.finditer(_NUM, rest):
+        before, after = rest[:m.start()], rest[m.end():].lstrip(" ")
+        if not (re.search(r"(?:[A-Za-z][-.]?|第 ?)$", before) or re.match(_COUNTED, after) or re.match(r"[万億][一全人件回名台社本個]", after)):
+            return True
+    return False
+
+
+def read_monthly(value) -> tuple[str, list[int]] | None:
+    """原本の月額の値を (千円の列の字, 千円未満を切った円の額) にする。読み切れなければ None。空は「—」。"""
+    if value is None or str(value).strip() == "":
+        return "—", []
+    text = str(value)
+    found: list[Fraction] = []
+    bad = []
+
+    def put(m) -> str:
+        got = _range(m["a1"] or m["a2"], m["b1"] or m["b2"])
+        if got is None:
+            bad.append(m[0])
+            return m[0]
+        found.extend(got)
+        out = (m["s1"] or m["s2"] or "").join(_sen_num(v) for v in got)
+        after = m.string[m.end():m.end() + 1]
+        return out + (" " if re.match(r"[ぁ-んァ-ヶ一-龠A-Za-z]", after) else "")
+    if re.fullmatch(rf"\s*{_NUM}\s*", text):   # 数だけの値は円
+        yen_ = Fraction(text.strip().translate(_WIDE))
+        found.append(yen_)
+        shown = _sen_num(yen_)
+    else:
+        shown = _MONEY.sub(put, text)
+        undecided = re.match(r"\s*(TBD|未定|未確定)", text)   # 決まっていないと書いた文は、金額の値ではない（中の説明はそのまま）
+        if bad or (not undecided and _left_over(_MONEY.sub("\x00", text))):
+            return None
+    return shown, [int(v) for v in found if v >= 1000 and v % 1000]
+
+
+def as_written(value) -> str:
+    """千円の列にできない表の字。原文のまま出し、数だけの値には単位を付ける。"""
+    if value is None or str(value).strip() == "":
+        return "—"
+    text = str(value).strip()
+    return f"{text} 円" if re.fullmatch(_NUM, text) and not text.translate(_WIDE).count(".") > 1 else text
+
+
+def monthly_column(values: list, names: list) -> tuple[bool, list[str], str | None]:
+    """月額の列: (千円の列にできるか, 升の字, 正確な円の注)。1 つでも読み切れない値があれば、列の全部を原文のままにする
+    （1 つの列に 2 つの単位を混ぜない）。"""
+    got = [read_monthly(v) for v in values]
+    if any(g is None for g in got):
+        return False, [as_written(f"{v:,}" if isinstance(v, (int, float)) else v) for v in values], None
+    return True, [g[0] for g in got], exact_note([(str(n), v) for n, g in zip(names, got) for v in g[1]])
+
+
+def sen_text(text) -> str:
+    """原本の費用の文 1 つを、千円の数にする（「約 18 万円」→「約 180」）。読み切れないものは原文のまま。"""
+    got = read_monthly(text)
+    return got[0] if got else as_written(text)
+
+
+def monthly_note(rows: list) -> str | None:
+    """費用の一覧の月額の列の、千円未満を切った正確な円の注。"""
+    hit = [c for c in rows or [] if isinstance(c, dict) and "monthly" in c]
+    return monthly_column([c["monthly"] for c in hit], [c.get("item") or c.get("id") or "" for c in hit])[2] if hit else None
+
+
+def yen_value(v, usd: bool = False):
+    """見積の amount・unit_price の値。数のほか、文で書いた 1 つの額（"180000"・"¥180,000"・"18 万円"）も数にする。
+    ドルの行は数だけの文だけを読む。「約」や幅のある文・空・TBD は None（合計に入れない）。"""
+    if num(v) is not None:
+        return v
+    if not isinstance(v, str):
+        return None
+    text = v.strip()
+    plain = text.translate(_WIDE)
+    if re.fullmatch(_NUM, text) and plain.count(".") <= 1:
+        got = Fraction(plain)
+    else:
+        m = None if usd else _MONEY.fullmatch(text)
+        one = _amount(m["a1"] or m["a2"]) if m and not (m["b1"] or m["b2"]) else None
+        if one is None:
+            return None
+        got = one[0]
+    return int(got) if got.denominator == 1 else float(got)
+
+
+def _usd(c: dict) -> bool:
+    return c.get("currency") == "USD"
+
+
+def price_in_sen(rows: list) -> bool:
+    """費用の表の「単価」の列を千円で書くか。数の単価があり、その全部が円で 1,000 の倍数のときだけ。
+    端数かドルの単価が 1 つでもあれば、列の全部を今のままにする（1 つの列に 2 つの単位を混ぜない）。"""
+    priced = [(c, yen_value(c.get("unit_price"), _usd(c))) for c in rows or [] if isinstance(c, dict)]
+    priced = [(c, v) for c, v in priced if v is not None]
+    return bool(priced) and all(not _usd(c) and v % 1000 == 0 for c, v in priced)
+
+
+def column_unit(rows: list, key: str) -> str | None:
+    """費用の表の列（key: unit_price・amount）の単位。升の全部が同じ単位なら列名に書く。行でドルと円に分かれる列と、
+    千円にする列に読み切れない値がある列は None（升に単位を書く）。"""
+    rows = [c for c in rows or [] if isinstance(c, dict)]
+    usd = {_usd(c) for c in rows if yen_value(c.get(key), _usd(c)) is not None}
+    if len(usd) > 1:
+        return None
+    if usd == {True}:
+        return "USD"
+    unit = "千円" if key == "amount" or price_in_sen(rows) else "円"
+    if unit == "千円" and any(not _usd(c) and isinstance(c.get(key), str) and read_monthly(c[key]) is None for c in rows):
+        return None
+    return unit
+
+
+def cost_cell(c: dict, key: str, unit: str | None):
+    """費用の表の升。unit は列名に書いた単位（column_unit）。単位の無い列（None）だけ、升に単位を書く。"""
+    v = c.get(key)
+    got = yen_value(v, _usd(c))
+    if unit == "千円":
+        if got is not None:
+            return sen(got)
+        return read_monthly(v)[0] if isinstance(v, str) and not _usd(c) else v
+    if got is None:
+        return as_written(v) if isinstance(v, str) else v
+    if unit:
+        return got
+    if _usd(c):
+        return f"{got:,} USD"
+    return sen_yen(got) if key == "amount" else f"{got:,} 円"
+
+
+def costs_shown(rows: list) -> list:
+    """客先向けの費用の一覧（汎用の表）。数の升の全部が同じ単位の列は、単位を列名に書いて升は数だけ（column_unit。列の名前を言い換える）。
+    行でドルと円に分かれる列だけ、升に単位を書く。見積の費用の行（amount・unit_price）と、インフラ設計の月額の文（monthly）の両方を受ける。"""
+    units = {k: column_unit(rows, k) for k in ("unit_price", "amount")}
+    names = {"千円": "sen", "円": "yen", "USD": "usd"}
+    months = [c["monthly"] for c in rows or [] if isinstance(c, dict) and "monthly" in c]
+    in_sen, cells, _ = monthly_column(months, [""] * len(months))
+    cells = iter(cells)
+
+    def one(c):
+        if not isinstance(c, dict):
+            return c
+        out = {}
+        for k, v in c.items():
+            if k in units:
+                out[f"{k}_{names[units[k]]}" if units[k] else k] = cost_cell(c, k, units[k])
+            elif k == "monthly":
+                out["monthly_sen" if in_sen else "monthly"] = next(cells)
+            else:
+                out[k] = v
+        return out
+    return [one(c) for c in rows]
+
+
+def assumptions_shown(val):
+    """客先向けの「前提」の欄。開発費（dev_total）は単位を付けて出す（原本の数のままだと、円か千円かが分からない）。"""
+    v = num(val.get("dev_total")) if isinstance(val, dict) else None
+    if v is None:
+        return val
+    return {**val, "dev_total": sen_yen(v, "税抜") + (f"。正確な額は {round(v):,} 円" if cut(v) else "")}
+
+
 def table(head: list[str], rows: list[list[str]]) -> str:
     out = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     out += ["| " + " | ".join(r) + " |" for r in rows]
@@ -393,7 +648,7 @@ def cost_yen(c: dict, fx: dict | None = None) -> int | None:
     """費用（costs）の 1 行の金額（円・税抜。月額なら 1 か月分）を千円で切り上げる。amount が無ければ単価 × 数量、
     USD の行は為替（fx.usd_jpy）で円にしてから切り上げる。決まらなければ None。"""
     rate = (fx or {}).get("usd_jpy") if c.get("currency") == "USD" else 1
-    amt, price, qty = c.get("amount"), c.get("unit_price"), c.get("quantity")
+    amt, price, qty = yen_value(c.get("amount"), _usd(c)), yen_value(c.get("unit_price"), _usd(c)), c.get("quantity")
     is_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
     if not is_num(rate) or not rate:
         return None
@@ -856,10 +1111,10 @@ def section_parts(key: str, val, est: dict, compact: bool = False) -> list[tuple
     if key == "calculated" and isinstance(val, dict):
         return [("h", "規模からの算出"),
                 ("p", f"規模 × 1 単位あたりの日数 × 単金 で算出すると {d1(num(val.get('days')))} 人日"
-                      f"（換算 {mm(num(val.get('days')), days_per_month(est))} 人月）・{yen(num(val.get('amount')))}"
+                      f"（換算 {mm(num(val.get('days')), days_per_month(est))} 人月）・{sen_yen(num(val.get('amount')))}"
                       f"（{val.get('calculated_on') or ''} に算出）。作業ごとの見積とは別の見方で、差は見積の見直しの手がかりにする。"),
-                ("table", ["フェーズ", "日数（人日）", mm_head(days_per_month(est)), "金額"],
-                 [[str(x.get("phase")), d1(num(x.get("days"))), mm(num(x.get("days")), days_per_month(est)), yen(num(x.get("amount")))]
+                ("table", ["フェーズ", "日数（人日）", mm_head(days_per_month(est)), "金額（千円）"],
+                 [[str(x.get("phase")), d1(num(x.get("days"))), mm(num(x.get("days")), days_per_month(est)), sen(num(x.get("amount")))]
                   for x in val.get("by_phase") or [] if isinstance(x, dict)])]
     if key == "rates" and isinstance(val, dict):
         unit = str(val.get("unit") or "人月")
@@ -1015,12 +1270,13 @@ def mask_costs(costs) -> list:
         if isinstance(c, dict):
             c = dict(c)
             if labor(c):
-                if num(c.get("amount")) is None and num(c.get("unit_price")) is not None and num(c.get("quantity")) is not None:
-                    c["amount"] = num(c["unit_price"]) * num(c["quantity"])
+                price = yen_value(c.get("unit_price"), _usd(c))
+                if yen_value(c.get("amount"), _usd(c)) is None and price is not None and num(c.get("quantity")) is not None:
+                    c["amount"] = price * num(c["quantity"])
                 for k in ("unit_price", "quantity", "unit"):
                     c.pop(k, None)
-            if c.get("currency") != "USD" and num(c.get("amount")) is not None:
-                c["amount"] = ceil_yen(num(c["amount"]))
+            if not _usd(c) and yen_value(c.get("amount")) is not None:
+                c["amount"] = ceil_yen(yen_value(c["amount"]))
         out.append(c)
     return out
 
@@ -1042,13 +1298,17 @@ def customer_parts(key: str, val, est: dict, plan: dict | None = None) -> list[t
     if day_rate(est) is None:
         out.append(("p", "開発の金額はまだ決まっていない。決まったら工程ごとの金額をここに示す。"))
     else:
-        out.append(("p", f"開発の金額は {yen(tot)}（税抜）である。工程ごとの金額を下の表に示す。"
+        out.append(("p", f"開発の金額は {sen_yen(tot, '税抜')}である。工程ごとの金額を下の表に示す。"
                          + (f"金額が未定の作業が {tbd} 件あり、合計に含めていない。" if tbd else "")))
-        t_rows = [[r["name"], yen(r["amount"]), f"{r['tbd']} 件" if r["tbd"] else "—"] for r in rows]
-        t_rows += [["合計（税抜）", yen(tot), f"{tbd} 件" if tbd else "—"],
-                   [f"消費税（{tax * 100:g}%）", yen(tot * tax), ""],
-                   ["合計（税込）", yen(tot * (1 + tax)), ""]]
-        out.append(("table", ["工程", "金額（税抜）", "金額が未定の作業"], t_rows))
+        t_rows = [[r["name"], sen(r["amount"]), str(r["tbd"]) if r["tbd"] else "—"] for r in rows]
+        t_rows += [["合計（税抜）", sen(tot), str(tbd) if tbd else "—"],
+                   [f"消費税（{tax * 100:g}%）", sen(tot * tax), ""],
+                   ["合計（税込）", sen(tot * (1 + tax)), ""]]
+        out.append(("table", ["工程", "金額（千円）", "金額が未定の作業（件）"], t_rows))   # 税込の行があるので、列名に税抜と書かない
+        note = "。".join(x for x in (tax_note(tot * tax, tot * (1 + tax)),
+                                    sum_note([([r["amount"] for r in rows], tot), ([tot, tot * tax], tot * (1 + tax))])) if x)
+        if note:
+            out.append(("note", note))
     pre = [str(x) for x in val.get("common_assumptions") or []]
     inc = [x for x in pre if not re.search(r"含めない|含まない", x)]
     exc = [x for x in pre if re.search(r"含めない|含まない", x)]

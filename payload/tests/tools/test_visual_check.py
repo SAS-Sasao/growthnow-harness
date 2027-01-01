@@ -739,3 +739,23 @@ def test_require_shots_は撮る対象が撮れなければ落とす(tmp_path, m
     assert code == 0 and "撮る検査はしていない" in out
     code, out = call_main(monkeypatch, capsys, tmp_path, "--require-shots")
     assert code == 1 and "致命 D0" in out
+
+
+@pytest.mark.parametrize("figure_at, warns", [(None, True), ("E2", False), ("E45", True)], ids=["図が無い", "図の下に表", "表の下に図"])
+def test_Excel_図の下に表を置くシートは_見出しの行の固定を求めない(tmp_path, figure_at, warns):
+    """図が上にあるシートで見出しの行を固定すると、図の行まで動かなくなる。固定できないので E6 に数えない（backlog 618）。"""
+    from openpyxl.chart import BarChart, Reference
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "図と表"
+    for r in range(1, 41):
+        ws.append([f"項目{r}", r, "内容"])
+    if figure_at:
+        chart = BarChart()
+        chart.add_data(Reference(ws, min_col=2, min_row=1, max_row=5))
+        ws.add_chart(chart, figure_at)
+    p = tmp_path / "f.xlsx"
+    wb.save(p)
+    rep = rep_for(p)
+    V.check_xlsx(p, rep)
+    assert ("E6" in codes(rep)) is warns, [i for i in rep.issues if i["code"] == "E6"]

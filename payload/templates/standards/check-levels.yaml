@@ -30,6 +30,7 @@ levels:
   T4.状態: {level: 中, from: file, what: 状態の値が「〜した」などの動詞の形・「済み」の送り仮名, why: 画面に出て DB に入る値で、実装の後で直すと決定表・遷移・テストまで直すことになる（オーナー指摘 2026-12-21）}
   T4.文: {level: 低, from: file, what: 文の中の処理・確認の呼び名が和語（確かめ・比べ・当てはめ・突き合わせ）, why: 呼び名の揃いの問題で、意味は読める（オーナー指摘 2026-12-21）}
   B1: {level: 低, from: file, what: 問合せの blocks と行の inquiry・question が片方だけ, why: tools/inquiries.py link でそろう記録の揃え}
+  B2: {level: 低, from: file, what: 問合せの概要（summary）が無い, why: 出典の「どこで決まったか」の表に「概要なし」と出て、番号を見ても何が決まったか分からない}
   Y4: {level: 高, from: file, what: 生きている行が削除にした行を指す, why: 参照先が無い}
   Y6: {level: 中, from: file, what: 参照の項目の値が ID の形でない, why: 参照として読まれず、実在が確かめられない}
   Y7: {level: 高, from: file, what: キーが true・false に書き換わっている, why: 元のキー（yes・no など）で読まれず、番号や例が文書から消える}
@@ -98,6 +99,7 @@ levels:
   I1: {level: 中, from: req, what: インフラ方針の記載事項・環境の欄・根拠の欠け, why: 方針の説明が足りない}
   I1.原本: {level: 高, from: req, what: インフラ方針の原本が無い, why: 環境とクラウドが決まらず、インフラを設計できない}
   I2: {level: 高, from: spec, what: インフラ設計の節・欄の欠け, why: 欠けた所は IaC にできない・推して作ることになる}
+  I2.月額: {level: 低, from: file, what: インフラ設計の月額（monthly）を金額として読み切れない, why: 費用の表が千円にならず原文のまま出る（額は正しい字で出る）}
   I3: {level: 高, from: spec, what: インフラ方針と設計の環境の食い違い, why: 参照先が無く、作り間違える}
   I4: {level: 中, from: req, what: クラウドの構成図の原本の欠け・要素の説明, why: 構成の説明が足りない}
   I5: {level: 高, from: req, what: 構成図の技術・提供元が方式設計・技術スタックと違う, why: どちらが正しいか決まらず、作り間違える}

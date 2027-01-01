@@ -59,6 +59,59 @@ def test_案件では_tmp_の下に作り_Git_に入れない(tmp_path):
     assert pages[root / "tmp/blank/.gitignore"] == "*\n"
 
 
+def head_of(text: str) -> str:
+    return text.split("\n## ")[0]
+
+
+def test_一覧の頁は_先頭で要点が分かり_工程ごとに分かれる(tmp_path):
+    """75 件が 1 つの表に並ぶと、使う工程の文書を探せない。並びは成果物のフォルダと同じ、工程の順にする。"""
+    docs = [{"id": "DOC-T04", "name": "単体テスト仕様書", "test_level": "単体テスト", "phase": "詳細設計"},
+            {"id": "DOC-R01", "name": "業務要件定義書"}, {"id": "DOC-X01", "name": "成果物一覧"}, {"id": "DOC-R02", "name": "システム要件定義書"}]
+    root = tmp_path / "project"
+    text = B.pages(root, {"documents": [(d, [], True) for d in docs]})[root / "tmp/blank/README.md"]
+    head = head_of(text)
+    assert "この頁で分かること: " in head and "| 読む人 |" in head
+    assert 1 <= sum(x.startswith("- ") for x in head.splitlines()) <= 3
+    assert "./runbook.md" not in text                    # 案件の手元の頁には、手引きの頁が無い
+    order = [text.index(x) for x in ("\n## 共通", "DOC-X01", "\n## 要件定義", "DOC-R01", "DOC-R02", "\n## テスト", "DOC-T04")]
+    assert order == sorted(order)
+
+
+@GENERIC
+@pytest.mark.listing
+def test_手引きの雛形集は_工程の節へ飛べ_全部の文書が_1_回ずつ載る():
+    root = ROOT
+    docs = [d for d in catalog()["documents"] if d.get("status") != "廃止"]
+    text = B.pages(root, {"documents": [(d, [], True) for d in docs]})[root.parent / "docs/templates.md"]
+    names = [x[3:] for x in text.splitlines() if x.startswith("## ")]
+    assert len(names) == len(set(names)) >= 6
+    assert all(f"[{n}](#s-{n})" in head_of(text) for n in names)
+    assert all(text.count(f'| {d["id"]} |') == 1 for d in docs)
+
+
+def test_一覧の頁は_補足資料の行に_いつ使うかの印を付ける(tmp_path):
+    """工程の表に分けると、顧客が様式を指定した案件だけの文書が、ふだん作る文書と同じ並びになる。"""
+    docs = [{"id": "DOC-R00-DS", "name": "要件定義書（様式）", "summary": "様式で出したもの", "supplement": True},
+            {"id": "DOC-R01", "name": "業務要件定義書", "summary": "中身"}]
+    root = tmp_path / "project"
+    text = B.pages(root, {"documents": [(d, [], True) for d in docs]})[root / "tmp/blank/README.md"]
+    rows = {x.split("|")[1].strip(): x for x in text.splitlines() if x.startswith("| DOC-")}
+    assert rows["DOC-R00-DS"].endswith("（補足資料。顧客が様式を指定した案件だけ） |")
+    assert "補足資料" not in rows["DOC-R01"]
+
+
+@GENERIC
+def test_手引きの雛形集の先頭は_欄の中身と_作るかを決める所を書く():
+    """「使う場面」は文書の中身の説明で、作るかどうかは書いていない。決める所はテーラリングである。"""
+    root = ROOT
+    pages = B.pages(root, {"documents": [({"id": "DOC-R01", "name": "業務要件定義書"}, [], True)]})
+    head = head_of(pages[root.parent / "docs/templates.md"])
+    assert "作る文書かどうかが分かる" not in head
+    assert "「使う場面」に、文書の中身がある" in head and "移行・インフラの文書は、作る工程" in head
+    assert "(./guide-pj.md#s-テーラリング-作る文書-顧客提示-Pages)" in head
+    assert "\n### テーラリング（作る文書・顧客提示・Pages）\n" in (root.parent / "docs/guide-pj.md").read_text(encoding="utf-8")
+
+
 @GENERIC
 def test_ひな形の_gitignore_は_tmp_を入れない():
     assert "/tmp/" in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()
@@ -305,10 +358,17 @@ def test_全部の見本の_Excel_の_出典と生成の行は_列の幅に入�
     import doc_layout as DL
     seen, wide = 0, []
     for p in sorted((B.places(ROOT)["blank"]).rglob("*.xlsx")):
-        wb = load_workbook(p, read_only=True)
+        wb = load_workbook(p)
         if "出典と生成" in wb.sheetnames:
             seen += 1
-            wide += [(p.name, line) for (v,) in wb["出典と生成"].iter_rows(max_col=1, values_only=True) if v
-                     for line in str(v).split("\n") if DL.dwidth(line) > 88]
-        wb.close()
+            ws = wb["出典と生成"]
+            widths = DL.col_widths(ws)
+            for (cell,) in ws.iter_rows(max_col=1):
+                # 「どこで決まったか」の表がある本は、上の文を表の幅いっぱいに結合する。結合した幅に字の大きさで 1 行に入るかを見る
+                # （本の標準の字が 10pt の本は列の幅 1 単位が 10px なので、全角 = 2 単位の数え方は合わない）。ほかは A 列の 88
+                over = next((sum(widths.get(c, 9) for c in range(m.min_col, m.max_col + 1)) for m in ws.merged_cells.ranges
+                             if cell.coordinate in m), None)
+                wide += [(p.name, line) for line in str(cell.value or "").split("\n")
+                         if (DL.dwidth(line) > 88 if over is None
+                             else DL.text_lines(line, DL.text_width_pt(ws, over), DL.font_size(cell)) > 1)]
     assert seen >= 40 and not wide, (seen, wide)

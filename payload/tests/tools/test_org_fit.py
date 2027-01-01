@@ -189,8 +189,6 @@ def counted(slide, c: Case, kind: str, side: str, group: list) -> tuple[int, int
     names = {x["name"] for x in c.items if x["id"] in group}
     shown = sum(1 for ls in mine for ln in ls if ln in names)
     rest = sum(int(m) for ls in mine for m in re.findall(r"ほか (\d+) 人", "".join(ls)))
-    if kind == "team_names" and not shown and not rest:
-        rest = next((int(m.group(1)) for ls in mine if "実務の担当" in "".join(ls) for ln in ls if (m := re.fullmatch(r"(\d+) 人", ln))), 0)
     return shown, rest
 
 
@@ -286,25 +284,206 @@ def test_社外の枠は人数に合わせて分け_3_社と_1_社は全部の�
     assert all(who(i) in page for i in (70, 71, 72, 80)), page
 
 
-@pytest.mark.parametrize("n, lines", [(6, 6), (7, 0)])
-def test_担当の_1_つの箱に名前を並べるのは_6_人まで(stage, monkeypatch, n, lines):
+# ---------------------------------------------------------------- 担当の箱の中（後でやること 630）
+CUST = [("営業", 80), ("営業事務", 25), ("物流の事務", 40), ("経理", 8), ("品証・薬事", 4)]
+
+
+def _counts(c: Case, team: str, rows: list, **more) -> list[str]:
+    ids = [c.p("発注元", r, r, count=n, **more) for r, n in rows]
+    c.t(team, ids)
+    return ids
+
+
+def _box(slide, side: str, title: str) -> list[str]:
+    return next(ls for ls in boxes_in(slide, side) if title in "".join(ls))
+
+
+def _html_box(c: Case, title: str) -> list[str]:
+    html = dg.render_figure("org", {"stakeholders": {"items": c.items, "meetings": c.meet}, "plan": {"team": c.team}}, doc_id="DOC-R01")
+    return next([ln.replace(" 人", "\u00a0人") if title not in ln and not ln.startswith("ほか ") else ln for ln in ls]   # 画面の字は、離さない空きを普通の空きで書く
+                for _, ls in _html_boxes(html) if title in "".join(ls))
+
+
+def test_名前の無い担当の箱は_足した人数を出さず_役割と人数を_1_行ずつ出す(stage, monkeypatch):
+    c = Case()
+    _base(c)
+    _counts(c, "業務の担当", CUST)
+    _duty(c, "開発側", 2)
+    slide, _ = draw(stage, monkeypatch, c)
+    want = ["業務の担当", *(f"{r} {n}\u00a0人" for r, n in CUST)]   # 数と「人」は離さない
+    for box in (_box(slide, "発注元", "業務の担当"), _html_box(c, "業務の担当")):
+        assert box == want
+        assert "157" not in "".join(box)
+    assert slide_problems(slide) == [] and html_problems(c)[0] == []
+
+
+def test_人数の無い行は_役割だけを出す(stage, monkeypatch):
+    c = Case()
+    _base(c)
+    c.t("業務の担当", [c.p("発注元", "営業", "営業部", count=3), c.p("発注元", "経理", "経理部")])
+    slide, _ = draw(stage, monkeypatch, c)
+    for box in (_box(slide, "発注元", "業務の担当"), _html_box(c, "業務の担当")):
+        assert box == ["業務の担当", "営業 3\u00a0人", "経理"]
+
+
+@pytest.mark.parametrize("n", [6, 7, 12, 14])
+def test_名前の決まった担当の箱は_入る数まで名前を出し_残りは_ほか_N_人(stage, monkeypatch, n):
     c = Case()
     _base(c)
     c.t("実務の担当", [c.p("発注元", "実務の担当", "担当部", who(i)) for i in range(n)])
     _duty(c, "開発側", 2)
-    slide, _ = draw(stage, monkeypatch, c)
-    box = next(ls for ls in boxes_in(slide, "発注元") if "実務の担当" in ls)
-    assert sum(1 for i in range(n) if who(i) in box) == lines, box
-    assert lines or f"{n} 人" in box, box
+    slide, rows = draw(stage, monkeypatch, c)
+    for box in (_box(slide, "発注元", "実務の担当"), _html_box(c, "実務の担当")):
+        shown = [ln for ln in box if ln.startswith("山田")]
+        assert shown == [who(i) for i in range(len(shown))] and shown, box   # 原本の順に、上から
+        rest = n - len(shown)
+        assert box[len(shown):] == ([f"ほか {rest} 人"] if rest else []) + ["実務の担当"] and rest != 1, box
+    if len([ln for ln in _box(slide, "発注元", "実務の担当") if ln.startswith("山田")]) < n:   # 出ない名前は次の枚の表にある
+        assert {who(i) for i in range(n)} <= {r[2] for r in rows}
 
 
-@pytest.mark.parametrize("n, lines", [(6, 6), (7, 0)])
-def test_担当の箱の字は_紙の高さによらず_6_人までが名前で_7_人からは人数(n, lines):
+def test_画面の図の箱に並べる行は_6_つまで():
     c = Case()
-    c.t("実務の担当", [c.p("発注元", "実務の担当", "担当部", who(i)) for i in range(n)])
+    c.t("実務の担当", [c.p("発注元", "実務の担当", "担当部", who(i)) for i in range(12)])
+    c.t("業務の担当", [c.p("発注元", f"役割{i}", f"部署{i}", count=2) for i in range(9)])
+    assert _html_box(c, "実務の担当") == [*(who(i) for i in range(6)), "ほか 6 人", "実務の担当"]
+    assert _html_box(c, "業務の担当") == ["業務の担当", *(f"役割{i} 2\u00a0人" for i in range(6)), "ほか 3 役割"]
+
+
+@pytest.mark.parametrize("last, want", [("仕入と買掛", "仕入と買掛 4\u00a0人"), ("仕入と買掛の新しいシステムの全体", "ほか 1 役割")])
+def test_残りの役割が_1_つなら_1_行に入るときだけそのまま出す(last, want):
+    """「ほか 1 役割」と同じ 1 行で中身を言えるなら、中身を出す。箱の行の数と高さは変わらない。"""
+    c = Case()
+    _counts(c, "連携先の持ち主", [("倉庫管理", 3), ("会計", 2), (last, 4)])
     box = org_layout.org_chart(c.items, c.team, [])["sides"][0][1][2][0]
-    text = [v for _, v in org_layout.org_box_text(box)]
-    assert sum(1 for i in range(n) if who(i) in text) == lines and (lines or f"{n} 人" in text), text
+    label = rs._org_label(org_layout.org_box_text(box, line_cap=2))
+    w = rs.Inches(1.15)
+    lines = rs._fit(label, w)
+    assert [ln["t"] for ln in lines][-1] == want and len(lines) == 4
+    assert rs.org_box_h(label, w) == rs.org_box_h([dict(ln, t="ほか 1 役割", alt="") if i == 3 else ln for i, ln in enumerate(lines)], w)
+
+
+def test_残りの役割が_2_つ以上なら_ほか_N_役割():
+    c = Case()
+    _counts(c, "業務の担当", CUST)
+    box = org_layout.org_chart(c.items, c.team, [])["sides"][0][1][2][0]
+    lines = rs._fit(rs._org_label(org_layout.org_box_text(box, line_cap=3)), rs.Inches(1.5))
+    assert [ln["t"] for ln in lines] == ["業務の担当", "営業 80\u00a0人", "営業事務 25\u00a0人", "物流の事務 40\u00a0人", "ほか 2 役割"]
+
+
+def test_内数の行は_元の行のすぐ下に_うち_を付けて出し_人数の合計に足さない(stage, monkeypatch):
+    c = Case()
+    _base(c)
+    ids = _counts(c, "業務の担当", CUST[:2])
+    ids += [c.p("発注元", "補充営業", "営業", count=24, part_of=ids[0]), c.p("発注元", "商品部", "商品部", count=3)]
+    slide, _ = draw(stage, monkeypatch, c)
+    for box in (_box(slide, "発注元", "業務の担当"), _html_box(c, "業務の担当")):
+        assert box == ["業務の担当", "営業 80\u00a0人", "うち補充営業 24\u00a0人", "営業事務 25\u00a0人", "商品部 3\u00a0人"]
+    assert org_layout.heads([x for x in c.items if x["id"] in ids]) == 80 + 25 + 3
+    assert org_layout.heads([x for x in c.items if x["id"] == ids[2]]) == 24   # 元の行がいない集まりでは、その人数
+
+
+def test_名前の決まった人と人数だけの行が混ざる箱は_行ごとに_役割と名前か_役割と人数を出す(stage, monkeypatch):
+    """1 人だけ名前が決まっても、足した人数に戻さず、ほかの役割も消さない。"""
+    c = Case()
+    _base(c)
+    ids = _counts(c, "業務の担当", CUST[:3])
+    ids.append(c.p("発注元", "経理", "経理部", "山田 太郎"))
+    _duty(c, "開発側", 2)
+    slide, _ = draw(stage, monkeypatch, c)
+    want = ["業務の担当", "営業 80\u00a0人", "営業事務 25\u00a0人", "物流の事務 40\u00a0人", "経理 山田\u00a0太郎"]
+    for box in (_box(slide, "発注元", "業務の担当"), _html_box(c, "業務の担当")):
+        assert [ln.replace("山田 太郎", "山田\u00a0太郎") for ln in box] == want
+        assert "145" not in "".join(box) and "ほか" not in "".join(box)
+    assert "名前" not in moved("".join(plain(x) for x in slide.shapes if x.name == "続く枚の案内"))   # 名前は 1 枚目に出ている
+    assert slide_problems(slide) == [] and html_problems(c)[0] == []
+
+
+def test_混ざる箱に入らない分は_ほか_N_役割_で_同じ役割の人は_1_つに数える():
+    c = Case()
+    ids = _counts(c, "業務の担当", [(f"役割{i}", 2) for i in range(5)])
+    ids += [c.p("発注元", "経理", "経理部", who(i)) for i in range(3)] + [c.p("発注元", "法務", "法務部", who(9))]
+    assert _html_box(c, "業務の担当") == ["業務の担当", *(f"役割{i} 2\u00a0人" for i in range(5)), f"経理 {who(0)}", "ほか 2 役割"]   # 残りは経理 2 人と法務 1 人
+    c.t("業務の担当", ids[:8])
+    box = org_layout.org_chart(c.items, [{"role": "業務の担当", "who": ids[:8]}], [])["sides"][0][1][2][0]
+    assert org_layout.org_box_text(box)[-1] == ("sub", "ほか 2 人")   # 残りが、出した役割の人だけなら、役割の数でなく人の数
+
+
+def test_混ざる箱でも_内数の行は_元の行の下に_うち_を付けて出す():
+    c = Case()
+    ids = _counts(c, "業務の担当", CUST[:2])
+    ids.append(c.p("発注元", "営業の課長", "営業部", who(1), part_of=ids[0]))
+    assert _html_box(c, "業務の担当") == ["業務の担当", "営業 80\u00a0人", f"うち営業の課長 {who(1)}", "営業事務 25\u00a0人"]
+
+
+def test_名前の並ぶ箱の残りの人数から_名前を出した内数の人を引く():
+    c = Case()
+    first = c.p("発注元", "課長", "営業部", who(0))
+    ids = [first] + [c.p("発注元", "担当", "営業部", who(i), **({"part_of": first} if i == 1 else {})) for i in range(1, 9)]
+    c.t("実務の担当", ids)
+    box = _html_box(c, "実務の担当")
+    assert box[:6] == [who(i) for i in range(6)] and box[6] == "ほか 3 人"
+    up = c.p("発注元", "班長", "営業部", who(20))   # 元の行が残りの側にいて、内数の人の名前は出た: 残りは 1 人少ない
+    c2 = [dict(x) for x in c.items]
+    next(x for x in c2 if x["id"] == ids[0])["part_of"] = up
+    chart = org_layout.org_chart(c2, [{"role": "実務の担当", "who": [*ids, up]}], [])
+    assert ("sub", "ほか 3 人") in org_layout.org_box_text(chart["sides"][0][1][2][0])
+
+
+def test_所属が未記入の枠の人数も_内数を二重に数えない(stage, monkeypatch):
+    c = Case()
+    _base(c)
+    _duty(c, "発注元", 1)
+    _duty(c, "開発側", 2)
+    a = c.p("", "営業", "営業部", count=10)
+    c.t("営業の担当", [a, c.p("", "補充営業", "営業部", count=4, part_of=a)])
+    slide, _ = draw(stage, monkeypatch, c)
+    assert "所属が未記入（10 人）" in "".join(plain(x) for x in slide.shapes if x.has_text_frame)
+
+
+def test_内数どうしが指し合っていても_行は落とさない():
+    c = Case()
+    a, b = c.p("発注元", "営業", "営業部", count=8), c.p("発注元", "補充", "営業部", count=5)
+    for i, of in ((a, b), (b, a)):
+        next(x for x in c.items if x["id"] == i)["part_of"] = of
+    c.t("業務の担当", [a, b, c.p("発注元", "経理", "経理部", count=3)])
+    text = "".join(_html_box(c, "業務の担当"))
+    assert all(x in text for x in ("営業 8", "補充 5", "経理 3"))
+
+
+def test_人数が数字でないときも_書いてある文字を出し_数字の文字は数に読む():
+    c = Case()
+    c.t("業務の担当", [c.p("発注元", "営業", "営業部", count="約 80"), c.p("発注元", "経理", "経理部", count="8"), c.p("発注元", "薬事", "薬事部", count=4)])
+    assert _html_box(c, "業務の担当") == ["業務の担当", "営業 約 80\u00a0人", "経理 8\u00a0人", "薬事 4\u00a0人"]
+    rows = org_layout.org_detail_rows(org_layout.org_chart(c.items, c.team, []))
+    assert [r[2] for r in rows] == ["約 80 人", "8 人", "4 人"]   # 続く枚の表も同じ読み方
+
+
+def test_画面の図も_数と人_名字と名前を行で分けない():
+    for v, tail in (("仕入と買掛の案件 4\u00a0人", "4 人"), ("経理の課長 山田\u00a0太郎", "山田 太郎")):
+        for w in range(60, 170, 2):
+            lines = [x for _, part in dg._org_svg_parts("role", v, w) for x in dg.wrap(part, w - 12, 9.5)[0]]
+            assert any(ln.endswith(tail) for ln in lines) and "".join(lines).replace(" ", "") == v.replace(" ", "").replace("\u00a0", ""), (w, lines)
+
+
+def test_別の組にいる内数の行には_うち_を付けない(stage, monkeypatch):
+    c = Case()
+    _base(c)
+    ids = _counts(c, "業務の担当", CUST[:2])
+    c.t("分科会の担当", [c.p("発注元", "補充営業", "営業", count=24, part_of=ids[0]), c.p("発注元", "商品部", "商品部", count=3)])
+    slide, _ = draw(stage, monkeypatch, c)
+    assert _box(slide, "発注元", "分科会の担当") == ["分科会の担当", "補充営業 24\u00a0人", "商品部 3\u00a0人"]
+
+
+def test_役割だけを送ったときも_続く枚の表を案内する(stage, monkeypatch):
+    c = Case()
+    _base(c)
+    for k in range(3):
+        _counts(c, f"業務 {k} の担当", [(f"役割{k}{i}", 2) for i in range(12)])
+    slide, rows = draw(stage, monkeypatch, c)
+    page = "\n".join(plain(x) for x in slide.shapes if x.has_text_frame)
+    assert re.search(r"ほか \d+ 役割", page) and "役割" in moved("".join(plain(x) for x in slide.shapes if x.name == "続く枚の案内"))
+    assert rows and {f"役割{k}{i}" for k in range(3) for i in range(12)} <= {r[3] for r in rows}
 
 
 def test_社外の名前だけを送ったら_案内は担当の組と言わない(stage, monkeypatch):

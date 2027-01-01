@@ -120,7 +120,7 @@ def gate_files(tree: Path, root: Path) -> tuple[list[tuple[str, str]], list[tupl
             continue
         did = p.name.split("_")[0]
         old = tailor.closed_row(root, did) if did in tailor.PUBLIC_INTERNAL else ""
-        why = old or tailor.public_file_gate(rel.as_posix(), p.read_text(encoding="utf-8", errors="ignore") if p.suffix == ".html" else "", root)
+        why = old or tailor.public_file_gate(rel.as_posix(), p.read_text(encoding="utf-8", errors="ignore") if p.suffix.lower() in (".html", ".htm") else "", root)
         if why:
             p.unlink()
             (stale if old else stop).append((rel.as_posix(), why))

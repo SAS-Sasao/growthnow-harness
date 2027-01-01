@@ -80,7 +80,7 @@ ORG_RULES = {LEVEL_NAMES[0]: "決裁|経営", LEVEL_NAMES[1]: "PM|窓口", LEVEL
 _MEMBER_TAIL = re.compile(r"(のシステムの持ち主|の持ち主|の部署|の担当)$")
 _DEPT_NOTE = re.compile(r"^(.*?)（(.+)）$")
 _TEAM_TAIL = re.compile(r"チーム(?=$|・|（)")   # 組の名前の結び（語の中の「チーム」は残す）
-ORG_MAX_NAMES = 6                            # 担当の 1 つの箱に名前を並べる上限。越えたら人数にする（スライドと HTML で同じ）
+ORG_MAX_NAMES = 6                            # HTML の担当の 1 つの箱に並べる行（名前か、役割と人数）の上限。スライドは 1 枚に入る数まで
 NO_ROLE = "役割は未確認"
 
 
@@ -89,9 +89,30 @@ def role_of(p: dict) -> str:
     return str(p.get("label") or p.get("role") or "").strip() or NO_ROLE
 
 
+def part_of(p: dict, people: list[dict]) -> str:
+    """内数の行（原本の part_of）の、元の行の ID。元の行が people にいなければ空（その集まりでは内数にならない）。"""
+    of = str(p.get("part_of") or "").strip()
+    return of if of and of != p.get("id") and any(x.get("id") == of for x in people) else ""
+
+
+def count_of(p: dict) -> int | str | None:
+    """人数（count）。数字だけの文字は数に読む。「約 80」のような文字は文字のまま返す（無ければ None）。"""
+    c = p.get("count")
+    if isinstance(c, int) and not isinstance(c, bool):
+        return c
+    s = str(c or "").strip() if not isinstance(c, bool) else ""
+    return int(s) if s.isdecimal() else s or None
+
+
+def count_text(p: dict, gap: str = " ") -> str:
+    """人数の出し方（「80 人」「約 80 人」）。人数が無ければ空。gap: 数と「人」の間。"""
+    n = count_of(p)
+    return "" if n is None else str(n) if str(n).endswith("人") else f"{n}{gap}人"
+
+
 def heads(people: list[dict]) -> int:
-    """人数。count のある行はその数、無い行は 1 人。"""
-    return sum(p["count"] if isinstance(p.get("count"), int) else 1 for p in people) or len(people)
+    """人数。count のある行はその数、無い行は 1 人。元の行も people にいる内数の行は、二重に数えない。"""
+    return sum(n if isinstance(n, int) else 1 for p in people if not part_of(p, people) for n in [count_of(p)]) or len(people)
 
 
 def dept_of(p: dict) -> str:
@@ -267,20 +288,60 @@ def org_fold(chart: dict, team_cap: int | None = None, ext_cap: int | None = Non
                 ext=[(side, fold(boxes, ext_cap, f"extmore{k}", "人", 2, True)) for k, (side, boxes) in enumerate(chart["ext"])])
 
 
-def org_box_text(box: dict, mode: str = "names", compact: bool = False, name_cap: int | None = None, where: str = "次の枚") -> list[tuple]:
-    """箱の中の行 [(種類, 中身)]。種類は name（人の名前。主）・title（組の名前。主）・sub（小さい行）・members（短い呼び名の並び）。
-    mode: names（分かる名前を出す。担当の 1 つの箱が ORG_MAX_NAMES 人を越えたら人数）・count（何人もいる担当の組は人数）・
-    top（担当の組はどれも人数）。決める人・窓口と PM・社外の名前はどの mode でも出す。
+def org_box_text(box: dict, mode: str = "names", compact: bool = False, name_cap: int | None = None, where: str = "次の枚",
+                 line_cap: int = ORG_MAX_NAMES) -> list[tuple]:
+    """箱の中の行 [(種類, 中身)]。種類は name（人の名前。主）・title（組の名前。主）・sub（小さい行）・role（役割と人数。箱の幅で折ってよい）・
+    last（(役割と人数, 1 行に入らないときの文) の組）。何人（何行）もいる担当の組は、どの mode でも _member_lines の形で出す。
+    mode: names（分かる名前を出す）・count・top（1 人の担当の組も人数）。決める人・窓口と PM・社外の名前はどの mode でも出す。
     compact: 社外の箱の部署を次の枚の表へ送る。name_cap: 上の 2 段の 1 つの箱に並べる名前の数の上限（残りは「ほか N 人」）。
+    line_cap: 担当の 1 つの箱に並べる行の数の上限。
     部署の細目と出し切れない名前は表。"""
     extra = box.get("extra", 0)
-    lines = _box_lines(box, mode, compact, name_cap, where, extra)
+    lines = _box_lines(box, mode, compact, name_cap, where, extra, line_cap)
     if extra and not any(v.startswith("ほか ") for k, v in lines if k == "sub"):
         lines = lines + [("sub", f"ほか {extra} 人（{where}）")]
     return lines
 
 
-def _box_lines(box: dict, mode: str, compact: bool, name_cap: int | None, where: str, extra: int) -> list[tuple]:
+def is_group_box(box: dict) -> bool:
+    """だれが入るかを 1 行ずつ出す箱か（何人〈何行〉もいる担当の組。前の箱の人がそのまま受け持つ組と、社外・まとめた箱を除く）。"""
+    return box["level"] == 2 and len(box["people"]) > 1 and not (box.get("same_as") or box.get("ext") or box.get("more"))
+
+
+def _member_lines(box: dict, cap: int) -> list[tuple]:
+    """何人（何行）もいる担当の組の箱: だれが入るかを 1 行ずつ。全員の名前が決まっていれば名前、まだなら役割と人数、
+    混ざるときは行ごとに「役割 名前」か「役割 人数」。行を足した人数は出さない（別の行の内数の行があり、足すと二重になる）。
+    cap を越える分は「ほか N 人」「ほか N 役割」。残りが 1 つなら、「ほか 1」と同じ 1 行でそのまま出す。内数の行は、元の行のすぐ下に「うち」を付けて並べる。"""
+    import kickoff
+    ps, title = box["people"], box["title"]
+    if all(map(kickoff.has_name, ps)):
+        shown = ps[:cap + (len(ps) - cap == 1)]
+        rest = ps[len(shown):]
+        more = heads(rest) - sum(bool(part_of(p, rest + [p])) for p in shown) if rest else 0   # 名前を出した内数の人は、残りの元の行の人数から引く
+        return [("name", str(p["name"]).strip()) for p in shown] + ([("sub", f"ほか {more} 人")] if more > 0 else []) + [("sub", title)]
+    order: list[dict] = []
+
+    def put(p):
+        if p not in order:
+            order.append(p)
+            for q in ps:
+                if part_of(q, ps) == p["id"]:
+                    put(q)
+    for p in [p for p in ps if not part_of(p, ps)] + ps:   # 後ろの ps は、内数どうしが指し合う行も落とさないため
+        put(p)
+
+    def line(p):   # 名字と名前・数と「人」の間は離さない空き
+        who = re.sub(r"\s+", "\u00a0", str(p["name"]).strip()) if kickoff.has_name(p) else count_text(p, "\u00a0")
+        return ("うち" if part_of(p, ps) else "") + short_member(p) + (f" {who}" if who else "")
+    rest = order[cap:]
+    roles = {short_member(p) for p in rest}   # 同じ役割の人が何行いても 1 つに数える
+    only = roles <= {short_member(p) for p in order[:cap]} and all(map(kickoff.has_name, rest))   # 残りが、もう出した役割の人だけ
+    more = f"ほか {len(rest)} 人" if only else f"ほか {len(roles)} 役割"
+    tail = [("last", (line(rest[0]), more))] if len(rest) == 1 else [("sub", more)] if rest else []
+    return [("title", title)] + [("role", line(p)) for p in order[:cap]] + tail
+
+
+def _box_lines(box: dict, mode: str, compact: bool, name_cap: int | None, where: str, extra: int, line_cap: int) -> list[tuple]:
     import kickoff
     title = box["title"]
     if box.get("more"):
@@ -288,7 +349,7 @@ def _box_lines(box: dict, mode: str, compact: bool, name_cap: int | None, where:
     ps, lv = box["people"], box["level"]
     named = [p for p in ps if kickoff.has_name(p)]
     name = lambda p: str(p.get("name")).strip()
-    counted = all(isinstance(p.get("count"), int) for p in ps)
+    counted = all(count_of(p) is not None for p in ps)
     if box.get("ext"):
         p = ps[0]
         dept = dept_of(p)
@@ -299,10 +360,12 @@ def _box_lines(box: dict, mode: str, compact: bool, name_cap: int | None, where:
             title = title.removesuffix("の会社")
         if compact:
             dept = ""
-        cnt = f"{p['count']} 人" if isinstance(p.get("count"), int) else ""
+        cnt = count_text(p)
         if named:
             return [("name", name(p))] + [("sub", v) for v in (title, dept, cnt) if v]
         return [("title", title)] + [("sub", v) for v in (dept, cnt or "名前は未確認") if v]
+    if is_group_box(box):
+        return _member_lines(box, line_cap)
     if named and (lv < 2 or (mode == "names" and len(named) <= ORG_MAX_NAMES) or (mode == "count" and len(ps) == 1)):
         shown = named[:name_cap] if lv < 2 and name_cap else named
         rest = [p for p in ps if p not in shown]
@@ -318,8 +381,6 @@ def _box_lines(box: dict, mode: str, compact: bool, name_cap: int | None, where:
         return head + [("sub", "・".join(v for v in ("名前は未確認", depts if lv == 0 else "") if v))]
     if lv == 0:
         return head + [("sub", f"{depts}（{heads(ps)} 人）" if depts else f"{heads(ps)} 人")]
-    if lv == 2 and len(ps) > 1 and mode == "names" and not named:
-        return head + [("members", [short_member(p) for p in ps])]
     return head + [("sub", f"{heads(ps)} 人")]
 
 
@@ -329,7 +390,7 @@ def org_detail_rows(chart: dict) -> list[list[str]]:
     rows = []
 
     def one(side, team, p):
-        who = str(p.get("name")).strip() if kickoff.has_name(p) else f"{p['count']} 人" if isinstance(p.get("count"), int) else "名前は未確認"
+        who = str(p.get("name")).strip() if kickoff.has_name(p) else count_text(p) or "名前は未確認"
         role = role_of(p)
         dept = dept_of(p)
         rows.append([side, team, who, dept or "—", role if role != dept else "—"])

@@ -310,6 +310,7 @@ items:
       - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], roots: [src/web]}}, finds: [components.web.roots]}
       - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: [a]}}, finds: [components.web.files]}
       - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: src/web/a}}}, finds: [components.web.files.source]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: 5}}}, finds: [components.web.files.source]}
       - {set: {components.1: {id: web, bundle: vue-web, stack: [TS-01], files: {source: [x/a]}}}, finds: [components.web.bundle]}
       - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {generated: [{glob: src/web/g, from: [a], command: script/gn/web/g}, {glob: "!src/web/g", from: [a], command: script/gn/web/g}]}}}, finds: [components.web.files.generated]}
   - id: SD-UT-138

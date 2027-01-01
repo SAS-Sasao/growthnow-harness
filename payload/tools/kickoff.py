@@ -583,31 +583,26 @@ def member_gaps(root: pathlib.Path) -> list[str]:
 
 def _segments(p: pathlib.Path) -> list[tuple[str, bool]]:
     """生成物の文を、表の行・段落・行ごとに分ける（語と値が同じ所にあるかを見るため。独立レビュー S5）。
-    返す: (文, その枚・シート・頁のどこかに「千円」と書いてあるか)。千円の表の升は数だけなので、単位は行の外にある。"""
+    返す: (文, その枚・シート・頁のどこかに「千円」と書いてあるか)。千円の表の升は数だけなので、単位は行の外にある。
+    中を読めないときは例外（呼ぶ側が「確かめていない」と知らせる。空を返すと、値が無いのと同じに見える）。"""
     import zipfile
     if p.suffix == ".xlsx":
-        try:
-            from openpyxl import load_workbook
-            wb = load_workbook(p, read_only=True, data_only=True)
-            out = []
-            for ws in wb.worksheets:
-                rows_ = [" ".join(str(c) for c in row if c is not None) for row in ws.iter_rows(values_only=True)]
-                sen = any("千円" in r for r in rows_)
-                out += [(r, sen) for r in rows_]
-            return out
-        except Exception:
-            return []
+        from openpyxl import load_workbook
+        wb = load_workbook(p, read_only=True, data_only=True)
+        out = []
+        for ws in wb.worksheets:
+            rows_ = [" ".join(str(c) for c in row if c is not None) for row in ws.iter_rows(values_only=True)]
+            sen = any("千円" in r for r in rows_)
+            out += [(r, sen) for r in rows_]
+        return out
     if p.suffix == ".html":
         xml = p.read_text(encoding="utf-8", errors="ignore")
         pages = [re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", xml)]
         rows, para = r"(?is)<tr\b.*?</tr>", r"(?i)</(p|li|h\d|div|td|th|caption|dd|dt)>|<br\s*/?>|\n"
     else:
-        try:
-            with zipfile.ZipFile(p) as z:
-                pages = [z.read(n).decode("utf-8", "ignore") for n in z.namelist()
-                         if re.match(r"(ppt/slides/slide|word/document|ppt/notesSlides/)", n)]
-        except (zipfile.BadZipFile, OSError):
-            return []
+        with zipfile.ZipFile(p) as z:
+            pages = [z.read(n).decode("utf-8", "ignore") for n in z.namelist()
+                     if re.match(r"(ppt/slides/slide|word/document|ppt/notesSlides/)", n)]
         rows, para = r"(?s)<(?:a|w):tr\b.*?</(?:a|w):tr>", r"</(?:a|w):p>"
     out = []
     for xml in pages:
@@ -693,7 +688,15 @@ def exposure(root: pathlib.Path) -> list[tuple[str, str, str]]:
         if any(x.startswith("_") for x in rel.parts[:-1]) or set(DOC_ID.findall(rel.as_posix())) & internal:
             continue
         both, only_w, only_v = [], [], []
-        for seg, sen in _segments(p):
+        try:
+            segments = _segments(p)
+        except MemoryError:
+            raise
+        except Exception as e:   # noqa: BLE001  壊れた文書・別の形式
+            res.append(("error", "PK4", f"deliverables/{rel.as_posix()}: 中を読めないので、社内だけの値が出ていないかを確かめていない"
+                                        f"（{type(e).__name__}）。作り直すか、要らないファイルなら移す"))
+            continue
+        for seg, sen in segments:
             ws = [w for w in words if w in seg]
             # 千円の表の升の数は、値付けの語と同じ行なら小さくても数え、語が無ければ 4 桁以上だけ知らせる（小さい数は偶然が多い）
             vs = [f"{v:,}" for v, rs, (k, bare) in amount_res

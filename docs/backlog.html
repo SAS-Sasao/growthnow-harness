@@ -3089,7 +3089,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">615</td>
 <td data-label="確かめたこと"><div class="cw xl"><span class="s">道具と試験の時間の多くが、同じ原本の読み直しだった。</span><span class="s">試しの案件で、1 回の実行に <code class="nw">spec_check</code> は 1,686 回、<code class="nw">render</code> は 3,109 回 YAML を読み（別々の中身は 300 本ほど）、プロファイルでは時間の 58% と 78% を占めた</span></div></td>
-<td data-label="未確認・案"><div class="cw xl"><span class="s">一部済み（未リリース）: <code class="nw">tools/source_yaml.py</code> が、同じ中身を 1 回の実行で 1 回だけ組み立てる。</span><span class="s">CI の組の目安の秒も取り直した。</span><span class="s">残り: <code class="nw">test_migrate.py</code> 1 本が CI の 1 組を占め、組を増やしても速くならない（試験の単位で分けるか、試験を速くする）、<code class="nw">render</code> が変わっていない冊も作り直す分、できた HTML を 3 つの検査（社内の値・客先向けの語・取り決めの露出）が別々に読み直す分、道具を別のプロセスで起こすたびの最初の読み込み、試験が同じ成果物を何度も作る分、壊し試験で回す範囲の選び方</span></div></td>
+<td data-label="未確認・案"><div class="cw xl"><span class="s">一部済み（未リリース）: <code class="nw">tools/source_yaml.py</code> が、同じ中身を 1 回の実行で 1 回だけ組み立てる。</span><span class="s">CI の組の目安の秒も取り直した。</span><span class="s">移し替えの試験は、同じ空の台帳を 1 回だけ作る形にした。</span><span class="s"><code class="nw">render</code> は、Excel の体裁の探し方と構成図の線引きの繰り返しをやめ、冊ごとに並べて作る（<code class="nw">tools/book_pool.py</code>）。</span><span class="s">変わった原本に関わる冊だけを作る形は見送った: 並べた後の短縮の見込みは経過で 40〜50 秒で、冊が頼りにしている物（まとめて読む原本・共有の名前の表・ファイルの有無）を 1 つでも取りこぼすと、古い冊が黙って残るため。</span><span class="s">残り: <code class="nw">render</code> の終わりの処理（633）、できた HTML を 3 つの検査（社内の値・客先向けの語・取り決めの露出）が別々に読み直す分、道具を別のプロセスで起こすたびの最初の読み込み、試験が同じ成果物を何度も作る分、壊し試験で回す範囲の選び方</span></div></td>
 </tr>
 <tr>
 <td data-label="番号">282</td>
@@ -3662,6 +3662,16 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">627</td>
 <td data-label="中身"><div class="cw xl">追加開発の検査 CH9〜CH14（台帳と中身の片方だけ・指す先と前の文・承認の前の反映・承認したのに反映していない・承認の後の書き換え・記録なしの原則の変化）と、承認の workflow</div></td>
 <td data-label="状態・案"><div class="cw xl"><span class="s">済み（0.12.0）。</span><span class="s"><code class="nw">change-approve</code> を GitHub の上で起動するのは未確認。</span><span class="s">main に入った承認を正とし、判断・検査・CI の壁を記録から導く（<code class="nw">tools/change_record.py</code>）。</span><span class="s">残り: 新しい機能（<code class="nw">at: 新規</code>）は名前で突き合わせるので、反映のときに名前を変えると CH12 が「入っていない」と知らせる。</span><span class="s">CI の壁は依頼の側の道具で動くので、道具ごと書き換える依頼と、commit の作者の名前をわざと似せた依頼は、人が見て止める。</span><span class="s">承認の前に、コードへ先に入れた変更と、大きく言い換えた文は見ない。</span><span class="s">原則の変化（CH14）は、変更の中身のファイルを 1 つも使っていない案件では見ない</span></div></td>
+</tr>
+<tr>
+<td data-label="番号">633</td>
+<td data-label="中身"><div class="cw xl">成果物の作り直し（<code class="nw">render</code>）で、冊を作った後の処理が 1 本のまま残る。試しの案件で、空の出力先に作る回は CPU で約 60 秒、ふだんの作り直しは約 38 秒だった（各 1 回）</div></td>
+<td data-label="状態・案"><div class="cw xl"><span class="s">未着手。</span><span class="s">次の順に縮める。</span><span class="s">(1) 空のレビュー指摘表 56 冊（約 38 秒。初めて作る回だけ）を、冊と同じ部品（<code class="nw">tools/book_pool.py</code>）で並べる。</span><span class="s">(2) 内部の問合せの ID を隠す処理（5〜8 秒）と刻印（4〜5 秒）を、冊を作る処理の中で済ませる。</span><span class="s">(3) 案件概要の図（11〜16 秒。ほぼ構成図の線引き）を、ほかの冊と同時に作る。</span><span class="s">見送り: 台帳がある回に 56 冊を開いて前の形かを見る約 6 秒を省く形は、古い雛形を見落とすおそれがある</span></div></td>
+</tr>
+<tr>
+<td data-label="番号">635</td>
+<td data-label="中身"><div class="cw xl">成果物を作るたびに、アイコンの画像を置く一時フォルダ（<code class="nw">gn-icons-…</code>・<code class="nw">gn-cloud-icons-…</code>）が PC の一時の置き場に残る。並べて作ると、スライドと構成図の冊ごとに 1 つずつ増える</div></td>
+<td data-label="状態・案"><div class="cw xl">未着手。<code class="nw">render_slides.py</code> と <code class="nw">cloud_figure.py</code> が一時フォルダを作る所で、処理の終わりに消す。並べた冊の処理が途中で止められたときの分は、親が消す</div></td>
 </tr>
 </tbody>
 </table>

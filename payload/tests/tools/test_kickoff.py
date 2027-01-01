@@ -592,6 +592,27 @@ def test_KO_UT_46_金額の単位違いと率も見る(tmp_path, body):
     assert ("error", "PK4") in {(lv, c) for lv, c, _ in kickoff.exposure(root)}
 
 
+@pytest.mark.parametrize("name", ["DOC-R01_業務要件定義書.xlsx", "DOC-R01_業務要件定義書.pptx", "DOC-R01_業務要件定義書.docx"])
+def test_読めない客先向けの生成物は_確かめていないと言ってエラーにする(tmp_path, name):
+    """中を読めないのに「社内の値は無い」と合格にしない。"""
+    root, out = _est_project(tmp_path)
+    (out / name).write_bytes("壊れた文書".encode())
+    got = kickoff.exposure(root)
+    assert [(lv, c) for lv, c, _ in got] == [("error", "PK4")] and "読めない" in got[0][2]
+
+
+def test_確かめの途中のメモリー不足は_合格にせず止まる(tmp_path, monkeypatch):
+    import openpyxl
+    root, out = _est_project(tmp_path)
+    (out / "DOC-R01_業務要件定義書.xlsx").write_bytes(b"x")
+
+    def short(*a, **k):
+        raise MemoryError("足りない")
+    monkeypatch.setattr(openpyxl, "load_workbook", short)
+    with pytest.raises(MemoryError):
+        kickoff.exposure(root)
+
+
 def test_KO_UT_47_目録で社内向けの文書は名前に下線が無くても数えない(tmp_path):
     root, out = _est_project(tmp_path)
     (root / "docs/documents.yaml").write_text((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"), encoding="utf-8")

@@ -45,6 +45,7 @@ import id_shapes
 import source_yaml as yaml
 
 
+import book_pool
 import design_books as DB
 import mig_design
 import diagrams
@@ -445,6 +446,9 @@ table>tbody:not(.rec)>tr:nth-last-child(-n+2),table>tbody.rec:nth-last-of-type(-
 CSS += """
 details.origins{margin:2rem 0}details.origins>summary{cursor:pointer;font-weight:700;color:var(--accent)}
 details.origins td.rep{color:var(--muted)}details.origins td.item{font-weight:700}
+/* 文の列（項目の名前・概要）は、片方の文が長くても潰さない（visual_check T1）。章も item・rep の class を持つが、折り返さない列（c-short）には当てない。
+   :where と属性の指定は、700px 以下のカードの指定（table.rt>tbody.rec>tr>td の min-width:0）より弱くする */
+details.origins td.item:where(:not(.c-short)),details.origins td.rep:where(:not(.c-short)){min-width:7em}details.origins td[data-label="概要"]{min-width:12em}
 """
 CSS += """
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
@@ -1690,6 +1694,21 @@ def figures_html(p: dict, data: dict, doc_id: str) -> tuple[str, int]:
     return "".join(out), n
 
 
+def see_sources(srcs: dict, root: pathlib.Path | None = None) -> None:
+    """ID の名前・人の呼び名を引く原本を srcs にする（頁と表を作る関数が読む）。"""
+    NAMES.clear()
+    NAMES.update(build_names(srcs))
+    ALL_SRCS.clear()
+    ALL_SRCS.update(srcs)   # 機能要件を業務単位に並べるとき業務要件を引く（fr_table_html）
+    global PEOPLE, PROSE
+    sh_rows = next((d.get("items") for r, d in srcs.items() if r.endswith("stakeholders.yaml") and isinstance(d, dict)), None)
+    PEOPLE = people.People(sh_rows)
+    PROSE = people.load_names(root) if root is not None else people.Names(
+        [x for d in srcs.values() if isinstance(d, dict) for k in ("items", "processes", "screens")
+         for x in (d.get(k) or []) if isinstance(x, dict)], sh_rows)
+    render_forms.PEOPLE = PEOPLE   # 文の中の人の ID も呼び名に（render_forms.human）
+
+
 def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict, ver: str, today: str,
                   root: pathlib.Path | None = None, at: str = "", data: dict | None = None, revs: list[dict] | None = None) -> str:
     at = at or f'{d["id"]}.html'
@@ -1704,16 +1723,7 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
            f'<div><dt>更新日</dt><dd>{today}</dd></div>'
            f'<div><dt>様式</dt><dd>{esc(render_forms.human(d.get("template")) or "自前の様式")}</dd></div>'
            '<div class="note"><dd>表の中の ID（札の形）は、定義のある行へのリンク。</dd></div></dl>']
-    NAMES.clear()
-    NAMES.update(build_names(srcs))
-    ALL_SRCS.clear(); ALL_SRCS.update(srcs)   # 機能要件を業務単位に並べるとき業務要件を引く（fr_table_html）
-    global PEOPLE, PROSE
-    sh_rows = next((d.get("items") for r, d in srcs.items() if r.endswith("stakeholders.yaml") and isinstance(d, dict)), None)
-    PEOPLE = people.People(sh_rows)
-    PROSE = people.load_names(root) if root is not None else people.Names(
-        [x for d in srcs.values() if isinstance(d, dict) for k in ("items", "processes", "screens")
-         for x in (d.get(k) or []) if isinstance(x, dict)], sh_rows)
-    render_forms.PEOPLE = PEOPLE   # 文の中の人の ID も呼び名に（render_forms.human）
+    see_sources(srcs, root)
     global _FIG_DATA, _FIG_DOC
     _FIG_DATA, _FIG_DOC = (data or {}), d["id"]
     about = about_html(d)
@@ -2936,6 +2946,14 @@ def slides_lib():
     return render_slides
 
 
+def book_weight(item) -> int:
+    """冊の重さの目安（秒）。並べて作るとき、重い冊から始めて終わりをそろえる。外れても遅くなるだけで、できる物は変わらない。"""
+    d = item[0]
+    fmts = d.get("formats") or ["html"]
+    return (25 if d.get("xlsx") == "wbs" else 12 if d.get("each") or d.get("xlsx") == "design" else 3 if "xlsx" in fmts else 0) \
+        + (15 if "pptx" in fmts else 0) + (2 if "html" in fmts else 0)
+
+
 def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slides: str = "build", office_fit: str = "off",
            base_stamp: bool = True) -> dict:
     """slides: build（formats に pptx を持つ文書のスライドを作る。原本と生成器が作った時から変わっていなければ作り直さない）・
@@ -3046,8 +3064,19 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     except REV.Broken as e:
         errors.append(f"改版の記録が読めない: {e}")
         rev_recs = []
-    for d, rels, ver, stem in plan:
-        files = []
+    def variant_of(d: dict):
+        """スライドの絞り方: サブシステムごとに分けた版・節を絞る版（無ければ None）。関数を含むので、冊の答えでは渡さない。"""
+        return SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])
+
+    def book(item) -> dict:
+        """1 冊分を作る。別の処理で回ることがある（tools/book_pool.py）ので、外の一覧には足さず、答えで返す。"""
+        d, rels, ver, stem = item
+        files, pages, figs, forms, warnings, errors = [], {}, {}, {}, [], []
+        internal_files, dropped = [], []
+        slide_plan, slide_revs, slide_by, slide_res = [], {}, {}, {}
+        LINKS.start(f"{stem}.html")   # 冊ごとに、前の冊が残した番号と名前を引き継がない（作る順で中身が変わらない）
+        see_sources(views.get(d["id"], srcs), root)
+        diagrams.set_people(base_data)   # 図の道具の ID の名前の表。環境一覧のように、自分では用意しない冊がある
         _, status_, tag_ = doc_version(root, d, rels)
         if tag_ and rels:   # 2 版目からの版に、改版の記録（種別・承認者）の欠けや食い違いがあれば黙らず出す
             warnings += [f"{d['id']}: {m}" for m in REV.doc_problems(root, rev_recs, tag_.split("/")[0], int(re.findall(r"\d+", tag_)[0]),
@@ -3246,7 +3275,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             if mp is None:
                 errors.append(f"{d['id']}: formats に pptx があるが、templates/slides/ に document.id が {d['id']} の対応表が無い")
             elif slides == "plan":
-                slide_plan.append((d["id"], name, mp, SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])))
+                slide_plan.append((d["id"], name, mp))
                 slide_revs[d["id"]], slide_by[d["id"]] = render_forms.REVISIONS, d["byline"]
                 files.append(name)
             else:
@@ -3255,7 +3284,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                       "byline": d["byline"],
                                       "catalog": catalog}   # この文書について・位置づけは、サブシステムごとに分けた版を含む目録で作る
                 old_p = out / name
-                variant = SUBSYS.slide_variant(d, srcs, catalog) if d["id"] in views else trimmed.get(d["id"])   # サブシステムごとに分けた版・節を絞る版
+                variant = variant_of(d)
                 if old_p.exists() and IB.read_stamp(old_p) and not lib.stale_reasons(
                         root, old_p, mp, revisions=render_forms.REVISIONS, strict=True, variant=variant, catalog=catalog, byline=d["byline"]):
                     files.append(name)   # 原本・生成器が作った時のまま。作り直さない（バイナリの差分を出さない）
@@ -3264,6 +3293,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                 else:
                     try:
                         r_ = lib.build(root, out / name, mp, office_fit, variant=variant)
+                    except MemoryError:   # 並べているときは 1 本でやり直す（tools/book_pool.py）。1 本でも足りなければ止まる
+                        raise
                     except Exception as ex:   # 握り潰さない: 失敗として数え、終了コード 1 にする
                         errors.append(f"{d['id']}: スライドを作れなかった（{type(ex).__name__}: {ex}）")
                         r_ = None
@@ -3271,17 +3302,39 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                         lib.FRONT.pop(d["id"], None)   # この案件の目録を次の呼び出し（別の案件の render_slides.render）へ持ち越さない
                     if r_ is not None:
                         files.append(name)
+                        r_["points"].pop("pages", None)   # 枚の中身（要点の文を書く道具だけが使う）は、処理の間で渡せない
                         slide_res[d["id"]] = r_
                         if r_["issues"]:
                             errors.append(f"{d['id']}: スライドの崩れ {len(r_['issues'])} 件（例 {r_['issues'][0]}）")
                         if r_["missing"]:
                             errors.append(f"{d['id']}: 必須の記載事項の一覧の残り {r_['missing']} 件")
         render_forms.REVISIONS, render_forms.BYLINE = None, []
+        return {"files": files, "byline": d["byline"], "pages": pages, "figs": figs, "forms": forms, "warnings": warnings, "errors": errors,
+                "internal_files": internal_files, "dropped": dropped,
+                "slide_plan": slide_plan, "slide_revs": slide_revs, "slide_by": slide_by, "slide_res": slide_res}
+
+    if MAP.get("order"):
+        map_plan()   # どの冊の頁でも同じ図の形。枝分かれの前に 1 回だけ決める
+    jobs = book_pool.workers(len(plan)) if office_fit == "off" else 1   # PowerPoint は 1 つの起動を分け合うので、並べるとほかの冊の測りを閉じる
+    first = next((slide_maps[d["id"]] for d, _, _, _ in plan if "pptx" in (d.get("formats") or []) and d["id"] in slide_maps), None)
+    if jobs > 1 and slides != "plan" and first:
+        slides_lib().generator_digest(first)   # スライドの生成器の指紋（数秒）。どのスライドでも使うので、枝分かれの前に 1 回だけ読む
+    fell: list[str] = []
+    for (d, _, _, _), got in zip(plan, book_pool.run(book, plan, jobs, weight=book_weight, name=lambda x: x[0]["id"], fell=fell)):
+        files, d = got["files"], {**d, "byline": got["byline"]}
+        for whole, part in ((pages, "pages"), (figs, "figs"), (forms, "forms"), (slide_revs, "slide_revs"), (slide_by, "slide_by"),
+                            (slide_res, "slide_res")):
+            whole.update(got[part])
+        for whole, part in ((warnings, "warnings"), (errors, "errors"), (internal_files, "internal_files"), (dropped, "dropped")):
+            whole += got[part]
+        slide_plan += [(*x, variant_of(d)) for x in got["slide_plan"]]
         made[d["id"]] = files
         written.append((d, files))
         for p in d.get("parts") or []:
             prels = parts.get((d["id"], str(p["part"])), [])
             rows.append((d, f'{p["part"]}. {p["name"]}', prels, files))
+    see_sources(srcs, root)
+    diagrams.set_people(base_data)
     if review_doc is not None and review_doc.get("status") != "廃止":
         # 要件定義・基本設計の成果物ごとの空の雛形を、無いときだけ作る（tools/review_sheet.py。実際の台帳は共有の場で客先と回し、
         # 落とした台帳は review_sheet.py import で取り込む）。置き場所は名前が _ で始まるフォルダ（作り直しで消さず、--check で比べず、
@@ -3441,7 +3494,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             elif rels_of.get(c["owner"]) and not made.get(c["owner"]) and c["owner"] not in skipped:   # 原本はあるのに作れていない（元の YAML がまだ無い「未着手」は対象外）
                 errors.append(f"{did}: 記載事項の一覧 {c['file']} の受け持ち {c['owner']} が作られていない")
     return {"documents": [(d["id"], fs) for d, fs in written], "sources": rels_of, "no_meta": sorted(no_meta), "orphans": orphans,
-            "errors": errors, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "slide_byline": slide_by, "catalog": catalog,
+            "errors": errors, "jobs": 1 if fell else jobs, "jobs_began": jobs, "slides": slide_plan, "slide_results": slide_res, "slide_revisions": slide_revs, "slide_byline": slide_by, "catalog": catalog,
             "warnings": warnings, "forms": forms, "deliverables": dl_rows, "moved": moved, "figures": figs, "links": links,
             "keep": keep, "gone": sorted([*gone, *dropped]), "kept": kept,
             "map_backward": [(MAP["docs"][e["from"]]["name"], MAP["docs"][e["to"]]["name"]) for e in doc_map.backward(MAP)],
@@ -3542,6 +3595,12 @@ def check(root: pathlib.Path, out: pathlib.Path, kept: list[str] | None = None) 
     return diffs
 
 
+def jobs_line(res: dict) -> str:
+    """何本で作ったか。途中で 1 本に切り替えた回は、始めの本数ではなく、作り終えた形を先に書く。"""
+    again = f"{res['jobs_began']} 本で始め、途中から 1 本でやり直した。" if res["jobs"] != res["jobs_began"] else ""
+    return f"  作った本数: {res['jobs']} 本（{again}並べる本数は {book_pool.ENV}=数 で決められる。1 なら並べない）"
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", default=str(ROOT))
@@ -3584,6 +3643,7 @@ def main(argv=None) -> int:
     n = sum(len(fs) for _, fs in res["documents"])
     print(f"render: {out.relative_to(root) if out.is_relative_to(root) else out}/ に {len(res['documents'])} 文書（{n} ファイル）と成果物一覧（index.html）を書いた"
           f"・meta なし {len(res['no_meta'])} 件・どの文書にも入らない YAML {len(res['orphans'])} 件・様式との食い違い {len(res['warnings'])} 件")
+    print(jobs_line(res))
     print("  図: " + "・".join(f"{k} {v} 枚" for k, v in res["figures"].items() if v)
           + f"・ID のリンク 同じ頁 {res['links']['same']}・他の頁 {res['links']['other']}・定義が無く外した {res['links']['dropped']}")
     # 関連の図に線を引かないつながり（表と位置づけの文には出る）。後ろ向きは目録の phase の誤りの印（親の決定 104）

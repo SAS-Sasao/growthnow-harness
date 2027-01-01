@@ -20,10 +20,12 @@ from __future__ import annotations
 
 import bisect
 import heapq
+import operator
 import pathlib
 import re
 import tempfile
 import id_shapes
+import pdf_guard
 
 AREAS = {   # 区画 → 人が読む名前（表の升・図の見出し）
     "user": "利用者", "edge": "入口（地域の外）", "public": "公開のサブネット", "app": "アプリのサブネット",
@@ -269,6 +271,8 @@ def words(t: str) -> list[str]:
             import line_breaks as LB
             b = sorted(LB.boundaries(t))
             _WORDS[t] = [w.strip() for w in (t[i:j] for i, j in zip([0] + b, b + [len(t)])) if w.strip()]
+        except MemoryError:
+            raise
         except Exception:   # budoux が無いとき: 空白で分ける
             _WORDS[t] = t.split() or [t]
     return _WORDS[t]
@@ -634,9 +638,9 @@ def route_all(lay: dict, flows: list[dict], margin: float | None = None) -> list
     near = sorted(flows, key=far)
     best, best_s = None, None
     tried = [near, list(reversed(near)), sorted(flows, key=lambda f: (-len([1 for g_ in flows if g_["from"] == f["from"]]), far(f)))]
-    k = 0
+    k, grid = 0, _grid(lay, flows, margin)
     while k < len(tried) and k < 8:
-        rs = _route_order(lay, tried[k], margin)
+        rs = _route_order(lay, tried[k], margin, grid)
         sc, pr = score(rs)
         if best_s is None or sc < best_s:
             best, best_s = rs, sc
@@ -654,8 +658,10 @@ def route_all(lay: dict, flows: list[dict], margin: float | None = None) -> list
     return [by_id[f["id"]] for f in flows if f["id"] in by_id]
 
 
-def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> list[dict]:
-    """order の順に 1 本ずつ道を引く（先に引いた線を、後の線が避ける）。"""
+def _grid(lay: dict, flows: list[dict], margin: float | None = None) -> dict:
+    """線が通れる所の表。引く順によらないので、順を変えて比べるときも 1 つの置き方につき 1 回だけ作る。
+    点の番号は i * ny + j。moves[点] = [(向き, 隣の点, 辺の番号, 長さ, 枠の線の上か)]（通れる隣だけ。向きは 0 右・1 左・2 下・3 上。
+    辺の番号は、左か上の端の点の番号）。"""
     mg = margin if margin is not None else max(5.0, lay["pt"] * 0.6)
     obs = lay["obstacles"]
     W, H = lay["w"], lay["h"]
@@ -672,7 +678,7 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
         ports[b["id"]] = ps
     by_id = {b["id"]: _outline(b) for b in lay["boxes"] if not b["copy"]}
     face: dict[str, tuple] = {}   # 向かい合う箱どうしの流れ: 曲がらずに入る口（箱の高さ・幅が違っても、重なる範囲の中ほどで結ぶ）
-    for f in order:
+    for f in flows:
         a, b = by_id.get(f["from"]), by_id.get(f["to"])
         if not a or not b:
             continue
@@ -749,22 +755,40 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
 
     hb = [[on_border_h(j, i) if i < nx - 1 else False for j in range(ny)] for i in range(nx)]
     vb = [[on_border_v(i, j) if j < ny - 1 else False for j in range(ny)] for i in range(nx)]
-    occ_hpt: dict[tuple, list] = {}   # 格子の点 → そこを横に通る線
-    occ_vpt: dict[tuple, list] = {}
-    occ_he: dict[tuple, list] = {}    # 横の辺 (i, j) → 使う線
-    occ_ve: dict[tuple, list] = {}
-    occ_hn: dict[tuple, list] = {}    # 横の辺 (i, j) のすぐ上下（間が _gap 未満）の辺を使う線（並んで走ると見分けにくい）
-    occ_vn: dict[tuple, list] = {}
+    moves = []
+    for i in range(nx):
+        for j in range(ny):
+            n, to = i * ny + j, []
+            if i < nx - 1 and hfree[i][j]:
+                to.append((0, n + ny, n, xs[i + 1] - xs[i], hb[i][j]))
+            if i and hfree[i - 1][j]:
+                to.append((1, n - ny, n - ny, xs[i] - xs[i - 1], hb[i - 1][j]))
+            if j < ny - 1 and vfree[i][j]:
+                to.append((2, n + 1, n, ys[j + 1] - ys[j], vb[i][j]))
+            if j and vfree[i][j - 1]:
+                to.append((3, n - 1, n - 1, ys[j] - ys[j - 1], vb[i][j - 1]))
+            moves.append(to)
     sp = _gap(lay)
-    near_y = [[q for q in range(ny) if q != j and abs(ys[q] - ys[j]) < sp] for j in range(ny)]
-    near_x = [[q for q in range(nx) if q != i and abs(xs[q] - xs[i]) < sp] for i in range(nx)]
-    DIRS = ((1, 0), (-1, 0), (0, 1), (0, -1))   # 0 右・1 左・2 下・3 上
+    return {"xs": xs, "ys": ys, "ok": ok, "moves": moves, "ports": ports, "face": face,
+            "near_y": [[q for q in range(ny) if q != j and abs(ys[q] - ys[j]) < sp] for j in range(ny)],
+            "near_x": [[q for q in range(nx) if q != i and abs(xs[q] - xs[i]) < sp] for i in range(nx)]}
 
-    def bad(lst, f) -> int:
-        return sum(1 for g_ in lst if not compatible(g_, f))
 
-    def ovl(lst, f, step) -> float:   # 同じ辺を走る線: 交わってはいけない線は重い罰、合わさってよい線も長さに応じた罰（束にしない）
-        return sum(OVERLAP if not compatible(g_, f) else SHARE + step * SHARE_K for g_ in lst)
+def _route_order(lay: dict, order: list[dict], margin: float | None = None, grid: dict | None = None) -> list[dict]:
+    """order の順に 1 本ずつ道を引く（先に引いた線を、後の線が避ける）。grid は _grid の答え（無ければここで作る）。"""
+    grid = grid or _grid(lay, order, margin)
+    xs, ys, ok, moves, ports, face, near_y, near_x = (grid[k] for k in ("xs", "ys", "ok", "moves", "ports", "face", "near_y", "near_x"))
+    ny = len(ys)
+    # 点か辺の番号 → そこを使う線（無い所は空の組。ほとんどが空なので、辞書を引くより速い）
+    occ_hpt, occ_vpt = [()] * len(moves), [()] * len(moves)   # 格子の点を横に通る線・縦に通る線
+    occ_he, occ_ve = [()] * len(moves), [()] * len(moves)     # 横の辺・縦の辺を使う線
+    occ_hn, occ_vn = [()] * len(moves), [()] * len(moves)     # 辺のすぐ隣（間が _gap 未満）の辺を使う線（並んで走ると見分けにくい）
+
+    def penalty(f, step, same, near, across) -> float:
+        """辺 1 つの罰。same = 同じ辺を走る線（交わってはいけない線は重い罰、合わさってよい線も長さに応じた罰。束にしない）・
+        near = すぐ隣を並んで走る線（長さに応じた軽い罰。残りは nudge で離す）・across = 先の点を横切る線。"""
+        return (sum(OVERLAP if not compatible(g_, f) else SHARE + step * SHARE_K for g_ in same)
+                + len(near) * 0.5 * (SHARE + step * SHARE_K) + CROSS * sum(1 for g_ in across if not compatible(g_, f)))
 
     def near_idx(arr, v):
         k = bisect.bisect_left(arr, v)
@@ -777,11 +801,9 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
         i, j = near_idx(xs, stub[0]), near_idx(ys, stub[1])
         if i is None or j is None or not ok[i][j]:
             return None
-        return i, j, ((port[0], ys[j]) if d in (0, 1) else (xs[i], port[1]))
+        return i * ny + j, ((port[0], ys[j]) if d in (0, 1) else (xs[i], port[1]))
 
-    def near_pen(lst, step) -> float:   # すぐ隣（間が _gap 未満）を並んで走る線: 長さに応じた軽い罰（交わりより軽く。残りは nudge で離す）
-        return len(lst) * 0.5 * (SHARE + step * SHARE_K)
-
+    push, pop = heapq.heappush, heapq.heappop
     used_port: dict[tuple, int] = {}   # 使った口（同じ口から出る・入る線は、出口の短い線分を共有して重なる）
 
     out = []
@@ -791,101 +813,92 @@ def _route_order(lay: dict, order: list[dict], margin: float | None = None) -> l
         for port, stub, d, off in ports.get(f["from"], []) + ([fa] if fa else []):
             g_ = snap(port, stub, d)
             if g_:
-                i, j, port = g_
-                starts.append((off + SHARE * used_port.get(_pk(port), 0), i, j, d, port))
-        goals = {}
+                starts.append((off + SHARE * used_port.get(_pk(g_[1]), 0), g_[0], d, g_[1]))
+        goals: dict[int, list] = {}
         for port, stub, d, off in ports.get(f["to"], []) + ([fb] if fb else []):
             g_ = snap(port, stub, d)
             if g_:
-                i, j, port = g_
-                inward = {0: 1, 1: 0, 2: 3, 3: 2}[d]
-                goals.setdefault((i, j), []).append((inward, off + SHARE * used_port.get(_pk(port), 0), port))
-        dist: dict[tuple, float] = {}
-        prev: dict[tuple, tuple | None] = {}
-        pq = []
-        for off, i, j, d, port in starts:
-            st = (i, j, d)
-            if off < dist.get(st, 1e18):
-                dist[st] = off
-                prev[st] = ("start", port)
-                heapq.heappush(pq, (off, i, j, d))
-        gxy = [(xs[i], ys[j]) for i, j in goals]
-        hc: dict[tuple, float] = {}
+                goals.setdefault(g_[0], []).append((d ^ 1, off + SHARE * used_port.get(_pk(g_[1]), 0), g_[1]))
+        dist = [1e18] * (len(moves) * 4)   # 点と向き（点 * 4 + 向き）→ そこまでの長さと罰
+        prev: dict[int, tuple | int] = {}
+        gx = [[abs(x - xs[n // ny]) for n in goals] for x in xs]
+        gy = [[abs(y - ys[n % ny]) for n in goals] for y in ys]
+        left: list = [None] * len(moves)
 
-        def hval(i, j) -> float:   # 残りの道の長さの下限（A*。罰は長さに足すだけなので、最短の道は変わらない）
-            v = hc.get((i, j))
+        def hval(n) -> float:   # 残りの道の長さの下限（A*。罰は長さに足すだけなので、最短の道は変わらない）
+            v = left[n]
             if v is None:
-                v = hc[(i, j)] = min((abs(xs[i] - gx) + abs(ys[j] - gy) for gx, gy in gxy), default=0.0)
+                v = left[n] = min(map(operator.add, gx[n // ny], gy[n % ny]), default=0.0)
             return v
 
-        pq = [(c + hval(i, j), c, i, j, d) for c, i, j, d in pq]
+        pq = []
+        for off, n, d, port in starts:
+            st = n * 4 + d
+            if off < dist[st]:
+                dist[st] = off
+                prev[st] = ("start", port)
+                pq.append((off + hval(n), off, st))
         heapq.heapify(pq)
         best, best_cost, best_goal = None, 1e18, None
         while pq:
-            _, c, i, j, d = heapq.heappop(pq)
-            if c > dist.get((i, j, d), 1e18) or c + hval(i, j) >= best_cost:
+            low, c, st = pop(pq)
+            if low >= best_cost:   # 残りはどれも、見つけた道より短くならない
+                break
+            if c > dist[st]:
                 continue
-            if (i, j) in goals:
-                for inward, off, port in goals[(i, j)]:
-                    tot = c + off + (BEND if inward != d else 0)
-                    if tot < best_cost:
-                        best_cost, best, best_goal = tot, (i, j, d), port
-            for nd, (di, dj) in enumerate(DIRS):
+            n, d = divmod(st, 4)
+            for inward, off, port in goals.get(n, ()):
+                tot = c + off + (BEND if inward != d else 0)
+                if tot < best_cost:
+                    best_cost, best, best_goal = tot, st, port
+            for nd, to, edge, step, border in moves[n]:
                 if nd == d ^ 1:
                     continue   # 引き返さない
-                ni, nj = i + di, j + dj
-                if not (0 <= ni < nx and 0 <= nj < ny):
+                ns = to * 4 + nd
+                nc = c + step
+                if nc >= dist[ns]:   # 罰は足すだけなので、ここで負けていれば短くならない
                     continue
-                if di:
-                    ei = min(i, ni)
-                    if not hfree[ei][j]:
-                        continue
-                    step = xs[max(i, ni)] - xs[ei]
-                    pen = ovl(occ_he.get((ei, j), ()), f, step) + near_pen(occ_hn.get((ei, j), ()), step) + CROSS * bad(occ_vpt.get((ni, nj), ()), f) + (BORDER if hb[ei][j] else 0)
+                if nd < 2:
+                    same, near, across = occ_he[edge], occ_hn[edge], occ_vpt[to]
                 else:
-                    ej = min(j, nj)
-                    if not vfree[i][ej]:
-                        continue
-                    step = ys[max(j, nj)] - ys[ej]
-                    pen = ovl(occ_ve.get((i, ej), ()), f, step) + near_pen(occ_vn.get((i, ej), ()), step) + CROSS * bad(occ_hpt.get((ni, nj), ()), f) + (BORDER if vb[i][ej] else 0)
-                nc = c + step + pen + (BEND if nd != d else 0)
-                st = (ni, nj, nd)
-                if nc < dist.get(st, 1e18):
-                    dist[st] = nc
-                    prev[st] = (i, j, d)
-                    heapq.heappush(pq, (nc + hval(ni, nj), nc, ni, nj, nd))
+                    same, near, across = occ_ve[edge], occ_vn[edge], occ_hpt[to]
+                pen = penalty(f, step, same, near, across) if same or near or across else 0.0
+                nc = nc + (pen + (BORDER if border else 0)) + (BEND if nd != d else 0)
+                if nc < dist[ns]:
+                    dist[ns] = nc
+                    prev[ns] = st
+                    low = left[to]
+                    push(pq, (nc + (hval(to) if low is None else low), nc, ns))
         if best is None:
             out.append({"flow": f, "pts": [], "cost": None})
             continue
-        path = []
-        st = best
+        cells, st = [], best
         while True:
-            path.append((st[0], st[1]))
+            cells.append(divmod(st // 4, ny))
             p = prev[st]
-            if p[0] == "start":
+            if isinstance(p, tuple):
                 start_port = p[1]
                 break
             st = p
-        path.reverse()
-        cells = path
+        cells.reverse()
         pts = [start_port] + [(xs[i], ys[j]) for i, j in cells] + [best_goal]
         for p_ in (start_port, best_goal):
             used_port[_pk(p_)] = used_port.get(_pk(p_), 0) + 1
         for (i1, j1), (i2, j2) in zip(cells, cells[1:]):
             if j1 == j2:
-                e = (min(i1, i2), j1)
-                occ_he.setdefault(e, []).append(f)
+                i = min(i1, i2)
+                occ_he[i * ny + j1] += (f,)
                 for q in near_y[j1]:
-                    occ_hn.setdefault((e[0], q), []).append(f)
+                    occ_hn[i * ny + q] += (f,)
                 for ii in (i1, i2):
-                    occ_hpt.setdefault((ii, j1), []).append(f)
+                    occ_hpt[ii * ny + j1] += (f,)
             else:
-                e = (i1, min(j1, j2))
-                occ_ve.setdefault(e, []).append(f)
+                j = min(j1, j2)
+                occ_ve[i1 * ny + j] += (f,)
                 for q in near_x[i1]:
-                    occ_vn.setdefault((q, e[1]), []).append(f)
+                    occ_vn[q * ny + j] += (f,)
                 for jj in (j1, j2):
-                    occ_vpt.setdefault((i1, jj), []).append(f)
+                    occ_vpt[i1 * ny + jj] += (f,)
         out.append({"flow": f, "pts": simplify(pts), "cost": best_cost})
     return out
 
@@ -1542,8 +1555,13 @@ def _png(rel: str):
     out = _PNG["dir"] / (pathlib.Path(rel).stem + ".png")
     if not out.exists():
         try:
-            doc = pymupdf.open(str(root / rel))
-            doc[0].get_pixmap(dpi=144, alpha=True).save(str(out))
+            with pdf_guard.guard():
+                doc = pymupdf.open(str(root / rel))
+                doc[0].get_pixmap(dpi=144, alpha=True).save(str(out))
+        except MemoryError:
+            raise
+        except OSError:
+            raise
         except Exception:
             return None
     return out

@@ -591,10 +591,15 @@ def _folds(text: str, lines: list[str]):
         yield at, after
 
 
+def _cut_at(text: str, spans: list[tuple[int, int]], at: int) -> list[tuple[int, int]]:
+    """at の字の前で折ると割れる英数の語・ID・数。「_」の後は物理名を折る所なので数えない（ER 図の名前）。"""
+    return [] if text[at - 1:at] == "_" else [(a, b) for a, b in spans if a < at < b]
+
+
 def _token_cuts(text: str, lines: list[str]) -> collections.Counter:
     """lines の折り目が中に入る英数の語・ID・数（text の中の位置）。"""
     spans = [m.span() for m in LATIN_TOKEN.finditer(text)]
-    return collections.Counter(s for at, _ in _folds(text, lines) for s in spans if s[0] < at < s[1])
+    return collections.Counter(s for at, _ in _folds(text, lines) for s in _cut_at(text, spans, at))
 
 
 def _bad_folds(text: str, lines: list[str], line_cap: float) -> float:
@@ -604,7 +609,7 @@ def _bad_folds(text: str, lines: list[str], line_cap: float) -> float:
     for at, after in _folds(text, lines):
         if after[:1] and after[0] in HEAD_PUNCT:
             n += 1
-        elif any(a < at < b for a, b in tokens):
+        elif _cut_at(text, tokens, at):
             n += 1
         elif 0 < at < len(text) and not text[at - 1].isspace() and not text[at].isspace():
             a, c = _kind(text[at - 1]), _kind(text[at])

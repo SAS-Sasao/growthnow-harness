@@ -54,7 +54,7 @@ def _inquiries():
     try:
         import inquiries
     except FileNotFoundError as e:
-        raise SystemExit(f"出典の表（どこで決まったか）を作れない: {e.filename} が無い。汎用版の同期で templates/standards を取り込む") from None
+        raise SystemExit(f"出典の表（どこで決まったか）を作れない: {e.filename} が無い。道具の同期をして templates/standards を取り込む") from None
     return inquiries
 
 

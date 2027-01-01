@@ -132,11 +132,12 @@ def test_動きが残れば_承認を断る(one, monkeypatch, capsys):   # noqa:
 
 
 def test_違いを値まで分けられなければ_項目の名前を挙げて承認を断る(one, monkeypatch, capsys):   # noqa: F811
-    """値の比べ方に漏れがあって違いが 1 つも見つからなくても、中身が違う項目は残る。"""
+    """値の比べ方に漏れがあって体制の違いが 1 つも見つからなくても、中身が違う項目は残る。"""
     edit(one, C.PLAN, lambda p: p["staffing"][0].update(side="発注元"))
     propose(one)
     reason(one)
-    monkeypatch.setattr(PV, "_leaves", lambda *a, **k: ({}, {}))
+    whole = PV._leaves
+    monkeypatch.setattr(PV, "_leaves", lambda *a, **k: ({p: v for p, v in whole(*a, **k)[0].items() if p[0] != "staffing"}, whole(*a, **k)[1]))
     capsys.readouterr()
     assert PV.unsorted(one, "2") == ["staffing"]
     assert not approve(one) and "差のどこにも出ていない" in capsys.readouterr().out

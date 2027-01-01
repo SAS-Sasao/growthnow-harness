@@ -354,7 +354,7 @@ def found_commands(words: list[str]):
     rest = words[1:] if words[0] not in FIND_RUNS + FIND_PRINTS else []
     while rest and re.fullmatch(r"-[HLPD]|-O\d?", rest[0]):
         rest = rest[2 if rest[0] == "-D" else 1:]
-    starts = list(itertools.takewhile(lambda x: not x.startswith(("-", "!")), rest)) or ["."]
+    starts = list(itertools.takewhile(lambda x: not x.startswith("-") and x not in ("(", ")", "!", ","), rest)) or ["."]      # 探す場所は式の手前まで
     for i, a in enumerate(words):
         if a in FIND_RUNS:
             found = list(itertools.takewhile(lambda x: x not in (";", "+", *FIND_RUNS), words[i + 1:]))

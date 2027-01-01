@@ -1016,3 +1016,34 @@ def test_新しい機能を_承認して反映した後の凍結では鳴らな�
     dump(root, FR, doc)
     reviewed(root)
     assert quiet(root)
+
+
+def test_この検査の前に両方とも承認した件は_反映の前に片方をやめる道を示し_反映した件には言わない(tmp_path, monkeypatch):
+    root = case(tmp_path, main=True)
+    clash(root)
+    approved(root)
+    with monkeypatch.context() as m:
+        m.setattr(CF, "_rivals", lambda *a: {})       # 2 件目の承認を断るようになる前に、記録された形
+        approved(root, cid="CR-002")
+    said = lambda: {x.split(":")[0]: x for _, c, _, x in CF.check(root) if c == "CH10.重なり"}   # noqa: E731
+    assert set(said()) == {"CR-001", "CR-002"} and all("やめる変更" in x for x in said().values())
+    second(root, "CR-003", withdraws=["CR-002"])
+    approved(root, cid="CR-003")
+    assert said() == {}
+    reflect(root)
+    reviewed(root)
+    assert quiet(root)
+    root = case(tmp_path / "b", main=True)
+    clash(root)
+    approved(root)
+    with monkeypatch.context() as m:
+        m.setattr(CF, "_rivals", lambda *a: {})
+        approved(root, cid="CR-002")
+    reflect(root)
+    assert said() == {} and "CH10" in codes(root)
+
+
+def test_前の文を言い換えて入れた物は_1_回だけ言う(tmp_path):
+    root = case(tmp_path, main=True)
+    put(root, "FN-001", "rules", NEW.replace("残した", "残っている"), instead_of=OLD)
+    assert codes(root) == ["CH10"] and "承認の前" in msgs(root)

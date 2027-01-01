@@ -1,0 +1,344 @@
+"""作り方の定義（tools/stacks/）の単体の試験（内の輪）。仕様は specs/stack.yaml で、表の 1 行が試験 1 件になる。"""
+from __future__ import annotations
+
+import collections
+import copy
+import importlib
+import json
+import os
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+import pytest
+import source_yaml as yaml
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parents[1]                       # 汎用版では payload、案件では案件の根
+STACK = ROOT / "tools/stacks/stack.py"
+SPEC = yaml.safe_load((HERE / "specs/stack.yaml").read_text(encoding="utf-8"))
+ITEMS = {i["id"]: i for i in SPEC["items"]}
+WORDS = HERE / "specs/stack_core_words.yaml"
+DEF = "docs/02-design/00-architecture/build-definition.yaml"
+JSON = "docs/02-design/00-architecture/build-definition.json"
+
+
+def mod(name: str):
+    """試す道具。集める時点でなく試験の中で読む（道具が無いときも、1 件ずつの失敗として見える）。"""
+    return importlib.import_module(f"stacks.{name}")
+
+
+def having(*keys):
+    return [pytest.param(i, id=i["id"]) for i in SPEC["items"] if any(k in i for k in keys)]
+
+
+def run(root, *args) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(STACK), "--root", str(root), *args], capture_output=True, text=True, encoding="utf-8")
+
+
+def put(root: pathlib.Path, files: dict) -> None:
+    for rel, text in files.items():
+        p = root / rel
+        if text is None:
+            p.unlink()
+            continue
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(text if isinstance(text, bytes) else text.encode("utf-8"))
+        if rel.startswith("script/gn/"):
+            p.chmod(0o755)
+
+
+def change(data: dict, edits: dict) -> dict:
+    """「components.0.entry.lint: null」の形で、定義の欄を変える（null は消す。並びの次の番号は足す）。"""
+    data = copy.deepcopy(data)
+    for path, value in edits.items():
+        *way, last = path.split(".")
+        at = data
+        for k in way:
+            at = at[int(k)] if isinstance(at, list) else at.setdefault(k, {})
+        if isinstance(at, list):
+            at.append(value) if int(last) == len(at) else at.__setitem__(int(last), value)
+        elif value is None:
+            del at[last]
+        else:
+            at[last] = value
+    return data
+
+
+def project(root: pathlib.Path, case: dict | None = None, own: bool = True, build: bool = True) -> pathlib.Path:
+    case = case or {}
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    if own:
+        put(root, SPEC["base"]["files"])
+        put(root, {DEF: yaml.safe_dump(change(SPEC["base"]["definition"], case.get("set") or {}), allow_unicode=True, sort_keys=False)})
+    put(root, case.get("files") or {})
+    for rel, to in (case.get("links") or {}).items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).symlink_to(to)
+    if own and build:
+        run(root, "compile")
+    return root
+
+
+def report(root) -> dict:
+    p = run(root, "check", "--json")
+    assert p.returncode in (0, 1), p.stderr
+    return json.loads(p.stdout)
+
+
+def found(r: dict) -> list[list[str]]:
+    return sorted([f["code"], f["where"]] for f in r["findings"])
+
+
+# ---------------------------------------------------------------- 表から作る試験
+@pytest.mark.parametrize("item", having("globs"))
+def test_globの当たり方(item):
+    hit = mod("definition").hit
+    assert [p for p in item["hits"] if not hit(item["globs"], p)] == []
+    assert [p for p in item["misses"] if hit(item["globs"], p)] == []
+
+
+@pytest.mark.parametrize("glob,why", [pytest.param(g, w, id=f"SD-UT-09-{g or '空'}") for g, w in ITEMS["SD-UT-09"]["errors"].items()])
+def test_書けないglobは理由を返す(glob, why):
+    assert why in (mod("definition").glob_error(glob) or "")
+
+
+@pytest.mark.parametrize("item", having("case"))
+def test_案件を検査して出る指摘(item, tmp_path):
+    r = report(project(tmp_path, item["case"]))
+    assert found(r) == sorted(item["finds"]), r["findings"]
+    assert item.get("says", "") in " ".join(f["message"] for f in r["findings"])
+    if "pending" in item:
+        got = {p["component"]: p["message"] for p in r["pending"]}
+        assert got.keys() == item["pending"].keys()
+        assert all(part in got[c] for c, part in item["pending"].items()), got
+    if "units" in item:
+        assert r["units"] == item["units"]
+
+
+@pytest.mark.parametrize("item", having("place"))
+def test_部品と分類(item):
+    d = mod("definition").Definition(item["definition"])
+    got = {p: "{} {}".format(*(x or "-" for x in (d.place(p).component, d.place(p).kind))) for p in item["place"]}
+    assert got == item["place"]
+
+
+# ---------------------------------------------------------------- JSON と読み手
+def test_SD_UT_100_原本とJSONの食い違い(tmp_path):
+    root = project(tmp_path)
+    assert found(report(root)) == []
+    text = (root / DEF).read_bytes()
+    (root / DEF).write_bytes(text.replace(b"\n", b"\r\n"))
+    assert found(report(root)) == []
+    (root / DEF).write_bytes(text + "# 注記\n".encode())
+    assert found(report(root)) == [["S1", JSON]]
+    assert run(root, "compile").returncode == 0
+    data = json.loads((root / JSON).read_text(encoding="utf-8"))
+    data["components"][0]["files"]["source"].append("src/test/**")
+    (root / JSON).write_text(json.dumps(data), encoding="utf-8")
+    assert found(report(root)) == [["S1", JSON]]
+    (root / JSON).unlink()
+    assert found(report(root)) == [["S1", JSON]]
+
+
+def test_SD_UT_101_形の誤りがあればJSONを書かない(tmp_path):
+    root = project(tmp_path, {"set": {"components.0.id": "API 1"}}, build=False)
+    p = run(root, "compile")
+    assert p.returncode == 1 and "S2" in p.stdout and not (root / JSON).exists()
+
+
+READ = """import sys, pathlib
+sys.path.insert(0, {tools!r})
+from stacks import definition as D
+try:
+    d = D.load(pathlib.Path({root!r}))
+except D.DefinitionError as e:
+    print('止めた', e)
+else:
+    print('読めた', d.own, d.place({path!r}))
+"""
+
+
+def read(root, path="apps/api/src/main/app/Credit.java") -> str:
+    """守りと同じ、標準の部品だけの Python（-S は追加の部品を見えなくする）で読む。"""
+    p = subprocess.run([sys.executable, "-S", "-c", READ.format(tools=str(ROOT / "tools"), root=str(root), path=path)], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+    return p.stdout
+
+
+def test_SD_UT_102_守りの読み手は同梱の定義に落ちずに止まる(tmp_path):
+    root = project(tmp_path)
+    assert read(root).startswith("読めた True") and "source" in read(root)
+    made, text = (root / JSON).read_text(encoding="utf-8"), (root / DEF).read_text(encoding="utf-8")
+    (root / JSON).write_text("{", encoding="utf-8")
+    assert read(root).startswith("止めた")
+    (root / JSON).write_text("[]", encoding="utf-8")
+    assert read(root).startswith("止めた")
+    (root / JSON).unlink()
+    assert read(root).startswith("止めた") and "compile" in read(root)
+    (root / JSON).write_text(made, encoding="utf-8")
+    (root / DEF).write_text(text + "# 注記\n", encoding="utf-8")
+    assert read(root).startswith("止めた")
+    (root / DEF).unlink()
+    assert read(root).startswith("止めた")
+    (root / JSON).unlink()
+    assert read(root, "src/app/a.py").startswith("読めた False")
+
+
+def test_SD_UT_103_原本の名前の書き間違い(tmp_path):
+    root = project(tmp_path, own=False)
+    put(root, {DEF.replace(".yaml", ".yml"): "schema: 1\n"})
+    p = run(root, "check")
+    assert p.returncode == 2 and "build-definition.yaml" in p.stderr
+    assert read(root).startswith("止めた")
+
+
+# ---------------------------------------------------------------- 同梱の定義
+def test_SD_UT_104_定義の無い案件は知らせるだけ(tmp_path):
+    root = project(tmp_path, {"files": {"src/app/main.py": "", "src/app/main.go": "", "seeds/a.csv": "", "tests/unit/a/test_a.py": ""}}, own=False)
+    r = report(root)
+    assert found(r) == [["S3", "src/app/main.go"], ["S4", "seeds/a.csv"]]
+    assert {f["level"] for f in r["findings"]} == {"notice"} and "作り方の定義が要る" in r["findings"][0]["message"]
+    assert run(root, "check").returncode == 0
+
+
+# 今の決め打ちと違う分けになる物（実物の案件で出た形）と理由。ここに無い違いは落とす
+DIFFERENT = {
+    "src/app/words.txt": "実装に数えていた。同梱の定義は言語のファイルだけを実装にし、ほかは知らせる",
+    "src/web/.dockerignore": "同上",
+    "src/app/.gitkeep": "中身の無い目印。実装に数えない",
+    "src/app/main.go": "ほかの技術のファイル。作り方の定義が要る",
+}
+SAME = ["src/app/__init__.py", "src/app/domain/order.py", "src/pyproject.toml", "src/web/package.json", "src/web/package-lock.json",
+        "src/web/internal/受注 一覧.tsx", "src/web/index.html", "src/web/shared/a.css", "src/web/vite.config.ts", "src/web/tsconfig.json",
+        "src/web/shared/a.test.tsx", "tests/unit/order/test_a.py", "tests/unit/order/conftest.py", "tests/unit/order/data.json", "tests/steps/order/test_s.py",
+        "tests/unit/internal/test_x.py", "tests/conftest.py", "tests/__init__.py", "conftest.py", "__init__.py", "tests/steps/.gitkeep", "tests/e2e/a/test_e.py",
+        "tests/external/a/test_x.py", "tests/tools/test_t.py", "tests/web/test_w.py", "pyproject.toml", "uv.lock", "README.md", "docs/a.md", "db/schema.sql"]
+
+
+def test_SD_UT_105_同梱の定義の分けは今の決め打ちと同じ(tmp_path):
+    import loop_check
+    import test_lock
+    put(tmp_path, dict.fromkeys([*SAME, *DIFFERENT], ""))
+    contract, d = set(test_lock.contract_files(tmp_path)), mod("definition").bundled()
+    off = []
+    for f in [*SAME, *DIFFERENT]:
+        kind = d.place(f).kind
+        old = (loop_check._is_impl(f), f in contract, f.startswith(test_lock.INTERNAL), f.rsplit("/", 1)[-1] in loop_check.DEPENDENCY_FILES)
+        new = (kind == "source", kind in ("test", "control"), kind == "internal", kind == "depends")
+        off += [f] if old != new else []
+    assert sorted(off) == sorted(DIFFERENT)
+
+
+def test_SD_UT_106_同梱の定義は自分の検査を通る():
+    stack, here = mod("stack"), sorted((ROOT / "tools/stacks").glob("*/build-definition.yaml"))
+    assert here
+    for p in here:
+        data, out = stack.read(p, bundle=True)
+        assert [f for f in out if f.level == "error"] == []
+        assert json.loads(p.with_suffix(".json").read_text(encoding="utf-8")) == stack.compiled(data, p), "作り直す: uv run python tools/stacks/stack.py compile --bundled"
+
+
+# ---------------------------------------------------------------- 走らせ方
+def test_SD_UT_107_1万ファイルの時間(tmp_path):
+    body = "class A { int a; }\n" * 200        # 1 本 4 KB ほど
+    project(tmp_path, {"files": {f"apps/api/src/{'main' if n % 2 else 'test/java'}/p{n % 97}/C{n}.java": body for n in range(10_000)}})
+    start = time.monotonic()
+    r = report(tmp_path)
+    took = time.monotonic() - start
+    assert found(r) == [] and sum(r["counts"]["api"].values()) > 10_000
+    assert took < 20, f"{took:.1f} 秒"
+
+
+def test_SD_UT_108_同じ欄の2度書き(tmp_path):
+    root = project(tmp_path)
+    text = (root / DEF).read_text(encoding="utf-8")
+    (root / DEF).write_text(text.replace("    roots:", "    id: other\n    roots:"), encoding="utf-8")
+    r = report(root)
+    assert found(r) == [["S2", DEF]] and "2 度" in r["findings"][0]["message"]
+
+
+def test_SD_UT_109_終了コードと読める文(tmp_path):
+    good = project(tmp_path / "good")
+    assert run(good, "check").returncode == 0
+    put(good, {"apps/api/memo.txt": ""})
+    p = run(good, "check")
+    assert p.returncode == 1 and "S3" in p.stdout
+    plain = tmp_path / "plain"
+    put(plain, {"a": ""})
+    broken = project(tmp_path / "broken", {"files": {DEF: "components: [\n"}}, build=False)
+    lists = project(tmp_path / "list", {"files": {DEF: "- a\n"}}, build=False)
+    locks = project(tmp_path / "locks", {"files": {"docs/00-project/test-locks/a.json": "{"}})
+    for root in (plain, broken, lists, locks):
+        p = run(root, "check")
+        assert p.returncode == 2 and p.stderr.strip() and "Traceback" not in p.stderr, (root.name, p)
+
+
+def core_files(words: dict) -> list[pathlib.Path]:
+    return sorted({p for g in words["core"] for p in ROOT.glob(g)})
+
+
+@pytest.mark.listing
+def test_SD_UT_110_中核に言語の語が無い():
+    words = yaml.safe_load(WORDS.read_text(encoding="utf-8"))
+    shape = re.compile("|".join(rf"(?<![A-Za-z0-9_]){re.escape(w)}(?![A-Za-z0-9_])" if w[0].isalnum() and w[-1].isalnum() else
+                                rf"{re.escape(w)}(?![A-Za-z0-9_])" for w in words["words"]), re.I)
+    files, used, bad = core_files(words), collections.Counter(), []
+    assert len(files) >= 2
+    for p in files:
+        rel = p.relative_to(ROOT).as_posix()
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            left = line
+            for i, a in enumerate(words["allow"]):
+                if a["file"] == rel and a["has"] in line:
+                    used[i] += 1
+                    left = ""
+            if m := shape.search(left):
+                bad.append(f"{rel}:{n} {m[0]}: {line.strip()}")
+    assert bad == []
+    assert [a for i, a in enumerate(words["allow"]) if used[i] != 1 or not a["why"].strip()] == [], "当たらない・2 行に当たる・理由の無い許し"
+    assert len(words["allow"]) <= words["limit"]
+
+
+@pytest.mark.listing
+def test_SD_UT_111_配る一番上のフォルダはどれも置き場所の一覧にある():
+    d, D = mod("definition").bundled(), mod("definition")
+    roots = {r.split("/")[0] for c in d.components for r in c.roots}
+    given = {p.name for p in ROOT.iterdir() if p.is_dir() and p.name not in (".git", ".venv", "out", ".pytest_cache", ".ruff_cache", "__pycache__", "node_modules")}
+    if (ROOT.parent / "harness.yaml").is_file():       # 案件では、案件が足したフォルダがあってよい
+        assert sorted(given - roots - set(D.HARNESS_DIRS)) == []
+
+
+@pytest.mark.listing
+def test_SD_UT_112_手引きの頁に欄と符号と分類が全部ある():
+    page = ROOT.parent / "docs/stack-definition.md"
+    if not page.is_file():
+        pytest.skip("手引きは汎用版のリポジトリだけにある")
+    text, stack, D = page.read_text(encoding="utf-8"), mod("stack"), mod("definition")
+    assert [n for n in [*stack.FIELDS, *stack.CODES, *D.CLASSES] if f"`{n}`" not in text] == []
+
+
+def test_SD_UT_113_classify(tmp_path):
+    p = run(project(tmp_path), "classify", "apps/api/src/main/New.java", "apps/api/x", "docs/a.md")
+    assert p.returncode == 0
+    assert [x.split("\t") for x in p.stdout.splitlines()] == [["apps/api/src/main/New.java", "api", "source"], ["apps/api/x", "api", "-"], ["docs/a.md", "-", "-"]]
+
+
+def test_SD_UT_114_UTF8でない名前(tmp_path):
+    root = project(tmp_path)
+    try:
+        (pathlib.Path(os.fsdecode(os.fsencode(root / "apps/api") + b"/\xff.txt"))).write_text("a")
+    except OSError:
+        pytest.skip("この OS は UTF-8 でない名前を作れない")
+    p = run(root, "check")
+    assert p.returncode == 1 and "S3" in p.stdout and "Traceback" not in p.stderr
+    assert len(report(root)["findings"]) == 1
+
+
+def test_仕様の行に試験がある():
+    text = pathlib.Path(__file__).read_text(encoding="utf-8")
+    table = {p.id for p in (*having("globs"), *having("case"), *having("place"))} | {"SD-UT-09"}
+    assert len(ITEMS) == len(SPEC["items"])
+    assert [i for i in ITEMS if i not in table and f"test_{i.replace('-', '_')}_" not in text] == []

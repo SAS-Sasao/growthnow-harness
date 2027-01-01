@@ -113,6 +113,8 @@ def test_案件を検査して出る指摘(item, tmp_path):
     r = report(project(tmp_path, item["case"]))
     assert found(r) == sorted(item["finds"]), r["findings"]
     assert item.get("says", "") in " ".join(f["message"] for f in r["findings"])
+    if "levels" in item:
+        assert sorted({f["level"] for f in r["findings"]}) == item["levels"]
     if "pending" in item:
         got = {p["component"]: p["message"] for p in r["pending"]}
         assert got.keys() == item["pending"].keys()
@@ -129,6 +131,25 @@ def test_部品と分類(item):
     d = mod("definition").Definition(item["definition"])
     got = {p: "{} {}".format(*(x or "-" for x in (d.place(p).component, d.place(p).kind))) for p in item["place"]}
     assert got == item["place"]
+
+
+@pytest.mark.parametrize("edit,wheres", [pytest.param(e["set"], e["finds"], id=f"{i['id']}-{n}") for i in SPEC["items"] for n, e in enumerate(i.get("edits") or [])])
+def test_定義の欄の形(edit, wheres):
+    text = yaml.safe_dump(change(SPEC["base"]["definition"], edit), allow_unicode=True)
+    out = mod("stack").read_text(text, "定義")[1]
+    assert sorted(f.where for f in out) == sorted(wheres), out
+
+
+@pytest.mark.parametrize("row", [pytest.param(r, id=f"SD-UT-131-{r['lang']}") for r in ITEMS["SD-UT-131"]["numbers"]])
+def test_番号の書き方(row):
+    read = mod("stack")._Numbers(mod("definition").Component({"id": "a"}))
+    assert (read.named(row["code"]), read.stated(row["code"])) == ({1} if row["source"] else set(), {1} if row["internal"] else set())
+
+
+@pytest.mark.parametrize("item", having("held"))
+def test_確定の対象(item):
+    d = mod("definition").Definition(item["definition"])
+    assert {p: d.held(p) for p in item["held"]} == item["held"]
 
 
 # ---------------------------------------------------------------- JSON と読み手
@@ -239,21 +260,22 @@ SAME = ["src/app/__init__.py", "src/app/domain/order.py", "src/pyproject.toml", 
         "src/web/internal/受注 一覧.tsx", "src/web/index.html", "src/web/shared/a.css", "src/web/vite.config.ts", "src/web/tsconfig.json",
         "src/web/shared/a.test.tsx", "tests/unit/order/test_a.py", "tests/unit/order/conftest.py", "tests/unit/order/data.json", "tests/steps/order/test_s.py",
         "tests/unit/internal/test_x.py", "tests/conftest.py", "tests/__init__.py", "conftest.py", "__init__.py", "tests/steps/.gitkeep", "tests/e2e/a/test_e.py",
-        "tests/external/a/test_x.py", "tests/tools/test_t.py", "tests/web/test_w.py", "pyproject.toml", "uv.lock", "README.md", "docs/a.md", "db/schema.sql"]
+        "tests/external/a/test_x.py", "tests/golden/a/b.txt", "tests/env/test_v.py", "tests/env/a/data.csv", "tests/shared.py", "tests/tools/test_t.py", "tests/web/test_w.py", "pyproject.toml", "uv.lock", "README.md", "docs/a.md", "db/schema.sql"]
 
 
 def test_SD_UT_105_同梱の定義の分けは今の決め打ちと同じ(tmp_path):
     import loop_check
     import test_lock
     put(tmp_path, dict.fromkeys([*SAME, *DIFFERENT], ""))
-    contract, d = set(test_lock.contract_files(tmp_path)), mod("definition").bundled()
+    held, d = set(test_lock.lock_files(tmp_path)), mod("definition").bundled()
     off = []
     for f in [*SAME, *DIFFERENT]:
         kind = d.place(f).kind
-        old = (loop_check._is_impl(f), f in contract, f.startswith(test_lock.INTERNAL), f.rsplit("/", 1)[-1] in loop_check.DEPENDENCY_FILES)
-        new = (kind == "source", kind in ("test", "control"), kind == "internal", kind == "depends")
+        old = (loop_check._is_impl(f), f in held, f.startswith(test_lock.INTERNAL), f.rsplit("/", 1)[-1] in loop_check.DEPENDENCY_FILES)
+        new = (kind == "source", d.held(f), kind == "internal", kind == "depends")
         off += [f] if old != new else []
     assert sorted(off) == sorted(DIFFERENT)
+    assert [f for f in test_lock.contract_files(tmp_path) if d.place(f).kind not in ("test", "control")] == []
 
 
 def test_SD_UT_106_同梱の定義は自分の検査を通る():
@@ -355,6 +377,16 @@ def test_SD_UT_112_手引きの頁に欄と符号と分類が全部ある():
     example = text.split("```yaml\n", 1)[1].split("```", 1)[0]
     assert stack.read_text(example, "手引きの例")[1] == []
     assert [n for n in stack.CODES if f"`{n}`" not in text] == []
+    assert [p for p in D.HELD_PLACES if f"`{p}`" not in text] == []
+
+
+@pytest.mark.listing
+def test_SD_UT_160_手引きの後で変えるとき():
+    page = ROOT.parent / "docs/stack-definition.md"
+    if not page.is_file():
+        pytest.skip("手引きは汎用版のリポジトリだけにある")
+    part = page.read_text(encoding="utf-8").split("## 後で変えるとき", 1)[1].split("\n## ", 1)[0]
+    assert all(x in part for x in ("任意", "`schema`", "`id`", "`python-api`", "`react-web`"))
 
 
 def test_SD_UT_113_classify(tmp_path):
@@ -391,7 +423,10 @@ def test_SD_UT_115_分け直しで実装と契約の試験から外れたファ�
     assert p.returncode == 0, p.stderr
     assert [x.split("\t") for x in p.stdout.splitlines()] == [
         ["apps/api/src/main/batch/新 しい.java", "api source", "api other"],
-        ["apps/api/src/test/java/app/CreditTest.java", "api test", "api internal"]]
+        ["apps/api/src/test/java/app/CreditTest.java", "api test", "api internal"],
+        ["（定義）api の test", "apps/api/src/test/java/** !**/*DetailTest.java", "apps/api/src/test/java/** !**/Credit* !**/*DetailTest.java"],
+        ["（定義）api の internal", "apps/api/src/test/java/**/*DetailTest.java", "apps/api/src/test/java/**/Credit*"],
+        ["（定義）api の other", "apps/api/README.md", "apps/api/src/main/batch/**"]]
     assert run(root, "moved", "--base", "nothing").returncode == 2
     first = project(tmp_path / "first", {"files": {"src/app/a.py": ""}}, own=False)      # 元に定義が無い
     commit(first)
@@ -399,6 +434,69 @@ def test_SD_UT_115_分け直しで実装と契約の試験から外れたファ�
     put(first, {DEF: yaml.safe_dump(one)})
     assert run(first, "compile").returncode == 0
     assert run(first, "moved", "--base", "HEAD").stdout.splitlines() == ["src/app/a.py\tpython-api source\t- -"]
+
+
+def test_SD_UT_157_分け直しで見落とさない(tmp_path):
+    here = {DEF: yaml.safe_dump(SPEC["base"]["definition"], allow_unicode=True)}
+    control = "apps/api/src/test/resources/junit-platform.properties"
+    root = project(tmp_path, {"files": {control: "a"}})
+    commit(root)
+
+    def rows(edits: dict) -> list[list[str]]:
+        put(root, {DEF: yaml.safe_dump(change(SPEC["base"]["definition"], edits), allow_unicode=True)})
+        assert run(root, "compile").returncode == 0
+        return [x.split("\t") for x in run(root, "moved", "--base", "HEAD").stdout.splitlines()]
+
+    assert rows({}) == []
+    assert rows({"components.0.files.control": None, "components.0.files.other.1": {"glob": control, "reason": "設定"}})[0] == [control, "api control", "api other"]
+    assert rows({"components.0.roots.1": "b", "components.0.files.test.2": "!**/New*"}) == [
+        ["（定義）api の根", "apps/api", "apps/api b"],
+        ["（定義）api の test", "apps/api/src/test/java/** !**/*DetailTest.java", "apps/api/src/test/java/** !**/*DetailTest.java !**/New*"]]
+    assert rows({"components.0.id": "back", "components.0.entry": None, "components.0.results": None, "components.0.red": None, "components.0.alive": None,
+                 "components.0.absent": dict.fromkeys(("setup", "build", "test", "lint", "start", "screens"), "x")})[-1] == ["（定義）部品 api", "ある", "無い"]
+    old, new = "apps/api/src/test/java/app/CreditTest.java", "apps/api/detail/CreditTest.java"
+    put(root, {new: (root / old).read_text(encoding="utf-8")})
+    put(root, {old: None, "apps/api/src/main/app/Credit.java": None})
+    assert rows({"components.0.files.internal.1": "apps/api/detail/**"})[0] == [old, "api test", "消えた"]      # 実装が消えるのは普通なので言わない
+    put(root, here)
+
+
+def test_SD_UT_155_実行の印(tmp_path):
+    root = project(tmp_path)
+    (root / "script/gn/api/lint").chmod(0o644)
+    assert found(report(root)) == [["S2", "script/gn/api/lint"]]
+
+
+def test_SD_UT_156_jsonの終了コード(tmp_path):
+    root = project(tmp_path, {"files": {"apps/api/memo.txt": ""}})
+    assert run(root, "check", "--json").returncode == 1
+    put(root, {"apps/api/memo.txt": None, "docker/a.java": ""})
+    p = run(root, "check", "--json")
+    assert p.returncode == 0 and json.loads(p.stdout)["findings"]
+
+
+# どの道具にもある環境変数（汎用版の内部の語でない）
+COMMON = re.compile(r"(GITHUB|XDG|CLAUDE|GH)_\w+|HOME|USERPROFILE|PYTHONPATH|SOFFICE|NEEDS|LIMITS|PATH")
+
+
+@pytest.mark.listing
+def test_SD_UT_158_内部の名前の一覧():
+    read = re.compile(r"environ(?:\.get\(|\[|\.setdefault\()\s*[\"']([A-Z][A-Z0-9_]+)")
+    files = [p for d in ("tools", ".claude/hooks") for p in (ROOT / d).rglob("*.py")]
+    used = {n for p in files for n in read.findall(p.read_text(encoding="utf-8"))}
+    names = {n for n in used if not COMMON.fullmatch(n)}
+    assert len(names) >= 5 and sorted(names - set(mod("stack").INNER_NAMES)) == []
+
+
+def test_SD_UT_159_形の番号の案内(monkeypatch):
+    D, stack = mod("definition"), mod("stack")
+    monkeypatch.setattr(D, "SCHEMA", 5)
+    for version, says, never in ((4, "後で変えるとき", "同期"), (6, "同期", "後で変えるとき")):
+        with pytest.raises(D.DefinitionError) as e:
+            D.parse(json.dumps({"schema": version, "components": []}), "写し")
+        message = stack.read_text(f"schema: {version}\ncomponents: []\n", "定義")[1][0].message
+        for text in (str(e.value), message):
+            assert says in text and never not in text
 
 
 def test_SD_UT_124_比べる元の定義に誤りがある(tmp_path):
@@ -451,12 +549,12 @@ def test_SD_UT_119_適合の件の一覧():
         assert bool(r.get("by")) == (r["want"] == "止める") and set(r.get("by") or []) <= set(guards), r
         assert r["want"] != "見ない" or r.get("why"), r
     tags = collections.Counter(t for r in rows for t in r.get("tags") or [])
-    assert set(tags) == set(data["tags"]) and {"2 つ目の機能", "部品 2 つ", "まとめて凍結", "重い違反", "中の違反"} <= set(tags)
+    assert set(tags) == set(data["tags"]) and {"2 つ目の機能", "部品 2 つ", "まとめて凍結", "重い違反", "中の違反", "シナリオ"} <= set(tags)
     assert {r["want"] for r in rows if "2 つ目の機能" in r.get("tags", [])} >= {"通す", "止める"}
 
 
 def test_仕様の行に試験がある():
     text = pathlib.Path(__file__).read_text(encoding="utf-8")
-    table = {p.id for p in (*having("globs"), *having("case"), *having("place"))} | {"SD-UT-09"}
+    table = {p.id for p in having("globs", "case", "place", "edits", "numbers", "held")} | {"SD-UT-09"}
     assert len(ITEMS) == len(SPEC["items"])
     assert [i for i in ITEMS if i not in table and f"test_{i.replace('-', '_')}_" not in text] == []

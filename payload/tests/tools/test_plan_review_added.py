@@ -107,15 +107,15 @@ DESIGN, CODE = "棚卸の画面詳細設計書", "棚卸の画面の表示と入
 AFTER = D("2027-11-01")
 
 
-def both(tmp_path, design=DESIGN):
+def both(tmp_path, design=DESIGN, code=CODE, task=BOTH):
     """設計と実装に同じ名前の作業があり（成果物は違う）、実装まで予定どおり終わった PJ。後ろに内部結合テストのフェーズがある。"""
     root = C.make(tmp_path, approved=False)
 
     def plan(p):
         phase_of(p, "PH-6", "内部結合テスト", "6", 4, start="2027-11", end="2027-11")
         for i, name, steps in ((2, design, [("作成", "2027-06-01", "2027-07-30"), ("レビュー", "2027-08-02", "2027-08-27")]),
-                               (3, CODE, [("作成", "2027-08-30", "2027-09-30"), ("単体テスト", "2027-10-01", "2027-10-29")])):
-            p["wbs"]["items"][i].update(task=BOTH, scope="棚卸", deliverable=name, start=steps[0][1], end=steps[-1][2],
+                               (3, code, [("作成", "2027-08-30", "2027-09-30"), ("単体テスト", "2027-10-01", "2027-10-29")])):
+            p["wbs"]["items"][i].update(task=task if i == 2 else BOTH, scope="棚卸", deliverable=name, start=steps[0][1], end=steps[-1][2],
                                         steps=[{"step": s, "start": a, "end": b} for s, a, b in steps])
     edit(root, C.PLAN, plan)
     C.approve_first(root)
@@ -166,6 +166,13 @@ def test_前の部分だけが同じ短い名前の成果物より_名前の全�
     root = both(tmp_path, "棚卸")
     send(root, f"{CODE}（残り）")
     assert closing(root, "PH-3")[0] == {"WBS": MET, "予定と実績": MET} and closing(root, "PH-5")[0] == {"WBS": UNKNOWN, "予定と実績": UNKNOWN}
+
+
+def test_作業の名前で書いた残りは_前の部分だけが同じ短い名前の成果物に取られない(tmp_path):
+    """実装の成果物の名前が「棚卸」だけでも、「棚卸の詳細設計の残作業」は、作業の名前の全部が同じ設計の残りである。"""
+    root = both(tmp_path, code="棚卸", task=TASK)
+    send(root, f"{TASK}の残作業", task="作成")
+    assert closing(root, "PH-3")[0] == {"WBS": UNKNOWN, "予定と実績": UNKNOWN} and closing(root, "PH-5")[0] == {"WBS": MET, "予定と実績": MET}
 
 
 @pytest.mark.parametrize("name, task", [("残作業", f"{BOTH}の残り"), (f"{BOTH}の残り", "作成")])

@@ -94,10 +94,12 @@ if agent in pol["protected"]["agents"] and match(r, pol["protected"]["paths"]):
 deps = pol["dependencies"]
 if agent in deps["agents"] and match(r, deps["paths"]):
     deny(f"{agent} は依存の定義と lock（{r}）を書かない。{deps['hint']}")
-if pathlib.PurePosixPath(r).name in pol["test_config"].get(agent, []):
-    deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{r}）を書けない")
+if match(pathlib.PurePosixPath(r).name, pol["test_config"].get(agent, [])):
+    deny(f"{agent} は試験の集め方・飛ばし方を変えるファイル（{r}）を書けない")
 if agent in pol["agents"] and r in test_locks().OUTER:
     deny(f"{agent} は契約のテスト全部に効くファイル（{r}）を書けない")
+if agent == "implementer" and test_locks().is_web_test(r):
+    deny(f"{agent} は画面の単体の試験（{r}）を書けない。書くのは test-writer")
 if agent == "test-writer" and r.startswith(test_locks().HARNESS_TESTS):
     deny(f"{agent} は汎用版の道具のテスト（{r}）を書けない")
 if agent == "test-writer":

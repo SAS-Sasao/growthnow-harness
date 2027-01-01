@@ -4,6 +4,7 @@ from __future__ import annotations
 import copy
 import importlib.util
 import json
+import os
 import re
 import subprocess
 import pathlib
@@ -238,6 +239,44 @@ def test_PR_で_画面のプログラムの型の確かめと組み立てをす�
     assert "src/web/package.json" in run and "npm ci" in run and "npm run typecheck" in run and "npm run build" in run
 
 
+WEB_TEST = "src/web/shared/money.test.ts"
+# npm の代わり。通るか落ちるかを決め、COLLECT=1 なら試験の中の throw の文で落ちる（試験が本当に走る形）
+NPM = """#!/bin/sh
+echo "npm $*"
+[ "$COLLECT" = 1 ] && grep -rhoE 'throw new Error.*' --include='*.test.ts' . && exit 1
+exit $NPM_CODE
+"""
+
+
+@pytest.mark.parametrize("files, npm_code, collect, code, word", [
+    ({}, 0, 1, 0, "まだ無い"),                                                                      # 画面の無い案件
+    ({"src/web/package.json": "{}"}, 0, 1, 0, "まだ無い"),                                           # 試験がまだ 1 本も無い
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 0, 1, 0, "npm test"),
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 1, 1, 1, "npm test"),      # 試験が落ちたら止まる
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 0, 0, 1, "走っていない"),  # 走らないのに通ったら止まる
+    ({"src/web/package.json": "{}", WEB_TEST: ""}, 0, 1, 1, "scripts"),                              # 試験があるのに走らせ方が無い
+    ({WEB_TEST: ""}, 0, 1, 1, "package.json"),
+])
+def test_PR_で_画面の単体の試験を回し_無ければ_まだ無いと出す(tmp_path, files, npm_code, collect, code, word):
+    step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if s.get("name") == "画面の単体の試験")
+    assert not set(step) & {"if", "continue-on-error"} and "${{" not in step["run"]
+    tools = {f"tools/{n}": (ROOT / "payload/tools" / n).read_text(encoding="utf-8") for n in ("test_lock.py", "web_tests.py")}
+    for rel, text in {**tools, **files}.items():
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / rel).write_text(text, encoding="utf-8")
+    npm = tmp_path / "bin/npm"
+    npm.parent.mkdir()
+    npm.write_text(NPM)
+    npm.chmod(0o755)
+    summary = tmp_path / "summary.md"
+    got = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True,
+                         env={"PATH": f"{npm.parent}:{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(summary),
+                              "NPM_CODE": str(npm_code), "COLLECT": str(collect)})
+    assert got.returncode == code, got.stdout + got.stderr
+    assert word in got.stdout + got.stderr
+    assert ("まだ無い" in word) == (summary.exists() and "まだ無い" in summary.read_text(encoding="utf-8"))
+
+
 def test_案件のテストの前に_決めた版の_Node_を入れる():
     """画面の計算（.ts）の単体の試験は、Node が型を外して読む。実行環境に初めから入っている版に頼らない。"""
     steps = load("ci.yml")["jobs"]["app"]["steps"]
@@ -383,7 +422,7 @@ def test_毎晩の道具の試験で_道具が無くて飛ぶ分があると書�
 def test_手順書に_web_の_job_が要るものを書く():
     text = (ROOT / "docs/guide-ops.md").read_text(encoding="utf-8")
     line = next(x for x in text.splitlines() if "画面のプログラムの型の確かめと組み立て（`web`" in x)
-    for word in ("typecheck", "build", "package-lock.json", "Node 24"):
+    for word in ("typecheck", "build", "npm test", "package-lock.json", "Node 24"):
         assert word in line, word
     step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if "actions/setup-node" in s.get("uses", ""))
     assert step["with"]["node-version"] == 24                  # 手順書の版と workflow の版
@@ -426,3 +465,9 @@ def test_毎晩の画面の試験が落ちたら_写しと記録を_artifact_に
     assert steps.index(upload) == steps.index(logs) + 1 == len(steps) - 1
     assert upload["with"]["path"].split() == ["out/nightly", "out/evidence", "out/shots"]
     assert upload["with"]["retention-days"] == 14 and upload["with"]["if-no-files-found"] == "warn"
+
+
+def test_環境の記録のひな形に_異常のときの返し方を書く():
+    """疎通は、200 のまま本文で異常を返す health を見分けられない。案件に配った後は中身が変わるので、ここで見る。"""
+    text = (ROOT / "payload/docs/00-project/environments.yaml").read_text(encoding="utf-8")
+    assert re.search(r"異常.{0,20}200 以外.{0,40}health_text", text)

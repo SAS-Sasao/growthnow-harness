@@ -881,6 +881,8 @@ environments:
     env_id: ENV-02                    # インフラ設計の環境の ID（任意）
     url: "https://dev.example.jp"     # https。疎通は url + health
     health: /health
+    health_status: 200                # 疎通で期待する応答の番号（200〜299。無ければ 200）
+    health_text: "database: ok"       # 疎通で本文にあるはずの語（正しく動いているときだけ出る語。3 文字以上。無ければ、出したはずのコミットを探す）
     region: ap-northeast-1
     applied_on: "2027-09-10"          # 反映した日
     iac_version: "infra/v3"           # インフラのリポジトリの版（タグかコミット）
@@ -889,6 +891,8 @@ environments:
 ```
 
 - 必須（無いとフェーズゲートが止める）: status が「反映済」・url（https）・applied_on・iac_version・infra_run。aws は project.yaml の `infra_repo` も要る
+- 疎通（`deploy_gate.py smoke`）は、番号と本文の手がかりの両方が合ったときだけ「通った」にする。別の URL へ転送されたら「落ちた」。URL が無い・本文で何を見るかが決まらない（コミットが出ず、`health_text` も無い。案件の名前と凍結の版だけでは決めない）ときは「確かめていない」で、合格にしない。本文のコミットが出したはずの物と違えば、ほかの語が合っていても「落ちた」。200〜299 でない `health_status` は、出す前に止める
+- `health` の作り: 本文に `commit`（出したコミット）を出す。DB の接続などが異常なら 200 以外を返すか、正しく動いているときだけ出る語を `health_text` に書く。200 のまま本文だけで異常を返すと、疎通は見分けられない
 
 
 ## 名前の決まり（業務用語の複合名詞。オーナー指摘 102、2026-12-20 追記）

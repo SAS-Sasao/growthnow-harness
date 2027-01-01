@@ -10,7 +10,8 @@
       シナリオのステップ定義（tests/steps/<feature>/ の test_*.py）より前のコミットで足した
   DL2 テストの確定が実装より先: src/ を変えたコミット（依存の定義 pyproject.toml・uv.lock・package.json・package-lock.json だけは数えない）の時点で確定の一覧（docs/00-project/test-locks/*.json）が無い・
       範囲の中で足した確定の一覧より前に src/ を変えた
-  DL3 テストと実装を混ぜない: 1 つのコミットが tests/steps・tests/unit・tests/e2e・tests/external の .py と src/ を両方変えた
+  DL3 テストと実装を混ぜない: 1 つのコミットが tests/steps・tests/unit・tests/e2e・tests/external の .py か画面の単体の試験
+      （src/web の *.test.* など。test_lock.WEB_TESTS。src/ の下にあるが実装に数えない）と、src/ を両方変えた
   DL4 赤の記録: tests/steps・tests/unit の test_*.py を足した・変えたコミットの本文に、red_check の記録の行
       （`red_check.py … --trailer` が出す `Red-Check: exit=0 …`）が無い・exit が 0 でない
   DL5 シナリオの結び付け: 確定の一覧のある feature の凍結した .feature のシナリオが、tests/steps の @scenario・scenarios() の
@@ -41,6 +42,7 @@ import subprocess
 import sys
 
 import id_shapes
+import test_lock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCKS = "docs/00-project/test-locks/"
@@ -95,7 +97,7 @@ def _is_test(path: str, dirs=TEST_DIRS) -> bool:
 
 
 def _is_impl(path: str) -> bool:
-    return path.startswith(SRC) and path.rsplit("/", 1)[-1] not in DEPENDENCY_FILES
+    return path.startswith(SRC) and path.rsplit("/", 1)[-1] not in DEPENDENCY_FILES and not test_lock.is_web_test(path)
 
 
 def _feature_of(path: str, top: str) -> str | None:
@@ -345,7 +347,7 @@ def check(root: pathlib.Path, base: str) -> dict:
             add("DL2", c["sha"][:7], f"{short(c)}「{c['title']}」が、{'・'.join(sorted(later))} のテストの確定より前に実装を変えた", c["sha"])
 
     for c in cs:
-        tests = [p for p in c["files"] if p.startswith(TEST_DIRS) and p.endswith(".py")]
+        tests = [p for p in c["files"] if (p.startswith(TEST_DIRS) and p.endswith(".py")) or test_lock.is_web_test(p)]
         src = [p for p in c["files"] if _is_impl(p)]
         # DL3 テストと実装を混ぜない
         if tests and src:

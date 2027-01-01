@@ -29,7 +29,8 @@
 - hooks が「動かず、確かめられなかった」と言って何でも止めるときは、AI からは戻せない。人が端末で `git diff origin/main -- .claude/hooks` を見て、同期の衝突や書きかけを直し、`uv sync` を打つ
 - 席を離れるときは `/lead 任せる`（守りの hooks が効き始める）。戻ったら `/lead 戻り` で受け箱を見て答える
 - アプリの依存の定義と lock（`pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`）を書くのは `env-engineer` だけ（`implementer`・`test-writer` は `uv add` なども止まる）
-- 守りはコマンドの文字列で見るので限界がある（`nice`・`timeout`・`uv run`・`find -exec`・`bash -c` などの後ろのコマンドと、`tools/` の道具に書いた出力先、人がいない間の取り込みの案（plan.json）の書き先は見る。見ない形は、対象を後から渡す形（`xargs -a`・`git ls-files … | xargs sed -i` など）、git の alias（`git co`）、`rsync`・`install`・`ln`・`dd of=` の書き先、道具が自分で開く書き先（`sort -o`・`curl -o`・`patch`・`tar -x`・sed の `w` など）、`1>` のように番号を付けた書き込み先、逆引用符の中、`bash x.sh`・`./x.sh`・`source`・`node` で走らせるスクリプトの中身、`find -delete`（人がいない印の上から探す形は止める）、前置きの道具の指定のうち表に無いもの、表に無いシェル（`fish`・`csh` など）や道具（`tmux`・`screen` など）に渡すコマンド。人がいるときは、3 段以上の入れ子の `bash -c`・`eval` の中と、`echo … | bash`・`bash <<<`・`bash <(…)`・`bash -c "$X"` で渡すコマンドも見ない（人がいない間は止める））。担当が `tests/` に書いたものは案件リードが走らせ得る。最後の守りは GitHub の枝の保護（PR 必須・承認必須・管理者も例外にしない）
+- **人がいない間に走らせてよい物は表で決める**（`.claude/hooks/_unattended.py`）。人がいない間は、`/lead 任せる` の後と、Actions の実装のループ（`GROWTHNOW_LOOP=1`）の両方を指す。通るのは、`tools/` の道具・`tests/` の pytest・`uv` の決まった副コマンド・`npm run` の決まった名前（`typecheck`・`build`・`test`・`lint`・`format`・`dev`・`preview`・`e2e` と、その後ろに `:` で続く名前）・`docker compose`（compose のファイルは案件の根・`docker/`・`.devcontainer/`）・`docker/` の台本（`bash docker/up.sh` のように `bash` を付けて打つ）・読む命令。表に無い名前は、新しい言語や道具も含めて止める。引用符・括弧・変数の値などが読み切れない形も止めるので、止まったら、値をそのまま書くか、命令を分けて打つ。画面の型の確かめは `npx` でなく `npm run typecheck` で打つ。案件のほかの道具が要るときは、受け箱の「聞きたいこと」にする。限り: 表に載せた道具（`npm run` の台本・compose の入れ物・pytest の試験）の中で動く物の中身は見ない。中身は、書ける担当の分け方と PR の確認で守る
+- 守りはコマンドの文字列で見るので限界がある（`nice`・`timeout`・`uv run`・`find -exec`・`bash -c` などの後ろのコマンドと、`tools/` の道具に書いた出力先、人がいない間の取り込みの案（plan.json）の書き先は見る。見ない形は、**中身が後から決まる git の操作（`git apply`・`git am`・`git stash pop`・`git revert`・`git cherry-pick`。確定した試験を変えても、その場では止まらない。PR の CI の `test_lock.py check` が指紋の違いで落とす。守りの設定の変更は、CODEOWNERS の承認で見る）**、対象を後から渡す形（`xargs -a`・`git ls-files … | xargs sed -i` など）、git の alias（`git co`）、`rsync`・`install`・`dd of=` の書き先、道具が自分で開く書き先（`sort -o`・`patch`・`tar -x`・`unzip -d`・sed の `w` など）、`2>` の書き込み先、逆引用符の中と、`bash x.sh`・`./x.sh`・`source`・`node` で走らせるスクリプトの中身（どちらも、人がいない間は上の表で見る）、前置きの道具の指定のうち表に無いもの、表に無いシェル（`fish`・`csh` など）や道具（`tmux`・`screen` など）に渡すコマンド。人がいるときは、3 段以上の入れ子の `bash -c`・`eval` の中と、`echo … | bash`・`bash <<<`・`bash <(…)`・`bash -c "$X"` で渡すコマンドも見ない（人がいない間は止める））。担当が `tests/` に書いたものは案件リードが走らせ得る。最後の守りは GitHub の枝の保護（PR 必須・承認必須・管理者も例外にしない）
 
 ## チームと触ってよい場所
 
@@ -199,6 +200,7 @@ uv run python tools/spec_check.py --release spec --features sales/order # 部分
 # 通ったゲートは --release … --record-gate req/vN|spec/vN で記録する（中の警告が 2 回のゲートに残るか、直した後に再び出ると高に格上げ）
 uv run pytest -q                                # テスト
 uv run python tools/red_check.py <テストのファイル> # 実装より先のテストが正しい理由で落ちたか（テストの誤り・未確認・実装の前から通るテストがあれば終了コード 1。build-loop の段 1）
+python3 tools/web_tests.py                       # 画面の単体の試験（src/web）を npm test で回し、全部のファイルが走って通ったと道具の記録にあるかまで見る（PR の CI の web が回す）
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
 uv run python tools/data_std.py                 # データ設計の標準の検査だけ（spec_check の D9〜D15。共通カラム・履歴・名前・網羅・正規化・ER・規模）
 uv run python tools/render.py --office-fit off  # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する）。既定は off。`--office-fit auto` は Windows の PowerPoint があると起動して高さを測るので、人が指定したときだけ。メモリーの空きに合わせて 4 本まで並べて作る（`RENDER_JOBS=1` なら並べない）
@@ -211,7 +213,7 @@ uv run python tools/change_log.py show CR-001   # 追加開発 1 件の理由・
 uv run python tools/estimate.py calc           # 見積の算出（規模 × 単位あたりの日数 × 単金）。diff で前回・WBS の積み上げとの差
 uv run python tools/subsystems.py status        # サブシステムごとの件数（大規模でシステム要件定義書を分けるとき。survey・suggest・apply は /req-team --mode 分割）
 uv run python tools/deploy_gate.py check --target aws   # デプロイのフェーズゲート（poc・aws の環境が用意されているか。止まれば終了コード 1 と足りないもの）
-uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの後の疎通とエビデンス（URL・アプリの版・インフラの版・応答）
+uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの後の疎通（期待する番号と本文の手がかり）とエビデンス（URL・アプリの版・インフラの版・応答）
 ```
 
 ### 案件の CI（どの変更で何が走るか）
@@ -221,7 +223,7 @@ uv run python tools/deploy_gate.py smoke --target poc --md   # デプロイの�
 | どの PR でも | `test`・`spec-check`（必須の検査） |
 | `docs/`・`deliverables/`・`templates/`・見る側の道具 | 上に加えて `visual-check`（変わった `deliverables/` の文書だけ。見る側の道具・`templates/` が変われば全部。当たる文書がある組だけを立てる） |
 
-- `test` は前の job のまとめで、`plan`（範囲と組の数）・`tools`（道具のテスト。全部のときは組に分けて同時に）・`app`（案件のテストと `spec_check --build` など）・`web`（画面のプログラム `src/web` の `npm run typecheck` と `npm run build`。画面の無い案件では何もしない）のどれかが失敗・打ち切りなら落ちる。組ごとの時間と時間切れは実行の頁の要約に出る。案件で段を足すときは `app` に足す（job を足すなら `test` の `needs` にも足す）
+- `test` は前の job のまとめで、`plan`（範囲と組の数）・`tools`（道具のテスト。全部のときは組に分けて同時に）・`app`（案件のテストと `spec_check --build` など）・`web`（画面のプログラム `src/web` の `npm run typecheck` と `npm run build` と、画面の単体の試験の `tools/web_tests.py`。画面の無い案件では何もしない。試験がまだ 1 本も無ければ「まだ無い」と実行の要約に出して通す。`npm test` が通った後にもう 1 度回し、道具〔vitest・jest・`node --test`〕が書く結果の記録と突き合わせて、走って通ったと書かれていないファイルがあれば落ちる。記録を出せない道具では、案件の写しで試験のファイルを落として回し、読まれたかだけを見る。試験を名前や変更で絞る指定〔`-t`・`--changed`・`testNamePattern` など〕と、`scripts` の `test`・`test:*` の、前の失敗を隠すつなぎ方〔`;`・`&`・`|`・`||`〕があるときも落ちる。走らせ方〔`package.json` の `scripts` の `test`〕が無い・`vite.config.*` に試験の設定がある・名前か置き場所が違う試験があるときも落ちる。飛ばす印の数は要約に出す）のどれかが失敗・打ち切りなら落ちる。組ごとの時間と時間切れは実行の頁の要約に出る。案件で段を足すときは `app` に足す（job を足すなら `test` の `needs` にも足す）
 - 案件のテスト（`tests/tools` の外）はいつも全部を回す。道具のテスト（`tests/tools`）は、ふだんの PR では重いファイルを外す。全部を回すのは、汎用版の同期の PR（枝 `chore/harness-sync-`）・ラベル `full-test`（`harness-sync` も同じ）・手で起動・道具の側のファイル（`tools/`・`templates/`・`.claude/`・`.github/`・`pyproject.toml` など。`tools/ci_scope.py`）が変わった PR
 - `@e2e` のシナリオと `tests/e2e/` は PR の CI では飛ぶ。手元で回して、結果を PR に書く
 - 毎晩（`nightly`。手でも起動できる）は main で、道具のテストの全件・原本の検査（`spec_check`・DDL・`render --check`）・画面を通す試験（`tests/e2e/`）を回し、落ちたら Issue を立てる。画面の試験は `docker/e2e-up.sh`（案件が持つ。アプリを立ち上げ、見本データを入れ、画面が応えるまで待つ台本。担当 `env-engineer` が書く）を先に呼ぶ。`tests/e2e/` があるのに台本が無ければ落ちる

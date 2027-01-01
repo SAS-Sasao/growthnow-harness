@@ -359,3 +359,4 @@ items:
   - {id: SD-UT-158, what: 実装に書いてはいけない名前の一覧に、汎用版の道具と守りが読む環境変数が全部ある}
   - {id: SD-UT-159, what: 古い形の番号には定義の直し方を、新しい形の番号には同期を案内する}
   - {id: SD-UT-160, what: 先の版で欄を足しても、今の定義が誤りにならない決まり（後から足す欄は任意だけ）と、部品の名前を変えない決まりが、手引きの「後で変えるとき」にある}
+  - {id: SD-UT-161, what: 確定の対象の場所（シナリオの手順）を根に書いて、実装や細部の試験にはできない, case: {set: {components.0.roots: [apps/api, tests/steps], components.0.files.source: ["apps/api/src/main/**", "tests/steps/**"], components.0.files.test: ["apps/api/src/test/java/**", "!**/*DetailTest.java", "tests/steps/ok/**"]}, files: {tests/steps/o/a.java: a, tests/steps/ok/b.java: a}}, finds: [[S5, tests/steps/o/a.java]], says: 確定の対象}

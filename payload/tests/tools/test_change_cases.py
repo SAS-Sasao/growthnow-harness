@@ -778,3 +778,13 @@ def test_もう無い文を消す件は_起票で前の文が無いと言い_機
         dump(root, rel, doc)
     commit(root, "機能を戻す", main=True)
     assert "起票の後に" in refused(root, "CR-002")
+
+
+def test_消す件の起票と_同じ文を直す件の反映が別々に_main_へ入っても_関係の無い依頼は止めない(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    raise_(root, "CR-002", rule(OLD, None))
+    move(root, OLD, B)
+    assert stops(root) == [] and [(lv, m.split(":")[0]) for lv, m in said(root, "CH10")] == [("warn", "CR-002")]
+    with pytest.raises(ValueError, match="前の文が原本に無い"):
+        sign(root, cid="CR-002")

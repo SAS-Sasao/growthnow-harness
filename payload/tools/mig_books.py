@@ -182,7 +182,7 @@ def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], 
             out.append([s(x.get("kind")), s(x.get("name")), s(x.get("behavior")), basis or "—", _sure(x), asset or "—"])
         return cols, out, ""
     if view == "legacy_uncovered":
-        cols = [("資産", 18, "text"), ("覆っていない行の率", 12, "short"), ("覆っていない行 / 対象の行", 16, "short"), ("復元しない理由", 46, "text"), ("資産の ID", 9, "short")]
+        cols = [("資産", 18, "text"), ("覆っていない行の率（%）", 14, "short"), ("覆っていない行 / 対象の行", 16, "short"), ("復元しない理由", 46, "text"), ("資産の ID", 9, "short")]
         names = _asset_names(m)
         reasons = {s(x.get("asset")): legacy.reason_label(x) for x in legacy.rows(spec, "not_restored")}
         out = []
@@ -190,7 +190,7 @@ def _spec_rows(m, view: str, spec: dict) -> tuple[list[tuple[str, float, str]], 
             rate = x.get("uncovered_rate")
             n = f"{int(x.get('total') or 0) - int(x.get('covered') or 0)} / {x.get('total')}"
             n = "一式にファイルが無い" if x.get("missing_file") else "読めないので数えていない" if x.get("unreadable") else n
-            out.append([s(x.get("name")), "—" if rate is None else f"{rate}%", n, reasons.pop(s(x.get("asset")), ""), s(x.get("asset"))])
+            out.append([s(x.get("name")), "—" if rate is None else str(rate), n, reasons.pop(s(x.get("asset")), ""), s(x.get("asset"))])
         left = legacy.left_out(m.y.get("req:legacy-assets") or {}, spec)
         only = getattr(m, "only", None)   # 業務ごとのファイルでは、その業務の資産だけ
         if only is not None:

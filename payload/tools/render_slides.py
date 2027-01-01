@@ -5865,7 +5865,7 @@ def r_money(deck, root, sec):
 # ---------------------------------------------------------------- ランニングの費用と総額（TCO）
 COST_CATS = ["初期費用", "クラウド利用料", "SaaS・ライセンス", "保守・運用", "回線・通信"]
 ENVS = ["本番", "検証", "開発", "PoC"]
-COST_COLS = ["分類", "項目", "環境", "単価", "数量・単位", "月額（千円）", "年額（千円）", "注"]   # 単価の単位は升に書く（EST.price_in_sen）
+COST_COLS = ["分類", "項目", "環境", "単価", "数量・単位", "月額（千円）", "年額（千円）", "注"]   # 単価の単位は列名に足す（cost_cols）
 COST_W = [2.3, 2.8, 0.8, 1.5, 1.5, 1.3, 1.5, 0.5]
 COST_A = ["l", "l", "c", "r", "r", "r", "r", "c"]
 
@@ -5874,13 +5874,20 @@ def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _price(v, cur, short=False):
+def _price(v, cur, unit=None):
+    """単価の升。unit は列名に書いた単位（EST.column_unit）。単位が行で分かれる表（None）だけ、升に単位を書く。"""
     if not _num(v):
         return fmt_cell(v)
-    if short:
-        return f"{EST.sen(v)}（千円）"
+    if unit == "千円":
+        return EST.sen(v)
     s = f"{v:,.4f}".rstrip("0").rstrip(".") if v != int(v) else f"{int(v):,}"
-    return f"{s} {'USD' if cur == 'USD' else '円'}"
+    return s if unit else f"{s} {'USD' if cur == 'USD' else '円'}"
+
+
+def cost_cols(costs) -> list[str]:
+    """ランニングの費用の表の列名。単価の升の全部が同じ単位なら、列名に書く。"""
+    unit = EST.column_unit([c for c in costs if c.get("kind") in ("月額", "年額")], "unit_price")
+    return [f"{h}（{unit}）" if unit and h == "単価" else h for h in COST_COLS]
 
 
 def cost_table(costs, assumptions):
@@ -5890,7 +5897,7 @@ def cost_table(costs, assumptions):
     run = [c for c in costs if c.get("kind") in ("月額", "年額")]
     cats = [k for k in COST_CATS if any(c.get("category") == k for c in run)] + sorted({c.get("category", "—") for c in run} - set(COST_CATS))
     rows, strong, emph, notes, tbd_n = [], [], set(), [], 0
-    short = EST.price_in_sen(run)   # この表の単価が全部 1,000 円の倍数なら千円
+    unit = EST.column_unit(run, "unit_price")
     tm = ty = 0.0
     for cat in cats:
         sm = sy = 0.0
@@ -5906,7 +5913,7 @@ def cost_table(costs, assumptions):
                           + (f"（問合せ {c['inquiry']}）" if c.get("inquiry") else "")])
             qty = c.get("quantity")
             # 分類は最初の行だけに書く
-            rows.append([cat if j == 0 else "", c.get("item", ""), c.get("env", "—"), _price(c.get("unit_price"), c.get("currency"), short),
+            rows.append([cat if j == 0 else "", c.get("item", ""), c.get("env", "—"), _price(c.get("unit_price"), c.get("currency"), unit),
                          (f"{fmt_cell(qty)} {c.get('unit', '')}".strip() if qty is not None else (c.get("unit") or "—")),
                          EST.sen(m) if m is not None else ("—" if a is not None else "TBD"),
                          EST.sen(y) if y is not None else "TBD", str(len(notes))])
@@ -6029,7 +6036,7 @@ def draw_costs(deck, costs, assumptions, detail=None, source=None, dev_total=Non
         taxed = exact if any(rows[i][0] == TAXED_ROW for i in idx) else None
         s = deck.add("図・表", t, covers=covers, detail=detail, note="・".join(x for x in (note, taxed) if x), source=source)
         sub = [rows[i] for i in idx]
-        table(s, MARGIN, BODY_TOP + Inches(0.3), W - 2 * MARGIN, COST_COLS, sub, COST_W, COST_A,
+        table(s, MARGIN, BODY_TOP + Inches(0.3), W - 2 * MARGIN, cost_cols(costs), sub, COST_W, COST_A,
               strong_rows=[idx.index(i) for i in strong if i in idx], emph={(idx.index(r), c) for r, c in emph if r in idx})
         if str(assumptions.get("status", "")) == "仮" or any(str(c.get("status")) == "仮" for c in costs):
             draft_tag(s, BODY_TOP + Inches(0.02))   # 表の上の隙間（0.3in）に置く。冒頭の文と重ねない
@@ -8043,12 +8050,12 @@ def r_estimate_internal(deck, root, sec):
                     [2, 2, 2, 3.4, 2.2], ["l", "r", "r", "l", "l"], detail=det, source=src)
     elif part == "by_phase":
         tot = res["amount"] or 0
-        rows = [[k, EST.d1(v["days"]), EST.mm(v["days"], dpm_), EST.sen(v["amount"]), f"{v['amount'] / tot * 100:.1f}%" if tot else "—"]
+        rows = [[k, EST.d1(v["days"]), EST.mm(v["days"], dpm_), EST.sen(v["amount"]), f"{v['amount'] / tot * 100:.1f}" if tot else "—"]
                 for k, v in res["by_phase"].items()]
-        rows.append(["合計（税抜）", EST.d1(res["days"]), EST.mm(res["days"], dpm_), EST.sen(tot), "100%" if tot else "—"])
+        rows.append(["合計（税抜）", EST.d1(res["days"]), EST.mm(res["days"], dpm_), EST.sen(tot), "100" if tot else "—"])
         big = max(res["by_phase"].items(), key=lambda kv: kv[1]["amount"]) if res["by_phase"] else ("—", {"amount": 0})
         paged_table(deck, f"工程ごとの工数と金額（算出）: 最も大きいのは「{big[0]}」の {EST.sen_yen(big[1]['amount'])}",
-                    ["工程", "工数（人日）", mh, "金額（千円・税抜）", "構成比"], rows, [3.6, 1.6, 2, 2.4, 1.2], ["l", "r", "r", "r", "r"],
+                    ["工程", "工数（人日）", mh, "金額（千円・税抜）", "構成比（%）"], rows, [3.6, 1.6, 2, 2.4, 1.2], ["l", "r", "r", "r", "r"],
                     detail=det, source=src)
     elif part == "by_role":
         rpd = EST.rate_per_day(e)
@@ -8083,14 +8090,14 @@ def r_estimate_internal(deck, root, sec):
             s = deck.add("本文", "利益率と提示額の目安: まだ置いていない", covers=sec.get("covers"), detail=det, source=src)
             body_text(s, ["見積の原本の社内の節 pricing に利益率の想定（margin_rate）と原価の割合（cost_ratio）を書くと、ここに原価・提示額の目安・今の金額との差を出す"])
             return
-        rows = [[r["item"], EST.sen(r["amount"]) if r["amount"] is not None else "—", r["value"] or "—", r["note"]] for r in pr]
+        rows = [[r["item"], EST.sen(r["amount"]) if r["amount"] is not None else "—", r["value"].rstrip("%") or "—", r["note"]] for r in pr]
         amount = {r["item"]: r["amount"] for r in pr}
         base, cost, add = (amount.get(k) for k in ("今の開発の金額（客先向け）", "原価", "予備費・リスクの積み"))
         exact = "。".join(x for x in (EST.exact_note([(r["item"], r["amount"]) for r in pr]),
                                      EST.sum_note([([cost, add, amount.get("今の金額での利益")], base)])) if x)
         gap_ = next((r["amount"] for r in pr if r["item"].startswith("差")), 0) or 0
         paged_table(deck, "利益率と提示額の目安: " + ("今の金額では想定の利益率に届かない" if gap_ > 0 else "今の金額で想定の利益率に届く"),
-                    ["項目", "金額（千円・税抜）", "率", "求め方"], rows, [3.2, 2.2, 1.2, 5.4], ["l", "r", "r", "l"], detail=det, source=src,
+                    ["項目", "金額（千円・税抜）", "率（%）", "求め方"], rows, [3.2, 2.2, 1.2, 5.4], ["l", "r", "r", "l"], detail=det, source=src,
                     note="・".join(x for x in ("客先向けの金額（PJ 計画書）は変えない。差は社内で値付けを決めるための目安", exact) if x))
     elif part == "gap":
         rows = []

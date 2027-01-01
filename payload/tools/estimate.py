@@ -474,12 +474,21 @@ def price_in_sen(rows: list) -> bool:
     return bool(priced) and all(c.get("currency") != "USD" and num(c["unit_price"]) % 1000 == 0 for c in priced)
 
 
-def costs_shown(rows: list) -> list:
-    """客先向けの費用の一覧（汎用の表）。金額は千円の数、単価は price_in_sen が決める。列の名前で単位が分かるように項目を言い換える。
-    見積の費用の行（amount・unit_price）と、インフラ設計の月額の文（monthly）の両方を受ける。"""
-    usd = any(isinstance(c, dict) and c.get("currency") == "USD" for c in rows or [])   # ドルの行がある表は、升に単位を書く
+def column_unit(rows: list, key: str) -> str | None:
+    """費用の表の列（key: unit_price・amount）の単位。数の升の全部が同じ単位なら列名に書く。行でドルと円に分かれれば None。"""
+    usd = {c.get("currency") == "USD" for c in rows or [] if isinstance(c, dict) and num(c.get(key)) is not None}
+    if len(usd) > 1:
+        return None
+    if usd == {True}:
+        return "USD"
+    return "千円" if key == "amount" or price_in_sen(rows) else "円"
 
-    short = price_in_sen(rows)
+
+def costs_shown(rows: list) -> list:
+    """客先向けの費用の一覧（汎用の表）。数の升の全部が同じ単位の列は、単位を列名に書いて升は数だけ（column_unit。列の名前を言い換える）。
+    行でドルと円に分かれる列だけ、升に単位を書く。見積の費用の行（amount・unit_price）と、インフラ設計の月額の文（monthly）の両方を受ける。"""
+    units = {k: column_unit(rows, k) for k in ("unit_price", "amount")}
+    names = {"千円": "sen", "円": "yen", "USD": "usd"}
     months = [c["monthly"] for c in rows or [] if isinstance(c, dict) and "monthly" in c]
     in_sen, cells, _ = monthly_column(months, [""] * len(months))
     cells = iter(cells)
@@ -489,15 +498,11 @@ def costs_shown(rows: list) -> list:
             return c
         out = {}
         for k, v in c.items():
-            if k == "unit_price" and short:
-                out["unit_price_sen"] = v if num(v) is None else sen(num(v))
-            elif k == "unit_price" and not usd:
-                out["unit_price_yen"] = v
-            elif k == "amount" and not usd:
-                out["amount_sen"] = v if num(v) is None else sen(num(v))
+            if k in units and units[k]:
+                out[f"{k}_{names[units[k]]}"] = sen(num(v)) if units[k] == "千円" and num(v) is not None else v
             elif k == "amount" and c.get("currency") != "USD" and num(v) is not None:
                 out[k] = sen_yen(num(v))
-            elif k in ("amount", "unit_price") and num(v) is not None:   # ドルが混ざる表は、列の全部の升に単位を書く
+            elif k in units and num(v) is not None:   # ドルと円に分かれる列は、升に単位を書く
                 out[k] = f"{v:,} {'USD' if c.get('currency') == 'USD' else '円'}"
             elif k == "monthly":
                 out["monthly_sen" if in_sen else "monthly"] = next(cells)
@@ -1251,11 +1256,11 @@ def customer_parts(key: str, val, est: dict, plan: dict | None = None) -> list[t
     else:
         out.append(("p", f"開発の金額は {sen_yen(tot, '税抜')}である。工程ごとの金額を下の表に示す。"
                          + (f"金額が未定の作業が {tbd} 件あり、合計に含めていない。" if tbd else "")))
-        t_rows = [[r["name"], sen(r["amount"]), f"{r['tbd']} 件" if r["tbd"] else "—"] for r in rows]
-        t_rows += [["合計（税抜）", sen(tot), f"{tbd} 件" if tbd else "—"],
+        t_rows = [[r["name"], sen(r["amount"]), str(r["tbd"]) if r["tbd"] else "—"] for r in rows]
+        t_rows += [["合計（税抜）", sen(tot), str(tbd) if tbd else "—"],
                    [f"消費税（{tax * 100:g}%）", sen(tot * tax), ""],
                    ["合計（税込）", sen(tot * (1 + tax)), ""]]
-        out.append(("table", ["工程", "金額（千円）", "金額が未定の作業"], t_rows))   # 税込の行があるので、列名に税抜と書かない
+        out.append(("table", ["工程", "金額（千円）", "金額が未定の作業（件）"], t_rows))   # 税込の行があるので、列名に税抜と書かない
         note = "。".join(x for x in (tax_note(tot * tax, tot * (1 + tax)),
                                     sum_note([([r["amount"] for r in rows], tot), ([tot, tot * tax], tot * (1 + tax))])) if x)
         if note:

@@ -1244,9 +1244,9 @@ def decision_summary_parts(dec: dict | None) -> list[tuple]:
     areas = "・".join(f"{a} {n} 件" for a, n in s["areas"])
     out = [("lead", f"決めたことは {s['total']} 件（{areas}）。ここは要約で、全件の一覧（決めた日・決めた人・根拠・影響する ID）は"
                     f"決定の記録（{DECISION_DOC}）の Excel を参照する。下の表は影響の広い順に {len(s['top'])} 件"),
-           ("table", [a for a, _ in s["areas"]], [[f"{n} 件" for _, n in s["areas"]]]),   # 分野ごとの件数（横に 1 行）
-           ("table", ["決めたこと", "決めた日", "分野", "影響する数", "ID"],
-            [[r.get("label") or first_sentence(r.get("decision")), r.get("decided_on"), r["_area"], f"{r['_n']} 件", r.get("id")]
+           ("table", [f"{a}（件）" for a, _ in s["areas"]], [[str(n) for _, n in s["areas"]]]),   # 分野ごとの件数（横に 1 行）
+           ("table", ["決めたこと", "決めた日", "分野", "影響する数（件）", "ID"],
+            [[r.get("label") or first_sentence(r.get("decision")), r.get("decided_on"), r["_area"], str(r["_n"]), r.get("id")]
              for r in s["top"]])]
     notes = []
     if s["guessed"]:

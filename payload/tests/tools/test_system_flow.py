@@ -955,6 +955,24 @@ def test_スライドの分けた枚は_番号と業務の名前を題にし_文
         assert abs((min(q[1] for q in k) - x0) / 12700 - want) < 4, (min(q[1] for q in k) - x0) / 12700
 
 
+def test_印の種類が多い分けた枚の凡例は_文の長さでなく決まった幅の右に置く(tmp_path, monkeypatch):
+    monkeypatch.setattr(sf, "O_LEGEND", [(k, t + "の印の説明文1") for k, t in sf.O_LEGEND])   # 凡例が長く、間を詰めないと入らない
+    d = _large()
+    figs = [s for s in Presentation(_deck_of(tmp_path, d)).slides if any(x.name.startswith("システム化業務フロー:") for x in s.shapes)]
+    assert len(figs) > 1
+    d = {**d, "data-model": yaml.safe_load(FILES["docs/01-requirements/03-system/data-model.yaml"])}
+    dg.set_people(d)
+    tight = []
+    at = lambda p, w: [x for x, _ in sf.legend_right(p["legend"], p["right"], w)["items"]]   # noqa: E731
+    for s, p in zip(figs, sf.layout(sf.overview_model(d, sf.Refs(d, "req")), sf.OVERVIEW_H)):
+        want = at(p, sf.O_LEAD_W + 4)
+        tight.append(want[0] - at(p, 0)[0] > 8)
+        marks = sorted(x.left for x in s.shapes if x.name.startswith("凡例:") and x.has_text_frame and x.text_frame.text.strip())
+        gaps = [(b - a) / 12700 for a, b in zip(marks, marks[1:])]
+        assert gaps == pytest.approx([b - a for a, b in zip(want, want[1:])], abs=1.0)
+    assert any(tight)   # 間を詰めた枚がある（無ければ、この試験は何も見ていない）
+
+
 def test_全体の図の凡例は上部の文の右に1行で置く():
     d = data()
     dg.set_people(d)

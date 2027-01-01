@@ -1262,7 +1262,10 @@ class _Story:
                 return set(), f"「{GONE}」は、ほかの値と並べない"
             if not why and (GONE in to or key == "stones"):
                 return set(), f"「{GONE}」とした理由（why）が無い" if GONE in to else "理由（why）が無い"
-            old = self.layers[max(j for j, x in enumerate(self.layers[:i]) if k in x[key])]
+            last = max(j for j, x in enumerate(self.layers[:i]) if k in x[key])
+            old = self.layers[last]
+            if past := [v for v in to if v != GONE and any((u := b["ids"].get(v, v) if key == "order" else v) in x[key] for x in self.layers[:i]) and not any(u in x[key] for x in self.layers[last + 1:i + 1])]:
+                return set(), f"「{past[0]}」は、この{'フェーズ' if key == 'order' else '区切り'}が無くなったときには、もう無い"
             if key == "stones" and (had := [v for v in to if v in old[key]]):
                 return set(), f"「{had[0]}」は、前の版からある区切りである（行き先に書けるのは、この版で足した区切りだけ。前からある区切りにまとめたのなら「{GONE}」とし、why にそう書く）"
             gone = gone or to == [GONE]

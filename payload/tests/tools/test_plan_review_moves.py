@@ -102,6 +102,18 @@ def test_少しずつ延ばして版を重ねても_始めの計画からの遅�
     assert "始めの計画（第 1 版）からの遅れは 45 営業日" in PR._plan(one, PH, got, D("2027-07-30"))[0][2]
 
 
+def test_始めの計画の作業に確かめられない物があれば_遅れの日数に添える(one):
+    note = "（始めの計画の作業に、確かめられない物がある）"
+    edit(one, C.PLAN, lambda p: p["wbs"]["items"][2].update(end="2027-09-03"))
+    assert version(one, "2027-06-04", why="設計が延びた") == [0, 0]
+    got = results(one, D("2027-06-07"))
+    assert "始めの計画（第 1 版）からの遅れは" in got["予定と実績"][1] and note not in got["予定と実績"][1]
+    edit(one, C.PLAN, lambda p: p["wbs"]["items"].pop(1))                 # 第 1 版にあった「要件 2」を消して、第 3 版を承認する
+    assert version(one, "2027-06-08", "3", why="要件 1 にまとめた") == [0, 0]
+    got = results(one, D("2027-06-09"))
+    assert note in got["予定と実績"][1] and note in PR._plan(one, PH, got, D("2027-06-09"))[0][2]
+
+
 def test_名前を直して結んだ作業は_版の差でも消えたことにしない(one):
     edit(one, C.PLAN, lambda p: p["wbs"]["items"][1].update(deliverable="要件の決め 2"))
     rows = PV.judge(one, D("2027-06-04"))

@@ -615,11 +615,12 @@ def compare(a: dict, b: dict, r: dict | None = None, over: frozenset | set = fro
     for _, x, y in _pairs(a.get("risks") or [], b.get("risks") or [], "id"):
         both = bool(x and y) and x["impact"] != y["impact"]
         same = bool(x and y) and not both and x["likelihood"] == y["likelihood"]
-        if same and x["response"] == y["response"] and x["text"] == y["text"]:
+        said = bool(x and y) and x["text"] != y["text"]
+        if same and x["response"] == y["response"] and not said:
             continue
         lost = bool(x) and not y and x["id"] not in (b.get("closed") or [])
-        weak = lost or bool(x and y) and (any(LEVELS.get(y[k], 0) < LEVELS.get(x[k], 0) for k in ("impact", "likelihood")) or bool(x["response"]) and not y["response"])
-        how = ("手当てを変える。" if same and x["response"] != y["response"] else "言い方を変える。" if same else "") + (y.get("response", "") or "—")
+        weak = lost or said or bool(x and y) and (any(LEVELS.get(y[k], 0) < LEVELS.get(x[k], 0) for k in ("impact", "likelihood")) or bool(x["response"]) and not y["response"])
+        how = ("手当てを変える。" if same and x["response"] != y["response"] else "") + (f"文を書き替える（前は「{x['text']}」）。" if said else "") + (y.get("response", "") or "—")
         text = (y or x)["text"]
         out["リスク"].append(_Line([text, _risk_cell(x, both) if x else "（無い）", _risk_cell(y, both) if y else "（一覧から消えた）" if lost else "（終わった）",
                                  how + (f"。理由: {w}" if (w := notes["リスク"].get(text)) else "")], weak=weak))
@@ -816,6 +817,11 @@ def _before(root: pathlib.Path, r: dict) -> dict:
     if not _s(r.get("version")):
         return {}
     return next((x for x in reversed(_bases(root)) if int(x["version"]) < int(r["version"])), {})
+
+
+def _is_first(root: pathlib.Path, r: dict) -> bool:
+    """始めの計画の見直しか。きっかけの欄だけでは決めない（後の版のきっかけを書き替えて、差と理由を抜けないようにする）。"""
+    return r.get("trigger") == FIRST and not _before(root, r)
 
 
 def diff_of(root: pathlib.Path, rid: str) -> dict[str, list[list[str]]]:
@@ -1773,7 +1779,9 @@ def _check_rows(root: pathlib.Path) -> list[tuple[str, str]]:
                 out.append(("PV1", f"{at}: {lab}「{_s(v)}」は選べる値（{'・'.join(x for x in values if x)}）に無い"
                                    + ("。断られた案・やめる案は withdraw で取り下げる" if lab == "結果" else "")))
         lack = [] if _s(r.get("reason")) else ["見直した理由"]
-        if r.get("result") == CHANGE and r.get("trigger") != FIRST:
+        if r.get("trigger") == FIRST and not _is_first(root, r):
+            out.append(("PV1", f"{at}: きっかけの「{FIRST}」は第 1 版だけに書く（見直しのきっかけは {'・'.join(TRIGGERS)} から選ぶ）"))
+        if r.get("result") == CHANGE and not _is_first(root, r):
             lack += [] if _rows(r, "alternatives") else ["ほかの案"]
             lack += [f"{p}の「{x}」の差の理由" for p, x in sum(unexplained(root, _s(r.get("id"))), [])]
         if lack:
@@ -2268,7 +2276,7 @@ def approve(root: pathlib.Path, rid: str, side: str, by: str, on: str) -> int:
             return _no(f"approve: もう片方の承認の後に、足した作業の元（見直し {rid} の added）か、無くなったフェーズ・区切り・手順の行き先（{PHASES_TO}・{STONES_TO}・{STEPS_TO}）が書き換わっている。履歴から戻すか、{_again(r)}")
         if bad := unsourced(root, rid):   # どのフェーズの残りかが分からないまま、承認させない
             return _no(f"approve: {'。'.join(bad)}")
-        if lack := unexplained(root, rid)[0] if r.get("trigger") != FIRST else []:   # 無くなった・弱くなった物を、知らないまま承認させない
+        if lack := unexplained(root, rid)[0] if not _is_first(root, r) else []:   # 無くなった・弱くなった物を、知らないまま承認させない
             return _no(f"approve: 承認した計画からの動き（{'・'.join(f'{p}の「{x}」' for p, x in lack)}）の理由が無い。見直し {rid} の notes に、part: 節・item: 「」の中の名前・why: 理由を書いてから承認を受ける")
         old = _before(root, r)
         if old and _date(on) < max(d for s_, _ in CL.APPROVALS if (d := _date(old.get(f"approved_{s_}_on")))):
@@ -2463,14 +2471,14 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", d["name"]), ("版", ver), ("更新日", today)], about, "")
     listed = []
     for r in rows:
-        keep, first = r.get("result") == KEEP, r.get("trigger") == FIRST
+        keep, first = r.get("result") == KEEP, _is_first(root, r)
         moved = f"{_s(r.get('withdrawn_on'))} に取り下げた（{_s(r.get('withdrawn_reason'))}）" if withdrawn(r) else f"{KEEP}（{_s(r.get('reason'))}）" if keep else "始めの計画" if first else "・".join(changed_parts(root, _s(r.get("id")))) or SAME
         listed.append(["—" if keep else f"第 {r.get('version')} 版", FIRST if first else _cause(root, r), moved,
                        _s(r.get("approved_vendor_on")), _s(r.get("approved_client_on")), state(r)])
     bk.table(parts["1"]["name"], parts["1"]["lead"], LIST_COLS, listed)
     out = []
     for r in rows:
-        if r.get("result") == KEEP or r.get("trigger") == FIRST or not _s(r.get("version")) or withdrawn(r):   # 取り下げた案の写しは原本に残る
+        if r.get("result") == KEEP or _is_first(root, r) or not _s(r.get("version")) or withdrawn(r):   # 取り下げた案の写しは原本に残る
             continue
         title = f"第 {r['version']} 版の差"
         ws = anchor_sheet.add_table(bk, title, parts["2"]["lead"].replace("この版", f"第 {r['version']} 版"), f"{d['name']} 第 {r['version']} 版", _groups(root, r),

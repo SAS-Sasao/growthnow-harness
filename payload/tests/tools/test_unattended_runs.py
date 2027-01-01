@@ -31,7 +31,7 @@ STOPPED = {
         "awk 'BEGIN{system(\"src/x\")}'", "awk -f src/x.awk a", "awk '{print | \"sh\"}' a", "sed '1e src/x' a", "sed -f src/x.sed a",
         "sort --compress-program=src/x a", "git bisect run src/x", "git rebase -x src/x origin/main", "git submodule foreach src/x",
         "git -c core.pager=src/x log", "git -c alias.z='!src/x' z", "git z", "GIT_EXTERNAL_DIFF=src/x git diff", "PAGER=src/x git log",
-        "BASH_ENV=src/x.sh bash tools/ci_apt.sh fonts", "trap 'src/x' EXIT", "alias ls=src/x",
+        "BASH_ENV=src/x.sh bash tools/ci_apt.sh fonts", "trap 'src/x' EXIT", "bash --rcfile src/x.sh -ic ls", "bash -euo pipefail src/x.sh", "git config core.pager src/x", "alias ls=src/x",
     ],
     "docker の、置いた物を見せる形": [
         "docker run -v $PWD:/w node:24 node /w/src/x.js", "docker run --rm some-image", "docker build -f src/Dockerfile .",
@@ -44,7 +44,7 @@ PASSED = {
         "uv run python tools/spec_check.py --build", "uv run tools/spec_check.py", "uv run pytest -q tests/unit", "python3 tools/spec_check.py",
         "bash tools/ci_apt.sh fonts", "uv sync --frozen", "uv lock --check", "uv run playwright install chromium", "uv run --frozen pytest -q",
         "timeout 600 uv run pytest -q tests/unit 2>&1 | tail -3", ".venv/bin/python tools/spec_check.py",
-        "PGHOST=127.0.0.1 PGPORT=5432 uv run pytest -q tests/unit", "bash docker/e2e-up.sh",
+        "PGHOST=127.0.0.1 PGPORT=5432 uv run pytest -q tests/unit", "bash docker/e2e-up.sh", "bash -eu docker/up.sh",
     ],
     "npm の決まった名前": [
         "cd src/web && npm ci", "cd src/web && npm ci --no-audit --no-fund", "npm --prefix src/web run typecheck", "npm --prefix src/web run build",
@@ -61,13 +61,13 @@ PASSED = {
     "シェルの文": [
         "for f in a b; do echo $f; done", "if [ -f a ]; then cat a; else echo none; fi", "while read -r x; do echo \"$x\"; done < a",
         "f() { grep -c x \"$1\"; }; f docs/a.md", "set -euo pipefail; n=$(ls | wc -l); echo \"$n\"", "[[ -n $x ]] && echo y", "echo $((1 + 2)) # node src/x.js",
-        "bash -n src/x.sh", "bash -c 'git status; ls'", "sleep 1 & wait", "true && test -d src || echo 'node src/x.js'",
+        "bash -n src/x.sh", "bash -c 'git status; ls'", "sleep 1 & wait", "trap 'echo done' EXIT; trap - EXIT", "true && test -d src || echo 'node src/x.js'",
         "cat > .claude/state/tmp/a.md <<'EOF'\nnode src/x.js\nIt's a \"test\" $(node src/x.js)\nEOF",
         "git commit -m \"$(cat <<'EOF'\nfeat: 緑 UT-001\n\nnode の版を書いた\nEOF\n)\"",
     ],
     "git と gh": [
         "git -c core.quotepath=false status --short", "git log --oneline -3", "git rebase origin/main", "git stash list", "git worktree list",
-        "git grep -n x", "GIT_PAGER=cat git log -1", "git bisect log", "git submodule status", "gh pr list",
+        "git grep -n x", "GIT_PAGER=cat git log -1", "git config user.name", "git config --get remote.origin.url", "git bisect log", "git submodule status", "gh pr list",
         "GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.invalid git commit -m x",
     ],
     "docker compose": [

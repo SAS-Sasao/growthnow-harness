@@ -2,7 +2,11 @@
 分類: 足した
 版: minor
 ---
-相手とつなげない時期も外部結合を回せるよう、外部 IF の原本（interfaces.yaml）から相手の模擬を作る `tools/partner_mock.py`（`plan`・`write`）を足した。ファイルの相手は SFTP の置き場と見本のファイル、API の相手は WireMock の対応、遅延と切断は Toxiproxy（版は固定。Docker で動く）。`EXTERNAL_IF_MODE=mock` で模擬の相手に回す。外部結合のパターンに回した相手と結果（`ran`）と本物では回さない理由（`mock_only`）を書き、`level_cover.py --counts` と外部結合テスト成績書が「模擬で済んだ」「本物でまだ」の数を出す。模擬で確かめられること・確かめられないことは schemas.md の「相手の模擬」（方法の台帳 MT-TS-16）
+相手とつなげない時期も外部結合を回せるよう、外部 IF の原本（interfaces.yaml）から相手の模擬（SFTP の置き場と見本のファイル・WireMock の対応・Toxiproxy の口）を作る `tools/partner_mock.py` を足した。`EXTERNAL_IF_MODE=mock` で模擬の相手に回す。模擬で合格しても「未実施」のまま数え、その内訳を出す
 
-- 使う道具（WireMock 3.13.3・Toxiproxy 2.13.0・atmoz/sftp）は版と digest で固定し、ライセンスと最後の更新を手引きの表に持つ。atmoz/sftp は 2024-09 から 2026-12 まで更新が止まっていたので、代わりの候補（SFTPGo・linuxserver/openssh-server）と比べた理由を書いた
-- **同期した案件への影響**: 外部結合テストの原本に `ran`・`mock_only` を書いていない案件は、数の表が 0 になるだけで、検査は増えない。`EXTERNAL_IF_MODE=mock` を付けなければ、`tests/external` は今までどおり理由つきで飛ぶ
+- 原本に無い値（文字コード・件数の上限・パスなど）は仮の値を置き、「仮に置いた値 N 件」と外部 IF ごとの中身を、道具の出力と README に出す
+- `level_cover.py --counts` と外部結合テスト仕様書の注記に、未実施の内訳（模擬で合格・模擬で不合格・模擬でもまだ・模擬だけと決めた）を足した。本物の相手では回さないと決めたパターンは `mock_only` に理由を書く。未実施の数からは引かない
+- pytest の終わりの要約と CI の要約に、模擬の相手で回した本数と「本物の相手では未実施のまま」を出す
+- 使う像（WireMock 3.13.3・Toxiproxy 2.13.0・atmoz/sftp）は digest で固定し、ライセンスと最後の更新を手引きの表に持つ。合言葉が固定なので、この PC からだけつながる
+- 模擬で確かめられること・確かめられないことは schemas.md の「相手の模擬」（方法の台帳 MT-TS-16）
+- **同期した案件への影響**: `ran` に `with: 本物` の記録があり、通す外部 IF の環境（`partners` の `environment`）が `相手の検証環境`・`本番の相手` でないパターンは、済みから「記録の不足」に変わり、エラー（LV2）になる。環境を回した所に直すか、`with` を直す。模擬の記録も `mock_only` も無い案件の数と表は変わらない

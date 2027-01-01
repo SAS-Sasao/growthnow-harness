@@ -1026,7 +1026,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">WireMock のドキュメント（Simulating Faults・Docker）（WireMock の Simulating Faults・Docker、Prism の README と応答の作り方、Pact の向き不向き、Toxiproxy の README、atmoz/sftp の README（◎））</div></td>
 <td><div class="cw xl"><span class="s">a. 相手の応答を模擬で返し、遅延（fixedDelayMilliseconds）と接続の異常（CONNECTION_RESET_BY_PEER など）を起こして、こちらの扱いを確かめる。</span><span class="s">/ b. 遅延・時間切れ・切断は、相手との間に置く代理（Toxiproxy の latency・timeout・reset_peer）で、決めた値だけ起こす。</span><span class="s">/ c. ファイルで受け渡す相手は、SFTP の置き場を Docker で立て、見本のファイル（正常・形の誤り・文字コードの崩れ・0 件・上限を超える件数・二重）を置く。</span><span class="s">/ d. 模擬で通っても本物の相手で確かめたことにはしない。</span><span class="s">回した相手（模擬・本物）を記録し、本物の相手でまだの数を隠さず出す。</span></div></td>
 <td>当てた（4/4）</td>
-<td><div class="cw xl">LV2・tests/tools/test_partner_mock.py::test_API_の相手は_WireMock_の対応で正常_遅延_接続断_N_回失敗の後の成功を返す・tests/tools/test_partner_mock.py::test_compose_は版を固定し_模擬と遅延の道具を_IF_ごとに起こせる・tests/tools/test_partner_mock.py::test_受ける_IF_の見本のファイル_正常は読め_文字コードの崩れは読めず_二重は同じ中身</div></td>
+<td><div class="cw xl">LV2・tests/tools/test_partner_mock.py::test_API_の相手は_WireMock_の対応で正常_遅延_接続断_N_回失敗の後の成功を返す・tests/tools/test_partner_mock.py::test_compose_は版を固定し_模擬と遅延の道具を_IF_ごとに起こせる・tests/tools/test_partner_mock.py::test_受ける_IF_の見本のファイル_正常は読め_文字コードの崩れは読めず_二重は同じ中身・tests/tools/test_partner_mock.py::test_済みになるのは_通す外部_IF_が全部本物の環境で_本物の合格の記録があるときだけ</div></td>
 <td><a href="#mt-ts-16">10 本・書き手 10</a></td>
 <td>—</td>
 </tr>

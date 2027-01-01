@@ -6126,6 +6126,8 @@ methods:
     - kind: check
       ref: LV2
       sample: tests/tools/test_partner_mock.py::test_回した記録の相手と結果は決めた語だけ_模擬だけの理由が無いと警告
+    - kind: test
+      ref: tests/tools/test_partner_mock.py::test_済みになるのは_通す外部_IF_が全部本物の環境で_本物の合格の記録があるときだけ
   practice:
     text: 現場では、開発中に自由に呼べない外部の API を WireMock の JSON の対応で模擬し、応答の時間を延ばして時間切れも試す。外部 API の仕様が決まった時点で模擬を作り始める。OpenAPI がある相手は Prism で定義から模擬を立て、Prefer の頭で返すコードや見本を選ぶ。遅延・切断は Toxiproxy をプロキシに挟んで起こし、確かめるのはネットワークそのものでなく、画面・API・データにどう残るか。ファイルの相手は atmoz/sftp の置き場を docker-compose で立てる。Pact は 2 チーム以上の独立した開発などの条件がそろうときに入れ、相手を巻き込むことが壁になる。失敗の例は、サービス間の模擬を手書きしていて本番に出した後に決済だけ壊れたこと
     source: []
@@ -6178,11 +6180,11 @@ methods:
     ref: level_cover.py#run_states
   - kind: agent
     ref: test-designer
-  gap: 外部 IF の原本から模擬（SFTP の置き場と見本・WireMock の対応・Toxiproxy の口）を作る道具、回した相手の記録（ran の with 模擬・本物）と本物でまだの数、模擬で確かめられること・確かめられないことの表を入れた。Prism と Pact は当てていない（Prism は案件に OpenAPI があるときの代わりとして手引きに書くだけ。遅延と接続断の機能は未確認。Pact は公式の文書が「相手のチームも Pact を使わない API・公開の API には向かない」とし、外部結合の相手は別の会社なので既定にしない）。WireMock の状態を持つ対応（Stateful Behaviour）の頁は読んでいない（実際に動かして再送の 503→503→200 を確かめた）
+  gap: 外部 IF の原本から模擬（SFTP の置き場と見本・WireMock の対応・Toxiproxy の口）を作る道具、回した相手の記録（ran の with 模擬・本物）と本物でまだの数・その内訳、原本に無い値を仮と出す表、模擬で確かめられること・確かめられないことの表を入れた。Prism と Pact は当てていない（Prism は案件に OpenAPI があるときの代わりとして手引きに書くだけ。遅延と接続断の機能は未確認。Pact は公式の文書が「相手のチームも Pact を使わない API・公開の API には向かない」とし、外部結合の相手は別の会社なので既定にしない）。WireMock の状態を持つ対応（Stateful Behaviour）の頁は読んでいない（実際に動かして再送の 503→503→200 を確かめた）
   plan: 済（この版で入れた）。OpenAPI を持つ相手から Prism の設定を作るのは未（案件に OpenAPI のある相手が出てから）
-  check_plan: LV2 が外部結合のパターンの回した相手と結果の語の誤りをエラー、模擬だけの理由の空を警告、回し始めたら本物でまだの数を知らせる。level_cover --counts と外部結合テスト成績書に模擬・本物の数
+  check_plan: LV2 が、回した相手と結果の語の誤りと、環境が本物でない外部 IF の本物の記録をエラー、模擬だけの理由の不足を警告、回し始めたら本物でまだの数を知らせる。level_cover --counts と外部結合テスト仕様書の注記に、未実施の内訳（模擬で合格など）と仮の値のある数
   backlog: []
-  reviewed_on: 2026-12-25
+  reviewed_on: 2027-01-02
 - id: MT-RV-01
   domain: RV
   name: レビューの種類と手順

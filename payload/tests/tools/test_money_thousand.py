@@ -639,7 +639,9 @@ def _quoted_costs(amount, unit_price):
 
 
 def _listed(costs):
-    return _html_table(R.body_html("docs/01-requirements/04-plan/estimate.yaml", {"costs": copy.deepcopy(costs)}))
+    """HTML の費用の一覧の表。欄が多いと残りは開く行に回るので、金額の欄だけにして表の列で確かめる。"""
+    rows = [{k: r[k] for k in ("id", "item", "kind", "unit_price", "quantity", "amount")} for r in costs]
+    return _html_table(R.body_html("docs/01-requirements/04-plan/estimate.yaml", {"costs": rows}))
 
 
 @pytest.mark.parametrize("amount, price", [("180000", "90000"), ("¥180,000", "￥90,000"), ("180,000 円", "9万円"), ("１８００００", "90,000円")])

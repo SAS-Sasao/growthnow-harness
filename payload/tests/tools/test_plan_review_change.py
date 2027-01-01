@@ -44,9 +44,9 @@ def _over():
 
 @pytest.fixture
 def one(tmp_path):
-    """要件定義の作業を 1 件、計画から消した案件。"""
+    """要件定義の作業 2 件のうち、1 件を終え、1 件を計画から消した案件。"""
     root = C.make(tmp_path)
-    edit(root, C.PLAN, lambda p: p["wbs"]["items"].pop(1))
+    edit(root, C.PLAN, lambda p: p["wbs"]["items"].pop(1) and p["wbs"]["items"][0].update(status="完了", actual_start="2027-03-08", actual_end="2027-04-02"))
     return root
 
 

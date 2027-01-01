@@ -17,6 +17,7 @@ import re
 
 import pytest
 
+import change_record
 import phase_close as PC
 import phase_report as PR
 import plan_review as PV
@@ -72,6 +73,7 @@ def ask(tmp_path_factory):
         m.setattr(PC, "docs_result", lambda *_: (OUT, ""))
         m.setattr(PR.CL, "_names_of", lambda root: {})
         m.setattr(PV.CL, "load", lambda root: [{"id": "CR-001", "decision": "承認"}])
+        m.setattr(change_record, "main_ref", lambda root: None)                            # git の無い案件として読む（1 組ごとに git を呼ばない）
         m.setattr(wbs_sheet, "default_catalog", lambda: {"documents": []})                  # 文書の目録は、作業の数に関わらない
 
         def run(reviews, copies, p, today, i, dropped=(), more=None):

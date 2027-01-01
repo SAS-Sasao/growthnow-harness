@@ -243,7 +243,9 @@ def test_費用の表と総額():
     assert run_y == (18000 + 27000 + 2000 + 18000 + 9000 + 3000 + 50000) * 12 + 360000
     cols, trows, _, _, series = rs.tco_rows(sc["costs"], sc["assumptions"])
     assert cols[1] == "1 年目" and cols[-1] == "5 年の合計"
-    assert trows[-1][-1] == f"{1200000 + 30000000 + run_y * 5:,.0f}"
+    assert rs.TCO_UNIT == "（単位：千円・税抜）" and rs.COST_COLS[5:7] == ["月額（千円）", "年額（千円）"]   # 総額は右上に単位を 1 回
+    assert trows[-1][0] == "合計" and trows[-1][-1] == "40,620"                                          # 升は千円の数だけ
+    assert 1200000 + 30000000 + run_y * 5 == 40_620_000                                                  # 円の計算は変えない
 
 
 def test_Office_が無ければ使えないと返す(monkeypatch):

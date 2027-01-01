@@ -81,6 +81,7 @@ def _measure(ws, groups: list, size: float) -> list[dict]:
     most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
     out = []
     for label, rows in groups:
+        named = DL.text_lines(label, DL.text_width_pt(ws, DL.ANCHOR_WIDTHS[0], ST.excel_pad()), size)
         for i, (kind, cells) in enumerate(rows):
             cut = []
             for c1, c2, texts in cells:
@@ -90,7 +91,7 @@ def _measure(ws, groups: list, size: float) -> list[dict]:
                 cut.append((c1, c2, DB._row_chunks(lines, [DL.text_lines(x, room, size) for x in lines], most)))
             for k in range(max(len(chunks) for _, _, chunks in cut)):
                 got = [(c1, c2, *(chunks[k] if k < len(chunks) else ([], 1))) for c1, c2, chunks in cut]
-                height = DL.row_height_pt(max(n for *_, n in got), size) + (DL.HEAD_PAD_PT - DL.PAD_PT if kind == "head" else 0)
+                height = DL.row_height_pt(max(named, *(n for *_, n in got)), size) + (DL.HEAD_PAD_PT - DL.PAD_PT if kind == "head" else 0)
                 out.append({"label": None if i or k else label, "kind": kind, "height": height,
                             "cells": [(c1, c2, "\n".join(x)) for c1, c2, x, _ in got]})
     return out
@@ -148,7 +149,8 @@ def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
                 ws.row_dimensions[r].height = GAP_PT
                 left -= GAP_PT
                 r += 1
-        top, heads, subs, spans, links = r, [], [], [], []
+        top, heads, subs, spans, links = r, [], [], [], []   # spans: 頁の中で同じ項目が続く行 [始め, 終わり, 項目の始めの頁か]
+        label = None
         for i, page in enumerate(_pages(rows, left - head_pt, room - head_pt)):
             if i:
                 ws.row_breaks.append(Break(id=r - 1))
@@ -160,10 +162,10 @@ def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
             r += 1
             for x in page:
                 if x["label"] is not None or r - 1 == heads[-1]:
-                    spans.append([r, r])
+                    spans.append([r, r, x["label"] is not None])
                 spans[-1][1] = r
-                if x["label"] is not None:
-                    ws.cell(row=r, column=1, value=x["label"])
+                label = x["label"] if x["label"] is not None else label
+                ws.cell(row=r, column=1, value=label)
                 for c1, c2, text in x["cells"]:
                     cell = ws.cell(row=r, column=c1, value=text or None)
                     if cell.data_type == "f":   # 「=」で始まる文を数式にしない
@@ -177,10 +179,12 @@ def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
                 ws.row_dimensions[r].height = x["height"]
                 r += 1
             left -= head_pt + sum(x["height"] for x in page)
-        for a1, a2 in spans:
-            if a2 > a1:
-                ws.merge_cells(start_row=a1, end_row=a2, start_column=1, end_column=1)
-        _dress(ws, top, r - 1, heads, subs, spans, line, soft, Border)
+        _dress(ws, top, r - 1, heads, subs, line, soft, Border)
+        for a1, a2, first in spans:   # 項目の名前は全部の行に書き、2 行目からは薄い字（機能仕様のシートと同じ）
+            ST.excel_repeat_labels(ws, a1, a2, 1)
+            if not first:   # 前の頁からの続きは、頁の頭の行も薄い字
+                c = ws.cell(row=a1, column=1)
+                c.font = Font(name=c.font.name, sz=c.font.sz, bold=False, color=ST.repeat_color())
         for at, link in links:
             c = ws.cell(row=at, column=2)
             if link.target:
@@ -188,7 +192,7 @@ def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
                 c.font = Font(name=c.font.name, sz=c.font.sz, color=ST.color("indigo"), underline="single")
 
 
-def _dress(ws, top: int, last: int, heads: list, subs: list, spans: list, line, soft, border) -> None:
+def _dress(ws, top: int, last: int, heads: list, subs: list, line, soft, border) -> None:
     """1 機能の表の体裁: 線は style.yaml の種類 anchor。中の表の見出しの行は、上と左に枠と同じ色の線を引く。"""
     import copy
 
@@ -207,5 +211,3 @@ def _dress(ws, top: int, last: int, heads: list, subs: list, spans: list, line, 
                 cell.border = border(left=box.left, right=box.right, top=box.top, bottom=box.bottom if r + 1 in subs and c == 1 else line)
             cell.alignment = Alignment(wrap_text=True, vertical="center" if r in heads or (r in subs and c > 1) else "top",
                                        horizontal="center" if number else "left", indent=0 if number else pad)
-    for a, b in spans:   # openpyxl は読むときに結合の左上の線を端のセルへ写すので、下の線は最後の行と同じにしておく
-        ws.cell(row=a, column=1).border = copy.copy(ws.cell(row=b, column=1).border)

@@ -55,6 +55,7 @@ import infra_docs
 import import_base as IB
 import inquiries as INQ
 import line_breaks as LB
+import origins
 import people
 import kickoff
 import pj_manage
@@ -138,7 +139,7 @@ LABELS = {
     "device": "端末", "env": "環境", "environments": "環境", "flow": "手順の流れ", "functions": "載る機能", "grade": "グレード",
     "level": "レベル", "means": "手段", "next_process": "次の業務", "outcome": "結果", "outcomes": "結果", "per_month": "月額",
     "phases": "業務の区分", "premises": "前提", "quantity": "数量", "result": "結果", "summary": "記載概要", "type": "種類",
-    "unit_price": "単価", "unit_price_yen_per_month": "月の単価（円）", "users": "使う人", "years": "年数",
+    "unit_price": "単価", "unit_price_yen": "単価（円）", "unit_price_sen": "単価（千円）", "unit_price_usd": "単価（USD）", "amount_usd": "金額（USD）", "amount_sen": "金額（千円）", "monthly_sen": "月額（千円）", "unit_price_yen_per_month": "月の単価（円）", "users": "使う人", "years": "年数",
     "master_schedule": "大日程", "detail": "詳細", "people": "人", "numbers": "数", "values": "値", "list": "一覧",
     "map": "対応", "documents": "文書", "doc": "文書", "part": "章", "parts": "章", "key": "鍵", "keys": "鍵",
     "places": "拠点", "on_overview": "全体図に描く", "on_overview_note": "全体図に描かない理由",
@@ -148,6 +149,7 @@ LABELS = {
     "revise_within": "指摘があったときの再提出", "pricing": "値付けの前提", "margin_rate": "利益率の想定", "cost_ratio": "原価の割合",
 }
 # 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
+LABELS.update({"dev_total": "開発費"})
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
 LABELS.update({"work": "作業", "maker": "作る担当がすること", "checker": "確認する担当がすること", "decide": "決める人", "deploy": "反映の仕方", "object": "発注元の異議"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
@@ -437,6 +439,10 @@ table>tbody:not(.rec)>tr:nth-last-child(-n+2),table>tbody.rec:nth-last-of-type(-
 }
 """
 CSS += """
+details.origins{margin:2rem 0}details.origins>summary{cursor:pointer;font-weight:700;color:var(--accent)}
+details.origins td.rep{color:var(--muted)}details.origins td.item{font-weight:700}
+"""
+CSS += """
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
 .tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem;max-width:100%;min-width:0}
 .tbar label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.3rem;max-width:100%;min-width:0}
@@ -471,6 +477,14 @@ JS = """document.querySelectorAll('[data-filter]').forEach(function (inp) {
 });
 """
 # 図の拡大・縮小は汎用版の手引きの頁（bin/build_docs.py）と同じ部品を読む（tools/fig_zoom.py）
+JS += """
+window.addEventListener('beforeprint', function () {   // 閉じた表（どこで決まったか）は、印刷では開いて刷る
+  document.querySelectorAll('details.origins').forEach(function (d) { if (!d.open) { d.open = true; d.setAttribute('data-was-closed', ''); } });
+});
+window.addEventListener('afterprint', function () {
+  document.querySelectorAll('details.origins[data-was-closed]').forEach(function (d) { d.open = false; d.removeAttribute('data-was-closed'); });
+});
+"""
 JS += fig_zoom.JS
 JS += DMG.JS
 JS += """
@@ -1482,6 +1496,8 @@ def file_labels(rel: str):
 
 def body_html(rel: str, doc: dict, old_figure: bool = True, part: dict | None = None) -> str:
     """原本の YAML の中身（詳細の層: 表と値）。old_figure は、章に figures が無いときの前の全体図（層ごとの箱）。"""
+    if pathlib.PurePosixPath(rel).name == "inquiries.yaml":
+        doc = origins.without_summary(doc)
     with file_labels(rel):
         return _body_html(rel, doc, old_figure, part)
 
@@ -1543,6 +1559,12 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
                 continue
             if key == "costs":
                 val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない（単価が単金になる）
+            if key == "assumptions":
+                val = estimate.assumptions_shown(val)
+        note = None
+        if key == "costs" and isinstance(val, list):
+            note = estimate.monthly_note(val)
+            val = estimate.costs_shown(val)   # 費用の金額は千円
         label = "" if key == "items" else f"<h4>{esc(LABELS.get(key, key))}</h4>"
         if notes.get(key):
             label += f'<p class="fig-note">{esc(notes[key])}</p>'
@@ -1554,6 +1576,8 @@ def _body_html(rel: str, doc: dict, old_figure: bool, part: dict | None) -> str:
             out.append(label + ((paragraphs(val) if key in PARA_KEYS else prose(val)) if prose_mode(key, val, part, doc) else table(val)))
         else:
             out.append(label + f'<div class="val">{cell(val)}</div>')
+        if note:
+            out.append(f'<p class="note">{esc(note)}</p>')
     return "".join(out)
 
 
@@ -1805,6 +1829,14 @@ def document_html(d: dict, parts: dict, srcs: dict, no_meta: set, project: dict,
     if revs is not None:   # 改版履歴（末尾。オーナー 2026-12-20）
         out.append(revisions_html(revs))
         toc.append((1, "", "改版履歴", "revisions"))
+    if origins.on_page(d):   # どこで決まったか（頁の末尾。閉じておく。tools/origins.py）
+        if d.get("xlsx") == "req":
+            got = origins.requirement_items(data or {})
+        else:
+            got = origins.business_list_items(DESIGN, DESIGN.businesses(), "1. 業務の一覧")
+        out.append(origins.html(got))
+        if got:
+            toc.append((1, "", origins.TITLE, origins.ANCHOR))
     nav = (f'<nav class="toc" aria-label="目次"><p class="doc">{esc(d["id"])}</p>{toc_html(toc)}'
            f'<p class="back"><a href="{up}index.html">成果物一覧へ</a></p></nav>')
     return page(f'{d["id"]} {d["name"]}', "".join(out), nav, at, top)

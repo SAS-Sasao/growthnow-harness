@@ -3986,7 +3986,9 @@ def _cat_of(c: dict) -> str:
 
 
 def yen(v: float) -> str:
-    return f"{v:,.0f} 円"
+    """図の金額の字。千円（estimate.sen_yen）。"""
+    import estimate as _est
+    return _est.sen_yen(v)
 
 
 def cost_summary(data: dict) -> dict:
@@ -4055,7 +4057,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
     # 金額は PJ 計画書の表と同じ数え方（一番上の段は plan_by_phase、下の段はその行の人日を千円で切り上げる）
     money = {k: ((cs.get("phases") or {}).get(k, 0) if _depth(k) == 1 else _est.ceil_yen(num.get(k, 0.0) * rate)) for k in keys} if rate else {}
     if items:
-        f.text(0, y, "(a) 開発の金額（工程ごと・円・税抜）", size=12, weight=700)
+        f.text(0, y, "(a) 開発の金額（工程ごと・千円・税抜）", size=12, weight=700)
         if is_tbd(method.get("status")) or "案" in str(method.get("status", "")):
             f.add(tag(W, y, "案: " + norm(method.get("status"))))
         y += 24
@@ -4082,7 +4084,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
                     f.add(f'<text x="{tx + 58:.1f}" y="{c + 4:.1f}" font-size="9.5" fill="{WARN}">金額が未定 {n_t} 件</text>')
                 y += rh
             f.add(f'<line x1="0" y1="{y + 4}" x2="{W}" y2="{y + 4}" stroke="{T}" stroke-width="1.2"/>')
-            f.text(0, y + 10, f"開発の金額の合計 {yen(tot)}（税抜。金額が未定の作業は含まない）", size=11.5, weight=700)
+            f.text(0, y + 10, f"開発の金額の合計 {_est.sen(tot)}（千円・税抜。金額が未定の作業は含まない）", size=11.5, weight=700)
             y += 42
             y += f.legend(0, y, [("fill:" + AC, "開発の金額"), ("hatch", "金額が未定の作業")]) + 10
         if level < 3:
@@ -4092,7 +4094,8 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
         notes.append("クラウド利用料などの費用の記載が無い（見積に費用を書くと出る）")
     else:
         cb = cs["basis"]
-        cur = norm(cb.get("currency")) or "円（税抜）"
+        cur = norm(cb.get("currency")) or "円（税抜）"   # 原本の通貨が円なら、表示の単位は千円
+        cur = re.sub(r"^円(?:[（(](.*?)[）)])?$", lambda m: "・".join(x for x in ("千円", m[1]) if x), cur)
         f.text(0, y, f"(b) 費用（{cur}。初期は一度だけ、月額は毎月。年額は 12 で割って月額にそろえた。金額は千円で切り上げ）", size=12, weight=700,
                width=W)
         y += 24
@@ -4164,7 +4167,7 @@ def fig_estimate(data: dict, *, doc_id: str, of=None, purpose=None, detail=None,
             y += f.text(0, y, "　".join(f"{n}: {yen(v)}" for n, v, _ in parts), size=10, fill=M, width=W) + 8
             if not dev:
                 notes.append("開発の金額は総額に入れていない（開発の金額がまだ決まっていない）")
-    label = ((f"見積の内訳。開発の金額を工程ごとに横棒で示す（合計 {yen(tot)}）。" if tot else "見積の内訳。開発の金額はまだ決まっていない。")
+    label = ((f"見積の内訳。開発の金額を工程ごとに横棒で示す。合計は {yen(tot)}。" if tot else "見積の内訳。開発の金額はまだ決まっていない。")
              + (f"費用 {len(cs['rows'])} 行を初期と月額に分け、環境ごとに分類の積み上げで示す。" if cs["rows"] else
                 "費用の行は無い。"))
     return f.wrap(W, y + 4, label, purpose=purpose, detail=detail, notes=notes, fig_id=f"fig-estimate-{level}")

@@ -1,4 +1,4 @@
-"""客先に出す見積の金額は千円の単位で切り上げ、合計は切り上げた内訳の和にする（backlog 141・338）。
+"""客先に出す見積の金額は千円の単位で切り上げ、合計は切り上げた内訳の和にする（backlog 141・338）。書き方は千円（553。test_money_thousand.py）。
 
 計算の関数ではなく、客先向けの出力（PJ 計画書の表・見積の内訳の図・スライド）の字を読んで確かめる。
 141 は「対応」の記録でも、出力の経路が切り上げを呼んでいなかった。"""
@@ -31,11 +31,17 @@ PLAN = {"schedule": [{"wbs": "2", "task": "要件定義"}, {"wbs": "3", "task": 
 
 
 def yen_values(text: str) -> list[int]:
-    return [int(x.replace(",", "")) for x in re.findall(r"(\d[\d,]*) ?円", text)]
+    """「N（千円…）」で書いた額（円に直した値）。"""
+    return [int(x.replace(",", "")) * 1000 for x in re.findall(r"(\d[\d,]*)（千円", text)]
 
 
 def man_values(text: str) -> list[int]:
     return [round(float(x.replace(",", "")) * 10000) for x in re.findall(r"(\d[\d,]*(?:\.\d+)?) ?万", text)]
+
+
+def yen_raw(text: str) -> list[str]:
+    """円で書いた額（千円にした出力に残っていないか）。"""
+    return re.findall(r"\d[\d,]* ?円", text)
 
 
 def not_1000(values) -> list:
@@ -53,14 +59,14 @@ def _n(cell: str) -> int:
 def test_PJ_計画書の工程ごとの金額は千円で切り上げ_合計は行の和():
     parts = estimate.customer_parts("method", EST["method"], EST, PLAN)
     rows = _rows(parts)
-    phases, total, tax, gross = rows[:-3], _n(rows[-3][1]), _n(rows[-2][1]), _n(rows[-1][1])
+    phases, total, tax, gross = rows[:-3], _n(rows[-3][1]), _n(rows[-2][1]), _n(rows[-1][1])   # 升は千円
     assert [r[0] for r in phases] == ["要件定義", "設計", "プロジェクト管理"]
-    assert not_1000([_n(r[1]) for r in phases] + [total]) == []
-    assert _n(phases[0][1]) == 18051000                    # 290 人日 × 62,244 = 18,050,760 を千円で切り上げ
+    assert not_1000([r["amount"] for r in estimate.plan_by_phase(EST, PLAN)]) == []
+    assert _n(phases[0][1]) == 18051                       # 290 人日 × 62,244 = 18,050,760 を千円で切り上げ
     assert total == sum(_n(r[1]) for r in phases)
-    assert tax == total // 10 and gross == total + tax     # 消費税は切り上げた税抜の合計に掛ける（もう丸めない）
+    assert tax == total // 10 and gross == total + tax     # 消費税は切り上げた税抜の合計に掛ける（表示は千円未満を切り捨て）
     lead = next(p[1] for p in parts if p[0] == "p")
-    assert yen_values(lead) == [total]
+    assert yen_values(lead) == [total * 1000]
 
 
 def test_費用の表に出る金額は千円で切り上げる_単価は変えない():
@@ -74,16 +80,15 @@ def test_見積の内訳の図の金額は千円の倍数で_合計は内訳の�
     data = {"estimate": copy.deepcopy(EST), "plan": PLAN}
     svg = dg.render_figure("estimate", data, doc_id="T")
     text = html_.unescape(re.sub(r"<[^>]+>", " ", svg))
-    assert yen_values(text) and man_values(text) == [] and "万" not in text      # 表示は円にそろえる
-    assert not_1000(yen_values(text)) == []
+    assert yen_values(text) and yen_raw(text) == [] and man_values(text) == [] and "万" not in text      # 表示は千円にそろえる
     total = sum(_n(r[1]) for r in _rows(estimate.customer_parts("method", EST["method"], EST, PLAN))[:-3])
-    assert f"開発の金額の合計 {total:,} 円" in text                  # PJ 計画書の表と同じ数
+    assert f"開発の金額の合計 {total:,}（千円" in text                  # PJ 計画書の表と同じ数
     init, dev, run = (int(x.replace(",", "")) for x in re.search(
-        r"初期費用: ([\d,]+) 円\s*開発: ([\d,]+) 円\s*ランニング[^:]*: ([\d,]+) 円", text).groups())
-    assert dev == total and init == 2001000
+        r"初期費用: ([\d,]+)（千円）\s*開発: ([\d,]+)（千円）\s*ランニング[^:]*: ([\d,]+)（千円）", text).groups())
+    assert dev == total and init == 2001
     # 月額 3,000 + USD 0.0416 × 730 × 150 = 4,555.2 → 5,000。年額 1,501,000。5 年
-    assert run == ((3000 + 5000) * 12 + 1501000) * 5
-    assert int(re.search(r"5 年の総額[^:]*: ([\d,]+) 円", text).group(1).replace(",", "")) == init + dev + run
+    assert run == ((3 + 5) * 12 + 1501) * 5
+    assert int(re.search(r"5 年の総額[^:]*: ([\d,]+)（千円）", text).group(1).replace(",", "")) == init + dev + run
 
 
 def test_スライドの金額は千円の倍数で_合計は内訳の和(tmp_path):
@@ -108,24 +113,20 @@ def test_スライドの金額は千円の倍数で_合計は内訳の和(tmp_pa
         labels += [sh.text_frame.text for sh in s.shapes if sh.has_text_frame]
         tables += [[[c.text for c in r.cells] for r in sh.table.rows] for sh in s.shapes if sh.has_table]
     words = re.sub(r"1 USD = [\d,.]+ 円", "", " ".join(titles + labels))   # 為替の前提は金額ではない
-    assert "万" not in words + " ".join(c for t in tables for r in t for c in r)      # 表示は円にそろえる
-    # 題と図の札の円の数は、表にある数と同じ（値を落とさない）
-    in_tables = {_n(c) for t in tables for r in t[1:] for c in r if re.fullmatch(r"[\d,]+", c)}
+    assert "万" not in words + " ".join(c for t in tables for r in t for c in r)      # 表示は千円にそろえる
+    # 題と図の札の千円の数は、表にある数と同じ（値を落とさない）
+    in_tables = {_n(c) * 1000 for t in tables for r in t[1:] for c in r if re.fullmatch(r"[\d,]+", c)}
     assert yen_values(words) and sorted(set(yen_values(words)) - in_tables) == []
-    money = next(t for t in tables if t[0][:2] == ["工程", "金額（円・税抜）"])
+    money = next(t for t in tables if t[0][:2] == ["工程", "金額（千円）"])
     phases = [_n(r[1]) for r in money[1:-3]]
     total = _n(money[-3][1])
-    assert not_1000(phases) == [] and total == sum(phases) == 18051000 + 623000 + 28384000
-    tco = next(t for t in tables if t[0][0] == "区分（円・税抜）")
-    cells = [_n(c) for r in tco[1:] for c in r[1:] if re.search(r"\d", c)]
-    assert not_1000(cells) == []
+    assert total == sum(phases) == 18051 + 623 + 28384
+    tco = next(t for t in tables if t[0][0] == "区分")
     body, grand = tco[1:-1], tco[-1]
     for k in range(1, len(grand)):
         assert _n(grand[k]) == sum(_n(r[k]) for r in body if re.search(r"\d", r[k]))
-    cost = next(t for t in tables if "月額（円）" in t[0])
-    for k in (cost[0].index("月額（円）"), cost[0].index("年額（円）")):
-        vals = [_n(r[k]) for r in cost[1:] if re.search(r"\d", r[k]) and not r[0].startswith("消費税") and not r[0].startswith("合計（税込）")]
-        assert not_1000(vals) == []
+    cost = next(t for t in tables if "月額（千円）" in t[0])
+    for k in (cost[0].index("月額（千円）"), cost[0].index("年額（千円）")):
         items = [_n(r[k]) for r in cost[1:] if not re.match(r"小計|合計|消費税", r[0]) and re.search(r"\d", r[k])]
         assert _n(next(r for r in cost if r[0].startswith("合計（税抜"))[k]) == sum(items)
 
@@ -182,11 +183,9 @@ def test_社内用の見積内訳も千円で切り上げ_内訳の和が合い_
     tables = [[[c.text for c in r.cells] for r in sh.table.rows] for s in prs.slides for sh in s.shapes if sh.has_table]
     for t in tables:
         _check_mm(t[0], t[1:])
-        for i, h in enumerate(t[0]):
-            if re.search(r"金額|計画値（円|算出（円|差（円", h):
-                assert not_1000([_n(r[i]) for r in t[1:] if re.search(r"\d", r[i])]) == [], (h, t)
+        assert not [h for h in t[0] if re.search(r"(金額|計画値|算出|差)（円", h)], t[0]
     for title in titles:
-        assert not_1000(yen_values(title)) == [], title
+        assert yen_raw(title) == [], title
         if "人日" in title:
             assert "人月" in title, title
 
@@ -200,11 +199,11 @@ def test_社内用の見積内訳も千円で切り上げ_内訳の和が合い_
     by_phase = table("工程", "構成比")[0]
     by_role = table("役割", "1 人日あたり", "金額")[0]
     assert col(by_phase, "金額")[-1] == sum(col(by_phase, "金額")[:-1]) == col(by_role, "金額")[-1] == sum(col(by_role, "金額")[:-1])
-    gap = table("計画値（円）")[0]
-    assert col(gap, "計画値（円）")[-1] == sum(col(gap, "計画値（円）")[:-1])
+    gap = table("計画値（千円）")[0]
+    assert col(gap, "計画値（千円）")[-1] == sum(col(gap, "計画値（千円）")[:-1])
     items = [r for t in table("ID", "WBS", "金額") for r in t[1:]]
     head = table("ID", "WBS", "金額")[0][0]
-    assert sum(_n(r[head.index("金額（円）")]) for r in items) == col(gap, "計画値（円）")[-1]
+    assert sum(_n(r[head.index("金額（千円）")]) for r in items) == col(gap, "計画値（千円）")[-1]
 
 
 def test_画面の表も人日の隣に換算人月があり_契約の人月と見出しで分ける():
@@ -233,7 +232,7 @@ def test_金額の基準は_1_か所で選び_客先向けの出力がそろっ�
     monkeypatch.setitem(estimate.AMOUNT_BASES, estimate.AMOUNT_BASIS, lambda est, plan: copy.deepcopy(rows))
     html_text = estimate.parts_html(estimate.customer_parts("method", EST["method"], EST, PLAN), html_.escape)
     svg = dg.render_figure("estimate", {"estimate": copy.deepcopy(EST), "plan": PLAN}, doc_id="T")
-    assert "12,000 円" in html_text and "開発の金額の合計 12,000 円" in svg
+    assert "12（千円" in html_text and "開発の金額の合計 12（千円" in svg
     assert estimate.internal_model(EST, PLAN)["plan_amount"] == 12000
 
 

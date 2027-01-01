@@ -57,7 +57,7 @@
      U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.12）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
   C  決定の記録（docs/00-project/decisions.yaml）
-  B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）
+  B  問合せ・未決と、それを指す行の対応が両方向でそろっているか（tools/inquiries.py link でそろう）/ B2 概要の無い問合せ
   BO 業務全体図: BO1 呼び名・外部 IF の相手と向き・渡すものが原本に無い（図の下の注記と同じ判定）
   X  様式（templates/public/・docs/templates/）と対応表（documents.yaml・docs/templates/templates.yaml）の食い違い
   L  選択肢（docs/lists.yaml）: 原本の YAML の値が一覧に無い（Excel のプルダウンで選べない値になる）
@@ -869,6 +869,24 @@ def check_backrefs(repo: Repo, rep: Report):
         for t in sorted(refs):
             if t in targets and rid not in targets[t][1]:
                 rep.warn("B1", where, f"{rid} が {t} を指しているが、{t} の blocks に {rid} が無い（tools/inquiries.py link でそろう）")
+
+
+def inquiry_summary_gaps(rows: list) -> list[str]:
+    """概要（summary）の無い問合せの ID。社内のみの行と削除の行は、客先の本に出ないので見ない。"""
+    import inquiries as INQ
+    return [str(r.get("id")) for r in rows or [] if isinstance(r, dict) and r.get("id") and str(r.get("status") or "") != "削除"
+            and not INQ.is_internal(r) and empty(r.get("summary"))]
+
+
+def check_inquiry_summaries(repo: Repo, rep: Report):
+    """B2 概要の無い問合せ。出典の「どこで決まったか」の表（tools/origins.py）に「概要なし」と出る。要件がある案件だけ見る。"""
+    if not repo.r("functional-requirements.yaml"):
+        return
+    gaps = inquiry_summary_gaps(items_of(repo.r("inquiries.yaml")))
+    if gaps:
+        more = f" ほか {len(gaps) - 5} 件" if len(gaps) > 5 else ""
+        rep.warn("B2", repo.rp("inquiries.yaml"), f"概要（summary）の無い問合せが {len(gaps)} 件（{'・'.join(gaps[:5])}{more}）。出典の「どこで決まったか」に"
+                                                  "「概要なし」と出る。決まった中身（答えの無い物は何を聞いているか）を 1 文で書く")
 
 
 def check_design(repo: Repo, rep: Report):
@@ -1968,7 +1986,15 @@ def check_costs(repo: "Repo", rep: Report, release: str | None):
         if not isinstance(ct, dict):
             continue
         cid = _s(ct.get("id")) or "?"
-        up, q, amt = ct.get("unit_price"), ct.get("quantity"), ct.get("amount")
+        import estimate
+        dollar = ct.get("currency") == "USD"
+        for key in ("amount", "unit_price"):
+            v = ct.get(key)
+            if isinstance(v, str) and estimate.yen_value(v, dollar) is None and not re.match(r"\s*(TBD|未定|未確定)", v) \
+                    and (re.search(r"\d", v) or estimate.read_monthly(v) is None):
+                rep.warn("K1", where, f"{cid} の {key}「{v}」は数として読めないので、合計に入らない。税抜の数で書く")
+        up, amt = (estimate.yen_value(ct.get(k), dollar) for k in ("unit_price", "amount"))
+        q = ct.get("quantity")
         if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (up, q, amt)) and abs(up * q - amt) > 0.5:
             rep.err("K1", where, f"{cid} の金額 {amt:,} が 単価 {up:,} × 数量 {q:,} = {up * q:,.0f} と合わない")
         if _s(ct.get("kind")) in ("月額", "年額") and empty(ct.get("basis")):
@@ -2578,6 +2604,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_decisions(repo, rep)
     check_project(repo, rep)
     check_backrefs(repo, rep)
+    check_inquiry_summaries(repo, rep)
     check_forms(repo, rep)
     check_doc_ids(repo, rep)
     check_definition_list(repo, rep)

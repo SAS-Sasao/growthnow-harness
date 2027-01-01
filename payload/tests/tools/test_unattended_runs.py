@@ -1,8 +1,9 @@
 """人がいない間に走らせてよい物は、表に挙げた入口だけ（知らない実行は止める）。通るべき物と止まるべき物の両方を表で見る。"""
 import re
+import subprocess
 
 import pytest
-from test_lead_hooks import LEAD, ROOT, bash, project as bare_project, run  # noqa: F401  同じ守りの呼び方を使う
+from test_lead_hooks import LEAD, ROOT, bash, project as bare_project, repo_on, run  # noqa: F401  同じ守りの呼び方を使う
 
 LOOP = {"GROWTHNOW_LOOP": "1"}
 
@@ -89,6 +90,8 @@ STOPPED = {
         "awk '# a\nBEGIN{system(\"src/x\")}'", "sed -l 5 '1e src/x' a", "sed --line-length 5 '1e src/x' a", "s='1e src/x'; sed \"$s;p\" a",
         "sed \"$n\"'p;1e src/x' a", "sed \"$(cat src/x.sed) \" a", "s=$(cat src/x.sed); sed \"$s;p\" a", "sed '# a\n1e src/x' a",
         "s='1e src/x'; bash -c \"sed \\\"\\$s;p\\\" a\"", "f() { sed \"$1;p\" a; }; f '1e src/x'",
+        "s='1e src/x'; sed \"$s\"p a", "P=$(cat a | tr -dc 'A-Za-z0-9'); sed \"s/a/b/$P\" a", "a='1e x'; for i in 1 2; do sed \"$b;p\" a; b=\"$a\"; done",
+        "s=x:1e; sed \"${s#*:}\" a", "s=\"'; node src/x.js; '\"; bash -c \"echo '$s'\"",
     ],
     "省略した指定": [
         "git rebase --ex src/x origin/main", "git clone --te=src/t . .claude/state/tmp/c", "git init --te=src/t .claude/state/tmp/c", "git grep --op=src/x foo",
@@ -143,7 +146,7 @@ PASSED = {
     ],
     "枝・配列・数の式・正規表現の入る文": [
         "case \"$1\" in start) echo a;; stop) echo b;; esac", "case $x in a|b) echo 1;; *) echo 2;; esac", "case $x in\n  (a|b)\n    echo 1\n    ;;\n  *) echo 2 ;;\nesac\nls",
-        "for ((i=0;i<3;i++)); do echo $i; done", "if (( n > 3 )); then echo big; fi", "[[ $f =~ \\.(ts|tsx)$ ]] && echo ts", "if [[ -n $a && ( $b = x || $c = y ) ]]; then ls; fi",
+        "for ((i=0;i<3;i++)); do echo $i; done", "if (( n == 3 )); then echo big; fi", "[[ $f =~ \\.(ts|tsx)$ ]] && echo ts", "if [[ -n $a && ( $b = x || $c = y ) ]]; then ls; fi",
         "files=(a.md b.md); for f in \"${files[@]}\"; do wc -l \"$f\"; done", "a=(x y); echo ${a[0]}", "a+=(z)", "grep '|' a", "grep -c '>' a; ls", "tr '|' ' ' < a",
         "find . \\( -name a -o -name b \\) -print", "find docs -name a -exec grep -l x {} \\; -exec wc -l {} \\;",
     ],
@@ -151,6 +154,9 @@ PASSED = {
         "sed '$d' f", "sed -n '$=' f", "sed -n \"$n\"p f", "sed -n \"${a},${b}p\" f", "for r in 1,2 3,4; do sed -n ${r}p f; done", "sed \"s|$X|y|\" f",
         "n=$(wc -l < f); sed -n \"1,${n}p\" f", "sed -i \"s/$old/$new/\" .claude/state/tmp/a", "sed \"s/x$/y/\" f", "sed -i.bak -E 's/(a|b)/c/' .claude/state/tmp/a",
         "sed --quiet --expression='1,2p' f", "awk \"NR==$n\" f", "awk -v n=\"$n\" 'NR==n' f", "awk \"{print \\$1}\" f", "awk '{s+=$1} END {print s/NR}' f", "awk '/system/' f",
+        "for p in '003:注文' '006:取込'; do n=${p%%:*}; w=${p#*:}; sed -i \"/^- id: FN-$n\\$/s/x/${w}/\" .claude/state/tmp/a; done",
+        "sed -n \"$(grep -n 'id: EN-007' docs/a.yaml | head -1 | cut -d: -f1)p\" docs/a.yaml",
+        "P=$(head -c 18 /dev/urandom | base64 | tr -dc 'A-Za-z0-9') && sed -i \"s|^A=.*|A=$P|\" .claude/state/tmp/a",
     ],
     "場所を移してから打つ形": [
         "cd src/web; npm run build", "cd src/web\nnpm run build", "cd src/web || exit 1\nnpm run build", "(cd src/web && npm run build)", "(cd src/web && npm ci); bash tools/ci_apt.sh fonts",
@@ -267,3 +273,12 @@ def test_書ける場所に置いた_git_の置き場の設定も見る(project,
     for cmd in ("git -C src/r status", "cd src/r && git status"):
         assert bash(cmd, agent="implementer", root=project) == want, cmd
     assert bash("git status", agent="implementer", root=project) == "allow"
+
+
+def test_main_にいる作業場所からの_push_は_場所を移したように見せても止める(tmp_path, project):  # noqa: F811
+    root = repo_on(tmp_path, project, "feat/x")
+    subprocess.run(["git", "worktree", "add", "-q", "other", "main"], cwd=root, check=True, capture_output=True)
+    assert bash("git push", root=root) == "allow"
+    assert bash("cd other && git push", root=root) == "deny"
+    for cmd in ("cd other && (cd ..); git push", "cd other; cd .. | true; git push"):
+        assert bash(cmd, root=root) == "deny", cmd

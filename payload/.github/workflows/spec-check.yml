@@ -20,7 +20,8 @@ jobs:
           BASE: origin/${{ github.base_ref }}
           HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
           AUTHOR: ${{ github.event.pull_request.user.login }}
-        run: uv run python tools/change_log.py guard --base "$BASE" --head "$HEAD_BRANCH" --author "$AUTHOR"
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: uv run python tools/change_log.py guard --base "$BASE" --head "$HEAD_BRANCH" --author "$AUTHOR" --sha "$SHA"
       - name: 検査
         id: check
         env:

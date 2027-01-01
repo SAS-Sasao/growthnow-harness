@@ -1038,7 +1038,7 @@ def check_function_anchor(repo: Repo, rep: Report, release: str | None):
 
 
 def check_changes(repo: Repo, rep: Report, release: str | None, gate_name: str | None = None):
-    """CH1〜CH13 追加開発（変更の要求）。台帳（tools/change_log.py）と変更のファイル（tools/change_file.py）。どちらも無い案件では何も出ない。"""
+    """CH1〜CH14 追加開発（変更の要求）。台帳（tools/change_log.py）と変更のファイル（tools/change_file.py）。どちらも無い案件では何も出ない。"""
     import change_record
     if not change_record.in_use(repo.root):
         return

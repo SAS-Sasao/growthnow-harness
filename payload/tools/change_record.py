@@ -9,7 +9,9 @@
 - 前の形の記録: 中身のファイルをもともと持たず、指紋の無い承認が main にある件（この仕組みの前からの台帳）。手で書いた判断をそのまま読み、止めない
 - main で記録のある件を直したいときは、新しい番号で変更を起こし、中身の withdraws に前の番号を書いて承認を受ける
 
-guard は、承認の欄が変わる依頼（PR）を、承認の workflow が出した物でなければ止める（.github/workflows/spec-check.yml が毎回回す）。
+guard は、承認の欄が変わる依頼（PR）を、承認の workflow が出した物でなければ止める（.github/workflows/spec-check.yml が毎回回す）。見るのは、枝の名前・
+依頼を出した人・枝の commit が workflow の 1 つだけか・変わるのが片方の側だけか。commit の作者の名前は手でも書けるので、わざと似せた物までは見分けない
+（依頼を main に入れる人が、題の側と中身を確かめる）。hook は、うっかりの起動と書き込みを手前で止める補助である。
 """
 from __future__ import annotations
 
@@ -35,6 +37,7 @@ SEEN = ("title", "content", "reason", "kind", "baseline", "contract", "contract_
 INTERNAL = ("effort_days",)                                                                                # impact のうち、社内だけの欄
 BRANCH, BOT = "change-approve/", "github-actions[bot]"
 FLOW = "変更の承認"
+BOT_MAIL = "41898282+github-actions[bot]@users.noreply.github.com"   # change-approve.yml の git config と同じ
 s = CL._s
 
 
@@ -99,6 +102,11 @@ def files(root: pathlib.Path) -> dict[str, dict | str]:
     return {p.stem: _parse(p.read_text(encoding="utf-8")) for p in sorted((root / FOLDER).glob("*.yaml"))}
 
 
+def unread(root: pathlib.Path) -> list[str]:
+    """中身のファイルの置き場にあるのに、名前が違うので読まないファイル（CR-002.yml など）。"""
+    return sorted(p.name for p in (pathlib.Path(root) / FOLDER).glob("CR-*") if p.is_file() and p.suffix != ".yaml")
+
+
 def _parse(text: str) -> dict | str:
     try:
         doc = yaml.safe_load(text)
@@ -135,7 +143,7 @@ def at(root: pathlib.Path, ref: str) -> tuple[dict[str, dict], dict[str, dict | 
 def in_use(root: pathlib.Path) -> bool:
     """追加開発を使っている案件か（台帳か中身のファイルが、手元か main にある）。"""
     root = pathlib.Path(root)
-    if CL.load(root) or any((root / FOLDER).glob("*.yaml")):
+    if CL.load(root) or any((root / FOLDER).glob("*.yaml")) or unread(root):
         return True
     ref = main_ref(root)
     return bool(ref and impact.git(root, "ls-tree", "--name-only", ref, f"./{CL.FILE}", f"./{FOLDER}/").stdout.strip() and any(at(root, ref)))
@@ -276,8 +284,20 @@ def _marks(row: dict | None) -> dict[str, str]:
     return out | ({"decision": s(row["decision"])} if s(row.get("decision")) in (APPROVED, REJECTED) else {})
 
 
-def guard(root, base: str, head: str, author: str) -> list[str]:
-    """承認の欄（人・日・指紋・却下・判断）が base から変わる依頼を、承認の workflow が出した物でなければ止める理由の文。変わらなければ空。"""
+def _commits(root: pathlib.Path, base: str, sha: str) -> str:
+    """枝の commit（base に無い物）が承認の workflow の 1 つだけでなければ、その理由の文。"""
+    r = impact.git(root, "log", "--format=%an <%ae>%x09%cn <%ce>", f"{base}..{sha}", "--")
+    who = r.stdout.splitlines()
+    if r.returncode:
+        return f"依頼の枝の先端（{sha}）を読めない。git の履歴を全部取ってから回す"
+    if len(who) != 1:
+        return f"枝の commit が {len(who)} つある。承認の workflow が出す commit は 1 つだけで、後から足さない"
+    return "" if who[0] == "\t".join([f"{BOT} <{BOT_MAIL}>"] * 2) else f"枝の commit の作者が {BOT} でない（{who[0].split(chr(9))[0]}）"
+
+
+def guard(root, base: str, head: str, author: str, sha: str = "HEAD") -> list[str]:
+    """承認の欄（人・日・指紋・却下・判断）が base から変わる依頼を、承認の workflow が出した物でなければ止める理由の文。変わらなければ空。
+    sha は依頼の枝の先端（CI が取り出すのは、main と試しに合わせた commit なので、別に渡す）。"""
     root = pathlib.Path(root)
     fork = impact.git(root, "merge-base", "HEAD", base).stdout.strip()
     if not fork:
@@ -301,6 +321,11 @@ def guard(root, base: str, head: str, author: str) -> list[str]:
             out.append(f"{c} の、承認でない欄も変わっている")
         elif c in now and c in was and (bad := _moved_marks(was[c], now[c])) and _sealed(was[c]):
             out.append(f"{c} の、前からある記録（{'・'.join(dict.fromkeys(map(_label, bad)))}）が変わっている")
+        sides = [ks for ks in (*SIDE_KEYS.values(), REJECT_KEYS) if any(s((was.get(c) or {}).get(k)) != s((now.get(c) or {}).get(k)) for k in ks)]
+        if len(sides) > 1:
+            out.append(f"{c} の{'と'.join(_label(ks[0]) for ks in sides)}が、一緒に変わっている。1 つの依頼で変えるのは、片方の側だけ")
+    if why := _commits(root, base, sha):
+        out.append(f"{why}。この依頼を閉じて、「{FLOW}」を起動し直す")
     names = set(impact.git(root, "-c", "core.quotepath=false", "diff", "--name-only", "--relative", fork).stdout.splitlines())
     other = sorted(n for n in names if n != CL.FILE and not n.startswith("deliverables/"))
     if other:

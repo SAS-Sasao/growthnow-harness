@@ -9,7 +9,7 @@
 
   uv run python tools/change_log.py reviewed CR-001 --by 設計の担当 --note "…"   # 反映した後に、影響する所を確かめ終えた記録を残す（凍結の検査が見る）
 
-台帳は費用・日程・承認を持ち、何をどう変えるかは 1 件 1 ファイル（docs/00-project/changes/CR-NNN.yaml。tools/change_file.py。CH9〜CH13）が持つ。
+台帳は費用・日程・承認を持ち、何をどう変えるかは 1 件 1 ファイル（docs/00-project/changes/CR-NNN.yaml。tools/change_file.py。CH9〜CH14）が持つ。
 承認と却下の記録（approve）は、人が GitHub の画面で起動する workflow「変更の承認」（change-approve）だけが打つ。判断は、その記録から導く（tools/change_record.py）。
 guard は CI が打つ: 承認の欄が変わる依頼を、承認の workflow が出した物でなければ止める。
 
@@ -231,7 +231,7 @@ def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[
             if lack:
                 out.append(("warn", "CH8", f"{at}: {'と'.join(lack)}の承認（人と日）が無いので、変更はまだ確定していない"))
         raised = _date(r.get("raised_on"))
-        if not dec and raised and (today - raised).days > WAIT_DAYS:
+        if not dec and raised and (today - raised).days > WAIT_DAYS and not (case is not None and case.dropped):
             out.append(("warn", "CH5", f"{at}: 起票から {(today - raised).days} 日たつのに判断が無い"))
         if _s(r.get("fixed_version")):
             if dec != "承認":
@@ -365,13 +365,14 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
              "契約の条件に影響する場合は、変更契約の締結で確定する。色の付いた行は、まだ判断していない依頼である。", IMPACT_COLS, impacts,
              note=ESTIMATE.exact_note(amounts) or "")
     summary, sums = [], []
-    for lab, key in [(x, x) for x in DECISIONS] + [("判断の前", "")]:
-        hit = [r for r in rows if _s(r.get("decision")) == key]
+    for lab, key in [(x, x) for x in DECISIONS] + [("判断の前", "")] + ([("やめた", None)] if over else []):   # やめた件は、判断ごとの件数に入れない
+        hit = [r for r in rows if (_s(r.get("id")) in over if key is None else _s(r.get("id")) not in over and _s(r.get("decision")) == key)]
         costs = [_n(_impact(r).get("cost_amount")) or 0 for r in hit]
         sums.append((costs, sum(costs)))
         summary.append([lab, len(hit), sum(1 for r in hit if _s(r.get("contract")) == "追加費用"),
                         ESTIMATE.thousand(sum(costs))])
-    bk.table("判断ごとのまとめ", "判断ごとの件数と、追加費用になる件数と額を示す。判断の前の件数が残っていれば、次の会議体で決める。",
+    bk.table("判断ごとのまとめ", "判断ごとの件数と、追加費用になる件数と額を示す。判断の前の件数が残っていれば、次の会議体で決める。"
+             + ("やめた件は、ほかの変更の承認でやめた依頼で、判断の件数に入れない。" if over else ""),
              SUM_COLS, summary, note="。".join(x for x in (ESTIMATE.exact_note([(r[0], s[1]) for r, s in zip(summary, sums)]),
                                                         ESTIMATE.sum_note(sums)) if x))
     ws = bk.wb[bk.toc[2][1]]
@@ -380,8 +381,8 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
             ws.cell(row=i, column=j).value = v
             if j == 4:
                 ws.cell(row=i, column=j).number_format = "#,##0"
-    _mark_undecided(bk.wb[bk.toc[0][1]], rows, len(COLS))
-    _mark_undecided(bk.wb[bk.toc[1][1]], rows, len(IMPACT_COLS))
+    _mark_undecided(bk.wb[bk.toc[0][1]], rows, len(COLS), over)
+    _mark_undecided(bk.wb[bk.toc[1][1]], rows, len(IMPACT_COLS), over)
     ws = bk.wb[bk.toc[0][1]]
     for j, (label, _, _) in enumerate(COLS, 1):
         if label in DROPDOWNS:
@@ -435,12 +436,12 @@ def _impact_row(r: dict, nm, found: list[str] | None = None) -> list:
     return [_s(r.get("id")), target, sched, cost, _s(im.get("quality")), decided, *approved, _s(r.get("contract")), change]
 
 
-def _mark_undecided(ws, rows: list[dict], ncols: int) -> None:
-    """判断の前の行に色を付ける（表の行は 5 行目から、rows の順）。"""
+def _mark_undecided(ws, rows: list[dict], ncols: int, over=()) -> None:
+    """判断の前の行に色を付ける（表の行は 5 行目から、rows の順）。over（やめた件）には付けない。"""
     from openpyxl.styles import PatternFill
     fill = PatternFill("solid", fgColor="FF" + ST.mix(ST.color("warn"), ST.color("white"), 0.8).lstrip("#").upper())
     for i, r in enumerate(rows, 5):
-        if not _s(r.get("decision")):
+        if not _s(r.get("decision")) and _s(r.get("id")) not in over:
             for j in range(1, ncols + 1):
                 ws.cell(row=i, column=j).fill = fill
 
@@ -484,12 +485,13 @@ def main() -> int:
     ap.add_argument("--base", default="origin/main", help="guard: 比べる元")
     ap.add_argument("--head", default="", help="guard: 依頼の枝の名前")
     ap.add_argument("--author", default="", help="guard: 依頼を出した人の GitHub の名前")
+    ap.add_argument("--sha", default="HEAD", help="guard: 依頼の枝の先端の commit")
     ap.add_argument("--on", help="approve: 承認した日（YYYY-MM-DD）")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
     if a.cmd == "guard":
         import change_record as REC
-        bad = REC.guard(root, a.base, a.head, a.author)
+        bad = REC.guard(root, a.base, a.head, a.author, a.sha)
         print("\n".join(f"エラー CH13 {x}" for x in bad) or "guard: 承認の欄の変わり方に問題は無い")
         return 1 if bad else 0
     if a.cmd in ("show", "approve", "reviewed") or a.cr:

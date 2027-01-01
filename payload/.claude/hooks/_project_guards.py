@@ -355,9 +355,11 @@ def approval_reason(cmd: str) -> str | None:
     return next((what for words in commands(cmd) if (what := approves(words))), None)
 
 
-# 追加開発の変更の承認。記録は workflow「変更の承認」（change-approve）だけが書き、人だけが起動する
-APPROVE_FLOW = re.compile(r"\bworkflow\s+(run|enable)\b[^;&|]*((?<![\w-])change-approve|変更の承認)|workflows/change-approve|"
-                          r"change_log\.py\b[^;&|]*\sapprove\b|\bchange_file\b(?!\.py)[\s\S]*?(\bapprove\s*\(|\bimport\s[^\n;]*\bapprove\b)")
+# 追加開発の変更の承認。記録は workflow「変更の承認」（change-approve）だけが書き、人だけが起動する。
+# ここで止めるのは、うっかりの起動と書き込みである。最後の壁は CI（tools/change_record.py の guard）に置く
+TALK = {"git", "grep", "egrep", "fgrep", "rg"}      # 引数の文を走らせない道具。探す語や commit の文に承認の命令が出てきても止めない（$( ) の中は別に見る）
+APPROVE_FLOW = re.compile(r"\bworkflow\s+(run|enable)\b[^;&|]*((?<![\w-])change-approve|変更の承認)|workflows/change-approve[^/\s]*/(dispatches|enable)|"
+                          r"change_log\.py[\"']?(\s+-\S+(\s+[^-\s]\S*)?)*\s+approve\b|\bchange_file\b(?!\.py)[\s\S]*?(\bapprove\s*\(|\bimport\s[^\n;]*\bapprove\b)")
 MARK = r"(?:approved_(?:vendor|client)_\w+|approved_file|approved_commit|rejected_\w+|decided_by|decided_on|decision)"
 MARK_VALUE = re.compile(rf"(?<!\w)[\"']?(id|{MARK})[\"']?[ \t]*:[ \t]*(\"[^\"\n]*\"|'[^'\n]*'|[^,}}\n]*)([^\n]*)\n?([ \t]*)([^\n]*)")
 LEDGER = "docs/00-project/changes.yaml"
@@ -369,7 +371,9 @@ UNREAD_PATH = re.compile(r"workflows/(\d+|[^/\s]*[$`{][^/\s]*)/(dispatches|enabl
 
 def change_approval_reason(cmd: str) -> str | None:
     """変更の承認を起動する・道具の中から記録する・台帳の承認の欄をコマンドで書くなら、その呼び名。"""
-    if APPROVE_FLOW.search(cmd):
+    ran = list(commands(cmd))
+    runs = [" ".join(words) for words in ran if tool_name(words[0]) not in TALK]
+    if any(map(APPROVE_FLOW.search, runs)) or (runs and "<<" in cmd or not ran) and APPROVE_FLOW.search(cmd):     # heredoc の本文は語に分けないので、全文でも見る
         return "承認の起動"
     if "changes.yaml" in cmd and LEDGER_WRITE.search(cmd) and re.search(rf"\b{MARK}\b(?!\\?[\"']?\s*:\s*(\\?''|\\?\"\\?\"|保留)?\s*($|[\n,}}/|]))", cmd):
         return "台帳の承認の欄への書き込み"

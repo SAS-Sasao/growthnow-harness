@@ -35,6 +35,11 @@ class _Numbered:
         return getattr(self.bk, name)
 
 
+def _stop(text: str) -> str:
+    """文の終わりに「。」を足す。下に別の文が続く升で、漢字で終わる文が次の行につながって見えないようにする。"""
+    return text if not text or re.search(r"[。．.！？!?）)」』]$", text) else text + "。"
+
+
 def _one(label: str, text: str) -> tuple:
     return label, [("", [(2, 5, [text])])]
 
@@ -57,9 +62,10 @@ def _values(doc: dict, src: CF.Source) -> list[list]:
         at += [s(m.get("at"))] if kept and s(m.get("at")) not in at else []
     for i in at:
         have = [a for row in src.recs.get(i, {}).values() for a in _dicts(row.get("attributes")) if s(a.get("snapshot"))]
+        whys = list(dict.fromkeys(s(a.get("snapshot")) for a in have))
         if have:
             rows.append(["・".join(s(a.get("name")) for a in have), f"今も{src.name(i)}に残している。変えない",
-                         [x for x in dict.fromkeys(s(a.get("snapshot")) for a in have)]])
+                         [*map(_stop, whys[:-1]), *whys[-1:]]])
     return [[f"値 {i}", *r] for i, r in enumerate(rows, 1)]
 
 
@@ -85,7 +91,7 @@ def groups(row: dict, doc: dict, src: CF.Source, root) -> list[tuple]:
     changes = [[f"変更 {i}", s(c.get("name")) + "（新しい機能）" if s(c.get("at")) == CF.NEW else src.name(s(c.get("at"))),
                 s(c.get("before")) or "（無い。新しく足す）", s(c.get("after")) or ("（まだ書いていない）" if "after" in c else "（消す）")]
                for i, c in enumerate(_dicts(doc.get("changes")), 1)]
-    asks = [[f"確認 {i}", s(q.get("ask")), [s(q.get("propose")), f"決まったこと: {s(q['answer'])}"] if s(q.get("answer")) else s(q.get("propose")), s(q.get("stops"))] for i, q in enumerate(_dicts(doc.get("questions")), 1)]
+    asks = [[f"確認 {i}", s(q.get("ask")), [_stop(s(q.get("propose"))), *([f"決まったこと: {s(q['answer'])}"] if s(q.get("answer")) else [])], s(q.get("stops"))] for i, q in enumerate(_dicts(doc.get("questions")), 1)]
     hits = [[f"影響 {i}", kind, "・".join(names), what] for i, (kind, names, what) in enumerate(CF.effects(root, doc, src), 1)]
     tests = [[f"条件 {i}", s(a.get("given")), s(a.get("when")), s(a.get("then"))] for i, a in enumerate(_dicts(doc.get("acceptance")), 1)]
     reason = s(row.get("reason"))

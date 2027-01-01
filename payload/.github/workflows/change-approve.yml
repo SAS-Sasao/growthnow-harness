@@ -1,6 +1,6 @@
 name: 変更の承認
 # 追加開発の変更 1 件の承認を、変更管理台帳（docs/00-project/changes.yaml）に記録する。受託側と発注元で 1 回ずつ、人が画面から起動する（AI は起動しない）
-# 1 本目の依頼を main に入れてから、2 本目を起動する（同じ番号の承認の依頼が開いている間は、理由を出して断る）
+# 1 本目の依頼を main に入れてから、2 本目を起動する（番号が違っても 1 本ずつ。承認の依頼が開いている間は、理由を出して断る。2 本を同時に開くと、台帳の Excel が衝突する）
 # 判断（承認・却下）は台帳に書かず、双方の記録と中身の指紋から道具が導く。却下は片方の側だけで決まる
 # main にある変更の中身（docs/00-project/changes/CR-NNN.yaml）の指紋と commit と、起動した人の GitHub の名前を一緒に残す。記録は変更の確認依頼（PR）で出し、人が main に入れる
 # main に入るまで、承認した中身を原本に反映できない（spec_check の CH11）
@@ -39,7 +39,7 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: 同じ番号の承認の依頼が開いていないか
+      - name: 承認の依頼が開いていないか
         env:
           GH_TOKEN: ${{ github.token }}
           CR: ${{ inputs.cr }}
@@ -47,8 +47,8 @@ jobs:
           set -euo pipefail
           [[ "$CR" =~ ^CR-[0-9]+$ ]] || { echo "番号は CR-001 の形で書く"; exit 1; }
           heads=$(gh pr list --state open --limit 500 --json headRefName --jq '.[].headRefName')
-          if open=$(grep -E "^change-approve/$CR-" <<< "$heads"); then
-            echo "::error::$CR の承認の依頼がまだ開いている（$open）。その依頼を先に main に入れるか閉じてから、もう一度起動する"
+          if open=$(grep "^change-approve/" <<< "$heads"); then
+            echo "::error::承認の依頼がまだ開いている（${open//$'\n'/・}）。その依頼を先に main に入れるか閉じてから、もう一度起動する"
             exit 1
           fi
       - uses: astral-sh/setup-uv@v6

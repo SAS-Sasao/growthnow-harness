@@ -639,7 +639,8 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
                 if st == AFTER and "after" not in c and _what(i, c, src, view.replay.id_of(cid, c)) not in early:
                     st = NEITHER             # もう無い文を消そうとしている
                 if st == MANY or st == NEITHER and _flat(c.get("before")) not in view.replay.wanted(view.replay.key(cid, c), map(s, _list(doc.get("withdraws")))):
-                    was = known and state(c, view.main.now(c)) == st
+                    main = state(c, view.main.now(c))
+                    was = known and (NEITHER if main == AFTER and "after" not in c else main) == st      # main の側も、もう無い文を同じに読む
                     add("warn" if was else "error", "CH10", at, cid, f"{_what(i, c, src)}の" + (
                         _gone(c, cid, k, src, s(c.get("at"))) if st == NEITHER else "前の文が、同じ欄に 2 つ以上ある。1 つに決まるように直す"))
             continue

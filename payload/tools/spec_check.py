@@ -1535,8 +1535,10 @@ def check_definition_decisions(repo: Repo, rep: Report):
     import tailor
     # 新しい版で増えた成果物は、使い始める（原本を置く）までは知らせるだけにする。版を上げただけの案件の関門を止めない
     used = lambda d: any((repo.root / str(x)).exists() for p in d.get("parts") or [] for x in p.get("expects") or [])   # noqa: E731
-    fresh = [d for d in DS_.pending(cat) if tailor.waiting(d) and not used(d)]
-    ids = [str(d["id"]) for d in DS_.pending(cat) if d not in fresh]
+    undecided = DS_.pending(cat)
+    undecided += [d for d in cat.get("documents") or [] if isinstance(d, dict) and tailor.waiting(d) and d not in undecided]   # 内部管理にしただけの物も、作るかは決まっていない
+    fresh = [d for d in undecided if tailor.waiting(d) and not used(d)]
+    ids = [str(d["id"]) for d in undecided if d not in fresh]
     if ids:
         rep.warn("N6", "docs/00-project/tailoring.yaml", f"作成の要否を人が決めていない成果物が {len(ids)} 件ある（{'・'.join(ids[:6])}）。"
                  "発注元と決め、tools/tailor.py set で記録する")

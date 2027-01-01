@@ -267,14 +267,15 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None, fictional: b
         base["pages"] = _s(d.get("pages"))
     out = dict(base)
     mine = decided(mine)
-    out["decided"] = mine is not None   # 人が作成の要否を決めた行があるか（成果物定義書の確定待ち）
+    sure = mine is not None and not (base["wait"] and _s(mine.get("create")) not in CREATE)   # 待つ成果物は、作成の要否を書くまで決めたことにしない（公開の有無だけの行で、知らせを消さない）
+    out["decided"] = sure   # 人が作成の要否を決めた行があるか（成果物定義書の確定待ち）
     if mine is not None:   # 書いてある列だけが勝つ（書いていない列は今の初期値）
         for k in ("create", "show", "pages"):
             if _s(mine.get(k)) in CHOICES[k]:
                 out[k] = _s(mine[k])
-        out["wait"] = False
+        out["wait"] = base["wait"] and not sure
         same = out["create"] == base["create"] and not base["wait"]   # 理由と節は初期値の「作成の要否」の説明なので、要否を変えたら引き継がない
-        out["reason"] = _s(mine.get("reason")) or (base["reason"] if same else "")
+        out["reason"] = _s(mine.get("reason")) or (base["reason"] if same or out["wait"] else "")
         out["decided_on"] = _s(mine.get("decided_on"))
         if "only" in mine:
             out["only"] = [_s(x) for x in mine["only"]] if isinstance(mine["only"], list) else []

@@ -484,10 +484,12 @@ def _moves(a: dict, b: dict, links: dict[str, list[str]], notes: dict[str, str])
         ends = [x["end"] for x in mate.get(r["mark"], [])]
         if ends and _date(r["end"]) and ((n := slip(r, ends)) is None or max(map(_date, ends)) > _date(r["end"])):
             longer[r["mark"]] = (r, n)
-    for x in extra:
-        mine = [r for r in was if r["mark"] in mate and r["mark"] not in longer and _date(r["end"]) and same_thing(r["names"], x["names"]) and (not _date(x["end"]) or _date(x["end"]) > _date(r["end"]))]
-        if r := min(mine, key=lambda r: r["names"][4] != x["names"][4], default=None):
-            longer[r["mark"]] = (r, slip(r, [x["end"]]))
+    things = _things(was)
+    for x in extra:   # 元の 1 件だけに結び、そのいちばん遅く終わる手順から延びを数える。2 本に分けた残りは、遅い方で数える
+        r = max((r for r in _origin(x["names"], things) if r["mark"] in mate and _date(r["end"])), key=lambda r: r["end"], default=None)
+        if r and (not _date(x["end"]) or _date(x["end"]) > _date(r["end"])):
+            n, had = slip(r, [x["end"]]), longer.get(r["mark"], (r, 0))[1]
+            longer[r["mark"]] = (r, None if n is None or had is None else max(n, had))
     where = lambda rows: "・".join(f"{k} {n} 件" for k, n in _tally(r["phase"] for r in rows).items())   # noqa: E731
     stones = {(_s(x.get("date")), _s(y.get("date"))) for _, x, y in _pairs(a.get("milestones") or [], b.get("milestones") or [], "name") if x and y}
     out = []
@@ -884,16 +886,41 @@ def _alike(a: str, b: str) -> bool:
     return bool(a) and b.startswith(a) and (a == b or not (a[-1].isalnum() and a[-1].isascii() and b[len(a)].isalnum() and b[len(a)].isascii()))
 
 
-def same_thing(a: list[str], b: list[str]) -> bool:
-    """同じ範囲の、同じ成果物の作業か（b は後から足した作業）。b が残りだと言う名前なら、範囲の書き換えと、成果物の代わりに作業の名前で書いた物も同じとみる。
-    名前は人が自由に書くので、言い切れない物が残る。それは、差の 1 枚の「足した作業」の件数と理由（_moves）と、条件の根拠の件数（_notes）が受ける。"""
-    if not a or not b:
-        return False
+def _kin(a: tuple[str, ...], b: list[str]) -> tuple[int, bool, bool] | None:
+    """b（後から足した作業）が a（元の作業）の続きに見える強さ。見えなければ None。b が残りだと言う名前なら、範囲の書き換えと、成果物の代わりに作業の名前で書いた物も当たりとみる。
+    4 成果物の名前の全部が同じ / 3 成果物か作業の名前の全部を、b の成果物か作業の欄に書いてある / 2 成果物の名前の前の部分が同じ / 1 ほか（作業の名前どうしなど）。
+    4 と 2 の中では、範囲と作業の名前が同じ物を強いとみる。3 と 1 は、同じ作業の名前がほかのフェーズにもよくあるので、優劣を付けない（_origin が結ばない）。"""
+    full = lambda x, y: bool(_bare(x)) and _bare(x) == _bare(y)   # noqa: E731
     near = a[1] == b[1] or _alike(a[1], b[1])
-    if near and _alike(a[3], b[3]):
-        return True
-    rest = [x for x in (b[3], b[2]) if _marked(x) or near and any(map(_marked, b[1:]))]
-    return any(_alike(x, y) for x in rest for y in (a[3], a[2]))
+    left = [x for x in (b[3], b[2]) if _marked(x) or near and any(map(_marked, b[1:]))]
+    made = _alike(a[3], b[3]) and (near or b[3] in left)
+    if not made and not any(_alike(x, y) for x in left for y in (a[3], a[2])):
+        return None
+    if made and full(a[3], b[3]):
+        return 4, near, _alike(a[2], b[2])
+    if any(full(x, a[3]) for x in left) or b[3] in left and full(a[2], b[3]):
+        return 3, False, False
+    return (2, near, _alike(a[2], b[2])) if made else (1, False, False)
+
+
+def _things(works: list[dict]) -> dict[tuple, list[dict]]:
+    """元の作業を、{(名前（手順のほか）, フェーズ): [手順ごとの作業]} にまとめる。"""
+    out: dict[tuple, list[dict]] = {}
+    for r in works:
+        if r["names"]:
+            out.setdefault((tuple(r["names"][:4]), r["phase"]), []).append(r)
+    return out
+
+
+def _origin(names: list[str], things: dict[tuple, list[dict]]) -> list[dict]:
+    """足した作業の元の作業（手順ごとの行）。いちばん強く当たる物だけを返し、それが 2 つ以上のフェーズにあれば、選ばずに空を返す。
+    名前は人が自由に書くので、言い切れない物が残る。それは、差の 1 枚の「足した作業」の件数と理由（_moves）と、条件の根拠の件数（_notes）が受ける。"""
+    hits: dict[tuple, list[tuple]] = {}
+    for key in things if names else ():
+        if (k := _kin(key[0], names)) is not None:
+            hits.setdefault(k, []).append(key)
+    best = hits[max(hits)] if hits else []
+    return [r for key in best for r in things[key]] if len({phase for _, phase in best}) == 1 else []
 
 
 def _phases(root: pathlib.Path, base: dict) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
@@ -1024,8 +1051,8 @@ def weigh(root: pathlib.Path, today: dt.date, phase: str = "", first: bool = Fal
     p = _pace(rows, today)
 
     added = [r for r in works if not r["approved"] and r["state"] != ENDED]
-    goods = {tuple(r["names"]) for r in works if r["approved"] and r["phase"] in own}
-    split = [r for r in added if own and r["now_phase"] not in own and any(same_thing(list(g), r["names"]) for g in goods)]
+    things = _things([r for r in works if r["approved"]]) if own else {}
+    split = [r for r in added if own and r["now_phase"] not in own and any(o["phase"] in own for o in _origin(r["names"], things))]
     rest = f"{phase}の成果物と同じ成果物の、承認した計画に無い作業 {len(split)} 件が、ほかのフェーズに足してあり、まだ終わっていない"
     have = any(r["approved"] and r["phase"] in own for r in works)
     unknown = _said([r for r in counted if r["kind"] == UNSURE])

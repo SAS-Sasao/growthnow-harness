@@ -97,13 +97,18 @@ def test_模擬で済んだ数と本物の相手でまだ回していない数�
     assert LC.main(["--root", str(root), "--counts"]) == 0
     out = capsys.readouterr().out
     assert f"外部結合 未実施 {total - 1} 本・不合格 0 本" in out          # 模擬だけと決めた分も、本物で回すまで未実施のまま
-    assert f"模擬で合格 1 本・模擬で不合格 1 本・模擬の記録の不足 0 本・模擬でもまだ {total - 3} 本" in out
+    assert f"模擬で合格 1 本・模擬で不合格 1 本・記録が読めない 0 本・模擬でもまだ {total - 3} 本" in out
     assert "模擬だけと決めた 1 本" in out
     assert any("本物の相手でまだ" in m and f"{total - 1} 本" in m for m in found(root, "LV2", level="info"))   # 隠さず出す
 
 
-def test_模擬の記録も決めも無い案件では_未実施の内訳を足さない(tmp_path, capsys):
-    LC.main(["--root", str(make(tmp_path)), "--counts"])
+@pytest.mark.parametrize("rows", [None, [{"with": "ここに回した相手を書く", "date": "2027-09-10", "result": "ここに結果を書く"}]])
+def test_模擬の記録も決めも無い案件では_未実施の内訳を足さない(tmp_path, capsys, rows):
+    """空の雛形のように、相手も結果もまだ書いていない行は、模擬の記録に数えない（書き方の誤りは LV2 のエラーが言う）。"""
+    xts = copy.deepcopy(XTS)
+    if rows:
+        xts["items"][0]["patterns"][0]["ran"] = rows
+    LC.main(["--root", str(make(tmp_path, **{f"{D}/06-tests/external-tests.yaml": xts})), "--counts"])
     assert "内訳" not in capsys.readouterr().out
 
 
@@ -176,7 +181,7 @@ def test_未実施の内訳を足すと未実施の数になり_仮の値のあ�
     for itf, kari in ((DECIDED, 0), (dict(DECIDED, format="CSV"), 1)):
         docs = Docs(xts, [itf])
         n = LC.mock_counts(docs)
-        assert sum(n[k] for k in ("模擬で合格", "模擬で不合格", "模擬の記録の不足", "模擬でもまだ")) == len(LC.run_states(docs)["未実施"])
+        assert sum(n[k] for k in ("模擬で合格", "模擬で不合格", "記録が読めない", "模擬でもまだ")) == len(LC.run_states(docs)["未実施"])
         assert n["模擬で合格"] == 1 and n["仮の値のある模擬で合格"] == kari
         assert (f"仮に置いた値のある外部 IF を通る {kari} 本" in LC.run_line(docs)) == bool(kari)
 

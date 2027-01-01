@@ -129,6 +129,11 @@ def _later(root: pathlib.Path, row: dict, gate_name: str | None) -> bool:
     return v is not None and v > (version_of(gate_name) or last_version(root) + 1)
 
 
+def _waits(root: pathlib.Path, book: dict[str, REC.Case], view: View, gate_name: str | None = None) -> set[str]:
+    """今凍結する版より後の版に入れるので、反映を待つ件。"""
+    return view.waits({c for c in view.replay.live if _later(root, book[c].row or {}, gate_name)})
+
+
 # ---------------------------------------------------------------- 検査
 def _target_errors(doc: dict, src: Source, view: View | None = None) -> list[str]:
     """CH10 のうち、形と指す先の誤り。承認の前の件だけを見る（承認した中身は動かない）。view を渡せば、反映を待つ件の後の文も、今の文とみなす。"""
@@ -528,7 +533,8 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
     view, olds = View(root, book) if docs else None, _Olds(root)
     src = view.now if view else None
     mrows, mdocs = REC.at(root, view.ref) if view and view.ref else ({}, {})
-    gaps = {(g.cid, g.line): g for g in view.gaps()} if view else {}
+    waits = _waits(root, book, view, gate_name) if view else set()
+    gaps = {(g.cid, g.line): g for g in view.gaps(waits)} if view else {}
     given = collections.Counter(i for c, k in book.items() if k.decision != REC.REJECTED and not k.dropped and isinstance(k.doc, dict) for i in numbers(k.row, k.doc).values())
     approved = {c: docs[c] for c, k in book.items() if k.settled and not k.dropped and c in docs}
     hard = lambda new: "error" if new or release else "warn"   # noqa: E731
@@ -645,12 +651,14 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
                         _gone(c, cid, k, src, s(c.get("at"))) if st == NEITHER else "前の文が、同じ欄に 2 つ以上ある。1 つに決まるように直す"))
             continue
         lost = _whats([i for i in lost if (cid, i) not in gaps], cid, doc, view)
-        if release == "spec" and _later(root, row, gate_name):
+        if release == "spec" and cid in waits:
             if lost:
                 add("info", "CH12.後の版", at, cid, f"{s(row.get('target_version'))} に入れる変更。今の凍結では、反映を求めない: {'、'.join(lost)}")
-                continue        # 原本にもう入っていれば、入れる版に関わらず、下で影響の確かめの記録を求める
+            continue            # 原本にもう入っていれば、入れる版に関わらず、下で影響の確かめの記録を求める
         if release == "spec" and lost:
-            add("error", "CH12", at, cid, f"承認したのに、原本に反映していない: {'、'.join(lost)}。後の版に入れるなら、台帳の target_version にその版を書く（{HOW}）")
+            add("error", "CH12", at, cid, f"承認したのに、原本に反映していない: {'、'.join(lost)}。" + (
+                "同じ件のほかの変更は、もう原本に入っている。入れる版が後でも、1 件の一部だけでは凍結できないので、残りも入れる" if _later(root, row, gate_name) else
+                f"後の版に入れるなら、台帳の target_version にその版を書く（{HOW}）"))
         elif release == "spec" and real and not _seen(root, cid, s(row.get("approved_file"))) and not any(c == cid for c, _ in gaps):
             add("error", "CH12", at, cid, f"反映した後の影響の確かめの記録が無い。設計・仕様・試験の直しを確かめてから `tools/change_log.py reviewed {cid} --by <担当>` で残す")
         if real and not lost and (rest := leftovers(doc, src)):
@@ -939,7 +947,8 @@ def reviewed(root, cid: str, by: str, note: str = "", today: str | None = None) 
     src, rows = view.now, rows_of(k.doc)
     if why := _unclear(root, view):
         raise ValueError("確かめの記録を残せない: " + " ／ ".join(f"{c}: {m}" for c, m in why.items()))
-    gaps = {g.cid: _gap_text(g, book[g.cid], view)[1] for g in view.gaps()}
+    waits = _waits(root, book, view)
+    gaps = {g.cid: _gap_text(g, book[g.cid], view)[1] for g in view.gaps(waits)}
     if new_names(k.doc) and not numbers(k.row, k.doc):
         raise ValueError(f"{cid} は、新しい機能の番号（台帳の new_ids）が無いか読めないので、反映を確かめられない")
     if bare := _nameless(k.doc, src):
@@ -948,7 +957,7 @@ def reviewed(root, cid: str, by: str, note: str = "", today: str | None = None) 
     if lost:
         raise ValueError(f"{cid} を、まだ原本に反映していない: {'、'.join(lost)}")
     wait = {c: "まだ原本に反映していない" for c, o in book.items() if o.settled and not o.dropped and isinstance(o.doc, dict) and c != cid
-            and not _later(root, o.row or {}, None) and c not in view.done and (view.missing(c) or _nameless(o.doc, src))}
+            and c not in waits and c not in view.done and (view.missing(c) or _nameless(o.doc, src))}
     if wait | gaps:
         raise ValueError("原本が、承認した中身のとおりになっていない。全部を反映してから残す: " + " ／ ".join(f"{c}: {m}" for c, m in (wait | gaps).items()))
     still = view.entered(cid) if cid not in view.seen else []

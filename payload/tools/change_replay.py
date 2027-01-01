@@ -416,6 +416,20 @@ class View:
         """まだ原本に入っていない変更の番号。"""
         return [i for i, *_ in lines_of(self.replay.docs.get(cid)) if not self.in_place(cid, i)]
 
+    def waits(self, late: set[str]) -> set[str]:
+        """後の版に入れる件 late のうち、反映を待ってよい件: 今の原本にも main にも、見えている行が無い件。
+        見えている行とは、待つ件を除いて当て直した文と違う、その件の後の文である。1 行でも見えていれば待たない（承認した中身の一部だけを凍結しない）。
+        待たない件が見つかれば、その件は入れた形で、残りをもう一度見る。"""
+        def seen(cid: str, line: int, late: set[str]) -> bool:
+            it = self.replay.where.get((cid, line))
+            if it is None or it.key[1] != "name" and self._gone(it.key[0]):
+                return False
+            text = it.layers[self.replay_layer(it, cid, line)].text
+            return text != it.layers[it.top(self.replay.live - late)].text and any(i != LOST and it.layers[i].text == text for i in (self.states[it].now, self.states[it].main))
+        while hit := {c for c in late if any(seen(c, i, late) for i, *_ in lines_of(self.replay.docs.get(c)))}:
+            late = late - hit
+        return late
+
     def _restored(self, it: Item) -> bool:
         """やめた「消す変更」の文が、原本に戻っているか（戻した後に小さく直した文も含む）。欄の文の数で見る。"""
         others = [o for o in self.replay.slots[it.key] if o is not it]
@@ -426,27 +440,31 @@ class View:
         """今の欄の文のうち、Item の分の数。"""
         return sum(1 for it in items if (i := self.states[it].now) != LOST and it.layers[i].text)
 
-    def gaps(self) -> list[Gap]:
-        """効いている件・やめた件の食い違い。まだ反映していないだけの件は入れない（missing が言う）。"""
+    def gaps(self, waits: set[str] = frozenset()) -> list[Gap]:
+        """効いている件・やめた件の食い違い。まだ反映していないだけの件は入れない（missing が言う）。
+        waits は、後の版に入れるので今は待つ件。期待する文は、その件を除いて当て直した文にする（上に重なって、下の層の食い違いを隠さないように）。"""
         out: list[Gap] = []
         for key, items in self.replay.slots.items():
             if self._gone(key[0]):
                 continue
-            mine = [g for it in items if (g := self._gap(key, it))]
+            mine = [g for it in items if (g := self._gap(key, it, waits))]
             out += mine
             if not any(g.new for g in mine) and (g := self._uneven(key, items)):
                 out.append(g)
         return out
 
-    def _gap(self, key: tuple[str, str], it: Item) -> Gap | None:
+    def _gap(self, key: tuple[str, str], it: Item, waits: set[str]) -> Gap | None:
         live, st = self.replay.live, self.states[it]
+        if st.now != LOST and waits:
+            live = live - waits
+            st = dataclasses.replace(st, want=it.top(live))
         text = lambda i: None if i == LOST else it.layers[i].text   # noqa: E731
         alive = [i for i, x in enumerate(it.layers) if x.cid in live]
         have = [_flat(x) for x in self.now.at(*key)]
         main = [_flat(x) for x in self.main.at(*key)]
         same = (st.now == LOST) == (st.main == LOST) and text(st.now) == text(st.main)
         gap = lambda kind, i, new=not same: Gap(kind, it.layers[i].cid, it.layers[i].line, new)   # noqa: E731
-        if self.fits(it):
+        if st.now != LOST and text(st.now) == text(st.want):
             for x in it.layers:        # 前の文と後の文が両方ある
                 if alive and not st.settled and x.text and x.text != text(st.want) and x.text in have and x.text not in self._claimed(key, it):
                     return gap("両方ある", alive[-1], not (x.text in main and text(st.want) in main))

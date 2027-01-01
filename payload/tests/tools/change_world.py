@@ -1,0 +1,248 @@
+"""追加開発の総当たりの試験（test_change_replay.py）に使う、架空の案件の世界と、人が持つ正解。
+
+- World: main が 1 本の履歴を、メモリーに持つ。作業ツリーは本物のファイルで、git の返事だけを代わりに出す（1 つの検査が数ミリ秒で済む）
+- Story: 起票・承認・反映・確かめの記録・凍結を進める人。正解は、道具の関数を使わずに、次の決まりだけから作る
+  1. 1 つの文は 1 つの升。升の期待する文は、効く件のうち、いちばん後に承認された件の後の文。効く件が無ければ元の文
+  2. 効く件は、双方の承認が main にある件から、効く件がやめた件を除いた物（やめる件がやめられれば、元の件がまた効く）
+  3. 反映した件は、承認の後に main へ入った変更で、その升の文が本当に変わった件
+  4. 凍結・締めが通るのは、どの升も期待する文と同じで、効く件が全部反映され、確かめの記録があるときだけ
+"""
+import copy
+import json
+import types
+
+import change_file as CF
+import change_record as REC
+import impact
+
+FR = "docs/01-requirements/03-system/functional-requirements.yaml"
+LEDGER, FOLDER = "docs/00-project/changes.yaml", "docs/00-project/changes"
+OTHER, OLD, SECOND = "単価は契約の単価を当てる", "与信の限度との比べを通す", "出荷の前に在庫の数を確かめる"
+TEXTS = ("受注の取り消しは課長だけが行う", "返品は七日のうちに受け付ける", "納期の変更は倉庫へ知らせる", "送料は地域の表から決める", "請求は月の終わりにまとめる")
+WRONG = "だれも承認していない別の文である"
+ROW = {"title": "x", "raised_on": "2027-01-05", "requested_by": "営業事務", "content": "x", "reason": "x", "kind": "変更", "priority": "高",
+       "baseline": "設計の第 1 版", "impact": {"schedule_effect": "無", "cost_effect": "無", "quality": "x"}, "contract": "範囲内", "contract_change": "不要"}
+
+
+class World:
+    def __init__(self, root, monkeypatch):
+        self.root, self.commits, self.ids, self.tags, self.work, self.made = root, [], [], {}, {}, 0
+        root.mkdir(parents=True, exist_ok=True)
+        real = impact.snapshot
+        monkeypatch.setattr(impact, "git", self.git)
+        monkeypatch.setattr(impact, "snapshot", lambda r, ref: real(r, None) if ref is None else
+                            {k: v for k, v in self.commits[self.at(ref)].items() if impact._wanted(k)})
+
+    def put(self, files):
+        """作業ツリーを files にする。"""
+        for rel in [r for r in self.work if r not in files]:
+            (self.root / rel).unlink(missing_ok=True)
+        for rel, text in files.items():
+            if self.work.get(rel) != text:
+                p = self.root / rel
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_text(text, encoding="utf-8")
+        self.work = dict(files)
+
+    def at(self, ref):
+        ref = ref.replace("^{commit}", "").replace("refs/tags/", "")
+        if ref in ("HEAD", "refs/remotes/origin/main", "origin/main"):
+            return len(self.commits) - 1
+        return self.tags[ref] if ref in self.tags else self.ids.index(ref) if ref in self.ids else None
+
+    def add(self, files):
+        """main の先端に 1 つ足す。番号は使い回さない（覚えておく道具が、前の並びの物と取り違えないように）。"""
+        self.made += 1
+        self.commits.append(files)
+        self.ids.append(f"{self.made:040x}")
+        self.put(files)
+
+    def back(self, n, tags):
+        """先端を n 個目まで戻す（次の並びを試す）。"""
+        del self.commits[n:], self.ids[n:]
+        self.tags = dict(tags)
+        self.put(self.commits[-1])
+
+    def git(self, _root, *a):
+        done = lambda out="", code=0: types.SimpleNamespace(stdout=out, stderr="", returncode=code)   # noqa: E731
+        sha = lambda n: self.ids[n]   # noqa: E731
+        if a[0] == "rev-parse":
+            if "--is-shallow-repository" in a:
+                return done("false\n")
+            n = self.at(a[-1])
+            return done("", 1) if n is None else done(sha(n) + "\n")
+        if a[0] == "merge-base":
+            return done(sha(min(self.at(a[1]), self.at(a[2]))) + "\n")
+        if a[0] == "tag":
+            return done("".join(f"{t}\n" for t in self.tags))
+        if a[0] == "show":
+            ref, _, rel = a[1].partition(":./")
+            text = self.commits[self.at(ref)].get(rel)
+            return done("", 128) if text is None else done(text)
+        if a[0] == "ls-tree":
+            n = self.at(next(x for x in a[1:] if not x.startswith("-")))
+            return done("".join(f"{r}\n" for r in self.commits[n] if any(r.startswith(x[2:]) for x in a if x.startswith("./"))))
+        if a[0] == "log":
+            cut = a.index("--")
+            paths = [x.removeprefix("./") for x in a[cut + 1:]]
+            part = lambda n: {r: t for r, t in self.commits[n].items() if any(r == p or r.startswith(p.rstrip("/") + "/") for p in paths)} if n >= 0 else {}   # noqa: E731
+            tip = self.at(next(x for x in reversed(a[1:cut]) if not x.startswith("-")))
+            return done("".join(sha(n) + "\n" for n in range(tip, -1, -1) if part(n) != part(n - 1)))
+        raise AssertionError(f"この世界に無い git の命令: {a}")
+
+
+class Story:
+    """1 つの並びを進める人。src は今の main の文、crs は起票した件（起票の順）、order は承認した順。focus は、次の操作が向かう升。"""
+
+    def __init__(self, world, numbers, focus="A"):
+        self.w, self.numbers, self.focus = world, numbers, focus
+        self.cells = {"A": ("FN-001", "rules"), "K": ("FN-001", "rules"), "B": ("FN-006", "rules"), "N": ("FN-001", "name"), "P": ("FN-001", "principles")}
+        self.base = {"A": OLD, "K": OTHER, "B": SECOND, "N": "受注登録", "P": "同じ注文を 2 件にしない"}
+        self.origin, self.src, self.fn = dict(self.base), dict(self.base), True
+        self.crs, self.order, self.seen, self.entered, self.frozen = [], [], {}, set(), set()
+        self.made, self.version = 0, 1
+        self.commit()
+        world.tags["spec/v1"] = 0
+
+    def copy(self):
+        new = copy.copy(self)
+        for k in ("cells", "base", "origin", "src", "crs", "order", "seen", "entered", "frozen"):
+            setattr(new, k, copy.copy(getattr(self, k)))
+        return new
+
+    def text(self):
+        """まだ使っていない文。"""
+        self.made += 1
+        return TEXTS[self.made - 1]
+
+    # ---- 正解
+    def effective(self):
+        """効く件（承認した順）。後の件から見て、効く件がやめた件を除く。凍結の後の小さな直しも、文を変えた物として並びに入る。"""
+        alive = []
+        for k in reversed(self.order):
+            if not any(k["id"] in o["withdraws"] for o in alive):
+                alive.append(k)
+        return alive[::-1]
+
+    def want(self, cell):
+        """升の期待する文: 効く件のうち、いちばん後に承認された件の後の文。無ければ元の文。"""
+        hit = [k["lines"][cell][1] for k in self.effective() if cell in k["lines"]]
+        return hit[-1] if hit else self.base[cell]
+
+    def target(self):
+        """期待する原本（升ごとの文, 機能があるか）。"""
+        return {c: self.want(c) for c in self.cells}, not any("機能" in k["lines"] for k in self.effective())
+
+    def inside(self, cell, fn):
+        return fn or self.cells[cell][0] != "FN-001"
+
+    def same(self, src, fn):
+        want, there = self.target()
+        return fn == there and all(src[c] == want[c] for c in self.cells if self.inside(c, fn))
+
+    def touched(self, cell):
+        """凍結の後に効いた件が触ったか、期待する文とまだ違う升か（小さな直しをしてはいけない升）。"""
+        return any(cell in k["lines"] and k["id"] not in self.frozen for k in self.effective()) or self.src[cell] != self.want(cell)
+
+    def asked(self):
+        """効く件のうち、原本を変える件（確かめの記録が要る）。"""
+        return [k for k in self.effective() if k["lines"] and k["id"]]
+
+    def clear(self):
+        """凍結と締めが通ってよいか。"""
+        return self.same(self.src, self.fn) and all(k["id"] in self.seen for k in self.asked())
+
+    def may_review(self, k):
+        """確かめの記録を残してよいか: 原本が期待する文と同じで、その件の変更が、承認の後に本当に入っている。"""
+        return self.same(self.src, self.fn) and all((k["id"], c) in self.entered for c in k["lines"])
+
+    # ---- 原本と台帳を書く
+    def files(self, src=None, fn=None):
+        src, fn = src or self.src, self.fn if fn is None else fn
+        rows = {"FN-001": {"id": "FN-001", "name": src["N"], "rules": [], "principles": []}, "FN-005": {"id": "FN-005", "name": "受注確定", "rules": []},
+                "FN-006": {"id": "FN-006", "name": "受注一覧", "rules": []}}
+        for cell, (fid, field) in self.cells.items():
+            if field == "rules" and src[cell] is not None and src[cell] not in rows[fid]["rules"]:
+                rows[fid]["rules"].append(src[cell])
+        if src["P"] is not None:
+            rows["FN-001"]["principles"].append({"number": 1, "text": src["P"], "status": "採用"})
+        dump = lambda x: json.dumps(x, ensure_ascii=False)   # noqa: E731
+        out = {FR: dump({"items": [r for i, r in rows.items() if fn or i != "FN-001"]})}
+        if self.crs:
+            out[LEDGER] = dump({"items": [k["row"] for k in self.crs]})
+            out |= {f"{FOLDER}/{k['id']}.yaml": dump(k["doc"]) for k in self.crs}
+        if self.seen:
+            out[impact.REVIEWS] = dump({"items": [], "changes": list(self.seen.values())})
+        return out
+
+    def commit(self):
+        self.w.add(self.files())
+
+    def raise_(self, lines, withdraws=(), fate="承認"):
+        """起票 1 件。lines は {升: (前の文, 後の文)}。機能ごと消す行は {"機能": (名前, None)}。"""
+        cid = f"CR-{self.numbers[len(self.crs)]:03d}"
+        doc = {"id": cid, "base": "spec/v1", "acceptance": [{"for": ["FN-006"], "given": "a", "when": "b", "then": "c"}], "changes": [], "principles": []}
+        for cell, (a, b) in lines.items():
+            fid, field = ("FN-001", "name") if cell == "機能" else self.cells[cell]
+            doc["changes"].append({"at": fid, "field": field, **({"before": a} if a else {}), **({"after": b} if b else {})})
+            if field == "principles":
+                doc["principles"].append({"at": fid, "number": 1 if a else 2, "effect": "変える" if a and b else "足す" if b else "やめる", "how": "x"})
+        if withdraws:
+            doc["withdraws"] = sorted(withdraws)
+        k = {"id": cid, "doc": doc, "row": {"id": cid, **ROW}, "lines": dict(lines), "withdraws": set(withdraws), "fate": fate}
+        self.crs.append(k)
+        return k
+
+    def decide(self, k, fate):
+        """承認か却下の記録を足す（前の並びの物を書き換えないよう、行は写してから変える）。"""
+        new = {**k, "fate": fate, "row": dict(k["row"])}
+        if fate in ("承認", "片方"):
+            new["row"].update(approved_vendor_by="a", approved_vendor_on="2027-01-08", approved_file=REC.fingerprint(k["doc"], k["row"]))
+        if fate == "承認":
+            new["row"].update(approved_client_by="b", approved_client_on="2027-01-09")
+            self.order.append(new)
+        if fate == "却下":
+            new["row"].update(rejected_side="発注元", rejected_by="b", rejected_on="2027-01-09")
+        self.crs[self.crs.index(k)] = new
+
+    def edit(self, cell, text):
+        """台帳に起こさない小さな直し。"""
+        a, self.src = self.src[cell], {**self.src, cell: text}
+        if any(cell in k["lines"] for k in self.effective()):
+            self.order.append({"id": "", "lines": {cell: (a, text)}, "withdraws": set(), "fate": "直し"})
+        else:
+            self.base[cell] = text
+
+    def stale(self, src, fn):
+        """原本が src になると、前の文が無くなる承認の前の件。"""
+        return [k for k in self.crs if k["fate"] in ("起票", "片方") and not any(k["id"] in o["withdraws"] for o in self.effective()) and any(
+            not fn if c == "機能" else not self.inside(c, fn) or a and a not in (src[c], self.want(c)) for c, (a, _) in k["lines"].items())]
+
+    def merge(self, src, fn):
+        """反映の変更が main に入った。文が変わった升に触る効く件は、反映した件になる。"""
+        for k in self.asked():
+            for cell in k["lines"]:
+                if fn != self.fn if cell == "機能" else src[cell] != self.src[cell] or fn != self.fn and self.cells[cell][0] == "FN-001":
+                    self.entered.add((k["id"], cell))
+        self.src, self.fn = dict(src), fn
+        self.commit()
+
+    def freeze(self):
+        self.version += 1
+        self.w.tags[f"spec/v{self.version}"] = len(self.w.commits) - 1
+        self.frozen |= {k["id"] for k in self.order}
+
+
+# ---- 道具に聞く
+def errors(world, release=None, gate=None):
+    return [(c, m) for lv, c, _, m in CF.check(world.root, release, gate) if lv == "error"]
+
+
+def reviewed(world, cid):
+    """確かめの記録を頼む。断られたら None。作業ツリーは元に戻す。"""
+    try:
+        return CF.reviewed(world.root, cid, "設計の担当", today="2027-01-12")
+    except ValueError:
+        return None
+    finally:
+        world.work[impact.REVIEWS] = ""

@@ -339,7 +339,7 @@ def test_台帳の検査は_spec_check_からも動き_ファイルの検査と�
 @pytest.mark.listing
 def test_検査の記号は_重さの表に全部ある():
     levels = yaml.safe_load((ROOT / "templates/standards/check-levels.yaml").read_text(encoding="utf-8"))["levels"]
-    assert {f"CH{i}" for i in range(1, 15)} | {"CH10.書きかけ", "CH10.受け入れ", "CH10.重なり", "CH10.社内の語", "CH11.似た文", "CH13.記録"} <= set(levels)
+    assert {f"CH{i}" for i in range(1, 15)} | {"CH10.書きかけ", "CH10.受け入れ", "CH10.重なり", "CH10.戻す", "CH10.社内の語", "CH11.似た文", "CH13.記録"} <= set(levels)
 
 
 def test_CH6_は_中身のファイルがある件ではエラー_前の形の記録では警告(tmp_path):

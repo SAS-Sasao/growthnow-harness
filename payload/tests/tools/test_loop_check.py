@@ -367,3 +367,18 @@ def test_範囲の設定の無い案件では_DL7_は出ない(built, text):
 def test_実装を変えない_PR_では_DL7_は出ない(built):
     commit(built, "docs: 控え", {"docs/00-project/memo.md": "控え\n"})
     assert codes(LC.check(built, "main"), "notice") == []
+
+
+# ── 画面の単体の試験（src/web の *.test.*）は src/ の下にあるが、実装ではなくテスト ──
+
+WEB = "src/web/shared/money.test.ts"
+
+
+def test_画面の単体の試験だけのコミットは_実装に数えない(repo):
+    commit(repo, "test: 赤 画面の単体 桁区切り", {WEB: "test('x', () => {});\n"})
+    assert LC.check(repo, "main")["items"] == []
+
+
+def test_画面の単体の試験と実装を同じコミットに混ぜると_DL3(repo):
+    commit(repo, "feat: 緑 シナリオ「x」", {WEB: "test('x', () => {});\n", "src/web/shared/money.ts": "export {};\n"})
+    assert "DL3" in {i["code"] for i in LC.check(repo, "main")["items"]}

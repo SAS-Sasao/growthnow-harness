@@ -776,3 +776,58 @@ def test_CI_で飛ばす理由の文は_conftest_と見張りで同じ():
     text = (ROOT / "tools/contract_plugin.py").read_text(encoding="utf-8")
     why = (ROOT / "tests/conftest.py").read_text(encoding="utf-8").split('E2E_SKIP_WHY = "')[1].split('"')[0]
     assert f'E2E_SKIP_WHY = "{why}"' in text
+
+
+# ── 画面の単体の試験（src/web の *.test.*・*.spec.*・__tests__・写しの期待値）も契約のテスト ──
+
+WEB = "src/web/shared/money.test.ts"
+WEB_TEXT = 'import { test } from "node:test";\ntest("桁区切り", () => {});\n'
+
+
+@pytest.mark.parametrize("path", [
+    WEB, "src/web/internal/src/Order.spec.tsx", "src/web/a.test.mjs", "src/web/shared/__tests__/helper.ts",
+    "src/web/shared/__snapshots__/Table.test.tsx.snap",
+])
+def test_画面の単体の試験は_試験の担当が書き_実装の担当は書けない(tmp_path, path):
+    put(tmp_path, path, WEB_TEXT)
+    assert write(tmp_path, "test-writer", path) == "allow"
+    assert bash(tmp_path, "test-writer", f"echo x > {path}") == "allow"
+    assert write(tmp_path, "implementer", path) == "deny"
+    for cmd in (f"echo x > {path}", f"sed -i 's/a/b/' {path}", f"rm {path}", f"mv {path} src/web/old.ts", "rm -r src/web"):
+        assert bash(tmp_path, "implementer", cmd) == "deny", cmd
+
+
+def test_画面のプログラムは_今までどおり実装の担当だけが書く(tmp_path):
+    for path in ("src/web/shared/money.ts", "src/web/shared/testing.ts", "src/web/x.test.d/a.ts", "src/app/a.test.ts"):
+        assert write(tmp_path, "implementer", path) == "allow", path
+        assert bash(tmp_path, "implementer", f"echo x > {path}") == "allow", path
+        assert write(tmp_path, "test-writer", path) == "deny", path
+
+
+def test_画面の単体の試験も確定の一覧に入り_後から書き換えられない(tmp_path):
+    put(tmp_path, WEB, WEB_TEXT)
+    put(tmp_path, "src/web/shared/money.ts", "")
+    put(tmp_path, "src/web/node_modules/x/a.test.js", "")
+    put(tmp_path, "src/web/dist/a.test.js", "")
+    assert tool(tmp_path, "check", "--require-all").returncode == 1
+    lock(tmp_path, "order")
+    assert list(read(tmp_path, "order")["files"]) == [WEB]
+    assert tool(tmp_path, "check", "--require-all").returncode == 0
+    assert write(tmp_path, "test-writer", WEB) == "deny"
+    assert bash(tmp_path, "test-writer", f"sed -i 's/a/b/' {WEB}") == "deny"
+    assert write(tmp_path, "test-writer", "src/web/shared/date.test.ts") == "allow"      # 次の試験は足せる
+    put(tmp_path, WEB, WEB_TEXT + "// x\n")
+    assert tool(tmp_path, "check").returncode == 1
+
+
+def test_画面の単体の試験の一覧を出せる(tmp_path):
+    assert tool(tmp_path, "web-tests").stdout == ""
+    put(tmp_path, WEB, WEB_TEXT)
+    put(tmp_path, "src/web/shared/__snapshots__/a.snap", "")          # 期待値の写しは、走らせる試験の数に入れない
+    p = tool(tmp_path, "web-tests")
+    assert p.returncode == 0 and p.stdout.split() == [WEB]
+
+
+def test_書いてよい場所の表と_試験の置き場所の決まりがそろう():
+    policy = json.loads((HOOKS / "policy.json").read_text(encoding="utf-8"))
+    assert policy["agents"]["test-writer"] == ["tests/*", *test_lock.WEB_TESTS]

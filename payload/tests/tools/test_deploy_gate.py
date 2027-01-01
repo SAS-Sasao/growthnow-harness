@@ -115,10 +115,21 @@ def test_broken_record_stops(tmp_path):
     assert not res["ok"] and any("読めない" in m for m in res["missing"])
 
 
+PAGES = {"/health": (200, "試し 稼働中"), "/old": (404, "試し"), "/login": (200, "Login"), "/made": (201, "ok v2"),
+         "/json": (200, json.dumps({"app": "試し"}))}
+
+
 class _H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
-        self.send_response(200 if self.path == "/health" else 503)
+        if self.path == "/moved":
+            self.send_response(302)
+            self.send_header("Location", "/login")
+            self.end_headers()
+            return
+        status, body = PAGES.get(self.path, (503, "試し"))
+        self.send_response(status)
         self.end_headers()
+        self.wfile.write(body.encode())
 
     def log_message(self, *a):
         pass
@@ -152,6 +163,41 @@ def test_smoke_unreachable_is_failure(tmp_path):
     ev = dg.smoke(tmp_path, "poc", url="http://127.0.0.1:9")
     assert ev["result"] == "落ちた" and "届かない" in ev["note"]
     assert dg.smoke(tmp_path, "local")["result"] == "対象外"
+
+
+@pytest.mark.parametrize("path, extra, want, word", [
+    ("/health", {}, "通った", ""),                                                   # 本文に案件の名前がある
+    ("/json", {}, "通った", ""),                                                     # JSON が日本語を番号で書いていても読む
+    ("/old", {}, "落ちた", "404"),
+    ("/old", {"health_status": 404}, "通った", ""),                                  # 期待する番号は環境の記録で決められる
+    ("/made", {"health_status": 201, "health_text": "v2"}, "通った", ""),
+    ("/made", {"health_text": "v2"}, "落ちた", "201"),
+    ("/login", {"health_text": "稼働中"}, "落ちた", "稼働中"),                       # 番号は合うが、別の頁が返っている
+    ("/login", {}, "確かめていない", "health_text"),                                 # 何を見るかが決まっていない
+    ("/moved", {}, "確かめていない", "health_text"),
+    ("/health", {"health_status": "二百"}, "確かめていない", "health_status"),
+])
+def test_疎通は期待する番号と本文の手がかりを見る(tmp_path, server, path, extra, want, word):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "url": server, "health": path, **extra}])
+    ev = dg.smoke(tmp_path, "aws")
+    assert ev["result"] == want and word in ev["note"], ev
+    assert dg.main(["--root", str(tmp_path), "smoke", "--target", "aws"]) == (0 if want == "通った" else 1)
+
+
+def test_本文の手がかりは版でもよい(tmp_path, server, monkeypatch):
+    project(tmp_path)
+    monkeypatch.setitem(PAGES, "/version", (200, '{"commit": "abc1234"}'))
+    monkeypatch.setattr(dg, "app_version", lambda root: {"spec": "", "commit": "abc1234"})
+    assert dg.smoke(tmp_path, "poc", url=server + "/version")["result"] == "通った"
+
+
+def test_URL_が無い出し先は_確かめていないと出し_合格にしない(tmp_path, capsys):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "url": None}])
+    assert dg.main(["--root", str(tmp_path), "smoke", "--target", "aws", "--md"]) == 1
+    out = capsys.readouterr().out
+    assert "| 結果 | 確かめていない |" in out and "通った" not in out
 
 
 # ---------------------------------------------------------------- workflow と Skill（Actions の job でも止まる）

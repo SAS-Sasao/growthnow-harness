@@ -31,11 +31,11 @@ reviews:
     item: ここに対象を書く
     why: ここに理由を書く
   added:   # 足した作業の元。行は道具が置く。from だけを、1 件も空けずに書く
-  - mark: ここに足した作業の印を書く   # 足した作業の印（道具が書く）
+  - uid: ここに足した作業の印を書く   # 足した作業の行の uid（道具が書く）
     name: ここに作業の名前を書く
     phase: ここに足した先のフェーズを書く   # 足した先のフェーズ（道具が書く）
-    from:   # 前の作業の残りなら、その作業の印 ["3fa9c1d2e4b5"]。元の作業が一覧に無ければ、フェーズの番号 [PH-3]。残りでなければ 新しい作業
-    - ここに元（前の作業の印・フェーズの番号・新しい作業のどれか）を書く
+    from:   # 前の作業の残りなら、その行の uid ["w-3fa9c1d2"]。元の作業が一覧に無ければ、フェーズの番号 [PH-3]。残りでなければ 新しい作業
+    - w-3fa9c1d2
   alternatives:   # 選ばなかった案。cost_diff は円
   - plan: ここに案を書く
     cost_diff: 0
@@ -51,11 +51,11 @@ reviews:
   contract_signed_on: ''
   based_on: ''   # 比べる元になった日
   copy_sha: ''   # 承認した写しの指紋（始めの承認で取る）
+  added_sha: ''   # 承認した「足した作業の元」の指紋（始めの承認で取る）
   withdrawn_by: ''   # 取り下げの記録は withdraw が書く
   withdrawn_on: ''
   withdrawn_reason: ''
   crossed: []   # 遅れの見直しを起こしたときに、線を越えていた項目。道具が書く
   seen: {}   # 起こしたときの画面・機能などの数
   work: {}   # 起こしたときの工数の合計の指紋。道具が書く（数のままは書かない）
-linked: []   # 任意。名前を直しただけの作業。link が {version, work: 前の印, to: [今の印], by, on} の行を書く
-dropped: []   # 任意。承認した変更で減らした作業。drop が {version, works: [印], by, on, change} の行を書く
+dropped: []   # 任意。承認した変更で減らした作業と手順。drop が {version, works: [印], by, on, change} の行を書く

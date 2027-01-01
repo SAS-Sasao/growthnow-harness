@@ -209,14 +209,14 @@ def docs_result(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[str, s
     return (UNKNOWN, f"レビューが完了した成果物 {len(seen)} 件。レビューの記録が無い成果物 {rest} 件") if rest else (MET, f"成果物 {len(seen)} 件のレビューが完了している")
 
 
-def plan_result(root: pathlib.Path, name: str, today: dt.date, w: dict | None = None) -> tuple[str, str]:
+def plan_result(root: pathlib.Path, phase, today: dt.date, w: dict | None = None) -> tuple[str, str]:
     """条件「予定と実績」の (結果, 根拠)。順は、線を越えた証拠 → 確かめられない物 → 満たす。「満たす」は、証拠がそろったとき（ok）だけ出す。見直しを起こしたことは見ない。w は数えた結果（weigh）。"""
     import plan_review as PV
     base = PV.baseline(root)
     if not base:
         return UNKNOWN, "承認した計画の写しが無い" if PV._bases(root) else "始めの計画を承認した記録が無い"
-    w = w or PV.weigh(root, today, name)
-    over, more = PV.over_text(w, PV.lines(root)), [x for x in (PV.since_first(root, today, name), *w["notes"]) if x]
+    w = w or PV.weigh(root, today, phase)
+    over, more = PV.over_text(w, PV.lines(root)), [x for x in (PV.since_first(root, today, phase), *w["notes"]) if x]
     if over:
         return UNMET, "。".join(over + w["unknown"] + more)
     if w["ok"]:
@@ -230,7 +230,7 @@ def review_results(root: pathlib.Path, phase: dict, today: dt.date, w: dict | No
     if not (root / PV.FILE).exists():
         return {}
     out = {"成果物": docs_result(root, phase, today)}
-    out["予定と実績"] = plan_result(root, _s(phase.get("name")), today, w)
+    out["予定と実績"] = plan_result(root, phase, today, w)
     row = next((r for r in reversed(PV.live(root)) if r.get("trigger") == PV.TRIGGERS[0] and _s(phase.get("id")) in map(_s, r.get("refs") or [])), None)
     if row is None:
         out["計画の見直し"] = (UNMET, "このフェーズの終わりに計画を見直した記録が無い")
@@ -263,7 +263,7 @@ def _weigh(root: pathlib.Path, phase: dict, today: dt.date) -> dict:
     """終えるフェーズの予定と実績（承認した計画と今の計画の両方から。tools/plan_review.py の weigh）。計画の見直しを始めていなければ空。
     作業の条件・予定と実績・次へ持ち越す物は、この 1 回の結果を読む。"""
     import plan_review as PV
-    return PV.weigh(root, today, _s(phase.get("name"))) if (root / PV.FILE).exists() and PV.baseline(root) else {}
+    return PV.weigh(root, today, phase) if (root / PV.FILE).exists() and PV.baseline(root) else {}
 
 
 def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, today: dt.date | None = None, report: bool = False) -> dict:

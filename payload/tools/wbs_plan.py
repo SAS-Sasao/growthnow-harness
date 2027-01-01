@@ -50,6 +50,7 @@ import estimate  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 import tailor  # noqa: E402
 import wbs_phases as WPH  # noqa: E402
+import wbs_uid  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -631,7 +632,7 @@ def write(path: pathlib.Path, d: dict, split_need: dict) -> tuple[int, int]:
         for i in range(at, end):
             mm = pat.match(lines[i])
             if mm and lines[i].rstrip().endswith("}"):
-                lines[i] = f"{mm.group(1)}- {flow(new)}"
+                lines[i] = f"{mm.group(1)}- {flow({**new, **({'uid': old['uid']} if old.get('uid') else {})})}"   # 変わらない印は引き継ぐ（wbs_uid）
                 replaced += 1
                 break
         else:
@@ -732,6 +733,7 @@ def run(root: pathlib.Path, mode: str, do_write: bool) -> int:
         return 0
     n_differ = len(d["differ"])
     n_add, n_rep = write(plan_path, d, split_need)
+    wbs_uid.keep(root)
     for old, new, ch in d["differ"][n_differ:]:
         print(f"  置き換えなかった: {old.get('key')}: " + "・".join(f"{k} {a}" for k, a, _ in ch))
     print(f"  書いた: {PLAN} に {n_add} 行を足し、{n_rep} 行を置き換えた。日付はフェーズの期間を仮に入れた（担当と日付を割り振る）")

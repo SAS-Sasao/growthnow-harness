@@ -44,6 +44,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
 import source_yaml as yaml  # noqa: E402
+import wbs_uid  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PH_RE = re.compile(rf"^{id_shapes.of('PH', capture=True)}$")   # 大日程のフェーズの ID
@@ -512,7 +513,7 @@ def split(plan: dict, phases: list[dict], test_plan: dict | None = None, estimat
             parts = [t for t in match(s(p.get("name")), phases) if t in l1_of]
             if len(parts) > 1:
                 for j, t in enumerate(parts):
-                    q = {k: v for k, v in p.items() if k != "gate"}
+                    q = {k: v for k, v in p.items() if k not in ("gate", "uid")}   # 分けた段は、どれも新しいフェーズ（印は wbs_uid が振り直す）
                     if j:
                         q["id"] = f"PH-{nxt}"
                         nxt += 1
@@ -1428,7 +1429,10 @@ def run(root: pathlib.Path, write: bool, phases: list[dict] | None = None, assig
     if stop:
         print("wbs_plan phases: 承認したフェーズの台帳を変えることになるので書かない", file=sys.stderr)
         return 1
-    return _write_all(root, plan, tp, est, res, types, led_changes, phases, res.notes + type_notes + stale)
+    done = _write_all(root, plan, tp, est, res, types, led_changes, phases, res.notes + type_notes + stale)
+    if not done:
+        wbs_uid.keep(root)
+    return done
 
 
 FILES = (PLAN, TEST_PLAN, ESTIMATE, LEDGER)   # 切り直しが書くファイル

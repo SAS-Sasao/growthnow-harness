@@ -737,11 +737,13 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[2])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("compile").add_argument("--bundled", action="store_true")
-    sub.add_parser("check").add_argument("--json", action="store_true")
-    sub.add_parser("classify").add_argument("paths", nargs="+")
-    sub.add_parser("moved").add_argument("--base", required=True)
-    sub.add_parser("fields")
+    cmd = {name: sub.add_parser(name) for name in ("compile", "check", "classify", "moved", "fields")}
+    for p in cmd.values():
+        p.add_argument("--root", type=pathlib.Path, default=argparse.SUPPRESS)      # 命令の後にも書ける
+    cmd["compile"].add_argument("--bundled", action="store_true")
+    cmd["check"].add_argument("--json", action="store_true")
+    cmd["classify"].add_argument("paths", nargs="+")
+    cmd["moved"].add_argument("--base", required=True)
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="backslashreplace")         # 名前が UTF-8 でないファイルも、落ちずに出す

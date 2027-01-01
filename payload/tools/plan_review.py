@@ -1277,7 +1277,8 @@ def init(root: pathlib.Path) -> int:
     meta = {"title": "計画の見直し", "renders_to": [{"doc": "DOC-P21", "part": "1"}, {"doc": "DOC-P21", "part": "2"}]}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(HEAD + _dump({"meta": meta, "thresholds": LINES, "reviews": []}), encoding="utf-8")
-    print(f"init: {FILE} を置いた。始めの計画は propose --trigger {FIRST} で写しを取る")
+    print(f"init: {FILE} を置いた。始めの計画は propose --trigger {FIRST} で写しを取る。"
+          "差の 1 枚（Excel）は、その前に tailor.py set DOC-P21 作成=作成する で作ると決めると出る")
     return 0
 
 

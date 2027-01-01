@@ -44,7 +44,7 @@ def found(root, release=None):
     """作成の要否の検査の結果 [(重さ, 番号)]。"""
     rep = spec_check.Report()
     spec_check.check_definition_decisions(spec_check.Repo(root, rep), rep)
-    return [(i["level"], i["code"]) for i in check_levels.grade([dict(i) for i in rep.items if i["code"].startswith("N6")], release, root)]
+    return [(i["level"], i.get("rule") or i["code"]) for i in check_levels.grade([dict(i) for i in rep.items if i["code"].startswith("N6")], release, root)]
 
 
 def places(docs):

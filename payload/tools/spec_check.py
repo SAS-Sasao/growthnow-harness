@@ -1523,7 +1523,7 @@ def check_definition_list(repo: Repo, rep: Report):
 
 
 def check_definition_decisions(repo: Repo, rep: Report):
-    """N6 作成の要否を人が決めていない顧客提示の成果物（成果物定義書の確定待ち）。承認のゲートではエラー。"""
+    """N6 作成の要否を人が決めていない顧客提示の成果物（成果物定義書の確定待ち）。承認のゲートではエラー。N6.新しい は、新しい版で増えただけの成果物（情報）。"""
     import deliverable_spec as DS_
     import render_forms
     try:
@@ -1532,10 +1532,18 @@ def check_definition_decisions(repo: Repo, rep: Report):
         return
     if not any(str(d.get("id")) == DS_.DOC_ID for d in DS_.documents(cat)):
         return
-    ids = [str(d["id"]) for d in DS_.pending(cat)]
+    import tailor
+    # 新しい版で増えた成果物は、使い始める（原本を置く）までは知らせるだけにする。版を上げただけの案件の関門を止めない
+    used = lambda d: any((repo.root / str(x)).exists() for p in d.get("parts") or [] for x in p.get("expects") or [])   # noqa: E731
+    fresh = [d for d in DS_.pending(cat) if tailor.waiting(d) and not used(d)]
+    ids = [str(d["id"]) for d in DS_.pending(cat) if d not in fresh]
     if ids:
         rep.warn("N6", "docs/00-project/tailoring.yaml", f"作成の要否を人が決めていない成果物が {len(ids)} 件ある（{'・'.join(ids[:6])}）。"
                  "発注元と決め、tools/tailor.py set で記録する")
+    if fresh:
+        rep.warn("N6.新しい", "docs/00-project/tailoring.yaml", f"新しい版で増えた成果物のうち、作るかを決めていない物が {len(fresh)} 件ある"
+                 f"（{'・'.join(f'{d['id']} {d.get('name', '')}' for d in fresh[:6])}）。決めるまでは作らず、ほかの文書にも載せない。"
+                 f"作るなら tools/tailor.py set {fresh[0]['id']} 作成=作成する で記録する")
 
 
 def check_definitions(repo: Repo, rep: Report):

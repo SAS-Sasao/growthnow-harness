@@ -38,6 +38,7 @@ import doc_map
 import doc_style as ST
 import id_shapes
 import render as R
+import tailor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEST = "templates/blank"      # payload の中。空の原本（YAML）と説明だけを置く
@@ -421,6 +422,11 @@ def project_dir(root: pathlib.Path, catalog: dict, tmp: pathlib.Path, sources: d
     (tmp / "docs").mkdir(parents=True, exist_ok=True)
     for f in ("documents.yaml", "lists.yaml"):
         shutil.copy(root / "docs" / f, tmp / "docs" / f)
+    # 案件が決めるまで待つ成果物も、空の見本は置く（tools/tailor.py の waiting）
+    made = [{"doc": d["id"], "create": "作成する"} for d in catalog.get("documents") or [] if tailor.waiting(d)]
+    if made:
+        (tmp / tailor.FILE).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / tailor.FILE).write_text(yaml.safe_dump({"items": made}, allow_unicode=True), encoding="utf-8")
     # 成果物定義書の案件の定義は、空の見本の値が汎用版の既定の定義を差し替えてしまうので流し込まない（空の原本としては配る）
     skip = {"docs/00-project/environments.yaml", "docs/00-project/revisions.yaml", "docs/00-project/deliverable-definitions.yaml"}
     for rel, body in sources.items():

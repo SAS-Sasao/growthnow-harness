@@ -109,7 +109,7 @@ def _match(rule: dict, project: dict) -> bool:
 
 def initial(key: str, name: str, project: dict, tbl: dict, internal: bool = False) -> dict:
     """初期値。key は docs か activities。"""
-    out = {"create": "作成する", "show": "顧客提示", "pages": "", "reason": "", "decided_on": "", "only": [], "parts": {}}
+    out = {"create": "作成する", "show": "顧客提示", "pages": "", "reason": "", "decided_on": "", "only": [], "parts": {}, "wait": False}
     out.update({k: v for k, v in (tbl.get("base") or {}).items() if k in out})
     if internal:
         out["show"] = "内部管理"
@@ -272,7 +272,8 @@ def effective(d: dict, project: dict, tbl: dict, mine: dict | None, fictional: b
         for k in ("create", "show", "pages"):
             if _s(mine.get(k)) in CHOICES[k]:
                 out[k] = _s(mine[k])
-        same = out["create"] == base["create"]   # 理由と節は初期値の「作成の要否」の説明なので、要否を変えたら引き継がない
+        out["wait"] = False
+        same = out["create"] == base["create"] and not base["wait"]   # 理由と節は初期値の「作成の要否」の説明なので、要否を変えたら引き継がない
         out["reason"] = _s(mine.get("reason")) or (base["reason"] if same else "")
         out["decided_on"] = _s(mine.get("decided_on"))
         if "only" in mine:
@@ -338,6 +339,11 @@ def info(d: dict) -> dict:
 def excluded(d: dict) -> bool:
     """作らないと決めた（作成しない・ほかで代える）文書か。"""
     return info(d).get("create") in CREATE[1:]
+
+
+def waiting(d: dict) -> bool:
+    """新しい版で目録に増え、案件が作るかをまだ決めていない文書か（初期値の表の wait）。決めるまでは excluded と同じに扱い、知らせるだけにする。"""
+    return bool(info(d).get("wait"))
 
 
 def published(d: dict) -> bool:
@@ -480,6 +486,8 @@ def _check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
                     copies.append(f"{name}（{'・'.join(diff)}）")
                 continue
             base = initial("docs" if key == "items" else "activities", name, project, tbl, internal(d))
+            if base["wait"]:   # 決めるまで待つ成果物の初期値は案でないので、比べない。作らないと決めた理由だけを求める
+                base = {**base, "create": "作成する", "reason": ""}
             want = base["create"]
             got = _s(r.get("create")) or want
             reason = _s(r.get("reason")) or (base["reason"] if got == want else "")
@@ -487,7 +495,7 @@ def _check(root: pathlib.Path, catalog: dict) -> list[tuple[str, str, str]]:
                 why = f"{got}" + (f"（初期値は{want}）" if got != want else "")
                 out.append(("warn", "Q4.理由", f"{name} は{why}なのに理由（reason）が無い"))
             stale = []
-            if got in CREATE and got != want:
+            if got in CREATE and got != want and not base["wait"]:
                 stale.append(f"作成の要否は{got}（初期値は{want}）")
             if isinstance(r.get("only"), list) and [_s(x) for x in r["only"]] != base["only"]:
                 stale.append(f"節は{'・'.join(map(_s, r['only'])) or '全部'}（初期値は{'・'.join(base['only']) or '全部'}）")

@@ -286,7 +286,7 @@ def _draft_left(doc: dict) -> list[int]:
 # ---------------------------------------------------------------- 続けて直した件のつながり
 class Chain:
     """変更どうしのつながり（ある変更の後の文が、次の変更の前の文）。同じ所を続けて直した件・足した機能を直した件・機能ごと消した件を、終わりまでたどる。
-    つながりはここだけで読む。CH10・CH11・CH12・CH14・重なりの知らせ（CH10.重なり）・影響の確かめの記録が、同じ物を使う。"""
+    つながりはここだけで読む。CH10・CH12・CH14・重なりの知らせ（CH10.重なり）・影響の確かめの記録が、同じ物を使う。"""
 
     def __init__(self, docs, src: Source):
         self.src = src
@@ -467,10 +467,10 @@ class _Olds:
         return self._at(self.ref) + self._at(s(doc.get("base")))
 
 
-def _early(doc: dict, src: Source, olds: _Olds, chain: Chain, approved: list[dict]) -> list[str]:
-    """CH11 承認の前なのに、原本に入っている物。"""
+def _early(doc: dict, src: Source, olds: _Olds, approved: list[dict]) -> list[str]:
+    """CH11 承認の前なのに、原本に入っている物。後の文そのものが入っている物だけを見る（次の件がさらに直した文は、次の件の物）。"""
     left = _draft_left(doc)
-    out = [_what(i, c, src) for i, c, st in _states(doc, chain) if i not in left and st in (AFTER, BOTH) and not _owned(c, src, approved)]
+    out = [_what(i, c, src) for i, c, st in _states(doc, Chain([], src)) if i not in left and st in (AFTER, BOTH) and not _owned(c, src, approved)]
     if any(s(c.get("after")) for c in _dicts(doc.get("changes"))):
         out += _elsewhere(doc, src, olds.both(doc), approved)
     now = [k for k, there in _kept(doc, src).items() if there]
@@ -617,7 +617,7 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
         if errors:
             continue
         if not ok or k.dropped:
-            early = list(dict.fromkeys(x for d in (doc, k.draft) if d for x in _early(d, src, olds, chain, legit)))
+            early = list(dict.fromkeys(x for d in (doc, k.draft) if d for x in _early(d, src, olds, legit)))
             if early:
                 add("error", "CH11", at, cid, f"承認の記録が main に無いのに、後の文か残す項目が原本に入っている: {'、'.join(early)}。原本を戻すか、先に承認の記録を main に入れる"
                     if not k.dropped else f"{k.dropped} でやめた変更の後の文か残す項目が、原本に入っている: {'、'.join(early)}。原本を戻す")

@@ -325,6 +325,8 @@ def test_SD_UT_112_手引きの頁に欄と符号と分類が全部ある():
     text, stack, D = page.read_text(encoding="utf-8"), mod("stack"), mod("definition")
     assert stack.field_table() in text, "欄の表を作り直して貼る: uv run python tools/stacks/stack.py fields"
     assert stack.class_table() in text and set(D.WRITERS) == set(D.CLASSES)
+    example = text.split("```yaml\n", 1)[1].split("```", 1)[0]
+    assert stack.read_text(example, "手引きの例")[1] == []
     assert [n for n in stack.CODES if f"`{n}`" not in text] == []
 
 

@@ -151,7 +151,8 @@ _NUMBER = re.compile(r"[0-9]+")
 def number_widths(ws, cols: list[tuple[str, float]], rows: list[list]) -> list[float]:
     """列の幅の並び。番号の列（見出しが No.・No・番号 で、値が数）に 4 桁以上の番号があれば、1 行に入る幅にし、増えた分はいちばん広いほかの列から引く
     （印刷の幅の合計は変えない）。3 桁までは元の幅のまま。cols: (見出し, 幅) の並び。rows: 升の値の並び。
-    右寄せの升には字下げが 1 つ付くことがある（tools/design_books.py）ので、その分も見込む。"""
+    右寄せの升には字下げが 1 つ付くことがある（tools/design_books.py）ので、その分も見込む。横 1 頁に縮めて刷る表では字が幅を多く食うので、
+    1 桁分の余りを見る（本物の Excel で、4 桁は余りを見ない幅 7 では 2 行に折れた）。"""
     widths = [w for _, w in cols]
     others = [k for k, (h, _) in enumerate(cols) if h not in NUMBER_HEADS]
     for j, (head, w) in enumerate(cols):
@@ -161,7 +162,7 @@ def number_widths(ws, cols: list[tuple[str, float]], rows: list[list]) -> list[f
         if digits < 4:
             continue
         need = w
-        while text_lines("0" * digits, text_width_pt(ws, need, 1), ST.pt("table", "excel")) > 1:
+        while text_lines("0" * (digits + 1), text_width_pt(ws, need, 1), ST.pt("table", "excel")) > 1:
             need += 1
         widest = max(others, key=lambda k: widths[k])
         widths[widest] -= need - w

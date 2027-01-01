@@ -36,7 +36,7 @@ SECONDS = {   # 目安（10 秒以上のファイル。2027-01-01 の汎用版�
     "test_spec_check.py": 248, "test_data_std.py": 235, "test_system_flow.py": 230, "test_test_lock.py": 223,
     "test_review_sheet.py": 219, "test_anchor_sheet.py": 203, "test_function_anchor.py": 191,
     "test_cloud_figure.py": 170, "test_blank_templates.py": 151, "test_common_scan.py": 122, "test_relayout.py": 113, "test_render_jobs.py": 230,
-    "test_cloud_routes.py": 14,
+    "test_cloud_routes.py": 14, "test_change_matrix.py": 294, "test_change_replay.py": 165, "test_change_chain.py": 92, "test_change_cases.py": 71,
     "test_acceptance_tests.py": 96, "test_subsystems.py": 96, "test_xlsx_heads.py": 85, "test_render_human.py": 83,
     "test_mig_design.py": 81, "test_source_yaml.py": 70, "test_pj_dev.py": 69, "test_estimate.py": 62,
     "test_wbs_sheet.py": 61, "test_byname_flow.py": 53, "test_docstruct.py": 53, "test_mig_books.py": 51,

@@ -204,7 +204,7 @@ def test_元のフェーズを名前に書けば_そのフェーズの残りに�
     assert rows_of(twin, "2")["延びた作業"][2].startswith(f"{phase} 1 件。")
 
 
-@pytest.mark.parametrize("name, code", [(f"{BOTH}（設計・実装の残り）", UNSURE), (f"{BOTH}（設計と実装の残り）", UNSURE), (f"{BOTH}（調べ・実装の残り）", UNSURE), ("取り決めの確かめ（設計の残り）", OK)])
+@pytest.mark.parametrize("name, code", [(f"{BOTH}（設計・実装の残り）", UNSURE), (f"{BOTH}（設計と実装の残り）", UNSURE), (f"{BOTH}（調べ・実装の残り）", UNSURE), (f"{DESIGN}（設計・実装の残り）", UNSURE), ("取り決めの確かめ（設計の残り）", OK)])
 def test_名前に書いた元のフェーズは_2_つ書いた時も_同じ名前の作業が無い時も_満たすと出さない(twin, name, code):
     send(twin, name, task="作成")
     assert closing(twin, "PH-3")[0] == UNSURE and closing(twin, "PH-5")[0] == code
@@ -231,6 +231,9 @@ def test_同じ名前が_3_つのフェーズにあれば_足した先より前�
     send(root, f"{BOTH}の残作業", task="作成", phase=to, end=end)
     day = D(today)
     assert {k: closing(root, k, day)[0] for k in state} == state
+    PV.propose(root, trigger="変更", reason="残りを送った", today=day)
+    longer = rows_of(root, "2")["延びた作業"]
+    assert longer[2].startswith("設計 1 件。") if len(state) == 1 else longer == ["—", "0 件", "変わらない"]      # 候補が 1 つの時だけ、延びに数える
 
 
 def test_作業の終わりが前後しても_どちらかに決めない(tmp_path):

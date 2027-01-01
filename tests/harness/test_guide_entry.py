@@ -126,12 +126,12 @@ def test_凍結は_検査の合格でなく_人の承認を受けてから動か
 
 
 def test_本番の承認を書く所には_承認する人の設定が条件だと書く():
-    """environment `production` に承認する人の設定が無いと、承認を待たずに反映される。先頭の要点と、本番へ出す場面の両方で言う。"""
+    """environment `production` に承認する人の設定が無いと、反映は止まる（tools/approval_gate.py）。先頭の要点と、本番へ出す場面の両方で言う。"""
     text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
     point = next(x for x in text.splitlines() if x.startswith("- **次の工程へ進む前に、人の承認を待つ所は 3 つ**"))
     deploy = scene_of(text, "特定の機能を実装して、テストする").split("\ngh workflow run deploy ")[0]
     for part in (point, deploy):
-        assert "承認する人" in part and "設定が無いと" in part and "./guide-start.md#s-GitHub-の-secret-と変数" in part
+        assert "承認する人" in part and "設定が無いと" in part and "止まる" in part and "./guide-start.md#s-GitHub-の-secret-と変数" in part
 
 
 def test_場面の表の行き先は_同じ場面から始まり_打つ物がその中にある():

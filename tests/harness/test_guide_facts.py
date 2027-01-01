@@ -132,3 +132,76 @@ def test_クラウドの図は_案件の_main_の前に人の承認がある(ste
     svg = (ROOT / f"docs/img/{stem}.svg").read_text(encoding="utf-8")
     human = re.findall(r'<g class="bx" data-n="[^"]*"><rect class="hum".*?</g>\s*(?=<|$)', svg, re.S)
     assert any("案件" in b and ("承認" in b) for b in human)
+
+
+# ---------------- 外に出す鍵の置き場と、本番の承認（workflow と道具が正） ----------------
+
+HOWTO = sorted(p.stem for p in (ROOT / "docs").glob("guide-*.md")) + ["runbook", "harness-design"]
+KEYS_HEAD = "### GitHub の secret と変数"
+
+
+def secrets_by_environment(*workflows: str) -> dict[str, set[str]]:
+    """environment を使う job が読む secret の名前。"""
+    out: dict[str, set[str]] = {}
+    for path in workflows:
+        for job in yaml.safe_load((ROOT / path).read_text(encoding="utf-8"))["jobs"].values():
+            env = job.get("environment")
+            if env:
+                name = env["name"] if isinstance(env, dict) else env
+                out.setdefault(name, set()).update(re.findall(r"secrets\.([A-Z_]+)", str(job)))
+    return {env: names for env, names in out.items() if names}
+
+
+REPOS = {"アプリ": ("payload/.github/workflows/poc-deploy.yml", "payload/.github/workflows/deploy.yml"),
+         "インフラ": ("payload-infra/.github/workflows/infra-plan.yml", "payload-infra/.github/workflows/infra-apply.yml")}
+
+
+@pytest.mark.listing
+@pytest.mark.parametrize("repo", REPOS)
+def test_secret_の表の置く所は_workflow_が使う_environment_と同じ(repo):
+    """置き場所が違うと、鍵が渡らず、反映が止まるか plan が飛ぶ。"""
+    table = part("guide-start", KEYS_HEAD).split(f"\n**{repo}のリポジトリ**\n", 1)[1].split("\n**", 1)[0]
+    rows = [[c.strip() for c in x.strip("|").split("|")] for x in table.splitlines() if x.startswith("| `")]
+    want = secrets_by_environment(*REPOS[repo])
+    assert want
+    for env, names in want.items():
+        for name in sorted(names):
+            where = [r[2] for r in rows if f"`{name}`" in r[0]]
+            assert f"environment `{env}`" in where, (repo, env, name, where)
+    lines = part("guide-start", KEYS_HEAD).split("**environment（人の承認の壁）**", 1)[1].splitlines()
+    row = next(x for x in lines if x.startswith(f"| {repo} |"))
+    assert not [e for e in want if f"`{e}`" not in row], row
+
+
+def test_本番の承認の例外は_入れる値と_使えないときを書く():
+    """承認する人を置けないプランの案件は、この値が無いと本番へ反映できない。公開のリポジトリと非公開の Free では使えない。"""
+    value = re.search(r'(?m)^EXCEPTION = "([^"]+)"', (ROOT / "payload/tools/approval_gate.py").read_text(encoding="utf-8")).group(1)
+    body = part("guide-start", KEYS_HEAD)
+    for word in ("`DEPLOY_APPROVAL`", f"`{value}`", "GitHub Pro・Team", "非公開の GitHub Free", "承認する人を設定できる案件では使わない"):
+        assert word in body, word
+
+
+def test_承認する人が無くても反映されると_読める文は_PoC_だけにある():
+    """本番（AWS）の反映は、承認する人が無ければ止まる。承認を待たずに進むのは PoC だけである。"""
+    for path in ("payload/.github/workflows/deploy.yml", "payload-infra/.github/workflows/infra-apply.yml"):
+        assert "tools/approval_gate.py --environment production" in (ROOT / path).read_text(encoding="utf-8"), path
+    stale = re.compile(r"承認を待たず|マージ(?:した)?だけで")
+    found = [(stem, x) for stem in HOWTO for x in page(stem).splitlines() if stale.search(x) and not re.search(r"`poc`|PoC", x)]
+    assert found == []
+
+
+def test_足りない_secret_と変数は_publish_keys_が出すと書く():
+    """前の版の手引きは「このコマンドでは分からない」と書いていた。今の道具は、足りない名前を出す。"""
+    assert "def github_names(" in (ROOT / "payload/tools/publish_keys.py").read_text(encoding="utf-8")
+    for stem in HOWTO:
+        assert not re.search(r"そろっているかを見ない|登録の漏れは、このコマンドでは分からない", page(stem)), stem
+    for body in (part("guide-start", KEYS_HEAD), part("runbook", "### 特定の機能を実装して、テストする")):
+        assert "足りない名前" in body
+
+
+def test_並びの了承の後に足す線の書き方が_手引きと_schemas_にある():
+    """`late: true` を知らずに feeds を足すと、了承した関連の図の箱の並びが変わる。"""
+    assert 'f.get("late")' in (ROOT / "payload/tools/doc_map.py").read_text(encoding="utf-8")
+    schemas = (ROOT / "payload/.claude/skills/req-docs/references/schemas.md").read_text(encoding="utf-8")
+    assert "late: true" in schemas.split("\n## 目録の文書の項目", 1)[1].split("\n## ", 1)[0]
+    assert "late: true" in part("deliverable-specs", "## 位置づけの図と成果物の関連の図")

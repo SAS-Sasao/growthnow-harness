@@ -395,6 +395,7 @@ def test_名前の決まった人と人数だけの行が混ざる箱は_行ご�
     for box in (_box(slide, "発注元", "業務の担当"), _html_box(c, "業務の担当")):
         assert [ln.replace("山田 太郎", "山田\u00a0太郎") for ln in box] == want
         assert "145" not in "".join(box) and "ほか" not in "".join(box)
+    assert "名前" not in moved("".join(plain(x) for x in slide.shapes if x.name == "続く枚の案内"))   # 名前は 1 枚目に出ている
     assert slide_problems(slide) == [] and html_problems(c)[0] == []
 
 
@@ -454,6 +455,8 @@ def test_人数が数字でないときも_書いてある文字を出し_数字
     c = Case()
     c.t("業務の担当", [c.p("発注元", "営業", "営業部", count="約 80"), c.p("発注元", "経理", "経理部", count="8"), c.p("発注元", "薬事", "薬事部", count=4)])
     assert _html_box(c, "業務の担当") == ["業務の担当", "営業 約 80\u00a0人", "経理 8\u00a0人", "薬事 4\u00a0人"]
+    rows = org_layout.org_detail_rows(org_layout.org_chart(c.items, c.team, []))
+    assert [r[2] for r in rows] == ["約 80 人", "8 人", "4 人"]   # 続く枚の表も同じ読み方
 
 
 def test_画面の図も_数と人_名字と名前を行で分けない():

@@ -3,6 +3,7 @@ items:
 - id: MD-01
   name: ここに名前を書く
   layer: domain   # domain / application / adapter
+  component: ここに構成の要素を書く   # 任意。作り方の定義（build-definition.yaml）の部品の id。単体テストを持つ部品が 2 つ以上あるときだけ書く
   depends_on: []   # 依存の向き（domain は何にも依存しない）
   classes:
   - name: ここに名前を書く

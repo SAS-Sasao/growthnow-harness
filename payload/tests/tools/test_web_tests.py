@@ -155,9 +155,9 @@ TOOL = r"""#!/usr/bin/env node
 const fs = require("fs"), path = require("path"), args = process.argv.slice(2), jest = path.basename(process.argv[1]) === "jest";
 const at = args.indexOf("-t"), config = fs.existsSync("vitest.config.ts") ? fs.readFileSync("vitest.config.ts", "utf8") : "";
 const only = at >= 0 ? args[at + 1] : (config.match(/PatternByPlugin = '(.*)'/) || [])[1];
-const places = args.filter((a, i) => !a.startsWith("-") && a !== "run" && (at < 0 || i !== at + 1));
+const places = args.filter((a) => /^(internal|portal)/.test(a));
 const out = (args.find((a) => a.startsWith("--outputFile=")) || "").slice(13);
-if (out && !args.includes(jest ? "--json" : "--reporter=json")) process.exit(9);
+if (out.endsWith(".json") && !args.includes(jest ? "--json" : "--reporter=json")) process.exit(9);
 const all = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) =>
   e.name === "node_modules" ? [] : e.isDirectory() ? all(path.join(d, e.name)) : /\.test\.ts$/.test(e.name) ? [path.join(d, e.name)] : []);
 const files = ["--changed", "--onlyChanged", "-o"].some((a) => args.includes(a)) ? [] : all(".").filter((f) => !places.length || places.some((p) => f.startsWith(p)));
@@ -190,7 +190,7 @@ def tooled(tmp, script, texts=None, tool="vitest", **more):
     ("vitest run internal; vitest run portal", "internal/a.test.ts"),
     ({"test": "npm run test:internal; npm run test:portal", "test:internal": "vitest run internal", "test:portal": "vitest run portal"}, "internal/a.test.ts"),
     ("vitest run internal & vitest run portal", "internal/a.test.ts"),
-    ("vitest run | tee out.log", "internal/a.test.ts"),
+    ("vitest run | tee /dev/null", "internal/a.test.ts"),
     ("vitest run --changed", "--changed"), ("vitest run --changed HEAD", "--changed"),
     ("vitest run -t 合計", "-t"), ("vitest run --testNamePattern=合計", "--testNamePattern"),
     ("vitest run portal", "internal/a.test.ts"),
@@ -207,7 +207,7 @@ def test_jest_でも同じに止める(tmp_path, script):
 
 @pytest.mark.parametrize("tool, script", [
     ("vitest", "vitest run"), ("vitest", "vitest run internal && vitest run portal"), ("vitest", "vitest run --bail 1"), ("vitest", "vitest run 2>&1"),
-    ("vitest", "vitest run --reporter=junit --outputFile=r.xml"), ("vitest", "vitest run --reporter junit --outputFile r.xml"), ("jest", "jest"), ("jest", "jest --json"),
+    ("vitest", "vitest run --reporter=junit --outputFile=/dev/null"), ("vitest", "vitest run --reporter junit --outputFile /dev/null"), ("jest", "jest"), ("jest", "jest --json"),
     ("vitest", {"test": "npm run unit", "unit": "vitest run", "test:changed": "vitest run --changed", "test:one": "vitest run -t 合計", "dev": "vite & tsc -w"}),
     ("vitest", "echo 'a; b | c' && vitest run"), ("vitest", "echo -t x && vitest run"),
 ])
@@ -257,18 +257,25 @@ NODE_OK, NODE_BAD = ('import { test } from "node:test";\ntest("%s", () => { %s }
 
 
 @pytest.mark.parametrize("script, texts, want", [
-    ("node --test", (NODE_OK, NODE_OK), 0),
-    ("node --test --test-reporter=spec", (NODE_OK, NODE_OK), 0),            # 記録を足せない形は、落ちる 1 行で見る
-    ("node --test internal/a.test.mjs; node --test portal/b.test.mjs", (NODE_BAD, NODE_OK), 1),
-    ("node --test portal/b.test.mjs", (NODE_OK, NODE_OK), 1),
-    ("node --test --test-name-pattern=合計", (NODE_BAD, NODE_OK), 1),
-    ("node --test --test-skip-pattern=単価", (NODE_BAD, NODE_OK), 1),
+    ("node --test", (NODE_OK, NODE_OK), "通った試験 2 件"),
+    ("node --test internal/a.test.mjs && node --test portal/b.test.mjs", (NODE_OK, NODE_OK), "通った試験 2 件"),
+    ("node --test --test-reporter=spec", (NODE_OK, NODE_OK), "記録を出せない"),            # 記録を足せない形は、落ちる 1 行で見る
+    ("node --test internal/a.test.mjs; node --test portal/b.test.mjs", (NODE_BAD, NODE_OK), ""),
+    ("node --test portal/b.test.mjs", (NODE_OK, NODE_OK), ""),
+    ("node --test --test-name-pattern=合計", (NODE_BAD, NODE_OK), ""),
+    ("node --test --test-skip-pattern=単価", (NODE_BAD, NODE_OK), ""),
 ])
 def test_本物の_node_test_の記録と突き合わせる(tmp_path, script, texts, want):
     code, out, summary = web(tmp_path, (), script, **dict(zip(("src/web/internal/a.test.mjs", "src/web/portal/b.test.mjs"), texts)))
-    assert code == want and ("全部集まった" in summary) == (not want), out
+    assert (code == 0 and "全部集まった" in summary and want in summary) if want else (code == 1 and not summary), out
 
 
 def test_記録を出せない道具では_そう書く(tmp_path):
     _, _, summary = web(tmp_path, (A, B))
     assert "全部集まった" in summary and "記録を出せない" in summary and "通った試験" not in summary
+
+
+@pytest.mark.parametrize("texts, want", [({IN: OK, PO: OK}, 0), ({IN: OK, PO: OK, "src/web/shared/c.test.ts": OK}, 1)])
+def test_一部の_script_が記録の足し方を上書きしていても_走ったファイルを走っていないと言わない(tmp_path, texts, want):
+    code, out, _ = tooled(tmp_path, "NODE_OPTIONS=--no-warnings vitest run internal && vitest run portal", texts)
+    assert code == want and "internal/a.test.ts" not in out and ("shared/c.test.ts" in out) == bool(want), out

@@ -278,3 +278,15 @@ def test_差の_1_枚にも_発注元が読む文にも_印を出さない(tmp_p
     words = " ".join(str(c.value) for ws in load_workbook(tmp_path / "out.xlsx") for r in ws.iter_rows() for c in r if c.value)
     said = " ".join(PV.weigh(root, C.RAISED, "PH-3")["unknown"] + PV.weigh(root, C.RAISED, "PH-3")["works"]["said"])
     assert words and not re.search(r"\b[wp]-[0-9a-f]{8}\b|uid", words + said)
+
+
+def test_PJ_計画書の元にも_印を渡さない(tmp_path):
+    """大日程のフェーズは、計画書の HTML で項目の全部が出る。"""
+    import render
+    plan = tmp_path / U.PLAN
+    plan.parent.mkdir(parents=True)
+    plan.write_text("master_schedule:\n  phases:\n    - {id: PH-1, name: 要件定義, uid: p-0a1b2c3d}\nwbs:\n  items:\n    - {phase: '1', deliverable: 決まり, uid: w-0a1b2c3d}\n", encoding="utf-8")
+    doc = render.sources(tmp_path)[U.PLAN]
+    assert doc == {"master_schedule": {"phases": [{"id": "PH-1", "name": "要件定義"}]}, "wbs": {"items": [{"phase": "1", "deliverable": "決まり"}]}}
+    html = render.body_html(U.PLAN, doc)
+    assert "要件定義" in html and "0a1b2c3d" not in html and "変わらない印" not in html

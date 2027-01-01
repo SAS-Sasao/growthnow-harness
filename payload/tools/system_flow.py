@@ -1358,6 +1358,7 @@ def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w
                 else:
                     line(fn, b, "top", "left", "info", pts, b["way"])
     mid_x = lambda s: s["x"] + s["w"] / 2   # noqa: E731
+    unit = {b: i for i, u in enumerate(_units(m)) for b in u} if frame else {}   # 分けた枚は、左の道をまとまりごとに数える（上下に離れていて重ならない）
     down_used, up_used = {a for a, b, _ in m["edges"] if at.get(b, -9) == at.get(a, -7) + 1}, {b for a, b, _ in m["edges"] if at.get(b, -9) == at.get(a, -7) + 1}
     for a, b, _ in m["edges"]:
         if a in at and b in at:
@@ -1365,7 +1366,7 @@ def _overview_page(m: dict, cols: list[dict], cells: dict, bps: list[str], max_w
             if (a, b) not in far:
                 line(sa, sb, "bottom", "top", "work", [(mid_x(sa), sa["y"] + sa["h"]), (mid_x(sb), sb["y"])])
             else:   # 隣でない業務へは、左の道を通す
-                lx = 5.0 * (far.index((a, b)) + 1) - 0.5
+                lx = 5.0 * ([e for e in far if unit.get(e[0]) == unit.get(a)].index((a, b)) + 1) - 0.5
                 ay, by = sa["y"] + sa["h"] / 2, sb["y"] + sb["h"] / 2
                 line(sa, sb, "left", "left", "work", [(sa["x"], ay), (lx, ay), (lx, by), (sb["x"], by)])
     for a, b in cross:   # 別の枚へ続く業務は、同じ字の丸でつなぐ

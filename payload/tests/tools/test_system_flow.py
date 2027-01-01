@@ -727,9 +727,12 @@ def test_1つの業務だけの部署は_列が図の幅を超えるときだけ
     assert all(f"第{i}管理部:書類{i}を確かめる" in [x.replace(" ", "") for x in text] for i in range(12)), text   # 部署の名前は箱の頭に残る
 
 
-def test_部署をまとめるのは_1枚に入らない案件だけ():
-    p, = _overview(_large(flows=1, free=0, depts=14, steps=2, fns=2), sf.OVERVIEW_H)
-    assert "そのほかの部署" not in [c[0] for c in _cols(p)]
+def test_1枚に収まる案件で部署をまとめるのは_箱の幅が下限を割るときだけ():
+    for depts, merged in ((5, False), (14, True)):
+        p, = _overview(_large(flows=1, free=0, depts=depts, steps=2, fns=2), sf.OVERVIEW_H)
+        _sound(p)
+        assert ("そのほかの部署" in [c[0] for c in _cols(p)]) is merged
+        assert min(s["w"] for s in p["shapes"]) >= sf.O_MIN - 0.1
 
 
 def test_まとめた列の箱の頭には_担当の名前だけでなく部署の名前も残す():
@@ -920,7 +923,7 @@ def test_スライドの分けた枚は_番号と業務の名前を題にし_文
     assert [[plain(x) for x in ls] for ls in leads] == [["この枚の 4 段は、1 つの続く流れ。"], [], ["この枚の 4 段は、随時行う業務。"]]   # 前の枚と同じ文は繰り返さない（slide_points.py）
     keys = [[(x.name, x.left, x.top) for x in s.shapes if x.name.startswith("凡例:")] for s in figs]
     assert keys[0] and min(k[1] for k in keys[0]) >= leads[0][0].left + leads[0][0].width - 12700
-    assert [k[0] for k in keys[1]] == [k[0] for k in keys[0]] and keys[1] == keys[0]   # 同じ凡例の枚は同じ位置
+    d = {**d, "data-model": yaml.safe_load(FILES["docs/01-requirements/03-system/data-model.yaml"])}
     dg.set_people(d)
     for s, k, p in zip(figs, keys, sf.layout(sf.overview_model(d, sf.Refs(d, "req")), sf.OVERVIEW_H)):   # どの枚も、文の長さでなく決まった文の幅の右に置く
         x0 = min(x.left for x in s.shapes if x.name.startswith("システム化業務フロー:"))

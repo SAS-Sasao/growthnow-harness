@@ -268,11 +268,14 @@ def _phase_rows(plan: dict) -> list[dict]:
 
 def plan_rows(plan: dict) -> list[dict]:
     """今の計画の作業の行（wbs.items の 1 行ずつ）: [{uid, twin: 重なった印, pid: フェーズの uid, phase: フェーズの名前, names: [領域, 範囲, 作業, 成果物], steps: [{key, step, start, end, days, done, actual}]}]。
-    日付の決まっていない手順も落とさない（start・end は空）。大日程に無い工程は、pid を「/」と工程の名前にする。uid が無い行と、重なった 2 つ目からの行は、仮の印（? で始まる）にする。"""
+    日付の決まっていない手順も落とさない（start・end は空）。大日程に番号も名前も無い工程は、pid を「/」と工程の名前にする。uid が無い行と、重なった 2 つ目からの行は、仮の印（? で始まる）にする。"""
     wbs, off = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}, _holidays(plan)
     phases = W.phases_of(plan)
     number, home = {name: no for no, name, _, _ in reversed(phases)} | {no: no for no, *_ in phases}, {no: (f"/{name}", name) for no, name, _, _ in phases}   # 工程は番号で引き、無ければ名前で引く
-    for p in reversed(_phase_rows(plan)):   # 2 つのフェーズに書いた工程は、先のフェーズに入れる
+    rows = _phase_rows(plan)[::-1]   # 2 つのフェーズに書いた工程は、先のフェーズに入れる
+    for p in rows:   # 大日程に番号の無い工程は、この計画の中の同じ名前のフェーズに入れる（版をまたいで名前を比べるのではない）
+        home |= {no: (p["uid"], p["name"]) for no, name, _, _ in phases if p["name"] and name == p["name"]}
+    for p in rows:
         home |= {x: (p["uid"], p["name"]) for x in p["wbs"]}
     out, seen = [], set()
     for i, it in enumerate(_rows(wbs, "items"), 1):

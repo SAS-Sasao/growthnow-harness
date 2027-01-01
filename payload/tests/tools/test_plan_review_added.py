@@ -107,9 +107,9 @@ DESIGN, CODE = "棚卸の画面詳細設計書", "棚卸の画面の表示と入
 AFTER = D("2027-11-01")
 
 
-def both(tmp_path, design=DESIGN, code=CODE, task=BOTH, until="2027-08-27", more=False):
+def both(tmp_path, design=DESIGN, code=CODE, task=BOTH, until="2027-08-27", more=False, longer=False):
     """設計と実装に同じ名前の作業があり（成果物は違う）、実装まで予定どおり終わった PJ。後ろに内部結合テストのフェーズがある。
-    until は設計の終わりの日。more なら、内部結合テストにも同じ名前の作業があり、その後ろに総合テストがある。"""
+    until は設計の終わりの日。more なら、内部結合テストにも同じ名前の作業があり、その後ろに総合テストがある。longer なら、実装に 11 月 12 日まで続く別の作業がある。"""
     root = C.make(tmp_path, approved=False)
 
     def plan(p):
@@ -118,6 +118,8 @@ def both(tmp_path, design=DESIGN, code=CODE, task=BOTH, until="2027-08-27", more
                                (3, code, [("作成", "2027-08-30", "2027-09-30"), ("単体テスト", "2027-10-01", "2027-10-29")])):
             p["wbs"]["items"][i].update(task=task if i == 2 else BOTH, scope="棚卸", deliverable=name, start=steps[0][1], end=steps[-1][2],
                                         steps=[{"step": s, "start": a, "end": b} for s, a, b in steps])
+        if longer:
+            p["wbs"]["items"].append({**p["wbs"]["items"][3], "task": "出庫（画面）", "scope": "出庫", "deliverable": "出庫の画面の表示と入力", "end": "2027-11-12", "steps": []})
         if more:
             phase_of(p, "PH-8", "総合テスト", "8", 5, start="2027-12", end="2027-12")
             p["wbs"]["items"].append({**p["wbs"]["items"][3], "phase": "6", "deliverable": "棚卸の画面の結合の結果", "start": "2027-11-01", "end": "2027-11-26", "steps": []})
@@ -217,6 +219,22 @@ def test_同じ名前が_3_つのフェーズにあれば_足した先より前�
     assert {k: closing(root, k, day)[0] for k in state} == state
     PV.propose(root, trigger="変更", reason="残りを送った", today=day)
     assert rows_of(root, "2")["延びた作業"][2].startswith(f"{hit} 1 件。")
+
+
+def test_作業の終わりが前後しても_遅く終わるフェーズの物に結ぶ(tmp_path):
+    """設計のその作業は実装のその作業より後に終わるが、フェーズとしては実装が後に終わる。"""
+    root = both(tmp_path, until="2027-11-05", longer=True)
+    send(root, f"{BOTH}の残作業", task="作成", end="2027-11-19")
+    PV.propose(root, trigger="変更", reason="残りを送った", today=AFTER)
+    assert rows_of(root, "2")["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 15 営業日"]
+
+
+def test_まだ始まっていない後のフェーズの物を_元とみなさない(tmp_path):
+    """同じ名前の作業は実装と内部結合テストにある。実装の中に足した残りは、内部結合テストの物の残りではない。"""
+    root = both(tmp_path, task=TASK, more=True)
+    send(root, f"{BOTH}の残作業", task="作成", phase="5")
+    PV.propose(root, trigger="変更", reason="残りを送った", today=AFTER)
+    assert rows_of(root, "2")["延びた作業"] == ["—", "0 件", "変わらない"] and closing(root, "PH-3")[0] == OK
 
 
 def report(root, pid, today=AFTER):

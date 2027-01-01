@@ -909,6 +909,12 @@ def _other_lines(a: dict, b: dict, leaves: dict, called: dict, left: list[tuple]
     return out
 
 
+def _weaker(a: dict, b: dict) -> bool:
+    """案の写し（a）と今の計画（b）の違いに、理由の要る物があるか。日々動くリスクと、理由の要らない直しは見ない。"""
+    leaves, called = _leaves(a, b)
+    return any(x.ask for x in _other_lines(a, b, leaves, called, [k for k in leaves if k[0] not in ("risks", "closed") and not _why_left(k)]))
+
+
 def unsorted(root: pathlib.Path, rid: str) -> list[str]:
     """見直し rid の写しの違いのうち、差のどの節にも出ておらず、出さないと決めてもいない物の場所。1 つでもあれば、承認を断る。"""
     a, b, names, _, _ = _two(root, rid)
@@ -2485,7 +2491,7 @@ def approve(root: pathlib.Path, rid: str, side: str, by: str, on: str) -> int:
         if _s(r.get("contract_change")) not in CL.CONTRACT_CHANGES:
             return _no("approve: 契約の変更の要否（contract_change: 要・不要）を、先に人が決めて書く")
         kept, now = copy_of(root, r.get("version")), current(root)
-        if _apart(kept, now):
+        if _apart(kept, now) or _weaker(kept, now):
             return _no(f"approve: 案を出した後に計画が変わっている。{_again(r)}")
         if unlike := _unlike(root, kept):
             return _no(f"approve: 案の写しと今の計画で、{'・'.join(unlike)}。{_again(r)}")

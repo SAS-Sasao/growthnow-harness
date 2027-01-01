@@ -170,7 +170,7 @@ def _filled(value) -> bool:
 def _marks(c: dict) -> list:
     """未実装の印の並び。"""
     marker = (c.get("red") or {}).get("marker")
-    return marker if isinstance(marker, list) else [marker] if marker else []
+    return marker if isinstance(marker, list) else [marker]
 
 
 def _port(url) -> int | None:
@@ -531,7 +531,7 @@ def _nowhere(d: D.Definition, f: str, harness: bool, given: set[str] | None) -> 
     if harness:
         hidden = given is not None and any(_under(f, p) for p in SYNCED)
         return "汎用版の道具の置き場所にあるのに、同期の記録に無い。部品の中へ動かすか、outside に理由を書く" if hidden else None
-    if f in test_lock.OUTER or "/" not in f and D.hit(D.HARNESS_FILES, f):
+    if f in test_lock.OUTER or D.hit(D.HARNESS_FILES, f):
         return None
     return "部品の根の下でも汎用版の置き場所でもない。部品に入れるか、outside に理由を書く"
 
@@ -679,10 +679,10 @@ def locked_units(root: pathlib.Path, d: D.Definition, names: dict[int, str], by_
     listed = {ut for rows in out.values() for ut, _ in rows}
     for name in clear:
         whys = [f"{ut} は仕様では {by_ut[ut]}、一覧では {c}" for ut, c in out[name] if by_ut.get(ut, c) != c]
-        whys += [f"{ut}（{c}）が、確定したファイルのどれにも無い" for ut, c in out[name] if (ut, c) not in there and by_ut.get(ut, c) == c]
+        whys += [f"{ut}（{c}）が、確定したファイルのどれにも無い" for ut, c in out[name] if (ut, c) not in there]
         whys += [f"{ut} は確定したファイルにあるのに、どの一覧の uts にも無い" for ut in sorted(heads[name] - listed)]
         if whys:
-            bad.append(Finding("S8", f"{test_lock.LOCKS}/{name}.json", "・".join(whys[:5]) + (f" ほか {len(whys) - 5} 件" if len(whys) > 5 else "")))
+            bad.append(Finding("S8", f"{test_lock.LOCKS}/{name}.json", f"{len(whys)} 件: " + "・".join(whys[:5])))
     return out, bad
 
 

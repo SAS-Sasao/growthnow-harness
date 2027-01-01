@@ -138,9 +138,9 @@ class Component:
 
     def kinds(self, path: str, mine: bool) -> tuple[str, ...]:
         """path が当たる分類。mine は path が自分の根の下か。"""
-        ours, out = path in OUTER or "/" not in path and hit(HARNESS_FILES, path), []
+        ours, out = path in OUTER or hit(HARNESS_FILES, path), []
         for globs in self._sets[mine, ours]:
-            kinds = tuple(k for k, v in globs.items() if v and hit(v, path))
+            kinds = tuple(k for k, v in globs.items() if hit(v, path))
             out.append(tuple(k for k in kinds if k != "source") or kinds)              # source だけは広く書いてよく、ほかが勝つ
         return tuple(k for k in CLASSES if k in out[0] or k in out[1])                 # 足した分が同梱の分けを変えれば、2 つに当たる（止める）
 

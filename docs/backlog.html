@@ -3010,52 +3010,52 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">230</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">レビューの工数は <code class="nw">plan.yaml</code> の WBS の <code class="nw">actual_hours</code> に入るが、WBS の Excel には列が無く、予定の工数との差が人に見えない</div></td>
-<td data-label="未確認・案"><div class="cw">案: WBS の Excel に予定と実績の工数の列を足し、全シート集計に作業ごとの予実を出す</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: WBS の Excel に予定と実績の工数の列を足し、全シート集計に作業ごとの予実を出す</div></td>
 </tr>
 <tr>
 <td data-label="番号">231</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">レビューの指標の基準値（指摘の密度・レビューの密度など）は仮の値で、根拠になる実績が無い</div></td>
-<td data-label="未確認・案"><div class="cw">案: 最初の案件の 2〜3 成果物の実績で決め直す</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: 最初の案件の 2〜3 成果物の実績で決め直す</div></td>
 </tr>
 <tr>
 <td data-label="番号">232</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">社内の記録の作り込み工程・仕組みで止められたか・再発防止の行き先は、人が埋める。空きは取込の案に出るだけである</div></td>
-<td data-label="未確認・案"><div class="cw">案: 指摘箇所と原因から、当たる検査（<code class="nw">spec_check</code>）とレビューの観点の候補を取込が出す。空きが残るフェーズは締め（<code class="nw">phase_close</code>）で止める</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: 指摘箇所と原因から、当たる検査（<code class="nw">spec_check</code>）とレビューの観点の候補を取込が出す。空きが残るフェーズは締め（<code class="nw">phase_close</code>）で止める</div></td>
 </tr>
 <tr>
 <td data-label="番号">233</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl"><span class="s">内部レビューの指摘は社内の台帳に分けた（2026-12-24 の決め）。</span><span class="s">ただし客先の台帳の客先の回に内部の指摘を書くと道具には分からず、区分の違いが出るのも取込の時で、客先に渡した後になりうる</span></div></td>
-<td data-label="未確認・案"><div class="cw">案: 客先に渡す前の確認（<code class="nw">review_sheet.py check</code>）を出荷の確認（backlog 191）に入れる</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: 客先に渡す前の確認（<code class="nw">review_sheet.py check</code>）を出荷の確認（backlog 191）に入れる</div></td>
 </tr>
 <tr>
 <td data-label="番号">234</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">台帳の数式（役割・ヘッダの欄・集計）とプルダウンは、本物の Excel では確かめていない</div></td>
-<td data-label="未確認・案"><div class="cw">LibreOffice の画像だけで見た</div></td>
+<td data-label="未確認・案"><div class="cw xl">LibreOffice の画像だけで見た</div></td>
 </tr>
 <tr>
 <td data-label="番号">235</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">変更管理台帳の影響（日程・費用・品質）は人が調べて書く。要件 ID から影響する成果物を自動で引く道は無い</div></td>
-<td data-label="未確認・案"><div class="cw">案: <code class="nw">design_trace</code> の対応で影響する成果物の候補を <code class="nw">change_log.py draft</code> が入れる</div></td>
+<td data-label="未確認・案"><div class="cw xl"><span class="s">済み（0.12.0）。</span><span class="s">変更の中身のファイル（<code>docs/00-project/changes/CR-NNN.yaml</code>）から、影響する画面・帳票・連携・処理・データ・テスト・移行を <code class="nw">change_log.py show</code> と台帳の Excel が毎回出す。</span><span class="s">日程・費用・品質への影響は人が書く</span></div></td>
 </tr>
 <tr>
 <td data-label="番号">236</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">変更の承認の後、WBS・見積もり・要件の直しが済んだかは台帳の「反映した版」だけで見る</div></td>
-<td data-label="未確認・案"><div class="cw">案: 承認して反映した版が空きのフェーズは締め（<code class="nw">phase_close</code>）の条件で止める</div></td>
+<td data-label="未確認・案"><div class="cw xl">済み（0.12.0）。承認した中身が原本に入っていないと、設計の凍結（CH12）とフェーズの締めが止まる。WBS と見積もりの直しが済んだかは見ない</div></td>
 </tr>
 <tr>
 <td data-label="番号">237</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">変更管理台帳は客先の Excel を取り込む道が無い（正は原本の YAML）</div></td>
-<td data-label="未確認・案"><div class="cw">客先が直接書く運用にするかはオーナーに聞く</div></td>
+<td data-label="未確認・案"><div class="cw xl">客先が直接書く運用にするかはオーナーに聞く</div></td>
 </tr>
 <tr>
 <td data-label="番号">238</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">変更管理と客先レビューの指摘の節に表を足し、PJ 計画書のスライドの雛形は 69 頁から 75 頁に増えた。続きの頁には節の冒頭の文が毎回出る</div></td>
-<td data-label="未確認・案"><div class="cw">案: 区分と重要度の定義は台帳の「記入のしかた」に任せ、計画書は 1 枚の要約にする。顧客の読みやすさはオーナーに聞く</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: 区分と重要度の定義は台帳の「記入のしかた」に任せ、計画書は 1 枚の要約にする。顧客の読みやすさはオーナーに聞く</div></td>
 </tr>
 <tr>
 <td data-label="番号">239</td>
 <td data-label="確かめたこと・足りないこと"><div class="cw xl">レビューの記録の工数は、発注元と開発側の人が 1 行ずつ手で書く。指摘の起票日や回答日があるのに工数の行が無くても、取込は知らせない</div></td>
-<td data-label="未確認・案"><div class="cw">案: 指摘の起票者・対応者がいるのに工数の行が無い回は、確認の指摘（警告）で知らせる</div></td>
+<td data-label="未確認・案"><div class="cw xl">案: 指摘の起票者・対応者がいるのに工数の行が無い回は、確認の指摘（警告）で知らせる</div></td>
 </tr>
 </tbody>
 </table>
@@ -3657,6 +3657,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="番号">614</td>
 <td data-label="中身"><div class="cw xl">アプリの画面で検査に無い物: 見本を人が触って合意した記録・ログインと戻るとメニューの置き場所・キーだけの操作</div></td>
 <td data-label="状態・案"><div class="cw xl">未着手。合意は決定の記録の番号を画面の原本から指させ、無ければ知らせる。置き場所とキーの操作は、画面の試験で見る</div></td>
+</tr>
+<tr>
+<td data-label="番号">627</td>
+<td data-label="中身"><div class="cw xl">追加開発の検査 CH9〜CH14（台帳と中身の片方だけ・指す先と前の文・承認の前の反映・承認したのに反映していない・承認の後の書き換え・記録なしの原則の変化）と、承認の workflow</div></td>
+<td data-label="状態・案"><div class="cw xl"><span class="s">済み（0.12.0）。</span><span class="s"><code class="nw">change-approve</code> を GitHub の上で起動するのは未確認。</span><span class="s">main に入った承認を正とし、判断・検査・CI の壁を記録から導く（<code class="nw">tools/change_record.py</code>）。</span><span class="s">反映したかは、承認が main に入った順に当て直した文と比べ、反映した印は確かめの記録に持つ（<code class="nw">tools/change_replay.py</code>。正解つきの総当たりの試験 <code class="nw">test_change_replay.py</code> を、CI では一部、毎晩の試験では省かずに回す）。</span><span class="s">新しい機能は、承認のときに割り当てた番号で見る。</span><span class="s">残り: 反映の依頼で、別の欄・別の機能に足した文と、同じ欄のほかの文の書き換えは見ない。</span><span class="s">確かめの記録は手でも書けるので、道具を通さない記録は人が見て止める。</span><span class="s">CI の壁は依頼の側の道具で動くので、道具ごと書き換える依頼と、commit の作者の名前をわざと似せた依頼は、人が見て止める。</span><span class="s">承認の前に、コードへ先に入れた変更と、大きく言い換えた文は見ない。</span><span class="s">原則の変化（CH14）は、変更の中身のファイルを 1 つも使っていない案件では見ない</span></div></td>
 </tr>
 <tr>
 <td data-label="番号">633</td>

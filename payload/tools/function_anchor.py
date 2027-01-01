@@ -16,6 +16,7 @@
                            手順に出てこない機能は、機能要件の when（いつ）と roles（使う人）
   何のために             … 主の業務要件の purpose と kpi。主は main_br、無ければ手順が指す業務要件（1 つに決まるとき）、br が 1 つならそれ
   守る原則               … 機能要件の principles（番号・文・根拠）。確かめ方は機能一覧の principle_checks（シナリオの名前か UT）
+  いつから・由来         … 追加開発で変えた・足した原則だけ、根拠の下に「第 3 版から（CR-001 で変更）」と出す（変更のファイルと台帳の反映した版から）
   根拠の呼び方           … 指す問合せ・決定の状態から決める。回答の無い決めは「開発側の仮置き（発注元の回答待ち）」
 
 検査（spec_check が呼ぶ。範囲に入れた業務だけ）
@@ -102,6 +103,7 @@ class Anchor:
         self.scope = scope_of(m.project)
         self._refs: dict | None = None
         self._steps: dict | None = None
+        self._since: dict | None = None
 
     # -- 範囲
     def in_scope(self, g: dict) -> bool:
@@ -211,6 +213,14 @@ class Anchor:
             parts.append(f"{'・'.join(by['仮置き'])}は開発側の仮置き" if parts else WAITING)
         return "。\n".join(parts)
 
+    def _changed(self) -> dict[tuple[str, str], str]:
+        """追加開発で変わった・足した原則の「いつから・由来」（tools/change_file.py の since）。変更の記録の無い案件では空。"""
+        if self._since is None:
+            import change_file   # 向こうが impact を読むので、使うときに読む
+            root = self.m.root
+            self._since = change_file.since(root) if root and (pathlib.Path(root) / change_file.FOLDER).is_dir() else {}
+        return self._since
+
     # -- 1 機能
     def checks_of(self, fid: str) -> list[dict]:
         return _dicts(next((f for f in self.m.items("functions") if s(f.get("id")) == fid), {}).get("principle_checks"))
@@ -249,7 +259,7 @@ class Anchor:
             tests = [s(x) for x in as_list(c.get("scenarios")) if s(x)] + \
                 [f"{names.get(s(u)) or s(u)}（単体テスト）" for u in as_list(c.get("units")) if s(u)]
             rules.append({"number": _number(p.get("number")), "label": f"原則 {s(p.get('number'))}", "text": s(p.get("text")),
-                          "basis": self.basis_text(p), "tests": tests, "gap": s(c.get("gap")), "units": [s(u) for u in as_list(c.get("units"))],
+                          "basis": "\n".join(x for x in (self.basis_text(p), self._changed().get((fid, s(p.get("number"))), "")) if x), "tests": tests, "gap": s(c.get("gap")), "units": [s(u) for u in as_list(c.get("units"))],
                           "chosen": s(p.get("status")) == "採用"})
         return {"id": fid, "name": m.name(fid), "work": work, "who": who, "when": flow + busy + written if flow else written + busy,
                 "when_known": bool(flow or written), "why": why, "principles": rules,

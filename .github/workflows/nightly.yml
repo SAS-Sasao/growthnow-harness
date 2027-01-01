@@ -61,9 +61,25 @@ jobs:
         working-directory: payload
         run: uv run python tools/spec_check.py
 
+  change-replay:      # 追加開発の反映の見方の総当たり。PR の CI は一部だけを回すので、ここで長さ 3 を省かずに回す
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: 総当たり（8 つに分けた 1 つ）
+        working-directory: payload
+        env:
+          CHANGE_REPLAY: ${{ matrix.part }}/8
+        run: uv run pytest -q -s tests/tools/test_change_replay.py
+
   report:
-    needs: full
-    if: ${{ !cancelled() && needs.full.result != 'success' }}   # 時間の上限で止まった場合も含める
+    needs: [full, change-replay]
+    if: ${{ !cancelled() && (needs.full.result != 'success' || needs.change-replay.result != 'success') }}   # 時間の上限で止まった場合も含める
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

@@ -64,6 +64,10 @@ def item_parts(kind: str) -> dict[tuple[int, int], float | None]:
     return {(x, y): n for parts in ITEM_PARTS.values() for x, y, n in parts}
 
 
+# 変更の中身のシート（change_sheet）: 項目・番号と 3 列。前と後の文を並べるので、機能要件より右の 2 列が広い（合計は同じ）
+SHEET_WIDTHS["change"] = (20, 11, 30, 48, 50)
+
+
 def hard_wrap(text: str, width_chars: float) -> str:
     """改行を自分で入れて、1 行を width_chars（Excel の列幅の単位）以内にする。改行の決まりはスライドと同じ（line_breaks.wrap）:
     「。」の後は必ず改行し、「、」は 1 行に入らないときだけ、語の途中では折らない。URL は割らず、前後の文とつなぐと入らないときは自分の行に置く

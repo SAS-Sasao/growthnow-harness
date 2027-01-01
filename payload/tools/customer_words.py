@@ -40,7 +40,7 @@ TEAM_SOURCES = (("docs/01-requirements/02-business/stakeholders.yaml", "items", 
 @functools.lru_cache(maxsize=None)
 def _patterns(path: pathlib.Path) -> dict[str, re.Pattern]:
     groups = yaml.safe_load(path.read_text(encoding="utf-8"))
-    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition", "decision", "overview") if k in groups}
+    words = {k: [w for name, ws in groups[k].items() if name != TEAMS for w in ws] for k in ("all", "definition", "decision", "overview", "changes") if k in groups}
     words["team"] = list(groups["all"].get(TEAMS) or [])
     words["broken"] = [w for ws in (groups.get("broken") or {}).values() for w in ws]
     return {k: re.compile("|".join(f"(?:{w})" for w in ws) or r"(?!)") for k, ws in words.items()}
@@ -138,11 +138,13 @@ def _pats(root: pathlib.Path | None) -> dict[str, re.Pattern]:
     return _patterns(path if path.is_file() else HERE / FILE)
 
 
-def find(text: str, root: pathlib.Path | None = None, definition: bool = False) -> list[str]:
-    """text にある社内の語（重複なし・並び順）。definition: 成果物定義書の追加の語も当てる。root: 案件（語の表・案件の語・体制を読む）。"""
+def find(text: str, root: pathlib.Path | None = None, definition: bool = False, changes: bool = False) -> list[str]:
+    """text にある社内の語（重複なし・並び順）。definition: 成果物定義書の追加の語も当てる。changes: 追加開発の変更の欄の追加の語も当てる。root: 案件（語の表・案件の語・体制を読む）。"""
     pats, (add, allow) = _pats(root), project_words(root)
     text = allow.sub("\0", str(text)) if allow else str(text)
     hits = {m.group(0) for k in ("all",) + (("definition",) if definition else ()) for m in pats[k].finditer(text)}
+    if changes:     # 案件の語の表がこの組を持つ前の物なら、道具のある側の物を使う
+        hits |= {m.group(0) for m in (pats.get("changes") or _patterns(HERE / FILE)["changes"]).finditer(text)}
     hits |= {m.group(0) for m in add.finditer(text)} if add else set()
     teams = {m.group(0) for m in pats["team"].finditer(text)}
     if teams:

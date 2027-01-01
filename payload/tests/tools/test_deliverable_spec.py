@@ -365,11 +365,12 @@ def test_確定待ちは別の節に載せ_spec_check_は承認の関門でエ�
     assert graded[0]["level"] == "error", graded
 
 
-@pytest.mark.parametrize("did, hours", [("DOC-P15", "と工数"), ("DOC-P18", "変更の影響（工数・期間・費用）")])
+@pytest.mark.parametrize("did, hours", [("DOC-P15", "と工数"), ("DOC-P18", "変更の影響（期間・費用）")])
 def test_指摘表と変更管理台帳は客先と共有する範囲と工数を書く(did, hours):
     mine = DS.definitions(ROOT)[did]
     text = "".join(DS.items_text(r) + str(r.get("scope")) for r in mine["parts"].values())
     assert "客先と共有するのは" in text and hours in text and "社内用" not in text, (did, text)
+    assert did != "DOC-P18" or "工数" not in text   # 変更の影響の工数は、客先に渡す本に出さない
     assert mine["kind"] == DS.ADMIN and mine["meeting"] and mine["approval"]
 
 

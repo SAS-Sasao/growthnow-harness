@@ -170,6 +170,7 @@ escalations:
 
 - **決定の記録**（`docs/00-project/decisions.yaml`、`DC-NNN`）: 決めたこと・日・決めた人の役割・根拠・影響を受ける ID。要件・設計の行は `decided_by` で指す
 - **テーラリング**（`docs/00-project/tailoring.yaml`。`tools/tailor.py` が書き、人が確定する）: 文書の作成の要否・顧客提示・Pages に出すか・理由・決めた日。初期値は `project.yaml` の種別と `data_migration` から出る。客先向けの語の検査に案件が足す語と許す語（`words` の `add`・`allow`）もここに持つ。作成しない・ほかで代える文書は生成しない（成果物一覧に行と理由が残る）
+- **変更管理台帳**（`docs/00-project/changes.yaml`、`CR-NNN`）と**変更の中身**（`docs/00-project/changes/CR-NNN.yaml`）: 台帳は理由・日程・費用・承認・反映した版、中身は前と後・残す値・守る原則・受け入れの条件。承認と却下は人が GitHub の画面で workflow `change-approve` を起動して記録し、main に入った記録は動かさない（判断は道具が記録から導く。`tools/change_record.py`）。手順は Skill `design-team`「追加開発のとき」
 - **実行の記録**（`docs/00-project/runs/`）: 入口・Q&A の答え・きっかけ・読んだ版（設計チームは要件のコミットの SHA と入口の確かめの結果）・直した ID・結果・PR。Git に残す
 - 改訂では `uv run python tools/impact.py` で、変わった ID と影響する範囲を出してから直す
 - **AI の利用量と費用の記録**（`docs/00-project/usage/`）: Skill `usage-report` が足す。数と定義の名前だけで、会話の中身は入れない
@@ -208,6 +209,7 @@ uv run python tools/visual_check.py             # 人が読む形の見かけ（
 uv run python tools/doc_import.py               # 人が手で直した文書（deliverables/_incoming/）の直しを原本に戻す案。--apply で書き戻して作り直す（Skill doc-import）
 uv run python tools/intake.py                   # 議事録（_incoming/minutes/）・回答の入った問合せ一覧の Excel（_incoming/inquiries/）を取り込む案。--apply で書いて作り直す（Skill doc-import）
 uv run python tools/impact.py                   # 改訂で変わった ID と影響する範囲（既定は前回の設計チームが読んだ要件の版。--from にコミットかタグ）
+uv run python tools/change_log.py show CR-001   # 追加開発 1 件の理由・前と後・影響・承認・反映した版（draft --cr で中身の雛形、check で検査 CH1〜CH14）
 uv run python tools/estimate.py calc           # 見積の算出（規模 × 単位あたりの日数 × 単金）。diff で前回・WBS の積み上げとの差
 uv run python tools/subsystems.py status        # サブシステムごとの件数（大規模でシステム要件定義書を分けるとき。survey・suggest・apply は /req-team --mode 分割）
 uv run python tools/deploy_gate.py check --target aws   # デプロイのフェーズゲート（poc・aws の環境が用意されているか。止まれば終了コード 1 と足りないもの）

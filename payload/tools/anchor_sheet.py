@@ -25,7 +25,7 @@ NAME = "機能要件"
 LEAD = ("機能ごとに、誰が・いつ・何のために行う作業かと、守る原則を示す。詳細設計と実装で迷ったら、守る原則に戻って決める。"
         "処理の手順・決定表・エラーの扱いは詳細設計書にある。")
 COLS = len(DL.ANCHOR_WIDTHS)
-REPEATED = ("anchor",)   # 項目の名前を全部の行に書く種類（2 行目からは薄い字。機能仕様のシートと同じ）。ほかは、了承済みの見本のとおり縦に結合する
+REPEATED = ("anchor", "change")   # 項目の名前を全部の行に書く種類（2 行目からは薄い字。機能仕様のシートと同じ）。ほかは、了承済みの見本のとおり縦に結合する
 GAP_PT = 15.0   # 機能と機能の間の空の行
 
 
@@ -225,10 +225,10 @@ def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, k
 
 
 def add_table(bk: DB.Book, name: str, lead: str, title: str, groups: list, kind: str, right: dict[str, tuple] | None = None):
-    """項目ごとの表を 1 枚のシートに書く（groups は _groups と同じ形）。節の途中では頁を分けない。right は {項目: 右に寄せる列}（金額）。返すのはシート。"""
+    """項目ごとの表を 1 枚のシートに書く（groups は _groups と同じ形）。項目の名前を結合する種類は、節の途中で頁を分けない。right は {項目: 右に寄せる列}（金額）。返すのはシート。"""
     from openpyxl.styles import Alignment
     ws, size, room, left = _sheet(bk, name, lead, kind)
-    last = _write(ws, _measure(ws, groups, size, kind), title, 4, left, room, kind, whole=True)[0] - 1
+    last = _write(ws, _measure(ws, groups, size, kind), title, 4, left, room, kind, whole=kind not in REPEATED)[0] - 1
     now = ()
     for r in range(5, last + 1):
         label = ws.cell(row=r, column=1).value

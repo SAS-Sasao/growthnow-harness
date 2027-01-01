@@ -17,8 +17,8 @@ from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, find_names,
                         plan_reason, redirect_targets, root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason,
                         unwrap)
 from _unattended import unknown_reason
-from _project_guards import (CURL_VALUE, approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
-                             publish_reason, tunnel_reason, user_config_write, writes_git_record)
+from _project_guards import (CURL_VALUE, approval_reason, change_approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
+                             publish_reason, tunnel_reason, unreadable_workflow, user_config_write, writes_git_record)
 
 inp = read_strict()
 cmd = (inp.get("tool_input") or {}).get("command", "")
@@ -189,10 +189,14 @@ if injects_command(cmd):
 
 if (re.search(r"git\s+tag\b.*\b(req|spec)/v", cmd) and re.search(r"git\s+tag(?![\w-])", drop_read_tags(cmd))) or re.search(r"git\s+push\b.*\b(req|spec)/v", cmd):
     deny("フェーズゲートのタグ（req/vN・spec/vN）は workflow（req-release・spec-release）だけが打つ")
+if what := change_approval_reason(cmd):
+    deny(f"変更の承認は、人が GitHub の画面（Actions の「変更の承認」）で起動して記録する。担当もリードも打たない（{what}）")
 if re.search(r"(^|[\s;|&])(cat|less|head|tail|source|\.)\s+[^\s]*\.env\b", cmd):
     deny(".env などの秘密情報は読まない")
 if (what := publish_reason(cmd)) and (source := local_source(root(inp))):     # 下の反映の止めより先（理由を分かるようにする）
     deny(f"{LOCAL_MODE}: {what}（{source}）。{SWITCH}")
+if what := unreadable_workflow(cmd):    # どのモードでも。「変更の承認」の起動と見分けられない
+    deny(f"workflow は、名前（ファイルの名前）で起動する。番号・変数・名前なしでは、何を起動するかが分からない: {what}")
 if what := tunnel_reason(cmd):          # どのモードでも。鍵が要らないので、鍵の置き場の壁では止まらない
     deny(f"手元の口を外に出すトンネルは、どのモードでも使わない: {what}（デプロイの手順ではない。要るときは人が手で開く）")
 if what := approval_reason(cmd):        # どのモードでも。外に出す操作の壁（人の承認と鍵）を AI が動かさない

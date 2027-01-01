@@ -1,5 +1,5 @@
 {
- "from": "4dc4bb1b7ceb373b09332f0c969efa1a5a8e289be76417c1f011eebfae77b777",
+ "from": "21f020d137082ce4f3b766a527e81f520283843a26a5fd12002a222083c5e973",
  "schema": 1,
  "components": [
   {
@@ -14,8 +14,7 @@
      "src/**/*.py"
     ],
     "test": [
-     "tests/unit/**",
-     "tests/steps/**",
+     "tests/**",
      "!tests/unit/internal/**",
      "!**/.*"
     ],
@@ -60,6 +59,7 @@
     "test": "今の道具（tools/contract_tests.py と tools/red_check.py）が走らせ、例外の種類まで見て分ける",
     "lint": "今の CI の段が見る",
     "start": "今の compose.yaml が起こす",
+    "db_reset": "今の CI の「DB に表を作る」段が、まっさらな DB に作る",
     "screens": "画面が無い"
    }
   },

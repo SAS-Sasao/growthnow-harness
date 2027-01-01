@@ -20,7 +20,7 @@ import unicodedata
 
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from test_lock import digest  # noqa: E402  指紋の取り方（改行の違いを無視する）は、確定の一覧と同じ物を使う
+from test_lock import OUTER, digest  # noqa: E402  試験の走り方を変える上の階層のファイルと、指紋の取り方（改行の違いを無視する）は、確定の一覧と同じ物を使う
 
 SCHEMA = 1
 DEFINITION = "docs/02-design/00-architecture/build-definition.yaml"    # 原本。人が承認する
@@ -36,13 +36,24 @@ CLASSES = tuple(WRITERS)
 # 汎用版が中身か置き方を決める場所。部品の根がこの中を名指ししない限り、どの部品の物でもない
 HARNESS_PLACES = (".claude", ".devcontainer", ".github", ".harness", "db", "deliverables", "docker", "docs", "poc", ENTRY, "specs", "templates",
                   "tests/e2e", "tests/external", "tests/golden", "tests/steps", "tests/tools", "tools")
-# 直下の汎用版のファイルと、文書・Git の設定。部品が名前で指せばその部品の物になる
+# tests/ の下の汎用版の場所は、道具の試験を除いて、定義によらず確定の対象（シナリオの手順・画面の試験・正解の値）
+HELD_PLACES = tuple(p for p in HARNESS_PLACES if p.startswith("tests/") and p != "tests/tools")
+# 直下の汎用版のファイルと、文書・Git の設定。部品が * や ? の無い glob で指せば、その部品の物になる（広い glob では取れない）
 HARNESS_FILES = ("project.yaml", "pyproject.toml", "uv.lock", ".mcp.json", ".gitignore", ".gitattributes", ".editorconfig", "compose.yaml",
                  "Dockerfile", ".dockerignore", ".env.example", "LICENSE", "*.md")
 
 
 class DefinitionError(Exception):
     """定義を使えない。同梱の定義に落とさず、呼ぶ側が止める。"""
+
+
+def schema_error(version) -> str | None:
+    """形の番号が読めない理由と、次にすること。"""
+    if version == SCHEMA and not isinstance(version, bool):
+        return None
+    if isinstance(version, int) and 0 < version < SCHEMA:
+        return f"schema が {version} で、今の形（{SCHEMA}）より古い。手引き「作り方の定義」の「後で変えるとき」のとおりに、定義を書き直す"
+    return f"schema が {version}。この道具が読めるのは {SCHEMA}。{SCHEMA} より新しい形なら、先に汎用版の同期をする"
 
 
 # ---------------------------------------------------------------- glob
@@ -119,13 +130,19 @@ class Component:
         self.data, self.id = data, data["id"]
         self.roots = tuple(data.get("roots") or ())
         self.globs = {k: tuple(g["glob"] if isinstance(g, dict) else g for g in (data.get("files") or {}).get(k) or ()) for k in CLASSES}
-        # 根の外にある直下のファイルは、直下を名指しした glob（/ を含まない物）だけが指せる
-        self.top = {k: tuple(g for g in v if g[0] == "!" or "/" not in g) for k, v in self.globs.items()}
+        more = {k: len((data.get("added") or {}).get(k) or ()) for k in CLASSES}       # 同梱の部品に案件が足した分（並びの後ろ）
+        sets = [{k: v[:len(v) - more[k]] for k, v in self.globs.items()}, {k: v[len(v) - more[k]:] for k, v in self.globs.items()}]
+        # (根の下か, 汎用版のファイルか) → 使ってよい glob。根の外にある直下のファイルは / の無い glob だけ、汎用版のファイルは * と ? の無い glob だけが指せる
+        self._sets = {(mine, ours): [{k: tuple(g for g in v if g[0] == "!" or (mine or "/" not in g) and not (ours and re.search(r"[*?]", g)))
+                                      for k, v in globs.items()} for globs in sets] for mine in (True, False) for ours in (True, False)}
 
     def kinds(self, path: str, mine: bool) -> tuple[str, ...]:
-        """path が当たる分類。mine は path が自分の根の下か（外なら、直下を名指しした glob だけで見る）。"""
-        out = tuple(k for k, globs in (self.globs if mine else self.top).items() if hit(globs, path))
-        return tuple(k for k in out if k != "source") or out      # source だけは広く書いてよく、ほかが勝つ
+        """path が当たる分類。mine は path が自分の根の下か。"""
+        ours, out = path in OUTER or "/" not in path and hit(HARNESS_FILES, path), []
+        for globs in self._sets[mine, ours]:
+            kinds = tuple(k for k, v in globs.items() if v and hit(v, path))
+            out.append(tuple(k for k in kinds if k != "source") or kinds)              # source だけは広く書いてよく、ほかが勝つ
+        return tuple(k for k in CLASSES if k in out[0] or k in out[1])                 # 足した分が同梱の分けを変えれば、2 つに当たる（止める）
 
 
 class Definition:
@@ -153,6 +170,12 @@ class Definition:
         names = {c for c, _ in claims} or ({mine.id} if mine else set())
         return Place(names.pop() if len(names) == 1 else None, claims[0][1] if len(claims) == 1 else None, tuple(claims))
 
+    def held(self, path: str) -> bool:
+        """契約の試験の確定で指紋を取る物か。契約の試験・走り方を変えるファイルと、tests/ の下の汎用版の場所（定義によらない）。"""
+        if path in OUTER or self.place(path).kind in ("test", "control"):
+            return True
+        return path.startswith(tuple(p + "/" for p in HELD_PLACES)) and not any(x.startswith(".") for x in path.split("/"))
+
 
 # ---------------------------------------------------------------- 読む
 def parse(text: str, name: str) -> dict:
@@ -162,8 +185,8 @@ def parse(text: str, name: str) -> dict:
             raise ValueError("形が違う")
     except ValueError as e:
         raise DefinitionError(f"{name} が読めない（{e}）。作り直す: {COMPILE}") from None
-    if data.get("schema") != SCHEMA:
-        raise DefinitionError(f"{name} の schema が {data.get('schema')}。この道具が読めるのは {SCHEMA}（汎用版の同期が要る）")
+    if why := schema_error(data.get("schema")):
+        raise DefinitionError(f"{name} の {why}")
     return data
 
 
@@ -180,14 +203,20 @@ def bundles() -> dict[str, dict]:
     return {c["id"]: c for p in sorted(HERE.glob(f"*/{BUNDLED}.json")) for c in _json(p)["components"]}
 
 
-def expand(data: dict) -> dict:
-    """bundle: と書いた部品に、同梱の部品の中身を入れる。案件の JSON には入れず読むたびに入れるので、汎用版の同期で古くならない。"""
+def expand(data: dict, have: dict[str, dict] | None = None) -> dict:
+    """bundle: と書いた部品に、同梱の部品の中身を入れ、案件が足した files を後ろに足す。案件の JSON には入れず読むたびに入れるので、汎用版の同期で古くならない。"""
     if not any("bundle" in c for c in data["components"]):
         return data
-    have = bundles()
+    have = have or bundles()
     if lost := [str(c["bundle"]) for c in data["components"] if "bundle" in c and c["bundle"] not in have]:
         raise DefinitionError(f"同梱の部品 {'・'.join(lost)} が無い（ある: {'・'.join(have)}）")
-    return {**data, "components": [{**have[c["bundle"]], **c} if "bundle" in c else c for c in data["components"]]}
+
+    def full(c: dict) -> dict:
+        base, added = have[c["bundle"]], c.get("files") or {}
+        files = {k: [*(base["files"].get(k) or []), *(added.get(k) or [])] for k in CLASSES}
+        return {**base, **c, "files": files, "added": added}
+
+    return {**data, "components": [full(c) if "bundle" in c else c for c in data["components"]]}
 
 
 def bundled(name: str = DEFAULT) -> Definition:

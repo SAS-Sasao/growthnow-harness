@@ -4,10 +4,10 @@
 schema: 1
 components:
   - id: python-api
-    roots: [src, tests, tests/steps]      # シナリオの手順（tests/steps）も、確定する契約の試験に数える
+    roots: [src, tests, tests/steps]      # シナリオの手順（tests/steps）の UT の番号も、契約の試験として読む
     files:
       source: ["src/**/*.py"]
-      test: ["tests/unit/**", "tests/steps/**", "!tests/unit/internal/**", "!**/.*"]
+      test: ["tests/**", "!tests/unit/internal/**", "!**/.*"]      # 今の確定と同じ。tests/ の下の全部
       internal: ["tests/unit/internal/**"]
       control: ["{conftest,__init__}.py", "tests/{conftest,__init__}.py", "{pytest.ini,.pytest.ini,pytest.toml,.pytest.toml,tox.ini,setup.cfg}"]
       depends: ["{pyproject.toml,uv.lock,package.json,package-lock.json}", "src/**/{pyproject.toml,uv.lock,package.json,package-lock.json}"]
@@ -22,6 +22,7 @@ components:
       test: 今の道具（tools/contract_tests.py と tools/red_check.py）が走らせ、例外の種類まで見て分ける
       lint: 今の CI の段が見る
       start: 今の compose.yaml が起こす
+      db_reset: 今の CI の「DB に表を作る」段が、まっさらな DB に作る
       screens: 画面が無い
   - id: react-web
     roots: [src/web]

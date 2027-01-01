@@ -1,6 +1,7 @@
 """クラウドの構成図の線引き（tools/cloud_figure.py の route_all）を速くしても、線の道が 1 点も変わらないこと。
 
-道の値は、速くする前の線引き（main の 4919448c = 0.11.1）で取って固定した物。道を変える直しをするときは、図を見て確かめてから取り直す:
+道の値は、速くする前の実装で取って固定した物。本物の入口（fig_cloud）と同じく、行の数を変えない折り方（diagrams.same_line_count）の中で
+置いて引く。道を変える直しをするときは、図を見て確かめてから取り直す:
     python tests/tools/test_cloud_routes.py
 """
 import hashlib
@@ -32,9 +33,9 @@ WANT = json.loads("""
   "6ae2ba046d84aeff"
  ],
  "方針_サブネットを2列": [
-  "3ccb97ddc614eae2",
-  "00e7b97c1fc952f3",
-  "7b9b9c9e1f33d004"
+  "68eaf60aeaa4e6c4",
+  "9f0a46b7639aba40",
+  "14e6bb4c7ef415cc"
  ],
  "方針_右に2列_帯をまとめる": [
   "23b328438b9d30fd",
@@ -58,8 +59,9 @@ WANT = json.loads("""
 def lay_of(name: str) -> tuple[dict, list[dict]]:
     design, count, how = CASES[name]
     m = CF.model({**POLICY, "flows": FLOWS[:count]}, design)
-    lay = CF.layout(m, W=980, measure=lambda t, w, s: dg.text_h(t, w, s), textw=CF._html_textw, icons=True, words_ok=False,
-                    **{"zmerge": False, **how})
+    with dg.same_line_count():
+        lay = CF.layout(m, W=980, measure=lambda t, w, s: dg.text_h(t, w, s), textw=CF._html_textw, icons=True, words_ok=False,
+                        **{"zmerge": False, **how})
     return lay, m["flows"]
 
 
@@ -70,7 +72,8 @@ def digest(routes: list[dict]) -> str:
 def results(name: str) -> list[str]:
     """そのままの順・逆の順・全部の順を比べて選んだ道。"""
     lay, flows = lay_of(name)
-    return [digest(CF._route_order(lay, flows)), digest(CF._route_order(lay, flows[::-1], 6.0)), digest(CF.route_all(lay, flows))]
+    with dg.same_line_count():
+        return [digest(CF._route_order(lay, flows)), digest(CF._route_order(lay, flows[::-1], 6.0)), digest(CF.route_all(lay, flows))]
 
 
 @pytest.mark.parametrize("name", CASES)

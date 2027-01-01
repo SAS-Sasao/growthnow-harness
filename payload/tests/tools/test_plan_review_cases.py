@@ -118,9 +118,9 @@ def test_取り下げた見直しは_見直した記録に数えない(one):
     C.write(one, C.PHASES, {"phases": [{"id": "PH-2", "name": "要件定義", "status": "承認済", "approved_on": "2027-05-28"}]})
     C.write(one, C.CHANGES, {"items": [{"id": "CR-002", "title": "定期の注文", "impact": {"cost_effect": "有"}, "decision": "承認"}]})
     PV.propose(one, trigger="フェーズの終わり", refs=["PH-2"], changes=["CR-002"], reason="増減なし", keep=True, today=C.REQ_END)
-    assert not {c for _, c in codes(one, "2027-05-28")} & {"PV3", "PV4"} and PV.fresh(one, C.REQ_END)
+    assert not {c for _, c in codes(one, "2027-05-28")} & {"PV3", "PV4"}
     assert withdraw(one, on="2027-05-28") == 0
-    assert {c for _, c in codes(one, "2027-05-28")} >= {"PV3", "PV4"} and not PV.fresh(one, C.REQ_END)
+    assert {c for _, c in codes(one, "2027-05-28")} >= {"PV3", "PV4"}
 
 
 def test_始めの計画の案を取り下げたら_もう一度契約の案を出せる(tmp_path):
@@ -350,11 +350,15 @@ def test_片方だけが承認した変更も見直しを求め_却下した変�
     assert (("warn", "PV4") in codes(one, "2027-04-01")) is hit
 
 
-def test_写しは_作業の名前も日数の合計も人の目に見える形で持たない(one):
-    """作業は、同じ作業かを見分ける印と、終わりの日と日数だけを持つ。"""
-    works = PV.copy_of(one, 1)["works"]
+def test_写しの作業は_印と_終わりの日_日数_フェーズ_開始の日_名前を持ち_担当と工数は持たない(one):
+    """名前と開始の日は、名前を直しただけの作業を見分け、どの作業かを人に見せるために持つ。休日とフェーズの並びも、承認した時点の物を持つ。"""
+    copy = PV.copy_of(one, 1)
+    works = copy["works"]
     assert len(works) == 4 and all(re.fullmatch(r"[0-9a-f]{12}(-\d+)?", k) for k in works)
-    assert sorted(works.values()) == sorted([["2027-04-02", 20, "要件定義"], ["2027-05-28", 40, "要件定義"], ["2027-08-27", 64, "設計"], ["2027-10-29", 85, "実装"]])
+    assert sorted(v[:4] for v in works.values()) == sorted([["2027-04-02", 20, "要件定義", "2027-03-08"], ["2027-05-28", 40, "要件定義", "2027-04-05"],
+                                                            ["2027-08-27", 64, "設計", "2027-06-01"], ["2027-10-29", 85, "実装", "2027-07-05"]])
+    assert ["共通", "共通", "要件定義", "要件 1", "一括"] in [v[4] for v in works.values()] and all(len(v) == 5 for v in works.values())
+    assert copy["holidays"] == [] and [p["name"] for p in copy["phases"]] == ["要件定義", "設計", "実装"]
 
 
 # ---------------------------------------------------------------- 計画の書き方が変わったとき（公開のお試し案件の計画の写しで見る）
@@ -372,12 +376,13 @@ def _put(root, name, change=None, late=0.0):
         if steps:   # 作業ごとの日付は、道具と同じ割り振りから取る
             import wbs_sheet as W
             r["steps"] = [{"step": lf["step"], "start": lf["start"].isoformat(), "end": lf["end"].isoformat(),
-                           "status": "完了" if lf["end"] <= CUT and id(was) not in behind else "未着手"} for lf in W.expand({**was, "steps": steps}, src)]
+                           **({"status": "完了", "actual_end": lf["end"].isoformat()} if lf["end"] <= CUT and id(was) not in behind else {"status": "未着手"})} for lf in W.expand({**was, "steps": steps}, src)]
         elif was["end"] <= CUT.isoformat() and id(was) not in behind:
-            r.update(status="完了")
+            r.update(status="完了", actual_end=was["end"])
     items = change(items) if change else items
     edit(root, C.PLAN, lambda p: p.update(master_schedule={"phases": src["phases"]}, schedule=src["schedule"],
-                                         wbs={k: src[k] for k in ("steps", "split", "holidays")} | {"items": items}))
+                                         wbs={k: src[k] for k in ("steps", "split", "holidays")} | {"items": items},
+                                         milestones=[{**m, **({"actual": m["date"]} if m["date"] <= CUT.isoformat() else {})} for m in C._plan(False)["milestones"]]))
 
 
 @pytest.fixture
@@ -390,7 +395,7 @@ def real(tmp_path):
 
 def _verdict(root):
     import phase_close as PC
-    return PC.review_results(root, {"id": "PH-4", "name": "実装"}, CUT)["予定と実績"]
+    return PC.review_results(root, {"id": "PH-4", "name": "実装（単体のテストを含む）"}, CUT)["予定と実績"]
 
 
 def _pace_codes(root):

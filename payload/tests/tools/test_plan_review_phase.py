@@ -74,11 +74,11 @@ def test_新しい版の案は_発注元の承認を待っていても次へ進�
     assert result(root, "計画の見直し") == ("満たす", "第 2 版の案を出した（承認待ち）")
 
 
-def test_予定と実績の条件は_線を越えた遅れに見直しの記録が無いと満たさない(root):
+def test_予定と実績の条件は_線を越えた遅れがあれば_見直しを起こしても満たさない(root):
     r, why = result(root, "予定と実績", "2027-06-11")
     assert r == "満たさない" and "10 営業日" in why
     PV.propose(root, trigger="遅れ", reason="回答待ち", keep=True, today=D("2027-06-11"))
-    assert result(root, "予定と実績", "2027-06-11")[0] == "満たす"
+    assert result(root, "予定と実績", "2027-06-11") == (r, why)
     plan = C.read(root, C.PLAN)
     for x in plan["wbs"]["items"][:2]:
         x.update(status="完了", actual_start=x["start"], actual_end=x["end"])

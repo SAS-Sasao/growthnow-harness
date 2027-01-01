@@ -206,6 +206,9 @@ def test_線は案件ごとに変えられる(one):
 
 
 def test_終わっていないフェーズは_予定の終わりを過ぎた日数で遅れを見込む(one):
+    plan = C.read(one, C.PLAN)
+    plan["wbs"]["items"][0].update(status="完了", actual_end="2027-04-02")
+    C.write(one, C.PLAN, plan)
     assert PV.late(one, D("2027-06-10"))["phases"] == {"要件定義": 9}
     assert PV.late(one, D("2027-06-11"))["phases"] == {"要件定義": 10} and ("warn", "PV5") in codes(one, "2027-06-11")
 

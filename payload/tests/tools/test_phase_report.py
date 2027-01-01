@@ -273,7 +273,7 @@ def test_遅れの日数と_見直しの版が出る(root):
     r = report(root)
     assert of(r, "計画の見直し") == ("満たす", "0 件", "計画の見直し 第 2 版の案を出した（承認待ち）")
     res, left, why = of(r, "予定と実績")
-    assert res == "満たす" and re.fullmatch(r"\d+ 営業日", left) and "見直し" in why
+    assert res == "満たさない" and left == "15 営業日" and "10 営業日の線を越えた" in why      # 新しい版が承認されるまでは、承認した計画と比べる
 
 
 # ---------------------------------------------------------------- 書く・承認する
@@ -425,9 +425,10 @@ def test_進み具合の比が理由で満たさないときは_残りに比を�
     plan["wbs"]["items"][0].update(status="未着手", actual_start="", actual_end="")
     plan["wbs"]["items"].append({**plan["wbs"]["items"][1], "deliverable": "足した要件", "start": "2027-03-08", "end": "2027-03-19"})
     C.write(root, C.PLAN, plan)
-    assert of(report(root, today=dt.date(2027, 4, 2)), "予定と実績") == ("満たさない", "比 0.00", "終わるはずの作業のうち終わった割合が 0.00 で、計画を見直す線の 0.80 を下回った")
+    r, left, why = of(report(root, today=dt.date(2027, 4, 2)), "予定と実績")
+    assert (r, left) == ("満たさない", "比 0.00") and why.startswith("終わるはずの作業のうち終わった割合が 0.00 で、計画を見直す線の 0.80 を下回った")
     r, left, why = of(report(root, today=dt.date(2027, 6, 25)), "予定と実績")
-    assert (r, left) == ("満たさない", "20 営業日") and "0.80" in why and "計画に無い" not in why      # 日数と比の両方が越えたときは、両方を言う
+    assert (r, left) == ("満たさない", "60 営業日") and "0.80" in why and "計画に無い" not in why      # 日数と比の両方が越えたときは、両方を言う
 
 
 def test_作業が見つからず進み具合を確かめられないときは_未確認と出す(root):

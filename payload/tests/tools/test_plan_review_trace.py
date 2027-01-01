@@ -28,7 +28,7 @@ def _dates(r, n):
 
 
 def _undo(r):
-    return {**r, "status": "未着手", **({"steps": [{**s, "status": "未着手"} for s in r["steps"]]} if r.get("steps") else {})}
+    return {**r, "status": "未着手", "actual_end": "", **({"steps": [{**s, "status": "未着手", "actual_end": ""} for s in r["steps"]]} if r.get("steps") else {})}
 
 
 CHANGES = {   # 変え方 → 作業 1 行を書き換えた後の行の並び
@@ -101,8 +101,9 @@ def test_遅れの一部だけを消しても_残る遅れで満たさないと�
 # ---------------------------------------------------------------- 小さい案件
 @pytest.fixture
 def one(tmp_path):
-    """要件定義の作業 2 件（2027-04-02・2027-05-28 まで）を終えた案件。"""
+    """要件定義の作業 2 件（2027-04-02・2027-05-28 まで）と、要件の承認を終えた案件。"""
     root = C.make(tmp_path)
+    stone(root, 1, actual="2027-05-28")
     edit(root, C.PLAN, lambda p: [x.update(status="完了", actual_start=x["start"], actual_end=x["end"]) for x in p["wbs"]["items"][:2]])
     return root
 
@@ -117,7 +118,7 @@ def task(root, i, **fields):
 
 
 def test_写しの作業は_承認した計画のフェーズを持つ(one):
-    assert {(end, phase) for end, _, phase in PV.copy_of(one, 1)["works"].values()} == {
+    assert {(end, phase) for end, _, phase, *_ in PV.copy_of(one, 1)["works"].values()} == {
         ("2027-04-02", "要件定義"), ("2027-05-28", "要件定義"), ("2027-08-27", "設計"), ("2027-10-29", "実装")}
 
 
@@ -132,9 +133,10 @@ def test_次のフェーズへ移した作業の遅れは_承認した計画の�
 
 def test_終わるはずの作業を消すと_作業の条件も未確認になる(one):
     edit(one, C.PLAN, lambda p: p["wbs"]["items"].pop(1))
-    assert assess(one, "2027-05-28")["WBS"][0] == MET                            # 終わりの日を過ぎるまでは言わない
-    r, why = assess(one, "2027-05-31")["WBS"]
-    assert r == UNKNOWN and "今の計画に無い" in why
+    for day in ("2027-05-28", "2027-05-31"):                                     # 終えるフェーズの作業は、終わりの日が来る前でも、相手が見つからなければ確かめられない
+        r, why = assess(one, day)["WBS"]
+        assert r == UNKNOWN and "今の計画に無い" in why
+    assert assess(one, "2027-05-28", 1)["予定と実績"][0] == MET                    # ほかのフェーズの報告では、終わりの日を過ぎるまでは言わない
 
 
 def test_遅れて終わったフェーズは_そのフェーズの報告で遅れとし_後のフェーズでは重ねて言わない(one):
@@ -181,17 +183,18 @@ def test_見直しを起こした直後でも_見つからない作業があれ�
 # ---------------------------------------------------------------- わざと減らした作業
 def _gone(root):
     edit(root, C.PLAN, lambda p: p["wbs"]["items"].pop(1))
-    return [r["work"] for r in PV.missing(root)["works"]]
+    C.write(root, C.CHANGES, {"items": [{"id": "CR-001", "title": "範囲を減らす", "decision": "承認"}]})
+    return [r["mark"] for r in PV.judge(root, D("2027-06-01")) if r["what"] == "作業" and r["approved"] and not r["now_phase"]]
 
 
-def test_人が理由を書いた作業だけを外し_件数を報告に出す(one, capsys):
+def test_承認した変更の作業だけを外し_件数を報告に出す(one, capsys):
     marks = _gone(one)
     assert len(marks) == 1
     capsys.readouterr()
     PV.main(["check", "--root", str(one), "--today", "2027-06-01"])
     out = capsys.readouterr().out
     assert marks[0] in out and "要件定義" in out and "2027-05-28" in out and "drop" in out      # どれかが分かり、次に打つ物も分かる
-    assert PV.drop(one, marks, "ステアリング会議", "2027-06-01", reason="発注元の求めで範囲から外した") == 0
+    assert PV.drop(one, marks, "ステアリング会議", "2027-06-01", change="CR-001") == 0
     assert assess(one, "2027-06-01")["予定と実績"][0] == MET and assess(one, "2027-06-01")["WBS"][0] == MET
     why = PR._plan(one, {"id": "PH-2", "name": "要件定義"}, assess(one, "2027-06-01"), D("2027-06-01"))[0][2]
     assert "計画から外した作業 1 件" in why
@@ -201,6 +204,7 @@ def test_人が理由を書いた作業だけを外し_件数を報告に出す(
 def test_変更管理の番号でも外せるが_台帳に無い番号と却下した変更では外せない(one, capsys):
     marks = _gone(one)
     row = lambda decision: {"items": [{"id": "CR-001", "title": "範囲を減らす", "decision": decision}]}   # noqa: E731
+    C.write(one, C.CHANGES, {"items": []})
     assert PV.drop(one, marks, "PM", "2027-06-01", change="CR-001") == 1
     C.write(one, C.CHANGES, row("却下"))
     assert PV.drop(one, marks, "PM", "2027-06-01", change="CR-001") == 1
@@ -210,10 +214,10 @@ def test_変更管理の番号でも外せるが_台帳に無い番号と却下�
     assert assess(one, "2027-06-01")["予定と実績"][0] == UNKNOWN and any("CR-001" in m for *_, m in said(one, code="PV1"))
 
 
-@pytest.mark.parametrize("args", [dict(by="", on="2027-06-01", reason="x"), dict(by="PM", on="来週", reason="x"), dict(by="PM", on="2027-06-01"), dict(by="PM", on="2027-06-01", reason="  ")])
-def test_理由と人と日が無ければ_外す記録を書かない(one, args):
+@pytest.mark.parametrize("args", [dict(by="", on="2027-06-01", change="CR-001"), dict(by="PM", on="来週", change="CR-001"), dict(by="PM", on="2027-06-01"), dict(by="PM", on="2027-06-01", change="  ")])
+def test_変更の番号と人と日が無ければ_外す記録を書かない(one, args):
     marks, before = _gone(one), (one / PV.FILE).read_text(encoding="utf-8")
-    assert PV.drop(one, marks, **args) == 1 and PV.drop(one, ["abcdefabcdef"], "PM", "2027-06-01", reason="x") == 1
+    assert PV.drop(one, marks, **args) == 1 and PV.drop(one, ["abcdefabcdef"], "PM", "2027-06-01", change="CR-001") == 1
     assert (one / PV.FILE).read_text(encoding="utf-8") == before
 
 
@@ -227,7 +231,7 @@ def test_手で書いた欠けのある行は外さず_知らせる(one):
 def test_任せている間は_作業を外す記録を道具が断る(one, monkeypatch):
     marks, before = _gone(one), (one / PV.FILE).read_text(encoding="utf-8")
     monkeypatch.setattr(PV.LA, "refuse", lambda *a: True)
-    assert PV.main(["drop", "--root", str(one), "--work", marks[0], "--by", "PM", "--on", "2027-06-01", "--reason", "x"]) == 1
+    assert PV.main(["drop", "--root", str(one), "--work", marks[0], "--by", "PM", "--on", "2027-06-01", "--change", "CR-001"]) == 1
     assert (one / PV.FILE).read_text(encoding="utf-8") == before
 
 

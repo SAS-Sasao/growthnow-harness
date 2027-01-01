@@ -3660,8 +3660,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="番号">627</td>
-<td data-label="中身"><div class="cw xl">追加開発の検査 CH9〜CH13（台帳と中身の片方だけ・指す先と前の文・承認の前の反映・承認したのに反映していない・承認の後の書き換え）と、承認の workflow</div></td>
-<td data-label="状態・案"><div class="cw xl"><span class="s">済み（0.12.0）。</span><span class="s"><code class="nw">change-approve</code> を GitHub の上で起動するのは未確認。</span><span class="s">main に入った承認を正とし、判断・検査・CI の壁を記録から導く（<code class="nw">tools/change_record.py</code>）。</span><span class="s">残り: 新しい機能（<code class="nw">at: 新規</code>）は名前で突き合わせるので、反映のときに名前を変えると CH12 が「入っていない」と知らせる。</span><span class="s">CI の壁は依頼の側の道具で動くので、道具ごと書き換える依頼は人が見て止める</span></div></td>
+<td data-label="中身"><div class="cw xl">追加開発の検査 CH9〜CH14（台帳と中身の片方だけ・指す先と前の文・承認の前の反映・承認したのに反映していない・承認の後の書き換え・記録なしの原則の変化）と、承認の workflow</div></td>
+<td data-label="状態・案"><div class="cw xl"><span class="s">済み（0.12.0）。</span><span class="s"><code class="nw">change-approve</code> を GitHub の上で起動するのは未確認。</span><span class="s">main に入った承認を正とし、判断・検査・CI の壁を記録から導く（<code class="nw">tools/change_record.py</code>）。</span><span class="s">残り: 新しい機能（<code class="nw">at: 新規</code>）は名前で突き合わせるので、反映のときに名前を変えると CH12 が「入っていない」と知らせる。</span><span class="s">CI の壁は依頼の側の道具で動くので、道具ごと書き換える依頼と、commit の作者の名前をわざと似せた依頼は、人が見て止める。</span><span class="s">承認の前に、コードへ先に入れた変更と、大きく言い換えた文は見ない。</span><span class="s">原則の変化（CH14）は、変更の中身のファイルを 1 つも使っていない案件では見ない</span></div></td>
 </tr>
 </tbody>
 </table>

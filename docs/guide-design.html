@@ -716,7 +716,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>「CR-NNN の中身」のシートに、前と後・影響する所・決めてほしいことが出ている。決まったことと、日程・費用・契約の扱いを台帳に書いてもらい、PR を <code class="nw">main</code> に入れる。そろっていない変更は、次の承認で断られる。</p>
 <p class="step"><span class="no">3</span><strong>受託側の承認を記録する</strong></p>
 <p>GitHub の画面で、Actions → 「変更の承認」（<code class="nw">change-approve</code>）→ Run workflow を押し、番号・承認か却下・側・人・日を入れる。</p>
-<p>起きること: 承認の記録の PR が出る。1 本目を main に入れてから、2 本目に進む。1 本目の PR が開いている間は、次の実行を理由を出して断る。</p>
+<p>起きること: 承認の記録の PR が出る。1 本目を main に入れてから、2 本目に進む。番号が違っても 1 本ずつで、承認の PR が開いている間は、次の実行を理由を出して断る。この PR の枝には手で commit を足さない。</p>
 <p class="step"><span class="no">4</span><strong>発注元の承認を記録する</strong></p>
 <p>3 と同じ画面で、側を「発注元」にして実行し、PR を <code class="nw">main</code> に入れる。受託側と同じ名前では記録できない。断るときは、どちらかの側が「却下」を 1 回記録すれば決まる。</p>
 <p class="step"><span class="no">5</span><strong>反映を頼む</strong></p>
@@ -734,19 +734,31 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><div class="cw">承認が <code class="nw">main</code> に入る前に、中身を原本へ移した</div></td>
-<td>承認していない変更が仕様に入る（CH11）</td>
+<td><div class="cw">承認していない変更が仕様に入る（CH11）</div></td>
 </tr>
 <tr>
 <td><div class="cw">承認した変更が原本に無いか、影響の確かめの記録が無いまま、凍結かフェーズの締めをした</div></td>
-<td>承認した中身が作られない（CH12）</td>
+<td><div class="cw">承認した中身が作られない（CH12）</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">main</code> に入った承認の欄・費用・日程・契約の扱い・中身を変えた</div></td>
-<td>承認した物と作る物が違う（CH13）</td>
+<td><div class="cw">承認した物と作る物が違う（CH13）</div></td>
 </tr>
 <tr>
-<td><div class="cw">「変更の承認」のほかの PR で、承認の欄を変えた</div></td>
-<td>人の承認を通っていない</td>
+<td><div class="cw">「変更の承認」のほかの PR で承認の欄を変えた。または、承認の PR に commit を足した</div></td>
+<td><div class="cw">人の承認を通っていない</div></td>
+</tr>
+<tr>
+<td><div class="cw">先に承認を受けた件と、同じ文を直す件を承認しようとした</div></td>
+<td><div class="cw">先の件を反映すると、前の文が原本に無くなる（先の件の反映を待つか、先の件をやめる）</div></td>
+</tr>
+<tr>
+<td><div class="cw">理由・案・後の文などに、工数・人日・PR・AI などの社内の語がある件を承認しようとした</div></td>
+<td><div class="cw">承認の後は直せず、そのまま発注元の台帳に出る</div></td>
+</tr>
+<tr>
+<td><div class="cw">変更の記録なしで守る原則を変えたまま、凍結した</div></td>
+<td><div class="cw">原則が、人の承認を通らずに変わる（CH14）</div></td>
 </tr>
 </tbody>
 </table>
@@ -772,8 +784,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">同じ。もう原本に入っていれば、前と後を逆にした変更も書く</div></td>
 </tr>
 <tr>
+<td>同じ文を直す件が 2 つある</td>
+<td><div class="cw">1 件にまとめる。分けるなら、先の件の反映の後に、今の文へ写し直してから承認を受ける</div></td>
+</tr>
+<tr>
 <td>次より後の版に入れる</td>
-<td><div class="cw">台帳の <code class="nw">target_version</code> に版（<code class="nw">spec/v3</code>）を書く。その前の凍結は止まらない</div></td>
+<td><div class="cw">台帳の <code class="nw">target_version</code> に版（<code class="nw">spec/v3</code>）を書く。その前の凍結は止まらない（先に原本へ入れた件は、影響の確かめの記録が要る）</div></td>
 </tr>
 <tr>
 <td>前から手で書いてきた台帳を使う</td>

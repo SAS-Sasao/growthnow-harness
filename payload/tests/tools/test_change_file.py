@@ -7,8 +7,8 @@ import change_log as CL
 import impact
 import pytest
 from anchor_case import FR, freeze
-from change_case import (ADDED, BODY, CR, LEDGER, NEW, OLD, ROW, approved, case, commit, dump, fixed, keep_name, on_github, read, reflect, reviewed, set_row,
-                         sign)
+from change_case import (ADDED, BODY, CR, LEDGER, NEW, OLD, ROW, approved, case, commit, dump, file_of, fixed, keep_name, on_github, put, read, reflect,
+                         reviewed, second, set_row, sign)
 
 
 def codes(root, release=None):
@@ -131,7 +131,7 @@ def test_CH10_先に入った変更で前の文が変われば_後の変更は�
     doc = read(root, LEDGER)
     doc["items"].append({**ROW, "id": "CR-002"})
     dump(root, LEDGER, doc)
-    assert codes(root) == []
+    assert codes(root) == ["CH10.重なり"]      # 起票の時は、止めずに知らせる
     approved(root)
     reflect(root)
     res = [x for x in CF.check(root, None) if x[0] != "info"]
@@ -671,3 +671,347 @@ def test_台帳の空の見本に_変更の中身の項目は混ざらない():
     root = pathlib.Path(__file__).resolve().parents[2]
     ledger = read(root, "templates/blank/原本/docs/00-project/changes.yaml")
     assert set(ledger) == {"meta", "items"} == set(BT.shapes(root)[("req", "changes")]["data"])
+
+
+# ---- 同じ文を直す 2 件（起票 → 承認 → 片方を反映、の並び）
+def quiet(root):
+    """通常も設計の凍結も、知らせるだけの「残り」のほかは何も出ない。"""
+    return not {c for r in (None, "spec") for c in codes(root, r)} - {"CH12.残り"}
+
+
+def clash(root, after="与信の限度を超える受注は保留にする", **body):
+    second(root, **{"changes": [{"at": "FN-001", "field": "rules", "before": OLD, "after": after}], "acceptance": BODY["acceptance"], **body})
+
+
+def test_同じ文を直す_2_件は_起票で知らせ_2_件目の承認を断り_先の件の反映の後に通る(tmp_path):
+    root = case(tmp_path, main=True)
+    clash(root)
+    assert codes(root) == ["CH10.重なり"] and "CR-001" in msgs(root) and "CR-002" in msgs(root)
+    assert codes(root, "spec") == ["CH10.重なり"] and not [x for x in CF.check(root, "spec") if x[0] == "error"]
+    sign(root)
+    commit(root, main=True)
+    for side in ("受託側", "発注元"):                 # 先の件は、片方の側の承認だけでも先である
+        with pytest.raises(ValueError, match="CR-001.*反映を待.*やめ"):
+            sign(root, side, cid="CR-002")
+    sign(root, "発注元", "発注元の PM", "2027-01-09")
+    commit(root, main=True)
+    with pytest.raises(ValueError, match="CR-001.*反映を待.*やめ"):
+        sign(root, cid="CR-002")
+    reflect(root)
+    reviewed(root)
+    body = read(root, file_of("CR-002"))             # 反映と一緒に、承認の前の件を今の文に写し直す
+    body["changes"][0]["before"] = NEW
+    dump(root, file_of("CR-002"), body)
+    commit(root, "反映", main=True)
+    assert quiet(root)
+    approved(root, cid="CR-002")
+    assert codes(root) == []
+    reflect(root, cid="CR-002")
+    reviewed(root, "CR-002")
+    assert quiet(root)
+
+
+def test_先の件をやめれば_2_件目を承認できる(tmp_path):
+    root = case(tmp_path, main=True)
+    clash(root, withdraws=["CR-001"])
+    approved(root)
+    assert "CH10.重なり" not in codes(root)           # やめると書いた件とは、重ならない
+    approved(root, cid="CR-002")
+    reflect(root, cid="CR-002")
+    reviewed(root, "CR-002")
+    assert quiet(root)
+
+
+def test_却下した件とは重ならない(tmp_path):
+    root = case(tmp_path, main=True)
+    clash(root)
+    sign(root, verdict="却下")
+    commit(root, main=True)
+    assert codes(root) == []
+    approved(root, cid="CR-002")
+
+
+@pytest.mark.parametrize("first, other, hit", [
+    ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}, {"at": "FN-001", "field": "rules", "before": OLD}, True),             # 直す件と消す件
+    ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}, {"at": "FN-001", "field": "name", "before": "受注登録"}, True),       # 機能ごと消す件
+    ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}, {"at": "FN-001", "field": "rules", "before": OLD, "after": "別の  文"}, False),   # 同じ直し
+    ({"at": "FN-001", "field": "rules", "before": OLD, "after": "別の文"}, {"at": "FN-001", "field": "rules", "after": "明細は 50 行まで"}, False),
+    ({"at": "FN-005", "field": "rules", "after": ADDED}, {"at": "FN-005", "field": "rules", "after": "明細は 50 行まで"}, False),
+])
+def test_重なりは_同じ文を別の文にするか_機能ごと消す組だけ(tmp_path, first, other, hit):
+    root = case(tmp_path, body={"changes": [first], "master_values": [], "principles": [], "unchanged": []}, main=True)
+    second(root, changes=[other], acceptance=BODY["acceptance"])
+    assert ("CH10.重なり" in codes(root)) == hit
+    sign(root)
+    commit(root, main=True)
+    if hit:
+        with pytest.raises(ValueError, match="CR-001"):
+            sign(root, cid="CR-002")
+    else:
+        sign(root, cid="CR-002")
+
+
+def test_承認の記録がある件の_前の文が無いときは_写し直せと言わず_やめる道を示す(tmp_path):
+    root = case(tmp_path, main=True)
+    approved(root)
+    put(root, "FN-001", "rules", "与信は別の画面で見る", instead_of=OLD)
+    text = next(m for _, c, _, m in CF.check(root) if c == "CH10")
+    assert "写し直す" not in text and "新しい番号" in text and "withdraws" in text and "元に戻" in text
+    root = case(tmp_path / "b", main=True)
+    sign(root)
+    commit(root, main=True)
+    put(root, "FN-001", "rules", "与信は別の画面で見る", instead_of=OLD)
+    text = next(m for _, c, _, m in CF.check(root) if c == "CH10")
+    assert "写し直す" not in text and "却下" in text
+
+
+def test_承認した文と少し違う文で反映したら_承認した文のとおりに直せと言う(tmp_path):
+    root = case(tmp_path, main=True)
+    approved(root)
+    put(root, "FN-001", "rules", NEW + "。", instead_of=OLD)
+    text = next(m for _, c, _, m in CF.check(root) if c == "CH10")
+    assert "承認した後の文" in text and "withdraws" not in text
+
+
+def test_1_つの中身で_同じ文を_2_回直す変更は止める(tmp_path):
+    two = [{"at": "FN-001", "field": "rules", "before": OLD, "after": x} for x in ("一", "二")]
+    root = case(tmp_path, body={"changes": two, "master_values": [], "principles": []}, main=True)
+    assert codes(root) == ["CH10"] and "同じ前の文" in msgs(root)
+
+
+def test_前と後が同じ文の変更は_承認を断り_承認済みでも止め続けない(tmp_path):
+    same = {"changes": [{"at": "FN-001", "field": "rules", "before": OLD, "after": OLD}], "master_values": [], "principles": []}
+    root = case(tmp_path, body=same, main=True)
+    assert codes(root) == ["CH10"] and "前と後が同じ" in msgs(root)
+    with pytest.raises(ValueError, match="前と後が同じ"):
+        sign(root)
+    import change_record as REC
+    row = CL.load(root)[0]
+    set_row(root, approved_vendor_by="a", approved_vendor_on="2027-01-08", approved_client_by="b", approved_client_on="2027-01-09",
+            approved_file=REC.fingerprint(read(root, CR), row), approved_commit="0000000")
+    commit(root, "この検査の前に承認した件", main=True)
+    assert codes(root) == []
+
+
+# ---- やめた変更
+def drop(root):
+    second(root, withdraws=["CR-001"])
+    approved(root, cid="CR-002")
+
+
+@pytest.mark.parametrize("both", [True, False])
+def test_やめた変更には_承認も却下も記録できない(tmp_path, both):
+    root = case(tmp_path, main=True)
+    approved(root) if both else (sign(root), commit(root, main=True))
+    drop(root)
+    for verdict in ("承認", "却下"):
+        with pytest.raises(ValueError, match="CR-002 でやめた"):
+            sign(root, "発注元", "発注元の PM", "2027-01-10", verdict=verdict)
+    assert "CR-002 でやめた" in CF.show(root, "CR-001") and "でやめた" not in CF.show(root, "CR-002")
+
+
+def test_やめた変更は_日がたっても判断が無いと言わない(tmp_path):
+    root = case(tmp_path, main=True)
+    late = lambda: [m.split(":")[0] for _, c, m in CL.check_items(root, dt.date(2027, 3, 10)) if c == "CH5"]   # noqa: E731
+    assert late() == ["CR-001"]
+    drop(root)
+    assert late() == []
+
+
+# ---- CH11 承認の前に、少し違う形で入れた文
+@pytest.mark.parametrize("text", [ADDED + "。", "受注の確定時点の商品名を、受注に残す"])
+def test_CH11_似た文を承認の前に入れると_止めずに知らせる(tmp_path, text):
+    root = case(tmp_path, main=True)
+    put(root, "FN-005", "rules", text)
+    for release in (None, "spec"):
+        assert codes(root, release) == ["CH11.似た文"]
+        assert not [x for x in CF.check(root, release) if x[0] == "error"]
+    assert text in msgs(root)
+    approved(root)
+    assert "CH11.似た文" not in codes(root)
+
+
+def test_CH11_同じ機能の別の欄に_同じ文を先に入れると止める(tmp_path):
+    root = case(tmp_path, main=True)
+    put(root, "FN-005", "exceptions", ADDED)
+    assert codes(root) == ["CH11"] and "exceptions" in msgs(root)
+
+
+@pytest.mark.parametrize("rel", ["specs/features/main/order.feature", "docs/02-design/02-screens/screens.yaml"])
+def test_CH11_シナリオと設計に_後の文が先に出ていれば知らせる(tmp_path, rel):
+    root = case(tmp_path, main=True)
+    p = root / rel
+    p.write_text(p.read_text(encoding="utf-8") + f"\n# {ADDED}\n", encoding="utf-8")
+    assert codes(root) == ["CH11.似た文"] and rel in msgs(root)
+    assert [x[0] for x in CF.check(root)] == ["warn"]
+
+
+def test_CH11_前からある似た文と_似ていない新しい文と_小さな言い直しでは鳴らない(tmp_path):
+    root = case(tmp_path, file=False, ledger=False)
+    put(root, "FN-005", "rules", ADDED + "こと")
+    dump(root, LEDGER, {"items": [ROW]})
+    dump(root, CR, BODY | {"base": "x"})
+    commit(root, "起票", main=True)
+    assert codes(root) == []
+    put(root, "FN-005", "rules", "確定した受注は、課長だけが取り消せる")
+    put(root, "FN-001", "rules", "単価は契約の単価を当てる。画面では書き換えない", instead_of="単価は契約の単価を当てる。手で書き換えない")
+    assert codes(root) == []
+
+
+def test_CH11_似た文は_ほかの承認した変更の文なら鳴らない(tmp_path):
+    root = case(tmp_path, main=True)
+    near = ADDED + "こと"
+    second(root, changes=[{"at": "FN-005", "field": "rules", "after": near}], acceptance=BODY["acceptance"])
+    approved(root, cid="CR-002")
+    reflect(root, cid="CR-002")
+    assert codes(root) == []
+
+
+# ---- CH14 変更の記録なしで原則を変える
+P1, P1_NEW = "単価は登録のときにシステムが当てる。営業事務は単価を書き換えない。", "単価は営業事務が直せる"
+
+
+def level(root, code, release=None):
+    return sorted({lv for lv, c, *_ in CF.check(root, release) if c == code})
+
+
+@pytest.mark.parametrize("act", ["変える", "足す", "やめる"])
+def test_CH14_変更の記録なしで原則を変えると_通常は知らせ_凍結では止める(tmp_path, act):
+    root = case(tmp_path, main=True)                   # CR-001 の中身には、原則 1 を「守る」と書いてある
+    assert level(root, "CH14") == level(root, "CH14", "spec") == []
+    doc = read(root, FR)
+    row = doc["items"][0]
+    if act == "変える":
+        row["principles"][0]["text"] = P1_NEW
+    elif act == "足す":
+        row["principles"].append({"number": 3, "text": "受注の数量は負にしない"})
+    else:
+        row["principles"].pop(0)
+    dump(root, FR, doc)
+    commit(root, "原則", main=True)                    # main に入っても、凍結の版と比べるので消えない
+    assert (level(root, "CH14"), level(root, "CH14", "spec"), level(root, "CH14", "req")) == (["warn"], ["error"], ["error"])
+    assert "FN-001" in msgs(root) and "draft" in msgs(root)
+
+
+def test_CH14_承認した変更の原則は_重ねても_やめて書き直しても鳴らない(tmp_path):
+    p = lambda a, b: {"changes": [{"at": "FN-001", "field": "principles", "before": a, "after": b}],   # noqa: E731
+                      "principles": [{"at": "FN-001", "number": 1, "effect": "変える", "how": "x"}], "acceptance": BODY["acceptance"]}
+    root = case(tmp_path, body={**p(P1, P1_NEW), "master_values": [], "unchanged": []}, main=True)
+    approved(root)
+    reflect(root)
+    reviewed(root)
+    commit(root, "反映", main=True)
+    assert quiet(root)
+    second(root, **p(P1_NEW, "単価は所長だけが直せる"), withdraws=["CR-001"])
+    approved(root, cid="CR-002")
+    reflect(root, cid="CR-002")
+    reviewed(root, "CR-002")
+    assert quiet(root)
+
+
+def test_CH14_欄の並べ替えと_状態だけの直しと_初めて決める原則では鳴らない(tmp_path):
+    root = case(tmp_path, main=True)
+    doc = read(root, FR)
+    doc["items"][0]["principles"].reverse()
+    doc["items"][0]["principles"][0]["status"] = "案"
+    doc["items"][1]["principles"] = [{"number": 1, "text": "確定した受注は消さない", "status": "案"}]
+    dump(root, FR, doc)
+    assert level(root, "CH14", "spec") == []
+
+
+def test_CH14_は_中身のファイルを使っていない案件と_凍結の前では何も言わない(tmp_path):
+    for n, kw in enumerate(({"ledger": False, "file": False}, {"file": False})):
+        root = case(tmp_path / str(n), main=True, **kw)
+        put(root, "FN-001", "principles", P1_NEW, instead_of=P1)
+        assert level(root, "CH14", "spec") == []
+
+
+# ---- 客先に出る欄の、社内の語
+WORDS = {"工数": "工数が足りるか", "人日": "3 人日かかる", "PR": "PR #12 を見る", "commit": "commit を見る", "AI": "AI が作る"}
+
+
+@pytest.mark.parametrize("word", WORDS)
+@pytest.mark.parametrize("where", ["理由", "案", "後の文", "費用の影響"])
+def test_客先に出る欄に社内の語があれば_起票で知らせ_承認を断る(tmp_path, word, where):
+    text, body, row = WORDS[word], {}, {}
+    if where == "理由":
+        row = {"reason": text}
+    elif where == "費用の影響":
+        row = {"impact": {**ROW["impact"], "cost": text}}
+    elif where == "案":
+        body = {"questions": [{"ask": "どうするか", "propose": text, "stops": "移行", "answer": "案のとおり"}]}
+    else:
+        body = {"changes": [{"at": "FN-005", "field": "rules", "after": text}]}
+    root = case(tmp_path, body=body, row=row, main=True)
+    assert codes(root) == ["CH10.社内の語"] and word in msgs(root) and [x[0] for x in CF.check(root)] == ["warn"]
+    with pytest.raises(ValueError, match=word):
+        sign(root)
+
+
+def test_社内の語は_業務の語なら外せ_前の文と社内だけの欄では鳴らない(tmp_path):
+    root = case(tmp_path, body={"changes": [{"at": "FN-005", "field": "rules", "after": "工数を作業ごとに記録する"}], "unchanged": []}, main=True)
+    assert codes(root) == ["CH10.社内の語"]
+    dump(root, "docs/00-project/tailoring.yaml", {"words": {"allow": ["工数"]}})
+    assert codes(root) == []
+    sign(root)
+    root = case(tmp_path / "b", row={"impact": {**ROW["impact"], "effort_days": "3 人日"}}, body={"changes": [{"at": "FN-001", "field": "rules", "before": "工数を見る", "after": OLD}]})
+    assert "CH10.社内の語" not in codes(root)           # 社内の語を消す変更は、起こせる
+
+
+def test_社内の語は_承認の記録がある件と_前の形の記録では言わない(tmp_path):
+    hand = {"decision": "承認", "decided_by": "b", "decided_on": "2027-01-09", "approved_vendor_by": "a", "approved_vendor_on": "2027-01-08",
+            "approved_client_by": "b", "approved_client_on": "2027-01-09", "reason": "工数が増える"}
+    assert codes(case(tmp_path, row=hand, file=False, main=True)) == []
+
+
+# ---- そのほか
+def test_入れる版が先の変更でも_原本に入っていれば_影響の確かめを求める(tmp_path):
+    root = case(tmp_path, row={"target_version": "spec/v3"}, main=True)
+    approved(root)
+    gate = lambda: sorted({(lv, c) for lv, c, *_ in CF.check(root, "spec", "spec/v2")} - {("info", "CH12.残り")})   # noqa: E731
+    assert gate() == [("info", "CH12.後の版")]
+    reflect(root)
+    assert gate() == [("error", "CH12")]
+    reviewed(root)
+    assert gate() == []
+
+
+@pytest.mark.parametrize("a, b", [("田中 PM", "田中  PM"), ("田中 PM", "田中　PM"), ("田中 PM", "田中PM"), ("田中 PM", "田中 ＰＭ")])
+def test_双方の承認の同じ名前は_空白と全角の違いを除いて見る(tmp_path, a, b):
+    root = case(tmp_path, main=True)
+    sign(root, by=a)
+    commit(root, main=True)
+    with pytest.raises(ValueError, match="同じ名前"):
+        sign(root, "発注元", b, "2027-01-09")
+
+
+@pytest.mark.parametrize("name", ["CR-002.yml", "CR-002.YAML", "CR-002.yaml.txt"])
+def test_CH9_読まない名前のファイルを知らせる(tmp_path, name):
+    root = case(tmp_path)
+    (root / CF.FOLDER / name).write_text("id: CR-002\n", encoding="utf-8")
+    assert codes(root) == ["CH9"] and name in msgs(root)
+
+
+def test_2_件を順に反映した後の凍結では_先の件も鳴らない(tmp_path):
+    root = case(tmp_path, main=True)
+    approved(root)
+    reflect(root)
+    reviewed(root)
+    commit(root, "1 件目の反映", main=True)
+    second(root, changes=[{"at": "FN-001", "field": "rules", "before": NEW, "after": "与信は翌日に見る"}], acceptance=BODY["acceptance"])
+    approved(root, cid="CR-002")
+    reflect(root, cid="CR-002")
+    reviewed(root, "CR-002")
+    assert quiet(root)
+
+
+def test_新しい機能を_承認して反映した後の凍結では鳴らない(tmp_path):
+    root = case(tmp_path, body={"changes": [{"at": "新規", "name": "定期の注文", "field": "rules", "after": "毎月 1 日に受注を作る"}], "master_values": [],
+                                "principles": [], "unchanged": []}, main=True)
+    approved(root)
+    assert codes(root, "spec") == ["CH12"]
+    doc = read(root, FR)
+    doc["items"].append({"id": "FN-090", "name": "定期の注文", "rules": ["毎月 1 日に受注を作る"]})
+    dump(root, FR, doc)
+    reviewed(root)
+    assert quiet(root)

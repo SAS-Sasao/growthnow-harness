@@ -3,9 +3,10 @@ import change_file as CF
 import change_log as CL
 import doc_layout as DL
 import function_anchor as FA
+import pytest
 import visual_check as V
 from anchor_case import freeze
-from change_case import ADDED, BODY, LEDGER, NEW, OLD, ROW, approved, case, commit, dump, file_of, fixed, read, reflect, set_row, sign
+from change_case import ADDED, BODY, LEDGER, NEW, OLD, ROW, approved, case, commit, dump, file_of, fixed, read, reflect, second, set_row, sign
 from openpyxl import load_workbook
 from openpyxl.cell.rich_text import CellRichText
 from test_anchor_sheet import flat
@@ -36,7 +37,7 @@ def test_節の中身は_変更のファイルと原本から引く(tmp_path):
     got = rows(ws)
     assert got["なぜ変えるか"] == [[flat(ROW["reason"] + "。")]]
     assert got["決めてほしいこと"][0] == ["番号", "決めること", "開発側の案", "これで決まるもの"] and got["決めてほしいこと"][1][0] == "確認1"
-    assert got["決めてほしいこと"][1][2] == flat("取り出す時点のマスタの名前を入れる") + flat("決まったこと: 案のとおり")
+    assert got["決めてほしいこと"][1][2] == flat("取り出す時点のマスタの名前を入れる。") + flat("決まったこと: 案のとおり")
     assert got["機能の決まりの前と後"][1:] == [["変更1", "受注確定", "（無い。新しく足す）", ADDED], ["変更2", "受注登録", OLD, NEW]]
     assert [r[1:3] for r in got["残す値と今の値"][1:]] == [
         ["商品名", "残す（受注明細に）受注が確定した時点の値"], ["商品のメーカー名", "残さない。今のマスタの値を出す"], ["単価", "今も受注明細に残している。変えない"]]
@@ -95,6 +96,49 @@ def test_見た目の検査の指摘が_0_件(tmp_path):
     rep = V.Rep(p, tmp_path / "v")
     V.check_xlsx(p, rep)
     assert not [i for i in rep.issues if "中身" in i["where"]]
+
+
+@pytest.mark.parametrize("propose", ["今の上限のまま継続", "案 A を採用", "A 案", "移行は対象外", "運用で対応。", "次の版で入れるか？", "（別の件で決める）"])
+def test_案が漢字で終わっても_見た目の検査の指摘が_0_件(tmp_path, propose):
+    ask = lambda a: {"questions": [{"ask": "どうするか", "propose": propose, "stops": "移行の対応表", "answer": a}]}   # noqa: E731
+    for n, answer in enumerate(("案のとおり", "")):
+        p = built(case(tmp_path / str(n), body=ask(answer)))
+        rep = V.Rep(p, tmp_path / f"v{n}")
+        V.check_xlsx(p, rep)
+        assert not [i for i in rep.issues if "中身" in i["where"]]
+        text = flat(next(r for r in rows(load_workbook(p)["4-1.CR-001 の中身"])["決めてほしいこと"] if r[0] == "確認1")[2])
+        assert text.startswith(flat(propose)) and "。。" not in text and "？。" not in text and "）。" not in text
+
+
+def test_残している値の理由が漢字で終わって並んでも_見た目の検査の指摘が_0_件(tmp_path):
+    root = case(tmp_path)
+    p = root / "specs/design/main/entities/EN-001.yaml"
+    p.write_text(p.read_text(encoding="utf-8").replace("受注の日の単価を残す（後で単価が変わっても受注の金額は変えない）", "受注の日の単価を保存")
+                 + "  - {name: 数量, column: qty, type: integer, snapshot: 当時の数量を保存}\n", encoding="utf-8")
+    out = built(root)
+    rep = V.Rep(out, tmp_path / "v")
+    V.check_xlsx(out, rep)
+    assert not [i for i in rep.issues if "中身" in i["where"]]
+
+
+def summary(p):
+    return {r[0]: r[1:4] for r in load_workbook(p)["3.判断ごとのまとめ"].iter_rows(min_row=5, values_only=True) if r[0]}
+
+
+@pytest.mark.parametrize("both", [True, False])
+def test_やめた件は_承認と判断の前の件数と額に入れず_色も付けない(tmp_path, both):
+    root = case(tmp_path, row={"contract": "追加費用", "impact": {**ROW["impact"], "cost_effect": "有", "cost_amount": 300000}}, main=True)
+    approved(root) if both else (sign(root), commit(root, main=True))
+    was = summary(built(root))
+    assert "やめた" not in was and was["承認" if both else "判断の前"] == (1, 1, 300)
+    second(root, withdraws=["CR-001"])
+    assert "やめた" not in summary(built(root))             # やめる件の承認の前
+    approved(root, cid="CR-002")
+    p = built(root)
+    assert summary(p) == {"承認": (1, 0, 0), "却下": (0, 0, 0), "保留": (0, 0, 0), "判断の前": (0, 0, 0), "やめた": (1, 1, 300)}
+    for name in ("1.変更の一覧", "2.影響と承認"):
+        cells = {r[0].value: r[0].fill.fgColor.rgb for r in load_workbook(p)[name].iter_rows(min_row=5) if r[0].value}
+        assert cells["CR-001"] == cells["CR-002"]
 
 
 def test_中身のシートを足しても_台帳の前の_3_枚は変わらない(tmp_path):

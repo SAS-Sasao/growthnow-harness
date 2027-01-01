@@ -130,6 +130,31 @@ def commit(root, msg="作業", main=False):
         to_main(root)
 
 
+def bot_commit(root, msg="承認の記録"):
+    """承認の workflow と同じ名前で commit する。"""
+    git(root, "add", "-A")
+    git(root, "-c", "user.name=github-actions[bot]", "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com", "commit", "-q", "-m", msg)
+
+
+def second(root, cid="CR-002", main=True, row=None, **body):
+    """2 件目からの変更。台帳の 1 行と中身のファイルを足す。渡さない節は書かない。"""
+    doc = read(root, LEDGER)
+    doc["items"].append({**ROW, "id": cid, "title": "別の変更", **(row or {})})
+    dump(root, LEDGER, doc)
+    dump(root, file_of(cid), {"id": cid, "base": git(root, "rev-parse", "--short", "HEAD"), **body})
+    commit(root, f"{cid} の起票", main=main)
+
+
+def put(root, fid, field, text, instead_of=None):
+    """要件の原本を、変更の記録を通さずに直す。instead_of の文があれば置き換え、無ければ欄の終わりに足す。"""
+    doc = read(root, FR)
+    row = next(r for r in doc["items"] if r["id"] == fid)
+    have = row.get(field) or []
+    swap = lambda x: {**x, "text": text} if isinstance(x, dict) else text   # noqa: E731
+    row[field] = [swap(x) if (x["text"] if isinstance(x, dict) else x) == instead_of else x for x in have] if instead_of else [*have, text]
+    dump(root, FR, doc)
+
+
 def set_row(root, cid="CR-001", **fields):
     """台帳の 1 行を、手で書き換える。impact は渡した欄だけを替える。"""
     doc = read(root, LEDGER)

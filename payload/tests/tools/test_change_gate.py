@@ -10,7 +10,8 @@ import phase_close as PC
 import pytest
 import spec_check
 import yaml
-from change_case import CR, LEDGER, ROW, approved, case, commit, dump, on_github, read, reflect, reviewed, set_row, sign
+from anchor_case import git
+from change_case import CR, LEDGER, ROW, approved, bot_commit, case, commit, dump, on_github, read, reflect, reviewed, second, set_row, sign
 from test_guard_holes import HUMAN, run
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -68,8 +69,8 @@ def test_承認の_workflow_は_main_の台帳と中身を読む():
     assert not [s for s in steps if "git checkout" in s.get("run", "") or "git pull" in s.get("run", "")]
 
 
-def test_承認の_workflow_は_同じ番号の承認の依頼が開いている間は_理由を出して断る(tmp_path):
-    """workflow の「開いている依頼を見る」の段を、gh の代わりを置いて走らせる。"""
+def test_承認の_workflow_は_承認の依頼が開いている間は_番号が違っても理由を出して断る(tmp_path):
+    """workflow の「開いている依頼を見る」の段を、gh の代わりを置いて走らせる。番号が違っても、台帳の Excel が衝突するので 1 本ずつにする。"""
     import os
     _, _, steps = flow()
     step = next(s for s in steps if "pr list" in s.get("run", ""))
@@ -80,9 +81,10 @@ def test_承認の_workflow_は_同じ番号の承認の依頼が開いている
     fake.chmod(0o755)
     go = lambda heads: subprocess.run(["bash", "-c", step["run"]], capture_output=True, text=True, env={   # noqa: E731
         **os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "CR": "CR-001", "OPEN": heads, "GH_TOKEN": "x"})
-    r = go("feat/x change-approve/CR-001-77")
-    assert r.returncode == 1 and "先に main に入れる" in r.stdout + r.stderr
-    assert go("feat/x change-approve/CR-0012-77 change-approve/CR-002-1").returncode == 0
+    for heads in ("feat/x change-approve/CR-001-77", "feat/x change-approve/CR-002-1"):
+        r = go(heads)
+        assert r.returncode == 1 and "先に main に入れる" in r.stdout + r.stderr and heads.split()[1] in r.stdout + r.stderr
+    assert go("feat/x fix/change-approve/CR-001-77 change-approve-doc").returncode == 0
     assert go("").returncode == 0
 
 
@@ -103,6 +105,10 @@ APPROVE = [
     "uv run python -c \"import sys;sys.path.insert(0,'tools');import change_file as C;C.approve('.','CR-001','発注元','x','2027-01-08')\"",
     "python3 - <<'E'\nfrom change_file import approve\napprove('.', 'CR-001', '発注元', 'x', '2027-01-08')\nE",
     "sed -i 's/approved_client_by: .*/approved_client_by: x/' docs/00-project/changes.yaml",
+    "uv run python tools/change_log.py --root . approve CR-001 --side 受託側", "cd tools && python change_log.py approve CR-001",
+    "bash -c 'uv run python tools/change_log.py approve CR-001 --side 受託側'", "git add -A && gh workflow run change-approve",
+    "git commit -m x && uv run python tools/change_log.py approve CR-001", "gh api -X PUT repos/o/r/actions/workflows/change-approve.yml/enable",
+    "git commit -m \"$(gh workflow run change-approve)\"", "grep -q x y; gh workflow run 変更の承認",
     "python3 -c \"p='docs/00-project/changes.yaml';t=open(p).read();open(p,'w').write(t.replace('approved_client_by: \\'\\'','approved_client_by: x'))\"",
 ]
 UNREADABLE = ["gh workflow run 12345678 -f cr=CR-001", 'gh workflow run "$NAME"', "gh workflow run $(cat name)", "gh workflow run",
@@ -133,7 +139,12 @@ def test_公開してよい案件でも_承認の起動と_名前の読めない
 @pytest.mark.parametrize("cmd", ["gh workflow run deploy.yml -f target=poc", "gh workflow run ci", "gh workflow view 変更の承認", "gh workflow list",
                                  "gh run list --workflow change-approve.yml", "grep approved_client_by docs/00-project/changes.yaml",
                                  "uv run python tools/change_log.py check", "uv run python tools/change_log.py draft --cr CR-001 --at FN-001:rules",
-                                 "uv run python tools/change_log.py reviewed CR-001 --by 設計の担当", "uv run python tools/change_log.py show CR-001"])
+                                 "uv run python tools/change_log.py reviewed CR-001 --by 設計の担当", "uv run python tools/change_log.py show CR-001",
+                                 "cat .github/workflows/change-approve.yml", "git add .github/workflows/change-approve.yml",
+                                 "git diff main -- .github/workflows/change-approve.yml", "git log --oneline -- .github/workflows/change-approve.yml",
+                                 'grep -rn "change_log.py approve" docs', 'git commit -m "docs: change_log.py approve の説明を直す"',
+                                 'git commit -m "docs: gh workflow run change-approve の手順と、change_file の approve() を直す"',
+                                 "gh api repos/o/r/actions/workflows/change-approve.yml/runs"])
 def test_承認でない口は_hook_で止まらない(poc, cmd):
     from test_local_only import bash
     assert bash(cmd, poc)[0] != "deny", cmd
@@ -179,7 +190,7 @@ BOT, BRANCH = "github-actions[bot]", "change-approve/CR-001-77"
 def test_承認の欄が変わる依頼は_承認の_workflow_の枝でなければ_CI_で止まる(tmp_path):
     root = case(tmp_path, main=True)
     sign(root)
-    commit(root, "承認")
+    bot_commit(root)
     wall = lambda head, author: REC.guard(root, "origin/main", head, author)   # noqa: E731
     assert wall(BRANCH, BOT) == []
     assert "枝" in " ".join(wall("feat/x", BOT)) and "出した人" in " ".join(wall(BRANCH, "someone"))
@@ -190,8 +201,75 @@ def test_承認の欄が変わる依頼は_承認の_workflow_の枝でなけれ
     root2 = case(tmp_path / "b", main=True)
     sign(root2)
     (root2 / "docs/00-project/decisions.yaml").write_text("items: []\n", encoding="utf-8")
-    commit(root2, "ほかのファイル")
-    assert "decisions.yaml" in " ".join(REC.guard(root2, "origin/main", BRANCH, BOT))
+    bot_commit(root2)
+    got = REC.guard(root2, "origin/main", BRANCH, BOT)
+    assert len(got) == 1 and "decisions.yaml" in got[0]
+
+
+@pytest.fixture
+def flowed(tmp_path):
+    """承認の workflow が受託側の承認を 1 つの commit で出した枝。"""
+    root = case(tmp_path, main=True)
+    sign(root)
+    bot_commit(root)
+    assert REC.guard(root, "origin/main", BRANCH, BOT) == []
+    return root
+
+
+def test_承認の枝に_もう一方の側の承認を手で足すと_CI_で止まる(flowed):
+    """workflow の commit の後に、別の commit で足しても、1 つの commit に混ぜても止まる。"""
+    set_row(flowed, approved_client_by="発注元の PM", approved_client_on="2027-01-09", approved_client_login="client-login")
+    commit(flowed, "手で足す")
+    got = " ".join(REC.guard(flowed, "origin/main", BRANCH, BOT))
+    assert "commit" in got and "片方の側" in got
+    git(flowed, "reset", "-q", "--soft", "origin/main")
+    bot_commit(flowed)                                  # 作者の名前まで合わせても、両方の側が変わっていれば止まる
+    got = REC.guard(flowed, "origin/main", BRANCH, BOT)
+    assert len(got) == 1 and "片方の側" in got[0]
+
+
+def test_承認の枝の_人の_commit_は_中身に関わらず_CI_で止まる(flowed):
+    set_row(flowed, approved_vendor_login="someone")
+    commit(flowed, "起動した人の名前を書き換える")
+    assert "commit" in " ".join(REC.guard(flowed, "origin/main", BRANCH, BOT))
+    git(flowed, "reset", "-q", "--soft", "origin/main")
+    commit(flowed, "人の名前の 1 つの commit")
+    got = REC.guard(flowed, "origin/main", BRANCH, BOT)
+    assert len(got) == 1 and "github-actions[bot]" in got[0]
+    git(flowed, "reset", "-q", "--soft", "origin/main")
+    assert "commit" in " ".join(REC.guard(flowed, "origin/main", BRANCH, BOT))      # まだ commit していない
+
+
+def test_承認の壁は_試しに合わせた_commit_でなく_依頼の枝の先端を見る(flowed):
+    """CI が取り出すのは、GitHub が main と試しに合わせた commit である。枝の先端を渡せば、正しい依頼は通る。"""
+    tip = git(flowed, "rev-parse", "HEAD")
+    git(flowed, "switch", "-q", "-c", "pr", "origin/main")
+    dump(flowed, "docs/00-project/decisions.yaml", {"items": []})
+    commit(flowed, "main が先に進んだ", main=True)
+    git(flowed, "merge", "-q", "--no-ff", "-m", "試しに合わせた物", tip)
+    assert REC.guard(flowed, "origin/main", BRANCH, BOT, tip) == []
+    assert REC.guard(flowed, "origin/main", BRANCH, BOT, "0" * 40)                  # 先端が読めなければ止める
+
+
+def test_2_本目の承認と却下の依頼は_片方の側だけなので通る(tmp_path):
+    for n, verdict in enumerate(("承認", "却下")):
+        root = case(tmp_path / str(n), main=True)
+        sign(root)
+        commit(root, main=True)
+        sign(root, "発注元", "発注元の PM", "2027-01-09", verdict=verdict)
+        bot_commit(root)
+        assert REC.guard(root, "origin/main", BRANCH, BOT) == []
+
+
+def test_承認の枝で_前からある記録を書き換えると_CI_で止まる(tmp_path):
+    """発注元の承認の依頼に、main にある受託側の記録の書き換えを混ぜる。"""
+    root = case(tmp_path, main=True)
+    sign(root)
+    commit(root, main=True)
+    sign(root, "発注元", "発注元の PM", "2027-01-09")
+    set_row(root, approved_commit="0000000")
+    bot_commit(root)
+    assert "前からある記録" in " ".join(REC.guard(root, "origin/main", BRANCH, BOT))
 
 
 def test_承認の壁は_台帳を使わない案件と_承認の欄に触れない依頼では何も言わない(tmp_path):
@@ -206,11 +284,14 @@ def test_承認の壁の口は_CI_の検査から毎回動く(tmp_path):
     steps = yaml.safe_load((ROOT / ".github/workflows/spec-check.yml").read_text(encoding="utf-8"))["jobs"]["spec-check"]["steps"]
     step = next(s for s in steps if "change_log.py guard" in s.get("run", ""))
     assert "${{" not in step["run"] and step["env"]["AUTHOR"] == "${{ github.event.pull_request.user.login }}" and "if" not in step
+    assert step["env"]["SHA"] == "${{ github.event.pull_request.head.sha }}" and '--sha "$SHA"' in step["run"]
     root = case(tmp_path, main=True)
     sign(root)
+    bot_commit(root)
     r = cli(root, "guard", "--base", "origin/main", "--head", "feat/x", "--author", "someone")
     assert r.returncode == 1 and "変更の承認" in r.stdout
-    assert cli(root, "guard", "--base", "origin/main", "--head", BRANCH, "--author", BOT).returncode == 0
+    assert cli(root, "guard", "--base", "origin/main", "--head", BRANCH, "--author", BOT, "--sha", "HEAD").returncode == 0
+    assert cli(root, "guard", "--base", "origin/main", "--head", BRANCH, "--author", BOT, "--sha", "HEAD~1").returncode == 1
 
 
 def test_台帳と変更のファイルは_人の承認が要る置き場所にある():
@@ -249,7 +330,7 @@ def test_台帳の検査は_spec_check_からも動き_ファイルの検査と�
 @pytest.mark.listing
 def test_検査の記号は_重さの表に全部ある():
     levels = yaml.safe_load((ROOT / "templates/standards/check-levels.yaml").read_text(encoding="utf-8"))["levels"]
-    assert {f"CH{i}" for i in range(1, 14)} | {"CH10.書きかけ", "CH10.受け入れ", "CH13.記録"} <= set(levels)
+    assert {f"CH{i}" for i in range(1, 15)} | {"CH10.書きかけ", "CH10.受け入れ", "CH10.重なり", "CH10.社内の語", "CH11.似た文", "CH13.記録"} <= set(levels)
 
 
 def test_CH6_は_中身のファイルがある件ではエラー_前の形の記録では警告(tmp_path):
@@ -270,7 +351,8 @@ def test_前の形の記録の書き誤りは_承認の検査を増やした後�
 def test_手引きと手順に_承認の順と_枝の保護の条件がある():
     skill = (ROOT / ".claude/skills/design-team/SKILL.md").read_text(encoding="utf-8")
     assert "1 本目を main に入れてから、2 本目" in skill and "change_log.py reviewed" in skill and "withdraws" in skill
+    assert "番号が違っても" in skill and "コードは見ない" in skill and "先の件" in skill
     guide = ROOT.parent / "docs/guide-design.md"
     if guide.exists():       # 案件には無い
         text = guide.read_text(encoding="utf-8")
-        assert "1 本目を main に入れてから、2 本目" in text and "コードオーナー" in text
+        assert "1 本目を main に入れてから、2 本目" in text and "コードオーナー" in text and "番号が違っても" in text and "同じ文を直す" in text

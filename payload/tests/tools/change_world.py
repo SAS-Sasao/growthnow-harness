@@ -231,11 +231,11 @@ class Story:
 
     def merge(self, src, fn):
         """反映の変更が main に入った。文が変わった升に触る効く件は、反映した件になる。"""
-        self.entered |= {(k["id"], cell) for k in self.asked() for cell in k["lines"] if self.moved(cell, src, fn)}
         # 消す件は、差し引き 0 で残っていた前の文が、後の依頼で無くなったときに入る
         rows = lambda x, at: {x[c] for c, y in self.cells.items() if y == at}   # noqa: E731
-        self.entered |= {(k["id"], c) for k in self.asked() for c, (a, b) in k["lines"].items()
-                         if b is None and c != "機能" and a in rows(self.src, self.cells[c]) - rows(src, self.cells[c])}
+        gone = {c for k in self.asked() for c, (a, b) in k["lines"].items()
+                if b is None and c != "機能" and a in rows(self.src, self.cells[c]) - rows(src, self.cells[c])}
+        self.entered |= {(k["id"], cell) for k in self.asked() for cell in k["lines"] if cell in gone or self.moved(cell, src, fn)}
         self.src, self.fn = dict(src), fn
         self.commit()
 

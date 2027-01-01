@@ -900,7 +900,7 @@ def _with_arrivals(m: dict, stages: list[list[str]], i: int, sh: dict, W: float,
     while True:
         got, said, done = sh, src[:1], []
         if lead != said:
-            wider = _stage(m, stages, i, W, H, lead_src=lead)
+            wider = _stage(m, stages, i, W, H, (), lead)
             if wider:
                 got, said = wider, lead
         if come:

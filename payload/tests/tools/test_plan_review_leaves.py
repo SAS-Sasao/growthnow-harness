@@ -321,3 +321,158 @@ def test_千円に満たない金額の動きは_千円の数と言葉で出し_
     (row,) = PV.diff_of(one, "2")[OTHER]
     assert row[0].startswith("工程「") and row[0].endswith("」の金額") and row[1] == row[2] and re.fullmatch(r"[\d,]+（千円）", row[1]) and row[3] == "千円に満たない差"
     assert [p for p, _ in PV.unexplained(one, "2")[0]] == ["費用"] and PV.unsorted(one, "2") == []
+
+
+# ---------------------------------------------------------------- 大日程のフェーズの番号（フェーズ完了は番号でフェーズを引く）
+def more(how, number):
+    """「設計」を 2 つに分けるか、フェーズを 1 つ足す。新しいフェーズの番号は number。"""
+    def go(p):
+        ph, s = p["master_schedule"]["phases"], p["schedule"]
+        row = next(x for x in s if x["wbs"] == "3")
+        if how == "分ける":
+            ph[1].update(uid=PV.U.NEW_PHASE, id="PH-31", name="基本設計")
+            row["task"] = "基本設計"
+        ph.insert(2, {**ph[1], "uid": PV.U.NEW_PHASE, "id": number, "name": "詳細設計", "wbs": ["31"], "gate": ""})
+        s.append({**row, "wbs": "31", "task": "詳細設計"})
+    return go
+
+
+def other_number(root):
+    return C.read(root, C.PLAN)["master_schedule"]["phases"][2]["id"]
+
+
+@pytest.mark.parametrize("how", ["分ける", "足す"])
+@pytest.mark.parametrize("bad", ["無い", "重なる"])
+def test_14_H1_フェーズの番号が無いか重なれば_検査で止め_案も承認も断る(one, how, bad, capsys):   # noqa: F811
+    number = "" if bad == "無い" else other_number(one)
+    before = C.read(one, C.PLAN)
+    edit(one, C.PLAN, more(how, number))
+    (said,) = [m for lv, c, m in PV.check(one, D(ON)) if (lv, c) == ("error", "PV14") and "番号（id）" in m]
+    assert "詳細設計" in said and (not number or number in said)
+    capsys.readouterr()
+    assert PV.propose(one, trigger="変更", reason="x", today=D(ON)) == 1 and "番号（id）" in capsys.readouterr().out
+    C.write(one, C.PLAN, before)
+    edit(one, C.PLAN, more(how, "PH-32"))
+    propose(one)
+    reason(one)
+    edit(one, C.PLAN, lambda p: next(x for x in p["master_schedule"]["phases"] if x["name"] == "詳細設計").update(id=number))
+    capsys.readouterr()
+    assert not approve(one) and "番号（id）" in capsys.readouterr().out
+
+
+def test_14_H1_始めの計画でも_番号の無いフェーズがあれば案を作らない(tmp_path, capsys):
+    root = C.make(tmp_path, approved=False)
+    edit(root, C.PLAN, phase(1, id=""))
+    assert PV.propose(root, trigger="契約", reason="始めの計画", today=D(ON)) == 1 and "番号（id）" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("how", ["分ける", "足す"])
+def test_14_H1_番号が正しければ鳴らず_増えたフェーズの行に番号と始めの月が出る(one, how):   # noqa: F811
+    edit(one, C.PLAN, more(how, "PH-32"))
+    edit(one, C.PLAN, lambda p: p["master_schedule"]["phases"][2].update(start="2027-12"))
+    assert not [m for _, c, m in PV.check(one, D(ON)) if c == "PV14"]
+    propose(one)
+    (row,) = [x for x in PV.diff_of(one, "2")["日程"] if x[0] == "増えたフェーズ（詳細設計）"]
+    assert "PH-32" in row[3] and "2027-12" in row[3]
+
+
+def test_足したチームの_人を出す側が出る(one):   # noqa: F811
+    edit(one, C.PLAN, lambda p: p["staffing"].append({"team": "教育", "count": 1, "side": "発注元"}))
+    propose(one)
+    (row,) = PV.diff_of(one, "2")[OTHER]
+    assert "教育" in row[0] and "側" in row[0] and row[1:3] == ["（無い）", "発注元"]
+
+
+# ---------------------------------------------------------------- 行が「見せた」と数えてよいのは、字で出した値だけ
+ODD = "知らない値"
+
+
+def rows_in(doc):
+    """写しの、物ごとの行 [(項目, 行を返す関数)]。"""
+    for top, v in doc.items():
+        if isinstance(v, list) and v and isinstance(v[0], dict):
+            yield top, lambda d, top=top: d[top][0]
+    uid = next(u for u, v in doc["works"].items() if len(v[3]) == 2)
+    yield "works", lambda d: d["works"][uid]
+
+
+def odd_ones(top):
+    """道具の知らない値の足し方。作業の行は並びなので、行・名前の並び・手順の 3 か所。"""
+    if top != "works":
+        return {"行": lambda row: row.update(atarashii=ODD)}
+    return {"行": lambda row: row.append(ODD), "名前の並び": lambda row: row[2].append(ODD), "手順": lambda row: row[3][0].append(ODD)}
+
+
+def along(doc, top, row):
+    """一緒に起きる、ほかの変更 {呼び名: 写しを直す関数}。同じ行の欄を 1 つずつ・行ごと新しくなる・同じ項目のほかの行が消える。"""
+    out = {"無し": lambda d: None}
+    if top == "works":
+        out |= {f"名前 {i}": lambda d, i=i: row(d)[2].__setitem__(i, "別の名前") for i in range(4)}
+        out |= {f"手順の欄 {i}": lambda d, i=i: row(d)[3][0].__setitem__(i, "2029-01-09" if i else "別の手順") for i in range(3)}
+        out["別の行の領域"] = lambda d: next(v for v in d["works"].values() if v is not row(d))[2].__setitem__(0, "別の領域")
+        out["行ごと新しくなる"] = lambda d: d["works"].update({"w-00000abc": d["works"].pop(next(k for k, v in d["works"].items() if v is row(d)))})
+        return out
+    for k, v in row(doc).items():
+        new = v + 7 if isinstance(v, int) else "2029-01-09" if re.match(r"\d{4}-\d\d-", str(v)) else "2029-01" if re.match(r"\d{4}-\d\d$", str(v)) else {"uid": f"{top[0]}-00000abc"}.get(k, "別の値")
+        out[f"欄 {k}"] = lambda d, k=k, new=new: row(d).__setitem__(k, new)
+    if len(doc[top]) > 1:
+        out["ほかの行が消える"] = lambda d: d[top].pop()
+    return out
+
+
+def claims(root):
+    """差の行が「見せた」と数えた値のうち、行の字に無い物。"""
+    a, b, names, *_ = PV._two(root, "2")
+    leaves, called = PV._leaves(a, b, names)
+    homes = {**PV._names_by(a), **PV._names_by(b)}
+    look = {("cost", "amount"): lambda v: PV._yen(int(v)), ("milestones", "gate"): PV._gate_text, ("phases", "gate"): PV._gate_text, ("works", "pid"): lambda v: homes.get(v, v)}
+    bad = []
+    for x in (x for rows in PV.diff_of(root, "2").values() for x in rows if isinstance(x, PV._Line)):
+        text = " ".join(x)
+        for c in x.covers:
+            for v in leaves.get(c, ()):
+                seen = PV.CLOSED.get(v, v) if c[0] == "closed" else look.get((c[0], c[-1]), str)(v)
+                if v and seen not in text:
+                    bad.append((c, v, text))
+    return bad
+
+
+@pytest.mark.parametrize("side", ["足された", "消えた"])
+def test_14_M1_道具の知らない値は_ほかの変更と重なっても_差に出るか承認を止める(full, side):
+    paths = [PV.copy_path(full, 1), PV.copy_path(full, 2)]
+    texts = [p.read_text(encoding="utf-8") for p in paths]
+    at_, n, lost, lies = paths[side == "足された"], 0, [], []
+    seen = set()
+    try:
+        whole = yaml.safe_load(texts[side == "足された"])
+        for top, row in rows_in(whole):
+            for how, put in odd_ones(top).items():
+                for beside, change in along(whole, top, row).items():
+                    doc = copy.deepcopy(whole)
+                    put(row(doc))
+                    change(doc)
+                    at_.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
+                    n += 1
+                    seen.add(top)
+                    if not any(ODD in cell for rows in PV.diff_of(full, "2").values() for x in rows for cell in x) and not PV.unsorted(full, "2"):
+                        lost.append((top, how, beside))
+                    lies += [(top, how, beside, x) for x in claims(full)]
+    finally:
+        for p, text in zip(paths, texts):
+            p.write_text(text, encoding="utf-8")
+    assert seen >= {"dates", "meetings", "risks", "works", "phases", "milestones", "staffing", "cost"} and n > 60
+    assert lost == [] and lies == [], (lost, lies[:5])
+
+
+# ---------------------------------------------------------------- 工数は、金額が一緒に動いても、社内の記録に理由を求める
+def test_14_M2_工数の合計が変われば_金額が一緒に動いていても_社内の理由を求める(one, capsys):   # noqa: F811
+    def half(e):
+        e["method"].update(day_rate=e["method"]["day_rate"] * 2)
+        for x in e["items"]:
+            x["effort_days"] /= 2
+        e["items"][1]["effort_days"] += 0.5
+    edit(one, C.EST, half)
+    propose(one)
+    capsys.readouterr()
+    assert not approve(one) and "工数の合計" in capsys.readouterr().out
+    assert reason(one, "手間の見込みを直した") == 1 and approve(one) and not any("工数" in x or "手間の見込み" in x for x in sheet(one))

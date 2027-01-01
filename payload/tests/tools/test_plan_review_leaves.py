@@ -52,6 +52,13 @@ def at(v, path):
     return v
 
 
+def fixed(doc, path):
+    """形の決まった行の欄か（写しを取る道具が必ず書くので、欄ごと消えた形や入れ替わった形は無い）: 並びの中の行が持つ欄と、作業の行 [フェーズ, 名前, 名前の並び, 手順の並び] の中。"""
+    if path[0] == "works":
+        return len(path) not in (1, 2) and not (len(path) == 4 and path[2] == 3)
+    return len(path) > 1 and isinstance(at(doc, path[:-1]), dict) and isinstance(at(doc, path[:-2]), list)
+
+
 def changes(doc):
     """(場所, 何をしたか, 変えた写し)。消す・別の値にする・空にする・先の日と前の日にする・並びを移す・1 つ足す。"""
     for path, v in leaves(doc):
@@ -62,8 +69,9 @@ def changes(doc):
             new = copy.deepcopy(doc)
             f(at(new, path[:-1]), path[-1])
             return new
-        yield path, "消す", made(lambda box, k: box.pop(k))
-        if isinstance(v, list) and len(v) > 1:
+        if not fixed(doc, path):
+            yield path, "消す", made(lambda box, k: box.pop(k))
+        if isinstance(v, list) and len(v) > 1 and not fixed(doc, (*path, 0)):
             yield path, "並びを移す", made(lambda box, k: box.__setitem__(k, box[k][::-1]))
         if isinstance(v, (int, float)) and not isinstance(v, bool):
             for n in (v + 1, v / 2):
@@ -73,7 +81,7 @@ def changes(doc):
                 if x != v:
                     yield path, x, made(lambda box, k, x=x: box.__setitem__(k, x))
         elif isinstance(v, dict):
-            yield path, "知らない項目を足す", made(lambda box, k: box[k].update(atarashii="足した値"))
+            yield path, "知らない項目を足す", made(lambda box, k: box[k].update(atarashii="足した値" if isinstance(box, list) else copy.deepcopy([*box[k].values()][-1])))
     yield (), "知らない項目を足す", {**doc, "atarashii": [{"name": "甲", "ikura": 3}]}
 
 
@@ -84,7 +92,8 @@ def shown(root):
 def test_写しの値を_1_つずつ変えると_差のどこかに出るか_出さないと決めた一覧に入る(full):
     path = PV.copy_path(full, 2)
     text = path.read_text(encoding="utf-8")
-    doc, plain, silent, hidden, n = yaml.safe_load(text), shown(full), [], {}, 0
+    doc, plain, always, silent, hidden, n = yaml.safe_load(text), shown(full), PV.left_out(full, "2"), [], {}, 0
+    assert {x for _, x in always} == {"version", "taken_on"}                                 # 何も変えなければ、写しの番号と日だけが違う
     assert OTHER not in {k for k, v in PV.diff_of(full, "2").items() if v}
     assert all(doc.get(k) for k in doc), [k for k in doc if not doc.get(k)]                # 中身の無い項目があれば、見ていない値が残る
     try:
@@ -93,7 +102,7 @@ def test_写しの値を_1_つずつ変えると_差のどこかに出るか_出
             PV._load.cache_clear() if hasattr(PV._load, "cache_clear") else None
             n += 1
             assert PV.unsorted(full, "2") == [], (where, how)
-            why = PV.left_out(full, "2")
+            why = [x for x in PV.left_out(full, "2") if x not in always]
             if shown(full) == plain:
                 if not why:
                     silent.append((where, how))

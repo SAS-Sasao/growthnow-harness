@@ -159,6 +159,8 @@ TAG_ID = NOT_IN_METHOD + r"[A-Z]{2,3}-\d{2,3}"                                  
 CANDIDATE = r"C-[A-Z]{2,3}-\d{2,3}"                                                                # 採番前の問合せの候補
 CANDIDATE_LOOSE = r"C-[A-Z]{2,}-\d+"
 TEST_NAME_UT = r"(?<![A-Za-z])UT_?(\d+)"   # テストの関数の名前の中の UT 番号（test_UT_001_…。桁は決めない。input_1 は読まない）
+# コードの中の UT 番号（UT-001・UT_001・testUT001・ut_001。言語によらない。INPUT_12 と output_12 は読まない。tools/stacks）
+UT_IN_CODE = r"(?:(?<![A-Z0-9])UT[-_]?|(?<![A-Za-z0-9])ut[-_])(\d+)"
 
 # ---------------------------------------------------------------- 形の違う参照（spec_check の Y6）
 # 参照の項目の値が ID のつもりなのに形が違うと、どの検査も読まずに通る（SC-01a・SC01・SC－01・sc-01）

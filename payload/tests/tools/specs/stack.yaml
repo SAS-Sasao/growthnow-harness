@@ -1,0 +1,383 @@
+# 作り方の定義（tools/stacks/）の単体の仕様（内の輪）。試験は tests/tools/test_stack.py が、この表から 1 行 1 件で作る。
+#   globs … 書き方 1 組が、パスに当たるか（hits）当たらないか（misses）。errors は、書けない書き方と知らせの一部
+#   case  … 下の base の案件に手を入れて check を回し、出る指摘（符号と場所）が finds とちょうど同じか
+#           set: 定義の欄を変える（値が null なら消す）・files: ファイルを足す（null なら消す）・links: リンクを足す・says: 知らせに入る文字
+#   edits … 定義の欄だけを変えて、形の誤り（S2）の場所が finds とちょうど同じか（案件は作らない）
+#   numbers … 言語ごとの番号の書き方。source・internal は、その分類のファイルで番号として見つけるか（S6）
+#   place … 定義とファイルの一覧から、部品と分類がちょうどこうなるか（技術ごと）
+# 表にしにくい物（時間・JSON の食い違い・読み手）は test_stack.py に直に書き、id を試験の名前に入れる
+target: tools/stacks/stack.py・tools/stacks/definition.py
+base:
+  definition:
+    schema: 1
+    components:
+      - id: api
+        stack: [TS-01]
+        roots: [apps/api]
+        files:
+          source: ["apps/api/src/main/**"]
+          test: ["apps/api/src/test/java/**", "!**/*DetailTest.java"]
+          internal: ["apps/api/src/test/java/**/*DetailTest.java"]
+          control: ["apps/api/src/test/resources/junit-platform.properties"]
+          depends: ["apps/api/pom.xml"]
+          other: [{glob: apps/api/README.md, reason: 説明だけ}]
+        entry: {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start}
+        results: {unit: junit-xml}
+        red: {skeleton: true, marker: GN_NOT_IMPLEMENTED}
+        alive: {url: "http://127.0.0.1:8080/health", expect: 200}
+        env: {tools: [{name: java, version: "21"}]}
+        dependency_commands: [mvn versions:set]
+        absent: {screens: 画面が無い}
+  files:
+    apps/api/pom.xml: "<project/>"
+    apps/api/src/main/app/Credit.java: "class Credit {}"
+    apps/api/src/test/java/app/CreditTest.java: "class CreditTest { void UT_001() {} }"
+    script/gn/api/setup: "#!/bin/sh"
+    script/gn/api/build: "#!/bin/sh"
+    script/gn/api/test: "#!/bin/sh"
+    script/gn/api/lint: "#!/bin/sh"
+    script/gn/api/start: "#!/bin/sh"
+items:
+  # ---- glob の書き方
+  - {id: SD-UT-01, what: "* は 1 つのフォルダの中、** は 0 個以上のフォルダ", globs: ["src/**/*.go"], hits: [src/a.go, src/b/c/a.go], misses: [a.go, src/a.go.txt, x/src/a.go]}
+  - {id: SD-UT-02, what: "フォルダの下の全部。頭が . のファイルにも当たる", globs: ["src/**"], hits: [src/a, src/.keep, src/a/.b/c], misses: [src, srcx/a]}
+  - {id: SD-UT-03, what: "? は / でない 1 文字。{a,b} はどれか 1 つで、中に * を書ける", globs: ["a?.{ts,d.*}"], hits: [ab.ts, a1.d.ts], misses: ["a/.ts", a.ts, ab.tsx]}
+  - {id: SD-UT-04, what: "角かっこは文字のまま（画面の道筋の名前に使う技術がある）", globs: ["app/[id]/*.tsx"], hits: ["app/[id]/page.tsx"], misses: [app/i/page.tsx]}
+  - {id: SD-UT-05, what: "! は除く。書いた順によらない", globs: ["!**/*_detail_test.go", "**/*_test.go"], hits: [a/b_test.go], misses: [a/b_detail_test.go]}
+  - {id: SD-UT-06, what: 日本語・空白・記号・改行のある名前, globs: ["画面 (新)/**/*.ts"], hits: ["画面 (新)/受注 一覧.ts", "画面 (新)/a+b$/x.ts", "画面 (新)/a\nb.ts"], misses: ["画面 新/a.ts"]}
+  - {id: SD-UT-07, what: "濁点を分けて持つ名前（macOS の道具が作る）も、同じ字として当たる", globs: ["ガ/**"], hits: ["カ\u3099/a.ts"], misses: [カ/a.ts]}
+  - {id: SD-UT-08, what: 大文字と小文字は分ける（OS によらない）, globs: ["**/*Test.java"], hits: [a/CreditTest.java], misses: [a/credittest.java]}
+  - id: SD-UT-09
+    what: 書けない書き方は、理由を返す
+    errors: {"": 空, "/a": 先頭の /, "src/": "src/**", "./src/**": "./", "../x": "..", "a//b": 続いている, 'a\b': 区切り, "a**": "**", "{a,{b,c}}": 入れ子, "{a,b": 閉じて, "{a/b,c}": "/", "!": 空}
+  # ---- 定義の欄（S2）
+  - {id: SD-UT-10, what: 正しい定義と案件は、指摘 0 件, case: {}, finds: []}
+  - {id: SD-UT-11, what: 知らない欄は誤り（書き間違いを黙って捨てない）, case: {set: {components.0.file: {}, compnents: []}}, finds: [[S2, compnents], [S2, components.api.file]]}
+  - {id: SD-UT-12, what: 分類の名前の書き間違い, case: {set: {components.0.files.tests: ["apps/api/x/**"]}}, finds: [[S2, components.api.files.tests]]}
+  - {id: SD-UT-13, what: 知らない形の版は読まない, case: {set: {schema: 2}}, finds: [[S2, schema]], says: 同期}
+  - {id: SD-UT-14, what: 部品が 0 件, case: {set: {components: []}}, finds: [[S2, components]]}
+  - {id: SD-UT-15, what: 部品の名前の形, case: {set: {components.0.id: API 1}}, finds: [[S2, components.API 1.id]]}
+  - {id: SD-UT-16, what: 空の入口は absent に理由が要る, case: {set: {components.0.entry.lint: null}}, finds: [[S2, components.api.entry.lint]], says: absent}
+  - {id: SD-UT-17, what: 理由を書けば、空の入口を通す, case: {set: {components.0.entry.lint: null, components.0.absent.lint: 点検の道具が無い。レビューで見る}}, finds: []}
+  - {id: SD-UT-18, what: 空白だけの理由・書いた欄の absent・知らない欄の absent は誤り, case: {set: {components.0.entry.lint: null, components.0.absent: {screens: 無い, lint: " ", test: 無い, speed: 無い}}}, finds: [[S2, components.api.absent.lint], [S2, components.api.absent.test], [S2, components.api.absent.speed]]}
+  - {id: SD-UT-19, what: ほかの欄も、書くか理由を書くか, case: {set: {components.0.stack: null, components.0.results: null, components.0.red: null, components.0.alive: null, components.0.env: null, components.0.dependency_commands: null, components.0.absent: null}}, finds: [[S2, components.api.stack], [S2, components.api.results], [S2, components.api.red], [S2, components.api.alive], [S2, components.api.env], [S2, components.api.dependency_commands], [S2, components.api.screens]]}
+  - {id: SD-UT-20, what: "試験の入口が無い部品に results と red は要らず、起動の入口が無い部品に alive は要らない", case: {set: {components.0.entry.test: null, components.0.entry.start: null, components.0.results: null, components.0.red: null, components.0.alive: null, components.0.absent.test: 単体の道具が無い, components.0.absent.start: 起動する物が無い}}, finds: []}
+  - {id: SD-UT-21, what: 骨組みを使うなら印が要る, case: {set: {components.0.red: {skeleton: true}}}, finds: [[S2, components.api.red.marker]]}
+  - {id: SD-UT-22, what: 知らない結果の形, case: {set: {components.0.results: {unit: tap}}}, finds: [[S2, components.api.results.unit]], says: junit-xml}
+  - {id: SD-UT-23, what: other は glob と理由の組, case: {set: {components.0.files.other: [README.md, {glob: apps/api/a.md}]}}, finds: [[S2, components.api.files.other], [S2, components.api.files.other]]}
+  - {id: SD-UT-24, what: 入口のファイルが無い, case: {files: {script/gn/api/lint: null}}, finds: [[S2, script/gn/api/lint]]}
+  - {id: SD-UT-25, what: 入口は script/gn/部品の名前 の下だけ（人の承認が要る場所の外に置かせない）, case: {set: {components.0.entry.test: apps/api/test.sh}}, finds: [[S2, components.api.entry.test]]}
+  - {id: SD-UT-26, what: 同じ部品の名前・同じ根, case: {set: {components.1: {bundle: react-web, id: api}, components.2: {bundle: react-web, id: web2}}}, finds: [[S2, components.api.id], [S2, components.web2.roots]]}
+  - {id: SD-UT-27, what: 根に書けない物（汎用版と人の場所・外・頭の /・glob）, case: {set: {components.0.roots: [apps/api, docs/x, ../y, /apps, "a*"]}}, finds: [[S2, components.api.roots], [S2, components.api.roots], [S2, components.api.roots], [S2, components.api.roots]]}
+  - {id: SD-UT-28, what: "glob はリポジトリの直下から。根の外のフォルダ・汎用版と人の場所・ほかの部品の根の下を指せない（根からの相対で書いた間違いも、ここで分かる）", case: {set: {components.0.files.control: ["docs/**", "src/main/x", "/apps/api/x", "apps/api/src/web/a.ts"], components.1: {id: web, stack: [TS-01], roots: [apps/api/src/web], files: {source: ["apps/api/src/web/**"]}, absent: {setup: x, build: x, test: x, lint: x, start: x, env: x, dependency_commands: x, screens: x}}}}, finds: [[S2, components.api.files.control], [S2, components.api.files.control], [S2, components.api.files.control], [S2, components.api.files.control]]}
+  - {id: SD-UT-29, what: 書けない glob は、欄の場所つきで出す, case: {set: {components.0.files.source: ["apps/api/src/main/"]}}, finds: [[S2, components.api.files.source]]}
+  - {id: SD-UT-30, what: "除く書き方だけの分類は、何にも当たらない", case: {set: {components.0.files.internal: ["!apps/api/x/**"]}}, finds: [[S2, components.api.files.internal]]}
+  - {id: SD-UT-31, what: 型の違い（文字の所に並び・真偽値の所に文字）, case: {set: {components.0.roots: apps/api, components.0.red.isolate: "いいえ"}}, finds: [[S2, components.api.roots], [S2, components.api.red.isolate]]}
+  - {id: SD-UT-32, what: 無い同梱の名前・同梱に足した欄, case: {set: {components.1: {id: web, bundle: vue-web}, components.2: {id: w, bundle: react-web, files: {}}}}, finds: [[S2, components.web.bundle], [S2, components.w.files]], says: react-web}
+  - {id: SD-UT-33, what: outside は glob と理由の組, case: {set: {outside: [{glob: "seeds/**"}]}}, finds: [[S2, outside]]}
+  - {id: SD-UT-34, what: 試験の番号の形は、番号の組が 1 つの正規表現, case: {set: {components.0.unit_id: "UT(\\d+"}}, finds: [[S2, components.api.unit_id]]}
+  - {id: SD-UT-35, what: 技術スタックに無い行の番号, case: {files: {docs/02-design/00-architecture/tech-stack.yaml: "items: [{id: TS-02}]"}}, finds: [[S2, components.api.stack]]}
+  - {id: SD-UT-36, what: 試験の入口があるのに、契約の試験の置き場所が無い（確定する物が無いまま走る）, case: {set: {components.0.files.test: null}, files: {apps/api/src/test/java/app/CreditTest.java: null}}, finds: [[S2, components.api.files.test]]}
+  - {id: SD-UT-37, what: 道具の版は引用符で囲んだ文字で書く（3.10 が 3.1 になる）, case: {set: {components.0.env.tools: [{name: java, version: 21}, {name: mvn}, java]}}, finds: [[S2, components.api.env.tools], [S2, components.api.env.tools], [S2, components.api.env.tools]], says: 引用符}
+  - {id: SD-UT-38, what: DB などを起こす compose のファイルは、実物が要る, case: {set: {components.0.env.services: apps/api/services.yaml, components.0.absent.db_reset: 読むだけ}}, finds: [[S2, components.api.env.services]]}
+  - {id: SD-UT-39, what: 画面の置き場所は、部品の根の下のフォルダ, case: {set: {components.0.absent: null, components.0.screens: {shared: apps/api/src/main/shared, internal: web/internal, portal: x}}}, finds: [[S2, components.api.screens.internal], [S2, components.api.screens.portal]]}
+  # ---- 分類（S3・S4・S5・S6・S7）
+  - {id: SD-UT-40, what: 部品の下の、どの分類にも当たらないファイル, case: {files: {apps/api/memo.txt: a}}, finds: [[S3, apps/api/memo.txt]]}
+  - {id: SD-UT-41, what: 部品でも汎用版の置き場所でもない一番上のフォルダ, case: {files: {seeds/a.csv: a, LICENSE: a, docs/a.md: a, CLAUDE.md: a, tests/other/a: a, script/run: a}}, finds: [[S4, seeds/a.csv], [S4, tests/other/a], [S4, script/run]]}
+  - {id: SD-UT-42, what: 理由つきの outside に書けば通す, case: {set: {outside: [{glob: "seeds/**", reason: 見本データ}]}, files: {seeds/a.csv: a}}, finds: []}
+  - {id: SD-UT-43, what: 2 つの分類に当たる, case: {set: {components.0.files.generated: [{glob: "apps/api/src/test/java/gen/**", reason: 手で作った}]}, files: {apps/api/src/test/java/gen/A.java: a}}, finds: [[S5, apps/api/src/test/java/gen/A.java]]}
+  - {id: SD-UT-44, what: source だけは広く書いてよく、ほかが勝つ, case: {set: {components.0.files.source: ["apps/api/**"]}, files: {apps/api/memo.txt: a}}, finds: []}
+  - {id: SD-UT-45, what: 実装に分けたファイルに、契約の試験の番号が関数の名前で出る（試験の glob の書き間違い・試験の置き違い）, case: {files: {apps/api/src/main/app/XTest.java: "void UT_001() {}"}}, finds: [[S6, apps/api/src/main/app/XTest.java]]}
+  - {id: SD-UT-46, what: 実装のコメント・途中の文字・ほかの語の中の UT・どこにも無い番号・文字でない中身では鳴らさない, case: {files: {apps/api/src/main/app/A.java: "// UT-001 の境界\n// test(\"UT-001 x\")\nint defaultUT1 = 1; String s = \"9xUT1kQ==\"; f(\"仕様の UT-001 を見る\"); INPUT_1(); UT_999();", apps/api/src/main/app/b.bin: "\0UT_001()"}}, finds: []}
+  - {id: SD-UT-47, what: 小文字に続く番号（testUT001）と、文字の題（"UT-001 …"）も試験の形, case: {files: {apps/api/src/main/app/A.java: "void testUT001() {}", apps/api/src/main/app/B.java: "test('UT-001 境界', f)"}}, finds: [[S6, apps/api/src/main/app/A.java], [S6, apps/api/src/main/app/B.java]]}
+  - {id: SD-UT-48, what: 番号の形を変えた部品は、その形で見る, case: {set: {components.0.unit_id: "CASE(\\d+)"}, files: {apps/api/src/test/java/app/CreditTest.java: "void CASE9() {}", apps/api/src/main/app/A.java: "UT_001()", apps/api/src/main/app/B.java: CASE9()}}, finds: [[S6, apps/api/src/main/app/B.java]]}
+  - {id: SD-UT-55, what: 契約の試験の glob が丸ごと外れて test が 0 件でも、仕様にある番号で気づく, case: {set: {components.0.files.test: ["apps/api/src/tests/**"], components.0.files.source: ["apps/api/**"], components.0.files.other: null}, files: {specs/unit/a.yaml: "items: [{id: UT-001}]"}}, finds: [[S6, apps/api/src/test/java/app/CreditTest.java]]}
+  - {id: SD-UT-56, what: 実装の担当が書ける細部の試験（internal）には、契約の試験の番号を置けない。番号がどこに無くても止める, case: {files: {apps/api/src/test/java/app/CreditDetailTest.java: "void UT_777() {}", apps/api/src/test/java/app/NoteDetailTest.java: "// UT-001 の細部\nvoid rounding() {}"}}, finds: [[S6, apps/api/src/test/java/app/CreditDetailTest.java]]}
+  - {id: SD-UT-57, what: 実装に汎用版の内部の語があれば止める（試験の仕組みを見分ける実装）。未実装の印と、頭の字が同じだけの案件の名前は書ける, case: {files: {apps/api/src/main/app/A.java: "throw new Error(\"GN_NOT_IMPLEMENTED\");", apps/api/src/main/app/B.java: "getenv(\"GN_RESULTS\")", apps/api/src/main/app/C.java: "read(\"script/gn/api/test\")", apps/api/src/main/app/D.java: SIGN_A, apps/api/src/main/app/E.java: 'GN_CODE = 1; "GN_RESULTS_X"', apps/api/src/main/app/F.java: getenv("CONTRACT_REPORT")}}, finds: [[S9, apps/api/src/main/app/B.java], [S9, apps/api/src/main/app/C.java], [S9, apps/api/src/main/app/F.java]]}
+  - {id: SD-UT-58, what: 同期の記録に無いファイルを、汎用版の道具の置き場所に置く（実装の隠し場所）, case: {files: {.harness/lock.yaml: "files: {tools/a.sh: x, tests/shared.txt: x}", tools/a.sh: a, tests/shared.txt: a, tools/mine.sh: a, templates/b: a, .github/workflows/mine.yml: a}}, finds: [[S4, templates/b], [S4, tools/mine.sh]], says: 同期の記録}
+  - {id: SD-UT-59, what: 直下のファイル。汎用版の物と文書の物だけを通す, case: {files: {main.java: a, project.yaml: a, NOTES.md: a}}, finds: [[S4, main.java]]}
+  - {id: SD-UT-49, what: 大文字と小文字だけ違う 2 つの名前（Windows と macOS では 1 つのファイル）, case: {files: {apps/api/src/main/app/credit.java: a}}, finds: [[S7, apps/api/src/main/app/credit.java]], says: Credit.java}
+  - {id: SD-UT-50, what: 別の分類のファイルを指すリンク（実装の名前で契約の試験を書き換えられる）, case: {links: {apps/api/src/main/app/T.java: ../../test/java/app/CreditTest.java}}, finds: [[S7, apps/api/src/main/app/T.java]]}
+  - {id: SD-UT-51, what: 同じ部品の同じ分類のファイルを指すリンクは通す, case: {links: {apps/api/src/main/app/C.java: Credit.java}}, finds: []}
+  - {id: SD-UT-52, what: 部品の中のフォルダを指すリンク・部品の外へ出るリンク・先の無いリンク, case: {links: {docs/x: ../apps/api/src/test, apps/api/src/main/e: /etc/hostname, apps/api/src/main/n: nowhere}}, finds: [[S7, docs/x], [S7, apps/api/src/main/e], [S7, apps/api/src/main/n]]}
+  - {id: SD-UT-53, what: 部品に関わらないリンクは見ない, case: {files: {docs/a.md: a}, links: {docs/b.md: a.md}}, finds: []}
+  - {id: SD-UT-54, what: 日本語・空白・記号・改行のある名前のファイル, case: {files: {"apps/api/受注 (新) $a&b'.txt": a, "apps/api/a\nb.txt": a, "種 データ/a.csv": a}}, finds: [[S3, "apps/api/受注 (新) $a&b'.txt"], [S3, "apps/api/a\nb.txt"], [S4, 種 データ/a.csv]]}
+  # ---- 生成物・見ていない物
+  - {id: SD-UT-62, what: 生成物は、元と作り直す命令か、比べない理由を書く, case: {set: {components.0.files.generated: ["apps/api/gen/**", {glob: "apps/api/g1/**", command: script/gn/api/gen}, {glob: "apps/api/g2/**"}, {glob: "apps/api/g3/**", from: [specs/a.yaml], command: make}, {glob: "apps/api/g4/**", from: [specs/a.yaml], command: script/gn/api/gen, reason: 両方}]}}, finds: [[S2, components.api.files.generated], [S2, components.api.files.generated], [S2, components.api.files.generated], [S2, components.api.files.generated], [S2, components.api.files.generated]]}
+  - {id: SD-UT-63, what: 作り直せる生成物は通り、命令の実物が要る, case: {set: {components.0.files.generated: [{glob: "apps/api/gen/**", from: [specs/a.yaml], command: script/gn/api/gen}]}}, finds: [[S2, script/gn/api/gen]], unseen: []}
+  - {id: SD-UT-64, what: 命令の無い生成物は「作り直して比べていない」と毎回出す。見ない物の理由（layers）も出す, case: {set: {components.0.files.generated: [{glob: "apps/api/gen/**", reason: 外の製品が書き出す}], components.0.absent.layers: レビューで見る}}, finds: [], unseen: [作り直して比べていない, 外の製品が書き出す, レビューで見る]}
+  - {id: SD-UT-65, what: outside の最初のフォルダは名前で書く（全部を外せない）, case: {set: {outside: [{glob: "**", reason: x}, {glob: "*/a", reason: x}]}}, finds: [[S2, outside], [S2, outside]]}
+  - {id: SD-UT-66, what: 表の作成の文を案件が持つ印は、glob と理由の組, case: {set: {own_ddl: {glob: "db/ddl/**"}}}, finds: [[S2, own_ddl]]}
+  # ---- 部品が 2 つ以上・根が 2 つ以上
+  - id: SD-UT-60
+    what: 内側の部品が勝つ。根は複数で、glob は直下から。直下のファイルは名前で指す
+    definition:
+      components:
+        - {id: back, roots: [back, libs/core], files: {source: ["**/*.go"], test: ["**/*_test.go"], depends: [back/go.mod, libs/core/go.mod, go.work]}}
+        - {id: front, roots: [back/ui], files: {source: ["back/ui/**"], control: ["back/ui/*.config.ts"]}}
+    place:
+      back/a.go: back source
+      back/a_test.go: back test
+      libs/core/x/b_test.go: back test
+      libs/core/go.mod: back depends
+      libs/other/a.go: "- -"
+      tools/a.go: "- -"
+      main.go: "- -"
+      go.work: back depends
+      back/go.work: back -
+      back/ui/a.go: front source
+      back/ui/vite.config.ts: front control
+      back/uix/a.go: back source
+      back: "- -"
+  - id: SD-UT-67
+    what: 直下を根にした部品（. ）。汎用版の置き場所は先に除く
+    definition:
+      components:
+        - {id: app, roots: ["."], files: {source: ["**/*.go"], test: ["**/*_test.go"], depends: [go.mod]}}
+        - {id: web, roots: [web], files: {source: ["web/**"]}}
+    place: {main.go: app source, a/b_test.go: app test, go.mod: app depends, a/go.mod: app -, tools/x.go: "- -", tests/steps/a.go: "- -", tests/a.go: app source, script/gn/app/conform/a.go: "- -", web/a.go: web source, docs/a.go: "- -"}
+  - {id: SD-UT-68, what: 直下を根にした案件の検査。汎用版の置き場所と直下の汎用版のファイルは言わず、ほかは分類を求める, case: {set: {components.0.roots: ["."]}, files: {docs/a.md: a, project.yaml: a, go.work: a, x/y: a}}, finds: [[S3, go.work], [S3, x/y]]}
+  - id: SD-UT-69
+    what: 実装（src/）と試験（tests/unit/）が別の根にある部品を、1 つの部品で書く（お試しの案件の置き方）
+    definition:
+      components:
+        - {id: api, roots: [src, tests/unit], files: {source: ["src/**/*.py"], test: ["tests/unit/**", "!tests/unit/internal/**"], internal: ["tests/unit/internal/**"], depends: [pyproject.toml]}}
+        - {id: web, roots: [src/web], files: {source: ["src/web/**"]}}
+    place: {src/app/domain/order.py: api source, src/web/internal/a.tsx: web source, tests/unit/order/test_a.py: api test, tests/unit/order/conftest.py: api test, tests/unit/internal/test_x.py: api internal, tests/steps/order/test_s.py: "- -", tests/conftest.py: "- -", pyproject.toml: api depends}
+  - {id: SD-UT-61, what: 2 つの部品が / から同じファイルを指す, case: {set: {components.0.files.depends: [apps/api/pom.xml, go.work], components.1: {id: b, stack: [TS-01], roots: [b], files: {depends: [go.work]}, absent: {setup: x, build: x, test: x, lint: x, start: x, env: x, dependency_commands: x, screens: x}}}, files: {go.work: a}}, finds: [[S5, go.work]], says: api}
+  # ---- 単体テスト仕様と部品の対応（S8）
+  - {id: SD-UT-70, what: 契約の試験を持つ部品が 1 つなら、component を書かなくてよい, case: {files: {specs/unit/a.yaml: "items: [{id: UT-001, target: {module: MD-01}}]", docs/02-design/05-modules/modules.yaml: "items: [{id: MD-01, name: credit}]"}}, finds: [], units: {UT-001: api}}
+  - id: SD-UT-71
+    what: 契約の試験を持つ部品が 2 つなら、モジュールの component で引く。無い・知らない部品・モジュールの無い UT は誤り
+    case:
+      set: {components.1: {id: b, stack: [TS-01], roots: [b], files: {test: ["b/**"]}, absent: {setup: x, build: x, test: x, lint: x, start: x, env: x, dependency_commands: x, screens: x}}}
+      files:
+        specs/unit/a.yaml: "items: [{id: UT-001, target: {module: MD-01}}, {id: UT-002, target: {module: MD-02}}, {id: UT-003, target: {module: MD-03}}, {id: UT-004, target: {module: MD-09}}, {id: UT-005}, {id: UT-006, target: {module: MD-02}}]"
+        docs/02-design/05-modules/modules.yaml: "items: [{id: MD-01, component: b}, {id: MD-02}, {id: MD-03, component: c}]"
+    finds: [[S8, MD-02], [S8, MD-03], [S8, UT-004], [S8, UT-005]]
+    units: {UT-001: b}
+  - {id: SD-UT-72, what: 契約の試験を持つ部品が無いのに UT がある, case: {set: {components.0.files.test: null, components.0.entry.test: null, components.0.results: null, components.0.red: null, components.0.absent.test: 単体の道具が無い}, files: {apps/api/src/test/java/app/CreditTest.java: null, specs/unit/a.yaml: "items: [{id: UT-001}]"}}, finds: [[S8, UT-001]]}
+  - {id: SD-UT-73, what: 仕様の拡張子が .yml だと、どの道具も読まずに黙って消える, case: {files: {specs/unit/a.yml: "items: [{id: UT-001}]"}}, finds: [[S8, specs/unit/a.yml]]}
+  - {id: SD-UT-74, what: "確定の一覧の uts は {id, component} の並び。欄の無い一覧は、そのファイルの番号と、ファイルの部品で読む", case: {files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}}', docs/00-project/test-locks/b.json: '{"files": {"apps/api/src/test/java/app/BTest.java": "0"}, "uts": [{"id": "UT-002", "component": "api"}]}', apps/api/src/test/java/app/BTest.java: "void UT_002() {}"}}, finds: [], locked: {a: [[UT-001, api]], b: [[UT-002, api]]}}
+  - {id: SD-UT-75, what: 確定の一覧の、定義に無い部品・形の違う行, case: {files: {docs/00-project/test-locks/a.json: '{"files": {}, "uts": [{"id": "UT-001", "component": "apy"}]}', docs/00-project/test-locks/b.json: '{"files": {}, "uts": ["UT-001"]}'}}, finds: [[S8, docs/00-project/test-locks/a.json], [S8, docs/00-project/test-locks/b.json]]}
+  - {id: SD-UT-76, what: 求める UT は、確定の一覧に載った物だけ（仕様をまとめて凍結しても、まだ作っていない機能の分は求めない）, case: {files: {specs/unit/a.yaml: "items: [{id: UT-001}, {id: UT-002}, {id: UT-003}]", docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "UT-001", "component": "api"}]}'}}, finds: [], wanted: {api: [UT-001]}}
+  # ---- まだ無い
+  - {id: SD-UT-80, what: 部品のフォルダがまだ無いときも、落ちずに「まだ無い」と言う, case: {files: {apps/api/pom.xml: null, apps/api/src/main/app/Credit.java: null, apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {api: apps/api}, unseen: []}
+  - {id: SD-UT-81, what: 実装だけがあり試験も確定も無い, case: {files: {apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {api: 実装は 1 件}}
+  - {id: SD-UT-82, what: 試験が 1 件でもあれば「まだ無い」でない, case: {}, finds: [], pending: {}}
+  - {id: SD-UT-83, what: 試験のファイルを消しても、確定の一覧に残っていれば「まだ無い」でない, case: {files: {apps/api/src/test/java/app/CreditTest.java: null, docs/00-project/test-locks/credit.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}}'}}, finds: [], pending: {}}
+  - {id: SD-UT-84, what: 契約の試験を持たない部品は「まだ無い」と言わない（これからも無い）, case: {set: {components.0.files.test: null, components.0.entry.test: null, components.0.results: null, components.0.red: null, components.0.absent.test: 単体の道具が無い}, files: {apps/api/src/test/java/app/CreditTest.java: null}}, finds: [], pending: {}, unseen: []}
+  # ---- 想定した技術（設計の試しで動かした 5 つの定義と同じ形）
+  - id: SD-UT-90
+    what: 試験を実装の隣に置く（Go）
+    definition: {components: [{id: app, roots: [src], files: {source: ["src/**/*.go"], test: ["src/**/*_test.go", "!src/**/*_detail_test.go"], internal: ["src/**/*_detail_test.go"], depends: [src/go.mod, src/go.sum]}}]}
+    place: {src/credit/credit.go: app source, src/credit/credit_test.go: app test, src/credit/credit_detail_test.go: app internal, src/go.mod: app depends, src/a.txt: app -}
+  - id: SD-UT-91
+    what: 試験を別のフォルダに置く（Java）
+    definition: {components: [{id: app, roots: [app], files: {source: ["app/src/main/java/**"], test: ["app/src/test/java/**", "!app/src/test/java/**/*DetailTest.java"], internal: ["app/src/test/java/**/*DetailTest.java"], control: [app/src/test/resources/junit-platform.properties], depends: [app/pom.xml, app/libs.txt]}}]}
+    place: {app/src/main/java/app/Credit.java: app source, app/src/test/java/app/CreditTest.java: app test, app/src/test/java/app/CreditDetailTest.java: app internal, app/src/test/resources/junit-platform.properties: app control, app/libs.txt: app depends, app/src/test/resources/a.csv: app -}
+  - id: SD-UT-92
+    what: 部品の中に試験のフォルダを置く（Python）
+    definition: {components: [{id: app, roots: [src], files: {source: ["src/**/*.py"], test: ["src/tests/**", "!src/tests/internal/**", "!src/tests/conftest.py"], internal: ["src/tests/internal/**"], control: [src/pytest.ini, src/tests/conftest.py]}}]}
+    place: {src/credit.py: app source, src/tests/test_credit.py: app test, src/tests/internal/test_x.py: app internal, src/pytest.ini: app control, src/tests/conftest.py: app control}
+  - id: SD-UT-93
+    what: 試験の名前で分ける（TypeScript）
+    definition: {components: [{id: app, roots: [src], files: {source: ["src/**/*.ts"], test: ["src/**/*.test.ts", "!src/**/*.detail.test.ts"], internal: ["src/**/*.detail.test.ts"], depends: [src/package.json, src/package-lock.json]}}]}
+    place: {src/credit/credit.ts: app source, src/credit/credit.test.ts: app test, src/credit/credit.detail.test.ts: app internal, src/package.json: app depends}
+  - id: SD-UT-94
+    what: 表の組を試験にする（SQL だけのバッチ）
+    definition: {components: [{id: app, roots: [batch], files: {source: ["batch/**/*.sql"], test: ["batch/cases/**"]}}]}
+    place: {batch/credit.sql: app source, batch/cases/ut001.case: app test, batch/cases/init.sql: app test}
+  # ---- 表にしない物（test_stack.py に直に書く）
+  - {id: SD-UT-100, what: compile が JSON を作り、原本を変えると S1 になる。JSON だけを書き換えても S1。改行の違いだけなら S1 でない}
+  - {id: SD-UT-101, what: 定義の形に誤りがあれば、compile は JSON を書かずに止まる}
+  - {id: SD-UT-102, what: "守りが読む側（definition.py）は標準の部品だけで動き、JSON が無い・古い・壊れている・原本だけが消えたときは、同梱の定義に落ちずに止まる"}
+  - {id: SD-UT-103, what: 原本の名前の書き間違い（.yml）は、定義が無い案件と見ずに止まる}
+  - {id: SD-UT-104, what: 定義の無い案件は同梱の定義で見て、指摘は知らせるだけ（終了コード 0）。ほかの技術のファイルには、作り方の定義が要ると出す}
+  - {id: SD-UT-105, what: 同梱の定義の分けは、今の道具の決め打ち（loop_check の実装・test_lock の契約の試験）と同じ。違う物は理由つきの表にある物だけ}
+  - {id: SD-UT-106, what: 同梱の定義は、自分の検査（S1・S2）を通る}
+  - {id: SD-UT-107, what: 1 万ファイルの案件の検査が 20 秒で終わる}
+  - {id: SD-UT-108, what: YAML の同じ欄の 2 度書きは誤り（後の方だけが黙って効く）}
+  - {id: SD-UT-109, what: 終了コードは 0 = 誤り無し・1 = 誤り・2 = 走らせられない（Git でない・原本が YAML として読めない）。読める文で出し、例外の跡を出さない}
+  - {id: SD-UT-110, what: 中核（tools/stacks/ の直下）に言語の語が無い。許す行は表に理由つきで持ち、使わない許しは残せず、行数は上限を超えない}
+  - {id: SD-UT-111, what: 汎用版が配る一番上のフォルダは、どれも置き場所の一覧か同梱の定義にある}
+  - {id: SD-UT-112, what: 手引きの頁の欄の表と分類の表（誰が書くか）は、道具の持つ 1 か所の表から作った物と同じ。指摘の符号も全部載っている}
+  - {id: SD-UT-113, what: classify は、渡したパスの部品と分類を 1 行ずつ出す。まだ無いファイルでも答える}
+  - {id: SD-UT-114, what: 名前が UTF-8 でないファイルがあっても、落ちずに出す}
+  - {id: SD-UT-115, what: moved は、比べる元の定義で今のファイルを分け直し、実装・契約の試験から外れたファイルを並べる。元に定義が無ければ同梱の定義で分ける}
+  - {id: SD-UT-116, what: 同梱の定義の道具と DB の版は、今の CI の段の版と同じ}
+  - {id: SD-UT-117, what: 部品の中の入れ子のリポジトリ（サブモジュールも、足しただけの物も）を、黙って落とさずに止める。部品の外なら置き場所の指摘にする}
+  - {id: SD-UT-118, what: 定義の置き場所は目録にあり、設計の検査（M1・M3）が知らないファイルと言わない}
+  - {id: SD-UT-119, what: "適合の件の一覧は、番号が重ならず、すること・望む結果・止める守りを持つ。2 つ目の機能・部品 2 つ・まとめて凍結・重い違反・中の違反の件がある。見ない件は理由を持つ"}
+  - {id: SD-UT-120, what: 根が空なら、根の指摘だけを出す（全部の glob を根の外と言わない）, case: {set: {components.0.roots: []}}, finds: [[S2, components.api.roots]]}
+  - {id: SD-UT-121, what: 分類が空, case: {set: {components.0.files: {}}}, finds: [[S2, components.api.files], [S2, components.api.files.test]]}
+  - {id: SD-UT-122, what: 分類の中が並びでない・glob が文字でない, case: {set: {components.0.files.source: "apps/api/src/main/**", components.0.files.depends: [1]}}, finds: [[S2, components.api.files.source], [S2, components.api.files.depends]]}
+  - {id: SD-UT-123, what: 文字として読めない原本・読めない仕様・読めない同期の記録は、無い物と見ずに止まる（終了コード 2）}
+  - {id: SD-UT-124, what: moved は、比べる元の定義に誤りがあれば、同梱の定義に落ちずに止まる（終了コード 2）}
+  - {id: SD-UT-125, what: 技術スタックの番号の形でない行, case: {set: {components.0.stack: [Java]}}, finds: [[S2, components.api.stack]], says: TS-01}
+  - {id: SD-UT-126, what: 起きたことの確かめ方は、応答（url と expect）か終了コード（exit）のどちらか, case: {set: {components.0.alive: {url: "http://127.0.0.1:8080/health", exit: 0}}}, finds: [[S2, components.api.alive]]}
+  - {id: SD-UT-127, what: 画面の置き場所に、共通の部品の置き場所が無い, case: {set: {components.0.absent: null, components.0.screens: {internal: apps/api/src/main/internal}}}, finds: [[S2, components.api.screens.shared]]}
+  - {id: SD-UT-128, what: 待つ秒が 0・依存を変える命令が空, case: {set: {components.0.timeout: 0, components.0.dependency_commands: [" "]}}, finds: [[S2, components.api.timeout], [S2, components.api.dependency_commands]]}
+  - {id: SD-UT-129, what: 守りが読む側は、知らない形の版・無い同梱の部品・文字として読めない JSON・先の無いリンクの原本を、同梱の定義に落ちずに止める}
+  - {id: SD-UT-130, what: "始まりの無い } は書けない書き方"}
+  # ---- 独立のレビューを受けて足した行
+  - id: SD-UT-131
+    what: 契約の試験の番号の、言語ごとの書き方。細部の試験（internal）は注記を除いてどこにあっても、実装（source）は題の頭と関数の名前だけを読む
+    numbers:
+      - {lang: JUnit の表示名, code: "@DisplayName(\"UT-001 合計\") void total() {}", source: true, internal: true}
+      - {lang: JUnit の関数, code: "void UT_001_total() {}", source: true, internal: true}
+      - {lang: TestNG の説明, code: "@Test(description = \"UT-001 合計\")", source: true, internal: true}
+      - {lang: Kotlin の逆引用符, code: "@Test fun `UT-001 合計`() {}", source: true, internal: true}
+      - {lang: Kotest の題, code: "\"UT-001 合計\" { 1 shouldBe 1 }", source: true, internal: true}
+      - {lang: xUnit の表示名, code: "[Fact(DisplayName = \"UT-001 合計\")]", source: true, internal: true}
+      - {lang: NUnit の名前, code: "[TestCase(1, TestName = \"UT-001 合計\")]", source: true, internal: true}
+      - {lang: RSpec, code: "it \"UT-001 合計\" do", source: true, internal: true}
+      - {lang: Rails, code: "test \"UT-001 合計\" do", source: true, internal: true}
+      - {lang: minitest の関数, code: "  def test_UT_001_total\n  end", source: true, internal: true}
+      - {lang: PHPUnit の属性, code: "#[TestDox('UT-001 合計')]\npublic function total(): void", source: true, internal: true}
+      - {lang: PHPUnit の関数, code: "public function test_UT_001_total(): void", source: true, internal: true}
+      - {lang: Go の関数, code: "func TestUT001Total(t *testing.T) {", source: true, internal: true}
+      - {lang: Go の表, code: "{name: \"UT-001 合計\", in: 1},", source: true, internal: true}
+      - {lang: TypeScript の型引数, code: "test<Ctx>('UT-001 合計', f)", source: true, internal: true}
+      - {lang: TypeScript の改行, code: "test(\n  'UT-001 合計',", source: true, internal: true}
+      - {lang: Python の関数, code: "def test_UT_001_total():", source: true, internal: true}
+      - {lang: Python の表, code: "param(1, id=\"UT-001\")", source: true, internal: true}
+      - {lang: Rust の小文字, code: "fn ut_001_total() {", source: true, internal: true}
+      - {lang: Rust の大文字, code: "fn UT_001_total() {", source: true, internal: true}
+      - {lang: Elixir, code: "test \"UT-001 合計\" do", source: true, internal: true}
+      - {lang: Spock, code: "def \"UT-001 合計\"() {", source: true, internal: true}
+      - {lang: GoogleTest, code: "TEST(Order, UT_001_total) {", source: true, internal: true}
+      - {lang: pgTAP, code: "SELECT is(f(1), 2, 'UT-001 合計');", source: true, internal: true}
+      - {lang: 下線の後の番号, code: "void should_UT_001() {}", source: true, internal: true}
+      - {lang: 題の途中, code: "it('[UT-001] 合計', f)", source: false, internal: true}
+      - {lang: 入れ物の名前, code: "class TestUT001:", source: false, internal: true}
+      - {lang: 実装の関数の呼び出し, code: "x := defaultUT1(3)", source: false, internal: true}
+      - {lang: 説明の文, code: "\"\"\"UT-001 の計算\"\"\"", source: false, internal: true}
+      - {lang: "注記 //", code: "  // UT-001 の細部", source: false, internal: false}
+      - {lang: "注記 #", code: "# UT-001 の細部", source: false, internal: false}
+      - {lang: "注記 --", code: "-- 'UT-001 合計'", source: false, internal: false}
+      - {lang: ほかの語, code: "INPUT_12 = 1; output_001(); layout-3", source: false, internal: false}
+  - id: SD-UT-132
+    what: 括弧の無い題や逆引用符の名前でも、実装の側に置いた契約の試験を止める
+    case: {files: {apps/api/src/test/java/app/KtDetailTest.java: "@Test fun `UT-002 新しい`() {}", apps/api/src/test/java/app/RbDetailTest.java: "it \"UT-001 合計\" do", apps/api/src/main/app/a_spec.rb: "it \"UT-001 合計\" do"}}
+    finds: [[S6, apps/api/src/test/java/app/KtDetailTest.java], [S6, apps/api/src/test/java/app/RbDetailTest.java], [S6, apps/api/src/main/app/a_spec.rb]]
+  - id: SD-UT-133
+    what: 応答を見る URL は、http://127.0.0.1:番号/道筋 の形で全部書く
+    edits:
+      - {set: {components.0.alive.url: /health}, finds: [components.api.alive.url]}
+      - {set: {components.0.alive.url: ""}, finds: [components.api.alive.url]}
+      - {set: {components.0.alive.url: "http://localhost:8080/health"}, finds: [components.api.alive.url]}
+      - {set: {components.0.alive.url: "http://127.0.0.1/health"}, finds: [components.api.alive.url]}
+      - {set: {components.0.alive.url: "http://127.0.0.1:70000/health"}, finds: [components.api.alive.url]}
+      - {set: {components.0.alive.url: "http://127.0.0.1:8080"}, finds: [components.api.alive.url]}
+      - {set: {components.0.alive.url: "http://127.0.0.1:65535/"}, finds: []}
+      - {set: {components.0.alive.expect: 9999}, finds: [components.api.alive.expect]}
+      - {set: {components.0.alive.expect: 99}, finds: [components.api.alive.expect]}
+      - {set: {components.0.alive: {exit: 256}}, finds: [components.api.alive.exit]}
+      - {set: {components.0.alive: {exit: 255}}, finds: []}
+  - id: SD-UT-134
+    what: 部品どうしで同じ番号（ポート）は誤り。違えば通す
+    edits:
+      - {set: &second {components.1: {id: b, stack: [TS-01], roots: [b], files: {source: ["b/**"]}, entry: {start: script/gn/b/start}, alive: {url: "http://127.0.0.1:8080/up", expect: 200}, absent: {setup: x, build: x, test: x, lint: x, env: x, dependency_commands: x, screens: x}}}, finds: [components.b.alive.url]}
+      - {set: {<<: *second, components.0.alive.url: "http://127.0.0.1:8081/up"}, finds: []}
+  - id: SD-UT-135
+    what: DB などを起こす部品（env.services）は、初めの状態に戻す入口 db_reset か、無い理由を書く。起こさない部品は要らない
+    edits:
+      - {set: {components.0.env.services: docker/a.yaml}, finds: [components.api.entry.db_reset]}
+      - {set: {components.0.env.services: docker/a.yaml, components.0.absent.db_reset: 読むだけ}, finds: []}
+      - {set: {components.0.env.services: docker/a.yaml, components.0.entry.db_reset: script/gn/api/db_reset}, finds: []}
+      - {set: {components.0.entry.db_reset: tools/reset}, finds: [components.api.entry.db_reset]}
+  - id: SD-UT-136
+    what: 未実装の印は、赤の見分け方を書く部品にいつも要る。文字か文字の並び。短い物・空白だけの物は、ほかの失敗にも当たる
+    edits:
+      - {set: {components.0.red: {skeleton: false}}, finds: [components.api.red.marker]}
+      - {set: {components.0.red: {isolate: true}}, finds: [components.api.red.marker]}
+      - {set: {components.0.red.marker: "     "}, finds: [components.api.red.marker]}
+      - {set: {components.0.red.marker: abc}, finds: [components.api.red.marker]}
+      - {set: {components.0.red.marker: []}, finds: [components.api.red.marker]}
+      - {set: {components.0.red.marker: [NOT_YET, e]}, finds: [components.api.red.marker]}
+      - {set: {components.0.red.marker: [NOT_YET, 1234]}, finds: [components.api.red.marker]}
+      - {set: {components.0.red.marker: 1234}, finds: [components.api.red.marker]}
+      - {set: {components.0.red.marker: abcd}, finds: []}
+      - {set: {components.0.red.marker: [NOT_YET, 未実装です]}, finds: []}
+  - id: SD-UT-137
+    what: 同梱の部品には、files の追加だけを書ける。除く書き方・根の外・知らない分類・ほかの欄は書けない
+    edits:
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: ["src/web/**/*.scss"], other: [{glob: src/web/.dockerignore, reason: 組み立ての設定}]}}}, finds: []}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: ["src/web/**/*.scss", "!src/web/a.scss"]}}}, finds: [components.web.files.source]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: ["src/app/**"]}}}, finds: [components.web.files.source]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {sauce: ["src/web/a"]}}}, finds: [components.web.files.sauce]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], roots: [src/web]}}, finds: [components.web.roots]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: [a]}}, finds: [components.web.files]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: src/web/a}}}, finds: [components.web.files.source]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: 5}}}, finds: [components.web.files.source]}
+      - {set: {components.1: {id: web, bundle: vue-web, stack: [TS-01], files: {source: [x/a]}}}, finds: [components.web.bundle]}
+      - {set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {generated: [{glob: src/web/g, from: [a], command: script/gn/web/g}, {glob: "!src/web/g", from: [a], command: script/gn/web/g}]}}}, finds: [components.web.files.generated]}
+  - id: SD-UT-138
+    what: 直下の汎用版のファイルと汎用版の試験の設定は、* や ? のある glob では部品の物にならない。名前で指したときだけなる
+    definition: {components: [{id: app, roots: ["."], files: {source: ["**"], test: ["**/*_test.go"], depends: ["{pyproject,x}.toml"]}}]}
+    place: {CLAUDE.md: app -, project.yaml: app -, .mcp.json: app -, compose.yaml: app -, .env.example: app -, tests/conftest.py: app -, pyproject.toml: app depends, main.go: app source, sub/project.yaml: app source, tests/a.go: app source}
+  - id: SD-UT-139
+    what: 根がフォルダの部品の、直下への広い glob でも同じ
+    definition: {components: [{id: app, roots: [apps/api], files: {source: ["*.yaml", "*.md", "?NOTICE"], depends: [go.work, README.md, NOTES.md, "!N*"]}}]}
+    place: {NOTES.md: "- -", project.yaml: "- -", CLAUDE.md: "- -", other.yaml: app source, go.work: app depends, README.md: app depends}
+  - {id: SD-UT-140, what: 汎用版が配ったファイル（同期の記録にある物）は、部品の根の下でどの分類に当たらなくても止めない。記録に無い物は止める, case: {set: {components.0.roots: [apps/api, tests]}, files: {.harness/lock.yaml: "files: {tests/conftest.py: x, tests/shared.txt: x}", tests/conftest.py: a, tests/shared.txt: a, tests/mine.txt: a}}, finds: [[S3, tests/mine.txt]]}
+  - id: SD-UT-141
+    what: 同梱の部品に足した glob で、同梱に無い種類のファイルを分けられる。同梱の分類と重なれば、実装（source）とでも止める
+    case:
+      set: {components.1: {id: web, bundle: react-web, stack: [TS-01], files: {source: ["src/web/**/*.scss", "src/web/package.json"], control: [src/web/.browserslist], other: [{glob: "src/web/x/**", reason: 見本}]}}}
+      files: {src/web/a.scss: a, src/web/.browserslist: a, src/web/x/a.tsx: a, src/web/x/readme.txt: a, src/web/package.json: "{}", src/web/b.mp4: a}
+    finds: [[S5, src/web/x/a.tsx], [S5, src/web/package.json], [S3, src/web/b.mp4]]
+    says: files で足せる
+  - {id: SD-UT-142, what: 確定した試験が、定義の変更で実装の担当の分類や分類の外になったら止める。シナリオの手順と試験の走り方のファイルは確定の対象のまま, case: {files: {apps/api/src/test/java/app/ADetailTest.java: a, tests/steps/o/test_s.py: a, docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/ADetailTest.java": "0", "apps/api/src/main/app/Credit.java": "0", "apps/api/src/test/java/app/CreditTest.java": "0", "apps/api/src/test/resources/junit-platform.properties": "0", "tests/steps/o/test_s.py": "0", "tests/conftest.py": "0", "apps/api/gone.txt": "0"}}'}}, finds: [[S8, apps/api/src/test/java/app/ADetailTest.java], [S8, apps/api/src/main/app/Credit.java], [S8, apps/api/gone.txt]], says: 確定の対象でない}
+  - {id: SD-UT-143, what: 確定の一覧にある UT の番号が、確定したファイルのどれにも無い, case: {files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "UT-001", "component": "api"}, {"id": "UT-777", "component": "api"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: UT-777}
+  - {id: SD-UT-144, what: 確定したファイルの中の UT が、どの一覧の uts にも無い（載せ忘れ）。注記の中の番号は数えない, case: {files: {apps/api/src/test/java/app/BTest.java: "// UT-003 と同じ条件\nvoid UT_002() {}", docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0", "apps/api/src/test/java/app/BTest.java": "0"}, "uts": [{"id": "UT-001", "component": "api"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: UT-002}
+  - {id: SD-UT-145, what: ほかの一覧の uts にある番号は、載せ忘れでない（1 つのファイルに 2 つの機能の UT）, case: {files: {apps/api/src/test/java/app/CreditTest.java: "void UT_001() {} void UT_002() {}", docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "UT-001", "component": "api"}]}', docs/00-project/test-locks/b.json: '{"files": {}, "uts": [{"id": "UT-002", "component": "api"}]}'}}, finds: [], wanted: {api: [UT-001, UT-002]}}
+  - id: SD-UT-146
+    what: 確定の一覧の部品が、仕様の部品と違う
+    case:
+      set: {components.1: {id: b, stack: [TS-01], roots: [b], files: {test: ["b/**"]}, absent: {setup: x, build: x, test: x, lint: x, start: x, env: x, dependency_commands: x, screens: x}}}
+      files:
+        b/t.x: "UT-001"
+        specs/unit/a.yaml: "items: [{id: UT-001, target: {module: MD-01}}]"
+        docs/02-design/05-modules/modules.yaml: "items: [{id: MD-01, component: api}]"
+        docs/00-project/test-locks/a.json: '{"files": {"b/t.x": "0"}, "uts": [{"id": "UT-001", "component": "b"}]}'
+    finds: [[S8, docs/00-project/test-locks/a.json]]
+    says: 仕様では api
+  - {id: SD-UT-147, what: uts の無い一覧は、契約の試験（test）のファイルの番号だけを読む。走り方のファイルや手順の中の番号は読まない, case: {files: {apps/api/src/test/resources/junit-platform.properties: "# UT_009", tests/steps/o/test_s.py: UT_008, docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0", "apps/api/src/test/resources/junit-platform.properties": "0", "tests/steps/o/test_s.py": "0"}}'}}, finds: [], locked: {a: [[UT-001, api]]}}
+  - {id: SD-UT-148, what: 汎用版と人の場所に、部品の実装と同じ拡張子のファイルがあれば知らせる（止めない）。確定の対象の場所・適合の例・文書やデータの拡張子・拡張子の無い名前・outside に書いた物は言わない, case: {set: {outside: [{glob: "poc/**", reason: 試し}]}, files: {docker/calc.java: a, docker/b.java: a, docs/x/calc.java: a, script/gn/api/calc.java: a, poc/a.java: a, tests/e2e/a.java: a, tests/golden/a.java: a, script/gn/api/conform/a.java: a, docker/a.yaml: a, apps/api/src/main/a.yaml: a, apps/api/src/main/run: a, docker/run: a, specs/design/.gitkeep: a}}, finds: [[S4, docker], [S4, docs], [S4, script/gn]], levels: [notice], says: 2 件}
+  - {id: SD-UT-149, what: 表の作成の文を案件が持つ印（own_ddl）に当たるファイルが無い, case: {set: {own_ddl: {glob: "apps/api/ddl/**", reason: 別の DB}}}, finds: [[S2, own_ddl]]}
+  - {id: SD-UT-150, what: own_ddl に当たる文は、設計と照らしていないと毎回出す, case: {set: {own_ddl: {glob: "db/other/**", reason: 別の DB}}, files: {db/other/a.sql: a}}, finds: [], unseen: [設計と照らしていない, db/other, 別の DB]}
+  - {id: SD-UT-151, what: 契約の試験があるのに試験の入口が無い部品は、走らせていないと毎回出す, case: {set: {components.0.entry.test: null, components.0.results: null, components.0.red: null, components.0.absent.test: 道具がまだ無い}}, finds: [], unseen: [契約の試験, 走らせていない, 道具がまだ無い]}
+  - {id: SD-UT-152, what: ファイルはあるのに実装（source）が 0 件の部品を知らせる（ほかの分類が実装を全部取った形）, case: {set: {components.0.files.other: [{glob: "apps/api/src/main/**", reason: その他}, {glob: apps/api/README.md, reason: 説明だけ}]}}, finds: [], unseen: [実装（source）が 0 件]}
+  - id: SD-UT-153
+    what: 確定の対象。契約の試験と走り方のファイルのほかに、tests/ の下の汎用版の場所（道具の試験を除く）と試験の設定は、定義によらず入る
+    definition: {components: [{id: app, roots: [app], files: {source: ["app/**"], test: ["app/t/**"], internal: ["app/i/**"], control: [app/c.ini]}}]}
+    held: {app/t/a.x: true, app/c.ini: true, tests/steps/o/a.x: true, tests/e2e/a.x: true, tests/external/a.x: true, tests/golden/a.x: true, tests/conftest.py: true, tests/tools/a.x: false, tests/steps/.gitkeep: false, app/a.x: false, app/i/a.x: false, docs/a.md: false, tests/mine/a.x: false}
+  - id: SD-UT-154
+    what: 汎用版の場所の中のファイルは、tests の下のどの場所でも、直下を根にした部品の物にならない
+    definition: {components: [{id: app, roots: [".", tests], files: {source: ["**"]}}]}
+    place: {tests/e2e/a.x: "- -", tests/external/a.x: "- -", tests/golden/a.x: "- -", tests/steps/a.x: "- -", tests/tools/a.x: "- -", db/a.x: "- -", docker/a.x: "- -", poc/a.x: "- -", tests/mine/a.x: app source}
+  - {id: SD-UT-155, what: 入口に実行の印が無い}
+  - {id: SD-UT-156, what: check --json も、誤りがあれば終了コード 1、知らせだけなら 0}
+  - {id: SD-UT-157, what: "moved は、試験の走り方のファイルの移り・消えた契約の試験（同じ PR で動かした物）・まだファイルの無い glob の差も出す"}
+  - {id: SD-UT-158, what: 実装に書いてはいけない名前の一覧に、汎用版の道具と守りが読む環境変数が全部ある}
+  - {id: SD-UT-159, what: 古い形の番号には定義の直し方を、新しい形の番号には同期を案内する}
+  - {id: SD-UT-160, what: 先の版で欄を足しても、今の定義が誤りにならない決まり（後から足す欄は任意だけ）と、部品の名前を変えない決まりが、手引きの「後で変えるとき」にある}
+  - {id: SD-UT-161, what: 確定の対象の場所（シナリオの手順）を根に書いて、実装や細部の試験にはできない, case: {set: {components.0.roots: [apps/api, tests/steps], components.0.files.source: ["apps/api/src/main/**", "tests/steps/**"], components.0.files.test: ["apps/api/src/test/java/**", "!**/*DetailTest.java", "tests/steps/ok/**"]}, files: {tests/steps/o/a.java: a, tests/steps/ok/b.java: a}}, finds: [[S5, tests/steps/o/a.java]], says: 確定の対象}
+  - {id: SD-UT-162, what: 確定した試験が別の分類に移っても、「まだ無い・確定もしていない」とは言わない, case: {set: {components.0.files.test: ["apps/api/src/test/java/**", "!**/Credit*", "!**/*DetailTest.java"], components.0.files.other: [{glob: "**/CreditTest.java", reason: x}, {glob: apps/api/README.md, reason: 説明だけ}]}, files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}}'}}, finds: [[S8, apps/api/src/test/java/app/CreditTest.java]], pending: {}}
+  - {id: SD-UT-163, what: 汎用版の試験の設定は、同期の記録が無い案件でも、部品の中と外のどちらにあっても言わない, case: {set: {components.0.roots: [apps/api, tests]}, files: {conftest.py: a, __init__.py: a, tests/conftest.py: a, tests/__init__.py: a}}, finds: []}
+  - {id: SD-UT-164, what: 実装らしいファイルの知らせは、同期の記録が無いときの道具の場所・適合の例だけのフォルダ・試験だけにある拡張子・データの拡張子では出さない, case: {files: {.github/a.java: a, tools/a.java: a, script/gn/api/conform/a.java: a, apps/api/src/test/java/app/K.kt: a, docker/b.kt: a, apps/api/src/main/a.yaml: a, specs/a.yaml: a}}, finds: []}
+  - {id: SD-UT-165, what: 同期の記録があれば、道具の場所に案件が足した実装らしいファイルも知らせる。汎用版が配った物は言わない, case: {files: {.harness/lock.yaml: "files: {.claude/a.java: x}", .claude/a.java: a, .github/a.java: a}}, finds: [[S4, .github]], levels: [notice]}
+  - {id: SD-UT-166, what: 確定の一覧の部品が定義に無い, case: {files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "UT-001", "component": "apy"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: component が定義に無い}
+  - {id: SD-UT-167, what: 確定の一覧の UT の番号の形が違う, case: {files: {docs/00-project/test-locks/a.json: '{"files": {"apps/api/src/test/java/app/CreditTest.java": "0"}, "uts": [{"id": "IT-001", "component": "api"}]}'}}, finds: [[S8, docs/00-project/test-locks/a.json]], says: component が定義に無い, locked: {a: []}}
+  - {id: SD-UT-168, what: 確定の一覧の uts が並びでない, case: {files: {docs/00-project/test-locks/a.json: '{"files": {}, "uts": 5}'}}, finds: [[S8, docs/00-project/test-locks/a.json]]}
+  - {id: SD-UT-169, what: 理由（absent）が要らない定義と、依存だけを持つ部品, case: {set: {components.0.absent: null, components.0.screens: {shared: apps/api/src/main/shared}, components.1: {id: b, stack: [TS-01], roots: [b], files: {depends: [b/x]}, absent: {setup: x, build: x, test: x, lint: x, start: x, env: x, dependency_commands: x, screens: x}}}, files: {b/x: a}}, finds: [], unseen: []}
+  - id: SD-UT-170
+    what: schema は整数の番号だけ
+    edits:
+      - {set: {schema: true}, finds: [schema]}
+      - {set: {schema: "1"}, finds: [schema]}
+      - {set: {schema: 0}, finds: [schema]}
+  - {id: SD-UT-171, what: 同梱の部品の files が空（値を書き忘れた）}
+  - {id: SD-UT-172, what: moved は、比べる元の版の同梱の定義で分ける（同期で同梱の定義が変わった差も出す）}

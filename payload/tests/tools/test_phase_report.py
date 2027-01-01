@@ -573,3 +573,6 @@ def test_今の計画に無い区切りも_予定と実績に残す(root):
     plan["milestones"][1]["name"] = "要件の完了"
     C.put(root, plan)
     assert ("要件の承認", "2027-05-28", "未確認") in [(x["item"], x["plan"], x["actual"]) for x in report(root)["schedule"]]
+    plan["milestones"].pop(1)
+    C.put(root, plan)
+    assert ("要件の承認", "2027-05-28", "未確認") in [(x["item"], x["plan"], x["actual"]) for x in report(root)["schedule"]]

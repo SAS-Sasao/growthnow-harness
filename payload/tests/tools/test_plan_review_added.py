@@ -280,7 +280,7 @@ def test_日の決まらない作業を移したら_未定の件数を出す(one
 def test_フェーズの名前を直しただけなら_移したとも増えたとも言わない(one):
     edit(one, C.PLAN, lambda p: p["master_schedule"]["phases"][1].update(name="詳しい設計"))
     PV.propose(one, trigger="変更", reason="名前を直した", today=DAY)
-    assert [[k, *v] for k, v in rows_of(one, "2").items()] == STILL
+    assert [[k, *v] for k, v in rows_of(one, "2").items()] == [["名前を直したフェーズ", "—", "1 件", "設計 → 詳しい設計"], *STILL]
     edit(one, C.PLAN, lambda p: p["wbs"]["items"][2].update(end="2027-09-10"))           # 名前を直し、終わりも延ばす
     PV.propose(one, rid="2", today=DAY)
     assert rows_of(one, "2")["フェーズの終わり（設計 → 詳しい設計）"] == ["2027-08-27", "2027-09-10", "2 週間遅らせる"]

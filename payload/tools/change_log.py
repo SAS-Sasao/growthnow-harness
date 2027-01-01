@@ -93,6 +93,20 @@ def _date(v):
         return None
 
 
+def day(v) -> str:
+    """日を 2027-01-08 の形で出す。読めない日は、書いたまま出す。"""
+    d = _date(v)
+    return d.isoformat() if d else _s(v)
+
+
+VERSION_RE = re.compile(r"(?<![\w./-])(spec|req)/v(\d+)")
+
+
+def version_text(v) -> str:
+    """客先に出す版の書き方。凍結の版の名前（spec/v2）は、設計の第 2 版 と出す（読み戻すのは change_file.version_of）。"""
+    return VERSION_RE.sub(lambda m: f"{'設計' if m.group(1) == 'spec' else '要件'}の第 {m.group(2)} 版", _s(v))
+
+
 def _impact(r: dict) -> dict:
     v = r.get("impact")
     return v if isinstance(v, dict) else {}
@@ -296,9 +310,9 @@ def draft(root: pathlib.Path, apply: bool, today: dt.date | None = None) -> list
 
 # ---------------------------------------------------------------- Excel（render.py から）
 # 客先と共有する台帳。印刷で読める大きさにするため、一覧と「影響と承認」の 2 枚に分ける
-COLS = [("番号", 8, "id"), ("起票日", 11, "short"), ("依頼元", 12, "text"), ("優先度", 7, "short"), ("件名と内容", 40, "text"),
-        ("理由", 26, "text"), ("種類", 7, "short"), ("基準にした版", 14, "text"), ("判断", 8, "short"), ("反映した版", 10, "short"),
-        ("起票の元", 22, "text")]
+COLS = [("番号", 8, "id"), ("起票日", 11, "short"), ("依頼元", 12, "text"), ("優先度", 7, "short"), ("件名と内容", 36, "text"),
+        ("理由", 26, "text"), ("種類", 7, "short"), ("基準にした版", 14, "text"), ("判断", 8, "short"), ("反映した版", 17, "short"),
+        ("起票の元", 19, "text")]
 IMPACT_COLS = [("番号", 8, "id"), ("影響する要件と成果物", 24, "text"), ("日程の影響", 20, "text"), ("費用の影響", 20, "text"),
                ("品質の影響", 16, "text"), ("判断の記録", 16, "text"), ("受託側の承認", 13, "text"), ("発注元の承認", 13, "text"),
                ("契約の扱い", 9, "short"), ("契約の変更", 13, "text")]
@@ -354,9 +368,9 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
         what = "\n".join(x for x in (_s(r.get("title")), _s(r.get("content"))) if x)
         if _s(r.get("content")).startswith(_s(r.get("title"))) and _s(r.get("content")):
             what = _s(r.get("content"))
-        body.append([_s(r.get("id")), _s(r.get("raised_on")), nm(r.get("requested_by")), _s(r.get("priority")), what, _s(r.get("reason")),
-                     _s(r.get("kind")), _s(r.get("baseline")), _s(r.get("decision")),
-                     _s(r.get("fixed_version")) or (f"{over[_s(r.get('id'))]} でやめた" if _s(r.get("id")) in over else ""), _s(r.get("source"))])
+        body.append([_s(r.get("id")), day(r.get("raised_on")), nm(r.get("requested_by")), _s(r.get("priority")), what, _s(r.get("reason")),
+                     _s(r.get("kind")), version_text(r.get("baseline")), _s(r.get("decision")),
+                     version_text(r.get("fixed_version")) or (f"{over[_s(r.get('id'))]} でやめた" if _s(r.get("id")) in over else ""), _s(r.get("source"))])
         impacts.append(_impact_row(r, nm, targets.get(_s(r.get("id")))))
     bk.table(parts.get("1", {}).get("name") or "変更の一覧",
              (parts.get("1", {}).get("lead") or "") + "色の付いた行は、まだ判断していない依頼である。", COLS, body)
@@ -429,9 +443,9 @@ def _impact_row(r: dict, nm, found: list[str] | None = None) -> list:
     amount = _n(im.get("cost_amount"))
     sched = lines(_s(im.get("schedule_effect")), _s(im.get("schedule")))
     cost = lines(_s(im.get("cost_effect")), "" if amount is None else ESTIMATE.sen_yen(amount), _s(im.get("cost")))
-    decided = lines(nm(r.get("decided_by")), _s(r.get("decided_on")), _s(r.get("meeting")))
-    approved = [lines(nm(r.get(f"approved_{side}_by")), _s(r.get(f"approved_{side}_on"))) for side, _ in APPROVALS]
-    signed = _s(r.get("contract_signed_on"))
+    decided = lines(nm(r.get("decided_by")), day(r.get("decided_on")), _s(r.get("meeting")))
+    approved = [lines(nm(r.get(f"approved_{side}_by")), day(r.get(f"approved_{side}_on"))) for side, _ in APPROVALS]
+    signed = day(r.get("contract_signed_on"))
     change = lines(_s(r.get("contract_change")), f"締結 {signed}" if signed else "")
     return [_s(r.get("id")), target, sched, cost, _s(im.get("quality")), decided, *approved, _s(r.get("contract")), change]
 

@@ -89,10 +89,10 @@ def decide(row: dict, doc, old: bool) -> dict:
     if old:
         return {k: row.get(k) for k in DECIDED}
     if rejected(row):
-        return {"decision": REJECTED, "decided_by": s(row.get("rejected_by")), "decided_on": s(row.get("rejected_on"))}
+        return {"decision": REJECTED, "decided_by": s(row.get("rejected_by")), "decided_on": CL.day(row.get("rejected_on"))}
     if is_approved(row, doc):
         return {"decision": APPROVED, "decided_by": s(row.get("approved_client_by")),
-                "decided_on": max(s(row.get(f"approved_{side}_on")) for side in SIDES.values())}
+                "decided_on": max(CL.day(row.get(f"approved_{side}_on")) for side in SIDES.values())}
     return {"decision": HELD if s(row.get("decision")) == HELD else "", "decided_by": "", "decided_on": ""}
 
 

@@ -95,7 +95,7 @@ def groups(row: dict, doc: dict, src: CF.Source, root) -> list[tuple]:
     hits = [[f"影響 {i}", kind, "・".join(names), what] for i, (kind, names, what) in enumerate(CF.effects(root, doc, src), 1)]
     tests = [[f"条件 {i}", s(a.get("given")), s(a.get("when")), s(a.get("then"))] for i, a in enumerate(_dicts(doc.get("acceptance")), 1)]
     reason = s(row.get("reason"))
-    return [_one("なぜ変えるか", reason + ("" if not reason or reason.endswith("。") else "。") or "—"), _one("基準にした版", s(row.get("baseline")) or "—"),
+    return [_one("なぜ変えるか", reason + ("" if not reason or reason.endswith("。") else "。") or "—"), _one("基準にした版", CF.CL.version_text(row.get("baseline")) or "—"),
             *_table("決めてほしいこと", ["番号", "決めること", "開発側の案", "これで決まるもの"], asks),
             *_table("機能の決まりの\n前と後", ["番号", "機能", "前", "後"], changes),
             *_table("残す値と\n今の値", ["番号", "値", "扱い", "理由"], _values(doc, src)),

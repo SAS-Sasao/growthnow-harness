@@ -20,8 +20,8 @@
   python tools/deploy_gate.py check --target poc --ci --no-secrets   # environment を使わない job（secret は読めない）
   python tools/deploy_gate.py check --issue-body body.md     # Issue の本文の「デプロイ先: aws」を読む（無ければ local）
   python tools/deploy_gate.py smoke --target aws [--url URL] [--out evidence.json]   # 疎通を確かめ、エビデンス（URL・版・結果）を出す
-    期待する番号（環境の記録の health_status。既定 200）と、本文の手がかり（health_text。無ければアプリの版か案件の名前）の両方を見る。
-    何を見るかが決まらない・URL が無いときは「確かめていない」（合格にしない）
+    期待する番号（環境の記録の health_status。200〜299。既定 200）と、本文の手がかり（health_text。無ければ、出したはずのアプリの版）の両方を見る。
+    別の URL へ転送されたら「落ちた」。何を見るかが決まらない・URL が無いときは「確かめていない」（合格にしない）
 終了コード: check は通れば 0・止めれば 1。smoke は疎通が通れば 0・落ちるか確かめていなければ 1。
 """
 from __future__ import annotations
@@ -42,6 +42,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENV_FILE = "docs/00-project/environments.yaml"
 MODES = ("local", "poc", "aws")
 UNSURE = "確かめていない"   # 疎通の結果。合格にも不合格にも数えず、終了コードは 1
+CLUE_MIN = 3                 # 本文の手がかり（health_text）の最短の文字数
 BODY_LIMIT = 1_000_000       # 疎通で読む本文の上限（バイト）
 DEFAULT_MODE = "local"
 READY = "反映済"
@@ -193,6 +194,8 @@ def check(root: pathlib.Path, target: str, ci: bool = False, environ: dict | Non
         url = _s(env.get("url"))
         if url and not url.startswith("https://"):
             missing.append(f"{LABEL[target]} の環境の URL が https:// で始まらない（{url}）")
+        if wrong := status_wanted(env)[1]:
+            missing.append(wrong)
     if ci:
         need = github_needs(target, env or {})
         for kind in ("vars", "secrets") if secrets else ("vars",):
@@ -237,33 +240,51 @@ def app_version(root: pathlib.Path) -> dict:
     return {"spec": tags[0] if tags else "", "commit": _git(root, "rev-parse", "--short", "HEAD")}
 
 
-def _clues(root: pathlib.Path, app: dict) -> list[str]:
-    """本文の手がかりの既定: アプリの版（凍結の版・コミット）と案件の名前。"""
-    try:
-        name = _s(((_load_yaml(root / "project.yaml") or {}).get("project") or {}).get("name"))
-    except Exception:
-        name = ""
-    return [c for c in (app.get("spec"), app.get("commit"), "" if "{{" in name else name) if c]
+def _has(body: str, text: str) -> bool:
+    """本文に手がかりの語があるか。HTML・JSON での書き換えも読む。数字で始まる・終わる語は、続きの数字（rev-2 と rev-20）に当てない。"""
+    left, right = r"(?<!\d)" if text[0].isdigit() else "", r"(?!\.?\d)" if text[-1].isdigit() else ""
+    return any(re.search(left + re.escape(c) + right, body) for c in (text, html.escape(text), json.dumps(text)[1:-1]))
 
 
-def _has(body: str, clue: str) -> bool:
-    return any(c in body for c in (clue, html.escape(clue), json.dumps(clue)[1:-1]))      # HTML・JSON での書き換えも読む
+def _version(body: str, app: dict) -> tuple[bool, str]:
+    """本文の版が、出したはずの版（凍結の版かコミット）か。(合っているか, 本文に書いてある別のコミット)。語の区切りで比べる。"""
+    commit, spec = app.get("commit") or "", app.get("spec") or ""
+    found = re.findall(r"(?<![\w-])[0-9a-f]{7,40}(?![\w-])", body.lower())
+    if commit and any(x.startswith(commit.lower()) for x in found):      # 省かずに書いたコミットも同じ版
+        return True, ""
+    named = re.search(r"(?i)\b(?:commit|sha|revision)\b\W{1,5}([0-9a-f]{7,40})\b", body)
+    if commit and named:
+        return False, named[1]
+    return bool(spec) and re.search(rf"(?<![\w./-]){re.escape(spec)}(?!\.?\w)", body) is not None, ""
 
 
-def judge(status: int, body: str, env: dict, clues: list[str]) -> tuple[str, str]:
-    """応答の (結果, 注記)。番号と本文の手がかりの両方が合ったときだけ「通った」。"""
+def status_wanted(env: dict) -> tuple[int | None, str]:
+    """(疎通で期待する番号, 設定の誤り)。404 や 500 を合格にする書き方は受けない。"""
     raw = _s(env.get("health_status")) or "200"
-    if not re.fullmatch(r"[1-5]\d\d", raw):
-        return UNSURE, f"期待する番号（環境の記録の health_status）が 3 桁の数でない（{raw}）"
-    if status != int(raw):
-        return "落ちた", f"応答の番号が {status}（期待は {raw}）"
+    if not re.fullmatch(r"2\d\d", raw):
+        return None, f"環境の記録の health_status は 200〜299 だけ（{raw}）"
+    return int(raw), ""
+
+
+def judge(status: int, body: str, env: dict, app: dict) -> tuple[str, str]:
+    """応答の (結果, 注記)。番号と本文の手がかりの両方が合ったときだけ「通った」。"""
+    want, wrong = status_wanted(env)
+    if want is None:
+        return UNSURE, f"設定の誤り: {wrong}"
+    if status != want:
+        return "落ちた", f"応答の番号が {status}（期待は {want}）"
     text = _s(env.get("health_text"))
+    if text and len(text) < CLUE_MIN:
+        return UNSURE, f"環境の記録の health_text（{text}）が短く、どの頁にも当たる。{CLUE_MIN} 文字以上の語にする"
     if text:
         return ("通った", "") if _has(body, text) else ("落ちた", f"本文に手がかり「{text}」が無い（別の頁が返っている）")
-    if any(_has(body, c) for c in clues):
+    same, other = _version(body, app)
+    if same:
         return "通った", ""
-    return UNSURE, (f"番号は {status} だが、本文にアプリの版も案件の名前も無く、このアプリの応答か分からない。"
-                    "環境の記録の health_text に、本文に出る語（版か名前）を書く")
+    if other:
+        return "落ちた", f"本文のコミットが {other[:12]}（出したはずの版は {app.get('commit')}）。前の版が動いている"
+    return UNSURE, (f"番号は {status} だが、本文に出したはずのアプリの版が無く、このアプリが動いているか分からない（案件の名前はエラーの頁にも出るので数えない）。"
+                    "本文に版を出すか、環境の記録の health_text に、正しく動いているときだけ本文に出る語を書く")
 
 
 def smoke(root: pathlib.Path, target: str, url: str | None = None, timeout: float = 15.0, opener=None) -> dict:
@@ -287,13 +308,16 @@ def smoke(root: pathlib.Path, target: str, url: str | None = None, timeout: floa
     try:
         op = opener or urllib.request.urlopen
         with op(urllib.request.Request(full, headers={"User-Agent": "growthnow-deploy-gate"}), timeout=timeout) as r:
-            ev["status"], body = int(getattr(r, "status", 200)), r.read(BODY_LIMIT)
+            ev["status"], body, at = int(getattr(r, "status", 200)), r.read(BODY_LIMIT), r.geturl()
     except urllib.error.HTTPError as e:
-        ev["status"], body = int(e.code), e.read(BODY_LIMIT)
+        ev["status"], body, at = int(e.code), e.read(BODY_LIMIT), e.geturl()
     except Exception as e:  # 届かない: 落ちたとして記録する（握り潰さない）
         ev["note"] = f"届かない（{type(e).__name__}: {e}）"
         return ev
-    ev["result"], ev["note"] = judge(ev["status"], body.decode("utf-8", "replace"), env or {}, _clues(root, ev["app"]))
+    if at and at != full and status_wanted(env or {})[0]:
+        ev["note"] = f"{at} へ転送された（入口の頁などの応答で、確かめたい頁ではない）。環境の記録の url・health を、転送されない先にする"
+        return ev
+    ev["result"], ev["note"] = judge(ev["status"], body.decode("utf-8", "replace"), env or {}, ev["app"])
     return ev
 
 

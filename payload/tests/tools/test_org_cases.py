@@ -463,10 +463,10 @@ def test_HTML_の体制図は枠の中に収まり_名前を折らない(case):
         assert not [ln for _, ln in boxes if "名前は未確認" in "".join(ln)]
 
 
-def test_HTML_も_1_つの組が多いときは人数にする():
+def test_HTML_も_1_つの組が多いときは入る数まで名前を出し_残りの人数を書く():
     html = figure(make("big30"))
     mine = [lines for _, lines in _html_boxes(html) if "業務の担当" in "".join(lines)]
-    assert mine and "30 人" in "".join(mine[0]) and nm(10) not in "".join(mine[0]), mine
+    assert mine and mine[0] == [*(nm(10 + i) for i in range(6)), "ほか 24 人", "業務の担当"], mine
 
 
 def test_reports_to_は体制図の線に使わないと決まりの文に書く():

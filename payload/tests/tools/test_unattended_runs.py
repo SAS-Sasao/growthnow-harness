@@ -1,6 +1,20 @@
 """人がいない間に走らせてよい物は、表に挙げた入口だけ（知らない実行は止める）。通るべき物と止まるべき物の両方を表で見る。"""
+import re
+
 import pytest
-from test_lead_hooks import LEAD, bash, project, run  # noqa: F401  同じ守りの呼び方を使う
+from test_lead_hooks import LEAD, ROOT, bash, project as bare_project, run  # noqa: F401  同じ守りの呼び方を使う
+
+LOOP = {"GROWTHNOW_LOOP": "1"}
+
+
+@pytest.fixture
+def project(bare_project):  # noqa: F811
+    """場所を移す形を見るので、フォルダも置く。src/link は tools/sub を指す。"""
+    for d in ("src/web", "tools/sub", "docker", ".claude/state/tmp"):
+        (bare_project / d).mkdir(parents=True)
+    (bare_project / "src/link").symlink_to(bare_project / "tools/sub")
+    return bare_project
+
 
 # 書ける場所に置いた物を走らせる形。言語の名前を足していく守りではないので、知らない名前（some-new-runtime）も同じに止まる
 STOPPED = {
@@ -37,6 +51,58 @@ STOPPED = {
         "docker run -v $PWD:/w node:24 node /w/src/x.js", "docker run --rm some-image", "docker build -f src/Dockerfile .",
         "docker compose -f src/compose.yaml up", "docker compose run -v $PWD:/w api sh", "docker compose cp api:/x tools/x.py",
         "COMPOSE_FILE=src/c.yaml docker compose up -d",
+    ],
+    "代入・繰り返し・読み込みで差し替える": [
+        "x='$(node src/x.js)'; echo \"${x@P}\"", "x='a[$(node src/x.js)]'; echo $((x))", "printf -v PATH %s src/bin:/usr/bin; git status",
+        "read PATH <<< src/bin; git status", "for PATH in src/bin; do git status; done", "declare -n r=PATH; r=src/bin; git status",
+        ": ${NODE_OPTIONS:=--require=./src/x.js}; npm test", "export NODE_OPTIONS && npm test", "set -a; read NODE_OPTIONS <<< --require=./src/x.js; npm test",
+        "set -k; npm test NODE_OPTIONS=--require=./src/x.js", "x='-x src/x'; git rebase $x origin/main", "x=--config=src/x.ts; npm run build -- $x",
+    ],
+    "読む設定の置き場を変える": [
+        "HOME=src/h bash -l tools/ci_apt.sh fonts", "HOME=src/h bash -lc 'ls'", "ZDOTDIR=src/h zsh -c 'ls'", "HOME=src/h npm --prefix src/web run build",
+        "ENV=src/x.sh sh -ic ls", "export CDPATH=src; cd tools && ./x.sh", "CDPATH=src; cd tools && bash x.sh",
+        "export CDPATH=src; cd tools && uv run python x.py", "HOME=src/h git status", "XDG_CONFIG_HOME=$PWD/src/h git status",
+    ],
+    "場所を移したように見せる": [
+        "cd src && (cd ../tools) ; ./x.sh", "cd src; cd ../tools | true; ./x.sh", "cd src; cd ../tools & ./x.sh", "cd src; pushd ../tools; popd; ./x.sh",
+        "cd src; false && cd ../tools; ./x.sh", "cd src && (cd ../tools && ls); bash x.sh", "cd src && (cd ../tools && ls); uv run python x.py",
+        "cd src; bash -c 'cd ../tools'; ./x.sh", "cd src; nice cd ../tools; ./x.sh", "cd src; cd ../tools/none/..; ./x.sh", "cd src; cd ../tools/none; ./x.sh",
+        "cd src; cd ../tools && false || ./x.sh", "cd src; if false; then cd ../tools; fi; ./x.sh", "cd tools; f() { cd ../src; }; f; ./x.sh",
+        "cd tools; eval 'cd ../src'; ./x.sh", "cd tools; for i in 1 2; do ./x.sh; cd ../src; done", "cd src/link/.. && ./x.sh",
+        "cd tools && echo $(cd ../src; ./x.sh)", "cd tools && cd ../src && echo $(./x.sh)", "cd src; trap 'cd ../src' DEBUG; cd ../tools; ./x.sh",
+    ],
+    "後から足す": [
+        "echo 'node src/x.js' | xargs env", "echo 'node src/x.js' | xargs nice", "echo 'node src/x.js' | xargs timeout 5", "echo 'node src/x.js' | xargs command",
+        "echo 'node src/x.js' | xargs nohup", "echo 'node src/x.js' | xargs setsid", "echo '-c alias.z=!src/x z' | xargs git",
+        "echo 'src -name x.js -exec node {} ;' | xargs find", "echo '--compress-program=src/x' | xargs sort", "parallel ::: 'node src/x.js'",
+        "echo 'node src/x.js' | parallel", "parallel env ::: 'node src/x.js'",
+    ],
+    "文の区切りを読み違えさせる": [
+        "cat <<\"EOF\"x\na\nEOFx\nnode src/x.js", "cat <<E''OF\na\nEOF\nnode src/x.js", "cat <<$'EOF'\na\nEOF\nnode src/x.js",
+        "echo '>'; node src/x.js", "echo [[ | node src/x.js ]]", "echo ok; [[ a ]]; node src/x.js", "case a in a) node src/x.js;; esac",
+        "case a in b) ls;; a) node src/x.js;; esac", "case a in $(node src/x.js)) ls;; esac", "a=($(node src/x.js))", "((node src/x.js); ls)", "(( $(node src/x.js) ))",
+        "for ((i=$(node src/x.js);i<1;i++)); do ls; done", "[[ $(node src/x.js) =~ (a|b) ]]", "echo case a in b; node src/x.js",
+        "echo \"$(uv run python src/x.py)\"", "x=\"$(python3 src/x.py)\"", "echo `uv run pytest src/x.py`",
+    ],
+    "awk・sed の式が読めない・走らせる": [
+        "p='BEGIN{system(\"src/x\")}'; awk \"$p \"", "awk \"$a$b\" f", "awk \"$(cat src/x.awk) \" f", "awk 'BEGIN{x++ / 1; system(\"src/x\") / 2}'",
+        "awk '# a\nBEGIN{system(\"src/x\")}'", "sed -l 5 '1e src/x' a", "sed --line-length 5 '1e src/x' a", "s='1e src/x'; sed \"$s;p\" a",
+        "sed \"$n\"'p;1e src/x' a", "sed \"$(cat src/x.sed) \" a", "s=$(cat src/x.sed); sed \"$s;p\" a", "sed '# a\n1e src/x' a",
+        "s='1e src/x'; bash -c \"sed \\\"\\$s;p\\\" a\"", "f() { sed \"$1;p\" a; }; f '1e src/x'",
+    ],
+    "省略した指定": [
+        "git rebase --ex src/x origin/main", "git clone --te=src/t . .claude/state/tmp/c", "git init --te=src/t .claude/state/tmp/c", "git grep --op=src/x foo",
+        "git ls-remote --ex=src/x origin", "git push --ex=src/x origin feat/x", "git archive --remote=. --ex=src/x HEAD",
+        "gh repo clone o/r .claude/state/tmp/r -- --template=src/t", "bash -n +n src/x.sh", "bash -n +o noexec src/x.sh", "arch -arm64 node src/x.js",
+    ],
+    "uv の、走らせる物・場所・版を変える形": [
+        "uv build src/x", "uv pip install ./src/x", "uv pip install -r src/r.txt", "uv run --python src/fakepy pytest", "uv run -p src/fakepy pytest",
+        "uv venv -p src/fakepy", "uv --project src/x sync", "uv --directory src/x sync", "uv sync --project src/x", "uv add ./src/x",
+        "uv sync --config-file src/uv.toml", "uv publish", "uv some-new-command",
+    ],
+    "docker run の、依存の lock を作る形から外れる物": [
+        "docker run --rm -v \"$PWD/src/web\":/app -w /app node:24 npm run x", "docker run --rm -v \"$PWD\":/app -w /app node:24 npm install --package-lock-only",
+        "docker run --rm --entrypoint sh -v \"$PWD/src/web\":/app -w /app node:24 npm install", "docker run --rm -v \"$PWD/src/web\":/app -w /app some/node npm install",
     ],
 }
 PASSED = {
@@ -75,6 +141,31 @@ PASSED = {
         "docker compose exec -T db psql -U app -c 'select 1'", "docker compose run --rm --no-deps web-internal npm run build",
         "docker compose exec -T api python -m app.jobs BT-14", "docker compose -f compose.yaml ps", "docker ps --format '{{.Names}}'",
     ],
+    "枝・配列・数の式・正規表現の入る文": [
+        "case \"$1\" in start) echo a;; stop) echo b;; esac", "case $x in a|b) echo 1;; *) echo 2;; esac", "case $x in\n  (a|b)\n    echo 1\n    ;;\n  *) echo 2 ;;\nesac\nls",
+        "for ((i=0;i<3;i++)); do echo $i; done", "if (( n > 3 )); then echo big; fi", "[[ $f =~ \\.(ts|tsx)$ ]] && echo ts", "if [[ -n $a && ( $b = x || $c = y ) ]]; then ls; fi",
+        "files=(a.md b.md); for f in \"${files[@]}\"; do wc -l \"$f\"; done", "a=(x y); echo ${a[0]}", "a+=(z)", "grep '|' a", "grep -c '>' a; ls", "tr '|' ' ' < a",
+        "find . \\( -name a -o -name b \\) -print", "find docs -name a -exec grep -l x {} \\; -exec wc -l {} \\;",
+    ],
+    "sed・awk の、値を入れた式": [
+        "sed '$d' f", "sed -n '$=' f", "sed -n \"$n\"p f", "sed -n \"${a},${b}p\" f", "for r in 1,2 3,4; do sed -n ${r}p f; done", "sed \"s|$X|y|\" f",
+        "n=$(wc -l < f); sed -n \"1,${n}p\" f", "sed -i \"s/$old/$new/\" .claude/state/tmp/a", "sed \"s/x$/y/\" f", "sed -i.bak -E 's/(a|b)/c/' .claude/state/tmp/a",
+        "sed --quiet --expression='1,2p' f", "awk \"NR==$n\" f", "awk -v n=\"$n\" 'NR==n' f", "awk \"{print \\$1}\" f", "awk '{s+=$1} END {print s/NR}' f", "awk '/system/' f",
+    ],
+    "場所を移してから打つ形": [
+        "cd src/web; npm run build", "cd src/web\nnpm run build", "cd src/web || exit 1\nnpm run build", "(cd src/web && npm run build)", "(cd src/web && npm ci); bash tools/ci_apt.sh fonts",
+        "cd src/web && npm test 2>&1 | tail -20", "pushd src/web && npm run typecheck; popd", "if [ -d src/web ]; then cd src/web && npm run build; fi",
+        "cd src/web && out=$(npm test 2>&1); echo \"$out\"", "cd src/web && cd ../.. && uv run pytest -q tests/unit", "{ cd src/web && npm ci; } > .claude/state/tmp/l 2>&1",
+    ],
+    "uv の、依存と版": [
+        "uv tree", "uv pip list", "uv export", "uv python list", "uv --version", "uv sync --frozen --all-extras", "uv sync --group dev", "uv lock --upgrade-package pytest",
+        "uv run -p 3.13 pytest -q", "uv run --python 3.13 python tools/spec_check.py", "uv venv",
+    ],
+    "手元の環境の手順": [
+        "docker compose -f compose.yaml -f .devcontainer/compose.yaml run --rm dev /opt/venv/bin/python -m pytest -q -p no:cacheprovider tests/env",
+        "docker run --rm -u \"$(id -u):$(id -g)\" --tmpfs /npm-cache:mode=1777 -e npm_config_cache=/npm-cache -v \"$PWD/src/web\":/app -w /app node:24-bookworm-slim npm install --package-lock-only",
+        "ls docs | xargs", "ls docs | xargs -n1 basename", "arch", "bash -n docker/up.sh",
+    ],
 }
 
 
@@ -89,7 +180,7 @@ def test_人がいない間は_知らない実行を止める(project, cmd):  # 
 
 @pytest.mark.parametrize("cmd", rows(PASSED))
 def test_人がいない間も_決まった入口とふつうの命令は通す(project, cmd):  # noqa: F811
-    out = run("guard_bash.py", {"agent_type": "env-engineer" if "npm install" in cmd else "implementer",
+    out = run("guard_bash.py", {"agent_type": "env-engineer" if "npm install" in cmd or "uv lock" in cmd else "implementer",
                                 "tool_input": {"command": cmd}}, LEAD, project)
     assert out == {}, (cmd, out)
 
@@ -110,3 +201,69 @@ def test_npm_の設定のファイルは依存の定義と同じ守り(project):
     from test_lead_hooks import write
     assert write("src/web/.npmrc", "implementer", env={}) == "deny"
     assert write("src/web/.npmrc", "env-engineer", env={}) == "allow"
+
+
+@pytest.mark.parametrize("cmd", ["node src/x.js", "bash src/x.sh", "make", "npx vitest run", "uv build src/x", "uv run python src/x.py",
+                                 "python3 -c 'print(1)'", "echo x | bash"])
+@pytest.mark.parametrize("agent", ["", "implementer", "env-engineer"])
+def test_Actions_の実装のループも_人がいない間として止める(project, cmd, agent):  # noqa: F811
+    assert bash(cmd, agent=agent, env=LOOP, root=project) == "deny", cmd
+
+
+LOOP_DOCS = [".claude/skills/build-loop/SKILL.md", ".claude/skills/env-setup/SKILL.md", ".claude/rules/testing.md", ".claude/rules/git-start.md",
+             *(f".claude/agents/{a}.md" for a in ("test-writer", "implementer", "env-engineer", "review-spec", "review-security", "review-quality",
+                                                  "evidence-reporter"))]
+COMMAND = re.compile(r"(uv|npm|git|gh|docker|bash|python3?|cd|curl|timeout|[A-Z_]+=\S+) \S")
+# 命令に見えるが、ループの中では打たない物。理由を書く
+NOT_IN_LOOP = {
+    "claude -p": "人がループを起こす命令",
+    "bash tools/": "置き場所の名前",
+}
+
+
+def loop_commands():
+    """ループの手順と、ループで動く担当の定義に書いてある命令。"""
+    out = []
+    for f in LOOP_DOCS:
+        text = (ROOT / f).read_text(encoding="utf-8")
+        blocks = re.findall(r"```(?:bash|sh)[^\n]*\n(.*?)```", text, re.S)
+        found = [x.strip() for b in blocks for x in b.replace("\\\n", " ").splitlines()] + re.findall(r"`([^`\n]+)`", re.sub(r"```.*?```", "", text, flags=re.S))
+        out += [pytest.param(c, id=f"{f.rpartition('/')[2]}-{i}") for i, c in enumerate(dict.fromkeys(found))
+                if COMMAND.match(c) and "…" not in c and not any(k in c for k in NOT_IN_LOOP)]
+    return out
+
+
+def test_ループの手順から命令を拾えている():
+    assert len(loop_commands()) > 30
+
+
+@pytest.mark.parametrize("cmd", loop_commands())
+def test_ループの手順と担当の定義に書いた命令は通る(project, cmd):  # noqa: F811
+    cmd = re.sub(r"<[^<>]*>|\{[^{}]*\}", "x", cmd)                 # <名前>・{名前} は値に置き換えて打つ
+    out = run("guard_bash.py", {"agent_type": "env-engineer", "tool_input": {"command": cmd}}, LOOP, project)
+    assert "知らない実行" not in str(out) and "走らせるもの" not in str(out), (cmd, out)
+
+
+def test_docker_の台本を場所だけで打ったら_bash_を付けると知らせる(project):  # noqa: F811
+    out = run("guard_bash.py", {"agent_type": "", "tool_input": {"command": "docker/up.sh"}}, LEAD, project)
+    assert "bash docker/up.sh" in out["hookSpecificOutput"]["permissionDecisionReason"]
+
+
+CONFIG = "[core]\n\trepositoryformatversion = 0\n\tbare = false\n"
+
+
+@pytest.mark.parametrize("layout, config, want", [
+    ("bare", "[core]\n\tfsmonitor = src/x\n", "deny"), (".git", "[core]\n\tfsmonitor = src/x\n", "deny"), (".git", "[include]\n\tpath = x\n", "deny"),
+    (".git", CONFIG, "allow"), ("hook", CONFIG, "deny"),
+])
+def test_書ける場所に置いた_git_の置き場の設定も見る(project, layout, config, want):  # noqa: F811
+    at = project / "src/r" if layout == "bare" else project / "src/r/.git"
+    for d in ("objects", "refs", "hooks"):
+        (at / d).mkdir(parents=True)
+    (at / "HEAD").write_text("ref: refs/heads/x\n")
+    (at / "config").write_text(config)
+    if layout == "hook":
+        (at / "hooks/pre-commit").write_text("#!/bin/sh\n")
+    for cmd in ("git -C src/r status", "cd src/r && git status"):
+        assert bash(cmd, agent="implementer", root=project) == want, cmd
+    assert bash("git status", agent="implementer", root=project) == "allow"

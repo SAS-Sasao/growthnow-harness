@@ -115,15 +115,32 @@ def test_broken_record_stops(tmp_path):
     assert not res["ok"] and any("読めない" in m for m in res["missing"])
 
 
-PAGES = {"/health": (200, "試し 稼働中"), "/old": (404, "試し"), "/login": (200, "Login"), "/made": (201, "ok v2"),
-         "/json": (200, json.dumps({"app": "試し"}))}
+NOW = {"spec": "spec/v3", "commit": "abc1234"}      # 出したはずの版
+PAGES = {
+    "/health": (200, "試し 稼働中 abc1234"), "/old": (404, "試し abc1234"), "/login": (200, "試し Login"), "/made": (201, "ok rev-2"),
+    "/name": (200, "試し"), "/error": (200, "<title>エラー | 試し</title>混み合っています"), "/maint": (200, "試し はメンテナンス中です"),
+    "/shell": (200, "<title>試し</title><div id=root></div>"), "/other": (200, "別のアプリ"), "/empty": (200, ""),
+    "/previous": (200, json.dumps({"app": "試し", "commit": "0000000"})), "/mixed": (200, json.dumps({"spec": "spec/v3", "commit": "0000000"})),
+    "/v31": (200, '{"spec": "spec/v31"}'), "/v3.1": (200, '{"spec": "spec/v3.1"}'), "/v3": (200, '{"spec": "spec/v3"}'), "/end": (200, "版は spec/v3."),
+    "/full": (200, '{"commit": "ABC1234567890abcdef1234567890abcdef12345"}'), "/inside": (200, "9abc1234"), "/num": (200, "<p>100 件</p>"),
+    "/json": (200, json.dumps({"note": "稼働中"})), "/down": (500, "試し abc1234"), "/rev20": (200, "rev-20"),
+}
+
+
+@pytest.fixture(autouse=True)
+def deployed(monkeypatch):
+    """試しの案件は Git の置き場でないので、出したはずの版を渡す。"""
+    monkeypatch.setattr(dg, "app_version", lambda root: dict(NOW))
+
+
+MOVED = {"/moved": "/login", "/moved-same": "/health", "/moved-down": "/down", "/loop": "/loop"}
 
 
 class _H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
-        if self.path == "/moved":
+        if self.path in MOVED:
             self.send_response(302)
-            self.send_header("Location", "/login")
+            self.send_header("Location", MOVED[self.path])
             self.end_headers()
             return
         status, body = PAGES.get(self.path, (503, "試し"))
@@ -166,16 +183,44 @@ def test_smoke_unreachable_is_failure(tmp_path):
 
 
 @pytest.mark.parametrize("path, extra, want, word", [
-    ("/health", {}, "通った", ""),                                                   # 本文に案件の名前がある
-    ("/json", {}, "通った", ""),                                                     # JSON が日本語を番号で書いていても読む
-    ("/old", {}, "落ちた", "404"),
-    ("/old", {"health_status": 404}, "通った", ""),                                  # 期待する番号は環境の記録で決められる
-    ("/made", {"health_status": 201, "health_text": "v2"}, "通った", ""),
-    ("/made", {"health_text": "v2"}, "落ちた", "201"),
+    ("/health", {}, "通った", ""),                                                   # 本文に今の版がある
+    ("/v3", {}, "通った", ""),
+    ("/end", {}, "通った", ""),
+    ("/full", {}, "通った", ""),                                                     # コミットを省かずに書いた本文
+    ("/json", {"health_text": "稼働中"}, "通った", ""),                              # JSON が日本語を番号で書いていても読む
+    ("/made", {"health_status": 201, "health_text": "rev-2"}, "通った", ""),
+    ("/made", {"health_text": "rev-2"}, "落ちた", "201"),
     ("/login", {"health_text": "稼働中"}, "落ちた", "稼働中"),                       # 番号は合うが、別の頁が返っている
-    ("/login", {}, "確かめていない", "health_text"),                                 # 何を見るかが決まっていない
-    ("/moved", {}, "確かめていない", "health_text"),
-    ("/health", {"health_status": "二百"}, "確かめていない", "health_status"),
+    ("/rev20", {"health_text": "rev-2"}, "落ちた", "rev-2"),
+    # 案件の名前は、エラーの頁・入口の頁・画面の殻にも出る。手がかりにしない
+    ("/name", {}, "確かめていない", "health_text"),
+    ("/error", {}, "確かめていない", "health_text"),
+    ("/maint", {}, "確かめていない", "health_text"),
+    ("/shell", {}, "確かめていない", "health_text"),
+    ("/other", {}, "確かめていない", "health_text"),
+    ("/empty", {}, "確かめていない", "health_text"),
+    ("/empty", {"health_text": " "}, "確かめていない", "health_text"),
+    # 前の版・似た版
+    ("/previous", {}, "落ちた", "0000000"),
+    ("/mixed", {}, "落ちた", "0000000"),
+    ("/v31", {}, "確かめていない", "health_text"),
+    ("/v3.1", {}, "確かめていない", "health_text"),
+    ("/inside", {}, "確かめていない", "health_text"),
+    # 転送されたら、行き先の本文が合っていても落とす
+    ("/moved", {}, "落ちた", "/login"),
+    ("/moved", {"health_text": "試し"}, "落ちた", "/login"),
+    ("/moved-same", {}, "落ちた", "/health"),
+    ("/moved-down", {}, "落ちた", "/down"),
+    ("/loop", {}, "落ちた", "302"),
+    # 受ける番号は 200〜299 だけ。ほかを書いたら設定の誤り
+    ("/old", {}, "落ちた", "404"),
+    ("/old", {"health_status": 404}, "確かめていない", "設定の誤り"),
+    ("/down", {"health_status": 500}, "確かめていない", "設定の誤り"),
+    ("/moved", {"health_status": 302}, "確かめていない", "設定の誤り"),
+    ("/health", {"health_status": "二百"}, "確かめていない", "設定の誤り"),
+    # 短い手がかりは、どの本文にも当たる
+    ("/num", {"health_text": 0}, "確かめていない", "3 文字"),
+    ("/health", {"health_text": "中"}, "確かめていない", "3 文字"),
 ])
 def test_疎通は期待する番号と本文の手がかりを見る(tmp_path, server, path, extra, want, word):
     project(tmp_path)
@@ -190,6 +235,15 @@ def test_本文の手がかりは版でもよい(tmp_path, server, monkeypatch):
     monkeypatch.setitem(PAGES, "/version", (200, '{"commit": "abc1234"}'))
     monkeypatch.setattr(dg, "app_version", lambda root: {"spec": "", "commit": "abc1234"})
     assert dg.smoke(tmp_path, "poc", url=server + "/version")["result"] == "通った"
+
+
+def test_出す前に_期待する番号の誤りを止める(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "health_status": 404}])
+    res = dg.check(tmp_path, "aws")
+    assert not res["ok"] and any("health_status" in m and "200〜299" in m for m in res["missing"])
+    record(tmp_path, [{**AWS_READY, "health_status": 204}])
+    assert dg.check(tmp_path, "aws")["ok"]
 
 
 def test_URL_が無い出し先は_確かめていないと出し_合格にしない(tmp_path, capsys):

@@ -240,29 +240,38 @@ def test_PR_で_画面のプログラムの型の確かめと組み立てをす�
 
 
 WEB_TEST = "src/web/shared/money.test.ts"
+# npm の代わり。通るか落ちるかを決め、COLLECT=1 なら試験の中の throw の文で落ちる（試験が本当に走る形）
+NPM = """#!/bin/sh
+echo "npm $*"
+[ "$COLLECT" = 1 ] && grep -rhoE 'throw new Error.*' --include='*.test.ts' . && exit 1
+exit $NPM_CODE
+"""
 
 
-@pytest.mark.parametrize("files, npm_code, code, word", [
-    ({}, 0, 0, "まだ無い"),                                                                      # 画面の無い案件
-    ({"src/web/package.json": "{}"}, 0, 0, "まだ無い"),                                           # 試験がまだ 1 本も無い
-    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 0, 0, "npm test"),
-    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 1, 1, "npm test"),      # 試験が落ちたら止まる
-    ({"src/web/package.json": "{}", WEB_TEST: ""}, 0, 1, "scripts"),                              # 試験があるのに走らせ方が無い
-    ({WEB_TEST: ""}, 0, 1, "package.json"),
+@pytest.mark.parametrize("files, npm_code, collect, code, word", [
+    ({}, 0, 1, 0, "まだ無い"),                                                                      # 画面の無い案件
+    ({"src/web/package.json": "{}"}, 0, 1, 0, "まだ無い"),                                           # 試験がまだ 1 本も無い
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 0, 1, 0, "npm test"),
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 1, 1, 1, "npm test"),      # 試験が落ちたら止まる
+    ({"src/web/package.json": '{"scripts": {"test": "x"}}', WEB_TEST: ""}, 0, 0, 1, "走っていない"),  # 走らないのに通ったら止まる
+    ({"src/web/package.json": "{}", WEB_TEST: ""}, 0, 1, 1, "scripts"),                              # 試験があるのに走らせ方が無い
+    ({WEB_TEST: ""}, 0, 1, 1, "package.json"),
 ])
-def test_PR_で_画面の単体の試験を回し_無ければ_まだ無いと出す(tmp_path, files, npm_code, code, word):
+def test_PR_で_画面の単体の試験を回し_無ければ_まだ無いと出す(tmp_path, files, npm_code, collect, code, word):
     step = next(s for s in load("ci.yml")["jobs"]["web"]["steps"] if s.get("name") == "画面の単体の試験")
     assert not set(step) & {"if", "continue-on-error"} and "${{" not in step["run"]
-    for rel, text in {"tools/test_lock.py": (ROOT / "payload/tools/test_lock.py").read_text(encoding="utf-8"), **files}.items():
+    tools = {f"tools/{n}": (ROOT / "payload/tools" / n).read_text(encoding="utf-8") for n in ("test_lock.py", "web_tests.py")}
+    for rel, text in {**tools, **files}.items():
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text(text, encoding="utf-8")
     npm = tmp_path / "bin/npm"
     npm.parent.mkdir()
-    npm.write_text(f'#!/bin/sh\necho "npm $*"\nexit {npm_code}\n')
+    npm.write_text(NPM)
     npm.chmod(0o755)
     summary = tmp_path / "summary.md"
     got = subprocess.run(["bash", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True,
-                         env={"PATH": f"{npm.parent}:{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(summary)})
+                         env={"PATH": f"{npm.parent}:{os.environ['PATH']}", "GITHUB_STEP_SUMMARY": str(summary),
+                              "NPM_CODE": str(npm_code), "COLLECT": str(collect)})
     assert got.returncode == code, got.stdout + got.stderr
     assert word in got.stdout + got.stderr
     assert ("まだ無い" in word) == (summary.exists() and "まだ無い" in summary.read_text(encoding="utf-8"))

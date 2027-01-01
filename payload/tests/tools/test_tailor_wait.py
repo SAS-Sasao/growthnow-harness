@@ -86,6 +86,19 @@ def test_init_で足した初期値の行は_決めたことにしない(root):
     assert found(root, "spec") == [("info", "N6.新しい")] and tailor.excluded(doc(root))
 
 
+@pytest.mark.parametrize("row", [{"pages": "出す"}, {"show": "内部管理"}, {"reason": "後で決める"}, {"create": ""}, {"create": "未定"}], ids=str)
+def test_作成の要否を書いていない行では_決めたことにせず_知らせも消さない(root, row, capsys):
+    """公開するかだけを決めた行などで、作るかの知らせが消えると、使い始めても差の 1 枚が出ないことに誰も気付かない。"""
+    p = root / tailor.FILE
+    data = yaml.safe_load(p.read_text(encoding="utf-8"))
+    data["items"].append({"doc": NEW, **row})
+    p.write_text(yaml.safe_dump(data, allow_unicode=True), encoding="utf-8")
+    got = doc(root)["tailoring"]
+    assert got["wait"] is True and got["decided"] is False and got["reason"] and tailor.excluded(doc(root))
+    assert found(root, "spec") == [("info", "N6.新しい")]
+    assert PV.init(root) == 0 and found(root) == [("warn", "N6")] and found(root, "req") == [("error", "N6")]
+
+
 def test_使い始めたのに作ると決めていなければ_今までどおり止める(root, capsys):
     """記録の原本を置いた案件は、もう何も変えていない案件ではない。決めないと Excel が出ないので、強く知らせる。"""
     assert PV.init(root) == 0 and f"tailor.py set {NEW} 作成=作成する" in capsys.readouterr().out

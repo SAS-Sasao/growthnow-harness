@@ -101,6 +101,91 @@ def test_足した作業の理由が無ければ_写しを取り直した案も�
     assert PV.approve(one, "2", "受託側", "人", "2027-06-04") == 1 and "足した作業" in capsys.readouterr().out
 
 
+# ---------------------------------------------------------------- 同じ作業の名前が、2 つのフェーズにある計画
+BOTH = "棚卸（画面）"                                       # 作業の名前。設計にも実装にもある
+DESIGN, CODE = "棚卸の画面詳細設計書", "棚卸の画面の表示と入力"
+AFTER = D("2027-11-01")
+
+
+def both(tmp_path, design=DESIGN):
+    """設計と実装に同じ名前の作業があり（成果物は違う）、実装まで予定どおり終わった PJ。後ろに内部結合テストのフェーズがある。"""
+    root = C.make(tmp_path, approved=False)
+
+    def plan(p):
+        phase_of(p, "PH-6", "内部結合テスト", "6", 4, start="2027-11", end="2027-11")
+        for i, name, steps in ((2, design, [("作成", "2027-06-01", "2027-07-30"), ("レビュー", "2027-08-02", "2027-08-27")]),
+                               (3, CODE, [("作成", "2027-08-30", "2027-09-30"), ("単体テスト", "2027-10-01", "2027-10-29")])):
+            p["wbs"]["items"][i].update(task=BOTH, scope="棚卸", deliverable=name, start=steps[0][1], end=steps[-1][2],
+                                        steps=[{"step": s, "start": a, "end": b} for s, a, b in steps])
+    edit(root, C.PLAN, plan)
+    C.approve_first(root)
+
+    def finish(p):
+        for it in p["wbs"]["items"]:
+            for x in it["steps"] or [it]:
+                x.update(status="完了", actual_start=x["start"], actual_end=x["end"])
+        for m in p["milestones"][:4]:
+            m["actual"] = m["date"]
+    edit(root, C.PLAN, finish)
+    return root
+
+
+@pytest.fixture
+def twin(tmp_path):
+    return both(tmp_path)
+
+
+def send(root, name, task=BOTH, end="2027-11-05", step="作成", **fields):
+    """残りの 1 本を、内部結合テストへ足す。"""
+    edit(root, C.PLAN, lambda p: p["wbs"]["items"].append({
+        "phase": "6", "area": "アプリ", "scope": "棚卸", "task": task, "deliverable": name, "by": "PM",
+        "steps": [{"step": step, "start": "2027-11-01", "end": end}], **fields}))
+
+
+def closing(root, pid):
+    """フェーズを終えるときの、作業の条件と「予定と実績」の結果。"""
+    plan = C.read(root, C.PLAN)
+    got = PC.assess(root, plan, next(x for x in plan["master_schedule"]["phases"] if x["id"] == pid), today=AFTER)["results"]
+    return {k: got[k][0] for k in ("WBS", "予定と実績")}, got
+
+
+@pytest.mark.parametrize("step", ["作成", "単体テスト", "残りの作業"])
+def test_実装の残りを次へ送っても_同じ作業の名前の設計は変わらず_延びは実装の終わりから数える(twin, step):
+    assert closing(twin, "PH-3")[0] == closing(twin, "PH-5")[0] == {"WBS": MET, "予定と実績": MET}
+    send(twin, f"{CODE}（残り）", step=step)
+    assert closing(twin, "PH-3")[0] == {"WBS": MET, "予定と実績": MET}
+    assert closing(twin, "PH-5")[0] == {"WBS": UNKNOWN, "予定と実績": UNKNOWN}
+    PV.propose(twin, trigger="変更", reason="残りを送った", today=AFTER)
+    rows = rows_of(twin, "2")
+    assert rows["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 5 営業日"]
+    assert rows["足した作業"] == ["—", "1 件", "内部結合テスト 1 件"]
+
+
+def test_前の部分だけが同じ短い名前の成果物より_名前の全部が同じ成果物に結ぶ(tmp_path):
+    """設計の成果物の名前が「棚卸」だけでも、「棚卸の画面の表示と入力（残り）」は実装の物の残りである。"""
+    root = both(tmp_path, "棚卸")
+    send(root, f"{CODE}（残り）")
+    assert closing(root, "PH-3")[0] == {"WBS": MET, "予定と実績": MET} and closing(root, "PH-5")[0] == {"WBS": UNKNOWN, "予定と実績": UNKNOWN}
+
+
+@pytest.mark.parametrize("name, task", [("残作業", f"{BOTH}の残り"), (f"{BOTH}の残り", "作成")])
+def test_どのフェーズの残りかが決まらなければ_結ばずに_足した作業として出す(twin, name, task):
+    send(twin, name, task=task)
+    for pid in ("PH-3", "PH-5"):
+        state, got = closing(twin, pid)
+        assert state == {"WBS": MET, "予定と実績": MET} and "足した 1 件（内部結合テスト 1 件）" in got["予定と実績"][1], pid
+    assert version(twin, "2027-11-01") == [1, 1]                                          # 理由が要る
+    rows = rows_of(twin, "2")
+    assert rows["延びた作業"] == ["—", "0 件", "変わらない"] and rows["足した作業"] == ["—", "1 件", "内部結合テスト 1 件"]
+
+
+def test_残りを_2_本に分けて送っても_元の_1_件の延びとして_遅い方から数える(twin):
+    send(twin, f"{CODE}（残り）", end="2027-11-12")
+    send(twin, f"{CODE}（続き）", end="2027-11-05")
+    PV.propose(twin, trigger="変更", reason="残りを送った", today=AFTER)
+    assert rows_of(twin, "2")["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 10 営業日"]
+
+
 # ---------------------------------------------------------------- フェーズの終わりの日は、計画の原本と合う
 def truth(root):
     """計画の原本の、フェーズごとの作業のいちばん遅い日（道具の関数を使わずに数える）。"""
@@ -169,6 +254,12 @@ def test_移した作業は_元と先のフェーズといちばん遅い終わ�
                                  "フェーズの終わり（設計）": ["2027-08-27", "2027-09-24", "4 週間遅らせる"],
                                  "延びた作業": ["—", "1 件", "要件定義 1 件。いちばん長い延びは 85 営業日"], "消えた作業": ["—", "0 件", "変わらない"],
                                  "移した作業": ["—", "1 件", "要件定義 → 設計 1 件。いちばん遅い終わりの日は 2027-09-24"]}
+
+
+def test_終わりの日が違う作業を移したら_いちばん遅い日を出す(one):
+    edit(one, C.PLAN, lambda p: [p["wbs"]["items"][i].update(phase="5", end=e, status="未着手", actual_start="", actual_end="") for i, e in ((0, "2027-09-10"), (1, "2027-10-15"))])
+    PV.propose(one, trigger="変更", reason="組み直した", today=DAY)
+    assert rows_of(one, "2")["移した作業"] == ["—", "2 件", "要件定義 → 実装 2 件。いちばん遅い終わりの日は 2027-10-15"]
 
 
 def test_増えたフェーズの行は_作業の件数を添える(one):

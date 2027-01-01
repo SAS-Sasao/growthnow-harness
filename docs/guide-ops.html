@@ -657,7 +657,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>道具の試験（<code class="nw">tools</code>。全部のときは 6 組に分かれる）</li>
 <li>案件のテスト（<code class="nw">app</code>）。PostgreSQL 17 を立て、<code class="nw">db/schema.sql</code> を流す</li>
-<li>画面のプログラムの型の確かめと組み立て（<code class="nw">web</code>。Node 24）。<code class="nw">src/web/package.json</code> の <code class="nw">typecheck</code> と <code class="nw">build</code>、<code class="nw">src/web/package-lock.json</code> が要る。画面の無い案件では、何もせずに合格する</li>
+<li>画面のプログラムの型の確かめと組み立て（<code class="nw">web</code>。Node 24）と、画面の単体の試験（<code class="nw">npm test</code>）。<code class="nw">src/web/package.json</code> の <code class="nw">typecheck</code> と <code class="nw">build</code>（試験があれば <code class="nw">test</code> も）、<code class="nw">src/web/package-lock.json</code> が要る。画面の無い案件では、何もせずに合格する。画面の単体の試験が 1 本も無いときは「まだ無い」と出す</li>
 <li>まとめ（<code class="nw">test</code>）。組ごとの結果・時間・時間切れは、実行の頁の要約に出る</li>
 </ul>
 <div class="tbl stack">
@@ -952,84 +952,84 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td><code class="nw">session_start</code></td>
 <td><code class="nw">SessionStart</code></td>
-<td><div class="cw">案件の状態（枝・凍結の版・未回答の問合せなど）を読んで渡す</div></td>
+<td><div class="cw xl">案件の状態（枝・凍結の版・未回答の問合せなど）を読んで渡す</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">check_fresh</code></td>
 <td><code class="nw">SessionStart</code></td>
-<td><div class="cw">手元の main が遅れていたら知らせる</div></td>
+<td><div class="cw xl">手元の main が遅れていたら知らせる</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">prompt_guard</code></td>
 <td><code class="nw">UserPromptSubmit</code></td>
-<td><div class="cw">貼り付けた文に、メールアドレス・電話番号らしい文字があれば知らせる</div></td>
+<td><div class="cw xl">貼り付けた文に、メールアドレス・電話番号らしい文字があれば知らせる</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">guard_write</code></td>
 <td><code class="nw">PreToolUse</code></td>
-<td><div class="cw"><strong>止める</strong>: 担当ごとに決めた場所の外への書き込み。確定したテストなど、合格の条件の書き換え</div></td>
+<td><div class="cw xl"><strong>止める</strong>: 担当ごとに決めた場所の外への書き込み。確定したテストなど、合格の条件の書き換え</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">guard_bash</code></td>
 <td><code class="nw">PreToolUse</code></td>
-<td><div class="cw"><strong>止める</strong>: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除</div></td>
+<td><div class="cw xl"><strong>止める</strong>: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除。人がいない間は、走らせてよい物の表に無いコマンドも</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">guard_mcp</code></td>
 <td><code class="nw">PreToolUse</code></td>
-<td><div class="cw"><strong>止める</strong>: 人がいない間に、外のサービスへ送る MCP の道具</div></td>
+<td><div class="cw xl"><strong>止める</strong>: 人がいない間に、外のサービスへ送る MCP の道具</div></td>
 <td>○</td>
 <td>—</td>
 </tr>
 <tr>
 <td><code class="nw">post_edit</code></td>
 <td><code class="nw">PostToolUse</code></td>
-<td><div class="cw">書いた YAML・Gherkin が読めるかを確かめて知らせる</div></td>
+<td><div class="cw xl">書いた YAML・Gherkin が読めるかを確かめて知らせる</div></td>
 <td>○</td>
 <td>—</td>
 </tr>
 <tr>
 <td><code class="nw">mask_mcp</code></td>
 <td><code class="nw">PostToolUse</code></td>
-<td><div class="cw">MCP で読んだ文の個人の情報を、AI に渡す前に伏せる</div></td>
+<td><div class="cw xl">MCP で読んだ文の個人の情報を、AI に渡す前に伏せる</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">stop_check</code></td>
 <td><code class="nw">Stop</code></td>
-<td><div class="cw"><strong>終わらせない</strong>: 実装のループで検査が落ちたまま・案件リードの記録が権限の表に合わないまま</div></td>
+<td><div class="cw xl"><strong>終わらせない</strong>: 実装のループで検査が落ちたまま・案件リードの記録が権限の表に合わないまま</div></td>
 <td>○</td>
 <td>—</td>
 </tr>
 <tr>
 <td><code class="nw">reviewer_stop</code></td>
 <td><code class="nw">SubagentStop</code></td>
-<td><div class="cw"><strong>終わらせない</strong>: レビュアーの出力が、決めた JSON の形でない</div></td>
+<td><div class="cw xl"><strong>終わらせない</strong>: レビュアーの出力が、決めた JSON の形でない</div></td>
 <td>○</td>
 <td>○</td>
 </tr>
 <tr>
 <td><code class="nw">task_completed</code></td>
 <td><code class="nw">TaskCompleted</code></td>
-<td><div class="cw"><strong>完了にしない</strong>: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている</div></td>
+<td><div class="cw xl"><strong>完了にしない</strong>: 壊れた YAML・実在しない番号・Gherkin の構文の誤りが残っている</div></td>
 <td>○</td>
 <td>—</td>
 </tr>
 <tr>
 <td><code class="nw">session_end</code></td>
 <td><code class="nw">SessionEnd</code></td>
-<td><div class="cw">実行の記録を手元に残す（Git には入れない）</div></td>
+<td><div class="cw xl">実行の記録を手元に残す（Git には入れない）</div></td>
 <td>○</td>
 <td>○</td>
 </tr>

@@ -880,6 +880,8 @@ environments:
     env_id: ENV-02                    # インフラ設計の環境の ID（任意）
     url: "https://dev.example.jp"     # https。疎通は url + health
     health: /health
+    health_status: 200                # 疎通で期待する応答の番号（無ければ 200）
+    health_text: "受発注システム"     # 疎通で本文にあるはずの語（版か名前。無ければ、アプリの版か案件の名前を探す）
     region: ap-northeast-1
     applied_on: "2027-09-10"          # 反映した日
     iac_version: "infra/v3"           # インフラのリポジトリの版（タグかコミット）
@@ -888,6 +890,7 @@ environments:
 ```
 
 - 必須（無いとフェーズゲートが止める）: status が「反映済」・url（https）・applied_on・iac_version・infra_run。aws は project.yaml の `infra_repo` も要る
+- 疎通（`deploy_gate.py smoke`）は、番号と本文の手がかりの両方が合ったときだけ「通った」にする。URL が無い・本文で何を見るかが決まらないときは「確かめていない」で、合格にしない
 
 
 ## 名前の決まり（業務用語の複合名詞。オーナー指摘 102、2026-12-20 追記）

@@ -144,6 +144,31 @@ def text_lines(text: str, width_pt: float, size_pt: float) -> int:
     return n
 
 
+NUMBER_HEADS = ("No.", "No", "番号")
+_NUMBER = re.compile(r"[0-9]+")
+
+
+def number_widths(ws, cols: list[tuple[str, float]], rows: list[list]) -> list[float]:
+    """列の幅の並び。番号の列（見出しが No.・No・番号 で、値が数）に 4 桁以上の番号があれば、1 行に入る幅にし、増えた分はいちばん広いほかの列から引く
+    （印刷の幅の合計は変えない）。3 桁までは元の幅のまま。cols: (見出し, 幅) の並び。rows: 升の値の並び。
+    右寄せの升には字下げが 1 つ付くことがある（tools/design_books.py）ので、その分も見込む。"""
+    widths = [w for _, w in cols]
+    others = [k for k, (h, _) in enumerate(cols) if h not in NUMBER_HEADS]
+    for j, (head, w) in enumerate(cols):
+        if head not in NUMBER_HEADS or not others:
+            continue
+        digits = max((len(str(r[j])) for r in rows if j < len(r) and _NUMBER.fullmatch(str(r[j]))), default=0)
+        if digits < 4:
+            continue
+        need = w
+        while text_lines("0" * digits, text_width_pt(ws, need, 1), ST.pt("table", "excel")) > 1:
+            need += 1
+        widest = max(others, key=lambda k: widths[k])
+        widths[widest] -= need - w
+        widths[j] = need
+    return widths
+
+
 def text_width_pt(ws, width_chars: float, indent: float = 0) -> float:
     """列幅 width_chars（Excel の単位）のうち、折り返しの見積もりで字に使える幅（pt）。自前の字体のブック用。"""
     digit = max(1, round(DIGIT_EM * float(ws.parent._fonts[0].sz or 10) * 96 / 72))

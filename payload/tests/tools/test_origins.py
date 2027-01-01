@@ -395,3 +395,12 @@ def test_道具が書いた数式は_数式のまま残す(tmp_path):
     bk.finish(out, "2027-01-01", "試し")
     got = openpyxl.load_workbook(out)[ws.title]
     assert (got["C9"].data_type, got["A5"].data_type, got["A5"].value) == ("f", "s", "=原本の文")
+
+
+def test_業務の状態と手順に反映した問合せは_業務の全体の行に_1_回出る(tmp_path):
+    inqs = _with(_inq("INQ-110", reflected_to=["BP-05.states(保留→確定)"]), _inq("INQ-111", reflected_to=["BP-05-S08"]),
+                 _inq("INQ-112", reflected_to=["BP-05", "BP-05-S01"]))
+    m = DB.Model(_root(tmp_path, inqs))
+    g = {"id": "BP-05", "bp": "BP-05", "name": "締め・請求", "functions": ["FN-025"], "screens": ["SC-12"]}
+    got = {name: [r[1] for r in rows] for _, name, rows in OR.design_items(m, g, {}, [])}
+    assert [got["締め・請求（業務の全体）"].count(i) for i in ("INQ-110", "INQ-111", "INQ-112")] == [1, 1, 1]

@@ -434,7 +434,7 @@ READABLE = [(180000, "180"), ("180000", "180"), ("180,000", "180"), ("¥180,000"
             ("5,000 円/月", "5/月"), ("0 円", "0"), ("無料", "無料"), ("別途", "別途"), (None, "—"), ("", "—"),
             ("TBD（有料の枠なら 1 人あたり月 20 ドルの見込み）", "TBD（有料の枠なら 1 人あたり月 20 ドルの見込み）"),
             ("約 2 万円（1 vCPU・2 GB を 4 台。db.r7g.large は 2 台）", "約 20（1 vCPU・2 GB を 4 台。db.r7g.large は 2 台）")]
-UNREADABLE = ["月 200 ドル", "20 USD", "$200", "数万円", "十八万円", "18 万", "180（千円）", "月 18,000", "約 180000", "18〜20",
+UNREADABLE = ["月 200 ドル", "20 USD", "$200", "数万円", "十八万円", "18 万", "180（千円）", "月 18,000", "約 180000", "18〜20", "20〜18 万円",
               "5,000〜1 万円", "約 18 万から 20 万円", "約 18 万円台", "約 3 万円×2", "約 18 万円 ＋ 従量 200"]
 
 
@@ -628,3 +628,50 @@ def test_社内用の見積内訳の割合の列は_列名に割合の単位を�
                 seen.append(h)
                 assert all(re.fullmatch(r"[\d.]+|—|", r[k]) for r in t[1:]), (h, [r[k] for r in t[1:]])
     assert sorted(set(seen)) == ["構成比（%）", "率（%）"], seen
+
+
+# ---------------------------------------------------------------- 見積の金額を文で書いた行（引用符付きの数・通貨の記号）
+def _quoted_costs(amount, unit_price):
+    return [{"id": "CT-01", "item": "サーバ", "category": "クラウド利用料", "env": "本番", "kind": "月額", "unit_price": unit_price,
+             "quantity": 2, "unit": "台", "amount": amount, "basis": "試し"},
+            {"id": "CT-02", "item": "監視", "category": "クラウド利用料", "env": "本番", "kind": "月額", "unit_price": 40000,
+             "quantity": 1, "unit": "式", "amount": 40000, "basis": "試し"}]
+
+
+def _listed(costs):
+    return _html_table(R.body_html("docs/01-requirements/04-plan/estimate.yaml", {"costs": copy.deepcopy(costs)}))
+
+
+@pytest.mark.parametrize("amount, price", [("180000", "90000"), ("¥180,000", "￥90,000"), ("180,000 円", "9万円"), ("１８００００", "90,000円")])
+def test_文で書いた見積の金額は_数と同じに千円で出し_合計に入れる(tmp_path, amount, price):
+    table = _listed(_quoted_costs(amount, price))
+    assert _cells(table, "金額（千円）") == ["180", "40"] and _cells(table, "単価（千円）") == ["90", "40"]
+    deck = _deck(tmp_path, "p01", dict(EST, costs=_quoted_costs(amount, price)))
+    cost = next(s for s in deck if s["title"].startswith("ランニング"))["tables"][0]
+    assert cost[0][3] == "単価（千円）" and [r[3] for r in cost[1:3]] == ["90", "40"]
+    assert [r[5] for r in cost[1:3]] == ["180", "40"]
+    assert next(r for r in cost if r[0].startswith("小計"))[5] == "220"
+
+
+def test_幅や約を書いた見積の金額は_千円の列では千円の数にする():
+    table = _listed(_quoted_costs("約 18〜20 万円", "約 9 万円"))
+    assert _cells(table, "金額（千円）") == ["約 180〜200", "40"] and _cells(table, "単価（千円）") == ["約 90", "40"]
+
+
+@pytest.mark.parametrize("amount, price", [("月 200 ドル", "100 USD"), ("数万円", "18 万"), ("20〜18 万円", "約 180000")])
+def test_読み切れない見積の金額がある列は_列名に千円を書かず升に単位を書く(tmp_path, amount, price):
+    table = _listed(_quoted_costs(amount, price))
+    assert "金額（千円）" not in table[0] and "単価（千円）" not in table[0]
+    assert _cells(table, "金額") == [amount, "40（千円）"] and _cells(table, "単価") == [price, "40,000 円"]
+    deck = _deck(tmp_path, "p01", dict(EST, costs=_quoted_costs(amount, price)))
+    cost = next(s for s in deck if s["title"].startswith("ランニング"))["tables"][0]
+    assert cost[0][3] == "単価" and [r[3] for r in cost[1:3]] == [price, "40,000 円"]
+
+
+def test_読めない金額と合計に入らない金額は_spec_check_が知らせる(tmp_path):
+    import spec_check
+    rows = [_quoted_costs(v, 90000)[0] | {"id": f"CT-{n:02d}"}
+            for n, v in enumerate(["180000", "月 200 ドル", "約 18 万円", "TBD", "別途", None, 180000], 1)]
+    root = _case(tmp_path, est=dict(EST, costs=rows))
+    got = [i["msg"] for i in spec_check.run(root, None, False).items if i["code"] == "K1" and "合計に入らない" in i["msg"]]
+    assert [m.split()[0] for m in got] == ["CT-02", "CT-03"], got

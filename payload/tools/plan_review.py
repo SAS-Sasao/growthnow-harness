@@ -873,10 +873,10 @@ def _unseen(leaves, lines: list[list[str]]) -> list[tuple]:
 
 NAMES = {"scope": "範囲", "milestones": "区切り", "dates": "日付の表", "assumptions": "前提", "lines": "見直しの線", "cost": "工程", "staffing": "チーム", "meetings": "会議", "risks": "リスク", "closed": "閉じたリスク",
          "documents": "成果物", "phases": "フェーズ", "holidays": "休日", "works": "作業"}   # 「ほかの動き」の言い方。無い項目は、写しの名前のまま出す
-FIELDS = {"uid": "印", "id": "番号", "name": "名前", "date": "日", "gate": "ゲート", "amount": "金額（円）", "team": "名前", "count": "人数", "side": "人を出す側", "frequency": "回数", "text": "文", "impact": "影響",
+FIELDS = {"uid": "印", "id": "番号", "name": "名前", "date": "日", "gate": "ゲート", "amount": "金額", "team": "名前", "count": "人数", "side": "人を出す側", "frequency": "回数", "text": "文", "impact": "影響",
           "likelihood": "発生の見込み", "response": "手当て", "pid": "フェーズ", "area": "領域", "scope": "範囲", "task": "名前", "deliverable": "成果物の名前", "step": "手順の分け方", "start": "始め", "end": "終わり"}
 DAY_FIELDS = {("works", "start"): "始めの日", ("works", "end"): "終わりの日", ("phases", "start"): "始めの月", ("phases", "end"): "終わりの月"}
-SHOW_ONLY = {("works", k) for k in (*WORK_FIELDS, "step", "start")} | {("phases", "start"), ("phases", "name"), ("documents", ""), ("closed", "")}   # 前と後を見せるだけで、理由は任意にする物
+SHOW_ONLY = {("works", k) for k in (*WORK_FIELDS, "step", "start")} | {("phases", "start"), ("phases", "name"), ("documents", ""), ("closed", ""), ("cost", "amount")}   # 前と後を見せるだけで、理由は任意にする物（金額の理由は、費用の行で求める）
 
 
 def _other_lines(a: dict, b: dict, leaves: dict, called: dict, left: list[tuple]) -> list[_Line]:
@@ -896,7 +896,9 @@ def _other_lines(a: dict, b: dict, leaves: dict, called: dict, left: list[tuple]
         what = NAMES.get(top, top)
         who = called.get(path[:2]) or (NO_PHASE if len(path) < 2 else (b.get("documents") or {}).get(path[1], path[1]) if top == "documents" else LINE_NAMES.get(path[1], path[1]))
         tail = "の" + "・".join(DAY_FIELDS.get((top, k)) or FIELDS.get(k, k) for k in path[2:]) if len(path) > 2 else "の名前" if top == "documents" else ""
-        out.append(_Line([f"{what}「{who}」{tail}" if len(path) > 1 else what, *(x or NO_PHASE for x in leaves[path]), ""], "/".join(path), ask=MUST if ask(path, field) else "", covers=[path]))
+        money = (top, field) == ("cost", "amount")   # 費用の節では同じ千円に見える動き。客先に出す金額なので、円では書かない
+        cells = [f"{_yen(int(x))}（千円）" for x in leaves[path]] if money else [x or NO_PHASE for x in leaves[path]]
+        out.append(_Line([f"{what}「{who}」{tail}" if len(path) > 1 else what, *cells, "千円に満たない差" if money else ""], "/".join(path), ask=MUST if ask(path, field) else "", covers=[path]))
     for (field, pid, phase), paths in many.items():
         what, who = DAY_FIELDS.get(("works", field)) or FIELDS.get(field, field), phase or "フェーズの無い作業"
         tell = lambda p: " → ".join(x or NO_PHASE for x in leaves[p])   # noqa: E731

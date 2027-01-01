@@ -288,3 +288,23 @@ def test_フェーズを分けただけなら_無くなったフェーズ_1_つ�
     d["moved_phases"][0]["to"] = [p["uid"] for p in now if p["name"] in ("基本設計", "詳細設計")]
     C.write(one, PV.FILE, d)
     assert not approve(one) and reason(one) == 1 and approve(one)
+
+
+# ---------------------------------------------------------------- 案を出した後に、計画の方が動く
+@pytest.mark.parametrize("change", [lambda p: p["master_schedule"]["phases"][1].update(end="2028-12"), lambda p: p["master_schedule"]["phases"][1].update(id="")], ids=["end", "id"])
+def test_案を出した後に弱くなった物があれば_写しの取り直しを求める(one, change, capsys):   # noqa: F811
+    propose(one)
+    edit(one, C.PLAN, change)
+    capsys.readouterr()
+    assert not approve(one) and "案を出した後に計画が変わっている" in capsys.readouterr().out
+    assert PV.propose(one, rid="2", today=D(ON)) == 0
+    assert not approve(one) and "理由が無い" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("change", [
+    (C.PLAN, lambda p: p["master_schedule"]["phases"][1].update(start="2027-01")), (C.PLAN, lambda p: p["wbs"]["items"][0].update(scope="別の範囲")), (C.RISKS, lambda r: r["items"][0].update(response="別の手当て")),
+], ids=["start", "scope", "risk"])
+def test_案を出した後の_理由の要らない直しでは_承認を止めない(one, change):   # noqa: F811
+    propose(one)
+    edit(one, *change)
+    assert approve(one)

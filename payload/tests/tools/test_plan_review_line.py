@@ -303,6 +303,13 @@ def test_区切りの行き先を誤って書けば_止まる(one, to, why, vers
     assert PV.unsourced(one, "2") and not approve(one) and verdict(one) != MET
 
 
+def test_無くなった_2_つの区切りが互いを指しても_止まる(one):
+    edit(one, C.PLAN, lambda p: p.update(milestones=[m for m in p["milestones"] if m["uid"] not in ("m-2", "m-3")]))
+    propose(one)
+    edit(one, PV.FILE, lambda d: [r.update(to=[{"m-2": "m-3", "m-3": "m-2"}[r["uid"]]], why="理由") for r in d[STONES]])
+    assert len(PV.unsourced(one, "2")) == 2 and not approve(one) and verdict(one) != MET
+
+
 def test_承認の後に区切りの理由を変えれば_止める(one):
     edit(one, C.PLAN, _cut)
     propose(one)

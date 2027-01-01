@@ -370,6 +370,14 @@ def test_記録を_1_つ欠けば止まり_終わっていない物が通った�
     assert min(seen[k] for k in ("元", "外した記録", "行き先", "手順の替え")) > 10 and (len(bad), bad[:2]) == (0, [])
 
 
+def rings(w: World, told_):
+    """行き先のフェーズが後で無くなり、前に無くなったフェーズを指し返す。"""
+    for a in w.to:
+        for b in w.to:
+            if b["uid"] in a["to"]:
+                yield "輪", *told_("to", w.to, b, to=[a["uid"]])
+
+
 def mislead(w: World):
     """記録を 1 つずつ誤って書いた歴史: (何を誤ったか, 見直しの番号, 見直し, 行き先と手順の替え)。前からある名前・別の行の印・別の版・自分自身・輪。"""
     def told_(key, rows, x, **wrong):
@@ -389,9 +397,19 @@ def mislead(w: World):
         other = next(iter(w.copies[x["version"]]["works"]))
         for what, wrong in (("別の行の印", {"to": [other]}), ("別の版", {"version": x["version"] + 1}), ("前の版", {"version": x["version"] - 1}), ("自分自身", {"to": [x["uid"]]})):
             yield what, *told_("to", w.to, x, **wrong)
-    for a, b in zip(w.to, w.to[1:]):                                            # 同じ版で無くなった 2 つのフェーズが、互いを指す
-        if a["version"] == b["version"]:
-            yield "輪", *told_("to", [{**a, "to": [b["uid"]]} if y is a else y for y in w.to], b, to=[a["uid"]])
+    yield from rings(w, told_)
+
+
+def test_行き先に_もう無くなったフェーズを書けば止まる(ask):   # noqa: F811
+    seen, bad = 0, []
+    for w in (world(seed, same) for same in (True, False) for seed in SEEDS):
+        if any(b["uid"] in a["to"] for a in w.to for b in w.to):
+            for what, rid, reviews, more in mislead(w):
+                if what == "輪":
+                    seen += 1
+                    ask(reviews, w.copies, w.plan(), SPAN[5][1], 0, w.dropped, more)
+                    bad += [] if PV.unsourced(ask.root, rid) else [w.log]
+    assert seen > 5 and (len(bad), bad[:1]) == (0, [])
 
 
 @pytest.mark.parametrize("same", [True, False], ids=["同じ名前が多い", "名前が全部違う"])

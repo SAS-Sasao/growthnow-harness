@@ -127,7 +127,15 @@ def _approve(root):
     assert PV.sign(root, "2", "2027-06-11") == 0
 
 
+def _met_requirements(root):
+    """要件の承認を、予定の日に済ませた記録を書く。"""
+    plan = C.read(root, C.PLAN)
+    plan["milestones"][1]["actual"] = "2027-05-28"
+    C.write(root, C.PLAN, plan)
+
+
 def test_承認の後に_比べる元が新しい版に変わる(two):
+    _met_requirements(two)
     assert PV.baseline(two)["version"] == 1
     assert PV.late(two, D("2027-06-30"))["milestones"]["設計の承認"] == 15   # 第 1 版と比べた営業日
     _approve(two)
@@ -272,8 +280,9 @@ def test_見直しを始めていない案件は何も知らせない(tmp_path):
     assert PV.check(tmp_path, D("2027-06-30")) == []
 
 
-def test_第_1_版と第_2_版が正しく進めば検査は_0_件(two):
-    assert PV.check(two, C.RAISED) == []
+def test_第_1_版と第_2_版が正しく進めば_承認の後の検査は_0_件(two):
+    _met_requirements(two)
+    assert {(lv, c) for lv, c, _ in PV.check(two, C.RAISED)} == {("warn", "PV5")}      # 承認までは第 1 版と比べるので、後ろへずらす案の遅れを知らせ続ける
     _approve(two)
     assert PV.check(two, D("2027-06-11")) == []
 

@@ -253,7 +253,7 @@ def test_計画に無い作業を終えても_進み具合は良くならず_件
     capsys.readouterr()
     PV.main(["check", "--root", str(one), "--today", "2027-04-02"])
     assert "計画に無い作業: 2 件（うち終わった物 1 件）" in capsys.readouterr().out
-    edit(one, C.PLAN, lambda p: p["wbs"]["items"][0].update(status="未着手"))
+    edit(one, C.PLAN, lambda p: p["wbs"]["items"][0].update(status="未着手", actual_end=""))
     assert PV.progress(one, D("2027-04-02")) == 0.0               # 足した作業だけを終えても、遅れは隠れない
     assert any(c == "PV5" for _, c, _ in said(one, "2027-04-02"))
 
@@ -269,8 +269,10 @@ def test_承認した計画から消えた作業は_比に入れず未確認の�
     assert "今の計画に見つからない作業: 1 件" in capsys.readouterr().out and PV.progress(one, D("2027-04-02")) is None
 
 
-def test_遅れの営業日は祝日を除く(one):
+def test_遅れの営業日は_承認した計画の祝日を除く(tmp_path):
+    one = C.make(tmp_path, approved=False)
     edit(one, C.PLAN, lambda p: p["wbs"].update(holidays=[{"date": "2027-08-30", "name": "休み"}]))
+    C.approve_first(one)
     stone(one, 2, date="2027-09-10")                              # 2027-08-27 から、祝日 1 日を挟んで 9 営業日
     assert PV.late(one, D("2027-04-01"))["milestones"]["設計の承認"] == 9
 

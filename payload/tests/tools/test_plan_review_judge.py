@@ -116,7 +116,10 @@ def bases(tmp_path_factory):
         C.approve_first(root)
         C.write(root, C.PLAN, whole)
         approve_change(root)
-        out[what, was] = (root, C.read(clean(root), C.PLAN), C.read(root, PV.FILE))
+        clean(root)
+        if (what, was) == ("作業", "無い"):
+            edit(root, C.PLAN, lambda p: p["wbs"]["items"][0].update(actual_end="2027-04-02"))
+        out[what, was] = (root, C.read(root, C.PLAN), C.read(root, PV.FILE))
     return out
 
 
@@ -274,7 +277,7 @@ def test_比べる作業が無ければ_満たすとは出さない(tmp_path):
         else:
             edit(root, C.PLAN, lambda p: p["milestones"][1].update(actual="2027-05-28"))
         r, why = results(root, D("2027-07-30"))["予定と実績"]
-        assert r == UNKNOWN and "作業が無い" in why, done
+        assert r == UNKNOWN and "作業が無く、比べられない" in why, done
 
 
 def test_承認した写しが変わっていれば_満たすとは出さず_指紋を消しても止める(bases):

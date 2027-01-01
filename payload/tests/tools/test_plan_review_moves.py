@@ -284,7 +284,7 @@ def test_予定どおり終わったお試し案件は満たし_完了の印だ�
 def test_済んだ記録の無い区切りと_日を未定にした区切り(trial):
     at = next(i for i, m in enumerate(C.read(trial, C.PLAN)["milestones"]) if m["name"] == "設計の承認")
     stone(trial, at, actual="")
-    assert _design(trial)[0][0] == UNMET and "24 営業日" in _design(trial)[1][1]
+    assert _design(trial)[0][0] == UNMET and "22 営業日" in _design(trial)[1][1]      # 2027-08-27 から、祝日 2 日を除く
     for value in ("未定", ""):
         _put(trial, "before")
         for name in ("受入の承認", "稼働"):

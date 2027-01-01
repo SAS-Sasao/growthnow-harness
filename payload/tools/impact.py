@@ -526,10 +526,17 @@ def _items(root: pathlib.Path) -> list[dict]:
                if not (isinstance(x, dict) and isinstance(x.get("id"), str) and x["id"])]
     if bad:
         raise ValueError(f"{REVIEWS} の items が読めない: {'／'.join(bad)}。書き足した行は直し、手で崩した所は Git の前の版の行に戻してから回し直す")
-    out: dict[str, dict] = {}
-    for x in rows:
-        if x["id"] not in out or out[x["id"]].get("status") == DONE:
-            out[x["id"]] = x
+    return one_per_pair(rows)
+
+
+def one_per_pair(rows: list[dict]) -> list[dict]:
+    """同じ組の行を 1 つにまとめる（確認済でない行を残し、どちらも確認済なら後の行）。id の無い行はそのまま残す。
+    案件概要の数え（tools/onboarding.py）も同じまとめ方を使う。"""
+    out: dict = {}
+    for n, x in enumerate(rows):
+        key = x["id"] if isinstance(x.get("id"), str) and x["id"] else n
+        if key not in out or out[key].get("status") == DONE:
+            out[key] = x
     return list(out.values())
 
 

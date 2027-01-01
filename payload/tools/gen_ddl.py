@@ -7,7 +7,7 @@ AI を使わないプログラム。db/schema.sql は手で直さない（hooks 
 （オーナー指摘 2026-12-21。エンティティの YAML には共通カラムを書かせない。書き忘れ・列の名前の揺れを無くすため）。
 番号の採り方（属性の numbering。汎用版 0.4.3）: シーケンスは CREATE SEQUENCE {table}_{column}_seq を表の前に出し、数の列は既定の値を nextval にする。
 採番の表（欠番を許さない番号）は案件のエンティティとして作らせ、列のコメントに採番の表と番号の種類（{table}.{column}）を書く。
-スキーマの版（db/migrations/）を差分から作る道具は未決（GrowthNow の N15）なので、ここでは作らない。
+スキーマの版（db/migrations/）を差分から作る道具は未決なので、ここでは作らない。
 
   python tools/gen_ddl.py          # db/schema.sql を書く
   python tools/gen_ddl.py --check  # YAML と db/schema.sql が合っているか（合っていなければ 1）

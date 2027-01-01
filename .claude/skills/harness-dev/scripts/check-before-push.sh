@@ -44,7 +44,8 @@ stop() {   # $1 = 終わりの値
   exit "$1"
 }
 trap 'stop 129' HUP; trap 'stop 130' INT; trap 'stop 143' TERM
-git fetch -q origin || echo "check-before-push: fetch できなかった。手元の $base で比べる" >&2
+# fetch も中断と打ち切りの中で回す（裏で回すので端末には聞けない。認証を聞かれる形は失敗にして、手元の基準で比べる）
+GIT_TERMINAL_PROMPT=0 limited "${HARNESS_FETCH_TIMEOUT:-60}" git fetch -q origin || echo "check-before-push: fetch できなかった。手元の $base で比べる" >&2
 dirty=$(git status --porcelain -- payload bin tests)
 if [ -n "$dirty" ]; then
   echo "check-before-push: commit していない変更がある。検査は作業中のファイルを読むので、送る中身と結果が違うことがある:" >&2

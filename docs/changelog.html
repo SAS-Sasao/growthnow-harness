@@ -115,6 +115,7 @@ blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:
 .check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
 .check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
 .scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
 .scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
 .lead{font-size:1.0625rem}
 /* 補足と経緯は、手順の本文より小さく、閉じておく */
@@ -399,13 +400,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.30</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">#69</div></td>
-<td data-label="変更の概要"><div class="cw xl">方法の台帳を足した。分野の実務の方法 109 件と出典（規格・公的な手引き・実務の記事）を 1 つの台帳に持ち、方法が当たっているかを検査とテストの有無から道具が計算する（当て率 11 / 106）。新しく足す担当・点検表・観点・検査は方法の ID か「方法なし」の区分を持たないと CI で落ちる。ID の形の定義に方法の ID を足し、ほかの形が方法の ID の一部を読まないようにした</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">方法の台帳を足した。</span><span class="s">分野の実務の方法 109 件と出典（規格・公的な手引き・実務の記事）を 1 つの台帳に持ち、方法が当たっているかを検査とテストの有無から道具が計算する（当て率 11 / 106）。</span><span class="s">新しく足す担当・点検表・観点・検査は方法の ID か「方法なし」の区分を持たないと CI で落ちる。</span><span class="s">ID の形の定義に方法の ID を足し、ほかの形が方法の ID の一部を読まないようにした</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.29</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">#71</div></td>
-<td data-label="変更の概要"><div class="cw xl">レビュー指摘表（DOC-P15）を作り直し、変更管理台帳（DOC-P18）を新しく作った。工数は発注元と開発側の両方が台帳に書いて集計し、内部レビューの指摘は社内の台帳に分ける（下の「0.7.29 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">レビュー指摘表（DOC-P15）を作り直し、変更管理台帳（DOC-P18）を新しく作った。</span><span class="s">工数は発注元と開発側の両方が台帳に書いて集計し、内部レビューの指摘は社内の台帳に分ける（下の「0.7.29 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.28</td>
@@ -423,13 +424,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.26</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">#67</div></td>
-<td data-label="変更の概要"><div class="cw xl">人が直した文書や当日の実績を原本に取り込むときに、新しい値を黙って古い値に戻さないようにした。書こうとしている項目が後から変わっていれば止まる。人が決める指定は、任せている間は道具が断る（下の「0.7.26 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">人が直した文書や当日の実績を原本に取り込むときに、新しい値を黙って古い値に戻さないようにした。</span><span class="s">書こうとしている項目が後から変わっていれば止まる。</span><span class="s">人が決める指定は、任せている間は道具が断る（下の「0.7.26 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.25</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">#64</div></td>
-<td data-label="変更の概要"><div class="cw xl">システム化業務フロー（誰が・どのシステムを使って・何をするか）を足した。システム要件定義書の 1.1 章に業務の全体、基本設計書の Excel に業務ごとの手順を出す（下の「0.7.25 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">システム化業務フロー（誰が・どのシステムを使って・何をするか）を足した。</span><span class="s">システム要件定義書の 1.1 章に業務の全体、基本設計書の Excel に業務ごとの手順を出す（下の「0.7.25 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.24</td>
@@ -459,7 +460,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.20</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">画面の共通部品を、設計の段で AI が自分で決める仕組みを足した。画面の型・共通部品・共通メッセージを原本に持ち、繰り返しを数える道具と検査 UI1〜UI8・UI10〜UI15 を足し、型ごとに 1 本を先に書いてから残りの画面を並べる回し方にした</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">画面の共通部品を、設計の段で AI が自分で決める仕組みを足した。</span><span class="s">画面の型・共通部品・共通メッセージを原本に持ち、繰り返しを数える道具と検査 UI1〜UI8・UI10〜UI15 を足し、型ごとに 1 本を先に書いてから残りの画面を並べる回し方にした</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.19</td>
@@ -483,31 +484,31 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.16</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">承認の検査を 2 件直した。部分の凍結は凍結する feature に関わる指摘だけで止める。内部の問合せの混入（Q5）は短い問い・語尾や全角半角の違い・内部だけの語も拾う（下の「0.7.16 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">承認の検査を 2 件直した。</span><span class="s">部分の凍結は凍結する feature に関わる指摘だけで止める。</span><span class="s">内部の問合せの混入（Q5）は短い問い・語尾や全角半角の違い・内部だけの語も拾う（下の「0.7.16 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.15</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">デプロイのモードが <code class="nw">local</code> の案件は外に公開するコマンドを止め、アプリの依存の定義と lock は <code class="nw">env-engineer</code> だけが書くようにした。承認の API・枝の保護の書き込みと、手元の口を外に出すトンネルは、どのモードでも止める（下の「0.7.15 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">デプロイのモードが <code class="nw">local</code> の案件は外に公開するコマンドを止め、アプリの依存の定義と lock は <code class="nw">env-engineer</code> だけが書くようにした。</span><span class="s">承認の API・枝の保護の書き込みと、手元の口を外に出すトンネルは、どのモードでも止める（下の「0.7.15 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.14</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">実装チームの「赤」を、落ちた理由で分けて確かめる道具 <code class="nw">tools/red_check.py</code> を足した。build-loop の段 1 は、テストの誤り・未確認・実装の前から通るテストが 0 件でないと確定しない（下の「0.7.14 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">実装チームの「赤」を、落ちた理由で分けて確かめる道具 <code class="nw">tools/red_check.py</code> を足した。</span><span class="s">build-loop の段 1 は、テストの誤り・未確認・実装の前から通るテストが 0 件でないと確定しない（下の「0.7.14 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.13</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">原本の YAML で、流れの書き方の値がカンマで切れて読まれる誤りを <code class="nw">spec_check</code> の Y5（エラー）にし、直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。見本と空の原本の雛形も直した（下の「0.7.13 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">原本の YAML で、流れの書き方の値がカンマで切れて読まれる誤りを <code class="nw">spec_check</code> の Y5（エラー）にし、直す道具 <code class="nw">tools/quote_cuts.py</code> を足した。</span><span class="s">見本と空の原本の雛形も直した（下の「0.7.13 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.12</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">実装チームの期待値の守りの穴を塞いだ。実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）。あわせて、配るテスト <code class="nw">test_docstruct.py</code> が案件のテーラリングで落ちないようにした</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">実装チームの期待値の守りの穴を塞いだ。</span><span class="s">実装者は <code class="nw">conftest.py</code> と pytest の設定のファイルを書けない。</span><span class="s">契約のテストの飛ばし・除外・収集の失敗があると <code class="nw">spec_check.py --build</code> が落ちる。</span><span class="s">テストの確定は、Git に残る feature ごとの一覧にした（下の「0.7.12 の詳細」）。</span><span class="s">あわせて、配るテスト <code class="nw">test_docstruct.py</code> が案件のテーラリングで落ちないようにした</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.11</td>
@@ -525,7 +526,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.9</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">案件の CI を見直した。道具のテストは同期の PR でだけ全部を回し、ふだんの PR は重いものを外す。<code class="nw">test</code> に PostgreSQL 17 を足した。<code class="nw">visual-check</code> は形式の組ごとの job に分けた（下の「0.7.9 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">案件の CI を見直した。</span><span class="s">道具のテストは同期の PR でだけ全部を回し、ふだんの PR は重いものを外す。</span><span class="s"><code class="nw">test</code> に PostgreSQL 17 を足した。</span><span class="s"><code class="nw">visual-check</code> は形式の組ごとの job に分けた（下の「0.7.9 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.8</td>
@@ -537,7 +538,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.7</td>
 <td data-label="日付">2026-12-24</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">守りの穴をふさいだ。前置きの語（<code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> など）・<code class="nw">uv run</code>・<code class="nw">find -exec</code> の後ろの書き込みを見る。取り込みの道具は、案（<code class="nw">plan.json</code>）の書き先と移すファイルを範囲の中に限る（下の「0.7.7 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">守りの穴をふさいだ。</span><span class="s">前置きの語（<code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> など）・<code class="nw">uv run</code>・<code class="nw">find -exec</code> の後ろの書き込みを見る。</span><span class="s">取り込みの道具は、案（<code class="nw">plan.json</code>）の書き先と移すファイルを範囲の中に限る（下の「0.7.7 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.6</td>
@@ -549,7 +550,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.5</td>
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">小さな不具合の直し。守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。<code class="nw">visual_check</code>・<code class="nw">render.py</code>・<code class="nw">render_slides.py</code> は、指定が無ければ本物の Office を使わない。D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py</code> の <code class="nw">link</code> の字下げと空の原本への <code class="nw">merge</code> を直す（下の「0.7.5 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">小さな不具合の直し。</span><span class="s">守りが道具の出力先の指定と <code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code> を見る。</span><span class="s"><code class="nw">visual_check</code>・<code class="nw">render.py</code>・<code class="nw">render_slides.py</code> は、指定が無ければ本物の Office を使わない。</span><span class="s">D23 の誤検知・<code class="nw">design_trace.py --conflicts</code>・<code class="nw">inquiries.py</code> の <code class="nw">link</code> の字下げと空の原本への <code class="nw">merge</code> を直す（下の「0.7.5 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.4</td>
@@ -567,7 +568,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.2</td>
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">成果物のディレクトリの組み替え（backlog 123）の準備。今の構成の動きを固定するテストと新しい構成の期待を先に足し、リンク切れの検査 <code class="nw">tools/site_links.py</code> と試しの案件の写しの E2E を足した。道具の出力は変えない（下の「0.7.2 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">成果物のディレクトリの組み替え（backlog 123）の準備。</span><span class="s">今の構成の動きを固定するテストと新しい構成の期待を先に足し、リンク切れの検査 <code class="nw">tools/site_links.py</code> と試しの案件の写しの E2E を足した。</span><span class="s">道具の出力は変えない（下の「0.7.2 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.7.1</td>
@@ -579,7 +580,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.7.0</td>
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">マイグレーションチーム（<code class="cc nw">/mig-team</code>）の最初の版。担当 2 つと入口の確かめ、目録の 10 文書と作る・作らないの初期値、現行資産の解析と現行資産一覧、現行仕様の復元と現行仕様書を足した（下の「0.7.0 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">マイグレーションチーム（<code class="cc nw">/mig-team</code>）の最初の版。</span><span class="s">担当 2 つと入口の確かめ、目録の 10 文書と作る・作らないの初期値、現行資産の解析と現行資産一覧、現行仕様の復元と現行仕様書を足した（下の「0.7.0 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.6.1</td>
@@ -591,13 +592,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.6.0</td>
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">案件リード（人がいない間も判断して進める統括）を足した。開くと今やるべきことが出て「進めて」で対応する。権限の表と守り、回し方の道具、Skill <code class="cc nw">/lead</code>、レビューの段上げ（下の「0.6.0 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">案件リード（人がいない間も判断して進める統括）を足した。</span><span class="s">開くと今やるべきことが出て「進めて」で対応する。</span><span class="s">権限の表と守り、回し方の道具、Skill <code class="cc nw">/lead</code>、レビューの段上げ（下の「0.6.0 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.5.1</td>
 <td data-label="日付">2026-12-23</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">PJ 管理の道具。問合せの振り分け（回答の要る時期・回答する側。内部の問合せは社内用の別ファイル。複数シートの取り込み）・フェーズ完了の確認と台帳（DOC-P16）・移行手順書（DOC-P06）（下の「0.5.1 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">PJ 管理の道具。</span><span class="s">問合せの振り分け（回答の要る時期・回答する側。内部の問合せは社内用の別ファイル。複数シートの取り込み）・フェーズ完了の確認と台帳（DOC-P16）・移行手順書（DOC-P06）（下の「0.5.1 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.5.0</td>
@@ -639,7 +640,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.4.11</td>
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">WBS の Excel（DOC-P02）を直した。段を L1〜L6 にし（領域を L2 にした）、日付と状況は L1 と L6 だけに持つ。段の開始の行に背景色、線表は状況ごとの色、凡例は 1 行 1 組。成果物の行に文書 ID・章の範囲・ファイルを出し、目録に無いものを検査で知らせる（下の「0.4.11 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">WBS の Excel（DOC-P02）を直した。</span><span class="s">段を L1〜L6 にし（領域を L2 にした）、日付と状況は L1 と L6 だけに持つ。</span><span class="s">段の開始の行に背景色、線表は状況ごとの色、凡例は 1 行 1 組。</span><span class="s">成果物の行に文書 ID・章の範囲・ファイルを出し、目録に無いものを検査で知らせる（下の「0.4.11 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.10</td>
@@ -651,19 +652,19 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.4.9</td>
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">スライドの線の重なりの検査を、クラウドの構成図に加えて業務フローにも広げた。同じ手順から出る線の幹と、同じ手順へ入る線の合流は通す。あわせて、業務フローの生成器が端の違う線を重ねて描かないように直した（下の「0.4.9 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">スライドの線の重なりの検査を、クラウドの構成図に加えて業務フローにも広げた。</span><span class="s">同じ手順から出る線の幹と、同じ手順へ入る線の合流は通す。</span><span class="s">あわせて、業務フローの生成器が端の違う線を重ねて描かないように直した（下の「0.4.9 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.8</td>
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">検査の警告を優先度（高・中・低）に分け、フェーズゲートでの扱いを 1 つの表にした。中は「残す理由」を書いたものだけ通し、2 回のゲートに残るか直した後に再び出ると高に格上げする。税率・単価のように時期で変わる値を持つマスタの適用期間の検査（D25）と、システムが送り直しを続ける状態に人が止める操作が無い検査（D23）を足した（下の「0.4.8 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">検査の警告を優先度（高・中・低）に分け、フェーズゲートでの扱いを 1 つの表にした。</span><span class="s">中は「残す理由」を書いたものだけ通し、2 回のゲートに残るか直した後に再び出ると高に格上げする。</span><span class="s">税率・単価のように時期で変わる値を持つマスタの適用期間の検査（D25）と、システムが送り直しを続ける状態に人が止める操作が無い検査（D23）を足した（下の「0.4.8 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.7</td>
 <td data-label="日付">2026-12-22</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">担当のモデルを決めた（オーナー承認。アプリとインフラの全部のチーム）。統括・方式の設計（<code class="nw">system-architect</code>・<code class="nw">infra-architect</code>）・レビューの担当は opus、ほかの担当は sonnet（<code class="nw">inherit</code> をやめ、別名で書く）。同じ検査に 3 回落ちたら sonnet → opus → fable → 人へ変更の提案、の順に上げる（下の「0.4.7 の詳細」）</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">担当のモデルを決めた（オーナー承認。アプリとインフラの全部のチーム）。</span><span class="s">統括・方式の設計（<code class="nw">system-architect</code>・<code class="nw">infra-architect</code>）・レビューの担当は opus、ほかの担当は sonnet（<code class="nw">inherit</code> をやめ、別名で書く）。</span><span class="s">同じ検査に 3 回落ちたら sonnet → opus → fable → 人へ変更の提案、の順に上げる（下の「0.4.7 の詳細」）</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.6</td>
@@ -687,25 +688,25 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.4.3</td>
 <td data-label="日付">2026-12-21</td>
 <td data-label="PR"><div class="cw xl">—</div></td>
-<td data-label="変更の概要"><div class="cw xl">試しの案件で設計チームを初めて回し（試しの PR #6）、独立レビュー（全体 0.65・重い 10 件）の指摘から、設計の中身を機械で見る検査を足した（下の「0.4.3 の詳細」）。文に出る表・番号の採り方・状態の行き止まり・操作した人の列（D18・D23・D24）、同じ機能の食い違い（D22）、テストの回答待ちと期待値の食い違い（TC4〜TC6）、要件の例外と API の一致（D19〜D21）。点検表・設計チームのレビューの採り直し・ヘッドレスの回し方・見かけの検査の CI を直した</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">試しの案件で設計チームを初めて回し（試しの PR #6）、独立レビュー（全体 0.65・重い 10 件）の指摘から、設計の中身を機械で見る検査を足した（下の「0.4.3 の詳細」）。</span><span class="s">文に出る表・番号の採り方・状態の行き止まり・操作した人の列（D18・D23・D24）、同じ機能の食い違い（D22）、テストの回答待ちと期待値の食い違い（TC4〜TC6）、要件の例外と API の一致（D19〜D21）。</span><span class="s">点検表・設計チームのレビューの採り直し・ヘッドレスの回し方・見かけの検査の CI を直した</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.2</td>
 <td data-label="日付">2026-12-21</td>
 <td data-label="PR"><div class="cw xl">#11</div></td>
-<td data-label="変更の概要"><div class="cw xl">インフラ方針書・設計書のクラウドの構成図（0.4.1）のスライドで、検査は通るのに読みにくかった所を直した。線が同じ所を束になって走る（同じ所から出る・入る線どうしも）・重ねた箱から出る線が回り込む・線が VPC やサブネットの枠の線の上を走る・「ロードバ／ランサー」と語の途中で折れる、の 4 つ。線は同じ道を共有せず、並ぶ線は間（5pt 前後）を取ってずらし、向かい合う箱はまっすぐ結ぶ。アイコンの右で語の途中で折れる名前はアイコンの下に置き、語が入らない列は広げる（スライドだけ）。線どうしが重なって走る（間 2pt 未満で 3pt を超えて共有）を致命の検査にした（構成図の枚。<code class="nw">check_pptx</code> と visual_check の P5） また、0.4.1 は CI のテストが 1 件落ちたままマージしていた（親の手順の誤り: CI の結果を見ずにマージのコマンドを続けて打った）。字体の無い CI で、機能仕様のシートの図 1 の見出しと行の並びが手元と変わっていた（0.4.1 で直したデータモデルと同じ種類の不具合が、並行して入った機能仕様の図に残っていた）。図の大きさを字体に依らない見積もりで決め、画像を作れないときも見出しと行の並びを同じにした</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">インフラ方針書・設計書のクラウドの構成図（0.4.1）のスライドで、検査は通るのに読みにくかった所を直した。</span><span class="s">線が同じ所を束になって走る（同じ所から出る・入る線どうしも）・重ねた箱から出る線が回り込む・線が VPC やサブネットの枠の線の上を走る・「ロードバ／ランサー」と語の途中で折れる、の 4 つ。</span><span class="s">線は同じ道を共有せず、並ぶ線は間（5pt 前後）を取ってずらし、向かい合う箱はまっすぐ結ぶ。</span><span class="s">アイコンの右で語の途中で折れる名前はアイコンの下に置き、語が入らない列は広げる（スライドだけ）。</span><span class="s">線どうしが重なって走る（間 2pt 未満で 3pt を超えて共有）を致命の検査にした（構成図の枚。<code class="nw">check_pptx</code> と visual_check の P5） また、0.4.1 は CI のテストが 1 件落ちたままマージしていた（親の手順の誤り: CI の結果を見ずにマージのコマンドを続けて打った）。</span><span class="s">字体の無い CI で、機能仕様のシートの図 1 の見出しと行の並びが手元と変わっていた（0.4.1 で直したデータモデルと同じ種類の不具合が、並行して入った機能仕様の図に残っていた）。</span><span class="s">図の大きさを字体に依らない見積もりで決め、画像を作れないときも見出しと行の並びを同じにした</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.1</td>
 <td data-label="日付">2026-12-21</td>
 <td data-label="PR"><div class="cw xl">#10</div></td>
-<td data-label="変更の概要"><div class="cw xl">設計チームを試しの案件で回す前の、設計の中身への指摘（122）への対応（下の「0.4.1 の詳細」）。データ設計の標準（共通カラム・履歴・名前・正規化・ER）、機能仕様とバックエンドの処理・排他とデータの保護・画面の入出力、要件から設計への落とし込みと実装できるかの点検、テストの点検。要件のタグを設計の前提から外し、設計チームの入口で要件の一通りを確かめる。インフラ方針書のクラウドの構成図。レビュー指摘表の形を変え、全シートの集計を足した。試しの同期で見つかった不具合を直した</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">設計チームを試しの案件で回す前の、設計の中身への指摘（122）への対応（下の「0.4.1 の詳細」）。</span><span class="s">データ設計の標準（共通カラム・履歴・名前・正規化・ER）、機能仕様とバックエンドの処理・排他とデータの保護・画面の入出力、要件から設計への落とし込みと実装できるかの点検、テストの点検。</span><span class="s">要件のタグを設計の前提から外し、設計チームの入口で要件の一通りを確かめる。</span><span class="s">インフラ方針書のクラウドの構成図。</span><span class="s">レビュー指摘表の形を変え、全シートの集計を足した。</span><span class="s">試しの同期で見つかった不具合を直した</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.4.0</td>
 <td data-label="日付">2026-12-21</td>
 <td data-label="PR"><div class="cw xl">#8</div></td>
-<td data-label="変更の概要"><div class="cw xl">オーナーの指摘 91〜115 への対応（下の「0.4.0 の詳細」）。基本設計を業務ごとの基本設計書にまとめ、1 件 1 ファイルの設計書を詳細設計へ移した。データモデル（概念）・移行の設計・客先のレビュー指摘表・WBS の前後関係・取り込みの入口（議事録・問合せの回答・レビュー指摘表）・共通の機能の点検を足した。スライドの文を文節で改行する。人に見せる名前から様式の名前を外した。設計チームを回した後にやることを<a href="./backlog.html">後でやること</a>にまとめた</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">オーナーの指摘 91〜115 への対応（下の「0.4.0 の詳細」）。</span><span class="s">基本設計を業務ごとの基本設計書にまとめ、1 件 1 ファイルの設計書を詳細設計へ移した。</span><span class="s">データモデル（概念）・移行の設計・客先のレビュー指摘表・WBS の前後関係・取り込みの入口（議事録・問合せの回答・レビュー指摘表）・共通の機能の点検を足した。</span><span class="s">スライドの文を文節で改行する。</span><span class="s">人に見せる名前から様式の名前を外した。</span><span class="s">設計チームを回した後にやることを<a href="./backlog.html">後でやること</a>にまとめた</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.3.1</td>
@@ -717,25 +718,25 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="版">0.3.0</td>
 <td data-label="日付">2026-12-20</td>
 <td data-label="PR"><div class="cw xl">#6</div></td>
-<td data-label="変更の概要"><div class="cw xl">オーナーの指摘への対応（文書の作り・WBS の Excel・見積のモード）と、テスト・移行の計画、基本設計の成果物、サブシステム別の版、インフラの文書とデプロイのモードを足した（下の「0.3.0 の詳細」）。用語「関門」を「フェーズゲート」に改めた</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">オーナーの指摘への対応（文書の作り・WBS の Excel・見積のモード）と、テスト・移行の計画、基本設計の成果物、サブシステム別の版、インフラの文書とデプロイのモードを足した（下の「0.3.0 の詳細」）。</span><span class="s">用語「関門」を「フェーズゲート」に改めた</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.4</td>
 <td data-label="日付">2026-12-20</td>
 <td data-label="PR"><div class="cw xl">#5</div></td>
-<td data-label="変更の概要"><div class="cw xl"><code class="nw">render --check</code> が、ブランチ名に <code class="nw">/</code> が入ると社内向けの頁を「中身が違う」と誤って判定するのを直した。CI（Linux のフォント・LibreOffice）でだけ出るスマホの横スクロールと、Excel の「出典と生成」のはみ出しを直した</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s"><code class="nw">render --check</code> が、ブランチ名に <code class="nw">/</code> が入ると社内向けの頁を「中身が違う」と誤って判定するのを直した。</span><span class="s">CI（Linux のフォント・LibreOffice）でだけ出るスマホの横スクロールと、Excel の「出典と生成」のはみ出しを直した</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.3</td>
 <td data-label="日付">2026-12-20</td>
 <td data-label="PR"><div class="cw xl">#4</div></td>
-<td data-label="変更の概要"><div class="cw xl">試しの案件の作り直しで出た崩れを直した（スマホの横スクロール、表の見出しに YAML の項目名、文字の薄さ、リンク漏れ、大日程の名前の二重）。表の見出しに項目名が出たら致命にする検査を足した</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">試しの案件の作り直しで出た崩れを直した（スマホの横スクロール、表の見出しに YAML の項目名、文字の薄さ、リンク漏れ、大日程の名前の二重）。</span><span class="s">表の見出しに項目名が出たら致命にする検査を足した</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.2</td>
 <td data-label="日付">2026-12-19</td>
 <td data-label="PR"><div class="cw xl">#3</div></td>
-<td data-label="変更の概要"><div class="cw xl">自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した</div></td>
+<td data-label="変更の概要"><div class="cw xl"><span class="s">自前の様式の文書（PJ 計画書・業務要件・システム要件・基本設計書）を Word から PowerPoint にした。</span><span class="s">名前が主で ID は従、人は呼び名、YAML を人が読む面に出さない。</span><span class="s">想定の画面一覧、状態遷移の条件分岐、縦の全体業務フロー（Excel）、成果物一覧の記載概要、部分の凍結を足した</span></div></td>
 </tr>
 <tr>
 <td data-label="版">0.2.1</td>
@@ -1364,7 +1365,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>人月の併記</td>
-<td><div class="cw xl">社内用の見積内訳・<code class="nw">estimate.py</code> の画面の表・線表の人日の軸に「換算人月（人日÷1 人月の日数）」を並べる（日数は原本の <code class="nw">rates.days_per_month</code>）。人ごとの集計では「契約の人月（人ごとに 0.5 で切り上げ）」と別の列にする。客先向けの文書は人日も人月も出さない</div></td>
+<td><div class="cw xl"><span class="s">社内用の見積内訳・<code class="nw">estimate.py</code> の画面の表・線表の人日の軸に「換算人月（人日÷1 人月の日数）」を並べる（日数は原本の <code class="nw">rates.days_per_month</code>）。</span><span class="s">人ごとの集計では「契約の人月（人ごとに 0.5 で切り上げ）」と別の列にする。</span><span class="s">客先向けの文書は人日も人月も出さない</span></div></td>
 </tr>
 <tr>
 <td>テスト</td>
@@ -1443,7 +1444,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>対象</td>
-<td><div class="cw xl">作成の要否を人が決めて「作成する」とした顧客提示の成果物。人が決めていないもののうち案が「作成する」のものは「作成の要否の確定待ち」の節に分けて載せる（案が「作成しない」のものは定義書に出さず、成果物一覧に残す）。決めて作らない・ほかで代える、内部管理、廃止、社内向け、補足資料は載せない（件数も出さない）</div></td>
+<td><div class="cw xl"><span class="s">作成の要否を人が決めて「作成する」とした顧客提示の成果物。</span><span class="s">人が決めていないもののうち案が「作成する」のものは「作成の要否の確定待ち」の節に分けて載せる（案が「作成しない」のものは定義書に出さず、成果物一覧に残す）。</span><span class="s">決めて作らない・ほかで代える、内部管理、廃止、社内向け、補足資料は載せない（件数も出さない）</span></div></td>
 </tr>
 <tr>
 <td>全体の一覧表</td>
@@ -1451,11 +1452,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>成果物ごとの表</td>
-<td><div class="cw xl">章・記載項目・範囲と粒度。1 枚に複数の成果物を詰め、成果物の見出しの行に形式・作成の単位と、納入物は検収の基準、管理文書は確かめる会議・頻度・発注元の承認の要否を書く（列の名前は見出しの行の中身も含める）。定義書そのものの承認する人は目録に書く（発注元の PM）</div></td>
+<td><div class="cw xl"><span class="s">章・記載項目・範囲と粒度。</span><span class="s">1 枚に複数の成果物を詰め、成果物の見出しの行に形式・作成の単位と、納入物は検収の基準、管理文書は確かめる会議・頻度・発注元の承認の要否を書く（列の名前は見出しの行の中身も含める）。</span><span class="s">定義書そのものの承認する人は目録に書く（発注元の PM）</span></div></td>
 </tr>
 <tr>
 <td>原本</td>
-<td><div class="cw xl">汎用版の既定 <code>templates/standards/deliverable-definitions.yaml</code> と、案件の差分 <code>docs/00-project/deliverable-definitions.yaml</code>（同じ章は差し替え、無い章は足す）。章の名前と並びは目録</div></td>
+<td><div class="cw xl"><span class="s">汎用版の既定 <code>templates/standards/deliverable-definitions.yaml</code> と、案件の差分 <code>docs/00-project/deliverable-definitions.yaml</code>（同じ章は差し替え、無い章は足す）。</span><span class="s">章の名前と並びは目録</span></div></td>
 </tr>
 <tr>
 <td>検査</td>
@@ -1463,7 +1464,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>社内の語の原本</td>
-<td><div class="cw xl"><code>templates/standards/customer-words.yaml</code>（AI の語・担当の定義の名前とチームの呼び名・道具の名前と操作・版の管理の語。チームの呼び名は、案件の体制（ステークホルダーの役割と呼び名、PJ 計画書の体制）にある名前なら当てない。定義書だけは開発の手順の語（PR・プルリクエスト）・道具と原本の名前も）。読むのは <code class="nw">tools/customer_words.py</code> の <code class="nw">find(text, root, definition)</code></div></td>
+<td><div class="cw xl"><span class="s"><code>templates/standards/customer-words.yaml</code>（AI の語・担当の定義の名前とチームの呼び名・道具の名前と操作・版の管理の語。チームの呼び名は、案件の体制（ステークホルダーの役割と呼び名、PJ 計画書の体制）にある名前なら当てない。定義書だけは開発の手順の語（PR・プルリクエスト）・道具と原本の名前も）。</span><span class="s">読むのは <code class="nw">tools/customer_words.py</code> の <code class="nw">find(text, root, definition)</code></span></div></td>
 </tr>
 </tbody>
 </table>
@@ -1486,7 +1487,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>固定の文</td>
-<td><div class="cw xl">版が無いときの改版履歴は「初版の承認前のため、改版の記録はまだ無い。」と文書の状態だけを書く（HTML・PowerPoint・Excel・Word）。Excel と Word の「生成: …」の行は更新日だけにし、文書のプロパティの作成者も道具の名前をやめた（「開発側」）。成果物一覧の「承認した版」はタグの名前でなく版の番号（v1）を出す。AI・チーム名・道具の名前を含む目録と道具の固定の文を役割や中身の言葉に直した</div></td>
+<td><div class="cw xl"><span class="s">版が無いときの改版履歴は「初版の承認前のため、改版の記録はまだ無い。」と文書の状態だけを書く（HTML・PowerPoint・Excel・Word）。</span><span class="s">Excel と Word の「生成: …」の行は更新日だけにし、文書のプロパティの作成者も道具の名前をやめた（「開発側」）。</span><span class="s">成果物一覧の「承認した版」はタグの名前でなく版の番号（v1）を出す。</span><span class="s">AI・チーム名・道具の名前を含む目録と道具の固定の文を役割や中身の言葉に直した</span></div></td>
 </tr>
 <tr>
 <td>語の原本</td>
@@ -1511,11 +1512,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>原本の書き方</td>
-<td><div class="cw xl">担当が写す原本の例（<code class="nw">schemas.md</code> の PJ 計画書の例）に社内の語（担当の定義の名前・<code class="nw">req/vN</code> のタグ・原本の YAML）があったので直した。原本の値の文に社内の語を書かない決まりを <code class="nw">schemas.md</code> と <code>.claude/rules/presentation.md</code> に足した（<code class="nw">specs/design/</code> にも適用）</div></td>
+<td><div class="cw xl"><span class="s">担当が写す原本の例（<code class="nw">schemas.md</code> の PJ 計画書の例）に社内の語（担当の定義の名前・<code class="nw">req/vN</code> のタグ・原本の YAML）があったので直した。</span><span class="s">原本の値の文に社内の語を書かない決まりを <code class="nw">schemas.md</code> と <code>.claude/rules/presentation.md</code> に足した（<code class="nw">specs/design/</code> にも適用）</span></div></td>
 </tr>
 <tr>
 <td>版の呼び方</td>
-<td><div class="cw xl">plan.yaml の外の文に書かれた <code class="nw">req/v1</code>・<code class="nw">spec/v1</code> も、大日程と同じフェーズゲートの呼び名（要件の承認・設計の承認）にして出す（言い換えは <code class="nw">tools/revisions.py</code> の <code class="nw">gate_words</code> の 1 か所）。成果物一覧の列は「承認済みの版」（凡例に「v1・v2 の形で示す。承認前の版は改版履歴に v2案」）</div></td>
+<td><div class="cw xl"><span class="s">plan.yaml の外の文に書かれた <code class="nw">req/v1</code>・<code class="nw">spec/v1</code> も、大日程と同じフェーズゲートの呼び名（要件の承認・設計の承認）にして出す（言い換えは <code class="nw">tools/revisions.py</code> の <code class="nw">gate_words</code> の 1 か所）。</span><span class="s">成果物一覧の列は「承認済みの版」（凡例に「v1・v2 の形で示す。承認前の版は改版履歴に v2案」）</span></div></td>
 </tr>
 <tr>
 <td>作成の時期の工程の名前</td>
@@ -1531,7 +1532,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>工数</td>
-<td><div class="cw xl">工数は台帳の項目として持ち、客先と共有する（発注元と開発側の両方の作業時間を入力して集計する。オーナー決定 2026-12-24）。レビュー指摘表の定義と目録の概要に、レビューの記録（所属＝発注元／開発側・氏名・作業・工数）と回・人・所属ごとの工数の集計を、変更管理台帳の定義に変更の影響（工数・期間・費用）を書いた。指摘の密度・指摘効率も社内の語にしない。レビュー指摘表の雛形の工数の欄は、レビュー指摘表と変更管理台帳の作業（#71）で発注元・開発側の両方になる。この変更はその後に入れる</div></td>
+<td><div class="cw xl"><span class="s">工数は台帳の項目として持ち、客先と共有する（発注元と開発側の両方の作業時間を入力して集計する。オーナー決定 2026-12-24）。</span><span class="s">レビュー指摘表の定義と目録の概要に、レビューの記録（所属＝発注元／開発側・氏名・作業・工数）と回・人・所属ごとの工数の集計を、変更管理台帳の定義に変更の影響（工数・期間・費用）を書いた。</span><span class="s">指摘の密度・指摘効率も社内の語にしない。</span><span class="s">レビュー指摘表の雛形の工数の欄は、レビュー指摘表と変更管理台帳の作業（#71）で発注元・開発側の両方になる。</span><span class="s">この変更はその後に入れる</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -1550,7 +1551,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="番号">N5（客先向けの生成物の社内の語）</td>
 <td data-label="ゲートでの扱い"><div class="cw">中。承認の検査（<code class="nw">--release req</code> と <code class="nw">--release spec</code>）ではエラー</div></td>
-<td data-label="直し方"><div class="cw xl">原本の文を客先の言葉（役割の名前・文書の状態・中身）に直して作り直す。残すなら <code>docs/00-project/check-waivers.yaml</code> に期限つきの理由を書く（2 回のゲートに残ると高になり、残せない）</div></td>
+<td data-label="直し方"><div class="cw xl"><span class="s">原本の文を客先の言葉（役割の名前・文書の状態・中身）に直して作り直す。</span><span class="s">残すなら <code>docs/00-project/check-waivers.yaml</code> に期限つきの理由を書く（2 回のゲートに残ると高になり、残せない）</span></div></td>
 </tr>
 <tr>
 <td data-label="番号">N6（作成の要否を人が決めていない成果物）</td>
@@ -1628,11 +1629,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>章</td>
-<td><div class="cw xl">DOC-P01 の第 5 部「開発計画」。開発の方針・工程と入口と出口・開発の進め方の決まり（担当の人数と呼び名は体制の表に書き、第 5 部には体制の表に無い役割を出さない）・開発の標準・開発環境とツール・ソースの構成管理と変更の流れ・進捗管理・開発の品質管理・リリースと移行への引き渡し。第 1〜4 部の番号は変えていない</div></td>
+<td><div class="cw xl"><span class="s">DOC-P01 の第 5 部「開発計画」。</span><span class="s">開発の方針・工程と入口と出口・開発の進め方の決まり（担当の人数と呼び名は体制の表に書き、第 5 部には体制の表に無い役割を出さない）・開発の標準・開発環境とツール・ソースの構成管理と変更の流れ・進捗管理・開発の品質管理・リリースと移行への引き渡し。</span><span class="s">第 1〜4 部の番号は変えていない</span></div></td>
 </tr>
 <tr>
 <td>原本</td>
-<td><div class="cw xl"><code class="nw">plan.yaml</code> の <code class="nw">development</code>。開発の方針（方式・手法と理由）は案件が書く。ほかの節は書かなければハーネスが実際に行う進め方が出る。工程は大日程（<code class="nw">master_schedule</code>）のフェーズ、環境はインフラ方針（<code class="nw">infra-policy.yaml</code>）の環境から引く</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">plan.yaml</code> の <code class="nw">development</code>。</span><span class="s">開発の方針（方式・手法と理由）は案件が書く。</span><span class="s">ほかの節は書かなければハーネスが実際に行う進め方が出る。</span><span class="s">工程は大日程（<code class="nw">master_schedule</code>）のフェーズ、環境はインフラ方針（<code class="nw">infra-policy.yaml</code>）の環境から引く</span></div></td>
 </tr>
 <tr>
 <td>図</td>
@@ -1644,7 +1645,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>検査</td>
-<td><div class="cw xl">spec_check の O3（開発計画が無い・開発の方針の空き。中。要件の承認ではエラー）。記載事項は <code>templates/checklists/dev-plan.yaml</code>。書いた工程と環境が大日程・インフラ方針と食い違うときも O3（中）</div></td>
+<td><div class="cw xl"><span class="s">spec_check の O3（開発計画が無い・開発の方針の空き。中。要件の承認ではエラー）。</span><span class="s">記載事項は <code>templates/checklists/dev-plan.yaml</code>。</span><span class="s">書いた工程と環境が大日程・インフラ方針と食い違うときも O3（中）</span></div></td>
 </tr>
 <tr>
 <td>デジタル庁様式の Word</td>
@@ -1666,7 +1667,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>文書管理</td>
-<td><div class="cw xl">フォルダ構成と配置（どのフォルダにどの文書を置くか。置き場は <code class="nw">tools/deliverable_paths.py</code> と目録から作る。1 つのフォルダの文書は先の 3 つと件数）・版数の付け方・改版履歴・ファイル名・保管と廃棄・アクセス権・版を管理する対象の分担。版数の上げ方の図。表は <code class="nw">management.documents</code> の <code class="nw">layout</code>・<code class="nw">numbering</code>・<code class="nw">naming</code>・<code class="nw">retention</code>・<code class="nw">access</code>・<code class="nw">boundary</code> で差し替えられる。スライドは 6 枚</div></td>
+<td><div class="cw xl"><span class="s">フォルダ構成と配置（どのフォルダにどの文書を置くか。置き場は <code class="nw">tools/deliverable_paths.py</code> と目録から作る。1 つのフォルダの文書は先の 3 つと件数）・版数の付け方・改版履歴・ファイル名・保管と廃棄・アクセス権・版を管理する対象の分担。</span><span class="s">版数の上げ方の図。</span><span class="s">表は <code class="nw">management.documents</code> の <code class="nw">layout</code>・<code class="nw">numbering</code>・<code class="nw">naming</code>・<code class="nw">retention</code>・<code class="nw">access</code>・<code class="nw">boundary</code> で差し替えられる。</span><span class="s">スライドは 6 枚</span></div></td>
 </tr>
 <tr>
 <td>レビュー管理（新しい節）</td>
@@ -1678,7 +1679,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>指摘の管理で定例が見るもの</td>
-<td><div class="cw xl">第 4 部の客先レビューの指摘の「定例で見る」文を、レビューの記録に発注元と開発側の工数を残し、回・人・所属ごとの集計と指摘の密度を見る形にした。台帳のヘッダの工数は定例で見る元にしない</div></td>
+<td><div class="cw xl"><span class="s">第 4 部の客先レビューの指摘の「定例で見る」文を、レビューの記録に発注元と開発側の工数を残し、回・人・所属ごとの集計と指摘の密度を見る形にした。</span><span class="s">台帳のヘッダの工数は定例で見る元にしない</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -1787,7 +1788,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>原本に足した項目</td>
-<td><div class="cw xl"><code class="nw">business-requirements.yaml</code> の <code class="nw">overview</code>（<code class="nw">system</code>・<code class="nw">parties</code>・<code class="nw">links</code>）、業務の <code class="nw">places</code>・<code class="nw">on_overview</code>・<code class="nw">on_overview_note</code>（形は req-docs の <code class="nw">schemas.md</code>）。無くても描ける（足りない分は知らせる。下の「検査」）</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">business-requirements.yaml</code> の <code class="nw">overview</code>（<code class="nw">system</code>・<code class="nw">parties</code>・<code class="nw">links</code>）、業務の <code class="nw">places</code>・<code class="nw">on_overview</code>・<code class="nw">on_overview_note</code>（形は req-docs の <code class="nw">schemas.md</code>）。</span><span class="s">無くても描ける（足りない分は知らせる。下の「検査」）</span></div></td>
 </tr>
 <tr>
 <td>出す先</td>
@@ -1795,7 +1796,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>多いとき</td>
-<td><div class="cw xl">スライドは 1 枚で書く。引けない線と札は図の下に並べる。字を 10pt まで下げても箱が高さに入らないときだけ、業務を並びの順に分け、別の枚の業務は名前だけの破線の箱で残す。枚ごとの業務の数はそろえる</div></td>
+<td><div class="cw xl"><span class="s">スライドは 1 枚で書く。</span><span class="s">引けない線と札は図の下に並べる。</span><span class="s">字を 10pt まで下げても箱が高さに入らないときだけ、業務を並びの順に分け、別の枚の業務は名前だけの破線の箱で残す。</span><span class="s">枚ごとの業務の数はそろえる</span></div></td>
 </tr>
 <tr>
 <td>題</td>
@@ -1803,7 +1804,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>検査</td>
-<td><div class="cw xl"><code class="nw">overview.links</code> の端の ID が無ければ Y3。渡すもの（<code class="nw">what</code>）には名前の決まり T4 が当たる。崩れの検査（P4）は、業務全体図の線が箱の文字を横切ると致命。呼び名・外部 IF の相手と向き・渡すもの・端の名前が原本に無いと BO1（中。図の下の注記、スライドは下の帯の「未確認」と同じ判定）</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">overview.links</code> の端の ID が無ければ Y3。</span><span class="s">渡すもの（<code class="nw">what</code>）には名前の決まり T4 が当たる。</span><span class="s">崩れの検査（P4）は、業務全体図の線が箱の文字を横切ると致命。</span><span class="s">呼び名・外部 IF の相手と向き・渡すもの・端の名前が原本に無いと BO1（中。図の下の注記、スライドは下の帯の「未確認」と同じ判定）</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -1834,11 +1835,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><div class="cw">名前の差し込み（<code class="nw">people.py</code>・<code class="nw">render_slides.py</code>。backlog 165）</div></td>
-<td><div class="cw xl">ID を名前や呼び名に置き換えた所の半角の空白のうち、ID が英数字だから入れたものを詰める（「先に FN-007 を通し」→「先に契約の単価の当てはめを通し」）。詰めるのは、前が助詞か全角の記号・後ろが平仮名か全角の記号で、名前の端が日本語の字のときだけ。名詞の隣（「詳細 業務要件定義書 第 3 部」）と、名前の端が英数字の側（「版は PostgreSQL」）の空白は残す。置き換えていない所の空白は変えない</div></td>
+<td><div class="cw xl"><span class="s">ID を名前や呼び名に置き換えた所の半角の空白のうち、ID が英数字だから入れたものを詰める（「先に FN-007 を通し」→「先に契約の単価の当てはめを通し」）。</span><span class="s">詰めるのは、前が助詞か全角の記号・後ろが平仮名か全角の記号で、名前の端が日本語の字のときだけ。</span><span class="s">名詞の隣（「詳細 業務要件定義書 第 3 部」）と、名前の端が英数字の側（「版は PostgreSQL」）の空白は残す。</span><span class="s">置き換えていない所の空白は変えない</span></div></td>
 </tr>
 <tr>
 <td><div class="cw">項目名の見出し（<code class="nw">render.py</code>。backlog 166）</div></td>
-<td><div class="cw xl">原本の形（各 Skill の <code class="nw">references/schemas.md</code>）の項目名のうち、見出しの表に無かったものに業務の日本語の名前を足した。雛形の道具（<code class="nw">blank_templates.py</code>）が持っていた別の表は、<code class="nw">render.py</code> の表にまとめた</div></td>
+<td><div class="cw xl"><span class="s">原本の形（各 Skill の <code class="nw">references/schemas.md</code>）の項目名のうち、見出しの表に無かったものに業務の日本語の名前を足した。</span><span class="s">雛形の道具（<code class="nw">blank_templates.py</code>）が持っていた別の表は、<code class="nw">render.py</code> の表にまとめた</span></div></td>
 </tr>
 <tr>
 <td><div class="cw">テスト</div></td>
@@ -1952,11 +1953,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>デプロイのモードが <code class="nw">local</code> の案件</td>
-<td><div class="cw xl"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code>（未設定・知らない値・ファイル無しも <code class="nw">deploy_gate.py</code> と同じで <code class="nw">local</code>）のとき、<code class="nw">guard_bash.py</code> が外へ公開・反映するコマンドを止める。守りは作業中の値と main に入った値（<code class="nw">origin/main</code>。読めなければ <code class="nw">local</code>）の両方を読み、どちらかが <code class="nw">local</code> なら止める。<code class="nw">vercel</code>・<code class="nw">netlify deploy</code>・<code class="nw">gh workflow run</code>／<code class="nw">enable</code>（反映しない workflow を除く）・<code class="nw">gh api</code> の dispatches・トンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>）・<code class="nw">aws</code> の書き込み・<code class="nw">cdk deploy</code>・<code class="nw">terraform apply</code>・<code class="nw">docker push</code>・<code class="nw">fly</code>・<code class="nw">railway</code> など。前置き（<code class="nw">env</code>・<code class="nw">timeout</code>・<code class="nw">nice</code>・<code class="nw">sudo</code>）・<code class="nw">bash -c</code>・<code class="nw">npx</code> の後ろも見る。push・PR・CI・マージと、手元の <code class="nw">docker compose</code>・<code class="nw">uv run</code>・<code class="nw">npm run dev</code>・<code class="nw">curl localhost</code> は通る</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">project.yaml</code> の <code class="nw">run.deploy</code> が <code class="nw">local</code>（未設定・知らない値・ファイル無しも <code class="nw">deploy_gate.py</code> と同じで <code class="nw">local</code>）のとき、<code class="nw">guard_bash.py</code> が外へ公開・反映するコマンドを止める。</span><span class="s">守りは作業中の値と main に入った値（<code class="nw">origin/main</code>。読めなければ <code class="nw">local</code>）の両方を読み、どちらかが <code class="nw">local</code> なら止める。</span><span class="s"><code class="nw">vercel</code>・<code class="nw">netlify deploy</code>・<code class="nw">gh workflow run</code>／<code class="nw">enable</code>（反映しない workflow を除く）・<code class="nw">gh api</code> の dispatches・トンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>）・<code class="nw">aws</code> の書き込み・<code class="nw">cdk deploy</code>・<code class="nw">terraform apply</code>・<code class="nw">docker push</code>・<code class="nw">fly</code>・<code class="nw">railway</code> など。</span><span class="s">前置き（<code class="nw">env</code>・<code class="nw">timeout</code>・<code class="nw">nice</code>・<code class="nw">sudo</code>）・<code class="nw">bash -c</code>・<code class="nw">npx</code> の後ろも見る。</span><span class="s">push・PR・CI・マージと、手元の <code class="nw">docker compose</code>・<code class="nw">uv run</code>・<code class="nw">npm run dev</code>・<code class="nw">curl localhost</code> は通る</span></div></td>
 </tr>
 <tr>
 <td>緩める書き換え</td>
-<td><div class="cw xl"><code class="nw">run.deploy</code> を <code class="nw">local</code> から <code class="nw">poc</code>・<code class="nw">aws</code> に変える Edit・Write は、どのセッションでも止まる。<code class="nw">local</code> の間は <code class="nw">project.yaml</code> に書くコマンド（<code class="nw">sed -i</code>・<code class="nw">yq -i</code>・<code class="nw">python -c</code>・<code class="nw">cp</code>・リダイレクトなど）も止まる（読むコマンドは通る）。<code class="nw">origin/main</code> の記録を手で動かす操作（<code class="nw">git update-ref</code>・<code class="nw">git remote set-url</code>・<code class="nw">.git/</code> への書き込みなど）も止まる。<code class="nw">project.yaml</code> に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した）</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">run.deploy</code> を <code class="nw">local</code> から <code class="nw">poc</code>・<code class="nw">aws</code> に変える Edit・Write は、どのセッションでも止まる。</span><span class="s"><code class="nw">local</code> の間は <code class="nw">project.yaml</code> に書くコマンド（<code class="nw">sed -i</code>・<code class="nw">yq -i</code>・<code class="nw">python -c</code>・<code class="nw">cp</code>・リダイレクトなど）も止まる（読むコマンドは通る）。</span><span class="s"><code class="nw">origin/main</code> の記録を手で動かす操作（<code class="nw">git update-ref</code>・<code class="nw">git remote set-url</code>・<code class="nw">.git/</code> への書き込みなど）も止まる。</span><span class="s"><code class="nw">project.yaml</code> に触る main への PR は、案件リードはマージせず人を待つ（CODEOWNERS にも足した）</span></div></td>
 </tr>
 <tr>
 <td><code class="nw">poc</code>・<code class="nw">aws</code> の案件</td>
@@ -1964,19 +1965,19 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>アプリの依存</td>
-<td><div class="cw xl"><code class="nw">pyproject.toml</code>・<code class="nw">uv.lock</code>・<code class="nw">package.json</code>・<code class="nw">package-lock.json</code> は <code class="nw">env-engineer</code> だけが書く。<code class="nw">implementer</code>・<code class="nw">test-writer</code> は Edit・Write も <code class="nw">uv add</code>・<code class="nw">npm install &lt;名前&gt;</code> も止まり、足したいときは <code class="nw">env-engineer</code> に頼む</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">pyproject.toml</code>・<code class="nw">uv.lock</code>・<code class="nw">package.json</code>・<code class="nw">package-lock.json</code> は <code class="nw">env-engineer</code> だけが書く。</span><span class="s"><code class="nw">implementer</code>・<code class="nw">test-writer</code> は Edit・Write も <code class="nw">uv add</code>・<code class="nw">npm install &lt;名前&gt;</code> も止まり、足したいときは <code class="nw">env-engineer</code> に頼む</span></div></td>
 </tr>
 <tr>
 <td>記録を偽る形（<code class="nw">local</code> の間）</td>
-<td><div class="cw xl"><code class="nw">GIT_CONFIG_*</code>・<code class="nw">GIT_DIR</code>・<code class="nw">GIT_SSH_COMMAND</code> などの指定と、git を打つときの <code class="nw">HOME</code> の差し替えを止める。インタプリタが <code class="nw">.git</code> の設定・参照を書く形も止める（読むだけは通る）。守りは、利用者の全体の設定を使わずに記録を読み、<code class="nw">.git/config</code> の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら <code class="nw">local</code> と見る。利用者と端末の git の設定（<code class="nw">~/.gitconfig</code>・<code class="nw">~/.config/git/config</code>・<code class="cc nw">/etc/gitconfig</code>・include の先）も当てた後の origin の行き先（<code class="nw">git remote get-url</code>）が別のリポジトリになるときと、全体の設定の fetch の指定が別の枝を取り込むときも <code class="nw">local</code> と見る。<code class="nw">local</code> の間は、利用者の git の設定への Bash・Edit・Write の書き込みを止める</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">GIT_CONFIG_*</code>・<code class="nw">GIT_DIR</code>・<code class="nw">GIT_SSH_COMMAND</code> などの指定と、git を打つときの <code class="nw">HOME</code> の差し替えを止める。</span><span class="s">インタプリタが <code class="nw">.git</code> の設定・参照を書く形も止める（読むだけは通る）。</span><span class="s">守りは、利用者の全体の設定を使わずに記録を読み、<code class="nw">.git/config</code> の insteadOf・origin の URL が GitHub の形でない・別の枝を origin の記録に取り込む指定・最後の fetch（reflog）と違う、のどれかなら <code class="nw">local</code> と見る。</span><span class="s">利用者と端末の git の設定（<code class="nw">~/.gitconfig</code>・<code class="nw">~/.config/git/config</code>・<code class="cc nw">/etc/gitconfig</code>・include の先）も当てた後の origin の行き先（<code class="nw">git remote get-url</code>）が別のリポジトリになるときと、全体の設定の fetch の指定が別の枝を取り込むときも <code class="nw">local</code> と見る。</span><span class="s"><code class="nw">local</code> の間は、利用者の git の設定への Bash・Edit・Write の書き込みを止める</span></div></td>
 </tr>
 <tr>
 <td>外に出す操作の壁（鍵と人の承認）</td>
-<td><div class="cw xl">HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。<code class="nw">tools/publish_keys.py</code> が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。SessionStart も問題があるときに知らせる。<code class="nw">deploy</code> の <code class="nw">gate</code> の job は secret を読まない（<code class="nw">deploy_gate.py --no-secrets</code>）。どのモードでも、AI の承認の API・environment・secret・枝の保護（branch protection・rulesets）の書き込みと、手元の口を外に出すトンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>。鍵が要らず、鍵の置き場の壁で止まらない）は止める</div></td>
+<td><div class="cw xl"><span class="s">HARNESS.md に「脅威の見方」を足した（手元の守りは誤りを止める層で、壁は鍵の置き場と environment の人の承認。人が始めるときに GitHub で設定する手順）。</span><span class="s"><code class="nw">tools/publish_keys.py</code> が、手元の公開の鍵（値は出さない）と、environment の承認・枝の絞り・リポジトリの secret を確かめる（読めなければ「未確認」）。</span><span class="s">SessionStart も問題があるときに知らせる。</span><span class="s"><code class="nw">deploy</code> の <code class="nw">gate</code> の job は secret を読まない（<code class="nw">deploy_gate.py --no-secrets</code>）。</span><span class="s">どのモードでも、AI の承認の API・environment・secret・枝の保護（branch protection・rulesets）の書き込みと、手元の口を外に出すトンネル（<code class="nw">ngrok</code>・<code class="nw">cloudflared</code>・<code class="nw">lt</code>・<code class="nw">tailscale funnel</code>・<code class="nw">ssh -R</code>。鍵が要らず、鍵の置き場の壁で止まらない）は止める</span></div></td>
 </tr>
 <tr>
 <td>案件リードが読む main の記録</td>
-<td><div class="cw xl"><code class="nw">lead_merge.py</code> は権限の表を完全な参照名 <code class="nw">refs/remotes/origin/main</code> で読み、<code class="nw">git fetch</code> に失敗したらマージも close もしない。<code class="nw">lead_brief.py collect</code> の承認者も <code class="nw">refs/remotes/origin/HEAD</code> から読む。同じ名前の枝・タグ・<code class="nw">git replace</code> では差し替わらない</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">lead_merge.py</code> は権限の表を完全な参照名 <code class="nw">refs/remotes/origin/main</code> で読み、<code class="nw">git fetch</code> に失敗したらマージも close もしない。</span><span class="s"><code class="nw">lead_brief.py collect</code> の承認者も <code class="nw">refs/remotes/origin/HEAD</code> から読む。</span><span class="s">同じ名前の枝・タグ・<code class="nw">git replace</code> では差し替わらない</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -2005,7 +2006,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>未確認</td>
-<td><div class="cw xl">足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）、<code class="nw">src/</code> の物でない物（dict・テストの中の Fake・None）で設計の名前の属性を読んだ。打ち間違いか、設計に無い呼び方かを人が確かめる</div></td>
+<td><div class="cw xl"><span class="s">足りない名前の一部だけが設計と合う（設計に無い関数名・メソッド名・モジュール名・パッケージ名）、<code class="nw">src/</code> の物でない物（dict・テストの中の Fake・None）で設計の名前の属性を読んだ。</span><span class="s">打ち間違いか、設計に無い呼び方かを人が確かめる</span></div></td>
 </tr>
 <tr>
 <td>通る</td>
@@ -2052,15 +2053,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw xl">契約のテスト（<code class="nw">tests/unit/</code> の internal 以外と <code class="nw">tests/steps/</code>）が飛ばされても、検査は通った</div></td>
-<td><div class="cw xl"><code class="nw">spec_check.py --build</code> に U4 を足した。<code class="nw">tools/contract_tests.py</code> が契約のテストだけを走らせ、skip・xfail・xpass・除外・収集の失敗・失敗が 1 件でもあればエラーにする。<code class="nw">tests/unit/internal/</code> は読まない</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">spec_check.py --build</code> に U4 を足した。</span><span class="s"><code class="nw">tools/contract_tests.py</code> が契約のテストだけを走らせ、skip・xfail・xpass・除外・収集の失敗・失敗が 1 件でもあればエラーにする。</span><span class="s"><code class="nw">tests/unit/internal/</code> は読まない</span></div></td>
 </tr>
 <tr>
 <td><div class="cw xl">確定の印 <code class="nw">.claude/state/tests-locked</code> は Git に入らない 1 個のファイルで、Actions の新しい checkout には無く、手元では次の feature の新しいテストまで止めた</div></td>
-<td><div class="cw xl"><code class="nw">tools/test_lock.py</code> が feature ごとの一覧（<code>docs/00-project/test-locks/{feature}.json</code>。ファイルと sha256・凍結の版）を書く。載ったファイルは test-writer が書けず、載っていない新しいテストは書ける。<code class="nw">spec_check.py --build</code> の U5 がファイルとの一致を、U6 が一覧に無いテストを見る（一覧が 1 つでもある案件ではエラー、無い案件では警告）</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">tools/test_lock.py</code> が feature ごとの一覧（<code>docs/00-project/test-locks/{feature}.json</code>。ファイルと sha256・凍結の版）を書く。</span><span class="s">載ったファイルは test-writer が書けず、載っていない新しいテストは書ける。</span><span class="s"><code class="nw">spec_check.py --build</code> の U5 がファイルとの一致を、U6 が一覧に無いテストを見る（一覧が 1 つでもある案件ではエラー、無い案件では警告）</span></div></td>
 </tr>
 <tr>
-<td><div class="cw xl">test-writer がひな形の <code class="nw">tests/conftest.py</code> を 2 行書き換えるだけで、確定したテストが全部空振りになった。次の feature で新しく置いた <code class="nw">conftest.py</code>・テストのファイルからも同じことができた</div></td>
-<td><div class="cw xl">契約のテストに効く <code class="nw">conftest.py</code>・<code class="nw">__init__.py</code>（上の階層の分も）を一覧に入れた。上の階層の分は担当が書けず、確定したテストに効くものは後から足せない（hooks が止め、道具も確定しない。U5 がエラー）。契約のテストは feature の一覧ごとに別のプロセスで走らせる</div></td>
+<td><div class="cw xl"><span class="s">test-writer がひな形の <code class="nw">tests/conftest.py</code> を 2 行書き換えるだけで、確定したテストが全部空振りになった。</span><span class="s">次の feature で新しく置いた <code class="nw">conftest.py</code>・テストのファイルからも同じことができた</span></div></td>
+<td><div class="cw xl"><span class="s">契約のテストに効く <code class="nw">conftest.py</code>・<code class="nw">__init__.py</code>（上の階層の分も）を一覧に入れた。</span><span class="s">上の階層の分は担当が書けず、確定したテストに効くものは後から足せない（hooks が止め、道具も確定しない。U5 がエラー）。</span><span class="s">契約のテストは feature の一覧ごとに別のプロセスで走らせる</span></div></td>
 </tr>
 <tr>
 <td><div class="cw xl"><code class="nw">src/</code> のモジュールが import のときに pytest の走り方を書き換えると、落ちるテストが通った。シナリオの一部だけを集めないこともできた</div></td>
@@ -2088,11 +2089,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>画面を通す結合</td>
-<td><div class="cw xl">0.7.9 で案件の CI が <code class="nw">@e2e</code> を飛ばすようになったので、CI（<code class="nw">CI_SKIP_E2E</code>）では <code class="nw">tests/steps/</code> の <code class="nw">@e2e</code> の skip を U4 に数えない（e2e の印があり、<code class="nw">tests/conftest.py</code> の理由で飛んだものだけ）。手元の検査では通ることが要る</div></td>
+<td><div class="cw xl"><span class="s">0.7.9 で案件の CI が <code class="nw">@e2e</code> を飛ばすようになったので、CI（<code class="nw">CI_SKIP_E2E</code>）では <code class="nw">tests/steps/</code> の <code class="nw">@e2e</code> の skip を U4 に数えない（e2e の印があり、<code class="nw">tests/conftest.py</code> の理由で飛んだものだけ）。</span><span class="s">手元の検査では通ることが要る</span></div></td>
 </tr>
 <tr>
 <td>後から置くモジュール</td>
-<td><div class="cw xl">テストの名前でない <code class="nw">.py</code> は <code class="nw">conftest.py</code> と同じに扱い、確定したテストがあるディレクトリとその上には足せない（<code class="nw">tests/unit/helpers.py</code> を置くと、確定したテストの <code class="nw">from helpers import …</code> が横取りされた）。確定した補助のモジュールと同じ名前のパッケージも足せない</div></td>
+<td><div class="cw xl"><span class="s">テストの名前でない <code class="nw">.py</code> は <code class="nw">conftest.py</code> と同じに扱い、確定したテストがあるディレクトリとその上には足せない（<code class="nw">tests/unit/helpers.py</code> を置くと、確定したテストの <code class="nw">from helpers import …</code> が横取りされた）。</span><span class="s">確定した補助のモジュールと同じ名前のパッケージも足せない</span></div></td>
 </tr>
 <tr>
 <td>除外の見つけ方</td>
@@ -2112,7 +2113,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>PR の CI を通る書き換え</td>
-<td><div class="cw xl">仕様の改訂で解いて確定し直した一覧（凍結の版が新しくなり <code class="nw">specs/</code> に差がある）と、汎用版の同期が直した <code class="nw">tests/conftest.py</code>。人が期待値を直した PR は赤になるので、人が差分を確かめてマージする（案件リードは赤の PR をマージしない）</div></td>
+<td><div class="cw xl"><span class="s">仕様の改訂で解いて確定し直した一覧（凍結の版が新しくなり <code class="nw">specs/</code> に差がある）と、汎用版の同期が直した <code class="nw">tests/conftest.py</code>。</span><span class="s">人が期待値を直した PR は赤になるので、人が差分を確かめてマージする（案件リードは赤の PR をマージしない）</span></div></td>
 </tr>
 <tr>
 <td>一覧を書く所</td>
@@ -2128,11 +2129,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>既存の案件</td>
-<td><div class="cw xl">同期の後、今ある契約のテストは一覧に無い。期待値が決まっているものは <code>uv run python tools/test_lock.py lock --feature &lt;名前&gt;</code> で確定する（同期の案内に出る。U6 の警告）。前の印 <code class="nw">.claude/state/tests-locked</code> は使わない（残っていても効かない）。<code class="nw">tests/conftest.py</code> は最初に確定した feature の一覧に入る（同期が汎用版の分を直したときは指紋も直す）</div></td>
+<td><div class="cw xl"><span class="s">同期の後、今ある契約のテストは一覧に無い。</span><span class="s">期待値が決まっているものは <code>uv run python tools/test_lock.py lock --feature &lt;名前&gt;</code> で確定する（同期の案内に出る。U6 の警告）。</span><span class="s">前の印 <code class="nw">.claude/state/tests-locked</code> は使わない（残っていても効かない）。</span><span class="s"><code class="nw">tests/conftest.py</code> は最初に確定した feature の一覧に入る（同期が汎用版の分を直したときは指紋も直す）</span></div></td>
 </tr>
 <tr>
 <td>配るテストの直し（#72）</td>
-<td><div class="cw xl">配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。道具の出力は変えない</div></td>
+<td><div class="cw xl"><span class="s">配るテスト <code class="nw">test_docstruct.py</code> の位置づけの図の 2 件が、同梱の目録を読むつもりで案件のテーラリングを重ねていて、文書を作らないと決めた案件の CI で落ちた。</span><span class="s">同梱の <code class="nw">docs/documents.yaml</code> だけを読むようにした。</span><span class="s">道具の出力は変えない</span></div></td>
 </tr>
 <tr>
 <td>残る穴</td>
@@ -2154,11 +2155,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>原本</td>
-<td><div class="cw xl"><code>docs/01-requirements/03-system/traceability.yaml</code>。1 行 = 現行仕様書の業務ルールの「業務 × 機能」（TL-NNN）。<code class="nw">items</code> は現行の機能、<code class="nw">new</code> は現行に無い要件。形と、列ごとの持ち主（マイグレ・要件定義・設計）は <code>mig-team/references/schemas.md</code></div></td>
+<td><div class="cw xl"><span class="s"><code>docs/01-requirements/03-system/traceability.yaml</code>。</span><span class="s">1 行 = 現行仕様書の業務ルールの「業務 × 機能」（TL-NNN）。</span><span class="s"><code class="nw">items</code> は現行の機能、<code class="nw">new</code> は現行に無い要件。</span><span class="s">形と、列ごとの持ち主（マイグレ・要件定義・設計）は <code>mig-team/references/schemas.md</code></span></div></td>
 </tr>
 <tr>
 <td>Excel・HTML</td>
-<td><div class="cw xl">4 シート。1.対応（現行仕様の文の頭と件数・区分・理由・新しい要件の名前・移し方・決定の 1 文目と ID・ID）/ 2.新規 / 3.区分ごとの件数（業務 × 区分。件数は道具が数える）/ 4.対応の無い行（区分・要件・対応の行の足りないもの）。目録の DOC-R15 の形式を <code class="nw">[xlsx, html]</code> にした</div></td>
+<td><div class="cw xl"><span class="s">4 シート。</span><span class="s">1.対応（現行仕様の文の頭と件数・区分・理由・新しい要件の名前・移し方・決定の 1 文目と ID・ID）/ 2.新規 / 3.区分ごとの件数（業務 × 区分。件数は道具が数える）/ 4.対応の無い行（区分・要件・対応の行の足りないもの）。</span><span class="s">目録の DOC-R15 の形式を <code class="nw">[xlsx, html]</code> にした</span></div></td>
 </tr>
 <tr>
 <td>選択肢</td>
@@ -2166,7 +2167,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>検査</td>
-<td><div class="cw xl">spec_check の MG1（<code class="nw">tools/mig_check.py</code>）。対応の行が無い機能（中）・区分の空きの件数（低）・踏襲と変更に新しい要件が無い（高）・廃止に理由か決定が無い（中）・指す ID が原本に無い（エラー）。削除にした行を指すのは Y4（置き換え先を出す警告）。<code class="nw">incompat</code> は非互換の一覧（DOC-D05）の原本ができるまで見ない</div></td>
+<td><div class="cw xl"><span class="s">spec_check の MG1（<code class="nw">tools/mig_check.py</code>）。</span><span class="s">対応の行が無い機能（中）・区分の空きの件数（低）・踏襲と変更に新しい要件が無い（高）・廃止に理由か決定が無い（中）・指す ID が原本に無い（エラー）。</span><span class="s">削除にした行を指すのは Y4（置き換え先を出す警告）。</span><span class="s"><code class="nw">incompat</code> は非互換の一覧（DOC-D05）の原本ができるまで見ない</span></div></td>
 </tr>
 <tr>
 <td>まだ無いもの</td>
@@ -2326,7 +2327,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><code class="nw">test</code></td>
-<td><div class="cw xl">汎用版の道具のテスト（<code class="nw">tests/tools</code>）は、同期の PR（枝が <code class="nw">chore/harness-sync-</code>）・ラベル <code class="nw">full-test</code>・<code class="nw">harness-sync</code>・手で起動・道具の側のファイルが変わったときに全部を回す。ほかは重いファイルを外す。案件のテストはいつも全部を回す。決めるのは <code class="nw">tools/ci_scope.py</code> で、道具のテストは pytest-xdist で並べる</div></td>
+<td><div class="cw xl"><span class="s">汎用版の道具のテスト（<code class="nw">tests/tools</code>）は、同期の PR（枝が <code class="nw">chore/harness-sync-</code>）・ラベル <code class="nw">full-test</code>・<code class="nw">harness-sync</code>・手で起動・道具の側のファイルが変わったときに全部を回す。</span><span class="s">ほかは重いファイルを外す。</span><span class="s">案件のテストはいつも全部を回す。</span><span class="s">決めるのは <code class="nw">tools/ci_scope.py</code> で、道具のテストは pytest-xdist で並べる</span></div></td>
 </tr>
 <tr>
 <td>必須の検査</td>
@@ -2334,7 +2335,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>DB</td>
-<td><div class="cw xl"><code class="nw">test</code> に PostgreSQL 17 のサービスを足し、接続先を <code class="nw">PGHOST</code>・<code class="nw">PGPORT</code>・<code class="nw">PGUSER</code>・<code class="nw">PGPASSWORD</code>・<code class="nw">PGDATABASE</code> で渡す（パスワードは CI の中だけの値）。<code class="nw">db/schema.sql</code> があれば表を作る（オーナー決定 2026-12-24）</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">test</code> に PostgreSQL 17 のサービスを足し、接続先を <code class="nw">PGHOST</code>・<code class="nw">PGPORT</code>・<code class="nw">PGUSER</code>・<code class="nw">PGPASSWORD</code>・<code class="nw">PGDATABASE</code> で渡す（パスワードは CI の中だけの値）。</span><span class="s"><code class="nw">db/schema.sql</code> があれば表を作る（オーナー決定 2026-12-24）</span></div></td>
 </tr>
 <tr>
 <td>画面を通す結合</td>
@@ -2342,7 +2343,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">visual-check</code></td>
-<td><div class="cw xl">形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、<code class="nw">visual-check</code> の job が結果をまとめて PR に書く。xlsx はさらに名前の並びで 3 つに分ける（<code class="nw">--shard 1/3</code>）。<code class="nw">visual_check.py</code> に <code class="nw">--kind</code> と <code class="nw">--shard</code> を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx。分けた後の一番長い job は 11〜12 分の見込みで、実測はしていない）</div></td>
+<td><div class="cw xl"><span class="s">形式の組（xlsx・pptx と docx・html）ごとの job で同時に回し、<code class="nw">visual-check</code> の job が結果をまとめて PR に書く。</span><span class="s">xlsx はさらに名前の並びで 3 つに分ける（<code class="nw">--shard 1/3</code>）。</span><span class="s"><code class="nw">visual_check.py</code> に <code class="nw">--kind</code> と <code class="nw">--shard</code> を足した（backlog 169。試しの案件は 283 ファイル中 241 が xlsx。分けた後の一番長い job は 11〜12 分の見込みで、実測はしていない）</span></div></td>
 </tr>
 <tr>
 <td>手引き</td>
@@ -2441,11 +2442,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><div class="cw xl"><code class="nw">nice</code>・<code class="nw">stdbuf</code>・<code class="nw">ionice</code> などを前に付けた書き込みを守りが見ない（172）</div></td>
-<td><div class="cw xl">後ろのコマンドをそのまま走らせる前置きを表にした（<code class="nw">nice</code>・<code class="nw">ionice</code>・<code class="nw">stdbuf</code>・<code class="nw">chrt</code>・<code class="nw">taskset</code>・<code class="nw">timeout</code>・<code class="nw">flock</code>・<code class="nw">setsid</code>・<code class="nw">nohup</code>・<code class="nw">command</code>・<code class="nw">builtin</code>・<code class="nw">exec</code>・<code class="nw">time</code>・<code class="nw">sudo</code>・<code class="nw">doas</code>・<code class="nw">env</code>・<code class="nw">xargs</code>・<code class="nw">strace</code>・<code class="nw">ltrace</code>・<code class="nw">watch</code>・<code class="nw">parallel</code>・<code class="nw">busybox</code>・<code class="nw">setarch</code>・<code class="nw">linux32</code>・<code class="nw">linux64</code>・<code class="nw">chroot</code>・<code class="nw">unshare</code>・<code class="nw">prlimit</code>・<code class="nw">numactl</code>・<code class="nw">runuser</code>・<code class="nw">unbuffer</code>・<code class="nw">chronic</code>）。指定が場所を変える・ファイルに書く形（<code class="nw">env -C</code>・<code class="nw">sudo -D</code>・<code class="nw">time -o</code>・<code class="nw">strace -o</code>）も見る</div></td>
+<td><div class="cw xl"><span class="s">後ろのコマンドをそのまま走らせる前置きを表にした（<code class="nw">nice</code>・<code class="nw">ionice</code>・<code class="nw">stdbuf</code>・<code class="nw">chrt</code>・<code class="nw">taskset</code>・<code class="nw">timeout</code>・<code class="nw">flock</code>・<code class="nw">setsid</code>・<code class="nw">nohup</code>・<code class="nw">command</code>・<code class="nw">builtin</code>・<code class="nw">exec</code>・<code class="nw">time</code>・<code class="nw">sudo</code>・<code class="nw">doas</code>・<code class="nw">env</code>・<code class="nw">xargs</code>・<code class="nw">strace</code>・<code class="nw">ltrace</code>・<code class="nw">watch</code>・<code class="nw">parallel</code>・<code class="nw">busybox</code>・<code class="nw">setarch</code>・<code class="nw">linux32</code>・<code class="nw">linux64</code>・<code class="nw">chroot</code>・<code class="nw">unshare</code>・<code class="nw">prlimit</code>・<code class="nw">numactl</code>・<code class="nw">runuser</code>・<code class="nw">unbuffer</code>・<code class="nw">chronic</code>）。</span><span class="s">指定が場所を変える・ファイルに書く形（<code class="nw">env -C</code>・<code class="nw">sudo -D</code>・<code class="nw">time -o</code>・<code class="nw">strace -o</code>）も見る</span></div></td>
 </tr>
 <tr>
 <td><div class="cw xl">中で走らせる形を守りが見ない</div></td>
-<td><div class="cw xl"><code class="nw">uv run &lt;コマンド&gt;</code>・<code class="nw">find -exec</code>（<code class="nw">-execdir</code>・<code class="nw">-ok</code>・<code class="nw">-okdir</code>）・<code class="nw">su -c</code>・<code class="nw">runuser -c</code>・<code class="nw">script -c</code>・<code class="nw">eval</code>・<code class="nw">bash -c</code> の中のコマンドも見る。<code class="nw">uv run</code> の値を取る指定の一覧を広げ、<code class="nw">-w</code>（<code class="nw">--with</code> の短い形）と、まとめた短い指定（<code class="nw">-qw</code>）も止める</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">uv run &lt;コマンド&gt;</code>・<code class="nw">find -exec</code>（<code class="nw">-execdir</code>・<code class="nw">-ok</code>・<code class="nw">-okdir</code>）・<code class="nw">su -c</code>・<code class="nw">runuser -c</code>・<code class="nw">script -c</code>・<code class="nw">eval</code>・<code class="nw">bash -c</code> の中のコマンドも見る。</span><span class="s"><code class="nw">uv run</code> の値を取る指定の一覧を広げ、<code class="nw">-w</code>（<code class="nw">--with</code> の短い形）と、まとめた短い指定（<code class="nw">-qw</code>）も止める</span></div></td>
 </tr>
 <tr>
 <td><div class="cw xl"><code class="nw">bash -c -- '…'</code> のような <code class="nw">-c</code> の後ろの指定、<code class="nw">flock --command</code>・<code class="nw">script -c'…'</code>・<code class="nw">su --session-command</code>、前置きの道具の値を取る指定（<code class="nw">strace -O</code>・<code class="nw">unshare --propagation</code>・<code class="nw">chroot --userspec</code>・<code class="nw">setarch</code> の arch の後ろ・<code class="nw">strace --fault</code>・<code class="nw">parallel --halt</code> など）ですり抜ける</div></td>
@@ -2473,7 +2474,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw xl"><code class="nw">doc_import.py</code>・<code class="nw">intake.py</code> の <code class="nw">--apply --plan</code> は、<code class="nw">plan.json</code> の中で指すファイルへ書く・移すので、守りが見ない（161）</div></td>
-<td><div class="cw xl">道具の側で、書き先は原本の YAML、移すファイルは受け口（<code class="nw">deliverables/_incoming/</code>）の中だけにした（違えば何も書かずに終わる）。人がいない間は守りも案の中を読み、範囲の外・人を待つ所・読めない案を止める</div></td>
+<td><div class="cw xl"><span class="s">道具の側で、書き先は原本の YAML、移すファイルは受け口（<code class="nw">deliverables/_incoming/</code>）の中だけにした（違えば何も書かずに終わる）。</span><span class="s">人がいない間は守りも案の中を読み、範囲の外・人を待つ所・読めない案を止める</span></div></td>
 </tr>
 <tr>
 <td><div class="cw xl">同じ道具の <code class="nw">--root</code> が案件の外を指せる</div></td>
@@ -2506,15 +2507,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>物理名（<code class="nw">table</code>）</td>
-<td><div class="cw xl">英小文字のスネークケース・単数形。ヘッダは <code class="nw">_header</code>、明細は <code class="nw">_detail</code> でそろえる（<code class="nw">order_header</code>・<code class="nw">order_detail</code>）。略さない・<code class="nw">m_</code> <code class="nw">t_</code> を付けない・DB の予約語 1 語にしない・論理名と 1 対 1</div></td>
+<td><div class="cw xl"><span class="s">英小文字のスネークケース・単数形。</span><span class="s">ヘッダは <code class="nw">_header</code>、明細は <code class="nw">_detail</code> でそろえる（<code class="nw">order_header</code>・<code class="nw">order_detail</code>）。</span><span class="s">略さない・<code class="nw">m_</code> <code class="nw">t_</code> を付けない・DB の予約語 1 語にしない・論理名と 1 対 1</span></div></td>
 </tr>
 <tr>
 <td>原本</td>
-<td><div class="cw xl"><code>payload/templates/standards/data.yaml</code> の <code class="nw">naming.table</code>（命名規則表の行と、検査が読む略語・予約語の一覧）。論理名の接尾（ヘッダ・明細）が同じ <code class="nw">naming</code> にあるので、別のファイルにしなかった</div></td>
+<td><div class="cw xl"><span class="s"><code>payload/templates/standards/data.yaml</code> の <code class="nw">naming.table</code>（命名規則表の行と、検査が読む略語・予約語の一覧）。</span><span class="s">論理名の接尾（ヘッダ・明細）が同じ <code class="nw">naming</code> にあるので、別のファイルにしなかった</span></div></td>
 </tr>
 <tr>
 <td>検査</td>
-<td><div class="cw xl">spec_check の D11.物理名（<code class="nw">tools/data_std.py</code>）。決まりに合わない・ヘッダと明細が対でない = 中（<code class="nw">--release spec</code> では、残す理由を書いたものだけ通る）。2 つの表の物理名が同じ（履歴テーブルを含む）= エラー。<code class="nw">table</code> を書いていないエンティティは見ない</div></td>
+<td><div class="cw xl"><span class="s">spec_check の D11.物理名（<code class="nw">tools/data_std.py</code>）。</span><span class="s">決まりに合わない・ヘッダと明細が対でない = 中（<code class="nw">--release spec</code> では、残す理由を書いたものだけ通る）。</span><span class="s">2 つの表の物理名が同じ（履歴テーブルを含む）= エラー。</span><span class="s"><code class="nw">table</code> を書いていないエンティティは見ない</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -2542,11 +2543,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><div class="cw">守り（<code class="nw">guard_bash.py</code>。backlog 161）</div></td>
-<td><div class="cw xl"><code class="nw">tools/</code> の道具に書き先を指定する形（<code class="nw">--out</code>・<code class="nw">--records</code>、<code class="nw">convert_xls.py</code>・<code class="nw">wbs_sheet.py</code>・<code class="nw">review_sheet.py new</code> の位置の引数）の指した先も、書き込み先として見る。撮った画像の置き場 <code class="nw">.claude/state/visual/</code> は除く</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">tools/</code> の道具に書き先を指定する形（<code class="nw">--out</code>・<code class="nw">--records</code>、<code class="nw">convert_xls.py</code>・<code class="nw">wbs_sheet.py</code>・<code class="nw">review_sheet.py new</code> の位置の引数）の指した先も、書き込み先として見る。</span><span class="s">撮った画像の置き場 <code class="nw">.claude/state/visual/</code> は除く</span></div></td>
 </tr>
 <tr>
 <td><div class="cw">守り（backlog 162）</div></td>
-<td><div class="cw xl"><code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code>・<code class="nw">git checkout HEAD &lt;ファイル&gt;</code>・<code class="nw">-p</code>・<code class="nw">--patch</code>・<code class="nw">--pathspec-from-file</code>（<code class="nw">--patc</code>・<code class="nw">--pathspec-fr=</code> のような省略形も）を止める。追跡しているかファイルがある名前、読めない名前、読めない場所（<code class="nw">cd "$X"</code>）は、止める側に倒して理由と <code class="nw">git switch</code> を出す。枝の切り替えは通す</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">--</code> の無い <code class="nw">git checkout &lt;ファイル&gt;</code>・<code class="nw">git checkout HEAD &lt;ファイル&gt;</code>・<code class="nw">-p</code>・<code class="nw">--patch</code>・<code class="nw">--pathspec-from-file</code>（<code class="nw">--patc</code>・<code class="nw">--pathspec-fr=</code> のような省略形も）を止める。</span><span class="s">追跡しているかファイルがある名前、読めない名前、読めない場所（<code class="nw">cd "$X"</code>）は、止める側に倒して理由と <code class="nw">git switch</code> を出す。</span><span class="s">枝の切り替えは通す</span></div></td>
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">visual_check.py</code>（backlog 163）</div></td>
@@ -2562,7 +2563,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">data_std.py</code> の D23</div></td>
-<td><div class="cw xl">状態の値を、値の全体で比べる。「出荷確定」の中の「確定」、「未確定」、ほかの長い状態の値の一部は数えない。「再確定」「仮確定」は「確定」に数える（状態の値に「仮確定」があるときは、そちらを指す）</div></td>
+<td><div class="cw xl"><span class="s">状態の値を、値の全体で比べる。</span><span class="s">「出荷確定」の中の「確定」、「未確定」、ほかの長い状態の値の一部は数えない。</span><span class="s">「再確定」「仮確定」は「確定」に数える（状態の値に「仮確定」があるときは、そちらを指す）</span></div></td>
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">design_trace.py</code></div></td>

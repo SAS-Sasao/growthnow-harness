@@ -17,6 +17,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[2] / "tools"))
 import design_books as DB  # noqa: E402
 import origins as OR  # noqa: E402
 import req_sheet  # noqa: E402
+from test_visual_check import _chromium  # noqa: E402
 
 BUSINESS = {
     "processes": [{"id": "BP-05", "name": "締め・請求", "inquiry": ["INQ-002"]}],
@@ -404,3 +405,27 @@ def test_業務の状態と手順に反映した問合せは_業務の全体の�
     g = {"id": "BP-05", "bp": "BP-05", "name": "締め・請求", "functions": ["FN-025"], "screens": ["SC-12"]}
     got = {name: [r[1] for r in rows] for _, name, rows in OR.design_items(m, g, {}, [])}
     assert [got["締め・請求（業務の全体）"].count(i) for i in ("INQ-110", "INQ-111", "INQ-112")] == [1, 1, 1]
+
+
+# ---------------------------------------------------------------- HTML の列の幅（visual_check の T1: 1 行 4 文字未満）
+LONG_NAME = "物流センターで受け取った返品と交換の受け付けおよび検品の結果の登録と請求への反映" * 2
+LONG_SUMMARY = "電話・FAX で受けた注文を受注として登録するときの入力の誤りを減らし、確定までの時間を短くする" * 2
+
+
+@pytest.mark.needs_chromium
+@pytest.mark.skipif(not _chromium(), reason="Playwright の Chromium が無い")
+@pytest.mark.parametrize("name, summary", [("物流センター在庫", LONG_SUMMARY), (LONG_NAME, "使う機能: 締め")], ids=["長い概要", "長い項目の名前"])
+def test_HTML_の表は_片方の文が長くても_項目と概要の列が潰れない(tmp_path, name, summary):
+    """概要の長い文が入ると「項目」の列が 3 文字幅になり、visual_check の T1（致命）で落ちた。逆に項目の名前が長いと「概要」の列が
+    潰れる。どちらの長さでも、広い画面・狭い画面・スマホで致命が出ないことを見る。"""
+    import render
+    import visual_check as V
+    rows = [("業務要件定義書\n3-1 業務要件", "BR-001", summary, "2027-01-01"), ("問合せ一覧", "INQ-001", summary, "2027-01-01")]
+    items = [("1. 業務の一覧", f"{name}{i}", rows) for i in range(8)]
+    (tmp_path / "assets").mkdir()
+    (tmp_path / "assets/doc.css").write_text(render.CSS, encoding="utf-8")
+    page = tmp_path / "origins.html"
+    page.write_text(render.page("出典", "<h2>出典</h2>" + OR.html(items), at="origins.html"), encoding="utf-8")
+    rep = V.run(tmp_path, [str(page)], tmp_path / "shots", pdf=False)
+    fatal = [(i["code"], i["where"], i["msg"]) for f in rep["files"] for i in f["issues"] if i["level"] == "fatal"]
+    assert fatal == []

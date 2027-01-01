@@ -127,6 +127,7 @@ table>tbody:not(.rec)>tr:nth-last-child(-n+2),table>tbody.rec:nth-last-of-type(-
 }
 details.origins{margin:2rem 0}details.origins>summary{cursor:pointer;font-weight:700;color:var(--accent)}
 details.origins td.rep{color:var(--muted)}details.origins td.item{font-weight:700}
+details.origins td.item:where(:not(.c-short)),details.origins td.rep:where(:not(.c-short)){min-width:7em}details.origins td[data-label="概要"]{min-width:12em}
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}
 .tbar select{font:inherit;font-size:14px;color:var(--text);background:var(--bg);border:1px solid var(--border);border-radius:4px;padding:.3rem .4rem;max-width:100%;min-width:0}
 .tbar label{display:inline-flex;flex-wrap:wrap;align-items:center;gap:.3rem;max-width:100%;min-width:0}

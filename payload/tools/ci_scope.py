@@ -33,6 +33,7 @@ HEAVY = (
     "test_render_forms.py", "test_func_design.py", "test_diagrams.py", "test_subsystems.py", "test_data_std.py",
     "test_doc_import.py", "test_design_trace.py", "test_estimate.py", "test_relayout.py", "test_wbs_sheet.py",
     "test_render_slides.py", "test_migrate.py", "test_visual_check.py", "test_render_human.py", "test_mig_design.py",
+    "test_render_jobs.py", "test_cloud_routes.py",
 )
 
 

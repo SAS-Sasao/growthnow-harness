@@ -47,6 +47,7 @@ from pptx.util import Emu, Inches, Pt
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
+import pdf_guard
 import deliverable_paths as DP  # noqa: E402
 import doc_style as DS  # noqa: E402  （templates/style.yaml の読み込み）
 import gen_fingerprint as FP  # noqa: E402  （指紋に入れる定義を絞る）
@@ -3898,6 +3899,8 @@ def index_names(root: pathlib.Path) -> None:
     for f in sorted((rootp / "docs").rglob("*.yaml")) if (rootp / "docs").exists() else []:
         try:
             d = yaml.safe_load(f.read_text(encoding="utf-8"))
+        except MemoryError:
+            raise
         except Exception:
             continue
         rel = f.relative_to(rootp).as_posix()
@@ -4953,8 +4956,13 @@ def tech_icons(text, limit=2):
         png = _ICON_CACHE["dir"] / (pathlib.Path(f).stem + ".png")
         if not png.exists():
             try:
-                doc = pymupdf.open(str(ICONS / f))
-                doc[0].get_pixmap(dpi=144, alpha=True).save(str(png))
+                with pdf_guard.guard():
+                    doc = pymupdf.open(str(ICONS / f))
+                    doc[0].get_pixmap(dpi=144, alpha=True).save(str(png))
+            except MemoryError:
+                raise
+            except OSError:
+                raise
             except Exception:
                 continue
         out.append(png)
@@ -9154,6 +9162,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
 
 
 # ---------------------------------------------------------------- 見た目の確認（PDF → PNG）
+@pdf_guard.guard()
 def _pdf_issues(pdf) -> list[dict]:
     import pymupdf
     doc = pymupdf.open(pdf)
@@ -9232,6 +9241,7 @@ def fit_with_office(build, path: pathlib.Path, tries: int = 3) -> dict:
     return {"office": True, "row_scale": ROW_SCALE, "rebuilt": k, "issues": issues}
 
 
+@pdf_guard.guard()
 def visual(path: pathlib.Path, out: pathlib.Path, soffice: str | None = None, dpi=100, engine: str = "libreoffice") -> dict:
     """PNG にして見る。engine: libreoffice（既定）・office（本物の PowerPoint。Windows の Office が要る）・auto（Office があれば office）。"""
     import pymupdf

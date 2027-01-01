@@ -240,7 +240,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <ul>
 <li><strong>場面から探す</strong>: 下の表で今の場面を選び、手順へ進む。</li>
-<li><strong>次の工程へ進む前に、人の承認を待つ所は 3 つ</strong>: 設計の承認・受入・本番への反映。本番で待つのは、GitHub の environment <code class="nw">production</code> に承認する人を設定したときだけである。設定が無いと、承認を待たずに反映される（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）。</li>
+<li><strong>次の工程へ進む前に、人の承認を待つ所は 3 つ</strong>: 設計の承認・受入・本番への反映。本番は、GitHub の environment <code class="nw">production</code> に承認する人を設定すると、承認まで待つ。設定が無いと、AWS への反映は止まる（<a href="./guide-start.html#s-GitHub-の-secret-と変数">設定する所</a>）。</li>
 <li><strong>止まったら</strong>: <a href="#s-止まった-エラーが出た">止まった・エラーが出た</a>の表で、することを引く。</li>
 </ul>
 <h2 id="s-場面から探す">場面から探す</h2>
@@ -355,7 +355,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="工程と打つ物"><a href="./guide-infra.html">インフラ</a><br>インフラのリポジトリで <code class="cc nw">/infra-team</code></td>
 <td data-label="AI が自動でやること"><div class="cw">環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める</div></td>
-<td data-label="人が確かめること"><div class="cw">今ある環境を壊す変更の扱い。費用の目安。<code class="nw">production</code> の承認（承認する人を設定したときだけ止まる）。環境の記録の PR のマージ</div></td>
+<td data-label="人が確かめること"><div class="cw">今ある環境を壊す変更の扱い。費用の目安。<code class="nw">production</code> の承認（承認する人の設定が無いと、反映は止まる）。環境の記録の PR のマージ</div></td>
 <td data-label="次へ進む条件">環境の記録が「反映済」</td>
 </tr>
 <tr>
@@ -793,7 +793,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>登録する所は<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>にある。手元で回すなら、どちらも要らない。</p>
 <p class="step"><span class="no">2</span><strong>動く環境へ出すなら、出す準備を先に済ませる（<code class="nw">poc</code>・<code class="nw">aws</code> のとき）</strong></p>
 <p>手元で実施するだけなら（<code class="nw">local</code>）、要らない。環境が無いままラベルを付けると、実装が始まる前に <code class="nw">loop:blocked</code> で止まる。</p>
-<p>順 1 の前に、インフラのリポジトリの environment <code class="nw">production</code> にも、承認する人を設定する。設定が無いと、変数を登録した後は <code class="nw">main</code> へのマージだけで反映が動き、費用がかかる。</p>
+<p>順 1 の前に、インフラのリポジトリの environment <code class="nw">production</code> にも、承認する人を設定する。設定が無いと、AWS への反映は理由を出して止まる。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -817,7 +817,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="順">3</td>
 <td data-label="すること"><div class="cw">反映に使う secret と変数を登録する。PoC なら <code class="nw">VERCEL_TOKEN</code>・<code class="nw">NEON_API_KEY</code> など</div></td>
-<td data-label="済んだ印">GitHub の設定の画面に、<a href="./guide-start.html#s-GitHub-の-secret-と変数">要る名前</a>がそろっている</td>
+<td data-label="済んだ印">下のコマンドで、<a href="./guide-start.html#s-GitHub-の-secret-と変数">要る名前</a>の不足が出ない</td>
 </tr>
 <tr>
 <td data-label="順">4</td>
@@ -827,10 +827,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>承認する人の設定が無いと、承認を待たずに反映される。順 2 を、次のコマンドで確かめる。</p>
+<p>承認する人の設定が無いと、AWS への反映は止まる。PoC は、承認を待たずに反映される。順 2 と順 3 を、次のコマンドで確かめる。</p>
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/publish_keys.py --target poc">uv run python tools/publish_keys.py --target poc</span></code></pre></figure>
 
-<p>AWS へ出すときは <code class="nw">--target aws</code> にする。順 3 の登録の漏れは、このコマンドでは分からない。</p>
+<p>AWS へ出すときは <code class="nw">--target aws</code> にする。このコマンドは、secret と変数の足りない名前も出す。値は読まない。組織に置いた物は見ない。</p>
 <p class="step"><span class="no">3</span><strong>Issue をひな形「実装のループ」で作る</strong></p>
 <div class="tbl stack">
 <table class="n1">
@@ -1070,7 +1070,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="やりたいこと">PoC や AWS の環境を作る</td>
 <td data-label="打つ物"><div class="cw">インフラのリポジトリで <code class="cc nw">/infra-team --env poc</code>（AWS は <code class="nw">aws</code>）</div></td>
-<td data-label="人が決めること"><div class="cw">plan のレビューと費用の目安。PoC は PR のマージ、AWS は <code class="nw">production</code> の承認（承認する人を設定したときだけ止まる）</div></td>
+<td data-label="人が決めること"><div class="cw">plan のレビューと費用の目安。PoC は PR のマージ、AWS は <code class="nw">production</code> の承認（承認する人の設定が無いと、反映は止まる）</div></td>
 <td data-label="手順"><a href="./guide-infra.html#s-インフラ-インフラのリポジトリ">インフラ</a></td>
 </tr>
 <tr>

@@ -36,7 +36,7 @@
 | 止まったときの直し方 | ラベル `loop:blocked` が付いたとき | 仕様の誤りは設計に戻す。実装の側で直さない |
 | テストや検査を緩めるか | 担当が求めたとき | 人だけが決める |
 | 受け入れるか | 実装の PR | 証拠を見て、承認する |
-| 本番へ出すか | デプロイのとき | 承認する人を設定しておかないと、待たずに反映される（[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)） |
+| 本番へ出すか | デプロイのとき | 先に、承認する人を設定する。設定が無いと、AWS への反映は止まり、PoC は待たずに反映される（[environment の表](./guide-start.md#s-GitHub-の-secret-と変数)） |
 | PoC のコードを本体に使うか | PoC を見せた後 | そのまま混ぜない |
 
 ## 段と担当
@@ -164,7 +164,7 @@ uv run python tools/deploy_gate.py check --target poc
 
 **2. 残りの準備を、実行手順書の順に済ませる**
 
-順は[実行手順書](./runbook.md#s-特定の機能を実装して-テストする)の「動く環境へ出すなら」の表にある。順を変えない。承認する人の設定が無いまま外へ出す設定に変えると、承認を待たずに反映される。
+順は[実行手順書](./runbook.md#s-特定の機能を実装して-テストする)の「動く環境へ出すなら」の表にある。順を変えない。承認する人の設定が無いまま外へ出す設定に変えると、PoC は承認を待たずに反映される。AWS への反映は止まる。
 
 **3. Issue を作って、実装を始める**
 
@@ -176,6 +176,7 @@ uv run python tools/deploy_gate.py check --target poc
 | 外へ出すコマンドが止められた | 出す先が `local` のままである。push・PR・CI は、`local` でも動く |
 | Actions の変数が空だと出た | [GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)を登録する |
 | `deploy/aws.sh` が無いと出た | `release-engineer` に書かせる。中身は、案件の技術で決まる |
+| 反映が「承認する人が設定されていない」で止まった | environment `production` に承認する人を設定し、起動し直す |
 
 <details class="note" markdown="1">
 <summary>補足: 確かめが動く所と、見る道具</summary>

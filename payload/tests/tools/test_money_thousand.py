@@ -301,8 +301,10 @@ def test_変更の記録の台帳の費用も千円(tmp_path):
     out = tmp_path / "cr.xlsx"
     assert CL.build(data, {"id": "DOC-P13", "name": "変更の記録", "layout": {}}, out, "2026-12-24", "v1", "試し", root=tmp_path) == []
     wb = load_workbook(out)
-    im = next(r for r in wb["2.影響と承認"].iter_rows(values_only=True) if r[0] == "CR-001")
-    assert "300（千円）" in im[4] and "300,500" not in im[4]
+    rows = list(wb["2.影響と承認"].iter_rows(values_only=True))
+    at = next(r.index("費用の影響") for r in rows if "費用の影響" in r)       # 列の並びでなく、見出しで探す
+    cost = next(r for r in rows if r[0] == "CR-001")[at]
+    assert "300（千円）" in cost and "300,500" not in cost
     notes = "\n".join(str(c) for row in wb["2.影響と承認"].iter_rows(values_only=True) for c in row if c is not None)
     assert "正確な額は" in notes and "300,500 円" in notes.replace("\n", "")
     summary = wb["3.判断ごとのまとめ"]

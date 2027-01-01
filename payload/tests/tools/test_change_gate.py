@@ -240,6 +240,15 @@ def test_承認の枝の_人の_commit_は_中身に関わらず_CI_で止まる
     assert "commit" in " ".join(REC.guard(flowed, "origin/main", BRANCH, BOT))      # まだ commit していない
 
 
+def test_承認の枝に_workflow_の名前の_commit_が_2_つあっても_CI_で止まる(flowed):
+    """作者の名前を合わせ、同じ側だけを変えた 2 つ目の commit。数だけが手がかりになる。"""
+    assert REC.guard(flowed, "origin/main", BRANCH, BOT) == []
+    set_row(flowed, approved_vendor_login="someone")
+    bot_commit(flowed, "後から足す")
+    got = REC.guard(flowed, "origin/main", BRANCH, BOT)
+    assert len(got) == 1 and "commit" in got[0]
+
+
 def test_承認の壁は_試しに合わせた_commit_でなく_依頼の枝の先端を見る(flowed):
     """CI が取り出すのは、GitHub が main と試しに合わせた commit である。枝の先端を渡せば、正しい依頼は通る。"""
     tip = git(flowed, "rev-parse", "HEAD")

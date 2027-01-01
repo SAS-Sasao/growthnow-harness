@@ -20,6 +20,7 @@ import math
 import re
 from typing import Any, Callable
 
+import line_breaks as LB
 from naming import external_if
 
 PLACE_KINDS = (   # 拠点の名前 → 印の種類（上から順に当てる。templates/icons/shapes.yaml の places と同じ）
@@ -361,7 +362,8 @@ def _wrap(s: str, width: float, size: float, measure) -> list[str]:
             cur = cur[i:]
     if cur.strip():
         lines.append(cur.rstrip())
-    return lines or [""]
+    wfn = lambda t: measure(t, size)   # noqa: E731  幅を測る関数の引数の名前は呼ぶ側ごとに違う
+    return LB.mend(s, lines, width, wfn, f"overview:{getattr(measure, '__name__', 'measure')}:{size}") or [""]
 
 
 def _org_place(place: str, org: str) -> str:

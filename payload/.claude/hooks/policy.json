@@ -1,5 +1,5 @@
 {
-  "_doc": "担当（Subagent の name = hooks の agent_type）ごとに書いてよいパス。fnmatch の形（* は / をまたぐ）。08 §8.5・§8.6 の H3・H12。docs/00-project/ は決定の記録と実行の記録（harness-design §6）",
+  "_doc": "担当（Subagent の name = hooks の agent_type）ごとに書いてよいパス。fnmatch の形（* は / をまたぐ）。守りの hooks の H3・H12。docs/00-project/ は決定の記録と実行の記録（harness-design §6）",
   "generated": [
     "db/schema.sql",
     "db/migrations/*"

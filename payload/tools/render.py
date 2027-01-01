@@ -54,6 +54,7 @@ import estimate
 import infra_docs
 import import_base as IB
 import inquiries as INQ
+import line_breaks as LB
 import origins
 import people
 import kickoff
@@ -713,9 +714,8 @@ def on_pages(d: dict) -> bool:
 
 
 INTERNAL_PAGES_HEAD = "社内向けの文書（Pages に出すと決めたもの）"
-INTERNAL_NOTE = tailor.INTERNAL_NOTE
-_NOTE_HTML = (f'<p role="note" class="internal-note" style="margin:0;padding:.4rem 1rem;background:#fff4d6;color:#4a3400;'
-              f'border-bottom:1px solid #d9b860;font-weight:bold">{INTERNAL_NOTE}</p>')
+INTERNAL_NOTE, SAMPLE_NOTE = tailor.INTERNAL_NOTE, tailor.SAMPLE_NOTE
+_NOTE_MARK = tailor.NOTE_MARK
 
 
 def block_public(d: dict, why: str) -> None:
@@ -749,12 +749,14 @@ def decide_public(root: pathlib.Path, catalog: dict, srcs: dict, project: dict, 
     return notes
 
 
-def mark_internal_page(text: str) -> str:
-    """頁の上（body の直後）に「社内向けの文書（客先には出さない）」の 1 行を入れる。既に入っていれば変えない（統括 2026-12-25）。"""
-    if INTERNAL_NOTE in text:
+def mark_internal_page(text: str, note: str = INTERNAL_NOTE) -> str:
+    """頁の上（body の直後）に note の 1 行（既定は「社内向けの文書（客先には出さない）」）を入れる。既に入っていれば変えない（統括 2026-12-25）。"""
+    if INTERNAL_NOTE in text or _NOTE_MARK in text:
         return text
+    line = (f'<p role="note" {_NOTE_MARK} style="margin:0;padding:.4rem 1rem;background:#fff4d6;color:#4a3400;'
+            f'border-bottom:1px solid #d9b860;font-weight:bold">{note}</p>')
     m = re.search(r"<body[^>]*>", text, re.I)
-    return text[: m.end()] + _NOTE_HTML + text[m.end():] if m else _NOTE_HTML + text
+    return text[: m.end()] + line + text[m.end():] if m else line + text
 
 
 def pages_internal_rows(written: list[tuple[dict, list[str]]]) -> list[tuple[str, bool]]:
@@ -778,9 +780,9 @@ def write_pages_internal(out: pathlib.Path, written: list[tuple[dict, list[str]]
         p.unlink()
 
 
-def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]]) -> None:
+def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]], fictional: bool = False) -> None:
     """Pages に載せる社内向けの文書（公開でも載るものと、非公開のサイトでだけ載るもの）の HTML に、頁の上の 1 行を入れる
-    （作った道具に依らず、書いた後に入れる）。"""
+    （作った道具に依らず、書いた後に入れる）。公開に出す文書で、案件が架空（fictional）なら、見本の 1 行にする（backlog 580）。"""
     for d, fs in written:
         if not on_pages(d):
             continue
@@ -788,7 +790,7 @@ def mark_internal_files(out: pathlib.Path, written: list[tuple[dict, list[str]]]
             p = out / f
             if f.endswith(".html") and p.is_file():
                 text = p.read_text(encoding="utf-8")
-                new = mark_internal_page(text)
+                new = mark_internal_page(text, SAMPLE_NOTE if fictional and tailor.published(d) else INTERNAL_NOTE)
                 if new != text:
                     p.write_text(new, encoding="utf-8")
 
@@ -1249,9 +1251,13 @@ def diagram_model(doc: dict) -> tuple[list[dict], list[dict]] | None:
 
 
 def wrap(text: str, n: int, lines: int = 2) -> list[str]:
-    out = [text[i:i + n] for i in range(0, len(text), n)][:lines]
-    if len(text) > n * lines:
-        out[-1] = out[-1][:-1] + "…"
+    cut = [text[i:i + n] for i in range(0, len(text), n)]
+    got = LB.mend(text, cut, n, len, "len")
+    if len(got) > lines >= len(cut):   # 切らずに出ていた文を、折り直しで切らない
+        got = cut
+    out = got[:lines]
+    if len(got) > lines:
+        out[-1] = out[-1][:n - 1] + "…"
     return out
 
 
@@ -3389,7 +3395,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
     links = resolve_links(pages, [n for n in pages if n not in ("index.html", TRACE)] + ["index.html", TRACE])
     for name, text in pages.items():   # 客先向けの頁は版の略号（req/v1 等）をフェーズゲートの呼び名にする
         (out / name).write_text(text if name == TRACE else REV.gate_words(text), encoding="utf-8")
-    mark_internal_files(out, written)
+    mark_internal_files(out, written, tailor.fictional_names(root))
     write_pages_internal(out, written)
     keep = {"index.html", TRACE, "assets/doc.css", "assets/doc.js", *internal_files, *(f for _, fs in written for f in fs)}
     gone, kept = split_others(root, out, keep, catalog)   # 目録から消えた文書・置き場所の変わった古い生成物は消す。道具が作ったと分からない物は残して知らせる

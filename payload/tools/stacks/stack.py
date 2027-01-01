@@ -282,7 +282,7 @@ class _Form:
                 if len(self.out) == before:
                     globs.append(g["glob"] if isinstance(g, dict) else g)
             for g in globs:
-                if "roots" not in wrong and (why := self.reach(c, g)):
+                if c.get("roots") and (why := self.reach(c, g)):
                     self.bad(where, f"{g}: {why}")
             if globs and all(g.startswith("!") for g in globs):
                 self.bad(where, "除く書き方（!）だけでは、何にも当たらない")

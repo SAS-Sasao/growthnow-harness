@@ -3,7 +3,6 @@
 数でない値（—・無し・まだ無い・TBD）の升は今の文のまま。名前と人数が混ざる列のように、単位が升ごとに違う列は升に書く。
 """
 import copy
-import html as html_
 import re
 
 import pytest
@@ -18,14 +17,6 @@ from test_mig_design import DESIGN, data
 from test_plan_docs import REQS, TEST
 
 
-def _table(rows):
-    return "<table>" + "".join("<tr>" + "".join(f"<td>{v}</td>" for v in r.values()) + "</tr>" for r in rows) + "</table>"
-
-
-def _heads(text: str) -> list[str]:
-    return [re.sub(r"<[^>]+>", "", h) for h in re.findall(r"<th[^>]*>(.*?)</th>", text, re.S)]
-
-
 def test_決定の要約の件数は_列名に件を書き升は数だけ():
     dec = {"items": [{"id": "DC-001", "decision": "日程を決める", "area": "日程", "affects": ["ES-01"]},
                      {"id": "DC-002", "decision": "機能を決める", "area": "機能", "affects": ["FN-001", "FN-002"]}]}
@@ -36,8 +27,9 @@ def test_決定の要約の件数は_列名に件を書き升は数だけ():
 
 
 def test_総合テストの要件ごとの数は_列名に件を書き升は数だけ(tmp_path):
-    text = pd.section_html("test", TEST, html_.escape, _table, data=REQS)
-    assert "要件の数（件）" in str(pd.KINDS) and "観点の数（件）" in str(pd.KINDS) and " 件</td>" not in text
+    assert "要件の数（件）" in str(pd.KINDS) and "観点の数（件）" in str(pd.KINDS)
+    for r in pd.table_rows("test", "_st_summary", TEST, REQS):
+        assert re.fullmatch(r"\d+|—", r["_reqs"]) and re.fullmatch(r"\d+", r["_points"]), r
     openpyxl = pytest.importorskip("openpyxl")
     import test_sheet
     p = tmp_path / "t11.xlsx"

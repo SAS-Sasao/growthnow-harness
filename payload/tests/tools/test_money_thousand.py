@@ -234,8 +234,8 @@ def _cost_slide(tmp_path, prices):
 
 
 @pytest.mark.parametrize("prices, head, cells", [
-    ([(90000, False), ("TBD", False)], "単価（千円）", ["90", "TBD"]),          # 数でない値の升は今の文のまま
-    ([(60, True), (1200.5, True), ("TBD", True)], "単価（USD）", ["60", "1,200.5", "TBD"]),
+    ([(90000, False), ("TBD", False)], "単価（千円）", ["90", "未定"]),          # 数でない値の升は今の文（TBD は「未定」）のまま
+    ([(60, True), (1200.5, True), ("TBD", True)], "単価（USD）", ["60", "1,200.5", "未定"]),
     ([(60, True), (50000, False)], "単価", ["60 USD", "50,000 円"]),            # 単位が行で分かれる表だけ、升に単位を書く
 ])
 def test_費用の表の単価の列は_全部の升が同じ単位なら列名に書く(tmp_path, prices, head, cells):

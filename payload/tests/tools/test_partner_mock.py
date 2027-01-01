@@ -218,7 +218,7 @@ def test_CLI_は原本から模擬を書き出す(tmp_path):
     root = make(tmp_path, **{f"{D}/03-interfaces/interfaces.yaml": ifs(FILE_RECV, API_SEND)})
     assert PM.main(["--root", str(root), "write"]) == 0
     out = root / "tests/external/mocks"
-    assert (out / "compose.yaml").exists() and (out / "IF-03/normal.csv").exists()
+    assert (out / "IF-03/normal.csv").exists() and not (out / "compose.yaml").exists()
     assert PM.main(["--root", str(root), "plan"]) == 0
 
 
@@ -382,3 +382,31 @@ def test_外部_IF_が_1_本も無ければ_何も書かずに知らせる(tmp_p
 def test_模擬だけの理由の項目に日本語の見出しがある():
     import render
     assert render.LABELS.get("mock_only")
+
+
+def test_compose_は_人がいない間の守りが認める_docker_の下に置き_見本の置き場を正しく指す(tmp_path):
+    """docker compose に渡せるのは、案件の根・docker/・.devcontainer/ のファイルだけ（.claude/hooks/_unattended.py）。守りは変えずに、置き場を合わせる。"""
+    root = make(tmp_path, **{f"{D}/03-interfaces/interfaces.yaml": ifs(FILE_RECV, API_SEND)})
+    assert PM.main(["--root", str(root), "write"]) == 0
+    f = root / PM.COMPOSE
+    assert PM.COMPOSE.startswith("docker/")
+    comp = yaml.safe_load(f.read_text(encoding="utf-8"))
+    vols = [v.split(":")[0] for s in comp["services"].values() for v in s["volumes"]]
+    assert len(vols) == 4 and all(v.startswith("../") for v in vols)
+    for v in vols:
+        got = (f.parent / v).resolve()
+        assert got.exists() and got.is_relative_to((root / PM.OUT).resolve()), v
+    readme = (root / PM.OUT / "README.md").read_text(encoding="utf-8")
+    assert f"docker compose -f {PM.COMPOSE} up -d" in readme
+
+
+def test_手引きの_docker_compose_の置き場は_道具の置き場と同じ():
+    root = pathlib.Path(__file__).resolve().parents[2]
+    for rel in (".claude/rules/testing.md", ".claude/skills/build-loop/SKILL.md", ".claude/skills/design-docs/references/schemas.md"):
+        text = (root / rel).read_text(encoding="utf-8")
+        got = set(re.findall(r"docker compose -f (\S+partner\S*|\S*mocks\S*)", text))
+        assert got == {PM.COMPOSE}, rel
+
+
+def test_像の版は道具の中でなく表に持つ():
+    assert "@sha256:" not in pathlib.Path(PM.__file__).read_text(encoding="utf-8")

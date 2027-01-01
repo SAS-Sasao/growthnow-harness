@@ -41,11 +41,10 @@ CHAINS = {
     "原則の 3 件目が前の 2 件をやめて直す": [principle(P1, B), principle(B, C), {**principle(C, D), "withdraws": ["CR-001", "CR-002"]}],
     "決まりを足して 2 件直す": [rules(rule("", B, "FN-005")), rules(rule(B, C, "FN-005")), rules(rule(C, D, "FN-005"))],
     "決まりを 2 回直して消す": [rules(rule(OLD, B)), rules(rule(B, C)), rules(rule(C, ""))],
-    "新しい機能を 1 件直す": [ADD_FN, rules(rule(B, C, "FN-090"))],
-    "新しい機能を 2 件直す": [ADD_FN, rules(rule(B, C, "FN-090")), rules(rule(C, D, "FN-090"))],
-    "新しい機能を、番号でなく名前で指して直す": [ADD_FN, rules({**rule(B, C, "新規"), "name": NAME}), rules(rule(C, D, "FN-090"))],
-    "新しい機能の名前を変えて直す": [ADD_FN, rules(rule(NAME, MONTHLY, "FN-090", "name")), rules(rule(B, C, "FN-090"))],
-    "新しい機能をやめる": [ADD_FN, rules(rule(NAME, "", "FN-090", "name"))],
+    "新しい機能を 1 件直す": [ADD_FN, rules(rule(B, C, "FN-007"))],
+    "新しい機能を 2 件直す": [ADD_FN, rules(rule(B, C, "FN-007")), rules(rule(C, D, "FN-007"))],
+    "新しい機能の名前を変えて直す": [ADD_FN, rules(rule(NAME, MONTHLY, "FN-007", "name")), rules(rule(B, C, "FN-007"))],
+    "新しい機能をやめる": [ADD_FN, rules(rule(NAME, "", "FN-007", "name"))],
     "決まりを 2 回直して機能ごと消す": [rules(rule("", B, "FN-005")), rules(rule(B, C, "FN-005")), rules(rule("受注確定", "", "FN-005", "name"))],
     "原則 2 件": [principle(P1, B), principle(B, C)],
     "原則 3 件": [principle(P1, B), principle(B, C), principle(C, D)],
@@ -69,7 +68,7 @@ def apply(root, body):
     for c in body["changes"]:
         row = next((r for r in doc["items"] if r["id"] == c["at"] or c["at"] == "新規" and r["name"] == c["name"]), None)
         if row is None:
-            doc["items"].append({"id": "FN-090", "name": c["name"], c["field"]: [c["after"]]})
+            doc["items"].append({"id": "FN-007", "name": c["name"], c["field"]: [c["after"]]})
         elif c["field"] == "name":
             if "after" in c:
                 row["name"] = c["after"]

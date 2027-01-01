@@ -5,7 +5,8 @@
   1. 1 つの文は 1 つの升。升の期待する文は、効く件のうち、いちばん後に承認された件の後の文。効く件が無ければ元の文
   2. 効く件は、双方の承認が main にある件から、効く件がやめた件を除いた物（やめる件がやめられれば、元の件がまた効く）
   3. 反映した件は、承認の後に main へ入った変更で、その升の文が本当に変わった件
-  4. 凍結・締めが通るのは、どの升も期待する文と同じで、効く件が全部反映され、確かめの記録があるときだけ
+  4. 凍結・締めが通るのは、どの升も期待する文と同じで、効く件が全部反映され、確かめの記録があるときだけ。入れる版が後の件は、入れるまで数えない
+  5. 新しい機能は、承認の時に振った番号で決まる。同じ名前でも、番号が違えば別の機能である
 """
 import copy
 import json
@@ -15,6 +16,9 @@ import change_file as CF
 import change_record as REC
 import impact
 
+NEW = "新規"
+ENTITY = "specs/design/main/entities/EN-003.yaml"
+MASTER = ("specs/design/main/entities/EN-002.yaml", {"id": "EN-002", "name": "商品", "attributes": [{"name": "商品コード"}, {"name": "商品名"}]})
 FR = "docs/01-requirements/03-system/functional-requirements.yaml"
 LEDGER, FOLDER = "docs/00-project/changes.yaml", "docs/00-project/changes"
 OTHER, OLD, SECOND = "単価は契約の単価を当てる", "与信の限度との比べを通す", "出荷の前に在庫の数を確かめる"
@@ -93,21 +97,24 @@ class World:
 
 
 class Story:
-    """1 つの並びを進める人。src は今の main の文、crs は起票した件（起票の順）、order は承認した順。focus は、次の操作が向かう升。"""
+    """1 つの並びを進める人。src は今の main の文、crs は起票した件（起票の順）、order は承認した順。focus は、次の操作が向かう升。
+    機能があるかどうかは、名前の升（names）の文があるかで決まる。機能の番号は、承認のたびに前の番号の次を使い、消した番号は使い回さない。"""
 
     def __init__(self, world, numbers, focus="A"):
         self.w, self.numbers, self.focus = world, numbers, focus
-        self.cells = {"A": ("FN-001", "rules"), "K": ("FN-001", "rules"), "B": ("FN-006", "rules"), "N": ("FN-001", "name"), "P": ("FN-001", "principles")}
-        self.base = {"A": OLD, "K": OTHER, "B": SECOND, "N": "受注登録", "P": "同じ注文を 2 件にしない"}
-        self.origin, self.src, self.fn = dict(self.base), dict(self.base), True
-        self.crs, self.order, self.seen, self.entered, self.frozen = [], [], {}, set(), set()
-        self.made, self.version, self.first = 0, 1, {}      # first: 小さな直しの後の文 → 直す前の文（前の凍結から）
+        self.cells = {"A": ("FN-001", "rules"), "K": ("FN-001", "rules"), "B": ("FN-006", "rules"), "N": ("FN-001", "name"), "P": ("FN-001", "principles"),
+                      "E": ("EN-003", "attributes")}
+        self.base = {"A": OLD, "K": OTHER, "B": SECOND, "N": "受注登録", "P": "同じ注文を 2 件にしない", "E": None}
+        self.names = {"FN-001": "N"}
+        self.src = dict(self.base)
+        self.crs, self.order, self.seen, self.entered, self.frozen, self.sealed = [], [], {}, set(), set(), {}
+        self.made, self.version, self.first, self.next = 0, 1, {}, 7      # first: 小さな直しの後の文 → 直す前の文（前の凍結から）
         self.commit()
         world.tags["spec/v1"] = 0
 
     def copy(self):
         new = copy.copy(self)
-        for k in ("cells", "base", "origin", "src", "crs", "order", "seen", "entered", "frozen", "first"):
+        for k in ("cells", "base", "names", "src", "crs", "order", "seen", "entered", "frozen", "sealed", "first"):
             setattr(new, k, copy.copy(getattr(self, k)))
         return new
 
@@ -115,6 +122,16 @@ class Story:
         """まだ使っていない文。"""
         self.made += 1
         return TEXTS[self.made - 1]
+
+    def cell(self, at, text=None):
+        """升を足す。"""
+        c = f"升{len(self.cells)}"
+        self.cells[c], self.base[c], self.src[c] = at, text, text
+        return c
+
+    def name_of(self, cell):
+        """升の機能の名前の升（ずっとある機能なら None）。"""
+        return self.names.get(self.cells[cell][0])
 
     # ---- 正解
     def effective(self, drop=()):
@@ -125,21 +142,31 @@ class Story:
                 alive.append(k)
         return alive[::-1]
 
-    def want(self, cell):
-        """升の期待する文: 効く件のうち、いちばん後に承認された件の後の文。無ければ元の文。"""
-        hit = [k["lines"][cell][1] for k in self.effective() if cell in k["lines"]]
+    def waiting(self, gate):
+        """gate 番目の凍結より後の版に入れると書いてあり、まだ入れていない件の番号。"""
+        return {k["id"] for k in self.effective() if k["target"] > gate and not any((k["id"], c) in self.entered for c in k["lines"])}
+
+    def want(self, cell, drop=(), out=()):
+        """升の期待する文: 効く件のうち、いちばん後に承認された件の後の文。無ければ元の文。out は、まだ入れなくてよい件。"""
+        hit = [k["lines"][cell][1] for k in self.effective(drop) if cell in k["lines"] and k["id"] not in out]
         return hit[-1] if hit else self.base[cell]
 
-    def target(self):
-        """期待する原本（升ごとの文, 機能があるか）。"""
-        return {c: self.want(c) for c in self.cells}, not any("機能" in k["lines"] for k in self.effective())
+    def target(self, out=()):
+        """期待する原本（升ごとの文）。"""
+        return {c: self.want(c, out=out) for c in self.cells}
 
-    def inside(self, cell, fn):
-        return fn or self.cells[cell][0] != "FN-001"
+    def there(self, cell, src=None):
+        """升の機能が、原本にあるか。"""
+        n = self.name_of(cell)
+        return n is None or (src or self.src)[n] is not None
 
-    def same(self, src, fn):
-        want, there = self.target()
-        return fn == there and all(src[c] == want[c] for c in self.cells if self.inside(c, fn))
+    def shown(self, cell, src=None):
+        """原本に見えている升の文。"""
+        return (src or self.src)[cell] if self.there(cell, src) else None
+
+    def same(self, src, out=()):
+        want = self.target(out)
+        return all(self.shown(c, src) == self.shown(c, want) for c in self.cells)
 
     def touched(self, cell):
         """凍結の後に効いた件が触ったか、期待する文とまだ違う升か（小さな直しをしてはいけない升）。"""
@@ -149,26 +176,31 @@ class Story:
         """効く件のうち、原本を変える件（確かめの記録が要る）。"""
         return [k for k in self.effective() if k["lines"] and k["id"]]
 
-    def clear(self):
-        """凍結と締めが通ってよいか。"""
-        return self.same(self.src, self.fn) and all(k["id"] in self.seen for k in self.asked())
+    def clear(self, gate=0):
+        """gate 番目の凍結（締めは、済んだ凍結の番号）が通ってよいか。"""
+        out = self.waiting(gate or self.version + 1)
+        return self.same(self.src, out) and all(k["id"] in self.seen for k in self.asked() if k["id"] not in out)
 
     def may_review(self, k):
-        """確かめの記録を残してよいか: 原本が期待する文と同じで、その件の変更が、承認の後に本当に入っている。"""
-        return self.same(self.src, self.fn) and all((k["id"], c) in self.entered for c in k["lines"])
+        """確かめの記録を残してよいか: 原本が期待する文と同じで、その件の変更が、起票の後に本当に入っている。"""
+        out = self.waiting(self.version + 1)
+        return k["id"] not in out and self.same(self.src, out) and all((k["id"], c) in self.entered for c in k["lines"] if c != "E")
 
     # ---- 原本と台帳を書く
-    def files(self, src=None, fn=None):
-        src, fn = src or self.src, self.fn if fn is None else fn
-        rows = {"FN-001": {"id": "FN-001", "name": src["N"], "rules": [], "principles": []}, "FN-005": {"id": "FN-005", "name": "受注確定", "rules": []},
-                "FN-006": {"id": "FN-006", "name": "受注一覧", "rules": []}}
+    def files(self, src=None, extra=()):
+        """原本と台帳。extra は、承認していない機能の行。"""
+        src = src or self.src
+        rows = {f: {"id": f, "name": n, "rules": []} for f, n in (("FN-001", ""), ("FN-005", "受注確定"), ("FN-006", "受注一覧"))}
+        rows |= {f: {"id": f, "name": "", "rules": []} for f in self.names if f not in rows}
+        rows["FN-001"]["principles"] = [] if src["P"] is None else [{"number": 1, "text": src["P"], "status": "採用"}]
         for cell, (fid, field) in self.cells.items():
             if field == "rules" and src[cell] is not None and src[cell] not in rows[fid]["rules"]:
                 rows[fid]["rules"].append(src[cell])
-        if src["P"] is not None:
-            rows["FN-001"]["principles"].append({"number": 1, "text": src["P"], "status": "採用"})
+        for fid, n in self.names.items():
+            rows[fid]["name"] = src[n]
         dump = lambda x: json.dumps(x, ensure_ascii=False)   # noqa: E731
-        out = {FR: dump({"items": [r for i, r in rows.items() if fn or i != "FN-001"]})}
+        out = {FR: dump({"items": [*(r for r in rows.values() if r["name"] is not None), *extra]}), MASTER[0]: dump(MASTER[1]),
+               ENTITY: dump({"id": "EN-003", "name": "受注明細", "attributes": [{"name": "受注番号"}, *([{"name": src["E"]}] if src["E"] else [])]})}
         if self.crs:
             out[LEDGER] = dump({"items": [k["row"] for k in self.crs]})
             out |= {f"{FOLDER}/{k['id']}.yaml": dump(k["doc"]) for k in self.crs}
@@ -179,73 +211,87 @@ class Story:
     def commit(self):
         self.w.add(self.files())
 
-    def raise_(self, lines, withdraws=(), fate="承認"):
-        """起票 1 件。lines は {升: (前の文, 後の文)}。機能ごと消す行は {"機能": (名前, None)}。"""
+    def raise_(self, lines, withdraws=(), fate="承認", new="", target=0):
+        """起票 1 件。lines は {升: (前の文, 後の文)}。new は、この件が作る機能の名前（lines は、後の文だけを持つ 1 行）。target は入れる版。"""
         cid = f"CR-{self.numbers[len(self.crs)]:03d}"
         doc = {"id": cid, "base": "spec/v1", "acceptance": [{"for": ["FN-006"], "given": "a", "when": "b", "then": "c"}], "changes": [], "principles": []}
         for cell, (a, b) in lines.items():
-            fid, field = ("FN-001", "name") if cell == "機能" else self.cells[cell]
-            doc["changes"].append({"at": fid, "field": field, **({"before": a} if a else {}), **({"after": b} if b else {})})
+            fid, field = (NEW, "rules") if new else self.cells[cell]
+            if field == "attributes":
+                doc["master_values"] = [{"at": fid, "fk": "商品", "keep": [b], "when": "確定した時", "reason": "x"}]
+                continue
+            doc["changes"].append({"at": fid, **({"name": new} if new else {}), "field": field, **({"before": a} if a else {}), **({"after": b} if b else {})})
             if field == "principles":
                 doc["principles"].append({"at": fid, "number": 1 if a else 2, "effect": "変える" if a and b else "足す" if b else "やめる", "how": "x"})
         if withdraws:
             doc["withdraws"] = sorted(withdraws)
-        k = {"id": cid, "doc": doc, "row": {"id": cid, **ROW}, "lines": dict(lines), "withdraws": set(withdraws), "fate": fate}
+        row = {"id": cid, **ROW, **({"target_version": f"spec/v{target}"} if target else {})}
+        k = {"id": cid, "doc": doc, "row": row, "lines": dict(lines), "withdraws": set(withdraws), "fate": fate, "new": new, "target": target}
         self.crs.append(k)
         return k
 
     def decide(self, k, fate):
-        """承認か却下の記録を足す（前の並びの物を書き換えないよう、行は写してから変える）。"""
+        """承認か却下の記録を足す（前の並びの物を書き換えないよう、行は写してから変える）。機能を作る件には、次の番号を付ける。"""
         new = {**k, "fate": fate, "row": dict(k["row"])}
         if fate in ("承認", "片方"):
             new["row"].update(approved_vendor_by="a", approved_vendor_on="2027-01-08", approved_file=REC.fingerprint(k["doc"], k["row"]))
+            if k["new"]:
+                fid, self.next = f"FN-{self.next:03d}", self.next + 1
+                new["row"]["new_ids"] = [fid]
+                text = next(iter(k["lines"].values()))[1]
+                self.names[fid], self.focus = self.cell((fid, "name")), self.cell((fid, "rules"))
+                new["lines"] = {self.names[fid]: (None, k["new"]), self.focus: (None, text)}
         if fate == "承認":
             new["row"].update(approved_client_by="b", approved_client_on="2027-01-09")
             self.order.append(new)
         if fate == "却下":
             new["row"].update(rejected_side="発注元", rejected_by="b", rejected_on="2027-01-09")
         self.crs[self.crs.index(k)] = new
+        return new
 
     def edit(self, cell, text):
         """台帳に起こさない小さな直し。"""
         a, self.src = self.src[cell], {**self.src, cell: text}
         self.first[text] = self.first.get(a, a)
         if any(cell in k["lines"] for k in self.effective()):
-            self.order.append({"id": "", "lines": {cell: (a, text)}, "withdraws": set(), "fate": "直し"})
+            self.order.append({"id": "", "lines": {cell: (a, text)}, "withdraws": set(), "fate": "直し", "target": 0})
         else:
             self.base[cell] = text
 
-    def stale(self, src, fn):
+    def stale(self, src):
         """原本が src になると、前の文が無くなる承認の前の件。"""
-        return [k for k in self.crs if k["fate"] in ("起票", "片方") and not any(k["id"] in o["withdraws"] for o in self.effective()) and any(
-            not fn if c == "機能" else not self.inside(c, fn) or a and a not in (src[c], self.want(c)) for c, (a, _) in k["lines"].items())]
+        return [k for k in self.crs if k["fate"] in ("起票", "片方") and not k["new"] and not any(k["id"] in o["withdraws"] for o in self.effective()) and any(
+            not self.there(c, src) or a and a not in (src[c], self.want(c)) for c, (a, _) in k["lines"].items())]
 
-    def moved(self, cell, src, fn):
-        """原本の上で、升の文が本当に変わるか。同じ欄で、消す文と足す文が同じなら、差し引き 0 で何も変わっていない。"""
-        if fn != self.fn and (cell == "機能" or self.cells[cell][0] == "FN-001"):
+    def moved(self, cell, src):
+        """原本の上で、升の文が本当に変わるか。同じ欄で、消す文と足す文が同じなら、差し引き 0 で何も変わっていない。機能ごと無くなれば、その機能の升は全部変わる。"""
+        if self.there(cell) and not self.there(cell, src):
             return True
-        if cell == "機能" or src[cell] == self.src[cell]:
-            return False
-        was, now = ({x[c] for c, at in self.cells.items() if at == self.cells[cell]} - {None} for x in (self.src, src))
-        return bool({src[cell], self.src[cell]} & (was ^ now))
+        was, now = ({self.shown(c, x) for c, at in self.cells.items() if at == self.cells[cell]} - {None} for x in (self.src, src))
+        return self.shown(cell) != self.shown(cell, src) and bool({self.shown(cell), self.shown(cell, src)} & (was ^ now))
 
-    def merge(self, src, fn):
+    def merge(self, src):
         """反映の変更が main に入った。文が変わった升に触る効く件は、反映した件になる。"""
         # 消す件は、差し引き 0 で残っていた前の文が、後の依頼で無くなったときに入る
-        rows = lambda x, at: {x[c] for c, y in self.cells.items() if y == at}   # noqa: E731
-        gone = {c for k in self.asked() for c, (a, b) in k["lines"].items()
-                if b is None and c != "機能" and a in rows(self.src, self.cells[c]) - rows(src, self.cells[c])}
-        self.entered |= {(k["id"], cell) for k in self.asked() for cell in k["lines"] if cell in gone or self.moved(cell, src, fn)}
-        self.src, self.fn = dict(src), fn
+        rows = lambda x, at: {self.shown(c, x) for c, y in self.cells.items() if y == at}   # noqa: E731
+        gone = {c for k in self.asked() for c, (a, b) in k["lines"].items() if b is None and a in rows(self.src, self.cells[c]) - rows(src, self.cells[c])}
+        self.entered |= {(k["id"], cell) for k in self.asked() for cell in k["lines"] if cell in gone or self.moved(cell, src)}
+        self.src = dict(src)
         self.commit()
 
     def freeze(self):
+        out = self.waiting(self.version + 1)
         self.version, self.first = self.version + 1, {}
         self.w.tags[f"spec/v{self.version}"] = len(self.w.commits) - 1
-        self.frozen |= {k["id"] for k in self.order}
+        self.frozen |= {k["id"] for k in self.order} - out
+        self.sealed |= {k["id"]: self.version for k in self.asked() if k["id"] in self.seen and k["id"] not in self.sealed}
 
 
 # ---- 道具に聞く
+def warned(world, code):
+    return any(c == code for _, c, _, _ in CF.check(world.root))
+
+
 def errors(world, release=None, gate=None):
     return [(c, m) for lv, c, _, m in CF.check(world.root, release, gate) if lv == "error"]
 

@@ -181,6 +181,7 @@ def test_CH12_反映した版の後に_次の変更が同じ文を直しても�
     root = case(tmp_path, body={"master_values": []})
     approved(root)
     reflect(root)
+    reviewed(root)
     freeze(root, "spec/v2")
     fixed(root)
     doc, row = fr(root, "FN-001")
@@ -189,13 +190,13 @@ def test_CH12_反映した版の後に_次の変更が同じ文を直しても�
     assert codes(root, "spec") == []
 
 
-def test_CH12_言葉で書いた版では_前の文が残っているときだけ知らせる(tmp_path):
+def test_CH12_版と読めない文は_反映していてもいなくても止め_書き方を言う(tmp_path):
     root = case(tmp_path, body={"master_values": []})
     approved(root)
     fixed(root, "要件定義書 1.1")
     assert codes(root) == ["CH12"]
     reflect(root)
-    assert codes(root) == []
+    assert codes(root) == ["CH12"] and "読めない" in msgs(root)
 
 
 # ---- CH13 承認の後の書き換え
@@ -1012,7 +1013,7 @@ def test_新しい機能を_承認して反映した後の凍結では鳴らな�
     approved(root)
     assert codes(root, "spec") == ["CH12"]
     doc = read(root, FR)
-    doc["items"].append({"id": "FN-090", "name": "定期の注文", "rules": ["毎月 1 日に受注を作る"]})
+    doc["items"].append({"id": "FN-007", "name": "定期の注文", "rules": ["毎月 1 日に受注を作る"]})
     dump(root, FR, doc)
     reviewed(root)
     assert quiet(root)

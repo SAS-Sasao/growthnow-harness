@@ -7,10 +7,12 @@ import change_record as REC
 import impact
 import pytest
 from anchor_case import FR, freeze, git
-from change_case import BODY, LEDGER, OLD, approved, case, commit, dump, file_of, read, second, sign, to_main
+from change_case import BODY, LEDGER, OLD, approved, case, commit, dump, file_of, read, second, set_row, sign, to_main
 from test_change_file import codes
 
 B, C, D = "限度を超える受注は課長が見てから確定する", "出荷の指示は毎日 17 時に締める", "返品は七日のうちに受け付ける"
+ENTITY = "specs/design/main/entities/EN-001.yaml"
+KEEP = [{"at": "EN-001", "fk": "商品", "keep": ["商品名"], "when": "受注が確定した時点", "reason": "x"}]
 ACC = {"acceptance": BODY["acceptance"]}
 
 
@@ -19,7 +21,7 @@ def rule(before, after, at="FN-001"):
 
 
 def first(tmp_path, *changes, **more):
-    return case(tmp_path, body={"changes": list(changes), "master_values": [], "principles": [], "unchanged": [], **more}, main=True)
+    return case(tmp_path, body={"changes": list(changes), **{k: [] for k in ("master_values", "principles", "unchanged")}, **more}, main=True)
 
 
 def raise_(root, cid, *changes, **more):
@@ -64,6 +66,42 @@ def stops(root, release=None):
 def passes(root):
     """依頼も凍結も締めも通る。"""
     return stops(root) == stops(root, "spec") == CF.unreflected(root)[1] == []
+
+
+FUNCTIONS = "docs/02-design/01-functions/functions.yaml"
+FRESH = {"at": "新規", "name": "定期の注文", "field": "rules", "after": B}
+
+
+def numbers(root, cid="CR-001"):
+    """承認の時に割り当てた、新しい機能の番号。"""
+    return next(r for r in CL.load(root) if r["id"] == cid).get("new_ids")
+
+
+def create(root, fid, name, *rules, main=True):
+    doc = read(root, FR)
+    doc["items"].append({"id": fid, "name": name, "rules": [*rules]})
+    dump(root, FR, doc)
+    commit(root, f"{fid} を作る", main=main)
+
+
+def delete(root, fid, rels=(FR, FUNCTIONS), main=True):
+    """機能を、要件と設計の一覧から消す。"""
+    for rel in rels:
+        doc = read(root, rel)
+        dump(root, rel, {**doc, "items": [r for r in doc["items"] if r["id"] != fid]})
+    commit(root, f"{fid} を消す", main=main)
+
+
+def said(root, code, release=None, gate=None):
+    """その記号の知らせか誤り [(重さ, 文)]。"""
+    return [(lv, m) for lv, c, _, m in CF.check(root, release, gate) if c == code]
+
+
+def refused(root, cid):
+    """確かめの記録を残せない。"""
+    with pytest.raises(ValueError) as e:
+        CF.reviewed(root, cid, "設計の担当", today="2027-01-12")
+    return str(e.value)
 
 
 def done(root, cid, before, after):
@@ -312,15 +350,14 @@ def test_main_で増えた効く件を知らない古い枝では_凍結しな�
     assert stops(root) == [] and ("CH12", "CR-002") in stops(root, "spec") and CF.unreflected(root)[1] == ["CR-002"]
 
 
-def test_新しい機能は_確かめの記録に番号を残し_後で名前を変えても番号で見る(tmp_path):
-    root = first(tmp_path, {"at": "新規", "name": "定期の注文", "field": "rules", "after": B})
+def test_新しい機能は_承認で割り当てた番号で見て_記録の後に名前を変えても番号で見る(tmp_path):
+    root = first(tmp_path, FRESH)
     approved(root)
-    doc = read(root, FR)
-    doc["items"].append({"id": "FN-090", "name": "定期の注文", "rules": [B]})
-    dump(root, FR, doc)
-    commit(root, "反映", main=True)
+    assert numbers(root) == ["FN-007"]
+    create(root, "FN-007", "定期の注文", B)
     record(root, "CR-001")
-    assert impact._ledger(root)["changes"][0]["ids"] == ["FN-090"] and passes(root)
+    assert "ids" not in impact._ledger(root)["changes"][0] and passes(root)
+    doc = read(root, FR)
     doc["items"][-1]["name"] = "月ぎめの注文"
     dump(root, FR, doc)
     commit(root, "名前の小さな直し", main=True)
@@ -350,3 +387,250 @@ def test_凍結の後の小さな直しは_その後の件の始まりの文に�
     approved(root, cid="CR-002")
     done(root, "CR-002", B + "。", D)
     assert CL.settled(root, CL.load(root))[0]["decision"] == "承認"
+
+
+# ---- 新しい機能は、名前でなく、承認の時に割り当てた番号で見る
+def test_番号は_初めの承認で割り当て_もう一方の承認では変えず_消した番号は使い回さない(tmp_path):
+    root = first(tmp_path, FRESH)
+    sign(root)
+    commit(root, "受託側の承認", main=True)
+    assert numbers(root) == ["FN-007"]
+    sign(root, "発注元", "発注元の PM", "2027-01-09")
+    commit(root, "発注元の承認", main=True)
+    assert numbers(root) == ["FN-007"] and stops(root) == []
+    create(root, "FN-007", "定期の注文", B)
+    record(root, "CR-001")
+    raise_(root, "CR-002", {"at": "FN-007", "field": "name", "before": "定期の注文"})
+    approved(root, cid="CR-002")
+    delete(root, "FN-007")
+    record(root, "CR-002")
+    raise_(root, "CR-003", {"at": "新規", "name": "返品の受付", "field": "rules", "after": D}, {"at": "新規", "name": "締めの確認", "field": "rules", "after": C})
+    approved(root, cid="CR-003")
+    assert numbers(root, "CR-003") == ["FN-008", "FN-009"] and not numbers(root, "CR-002")
+
+
+def test_割り当てた番号を手で変えた台帳と_番号の無い承認は止める(tmp_path):
+    root = first(tmp_path, FRESH)
+    approved(root)
+    set_row(root, new_ids=["FN-001"])
+    assert ("CH13", "CR-001") in stops(root)
+    root = first(tmp_path / "b", FRESH)
+    by_hand(root, "CR-001")
+    create(root, "FN-007", "定期の注文", B)
+    assert ("CH12", "CR-001") in stops(root, "spec") and "番号" in refused(root, "CR-001")
+
+
+def test_消す件を承認した機能と同じ名前で作り直す件は_作るまで反映にならない(tmp_path):
+    root = first(tmp_path, {"at": "FN-004", "field": "name", "before": "医療機関登録"})
+    approved(root)
+    raise_(root, "CR-002", {"at": "新規", "name": "医療機関登録", "field": "rules", "after": B})
+    delete(root, "FN-004")
+    record(root, "CR-001")
+    approved(root, cid="CR-002")
+    assert "反映していない" in refused(root, "CR-002")
+    assert ("CH12", "CR-002") in stops(root, "spec") and CF.unreflected(root)[1] == ["CR-002"]
+    create(root, "FN-007", "医療機関登録", "だれも承認していない文")
+    assert "反映していない" in refused(root, "CR-002") and ("CH12", "CR-002") in stops(root, "spec") and CF.unreflected(root)[1] == ["CR-002"]
+
+
+def test_作った機能を消し_同じ名前で作り直して_またやめられる(tmp_path):
+    root = first(tmp_path, FRESH)
+    approved(root)
+    create(root, "FN-007", "定期の注文", B)
+    record(root, "CR-001")
+    raise_(root, "CR-002", {"at": "FN-007", "field": "name", "before": "定期の注文"})
+    approved(root, cid="CR-002")
+    delete(root, "FN-007")
+    record(root, "CR-002")
+    raise_(root, "CR-003", {**FRESH, "after": C})
+    approved(root, cid="CR-003")
+    create(root, "FN-008", "定期の注文", C)
+    record(root, "CR-003")
+    assert passes(root)
+    raise_(root, "CR-004", withdraws=["CR-003"])
+    approved(root, cid="CR-004")
+    assert stops(root) == [] and "CR-003" in {c for _, c in stops(root, "spec")} and CF.unreflected(root)[1] == ["CR-003"]
+    delete(root, "FN-008")
+    record(root, "CR-004")
+    assert passes(root)
+
+
+def test_名前を変えた機能の_前の名前で別の機能を作れる(tmp_path):
+    root = first(tmp_path, FRESH)
+    approved(root)
+    create(root, "FN-007", "定期の注文", B)
+    record(root, "CR-001")
+    raise_(root, "CR-002", {"at": "FN-007", "field": "name", "before": "定期の注文", "after": "月ぎめの注文"})
+    approved(root, cid="CR-002")
+    doc = read(root, FR)
+    doc["items"][-1]["name"] = "月ぎめの注文"
+    dump(root, FR, doc)
+    commit(root, "名前を変える", main=True)
+    record(root, "CR-002")
+    raise_(root, "CR-003", {**FRESH, "after": C})
+    approved(root, cid="CR-003")
+    assert ("CH12", "CR-003") in stops(root, "spec")
+    create(root, "FN-008", "定期の注文", C)
+    record(root, "CR-003")
+    assert passes(root)
+
+
+def test_作る機能の名前が承認した物と違えば_反映にならない(tmp_path):
+    root = first(tmp_path, FRESH)
+    approved(root)
+    create(root, "FN-007", "勝手に付けた名前", B)
+    assert "反映していない" in refused(root, "CR-001") and ("CH12", "CR-001") in stops(root, "spec")
+
+
+def test_新しい機能の行に前の文があれば_番号で指すように言う(tmp_path):
+    root = first(tmp_path, {**FRESH, "before": OLD})
+    assert [c for _, c, _, m in CF.check(root) if "番号で" in m] == ["CH10"]
+
+
+def test_判定は_名前から番号を引かない(tmp_path, monkeypatch):
+    def never(*a):
+        raise AssertionError("判定が、名前から番号を引いた")
+
+    monkeypatch.setattr(CF.Source, "by_name", never)
+    root = first(tmp_path, FRESH)
+    approved(root)
+    assert ("CH12", "CR-001") in stops(root, "spec")
+    create(root, "FN-007", "定期の注文", B)
+    record(root, "CR-001")
+    assert passes(root)
+
+
+# ---- 反映した版・入れる版
+@pytest.mark.parametrize("wrote", ["1.0", "第 2 版", "spec v2", "v2", "2027-02-01", "リリース済み", "設計第2版", "spec/v2（予定）", "spec/v2", "設計の第 2 版"])
+def test_反映した版に何を書いても_未反映の件は凍結と締めで止まる(tmp_path, wrote):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    set_row(root, fixed_version=wrote)
+    unread = wrote not in ("spec/v2", "設計の第 2 版")
+    assert ("CH12", "CR-001") in stops(root) and any("spec/v" in m and "読めない" in m for _, m in said(root, "CH12")) is unread
+    commit(root, "版", main=True)
+    assert stops(root) == [] and ("CH12", "CR-001") in stops(root, "spec") and CF.unreflected(root)[1] == ["CR-001"]
+
+
+@pytest.mark.parametrize("wrote", ["次の版", "spec/v3 か v4", "第 3 版"])
+def test_入れる版が読めなければ_無い物として次の凍結で止め_書き方を言う(tmp_path, wrote):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    set_row(root, target_version=wrote)
+    assert ("CH12.後の版", "CR-001") in stops(root)
+    commit(root, "版", main=True)
+    assert stops(root) == [] and {("CH12", "CR-001"), ("CH12.後の版", "CR-001")} <= set(stops(root, "spec")) and CF.unreflected(root)[1] == ["CR-001"]
+
+
+def test_確かめの記録の無い版を_反映した版に書けば止める(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    move(root, OLD, B)
+    freeze(root, "spec/v2")
+    to_main(root)
+    record(root, "CR-001")
+    set_row(root, fixed_version="spec/v2")
+    assert ("CH12", "CR-001") in stops(root)
+    freeze(root, "spec/v3")
+    set_row(root, fixed_version="spec/v3")
+    commit(root, "版")
+    to_main(root)
+    assert passes(root)
+
+
+def test_後の版に送った件は_間の凍結で終わったことにならない(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    set_row(root, target_version="spec/v3")
+    commit(root, "後の版へ", main=True)
+    gate = lambda n: [(c, m.split(":")[0]) for lv, c, _, m in CF.check(root, "spec", f"spec/v{n}") if lv == "error"]   # noqa: E731
+    assert gate(2) == [] and ("CH12", "CR-001") in gate(3)
+    freeze(root, "spec/v2")
+    to_main(root)
+    assert ("CH12", "CR-001") in gate(3)
+    move(root, OLD, D)
+    assert ("CH10", "CR-001") in gate(3) and "CR-001" in CF.unreflected(root)[1]
+
+
+def test_止めるときの文は_後の版に回す書き方を言う(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    assert any("target_version" in m and "spec/v" in m for _, m in said(root, "CH12", "spec", "spec/v2"))
+
+
+# ---- 凍結の後に、承認した文が無くなったとき
+def test_凍結の後に承認した文が消えるか別の文になれば_止めずに知らせ_字句の直しは黙って通す(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    done(root, "CR-001", OLD, B)
+    freeze(root, "spec/v2")
+    to_main(root)
+    for after, told in ((None, True), ("送料は地域ごとの表で決める", True), (B + "。", False)):
+        move(root, B, after, main=False)
+        assert stops(root) == stops(root, "spec") == [] and [lv for lv, _ in said(root, "CH12.凍結の後")] == ["warn"] * told, after
+        git(root, "revert", "--no-edit", "HEAD")
+    delete(root, "FN-001", main=False)
+    assert [lv for lv, _ in said(root, "CH12.凍結の後")] == ["warn"]
+
+
+# ---- 同じ文に寄せる変更
+def test_同じ後の文に寄せる_2_行と_2_件は_起票で知らせる(tmp_path):
+    other = {"at": "FN-001", "field": "rules"}
+    root = first(tmp_path, rule(None, B), rule(None, B))
+    assert {lv for lv, _ in said(root, "CH10.重なり")} == {"warn"} and stops(root) == []
+    root = first(tmp_path / "b", rule(OLD, B))
+    assert said(root, "CH10.重なり") == []
+    raise_(root, "CR-002", {**other, "after": B})
+    assert {m.split(":")[0] for _, m in said(root, "CH10.重なり")} == {"CR-001", "CR-002"} and stops(root) == []
+    raise_(root, "CR-003", {**other, "after": C})
+    assert "CR-003" not in {m.split(":")[0] for _, m in said(root, "CH10.重なり")}
+
+
+# ---- 次の一手の文
+def test_記録の後に文を変えた依頼では_先に原本を戻すように言う(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    done(root, "CR-001", OLD, B)
+    move(root, B, D, main=False)
+    (_, text), = said(root, "CH10")
+    assert "承認した後の文に戻す" in text and "やめる変更" not in text
+
+
+def test_機能ごと消す件は_残っているファイルを言う(tmp_path):
+    root = first(tmp_path, {"at": "FN-006", "field": "name", "before": "受注一覧"})
+    approved(root)
+    delete(root, "FN-006", rels=(FR,))
+    assert any(FUNCTIONS in m for _, m in said(root, "CH12", "spec")) and FUNCTIONS in refused(root, "CR-001")
+
+
+# ---- 残す項目
+def keeps(root, name):
+    doc = read(root, ENTITY)
+    doc["attributes"].append({"name": name})
+    dump(root, ENTITY, doc)
+    commit(root, f"{name}を残す", main=True)
+
+
+def test_残す項目は_終わりの字が同じだけの別の項目では_反映にならない(tmp_path):
+    root = first(tmp_path, master_values=KEEP)
+    approved(root)
+    keeps(root, "仮の商品名")
+    assert ("CH12", "CR-001") in stops(root, "spec") and "反映していない" in refused(root, "CR-001")
+    keeps(root, "商品名")
+    record(root, "CR-001")
+    assert passes(root)
+
+
+def test_残す項目の件をやめたら_項目を消すまで凍結で止める(tmp_path):
+    root = first(tmp_path, master_values=KEEP)
+    approved(root)
+    keeps(root, "商品名")
+    record(root, "CR-001")
+    raise_(root, "CR-002", withdraws=["CR-001"])
+    approved(root, cid="CR-002")
+    assert stops(root) == [] and ("CH12", "CR-001") in stops(root, "spec") and CF.unreflected(root)[1] == ["CR-001"]
+    doc = read(root, ENTITY)
+    doc["attributes"] = [a for a in doc["attributes"] if a["name"] != "商品名"]
+    dump(root, ENTITY, doc)
+    commit(root, "項目を消す", main=True)
+    assert passes(root)

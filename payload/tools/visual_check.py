@@ -250,7 +250,7 @@ def gated_cells(ws, book: str, vals: dict) -> dict[tuple[int, int], float | None
         wide = max(60.0, sum(ws.column_dimensions[get_column_letter(c)].width or 9 for c in range(1, merged.get((2, 1), 1) + 1))) * 0.9
         out[(2, 1)] = (min(wide, L.ITEM_LEAD) if ST.is_items(ws) else wide) / 2
     for b in L.table_blocks(ws, book):
-        if b["kind"] in ("items", "anchor"):
+        if b["kind"] in ("items", *L.SHEET_WIDTHS):
             c1, r1, c2, r2 = range_boundaries(b["range"])
             per = L.item_parts(b["kind"])
             out.update({(r, c): per.get((c, merged.get((r, c), c))) for r in range(r1, r2 + 1) for c in range(c1, c2 + 1)})

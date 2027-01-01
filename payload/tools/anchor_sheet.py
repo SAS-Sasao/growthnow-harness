@@ -76,33 +76,33 @@ def _groups(m: DB.Model, a: FA.Anchor, rid: str, f: dict, uses: str) -> list[tup
         one(m.set_name("functions", "機能詳細設計書"), DB.cell_text(link), link if isinstance(link, DB.Link) else "")]
 
 
-def _measure(ws, groups: list, size: float) -> list[dict]:
+def _measure(ws, groups: list, size: float, kind: str = "anchor") -> list[dict]:
     """行に折って高さを決める: [{label, kind, cells: [(左, 右, 文)], height}]。1 行の高さの上限を超える行は、続きの行に分ける。"""
     most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
     out = []
     for label, rows in groups:
-        named = DL.text_lines(label, DL.text_width_pt(ws, DL.ANCHOR_WIDTHS[0], ST.excel_pad()), size)
-        for i, (kind, cells) in enumerate(rows):
+        named = DL.text_lines(label, DL.text_width_pt(ws, DL.SHEET_WIDTHS[kind][0], ST.excel_pad()), size)
+        for i, (form, cells) in enumerate(rows):
             cut = []
             for c1, c2, texts in cells:
-                wide = sum(DL.ANCHOR_WIDTHS[c1 - 1:c2])
+                wide = sum(DL.SHEET_WIDTHS[kind][c1 - 1:c2])
                 room = DL.text_width_pt(ws, wide, 0 if c1 == c2 == 2 else ST.excel_pad())
-                lines = [x for t in texts for x in _lines(t, DL.anchor_per(c1, c2))]
+                lines = [x for t in texts for x in _lines(t, DL.anchor_per(c1, c2, kind))]
                 cut.append((c1, c2, DB._row_chunks(lines, [DL.text_lines(x, room, size) for x in lines], most)))
             for k in range(max(len(chunks) for _, _, chunks in cut)):
                 got = [(c1, c2, *(chunks[k] if k < len(chunks) else ([], 1))) for c1, c2, chunks in cut]
-                height = DL.row_height_pt(max(named, *(n for *_, n in got)), size) + (DL.HEAD_PAD_PT - DL.PAD_PT if kind == "head" else 0)
-                out.append({"label": None if i or k else label, "kind": kind, "height": height,
+                height = DL.row_height_pt(max(named, *(n for *_, n in got)), size) + (DL.HEAD_PAD_PT - DL.PAD_PT if form == "head" else 0)
+                out.append({"label": None if i or k else label, "kind": form, "height": height,
                             "cells": [(c1, c2, "\n".join(x)) for c1, c2, x, _ in got]})
     return out
 
 
-def page_room(ws) -> float:
+def page_room(ws, kind: str = "anchor") -> float:
     """1 頁に入る行の高さの合計（pt）。横を 1 頁に収める縮小を見込む。列の幅は、自前の字体の数字の幅（画素）で数える。
     本物の Excel は行を横より 8% ほど小さく刷る（doc_layout.PIC_ROW_SLACK の実測）ので、それより先に改頁を入れることになる。"""
     page = 595 - (ws.page_margins.top + ws.page_margins.bottom) * 72
     digit = round(DL.DIGIT_EM * float(ST.excel_fonts()[0].sz) * 96 / 72)
-    wide = sum(w * digit + DL.CELL_PAD_PX for w in DL.ANCHOR_WIDTHS) * 0.75
+    wide = sum(w * digit + DL.CELL_PAD_PX for w in DL.SHEET_WIDTHS[kind]) * 0.75
     return page / min(1.0, DL.printable_width_pt(ws, True, False) / wide) * 0.98
 
 
@@ -119,25 +119,93 @@ def _pages(rows: list[dict], first: float, room: float) -> list[list[dict]]:
     return out
 
 
+def _head_pt(size: float) -> float:
+    """表の頭の行（機能の名前など）の高さ。"""
+    return DL.row_height_pt(1, size) + DL.HEAD_PAD_PT - DL.PAD_PT
+
+
+def _sheet(bk: DB.Book, name: str, lead: str, kind: str) -> tuple:
+    """題・説明・列の幅・印刷の決めまでを入れたシート: (シート, 字の大きさ, 1 頁の高さ, 始めの頁に残る高さ)。"""
+    from openpyxl.utils import get_column_letter
+    widths = DL.SHEET_WIDTHS[kind]
+    ws, lead = bk._new(name, lead)
+    for j, w in enumerate(widths, 1):
+        ws.column_dimensions[get_column_letter(j)].width = w
+    ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(widths))
+    bk._lead(ws, lead, len(widths))
+    ST.mark_items(ws, kind)
+    DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze="A4")
+    room = page_room(ws, kind)
+    ws.row_dimensions[1].height, ws.row_dimensions[3].height = DL.row_height_pt(1, ST.pt("h3", "word")) + DL.HEAD_PAD_PT, GAP_PT
+    return ws, float(ST.excel_fonts()[0].sz), room, room - sum(ws.row_dimensions[i].height for i in (1, 2, 3))
+
+
+def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, kind: str) -> tuple[int, float, list]:
+    """_measure の行を r 行目から書く。頁をまたぐときは、次の頁の頭に title を繰り返す: (次の行, 頁に残る高さ, リンクの行)。"""
+    from openpyxl.styles import Border, Font, Side
+    from openpyxl.worksheet.pagebreak import Break
+    cols, head_pt = len(DL.SHEET_WIDTHS[kind]), _head_pt(float(ST.excel_fonts()[0].sz))
+    line, soft = (Side(style="thin", color=ST.line_color(kind, k)) for k in ("frame", "row"))
+    top, heads, subs, spans, links = r, [], [], [], []   # spans: 頁の中で同じ項目が続く行 [始め, 終わり, 項目の始めの頁か]
+    label = None
+    for i, page in enumerate(_pages(rows, left - head_pt, room - head_pt)):
+        if i:
+            ws.row_breaks.append(Break(id=r - 1))
+            left = room
+        heads.append(r)
+        ws.cell(row=r, column=1, value=title)
+        ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=cols)
+        ws.row_dimensions[r].height = head_pt
+        r += 1
+        for x in page:
+            if x["label"] is not None or r - 1 == heads[-1]:
+                spans.append([r, r, x["label"] is not None])
+            spans[-1][1] = r
+            label = x["label"] if x["label"] is not None else label
+            ws.cell(row=r, column=1, value=label)
+            for c1, c2, text in x["cells"]:
+                cell = ws.cell(row=r, column=c1, value=text or None)
+                if cell.data_type == "f":   # 「=」で始まる文を数式にしない
+                    cell.data_type = "s"
+                if c2 > c1:
+                    ws.merge_cells(start_row=r, end_row=r, start_column=c1, end_column=c2)
+            if x["kind"] == "head":
+                subs.append(r)
+            elif isinstance(x["kind"], DB.Link):
+                links.append((r, x["kind"]))
+            ws.row_dimensions[r].height = x["height"]
+            r += 1
+        left -= head_pt + sum(x["height"] for x in page)
+    _dress(ws, top, r - 1, heads, subs, line, soft, Border, kind)
+    for a1, a2, first in spans:   # 項目の名前は全部の行に書き、2 行目からは薄い字（機能仕様のシートと同じ）
+        ST.excel_repeat_labels(ws, a1, a2, 1)
+        if not first:   # 前の頁からの続きは、頁の頭の行も薄い字
+            c = ws.cell(row=a1, column=1)
+            c.font = Font(name=c.font.name, sz=c.font.sz, bold=False, color=ST.repeat_color())
+    return r, left, links
+
+
+def add_table(bk: DB.Book, name: str, lead: str, title: str, groups: list, kind: str, right: dict[str, tuple] | None = None):
+    """項目ごとの表を 1 枚のシートに書く（groups は _groups と同じ形）。right は {項目: 右に寄せる列}（金額）。返すのはシート。"""
+    from openpyxl.styles import Alignment
+    ws, size, room, left = _sheet(bk, name, lead, kind)
+    last = _write(ws, _measure(ws, groups, size, kind), title, 4, left, room, kind)[0] - 1
+    now = ()
+    for r in range(5, last + 1):
+        now = (right or {}).get(label, ()) if (label := ws.cell(row=r, column=1).value) else now
+        for c in now:
+            cell = ws.cell(row=r, column=c)
+            cell.alignment = Alignment(wrap_text=True, vertical=cell.alignment.vertical, horizontal="right", indent=1)
+    return ws
+
+
 def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
     """「機能要件」のシートを足す。fns は {機能の ID: 機能一覧の行}、uses(ID) は使うデータの文。"""
-    from openpyxl.styles import Border, Font, Side
-    from openpyxl.utils import get_column_letter
+    from openpyxl.styles import Font
     from openpyxl.worksheet.pagebreak import Break
     a = FA.Anchor(m)
-    ws, lead = bk._new(NAME, LEAD)
-    for j, w in enumerate(DL.ANCHOR_WIDTHS, 1):
-        ws.column_dimensions[get_column_letter(j)].width = w
-    ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=COLS)
-    bk._lead(ws, lead, COLS)
-    ST.mark_items(ws, "anchor")
-    DL.print_setup(ws, None, {"orientation": "landscape", "fit_width": True}, freeze="A4")
-    size = float(ST.excel_fonts()[0].sz)
-    head_pt = DL.row_height_pt(1, size) + DL.HEAD_PAD_PT - DL.PAD_PT
-    room = page_room(ws)
-    ws.row_dimensions[1].height, ws.row_dimensions[3].height = DL.row_height_pt(1, ST.pt("h3", "word")) + DL.HEAD_PAD_PT, GAP_PT
-    left, r = room - sum(ws.row_dimensions[i].height for i in (1, 2, 3)), 4
-    line, soft = (Side(style="thin", color=ST.line_color("anchor", k)) for k in ("frame", "row"))
+    ws, size, room, left = _sheet(bk, NAME, LEAD, "anchor")
+    head_pt, r = _head_pt(size), 4
     for k, rid in enumerate(g["functions"], 1):
         f = fns.get(rid) or {"id": rid}
         rows = _measure(ws, _groups(m, a, rid, f, uses(rid)), size)
@@ -149,42 +217,7 @@ def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
                 ws.row_dimensions[r].height = GAP_PT
                 left -= GAP_PT
                 r += 1
-        top, heads, subs, spans, links = r, [], [], [], []   # spans: 頁の中で同じ項目が続く行 [始め, 終わり, 項目の始めの頁か]
-        label = None
-        for i, page in enumerate(_pages(rows, left - head_pt, room - head_pt)):
-            if i:
-                ws.row_breaks.append(Break(id=r - 1))
-                left = room
-            heads.append(r)
-            ws.cell(row=r, column=1, value=f"{k}. {m.ref(rid)}")
-            ws.merge_cells(start_row=r, end_row=r, start_column=1, end_column=COLS)
-            ws.row_dimensions[r].height = head_pt
-            r += 1
-            for x in page:
-                if x["label"] is not None or r - 1 == heads[-1]:
-                    spans.append([r, r, x["label"] is not None])
-                spans[-1][1] = r
-                label = x["label"] if x["label"] is not None else label
-                ws.cell(row=r, column=1, value=label)
-                for c1, c2, text in x["cells"]:
-                    cell = ws.cell(row=r, column=c1, value=text or None)
-                    if cell.data_type == "f":   # 「=」で始まる文を数式にしない
-                        cell.data_type = "s"
-                    if c2 > c1:
-                        ws.merge_cells(start_row=r, end_row=r, start_column=c1, end_column=c2)
-                if x["kind"] == "head":
-                    subs.append(r)
-                elif isinstance(x["kind"], DB.Link):
-                    links.append((r, x["kind"]))
-                ws.row_dimensions[r].height = x["height"]
-                r += 1
-            left -= head_pt + sum(x["height"] for x in page)
-        _dress(ws, top, r - 1, heads, subs, line, soft, Border)
-        for a1, a2, first in spans:   # 項目の名前は全部の行に書き、2 行目からは薄い字（機能仕様のシートと同じ）
-            ST.excel_repeat_labels(ws, a1, a2, 1)
-            if not first:   # 前の頁からの続きは、頁の頭の行も薄い字
-                c = ws.cell(row=a1, column=1)
-                c.font = Font(name=c.font.name, sz=c.font.sz, bold=False, color=ST.repeat_color())
+        r, left, links = _write(ws, rows, f"{k}. {m.ref(rid)}", r, left, room, "anchor")
         for at, link in links:
             c = ws.cell(row=at, column=2)
             if link.target:
@@ -192,16 +225,16 @@ def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
                 c.font = Font(name=c.font.name, sz=c.font.sz, color=ST.color("indigo"), underline="single")
 
 
-def _dress(ws, top: int, last: int, heads: list, subs: list, line, soft, border) -> None:
-    """1 機能の表の体裁: 線は style.yaml の種類 anchor。中の表の見出しの行は、上と左に枠と同じ色の線を引く。"""
+def _dress(ws, top: int, last: int, heads: list, subs: list, line, soft, border, kind: str = "anchor") -> None:
+    """1 機能の表の体裁: 線は style.yaml の種類 kind。中の表の見出しの行は、上と左に枠と同じ色の線を引く。"""
     import copy
 
     from openpyxl.styles import Alignment
-    pad = ST.excel_pad()
-    ST.excel_table(ws, top, 1, last, COLS, label_col=True, kind="anchor")
+    pad, cols = ST.excel_pad(), len(DL.SHEET_WIDTHS[kind])
+    ST.excel_table(ws, top, 1, last, cols, label_col=True, kind=kind)
     merged = {(x.min_row, x.min_col): x.max_col for x in ws.merged_cells.ranges if x.min_row >= top}
     for r in range(top, last + 1):
-        for c in range(1, COLS + 1):
+        for c in range(1, cols + 1):
             cell, number = ws.cell(row=r, column=c), c == 2 and merged.get((r, 2), 2) == 2
             box = copy.copy(cell.border)
             if r in heads or (r in subs and c > 1):

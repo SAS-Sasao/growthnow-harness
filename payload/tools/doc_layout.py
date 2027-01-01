@@ -47,18 +47,25 @@ ITEM_PARTS = {"full": ((2, 4, LB.BODY_MAX),), "no": ((2, 2, None), (3, 4, LB.BOD
 ITEM_LEAD = 96   # 列幅の単位（全角で 48 字）
 # 「機能要件」のシート（anchor_sheet）の列の幅（項目・番号・原則・根拠・確かめるシナリオ）。1 行の字数は anchor_per
 ANCHOR_WIDTHS = (20, 11, 54, 32, 42)
+# 横の紙に縮めて刷る、項目と番号つきの表のシート（anchor_sheet）: 種類（style.yaml の table.excel_lines）→ 列の幅
+SHEET_WIDTHS = {"anchor": ANCHOR_WIDTHS, "review": (18, 11, 34, 26, 26, 44)}   # review は計画の見直しの差（plan_review）
 
 
-def anchor_per(c1: int, c2: int) -> float:
-    """「機能要件」のシートの c1〜c2 列に入れる 1 行の全角の字数。横の紙に縮めて刷るので、列の幅いっぱいまで使う。"""
-    return sum(ANCHOR_WIDTHS[c1 - 1:c2]) / 2 * 1.15
+def anchor_per(c1: int, c2: int, kind: str = "anchor") -> float:
+    """「機能要件」と同じ作りのシートの c1〜c2 列に入れる 1 行の全角の字数。横の紙に縮めて刷るので、列の幅いっぱいまで使う。"""
+    return sum(SHEET_WIDTHS[kind][c1 - 1:c2]) / 2 * 1.15
 
 
 def item_parts(kind: str) -> dict[tuple[int, int], float | None]:
-    """1 件 1 行のシートの種類（items・anchor）ごとの {(左の列, 右の列): 1 行の全角の字数}。書く側と検査（visual_check）が同じ値を使う。"""
-    if kind == "anchor":
-        return {(a, b): anchor_per(a, b) for a, b in ((2, 5), (3, 5), (2, 2), (3, 3), (4, 4), (5, 5))}
+    """1 件 1 行のシートの種類（items と SHEET_WIDTHS の種類）ごとの {(左の列, 右の列): 1 行の全角の字数}。書く側と検査（visual_check）が同じ値を使う。"""
+    if kind in SHEET_WIDTHS:
+        n = len(SHEET_WIDTHS[kind])
+        return {(a, b): anchor_per(a, b, kind) for a, b in ((2, n), (3, n), *((c, c) for c in range(2, n + 1)))}
     return {(x, y): n for parts in ITEM_PARTS.values() for x, y, n in parts}
+
+
+# 変更の中身のシート（change_sheet）: 項目・番号と 3 列。前と後の文を並べるので、機能要件より右の 2 列が広い（合計は同じ）
+SHEET_WIDTHS["change"] = (20, 11, 30, 48, 50)
 
 
 def hard_wrap(text: str, width_chars: float) -> str:

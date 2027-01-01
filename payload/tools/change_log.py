@@ -4,6 +4,14 @@
   uv run python tools/change_log.py check            # 記入の欠け・判断の記録の欠け・起票の漏れを一覧にする（エラーがあれば終了コード 1）
   uv run python tools/change_log.py draft            # レビュー指摘表の「要望」と、範囲・費用を変える問合せの回答から、起票の案を出す
   uv run python tools/change_log.py draft --apply    # 案を台帳に足し、問合せの原本に変更管理の番号（cr）を書く
+  uv run python tools/change_log.py draft --cr CR-001 --at FN-001:rules:2 --at 新規:定期の注文   # 変更の中身のファイルの雛形を作る（前の文は原本から写す）
+  uv run python tools/change_log.py show CR-001      # 番号 1 つから、理由・前と後・影響・承認・反映した版までを出す
+
+  uv run python tools/change_log.py reviewed CR-001 --by 設計の担当 --note "…"   # 反映した後に、影響する所を確かめ終えた記録を残す（凍結の検査が見る）
+
+台帳は費用・日程・承認を持ち、何をどう変えるかは 1 件 1 ファイル（docs/00-project/changes/CR-NNN.yaml。tools/change_file.py。CH9〜CH14）が持つ。
+承認と却下の記録（approve）は、人が GitHub の画面で起動する workflow「変更の承認」（change-approve）だけが打つ。判断は、その記録から導く（tools/change_record.py）。
+guard は CI が打つ: 承認の欄が変わる依頼を、承認の workflow が出した物でなければ止める。
 
 判断（承認・却下・保留）は人がする。draft は依頼の中身を写すだけで、影響・判断・契約の扱いは書かない。
 
@@ -11,7 +19,7 @@
   1 項の変更管理書の記載事項 = 名称・提案の責任者・年月日・理由・詳細・費用の額・作業の日程・契約条件（納期・委託料など）への影響
   2 項 = 双方の責任者の承認（受託側・発注元）   3 項 = 双方の承認で変更が確定し、契約条件に影響する場合は変更契約の締結で確定
   優先度と基準にした版（ベースライン）は、同じ手引き群の要件の管理（IPA ユーザのための要件定義ガイド）と実務の記事による。
-変更の影響の工数（人日）は台帳に持ち、費用・日程の影響と合わせて発注元が承認する（2026-12-24 オーナー承認）。
+変更の影響の工数（人日）は原本にだけ持ち、客先に渡す本には出さない（2027-01-01 の決め）。発注元は費用・日程・品質の影響を見て承認する。
 起票の元は 2 つ:
   レビュー指摘表  取り込んだ台帳の、区分「要望」か対応方針「変更管理へ」の指摘で、対応内容に台帳にある CR の番号が無いもの
   問合せ          scope_change: true（回答で範囲か費用が変わる）で、cr が無いもの
@@ -85,6 +93,20 @@ def _date(v):
         return None
 
 
+def day(v) -> str:
+    """日を 2027-01-08 の形で出す。読めない日は、書いたまま出す。"""
+    d = _date(v)
+    return d.isoformat() if d else _s(v)
+
+
+VERSION_RE = re.compile(r"(?<![\w./-])(spec|req)/v(\d+)")
+
+
+def version_text(v) -> str:
+    """客先に出す版の書き方。凍結の版の名前（spec/v2）は、設計の第 2 版 と出す（読み戻すのは change_file.version_of）。"""
+    return VERSION_RE.sub(lambda m: f"{'設計' if m.group(1) == 'spec' else '要件'}の第 {m.group(2)} 版", _s(v))
+
+
 def _impact(r: dict) -> dict:
     v = r.get("impact")
     return v if isinstance(v, dict) else {}
@@ -102,6 +124,13 @@ def _approved(r: dict, side: str) -> bool:
 def next_id(items: list[dict]) -> str:
     nums = [int(m.group(1)) for r in items if (m := re.match(rf"^{id_shapes.of('CR', capture=True)}$", _s(r.get("id"))))]
     return f"CR-{max(nums, default=0) + 1:03d}"
+
+
+def settled(root: pathlib.Path, rows: list[dict], docs: dict | None = None) -> list[dict]:
+    """判断・判断した人・判断した日を、承認の記録から導いて入れた行（tools/change_record.py の decide）。手元の台帳と中身だけで決まる。"""
+    import change_record as REC
+    docs = REC.files(root) if docs is None else docs
+    return [{**r, **REC.decide(r, docs.get(_s(r.get("id"))), _s(r.get("id")) not in docs and REC.by_hand(r))} for r in rows]
 
 
 # ---------------------------------------------------------------- 起票の元
@@ -159,7 +188,9 @@ def candidates(root: pathlib.Path, today: dt.date | None = None) -> list[dict]:
 
 # ---------------------------------------------------------------- 確かめる
 def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[str, str, str]]:
-    """[(level, code, msg)]。level は error / warn。"""
+    """[(level, code, msg)]。level は error / warn。判断は承認の記録から導いた物で見る（前の形の記録は、手で書いた判断のまま）。"""
+    import change_record as REC
+    book, ids = REC.book(root), [_s(r.get("id")) for r in load(root)]
     today = today or dt.date.today()
     out: list[tuple[str, str, str]] = []
     items = load(root)
@@ -167,6 +198,11 @@ def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[
     for i, r in enumerate(items, 1):
         rid = _s(r.get("id"))
         at = rid or f"{i} 行目"
+        case = book.get(rid)
+        if ids.count(rid) > 1:      # 番号が重なっている行は、行ごとに見る
+            r = {**r, **REC.decide(r, case.doc, case.doc is None and REC.by_hand(r))}
+        elif case is not None and case.row is not None:
+            r = {**r, **REC.decide(case.row, case.doc, case.old)}
         lack = [lab for k, lab in (("id", "番号"), ("raised_on", "起票日"), ("requested_by", "依頼元"), ("title", "件名"),
                                    ("reason", "理由"), ("kind", "種類")) if not _s(r.get(k))]
         if lack:
@@ -209,11 +245,11 @@ def check_items(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[
             if lack:
                 out.append(("warn", "CH8", f"{at}: {'と'.join(lack)}の承認（人と日）が無いので、変更はまだ確定していない"))
         raised = _date(r.get("raised_on"))
-        if not dec and raised and (today - raised).days > WAIT_DAYS:
+        if not dec and raised and (today - raised).days > WAIT_DAYS and not (case is not None and case.dropped):
             out.append(("warn", "CH5", f"{at}: 起票から {(today - raised).days} 日たつのに判断が無い"))
         if _s(r.get("fixed_version")):
             if dec != "承認":
-                out.append(("warn", "CH6", f"{at}: 承認していないのに反映した版がある"))
+                out.append(("error" if case is not None and case.doc is not None else "warn", "CH6", f"{at}: 承認していないのに反映した版がある"))
             elif not all(_approved(r, side) for side, _ in APPROVALS):
                 out.append(("error", "CH8", f"{at}: 双方の承認が無いのに版に反映している"))
             elif _s(r.get("contract_change")) == "要" and not _s(r.get("contract_signed_on")):
@@ -232,7 +268,7 @@ def _row(cid: str, c: dict) -> dict:
                        "cost_effect": "", "cost_amount": "", "cost": "", "quality": ""},
             "decision": "", "decided_by": "", "decided_on": "", "meeting": "",
             "approved_vendor_by": "", "approved_vendor_on": "", "approved_client_by": "", "approved_client_on": "",
-            "contract": "", "contract_change": "", "contract_signed_on": "", "fixed_version": "",
+            "contract": "", "contract_change": "", "contract_signed_on": "", "target_version": "", "fixed_version": "",
             "source": c["source"]}
 
 
@@ -274,13 +310,13 @@ def draft(root: pathlib.Path, apply: bool, today: dt.date | None = None) -> list
 
 # ---------------------------------------------------------------- Excel（render.py から）
 # 客先と共有する台帳。印刷で読める大きさにするため、一覧と「影響と承認」の 2 枚に分ける
-COLS = [("番号", 8, "id"), ("起票日", 11, "short"), ("依頼元", 12, "text"), ("優先度", 7, "short"), ("件名と内容", 40, "text"),
-        ("理由", 26, "text"), ("種類", 7, "short"), ("基準にした版", 14, "text"), ("判断", 8, "short"), ("反映した版", 10, "short"),
-        ("起票の元", 22, "text")]
-IMPACT_COLS = [("番号", 8, "id"), ("影響する要件と成果物", 24, "text"), ("影響の工数（人日）", 10, "short"), ("日程の影響", 20, "text"), ("費用の影響", 20, "text"),
+COLS = [("番号", 8, "id"), ("起票日", 11, "short"), ("依頼元", 12, "text"), ("優先度", 7, "short"), ("件名と内容", 36, "text"),
+        ("理由", 26, "text"), ("種類", 7, "short"), ("基準にした版", 14, "text"), ("判断", 8, "short"), ("反映した版", 17, "short"),
+        ("起票の元", 19, "text")]
+IMPACT_COLS = [("番号", 8, "id"), ("影響する要件と成果物", 24, "text"), ("日程の影響", 20, "text"), ("費用の影響", 20, "text"),
                ("品質の影響", 16, "text"), ("判断の記録", 16, "text"), ("受託側の承認", 13, "text"), ("発注元の承認", 13, "text"),
                ("契約の扱い", 9, "short"), ("契約の変更", 13, "text")]
-SUM_COLS = [("判断", 14, "text"), ("件数", 9, "short"), ("うち追加費用の件数", 14, "short"), ("費用の額の合計（千円）", 18, "short"), ("影響の工数の合計（人日）", 14, "short")]
+SUM_COLS = [("判断", 14, "text"), ("件数", 9, "short"), ("うち追加費用の件数", 14, "short"), ("費用の額の合計（千円）", 18, "short")]
 DROPDOWNS = {"優先度": PRIORITIES, "種類": KINDS, "判断": DECISIONS, "契約の扱い": CONTRACTS}
 
 
@@ -317,34 +353,40 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     if doc is None:
         return ["変更管理台帳: 原本（docs/00-project/changes.yaml）が無いので作らなかった"]
     rows = _items(doc)
+    contents = _contents(root, rows)
+    if root is not None:
+        rows = settled(root, rows)
     names = _names_of(root)
     nm = lambda v: "・".join(names.get(_s(x), _s(x)) for x in (v if isinstance(v, list) else [v]) if _s(x))  # noqa: E731
     bk = DB.Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
                  DB.about_pairs(d), "")
     parts = {str(p.get("part")): p for p in d.get("parts") or [] if isinstance(p, dict)}
     body, impacts = [], []
+    targets = {cid: _targets(root, doc, src) for cid, (_, doc, src) in contents.items()}
+    over = {_s(x): cid for cid, (r, doc, _) in contents.items() if _done(root, r, doc) for x in doc.get("withdraws") or []}   # {やめた件: やめる件}
     for r in rows:
         what = "\n".join(x for x in (_s(r.get("title")), _s(r.get("content"))) if x)
         if _s(r.get("content")).startswith(_s(r.get("title"))) and _s(r.get("content")):
             what = _s(r.get("content"))
-        body.append([_s(r.get("id")), _s(r.get("raised_on")), nm(r.get("requested_by")), _s(r.get("priority")), what, _s(r.get("reason")),
-                     _s(r.get("kind")), _s(r.get("baseline")), _s(r.get("decision")), _s(r.get("fixed_version")), _s(r.get("source"))])
-        impacts.append(_impact_row(r, nm))
+        body.append([_s(r.get("id")), day(r.get("raised_on")), nm(r.get("requested_by")), _s(r.get("priority")), what, _s(r.get("reason")),
+                     _s(r.get("kind")), version_text(r.get("baseline")), _s(r.get("decision")),
+                     version_text(r.get("fixed_version")) or (f"{over[_s(r.get('id'))]} でやめた" if _s(r.get("id")) in over else ""), _s(r.get("source"))])
+        impacts.append(_impact_row(r, nm, targets.get(_s(r.get("id")))))
     bk.table(parts.get("1", {}).get("name") or "変更の一覧",
              (parts.get("1", {}).get("lead") or "") + "色の付いた行は、まだ判断していない依頼である。", COLS, body)
     amounts = [(_s(r.get("id")), _n(_impact(r).get("cost_amount"))) for r in rows]
-    bk.table("影響と承認", "依頼ごとの影響（工数・日程・費用・品質）と、判断の記録、双方の承認、契約の扱いを示す。双方が承認して変更が確定する。"
+    bk.table("影響と承認", "依頼ごとの影響（日程・費用・品質）と、判断の記録、双方の承認、契約の扱いを示す。双方が承認して変更が確定する。"
              "契約の条件に影響する場合は、変更契約の締結で確定する。色の付いた行は、まだ判断していない依頼である。", IMPACT_COLS, impacts,
              note=ESTIMATE.exact_note(amounts) or "")
     summary, sums = [], []
-    for lab, key in [(x, x) for x in DECISIONS] + [("判断の前", "")]:
-        hit = [r for r in rows if _s(r.get("decision")) == key]
+    for lab, key in [(x, x) for x in DECISIONS] + [("判断の前", "")] + ([("やめた", None)] if over else []):   # やめた件は、判断ごとの件数に入れない
+        hit = [r for r in rows if (_s(r.get("id")) in over if key is None else _s(r.get("id")) not in over and _s(r.get("decision")) == key)]
         costs = [_n(_impact(r).get("cost_amount")) or 0 for r in hit]
         sums.append((costs, sum(costs)))
         summary.append([lab, len(hit), sum(1 for r in hit if _s(r.get("contract")) == "追加費用"),
-                        ESTIMATE.thousand(sum(costs)),
-                        sum(_n(_impact(r).get("effort_days")) or 0 for r in hit)])
-    bk.table("判断ごとのまとめ", "判断ごとの件数と、追加費用になる件数と額、影響の工数の合計を示す。判断の前の件数が残っていれば、次の会議体で決める。",
+                        ESTIMATE.thousand(sum(costs))])
+    bk.table("判断ごとのまとめ", "判断ごとの件数と、追加費用になる件数と額を示す。判断の前の件数が残っていれば、次の会議体で決める。"
+             + ("やめた件は、ほかの変更の承認でやめた依頼で、判断の件数に入れない。" if over else ""),
              SUM_COLS, summary, note="。".join(x for x in (ESTIMATE.exact_note([(r[0], s[1]) for r, s in zip(summary, sums)]),
                                                         ESTIMATE.sum_note(sums)) if x))
     ws = bk.wb[bk.toc[2][1]]
@@ -353,57 +395,126 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
             ws.cell(row=i, column=j).value = v
             if j == 4:
                 ws.cell(row=i, column=j).number_format = "#,##0"
-    ws = bk.wb[bk.toc[1][1]]
-    for i, r in enumerate(rows, 5):   # 影響の工数（人日）も数のまま
-        ws.cell(row=i, column=3).value = _n(_impact(r).get("effort_days"))
-    _mark_undecided(bk.wb[bk.toc[0][1]], rows, len(COLS))
-    _mark_undecided(bk.wb[bk.toc[1][1]], rows, len(IMPACT_COLS))
+    _mark_undecided(bk.wb[bk.toc[0][1]], rows, len(COLS), over)
+    _mark_undecided(bk.wb[bk.toc[1][1]], rows, len(IMPACT_COLS), over)
     ws = bk.wb[bk.toc[0][1]]
     for j, (label, _, _) in enumerate(COLS, 1):
         if label in DROPDOWNS:
             dv = DataValidation(type="list", formula1=f'"{",".join(DROPDOWNS[label])}"', allow_blank=True)
             ws.add_data_validation(dv)
             dv.add(f"{ws.cell(row=5, column=j).coordinate}:{ws.cell(row=ws.max_row + 50, column=j).coordinate}")
+    if contents:   # 変更のファイルがある件だけ、1 件 1 枚で中身を足す
+        import change_sheet
+        for i, (r, doc, src) in enumerate(contents.values(), 1):
+            change_sheet.add(bk, r, doc, src, root, i)
     bk.finish(path, today, "本表は PJ 管理の変更の記録から作った。判断と契約の扱いは、記録した会議体で決めたものである。")
     return []
 
 
-def _impact_row(r: dict, nm) -> list:
+def _contents(root: pathlib.Path | None, rows: list[dict]) -> dict[str, tuple]:
+    """変更のファイルがある件 {番号: (台帳の行, 変更の中身, 原本)}。読めないファイルは検査（CH10）が知らせるので、ここでは飛ばす。"""
+    if root is None or not (root / "docs/00-project/changes").is_dir():
+        return {}
+    import change_file as CF
+    docs = CF.files(root)
+    hit = [(r, docs[_s(r.get("id"))]) for r in rows if isinstance(docs.get(_s(r.get("id"))), dict)]
+    now = CF.Source(root) if hit else None
+    return {_s(r.get("id")): (r, doc, CF.source_of(root, r, now)) for r, doc in hit}
+
+
+def _done(root: pathlib.Path, r: dict, doc: dict) -> bool:
+    import change_record as REC
+    return REC.is_approved(r, doc)
+
+
+def _targets(root: pathlib.Path, doc: dict, src) -> list[str]:
+    """影響する要件と成果物: 変える機能の名前の行と、影響する所の一覧が載る成果物の名前の行。"""
+    import change_file as CF
+    names = _doc_names(root)
+    docs = [d for kind, _, _ in CF.effects(root, doc, src) for d in CF.DOCS.get(kind, ())]
+    return ["・".join(CF.targets(doc, src)), "・".join(dict.fromkeys(names[d] for d in docs if d in names))]
+
+
+def _impact_row(r: dict, nm, found: list[str] | None = None) -> list:
+    """影響と承認の 1 行。found は変更のファイルから引いた「影響する要件と成果物」（あれば、人が書いた欄の代わりに出す）。"""
     im = _impact(r)
     lines = lambda *xs: "\n".join(x for x in xs if x)   # noqa: E731
-    target = lines(nm(im.get("requirements")), nm(im.get("documents")))
+    target = lines(*found) if found else lines(nm(im.get("requirements")), nm(im.get("documents")))
     amount = _n(im.get("cost_amount"))
     sched = lines(_s(im.get("schedule_effect")), _s(im.get("schedule")))
     cost = lines(_s(im.get("cost_effect")), "" if amount is None else ESTIMATE.sen_yen(amount), _s(im.get("cost")))
-    decided = lines(nm(r.get("decided_by")), _s(r.get("decided_on")), _s(r.get("meeting")))
-    approved = [lines(nm(r.get(f"approved_{side}_by")), _s(r.get(f"approved_{side}_on"))) for side, _ in APPROVALS]
-    signed = _s(r.get("contract_signed_on"))
+    decided = lines(nm(r.get("decided_by")), day(r.get("decided_on")), _s(r.get("meeting")))
+    approved = [lines(nm(r.get(f"approved_{side}_by")), day(r.get(f"approved_{side}_on"))) for side, _ in APPROVALS]
+    signed = day(r.get("contract_signed_on"))
     change = lines(_s(r.get("contract_change")), f"締結 {signed}" if signed else "")
-    effort = _n(im.get("effort_days"))
-    return [_s(r.get("id")), target, "" if effort is None else effort, sched, cost, _s(im.get("quality")), decided, *approved, _s(r.get("contract")), change]
+    return [_s(r.get("id")), target, sched, cost, _s(im.get("quality")), decided, *approved, _s(r.get("contract")), change]
 
 
-def _mark_undecided(ws, rows: list[dict], ncols: int) -> None:
-    """判断の前の行に色を付ける（表の行は 5 行目から、rows の順）。"""
+def _mark_undecided(ws, rows: list[dict], ncols: int, over=()) -> None:
+    """判断の前の行に色を付ける（表の行は 5 行目から、rows の順）。over（やめた件）には付けない。"""
     from openpyxl.styles import PatternFill
     fill = PatternFill("solid", fgColor="FF" + ST.mix(ST.color("warn"), ST.color("white"), 0.8).lstrip("#").upper())
     for i, r in enumerate(rows, 5):
-        if not _s(r.get("decision")):
+        if not _s(r.get("decision")) and _s(r.get("id")) not in over:
             for j in range(1, ncols + 1):
                 ws.cell(row=i, column=j).fill = fill
 
 
+def _one(a, root: pathlib.Path) -> int:
+    """1 件の変更の中身（tools/change_file.py）を扱う口: draft --cr・show・approve・reviewed。"""
+    import change_file as CF
+    if a.cmd != "draft" and not a.id:
+        print("change_log: 変更管理の番号（例 CR-001）が要る", file=sys.stderr)
+        return 2
+    try:
+        if a.cmd == "draft":
+            print(f"draft: {CF.draft(root, a.cr, a.at).relative_to(root).as_posix()} を作った。後の文（after）と、要る節を書く")
+        elif a.cmd == "show":
+            print(CF.show(root, a.id))
+        elif a.cmd == "reviewed":
+            CF.reviewed(root, a.id, a.by or "", a.note)
+            print(f"reviewed: {a.id} の影響の確かめを記録した")
+        else:
+            CF.approve(root, a.id, a.side or "", a.by or "", a.on or "", verdict=a.verdict)
+            now = next(r for r in settled(root, load(root)) if _s(r.get("id")) == a.id)
+            print(f"approve: {a.id} の{a.side}の{a.verdict}を記録した。" + (f"判断は「{now['decision']}」" if now["decision"] else "もう一方の承認を待つ"))
+    except ValueError as e:
+        print(f"change_log: {e}", file=sys.stderr)
+        return 2
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["check", "draft"])
+    ap.add_argument("cmd", choices=["check", "draft", "show", "approve", "reviewed", "guard"])
+    ap.add_argument("id", nargs="?", help="変更管理の番号（show・approve・reviewed）")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--apply", action="store_true")
+    ap.add_argument("--cr", help="draft: この番号の、変更の中身のファイルの雛形を作る")
+    ap.add_argument("--at", action="append", default=[], help="draft --cr: 変える所。番号:欄 / 番号:欄:何番目の文 / 番号:欄:+（足す） / 新規:名前")
+    ap.add_argument("--side", help="approve: 受託側 か 発注元")
+    ap.add_argument("--verdict", default="承認", choices=["承認", "却下"], help="approve: 承認か却下")
+    ap.add_argument("--by", help="approve: 承認した人 / reviewed: 確かめた担当")
+    ap.add_argument("--note", default="", help="reviewed: 確かめた結果")
+    ap.add_argument("--base", default="origin/main", help="guard: 比べる元")
+    ap.add_argument("--head", default="", help="guard: 依頼の枝の名前")
+    ap.add_argument("--author", default="", help="guard: 依頼を出した人の GitHub の名前")
+    ap.add_argument("--sha", default="HEAD", help="guard: 依頼の枝の先端の commit")
+    ap.add_argument("--on", help="approve: 承認した日（YYYY-MM-DD）")
     a = ap.parse_args()
     root = pathlib.Path(a.root)
+    if a.cmd == "guard":
+        import change_record as REC
+        bad = REC.guard(root, a.base, a.head, a.author, a.sha)
+        print("\n".join(f"エラー CH13 {x}" for x in bad) or "guard: 承認の欄の変わり方に問題は無い")
+        return 1 if bad else 0
+    if a.cmd in ("show", "approve", "reviewed") or a.cr:
+        return _one(a, root)
     if a.cmd == "check":
-        res = check_items(root)
+        import change_file
+        res = check_items(root) + [(lv, code, msg) for lv, code, _, msg in change_file.check(root)]
         for lv, code, msg in res:
-            print(f"{'エラー' if lv == 'error' else '警告'} {code} {msg}")
+            print(f"{ {'error': 'エラー', 'warn': '警告'}.get(lv, '情報') } {code} {msg}")
         print(f"check: {len(load(root))} 件。エラー {sum(1 for x in res if x[0] == 'error')}・警告 {sum(1 for x in res if x[0] == 'warn')}")
         return 1 if any(x[0] == "error" for x in res) else 0
     rows = draft(root, a.apply)

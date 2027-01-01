@@ -211,6 +211,17 @@ def test_計画の見直しを始めていない案件も_9_つを出し_数え�
     assert of(r, "予定と実績")[:2] == of(r, "計画の見直し")[:2] == ("未確認", "—")
 
 
+def test_計画の見直しを始めていなければ_見ていないことを作業の条件の根拠に書く(root):
+    (root / PV.FILE).rename(root / "moved.yaml")
+    said = "計画の見直しを始めていないので、ほかのフェーズへ動かした作業と消した作業は見ていない"
+    assert of(report(root), "WBS") == ("満たす", "0 件", f"要件定義の作業 2 件が完了。{said}")
+    plan = C.read(root, C.PLAN)
+    plan["wbs"]["items"][1].update(status="進行中", actual_end="")
+    C.write(root, C.PLAN, plan)
+    r = report(root)
+    assert of(r, "WBS") == ("満たさない", "1 件", f"要件定義の作業 2 件のうち 1 件が残る。{said}") and "作業 1 件" in r["carried"][0]["text"]
+
+
 def test_未回答の問合せは持ち越しに出し_開発側の中で答える物の中身は出さない(root):
     r = report(root)
     assert of(r, "問合せ") == ("満たさない", "2 件", "下の「持ち越し 1」。ほかの 1 件は、開発側の中で答える")

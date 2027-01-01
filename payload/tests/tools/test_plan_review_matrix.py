@@ -4,7 +4,7 @@
 - ア: 本当の元が終わっていないのに、「満たす」か持ち越し「無い」と出さない
 - イ: 残りが 1 つも無い計画で、「未確認」と出さない。残りがあっても、元でないフェーズは「満たす」のまま
 - ウ: 3 か所が食い違わない
-- エ: 元を 1 つに決められない形は、候補のどのフェーズも「未確認」
+- エ: 元を 1 つに決められない形（同じ名前の作業が、足した先より前の 2 つ以上のフェーズにある）は、候補のどのフェーズも「未確認」
 
 振らない物（名前だけでは分からず、作業に印を付けて結ぶ直しで扱う）: 残りを 2 回送った形と、「持ち越し分」などの言い換え。
 答えを決められない形は、LIMITS に理由と件数を書いて数える。件数が変われば落ちる。
@@ -25,14 +25,13 @@ MET, UNMET, UNKNOWN, OUT = PC.RESULTS
 NAMES, NEW = ("設計", "実装", "結合テスト", "総合テスト"), ("詳しい設計", "開発", "つなぐ試験", "通しの試験")
 DAYS = ("順", "重なる", "同じ日")                     # フェーズの並び方: 前が終わってから次 / 重なる / 足した先より前が全部同じ日に終わる
 SHARE = ("成果物", "作業")                            # いくつかのフェーズにある同じ名前: 成果物も作業も同じ / 作業の名前だけ同じ
-WORDS = ("（残り）", "（続き）", "残作業", "同じ名前")  # 足す作業の名前。「残作業」は作業の名前で書く。「同じ名前」は残りと言わない
+WORDS = ("（残り）", "（続き）", "残作業", "同じ名前", "（元の残り）")  # 足す作業の名前。「残作業」は作業の名前で書く。「同じ名前」は残りと言わない。「（元の残り）」は「（設計の残り）」のように元のフェーズを書く
 WHEN = {"早い": -7, "同じ": 0, "遅い": 7}              # 足す作業の終わりの日（元の終わりの日からの日数）
 SENT = [("残り", w, e) for w in WORDS for e in WHEN] + [("終わった残り", w, "同じ") for w in WORDS]
 REST = [(x, "", "") for x in ("何もしない", "別の物", "元が途中", "記録が無い", "消した", "移した")]
 RENAMES = ("無し", "足した先", "元")
 Case = collections.namedtuple("Case", "count origin to holders share days what word when rename started")
 LIMITS = {
-    "飛び越した": "同じ名前の作業がある途中のフェーズを飛び越して送った残り。名前では、いちばん近いフェーズの残りと見分けが付かず、近い方に結ぶ",
     "見直し前": "計画の見直しを始めていない案件で、ほかのフェーズへ動かした・消した・終わった日を書いていない作業。比べる承認した計画が無い（条件「予定と実績」は「未確認」のまま）",
 }
 
@@ -105,7 +104,7 @@ def now(c):
     mine = next(x for x in p["wbs"]["items"] if x["phase"] == str(c.origin + 1) and x["deliverable"] == made)
     last = dt.date.fromisoformat(mine["end"])
     if c.what in ("残り", "終わった残り"):
-        name = {"残作業": ("作成", f"{task}の残作業"), "同じ名前": (task, made)}.get(c.word, (task, f"{made}{c.word}"))
+        name = {"残作業": ("作成", f"{task}の残作業"), "同じ名前": (task, made), "（元の残り）": (task, f"{made}（{names[c.origin]}の残り）")}.get(c.word, (task, f"{made}{c.word}"))
         x = row(c.to, *name, span(c, c.to)[0], last + dt.timedelta(days=WHEN[c.when]))
         p["wbs"]["items"].append(x)
         if c.what == "終わった残り":
@@ -131,10 +130,9 @@ def truth(c):
         return set(), False, ""                      # 足した先にも初めからある物を、もう 1 件足しただけ（議事録など）。残りではない
     if not c.started:
         return {c.origin}, False, "見直し前"
-    alike = {c.origin} if c.share == "作業" and c.word != "残作業" else {i for i in c.holders if i < c.to}      # 名前が同じだけ合う、前のフェーズ
-    if len(alike) > 1 and (c.days == "同じ日" or c.word == "同じ名前"):      # まったく同じ名前が増えると、どれが増えたかも分からない
-        return alike, True, ""
-    return {c.origin}, False, "" if c.origin == max(alike) else "飛び越した"
+    sure = c.word == "（元の残り）" or c.share == "作業" and c.word != "残作業"
+    alike = {c.origin} if sure else {i for i in c.holders if i < c.to}      # 名前が同じだけ合う、前のフェーズ
+    return alike, len(alike) > 1, ""
 
 
 # ---------------------------------------------------------------- 道具に答えさせる
@@ -197,10 +195,7 @@ def survey(ask, chosen):
         open_, tied, limit = truth(c)
         for i in range(c.to):
             asked += 1
-            got = ask(c, bases[key], p, today, i)
-            found = wrong(c, i, open_, tied, got)
-            if limit == "飛び越した" and "足した 1 件" not in got[1][2]:      # 元を見分けられなくても、足した件数は必ず根拠に出る
-                found.add("ウ")
+            found = wrong(c, i, open_, tied, ask(c, bases[key], p, today, i))
             if limit and found & {"ア", "イ"}:       # 答えを決められない形は、食い違い（ウ）だけを見て、外れた数を別に数える
                 limits[limit] += "ア" in found
                 found -= {"ア", "イ"}
@@ -210,8 +205,7 @@ def survey(ask, chosen):
 
 
 # {(フェーズの数, 並び方): {決められない理由: 本当の元が「満たす」と出る数}}。0 でない所は、名前だけでは直せない
-COUNTS = {(3, "順"): {"見直し前": 297, "飛び越した": 72}, (3, "重なる"): {"飛び越した": 72}, (3, "同じ日"): {},
-          (4, "順"): {"飛び越した": 72}, (4, "重なる"): {"飛び越した": 72}, (4, "同じ日"): {}}
+COUNTS = {(n, d): {} for n in (3, 4) for d in DAYS} | {(3, "順"): {"見直し前": 360}}
 
 
 @pytest.mark.parametrize("count, days", COUNTS, ids=lambda x: str(x))

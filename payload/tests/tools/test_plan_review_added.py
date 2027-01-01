@@ -185,13 +185,29 @@ OK, UNSURE = {"WBS": MET, "予定と実績": MET}, {"WBS": UNKNOWN, "予定と�
 
 
 @pytest.mark.parametrize("name, task", [("残作業", f"{BOTH}の残り"), (f"{BOTH}の残り", "作成"), (f"{BOTH}の残作業", BOTH)])
-def test_作業の名前だけで書いた残りは_遅く終わるフェーズの物に結ぶ(twin, name, task):
+def test_作業の名前だけで書いた残りは_同じ名前のある前のフェーズのどれも満たすと出さない(twin, name, task):
     """同じ名前の作業は設計（8 月に終わる）と実装（10 月に終わる）にある。"""
     send(twin, name, task=task)
-    assert closing(twin, "PH-3")[0] == OK and closing(twin, "PH-5")[0] == UNSURE
+    assert closing(twin, "PH-3")[0] == closing(twin, "PH-5")[0] == UNSURE
     assert version(twin, "2027-11-01") == [1, 1]                                          # 理由が要る
     rows = rows_of(twin, "2")
-    assert rows["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 5 営業日"] and rows["足した作業"] == ["—", "1 件", "内部結合テスト 1 件"]
+    assert rows["延びた作業"] == ["—", "0 件", "変わらない"] and rows["足した作業"] == ["—", "1 件", "内部結合テスト 1 件"]
+
+
+@pytest.mark.parametrize("pid, phase", [("PH-3", "設計"), ("PH-5", "実装")])
+@pytest.mark.parametrize("name", ["{0}（{1}の残り）", "{0}（{1}残作業）", "【{1}の続き】{0}"])
+def test_元のフェーズを名前に書けば_そのフェーズの残りに決まる(twin, name, pid, phase):
+    """発注元に見せる「決め方」が、本当に効くこと。"""
+    send(twin, name.format(BOTH, phase), task="作成")
+    assert {x: closing(twin, x)[0] for x in ("PH-3", "PH-5")} == {"PH-3": OK, "PH-5": OK} | {pid: UNSURE}
+    PV.propose(twin, trigger="変更", reason="残りを送った", today=AFTER)
+    assert rows_of(twin, "2")["延びた作業"][2].startswith(f"{phase} 1 件。")
+
+
+@pytest.mark.parametrize("name, code", [(f"{BOTH}（設計・実装の残り）", UNSURE), (f"{BOTH}（設計と実装の残り）", UNSURE), ("取り決めの確かめ（設計の残り）", OK)])
+def test_名前に書いた元のフェーズは_2_つ書いた時も_同じ名前の作業が無い時も_満たすと出さない(twin, name, code):
+    send(twin, name, task="作成")
+    assert closing(twin, "PH-3")[0] == UNSURE and closing(twin, "PH-5")[0] == code
 
 
 @pytest.mark.parametrize("again", ["（続き）", "（残り）（残り）", "（残り 2）", "の残作業", "（残り）"])
@@ -203,30 +219,26 @@ def test_残りを_2_回送っても_終わっていないフェーズを満た�
     assert version(twin, "2027-08-27", why="設計が残った") == [0, 0]
     assert closing(twin, "PH-5")[0] == OK
     send(twin, f"{DESIGN}{again}")
-    assert closing(twin, "PH-5")[0] == UNSURE
-    PV.propose(twin, trigger="変更", reason="また残った", today=AFTER)
-    assert rows_of(twin, "3")["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 15 営業日"]
+    assert closing(twin, "PH-3")[0] == closing(twin, "PH-5")[0] == UNSURE
 
 
-@pytest.mark.parametrize("to, end, today, hit, state", [
-    ("5", "2027-11-05", "2027-11-01", "設計", {"PH-3": UNSURE}),                                # 後のフェーズの物は、まだ始まっていないので元にしない
-    ("6", "2027-11-30", "2027-12-01", "実装", {"PH-3": OK, "PH-5": UNSURE}),
-    ("8", "2027-12-10", "2027-12-01", "内部結合テスト", {"PH-3": OK, "PH-5": OK, "PH-6": UNSURE})])
-def test_同じ名前が_3_つのフェーズにあれば_足した先より前でいちばん遅く終わるフェーズの物に結ぶ(tmp_path, to, end, today, hit, state):
+@pytest.mark.parametrize("to, end, today, state", [
+    ("5", "2027-11-05", "2027-11-01", {"PH-3": UNSURE}),                                # 後のフェーズの物は、まだ始まっていないので元にしない
+    ("6", "2027-11-30", "2027-12-01", {"PH-3": UNSURE, "PH-5": UNSURE}),
+    ("8", "2027-12-10", "2027-12-01", {"PH-3": UNSURE, "PH-5": UNSURE, "PH-6": UNSURE})])
+def test_同じ名前が_3_つのフェーズにあれば_足した先より前のフェーズをどれも満たすと出さない(tmp_path, to, end, today, state):
     root = both(tmp_path, more=True)
     send(root, f"{BOTH}の残作業", task="作成", phase=to, end=end)
     day = D(today)
     assert {k: closing(root, k, day)[0] for k in state} == state
-    PV.propose(root, trigger="変更", reason="残りを送った", today=day)
-    assert rows_of(root, "2")["延びた作業"][2].startswith(f"{hit} 1 件。")
 
 
-def test_作業の終わりが前後しても_遅く終わるフェーズの物に結ぶ(tmp_path):
+def test_作業の終わりが前後しても_どちらかに決めない(tmp_path):
     """設計のその作業は実装のその作業より後に終わるが、フェーズとしては実装が後に終わる。"""
     root = both(tmp_path, until="2027-11-05", longer=True)
     send(root, f"{BOTH}の残作業", task="作成", end="2027-11-19")
     PV.propose(root, trigger="変更", reason="残りを送った", today=AFTER)
-    assert rows_of(root, "2")["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 15 営業日"]
+    assert rows_of(root, "2")["延びた作業"] == ["—", "0 件", "変わらない"]
 
 
 def test_まだ始まっていない後のフェーズの物を_元とみなさない(tmp_path):
@@ -237,14 +249,15 @@ def test_まだ始まっていない後のフェーズの物を_元とみなさ�
     assert rows_of(root, "2")["延びた作業"] == ["—", "0 件", "変わらない"] and closing(root, "PH-3")[0] == OK
 
 
-def test_無くなったフェーズの所に新しいフェーズが入れば_前か後かを決めずに候補を返す():
+def test_無くなったフェーズの所に新しいフェーズが入れば_どちらも候補に入れる():
     """「実装」を無くして「開発」を入れた計画。名前を直しただけとは言えないので、実装が足した先より前かは分からない。"""
     old, new = ["設計", "実装", "結合"], ["設計", "開発", "結合"]
     works = [{"phase": q, "end": e, "names": ["", "棚卸", BOTH, f"{q}の物", ""]} for q, e in (("設計", "2027-08-27"), ("実装", "2027-10-29"))]
     names = ["", "棚卸", "作成", f"{BOTH}の残作業", ""]
-    assert PV._origin(names, PV._things(works), PV._ahead("開発", old, new, {})) == ([], {"設計", "実装"})
-    assert PV._origin(names, PV._things(works), PV._ahead("開発", old, new, {"実装": "開発"}))[0] == works[:1]      # 名前を直しただけなら、設計の残り
-    assert PV._origin(names, PV._things(works), PV._ahead("結合", old, new, {}))[0] == works[1:]
+    origin = lambda to, named: PV._origin(names, PV._things(works), to, old, new, named)   # noqa: E731
+    assert origin("開発", {}) == ([], {"設計", "実装"})
+    assert origin("開発", {"実装": "開発"}) == (works[:1], set())      # 名前を直しただけなら、設計の残り
+    assert origin("結合", {}) == ([], {"設計", "実装"})
 
 
 def report(root, pid, today=AFTER):
@@ -265,7 +278,8 @@ def test_どのフェーズの残りかを決められなければ_候補のフ�
     for pid in ("PH-3", "PH-5"):
         works, plan, carried = report(root, pid)
         for x in (works, plan):
-            assert x["result"] == UNKNOWN and "元のフェーズを決められない残りが 1 件" in x["evidence"], pid
+            assert x["result"] == UNKNOWN and "設計か実装の、どちらの残りかを決められない作業が 1 件あり、まだ終わっていない" in x["evidence"], pid
+        assert "作業の名前に「（設計の残り）」のように元のフェーズを書けば、決まる" in works["evidence"]
         assert len(carried) == 1 and "1 件" in carried[0]["text"] and carried[0]["due"] == "2027-11-05"
     PV.propose(root, trigger="変更", reason="残りを送った", today=AFTER)
     rows = rows_of(root, "2")
@@ -279,7 +293,7 @@ def _move_code(root):
 
 @pytest.mark.parametrize("how, n", [
     (lambda r: None, 0), (lambda r: send(r, "別の成果物", task="別の作業"), 0), (lambda r: send(r, f"{CODE}（残り）"), 1),
-    (lambda r: (send(r, f"{CODE}（残り）"), send(r, f"{CODE}（続き）"), send(r, f"{BOTH}の残作業", task="作成")), 3), (_move_code, 2)],
+    (lambda r: (send(r, f"{CODE}（残り）"), send(r, f"{CODE}（続き）"), send(r, f"{CODE}の残作業", task="作成")), 3), (_move_code, 2)],
     ids=["残り無し", "別の物", "残り 1 本", "残り 3 本", "移した"])
 def test_作業の条件と予定と実績と持ち越しは_同じ数を言う(twin, how, n):
     """片方だけが「満たす・0 件」や「無い」になると、終わったと読まれる。"""

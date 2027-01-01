@@ -110,6 +110,7 @@ WEAK = {   # 何を弱くしたか → (直し方, 断る文に出る名前)
     "リスクを一覧から消す": (lambda root: edit(root, C.RISKS, lambda r: r["items"].pop(0)), "稼働が、今のパッケージの保守の期限"),
     "リスクを低くする": (lambda root: edit(root, C.RISKS, lambda r: r["items"][0].update(likelihood="低")), "稼働が、今のパッケージの保守の期限"),
     "リスクの手当てを消す": (lambda root: edit(root, C.RISKS, lambda r: r["items"][0].update(response="")), "稼働が、今のパッケージの保守の期限"),
+    "リスクを別の文に書き替える": (lambda root: edit(root, C.RISKS, lambda r: r["items"][0].update(text="手順書の誤字が残る")), "手順書の誤字が残る"),
     "成果物をやめる": (lambda root: edit(root, "docs/documents.yaml", lambda d: d["documents"].remove(next(x for x in d["documents"] if x["id"] == "DOC-P16"))), "作る成果物の種類"),
 }
 
@@ -179,6 +180,20 @@ def test_終わったリスクと_一覧から消したリスクを分けて出�
     edit(one, C.RISKS, lambda r: (r["items"][1].update(status="完了"), r["items"].pop(0)))
     propose(one)
     assert sorted(x[2] for x in PV.diff_of(one, "2")["リスク"]) == ["（一覧から消えた）", "（終わった）"]
+
+
+def test_書き替えたリスクは_前の文も差に出す(one):
+    edit(one, C.RISKS, lambda r: r["items"][0].update(text="手順書の誤字が残る", likelihood="低"))
+    propose(one)
+    (x,) = PV.diff_of(one, "2")["リスク"]
+    assert "稼働が、今のパッケージの保守の期限" in x[3]
+
+
+def test_きっかけを契約に書き替えても_第_2_版は理由なしに承認できない(one):
+    edit(one, C.PLAN, _stone(date="2027-12-24"))
+    propose(one)
+    C.human(one, "2", trigger="契約")
+    assert not approve(one)
 
 
 def test_線を緩めても_承認するまでは承認した線で見て_緩めたことを知らせる(one):

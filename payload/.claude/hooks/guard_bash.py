@@ -12,6 +12,7 @@ from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_sess
                      root, test_locks, who)
 from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, gh_reason, main_git, move, moved, plan_reason,
                         root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason, unwrap)
+from _unattended import unknown_reason
 from _project_guards import (approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
                              publish_reason, tunnel_reason, user_config_write, writes_git_record)
 
@@ -330,6 +331,8 @@ if lead_session(inp):   # 人がいない間の案件リード（担当にも当
         deny(f"{LEAD_MARK} W11 {reason}")
     if reason := run_targets(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)):
         deny(f"{LEAD_MARK} W11 走らせるものは tests/ と tools/ の中だけ: {reason}")
+    if reason := unknown_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)):
+        deny(f"{LEAD_MARK} W11 知らない実行は止める: {reason}")
     if reason := signal_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp)):
         deny(f"{LEAD_MARK} W11 {reason}のは人だけ。人に `! rm .claude/state/lead/active` のように打ってもらう")
     if reason := gh_reason(cmd):
@@ -353,6 +356,29 @@ if agent in pol["agents"] and (reason := root_reason(cmd, pathlib.Path(inp.get("
 if reason := discards_changes(cmd, pathlib.Path(inp.get("cwd") or root(inp))):     # 案件リードかどうかに関わらず
     deny(f"{LEAD_MARK} {reason}" if lead_session(inp) else reason)
 
+def covers(target: str, path: str) -> bool:
+    """target を書く・消すと path が変わるか（target が path か、その上のディレクトリ）。"""
+    return path == target or path.startswith(target.rstrip("/") + "/")
+
+
+def move_sources(c: str) -> list[str]:
+    """mv は動かす元も変わる（ln は同じ中身に 2 つ目の名前が付く）。"""
+    out = []
+    for _, words in expand(c):
+        words = git_plain(words)
+        head = words[0].rpartition("/")[2]
+        if head in ("mv", "ln") or (head == "git" and words[1:2] == ["mv"]):
+            out += [rel(w, root(inp)) for w in words[2 if head == "git" else 1:] if not w.startswith("-")]
+    return [r for r in out if r]
+
+
+def web_tests_hit(paths: list[str]) -> str | None:
+    """paths のどれかが画面の単体の試験か、それを含むフォルダなら、その試験。"""
+    TL = test_locks()
+    return next((p for p in paths if TL.is_web_test(p)), None) or next(
+        (f for f in TL.web_tests(root(inp)) if any(covers(p, f) for p in paths)), None)
+
+
 targets = written_paths(cmd) + tool_written(cmd)
 # 反映の守りが読む値（project.yaml の run.deploy と origin/main の記録）は、守られる側が緩められないようにする
 changed = mode_file_write(cmd, root(inp)) or ("project.yaml への書き込み" if "project.yaml" in targets else None)
@@ -371,6 +397,8 @@ if guarded and any(re.match(r"(specs|tests/golden)/", t) for t in targets):
     deny(f"{agent} は仕様書・golden master を Bash でも書き換えられない")
 if agent == "implementer" and any(re.match(r"tests/(steps|unit)/", t) and not t.startswith("tests/unit/internal/") for t in targets):
     deny("implementer はテストを書き換えられない")
+if agent == "implementer" and targets and (hit := web_tests_hit(targets + move_sources(cmd))):
+    deny(f"{agent} は画面の単体の試験（{hit}）を Bash でも書き換えられない。書くのは test-writer")
 # 依存の定義と lock は env-engineer が書く（Edit・Write の側は guard_write.py）
 deps = pol["dependencies"]
 if agent in deps["agents"]:
@@ -379,22 +407,6 @@ if agent in deps["agents"]:
         deny(f"{agent} は依存の定義と lock を変えない（{changed}）。{deps['hint']}")
 if bad := [t for t in targets if pathlib.PurePosixPath(t).name in pol["test_config"].get(agent, [])]:
     deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
-
-
-def covers(target: str, path: str) -> bool:
-    """target を書く・消すと path が変わるか（target が path か、その上のディレクトリ）。"""
-    return path == target or path.startswith(target.rstrip("/") + "/")
-
-
-def move_sources(c: str) -> list[str]:
-    """mv は動かす元も変わる（ln は同じ中身に 2 つ目の名前が付く）。"""
-    out = []
-    for _, words in expand(c):
-        words = git_plain(words)
-        head = words[0].rpartition("/")[2]
-        if head in ("mv", "ln") or (head == "git" and words[1:2] == ["mv"]):
-            out += [rel(w, root(inp)) for w in words[2 if head == "git" else 1:] if not w.startswith("-")]
-    return [r for r in out if r]
 
 
 # テストの確定の一覧は tools/test_lock.py だけが書く

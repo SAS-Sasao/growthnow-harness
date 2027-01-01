@@ -30,10 +30,12 @@
       "uv.lock",
       "package.json",
       "package-lock.json",
+      ".npmrc",
       "*/pyproject.toml",
       "*/uv.lock",
       "*/package.json",
-      "*/package-lock.json"
+      "*/package-lock.json",
+      "*/.npmrc"
     ],
     "agents": [
       "implementer",
@@ -170,7 +172,16 @@
       "docs/01-requirements/shared/candidates/*"
     ],
     "test-writer": [
-      "tests/*"
+      "tests/*",
+      "src/web/*.test.[jt]s",
+      "src/web/*.test.[jt]sx",
+      "src/web/*.test.[cm][jt]s",
+      "src/web/*.spec.[jt]s",
+      "src/web/*.spec.[jt]sx",
+      "src/web/*.spec.[cm][jt]s",
+      "src/web/__tests__/*",
+      "src/web/*/__tests__/*",
+      "src/web/*.snap"
     ],
     "implementer": [
       "src/*",
@@ -200,7 +211,10 @@
       "src/package.json",
       "src/package-lock.json",
       "src/*/package.json",
-      "src/*/package-lock.json"
+      "src/*/package-lock.json",
+      ".npmrc",
+      "src/.npmrc",
+      "src/*/.npmrc"
     ],
     "poc-builder": [
       "poc/*"

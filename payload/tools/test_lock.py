@@ -1,9 +1,11 @@
-"""test_lock — 契約のテスト（tests/steps と tests/unit。tests/unit/internal は除く）と、それが読む tests/ の下のファイルの確定の一覧。
+"""test_lock — 契約のテスト（tests/steps と tests/unit。tests/unit/internal は除く。src/web の画面の単体の試験も）と、
+それが読む tests/ の下のファイルの確定の一覧。
 
   uv run python tools/test_lock.py lock --feature <名前>     # どの一覧にも無いテストを足して確定する
   uv run python tools/test_lock.py unlock --feature <名前>   # 仕様の改訂のとき。新しい凍結の版で specs/ が変わっていれば解く
   uv run python tools/test_lock.py check [--require-all]     # 一覧とファイルの食い違い（--require-all は確定していないテストも）
   uv run python tools/test_lock.py check --base <ref>        # <ref> の一覧から、消えた・指紋が変わった分が無いか（PR の CI）
+  python3 tools/test_lock.py web-tests                       # 画面の単体の試験のファイルを 1 行ずつ（PR の CI が、あるかを見る）
 
 一覧は docs/00-project/test-locks/{feature}.json（Git に残すので、Actions の新しい checkout でも効く。
 docs/00-project/runs/ は案件リードが記録の枝にだけ送るので、その下に置かない）。
@@ -15,8 +17,10 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import fnmatch
 import hashlib
 import json
+import os
 import pathlib
 import re
 import subprocess
@@ -28,12 +32,32 @@ INTERNAL = "tests/unit/internal/"
 HOOK_NAMES = ("conftest.py", "__init__.py")      # 置いた場所より下のテストに効くファイル
 OUTER = ("conftest.py", "__init__.py", "tests/conftest.py", "tests/__init__.py")   # 契約のテストの上の階層の分。担当は書けない
 HARNESS_TESTS = "tests/tools/"                   # 汎用版の道具のテスト（同期で増減する）。指紋を取らず、test-writer は書けない
+WEB = "src/web"
+# 画面の単体の試験。実装の隣に置くので、場所でなく名前で決める。書いてよい担当の表（.claude/hooks/policy.json の test-writer）と同じ並び
+WEB_TESTS = ("src/web/*.test.[jt]s", "src/web/*.test.[jt]sx", "src/web/*.test.[cm][jt]s",
+             "src/web/*.spec.[jt]s", "src/web/*.spec.[jt]sx", "src/web/*.spec.[cm][jt]s",
+             "src/web/__tests__/*", "src/web/*/__tests__/*", "src/web/*.snap")          # .snap は道具が書く期待値の写し
+WEB_SKIP = ("node_modules", "dist", "coverage")      # 取り寄せた物と作った物
 SYNCED = ("tests/conftest.py",)                  # 一覧に載るファイルのうち、汎用版の同期が書き換えるもの
 
 
+def is_web_test(rel: str) -> bool:
+    """画面の単体の試験か（期待値の写しと、__tests__ の下の補助のファイルも含む）。"""
+    return any(fnmatch.fnmatchcase(rel, g) for g in WEB_TESTS) and not set(WEB_SKIP) & set(rel.split("/"))
+
+
+def web_tests(root: pathlib.Path) -> list[str]:
+    """src/web の下の画面の単体の試験のファイル。"""
+    out = []
+    for at, dirs, names in os.walk(root / WEB):
+        dirs[:] = [d for d in dirs if d not in WEB_SKIP and not d.startswith(".")]      # node_modules には入らない（数万件ある）
+        out += [(pathlib.Path(at) / n).relative_to(root).as_posix() for n in names]
+    return sorted(f for f in out if is_web_test(f))
+
+
 def contract_files(root: pathlib.Path) -> list[str]:
-    """契約のテストのファイル（conftest・補助のモジュール・データも含む。上の階層の conftest.py・__init__.py も）。"""
-    out = [f for f in OUTER if (root / f).is_file()]
+    """契約のテストのファイル（conftest・補助のモジュール・データも含む。上の階層の conftest.py・__init__.py と、画面の単体の試験も）。"""
+    out = [f for f in OUTER if (root / f).is_file()] + web_tests(root)
     for d in CONTRACT_DIRS:
         for p in (root / d).rglob("*"):
             rel = p.relative_to(root).as_posix()
@@ -170,7 +194,7 @@ def lock(root: pathlib.Path, feature: str) -> str:
     if bad := [f for f in added if f not in wanted and any(affects(f, t) for t in held)]:
         raise SystemExit(f"確定したテストに効くファイルが増えているので確定しない（消すか、下の階層の新しいディレクトリに置く）: {', '.join(bad)}")
     if not files or (mine is None and not set(added) & set(contract_files(root))):
-        raise SystemExit("確定するテストが無い（tests/steps・tests/unit に、どの一覧にも無いファイルが無い）")
+        raise SystemExit("確定するテストが無い（tests/steps・tests/unit・src/web の画面の単体の試験に、どの一覧にも無いファイルが無い）")
     removed = sorted(wanted - set(files))
     doc = {"feature": feature, "spec": latest_spec(root), "locked_at": now(), "unlocked": None,
            "files": dict(sorted(files.items()))}
@@ -262,12 +286,15 @@ def rehash(root: pathlib.Path, before: dict[str, str]) -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[1])
-    ap.add_argument("command", choices=["lock", "unlock", "check"])
+    ap.add_argument("command", choices=["lock", "unlock", "check", "web-tests"])
     ap.add_argument("--feature")
     ap.add_argument("--require-all", action="store_true", help="check で、確定していない契約のテストもエラーにする")
     ap.add_argument("--base", help="check で、この ref の一覧から消えた・指紋が変わった分も見る")
     a = ap.parse_args()
     root = a.root.resolve()
+    if a.command == "web-tests":
+        print("".join(f + "\n" for f in web_tests(root) if not f.endswith(".snap")), end="")
+        return 0
     if a.command != "check":
         if not a.feature:
             ap.error(f"{a.command} には --feature が要る")

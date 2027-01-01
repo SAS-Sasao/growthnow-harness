@@ -20,12 +20,15 @@
   python tools/deploy_gate.py check --target poc --ci --no-secrets   # environment を使わない job（secret は読めない）
   python tools/deploy_gate.py check --issue-body body.md     # Issue の本文の「デプロイ先: aws」を読む（無ければ local）
   python tools/deploy_gate.py smoke --target aws [--url URL] [--out evidence.json]   # 疎通を確かめ、エビデンス（URL・版・結果）を出す
-終了コード: check は通れば 0・止めれば 1。smoke は疎通が通れば 0・落ちれば 1。
+    期待する番号（環境の記録の health_status。既定 200）と、本文の手がかり（health_text。無ければアプリの版か案件の名前）の両方を見る。
+    何を見るかが決まらない・URL が無いときは「確かめていない」（合格にしない）
+終了コード: check は通れば 0・止めれば 1。smoke は疎通が通れば 0・落ちるか確かめていなければ 1。
 """
 from __future__ import annotations
 
 import argparse
 import datetime as dt
+import html
 import json
 import os
 import pathlib
@@ -38,6 +41,8 @@ import urllib.request
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ENV_FILE = "docs/00-project/environments.yaml"
 MODES = ("local", "poc", "aws")
+UNSURE = "確かめていない"   # 疎通の結果。合格にも不合格にも数えず、終了コードは 1
+BODY_LIMIT = 1_000_000       # 疎通で読む本文の上限（バイト）
 DEFAULT_MODE = "local"
 READY = "反映済"
 STATUSES = ("未構築", "構築中", READY, "止めた")
@@ -232,8 +237,37 @@ def app_version(root: pathlib.Path) -> dict:
     return {"spec": tags[0] if tags else "", "commit": _git(root, "rev-parse", "--short", "HEAD")}
 
 
+def _clues(root: pathlib.Path, app: dict) -> list[str]:
+    """本文の手がかりの既定: アプリの版（凍結の版・コミット）と案件の名前。"""
+    try:
+        name = _s(((_load_yaml(root / "project.yaml") or {}).get("project") or {}).get("name"))
+    except Exception:
+        name = ""
+    return [c for c in (app.get("spec"), app.get("commit"), "" if "{{" in name else name) if c]
+
+
+def _has(body: str, clue: str) -> bool:
+    return any(c in body for c in (clue, html.escape(clue), json.dumps(clue)[1:-1]))      # HTML・JSON での書き換えも読む
+
+
+def judge(status: int, body: str, env: dict, clues: list[str]) -> tuple[str, str]:
+    """応答の (結果, 注記)。番号と本文の手がかりの両方が合ったときだけ「通った」。"""
+    raw = _s(env.get("health_status")) or "200"
+    if not re.fullmatch(r"[1-5]\d\d", raw):
+        return UNSURE, f"期待する番号（環境の記録の health_status）が 3 桁の数でない（{raw}）"
+    if status != int(raw):
+        return "落ちた", f"応答の番号が {status}（期待は {raw}）"
+    text = _s(env.get("health_text"))
+    if text:
+        return ("通った", "") if _has(body, text) else ("落ちた", f"本文に手がかり「{text}」が無い（別の頁が返っている）")
+    if any(_has(body, c) for c in clues):
+        return "通った", ""
+    return UNSURE, (f"番号は {status} だが、本文にアプリの版も案件の名前も無く、このアプリの応答か分からない。"
+                    "環境の記録の health_text に、本文に出る語（版か名前）を書く")
+
+
 def smoke(root: pathlib.Path, target: str, url: str | None = None, timeout: float = 15.0, opener=None) -> dict:
-    """デプロイの後の疎通。URL（+ 環境の記録の health のパス）に GET し、500 未満なら通った。エビデンスの dict を返す。"""
+    """デプロイの後の疎通。URL（+ 環境の記録の health のパス）に GET し、番号と本文を judge で見る。エビデンスの dict を返す。"""
     env = None
     if target in ("poc", "aws"):
         rows, _ = environments(root)
@@ -248,18 +282,18 @@ def smoke(root: pathlib.Path, target: str, url: str | None = None, timeout: floa
         ev.update(result="対象外", note="local はデプロイしない（疎通は手元の docker compose のヘルスチェックで見る）")
         return ev
     if not full:
-        ev["note"] = "URL が無い（環境の記録の url か --url を渡す）"
+        ev.update(result=UNSURE, note="URL が無いので疎通を見ていない（環境の記録の url か --url を渡す。URL の無いバッチなどは、別の手で動いたことを確かめて記録する）")
         return ev
     try:
         op = opener or urllib.request.urlopen
         with op(urllib.request.Request(full, headers={"User-Agent": "growthnow-deploy-gate"}), timeout=timeout) as r:
-            ev["status"] = int(getattr(r, "status", 200))
+            ev["status"], body = int(getattr(r, "status", 200)), r.read(BODY_LIMIT)
     except urllib.error.HTTPError as e:
-        ev["status"] = int(e.code)
+        ev["status"], body = int(e.code), e.read(BODY_LIMIT)
     except Exception as e:  # 届かない: 落ちたとして記録する（握り潰さない）
         ev["note"] = f"届かない（{type(e).__name__}: {e}）"
         return ev
-    ev["result"] = "通った" if ev["status"] is not None and ev["status"] < 500 else "落ちた"
+    ev["result"], ev["note"] = judge(ev["status"], body.decode("utf-8", "replace"), env or {}, _clues(root, ev["app"]))
     return ev
 
 

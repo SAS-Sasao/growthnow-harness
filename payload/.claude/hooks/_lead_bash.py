@@ -280,6 +280,8 @@ def unwrap(words: list[str]) -> tuple[list[str], list[str]]:
             w = strip_prefix("linux64", w[1:], env)
         elif name in PREFIXES:
             w = strip_prefix(name, w[1:], env)
+            if name in ("xargs", "parallel"):       # 引数が後から足される印
+                env.append("@args=")
             if name == "setarch":                   # arch の後ろにも指定が並ぶ
                 w = strip_prefix("linux64", w, env)
             if name == "flock" and w[:1] in (["-c"], ["--command"]):

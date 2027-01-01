@@ -9,7 +9,7 @@
 - 上の見出しは、目録のフェーズの全部を左から右へ切れ目なく続く矢羽根で並べる。文書の無いフェーズは名前だけの細い矢羽根（枠だけ。列にはしない）。
   どの矢羽根も自分の列の真上に置く。文書の無いフェーズは、列の側にも矢羽根と同じ幅の空きを取る
 - フェーズをまたぐ文書は下の帯の小さな箱
-- 線は、同じ元から出る線を 1 本の幹にまとめ、列の間（縦）と箱の間の空き（横）だけを通す。同じ分野の中の線（main）は太く、分野をまたぐ線は細く薄く描く
+- 線は、同じ元から出る線を 1 本の幹にまとめ、列の間（縦）と箱の間の空き（横）だけを通す。線は全部同じ色と太さ（LINE_W）で描く（違いの意味を読む側に考えさせない。分野をまたぐかどうかは、段の位置で読む）
 
 方法の出典
 - 層別の配置（層に分ける → 並べ替えて交わりを減らす → 座標を決める → 線を通す）: Gansner ほか「A Technique for Drawing Directed Graphs」（graphviz の dot）
@@ -53,6 +53,7 @@ NARROW = TIGHT._replace(least=46.0)       # 行を詰めても入らないほど
 AREA_GAP = 2.0       # 分野の帯どうしの間
 LABEL_H = 13.0       # 分野の名前の行（帯の左上。一番左の列の箱だけが、この下から始まる）
 STACK = 2.5          # 重ねた書類の形の、奥の紙のずれ
+LINE_W = 1.0         # 線の太さ（全部同じ。スライドは pt、画面と画像は図の中の長さ）
 RIB_H = 15.0         # 矢羽根の高さ
 TIP = 6.0            # 矢の先の長さ（次の矢羽根の切り込みに入る）
 ROOM_M = 2.0         # 文書の無いフェーズの空きと、隣の列の間
@@ -857,12 +858,12 @@ def _build(pl: _Plan, caps: dict, wcap: float, stretch: tuple[float, float] = (0
                 best = (v, list(cand))
         perm[g] = best[1]
         setx(g, best[1])
-    edges = [{"u": a, "v": b, "pts": pts_of(a, b, ya, h_, yb), "main": units[a]["area"] == units[b]["area"], "of": pl.edges[(a, b)]}
+    edges = [{"u": a, "v": b, "pts": pts_of(a, b, ya, h_, yb), "of": pl.edges[(a, b)]}
              for a, b, ya, h_, yb in plan]
     for a, b in sorted(down, key=lambda e: pl.pos[e[0]]):
         fx, fy, fw, fh = front({"x": colx[ucol[a]], "y": yy[a], "w": cols[ucol[a]]["w"], "h": size[a][0], "shape": size[a][1]})
         x0 = fx + fw * 0.5
-        edges.append({"u": a, "v": b, "pts": [(x0, fy + fh * (1.0 if size[a][1] == "frame" else D.SHAPE["bottom"][1])), (x0, yy[b])], "main": True, "of": pl.edges[(a, b)], "down": True})
+        edges.append({"u": a, "v": b, "pts": [(x0, fy + fh * (1.0 if size[a][1] == "frame" else D.SHAPE["bottom"][1])), (x0, yy[b])], "of": pl.edges[(a, b)], "down": True})
     boxes = {u: {"x": colx[ucol[u]], "y": yy[u], "w": cols[ucol[u]]["w"], "h": size[u][0], "shape": size[u][1], "rows": size[u][2],
                  "col": ucol[u], "area": units[u]["area"], "phase": units[u]["phase"]} for u in units}
     span: dict[str, tuple[float, float]] = {}   # フェーズ → 列の左右の端
@@ -1489,10 +1490,6 @@ def near(m: dict) -> dict[str, list[str]]:
     return out
 
 
-def hot_edge(e: dict, focus: str | None) -> bool:
-    return bool(focus) and any(focus in (x["from"], x["to"]) for x in e["of"])
-
-
 # ---------------------------------------------------------------- SVG（画面）
 CSS_COLORS = {"lane": "color-mix(in srgb,var(--bg2,#f1f2ee) 45%,var(--bg,#fbfbf8))", "ink": "var(--text,#1d2420)", "muted": "var(--muted,#5d6862)", "line": "var(--border,#d5d9d3)",
               "accent": "var(--accent,#2f6b4f)", "tint": "color-mix(in srgb,var(--accent,#2f6b4f) 16%,var(--bg,#fbfbf8))", "paper": "var(--bg,#fbfbf8)"}
@@ -1511,9 +1508,8 @@ def svg(lay: dict, m: dict, focus: str | None = None, font: str = "", link=None,
     box = box_of(m, focus)
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" class="dm" viewBox="0 0 {W:.1f} {H:.1f}" role="group" aria-label="{_e(label)}" '
          f'style="{font + ";" if font else ""}display:block;margin:0 auto;height:auto;width:min(100%,calc((100vh - {room}px)*{W / H:.4f}),{W * MAX_PX / FONT:.0f}px)">',
-         "<defs>" + "".join(f'<marker id="{k}{uid}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="{z}" markerHeight="{z}" '
-                            f'orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="{col}"/></marker>' for k, z, col in (("am", 7, c["accent"]), ("as", 6, c["muted"])))
-         + "</defs>", '<g transform="translate(2,2)">']
+         f'<defs><marker id="am{uid}" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="7" markerHeight="7" '
+         f'orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="{c["accent"]}"/></marker></defs>', '<g transform="translate(2,2)">']
 
     def text(x, y, lines, weight=400, color=c["ink"], anchor="start"):
         return "".join(f'<text x="{x:.1f}" y="{y + FONT * 0.96 + k * FONT * lay["line"]:.1f}" font-size="{FONT:g}" font-weight="{weight}" fill="{color}" '
@@ -1529,13 +1525,12 @@ def svg(lay: dict, m: dict, focus: str | None = None, font: str = "", link=None,
         o.append(f'<g class="dm-p" data-phase="{_e(h["name"])}"><path d="{path(chevron(h))}" fill="{c["accent"] if h["span"] else c["paper"]}" '
                  f'stroke="{c["paper"] if h["span"] else c["line"]}" stroke-width="{1.4 if h["span"] else 0.8}"/>'
                  + text(chevron_mid(h), 1.5, [h["name"]], 700 if h["span"] else 400, c["paper"] if h["span"] else c["muted"], anchor="middle") + "</g>")
-    for e in sorted(lay["edges"], key=lambda e: (hot_edge(e, box), e["main"])):
-        hot, main = hot_edge(e, box), e["main"]
+    for e in lay["edges"]:
         d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in e["pts"])
         tip = "\n".join(f'{m["docs"][x["from"]]["name"]} → {m["docs"][x["to"]]["name"]}' + (f'：{x["what"]}' if x["what"] else "") for x in e["of"])
         o.append(f'<path class="dm-e" data-ends="{_e(" ".join(sorted({i for x in e["of"] for i in (x["from"], x["to"])})))}" '
-                 f'data-pairs="{_e(" ".join(x["from"] + ">" + x["to"] for x in e["of"]))}" d="{d}" fill="none" stroke="{c["accent"] if main or hot else c["muted"]}" '
-                 f'stroke-width="{2.4 if hot else 1.5 if main else 0.9}" stroke-linejoin="round" marker-end="url(#{"am" if main or hot else "as"}{uid})"><title>{_e(tip)}</title></path>')
+                 f'data-pairs="{_e(" ".join(x["from"] + ">" + x["to"] for x in e["of"]))}" d="{d}" fill="none" stroke="{c["accent"]}" '
+                 f'stroke-width="{LINE_W:g}" stroke-linejoin="round" marker-end="url(#am{uid})"><title>{_e(tip)}</title></path>')
     nb = near(m)
     for u, b in lay["boxes"].items():
         if b["shape"] == "frame":
@@ -1587,14 +1582,11 @@ def key_of(m: dict, doc_id: str) -> str:
 
 
 def legend(lay: dict, where: str = "", split: str = "") -> str:
-    """線と「＋2」の読み方の文。その図に実際にある印だけを書く。where: 含めた文書の名前が読める所。split: 分野ごとの図の置き場所（全体図のとき）。"""
-    kinds = {e["main"] for e in lay["edges"]}
-    line = [t for k, t in ((True, "太い線は同じ分野の中の引き継ぎ"), (False, "細い線は分野をまたぐ引き継ぎ")) if k in kinds]
-    if lay["bundle"]:
-        line = [f"線はフェーズと分野ごとに束ねた。1 冊ごとの線は{split}分野ごとの図に示す"]
+    """束ねた線と「＋2」の読み方の文。その図に実際にある印だけを書く（線は 1 種類なので、色と太さの説明は要らない）。where: 含めた文書の名前が読める所。split: 分野ごとの図の置き場所（全体図のとき）。"""
+    line = f"線はフェーズと分野ごとに束ねた。1 冊ごとの線は{split}分野ごとの図に示す。" if lay["bundle"] else ""
     n = next((t[0][1:] for _, _, r in rows(lay) for t in [re.search(r"＋\d+$", r["lines"][-1])] if t), "")
     more = f"「＋{n}」は、ほかに {n} 冊を含む箱" + (f"（{where}）" if where else "") + "。" if n else ""
-    return ("、".join(line) + "。" if line else "") + more
+    return line + more
 
 
 def empty_key(lay: dict) -> str:
@@ -1686,10 +1678,10 @@ def png(lay: dict, m: dict, colors: dict, family: str = "BIZ UDPGothic", scale: 
     for h in sorted(lay["heads"], key=lambda h: h["span"] is None):
         dr.polygon([P(*q) for q in chevron(h)], fill=c["indigo"] if h["span"] else c["white"], outline=c["white"] if h["span"] else c["rule"], width=px(1.2 if h["span"] else 0.8))
         text(chevron_mid(h), 2, [h["name"]], c["white"] if h["span"] else c["gray"], mid=True)
-    for e in sorted(lay["edges"], key=lambda e: e["main"]):
-        col = c["indigo"] if e["main"] else c["gray"]
+    for e in lay["edges"]:
+        col = c["indigo"]
         pts = [P(*q) for q in e["pts"]]
-        dr.line(pts, fill=col, width=px(1.4 if e["main"] else 0.7), joint="curve")
+        dr.line(pts, fill=col, width=px(LINE_W), joint="curve")
         (x1, y1), (x2, y2) = pts[-2], pts[-1]
         a = 6 * scale
         across = abs(x2 - x1) >= abs(y2 - y1)

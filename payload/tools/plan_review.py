@@ -487,7 +487,7 @@ def _moves(a: dict, b: dict, links: dict[str, list[str]], notes: dict[str, str])
     things, old, new = _things(was), _phase_names(a, was), _phase_names(b, now)
     named = _renamed_phases({(r["phase"], x["phase"]) for r in was for x in mate.get(r["mark"], [])}, old, new)
     for x in extra:   # 元の 1 件だけに結び、そのいちばん遅く終わる手順から延びを数える。2 本に分けた残りは、遅い方で数える
-        r = max((r for r in _origin(x["names"], things, _ahead(x["phase"], old, new, named))[0] if r["mark"] in mate and _date(r["end"])), key=lambda r: r["end"], default=None)
+        r = max((r for r in _origin(x["names"], things, x["phase"], old, new, named)[0] if r["mark"] in mate and _date(r["end"])), key=lambda r: r["end"], default=None)
         if r and (not _date(x["end"]) or _date(x["end"]) > _date(r["end"])):
             n, had = slip(r, [x["end"]]), longer.get(r["mark"], (r, 0))[1]
             longer[r["mark"]] = (r, None if n is None or had is None else max(n, had))
@@ -913,44 +913,65 @@ def _things(works: list[dict]) -> dict[tuple, list[dict]]:
     return out
 
 
-def _ahead(to: str, old: list[str], new: list[str], named: dict[str, str]) -> tuple[str, set[str], set[str]]:
-    """足した先のフェーズ to（今の名前）を、前の計画の大日程の並び old に当てる: (前の計画での名前, それより前のフェーズ, 前か後かを決められないフェーズ)。
-    new は今の計画の並び、named は名前を直しただけのフェーズ {前: 後}。前の計画に無いフェーズは、今の並びで隣のフェーズの間に置く（その間にあって今は無くなったフェーズは、決められない）。"""
+def _ahead(to: str, old: list[str], new: list[str], named: dict[str, str]) -> tuple[str, set[str]]:
+    """足した先のフェーズ to（今の名前）を、前の計画の大日程の並び old に当てる: (前の計画での名前, それより前のフェーズ)。
+    new は今の計画の並び、named は名前を直しただけのフェーズ {前: 後}。前の計画に無いフェーズは、今の並びで隣のフェーズの間に置く（その間にあって今は無くなったフェーズは、前か後か分からないので、前に入れる）。"""
     back = {p: q for q, p in named.items()}
     here = back.get(to, to)
     if here in old:
-        return here, set(old[:old.index(here)]), set()
+        return here, set(old[:old.index(here)])
     at = new.index(to) if to in new else len(new)
     spots = [old.index(q) if (q := back.get(p, p)) in old else None for p in new]
     a = max((i for i in spots[:at] if i is not None), default=-1) + 1
-    b = min((i for i in spots[at + 1:] if i is not None and i >= a), default=len(old))
-    return here, set(old[:b]), set(old[a:b])
+    return here, set(old[:min((i for i in spots[at + 1:] if i is not None and i >= a), default=len(old))])
 
 
-def _origin(names: list[str], things: dict[tuple, list[dict]], spot: tuple[str, set[str], set[str]]) -> tuple[list[dict], set[str]]:
-    """足した作業（spot は足した先。_ahead）の元の作業: (元の作業の手順ごとの行, 元を決められないときの候補のフェーズ)。元に結ぶ決まりは、ここだけに書く。
+def _told(names: list[str], phases: dict[str, str]) -> tuple[list[str], set[str]]:
+    """名前に「（設計の残り）」のように書いてある、元のフェーズ: (その語を除いた名前, フェーズ)。phases は {書き方: フェーズ}。「（設計・実装の残り）」は 2 つとも返す。「（調べ・実装の残り）」のように、並べた片方がフェーズの名前でなければ、読まない。"""
+    ways = {_even(k): q for k, q in phases.items() if k}
+    form = "|".join(map(re.escape, sorted(ways, key=len, reverse=True)))
+    mark = re.compile(rf"(?:^|(?<={_SEP})(?<![・、,/]))((?:(?:{form})(?:{_SEP}|と|や|か))*(?:{form}))の?(?:{_LEFT}|残){_END}の?") if form else None
+    out, found = [], set()
+    for x in map(_even, names):
+        for m in mark.finditer(x) if mark else ():
+            found |= {ways[w] for w in re.findall(form, m[1])}
+        out.append(mark.sub("残り", x) if mark else x)
+    return out, found
+
+
+def _origin(names: list[str], things: dict[tuple, list[dict]], to: str, old: list[str], new: list[str], named: dict[str, str]) -> tuple[list[dict], set[str]]:
+    """フェーズ to へ足した作業の元の作業: (元の作業の手順ごとの行, 元を決められないときの候補のフェーズ)。元に結ぶ決まりは、ここだけに書く。old・new・named は _ahead と同じ。
     いちばん強く当たる物（_kin）のうち、大日程の並びで足した先より前のフェーズの物だけを候補にする（日では比べない。残りの日は、元と同じ日のまま書かれることがある）。
-    候補が 2 つ以上のフェーズにあれば、いちばん遅く終わるフェーズの物を元とする。並ぶか、日が決まっていないか、前か後かを決められないフェーズがあれば、選ばずに候補を返す。
+    候補が 2 つ以上のフェーズにあれば、選ばずに候補を全部返す（1 つに決めると、ほかのフェーズの終わっていない物を隠す）。名前に元のフェーズが書いてあれば、そのフェーズの物だけを見る。
     残りと言わない名前で、足した先にも同じ物があれば、残りとみなさない（議事録など、どのフェーズにもある物を 1 件足しただけの形）。名前だけでは言い切れない物は、足した作業の件数と理由（_moves・_notes）が受ける。"""
+    here, ahead = _ahead(to, old, new, named)
+    said = any(map(_marked, names[1:]))
+    text, told = _told(names, {w: q for q in old if q in ahead | {here} for w in (q, named.get(q, q))}) if said else (names, set())
+    if len(told) > 1:
+        return [], told - {here}
     hits: dict[tuple, list[tuple]] = {}
     for key in things if names else ():
-        if (k := _kin(key[0], names)) is not None:
+        if (not told or key[1] in told) and (k := _kin(key[0], text)) is not None:
             hits.setdefault(k, []).append(key)
     by: dict[str, list[dict]] = {}
     for key in hits[max(hits)] if hits else []:
         by.setdefault(key[1], []).extend(things[key])
-    (here, ahead, doubt), said = spot, any(map(_marked, names[1:]))
+    if told and not by:
+        return [], told - {here}
     if here in by and (len(by) == 1 or not said):
         return (by[here] if len(by) == 1 else []), set()
     front = {q: rows for q, rows in by.items() if q in ahead}
-    if len(front) < 2:
-        return next(iter(front.values()), []), set(by) if said and not front and here not in by else set()
-    ends = {q: [r["end"] for (_, phase), rows in things.items() if phase == q for r in rows] for q in front}
-    if doubt & set(front) or not all(_date(x) for v in ends.values() for x in v):
-        return [], set(front)
-    last = max(max(v) for v in ends.values())
-    top = [q for q, v in ends.items() if max(v) == last]
-    return (front[top[0]], set()) if len(top) == 1 else ([], set(front))
+    if len(front) == 1:
+        return next(iter(front.values())), set()
+    return [], set(front) or (set(by) if said and here not in by else set())
+
+
+def _which(phases: list[str], n: int) -> str:
+    """元のフェーズを決められない残り n 件を言う文。phases は候補のフェーズ（大日程の並び）。"""
+    if len(phases) < 2:
+        return f"{''.join(phases)}の残りかもしれない作業が {n} 件あり、まだ終わっていない"
+    both = f"{phases[0]}か{phases[1]}の、どちら" if len(phases) == 2 else f"{'・'.join(phases)}の、どれ"
+    return f"{both}の残りかを決められない作業が {n} 件あり、まだ終わっていない。作業の名前に「（{phases[0]}の残り）」のように元のフェーズを書けば、決まる"
 
 
 def _phases(root: pathlib.Path, base: dict) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
@@ -1084,14 +1105,15 @@ def weigh(root: pathlib.Path, today: dt.date, phase: str = "", first: bool = Fal
     things = _things([r for r in works if r["approved"]]) if own else {}
     old, new = list(then), list(now)
     named = _renamed_phases({(r["phase"], q) for r in works if r["approved"] for q in r["at"]}, old, new)
-    split, tied = [], []   # このフェーズの残り・このフェーズの物かもしれないが、元のフェーズを決められない残り
+    split, tied = [], {}   # このフェーズの残り・元のフェーズを決められない残り（候補のフェーズごと。このフェーズが候補に入る物だけ）
     for r in added if own else []:
         if r["now_phase"] not in own:
-            origin, maybe = _origin(r["names"], things, _ahead(r["now_phase"], old, new, named))
+            origin, maybe = _origin(r["names"], things, r["now_phase"], old, new, named)
             split += [r] if any(o["phase"] in own for o in origin) else []
-            tied += [r] if maybe & own else []
+            if maybe & own:
+                tied.setdefault(tuple(named.get(q, q) for q in old if q in maybe), []).append(r)
     rest = [f"{phase}の成果物と同じ成果物の、承認した計画に無い作業 {len(split)} 件が、ほかのフェーズに足してあり、まだ終わっていない"] if split else []
-    rest += [f"元のフェーズを決められない残りが {len(tied)} 件あり、まだ終わっていない（{phase}の物かもしれない）"] if tied else []
+    rest += [_which(list(q), len(x)) for q, x in tied.items()]
     have = any(r["approved"] and r["phase"] in own for r in works)
     unknown = _said([r for r in counted if r["kind"] == UNSURE])
     unknown += rest
@@ -1101,7 +1123,7 @@ def weigh(root: pathlib.Path, today: dt.date, phase: str = "", first: bool = Fal
     known = all(r["kind"] in (ON_TIME, LATE, OVERDUE, AHEAD, DROPPED, ADDED) for r in counted)
     return {"late": late, "days": max((n for part in late.values() for n in part.values()), default=0), "over": over, "slow": _below(p, line["progress_ratio"]),
             "pace": p, "ratio": _ratio_text(p), "unknown": unknown, "ok": bool(have and known and not unknown),
-            "notes": _notes(root, rows, set(now), {r["mark"] for r in counted}, first), "works": _work_state([r for r in works if mine(r)], phase, set(then), rest, split + tied)}
+            "notes": _notes(root, rows, set(now), {r["mark"] for r in counted}, first), "works": _work_state([r for r in works if mine(r)], phase, set(then), rest, split + [r for x in tied.values() for r in x])}
 
 
 def _work_state(rows: list[dict], phase: str, then: set[str], rest: list[str], sent: list[dict]) -> dict:

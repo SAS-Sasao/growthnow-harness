@@ -159,12 +159,12 @@ def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tupl
     name = _s(phase.get("name"))
     now = f"{name}の作業 {len(leaves)} 件のうち {len(left)} 件が残る" if left else f"{name}の作業 {len(leaves)} 件が完了"
     works = a["works"]
-    if works and (works["open"] or works["said"]):
+    if works and (works["open"] or works["said"]) and not works.get("blind"):
         n = works["open"] + works["away"] + works["unclear"]
         now = f"{name}の作業 {len(leaves)} 件のうち {works['open']} 件が残る" if works["open"] and leaves else now if leaves else "作業の一覧に、このフェーズの作業が無い"
         out["WBS"] = (res["WBS"], f"{n} 件" if n else "—", "。".join([now, *works["said"]]))
     else:
-        out["WBS"] = (res["WBS"], f"{len(left)} 件", now) if leaves else (UNKNOWN, "—", "作業の一覧に、このフェーズの作業が無い")
+        out["WBS"] = (res["WBS"], f"{len(left)} 件", "。".join(x for x in (now, works.get("blind")) if x)) if leaves else (UNKNOWN, "—", "作業の一覧に、このフェーズの作業が無い")
     out["取り決め"] = _agreements(root, res["取り決め"], phase, plan)
     out["成果物"] = docs
     out["予定と実績"], out["計画の見直し"] = _plan(root, phase, a["results"], today, a["weigh"])

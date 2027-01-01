@@ -938,6 +938,7 @@ def fill_xlsx(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, c
     from openpyxl import load_workbook
     from openpyxl.styles import Alignment, Font
     wb = load_workbook(str(tpl))
+    ST.quick_styles(wb)
     counts, warnings = {"rows": 0}, []
     if form.get("writer"):
         if form["writer"] not in WRITERS:
@@ -1121,6 +1122,8 @@ def _append_revisions(doc, rows: list[list[str]], h: dict) -> None:
     tb = doc.add_table(rows=1 + len(body), cols=len(REV.COLUMNS))
     try:
         tb.style = "Table Grid"
+    except MemoryError:
+        raise
     except Exception:   # 様式に「表 (格子)」が無い
         pass
     for j, x in enumerate(REV_HEAD):

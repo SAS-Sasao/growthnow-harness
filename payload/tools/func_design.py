@@ -489,6 +489,8 @@ def _flow_wrap(t: str, size: float, width: float) -> list[str]:
     try:
         import line_breaks
         units = line_breaks.phrases(t) or [t]
+    except MemoryError:
+        raise
     except Exception:   # budoux が無いときは字で折る
         units = list(t)
     lines, cur = [], ""

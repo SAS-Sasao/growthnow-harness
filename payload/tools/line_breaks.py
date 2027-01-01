@@ -23,6 +23,7 @@ import functools
 import re
 import sys
 import unicodedata
+import pdf_guard
 
 # 1 行の字数の上限（全角で数える。半角は 0.5）。読みやすさの目安:
 # 本文（冒頭の文・箇条書き）は 1 行 45 字まで（日本語の横書きで読みやすいとされる 1 行 20〜40 字台の上の端。
@@ -555,6 +556,11 @@ def _wrap(text: str, per: float, wkey: str) -> tuple[str, ...]:
 _WFN: dict = {"zen": zen}
 
 
+def forget() -> None:
+    """折った結果の覚えを捨てる。幅の関数が外の表（ID の呼び名など）を読むので、表が変わったら呼ぶ（tools/diagrams.py の set_people）。"""
+    _wrap.cache_clear()
+
+
 def wrap(text: str, per: float, wfn=None, key: str | None = None, breaks: str | None = None) -> list[str]:
     """text（1 段落）を行にする。「。」「、」の後で改行し（sentence_parts）、その 1 つ分が 1 行 per（wfn の単位）に
     入らないときだけ文節の区切りで折る（行の長さはならす）。
@@ -788,6 +794,7 @@ def ending_issues(slide) -> list[tuple[str, str]]:
     return out
 
 
+@pdf_guard.guard()
 def check_deck(pptx_path, pdf_path) -> tuple[list[dict], dict]:
     """[{slide, shape, code, msg}] と数（図形・合わなかった図形）。"""
     import pymupdf as fitz

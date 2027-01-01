@@ -494,6 +494,7 @@ items:
   - id: MD-01
     name: order
     layer: domain                   # domain / application / adapter
+    component: api                  # 任意。作り方の定義（build-definition.yaml）の部品の id。単体テストを持つ部品が 2 つ以上あるときだけ書く
     depends_on: []                  # 依存の向き（domain は何にも依存しない）
     classes: [{name: Order, kind: 集約, term: TM-001}]
 ```

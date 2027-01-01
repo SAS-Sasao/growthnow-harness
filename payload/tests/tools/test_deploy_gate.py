@@ -264,6 +264,15 @@ def test_省く長さの違うコミットは_同じ版と読む(tmp_path, serve
     assert dg.smoke(tmp_path, "poc", url=server + "/short")["result"] == "通った"
 
 
+def test_手がかりの語だけで通ったときは_前の版かを見ていないと書く(tmp_path, server):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "url": server, "health": "/json", "health_text": "稼働中"}])
+    ev = dg.smoke(tmp_path, "aws")
+    assert ev["result"] == "通った" and "前の版" in ev["note"]
+    record(tmp_path, [{**AWS_READY, "url": server, "health": "/health", "health_text": "稼働中"}])
+    assert dg.smoke(tmp_path, "aws")["note"] == ""                     # 出したはずのコミットも本文にある
+
+
 @pytest.mark.parametrize("path", ["docs/00-project/environments.yaml", ".claude/skills/design-docs/references/schemas.md"])
 def test_記録の説明に_異常のときの返し方を書く(path):
     """200 のまま本文で異常を返す health は、道具では見分けられない。"""

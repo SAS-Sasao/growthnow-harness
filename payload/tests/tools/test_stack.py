@@ -500,7 +500,7 @@ def test_SD_UT_156_jsonの終了コード(tmp_path):
 
 
 # どの道具にもある環境変数（汎用版の内部の語でない）
-COMMON = re.compile(r"(GITHUB|XDG|CLAUDE|GH)_\w+|HOME|USERPROFILE|PYTHONPATH|SOFFICE|NEEDS|LIMITS|PATH")
+COMMON = re.compile(r"(GITHUB|XDG|CLAUDE|GH)_\w+|HOME|NODE_OPTIONS|USERPROFILE|PYTHONPATH|SOFFICE|NEEDS|LIMITS|PATH")
 
 
 @pytest.mark.listing

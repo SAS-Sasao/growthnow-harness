@@ -1,6 +1,7 @@
 """実装チームのデプロイのモードのフェーズゲート（tools/deploy_gate.py）と、それを使う workflow・Skill。オーナー指示 2026-12-20。"""
 import http.server
 import json
+import re
 import threading
 from pathlib import Path
 
@@ -115,10 +116,46 @@ def test_broken_record_stops(tmp_path):
     assert not res["ok"] and any("読めない" in m for m in res["missing"])
 
 
+NOW = {"spec": "spec/v3", "commit": "abc1234"}      # 出したはずの版
+PAGES = {
+    "/health": (200, "試し 稼働中 abc1234"), "/old": (404, "試し abc1234"), "/login": (200, "試し Login"), "/made": (201, "ok rev-2"),
+    "/name": (200, "試し"), "/error": (200, "<title>エラー | 試し</title>混み合っています"), "/maint": (200, "試し はメンテナンス中です"),
+    "/shell": (200, "<title>試し</title><div id=root></div>"), "/other": (200, "別のアプリ"), "/empty": (200, ""),
+    "/previous": (200, json.dumps({"app": "試し", "commit": "0000000"})), "/mixed": (200, json.dumps({"spec": "spec/v3", "commit": "0000000"})),
+    "/v31": (200, '{"spec": "spec/v31"}'), "/v3.1": (200, '{"spec": "spec/v3.1"}'), "/v3": (200, '{"spec": "spec/v3"}'), "/end": (200, "版は spec/v3."),
+    "/full": (200, '{"commit": "ABC1234567890abcdef1234567890abcdef12345"}'), "/inside": (200, "9abc1234"), "/num": (200, "<p>100 件</p>"),
+    "/json": (200, json.dumps({"note": "稼働中"})), "/down": (500, "試し abc1234"), "/rev20": (200, "rev-20"),
+    # 反映が失敗して前の版が動いたまま。凍結の版は、前の版の本文にも同じ値で出る
+    "/old-version": (200, '{"version": "1111111", "spec": "spec/v3"}'), "/old-build": (200, '{"build": "1111111", "spec": "spec/v3"}'),
+    "/old-git": (200, '{"git_sha": "1111111", "spec": "spec/v3"}'), "/old-hash": (200, '{"commitHash": "1111111", "spec": "spec/v3"}'),
+    "/old-prev": (200, '{"commit": "1111111", "previous": "abc1234"}'), "/old-two": (200, '{"app": {"commit": "abc1234"}, "api": {"commit": "1111111"}}'),
+    "/old-text": (200, '{"commit": "1111111", "status": "database: ok"}'), "/now-git": (200, '{"gitSha": "abc1234567", "spec": "spec/v3"}'),
+    "/now-prev": (200, '{"commit": "abc1234", "previousCommit": "1111111", "previous_sha": "1111111"}'), "/now-html": (200, "<p>commit: <b>abc1234</b></p>"),
+    "/dated": (200, '{"revision": "20261231", "status": "database: ok"}'),
+    "/short": (200, '{"commit": "abc12345", "text": "database: ok"}'),
+}
+
+
+@pytest.fixture(autouse=True)
+def deployed(monkeypatch):
+    """試しの案件は Git の置き場でないので、出したはずの版を渡す。"""
+    monkeypatch.setattr(dg, "app_version", lambda root: dict(NOW))
+
+
+MOVED = {"/moved": "/login", "/moved-same": "/health", "/moved-down": "/down", "/loop": "/loop"}
+
+
 class _H(http.server.BaseHTTPRequestHandler):
     def do_GET(self):  # noqa: N802
-        self.send_response(200 if self.path == "/health" else 503)
+        if self.path in MOVED:
+            self.send_response(302)
+            self.send_header("Location", MOVED[self.path])
+            self.end_headers()
+            return
+        status, body = PAGES.get(self.path, (503, "試し"))
+        self.send_response(status)
         self.end_headers()
+        self.wfile.write(body.encode())
 
     def log_message(self, *a):
         pass
@@ -152,6 +189,111 @@ def test_smoke_unreachable_is_failure(tmp_path):
     ev = dg.smoke(tmp_path, "poc", url="http://127.0.0.1:9")
     assert ev["result"] == "落ちた" and "届かない" in ev["note"]
     assert dg.smoke(tmp_path, "local")["result"] == "対象外"
+
+
+@pytest.mark.parametrize("path, extra, want, word", [
+    ("/health", {}, "通った", ""),                                                   # 本文に今の版がある
+    ("/now-git", {}, "通った", ""),
+    ("/now-prev", {}, "通った", ""),
+    ("/now-html", {}, "通った", ""),
+    ("/full", {}, "通った", ""),                                                     # コミットを省かずに書いた本文
+    ("/json", {"health_text": "稼働中"}, "通った", ""),                              # JSON が日本語を番号で書いていても読む
+    ("/made", {"health_status": 201, "health_text": "rev-2"}, "通った", ""),
+    ("/made", {"health_text": "rev-2"}, "落ちた", "201"),
+    ("/login", {"health_text": "稼働中"}, "落ちた", "稼働中"),                       # 番号は合うが、別の頁が返っている
+    ("/rev20", {"health_text": "rev-2"}, "落ちた", "rev-2"),
+    # 案件の名前は、エラーの頁・入口の頁・画面の殻にも出る。手がかりにしない
+    ("/name", {}, "確かめていない", "health_text"),
+    ("/error", {}, "確かめていない", "health_text"),
+    ("/maint", {}, "確かめていない", "health_text"),
+    ("/shell", {}, "確かめていない", "health_text"),
+    ("/other", {}, "確かめていない", "health_text"),
+    ("/empty", {}, "確かめていない", "health_text"),
+    ("/empty", {"health_text": " "}, "確かめていない", "health_text"),
+    # 前の版・似た版
+    ("/previous", {}, "落ちた", "0000000"),
+    ("/mixed", {}, "落ちた", "0000000"),
+    ("/v31", {}, "確かめていない", "health_text"),
+    ("/v3.1", {}, "確かめていない", "health_text"),
+    ("/inside", {}, "確かめていない", "health_text"),
+    ("/v3", {}, "確かめていない", "凍結の版"),                                       # 前の版の本文にも同じ値で出るので、手がかりにしない
+    ("/end", {}, "確かめていない", "凍結の版"),
+    ("/old-version", {}, "確かめていない", "凍結の版"),
+    ("/old-build", {}, "確かめていない", "凍結の版"),
+    ("/old-git", {}, "落ちた", "1111111"),
+    ("/old-hash", {}, "落ちた", "1111111"),
+    ("/old-prev", {}, "落ちた", "1111111"),
+    ("/old-two", {}, "落ちた", "1111111"),
+    ("/old-text", {"health_text": "database: ok"}, "落ちた", "1111111"),            # 語が合っていても、別のコミットなら前の版
+    ("/dated", {"health_text": "database: ok"}, "通った", ""),                       # 日付の版は、コミットと読まない
+    # 転送されたら、行き先の本文が合っていても落とす
+    ("/moved", {}, "落ちた", "/login"),
+    ("/moved", {"health_text": "試し"}, "落ちた", "/login"),
+    ("/moved-same", {}, "落ちた", "/health"),
+    ("/moved-down", {}, "落ちた", "/down"),
+    ("/loop", {}, "落ちた", "302"),
+    # 受ける番号は 200〜299 だけ。ほかを書いたら設定の誤り
+    ("/old", {}, "落ちた", "404"),
+    ("/old", {"health_status": 404}, "確かめていない", "設定の誤り"),
+    ("/down", {"health_status": 500}, "確かめていない", "設定の誤り"),
+    ("/moved", {"health_status": 302}, "確かめていない", "設定の誤り"),
+    ("/health", {"health_status": "二百"}, "確かめていない", "設定の誤り"),
+    # 短い手がかりは、どの本文にも当たる
+    ("/num", {"health_text": 0}, "確かめていない", "3 文字"),
+    ("/health", {"health_text": "中"}, "確かめていない", "3 文字"),
+])
+def test_疎通は期待する番号と本文の手がかりを見る(tmp_path, server, path, extra, want, word):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "url": server, "health": path, **extra}])
+    ev = dg.smoke(tmp_path, "aws")
+    assert ev["result"] == want and word in ev["note"], ev
+    assert dg.main(["--root", str(tmp_path), "smoke", "--target", "aws"]) == (0 if want == "通った" else 1)
+
+
+def test_本文の手がかりは版でもよい(tmp_path, server, monkeypatch):
+    project(tmp_path)
+    monkeypatch.setitem(PAGES, "/version", (200, '{"commit": "abc1234"}'))
+    monkeypatch.setattr(dg, "app_version", lambda root: {"spec": "", "commit": "abc1234"})
+    assert dg.smoke(tmp_path, "poc", url=server + "/version")["result"] == "通った"
+
+
+def test_省く長さの違うコミットは_同じ版と読む(tmp_path, server, monkeypatch):
+    """git は衝突を避けて省く長さを変えるので、手元の 9 文字と本文の 8 文字が並ぶことがある。"""
+    project(tmp_path)
+    monkeypatch.setattr(dg, "app_version", lambda root: {"spec": "", "commit": "abc123456"})
+    assert dg.smoke(tmp_path, "poc", url=server + "/short")["result"] == "通った"
+
+
+def test_手がかりの語だけで通ったときは_前の版かを見ていないと書く(tmp_path, server):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "url": server, "health": "/json", "health_text": "稼働中"}])
+    ev = dg.smoke(tmp_path, "aws")
+    assert ev["result"] == "通った" and "前の版" in ev["note"]
+    record(tmp_path, [{**AWS_READY, "url": server, "health": "/health", "health_text": "稼働中"}])
+    assert dg.smoke(tmp_path, "aws")["note"] == ""                     # 出したはずのコミットも本文にある
+
+
+def test_記録の説明に_異常のときの返し方を書く():
+    """200 のまま本文で異常を返す health は、道具では見分けられない。"""
+    text = (ROOT / ".claude/skills/design-docs/references/schemas.md").read_text(encoding="utf-8")
+    assert re.search(r"異常.{0,20}200 以外.{0,40}health_text", text)
+
+
+def test_出す前に_期待する番号の誤りを止める(tmp_path):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "health_status": 404}])
+    res = dg.check(tmp_path, "aws")
+    assert not res["ok"] and any("health_status" in m and "200〜299" in m for m in res["missing"])
+    record(tmp_path, [{**AWS_READY, "health_status": 204}])
+    assert dg.check(tmp_path, "aws")["ok"]
+
+
+def test_URL_が無い出し先は_確かめていないと出し_合格にしない(tmp_path, capsys):
+    project(tmp_path)
+    record(tmp_path, [{**AWS_READY, "url": None}])
+    assert dg.main(["--root", str(tmp_path), "smoke", "--target", "aws", "--md"]) == 1
+    out = capsys.readouterr().out
+    assert "| 結果 | 確かめていない |" in out and "通った" not in out
 
 
 # ---------------------------------------------------------------- workflow と Skill（Actions の job でも止まる）

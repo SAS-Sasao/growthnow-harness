@@ -5,7 +5,7 @@ name: ci
 #   1 組が目安の量（tools/ci_shard.py の GROUP_SECONDS）に収まる数に分ける
 # - tools: 道具の試験。組ごとに別の実行環境で同時に回す。飛ばしてよい PR は無い（試験のファイルが 1 つも無ければ plan が落ちる）
 # - app: 案件のテスト（tests/tools の外。DB つき）と、仕様・確定・二重の輪の検査。いつも全部を回し、道具の試験を待たない
-# - web: 画面のプログラム（src/web）の型の確かめと組み立て。画面の無い案件では何もせずに合格する
+# - web: 画面のプログラム（src/web）の型の確かめと組み立て、画面の単体の試験（npm test。まだ 1 本も無ければ「まだ無い」と出す）。画面の無い案件では何もせずに合格する
 # - test: 上の全部をまとめる。どれかが失敗・打ち切り・飛ばしなら落ちる（tools/ci_result.py と、その後の道具を使わない段）。組ごとの結果と時間は、実行の頁の要約に出る
 # 目安: どの PR も 12 分以内。超えてきたら要約の表で重い組を見て、tools/ci_shard.py の SECONDS（目安の秒）と SHARDS（組の数）を見直す。
 # test は必須の検査の名前なので変えない。paths で絞らない（絞ると結果が返らず、PR が待ち続ける）。job を足したら test の needs にも足す
@@ -144,6 +144,8 @@ jobs:
           npm ci --no-audit --no-fund
           npm run typecheck
           npm run build
+      - name: 画面の単体の試験
+        run: python3 tools/web_tests.py   # 通った後に、道具の結果の記録で、全部のファイルが走って通ったかも見る
 
   test:
     needs: [plan, tools, app, web]

@@ -37,6 +37,10 @@ MOCK = """
 |日程 2|実装の終わり|2027-10-29|2027-11-12|2 週間遅らせる。人を足して、設計の遅れのうち 1 週間を取り戻す
 |日程 3|受入の承認|2027-12-20|2027-12-20|変わらない
 |日程 4|稼働|2028-01-11|2028-01-11|変わらない
+|日程 5|フェーズの終わり（実装）|2027-10-29|2027-11-19|3 週間遅らせる。足した画面の試験と直しを、実装の終わりの確かめの後に続ける
+|日程 6|延びた作業|—|38 件|設計 26 件・実装 12 件。いちばん長い延びは 15 営業日。設計する画面と機能が増えた
+|日程 7|消えた作業|—|3 件|設計 3 件。帳票の 1 つを作らないと決めた（CR-002）
+計画の見直し 第 2 版
 費用（単位：千円）|番号|工程|前（千円）|後（千円）|差（千円）
 |費用 1|設計（基本・詳細）|27,388|32,588|+5,200
 |費用 2|実装|31,122|36,834|+5,712
@@ -48,7 +52,6 @@ MOCK = """
 体制|番号|チーム|前|後|差と理由
 |体制 1|実装（いちばん多い月）|14 名|17 名|+3 名。2027-08 から 2027-11 まで
 |体制 2|発注元の分科会|月 2 回|月 2 回|変わらない
-計画の見直し 第 2 版
 リスク|番号|起きうること|前|後|手当て
 |リスク 1|稼働が、今のパッケージの保守の期限（2028-03-31）に間に合わない|発生の見込み 中|発生の見込み 高|2027-10-29 に進み具合を確かめ、遅れていれば稼働の後に回す画面を決める
 |リスク 2|足した 3 名の立ち上がりが遅れる|（無い）|発生の見込み 中|2027-07 の設計のレビューから参加する
@@ -92,16 +95,35 @@ def two(tmp_path_factory):
     return root, build(root, root)
 
 
+@pytest.fixture(scope="module")
+def sample(tmp_path_factory):
+    root = C.sample(tmp_path_factory.mktemp("sample"))
+    return root, build(root, root)
+
+
 def copied(two, tmp_path):
     shutil.copytree(two[0], tmp_path / "w")
     return tmp_path / "w"
 
 
-def test_見本と同じ並びと文字になる(two):
-    ws = two[1]["2.第 2 版の差"]
+def test_見本と同じ並びと文字になる(sample):
+    ws = sample[1]["2.第 2 版の差"]
     assert flat(ws["A1"].value) == "2. 第 2 版の差"
     assert flat(ws["A2"].value) == "承認した計画（前）と、見直した計画（後）の差である。承認すると、第 2 版がこの後の予定と実績を比べる基準になる。"
     assert lines(ws) == MOCK
+
+
+def test_区切りと同じ日のフェーズの終わりは出さず_消えた作業は_0_件でも出す(two):
+    """区切りと作業が同じ日に動いた案件では、フェーズの終わりの行が無い。"""
+    at = next(i for i, x in enumerate(MOCK) if x.startswith("|日程 5|"))
+    assert lines(two[1]["2.第 2 版の差"]) == [*MOCK[:at], "|日程 5|延びた作業|—|2 件|設計 1 件・実装 1 件。いちばん長い延びは 15 営業日。設計する画面と機能が増えた",
+                                          "|日程 6|消えた作業|—|0 件|変わらない", *MOCK[at + 3:]]
+
+
+def test_前の版が無い案には_作業の動きの行を出さない(two, tmp_path):
+    (tmp_path / "docs").mkdir()
+    assert PV.build({"plan-reviews": {"reviews": [PV.review(two[0], "2")]}}, DOC, tmp_path / "x.xlsx", root=tmp_path) == []
+    assert not any("延びた作業" in x or "フェーズの終わり" in x for x in lines(load_workbook(tmp_path / "x.xlsx")["2.第 2 版の差"]))
 
 
 def test_見直しの一覧は_版ごとに_1_行(two):
@@ -121,9 +143,13 @@ def test_表紙と一覧の体裁も_見本と同じ(two):
     assert [ws.cell(5, c).alignment.horizontal for c in range(1, 7)] == ["center", "left", "left", "left", "left", "center"]
 
 
-def test_差の_1_枚は_A4_横の_2_頁に入る(two):
-    ws = two[1]["2.第 2 版の差"]
-    assert [b.id for b in ws.row_breaks.brk] == [28]   # 見本と同じ所（体制の後）で改頁する
+def test_差の_1_枚は_A4_横の_2_頁に入り_節の途中で分かれない(sample, two):
+    for wb, last in ((sample[1], "日程 7"), (two[1], "日程 6")):
+        ws = wb["2.第 2 版の差"]
+        (b,) = ws.row_breaks.brk
+        assert ws.cell(b.id, 2).value == last                     # 見本と同じ所（日程の後）で改頁する
+        assert [flat(ws.cell(b.id + i, 1).value) for i in (1, 2)] == ["計画の見直し 第 2 版", "費用（単位：千円）"]
+    ws = sample[1]["2.第 2 版の差"]
     assert ws.page_setup.orientation == "landscape" and ws.page_setup.fitToWidth == 1 and str(ws.page_setup.paperSize) in ("9", "None")
 
 
@@ -164,6 +190,7 @@ def test_承認が進むと_人と日と締結日が入り_前の版の差も残
     assert third[1] == "見直しのきっかけ|変更（CR-002）。稼働の日を 1 週間後ろへずらす。"
     assert third[2].startswith("比べる計画|前: 第 2 版（2027-06-04 に要件定義の終わりの見直しで承認・2027-06-11 に締結）。後: 第 3 版（この案）。")
     assert "|日程 1|稼働|2028-01-11|2028-01-18|1 週間遅らせる" in third
+    assert {"|日程 2|延びた作業|—|0 件|変わらない", "|日程 3|消えた作業|—|0 件|変わらない"} <= set(third)
     assert "|範囲 —|変わらない|—|—|—" in third and "|案 —|—|—|—|—" in third
 
 
@@ -200,6 +227,17 @@ def test_始めの計画だけのときと_記録の無いとき(tmp_path):
     assert len(warn) == 1 and not (tmp_path / "x.xlsx").exists()
 
 
+def test_1_頁より長い節は_行の間で分け_金額は次の頁でも右に寄せる(tmp_path):
+    import anchor_sheet as AS
+    import design_books as DB
+    bk = DB.Book("試験", [("案件", "—")], [], "")
+    table = PV._table("費用", "費用", ["番号", "工程", "前", "後", "差"], [[f"工程 {i}", "1", "2", "+1"] for i in range(80)])
+    ws = AS.add_table(bk, "長い表", "説明", "題", [("きっかけ", [("", [(2, 6, ["文"])])]), table], "review", {"費用": (4, 5, 6)})
+    assert len(ws.row_breaks.brk) >= 2 and ws.cell(6, 1).value == "費用"   # 1 頁より長い節は、次の頁へ送らずにその場から書く
+    rows = [r for r in range(5, ws.max_row + 1) if str(ws.cell(r, 2).value).startswith("費用 ")]
+    assert len(rows) == 80 and {ws.cell(r, 4).alignment.horizontal for r in rows} == {"right"}
+
+
 def test_2_頁に入らない差は知らせる(two, tmp_path):
     root = copied(two, tmp_path)
     C.human(root, "2", asks=C.ASKS * 12)
@@ -207,10 +245,11 @@ def test_2_頁に入らない差は知らせる(two, tmp_path):
     assert len(warn) == 1 and "2 頁" in warn[0]
 
 
-def test_改行と体裁の検査に_致命も警告も出ない(two, tmp_path):
+@pytest.mark.parametrize("case", ["two", "sample"])
+def test_改行と体裁の検査に_致命も警告も出ない(case, tmp_path, request):
     import visual_check as V
     p = tmp_path / "DOC-P21_計画の見直し.xlsx"
-    two[1].save(p)
+    request.getfixturevalue(case)[1].save(p)
     rep = V.Rep(p, tmp_path)
     V.check_xlsx(p, rep)
     assert [(x["level"], x["code"], x["msg"]) for x in rep.issues] == []

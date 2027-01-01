@@ -167,3 +167,30 @@ def second(root: pathlib.Path) -> pathlib.Path:
                       reason="要件を決めた結果、画面と機能の数が、契約のときの前提より増えた") == 0
     human(root, "2", asks=ASKS, notes=NOTES, alternatives=ALTERNATIVES, meeting="ステアリング会議", contract_change="要")
     return root
+
+
+def _sample_works(v2: bool) -> list[dict]:
+    """見本の作業: 設計 29 件（うち 3 件をやめ、26 件を延ばす）と、実装 12 件（どれも延ばし、終わりは区切り「実装の終わり」より 1 週間後）。"""
+    def rows(n, count, start, before, after):
+        return [{"phase": n, "area": "アプリ", "scope": "共通", "task": NAMES[n], "deliverable": f"{'帳票' if n == '3' and i > 26 else '画面'} {i:02d}", "by": "PM", "steps": [],
+                 "start": start, "end": after if v2 else before, "status": "未着手"} for i in range(1, count + 1)]
+    return rows("3", 26 if v2 else 29, "2027-06-01", "2027-08-27", "2027-09-17") + rows("5", 12, "2027-07-05", "2027-10-29", "2027-11-19")
+
+
+def sample(root: pathlib.Path) -> pathlib.Path:
+    """了承済みの見本（差の 1 枚）と同じ値の PJ。第 2 版の案を起こし、人が理由を書いた所まで。"""
+    make(root, approved=False)
+
+    def put(v2):
+        plan = read(root, PLAN)
+        plan["wbs"]["items"] = plan["wbs"]["items"][:2] + _sample_works(v2)
+        write(root, PLAN, plan)
+    put(False)
+    approve_first(root)
+    second(root)
+    put(True)
+    assert PV.propose(root, rid="2", today=RAISED) == 0      # 写しを取り直す
+    why = {"フェーズの終わり（実装）": "足した画面の試験と直しを、実装の終わりの確かめの後に続ける", "延びた作業": "設計する画面と機能が増えた",
+           "消えた作業": "帳票の 1 つを作らないと決めた（CR-002）"}
+    human(root, "2", notes=[n for n in NOTES if n["item"] not in why] + [{"part": "日程", "item": k, "why": v} for k, v in why.items()])
+    return root

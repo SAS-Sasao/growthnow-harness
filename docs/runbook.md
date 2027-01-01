@@ -3,7 +3,7 @@
 <p class="lead">場面ごとに、打つ物・起きること・人が確かめること・困ったときをまとめた手順である。初めて使う人は、先に<a href="./guide-start.md">はじめに</a>を読む。</p>
 
 - **場面から探す**: 下の表で今の場面を選び、手順へ進む。
-- **次の工程へ進む前に、人の承認を待つ所は 3 つ**: 設計の承認・受入・本番への反映。本番で待つのは、GitHub の environment `production` に承認する人を設定したときだけである。設定が無いと、承認を待たずに反映される（[設定する所](./guide-start.md#s-GitHub-の-secret-と変数)）。
+- **次の工程へ進む前に、人の承認を待つ所は 3 つ**: 設計の承認・受入・本番への反映。本番は、GitHub の environment `production` に承認する人を設定すると、承認まで待つ。設定が無いと、AWS への反映は止まる（[設定する所](./guide-start.md#s-GitHub-の-secret-と変数)）。
 - **止まったら**: [止まった・エラーが出た](#s-止まった-エラーが出た)の表で、することを引く。
 
 ## 場面から探す
@@ -36,7 +36,7 @@
 | [要件定義](./guide-req.md)<br>`/pj --until req` | 原本の YAML と、人が読む文書を作る。検査とレビューをして、ドラフトの PR を出す | 問合せの客先への送付。用語の確定。大規模ならサブシステムの分け方。Pages に顧客の情報を出してよいか | `spec_check.py --ready design` が通る |
 | [設計](./guide-design.md)<br>「進めて」 | 技術スタックを確定する。基本設計・詳細設計・テストの仕様・インフラ設計を作る。テストの抜けを点検する | レビューの点が 0.85 に届かなかった観点。設計の未決。凍結の範囲 | 仕様書の凍結（タグ `spec/vN`） |
 | [実装](./guide-build.md)<br>Issue にラベル `loop:run` | 環境を用意する。テストを書く → 実装する → レビューする → エビデンスを出す、を回す | `loop:blocked` の理由。テストや検査を緩めるか（人だけが決める）。デプロイの起動 | 受入（PR の承認） |
-| [インフラ](./guide-infra.md)<br>インフラのリポジトリで `/infra-team` | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 今ある環境を壊す変更の扱い。費用の目安。`production` の承認（承認する人を設定したときだけ止まる）。環境の記録の PR のマージ | 環境の記録が「反映済」 |
+| [インフラ](./guide-infra.md)<br>インフラのリポジトリで `/infra-team` | 環境の設計と IaC を書き、plan をレビューする。PoC は反映と疎通まで、AWS は承認待ちまで進める | 今ある環境を壊す変更の扱い。費用の目安。`production` の承認（承認する人の設定が無いと、反映は止まる）。環境の記録の PR のマージ | 環境の記録が「反映済」 |
 | [改訂](./guide-design.md#s-2-回目以降-改訂)<br>`/pj --mode 改訂` | 決めたことを記録する。影響の範囲を出し、当たるチームだけを回す | どこまで直すか | 当たる工程と同じ |
 
 工程の途中でも、次の物は人が決めるまで進まない。
@@ -513,22 +513,22 @@ uv run python tools/lead_run.py
 
 手元で実施するだけなら（`local`）、要らない。環境が無いままラベルを付けると、実装が始まる前に `loop:blocked` で止まる。
 
-順 1 の前に、インフラのリポジトリの environment `production` にも、承認する人を設定する。設定が無いと、変数を登録した後は `main` へのマージだけで反映が動き、費用がかかる。
+順 1 の前に、インフラのリポジトリの environment `production` にも、承認する人を設定する。設定が無いと、AWS への反映は理由を出して止まる。
 
 | 順 | すること | 済んだ印 |
 |---|---|---|
 | 1 | [インフラのチーム](./guide-infra.md#s-インフラ-インフラのリポジトリ)が環境を作る。環境の記録の PR をマージする | 環境の記録が「反映済」 |
 | 2 | GitHub の environment（`poc` か `production`）に、承認する人を設定する | 下のコマンドで「未設定」「警告」が出ない |
-| 3 | 反映に使う secret と変数を登録する。PoC なら `VERCEL_TOKEN`・`NEON_API_KEY` など | GitHub の設定の画面に、[要る名前](./guide-start.md#s-GitHub-の-secret-と変数)がそろっている |
+| 3 | 反映に使う secret と変数を登録する。PoC なら `VERCEL_TOKEN`・`NEON_API_KEY` など | 下のコマンドで、[要る名前](./guide-start.md#s-GitHub-の-secret-と変数)の不足が出ない |
 | 4 | 2 と 3 が済んだら、`project.yaml` の `run.deploy` を人が `poc` か `aws` に変える（[`main` に入れる手順](./guide-pj.md#s-手で直したファイルを-main-に入れる)） | その PR が `main` にマージされている |
 
-承認する人の設定が無いと、承認を待たずに反映される。順 2 を、次のコマンドで確かめる。
+承認する人の設定が無いと、AWS への反映は止まる。PoC は、承認を待たずに反映される。順 2 と順 3 を、次のコマンドで確かめる。
 
 ```bash 案件のリポジトリ
 uv run python tools/publish_keys.py --target poc
 ```
 
-AWS へ出すときは `--target aws` にする。順 3 の登録の漏れは、このコマンドでは分からない。
+AWS へ出すときは `--target aws` にする。このコマンドは、secret と変数の足りない名前も出す。値は読まない。組織に置いた物は見ない。
 
 **3. Issue をひな形「実装のループ」で作る**
 
@@ -659,7 +659,7 @@ uv run python tools/visual_check.py --changed-from main  # main から変わっ�
 | テストの抜けを確かめる | `uv run python tools/test_trace.py --gaps` | — | [テストの抜け](./guide-design.md#s-設計) |
 | 開発の環境を用意する | `/env-setup` | — | [実装の入口](./guide-build.md#s-入口のコマンド) |
 | 一部の機能だけ先に作って見せる | `/pj` を打ち、入口で「PoC」を選ぶ | 見せる機能 | [PoC](./guide-build.md#s-PoC) |
-| PoC や AWS の環境を作る | インフラのリポジトリで `/infra-team --env poc`（AWS は `aws`） | plan のレビューと費用の目安。PoC は PR のマージ、AWS は `production` の承認（承認する人を設定したときだけ止まる） | [インフラ](./guide-infra.md#s-インフラ-インフラのリポジトリ) |
+| PoC や AWS の環境を作る | インフラのリポジトリで `/infra-team --env poc`（AWS は `aws`） | plan のレビューと費用の目安。PoC は PR のマージ、AWS は `production` の承認（承認する人の設定が無いと、反映は止まる） | [インフラ](./guide-infra.md#s-インフラ-インフラのリポジトリ) |
 | 案件の状況を知る | `/status` | — | [入口のコマンド](./guide-ops.md#s-入口のコマンド) |
 | どの Skill を使うかを引く | — | — | [Skill の一覧](./guide-ops.md#s-Skill-の一覧) |
 

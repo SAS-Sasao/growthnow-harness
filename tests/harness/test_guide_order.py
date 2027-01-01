@@ -68,10 +68,10 @@ def test_済んだ要件定義から設計へ進むときに_pj_の設計まで�
 
 
 def test_AWS_の反映が承認まで待つのは_承認する人を設定したときだけと書く():
-    """infra-apply の aws は `environment: production` で待つ。承認する人の設定が無ければ、main へのマージだけで反映される。"""
+    """infra-apply の aws は `environment: production` で待つ。承認する人の設定が無ければ、tools/approval_gate.py が反映を止める。"""
     points = (DOCS / "guide-infra.md").read_text().split("\n## ", 1)[0]
     aws = [ln for ln in points.splitlines() if ln.startswith("- ") and "AWS" in ln]
-    assert len(aws) == 1 and re.search(r"承認(?:する人|者)を設定", aws[0]) and "設定が無いと、" in aws[0]
+    assert len(aws) == 1 and re.search(r"承認(?:する人|者)を設定", aws[0]) and "設定が無いと、" in aws[0] and "止まる" in aws[0]
     assert "(./guide-start.md#s-GitHub-の-secret-と変数)" in aws[0]
 
 

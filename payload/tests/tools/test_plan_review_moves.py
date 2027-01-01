@@ -1,4 +1,4 @@
-"""版を上げて遅れを消せないこと・名前の直しを結ぶ記録・外す記録・知らせの黙り方（tools/plan_review.py）。4 回目のレビューの起こし方をそのまま試験にする。"""
+"""版を上げて遅れを消せないこと・名前の直しと行の分け・外す記録・知らせの黙り方（tools/plan_review.py）。4 回目のレビューの起こし方をそのまま試験にする。"""
 import datetime as dt
 
 import pytest
@@ -8,7 +8,7 @@ import phase_report as PR
 import plan_review as PV
 import replan_case as C
 from test_plan_review_cases import CUT, _put, _rename, edit, said, stone
-from test_plan_review_judge import LATE, OVERDUE, PH, _rest, approve_change, clean, mark, results
+from test_plan_review_judge import LATE, OVERDUE, PH, UNSURE, _rest, approve_change, clean, mark, results
 
 D = dt.date.fromisoformat
 MET, UNMET, UNKNOWN, OUT = PC.RESULTS
@@ -62,6 +62,9 @@ def test_遅れた作業を延ばすか消して版を上げると_動きが必�
               "日を未定にする": lambda p: p["wbs"]["items"][1].update(end="未定"),
               "残りを次へ足す": lambda p: (p["wbs"]["items"][1].update(status="完了", actual_end="2027-05-28"), _rest(p))}[how]
     edit(one, C.PLAN, change)
+    if how == "消す":                                                  # 外した記録が無ければ、理由の前に止まる（test_plan_review_uid.py）
+        approve_change(one)
+        assert PV.drop(one, ["w-req2"], "ステアリング会議", "2027-06-04", change="CR-001") == 0
     capsys.readouterr()
     assert version(one, "2027-07-30", origin=lambda x: [C.mark_in(one, 1, "要件定義", "要件 2")]) == [1, 1]
     assert item in capsys.readouterr().out
@@ -104,24 +107,25 @@ def test_少しずつ延ばして版を重ねても_始めの計画からの遅�
     assert "始めの計画（第 1 版）からの遅れは 45 営業日" in PR._plan(one, PH, got, D("2027-07-30"))[0][2]
 
 
-def test_始めの計画の作業に確かめられない物があれば_遅れの日数に添える(one):
+def test_始めの計画の作業に確かめられない物があれば_遅れの日数に添える(tmp_path):
     note = "（始めの計画の作業に、確かめられない物がある）"
-    edit(one, C.PLAN, lambda p: p["wbs"]["items"][2].update(end="2027-09-03"))
-    assert version(one, "2027-06-04", why="設計が延びた") == [0, 0]
-    got = results(one, D("2027-06-07"))
-    assert "始めの計画（第 1 版）からの遅れは" in got["予定と実績"][1] and note not in got["予定と実績"][1]
-    edit(one, C.PLAN, lambda p: p["wbs"]["items"].pop(1))                 # 第 1 版にあった「要件 2」を消して、第 3 版を承認する
-    assert version(one, "2027-06-08", "3", why="要件 1 にまとめた") == [0, 0]
-    got = results(one, D("2027-06-09"))
-    assert note in got["予定と実績"][1] and note in PR._plan(one, PH, got, D("2027-06-09"))[0][2]
+    for name, end in (("決まった日", "2027-05-28"), ("未定の日", "未定")):                # 始めの計画で日が決まっていなかった「要件 2」を、第 2 版で決めた
+        root = C.make(tmp_path / name, approved=False)
+        edit(root, C.PLAN, lambda p: p["wbs"]["items"][1].update(end=end))
+        C.approve_first(root)
+        edit(root, C.PLAN, lambda p: p["wbs"]["items"][1].update(end="2027-05-28"))
+        clean(root)
+        edit(root, C.PLAN, lambda p: p["wbs"]["items"][2].update(end="2027-09-03"))
+        assert version(root, "2027-06-04", why="設計が延びた") == [0, 0]
+        got = results(root, D("2027-06-07"))
+        for text in (got["予定と実績"][1], PR._plan(root, PH, got, D("2027-06-07"))[0][2]):
+            assert "始めの計画（第 1 版）からの遅れは" in text and (note in text) is (end == "未定"), name
 
 
-def test_名前を直して結んだ作業は_版の差でも消えたことにしない(one):
-    edit(one, C.PLAN, lambda p: p["wbs"]["items"][1].update(deliverable="要件の決め 2"))
-    rows = PV.judge(one, D("2027-06-04"))
-    PV.link(one, {mark([r for r in rows if r["approved"]], "要件 2"): [mark([r for r in rows if not r["approved"]], "要件の決め 2")]}, "PM", "2027-06-04")
+def test_名前を直した作業は_版の差でも消えたことにしない(one):
+    edit(one, C.PLAN, lambda p: p["wbs"]["items"][1].update(deliverable="要件の決め 2", task="別の言い方", scope="別の範囲"))
     PV.propose(one, trigger="変更", reason="別の件", today=D("2027-06-04"))
-    assert rows_of(one, "2")["消えた作業"][1] == "0 件"
+    assert rows_of(one, "2")["消えた作業"][1] == "0 件" and "足した作業" not in rows_of(one, "2")
 
 
 # ---------------------------------------------------------------- 見直しを起こしたことは、結果を変えない
@@ -151,76 +155,35 @@ def test_線を越える前に起こした遅れの見直しは_後から越え�
     assert [m for _, c, m in said(one, "2027-06-11") if c == "PV5"]
 
 
-# ---------------------------------------------------------------- 結ぶ記録
-def _renamed(root, **fields):
-    edit(root, C.PLAN, lambda p: p["wbs"]["items"][1].update(deliverable="要件の決め 2", **fields))
-    rows = PV.judge(root, D("2027-06-04"))
-    return mark([r for r in rows if r["approved"]], "要件 2"), mark([r for r in rows if not r["approved"]], "要件の決め 2")
-
-
-def test_結んでも遅れは付いていく(one):
-    a, b = _renamed(one, status="未着手", actual_start="", actual_end="", end="2027-08-31")
-    assert PV.link(one, {a: [b]}, "PM", "2027-06-04") == 0
+# ---------------------------------------------------------------- 名前の直しと、行の分け
+def test_名前を直しても遅れは付いていく(one):
+    edit(one, C.PLAN, lambda p: p["wbs"]["items"][1].update(deliverable="要件の決め 2", status="未着手", actual_start="", actual_end="", end="2027-08-31"))
     r, why = results(one, D("2027-06-28"))["予定と実績"]
     assert r == UNMET and "要件定義 " in why
 
 
-def test_雛形の空の欄がある原本にも_結んだ記録を足せる(one):
-    """雛形は linked: [] と注記を持つ。欄が 2 つにならず、ほかの行も残る。"""
-    path = one / PV.FILE
-    path.write_text(path.read_text(encoding="utf-8") + "linked: []   # 任意\ndropped: []\n", encoding="utf-8")
-    edit(one, C.PLAN, lambda p: p["wbs"]["items"][1].update(deliverable="まとめ", end="2027-06-01"))
-    (was,) = PV._unfound(one)
-    new = next(r for r in PV.judge(one, D("2027-07-30")) if not r["approved"])
-    assert PV.link(one, {was["mark"]: [new["mark"]]}, "PM", "2027-07-30") == 0
-    assert path.read_text(encoding="utf-8").count("linked:") == 1 and [x["work"] for x in C.read(one, PV.FILE)["linked"]] == [was["mark"]]
-    assert PV._unfound(one) == [] and C.read(one, PV.FILE)["dropped"] == []
-
-
-def test_2_つに分けた作業は_全部が終わって初めて終わった物になる(one):
+def test_2_つに分けた作業は_元と書いた行の全部が終わって初めて終わった物になる(one):
     def split(p):
         a = p["wbs"]["items"].pop(1)
-        p["wbs"]["items"] += [{**a, "deliverable": "要件 2 前半"}, {**a, "deliverable": "要件 2 後半", "status": "未着手", "actual_start": "", "actual_end": ""}]
+        p["wbs"]["items"] += [{**a, "uid": "", "deliverable": "要件 2 前半"}, {**a, "uid": "", "deliverable": "要件 2 後半", "status": "未着手", "actual_start": "", "actual_end": ""}]
     edit(one, C.PLAN, split)
-    rows = PV.judge(one, D("2027-06-04"))
-    a = next(r["mark"] for r in rows if r["approved"] and r["name"] == "要件 2")
-    assert PV.link(one, {a: [mark(rows, "要件 2 前半"), mark(rows, "要件 2 後半")]}, "PM", "2027-06-04") == 0
-    kind = lambda day: next(r["kind"] for r in PV.judge(one, D(day)) if r["approved"] and r["mark"] == a)   # noqa: E731
+    kind = lambda day: next(r["kind"] for r in PV.judge(one, D(day)) if r["approved"] and r["uid"] == "w-req2")   # noqa: E731
+    assert kind("2027-06-04") == UNSURE                                 # どの行が引き継いだかの記録が、まだ無い
+    PV.propose(one, trigger="変更", reason="分けた", today=D("2027-06-04"))
+    C.origins(one, "2", ["w-req2"])
     assert kind("2027-06-04") == OVERDUE
     edit(one, C.PLAN, lambda p: p["wbs"]["items"][-1].update(status="完了", actual_end="2027-06-02"))
     assert kind("2027-06-04") == LATE                          # 遅い方の日で数える
 
 
-@pytest.mark.parametrize("bad", ["知らない印", "ほかの作業と同じ名前の作業", "見つかっている作業", "人が無い", "日が無い"])
-def test_結べない物は書かない(one, bad):
-    a, b = _renamed(one)
-    before = (one / PV.FILE).read_text(encoding="utf-8")
-    other = mark(PV.judge(one, D("2027-06-04")), "設計")
-    args = {"知らない印": ({a: ["abcdefabcdef"]}, "PM", "2027-06-04"), "ほかの作業と同じ名前の作業": ({a: [other]}, "PM", "2027-06-04"),
-            "見つかっている作業": ({other: [b]}, "PM", "2027-06-04"), "人が無い": ({a: [b]}, "", "2027-06-04"), "日が無い": ({a: [b]}, "PM", "来週")}[bad]
-    assert PV.link(one, *args) == 1 and (one / PV.FILE).read_text(encoding="utf-8") == before
-
-
-def test_手で書いた欠けのある結びは使わず_知らせる(one):
-    a, b = _renamed(one)
-    C.write(one, PV.FILE, {**C.read(one, PV.FILE), "linked": [{"version": 1, "work": a, "to": [b], "by": "", "on": "2027-06-04"}]})
-    assert results(one, D("2027-06-04"))["予定と実績"][0] == UNKNOWN and any("結んだ" in m for *_, m in said(one, code="PV1"))
-
-
-def test_名前をまとめて直した案件は_候補を見てまとめて結べ_遅れは隠れない(trial, capsys):
+def test_名前をまとめて直した案件は_何も書かなくても同じ作業として数え_遅れは隠れない(trial, capsys):
     design = {**DESIGN, "gate": "spec/v1"}
     for lag, expected in ((0.0, MET), (0.3, UNMET)):
         _put(trial, "before", _rename(4), late=lag)
-        pairs = PV.candidates(trial)
-        assert len(pairs) == sum(r["approved"] and not r["now_phase"] for r in PV.judge(trial, CUT) if r["what"] == "作業") > 100
-        assert all(b["name"].replace("（改）", "") == a["name"] for a, b in pairs)
         capsys.readouterr()
         PV.main(["check", "--all", "--root", str(trial), "--today", CUT.isoformat()])
-        out = capsys.readouterr().out
-        assert all(a["mark"] in out and b["mark"] in out for a, b in pairs) and "link --all" in out
-        assert PV.main(["link", "--all", "--by", "PM", "--on", CUT.isoformat(), "--root", str(trial)]) == 0
+        assert "  印 " not in capsys.readouterr().out
         assert PC.review_results(trial, design, CUT)["予定と実績"][0] == expected
-        C.write(trial, PV.FILE, {**C.read(trial, PV.FILE), "linked": []})
 
 
 # ---------------------------------------------------------------- 外す記録
@@ -228,6 +191,17 @@ def _gone(root):
     late(root)
     edit(root, C.PLAN, lambda p: p["wbs"]["items"].pop(1))
     return mark([r for r in PV.judge(root, D("2027-06-04"))], "要件 2")
+
+
+def test_雛形の空の欄がある原本にも_外した記録を足せる(one):
+    """雛形は dropped: [] と注記を持つ。欄が 2 つにならない。"""
+    path = one / PV.FILE
+    path.write_text(path.read_text(encoding="utf-8") + "dropped: []   # 任意\n", encoding="utf-8")
+    m = _gone(one)
+    approve_change(one)
+    assert PV.drop(one, [m], "PM", "2027-07-30", change="CR-001") == 0
+    assert path.read_text(encoding="utf-8").count("dropped:") == 1 and [x["works"] for x in C.read(one, PV.FILE)["dropped"]] == [[m]]
+    assert PV._unfound(one) == []
 
 
 @pytest.mark.parametrize("decision, ok", [("承認", True), ("", False), ("保留", False), ("却下", False)])
@@ -241,8 +215,8 @@ def test_外せるのは_承認した変更の番号だけ(one, decision, ok):
     assert results(one, D("2027-06-04"))["予定と実績"][0] == UNKNOWN
 
 
-def test_名前を変えて別のフェーズへ移した作業を外しても_増えた作業の件数が同じ根拠に出る(one):
-    edit(one, C.PLAN, lambda p: p["wbs"]["items"][1].update(deliverable="別の名前", phase="3", status="未着手", actual_start="", actual_end="", end="2027-08-20"))
+def test_書き直して別のフェーズへ置いた作業の_前の行を外しても_増えた作業の件数が同じ根拠に出る(one):
+    edit(one, C.PLAN, lambda p: p["wbs"]["items"][1].update(uid="", deliverable="別の名前", phase="3", status="未着手", actual_start="", actual_end="", end="2027-08-20"))
     approve_change(one)
     assert PV.drop(one, [mark(PV.judge(one, D("2027-06-04")), "要件 2")], "PM", "2027-06-04", change="CR-001") == 0
     why = results(one, D("2027-06-04"))["予定と実績"][1]
@@ -273,14 +247,6 @@ def test_フェーズでまとめて外せ_check_の_all_は全件を名前と�
     approve_change(root)
     cmd = ["drop", "--phase", "要件定義", "--change", "CR-001", "--by", "会議", "--on", "2027-06-04", "--root", str(root)]
     assert PV.main(cmd) == 0 and len(C.read(root, PV.FILE)["dropped"][0]["works"]) == 40
-
-
-def test_任せている間は_結ぶ記録も道具が断る(one, monkeypatch):
-    a, b = _renamed(one)
-    before = (one / PV.FILE).read_text(encoding="utf-8")
-    monkeypatch.setattr(PV.LA, "unattended", lambda root: True)
-    assert PV.main(["link", "--work", a, "--to", b, "--by", "PM", "--on", "2027-06-04", "--root", str(one)]) == 1
-    assert (one / PV.FILE).read_text(encoding="utf-8") == before
 
 
 # ---------------------------------------------------------------- お試し案件の計画で、レビューの起こし方をそのまま起こす

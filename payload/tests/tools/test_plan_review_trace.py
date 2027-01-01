@@ -35,12 +35,13 @@ CHANGES = {   # 変え方 → 作業 1 行を書き換えた後の行の並び
     "消す": lambda r, late: [],
     "移す": lambda r, late: [{**r, "phase": "4"}],
     "名前を変える": lambda r, late: [{**r, "deliverable": f"{r['deliverable']}（改）"}],
-    "分ける": lambda r, late: [{**r, "deliverable": f"{r['deliverable']} その {n}"} for n in (1, 2)],
+    "書き直す": lambda r, late: [{**r, "uid": ""}],
+    "分ける": lambda r, late: [{**r, "uid": "", "deliverable": f"{r['deliverable']} その {n}"} for n in (1, 2)],
     "段を切り直す": lambda r, late: [r],
     "日付だけ延ばす": lambda r, late: [_dates(r, 60 if late else 3)],
 }
 SIZES = {"1 件": lambda n: 1, "1 割": lambda n: max(1, n // 10), "3 割": lambda n: n * 3 // 10}
-SURE = {"移す", "段を切り直す", "日付だけ延ばす"}   # 今の計画に作業が残るので、遅れているかを決められる変え方
+SURE = {"移す", "名前を変える", "段を切り直す", "日付だけ延ばす"}   # 今の計画に同じ印の作業が残るので、遅れているかを決められる変え方
 
 
 def _case(root, how, size, late):
@@ -85,13 +86,13 @@ def test_計画の書き方をどう変えても_遅れを隠さず_無い遅れ
         assert any("見つからない" in m for *_, m in said(trial, CUT.isoformat()))      # 検査でも知らせる
 
 
-@pytest.mark.parametrize("how", ["消す", "名前を変える", "分ける"])
+@pytest.mark.parametrize("how", ["消す", "書き直す", "分ける"])
 def test_遅れの一部だけを消しても_残る遅れで満たさないとし_確かめられない件数も書く(trial, how):
     _case(trial, how, "1 件", True)
     plan = C.read(trial, C.PLAN)
     other = next(r for r in plan["wbs"]["items"] if str(r["phase"]) == "3" and r["end"] <= "2027-08-31")
     other.update(_undo(other))
-    C.write(trial, C.PLAN, plan)
+    C.put(trial, plan)
     result, why = PC.review_results(trial, PH, CUT)["予定と実績"]
     _, left, said_ = PR._plan(trial, PH, PC.review_results(trial, PH, CUT), CUT)[0]
     assert result == UNMET and "営業日" in left and left != "0 営業日"
@@ -118,8 +119,8 @@ def task(root, i, **fields):
 
 
 def test_写しの作業は_承認した計画のフェーズを持つ(one):
-    assert {(end, phase) for end, _, phase, *_ in PV.copy_of(one, 1)["works"].values()} == {
-        ("2027-04-02", "要件定義"), ("2027-05-28", "要件定義"), ("2027-08-27", "設計"), ("2027-10-29", "実装")}
+    assert {(steps[0][2], pid, phase) for pid, phase, _, steps in PV.copy_of(one, 1)["works"].values()} == {
+        ("2027-04-02", "p-2", "要件定義"), ("2027-05-28", "p-2", "要件定義"), ("2027-08-27", "p-3", "設計"), ("2027-10-29", "p-5", "実装")}
 
 
 def test_次のフェーズへ移した作業の遅れは_承認した計画のフェーズに数え_作業の条件も満たさない(one):
@@ -165,12 +166,12 @@ def test_切り直した段でも_遅れて終わった元のフェーズの遅�
     assert assess(one, "2027-07-12")["予定と実績"][0] == UNMET
 
 
-def test_同じ名前の作業が増えてどれか決められないときは_満たすとは出さない(one):
+def test_同じ名前の作業を足しても_元の作業と取り違えず_元が分かるまで満たすとは出さない(one):
     extra = {**C.read(one, C.PLAN)["wbs"]["items"][1], "phase": "3", "end": "2027-08-20", "status": "未着手", "actual_end": "", "actual_start": ""}
     edit(one, C.PLAN, lambda p: p["wbs"]["items"].append(extra))
     r, why = assess(one, "2027-06-01")["予定と実績"]
-    assert r == UNKNOWN and "決められない" in why
-    task(one, -1, status="完了", actual_end="2027-05-28", end="2027-05-28")      # どれも終わっていれば、どれがどれでも同じ
+    assert r == UNKNOWN and "元が記録に無い物が 1 件" in why
+    task(one, -1, status="完了", actual_end="2027-05-28", end="2027-05-28")      # 終わっていれば、どの作業の残りでも同じ
     assert assess(one, "2027-06-01")["予定と実績"][0] == MET
 
 

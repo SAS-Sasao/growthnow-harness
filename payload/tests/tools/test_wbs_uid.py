@@ -92,9 +92,10 @@ def test_空の行だけに振り_ほかの字は変えない(tmp_path, nl):
     assert [_bare(items), _bare(phases)] == was
     assert all(WORK.fullmatch(x["uid"]) for x in items) and all(PHASE.fullmatch(x["uid"]) for x in phases)
     assert len({x["uid"] for x in items + phases}) == 8 and items[2]["uid"] == "w-0000000a"
-    gone = re.sub(r"(, | )?(?<!w-0000000a)uid: [wp]-(?!0000000a)[0-9a-f]{8}", "", after)   # 足した字だけを除けば、元の字に戻る
-    lines = lambda s: [re.sub(r"(, )?uid:( |$)", "", x).rstrip() for x in s.split(nl)]   # noqa: E731
-    assert [x for x in lines(gone) if x] == [x for x in lines(before) if x]
+    mark = r"uid: [wp]-(?!0000000a)[0-9a-f]{8}"                                      # 足した字だけを除けば、元の字に戻る
+    gone = after.replace("uid: " + items[3]["uid"] + ",", "uid: ,").replace("- uid: " + items[5]["uid"], "- uid:")   # 空の欄を埋めた 2 行
+    gone = re.sub(", " + mark, "", re.sub(rf"(?m)^ +{mark}\r?\n", "", gone))
+    assert gone == before
     assert after.count("\r\n") == (after.count("\n") if nl == "\r\n" else 0)
     for note in ("# 始めの注記", "# 1 行の書き方", "# 人が書いた行", "# 後ろの注記", "# 中の注記", "# 終わりの注記"):
         assert after.count(note) == 1
@@ -166,7 +167,7 @@ def test_重なった印のある計画から_写しは取れない(tmp_path, ca
     text = (root / C.PLAN).read_bytes()
     assert PV.propose(root, trigger="変更", reason="足した", today=C.RAISED) == 1
     assert "写した行" in capsys.readouterr().out and (root / C.PLAN).read_bytes() == text
-    assert PV.copy_of(root, 2) is None and "PV11" in {c for lv, c, _ in PV.check(root, C.RAISED) if lv == "error"}
+    assert not PV.copy_of(root, 2) and "PV11" in {c for lv, c, _ in PV.check(root, C.RAISED) if lv == "error"}
 
 
 # ---------------------------------------------------------------- WBS を作る・直すほかの道具
@@ -204,16 +205,12 @@ def test_目録から起こす道具は_key_を直した行の印を引き継ぎ
 def test_仮の行を設計の行で置き換えても_key_が同じなら印を引き継ぐ(tmp_path):
     from test_wbs_plan import _case
     root = _case(tmp_path)
+    assert W.main(["from-requirements", "--root", str(root), "--write"]) == 0        # 要件の段で起こした仮の行
+    was, draft = _start(root), {r["key"]: r for r in _plan(root) if r.get("key")}
     assert W.main(["from-design", "--root", str(root), "--write"]) == 0
-    was = _start(root)
-    p = root / W.PLAN
-    d = yaml.safe_load(p.read_text(encoding="utf-8"))
-    row = next(r for r in d["wbs"]["items"] if str(r.get("key", "")).startswith("impl:"))
-    row.update({"from": "要件", "deliverable": "仮の名前"})                         # 要件の段で起こした仮の行
-    p.write_text(yaml.safe_dump(d, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    assert W.main(["from-design", "--root", str(root), "--write"]) == 0
-    now = next(r for r in _plan(root) if r.get("key") == row["key"])
-    assert now["deliverable"] != "仮の名前" and now["uid"] == was[row["key"]] and _full(_plan(root))
+    now = {r["key"]: r for r in _plan(root) if r.get("key")}
+    assert now["impl:FN-001"]["task"] != draft["impl:FN-001"]["task"]                 # 置き換わった
+    assert all(now[k]["uid"] == was[k] for k in now.keys() & was.keys()) and _full(_plan(root))
 
 
 def test_消した後に同じ_key_で足し直された行は_新しい印を持つ(tmp_path):

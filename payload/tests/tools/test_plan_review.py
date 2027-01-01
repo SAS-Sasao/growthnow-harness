@@ -31,7 +31,7 @@ def two(one):
 def test_検査の一覧と重さ():
     assert {k: v[0] for k, v in PV.CHECKS.items()} == {
         "PV1": "warn", "PV2": "error", "PV3": "error", "PV4": "warn", "PV5": "warn", "PV6": "warn", "PV7": "error", "PV7.小": "warn",
-        "PV8": "error", "PV9": "warn", "PV10": "error", "PV10.小": "warn"}
+        "PV8": "error", "PV9": "warn", "PV10": "error", "PV10.小": "warn", "PV11": "error", "PV11.小": "warn", "PV12": "error"}
 
 
 def test_きっかけは契約のほかに_6_つで_ほかの言葉は受けない(one, capsys):
@@ -114,7 +114,7 @@ def test_作る成果物の種類が変わると_名前と増減を出す(two):
 def test_人数の欄が無い案件は_体制の行を省かず_原本に無いと出す(two):
     plan = C.read(two, C.PLAN)
     del plan["staffing"]
-    C.write(two, C.PLAN, plan)
+    C.put(two, plan)
     assert PV.propose(two, rid="2", today=C.RAISED) == 0
     p1 = PV.copy_path(two, 1).relative_to(two)
     C.write(two, p1, {**C.read(two, p1), "staffing": []})
@@ -132,7 +132,7 @@ def _met_requirements(root):
     """要件の承認を、予定の日に済ませた記録を書く。"""
     plan = C.read(root, C.PLAN)
     plan["milestones"][1]["actual"] = "2027-05-28"
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
 
 
 def test_承認の後に_比べる元が新しい版に変わる(two):
@@ -171,7 +171,7 @@ def test_道具は承認も契約の要否も自分で埋めない(two):
 def test_案を出した後に計画が変わったら_承認を止める(two, capsys):
     plan = C.read(two, C.PLAN)
     plan["milestones"][-1]["date"] = "2028-02-01"
-    C.write(two, C.PLAN, plan)
+    C.put(two, plan)
     assert PV.approve(two, "2", "受託側", "開発側の PM", "2027-06-04") == 1 and "propose" in capsys.readouterr().out
     assert ("error", "PV7") in codes(two, "2027-06-01")   # 金額と里程標の違いは、案を待つ間も止める
 
@@ -200,7 +200,7 @@ def test_線の始めの値と_根拠の書き方(tmp_path):
 def test_里程標が_10_営業日遅れると知らせる(one, date, hit):
     plan = C.read(one, C.PLAN)
     plan["milestones"][2]["date"] = date
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     assert (("warn", "PV5") in codes(one, "2027-04-01")) is hit
 
 
@@ -210,14 +210,14 @@ def test_線は案件ごとに変えられる(one):
     C.write(one, PV.FILE, d)
     plan = C.read(one, C.PLAN)
     plan["milestones"][2]["date"] = "2027-09-10"
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     assert ("warn", "PV5") not in codes(one, "2027-04-01")
 
 
 def test_終わっていないフェーズは_予定の終わりを過ぎた日数で遅れを見込む(one):
     plan = C.read(one, C.PLAN)
     plan["wbs"]["items"][0].update(status="完了", actual_end="2027-04-02")
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     assert PV.late(one, D("2027-06-10"))["phases"] == {"要件定義": 9}
     assert PV.late(one, D("2027-06-11"))["phases"] == {"要件定義": 10} and ("warn", "PV5") in codes(one, "2027-06-11")
 
@@ -228,11 +228,11 @@ def _items(root, done: int, total: int = 10):
     for i in range(total):
         s = D("2027-03-08") + dt.timedelta(weeks=i)
         e = s + dt.timedelta(days=4)
-        rows.append({"phase": "2", "area": "共通", "scope": "共通", "task": "要件定義", "deliverable": f"要件 {i}", "by": "PM", "steps": [],
+        rows.append({"uid": f"w-week{i}", "phase": "2", "area": "共通", "scope": "共通", "task": "要件定義", "deliverable": f"要件 {i}", "by": "PM", "steps": [],
                      "start": s.isoformat(), "end": e.isoformat(), "status": "完了" if i < done else "未着手",
                      **({"actual_start": s.isoformat(), "actual_end": e.isoformat()} if i < done else {})})
     plan["wbs"]["items"] = rows
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
 
 
 @pytest.fixture
@@ -259,7 +259,7 @@ def test_終わりの日を黙って後ろへずらしても_進み具合は良�
     plan = C.read(weekly, C.PLAN)
     for r in plan["wbs"]["items"][7:]:
         r["end"] = "2027-12-24"
-    C.write(weekly, C.PLAN, plan)
+    C.put(weekly, plan)
     assert PV.progress(weekly, D("2027-05-14")) == pytest.approx(0.7)
 
 
@@ -353,19 +353,19 @@ def test_承認した計画と違う金額か里程標は止め_ほかは知ら�
     C.apply_plan(one, False)
     plan = C.read(one, C.PLAN)
     plan["milestones"][-1]["date"] = "2028-01-12"
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     assert ("error", "PV7") in codes(one, "2027-04-01")
     C.apply_plan(one, False)
     plan = C.read(one, C.PLAN)
     plan["meetings"][1]["frequency"] = "月 4 回"
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     assert codes(one, "2027-04-01") == {("warn", "PV7.小")}
 
 
 def test_作業の日付の入れ替えだけなら_版を求めない(one):
     plan = C.read(one, C.PLAN)
     plan["wbs"]["items"][0]["end"] = "2027-04-05"
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     assert PV.check(one, D("2027-03-10")) == []
 
 
@@ -379,12 +379,12 @@ def test_締結の前に基準にすると止める(two):
 def test_人数が参画者の表か体制の備考と食い違うと知らせ_どちらにも合わせない(one):
     plan = C.read(one, C.PLAN)
     plan["team"] = [{"role": "開発側の実装チーム", "who": "SH-18", "note": "設計 10 名・実装 12 名（ピーク）"}]
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     before = (one / C.PLAN).read_text(encoding="utf-8")
     msg = next(m for _, c, m in PV.check(one, D("2027-04-01")) if c == "PV9")
     assert "14 名" in msg and "12 名" in msg and (one / C.PLAN).read_text(encoding="utf-8") == before
     plan["team"][0]["note"] = "設計 10 名・実装 14 名（ピーク）"
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     assert ("warn", "PV9") not in codes(one, "2027-04-01")
     C.write(one, C.SH, {"items": [{"id": "SH-20", "role": "実装", "side": "開発側", "count": 9}]})
     assert ("warn", "PV9") in codes(one, "2027-04-01")
@@ -394,7 +394,7 @@ def test_人数が参画者の表か体制の備考と食い違うと知らせ_�
 def test_人数の欄は名だけで_ほかの単位と数でない値を知らせる(one, row):
     plan = C.read(one, C.PLAN)
     plan["staffing"] = [row]
-    C.write(one, C.PLAN, plan)
+    C.put(one, plan)
     assert ("warn", "PV1") in codes(one, "2027-04-01")
 
 
@@ -454,7 +454,7 @@ def _work(root, wbs=None, est=None):
         items = plan["wbs"]["items"]
         plan["wbs"]["items"] = [{**items[min(i, len(items) - 1)], **({} if v is None else {"effort": v})} for i, v in enumerate(wbs)]
     e["items"][0]["effort_days"] += est or 0
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     C.write(root, C.EST, e)
 
 
@@ -499,7 +499,7 @@ def test_工数を入れている途中と_工数の無い写しでは知らせ�
     C.approve_first(root)
     plan = C.read(root, C.PLAN)
     plan["wbs"]["items"].append({k: v for k, v in plan["wbs"]["items"][-1].items() if k != "effort"})
-    C.write(root, C.PLAN, plan)                           # まだ工数を入れていない行がある間は、合計が決まらない
+    C.put(root, plan)                           # まだ工数を入れていない行がある間は、合計が決まらない
     assert _said(root) == []
 
 

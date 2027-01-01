@@ -82,7 +82,7 @@ def test_予定と実績の条件は_線を越えた遅れがあれば_見直し
     plan = C.read(root, C.PLAN)
     for x in plan["wbs"]["items"][:2]:
         x.update(status="完了", actual_start=x["start"], actual_end=x["end"])
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     assert result(root, "予定と実績") == ("満たす", "承認した計画（第 1 版）からの遅れは、見直しの線を越えていない")
 
 

@@ -16,7 +16,7 @@ import pytest
 
 import plan_review as PV
 import replan_case as C
-from test_plan_review_matrix import MET, START, UNMET, ask, counted, review  # noqa: F401
+from test_plan_review_matrix import MET, OUT, START, UNKNOWN, UNMET, ask, counted, review  # noqa: F401
 
 D = dt.date.fromisoformat
 NEW = "新しい作業"
@@ -78,7 +78,8 @@ class World:
             if r not in self.rows or self.ended(r):                           # 先に束ねた
                 continue
             later = [p["k"] for p in self.phases if p["at"] > max(now, self.phase(r["phase"])["at"]) or p["at"] == 4]
-            self.move(r, rnd.choice(later), today)
+            if later:                                                         # 終わりの段まで合わさっていれば、送る先が無い
+                self.move(r, rnd.choice(later), today)
         if rnd.random() < .5:
             self.add(rnd.choice(self.phases)["k"], self.name(), at=rnd.choice((None, 0)))
             self.log.append("新しい行")
@@ -134,16 +135,16 @@ class World:
         rnd = self.rnd
         how = rnd.choice(("足す", "分ける", "両方を新しくして分ける", "合わせる", "改名", "番号を振り直す", "そのまま", "そのまま"))
         p = rnd.choice(self.phases)
-        k = f"Q{len(self.copies)}"
+        k, nth = f"Q{len(self.copies)}", len(self.copies)                     # 段の名前は重ねない（作業の一覧の本は、段ごとのシートを名前で分ける）
         if how == "足す":
-            self.phases.insert(self.spot(p["k"]), {"k": k, "name": "方式の確かめ", "at": p["at"], "id": f"PH-{20 + len(self.copies)}"})
+            self.phases.insert(self.spot(p["k"]), {"k": k, "name": f"方式の確かめ {nth}", "at": p["at"], "id": f"PH-{20 + len(self.copies)}"})
         elif how in ("分ける", "両方を新しくして分ける"):
             i = self.spot(p["k"])
-            self.phases.insert(i + 1, {"k": k, "name": f"{p['name']}の後半", "at": p["at"], "id": f"PH-{20 + len(self.copies)}"})
+            self.phases.insert(i + 1, {"k": k, "name": f"{p['name']}の後半 {nth}", "at": p["at"], "id": f"PH-{20 + len(self.copies)}"})
             first = p["k"]
             if how != "分ける":
                 first = f"{k}a"
-                self.phases[i] = {**p, "k": first, "name": f"{p['name']}の前半"}
+                self.phases[i] = {**p, "k": first, "name": f"{p['name']}の前半 {nth}"}
             for r in self.rows:
                 if r["phase"] == p["k"]:
                     r["phase"] = rnd.choice((first, k))
@@ -184,9 +185,9 @@ class World:
                 src = r["src"]
                 value = NEW if src is None or src == r["phase"] else [ids.get(src, f"p-{src}")] if isinstance(src, str) else src       # 無くなったフェーズは、印で書く
                 added.append({"uid": r["u"], "name": r["made"], "phase": "", "from": value})
+                r["before"] = {x["k"] for x in self.phases[:self.spot(r["phase"])]}      # 元が分からなければ「未確認」にするフェーズ
         self.copies.append({"version": n, "phases": [{k: v for k, v in x.items() if k != "wbs"} for x in p["master_schedule"]["phases"]],
                             "holidays": [], "milestones": [], "works": PV._works(p)})
-                r["before"] = {x["k"] for x in self.phases[:self.spot(r["phase"])]}      # 元が分からなければ「未確認」にするフェーズ
         self.reviews.append(review(n, added, approved))
         self.see()
 
@@ -200,6 +201,10 @@ class World:
         for s in [r["src"]] if isinstance(r["src"], str) else r["src"] or []:
             out |= {s} if s not in self.every else self.passed(self.every[s])
         return out
+
+    def want(self, k):
+        """フェーズの「作業」の条件の正解。終わっていない物が無ければ、作業の行が 1 つも無いフェーズだけは、答えを出さない。"""
+        return (UNMET,) if sum(self.open_in(k)) else (MET,) if any(r["phase"] == k for r in self.rows) else (OUT, UNKNOWN)
 
     def open_in(self, k):
         """フェーズを通った、終わっていない行: (このフェーズにある件数, ほかのフェーズにある件数)。件数は手順で数える。"""
@@ -233,7 +238,7 @@ def told(ask, w: World, records=None):   # noqa: F811
     return out
 
 
-SEEDS = range(150)
+SEEDS = range(360)
 
 
 @pytest.mark.parametrize("same", [True, False], ids=["同じ名前が多い", "名前が全部違う"])
@@ -251,11 +256,11 @@ def test_歴史の総当たりで_終わっていない物を満たすと出さ�
             here, away = w.open_in(k)
             seen["フェーズ"] += 1
             seen["終わっていない"] += bool(here + away)
-            want = UNMET if here + away else MET
+            want = w.want(k)
             calm = w.reviews[-1].get("based_on") and all(map(w.ended, w.rows)) and any(k == r["phase"] for r in w.rows)
             if calm and late != MET:
                 bad.append(("正しい計画の予定と実績が満たさない", seed, k, late, w.log))
-            if works != want or left != here + away or away and late == MET:
+            if works not in want or left != here + away or away and late == MET:
                 bad.append(("偽の「満たす」" if here + away and MET in (works, late) or left < here + away else "余分", seed, k, (here, away), (works, late, left, why), w.log))
     print(dict(seen), collections.Counter(x[0] for x in bad))
     assert seen["終わっていない"] > 100 and (len(bad), bad[:2]) == (0, [])
@@ -275,7 +280,7 @@ def lessen(w: World):
 @pytest.mark.parametrize("same", [True, False], ids=["同じ名前が多い", "名前が全部違う"])
 def test_記録を_1_つ欠けば止まり_終わっていない物が通ったフェーズを満たすと出さない(ask, same):   # noqa: F811
     seen, bad = collections.Counter(), []
-    for seed in SEEDS[::6]:
+    for seed in SEEDS[::8]:
         w = world(seed, same)
         for what, rid, uid, reviews, dropped in lessen(w):
             p = w.plan()
@@ -330,4 +335,4 @@ def test_本物の命令で版を重ねても_同じ答えになる(tmp_path, se
     for i, x in enumerate(w.phases):
         got = PC.assess(root, p, p["master_schedule"]["phases"][i], today=SPAN[5][1])
         here, away = w.open_in(x["k"])
-        assert (got["results"]["WBS"][0], got["works"]["open"] + got["works"]["away"]) == (UNMET if here + away else MET, here + away), (x, got["results"]["WBS"], w.log)
+        assert got["results"]["WBS"][0] in w.want(x["k"]) and got["works"]["open"] + got["works"]["away"] == here + away, (x, got["results"]["WBS"], w.log)

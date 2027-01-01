@@ -1,4 +1,5 @@
 """計画の見直し（tools/plan_review.py）の、運用で起きる場面: 案の取り下げ・同じ名前の区切り・範囲の数が動く時期・計画に無い作業・記録の直し。"""
+import collections
 import datetime as dt
 import re
 import shutil
@@ -22,7 +23,7 @@ def codes(root, today="2027-06-01"):
 def edit(root, rel, change):
     d = C.read(root, rel)
     change(d)
-    C.write(root, rel, d)
+    (C.put if rel == C.PLAN else lambda r, x: C.write(r, rel, x))(root, d)
 
 
 def stone(root, i, **fields):
@@ -368,19 +369,27 @@ def test_片方だけが承認した変更も見直しを求め_却下した変�
     assert (("warn", "PV4") in codes(one, "2027-04-01")) is hit
 
 
-def test_写しの作業は_印と_終わりの日_日数_フェーズ_開始の日_名前を持ち_担当と工数は持たない(one):
-    """名前と開始の日は、名前を直しただけの作業を見分け、どの作業かを人に見せるために持つ。休日とフェーズの並びも、承認した時点の物を持つ。"""
+def test_写しの作業は_印とフェーズと名前と手順ごとの日と日数を持ち_担当と工数は持たない(one):
+    """名前は、どの作業かを人に見せるために持つ（見分けには使わない）。休日とフェーズの並びも、承認した時点の物を持つ。"""
     copy = PV.copy_of(one, 1)
     works = copy["works"]
-    assert len(works) == 4 and all(re.fullmatch(r"[0-9a-f]{12}(-\d+)?", k) for k in works)
-    assert sorted(v[:4] for v in works.values()) == sorted([["2027-04-02", 20, "要件定義", "2027-03-08"], ["2027-05-28", 40, "要件定義", "2027-04-05"],
-                                                            ["2027-08-27", 64, "設計", "2027-06-01"], ["2027-10-29", 85, "実装", "2027-07-05"]])
-    assert ["共通", "共通", "要件定義", "要件 1", "一括"] in [v[4] for v in works.values()] and all(len(v) == 5 for v in works.values())
-    assert copy["holidays"] == [] and [p["name"] for p in copy["phases"]] == ["要件定義", "設計", "実装"]
+    assert works == {
+        "w-req1": ["p-2", "要件定義", ["共通", "共通", "要件定義", "要件 1"], [["一括", "2027-03-08", "2027-04-02", 20]]],
+        "w-req2": ["p-2", "要件定義", ["共通", "共通", "要件定義", "要件 2"], [["一括", "2027-04-05", "2027-05-28", 40]]],
+        "w-all3": ["p-3", "設計", ["アプリ", "共通", C.NAMES["3"], C.NAMES["3"]], [["一括", "2027-06-01", "2027-08-27", 64]]],
+        "w-all5": ["p-5", "実装", ["アプリ", "共通", "実装", "実装"], [["一括", "2027-07-05", "2027-10-29", 85]]]}
+    assert copy["holidays"] == [] and [(p["uid"], p["name"]) for p in copy["phases"]] == [("p-2", "要件定義"), ("p-3", "設計"), ("p-5", "実装")]
 
 
 # ---------------------------------------------------------------- 計画の書き方が変わったとき（公開のお試し案件の計画の写しで見る）
 CUT = D("2027-09-30")
+
+
+def _uid(r, nth):
+    """段を切り直す前と後で、同じ作業に同じ印を付ける（名前は前と後で同じ）。"""
+    k = "-".join(str(r.get(x)) for x in ("area", "scope", "task", "deliverable"))
+    nth[k] += 1
+    return f"w-{k}-{nth[k]}"
 
 
 def _put(root, name, change=None, late=0.0):
@@ -388,7 +397,8 @@ def _put(root, name, change=None, late=0.0):
     src = C.read(C.FIXTURES, "replan-recut.yaml")[name]
     due = [r for r in src["items"] if r["end"] <= CUT.isoformat()]
     behind = {id(r) for r in due[:int(len(due) * late)]}
-    items = [{**r, "by": "PM", "status": "未着手"} for r in src["items"]]
+    nth = collections.Counter()
+    items = [{"uid": _uid(r, nth), **r, "by": "PM", "status": "未着手"} for r in src["items"]]
     for r, was in zip(items, src["items"]):
         steps = r.get("steps") if isinstance(r.get("steps"), list) else list(src["steps"])
         if steps:   # 作業ごとの日付は、道具と同じ割り振りから取る
@@ -398,7 +408,7 @@ def _put(root, name, change=None, late=0.0):
         elif was["end"] <= CUT.isoformat() and id(was) not in behind:
             r.update(status="完了", actual_end=was["end"])
     items = change(items) if change else items
-    edit(root, C.PLAN, lambda p: p.update(master_schedule={"phases": src["phases"]}, schedule=src["schedule"],
+    edit(root, C.PLAN, lambda p: p.update(master_schedule={"phases": [{"uid": f"p-{x['id']}", **x} for x in src["phases"]]}, schedule=src["schedule"],
                                          wbs={k: src[k] for k in ("steps", "split", "holidays")} | {"items": items},
                                          milestones=[{**m, **({"actual": m["date"]} if m["date"] <= CUT.isoformat() else {})} for m in C._plan(False)["milestones"]]))
 
@@ -424,19 +434,30 @@ def _rename(share):
     return lambda items: [{**r, "deliverable": f"{r['deliverable']}（改）"} if i % 10 < share else r for i, r in enumerate(items)]
 
 
+def _retype(share):
+    """行を消して書き直した形（名前は同じでも、印は新しい）。"""
+    return lambda items: [{**r, "uid": ""} if i % 10 < share else r for i, r in enumerate(items)]
+
+
 def _split(items):
-    return [x for i, r in enumerate(items) for x in ([{**r, "deliverable": f"{r['deliverable']} その {n}"} for n in (1, 2)] if i % 3 == 0 else [r])]
+    return [x for i, r in enumerate(items) for x in ([{**r, "uid": "", "deliverable": f"{r['deliverable']} その {n}"} for n in (1, 2)] if i % 3 == 0 else [r])]
 
 
 def test_段を切り直しても_予定どおりなら比は変わらない(real):
     assert PV.progress(real, CUT) == 1.0 and _verdict(real)[0] == "満たす"
     _put(real, "after")
-    assert PV.progress(real, CUT) == 1.0 and PV.outside(real) == (0, 0, 0)
+    assert PV.progress(real, CUT) == 1.0 and PV.outside(real, CUT) == (0, 0, 0)
     assert _pace_codes(real) == set() and _verdict(real)[0] == "満たす"
 
 
-@pytest.mark.parametrize("name, change", [("名前を変えた", _rename(4)), ("行を分けた", _split)])
-def test_名前の変更と行の分割で見つからない作業は_比に入れず未確認と出す(real, name, change, capsys):
+def test_名前を直しただけの作業は_同じ物として数える(real):
+    _put(real, "before", _rename(4))
+    assert PV.progress(real, CUT) == 1.0 and _pace_codes(real) == set() and PV.outside(real, CUT) == (0, 0, 0)
+    assert _verdict(real)[0] == "満たす" and "見つからない" not in "".join(m for *_, m in said(real, CUT.isoformat()))
+
+
+@pytest.mark.parametrize("name, change", [("行を書き直した", _retype(4)), ("行を分けた", _split)])
+def test_書き直した行と行の分割で見つからない作業は_比に入れず未確認と出す(real, name, change, capsys):
     _put(real, "before", change)
     assert PV.progress(real, CUT) == 1.0 and _pace_codes(real) == set()
     r, why = _verdict(real)
@@ -447,8 +468,8 @@ def test_名前の変更と行の分割で見つからない作業は_比に入�
     assert "見つからない作業" in capsys.readouterr().out
 
 
-def test_少しの名前の変更でも_見つからない作業があれば満たすとは出ない(real):
-    _put(real, "before", _rename(1))
+def test_少しの書き直しでも_見つからない作業があれば満たすとは出ない(real):
+    _put(real, "before", _retype(1))
     assert _verdict(real)[0] == "未確認" and PV.progress(real, CUT) == 1.0
 
 
@@ -464,13 +485,13 @@ def test_本当に遅れていれば_段を切り直した後も満たさない�
     _put(real, "after", late=0.3)
     r, why = _verdict(real)
     assert r == "満たさない" and "0." in why and "PV5" in _pace_codes(real)
-    _put(real, "before", _rename(1), late=0.4)                      # 見つからない作業が全部終わっていても、線を下回る
+    _put(real, "before", _retype(1), late=0.4)                      # 見つからない作業が全部終わっていても、線を下回る
     assert _verdict(real)[0] == "満たさない"
 
 
 def test_同じ名前の終わった作業を前に足しても_元の作業を終えたことにならない(one):
     edit(one, C.PLAN, lambda p: p["wbs"]["items"].insert(0, _task("要件 1", end="2027-03-19")))
-    assert PV.progress(one, D("2027-04-02")) == 0.0 and PV.outside(one) == (1, 1, 0)
+    assert PV.progress(one, D("2027-04-02")) == 0.0 and PV.outside(one, D("2027-04-02")) == (1, 1, 0)
     edit(one, C.PLAN, lambda p: p["wbs"]["items"].__setitem__(0, _task("要件 1")))    # 終わりの日まで同じなら、終わっていない方とみなす
     assert PV.progress(one, D("2027-04-02")) == 0.0
 

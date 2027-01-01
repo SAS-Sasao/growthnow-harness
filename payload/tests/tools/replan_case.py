@@ -5,6 +5,7 @@
 """
 import contextlib
 import datetime as dt
+import itertools
 import pathlib
 import shutil
 
@@ -66,21 +67,35 @@ def write(root, rel, data):
     p.write_text(yaml.safe_dump(data, allow_unicode=True, sort_keys=False), encoding="utf-8")
 
 
+_NEW = itertools.count(1)
+
+
+def put(root, plan):
+    """PJ 計画を書く。uid の無い行と、写して重なった 2 つ目からの行には、新しい印を振る（人が足した行に、道具が印を振った後の形）。"""
+    for kind, rows in (("w", (plan.get("wbs") or {}).get("items") or []), ("p", (plan.get("master_schedule") or {}).get("phases") or [])):
+        seen = set()
+        for x in rows:
+            if not x.get("uid") or x["uid"] in seen:
+                x["uid"] = f"{kind}-new{next(_NEW)}"
+            seen.add(x["uid"])
+    write(root, PLAN, plan)
+
+
 def _plan(v2: bool) -> dict:
     stones = [("契約", "2027-03-05"), ("要件の承認", "2027-05-28"), ("設計の承認", "2027-09-17" if v2 else "2027-08-27"),
               ("実装の終わり", "2027-11-12" if v2 else "2027-10-29"), ("受入の承認", "2027-12-20"), ("稼働", "2028-01-11")]
     build = {"3": ("2027-06-01", stones[2][1]), "5": ("2027-07-05", stones[3][1])}
-    items = [{"phase": "2", "area": "共通", "scope": "共通", "task": "要件定義", "deliverable": f"要件 {i}", "by": "PM", "steps": [],
+    items = [{"uid": f"w-req{i}", "phase": "2", "area": "共通", "scope": "共通", "task": "要件定義", "deliverable": f"要件 {i}", "by": "PM", "steps": [],
               "start": s, "end": e, "status": "完了" if v2 else "未着手", **({"actual_start": s, "actual_end": e} if v2 else {})}
              for i, (s, e) in enumerate([("2027-03-08", "2027-04-02"), ("2027-04-05", "2027-05-28")], 1)]
-    items += [{"phase": n, "area": "アプリ", "scope": "共通", "task": NAMES[n], "deliverable": NAMES[n], "by": "PM", "steps": [],
+    items += [{"uid": f"w-all{n}", "phase": n, "area": "アプリ", "scope": "共通", "task": NAMES[n], "deliverable": NAMES[n], "by": "PM", "steps": [],
                "start": s, "end": e, "status": "未着手"} for n, (s, e) in build.items()]
     return {
         "meta": {"title": "PJ 計画"},
         "milestones": [{"name": n, "date": d} for n, d in stones],
-        "master_schedule": {"phases": [{"id": "PH-2", "name": "要件定義", "start": "2027-03", "end": "2027-05", "wbs": ["2"], "gate": "req/v1"},
-                                       {"id": "PH-3", "name": "設計", "start": "2027-06", "end": "2027-08", "wbs": ["3"]},
-                                       {"id": "PH-5", "name": "実装", "start": "2027-07", "end": "2027-10", "wbs": ["5"]}]},
+        "master_schedule": {"phases": [{"uid": "p-2", "id": "PH-2", "name": "要件定義", "start": "2027-03", "end": "2027-05", "wbs": ["2"], "gate": "req/v1"},
+                                       {"uid": "p-3", "id": "PH-3", "name": "設計", "start": "2027-06", "end": "2027-08", "wbs": ["3"]},
+                                       {"uid": "p-5", "id": "PH-5", "name": "実装", "start": "2027-07", "end": "2027-10", "wbs": ["5"]}]},
         "staffing": [{"team": "実装（いちばん多い月）", "count": 17 if v2 else 14, "side": "開発側"}],
         "meetings": [{"name": "ステアリング会議", "frequency": "月 1 回"}, {"name": "発注元の分科会", "frequency": "月 2 回"}],
         "schedule": [{"wbs": k, "task": n, "start": "2027-03-08", "end": "2027-05-28"} for k, n in NAMES.items()],
@@ -157,8 +172,8 @@ def origins(root: pathlib.Path, rid: str, value) -> None:
 
 
 def mark_in(root: pathlib.Path, version: int, phase: str, name: str, step: str = "") -> str:
-    """計画の版の写しにある、作業の印。name は成果物の名前。"""
-    return next(k for k, v in PV.copy_of(root, version)["works"].items() if v[2] == phase and v[4][3] == name and step in v[4][4])
+    """計画の版の写しにある、作業の印（step を書けば、その手順の印）。name は成果物の名前。"""
+    return next(k for k, v in PV.copy_of(root, version)["works"].items() if v[1] == phase and v[2][3] == name) + (f"#{step}" if step else "")
 
 
 ASKS = [{"ask": "増えた画面と機能を、稼働の日までに作るか", "proposal": "作る。人を 3 名足し、稼働の日は変えない",
@@ -190,7 +205,7 @@ def second(root: pathlib.Path) -> pathlib.Path:
 def _sample_works(v2: bool) -> list[dict]:
     """見本の作業: 設計 29 件（うち 3 件をやめ、26 件を延ばす）と、実装 12 件（どれも延ばし、終わりは区切り「実装の終わり」より 1 週間後）。"""
     def rows(n, count, start, before, after):
-        return [{"phase": n, "area": "アプリ", "scope": "共通", "task": NAMES[n], "deliverable": f"{'帳票' if n == '3' and i > 26 else '画面'} {i:02d}", "by": "PM", "steps": [],
+        return [{"uid": f"w-{n}-{i:02d}", "phase": n, "area": "アプリ", "scope": "共通", "task": NAMES[n], "deliverable": f"{'帳票' if n == '3' and i > 26 else '画面'} {i:02d}", "by": "PM", "steps": [],
                  "start": start, "end": after if v2 else before, "status": "未着手"} for i in range(1, count + 1)]
     return rows("3", 26 if v2 else 29, "2027-06-01", "2027-08-27", "2027-09-17") + rows("5", 12, "2027-07-05", "2027-10-29", "2027-11-19")
 

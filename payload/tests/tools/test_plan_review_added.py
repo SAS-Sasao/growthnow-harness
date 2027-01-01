@@ -65,7 +65,7 @@ def test_足した作業は_名前によらず差に件数が出て_理由が無
 def test_足した作業の理由が無ければ_写しを取り直した案も承認できない(one, capsys):
     """案を起こした後に作業を足して写しを取り直すと、理由を書く行はまだ無い。"""
     assert version(one, "2027-06-04")[0] == 0
-    C.human(one, "2", approved_vendor_by="", approved_vendor_on="", approved_client_by="", approved_client_on="", based_on="", copy_sha="")
+    C.human(one, "2", approved_vendor_by="", approved_vendor_on="", approved_client_by="", approved_client_on="", based_on="", copy_sha="", added_sha="")
     rest(one, "棚卸の積み増し", task="作成")
     assert PV.propose(one, rid="2", today=DAY) == 0
     C.origins(one, "2", "新しい作業")
@@ -177,7 +177,7 @@ def test_持ち越しの残りの行は_人が書いた欄を残し_件数を今
 def test_残りを_2_本に分けて送っても_元の_1_件の延びとして_遅い方から数える(twin):
     send(twin, f"{CODE}（残り）", end="2027-11-12")
     send(twin, f"{CODE}（続き）", end="2027-11-05")
-    _from(twin, [C.mark_in(twin, 1, "実装", CODE, "単体テスト")])
+    _from(twin, [C.mark_in(twin, 1, "実装", CODE)])
     assert rows_of(twin, "2")["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 10 営業日"]
 
 
@@ -211,7 +211,7 @@ def _split(p):
 def _join(p):
     ms = p["master_schedule"]["phases"]
     ms.pop(2)
-    ms[1].update(name="設計と実装", end="2027-10", wbs=["3", "5"])
+    ms[1].update(uid="", name="設計と実装", end="2027-10", wbs=["3", "5"])
 
 
 def _drop_phase(p):

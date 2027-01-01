@@ -56,7 +56,7 @@ def review(version, added=None, approved=True):
 
 
 # ---------------------------------------------------------------- 道具に答えさせる
-@pytest.fixture(scope="module")
+@pytest.fixture
 def ask(tmp_path_factory):
     """(見直しの記録, 写し, 今の計画, 日, フェーズ) → (条件「作業」, 条件「予定と実績」, 持ち越しの行)。原本を読む所だけを、作った計画に替える。記録が None なら、見直しを始めていない案件。"""
     roots = {k: tmp_path_factory.mktemp("started" if k else "not") for k in (True, False)}

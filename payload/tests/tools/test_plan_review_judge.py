@@ -23,7 +23,7 @@ ANY = "＊"
 DUE = {"ある": "2027-05-28", "未定": "未定", "空": ""}
 TODAY = {"過ぎた": "2027-06-04", "前": "2027-05-20"}             # 終わりの日から 5 営業日後（線の内）と、終わりの日の前
 DONE = {"前": "2027-05-14", "後": "2027-06-02", "先": "2027-07-30", "無し": ""}
-ALIVE = ("同じ", "結んだ", "移った")
+ALIVE = ("同じ", "名前を直した", "移った")
 OPEN = ("途中", "取りやめ")
 NO_DATE = ("未定", "空")
 
@@ -75,7 +75,7 @@ def possible(was, now, state, done, date, today):
     return now not in ("消えた", "外した") or (state, done, date) == ("完了", "前", "ある")   # 無い物には、状況も日も無い
 
 
-CASES = [x for x in itertools.product((*DUE, "無い"), ("同じ", "作業の名前だけ違う", "成果物の名前が違う", "結んだ", "移った", "消えた", "外した"),
+CASES = [x for x in itertools.product((*DUE, "無い"), ("同じ", "名前を直した", "印が違う", "移った", "消えた", "外した"),
                                       ("完了", *OPEN), DONE, DUE, TODAY) if possible(*x)]
 
 
@@ -114,7 +114,7 @@ def bases(tmp_path_factory):
         whole = C.read(root, C.PLAN)
         edit(root, C.PLAN, change)
         C.approve_first(root)
-        C.write(root, C.PLAN, whole)
+        C.put(root, whole)
         approve_change(root)
         clean(root)
         if (what, was) == ("作業", "無い"):
@@ -129,7 +129,7 @@ def mark(rows, name):
 
 def put(bases, was, change, what="作業"):
     root, plan, record = bases[what, was]
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     C.write(root, PV.FILE, record)
     edit(root, C.PLAN, change)
     return root
@@ -150,31 +150,29 @@ def test_作業の分けは_軸のどの組でも決まりの表のとおり(bas
         def change(p):
             row = p["wbs"]["items"][1]
             row.update(status=state, actual_start="", actual_end=DONE[done], end=DUE[date])
-            if now in ("成果物の名前が違う", "結んだ"):
-                row["deliverable"] = "要件の決め 2"
-            elif now == "作業の名前だけ違う":
-                row["task"] = "要件をまとめる"
+            if now == "名前を直した":
+                row.update(deliverable="要件の決め 2", task="要件をまとめる", scope="別の範囲")
+            elif now == "印が違う":
+                row["uid"] = ""
             elif now == "移った":
                 row["phase"] = "3"
             elif now in ("消えた", "外した"):
                 p["wbs"]["items"].pop(1)
         root = put(bases, was, change)
-        if now == "結んだ":
-            rows = PV.judge(root, today)
-            assert PV.link(root, {mark([r for r in rows if r["approved"]], "要件 2"): [mark([r for r in rows if not r["approved"]], "要件の決め 2")]}, "PM", "2027-05-10") == 0
-        elif now == "外した":
+        if now == "外した":
             assert PV.drop(root, [mark(PV.judge(root, today), "要件 2")], "ステアリング会議", "2027-05-10", change="CR-001") == 0
         rows = PV.judge(root, today)
         mine = [r for r in rows if r["what"] == "作業" and r["name"].startswith("要件") and not r["name"].startswith("要件 1")]
-        # 名前の違いを、決まりの言い方に直す: 成果物が同じで日付まで同じなら同じ作業、ほかは見つからない
-        how = {"作業の名前だけ違う": "同じ" if date == "ある" == was else "消えた", "成果物の名前が違う": "消えた"}.get(now, now)
+        how = {"印が違う": "消えた"}.get(now, now)                                # 名前も日も同じでも、印が違えば別の作業
         kind = want(WORKS, was, how, state, done, date, when)
         got = [r["kind"] for r in mine if was == "無い" or r["approved"]]
         assert got == [kind], case
         assert len(mine) == (2 if how == "消えた" != now else 1), case                # 見つからない作業と、足した作業の両方を数える
         assert len(rows) == 4 + len(C.read(root, C.PLAN)["milestones"]) + (how == "消えた" != now), case   # 和集合の件数と同じ
         first, second = (results(root, today)[k][0] for k in ("予定と実績", "WBS"))
-        if kind in RESULT:
+        if (kind, now) == (AHEAD, "移った"):                                       # ほかのフェーズへ移した物は、終わるまで前のフェーズに残る
+            assert (first, second) == (UNKNOWN, UNMET), case
+        elif kind in RESULT:
             assert (first, second) == RESULT[kind], case
         elif kind == ADDED:
             assert (first, second) == (MET, MET if state == "完了" and done != "先" else UNMET), case
@@ -186,23 +184,21 @@ def test_作業の分けは_軸のどの組でも決まりの表のとおり(bas
 
 @pytest.mark.parametrize("was", (*DUE, "無い"))
 def test_区切りの分けも_作業と同じ表で決まる(bases, was):
-    for now, done, date, when in itertools.product(("同じ", "名前が違う", "結んだ", "消えた", "外した"), DONE, DUE, TODAY):
-        if not possible(was, {"名前が違う": "結んだ"}.get(now, now), "完了", done, date, when):
+    for now, done, date, when in itertools.product(("同じ", "名前が違う", "消えた", "外した"), DONE, DUE, TODAY):
+        if not possible(was, {"名前が違う": "同じ"}.get(now, now), "完了", done, date, when):
             continue
         today = D(TODAY[when])
 
         def change(p):
             m = p["milestones"][1]
             m.update(actual=DONE[done], date=DUE[date])
-            if now in ("名前が違う", "結んだ"):
+            if now == "名前が違う":
                 m["name"] = "要件の完了"
             elif now in ("消えた", "外した"):
                 p["milestones"].pop(1)
         root = put(bases, was, change, "区切り")
         rows = PV.judge(root, today)
-        if now == "結んだ":
-            assert PV.link(root, {mark(rows, "要件の承認"): [mark(rows, "要件の完了")]}, "PM", "2027-05-10") == 0
-        elif now == "外した":
+        if now == "外した":
             assert PV.drop(root, [mark(rows, "要件の承認")], "ステアリング会議", "2027-05-10", change="CR-001") == 0
         kind = want(STONES, was, "消えた" if now == "名前が違う" else now, done, date, when)
         got = [r["kind"] for r in PV.judge(root, today) if r["what"] == "区切り" and r["name"] in ("要件の承認", "要件の完了") and (was == "無い" or r["approved"])]
@@ -271,7 +267,7 @@ def test_比べる作業が無ければ_満たすとは出さない(tmp_path):
     edit(root, C.PLAN, lambda p: p["wbs"].update(items=[]))
     C.approve_first(root)
     for done in (False, True):
-        C.write(root, C.PLAN, whole)
+        C.put(root, whole)
         if done:
             clean(root)
         else:
@@ -352,7 +348,7 @@ def test_フェーズの名前を変えて作業を移しても_作業の条件�
     assert got["WBS"][0] == UNMET and "ほかのフェーズへ移した 1 件" in got["WBS"][1]
 
 
-def test_段を切り直して_元の名前が残っても_新しいフェーズへ移った作業だけで満たさないとはしない(tmp_path):
+def test_段を切り直して新しいフェーズへ移した作業も_終わるまで元のフェーズを満たさない(tmp_path):
     root = C.make(tmp_path, approved=False)
     first = {"phase": "3", "area": "アプリ", "scope": "共通", "task": "基本", "deliverable": "基本", "by": "PM", "steps": [], "start": "2027-06-01", "end": "2027-06-30", "status": "未着手"}
     edit(root, C.PLAN, lambda p: p["wbs"]["items"].insert(2, first))
@@ -366,7 +362,7 @@ def test_段を切り直して_元の名前が残っても_新しいフェーズ
     edit(root, C.PLAN, cut)
     plan = C.read(root, C.PLAN)
     r, why = PC.assess(root, plan, plan["master_schedule"]["phases"][1], today=D("2027-07-05"))["results"]["WBS"]
-    assert r == UNKNOWN and "1 件" in why                           # 段の切り直しか先送りかは、道具では言い切れない
+    assert r == UNMET and "ほかのフェーズへ移した 1 件" in why       # 段の切り直しでも先送りでも、元のフェーズを通った作業である
 
 
 def test_別のフェーズへ移して終わった作業は_終わっていないと数えない(bases):

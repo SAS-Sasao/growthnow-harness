@@ -179,7 +179,7 @@ def root(tmp_path):
     plan = C.read(r, C.PLAN)
     for x in plan["wbs"]["items"][:2]:
         x.update(status="完了", actual_start=x["start"], actual_end=x["end"])
-    C.write(r, C.PLAN, plan)
+    C.put(r, plan)
     PC.init(r, False)
     return r
 
@@ -217,7 +217,7 @@ def test_計画の見直しを始めていなければ_見ていないことを�
     assert of(report(root), "WBS") == ("満たす", "0 件", f"要件定義の作業 2 件が完了。{said}")
     plan = C.read(root, C.PLAN)
     plan["wbs"]["items"][1].update(status="進行中", actual_end="")
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     r = report(root)
     assert of(r, "WBS") == ("満たさない", "1 件", f"要件定義の作業 2 件のうち 1 件が残る。{said}") and "作業 1 件" in r["carried"][0]["text"]
 
@@ -252,7 +252,7 @@ def test_区切りの予定は承認した計画から取り_実績の無い区�
     assert [(x["item"], x["plan"], x["actual"], x["late"]) for x in r["schedule"]] == [("要件の承認", "2027-05-28", "未確認", "")]
     plan = C.read(root, C.PLAN)
     plan["milestones"][1].update(date="2027-06-02", actual="2027-06-02")
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     r = report(root)
     assert [(x["plan"], x["actual"], x["late"]) for x in r["schedule"]] == [("2027-05-28", "2027-06-02", 3)]
 
@@ -393,7 +393,7 @@ def test_レビューする成果物の無いフェーズの報告は_対象外�
 def test_同じ名前の区切りは_それぞれの予定と実績を出す(root):
     plan = C.read(root, C.PLAN)
     plan["milestones"] += [{"name": "中間報告", "date": "2027-04-09", "actual": "2027-04-12"}, {"name": "中間報告", "date": "2027-05-14", "actual": "2027-05-14"}]
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     PV.propose(root, trigger="範囲か体制の変化", reason="報告を足した", today=dt.date(2027, 3, 8))
     C.human(root, "2", contract_change="不要")
     for side in ("受託側", "発注元"):
@@ -435,7 +435,7 @@ def test_進み具合の比が理由で満たさないときは_残りに比を�
     plan = C.read(root, C.PLAN)
     plan["wbs"]["items"][0].update(status="未着手", actual_start="", actual_end="")
     plan["wbs"]["items"].append({**plan["wbs"]["items"][1], "deliverable": "足した要件", "start": "2027-03-08", "end": "2027-03-19"})
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     r, left, why = of(report(root, today=dt.date(2027, 4, 2)), "予定と実績")
     assert (r, left) == ("満たさない", "比 0.00") and why.startswith("終わるはずの作業のうち終わった割合が 0.00 で、計画を見直す線の 0.80 を下回った")
     r, left, why = of(report(root, today=dt.date(2027, 6, 25)), "予定と実績")
@@ -444,8 +444,8 @@ def test_進み具合の比が理由で満たさないときは_残りに比を�
 
 def test_作業が見つからず進み具合を確かめられないときは_未確認と出す(root):
     plan = C.read(root, C.PLAN)
-    plan["wbs"]["items"][0].update(deliverable="名前を変えた要件")
-    C.write(root, C.PLAN, plan)
+    plan["wbs"]["items"][0].update(uid="", deliverable="書き直した要件")
+    C.put(root, plan)
     assert of(report(root, today=dt.date(2027, 5, 28)), "予定と実績") == ("未確認", "—", "承認した計画の作業 1 件（要件定義）が、今の計画に無い。終わったかは確かめられない")
 
 
@@ -474,7 +474,7 @@ def test_語の止めの案内は_2_か所で同じ(root, tmp_path, capsys):
 def test_予定より早く終わった区切りは_早い日数を出す(root, tmp_path):
     plan = C.read(root, C.PLAN)
     plan["milestones"][1]["actual"] = "2027-05-25"
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     r = report(root)
     assert r["schedule"][0]["late"] == -3
     assert "|日程 1|要件の承認|2027-05-28|2027-05-25|3 営業日早い" in lines(sheet(build(tmp_path, r)[0]))
@@ -571,5 +571,5 @@ def test_報告を書くと_台帳の完了の条件も同じ結果になる(roo
 def test_今の計画に無い区切りも_予定と実績に残す(root):
     plan = C.read(root, C.PLAN)
     plan["milestones"][1]["name"] = "要件の完了"
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     assert ("要件の承認", "2027-05-28", "未確認") in [(x["item"], x["plan"], x["actual"]) for x in report(root)["schedule"]]

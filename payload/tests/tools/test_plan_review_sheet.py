@@ -197,7 +197,7 @@ def test_承認が進むと_人と日と締結日が入り_前の版の差も残
     assert "後: 第 2 版（2027-06-04 に承認・2027-06-11 に締結）" in got[2]   # 承認の日は、一覧と承認の欄と同じ日にする
     plan = C.read(root, C.PLAN)
     plan["milestones"][-1]["date"] = "2028-01-18"
-    C.write(root, C.PLAN, plan)
+    C.put(root, plan)
     PV.propose(root, trigger="変更", changes=["CR-002"], reason="稼働の日を 1 週間後ろへずらす", today=C.dt.date(2027, 9, 1))
     wb = build(root, tmp_path)
     assert wb.sheetnames[2:4] == ["2.第 2 版の差", "3.第 3 版の差"]

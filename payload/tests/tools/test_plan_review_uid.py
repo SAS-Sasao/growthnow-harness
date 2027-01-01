@@ -78,7 +78,7 @@ def test_10_H1_段を足して番号を振り直しても_残りは元のフェ�
         return p
     case.edit = renumber
     for _ in range(2):                                                     # 新しい版を承認しても、同じ
-        assert [case.works(i) for i in range(4)] == [DONE, DONE, LEFT, DONE]       # 要件定義・方式設計・設計・実装
+        assert [case.works(i) for i in range(4)] == [DONE, (UNKNOWN, 0), LEFT, DONE]   # 要件定義・方式設計（作業がまだ無い）・設計・実装
         case.version()
 
 
@@ -111,7 +111,7 @@ def test_10_H2_終わった行を消し_同じ名前の残りを足しても_移
     case.put("w-b", 3)
     case.version(("w-b", ["PH-3"]))
     assert any("w-a" in x for x in case.stops())                            # 消した行の記録が無い
-    assert case.all() == [DONE, (UNKNOWN, 0), LEFT]
+    assert case.all() == [DONE, MAYBE, LEFT]
     case.dropped = [{"version": 1, "works": ["w-a"], "by": "会議", "on": DAY.isoformat(), "change": "CR-001"}]
     assert case.stops() == [] and case.all() == [DONE, DONE, LEFT]
 
@@ -225,7 +225,7 @@ def test_終わっていない手順を行から消すと_未確認になり_外
     assert c.works(1) == LEFT
     _steps(x, ("作成", True))
     for _ in range(3):                                                     # 版を承認しても、消えた手順は忘れない
-        assert c.works(1) == (UNKNOWN, 0)
+        assert c.works(1) == MAYBE
         works = ask(c.reviews, c.copies, c.plan(), DAY, 1)[0]
         assert "棚卸の画面" in works[2] and "レビュー" in works[2]           # どの行の、どの手順か
         c.version()

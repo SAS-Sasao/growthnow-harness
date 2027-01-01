@@ -187,7 +187,7 @@ class Walk:
             if bad or now not in waiting and cell != "P":
                 trials.append(("別の文にする", bad, {cell: WRONG}))
             if want[cell] is not None and there and not (bad and None in due) and (bad or now not in waiting and cell != "P"):
-                out = bad or any(k["lines"].get(cell, ("", ""))[1] is None and (k["fate"] == "承認" or k["lines"][cell][0] in (now, s.first.get(now))) for k in dead)
+                out = bad or any(k["lines"].get(cell, ("", ""))[1] is None and (k["fate"] == "承認" and k["id"] not in s.frozen or k["lines"][cell][0] in (now, s.first.get(now))) for k in dead)
                 trials.append(("文を消す", out, {cell: None}))
             top = next((k for k in reversed(s.effective()) if cell in k["lines"]), None)
             if top and top["id"] and now == want[cell] and top["lines"][cell][0] not in (None, now, *want.values(), *due):

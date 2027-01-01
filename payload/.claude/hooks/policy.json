@@ -21,8 +21,10 @@
     ]
   },
   "test_config": {
-    "implementer": ["conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml"],
-    "test-writer": ["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml"]
+    "implementer": ["conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml",
+                    "vitest.config.*", "vitest.workspace.*", "jest.config.*"],
+    "test-writer": ["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml",
+                    "vitest.config.*", "vitest.workspace.*", "jest.config.*"]
   },
   "dependencies": {
     "paths": [
@@ -214,7 +216,10 @@
       "src/*/package-lock.json",
       ".npmrc",
       "src/.npmrc",
-      "src/*/.npmrc"
+      "src/*/.npmrc",
+      "src/*/vitest.config.*",
+      "src/*/vitest.workspace.*",
+      "src/*/jest.config.*"
     ],
     "poc-builder": [
       "poc/*"

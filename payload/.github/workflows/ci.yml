@@ -145,21 +145,7 @@ jobs:
           npm run typecheck
           npm run build
       - name: 画面の単体の試験
-        run: |
-          set -euo pipefail
-          tests=$(python3 tools/test_lock.py web-tests)
-          if [ -z "$tests" ]; then
-            echo "画面の単体の試験（src/web の *.test.*・*.spec.*）はまだ無い。回していない" | tee -a "${GITHUB_STEP_SUMMARY:-/dev/null}"
-            exit 0
-          fi
-          echo "$tests"
-          if [ ! -f src/web/package.json ]; then echo "::error title=画面の単体の試験::試験があるのに src/web/package.json が無い"; exit 1; fi
-          cd src/web
-          if ! python3 -c 'import json, sys; sys.exit(not json.load(open("package.json")).get("scripts", {}).get("test"))'; then
-            echo "::error title=画面の単体の試験::試験があるのに、走らせ方（package.json の scripts の test）が無い。env-engineer が足す"
-            exit 1
-          fi
-          npm test
+        run: python3 tools/web_tests.py   # 通った後に、写しの試験を落として、全部のファイルが本当に走ったかも見る
 
   test:
     needs: [plan, tools, app, web]

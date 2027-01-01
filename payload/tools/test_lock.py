@@ -5,7 +5,6 @@
   uv run python tools/test_lock.py unlock --feature <名前>   # 仕様の改訂のとき。新しい凍結の版で specs/ が変わっていれば解く
   uv run python tools/test_lock.py check [--require-all]     # 一覧とファイルの食い違い（--require-all は確定していないテストも）
   uv run python tools/test_lock.py check --base <ref>        # <ref> の一覧から、消えた・指紋が変わった分が無いか（PR の CI）
-  python3 tools/test_lock.py web-tests                       # 画面の単体の試験のファイルを 1 行ずつ（PR の CI が、あるかを見る）
 
 一覧は docs/00-project/test-locks/{feature}.json（Git に残すので、Actions の新しい checkout でも効く。
 docs/00-project/runs/ は案件リードが記録の枝にだけ送るので、その下に置かない）。
@@ -37,22 +36,30 @@ WEB = "src/web"
 WEB_TESTS = ("src/web/*.test.[jt]s", "src/web/*.test.[jt]sx", "src/web/*.test.[cm][jt]s",
              "src/web/*.spec.[jt]s", "src/web/*.spec.[jt]sx", "src/web/*.spec.[cm][jt]s",
              "src/web/__tests__/*", "src/web/*/__tests__/*", "src/web/*.snap")          # .snap は道具が書く期待値の写し
-WEB_SKIP = ("node_modules", "dist", "coverage")      # 取り寄せた物と作った物
+WEB_MADE = ("dist", "coverage")                  # 作った物の置き場。src/web の直下だけ（画面の名前と重なるので、深い所の同じ名前は試験として数える）
+WEB_LOOSE = "node_modules"                       # 取り寄せた物。どの深さでも数えない
 SYNCED = ("tests/conftest.py",)                  # 一覧に載るファイルのうち、汎用版の同期が書き換えるもの
 
 
 def is_web_test(rel: str) -> bool:
     """画面の単体の試験か（期待値の写しと、__tests__ の下の補助のファイルも含む）。"""
-    return any(fnmatch.fnmatchcase(rel, g) for g in WEB_TESTS) and not set(WEB_SKIP) & set(rel.split("/"))
+    parts = rel.split("/")
+    return any(fnmatch.fnmatchcase(rel, g) for g in WEB_TESTS) and WEB_LOOSE not in parts and parts[2] not in WEB_MADE
+
+
+def web_files(root: pathlib.Path) -> list[str]:
+    """src/web の下のファイル（取り寄せた物・作った物・隠しフォルダは除く）。"""
+    out = []
+    for at, dirs, names in os.walk(root / WEB):
+        top = pathlib.Path(at) == root / WEB
+        dirs[:] = [d for d in dirs if d != WEB_LOOSE and not d.startswith(".") and not (top and d in WEB_MADE)]      # node_modules は数万件ある
+        out += [(pathlib.Path(at) / n).relative_to(root).as_posix() for n in names]
+    return sorted(out)
 
 
 def web_tests(root: pathlib.Path) -> list[str]:
     """src/web の下の画面の単体の試験のファイル。"""
-    out = []
-    for at, dirs, names in os.walk(root / WEB):
-        dirs[:] = [d for d in dirs if d not in WEB_SKIP and not d.startswith(".")]      # node_modules には入らない（数万件ある）
-        out += [(pathlib.Path(at) / n).relative_to(root).as_posix() for n in names]
-    return sorted(f for f in out if is_web_test(f))
+    return [f for f in web_files(root) if is_web_test(f)]
 
 
 def contract_files(root: pathlib.Path) -> list[str]:
@@ -286,15 +293,12 @@ def rehash(root: pathlib.Path, before: dict[str, str]) -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[1])
-    ap.add_argument("command", choices=["lock", "unlock", "check", "web-tests"])
+    ap.add_argument("command", choices=["lock", "unlock", "check"])
     ap.add_argument("--feature")
     ap.add_argument("--require-all", action="store_true", help="check で、確定していない契約のテストもエラーにする")
     ap.add_argument("--base", help="check で、この ref の一覧から消えた・指紋が変わった分も見る")
     a = ap.parse_args()
     root = a.root.resolve()
-    if a.command == "web-tests":
-        print("".join(f + "\n" for f in web_tests(root) if not f.endswith(".snap")), end="")
-        return 0
     if a.command != "check":
         if not a.feature:
             ap.error(f"{a.command} には --feature が要る")

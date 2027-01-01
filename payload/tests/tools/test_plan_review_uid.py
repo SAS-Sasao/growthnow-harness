@@ -559,6 +559,19 @@ def test_無くしたフェーズは_理由が要り_そこを通った終わっ
     assert c.stops() == [] and c.works(0) == DONE
 
 
+@pytest.mark.parametrize("value", [["p-2"], ["PH-2"]], ids=["フェーズの印", "番号"])
+def test_元をフェーズで書いた行は_分けた後にどちらの段へ入れても_全部の行き先に残る(case, value):
+    """どちらの段の残りかは、フェーズで書いた元からは決まらない。"""
+    x = case.put("w-b", 2, made="設計の残り")
+    case.version(("w-b", value))
+    case.split()
+    case.goes("p-2", ["p-a", "p-b"])
+    x["phase"] = "9"
+    done = case.put("w-c", 1, made="基本設計書", done=True)
+    case.version(("w-c", NEW))
+    assert done["status"] == "完了" and case.stops() == [] and case.works(1) == case.works(2) == LEFT
+
+
 # ---------------------------------------------------------------- 11-H2 手順は名前だけで見分ける
 def test_11_H2_終わっていない手順を_日が同じ別の手順に替えても_満たすと出さない(ask):   # noqa: F811
     c = Case(ask)
@@ -569,8 +582,9 @@ def test_11_H2_終わっていない手順を_日が同じ別の手順に替え�
     assert c.works(1)[0] == UNKNOWN
     c.version()
     assert any("発注元のレビュー" in m for m in c.stops()) and c.works(1)[0] == UNKNOWN
+    before = c.works(1)
     c.swaps("発注元のレビュー", "無くした", "w-a")                                # 承認した変更の番号が無い
-    assert c.stops() and c.works(1)[0] == UNKNOWN
+    assert c.stops() and c.works(1) == before and before[0] == UNKNOWN and not PV._drops(c.ask.root)[0]
     c.more["renamed_steps"][0]["change"] = "CR-001"
     assert c.stops() == [] and c.works(1) == DONE
 

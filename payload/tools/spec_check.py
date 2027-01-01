@@ -232,6 +232,7 @@ CATALOG = "docs/documents.yaml"
 CANDIDATES = "docs/01-requirements/shared/candidates/"
 QUOTE_RE = re.compile(r"「[^「」]*」")
 # 設計の側で、要件の ID を引き継いで広げるファイル（新しい ID だけを定義として数える）
+NOT_RENDERED = {"build-definition.yaml"}   # どの文書の元でもない原本（道具が読む定義。tools/stacks）。meta を求めない
 EXTENDS = {"functions.yaml", "tech-stack.yaml", "architecture.yaml"}
 DONE_INQ = {"回答済", "反映済", "仮置き"}   # 比べる前に naming.sumi で前の「済み」をそろえる
 
@@ -1418,6 +1419,8 @@ def check_meta(repo: Repo, rep: Report):
             rep.warn("M3", rel, f"{name} は目録（{CATALOG}）の layout に無いファイル")
         elif str(pathlib.PurePosixPath(rel).parent) != exp:
             rep.warn("M3", rel, f"置き場所が目録と違う（{exp}/ に置く）")
+        if name in NOT_RENDERED:
+            continue
         meta = doc.get("meta") if isinstance(doc, dict) else None
         if not isinstance(meta, dict):
             rep.warn("M1", rel, "meta（どの文書の元か）が無い")

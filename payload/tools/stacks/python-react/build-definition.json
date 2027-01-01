@@ -1,0 +1,113 @@
+{
+ "from": "21f020d137082ce4f3b766a527e81f520283843a26a5fd12002a222083c5e973",
+ "schema": 1,
+ "components": [
+  {
+   "id": "python-api",
+   "roots": [
+    "src",
+    "tests",
+    "tests/steps"
+   ],
+   "files": {
+    "source": [
+     "src/**/*.py"
+    ],
+    "test": [
+     "tests/**",
+     "!tests/unit/internal/**",
+     "!**/.*"
+    ],
+    "internal": [
+     "tests/unit/internal/**"
+    ],
+    "control": [
+     "{conftest,__init__}.py",
+     "tests/{conftest,__init__}.py",
+     "{pytest.ini,.pytest.ini,pytest.toml,.pytest.toml,tox.ini,setup.cfg}"
+    ],
+    "depends": [
+     "{pyproject.toml,uv.lock,package.json,package-lock.json}",
+     "src/**/{pyproject.toml,uv.lock,package.json,package-lock.json}"
+    ],
+    "other": [
+     {
+      "glob": "{src,tests}/**/.gitkeep",
+      "reason": "空のフォルダを残すための目印"
+     }
+    ]
+   },
+   "env": {
+    "tools": [
+     {
+      "name": "node",
+      "version": "24"
+     }
+    ],
+    "services": "tools/stacks/python-react/services.compose.yaml"
+   },
+   "dependency_commands": [
+    "uv add",
+    "uv remove",
+    "uv lock",
+    "uv pip",
+    "pip install"
+   ],
+   "absent": {
+    "setup": "依存は今の手順（uv sync と npm ci）で入れる",
+    "build": "組み立てが要らない",
+    "test": "今の道具（tools/contract_tests.py と tools/red_check.py）が走らせ、例外の種類まで見て分ける",
+    "lint": "今の CI の段が見る",
+    "start": "今の compose.yaml が起こす",
+    "db_reset": "今の CI の「DB に表を作る」段が、まっさらな DB に作る",
+    "screens": "画面が無い"
+   }
+  },
+  {
+   "id": "react-web",
+   "roots": [
+    "src/web"
+   ],
+   "files": {
+    "source": [
+     "src/web/**/*.{ts,tsx,js,jsx,css,html,json,svg,png,jpg,jpeg,gif,webp,ico,woff,woff2}"
+    ],
+    "depends": [
+     "src/web/**/{pyproject.toml,uv.lock,package.json,package-lock.json}"
+    ],
+    "other": [
+     {
+      "glob": "src/web/**/.gitkeep",
+      "reason": "空のフォルダを残すための目印"
+     }
+    ]
+   },
+   "env": {
+    "tools": [
+     {
+      "name": "node",
+      "version": "24"
+     }
+    ]
+   },
+   "dependency_commands": [
+    "npm install",
+    "npm i",
+    "npm uninstall",
+    "npm update"
+   ],
+   "screens": {
+    "shared": "src/web/shared",
+    "internal": "src/web/internal",
+    "external": "src/web/portal"
+   },
+   "absent": {
+    "setup": "依存は今の手順（npm ci）で入れる",
+    "build": "今の CI の段が型の確かめと組み立てをする",
+    "test": "画面の単体の試験は、裏側の部品の試験（tests/unit）から動かす",
+    "lint": "今の CI の段が見る",
+    "start": "今の compose.yaml が起こす"
+   }
+  }
+ ]
+}

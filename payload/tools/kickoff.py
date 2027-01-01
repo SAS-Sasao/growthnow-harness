@@ -512,18 +512,31 @@ def name_findings(root: pathlib.Path, private=AUTO) -> list[tuple[str, str, str]
             out.append(("warn", "PK7.所属", f"KO.8 {who}: 所属（side）が無い。{SH_FILE} の items の {_join(it.get('id')) or who} の行に "
                                           f"side: 発注元 か side: 開発側 を書く（案: side: {org_layout.side_or_guess(it)}。部署と役割から推した。"
                                           "無いと体制図の左右に出ず、図の下の「所属が未記入」の枠に出る）"))
+    num = lambda it: n if isinstance(n := org_layout.count_of(it), int) else None   # noqa: E731
+    who = lambda it: _join(it.get("label")) or _join(it.get("role")) or _join(it.get("id"))   # noqa: E731
     by = {_join(it.get("id")): it for it in items}
-    for it in items:   # 内数の行（part_of）の元の行
-        of = _join(it.get("part_of"))
-        if not of:
+    for it in items:   # 内数の行（part_of）の元の行と、人数（count）
+        say = lambda bad, fix, it=it: out.append(("warn", "PK7", f"KO.8 {who(it)}: {bad}。{SH_FILE} の items の {_join(it.get('id')) or who(it)} の行の {fix}"))   # noqa: E731
+        if filled(it.get("count")) and num(it) is None:
+            say(f"人数（count）の「{_join(it['count'])}」が数字でない（体制図には文字のまま出て、人数の合計には 1 人と数える）", "count に、数字だけを書く")
+        elif has_name(it) and (num(it) or 0) > 1:
+            say(f"名前のある行に人数（count）が {num(it)} 人とある（体制図には名前の 1 人だけが出る）", "count を消し、残りの人数は別の行に書く")
+        if not filled(it.get("part_of")):
             continue
-        up, n, most = by.get(of), it.get("count"), (by.get(of) or {}).get("count")
-        bad = ("part_of に自分の ID を書いている" if of == _join(it.get("id")) else f"part_of の「{of}」が参画者の表に無い" if up is None else
+        of = _join(it.get("part_of"))
+        up, n, most = by.get(of), num(it), num(by.get(of) or {})
+        bad = ("part_of に ID を並びで書いている（元の行は 1 つだけ書ける。体制図では内数にならない）" if isinstance(it["part_of"], (list, dict)) else
+               "part_of に自分の ID を書いている" if of == _join(it.get("id")) else f"part_of の「{of}」が参画者の表に無い" if up is None else
                f"part_of の「{of}」も内数の行である（内数の内数は書けない）" if filled(up.get("part_of")) else
-               f"内数の {n} 人が、part_of の「{of}」の {most} 人より多い" if isinstance(n, int) and isinstance(most, int) and n > most else "")
+               f"part_of の「{of}」の行に人数（数字の count）が無く、内数の {n} 人が何人のうちかが読めない" if n is not None and most is None else
+               f"内数の {n} 人が、part_of の「{of}」の {most} 人より多い" if n is not None and n > most else "")
         if bad:
-            who = _join(it.get("label")) or _join(it.get("role")) or _join(it.get("id"))
-            out.append(("warn", "PK7", f"KO.8 {who}: {bad}。{SH_FILE} の items の {_join(it.get('id')) or who} の行の part_of に、この人数を含む行の ID を書く"))
+            say(bad, "part_of に、この人数を含む行の ID を 1 つだけ書く（元の行には人数を書く）")
+    for i, up in by.items():
+        mine = [num(it) if num(it) is not None else 1 for it in items if not isinstance(it.get("part_of"), (list, dict)) and _join(it.get("part_of")) == i and it is not up]
+        if len(mine) > 1 and num(up) is not None and sum(mine) > num(up) >= max(mine):
+            out.append(("warn", "PK7", f"KO.8 {who(up)}: part_of で「{i}」を指す {len(mine)} 行の人数の和が {sum(mine)} 人で、元の行の {num(up)} 人より多い。"
+                                       f"{SH_FILE} の items の count か part_of を直す"))
     if unmarked_names(st):
         priv, how = visibility(root) if private == AUTO else (private, "呼び出しの指定")
         if priv is False:

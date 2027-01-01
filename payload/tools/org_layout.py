@@ -95,9 +95,24 @@ def part_of(p: dict, people: list[dict]) -> str:
     return of if of and of != p.get("id") and any(x.get("id") == of for x in people) else ""
 
 
+def count_of(p: dict) -> int | str | None:
+    """人数（count）。数字だけの文字は数に読む。「約 80」のような文字は文字のまま返す（無ければ None）。"""
+    c = p.get("count")
+    if isinstance(c, int) and not isinstance(c, bool):
+        return c
+    s = str(c or "").strip() if not isinstance(c, bool) else ""
+    return int(s) if s.isdecimal() else s or None
+
+
+def count_text(p: dict, gap: str = " ") -> str:
+    """人数の出し方（「80 人」「約 80 人」）。人数が無ければ空。gap: 数と「人」の間。"""
+    n = count_of(p)
+    return "" if n is None else str(n) if str(n).endswith("人") else f"{n}{gap}人"
+
+
 def heads(people: list[dict]) -> int:
     """人数。count のある行はその数、無い行は 1 人。元の行も people にいる内数の行は、二重に数えない。"""
-    return sum(p["count"] if isinstance(p.get("count"), int) else 1 for p in people if not part_of(p, people)) or len(people)
+    return sum(n if isinstance(n, int) else 1 for p in people if not part_of(p, people) for n in [count_of(p)]) or len(people)
 
 
 def dept_of(p: dict) -> str:
@@ -294,15 +309,14 @@ def is_group_box(box: dict) -> bool:
 
 
 def _member_lines(box: dict, cap: int) -> list[tuple]:
-    """何人（何行）もいる担当の組の箱: だれが入るかを 1 行ずつ。名前が決まっていれば名前、まだなら役割と人数。
-    行を足した人数は出さない（別の行の内数の行があり、足すと二重になる）。cap を越える分は「ほか N 人」「ほか N 役割」。
-    残りが 1 つなら、「ほか 1」と同じ 1 行でそのまま出す。内数の行は、元の行のすぐ下に「うち」を付けて並べる。"""
+    """何人（何行）もいる担当の組の箱: だれが入るかを 1 行ずつ。全員の名前が決まっていれば名前、まだなら役割と人数、
+    混ざるときは行ごとに「役割 名前」か「役割 人数」。行を足した人数は出さない（別の行の内数の行があり、足すと二重になる）。
+    cap を越える分は「ほか N 人」「ほか N 役割」。残りが 1 つなら、「ほか 1」と同じ 1 行でそのまま出す。内数の行は、元の行のすぐ下に「うち」を付けて並べる。"""
     import kickoff
     ps, title = box["people"], box["title"]
-    named = [p for p in ps if kickoff.has_name(p)]
-    if named:
-        shown = named[:cap + (len(named) - cap == 1)]
-        rest = [p for p in ps if p["id"] not in {x["id"] for x in shown}]
+    if all(map(kickoff.has_name, ps)):
+        shown = ps[:cap + (len(ps) - cap == 1)]
+        rest = ps[len(shown):]
         more = heads(rest) - sum(bool(part_of(p, rest + [p])) for p in shown) if rest else 0   # 名前を出した内数の人は、残りの元の行の人数から引く
         return [("name", str(p["name"]).strip()) for p in shown] + ([("sub", f"ほか {more} 人")] if more > 0 else []) + [("sub", title)]
     order: list[dict] = []
@@ -316,10 +330,14 @@ def _member_lines(box: dict, cap: int) -> list[tuple]:
     for p in [p for p in ps if not part_of(p, ps)] + ps:   # 後ろの ps は、内数どうしが指し合う行も落とさないため
         put(p)
 
-    def line(p):
-        return ("うち" if part_of(p, ps) else "") + short_member(p) + (f" {p['count']}\u00a0人" if isinstance(p.get("count"), int) else "")
-    left = len(order) - cap
-    tail = [("last", (line(order[-1]), f"ほか {left} 役割"))] if left == 1 else [("sub", f"ほか {left} 役割")] if left > 1 else []
+    def line(p):   # 名字と名前・数と「人」の間は離さない空き
+        who = re.sub(r"\s+", "\u00a0", str(p["name"]).strip()) if kickoff.has_name(p) else count_text(p, "\u00a0")
+        return ("うち" if part_of(p, ps) else "") + short_member(p) + (f" {who}" if who else "")
+    rest = order[cap:]
+    roles = {short_member(p) for p in rest}   # 同じ役割の人が何行いても 1 つに数える
+    only = roles <= {short_member(p) for p in order[:cap]} and all(map(kickoff.has_name, rest))   # 残りが、もう出した役割の人だけ
+    more = f"ほか {len(rest)} 人" if only else f"ほか {len(roles)} 役割"
+    tail = [("last", (line(rest[0]), more))] if len(rest) == 1 else [("sub", more)] if rest else []
     return [("title", title)] + [("role", line(p)) for p in order[:cap]] + tail
 
 
@@ -331,7 +349,7 @@ def _box_lines(box: dict, mode: str, compact: bool, name_cap: int | None, where:
     ps, lv = box["people"], box["level"]
     named = [p for p in ps if kickoff.has_name(p)]
     name = lambda p: str(p.get("name")).strip()
-    counted = all(isinstance(p.get("count"), int) for p in ps)
+    counted = all(count_of(p) is not None for p in ps)
     if box.get("ext"):
         p = ps[0]
         dept = dept_of(p)
@@ -342,7 +360,7 @@ def _box_lines(box: dict, mode: str, compact: bool, name_cap: int | None, where:
             title = title.removesuffix("の会社")
         if compact:
             dept = ""
-        cnt = f"{p['count']} 人" if isinstance(p.get("count"), int) else ""
+        cnt = count_text(p)
         if named:
             return [("name", name(p))] + [("sub", v) for v in (title, dept, cnt) if v]
         return [("title", title)] + [("sub", v) for v in (dept, cnt or "名前は未確認") if v]
@@ -372,7 +390,7 @@ def org_detail_rows(chart: dict) -> list[list[str]]:
     rows = []
 
     def one(side, team, p):
-        who = str(p.get("name")).strip() if kickoff.has_name(p) else f"{p['count']} 人" if isinstance(p.get("count"), int) else "名前は未確認"
+        who = str(p.get("name")).strip() if kickoff.has_name(p) else count_text(p) or "名前は未確認"
         role = role_of(p)
         dept = dept_of(p)
         rows.append([side, team, who, dept or "—", role if role != dept else "—"])

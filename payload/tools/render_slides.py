@@ -4684,7 +4684,8 @@ def _org_fit(chart: dict, room: int):
         items = _org_items(view, mode, tall, compact, room - line_h, name_cap, line_cap)
         shown = "\n".join(ln["t"] for it in items if it.get("role") == "体制" for ln in it["text"])
         team_more = any(b.get("more") for _, levels in view["sides"] for b in levels[2])
-        hidden = any(str(p.get("name")).strip() not in shown for p in boxed if kickoff.has_name(p))
+        tight = re.sub(r"[^\S\n]+", "", shown)   # 役割と並べた名前は、離さない空きで書いてある
+        hidden = any(re.sub(r"\s+", "", str(p.get("name"))) not in tight for p in boxed if kickoff.has_name(p))
         no_dept = [p for p in boxed if org_layout.dept_of(p) and org_layout.dept_of(p) not in shown]
         dept_moved = compact or any(kickoff.has_name(p) for p in no_dept)
         said = [w for w, on in (("組", team_more), ("名前", hidden), ("役割", bool(re.search(r"ほか \d+ 役割", shown))), ("部署", dept_moved)) if on]

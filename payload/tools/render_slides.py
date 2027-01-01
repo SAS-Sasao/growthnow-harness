@@ -9016,7 +9016,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
                 for p in shp.text_frame.paragraphs:
                     for r in p.runs:
                         lo = DOC_MAP_MIN_PT if pos and is_doc_map_shape(shp.name) else CLOUD_MIN_PT if cloud and is_cloud_shape(shp.name) \
-                            else SYSTEM_FLOW_MIN_PT if sysflow and shp.name.startswith(("システム化業務フロー:", "手順:", "凡例:", "アイコン:")) else MIN_PT   # 位置づけの図・クラウドの構成図だけ下限が別（style.yaml の size.doc_map・cloud_overview）
+                            else SYSTEM_FLOW_MIN_PT if sysflow and shp.name.startswith(("システム化業務フロー:", "手順:", "開始:", "凡例:", "アイコン:")) else MIN_PT   # 位置づけの図・クラウドの構成図だけ下限が別（style.yaml の size.doc_map・cloud_overview）
                         if r.font.size is not None and r.font.size.pt < lo - 0.01:
                             out.append({"slide": n, "kind": f"{lo:g}pt 未満の字", "shape": shp.name, "pt": r.font.size.pt,
                                         **({"hint": DOC_MAP_HINT} if pos and is_doc_map_shape(shp.name) else {})})

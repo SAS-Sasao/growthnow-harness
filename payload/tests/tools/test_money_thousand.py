@@ -145,7 +145,7 @@ def test_PJ_計画書のスライドは_題も表も図も千円(tmp_path):
 
     cost = next(s for s in deck if s["title"].startswith("ランニング"))["tables"][0]
     assert cost[0][5:7] == ["月額（千円）", "年額（千円）"]
-    assert cost[1][3] == "90（千円）"                                    # 単価が全部 1,000 円の倍数の表は千円
+    assert cost[0][3] == "単価（千円）" and cost[1][3] == "90"            # 単価が全部 1,000 円の倍数の表は千円。単位は列名
     assert cost[1][5:7] == ["180", "2,160"]
 
     tco = next(s for s in deck if s["title"].startswith("総額"))
@@ -184,7 +184,8 @@ def test_PJ_計画書の_HTML_と_Word_の元の文と表も千円():
     lead = next(p[1] for p in parts if p[0] == "p")
     assert lead.startswith("開発の金額は 47,058（千円・税抜）である。")
     head, rows = next((p[1], p[2]) for p in parts if p[0] == "table")
-    assert head == ["工程", "金額（千円）", "金額が未定の作業"]
+    assert head == ["工程", "金額（千円）", "金額が未定の作業（件）"]
+    assert all(re.fullmatch(r"\d+|—|", r[2]) for r in rows), rows
     assert [r[1] for r in rows] == ["18,051", "623", "28,384", "47,058", "4,705", "51,763"]
     assert ("note", TAX_NOTE) in parts
     text = estimate.parts_html(parts, html_.escape)
@@ -214,10 +215,39 @@ def _fraction_costs(**extra):
                              "quantity": 1, "unit": "式", "amount": 40000, "basis": "試し", **extra}, EST["costs"][1]])
 
 
-def test_単価に端数がある表のスライドは_単価の列の全部が円(tmp_path):
+def test_単価に端数がある表のスライドは_列名に円を書き升は数だけ(tmp_path):
     cost = next(s for s in _deck(tmp_path, "p01", _fraction_costs()) if s["title"].startswith("ランニング"))["tables"][0]
-    assert [r[3] for r in cost[1:3]] == ["90,500 円", "40,000 円"]
+    assert cost[0][3] == "単価（円）" and [r[3] for r in cost[1:3]] == ["90,500", "40,000"]
     assert cost[1][5:7] == ["181", "2,172"]                                # 金額の列は千円のまま
+
+
+USD_ASSUMPTIONS = {"years": 5, "fx": {"usd_jpy": 150, "date": "2026-12-01"}}
+
+
+def _cost_slide(tmp_path, prices):
+    """単価と通貨の並びで作った費用の表（1 枚目）。"""
+    costs = [{"id": f"CT-{n:02d}", "item": f"費目{n}", "category": "クラウド利用料", "env": "本番", "kind": "月額", "unit_price": p,
+              "quantity": 1, "unit": "式", "amount": p, "basis": "試し", **({"currency": "USD"} if usd else {})}
+             for n, (p, usd) in enumerate(prices, 1)]
+    deck = _deck(tmp_path, "p01", dict(EST, costs=costs, assumptions=USD_ASSUMPTIONS))
+    return next(s for s in deck if s["title"].startswith("ランニング"))["tables"][0]
+
+
+@pytest.mark.parametrize("prices, head, cells", [
+    ([(90000, False), ("TBD", False)], "単価（千円）", ["90", "TBD"]),          # 数でない値の升は今の文のまま
+    ([(60, True), (1200.5, True), ("TBD", True)], "単価（USD）", ["60", "1,200.5", "TBD"]),
+    ([(60, True), (50000, False)], "単価", ["60 USD", "50,000 円"]),            # 単位が行で分かれる表だけ、升に単位を書く
+])
+def test_費用の表の単価の列は_全部の升が同じ単位なら列名に書く(tmp_path, prices, head, cells):
+    table = _cost_slide(tmp_path, prices)
+    assert table[0][3] == head and [r[3] for r in table[1:1 + len(cells)]] == cells
+
+
+def test_ドルだけの費用の一覧は_単価と金額の列名に_USD_を書く():
+    rows = [{"id": "CT-1", "item": "a", "kind": "月額", "unit_price": 60, "currency": "USD", "quantity": 2, "amount": 120},
+            {"id": "CT-2", "item": "b", "kind": "月額", "unit_price": "TBD", "currency": "USD", "amount": "TBD"}]
+    table = _html_table(R.body_html("docs/01-requirements/04-plan/estimate.yaml", {"costs": rows}))
+    assert _cells(table, "単価（USD）") == ["60", "TBD"] and _cells(table, "金額（USD）") == ["120", "TBD"]
 
 
 def test_単価に端数がある費用の一覧は_単価の列が円のまま():
@@ -587,3 +617,14 @@ def test_Word_の費用の一覧も_列名に千円を書く():
         d.element.body.insert(len(d.element.body) - 1, el)
     cells = [c.text for t in d.tables for r in t.rows for c in r.cells]
     assert "金額（千円）" in cells and "単価（千円）" in cells and "180000" not in "".join(cells).replace(",", "")
+
+
+def test_社内用の見積内訳の割合の列は_列名に割合の単位を書き升は数だけ(tmp_path):
+    tables = [t for s in _deck(tmp_path, "p90") for t in s["tables"]]
+    seen = []
+    for t in tables:
+        for k, h in enumerate(t[0]):
+            if h in ("構成比", "率") or h.startswith(("構成比（", "率（")):
+                seen.append(h)
+                assert all(re.fullmatch(r"[\d.]+|—|", r[k]) for r in t[1:]), (h, [r[k] for r in t[1:]])
+    assert sorted(set(seen)) == ["構成比（%）", "率（%）"], seen

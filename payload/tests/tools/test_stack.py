@@ -491,6 +491,7 @@ def test_SD_UT_158_内部の名前の一覧():
 def test_SD_UT_159_形の番号の案内(monkeypatch):
     D, stack = mod("definition"), mod("stack")
     monkeypatch.setattr(D, "SCHEMA", 5)
+    monkeypatch.setattr(D, "bundles", dict)                   # 今ある同梱の定義は、先の形ではない
     for version, says, never in ((4, "後で変えるとき", "同期"), (6, "同期", "後で変えるとき")):
         with pytest.raises(D.DefinitionError) as e:
             D.parse(json.dumps({"schema": version, "components": []}), "写し")

@@ -79,7 +79,7 @@ items:
   - {id: SD-UT-35, what: 技術スタックに無い行の番号, case: {files: {docs/02-design/00-architecture/tech-stack.yaml: "items: [{id: TS-02}]"}}, finds: [[S2, components.api.stack]]}
   - {id: SD-UT-36, what: 試験の入口があるのに、契約の試験の置き場所が無い（確定する物が無いまま走る）, case: {set: {components.0.files.test: null}, files: {apps/api/src/test/java/app/CreditTest.java: null}}, finds: [[S2, components.api.files.test]]}
   - {id: SD-UT-37, what: 道具の版は引用符で囲んだ文字で書く（3.10 が 3.1 になる）, case: {set: {components.0.env.tools: [{name: java, version: 21}, {name: mvn}, java]}}, finds: [[S2, components.api.env.tools], [S2, components.api.env.tools], [S2, components.api.env.tools]], says: 引用符}
-  - {id: SD-UT-38, what: DB などを起こす compose のファイルは、実物が要る, case: {set: {components.0.env.services: apps/api/services.yaml}}, finds: [[S2, components.api.env.services]]}
+  - {id: SD-UT-38, what: DB などを起こす compose のファイルは、実物が要る, case: {set: {components.0.env.services: apps/api/services.yaml, components.0.absent.db_reset: 読むだけ}}, finds: [[S2, components.api.env.services]]}
   - {id: SD-UT-39, what: 画面の置き場所は、部品の根の下のフォルダ, case: {set: {components.0.absent: null, components.0.screens: {shared: apps/api/src/main/shared, internal: web/internal, portal: x}}}, finds: [[S2, components.api.screens.internal], [S2, components.api.screens.portal]]}
   # ---- 分類（S3・S4・S5・S6・S7）
   - {id: SD-UT-40, what: 部品の下の、どの分類にも当たらないファイル, case: {files: {apps/api/memo.txt: a}}, finds: [[S3, apps/api/memo.txt]]}

@@ -151,10 +151,11 @@ def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tupl
     left = [r for r in leaves if r["status"] != "完了"]
     name = _s(phase.get("name"))
     now = f"{name}の作業 {len(leaves)} 件のうち {len(left)} 件が残る" if left else f"{name}の作業 {len(leaves)} 件が完了"
-    if a["moved"]:
-        out["WBS"] = (res["WBS"], f"{len(left) + a['moved']} 件", f"{now}。ほかのフェーズへ移した {a['moved']} 件が、まだ終わっていない")
-    elif a["gone"]:
-        out["WBS"] = (res["WBS"], f"{len(left)} 件" if left else "—", f"{now}。承認した計画の作業 {a['gone']} 件が、今の計画に無い")
+    works = a["works"]
+    if works and (works["open"] or works["said"]):
+        n = works["open"] + works["moved"]
+        now = f"{name}の作業 {len(leaves)} 件のうち {works['open']} 件が残る" if works["open"] and leaves else now if leaves else "作業の一覧に、このフェーズの作業が無い"
+        out["WBS"] = (res["WBS"], f"{n} 件" if n else "—", "。".join([now, *works["said"]]))
     else:
         out["WBS"] = (res["WBS"], f"{len(left)} 件", now) if leaves else (UNKNOWN, "—", "作業の一覧に、このフェーズの作業が無い")
     out["取り決め"] = _agreements(root, res["取り決め"], phase, plan)
@@ -178,22 +179,17 @@ def _agreements(root: pathlib.Path, result: str, phase: dict, plan: dict) -> tup
 def _plan(root: pathlib.Path, phase: dict, results: dict, today: dt.date) -> tuple[tuple[str, str, str], tuple[str, str, str]]:
     if not (root / PV.FILE).exists():
         return (UNKNOWN, "—", "承認した計画の写しが無く、数えていない"), (UNKNOWN, "—", "計画を見直した記録を取っていない")
-    r, why = results["予定と実績"]
-    th = PV.lines(root)
-    line = th["delay_business_days"]
-    days = max([n for part in PC.lag(root, phase, today).values() for n in part.values()], default=0)
-    gone, n = PV.unknown_text(root, today) if PV.baseline(root) else "", PV.dropped_count(root)
-    slow = PV._below(PV.pace(root, today), th["progress_ratio"])
-    ratio = f"{PV.progress(root, today) or 0:.2f}"
-    said = [x for x in (f"承認した計画から {days} 営業日遅れ、{line} 営業日の線を越えた" if days >= line else "",
-                        f"終わるはずの作業のうち終わった割合が {PV.ratio_text(root, today)} で、計画を見直す線の {th['progress_ratio']:.2f} を下回った" if slow else "") if x]
-    if r == UNKNOWN:
-        late = (r, "—", gone or "始めの計画を承認した記録が無い")
-    elif r == UNMET:
-        late = (r, f"{days} 営業日" if days >= line else f"比 {ratio}", "。".join(said + ([gone] if gone else [])))
+    r, line = results["予定と実績"][0], PV.lines(root)
+    days, name = line["delay_business_days"], _s(phase.get("name"))
+    if not PV.baseline(root):
+        late = (r, "—", "承認した計画の写しが無い" if PV._bases(root) else "始めの計画を承認した記録が無い")
     else:
-        late = (r, f"{days} 営業日", "越えた分は、計画の見直しに出してある" if said else f"{line} 営業日から計画を見直す決まりである")
-    late = (*late[:2], f"{late[2]}。計画から外した作業 {n} 件は、数えていない（変更の番号か理由を残してある）") if n else late
+        w = PV.weigh(root, today, name)
+        said = [f"承認した計画から {w['days']} 営業日遅れ、{days} 営業日の線を越えた"] if w["over"] else []
+        said += [f"終わるはずの作業のうち終わった割合が {w['ratio']} で、計画を見直す線の {line['progress_ratio']:.2f} を下回った"] if w["slow"] else []
+        said += w["unknown"] if r != MET else [f"{days} 営業日から計画を見直す決まりである"]
+        left = f"{w['days']} 営業日" if r == MET or w["over"] else f"比 {PV._ratio(w['pace']) or 0:.2f}" if r == UNMET else "—"
+        late = (r, left, "。".join([*said, *(x for x in (PV.since_first(root, today, name), *w["notes"]) if x)]))
     r, why = results["計画の見直し"]
     review = (r, "1 件", "見直した記録が無い") if "記録が無い" in why else (r, "0 件" if r == MET else "1 件", why if why.startswith("計画") else f"計画の見直し {why}")
     return late, review

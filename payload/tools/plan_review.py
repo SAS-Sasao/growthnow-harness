@@ -10,7 +10,8 @@
   uv run python tools/plan_review.py propose --id 2                          # 起こした案の写しを、今の計画で取り直す（承認の前だけ）
   uv run python tools/plan_review.py approve 2 --side 発注元 --by 会議体か人 --on YYYY-MM-DD       # 人の承認を記録する
   uv run python tools/plan_review.py sign 2 --on YYYY-MM-DD                  # 変更契約の締結日を記録する
-  uv run python tools/plan_review.py drop --work 印 --by 会議体か人 --on YYYY-MM-DD --change CR-002（か --reason "…"）   # わざと減らした作業を、遅れの数え方から外す
+  uv run python tools/plan_review.py link --work 前の印 --to 今の印 --by 人 --on YYYY-MM-DD          # 名前を直しただけの作業を結ぶ（印と候補は check --all。候補をまとめて結ぶのは link --all）
+  uv run python tools/plan_review.py drop --work 印 --by 会議体か人 --on YYYY-MM-DD --change CR-002 # 承認した変更で減らした作業を、遅れの数え方から外す（フェーズの全部は --phase 名前）
   uv run python tools/plan_review.py withdraw 2 --by 会議体か人 --on YYYY-MM-DD --reason "…"        # 断られた案・承認の途中で変える案を取り下げる（記録は残る）
 
 道具は、金額と日付を決めない（PJ 計画と見積の原本に人が書いた値を写すだけ）。承認も埋めない（人が承認した後に、その記録として打つ。
@@ -18,7 +19,8 @@ AI の判断で打たない）。差は原本に書かず、写しと写しか�
 版が基準になるのは、受託側と発注元が承認し、契約の変更が要るときは変更契約を締結した後である（変更管理台帳と同じ。モデル契約 第 33・37 条）。
 承認した計画の写しを版ごとに 1 つ残すのは、commit の番号だけでは、浅い写しやマージの仕方で前の版が読めなくなるためである。
 
-遅れは、今の計画の書き方に頼らず、承認した計画の作業を 1 件ずつたどって数える（_trace）。たどれない作業（消した・名前を変えた・分けた）があれば、遅れていないとは言わない。
+遅れは、承認した計画と今の計画の和集合を、作業と区切りの 1 件ずつに分けて数える（judge。分けは KINDS の 7 つ）。「線を越えていない」と言うのは、どの物にも終わった日の記録があり、
+線の内だと言えたときだけで、言えない物（相手が見つからない・終わった日が無い・日が未定・比べる作業が無い・写しが変わった）が 1 件でもあれば未確認とする。見直しを起こしても、この結果は変わらない。
 
 検査（番号と重さは CHECKS）。記録の原本が無い案件（見直しを始めていない案件）では何も見ない。
 """
@@ -64,7 +66,7 @@ CHECKS = {   # 番号 → (重さ, 知らせること)。重さは spec_check �
     "PV5": ("warn", "見直しの線を越えた（遅れの営業日・進み具合の比）"),
     "PV6": ("warn", "進み具合の比が、知らせる線を続けて下回った"),
     "PV7": ("error", "承認した計画と金額・里程標・工数の合計のどれかが違うのに、新しい版の案が無い（待つ案と違う場合も）"),
-    "PV7.小": ("warn", "承認した計画か、承認を待つ案と、今の計画が違う（承認した計画の作業か区切りが今の計画に見つからず、遅れを確かめられない場合も）"),
+    "PV7.小": ("warn", "承認した計画か、承認を待つ案と、今の計画が違う（遅れを確かめられない作業か区切りがある場合も）"),
     "PV8": ("error", "契約の変更が要るのに、締結の前に新しい計画を基準にした"),
     "PV9": ("warn", "計画の人数が、参画者の表か体制の表の備考と食い違う（どちらが正しいかは人が決める）"),
 }
@@ -72,9 +74,9 @@ HEAD = """# 計画の見直しの記録（DOC-P21）。tools/plan_review.py が�
 # 理由・決めてほしいこと（asks）・差の理由（notes）・ほかの案（alternatives）・契約の変更の要否（contract_change）は人が書く。承認は人がし、approve で記録する。
 # 断られた案・承認の途中で変える案は、withdraw で取り下げてから新しい案を起こす（行と写しは残り、版の番号は使い回さない）。
 # thresholds は見直しの線。始めの値であり、広い出典は無い（0.80 は実務の記事 1 社の例、ほかは例）。案件ごとに変えてよい。
-#   delay_business_days: 里程標かフェーズの終わりが、承認した計画からこの営業日以上遅れたら見直す
+#   delay_business_days: 作業か里程標の 1 つでも、承認した計画からこの営業日以上遅れたら見直す
 #   progress_ratio: 今日までに終わるはずの作業の日数のうち終わった割合が、これを下回ったら見直す
-#   progress_notice・notice_weeks: この割合をこの週の数だけ続けて下回ったら知らせる。見直しを起こした後も、この週の数を過ぎてまだ線を越えていれば、また知らせる
+#   progress_notice・notice_weeks: この割合をこの週の数だけ続けて下回ったら知らせる。遅れの見直しを起こすと、そのとき越えていた項目はこの週の数だけ知らせず、過ぎてまだ越えていれば、また知らせる
 """
 
 
@@ -242,7 +244,7 @@ def _documents(root: pathlib.Path) -> dict[str, str]:
 
 
 def _leaves(plan: dict) -> list[dict]:
-    """WBS の作業: [{phase: 大日程のフェーズの名前（大日程に無い工程は、工程の名前）, name: 名前の並び, start, end, done, actual_end}]（日付の決まった作業だけ）。"""
+    """WBS の作業: [{phase: 大日程のフェーズの名前（大日程に無い工程は、工程の名前）, name: 名前の並び, start, end, done, actual_end}]。日付の決まっていない作業も落とさない（start・end は None）。"""
     wbs = plan.get("wbs") if isinstance(plan.get("wbs"), dict) else {}
     phases = W.phases_of(plan)
     number, names = {name: no for no, name, _, _ in phases}, {no: name for no, name, _, _ in phases}
@@ -254,8 +256,7 @@ def _leaves(plan: dict) -> list[dict]:
     for it in _rows(wbs, "items"):
         no = number.get(W.resolve_phase(it.get("phase"), phases)[0], _s(it.get("phase")))
         for lf in W.expand(it, wbs):
-            if lf["start"] and lf["end"]:
-                out.append({"phase": names.get(no, no), "name": [*(_s(it.get(k)) for k in ("area", "scope", "task", "deliverable")), _s(lf["step"])], "start": lf["start"], "end": lf["end"], "done": lf["status"] == "完了", "actual_end": lf["actual_end"]})
+            out.append({"phase": names.get(no, no), "name": [*(_s(it.get(k)) for k in ("area", "scope", "task", "deliverable")), _s(lf["step"])], "start": lf["start"], "end": lf["end"], "done": lf["status"] == "完了", "actual_end": lf["actual_end"]})
     return out
 
 
@@ -270,7 +271,7 @@ def business_days(a: dt.date, b: dt.date, off: set[dt.date]) -> int:
 
 
 def _work_days(lf: dict, off: set[dt.date]) -> int:
-    return max(1, business_days(lf["start"] - dt.timedelta(days=1), lf["end"], off))
+    return 0 if not lf["start"] or not lf["end"] else max(1, business_days(lf["start"] - dt.timedelta(days=1), lf["end"], off))
 
 
 @functools.lru_cache(maxsize=8)
@@ -288,11 +289,11 @@ def _now(root: pathlib.Path) -> list[tuple[str, dict]]:
 
 
 def _works(plan: dict) -> dict[str, list]:
-    """作業ごとの終わりの日・日数・フェーズ: {同じ作業かを見分ける印: [終わりの日, 日数, フェーズの名前]}。遅れと進み具合の元にする。印は範囲・成果物・作業の名前から作る
+    """作業ごとの {同じ作業かを見分ける印: [終わりの日, 日数, フェーズの名前, 開始の日, 名前（領域・範囲・作業・成果物・手順）]}。遅れと進み具合の元にする。日が未定なら空。印は範囲・成果物・作業の名前から作る
     （工程の番号は、段を切り直すと中身が同じでも変わるので入れない）。"""
     off, out = _holidays(plan), {}
     for key, lf in _keyed(plan):
-        out[key] = [lf["end"].isoformat(), _work_days(lf, off), lf["phase"]]
+        out[key] = [_iso(lf["end"]), _work_days(lf, off), lf["phase"], _iso(lf["start"]), lf["name"]]
     return out
 
 
@@ -337,6 +338,8 @@ def current(root: pathlib.Path) -> dict:
         "risks": [{k: _s(r.get(k)) for k in ("id", "text", "impact", "likelihood", "response")} for r in _rows(_source(root, "risks.yaml"), "items")
                   if r.get("kind") == "リスク" and _s(r.get("status")) not in ("完了", "取り下げ", "削除")],
         "documents": _documents(root),
+        "phases": [{k: _s(p.get(k)) for k in ("name", "start", "end")} for p in _rows(plan.get("master_schedule") if isinstance(plan.get("master_schedule"), dict) else {}, "phases")],
+        "holidays": sorted(d.isoformat() for d in _holidays(plan)),
         "works": _works(plan),
         "work": _work(root),
     }
@@ -467,6 +470,69 @@ def _document_rows(a: dict, b: dict) -> list[list[str]]:
     return out + [["作る成果物の種類", f"{len(da)} 種", f"{len(db)} 種", why]]
 
 
+def _moves(a: dict, b: dict, links: dict[str, list[str]], notes: dict[str, str]) -> list[list[str]]:
+    """2 つの写しの、作業の動き: [[対象, 前, 後, 差と理由]]。フェーズの終わりの動き（同じ日の動きの区切りがあれば出さない）・延びた作業・消えた作業。後の 2 つは、0 件でも出す。
+    残りを別の作業として足した物（「X」を残して「X（残り）」を後ろに足す）も、延びた作業に数える。"""
+    off, was, now = _off(a), _was(a), _was(b)
+    mate, _, extra = _pair(was, now, links, sure=False)
+    gone, longer = [r for r in was if r["mark"] not in mate], {}
+    slip = lambda r, ends: None if not all(map(_date, ends)) else business_days(_date(r["end"]), max(map(_date, ends)), off)   # noqa: E731
+    for r in was:
+        ends = [x["end"] for x in mate.get(r["mark"], [])]
+        if ends and _date(r["end"]) and ((n := slip(r, ends)) is None or max(map(_date, ends)) > _date(r["end"])):
+            longer[r["mark"]] = (r, n)
+    for x in extra:
+        mine = [r for r in was if r["mark"] in mate and r["mark"] not in longer and _date(r["end"]) and same_thing(r["names"], x["names"]) and (not _date(x["end"]) or _date(x["end"]) > _date(r["end"]))]
+        if r := min(mine, key=lambda r: r["names"][4] != x["names"][4], default=None):
+            longer[r["mark"]] = (r, slip(r, [x["end"]]))
+    where = lambda rows: "・".join(f"{k} {n} 件" for k, n in _tally(r["phase"] for r in rows).items())   # noqa: E731
+    stones = {(_s(x.get("date")), _s(y.get("date"))) for _, x, y in _pairs(a.get("milestones") or [], b.get("milestones") or [], "name") if x and y}
+    out = []
+    for q in dict.fromkeys([*(_s(p.get("name")) for p in a.get("phases") or []), *(r["phase"] for r in was)]):
+        before, after = _phase_end(q, was, a, {}), _phase_end(q, now, b, {x["mark"] for r in was if r["phase"] == q for x in mate.get(r["mark"], [])})
+        if before != after and (before, after) not in stones:
+            out.append([f"フェーズの終わり（{q}）", before, after, _shift(before, after) if before != NO_PHASE != after else "無くなったフェーズ" if after == NO_PHASE else "日付を変える"])
+    most = max((n for _, n in longer.values() if n), default=0)
+    blank = sum(n is None for _, n in longer.values())
+    grown = "。".join(x for x in (where([r for r, _ in longer.values()]), f"いちばん長い延びは {most} 営業日" if most else "", f"日が決まらなくなった物 {blank} 件" if blank else "") if x)
+    out += [["延びた作業", "—", f"{len(longer)} 件", grown or SAME], ["消えた作業", "—", f"{len(gone)} 件", where(gone) or SAME]]
+    return [[*x[:3], "。".join(v for v in (x[3], notes.get(x[0], "")) if v)] for x in out]
+
+
+NO_PHASE = "（無い）"
+
+
+def _phase_end(q: str, works: list[dict], copy_: dict, marks) -> str:
+    """写しの中の、フェーズの終わりの日。作業のいちばん遅い日（marks は、ほかのフェーズにあっても数える作業）。作業が無ければ大日程の月。"""
+    ends = [x["end"] for x in works if x["phase"] == q or x["mark"] in marks]
+    if ends:
+        return max(ends) if all(map(_date, ends)) else "未定"
+    return next((_s(p.get("end")) for p in copy_.get("phases") or [] if _s(p.get("name")) == q), NO_PHASE)
+
+
+def _tally(names) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for n in names:
+        out[n or "フェーズの無い作業"] = out.get(n or "フェーズの無い作業", 0) + 1
+    return out
+
+
+def _notes_of(r: dict, part: str) -> dict[str, str]:
+    return {_s(n.get("item")): _s(n.get("why")) for n in _rows(r, "notes") if n.get("part") == part}
+
+
+def move_rows(root: pathlib.Path, rid: str) -> list[list[str]]:
+    """この版で、作業とフェーズの終わりがどう動いたか（_moves）。前の版が無ければ空。"""
+    r = review(root, rid)
+    old = _before(root, r)
+    return _moves(copy_of(root, old["version"]), copy_of(root, r["version"]), _linked(root, version=_s(old["version"]))[0], _notes_of(r, "日程")) if old else []
+
+
+def _stirred(rows: list[list[str]]) -> list[str]:
+    """理由が要る、動いた行の名前。"""
+    return [x[0] for x in rows if not x[3].startswith(SAME)]
+
+
 def _before(root: pathlib.Path, r: dict) -> dict:
     """この版の前に基準だった版の見直し。"""
     if not _s(r.get("version")):
@@ -495,155 +561,455 @@ def cost_change(root: pathlib.Path, rid: str) -> int:
     return total(copy_of(root, r.get("version"))) - total(copy_of(root, _before(root, r).get("version")))
 
 
-# ---------------------------------------------------------------- 遅れと進み具合
-def _trace(root: pathlib.Path, first: bool = False) -> tuple[list[dict], list[dict]]:
-    """承認した計画の作業を 1 件ずつ、今の計画でどうなったかをたどる: ([{work: 印, end, days, phase: 承認した計画のフェーズ, now: 今の作業か None, blur}], 承認した計画に無い作業)。
-    now があれば、終わったか続いているかが分かる。None は、今の計画に見つからないか（blur が偽）、同じ名前の作業のどれか決められない（blur が真）。
-    同じ名前の作業は、フェーズと終わりの日が同じ物、終わりの日が同じ物の順に組にする（終わっていない方を先に取る）。数が同じなら、残りも出た順に組にする。"""
-    was: dict[str, list[dict]] = {}
-    for k, (end, days, phase) in (baseline(root, first).get("works") or {}).items():
-        was.setdefault(k.split("-")[0], []).append({"work": k, "end": end, "days": days, "phase": phase, "now": None, "blur": False})
-    now: dict[str, list[dict]] = {}
-    for k, lf in _now(root):
-        now.setdefault(k.split("-")[0], []).append(lf)
-    added = []
-    for name in {**was, **now}:
-        mine, rest = was.get(name, []), list(now.get(name, []))
-        clear = len(mine) == len(rest) or len(rest) > len(mine) and all(lf["done"] for lf in rest)   # どれも終わっていれば、どれがどれでも同じ
-        more = len(rest) > len(mine)
-        for same in (lambda r, lf: (r["end"], r["phase"]) == (lf["end"].isoformat(), lf["phase"]), lambda r, lf: r["end"] == lf["end"].isoformat()):
-            for r in mine:
-                if r["now"] is None and (hit := min((lf for lf in rest if same(r, lf)), key=lambda lf: lf["done"], default=None)) is not None:
-                    r["now"], rest = hit, [lf for lf in rest if lf is not hit]
-        left = [r for r in mine if r["now"] is None]
-        if clear:
-            for r, lf in zip(left, rest):
-                r["now"] = lf
-            rest = rest[len(left):]
-        else:
-            for r in left:
-                r["blur"] = bool(rest)
-            for r in mine:   # 同じ名前の作業が増えたのに、組にした物だけが終わっている
-                if more and r["now"] and r["now"]["done"]:
-                    r["now"], r["blur"] = None, True
-        added += rest
-    return [r for rows in was.values() for r in rows], added
+# ---------------------------------------------------------------- 1 件ずつ分ける
+KINDS = ("予定どおり終わった", "遅れて終わった", "遅れて終わっていない", "まだ日が来ていない", "承認して外した", "足した作業", "確かめられない")
+ON_TIME, LATE, OVERDUE, AHEAD, DROPPED, ADDED, UNSURE = KINDS
+WORK, STONE = "作業", "区切り"
+ENDED, OPEN, UNCLEAR = "終わった", "終わっていない", "分からない"
+LOST, BLUR, NO_ACTUAL, NO_MARK, NO_DUE, NO_END = "見つからない", "決められない", "終わった日が無い", "完了でない", "承認した日が無い", "今の日が無い"   # 確かめられない理由
+RATIO = "進み具合の比"
 
 
-def _dropped(root: pathlib.Path) -> tuple[set[str], list[str]]:
-    """わざと減らしたと人が書いた作業の印（今の基準の版の分）と、記録の欠け。変更管理の番号（却下していない物）か理由と、人・日がそろった行だけを使う。"""
-    marks, bad, version = set(), [], _s(baseline(root).get("version"))
-    for i, r in enumerate(_rows(_load(root / FILE), "dropped"), 1):
-        if _s(r.get("version")) != version:
+def _off(copy_: dict) -> set[dt.date]:
+    """承認した時点の休日。後から足した休日で、遅れの営業日を減らさない。"""
+    return {d for h in copy_.get("holidays") or [] if (d := _date(h))}
+
+
+def _was(copy_: dict) -> list[dict]:
+    """写しの作業: [{mark, end, days, phase, start, names}]。"""
+    blank = ["", 0, "", "", []]
+    return [dict(zip(("mark", "end", "days", "phase", "start", "names"), (k, *v, *blank[len(v):]))) for k, v in (copy_.get("works") or {}).items()]
+
+
+def _items(root: pathlib.Path) -> list[dict]:
+    """今の計画の作業を、写しの作業と同じ形にする（done・actual は今の計画だけにある）。"""
+    return [{"mark": k, "end": _iso(lf["end"]), "phase": lf["phase"], "start": _iso(lf["start"]), "names": lf["name"], "done": lf["done"], "actual": lf["actual_end"]} for k, lf in _now(root)]
+
+
+def _iso(d) -> str:
+    return d.isoformat() if d else ""
+
+
+def _label(names: list[str]) -> str:
+    """人に見せる作業の名前（成果物と作業）。"""
+    if not names:
+        return "（名前の記録が無い）"
+    return "・".join(x for x in (names[3] or names[2], "" if names[4] == W.ONE_ROW else names[4]) if x)
+
+
+def _pair(was: list[dict], now: list[dict], links: dict[str, list[str]], sure: bool = True) -> tuple[dict[str, list[dict]], set[str], list[dict]]:
+    """前の作業と後の作業を引き当てる: ({前の印: [後の作業]}, どれか決められない前の印, 引き当たらなかった後の作業)。
+    順は、人が結んだ物 → 名前 → フェーズ・成果物・開始・終わりの日が同じで 1 対 1 に決まる物。sure が偽（写しと写し。終わったかを持たない）のときは、決められない物も出た順に組にする。"""
+    by = {x["mark"]: x for x in now}
+    mate: dict[str, list[dict]] = {r["mark"]: [by[t] for t in to] for r in was if (to := links.get(r["mark"])) and all(t in by for t in to)}
+    used, blur = {x["mark"] for rows in mate.values() for x in rows}, set()
+
+    def take(r, rows):
+        mate[r["mark"]] = rows
+        used.update(x["mark"] for x in rows)
+    mine_of, rest_of = {}, {}
+    for r in was:
+        if r["mark"] not in mate:
+            mine_of.setdefault(r["mark"].split("-")[0], []).append(r)
+    for x in now:
+        if x["mark"] not in used:
+            rest_of.setdefault(x["mark"].split("-")[0], []).append(x)
+    for name, mine in mine_of.items():
+        rest = list(rest_of.get(name, []))
+        more = sure and len(rest) > len(mine)
+        if more and all(x["done"] for x in rest):   # 同じ名前で増えた物も全部終わっている: 遅い方の日で数える
+            rest.sort(key=lambda x: x["actual"] or dt.date.max)
+            mine = sorted(mine, key=lambda r: r["end"])
+            for i, r in enumerate(mine):
+                take(r, rest[i:] if i == len(mine) - 1 else [rest[i]])
             continue
+        left, even = list(mine), len(rest) == len(mine) or not sure
+        for same in (lambda r, x: (r["end"], r["phase"]) == (x["end"], x["phase"]), lambda r, x: r["end"] == x["end"]):
+            for r in list(left):
+                if (hit := min((x for x in rest if same(r, x)), key=lambda x: x.get("done", False), default=None)) is not None:   # 終わっていない方を先に取る
+                    take(r, [hit])
+                    left.remove(r)
+                    rest = [x for x in rest if x is not hit]
+        if even:
+            for r, x in zip(left, rest):
+                take(r, [x])
+            continue
+        blur |= {r["mark"] for r in left if rest}
+        for r in mine if more else []:   # 増えたのに、組にした物だけが終わっている
+            if r["mark"] in mate and mate[r["mark"]][0]["done"]:
+                used.discard(mate.pop(r["mark"])[0]["mark"])
+                blur.add(r["mark"])
+    for key in (lambda x: (x["phase"], x["names"][3], x["start"], x["end"], x["names"][1], x["names"][4]), lambda x: (x["phase"], x["names"][3], x["start"], x["end"])):
+        a, b = {}, {}
+        for rows, out in (([r for r in was if r["mark"] not in mate and r["mark"] not in blur], a), ([x for x in now if x["mark"] not in used], b)):
+            for x in rows:
+                if x["names"] and x["names"][3] and x["start"] and x["end"]:
+                    out.setdefault(key(x), []).append(x)
+        for k, rows in a.items():
+            if len(rows) == len(b.get(k, [])) == 1:
+                take(rows[0], b[k])
+    return mate, blur, [x for x in now if x["mark"] not in used]
+
+
+def _stone_mark(name: str) -> str:
+    return hashlib.sha256(f"区切り\n{name}".encode()).hexdigest()[:12]
+
+
+def _stones(rows: list[dict]) -> list[dict]:
+    """区切りに印を付ける。同じ名前の区切りは、出た順の番号で分ける。"""
+    return [{**r, "mark": _stone_mark(k) + (f"-{i + 1}" if i else ""), "name": k} for (k, i), r in _nth(rows).items()]
+
+
+def stone_done(root: pathlib.Path, m: dict) -> str:
+    """区切りが済んだ日: 区切りの実績か、関門の承認の日（承認の印がある物だけ）。無ければ空。"""
+    import phase_close as PC
+    import revisions as RV
+    if _s(m.get("actual")):
+        return _s(m["actual"])
+    gate = _s(m.get("gate"))
+    if not gate or not RV._tag(root, gate):
+        return ""
+    return next((_s(r.get("date")) for r in _rows(_load(root / PC.GATE_LOG), "gates") if _s(r.get("version")) == gate), "")
+
+
+def _ended(rows: list[dict], today: dt.date) -> tuple[str, dt.date | None, str]:
+    """今の物（分けたときは全部）が終わったか: (終わった・終わっていない・分からない, 終わった日, 分からない理由)。先の日の実績は、まだ終わっていないとみる。"""
+    out, last = "", None
+    for x in rows:
+        d = x["actual"]
+        if d and d > today or not d and not x["done"]:
+            return OPEN, None, ""
+        if not d or not x["done"]:
+            out = out or (NO_MARK if d else NO_ACTUAL)
+        elif last is None or d > last:
+            last = d
+    return (UNCLEAR, None, out) if out else (ENDED, last, "")
+
+
+def _row(what: str, r: dict, got: list[dict], blur: bool, out_: bool, approved: bool, today: dt.date, off: set[dt.date]) -> dict:
+    """1 件を、KINDS のどれか 1 つに分ける。どれとも言えない物は「確かめられない」とし、理由を why に持つ。"""
+    due = _date(r.get("end"))
+    state, on, why = _ended(got, today) if got else (UNCLEAR, None, BLUR if blur else LOST)
+    days = 0
+    if not approved:
+        kind = UNSURE if state == UNCLEAR else ADDED
+    elif out_ and not got and not blur:
+        kind, why = DROPPED, ""
+    elif state == UNCLEAR:
+        kind = UNSURE
+    elif not due:
+        kind, why = UNSURE, NO_DUE
+    elif state == ENDED:
+        kind, days = (LATE, business_days(due, on, off)) if on > due else (ON_TIME, 0)
+    elif today > due:
+        kind, days = OVERDUE, business_days(due, today, off)
+    elif not all(_date(x["end"]) for x in got):
+        kind, why = UNSURE, NO_END
+    else:
+        kind = AHEAD
+    ends = [d for x in got if (d := _date(x["end"]))]
+    return {"what": what, "kind": kind, "why": why, "state": state, "approved": approved, "mark": r["mark"], "name": r.get("name") or _label(r["names"]),
+            "phase": r.get("phase", "") if approved else "", "at": [x.get("phase", "") for x in got], "now_phase": got[0].get("phase", "") if got else "",
+            "due": due, "done_on": on, "now_end": max(ends, default=None), "days": days, "work_days": r.get("days", 0),
+            "start": r.get("start", ""), "end": _s(r.get("end")), "names": r.get("names") or []}
+
+
+def judge(root: pathlib.Path, today: dt.date, first: bool = False) -> list[dict]:
+    """承認した計画と今の計画の和集合を、作業と区切りの 1 件ずつに分ける（KINDS）。「満たす」も遅れも進み具合も、この行だけから出す。
+    1 行: {what, kind, why: 確かめられない理由, state: 終わったか, approved: 承認した計画にあるか, mark, name, phase: 承認した計画のフェーズ, at・now_phase: 今のフェーズ,
+    due: 承認した終わりの日, done_on: 終わった日, now_end: 今の終わりの日, days: 遅れの営業日, …}。承認した計画が無ければ空。"""
+    base = baseline(root, first)
+    if not base:
+        return []
+    off, links, out_ = _off(base), _linked(root, first)[0], {m for m, _ in _dropped(root, first)[0]}
+    was, now = _was(base), _items(root)
+    mate, blur, extra = _pair(was, now, links)
+    rows = [_row(WORK, r, mate.get(r["mark"], []), r["mark"] in blur, r["mark"] in out_, True, today, off) for r in was]
+    rows += [_row(WORK, x, [x], False, False, False, today, off) for x in extra]
+    a, b = _stones(base.get("milestones") or []), _stones(_rows(_source(root, "plan.yaml"), "milestones"))
+    for x in b:
+        x["actual"] = _date(stone_done(root, x))
+        x["done"], x["end"] = bool(x["actual"]), _s(x.get("date"))
+    by = {x["mark"]: x for x in b}
+    tied = {r["mark"]: [by[t] for t in to] for r in a if (to := links.get(r["mark"])) and all(t in by for t in to)}
+    used = {x["mark"] for got in tied.values() for x in got}
+    for _, x, y in _pairs([r for r in a if r["mark"] not in tied], [y for y in b if y["mark"] not in used], "name"):
+        if x and y:
+            tied[x["mark"]] = [y]
+            used.add(y["mark"])
+    rows += [_row(STONE, {**r, "end": _s(r.get("date"))}, tied.get(r["mark"], []), False, r["mark"] in out_, True, today, off) for r in a]
+    return rows + [_row(STONE, y, [y], False, False, False, today, off) for y in b if y["mark"] not in used]
+
+
+# ---------------------------------------------------------------- 人が書く記録（外す・結ぶ）
+def _noted(root: pathlib.Path, key: str, first: bool, version: str = "") -> list[tuple[int, dict]]:
+    """外した・結んだ記録のうち、比べる元の版の分（始めの計画と比べるときは、後の版の分も使う）。"""
+    version = version or _s(baseline(root, first).get("version"))
+    return [(i, r) for i, r in enumerate(_rows(_load(root / FILE), key), 1) if first or _s(r.get("version")) == version]
+
+
+def _dropped(root: pathlib.Path, first: bool = False) -> tuple[set[tuple[str, str]], list[str]]:
+    """承認した変更で外した物 {(印, 変更の番号)} と、記録の欠け。承認した変更の番号と、人・日がそろった行だけを使う。"""
+    marks, bad = set(), []
+    for i, r in _noted(root, "dropped", first):
         if why := _drop_error(root, r):
             bad.append(f"計画から外した作業の記録 {i} 行目: {why}")
         else:
-            marks |= {_s(x) for x in r.get("works") or []}
+            marks |= {(_s(x), _s(r.get("change"))) for x in r.get("works") or []}
     return marks, bad
 
 
 def _drop_error(root: pathlib.Path, r: dict) -> str:
     if not _s(r.get("by")) or not _date(r.get("on")):
         return "決めた人か会議体と、日（YYYY-MM-DD）が要る"
-    if cid := _s(r.get("change")):
-        row = next((c for c in CL.load(root) if _s(c.get("id")) == cid), None)
-        return f"変更管理台帳に {cid} が無い" if row is None else f"{cid} は却下か取り下げになっている" if _s(row.get("decision")) in ("却下", "取り下げ") else ""
-    return "" if _s(r.get("reason")) else "変更管理台帳の番号か、減らした理由が要る"
+    if not (cid := _s(r.get("change"))):
+        return "変更管理台帳で承認した変更の番号が要る（理由だけでは外せない。名前を直しただけなら link で結ぶ）"
+    row = next((c for c in CL.load(root) if _s(c.get("id")) == cid), None)
+    return f"変更管理台帳に {cid} が無い" if row is None else "" if _s(row.get("decision")) == "承認" else f"{cid} は、まだ承認していないか、却下・取り下げになっている"
 
 
-def missing(root: pathlib.Path, today: dt.date | None = None) -> dict[str, list]:
-    """遅れているかを確かめられない物: {works: 今の計画に無い作業, blur: どれか決められない作業, stones: 今の計画に無い区切り}。today があれば、作業は承認した計画の終わりの日を過ぎた物だけ。
-    人が理由を書いて外した作業は入れない。区切りは、名前を変えると後ろへ動いたことが見えなくなるので、過ぎる前から数える。"""
-    out_, _ = _dropped(root)
-    lost = [r for r in _trace(root)[0] if r["now"] is None and (not today or _date(r["end"]) < today)]
-    return {"works": [r for r in lost if not r["blur"] and r["work"] not in out_], "blur": [r for r in lost if r["blur"]],
-            "stones": [name for name, x, y in _pairs(baseline(root).get("milestones") or [], _rows(_source(root, "plan.yaml"), "milestones"), "name") if not y and _date(x.get("date"))]}
+def _linked(root: pathlib.Path, first: bool = False, version: str = "") -> tuple[dict[str, list[str]], list[str]]:
+    """人が結んだ「前の作業 → 今の作業」{前の印: [今の印]} と、記録の欠け。続けて名前を直した物は、つないでたどる。"""
+    links, bad = {}, []
+    for i, r in _noted(root, "linked", first, version):
+        to = [_s(x) for x in r.get("to") or []]
+        if not _s(r.get("by")) or not _date(r.get("on")) or not _s(r.get("work")) or not to:
+            bad.append(f"名前の変更を結んだ記録 {i} 行目: 前の作業・今の作業・決めた人・日（YYYY-MM-DD）が要る")
+            continue
+        for k, v in links.items():
+            links[k] = [y for x in v for y in (to if x == _s(r["work"]) else [x])]
+        links[_s(r["work"])] = to
+    return links, bad
 
 
-def dropped_count(root: pathlib.Path) -> int:
-    """人が理由を書いて外した作業のうち、今の計画に無い物の件数。"""
-    marks, _ = _dropped(root)
-    return sum(1 for r in _trace(root)[0] if r["now"] is None and not r["blur"] and r["work"] in marks)
-
-
-def unknown_text(root: pathlib.Path, today: dt.date) -> str:
-    """確かめられない物を言う文（客先に見せる文と同じ）。無ければ空。"""
-    m = missing(root, today)
-    where = lambda rows: "・".join(dict.fromkeys(r["phase"] for r in rows))   # noqa: E731
-    said = [f"承認した計画の作業 {len(m['works'])} 件（{where(m['works'])}）が、今の計画に無い" if m["works"] else "",
-            f"承認した計画の区切り {len(m['stones'])} 件（{'・'.join(m['stones'])}）が、今の計画に無い" if m["stones"] else "",
-            f"同じ名前の作業が増えたか減ったため、承認した計画の作業 {len(m['blur'])} 件（{where(m['blur'])}）が、今のどの作業かを決められない" if m["blur"] else ""]
-    said = [x for x in said if x]
-    return "。".join([*said, "終わったかは確かめられない"]) if said else ""
-
-
-def late(root: pathlib.Path, today: dt.date, first: bool = False, closing: str = "") -> dict[str, dict[str, int]]:
-    """承認した計画からの遅れ（営業日）: {milestones: {名前: 日数}, phases: {名前: 日数}}。遅れの無い物は入れない。
-    フェーズは、承認した計画でそのフェーズにあった作業（と、今そのフェーズに足した作業）が今の計画で終わる日の、いちばん遅い日で数える。作業を別のフェーズへ移しても、段を切り直しても、元のフェーズの遅れになる。
-    終わっていない作業は、今日より前には終わらないとみる。作業がすべて終わったフェーズは、そのフェーズ（closing）の報告でだけ数える。"""
-    base, plan = baseline(root, first), _source(root, "plan.yaml")
-    off = _holidays(plan)
-    out: dict[str, dict[str, int]] = {"milestones": {}, "phases": {}}
-    for name, x, y in _pairs(base.get("milestones") or [], _rows(plan, "milestones"), "name"):
-        a, b = _date(x.get("date")), _date(y.get("date"))
-        if a and b and (n := business_days(a, b, off)):
-            out["milestones"][name] = max(n, out["milestones"].get(name, 0))
-    rows, added = _trace(root, first)
-    names = {lf["phase"] for _, lf in _now(root)}
-    for phase in dict.fromkeys(r["phase"] for r in rows):
-        mine = [r for r in rows if r["phase"] == phase]
-        got = [r["now"] for r in mine if r["now"]] + [lf for lf in added if lf["phase"] == phase]
-        # 段を切り直して名前が無くなったフェーズは、作業が今ある先のフェーズの報告で数える
-        own = closing and (phase == closing or phase not in names and any(r["now"] and r["now"]["phase"] == closing for r in mine))
-        if got and (own or any(not lf["done"] for lf in got)):
-            end = max(lf["actual_end"] or lf["end"] if lf["done"] else max(lf["end"], today) for lf in got)
-            if n := business_days(max(_date(r["end"]) for r in mine), end, off):
-                out["phases"][phase] = n
+def candidates(root: pathlib.Path) -> list[tuple[dict, dict]]:
+    """名前を直しただけに見える組 [(承認した計画の作業, 今の作業)]。人が見て結ぶための候補で、数え方には使わない。
+    フェーズ・開始・終わりの日と作業が同じ物の中で、名前がいちばん近い物どうしを 1 対 1 に組にする。"""
+    import difflib
+    rows = [r for r in judge(root, dt.date.today()) if r["what"] == WORK]
+    place = lambda r, at: (at, r["start"], r["end"], r["names"][4])   # noqa: E731
+    was, now, out = {}, {}, []
+    for r in rows:
+        if r["approved"] and r["why"] == LOST and r["names"]:
+            was.setdefault(place(r, r["phase"]), []).append(r)
+        elif not r["approved"]:
+            now.setdefault(place(r, r["now_phase"]), []).append(r)
+    text = lambda r: "\n".join(r["names"][1:4])   # noqa: E731
+    for k, mine in was.items():
+        near = sorted(((difflib.SequenceMatcher(None, text(a), text(b), autojunk=False).ratio(), i, j) for i, a in enumerate(mine) for j, b in enumerate(now.get(k, []))), reverse=True)
+        done_a, done_b = set(), set()
+        for score, i, j in near:
+            if score >= 0.6 and i not in done_a and j not in done_b:
+                out.append((mine[i], now[k][j]))
+                done_a.add(i)
+                done_b.add(j)
     return out
 
 
-def left_behind(root: pathlib.Path, phase: str, today: dt.date) -> tuple[int, int]:
-    """承認した計画でこのフェーズにあった作業のうち、(ほかのフェーズへ移してまだ終わっていない物, 終わるはずの日を過ぎて確かめられない物) の件数。"""
-    m = missing(root, today)
-    return (sum(1 for r in _trace(root)[0] if r["phase"] == phase and r["now"] and r["now"]["phase"] != phase and not r["now"]["done"]),
-            sum(1 for r in m["works"] + m["blur"] if r["phase"] == phase))
+# ---------------------------------------------------------------- まとめ（行だけを読む）
+def untrusted(root: pathlib.Path, first: bool = False) -> bool:
+    """比べる元の写しが、承認したときの物か確かめられないか（指紋が無い・合わない）。"""
+    got = _bases(root)
+    return bool(got) and (not _s((r := got[0 if first else -1]).get("copy_sha")) or _digest(copy_path(root, r["version"])) != _s(r["copy_sha"]))
+
+
+def _alike(a: str, b: str) -> bool:
+    """同じ成果物の名前か（同じか、片方がもう片方で始まる。「要件 2」と「要件 20」のような数字の続きは別）。"""
+    a, b = sorted((a, b), key=len)
+    return bool(a) and b.startswith(a) and (a == b or not (a[-1].isalnum() and a[-1].isascii() and b[len(a)].isalnum() and b[len(a)].isascii()))
+
+
+def same_thing(a: list[str], b: list[str]) -> bool:
+    """同じ範囲の、同じ成果物の作業か。"""
+    return bool(a and b) and _alike(a[3], b[3]) and (a[1] == b[1] or _alike(a[1], b[1]))
+
+
+def _phases(root: pathlib.Path, base: dict) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
+    """承認した計画と今の計画のフェーズ: {名前: (始め, 終わりの月)}。始めは、作業があればいちばん早い作業の日。"""
+    def spans(rows, works):
+        out, starts = {_s(p.get("name")): (_s(p.get("start")), _s(p.get("end"))) for p in rows}, {}
+        for phase, start, end in works:
+            starts[phase] = min((x for x in (starts.get(phase, ""), start) if x), default="")
+            a, b = out.get(phase, ("", ""))
+            out[phase] = (starts[phase] or a, max(b, end[:7]))
+        return out
+    ms = _source(root, "plan.yaml").get("master_schedule")
+    return (spans(_rows(base, "phases"), [(r["phase"], r["start"], r["end"]) for r in _was(base)]),
+            spans(_rows(ms if isinstance(ms, dict) else {}, "phases"), [(x["phase"], x["start"], x["end"]) for x in _items(root)]))
+
+
+def _said(rows: list[dict], where: bool = True) -> list[str]:
+    """確かめられない物を言う文（理由ごとに 1 つ。客先に見せる文と同じ）。"""
+    forms = {(WORK, LOST): "承認した計画の作業 {n} 件{at}が、今の計画に無い", (STONE, LOST): "承認した計画の区切り {n} 件{at}が、今の計画に無い",
+             (WORK, BLUR): "同じ名前の作業が増えたか減ったため、承認した計画の作業 {n} 件{at}が、今のどの作業かを決められない",
+             (WORK, NO_ACTUAL): "完了とした作業 {n} 件{at}に、終わった日の記録が無い", (WORK, NO_MARK): "終わった日があるのに完了になっていない作業が {n} 件{at}ある",
+             (WORK, NO_DUE): "承認した計画で終わりの日が決まっていない作業が {n} 件{at}ある", (STONE, NO_DUE): "承認した計画で日が決まっていない区切りが {n} 件{at}ある",
+             (WORK, NO_END): "今の計画で終わりの日が未定か空の作業が {n} 件{at}ある", (STONE, NO_END): "今の計画で日が未定か空の区切りが {n} 件{at}ある"}
+    out = []
+    for (what, why), form in forms.items():
+        hit = [r for r in rows if (r["what"], r["why"]) == (what, why)]
+        names = list(dict.fromkeys(r["name"] if what == STONE else r["phase"] or r["now_phase"] for r in hit))
+        at = f"（{'・'.join(names[:5])}{' ほか' if len(names) > 5 else ''}）" if where else ""
+        out += [form.format(n=len(hit), at=at)] if hit else []
+    if where and any(r["why"] in (LOST, BLUR) for r in rows):
+        out.append("終わったかは確かめられない")
+    return out
+
+
+def _pace(rows: list[dict], today: dt.date) -> dict[str, int]:
+    """承認した計画で先の金曜までに終わるはずの作業の日数: {done: 終わった, found: 終わったかが分かる, lost: 確かめられない, lost_count: 確かめられない件数}。承認して外した作業は入れない。"""
+    week = today - dt.timedelta(days=(today.weekday() - 4) % 7)
+    due = [r for r in rows if r["what"] == WORK and r["approved"] and r["kind"] != DROPPED and r["due"] and r["due"] <= week]
+    lost = [r for r in due if r["state"] == UNCLEAR]
+    return {"done": sum(r["work_days"] for r in due if r["state"] == ENDED), "found": sum(r["work_days"] for r in due if r["state"] != UNCLEAR),
+            "lost": sum(r["work_days"] for r in lost), "lost_count": len(lost)}
 
 
 def pace(root: pathlib.Path, today: dt.date) -> dict[str, int]:
-    """承認した計画で先の金曜までに終わるはずの作業の日数: {done: 終わった, found: 今の計画に見つかる, lost: 確かめられない, lost_count: 確かめられない件数}。人が理由を書いて外した作業は入れない。"""
-    week = today - dt.timedelta(days=(today.weekday() - 4) % 7)
-    marks, _ = _dropped(root)
-    due = [r for r in _trace(root)[0] if _date(r["end"]) <= week and (r["now"] or r["blur"] or r["work"] not in marks)]
-    got, gone = [r for r in due if r["now"]], [r for r in due if not r["now"]]
-    done = sum(r["days"] for r in got if r["now"]["done"] and (r["now"]["actual_end"] or r["now"]["end"]) <= today)
-    return {"done": done, "found": sum(r["days"] for r in got), "lost": sum(r["days"] for r in gone), "lost_count": len(gone)}
+    return _pace(judge(root, today), today)
+
+
+def _ratio(p: dict[str, int]) -> float | None:
+    return p["done"] / p["found"] if p["found"] else None
+
+
+def _ratio_text(p: dict[str, int]) -> str:
+    """比の言い方。確かめられない作業があれば、見つかった作業だけの比であることを添える。"""
+    return f"{_ratio(p) or 0:.2f}" + (f"（見つかった作業だけの比。見つからない {p['lost_count']} 件）" if p["lost_count"] else "")
 
 
 def progress(root: pathlib.Path, today: dt.date) -> float | None:
     """進み具合の比: 承認した計画で先の金曜までに終わるはずの作業の日数のうち、終わった作業の割合（終わっていない作業は 0 と数える）。
     分母も分子も、承認した計画の写しの作業と日数から取る。終わりの日を後ろへずらしても、計画に無い作業を足して終えても、良くならない。
-    確かめられない作業（missing）は入れないので、見つかった作業だけの比である。比べる作業が無ければ None。"""
-    p = pace(root, today)
-    return p["done"] / p["found"] if p["found"] else None
-
-
-def ratio_text(root: pathlib.Path, today: dt.date) -> str:
-    """比の言い方。確かめられない作業があれば、見つかった作業だけの比であることを添える。"""
-    n = pace(root, today)["lost_count"]
-    return f"{progress(root, today) or 0:.2f}" + (f"（見つかった作業だけの比。見つからない {n} 件）" if n else "")
+    終わったかを確かめられない作業は入れない。比べる作業が無ければ None。"""
+    return _ratio(pace(root, today))
 
 
 def _below(p: dict[str, int], line: float) -> bool:
-    """進み具合が線を下回るか。確かめられない作業が全部終わっていても下回るときだけ True（言い切れない分は missing が言う）。"""
+    """進み具合が線を下回るか。確かめられない作業が全部終わっていても下回るときだけ True。"""
     total = p["found"] + p["lost"]
     return bool(total) and round((p["done"] + p["lost"]) / total, 4) < line
 
 
 def outside(root: pathlib.Path) -> tuple[int, int, int]:
     """承認した計画と今の計画で、作業が食い違う数: (計画に無い作業, そのうち終わった物, 計画にあって今は確かめられない作業)。"""
-    rows, added = _trace(root)
-    return len(added), sum(lf["done"] for lf in added), sum(r["now"] is None for r in rows)
+    was = _was(baseline(root))
+    mate, _, extra = _pair(was, _items(root), _linked(root)[0])
+    return len(extra), sum(x["done"] for x in extra), len(was) - len(mate)
+
+
+def weigh(root: pathlib.Path, today: dt.date, phase: str = "", first: bool = False) -> dict:
+    """行（judge）をまとめる。phase は終えるフェーズの名前（無ければ、計画の全体を途中で見るとき）。
+    返すのは {late: {milestones, phases}: 遅れの営業日, days: いちばん大きい遅れ, over: 線を越えた [(名前, 日数)], slow: 進み具合が線を下回る, pace, ratio: 比の言い方,
+    unknown: 確かめられない物を言う文, ok: 満たすと言える証拠がそろったか, notes: 根拠に添える文, works: 作業の条件の件数と文}。
+
+    数える物は、終えるフェーズの物は全部。ほかのフェーズからは、日を過ぎて終わっていない物と、日を過ぎたか前のフェーズの確かめられない物だけを足す（前のフェーズの残りを隠さないため）。
+    区切りは、フェーズを決められないので、始めの計画を承認した日までの物のほかは、どのフェーズでも数える（遅れて済んだ物は、そのフェーズだけ）。"""
+    base, rows, line = baseline(root, first), judge(root, today, first), lines(root)
+    off, (then, now) = _off(base), _phases(root, base)
+    works = [r for r in rows if r["what"] == WORK]
+    # 名前が無くなったフェーズは、作業が移った先の、新しいフェーズの報告で数える
+    own = {phase} | ({q for q in set(then) - set(now) if any(r["phase"] == q and phase in r["at"] for r in works)} if phase and phase not in then else set()) if phase else set()
+    spans = [s[q] for s in (then, now) for q in own if q in s]
+    days = [a for a, _ in spans if _date(a)] or [a for a, _ in spans if a]   # 作業の日があれば月でなく日で見る（前のフェーズの終わりの区切りを入れない）
+    opens, closes = min(days, default=""), max((b for _, b in spans), default="")
+    began = _date(_bases(root)[0].get("based_on")) if base else None
+
+    def mine(r):
+        if r["what"] == STONE:
+            at = _iso(r["due"] or r["now_end"])
+            return bool(phase and at and opens and opens <= at and at[:7] <= closes)
+        return bool(own) and (r["approved"] and r["phase"] in own or phase in r["at"])
+
+    def counts(r):
+        if mine(r):
+            return True
+        if r["what"] == STONE:
+            return r["kind"] in (OVERDUE, UNSURE) and not (r["due"] and began and r["due"] <= began)
+        if r["kind"] == UNSURE and not r["due"]:   # 日の決まっていない作業は、前のフェーズの物だけ
+            return bool(phase) and then.get(r["phase"] or r["now_phase"], ("", ""))[0][:7] < opens[:7]
+        return r["kind"] == OVERDUE or r["kind"] == UNSURE and r["due"] < today
+    counted = [r for r in rows if counts(r)]
+
+    late: dict[str, dict[str, int]] = {"milestones": {}, "phases": {}}
+
+    def put(part, name, n):
+        if n > 0:
+            late[part][name] = max(n, late[part].get(name, 0))
+    for r in counted:
+        put("phases" if r["what"] == WORK else "milestones", r["phase"] if r["what"] == WORK else r["name"], r["days"])
+    for r in rows:   # 日が来る前でも、今の計画が自分で後ろへ延びている分（区切り）
+        if r["what"] == STONE and r["approved"] and r["state"] == OPEN and r["due"] and r["now_end"]:
+            put("milestones", r["name"], business_days(r["due"], r["now_end"], off))
+    for q in then:   # 同じく、フェーズの終わり。足した作業が承認した終わりより後ろへ延びていれば、それも数える
+        dues = [r["due"] for r in works if r["phase"] == q]
+        due = max(dues) if dues and all(dues) else None   # 日の決まっていない作業があるフェーズは、終わりの日も決まっていない
+        ends = [max(r["now_end"], today) for r in works if r["state"] == OPEN and r["now_end"] and (r["phase"] == q or not r["approved"] and r["now_phase"] == q)]
+        ends += [r["done_on"] for r in works if not r["approved"] and r["state"] == ENDED and q in own and r["now_phase"] in own | {phase}]
+        if due and ends:
+            put("phases", q, business_days(due, max(ends), off))
+    over = [(k, n) for part in late.values() for k, n in part.items() if n >= line["delay_business_days"]]
+    p = _pace(rows, today)
+
+    added = [r for r in works if not r["approved"] and r["state"] != ENDED]
+    goods = {tuple(r["names"]) for r in works if r["approved"] and r["phase"] in own}
+    split = [r for r in added if own and r["now_phase"] not in own and any(same_thing(list(g), r["names"]) for g in goods)]
+    rest = f"{phase}の成果物と同じ成果物の、承認した計画に無い作業 {len(split)} 件が、ほかのフェーズに足してあり、まだ終わっていない"
+    have = any(r["approved"] and r["phase"] in own for r in works)
+    unknown = _said([r for r in counted if r["kind"] == UNSURE])
+    unknown += [rest] if split else []
+    unknown += ["承認した計画に、このフェーズの作業が無く、比べられない"] if phase and not have else []
+    unknown += ["承認した計画の写しが、承認したときの物かを確かめられない"] if untrusted(root, first) else []
+
+    known = all(r["kind"] in (ON_TIME, LATE, OVERDUE, AHEAD, DROPPED, ADDED) for r in counted)
+    return {"late": late, "days": max((n for part in late.values() for n in part.values()), default=0), "over": over, "slow": _below(p, line["progress_ratio"]),
+            "pace": p, "ratio": _ratio_text(p), "unknown": unknown, "ok": bool(have and known and not unknown),
+            "notes": _notes(root, rows, set(now), {r["mark"] for r in counted}, first), "works": _work_state([r for r in works if mine(r)], phase, set(then), rest if split else "")}
+
+
+def _work_state(rows: list[dict], phase: str, then: set[str], rest: str) -> dict:
+    """作業の条件に使う、終えるフェーズの作業の数: {open: このフェーズで終わっていない, moved: 承認した計画にあるほかのフェーズへ移して終わっていない, unsure: 確かめられないか, said: 文}。"""
+    rows = [r for r in rows if r["kind"] != DROPPED]
+    here = [r for r in rows if r["state"] == OPEN and phase in r["at"]]
+    away = [r for r in rows if r["state"] == OPEN and phase not in r["at"]]
+    cut = [r for r in away if not set(r["at"]) & then]   # 承認した計画に無いフェーズ: 段の切り直しか先送りかを、言い切れない
+    moved, said = len(away) - len(cut), _said([r for r in rows if r["state"] == UNCLEAR], False)
+    said = ([f"ほかのフェーズへ移した {moved} 件が、まだ終わっていない"] if moved else []) + \
+        ([f"新しいフェーズへ移した {len(cut)} 件が、まだ終わっていない（段を切り直したか、先へ送ったかは確かめられない）"] if cut else []) + said + ([rest] if rest else [])
+    return {"open": len(here), "moved": moved, "unsure": bool(cut or rest or any(r["state"] == UNCLEAR for r in rows)), "said": said}
+
+
+def _notes(root: pathlib.Path, rows: list[dict], now: set[str], counted: set[str], first: bool) -> list[str]:
+    """結果を変えないが、承認する人に見せる件数（外した・結んだ・足した・移した・先の見つからない作業）。"""
+    out = []
+    by = dict(sorted(_dropped(root, first)[0]))
+    for what in (WORK, STONE):
+        if hit := [r for r in rows if r["what"] == what and r["kind"] == DROPPED]:
+            out.append(f"承認した変更（{'・'.join(sorted({by[r['mark']] for r in hit}))}）で計画から外した{what} {len(hit)} 件は、数えていない")
+    tied = _linked(root, first)[0]
+    if n := sum(r["approved"] and r["mark"] in tied and bool(r["at"]) for r in rows):
+        out.append(f"名前の変更を記録した {n} 件は、元の予定の日と比べた")
+    works = [r for r in rows if r["what"] == WORK]
+    parts = [("足した", sum(not r["approved"] and r["state"] != ENDED for r in works)),
+             ("移した", sum(r["approved"] and r["state"] == OPEN and r["phase"] not in r["at"] and r["phase"] in now for r in works)),
+             ("見つからない", sum(r["kind"] == UNSURE and r["why"] in (LOST, BLUR) and r["mark"] not in counted for r in works))]
+    if any(n for _, n in parts):
+        out.append(f"承認した計画と比べると、まだ終わっていない作業に、{'・'.join(f'{k} {n} 件' for k, n in parts if n)}がある")
+    return out
+
+
+def since_first(root: pathlib.Path, today: dt.date, phase: str = "") -> str:
+    """始めの計画からの遅れを言う文。版を上げていなければ空。"""
+    a, b = baseline(root, True), baseline(root)
+    if not a or a.get("version") == b.get("version"):
+        return ""
+    w = weigh(root, today, phase, True)
+    return f"始めの計画（第 {a['version']} 版）からの遅れは {w['days']} 営業日" + ("（始めの計画の作業に、確かめられない物がある）" if w["unknown"] else "")
+
+
+def late(root: pathlib.Path, today: dt.date, first: bool = False, closing: str = "") -> dict[str, dict[str, int]]:
+    """承認した計画からの遅れ（営業日）: {milestones: {名前: 日数}, phases: {名前: 日数}}。遅れの無い物は入れない。1 件ずつの遅れの、いちばん大きい日数である。"""
+    return weigh(root, today, closing, first)["late"]
 
 
 # ---------------------------------------------------------------- 確かめる
@@ -673,6 +1039,7 @@ def _check_rows(root: pathlib.Path) -> list[tuple[str, str]]:
             have = {(n.get("part"), _s(n.get("item"))) for n in _rows(r, "notes") if _s(n.get("why"))}
             d = diff_of(root, _s(r.get("id")))
             lack += [f"{p}の「{x[0]}」の差の理由" for p in NOTED for x in d[p] if x[1] != x[2] and (p, x[0]) not in have]
+            lack += [f"日程の「{x}」の差の理由" for x in _stirred(move_rows(root, _s(r.get("id")))) if ("日程", x) not in have]
         if lack:
             out.append(("PV1", f"{at}: {'・'.join(lack)}が無い"))
         if r.get("result") == CHANGE and confirmed(r) and not _s(r.get("based_on")):
@@ -681,6 +1048,8 @@ def _check_rows(root: pathlib.Path) -> list[tuple[str, str]]:
             out.append(("PV8", f"{at}: 契約の変更が要るのに、変更契約の締結の前に第 {_s(r.get('version'))} 版を基準にしている"))
         if _s(r.get("based_on")) and not _both(r):
             out.append(("PV2", f"{at}: 基準にした第 {_s(r.get('version'))} 版の承認の記録が欠けている（承認した人か日が無い）。履歴から戻す"))
+        if _s(r.get("based_on")) and r.get("result") != KEEP and not _s(r.get("copy_sha")):
+            out.append(("PV2", f"{at}: 基準にした第 {_s(r.get('version'))} 版の写しの指紋（copy_sha）が無く、承認の後に変わっていないかを確かめられない。履歴から戻す"))
         if _s(r.get("copy_sha")) and _digest(p := copy_path(root, r.get("version"))) != _s(r["copy_sha"]):
             out.append(("PV2", f"{at}: 承認した第 {_s(r.get('version'))} 版の写し（{COPIES}/{p.name}）が"
                                f"{'承認の後に変わっている' if p.exists() else '無い'}。前の版は変えずに残す"))
@@ -724,26 +1093,43 @@ def _check_triggers(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
     return out
 
 
-def fresh(root: pathlib.Path, today: dt.date) -> bool:
-    """起こしたばかりの見直しがあるか（始めの計画は除く）。ある間は、線を越えたことを重ねて知らせない。"""
+def _hushed(root: pathlib.Path, today: dt.date) -> set[str]:
+    """起こしたばかりの「遅れ」の見直しが、越えた物として持つ項目。その項目だけは、知らせを重ねない（完了の条件の結果は変えない）。"""
     wait = dt.timedelta(weeks=lines(root)["notice_weeks"])
-    return any(r.get("trigger") != FIRST and (d := _date(r.get("raised_on"))) and dt.timedelta() <= today - d <= wait for r in live(root))
+    return {_s(x) for r in live(root) if r.get("trigger") == "遅れ" and (d := _date(r.get("raised_on"))) and dt.timedelta() <= today - d <= wait for x in r.get("crossed") or []}
 
 
-def crossed(root: pathlib.Path, today: dt.date, lag: dict | None = None) -> list[tuple[str, str]]:
-    """越えている見直しの線（PV5）と、続けて下回っている知らせる線（PV6）。lag は、フェーズを終えるときに数えた遅れ（phase_close.lag）。"""
-    th, out = lines(root), []
-    over = [f"{k} {n} 営業日" for part in (lag or late(root, today)).values() for k, n in part.items() if n >= th["delay_business_days"]]
-    if over:
-        out.append(("PV5", f"承認した計画から {th['delay_business_days']} 営業日以上の遅れ（{'・'.join(over)}）"))
-    if _below(pace(root, today), th["progress_ratio"]):
-        out.append(("PV5", f"進み具合の比が {ratio_text(root, today)} で、見直しの線 {th['progress_ratio']:.2f} を下回った"))
-    if why := unknown_text(root, today):
-        out.append(("PV7.小", f"見つからない作業か区切りがあり、遅れを確かめられない（未確認）。{why}。名前を変えたか分けたなら元の名前に戻し、"
-                              "計画を変えたなら propose で新しい版の案を起こす。わざと減らした作業は、人が drop で番号か理由を残す"))
-    past = [today - dt.timedelta(weeks=i) for i in range(max(1, int(th["notice_weeks"])))]
-    if all(_below(pace(root, d), th["progress_notice"]) for d in past):
-        out.append(("PV6", f"進み具合の比が {len(past)} 週続けて {th['progress_notice']:.2f} を下回っている（{' → '.join(f'{progress(root, d) or 0:.2f}' for d in reversed(past))}）"))
+def _falling(root: pathlib.Path, today: dt.date) -> list[dict[str, int]]:
+    """進み具合が、知らせる線を続けて下回っている週の数え（古い順）。続いていなければ空。"""
+    th = lines(root)
+    got = [pace(root, today - dt.timedelta(weeks=i)) for i in range(max(1, int(th["notice_weeks"])))]
+    return got[::-1] if all(_below(p, th["progress_notice"]) for p in got) else []
+
+
+def _crossing(root: pathlib.Path, today: dt.date) -> list[str]:
+    """今、線を越えている項目の名前（フェーズ・区切り・進み具合の比）。"""
+    w = weigh(root, today)
+    return [k for k, _ in w["over"]] + ([RATIO] if w["slow"] or _falling(root, today) else [])
+
+
+def over_text(w: dict, line: dict, quiet: set[str] = frozenset()) -> list[str]:
+    """越えている見直しの線を言う文。"""
+    hit = [f"{k} {n} 営業日" for k, n in w["over"] if k not in quiet]
+    return ([f"承認した計画から {line['delay_business_days']} 営業日以上の遅れ（{'・'.join(hit)}）"] if hit else []) + (
+        [f"進み具合の比が {w['ratio']} で、見直しの線 {line['progress_ratio']:.2f} を下回った"] if w["slow"] and RATIO not in quiet else [])
+
+
+def crossed(root: pathlib.Path, today: dt.date) -> list[tuple[str, str]]:
+    """越えている見直しの線（PV5）・続けて下回っている知らせる線（PV6）・遅れを確かめられない物（PV7.小）。"""
+    w, line, quiet = weigh(root, today), lines(root), _hushed(root, today)
+    out = [("PV5", m) for m in over_text(w, line, quiet)]
+    if w["unknown"]:
+        lost = any("今の計画に無い" in x for x in w["unknown"])
+        out.append(("PV7.小", f"{'見つからない作業か区切りがあり、' if lost else ''}遅れを確かめられない（未確認）。{'。'.join(w['unknown'])}。"
+                    + ("名前を直しただけなら link で前の作業と今の作業を結び、計画を変えたなら propose で新しい版の案を起こす。承認した変更で減らした作業は、drop で変更の番号を残す（候補と全件は check --all に出る）" if lost
+                       else "終わった日・終わりの日を原本に書く")))
+    if RATIO not in quiet and (falling := _falling(root, today)):
+        out.append(("PV6", f"進み具合の比が {len(falling)} 週続けて {line['progress_notice']:.2f} を下回っている（{' → '.join(f'{_ratio(p) or 0:.2f}' for p in falling)}）"))
     return out
 
 
@@ -795,9 +1181,9 @@ def check(root: pathlib.Path, today: dt.date | None = None) -> list[tuple[str, s
         return []
     today = today or dt.date.today()
     found, base = _check_rows(root) + _check_staffing(root), baseline(root)
-    found += [("PV1", m) for m in _dropped(root)[1]] if base else []
+    found += [("PV1", m) for m in _dropped(root)[1] + _linked(root)[1]] if base else []
     if base:
-        found += _check_triggers(root, base) + ([] if fresh(root, today) else crossed(root, today)) + _check_drift(root, base)
+        found += _check_triggers(root, base) + crossed(root, today) + _check_drift(root, base)
     return [(CHECKS[code][0], code, msg) for code, msg in found]
 
 
@@ -884,13 +1270,15 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
            "refs": list(refs), "changes": list(changes), "raised_on": today.isoformat(), "reason": reason, "result": KEEP if keep else CHANGE,
            "asks": [], "notes": [], "alternatives": [], "meeting": "",
            **{f"approved_{side}_{k}": "" for side, _ in CL.APPROVALS for k in ("by", "on")},
-           "contract_change": "", "contract_signed_on": "", "based_on": "", "copy_sha": "", "withdrawn_by": "", "withdrawn_on": "", "withdrawn_reason": "", "seen": _counts(root), "work": now["work"]}
+           "contract_change": "", "contract_signed_on": "", "based_on": "", "copy_sha": "", "withdrawn_by": "", "withdrawn_on": "", "withdrawn_reason": "", "crossed": _crossing(root, today) if trigger == "遅れ" else [],
+           "seen": _counts(root), "work": now["work"]}
     if not keep and not first:   # 理由を書く行を先に置く（理由は人が書く）
         d = compare(baseline(root), now)
         old = rows[-1] if withdrawn(rows[-1]) else {}   # 取り下げて出し直すときは、人が書いた文を引き継ぐ（承認と契約の要否は引き継がない）
         row |= {k: old[k] for k in ("asks", "alternatives", "meeting") if old.get(k)}
         why = {(n.get("part"), _s(n.get("item"))): _s(n.get("why")) for n in _rows(old, "notes")}
         row["notes"] = [{"part": p, "item": x[0], "why": why.get((p, x[0]), "")} for p in NOTED for x in d[p] if x[1] != x[2]]
+        row["notes"] += [{"part": "日程", "item": x, "why": why.get(("日程", x), "")} for x in _stirred(_moves(baseline(root), now, _linked(root)[0], {}))]
     text = (root / FILE).read_text(encoding="utf-8")
     text = append_rows(text, "reviews", [row]) if rows else _put_reviews(text, [row])
     if not keep:
@@ -932,6 +1320,8 @@ def approve(root: pathlib.Path, rid: str, side: str, by: str, on: str) -> int:
             return _no(f"approve: 案を出した後に計画が変わっている。{_again(r)}")
         if _s(r.get("copy_sha")) and _digest(copy_path(root, r["version"])) != _s(r["copy_sha"]):
             return _no(f"approve: もう片方の承認の後に、写し（{COPIES}/v{r['version']}.yaml）が書き換わっている。履歴から戻すか、{_again(r)}")
+        if lack := [x for x in _stirred(move_rows(root, rid)) if not _notes_of(r, "日程").get(x)]:   # 遅れを消した版を、知らないまま承認させない
+            return _no(f"approve: 承認した計画からの動き（{'・'.join(lack)}）の理由が無い。見直し {rid} の notes に、part: 日程・item: 上の名前・why: 理由を書いてから承認を受ける")
         old = _before(root, r)
         if old and _date(on) < max(d for s_, _ in CL.APPROVALS if (d := _date(old.get(f"approved_{s_}_on")))):
             return _no(f"approve: 承認の日 {on} が、前の第 {old['version']} 版の承認より前になっている")
@@ -957,20 +1347,49 @@ def sign(root: pathlib.Path, rid: str, on: str) -> int:
     return 0
 
 
-def drop(root: pathlib.Path, works: list[str], by: str, on: str, change: str = "", reason: str = "") -> int:
-    """わざと減らした作業（範囲の変更）を、遅れの数え方から外す記録。変更管理台帳の番号か理由を、人が決めて書く。今の計画に無い作業だけを外せる。"""
+def _add_row(root: pathlib.Path, key: str, rows: list[dict]) -> None:
+    text = (root / FILE).read_text(encoding="utf-8")
+    doc = _load(root / FILE)
+    if key in doc and not _rows(doc, key):   # 空の欄（linked: []）は、行のある形に置き換える
+        text = re.sub(rf"(?m)^{key}:.*\n?", "", text)
+    _save(root, append_rows(text, key, rows) if _rows(doc, key) else text.rstrip("\n") + "\n" + _dump({key: rows}))
+
+
+def _unfound(root: pathlib.Path) -> list[dict]:
+    """承認した計画にあって、今の計画に見つからない物（外した物と、同じ名前のどれか決められない物は入れない）。"""
+    return [r for r in judge(root, dt.date.today()) if r["approved"] and r["kind"] == UNSURE and r["why"] == LOST]
+
+
+def drop(root: pathlib.Path, works: list[str], by: str, on: str, change: str = "", phase: str = "") -> int:
+    """承認した変更で減らした作業か区切りを、遅れの数え方から外す記録。変更管理台帳で承認した番号が要る。今の計画に無い物だけを外せる。phase は、そのフェーズの見つからない作業を全部。"""
     if not baseline(root):
         return _no("drop: 承認した計画が無い")
-    have = {r["work"] for r in missing(root)["works"]}
+    have = {r["mark"]: r for r in _unfound(root)}
+    works = [*works, *(m for m, r in have.items() if phase and r["phase"] == phase and m not in works)]
     if not works or (bad := [x for x in works if x not in have]):
-        return _no(f"drop: 今の計画に見つからない作業の印（--work）が要る。印は check に出る{f'（{chr(12539).join(bad)} は無い）' if works else ''}")
-    row = {"version": baseline(root)["version"], "works": list(works), "by": by, "on": on, "change": change, "reason": reason}
+        return _no(f"drop: 今の計画に見つからない作業の印（--work か --phase）が要る。印は check --all に出る{f'（{chr(12539).join(bad)} は無い）' if works else ''}")
+    row = {"version": baseline(root)["version"], "works": works, "by": by, "on": on, "change": change}
     if why := _drop_error(root, row):
         return _no(f"drop: {why}")
     row["on"] = _date(on).isoformat()
-    text = (root / FILE).read_text(encoding="utf-8")
-    _save(root, append_rows(text, "dropped", [row]) if _rows(_load(root / FILE), "dropped") else text.rstrip("\n") + "\n" + _dump({"dropped": [row]}))
-    print(f"drop: 作業 {len(works)} 件を、わざと減らした物として外した。件数はフェーズ完了の報告に出る")
+    _add_row(root, "dropped", [row])
+    print(f"drop: {len(works)} 件を、{change} で減らした物として外した。件数と番号はフェーズ完了の報告に出る")
+    return 0
+
+
+def link(root: pathlib.Path, pairs: dict[str, list[str]], by: str, on: str) -> int:
+    """名前を直しただけの作業か区切りを、「前の物 → 今の物」で結ぶ記録（分けたときは今の物を並べる）。遅れは承認した日から数えるので、結んでも隠れない。
+    結べるのは、今の計画に見つからない物と、承認した計画に無い物だけ。"""
+    if not baseline(root):
+        return _no("link: 承認した計画が無い")
+    if not _s(by) or not _date(on):
+        return _no("link: 確かめた人（--by）と、日（--on YYYY-MM-DD）が要る")
+    have, free = {r["mark"]: r for r in _unfound(root)}, {r["mark"]: r for r in judge(root, dt.date.today()) if not r["approved"]}
+    bad = [x for a, to in pairs.items() for x in ([a] if a not in have else []) + [b for b in to if b not in free or a in have and free[b]["what"] != have[a]["what"]]]
+    if not pairs or bad or not all(pairs.values()):
+        return _no(f"link: 今の計画に見つからない物の印（--work）と、承認した計画に無い物の印（--to）が要る。印は check --all に出る{f'（{chr(12539).join(bad)} は使えない）' if bad else ''}")
+    _add_row(root, "linked", [{"version": baseline(root)["version"], "work": a, "to": list(to), "by": by, "on": _date(on).isoformat()} for a, to in pairs.items()])
+    print(f"link: {len(pairs)} 件を、名前の変わった同じ物として結んだ。遅れは、承認した計画の日から数える")
     return 0
 
 
@@ -1089,26 +1508,32 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
     return out
 
 
-def _show(root: pathlib.Path, today: dt.date) -> int:
+def _show(root: pathlib.Path, today: dt.date, full: bool = False) -> int:
     if not (root / FILE).exists():
         print(f"check: 記録の原本 {FILE} が無い（計画の見直しを始めていない）。init で置く")
         return 0
     res = check(root, today)
     for lv, code, msg in res:
         print(f"{'エラー' if lv == 'error' else '警告'} {code} {msg}")
-    print(f"進み具合の比: {'まだ出せない' if progress(root, today) is None else ratio_text(root, today)}")
+    print(f"進み具合の比: {'まだ出せない' if progress(root, today) is None else _ratio_text(pace(root, today))}")
     if any(got := outside(root)) and baseline(root):
         print(f"計画に無い作業: {got[0]} 件（うち終わった物 {got[1]} 件）。進み具合の比には入れていない")
         print(f"承認した計画にあって、今の計画に見つからない作業: {got[2]} 件。名前を変えたか、分けたか、消した物。終わったかは未確認で、進み具合の比には入れていない")
-        rows, n = missing(root)["works"], dropped_count(root)
-        for r in rows[:SHOWN]:
-            print(f"  印 {r['work']}: {r['phase']}・{r['end']} に終わる予定だった作業")
-        if len(rows) > SHOWN:
-            print(f"  ほか {len(rows) - SHOWN} 件")
-        if rows:
-            print("  わざと減らした作業は、人が決めた後に drop --work 印 --by 人か会議体 --on YYYY-MM-DD --change 変更の番号（か --reason 理由）で外す")
-        if n:
-            print(f"計画から外した作業（人が番号か理由を書いた物）: {n} 件")
+    if rows := _unfound(root):
+        for r in rows if full else rows[:SHOWN]:
+            print(f"  印 {r['mark']}: {r['phase'] or STONE}・{r['name']}・{r['end'] or '日は未定'} に終わる予定だった{r['what']}")
+        if len(rows) > SHOWN and not full:
+            print(f"  ほか {len(rows) - SHOWN} 件（全件は check --all で出す）")
+        print("  名前を直しただけの物は、link --work 印 --to 今の印 --by 人 --on YYYY-MM-DD で結ぶ（今の印と、結ぶ候補は check --all に出る）")
+        print("  承認した変更で減らした物は、drop --work 印（フェーズの全部は --phase 名前）--change 変更の番号 --by 人か会議体 --on YYYY-MM-DD で外す")
+    if full:
+        for r in judge(root, today):
+            if not r["approved"] and r["state"] != ENDED or not r["approved"] and rows:
+                print(f"  足した印 {r['mark']}: {r['now_phase'] or STONE}・{r['name']}・{r['end'] or '日は未定'}（{r['state']}）")
+        if pairs := candidates(root):
+            print(f"名前を直しただけに見える組 {len(pairs)} 件。どれも同じ作業なら、link --all --by 人 --on YYYY-MM-DD でまとめて結ぶ（違う組が混ざるときは、--work と --to で 1 件ずつ結ぶ）")
+            for a, b in pairs:
+                print(f"  {a['mark']} {a['name']} → {b['mark']} {b['name']}（{a['phase']}・{a['end']}）")
     for lab, first in (("直近に承認した計画から", False), ("始めの計画から", True)):
         lag = [f"{k} {n} 営業日" for part in late(root, today, first).values() for k, n in part.items()]
         print(f"{lab}の遅れ: {'・'.join(lag) or '無い'}")
@@ -1118,7 +1543,7 @@ def _show(root: pathlib.Path, today: dt.date) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("cmd", choices=["init", "check", "propose", "approve", "sign", "withdraw", "drop"])
+    ap.add_argument("cmd", choices=["init", "check", "propose", "approve", "sign", "withdraw", "drop", "link"])
     ap.add_argument("review", nargs="?", default="", help="見直しの番号（approve・sign・withdraw）")
     ap.add_argument("--root", default=str(pathlib.Path(__file__).resolve().parent.parent))
     ap.add_argument("--today", default="", help="確かめる日（YYYY-MM-DD。無ければ今日）")
@@ -1129,24 +1554,30 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--keep", action="store_true", help="計画を変えないと残す")
     ap.add_argument("--id", default="", help="写しを取り直す見直しの番号")
     ap.add_argument("--side", default="", help="・".join(SIDES))
-    ap.add_argument("--work", action="append", default=[], help="わざと減らした作業の印（drop。check に出る）")
+    ap.add_argument("--work", action="append", default=[], help="承認した計画の作業か区切りの印（drop・link。check に出る）")
+    ap.add_argument("--to", action="append", default=[], help="今の計画の作業か区切りの印（link。check --all に出る。分けたときは並べる）")
+    ap.add_argument("--phase", default="", help="フェーズの名前（drop。今の計画に見つからない作業をまとめて外す）")
+    ap.add_argument("--all", action="store_true", help="check: 印と結ぶ候補を全件出す。link: 候補をまとめて結ぶ")
     ap.add_argument("--by", default="")
     ap.add_argument("--on", default="")
     a = ap.parse_args(argv)
     root = pathlib.Path(a.root)
     today = _date(a.today) or dt.date.today()
-    if a.cmd in ("approve", "sign", "withdraw", "drop") and LA.refuse(root, f"plan_review.py {a.cmd}"):
+    if a.cmd in ("approve", "sign", "withdraw", "drop", "link") and LA.refuse(root, f"plan_review.py {a.cmd}"):
         return 1
     if a.cmd == "init":
         return init(root)
     if a.cmd == "check":
-        return _show(root, today)
+        return _show(root, today, a.all)
     if a.cmd == "propose":
         return propose(root, a.trigger, a.ref, a.change, a.reason, a.keep, today, a.id)
     if not (root / FILE).exists():
         return _no(f"{a.cmd}: 記録の原本 {FILE} が無い")
     if a.cmd == "drop":
-        return drop(root, a.work, a.by, a.on, (a.change or [""])[0], a.reason)
+        return drop(root, a.work, a.by, a.on, (a.change or [""])[0], a.phase)
+    if a.cmd == "link":
+        pairs = {x["mark"]: [y["mark"]] for x, y in candidates(root)} if a.all else {a.work[0]: a.to} if len(a.work) == 1 else {}
+        return link(root, pairs, a.by, a.on)
     if a.cmd == "withdraw":
         return withdraw(root, a.review, a.by, a.on, a.reason)
     return approve(root, a.review, a.side, a.by, a.on) if a.cmd == "approve" else sign(root, a.review, a.on)

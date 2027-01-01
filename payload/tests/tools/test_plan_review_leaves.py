@@ -118,7 +118,7 @@ def test_写しの値を_1_つずつ変えると_差のどこかに出るか_出
 def test_出さない一覧には_どれも理由がある():
     assert PV.LEFT_OUT and all(len(why) > 8 for _, why in PV.LEFT_OUT)
     # 差に出さない値を増やすのは決めごとなので、この試験も一緒に直す（道具だけを直して、黙って広げない）
-    assert [rule for rule, _ in PV.LEFT_OUT] == [("version",), ("taken_on",), ("ended",), ("work",), ("works", None, "phase"), ("works", None, "steps", None, "days"), (PV.ORDER,)]
+    assert [rule for rule, _ in PV.LEFT_OUT] == [("version",), ("taken_on",), ("ended",), ("work",), ("works", None, "phase"), ("works", None, "steps", None, "days"), ("phases", None, "uid"), ("milestones", None, "uid"), ("risks", None, "id"), (PV.ORDER,)]
 
 
 def test_動きが残れば_承認を断る(one, monkeypatch, capsys):   # noqa: F811
@@ -160,8 +160,8 @@ def phase(i, **kw):
 
 @pytest.mark.parametrize("change, name, after", [
     (lambda p: p["staffing"][0].update(side="発注元"), "側", "発注元"), (lambda p: p["staffing"][0].update(side=""), "側", "（無い）"),
-    (phase(1, id=""), "番号", "（無い）"), (phase(2, end="2029-01"), "終わり", "2029-01"),
-], ids=["人を出す側を替える", "人を出す側を消す", "フェーズの番号を消す", "大日程の終わり"])
+    (phase(1, id="PH-9"), "番号", "PH-9"), (phase(2, end="2029-01"), "終わり", "2029-01"),
+], ids=["人を出す側を替える", "人を出す側を消す", "フェーズの番号を替える", "大日程の終わり"])
 def test_13_H1_無くなった_弱くなった物は_理由が無ければ承認できない(one, change, name, after, capsys):   # noqa: F811
     edit(one, C.PLAN, change)
     propose(one)
@@ -291,7 +291,7 @@ def test_フェーズを分けただけなら_無くなったフェーズ_1_つ�
 
 
 # ---------------------------------------------------------------- 案を出した後に、計画の方が動く
-@pytest.mark.parametrize("change", [lambda p: p["master_schedule"]["phases"][1].update(end="2028-12"), lambda p: p["master_schedule"]["phases"][1].update(id="")], ids=["end", "id"])
+@pytest.mark.parametrize("change", [lambda p: p["master_schedule"]["phases"][1].update(end="2028-12"), lambda p: p["master_schedule"]["phases"][1].update(id="PH-9")], ids=["end", "id"])
 def test_案を出した後に弱くなった物があれば_写しの取り直しを求める(one, change, capsys):   # noqa: F811
     propose(one)
     edit(one, C.PLAN, change)
@@ -431,8 +431,7 @@ def claims(root):
         text = " ".join(x)
         for c in x.covers:
             for v in leaves.get(c, ()):
-                seen = PV.CLOSED.get(v, v) if c[0] == "closed" else look.get((c[0], c[-1]), str)(v)
-                if v and seen not in text:
+                if v and (PV.CLOSED.get(v, v) if c[0] == "closed" else look.get((c[0], c[-1]), str)(v)) not in text:
                     bad.append((c, v, text))
     return bad
 

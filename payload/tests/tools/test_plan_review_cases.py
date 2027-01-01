@@ -200,7 +200,7 @@ def test_括弧の中だけが違う長い工程名は_1_行にまとめない(o
 def test_リスクの手当てだけを変えた見直しも_変わった物に出る(one):
     edit(one, C.RISKS, lambda r: r["items"][0].update(response="毎週、進み具合を確かめる"))
     PV.propose(one, trigger="リスクか課題", reason="手当てを直した", today=D("2027-04-01"))
-    assert PV.changed_parts(one, "2") == ["リスク"]
+    assert PV.changed_parts(one, "2") == ["リスク", "ほかの動き"]                       # 前の手当ての文は、リスクの行に出ないので「ほかの動き」に出る
     assert PV.diff_of(one, "2")["リスク"] == [["稼働が、今のパッケージの保守の期限（2028-03-31）に間に合わない", "発生の見込み 中", "発生の見込み 中", "手当てを変える。毎週、進み具合を確かめる"]]
 
 

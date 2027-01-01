@@ -123,7 +123,7 @@ def test_弱くなった物は_理由が無ければ承認できず_書けば差
     capsys.readouterr()
     assert not approve(one) and name in capsys.readouterr().out
     assert any(name in m and "理由" in m for *_, m in said(one, TODAY, "PV1"))          # 検査も、承認の前に言う
-    assert reason(one) == (2 if what == "作業を先へ延ばす" else 1) and approve(one)      # 人が書くのは、弱くした物ごとに 1 行だけ（作業は、フェーズの終わりも動く）
+    assert reason(one) == (2 if what in ("作業を先へ延ばす", "費用を減らす", "費用の行を消す") else 1) and approve(one)   # 人が書くのは、弱くした物ごとに 1 行だけ（作業は、フェーズの終わりも動く。費用は、工数の合計の理由も社内の記録に要る）
     cells = sheet(one)
     assert any(name in x for x in cells) and any("発注元の都合で決め直した" in x for x in cells)
 

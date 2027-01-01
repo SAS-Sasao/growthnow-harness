@@ -915,9 +915,9 @@ def test_業務が21あっても_図の配置がすぐ終わる():
     assert time.process_time() - t0 < 20 and sum(len(_biz(p)) for p in pages) == 21
 
 
-def test_スライドの分けた枚は_番号と業務の名前を題にし_文と凡例が重ならない(tmp_path):
+def _deck_of(tmp_path, d: dict) -> pathlib.Path:
+    """d の案件の、システム化業務フローの枚だけのスライド。"""
     root = make(tmp_path, FILES)
-    d = _large()
     for stem, rel in (("business-requirements", "docs/01-requirements/02-business/business-requirements.yaml"), ("stakeholders", "docs/01-requirements/02-business/stakeholders.yaml"),
                       ("functional-requirements", "docs/01-requirements/03-system/functional-requirements.yaml")):
         (root / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -925,7 +925,20 @@ def test_スライドの分けた枚は_番号と業務の名前を題にし_文
     m = yaml.safe_load((ROOT / "templates/slides/r02.yaml").read_text(encoding="utf-8"))
     mp = root / "r02.yaml"
     mp.write_text(yaml.safe_dump({**m, "slides": [next(x for x in m["slides"] if x["type"] == "system_flow")]}, allow_unicode=True), encoding="utf-8")
-    prs = Presentation(rs.render(root, root / "out", mapping_path=mp)["path"])
+    return pathlib.Path(rs.render(root, root / "out", mapping_path=mp)["path"])
+
+
+def test_続きの丸と続きの段がある枚も_崩れの検査に通る(tmp_path):
+    for k, d in enumerate((_large(flows=1, free=0, steps=12), _shared(8, times=3, singles=16))):
+        (tmp_path / str(k)).mkdir()
+        path = _deck_of(tmp_path / str(k), d)
+        figs = [n for n, s in enumerate(Presentation(path).slides, 1) if any(x.name.startswith("システム化業務フロー:") for x in s.shapes)]
+        assert len(figs) > 1 and [x for x in rs.check_pptx(path, toc=False) if x["slide"] in figs] == []
+
+
+def test_スライドの分けた枚は_番号と業務の名前を題にし_文と凡例が重ならない(tmp_path):
+    d = _large()
+    prs = Presentation(_deck_of(tmp_path, d))
     figs = [s for s in prs.slides if any(x.name.startswith("システム化業務フロー:") for x in s.shapes)]
     plain = lambda x: x.text_frame.text.replace("\x0b", "")   # noqa: E731
     assert [plain(s.shapes.title) for s in figs] == ["システム化業務フロー（1/3）: 流れ0の業務0〜流れ0の業務3", "システム化業務フロー（2/3）: 流れ1の業務0〜流れ1の業務3",

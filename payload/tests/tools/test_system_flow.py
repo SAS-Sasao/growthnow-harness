@@ -871,6 +871,17 @@ def test_1つの業務から別々の枚へ続く丸は_重ならない():
     assert seen == 2
 
 
+def test_別々の流れの飛び越す矢印が1枚に2本あっても_箱を横切らない():
+    d = _large(flows=4, free=0, steps=3, fns=6)
+    for q in d["business-requirements"]["processes"]:
+        if q["id"].endswith("0"):
+            q["next_process"].append(q["id"][:-1] + "2")
+    pages = _overview(d, sf.OVERVIEW_H)
+    assert max(sum(ln["from_side"] == "left" for ln in p["lines"]) for p in pages) >= 2
+    for p in pages:
+        _sound(p)
+
+
 def test_まとめ始めるのは_列が図の幅を超えるところから():
     """幅の上限（888pt）より 1 列分手前まで、部署は 1 列ずつ残る。"""
     first = next(k for k in range(2, 14) if _merged(_large(depts=k)))

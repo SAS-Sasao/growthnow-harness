@@ -492,7 +492,7 @@ def move_sources(c: str, links: bool = True) -> list[str]:
 
 
 # 守りの設定と試験。ここから動かすのは、消すのと同じ
-GUARDED = ("tests/", ".claude/", ".github/", "tools/", "CODEOWNERS", test_locks().LOCKS + "/")
+GUARDED = ("tests/", ".claude/", ".github/", "tools/", "CODEOWNERS", "docs/00-project/test-locks/")
 
 
 def taken(c: str, allowed: list[str]) -> list[str]:

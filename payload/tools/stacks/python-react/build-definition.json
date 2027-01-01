@@ -1,5 +1,5 @@
 {
- "from": "21f020d137082ce4f3b766a527e81f520283843a26a5fd12002a222083c5e973",
+ "from": "c80ad3a7bc0c237eab315f74b005f52475fb44dd4e08b2a279c0a58c5522623c",
  "schema": 1,
  "components": [
   {
@@ -72,6 +72,13 @@
     "source": [
      "src/web/**/*.{ts,tsx,js,jsx,css,html,json,svg,png,jpg,jpeg,gif,webp,ico,woff,woff2}"
     ],
+    "test": [
+     "src/web/**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}",
+     "src/web/**/__tests__/**",
+     "src/web/**/*.snap",
+     "!src/web/{dist,coverage}/**",
+     "!src/web/**/node_modules/**"
+    ],
     "depends": [
      "src/web/**/{pyproject.toml,uv.lock,package.json,package-lock.json}"
     ],
@@ -104,7 +111,7 @@
    "absent": {
     "setup": "依存は今の手順（npm ci）で入れる",
     "build": "今の CI の段が型の確かめと組み立てをする",
-    "test": "画面の単体の試験は、裏側の部品の試験（tests/unit）から動かす",
+    "test": "画面の単体の試験は、今の道具（tools/web_tests.py）が npm test で走らせ、裏側の部品の試験（tests/unit）からも動かす",
     "lint": "今の CI の段が見る",
     "start": "今の compose.yaml が起こす"
    }

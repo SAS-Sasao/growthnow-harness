@@ -107,16 +107,20 @@ DESIGN, CODE = "棚卸の画面詳細設計書", "棚卸の画面の表示と入
 AFTER = D("2027-11-01")
 
 
-def both(tmp_path, design=DESIGN, code=CODE, task=BOTH):
-    """設計と実装に同じ名前の作業があり（成果物は違う）、実装まで予定どおり終わった PJ。後ろに内部結合テストのフェーズがある。"""
+def both(tmp_path, design=DESIGN, code=CODE, task=BOTH, until="2027-08-27", more=False):
+    """設計と実装に同じ名前の作業があり（成果物は違う）、実装まで予定どおり終わった PJ。後ろに内部結合テストのフェーズがある。
+    until は設計の終わりの日。more なら、内部結合テストにも同じ名前の作業があり、その後ろに総合テストがある。"""
     root = C.make(tmp_path, approved=False)
 
     def plan(p):
         phase_of(p, "PH-6", "内部結合テスト", "6", 4, start="2027-11", end="2027-11")
-        for i, name, steps in ((2, design, [("作成", "2027-06-01", "2027-07-30"), ("レビュー", "2027-08-02", "2027-08-27")]),
+        for i, name, steps in ((2, design, [("作成", "2027-06-01", "2027-07-30"), ("レビュー", "2027-08-02", until)]),
                                (3, code, [("作成", "2027-08-30", "2027-09-30"), ("単体テスト", "2027-10-01", "2027-10-29")])):
             p["wbs"]["items"][i].update(task=task if i == 2 else BOTH, scope="棚卸", deliverable=name, start=steps[0][1], end=steps[-1][2],
                                         steps=[{"step": s, "start": a, "end": b} for s, a, b in steps])
+        if more:
+            phase_of(p, "PH-8", "総合テスト", "8", 5, start="2027-12", end="2027-12")
+            p["wbs"]["items"].append({**p["wbs"]["items"][3], "phase": "6", "deliverable": "棚卸の画面の結合の結果", "start": "2027-11-01", "end": "2027-11-26", "steps": []})
     edit(root, C.PLAN, plan)
     C.approve_first(root)
 
@@ -142,10 +146,10 @@ def send(root, name, task=BOTH, end="2027-11-05", step="作成", **fields):
         "steps": [{"step": step, "start": "2027-11-01", "end": end}], **fields}))
 
 
-def closing(root, pid):
+def closing(root, pid, today=AFTER):
     """フェーズを終えるときの、作業の条件と「予定と実績」の結果。"""
     plan = C.read(root, C.PLAN)
-    got = PC.assess(root, plan, next(x for x in plan["master_schedule"]["phases"] if x["id"] == pid), today=AFTER)["results"]
+    got = PC.assess(root, plan, next(x for x in plan["master_schedule"]["phases"] if x["id"] == pid), today=today)["results"]
     return {k: got[k][0] for k in ("WBS", "予定と実績")}, got
 
 
@@ -175,15 +179,100 @@ def test_作業の名前で書いた残りは_前の部分だけが同じ短い�
     assert closing(root, "PH-3")[0] == {"WBS": UNKNOWN, "予定と実績": UNKNOWN} and closing(root, "PH-5")[0] == {"WBS": MET, "予定と実績": MET}
 
 
-@pytest.mark.parametrize("name, task", [("残作業", f"{BOTH}の残り"), (f"{BOTH}の残り", "作成")])
-def test_どのフェーズの残りかが決まらなければ_結ばずに_足した作業として出す(twin, name, task):
+OK, UNSURE = {"WBS": MET, "予定と実績": MET}, {"WBS": UNKNOWN, "予定と実績": UNKNOWN}
+
+
+@pytest.mark.parametrize("name, task", [("残作業", f"{BOTH}の残り"), (f"{BOTH}の残り", "作成"), (f"{BOTH}の残作業", BOTH)])
+def test_作業の名前だけで書いた残りは_遅く終わるフェーズの物に結ぶ(twin, name, task):
+    """同じ名前の作業は設計（8 月に終わる）と実装（10 月に終わる）にある。"""
     send(twin, name, task=task)
-    for pid in ("PH-3", "PH-5"):
-        state, got = closing(twin, pid)
-        assert state == {"WBS": MET, "予定と実績": MET} and "足した 1 件（内部結合テスト 1 件）" in got["予定と実績"][1], pid
+    assert closing(twin, "PH-3")[0] == OK and closing(twin, "PH-5")[0] == UNSURE
     assert version(twin, "2027-11-01") == [1, 1]                                          # 理由が要る
     rows = rows_of(twin, "2")
+    assert rows["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 5 営業日"] and rows["足した作業"] == ["—", "1 件", "内部結合テスト 1 件"]
+
+
+@pytest.mark.parametrize("again", ["（続き）", "（残り）（残り）", "（残り 2）", "の残作業", "（残り）"])
+def test_残りを_2_回送っても_終わっていないフェーズを満たすと出さない(twin, again):
+    """設計の残りを実装へ送って第 2 版を承認し、実装でも終わらなかった分を、内部結合テストへ送る。"""
+    edit(twin, C.PLAN, lambda p: p["wbs"]["items"].append({
+        **p["wbs"]["items"][2], "phase": "5", "deliverable": f"{DESIGN}（残り）", "status": "完了", "start": "2027-08-30", "end": "2027-10-15",
+        "steps": [{"step": "作成", "start": "2027-08-30", "end": "2027-10-15", "status": "完了", "actual_start": "2027-08-30", "actual_end": "2027-10-15"}]}))
+    assert version(twin, "2027-08-27", why="設計が残った") == [0, 0]
+    assert closing(twin, "PH-5")[0] == OK
+    send(twin, f"{DESIGN}{again}")
+    assert closing(twin, "PH-5")[0] == UNSURE
+    PV.propose(twin, trigger="変更", reason="また残った", today=AFTER)
+    assert rows_of(twin, "3")["延びた作業"] == ["—", "1 件", "実装 1 件。いちばん長い延びは 15 営業日"]
+
+
+@pytest.mark.parametrize("to, end, today, hit, state", [
+    ("5", "2027-11-05", "2027-11-01", "設計", {"PH-3": UNSURE}),                                # 後のフェーズの物は、まだ始まっていないので元にしない
+    ("6", "2027-11-30", "2027-12-01", "実装", {"PH-3": OK, "PH-5": UNSURE}),
+    ("8", "2027-12-10", "2027-12-01", "内部結合テスト", {"PH-3": OK, "PH-5": OK, "PH-6": UNSURE})])
+def test_同じ名前が_3_つのフェーズにあれば_足した先より前でいちばん遅く終わるフェーズの物に結ぶ(tmp_path, to, end, today, hit, state):
+    root = both(tmp_path, more=True)
+    send(root, f"{BOTH}の残作業", task="作成", phase=to, end=end)
+    day = D(today)
+    assert {k: closing(root, k, day)[0] for k in state} == state
+    PV.propose(root, trigger="変更", reason="残りを送った", today=day)
+    assert rows_of(root, "2")["延びた作業"][2].startswith(f"{hit} 1 件。")
+
+
+def report(root, pid, today=AFTER):
+    """フェーズ完了の報告に出る、作業の条件・予定と実績・次へ持ち越す物。"""
+    if not (root / PC.FILE).exists():
+        PC.init(root, False)
+    assert PR.write(root, pid, today=today) == 0
+    r = next(x for x in C.read(root, PC.FILE)["reports"] if x["id"] == pid)
+    of = {x["check"]: x for x in r["conditions"]}
+    return of["WBS"], of["予定と実績"], [x for x in r["carried"] if x["ref"] != "IS-01"]      # IS-01 は見本の PJ に初めからある課題
+
+
+def test_どのフェーズの残りかを決められなければ_候補のフェーズをどれも満たすと出さず_持ち越しにも出す(tmp_path):
+    """設計と実装の同じ名前の作業が、同じ日に終わる。"""
+    root = both(tmp_path, until="2027-10-29")
+    assert all(closing(root, x)[0] == OK for x in ("PH-3", "PH-5"))
+    send(root, f"{BOTH}の残作業", task="作成")
+    for pid in ("PH-3", "PH-5"):
+        works, plan, carried = report(root, pid)
+        for x in (works, plan):
+            assert x["result"] == UNKNOWN and "元のフェーズを決められない残りが 1 件" in x["evidence"], pid
+        assert len(carried) == 1 and "1 件" in carried[0]["text"] and carried[0]["due"] == "2027-11-05"
+    PV.propose(root, trigger="変更", reason="残りを送った", today=AFTER)
+    rows = rows_of(root, "2")
     assert rows["延びた作業"] == ["—", "0 件", "変わらない"] and rows["足した作業"] == ["—", "1 件", "内部結合テスト 1 件"]
+
+
+def _move_code(root):
+    edit(root, C.PLAN, lambda p: p["wbs"]["items"][3].update(phase="6", steps=[
+        {**x, "status": "未着手", "actual_start": "", "actual_end": "", "end": "2027-11-05"} for x in p["wbs"]["items"][3]["steps"]]))
+
+
+@pytest.mark.parametrize("how, n", [
+    (lambda r: None, 0), (lambda r: send(r, "別の成果物", task="別の作業"), 0), (lambda r: send(r, f"{CODE}（残り）"), 1),
+    (lambda r: (send(r, f"{CODE}（残り）"), send(r, f"{CODE}（続き）"), send(r, f"{BOTH}の残作業", task="作成")), 3), (_move_code, 2)],
+    ids=["残り無し", "別の物", "残り 1 本", "残り 3 本", "移した"])
+def test_作業の条件と予定と実績と持ち越しは_同じ数を言う(twin, how, n):
+    """片方だけが「満たす・0 件」や「無い」になると、終わったと読まれる。"""
+    how(twin)
+    works, plan, carried = report(twin, "PH-5")
+    if not n:
+        assert (works["result"], plan["result"], carried) == (MET, MET, [])
+        return
+    assert works["result"] != MET and f"{n} 件" in works["evidence"] and works["left"] == f"{n} 件"
+    assert plan["result"] != MET or "移した 2 件" in plan["evidence"]
+    assert len(carried) == 1 and f"作業 {n} 件" in carried[0]["text"] and "内部結合テスト" in carried[0]["text"]
+    assert PR.forbidden(carried[0]["text"]) == []
+
+
+def test_持ち越しの残りの行は_人が書いた欄を残し_件数を今の数で書き直す(twin):
+    send(twin, f"{CODE}（残り）")
+    report(twin, "PH-5")
+    edit(twin, PC.FILE, lambda d: next(x for x in d["reports"][0]["carried"] if x["ref"] != "IS-01").update(otherwise="結合テストの終わりが遅れる"))
+    send(twin, f"{CODE}（続き）", end="2027-11-12")
+    (row,) = report(twin, "PH-5")[2]
+    assert row["otherwise"] == "結合テストの終わりが遅れる" and "作業 2 件" in row["text"] and row["due"] == "2027-11-12"
 
 
 def test_残りを_2_本に分けて送っても_元の_1_件の延びとして_遅い方から数える(twin):

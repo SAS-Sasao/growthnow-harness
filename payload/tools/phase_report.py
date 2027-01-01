@@ -103,12 +103,13 @@ def _documents(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[list[di
 
 
 HELD = "仮置き"
+REST = "作業"   # 終わっていない作業をまとめた 1 行の印
 IMPACTS = {"高": 0, "中": 1, "低": 2}
 
 
-def _carried(root: pathlib.Path, plan: dict, phase: dict) -> tuple[list[dict], int, int]:
-    """次へ持ち越す物（未回答の問合せ・仮置きの問合せ・残る課題）と、中身を出さない問合せ（開発側の中で答える物）の数、仮置きの数。
-    仮置きは数が多いので 1 行にまとめ、中身は問合せ一覧で見る。
+def _carried(root: pathlib.Path, plan: dict, phase: dict, works: dict) -> tuple[list[dict], int, int]:
+    """次へ持ち越す物（終わっていない作業・未回答の問合せ・仮置きの問合せ・残る課題）と、中身を出さない問合せ（開発側の中で答える物）の数、仮置きの数。
+    仮置きは数が多いので 1 行にまとめ、中身は問合せ一覧で見る。終わっていない作業も 1 行にまとめ、数は作業の条件と同じ物（works）を読む。いつも先頭に置く。
     並びは影響の大きい順: 原本の影響（impact。書いていなければ中）、その答えを待つ機能・画面など（blocks）の数、期限の早さ。"""
     import inquiries as INQ
     names, ids = CL._names_of(root), set(PC.open_inquiries(root, plan, phase))
@@ -120,6 +121,10 @@ def _carried(root: pathlib.Path, plan: dict, phase: dict) -> tuple[list[dict], i
     weigh = lambda r, n: (IMPACTS.get(_s(r.get("impact")), 1), -n)   # noqa: E731
     out = [(weigh(r, stops(r)), {"ref": _s(r["id"]), "text": first(r.get("question")), "owner": "発注元", "due": when(r.get("due")), "otherwise": ""})
            for r in rows if r not in inner]
+    if n := works.get("open", 0) + works.get("away", 0):
+        at = [f"このフェーズ {works['open']} 件"] if works["open"] else []
+        text = f"終わっていない作業 {n} 件を終える（今ある所: {'・'.join([*at, *(f'{q} {k} 件' for q, k in works['to'].items())])}）"
+        out.append(((-1, 0), {"ref": REST, "text": text, "owner": "作業の一覧の担当", "due": works["due"] or "未定", "otherwise": ""}))
     if held := PC.held_inquiries(root, plan, phase):
         dues = sorted({_s(r.get("due")) for r in held if PV._date(r.get("due"))})
         out.append((weigh({}, stops(*held)), {"ref": HELD, "text": f"開発側が仮に置いた値 {len(held)} 件を確かめる（中身は問合せ一覧にある）", "owner": "発注元",
@@ -137,7 +142,7 @@ def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tupl
     out["ゲートの記録"] = {MET: (MET, "0 件", f"{_s(gate.get('date'))} に行った" if _s(gate.get("date")) else "行った記録がある"),
                       UNMET: (UNMET, "1 件", "行った記録が無い")}.get(res["ゲートの記録"], (OUT, "—", "このフェーズでは行わない"))
     out[PC.PULLED] = {MET: (MET, "0 件", "取り込んだ"), UNMET: (UNMET, "1 件", "まだ取り込まれていない")}.get(res[PC.PULLED], (UNKNOWN, "—", "取り込みを確かめていない"))
-    asked, open_issues = a["open_inquiries"] - inner, {_s(r.get("id")) for r in PC.open_issues(root)}
+    asked, open_issues = a["open_inquiries"] - inner, {REST, *(_s(r.get("id")) for r in PC.open_issues(root))}
     at = [str(i) for i, r in enumerate(carried, 1) if r["ref"] not in open_issues]
     where = f"下の「持ち越し {'・'.join(at)}」" if 0 < len(at) <= TOP else "下の「次へ持ち越す物」にある" if at else ""
     own = (f"ほかの {inner} 件は、" if asked else f"{inner} 件とも、" if inner > 1 else "") + "開発側の中で答える" if inner else ""
@@ -153,14 +158,14 @@ def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tupl
     now = f"{name}の作業 {len(leaves)} 件のうち {len(left)} 件が残る" if left else f"{name}の作業 {len(leaves)} 件が完了"
     works = a["works"]
     if works and (works["open"] or works["said"]):
-        n = works["open"] + works["moved"]
+        n = works["open"] + works["away"]
         now = f"{name}の作業 {len(leaves)} 件のうち {works['open']} 件が残る" if works["open"] and leaves else now if leaves else "作業の一覧に、このフェーズの作業が無い"
         out["WBS"] = (res["WBS"], f"{n} 件" if n else "—", "。".join([now, *works["said"]]))
     else:
         out["WBS"] = (res["WBS"], f"{len(left)} 件", now) if leaves else (UNKNOWN, "—", "作業の一覧に、このフェーズの作業が無い")
     out["取り決め"] = _agreements(root, res["取り決め"], phase, plan)
     out["成果物"] = docs
-    out["予定と実績"], out["計画の見直し"] = _plan(root, phase, a["results"], today)
+    out["予定と実績"], out["計画の見直し"] = _plan(root, phase, a["results"], today, a["weigh"])
     return out
 
 
@@ -176,7 +181,7 @@ def _agreements(root: pathlib.Path, result: str, phase: dict, plan: dict) -> tup
     return MET, "0 件", f"{max(days)} に合意した" if days else "すべて合意した"
 
 
-def _plan(root: pathlib.Path, phase: dict, results: dict, today: dt.date) -> tuple[tuple[str, str, str], tuple[str, str, str]]:
+def _plan(root: pathlib.Path, phase: dict, results: dict, today: dt.date, w: dict | None = None) -> tuple[tuple[str, str, str], tuple[str, str, str]]:
     if not (root / PV.FILE).exists():
         return (UNKNOWN, "—", "承認した計画の写しが無く、数えていない"), (UNKNOWN, "—", "計画を見直した記録を取っていない")
     r, line = results["予定と実績"][0], PV.lines(root)
@@ -184,7 +189,7 @@ def _plan(root: pathlib.Path, phase: dict, results: dict, today: dt.date) -> tup
     if not PV.baseline(root):
         late = (r, "—", "承認した計画の写しが無い" if PV._bases(root) else "始めの計画を承認した記録が無い")
     else:
-        w = PV.weigh(root, today, name)
+        w = w or PV.weigh(root, today, name)
         said = [f"承認した計画から {w['days']} 営業日遅れ、{days} 営業日の線を越えた"] if w["over"] else []
         said += [f"終わるはずの作業のうち終わった割合が {w['ratio']} で、計画を見直す線の {line['progress_ratio']:.2f} を下回った"] if w["slow"] else []
         said += w["unknown"] if r != MET else [f"{days} 営業日から計画を見直す決まりである"]
@@ -208,7 +213,7 @@ def measure(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None, to
     pr = pr or (int(row["pr"]) if _s(row.get("pr")).isdigit() else None)
     a = PC.assess(root, plan, phase, pr, today, report=True)
     documents, docs = _documents(root, phase, today)
-    carried, inner, held = _carried(root, plan, phase)
+    carried, inner, held = _carried(root, plan, phase, a["works"])
     got = _conditions(root, plan, phase, a, docs, carried, inner, held, today)
     by_hand = [c for c in conds if _s(c.get("check")) not in TEXTS]   # check を書かない条件は、人が確かめて台帳に書いた結果を写す
     return {"conditions": [{"check": k, "text": TEXTS[k], "result": r, "left": left, "evidence": why, **({"held": held} if held and k == "問合せ" else {})} for k, (r, left, why) in got.items()]
@@ -228,7 +233,7 @@ def refresh(root: pathlib.Path, pid: str, pr: int | None = None, today: dt.date 
         text = append_rows(text, "reports", [new]) if doc.get("reports") else text.rstrip("\n") + "\n" + PC._dump({"reports": [new]})
     else:
         new["schedule"] = _kept(old.get("schedule") or [], new["schedule"], "item", ("note",))
-        count = {r["ref"]: r["text"] for r in new["carried"] if r["ref"] == HELD}   # 仮置きの行の文は件数を含むので、毎回作り直す
+        count = {r["ref"]: r["text"] for r in new["carried"] if r["ref"] in (HELD, REST)}   # 仮置きと終わっていない作業の行の文は件数を含むので、毎回作り直す
         new["carried"] = [{**r, "text": count.get(r["ref"], r["text"])} for r in _kept(old.get("carried") or [], new["carried"], "ref", ("text", "otherwise"))]
         text = set_fields(text, "reports", pid, new)
         new = {**old, **new}

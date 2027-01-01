@@ -209,13 +209,13 @@ def docs_result(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[str, s
     return (UNKNOWN, f"レビューが完了した成果物 {len(seen)} 件。レビューの記録が無い成果物 {rest} 件") if rest else (MET, f"成果物 {len(seen)} 件のレビューが完了している")
 
 
-def plan_result(root: pathlib.Path, name: str, today: dt.date) -> tuple[str, str]:
-    """条件「予定と実績」の (結果, 根拠)。順は、線を越えた証拠 → 確かめられない物 → 満たす。「満たす」は、証拠がそろったとき（ok）だけ出す。見直しを起こしたことは見ない。"""
+def plan_result(root: pathlib.Path, name: str, today: dt.date, w: dict | None = None) -> tuple[str, str]:
+    """条件「予定と実績」の (結果, 根拠)。順は、線を越えた証拠 → 確かめられない物 → 満たす。「満たす」は、証拠がそろったとき（ok）だけ出す。見直しを起こしたことは見ない。w は数えた結果（weigh）。"""
     import plan_review as PV
     base = PV.baseline(root)
     if not base:
         return UNKNOWN, "承認した計画の写しが無い" if PV._bases(root) else "始めの計画を承認した記録が無い"
-    w = PV.weigh(root, today, name)
+    w = w or PV.weigh(root, today, name)
     over, more = PV.over_text(w, PV.lines(root)), [x for x in (PV.since_first(root, today, name), *w["notes"]) if x]
     if over:
         return UNMET, "。".join(over + w["unknown"] + more)
@@ -224,13 +224,13 @@ def plan_result(root: pathlib.Path, name: str, today: dt.date) -> tuple[str, str
     return UNKNOWN, "。".join((w["unknown"] or ["遅れを確かめられない"]) + more)
 
 
-def review_results(root: pathlib.Path, phase: dict, today: dt.date) -> dict[str, tuple[str, str]]:
+def review_results(root: pathlib.Path, phase: dict, today: dt.date, w: dict | None = None) -> dict[str, tuple[str, str]]:
     """計画の見直しを始めた案件だけの条件（REVIEW_ONLY）。始めていなければ空。"""
     import plan_review as PV
     if not (root / PV.FILE).exists():
         return {}
     out = {"成果物": docs_result(root, phase, today)}
-    out["予定と実績"] = plan_result(root, _s(phase.get("name")), today)
+    out["予定と実績"] = plan_result(root, _s(phase.get("name")), today, w)
     row = next((r for r in reversed(PV.live(root)) if r.get("trigger") == PV.TRIGGERS[0] and _s(phase.get("id")) in map(_s, r.get("refs") or [])), None)
     if row is None:
         out["計画の見直し"] = (UNMET, "このフェーズの終わりに計画を見直した記録が無い")
@@ -252,10 +252,11 @@ def agreements(root: pathlib.Path) -> tuple[list[tuple[str, str]], list[str]]:
     return found, [kickoff.group_name(cl, g) for g in cl.get("groups") or {} if (ag.get(g) or {}).get("status") not in kickoff.DONE]
 
 
-def _works(root: pathlib.Path, phase: dict, today: dt.date) -> dict:
-    """終えるフェーズの作業の数（承認した計画と今の計画の両方から。tools/plan_review.py の weigh）。計画の見直しを始めていなければ空。"""
+def _weigh(root: pathlib.Path, phase: dict, today: dt.date) -> dict:
+    """終えるフェーズの予定と実績（承認した計画と今の計画の両方から。tools/plan_review.py の weigh）。計画の見直しを始めていなければ空。
+    作業の条件・予定と実績・次へ持ち越す物は、この 1 回の結果を読む。"""
     import plan_review as PV
-    return PV.weigh(root, today, _s(phase.get("name")))["works"] if (root / PV.FILE).exists() and PV.baseline(root) else {}
+    return PV.weigh(root, today, _s(phase.get("name"))) if (root / PV.FILE).exists() and PV.baseline(root) else {}
 
 
 def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, today: dt.date | None = None, report: bool = False) -> dict:
@@ -293,14 +294,15 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, t
                 parts = [f"{c} {n} 件" for c, n in sorted(by.items())] + ([f"未合意 {len(open_)} 単位（{'・'.join(open_[:3])}）"] if open_ else [])
                 res["取り決め"] = (UNMET, "・".join(parts) + (f"。{found[0][1][:60]}" if found else ""))
     today = today or dt.date.today()
-    res |= review_results(root, phase, today)
-    if works := _works(root, phase, today):   # 今の計画の行だけでなく、承認した計画でこのフェーズにあった作業も見る
+    w = _weigh(root, phase, today)
+    res |= review_results(root, phase, today, w)
+    if works := w.get("works") or {}:   # 今の計画の行だけでなく、承認した計画でこのフェーズにあった作業も見る
         works["open"] = max(works["open"], len(left))
         now = f"作業 {len(leaves)} 件のうち {works['open']} 件が未完了" if works["open"] and leaves else res["WBS"][1]
         res["WBS"] = (UNMET if works["open"] or works["moved"] else UNKNOWN if works["unsure"] else res["WBS"][0], "。".join([now, *works["said"]]))
     starts = [r["as"] for r in leaves if r.get("as")]
     ends = [r["ae"] for r in leaves if r.get("ae")]
-    return {"results": res, "works": works, "open_inquiries": len(inq), "open_issues": len(iss),
+    return {"results": res, "works": works, "weigh": w, "open_inquiries": len(inq), "open_issues": len(iss),
             "actual_start": min(starts).isoformat() if starts else "",
             "actual_end": max(ends).isoformat() if ends and not left else ""}
 

@@ -486,7 +486,7 @@ def _moves(a: dict, b: dict, links: dict[str, list[str]], notes: dict[str, str])
             longer[r["mark"]] = (r, n)
     things = _things(was)
     for x in extra:   # 元の 1 件だけに結び、そのいちばん遅く終わる手順から延びを数える。2 本に分けた残りは、遅い方で数える
-        r = max((r for r in _origin(x["names"], things) if r["mark"] in mate and _date(r["end"])), key=lambda r: r["end"], default=None)
+        r = max((r for r in _origin(x["names"], things, x["phase"], x["end"])[0] if r["mark"] in mate and _date(r["end"])), key=lambda r: r["end"], default=None)
         if r and (not _date(x["end"]) or _date(x["end"]) > _date(r["end"])):
             n, had = slip(r, [x["end"]]), longer.get(r["mark"], (r, 0))[1]
             longer[r["mark"]] = (r, None if n is None or had is None else max(n, had))
@@ -912,15 +912,26 @@ def _things(works: list[dict]) -> dict[tuple, list[dict]]:
     return out
 
 
-def _origin(names: list[str], things: dict[tuple, list[dict]]) -> list[dict]:
-    """足した作業の元の作業（手順ごとの行）。いちばん強く当たる物だけを返し、それが 2 つ以上のフェーズにあれば、選ばずに空を返す。
-    名前は人が自由に書くので、言い切れない物が残る。それは、差の 1 枚の「足した作業」の件数と理由（_moves）と、条件の根拠の件数（_notes）が受ける。"""
+def _origin(names: list[str], things: dict[tuple, list[dict]], to: str, end: str) -> tuple[list[dict], set[str]]:
+    """足した作業（to は足した先のフェーズ、end は終わりの日）の元の作業: (元の作業の手順ごとの行, 元を決められないときの候補のフェーズ)。元に結ぶ決まりは、ここだけに書く。
+    いちばん強く当たる物（_kin）が 2 つ以上のフェーズにあれば、足した先と、足した作業より後に終わる物を除き、いちばん遅く終わるフェーズの物を元とする（残りは順に後ろのフェーズへ送られるため）。
+    日が決まっていないか同じ日に終わるフェーズが並べば、選ばずに候補を返す。名前だけでは言い切れない物は、足した作業の件数と理由（_moves・_notes）が受ける。"""
     hits: dict[tuple, list[tuple]] = {}
     for key in things if names else ():
         if (k := _kin(key[0], names)) is not None:
             hits.setdefault(k, []).append(key)
-    best = hits[max(hits)] if hits else []
-    return [r for key in best for r in things[key]] if len({phase for _, phase in best}) == 1 else []
+    by: dict[str, list[dict]] = {}
+    for key in hits[max(hits)] if hits else []:
+        by.setdefault(key[1], []).extend(things[key])
+    if len(by) < 2:
+        return next(iter(by.values()), []), set()
+    by.pop(to, None)
+    ends: dict[str, list[str]] = {q: [r["end"] for (_, phase), rows in things.items() if phase == q for r in rows] for q in by}
+    if not all(_date(x) for v in ends.values() for x in v):
+        return [], set(by)
+    before = {q: max(ends[q]) for q, rows in by.items() if not _date(end) or max(r["end"] for r in rows) < end}
+    top = [q for q, v in before.items() if v == max(before.values())]
+    return (by[top[0]], set()) if len(top) == 1 else ([], set(by))
 
 
 def _phases(root: pathlib.Path, base: dict) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
@@ -1052,30 +1063,39 @@ def weigh(root: pathlib.Path, today: dt.date, phase: str = "", first: bool = Fal
 
     added = [r for r in works if not r["approved"] and r["state"] != ENDED]
     things = _things([r for r in works if r["approved"]]) if own else {}
-    split = [r for r in added if own and r["now_phase"] not in own and any(o["phase"] in own for o in _origin(r["names"], things))]
-    rest = f"{phase}の成果物と同じ成果物の、承認した計画に無い作業 {len(split)} 件が、ほかのフェーズに足してあり、まだ終わっていない"
+    split, tied = [], []   # このフェーズの残り・このフェーズの物かもしれないが、元のフェーズを決められない残り
+    for r in added if own else []:
+        if r["now_phase"] not in own:
+            origin, maybe = _origin(r["names"], things, r["now_phase"], _iso(r["now_end"]))
+            split += [r] if any(o["phase"] in own for o in origin) else []
+            tied += [r] if maybe & own else []
+    rest = [f"{phase}の成果物と同じ成果物の、承認した計画に無い作業 {len(split)} 件が、ほかのフェーズに足してあり、まだ終わっていない"] if split else []
+    rest += [f"元のフェーズを決められない残りが {len(tied)} 件あり、まだ終わっていない（{phase}の物かもしれない）"] if tied else []
     have = any(r["approved"] and r["phase"] in own for r in works)
     unknown = _said([r for r in counted if r["kind"] == UNSURE])
-    unknown += [rest] if split else []
+    unknown += rest
     unknown += ["承認した計画に、このフェーズの作業が無く、比べられない"] if phase and not have else []
     unknown += ["承認した計画の写しが、承認したときの物かを確かめられない"] if untrusted(root, first) else []
 
     known = all(r["kind"] in (ON_TIME, LATE, OVERDUE, AHEAD, DROPPED, ADDED) for r in counted)
     return {"late": late, "days": max((n for part in late.values() for n in part.values()), default=0), "over": over, "slow": _below(p, line["progress_ratio"]),
             "pace": p, "ratio": _ratio_text(p), "unknown": unknown, "ok": bool(have and known and not unknown),
-            "notes": _notes(root, rows, set(now), {r["mark"] for r in counted}, first), "works": _work_state([r for r in works if mine(r)], phase, set(then), rest if split else "")}
+            "notes": _notes(root, rows, set(now), {r["mark"] for r in counted}, first), "works": _work_state([r for r in works if mine(r)], phase, set(then), rest, split + tied)}
 
 
-def _work_state(rows: list[dict], phase: str, then: set[str], rest: str) -> dict:
-    """作業の条件に使う、終えるフェーズの作業の数: {open: このフェーズで終わっていない, moved: 承認した計画にあるほかのフェーズへ移して終わっていない, unsure: 確かめられないか, said: 文}。"""
+def _work_state(rows: list[dict], phase: str, then: set[str], rest: list[str], sent: list[dict]) -> dict:
+    """終えるフェーズの、終わっていない作業の数。作業の条件・予定と実績・次へ持ち越す物は、どれもこの結果を読む（別々に数えると、片方だけ「満たす」になる）。
+    {open: このフェーズで終わっていない, moved: 承認した計画にあるほかのフェーズへ移して終わっていない, away: ほかのフェーズにある、終わっていない物の全部（移した物と、残り）,
+    to: {フェーズ: away の件数}, due: いちばん遅い終わりの日, unsure: 確かめられないか, said: 文}。rest・sent は、ほかのフェーズに足した残りの文と行。"""
     rows = [r for r in rows if r["kind"] != DROPPED]
     here = [r for r in rows if r["state"] == OPEN and phase in r["at"]]
     away = [r for r in rows if r["state"] == OPEN and phase not in r["at"]]
     cut = [r for r in away if not set(r["at"]) & then]   # 承認した計画に無いフェーズ: 段の切り直しか先送りかを、言い切れない
     moved, said = len(away) - len(cut), _said([r for r in rows if r["state"] == UNCLEAR], False)
     said = ([f"ほかのフェーズへ移した {moved} 件が、まだ終わっていない"] if moved else []) + \
-        ([f"新しいフェーズへ移した {len(cut)} 件が、まだ終わっていない（段を切り直したか、先へ送ったかは確かめられない）"] if cut else []) + said + ([rest] if rest else [])
-    return {"open": len(here), "moved": moved, "unsure": bool(cut or rest or any(r["state"] == UNCLEAR for r in rows)), "said": said}
+        ([f"新しいフェーズへ移した {len(cut)} 件が、まだ終わっていない（段を切り直したか、先へ送ったかは確かめられない）"] if cut else []) + said + rest
+    ends = [_iso(r["now_end"]) for r in [*here, *away, *sent]]
+    return {"open": len(here), "moved": moved, "away": len(away) + len(sent), "to": _tally(r["now_phase"] for r in [*away, *sent]), "due": max(ends) if ends and all(ends) else "", "unsure": bool(cut or rest or any(r["state"] == UNCLEAR for r in rows)), "said": said}
 
 
 def _notes(root: pathlib.Path, rows: list[dict], now: set[str], counted: set[str], first: bool) -> list[str]:

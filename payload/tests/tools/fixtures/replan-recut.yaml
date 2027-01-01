@@ -48,12 +48,12 @@ before:
     name: 切り替え
     start: 2028-01
     end: 2028-01
-    wbs: ['6.4', '7.4']
+    wbs: ['6.4', '7.4', '7']
   - id: PH-10
     name: 運用保守
     start: 2028-01
     end: 2028-03
-    wbs: ['8.1']
+    wbs: ['8.1', '8']
   schedule:
   - {wbs: '1', task: 提案と契約}
   - {wbs: '2', task: 要件定義}
@@ -2068,12 +2068,12 @@ after:
     name: 切り替え
     start: 2028-01
     end: 2028-01
-    wbs: ['10.4', '11.4']
+    wbs: ['10.4', '11.4', '11']
   - id: PH-10
     name: 運用保守
     start: 2028-01
     end: 2028-03
-    wbs: ['12.1']
+    wbs: ['12.1', '12']
   schedule:
   - {wbs: '1', task: 提案と契約}
   - {wbs: '2', task: 要件定義}

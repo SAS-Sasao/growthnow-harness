@@ -45,14 +45,13 @@ import id_shapes  # noqa: E402
 import impact  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 from change_record import FOLDER, SIDES, files, path_of  # noqa: E402,F401
+from change_replay import FR_NAME, NEW, Gap, Source, View, _dicts, _flat, _list, lines_of, new_names, texts  # noqa: E402,F401
 from intake import set_fields  # noqa: E402
 
-NEW = "新規"            # 番号がまだ無い機能の at
 KEYS = ("id", "base", "changes", "master_values", "principles", "acceptance", "questions", "unchanged", "withdraws")
 EFFECTS = ("守る", "変える", "足す", "やめる")
 WORDS = {"変える": "前と後の文", "足す": "後の文だけ", "やめる": "前の文だけ"}   # 原則を動かすときに、変更の行に要る物
 BEFORE, AFTER, BOTH, NEITHER, MANY = "前", "後", "両方ある", "どちらも無い", "前が 2 つ以上"
-FR_NAME = "functional-requirements.yaml"
 KINDS = (("SC", "画面"), ("RP", "帳票"), ("IF", "外部との連携"), ("BT", "決まった時刻の処理"))
 DOCS = {kind: id_shapes.KIND_DOCS[k][-1:] for k, kind in KINDS} | {"データ": ("DOC-D17",)}   # 影響する所の種類 → 一覧が載る設計の成果物
 NOTES = {
@@ -67,25 +66,7 @@ NOTES = {
 s, _items = CL._s, CL._items
 
 
-def _flat(v) -> str:
-    """折り返しと空白の違いを除いた文。"""
-    return re.sub(r"\s+", " ", s(v))
-
-
-def _dicts(v) -> list[dict]:
-    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
-
-
-def _list(v) -> list:
-    return v if isinstance(v, list) else [] if v in (None, "") else [v]
-
-
-# ---------------------------------------------------------------- 前と後の当て方（2 つの版の差を導くときも同じ形を使う）
-def texts(row: dict, field: str) -> list[str]:
-    """行の欄に入っている文の並び。文の並び・1 つの文・{number, text} の行のどれでもよい。"""
-    return [s(x.get("text") or x.get("name")) if isinstance(x, dict) else s(x) for x in _list(row.get(field)) if x not in (None, "")]
-
-
+# ---------------------------------------------------------------- 前と後の当て方（人に見せる「今の原本」と、承認の前の案の確かめに使う）
 def state(change: dict, now: list[str]) -> str:
     """変更 1 行が、欄の文の並び now に入っているか。"""
     have = [_flat(x) for x in now]
@@ -100,51 +81,6 @@ def state(change: dict, now: list[str]) -> str:
     if n and m:
         return BOTH
     return MANY if n > 1 else BEFORE if n else AFTER if m else NEITHER
-
-
-class Source:
-    """1 つの版の原本。番号と欄から文を引く。"""
-
-    def __init__(self, root: pathlib.Path, ref: str | None = None):
-        self.snap = impact.snapshot(root, ref)
-        self.recs = impact.records(self.snap)
-        self.fields: dict[str, set[str]] = {}
-        self._flat: dict[str, str] | None = None
-        for files in self.recs.values():
-            for rel, row in files.items():
-                self.fields.setdefault(rel, set()).update(row)
-
-    def flat(self) -> dict[str, str]:
-        """機能要件のほかの、シナリオ・設計・試験の原本の全文 {ファイル: 折り返しと空白の違いを除いた文}（要件の記録・決定・問合せは含まない）。"""
-        if self._flat is None:
-            self._flat = {rel: _flat(t) for rel, t in self.snap.items() if rel.startswith(("docs/02-design/", "docs/03-", "docs/04-", "specs/"))}
-        return self._flat
-
-    def id_of(self, item: dict) -> str:
-        """at の番号。「新規」は名前で探す（まだ無ければ空）。"""
-        if s(item.get("at")) != NEW:
-            return s(item.get("at"))
-        name = s(item.get("name"))
-        return next((i for i, files in self.recs.items() for rel, row in files.items()
-                     if name and pathlib.PurePosixPath(rel).name == FR_NAME and s(row.get("name")) == name), "")
-
-    def file_of(self, rid: str, field: str) -> str | None:
-        """番号の行を持ち、その欄を使うファイル（いちばん前の段のもの）。"""
-        hit = [rel for rel in self.recs.get(rid, {}) if field in self.fields[rel]]
-        return min(hit, key=lambda rel: (impact.ORDER.get(impact.stage_of(rel), 99), rel), default=None)
-
-    def now(self, change: dict) -> list[str]:
-        rid = self.id_of(change)
-        rel = self.file_of(rid, s(change.get("field")))
-        return texts(self.recs[rid][rel], s(change.get("field"))) if rel else []
-
-    def name(self, rid: str) -> str:
-        return next((s(row.get("name") or row.get("title")) for _, row in sorted(self.recs.get(rid, {}).items())
-                     if s(row.get("name") or row.get("title"))), rid)
-
-    def entity(self, name: str) -> dict | None:
-        return next((row for i, files in self.recs.items() if i.startswith("EN-") for row in files.values()
-                     if s(row.get("name")) == name and isinstance(row.get("attributes"), list)), None)
 
 
 # ---------------------------------------------------------------- 読む
@@ -192,18 +128,16 @@ def _later(root: pathlib.Path, row: dict, gate_name: str | None) -> bool:
 
 
 # ---------------------------------------------------------------- 検査
-def _target_errors(doc: dict, src: Source, gone: set[str], chain: Chain) -> list[str]:
-    """CH10 のうち、形と指す先の誤り。gone は、承認した変更が行ごと消した番号。"""
+def _target_errors(doc: dict, src: Source, view: View | None = None) -> list[str]:
+    """CH10 のうち、形と指す先の誤り。承認の前の件だけを見る（承認した中身は動かない）。view を渡せば、反映を待つ件の後の文も、今の文とみなす。"""
     out = [f"決めていない項目 {k} がある（書けるのは {'・'.join(KEYS)}。費用・日程・承認は台帳に書く）" for k in doc if k not in KEYS]
     for k in KEYS[2:-1]:
         v = doc.get(k)
         if v not in (None, "") and (not isinstance(v, list) or len(_dicts(v)) != len(v)):
             out.append(f"{k} の書き方が違い、読めない。1 件ずつ、項目の組の並びで書く")
-    there = lambda i: s(i) == NEW or s(i) in src.recs or s(i) in gone   # noqa: E731
+    there = lambda i: s(i) == NEW or s(i) in src.recs   # noqa: E731
     for i, c in enumerate(_dicts(doc.get("changes")), 1):
         rid, field, head = s(c.get("at")), s(c.get("field")), f"変更 {i} "
-        if rid in gone:
-            continue
         if not there(rid):
             out.append(f"{head}が指す {rid or '番号'} が原本に無い")
         elif rid == NEW and not s(c.get("name")):
@@ -235,7 +169,7 @@ def _target_errors(doc: dict, src: Source, gone: set[str], chain: Chain) -> list
         for v in map(s, _list(m.get("keep")) + _list(m.get("live"))):
             if have and not any(v in attrs or v.startswith(f"{n}の") and v[len(n) + 1:] in attrs for n, attrs in have.items()):
                 out.append(f"{head}の項目「{v}」が「{'・'.join(have)}」に無い")
-    out += _principle_errors(doc, src, gone, chain)
+    out += _principle_errors(doc, src, view)
     for i, a in enumerate(_dicts(doc.get("acceptance")), 1):
         out += [f"条件 {i} が指す {s(x)} が原本に無い" for x in _list(a.get("for")) if not there(x)]
     for u in _dicts(doc.get("unchanged")):
@@ -243,9 +177,8 @@ def _target_errors(doc: dict, src: Source, gone: set[str], chain: Chain) -> list
     return out
 
 
-def _principle_errors(doc: dict, src: Source, gone: set[str], chain: Chain) -> list[str]:
-    """CH10 のうち、守る原則の誤り。原則を動かす行（変える・足す・やめる）と、field: principles の前と後の行が 1 対 1 で合うか。
-    次の件が同じ原則をさらに変えていれば、今の文は、その終わりの文でよい。"""
+def _principle_errors(doc: dict, src: Source, view: View | None) -> list[str]:
+    """CH10 のうち、守る原則の誤り。原則を動かす行（変える・足す・やめる）と、field: principles の前と後の行が 1 対 1 で合うか。"""
     out: list[str] = []
     left = [c for c in _dicts(doc.get("changes")) if s(c.get("field")) == "principles"]
     for p in _dicts(doc.get("principles")):
@@ -254,17 +187,17 @@ def _principle_errors(doc: dict, src: Source, gone: set[str], chain: Chain) -> l
         if effect not in EFFECTS:
             out.append(f"{label}の effect が「{effect}」（{'・'.join(EFFECTS)} のどれか）")
             continue
-        if rid and rid not in src.recs and rid not in gone:
+        if rid and rid not in src.recs:
             out.append(f"{label}が指す {rid} が原本に無い")
             continue
         now = {s(x.get("number")): _flat(x.get("text")) for row in src.recs.get(rid, {}).values()
                for x in _dicts(row.get("principles_retired")) + _dicts(row.get("principles"))}
-        fits = lambda c: {_flat(c.get("before")), _flat(c.get("after")), *chain.ends(rid, "principles", c.get("after"))}   # noqa: B023,E731
+        wait = view.replay.wanted((rid, "principles"), map(s, _list(doc.get("withdraws")))) if view else set()
         hit = next((c for c in left if (s(c.get("at")), s(c.get("name"))) == (s(p.get("at")), s(p.get("name"))) and _moves(c) == effect
-                    and (effect == "足す" or no not in now or now[no] in fits(c))), None)
+                    and (effect == "足す" or no not in now or now[no] in (_flat(c.get("before")), _flat(c.get("after"))) or _flat(c.get("before")) in wait)), None)
         if hit:
             left.remove(hit)
-        if rid and rid not in gone and effect != "足す" and no not in now and not (hit and "" in fits(hit)):
+        if rid and effect != "足す" and no not in now:
             out.append(f"{rid} に{label}が無い")
         elif effect != "守る" and not hit:
             out.append(f"{rid or s(p.get('name'))} の{label}を「{effect}」なら、同じ番号の field: principles の変更に、その原則の{WORDS[effect]}を書く"
@@ -283,52 +216,8 @@ def _draft_left(doc: dict) -> list[int]:
     return [i for i, c in enumerate(_dicts(doc.get("changes")), 1) if "after" in c and not s(c.get("after"))]
 
 
-# ---------------------------------------------------------------- 続けて直した件のつながり
-class Chain:
-    """変更どうしのつながり（ある変更の後の文が、次の変更の前の文）。同じ所を続けて直した件・足した機能を直した件・機能ごと消した件を、終わりまでたどる。
-    つながりはここだけで読む。CH10・CH12・CH14・重なりの知らせ（CH10.重なり）・影響の確かめの記録が、同じ物を使う。"""
-
-    def __init__(self, docs, src: Source):
-        self.src = src
-        self.links = [(src.id_of(c), s(c.get("field")), _flat(c.get("before")), _flat(c.get("after"))) for d in docs for c in _dicts(d.get("changes"))
-                      if s(c.get("before")) and not ("after" in c and not s(c.get("after")))]      # 後の文が空の書きかけは、消す変更ではない
-
-    def id_of(self, item: dict) -> str:
-        """at の番号。「新規」の名前を後の変更が変えたか、機能ごと消していれば、その変更が指す番号。"""
-        return self.src.id_of(item) or next((r for r, f, a, _ in self.links if f == "name" and a == _flat(item.get("name"))), "")
-
-    def ends(self, rid: str, field: str, text: str) -> set[str]:
-        """text を直した変更をたどって着く文の全部（途中の文も）。消す変更に着けば "" を含む。同じ文へ戻る輪があっても、1 つの文は 1 回だけたどる。"""
-        out, todo = set(), [_flat(text)]
-        while todo:
-            now = todo.pop()
-            fresh = {b for r, f, a, b in self.links if (r, f, a) == (rid, field, now)} - out
-            out |= fresh
-            todo += [b for b in fresh if b]
-        return out
-
-    def removed(self) -> set[str]:
-        """機能の行ごと消す変更が、もう原本に入っている番号。"""
-        return {r for r, f, _, b in self.links if f == "name" and not b and self.src.file_of(r, "name") is None}
-
-    def state(self, change: dict, ok: bool = False) -> str:
-        """変更 1 行が、今の原本に入っているか。後の文を別の変更がさらに直していれば「後」とみなす。ok（双方の承認がある件）なら、機能ごと消えた後も「後」とみなす。"""
-        st = state(change, self.src.now(change))
-        if not s(change.get("after")) or st != NEITHER and (st != BEFORE or s(change.get("before"))):
-            return st
-        rid, field = self.id_of(change), s(change.get("field"))
-        ends = self.ends(rid, field, change["after"])
-        now = {_flat(x) for x in self.src.now({"at": rid, "field": field})}
-        return AFTER if now & {_flat(change["after"]), *ends} or "" in ends or ok and rid in self.removed() else st
-
-
-def _states(doc: dict, chain: Chain, ok: bool = False) -> list[tuple[int, dict, str]]:
-    """変更ごとの状態。"""
-    return [(i, c, chain.state(c, ok)) for i, c in enumerate(_dicts(doc.get("changes")), 1)]
-
-
 # ---------------------------------------------------------------- 同じ文を直す 2 件
-def _clash(a: dict, b: dict, src: Source | Chain) -> bool:
+def _clash(a: dict, b: dict, src: Source) -> bool:
     """2 つの変更の行が、片方を反映するともう片方の前の文が無くなる組か: 同じ文を別の文にする・機能の行ごと消す。"""
     if src.id_of(a) != src.id_of(b) or not src.id_of(a):
         return False
@@ -339,19 +228,34 @@ def _clash(a: dict, b: dict, src: Source | Chain) -> bool:
         ("after" in a, _flat(a.get("after"))) != ("after" in b, _flat(b.get("after")))
 
 
-def _rivals(root: pathlib.Path, cid: str, doc: dict, book: dict[str, REC.Case], chain: Chain) -> dict[str, list[int]]:
+def _rivals(root: pathlib.Path, cid: str, doc: dict, book: dict[str, REC.Case], view: View) -> dict[str, list[int]]:
     """まだ原本に入っていない、同じ文を直すほかの件 {番号: [この件の変更の番号]}。やめた件・却下した件・反映した版のある件・互いにやめると書いた件は除く。"""
+    def waits(c: str, k: REC.Case, i: int, row: dict) -> bool:
+        return not view.in_place(c, i) if k.settled else state(row, view.now.now(row)) != AFTER
+
     out: dict[str, list[int]] = {}
+    mine = book.get(cid) or REC.Case(cid, None, doc)
     for other, k in book.items():
         if other == cid or not isinstance(k.doc, dict) or k.dropped or k.decision == REC.REJECTED:
             continue
         version = s((k.row or {}).get("fixed_version"))
         if version and (_ref(root, version) or not version_of(version)) or cid in map(s, _list(k.doc.get("withdraws"))) or other in map(s, _list(doc.get("withdraws"))):
             continue
-        hit = [i for i, c in enumerate(_dicts(doc.get("changes")), 1) if chain.state(c) != AFTER
-               and any(_clash(c, o, chain) and chain.state(o, k.settled) != AFTER for o in _dicts(k.doc.get("changes")))]
+        hit = [i for i, c in enumerate(_dicts(doc.get("changes")), 1) if waits(cid, mine, i, c)
+               and any(_clash(c, o, view.now) and waits(other, k, j, o) for j, o in enumerate(_dicts(k.doc.get("changes")), 1))]
         if hit:
             out[other] = hit
+    return out
+
+
+def _undoes(doc: dict, cid: str, view: View) -> list[str]:
+    """後の文が、効いている前の件の消した文・直した文と同じなのに、withdraws に番号が無い件。"""
+    drop, out = set(map(s, _list(doc.get("withdraws")))), []
+    for i, c, _, b in lines_of(doc):
+        for other in view.replay.order if b else ():
+            if other != cid and other in view.replay.live and other not in drop and any(
+                    a == b and view.replay.key(cid, c) == view.replay.key(other, o) for _, o, a, _ in lines_of(view.replay.docs[other])):
+                out.append(f"変更 {i} の後の文は、{other} が消したか直した文と同じ")
     return out
 
 
@@ -390,7 +294,7 @@ def _fresh(src: Source, olds: list[Source]) -> list[tuple[str, str, str]]:
     return [(fid, f, x) for (fid, f), got in _fr_texts(src).items() for x in got if len(x) >= MIN_TEXT and was and not all(x in w.get(fid, ()) for w in was)]
 
 
-def _leaks(doc: dict, src: Source, olds: list[Source], approved: list[dict], chain: Chain) -> list[str]:
+def _leaks(doc: dict, src: Source, olds: list[Source], approved: list[dict]) -> list[str]:
     """CH11.似た文: 後の文とよく似た、要件の新しい文と、後の文が先に出ているシナリオ・設計。"""
     granted = {_flat(o.get("after")) for d in approved for o in _dicts(d.get("changes"))}
     fresh, out = [x for x in _fresh(src, olds) if x[2] not in granted], []
@@ -398,7 +302,7 @@ def _leaks(doc: dict, src: Source, olds: list[Source], approved: list[dict], cha
         new = _flat(c.get("after"))
         if len(new) < MIN_TEXT or new in granted:
             continue
-        lost = (src.id_of(c), s(c.get("field"))) if chain.state(c) == NEITHER else None      # 直す先の欄の言い換えは、CH10 が言う
+        lost = (src.id_of(c), s(c.get("field"))) if state(c, src.now(c)) == NEITHER else None      # 直す先の欄の言い換えは、CH10 が言う
         out += [f"変更 {i} の後の文に似た文が、{fid}「{src.name(fid)}」の {f} にある（「{x}」）" for fid, f, x in fresh if (fid, f) != lost and _alike(x, c)]
         out += [f"変更 {i} の後の文が、{rel} に出ている" for rel, text in sorted(src.flat().items())
                 if new in text and olds and not all(new in old.flat().get(rel, "") for old in olds)]
@@ -411,30 +315,22 @@ def _what(i: int, c: dict, src: Source) -> str:
     return f"変更 {i}（{rid}{'' if name == rid else f'「{name}」'}の {s(c.get('field'))}）"
 
 
-def _owned(c: dict, src: Source, approved: list[dict]) -> bool:
-    """原本にある文が、承認済みの別の変更の物か（同じ所を同じ文にする・その文をさらに直す）。"""
-    key, text = (src.id_of(c), s(c.get("field"))), _flat(c.get("after"))
-    for o in (o for d in approved for o in _dicts(d.get("changes")) if (src.id_of(o), s(o.get("field"))) == key):
-        if text in (_flat(o.get("after")), _flat(o.get("before"))) if text else _flat(o.get("before")) == _flat(c.get("before")):
-            return True
-    return False
-
-
-def _elsewhere(doc: dict, src: Source, olds: list[Source], approved: list[dict]) -> list[str]:
-    """後の文が、変更が指す番号とは別の機能の行か、同じ機能の別の欄に、新しく入っている所。前から（olds の全部に）ある文は数えない。"""
-    out = []
+def _elsewhere(doc: dict, view: View, olds: list[Source]) -> list[tuple[str, bool]]:
+    """後の文が、変更が指す番号とは別の機能の行か、同じ機能の別の欄に、新しく入っている所 [(文, この枝が入れたか)]。前から（olds の全部に）ある文は数えない。"""
+    src, out = view.now, []
+    new = lambda fid, f, x: x not in map(_flat, view.main.at(fid, f))   # noqa: E731
     fresh = _fresh(src, olds)
     for i, c in enumerate(_dicts(doc.get("changes")), 1):
-        out += [f"変更 {i} の後の文が {fid}「{src.name(fid)}」の {f} に入っている" for fid, f, x in fresh
-                if x == _flat(c.get("after")) and f != s(c.get("field")) and not _owned({**c, "at": fid, "field": f}, src, approved)]
+        out += [(f"変更 {i} の後の文が {fid}「{src.name(fid)}」の {f} に入っている", new(fid, f, x)) for fid, f, x in fresh
+                if x == _flat(c.get("after")) and f != s(c.get("field")) and x not in view.replay.granted(fid, f)]
     for i, c in enumerate(_dicts(doc.get("changes")), 1):
         text, field, rid = _flat(c.get("after")), s(c.get("field")), src.id_of(c)
         for fid, fs in src.recs.items() if text else ():
-            for rel, row in fs.items():
+            for rel in fs:
                 has = lambda x: text in map(_flat, texts(x.recs.get(fid, {}).get(rel, {}), field))   # noqa: B023,E731
                 if fid != rid and pathlib.PurePosixPath(rel).name == FR_NAME and has(src) and not all(map(has, olds)) and \
-                        not _owned({**c, "at": fid}, src, approved):
-                    out.append(f"変更 {i} の後の文が {fid}「{src.name(fid)}」に入っている")
+                        text not in view.replay.granted(fid, field):
+                    out.append((f"変更 {i} の後の文が {fid}「{src.name(fid)}」に入っている", new(fid, field, text)))
     return out
 
 
@@ -467,18 +363,23 @@ class _Olds:
         return self._at(self.ref) + self._at(s(doc.get("base")))
 
 
-def _early(doc: dict, src: Source, olds: _Olds, approved: list[dict]) -> list[str]:
-    """CH11 承認の前なのに、原本に入っている物。後の文そのものが入っている物だけを見る（次の件がさらに直した文は、次の件の物）。"""
-    left = _draft_left(doc)
-    out = [_what(i, c, src) for i, c, st in _states(doc, Chain([], src)) if i not in left and st in (AFTER, BOTH) and not _owned(c, src, approved)]
+def _unasked(cid: str, doc: dict, view: View, olds: _Olds, approved: list[dict]) -> tuple[dict[str, bool], dict[str, str]]:
+    """効かない件（承認の前・却下・やめた）の変更のうち、原本に入っている物 {文: この枝が入れたか} と、後の文がもう原本にある物 {文: 種類}。"""
+    src, out, old = view.now, {}, {}
+    rows = {i: c for i, c, *_ in lines_of(doc)}
+    for i, kind, new in view.unasked(cid, doc):
+        if kind == "入った":
+            out[_what(i, rows[i], src)] = new
+        else:
+            old[_what(i, rows[i], src)] = kind
     if any(s(c.get("after")) for c in _dicts(doc.get("changes"))):
-        out += _elsewhere(doc, src, olds.both(doc), approved)
+        out |= dict(_elsewhere(doc, view, olds.both(doc)))
     now = [k for k, there in _kept(doc, src).items() if there]
     if now:
         was = [_kept(doc, x) for x in olds.both(doc)[:1]]
         granted = {k for d in approved for k in _kept(d, src)}
-        out += [f"残す項目「{v}」（{src.name(i)}）" for i, v in now if was and not was[0].get((i, v)) and (i, v) not in granted]
-    return out
+        out |= {f"残す項目「{v}」（{src.name(i)}）": True for i, v in now if was and not was[0].get((i, v)) and (i, v) not in granted}
+    return out, old
 
 
 def _gone(c: dict, cid: str, k: REC.Case, src: Source) -> str:
@@ -513,46 +414,28 @@ def _inside_words(root: pathlib.Path, doc: dict | None, row: dict) -> str:
 
 
 # ---------------------------------------------------------------- 変更の記録なしで変わった原則
-def _principle_moves(root: pathlib.Path, src: Source, book: dict[str, REC.Case], chain: Chain) -> list[tuple[str, str]]:
+def _principle_moves(book: dict[str, REC.Case], view: View) -> list[tuple[str, str]]:
     """最新の設計の凍結の版から、どの変更にも書いていない原則の変化 [(ファイル, 文)]。文で比べる（番号の付け替えと欠番は FA1 が見る）。
-    凍結の版に原則がまだ無い機能は、初めて決める所なので見ない。承認の前の変更と、前の文へ戻した変更は、CH11 と CH12 が知らせるので重ねない。"""
-    tag = f"spec/v{last_version(root)}"
-    fork = impact.git(root, "merge-base", "HEAD", tag).stdout.strip() if last_version(root) else ""   # 取り込みの遅れた枝で、後から入った原則が消えたと見ない
-    if not fork:
+    凍結の版に原則がまだ無い機能は、初めて決める所なので見ない。効かない件の中身が入った物と、前の文へ戻した物は、CH11 と CH12 が知らせるので重ねない。"""
+    if not view.freeze:
         return []
-    moves = [(src.id_of(c), _flat(c.get("before")), _flat(c.get("after")), k.settled and not k.dropped)
-             for k in book.values() if isinstance(k.doc, dict) for c in _dicts(k.doc.get("changes")) if s(c.get("field")) == "principles"]
-    out = []
-    for rel in dict.fromkeys(rel for fs in src.recs.values() for rel in fs if pathlib.PurePosixPath(rel).name == FR_NAME):
-        try:
-            was_doc = yaml.safe_load(REC.text_at(root, fork, rel) or "")
-        except yaml.YAMLError:
-            continue
-        for old in CL._items(was_doc):
-            rid = s(old.get("id"))
+    src, out = view.now, []
+    idle = [(view.replay.key(c, x), a, b) for c, k in book.items() if c not in view.replay.live for _, x, a, b in lines_of(k.doc)]
+    for rid, files_ in view.base.recs.items():
+        for rel, old in files_.items():
             row = src.recs.get(rid, {}).get(rel)
-            was, now = ({_flat(x) for x in texts(r or {}, "principles")} for r in (old, row))
-            if row is None or not was:
+            if pathlib.PurePosixPath(rel).name != FR_NAME or row is None or not texts(old, "principles"):
                 continue
-            mine = [m[1:] for m in moves if m[0] == rid]
-
-            def left(text: str) -> bool:
-                """無くなった文が、変更で説明できるか（やめた変更の後の文を、次の変更がさらに直した物まで）。"""
-                path = {text} | chain.ends(rid, "principles", text)   # noqa: B023
-                return any(a in path and (ok or not b or b in now) or b == text and a in now for a, b, ok in mine)   # noqa: B023
-
-            def came(text: str) -> bool:
-                return any(b == text or a == text and b not in now for a, b, _ in mine)
-
-            bad = [f"「{x}」が無くなっている" for x in sorted(was - now) if not left(x)] + [f"「{x}」が増えている" for x in sorted(now - was) if not came(x)]
+            was, now, key = {_flat(x) for x in texts(old, "principles")}, {_flat(x) for x in texts(row, "principles")}, (rid, "principles")
+            items = view.replay.slots.get(key, ())
+            live = {x for it in items if any(y.cid in view.replay.live for y in it.layers) for x in it.texts()}
+            gone = live | {a for k, a, b in idle if k == key and (b is None or b in now)}
+            came = live | {x for it in items for x in it.texts()} | {b for k, _, b in idle if k == key and b}
+            bad = [f"「{x}」が無くなっている" for x in sorted(was - now - gone)] + [f"「{x}」が増えている" for x in sorted(now - was - came)]
             if bad:
-                out.append((rel, f"{rid}: {tag} の後に、承認した変更に無い原則の変化がある: {'、'.join(bad)}。原則を変えるのは人の承認が要るので、元に戻すか、変更管理台帳に起こして"
+                out.append((rel, f"{rid}: {view.freeze} の後に、承認した変更に無い原則の変化がある: {'、'.join(bad)}。原則を変えるのは人の承認が要るので、元に戻すか、変更管理台帳に起こして"
                                  f"（`tools/change_log.py draft --cr <番号> --at {rid}:principles:<原則の番号>`）承認を受ける"))
     return out
-
-
-def _docs(book: dict[str, REC.Case]) -> list[dict]:
-    return [k.doc for k in book.values() if isinstance(k.doc, dict)]
 
 
 def _missing(doc: dict, src: Source) -> str:
@@ -565,8 +448,29 @@ def _seen(root: pathlib.Path, cid: str, mark: str) -> bool:
     return any(s(x.get("id")) == cid and s(x.get("file")) == mark for x in _dicts(impact._ledger(root).get("changes")))
 
 
+GAPS = {     # 食い違いの種類 → (記号, 文)
+    "両方ある": ("CH10", "の前の文と後の文が、両方とも原本にある。前の文を消す"),
+    "数が違う": ("CH10", "と同じ欄で、承認した変更に無い文を足すか消している。この件の反映では、承認した文だけを変える"),
+    "戻った": ("CH12", "が、今の原本で前の文か、前の形に戻っている。原本を直すか、戻す変更を新しい番号で起こす"),
+}
+
+
+def _gap_text(g: Gap, k: REC.Case, view: View) -> tuple[str, str]:
+    """食い違いの (記号, 文)。"""
+    c = _dicts(k.doc.get("changes"))[g.line - 1]
+    what = _what(g.line, c, view.now)
+    if g.kind == "行方不明":
+        return "CH10", f"{what}の{_gone(c, g.cid, k, view.now)}"
+    if g.kind == "やめた文":
+        return "CH11", f"{k.dropped} でやめた変更の後の文か残す項目が、原本に入っている: {what}。原本を戻す"
+    if g.kind == "やめたまま":
+        return "CH12", f"{k.dropped} でやめた変更が、原本に残っている: {what}。前の文に戻す"
+    return GAPS[g.kind][0], what + GAPS[g.kind][1]
+
+
 def check(root, release: str | None = None, gate_name: str | None = None) -> list[tuple[str, str, str, str]]:
     """[(level, 記号, 場所, 文)]。台帳も変更のファイルも無ければ空。main で記録のある件は、main の中身で見る（tools/change_record.py の book）。
+    依頼では、この枝が起こした食い違いだけを止める。main に前からある食い違いは知らせるだけにし、凍結で止める。
     凍結（release）では、警告は知らせるだけに下げる（書きかけの変更が、関係の無い凍結を止めない）。"""
     root = pathlib.Path(root)
     book = REC.book(root)
@@ -576,12 +480,15 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
         out.append(("info" if release and level == "warn" else level, code, at, f"{cid}: {msg}"))
 
     docs = {c: k.doc for c, k in book.items() if isinstance(k.doc, dict)}
-    src, olds = Source(root) if docs else None, _Olds(root)
-    chain = Chain(docs.values(), src) if src else None
+    view, olds = View(root, book) if docs else None, _Olds(root)
+    src = view.now if view else None
+    mrows, mdocs = REC.at(root, view.ref) if view and view.ref else ({}, {})
+    gaps = {(g.cid, g.line): g for g in view.gaps()} if view else {}
     approved = {c: docs[c] for c, k in book.items() if k.settled and not k.dropped and c in docs}
+    hard = lambda new: "error" if new or release else "warn"   # noqa: E731
     for cid, k in book.items():
         row, doc, at = k.row or {}, k.doc, path_of(cid) if k.doc is not None else CL.FILE
-        version, ok, off = s(row.get("fixed_version")), k.settled, k.decision == REC.REJECTED or bool(k.dropped)
+        version, ok, off = s(row.get("fixed_version")), k.settled and not k.dropped, k.decision == REC.REJECTED or bool(k.dropped)
         for level, msg in k.problems:
             add(level, "CH13" if level == "error" else "CH13.記録", at, cid, msg)
         if s(row.get("approved_file")) and s(row.get("approved_file")) != REC.fingerprint(doc, row):
@@ -590,7 +497,7 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
         if s(row.get("target_version")) and (version_of(row.get("target_version")) or ("",))[0] != "spec":
             add("warn", "CH12.後の版", CL.FILE, cid, f"入れる版「{s(row.get('target_version'))}」を読めない。spec/v3 か、設計の第 3 版 の形で書く")
         if doc is None:
-            if not k.old and not ok and not off and not version and _list(CL._impact(row).get("requirements")):
+            if not k.old and not k.settled and not off and not version and _list(CL._impact(row).get("requirements")):
                 add("warn", "CH9", at, cid, f"要件が変わる件なのに、変更の中身のファイル（{path_of(cid)}）が無い。"
                                             f"`tools/change_log.py draft --cr {cid} --at <番号>:<欄>` で雛形を作る")
             continue
@@ -598,9 +505,7 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
             add("error", "CH10", at, cid, f"変更の中身を読めない（{doc}）")
             continue
         legit = [d for c, d in approved.items() if c != cid]
-        gone = {s(c.get("at")) for c in _dicts(doc.get("changes")) if ok and "after" not in c and src.file_of(s(c.get("at")), s(c.get("field"))) is None}
-        gone |= chain.removed() if ok else set()
-        errors, signed = [], bool(REC.signed(row))
+        signed, known = bool(REC.signed(row)), mdocs.get(cid) == doc      # known: この枝で書き換えていない中身
         if k.here:
             if s(doc.get("id")) != cid:
                 add("warn", "CH9", at, cid, f"ファイルの名前と、中の番号（{s(doc.get('id')) or '空'}）が違う")
@@ -608,56 +513,75 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
                 big = any(s(p.get("effect")) in EFFECTS[1:] for p in _dicts(doc.get("principles")))
                 add("warn", "CH9", at, cid, "変更管理台帳に行が無い。" + ("守る原則を変えるので、大きさに関わらず台帳に起こして人の承認を受ける" if big else
                                                                "範囲・日程・費用が変わるなら台帳に起こす。変わらないなら、問合せと決定の記録で直してこのファイルを消す"))
-            errors = [] if off or version else _target_errors(doc, src, gone, chain) + [
-                f"やめる変更 {s(x) or '（空）'} が台帳に無い" for x in _list(doc.get("withdraws")) if s(x) not in book or s(x) == cid]
-            errors += [f"変更 {i} は、前と後が同じ文である。変わる所を書くか、この行を消す" for i, c in enumerate(_dicts(doc.get("changes")), 1)
-                       if not ok and not off and _flat(c.get("before")) and _flat(c.get("before")) == _flat(c.get("after"))]
-        for msg in errors:
-            add("error", "CH10", at, cid, msg)
-        if errors:
-            continue
-        if not ok or k.dropped:
-            early = list(dict.fromkeys(x for d in (doc, k.draft) if d for x in _early(d, src, olds, legit)))
+        if k.here and not k.settled and not off:
+            errors = [] if version else _target_errors(doc, src, view)
+            fixed = [] if version else [f"やめる変更 {s(x) or '（空）'} が台帳に無い" for x in _list(doc.get("withdraws")) if s(x) not in book or s(x) == cid]
+            fixed += [f"変更 {i} は、前と後が同じ文である。変わる所を書くか、この行を消す" for i, c in enumerate(_dicts(doc.get("changes")), 1)
+                      if _flat(c.get("before")) and _flat(c.get("before")) == _flat(c.get("after"))]
+            was = {*_target_errors(doc, view.main, view), *fixed} if errors + fixed and known else set()      # main に前からある誤りは、関係の無い依頼を止めない
+            for msg in errors + fixed:
+                add("warn" if msg in was else "error", "CH10", at, cid, msg)
+            if errors + fixed:
+                continue
+        if not ok:
+            early, old = {}, {}
+            for d in (doc, k.draft):
+                if d:
+                    e, o = _unasked(cid, d, view, olds, legit)
+                    early |= {x: new or early.get(x, False) for x, new in e.items()}
+                    old |= o
             if early:
-                add("error", "CH11", at, cid, f"承認の記録が main に無いのに、後の文か残す項目が原本に入っている: {'、'.join(early)}。原本を戻すか、先に承認の記録を main に入れる"
+                add(hard(any(early.values())), "CH11", at, cid, f"承認の記録が main に無いのに、後の文か残す項目が原本に入っている: {'、'.join(early)}。原本を戻すか、先に承認の記録を main に入れる"
                     if not k.dropped else f"{k.dropped} でやめた変更の後の文か残す項目が、原本に入っている: {'、'.join(early)}。原本を戻す")
-            if leak := _leaks(doc, src, olds.both(doc)[:1] if off else olds.both(doc), legit, chain):     # やめた件・却下した件は、main に無い文だけを見る
+            for x, kind in old.items() if not off else ():
+                if kind == "同じ直し":
+                    add("warn", "CH10.重なり", at, cid, f"{x}と同じ直しを、承認した別の件が入れた。この件の変更から外すか、却下を記録する")
+                else:
+                    add("warn" if known else "error", "CH10", at, cid, f"{x}の後の文が、起こす前から原本にある。足す所か文を見直す")
+            if leak := _leaks(doc, src, olds.both(doc)[:1] if off else olds.both(doc), legit):     # やめた件・却下した件は、main に無い文だけを見る
                 add("warn", "CH11.似た文", at, cid, f"{'承認の記録が main に無い' if not off else 'やめたか却下した'}変更の文が、少し違う形で先に入っている所がある: "
                                                 f"{'、'.join(leak)}。同じ中身なら元に戻し、承認の後に、後の文のとおりに入れる")
         if off or not k.here and not ok:
             continue
-        for other, nos in _rivals(root, cid, doc, book, chain).items():
+        for other, nos in _rivals(root, cid, doc, book, view).items():
             both = ok and book[other].settled
             if both or not signed:
                 add("warn", "CH10.重なり", at, cid, f"変更 {'・'.join(map(str, nos))} と同じ文を、{other} も別の文に変える。" + (
                     f"どちらも承認の後なので、片方を反映する前に、もう片方をやめる変更を新しい番号で起こして（中身の withdraws に書く）承認を main に入れる" if both else
                     f"先に承認を受けた件を反映するまで、もう片方は承認を受けられない。1 件にまとめるか、{other} の反映の後に、今の文へ写し直す"))
+        if not ok and (undo := _undoes(doc, cid, view)):
+            add("warn", "CH10.戻す", at, cid, f"{'、'.join(undo)}。前の件をやめて戻すなら、中身の withdraws にその番号を書く。別の変更として足すなら、このままでよい")
         left = _draft_left(doc)
-        found = [x for x in _states(doc, chain, ok) if x[0] not in left]
         ref = _ref(root, version)
+        lost = [x for x in view.missing(cid) if x not in left] if ok else []
+        rows = dict(enumerate(_dicts(doc.get("changes")), 1))
         if version and (ref or release != "spec"):      # 凍結していない版を先に書いただけの件は、下の凍結の検査で見る
-            then = Source(root, ref) if ref else None
-            lost = [_what(i, c, src) for i, c, st in _states(doc, Chain(docs.values(), then), ok) if i not in left and st != AFTER] if then else []
-            lost += [x for x in [_missing(doc, then)] if x] if then else []
-            back = [_what(i, c, src) for i, c, st in found if st == BEFORE and s(c.get("before"))]
-            if lost and ok:
-                add("error", "CH12", at, cid, f"反映した版（{version}）の原本に、後の文か残す項目が無い: {'、'.join(lost)}。反映した版を書き直すか、次の版で反映する")
-            elif back and ok:
-                add("error", "CH12", at, cid, f"反映した版（{version}）を書いたのに、今の原本が前の文になっている: {'、'.join(back)}。原本を直すか、戻す変更を新しい番号で起こす")
+            fresh = s((mrows.get(cid) or {}).get("fixed_version")) != version       # この枝で版を書いた
+            if ok and ref:
+                then = View(root, book, ref)
+                gone = [_what(i, rows[i], src) for i in then.missing(cid)] + [x for x in [_missing(doc, then.now)] if x]
+                if gone:
+                    add(hard(fresh), "CH12", at, cid, f"反映した版（{version}）の原本に、後の文か残す項目が無い: {'、'.join(gone)}。反映した版を書き直すか、次の版で反映する")
+                    continue
+            back = [i for i in lost if s(rows[i].get("before")) and state(rows[i], src.now(rows[i])) == BEFORE]
+            if back:
+                moved = any(_flat(rows[i]["before"]) not in map(_flat, view.main.now(rows[i])) for i in back)
+                add(hard(fresh or moved), "CH12", at, cid, f"反映した版（{version}）を書いたのに、今の原本が前の文になっている: {'、'.join(_what(i, rows[i], src) for i in back)}。"
+                                                           "原本を直すか、戻す変更を新しい番号で起こす")
             continue
         if left:
             add("warn", "CH10.書きかけ", at, cid, f"変更 {'・'.join(map(str, left))} の後の文（after）がまだ空")
-        elif _dicts(doc.get("changes")) and not _dicts(doc.get("acceptance")) and not REC.signed(row):
+        elif _dicts(doc.get("changes")) and not _dicts(doc.get("acceptance")) and not signed:
             add("warn", "CH10.受け入れ", at, cid, "受け入れの条件（acceptance）が空。何を確かめたらできたと言えるかを、承認の前に書く")
-        for i, c, st in found:
-            if st in (NEITHER, MANY) or st == BOTH and ok:
-                add("error", "CH10", at, cid, f"{_what(i, c, src)}の" + {
-                    NEITHER: _gone(c, cid, k, src) if st == NEITHER else "",
-                    BOTH: "前の文と後の文が、両方とも原本にある。前の文を消す",
-                    MANY: "前の文が、同じ欄に 2 つ以上ある。1 つに決まるように直す"}[st])
         if not ok:
+            for i, c in rows.items():
+                st = state(c, src.now(c)) if i not in left else ""
+                if st == MANY or st == NEITHER and _flat(c.get("before")) not in view.replay.wanted(view.replay.key(cid, c), map(s, _list(doc.get("withdraws")))):
+                    was = known and state(c, view.main.now(c)) == st
+                    add("warn" if was else "error", "CH10", at, cid, f"{_what(i, c, src)}の" + (
+                        _gone(c, cid, k, src) if st == NEITHER else "前の文が、同じ欄に 2 つ以上ある。1 つに決まるように直す"))
             continue
-        lost = [x for x in (*(_what(i, c, src) for i, c, st in found if st == BEFORE), _missing(doc, src)) if x]
+        lost = [x for x in (*(_what(i, rows[i], src) for i in lost if (cid, i) not in gaps), _missing(doc, src)) if x]
         real = _dicts(doc.get("changes")) or _dicts(doc.get("master_values"))
         if release == "spec" and _later(root, row, gate_name):
             if lost:
@@ -665,11 +589,20 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
                 continue        # 原本にもう入っていれば、入れる版に関わらず、下で影響の確かめの記録を求める
         if release == "spec" and lost:
             add("error", "CH12", at, cid, f"承認したのに、原本に反映していない: {'、'.join(lost)}")
-        elif release == "spec" and real and not _seen(root, cid, s(row.get("approved_file"))):
+        elif release == "spec" and real and not _seen(root, cid, s(row.get("approved_file"))) and not any(c == cid for c, _ in gaps):
             add("error", "CH12", at, cid, f"反映した後の影響の確かめの記録が無い。設計・仕様・試験の直しを確かめてから `tools/change_log.py reviewed {cid} --by <担当>` で残す")
         if real and not lost and (rest := leftovers(doc, src)):
             add("info", "CH12.残り", at, cid, "前の文の値か語が、ほかの所に残っている。直し忘れでないかを確かめる: " + " ／ ".join(
                 f"「{word}」{len(places)} か所（{'・'.join(x for _, x, _ in places[:12])}{' ほか' if len(places) > 12 else ''}）" for word, places in rest.items()))
+    for g in gaps.values():
+        if g.kind == "戻った" and s((book[g.cid].row or {}).get("fixed_version")):
+            continue             # 反映した版の所で言った
+        code, msg = _gap_text(g, book[g.cid], view)
+        add(hard(g.new), code, path_of(g.cid), g.cid, msg)
+    for cid, msg in _unclear(root, view).items() if view and release != "req" else ():
+        add("error", "CH12", CL.FILE, cid, msg)
+    for cid in REC.behind(root, book) if release == "spec" else ():
+        add("error", "CH12", CL.FILE, cid, "main で承認された件が、この枝にまだ無い。main を取り込んでから凍結する")
     for name in REC.unread(root):
         add("warn", "CH9", f"{FOLDER}/{name}", name.split(".")[0], f"{name} は読まない。名前を CR-001.yaml の形（小文字の .yaml）にする")
     for cid, k in book.items():
@@ -677,8 +610,16 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
             doc = k.doc if isinstance(k.doc, dict) else None
             if msg := _inside_words(root, doc, k.row):
                 add("warn", "CH10.社内の語", path_of(cid) if doc else CL.FILE, cid, msg)
-    for rel, msg in _principle_moves(root, src, book, chain) if src else ():
+    for rel, msg in _principle_moves(book, view) if view else ():
         out.append(("error" if release else "warn", "CH14", rel, msg))
+    return out
+
+
+def _unclear(root: pathlib.Path, view: View) -> dict[str, str]:
+    """履歴から決まらない所 {番号: 理由}。通さずに止める。"""
+    out = view.replay.unsure(view.done)
+    if view.shallow and not view.start:
+        out |= {c: "出発点の版が、履歴の足りない写しにあって分からない。git の履歴を全部取ってから回す" for c in view.replay.order[:1] if c not in out}
     return out
 
 
@@ -699,11 +640,11 @@ def ledger_levels(root, items: list[tuple[str, str, str]], release: str | None =
 
 
 def unreflected(root) -> tuple[int, list[str]]:
-    """(承認した変更の数, まだ反映していない変更の番号)。変更のファイルが無い案件は (0, [])。入れる版が、凍結した最新の版より先の件は数えない。"""
+    """(効いている変更の数, 原本が承認したとおりになっていない変更の番号)。変更のファイルが無い案件は (0, [])。入れる版が、凍結した最新の版より先の件は数えない。"""
     root = pathlib.Path(root)
     n = sum(1 for k in REC.book(root).values() if k.settled and not k.dropped and isinstance(k.doc, dict))
     gate = f"spec/v{last_version(root)}" if last_version(root) else None
-    return n, sorted({m.split(":")[0] for _, c, _, m in check(root, "spec", gate) if c == "CH12"}) if n else []
+    return n, sorted({m.split(":")[0] for lv, c, _, m in check(root, "spec", gate) if lv == "error" and c in ("CH10", "CH11", "CH12")})
 
 
 # ---------------------------------------------------------------- 前の文の値が残る所
@@ -884,7 +825,7 @@ def approve(root, cid: str, side: str, by: str, on: str, verdict: str = REC.APPR
     bad += [x for x in [_inside_words(root, doc, row)] if x]
     if bad:
         raise ValueError("承認する前に直す: " + " ／ ".join(dict.fromkeys(bad)))
-    first = {c: nos for c, nos in _rivals(root, cid, doc or {}, book, Chain(_docs(book), Source(root))).items() if REC.signed(book[c].row)} if doc else {}
+    first = {c: nos for c, nos in _rivals(root, cid, doc, book, View(root, book)).items() if REC.signed(book[c].row)} if doc else {}
     if first:
         raise ValueError(f"{cid} は、先に承認を受けた件と同じ文を直す: " + " ／ ".join(
             f"変更 {'・'.join(map(str, nos))} と同じ文を、{c} が別の文に変える。{c} の反映を待って、今の文に写し直してから承認する。待たないなら、先に {c} をやめる（" + (
@@ -912,16 +853,34 @@ def reviewed(root, cid: str, by: str, note: str = "", today: str | None = None) 
         raise ValueError("--by に確かめた担当を書く")
     if k is None or not k.settled or not isinstance(k.doc, dict):
         raise ValueError(f"{cid} は、双方の承認が main に入っていないか、変更の中身のファイルが無い")
-    src = Source(root)
-    lost = [x for x in (*(_what(i, c, src) for i, c, st in _states(k.doc, Chain(_docs(book), src), True) if st != AFTER), _missing(k.doc, src)) if x]
+    if k.dropped:
+        raise ValueError(f"{cid} は {k.dropped} でやめた変更。確かめの記録は残さない")
+    view = View(root, book, hope=True)
+    src, rows = view.now, dict(enumerate(_dicts(k.doc.get("changes")), 1))
+    if why := _unclear(root, view):
+        raise ValueError("確かめの記録を残せない: " + " ／ ".join(f"{c}: {m}" for c, m in why.items()))
+    gaps = {g.cid: _gap_text(g, book[g.cid], view)[1] for g in view.gaps()}
+    lost = [x for x in (*(_what(i, rows[i], src) for i in view.missing(cid)), _missing(k.doc, src)) if x]
     if lost:
         raise ValueError(f"{cid} を、まだ原本に反映していない: {'、'.join(lost)}")
-    ids = {src.id_of(c) for c in _dicts(k.doc.get("changes"))} | {s(m.get("at")) for m in _dicts(k.doc.get("master_values"))}
+    wait = {c: "まだ原本に反映していない" for c, o in book.items() if o.settled and not o.dropped and isinstance(o.doc, dict) and c != cid
+            and not _later(root, o.row or {}, None) and c not in view.done and (view.missing(c) or _missing(o.doc, src))}
+    if wait | gaps:
+        raise ValueError("原本が、承認した中身のとおりになっていない。全部を反映してから残す: " + " ／ ".join(f"{c}: {m}" for c, m in (wait | gaps).items()))
+    still = view.entered(cid) if cid not in view.seen else []
+    if still is None:
+        raise ValueError(f"{cid} の起票の後の履歴が足りず、反映したかが分からない。git の履歴を全部取ってから回す")
+    if still:
+        raise ValueError(f"{cid} の{'、'.join(_what(i, rows[i], src) for i in still)}が、起票の後に原本へ入ったことを、履歴から確かめられない。起票の前からあった文なら、"
+                         "いったん戻す依頼を main に入れてから、入れ直す。打ち消し合う 2 件なら、1 件ずつ別の依頼で入れるか、両方をやめる変更を起こす")
+    ids = {view.replay.id_of(cid, c) for c in _dicts(k.doc.get("changes"))} | {s(m.get("at")) for m in _dicts(k.doc.get("master_values"))}
     doc, items = impact._ledger(root), impact._items(root)
     wait = [s(x.get("id")) for x in items if s(x.get("status")) == impact.STALE and s(x.get("origin")) in ids]
     if wait:
         raise ValueError(f"影響の記録に、要確認の組が {len(wait)} 件残っている: {'・'.join(wait[:5])}。`tools/impact.py confirm` で確かめてから残す")
     row = {"id": cid, "file": s(k.row.get("approved_file")), "by": s(by), "on": today or dt.date.today().isoformat(), "note": s(note) or None}
+    if names := new_names(k.doc):       # 新しい機能に振った番号。後で名前が変わっても、番号で同じ機能を見る
+        row["ids"] = [view.replay.id_of(cid, {"at": NEW, "name": n}) for n in names]
     rows = [x for x in _dicts(doc.get("changes")) if s(x.get("id")) != cid] + [row]
     impact._write_ledger(root, items, impact._kept(root), rows)
     return row
@@ -1124,7 +1083,7 @@ def show(root, cid: str) -> str:
     doc, src = load(root, cid), Source(root)
     line = lambda k, v: f"- {k}: {s(v).replace(chr(10), ' ') or '（まだ無い）'}"   # noqa: E731
     out = [f"## {cid} {s(row.get('title'))}", "", line("理由", row.get("reason")), line("基準にした版", row.get("baseline")), "", "### 前と後", ""]
-    for i, c, st in _states(doc, Chain([], src)):
+    for i, c, st in ((i, c, state(c, src.now(c))) for i, c in enumerate(_dicts(doc.get("changes")), 1)):
         out += [f"- {_what(i, c, src)}〔今の原本: {st}の文〕" if st in (BEFORE, AFTER) else f"- {_what(i, c, src)}〔今の原本: {st}〕",
                 f"  - 前: {s(c.get('before')) or '（無い。新しく足す）'}", f"  - 後: {s(c.get('after')) or '（消す）'}"]
     for title, key, form in (

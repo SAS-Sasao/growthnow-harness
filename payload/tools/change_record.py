@@ -16,9 +16,11 @@ guard は、承認の欄が変わる依頼（PR）を、承認の workflow が�
 from __future__ import annotations
 
 import dataclasses
+import functools
 import hashlib
 import json
 import pathlib
+import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
@@ -129,7 +131,13 @@ def text_at(root: pathlib.Path, ref: str, rel: str) -> str | None:
 
 
 def at(root: pathlib.Path, ref: str) -> tuple[dict[str, dict], dict[str, dict | str]]:
-    """1 つの版の台帳と中身のファイル（{番号: 行}, {番号: 中身}）。"""
+    """1 つの版の台帳と中身のファイル（{番号: 行}, {番号: 中身}）。返した物は書き換えない。"""
+    sha = impact.git(root, "rev-parse", "-q", "--verify", f"{ref}^{{commit}}").stdout.strip()
+    return _at(pathlib.Path(root), sha or ref)
+
+
+@functools.lru_cache(maxsize=16)
+def _at(root: pathlib.Path, ref: str) -> tuple[dict[str, dict], dict[str, dict | str]]:
     text = text_at(root, ref, CL.FILE)
     try:
         rows = CL._items(yaml.safe_load(text)) if text else []
@@ -257,12 +265,74 @@ def _case(cid: str, r, d, m, md, here: bool) -> Case:
 
 
 def _withdrawn(cases: dict[str, Case]) -> dict[str, Case]:
+    """効いている件がやめると書いた件に、その番号を入れる。やめた件の withdraws は効かない（「やめる件」をやめれば、元の件がまた効く）。"""
+    by: dict[str, list[str]] = {}
     for k in cases.values():
-        if k.settled and isinstance(k.doc, dict):
-            for x in k.doc.get("withdraws") or []:
-                if s(x) in cases and s(x) != k.cid:
-                    cases[s(x)].dropped = k.cid
+        for x in (k.doc.get("withdraws") or []) if k.settled and isinstance(k.doc, dict) else []:
+            if s(x) in cases and s(x) != k.cid:
+                by.setdefault(s(x), []).append(k.cid)
+
+    def stopper(cid: str, path: tuple[str, ...] = ()) -> str:
+        return next((w for w in by.get(cid, ()) if w not in path and not stopper(w, (*path, cid))), "")
+
+    for cid in by:
+        cases[cid].dropped = stopper(cid)
     return cases
+
+
+def effective(rows: dict[str, dict], docs: dict[str, dict | str]) -> dict[str, Case]:
+    """1 つの版の台帳と中身で、双方の承認がある件（やめた件は dropped に、やめた番号が入る）。"""
+    return _withdrawn({c: Case(c, r, docs.get(c), settled=True) for c, r in rows.items() if is_approved(r, docs.get(c))})
+
+
+def behind(root: pathlib.Path, known) -> list[str]:
+    """main で効いているのに、この枝がまだ知らない件（枝を切った後に main で起こし、承認した件）。"""
+    ref = main_ref(pathlib.Path(root))
+    return [c for c, k in effective(*at(root, ref)).items() if not k.dropped and c not in known] if ref else []
+
+
+# ---------------------------------------------------------------- 承認が main に入った順
+@dataclasses.dataclass(frozen=True)
+class Approval:
+    at: int          # 大きいほど後
+    commit: str      # 双方の承認が初めてそろった main の commit（作業ツリーにだけあるときは空）
+    sure: bool       # 履歴が足りて、順が決まるか
+
+
+_MARK_LINES = re.compile(r"(?m)^.*\b(?:id|approved_\w+|rejected_\w+)\b.*$")
+
+
+def approvals(root: pathlib.Path) -> dict[str, Approval]:
+    """{番号: 双方の承認が main に入った所}。main の最初の親だけをたどる台帳の履歴から出す（squash・merge・rebase のどれで入れても同じ）。"""
+    root = pathlib.Path(root)
+    ref = main_ref(root)
+    tip = impact.git(root, "rev-parse", "-q", "--verify", f"{ref or 'HEAD'}^{{commit}}").stdout.strip()
+    out = dict(_approvals(root, tip)) if tip else {}
+    if ref is None:      # main が分からない所では、手元の台帳の承認も読む
+        late = [c for r in CL.load(root) if (c := s(r.get("id"))) not in out and len(signed(r)) == len(SIDES) and not rejected(r)]
+        out |= {c: Approval(1, "", len(late) == 1) for c in late}
+    return out
+
+
+@functools.lru_cache(maxsize=16)
+def _approvals(root: pathlib.Path, tip: str) -> dict[str, Approval]:
+    commits = impact.git(root, "log", "--first-parent", "--diff-merges=first-parent", "--format=%H", tip, "--", f"./{CL.FILE}").stdout.split()
+    both = lambda text: {s(r.get("id")): s(r.get("approved_file")) for r in CL._items(impact._load(text))   # noqa: E731
+                         if len(signed(r)) == len(SIDES) and not rejected(r)}
+    left, out, marks, now = None, {}, None, {}
+    for n, sha in enumerate(commits):
+        text = text_at(root, sha, CL.FILE) or ""
+        if (lines := _MARK_LINES.findall(text)) != marks:       # 承認の欄が変わらない版は読み直さない
+            marks, now = lines, both(text)
+        if left is None:
+            left = dict(now)
+        gone = [c for c in left if now.get(c) != left[c]]       # この版ではまだ承認がそろっていない。1 つ新しい版で入った
+        out |= {c: Approval(-n + 1, commits[n - 1], True) for c in gone}
+        left = {c: m for c, m in left.items() if c not in gone}
+        if not left:
+            break
+    full = impact.git(root, "rev-parse", "--is-shallow-repository").stdout.strip() != "true"
+    return out | {c: Approval(-len(commits) + 1, commits[-1], full) for c in left or {}}
 
 
 LABELS = {"title": "件名", "content": "内容", "reason": "理由", "kind": "種類", "baseline": "基準にした版", "contract": "契約の扱い", "contract_change": "契約の変更",

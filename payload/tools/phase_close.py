@@ -260,7 +260,7 @@ def evaluate(root: pathlib.Path, row: dict, conds: list[dict], pr: int | None) -
         results[_s(c.get("id"))] = (c, r, why)
     import change_file
     n, left = change_file.unreflected(root)
-    if n:   # 追加開発の変更を承認した案件だけ。台帳の条件の行にはせず、締めるときに毎回見る
+    if n or left:   # 追加開発の変更を承認した案件だけ。台帳の条件の行にはせず、締めるときに毎回見る
         results["変更の反映"] = ({"check": "変更の反映", "text": "承認した変更が、すべて原本に反映されている"}, UNMET if left else MET,
                           f"承認した変更 {n} 件のうち、反映していないもの {len(left)} 件（{'・'.join(left)}）" if left else f"承認した変更 {n} 件をすべて反映した")
     return phase, a, results, pr

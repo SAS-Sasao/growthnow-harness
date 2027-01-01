@@ -866,3 +866,10 @@ def test_記録の同じ組の_2_行は_1_組と数える(other):
     for items in ([open_, second], [second, open_]):
         got = onboarding._impact({REV_FILE: {"items": items}}, {})
         assert (got["stale"], got["done"], [f["count"] for f in got["by_file"]]) == (1, 0, [1]), (items, got)
+
+
+def test_言葉の使われている回数は_計画の版の写しと見直しの記録の字を数えない():
+    import onboarding as OB
+    srcs = {"docs/shared/glossary.yaml": {"items": [{"id": "T-1", "term": "棚卸", "status": "確定"}]}, "docs/01-requirements/04-plan/plan.yaml": {"a": "棚卸の画面"}}
+    copies = {"docs/00-project/plan-baselines/v1.yaml": {"a": "棚卸 棚卸"}, "docs/00-project/plan-reviews.yaml": {"a": "棚卸"}}
+    assert [x["_count"] for x in OB._terms(srcs | copies)] == [x["_count"] for x in OB._terms(srcs)] == [1]

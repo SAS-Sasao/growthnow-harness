@@ -5,6 +5,7 @@
 - 見直しを始めていない案件には、何も書かない
 - WBS を作る・直すほかの道具は、uid を落とさず、写して重ねない
 """
+import datetime as dt
 import re
 
 import pytest
@@ -268,6 +269,74 @@ def test_段の切り直しは_行の印を保ち_分けたフェーズの印を
             assert p["uid"] not in old.values()
         elif p["name"] in old:
             assert p["uid"] == old[p["name"]]
+
+
+def _bundled(tmp_path):
+    """設計を束ねた計画（wbs_plan.py phases で分ける前）。"""
+    return make(tmp_path, {W.PLAN: TP.PLAN, "docs/01-requirements/04-plan/test-plan.yaml": TP.TEST_PLAN, "docs/01-requirements/04-plan/estimate.yaml": TP.ESTIMATE})
+
+
+def _master(root):
+    return yaml.safe_load((root / W.PLAN).read_text(encoding="utf-8"))["master_schedule"]["phases"]
+
+
+def test_段の切り直しは_無くなったフェーズの行き先を自分で書き_人は何も書かずに次の案を起こせる(tmp_path, capsys):
+    root = _bundled(tmp_path)
+    C.write(root, C.FR, C.scope_of(1, 1))
+    _start(root)
+    C.approve_first(root)
+    old = {p["name"]: p["uid"] for p in _master(root)}
+    assert P.run(root, True, TP.PHASES) == 0
+    now = {p["name"]: p["uid"] for p in _master(root)}
+    gone = {n: u for n, u in old.items() if u not in now.values()}
+    rows = C.read(root, PV.FILE)["moved_phases"]
+    assert gone and {x["uid"]: x["name"] for x in rows} == {u: n for n, u in gone.items()} and all(x["version"] == 1 for x in rows)
+    assert all(len(x["to"]) > 1 and set(x["to"]) <= set(now.values()) - set(old.values()) for x in rows)
+    assert all(WORK.fullmatch(r["uid"]) for r in _plan(root)) and all(PHASE.fullmatch(u) for u in now.values())
+    found = {c for lv, c, _ in PV.check(root, dt.date(2027, 6, 1))}
+    assert not {"PV11", "PV13", "PV13.小"} & found
+    capsys.readouterr()
+    assert PV.propose(root, trigger="変更", reason="段を分けた", today=dt.date(2027, 6, 1)) == 0
+    assert C.read(root, PV.FILE)["moved_phases"] == rows and PV.unsourced(root, "2") == []
+    assert any(x[0] == "分けたフェーズと行き先" for x in PV.move_rows(root, "2"))
+
+
+@pytest.mark.parametrize("started", [False, True], ids=["見直しを始めていない", "始めの承認の前"])
+def test_承認した計画が無ければ_段の切り直しは今までどおり通り_行き先も書かない(tmp_path, started):
+    root = _bundled(tmp_path)
+    if started:
+        _start(root)
+    was = (root / PV.FILE).read_bytes() if started else None
+    assert P.run(root, True, TP.PHASES) == 0
+    assert ((root / PV.FILE).read_bytes() if started else None) == was
+    assert all(bool(p.get("uid")) == started for p in _master(root))
+
+
+def test_行を足す道具は_見直しを始めた案件の_落ちたフェーズの印を_黙って振らない(tmp_path):
+    root = C.make(tmp_path)
+    plan = C.read(root, C.PLAN)
+    plan["master_schedule"]["phases"][1].pop("uid")
+    plan["wbs"]["items"][0].pop("uid")
+    C.write(root, C.PLAN, plan)
+    assert len(U.keep(root)) == 1
+    plan = C.read(root, C.PLAN)
+    assert not plan["master_schedule"]["phases"][1].get("uid") and WORK.fullmatch(plan["wbs"]["items"][0]["uid"])
+
+
+def test_1_行に_uid_が_2_つあれば_言って止める(tmp_path):
+    p = _put(tmp_path, TEXT.replace("task: 印が先にある, uid: w-0000000a", "task: 印が先にある, uid: w-0000000a, uid: w-0000000b"))
+    text = p.read_bytes()
+    with pytest.raises(ValueError, match="印が先にある.*2 つ"):
+        U.stamp(tmp_path)
+    assert p.read_bytes() == text
+
+
+def test_別名で書いた行は_どの行かを言って止める(tmp_path):
+    p = _put(tmp_path, TEXT.replace("    - {phase: \"2\", task: 印が先にある, uid: w-0000000a}\n", "    - &a {phase: \"2\", task: 元の行}\n    - *a\n"))
+    text = p.read_bytes()
+    with pytest.raises(ValueError, match="別名.*元の行"):
+        U.stamp(tmp_path)
+    assert p.read_bytes() == text
 
 
 def test_差の_1_枚にも_発注元が読む文にも_印を出さない(tmp_path):

@@ -48,11 +48,11 @@ def copy_of(version, p):
     return {"version": version, "phases": phases, "holidays": [], "milestones": [], "works": PV._works(p)}
 
 
-def review(version, added=None, approved=True):
-    """計画の見直しの 1 行。added は足した作業の元の行（None なら欄ごと無い）。"""
+def review(version, added=None, approved=True, moves=()):
+    """計画の見直しの 1 行。added は足した作業の元の行（None なら欄ごと無い）。moves は、この版で無くなったフェーズの行き先と、替えた手順の行。"""
     sure = {f"approved_{s}_{k}": v for s in ("vendor", "client") for k, v in (("by", "人"), ("on", START.isoformat()))} if approved else {}
     return {"id": str(version), "version": version, "trigger": PV.TRIGGERS[0], "result": "見直す", "contract_change": "不要",
-            **({"based_on": START.isoformat(), "copy_sha": "x", "added_sha": PV.seal(added or [])} if approved else {}), **sure, **({} if added is None else {"added": added})}
+            **({"based_on": START.isoformat(), "copy_sha": "x", "added_sha": PV.seal(added or [], moves)} if approved else {}), **sure, **({} if added is None else {"added": added})}
 
 
 # ---------------------------------------------------------------- 道具に答えさせる
@@ -74,11 +74,11 @@ def ask(tmp_path_factory):
         m.setattr(PV.CL, "load", lambda root: [{"id": "CR-001", "decision": "承認"}])
         m.setattr(wbs_sheet, "default_catalog", lambda: {"documents": []})                  # 文書の目録は、作業の数に関わらない
 
-        def run(reviews, copies, p, today, i, dropped=()):
+        def run(reviews, copies, p, today, i, dropped=(), more=None):
             root = roots[reviews is not None]
             now = held["now"] if held.get("plan.yaml") is p else PV.plan_rows(p)
             held.clear()
-            held.update({"plan.yaml": p, "now": now, "plan-reviews.yaml": {"reviews": reviews or [], "dropped": list(dropped)}} | {f"v{c['version']}.yaml": c for c in copies})
+            held.update({"plan.yaml": p, "now": now, "plan-reviews.yaml": {"reviews": reviews or [], "dropped": list(dropped), **(more or {})}} | {f"v{c['version']}.yaml": c for c in copies})
             phase = p["master_schedule"]["phases"][i]
             a = PC.assess(root, p, phase, today=today, report=True)
             carried, inner, kept = PR._carried(root, p, phase, a["works"])

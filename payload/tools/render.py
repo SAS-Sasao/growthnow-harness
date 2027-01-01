@@ -193,7 +193,7 @@ FILE_LABELS["plan-reviews.yaml"] = {
     "approved_client_on": "発注元の承認日", "contract_change": "契約の変更", "contract_signed_on": "変更契約の締結日", "based_on": "基準にした日",
     "copy_sha": "写しの指紋", "added_sha": "足した作業の元と行き先の指紋", "withdrawn_by": "取り下げを決めた人", "withdrawn_on": "取り下げた日", "withdrawn_reason": "取り下げの理由", "crossed": "線を越えた項目", "dropped": "計画から外した作業", "seen": "起こしたときの数", "work": "工数の合計の指紋",
     "added": "足した作業の元", "uid": "作業かフェーズの印", "name": "作業かフェーズの名前", "phase": "足した先のフェーズ", "from": "元（前の作業の印・フェーズの番号・新しい作業のどれか）",
-    "moved_phases": "無くなったフェーズの行き先", "renamed_steps": "無くなった手順の今の名前", "to": "行き先か今の名前", "step": "手順", "works": "当たる作業の印", "change": "変更管理の番号",
+    "moved_phases": "無くなったフェーズの行き先", "moved_milestones": "無くなった区切りの行き先", "renamed_steps": "無くなった手順の今の名前", "to": "行き先か今の名前", "step": "手順", "works": "当たる作業の印", "change": "変更管理の番号",
 }
 # 移行手順書（tools/runbook_sheet.py）
 FILE_LABELS["migration-runbook.yaml"] = {

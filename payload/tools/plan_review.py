@@ -431,8 +431,20 @@ def _gates(copy_: dict) -> dict[str, str]:
 
 def _apart(a: dict, b: dict) -> list[str]:
     """2 つの写しで、承認を受ける中身（AGREED）のうち違う物。"""
-    a, b = ({**x, "gates": _gates(x)} for x in (a, b))
-    return [k for k in AGREED if (a.get(k) or None) != (b.get(k) or None)]
+    return [k for k in AGREED if (bool(_gate_moves(a, b)) if k == "gates" else (a.get(k) or None) != (b.get(k) or None))]
+
+
+def _gate_moves(a: dict, b: dict) -> list[tuple[str, str, str]]:
+    """大日程のゲートの動き [(フェーズの uid, 前, 後)]。無くなったフェーズのゲートが、そのままほかのフェーズへ移った物（段を分けた・束ねた）は入れない。"""
+    ga, gb, now = _gates(a), _gates(b), {_s(p.get("uid")) for p in _rows(b, "phases")}
+    count = lambda g, x: sum(v == x for v in g.values())   # noqa: E731
+    return [(q, x, y) for q in dict.fromkeys(_s(p.get("uid")) for c in (a, b) for p in _rows(c, "phases"))
+            if (x := ga.get(q, "")) != (y := gb.get(q, "")) and (q in now and q in _names_by(a) or x and count(gb, x) < count(ga, x))]
+
+
+def _names_by(copy_: dict) -> dict[str, str]:
+    """写しの大日程のフェーズの名前 {uid: 名前}。"""
+    return {_s(p.get("uid")): _s(p.get("name")) for p in _rows(copy_, "phases")}
 
 
 # ---------------------------------------------------------------- 差
@@ -550,12 +562,8 @@ def _rest_lines(a: dict, b: dict, notes: dict[str, str]) -> list[list[str]]:
     """日程の節に出す、区切りと作業のほかの差: 日付の表・大日程のゲート・休日・見直しの線。"""
     rows = [(k, _s(x.get("date")) or NO_PHASE, _s(y.get("date")) or NO_PHASE, "日付の表に足す" if not x else "日付の表から消す" if not y else _shift(_s(x.get("date")), _s(y.get("date"))),
              bool(x) and (not y or _later(_s(x.get("date")), _s(y.get("date"))))) for k, x, y in _pairs(a.get("dates") or [], b.get("dates") or [], "name")]
-    ga, gb, now = _gates(a), _gates(b), {_s(p.get("uid")): _s(p.get("name")) for p in _rows(b, "phases")}
-    was = {_s(p.get("uid")): _s(p.get("name")) for p in _rows(a, "phases")}
-    for q, name in was.items():
-        x, y = ga.get(q, ""), gb.get(q, "")
-        if x != y and (q in now or x not in gb.values()):   # 無くなったフェーズのゲートが、ほかのフェーズに移っていれば出さない
-            rows.append((f"ゲート（{now.get(q, name)}）", _gate_text(x), _gate_text(y), "ゲートを足す" if not x else "ゲートを外す" if not y else "ゲートを変える", bool(x)))
+    names = {**_names_by(a), **_names_by(b)}
+    rows += [(f"ゲート（{names[q]}）", _gate_text(x), _gate_text(y), "ゲートを足す" if not x else "ゲートを外す" if not y else "ゲートを変える", bool(x)) for q, x, y in _gate_moves(a, b)]
     ha, hb = (set(x.get("holidays") or []) for x in (a, b))
     plus, minus = sorted(hb - ha), sorted(ha - hb)
     said = "。".join(f"{len(x)} 日を{w}（{x[0]}{f' 〜 {x[-1]}' if len(x) > 1 else ''}）" for w, x in (("足す", plus), ("外す", minus)) if x)
@@ -584,7 +592,9 @@ def compare(a: dict, b: dict, r: dict | None = None, over: frozenset | set = fro
     out["範囲"] += _listed([("前提", f"{len(pa)} 件", f"{len(pb)} 件", "。".join(f"{w}: {'・'.join(x)}" for w, x in (("足す", plus), ("やめる", minus)) if x), bool(minus), bool(plus or minus))], notes["範囲"])
     out["日程"] = _stone_lines(a, b, notes["日程"], over, said or {}) + _rest_lines(a, b, {k: v for k, v in notes["日程"].items() if k not in {_s(m.get("name")) for x in (a, b) for m in x.get("milestones") or []}})
     cost = [(k, x.get("amount", 0), y.get("amount", 0)) for k, x, y in _pairs(a.get("cost") or [], b.get("cost") or [], "name")]
-    moved = [_Line([k + (f"（{w}）" if (w := notes["費用"].get(k)) else ""), _yen(x), _yen(y), _signed(y - x)], item=k, weak=y < x) for k, x, y in cost if x != y]
+    # 無くなったフェーズの工程は、合計が減っていなければ、分けるか束ねた先へ移っただけ（行き先と理由は moved_phases が持つ）
+    split = {x["name"] for x in a.get("cost") or []} - {x["name"] for x in b.get("cost") or []} if set(_names_by(a)) - set(_names_by(b)) and sum(y - x for _, x, y in cost) >= 0 else set()
+    moved = [_Line([k + (f"（{w}）" if (w := notes["費用"].get(k)) else ""), _yen(x), _yen(y), _signed(y - x)], item=k, weak=y < x and k not in split) for k, x, y in cost if x != y]
     if cost:
         same, before, after = sum(x for _, x, y in cost if x == y), sum(x for _, x, _ in cost), sum(y for _, _, y in cost)
         moved += ([["変わらない工程の計", _yen(same), _yen(same), "0"]] if same else []) + [["合計", _yen(before), _yen(after), _signed(after - before)]]

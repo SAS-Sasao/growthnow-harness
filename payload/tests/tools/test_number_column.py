@@ -1,7 +1,8 @@
 """Excel の表の番号の列（No.）の幅は、入る番号の桁で決める（backlog 638）。
 
-3 桁までは今の幅のまま（今の成果物の形を変えない）。4 桁以上は 1 行に入る幅にする。印刷の幅の合計は変えず、いちばん広いほかの列から引く。
-4 桁の幅は 8、5 桁は 9: 横 1 頁に縮めて刷る表では字が幅を多く食い、本物の Excel で 4 桁は幅 7 でも 2 行に折れた（2027-01-01 に実測）。
+1〜2 桁は今の幅のまま。3 桁以上は 1 行に入る幅にする。印刷の幅の合計は変えず、いちばん広いほかの列から引く。
+3 桁の幅は 7、4 桁は 8、5 桁は 9: 横 1 頁に縮めて刷る表では字が幅を多く食い、本物の Excel で 3 桁は幅 5 で 1 字ずつ、4 桁は幅 7 でも 2 行に
+折れた（2027-01-01 に実測）。
 """
 import pytest
 from openpyxl import Workbook
@@ -38,13 +39,13 @@ def _table(last):
     return bk.wb.worksheets[-1]
 
 
-@pytest.mark.parametrize("last", ["9", "99", "999"])
-def test_3桁までの番号の列は_今の幅のまま(last):
+@pytest.mark.parametrize("last", ["9", "99"])
+def test_2桁までの番号の列は_今の幅のまま(last):
     assert _widths(_table(last), 4) == [5, 28, 40, 9]
 
 
-@pytest.mark.parametrize("last,width", [("1000", 8), ("1701", 8), ("9999", 8), ("10000", 9), ("12345", 9)])
-def test_4桁以上の番号は_1行に入る幅にし_合計は変えず_いちばん広い列から引く(last, width):
+@pytest.mark.parametrize("last,width", [("100", 7), ("999", 7), ("1000", 8), ("1701", 8), ("9999", 8), ("10000", 9), ("12345", 9)])
+def test_3桁以上の番号は_1行に入る幅にし_合計は変えず_いちばん広い列から引く(last, width):
     ws = _table(last)
     no, case, given, rid = _widths(ws, 4)
     assert _lines(ws, 1, last) == 1

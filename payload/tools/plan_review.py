@@ -59,10 +59,11 @@ RESULTS = ["見直す", "変えない"]
 CHANGE, KEEP = RESULTS
 SIDES = {label: side for side, label in CL.APPROVALS}   # 受託側 → vendor・発注元 → client
 PARTS = ["範囲", "日程", "費用", "体制", "リスク", "成果物の一覧"]
-NOTED = ("範囲", "日程", "体制")   # 差の理由（notes）が要る所。費用は差の数、リスクは手当て、成果物は数え方が理由になる
+NOTED = ("範囲", "日程", "体制")   # 動いた物の全部に、差の理由（notes）が要る所。ほかの節は、無くなった・弱くなった物にだけ要る（_Line の weak）
 LINES = {"delay_business_days": 10, "progress_ratio": 0.80, "progress_notice": 0.90, "notice_weeks": 2}
 UNITS = {"screens": "画面", "functions": "機能", "reports": "帳票", "interfaces": "外部IF"}   # 1 件 1 冊の設計書（目録の each.of）→ 範囲の単位
-AGREED = ("scope", "milestones", "cost", "staffing", "meetings", "documents")   # 承認を受ける中身（作業の細かい日付とリスクは入れない）
+AGREED = {"scope": "範囲", "milestones": "里程標", "cost": "金額", "staffing": "人数", "meetings": "会議体", "documents": "成果物の一覧", "gates": "大日程のゲート", "lines": "見直しの線",
+          "holidays": "休日", "dates": "日付の表", "assumptions": "前提"}   # 承認を受ける中身（作業の細かい日付とリスクは入れない）
 NO_STAFF = "人数は原本に無い"
 SAME = "変わらない"
 CHECKS = {   # 番号 → (重さ, 知らせること)。重さは spec_check と同じ（error は止める・warn は知らせる）
@@ -72,25 +73,25 @@ CHECKS = {   # 番号 → (重さ, 知らせること)。重さは spec_check �
     "PV4": ("warn", "日程か費用の変わる変更・範囲の数の変化があるのに、見直した記録が無い"),
     "PV5": ("warn", "見直しの線を越えた（遅れの営業日・進み具合の比）"),
     "PV6": ("warn", "進み具合の比が、知らせる線を続けて下回った"),
-    "PV7": ("error", "承認した計画と金額・里程標・工数の合計のどれかが違うのに、新しい版の案が無い（待つ案と違う場合も）"),
+    "PV7": ("error", "承認した計画と金額・里程標・大日程のゲート・工数の合計のどれかが違うのに、新しい版の案が無い（待つ案と違う場合も）"),
     "PV7.小": ("warn", "承認した計画か、承認を待つ案と、今の計画が違う（遅れを確かめられない作業か区切りがある場合も）"),
     "PV8": ("error", "契約の変更が要るのに、締結の前に新しい計画を基準にした"),
     "PV9": ("warn", "計画の人数が、参画者の表か体制の表の備考と食い違う（どちらが正しいかは人が決める）"),
     "PV10": ("error", "足した作業の元（どの作業かフェーズの残りか、新しい作業か）が見直しの記録に無いか、使えない"),
     "PV10.小": ("warn", "承認の済んだ版か、案を起こした後に足した作業の元が記録に無い。新しい作業とした物の名前が、残りに見える"),
-    "PV11": ("error", "作業の行か大日程のフェーズに、変わらない印（uid）が無いか、重なっている"),
+    "PV11": ("error", "作業の行か大日程のフェーズか区切りに、変わらない印（uid）が無いか、重なっている"),
     "PV11.小": ("warn", "同じ印を別の作業に使ったように見える。名前が同じフェーズの印が、前の版と違う"),
     "PV12": ("error", "前の版にあった作業の行が、外した記録も引き継ぎの記録も無いまま消えた"),
-    "PV13": ("error", "無くなったフェーズの行き先か、無くなった手順の今の名前が、見直しの記録に無いか、使えない"),
-    "PV13.小": ("warn", "案を起こした後に無くなったフェーズか手順の行き先が、見直しの記録に無い"),
+    "PV13": ("error", "無くなったフェーズ・区切りの行き先か、無くなった手順の今の名前が、見直しの記録に無いか、使えない"),
+    "PV13.小": ("warn", "案を起こした後に無くなったフェーズか区切りか手順の行き先が、見直しの記録に無い"),
     "PV14": ("error", "大日程のフェーズに工程の番号が無く、名前だけでつながっている"),
 }
 HEAD = """# 計画の見直しの記録（DOC-P21）。tools/plan_review.py が行と写しを作る。前の版の行と写し（plan-baselines/）は消さない。
 # 理由・決めてほしいこと（asks）・差の理由（notes）・ほかの案（alternatives）・契約の変更の要否（contract_change）は人が書く。承認は人がし、approve で記録する。
 # 足した作業の元（added の from）も人が書く。承認の後は変えない。uid は道具が振る印で、人は直さない。
-# moved_phases は無くなったフェーズの行き先、renamed_steps は無くなった手順の今の名前。propose が空の行を置き、to を人が書く（wbs_plan.py phases --write で分けたフェーズは道具が書く。違えば直す）。承認の後は変えない。
+# moved_phases は無くなったフェーズの行き先、moved_milestones は無くなった区切りの行き先と理由、renamed_steps は無くなった手順の今の名前。propose が空の行を置き、to を人が書く（wbs_plan.py phases --write で分けたフェーズは道具が書く。違えば直す）。version は道具が書く（前の版の番号）。承認の後は変えない。
 # 断られた案・承認の途中で変える案は、withdraw で取り下げてから新しい案を起こす（行と写しは残り、版の番号は使い回さない）。
-# thresholds は見直しの線。始めの値であり、広い出典は無い（0.80 は実務の記事 1 社の例、ほかは例）。案件ごとに変えてよい。
+# thresholds は見直しの線。始めの値であり、広い出典は無い（0.80 は実務の記事 1 社の例、ほかは例）。案件ごとに変えてよい。緩める直しは、次の版の承認から効く（それまでは、承認した線で見る）。
 #   delay_business_days: 作業か里程標の 1 つでも、承認した計画からこの営業日以上遅れたら見直す
 #   progress_ratio: 今日までに終わるはずの作業の日数のうち終わった割合が、これを下回ったら見直す
 #   progress_notice・notice_weeks: この割合をこの週の数だけ続けて下回ったら知らせる。遅れの見直しを起こすと、そのとき越えていた項目はこの週の数だけ知らせず、過ぎてまだ越えていれば、また知らせる
@@ -142,11 +143,22 @@ def review(root: pathlib.Path, rid: str) -> dict:
     return next((r for r in reviews(root) if _s(r.get("id")) == _s(rid)), {})
 
 
-def lines(root: pathlib.Path) -> dict:
-    """見直しの線。書いていない値と数でない値は始めの値にする。"""
+def _own_lines(root: pathlib.Path) -> dict:
+    """原本に書いてある見直しの線。書いていない値と数でない値は始めの値にする。"""
     mine = _load(root / FILE).get("thresholds")
     mine = mine if isinstance(mine, dict) else {}
     return {k: mine[k] if E.num(mine.get(k)) is not None else v for k, v in LINES.items()}
+
+
+def _looser(key: str, was, now) -> bool:
+    """線 key を was から now にすると、遅れを見つけにくくなるか（日数と週は大きいほど、比は小さいほど緩い）。"""
+    return now < was if key.startswith("progress") else now > was
+
+
+def lines(root: pathlib.Path) -> dict:
+    """見直しの線。直近に承認した計画の線より緩めた値は、次の版を承認するまで効かない。"""
+    was = baseline(root).get("lines") or {}
+    return {k: was[k] if k in was and _looser(k, was[k], v) else v for k, v in _own_lines(root).items()}
 
 
 def copy_path(root: pathlib.Path, version) -> pathlib.Path:
@@ -267,7 +279,7 @@ def _phase_rows(plan: dict) -> list[dict]:
     for i, p in enumerate(_rows(ms if isinstance(ms, dict) else {}, "phases"), 1):
         uid = _s(p.get("uid"))
         w = p.get("wbs")
-        out.append({"uid": uid if uid not in ("", U.NEW_PHASE) and uid not in seen else f"?{i}", **{k: _s(p.get(k)) for k in ("id", "name", "start", "end")}, "wbs": [_s(x) for x in (w if isinstance(w, list) else [w])]})
+        out.append({"uid": uid if uid not in ("", U.NEW_PHASE) and uid not in seen else f"?{i}", **{k: _s(p.get(k)) for k in ("id", "name", "start", "end", "gate")}, "wbs": [_s(x) for x in (w if isinstance(w, list) else [w])]})
         seen.add(uid)
     return out
 
@@ -335,6 +347,12 @@ def _was(copy_: dict) -> list[dict]:
     return [{"uid": k, "pid": v[0], "phase": v[1], "names": v[2], "steps": _keyed([dict(zip(("step", "start", "end", "days"), s)) for s in v[3]])} for k, v in (copy_.get("works") or {}).items()]
 
 
+def ended_in(plan: dict, rows: list[dict] | None = None) -> dict[str, str]:
+    """計画の中で、もう終わっている物 {印: 終わった日}。印は、行の uid・行の uid#手順・区切りの uid。写しに持ち、後で消えたときに、終わっていたかを見分ける。"""
+    out = {_s(m.get("uid")): d.isoformat() for m in _rows(plan, "milestones") if _s(m.get("uid")) and (d := _date(m.get("actual")))}
+    return out | {(x["uid"] if s["step"] == W.ONE_ROW else f"{x['uid']}#{s['key']}"): s["actual"].isoformat() for x in (plan_rows(plan) if rows is None else rows) for s in x["steps"] if s["done"] and s["actual"]}
+
+
 def uid_errors(plan: dict) -> list[str]:
     """変わらない印が無いか、重なっている行を言う文。"""
     return U.blanks(plan) + U.doubles(plan)
@@ -378,18 +396,43 @@ def current(root: pathlib.Path) -> dict:
     meetings = _rows(plan, "meetings") or _rows(_source(root, "stakeholders.yaml"), "meetings")
     return {
         "scope": {k: int(v) if v == int(v) else v for k, v in E.size_of(est).items()},
-        "milestones": [{"name": _s(m.get("name")), "date": _s(m.get("date"))} for m in _rows(plan, "milestones")],
+        "milestones": [{**({"uid": u} if (u := _s(m.get("uid"))) else {}), "name": _s(m.get("name")), "date": _s(m.get("date")), **({"gate": g} if (g := _s(m.get("gate"))) else {})} for m in _rows(plan, "milestones")],
+        "dates": [{"name": _s(d.get("what")), "date": _s(d.get("date"))} for d in _rows(plan, "dates")],
+        "assumptions": _assumptions(plan, est),
+        "lines": _own_lines(root),
         "cost": [{"name": k, "amount": v} for k, v in cost.items()],
         "staffing": staffing(plan),
         "meetings": [{"name": _s(m.get("name")), "frequency": _s(m.get("frequency") or m.get("cadence"))} for m in meetings],
         "risks": [{k: _s(r.get(k)) for k in ("id", "text", "impact", "likelihood", "response")} for r in _rows(_source(root, "risks.yaml"), "items")
-                  if r.get("kind") == "リスク" and _s(r.get("status")) not in ("完了", "取り下げ", "削除")],
+                  if r.get("kind") == "リスク" and _s(r.get("status")) not in CLOSED],
+        "closed": sorted(_s(r.get("id")) for r in _rows(_source(root, "risks.yaml"), "items") if _s(r.get("status")) in CLOSED),
         "documents": _documents(root),
         "phases": [{k: v for k, v in p.items() if k != "wbs"} for p in _phase_rows(plan)],
         "holidays": sorted(d.isoformat() for d in _holidays(plan)),
         "works": _works(plan),
+        "ended": ended_in(plan),
         "work": _work(root),
     }
+
+
+CLOSED = ("完了", "取り下げ", "削除")   # 終わったリスクの状況
+
+
+def _assumptions(plan: dict, est: dict) -> list[str]:
+    """客先に出す前提（PJ 計画の前提と、見積の前提）。"""
+    method = est.get("method") if isinstance(est.get("method"), dict) else {}
+    return [x for v in (plan.get("assumptions"), method.get("common_assumptions")) if isinstance(v, list) for x in map(_s, v) if x]
+
+
+def _gates(copy_: dict) -> dict[str, str]:
+    """写しの大日程のゲート {フェーズの uid: ゲート}。"""
+    return {_s(p.get("uid")): g for p in _rows(copy_, "phases") if (g := _s(p.get("gate")))}
+
+
+def _apart(a: dict, b: dict) -> list[str]:
+    """2 つの写しで、承認を受ける中身（AGREED）のうち違う物。"""
+    a, b = ({**x, "gates": _gates(x)} for x in (a, b))
+    return [k for k in AGREED if (a.get(k) or None) != (b.get(k) or None)]
 
 
 # ---------------------------------------------------------------- 差
@@ -443,31 +486,105 @@ def _signed(v: int) -> str:
     return "0" if round(v / 1000) == 0 else f"{round(v / 1000):+,}"
 
 
-def _listed(rows: list[tuple[str, str, str, str]], notes: dict[str, str]) -> list[list[str]]:
-    """変わった行と、人が理由の行（notes）を置いた変わらない行だけを出す。"""
-    out, moving = [], {name for name, a, b, _ in rows if a != b}
-    for name, a, b, moved in rows:
-        if a != b or name in notes and name not in moving:   # 同じ名前の物が動いていれば、理由はその行の物
-            why = notes.get(name, "")
-            out.append([name, a, b, "。".join(x for x in (moved if a != b else SAME, why) if x)])
+class _Line(list):
+    """差の 1 行 [対象, 前, 後, 差と理由]。item は理由（notes）の名前、moved は動いたか、weak は無くなったか弱くなったか（理由が無ければ、承認を断る）。"""
+
+    def __init__(self, cells, item: str = "", moved: bool = True, weak: bool = False):
+        super().__init__(cells)
+        self.item, self.moved, self.weak = item or cells[0], moved, moved and weak
+
+
+def _listed(rows: list[tuple], notes: dict[str, str]) -> list[list[str]]:
+    """変わった行と、人が理由の行（notes）を置いた変わらない行だけを出す。rows は (対象, 前, 後, 動きの言い方, 弱くなったか, 前と後の字が同じでも動いたか)。"""
+    rows = [(*x, *(False, False)[len(x) - 4:]) for x in rows]
+    out, moving = [], {name for name, a, b, _, _, same in rows if a != b or same}
+    for name, a, b, moved, weak, same in rows:
+        if a != b or same or name in notes and name not in moving:   # 同じ名前の物が動いていれば、理由はその行の物
+            go = a != b or same
+            out.append(_Line([name, a, b, "。".join(x for x in (moved if go else SAME, notes.get(name, "")) if x)], moved=go, weak=weak))
     return out
+
+
+def _tied(a: list[dict], b: list[dict]) -> list[tuple[dict, dict]]:
+    """前と後の区切りの組 [(前の行, 後の行)]（後の並びの順。前だけにある物は後ろ）。同じ区切りかは uid だけで見る。"""
+    left = {_s(x.get("uid")): x for x in a if _s(x.get("uid"))}
+    have = {_s(y.get("uid")) for y in b}
+    return [(left.get(_s(y.get("uid")), {}) if _s(y.get("uid")) else {}, y) for y in b] + [(x, {}) for x in a if not _s(x.get("uid")) or _s(x["uid"]) not in have]
+
+
+def _day(v) -> dt.date | None:
+    """日付。月までの値は、その月の終わりの日。"""
+    if m := re.fullmatch(r"(\d{4})-(\d{2})", _s(v)):
+        return _date(f"{m[1]}-{m[2]}-28") and (_date(f"{m[1]}-{m[2]}-28") + dt.timedelta(days=4)).replace(day=1) - dt.timedelta(days=1)
+    return _date(v)
+
+
+def _later(a: str, b: str) -> bool:
+    """日が a から先へ動いたか、決まらなくなったか。"""
+    x, y = _day(a), _day(b)
+    return bool(a) and a != b and not (y and (not x or y <= x))
+
+
+def _gate_text(v) -> str:
+    return CL.version_text(v) or NO_PHASE
+
+
+def _stone_lines(a: dict, b: dict, notes: dict[str, str], over: frozenset | set, said: dict[str, str]) -> list[list[str]]:
+    """区切りの差の行。over は済んだ区切りの uid（直しても、弱くなったとみない）、said は無くなった区切りの、記録に書いた行き先と理由。"""
+    rows, why = [], dict(notes)
+    for x, y in _tied(a.get("milestones") or [], b.get("milestones") or []):
+        was, now, uid = _s(x.get("date")), _s(y.get("date")), _s(x.get("uid"))
+        named, gated = bool(x and y) and x["name"] != y["name"], bool(x and y) and _s(x.get("gate")) != _s(y.get("gate"))
+        how = ([f"名前を直す（前は「{x['name']}」）"] if named else []) + ([f"ゲートを変える（{_gate_text(x.get('gate'))} → {_gate_text(y.get('gate'))}）"] if gated else [])
+        if was != now or not x or not y:
+            how.append("足した区切り" if not x else "やめた区切り" if not y else "日を決める" if not was else "日を無くす" if not now else _shift(was, now))
+        weak = bool(x and y) and uid not in over and (named or gated or _later(was, now))
+        rows.append(((y or x)["name"], was or NO_PHASE, now or NO_PHASE, "。".join([*how, *([said[uid]] if not y and uid in said else [])]), weak, bool(how)))
+    got = _listed(rows, why)
+    for line in got:   # 記録に理由を書いた物には、理由の行を求めない
+        line.moved = line.moved and not any(line[3].startswith(f"やめた区切り。{s}") for s in said.values())
+    return got
+
+
+def _rest_lines(a: dict, b: dict, notes: dict[str, str]) -> list[list[str]]:
+    """日程の節に出す、区切りと作業のほかの差: 日付の表・大日程のゲート・休日・見直しの線。"""
+    rows = [(k, _s(x.get("date")) or NO_PHASE, _s(y.get("date")) or NO_PHASE, "日付の表に足す" if not x else "日付の表から消す" if not y else _shift(_s(x.get("date")), _s(y.get("date"))),
+             bool(x) and (not y or _later(_s(x.get("date")), _s(y.get("date"))))) for k, x, y in _pairs(a.get("dates") or [], b.get("dates") or [], "name")]
+    ga, gb, now = _gates(a), _gates(b), {_s(p.get("uid")): _s(p.get("name")) for p in _rows(b, "phases")}
+    was = {_s(p.get("uid")): _s(p.get("name")) for p in _rows(a, "phases")}
+    for q, name in was.items():
+        x, y = ga.get(q, ""), gb.get(q, "")
+        if x != y and (q in now or x not in gb.values()):   # 無くなったフェーズのゲートが、ほかのフェーズに移っていれば出さない
+            rows.append((f"ゲート（{now.get(q, name)}）", _gate_text(x), _gate_text(y), "ゲートを足す" if not x else "ゲートを外す" if not y else "ゲートを変える", bool(x)))
+    ha, hb = (set(x.get("holidays") or []) for x in (a, b))
+    plus, minus = sorted(hb - ha), sorted(ha - hb)
+    said = "。".join(f"{len(x)} 日を{w}（{x[0]}{f' 〜 {x[-1]}' if len(x) > 1 else ''}）" for w, x in (("足す", plus), ("外す", minus)) if x)
+    rows.append(("休日", f"{len(ha)} 日", f"{len(hb)} 日", said, bool(plus), bool(plus or minus)))
+    la, lb = a.get("lines") or {}, b.get("lines") or {}
+    rows += [(f"見直しの線（{label}）", _s(la[k]), _s(lb[k]), "緩める" if _looser(k, la[k], lb[k]) else "厳しくする", _looser(k, la[k], lb[k])) for k, label in LINE_NAMES.items() if k in la and k in lb]
+    return _listed(rows, notes)
+
+
+LINE_NAMES = {"delay_business_days": "遅れの営業日", "progress_ratio": "進み具合の比", "progress_notice": "知らせる比", "notice_weeks": "知らせる週の数"}
 
 
 def _risk_cell(r: dict, both: bool) -> str:
     return f"発生の見込み {r['likelihood'] or '未定'}" + (f"・影響 {r['impact'] or '未定'}" if both else "")
 
 
-def compare(a: dict, b: dict, r: dict | None = None) -> dict[str, list[list[str]]]:
-    """2 つの写し（前・後）の差: {節: [[対象, 前, 後, 差と理由]]}。費用は千円。"""
-    notes = {p: {_s(n.get("item")): _s(n.get("why")) for n in _rows(r or {}, "notes") if n.get("part") == p} for p in NOTED}
+def compare(a: dict, b: dict, r: dict | None = None, over: frozenset | set = frozenset(), said: dict[str, str] | None = None) -> dict[str, list[list[str]]]:
+    """2 つの写し（前・後）の差: {節: [[対象, 前, 後, 差と理由]]}。費用は千円。無くなった・弱くなった行は、weak を持つ（_Line）。over と said は _stone_lines と同じ。"""
+    notes = {p: {_s(n.get("item")): _s(n.get("why")) for n in _rows(r or {}, "notes") if n.get("part") == p} for p in PARTS}
     out: dict[str, list[list[str]]] = {}
     sa, sb = a.get("scope") or {}, b.get("scope") or {}
-    out["範囲"] = _listed([(k, _s(sa.get(k)) or "（無い）", _s(sb.get(k)) or "（無い）", _count(sa.get(k, 0), sb.get(k, 0))) for k in dict.fromkeys([*sb, *sa])],
+    out["範囲"] = _listed([(k, _s(sa.get(k)) or "（無い）", _s(sb.get(k)) or "（無い）", _count(sa.get(k, 0), sb.get(k, 0)), sb.get(k, 0) < sa.get(k, 0)) for k in dict.fromkeys([*sb, *sa])],
                         notes["範囲"])
-    out["日程"] = _listed([(k, _s(x.get("date")) or "（無い）", _s(y.get("date")) or "（無い）", _shift(_s(x.get("date")), _s(y.get("date"))))
-                        for k, x, y in _pairs(a.get("milestones") or [], b.get("milestones") or [], "name")], notes["日程"])
+    pa, pb = a.get("assumptions") or [], b.get("assumptions") or []
+    plus, minus = [x for x in pb if x not in pa], [x for x in pa if x not in pb]
+    out["範囲"] += _listed([("前提", f"{len(pa)} 件", f"{len(pb)} 件", "。".join(f"{w}: {'・'.join(x)}" for w, x in (("足す", plus), ("やめる", minus)) if x), bool(minus), bool(plus or minus))], notes["範囲"])
+    out["日程"] = _stone_lines(a, b, notes["日程"], over, said or {}) + _rest_lines(a, b, {k: v for k, v in notes["日程"].items() if k not in {_s(m.get("name")) for x in (a, b) for m in x.get("milestones") or []}})
     cost = [(k, x.get("amount", 0), y.get("amount", 0)) for k, x, y in _pairs(a.get("cost") or [], b.get("cost") or [], "name")]
-    moved = [[k, _yen(x), _yen(y), _signed(y - x)] for k, x, y in cost if x != y]
+    moved = [_Line([k + (f"（{w}）" if (w := notes["費用"].get(k)) else ""), _yen(x), _yen(y), _signed(y - x)], item=k, weak=y < x) for k, x, y in cost if x != y]
     if cost:
         same, before, after = sum(x for _, x, y in cost if x == y), sum(x for _, x, _ in cost), sum(y for _, _, y in cost)
         moved += ([["変わらない工程の計", _yen(same), _yen(same), "0"]] if same else []) + [["合計", _yen(before), _yen(after), _signed(after - before)]]
@@ -475,24 +592,32 @@ def compare(a: dict, b: dict, r: dict | None = None) -> dict[str, list[list[str]
     lack = "原本に無い"
     people = lambda x, src: f"{x['count']} 名" if x else "（無い）" if src.get("staffing") else lack   # noqa: E731
     staff = [(k, people(x, a), people(y, b), _count(x["count"], y["count"], "名") if x and y else "足したチーム" if y and a.get("staffing")
-              else "やめたチーム" if x and b.get("staffing") else NO_STAFF) for k, x, y in _pairs(a.get("staffing") or [], b.get("staffing") or [], "team")]
+              else "やめたチーム" if x and b.get("staffing") else NO_STAFF, bool(x) and (not y or y["count"] < x["count"])) for k, x, y in _pairs(a.get("staffing") or [], b.get("staffing") or [], "team")]
     if not staff:
-        staff = [("開発側の人数", lack, lack, NO_STAFF)]
+        staff = [("開発側の人数", lack, lack, NO_STAFF, False)]
         notes["体制"].setdefault("開発側の人数", "")
     team = _listed(staff, notes["体制"])
     if staff[0][3] == NO_STAFF and staff[0][1] == lack and staff[0][2] == lack:
         team = [["開発側の人数", lack, lack, NO_STAFF]]
-    out["体制"] = team + _listed([(k, _s(x.get("frequency")) or "（無い）", _s(y.get("frequency")) or "（無い）", "回数を変える" if x and y else "足した会議" if y else "やめた会議")
+    out["体制"] = team + _listed([(k, _s(x.get("frequency")) or "（無い）", _s(y.get("frequency")) or "（無い）", "回数を変える" if x and y else "足した会議" if y else "やめた会議", bool(x), bool(x) != bool(y))
                                for k, x, y in _pairs(a.get("meetings") or [], b.get("meetings") or [], "name")], notes["体制"])
     out["リスク"] = []
     for _, x, y in _pairs(a.get("risks") or [], b.get("risks") or [], "id"):
         both = bool(x and y) and x["impact"] != y["impact"]
         same = bool(x and y) and not both and x["likelihood"] == y["likelihood"]
-        if not same or x["response"] != y["response"]:
-            out["リスク"].append([(y or x)["text"], _risk_cell(x, both) if x else "（無い）", _risk_cell(y, both) if y else "（終わった）",
-                               ("手当てを変える。" if same else "") + (y.get("response", "") or "—")])
-    out["成果物の一覧"] = _document_rows(a, b)
+        if same and x["response"] == y["response"] and x["text"] == y["text"]:
+            continue
+        lost = bool(x) and not y and x["id"] not in (b.get("closed") or [])
+        weak = lost or bool(x and y) and (any(LEVELS.get(y[k], 0) < LEVELS.get(x[k], 0) for k in ("impact", "likelihood")) or bool(x["response"]) and not y["response"])
+        how = ("手当てを変える。" if same and x["response"] != y["response"] else "言い方を変える。" if same else "") + (y.get("response", "") or "—")
+        text = (y or x)["text"]
+        out["リスク"].append(_Line([text, _risk_cell(x, both) if x else "（無い）", _risk_cell(y, both) if y else "（一覧から消えた）" if lost else "（終わった）",
+                                 how + (f"。理由: {w}" if (w := notes["リスク"].get(text)) else "")], weak=weak))
+    out["成果物の一覧"] = _document_rows(a, b, notes["成果物の一覧"])
     return out
+
+
+LEVELS = {"低": 1, "中": 2, "高": 3}
 
 
 def _each() -> dict[str, str]:
@@ -502,7 +627,7 @@ def _each() -> dict[str, str]:
             if isinstance(d.get("each"), dict) and d["each"].get("of") in UNITS}
 
 
-def _document_rows(a: dict, b: dict) -> list[list[str]]:
+def _document_rows(a: dict, b: dict, notes: dict[str, str]) -> list[list[str]]:
     da, db, sa, sb = a.get("documents") or {}, b.get("documents") or {}, a.get("scope") or {}, b.get("scope") or {}
     out = []
     order = list(UNITS.values())
@@ -514,17 +639,18 @@ def _document_rows(a: dict, b: dict) -> list[list[str]]:
     if not plus and not minus:
         return out + [["作る成果物の種類", "—", "—", SAME]]
     why = "。".join(f"{w}: {'・'.join(x)}" for w, x in (("足す", plus), ("やめる", minus)) if x)
-    return out + [["作る成果物の種類", f"{len(da)} 種", f"{len(db)} 種", why]]
+    what = "作る成果物の種類"
+    return out + [_Line([what, f"{len(da)} 種", f"{len(db)} 種", "。".join(x for x in (why, notes.get(what, "")) if x)], weak=bool(minus))]
 
 
-def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[str, str]]] | None = None, names: dict[str, dict[str, str]] | None = None,
+def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[str, str]]] | None = None, names: dict[str, tuple[dict[str, str], set[str]]] | None = None,
            sent: dict[str, tuple[set[str], str]] | None = None) -> list[list[str]]:
     """2 つの写しの、作業の動き: [[対象, 前, 後, 差と理由]]。フェーズの終わりの動き（同じ日の動きの区切りがあれば出さない）・分けたフェーズと行き先・延びた作業・消えた作業（この 2 つは 0 件でも出す）・足した作業・移した作業・増えたフェーズ（あるときだけ）。
     同じ作業・同じフェーズかは uid だけで見る。件数は手順で数える。前の作業の残りとして足した行は、見直しの記録に書いた元（good: {足した行の uid: 元}）の延びた作業にも数える。元をフェーズで書いた物は、そのフェーズの終わりから数える。
-    フェーズの終わりの日は、前も後も、その版でそのフェーズにある作業だけから取る（計画の原本と同じ日になる）。names は {行の uid: {前の手順の名前: 今の名前}}、sent は無くなったフェーズの行き先（_Story.goes）。"""
+    フェーズの終わりの日は、前も後も、その版でそのフェーズにある作業だけから取る（計画の原本と同じ日になる）。names は {行の uid: (前の手順の今の名前, 無くなった手順)}（_Story.traced）、sent は無くなったフェーズの行き先（_Story.goes）。"""
     off, was, now, good = _off(a), _was(a), _was(b), good or {}
     left, right = {r["uid"]: r for r in was}, {x["uid"]: x for x in now}
-    pairs = [(r, x, *p) for r in was if (x := right.get(r["uid"])) for p in _same_steps(r, x, (names or {}).get(r["uid"]))]
+    pairs = [(r, x, *p) for r in was if (x := right.get(r["uid"])) for p in _same_steps(r, x, *(names or {}).get(r["uid"], ()))]
     used = {(x["uid"], s["key"]) for _, x, _, got in pairs for s in got}
     gone = [r["pid"] for r in was if r["uid"] not in right for _ in r["steps"]] + [r["pid"] for r, _, _, got in pairs if not got]
     extra = [(x, s) for x in now for s in x["steps"] if (x["uid"], s["key"]) not in used]
@@ -555,15 +681,20 @@ def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[s
     old, new = _names_in(a, was), _names_in(b, now)
     name = lambda q: old.get(q) or new.get(q) or q   # noqa: E731
     where = lambda pids, names=None: "・".join(f"{k} {n} 件" for k, n in _tally((names or old).get(q, "") for q in pids).items())   # noqa: E731
-    stones = {(_s(x.get("date")), _s(y.get("date"))) for _, x, y in _pairs(a.get("milestones") or [], b.get("milestones") or [], "name") if x and y}
+    stones = {(_s(x.get("date")), _s(y.get("date"))) for x, y in _tied(a.get("milestones") or [], b.get("milestones") or []) if x and y}
     out, sent = [], sent or {}
     goes = lambda q: "・".join(new.get(k, k) for k in new if k in sent[q][0])   # noqa: E731
+    ends_a, ends_b = ({_s(p.get("uid")): _s(p.get("end")) for p in _rows(c, "phases")} for c in (a, b))
     for q in old:
         before, after = _phase_end(q, was, a), _phase_end(q, now, b)
         if before != after and (before, after) not in stones:
             gone_ = "作業がすべて無くなった（後は大日程の月）" if _date(before) and not any(x["pid"] == q for x in now) else ""
             label = old[q] if new.get(q, old[q]) == old[q] else f"{old[q]} → {new[q]}"
             out.append([f"フェーズの終わり（{label}）", before, after, "無くなったフェーズ" + (f"（行き先は {goes(q) or '無い'}）" if q in sent and not sent[q][1] else "") if after == NO_PHASE else gone_ or (_shift(before, after) if before != NO_PHASE else "日付を変える")])
+        elif old[q] and q in new and _later(*(was_to := (ends_a.get(q, ""), ends_b.get(q, "")))):   # 作業の日は同じで、大日程の月だけを先へ動かした
+            out.append([f"大日程の終わり（{new[q]}）", *(x or NO_PHASE for x in was_to), _shift(*was_to) if all(was_to) else "日を無くす"])
+    if called := [f"{old[q]} → {new[q]}" for q in old if q in new and old[q] != new[q]]:
+        out.append([PHASE_NAMED, "—", f"{len(called)} 件", "・".join(called)])
     if cut := [q for q, (to, why) in sent.items() if len(to) > 1 and not why]:
         out.append([CUT, "—", f"{len(cut)} 件", "。".join(f"{name(q)} → {goes(q)}" for q in cut)])
     most = max((n for _, n in longer.values() if n), default=0)
@@ -578,6 +709,11 @@ def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[s
         out.append(["移した作業", "—", f"{len(went)} 件", "。".join(x for x in (
             "・".join(f"{k} {n} 件" for k, n in _tally(k for k, _ in went).items()), f"いちばん遅い終わりの日は {max(ends)}" if ends else "",
             f"終わりの日が決まっていない物 {len(went) - len(ends)} 件" if len(ends) < len(went) else "") if x)])
+    called = [(old_, new_) for m in right if m in left for old_, new_ in (names or {}).get(m, ({}, ()))[0].items()]
+    if called:
+        out.append([CALLED, "—", f"{len(called)} 件", "・".join(f"{a_} → {b_ if b_ != W.ONE_ROW else '手順に分けない 1 行'} {n} 件" for (a_, b_), n in _tally_of(called))])
+    if said := [(r["names"][3] or r["names"][2], right[r["uid"]]["names"][3] or right[r["uid"]]["names"][2]) for r in was if r["uid"] in right and r["names"][2:] != right[r["uid"]]["names"][2:]]:
+        out.append([RENAMED, "—", f"{len(said)} 件", "・".join(f"{a_} → {b_}" if a_ != b_ else a_ for a_, b_ in said[:3]) + (" ほか" if len(said) > 3 else "")])
     for q in new:
         if q not in old:
             n = sum(len(x["steps"]) for x in now if x["pid"] == q)
@@ -587,6 +723,8 @@ def _moves(a: dict, b: dict, notes: dict[str, str], good: dict[str, list[tuple[s
 
 NO_PHASE = "（無い）"
 CUT = "分けたフェーズと行き先"
+CALLED, RENAMED, PHASE_NAMED = "名前を直した手順", "名前を直した作業", "名前を直したフェーズ"
+SHOWN_ONLY = (CUT, CALLED, RENAMED, PHASE_NAMED)   # 見せるだけで、理由を求めない行
 
 
 def _names_in(copy_: dict, rows: list[dict]) -> dict[str, str]:
@@ -608,6 +746,11 @@ def _phase_end(pid: str, rows: list[dict], copy_: dict) -> str:
     return next((_s(p.get("end")) for p in _rows(copy_, "phases") if _s(p.get("uid")) == pid), NO_PHASE)
 
 
+def _tally_of(pairs: list) -> list[tuple]:
+    """[(組, 件数)]（出た順）。"""
+    return [(x, pairs.count(x)) for x in dict.fromkeys(pairs)]
+
+
 def _tally(names) -> dict[str, int]:
     out: dict[str, int] = {}
     for n in names:
@@ -625,13 +768,37 @@ def move_rows(root: pathlib.Path, rid: str) -> list[list[str]]:
     old = _before(root, r)
     if not old:
         return []
-    story, layer = _story(root), _layer_of(root, rid)[1]
-    return _moves(copy_of(root, old["version"]), copy_of(root, r["version"]), _notes_of(r, "日程"), {} if withdrawn(r) else story.origins, story.renames(old["version"]), layer.get("sent"))
+    story, (at, layer) = _story(root), _layer_of(root, rid)
+    return _moves(copy_of(root, old["version"]), copy_of(root, r["version"]), _notes_of(r, "日程"), {} if withdrawn(r) else story.origins, story.traces(old["version"], at) if layer else {}, layer.get("sent"))
 
 
 def _stirred(rows: list[list[str]]) -> list[str]:
-    """動いた行の名前（差の理由が要る。分けたフェーズの行き先は、理由を求めない）。"""
-    return [x[0] for x in rows if x[0] != CUT and x[1] != x[2] and x[2] != "0 件" and not x[3].startswith(SAME)]
+    """動いた行の名前（差の理由が要る。分けたフェーズの行き先と、名前を直した件数は、見せるだけ）。"""
+    return list(dict.fromkeys(x.item if isinstance(x, _Line) else x[0] for x in rows if (x.moved if isinstance(x, _Line) else x[0] not in SHOWN_ONLY and x[1] != x[2] and x[2] != "0 件" and not x[3].startswith(SAME))))
+
+
+def unexplained(root: pathlib.Path, rid: str) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """見直し rid の差のうち、理由の無い物: (無くなった・弱くなった物と、作業の動き, そのほかの動いた物)。[(節, 対象)]。始めの物が 1 つでもあれば、承認を断る。"""
+    r, must, rest = review(root, rid), [], []
+    d, moves = diff_of(root, rid), _stirred(move_rows(root, rid))
+    for p in PARTS:
+        why = _notes_of(r, p)
+        weak = {x.item for x in d[p] if isinstance(x, _Line) and x.weak} | set(moves if p == "日程" else ())
+        for x in _stirred(d[p]) if p in NOTED else sorted(weak):
+            if not why.get(x):
+                (must if x in weak else rest).append((p, x))
+    if _hidden_work(copy_of(root, _before(root, r).get("version")), copy_of(root, r.get("version"))) and not _notes_of(r, "費用").get(WORK_SUM):
+        must.append(("費用", WORK_SUM))
+    return must, rest
+
+
+WORK_SUM = "工数の合計"
+
+
+def _hidden_work(a: dict, b: dict) -> bool:
+    """金額は同じで、工数の合計だけが違うか。工数は客先に出さない数なので差の 1 枚には出さず、理由を社内の記録（notes）にだけ求める。"""
+    x, y = a.get("work") or {}, b.get("work") or {}
+    return (a.get("cost") or []) == (b.get("cost") or []) and any(x[k] != v for k, v in y.items() if k in x)
 
 
 def _before(root: pathlib.Path, r: dict) -> dict:
@@ -643,9 +810,32 @@ def _before(root: pathlib.Path, r: dict) -> dict:
 
 def diff_of(root: pathlib.Path, rid: str) -> dict[str, list[list[str]]]:
     """前の版との差（compare に、作業の動きを足した物）。"""
-    r = review(root, rid)
-    d = compare(copy_of(root, _before(root, r).get("version")), copy_of(root, r.get("version")), r)
+    r, old = review(root, rid), _before(root, review(root, rid))
+    at, layer = _layer_of(root, rid)
+    a, b = copy_of(root, old.get("version")), copy_of(root, r.get("version"))
+    d = compare(a, b, r, _stones_over(root, a, b), _stones_said(root, at) if layer and old else {})
     return {**d, "日程": d["日程"] + move_rows(root, rid)}
+
+
+def _stones_over(root: pathlib.Path, a: dict, b: dict) -> set[str]:
+    """もう済んでいる区切りの uid（写しを取ったときか今、実績があるか、承認した計画のゲートが承認済み）。"""
+    was = {_s(m.get("uid")): m for m in a.get("milestones") or []}
+    now = {_s(m.get("uid")): m for m in _rows(_source(root, "plan.yaml"), "milestones")}
+    return {u for u, m in was.items() if u in (a.get("ended") or {}) or u in (b.get("ended") or {}) or stone_done(root, {**now.get(u, {}), "gate": m.get("gate")})}
+
+
+def _stones_said(root: pathlib.Path, i: int) -> dict[str, str]:
+    """i 番目の版で無くなった区切りの {uid: 行き先と理由を言う文}。"""
+    story, out = _story(root), {}
+    was, now = (story.layers[j]["stones"] for j in (i - 1, i)) if i else ({}, {})
+    for m in was:
+        if m not in now:
+            to, why = story.goes(m, i, "stones")
+            if cid := story._drop(m, i - 1):
+                out[m] = f"変更 {cid} で外した"
+            elif not why:
+                out[m] = "。".join(([f"行き先は {'・'.join(now[x]['name'] for x in now if x in to)}"] if to else []) + [_s(story._said_to(m, i, "stones")[0].get("why"))])
+    return out
 
 
 def _moved(rows: list[list[str]]) -> bool:
@@ -687,32 +877,34 @@ def _label(names: list[str], step: str = "") -> str:
     return "・".join(x for x in (names[3] or names[2], "" if step == W.ONE_ROW else step) if x) or "（名前の記録が無い）"
 
 
-def _follow(key: str, have, names: dict[str, str]) -> str:
-    """手順 key の今の名前。記録（renamed_steps）をたどっても have に無ければ空。"""
-    seen = set()
-    while key not in have:
-        seen.add(key)
-        key = names.get(key, "")
-        if not key or key in seen:
-            return ""
-    return key
+def _one(r: dict) -> bool:
+    """手順に分けていない行か。"""
+    return len(r["steps"]) == 1 and r["steps"][0]["step"] == W.ONE_ROW
 
 
-def _same_steps(a: dict, b: dict, names: dict[str, str] | None = None) -> list[tuple[list[dict], list[dict]]]:
-    """同じ行の、前と後の手順の組 [(前の手順, 後の手順。無くなっていれば空)]。名前か、記録に書いた今の名前（names）だけで決め、日は見ない。どちらかが手順に分けていなければ、行の全部で 1 組にする。"""
-    if any(len(r["steps"]) == 1 and r["steps"][0]["step"] == W.ONE_ROW for r in (a, b)):
+def _same_steps(a: dict, b: dict, names: dict[str, str] | None = None, lost: set[str] | frozenset = frozenset()) -> list[tuple[list[dict], list[dict]]]:
+    """同じ行の、前と後の手順の組 [(前の手順, 後の手順。無くなっていれば空)]。名前か、記録に書いた今の名前だけで決め、日は見ない。どちらかが手順に分けていなければ、行の全部で 1 組にする。
+    names は {前の手順: 今の名前}、lost は無くなった手順（_Story.traced）。"""
+    if _one(a):
         return [(a["steps"], b["steps"])]
-    have = {s["key"]: s for s in b["steps"]}
-    return [([s], [have[k]] if (k := _follow(s["key"], have, names or {})) else []) for s in a["steps"]]
-
-
-def _stone_mark(name: str) -> str:
-    return hashlib.sha256(f"区切り\n{name}".encode()).hexdigest()[:12]
+    gone = [([s], []) for s in a["steps"] if s["key"] in lost]
+    if _one(b):
+        kept = [s for s in a["steps"] if s["key"] not in lost]
+        return ([(kept, b["steps"])] if kept else []) + gone
+    have, out = {s["key"]: [s] for s in b["steps"]} | {W.ONE_ROW: b["steps"]}, []
+    for s in a["steps"]:
+        out.append(([s], [] if s["key"] in lost else have.get((names or {}).get(s["key"], s["key"]), [])))
+    return out
 
 
 def _stones(rows: list[dict]) -> list[dict]:
-    """区切りに印を付ける。同じ名前の区切りは、出た順の番号で分ける。"""
-    return [{**r, "mark": _stone_mark(k) + (f"-{i + 1}" if i else ""), "name": k} for (k, i), r in _nth(rows).items()]
+    """区切りに印を付ける。印は uid。無い行と、重なった 2 つ目からの行は、仮の印（? で始まる）にする。"""
+    out, seen = [], set()
+    for i, r in enumerate(rows, 1):
+        uid = _s(r.get("uid"))
+        out.append({**r, "mark": uid if uid and uid not in seen else f"?m{i}", "name": _s(r.get("name"))})
+        seen.add(uid)
+    return out
 
 
 def stone_done(root: pathlib.Path, m: dict) -> str:
@@ -789,10 +981,10 @@ def judge(root: pathlib.Path, today: dt.date, first: bool = False) -> list[dict]
     if not base:
         return []
     off, story, rows, used = _off(base), _story(root), [], set()
-    now, names = story.now["rows"], story.renames(base["version"])
+    now, names = story.now["rows"], story.traces(base["version"])
     for r in _was(base):
         if x := now.get(r["uid"]):
-            for old, got in _same_steps(r, x, names.get(r["uid"])):
+            for old, got in _same_steps(r, x, *names.get(r["uid"], ())):
                 used |= {(x["uid"], s["key"]) for s in got}
                 u = _unit(r, old)
                 rows.append(_row(WORK, u, _parts(x, got), "" if got else story.dropped(u["mark"], r["uid"]), True, today, off, STEP))
@@ -803,34 +995,41 @@ def judge(root: pathlib.Path, today: dt.date, first: bool = False) -> list[dict]
         else:
             rows += [_row(WORK, _unit(r, [s]), [], change if whole else "", True, today, off) for s in r["steps"]]
     rows += [_row(WORK, _unit(x, [s]), _parts(x, [s]), "", False, today, off) for x in now.values() for s in x["steps"] if (x["uid"], s["key"]) not in used]
-    a, b = _stones(base.get("milestones") or []), _stones(_rows(_source(root, "plan.yaml"), "milestones"))
-    for y in b:
-        y["actual"] = _date(stone_done(root, y))
-        y["done"], y["end"] = bool(y["actual"]), _s(y.get("date"))
-    tied = {x["mark"]: y for _, x, y in _pairs(a, b, "name") if x and y}
-    out_ = {m: cid for v, cid, marks in _drops(root)[0] if first or v == _s(base.get("version")) for m in marks}
-    rows += [_row(STONE, {**r, "end": _s(r.get("date"))}, [tied[r["mark"]]] if r["mark"] in tied else [], out_.get(r["mark"], ""), True, today, off) for r in a]
-    used = {y["mark"] for y in tied.values()}
-    rows += [_row(STONE, y, [y], "", False, today, off) for y in b if y["mark"] not in used]
     at = next(i for i, x in enumerate(story.layers) if _s(x["r"].get("version")) == _s(base["version"]))
+    a, b = _stones(base.get("milestones") or []), _stones(_rows(_source(root, "plan.yaml"), "milestones"))
+    was, used = {x["mark"]: x for x in a}, set()
+    for y in b:   # ゲートは、承認した計画の物で見る（承認済みの版を後から付けても、済んだことにしない）
+        y["actual"] = _date(stone_done(root, {**y, "gate": was[y["mark"]].get("gate") if y["mark"] in was else y.get("gate")}))
+        y["done"], y["end"] = bool(y["actual"]), _s(y.get("date"))
+    have = {y["mark"]: y for y in b}
+    for r in a:
+        r["end"], got, change = _s(r.get("date")), [], ""
+        if r["mark"] in have:
+            got = [have[r["mark"]]]
+        elif on := _date(_s((base.get("ended") or {}).get(r["mark"])) or stone_done(root, {"gate": r.get("gate")})):   # 済んだ後に消した
+            got = [{**r, "actual": on, "done": True}]
+        else:
+            to, cut = story.lands(r["mark"], at)
+            got, change = [have[m] for m in sorted(to)], story._drop(r["mark"], at) or (GONE if cut else "")
+        used |= {y["mark"] for y in got}
+        rows.append(_row(STONE, r, got, change, True, today, off))
+    rows += [_row(STONE, y, [y], "", False, today, off) for y in b if y["mark"] not in used]
     home = {(r["uid"], r["pid"]): story.reach("", r["uid"], r["pid"], at)[0] for r in rows if r["pid"] and r["what"] == WORK}
     return [{**r, "home": home.get((r.get("uid"), r["pid"]), set()), "phase": story.name(r["pid"]), "now_phase": story.name(r["at"][0]) if r["at"] else ""} for r in rows]
 
 
 # ---------------------------------------------------------------- 人が書く記録（外す）
-def _drops(root: pathlib.Path) -> tuple[list[tuple[str, str, set[str]]], list[str]]:
-    """承認した変更で外した物 [(記録したときの基準の版, 変更の番号, 印の集まり)] と、記録の欠け。承認した変更の番号と、人・日がそろった行だけを使う。"""
+def _drops(root: pathlib.Path) -> tuple[list[tuple[str, str, set[str]]], list[str], list[dict]]:
+    """(承認した変更で外した物 [(記録したときの基準の版, 変更の番号, 印の集まり)], 記録の欠け, 手順の替えの行)。承認した変更の番号と、人・日がそろった行だけを使う。手順の替えの行の cut は、無くした手順の、承認した変更の番号。"""
     got, bad = [], []
-    rows, steps = _rows(_load(root / FILE), "dropped"), [r for r in _rows(_load(root / FILE), STEPS_TO) if _said(r, "to") == [GONE]]
-    book = _changes(root) if rows or steps else {}
+    rows, steps = _rows(_load(root / FILE), "dropped"), _rows(_load(root / FILE), STEPS_TO)
+    book = _changes(root) if rows or any(_said(r, "to") == [GONE] for r in steps) else {}
     for i, r in enumerate(rows, 1):
         if why := _drop_error(book, r):
             bad.append(f"計画から外した作業の記録 {i} 行目: {why}")
         else:
             got.append((_s(r.get("version")), _s(r.get("change")), {_s(x) for x in r.get("works") or []}))
-    got += [(_s(r.get("version")), _s(r.get("change")), {f"{u}#{_s(r.get('step'))}" for u in _said(r, "works")})
-            for r in steps if not _change_error(book, r)]   # 無くした手順
-    return got, bad
+    return got, bad, [{**r, "cut": _s(r.get("change")) if _said(r, "to") == [GONE] and not _change_error(book, r) else ""} for r in steps]
 
 
 def _changes(root: pathlib.Path) -> dict:
@@ -848,18 +1047,25 @@ def _drop_error(book: dict, r: dict) -> str:
 def _change_error(book: dict, r: dict) -> str:
     """記録に書いた変更が、承認されて今も効いている物でなければ、その理由。"""
     if not (cid := _s(r.get("change"))):
-        return "変更管理台帳で承認した変更の番号が要る（理由だけでは外せない）"
+        return f"変更管理台帳で承認した変更の番号が要る（理由だけでは外せない）。{NO_CHANGE}"
     k = book.get(cid)
     if k is None or k.row is None:
-        return f"変更管理台帳に {cid} が無い"
+        return f"変更管理台帳に {cid} が無い。{NO_CHANGE}"
     if k.dropped:
         return f"{cid} は、{k.dropped} でやめた変更である"
-    return "" if k.decision == CL.DECISIONS[0] else f"{cid} は、まだ承認していないか、却下・取り下げになっている"
+    if k.decision == CL.DECISIONS[0]:
+        return ""
+    if _s(k.row.get("decision")) == CL.DECISIONS[0]:
+        return f"{cid} は台帳に承認とあるが、まだ使えない（main に入っていない承認か、承認の後に中身を変えた物）。台帳（{CL.FILE}）の行を main に入れるか、変更の要求の手順で承認を記録する"
+    return f"{cid} は、まだ承認していないか、却下・取り下げになっている。{CL.FILE} の判断を確かめる"
+
+
+NO_CHANGE = f"無ければ、{CL.FILE} に 1 件起こす（番号・件名・理由・影響を書き、双方の承認した人と日を記録する）"
 
 
 # ---------------------------------------------------------------- 承認した中身が変わっていないか
 def seal(added, moves=()) -> str:
-    """版の記録の指紋: 足した作業の元（reviews の added の uid と from）と、その版で無くなったフェーズ・手順の行（moved_phases・renamed_steps）。"""
+    """版の記録の指紋: 足した作業の元（reviews の added の uid と from）と、その版で無くなったフェーズ・区切り・手順の行（moved_phases・moved_milestones・renamed_steps）。"""
     said = sorted([_s(r.get("uid")), *_said_origin(r)] for r in added or [] if isinstance(r, dict))
     more = sorted([[_s(r.get(k)) for k in ("uid", "step", "why", "change")], _said(r, "works"), _said(r, "to")] for r in moves)
     return hashlib.sha256((repr(said) + (repr(more) if more else "")).encode()).hexdigest()[:16]
@@ -868,7 +1074,7 @@ def seal(added, moves=()) -> str:
 def _seal_of(root: pathlib.Path, r: dict) -> str:
     """見直し r の版の記録の、今の指紋。無くなった物の行は、前の基準の版の番号で書いてある物。"""
     doc, v = _load(root / FILE), _s(_before(root, r).get("version"))
-    return seal(r.get("added"), [x for key in (PHASES_TO, STEPS_TO) for x in _rows(doc, key) if v and _s(x.get("version")) == v])
+    return seal(r.get("added"), [x for key in (PHASES_TO, STONES_TO, STEPS_TO) for x in _rows(doc, key) if v and _s(x.get("version")) == v])
 
 
 def untrusted(root: pathlib.Path) -> bool:
@@ -882,9 +1088,10 @@ def untrusted(root: pathlib.Path) -> bool:
 NEW = "新しい作業"
 HINT = re.compile("残|続き|持ち越し|未了")   # 書き忘れの知らせだけに使う（判定には使わない）
 NO_ORIGIN = "元が無い"
-PHASES_TO, STEPS_TO = "moved_phases", "renamed_steps"   # 無くなったフェーズの行き先・無くなった手順の今の名前
+PHASES_TO, STONES_TO, STEPS_TO = "moved_phases", "moved_milestones", "renamed_steps"   # 無くなったフェーズの行き先・無くなった区切りの行き先・無くなった手順の今の名前
 GONE = "無くした"
 NOT_SAID = "行き先がまだ書かれていない"
+WRONG_VERSION = "行の version が {} になっていて、使えない（正しくは {}。無くなる前の、承認した版の番号で、道具が書く）"
 
 
 def _said(r: dict, key: str) -> list[str]:
@@ -897,20 +1104,23 @@ def _said_origin(r: dict) -> list[str]:
     return _said(r, "from")
 
 
-def _layer(rows: list[dict], phases: list[dict], r: dict) -> dict:
-    """計画の 1 つの版: {rows: {uid: 行}, order: 大日程のフェーズの uid の並び, ids: {フェーズの番号: uid}, names: {フェーズの uid: 名前}, r: 見直しの行, bad: {uid: 元が使えない理由}, gone: 記録の無いまま消えた行の uid, sent: {この版で無くなったフェーズの uid: (行き先, 使えない理由)}}。"""
+def _layer(rows: list[dict], phases: list[dict], r: dict, stones: list[dict] = (), ended=()) -> dict:
+    """計画の 1 つの版: {rows: {uid: 行}, order: 大日程のフェーズの uid の並び, ids: {フェーズの番号: uid}, names: {フェーズの uid: 名前}, r: 見直しの行, bad: {uid: 元が使えない理由}, gone: 記録の無いまま消えた行の uid, sent: {この版で無くなったフェーズの uid: (行き先, 使えない理由)}, stones: {区切りの uid: 行}, stray: sent と同じ形の、無くなった区切り, ended: 終わった物の印}。"""
     return {"rows": {x["uid"]: x for x in rows}, "order": [_s(p.get("uid")) for p in phases], "ids": {_s(p["id"]): _s(p.get("uid")) for p in phases if _s(p.get("id"))},
-            "names": _names_in({"phases": phases}, rows), "r": r, "bad": {}, "gone": [], "sent": {}}
+            "names": _names_in({"phases": phases}, rows), "r": r, "bad": {}, "gone": [], "sent": {},
+            "stones": {x["mark"]: x for x in _stones(list(stones))}, "stray": {}, "ended": set(ended)}
 
 
 class _Story:
-    """計画の版を古い順に並べた物（承認した版…・承認を待つ案・今の計画）と、そこから決まる行の一生。見分けは uid、つながりは見直しの記録（added の from・dropped・moved_phases・renamed_steps）だけで決め、名前は見ない。"""
+    """計画の版を古い順に並べた物（承認した版…・承認を待つ案・今の計画）と、そこから決まる行の一生。見分けは uid、つながりは見直しの記録（added の from・dropped・moved_phases・moved_milestones・renamed_steps）だけで決め、名前は見ない。"""
 
-    def __init__(self, layers: list[dict], drops: list[tuple[str, str, set[str]]], phases_to: list[dict] = (), steps_to: list[dict] = ()):
-        self.layers, self.now, self.drops, self.phases_to, self.steps_to = layers, layers[-1], drops, phases_to, steps_to
+    def __init__(self, layers: list[dict], drops: list[tuple[str, str, set[str]]], phases_to: list[dict] = (), steps_to: list[dict] = (), stones_to: list[dict] = (), over=lambda row: False):
+        """over は、区切りの行のゲートが承認済みか。"""
+        self.layers, self.now, self.drops, self.moved, self.steps_to = layers, layers[-1], drops, {"order": phases_to, "stones": stones_to}, steps_to
         self.origins: dict[str, list[tuple[str, str]]] = {}   # 行の uid → 元 [(w: 行・p: フェーズ, uid)]。新しい作業は空の並び
         self.kids: dict[str, list[str]] = {}
         self._walks: dict[str, tuple[set[str], set[str], set[str], set[str]]] = {}
+        self._faded: list | None = None
         known: set[str] = set()
         for i, b in enumerate(layers):
             self._read(i, set(b["rows"]) - known if i else set(), known | set(b["rows"]))
@@ -931,6 +1141,8 @@ class _Story:
             self.lost -= set(b["rows"])
             self.lost |= set(b["gone"])
             b["sent"] = {q: self.goes(q, i + 1) for q in a["order"] if q not in b["order"] and q not in self.now["order"] and not q.startswith("?")}
+            b["stray"] = {q: self.goes(q, i + 1, "stones") for q, x in a["stones"].items() if q not in b["stones"] and q not in self.now["stones"] and not q.startswith("?")
+                          and q not in a["ended"] and not over(x) and not self._drop(q, i)}
 
     def _read(self, i: int, fresh: set[str], known: set[str]) -> None:
         """i 番目の版の見直しの記録（added）から、行の元を読む。足した行（fresh）には元が要り、ほかの行には任意で書ける。読めない物を、近い物に読み替えない（元が無いのと同じに扱う）。"""
@@ -992,34 +1204,65 @@ class _Story:
     def _loops(self, m: str) -> bool:
         return any(m in self.chain(k) for k in self._up(m))
 
-    def _said_to(self, q: str, i: int) -> list[dict]:
-        """i 番目の版で無くなったフェーズ q の、行き先の行。最後にあった承認した版から後に書いた、いちばん前の版の行（空の行は、ほかに無いときだけ）。"""
-        last = max((int(x["r"]["version"]) for x in self.layers[:i] if q in x["order"] and _s(x["r"].get("based_on"))), default=0)
-        rows = [r for r in self.phases_to if _s(r.get("uid")) == q and _s(r.get("version")).isdigit() and int(r["version"]) >= last]
-        rows = [r for r in rows if _said(r, "to")] or rows
-        return [r for r in rows if int(r["version"]) == min(int(x["version"]) for x in rows)]
+    def _base(self, i: int) -> int:
+        """i 番目の版までで、最後に承認した版の番号（無くなった物の行に書く version）。"""
+        return max((int(x["r"]["version"]) for x in self.layers[:i + 1] if _s(x["r"].get("based_on"))), default=0)
 
-    def goes(self, q: str, i: int) -> tuple[set[str], str]:
-        """i 番目の版で無くなったフェーズ q の (行き先: その版のフェーズの uid, 使えない理由)。行き先がその版にも無ければ、その行き先をたどる。無くしたフェーズは、行き先も理由も空。"""
+    def _lasts(self, q: str, key: str) -> list[int]:
+        """q があった版のうち、次の版に無い物（並びの何番目か）。"""
+        return [i for i, (a, b) in enumerate(zip(self.layers, self.layers[1:])) if q in a[key] and q not in b[key]]
+
+    def _said_to(self, q: str, i: int, key: str = "order") -> list[dict]:
+        """i 番目の版で無くなったフェーズか区切り q の、行き先の行。無くなる前の、承認した版の番号で書いた行だけを使う。"""
+        v = self._base(max(j for j, x in enumerate(self.layers[:i]) if q in x[key]))
+        return [r for r in self.moved[key] if _s(r.get("uid")) == q and _s(r.get("version")) == str(v)]
+
+    def _misdated(self, q: str, i: int, key: str) -> str:
+        """q の行き先の行が、版の番号を違えて書いてあれば、その理由。前に無くなったときの行は、違えた物とみない。"""
+        good = {str(self._base(j)) for j in self._lasts(q, key)}
+        bad = [_s(r.get("version")) for r in self.moved[key] if _s(r.get("uid")) == q and _said(r, "to") and _s(r.get("version")) not in good]
+        return WRONG_VERSION.format(bad[0], self._base(max(j for j, x in enumerate(self.layers[:i]) if q in x[key]))) if bad else ""
+
+    def goes(self, q: str, i: int, key: str = "order") -> tuple[set[str], str]:
+        """i 番目の版で無くなったフェーズ（key が stones なら区切り）q の (行き先: その版の uid, 使えない理由)。行き先がその版にも無ければ、その行き先をたどる。無くした物は、行き先も理由も空。
+        区切りの行き先は、その版で足した区切りだけ（前からある区切りに束ねるのは「無くした」と理由を書く。済んだ区切りを指して、済んだことにしない）。"""
         b, out, todo, seen, gone = self.layers[i], set(), [(q, "")], set(), False
         while todo:
             k, said = todo.pop()
-            if k in b["order"]:
+            if k in b[key]:
                 out.add(k)
-            if k in b["order"] or k in seen:
+            if k in b[key] or k in seen:
                 continue
             seen.add(k)
-            rows = self._said_to(k, i)
+            if not any(k in x[key] for x in self.layers[:i]):
+                return set(), f"「{said}」は、{'今のフェーズの印にも番号にも' if key == 'order' else 'この版の区切りの印に'}無い"
+            rows = self._said_to(k, i, key)
             if len(rows) > 1:
-                return set(), "同じフェーズの行が 2 つある"
-            to = _said(rows[0], "to") if rows else []
+                return set(), f"同じ{'フェーズ' if key == 'order' else '区切り'}の行が 2 つある"
+            to, why = _said(rows[0], "to") if rows else [], _s(rows[0].get("why")) if rows else ""
             if not to:
-                return set(), f"「{said}」は、今のフェーズの印にも番号にも無い" if said else NOT_SAID
-            if GONE in to and (len(to) > 1 or not _s(rows[0].get("why"))):
-                return set(), f"「{GONE}」は、ほかの値と並べない" if len(to) > 1 else f"「{GONE}」とした理由（why）が無い"
+                return set(), self._misdated(k, i, key) or (f"「{said}」は、今のフェーズの印にも番号にも無い" if said else NOT_SAID)
+            if GONE in to and len(to) > 1:
+                return set(), f"「{GONE}」は、ほかの値と並べない"
+            if not why and (GONE in to or key == "stones"):
+                return set(), f"「{GONE}」とした理由（why）が無い" if GONE in to else "理由（why）が無い"
+            old = self.layers[max(j for j, x in enumerate(self.layers[:i]) if k in x[key])]
+            if key == "stones" and (had := [v for v in to if v in old[key]]):
+                return set(), f"「{had[0]}」は、前の版からある区切りである（行き先に書けるのは、この版で足した区切りだけ。前からある区切りにまとめたのなら「{GONE}」とし、why にそう書く）"
             gone = gone or to == [GONE]
-            todo += [(b["ids"].get(v, v), v) for v in to if v != GONE]
+            todo += [(b["ids"].get(v, v) if key == "order" else v, v) for v in to if v != GONE]
         return out, "" if out or gone else "行き先が輪になっている"
+
+    def lands(self, q: str, i: int) -> tuple[set[str], bool]:
+        """i 番目の版の区切り q を、今のどの区切りで見るか: (今の区切りの uid, 承認した版で「無くした」としたか)。行き先が分からなければ、どちらも空。"""
+        at = next((j for j in range(i + 1, len(self.layers)) if q not in self.layers[j]["stones"]), None)
+        if at is None or q in self.now["stones"]:
+            return {q} & set(self.now["stones"]), False
+        to, why = self.goes(q, at, "stones")
+        if why or not to:
+            return set(), not why and bool(_s(self.layers[at]["r"].get("based_on")))
+        got = [self.lands(x, at) for x in to]
+        return set().union(*(x for x, _ in got)) if all(x or cut for x, cut in got) else set(), all(cut for _, cut in got)
 
     def reach(self, m: str, k: str, q: str, i: int) -> tuple[set[str], set[str]]:
         """i 番目の版でフェーズ q にあった行 k を、今のどのフェーズで見るか: (今のフェーズの uid, 行き先が分からないか、無くしたフェーズの uid)。
@@ -1071,15 +1314,58 @@ class _Story:
             self._walks[m] = passed, hidden - passed, adrift, own
         return self._walks[m]
 
-    def renames(self, version) -> dict[str, dict[str, str]]:
-        """version の版から後に、名前を直した手順 {行の uid: {前の名前: 今の名前}}。"""
-        out: dict[str, dict[str, str]] = {}
-        for r in self.steps_to:
-            to = _said(r, "to")
-            if len(to) == 1 and to != [GONE] and _s(r.get("version")).isdigit() and int(r["version"]) >= int(version):
-                for m in _said(r, "works"):
-                    out.setdefault(m, {})[_s(r.get("step"))] = to[0]
-        return out
+    def _said_step(self, m: str, k: str, i: int, j: int) -> tuple[str, str]:
+        """i 番目の版の行 m にあり、次にその行がある j 番目の版で無くなった手順 k の (今の名前, 使えない理由)。承認した変更で無くしたのなら、どちらも空。"""
+        a, b, v = self.layers[i]["rows"][m], self.layers[j]["rows"][m], self._base(i)
+        rows = [r for r in self.steps_to if _s(r.get("step")) == k and m in _said(r, "works")]
+        here = [r for r in rows if _s(r.get("version")) == str(v)]
+        here = [r for r in here if _said(r, "to")] or here
+        to = _said(here[0], "to") if here else []
+        if not to:
+            at = [n for n, x in enumerate(self.layers) if m in x["rows"]]
+            keys = {n: {s["key"] for s in self.layers[n]["rows"][m]["steps"]} for n in at}
+            good = {str(self._base(n)) for n, o in zip(at, at[1:]) if k in keys[n] and k not in keys[o]}
+            bad = [_s(r.get("version")) for r in rows if _said(r, "to") and _s(r.get("version")) not in good]
+            return "", WRONG_VERSION.format(bad[0], v) if bad else NOT_SAID
+        if len(here) > 1:
+            return "", "同じ手順の行が 2 つある"
+        if to == [GONE]:
+            return "", "" if here[0].get("cut") else f"「{GONE}」とした、承認した変更の番号（change）が無いか、使えない"
+        if len(to) > 1:
+            return "", "今の名前は 1 つだけ書く"
+        if to[0] in {s["key"] for s in a["steps"]}:
+            return "", f"「{to[0]}」は、前の版のこの行に前からあった手順である"
+        return (to[0], "") if to[0] in {s["key"] for s in b["steps"]} else ("", f"「{to[0]}」は、この行の今の手順に無い")
+
+    def _next_step(self, m: str, k: str, i: int, j: int) -> tuple[str, str]:
+        """i 番目の版の行 m の手順 k を、次にその行がある j 番目の版で見た (今の名前, 無くなった理由)。手順に分けない行は、行の全部で 1 つとみる。
+        手順を持つ行を、分けない完了の行に直したときは、終わっていたと分からない手順を、無くなった物として聞く。"""
+        a, b = self.layers[i]["rows"][m], self.layers[j]["rows"][m]
+        if _one(a) or k == W.ONE_ROW:
+            return W.ONE_ROW, ""
+        if _one(b) and (m not in self.layers[j]["ended"] or f"{m}#{k}" in self.layers[i]["ended"]):
+            return W.ONE_ROW, ""
+        return (k, "") if k in {s["key"] for s in b["steps"]} else self._said_step(m, k, i, j)
+
+    def traced(self, m: str, i: int, j: int = -1) -> tuple[dict[str, str], set[str]]:
+        """i 番目の版の行 m の手順を、j 番目の版（無ければ今）までたどる: ({手順: 今の名前}（変わった物だけ）, 無くなった手順)。"""
+        names, lost = {}, set()
+        at = [n for n in range(i, len(self.layers) if j < 0 else j + 1) if m in self.layers[n]["rows"]]
+        for s in self.layers[i]["rows"][m]["steps"] if not _one(self.layers[i]["rows"][m]) else []:
+            k, spot, got = s["key"], i, s["key"]
+            for n in at[1:]:
+                if got := self._next_step(m, k, spot, n)[0]:
+                    k, spot = got, n
+            if not got:
+                lost.add(s["key"])
+            elif got != s["key"]:
+                names[s["key"]] = got
+        return names, lost
+
+    def traces(self, version, j: int = -1) -> dict[str, tuple[dict[str, str], set[str]]]:
+        """version の版の行ごとの traced。名前が変わるか無くなった手順のある行だけ。"""
+        i = next((n for n, x in enumerate(self.layers) if _s(x["r"].get("version")) == _s(version)), -1)
+        return {m: got for m in (self.layers[i]["rows"] if i >= 0 else {}) if m in self.layers[j]["rows"] and any(got := self.traced(m, i, j))}
 
     def _drop(self, mark: str, i: int) -> str:
         """i 番目の版までにあった物を、外した変更の番号。最後にあった承認した版より前の記録は使わない（外した後にまた現れた物）。無ければ空。"""
@@ -1090,7 +1376,8 @@ class _Story:
     def dropped(self, mark: str, uid: str) -> str:
         """手順か行を外した変更の番号。"""
         at = max((i for i, x in enumerate(self.layers[:-1]) if uid in x["rows"] and (mark == uid or mark.split("#", 1)[1] in {s["key"] for s in x["rows"][uid]["steps"]})), default=0)
-        return self._drop(mark, at)
+        k, v = mark.partition("#")[2], str(self._base(at))
+        return next((r["cut"] for r in self.steps_to if k and r.get("cut") and _s(r.get("step")) == k and uid in _said(r, "works") and _s(r.get("version")) == v), "") or self._drop(mark, at)
 
     def heirs(self, m: str) -> tuple[list[dict], bool, str]:
         """無くなった行 m を引き継いだ今の行: (今の行, 引き継いだ先が全部分かるか, 外した変更の番号)。引き継いだ先も無ければ、その先をたどる。"""
@@ -1108,14 +1395,28 @@ class _Story:
         return out, whole, change
 
     def faded(self) -> list[tuple[dict, dict, int]]:
-        """行に残ったまま、記録の無いまま消えた手順 [(その手順が最後にあった行, 手順, 何番目の版で消えたか)]。同じ名前の手順が戻るか、今の名前か外した記録があれば入れない。"""
-        out, names = [], [self.renames(max((int(y["r"]["version"]) for y in self.layers[:i + 1] if _s(y["r"].get("based_on"))), default=0)) for i in range(len(self.layers))]
-        for m in dict.fromkeys(m for x in self.layers for m in x["rows"]):
-            at = [(i, x["rows"][m]) for i, x in enumerate(self.layers) if m in x["rows"]]
-            have = {s["key"] for s in at[-1][1]["steps"]} if m in self.now["rows"] or m in self.kids else None   # 行ごと消えた物は lost が言う
-            gone = {s["key"]: (i, j, a, s) for (i, a), (j, b) in zip(at, at[1:]) for old, got in _same_steps(a, b, names[i].get(m)) if not got for s in old} if have is not None else {}
-            out += [(a, s, j) for k, (i, j, a, s) in gone.items() if W.ONE_ROW not in have and not _follow(k, have, names[i].get(m, {})) and not self._drop(f"{m}#{k}", i)]
-        return out
+        """行に残ったまま、記録の無いまま消えた手順 [(その手順が最後にあった行, 手順, 何番目の版で消えたか)]。同じ名前の手順が戻るか、今の名前か外した記録があれば入れない。理由は why_faded。"""
+        if self._faded is None:
+            self._faded, self._why = [], {}
+            for m in dict.fromkeys(m for x in self.layers for m in x["rows"]):
+                if m not in self.now["rows"] and m not in self.kids:   # 行ごと消えた物は lost が言う
+                    continue
+                at, gone = [i for i, x in enumerate(self.layers) if m in x["rows"]], {}
+                for i, j in zip(at, at[1:]):
+                    for s in self.layers[i]["rows"][m]["steps"]:
+                        gone |= {s["key"]: (i, j, s, why)} if (why := self._next_step(m, s["key"], i, j)[1]) else {}
+                last = self.layers[at[-1]]["rows"][m]
+                have = {s["key"] for s in last["steps"]}
+                for k, (i, j, s, why) in gone.items():
+                    if k not in have and not (_one(last) and m not in self.layers[at[-1]]["ended"]) and not self._drop(f"{m}#{k}", i):
+                        self._faded.append((self.layers[i]["rows"][m], s, j))
+                        self._why[m, k] = why
+        return self._faded
+
+    def why_faded(self, m: str, k: str) -> str:
+        """faded の手順の、今の名前が使えない理由。"""
+        self.faded()
+        return self._why[m, k]
 
     def voided(self, q: str) -> list[str]:
         """無くしたとしたフェーズ q を通った、終わっていない行。"""
@@ -1127,16 +1428,18 @@ _LAST: list[list] = []   # 直前に組んだ物 [元にした原本, 組んだ�
 
 def _story(root: pathlib.Path) -> _Story | None:
     """版を通した行の一生。計画の版（承認した物か、承認を待つ案）が 1 つも無ければ None。原本が変わらない間は 1 度だけ組む（1 回の確かめで何度も見るため）。返した物は書き換えない。"""
-    wait, drops = _open(root), _drops(root)[0]
+    import phase_close as PC
+    wait, (drops, _, steps) = _open(root), _drops(root)
     rows = _bases(root) + ([wait] if wait and copy_of(root, wait["version"]) else [])
     if not rows:
         return None
     plan, copies = _source(root, "plan.yaml"), [copy_of(root, r["version"]) for r in rows]
-    seen = [_load(root / FILE), plan, _now(root), *copies]
-    if not _LAST or len(_LAST[0]) != len(seen) or any(a is not b for a, b in zip(_LAST[0], seen)) or _LAST[1].drops != drops:
-        layers = [_layer(_was(c), _rows(c, "phases"), r) for r, c in zip(rows, copies)] + [_layer(_now(root), _phase_rows(plan), {})]
+    gates, seen = _rows(_load(root / PC.GATE_LOG), "gates"), [_load(root / FILE), plan, _now(root), *copies]
+    if not _LAST or len(_LAST[0]) != len(seen) or any(a is not b for a, b in zip(_LAST[0], seen)) or _LAST[2:] != [drops, steps, gates]:
+        layers = [_layer(_was(c), _rows(c, "phases"), r, c.get("milestones") or [], c.get("ended") or {}) for r, c in zip(rows, copies)]
+        layers.append(_layer(_now(root), _phase_rows(plan), {}, _rows(plan, "milestones"), ended_in(plan, _now(root))))
         doc = _load(root / FILE)
-        _LAST[:] = [seen, _Story(layers, drops, _rows(doc, PHASES_TO), _rows(doc, STEPS_TO))]
+        _LAST[:] = [seen, _Story(layers, drops, _rows(doc, PHASES_TO), steps, _rows(doc, STONES_TO), lambda x: bool(stone_done(root, {"gate": x.get("gate")}))), drops, steps, gates]
     return _LAST[1]
 
 
@@ -1173,7 +1476,7 @@ def _gone_text(root: pathlib.Path, layer: dict) -> list[str]:
 
 
 def _sent_text(root: pathlib.Path, i: int) -> list[str]:
-    """i 番目の版で無くなったフェーズと手順のうち、行き先か今の名前が記録に無いか、使えない物を言う文。"""
+    """i 番目の版で無くなったフェーズ・区切り・手順のうち、行き先か今の名前が記録に無いか、使えない物を言う文。"""
     story, out = _story(root), []
     for q, (to, why) in story.layers[i]["sent"].items():
         at = f"無くなったフェーズ「{story.name(q)}」（印 {q}）"
@@ -1181,11 +1484,17 @@ def _sent_text(root: pathlib.Path, i: int) -> list[str]:
             out.append(f"{at}の行き先: {why}。{FILE} の {PHASES_TO} の、この uid の行の to に、行き先の今のフェーズの uid か番号（[PH-3] の形。分けたのなら全部）を書く。行き先が無ければ to に「{GONE}」、why に理由を書く")
         elif not to and (left := story.voided(q)):
             out.append(f"{at}は「{GONE}」としてあるが、通った作業 {len(left)} 件（{_some([_who(root, m) for m in left])}）がまだ終わっていない。その作業を見るフェーズを、行き先に書く")
-    by: dict[str, list[str]] = {}
+    fresh = [f"{m}「{x['name']}」" for m, x in story.layers[i]["stones"].items() if i and m not in story.layers[i - 1]["stones"]]
+    for q, (to, why) in story.layers[i]["stray"].items():
+        if why:
+            x = story.layers[i - 1]["stones"][q]
+            out.append(f"無くなった区切り「{x['name']}」（予定 {_s(x.get('date')) or '未定'}・印 {q}）の行き先: {why}。{FILE} の {STONES_TO} の、この uid の行の to に「{GONE}」、why に理由を書く。"
+                       f"ほかの区切りに替えたのなら、to にこの版で足した区切りの印（{_some(fresh) or '今は無い'}）、why に理由を書く。間違えて消したのなら、行を印ごと戻す")
+    by: dict[tuple[str, str], list[str]] = {}
     for r, s, j in story.faded():
-        by.setdefault(s["key"], []).extend([r["uid"]] if j == i else [])
-    out += [f"無くなった手順「{k}」（作業 {len(x)} 件: {_some([_who(root, m) for m in x])}）の、今の名前が記録に無いか、使えない。{FILE} の {STEPS_TO} の、この手順の行の to に、その行の今の手順の名前を書く。"
-            f"減らしたのなら to に「{GONE}」、change に変更管理台帳で承認した変更の番号を書く" for k, x in by.items() if x]
+        by.setdefault((s["key"], story.why_faded(r["uid"], s["key"])), []).extend([r["uid"]] if j == i else [])
+    out += [f"無くなった手順「{k}」（作業 {len(x)} 件: {_some([_who(root, m) for m in x])}）の今の名前: {why}。{FILE} の {STEPS_TO} の、この手順の行の to に、次のどちらかを書く: 名前を直したのなら、直した後の新しい名前"
+            f"（前からあった手順の名前は書けない。手順に分けない 1 行にまとめたのなら「{W.ONE_ROW}」）/ 減らしたのなら「{GONE}」とし、change に変更管理台帳で承認した変更の番号を書く" for (k, why), x in by.items() if x]
     return out
 
 
@@ -1456,9 +1765,7 @@ def _check_rows(root: pathlib.Path) -> list[tuple[str, str]]:
         lack = [] if _s(r.get("reason")) else ["見直した理由"]
         if r.get("result") == CHANGE and r.get("trigger") != FIRST:
             lack += [] if _rows(r, "alternatives") else ["ほかの案"]
-            have = {(n.get("part"), _s(n.get("item"))) for n in _rows(r, "notes") if _s(n.get("why"))}
-            d = diff_of(root, _s(r.get("id")))
-            lack += [f"{p}の「{x}」の差の理由" for p in NOTED for x in _stirred(d[p]) if (p, x) not in have]
+            lack += [f"{p}の「{x}」の差の理由" for p, x in sum(unexplained(root, _s(r.get("id"))), [])]
         if lack:
             out.append(("PV1", f"{at}: {'・'.join(lack)}が無い"))
         if r.get("result") == CHANGE and confirmed(r) and not _s(r.get("based_on")):
@@ -1470,7 +1777,7 @@ def _check_rows(root: pathlib.Path) -> list[tuple[str, str]]:
         if _s(r.get("based_on")) and r.get("result") != KEEP and not _s(r.get("copy_sha")):
             out.append(("PV2", f"{at}: 基準にした第 {_s(r.get('version'))} 版の写しの指紋（copy_sha）が無く、承認の後に変わっていないかを確かめられない。履歴から戻す"))
         if r.get("result") == CHANGE and _signed_by(r) and _seal_of(root, r) != _s(r.get("added_sha")):
-            out.append(("PV2", f"{at}: 足した作業の元（added）か、無くなったフェーズ・手順の行き先（{PHASES_TO}・{STEPS_TO}）が、承認の後に変わっているか、指紋（added_sha）が無い。履歴から戻す。"
+            out.append(("PV2", f"{at}: 足した作業の元（added）か、無くなったフェーズ・区切り・手順の行き先（{PHASES_TO}・{STONES_TO}・{STEPS_TO}）が、承認の後に変わっているか、指紋（added_sha）が無い。履歴から戻す。"
                                + ("元を直すときは、新しい見直しの版の記録に書く（origin 番号 --work 印）" if _s(r.get("based_on")) else f"直すのなら、{_again(r)}")))
         if _s(r.get("copy_sha")) and _digest(p := copy_path(root, r.get("version"))) != _s(r["copy_sha"]):
             out.append(("PV2", f"{at}: 承認した第 {_s(r.get('version'))} 版の写し（{COPIES}/{p.name}）が"
@@ -1503,9 +1810,9 @@ def _fallen(root: pathlib.Path, plan: dict) -> tuple[list[str], set[tuple[str, i
     if not _bases(root):
         return [], set()
     bare, ask, out = U.bare(plan), [], set()
-    for kind, what in (("w", "作業の行"), ("p", "大日程のフェーズ")):
+    for kind, what in (("w", "作業の行"), ("p", "大日程のフェーズ"), ("m", "区切り")):
         empty = [x for x in bare if x[0] == kind and not _s(x[2].get("uid"))]
-        if empty and len(empty) == sum(isinstance(x, dict) for x in U.rows_of(plan, kind)):
+        if empty and len(empty) == sum(isinstance(x, dict) for x in U.rows_of(plan, kind)) and (kind != "m" or any(_s(m.get("uid")) for m in baseline(root).get("milestones") or [])):
             ask.append(f"{what}の uid が全部無い。{U.PLAN} を履歴から戻す（新しく振ると、承認した計画の{what}と別の物になる）")
         elif kind == "p":
             old = {_s(p.get("uid")): _s(p.get("name")) for r in _bases(root) for p in _rows(copy_of(root, r["version"]), "phases")}
@@ -1594,14 +1901,17 @@ def _check_triggers(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
     ends = [r for r in rows if r.get("trigger") == TRIGGERS[0]]
     seen, old = set().union(*(_points_at(root, r) for r in ends)), {x for r in ends if not _said(r, "ref_uids") for x in _said(r, "refs")}
     story = _story(root)
-    known_as = {(no, x["names"].get(q)): q for x in (story.layers if story else []) for no, q in x["ids"].items()}   # 台帳の番号と名前 → uid（新しい版が勝つ）
-
-    def reviewed(p):
-        return known_as.get((_s(p.get("id")), _s(p.get("name")))) in seen or _s(p.get("id")) in old
+    layers = story.layers if story else []
+    known_as = {(no, x["names"].get(q)): q for x in layers for no, q in x["ids"].items()}   # 台帳の番号と名前 → uid（新しい版が勝つ）
     for p in _rows(_load(root / PHASES), "phases"):
-        on = _date(p.get("approved_on"))
-        if p.get("status") == "承認済" and not reviewed(p) and not (on and start and on < start):
-            out.append(("PV3", f"{_s(p.get('id'))} {_s(p.get('name'))} を承認したのに、計画を見直した記録が無い。変えない場合も propose --keep で残す"))
+        on, no, name = _date(p.get("approved_on")), _s(p.get("id")), _s(p.get("name"))
+        if p.get("status") != "承認済" or no in old or on and start and on < start:
+            continue
+        could = {known_as[no, name]} if (no, name) in known_as else {x["ids"][no] for x in layers if no in x["ids"]}   # 名前がどの版とも違えば、番号で引く
+        if len(could) > 1:
+            out.append(("PV3", f"{no} {name} の名前が、計画のどの版のフェーズとも違い、番号も振り直してあるので、どのフェーズの承認かを決められない。{PHASES} の name を、計画の名前（{_some(sorted({x['names'].get(x['ids'][no], '') for x in layers if no in x['ids']}))}）に合わせる"))
+        elif not could & seen:
+            out.append(("PV3", f"{no} {name} を承認したのに、計画を見直した記録が無い。変えない場合も propose --keep で残す"))
     known = {_s(x) for r in rows for x in r.get("changes") or []}
     for cid, k in _changes(root).items():
         c = k.row or {}
@@ -1671,14 +1981,11 @@ def _check_drift(root: pathlib.Path, base: dict) -> list[tuple[str, str]]:
     # 目録の同期で増えただけの成果物は、人が作ると決める（テーラリング）までは計画の違いに数えない
     chosen = {did for did, row in tailor.rows(_load(root / tailor.FILE), "items", "doc").items() if tailor.decided(row)}
     now["documents"] = {k: v for k, v in now["documents"].items() if k in (ref.get("documents") or {}) or k in chosen}
-    moved = [k for k in AGREED if (ref.get(k) or None) != (now[k] or None)]
-    if _work_moved(root, ref, now):
-        moved.append("work")
+    moved = _apart(ref, now) + (["work"] if _work_moved(root, ref, now) else [])
     if not moved:
         return []
-    names = dict(zip((*AGREED, "work"), ("範囲", "里程標", "金額", "人数", "会議体", "成果物の一覧", "工数の合計")))
-    what = "・".join(names[k] for k in moved)
-    code = "PV7" if {"milestones", "cost", "work"} & set(moved) else "PV7.小"
+    what = "・".join(AGREED.get(k, "工数の合計") for k in moved)
+    code = "PV7" if {"milestones", "cost", "gates", "work"} & set(moved) else "PV7.小"
     if wait:   # 案が待っていても、案と違う金額と里程標は止める（断られた案を残したまま変わるのを見逃さない）
         return [(code, f"第 {wait['version']} 版の案を出した後に、計画が変わった（{what}）。{_again(wait)}")]
     return [(code, f"承認した計画（第 {base['version']} 版）と今の計画が違う（{what}）。propose で新しい版の案を起こす")]
@@ -1780,22 +2087,21 @@ def _known(root: pathlib.Path) -> set[str]:
 
 
 def _ask_rows(root: pathlib.Path, rid: str) -> int:
-    """見直し rid の版で無くなったフェーズの行き先と、無くなった手順の今の名前を書く行を置く。書いてある行は変えない。空の行は、今も要る物だけにする。返すのは、まだ空の行の数。"""
+    """見直し rid の版で無くなったフェーズと区切りの行き先と、無くなった手順の今の名前を書く行を置く。書いてある行は変えない。空の行は、今も要る物だけにする。返すのは、まだ空の行の数。"""
     (i, layer), story, doc, v = _layer_of(root, rid), _story(root), _load(root / FILE), baseline(root).get("version")
     if i < 1:
         return 0
     by: dict[str, list[str]] = {}
     for r, s, _ in story.faded():
-        by.setdefault(s["key"], []).append(r["uid"])
+        if story.why_faded(r["uid"], s["key"]) == NOT_SAID:   # 書いてあるが使えない物は、検査が直し方を言う
+            by.setdefault(s["key"], []).append(r["uid"])
     want = {PHASES_TO: [{"version": v, "uid": q, "name": story.name(q), "to": "", "why": ""} for q, (_, why) in layer["sent"].items() if why == NOT_SAID],
+            STONES_TO: [{"version": v, "uid": q, "name": story.layers[i - 1]["stones"][q]["name"], "to": "", "why": ""} for q, (_, why) in layer["stray"].items() if why == NOT_SAID],
             STEPS_TO: [{"version": v, "step": k, "works": sorted(m), "to": "", "change": ""} for k, m in by.items()]}
     text, n = (root / FILE).read_text(encoding="utf-8"), 0
     for key, ask in want.items():
         have = _rows(doc, key)
         kept = [r for r in have if _said(r, "to") or _s(r.get("version")) != _s(v)]
-        filled = {(_s(r.get("step")), m) for r in kept if _said(r, "to") for m in _said(r, "works")}   # 書いてあるが使えない物は、検査が直し方を言う
-        ask = [{**r, **({"works": [m for m in r["works"] if (r["step"], m) not in filled]} if "works" in r else {})} for r in ask]
-        ask = [r for r in ask if r.get("works", True)]
         n += len(ask)
         if [*kept, *ask] != have:
             text = put_rows(text, key, [*kept, *ask])
@@ -1852,6 +2158,8 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
         return _no(f"propose: 第 {wait['version']} 版の案が承認を待っている。{_again(wait)}")
     if bad := "" if keep else _stamp(root) or "。".join(loose_phases(_source(root, "plan.yaml"))):
         return _no(f"propose: {bad}")
+    if keep and (what := _changed_things(root)):
+        return _no(f"propose: 計画の{what}が、承認した計画から変わっているので、「変えない」とは残せない。--keep を外して新しい版の案を起こすか、計画を戻す")
     version = "" if keep else max([int(r["version"]) for r in rows if _s(r.get("version"))], default=0) + 1
     now = current(root)
     uids = {_s(p.get("id")): _s(p.get("uid")) for p in U.rows_of(_source(root, "plan.yaml"), "p") if isinstance(p, dict)} if trigger == TRIGGERS[0] else {}
@@ -1862,12 +2170,16 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
            "contract_change": "", "contract_signed_on": "", "based_on": "", "copy_sha": "", "added_sha": "", "withdrawn_by": "", "withdrawn_on": "", "withdrawn_reason": "", "crossed": _crossing(root, today) if trigger == "遅れ" else [],
            "seen": _counts(root), "work": now["work"]}
     if not keep and not first:   # 理由を書く行を先に置く（理由は人が書く）
-        d = compare(baseline(root), now)
-        old = rows[-1] if withdrawn(rows[-1]) else {}   # 取り下げて出し直すときは、人が書いた文を引き継ぐ（承認と契約の要否は引き継がない）
+        was, story, old = baseline(root), _story(root), rows[-1] if withdrawn(rows[-1]) else {}   # 取り下げて出し直すときは、人が書いた文を引き継ぐ（承認と契約の要否は引き継がない）
+        d = compare(was, now, None, _stones_over(root, was, now), _stones_said(root, len(story.layers) - 1))
         row |= {k: old[k] for k in ("asks", "alternatives", "meeting") if old.get(k)}
         why = {(n.get("part"), _s(n.get("item"))): _s(n.get("why")) for n in _rows(old, "notes")}
-        row["notes"] = [{"part": p, "item": x[0], "why": why.get((p, x[0]), "")} for p in NOTED for x in d[p] if x[1] != x[2]]
-        row["notes"] += [{"part": "日程", "item": x, "why": why.get(("日程", x), "")} for x in _stirred(_moves(baseline(root), now, {}, None, _story(root).renames(baseline(root)["version"])))]
+        asked = {x["name"] for m, x in _layer_was(story)["stones"].items() if m in story.now["stray"]}   # 無くなった区切りの理由は、行き先の行に書く
+        items = [(p, x) for p in PARTS for x in (_stirred(d[p]) if p in NOTED else [x.item for x in d[p] if isinstance(x, _Line) and x.weak])]
+        items += [("日程", x) for x in _stirred(_moves(was, now, {}, None, story.traces(was["version"])))]
+        items += [("費用", WORK_SUM)] if _hidden_work(was, now) else []
+        cut_ = asked - {x[0] for x in d["日程"] if x[2] != NO_PHASE}   # 同じ名前で足した区切りの理由は要る
+        row["notes"] = [{"part": p, "item": x, "why": why.get((p, x), "")} for p, x in dict.fromkeys(items) if p != "日程" or x not in cut_]
         row["added"] = _added(_known(root), _now(root), _rows(old, "added"))
     text = (root / FILE).read_text(encoding="utf-8")
     text = append_rows(text, "reviews", [row]) if rows else _put_reviews(text, [row])
@@ -1880,8 +2192,24 @@ def propose(root: pathlib.Path, trigger: str = "", refs=(), changes=(), reason: 
     return 0
 
 
+def _layer_was(story: _Story) -> dict:
+    """今の計画の 1 つ前の版。"""
+    return story.layers[-2]
+
+
+def _changed_things(root: pathlib.Path) -> str:
+    """直近に承認した計画から、行・フェーズ・区切り・手順が無くなったか、手順の名前が変わっていれば、その種類。"""
+    story, base = _story(root), baseline(root)
+    if not story:
+        return ""
+    i = next(n for n, x in enumerate(story.layers) if _s(x["r"].get("version")) == _s(base["version"]))
+    a, b = story.layers[i], story.now
+    return "・".join(what for what, hit in (("作業の行", set(a["rows"]) - set(b["rows"])), ("フェーズ", set(a["order"]) - set(b["order"])), ("区切り", set(a["stones"]) - set(b["stones"])),
+                                          ("手順", any(x["key"] not in {y["key"] for y in b["rows"][m]["steps"]} for m, r in a["rows"].items() if m in b["rows"] and not _one(r) and not _one(b["rows"][m]) for x in r["steps"]))) if hit)
+
+
 def _left_to(n: int) -> str:
-    return f"。無くなったフェーズの行き先と、無くなった手順の今の名前（{PHASES_TO}・{STEPS_TO} の to。空の行 {n} 件）も書く" if n else ""
+    return f"。無くなったフェーズと区切りの行き先と、無くなった手順の今の名前（{PHASES_TO}・{STONES_TO}・{STEPS_TO} の to。空の行 {n} 件）も書く" if n else ""
 
 
 def _unlike(root: pathlib.Path, kept: dict) -> list[str]:
@@ -1920,18 +2248,18 @@ def approve(root: pathlib.Path, rid: str, side: str, by: str, on: str) -> int:
         if _s(r.get("contract_change")) not in CL.CONTRACT_CHANGES:
             return _no("approve: 契約の変更の要否（contract_change: 要・不要）を、先に人が決めて書く")
         kept, now = copy_of(root, r.get("version")), current(root)
-        if any((kept.get(k) or None) != (now[k] or None) for k in AGREED):
+        if _apart(kept, now):
             return _no(f"approve: 案を出した後に計画が変わっている。{_again(r)}")
         if unlike := _unlike(root, kept):
             return _no(f"approve: 案の写しと今の計画で、{'・'.join(unlike)}。{_again(r)}")
         if _s(r.get("copy_sha")) and _digest(copy_path(root, r["version"])) != _s(r["copy_sha"]):
             return _no(f"approve: もう片方の承認の後に、写し（{COPIES}/v{r['version']}.yaml）が書き換わっている。履歴から戻すか、{_again(r)}")
         if _signed_by(r) and _seal_of(root, r) != _s(r.get("added_sha")):
-            return _no(f"approve: もう片方の承認の後に、足した作業の元（見直し {rid} の added）か、無くなったフェーズ・手順の行き先（{PHASES_TO}・{STEPS_TO}）が書き換わっている。履歴から戻すか、{_again(r)}")
+            return _no(f"approve: もう片方の承認の後に、足した作業の元（見直し {rid} の added）か、無くなったフェーズ・区切り・手順の行き先（{PHASES_TO}・{STONES_TO}・{STEPS_TO}）が書き換わっている。履歴から戻すか、{_again(r)}")
         if bad := unsourced(root, rid):   # どのフェーズの残りかが分からないまま、承認させない
             return _no(f"approve: {'。'.join(bad)}")
-        if lack := [x for x in _stirred(move_rows(root, rid)) if not _notes_of(r, "日程").get(x)]:   # 遅れを消した版を、知らないまま承認させない
-            return _no(f"approve: 承認した計画からの動き（{'・'.join(lack)}）の理由が無い。見直し {rid} の notes に、part: 日程・item: 上の名前・why: 理由を書いてから承認を受ける")
+        if lack := unexplained(root, rid)[0] if r.get("trigger") != FIRST else []:   # 無くなった・弱くなった物を、知らないまま承認させない
+            return _no(f"approve: 承認した計画からの動き（{'・'.join(f'{p}の「{x}」' for p, x in lack)}）の理由が無い。見直し {rid} の notes に、part: 節・item: 「」の中の名前・why: 理由を書いてから承認を受ける")
         old = _before(root, r)
         if old and _date(on) < max(d for s_, _ in CL.APPROVALS if (d := _date(old.get(f"approved_{s_}_on")))):
             return _no(f"approve: 承認の日 {on} が、前の第 {old['version']} 版の承認より前になっている")

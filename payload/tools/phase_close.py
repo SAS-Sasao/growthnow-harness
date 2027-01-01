@@ -178,15 +178,16 @@ def schedule(root: pathlib.Path, plan: dict, phase: dict) -> list[dict]:
     """このフェーズの中の区切り（里程標）。予定は承認した計画（無ければ今の計画）、実績は里程標の actual か、フェーズゲートの承認の日。今の計画に無い区切りも残す。"""
     import plan_review as PV
     base = PV.baseline(root)
-    pairs = PV._pairs(base.get("milestones") or [], PV._rows(plan, "milestones"), "name")
+    pairs = PV._tied(base.get("milestones") or [], PV._rows(plan, "milestones")) if base else [({}, m) for m in PV._rows(plan, "milestones")]
     off, leaves = PV._off(base) if base else PV._holidays(plan), wbs_leaves(plan, _numbers(phase))
     starts = [r["ps"] for r in leaves if r.get("ps")]
     first, out = min(starts).isoformat() if starts else _s(phase.get("start")), []
-    for name, was, m in pairs:
+    for was, m in pairs:
+        name = _s((m or was).get("name"))
         due = _s(was.get("date")) or _s(m.get("date"))
         if not PV._date(due) or due < first or due[:7] > (_s(phase.get("end")) or due)[:7]:
             continue
-        actual = PV.stone_done(root, m)
+        actual = PV.stone_done(root, {**m, "gate": (was or m).get("gate")}) if m else ""
         a, b = PV._date(due), PV._date(actual)
         out.append({"item": name, "plan": due, "actual": actual or UNKNOWN,
                     "late": PV.business_days(a, b, off) - PV.business_days(b, a, off) if b else "", "note": ""})
@@ -266,9 +267,17 @@ def _weigh(root: pathlib.Path, phase: dict, today: dt.date) -> dict:
     return PV.weigh(root, today, phase) if (root / PV.FILE).exists() and PV.baseline(root) else {}
 
 
+def _agreed_gate(root: pathlib.Path, phase: dict) -> str:
+    """フェーズのゲート。計画の見直しを始めていれば、承認した計画の物（次の版を承認するまで、外しても替えても効かない）。"""
+    import plan_review as PV
+    base = PV.baseline(root) if (root / PV.FILE).exists() else {}
+    was = PV._gates(base).get(_s(phase.get("uid")), "") if base else ""
+    return was or _s(phase.get("gate"))
+
+
 def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, today: dt.date | None = None, report: bool = False) -> dict:
     """フェーズ 1 つの確認。report は完了の報告を作るとき（報告を作ったフェーズと同じく、仮置きの問合せも答えを待つ物に数える）。{results: {check: (結果, 根拠)}, open_inquiries, open_issues, actual_start, actual_end}。"""
-    gate = _s(phase.get("gate"))
+    gate = _agreed_gate(root, phase)
     res: dict[str, tuple[str, str]] = {}
     if gate:
         recorded = [r for r in _load(root, GATE_LOG).get("gates") or [] if isinstance(r, dict) and _s(r.get("version")) == gate]

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""wbs_uid — 作業の行（plan.yaml の wbs.items）と大日程のフェーズの行（master_schedule.phases）に、変わらない印 uid を振る。
+"""wbs_uid — 作業の行（plan.yaml の wbs.items）・大日程のフェーズの行（master_schedule.phases）・区切りの行（milestones）に、変わらない印 uid を振る。
 
-計画の見直し（tools/plan_review.py）は、版と版の間で同じ作業・同じフェーズかを uid だけで見分ける。名前・番号・日・並びを直しても、uid が同じなら同じ物である。
+計画の見直し（tools/plan_review.py）は、版と版の間で同じ作業・同じフェーズ・同じ区切りかを uid だけで見分ける。名前・番号・日・並びを直しても、uid が同じなら同じ物である。
 
 - 空の行だけに振る。人は書かず、直さない。行を写して足すときは uid を消す（重なると plan_review.py check の PV11 が止める）
-- 形は、作業が w- と 16 進の 8 桁、フェーズが p- と 16 進の 8 桁。くじで決めるので、別の枝で足した行とも重ならない
+- 形は、作業が w- と 16 進の 8 桁、フェーズが p- と、区切りが m- と 16 進の 8 桁。くじで決めるので、別の枝で足した行とも重ならない
 - 一度使った印は、行を消しても使い回さない（今の計画のほか、計画の版の写しと見直しの記録に残る印も避ける）
 - 見直しを始めていない案件（docs/00-project/plan-reviews.yaml が無い）には振らない
 - 始めの計画を承認した後は、フェーズの空の行に黙って振らない（落ちた印かもしれない）。人が uid に「新しいフェーズ」と書いた行だけを、新しい印に置き換える
@@ -24,9 +24,10 @@ import source_yaml as yaml  # noqa: E402
 PLAN = "docs/01-requirements/04-plan/plan.yaml"
 FILE = "docs/00-project/plan-reviews.yaml"
 COPIES = "docs/00-project/plan-baselines"
-KINDS = {"w": ("wbs", "items"), "p": ("master_schedule", "phases")}   # 印の頭の字 → 行の並びの場所
+KINDS = {"w": ("wbs", "items"), "p": ("master_schedule", "phases"), "m": ("milestones",)}   # 印の頭の字 → 行の並びの場所
+LISTS = {"w": "作業の一覧", "p": "大日程のフェーズ", "m": "区切り"}
 NEW_PHASE = "新しいフェーズ"   # 承認した計画がある案件で、足したフェーズの uid に人が書く語
-_USED = re.compile(r"\b[wp]-[0-9a-f]{8}\b")
+_USED = re.compile(r"\b[wpm]-[0-9a-f]{8}\b")
 
 
 def started(root: pathlib.Path) -> bool:
@@ -44,16 +45,16 @@ def _s(v) -> str:
 
 
 def rows_of(plan: dict, kind: str) -> list:
-    top, key = KINDS[kind]
-    v = plan.get(top) if isinstance(plan, dict) else None
-    v = v.get(key) if isinstance(v, dict) else None
+    v = plan
+    for key in KINDS[kind]:
+        v = v.get(key) if isinstance(v, dict) else None
     return v if isinstance(v, list) else []
 
 
 def label(kind: str, i: int, x: dict) -> str:
     """どの行かを人に言う名前。"""
     names = [_s(x.get(k)) for k in (("task", "deliverable") if kind == "w" else ("id", "name"))]
-    return f"{'作業の一覧' if kind == 'w' else '大日程のフェーズ'}の {i + 1} 行目「{'・'.join(n for n in names if n) or '名前なし'}」"
+    return f"{LISTS[kind]}の {i + 1} 行目「{'・'.join(n for n in names if n) or '名前なし'}」"
 
 
 def bare(plan: dict) -> list[tuple[str, int, dict]]:
@@ -80,8 +81,11 @@ def hidden(plan: dict) -> dict:
     """人が読む物を作るときの計画: 印を外した写し（原本の中身を項目の全部で出す文書があるため）。"""
     if not isinstance(plan, dict):
         return plan
-    return {k: ({**v, KINDS[x][1]: [{a: b for a, b in r.items() if a != "uid"} if isinstance(r, dict) else r for r in rows_of(plan, x)]}
-                if (x := next((c for c, (top, _) in KINDS.items() if top == k), "")) and rows_of(plan, x) else v) for k, v in plan.items()}
+    out = dict(plan)
+    for kind, (top, *key) in KINDS.items():
+        if rows := [{a: b for a, b in r.items() if a != "uid"} if isinstance(r, dict) else r for r in rows_of(plan, kind)]:
+            out[top] = {**plan[top], key[0]: rows} if key else rows
+    return out
 
 
 def _draw() -> str:

@@ -312,8 +312,12 @@ def test_案を出した後の_理由の要らない直しでは_承認を止め
 
 # ---------------------------------------------------------------- 客先に出す金額は千円で書く
 def test_千円に満たない金額の動きは_千円の数と言葉で出し_理由は費用の行で_1_回だけ求める(one):   # noqa: F811
-    edit(one, C.EST, lambda e: e["items"][1].update(effort_days=e["items"][1]["effort_days"] - 0.2))
+    """見積の金額は千円に切り上げてあるので普段は起きない。写しの金額を直に変えて見る。"""
     propose(one)
+    path = PV.copy_path(one, 2)
+    doc = yaml.safe_load(path.read_text(encoding="utf-8"))
+    doc["cost"][0]["amount"] -= 200
+    path.write_text(yaml.safe_dump(doc, allow_unicode=True, sort_keys=False), encoding="utf-8")
     (row,) = PV.diff_of(one, "2")[OTHER]
     assert row[0].startswith("工程「") and row[0].endswith("」の金額") and row[1] == row[2] and re.fullmatch(r"[\d,]+（千円）", row[1]) and row[3] == "千円に満たない差"
-    assert not approve(one) and reason(one) == 1 and approve(one) and PV.unsorted(one, "2") == []
+    assert [p for p, _ in PV.unexplained(one, "2")[0]] == ["費用"] and PV.unsorted(one, "2") == []

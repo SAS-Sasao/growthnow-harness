@@ -15,8 +15,8 @@ environments:
     status: 未構築          # 未構築 | 構築中 | 反映済 | 止めた
     url: null               # https:// で始まる
     health: null            # 疎通を確かめるパス（例 /api/health）
-    health_status: 200      # 疎通で期待する応答の番号
-    health_text: null       # 疎通で本文にあるはずの語（版か名前。空ならアプリの版か案件の名前を探す）
+    health_status: 200      # 疎通で期待する応答の番号（200〜299）
+    health_text: null       # 疎通で本文にあるはずの語（正しく動いているときだけ出る語。空ならアプリの版を探す）
     applied_on: null        # 反映日（YYYY-MM-DD）
     iac_version: null       # インフラのリポジトリの版（タグかコミット）
     infra_run: null         # インフラのリポジトリの反映の記録（docs/runs/….yaml）

@@ -186,7 +186,7 @@ uv run python tools/deploy_gate.py check --target poc
 - `poc` では、Node.js 22 以上と npx を見る。Vercel CLI は決まった版（69.5.1）を使う。トークンは環境変数 `VERCEL_TOKEN` で渡す
 - `aws` では、AWS CLI v2 を見る
 
-出した後の疎通は、手元でも確かめられる。応答の番号（既定 200）と、本文の手がかり（版か名前）の両方を見る。手がかりは環境の記録の `health_text` に書く。「確かめていない」は合格ではない。
+出した後の疎通は、手元でも確かめられる。応答の番号（既定 200）と、本文の手がかりの両方を見る。手がかりは、出したアプリの版。本文に版が出ないときは、正しく動いているときだけ出る語を、環境の記録の `health_text` に書く。別の URL へ転送されたら不合格になる。「確かめていない」は合格ではない。
 
 ```bash 案件のリポジトリ
 uv run python tools/deploy_gate.py smoke --target poc --md

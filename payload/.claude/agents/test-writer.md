@@ -18,7 +18,7 @@ color: blue
 
 ## 書くもの
 - `tests/steps/`・`tests/unit/`
-- 画面の単体の試験（`src/web/` の `*.test.*`・`*.spec.*`・`__tests__/` と、道具が書く `*.snap`）。画面のプログラムの隣に置く。画面のプログラムそのものは書かない
+- 画面の単体の試験（`src/web/` の `*.test.*`・`*.spec.*`・`__tests__/` と、道具が書く `*.snap`）。画面のプログラムの隣に置く。試験の前に読む台本（`setupFiles`）も `__tests__/` の下に置く。画面のプログラムそのものは書かない
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
@@ -28,7 +28,7 @@ color: blue
 - 単体テストの名前に UT 番号を入れる（`test_UT_001_与信の残りちょうどは確定`）
 - 確定の一覧（`docs/00-project/test-locks/`）に載ったファイル（確定の時点で `tests/` の下にあったデータ・補助のモジュール・golden も）は直せない。新しい feature のテストとステップ定義は、新しいファイルに書く。`conftest.py`・`__init__.py`・テストの名前でない `.py`（補助のモジュール）は、確定したテストがあるディレクトリとその上には置けない（`tests/unit/<feature>/` の下に置く）。確定した補助のモジュールと同じ名前のパッケージも作れない。`tests/conftest.py` は書かない。pytest の設定のファイル（`pytest.ini`・`tox.ini` など）は書かない
 - 期待値は単体テスト仕様から写す。変えない
-- 画面の単体の試験は `cd src/web && npm test` で赤を見る（`red_check.py` は Python の試験だけを読むので、`Red-Check` の行は要らない）。走らせ方（`package.json` の `scripts` の `test`）が無ければ、`env-engineer` に頼むよう返す。単体テスト仕様の UT 番号との対応（U3）は `tests/unit/` だけを見る
+- 画面の単体の試験は `cd src/web && npm test` で赤を見る（`red_check.py` は Python の試験だけを読むので、`Red-Check` の行は要らない）。走らせ方（`package.json` の `scripts` の `test`）と集め方の設定（`vitest.config.*`）が無い・足りないときは、`env-engineer` に頼むよう返す。単体テスト仕様の UT 番号との対応（U3）は `tests/unit/` だけを見る
 - **共通部品のテストを先に書く**: `src/web/shared/` の部品ごとの単体テストと、画面の型ごとの画面のテスト（E2E）の雛形（0 件・上限を超えた・版が合わない・混み合い・権限が無い）。型のテストは画面ごとに書き直さず、画面の値を差し替えて使う
 - 前提のデータ・入力の値・期待値・呼ぶ所が具体的でなく、テストに起こせないケースは推測で埋めず、仕様の直しを返答で返す（直すのは test-designer。spec_check の TC3 が同じ所を拾う）
 - 書き終えたら、作ったテストの一覧と、`red_check` の表を返す

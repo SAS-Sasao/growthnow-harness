@@ -17,7 +17,7 @@ color: green
 - 受け持つ機能の機能要件（誰が・いつ・何のためにと守る原則）: `uv run python tools/function_anchor.py show --feature <業務>/<名前>`（凍結した版を読む。範囲の設定の無い案件でも出る）。決まりは `.claude/rules/spec-anchor.md`
 
 ## 書くもの
-- `src/`（`src/web/` の画面の単体の試験〔`*.test.*`・`*.spec.*`・`__tests__/`・`*.snap`〕は `test-writer` が書く。細部のテストは `tests/unit/internal/`。`conftest.py`・pytest の設定のファイルは置けない）
+- `src/`（`src/web/` の画面の単体の試験〔`*.test.*`・`*.spec.*`・`__tests__/`・`*.snap`〕は `test-writer` が書く。細部のテストは `tests/unit/internal/`。`conftest.py`・pytest と画面の試験の設定のファイル〔`vitest.config.*` など〕は置けない。`vite.config.*` に試験の設定を書かない）
 - 依存の定義と lock（`pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`）は書けない（`uv add`・`npm install <名前>` も止まる）。ライブラリを足したいときは、名前・版の案・理由を返して止める（オーケストレーターが `env-engineer` を呼ぶ）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。

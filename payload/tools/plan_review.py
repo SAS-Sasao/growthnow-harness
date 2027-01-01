@@ -34,6 +34,7 @@ import hashlib
 import pathlib
 import re
 import sys
+import unicodedata
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import change_log as CL  # noqa: E402
@@ -141,7 +142,8 @@ def copy_of(root: pathlib.Path, version) -> dict:
 
 
 def _digest(path: pathlib.Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.exists() else ""
+    """写しの指紋。改行の変換（取り出すときの設定）では変わらない。"""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()[:16] if path.exists() else ""
 
 
 # ---------------------------------------------------------------- 承認の状態
@@ -471,8 +473,9 @@ def _document_rows(a: dict, b: dict) -> list[list[str]]:
 
 
 def _moves(a: dict, b: dict, links: dict[str, list[str]], notes: dict[str, str]) -> list[list[str]]:
-    """2 つの写しの、作業の動き: [[対象, 前, 後, 差と理由]]。フェーズの終わりの動き（同じ日の動きの区切りがあれば出さない）・延びた作業・消えた作業。後の 2 つは、0 件でも出す。
-    残りを別の作業として足した物（「X」を残して「X（残り）」を後ろに足す）も、延びた作業に数える。"""
+    """2 つの写しの、作業の動き: [[対象, 前, 後, 差と理由]]。フェーズの終わりの動き（同じ日の動きの区切りがあれば出さない）・延びた作業・消えた作業（この 2 つは 0 件でも出す）・足した作業・移した作業・増えたフェーズ（あるときだけ）。
+    残りを別の作業として足した物（「X」を残して「X（残り）」を後ろに足す）は、延びた作業にも数える。足した作業は、名前が何であっても全部数える（残りを別の名前で送っても、件数と理由が紙に残る）。
+    フェーズの終わりの日は、前も後も、その版でそのフェーズにある作業だけから取る（計画の原本と同じ日になる）。"""
     off, was, now = _off(a), _was(a), _was(b)
     mate, _, extra = _pair(was, now, links, sure=False)
     gone, longer = [r for r in was if r["mark"] not in mate], {}
@@ -488,23 +491,49 @@ def _moves(a: dict, b: dict, links: dict[str, list[str]], notes: dict[str, str])
     where = lambda rows: "・".join(f"{k} {n} 件" for k, n in _tally(r["phase"] for r in rows).items())   # noqa: E731
     stones = {(_s(x.get("date")), _s(y.get("date"))) for _, x, y in _pairs(a.get("milestones") or [], b.get("milestones") or [], "name") if x and y}
     out = []
-    for q in dict.fromkeys([*(_s(p.get("name")) for p in a.get("phases") or []), *(r["phase"] for r in was)]):
-        before, after = _phase_end(q, was, a, {}), _phase_end(q, now, b, {x["mark"] for r in was if r["phase"] == q for x in mate.get(r["mark"], [])})
+    old, new = _phase_names(a, was), _phase_names(b, now)
+    named = _renamed_phases(was, mate, old, new)
+    for q in old:
+        p = named.get(q, q)
+        before, after = _phase_end(q, was, a), _phase_end(p, now, b)
         if before != after and (before, after) not in stones:
-            out.append([f"フェーズの終わり（{q}）", before, after, _shift(before, after) if before != NO_PHASE != after else "無くなったフェーズ" if after == NO_PHASE else "日付を変える"])
+            gone_ = "作業がすべて無くなった（後は大日程の月）" if _date(before) and not any(x["phase"] == p for x in now) else ""
+            out.append([f"フェーズの終わり（{q if p == q else f'{q} → {p}'}）", before, after, "無くなったフェーズ" if after == NO_PHASE else gone_ or (_shift(before, after) if before != NO_PHASE else "日付を変える")])
     most = max((n for _, n in longer.values() if n), default=0)
     blank = sum(n is None for _, n in longer.values())
     grown = "。".join(x for x in (where([r for r, _ in longer.values()]), f"いちばん長い延びは {most} 営業日" if most else "", f"日が決まらなくなった物 {blank} 件" if blank else "") if x)
     out += [["延びた作業", "—", f"{len(longer)} 件", grown or SAME], ["消えた作業", "—", f"{len(gone)} 件", where(gone) or SAME]]
+    out += [["足した作業", "—", f"{len(extra)} 件", where(extra)]] if extra else []
+    went = [(f"{r['phase'] or NO_PHASE} → {x['phase'] or NO_PHASE}", x) for r in was for x in mate.get(r["mark"], []) if x["phase"] != named.get(r["phase"], r["phase"])]
+    if went:
+        ends = [x["end"] for _, x in went if _date(x["end"])]
+        out.append(["移した作業", "—", f"{len(went)} 件", "。".join(x for x in (
+            "・".join(f"{k} {n} 件" for k, n in _tally(k for k, _ in went).items()), f"いちばん遅い終わりの日は {max(ends)}" if ends else "",
+            f"終わりの日が決まっていない物 {len(went) - len(ends)} 件" if len(ends) < len(went) else "") if x)])
+    for q in new:
+        if q not in old and q not in named.values():
+            n = sum(x["phase"] == q for x in now)
+            out.append([f"増えたフェーズ（{q}）", NO_PHASE, _phase_end(q, now, b), f"作業 {n} 件" if n else "作業はまだ無い"])
     return [[*x[:3], "。".join(v for v in (x[3], notes.get(x[0], "")) if v)] for x in out]
 
 
 NO_PHASE = "（無い）"
 
 
-def _phase_end(q: str, works: list[dict], copy_: dict, marks) -> str:
-    """写しの中の、フェーズの終わりの日。作業のいちばん遅い日（marks は、ほかのフェーズにあっても数える作業）。作業が無ければ大日程の月。"""
-    ends = [x["end"] for x in works if x["phase"] == q or x["mark"] in marks]
+def _phase_names(copy_: dict, works: list[dict]) -> list[str]:
+    """写しにあるフェーズの名前（大日程の順。大日程に無い工程は後ろ）。"""
+    return [q for q in dict.fromkeys([*(_s(p.get("name")) for p in copy_.get("phases") or []), *(x["phase"] for x in works)]) if q]
+
+
+def _renamed_phases(was: list[dict], mate: dict[str, list[dict]], old: list[str], new: list[str]) -> dict[str, str]:
+    """名前を直しただけのフェーズ {前の名前: 後の名前}。前の名前が無くなり、後の名前が新しく、残った作業が 1 対 1 でそっくり移った物だけ（束ねた・分けた物は入れない）。"""
+    pairs = {(r["phase"], x["phase"]) for r in was for x in mate.get(r["mark"], [])}
+    return {q: p for q, p in pairs if q in old and q not in new and p in new and p not in old and sum(q == x for x, _ in pairs) == sum(p == y for _, y in pairs) == 1}
+
+
+def _phase_end(q: str, works: list[dict], copy_: dict) -> str:
+    """写しの中の、フェーズの終わりの日。そのフェーズにある作業のいちばん遅い日。作業が無ければ大日程の月。"""
+    ends = [x["end"] for x in works if x["phase"] == q]
     if ends:
         return max(ends) if all(map(_date, ends)) else "未定"
     return next((_s(p.get("end")) for p in copy_.get("phases") or [] if _s(p.get("name")) == q), NO_PHASE)
@@ -815,15 +844,56 @@ def untrusted(root: pathlib.Path, first: bool = False) -> bool:
     return bool(got) and (not _s((r := got[0 if first else -1]).get("copy_sha")) or _digest(copy_path(root, r["version"])) != _s(r["copy_sha"]))
 
 
+_BRACKETS = str.maketrans(dict.fromkeys("[{【〔「『〈《<", "(") | dict.fromkeys("]}】〕」』〉》>", ")"))
+_SEP = r"[\s()・、。,./:;|_~\-‐‑–—―−]"
+_LEFT = r"(?:積み?残し|やり残し|残りの?作業|残りの?分|残り|残作業|残タスク|残件|残分|(?<!手)続き)"   # 前の作業の残りだと言う語
+_END = rf"(?=$|{_SEP})"
+
+
+def _even(name: str) -> str:
+    """全角と半角・かっこの形をそろえた名前。"""
+    return unicodedata.normalize("NFKC", name).translate(_BRACKETS)
+
+
+@functools.lru_cache(maxsize=65536)
+def _marked(name: str) -> bool:
+    """残りだと言う名前か。「残」の 1 字は、かっこや区切りの中にそれだけがあるとき（「受注残」は物の名前でもある）。"""
+    return bool(re.search(rf"{_LEFT}(?:{_END}|の)|(?:^|{_SEP})(?:残{_END}|残り)", _even(name)))
+
+
+@functools.lru_cache(maxsize=65536)
+def _core(name: str) -> str:
+    """比べるための名前。全角と半角・かっこ・空白をそろえ、残りだと言う語を、かっこや区切りの中の始めか終わりにあるときだけ落とす（「残高」「受注残一覧」の字は落とさない）。"""
+    text = re.sub(rf"(^|{_SEP})(?:{_LEFT}|残{_END})の?", r"\1", _even(name))
+    text = re.sub(rf"の?(?:{_LEFT}|残){_END}", "", text)
+    text = re.sub(r"(?<![0-9A-Za-z])\s+|\s+(?![0-9A-Za-z])", "", text)   # 英数字の間の空白だけは残す（「1 2」と「12」は別）
+    return re.sub(r"\(\)", "", text)
+
+
+@functools.lru_cache(maxsize=65536)
+def _bare(name: str) -> str:
+    """かっこと区切りの違いも無くした名前（英数字の間の区切りは空白にする）。"""
+    return re.sub(r"(?<![0-9A-Za-z]) | (?![0-9A-Za-z])", "", re.sub(rf"{_SEP}+", " ", _core(name))).casefold()
+
+
 def _alike(a: str, b: str) -> bool:
-    """同じ成果物の名前か（同じか、片方がもう片方で始まる。「要件 2」と「要件 20」のような数字の続きは別）。"""
-    a, b = sorted((a, b), key=len)
+    """同じ成果物の名前か（そろえた名前が同じか、片方がもう片方で始まる。「要件 2」と「要件 20」のような数字の続きは別）。"""
+    if _bare(a) and _bare(a) == _bare(b):
+        return True
+    a, b = sorted((_core(a), _core(b)), key=len)
     return bool(a) and b.startswith(a) and (a == b or not (a[-1].isalnum() and a[-1].isascii() and b[len(a)].isalnum() and b[len(a)].isascii()))
 
 
 def same_thing(a: list[str], b: list[str]) -> bool:
-    """同じ範囲の、同じ成果物の作業か。"""
-    return bool(a and b) and _alike(a[3], b[3]) and (a[1] == b[1] or _alike(a[1], b[1]))
+    """同じ範囲の、同じ成果物の作業か（b は後から足した作業）。b が残りだと言う名前なら、範囲の書き換えと、成果物の代わりに作業の名前で書いた物も同じとみる。
+    名前は人が自由に書くので、言い切れない物が残る。それは、差の 1 枚の「足した作業」の件数と理由（_moves）と、条件の根拠の件数（_notes）が受ける。"""
+    if not a or not b:
+        return False
+    near = a[1] == b[1] or _alike(a[1], b[1])
+    if near and _alike(a[3], b[3]):
+        return True
+    rest = [x for x in (b[3], b[2]) if _marked(x) or near and any(map(_marked, b[1:]))]
+    return any(_alike(x, y) for x in rest for y in (a[3], a[2]))
 
 
 def _phases(root: pathlib.Path, base: dict) -> tuple[dict[str, tuple[str, str]], dict[str, tuple[str, str]]]:
@@ -992,11 +1062,12 @@ def _notes(root: pathlib.Path, rows: list[dict], now: set[str], counted: set[str
     if n := sum(r["approved"] and r["mark"] in tied and bool(r["at"]) for r in rows):
         out.append(f"名前の変更を記録した {n} 件は、元の予定の日と比べた")
     works = [r for r in rows if r["what"] == WORK]
-    parts = [("足した", sum(not r["approved"] and r["state"] != ENDED for r in works)),
+    into = _tally(r["now_phase"] for r in works if not r["approved"] and r["state"] != ENDED)
+    parts = [("足した", sum(into.values())),
              ("移した", sum(r["approved"] and r["state"] == OPEN and r["phase"] not in r["at"] and r["phase"] in now for r in works)),
              ("見つからない", sum(r["kind"] == UNSURE and r["why"] in (LOST, BLUR) and r["mark"] not in counted for r in works))]
     if any(n for _, n in parts):
-        out.append(f"承認した計画と比べると、まだ終わっていない作業に、{'・'.join(f'{k} {n} 件' for k, n in parts if n)}がある")
+        out.append(f"承認した計画と比べると、まだ終わっていない作業に、{'・'.join(f'{k} {n} 件' + (f"（{'・'.join(f'{q} {m} 件' for q, m in into.items())}）" if k == '足した' else '') for k, n in parts if n)}がある")
     return out
 
 
@@ -1117,7 +1188,7 @@ def over_text(w: dict, line: dict, quiet: set[str] = frozenset()) -> list[str]:
     """越えている見直しの線を言う文。"""
     hit = [f"{k} {n} 営業日" for k, n in w["over"] if k not in quiet]
     return ([f"承認した計画から {line['delay_business_days']} 営業日以上の遅れ（{'・'.join(hit)}）"] if hit else []) + (
-        [f"進み具合の比が {w['ratio']} で、見直しの線 {line['progress_ratio']:.2f} を下回った"] if w["slow"] and RATIO not in quiet else [])
+        [f"進み具合の比が {w['ratio']}{'' if w['ratio'].endswith('）') else ' '}で、見直しの線 {line['progress_ratio']:.2f} を下回った"] if w["slow"] and RATIO not in quiet else [])
 
 
 def crossed(root: pathlib.Path, today: dt.date) -> list[tuple[str, str]]:

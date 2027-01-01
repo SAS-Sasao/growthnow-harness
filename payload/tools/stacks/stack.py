@@ -541,13 +541,13 @@ def _lookalike(d: D.Definition, kept: list[tuple[str, D.Place]], closed: list[st
     def ext(f: str) -> str:
         return pathlib.PurePosixPath(f).suffix.lower().lstrip(".")
 
-    kinds = {ext(f): at.component for f, at in kept if at.kind == "source"}
+    kinds = {ext(f): at.component for f, at in kept if at.kind == "source" and ext(f) and ext(f) not in PLAIN}
     examples = tuple(f"{D.ENTRY}/{c.id}/conform/" for c in d.components)
     found = collections.defaultdict(list)
     for f in closed:
         place = next(p for p in D.HARNESS_PLACES if _under(f, p))
         unknown = given is None and place in (*SYNCED, ".claude", ".github")         # 同期の記録が無ければ、配った物と見分けられない
-        if ext(f) in kinds and ext(f) not in PLAIN and not unknown and not d.held(f) and not f.startswith(examples) \
+        if ext(f) in kinds and not unknown and not d.held(f) and not f.startswith(examples) \
                 and f not in (given or ()) and not D.hit(d.outside, f):
             found[place].append(f)
     return [Finding("S4", place, f"部品 {kinds[ext(fs[0])]} の実装と同じ拡張子のファイルが {len(fs)} 件ある（{_line(fs[0])} など）。実装なら部品の根の下へ動かす。"

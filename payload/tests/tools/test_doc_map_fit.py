@@ -1021,6 +1021,7 @@ def test_画面の図の線も_全部同じ色と太さと矢じりで_線の太
         assert len(lines) == fig.count('class="dm-e"') > 0
         assert {(c, w) for c, w, _ in lines} == {(DMG.CSS_COLORS["accent"], "1")} and len({k for _, _, k in lines}) == 1
         assert fig.count("<marker ") == 1
+        assert re.findall(r"<marker .*?</marker>", fig, re.S)[0].count(f'fill="{DMG.CSS_COLORS["accent"]}"') == 1   # 矢じりの塗りも、線と同じ色
     assert "太い線" not in h and "細い線" not in h
 
 

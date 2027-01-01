@@ -797,6 +797,23 @@ def test_内数の行の元が_表に無いか自分か内数の行なら_PK7_�
     got = found()
     assert [x[:2] for x in got] == [("warn", "PK7")] * 4 and [next(r for r in ("営業", "補充営業", "発送", "与信") if x[2].startswith(f"KO.8 {r}:")) for x in got] == ["営業", "補充営業", "発送", "与信"]
     assert all("stakeholders.yaml" in x[2] for x in got)
+    write([row(1, "営業", count=80), row(2, "補充営業", part_of="SH-01", count=50), row(3, "新規営業", part_of="SH-01", count=50)])   # 1 行ずつなら収まるが、足すと元を超える
+    assert [x[2].split(":")[0] for x in found()] == ["KO.8 営業"] and "100 人" in found()[0][2] and "80 人" in found()[0][2]
+    write([{k: v for k, v in row(1, "営業").items() if k != "count"}, row(2, "補充営業", part_of="SH-01")])
+    assert len(found()) == 1 and "人数" in found()[0][2] and "SH-01" in found()[0][2]
+    write([row(1, "営業"), row(2, "補充営業", part_of=["SH-01"])])
+    assert len(found()) == 1 and "1 つだけ" in found()[0][2]
+
+
+def test_人数の書き方の誤りを_PK7_で知らせる(tmp_path):
+    root = tmp_path / "p"
+    d = root / "docs/01-requirements/02-business"
+    d.mkdir(parents=True)
+    (d / "stakeholders.yaml").write_text(yaml.safe_dump({"items": [
+        {"id": "SH-01", "role": "営業", "side": "発注元", "count": "約 80"}, {"id": "SH-02", "role": "経理", "side": "発注元", "count": "8"},
+        {"id": "SH-03", "role": "薬事", "side": "発注元", "name": "佐藤 一郎", "count": 80}, {"id": "SH-04", "role": "法務", "side": "発注元", "count": 3}]}, allow_unicode=True), encoding="utf-8")
+    got = [x for x in kickoff.name_findings(root, private=True) if "count" in x[2]]
+    assert [x[2].split(":")[0] for x in got] == ["KO.8 営業", "KO.8 薬事"] and all(x[:2] == ("warn", "PK7") for x in got), got
 
 
 def test_KO_UT_62_所属の値が決まった_4_つの外ならPK7で書ける値を添えて知らせる(tmp_path):

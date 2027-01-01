@@ -197,7 +197,10 @@ def survey(ask, chosen):
         open_, tied, limit = truth(c)
         for i in range(c.to):
             asked += 1
-            found = wrong(c, i, open_, tied, ask(c, bases[key], p, today, i))
+            got = ask(c, bases[key], p, today, i)
+            found = wrong(c, i, open_, tied, got)
+            if limit == "飛び越した" and "足した 1 件" not in got[1][2]:      # 元を見分けられなくても、足した件数は必ず根拠に出る
+                found.add("ウ")
             if limit and found & {"ア", "イ"}:       # 答えを決められない形は、食い違い（ウ）だけを見て、外れた数を別に数える
                 limits[limit] += "ア" in found
                 found -= {"ア", "イ"}
@@ -207,7 +210,8 @@ def survey(ask, chosen):
 
 
 # {(フェーズの数, 並び方): {決められない理由: 本当の元が「満たす」と出る数}}。0 でない所は、名前だけでは直せない
-COUNTS = {(n, d): {} for n in (3, 4) for d in DAYS}
+COUNTS = {(3, "順"): {"見直し前": 297, "飛び越した": 72}, (3, "重なる"): {"飛び越した": 72}, (3, "同じ日"): {},
+          (4, "順"): {"飛び越した": 72}, (4, "重なる"): {"飛び越した": 72}, (4, "同じ日"): {}}
 
 
 @pytest.mark.parametrize("count, days", COUNTS, ids=lambda x: str(x))

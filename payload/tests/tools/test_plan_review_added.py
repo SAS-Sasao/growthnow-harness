@@ -237,6 +237,16 @@ def test_まだ始まっていない後のフェーズの物を_元とみなさ�
     assert rows_of(root, "2")["延びた作業"] == ["—", "0 件", "変わらない"] and closing(root, "PH-3")[0] == OK
 
 
+def test_無くなったフェーズの所に新しいフェーズが入れば_前か後かを決めずに候補を返す():
+    """「実装」を無くして「開発」を入れた計画。名前を直しただけとは言えないので、実装が足した先より前かは分からない。"""
+    old, new = ["設計", "実装", "結合"], ["設計", "開発", "結合"]
+    works = [{"phase": q, "end": e, "names": ["", "棚卸", BOTH, f"{q}の物", ""]} for q, e in (("設計", "2027-08-27"), ("実装", "2027-10-29"))]
+    names = ["", "棚卸", "作成", f"{BOTH}の残作業", ""]
+    assert PV._origin(names, PV._things(works), PV._ahead("開発", old, new, {})) == ([], {"設計", "実装"})
+    assert PV._origin(names, PV._things(works), PV._ahead("開発", old, new, {"実装": "開発"}))[0] == works[:1]      # 名前を直しただけなら、設計の残り
+    assert PV._origin(names, PV._things(works), PV._ahead("結合", old, new, {}))[0] == works[1:]
+
+
 def report(root, pid, today=AFTER):
     """フェーズ完了の報告に出る、作業の条件・予定と実績・次へ持ち越す物。"""
     if not (root / PC.FILE).exists():

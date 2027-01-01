@@ -336,7 +336,7 @@ def test_機能仕様のシートに出せない形は_D18_で知らせる(tmp_p
     files = _files()
     p = "docs/02-design/01-functions/function-specs.yaml"
     files[p] = files[p].replace("relations: [出荷: 確定した受注を出荷指示に載せる]",
-                                "relations: [出荷: [確定した受注, 出荷指示], {what: 請求の元にする, to: 請求}]") \
+                                "relations: [出荷: [[確定した受注, 出荷指示]], {what: 請求の元にする, to: 請求}]") \
                        .replace("rules: [与信の残りを超えたら保留（与信確認）]", "rules: [[与信の残りを超えたら保留]]")
     got = _d(make(tmp_path, files), codes=("D18",))
     errs = [m for lv, _, m in got if lv == "error"]

@@ -7,10 +7,10 @@ meta:
   - doc: DOC-P21
     part: '2'
 thresholds:   # 見直しの線。始めの値であり、広い出典は無い。案件ごとに変えてよい
-  delay_business_days: 10   # 里程標かフェーズの終わりの遅れ（営業日。この日数から）
+  delay_business_days: 10   # 作業か里程標の 1 つの遅れ（営業日。この日数から）
   progress_ratio: 0.8   # 今日までに終わるはずの作業の日数のうち、終わった割合（これを下回ったら）
   progress_notice: 0.9   # 知らせる線。notice_weeks の週だけ続けて下回ったら
-  notice_weeks: 2   # 見直しを起こした後、この週を過ぎてまだ越えていれば、また知らせる
+  notice_weeks: 2   # 遅れの見直しを起こした後、この週を過ぎてまだ越えていれば、また知らせる
 reviews:
 - id: '2'   # 見直しの番号（行は複数行で書く。道具が値を書き換えるため）
   version: 2   # 計画の版。変えない見直しは空
@@ -26,7 +26,7 @@ reviews:
     proposal: ここに開発側の案を書く
     otherwise: ここに選ばないとを書く
     due: '2027-06-11'
-  notes:   # 差の理由。part は 範囲 / 日程 / 体制。変わらない物も、行を置けば「変わらない」と出る
+  notes:   # 差の理由。part は 範囲 / 日程 / 体制。変わらない物も、行を置けば「変わらない」と出る。日程の 延びた作業・消えた作業・フェーズの終わり（名前） は道具が足す
   - part: ここに節を書く
     item: ここに対象を書く
     why: ここに理由を書く
@@ -48,5 +48,8 @@ reviews:
   withdrawn_by: ''   # 取り下げの記録は withdraw が書く
   withdrawn_on: ''
   withdrawn_reason: ''
+  crossed: []   # 遅れの見直しを起こしたときに、線を越えていた項目。道具が書く
   seen: {}   # 起こしたときの画面・機能などの数
   work: {}   # 起こしたときの工数の合計の指紋。道具が書く（数のままは書かない）
+linked: []   # 任意。名前を直しただけの作業。link が {version, work: 前の印, to: [今の印], by, on} の行を書く
+dropped: []   # 任意。承認した変更で減らした作業。drop が {version, works: [印], by, on, change} の行を書く

@@ -97,4 +97,5 @@ def test_使い始めたのに作ると決めていなければ_今までどお�
 def test_待つ成果物でも_空の雛形は作る(tmp_path):
     (tmp_path / "x").mkdir()
     blank_templates.project_dir(ROOT, catalog(ROOT), tmp_path / "x", {})
-    assert not tailor.excluded(doc(tmp_path / "x"))
+    got = doc(tmp_path / "x")
+    assert not tailor.excluded(got) and got["tailoring"]["decided"] is False        # ほかの成果物と同じく、作る案として載せる

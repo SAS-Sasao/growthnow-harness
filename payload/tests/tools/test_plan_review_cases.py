@@ -147,6 +147,9 @@ def test_任せている間は_取り下げを道具が断る(two, monkeypatch):
 
 
 # ---------------------------------------------------------------- 差の組
+STILL = [["延びた作業", "—", "0 件", "変わらない"], ["消えた作業", "—", "0 件", "変わらない"]]      # 作業が動いていないときの行
+
+
 def test_同じ名前の区切りが_2_つあっても_それぞれの動きが差に出る(tmp_path):
     root = C.make(tmp_path, approved=False)
     edit(root, C.PLAN, lambda p: p["milestones"].extend([{"name": "中間報告", "date": "2027-07-09"}, {"name": "中間報告", "date": "2027-11-05"}]))
@@ -154,7 +157,7 @@ def test_同じ名前の区切りが_2_つあっても_それぞれの動きが�
     assert PV.late(root, D("2027-04-01"))["milestones"] == {}
     stone(root, -2, date="2027-08-06")
     PV.propose(root, trigger="遅れ", reason="回答待ち", today=D("2027-04-01"))
-    assert [x[:3] for x in PV.diff_of(root, "2")["日程"]] == [["中間報告", "2027-07-09", "2027-08-06"]]
+    assert [x[:3] for x in PV.diff_of(root, "2")["日程"]] == [["中間報告", "2027-07-09", "2027-08-06"], ["延びた作業", "—", "0 件"], ["消えた作業", "—", "0 件"]]
     assert PV.late(root, D("2027-04-01"))["milestones"] == {"中間報告": 20}
 
 
@@ -465,7 +468,7 @@ def test_同じ名前の区切りの_1_つ目をやめても_残った方と取�
     C.approve_first(root)
     edit(root, C.PLAN, lambda p: p["milestones"].pop(-2))
     PV.propose(root, trigger="遅れ", reason="やめた", today=D("2027-04-01"))
-    assert PV.diff_of(root, "2")["日程"] == [["中間報告", "2027-07-09", "（無い）", "やめた区切り"]] and PV.late(root, D("2027-04-01"))["milestones"] == {}
+    assert PV.diff_of(root, "2")["日程"] == [["中間報告", "2027-07-09", "（無い）", "やめた区切り"], *STILL] and PV.late(root, D("2027-04-01"))["milestones"] == {}
 
 
 # ---------------------------------------------------------------- 待つ案と、出し直し

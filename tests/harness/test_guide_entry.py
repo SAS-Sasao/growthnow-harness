@@ -202,10 +202,10 @@ def test_凍結の承認者は_どの頁でも_3_者():
 
 
 def test_出す準備は_道具が見ない物を_道具で確かめさせない():
-    """`publish_keys.py` は、environment の secret と変数が登録済みかを見ない。出し先を付けないと、使わない環境の「未確認」が残る。"""
+    """`publish_keys.py` は、足りない secret と変数の名前を出す。出し先を付けないと、使わない環境の「未確認」が残る。"""
     text = (build_docs.DOCS / "runbook.md").read_text(encoding="utf-8")
     scene = text.split("### 特定の機能を実装して、テストする")[1].split("\n### ")[0].split("**3. Issue を")[0]
     (row,) = [x for x in scene.splitlines() if "`VERCEL_TOKEN`" in x]
-    assert "GitHub の設定の画面" in row and "同上" not in scene
+    assert "下のコマンドで" in row and "同上" not in scene
     assert "--target aws" in scene
-    assert scene.index("費用がかかる") < scene.index("| 1 | [インフラのチーム]")
+    assert scene.index("インフラのリポジトリの environment `production` にも") < scene.index("| 1 | [インフラのチーム]")

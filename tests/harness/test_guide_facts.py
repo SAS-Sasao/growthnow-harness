@@ -185,7 +185,7 @@ def test_承認する人が無くても反映されると_読める文は_PoC_�
     """本番（AWS）の反映は、承認する人が無ければ止まる。承認を待たずに進むのは PoC だけである。"""
     for path in ("payload/.github/workflows/deploy.yml", "payload-infra/.github/workflows/infra-apply.yml"):
         assert "tools/approval_gate.py --environment production" in (ROOT / path).read_text(encoding="utf-8"), path
-    stale = re.compile(r"承認を待たず|マージ(?:した)?だけで")
+    stale = re.compile(r"待たず|マージ(?:した)?だけで")
     found = [(stem, x) for stem in HOWTO for x in page(stem).splitlines() if stale.search(x) and not re.search(r"`poc`|PoC", x)]
     assert found == []
 

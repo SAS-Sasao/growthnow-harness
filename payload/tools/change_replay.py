@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
 """change_replay — 追加開発の変更を、承認が main に入った順に当て直し、今の原本が承認した中身のとおりかを見る。
 
-反映したかどうかを、今の文の形から推し量らない。使う事実は次の 4 つだけで、どれも番号か決まった値で残っている。
+反映したかどうかを、今の文の形から推し量らない。使う事実は次の 5 つだけで、どれも番号か決まった値で残っている。
   1. 承認した中身（前の文と後の文）と、承認が main に入った順（台帳の履歴。番号の順ではない。tools/change_record.py の approvals）
   2. やめる番号（withdraws）。効く件がやめた件は効かない。「やめる件」をやめれば、元の件がまた効く
   3. 確かめの記録（docs/00-project/impact-reviews.yaml の changes。番号と、承認した中身の指紋）。反映した件とは、この記録がある件である。
      記録は tools/change_log.py reviewed だけが書き、書く時に、承認の後の履歴でその件の文が本当に変わったことを確かめる（entered）
   4. 3 つの時点の原本: 出発点（前の凍結の版）・main（この枝が分かれた所）・今の作業ツリー
+  5. 新しい機能の番号（台帳の new_ids）。承認の道具が、使われたことの無い番号を割り当てる。名前からは引かない
+     （同じ名前の機能を、消して作り直すことも、名前を変えた後に別に作ることもあるため）
+台帳の「反映した版」は人が書く欄なので、終わった件かどうかの判断には使わない。
 
 考え方: 変更が触る文 1 つを Item とし、元の文の上に、承認した順に後の文を重ねる（Layer）。期待する文は、効いている件のうち、いちばん上の層の文である。
 消す変更の層は None。続けて直した件・足して直した件・元へ戻した件・やめた件が、どれも同じ 1 つの形になる。
@@ -25,6 +28,7 @@ import sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import change_log as CL  # noqa: E402
 import change_record as REC  # noqa: E402
+import id_shapes  # noqa: E402
 import impact  # noqa: E402
 
 NEW = "新規"            # 番号がまだ無い機能の at
@@ -69,8 +73,8 @@ class Source:
             self._flat = {rel: _flat(t) for rel, t in self.snap.items() if rel.startswith(("docs/02-design/", "docs/03-", "docs/04-", "specs/"))}
         return self._flat
 
-    def id_of(self, item: dict) -> str:
-        """at の番号。「新規」は名前で探す（まだ無ければ空）。"""
+    def by_name(self, item: dict) -> str:
+        """at の番号。「新規」は名前で探す（まだ無ければ空）。人に見せる文と一覧にだけ使い、判定には使わない（番号は number_of で引く）。"""
         if s(item.get("at")) != NEW:
             return s(item.get("at"))
         name = s(item.get("name"))
@@ -87,7 +91,8 @@ class Source:
         return texts(self.recs[rid][rel], field) if rel else []
 
     def now(self, change: dict) -> list[str]:
-        return self.at(self.id_of(change), s(change.get("field")))
+        """変更の行が指す欄の文。新しい機能は、まだ無い物とみる。"""
+        return self.at(s(change.get("at")), s(change.get("field")))
 
     def name(self, rid: str) -> str:
         return next((s(row.get("name") or row.get("title")) for _, row in sorted(self.recs.get(rid, {}).items())
@@ -119,11 +124,23 @@ class Item:
         return {x.text for x in self.layers if x.text}
 
 
+def rows_of(doc) -> dict[int, dict]:
+    """変更の行 {変更の番号: 行}。新しい機能は、名前を足す行も 1 つ持つとみて、その機能の初めの行の番号に負の符号を付けて入れる。"""
+    rows = dict(enumerate(_dicts(doc.get("changes")) if isinstance(doc, dict) else [], 1))
+    first: dict[str, int] = {}
+    for i, c in rows.items():
+        if s(c.get("at")) == NEW and s(c.get("name")):
+            first.setdefault(s(c.get("name")), i)
+    return {-i: {"at": NEW, "name": n, "field": "name", "after": n} for n, i in first.items()} | rows
+
+
 def lines_of(doc) -> list[tuple[int, dict, str, str | None]]:
     """[(変更の番号, 行, 前の文, 後の文か None)]。後の文が空の書きかけと、前と後が同じ文の行は除く。"""
     out = []
-    for i, c in enumerate(_dicts(doc.get("changes")) if isinstance(doc, dict) else [], 1):
+    for i, c in rows_of(doc).items():
         a, b = _flat(c.get("before")), _flat(c.get("after"))
+        if i > 0 and s(c.get("at")) == NEW and s(c.get("field")) == "name":
+            continue                 # 名前を足す行は、rows_of が入れた
         if (b or "after" not in c and a) and a != b:
             out.append((i, c, a, b or None))
     return out
@@ -132,13 +149,13 @@ def lines_of(doc) -> list[tuple[int, dict, str, str | None]]:
 class Replay:
     """双方の承認が main にある件を、承認した順に重ねた物。"""
 
-    def __init__(self, root: pathlib.Path, book: dict[str, REC.Case], sources: list[Source]):
-        self.book, self.sources = book, sources
+    def __init__(self, root: pathlib.Path, book: dict[str, REC.Case]):
+        self.book = book
         self.docs = {c: k.doc for c, k in book.items() if k.settled and isinstance(k.doc, dict)}
         self.live = {c for c in self.docs if not book[c].dropped}
         self.rank = REC.approvals(root) if self.docs else {}
         self.order = sorted(self.docs, key=lambda c: (self.rank[c].at if c in self.rank else 0, c))
-        self.ids = self._ids(impact._ledger(root))
+        self.ids = {c: numbers(k.row, k.doc) for c, k in book.items()}
         self.slots: dict[tuple[str, str], list[Item]] = {}
         self.where: dict[tuple[str, int], Item] = {}
         done: list[str] = []
@@ -146,22 +163,9 @@ class Replay:
             self._put(cid, done)
             done.append(cid)
 
-    def _ids(self, ledger: dict) -> dict[tuple[str, str], str]:
-        """確かめの記録に残した、新しい機能の番号 {(変更の番号, 名前): 機能の番号}。"""
-        out = {}
-        for x in _dicts(ledger.get("changes")):
-            names = new_names(self.docs.get(s(x.get("id"))))
-            out |= {(s(x.get("id")), n): s(i) for n, i in zip(names, _list(x.get("ids")))}
-        return out
-
     def id_of(self, cid: str, c: dict) -> str:
-        """変更の行が指す番号。新しい機能は、記録に残した番号・原本の名前・その名前を直すか機能ごと消す件の番号の順に引く。無ければ「新規:名前」。"""
-        if s(c.get("at")) != NEW:
-            return s(c.get("at"))
-        name = s(c.get("name"))
-        return self.ids.get((cid, name)) or next((i for (_, n), i in self.ids.items() if n == name), "") or next((i for src in self.sources if (i := src.id_of(c))), "") or next(
-            (s(x.get("at")) for d in self.docs.values() for x in _dicts(d.get("changes"))
-             if s(x.get("field")) == "name" and s(x.get("at")) != NEW and _flat(x.get("before")) == _flat(name)), "") or f"{NEW}:{name}"
+        """変更の行が指す番号。"""
+        return number_of(c, self.ids.get(cid))
 
     def key(self, cid: str, c: dict) -> tuple[str, str]:
         return self.id_of(cid, c), s(c.get("field"))
@@ -218,14 +222,26 @@ class Replay:
         return {t for it in self.slots.get(key, ()) for live in lives if (t := it.layers[it.top(live)].text)}
 
     def removes(self, rid: str) -> bool:
-        """効いている件が、機能ごと消すか。"""
-        items = self.slots.get((rid, "name"), ())
-        return any(it.layers[it.top(self.live)].text is None and it.layers[it.top(self.live)].cid for it in items)
+        """機能ごと無いのが正しいか（効いている件が機能ごと消すか、機能を作る件をやめた）。"""
+        return any(it.layers[it.top(self.live)].text is None for it in self.slots.get((rid, "name"), ()))
 
 
 def new_names(doc) -> list[str]:
     """変更が足す新しい機能の名前（書いた順）。"""
     return list(dict.fromkeys(s(c.get("name")) for c in _dicts(doc.get("changes")) if s(c.get("at")) == NEW)) if isinstance(doc, dict) else []
+
+
+def numbers(row, doc) -> dict[str, str]:
+    """承認の時に割り当てた、新しい機能の番号 {名前: 番号}。台帳の new_ids が、機能の番号の形で、名前と同じ数だけ無ければ、空（番号が無い）。"""
+    names, ids = new_names(doc), [s(x) for x in _list((row or {}).get("new_ids"))]
+    fit = len(ids) == len(names) == len(set(ids)) and all(re.fullmatch(id_shapes.of("FN"), x) for x in ids)
+    return dict(zip(names, ids)) if fit else {}
+
+
+def number_of(c: dict, ids: dict[str, str] | None) -> str:
+    """変更の行（か原則の行）が指す番号。新しい機能は、割り当てた番号。まだ無ければ「新規:名前」（原本のどの番号とも合わない）。"""
+    at, name = s(c.get("at")), s(c.get("name"))
+    return at if at != NEW else (ids or {}).get(name) or f"{NEW}:{name}"
 
 
 # ---------------------------------------------------------------- 原本のどの文が、どの層か
@@ -307,7 +323,7 @@ class View:
         self.main = self.now if tree else read(self.fork) or self.now
         self.freeze, self.start = self._start(sha)          # 出発点の版の名前（凍結の前なら空）と commit
         self.base = self.main if tree else read(self.start) or self.main
-        self.replay = Replay(root, book, [self.now, self.main, self.base])
+        self.replay = Replay(root, book)
         row = {s(x.get("id")): s(x.get("file")) for x in _dicts(impact._ledger(root).get("changes"))}
         self.seen = {c for c in self.replay.docs if row.get(c) and row[c] == s((book[c].row or {}).get("approved_file"))}
         self.sealed: set[str] = set()        # 前の凍結までに原本に入った、記録のある件
@@ -324,8 +340,8 @@ class View:
         return "", (sha(f"{first[-1]}~1") or ("" if self.shallow else first[-1])) if first else self.fork
 
     def _done(self) -> set[str]:
-        """前の凍結までに終わった件: 効いていて、確かめの記録か反映した版がある件と、その時にやめていた件。"""
-        out = {c for c, k in self.book.items() if k.settled and (v := s((k.row or {}).get("fixed_version"))) and not re.search(r"(?:spec|req)/v\d|(?:設計|要件)の第\s*\d", v)}
+        """前の凍結までに終わった件: 効いていて、凍結の版に確かめの記録がある件と、その時にやめていた件。反映した版の欄は見ない。"""
+        out: set[str] = set()
         if not self.freeze:
             return out
         then = REC.effective(*REC.at(self.root, self.start))
@@ -339,8 +355,7 @@ class View:
             now = self.book.get(c)
             if now is None or not now.settled or bool(now.dropped) != bool(k.dropped):
                 continue                 # 凍結の後に、やめたか、また効いた件は、終わっていない
-            fixed = re.search(r"(?:spec/v|設計の第\s*)(\d+)", s((now.row or {}).get("fixed_version")))
-            if k.dropped or not lines_of(k.doc) or row.get(c) == s(k.row.get("approved_file")) or fixed and int(fixed.group(1)) <= int(self.freeze[6:]):
+            if k.dropped or c in self.sealed or not lines_of(k.doc) and not _dicts((k.doc or {}).get("master_values")):
                 out.add(c)
         return out
 
@@ -353,8 +368,19 @@ class View:
         live = self.replay.live
         now, main = ([_flat(x) for x in src.at(*key)] for src in (self.now, self.main))
         pos, was = place(items, now, live, self.seen, self.hope), place(items, main, live, self.seen)
+        if key[1] == "name":
+            pos, was = ({it: self._named(it, got[it], have) for it in items} for got, have in ((pos, now), (was, main)))
         gone = self._gone(key[0])
         return {it: State(it.top(live) if gone else pos[it], was[it], it.top(live), {x.cid for x in it.layers if x.cid} <= self.done) for it in items}
+
+    def _named(self, it: Item, i: int, have: list[str]) -> int:
+        """機能の名前の層。名前があれば、消えたとはみない。作った件の確かめの記録の後に、小さく直した名前は、作った時の名前とみる。"""
+        top = it.top(self.replay.live)
+        if not have or have[0] in it.texts():
+            return i
+        if it.layers[top].line < 0 and it.layers[top].cid in self.seen:
+            return top
+        return max((n for n, x in enumerate(it.layers) if x.text), default=i) if it.layers[top].text is None else i
 
     def fits(self, it: Item) -> bool:
         """今の原本が、期待する文のとおりか。"""
@@ -449,8 +475,10 @@ class View:
         if not wait:
             return None
         then = next((src for src in (self.main, self.base) if key[0] in src.recs), None)      # 機能ごと戻す依頼は、消す前の出発点と比べる
-        if then is None or key[0] not in self.now.recs:
+        made = any(key[0] in ids.values() for ids in self.replay.ids.values())      # 新しい機能は、何も無い所から作る
+        if then is None and not made or key[0] not in self.now.recs:
             return None
+        then = then or self.base
         delta = len(set(map(_flat, self.now.at(*key)))) - self._shown(items)
         delta -= len(set(map(_flat, then.at(*key)))) - (sum(1 for it in items if text(it, self.states[it].main)) if then is self.main else self._held(items, [_flat(x) for x in then.at(*key)], self.sealed))
         top = wait[0].layers[self.states[wait[0]].want]
@@ -493,22 +521,46 @@ class View:
         return len(now) - self._shown(items) < len(then) - self._held(items, then, only)
 
     # ---- 起票の後に、本当に入ったか
+    def _log(self, span: str, *paths: str) -> list[str]:
+        return impact.git(self.root, "log", "--first-parent", "--diff-merges=first-parent", "--format=%H", span, "--", *(f"./{x}" for x in paths)).stdout.split()
+
+    def _raised(self, cid: str) -> str | None:
+        """起票する前の main の commit。起票がまだ main に無ければ空、履歴が足りなければ None。"""
+        raised = self._log(self.fork, REC.path_of(cid)) if self.fork else []
+        if not raised:
+            return ""
+        first = impact.git(self.root, "rev-parse", "-q", "--verify", f"{raised[-1]}~1^{{commit}}").stdout.strip()
+        return first or (None if self.shallow else raised[-1])
+
+    def before(self, cid: str, rels) -> Source:
+        """起票する前の原本（履歴から決まらなければ、出発点の原本）。"""
+        ref = self._raised(cid)
+        return Source(self.root, ref, rels) if ref else self.base
+
+    def faded(self) -> list[tuple[str, int, str, list[str]]]:
+        """前の凍結の版にあった、承認した文が、今の原本に無い所 [(番号, 変更の番号, その文, 欄に新しく入った文)]。字句の直しかどうかは、見る側が決める。"""
+        out = []
+        for key, items in self.replay.slots.items():
+            now, base = ([_flat(x) for x in src.at(*key)] for src in (self.now, self.base))
+            for it in items if not self._gone(key[0]) else ():
+                st, top = self.states[it], it.layers[self.states[it].want]
+                if st.settled and st.now == LOST and top.cid in self.replay.live and top.line > 0 and top.text in base:
+                    out.append((top.cid, top.line, top.text, [x for x in now if x not in base]))
+        return out
+
     def entered(self, cid: str) -> list[int] | None:
         """起票の後の履歴（main の最初の親と、この枝の変更）で、その文が変わったことを確かめられない変更の番号。履歴が足りなければ None。
         承認は記録が別に見るので、ここは起票から数える。承認の記録と原本の直しが 1 つの依頼で入ると、どちらが先かは履歴に残らないためである。"""
         lines = [(i, c) for i, c, *_ in lines_of(self.replay.docs[cid])]
-        rels = sorted({rel for i, c in lines for src in (self.now, self.main, self.base) for rid in [self.replay.id_of(cid, c)]
+        rels = sorted({rel for _, c in lines for src in (self.now, self.main, self.base) for rid in [self.replay.id_of(cid, c)]
                        for rel in [src.file_of(rid, s(c.get("field"))), *src.recs.get(rid, {})] if rel}
                       | {rel for src in (self.now, self.main) for rel in src.snap if pathlib.PurePosixPath(rel).name == FR_NAME})
-        log = lambda span, *paths: impact.git(self.root, "log", "--first-parent", "--diff-merges=first-parent", "--format=%H", span, "--",   # noqa: E731
-                                              *(f"./{x}" for x in paths)).stdout.split()
         trees = [self.main]
-        if self.fork and (raised := log(self.fork, REC.path_of(cid))):
-            first = impact.git(self.root, "rev-parse", "-q", "--verify", f"{raised[-1]}~1^{{commit}}").stdout.strip()
-            if not first and self.shallow:
-                return None
-            first = first or raised[-1]
-            trees = [Source(self.root, x, rels) for x in [first, *reversed(log(f"{first}..{self.fork}", *rels))]]
+        first = self._raised(cid)
+        if first is None:
+            return None
+        if first:
+            trees = [Source(self.root, x, rels) for x in [first, *reversed(self._log(f"{first}..{self.fork}", *rels))]]
         trees.append(self.now)
         return [i for i, c in lines if not self._moved(cid, i, self.replay.key(cid, c), trees)]
 
@@ -517,8 +569,8 @@ class View:
         later = it.layers[self.replay_layer(it, cid, line):]
         olds = {x.text for x in it.layers if x.text}
         for a, b in zip(trees, trees[1:]):
-            if bool(a.at(key[0], "name")) != bool(b.at(key[0], "name")) and not key[0].startswith(NEW):
-                return True                       # 機能ごと消した・戻した
+            if a.at(key[0], "name") and not b.at(key[0], "name") and self.replay.removes(key[0]):
+                return True                       # 承認のとおりに、機能ごと消した
             was, now = ({_flat(x) for x in t.at(*key)} for t in (a, b))
             if any(x.text in now - was if x.text else (was - now) & olds for x in later):
                 return True

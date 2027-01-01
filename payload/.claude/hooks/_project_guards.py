@@ -360,7 +360,7 @@ def approval_reason(cmd: str) -> str | None:
 TALK = {"git", "grep", "egrep", "fgrep", "rg"}      # 引数の文を走らせない道具。探す語や commit の文に承認の命令が出てきても止めない（$( ) の中は別に見る）
 APPROVE_FLOW = re.compile(r"\bworkflow\s+(run|enable)\b[^;&|]*((?<![\w-])change-approve|変更の承認)|workflows/change-approve[^/\s]*/(dispatches|enable)|"
                           r"change_log\.py[\"']?(\s+-\S+(\s+[^-\s]\S*)?)*\s+approve\b|\bchange_file\b(?!\.py)[\s\S]*?(\bapprove\s*\(|\bimport\s[^\n;]*\bapprove\b)")
-MARK = r"(?:approved_(?:vendor|client)_\w+|approved_file|approved_commit|rejected_\w+|decided_by|decided_on|decision)"
+MARK = r"(?:approved_(?:vendor|client)_\w+|approved_file|approved_commit|new_ids|rejected_\w+|decided_by|decided_on|decision)"
 MARK_VALUE = re.compile(rf"(?<!\w)[\"']?(id|{MARK})[\"']?[ \t]*:[ \t]*(\"[^\"\n]*\"|'[^'\n]*'|[^,}}\n]*)([^\n]*)\n?([ \t]*)([^\n]*)")
 LEDGER = "docs/00-project/changes.yaml"
 LEDGER_WRITE = re.compile(r"(\bsed\b[^;|]*\s(-\w*i|--in-place)|\bperl\b[^;|]*\s-\w*i|\byq\b[^;|]*\s(-\w*i|--inplace)|>\s*[\"']?\S*changes\.yaml|"

@@ -73,7 +73,7 @@ def _principles(doc: dict, src: CF.Source) -> list[tuple]:
     """守る原則の節。機能ごとに 1 つ。関わらない原則は番号だけを 1 行にまとめる。"""
     by: dict[tuple[str, str], list[dict]] = {}
     for p in _dicts(doc.get("principles")):
-        rid = src.id_of(p)
+        rid = src.by_name(p)
         by.setdefault((rid, src.name(rid) if rid else s(p.get("name"))), []).append(p)
     out = []
     for (rid, name), ps in by.items():

@@ -33,7 +33,7 @@ SIDES = {label: side for side, label in CL.APPROVALS}   # 受託側 → vendor�
 APPROVED, REJECTED, HELD = CL.DECISIONS
 SIDE_KEYS = {side: tuple(f"approved_{side}_{k}" for k in ("by", "on", "login")) for side in SIDES.values()}
 REJECT_KEYS = ("rejected_side", "rejected_by", "rejected_on", "rejected_login")
-MARKS = (*(k for ks in SIDE_KEYS.values() for k in ks), "approved_file", "approved_commit", *REJECT_KEYS)   # workflow だけが書く欄
+MARKS = (*(k for ks in SIDE_KEYS.values() for k in ks), "approved_file", "approved_commit", "new_ids", *REJECT_KEYS)   # workflow だけが書く欄
 DECIDED = ("decision", "decided_by", "decided_on")
 SEEN = ("title", "content", "reason", "kind", "baseline", "contract", "contract_change")                    # 発注元が見て承認する欄（指紋に含む）
 INTERNAL = ("effort_days",)                                                                                # impact のうち、社内だけの欄
@@ -184,11 +184,17 @@ def _sealed(row: dict | None) -> bool:
     return bool(row) and (bool(s(row.get("approved_file"))) or rejected(row))
 
 
+def _mark(row: dict, key: str) -> str:
+    """記録の欄の値。番号の並び（new_ids）は、つないで 1 つの字にする。"""
+    v = row.get(key)
+    return "・".join(map(s, v)) if isinstance(v, list) else s(v)
+
+
 def _moved_marks(was: dict, now: dict) -> list[str]:
     """記録の欄のうち、足しただけでない変わり方をした物。もう一方の側の承認と、双方がそろう前の却下は足してよい。"""
     out = []
     for k in MARKS:
-        a, b = s(was.get(k)), s(now.get(k))
+        a, b = _mark(was, k), _mark(now, k)
         if a == b:
             continue
         empty = next((ks for ks in (*SIDE_KEYS.values(), REJECT_KEYS) if k in ks), ())
@@ -244,7 +250,7 @@ def _case(cid: str, r, d, m, md, here: bool) -> Case:
             if moved:
                 k.problems.append(("error", f"承認か却下の記録が main にある件の{'・'.join(dict.fromkeys(moved))}が、main と違う。{redo}"))
             else:
-                k.row = {**r, **{x: r.get(x) for x in MARKS if s(r.get(x))}}   # 後から分かる欄と、もう一方の側の承認
+                k.row = {**r, **{x: r.get(x) for x in MARKS if _mark(r, x)}}   # 後から分かる欄と、もう一方の側の承認
         if d != md:
             k.problems.append(("error", f"承認か却下の記録が main にある件の、変更の中身のファイルを{'消している' if d is None else '書き換えている' if md is not None else '後から足している'}。{redo}"))
         return k
@@ -337,7 +343,8 @@ def _approvals(root: pathlib.Path, tip: str) -> dict[str, Approval]:
 
 LABELS = {"title": "件名", "content": "内容", "reason": "理由", "kind": "種類", "baseline": "基準にした版", "contract": "契約の扱い", "contract_change": "契約の変更",
           "requirements": "影響する要件", "documents": "影響する成果物", "schedule_effect": "日程の影響", "schedule": "日程の影響", "cost_effect": "費用の影響",
-          "cost_amount": "費用の額", "cost": "費用の影響", "quality": "品質の影響", "approved_file": "指紋", "approved_commit": "承認した時点の記録"}
+          "cost_amount": "費用の額", "cost": "費用の影響", "quality": "品質の影響", "approved_file": "指紋", "approved_commit": "承認した時点の記録",
+          "new_ids": "新しい機能の番号"}
 
 
 def _label(key: str) -> str:
@@ -350,7 +357,7 @@ def _label(key: str) -> str:
 # ---------------------------------------------------------------- CI の壁
 def _marks(row: dict | None) -> dict[str, str]:
     row = row or {}
-    out = {k: v for k in (*MARKS, *DECIDED[1:]) if (v := s(row.get(k)))}
+    out = {k: v for k in (*MARKS, *DECIDED[1:]) if (v := _mark(row, k))}
     return out | ({"decision": s(row["decision"])} if s(row.get("decision")) in (APPROVED, REJECTED) else {})
 
 

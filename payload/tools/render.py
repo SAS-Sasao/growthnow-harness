@@ -109,7 +109,7 @@ LABELS = {
     "candidates": "候補", "question": "問い", "proposal": "推す案", "blocks": "止まるもの", "stage": "段",
     "due": "期限", "status": "状態", "answer": "回答", "reflected_to": "反映先", "term": "用語",
     "needed_by": "回答の要る時期", "answer_by": "回答する側", "scope_change": "範囲か費用が変わる", "cr": "変更管理の番号",
-    "approved_file": "承認した中身の指紋", "approved_commit": "承認した時点の記録",
+    "approved_file": "承認した中身の指紋", "approved_commit": "承認した時点の記録", "new_ids": "新しい機能の番号",
     "approved_vendor_login": "受託側の承認を記録した人", "approved_client_login": "発注元の承認を記録した人", "target_version": "入れる版",
     "rejected_side": "却下した側", "rejected_by": "却下した人", "rejected_on": "却下した日", "rejected_login": "却下を記録した人", "withdraws": "やめる変更",
     "case": "場合", "meeting": "会議体",

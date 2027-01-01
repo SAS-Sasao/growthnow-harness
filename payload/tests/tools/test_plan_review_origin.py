@@ -280,6 +280,24 @@ def test_残りに見える名前を新しい作業とすると_知らせるだ�
     assert stops(twin, "PV10.小") == []                                                      # 元を書けば知らせない
 
 
+def test_残りに見える名前でも_終わった作業は知らせない(twin):   # noqa: F811
+    one_left(twin, "棚卸の残り", "作成", NEW)
+    assert len(stops(twin, "PV10.小")) == 1
+    done(twin, "棚卸の残り")
+    assert stops(twin, "PV10.小") == []
+
+
+def test_足したと記録した作業を_消した元の作業の相手にしない(twin):   # noqa: F811
+    """元の作業を計画から消しても、同じ名前で足した物があるために、始めの計画の作業が残っているようには見せない。"""
+    send(twin, DESIGN, phase="5")
+    assert version(twin, "2027-11-01", why="残った", origin=[C.mark_in(twin, 1, "設計", DESIGN, "作成")]) == [0, 0]
+    edit(twin, C.PLAN, lambda p: p["wbs"]["items"][2]["steps"].pop(0))
+    mark = C.mark_in(twin, 1, "設計", DESIGN, "作成")
+    (old,) = [r for r in PV.judge(twin, AFTER, first=True) if r["approved"] and r["mark"] == mark]
+    assert old["at"] == [] and old["why"] == PV.LOST
+    assert all_of(twin, "PH-3")["PH-3"]["WBS"] != MET
+
+
 # ---------------------------------------------------------------- 元の記録が無い、前からの案件
 def old_case(root, name="前の仕組みで足した物"):
     """この仕組みの前に、足した作業を含む第 2 版を承認した案件（記録に added が無く、写しにフェーズの番号が無い）。"""

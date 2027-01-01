@@ -25,6 +25,7 @@ import pathlib
 import re
 import tempfile
 import id_shapes
+import pdf_guard
 
 AREAS = {   # 区画 → 人が読む名前（表の升・図の見出し）
     "user": "利用者", "edge": "入口（地域の外）", "public": "公開のサブネット", "app": "アプリのサブネット",
@@ -270,6 +271,8 @@ def words(t: str) -> list[str]:
             import line_breaks as LB
             b = sorted(LB.boundaries(t))
             _WORDS[t] = [w.strip() for w in (t[i:j] for i, j in zip([0] + b, b + [len(t)])) if w.strip()]
+        except MemoryError:
+            raise
         except Exception:   # budoux が無いとき: 空白で分ける
             _WORDS[t] = t.split() or [t]
     return _WORDS[t]
@@ -1552,9 +1555,12 @@ def _png(rel: str):
     out = _PNG["dir"] / (pathlib.Path(rel).stem + ".png")
     if not out.exists():
         try:
-            doc = pymupdf.open(str(root / rel))
-            doc[0].get_pixmap(dpi=144, alpha=True).save(str(out))
+            with pdf_guard.guard():
+                doc = pymupdf.open(str(root / rel))
+                doc[0].get_pixmap(dpi=144, alpha=True).save(str(out))
         except MemoryError:
+            raise
+        except OSError:
             raise
         except Exception:
             return None

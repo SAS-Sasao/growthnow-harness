@@ -270,7 +270,7 @@ SWALLOW = {
     "doc_import.py": ["if path.suffix == '.pptx':", "import render_slides"],   # 取り込みの命令だけが通る
     "import_base.py": ["if path.suffix == '.html':"],   # 記録が読めなければ、スライドを作り直す側になる
     "intake.py": ["import render", "return names.prose("],   # 取り込みの案を出す命令だけが通る
-    "kickoff.py": ["got = gh_rest.api(", "from openpyxl import load_workbook"],   # リポジトリの公開の範囲と、出す前の確かめの命令
+    "kickoff.py": ["got = gh_rest.api("],   # リポジトリの公開の範囲を gh に聞く
     "office_export.py": ["r = _run("],   # 本物の Office で測るとき（1 本で回す）
     "render.py": ["m_ = OB_.model(", "here = posixpath.dirname(name)"],   # 親の処理だけが通る
     "render_forms.py": ["if form.get('kind') == 'docx':"],   # 様式の点検

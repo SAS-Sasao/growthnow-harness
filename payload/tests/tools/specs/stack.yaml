@@ -207,3 +207,9 @@ items:
   - {id: SD-UT-117, what: 部品の中の入れ子のリポジトリ（サブモジュールも、足しただけの物も）を、黙って落とさずに止める。部品の外なら置き場所の指摘にする}
   - {id: SD-UT-118, what: 定義の置き場所は目録にあり、設計の検査（M1・M3）が知らないファイルと言わない}
   - {id: SD-UT-119, what: "適合の件の一覧は、番号が重ならず、すること・望む結果・止める守りを持つ。2 つ目の機能・部品 2 つ・まとめて凍結・重い違反・中の違反の件がある。見ない件は理由を持つ"}
+  - {id: SD-UT-120, what: 根が空なら、根の指摘だけを出す（全部の glob を根の外と言わない）, case: {set: {components.0.roots: []}}, finds: [[S2, components.api.roots]]}
+  - {id: SD-UT-121, what: 分類が空, case: {set: {components.0.files: {}}}, finds: [[S2, components.api.files], [S2, components.api.files.test]]}
+  - {id: SD-UT-122, what: 分類の中が並びでない・glob が文字でない, case: {set: {components.0.files.source: "apps/api/src/main/**", components.0.files.depends: [1]}}, finds: [[S2, components.api.files.source], [S2, components.api.files.depends]]}
+  - {id: SD-UT-123, what: 文字として読めない原本・読めない仕様・読めない同期の記録は、無い物と見ずに止まる（終了コード 2）}
+  - {id: SD-UT-124, what: moved は、比べる元の定義に誤りがあれば、同梱の定義に落ちずに止まる（終了コード 2）}
+  - {id: SD-UT-125, what: 技術スタックの番号の形でない行, case: {set: {components.0.stack: [Java]}}, finds: [[S2, components.api.stack]], says: TS-01}

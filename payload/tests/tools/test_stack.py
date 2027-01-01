@@ -282,6 +282,15 @@ def test_SD_UT_109_終了コードと読める文(tmp_path):
         assert p.returncode == 2 and p.stderr.strip() and "Traceback" not in p.stderr, (root.name, p)
 
 
+@pytest.mark.parametrize("rel,text", [(DEF, b"schema: 1 # \xff"), ("docs/02-design/05-modules/modules.yaml", "items: ["),
+                                      ("specs/unit/a.yaml", "items: ["), (".harness/lock.yaml", "files: [")], ids=lambda x: x if isinstance(x, str) and "/" in x else "")
+def test_SD_UT_123_読めない物は止まる(rel, text, tmp_path):
+    root = project(tmp_path)
+    put(root, {rel: text})
+    p = run(root, "check")
+    assert p.returncode == 2 and p.stderr.strip() and "Traceback" not in p.stderr, p
+
+
 def core_files(words: dict) -> list[pathlib.Path]:
     return sorted({p for g in words["core"] for p in ROOT.glob(g)})
 
@@ -372,6 +381,15 @@ def test_SD_UT_115_分け直しで実装と契約の試験から外れたファ�
     put(first, {DEF: yaml.safe_dump(one)})
     assert run(first, "compile").returncode == 0
     assert run(first, "moved", "--base", "HEAD").stdout.splitlines() == ["src/app/a.py\tpython-api source\t- -"]
+
+
+def test_SD_UT_124_比べる元の定義に誤りがある(tmp_path):
+    root = project(tmp_path, {"set": {"components.0.roots": ["docs/x"]}})
+    commit(root)
+    put(root, {DEF: yaml.safe_dump(SPEC["base"]["definition"], allow_unicode=True)})
+    assert run(root, "compile").returncode == 0
+    p = run(root, "moved", "--base", "HEAD")
+    assert p.returncode == 2 and "components.api.roots" in p.stderr and "Traceback" not in p.stderr
 
 
 def test_SD_UT_116_同梱の定義の版は今のCIと同じ():

@@ -151,6 +151,18 @@ def test_結んでも遅れは付いていく(one):
     assert r == UNMET and "要件定義 " in why
 
 
+def test_雛形の空の欄がある原本にも_結んだ記録を足せる(one):
+    """雛形は linked: [] と注記を持つ。欄が 2 つにならず、ほかの行も残る。"""
+    path = one / PV.FILE
+    path.write_text(path.read_text(encoding="utf-8") + "linked: []   # 任意\ndropped: []\n", encoding="utf-8")
+    edit(one, C.PLAN, lambda p: p["wbs"]["items"][1].update(deliverable="まとめ", end="2027-06-01"))
+    (was,) = PV._unfound(one)
+    new = next(r for r in PV.judge(one, D("2027-07-30")) if not r["approved"])
+    assert PV.link(one, {was["mark"]: [new["mark"]]}, "PM", "2027-07-30") == 0
+    assert path.read_text(encoding="utf-8").count("linked:") == 1 and [x["work"] for x in C.read(one, PV.FILE)["linked"]] == [was["mark"]]
+    assert PV._unfound(one) == [] and C.read(one, PV.FILE)["dropped"] == []
+
+
 def test_2_つに分けた作業は_全部が終わって初めて終わった物になる(one):
     def split(p):
         a = p["wbs"]["items"].pop(1)

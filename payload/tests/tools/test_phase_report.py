@@ -474,6 +474,16 @@ def test_1_頁目に収まらなければ_いちばん長い節を言う(tmp_pat
     assert len(warn) == 1 and "成果物（39 件）" in warn[0]
 
 
+@pytest.mark.parametrize("n", [2, 4, 6, 8, 10])
+def test_1_頁目からあふれても_節の途中で分けず_次の頁に見出しと中身がそろう(tmp_path, n):
+    wb, warn = build(tmp_path, {**REPORT, "documents": REPORT["documents"] * n, "carried": _many(9)})
+    ws = sheet(wb)
+    assert "1 頁目に収まらない" in warn[0]
+    for b in ws.row_breaks.brk:
+        assert str(ws.cell(row=b.id + 1, column=1).value).startswith("フェーズ完了の報告")
+        assert ws.cell(row=b.id + 2, column=1).value and ws.cell(row=b.id + 2, column=2).value == "番号"      # 節の名前と見出しの行から始まる
+
+
 # ---------------------------------------------------------------- 1 頁目と、持ち越す物の一覧
 def _many(n):
     return [{**REPORT["carried"][0], "ref": f"INQ-{i:03d}", "text": f"持ち越す物の中身 {i}"} for i in range(1, n + 1)]

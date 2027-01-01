@@ -152,6 +152,21 @@ def test_金額に出ない工数の変更は_理由を求めるが_差の_1_枚
     assert not any("工数" in x or "手間の見込み" in x for x in sheet(one))
 
 
+def test_フェーズを分けただけなら_費用とゲートの理由を重ねて求めない(one):
+    def cut(p):
+        ph, s = p["master_schedule"]["phases"], p["schedule"]
+        old = ph[1]
+        ph[1:2] = [{**old, "uid": "", "id": "PH-31", "name": "基本設計", "gate": ""}, {**old, "uid": "", "id": "PH-32", "name": "詳細設計", "wbs": ["31"]}]
+        row = next(x for x in s if x["wbs"] == "3")
+        row["task"] = "基本設計"
+        s.append({**row, "wbs": "31", "task": "詳細設計"})
+    edit(one, C.PLAN, cut)
+    propose(one)
+    d = PV.diff_of(one, "2")
+    must = PV.unexplained(one, "2")[0]
+    assert any(x[0].startswith("設計") for x in d["費用"]) and not [x for x in must if x[0] == "費用" or "ゲート" in x[1]], (must, d["費用"])
+
+
 def test_名前を直した物は_差の_1_枚に出る(one):
     """前と後で別の物にすり替えた名前の直しを、人が見つけられるようにする。理由は求めない。"""
     edit(one, C.PLAN, lambda p: (p["master_schedule"]["phases"][2].update(name="作る"), p["wbs"]["items"][3].update(deliverable="別の成果物")))

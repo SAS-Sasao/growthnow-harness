@@ -117,6 +117,8 @@ def test_写しの値を_1_つずつ変えると_差のどこかに出るか_出
 
 def test_出さない一覧には_どれも理由がある():
     assert PV.LEFT_OUT and all(len(why) > 8 for _, why in PV.LEFT_OUT)
+    # 差に出さない値を増やすのは決めごとなので、この試験も一緒に直す（道具だけを直して、黙って広げない）
+    assert [rule for rule, _ in PV.LEFT_OUT] == [("version",), ("taken_on",), ("ended",), ("work",), ("works", None, "phase"), ("works", None, "steps", None, "days"), (PV.ORDER,)]
 
 
 def test_動きが残れば_承認を断る(one, monkeypatch, capsys):   # noqa: F811
@@ -126,6 +128,17 @@ def test_動きが残れば_承認を断る(one, monkeypatch, capsys):   # noqa:
     reason(one)
     monkeypatch.setattr(PV, "_other_lines", lambda *a, **k: [])
     capsys.readouterr()
+    assert not approve(one) and "差のどこにも出ていない" in capsys.readouterr().out
+
+
+def test_違いを値まで分けられなければ_項目の名前を挙げて承認を断る(one, monkeypatch, capsys):   # noqa: F811
+    """値の比べ方に漏れがあって違いが 1 つも見つからなくても、中身が違う項目は残る。"""
+    edit(one, C.PLAN, lambda p: p["staffing"][0].update(side="発注元"))
+    propose(one)
+    reason(one)
+    monkeypatch.setattr(PV, "_leaves", lambda *a, **k: ({}, {}))
+    capsys.readouterr()
+    assert PV.unsorted(one, "2") == ["staffing"]
     assert not approve(one) and "差のどこにも出ていない" in capsys.readouterr().out
 
 

@@ -280,6 +280,19 @@ def test_遅れの営業日は_承認した計画の祝日を除く(tmp_path):
     assert PV.late(one, D("2027-04-01"))["milestones"]["設計の承認"] == 9
 
 
+@pytest.mark.parametrize("part", ["milestones", "phases"])
+def test_承認の後に足した祝日では_これから延びる日数が減らない(one, part):
+    """日が来る前に、今の計画が自分で後ろへ延びている分（区切りと、フェーズの終わり）。"""
+    if part == "milestones":
+        stone(one, 2, date="2027-09-10")
+    else:
+        edit(one, C.PLAN, lambda p: p["wbs"]["items"][2].update(end="2027-09-10"))
+    want = {"設計の承認" if part == "milestones" else "設計": 10}      # 2027-08-27 から 10 営業日
+    assert PV.late(one, D("2027-04-01"))[part] == want
+    edit(one, C.PLAN, lambda p: p["wbs"].update(holidays=[{"date": "2027-08-30", "name": "休み"}]))
+    assert PV.late(one, D("2027-04-01"))[part] == want
+
+
 # ---------------------------------------------------------------- 起こす・承認する
 def test_空の原本を写して始めても_始めの計画の案を出せる(tmp_path):
     root = C.make(tmp_path, approved=False)

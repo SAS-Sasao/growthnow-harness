@@ -103,8 +103,8 @@ class Story:
     def __init__(self, world, numbers, focus="A"):
         self.w, self.numbers, self.focus = world, numbers, focus
         self.cells = {"A": ("FN-001", "rules"), "K": ("FN-001", "rules"), "B": ("FN-006", "rules"), "N": ("FN-001", "name"), "P": ("FN-001", "principles"),
-                      "E": ("EN-003", "attributes")}
-        self.base = {"A": OLD, "K": OTHER, "B": SECOND, "N": "受注登録", "P": "同じ注文を 2 件にしない", "E": None}
+                      "D": ("EN-003", "attributes")}
+        self.base = {"A": OLD, "K": OTHER, "B": SECOND, "N": "受注登録", "P": "同じ注文を 2 件にしない", "D": "受注番号"}
         self.names = {"FN-001": "N"}
         self.src = dict(self.base)
         self.crs, self.order, self.seen, self.entered, self.frozen, self.sealed = [], [], {}, set(), set(), {}
@@ -184,7 +184,7 @@ class Story:
     def may_review(self, k):
         """確かめの記録を残してよいか: 原本が期待する文と同じで、その件の変更が、起票の後に本当に入っている。"""
         out = self.waiting(self.version + 1)
-        return k["id"] not in out and self.same(self.src, out) and all((k["id"], c) in self.entered for c in k["lines"] if c != "E")
+        return k["id"] not in out and self.same(self.src, out) and all((k["id"], c) in self.entered for c in k["lines"])
 
     # ---- 原本と台帳を書く
     def files(self, src=None, extra=()):
@@ -200,7 +200,7 @@ class Story:
             rows[fid]["name"] = src[n]
         dump = lambda x: json.dumps(x, ensure_ascii=False)   # noqa: E731
         out = {FR: dump({"items": [*(r for r in rows.values() if r["name"] is not None), *extra]}), MASTER[0]: dump(MASTER[1]),
-               ENTITY: dump({"id": "EN-003", "name": "受注明細", "attributes": [{"name": "受注番号"}, *([{"name": src["E"]}] if src["E"] else [])]})}
+               ENTITY: dump({"id": "EN-003", "name": "受注明細", "attributes": [{"name": src[c]} for c, at in self.cells.items() if at[1] == "attributes" and src[c]]})}
         if self.crs:
             out[LEDGER] = dump({"items": [k["row"] for k in self.crs]})
             out |= {f"{FOLDER}/{k['id']}.yaml": dump(k["doc"]) for k in self.crs}
@@ -218,7 +218,7 @@ class Story:
         for cell, (a, b) in lines.items():
             fid, field = (NEW, "rules") if new else self.cells[cell]
             if field == "attributes":
-                doc["master_values"] = [{"at": fid, "fk": "商品", "keep": [b], "when": "確定した時", "reason": "x"}]
+                doc.setdefault("master_values", []).append({"at": fid, "fk": "商品", "keep": ["商品名"], "into": [b], "when": "確定した時", "reason": "x"})
                 continue
             doc["changes"].append({"at": fid, **({"name": new} if new else {}), "field": field, **({"before": a} if a else {}), **({"after": b} if b else {})})
             if field == "principles":
@@ -244,6 +244,9 @@ class Story:
         if fate == "承認":
             new["row"].update(approved_client_by="b", approved_client_on="2027-01-09")
             self.order.append(new)
+            # やめて起こし直す件が、やめた件と同じ物を残す（足す）なら、やめた件で入った物を引き継ぐ
+            self.entered |= {(new["id"], c) for c, (_, b) in new["lines"].items() for o in self.order if o["id"] in new["withdraws"]
+                             and b and o["lines"].get(c, ("", ""))[1] == b and (o["id"], c) in self.entered}
         if fate == "却下":
             new["row"].update(rejected_side="発注元", rejected_by="b", rejected_on="2027-01-09")
         self.crs[self.crs.index(k)] = new

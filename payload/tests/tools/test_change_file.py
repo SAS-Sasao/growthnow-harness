@@ -100,8 +100,8 @@ def test_CH9_名前と中の番号が違えば知らせる(tmp_path):
     ({"changes": "文"}, "書き方"),
     ({"principles": [{"at": "FN-001", "number": 9, "effect": "守る", "how": "x"}]}, "原則 9"),
     ({"principles": [{"at": "FN-001", "number": 1, "effect": "見る", "how": "x"}]}, "見る"),
-    ({"master_values": [{"at": "EN-999", "fk": "商品", "keep": ["商品名"], "when": "w", "reason": "r"}]}, "EN-999"),
-    ({"master_values": [{"at": "EN-001", "fk": "商品", "keep": ["色"], "when": "w", "reason": "r"}]}, "色"),
+    ({"master_values": [{"at": "EN-999", "fk": "商品", "keep": ["商品名"], "into": ["商品名"], "when": "w", "reason": "r"}]}, "EN-999"),
+    ({"master_values": [{"at": "EN-001", "fk": "商品", "keep": ["色"], "into": ["色"], "when": "w", "reason": "r"}]}, "色"),
     ({"acceptance": [{"for": ["FN-998"], "given": "g", "when": "w", "then": "t"}]}, "FN-998"),
     ({"unchanged": [{"at": ["SC-99"], "reason": "r"}]}, "SC-99"),
     ({"cost": 100}, "cost"),
@@ -465,7 +465,7 @@ def test_凍結していない版を_反映した版に先に書いても_凍結
 
 
 def test_CH10_残す値にマスタの名前が無ければ止める(tmp_path):
-    assert "マスタ（fk）" in msgs(case(tmp_path, body={"master_values": [{"at": "EN-001", "keep": ["商品名"]}]}))
+    assert "マスタ（fk）" in msgs(case(tmp_path, body={"master_values": [{"at": "EN-001", "keep": ["商品名"], "into": ["商品名"]}]}))
 
 
 def test_影響の確かめの記録は_影響の道具が記録を書き直しても残る(tmp_path):
@@ -655,7 +655,7 @@ def test_足す_変える_消す_戻す_承認するの並びで_影響の道具
 
 
 def test_影響は_シートでは種類ごとにまとめ_たどる口では_1_つずつの内訳を出す(tmp_path):
-    body = {"unchanged": [], "master_values": [{"at": "EN-001", "fk": "商品", "keep": ["商品名", "メーカー名"], "when": "w", "reason": "r"}]}
+    body = {"unchanged": [], "master_values": [{"at": "EN-001", "fk": "商品", "keep": ["商品名", "メーカー名"], "into": ["商品名", "メーカー名"], "when": "w", "reason": "r"}]}
     root = case(tmp_path, body=body)
     p = root / "specs/design/main/screens/SC-07.yaml"
     p.write_text(p.read_text(encoding="utf-8").replace("商品.商品名", "商品.メーカー名"), encoding="utf-8")

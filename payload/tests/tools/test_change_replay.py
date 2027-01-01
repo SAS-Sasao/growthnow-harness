@@ -3,7 +3,7 @@
 操作を長さ 3 まで全部並べ、操作ごとに「すぐ反映する・後で反映する」を分ける。どの段でも、次の 2 つが 0 件であることを見る。
   （ア）違うのに通る    （イ）正しいのに止まる
 見る所は、起票の依頼・承認の後の関係の無い依頼・反映の依頼・反映した版を書く依頼・確かめの記録・設計の凍結・フェーズの締め。
-ふつうは、長さ 2 までの全部の並びで正しい道を、一部で間違った依頼も回し、長さ 3 は一部だけを回す（3 分の内）。
+ふつうは、長さ 2 までの全部の並びで正しい道を、一部で間違った依頼も回し、長さ 3 は一部だけを回す（1 分の内）。
 環境変数 CHANGE_REPLAY=all なら、長さ 3 も間違った依頼も省かずに回す。CHANGE_REPLAY=2/8 なら、長さ 3 を 8 つに分けた 2 つめを省かずに回す。
 """
 import collections
@@ -16,8 +16,8 @@ from change_world import SECOND, WRONG, Story, World, errors, reviewed, warned
 NUMBERS = (5, 2, 7, 1, 6, 3, 9, 4, 8)      # 番号の順と、承認の順を違える
 MODE = os.environ.get("CHANGE_REPLAY", "")
 PART, PARTS = map(int, MODE.split("/")) if "/" in MODE else (1, 1)
-EVERY = 1 if MODE else 29                  # 長さ 3 は、何本に 1 本を回すか
-WRONG_EVERY = 1 if MODE else 3              # 間違った依頼は、何本に 1 本で試すか
+EVERY = 1 if MODE else 197                  # 長さ 3 は、何本に 1 本を回すか
+WRONG_EVERY = 1 if MODE else 6              # 間違った依頼は、何本に 1 本で試すか
 
 
 # ---------------------------------------------------------------- 操作（起こす件の並びを返す。できない所では None）
@@ -126,9 +126,40 @@ def later(s):
     return fix(s, target=s.version + 2)
 
 
-def keep(s):
-    """残す項目を足す件。"""
-    return s.want("E") is None and s.src["E"] is None and [dict(lines={"E": (None, "商品名")})]
+KEPT = ("EN-003", "attributes")
+
+
+def keep(s, n=1):
+    """残す項目を足す件。n は項目の数。"""
+    return [dict(lines={s.cell(KEPT): (None, f"確定時の商品名 {len(s.crs)}-{i}") for i in range(n)})]
+
+
+def keep_known(s):
+    """前からある項目の名前で、残す項目を起こす案。"""
+    return [dict(lines={s.cell(KEPT): (None, s.src["D"])}, fate="起票")]
+
+
+def keep_one(s):
+    """残す 2 つの項目を、1 つの名前で済ませる案。"""
+    name = f"確定時の商品名 {len(s.crs)}"
+    return [dict(lines={s.cell(KEPT): (None, name), s.cell(KEPT): (None, name)}, fate="起票")]
+
+
+def kept(s):
+    """残す項目を足す、いちばん後の効く件。"""
+    return next((k for k in reversed(s.asked()) if any(s.cells[c] == KEPT for c in k["lines"])), None)
+
+
+def keep_taken(s):
+    """ほかの効いている件が残す項目の名前で、別の残す項目を起こす案。"""
+    k = kept(s)
+    return k and [dict(lines={s.cell(KEPT): next(iter(k["lines"].values()))}, fate="起票")]
+
+
+def keep_again(s):
+    """残す項目の件をやめ、同じ物を残す件を起こし直す。"""
+    k = kept(s)
+    return k and [dict(lines=dict(k["lines"]), withdraws=[k["id"]])]
 
 
 def one_text(s, apart):
@@ -162,10 +193,11 @@ def freeze(s):
 OPS = {"直す": fix, "消す": remove, "足す": add, "戻す": restore, "戻す（番号の書き忘れ）": restore_bare, "やめて直す": redo, "やめる": drop, "やめる件をやめる": drop_drop,
        **{f"{fate}の{name}": (lambda s, f=f, fate=fate: f(s, fate)) for fate in ("却下", "起票", "片方") for name, f in (("直す", fix), ("消す", remove), ("足す", add))},
        "機能ごと消す": remove_function, "名前を変える": rename, "新しい機能": new_function, "前の名前で作る": same_name, "2 行の件": two_lines, "2 件を逆の順に承認": two_changes,
-       "後の版に入れる": later, "残す項目": keep, "先に入れて承認": fix,
-       "同じ文に寄せる 2 行": lambda s: one_text(s, False), "同じ文に寄せる 2 件": lambda s: one_text(s, True),
+       "後の版に入れる": later, "残す項目": keep, "残す項目 2 つ": lambda s: keep(s, 2), "残す項目を起こし直す": keep_again,
+       "断る: 前からある項目": keep_known, "断る: 2 つを 1 つで済ませる": keep_one, "断る: ほかの件の項目": keep_taken, "先に入れて承認": fix,
+       "断る: 同じ文に寄せる 2 行": lambda s: one_text(s, False), "同じ文に寄せる 2 件": lambda s: one_text(s, True),
        "小さな直し": small, "ほかの文の小さな直し": small_other, "凍結": freeze}
-QUIET = ("却下", "起票", "片方", "同じ文", "先に", "小さな", "ほかの", "凍結")       # 反映する物が無い操作
+QUIET = ("却下", "起票", "片方", "同じ文", "断る", "先に", "小さな", "ほかの", "凍結")       # 反映する物が無い操作
 
 
 # ---------------------------------------------------------------- 1 つの操作を、段ごとに確かめる
@@ -309,6 +341,11 @@ class Walk:
             s.src = after
             s.commit()
         raised = [(s.raise_(m["lines"], m.get("withdraws", ()), m.get("fate", "承認"), m.get("new", ""), m.get("target", 0)), m.get("first")) for m in made]
+        if name.startswith("断る"):
+            self.pr(s, "起こせない案の起票の依頼", False)
+            s.commit()                                     # 止まったのに main へ入った形。承認は断る
+            self.ask("起こせない案の承認", False, not warned(self.w, "CH10"), name)
+            return None
         if raised:
             self.pr(s, "起票の依頼")
             s.commit()
@@ -332,10 +369,10 @@ class Walk:
             self.wrong(s)
         return s
 
-    def run(self, story, depth, pick, trail=()):
+    def run(self, story, depth, pick, trail=(), only=None):
         """並びを深さ優先で全部たどる。長さ 3 は、pick が選んだ物だけ。"""
         mark = (len(self.w.commits), dict(self.w.tags))
-        for name in OPS:
+        for name in only or OPS:
             for now in (True,) if name.startswith(QUIET) else (True, False):
                 here = (*trail, name + ("" if now else "（後で反映）"))
                 if len(here) == 3 and not pick(here):
@@ -353,21 +390,21 @@ def told(found):
     return "\n".join(f"{stage}: {len(rows)} 件\n" + "\n".join(f"    {p} → {why}" for p, why in sorted(rows, key=lambda r: len(r[0]))[:4]) for stage, rows in sorted(found.items()))
 
 
-def walk(tmp_path, monkeypatch, focus):
+def walk(tmp_path, monkeypatch, focus, only=None):
     w = World(tmp_path / "p", monkeypatch)
     got, n = Walk(w), [0]
 
     def pick(_):
         n[0] += 1
         return n[0] % EVERY == 0 and n[0] // EVERY % PARTS == PART % PARTS
-    got.run(Story(w, NUMBERS, focus), 3 if focus == "A" else 2, pick)
+    got.run(Story(w, NUMBERS, focus), 3 if focus == "A" else 2, pick, only=only)
     return got
 
 
-@pytest.mark.parametrize("focus", ["A", "P"])
-def test_承認した順に当て直した正解と_どの並びでも同じ答えを出す(tmp_path, monkeypatch, focus):
-    """A は決まりの文（長さ 3 まで）、P は守る原則の文（長さ 2 まで）。"""
-    got = walk(tmp_path, monkeypatch, focus)
+@pytest.mark.parametrize("focus, part", [*(("A", n) for n in range(4)), ("P", 0)])
+def test_承認した順に当て直した正解と_どの並びでも同じ答えを出す(tmp_path, monkeypatch, focus, part):
+    """A は決まりの文（長さ 3 まで）、P は守る原則の文（長さ 2 まで）。A は、初めの操作で 4 つに分ける（同時に回すため）。"""
+    got = walk(tmp_path, monkeypatch, focus, list(OPS)[part::4] if focus == "A" else None)
     print(dict(got.count))
     assert got.count["並び"] > 200
     assert not got.missed and not got.stopped, f"\n（ア）違うのに通る\n{told(got.missed)}\n（イ）正しいのに止まる\n{told(got.stopped)}"

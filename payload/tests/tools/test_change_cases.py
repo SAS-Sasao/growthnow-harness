@@ -12,7 +12,7 @@ from test_change_file import codes
 
 B, C, D = "限度を超える受注は課長が見てから確定する", "出荷の指示は毎日 17 時に締める", "返品は七日のうちに受け付ける"
 ENTITY = "specs/design/main/entities/EN-001.yaml"
-KEEP = [{"at": "EN-001", "fk": "商品", "keep": ["商品名"], "when": "受注が確定した時点", "reason": "x"}]
+KEEP = [{"at": "EN-001", "fk": "商品", "keep": ["商品名"], "into": ["商品名"], "when": "受注が確定した時点", "reason": "x"}]
 ACC = {"acceptance": BODY["acceptance"]}
 
 
@@ -20,8 +20,8 @@ def rule(before, after, at="FN-001"):
     return {"at": at, "field": "rules", **({"before": before} if before else {}), **({"after": after} if after else {})}
 
 
-def first(tmp_path, *changes, **more):
-    return case(tmp_path, body={"changes": list(changes), **{k: [] for k in ("master_values", "principles", "unchanged")}, **more}, main=True)
+def first(tmp_path, *changes, main=True, **more):
+    return case(tmp_path, body={"changes": list(changes), **{k: [] for k in ("master_values", "principles", "unchanged")}, **more}, main=main)
 
 
 def raise_(root, cid, *changes, **more):
@@ -582,16 +582,17 @@ def test_凍結の後に承認した文が消えるか別の文になれば_止�
 
 
 # ---- 同じ文に寄せる変更
-def test_同じ後の文に寄せる_2_行と_2_件は_起票で知らせる(tmp_path):
-    other = {"at": "FN-001", "field": "rules"}
-    root = first(tmp_path, rule(None, B), rule(None, B))
-    assert {lv for lv, _ in said(root, "CH10.重なり")} == {"warn"} and stops(root) == []
-    root = first(tmp_path / "b", rule(OLD, B))
+def test_同じ後の文に寄せる_2_行は起票で止め_2_件は知らせる(tmp_path):
+    root = first(tmp_path, rule(OLD, B), main=False)
     assert said(root, "CH10.重なり") == []
-    raise_(root, "CR-002", {**other, "after": B})
+    raise_(root, "CR-002", rule(None, B))
     assert {m.split(":")[0] for _, m in said(root, "CH10.重なり")} == {"CR-001", "CR-002"} and stops(root) == []
-    raise_(root, "CR-003", {**other, "after": C})
+    raise_(root, "CR-003", rule(None, C))
     assert "CR-003" not in {m.split(":")[0] for _, m in said(root, "CH10.重なり")}
+    root = first(tmp_path / "b", rule(None, B), rule(None, B), main=False)
+    assert ("CH10", "CR-001") in stops(root)
+    with pytest.raises(ValueError, match="承認する前に直す"):
+        sign(root)
 
 
 # ---- 次の一手の文
@@ -642,3 +643,138 @@ def test_残す項目の件をやめたら_項目を消すまで凍結で止め�
     dump(root, ENTITY, doc)
     commit(root, "項目を消す", main=True)
     assert passes(root)
+
+
+def items(*pairs, fk="商品"):
+    """残す値の行。pairs は (残す値, 残す先の項目の名前)。名前が None なら、書かない。"""
+    return [{"at": "EN-001", "fk": fk, "keep": [v], **({"into": [n]} if n else {}), "when": "受注が確定した時点", "reason": "x"} for v, n in pairs]
+
+
+@pytest.mark.parametrize("word", ["商品名", "商品の商品名"])
+def test_起票の前からある名前の項目へ残す件は_起票と承認で断る(tmp_path, word):
+    root = first(tmp_path)
+    keeps(root, "商品名")
+    raise_(root, "CR-002", master_values=items((word, "商品名")))
+    assert any("前から" in m for _, m in said(root, "CH10")) and ("CH10", "CR-002") not in stops(root)
+    with pytest.raises(ValueError, match="承認する前に直す"):
+        sign(root, cid="CR-002")
+    raise_(root, "CR-003", main=False, master_values=items((word, "商品名")))
+    assert ("CH10", "CR-003") in stops(root)
+    by_hand(root, "CR-002")                 # 道具を通さない承認でも、記録は残せない
+    assert "起票の後に" in refused(root, "CR-002") and ("CH12", "CR-002") in stops(root, "spec")
+
+
+def test_残す_2_つの項目は_1_つの名前では起こせず_片方だけでは反映にならない(tmp_path):
+    root = first(tmp_path, master_values=items(("商品名", "商品名"), ("メーカー名", "商品名")), main=False)
+    assert ("CH10", "CR-001") in stops(root)
+    root = first(tmp_path / "b", master_values=items(("商品名", "確定時の商品名"), ("メーカー名", "確定時のメーカー名")))
+    approved(root)
+    keeps(root, "確定時の商品名")
+    assert "確定時のメーカー名" in refused(root, "CR-001") and ("CH12", "CR-001") in stops(root, "spec")
+    keeps(root, "確定時のメーカー名")
+    record(root, "CR-001")
+    assert passes(root)
+
+
+def test_残す先の名前が_効いているほかの件と重なれば起票で止め_やめて起こし直す件は通す(tmp_path):
+    root = first(tmp_path, master_values=KEEP)
+    approved(root)
+    raise_(root, "CR-002", main=False, master_values=items(("メーカー名", "商品名")))
+    assert ("CH10", "CR-002") in stops(root)
+    root = first(tmp_path / "b", master_values=KEEP)
+    approved(root)
+    keeps(root, "商品名")
+    record(root, "CR-001")
+    raise_(root, "CR-003", master_values=KEEP, withdraws=["CR-001"])
+    assert stops(root) == []
+    approved(root, cid="CR-003")
+    record(root, "CR-003")
+    assert passes(root)
+
+
+def test_残す先の名前を書き忘れた件は_候補の名前を出して止める(tmp_path):
+    root = first(tmp_path, master_values=items(("商品の商品名", None)), main=False)
+    assert any("into" in m and "商品名" in m for _, m in said(root, "CH10")) and ("CH10", "CR-001") in stops(root)
+    to_main(root)
+    by_hand(root, "CR-001")                 # 前の書き方のまま承認した件
+    keeps(root, "商品名")
+    assert any("into" in m and "商品名" in m for _, m in said(root, "CH12", "spec")) and "into" in refused(root, "CR-001")
+
+
+def test_残す項目を別の名前で足すと_どの名前で足すかを言う(tmp_path):
+    root = first(tmp_path, master_values=KEEP)
+    approved(root)
+    keeps(root, "確定時の商品名")
+    assert "「商品名」の名前で足す" in refused(root, "CR-001")
+
+
+def test_残す項目を足す依頼で_設計のほかの項目を一緒に足しても止めない(tmp_path):
+    root = first(tmp_path, master_values=KEEP)
+    approved(root)
+    doc = read(root, ENTITY)
+    doc["attributes"] += [{"name": "商品名"}, {"name": "更新した日時"}]
+    dump(root, ENTITY, doc)
+    assert stops(root) == []
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_凍結の後に_足した文か残した項目が消えても知らせる(tmp_path, keep):
+    root = first(tmp_path, *([] if keep else [rule(None, B)]), master_values=KEEP if keep else [])
+    approved(root)
+    keeps(root, "商品名") if keep else move(root, None, B)
+    record(root, "CR-001")
+    freeze(root, "spec/v2")
+    to_main(root)
+    assert said(root, "CH12.凍結の後") == []
+    if keep:
+        doc = read(root, ENTITY)
+        doc["attributes"].pop()
+        dump(root, ENTITY, doc)
+    else:
+        move(root, B, None, main=False)
+    assert stops(root) == [] and [lv for lv, _ in said(root, "CH12.凍結の後")] == ["warn"]
+
+
+# ---- 割り当てた番号
+def test_割り当てた番号を別の機能が先に使う依頼は_止めて付け替えを言う(tmp_path):
+    root = first(tmp_path, FRESH)
+    approved(root)
+    create(root, "FN-007", "返品の受付", main=False)
+    assert ("CH10", "CR-001") in stops(root) and any("付け替える" in m and "FN-007" in m for _, m in said(root, "CH10"))
+    to_main(root)
+    assert stops(root) == [] and ("CH10", "CR-001") in stops(root, "spec")
+    raise_(root, "CR-002", withdraws=["CR-001"])      # 作る件をやめれば、その番号の機能は、やめた件の物ではない
+    approved(root, cid="CR-002")
+    assert passes(root)
+
+
+def test_同じ番号が付いた_2_件は_片方をやめれば抜けられ_残りの件は作るまで反映にならない(tmp_path):
+    root = first(tmp_path, FRESH)
+    raise_(root, "CR-002", {**FRESH, "name": "返品の受付", "after": D})
+    for cid in ("CR-001", "CR-002"):
+        set_row(root, cid, new_ids=["FN-007"])
+        by_hand(root, cid)
+    assert any("別の件にも割り当て" in m for _, m in said(root, "CH12", "spec"))
+    raise_(root, "CR-003", withdraws=["CR-002"])
+    approved(root, cid="CR-003")
+    assert stops(root, "spec") == [("CH12", "CR-001")] and "反映していない" in refused(root, "CR-001")
+    create(root, "FN-007", "定期の注文", B)
+    record(root, "CR-001")
+    assert passes(root)
+
+
+# ---- もう無い文を消す件・機能が消えて戻った件
+def test_もう無い文を消す件は_起票で前の文が無いと言い_機能が消えて戻っても反映とみない(tmp_path):
+    root = first(tmp_path, rule(None, C, "FN-005"))
+    move(root, OLD, None)
+    raise_(root, "CR-002", rule(OLD, None))
+    assert any("前の文が原本に無い" in m for _, m in said(root, "CH10"))
+    with pytest.raises(ValueError, match="前の文が原本に無い"):
+        sign(root, cid="CR-002")
+    by_hand(root, "CR-002")
+    whole = {rel: read(root, rel) for rel in (FR, FUNCTIONS)}
+    delete(root, "FN-001")
+    for rel, doc in whole.items():
+        dump(root, rel, doc)
+    commit(root, "機能を戻す", main=True)
+    assert "起票の後に" in refused(root, "CR-002")

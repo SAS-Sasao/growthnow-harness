@@ -80,7 +80,7 @@ BODY = {
     "base": "",
     "changes": [{"at": "FN-005", "field": "rules", "after": ADDED},
                 {"at": "FN-001", "field": "rules", "before": OLD, "after": NEW}],
-    "master_values": [{"at": "EN-001", "fk": "商品", "keep": ["商品名"], "when": "受注が確定した時点", "reason": "過去の受注を当時の名前で確かめるため"},
+    "master_values": [{"at": "EN-001", "fk": "商品", "keep": ["商品名"], "into": ["商品名"], "when": "受注が確定した時点", "reason": "過去の受注を当時の名前で確かめるため"},
                       {"at": "EN-001", "fk": "商品", "live": ["メーカー名"], "reason": "探すときにだけ使うため"}],
     "principles": [{"at": "FN-001", "number": 1, "effect": "守る", "how": "単価の残し方は変えない"}],
     "acceptance": [{"for": ["FN-005", "FN-006"], "given": "商品「A」の受注が確定している", "when": "商品のマスタで名前を「B」に変える",

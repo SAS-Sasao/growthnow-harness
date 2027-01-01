@@ -1371,15 +1371,26 @@ def table_height(rows, widths, w, pt=SIZES["table"]):
 
 def split_tall_row(row, ws, pt, avail) -> list[list]:
     """1 行だけで 1 枚に入らない行は、一番高い升を「。」の区切りで分けて続きの行にする（文ごとの改行で升が高くなる。131）。
+    「。」の区切りで分けても入らないときは「、」の区切り、それでも入らないときは行の切れ目で分ける（文は変えない）。
     続きの行は 1 列目に「（続き）」を付け、ほかの短い升は繰り返し、長い升は空にする。"""
     if row_height(row, ws, pt) <= avail:
         return [row]
     lines = lambda v, k: est_lines(LB.maru_if_sentence(v), max(ws[k] - Inches(0.14), Inches(0.3)), pt)  # noqa: E731
+    over = [k for k, v in enumerate(row) if isinstance(v, str) and row_height([v if i == k else "" for i in range(len(row))], ws, pt) > avail]
+    if len(over) > 1:   # 1 枚に入らない升が 2 列以上: 列ごとに分けて、同じ順の行に並べる
+        cut = {j: split_tall_row(["" if k in over and k != j else c for k, c in enumerate(row)], ws, pt, avail) for j in over}
+        base = max(cut.values(), key=len)
+        return [[(cut[k][i][k] if i < len(cut[k]) else "") if k in over else c for k, c in enumerate(r)] for i, r in enumerate(base)]
     j = max(range(len(row)), key=lambda k: lines(row[k], k) if isinstance(row[k], str) else 0)
-    parts = LB.sentence_parts(str(row[j]), "。\n")
     rest = [c if k == j or not isinstance(c, str) or lines(c, k) <= 3 else "" for k, c in enumerate(row)]
     if j and isinstance(rest[0], str) and rest[0]:
         rest[0] = f"{rest[0]}（続き）"
+    tall = lambda t: row_height([t if k == j else c for k, c in enumerate(rest)], ws, pt) > avail  # noqa: E731
+    width = max(ws[j] - Inches(0.14), Inches(0.3))
+    parts = []
+    for part in LB.sentence_parts(str(row[j]), "。\n"):   # 「。」の無い長い文は「、」で、それでも入らなければ行の切れ目で分ける
+        for bit in LB.sentence_parts(part, "、") if tall(part) else [part]:
+            parts += wrap_lines(bit, width, pt, breaks="") if tall(bit) else [bit]
     out, cur = [], ""
     for part in parts:
         base = rest if out else row
@@ -6553,7 +6564,7 @@ def _st_head_name(name: str, width_pt: float) -> list[str]:
         chunks = [piece[i:i + size] for i in range(0, len(piece), size)]
         lines += chunks[:-1]
         cur = chunks[-1]
-    return lines + [cur]
+    return LB.mend(name, lines + [cur], per)
 
 
 def _st_head_width(lines: list[str], width_pt: float) -> float:
@@ -6944,8 +6955,9 @@ def r_states(deck, root, sec):
     誰が・詳しい条件・関わる機能は図に書かず、注記で Excel の「状態」のシートを指す。"""
     global BODY_TOP
     ms = STF.subjects(load_yaml(root, sec["source"]) or {}, say=human)
+    named = []      # 状態の並びがどの対象にも無いときも、対象の名前は出す
     if not any(m["order"] for m in ms):
-        ms = []
+        named, ms = [m["of"] for m in ms], []
     first = True
     for m in ms:
         deck.sub(f"{m['of']}の状態")
@@ -6977,7 +6989,7 @@ def r_states(deck, root, sec):
             _state_legend(s, floor, STF.legend(m, sh))
     if first:
         s = deck.add("本文", "状態の遷移: 原本がまだ無い", covers=sec.get("covers"), detail=sec.get("detail"), source=sec.get("source_label"))
-        body_text(s, ["業務の対象の状態と遷移が、まだ書かれていない"])
+        body_text(s, ["業務の対象の状態と遷移が、まだ書かれていない"] + ([f"対象: {'・'.join(named)}"] if named else []))
 
 
 STATE_NOTE = "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート"
@@ -9148,8 +9160,12 @@ def visual(path: pathlib.Path, out: pathlib.Path, soffice: str | None = None, dp
         if engine == "office":
             return {"error": why}
     soffice = soffice or shutil.which("soffice") or str(pathlib.Path.home() / ".local/bin/soffice")
-    r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out), str(path)], capture_output=True, text=True, timeout=600)
     pdf = out / (path.stem + ".pdf")
+    mine = re.compile(rf"{re.escape(path.stem)}(\.pdf|-\d{{3,}}\.png)")
+    for p in out.iterdir():   # 本が開けないときに、前の回の PDF と画像を新しい結果と見ない
+        if mine.fullmatch(p.name):
+            p.unlink()
+    r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out), str(path)], capture_output=True, text=True, timeout=600)
     if not pdf.exists():
         return {"error": "PDF にできない", "stderr": r.stderr[-500:]}
     doc = pymupdf.open(pdf)

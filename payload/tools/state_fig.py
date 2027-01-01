@@ -9,7 +9,8 @@
   transitions[].label  矢印の短い字（「登録時の確認［通る］」）。無ければ trigger と when から、括弧の補足を外して作る
 
 subjects(業務要件) → 対象ごとの組（同じ対象が 2 つの業務にあれば 1 つにまとめ、食い違いを notes に入れる）
-sheets(組, 幅, 高さ) → 枚ごとの配置（inch）。1 枚に入らなければ、箱を広げる → 全体の 1 枚と段階ごとの枚に分ける → 表の枚にする。
+sheets(組, 幅, 高さ) → 枚ごとの配置（inch）。1 枚に入らなければ、箱を広げる → 全体の 1 枚と段階ごとの枚に分ける → 表の枚にする
+（分けた枚の数が状態の数に届くときも表の枚にする）。
                        字は切らない。どの対象も必ず 1 枚以上を返す（例外にしない）
 fit_notes(組, 枚)    → 段階に分けた・表の枚にした対象と、図 1 枚にするための直し方
 problems(配置)       → 線が箱・字にかかる、字や箱が重なる、図の外へ出る所
@@ -175,7 +176,7 @@ def _subject(of: str, rows: list, say) -> dict:
                 note("普段の流れの誤り", f"普段の流れ（main_path）の {a} → {b} の遷移が無い")
     if not edges:
         main = order
-        note("遷移無し", f"状態の遷移（transitions）が無い。{'箱だけを並べた' if order else '状態の並び（order）も無い'}。どの状態からどの状態へ、何をきっかけに移るかを書く")
+        note("遷移無し", f"状態の遷移（transitions）が無い。{'状態だけを並べた' if order else '状態の並び（order）も無い'}。どの状態からどの状態へ、何をきっかけに移るかを書く")
     elif not main:
         main_from, main = "推定", infer_main(order, edges)
         note("推定", f"普段の流れの記載（main_path）が無く、{'→'.join(main)} と推した。合っていれば原本に書く")
@@ -929,6 +930,8 @@ def _figure(m: dict, W: float, H: float) -> list[dict] | None:
         if stages in tried:
             continue
         tried.append(stages)
+        if n + 1 >= len(m["order"]):      # 全体の 1 枚と段階の枚が状態の数に届く: 図を追うより表の方が読める
+            return None
         body = []
         for i in range(n):
             sh = _stage(m, stages, i, W, H)
@@ -986,7 +989,7 @@ def fit_notes(m: dict, shs: list[dict]) -> list[dict]:
         how.append("普段の流れ（main_path）を書く")
     fix = "／".join(how or ["矢印の短い字（label）を書く", "対象を 2 つに分ける"])
     if shs[0]["kind"] == "table":
-        return [{"kind": "表の枚", "text": f"図に入り切らないので、表の枚にした（状態 {len(m['order'])}・遷移 {len(m['edges'])}）。図にするには: {fix}"}]
+        return [{"kind": "表の枚", "text": f"図に入り切らないか、分ける枚が状態の数に届くので、表の枚にした（状態 {len(m['order'])}・遷移 {len(m['edges'])}）。図にするには: {fix}"}]
     return [{"kind": "段階", "text": f"1 枚に入らないので、全体の 1 枚と段階 {len(shs) - 1} 枚に分けた。1 枚にするには: {fix}"}]
 
 

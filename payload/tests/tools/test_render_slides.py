@@ -1,3 +1,4 @@
+import pathlib
 import re
 from pathlib import Path
 
@@ -1205,3 +1206,23 @@ def test_体制図は人数の集まりを部署と役割と人数で出し_部�
         assert d in cells and (r in cells if r != d else "—" in cells) and f"{c} 人" in cells, (r, cells)
     paras = _all_paras(texts)
     assert "9 人" in paras and "6 人" in paras, paras   # 箱は組の名前と人数まで
+
+
+def test_要件定義ガイドの帳票の項目の置き場所は_帳票の文書を指す():
+    """帳票レイアウトの置き場所に「画面詳細設計書で確定」と書いていた（backlog 576）。"""
+    root = pathlib.Path(__file__).resolve().parents[2] / "templates"
+
+    def walk(v):
+        if isinstance(v, dict):
+            yield v
+            v = list(v.values())
+        for x in v if isinstance(v, list) else []:
+            yield from walk(x)
+
+    names = {d["id"]: d["name"] for d in walk(yaml.safe_load((root / "checklists/ipa-requirements-guide-2.yaml").read_text(encoding="utf-8")))
+             if str(d.get("id", "")).startswith("DD.") and "帳票" in str(d.get("name", ""))}
+    places = {k: v["place"] for d in walk(yaml.safe_load((root / "slides/r01.yaml").read_text(encoding="utf-8")))
+              for k, v in d.items() if k in names and isinstance(v, dict) and v.get("place")}
+    assert "帳票レイアウト" in names.values() and places, (names, places)
+    bad = {names[k]: p for k, p in places.items() if "画面詳細設計書" in p or "帳票" not in p}
+    assert not bad, bad

@@ -228,6 +228,7 @@ def _impact(srcs: dict, doc_of_rel: dict) -> dict:
         why = ([f"状態が決まった語でない組 {len(bad)} 件"] if bad else []) + \
               ([f"確かめた人か結果の無い確認済 {len(thin)} 件"] if thin else [])
         unknown = "・".join(why) or None
+    items = IMP.one_per_pair(items)   # 欠けは全部の行で見て、数は同じ組を 1 つにまとめてから数える
     stale = [i for i in items if i.get("status") == IMP.STALE]
     later = [i for i in items if i.get("status") == IMP.DEFERRED]
     done = [i for i in items if i.get("status") == IMP.DONE]

@@ -17,7 +17,7 @@ paths:
 | 開発の環境 | Ubuntu（Linux）と Docker（`compose.yaml`・devcontainer） |
 | RDB | PostgreSQL |
 | PoC の置き場所 | Vercel（アプリ）と Neon（PostgreSQL） |
-| 本番の置き場所 | AWS（IaC はインフラのリポジトリ。何で書くかは cc-sier の N41 で未決、Terraform を仮置き） |
+| 本番の置き場所 | AWS（IaC はインフラのリポジトリ。何で書くかは未決、Terraform を仮置き） |
 
 それ以外（言語・フレームワーク・認証・検索・帳票・メッセージングなど）は、要件に合わせて選ぶ。
 

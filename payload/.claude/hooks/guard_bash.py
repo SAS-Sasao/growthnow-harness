@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """H4（PreToolUse: Bash）— force push・main への push・フェーズゲートのタグ・秘密情報の読み出し・クラウドへの反映と削除・守るパスへの Bash での書き込みを止める。
 コマンドの文字列で見分けるため漏れは残る。最後は CODEOWNERS と spec-check がマージの段で止める。"""
+import os
 import pathlib
 import re
 import shlex
@@ -350,6 +351,11 @@ if lead_session(inp):   # 人がいない間の案件リード（担当にも当
         if outside:
             deny(f"{LEAD_MARK} 案件リードは Bash でも書いてよい場所の外（{shown(outside)}）に書かない")
 
+elif os.environ.get("GROWTHNOW_LOOP") == "1":   # Actions の実装のループも、人がいない間として見る
+    here = pathlib.Path(inp.get("cwd") or root(inp))
+    if reason := unread_reason(cmd) or run_targets(cmd, here, root(inp)) or unknown_reason(cmd, here, root(inp)):
+        deny(f"人がいない間（実装のループ）は、知らない実行を止める: {reason}")
+
 if agent in pol["agents"] and (reason := root_reason(cmd, pathlib.Path(inp.get("cwd") or root(inp)), root(inp), PLAN_TOOLS)):
     deny(f"{agent} は {reason}")
 
@@ -405,8 +411,9 @@ if agent in deps["agents"]:
     changed = dependency_reason(cmd) or next((t for t in targets if match(t, deps["paths"])), None)
     if changed:
         deny(f"{agent} は依存の定義と lock を変えない（{changed}）。{deps['hint']}")
-if bad := [t for t in targets if pathlib.PurePosixPath(t).name in pol["test_config"].get(agent, [])]:
-    deny(f"{agent} は pytest の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
+if agent in pol["test_config"] and (bad := [t for t in targets + move_sources(cmd)
+                                             if match(pathlib.PurePosixPath(t).name, pol["test_config"][agent])]):
+    deny(f"{agent} は試験の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
 
 
 # テストの確定の一覧は tools/test_lock.py だけが書く

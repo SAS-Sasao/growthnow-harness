@@ -5,10 +5,13 @@
 import fnmatch
 import itertools
 import json
+import os
 import pathlib
 import re
 import shlex
 import subprocess
+
+from _shell_text import braces, lex
 
 SHELLS = ("bash", "sh", "zsh", "dash", "ksh", "rbash", "ash", "mksh")
 PUSH_VALUE = ("-o", "--push-option", "--receive-pack", "--exec", "--repo")
@@ -111,31 +114,33 @@ def strip_comments(text: str) -> str:
 FIND_GROUP = re.compile(r"""(?<=\s)(\\[()]|'[()]'|"[()]")(?=\s|$)""")
 
 
-def segments(cmd: str) -> list[list[str]]:
-    """区切り（; && || | 括弧・改行）で分けた語の並び。行き先の指定（> < と、その先）は除く。"""
-    text = strip_comments(cmd).replace("\\\n", " ").replace("\n", " ; ")
-    text = FIND_GROUP.sub(" ", text)                       # find の \( … \) は区切りではない（後ろの -exec が切れる）
+def events(cmd: str) -> list:
+    """語の並び（1 つのコマンド）と、区切りの字（; && || | & 括弧・改行は ;）を、出てくる順に。行き先の指定（> < と、その先）は除く。{a,b} は広げる。"""
+    text = braces(strip_comments(cmd))
     try:
-        lex = shlex.shlex(text, posix=True, punctuation_chars=True)
-        lex.whitespace_split, lex.commenters = True, ""
-        tokens = list(lex)
+        tokens = lex(text)
     except ValueError:                      # 引用符が閉じていない（heredoc など）
-        tokens = re.findall(r"[;&|()<>]+|[^\s;&|()<>]+", text)
+        text = FIND_GROUP.sub(" ", text.replace("\\\n", " ").replace("\n", " ; "))      # find の \( … \) は区切りではない
+        tokens = [(x, re.fullmatch(r"[;&|()<>]+", x) is not None) for x in re.findall(r"[;&|()<>]+|[^\s;&|()<>]+", text)]
     out, cur, skip = [], [], False
-    for t in tokens:
-        if skip:
-            skip = False
-        elif re.fullmatch(r"[;&|()]+", t):
-            out.append(cur)
-            cur = []
-        elif re.fullmatch(r"[<>&|]*[<>][<>&|]*", t):
-            if cur and cur[-1].isdigit():
-                cur.pop()
+    for t, operator in tokens:
+        if operator and re.search(r"[<>]", t):
             skip = True
+        elif operator:
+            out += [cur] * bool(cur) + re.findall(r"&&|\|\||\|&|[;&|()]", t.replace("\n", ";"))
+            cur, skip = [], False
+        elif skip:
+            skip = False
+        elif t in ("{", "do") and cur[-2:-1] in (["for"], ["select"]) and all(w in (*KEYWORDS, "time") for w in cur[:-2]):
+            out, cur = [*out, cur, ";"], [t]                       # for x { … } と for x do … は、間に区切りが無い
         else:
             cur.append(t)
-    out.append(cur)
-    return [s for s in out if s]
+    return out + [cur] * bool(cur)
+
+
+def segments(cmd: str) -> list[list[str]]:
+    """区切り（; && || | 括弧・改行）で分けた語の並び。"""
+    return [e for e in events(cmd) if isinstance(e, list)]
 
 
 def shell_string(name: str, args: list[str]) -> str | None:
@@ -357,32 +362,159 @@ def found_commands(words: list[str]):
                 yield [x.replace("{}", start.rstrip("/") + "/{}") for x in found]
 
 
-def inside(env: list[str], words: list[str], depth: int) -> list[tuple[list[str], list[str]]]:
-    """1 つのコマンドと、その中で走らせるもの（uv run の後ろ・bash -c の中身・find -exec の先）。"""
-    out, head = [(env, words)], words[0].rpartition("/")[2]
-    if head == "uv":
-        more, inner = uv_inner(words)
-        if inner:
-            out += inside(env + more, inner, depth)
-    elif head == "find" or words[0] in FIND_RUNS + FIND_PRINTS:     # \; の後ろは別の区切りになる
-        printed = [words[i + 1] for i, a in enumerate(words[:-1]) if a in FIND_PRINTS]
-        out[0] = (env + ["@out=" + f for f in printed if not f.startswith("/dev/")], words)
-        for found in found_commands(words):
-            more, inner = unwrap(found)
-            if inner:
-                out += inside(env + more, inner, depth)
-    elif head in SHELLS and (text := shell_args(words)[0]):
-        if depth < 2:
-            out += expand(text, depth + 1, tuple(env))
-        else:
-            out[0] = (env + [DEEP], words)         # ここより先は読まない（unread_reason が止める）
+MOVES = ("cd", "pushd", "popd")
+BLOCKS = {"if": "fi", "while": "done", "until": "done", "for": "done", "select": "done", "case": "esac", "{": "}"}
+SURE = ("cd", "pushd", "set", "echo", "printf", "pwd", "true", ":", "export")       # && の前にあっても、後ろが必ず走ると見てよい名前
+
+
+def arrive(where: pathlib.Path | None, words: list[str]) -> tuple[pathlib.Path | None, bool]:
+    """cd・pushd・popd の (行き先, 今その場所があるか)。読めない・リンクを通る（.. の戻り先が変わる）なら None。"""
+    to = [w for w in words[1:] if not re.fullmatch(r"-[PLe@]+|--", w)] or ["~"]
+    if words[0] == "popd" or words[0] == "pushd" and (len(words) == 1 or re.match(r"[+-]", to[0])) or re.search(r"^-|^~[^/]|[$`*?\[{\ue000]", to[0]):
+        return None, False
+    path = pathlib.Path(to[0]).expanduser()
+    if not path.is_absolute():
+        if where is None:
+            return None, False
+        path = where / path
+    else:                                       # 案件の置き場所そのものがリンクでもよい
+        top = pathlib.Path(os.environ.get("CLAUDE_PROJECT_DIR") or "/")
+        path = top.resolve() / path.relative_to(top) if path.is_relative_to(top) else path
+    plain = pathlib.Path(os.path.normpath(path))
+    return (plain, path.is_dir()) if plain == path.resolve() else (None, False)
+
+
+def leading(words: list[str]) -> tuple[list[str], list[str]]:
+    """(頭に並ぶ予約語, 残り)。"""
+    n = next((i for i, w in enumerate(words) if w not in KEYWORDS), len(words))
+    return words[:n], words[n:]
+
+
+def moving(words: list[str]) -> str:
+    """場所を移すコマンドか: "move"（cd・pushd・popd）・"odd"（前置きや eval の中の cd。移るかが読めない）・"trap"（後から移る）・""。"""
+    rest = leading(words)[1]
+    while rest and (re.match(r"[A-Za-z_]\w*\+?=", rest[0]) or (rest[0] in ("builtin", "command") and rest[1:] and not rest[1].startswith("-"))):
+        rest = rest[1:]
+    if rest and rest[0] in MOVES:
+        return "odd" if words[0] == "coproc" else "move"
+    if rest and rest[0] in ("trap", "eval") and re.search(r"\b(cd|pushd|popd)\b", " ".join(rest[1:])):
+        return "trap" if rest[0] == "trap" else "odd"
+    inner = unwrap(words)[1]
+    return "odd" if inner and inner[0] in MOVES else ""
+
+
+def placed(cmd: str, where: pathlib.Path | None) -> list[tuple[list[str], pathlib.Path | None]]:
+    """(1 つのコマンドの語, 走る場所)。cd が効く範囲（括弧・パイプ・& は外へ出ない、|| の右は移る前、枝と繰り返しの後は分からない）を追う。
+    移ったかどうかが決まらない所は None（呼ぶ側は止める側に倒す）。"""
+    row = events(cmd)
+    moves = [moving(e) if isinstance(e, list) else "" for e in row]
+    if where is None or not any(moves):
+        return [(e, where) for e in row if isinstance(e, list)]
+    out, groups, lost = [], [], False
+    at = start = where              # start: 今の並び（&& || でつながる所）の初めの場所
+    moved_to = other = None         # moved_to: 並びの中で移った (場所, 確か)。other: || の左が終わったときの (場所, 左が全部通ったときの場所)
+    sure = True
+
+    def settle():
+        """並びの終わりで決まる場所。"""
+        return at if moved_to is None else moved_to[0] if moved_to[1] else None
+
+    def dirty() -> None:
+        if groups and groups[-1][0] != "(":
+            groups[-1][1] = True
+
+    for n, e in enumerate(row):
+        before, after = row[n - 1] if n else ";", row[n + 1] if n + 1 < len(row) else ";"
+        if e == "(":
+            groups.append(["(", (at, start, moved_to, other, sure)])
+            start, moved_to, other, sure = at, None, None, True
+        elif e == ")":
+            while groups and groups[-1][0] != "(":
+                groups.pop()
+            if groups:
+                at, start, moved_to, other, sure = groups.pop()[1]
+            else:
+                at = start = None
+        elif e == "||":
+            if other is None:
+                other = (settle(), at)
+            elif moved_to is not None:
+                other = (None, None)
+            at, moved_to, sure = None if moved_to is not None else at, None, False
+        elif e in (";", "&"):
+            if e == "&":
+                at = start
+            elif other is not None:
+                at = None if moved_to is not None else other[0]
+            else:
+                at = settle()
+            start, moved_to, other, sure = at, None, None, True
+        if not isinstance(e, list):
+            continue
+        heads, rest = leading(e)
+        for w in [*heads, *rest[:1]]:
+            if w in BLOCKS:
+                func = w == "{" and row[max(n - 2, 0):n] == ["(", ")"]
+                end = next((k for k in range(n, len(row)) if isinstance(row[k], list) and "done" in row[k][:1]), len(row))
+                if BLOCKS[w] == "done" and any(moves[n:end]):         # 2 周目の初めの場所は、1 周目の終わりの場所
+                    at = start = None
+                groups.append([w, False, func])
+            elif w in ("else", "elif") and groups and groups[-1][1]:
+                at = start = None
+        out.append((e, None if lost else at))
+        piped = before in ("|", "|&") or after in ("|", "|&")         # パイプの中は別のシェル
+        if e[0] in BLOCKS.values() and groups and groups[-1][0] != "(":
+            _, changed, func = groups.pop()
+            if changed:
+                lost = lost or func
+                at = start = moved_to = None
+                dirty()
+        elif moves[n] in ("odd", "trap") and not piped:
+            lost = lost or moves[n] == "trap"
+            at = start = moved_to = None
+            dirty()
+        elif moves[n] and not piped:
+            tail = leading(e)[1]
+            to, there = arrive(at, tail[next(i for i, w in enumerate(tail) if w in MOVES):])
+            ok = there and sure and (moved_to is None or moved_to[1])
+            at, moved_to = to, (to, ok)
+            dirty()
+        elif e[0] == "exit" and before == "||" and not piped and after != "&" and other is not None:       # cd x || exit
+            other = (other[1], other[1])
+        sure = sure and (moves[n] == "move" or (bool(rest) and rest[0] in SURE))
     return out
 
 
-def expand(cmd: str, depth: int = 0, inherited: tuple = ()) -> list[tuple[list[str], list[str]]]:
-    """区切りごとの (効いている環境の指定, 語)。export した分は後の区切りにも効く。中で走らせるものも続けて足す（inside）。"""
+def inside(env: list[str], words: list[str], depth: int, at: pathlib.Path | None = None,
+           shells: bool = True) -> list[tuple[list[str], list[str], pathlib.Path | None]]:
+    """1 つのコマンドと、その中で走らせるもの（uv run の後ろ・bash -c の中身・find -exec の先）。at は走る場所。"""
+    out, head = [(env, words, at)], words[0].rpartition("/")[2]
+    if head == "uv":
+        more, inner = uv_inner(words)
+        if inner:
+            out += inside(env + more, inner, depth, at, shells)
+    elif head == "find" or words[0] in FIND_RUNS + FIND_PRINTS:     # \; の後ろは別の区切りになる
+        printed = [words[i + 1] for i, a in enumerate(words[:-1]) if a in FIND_PRINTS]
+        out[0] = (env + ["@out=" + f for f in printed if not f.startswith("/dev/")], words, at)
+        for found in found_commands(words):
+            more, inner = unwrap(found)
+            if inner:
+                out += inside(env + more, inner, depth, at, shells)
+    elif shells and head in SHELLS and (text := shell_args(words)[0]):
+        if depth < 2:
+            known = at is not None          # 場所が分かっていれば、env -C の分は at に入れて渡す（印だけを残す）
+            out += located(text, moved(env, at), depth + 1, ["@cd=." if known and e.startswith("@cd=") else e for e in env])
+        else:
+            out[0] = (env + [DEEP], words, at)     # ここより先は読まない（unread_reason が止める）
+    return out
+
+
+def located(cmd: str, where: pathlib.Path | None, depth: int = 0, inherited=(),
+            shells: bool = True) -> list[tuple[list[str], list[str], pathlib.Path | None]]:
+    """区切りごとの (効いている環境の指定, 語, 走る場所)。export した分は後の区切りにも効く。中で走らせるものも続けて足す（inside）。
+    shells=False なら bash -c の中身は足さない（呼ぶ側が読む）。"""
     out, exported = [], list(inherited)
-    for part in segments(cmd):
+    for part, at in placed(cmd, where):
         env, words = unwrap(part)
         if not words:                       # VAR=x だけの区切り（後で export され得る）
             exported += [e for e in env if not e.startswith("@")]
@@ -390,8 +522,13 @@ def expand(cmd: str, depth: int = 0, inherited: tuple = ()) -> list[tuple[list[s
         if words[0] == "export":
             exported += [w for w in words[1:] if "=" in w]
             continue
-        out += inside(exported + env, words, depth)
+        out += inside(exported + env, words, depth, at, shells)
     return out
+
+
+def expand(cmd: str) -> list[tuple[list[str], list[str]]]:
+    """場所の要らない所で使う located。"""
+    return [(env, words) for env, words, _ in located(cmd, None)]
 
 
 def path_reason(cmd: str, depth: int = 0) -> str | None:
@@ -565,11 +702,9 @@ def rewrite_reason(git: Git, sub: str, args: list[str], where) -> str | None:
 
 def main_git(cmd: str, cwd: pathlib.Path) -> str | None:
     """main を進める push・merge があれば、その理由。"""
-    git, where = Git(), pathlib.Path(cwd).resolve()
-    for env, words in expand(cmd):
-        if words[0] in ("cd", "pushd"):
-            where = move(where, words[1] if len(words) > 1 else "~")
-        elif words[0] == "git":
+    git = Git()
+    for env, words, where in located(cmd, pathlib.Path(cwd).resolve()):
+        if words[0] == "git":
             sub, args, at = parse_git(words, moved(env, where))
             reason = None
             if sub == "push" and (any(w.startswith(("-c", "--config")) for w in words[1:words.index("push")])
@@ -694,15 +829,12 @@ def pytest_reason(args: list[str], where, root: pathlib.Path) -> str | None:
     return None
 
 
-def run_targets(cmd: str, cwd: pathlib.Path, root: pathlib.Path) -> str | None:
+def run_targets(cmd: str, cwd: pathlib.Path | None, root: pathlib.Path) -> str | None:
     """uv run・python・pytest で走らせるものが、書ける場所の抜け道になるとき、その理由。"""
-    where, root = pathlib.Path(cwd).resolve(), pathlib.Path(root).resolve()
+    root = pathlib.Path(root).resolve()
     if reason := path_reason(cmd):
         return reason
-    for env, words in expand(cmd):
-        if words[0] in ("cd", "pushd"):
-            where = move(where, words[1] if len(words) > 1 else "~")
-            continue
+    for env, words, where in located(cmd, None if cwd is None else pathlib.Path(cwd).resolve()):
         head = words[0].rpartition("/")[2]
         if head not in RUNNERS and not re.fullmatch(r"python[\d.]*", head):
             continue

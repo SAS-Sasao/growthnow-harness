@@ -25,6 +25,7 @@ NAME = "機能要件"
 LEAD = ("機能ごとに、誰が・いつ・何のために行う作業かと、守る原則を示す。詳細設計と実装で迷ったら、守る原則に戻って決める。"
         "処理の手順・決定表・エラーの扱いは詳細設計書にある。")
 COLS = len(DL.ANCHOR_WIDTHS)
+REPEATED = ("anchor", "change")   # 項目の名前を全部の行に書く種類（2 行目からは薄い字。機能仕様のシートと同じ）。ほかは、了承済みの見本のとおり縦に結合する
 GAP_PT = 15.0   # 機能と機能の間の空の行
 
 
@@ -81,7 +82,7 @@ def _measure(ws, groups: list, size: float, kind: str = "anchor") -> list[dict]:
     most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
     out = []
     for label, rows in groups:
-        named = DL.text_lines(label, DL.text_width_pt(ws, DL.SHEET_WIDTHS[kind][0], ST.excel_pad()), size)
+        named = DL.text_lines(label, DL.text_width_pt(ws, DL.SHEET_WIDTHS[kind][0], ST.excel_pad()), size) if kind in REPEATED else 1
         for i, (form, cells) in enumerate(rows):
             cut = []
             for c1, c2, texts in cells:
@@ -106,16 +107,47 @@ def page_room(ws, kind: str = "anchor") -> float:
     return page / min(1.0, DL.printable_width_pt(ws, True, False) / wide) * 0.98
 
 
-def _pages(rows: list[dict], first: float, room: float) -> list[list[dict]]:
-    """1 機能の行を頁に分ける。first は始めの頁に残る高さ、room は次からの頁の高さ（どちらも機能の見出しを除く）。"""
-    out, left = [[]], first
+def _pages(rows: list[dict], first: float, room: float, repeat: bool = False) -> list[list[dict]]:
+    """1 機能の行を頁に分ける。first は始めの頁に残る高さ、room は次からの頁の高さ（どちらも機能の見出しを除く）。repeat は、頁の頭に表の見出しの行も繰り返す。"""
+    out, left, head = [[]], first, None
     for i, r in enumerate(rows):
         need = r["height"] + (rows[i + 1]["height"] if r["kind"] == "head" and i + 1 < len(rows) else 0)   # 表の見出しだけを頁の終わりに残さない
         if need > left and out[-1]:
             out.append([])
             left = room
+            if repeat and head and r["kind"] != "head":
+                out[-1].append(head)
+                left -= head["height"]
+        head = r if r["kind"] == "head" else head
         out[-1].append(r)
         left -= r["height"]
+    return out
+
+
+def _whole(rows: list[dict], first: float, room: float) -> list[list[dict]]:
+    """節の途中で頁を分けない分け方。残りに入らない節は、次の頁の頭から始める。1 頁より長い節だけは、その場から行の間で分ける。"""
+    groups: list[list[dict]] = []
+    for x in rows:
+        if x["label"] is not None or not groups:
+            groups.append([])
+        groups[-1].append(x)
+    out, left = [[]], first
+    for g in groups:
+        high = sum(x["height"] for x in g)
+        if high > room:
+            if out[-1] and sum(x["height"] for x in g[:2]) > left:   # 見出しと始めの行も入らなければ、次の頁から書く
+                out.append([])
+                left = room
+            head, *more = _pages(g, left, room)
+            out[-1] += head
+            out += more
+            left = room - sum(x["height"] for x in out[-1]) if more else left - high
+            continue
+        if high > left and out[-1]:
+            out.append([])
+            left = room
+        out[-1] += g
+        left -= high
     return out
 
 
@@ -140,15 +172,15 @@ def _sheet(bk: DB.Book, name: str, lead: str, kind: str) -> tuple:
     return ws, float(ST.excel_fonts()[0].sz), room, room - sum(ws.row_dimensions[i].height for i in (1, 2, 3))
 
 
-def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, kind: str) -> tuple[int, float, list]:
-    """_measure の行を r 行目から書く。頁をまたぐときは、次の頁の頭に title を繰り返す: (次の行, 頁に残る高さ, リンクの行)。"""
+def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, kind: str, repeat: bool = False, whole: bool = False) -> tuple[int, float, list]:
+    """_measure の行を r 行目から書く。頁をまたぐときは、次の頁の頭に title を繰り返す: (次の行, 頁に残る高さ, リンクの行)。whole は、節の途中で頁を分けない（_whole）。"""
     from openpyxl.styles import Border, Font, Side
     from openpyxl.worksheet.pagebreak import Break
     cols, head_pt = len(DL.SHEET_WIDTHS[kind]), _head_pt(float(ST.excel_fonts()[0].sz))
     line, soft = (Side(style="thin", color=ST.line_color(kind, k)) for k in ("frame", "row"))
     top, heads, subs, spans, links = r, [], [], [], []   # spans: 頁の中で同じ項目が続く行 [始め, 終わり, 項目の始めの頁か]
     label = None
-    for i, page in enumerate(_pages(rows, left - head_pt, room - head_pt)):
+    for i, page in enumerate(_whole(rows, left - head_pt, room - head_pt) if whole else _pages(rows, left - head_pt, room - head_pt, repeat)):
         if i:
             ws.row_breaks.append(Break(id=r - 1))
             left = room
@@ -162,7 +194,8 @@ def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, k
                 spans.append([r, r, x["label"] is not None])
             spans[-1][1] = r
             label = x["label"] if x["label"] is not None else label
-            ws.cell(row=r, column=1, value=label)
+            if x["label"] is not None or kind in REPEATED:
+                ws.cell(row=r, column=1, value=label)
             for c1, c2, text in x["cells"]:
                 cell = ws.cell(row=r, column=c1, value=text or None)
                 if cell.data_type == "f":   # 「=」で始まる文を数式にしない
@@ -176,27 +209,50 @@ def _write(ws, rows: list[dict], title: str, r: int, left: float, room: float, k
             ws.row_dimensions[r].height = x["height"]
             r += 1
         left -= head_pt + sum(x["height"] for x in page)
-    _dress(ws, top, r - 1, heads, subs, line, soft, Border, kind)
-    for a1, a2, first in spans:   # 項目の名前は全部の行に書き、2 行目からは薄い字（機能仕様のシートと同じ）
-        ST.excel_repeat_labels(ws, a1, a2, 1)
-        if not first:   # 前の頁からの続きは、頁の頭の行も薄い字
-            c = ws.cell(row=a1, column=1)
-            c.font = Font(name=c.font.name, sz=c.font.sz, bold=False, color=ST.repeat_color())
+    if kind in REPEATED:
+        _dress(ws, top, r - 1, heads, subs, [], line, soft, Border, kind)
+        for a1, a2, first in spans:
+            ST.excel_repeat_labels(ws, a1, a2, 1)
+            if not first:   # 前の頁からの続きは、頁の頭の行も薄い字
+                c = ws.cell(row=a1, column=1)
+                c.font = Font(name=c.font.name, sz=c.font.sz, bold=False, color=ST.repeat_color())
+        return r, left, links
+    for a1, a2, _ in spans:
+        if a2 > a1:
+            ws.merge_cells(start_row=a1, end_row=a2, start_column=1, end_column=1)
+    _dress(ws, top, r - 1, heads, subs, [x[:2] for x in spans], line, soft, Border, kind)
     return r, left, links
 
 
 def add_table(bk: DB.Book, name: str, lead: str, title: str, groups: list, kind: str, right: dict[str, tuple] | None = None):
-    """項目ごとの表を 1 枚のシートに書く（groups は _groups と同じ形）。right は {項目: 右に寄せる列}（金額）。返すのはシート。"""
+    """項目ごとの表を 1 枚のシートに書く（groups は _groups と同じ形）。項目の名前を結合する種類は、節の途中で頁を分けない。right は {項目: 右に寄せる列}（金額）。返すのはシート。"""
     from openpyxl.styles import Alignment
     ws, size, room, left = _sheet(bk, name, lead, kind)
-    last = _write(ws, _measure(ws, groups, size, kind), title, 4, left, room, kind)[0] - 1
+    last = _write(ws, _measure(ws, groups, size, kind), title, 4, left, room, kind, whole=kind not in REPEATED)[0] - 1
     now = ()
     for r in range(5, last + 1):
-        now = (right or {}).get(label, ()) if (label := ws.cell(row=r, column=1).value) else now
-        for c in now:
+        label = ws.cell(row=r, column=1).value
+        now = (right or {}).get(label, ()) if label and label != title else now
+        for c in now if label != title else ():
             cell = ws.cell(row=r, column=c)
             cell.alignment = Alignment(wrap_text=True, vertical=cell.alignment.vertical, horizontal="right", indent=1)
     return ws
+
+
+def add_front(bk: DB.Book, name: str, lead: str, title: str, tries: list[tuple[list, list]], kind: str, more: str) -> tuple:
+    """1 頁目に収める表と、次の頁から始める続きの一覧を、1 枚のシートに書く。tries は (1 頁目の節, 続きの節) の候補で、始めの節が 1 頁に入る最初の物を使う（どれも入らなければ最後の物）。
+    続きは表の名前を more とし、各頁の頭に表の名前と見出しの行を繰り返す。返すのは (シート, 1 頁目に入ったか)。"""
+    from openpyxl.worksheet.pagebreak import Break
+    ws, size, room, left = _sheet(bk, name, lead, kind)
+    for groups, rest in tries:
+        rows = _measure(ws, groups, size, kind)
+        if fit := _head_pt(size) + sum(x["height"] for x in rows) <= left:
+            break
+    r = _write(ws, rows, title, 4, left, room, kind, whole=not fit)[0]   # あふれるときも、節の名前と見出しを中身から離さない
+    if rest:
+        ws.row_breaks.append(Break(id=r - 1))
+        _write(ws, _measure(ws, rest, size, kind), more, r, room, room, kind, repeat=True)
+    return ws, fit
 
 
 def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
@@ -225,7 +281,7 @@ def add(bk: DB.Book, m: DB.Model, g: dict, fns: dict, uses, base: str) -> None:
                 c.font = Font(name=c.font.name, sz=c.font.sz, color=ST.color("indigo"), underline="single")
 
 
-def _dress(ws, top: int, last: int, heads: list, subs: list, line, soft, border, kind: str = "anchor") -> None:
+def _dress(ws, top: int, last: int, heads: list, subs: list, spans: list, line, soft, border, kind: str = "anchor") -> None:
     """1 機能の表の体裁: 線は style.yaml の種類 kind。中の表の見出しの行は、上と左に枠と同じ色の線を引く。"""
     import copy
 
@@ -244,3 +300,5 @@ def _dress(ws, top: int, last: int, heads: list, subs: list, line, soft, border,
                 cell.border = border(left=box.left, right=box.right, top=box.top, bottom=box.bottom if r + 1 in subs and c == 1 else line)
             cell.alignment = Alignment(wrap_text=True, vertical="center" if r in heads or (r in subs and c > 1) else "top",
                                        horizontal="center" if number else "left", indent=0 if number else pad)
+    for a, b in spans:   # openpyxl は読むときに結合の左上の線を端のセルへ写すので、下の線は最後の行と同じにしておく
+        ws.cell(row=a, column=1).border = copy.copy(ws.cell(row=b, column=1).border)

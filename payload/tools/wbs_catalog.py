@@ -21,6 +21,7 @@ import subsystems
 import tailor
 import wbs_plan as WP
 import wbs_sheet
+import wbs_uid
 
 FROM = WP.FROM_CATALOG
 REQ, MIG, PM = "要件定義", "移行", "PJ管理"
@@ -308,6 +309,7 @@ def run(root: pathlib.Path, do_write: bool) -> int:
         return 0
     change = {"add": d["add"], "replace": d["rename"], "drop": [], "differ": []}
     n_add, n_rep = WP.write(plan_path, change, {k: v for k, v in split_need.items()})
+    wbs_uid.keep(root)
     for old, _, _ in change["differ"]:
         print(f"  置き換えなかった: {old.get('key')}（1 行の形でない）")
     print(f"  書いた: {WP.PLAN} に {n_add} 行を足し、{n_rep} 行の key を直した。日付はフェーズの期間を仮に入れた"

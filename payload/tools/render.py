@@ -65,6 +65,7 @@ import refs as REFS
 import revisions as REV
 import subsystems as SUBSYS
 import tailor
+import wbs_uid
 import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
@@ -91,7 +92,7 @@ TITLES = {
     "plan.yaml": "PJ 計画", "risks.yaml": "課題・リスク管理表", "estimate.yaml": "見積もり", "functions.yaml": "機能一覧",
     "screens.yaml": "画面一覧", "batches.yaml": "バッチ一覧", "reports.yaml": "帳票一覧", "interfaces.yaml": "外部 IF 一覧",
     "crud.yaml": "CRUD マトリックス", "modules.yaml": "モジュール構成", "decisions.yaml": "決定の記録",
-    "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書", "changes.yaml": "変更管理台帳",
+    "phases.yaml": "フェーズ完了台帳", "migration-runbook.yaml": "移行手順書", "changes.yaml": "変更管理台帳", "plan-reviews.yaml": "計画の見直し",
     "operations.yaml": "運用・保守設計", "ops-procedures.yaml": "運用手順", "user-manual.yaml": "操作マニュアル", "handover.yaml": "引継ぎ一覧",
     "test-results.yaml": "テスト結果",
     "acceptance-tests.yaml": "受入テスト",
@@ -128,7 +129,7 @@ LABELS = {
     "kpi": "指標", "continuity": "業務の継続", "phase": "フェーズ", "dept": "部署", "location": "場所",
     "decides": "決めること", "interests": "関心", "related": "関連", "days": "日数", "per": "単位", "what": "何を",
     "frequency": "頻度", "items": "項目", "duty": "役目", "attendees": "出る人", "ref": "参照", "gate": "フェーズゲート",
-    "unit": "単位", "how": "どう", "states": "状態", "of": "対象", "order": "順", "transitions": "状態の遷移", "main_path": "普段の流れ",
+    "unit": "単位", "uid": "変わらない印", "how": "どう", "states": "状態", "of": "対象", "order": "順", "transitions": "状態の遷移", "main_path": "普段の流れ",
     "date": "日付", "examples": "例", "rfp": "RFP", "transitions_note": "遷移の注記", "communication": "連絡の方法",
     "processes": "業務フロー", "method": "方法", "fn_count": "機能の数", "coefficients": "係数",
     "common_assumptions": "共通の前提", "assumed_total": "仮の合計", "dates": "日付", "decides_here": "ここで決めること",
@@ -163,7 +164,7 @@ FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"}}
 FILE_LABELS["acceptance-tests.yaml"] = {"policy": "受入テストの進め方", "who": "受入テストを行う人", "support": "開発側の支え",
                                         "accept": "受け入れの判定", "items": "シナリオ", "process": "業務", "actor": "行う人",
                                         "criteria": "合否の基準"}
-FILE_LABELS["plan.yaml"] = {"development": "開発計画", "stages": "工程", "progress": "進捗管理", "delay": "遅れと行き詰まりの扱い", "escalate": "上に上げる基準", "release": "引き渡し", "merge": "反映の条件", "optional": "必要なときだけ"}
+FILE_LABELS["plan.yaml"] = {"staffing": "計画の人数", "development": "開発計画", "stages": "工程", "progress": "進捗管理", "delay": "遅れと行き詰まりの扱い", "escalate": "上に上げる基準", "release": "引き渡し", "merge": "反映の条件", "optional": "必要なときだけ"}
 FILE_LABELS["glossary.yaml"] = {"yes": "当てはまる例", "no": "当てはまらない例"}   # no は、ほかの原本では番号
 FILE_LABELS["migration-design.yaml"] = {"no": "段"}
 FILE_LABELS["impact-reviews.yaml"] = {"on": "確かめた日", "added": "初めて書いた欄"}   # 影響の確かめの記録
@@ -176,6 +177,23 @@ FILE_LABELS["phases.yaml"] = {
     "open_inquiries": "未回答の問合せ", "open_issues": "残る課題", "baseline_on": "基準を取った日", "baseline_commit": "基準のコミット",
     "report": "報告", "approve_reason": "条件を満たさずに承認した理由", "check": "確かめる対象", "text": "条件",
     "result": "結果", "evidence": "根拠",
+    "reports": "完了の報告", "written_on": "数えた日", "asks": "決めてほしいこと", "ask": "決めること", "proposal": "開発側の案", "otherwise": "選ばないと・間に合わないと",
+    "due": "期限", "left": "残り", "schedule": "予定と実績", "item": "区切り", "plan": "予定", "actual": "実績", "late": "遅れの営業日", "note": "理由",
+    "documents": "成果物", "version": "版", "total": "指摘の数", "open": "残る指摘の数", "carried": "次へ持ち越す物", "ref": "元の番号", "owner": "担当",
+    "lessons": "次に生かすこと", "what": "起きたこと", "cause": "原因", "fix": "直すこと", "start": "いつから", "vendor_by": "受託側の承認者", "vendor_on": "受託側の承認日",
+}
+# 計画の見直し（tools/plan_review.py）
+FILE_LABELS["plan-reviews.yaml"] = {
+    "thresholds": "見直しの線", "delay_business_days": "遅れの営業日", "progress_ratio": "進み具合の比", "progress_notice": "知らせる進み具合の比",
+    "notice_weeks": "続いた週の数", "reviews": "見直し", "id": "番号", "version": "計画の版", "trigger": "きっかけ", "refs": "きっかけの元", "ref_uids": "終わったフェーズの印",
+    "changes": "変更管理の番号", "raised_on": "起こした日", "reason": "見直した理由", "result": "結果", "asks": "決めてほしいこと", "ask": "決めること",
+    "proposal": "開発側の案", "otherwise": "選ばないと", "due": "期限", "notes": "差の理由", "part": "節", "item": "対象", "mark": "物ごとの印", "why": "理由",
+    "alternatives": "ほかの案", "plan": "案", "cost_diff": "費用の差", "cost_note": "費用の補足", "go_live": "稼働の日", "why_not": "選ばなかった理由",
+    "meeting": "承認する会議体", "approved_vendor_by": "受託側の承認者", "approved_vendor_on": "受託側の承認日", "approved_client_by": "発注元の承認者",
+    "approved_client_on": "発注元の承認日", "contract_change": "契約の変更", "contract_signed_on": "変更契約の締結日", "based_on": "基準にした日",
+    "copy_sha": "写しの指紋", "added_sha": "足した作業の元と行き先の指紋", "withdrawn_by": "取り下げを決めた人", "withdrawn_on": "取り下げた日", "withdrawn_reason": "取り下げの理由", "crossed": "線を越えた項目", "dropped": "計画から外した作業", "seen": "起こしたときの数", "work": "工数の合計の指紋",
+    "added": "足した作業の元", "uid": "作業かフェーズの印", "name": "作業かフェーズの名前", "phase": "足した先のフェーズ", "from": "元（前の作業の印・フェーズの番号・新しい作業のどれか）",
+    "moved_phases": "無くなったフェーズの行き先", "moved_milestones": "無くなった区切りの行き先", "renamed_steps": "無くなった手順の今の名前", "to": "行き先か今の名前", "step": "手順", "works": "当たる作業の印", "change": "変更管理の番号",
 }
 # 移行手順書（tools/runbook_sheet.py）
 FILE_LABELS["migration-runbook.yaml"] = {
@@ -537,7 +555,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
                 if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, REVIEW_ANALYSIS, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリング・レビュー指摘の社内の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
-                    out[rel] = REV.gate_words(load(p)) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出す
+                    out[rel] = wbs_uid.hidden(REV.gate_words(load(p))) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出し、変わらない印は出さない
     return kickoff.attach(out)   # PJ 開始前の取り決めを PJ 計画の原本に添える（PJ 計画書のコミュニケーションの節。tools/kickoff.py）
 
 
@@ -3211,7 +3229,7 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             import phase_close
             name = f"{stem}.xlsx"
             pdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
-            w = phase_close.build(pdata, d, out / name, today, ver, project.get("name", ""))
+            w = phase_close.build(pdata, d, out / name, today, ver, project.get("name", ""), root)
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)
@@ -3220,6 +3238,14 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             name = f"{stem}.xlsx"
             cdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
             w = change_log.build(cdata, d, out / name, today, ver, project.get("name", ""), root=root)
+            warnings += [f"{d['id']}: {x}" for x in w]
+            if (out / name).exists():
+                files.append(name)
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "plan_reviews":   # 計画の見直し（tools/plan_review.py）
+            import plan_review
+            name = f"{stem}.xlsx"
+            rdata = {pathlib.PurePosixPath(r).stem: srcs[r] for r in rels if isinstance(srcs[r], dict) and not srcs[r].get("_broken")}
+            w = plan_review.build(rdata, d, out / name, today, ver, project.get("name", ""), root=root)
             warnings += [f"{d['id']}: {x}" for x in w]
             if (out / name).exists():
                 files.append(name)

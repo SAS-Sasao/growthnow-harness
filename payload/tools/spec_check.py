@@ -1536,7 +1536,7 @@ def check_definition_list(repo: Repo, rep: Report):
 
 
 def check_definition_decisions(repo: Repo, rep: Report):
-    """N6 作成の要否を人が決めていない顧客提示の成果物（成果物定義書の確定待ち）。承認のゲートではエラー。"""
+    """N6 作成の要否を人が決めていない顧客提示の成果物（成果物定義書の確定待ち）。承認のゲートではエラー。N6.新しい は、新しい版で増えただけの成果物（情報）。"""
     import deliverable_spec as DS_
     import render_forms
     try:
@@ -1545,10 +1545,20 @@ def check_definition_decisions(repo: Repo, rep: Report):
         return
     if not any(str(d.get("id")) == DS_.DOC_ID for d in DS_.documents(cat)):
         return
-    ids = [str(d["id"]) for d in DS_.pending(cat)]
+    import tailor
+    # 新しい版で増えた成果物は、使い始める（原本を置く）までは知らせるだけにする。版を上げただけの案件の関門を止めない
+    used = lambda d: any((repo.root / str(x)).exists() for p in d.get("parts") or [] for x in p.get("expects") or [])   # noqa: E731
+    undecided = DS_.pending(cat)
+    undecided += [d for d in cat.get("documents") or [] if isinstance(d, dict) and tailor.waiting(d) and d not in undecided]   # 内部管理にしただけの物も、作るかは決まっていない
+    fresh = [d for d in undecided if tailor.waiting(d) and not used(d)]
+    ids = [str(d["id"]) for d in undecided if d not in fresh]
     if ids:
         rep.warn("N6", "docs/00-project/tailoring.yaml", f"作成の要否を人が決めていない成果物が {len(ids)} 件ある（{'・'.join(ids[:6])}）。"
                  "発注元と決め、tools/tailor.py set で記録する")
+    if fresh:
+        rep.warn("N6.新しい", "docs/00-project/tailoring.yaml", f"新しい版で増えた成果物のうち、作るかを決めていない物が {len(fresh)} 件ある"
+                 f"（{'・'.join(f'{d['id']} {d.get('name', '')}' for d in fresh[:6])}）。決めるまでは作らず、ほかの文書にも載せない。"
+                 f"作るなら tools/tailor.py set {fresh[0]['id']} 作成=作成する で記録する")
 
 
 def check_definitions(repo: Repo, rep: Report):
@@ -2061,6 +2071,14 @@ def check_kickoff(repo: "Repo", rep: Report, release):
         (rep.err if level == "error" else rep.warn)(code, kickoff.FILE, msg)
 
 
+def check_plan_review(repo: "Repo", rep: Report):
+    """PV1〜PV14 計画の見直し（tools/plan_review.py）。見直しの記録の原本がある案件だけ見る。"""
+    import plan_review
+    if (repo.root / plan_review.FILE).exists():
+        for level, code, msg in plan_review.check(repo.root):
+            (rep.err if level == "error" else rep.warn)(code, plan_review.FILE, msg)
+
+
 def check_rate_exposure(repo: "Repo", rep: Report):
     """K5 客先向けの文書に単金が出ている（オーナー指摘 2026-12-20「単金は開発側の内部の管理。PJ 計画には載せない」）。
     見積の原本のうち客先向けの文書に出る文（社内だけの節と method.day_rate・internal_notes を除く）と、deliverables/ の生成物
@@ -2189,10 +2207,12 @@ def check_estimate_basis(repo: "Repo", rep: Report):
         return
     if empty(sb.get("change_note")):
         rep.warn("K4", where, "見積の前提に、承認の後に増える画面・機能の扱い（会議体で認識を合わせ、変更管理台帳で管理し、追加の費用になる場合がある旨。change_note）が無い")
+    import plan_review
+    replan = plan_review.scope_moved(repo.root) if (repo.root / plan_review.FILE).exists() else {}   # 承認した前提のまま一覧が変わった単位は、計画の見直し（PV4）が言う
     for r in estimate.size_rows(doc):
         u = _s(r.get("unit"))
         held = estimate.num(r.get("count"))
-        if u in counted and held is not None and held != counted[u][0]:
+        if u in counted and u not in replan and held is not None and held != counted[u][0]:
             rep.warn(
                 "K4", where, f"見積の前提の{u}の数 {held:g} が、{counted[u][1]}の件数 {counted[u][0]} と食い違う（estimate.py sizes --update で数え直す）")
         if r.get("override") is not None and empty(r.get("reason")):
@@ -2644,6 +2664,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_onboarding(repo, rep)
     check_pj_manage(repo, rep, release)
     check_kickoff(repo, rep, release)
+    check_plan_review(repo, rep)
     check_plan_docs(repo, rep, release)
     check_infra(repo, rep, release)
     check_wbs(repo, rep)

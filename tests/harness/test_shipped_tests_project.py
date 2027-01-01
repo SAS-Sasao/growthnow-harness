@@ -19,7 +19,8 @@ import yaml
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 READS_PROJECT_ROOT = ("test_lead_brief.py", "test_docstruct.py", "test_mig_check.py", "test_common_check.py", "test_deploy_gate.py",
                       "test_local_only.py", "test_blank_templates.py", "test_wbs_sheet.py", "test_flow_sheet.py", "test_review_sheet.py",
-                      "test_visual_check.py", "test_visual_check_triggers.py")
+                      "test_visual_check.py", "test_visual_check_triggers.py",
+                      "test_plan_review.py", "test_plan_review_cases.py", "test_plan_review_phase.py", "test_plan_review_sheet.py", "test_phase_report.py")
 # 前に作った案件: docs/** と .gitignore は同期しないので、最初の版の一覧のままで、後から足した原本が無い
 FIRST_LISTS = ROOT / "tests/harness/fixtures/first-release-lists.yaml"
 ADDED_LATER = ("docs/00-project/check-waivers.yaml", "docs/00-project/environments.yaml", "docs/00-project/lead-policy.yaml",
@@ -216,3 +217,19 @@ def test_案件が設定を書いても_案件の持つファイルを読む配�
     r = subprocess.run(["uv", "run", "pytest", "-q", "-rfEs", "-p", "no:cacheprovider", "-m", "not needs_office", *sorted({f"tests/tools/{f}::{n}" for n, f in found.items()})],
                        cwd=case, env=env, capture_output=True, text=True, timeout=600)
     assert r.returncode == 0, "\n".join(x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR", "SKIPPED")) or " passed" in x)
+
+
+def test_案件が目録の名前と体裁の字を変えても_計画の見直しの配るテストは通る(tmp_path):
+    """成果物の名前と字の大きさは案件が変えてよい。見本の並びと頁の数の試験は、試験の側の写しで見る。"""
+    case = ship(tmp_path)
+    for rel, a, b in (("docs/documents.yaml", "  name: PJ 計画書\n", "  name: 計画の書\n"), ("docs/documents.yaml", "  name: 画面詳細設計書\n", "  name: 画面の書\n"),
+                      ("templates/style.yaml", "table: { word: 10, excel: 10,", "table: { word: 10, excel: 11,")):
+        p = case / rel
+        t = p.read_text(encoding="utf-8")
+        assert a in t, a
+        p.write_text(t.replace(a, b), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}
+    r = subprocess.run(["uv", "run", "pytest", "-q", "-rfE", "-p", "no:cacheprovider", "tests/tools/test_plan_review.py", "tests/tools/test_plan_review_cases.py",
+                        "tests/tools/test_plan_review_phase.py", "tests/tools/test_plan_review_sheet.py", "tests/tools/test_phase_report.py"],
+                       cwd=case, env=env, capture_output=True, text=True, timeout=900)
+    assert r.returncode == 0, "\n".join(x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR")) or " passed" in x)

@@ -3,6 +3,8 @@
 #
 # - docs / activities: 対象の文書の ID / 文書でない作業の名前（activities の一覧にあるもの）
 # - when: この条件のときだけ当てる（data_migration: 有 / 無、kind: [スクラッチ, マイグレ, 混在, 未定]）。書かなければいつも
+# - wait: true は、新しい版で目録に増えた成果物。案件が作ると決める（tailor.py set DOC-… 作成=作成する）まで作らず、ほかの文書の表と図にも載せない。
+#   決めていないことは、情報（N6.新しい）で知らせるだけにする。版を上げただけの案件の検査を落とさないため、足した成果物には必ず付ける
 # - create: 作成する / 作成しない / ほかで代える。only: その文書で作る節（目録の章の sections）。pages: 出す / 出さない
 base: {create: 作成する, show: 顧客提示}
 activities: [データの照合, 移行リハーサル]   # 文書を持たない移行の作業（WBS の行）
@@ -17,6 +19,7 @@ planned:
   DOC-P06: {name: 移行手順書, stage: 要件定義, wbs_phase: 移行, wbs_key: P06, wbs_team: [要件, インフラ]}
 rules:
   - {docs: [DOC-P06], create: 作成する}                     # 移行手順書は、種別にもデータ移行の有無にも関わらず作る
+  - {docs: [DOC-P21], create: 作成しない, wait: true, reason: 作るかをまだ決めていない}   # 計画の見直し（tools/plan_review.py）
   - {docs: [DOC-P04], pages: 出さない}                      # 提案書は提出の前に外に見せない
   - {when: {data_migration: 無}, docs: [DOC-D04, DOC-D10, DOC-D27, DOC-P07], create: 作成しない, reason: データ移行が無い}
   - {when: {data_migration: 無}, activities: [データの照合, 移行リハーサル], create: 作成しない, reason: データ移行が無い}

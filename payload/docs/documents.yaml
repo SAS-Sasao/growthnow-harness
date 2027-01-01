@@ -179,7 +179,7 @@ legend:
 
 layout:
   docs/00-project:
-    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, deliverable-definitions.yaml, kickoff.yaml, test-results.yaml, test-counts.yaml]
+    .: [decisions.yaml, revisions.yaml, legacy-changes.yaml, migration-results.yaml, phases.yaml, review-analysis.yaml, changes.yaml, plan-reviews.yaml, deliverable-definitions.yaml, kickoff.yaml, test-results.yaml, test-counts.yaml]
   docs/01-requirements:
     00-input: [rfp-items.yaml, intake.yaml, legacy-assets.yaml, legacy-spec.yaml, legacy-coverage.yaml]
     01-requests: [requests.yaml, scope.yaml]
@@ -2287,6 +2287,37 @@ documents:
         keys: [items]
         figures: []
         no_figure: "1 行 1 件の台帳。依頼から反映までの流れの図は PJ 計画書（DOC-P01）の第 4 部の変更管理にある"
+
+  - id: DOC-P21
+    name: 計画の見直し
+    summary: "承認した計画と、見直した計画の差（範囲・日程・費用・体制・リスク・成果物の一覧）と理由・ほかの案・双方の承認"   # 記載概要（成果物一覧の列。発注元にも見せる）
+    purpose: "承認した計画と、見直した計画の差を 1 版に 1 枚で示し、承認を残す"
+    readers:
+      - {who: 発注元の PM と決裁者, why: 範囲・日程・費用がどう変わるかと理由を確かめて、新しい計画を承認する}
+      - {who: 開発側の PM, why: どの版の計画と実績を比べるかを確かめる}
+    phase: 横断
+    file_name: 計画の見直し
+    stage: 要件定義
+    wbs_phase: PJ管理
+    formats: [xlsx]
+    template: 自前の様式（見直しの一覧と、1 版に 1 枚の差）。差は A4 横の 2 頁に収める
+    xlsx: plan_reviews   # tools/plan_review.py
+    review: false   # 承認を書き込む記録で、客先のレビュー指摘表（DOC-P15）は作らない
+    parts:
+      - part: "1"
+        name: 見直しの一覧
+        lead: "承認した計画の版と、見直したきっかけを示す。前の版は消さずに残す。"
+        expects: [docs/00-project/plan-reviews.yaml]
+        keys: [reviews]
+        figures: []
+        no_figure: "1 行 1 版の一覧。大日程の図は PJ 計画書（DOC-P01）の 1 部にある"
+      - part: "2"
+        name: 計画の差
+        lead: "承認した計画（前）と、見直した計画（後）の差である。承認すると、この版がこの後の予定と実績を比べる基準になる。"
+        expects: [docs/00-project/plan-reviews.yaml]
+        keys: [reviews]
+        figures: []
+        no_figure: "前と後を並べて比べる表。版ごとに 1 枚のシートにする"
 
   - id: DOC-P16
     name: フェーズ完了台帳

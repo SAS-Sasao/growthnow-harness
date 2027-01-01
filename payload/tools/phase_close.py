@@ -183,7 +183,7 @@ def schedule(root: pathlib.Path, plan: dict, phase: dict) -> list[dict]:
     starts = [r["ps"] for r in leaves if r.get("ps")]
     first, out = min(starts).isoformat() if starts else _s(phase.get("start")), []
     for was, m in pairs:
-        name = _s((m or was).get("name"))
+        name = _s((was or m).get("name"))   # 承認した計画の名前（名前を直しても、同じ区切りとして出す）
         due = _s(was.get("date")) or _s(m.get("date"))
         if not PV._date(due) or due < first or due[:7] > (_s(phase.get("end")) or due)[:7]:
             continue

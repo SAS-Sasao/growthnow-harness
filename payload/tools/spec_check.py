@@ -1986,7 +1986,15 @@ def check_costs(repo: "Repo", rep: Report, release: str | None):
         if not isinstance(ct, dict):
             continue
         cid = _s(ct.get("id")) or "?"
-        up, q, amt = ct.get("unit_price"), ct.get("quantity"), ct.get("amount")
+        import estimate
+        dollar = ct.get("currency") == "USD"
+        for key in ("amount", "unit_price"):
+            v = ct.get(key)
+            if isinstance(v, str) and estimate.yen_value(v, dollar) is None and not re.match(r"\s*(TBD|未定|未確定)", v) \
+                    and (re.search(r"\d", v) or estimate.read_monthly(v) is None):
+                rep.warn("K1", where, f"{cid} の {key}「{v}」は数として読めないので、合計に入らない。税抜の数で書く")
+        up, amt = (estimate.yen_value(ct.get(k), dollar) for k in ("unit_price", "amount"))
+        q = ct.get("quantity")
         if all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in (up, q, amt)) and abs(up * q - amt) > 0.5:
             rep.err("K1", where, f"{cid} の金額 {amt:,} が 単価 {up:,} × 数量 {q:,} = {up * q:,.0f} と合わない")
         if _s(ct.get("kind")) in ("月額", "年額") and empty(ct.get("basis")):

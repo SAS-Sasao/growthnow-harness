@@ -467,21 +467,68 @@ def monthly_note(rows: list) -> str | None:
     return monthly_column([c["monthly"] for c in hit], [c.get("item") or c.get("id") or "" for c in hit])[2] if hit else None
 
 
+def yen_value(v, usd: bool = False):
+    """見積の amount・unit_price の値。数のほか、文で書いた 1 つの額（"180000"・"¥180,000"・"18 万円"）も数にする。
+    ドルの行は数だけの文だけを読む。「約」や幅のある文・空・TBD は None（合計に入れない）。"""
+    if num(v) is not None:
+        return v
+    if not isinstance(v, str):
+        return None
+    text = v.strip()
+    plain = text.translate(_WIDE)
+    if re.fullmatch(_NUM, text) and plain.count(".") <= 1:
+        got = Fraction(plain)
+    else:
+        m = None if usd else _MONEY.fullmatch(text)
+        one = _amount(m["a1"] or m["a2"]) if m and not (m["b1"] or m["b2"]) else None
+        if one is None:
+            return None
+        got = one[0]
+    return int(got) if got.denominator == 1 else float(got)
+
+
+def _usd(c: dict) -> bool:
+    return c.get("currency") == "USD"
+
+
 def price_in_sen(rows: list) -> bool:
     """費用の表の「単価」の列を千円で書くか。数の単価があり、その全部が円で 1,000 の倍数のときだけ。
     端数かドルの単価が 1 つでもあれば、列の全部を今のままにする（1 つの列に 2 つの単位を混ぜない）。"""
-    priced = [c for c in rows or [] if isinstance(c, dict) and num(c.get("unit_price")) is not None]
-    return bool(priced) and all(c.get("currency") != "USD" and num(c["unit_price"]) % 1000 == 0 for c in priced)
+    priced = [(c, yen_value(c.get("unit_price"), _usd(c))) for c in rows or [] if isinstance(c, dict)]
+    priced = [(c, v) for c, v in priced if v is not None]
+    return bool(priced) and all(not _usd(c) and v % 1000 == 0 for c, v in priced)
 
 
 def column_unit(rows: list, key: str) -> str | None:
-    """費用の表の列（key: unit_price・amount）の単位。数の升の全部が同じ単位なら列名に書く。行でドルと円に分かれれば None。"""
-    usd = {c.get("currency") == "USD" for c in rows or [] if isinstance(c, dict) and num(c.get(key)) is not None}
+    """費用の表の列（key: unit_price・amount）の単位。升の全部が同じ単位なら列名に書く。行でドルと円に分かれる列と、
+    千円にする列に読み切れない値がある列は None（升に単位を書く）。"""
+    rows = [c for c in rows or [] if isinstance(c, dict)]
+    usd = {_usd(c) for c in rows if yen_value(c.get(key), _usd(c)) is not None}
     if len(usd) > 1:
         return None
     if usd == {True}:
         return "USD"
-    return "千円" if key == "amount" or price_in_sen(rows) else "円"
+    unit = "千円" if key == "amount" or price_in_sen(rows) else "円"
+    if unit == "千円" and any(not _usd(c) and isinstance(c.get(key), str) and read_monthly(c[key]) is None for c in rows):
+        return None
+    return unit
+
+
+def cost_cell(c: dict, key: str, unit: str | None):
+    """費用の表の升。unit は列名に書いた単位（column_unit）。単位の無い列（None）だけ、升に単位を書く。"""
+    v = c.get(key)
+    got = yen_value(v, _usd(c))
+    if unit == "千円":
+        if got is not None:
+            return sen(got)
+        return read_monthly(v)[0] if isinstance(v, str) and not _usd(c) else v
+    if got is None:
+        return as_written(v) if isinstance(v, str) else v
+    if unit:
+        return got
+    if _usd(c):
+        return f"{got:,} USD"
+    return sen_yen(got) if key == "amount" else f"{got:,} 円"
 
 
 def costs_shown(rows: list) -> list:
@@ -498,12 +545,8 @@ def costs_shown(rows: list) -> list:
             return c
         out = {}
         for k, v in c.items():
-            if k in units and units[k]:
-                out[f"{k}_{names[units[k]]}"] = sen(num(v)) if units[k] == "千円" and num(v) is not None else v
-            elif k == "amount" and c.get("currency") != "USD" and num(v) is not None:
-                out[k] = sen_yen(num(v))
-            elif k in units and num(v) is not None:   # ドルと円に分かれる列は、升に単位を書く
-                out[k] = f"{v:,} {'USD' if c.get('currency') == 'USD' else '円'}"
+            if k in units:
+                out[f"{k}_{names[units[k]]}" if units[k] else k] = cost_cell(c, k, units[k])
             elif k == "monthly":
                 out["monthly_sen" if in_sen else "monthly"] = next(cells)
             else:
@@ -605,7 +648,7 @@ def cost_yen(c: dict, fx: dict | None = None) -> int | None:
     """費用（costs）の 1 行の金額（円・税抜。月額なら 1 か月分）を千円で切り上げる。amount が無ければ単価 × 数量、
     USD の行は為替（fx.usd_jpy）で円にしてから切り上げる。決まらなければ None。"""
     rate = (fx or {}).get("usd_jpy") if c.get("currency") == "USD" else 1
-    amt, price, qty = c.get("amount"), c.get("unit_price"), c.get("quantity")
+    amt, price, qty = yen_value(c.get("amount"), _usd(c)), yen_value(c.get("unit_price"), _usd(c)), c.get("quantity")
     is_num = lambda v: isinstance(v, (int, float)) and not isinstance(v, bool)
     if not is_num(rate) or not rate:
         return None
@@ -1227,12 +1270,13 @@ def mask_costs(costs) -> list:
         if isinstance(c, dict):
             c = dict(c)
             if labor(c):
-                if num(c.get("amount")) is None and num(c.get("unit_price")) is not None and num(c.get("quantity")) is not None:
-                    c["amount"] = num(c["unit_price"]) * num(c["quantity"])
+                price = yen_value(c.get("unit_price"), _usd(c))
+                if yen_value(c.get("amount"), _usd(c)) is None and price is not None and num(c.get("quantity")) is not None:
+                    c["amount"] = price * num(c["quantity"])
                 for k in ("unit_price", "quantity", "unit"):
                     c.pop(k, None)
-            if c.get("currency") != "USD" and num(c.get("amount")) is not None:
-                c["amount"] = ceil_yen(num(c["amount"]))
+            if not _usd(c) and yen_value(c.get("amount")) is not None:
+                c["amount"] = ceil_yen(yen_value(c["amount"]))
         out.append(c)
     return out
 

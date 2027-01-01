@@ -65,6 +65,9 @@ def without_summary(doc):
     return doc
 
 
+_BP_PART = re.compile(r"(BP-\d+)(?:\.states\b|-S\d+$)")
+
+
 def _live(rows) -> dict[str, dict]:
     return {_s(r.get("id")): r for r in rows or [] if isinstance(r, dict) and _s(r.get("status")) != "削除"}
 
@@ -80,7 +83,8 @@ class Sources:
         self.reflected: dict[str, list[str]] = {}   # 項目の ID → その項目に反映したと書いた問合せ
         for iid, r in self.inquiries.items():
             for target in _ids(r.get("reflected_to") or []):
-                self.reflected.setdefault(target, []).append(iid)
+                of_business = _BP_PART.match(target)   # 業務の状態・手順に反映した問合せは、その業務の行に出す
+                self.reflected.setdefault(of_business[1] if of_business else target, []).append(iid)
 
     def br_row(self, rid: str):
         r = self.br.get(rid)

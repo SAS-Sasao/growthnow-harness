@@ -5874,14 +5874,12 @@ def _num(v):
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def _price(v, cur, unit=None):
-    """単価の升。unit は列名に書いた単位（EST.column_unit）。単位が行で分かれる表（None）だけ、升に単位を書く。"""
+def _price(c, unit):
+    """単価の升（EST.cost_cell）。数のままの升は、3 桁で区切り、小数の後ろの 0 を落とす。"""
+    v = EST.cost_cell(c, "unit_price", unit)
     if not _num(v):
         return fmt_cell(v)
-    if unit == "千円":
-        return EST.sen(v)
-    s = f"{v:,.4f}".rstrip("0").rstrip(".") if v != int(v) else f"{int(v):,}"
-    return s if unit else f"{s} {'USD' if cur == 'USD' else '円'}"
+    return f"{v:,.4f}".rstrip("0").rstrip(".") if v != int(v) else f"{int(v):,}"
 
 
 def cost_cols(costs) -> list[str]:
@@ -5913,7 +5911,7 @@ def cost_table(costs, assumptions):
                           + (f"（問合せ {c['inquiry']}）" if c.get("inquiry") else "")])
             qty = c.get("quantity")
             # 分類は最初の行だけに書く
-            rows.append([cat if j == 0 else "", c.get("item", ""), c.get("env", "—"), _price(c.get("unit_price"), c.get("currency"), unit),
+            rows.append([cat if j == 0 else "", c.get("item", ""), c.get("env", "—"), _price(c, unit),
                          (f"{fmt_cell(qty)} {c.get('unit', '')}".strip() if qty is not None else (c.get("unit") or "—")),
                          EST.sen(m) if m is not None else ("—" if a is not None else "TBD"),
                          EST.sen(y) if y is not None else "TBD", str(len(notes))])

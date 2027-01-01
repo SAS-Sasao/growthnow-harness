@@ -308,3 +308,12 @@ def test_案を出した後の_理由の要らない直しでは_承認を止め
     propose(one)
     edit(one, *change)
     assert approve(one)
+
+
+# ---------------------------------------------------------------- 客先に出す金額は千円で書く
+def test_千円に満たない金額の動きは_千円の数と言葉で出し_理由は費用の行で_1_回だけ求める(one):   # noqa: F811
+    edit(one, C.EST, lambda e: e["items"][1].update(effort_days=e["items"][1]["effort_days"] - 0.2))
+    propose(one)
+    (row,) = PV.diff_of(one, "2")[OTHER]
+    assert row[0].startswith("工程「") and row[0].endswith("」の金額") and row[1] == row[2] and re.fullmatch(r"[\d,]+（千円）", row[1]) and row[3] == "千円に満たない差"
+    assert not approve(one) and reason(one) == 1 and approve(one) and PV.unsorted(one, "2") == []

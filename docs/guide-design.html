@@ -716,7 +716,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>「CR-NNN の中身」のシートに、前と後・影響する所・決めてほしいことが出ている。決まったことと、日程・費用・契約の扱いを台帳に書いてもらい、PR を <code class="nw">main</code> に入れる。そろっていない変更は、次の承認で断られる。</p>
 <p class="step"><span class="no">3</span><strong>受託側の承認を記録する</strong></p>
 <p>GitHub の画面で、Actions → 「変更の承認」（<code class="nw">change-approve</code>）→ Run workflow を押し、番号・承認か却下・側・人・日を入れる。</p>
-<p>起きること: 承認の記録の PR が出る。1 本目を main に入れてから、2 本目に進む。番号が違っても 1 本ずつで、承認の PR が開いている間は、次の実行を理由を出して断る。この PR の枝には手で commit を足さない。</p>
+<p>起きること: 承認の記録の PR が出る。新しい機能を足す件には、機能の番号もこのときに付く。1 本目を main に入れてから、2 本目に進む。番号が違っても 1 本ずつで、承認の PR が開いている間は、次の実行を理由を出して断る。この PR の枝には手で commit を足さない。</p>
 <p class="step"><span class="no">4</span><strong>発注元の承認を記録する</strong></p>
 <p>3 と同じ画面で、側を「発注元」にして実行し、PR を <code class="nw">main</code> に入れる。受託側と同じ名前では記録できない。断るときは、どちらかの側が「却下」を 1 回記録すれば決まる。</p>
 <p class="step"><span class="no">5</span><strong>反映を頼む</strong></p>
@@ -741,8 +741,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">承認した中身が作られない（CH12）</div></td>
 </tr>
 <tr>
-<td><div class="cw">反映のときに、承認した変更に無い文にした</div></td>
+<td><div class="cw">反映のときに、承認した変更が触る文を別の文にしたか、同じ欄に文を足すか消した</div></td>
 <td><div class="cw">承認していない文が仕様に入る（CH10）</div></td>
+</tr>
+<tr>
+<td><div class="cw">台帳の反映した版か入れる版を、<code class="nw">spec/v3</code> の形でない字で書いた</div></td>
+<td><div class="cw">どの版かが決まらない（CH12）</div></td>
 </tr>
 <tr>
 <td><div class="cw">確かめの記録を、承認した変更が全部入る前に残そうとした</div></td>

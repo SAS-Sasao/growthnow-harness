@@ -114,8 +114,11 @@ def test_案件を検査して出る指摘(item, tmp_path):
         got = {p["component"]: p["message"] for p in r["pending"]}
         assert got.keys() == item["pending"].keys()
         assert all(part in got[c] for c, part in item["pending"].items()), got
-    if "units" in item:
-        assert r["units"] == item["units"]
+    for key in ("units", "locked"):
+        if key in item:
+            assert r[key] == item[key]
+    if "unseen" in item:
+        assert bool(r["unseen"]) == bool(item["unseen"]) and [x for x in item["unseen"] if x not in " ".join(r["unseen"])] == [], r["unseen"]
 
 
 @pytest.mark.parametrize("item", having("place"))
@@ -136,7 +139,7 @@ def test_SD_UT_100_原本とJSONの食い違い(tmp_path):
     assert found(report(root)) == [["S1", JSON]]
     assert run(root, "compile").returncode == 0
     data = json.loads((root / JSON).read_text(encoding="utf-8"))
-    data["components"][0]["files"]["source"].append("src/test/**")
+    data["components"][0]["files"]["source"].append("apps/api/src/test/**")
     (root / JSON).write_text(json.dumps(data), encoding="utf-8")
     assert found(report(root)) == [["S1", JSON]]
     (root / JSON).unlink()
@@ -255,7 +258,7 @@ def test_SD_UT_107_1万ファイルの時間(tmp_path):
 def test_SD_UT_108_同じ欄の2度書き(tmp_path):
     root = project(tmp_path)
     text = (root / DEF).read_text(encoding="utf-8")
-    (root / DEF).write_text(text.replace("    roots:", "    id: other\n    roots:"), encoding="utf-8")
+    (root / DEF).write_text(text.replace("  roots:", "  id: other\n  roots:", 1), encoding="utf-8")
     r = report(root)
     assert found(r) == [["S2", DEF]] and "2 度" in r["findings"][0]["message"]
 
@@ -317,7 +320,8 @@ def test_SD_UT_112_手引きの頁に欄と符号と分類が全部ある():
     if not page.is_file():
         pytest.skip("手引きは汎用版のリポジトリだけにある")
     text, stack, D = page.read_text(encoding="utf-8"), mod("stack"), mod("definition")
-    assert [n for n in [*stack.FIELDS, *stack.CODES, *D.CLASSES] if f"`{n}`" not in text] == []
+    assert stack.field_table() in text, "欄の表を作り直して貼る: uv run python tools/stacks/stack.py fields"
+    assert [n for n in [*stack.CODES, *D.CLASSES] if f"`{n}`" not in text] == []
 
 
 def test_SD_UT_113_classify(tmp_path):
@@ -335,6 +339,45 @@ def test_SD_UT_114_UTF8でない名前(tmp_path):
     p = run(root, "check")
     assert p.returncode == 1 and "S3" in p.stdout and "Traceback" not in p.stderr
     assert len(report(root)["findings"]) == 1
+
+
+def commit(root: pathlib.Path) -> None:
+    for a in (["add", "-A"], ["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "-m", "x"]):
+        subprocess.run(["git", "-C", str(root), *a], check=True)
+
+
+def test_SD_UT_115_分け直しで実装と契約の試験から外れたファイル(tmp_path):
+    root = project(tmp_path / "own")
+    commit(root)
+    base = change(SPEC["base"]["definition"], {"components.0.files.other": [{"glob": "apps/api/src/main/batch/**", "reason": "x"}],
+                                               "components.0.files.test": ["apps/api/src/test/java/**", "!**/Credit*", "!**/*DetailTest.java"],
+                                               "components.0.files.internal": ["apps/api/src/test/java/**/Credit*"]})
+    put(root, {DEF: yaml.safe_dump(base, allow_unicode=True), "apps/api/src/main/batch/新 しい.java": "a"})
+    assert run(root, "compile").returncode == 0
+    p = run(root, "moved", "--base", "HEAD")
+    assert p.returncode == 0, p.stderr
+    assert [x.split("\t") for x in p.stdout.splitlines()] == [
+        ["apps/api/src/main/batch/新 しい.java", "api source", "api other"],
+        ["apps/api/src/test/java/app/CreditTest.java", "api test", "api internal"]]
+    assert run(root, "moved", "--base", "nothing").returncode == 2
+    first = project(tmp_path / "first", {"files": {"src/app/a.py": ""}}, own=False)      # 元に定義が無い
+    commit(first)
+    one = {"schema": 1, "components": [{"id": "b", "bundle": "react-web", "stack": ["TS-01"]}], "outside": [{"glob": "src/app/**", "reason": "x"}]}
+    put(first, {DEF: yaml.safe_dump(one)})
+    assert run(first, "compile").returncode == 0
+    assert run(first, "moved", "--base", "HEAD").stdout.splitlines() == ["src/app/a.py\tpython-api source\t- -"]
+
+
+def test_SD_UT_116_同梱の定義の版は今のCIと同じ():
+    ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    d = mod("definition").bundled()
+    nodes = {t["version"] for c in d.components for t in c.data["env"]["tools"] if t["name"] == "node"}
+    assert len(nodes) == 1
+    (major,) = nodes
+    assert {v.split(".")[0] for v in re.findall(r"node-version: \"?([\d.]+)", ci)} == {major}
+    services = [c.data["env"]["services"] for c in d.components if "services" in c.data["env"]]
+    text = "".join((ROOT / s).read_text(encoding="utf-8") for s in services)
+    assert re.findall(r"image: (postgres:\S+)", text) == re.findall(r"image: (postgres:\S+)", ci)[:1]
 
 
 def test_仕様の行に試験がある():

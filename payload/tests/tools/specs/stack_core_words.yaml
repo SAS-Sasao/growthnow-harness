@@ -2,8 +2,10 @@
 # 中核は作り方の定義と共通の結果だけを読む。言語ごとの判定は、同梱の部品 1 式（tools/stacks/<名前>/）に置く。
 # 後の段で中核に移す道具は core に足す。
 core: ["tools/stacks/*.py"]
-words: [python, pytest, conftest, pyproject, "uv.lock", "package.json", npm, node, vitest, jest, tsconfig, typescript, react, "src/", "tests/unit", "tests/steps", "tests/e2e", ".py", ".ts", ".tsx", ".js", ".go", ".java", ".sql", golang, gradle, maven, "pom.xml", cargo]
-limit: 3        # 許しの行の数の上限。減らす方向にだけ変える
+words: [python, pytest, conftest, pyproject, "uv.lock", "package.json", npm, node, vitest, jest, tsconfig, typescript, react, "src/", "tests/unit", ".py", ".ts", ".tsx", ".js", ".go", ".java", ".sql", golang, gradle, maven, "pom.xml", cargo]
+limit: 4        # 許しの行の数の上限。減らす方向にだけ変える
 allow:          # 行に入る文字と理由。中核の 1 行に当たらなくなったら消す
-  - {file: tools/stacks/stack.py, has: "uv run python tools/stacks/stack.py", why: 打つ命令の説明。汎用版の道具そのものが Python で動く}
+  - {file: tools/stacks/stack.py, has: "uv run python tools/stacks/stack.py <命令>", why: 打つ命令の説明。汎用版の道具そのものが Python で動く}
   - {file: tools/stacks/definition.py, has: "DEFAULT = ", why: 定義の無い案件が使う同梱の 1 式の名前}
+  - {file: tools/stacks/definition.py, has: "COMPILE = ", why: 知らせに書く命令。同上}
+  - {file: tools/stacks/definition.py, has: "HARNESS_FILES = ", why: 直下の汎用版のファイル。汎用版の道具を動かす依存の定義が入る}

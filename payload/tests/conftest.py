@@ -51,13 +51,19 @@ def pytest_collection_modifyitems(config, items):
 
 
 def pytest_terminal_summary(terminalreporter):
-    """外部結合を相手とつながずに飛ばした本数を、終わりの要約と CI の要約（GITHUB_STEP_SUMMARY）に出す。
+    """外部結合を相手とつながずに飛ばした本数と、相手の模擬で回した本数を、終わりの要約と CI の要約（GITHUB_STEP_SUMMARY）に出す。
     飛ばしは合格でない（相手とつなぐ日に回すまで、外部結合は済みでない）。"""
-    n = sum(1 for r in terminalreporter.stats.get("skipped", [])
-            if isinstance(r.longrepr, tuple) and EXTERNAL_SKIP_WHY in str(r.longrepr[-1]))
+    stats = terminalreporter.stats
+    n = sum(1 for r in stats.get("skipped", []) if isinstance(r.longrepr, tuple) and EXTERNAL_SKIP_WHY in str(r.longrepr[-1]))
+    if os.environ.get("EXTERNAL_IF_MODE") == "mock":   # 模擬で通った「passed」を、本物で済んだと読ませない
+        ok, ng = ({r.nodeid for k in keys for r in stats.get(k, []) if "tests/external/" in "/" + r.nodeid} for keys in (("passed",), ("failed", "error")))
+        n = len(ok | ng)
+        line = (f"外部結合 模擬の相手で回した {n} 本（合格 {len(ok - ng)} 本・不合格 {len(ng)} 本）。本物の相手では未実施のまま"
+                "（記録は ran に with: 模擬 で残す。本物の相手とは EXTERNAL_IF_MODE=partner で回す）")
+    else:
+        line = f"外部結合 未実施 {n} 本（相手の検証環境とつないでいない。飛ばしは合格に数えない。EXTERNAL_IF_MODE=partner で回す）"
     if not n:
         return
-    line = f"外部結合 未実施 {n} 本（相手の検証環境とつないでいない。飛ばしは合格に数えない。EXTERNAL_IF_MODE=partner で回す）"
     terminalreporter.write_sep("-", "外部結合")
     terminalreporter.write_line(line)
     summary = os.environ.get("GITHUB_STEP_SUMMARY")

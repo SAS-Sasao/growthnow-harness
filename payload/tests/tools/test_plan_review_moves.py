@@ -46,12 +46,16 @@ def rows_of(root, rid):
 
 def version(root, on, rid="2", origin="新しい作業", **notes):
     """今の計画で版を上げ、足した作業の元（origin。値か、行を受けて値を返す関数）と理由を書いて、双方の承認まで進める。返すのは 2 つの承認の終了の値。"""
+    ahead = {i: m["actual"] for i, m in enumerate(C.read(root, C.PLAN)["milestones"]) if str(m.get("actual") or "") > on}   # 写しを取る日には、まだ済んでいない区切り
+    edit(root, C.PLAN, lambda p: [p["milestones"][i].pop("actual") for i in ahead])
     assert PV.propose(root, trigger="変更", reason="別の件", today=D(on)) == 0
     C.origins(root, rid, origin)
     have = C.read(root, PV.FILE)["reviews"][-1]["notes"]
     have += [{"part": "日程", "item": x} for x in PV._stirred(PV.move_rows(root, rid)) if x not in {n["item"] for n in have}]      # 延びた作業の行は、元を書いた後に要ると分かる
     C.human(root, rid, contract_change="不要", alternatives=C.ALTERNATIVES, notes=[{**n, "why": notes.get("why", "")} for n in have])
-    return [PV.approve(root, rid, side, "人", on) for side in ("受託側", "発注元")]
+    got = [PV.approve(root, rid, side, "人", on) for side in ("受託側", "発注元")]
+    edit(root, C.PLAN, lambda p: [p["milestones"][i].update(actual=v) for i, v in ahead.items()])
+    return got
 
 
 # ---------------------------------------------------------------- 版を上げるとき

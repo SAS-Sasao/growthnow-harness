@@ -49,28 +49,26 @@ def test_条件の根拠に_どのフェーズへ何件足したかを書く(one
 
 # ---------------------------------------------------------------- 足した作業は、名前によらず紙に残る
 @pytest.mark.parametrize("name", ["棚卸の積み増し", "画面詳細設計書（棚卸・残り）", "画面詳細設計書（出庫）"])
-def test_足した作業は_名前によらず差に件数が出て_理由が無ければ承認できない(one, name, capsys):
+def test_足した作業は_名前によらず差に件数が出て_理由は書けば出るが求めない(one, name):
     rest(one, name, task="作成")
     rest(one, "別の物", "5", task="作成", end="2027-10-01")
-    capsys.readouterr()
-    assert version(one, "2027-06-04") == [1, 1]
-    assert "足した作業" in capsys.readouterr().out
+    assert PV.propose(one, trigger="変更", reason="残った", today=DAY) == 0
     assert rows_of(one, "2")["足した作業"] == ["—", "2 件", "設計 1 件・実装 1 件"]
-    assert any(c == "PV1" and "足した作業" in m for _, c, m in PV.check(one, DAY))
-    C.human(one, "2", notes=[{**n, "why": "棚卸の画面が残った"} for n in C.read(one, PV.FILE)["reviews"][-1]["notes"]])
+    assert not any(c == "PV1" and "足した作業" in m for _, c, m in PV.check(one, DAY))
+    C.origins(one, "2", "新しい作業")
+    C.human(one, "2", contract_change="不要", notes=[*C.read(one, PV.FILE)["reviews"][-1]["notes"], {"part": "日程", "item": "足した作業", "why": "棚卸の画面が残った"}])
     assert [PV.approve(one, "2", s, "人", "2027-06-04") for s in ("受託側", "発注元")] == [0, 0]
     assert rows_of(one, "2")["足した作業"] == ["—", "2 件", "設計 1 件・実装 1 件。棚卸の画面が残った"]      # 承認の後も残る
 
 
-def test_足した作業の理由が無ければ_写しを取り直した案も承認できない(one, capsys):
-    """案を起こした後に作業を足して写しを取り直すと、理由を書く行はまだ無い。"""
+def test_写しを取り直せば_後から動いた物の理由の行も置かれ_書くまで承認できない(one, capsys):
     assert version(one, "2027-06-04")[0] == 0
     C.human(one, "2", approved_vendor_by="", approved_vendor_on="", approved_client_by="", approved_client_on="", based_on="", copy_sha="", added_sha="")
-    rest(one, "棚卸の積み増し", task="作成")
+    edit(one, C.PLAN, lambda p: p["wbs"]["items"][2].update(end="2027-09-10"))
     assert PV.propose(one, rid="2", today=DAY) == 0
-    C.origins(one, "2", "新しい作業")
     capsys.readouterr()
-    assert PV.approve(one, "2", "受託側", "人", "2027-06-04") == 1 and "足した作業" in capsys.readouterr().out
+    assert PV.approve(one, "2", "受託側", "人", "2027-06-04") == 1 and "延びた作業" in capsys.readouterr().out
+    assert {"延びた作業", "フェーズの終わり（設計）"} <= {n["item"] for n in C.read(one, PV.FILE)["reviews"][-1]["notes"] if not n["why"]}
 
 
 # ---------------------------------------------------------------- 同じ作業の名前が、2 つのフェーズにある計画

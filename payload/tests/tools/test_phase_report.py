@@ -392,12 +392,16 @@ def test_レビューする成果物の無いフェーズの報告は_対象外�
 
 def test_同じ名前の区切りは_それぞれの予定と実績を出す(root):
     plan = C.read(root, C.PLAN)
-    plan["milestones"] += [{"name": "中間報告", "date": "2027-04-09", "actual": "2027-04-12"}, {"name": "中間報告", "date": "2027-05-14", "actual": "2027-05-14"}]
+    plan["milestones"] += [{"name": "中間報告", "date": "2027-04-09"}, {"name": "中間報告", "date": "2027-05-14"}]
     C.put(root, plan)
     PV.propose(root, trigger="範囲か体制の変化", reason="報告を足した", today=dt.date(2027, 3, 8))
     C.human(root, "2", contract_change="不要")
     for side in ("受託側", "発注元"):
         assert PV.approve(root, "2", side, "人", "2027-03-09") == 0
+    plan = C.read(root, C.PLAN)
+    for m, on in zip(plan["milestones"][-2:], ("2027-04-12", "2027-05-14")):
+        m["actual"] = on
+    C.put(root, plan)
     assert [(x["plan"], x["actual"], x["late"]) for x in report(root)["schedule"] if x["item"] == "中間報告"] == [("2027-04-09", "2027-04-12", 1), ("2027-05-14", "2027-05-14", 0)]
 
 

@@ -134,9 +134,8 @@ def test_弱くなった物は_理由が無ければ承認できず_書けば差
     plan(lambda p: p["milestones"].append({"name": "中間の確かめ", "date": "2027-10-22"})), line(delay_business_days=5, progress_ratio=.9),
     plan(lambda p: p["staffing"][0].update(count=20)), plan(lambda p: p["meetings"].append({"name": "朝会", "frequency": "毎日"})),
     lambda root: edit(root, C.RISKS, lambda r: r["items"][0].update(likelihood="高")),
-    lambda root: edit(root, C.RISKS, lambda r: r["items"][0].update(status="完了")),
     plan(lambda p: p["master_schedule"]["phases"][0].update(gate="req/v1")),
-], ids=["範囲を増やす", "前提を足す", "区切りを早める", "日付を早める", "区切りを足す", "線を厳しくする", "人を足す", "会議を足す", "リスクを高くする", "リスクが終わった", "ゲートを足す"])
+], ids=["範囲を増やす", "前提を足す", "区切りを早める", "日付を早める", "区切りを足す", "線を厳しくする", "人を足す", "会議を足す", "リスクを高くする", "ゲートを足す"])
 def test_弱くならない直しは_理由が無くても承認できる(one, change):
     change(one)
     propose(one)
@@ -253,7 +252,7 @@ def test_12_H2_済んでいない区切りは_どう直しても理由なしに�
 
 
 @pytest.mark.parametrize("how, change", {
-    "済みの日を先へ": lambda p: p["milestones"][1].update(date="2027-06-30"), "済みの名前": lambda p: p["milestones"][1].update(name="要件の確かめ"),
+    "済みの日を前へ": lambda p: p["milestones"][1].update(date="2027-05-21"), "済みの名前": lambda p: p["milestones"][1].update(name="要件の確かめ"),
     "まだの日を前へ": lambda p: p["milestones"][3].update(date="2027-10-22"), "過ぎた日を前へ": _stone(date="2027-08-20"),
 }.items())
 def test_済みの区切りの直しと_日を前へ動かす直しは_理由が無くても通る(one, how, change):
@@ -347,7 +346,7 @@ def test_済んでいない区切りの動かし方の総当たりで_理由な�
         edit(root, C.PLAN, lambda p: p["milestones"][i].update({"先へ": {"date": "2027-12-24"}, "前へ": {"date": "2027-05-07"}, "未定": {"date": "未定"}}.get(day, {})
                                                                | ({"name": "別の名前"} if name == "直す" else {}) | ({"actual": "2027-05-28"} if done == "済み" else {})))
         propose(root)
-        weak = done == "まだ" and (day in ("先へ", "未定") or name == "直す")
+        weak = day in ("先へ", "未定") or done == "まだ" and name == "直す"                    # 日を延ばす動きは、済んでいても理由が要る
         if approve(root) is weak:
             bad.append((day, name, done, when))
     assert bad == []

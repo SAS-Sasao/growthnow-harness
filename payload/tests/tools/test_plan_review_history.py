@@ -140,7 +140,7 @@ class World:
             self.add(to, self.name(), [r["u"]])
             self.leave(r)
         elif how == "束ねる":
-            other = next((x for x in self.rows if x is not r and x["was"] and not self.ended(x)), None)
+            other = next((x for x in self.rows if x is not r and x["u"] in self.old() and not self.ended(x)), None)
             if other:
                 self.add(to, name, [r["u"], other["u"]], at)
                 self.leave(r)
@@ -256,11 +256,11 @@ class World:
         return {"moved_phases": self.to if to is None else to, "renamed_steps": self.swaps if swaps is None else swaps}
 
     # ---- 正解
-    def passed(self, r):
-        out = r["was"] | r["named"]
+    def passed(self, r, own=True):
+        """元をたどった先の全部。無くなった行が通ったフェーズは、引き継いだ行がもう持っている（pass_on）。"""
+        out = r["was"] | r["named"] if own else set()
         for s in r["src"] if isinstance(r["src"], list) else []:
-            if self.every[s] in self.rows:
-                out = out | self.passed(self.every[s])
+            out = out | self.passed(self.every[s], self.every[s] in self.rows)
         return out
 
     def want(self, k):

@@ -256,6 +256,7 @@ def test_終わっていない手順を行から消すと_未確認になり_外
 @pytest.mark.parametrize("steps", [[("作る", True), ("レビュー", True)], [("作成", True), ("レビュー", True), ("確かめ", True)], []],
                          ids=["手順の名前を 1 つ直した", "手順を足した", "1 行にまとめた"])
 def test_手順を直しても足しても_全部終わっていれば満たす(ask, steps):   # noqa: F811
+    """名前を直した手順は、今の名前を記録に書く（日では引き当てない）。"""
     c = Case(ask)
     x = c.put("w-a", 1)
     _steps(x, ("作成", False), ("レビュー", False))
@@ -267,6 +268,9 @@ def test_手順を直しても足しても_全部終わっていれば満たす(
     else:
         x["steps"] = []
         finish(x)
+    if ("作る", True) in steps:
+        assert c.works(1)[0] == UNKNOWN
+        c.swaps("作成", "作る", "w-a")
     assert c.works(1) == DONE
 
 
@@ -472,7 +476,8 @@ def test_段と一緒に入った行は_入った先だけで見る_分けた後
     assert c.works(1) == DONE and a["status"] == "完了"
 
 
-def test_段と一緒に分けた行も_入った先だけで見て_ほかのフェーズへ送った分は全部の行き先に残る(ask):   # noqa: F811
+@pytest.mark.parametrize("away", [False, True], ids=["段と一緒に分けた", "分けた版でほかのフェーズへ送った"])
+def test_段と一緒に分けた行も_入った先だけで見て_ほかのフェーズへ送った分は全部の行き先に残る(ask, away):   # noqa: F811
     c = Case(ask)
     c.put("w-a", 1)
     c.version()
@@ -481,11 +486,12 @@ def test_段と一緒に分けた行も_入った先だけで見て_ほかのフ
     c.goes("p-2", ["p-a", "p-b"])
     c.put("w-1", 1, made="基本設計書", done=True)
     two = c.put("w-2", 1, made="詳細設計書")
-    two["phase"] = "9"
-    c.version(("w-1", ["w-a"]), ("w-2", ["w-a"]))
-    assert c.stops() == [] and c.all(4) == [DONE, DONE, LEFT, DONE]
-    two["phase"] = "3"
-    assert c.all(4) == [DONE, LEFT, LEFT, LEFT]
+    c.put("w-3", 1, made="詳細設計の記録", done=True)["phase"] = "9"
+    two["phase"] = "3" if away else "9"
+    c.version(("w-1", ["w-a"]), ("w-2", ["w-a"]), ("w-3", NEW))
+    assert c.stops() == [] and c.all(4) == ([DONE, LEFT, LEFT, LEFT] if away else [DONE, DONE, LEFT, DONE])
+    two["phase"] = "3"                                                        # 詳細設計に入った後に送れば、元の段は詳細設計だけ
+    assert c.works(1) == (LEFT if away else DONE) and c.works(2) == c.works(3) == LEFT
 
 
 @pytest.mark.parametrize("late", [False, True], ids=["同じ版で束ねる", "次の版で束ねる"])
@@ -511,7 +517,7 @@ def test_11_H1_b_c_束ねた段は_行き先で見る(ask, late, value):   # noq
     c.version()
     assert c.stops() and c.works(0)[0] == UNKNOWN
     c.goes("p-2", ["PH-1"])                                                   # 人は番号でも書ける
-    assert c.stops() == [] and c.all() == [LEFT, DONE, LEFT]
+    assert c.stops() == [] and c.all() == [LEFT, DONE, (UNMET, 2)]             # 結合テストには、もとから終わっていない行が 1 つある
 
 
 def test_行き先は_続けて無くなっても_今のフェーズまでたどり_使えない行き先は止める(sent):
@@ -545,7 +551,7 @@ def test_無くしたフェーズは_理由が要り_そこを通った終わっ
     for x in c.items:
         x["phase"] = "1" if x["phase"] == "2" else x["phase"]
     c.goes("p-2", "無くした")
-    c.version()
+    c.version(approved=False)
     assert any("理由" in x for x in c.stops())
     c.more["moved_phases"][0]["why"] = "設計を別の契約にした"
     assert any("終わっていない" in x for x in c.stops()) and c.works(0)[0] == UNKNOWN

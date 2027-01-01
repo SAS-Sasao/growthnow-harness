@@ -65,6 +65,7 @@ import refs as REFS
 import revisions as REV
 import subsystems as SUBSYS
 import tailor
+import wbs_uid
 import deliverable_paths as DP
 import doc_layout as DL
 import doc_style as ST
@@ -549,7 +550,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
                 if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, REVIEW_ANALYSIS, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリング・レビュー指摘の社内の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
-                    out[rel] = REV.gate_words(load(p)) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出す
+                    out[rel] = wbs_uid.hidden(REV.gate_words(load(p))) if p.name == "plan.yaml" else load(p)   # フェーズゲートの版は呼び名で出し、変わらない印は出さない
     return kickoff.attach(out)   # PJ 開始前の取り決めを PJ 計画の原本に添える（PJ 計画書のコミュニケーションの節。tools/kickoff.py）
 
 

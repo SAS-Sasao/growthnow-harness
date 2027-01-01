@@ -63,6 +63,14 @@ def doubles(plan: dict) -> list[str]:
     return [f"uid {u} が {'と、'.join(at)}で重なっている" for u, at in seen.items() if len(at) > 1]
 
 
+def hidden(plan: dict) -> dict:
+    """人が読む物を作るときの計画: 印を外した写し（原本の中身を項目の全部で出す文書があるため）。"""
+    if not isinstance(plan, dict):
+        return plan
+    return {k: ({**v, KINDS[x][1]: [{a: b for a, b in r.items() if a != "uid"} if isinstance(r, dict) else r for r in rows_of(plan, x)]}
+                if (x := next((c for c, (top, _) in KINDS.items() if top == k), "")) and rows_of(plan, x) else v) for k, v in plan.items()}
+
+
 def _draw() -> str:
     return secrets.token_hex(4)
 

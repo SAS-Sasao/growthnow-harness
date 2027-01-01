@@ -223,6 +223,45 @@ def test_案を起こした後に足した作業は_写しを取り直すまで�
     assert sorted(str(r["from"]) for r in C.read(twin, PV.FILE)["reviews"][-1]["added"]) == ["['PH-3']", NEW]
 
 
+def test_案を起こした後に足した先のフェーズを変えた作業は_元を書き直させる(tmp_path):
+    """前に書いた元は、前の送り先について確かめた値である。"""
+    root = both(tmp_path, more=True)
+    one_left(root, "送った物", "見直し", ["PH-3"])
+    edit(root, C.PLAN, lambda p: (p["wbs"]["items"][-1].update(phase="8"), p["wbs"]["items"][-1]["steps"][0].update(start="2027-12-01", end="2027-12-03")))
+    assert PV.propose(root, rid="2", today=AFTER) == 0
+    (x,) = C.read(root, PV.FILE)["reviews"][-1]["added"]
+    assert (x["phase"], x["from"]) == ("総合テスト", "") and "元が無い" in stops(root)[0]
+
+
+@pytest.mark.parametrize("ended, want", [(0, OK), (1, LEFT)])
+def test_名前も日も同じ_2_件は_出た順に_それぞれの元で見る(twin, ended, want):   # noqa: F811
+    """1 件目は設計の残り、2 件目は新しい作業。終わったのが 1 件目なら設計の残りは無く、2 件目なら残っている。"""
+    for _ in range(2):
+        send(twin, "同じ名前の物", task="見直し")
+    assert version(twin, "2027-11-01", why="足した", origin=lambda r: NEW if r["mark"].endswith("-2") else ["PH-3"]) == [0, 0]
+    edit(twin, C.PLAN, lambda p: p["wbs"]["items"][ended - 2]["steps"][0].update(status="完了", actual_start="2027-11-01", actual_end="2027-11-01"))
+    assert all_of(twin, "PH-3")["PH-3"] == want
+
+
+@pytest.mark.parametrize("gone", [False, True])
+def test_足した先のフェーズを_2_つに分けても_元の記録の無い物の前のフェーズを満たすと出さない(twin, gone):   # noqa: F811
+    """gone は、その後に、元の記録の無い物を計画から消した形。分けた前半の作業の条件は、分けたときの今までの扱い（確かめられない）のまま。"""
+    old_case(twin)
+    send(twin, "後半の別の物", task="見直し", phase="5", end="2027-11-05")
+    assert version(twin, "2027-11-01", "3", why="足した") == [0, 0]
+
+    def split(p):                                                                           # 実装を 2 つに分け、元の記録の無い物は後ろへ入れる
+        p["master_schedule"]["phases"][2].update(name="前半の実装")
+        phase_of(p, "PH-7", "後半の実装", "7", 3)
+        for it in p["wbs"]["items"][-2:]:
+            it["phase"] = "7"
+        if gone:
+            p["wbs"]["items"].pop(-2)
+    edit(twin, C.PLAN, split)
+    got = all_of(twin, "PH-3", "PH-5")
+    assert got["PH-3"] == UNSURE and got["PH-5"]["WBS"] != MET
+
+
 # ---------------------------------------------------------------- 書き忘れの知らせ（止めない・判定に使わない）
 @pytest.mark.parametrize("name, task, hit", [
     ("棚卸の残", "作成", True), ("棚卸（続き）", "作成", True), ("棚卸の持ち越し分", "作成", True), ("未了の確かめ", "作成", True), ("棚卸", "作成の残り", True),

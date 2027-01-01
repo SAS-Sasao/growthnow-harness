@@ -28,10 +28,8 @@ class World:
     def __init__(self, root, monkeypatch):
         self.root, self.commits, self.ids, self.tags, self.work, self.made = root, [], [], {}, {}, 0
         root.mkdir(parents=True, exist_ok=True)
-        real = impact.snapshot
         monkeypatch.setattr(impact, "git", self.git)
-        monkeypatch.setattr(impact, "snapshot", lambda r, ref: real(r, None) if ref is None else
-                            {k: v for k, v in self.commits[self.at(ref)].items() if impact._wanted(k)})
+        monkeypatch.setattr(impact, "snapshot", lambda r, ref: {k: v for k, v in (self.work if ref is None else self.commits[self.at(ref)]).items() if impact._wanted(k)})
 
     def put(self, files):
         """作業ツリーを files にする。"""
@@ -46,6 +44,9 @@ class World:
 
     def at(self, ref):
         ref = ref.replace("^{commit}", "").replace("refs/tags/", "")
+        if ref.endswith("~1"):
+            n = self.at(ref[:-2])
+            return n - 1 if n else None
         if ref in ("HEAD", "refs/remotes/origin/main", "origin/main"):
             return len(self.commits) - 1
         return self.tags[ref] if ref in self.tags else self.ids.index(ref) if ref in self.ids else None
@@ -86,8 +87,8 @@ class World:
             cut = a.index("--")
             paths = [x.removeprefix("./") for x in a[cut + 1:]]
             part = lambda n: {r: t for r, t in self.commits[n].items() if any(r == p or r.startswith(p.rstrip("/") + "/") for p in paths)} if n >= 0 else {}   # noqa: E731
-            tip = self.at(next(x for x in reversed(a[1:cut]) if not x.startswith("-")))
-            return done("".join(sha(n) + "\n" for n in range(tip, -1, -1) if part(n) != part(n - 1)))
+            start, _, tip = next(x for x in reversed(a[1:cut]) if not x.startswith("-")).rpartition("..")
+            return done("".join(sha(n) + "\n" for n in range(self.at(tip), self.at(start) if start else -1, -1) if part(n) != part(n - 1)))
         raise AssertionError(f"この世界に無い git の命令: {a}")
 
 
@@ -100,13 +101,13 @@ class Story:
         self.base = {"A": OLD, "K": OTHER, "B": SECOND, "N": "受注登録", "P": "同じ注文を 2 件にしない"}
         self.origin, self.src, self.fn = dict(self.base), dict(self.base), True
         self.crs, self.order, self.seen, self.entered, self.frozen = [], [], {}, set(), set()
-        self.made, self.version = 0, 1
+        self.made, self.version, self.first = 0, 1, {}      # first: 小さな直しの後の文 → 直す前の文（前の凍結から）
         self.commit()
         world.tags["spec/v1"] = 0
 
     def copy(self):
         new = copy.copy(self)
-        for k in ("cells", "base", "origin", "src", "crs", "order", "seen", "entered", "frozen"):
+        for k in ("cells", "base", "origin", "src", "crs", "order", "seen", "entered", "frozen", "first"):
             setattr(new, k, copy.copy(getattr(self, k)))
         return new
 
@@ -116,11 +117,11 @@ class Story:
         return TEXTS[self.made - 1]
 
     # ---- 正解
-    def effective(self):
-        """効く件（承認した順）。後の件から見て、効く件がやめた件を除く。凍結の後の小さな直しも、文を変えた物として並びに入る。"""
+    def effective(self, drop=()):
+        """効く件（承認した順）。後の件から見て、効く件がやめた件を除く。凍結の後の小さな直しも、文を変えた物として並びに入る。drop は、これからやめる件。"""
         alive = []
         for k in reversed(self.order):
-            if not any(k["id"] in o["withdraws"] for o in alive):
+            if k["id"] not in drop and not any(k["id"] in o["withdraws"] for o in alive):
                 alive.append(k)
         return alive[::-1]
 
@@ -142,7 +143,7 @@ class Story:
 
     def touched(self, cell):
         """凍結の後に効いた件が触ったか、期待する文とまだ違う升か（小さな直しをしてはいけない升）。"""
-        return any(cell in k["lines"] and k["id"] not in self.frozen for k in self.effective()) or self.src[cell] != self.want(cell)
+        return any(cell in k["lines"] and k["id"] and k["id"] not in self.frozen for k in self.effective()) or self.src[cell] != self.want(cell)
 
     def asked(self):
         """効く件のうち、原本を変える件（確かめの記録が要る）。"""
@@ -208,6 +209,7 @@ class Story:
     def edit(self, cell, text):
         """台帳に起こさない小さな直し。"""
         a, self.src = self.src[cell], {**self.src, cell: text}
+        self.first[text] = self.first.get(a, a)
         if any(cell in k["lines"] for k in self.effective()):
             self.order.append({"id": "", "lines": {cell: (a, text)}, "withdraws": set(), "fate": "直し"})
         else:
@@ -218,17 +220,27 @@ class Story:
         return [k for k in self.crs if k["fate"] in ("起票", "片方") and not any(k["id"] in o["withdraws"] for o in self.effective()) and any(
             not fn if c == "機能" else not self.inside(c, fn) or a and a not in (src[c], self.want(c)) for c, (a, _) in k["lines"].items())]
 
+    def moved(self, cell, src, fn):
+        """原本の上で、升の文が本当に変わるか。同じ欄で、消す文と足す文が同じなら、差し引き 0 で何も変わっていない。"""
+        if fn != self.fn and (cell == "機能" or self.cells[cell][0] == "FN-001"):
+            return True
+        if cell == "機能" or src[cell] == self.src[cell]:
+            return False
+        was, now = ({x[c] for c, at in self.cells.items() if at == self.cells[cell]} - {None} for x in (self.src, src))
+        return bool({src[cell], self.src[cell]} & (was ^ now))
+
     def merge(self, src, fn):
         """反映の変更が main に入った。文が変わった升に触る効く件は、反映した件になる。"""
-        for k in self.asked():
-            for cell in k["lines"]:
-                if fn != self.fn if cell == "機能" else src[cell] != self.src[cell] or fn != self.fn and self.cells[cell][0] == "FN-001":
-                    self.entered.add((k["id"], cell))
+        self.entered |= {(k["id"], cell) for k in self.asked() for cell in k["lines"] if self.moved(cell, src, fn)}
+        # 消す件は、差し引き 0 で残っていた前の文が、後の依頼で無くなったときに入る
+        rows = lambda x, at: {x[c] for c, y in self.cells.items() if y == at}   # noqa: E731
+        self.entered |= {(k["id"], c) for k in self.asked() for c, (a, b) in k["lines"].items()
+                         if b is None and c != "機能" and a in rows(self.src, self.cells[c]) - rows(src, self.cells[c])}
         self.src, self.fn = dict(src), fn
         self.commit()
 
     def freeze(self):
-        self.version += 1
+        self.version, self.first = self.version + 1, {}
         self.w.tags[f"spec/v{self.version}"] = len(self.w.commits) - 1
         self.frozen |= {k["id"] for k in self.order}
 

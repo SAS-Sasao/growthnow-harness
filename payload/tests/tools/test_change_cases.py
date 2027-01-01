@@ -3,10 +3,11 @@ import subprocess
 
 import change_file as CF
 import change_log as CL
+import change_record as REC
 import impact
 import pytest
 from anchor_case import FR, freeze, git
-from change_case import BODY, OLD, approved, case, commit, dump, file_of, read, second, sign, to_main
+from change_case import BODY, LEDGER, OLD, approved, case, commit, dump, file_of, read, second, sign, to_main
 from test_change_file import codes
 
 B, C, D = "限度を超える受注は課長が見てから確定する", "出荷の指示は毎日 17 時に締める", "返品は七日のうちに受け付ける"
@@ -43,6 +44,17 @@ def record(root, cid):
 def reject(root, cid="CR-001"):
     sign(root, "発注元", "発注元の PM", "2027-01-09", cid=cid, verdict="却下")
     commit(root, "却下", main=True)
+
+
+def by_hand(root, *cids):
+    """承認の道具を通さずに、台帳へ承認を書いて main に入れる。"""
+    doc = read(root, LEDGER)
+    for row in doc["items"]:
+        if row["id"] in cids:
+            row.update(approved_vendor_by="a", approved_vendor_on="2027-01-08", approved_client_by="b", approved_client_on="2027-01-09",
+                       approved_file=REC.fingerprint(read(root, file_of(row["id"])), row))
+    dump(root, LEDGER, doc)
+    commit(root, "手で書いた承認", main=True)
 
 
 def stops(root, release=None):
@@ -218,18 +230,31 @@ def test_確かめの記録は_効く件が全部入ってから残せる(tmp_pa
     assert passes(root)
 
 
-def test_承認の前に入れた文は_承認が入っても反映とみなさず_入れ直せば通る(tmp_path):
+def test_承認の前に入れた文は_承認と確かめの記録がそろうまで通らない(tmp_path):
+    """起票の後に入った文は、承認が main に入れば反映した文とみなす（承認と原本の直しが 1 つの依頼で入ると、どちらが先かは履歴に残らない）。"""
     root = first(tmp_path, rule(OLD, B))
     move(root, OLD, B, main=False)
     assert stops(root) == [("CH11", "CR-001")]
     to_main(root)                                        # 止めたのに main に入った
+    with pytest.raises(ValueError, match="承認"):
+        CF.reviewed(root, "CR-001", "設計の担当")
     approved(root)
     assert stops(root) == [] and stops(root, "spec") == [("CH12", "CR-001")]
-    with pytest.raises(ValueError, match="承認の後"):
-        CF.reviewed(root, "CR-001", "設計の担当")
-    move(root, B, OLD)
-    move(root, OLD, B)
     record(root, "CR-001")
+    assert passes(root)
+
+
+def test_起票の前からあった文を足す件は_入れ直すまで反映とみなさない(tmp_path):
+    root = first(tmp_path, rule(None, C, "FN-005"))
+    raise_(root, "CR-002", rule(None, OLD))              # もう原本にある文を足す件（起票の検査は止めるが、main に入った）
+    assert ("CH10", "CR-002") in [(c, m.split(":")[0]) for _, c, _, m in CF.check(root)]
+    by_hand(root, "CR-002")
+    with pytest.raises(ValueError, match="起票の後"):
+        CF.reviewed(root, "CR-002", "設計の担当")
+    assert ("CH12", "CR-002") in stops(root, "spec")
+    move(root, OLD, None)
+    move(root, None, OLD)
+    record(root, "CR-002")
     assert passes(root)
 
 
@@ -239,7 +264,7 @@ def test_打ち消し合う_2_件は_1_つずつ入れるまで反映とみな�
     raise_(root, "CR-002", rule(None, OLD))
     approved(root, cid="CR-002")
     for cid in ("CR-001", "CR-002"):
-        with pytest.raises(ValueError, match="承認の後"):
+        with pytest.raises(ValueError, match="起票の後"):
             CF.reviewed(root, cid, "設計の担当")
     move(root, OLD, None)
     move(root, None, OLD)
@@ -254,13 +279,28 @@ def test_履歴が足りない写しでは_分からないと言って止める(
     raise_(root, "CR-002", rule(B, C))
     approved(root, cid="CR-002")
     move(root, OLD, C)
-    git(root, "branch", "-f", "main", "HEAD")
     shallow = tmp_path / "s"
     subprocess.run(["git", "clone", "-q", "--depth", "1", f"file://{root}", str(shallow)], check=True, capture_output=True)
     said = [m for lv, c, _, m in CF.check(shallow, "spec") if lv == "error"]
     assert said and any("分からない" in m and "履歴" in m for m in said)
     with pytest.raises(ValueError, match="分からない"):
         CF.reviewed(shallow, "CR-001", "設計の担当")
+
+
+def test_同じ文を続けて直す_2_件の承認が同時に入れば_分からないと言って止め_やめる件で解ける(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    raise_(root, "CR-002", rule(B, C))
+    by_hand(root, "CR-001", "CR-002")
+    move(root, OLD, C)
+    assert any("分からない" in m and "同じ commit" in m for lv, c, _, m in CF.check(root, "spec") if lv == "error")
+    with pytest.raises(ValueError, match="分からない"):
+        CF.reviewed(root, "CR-001", "設計の担当")
+    raise_(root, "CR-003", withdraws=["CR-002"])
+    approved(root, cid="CR-003")
+    assert stops(root, "spec") and not any("分からない" in m for *_, m in CF.check(root, "spec"))
+    move(root, C, B)
+    record(root, "CR-001")
+    assert passes(root)
 
 
 def test_main_で増えた効く件を知らない古い枝では_凍結しない(tmp_path):
@@ -305,7 +345,7 @@ def test_凍結の後の小さな直しは_その後の件の始まりの文に�
     move(root, B, B + "。", main=False)
     assert stops(root) == []
     to_main(root)
-    assert passes(root)
+    assert stops(root) == [] and stops(root, "spec") == [] and CF.unreflected(root)[1] == []
     raise_(root, "CR-002", rule(B + "。", D))
     approved(root, cid="CR-002")
     done(root, "CR-002", B + "。", D)

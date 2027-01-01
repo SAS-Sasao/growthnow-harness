@@ -3,7 +3,8 @@
 操作を長さ 3 まで全部並べ、操作ごとに「すぐ反映する・後で反映する」を分ける。どの段でも、次の 2 つが 0 件であることを見る。
   （ア）違うのに通る    （イ）正しいのに止まる
 見る所は、起票の依頼・承認の後の関係の無い依頼・反映の依頼・確かめの記録・設計の凍結・フェーズの締め。
-ふつうは長さ 2 までの全部と、長さ 3 の一部を回す。環境変数 CHANGE_REPLAY=all なら、長さ 3 を省かずに回す。
+ふつうは、長さ 2 までの全部の並びで正しい道を、3 本に 1 本で間違った依頼も回し、長さ 3 は一部だけを回す（20 秒の内）。
+環境変数 CHANGE_REPLAY=all なら、長さ 3 も間違った依頼も省かずに回す。CHANGE_REPLAY=2/8 なら、長さ 3 を 8 つに分けた 2 つめを省かずに回す。
 """
 import collections
 import os
@@ -13,8 +14,10 @@ import pytest
 from change_world import SECOND, WRONG, Story, World, errors, reviewed
 
 NUMBERS = (5, 2, 7, 1, 6, 3, 9, 4, 8)      # 番号の順と、承認の順を違える
-ALL = os.environ.get("CHANGE_REPLAY") == "all"
-EVERY = 1 if ALL else 23                    # 長さ 3 は、何本に 1 本を回すか
+MODE = os.environ.get("CHANGE_REPLAY", "")
+PART, PARTS = map(int, MODE.split("/")) if "/" in MODE else (1, 1)
+EVERY = 1 if MODE else 97                   # 長さ 3 は、何本に 1 本を回すか
+WRONG_EVERY = 1 if MODE else 3              # 間違った依頼は、何本に 1 本で試すか
 
 
 # ---------------------------------------------------------------- 操作（起こす件の並びを返す。できない所では None）
@@ -25,7 +28,7 @@ def last(s, cell=None):
 
 def after_dropping(s, drop, cell):
     """drop をやめた後の、升の期待する文。"""
-    hit = [k["lines"][cell][1] for k in s.effective() if cell in k["lines"] and k["id"] not in drop]
+    hit = [k["lines"][cell][1] for k in s.effective(drop) if cell in k["lines"]]
     return hit[-1] if hit else s.base[cell]
 
 
@@ -56,7 +59,7 @@ def add(s, fate="承認", text=None):
 def restore(s):
     """元の文へ戻す。前の件の番号を全部書く。まだ反映していなければ、やめると書くだけ。"""
     drop = [k["id"] for k in s.asked() if s.focus in k["lines"]]
-    now, to = s.want(s.focus), s.origin[s.focus]
+    now, to = s.want(s.focus), s.base[s.focus]
     if not s.fn or not drop or now == to:
         return None
     return [dict(lines={s.focus: (now, to)} if s.src[s.focus] == now else {}, withdraws=drop)]
@@ -93,7 +96,7 @@ def remove_function(s):
 
 
 def rename(s):
-    return s.fn and [dict(lines=change(s, "N", f"受注の登録 {len(s.crs)}"))]
+    return s.fn and s.target()[1] and [dict(lines=change(s, "N", f"受注の登録 {len(s.crs)}"))]
 
 
 def two_lines(s):
@@ -106,8 +109,8 @@ def two_changes(s):
 
 
 def small(s):
-    """台帳に起こさない、字句の小さな直し。"""
-    if s.fn and s.src[s.focus] and not s.touched(s.focus):
+    """台帳に起こさない、字句の小さな直し。守る原則の文は、小さな直しでも人の承認が要るので、ここでは直さない。"""
+    if s.fn and s.focus != "P" and s.src[s.focus] and not s.touched(s.focus):
         s.edit(s.focus, s.src[s.focus] + "。")
         return []
     return None
@@ -135,6 +138,7 @@ QUIET = ("却下", "起票", "片方", "小さな", "ほかの", "凍結")      
 class Walk:
     def __init__(self, world):
         self.w, self.missed, self.stopped, self.count, self.path = world, collections.defaultdict(list), collections.defaultdict(list), collections.Counter(), ()
+        self.turn = 0
 
     def ask(self, stage, ok, passed, why=""):
         self.count[stage] += 1
@@ -165,7 +169,8 @@ class Walk:
 
     def wrong(self, s):
         """決まりに合わない依頼と、合う小さな直しの依頼。"""
-        if not s.fn:
+        self.turn += 1
+        if not s.fn or self.turn % WRONG_EVERY:
             return
         want, there = s.target()
         waiting = {a for k in s.crs if k["fate"] in ("起票", "片方") for a, _ in k["lines"].values()}
@@ -176,14 +181,16 @@ class Walk:
             now = s.src[cell]
             if now is None or list(s.src.values()).count(now) > 1:
                 continue
-            bad = s.touched(cell) or not there
+            bad = s.touched(cell)
+            # まだ反映していない効く件の、後の文（None は消す）。その件を先に反映する依頼なので、間違いに数えない
+            due = {b for k in s.effective() if k["id"] for c, (_, b) in k["lines"].items() if s.cells.get(c) == s.cells[cell] and (k["id"], c) not in s.entered}
             if bad or now not in waiting and cell != "P":
                 trials.append(("別の文にする", bad, {cell: WRONG}))
-            if want[cell] is not None and there and (bad or now not in waiting and cell != "P"):
-                out = bad or any(k["lines"].get(cell, ("", ""))[1] is None and k["lines"].get(cell, ("",))[0] == now for k in dead)
+            if want[cell] is not None and there and not (bad and None in due) and (bad or now not in waiting and cell != "P"):
+                out = bad or any(k["lines"].get(cell, ("", ""))[1] is None and (k["fate"] == "承認" or k["lines"][cell][0] in (now, s.first.get(now))) for k in dead)
                 trials.append(("文を消す", out, {cell: None}))
             top = next((k for k in reversed(s.effective()) if cell in k["lines"]), None)
-            if top and top["id"] and now == want[cell] and top["lines"][cell][0] not in (None, now, *want.values()):
+            if top and top["id"] and now == want[cell] and top["lines"][cell][0] not in (None, now, *want.values(), *due):
                 trials.append(("承認なしに前の文へ戻す", True, {cell: top["lines"][cell][0]}))
         for k in dead:
             for cell, (a, b) in k["lines"].items():
@@ -191,11 +198,12 @@ class Walk:
                     trials.append((f"効かない件を入れる（{k['fate']}）", True, {cell: b}))
         for name, bad, moved in trials:
             src = {**s.src, **moved}
+            if s.files(src) == s.files():        # 同じ文が別の所から入っていて、原本は何も変わらない
+                continue
             self.pr(s, f"反映の依頼 {name}", not bad, src)
-            if bad:
-                got = errors(self.w, "spec", f"spec/v{s.version + 1}")
-                self.ask("違う原本の凍結", False, not got, moved)
-        pair = next((k for k in s.effective() if len(k["lines"]) == 2 and all(s.src[c] == a != b for c, (a, b) in k["lines"].items() if want[c] == b)), None)
+            got = errors(self.w, "spec", f"spec/v{s.version + 1}")
+            self.ask("違う原本の凍結" if bad else "小さな直しの後の凍結", not bad and s.clear(), not got, (moved, got))
+        pair = next((k for k in s.effective() if len(k["lines"]) == 2 and all(s.src[c] == a != b == want[c] for c, (a, b) in k["lines"].items())), None)
         if pair and there:
             for cell in pair["lines"]:
                 self.pr(s, "反映の依頼 2 行のうち 1 行だけ", True, {**s.src, cell: want[cell]})
@@ -268,13 +276,13 @@ def told(found):
     return "\n".join(f"{stage}: {len(rows)} 件\n" + "\n".join(f"    {p} → {why}" for p, why in sorted(rows, key=lambda r: len(r[0]))[:4]) for stage, rows in sorted(found.items()))
 
 
-def walk(tmp_path, monkeypatch, focus, part=0, parts=1):
+def walk(tmp_path, monkeypatch, focus):
     w = World(tmp_path / "p", monkeypatch)
     got, n = Walk(w), [0]
 
     def pick(_):
         n[0] += 1
-        return n[0] % (EVERY * parts) == part * EVERY % (EVERY * parts)
+        return n[0] % EVERY == 0 and n[0] // EVERY % PARTS == PART % PARTS
     got.run(Story(w, NUMBERS, focus), 3 if focus == "A" else 2, pick)
     return got
 

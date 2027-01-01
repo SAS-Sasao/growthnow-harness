@@ -38,7 +38,7 @@ items:
   contract_change: ''   # 要 / 不要（契約の条件〈納期・委託料・条項〉に影響するか）
   contract_signed_on: ''   # 変更契約の締結日（要のとき）
   target_version: ''   # 入れる版（例: spec/v3。空なら次の版）。これより前の版の凍結は、反映を待たない。Excel には出さない
-  fixed_version: ''   # 反映した版（承認した変更だけ。例: spec/v3）
+  fixed_version: ''   # 反映した版（承認した変更だけ。例: spec/v3。Excel には「設計の第 3 版」と出る）
   approved_file: ''   # 承認した中身の指紋（中身のファイルと、台帳の件名・理由・版・日程・費用・品質・契約の扱い・影響する要件）
   approved_commit: ''   # 承認した時点の commit。承認の後、影響する所はこの版の原本から出す
   approved_vendor_login: ''   # 受託側の承認の workflow を起動した人の GitHub の名前

@@ -28,6 +28,7 @@ components:
     roots: [src/web]
     files:
       source: ["src/web/**/*.{ts,tsx,js,jsx,css,html,json,svg,png,jpg,jpeg,gif,webp,ico,woff,woff2}"]
+      test: ["src/web/**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}", "src/web/**/__tests__/**", "src/web/**/*.snap", "!src/web/{dist,coverage}/**", "!src/web/**/node_modules/**"]   # 画面の単体の試験（tools/test_lock.py の WEB_TESTS と同じ）
       depends: ["src/web/**/{pyproject.toml,uv.lock,package.json,package-lock.json}"]
       other: [{glob: "src/web/**/.gitkeep", reason: 空のフォルダを残すための目印}]
     env:
@@ -37,6 +38,6 @@ components:
     absent:
       setup: 依存は今の手順（npm ci）で入れる
       build: 今の CI の段が型の確かめと組み立てをする
-      test: 画面の単体の試験は、裏側の部品の試験（tests/unit）から動かす
+      test: 画面の単体の試験は、今の道具（tools/web_tests.py）が npm test で走らせ、裏側の部品の試験（tests/unit）からも動かす
       lint: 今の CI の段が見る
       start: 今の compose.yaml が起こす

@@ -265,7 +265,7 @@ PR では、ほかに 2 つが回る。
 
 - 道具の試験（`tools`。全部のときは 6 組に分かれる）
 - 案件のテスト（`app`）。PostgreSQL 17 を立て、`db/schema.sql` を流す
-- 画面のプログラムの型の確かめと組み立て（`web`。Node 24）。`src/web/package.json` の `typecheck` と `build`、`src/web/package-lock.json` が要る。画面の無い案件では、何もせずに合格する
+- 画面のプログラムの型の確かめと組み立て（`web`。Node 24）と、画面の単体の試験（`tools/web_tests.py`。`npm test` が通り、全部の試験のファイルが走って通ったと道具の記録にあるときだけ合格する。試験を絞る指定と、`;`・`|` など前の失敗を隠すつなぎ方は不合格になる）。`src/web/package.json` の `typecheck` と `build`（試験があれば `test` も）、`src/web/package-lock.json` が要る。画面の無い案件では、何もせずに合格する。画面の単体の試験が 1 本も無いときは「まだ無い」と出す
 - まとめ（`test`）。組ごとの結果・時間・時間切れは、実行の頁の要約に出る
 
 | 困ったとき | すること |
@@ -354,7 +354,7 @@ hooks は、Claude Code が決まった時に自動で動かす小さな確か�
 | `check_fresh` | `SessionStart` | 手元の main が遅れていたら知らせる | ○ | ○ |
 | `prompt_guard` | `UserPromptSubmit` | 貼り付けた文に、メールアドレス・電話番号らしい文字があれば知らせる | ○ | ○ |
 | `guard_write` | `PreToolUse` | **止める**: 担当ごとに決めた場所の外への書き込み。確定したテストなど、合格の条件の書き換え | ○ | ○ |
-| `guard_bash` | `PreToolUse` | **止める**: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除 | ○ | ○ |
+| `guard_bash` | `PreToolUse` | **止める**: force push・main への push・承認のタグ・秘密情報の読み出し・動く環境への反映と削除。人がいない間は、走らせてよい物の表に無いコマンドも | ○ | ○ |
 | `guard_mcp` | `PreToolUse` | **止める**: 人がいない間に、外のサービスへ送る MCP の道具 | ○ | — |
 | `post_edit` | `PostToolUse` | 書いた YAML・Gherkin が読めるかを確かめて知らせる | ○ | — |
 | `mask_mcp` | `PostToolUse` | MCP で読んだ文の個人の情報を、AI に渡す前に伏せる | ○ | ○ |

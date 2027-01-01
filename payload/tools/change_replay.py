@@ -34,6 +34,7 @@ import impact  # noqa: E402
 NEW = "新規"            # 番号がまだ無い機能の at
 FR_NAME = "functional-requirements.yaml"
 s = CL._s
+KEPT = 1000             # 残す項目の行の番号の始まり（変更の行の番号と重ねない）
 LOST = -1               # 承認した文が、どの層の文としても原本に無い
 
 
@@ -124,14 +125,24 @@ class Item:
         return {x.text for x in self.layers if x.text}
 
 
+def keeps_of(doc) -> list[tuple[str, str, list[str], str]]:
+    """残すと決めた値 [(残す先の番号, 値, マスタの名前, 残す先の項目の名前)]。項目の名前（into）が、値（keep）と同じ数だけ無ければ、名前は空。"""
+    out = []
+    for m in _dicts(doc.get("master_values")) if isinstance(doc, dict) else []:
+        values, into = [s(x) for x in _list(m.get("keep"))], [_flat(x) for x in _list(m.get("into"))]
+        out += [(s(m.get("at")), v, [x for x in s(m.get("fk")).split("・") if x], n) for v, n in zip(values, into if len(into) == len(values) else [""] * len(values))]
+    return out
+
+
 def rows_of(doc) -> dict[int, dict]:
-    """変更の行 {変更の番号: 行}。新しい機能は、名前を足す行も 1 つ持つとみて、その機能の初めの行の番号に負の符号を付けて入れる。"""
+    """変更の行 {変更の番号: 行}。残す項目は、残す先のデータに項目を足す行とみて、KEPT からの番号で入れる（名前の無い物は除く）。新しい機能は、名前を足す行も 1 つ持つとみて、その機能の初めの行の番号に負の符号を付けて入れる。"""
     rows = dict(enumerate(_dicts(doc.get("changes")) if isinstance(doc, dict) else [], 1))
     first: dict[str, int] = {}
     for i, c in rows.items():
         if s(c.get("at")) == NEW and s(c.get("name")):
             first.setdefault(s(c.get("name")), i)
-    return {-i: {"at": NEW, "name": n, "field": "name", "after": n} for n, i in first.items()} | rows
+    return {-i: {"at": NEW, "name": n, "field": "name", "after": n} for n, i in first.items()} | rows | {
+        KEPT + n: {"at": at, "field": "attributes", "after": name, "value": v} for n, (at, v, _, name) in enumerate(keeps_of(doc), 1) if name}
 
 
 def lines_of(doc) -> list[tuple[int, dict, str, str | None]]:
@@ -222,8 +233,9 @@ class Replay:
         return {t for it in self.slots.get(key, ()) for live in lives if (t := it.layers[it.top(live)].text)}
 
     def removes(self, rid: str) -> bool:
-        """機能ごと無いのが正しいか（効いている件が機能ごと消すか、機能を作る件をやめた）。"""
-        return any(it.layers[it.top(self.live)].text is None for it in self.slots.get((rid, "name"), ()))
+        """機能ごと無いのが正しいか（効いている件が機能ごと消すか、機能を作る件を全部やめた）。"""
+        tops = [it.layers[it.top(self.live)] for it in self.slots.get((rid, "name"), ())]
+        return any(x.text is None and x.cid for x in tops) or bool(tops) and all(x.text is None for x in tops)
 
 
 def new_names(doc) -> list[str]:
@@ -380,7 +392,9 @@ class View:
             return i
         if it.layers[top].line < 0 and it.layers[top].cid in self.seen:
             return top
-        return max((n for n, x in enumerate(it.layers) if x.text), default=i) if it.layers[top].text is None else i
+        if it.layers[top].text is not None or not it.layers[0].text and not any(x.cid in self.seen for x in it.layers):
+            return i                         # 作る前にやめた件の番号を使う、別の機能は、この件の物ではない
+        return max(n for n, x in enumerate(it.layers) if x.text)
 
     def fits(self, it: Item) -> bool:
         """今の原本が、期待する文のとおりか。"""
@@ -472,7 +486,7 @@ class View:
         text = lambda it, i: None if i == LOST else it.layers[i].text   # noqa: E731
         wait = [it for it in items if not (st := self.states[it]).settled and text(it, st.main) != text(it, st.want)
                 and (st.main != LOST or any(x.cid in self.replay.live for x in it.layers))]
-        if not wait:
+        if not wait or key[1] == "attributes":          # データの項目は、設計でほかの項目も一緒に足す
             return None
         then = next((src for src in (self.main, self.base) if key[0] in src.recs), None)      # 機能ごと戻す依頼は、消す前の出発点と比べる
         made = any(key[0] in ids.values() for ids in self.replay.ids.values())      # 新しい機能は、何も無い所から作る
@@ -488,11 +502,12 @@ class View:
     # ---- 効かない件の文が、先に入っていないか
     def unasked(self, cid: str, doc) -> list[tuple[int, str, bool]]:
         """効かない件（承認の前・却下・やめた）の変更が、原本に入っている所 [(変更の番号, 種類, この枝が入れたか)]。
-        種類は「入った」・「同じ直し」（効いている件が、同じ文を入れた）・「前からある」（出発点より前からある文を足そうとしている）。"""
+        種類は「入った」・「同じ直し」（効いている件が、同じ文を入れた）・「前からある」（起票の前からある文を足そうとしている）。"""
         out, live = [], self.replay.live
         for i, c, a, b in lines_of(doc):
             key = self.replay.key(cid, c)
             now, main, base = ([_flat(x) for x in src.at(*key)] for src in (self.now, self.main, self.base))
+            then = lambda: [_flat(x) for x in self.before(cid, sorted(self.main.recs.get(key[0], {}) | self.base.recs.get(key[0], {}))).at(*key)]   # noqa: B023,E731
             ours = [it for it in self.replay.slots.get(key, ()) if any(x.cid in live for x in it.layers)]
             # これから直す文か消す文。やめた件だけの Item も、期待する文が無ければ、消すのが正しい
             waits = [it for it in self.replay.slots.get(key, ()) if not self.states[it].settled and (it in ours or not it.layers[self.states[it].want].text)]
@@ -506,10 +521,10 @@ class View:
                 elif b not in main:
                     out.append((i, "入った", True))
                 elif cid not in self.replay.docs:          # やめた件の文が残っている所は、gaps が言う
-                    out.append((i, "前からある" if b in base else "入った", False))
+                    out.append((i, "前からある" if b in then() else "入った", False))
             elif a not in now and not self._gone(key[0]) and a in main + base and not any(a in it.texts() for it in waits):
                 new = self._fewer(key, main, now)
-                if new or cid not in self.replay.docs and a in base and self._fewer(key, base, now, self.sealed):
+                if new or cid not in self.replay.docs and a in base and self._fewer(key, base, now, self.sealed) and a in then():
                     out.append((i, "入った", new))
         return out
 
@@ -533,9 +548,9 @@ class View:
         return first or (None if self.shallow else raised[-1])
 
     def before(self, cid: str, rels) -> Source:
-        """起票する前の原本（履歴から決まらなければ、出発点の原本）。"""
+        """起票する前の原本。起票がまだ main に無ければ main、履歴から決まらなければ出発点の原本。"""
         ref = self._raised(cid)
-        return Source(self.root, ref, rels) if ref else self.base
+        return Source(self.root, ref, rels) if ref else self.main if ref == "" else self.base
 
     def faded(self) -> list[tuple[str, int, str, list[str]]]:
         """前の凍結の版にあった、承認した文が、今の原本に無い所 [(番号, 変更の番号, その文, 欄に新しく入った文)]。字句の直しかどうかは、見る側が決める。"""
@@ -544,7 +559,7 @@ class View:
             now, base = ([_flat(x) for x in src.at(*key)] for src in (self.now, self.base))
             for it in items if not self._gone(key[0]) else ():
                 st, top = self.states[it], it.layers[self.states[it].want]
-                if st.settled and st.now == LOST and top.cid in self.replay.live and top.line > 0 and top.text in base:
+                if st.settled and (st.now == LOST or not it.layers[st.now].text) and top.text not in now and top.cid in self.replay.live and top.line > 0 and top.text in base:
                     out.append((top.cid, top.line, top.text, [x for x in now if x not in base]))
         return out
 
@@ -562,7 +577,14 @@ class View:
         if first:
             trees = [Source(self.root, x, rels) for x in [first, *reversed(self._log(f"{first}..{self.fork}", *rels))]]
         trees.append(self.now)
-        return [i for i, c in lines if not self._moved(cid, i, self.replay.key(cid, c), trees)]
+        return [i for i, c in lines if not self._moved(cid, i, self.replay.key(cid, c), trees) and not self._taken_over(cid, i)]
+
+    def _taken_over(self, cid: str, line: int) -> bool:
+        """この件がやめた件と同じ文を足し、その文が、やめた件の起票の後に入っていたか（やめて起こし直す件。入れ直さなくてよい）。"""
+        it = self.replay.where[cid, line]
+        at, stop = self.replay_layer(it, cid, line), set(map(s, _list(self.replay.docs[cid].get("withdraws"))))
+        return any(x.cid in stop and x.text and x.text == it.layers[at].text and x.line not in (self.entered(x.cid) or [])
+                   and self.entered(x.cid) is not None for x in it.layers[1:at])
 
     def _moved(self, cid: str, line: int, key: tuple[str, str], trees: list[Source]) -> bool:
         it = self.replay.where[cid, line]

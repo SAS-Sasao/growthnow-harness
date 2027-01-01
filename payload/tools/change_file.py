@@ -46,7 +46,7 @@ import id_shapes  # noqa: E402
 import impact  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 from change_record import FOLDER, SIDES, files, path_of  # noqa: E402,F401
-from change_replay import FR_NAME, NEW, Gap, Source, View, _dicts, _flat, _list, lines_of, new_names, number_of, numbers, rows_of, texts  # noqa: E402,F401
+from change_replay import FR_NAME, KEPT, NEW, Gap, Source, View, _dicts, _flat, _list, keeps_of, lines_of, new_names, number_of, numbers, rows_of, texts  # noqa: E402,F401
 from intake import set_fields  # noqa: E402
 
 KEYS = ("id", "base", "changes", "master_values", "principles", "acceptance", "questions", "unchanged", "withdraws")
@@ -57,7 +57,7 @@ KINDS = (("SC", "画面"), ("RP", "帳票"), ("IF", "外部との連携"), ("BT"
 DOCS = {kind: id_shapes.KIND_DOCS[k][-1:] for k, kind in KINDS} | {"データ": ("DOC-D17",)}   # 影響する所の種類 → 一覧が載る設計の成果物
 NOTES = {
     "changes": "前と後。at = 番号（新しい機能は「新規」と name）、field = 欄、before = 前の文の写し（足すときは書かない）、after = 後の文（消すときは書かない）",
-    "master_values": "残す値と、今のマスタから出す値（あるときだけ）。{at: 残す先のデータ, fk: マスタの名前, keep か live: [項目], when: 時点, reason: 理由}",
+    "master_values": "残す値と、今のマスタから出す値（あるときだけ）。{at: 残す先のデータ, fk: マスタの名前, keep か live: [項目], into: [残す先の項目の名前。keep と同じ順に 1 つずつ。まだ無い名前にする], when: 時点, reason: 理由}",
     "principles": "守る原則との関わり。{at: 機能, number: 原則の番号, effect: 守る・変える・足す・やめる, how: 守り方}",
     "acceptance": "受け入れの条件。{for: [機能], given: 前提, when: すること, then: 確かめる結果}",
     "questions": "決めてほしいこと。{ask: 決めること, propose: 開発側の案, stops: これで決まるもの, answer: 決まったこと（承認の前に全部書く）}",
@@ -173,12 +173,34 @@ def _target_errors(doc: dict, src: Source, view: View | None = None) -> list[str
         for v in map(s, _list(m.get("keep")) + _list(m.get("live"))):
             if have and not any(v in attrs or v.startswith(f"{n}の") and v[len(n) + 1:] in attrs for n, attrs in have.items()):
                 out.append(f"{head}の項目「{v}」が「{'・'.join(have)}」に無い")
+    out += _nameless(doc, src)
+    out += [f"{x}の後の文が、同じ欄の同じ文になる。原本に同じ文は 1 つしか残らず、片方が反映にならない。{'残す先の項目の名前（into）を分ける' if kept else '片方を「消す」変更にするか、文を分ける'}"
+            for x, kept in _twins(doc, src)]
     out += _principle_errors(doc, src, view)
     for i, a in enumerate(_dicts(doc.get("acceptance")), 1):
         out += [f"条件 {i} が指す {s(x)} が原本に無い" for x in _list(a.get("for")) if not there(x)]
     for u in _dicts(doc.get("unchanged")):
         out += [f"変えない所が指す {s(x)} が原本に無い" for x in _list(u.get("at")) if not there(x)]
     return out
+
+
+def _nameless(doc: dict, src: Source) -> list[str]:
+    """残す先の項目の名前（into）が無い、残す項目。候補の名前も言う。"""
+    out = []
+    for at, v, masters, name in keeps_of(doc):
+        if not name:
+            short = next((v[len(n) + 1:] for n in masters if v.startswith(f"{n}の")), v)
+            have = {_flat(x) for x in src.at(at, "attributes")}
+            maybe = [x for x in dict.fromkeys((short, f"{masters[0]}の{short}" if masters else short, f"確定時の{short}")) if x not in have]
+            out.append(f"残す項目「{v}」に、残す先（{src.name(at)}）の項目の名前（into）が無い。keep と同じ順に 1 つずつ書く（候補: {'・'.join(maybe)}）")
+    return out
+
+
+def _twins(doc: dict, src: Source) -> list[tuple[str, bool]]:
+    """1 件の中で、同じ欄の別々の文を、同じ後の文にする 2 行 [(呼び方, 残す項目か)]。"""
+    rows = [(i, c, (s(c.get("at")), s(c.get("name")), s(c.get("field")), b), a) for i, c, a, b in lines_of(doc) if i > 0 and b]
+    return [(f"{_what(x[0], x[1], src)}と{_what(y[0], y[1], src)}", x[0] > KEPT) for n, x in enumerate(rows) for y in rows[n + 1:]
+            if x[2] == y[2] and (x[3] != y[3] or not x[3])]
 
 
 def _principle_errors(doc: dict, src: Source, view: View | None) -> list[str]:
@@ -251,18 +273,22 @@ def _rivals(root: pathlib.Path, cid: str, doc: dict, book: dict[str, REC.Case], 
     return out
 
 
-def _merging(cid: str, doc: dict, book: dict[str, REC.Case], view: View) -> list[str]:
-    """同じ欄の別々の文を、同じ後の文に寄せる組（1 件の中の 2 行か、まだ原本に入っていないほかの件）。原本に同じ文は 1 つしか残らないので、もう片方が反映にならない。"""
-    rows = lambda c, d: [(i, view.replay.key(c, x), a, b) for i, x, a, b in lines_of(d) if i > 0 and b]   # noqa: E731
-    same = lambda x, y: x[1] == y[1] and x[3] == y[3] and (x[2] != y[2] or not x[2])   # noqa: E731
-    mine, stop = rows(cid, doc), set(map(s, _list(doc.get("withdraws"))))
-    out = [f"変更 {x[0]} と {y[0]}" for n, x in enumerate(mine) for y in mine[n + 1:] if same(x, y)]
+def _merging(cid: str, doc: dict, book: dict[str, REC.Case], view: View) -> tuple[list[str], list[str]]:
+    """ほかの件の後の文と、同じ欄の同じ文に寄せる行 (止める物, 知らせる物)。止めるのは、効いているほかの件が残す項目と、残す先の名前が重なる物。
+    互いにやめると書いた件と、もう原本に入った件の文（unasked が言う）は除く。"""
+    rows = lambda c, d: [(i, x, view.replay.key(c, x), a, b) for i, x, a, b in lines_of(d) if i > 0 and b]   # noqa: E731
+    hard, soft, stop = [], [], set(map(s, _list(doc.get("withdraws"))))
     for other, k in book.items():
         if other == cid or not isinstance(k.doc, dict) or k.dropped or k.decision == REC.REJECTED or other in stop or cid in map(s, _list(k.doc.get("withdraws"))):
             continue
         late = set(view.missing(other)) if k.settled else None
-        out += [f"変更 {x[0]} と {other} の変更 {y[0]}" for x in mine for y in rows(other, k.doc) if same(x, y) and (late is None or y[0] in late)]
-    return out
+        for i, c, key, a, b in rows(cid, doc):
+            for j, _, *y in rows(other, k.doc):
+                if [key, b] == [y[0], y[2]] and (a != y[1] or not a):
+                    kept = i > KEPT and k.settled
+                    if kept or late is None or j in late:
+                        (hard if kept else soft).append(f"{_what(i, c, view.now)}と {other} の{'残す項目' if j > KEPT else f'変更 {j}'}")
+    return hard, soft
 
 
 def _undoes(doc: dict, cid: str, view: View) -> list[str]:
@@ -330,6 +356,8 @@ def _what(i: int, c: dict, src: Source, rid: str = "") -> str:
     """変更 1 行の呼び方。rid は、その行が指す番号（number_of）。"""
     rid = rid or s(c.get("at"))
     rid, name = (NEW, s(c.get("name"))) if rid.startswith(NEW) else (rid, s(c.get("name")) or src.name(rid))
+    if i > KEPT:
+        return f"残す項目「{s(c.get('value'))}」（{src.name(rid)}に「{s(c.get('after'))}」の名前で足す）"
     who = f"{rid}{'' if name == rid else f'「{name}」'}"
     return f"変更 {i}（{who}の {s(c.get('field'))}）" if i > 0 else f"新しい機能（{who}）"
 
@@ -363,36 +391,6 @@ def _elsewhere(cid: str, doc: dict, view: View, olds: list[Source]) -> list[tupl
     return out
 
 
-def _keep_items(doc: dict) -> list[tuple[str, str, str]]:
-    """残すと決めた項目 [(データの番号, 書いた字, 項目の名前)]。「商品の商品名」のように、マスタの名前を頭に付けた字は、「商品名」を指す。"""
-    out = []
-    for m in _dicts(doc.get("master_values")):
-        masters = [x for x in s(m.get("fk")).split("・") if x]
-        out += [(s(m.get("at")), v, next((v[len(n) + 1:] for n in masters if v.startswith(f"{n}の")), v)) for v in map(s, _list(m.get("keep")))]
-    return out
-
-
-def _has(src: Source, rid: str, name: str) -> bool:
-    return any(s(a.get("name")) == name for row in src.recs.get(rid, {}).values() for a in _dicts(row.get("attributes")))
-
-
-def _kept(doc: dict, src: Source) -> dict[tuple[str, str], bool]:
-    """残すと決めた項目が、残す先のデータの項目に、同じ名前であるか {(データの番号, 項目): あるか}。"""
-    return {(i, v): _has(src, i, v) or _has(src, i, name) for i, v, name in _keep_items(doc)}
-
-
-def _kept_left(book: dict[str, REC.Case], view: View) -> dict[str, str]:
-    """やめた件の残す項目が、原本に残っている所 {番号: 項目の文}。起票の前からあった項目と、ほかの効いている件も残すと決めた項目は除く。"""
-    live = {(i, n) for c, k in book.items() if k.settled and not k.dropped and isinstance(k.doc, dict) for i, v, name in _keep_items(k.doc) for n in (v, name)}
-    out = {}
-    for c, k in book.items():
-        if k.settled and k.dropped and isinstance(k.doc, dict) and (items := [x for x in _keep_items(k.doc) if (x[0], x[2]) not in live and _kept(k.doc, view.now)[x[:2]]]):
-            was = view.before(c, sorted({rel for i, *_ in items for rel in view.now.recs.get(i, {})}))
-            if left := [f"残す項目「{v}」（{view.now.name(i)}）" for i, v, _ in items if not _kept(k.doc, was)[i, v]]:
-                out[c] = "、".join(left)
-    return out
-
-
 class _Olds:
     """承認の前の原本（main と、変更のファイルを書いた版）。要るときだけ読む。"""
 
@@ -410,7 +408,7 @@ class _Olds:
         return self._at(self.ref) + self._at(s(doc.get("base")))
 
 
-def _unasked(cid: str, doc: dict, view: View, olds: _Olds, approved: list[dict]) -> tuple[dict[str, bool], dict[str, str]]:
+def _unasked(cid: str, doc: dict, view: View, olds: _Olds) -> tuple[dict[str, bool], dict[str, str]]:
     """効かない件（承認の前・却下・やめた）の変更のうち、原本に入っている物 {文: この枝が入れたか} と、後の文がもう原本にある物 {文: 種類}。"""
     src, out, old = view.now, {}, {}
     rows = rows_of(doc)
@@ -418,15 +416,10 @@ def _unasked(cid: str, doc: dict, view: View, olds: _Olds, approved: list[dict])
         what = _what(i, rows[i], src, view.replay.id_of(cid, rows[i]))
         if kind == "入った":
             out[what] = new
-        else:
+        elif kind != "同じ直し" or i < KEPT:        # 残す先の名前の重なりは、_merging が言う
             old[what] = kind
     if any(s(c.get("after")) for c in _dicts(doc.get("changes"))):
         out |= dict(_elsewhere(cid, doc, view, olds.both(doc)))
-    now = [k for k, there in _kept(doc, src).items() if there]
-    if now:
-        was = [_kept(doc, x) for x in olds.both(doc)[:1]]
-        granted = {k for d in approved for k in _kept(d, src)}
-        out |= {f"残す項目「{v}」（{src.name(i)}）": True for i, v in now if was and not was[0].get((i, v)) and (i, v) not in granted}
     return out, old
 
 
@@ -452,7 +445,7 @@ def _shown(doc: dict | None, row: dict) -> str:
     """客先に渡す台帳に出る文のうち、この件で書いた物（1 行ずつ）。前の文は原本の写しなので除く（社内の語を消す変更を断らない）。工数は出ない。"""
     im = {k: v for k, v in CL._impact(row).items() if k not in (*REC.INTERNAL, "requirements", "documents")}
     doc = doc or {}
-    drop = {"changes": ("at", "field", "before"), "master_values": ("at", "fk"), "principles": ("at", "number"), "acceptance": ("for",), "unchanged": ("at",), "questions": ()}
+    drop = {"changes": ("at", "field", "before"), "master_values": ("at", "fk", "into"), "principles": ("at", "number"), "acceptance": ("for",), "unchanged": ("at",), "questions": ()}
     mine = [v for key, skip in drop.items() for x in _dicts(doc.get(key)) for k, v in x.items() if k not in skip]
     return customer_words.values_of([[row.get(k) for k in ("title", "content", "reason", "requested_by", "baseline", "meeting", "source")], im, mine])
 
@@ -488,11 +481,6 @@ def _principle_moves(book: dict[str, REC.Case], view: View) -> list[tuple[str, s
     return out
 
 
-def _missing(doc: dict, src: Source) -> str:
-    """残すと決めたのに、残す先のデータに無い項目の文。"""
-    return "、".join(f"残す項目「{v}」（{src.name(i)}）" for (i, v), there in _kept(doc, src).items() if not there)
-
-
 def _seen(root: pathlib.Path, cid: str, mark: str, ref: str | None = None) -> bool:
     """影響の確かめの記録が、承認した中身の指紋で残っているか。ref を渡せば、その版の記録を見る。"""
     try:
@@ -518,6 +506,8 @@ def _gap_text(g: Gap, k: REC.Case, view: View) -> tuple[str, str]:
         return "CH10", f"{what}の{_gone(c, g.cid, k, view.now, rid, g.cid in view.seen)}"
     if g.kind == "やめた文":
         return "CH11", f"{k.dropped} でやめた変更の後の文か残す項目が、原本に入っている: {what}。原本を戻す"
+    if g.kind == "やめたまま" and g.line > KEPT:
+        return "CH12", f"{k.dropped} でやめた変更が、原本に残っている: {what}。項目を消す"
     if g.kind == "やめたまま":
         return "CH12", f"{k.dropped} でやめた変更が、原本に残っている: {what}。前の文に戻す"
     return GAPS[g.kind][0], what + GAPS[g.kind][1]
@@ -539,7 +529,7 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
     src = view.now if view else None
     mrows, mdocs = REC.at(root, view.ref) if view and view.ref else ({}, {})
     gaps = {(g.cid, g.line): g for g in view.gaps()} if view else {}
-    given = collections.Counter(i for c, k in book.items() if k.decision != REC.REJECTED and isinstance(k.doc, dict) for i in numbers(k.row, k.doc).values())
+    given = collections.Counter(i for c, k in book.items() if k.decision != REC.REJECTED and not k.dropped and isinstance(k.doc, dict) for i in numbers(k.row, k.doc).values())
     approved = {c: docs[c] for c, k in book.items() if k.settled and not k.dropped and c in docs}
     hard = lambda new: "error" if new or release else "warn"   # noqa: E731
     for cid, k in book.items():
@@ -585,7 +575,7 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
             early, old = {}, {}
             for d in (doc, k.draft):
                 if d:
-                    e, o = _unasked(cid, d, view, olds, legit)
+                    e, o = _unasked(cid, d, view, olds)
                     early |= {x: new or early.get(x, False) for x, new in e.items()}
                     old |= o
             if early:
@@ -595,7 +585,7 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
                 if kind == "同じ直し":
                     add("warn", "CH10.重なり", at, cid, f"{x}と同じ直しを、承認した別の件が入れた。この件の変更から外すか、却下を記録する")
                 else:
-                    add("warn" if known else "error", "CH10", at, cid, f"{x}の後の文が、起こす前から原本にある。足す所か文を見直す")
+                    add("warn" if known else "error", "CH10", at, cid, f"{x}の後の文が、起こす前からあり、反映したかを確かめられない。足す所か文（残す項目なら、残す先の項目の名前 into）を見直す")
             if leak := _leaks(doc, src, olds.both(doc)[:1] if off else olds.both(doc), legit):     # やめた件・却下した件は、main に無い文だけを見る
                 add("warn", "CH11.似た文", at, cid, f"{'承認の記録が main に無い' if not off else 'やめたか却下した'}変更の文が、少し違う形で先に入っている所がある: "
                                                 f"{'、'.join(leak)}。同じ中身なら元に戻し、承認の後に、後の文のとおりに入れる")
@@ -607,7 +597,10 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
                 add("warn", "CH10.重なり", at, cid, f"変更 {'・'.join(map(str, nos))} と同じ文を、{other} も別の文に変える。" + (
                     f"どちらも承認の後なので、片方を反映する前に、もう片方をやめる変更を新しい番号で起こして（中身の withdraws に書く）承認を main に入れる" if both else
                     f"先に承認を受けた件を反映するまで、もう片方は承認を受けられない。1 件にまとめるか、{other} の反映の後に、今の文へ写し直す"))
-        if not signed and (both := _merging(cid, doc, book, view)):
+        taken, both = ([], []) if signed else _merging(cid, doc, book, view)
+        if taken:
+            add("warn" if known else "error", "CH10", at, cid, f"残す先の項目の名前が重なる: {'、'.join(taken)}。1 つの項目では片方しか残らないので、名前（into）を分ける")
+        if both:
             add("warn", "CH10.重なり", at, cid, f"{'、'.join(both)}の後の文が、同じ欄の同じ文になる。原本に同じ文は 1 つしか残らず、片方が反映にならない。"
                                                 "片方を「消す」変更にするか、文を分ける")
         if not ok and (undo := _undoes(doc, cid, view)):
@@ -619,7 +612,7 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
             add(hard(wrote("fixed_version")), "CH12", at, cid, f"反映した版「{version}」を読めない。{HOW}。反映したかは、この欄でなく、原本と確かめの記録で見る")
         elif ok and version and ((ref := _ref(root, version)) or not release):      # 凍結していない版を先に書いただけの件は、下の凍結の検査で見る
             then = View(root, book, ref) if ref else view
-            if gone := [x for x in (*_whats(then.missing(cid), cid, doc, view, then.now), _missing(doc, then.now)) if x]:
+            if gone := [x for x in _whats(then.missing(cid), cid, doc, view, then.now)]:
                 add(hard(wrote("fixed_version")), "CH12", at, cid, f"反映した版（{version}）の原本に、後の文か残す項目が無い: {'、'.join(gone)}。反映した版を書き直すか、次の版で反映する")
             elif ref and real and not _seen(root, cid, s(row.get("approved_file")), ref):
                 add(hard(wrote("fixed_version")), "CH12", at, cid, f"反映した版（{version}）に、この件の影響の確かめの記録が無い。確かめの記録を残してから凍結した版を書く")
@@ -628,19 +621,29 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
         if ok and (names := new_names(doc)) and not numbers(row, doc):
             add(hard(False), "CH12", at, cid, f"新しい機能（{'・'.join(names)}）の番号（台帳の new_ids）が無いか読めないので、反映を確かめられない。"
                                               f"この件をやめる変更を新しい番号で起こし、「{REC.FLOW}」で承認を受け直す")
+        for name, fid in numbers(row, doc).items() if cid not in view.seen else ():
+            have, was = ([_flat(x) for x in x.at(fid, "name")] for x in (src, view.main))
+            fit = {_flat(name)} | {x for it in view.replay.slots.get((fid, "name"), ()) for x in it.texts()}
+            if have and have[0] not in fit:
+                add("error" if have != was or release and ok else "warn", "CH10", at, cid, f"{fid} は、この件の新しい機能「{name}」に割り当てた番号なのに、「{have[0]}」が使っている。"
+                                                                                       "別の機能なら、そちらの番号を、使っていない番号に付け替える。この件の機能なら、承認した名前にする")
+        if ok and (bare := _nameless(doc, src)):
+            add(hard(False), "CH12", at, cid, f"反映を確かめられない: {'、'.join(bare)}。この件をやめる変更を新しい番号で起こし、名前を書いて承認を受け直す")
         if left:
             add("warn", "CH10.書きかけ", at, cid, f"変更 {'・'.join(map(str, left))} の後の文（after）がまだ空")
         elif _dicts(doc.get("changes")) and not _dicts(doc.get("acceptance")) and not signed:
             add("warn", "CH10.受け入れ", at, cid, "受け入れの条件（acceptance）が空。何を確かめたらできたと言えるかを、承認の前に書く")
         if not ok:
-            for i, c in ((i, c) for i, c in rows.items() if i > 0):
+            for i, c in ((i, c) for i, c in rows.items() if 0 < i < KEPT):
                 st = state(c, src.now(c)) if i not in left else ""
+                if st == AFTER and "after" not in c and _what(i, c, src, view.replay.id_of(cid, c)) not in early:
+                    st = NEITHER             # もう無い文を消そうとしている
                 if st == MANY or st == NEITHER and _flat(c.get("before")) not in view.replay.wanted(view.replay.key(cid, c), map(s, _list(doc.get("withdraws")))):
                     was = known and state(c, view.main.now(c)) == st
                     add("warn" if was else "error", "CH10", at, cid, f"{_what(i, c, src)}の" + (
                         _gone(c, cid, k, src, s(c.get("at"))) if st == NEITHER else "前の文が、同じ欄に 2 つ以上ある。1 つに決まるように直す"))
             continue
-        lost = [x for x in (*_whats([i for i in lost if (cid, i) not in gaps], cid, doc, view), _missing(doc, src)) if x]
+        lost = _whats([i for i in lost if (cid, i) not in gaps], cid, doc, view)
         if release == "spec" and _later(root, row, gate_name):
             if lost:
                 add("info", "CH12.後の版", at, cid, f"{s(row.get('target_version'))} に入れる変更。今の凍結では、反映を求めない: {'、'.join(lost)}")
@@ -655,8 +658,6 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
     for g in gaps.values():
         code, msg = _gap_text(g, book[g.cid], view)
         add(hard(g.new), code, path_of(g.cid), g.cid, msg)
-    for cid, text in _kept_left(book, view).items() if view else ():
-        add(hard(False), "CH12", path_of(cid), cid, f"{book[cid].dropped} でやめた変更が、原本に残っている: {text}。項目を消す")
     for cid, i, text, came in view.faded() if view else ():
         if not any(near(x, text) >= NEAR for x in came):       # 字句の直しは、知らせない
             c = rows_of(docs[cid])[i]
@@ -937,14 +938,16 @@ def reviewed(root, cid: str, by: str, note: str = "", today: str | None = None) 
     src, rows = view.now, rows_of(k.doc)
     if why := _unclear(root, view):
         raise ValueError("確かめの記録を残せない: " + " ／ ".join(f"{c}: {m}" for c, m in why.items()))
-    gaps = {c: f"やめたのに、{x}が残っている" for c, x in _kept_left(book, view).items()} | {g.cid: _gap_text(g, book[g.cid], view)[1] for g in view.gaps()}
+    gaps = {g.cid: _gap_text(g, book[g.cid], view)[1] for g in view.gaps()}
     if new_names(k.doc) and not numbers(k.row, k.doc):
         raise ValueError(f"{cid} は、新しい機能の番号（台帳の new_ids）が無いか読めないので、反映を確かめられない")
-    lost = [x for x in (*_whats(view.missing(cid), cid, k.doc, view), _missing(k.doc, src)) if x]
+    if bare := _nameless(k.doc, src):
+        raise ValueError(f"{cid} は、反映を確かめられない: {'、'.join(bare)}")
+    lost = _whats(view.missing(cid), cid, k.doc, view)
     if lost:
         raise ValueError(f"{cid} を、まだ原本に反映していない: {'、'.join(lost)}")
     wait = {c: "まだ原本に反映していない" for c, o in book.items() if o.settled and not o.dropped and isinstance(o.doc, dict) and c != cid
-            and not _later(root, o.row or {}, None) and c not in view.done and (view.missing(c) or _missing(o.doc, src))}
+            and not _later(root, o.row or {}, None) and c not in view.done and (view.missing(c) or _nameless(o.doc, src))}
     if wait | gaps:
         raise ValueError("原本が、承認した中身のとおりになっていない。全部を反映してから残す: " + " ／ ".join(f"{c}: {m}" for c, m in (wait | gaps).items()))
     still = view.entered(cid) if cid not in view.seen else []

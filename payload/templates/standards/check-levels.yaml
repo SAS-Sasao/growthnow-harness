@@ -84,7 +84,7 @@ levels:
   CH7: {level: 中, from: req, method: MT-PM-06, what: 指摘表の要望と範囲を変える問合せの起票の漏れ, why: 合意した範囲の外の作業が台帳に残らない}
   CH8: {level: 中, from: req, method: MT-PM-06, what: 双方の承認がそろっていない承認, why: 変更が確定していない}
   CH9: {level: 中, from: req, method: MT-PM-06, what: 変更管理台帳と変更の中身のファイルの片方だけ, why: 何を承認するか、いくらかかるかのどちらかが分からない}
-  CH10: {level: 高, from: req, method: MT-PM-14, what: 変更の中身の指す先（番号・欄・原則・値）が無い・前の文が原本に無い, why: 古い文を元に承認し、ほかの変更を消してしまう}
+  CH10: {level: 高, from: req, method: MT-PM-14, what: 変更の中身の指す先（番号・欄・原則・値）が無い・前の文が原本に無い・残す先の項目の名前が無いか重なる・割り当てた番号を別の機能が使っている, why: 古い文を元に承認し、ほかの変更を消してしまう}
   CH10.書きかけ: {level: 中, from: req, method: MT-PM-14, what: 変更の後の文がまだ空, why: 何に変えるかが決まっていない}
   CH10.受け入れ: {level: 中, from: req, method: MT-PM-14, what: 変更の受け入れの条件が空, why: 何を確かめたらできたと言えるかが、承認の前に決まらない}
   CH10.重なり: {level: 中, from: req, method: MT-PM-14, what: 同じ文を、まだ反映していない別の変更も直す・別々の文を同じ後の文に寄せる, why: 先の件を反映した時に、もう片方の前の文が原本に無くなるか、反映にならない}

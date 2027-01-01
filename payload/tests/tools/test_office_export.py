@@ -77,6 +77,16 @@ def test_pptx_の画像が_1_枚も出なければ失敗にする(tmp_path, monk
     assert res.get("error"), res
 
 
+@pytest.mark.parametrize("images, ok", [(1, False), (2, False), (3, True), (4, True)])
+def test_pptx_の画像が_PDF_の頁より少なければ_途中で失敗とする(tmp_path, monkeypatch, images, ok):
+    """途中の枚の画像化に失敗しても PDF は出る。画像の数を頁の数と比べる（backlog 595）。非表示の枚は画像の方が多くなる。"""
+    fake_office(monkeypatch, tmp_path, {"out.pdf": pdf_bytes(3), **{f"s{i:03d}.png": b"1" for i in range(1, images + 1)}})
+    res = OE.export(book(tmp_path, "deck.pptx"), tmp_path / "out")
+    assert (not res.get("error")) is ok, res
+    if not ok:
+        assert not list((tmp_path / "out").glob("deck*")), list((tmp_path / "out").iterdir())
+
+
 def test_コマンドは失敗の値で終わる(tmp_path, monkeypatch):
     fake_office(monkeypatch, tmp_path, {})
     old_outputs(tmp_path / "out", "book")

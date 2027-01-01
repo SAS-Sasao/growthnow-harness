@@ -13,5 +13,5 @@ if re.search(r"[\w.+-]+@[\w-]+\.[\w.-]+", text):
 if re.search(r"\b0\d{1,4}-\d{1,4}-\d{3,4}\b", text):
     hits.append("電話番号")
 if hits:
-    msg = f"入力に{'・'.join(hits)}らしき文字列がある。要件・仕様には書かず、人は記号か役割で書く（伏せる範囲は GrowthNow の N50）"
+    msg = f"入力に{'・'.join(hits)}らしき文字列がある。要件・仕様には書かず、人は記号か役割で書く（伏せる範囲は未決）"
     print(json.dumps({"systemMessage": msg, "hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": msg}}, ensure_ascii=False))

@@ -189,6 +189,12 @@ def export(path: pathlib.Path, out: pathlib.Path, width: int = 1600, height: int
         # 本が開けなくても PowerShell は成功の値で終わることがあるので、出来た物で見る
         if not _readable(pdf_src) or (ext == ".pptx" and pngs and not slides):
             return {"error": f"{app} で書き出せない（本が開けないか、PDF・画像が出ていない）: {(r.stderr or r.stdout).strip()[-500:]}"}
+        if ext == ".pptx" and pngs:   # 途中の枚の画像化に失敗しても PDF は出る。画像が頁より少なければ失敗（非表示の枚は画像が多くなる）
+            import pymupdf
+            with pymupdf.open(pdf_src) as doc:
+                total = len(doc)
+            if len(slides) < total:
+                return {"error": f"{app} の画像化が途中で失敗した（PDF は {total} 頁、画像は {len(slides)} 枚）: {(r.stderr or r.stdout).strip()[-500:]}"}
         out.mkdir(parents=True, exist_ok=True)
         pdf = out / f"{path.stem}.office.pdf"
         shutil.copy(pdf_src, pdf)

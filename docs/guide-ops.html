@@ -421,7 +421,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>設計の承認に効く変更</td>
-<td><div class="cw xl">物理名の決まりに合わない表を改訂で直すか、残す理由を書く。残すと、設計の承認の検査が止まる</div></td>
+<td><div class="cw xl">物理名の決まりに合わない表を改訂で直すか、残す理由を書く。どちらもしないと、設計の承認の検査で止まる</div></td>
 </tr>
 <tr>
 <td>テストの確定の一覧</td>
@@ -466,7 +466,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw">例にある <code class="nw">W12: notify</code></div></td>
-<td><div class="cw">そのまま写して足さない。CI に合格しただけで <code class="nw">main</code> に入るようになり、人の承認を待つ守りが無くなる</div></td>
+<td><div class="cw">写して足さない。足すと、案件リードが自分で <code class="nw">main</code> へマージするようになる。CI の合格と、承認者の合格は、足した後も要る</div></td>
 </tr>
 <tr>
 <td><div class="cw">枝 <code class="nw">lead/records</code></div></td>
@@ -501,7 +501,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ（同期のブランチで、画像の確かめ）</span><button type="button" class="term-copy" data-copy>コピー</button></div>
 <pre><code><span class="ln cmd" data-text="uv run python tools/visual_check.py --changed-from origin/main --engine libreoffice">uv run python tools/visual_check.py --changed-from origin/main --engine libreoffice</span></code></pre>
 </figure>
-<p>画像の確かめは、既定では LibreOffice で描く。本物の Office で見るときは <code class="nw">--engine office</code> を付ける。道具が変わる同期では全部の文書が対象になり、時間がかかる。案件の CI は、形式の組ごと（xlsx は 3 つ）の job に分けて回す。</p>
+<p>画像の確かめは、既定では LibreOffice で描く。本物の Office で見るときは <code class="nw">--engine office</code> を付ける。道具が変わる同期では全部の文書が対象になり、時間がかかる。案件の CI は、形式の組ごとの job に分けて回す。</p>
 </details>
 <h3 id="s-同期できる案件">同期できる案件</h3>
 <div class="tbl stack">

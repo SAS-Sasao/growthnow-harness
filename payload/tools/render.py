@@ -701,7 +701,7 @@ def on_pages(d: dict) -> bool:
 
 INTERNAL_PAGES_HEAD = "社内向けの文書（Pages に出すと決めたもの）"
 INTERNAL_NOTE, SAMPLE_NOTE = tailor.INTERNAL_NOTE, tailor.SAMPLE_NOTE
-_NOTE_MARK = 'class="internal-note"'
+_NOTE_MARK = tailor.NOTE_MARK
 
 
 def block_public(d: dict, why: str) -> None:

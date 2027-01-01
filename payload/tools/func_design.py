@@ -69,6 +69,16 @@ SHOWN_KEYS = ("text", "name", "what")   # 辞書で書いた 1 件のうち、�
 FLOW_KEYS = ("id", "step", "text", "name", "who", "screen", "fn", "data")   # 処理の流れを行で書くときのキー
 
 
+def _shown(x: dict, keys) -> str | None:
+    """辞書の 1 件のうち、文として出すキー: 中身のある最初のキー（`- text:` のように空なら、ほかのキーの中身を出す）。"""
+    return next((k for k in keys if not empty(x.get(k)) and s(x[k])), None)
+
+
+def _nested(v) -> bool:
+    """シートの 1 行に文として出せない値（辞書か、中に並び・辞書を持つ並び）。"""
+    return isinstance(v, dict) or (isinstance(v, list) and any(isinstance(y, (list, dict)) for y in v))
+
+
 def _pair(k, v, sep: str) -> str:
     """辞書の 1 組を 1 行の文にする。キーに矢印があれば、区切りは「: 」のままにする（矢印を重ねない）。"""
     k = s(k)
@@ -84,7 +94,8 @@ def text_lines(v, numbered: bool = False, sep: str = ": ") -> str:
     xs = []
     for x in as_list(v):
         if isinstance(x, dict):
-            xs.append(s(x.get("text") or x.get("name") or x.get("what")) if any(k in x for k in SHOWN_KEYS) else text_lines(x, sep=sep))
+            k = _shown(x, SHOWN_KEYS)
+            xs.append(s(x[k]) if k else text_lines({a: b for a, b in x.items() if a not in SHOWN_KEYS}, sep=sep))
         else:
             xs.append(s(x))
     xs = [x for x in xs if x]
@@ -416,23 +427,24 @@ def _texts(v, sep: str = ": ") -> list[str]:
     for x in as_list(v):
         t = text_lines([x], sep=sep)
         if t:
-            out += t.split("\n") if isinstance(x, dict) and not any(k in x for k in SHOWN_KEYS) else [t]
+            out += t.split("\n") if isinstance(x, dict) and not _shown(x, SHOWN_KEYS) else [t]
     return out
 
 
 def unshown(v, key: str) -> tuple[list[str], list[str]]:
     """機能仕様の 1 項目のうち、シートに書いたとおりに出ない所: (出せない形の値, 出ないキー)。"""
     bad, hidden = [], []
-    for x in [v] if isinstance(v, dict) else as_list(v):
+    pairs = isinstance(v, dict) and key != "flow"   # 直に書いた辞書は、全部の組を 1 行ずつ出す（text_lines と同じ）
+    for x in as_list(v):
         if isinstance(x, list):
             bad.append(str(x))
             continue
         if not isinstance(x, dict):
             continue
         keys = ("step", "text", "name") if key == "flow" else SHOWN_KEYS
-        shown = next((k for k in keys if x.get(k)), None)
+        shown = None if pairs else _shown(x, keys)
         if shown is None:
-            bad += [f"{a}: {b}" for a, b in x.items() if isinstance(b, (list, dict)) and a not in FLOW_KEYS]
+            bad += [f"{a}: {b}" for a, b in x.items() if _nested(b) and not (key == "flow" and a in FLOW_KEYS)]
             continue
         if isinstance(x[shown], (list, dict)):
             bad.append(f"{shown}: {x[shown]}")

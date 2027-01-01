@@ -505,7 +505,7 @@ uv run python tools/lead_run.py
 | 要る物 | 用意の仕方 |
 |---|---|
 | secret `CLAUDE_CODE_OAUTH_TOKEN` | 手元で `claude setup-token` を打って作り、案件のリポジトリに登録する |
-| Claude の GitHub App | リポジトリの管理者が入れる |
+| [Claude の GitHub App](https://github.com/apps/claude) | リポジトリの管理者が入れる |
 
 登録する所は[GitHub の secret と変数](./guide-start.md#s-GitHub-の-secret-と変数)にある。手元で回すなら、どちらも要らない。
 

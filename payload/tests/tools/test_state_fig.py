@@ -751,3 +751,39 @@ def test_覚える鍵に表の中身を入れる():
     first, second = SF.sheets(model(a), W, H), SF.sheets(model(b), W, H)
     assert first[0]["rows"] != second[0]["rows"]
     assert any("取り下げた" in str(c) for r in second[0]["rows"] for c in r)
+
+
+def test_長い升が_2_列あっても_枚に入る高さの行に分ける():
+    """一番高い 1 列だけを分けると、もう 1 列の長い升が下へはみ出す（backlog 604）。"""
+    from pptx.util import Inches
+    ws = [Inches(2), Inches(2), Inches(4), Inches(4)]
+    avail = Inches(3.5)
+    other = "担当者が理由を書いて、責任者が画面で内容を確かめてから差し戻す。" * 14
+    rows = rs.split_tall_row(["確定", "完了", LONG_NO_PERIOD, other], ws, 10.5, avail)
+    assert len(rows) > 1 and all(rs.row_height(r, ws, 10.5) <= avail for r in rows), [rs.row_height(r, ws, 10.5) / avail for r in rows]
+    assert "".join(str(r[2]) for r in rows) == LONG_NO_PERIOD and "".join(str(r[3]) for r in rows) == other
+    assert [r[1] for r in rows] == ["完了"] * len(rows) and rows[0][0] == "確定"
+
+
+@pytest.mark.parametrize("short, table", [(1, True), (2, False)], ids=["枚の数が状態の数に届く", "1 枚少ない"])
+def test_段階の枚と全体の_1_枚の数が_状態の数に届くところが境目(monkeypatch, short, table):
+    """段階の数が「状態の数 - 1」なら、全体の 1 枚を足した枚の数が状態の数になる。そこから表の枚にする。"""
+    m = model(st(ORDER9, TRS9, of="境目の対象", main=MAIN9))
+    k = len(m["order"]) - short
+    groups = [[s] for s in m["order"][:k - 1]] + [m["order"][k - 1:]]
+    monkeypatch.setattr(SF, "_whole", lambda *a: None)
+    monkeypatch.setattr(SF, "_stages", lambda m_, cap: groups)
+    monkeypatch.setattr(SF, "_stage", lambda *a: {})
+    monkeypatch.setattr(SF, "_overview", lambda *a: {"boxes": []})
+    got = SF._figure(m, W, H)
+    assert (got is None) is table, (k, got and len(got))
+
+
+def test_句点も読点も無い長い升は_行の切れ目で分ける():
+    from pptx.util import Inches
+    ws = [Inches(2), Inches(2), Inches(4), Inches(4)]
+    avail = Inches(3.5)
+    text = LONG_NO_PERIOD.replace("、", "")
+    rows = rs.split_tall_row(["確定", "完了", text, ""], ws, 10.5, avail)
+    assert len(rows) > 1 and all(rs.row_height(r, ws, 10.5) <= avail for r in rows), [rs.row_height(r, ws, 10.5) / avail for r in rows]
+    assert "".join(str(r[2]) for r in rows) == text

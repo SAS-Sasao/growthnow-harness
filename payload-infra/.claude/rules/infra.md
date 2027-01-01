@@ -1,6 +1,6 @@
 # インフラの決まり
 
-- **IaC を何で書くかは cc-sier の N41 で未決。Terraform を仮置きにする。** 決まったら汎用版で差し替える
+- **IaC を何で書くかは未決。Terraform を仮置きにする。** 決まったら汎用版で差し替える
 - 環境は `envs/{poc,aws}/`（必要なら `aws` を検証・本番に分ける）。共通の部品は `modules/`
 - PoC は Vercel（アプリ）と Neon（PostgreSQL）。本番は AWS
 - **反映は Actions（`infra-apply`）だけ。** 手元は `terraform fmt`・`validate`・`plan` まで（hooks が apply・destroy・import・state の書き換えを止める）

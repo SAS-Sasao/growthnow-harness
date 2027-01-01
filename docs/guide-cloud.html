@@ -326,7 +326,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p><strong><code class="nw">main</code> に入れる条件</strong>: <code class="nw">main</code> は、汎用版も案件も保護する。汎用版の PR は、CI の合格の後に統括がマージする。案件の PR は、CI の合格のほかに人の承認が要る。案件リードの権限を変えた案件だけは、<a href="./guide-lead.html">その設定</a>に従う。</p>
+<p><strong><code class="nw">main</code> に入れる条件</strong>: <code class="nw">main</code> は、汎用版も案件も保護する。汎用版の PR は、CI の合格の後に統括がマージする。案件の PR は、CI の合格のほかに人の承認が要る。<a href="./guide-lead.html#s-権限を決める">案件リードの権限</a>を変えて <code class="nw">main</code> へのマージを任せた案件でも、承認者の合格は要る。</p>
 <h2 id="s-環境の分け方と理由">環境の分け方と理由</h2>
 <p>「環境」は、ネットワーク・セットアップスクリプト・環境変数・ネットワークシークレットの組である。そのセッションに何を許すかが環境で決まるので、役目ごとに分ける。</p>
 <div class="tbl stack">

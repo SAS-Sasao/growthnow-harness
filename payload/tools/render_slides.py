@@ -6955,15 +6955,16 @@ def r_states(deck, root, sec):
         named, ms = [m["of"] for m in ms], []
     first = True
     said = sec.get("note")
+    has_fr = bool(RM.rows(load_yaml(root, STATE_FR)))
     if not said or str(said).strip().rstrip("。") == STF.EXCEL_NOTE:      # 案件が書き替えていない注は、機能要件の有無で切り替える
-        said = STF.excel_note(bool(RM.rows(load_yaml(root, STATE_FR))))
+        said = STF.excel_note(has_fr)
     for m in ms:
         deck.sub(f"{m['of']}の状態")
         ids = [p["id"] for p in m["processes"] if p["id"]]
         det = "・".join(([sec["detail"]] if sec.get("detail") else []) + ids)
         floor = FIG_BOTTOM - Inches(0.18)      # 凡例の線の高さ
         for sh in STF.sheets(m, *STF.SIZE):
-            note = "。".join(x for x in (said, STF.stay(m, sh).rstrip("。")) if x) + "。" if m["edges"] else None
+            note = "。".join(x for x in (said, STF.stay(m, sh).rstrip("。"), STF.missed_note(sh, has_fr)) if x) + "。" if m["edges"] else None
             keep = getattr(deck, "lead_text", None)
             box_, top = deck.lead, BODY_TOP + Inches(0.05)
             if box_:       # 冒頭の文は対象ごとに変える

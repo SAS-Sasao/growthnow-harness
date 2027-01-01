@@ -17,6 +17,7 @@ from __future__ import annotations
 import pathlib
 import re
 
+import id_shapes
 import source_yaml as yaml
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -476,7 +477,7 @@ def state_rows(br_doc, fr_doc=None) -> list[dict]:
                         "from": norm(t.get("from")), "to": norm(t.get("to")), "trigger": norm(t.get("trigger")),
                         "decision": norm(t.get("decision")), "when": norm(t.get("when")), "by": t.get("by"),
                         "fns": given or guess, "fn_from": "記載" if given else ("推定" if guess else ""),
-                        "inquiry": [norm(x) for x in as_list(t.get("inquiry")) if norm(x)]})
+                        "inquiry": [i for x in as_list(t.get("inquiry")) if norm(x) for i in re.findall(id_shapes.of("INQ"), norm(x)) or [norm(x)]]})
     return out
 
 

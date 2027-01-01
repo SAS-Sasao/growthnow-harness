@@ -2160,8 +2160,8 @@ def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, 
         return missing("状態の遷移", f"{of or '業務'} に状態の並びと遷移の記載が無い{named}")
     shs = _sh_index(data)
     import req_model as RM
-    note = STF.excel_note(bool(RM.rows(data.get("functional-requirements"))))
-    return "".join(_state_table(m, sh) if sh["kind"] == "table" else _fig_state(m, sh, shs, doc_id, purpose, detail, note) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
+    has_fr = bool(RM.rows(data.get("functional-requirements")))
+    return "".join(_state_table(m, sh) if sh["kind"] == "table" else _fig_state(m, sh, shs, doc_id, purpose, detail, has_fr) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
 
 
 def _state_table(m: dict, sh: dict) -> str:
@@ -2194,7 +2194,7 @@ def _state_mark(kind: str, x: float, y: float, r: float) -> str:
             f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r * 0.55:.1f}" fill="{T}"/>')
 
 
-def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail, excel: str) -> str:
+def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail, has_fr: bool) -> str:
     f, k = Fig("states", doc_id), STATE_PX
     head = 34
     f.text(4, 4, STF.heading(m, sh), size=14, weight=700)
@@ -2242,7 +2242,7 @@ def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail, excel
                 lx += 44
         f.add(_state_lines([word], lx, y - 9, 10, "start", 400, M))
         lx += text_w(word, 13.4) + 24
-    notes = [STF.stay(m, sh), f"{excel}。矢印か矢印の字にマウスを載せると、元の文と誰がを出す"]
+    notes = [STF.stay(m, sh), STF.missed_note(sh, has_fr, "図"), f"{STF.excel_note(has_fr)}。矢印か矢印の字にマウスを載せると、元の文と誰がを出す"]
     if not m["edges"]:
         notes = ["状態の遷移がまだ書かれていないので、箱だけを並べた"]
     elif m["main_from"] == "推定":

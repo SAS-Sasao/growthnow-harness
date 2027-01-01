@@ -194,7 +194,8 @@ def test_スライドのメモリー不足は_壊れた物を残さず_1_本で�
     res = render.render(root, tmp_path / "out", today=DAY)
     err = capfd.readouterr().err
     assert not [e for e in res["errors"] if "作れなかった" in e] and [d for d, r in res["slide_results"].items() if r["slides"]]
-    assert "1 本でやり直す（DOC-R0" in err and "MemoryError" in err
+    # どのスライドの冊が先に落ちるかは、冊を作る速さで変わる。ID は決めない
+    assert re.search(r"1 本でやり直す（DOC-[A-Z]\d+ が途中で落ちた: MemoryError", err), err
     assert (res["jobs"], res["jobs_began"]) == (1, 3)
 
 

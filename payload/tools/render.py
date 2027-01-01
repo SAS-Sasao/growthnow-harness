@@ -442,6 +442,9 @@ table>tbody:not(.rec)>tr:nth-last-child(-n+2),table>tbody.rec:nth-last-of-type(-
 CSS += """
 details.origins{margin:2rem 0}details.origins>summary{cursor:pointer;font-weight:700;color:var(--accent)}
 details.origins td.rep{color:var(--muted)}details.origins td.item{font-weight:700}
+/* 文の列（項目の名前・概要）は、片方の文が長くても潰さない（visual_check T1）。章も item・rep の class を持つが、折り返さない列（c-short）には当てない。
+   :where と属性の指定は、700px 以下のカードの指定（table.rt>tbody.rec>tr>td の min-width:0）より弱くする */
+details.origins td.item:where(:not(.c-short)),details.origins td.rep:where(:not(.c-short)){min-width:7em}details.origins td[data-label="概要"]{min-width:12em}
 """
 CSS += """
 .fr-biz td.c-biz{white-space:normal;min-width:7em}.fr-biz td.c-biz .biz{display:block}.fr-biz tbody.rec.cont td.c-biz{color:var(--muted)}

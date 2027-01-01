@@ -409,6 +409,14 @@ def test_番号は_初めの承認で割り当て_もう一方の承認では変
     assert numbers(root, "CR-003") == ["FN-008", "FN-009"] and not numbers(root, "CR-002")
 
 
+def test_台帳に起こさずに作って消した機能の番号も_使い回さない(tmp_path):
+    root = first(tmp_path, FRESH)
+    create(root, "FN-020", "試しの機能")
+    delete(root, "FN-020")
+    approved(root)
+    assert numbers(root) == ["FN-021"]
+
+
 def test_割り当てた番号を手で変えた台帳と_番号の無い承認は止める(tmp_path):
     root = first(tmp_path, FRESH)
     approved(root)

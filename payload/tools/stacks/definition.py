@@ -12,6 +12,7 @@ from __future__ import annotations
 import dataclasses
 import functools
 import json
+import os
 import pathlib
 import re
 import sys
@@ -198,9 +199,9 @@ def has_own(root: pathlib.Path) -> bool:
     source = root / DEFINITION
     if source.is_file():
         return True
-    for p in (source.with_suffix(".yml"), root / COMPILED):
-        if p.exists():
-            raise DefinitionError(f"{p.relative_to(root).as_posix()} があるのに {DEFINITION} が無い（名前を直すか、残った写しを消す）")
+    for p in (source, source.with_suffix(".yml"), root / COMPILED):
+        if os.path.lexists(p):                                # 先の無いリンクも「ある」と見る
+            raise DefinitionError(f"{p.relative_to(root).as_posix()} があるのに、{DEFINITION} をファイルとして読めない（名前かリンクを直すか、残った写しを消す）")
     return False
 
 

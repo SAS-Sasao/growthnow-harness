@@ -2158,7 +2158,9 @@ def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, 
         named = f"（対象: {'・'.join(m['of'] for m in ms)}）" if ms else ""
         return missing("状態の遷移", f"{of or '業務'} に状態の並びと遷移の記載が無い{named}")
     shs = _sh_index(data)
-    return "".join(_state_table(m, sh) if sh["kind"] == "table" else _fig_state(m, sh, shs, doc_id, purpose, detail) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
+    import req_model as RM
+    has_fr = bool(RM.rows(data.get("functional-requirements")))
+    return "".join(_state_table(m, sh) if sh["kind"] == "table" else _fig_state(m, sh, shs, doc_id, purpose, detail, has_fr) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
 
 
 def _state_table(m: dict, sh: dict) -> str:
@@ -2191,7 +2193,7 @@ def _state_mark(kind: str, x: float, y: float, r: float) -> str:
             f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r * 0.55:.1f}" fill="{T}"/>')
 
 
-def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> str:
+def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail, has_fr: bool) -> str:
     f, k = Fig("states", doc_id), STATE_PX
     head = 34
     f.text(4, 4, STF.heading(m, sh), size=14, weight=700)
@@ -2239,14 +2241,14 @@ def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> st
                 lx += 44
         f.add(_state_lines([word], lx, y - 9, 10, "start", 400, M))
         lx += text_w(word, 13.4) + 24
-    notes = [STF.stay(m, sh), "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート。矢印か矢印の字にマウスを載せると、元の文と誰がを出す"]
+    notes = [STF.stay(m, sh), STF.missed_note(sh, has_fr, "図"), f"{STF.excel_note(has_fr)}。矢印か矢印の字にマウスを載せると、元の文と誰がを出す"]
     if not m["edges"]:
         notes = ["状態の遷移がまだ書かれていないので、箱だけを並べた"]
     elif m["main_from"] == "推定":
         notes.append("普段の流れは記載が無く、状態の並びと遷移から推した")
     first = m["processes"][0]["id"]
     names = [b["state"] for b in sh["boxes"]]
-    n = sum(ln["count"] for ln in sh["lines"])
+    n = sum(bool(ln["count"] or ln.get("arrival")) for ln in sh["lines"])    # この図に描いた遷移の数
     return f.wrap(W_, H_ + 26, f"{STF.heading(m, sh)}。{STF.lead(m, sh)}" + ("段階は " if sh["kind"] == "overview" else "状態は ") + "、".join(names)
                   + (f"。遷移は {n} 本" if n else "") + "。", purpose=purpose, detail=detail, notes=[x for x in notes if x],
                   fig_id=f"fig-states-{first}" + ("" if sh["kind"] in ("whole", "overview") else f"-{sh['name'].split()[-1]}"))

@@ -138,6 +138,8 @@ def _sheet(bk, name: str, lead: str, pages: list[ER.Page], cols: list, rows: lis
     from openpyxl.worksheet.pagebreak import Break
     ws, lead = bk._new(name, lead)
     n = len(cols)
+    widths = DL.number_widths(ws, [(h, w) for h, w, _ in cols], [[DB.cell_text(v) for v in r] for r in rows])
+    cols = [(h, w, kind) for (h, _, kind), w in zip(cols, widths)]
     for j, (_, w, _) in enumerate(cols, 1):
         ws.column_dimensions[get_column_letter(j)].width = w
     for j in range(n + 1, n + 1 + SPARE):

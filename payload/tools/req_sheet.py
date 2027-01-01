@@ -61,7 +61,7 @@ def _sheet(ws, cols, rows: list[list], *, note: str, lists_cols: dict | None = N
     """見出し 1 行 + 本体。文の列の ID を日本語に（人は呼び名・機能は名前）。絞り込み・見出しの固定・印刷の向き。"""
     from openpyxl.styles import Alignment
     from openpyxl.utils import get_column_letter
-    widths = DL.number_widths(ws, [(h, w) for h, w, _ in cols], rows)
+    widths = DL.number_widths(ws, [(h, w) for h, w, _ in cols], rows, paper="A3")
     for j, ((h, _, _), w) in enumerate(zip(cols, widths), 1):
         ws.cell(row=1, column=j, value=h)
         ws.column_dimensions[get_column_letter(j)].width = w

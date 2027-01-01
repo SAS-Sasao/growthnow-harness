@@ -1390,7 +1390,7 @@ class Book:
 
         import system_flow as SF
         ws, lead = self._new(name, lead)
-        cols = list(zip((h for h, _ in cols), DL.number_widths(ws, cols, [[cell_text(v) for v in r] for r in rows])))
+        cols = list(zip((h for h, _ in cols), DL.number_widths(ws, cols, [[cell_text(v) for v in r] for r in rows], paper="A3")))
         for j, (h, w) in enumerate(cols, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))

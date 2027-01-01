@@ -70,6 +70,15 @@ def test_元を書くまで検査が止め_承認もできず_3_つの値のど�
     assert [PV.approve(twin, "2", s, "人", "2027-11-01") for s in ("受託側", "発注元")] == [0, 0]
 
 
+def test_比べる写しが無ければ_足した作業の元を確かめられないので_承認しない(twin, capsys):   # noqa: F811
+    start(twin)
+    C.human(twin, "2", contract_change="不要", notes=[])
+    PV.copy_path(twin, 2).rename(twin / "x.yaml")
+    assert PV.unsourced(twin, "2") != [] and PV.unsourced(twin, "1") == []
+    capsys.readouterr()
+    assert PV.approve(twin, "2", "受託側", "人", "2027-11-01") == 1
+
+
 def _pair(root, x="設計から送った物", y="その残り", to=("5", "6")):
     """同じ版の中で、作業を 2 つ足す。"""
     for name, phase in zip((x, y), to):

@@ -577,7 +577,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>線</td>
-<td><div class="cw xl">左の列の箱の右の辺から右の列の箱の左の辺へと、同じ列の真下の箱への 2 種類。太い線は同じ分野の中、細い線は分野をまたぐ引き継ぎ</div></td>
+<td><div class="cw xl">左の列の箱の右の辺から右の列の箱の左の辺へと、同じ列の真下の箱への 2 種類。矢印は全部同じ色と太さにする</div></td>
 </tr>
 <tr>
 <td>引かない線</td>
@@ -597,11 +597,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>強調</td>
-<td><div class="cw xl">各文書の頁で違うのは、この文書の箱（枠の中の文書はその行）の太い枠と、出入りする線の太さだけ</div></td>
+<td><div class="cw xl">各文書の頁で違うのは、この文書の箱（枠の中の文書はその行）の太い枠だけ</div></td>
 </tr>
 <tr>
 <td>関連の書き方</td>
-<td><div class="cw xl"><span class="s">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。</span><span class="s">図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める。図の線は相手の箱から引き、位置づけの文と「関連の一覧」の表には、その文書の名前でつながりを書く。相手が無ければ <code class="nw">map_reason</code> に理由を書く）。</span><span class="s">図に箱が出るのに線が 1 本も無い文書と、相手も理由も無い <code class="nw">map: false</code> は spec_check の N7（<code class="nw">tools/map_lint.py</code>）がエラーにする。</span><span class="s">線は中身を受け渡すものだけ書く</span></div></td>
+<td><div class="cw xl"><span class="s">目録の各文書の <code class="nw">feeds</code>（<code>[{to: DOC-R02, what: 何を引き継ぐか}]</code>）に書く。</span><span class="s">図に出さない文書は <code class="nw">map: false</code>（<code class="nw">map_with</code> か <code class="nw">each.list</code> の相手があれば、相手の箱に含める。図の線は相手の箱から引き、位置づけの文と「関連の一覧」の表には、その文書の名前でつながりを書く。相手が無ければ <code class="nw">map_reason</code> に理由を書く）。</span><span class="s">図に箱が出るのに線が 1 本も無い文書と、相手も理由も無い <code class="nw">map: false</code> は spec_check の N7（<code class="nw">tools/map_lint.py</code>）がエラーにする。</span><span class="s">線は中身を受け渡すものだけ書く。</span><span class="s">図の並びを了承した後に足す線は、行に <code class="nw">late: true</code> を付ける。</span><span class="s">図には引き、箱の並びを決める計算には入れない</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -695,6 +695,18 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">体制図・関係図と要約の表（関係者は役割と決めること、会議体は名前・目的・頻度）だけ</div></td>
 </tr>
 <tr>
+<td>体制図の担当の箱</td>
+<td><div class="cw xl"><span class="s">何人（何行）もいる担当の組の箱は、だれが入るかを 1 行ずつ出す。</span><span class="s">全員の名前が決まっていれば名前、まだなら役割と人数。</span><span class="s">混ざる箱は、行ごとに「役割 名前」か「役割 人数」。</span><span class="s">入らない分は「ほか N 人」「ほか N 役割」と書き、続く枚の表に全部を出す。</span><span class="s">前の箱と同じ人が受け持つ組には「N 人が担当」と人数が残る。</span><span class="s">PJ 計画書の体制図も同じ</span></div></td>
+</tr>
+<tr>
+<td>人数の内数</td>
+<td><div class="cw xl">ステークホルダー一覧の行の <code class="nw">part_of</code> に、人数を含む行の ID を書く。人数を二重に数えない。役割と人数を出す箱では、元の行の下に「うち」を付けて並べる。書き誤りは検査 PK7 が警告する</div></td>
+</tr>
+<tr>
+<td>全体の業務フロー</td>
+<td><div class="cw xl"><span class="s">1 枚に収める。</span><span class="s">入らない案件だけ、つながる業務のまとまりで枚を分け、どの枚も同じ列・並び・幅にする。</span><span class="s">列が図の幅に並ばないときは、1 つの業務だけの部署を「そのほかの部署」の 1 列にまとめる。</span><span class="s">それでも箱の幅が下限（44pt）を割るときは、出る業務の少ない部署から順に同じ列へ移す（1 枚に収まる案件も、下限を割るときは同じ）。</span><span class="s">1 つの業務だけで 1 枚に入らないときは、次の枚に「（続き）」として続ける</span></div></td>
+</tr>
+<tr>
 <td>詳細の Excel</td>
 <td><div class="cw xl"><span class="s">部署・関心事・影響度などの一人ひとりの詳細はステークホルダー一覧（DOC-R12）。</span><span class="s">会議体の出る人・時期・ここで決めることなどは会議体一覧（DOC-R13）。</span><span class="s">原本は <code class="nw">stakeholders.yaml</code> のまま（Excel は生成物）</span></div></td>
 </tr>
@@ -704,7 +716,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>状態遷移図</td>
-<td><div class="cw xl"><span class="s">業務の対象ごとに 1 枚。</span><span class="s">状態の箱は 1 つずつ、上の段に普段の流れ（<code class="nw">main_path</code>）、下の段に脇道を置き、矢印に「きっかけ［条件］」（<code class="nw">label</code>。無ければ <code class="nw">trigger</code> と <code class="nw">when</code>）を書く。</span><span class="s">開始は黒丸、終了は二重丸。</span><span class="s">1 枚に入り切らなければ（目安は 12 状態・18 遷移）段階に分け、それでも入らない対象は表の枚にする。</span><span class="s">字は切らない。</span><span class="s">遷移がまだ無い対象は箱だけを並べる。</span><span class="s">誰が・判断・関わる機能は Excel の「状態」のシート</span></div></td>
+<td><div class="cw xl"><span class="s">業務の対象ごとに 1 枚。</span><span class="s">状態の箱は 1 つずつ、上の段に普段の流れ（<code class="nw">main_path</code>）、下の段に脇道を置き、矢印に「きっかけ［条件］」（<code class="nw">label</code>。無ければ <code class="nw">trigger</code> と <code class="nw">when</code>）を書く。</span><span class="s">開始は黒丸、終了は二重丸。</span><span class="s">1 枚に入り切らなければ（目安は 12 状態・18 遷移）段階に分け、それでも入らない対象は表の枚にする。</span><span class="s">字は切らない。</span><span class="s">段階に分けた枚には、ほかの段階から入る遷移も、左端の「段階 n から」の字か、元の状態の破線の箱「状態名（段階 n）」から描く。</span><span class="s">字と線が重なって置けない遷移は描かず、その枚（HTML は図）の注に「この枚に描いていない遷移」を書く。</span><span class="s">遷移がまだ無い対象は箱だけを並べる。</span><span class="s">誰が・判断・関わる機能は Excel の「状態」のシート</span></div></td>
 </tr>
 <tr>
 <td>第 7 部（決定の記録）</td>
@@ -775,11 +787,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>状態</td>
-<td><div class="cw xl"><span class="s">業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。</span><span class="s">業務と対象のプルダウン。</span><span class="s">関わる機能は遷移の <code class="nw">fn</code>、無ければ推したもの（「推定」）。</span><span class="s">状態の図は業務要件定義書に残し、その注記に「詳細は システム要件定義書（Excel）の状態のシート」と出る</span></div></td>
+<td><div class="cw xl"><span class="s">業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能・問合せ。</span><span class="s">社内向けの問合せの番号は出さない。</span><span class="s">業務と対象のプルダウン。</span><span class="s">関わる機能は遷移の <code class="nw">fn</code>、無ければ推したもの（「推定」）。</span><span class="s">状態の図は業務要件定義書に残し、その注記がこのシートを指す（機能要件がまだ無い段では「機能要件をまとめた後に作る」Excel と書く）</span></div></td>
 </tr>
 <tr>
 <td>出典と生成</td>
-<td><div class="cw xl">元の原本と生成の情報</div></td>
+<td><div class="cw xl">元の原本と生成の情報。システム要件定義書と、業務ごとの基本設計書では、各項目がどの要件・問合せで決まったかの表も出す（同じ 2 種の HTML は頁の末尾）</div></td>
 </tr>
 </tbody>
 </table>
@@ -1551,6 +1563,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>原本</td>
 <td><div class="cw xl"><span class="s"><code>docs/01-requirements/04-plan/estimate.yaml</code> の <code class="nw">scope_basis</code>（見積の前提）・<code class="nw">rates</code>（単金）・<code class="nw">work_days</code>（作業日数）・<code class="nw">calculated</code>（算出の結果）。</span><span class="s">形は <code class="nw">req-docs</code> の schemas.md「見積の算出」</span></div></td>
+</tr>
+<tr>
+<td>金額の書き方</td>
+<td><div class="cw xl">金額の文・題・図・表は千円で書く。千円未満は切り捨てる。単金と 1 人日あたりの単価は円のまま</div></td>
 </tr>
 <tr>
 <td>見積の前提</td>

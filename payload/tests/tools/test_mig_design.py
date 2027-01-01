@@ -186,7 +186,7 @@ def test_節は文と表で_まとまりは移行計画の名前_全部のまと
     assert "医療機関のマスタ" in text and "全部（2 のまとまり）" not in text   # まとまりが 2 つなら名前を並べる
     assert '<figure data-k="mig_tools">' in out and "…" not in text
     rows = MD.derived("_md_entities", DESIGN, data())
-    assert {r["_entity"]: (r["_rows"], r["_unmapped"]) for r in rows} == {"医療機関": ("1 行", "無し"), "受注": ("3 行", "無し")}
+    assert {r["_entity"]: (r["_rows"], r["_unmapped"]) for r in rows} == {"医療機関": ("1", "無し"), "受注": ("3", "無し")}
     d = copy.deepcopy(DESIGN)
     d["sets"].append({"id": "MS-03", "name": "売掛", "plan": "MP-02", "count": "1", "entities": [], "note": "設計中"})
     for t in d["tools"]:

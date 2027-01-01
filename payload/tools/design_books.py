@@ -17,7 +17,6 @@ specs/unit/ の単体テスト仕様、specs/features/ の受け入れのシナ�
 """
 from __future__ import annotations
 
-import copy
 import html
 import pathlib
 import posixpath
@@ -1336,6 +1335,8 @@ class Book:
         ws, lead = self._new(name, lead, sub)
         if not rows:
             rows = [[EMPTY] + [""] * (len(cols) - 1)]
+        widths = DL.number_widths(ws, [(h, w) for h, w, _ in cols], [[cell_text(v) for v in r] for r in rows])
+        cols = [(h, w, kind) for (h, _, kind), w in zip(cols, widths)]
         if len(cols) == 2:
             rows = _split_tall(ws, rows, cols[1][1])
         for j, (h, w, _) in enumerate(cols, 1):
@@ -1348,6 +1349,8 @@ class Book:
             for j, v in enumerate(r, 1):
                 kind = cols[j - 1][2]
                 c = ws.cell(row=i, column=j, value=cell_text(v) or None)
+                if c.data_type == "f":   # 「=」で始まる文を数式にしない
+                    c.data_type = "s"
                 c.alignment = Alignment(wrap_text=True, vertical="top", horizontal="center" if kind in ("mark", "short") else None)
                 if isinstance(v, Link) and v.target:
                     _hyperlink(c, v.target, base)
@@ -1373,11 +1376,15 @@ class Book:
                     ws.cell(row=i, column=j).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         ws.auto_filter.ref = f"A4:{get_column_letter(len(cols))}{last}"
         DL.fit_rows(ws, 5, last)
-        if note:
-            nc = ws.cell(row=last + 2, column=1, value=DL.hard_wrap(note, sum(w for _, w, _ in cols[:8]) * 0.85))
-            ST.excel_note(nc)
-            ws.merge_cells(start_row=last + 2, end_row=last + 2, start_column=1, end_column=min(len(cols), 8))
-            ws.row_dimensions[last + 2].height = DL.row_height_pt(nc.value.count("\n") + 1, ST.pt("note", "excel"))
+        if note:   # 1 行の高さの上限に入らない長い注は、次の行に続ける（切れて読めない額を作らない）
+            size = ST.pt("note", "excel")
+            most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
+            lines = DL.hard_wrap(note, sum(w for _, w, _ in cols[:8]) * 0.85).split("\n")
+            for k in range(0, len(lines), most):
+                at, chunk = last + 2 + k // most, lines[k:k + most]
+                ST.excel_note(ws.cell(row=at, column=1, value="\n".join(chunk)))
+                ws.merge_cells(start_row=at, end_row=at, start_column=1, end_column=min(len(cols), 8))
+                ws.row_dimensions[at].height = DL.row_height_pt(len(chunk), size)
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5" if freeze else None)
 
     def system_flow(self, name: str, lead: str, pages, cols: list[tuple[str, float]], rows: list[list]) -> None:
@@ -1388,6 +1395,7 @@ class Book:
 
         import system_flow as SF
         ws, lead = self._new(name, lead)
+        cols = list(zip((h for h, _ in cols), DL.number_widths(ws, cols, [[cell_text(v) for v in r] for r in rows], paper="A3")))
         for j, (h, w) in enumerate(cols, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))
@@ -1432,6 +1440,8 @@ class Book:
         blocks = blocks or [("", [("区分", 16, "text"), ("内容", 80, "text")], [])]   # 原本の無い案件もシートの形はそろえる
         ncol = max(len(c) for _, c, _ in blocks)
         widest = next(c for _, c, _ in blocks if len(c) == ncol)
+        widths = DL.number_widths(ws, [(h, w) for h, w, _ in widest], [[cell_text(v) for v in r] for _, _, rs in blocks for r in rs])
+        widest = [(h, w, kind) for (h, _, kind), w in zip(widest, widths)]
         for j, (_, w, _) in enumerate(widest, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=ncol)
@@ -1469,8 +1479,8 @@ class Book:
 
     def items(self, name: str, lead: str, groups: list[tuple[str, list[tuple]]], sub: int = 0) -> None:
         """1 件を 1 行にする項目と内容のシート。groups = [(項目, 行の並び)]。行は ("full", 文)・("no", 番号, 文)・("pair", 見出し, 内容)。
-        項目の列は、その項目の行の数だけ縦に結合する。改行はスライドの決まり（line_breaks.wrap）。1 行の高さの上限（409pt）を超える文は、
-        番号と見出しを付けない続きの行に分ける。"""
+        項目の名前は全部の行に書く（2 行目からは薄い字。doc_style.excel_repeat_labels）。改行はスライドの決まり（line_breaks.wrap）。
+        1 行の高さの上限（409pt）を超える文は、番号と見出しを付けない続きの行に分ける。"""
         from openpyxl.styles import Alignment
         from openpyxl.utils import get_column_letter
         ws, lead = self._new(name, lead, sub)
@@ -1507,9 +1517,7 @@ class Book:
                         marks.append(r)
                     r += 1
             ws.cell(row=top, column=1, value=label)
-            if r - 1 > top:
-                ws.merge_cells(start_row=top, end_row=r - 1, start_column=1, end_column=1)
-                spans.append((top, r - 1))
+            spans.append((top, r - 1))
         ST.mark_items(ws)
         ST.excel_table(ws, 4, 1, r - 1, len(ITEM_WIDTHS), label_col=True, kind="items")
         for i in range(5, r):
@@ -1521,8 +1529,8 @@ class Book:
             ws.cell(row=i, column=1).alignment = Alignment(wrap_text=True, vertical="top", horizontal="left", indent=ST.excel_pad())
         for i in marks:
             ws.cell(row=i, column=2).alignment = Alignment(wrap_text=True, vertical="top", horizontal="center")
-        for top, last in spans:   # openpyxl は読むときに結合の左上の線を端のセルへ写すので、下の線は最後の行と同じにしておく
-            ws.cell(row=top, column=1).border = copy.copy(ws.cell(row=last, column=1).border)
+        for top, last in spans:
+            ST.excel_repeat_labels(ws, top, last)
         DL.print_setup(ws, (4, 4), {"orientation": "landscape", "fit_width": True}, freeze="A5")
 
     def extras(self, items: list[tuple]) -> None:
@@ -1621,9 +1629,9 @@ class Book:
         ws.merge_cells(start_row=2, end_row=2, start_column=1, end_column=max(1, min(ncol, 8)))
         ws.row_dimensions[2].height = DL.row_height_pt(text.count("\n") + 1, ST.pt("body", "excel"))
 
-    def finish(self, path: pathlib.Path, today: str, note: str, lay: dict | None = None) -> None:
+    def finish(self, path: pathlib.Path, today: str, note: str, lay: dict | None = None, items: list | None = None) -> None:
         import render_forms
-        render_forms.source_sheet(self.wb, note, {"date": today})   # 改版履歴（render が入れた行）と出典と生成
+        render_forms.source_sheet(self.wb, note, {"date": today}, items)   # 改版履歴（render が入れた行）と出典と生成
         extra = [n for n in ("改版履歴", "出典と生成") if n in self.wb.sheetnames]
         self._cover(extra)
         render_forms.finish_book(self.wb, lay or {})
@@ -2468,8 +2476,10 @@ def business_book(m: Model, g: dict, path, rel, today, ver, d, map_model, projec
         bk.table("データ", "この業務の機能が使うデータ（エンティティ）と、どの機能が作る・読む・更新する・消すかを示す（CRUD マトリックスのこの業務の行）。"
                  "列の型と桁・状態の遷移は詳細設計のテーブル定義書にある。",
                  [("エンティティ", 22, "text")] + [(n, 20, "text") for n in ("作る機能", "読む機能", "更新する機能", "消す機能")] + [(m.set_name("entities", "テーブル定義書"), 28, "link")], rows, base=rel)
+    import origins
+    labels = {label.split(". ", 1)[-1]: label for label, _, _ in bk.toc}   # 出典の表の「この文書の章」は、シートの名前
     bk.finish(path, today, "本表は機能一覧・画面一覧・帳票一覧・バッチ一覧・外部 IF 一覧・CRUD マトリックスと、機能要件・業務要件を"
-              "業務ごとに集めて作った。")
+              "業務ごとに集めて作った。", items=origins.design_items(m, g, labels, ents))
 
 
 def mig_tool_book(m: Model, t: dict, path, rel, today, ver, d, map_model, project_name) -> None:

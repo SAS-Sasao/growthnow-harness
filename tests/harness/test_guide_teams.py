@@ -113,7 +113,7 @@ def test_人がファイルを直す手には_main_に入れる手順へのリ�
 
 @pytest.mark.parametrize("page", PAGES)
 def test_外へ出す設定に切り替える前に_承認する人と足りない物を確かめる(page):
-    """承認する人の設定より先に run.deploy を変えると、承認を待たずに反映できる。並びを持つのは実行手順書で、頁はその場面へリンクする。"""
+    """承認する人の設定より先に run.deploy を変えると、PoC は承認を待たずに出せて、AWS は止まる。並びを持つのは実行手順書で、頁はその場面へリンクする。"""
     for title, body in scenes(page):
         if "run.deploy" in body:
             at = body.index("run.deploy")
@@ -131,7 +131,7 @@ def test_設計の頁の場面は_承認の検査と記録の前にマージさ�
 
 
 def test_インフラの場面は_承認する人_変数_チームの順に書く():
-    """変数が無い環境の job は、エラーを出さずに飛ばされる。変数を登録した後は、承認する人の設定が無いと、マージだけで本番へ反映される。"""
+    """変数が無い環境の job は、エラーを出さずに飛ばされる。AWS は、承認する人の設定が無いと反映が止まるので、設定を先にする。"""
     flow = (ROOT / "payload-infra/.github/workflows/infra-apply.yml").read_text(encoding="utf-8")
     names = {n for cond in re.findall(r"(?m)^    if: (.+)$", flow) for n in re.findall(r"vars\.(\w+)", cond)}
     hands = steps(dict(scenes("guide-infra"))["インフラ（インフラのリポジトリ）"])

@@ -86,6 +86,7 @@ def test_シナリオ_台帳の本に_1_件_1_枚で中身が出る(tmp_path):
     assert CL.build({"changes": read(root, LEDGER)}, DOC, out, "2027-01-05", "0.1", "試し", root=root) == []
     ws = load_workbook(out)["4-1.CR-001 の中身"]
     labels = [str(c.value).replace("\n", "") for c in ws["A"] if c.value]
+    labels = list(dict.fromkeys(labels))   # 項目の名前は全部の行に、件名は頁の頭ごとに書く。1 つずつに減らして比べる
     assert labels[0] == "4-1. CR-001 の中身" and labels[2] == "CR-001 確定した受注の商品名を残す"
     assert labels[3:] == ["なぜ変えるか", "基準にした版", "決めてほしいこと", "機能の決まりの前と後", "残す値と今の値", "守る原則（受注登録）",
                           "影響する所", "受け入れの条件", "費用・日程・承認"]

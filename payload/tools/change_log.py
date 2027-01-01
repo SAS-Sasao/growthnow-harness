@@ -34,6 +34,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
+import estimate as ESTIMATE
 import doc_style as ST  # noqa: E402
 import id_shapes  # noqa: E402
 from intake import append_rows, set_fields  # noqa: E402
@@ -301,7 +302,7 @@ COLS = [("番号", 8, "id"), ("起票日", 11, "short"), ("依頼元", 12, "text
 IMPACT_COLS = [("番号", 8, "id"), ("影響する要件と成果物", 24, "text"), ("日程の影響", 20, "text"), ("費用の影響", 20, "text"),
                ("品質の影響", 16, "text"), ("判断の記録", 16, "text"), ("受託側の承認", 13, "text"), ("発注元の承認", 13, "text"),
                ("契約の扱い", 9, "short"), ("契約の変更", 13, "text")]
-SUM_COLS = [("判断", 14, "text"), ("件数", 9, "short"), ("うち追加費用の件数", 14, "short"), ("費用の額の合計（円）", 18, "short")]
+SUM_COLS = [("判断", 14, "text"), ("件数", 9, "short"), ("うち追加費用の件数", 14, "short"), ("費用の額の合計（千円）", 18, "short")]
 DROPDOWNS = {"優先度": PRIORITIES, "種類": KINDS, "判断": DECISIONS, "契約の扱い": CONTRACTS}
 
 
@@ -359,15 +360,20 @@ def build(data: dict, d: dict, path: pathlib.Path, today: str = "", ver: str = "
         impacts.append(_impact_row(r, nm, targets.get(_s(r.get("id")))))
     bk.table(parts.get("1", {}).get("name") or "変更の一覧",
              (parts.get("1", {}).get("lead") or "") + "色の付いた行は、まだ判断していない依頼である。", COLS, body)
+    amounts = [(_s(r.get("id")), _n(_impact(r).get("cost_amount"))) for r in rows]
     bk.table("影響と承認", "依頼ごとの影響（日程・費用・品質）と、判断の記録、双方の承認、契約の扱いを示す。双方が承認して変更が確定する。"
-             "契約の条件に影響する場合は、変更契約の締結で確定する。色の付いた行は、まだ判断していない依頼である。", IMPACT_COLS, impacts)
-    summary = []
+             "契約の条件に影響する場合は、変更契約の締結で確定する。色の付いた行は、まだ判断していない依頼である。", IMPACT_COLS, impacts,
+             note=ESTIMATE.exact_note(amounts) or "")
+    summary, sums = [], []
     for lab, key in [(x, x) for x in DECISIONS] + [("判断の前", "")]:
         hit = [r for r in rows if _s(r.get("decision")) == key]
+        costs = [_n(_impact(r).get("cost_amount")) or 0 for r in hit]
+        sums.append((costs, sum(costs)))
         summary.append([lab, len(hit), sum(1 for r in hit if _s(r.get("contract")) == "追加費用"),
-                        sum(_n(_impact(r).get("cost_amount")) or 0 for r in hit)])
+                        ESTIMATE.thousand(sum(costs))])
     bk.table("判断ごとのまとめ", "判断ごとの件数と、追加費用になる件数と額を示す。判断の前の件数が残っていれば、次の会議体で決める。",
-             SUM_COLS, summary)
+             SUM_COLS, summary, note="。".join(x for x in (ESTIMATE.exact_note([(r[0], s[1]) for r, s in zip(summary, sums)]),
+                                                        ESTIMATE.sum_note(sums)) if x))
     ws = bk.wb[bk.toc[2][1]]
     for i, row in enumerate(summary, 5):   # 件数と額は数のまま（Excel で足せるように）
         for j, v in enumerate(row[1:], 2):
@@ -421,7 +427,7 @@ def _impact_row(r: dict, nm, found: list[str] | None = None) -> list:
     target = lines(*found) if found else lines(nm(im.get("requirements")), nm(im.get("documents")))
     amount = _n(im.get("cost_amount"))
     sched = lines(_s(im.get("schedule_effect")), _s(im.get("schedule")))
-    cost = lines(_s(im.get("cost_effect")), "" if amount is None else f"{amount:,} 円", _s(im.get("cost")))
+    cost = lines(_s(im.get("cost_effect")), "" if amount is None else ESTIMATE.sen_yen(amount), _s(im.get("cost")))
     decided = lines(nm(r.get("decided_by")), _s(r.get("decided_on")), _s(r.get("meeting")))
     approved = [lines(nm(r.get(f"approved_{side}_by")), _s(r.get(f"approved_{side}_on"))) for side, _ in APPROVALS]
     signed = _s(r.get("contract_signed_on"))

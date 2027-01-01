@@ -86,7 +86,7 @@ deploy_flow:   # デプロイの流れ（CI/CD）。必須: step・action。env 
   action: ここにやることを書く
   approval: ここに反映の承認を書く
   env: ENV-01
-costs:   # コストの見積。必須: env・item
+costs:   # コストの見積。必須: env・item。monthly は「約 18 万円」「18〜20 万円」「180000」（円）の形（ドルは円にする）
 - id: CS-01
   env: ENV-01
   item: ここに項目を書く

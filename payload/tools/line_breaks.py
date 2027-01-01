@@ -18,6 +18,7 @@
 """
 from __future__ import annotations
 
+import collections
 import functools
 import re
 import sys
@@ -317,22 +318,21 @@ def wrap_keeping_urls(text: str, per: float, wfn=None, key: str | None = None, c
     at = 0
     for m in [*URL_TOKEN.finditer(text), None]:
         seg = text[at:m.start() if m else len(text)]
-        if at:
-            tail = _AFTER_URL.match(seg).group()
-            lines[-1] += tail
-            seg = seg[len(tail):]
         head = got.group() if m and (got := _BEFORE_URL.search(seg)) else ""
         seg = seg[:len(seg) - len(head)]
         if seg:
             add(wrap(seg, per, wfn, key))
         if m:
+            tail = _AFTER_URL.match(text, m.end()).group()
+            toks = _URL_CUT.findall(m.group()) if cut and size(m.group()) > per else [m.group()]   # URL だけで入れば割らない（検査と同じ決め）
+            toks[-1] += tail   # 後ろの括弧・句読点は URL の行に付けるので、幅を比べる前に足しておく
             parts = [head]
-            for tok in _URL_CUT.findall(m.group()) if cut else [m.group()]:
-                if parts[-1] != head and size(parts[-1] + tok) > per:
+            for tok in toks:
+                if parts[-1] != head and size((parts[-1] + tok).rstrip()) > per:
                     parts.append("")
                 parts[-1] += tok
             add(parts)
-            at = m.end()
+            at = m.end() + len(tail)
     return lines
 
 
@@ -451,7 +451,10 @@ def units(text: str) -> tuple[tuple[str, ...], ...]:
 
 
 FIGURE_RE = re.compile(r"(?<!\d)(?:\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}:\d{2}|\d{1,3}(?:,\d{3})+)(?!\d)")   # 途中で折らない日付・時刻・金額
-_FIGURE_UNIT = re.compile(r"[（(「『【〔［\[]*" + FIGURE_RE.pattern + r"(?P<yen> ?円)?[）)」』】〕］\]、。，．・]*")   # 前後の括弧・句読点・「円」も付けて動かす
+_FIGURE_UNIT = re.compile(r"[（(「『【〔［\[]*" + FIGURE_RE.pattern + r"(?P<yen> ?円|（千円[^（）]*）)?[）)」』】〕］\]、。，．・]*")   # 前後の括弧・句読点・「円」「（千円）」も付けて動かす
+
+
+_WHOLE_BRACKET = re.compile(rf"[（(「『【〔［\[][^（(「『【〔［\[）)」』】〕］\]]{{1,{BRACKET_MAX}}}[）)」』】〕］\][{re.escape(''.join(LINE_START_NG))}]*")
 
 
 def _split_long(piece: str, per: float, wfn) -> list[str]:
@@ -472,6 +475,10 @@ def _split_long(piece: str, per: float, wfn) -> list[str]:
         return [
             *(_split_long(piece[:one.start()], per, wfn) if one.start() else []), piece[one.start():end],
             *(_split_long(piece[end:], per, wfn) if end < len(piece) else [])]
+    for br in _WHOLE_BRACKET.finditer(piece):   # 1 行に入る短い括弧は前後で分け、中の語を割らない（「回収（リコー／ル）が」にしない）
+        if br.group() != piece and wfn(br.group()) <= per:
+            return [*(_split_long(piece[:br.start()], per, wfn) if br.start() else []), br.group(),
+                    *(_split_long(piece[br.end():], per, wfn) if br.end() < len(piece) else [])]
     for ch in piece:   # 字の種類の変わり目で詰める
         if cur and wfn(cur + ch) > per:
             j = max((m for m in range(1, len(cur)) if ok_cut(cur, m)), default=0)
@@ -567,6 +574,74 @@ def wrap(text: str, per: float, wfn=None, key: str | None = None, breaks: str | 
     for part in sentence_parts(str(text), br):
         out += _pack(part, round(float(per), 3), key)
     return out
+
+
+SPLIT_KINDS = ("カタカナ語の途中", "漢字の熟語の途中", "文節の途中", "助詞の前", "数と単位の間")   # break_kind のうち、日本語の語を割る物
+HEAD_PUNCT = "、。，．）)」』】〕］"   # 行の頭に置かない句読点と閉じ括弧
+LATIN_TOKEN = re.compile(r"[0-9A-Za-z０-９Ａ-Ｚａ-ｚ]+(?:[-_./%,:+&][0-9A-Za-z０-９Ａ-Ｚａ-ｚ]+)*%?")   # 英数の語・ID・数（中では折らない）
+
+
+def _folds(text: str, lines: list[str]):
+    """text を lines に折った所（次の行が text の何字目から始まるか）と、次の行。"""
+    at = 0
+    for line, after in zip(lines, lines[1:]):
+        for ch in line:   # 折った所の空白は行から落ちるので、字を拾って位置を出す
+            if not ch.isspace():
+                at = text.find(ch, at) + 1
+        yield at, after
+
+
+def _cut_at(text: str, spans: list[tuple[int, int]], at: int) -> list[tuple[int, int]]:
+    """at の字の前で折ると割れる英数の語・ID・数。「_」の後は物理名を折る所なので数えない（ER 図の名前）。"""
+    return [] if text[at - 1:at] == "_" else [(a, b) for a, b in spans if a < at < b]
+
+
+def _token_cuts(text: str, lines: list[str]) -> collections.Counter:
+    """lines の折り目が中に入る英数の語・ID・数（text の中の位置）。"""
+    spans = [m.span() for m in LATIN_TOKEN.finditer(text)]
+    return collections.Counter(s for at, _ in _folds(text, lines) for s in _cut_at(text, spans, at))
+
+
+def _bad_folds(text: str, lines: list[str], line_cap: float) -> float:
+    """text を lines に折った所のうち、語の途中（日本語と英数）と、句読点が行の頭に来る所の数。閉じ括弧の後の助詞が行の頭に
+    来る所は、語を割るよりは良いので半分に数える。line_cap は 1 行に入る全角の字数。"""
+    n, tokens = 0.0, [m.span() for m in LATIN_TOKEN.finditer(text)]
+    for at, after in _folds(text, lines):
+        if after[:1] and after[0] in HEAD_PUNCT:
+            n += 1
+        elif _cut_at(text, tokens, at):
+            n += 1
+        elif 0 < at < len(text) and not text[at - 1].isspace() and not text[at].isspace():
+            a, c = _kind(text[at - 1]), _kind(text[at])
+            if not {a, c} & {"kanji", "kata", "hira"}:
+                continue
+            kind = break_kind(text, at, line_cap)
+            if kind == "助詞の前" and text[at - 1] in CLOSE_BR:
+                n += 0.5
+            elif kind in SPLIT_KINDS or (kind == "括弧の中" and a == c and a in ("kanji", "kata") and at not in boundaries(text)):
+                n += 1
+    return n
+
+
+def mend(text: str, lines: list[str], per: float, wfn=None, key: str | None = None) -> list[str]:
+    """字の幅だけで折った結果 lines に、語の途中の折れ（か行の頭の句読点）があれば、wrap（文節の区切り）で折り直す。
+    無ければ lines をそのまま返す（図の折り方を、直す所の外では変えない）。折り直しで減らないとき・割れていなかった英数の
+    語・ID・数を割るとき・幅を超える行が出るとき・budoux が無いときも lines のまま。per・wfn・key は wrap と同じ。"""
+    if len(lines) < 2:
+        return lines
+    size = wfn or zen
+    cap = per / size("あ")
+    try:
+        bad = _bad_folds(text, lines, cap)
+        if not bad:
+            return lines
+        new = [x.strip() for x in wrap(text, per, wfn, key, breaks="")]
+        new = [x for x in new if x]
+        if any(size(x) > per for x in new) or _bad_folds(text, new, cap) >= bad or _token_cuts(text, new) - _token_cuts(text, lines):
+            return lines
+    except ImportError:
+        return lines
+    return new
 
 
 def _pack(part: str, per: float, key: str) -> list[str]:

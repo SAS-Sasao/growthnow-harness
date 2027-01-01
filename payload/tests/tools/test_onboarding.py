@@ -8,6 +8,7 @@ import re
 import textwrap
 
 import onboarding
+import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -855,3 +856,13 @@ def test_範囲の図に_もう決まった論点を未決として出さない(
     assert not [w for w in ("メールの注文を入れるか", "帳票は何種か", "端末を配るか", "消した論点か") if w in fig]
     files[SCOPE_REL] = files[SCOPE_REL].replace("due: TBD", "status: 決定済み")
     assert "境目が決まっていないもの" not in onboarding.default_figure(sources(files)[0], "2027-06-18")("scope", purpose="範囲")
+
+
+@pytest.mark.parametrize("other", ["要確認", "確認済"])
+def test_記録の同じ組の_2_行は_1_組と数える(other):
+    """2 つの枝の記録を両方残すと同じ組が 2 行並ぶ。案件概要の数は、影響の確かめの道具と同じく 1 組にまとめる（backlog 629）。"""
+    open_ = {"id": "FN-001>a.yaml", "origin": "FN-001", "file": "a.yaml", "status": "要確認"}
+    second = dict(open_, status=other, by="担当", result="直した")
+    for items in ([open_, second], [second, open_]):
+        got = onboarding._impact({REV_FILE: {"items": items}}, {})
+        assert (got["stale"], got["done"], [f["count"] for f in got["by_file"]]) == (1, 0, [1]), (items, got)

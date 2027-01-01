@@ -8,6 +8,7 @@ import re
 import anchor_sheet as AS
 import design_books as DB
 import doc_layout as DL
+import doc_style as ST
 import function_anchor as FA
 import line_breaks as LB
 import pytest
@@ -47,7 +48,7 @@ def blocks(ws):
             if not out or out[-1][0] != vals[0]:
                 out.append((vals[0], []))
         elif any(v is not None for v in vals):
-            if vals[0] is not None:
+            if vals[0] is not None and not ST.is_repeat(ws.cell(r, 1)):   # 2 行目からの項目の名前は、同じ項目の続き
                 out[-1][1].append((vals[0], []))
             out[-1][1][-1][1].append([v for v in vals[1:] if v is not None])
     return out
@@ -182,12 +183,13 @@ def test_誰がに名前が続いても_名前の切れ目では鳴らない(tmp
 
 
 def test_誰がが頁をまたいで続いても_名前の切れ目では鳴らない(tmp_path):
-    """次の頁の頭には機能の見出しを繰り返すが、「誰が」の項目の名前は繰り返さない。続きの升も、名前の並びとして見る。"""
+    """次の頁の頭には機能の見出しと「誰が」の項目の名前を繰り返す。続きの升も、名前の並びとして見る。"""
     roles = ", ".join(f"担当の役割その{i}番" for i in range(1, 120))
     p = book(project(tmp_path, {FR: [("roles: [営業事務]\n", f"roles: [{roles}]\n")]}))
     ws = sheet(p)
     tops = [r for r in range(4, ws.max_row + 1) if str(ws.cell(r, 1).value or "").startswith("1. 受注登録")]
-    assert len(tops) > 1 and ws.cell(tops[1] + 1, 1).value is None   # 「誰が」の途中で頁が変わる例になっている
+    top = ws.cell(tops[1] + 1, 1)
+    assert len(tops) > 1 and top.value == "誰が" and ST.is_repeat(top)   # 「誰が」の途中で頁が変わる例になっている
     rep = V.Rep(p, p.parent)
     V.check_xlsx(p, rep)
     assert [i for i in rep.issues if i["code"] == "E10"] == []
@@ -300,3 +302,38 @@ def test_中の表の見出しの線の色を変えると_線の検査が鳴る(
             setattr(b, edge, Side(style="thin", color=color))
             ws.cell(row, col).border = b
     assert any("色が違う" in why for _, why in DL.line_gaps(ws, "受注.xlsx"))
+
+
+def test_機能要件のシートも_全部の行に項目の名前を書き_2_行目からは薄い字(tmp_path):
+    """機能仕様のシートと同じ決まり。頁をまたいだ続きの先頭でも、何の項目の続きかが分かる。"""
+    ws = long_case(tmp_path, 60)
+    wide = {m.min_row for m in ws.merged_cells.ranges if (m.min_col, m.max_col) == (1, 5) and m.min_row > 2}
+    assert [str(m) for m in ws.merged_cells.ranges if m.min_col == 1 and m.max_col == 1] == []
+    seen, page_top, continued = set(), False, 0
+    for r in range(4, ws.max_row + 1):
+        c = ws.cell(r, 1)
+        if r in wide:
+            page_top = True
+            function = c.value
+            continue
+        if not any(ws.cell(r, k).value for k in range(2, 6)):
+            continue
+        assert c.value, r
+        key = (function, c.value)
+        assert (ST.is_repeat(c), bool(c.font.b)) == ((True, False) if key in seen else (False, True)), (r, c.value)
+        if key in seen and not page_top:   # 同じ項目の行の間に線を引かない
+            assert not (c.border.top and c.border.top.style) and not (ws.cell(r - 1, 1).border.bottom and ws.cell(r - 1, 1).border.bottom.style), r
+        continued += bool(page_top and key in seen)
+        seen.add(key)
+        page_top = False
+    assert continued >= 1
+    assert DL.line_gaps(ws, "受注.xlsx") == []
+
+    def lum(rgb):
+        v = [int(rgb[-6:][i:i + 2], 16) / 255 for i in (0, 2, 4)]
+        v = [x / 12.92 if x <= 0.04045 else ((x + 0.055) / 1.055) ** 2.4 for x in v]
+        return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]
+
+    faint = next(ws.cell(r, 1) for r in range(4, ws.max_row + 1) if ws.cell(r, 1).value and ST.is_repeat(ws.cell(r, 1)))
+    a, b = sorted((lum(faint.font.color.rgb), lum(faint.fill.fgColor.rgb)), reverse=True)
+    assert (a + 0.05) / (b + 0.05) >= 4.5

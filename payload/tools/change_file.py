@@ -683,13 +683,13 @@ def reviewed(root, cid: str, by: str, note: str = "", today: str | None = None) 
     if lost:
         raise ValueError(f"{cid} を、まだ原本に反映していない: {'、'.join(lost)}")
     ids = {src.id_of(c) for c in _dicts(k.doc.get("changes"))} | {s(m.get("at")) for m in _dicts(k.doc.get("master_values"))}
-    doc = impact._ledger(root)
-    wait = [s(x.get("id")) for x in _dicts(doc.get("items")) if s(x.get("status")) == impact.STALE and s(x.get("origin")) in ids]
+    doc, items = impact._ledger(root), impact._items(root)
+    wait = [s(x.get("id")) for x in items if s(x.get("status")) == impact.STALE and s(x.get("origin")) in ids]
     if wait:
         raise ValueError(f"影響の記録に、要確認の組が {len(wait)} 件残っている: {'・'.join(wait[:5])}。`tools/impact.py confirm` で確かめてから残す")
     row = {"id": cid, "file": s(k.row.get("approved_file")), "by": s(by), "on": today or dt.date.today().isoformat(), "note": s(note) or None}
     rows = [x for x in _dicts(doc.get("changes")) if s(x.get("id")) != cid] + [row]
-    impact._write_ledger(root, list(doc.get("items") or []), impact._kept(root), rows)
+    impact._write_ledger(root, items, impact._kept(root), rows)
     return row
 
 

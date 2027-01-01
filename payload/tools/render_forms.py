@@ -31,6 +31,7 @@ import source_yaml as yaml
 
 import doc_layout as DL
 import doc_style as ST
+import origins
 import estimate
 import people
 import revisions as REV
@@ -542,6 +543,8 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
         return _section_content(doc, part, next((s for r, s in rels if pathlib.PurePosixPath(r).name == "plan.yaml"), {}), h) if rels else []
     els = []
     for rel, src in rels:
+        if pathlib.PurePosixPath(rel).name == "inquiries.yaml":
+            src = origins.without_summary(src)
         for key, val in pick(src, part):
             if pathlib.PurePosixPath(rel).name == "estimate.yaml":   # 客先向けの見積（tools/estimate.py）
                 got = _estimate_content(doc, key, val, src, h)
@@ -550,12 +553,20 @@ def _content(doc, part: dict, rels: list[tuple[str, dict]], no_meta: set, h) -> 
                     continue
                 if key == "costs":
                     val = estimate.mask_costs(val)   # 人の作業の費用は単価と数量を出さない
+                if key == "assumptions":
+                    val = estimate.assumptions_shown(val)
+            note = None
+            if key == "costs" and isinstance(val, list):
+                note = estimate.monthly_note(val)
+                val = estimate.costs_shown(val)   # 費用の金額は千円
             with h["file_labels"](rel):   # no・yes などの見出しは原本の種類ごとに違う（render.FILE_LABELS）
                 els.append(_note(doc, str(h['labels'].get(key, key)), True))   # 原本の YAML の場所は書かない
                 if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
                     els += _rows_table(doc, val, h)
                 else:
                     els.append(_note(doc, h["text_of"](val)))
+            if note:
+                els.append(_note(doc, note))
     return els
 
 
@@ -991,14 +1002,15 @@ def revision_sheet(wb, rows: list[list[str]], by: list[tuple[str, str]] | None =
     return ws
 
 
-def source_sheet(wb, note: str, ctx: dict):
+def source_sheet(wb, note: str, ctx: dict, items: list | None = None):
     """末尾の「出典と生成」のシート（A4 縦の幅に収める）。様式に無いので足すシートなので、自前の様式の体裁（style.yaml）。
-    その前に「改版履歴」のシートを足す（ctx の revisions か、render が入れた REVISIONS）。"""
+    その前に「改版履歴」のシートを足す（ctx の revisions か、render が入れた REVISIONS）。
+    items があれば、その下に「どこで決まったか」の表を足す（tools/origins.py。列が 6 つになるので紙は横）。"""
     revs = ctx.get("revisions", REVISIONS) if isinstance(ctx, dict) else REVISIONS
     if revs is not None and "改版履歴" not in wb.sheetnames:
         revision_sheet(wb, revs)
     ws = wb.create_sheet("出典と生成")
-    width = 88
+    width = sum(origins.WIDTHS) if items else 88
     ws.column_dimensions["A"].width = width
     for i, t in enumerate(["出典", human(note), f"更新日: {ctx['date']}。"], 1):
         # 行は先に切っておく（字体の無い環境の LibreOffice で折り返しが紙の外へ出るため）。字の幅の違いに 2 割の余裕を見る
@@ -1007,8 +1019,17 @@ def source_sheet(wb, note: str, ctx: dict):
             ST.excel_title(c)
         else:
             ST.excel_note(c)
-    DL.fit_rows(ws, 1, 3, [1])
-    DL.print_setup(ws, None, {"orientation": "portrait"})
+    if not items:
+        DL.fit_rows(ws, 1, 3, [1])
+        DL.print_setup(ws, None, {"orientation": "portrait"})
+        return ws
+    for i in (1, 2, 3):   # 上の 3 行は、表の幅いっぱいに置く
+        cell = ws.cell(row=i, column=1)
+        ws.row_dimensions[i].height = DL.row_height_pt(str(cell.value or "").count("\n") + 1, DL.font_size(cell))
+        ws.merge_cells(start_row=i, end_row=i, start_column=1, end_column=len(origins.HEADS))
+    head = 7   # 上の 3 行・空き・題・説明の次の行が、表の見出し
+    origins.excel(ws, head - 2, items)
+    DL.print_setup(ws, (head, head), {"orientation": "landscape", "fit_width": True, "paper": "A4"})
     return ws
 
 

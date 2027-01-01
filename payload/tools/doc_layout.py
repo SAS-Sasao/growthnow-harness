@@ -151,9 +151,45 @@ def text_lines(text: str, width_pt: float, size_pt: float) -> int:
     return n
 
 
+NUMBER_HEADS = ("No.", "No", "番号")
+SHRUNK = 1.22       # 表の幅が、用紙の刷れる幅のこの倍を超えると「大きく縮めて刷る」と見る。本物の Excel で、2 桁の番号は横向きの A4 の
+#                     全幅 168 では 1 行、172 では折れ始めた（2027-01-01 に実測）
+_NUMBER = re.compile(r"[0-9]+")
+
+
+def number_widths(ws, cols: list[tuple[str, float]], rows: list[list], paper: str | None = None) -> list[float]:
+    """列の幅の並び。番号の列（見出しが No.・No・番号 で、値が数）の番号が 1 行に入る幅にし、増えた分はいちばん広いほかの列から引く
+    （印刷の幅の合計は変えない）。広げるのは 3 桁以上の番号がある表と、2 桁の番号があって大きく縮めて刷る表だけ（ほかは元の幅のまま）。
+    cols: (見出し, 幅) の並び。rows: 升の値の並び。paper: 用紙を決めて刷る表は "A3" か "A4"（無ければ print_setup と同じに決める）。
+    右寄せの升には字下げが 1 つ付くことがある（tools/design_books.py）ので、その分も見込む。横 1 頁に縮めて刷る表では字が幅を多く食うので、
+    1 桁分の余りを見る（本物の Excel で、4 桁は余りを見ない幅 7 では 2 行に、3 桁は幅 5 では 1 字ずつに折れた）。"""
+    widths = [w for _, w in cols]
+    others = [k for k, (h, _) in enumerate(cols) if h not in NUMBER_HEADS]
+    for j, (head, w) in enumerate(cols):
+        if head not in NUMBER_HEADS or not others:
+            continue
+        digits = max((len(str(r[j])) for r in rows if j < len(r) and _NUMBER.fullmatch(str(r[j]))), default=0)
+        used, a4 = sum(widths) * UNIT_PT, printable_width_pt(ws, True, a3=False)
+        a3 = paper == "A3" or (paper is None and used > a4 * 1.6)
+        if digits < 2 or digits == 2 and used <= printable_width_pt(ws, True, a3=a3) * SHRUNK:
+            continue
+        need = w
+        while text_lines("0" * (digits + 1), text_width_pt(ws, need, 1), ST.pt("table", "excel")) > 1:
+            need += 1
+        widest = max(others, key=lambda k: widths[k])
+        widths[widest] -= need - w
+        widths[j] = need
+    return widths
+
+
+def digit_px(ws) -> int:
+    """列幅 1 の画素数（本の標準の字の数字 1 つ分）。自前の字体のブック用。"""
+    return max(1, round(DIGIT_EM * float(ws.parent._fonts[0].sz or 10) * 96 / 72))
+
+
 def text_width_pt(ws, width_chars: float, indent: float = 0) -> float:
     """列幅 width_chars（Excel の単位）のうち、折り返しの見積もりで字に使える幅（pt）。自前の字体のブック用。"""
-    digit = max(1, round(DIGIT_EM * float(ws.parent._fonts[0].sz or 10) * 96 / 72))
+    digit = digit_px(ws)
     return max(1.0, ((width_chars * digit - CELL_PAD_PX) * 0.75 - indent * INDENT_PT) * WRAP_SAFETY)
 
 
@@ -538,6 +574,11 @@ def _judge(ws, cells: dict, box: dict, body: set, line) -> dict:
             if part == "col" and label and min(at[1], to[1]) == left:
                 part, want["label"] = "label", label[0]
             s = line(at, e)
+            # 繰り返した項目の章と名前の間は線を引かない。上が別の行（頁の頭の見出し）なら、そこは項目の始まりと同じに線を引く
+            if part == "row" and at[1] == to[1] and ST.is_repeat(cells[max(at, to)]) and cells[min(at, to)].value == cells[max(at, to)].value:
+                if s is not None and s.style != "dashed":
+                    wrong.append(f"{name}に余分な線")
+                continue
             if sub and part != "frame" and subhead(at if e in ("top", "left") else to):
                 part, want["subhead"] = "subhead", sub
             if want[part] is None:

@@ -18,7 +18,7 @@ jobs:
     # 実行時間の上限の既定 180 分（/pj の Q&A と同じ）。オーケストレーターは残り 20 分で段を切り上げて PR を出す
     timeout-minutes: 190
     env:
-      # ヘッドレスで Subagent の完了を待たずに終わるのを防ぐ（cc-sier の決まり #618）
+      # ヘッドレスで Subagent の完了を待たずに終わるのを防ぐ
       CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
       # 最後の手番の後に裏の作業を待つ上限を無くす（既定 10 分で打ち切って途中の結果を捨てる。全体の上限は timeout-minutes）
       CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "0"

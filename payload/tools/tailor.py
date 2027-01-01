@@ -163,6 +163,8 @@ def fictional_names(root: pathlib.Path) -> bool:
 
 PUBLIC_INTERNAL = ("DOC-X05",)   # 公開のサイトに載せられる社内向けの文書（道具の中の一覧。目録の印は載せない側に倒すことだけができる）
 INTERNAL_NOTE = "社内向けの文書（客先には出さない）"   # 社内向けの HTML の頁の上の 1 行（tools/render.py が入れる）
+SAMPLE_NOTE = "架空の案件の見本"   # 公開に出す架空の案件の社内向けの頁の上の 1 行（「客先には出さない」と言えないため）
+NOTE_MARK = 'class="internal-note"'   # 上の 1 行に付ける印。公開の関門は文でなくこの印で見る（文は頁の種類で変わる）
 
 
 def public_gate(d: dict, fictional: bool = False, hits: list[str] | tuple = ()) -> str:
@@ -198,7 +200,7 @@ def public_file_gate(rel: str, text: str = "", root: pathlib.Path | None = None)
     did = pathlib.PurePosixPath(rel).name.split("_")[0]
     if did in FIXED_PRIVATE:
         return "見積内訳は公開に載せない"
-    if INTERNAL_NOTE in text and did not in PUBLIC_INTERNAL:
+    if (NOTE_MARK in text or INTERNAL_NOTE in text) and did not in PUBLIC_INTERNAL:   # 文は、印の無い手直しの頁のためにも見る
         return "社内向けの頁で、公開に載せられる社内向けの文書の一覧に無い"
     if root is not None and did in PUBLIC_INTERNAL:
         import estimate

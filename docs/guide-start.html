@@ -604,8 +604,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="名前"><code class="nw">VERCEL_API_TOKEN</code>・<code class="nw">NEON_API_KEY</code></td>
 <td data-label="種類">secret</td>
-<td data-label="置く所">リポジトリ</td>
-<td data-label="何に使う"><div class="cw">PoC の環境の plan と反映（アプリの <code class="nw">VERCEL_TOKEN</code> とは名前が違う）</div></td>
+<td data-label="置く所">environment <code class="nw">poc</code></td>
+<td data-label="何に使う"><div class="cw">PoC の環境への反映（アプリの <code class="nw">VERCEL_TOKEN</code> とは名前が違う）</div></td>
+</tr>
+<tr>
+<td data-label="名前"><code class="nw">VERCEL_PLAN_TOKEN</code>・<code class="nw">NEON_PLAN_API_KEY</code></td>
+<td data-label="種類">secret</td>
+<td data-label="置く所">environment <code class="nw">poc-plan</code></td>
+<td data-label="何に使う"><div class="cw">PR で回る PoC の plan。反映用とは別の、範囲の狭い鍵にする</div></td>
 </tr>
 <tr>
 <td data-label="名前"><code class="nw">TF_BACKEND_POC</code></td>
@@ -630,7 +636,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p><strong>environment（人の承認の壁）</strong></p>
 <div class="tbl stack">
-<table class="n1 n2">
+<table class="n1">
 <thead>
 <tr>
 <th>リポジトリ</th>
@@ -642,12 +648,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="リポジトリ">アプリ</td>
 <td data-label="environment"><code class="nw">poc</code>・<code class="nw">production</code></td>
-<td data-label="決めること"><div class="cw">承認する人と、反映してよい枝（<code class="nw">main</code> だけ）</div></td>
+<td data-label="決めること"><div class="cw xl">承認する人と、反映してよい枝（<code class="nw">main</code> だけ）</div></td>
 </tr>
 <tr>
 <td data-label="リポジトリ">インフラ</td>
-<td data-label="environment"><code class="nw">poc</code>・<code class="nw">production</code></td>
-<td data-label="決めること"><div class="cw"><code class="nw">production</code> に承認する人。設定が無いと、変数がそろった後の AWS への反映は、承認を待たず main へのマージで動く</div></td>
+<td data-label="environment"><code class="nw">poc</code>・<code class="nw">poc-plan</code>・<code class="nw">production</code></td>
+<td data-label="決めること"><div class="cw xl"><code class="nw">poc</code> は反映してよい枝（<code class="nw">main</code> だけ）。<code class="nw">poc-plan</code> は PR の plan の鍵を置く。<code class="nw">production</code> は承認する人と、反映してよい枝（<code class="nw">main</code> だけ）。承認する人の設定が無いと、AWS への反映は止まる</div></td>
 </tr>
 </tbody>
 </table>
@@ -656,8 +662,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="box-title">人が確かめること</p>
 <ul>
 <li>アプリの設定は、案件のリポジトリで <code>uv run python tools/publish_keys.py --target poc</code>（AWS は <code class="nw">--target aws</code>）を打って確かめる。「未設定」「警告」が残る間は、外への反映に切り替えない</li>
-<li>上のコマンドは、environment の secret と変数がそろっているかを見ない。GitHub の設定の画面で、表の名前と比べる</li>
-<li>承認する人を置けるかは、GitHub のプランと公開範囲で違う。設定の手順と、置けないときの代わりは、案件の <code class="nw">.claude/HARNESS.md</code> の「脅威の見方」にある</li>
+<li>上のコマンドは、デプロイに要る secret と変数の足りない名前も出す。値は読まない。組織に置いた物は見ない</li>
+<li>インフラのリポジトリには、このコマンドが無い。GitHub の設定の画面で、表の名前と比べる</li>
+<li>承認する人を置けるかは、GitHub のプランと公開範囲で違う。設定の手順は、案件の <code class="nw">.claude/HARNESS.md</code> の「脅威の見方」にある</li>
+<li>非公開のリポジトリの GitHub Pro・Team で承認する人を置けないときは、使える枝を <code class="nw">main</code> だけにする。そのうえで、environment <code class="nw">production</code> の変数 <code class="nw">DEPLOY_APPROVAL</code> に <code class="nw">branch-only</code> を入れる</li>
+<li>この変数は、公開のリポジトリでは使えない。承認する人を設定できる案件では使わない</li>
+<li>非公開の GitHub Free では、プランを上げるまで本番へ反映できない</li>
 </ul>
 </div>
 <h2 id="s-案件のリポジトリを作る-new-project">案件のリポジトリを作る（<code class="cc nw">/new-project</code>）</h2>

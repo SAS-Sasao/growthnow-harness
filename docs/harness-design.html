@@ -705,7 +705,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>反映は Actions だけが行う。AI に書き込みの鍵は渡さない（OIDC・secret は workflow の中だけ）</li>
 <li>PoC（Vercel + Neon）は自律で反映まで進めてよい。AWS は plan までを自律で進め、反映は環境ごとの人の承認（GitHub の environment）を通す</li>
 <li>手元で <code class="nw">terraform apply</code>・<code class="nw">terraform destroy</code>・<code class="nw">vercel --prod</code> は hooks が止める</li>
-<li>承認する人の設定が無い環境では、承認を待たずに反映される。設定は<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>、確かめる道具は <code class="nw">tools/publish_keys.py</code></li>
+<li><code class="nw">production</code> に承認する人の設定が無いと、AWS への反映は止まる。PoC は、設定が無いと承認を待たずに反映される。設定は<a href="./guide-start.html#s-GitHub-の-secret-と変数">GitHub の secret と変数</a>、確かめる道具は <code class="nw">tools/publish_keys.py</code></li>
 <li>手元の hooks は、誤りを止めるためにある。最後の守り（壁）は、鍵の置き場（GitHub の environment の secret）と人の承認である（<code class="nw">.claude/HARNESS.md</code>「脅威の見方」）</li>
 </ul>
 <h2 id="s-9-画面-UI-UX">9. 画面（UI/UX）</h2>

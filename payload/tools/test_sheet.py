@@ -21,7 +21,7 @@ import req_sheet as RS
 
 VP_COLS = [("No", 5, "text"), ("要件の種類", 11, "text"), ("要件", 34, "text"), ("確かめる観点", 44, "text"), ("確かめ方", 34, "text"),
            ("合否の基準", 38, "text"), ("段", 11, "text"), ("使うデータ", 22, "text"), ("結果", 10, "text"), ("要件の ID", 12, "id")]
-SUM_COLS = [("要件の種類", 14, "text"), ("要件の数", 10, "text"), ("観点の数", 10, "text"), ("観点の無い要件", 70, "text")]
+SUM_COLS = [("要件の種類", 14, "text"), ("要件の数（件）", 12, "text"), ("観点の数（件）", 12, "text"), ("観点の無い要件", 70, "text")]
 FALLBACK_LISTS = {"test_result": {"label": "テストの結果", "values": ["未実施", "合格", "不合格", "保留"]}}
 
 
@@ -50,7 +50,7 @@ def build(data: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
                             "「結果」の列は総合テストで書く（プルダウン）。右の列の要件の ID で、業務要件定義書・システム要件定義書の行とつなぐ。"
                             + (f"観点の無い要件が {miss} 件ある（「要件ごとの数」のシート）。" if miss else ""))
     idx = PD.req_index(data)
-    srows = [[k, f"{n} 件", f"{p} 件", "\n".join(f"{idx[i]['name']}（{i}）" for i in m) or "無し"] for k, n, p, m in cov["kinds"]]
+    srows = [[k, n, p, "\n".join(f"{idx[i]['name']}（{i}）" for i in m) or "無し"] for k, n, p, m in cov["kinds"]]
     warns += RS._sheet(wb.create_sheet("要件ごとの数"), SUM_COLS, srows, wb=wb,
                        note="数える要件は、システムでやる業務要件（業務要件の範囲に「システム」があるもの）と、非機能要件の全件。"
                             "観点の無い要件は、観点を足すか、確かめない理由を全体テスト計画の総合テスト計画の方針に書く。")

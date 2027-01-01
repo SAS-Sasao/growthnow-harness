@@ -80,3 +80,27 @@ def test_図と対の表の番号の列も_同じ決め方にする():
     ES._sheet(bk, "関連の一覧", "関連を示す。", ER.area_pages(m, "DA-01", physical=False), cols, rows, note, "")
     ws = bk.wb.worksheets[-1]
     assert _lines(ws, 1, "12345") == 1 and sum(_widths(ws, len(cols))) == sum(w for _, w, _ in cols)
+
+
+def _wide(total, last, *, table=None):
+    """全幅が total になる表（いちばん広い列で調える）。"""
+    cols = [("No.", 5, "short"), ("ケース", 28, "text"), ("入力", total - 5 - 28 - 9, "text"), ("ID", 9, "id")]
+    return cols, _rows(last)
+
+
+@pytest.mark.parametrize("total,last,width", [(172, "13", 6), (187, "99", 6), (218, "41", 6), (187, "9", 5), (165, "13", 5), (168, "99", 5)])
+def test_2桁の番号の列は_大きく縮めて刷る表だけ広げる(total, last, width):
+    cols, rows = _wide(total, last)
+    bk = _book()
+    bk.table("テストケース", "ケースを示す。", cols, rows)
+    got = _widths(bk.wb.worksheets[-1], 4)
+    assert got[0] == width and sum(got) == total
+
+
+def test_A3_で刷る表の2桁の番号の列は_縮め方が小さいので_そのまま():
+    import doc_style as ST
+    wb = Workbook()
+    ST.excel_workbook(wb)
+    cols = [("No", 5, "text"), ("要件", 100, "text"), ("確かめる観点", 104, "text"), ("要件の ID", 12, "id")]      # 全幅 221。A3 の横
+    RS._sheet(wb.active, cols, [["1", "締める", "締まる", "BR-001"], ["35", "返す", "返る", "BR-002"]], note="注", wb=wb)
+    assert _widths(wb.active, 4) == [5, 100, 104, 12]

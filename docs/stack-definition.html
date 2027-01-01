@@ -230,6 +230,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-結果の読み取りの約束">結果の読み取りの約束</a></li>
 <li><a href="#s-確定の一覧の形">確定の一覧の形</a></li>
 <li><a href="#s-UT-と部品の対応">UT と部品の対応</a></li>
+<li><a href="#s-後で変えるとき">後で変えるとき</a></li>
 <li><a href="#s-まだ決まっていないこと-見ていない物">まだ決まっていないこと・見ていない物</a></li>
 </ul>
 </div>
@@ -244,12 +245,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>定義は <code>docs/02-design/00-architecture/build-definition.yaml</code> に書き、人が設計の承認で見る。無い案件は、同梱の定義（裏側が Python、画面が React）で動く</li>
 <li>試験を先に書く・確定した期待値を変えない・実装を隠さない、の守りは、言語ではなくこの定義の分類を見る</li>
-<li>欄の名前と意味は、後で変えると案件の定義・入口・確定の一覧を書き直すことになる。変えるときは <code class="nw">schema</code> の番号を上げる</li>
+<li>欄の名前と意味は、後で変えると案件の定義・入口・確定の一覧を書き直すことになる。変え方の決まりは「後で変えるとき」にある</li>
 </ul>
 <p>いまあるのは、定義を読んで確かめる道具だけである。守り・CI・担当はまだこの定義を読まず、今までどおりに動く。</p>
 <h2 id="s-例">例</h2>
 <p>裏側が Java、画面が同梱の React の案件。</p>
-<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="components:">components:</span><span class="ln" data-text="  - id: api">  - id: api</span><span class="ln" data-text="    stack: [TS-01, TS-14]">    stack: [TS-01, TS-14]</span><span class="ln" data-text="    roots: [apps/api]">    roots: [apps/api]</span><span class="ln" data-text="    files:">    files:</span><span class="ln" data-text="      source:    [&quot;apps/api/src/main/**&quot;]">      source:    [&quot;apps/api/src/main/**&quot;]</span><span class="ln" data-text="      test:      [&quot;apps/api/src/test/java/**&quot;, &quot;!**/*DetailTest.java&quot;]">      test:      [&quot;apps/api/src/test/java/**&quot;, &quot;!**/*DetailTest.java&quot;]</span><span class="ln" data-text="      internal:  [&quot;apps/api/src/test/java/**/*DetailTest.java&quot;]">      internal:  [&quot;apps/api/src/test/java/**/*DetailTest.java&quot;]</span><span class="ln" data-text="      control:   [&quot;apps/api/src/test/resources/junit-platform.properties&quot;]">      control:   [&quot;apps/api/src/test/resources/junit-platform.properties&quot;]</span><span class="ln" data-text="      depends:   [&quot;apps/api/pom.xml&quot;]">      depends:   [&quot;apps/api/pom.xml&quot;]</span><span class="ln" data-text="      generated: [{glob: &quot;apps/api/src/gen/**&quot;, from: [&quot;specs/design/main/openapi.yaml&quot;], command: script/gn/api/generate}]">      generated: [{glob: &quot;apps/api/src/gen/**&quot;, from: [&quot;specs/design/main/openapi.yaml&quot;], command: script/gn/api/generate}]</span><span class="ln" data-text="      other:     [{glob: apps/api/README.md, reason: 説明だけ}]">      other:     [{glob: apps/api/README.md, reason: 説明だけ}]</span><span class="ln" data-text="    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start}">    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start}</span><span class="ln" data-text="    results: {unit: junit-xml}">    results: {unit: junit-xml}</span><span class="ln" data-text="    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}">    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}</span><span class="ln" data-text="    alive:   {url: /health, expect: 200}">    alive:   {url: /health, expect: 200}</span><span class="ln" data-text="    env:     {tools: [{name: java, version: &quot;21&quot;}], services: docker/services.compose.yaml}">    env:     {tools: [{name: java, version: &quot;21&quot;}], services: docker/services.compose.yaml}</span><span class="ln" data-text="    dependency_commands: [mvn versions:set]">    dependency_commands: [mvn versions:set]</span><span class="ln" data-text="    absent:  {screens: 画面が無い, layers: レビューで見る}">    absent:  {screens: 画面が無い, layers: レビューで見る}</span><span class="ln" data-text="  - id: web">  - id: web</span><span class="ln" data-text="    stack: [TS-05]">    stack: [TS-05]</span><span class="ln" data-text="    bundle: react-web">    bundle: react-web</span><span class="ln" data-text="outside: [{glob: &quot;seeds/**&quot;, reason: 見本データ}]">outside: [{glob: &quot;seeds/**&quot;, reason: 見本データ}]</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="components:">components:</span><span class="ln" data-text="  - id: api">  - id: api</span><span class="ln" data-text="    stack: [TS-01, TS-14]">    stack: [TS-01, TS-14]</span><span class="ln" data-text="    roots: [apps/api]">    roots: [apps/api]</span><span class="ln" data-text="    files:">    files:</span><span class="ln" data-text="      source:    [&quot;apps/api/src/main/**&quot;]">      source:    [&quot;apps/api/src/main/**&quot;]</span><span class="ln" data-text="      test:      [&quot;apps/api/src/test/java/**&quot;, &quot;!**/*DetailTest.java&quot;]">      test:      [&quot;apps/api/src/test/java/**&quot;, &quot;!**/*DetailTest.java&quot;]</span><span class="ln" data-text="      internal:  [&quot;apps/api/src/test/java/**/*DetailTest.java&quot;]">      internal:  [&quot;apps/api/src/test/java/**/*DetailTest.java&quot;]</span><span class="ln" data-text="      control:   [&quot;apps/api/src/test/resources/junit-platform.properties&quot;]">      control:   [&quot;apps/api/src/test/resources/junit-platform.properties&quot;]</span><span class="ln" data-text="      depends:   [&quot;apps/api/pom.xml&quot;]">      depends:   [&quot;apps/api/pom.xml&quot;]</span><span class="ln" data-text="      generated: [{glob: &quot;apps/api/src/gen/**&quot;, from: [&quot;specs/design/main/openapi.yaml&quot;], command: script/gn/api/generate}]">      generated: [{glob: &quot;apps/api/src/gen/**&quot;, from: [&quot;specs/design/main/openapi.yaml&quot;], command: script/gn/api/generate}]</span><span class="ln" data-text="      other:     [{glob: apps/api/README.md, reason: 説明だけ}]">      other:     [{glob: apps/api/README.md, reason: 説明だけ}]</span><span class="ln" data-text="    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start, db_reset: script/gn/api/db_reset}">    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start, db_reset: script/gn/api/db_reset}</span><span class="ln" data-text="    results: {unit: junit-xml}">    results: {unit: junit-xml}</span><span class="ln" data-text="    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}">    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}</span><span class="ln" data-text="    alive:   {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}">    alive:   {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}</span><span class="ln" data-text="    env:     {tools: [{name: java, version: &quot;21&quot;}], services: docker/services.compose.yaml}">    env:     {tools: [{name: java, version: &quot;21&quot;}], services: docker/services.compose.yaml}</span><span class="ln" data-text="    dependency_commands: [mvn versions:set]">    dependency_commands: [mvn versions:set]</span><span class="ln" data-text="    absent:  {screens: 画面が無い, layers: レビューで見る}">    absent:  {screens: 画面が無い, layers: レビューで見る}</span><span class="ln" data-text="  - id: web">  - id: web</span><span class="ln" data-text="    stack: [TS-05]">    stack: [TS-05]</span><span class="ln" data-text="    bundle: react-web">    bundle: react-web</span><span class="ln" data-text="    files: {source: [&quot;src/web/**/*.scss&quot;]}      # 同梱の分類に無い種類のファイルだけを足す">    files: {source: [&quot;src/web/**/*.scss&quot;]}      # 同梱の分類に無い種類のファイルだけを足す</span><span class="ln" data-text="outside: [{glob: &quot;seeds/**&quot;, reason: 見本データ}]">outside: [{glob: &quot;seeds/**&quot;, reason: 見本データ}]</span></code></pre></figure>
 
 <h2 id="s-打つ命令">打つ命令</h2>
 <div class="tbl stack">
@@ -275,7 +276,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/stack.py moved --base origin/main</code></div></td>
-<td><div class="cw">定義を変えたときに、実装・契約の試験から外れたファイルを並べる。定義の PR で人が見る</div></td>
+<td><div class="cw">定義を変えたときに、実装・契約の試験・試験の走り方から外れたファイル、消えた契約の試験、glob の前と今を並べる。定義の PR で人が見る</div></td>
 </tr>
 </tbody>
 </table>
@@ -320,7 +321,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>欄の組</td>
 <td>任意</td>
 <td>表の作成の確かめ</td>
-<td><div class="cw">表の作成の文を案件が自分で持つ印。<code class="nw">{glob, reason}</code>。書けば、汎用版は設計と照らさず「照らしていない」と出す</div></td>
+<td><div class="cw">表の作成の文を案件が自分で持つ印。<code class="nw">{glob, reason}</code>。<code class="nw">glob</code> に当たる分だけを設計と照らさず、「照らしていない」と出す。ほかの分は照らす</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.id</code></td>
@@ -334,7 +335,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>文字</td>
 <td>任意</td>
 <td>全部</td>
-<td><div class="cw">同梱の部品の名前。書いたら、ほかに書けるのは <code class="nw">id</code> と <code class="nw">stack</code> だけ</div></td>
+<td><div class="cw">同梱の部品の名前。書いたら、ほかに書けるのは <code class="nw">id</code>・<code class="nw">stack</code> と、<code class="nw">files</code> の追加だけ（<code class="nw">!</code> は書けない。同梱の分類と重なれば誤り）</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.stack</code></td>
@@ -397,7 +398,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>文字</td>
 <td>書くか理由</td>
 <td>シナリオの試験</td>
-<td><div class="cw">部品を起こす。前に出たまま動き、止める合図で終わる</div></td>
+<td><div class="cw">部品を起こす。常駐する物は前に出たまま動き、止める合図で終わる。終わる物は処理をして終わる</div></td>
+</tr>
+<tr>
+<td><code class="nw">部品.entry.db_reset</code></td>
+<td>文字</td>
+<td>書くか理由</td>
+<td>CI・シナリオの試験</td>
+<td><div class="cw">DB を、表と決まった初期の値だけがある状態に戻す。<code class="nw">env.services</code> が無ければ要らない</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.results</code></td>
@@ -429,10 +437,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">部品.red.marker</code></td>
-<td>文字</td>
+<td>文字か並び</td>
 <td>組の中</td>
 <td>赤の確かめ</td>
-<td><div class="cw">未実装の印の文字。<code class="nw">red.skeleton</code> が true なら必須</div></td>
+<td><div class="cw">未実装の印。落ちた試験の知らせにこの文字があるときだけ、正しい赤と認める。文字か、文字の並び（どれか 1 つでよい）。1 つ 4 文字以上</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.red.isolate</code></td>
@@ -453,21 +461,21 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>文字</td>
 <td>組の中</td>
 <td>シナリオの試験</td>
-<td><div class="cw">応答を見る道筋（/health）</div></td>
+<td><div class="cw">応答を見る URL。<code class="nw">http://127.0.0.1:番号/道筋</code> の形で全部書く。番号は部品ごとに変える</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.alive.expect</code></td>
 <td>整数</td>
 <td>組の中</td>
 <td>シナリオの試験</td>
-<td><div class="cw">応答の番号（200）</div></td>
+<td><div class="cw">応答の番号（100 から 599。例は 200）</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.alive.exit</code></td>
 <td>整数</td>
 <td>組の中</td>
 <td>シナリオの試験</td>
-<td><div class="cw">終了コード（0）</div></td>
+<td><div class="cw">終了コード（0 から 255。例は 0）</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.env</code></td>
@@ -601,10 +609,21 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <ul>
 <li>glob は、いつもリポジトリの直下から書く。部品の根からの相対ではない</li>
-<li><code class="nw">*</code> は 1 つのフォルダの中、<code class="nw">**</code> は 0 個以上のフォルダ、<code class="nw">?</code> は 1 文字、<code class="nw">{a,b}</code> はどれか 1 つ。角かっこは文字のまま読む</li>
+<li><code class="nw">*</code> は 1 つのフォルダの中、<code class="nw">**</code> は 0 個以上のフォルダ、<code class="nw">?</code> は 1 文字、<code class="nw">{a,b}</code> はどれか 1 つ。角かっこは文字のまま読む。<code class="nw">*</code> と <code class="nw">**</code> は、<code class="nw">.</code> で始まる名前にも当たる</li>
 <li><code class="nw">!</code> で始まる物は除く。書いた順は関係しない。大文字と小文字は分ける</li>
 <li>根の外にある直下のファイル（<code class="nw">go.mod</code> など）は、フォルダの無い名前で指せば部品の物になる。ほかの根の外は指せない</li>
-<li>汎用版が使う場所（<code class="nw">docs</code>・<code class="nw">specs</code>・<code class="nw">tools</code>・<code class="nw">script/gn</code>・<code class="nw">tests/steps</code> など）は、どの部品の物でもない。根を <code class="nw">.</code> にしても入らない</li>
+<li>汎用版が使う場所（<code class="nw">docs</code>・<code class="nw">specs</code>・<code class="nw">tools</code>・<code class="nw">script/gn</code>・<code class="nw">db</code>・<code class="nw">docker</code>・<code class="nw">tests/steps</code> など）は、どの部品の物でもない。根を <code class="nw">.</code> にしても入らない。<code class="nw">db</code> と <code class="nw">docker</code> と <code class="nw">tests/steps</code> は、根に名前で書けば部品の物になる（<code class="nw">roots: [., db]</code>）</li>
+<li>直下の汎用版のファイル（<code class="nw">project.yaml</code>・<code class="nw">pyproject.toml</code>・<code class="nw">CLAUDE.md</code> など）と <code class="nw">tests/conftest.py</code> は、<code class="nw">*</code> や <code class="nw">?</code> のある glob では部品の物にならない。名前で書いたときだけなる</li>
+<li>汎用版が配ったファイル（同期の記録にある物）は、部品の根の下でどの分類にも当たらなくてよい。新しい案件に入っている <code class="nw">src/app/</code> の雛形は、使わない技術なら消してよい</li>
+<li>2 つの部品が使う直下のファイル（<code class="nw">settings.gradle.kts</code> など）は、どちらか 1 つの部品にだけ書く</li>
+<li><code class="nw">script/gn/</code> の入口と、適合の例（<code class="nw">script/gn/&lt;部品&gt;/conform/</code>）を書く担当は <code class="nw">env-engineer</code> で、人の承認が要る</li>
+</ul>
+<h3 id="s-確定の対象">確定の対象</h3>
+<p>契約の試験の確定では、次のファイルの指紋を取り、後から変えさせない。</p>
+<ul>
+<li>その機能の <code class="nw">test</code> のファイル</li>
+<li>全部の部品の <code class="nw">control</code> のファイル。どの部品の確定にも、全部の分を入れる</li>
+<li><code class="nw">tests/</code> の下の汎用版の場所: <code class="nw">tests/e2e</code>・<code class="nw">tests/external</code>・<code class="nw">tests/golden</code>・<code class="nw">tests/steps</code>。シナリオの手順・画面の試験・正解の値で、定義に何を書いても対象から外れない。<code class="nw">tests/tools</code> は汎用版の道具の試験なので入らない</li>
 </ul>
 <h2 id="s-指摘">指摘</h2>
 <div class="tbl stack">
@@ -619,48 +638,48 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="符号"><code class="nw">S1</code></td>
-<td data-label="止める物"><div class="cw">JSON が定義と合わない</div></td>
-<td data-label="直し方"><code class="nw">compile</code> を打って作り直す</td>
+<td data-label="止める物"><div class="cw xl">JSON が定義と合わない</div></td>
+<td data-label="直し方"><div class="cw"><code class="nw">compile</code> を打って作り直す</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S2</code></td>
-<td data-label="止める物"><div class="cw">欄の誤り・理由の無い空・入口の実物が無い</div></td>
-<td data-label="直し方">知らせの欄を直す</td>
+<td data-label="止める物"><div class="cw xl">欄の誤り・理由の無い空・入口の実物が無い</div></td>
+<td data-label="直し方"><div class="cw">知らせの欄を直す</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S3</code></td>
-<td data-label="止める物"><div class="cw">部品の中の、どの分類にも当たらないファイル</div></td>
-<td data-label="直し方">正しい場所へ動かすか、分類に足す</td>
+<td data-label="止める物"><div class="cw xl">部品の中の、どの分類にも当たらないファイル</div></td>
+<td data-label="直し方"><div class="cw">正しい場所へ動かすか、分類に足す</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S4</code></td>
-<td data-label="止める物"><div class="cw">部品でも汎用版の場所でもないファイル。<code class="nw">tools</code> などにある、同期の記録に無いファイル</div></td>
-<td data-label="直し方">部品に入れるか、<code class="nw">outside</code> に理由を書く</td>
+<td data-label="止める物"><div class="cw xl">部品でも汎用版の場所でもないファイル。<code class="nw">tools</code> などにある、同期の記録に無いファイル。汎用版と人の場所にある、部品の実装と同じ拡張子のファイルは知らせるだけ</div></td>
+<td data-label="直し方"><div class="cw">部品に入れるか、<code class="nw">outside</code> に理由を書く</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S5</code></td>
-<td data-label="止める物"><div class="cw">2 つ以上の分類か部品に当たるファイル</div></td>
-<td data-label="直し方">片方の glob から <code class="nw">!</code> で除く</td>
+<td data-label="止める物"><div class="cw xl">2 つ以上の分類か部品に当たるファイル</div></td>
+<td data-label="直し方"><div class="cw">片方の glob から <code class="nw">!</code> で除く</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S6</code></td>
-<td data-label="止める物"><div class="cw"><code class="nw">source</code> か <code class="nw">internal</code> に、契約の試験の番号の付いた試験がある</div></td>
-<td data-label="直し方">試験を <code class="nw">test</code> の場所へ動かすか、glob を直す</td>
+<td data-label="止める物"><div class="cw xl"><code class="nw">source</code> か <code class="nw">internal</code> に、契約の試験の番号がある。<code class="nw">internal</code> は注記の行を除いてどこにあっても、<code class="nw">source</code> は題の頭か関数の名前にあれば止める</div></td>
+<td data-label="直し方"><div class="cw">試験を <code class="nw">test</code> の場所へ動かすか、glob を直す</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S7</code></td>
-<td data-label="止める物"><div class="cw">大文字と小文字だけが違う 2 つの名前・別の分類やフォルダを指すリンク</div></td>
-<td data-label="直し方">名前を変えるか、リンクをやめる</td>
+<td data-label="止める物"><div class="cw xl">大文字と小文字だけが違う 2 つの名前・別の分類やフォルダを指すリンク</div></td>
+<td data-label="直し方"><div class="cw">名前を変えるか、リンクをやめる</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S8</code></td>
-<td data-label="止める物"><div class="cw">単体テスト仕様か確定の一覧の UT の部品が決まらない</div></td>
-<td data-label="直し方"><code class="nw">modules.yaml</code> の行に <code class="nw">component</code> を書く</td>
+<td data-label="止める物"><div class="cw xl">単体テスト仕様か確定の一覧の UT の部品が決まらない。確定した試験が確定の対象から外れた。一覧の UT が、仕様の部品か確定したファイルの中の番号と合わない</div></td>
+<td data-label="直し方"><div class="cw"><code class="nw">modules.yaml</code> の行に <code class="nw">component</code> を書く。定義か一覧を直す</div></td>
 </tr>
 <tr>
 <td data-label="符号"><code class="nw">S9</code></td>
-<td data-label="止める物"><div class="cw">実装に汎用版の内部の語（<code class="nw">GN_</code> で始まる語・入口の場所）がある。未実装の印は書ける</div></td>
-<td data-label="直し方">実装から消す</td>
+<td data-label="止める物"><div class="cw xl">実装に汎用版の内部の語（道具が読む環境変数の名前・入口と確定の一覧の場所）がある。未実装の印は書ける</div></td>
+<td data-label="直し方"><div class="cw">実装から消す</div></td>
 </tr>
 </tbody>
 </table>
@@ -680,33 +699,43 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="入口"><code class="nw">setup</code></td>
-<td data-label="渡される引数">空のフォルダ</td>
-<td data-label="すること"><div class="cw"><code class="nw">env.tools</code> の版で道具を入れ、入った版を、渡されたフォルダの <code class="nw">versions.txt</code> に「名前・タブ・版」で 1 行ずつ書く</div></td>
+<td data-label="渡される引数"><div class="cw">空のフォルダの絶対パス</div></td>
+<td data-label="すること"><div class="cw xl"><code class="nw">env.tools</code> の版で道具を入れ、入った版を、渡されたフォルダの <code class="nw">versions.txt</code> に「名前・タブ・版」で 1 行ずつ書く</div></td>
 </tr>
 <tr>
 <td data-label="入口"><code class="nw">build</code></td>
-<td data-label="渡される引数">なし</td>
-<td data-label="すること"><div class="cw">組み立てる</div></td>
+<td data-label="渡される引数"><div class="cw">なし</div></td>
+<td data-label="すること"><div class="cw xl">組み立てる</div></td>
 </tr>
 <tr>
 <td data-label="入口"><code class="nw">test</code></td>
-<td data-label="渡される引数">空のフォルダ。続けて UT の番号（無ければ全部）</td>
-<td data-label="すること"><div class="cw">試験を走らせ、結果を渡されたフォルダに書く。番号があれば、その試験だけを走らせる</div></td>
+<td data-label="渡される引数"><div class="cw">1 つ目は結果を書く空のフォルダの絶対パス。続けて <code class="nw">UT-001</code> の形の番号を空白で区切って 0 個以上</div></td>
+<td data-label="すること"><div class="cw xl">試験を走らせ、結果を渡されたフォルダの下に <code class="nw">*.xml</code> で書く。何本に分けても、入れ子にしてもよい。番号があればその試験だけ、無ければ全部を走らせる</div></td>
 </tr>
 <tr>
 <td data-label="入口"><code class="nw">lint</code></td>
-<td data-label="渡される引数">なし</td>
-<td data-label="すること"><div class="cw">点検する</div></td>
+<td data-label="渡される引数"><div class="cw">なし</div></td>
+<td data-label="すること"><div class="cw xl">点検する</div></td>
 </tr>
 <tr>
-<td data-label="入口"><code class="nw">start</code></td>
-<td data-label="渡される引数">なし</td>
-<td data-label="すること"><div class="cw">部品を起こし、止める合図まで前に出たまま動く</div></td>
+<td data-label="入口"><code class="nw">start</code>（常駐する物）</td>
+<td data-label="渡される引数"><div class="cw">なし</div></td>
+<td data-label="すること"><div class="cw xl"><code class="nw">alive.url</code> に書いた番号（ポート）で起き、止める合図まで前に出たまま動く</div></td>
+</tr>
+<tr>
+<td data-label="入口"><code class="nw">start</code>（終わる物）</td>
+<td data-label="渡される引数"><div class="cw">処理に渡す引数（ジョブの名前・対象の日など。中身は案件が決める）</div></td>
+<td data-label="すること"><div class="cw xl">引数をそのまま処理に渡し、処理の成否を終了コードで返す</div></td>
+</tr>
+<tr>
+<td data-label="入口"><code class="nw">db_reset</code></td>
+<td data-label="渡される引数"><div class="cw">なし</div></td>
+<td data-label="すること"><div class="cw xl"><code class="nw">env.services</code> が起きた後に呼ばれる。DB を、表と決まった初期の値だけがある状態に戻す。何度打っても同じ状態になる</div></td>
 </tr>
 <tr>
 <td data-label="入口"><code class="nw">generated</code> の <code class="nw">command</code></td>
-<td data-label="渡される引数">なし</td>
-<td data-label="すること"><div class="cw">生成物を元の場所に作り直す。CI が差分の無いことを見る</div></td>
+<td data-label="渡される引数"><div class="cw">なし</div></td>
+<td data-label="すること"><div class="cw xl">生成物を元の場所に作り直す。CI が差分の無いことを見る</div></td>
 </tr>
 </tbody>
 </table>
@@ -714,9 +743,15 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>結果のフォルダは引数だけで渡る。環境変数で試験に渡してはいけない。試験の中で動く実装から、結果の置き場所が見えるためである</li>
 <li>失敗を飲み込まない。1 件でも落ちたら 0 以外で終わる</li>
+<li>入った版は、点で区切った単位で <code class="nw">env.tools</code> の版と照らす。<code class="nw">3.1</code> と書けば <code class="nw">3.1.4</code> は合い、<code class="nw">3.10</code> は合わない</li>
+<li><code class="nw">db_reset</code> は、試験の前と、シナリオの 1 本ごとの間に呼ばれる。2 つの部品が同じ DB を使うなら、片方に書き、もう片方は <code class="nw">absent</code> に理由を書く</li>
+<li>部品は一緒に起こされるので、<code class="nw">alive.url</code> の番号は部品ごとに変える</li>
 </ul>
 <h2 id="s-結果の読み取りの約束">結果の読み取りの約束</h2>
 <ul>
+<li>判定は結果のファイルでする。渡したフォルダの下の全部の <code class="nw">*.xml</code> を読む。壊れた XML があるとき、<code class="nw">*.xml</code> が無くほかの拡張子のファイルだけがあるときは不合格である</li>
+<li>1 件も走っていなければ、終了コードによらず「走っていない」とする。落ちた印が無いのに入口が 0 以外で終わったら不合格である</li>
+<li>赤は、落ちた試験の知らせに未実装の印（<code class="nw">red.marker</code>）があるときだけ正しい赤と認める。骨組みを使わない技術でも同じである</li>
 <li>合格と数えるのは、落ちた・誤り・飛ばしたの印が無く、<code class="nw">status</code> の欄が無いか、合格を表すと決めた値のときだけである。知らない値は合格にしない</li>
 <li>番号は試験の名前から読む。入れ物（クラスなど）の名前にだけある番号は、走ったことにしない</li>
 <li>1 つの試験の名前に書ける UT は 1 つまでである。1 つの UT を、いくつかの試験に分けるのはよい</li>
@@ -729,14 +764,23 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <ul>
 <li>載せる UT は、その機能が受け持つ分（単体テスト仕様の機能から決まる）である</li>
+<li>一覧の UT は、仕様の部品と同じ部品で、確定したファイルのどれかに番号があること。確定したファイルの試験の番号は、どれかの一覧に載っていること。違えば <code class="nw">check</code> が止める</li>
 <li><code class="nw">uts</code> の無い一覧は、確定したファイルの中の番号と、そのファイルの部品で読む。前に作った一覧は直さなくてよい</li>
 <li>骨組みの後の赤の見直しは、その確定で足した UT だけが赤で、前からある UT は通ることを見る</li>
 </ul>
 <h2 id="s-UT-と部品の対応">UT と部品の対応</h2>
 <p>契約の試験を持つ部品が 1 つなら、何も書かなくてよい。2 つ以上なら、<code class="nw">modules.yaml</code> の行に <code class="nw">component: 部品の名前</code> を書く。単体テスト仕様の <code class="nw">target.module</code> から部品を引く。</p>
+<h2 id="s-後で変えるとき">後で変えるとき</h2>
+<ul>
+<li>欄を足す: この形を配った後に足す欄は「任意」だけにする。必須や「書くか理由」の欄を足すと、今ある定義が全部誤りになる</li>
+<li>欄の名前や意味を変える・消す・必須にする: <code class="nw">schema</code> の番号を上げ、この節に前の番号からの書き直し方を書く。古い番号の定義には、道具が書き直しを案内する</li>
+<li>部品の <code class="nw">id</code> は、契約の試験を確定した後は変えない。確定の一覧が部品をこの名前で指すため、変えると一覧が定義と合わなくなる</li>
+<li>同梱の定義で動いていた案件が自分の定義を書くときは、<code class="nw">python-api</code> と <code class="nw">react-web</code> の名前を <code class="nw">id</code> に引き継ぐ</li>
+<li>分類の glob を変える: <code class="nw">moved</code> の結果を PR に貼り、人が見る。確定した試験が確定の対象から外れる変更は <code class="nw">check</code> が止める</li>
+</ul>
 <h2 id="s-まだ決まっていないこと-見ていない物">まだ決まっていないこと・見ていない物</h2>
 <ul>
-<li>PostgreSQL 以外の表の作成の文と、OpenAPI 以外の IF は、設計と照らさない。層の向きも見ない</li>
+<li>PostgreSQL 以外の表の作成の文（<code class="nw">own_ddl</code> の <code class="nw">glob</code> に当たる分。当たらない分は今までどおり照らす）と、OpenAPI 以外の IF は、設計と照らさない。層の向きも見ない</li>
 <li>画面越しにしか確かめられない製品（ローコードなど）は、単体の試験と、試験を先に書く順を守れない。受けるときは、守れないことを承認の表に書く</li>
 <li>適合の件（守りが本当に止めるかを確かめる件）の一覧は <code>tools/stacks/conform-cases.yaml</code> にあり、走らせる道具はまだ無い</li>
 </ul>

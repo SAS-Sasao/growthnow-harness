@@ -103,7 +103,7 @@ def _documents(root: pathlib.Path, phase: dict, today: dt.date) -> tuple[list[di
 
 
 HELD = "仮置き"
-REST = "作業"   # 終わっていない作業をまとめた 1 行の印
+REST, UNCLEAR = "作業", "作業の記録"   # 終わっていない作業と、終わったかを確かめられない作業を、それぞれまとめた 1 行の印
 IMPACTS = {"高": 0, "中": 1, "低": 2}
 
 
@@ -125,6 +125,8 @@ def _carried(root: pathlib.Path, plan: dict, phase: dict, works: dict) -> tuple[
         at = [f"このフェーズ {works['open']} 件"] if works["open"] else []
         text = f"終わっていない作業 {n} 件を終える（今ある所: {'・'.join([*at, *(f'{q} {k} 件' for q, k in works['to'].items())])}）"
         out.append(((-1, 0), {"ref": REST, "text": text, "owner": "作業の一覧の担当", "due": works["due"] or "未定", "otherwise": ""}))
+    if n := works.get("unclear", 0):
+        out.append(((-1, 1), {"ref": UNCLEAR, "text": f"終わったかを確かめられない作業 {n} 件を確かめる", "owner": "作業の一覧の担当", "due": "未定", "otherwise": ""}))
     if held := PC.held_inquiries(root, plan, phase):
         dues = sorted({_s(r.get("due")) for r in held if PV._date(r.get("due"))})
         out.append((weigh({}, stops(*held)), {"ref": HELD, "text": f"開発側が仮に置いた値 {len(held)} 件を確かめる（中身は問合せ一覧にある）", "owner": "発注元",
@@ -142,7 +144,7 @@ def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tupl
     out["ゲートの記録"] = {MET: (MET, "0 件", f"{_s(gate.get('date'))} に行った" if _s(gate.get("date")) else "行った記録がある"),
                       UNMET: (UNMET, "1 件", "行った記録が無い")}.get(res["ゲートの記録"], (OUT, "—", "このフェーズでは行わない"))
     out[PC.PULLED] = {MET: (MET, "0 件", "取り込んだ"), UNMET: (UNMET, "1 件", "まだ取り込まれていない")}.get(res[PC.PULLED], (UNKNOWN, "—", "取り込みを確かめていない"))
-    asked, open_issues = a["open_inquiries"] - inner, {REST, *(_s(r.get("id")) for r in PC.open_issues(root))}
+    asked, open_issues = a["open_inquiries"] - inner, {REST, UNCLEAR, *(_s(r.get("id")) for r in PC.open_issues(root))}
     at = [str(i) for i, r in enumerate(carried, 1) if r["ref"] not in open_issues]
     where = f"下の「持ち越し {'・'.join(at)}」" if 0 < len(at) <= TOP else "下の「次へ持ち越す物」にある" if at else ""
     own = (f"ほかの {inner} 件は、" if asked else f"{inner} 件とも、" if inner > 1 else "") + "開発側の中で答える" if inner else ""
@@ -158,7 +160,7 @@ def _conditions(root: pathlib.Path, plan: dict, phase: dict, a: dict, docs: tupl
     now = f"{name}の作業 {len(leaves)} 件のうち {len(left)} 件が残る" if left else f"{name}の作業 {len(leaves)} 件が完了"
     works = a["works"]
     if works and (works["open"] or works["said"]):
-        n = works["open"] + works["away"]
+        n = works["open"] + works["away"] + works["unclear"]
         now = f"{name}の作業 {len(leaves)} 件のうち {works['open']} 件が残る" if works["open"] and leaves else now if leaves else "作業の一覧に、このフェーズの作業が無い"
         out["WBS"] = (res["WBS"], f"{n} 件" if n else "—", "。".join([now, *works["said"]]))
     else:
@@ -233,7 +235,7 @@ def refresh(root: pathlib.Path, pid: str, pr: int | None = None, today: dt.date 
         text = append_rows(text, "reports", [new]) if doc.get("reports") else text.rstrip("\n") + "\n" + PC._dump({"reports": [new]})
     else:
         new["schedule"] = _kept(old.get("schedule") or [], new["schedule"], "item", ("note",))
-        count = {r["ref"]: r["text"] for r in new["carried"] if r["ref"] in (HELD, REST)}   # 仮置きと終わっていない作業の行の文は件数を含むので、毎回作り直す
+        count = {r["ref"]: r["text"] for r in new["carried"] if r["ref"] in (HELD, REST, UNCLEAR)}   # 仮置きと終わっていない作業の行の文は件数を含むので、毎回作り直す
         new["carried"] = [{**r, "text": count.get(r["ref"], r["text"])} for r in _kept(old.get("carried") or [], new["carried"], "ref", ("text", "otherwise"))]
         text = set_fields(text, "reports", pid, new)
         new = {**old, **new}

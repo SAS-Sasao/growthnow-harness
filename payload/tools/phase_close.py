@@ -296,10 +296,14 @@ def assess(root: pathlib.Path, plan: dict, phase: dict, pr: int | None = None, t
     today = today or dt.date.today()
     w = _weigh(root, phase, today)
     res |= review_results(root, phase, today, w)
-    if works := w.get("works") or {}:   # 今の計画の行だけでなく、承認した計画でこのフェーズにあった作業も見る
+    works = w.get("works")
+    if works:   # 今の計画の行だけでなく、承認した計画でこのフェーズにあった作業も見る
         works["open"] = max(works["open"], len(left))
         now = f"作業 {len(leaves)} 件のうち {works['open']} 件が未完了" if works["open"] and leaves else res["WBS"][1]
         res["WBS"] = (UNMET if works["open"] or works["moved"] else UNKNOWN if works["unsure"] else res["WBS"][0], "。".join([now, *works["said"]]))
+    else:   # 計画の見直しを始めていない: 今の計画の作業だけを数える。持ち越しも、この数を読む
+        ends = [r.get("pe") for r in left]
+        works = {"open": len(left), "moved": 0, "away": 0, "to": {}, "due": max(ends).isoformat() if ends and all(ends) else "", "unclear": 0, "unsure": False, "said": []}
     starts = [r["as"] for r in leaves if r.get("as")]
     ends = [r["ae"] for r in leaves if r.get("ae")]
     return {"results": res, "works": works, "weigh": w, "open_inquiries": len(inq), "open_issues": len(iss),

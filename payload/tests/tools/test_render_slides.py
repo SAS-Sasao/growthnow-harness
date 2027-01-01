@@ -1,3 +1,4 @@
+import pathlib
 import re
 from pathlib import Path
 
@@ -974,13 +975,15 @@ def test_体制図は_7_人_16_人_30_人で崩れず_名前が主で途中で�
     if n == 30:
         first = [b for b in texts[1]]
         assert set(texts) == {1} and len(prs.slides) >= 2   # 組織図は 1 枚。入らない細目は続く枚の表
-        assert any(b[0] == "営業" and any("3 人" in p for p in b[1:]) for b in first)   # 1 枚目は組の名前と人数
+        for team, base in (("営業", 3), ("倉庫", 6), ("経理", 9)):   # 何人もいる組は、入る分の名前・入らない人数・組の名前。足すと組の人数（3 人）になる
+            assert [SHORT[base], "ほか 2 人", team] in [[p.replace("\u00a0", " ") for p in b] for b in first], (team, first)
+        assert any(b[0].startswith("ほか 2 組") for b in first)
         assert any(b[0] == "佐藤 一郎" for b in first)   # 決める人・PM・窓口は 1 枚目に名前で
 
 
 
 def test_体制図を分けたとき_1_枚目に続く枚の案内を必ず出す_30_人(tmp_path):
-    """1 枚目が全体の形（組を人数で示す）になったら、組ごとの名前が続く枚にあることを 1 枚目の図の下に必ず書く（場所が無いからと落とさない）。"""
+    """1 枚目に全員の名前が入らないとき（ほか N 人）は、組ごとの名前が続く枚にあることを 1 枚目の図の下に必ず書く（場所が無いからと落とさない）。"""
     cnt, cnt2 = [1, 1, 1, 3, 3, 3, 2, 1], [1, 1, 1, 1, 3, 3, 2, 3]
     rows = [("発注元",) + c + ([SHORT[sum(cnt[:i]) + j] for j in range(cnt[i])],) for i, c in enumerate(CUST)]
     rows += [("開発側",) + d + ([SHORT[sum(cnt) + sum(cnt2[:i]) + j] for j in range(cnt2[i])],) for i, d in enumerate(DEV)]
@@ -1205,3 +1208,23 @@ def test_体制図は人数の集まりを部署と役割と人数で出し_部�
         assert d in cells and (r in cells if r != d else "—" in cells) and f"{c} 人" in cells, (r, cells)
     paras = _all_paras(texts)
     assert "9 人" in paras and "6 人" in paras, paras   # 箱は組の名前と人数まで
+
+
+def test_要件定義ガイドの帳票の項目の置き場所は_帳票の文書を指す():
+    """帳票レイアウトの置き場所に「画面詳細設計書で確定」と書いていた（backlog 576）。"""
+    root = pathlib.Path(__file__).resolve().parents[2] / "templates"
+
+    def walk(v):
+        if isinstance(v, dict):
+            yield v
+            v = list(v.values())
+        for x in v if isinstance(v, list) else []:
+            yield from walk(x)
+
+    names = {d["id"]: d["name"] for d in walk(yaml.safe_load((root / "checklists/ipa-requirements-guide-2.yaml").read_text(encoding="utf-8")))
+             if str(d.get("id", "")).startswith("DD.") and "帳票" in str(d.get("name", ""))}
+    places = {k: v["place"] for d in walk(yaml.safe_load((root / "slides/r01.yaml").read_text(encoding="utf-8")))
+              for k, v in d.items() if k in names and isinstance(v, dict) and v.get("place")}
+    assert "帳票レイアウト" in names.values() and places, (names, places)
+    bad = {names[k]: p for k, p in places.items() if "画面詳細設計書" in p or "帳票" not in p}
+    assert not bad, bad

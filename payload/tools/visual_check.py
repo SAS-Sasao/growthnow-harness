@@ -29,7 +29,7 @@ PDF にする描き手（--engine）: libreoffice（既定）・office・auto（
 - Word: W1 表の幅が本文の幅を超える / W2 画像が本文の幅を超える / W3 見出しだけで中身が空（警告）/ W4 罫線の無い表（警告）
 - Excel: E1 列幅に収まらない文字が隣のセルに隠れる（隣が空なら警告。字の色が背景と同じ見せない字は見ない）/ E2 折り返しの行の高さが固定で足りない /
          E3 横に広いシートに「横 1 ページに収める」の設定が無い / E4 結合したセルの左上以外に値がある・結合が重なる /
-         E5 改行を含むのに折り返しが無い（警告）/ E6 行の多いシートで見出しの行が固定されていない（警告）
+         E5 改行を含むのに折り返しが無い（警告）/ E6 行の多いシートで見出しの行が固定されていない（警告。図の下に表を置くシートは除く）
          E7 画像・グラフ・図形が値のあるセルや他の画像にかぶる（tools/xlsx_figures.py。高さを指定していない行は小さい側で見積もる）/
          E8 表の種類（一覧／項目と文章）ごとの線になっていない（警告。種類の決めは templates/style.yaml の table.excel_lines、
          見ない所は doc_layout.LINES_OUTSIDE。見分けた結果の一覧は --tables）/
@@ -277,6 +277,9 @@ def name_cells(path: pathlib.Path, ws, gated: dict, vals: dict) -> tuple[set[tup
     return out, _people(root) if root else None
 
 
+FIGURE_TOP_ROWS = 10   # 図がこの行までに始まるシートは、図の下に表を置くシート
+
+
 def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
     import warnings
 
@@ -287,6 +290,7 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
     covered: dict[str, list] = {}
     for o in XF.overlaps(path, wb):
         covered.setdefault(o.sheet, []).append(o)
+    drawn = XF.anchors(path)
     for name, items in covered.items():
         o = items[0]
         rep.fatal("E7", f"シート「{name}」", f"{o.figure.label}が {o.what}「{o.text[:16]}」にかぶる（このシートで {len(items)} 件）。"
@@ -404,7 +408,9 @@ def check_xlsx(path: pathlib.Path, rep: Rep) -> None:
             if not fit and wide * scale > L.printable_width_pt(ws, landscape) * 1.02:
                 rep.fatal("E3", sh, f"表の幅 約 {wide / 28.35:.0f}cm が紙（A4・{'横' if landscape else '縦'}）の幅を超えるのに、"
                                     "印刷を横 1 ページに収める設定が無い（印刷・PDF で横に割れる）")
-            if ws.max_row > 30 and last_used > 2 and not ws.freeze_panes:   # 2 列以下の文章のシート（凡例・使用条件）は除く
+            # 2 列以下の文章のシート（凡例・使用条件）と、図の下に表を置くシート（固定すると図の行まで動かなくなる）は除く
+            under_figure = any(f.rows[0] <= FIGURE_TOP_ROWS for f in XF.figures(ws, drawn.get(ws.title, [])))
+            if ws.max_row > 30 and last_used > 2 and not ws.freeze_panes and not under_figure:
                 rep.warn("E6", sh, f"{ws.max_row} 行あるのに見出しの行が固定されていない")
 
 
@@ -462,6 +468,8 @@ def check_pptx(path: pathlib.Path, rep: Rep) -> None:
 
 # ---------------------------------------------------------------- PDF（LibreOffice）
 def to_pdf(src: pathlib.Path, outdir: pathlib.Path, office: str) -> pathlib.Path | None:
+    pdf = outdir / (src.stem + ".pdf")
+    pdf.unlink(missing_ok=True)   # 本が開けないときに、前の回の PDF を新しい結果と見ない
     prof = tempfile.mkdtemp(prefix="lo-profile-")
     try:
         r = subprocess.run([office, f"-env:UserInstallation=file://{prof}", "--headless", "--norestore",
@@ -471,7 +479,6 @@ def to_pdf(src: pathlib.Path, outdir: pathlib.Path, office: str) -> pathlib.Path
         return None
     finally:
         shutil.rmtree(prof, ignore_errors=True)
-    pdf = outdir / (src.stem + ".pdf")
     return pdf if r.returncode == 0 and pdf.exists() else None
 
 

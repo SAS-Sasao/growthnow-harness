@@ -1371,15 +1371,26 @@ def table_height(rows, widths, w, pt=SIZES["table"]):
 
 def split_tall_row(row, ws, pt, avail) -> list[list]:
     """1 行だけで 1 枚に入らない行は、一番高い升を「。」の区切りで分けて続きの行にする（文ごとの改行で升が高くなる。131）。
+    「。」の区切りで分けても入らないときは「、」の区切り、それでも入らないときは行の切れ目で分ける（文は変えない）。
     続きの行は 1 列目に「（続き）」を付け、ほかの短い升は繰り返し、長い升は空にする。"""
     if row_height(row, ws, pt) <= avail:
         return [row]
     lines = lambda v, k: est_lines(LB.maru_if_sentence(v), max(ws[k] - Inches(0.14), Inches(0.3)), pt)  # noqa: E731
+    over = [k for k, v in enumerate(row) if isinstance(v, str) and row_height([v if i == k else "" for i in range(len(row))], ws, pt) > avail]
+    if len(over) > 1:   # 1 枚に入らない升が 2 列以上: 列ごとに分けて、同じ順の行に並べる
+        cut = {j: split_tall_row(["" if k in over and k != j else c for k, c in enumerate(row)], ws, pt, avail) for j in over}
+        base = max(cut.values(), key=len)
+        return [[(cut[k][i][k] if i < len(cut[k]) else "") if k in over else c for k, c in enumerate(r)] for i, r in enumerate(base)]
     j = max(range(len(row)), key=lambda k: lines(row[k], k) if isinstance(row[k], str) else 0)
-    parts = LB.sentence_parts(str(row[j]), "。\n")
     rest = [c if k == j or not isinstance(c, str) or lines(c, k) <= 3 else "" for k, c in enumerate(row)]
     if j and isinstance(rest[0], str) and rest[0]:
         rest[0] = f"{rest[0]}（続き）"
+    tall = lambda t: row_height([t if k == j else c for k, c in enumerate(rest)], ws, pt) > avail  # noqa: E731
+    width = max(ws[j] - Inches(0.14), Inches(0.3))
+    parts = []
+    for part in LB.sentence_parts(str(row[j]), "。\n"):   # 「。」の無い長い文は「、」で、それでも入らなければ行の切れ目で分ける
+        for bit in LB.sentence_parts(part, "、") if tall(part) else [part]:
+            parts += wrap_lines(bit, width, pt, breaks="") if tall(bit) else [bit]
     out, cur = [], ""
     for part in parts:
         base = rest if out else row
@@ -1535,21 +1546,12 @@ def _org_lines(label):
 
 
 def _fit(label, w, pt=SIZES["box"]) -> list[dict]:
-    """箱の幅に合わせて、短い呼び名の並び（members）を「・」の切れ目で行に詰める（呼び名の途中で折らない）。"""
+    """箱の行。代わりの文（alt）のある行は、箱の幅で 1 行に入らなければ代わりの文にする（入るかは、置くときと同じ測り方で見る。_place_lines）。"""
     out = []
     for ln in _org_lines(label):
-        if "members" not in ln:
-            out.append(ln)
-            continue
-        p, cur = ln.get("pt", pt), ""
-        for m in ln["members"]:
-            cand = f"{cur}・{m}" if cur else m
-            if cur and est_lines(cand, w - ORG_PAD, p) > 1:
-                out.append({k: v for k, v in dict(ln, t=cur).items() if k != "members"})
-                cur = m
-            else:
-                cur = cand
-        out.append({k: v for k, v in dict(ln, t=cur).items() if k != "members"})
+        if ln.get("alt") and text_width_em(ln["t"]) * ln.get("pt", pt) > (w - Inches(0.1)) / Pt(1):   # 0.1in は箱の左右の余白（box の既定）
+            ln = {k: v for k, v in dict(ln, t=ln["alt"]).items() if k != "alt"}
+        out.append(ln)
     return out
 
 
@@ -1558,14 +1560,16 @@ def org_box_w(label, pt=SIZES["box"], min_w=ORG_MIN_W) -> int:
     w = min_w
     for ln in _org_lines(label):
         p = ln.get("pt", pt)
-        for t in ln.get("members") or [str(ln["t"])]:
+        for t in [str(ln.get("alt") or ln["t"])]:
             need = int(label_w(t, p) * (1.06 if ln.get("bold") else 1.0)) + ORG_PAD
-            if ln.get("wrap"):   # 折ってよい組の名前も、文節より狭くはしない（語の途中で折らない）
-                unit = max((u.strip() for u in LB.raw_units(t)), key=text_width_em, default=t)
+            if ln.get("wrap"):   # 折ってよい組の名前と役割も、文節より狭くはしない（語の途中で折らない）。役割と人数の間の空きでも折ってよい
+                unit = max((u.strip() for part in (t.split(" ") if ln.get("muted") else [t]) for u in LB.raw_units(part)), key=text_width_em, default=t)
                 floor = int(label_w(unit, p) * 1.06) + ORG_PAD
                 while text_width_em(unit) > _per(floor - ORG_PAD, p):
                     floor += Inches(0.05)
                 need = max(min(need, min_w), floor)
+            elif ln.get("tight"):   # 何人も並べる担当の箱の名前: 置くときに 1 行に入る幅まで（_place_lines と同じ測り方。広げすぎると組が並ばない）
+                need = int(text_width_em(t) * p * 1.06 * Pt(1)) + Inches(0.1)
             elif ln.get("muted"):
                 need = min(need, ORG_SUB_W)
             else:   # 見積もり（est_lines）でも 1 行になるまで広げる
@@ -1576,7 +1580,7 @@ def org_box_w(label, pt=SIZES["box"], min_w=ORG_MIN_W) -> int:
 
 
 def org_box_h(label, w, pt=SIZES["box"]) -> int:
-    return max(Inches(0.55), sum(text_h(ln["t"], w - ORG_PAD, ln.get("pt", pt), pad=0) for ln in _fit(label, w, pt)) + Inches(0.16))
+    return max(Inches(0.55), sum(text_h(ln.get("alt") or ln["t"], w - ORG_PAD, ln.get("pt", pt), pad=0) for ln in _fit(label, w, pt)) + Inches(0.16))
 
 
 def org_rows(boxes, avail, min_w=ORG_MIN_W, gap=ORG_HGAP, fill=False):
@@ -4264,7 +4268,7 @@ def is_doc_map_shape(name: str) -> bool:
 
 def doc_map_key(slide, p, doc_id, text):
     """位置づけの図の読み方を、図の下の帯の所に置く。自分の箱が無い文書（サブシステム別の版など）は、どの箱に含むかを言う。"""
-    gap = Inches(0.3)   # 左に箱の読み方、右に線の読み方（1 つにつなぐと 2 行に入らない文書がある）
+    gap = Inches(0.3)   # 左に箱の読み方、右に「＋2」と束ねた線の読み方（1 つにつなぐと 2 行に入らない文書がある）
     half = int((W - 2 * MARGIN - gap) / 2)
     for k, t in enumerate(x for x in (DMG.key_of(p["m"], doc_id) + DMG.empty_key(p["lay"]), text) if x):
         textbox(slide, MARGIN + k * (half + gap), NOTE_TOP, half, Inches(0.46), t, pt=SIZES["note"], color=MUTED, name="詳細と注記", breaks="")
@@ -4333,14 +4337,13 @@ def draw_doc_map(slide, m, lay, doc_id, x0, y0, w):
         box(slide, *P(h["x"], 0), Q(h["w"] + (0 if h["last"] else DMG.TIP)), Q(h["h"]), words([h["name"]], bold=bool(h["span"]), muted=not h["span"]),
             shape=MSO_SHAPE.PENTAGON if h["first"] else MSO_SHAPE.CHEVRON, adj=[DMG.TIP / h["h"]], fill=AI if h["span"] else PAPER, color=PAPER,
             line=PAPER if h["span"] else RULE, line_w=1.25 if h["span"] else 0.75, name="フェーズ", inset=(0, 0, 0, 0))
-    for e in sorted(lay["edges"], key=lambda e: (DMG.hot_edge(e, focus), e["main"])):   # 線は箱より先に置く（箱の下になる）
-        hot, main = DMG.hot_edge(e, focus), e["main"]
+    for e in lay["edges"]:   # 線は箱より先に置く（箱の下になる）。色と太さは全部同じ
         pts = [P(*q) for q in e["pts"]]
         n = len(pts) - 1
         for k in range(n):
-            c = _flat(_seg(slide, pts[k], pts[k + 1], arrow=(k == n - 1), color=AI if main or hot else MUTED,
+            c = _flat(_seg(slide, pts[k], pts[k + 1], arrow=(k == n - 1), color=AI,
                            name=f"線:{e['u']}→{e['v']}" + (f"（{k + 1}/{n}）" if n > 1 else "")))
-            c.line.width = Pt(2.25 if hot else 1.5 if main else 0.75)
+            c.line.width = Pt(DMG.LINE_W)
     for u, b in lay["boxes"].items():
         if b["shape"] == "frame":
             box(slide, *P(b["x"], b["y"]), Q(b["w"]), Q(b["h"]), fill=PAPER, line=RULE, name=f"文書の{u}")
@@ -4609,24 +4612,26 @@ def org_member(kickoff, x: dict, role: str) -> str:
     return f"{head}（{tail}）" if head else tail
 
 
-def _org_label(lines: list[tuple], pt=SIZES["box"]) -> list[dict]:
-    """org_layout.org_box_text の行を、図形の文字（名前と組の名前は太字の主、ほかは小さく灰色）にする。"""
+def _org_label(lines: list[tuple], pt=SIZES["box"], tight: bool = False) -> list[dict]:
+    """org_layout.org_box_text の行を、図形の文字（名前と組の名前は太字の主、ほかは小さく灰色）にする。tight: 名前の行の余りの幅を取らない（org_box_w）。"""
     small = max(MIN_PT, pt - 2)
     out = []
     for kind, v in lines:
         if kind in ("name", "title"):   # 組の名前は箱の幅で折ってよい（人の名前は折らない）
-            out.append({"t": v, "pt": pt, "bold": True, "wrap": kind == "title"})
-        elif kind == "members":
-            out.append({"t": "・".join(v), "members": v, "pt": small, "muted": True})
+            out.append({"t": v, "pt": pt, "bold": True, "wrap": kind == "title", **({"tight": True} if tight and kind == "name" else {})})
+        elif kind == "role":   # 箱を広げず、入らなければ文節で折る
+            out.append({"t": v, "pt": small, "muted": True, "wrap": True})
+        elif kind == "last":
+            out.append({"t": v[0], "alt": v[1], "pt": small, "muted": True})   # 幅は代わりの文で決める
         else:
             out.append({"t": v, "pt": small, "muted": True})
     return out
 
 
-def _org_items(chart: dict, mode: str, tall: int, compact: bool = False, limit: int | None = None, name_cap: int | None = None):
-    """体制図の図形の一覧。mode・compact・name_cap は org_layout.org_box_text の出し方。"""
+def _org_items(chart: dict, mode: str, tall: int, compact: bool = False, limit: int | None = None, name_cap: int | None = None, line_cap: int = 1):
+    """体制図の図形の一覧。mode・compact・name_cap・line_cap は org_layout.org_box_text の出し方。"""
     import org_layout
-    box_ = lambda b: (b["id"], _org_label(org_layout.org_box_text(b, mode, compact, name_cap)), b["tbd"])
+    box_ = lambda b: (b["id"], _org_label(org_layout.org_box_text(b, mode, compact, name_cap, line_cap=line_cap), tight=org_layout.is_group_box(b)), b["tbd"])
     sides = {side: [[box_(b) for b in row] for row in levels] for side, levels in chart["sides"]}
     ext = [(side, [box_(b) for b in boxes]) for side, boxes in chart["ext"]]
     boss = None
@@ -4661,8 +4666,8 @@ def _org_bad(items, chart, limit):
 
 def _org_fit(chart: dict, room: int):
     """体制図の 1 枚目を room（図の下の限り）に入れる。どの箱・どの段も入る分だけ出し、残りは「ほか N」にする（字は縮めない）。
-    順に: 上の 2 段の箱を 1 行に保つ → 上の 2 段の箱の名前を入る数までにする → 担当の組を、名前を出したまま → 人数だけ → の順で試し、
-    入らなければ組をまとめて同じ順で試す → 社外は部署を表へ送り、それでも入らなければ箱をまとめる。
+    順に: 上の 2 段の箱を 1 行に保つ → 上の 2 段の箱の名前を入る数までにする → 担当の箱に並べる行（名前か、役割と人数）を入る数までにする →
+    1 行でも入らなければ組をまとめる → 社外は部署を表へ送り、それでも入らなければ箱をまとめる。
     返す: (図形の一覧, 案内の文, 表の頁が要るか)。"""
     import kickoff
     import org_layout
@@ -4674,18 +4679,21 @@ def _org_fit(chart: dict, room: int):
     most_ext = max((len(bs) for _, bs in chart["ext"]), default=0)
     upper: dict = {}
 
-    def build(step, team_cap=None, ext_cap=None, compact=False, name_cap=None):
+    most_lines = max((len(b["people"]) for _, levels in chart["sides"] for b in levels[2]), default=1)
+
+    def build(step, team_cap=None, ext_cap=None, compact=False, name_cap=None, line_cap=1):
         mode, tall = steps[step]
         view = org_layout.org_fold(chart, team_cap, ext_cap, upper)
         if not (chart["sides"] or chart["ext"]):
             return view, [], "", False
-        items = _org_items(view, mode, tall, compact, room - line_h, name_cap)
+        items = _org_items(view, mode, tall, compact, room - line_h, name_cap, line_cap)
         shown = "\n".join(ln["t"] for it in items if it.get("role") == "体制" for ln in it["text"])
         team_more = any(b.get("more") for _, levels in view["sides"] for b in levels[2])
-        hidden = any(str(p.get("name")).strip() not in shown for p in boxed if kickoff.has_name(p))
+        tight = re.sub(r"[^\S\n]+", "", shown)   # 役割と並べた名前は、離さない空きで書いてある
+        hidden = any(re.sub(r"\s+", "", str(p.get("name"))) not in tight for p in boxed if kickoff.has_name(p))
         no_dept = [p for p in boxed if org_layout.dept_of(p) and org_layout.dept_of(p) not in shown]
         dept_moved = compact or any(kickoff.has_name(p) for p in no_dept)
-        said = [w for w, on in (("組", team_more), ("名前", hidden), ("部署", dept_moved)) if on]
+        said = [w for w, on in (("組", team_more), ("名前", hidden), ("役割", bool(re.search(r"ほか \d+ 役割", shown))), ("部署", dept_moved)) if on]
         if not said and "（次の枚）" in shown:
             said = ["人"]
         guide = f"1 枚目に出し切れない{'・'.join(said)}は、続く枚の表に示す。" if said else ""
@@ -4713,13 +4721,20 @@ def _org_fit(chart: dict, room: int):
     name_cap = most_names or None
     while name_cap and name_cap > 1 and side_bad(build(len(steps) - 1, 2, None, True, name_cap)):
         name_cap -= 1
-    team_cap = None
-    for team_cap, step in ((c, i) for c in [None, *range(most_teams - 1, 0, -1)] for i in range(len(steps))):
-        if not side_bad(build(step, team_cap, None, False, name_cap)):
-            break
+    # 担当の箱は、組をまとめずに入る一番多い行の数まで。1 人の組の名前を消す出し方（count・top）は、行を 1 つに減らしても入らないときだけ試す
+    team_cap, line_cap, fits = None, 1, lambda i, cap, teams=None: not side_bad(build(i, teams, None, False, name_cap, cap))
+    found = next((([i for i in same if fits(i, cap)][0], cap) for same in ((0, 1, 2), (3,), (4,)) for cap in range(most_lines, 0, -1) if fits(same[-1], cap)), None)
+    if found:
+        step, line_cap = found
+    else:
+        for team_cap, step in ((c, i) for c in range(max(most_teams - 1, 1), 0, -1) for i in range(len(steps))):
+            if fits(step, 1, team_cap):
+                break
+        while line_cap < most_lines and fits(step, line_cap + 1, team_cap):
+            line_cap += 1
     compact, ext_cap = False, None
     while True:
-        built = build(step, team_cap, ext_cap, compact, name_cap)
+        built = build(step, team_cap, ext_cap, compact, name_cap, line_cap)
         view, items, guide, detail = built
         if not _org_bad(items, view, limit_of(guide))[1]:
             break
@@ -4751,15 +4766,18 @@ def _org_link(sides, mids) -> str:
 
 def _org_unsided(kickoff, unsided, y):
     """所属（side）の無い参画者の枠（図の下。黙って空にしない）。名前が無ければ部署・役割と人数か「名前は未確認」。"""
+    import org_layout
     if not unsided:
         return None
+    everyone = [x for _, people in unsided for x in people]
     ents, n, seen = [], 0, set()
     for role, people in unsided:
         for x in people or [{}]:
             if x.get("id") and x["id"] in seen:   # 2 つの役割にいる人は 1 度だけ数える（rev105 V4）
                 continue
             seen.add(x.get("id"))
-            n += int(x.get("count")) if kickoff.is_group(x) else 1
+            if not org_layout.part_of(x, everyone):   # 元の行もこの枠にいる内数の行は、二重に数えない
+                n += int(x.get("count")) if kickoff.is_group(x) else 1
             dept = str(x.get("dept") or "").strip()
             ents.append(f"{str(x.get('name')).strip()}（{'・'.join(v for v in (role, dept) if v and v != 'TBD')}）" if kickoff.has_name(x)
                         else org_member(kickoff, x, ""))
@@ -6553,7 +6571,7 @@ def _st_head_name(name: str, width_pt: float) -> list[str]:
         chunks = [piece[i:i + size] for i in range(0, len(piece), size)]
         lines += chunks[:-1]
         cur = chunks[-1]
-    return lines + [cur]
+    return LB.mend(name, lines + [cur], per)
 
 
 def _st_head_width(lines: list[str], width_pt: float) -> float:
@@ -6944,16 +6962,21 @@ def r_states(deck, root, sec):
     誰が・詳しい条件・関わる機能は図に書かず、注記で Excel の「状態」のシートを指す。"""
     global BODY_TOP
     ms = STF.subjects(load_yaml(root, sec["source"]) or {}, say=human)
+    named = []      # 状態の並びがどの対象にも無いときも、対象の名前は出す
     if not any(m["order"] for m in ms):
-        ms = []
+        named, ms = [m["of"] for m in ms], []
     first = True
+    said = sec.get("note")
+    has_fr = bool(RM.rows(load_yaml(root, STATE_FR)))
+    if not said or str(said).strip().rstrip("。") == STF.EXCEL_NOTE:      # 案件が書き替えていない注は、機能要件の有無で切り替える
+        said = STF.excel_note(has_fr)
     for m in ms:
         deck.sub(f"{m['of']}の状態")
         ids = [p["id"] for p in m["processes"] if p["id"]]
         det = "・".join(([sec["detail"]] if sec.get("detail") else []) + ids)
         floor = FIG_BOTTOM - Inches(0.18)      # 凡例の線の高さ
         for sh in STF.sheets(m, *STF.SIZE):
-            note = "。".join(x for x in (sec.get("note") or STATE_NOTE, STF.stay(m, sh).rstrip("。")) if x) + "。" if m["edges"] else None
+            note = "。".join(x for x in (said, STF.stay(m, sh).rstrip("。"), STF.missed_note(sh, has_fr)) if x) + "。" if m["edges"] else None
             keep = getattr(deck, "lead_text", None)
             box_, top = deck.lead, BODY_TOP + Inches(0.05)
             if box_:       # 冒頭の文は対象ごとに変える
@@ -6977,10 +7000,10 @@ def r_states(deck, root, sec):
             _state_legend(s, floor, STF.legend(m, sh))
     if first:
         s = deck.add("本文", "状態の遷移: 原本がまだ無い", covers=sec.get("covers"), detail=sec.get("detail"), source=sec.get("source_label"))
-        body_text(s, ["業務の対象の状態と遷移が、まだ書かれていない"])
+        body_text(s, ["業務の対象の状態と遷移が、まだ書かれていない"] + ([f"対象: {'・'.join(named)}"] if named else []))
 
 
-STATE_NOTE = "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート"
+STATE_FR = "docs/01-requirements/03-system/functional-requirements.yaml"      # 状態の図の注を決めるのに読む
 
 
 def draw_states(slide, sh, x0, y0):
@@ -6988,7 +7011,7 @@ def draw_states(slide, sh, x0, y0):
     def at(p):
         return x0 + Inches(p[0]), y0 + Inches(p[1])
     for ln in sh["lines"]:
-        name = f"遷移:{ln['from']}→{ln['to']}" if ln["count"] or ln["to"] == "終わり" or sh["kind"] == "overview" else f"入口→{ln['to']}"
+        name = f"遷移:{ln['from']}→{ln['to']}" if ln["count"] or ln.get("arrival") or ln["to"] == "終わり" or sh["kind"] == "overview" else f"入口→{ln['to']}"
         _state_line(slide, [at(p) for p in ln["pts"]], ln["main"], name)
     for b in sh["boxes"]:
         x, y = at((b["x"], b["y"]))
@@ -7892,11 +7915,14 @@ def r_system_flow(deck, root, sec):
         if all(p["legend_at"]["items"][0][0] * Pt(1) >= lead_w for p in pages if p["legend_at"]["items"]):
             break
     keep = deck.lead, deck.lead_text, deck.lead_w
-    n = len(m["bands"])
+    title = f"{lab}: {count_of(len(m['bands']), '業務')}で、誰がどのシステムを使うか"
     for page in pages:
-        k = f"（{page['page']}/{page['pages']}）" if page["pages"] > 1 else ""
+        if page["pages"] > 1:   # 分けた枚は、題も文もその枚の中身を言う。凡例の位置は、どの枚でも文の長さによらず同じ
+            words, lead = SF.page_words(m, page)
+            title, lead_w = f"{lab}（{page['page']}/{page['pages']}）: {words}", Pt(SF.O_LEAD_W)
+            page["legend_at"] = SF.legend_right(page["legend"], page["right"], SF.O_LEAD_W + 4)
         deck.lead, deck.lead_text, deck.lead_w = (top, text_h(lead, lead_w - Inches(0.08), LEAD_PT, pad=Inches(0.1))), lead, lead_w
-        s = deck.add("図・表", f"{lab}: {count_of(n, '業務')}で、誰がどのシステムを使うか{k}", covers=sec.get("covers"))   # 詳しい流れの場所は対の表の枚に書く
+        s = deck.add("図・表", title, covers=sec.get("covers"))   # 詳しい流れの場所は対の表の枚に書く
         SF.draw_pptx(sys.modules[__name__], s, page, int(MARGIN + (width - Pt(page["w"])) / 2), top)
     deck.lead, deck.lead_text, deck.lead_w = keep
     cols = SF.cols_for(m)
@@ -8374,6 +8400,7 @@ def mapping_sources(mapping_path: pathlib.Path) -> list:
         src = sec.get("source")
         vals = [src] if isinstance(src, str) else list(src.values()) if isinstance(src, dict) else []
         vals += [sec[k] for k in ("by_process", "states_source") if isinstance(sec.get(k), str)]   # 業務単位の表・画面の遷移が引く業務要件
+        vals += [STATE_FR] if sec.get("type") == "states" else []     # 状態の図の注は、機能要件の有無で変わる
         out += [v for v in vals if isinstance(v, str) and v.endswith((".yaml", ".yml"))]
     return list(dict.fromkeys(out))
 
@@ -8999,7 +9026,7 @@ def check_pptx(path: pathlib.Path, toc: bool = True, flow_fatal: bool = True) ->
                 for p in shp.text_frame.paragraphs:
                     for r in p.runs:
                         lo = DOC_MAP_MIN_PT if pos and is_doc_map_shape(shp.name) else CLOUD_MIN_PT if cloud and is_cloud_shape(shp.name) \
-                            else SYSTEM_FLOW_MIN_PT if sysflow and shp.name.startswith(("システム化業務フロー:", "手順:", "凡例:", "アイコン:")) else MIN_PT   # 位置づけの図・クラウドの構成図だけ下限が別（style.yaml の size.doc_map・cloud_overview）
+                            else SYSTEM_FLOW_MIN_PT if sysflow and shp.name.startswith(("システム化業務フロー:", "手順:", "開始:", "凡例:", "アイコン:")) else MIN_PT   # 位置づけの図・クラウドの構成図だけ下限が別（style.yaml の size.doc_map・cloud_overview）
                         if r.font.size is not None and r.font.size.pt < lo - 0.01:
                             out.append({"slide": n, "kind": f"{lo:g}pt 未満の字", "shape": shp.name, "pt": r.font.size.pt,
                                         **({"hint": DOC_MAP_HINT} if pos and is_doc_map_shape(shp.name) else {})})
@@ -9148,8 +9175,12 @@ def visual(path: pathlib.Path, out: pathlib.Path, soffice: str | None = None, dp
         if engine == "office":
             return {"error": why}
     soffice = soffice or shutil.which("soffice") or str(pathlib.Path.home() / ".local/bin/soffice")
-    r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out), str(path)], capture_output=True, text=True, timeout=600)
     pdf = out / (path.stem + ".pdf")
+    mine = re.compile(rf"{re.escape(path.stem)}(\.pdf|-\d{{3,}}\.png)")
+    for p in out.iterdir():   # 本が開けないときに、前の回の PDF と画像を新しい結果と見ない
+        if mine.fullmatch(p.name):
+            p.unlink()
+    r = subprocess.run([soffice, "--headless", "--convert-to", "pdf", "--outdir", str(out), str(path)], capture_output=True, text=True, timeout=600)
     if not pdf.exists():
         return {"error": "PDF にできない", "stderr": r.stderr[-500:]}
     doc = pymupdf.open(pdf)

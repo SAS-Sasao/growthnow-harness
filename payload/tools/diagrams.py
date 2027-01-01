@@ -1,7 +1,6 @@
 """diagrams — 原本の YAML から、文書に載せる図（インラインの SVG）を自動の配置で描く。
 
-cc-sier の ERP の図の生成器（tools/visual/gen-erp-diagrams.py）の考え方を汎用にしたもの。
-ERP の図は座標を手で決めているが、ここでは件数や文の長さが変わっても崩れないように、配置を計算で決める。
+座標を手で決めるのでなく、件数や文の長さが変わっても崩れないように、配置を計算で決める。
 
 図の役目（オーナーの考え方 2026-12-19）: HTML・PowerPoint は「見せる層」。図で全体を掴ませ、詳細は文書の表で
 押さえて認識がずれないようにする。そのため:
@@ -33,6 +32,8 @@ ERP の図は座標を手で決めているが、ここでは件数や文の長�
 from __future__ import annotations
 
 import argparse
+import contextlib
+import functools
 import html
 import itertools
 import pathlib
@@ -44,7 +45,7 @@ import id_shapes
 
 import source_yaml as yaml
 
-import line_breaks as _lb
+import line_breaks as LB
 import org_layout as _org
 from naming import external_if
 import people as _people
@@ -219,8 +220,26 @@ def _reader_words(s: str) -> str:
     return s
 
 
-def wrap(s: Any, width: float, size: float, max_lines: int | None = None) -> tuple[list[str], bool]:
-    """幅に収まるように折り返す。図では max_lines を渡さない（切らない）。返り値は (行, 切ったか)。"""
+_keep_count = False
+
+
+@contextlib.contextmanager
+def same_line_count():
+    """この中では、行の数が変わる折り直しをしない（行の数で、図に出す中身や線の引き方が変わる図。backlog 618）。"""
+    global _keep_count
+    before, _keep_count = _keep_count, True
+    try:
+        yield
+    finally:
+        _keep_count = before
+
+
+def wrap(s: Any, width: float, size: float, max_lines: int | None = None, mend: bool | None = None) -> tuple[list[str], bool]:
+    """幅に収まるように折り返す。図では max_lines を渡さない（切らない）。返り値は (行, 切ったか)。
+    語の途中で折れるときは文節の区切りで折り直す。mend=False は字の幅だけで折る（行の数を内容の判断に使うとき）。"""
+    if mend is None and _keep_count:
+        got, plain = wrap(s, width, size, max_lines, True), wrap(s, width, size, max_lines, False)
+        return got if len(got[0]) == len(plain[0]) else plain
     s = norm(reader(s))
     lines: list[str] = []
     cur = ""
@@ -240,6 +259,9 @@ def wrap(s: Any, width: float, size: float, max_lines: int | None = None) -> tup
             cur = tok.lstrip()
     if cur.strip():
         lines.append(cur.rstrip())
+    mended = LB.mend(s, lines, width, functools.partial(_tw, size=size), f"diagrams:{size}") if mend is not False else lines
+    if max_lines is None or len(mended) <= max(max_lines, 0) or len(lines) > max_lines:   # 切らずに見えていた文を、折り直しで切らない
+        lines = mended
     for k in range(1, len(lines)):   # 行頭に閉じ括弧・句読点を置かない（前の行の最後の字を送る）
         if lines[k][:1] in "）)」』】、。，．・：:" and len(lines[k - 1]) > 1:
             if _tw(lines[k - 1] + lines[k][0], size) <= width * 1.08:   # まず前の行にぶら下げる
@@ -363,7 +385,7 @@ class Fig:
         return h
 
     def note_long(self, s: Any, width: float, size: float, ref: Any) -> None:
-        if ref and n_lines(s, width, size) > LONG_LINES and str(ref) not in self.long:
+        if ref and len(wrap(s, width, size, mend=False)[0]) > LONG_LINES and str(ref) not in self.long:
             self.long.append(str(ref))
 
     def box(self, x, y, w, h, label, *, sub="", fill=BG2, stroke=BD, dash=False, size=11.5,
@@ -2133,9 +2155,12 @@ def fig_states(data: dict, *, doc_id: str, of: str | None = None, purpose=None, 
     br = data.get("business-requirements") or {}
     ms = [m for m in STF.subjects(br, say=reader) if of is None or of in [p["id"] for p in m["processes"]]]
     if not any(m["order"] for m in ms):
-        return missing("状態の遷移", f"{of or '業務'} に状態の並びと遷移の記載が無い")
+        named = f"（対象: {'・'.join(m['of'] for m in ms)}）" if ms else ""
+        return missing("状態の遷移", f"{of or '業務'} に状態の並びと遷移の記載が無い{named}")
     shs = _sh_index(data)
-    return "".join(_state_table(m, sh) if sh["kind"] == "table" else _fig_state(m, sh, shs, doc_id, purpose, detail) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
+    import req_model as RM
+    has_fr = bool(RM.rows(data.get("functional-requirements")))
+    return "".join(_state_table(m, sh) if sh["kind"] == "table" else _fig_state(m, sh, shs, doc_id, purpose, detail, has_fr) for m in ms for sh in STF.sheets(m, STATE_W, STATE_H))
 
 
 def _state_table(m: dict, sh: dict) -> str:
@@ -2168,7 +2193,7 @@ def _state_mark(kind: str, x: float, y: float, r: float) -> str:
             f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r * 0.55:.1f}" fill="{T}"/>')
 
 
-def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> str:
+def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail, has_fr: bool) -> str:
     f, k = Fig("states", doc_id), STATE_PX
     head = 34
     f.text(4, 4, STF.heading(m, sh), size=14, weight=700)
@@ -2216,14 +2241,14 @@ def _fig_state(m: dict, sh: dict, shs: dict, doc_id: str, purpose, detail) -> st
                 lx += 44
         f.add(_state_lines([word], lx, y - 9, 10, "start", 400, M))
         lx += text_w(word, 13.4) + 24
-    notes = [STF.stay(m, sh), "誰が・詳しい条件・関わる機能は、システム要件定義書（Excel）の「状態」のシート。矢印か矢印の字にマウスを載せると、元の文と誰がを出す"]
+    notes = [STF.stay(m, sh), STF.missed_note(sh, has_fr, "図"), f"{STF.excel_note(has_fr)}。矢印か矢印の字にマウスを載せると、元の文と誰がを出す"]
     if not m["edges"]:
         notes = ["状態の遷移がまだ書かれていないので、箱だけを並べた"]
     elif m["main_from"] == "推定":
         notes.append("普段の流れは記載が無く、状態の並びと遷移から推した")
     first = m["processes"][0]["id"]
     names = [b["state"] for b in sh["boxes"]]
-    n = sum(ln["count"] for ln in sh["lines"])
+    n = sum(bool(ln["count"] or ln.get("arrival")) for ln in sh["lines"])    # この図に描いた遷移の数
     return f.wrap(W_, H_ + 26, f"{STF.heading(m, sh)}。{STF.lead(m, sh)}" + ("段階は " if sh["kind"] == "overview" else "状態は ") + "、".join(names)
                   + (f"。遷移は {n} 本" if n else "") + "。", purpose=purpose, detail=detail, notes=[x for x in notes if x],
                   fig_id=f"fig-states-{first}" + ("" if sh["kind"] in ("whole", "overview") else f"-{sh['name'].split()[-1]}"))
@@ -2545,8 +2570,18 @@ def _ar_short(a: dict) -> str:
 
 
 def _org_svg_parts(kind: str, v, w: float) -> list[tuple[str, str]]:
-    """箱の行を「・」の切れ目で詰める（呼び名や組の名前を語の途中で折らない）。名前はそのまま。"""
-    words = v if kind == "members" else v.split("・") if kind == "title" else [v]
+    """組の名前を「・」の切れ目で折る（語の途中で折らない）。残りの 1 つの役割は 1 行に入るときだけそのまま。ほかの行はそのまま。"""
+    if kind == "last":
+        return [("role", v[0] if _tw(v[0], 9.5) <= w - 12 else v[1])]
+    if kind == "role" and "\u00a0" in v and _tw(v, 9.5) > w - 12:   # 数と「人」・名字と名前は行で分けない（画面の折り返しは、離さない空きも切れ目に数える）
+        head, _, tail = v.rpartition(" ")
+        lines = wrap(head, w - 12, 9.5)[0] if head else []
+        if lines and _tw(f"{lines[-1]} {tail}", 9.5) <= w - 12:
+            lines[-1] += f" {tail}"
+        else:
+            lines = [*lines, tail]
+        return [("role", x) for x in lines]
+    words = v.split("・") if kind == "title" else [v]
     size = 11 if kind in ("name", "title") else 9.5
     out, cur = [], ""
     for i, m in enumerate(words):
@@ -2610,7 +2645,7 @@ def _org_svg_chart(f: Fig, chart: dict, shs: list[dict], W: float) -> float:
     def min_w(boxes: list) -> float:
         """箱の幅の下限: 人の名前と組の名前の文節が途中で折れない幅。"""
         words = [v for b in boxes for kind, v in _org.org_box_text(b) if kind == "name"]
-        words += [u.strip() for b in boxes for kind, v in _org.org_box_text(b) if kind == "title" for u in _lb.raw_units(v)]
+        words += [u.strip() for b in boxes for kind, v in _org.org_box_text(b) if kind == "title" for u in LB.raw_units(v)]
         return max([80.0] + [_tw(w, 11) + 18 for w in words])
 
     fit = lambda row: max(1, int((col_w - 20 + 10) // (min_w(row) + 10)))   # 1 行に並ぶ箱の数

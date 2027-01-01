@@ -9,6 +9,7 @@ import re
 import types
 
 import pytest
+import yaml
 
 pytest.importorskip("openpyxl")
 pytest.importorskip("budoux")
@@ -388,3 +389,32 @@ def test_URL_を混ぜた文を道具が折った結果に_検査は_1_件も出
         if any(LB.cell_breaks(cell, per)):
             bad.append((per, cell, LB.cell_breaks(cell, per)))
     assert len(bad) == 0, (len(bad), bad[:3])
+
+
+# 引用符なしの「[相手: 内容]」は、YAML では 1 組の辞書になる。辞書でも中身を落とさない（backlog 600）
+UNQUOTED = """
+purpose: [注文を受注にする, 補足: 与信の範囲で確定する]
+users: [営業事務: 受注を登録する]
+flow: [注文を受ける, 与信を確かめる: 限度を超えたら保留にする]
+data: [受注: 作る]
+rules: [単価適用: 契約単価が無ければ標準単価を当てる]
+relations: [出荷: 確定した受注を出荷指示に載せる, 請求: 出荷した受注を請求の元にする]
+exceptions: [与信を超える: 保留にして承認へ回す, 同じ受注を直した → 後の人に知らせる: 読み直させる]
+"""
+
+
+def test_引用符なしの_相手と内容_は_2_つの列に出る(tmp_path):
+    ws = sheet(build(tmp_path, yaml.safe_load(UNQUOTED)))
+    got = {k: [flat(row) for row in v] for k, v in records(ws)}
+    assert got["他の機能との関わり"] == [["出荷", bare("確定した受注を出荷指示に載せる")], ["請求", bare("出荷した受注を請求の元にする")]]
+    assert got["例外"] == [["与信を超える", bare("保留にして承認へ回す")],
+                         [bare("同じ受注を直した"), bare("後の人に知らせる: 読み直させる")]]
+
+
+def test_引用符なしで辞書になった行は_どの項目でも消えない(tmp_path):
+    ws = sheet(build(tmp_path, yaml.safe_load(UNQUOTED)))
+    got = {k: bare("".join("".join(row) for row in v)) for k, v in records(ws)}
+    for name, t in (("目的", "補足: 与信の範囲で確定する"), ("使う人と場面", "営業事務: 受注を登録する"),
+                    ("処理の流れ", "与信を確かめる: 限度を超えたら保留にする"), ("扱うデータ", "受注: 作る"),
+                    ("業務ルール", "単価適用: 契約単価が無ければ標準単価を当てる")):
+        assert bare(t) in got[name], (name, got[name])

@@ -7,7 +7,7 @@
   印の列で絞り込めば、どの業務を選んでもその業務に入る機能が全部出る（業務の欄の「…を含む」の絞り込みでも同じ）
 - 画面一覧: 1 行 = 1 画面（想定）。種類にプルダウン（docs/lists.yaml の screen_type）
 - 画面の遷移: 1 行 = 1 遷移。原本の遷移先か、種類から推したもの（推定）か
-- 状態: 1 行 = 業務の対象の状態の 1 遷移。業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能。
+- 状態: 1 行 = 業務の対象の状態の 1 遷移。業務・対象・遷移元・遷移先・きっかけ・判断・条件・誰が・関わる機能・問合せ（社内向けの番号は出さない）。
   業務と対象にプルダウン（この表の値）。関わる機能は遷移の fn、無ければ業務と対象の名前から推したもの（「推定」）
 
 - サブシステム（分けた版のときだけ。tools/subsystems.py）: 全体の版はサブシステムの一覧のシートを先頭に置く。
@@ -36,8 +36,8 @@ SC_COLS = [("画面", 24, "text"), ("種類", 12, "text"), ("使う人", 22, "te
 FL_COLS = [("画面", 26, "text"), ("行き先の画面", 26, "text"), ("遷移の出どころ", 14, "text"), ("元の ID", 9, "id"), ("行き先の ID", 9, "id")]
 SS_COLS = [("サブシステム", 22, "text"), ("受け持つ範囲", 50, "text"), ("持ち主", 22, "text"), ("業務", 30, "text"),
            ("行の数", 30, "text"), ("版", 34, "text"), ("ID", 9, "id")]
-ST_COLS = [("業務", 16, "text"), ("対象", 14, "text"), ("遷移元", 16, "text"), ("遷移先", 16, "text"), ("きっかけ", 40, "text"),
-           ("判断", 30, "text"), ("条件", 30, "text"), ("誰が", 22, "text"), ("関わる機能", 36, "text"), ("機能の出どころ", 12, "text")]
+ST_COLS = [("業務", 16, "text"), ("対象", 10, "text"), ("遷移元", 13, "text"), ("遷移先", 13, "text"), ("きっかけ", 40, "text"),      # 幅の合計 232（A3 横 1 頁）
+           ("判断", 30, "text"), ("条件", 30, "text"), ("誰が", 22, "text"), ("関わる機能", 36, "text"), ("機能の出どころ", 12, "text"), ("問合せ", 10, "id")]
 FALLBACK_LISTS = {"screen_type": {"label": "画面の種類", "values": list(RM.SCREEN_TYPES)},
                   "fn_kind": {"label": "機能要件の種類", "values": ["機能", "帳票", "データ", "外部IF"]}}
 
@@ -61,7 +61,8 @@ def _sheet(ws, cols, rows: list[list], *, note: str, lists_cols: dict | None = N
     """見出し 1 行 + 本体。文の列の ID を日本語に（人は呼び名・機能は名前）。絞り込み・見出しの固定・印刷の向き。"""
     from openpyxl.styles import Alignment
     from openpyxl.utils import get_column_letter
-    for j, (h, w, _) in enumerate(cols, 1):
+    widths = DL.number_widths(ws, [(h, w) for h, w, _ in cols], rows, paper="A3")
+    for j, ((h, _, _), w) in enumerate(zip(cols, widths), 1):
         ws.cell(row=1, column=j, value=h)
         ws.column_dimensions[get_column_letter(j)].width = w
     for i, r in enumerate(rows, 2):
@@ -169,15 +170,19 @@ def build(data: dict, path: pathlib.Path, today: str = "", lay: dict | None = No
         sdef = next((x for x in SS.definitions(split["srcs"]) if SS._s(x.get("id")) == split["subsystem"]), {})
         mine = {RM.norm(x) for x in RM.as_list(sdef.get("processes"))} or {b for _, ps in pairs for b in ps}
         st = [r for r in st if r["process"] in mine]
+    import inquiries as IQ
+    inq = data.get("inquiries")      # 問合せ一覧にある客先向けの番号だけを出す（一覧の原本が無ければ、書いた番号のまま）
+    shown = None if not isinstance(inq, dict) else {RM.norm(q.get("id")) for q in RM.rows(inq) if not IQ.is_internal(q)}
     trows = [[r["process_name"], r["of"], r["from"], r["to"], r["trigger"], r["decision"], r["when"], _txt(r["by"]),
-              _names(r["fns"], fn_name), r["fn_from"]] for r in st]
+              _names(r["fns"], fn_name), r["fn_from"], "\n".join(i for i in r["inquiry"] if shown is None or i in shown)] for r in st]
     sws = wb.create_sheet("状態")
     objs = {"st_process": {"label": "業務", "values": list(dict.fromkeys(r[0] for r in trows)) or ["—"]},
             "st_of": {"label": "対象", "values": list(dict.fromkeys(r[1] for r in trows)) or ["—"]}}
     warns += _sheet(sws, ST_COLS, trows, wb=wb, lists={**lists, **objs}, lists_cols={"業務": "st_process", "対象": "st_of"},
                     note=f"業務の対象の状態の遷移 {len(trows)} 行（{len(objs['st_of']['values'])} 対象）。1 行 = 1 遷移。"
                          "判断は分かれ目の問い、条件はその出口の条件。関わる機能は遷移に記載した機能、無ければその業務の機能のうち"
-                         "名前・説明・出力に対象の名前が出てくるもの（「推定」）。状態の遷移の図は業務要件定義書にある。")
+                         "名前・説明・出力に対象の名前が出てくるもの（「推定」）。状態の遷移の図は業務要件定義書にある。"
+                         "問合せは、その遷移の決めに関わる問合せの番号（中身は問合せ一覧）。")
     render_forms.source_sheet(wb, "本表はシステム要件定義書の機能要件・想定の画面一覧と、業務要件定義書の業務（業務の順・状態の遷移）から作った。",
                               {"date": today})
     render_forms.finish_book(wb, lay or {})

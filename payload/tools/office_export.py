@@ -9,6 +9,7 @@ WSL から Windows の PowerShell の COM で PowerPoint・Word・Excel を動�
 
 Windows の Office が無い環境（Linux の CI など）では available() が (False, 理由) を返し、export() は {"error": 理由} を返す。
 呼ぶ側は LibreOffice に切り替える（render_slides.py の visual --engine libreoffice）。
+書き出しを始める前に、出力先の前の回の PDF と画像を除く。本が開けない・PDF が出ないときは {"error": 理由}（コマンドは終わりの値 1）。
 
 使い方:
   uv run python tools/office_export.py <ファイル> --out <dir>
@@ -19,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -125,6 +127,8 @@ def measure_pptx(path: pathlib.Path) -> dict:
                 shapes.append({"slide": int(f[0]), "name": f[1], "left": float(f[2]), "top": float(f[3]),
                                "width": float(f[4]), "height": float(f[5]), "table": f[6] not in ("0", ""),  # COM の真は -1
                                "text_h": float(f[7]), "margin_t": float(f[8]), "margin_b": float(f[9]), "autoshape": int(float(f[10]))})
+        if not shapes and (r.returncode != 0 or r.stderr.strip()):   # 開けないときも PowerShell は空の表を書いて進む
+            return {"error": f"PowerPoint で読めない: {(r.stderr or r.stdout).strip()[-500:]}"}
         return {"shapes": shapes}
     finally:
         shutil.rmtree(ldir, ignore_errors=True)
@@ -138,12 +142,33 @@ $d.Close(); $p.Quit()
 """
 
 
+def _clear(out: pathlib.Path, stem: str) -> None:
+    """前の回の出力（<名前>.office.pdf・<名前>-office-NNN.png）を除く。本が開けないときに、前の物を新しい結果と見ないため。"""
+    if out.is_dir():
+        mine = re.compile(rf"{re.escape(stem)}(\.office\.pdf|-office-\d+\.png)")
+        for p in out.iterdir():
+            if mine.fullmatch(p.name):
+                p.unlink()
+
+
+def _readable(pdf: pathlib.Path) -> bool:
+    """1 頁以上ある PDF として開けるか。"""
+    import pymupdf
+    try:
+        with pymupdf.open(pdf) as doc:
+            return doc.page_count > 0
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def export(path: pathlib.Path, out: pathlib.Path, width: int = 1600, height: int = 900, dpi: int = 110, pngs: bool = True) -> dict:
     """path を本物の Office で PNG（と PDF）にして out に置く。pngs=False なら PDF だけ。返す: {"engine", "pdf", "pngs"} か {"error"}。"""
-    path = pathlib.Path(path)
+    path, out = pathlib.Path(path), pathlib.Path(out)
     ext = path.suffix.lower()
     if ext not in SCRIPTS:
         return {"error": f"対応していない形式: {ext}"}
+    if path.is_file():
+        _clear(out, path.stem)
     app = {".pptx": "PowerPoint", ".docx": "Word", ".xlsx": "Excel"}[ext]
     if not shutil.which("powershell.exe"):
         return {"error": "Windows の PowerShell が見つからない（Windows の Office が無い環境では使えない）"}
@@ -160,28 +185,35 @@ def export(path: pathlib.Path, out: pathlib.Path, width: int = 1600, height: int
         (ldir / "run.ps1").write_text(ps, encoding="utf-8-sig")
         r = _run(["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", f"{wdir}\\run.ps1"])
         pdf_src = ldir / "out.pdf"
-        if r.returncode != 0 and not pdf_src.exists():
-            return {"error": f"{app} で書き出せない: {(r.stderr or r.stdout).strip()[-500:]}"}
+        slides = sorted(ldir.glob("s*.png"))
+        # 本が開けなくても PowerShell は成功の値で終わることがあるので、出来た物で見る
+        if not _readable(pdf_src) or (ext == ".pptx" and pngs and not slides):
+            return {"error": f"{app} で書き出せない（本が開けないか、PDF・画像が出ていない）: {(r.stderr or r.stdout).strip()[-500:]}"}
+        if ext == ".pptx" and pngs:   # 途中の枚の画像化に失敗しても PDF は出る。画像が頁より少なければ失敗（非表示の枚は画像が多くなる）
+            import pymupdf
+            with pymupdf.open(pdf_src) as doc:
+                total = len(doc)
+            if len(slides) < total:
+                return {"error": f"{app} の画像化が途中で失敗した（PDF は {total} 頁、画像は {len(slides)} 枚）: {(r.stderr or r.stdout).strip()[-500:]}"}
         out.mkdir(parents=True, exist_ok=True)
         pdf = out / f"{path.stem}.office.pdf"
-        if pdf_src.exists():
-            shutil.copy(pdf_src, pdf)
+        shutil.copy(pdf_src, pdf)
         want, pngs = pngs, []
         if not want:
             pass
         elif ext == ".pptx":
-            for i, f in enumerate(sorted(ldir.glob("s*.png")), 1):
+            for i, f in enumerate(slides, 1):
                 dst = out / f"{path.stem}-office-{i:03d}.png"
                 shutil.copy(f, dst)
                 pngs.append(str(dst))
-        elif pdf.exists():
+        else:
             import pymupdf
             doc = pymupdf.open(pdf)
             for i, pg in enumerate(doc, 1):
                 dst = out / f"{path.stem}-office-{i:03d}.png"
                 pg.get_pixmap(dpi=dpi).save(dst)
                 pngs.append(str(dst))
-        return {"engine": f"office:{app}", "pdf": str(pdf) if pdf.exists() else None, "pngs": pngs}
+        return {"engine": f"office:{app}", "pdf": str(pdf), "pngs": pngs}
     finally:
         shutil.rmtree(ldir, ignore_errors=True)
 

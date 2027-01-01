@@ -1336,6 +1336,8 @@ class Book:
         ws, lead = self._new(name, lead, sub)
         if not rows:
             rows = [[EMPTY] + [""] * (len(cols) - 1)]
+        widths = DL.number_widths(ws, [(h, w) for h, w, _ in cols], [[cell_text(v) for v in r] for r in rows])
+        cols = [(h, w, kind) for (h, _, kind), w in zip(cols, widths)]
         if len(cols) == 2:
             rows = _split_tall(ws, rows, cols[1][1])
         for j, (h, w, _) in enumerate(cols, 1):
@@ -1388,6 +1390,7 @@ class Book:
 
         import system_flow as SF
         ws, lead = self._new(name, lead)
+        cols = list(zip((h for h, _ in cols), DL.number_widths(ws, cols, [[cell_text(v) for v in r] for r in rows], paper="A3")))
         for j, (h, w) in enumerate(cols, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=len(cols))
@@ -1432,6 +1435,8 @@ class Book:
         blocks = blocks or [("", [("区分", 16, "text"), ("内容", 80, "text")], [])]   # 原本の無い案件もシートの形はそろえる
         ncol = max(len(c) for _, c, _ in blocks)
         widest = next(c for _, c, _ in blocks if len(c) == ncol)
+        widths = DL.number_widths(ws, [(h, w) for h, w, _ in widest], [[cell_text(v) for v in r] for _, _, rs in blocks for r in rs])
+        widest = [(h, w, kind) for (h, _, kind), w in zip(widest, widths)]
         for j, (_, w, _) in enumerate(widest, 1):
             ws.column_dimensions[get_column_letter(j)].width = w
         ws.merge_cells(start_row=1, end_row=1, start_column=1, end_column=ncol)

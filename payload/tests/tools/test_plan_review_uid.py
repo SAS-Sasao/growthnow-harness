@@ -604,6 +604,103 @@ def test_手順の名前を直した物は_記録すれば同じ手順になり_
     assert c.all() == [DONE, DONE, DONE]
 
 
+# ---------------------------------------------------------------- 12 回目の確かめの形: 手順と行き先の書き誤り
+ONE = "一括"                                                                  # 手順に分けない行の、手順の名前
+
+
+def _two(ask, *steps):   # noqa: F811
+    c = Case(ask)
+    x = c.put("w-a", 1)
+    _steps(x, *(steps or (("作成", True), ("客先レビュー", False))))
+    c.version()
+    return c, x
+
+
+def _one_row(x, done=True):
+    x.update(steps=[], status="完了" if done else "未着手", **({"actual_start": x["start"], "actual_end": x["end"]} if done else {}))
+
+
+def test_12_H1_無くなった手順の行き先に_前からある手順の名前は書けない(ask):   # noqa: F811
+    c, x = _two(ask)
+    _steps(x, ("作成", True))
+    c.version()
+    c.swaps("客先レビュー", "作成", "w-a")
+    (why,) = c.stops()
+    assert "「作成」" in why and "前からあった" in why and "新しい名前" in why and "無くした" in why and c.works(1)[0] == UNKNOWN
+    _steps(x, ("作成", True), ("発注元の確かめ", True))                          # 直した後の、新しい名前なら通る
+    c.copies.pop(), c.reviews.pop()
+    c.more["renamed_steps"].clear()
+    c.version()
+    c.swaps("客先レビュー", "発注元の確かめ", "w-a")
+    c.more["renamed_steps"][0]["version"] = 1
+    assert c.stops() == [] and c.works(1) == DONE
+
+
+def test_12_H1_2_つの手順を_新しい名前_1_つにまとめる形は通る(ask):   # noqa: F811
+    c, x = _two(ask)
+    _steps(x, ("作成と確かめ", False))
+    c.version()
+    for k in ("作成", "客先レビュー"):
+        c.swaps(k, "作成と確かめ", "w-a")
+    for r in c.more["renamed_steps"]:
+        r["version"] = 1
+    assert c.stops() == [] and c.works(1)[0] == UNMET
+    _steps(x, ("作成と確かめ", True))
+    assert c.works(1) == DONE
+
+
+def test_12_M1_未了の手順を持つ行を_手順なしの完了に直すと_手順の記録を聞く(ask):   # noqa: F811
+    c, x = _two(ask)
+    _one_row(x)
+    assert c.works(1)[0] == UNKNOWN
+    c.version()
+    assert any("客先レビュー" in m and "作成" not in m.split("」")[0] for m in c.stops()) and c.works(1)[0] == UNKNOWN
+    c.swaps("客先レビュー", ONE, "w-a")                                         # 行にまとめたと書く
+    c.more["renamed_steps"][0]["version"] = 1
+    assert c.stops() == [] and c.works(1) == DONE
+    c.more["renamed_steps"][0].update(to="無くした")
+    assert c.stops() and c.works(1)[0] == UNKNOWN
+    c.more["renamed_steps"][0].update(change="CR-001")
+    assert c.stops() == [] and c.works(1) == DONE
+
+
+def test_12_M1_終わっていないまま_1_行にまとめた行と_全部終わった後にまとめた行は_聞かない(ask):   # noqa: F811
+    c, x = _two(ask)
+    _one_row(x, False)
+    c.version()
+    assert c.stops() == [] and c.works(1)[0] == UNMET
+    _one_row(x)                                                            # まとめた行が終われば、終わり
+    assert c.works(1) == DONE
+    c.version()
+    assert c.stops() == [] and c.works(1) == DONE
+    c, x = _two(ask, ("作成", True), ("客先レビュー", True))
+    _one_row(x)
+    c.version()
+    assert c.stops() == [] and c.works(1) == DONE
+
+
+@pytest.mark.parametrize("version", [0, 2, 7])
+def test_12_M2_版の番号が合わない行は_使えないと言う(sent, version):
+    c = sent
+    c.split()
+    c.goes("p-2", ["p-a", "p-b"])
+    c.version()
+    n = c.more["moved_phases"][0]["version"]
+    assert c.stops() == []
+    c.more["moved_phases"][0]["version"] = n + 5 if version == n else version
+    assert any("version" in m and str(n) in m for m in c.stops()) and c.works(1)[0] == UNKNOWN
+
+
+@pytest.mark.parametrize("version", [0, 2, 7])
+def test_12_M2_手順の行も_版の番号が合わなければ使えない(ask, version):   # noqa: F811
+    c, x = _two(ask)
+    _steps(x, ("作成", True), ("発注元の確かめ", True))
+    c.version()
+    c.swaps("客先レビュー", "発注元の確かめ", "w-a")
+    c.more["renamed_steps"][0]["version"] = version
+    assert any("version" in m for m in c.stops()) and c.works(1)[0] == UNKNOWN
+
+
 # ---------------------------------------------------------------- 11 回目の確かめの形: 本物の命令
 @pytest.fixture
 def one(tmp_path):

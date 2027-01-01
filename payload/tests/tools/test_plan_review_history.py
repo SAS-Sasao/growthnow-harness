@@ -240,7 +240,7 @@ class World:
                 added.append({"uid": r["u"], "name": r["made"], "phase": "", "from": value})
                 r["before"] = {x["k"] for x in self.phases[:self.spot(r["phase"])]}      # 元が分からなければ「未確認」にするフェーズ
         self.copies.append({"version": n, "phases": [{k: v for k, v in x.items() if k != "wbs"} for x in p["master_schedule"]["phases"]],
-                            "holidays": [], "milestones": [], "works": PV._works(p)})
+                            "holidays": [], "milestones": [], "works": PV._works(p), "ended": PV.ended_in(p)})
         self.reviews.append(review(n, added, approved, self.moves(n - 1)))
         self.see()
 
@@ -368,6 +368,48 @@ def test_記録を_1_つ欠けば止まり_終わっていない物が通った�
                 bad.append((what, seed, rid, "止まらない", w.log))
     print(dict(seen))
     assert min(seen[k] for k in ("元", "外した記録", "行き先", "手順の替え")) > 10 and (len(bad), bad[:2]) == (0, [])
+
+
+def mislead(w: World):
+    """記録を 1 つずつ誤って書いた歴史: (何を誤ったか, 見直しの番号, 見直し, 行き先と手順の替え)。前からある名前・別の行の印・別の版・自分自身・輪。"""
+    def told_(key, rows, x, **wrong):
+        more, reviews, v = w.more(**{key: [{**y, **wrong} if y is x else y for y in rows]}), copy.deepcopy(w.reviews), x["version"] + 1
+        reviews[v - 1] = review(v, reviews[v - 1]["added"], bool(reviews[v - 1].get("based_on")), [r for k in more.values() for r in k if r["version"] == v - 1])
+        return str(v), reviews, more
+    for x in w.swaps:
+        m, n = x["works"][0], x["version"]
+        if w.every[m] not in w.rows:                                          # その後に行ごと無くなった。行の記録が言う
+            continue
+        was = [s[0] for s in w.copies[n - 1]["works"][m][3] if s[0] != x["step"]]
+        other = next(u for u in w.copies[n]["works"] if u != m)
+        for what, wrong in (("前からある手順の名前", {"to": was[0]} if was else None), ("別の行の印", {"works": [other]}), ("別の版", {"version": n + 1}), ("前の版", {"version": n - 1}), ("自分自身", {"to": x["step"]})):
+            if wrong:
+                yield what, *told_("swaps", w.swaps, x, **wrong)
+    for x in w.to:
+        other = next(iter(w.copies[x["version"]]["works"]))
+        for what, wrong in (("別の行の印", {"to": [other]}), ("別の版", {"version": x["version"] + 1}), ("前の版", {"version": x["version"] - 1}), ("自分自身", {"to": [x["uid"]]})):
+            yield what, *told_("to", w.to, x, **wrong)
+    for a, b in zip(w.to, w.to[1:]):                                            # 同じ版で無くなった 2 つのフェーズが、互いを指す
+        if a["version"] == b["version"]:
+            yield "輪", *told_("to", [{**a, "to": [b["uid"]]} if y is a else y for y in w.to], b, to=[a["uid"]])
+
+
+@pytest.mark.parametrize("same", [True, False], ids=["同じ名前が多い", "名前が全部違う"])
+def test_記録を_1_つ誤って書けば止まり_終わっていない物を満たすと出さない(ask, same):   # noqa: F811
+    seen, bad = collections.Counter(), []
+    for seed in SEEDS[1::6]:
+        w = world(seed, same)
+        for what, rid, reviews, more in mislead(w):
+            seen[what] += 1
+            p = w.plan()
+            for i, x in enumerate(w.phases):
+                works, late, _ = ask(reviews, w.copies, p, SPAN[5][1], i, w.dropped, more)
+                if sum(w.open_in(x["k"])) and MET in (works[0], late[0]):
+                    bad.append((what, seed, x["k"], works[2], w.log))
+            if not PV.unsourced(ask.root, rid):
+                bad.append((what, seed, rid, "止まらない", w.log))
+    print(dict(seen), collections.Counter(x[0] for x in bad))
+    assert min(seen[k] for k in ("前からある手順の名前", "別の行の印", "別の版", "前の版", "自分自身")) > 10 and (len(bad), bad[:2]) == (0, [])
 
 
 # ---------------------------------------------------------------- 本物の原本と命令で、同じ歴史を通す

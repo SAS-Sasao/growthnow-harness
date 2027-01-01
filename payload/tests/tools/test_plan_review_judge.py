@@ -184,8 +184,8 @@ def test_作業の分けは_軸のどの組でも決まりの表のとおり(bas
 
 @pytest.mark.parametrize("was", (*DUE, "無い"))
 def test_区切りの分けも_作業と同じ表で決まる(bases, was):
-    for now, done, date, when in itertools.product(("同じ", "名前が違う", "消えた", "外した"), DONE, DUE, TODAY):
-        if not possible(was, {"名前が違う": "同じ"}.get(now, now), "完了", done, date, when):
+    for now, done, date, when in itertools.product(("同じ", "名前が違う", "印が違う", "消えた", "外した"), DONE, DUE, TODAY):
+        if not possible(was, {"名前が違う": "同じ", "印が違う": "同じ"}.get(now, now), "完了", done, date, when):
             continue
         today = D(TODAY[when])
 
@@ -194,13 +194,15 @@ def test_区切りの分けも_作業と同じ表で決まる(bases, was):
             m.update(actual=DONE[done], date=DUE[date])
             if now == "名前が違う":
                 m["name"] = "要件の完了"
+            elif now == "印が違う":
+                m["uid"] = "m-betsu"
             elif now in ("消えた", "外した"):
                 p["milestones"].pop(1)
         root = put(bases, was, change, "区切り")
         rows = PV.judge(root, today)
         if now == "外した":
             assert PV.drop(root, [mark(rows, "要件の承認")], "ステアリング会議", "2027-05-10", change="CR-001") == 0
-        kind = want(STONES, was, "消えた" if now == "名前が違う" else now, done, date, when)
+        kind = want(STONES, was, {"名前が違う": "同じ", "印が違う": "消えた"}.get(now, now), done, date, when)   # 名前を直しても、印が同じなら同じ区切り
         got = [r["kind"] for r in PV.judge(root, today) if r["what"] == "区切り" and r["name"] in ("要件の承認", "要件の完了") and (was == "無い" or r["approved"])]
         assert got == [kind], (now, done, date, when)
         r = results(root, today)["予定と実績"][0]

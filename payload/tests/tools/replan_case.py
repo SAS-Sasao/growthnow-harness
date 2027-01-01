@@ -92,7 +92,7 @@ def _plan(v2: bool) -> dict:
                "start": s, "end": e, "status": "未着手"} for n, (s, e) in build.items()]
     return {
         "meta": {"title": "PJ 計画"},
-        "milestones": [{"name": n, "date": d} for n, d in stones],
+        "milestones": [{"uid": f"m-{i}", "name": n, "date": d} for i, (n, d) in enumerate(stones)],
         "master_schedule": {"phases": [{"uid": "p-2", "id": "PH-2", "name": "要件定義", "start": "2027-03", "end": "2027-05", "wbs": ["2"], "gate": "req/v1"},
                                        {"uid": "p-3", "id": "PH-3", "name": "設計", "start": "2027-06", "end": "2027-08", "wbs": ["3"]},
                                        {"uid": "p-5", "id": "PH-5", "name": "実装", "start": "2027-07", "end": "2027-10", "wbs": ["5"]}]},

@@ -44,7 +44,7 @@ def test_きっかけは契約のほかに_6_つで_ほかの言葉は受けな�
 def test_写しは範囲_里程標_金額_体制_リスク_成果物を持ち_単金と人日を持たない(one):
     v1 = PV.copy_of(one, 1)
     assert v1["scope"] == {"画面": 24, "機能": 26, "帳票": 5}
-    assert v1["milestones"][2] == {"name": "設計の承認", "date": "2027-08-27"}
+    assert v1["milestones"][2] == {"uid": "m-2", "name": "設計の承認", "date": "2027-08-27"}
     assert {"name": "実装", "amount": 31122000} in v1["cost"] and sum(r["amount"] for r in v1["cost"]) == 157233000
     assert v1["staffing"] == [{"team": "実装（いちばん多い月）", "count": 14, "side": "開発側"}]
     assert [r["id"] for r in v1["risks"]] == ["RK-01", "RK-02"] and "DOC-P01" in v1["documents"]
@@ -204,10 +204,13 @@ def test_里程標が_10_営業日遅れると知らせる(one, date, hit):
     assert (("warn", "PV5") in codes(one, "2027-04-01")) is hit
 
 
-def test_線は案件ごとに変えられる(one):
+def test_線は案件ごとに変えられる(tmp_path):
+    """始めの計画の承認の前に決めた線で見る。承認の後に緩める直しは、次の版の承認から効く（test_plan_review_line.py）。"""
+    one = C.make(tmp_path, approved=False)
     d = C.read(one, PV.FILE)
     d["thresholds"]["delay_business_days"] = 20
     C.write(one, PV.FILE, d)
+    C.approve_first(one)
     plan = C.read(one, C.PLAN)
     plan["milestones"][2]["date"] = "2027-09-10"
     C.put(one, plan)

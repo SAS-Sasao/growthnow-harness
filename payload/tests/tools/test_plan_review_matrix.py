@@ -46,7 +46,7 @@ def finish(x, on=""):
 def copy_of(version, p):
     """計画の版の写し。"""
     phases = [{k: v for k, v in x.items() if k != "wbs"} for x in p["master_schedule"]["phases"]]
-    return {"version": version, "phases": phases, "holidays": [], "milestones": [], "works": PV._works(p)}
+    return {"version": version, "phases": phases, "holidays": [], "milestones": [], "works": PV._works(p), "ended": PV.ended_in(p)}
 
 
 def review(version, added=None, approved=True, moves=()):

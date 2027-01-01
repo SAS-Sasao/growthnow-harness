@@ -17,7 +17,9 @@ import pytest
 import relayout_case
 import render
 import render_forms
+import test_cloud_figure
 import test_render
+import yaml
 from openpyxl import load_workbook
 
 DAY = "2026-12-23"
@@ -113,9 +115,26 @@ def test_図の無い冊だけを作っても_ID_を名前に直す(tmp_path, mo
 WAYS = {"続けて": "全部を目録の順に、1 つの処理で続けて作る", "逆": "同じことを、順を逆にして", "1冊ずつ": "どの冊も、ほかの冊を作っていない処理で作る"}
 
 
+# 図の折り返しが要る長い名前（短い名前だけだと、冊の間で折り方の覚えを取り違えても、中身が変わらない）
+LONG = {"name: 受注}": "name: 医療機関からの注文の受け付けと在庫の引き当てと出荷指示の業務}",
+        "name: 請求}": "name: 取引先ごとの締め日に合わせた請求書の作成と入金の消込の業務}",
+        "name: 受注, label: 受注,": "name: 受注の受け付けと在庫の引き当てを受け持つ販売管理のまとまり, label: 受注の受け付けと在庫の引き当て,",
+        "name: 受注登録,": "name: 医療機関ごとの納品先と単価を確かめながら行う受注内容の登録,",
+        "name: 請求書発行,": "name: 締め日ごとの請求書の一括作成と電子送付の状況の確認,",
+        "role: 営業事務, label: 営業事務": "role: 営業事務, label: 受注と請求の内容を確かめる営業事務の担当者"}
+
+
 def whole(tmp):
-    """文書の種類が多い案件（サブシステムごとに分ける文書を含む）に、ID で互いを指す環境・ネットワーク・決定を足したもの。"""
-    return relayout_case.make(tmp, {**relayout_case.SOURCES, "docs/00-project/decisions.yaml": DECIDED, "docs/02-design/07-infra/infra-design.yaml": """
+    """文書の種類が多い案件（サブシステムごとに分ける文書を含む）に、ID で互いを指す環境・ネットワーク・決定と、
+    クラウドの構成図と、折り返しの要る長い名前を足したもの。"""
+    srcs = dict(relayout_case.SOURCES)
+    for short, long_ in LONG.items():
+        assert any(short in v for v in srcs.values()), short
+        srcs = {k: v.replace(short, long_) for k, v in srcs.items()}
+    policy = {**test_cloud_figure.POLICY, "cloud": {**test_cloud_figure.POLICY["cloud"], "env": "ENV-02"}}
+    return relayout_case.make(tmp, {**srcs, "docs/00-project/decisions.yaml": DECIDED,
+                                    "docs/01-requirements/04-plan/infra-policy.yaml": yaml.safe_dump(policy, allow_unicode=True, sort_keys=False),
+                                    "docs/02-design/07-infra/infra-design.yaml": """
         environments:
           - {id: ENV-01, name: 開発, purpose: 本番（ENV-02）と同じ形, url: 発注元に見せる URL は DC-001}
           - {id: ENV-02, name: 本番, purpose: 業務で使う}
@@ -152,6 +171,7 @@ def test_冊を_1_つだけ作っても_続けて作っても_順を逆にして
             p.wait()
     want = tree(tmp_path / "続けて")
     assert len({pathlib.PurePosixPath(k).name[:7] for k in want}) > 25 and any("環境一覧" in k for k in want)
+    assert any("fig-cloud" in v.decode("utf-8") for k, v in want.items() if k.endswith(".html")), "クラウドの構成図を描いていない"
     for w in ("逆", "1冊ずつ"):
         got = tree(tmp_path / w)
         assert list(got) == list(want) and [k for k in want if got[k] != want[k]] == [], w

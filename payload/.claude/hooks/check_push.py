@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse: Bash — git push の前に順の検査（tools/loop_check.py。PR の CI と同じ）を回し、送った後では直せない誤りを止める。
+"""PreToolUse: Bash — git push の前に順の検査（tools/loop_check.py）を回し、テストと実装を混ぜた・順が逆などの、送った後では直せない順の誤りがあるコミットを止める。
 
 誰の何を止めるか: 会話の中の担当と人の、うっかりした順の誤り（テストと実装を混ぜた・順が逆・赤の記録が無い・題の形）。わざと抜ける動きは対象でない。
 壁: 命令の文の git push を見る hook。合否は PR の CI の loop_check が決める（この hook が回せないときは止めない）。
@@ -115,7 +115,7 @@ def main() -> int:
         return 0
     if why:
         print(why, file=sys.stderr)
-        return 2
+        sys.exit(2)
     return 0
 
 

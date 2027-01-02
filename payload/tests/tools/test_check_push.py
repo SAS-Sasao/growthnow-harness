@@ -84,8 +84,8 @@ def test_順の検査の無い場所と_実装もテストも変えていない�
     assert push(repo, "git add docs && git commit -m docs && git push origin HEAD").returncode == 0
 
 
-@pytest.mark.parametrize("name", [".claude/settings.json"])
-def test_設定に_hook_を載せている(name):
-    cfg = json.loads((ROOT / name).read_text(encoding="utf-8"))
+@pytest.mark.listing
+def test_設定に_hook_を載せている():
+    cfg = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
     commands = [h["command"] for g in cfg["hooks"]["PreToolUse"] if g["matcher"] == "Bash" for h in g["hooks"]]
     assert any("check_push.py" in c for c in commands)

@@ -9023,3 +9023,4 @@ no_method:
 - {target_kind: check, target: FA4, category: 汎用版の作りの決め, ref: 凍結の後に機能要件が変わったことを実装の始めに知らせる（docs/changes/2026-12-31-function-anchor-sheet.md）}
 - {target_kind: check, target: D14.線, category: 汎用版の作りの決め, ref: ER 図の箱を道具が並べた結果に残った線の交わりを数で知らせる（docs/changes/2026-12-31-er-diagrams.md）}
 - {target_kind: check, target: V5, category: オーナー指摘, ref: 画面を持たない機能要件は、画面の代わりに何で作るかを書く（画面と使う人の表と一緒に出す、機能要件と画面の対応の表）}
+- {target_kind: check, target: V6, category: 内部の整合, ref: 画面と使う人の表は、使う人の足し忘れで共通の画面が社内の画面に数えられる。要件の画面の使う人と設計の画面の権限をそろえる}

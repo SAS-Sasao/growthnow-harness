@@ -704,10 +704,12 @@ def e2e_up(root: pathlib.Path, *args) -> subprocess.CompletedProcess:
                           env=env(PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}"))
 
 
-def test_画面の試験の起動は_案件の台本があれば今までどおりそれを打つ(tmp_path):
+@pytest.mark.parametrize("both", [False, True], ids=["台本だけ", "定義もある"])
+def test_画面の試験の起動は_案件の台本があれば今までどおりそれを打つ(tmp_path, both):
+    port = project(tmp_path) if both else free_port()
     write(tmp_path, "docker/e2e-up.sh", "pwd > ran\nexit 7\n")
     assert e2e_up(tmp_path, "--check").returncode == 0 and not (tmp_path / "ran").exists()
-    assert e2e_up(tmp_path).returncode == 7 and (tmp_path / "ran").read_text().strip() == str(tmp_path)
+    assert e2e_up(tmp_path).returncode == 7 and (tmp_path / "ran").read_text().strip() == str(tmp_path) and not used(port)       # 2 重に起こさない
 
 
 def test_画面の試験の起動は_定義から起こし_どちらも無ければ何を置くかを言って落ちる(tmp_path):

@@ -1953,7 +1953,7 @@ def _other_commit(jpath: pathlib.Path, head: str) -> str:
     made = [str(x.get("value") or "") for x in ET.parse(jpath).getroot().iter("property") if x.get("name") == "commit"]
     again = "unit-head から回し直す"
     if not made or not all(made):
-        return f"junit.xml に、結果を作った時の commit が無い（回の頭と同じ版で回したか分からない。tests/conftest.py を今の汎用版に合わせ、Git の中で {again}）"
+        return f"junit.xml に、結果を作った時の commit が無い（回の頭と同じ版で回したか分からない。tests/conftest.py を同期で新しくし、Git の中で {again}）"
     other = sorted({m[:12] for m in made if not (m.startswith(head) or head.startswith(m))})
     return f"回の頭の commit（{head[:12]}）と、結果を作った時の commit（{'・'.join(other)}）が違う（回の頭を使い回している。{again}）" if other else ""
 

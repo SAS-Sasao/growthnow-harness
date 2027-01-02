@@ -500,8 +500,8 @@ class Sorted:
     unfamiliar: list[str]                                              # roots の外の、種類の分からないファイル（知らせるだけ）
 
 
-def _sort(root: pathlib.Path, plan: Plan, owner: D.Definition, every: list[str], given: set[str]) -> Sorted:
-    """全部のファイルを分ける。どれにも入らないソースがあれば、名前を出して止める。
+def _sort(root: pathlib.Path, plan: Plan, owner: D.Definition, every: list[str], given: set[str], told: list[str] | None = None) -> Sorted:
+    """全部のファイルを分ける。どれにも入らないソースがあれば、名前を出して止める（told を渡せば、止めずにそこへ足す）。
 
     試験は、tests/ の下・作り方の定義が言う置き場所・名前の形の 3 つだけで決める。分け方（tests.kinds）では決めない。実コードが試験に紛れて減るため。
     """
@@ -536,13 +536,15 @@ def _sort(root: pathlib.Path, plan: Plan, owner: D.Definition, every: list[str],
             out["外すと決めた物"][p] = AROUND
         else:
             lost.append(p)
-    if lost:
-        raise CannotMeasure(*(f"{p}: どこにも数えていないソース（{MAP} の roots に入れて分け方を書くか、skip に理由を書いて外す）" for p in lost), code=2)
+    why = [f"{p}: どこにも数えていないソース（{MAP} の roots に入れて分け方を書くか、skip に理由を書いて外す）" for p in lost]
+    if why and told is None:
+        raise CannotMeasure(*why, code=2)
+    (told if told is not None else []).extend(why)
     return Sorted(out, listed, list(out["試験"]), odd)
 
 
-def measure(root: pathlib.Path) -> dict:
-    """プログラム一覧の元の値。測れなければ CannotMeasure。"""
+def measure(root: pathlib.Path, lost: list[str] | None = None) -> dict:
+    """プログラム一覧の元の値。測れなければ CannotMeasure。lost を渡すと、どこにも数えていないソースの知らせをそこに足し、残りだけを測る（ずれを一緒に見るため。数には使わない）。"""
     root = pathlib.Path(root).resolve()
     plan, design = plan_of(root), Design(root)
     every = files_of(root)
@@ -551,7 +553,7 @@ def measure(root: pathlib.Path) -> dict:
         owner = D.load(root)
     except D.DefinitionError as e:
         raise CannotMeasure(str(e)) from None
-    split = _sort(root, plan, owner, every, given)
+    split = _sort(root, plan, owner, every, given, lost)
     sources, listed, at_tests = split.sources, split.listed, split.tests
     why = []
     rows = []

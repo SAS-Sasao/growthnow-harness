@@ -25,7 +25,7 @@ color: green
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
 
 ## 書き方
-- **骨組み**（定義に `red.skeleton: true` のある部品だけ。Skill `build-loop` の 2.5 節の 0）: 試験より前に、起動して `alive` に答え、業務の操作には未実装の印（`red.marker`）を返すだけの実装を置き、題 `feat: 骨組み <feature>` でコミットする。業務の処理と値を書かない。中身は、試験の確定の後に下の順で入れる
+- **骨組み**（定義に `red.skeleton: true` のある部品だけ。Skill `build-loop` の 2.5 節の 0）: 試験より前に、起動して `alive` に答え、業務の操作には未実装の印（`red.marker`）を返すだけの実装を置き、題 `feat: 骨組み <feature>` でコミットする。業務の処理と値を書かない。中身は、試験の確定の後に下の順で入れる。HTTP の例は `.claude/skills/build-loop/references/skeleton.md`
 - **内の輪を 1 件ずつ**（Skill `build-loop` の 2.5 節。Kent Beck の Canon TDD）: 赤の UT を 1 件ずつ（同じ関数のパターンの組までは 1 回）選び、通す最小のコードを書いて緑にし、`git commit`（題 `feat: 緑 UT-012`。実装だけ）。次にテストを全部緑のまま整えて `refactor: …` でコミットする。緑にする途中で整えない。シナリオが通ったら題 `feat: 緑 シナリオ「<名前>」` でコミットする
 - 設計の細部に要るテスト（同梱の組み合わせでは `tests/unit/internal/`、定義のある部品では分類 `internal`）は、実装より先に書き、`red_check.py <そのファイル> --trailer` で赤を見て `test: 赤 内部 <名前>` でコミットしてから実装する。テストと実装を 1 つのコミットに混ぜない（`loop_check.py` の DL3）
 - テストを通すために期待値をコードに埋め込まない（固定の値を返さない）

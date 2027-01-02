@@ -14,13 +14,13 @@ import time
 
 import pytest
 import source_yaml as yaml
+from own_tools import own
 from test_stack import DEF, change, put
 from test_stack import SPEC as STACK_SPEC
 from test_stack import run as stack
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-TOOL = ROOT / "tools/stacks/environment.py"
 SPEC = yaml.safe_load((HERE / "specs/stack_env.yaml").read_text(encoding="utf-8"))
 ITEMS = {i["id"]: i for i in SPEC["items"]}
 FILE = "docker/services.compose.yaml"
@@ -86,7 +86,7 @@ class Shell:
         self.env.update(PATH=f"{tmp / 'bin'}:{os.environ['PATH']}", LOG=str(self.log))
 
     def __call__(self, root, *args, **env) -> subprocess.CompletedProcess:
-        return subprocess.run([sys.executable, str(TOOL), *args, "--root", str(root)], capture_output=True, text=True, encoding="utf-8", env={**self.env, **env})
+        return subprocess.run([sys.executable, str(own() / "tools/stacks/environment.py"), *args, "--root", str(root)], capture_output=True, text=True, encoding="utf-8", env={**self.env, **env})
 
     def lines(self) -> list[str]:
         return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
@@ -109,6 +109,12 @@ class Shell:
     def clear(self) -> None:
         for p in (self.log, self.seen):
             p.write_text("", encoding="utf-8")
+
+
+@pytest.fixture(autouse=True)
+def alone(monkeypatch):
+    """この過程の中で呼ぶ分も、隣の試験を無人の作業と見ない（own_tools.py）。"""
+    monkeypatch.setattr(importlib.import_module("stacks.launch"), "working", lambda root: None)
 
 
 @pytest.fixture
@@ -412,7 +418,7 @@ def test_SE_UT_61_途中で止められる(at, sent, home, tmp_path, sh):
     setup, reset, env, word, count = STOPS[at]
     root = project(home, files={"script/gn/api/setup": setup, "script/gn/api/db_reset": reset})
     (tmp_path / "stop").touch()
-    p = subprocess.Popen([sys.executable, str(TOOL), "prepare", "--root", str(root)], env={**sh.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    p = subprocess.Popen([sys.executable, str(own() / "tools/stacks/environment.py"), "prepare", "--root", str(root)], env={**sh.env, **env}, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     limit = time.monotonic() + 15
     while sh.words().count(word) < count and time.monotonic() < limit:
         time.sleep(0.02)
@@ -563,6 +569,22 @@ def test_SE_UT_73_接続の値をファイルで受け取る(home, tmp_path, sh)
     assert not aim.exists()
     for command in ("prepare", "down", "check"):
         assert sh(root, command, "--values", str(tmp_path / command)).returncode == 2 and not (tmp_path / command).exists()
+
+
+def test_SE_UT_74_接続の値のファイルは_案件の中に作らず_落ちたら残さない(home, tmp_path, sh):
+    root = project(home)
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    assert sh(root, "prepare").returncode == 0
+    put(root, {"docs/x": "x", ".claude/x": "x"})
+    (tmp_path / "way").symlink_to(root / "docs")
+    for at in (root / ".claude/settings.local.json", root / "script/gn/v", root / "docs/v", root / "v", tmp_path / "way/v", own() / "v-nai", own() / ".claude/v-nai"):
+        sh.clear()
+        p = sh(root, "reset", "--values", str(at))
+        assert p.returncode == 2 and "案件の外" in p.stderr and not at.exists() and "db_reset api" not in sh.words(), p
+    out = tmp_path / "values.json"
+    (root / "script/gn/api/db_reset").write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
+    p = sh(root, "reset", "--values", str(out))
+    assert p.returncode != 0 and not out.exists(), p
 
 
 def test_仕様の行に試験がある():

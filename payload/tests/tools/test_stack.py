@@ -569,8 +569,8 @@ def test_SD_UT_156_jsonの終了コード(tmp_path):
     assert p.returncode == 0 and json.loads(p.stdout)["findings"]
 
 
-# どの道具にもある環境変数（汎用版の内部の語でない）
-COMMON = re.compile(r"(GITHUB|XDG|CLAUDE|GH)_\w+|HOME|NODE_OPTIONS|USERPROFILE|PYTHONPATH|SOFFICE|NEEDS|LIMITS|PATH")
+# どの道具にもある環境変数（汎用版の内部の語でない）。EXTERNAL_IF_MODE は案件のアプリが外の相手を切り替える値で、実装が読んでよい
+COMMON = re.compile(r"(GITHUB|XDG|CLAUDE|GH)_\w+|EXTERNAL_IF_MODE|HOME|NODE_OPTIONS|USERPROFILE|PYTHONPATH|SOFFICE|NEEDS|LIMITS|PATH")
 
 
 @pytest.mark.listing

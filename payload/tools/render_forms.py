@@ -1009,7 +1009,7 @@ def revision_sheet(wb, rows: list[list[str]], by: list[tuple[str, str]] | None =
     return ws
 
 
-def source_sheet(wb, note: str, ctx: dict, items: list | None = None):
+def source_sheet(wb, note: str, ctx: dict, items: list | None = None, width: float = 88):
     """末尾の「出典と生成」のシート（A4 縦の幅に収める）。様式に無いので足すシートなので、自前の様式の体裁（style.yaml）。
     その前に「改版履歴」のシートを足す（ctx の revisions か、render が入れた REVISIONS）。
     items があれば、その下に「どこで決まったか」の表を足す（tools/origins.py。列が 6 つになるので紙は横）。"""
@@ -1017,7 +1017,7 @@ def source_sheet(wb, note: str, ctx: dict, items: list | None = None):
     if revs is not None and "改版履歴" not in wb.sheetnames:
         revision_sheet(wb, revs)
     ws = wb.create_sheet("出典と生成")
-    width = sum(origins.WIDTHS) if items else 88
+    width = sum(origins.WIDTHS) if items else width
     ws.column_dimensions["A"].width = width
     for i, t in enumerate(["出典", human(note), f"更新日: {ctx['date']}。"], 1):
         # 行は先に切っておく（字体の無い環境の LibreOffice で折り返しが紙の外へ出るため）。字の幅の違いに 2 割の余裕を見る
@@ -1041,13 +1041,14 @@ def source_sheet(wb, note: str, ctx: dict, items: list | None = None):
 
 
 def finish_book(wb, lay: dict) -> None:
-    """流し込まなかった様式のシートも印刷が横に割れないようにし、選択肢のシートを最後に隠して置く。"""
+    """流し込まなかった様式のシートも印刷が横に割れないようにし、選択肢のシートを最後に隠して置く。
+    どの本も保存の直前にここを通る（test_page_break_order）。改頁もここで番号順にする。"""
     for other in wb.worksheets:
+        DL.sort_breaks(other)
         pr = other.sheet_properties.pageSetUpPr
         if other.sheet_state != "visible" or other.title == DL.LIST_SHEET:
             continue
-        DL.grow_wrapped_rows(other)   # 様式の行の高さが足りず、折り返した文字が切れるのを防ぐ
-        DL.fit_heads(other)   # 自前の体裁の見出しの行と題の行は、字が罫線に触れない高さにする
+        DL.settle_rows(other)
         if not (pr and pr.fitToPage):
             DL.print_setup(other, None, DL.merged_layout(lay, other.title))
     if DL.LIST_SHEET in wb.sheetnames:

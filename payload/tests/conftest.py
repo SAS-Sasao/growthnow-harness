@@ -1,5 +1,6 @@
 import os
 import pathlib
+import subprocess
 import sys
 
 import pytest
@@ -32,6 +33,20 @@ E2E_SKIP_WHY = "画面を通す結合（@e2e・tests/e2e/）は変更のたび�
 
 EXTERNAL_SKIP_WHY = ("外部結合（@外部結合・tests/external/）は相手が要る。相手とつなぐ日に EXTERNAL_IF_MODE=partner を付けて回す"
                      "（外部結合テスト仕様書の相手と環境の章）。相手の模擬（tools/partner_mock.py）で回すときは EXTERNAL_IF_MODE=mock")
+
+
+def _xml_commit(config):
+    """結果の XML（--junitxml）に、回した時の commit を書く。単体テスト成績書（tools/evidence_book.py）が、回の頭と同じ版の結果かをこれで見る。"""
+    from _pytest.junitxml import xml_key
+    xml = config.stash.get(xml_key, None)
+    if xml is None:
+        return
+    try:
+        head = subprocess.run(["git", "-C", str(config.rootpath), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    except OSError:   # git の無い所。版が分からない結果は、成績書で OK にしない
+        return
+    if head:
+        xml.add_global_property("commit", head)
 
 
 def pytest_collection_modifyitems(config, items):
@@ -112,7 +127,9 @@ def _lint_every_figure(monkeypatch):
     yield
 
 
+@pytest.hookimpl(trylast=True)   # 結果の XML の用意（junitxml）の後に書く
 def pytest_configure(config):
+    _xml_commit(config)
     for name, why in ENV_MARKERS.items():
         config.addinivalue_line("markers", f"{name}: {why}")
     config.addinivalue_line("markers", f"listing: {LISTING_WHY}")

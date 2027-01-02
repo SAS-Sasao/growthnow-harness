@@ -463,14 +463,20 @@ def _leave(number: int, _frame) -> None:
 
 
 def _hand_over(env: Environment, path: pathlib.Path) -> None:
-    """戻した後の接続の値を、新しいファイルに書く。書けない所なら、戻す前に止まる。"""
+    """戻した後の接続の値を、新しいファイルに書く。書けない所なら、戻す前に止まる。落ちたら、作ったファイルを消す。"""
+    if launch.inside(env.root, path):
+        raise CannotRun(f"接続の値を {path} に書かない。案件の外（一時フォルダなど）の、まだ無い名前を渡す")
     try:
         f = os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8")       # O_EXCL: 今あるファイルとリンクには書かない
     except OSError as e:
         raise CannotRun(f"接続の値を {path} に書けない（{e.strerror}）。まだ無い名前を渡す") from None
-    with f:
-        env.reset()
-        json.dump(env.values, f, ensure_ascii=False)
+    try:
+        with f:
+            env.reset()
+            json.dump(env.values, f, ensure_ascii=False)
+    except BaseException:                                           # 止める合図（SystemExit）でも残さない
+        path.unlink(missing_ok=True)
+        raise
 
 
 def main(argv: list[str] | None = None) -> int:

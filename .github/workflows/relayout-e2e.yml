@@ -20,6 +20,8 @@ jobs:
         with:
           fetch-depth: 0
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: LibreOffice と日本語のフォント
         run: |
           set -euo pipefail
@@ -30,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           cd payload
-          uv sync
+          uv sync --locked
           uv run playwright install --with-deps chromium
       - name: E2E
         env:
@@ -38,7 +40,7 @@ jobs:
           GROWTHNOW_E2E_REPORT: e2e-report.md
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           uv run pytest -q -s tests/harness/test_relayout_e2e.py
       - name: 結果を残す
         if: always()

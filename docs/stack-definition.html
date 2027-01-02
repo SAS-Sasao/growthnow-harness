@@ -219,7 +219,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
 <nav aria-label="サイトの目次">
 <a class="home" href="./index.html">GrowthNow ハーネス</a>
-<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html" aria-current="page">作り方の定義</a><div class="toc">
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./guide-stack.html">ほかの技術で作るとき</a></li><li><a href="./stack-definition.html" aria-current="page">作り方の定義</a><div class="toc">
 <ul>
 <li><a href="#s-例">例</a></li>
 <li><a href="#s-打つ命令">打つ命令</a></li>
@@ -240,7 +240,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-まだ決まっていないこと-見ていない物">まだ決まっていないこと・見ていない物</a></li>
 </ul>
 </div>
-</li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./program-list.html">プログラム一覧</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -419,6 +419,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>任意</td>
 <td>画面の試験</td>
 <td><div class="cw xl">見本データを入れる。部品が全部起きた後に呼ばれる。無ければ、見本データは空のままと知らせる</div></td>
+</tr>
+<tr>
+<td><code class="nw">部品.entry.programs</code></td>
+<td>文字</td>
+<td>任意</td>
+<td>プログラム一覧</td>
+<td><div class="cw xl">実装のファイルを読み、実コードの行数と呼ぶ相手を JSON で答える読み手。無ければ同梱の読み手が読める種類だけを数える</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.results</code></td>
@@ -694,7 +701,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <ul>
-<li>定義が使えない（写しが古い・壊れている・名前の書き間違い）間は、3 つの担当の書き込みと、確定・順・終わりの確かめを止める。設計の担当は定義を直せる</li>
+<li>定義が使えない（写しが古い・壊れている・名前の書き間違い）間は、3 つの担当の書き込みと、確定・順・終わりの確かめを止める。定義を書く <code class="nw">system-architect</code> は止まらず、直せる</li>
 <li>確定した UT の番号を題に書いた実装のコミット（<code class="nw">feat: 緑 UT-001 …</code>・<code class="nw">refactor: … UT-001</code>）は、同じ部品の別の機能を後から確定しても、今ある実装の直しなら DL2 に当たらない。新しい実装のファイルを足していれば DL2 で止める。通したコミットは知らせに出す</li>
 <li>入口が呼ぶ台本は <code class="nw">script/gn/</code> の下に置く。ほかの場所の台本は、main の記録と比べる対象にも、人の承認の対象にも入らない</li>
 <li><code class="nw">dependency_commands</code> には、包みの命令（<code class="nw">./mvnw</code>・<code class="nw">./gradlew</code> など）も書く。書いた名前の命令だけを止めるため、<code class="nw">mvn</code> だけを書くと <code class="nw">./mvnw</code> は止まらない</li>

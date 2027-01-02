@@ -8,7 +8,7 @@ paths:
 
 - 形は `.claude/skills/design-docs/references/schemas.md`
 - 基本設計の原本は工程ごとのディレクトリ（`00-architecture`・`01-functions`・`02-screens`・`03-interfaces`・`04-data`・`05-modules`）に置き、先頭に `meta`（どの文書の元か）を置く
-- 技術スタックは設計で**確定**する（`00-architecture/tech-stack.yaml`。要件の案の `TS` を引き継ぐ）。変えたこと・新しく決めたことは決定の記録へ
+- 技術スタックは設計で**確定**する（`00-architecture/tech-stack.yaml`。要件の案の `TS` を引き継ぐ）。変えたこと・新しく決めたことは決定の記録へ。同梱の組み合わせと違う部品があれば、作り方の定義も同じ段で書く（`.claude/rules/build-definition.md`）
 - 改訂のときは `uv run python tools/impact.py` で影響範囲を出し、そこだけ直す（既定は前回の設計チームが読んだ要件の版（実行の記録の `read_versions.req` の SHA）からの差）
 - 機能 ID は要件から引き継ぐ。一覧の設計書は 1 行を ID で特定し、ほかの設計書は ID を外部キーで持つ
 - エンティティ名・属性名は用語集の用語に合わせる

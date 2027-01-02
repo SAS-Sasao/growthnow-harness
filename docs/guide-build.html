@@ -233,7 +233,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./guide-stack.html">ほかの技術で作るとき</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./program-list.html">プログラム一覧</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -606,7 +606,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>見る対象は、<code class="nw">tests/unit/</code>（<code class="nw">internal</code> を除く）と <code class="nw">tests/steps/</code> である。</p>
+<p>見る対象は、同梱の組み合わせ（裏側が Python、画面が React）では <code class="nw">tests/unit/</code>（<code class="nw">internal</code> を除く）と <code class="nw">tests/steps/</code> である。<a href="./guide-stack.html">ほかの技術の案件</a>では、作り方の定義で試験とした所と <code class="nw">tests/steps/</code> になる。</p>
 </details>
 <h2 id="s-手順">手順</h2>
 <p>実装を始めてから受け入れるまでの手順は、<a href="./runbook.html#s-特定の機能を実装して-テストする">実行手順書</a>にある。</p>
@@ -629,7 +629,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>確定した技術が無いと言われて止まった</td>
-<td>設計を<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">実行手順書</a>の順で凍結してから打つ</td>
+<td><div class="cw">設計を<a href="./runbook.html#s-設計を承認して-仕様書を凍結する">実行手順書</a>の順で凍結してから打つ</div></td>
+</tr>
+<tr>
+<td>作り方の定義が無いと言われて止まった</td>
+<td><div class="cw">同梱の組み合わせと違う部品がある。<a href="./guide-stack.html#s-2-定義を書く">ほかの技術で作るとき</a>の順で、設計の側が定義を書き、承認してから打つ</div></td>
 </tr>
 </tbody>
 </table>
@@ -846,11 +850,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>実装のコード</td>
-<td><div class="cw"><code class="nw">src/</code></div></td>
+<td><div class="cw">同梱の組み合わせでは <code class="nw">src/</code>。<a href="./guide-stack.html">ほかの技術</a>では、作り方の定義に書いた所</div></td>
 </tr>
 <tr>
 <td>単体テスト</td>
-<td><div class="cw"><code class="nw">tests/unit/{feature}/</code></div></td>
+<td><div class="cw">同梱の組み合わせでは <code class="nw">tests/unit/{feature}/</code>。ほかの技術では、作り方の定義に書いた所</div></td>
 </tr>
 <tr>
 <td>内部結合のシナリオのステップ定義</td>

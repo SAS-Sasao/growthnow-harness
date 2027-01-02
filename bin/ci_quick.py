@@ -13,7 +13,7 @@ from __future__ import annotations
 import sys
 
 ROOT = ("agent_models", "blank_words", "build_docs", "ci_shard", "client_words", "conduct_map", "conflict_markers", "dev_skills",
-        "git_start", "headless_env", "listing_marks", "methods_pages", "no_graphql", "project_ci", "release_flow", "source_yaml_entry", "yaml_flow")
+        "git_start", "headless_env", "listing_marks", "methods_pages", "no_graphql", "pinned_fetches", "project_ci", "release_flow", "source_yaml_entry", "yaml_flow")
 PAYLOAD = ("agent_models", "ci_shard", "customer_words", "gen_fingerprint", "git_start", "headless_env", "id_shapes",
            "id_shapes_methods", "import_base", "lead_conduct", "methods", "naming", "no_legacy_paths", "no_phase_lists",
            "render_labels", "usage_report")

@@ -2059,6 +2059,23 @@ def test_手順の表は判定の欄を持たず_実施したかと止まった�
     assert ws.cell(row=top + 3, column=3).font.color.rgb.endswith(ST.color("ng").lstrip("#").upper()[-6:])
 
 
+def _almost_blank(pg) -> bool:
+    """題や見出しだけで、中身の無い頁か。画面の写しも中身に数える（文字の位置だけを見ると、題と写しの頁を白紙と取り違える）。"""
+    spans = [sp for b in pg.get_text("dict")["blocks"] for ln in b.get("lines", []) for sp in ln["spans"] if sp["text"].strip()]
+    ends = [sp["bbox"][3] for sp in spans] + [i["bbox"][3] for i in pg.get_image_info()]
+    return bool(spans) and max(ends) < pg.rect.height * 0.2
+
+
+@pytest.mark.parametrize("pic, blank", [(None, True), ((50, 60, 540, 360), False), ((50, 60, 70, 75), True)])
+def test_ほぼ白紙の頁の数え方は_写しのある頁を白紙にせず_題だけの頁を見つける(pic, blank):
+    import pymupdf
+    pg = pymupdf.open().new_page()
+    pg.insert_text((50, 50), "P2 title")
+    if pic:
+        pg.insert_image(pymupdf.Rect(pic), pixmap=pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 8, 8), False), keep_proportion=False)
+    assert _almost_blank(pg) is blank
+
+
 @pytest.mark.needs_office
 @pytest.mark.skipif(not __import__("office_export").available("Excel")[0], reason="Windows の Excel が無い（本物の Office が要るものは手元だけ。CI では飛ぶ）")
 def test_本物の_Excel_で刷ると_ほぼ白紙の頁が無く_手順_2_の証跡は_1_頁に収まる(tmp_path):
@@ -2070,7 +2087,7 @@ def test_本物の_Excel_で刷ると_ほぼ白紙の頁が無く_手順_2_の�
     for pg in pymupdf.open(got["pdf"]):
         spans = [sp for b in pg.get_text("dict")["blocks"] for ln in b.get("lines", []) for sp in ln["spans"] if sp["text"].strip()]
         text = "".join(sp["text"] for sp in spans)
-        if spans and not text.startswith("出典") and max(sp["bbox"][3] for sp in spans) < pg.rect.height * 0.2:
+        if not text.startswith("出典") and _almost_blank(pg):
             blank.append(f"{pg.number + 1} 頁: {text[:30]}")
         for k in ("【画面】手順 2", "【ログ】手順 2", "【DB】手順 2"):
             if k in text.replace(" ", " "):

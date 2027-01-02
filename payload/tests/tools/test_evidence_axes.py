@@ -186,14 +186,24 @@ def test_フェーズ完了は_段ごとに件数の出どころを言い_手書
     SR.collect(root)
     TG._stage(root, n=1, counts=TG.HAND)
     shown = {}
-    for name in ("内部結合テスト", "総合テスト"):
-        TG._phase(root, name)
-        _, a, results, _ = PC.evaluate(root, {"id": "PH-5", "name": name}, [], None)
-        PC._show("PH-5", {"name": name}, a, results)
+    both = {"PH-5": "内部結合テスト", "PH-6": "総合テスト"}   # 計画の段が、全部どれかのフェーズに当たる大日程
+    _write(root, PC.PLAN, {"master_schedule": {"phases": [{"id": i, "name": n} for i, n in both.items()]}})
+    for pid, name in both.items():
+        _, a, results, _ = PC.evaluate(root, {"id": pid, "name": name}, [], None)
+        PC._show(pid, {"name": name}, a, results)
         shown[name] = next(ln for ln in capsys.readouterr().out.splitlines() if "テストの段" in ln)
     assert all("テストの段が終わっている" in ln for ln in shown.values()), shown
     assert "実行の記録から数えた" in shown["内部結合テスト"] and "手で記入" not in shown["内部結合テスト"]
     assert "満たす（手で記入: 手の記録・2028-02-16・担当）" in shown["総合テスト"] and "実行の記録から数えた" not in shown["総合テスト"]
+
+
+@pytest.mark.parametrize("name, lone", [("総合テスト", "内部結合テスト"), ("内部結合テスト", "総合テスト")])
+def test_大日程のフェーズが_1_つで_もう_1_つの段がどこにも当たらなければ_満たすと言わない(tmp_path, name, lone):
+    root = TG.staged(tmp_path, levels=("内部結合テスト", "総合テスト"))
+    SR.collect(root)
+    TG._stage(root, n=1, counts=TG.HAND)
+    r, why = TG._phase(root, name)
+    assert r == PC.UNKNOWN and f"どのフェーズにも当たらない段がある: {lone}（合格）" in why and "test_level" in why, (r, why)
 
 
 def test_検査は_手で数えた段を_1_行で知らせ_止めない(tmp_path):

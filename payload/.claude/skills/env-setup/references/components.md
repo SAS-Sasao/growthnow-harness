@@ -36,7 +36,7 @@
 
 ### 例: Go と MySQL
 
-定義には `env: {tools: [{name: go, version: "1.27"}], services: docker/services.compose.yaml}` と書く。表の作成の文は案件が持つ（`own_ddl`）。
+定義には `env: {tools: [{name: go, version: "1.27"}], services: docker/services.compose.yaml}` と書く。表の作成の文は案件が持つ（`own_ddl`）。この例のように `db/` に置くなら、部品の `roots` に `db` も書き、分類 `other` に当てる（書かないと、どの担当も書けない）。
 
 #### `docker/services.compose.yaml`
 

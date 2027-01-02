@@ -186,6 +186,7 @@ def test_表の線の指定を_個別の道具に散らさない():
         "flow_sheet.py": "未決の手順の破線の枠と、業務の境目の太い線",
         "runbook_sheet.py": "線表の升（時刻の縦の線）",
         "wbs_sheet.py": "線表の凡例の札の白い枠",
+        "program_book.py": "了承済みの見本の、見出しの行の下の太い線（四方の線は doc_style が引く）",
         "convert_xls.py": "公的な様式（xls）の写し。様式の線をそのまま移す",
     }
     use = {p.name for p in (ROOT / "tools").glob("*.py") if re.search(r"openpyxl", t := p.read_text(encoding="utf-8")) and re.search(r"\bBorder\(", t)}

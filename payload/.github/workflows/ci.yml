@@ -150,6 +150,9 @@ jobs:
       - name: 二重の輪（シナリオの赤が先・確定が実装より先・赤の記録・テストと実装を混ぜない・シナリオの結び付け）
         if: ${{ !cancelled() && steps.ready.outcome == 'success' && github.event_name == 'pull_request' }}
         run: uv run python tools/loop_check.py --base FETCH_HEAD   # FETCH_HEAD は上の step で取った base の先端
+      - name: プログラム一覧とソースのずれ（分け方の無い案件は見ない。PR では、新しく足したソースに先頭の説明が無ければ止める）
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: uv run python tools/program_list.py check ${{ github.event_name == 'pull_request' && '--base FETCH_HEAD' || '' }}
       - name: コーディング規約（足したファイルと変えたファイルの違反・作った物と元のずれ。前からある違反は件数だけ）
         if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
         run: uv run python tools/coding_std.py check ${{ github.event_name == 'pull_request' && '--base FETCH_HEAD' || '' }}

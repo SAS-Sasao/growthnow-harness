@@ -47,6 +47,9 @@ def _xml_commit(config):
         return
     if head:
         xml.add_global_property("commit", head)
+        left = subprocess.run(["git", "-C", str(config.rootpath), "status", "--porcelain", "--", ".", ":(exclude)out", ":(exclude)docs/00-project"], capture_output=True, text=True)
+        if left.stdout.strip():   # コミットしていない直しで通した結果。成績書は、どの版の結果か決まらないとして合格に数えない（テストは止めない）
+            xml.add_global_property("dirty", "1")
 
 
 def pytest_collection_modifyitems(config, items):

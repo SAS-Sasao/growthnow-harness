@@ -21,6 +21,7 @@ DIRECT = {
     "bin/sync_projects.py": "道具が書いた移し替えの記録と同期の記録だけを読む",
     "bin/collect_feedback.py": "案件の改善の台帳を GitHub から読む。書き戻さない",
     "bin/conduct_map.py": "汎用版の対応の表だけを読む",
+    "bin/tech_words.py": "技術の名前の分けの表だけを読む",
 }
 
 

@@ -30,7 +30,7 @@
 | `docs/02-design/08-migration/migration-mapping.yaml` | データ移行の対応表（いまの項目 → エンティティの属性） | `MAP-NNN` | data-architect | DOC-D10 1 |
 | `docs/02-design/08-migration/migration-tools.yaml` | 移行ツールの設計（ツールごとの手順・入力と出力・エラーとやり直し） | `MIG-NN`（移行設計の行を広げる） | function-designer | （DOC-D27 の元。`meta` は無くてよい） |
 | `specs/design/{業務}/entities/*.yaml` | エンティティ定義（1 ファイル 1 エンティティ） | `EN-NNN` | data-architect |
-| `specs/design/{業務}/openapi.yaml` | API 定義（OpenAPI 3.1） | `API-NNN`（`x-id`） | interface-designer |
+| `specs/design/{業務}/openapi.yaml` | API 定義（HTTP と JSON の API。OpenAPI 3.1） | `API-NNN`（`x-id`） | interface-designer |
 | `specs/design/{業務}/screens/*.yaml` | 画面の詳細（レイアウト・項目・動き・メッセージ） | `SC-NN` | ux-designer |
 | `specs/design/{業務}/rules/*.yaml` | 業務ルール（決定表） | `RL-NN` | function-designer |
 | `specs/features/{業務}/*.feature` | Gherkin のシナリオ | タグに要件 ID | spec-writer |
@@ -674,7 +674,13 @@ items:
 
 求めるのをやめるときは、両方を `fit_required: false` にし、どちらかに `fit_off: {reason: 外した理由, approved_by: 承認した人の名前}` を書く。書かないと、`false` にしただけで凍結が止まる。印があるのに設計の原本がファイルごと無いとき、印を `meta` や行の中に書いたとき・似た名前で書いたときも止まる。
 
+## build-definition.yaml（作り方の定義）
+
+`docs/02-design/00-architecture/build-definition.yaml`。部品を、どの技術で、どこに置き、どう走らせるかを書く。同梱の組み合わせ（裏側が Python、画面が React、DB が PostgreSQL）だけの案件には要らない。要るかの見分け・書く順・人の承認は `.claude/rules/build-definition.md`。欄の一覧と意味は `uv run python tools/stacks/stack.py fields` で出る。守りが読む `build-definition.json` は `compile` が作るので、手で書かない。客先の文書には出ない。
+
 ## entities/*.yaml（エンティティ定義。DDL はここから生成する）
+
+`tools/gen_ddl.py` が作る DDL は PostgreSQL の書き方である。ほかの DB では、表の作成の文を案件が部品の根の下に持ち、作り方の定義の `own_ddl` に場所と理由を書く（書くのは `env-engineer`。設計とは照らさない）。
 
 ```yaml
 id: EN-001
@@ -800,7 +806,7 @@ messages:                                # code は API のエラーのコード
 ```
 
 部品の `rules` と `a11y` の各行は `checked_by`（確認する検査の番号。機械で確認しないものは `目視`）を持つ。目視の件数は UI15 が情報で出し、設計とコードのレビューで見る。
-`wraps` は部品の元の道具（`module` か `module#名前`）。`src/web/internal/`・`src/web/portal/` の業務の画面が直接読み込むと UI11 になる。技術スタックに合わせて直す。
+`wraps` は部品の元の道具（`module` か `module#名前`）。`src/web/internal/`・`src/web/portal/` の業務の画面が直接読み込むと UI11 になる（同梱の組み合わせの置き場所だけを見る）。技術スタックに合わせて直す。
 型・部品・共通メッセージをやめるときは行を消さず、`status: 廃止` と `replaced_by`（置き換え先の ID）を足す。文書には出ず、使っている所は UI14 が知らせる（仕様の版の確定の検査ではエラー）。
 
 検査（`spec_check` の UI1〜UI15。`tools/common_scan.py`。UI9 は欠番）: 型が無い・型に無い区画（UI1）・共通メッセージの場面に文言を書いている・無い ref（UI2。無い ref はエラー）・
@@ -817,7 +823,7 @@ messages:                                # code は API のエラーのコード
 
 ## openapi.yaml
 
-OpenAPI 3.1。操作ごとに `x-id: API-001` と `x-fn: [FN-001]` を付け、エラーは `responses` に業務のエラーのコードを `x-error-codes: [CREDIT_OVER]` で並べる（単体テスト仕様の網羅の出どころ）。
+HTTP と JSON の API は、作る技術によらず OpenAPI 3.1 で書く。ほかの形のつなぎ（gRPC・SOAP・メッセージ・ファイルなど）は、ここに書き換えず `interfaces.yaml` の行に書く（検査は設計と照らさない）。操作ごとに `x-id: API-001` と `x-fn: [FN-001]` を付け、エラーは `responses` に業務のエラーのコードを `x-error-codes: [CREDIT_OVER]` で並べる（単体テスト仕様の網羅の出どころ）。
 
 ## screens/*.yaml
 

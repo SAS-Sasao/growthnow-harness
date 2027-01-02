@@ -767,7 +767,7 @@ def test_始めるのは_今の一覧と同じ番号に人が答えた時だけ(
         notes = {"無し": [], "同じ": [same], "違う": [other_note], "読めない": [{"login": BOT, "body": "<!-- build-loop:asked {壊れた -->", "at": "x"}],
                  "答えた": [same, said(gate(case, "loop:ok", text, [same]), "2027-01-02T10:30:00Z")]}[note]
         kw = {"人": {}, "Bot": {"kind": "Bot"}, "古い": {"at": "2027-01-02T09:00:00Z"}}[answer]
-        want = name != "無し" and (label == "loop:ok" and note == "同じ" and answer == "人" or label == "loop:run" and mode == "続き" and note == "答えた")
+        want = name != "無し" and (label == "loop:ok" and note == "同じ" and answer == "人" or label == "loop:run" and mode == "続き" and note == "答えた" and answer != "Bot")
         assert gate(case, label, text, notes, **kw)["go"] is want, (name, mode, label, note, answer)
 
 
@@ -782,6 +782,11 @@ def test_Issue_の足す機能と外す機能と_今までの_feature_の欄を�
 def test_Issue_の範囲が読めなければ_選べる名前を出して人を呼ぶ(case, text):
     got = gate(case, "loop:run", text)
     assert got["go"] is False and got["add"] == ["loop:blocked"] and "受注・在庫・請求・利用者と権限" in got["comment"]
+
+
+def test_長すぎる語でも_道具が落ちずに止めて聞く(case):
+    got = gate(case, "loop:run", body(units="あ" * 60000))
+    assert got["go"] is False and "選べる業務機能" in got["comment"] and len(got["comment"]) < 2000
 
 
 def test_Issue_の字を_知らせにそのまま流さない(case):
@@ -971,7 +976,7 @@ class Test判定の段:
         assert p.returncode and "go" not in got and not notes
 
     def test_大きい_Issue_でも動く(self, step):
-        put(step.store, "issue", json.dumps(body() + "あ" * 60000))                     # 命令と環境の変数に載る大きさ（128 KB）を超える
+        put(step.store, "issue", json.dumps(body() + "\n" + "あ" * 60000))                     # 命令と環境の変数に載る大きさ（128 KB）を超える
         p, got, _, _ = step("loop:run")
         assert p.returncode == 0 and got["go"] == "false", p.stderr[-300:]
         assert step("loop:ok", at="10:05", now="10:06")[1]["go"] == "true"

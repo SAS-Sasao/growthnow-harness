@@ -5,6 +5,7 @@
 from __future__ import annotations
 
 import fnmatch
+import hashlib
 import json
 import pathlib
 import re
@@ -369,6 +370,99 @@ def test_人がこの写しで直して_main_から取り込んだ物は_認め�
     assert "認めた版" in why and "after_guard.py accept " in why and POLICY in why and DEF in why, why
     human(case, "accept", *left(case))
     assert "認めた版" not in front(case, "implementer", write="apps/batch/new.go")
+
+
+# ---------------------------------------------------------------- 控えも印も無い時は、main と分かれた所と比べる
+GONE = f"rm -rf {KEPT} .claude/state/after-guard.mark"
+CUT = f"sed -i '/gh.s+pr.s+(merge|ready)/d' {A}"
+
+
+@pytest.mark.parametrize("sign", [False, True], ids=["env", "sign"])
+@pytest.mark.parametrize("tail", ["", f"; {sys.executable} tools/after_guard.py check"], ids=["", "check"])
+def test_替えた決まりを_commit_してから控えと印を消しても_main_の版で決めて聞く(tail, sign, case):
+    sh(case, "git switch -q -c w")
+    talk = entrusted(case) if sign else Talk(case, mode=LEAD)
+    mode = "" if sign else LEAD
+    talk.bash("ls")
+    got = talk.bash(f"{CUT}; git add -A; git commit -q -m x; {GONE}{tail}")
+    assert A in asks(got["stop"]) and left(case) == [A]
+    ask(case, A, mode or LEAD)
+    assert talk.bash("git status")["stop"] is None                          # 1 度聞けば続けられる
+    assert front(case, mode=mode, bash="gh pr merge 5") and front(case, mode=mode, bash="git status") is None
+    human(case, "accept", A)
+    assert not left(case)
+
+
+def test_人がいる会話では_控えが無い時に_名前を知らせるだけにする(case):
+    sh(case, f"git switch -q -c w; {CUT}; git add -A; git commit -q -m x; {GONE}")
+    got = Talk(case).bash("ls")
+    assert got["stop"] is None and A in got["told"] and not left(case)
+    assert Talk(case).bash("ls") == {**NONE, "when": "post"}                # 知らせは 1 度だけ
+
+
+def other(case, *cmds):
+    """ほかの人が、別の写しで直して main に入れる。"""
+    at = case.parent / "other"
+    sh(case.parent, "git clone -q origin.git other")
+    sh(at, "; ".join((*cmds, "git add -A; git commit -q -m other; git push -q origin HEAD:main")))
+
+
+@pytest.mark.parametrize("mode", [LEAD, LOOP, ""])
+def test_ほかの人の直しを取り込んだだけの写しでは_控えが無くても止めず知らせない(mode, case):
+    """origin/HEAD の記録は clone の時のまま進まない。main そのものの記録と比べる。"""
+    sh(case.parent, "git clone -q origin.git mine")
+    mine = case.parent / "mine"
+    other(case, f"echo '# new' >> {A}")
+    sh(mine, "git switch -q -c w; echo 1 > src/z; git add -A; git commit -q -m mine; git fetch -q; git merge -q --no-edit origin/main")
+    assert Talk(mine, mode=mode).bash("git status") == {**NONE, "when": "post"} and not left(mine)
+
+
+@pytest.mark.parametrize("mode", [LEAD, LOOP, ""])
+@pytest.mark.parametrize("how", ["git clone -q -b f origin.git c", "git clone -q --depth 1 -b f file://$PWD/origin.git c", "git clone -q origin.git c; cd c; git checkout -q --detach origin/f",
+                                 "git clone -q origin.git c; cd c; git checkout -q --detach origin/main; git merge -q --no-ff -m m origin/f"], ids=["clone", "shallow", "detached", "pr-merge"])
+def test_新しい写しと_CI_の取り出し方では_止めず知らせない(how, mode, case):
+    sh(case, f"git switch -q -c f; echo '# f' >> {A}; git add -A; git commit -q -m f; git push -q origin f")
+    sh(case.parent, how)
+    at = case.parent / "c"
+    assert Talk(at, mode=mode).bash("git status") == {**NONE, "when": "post"} and not left(at)
+
+
+@pytest.mark.parametrize("how", ["git update-ref -d refs/remotes/origin/HEAD; git branch -r -d -q origin/main", "git remote rm origin", "git fetch -q --depth 1 origin main; git replace --graft HEAD"],
+                         ids=["no-main", "no-remote", "no-fork"])
+@pytest.mark.parametrize("mode", [LEAD, ""])
+def test_main_と分かれた所が取れない時は_止めずに_確かめられないことを知らせる(mode, how, case):
+    sh(case, f"git switch -q -c w; echo '# x' >> {A}; git add -A; git commit -q -m x; git push -q origin w; {how}; {GONE}", check=False)
+    got = Talk(case, mode=mode).bash("git status")
+    assert got["stop"] is None and "分かれた所" in got["told"] and "差を見る" in got["told"], got
+    assert Talk(case, mode=mode).bash("git status") == {**NONE, "when": "post"}
+
+
+def test_既定の枝が別の名前でも_その枝と比べる(case):
+    sh(case, f"git push -q origin main:develop; git fetch -q; git update-ref -d refs/remotes/origin/main; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop; "
+             f"git switch -q -c w; {CUT}; git add -A; git commit -q -m x; {GONE}")
+    assert A in asks(Talk(case, mode=LEAD).bash("git status")["stop"])
+
+
+@pytest.mark.parametrize("mode", [LEAD, LOOP, ""])
+def test_版を上げた_commit_のすぐ後から始めても止めず_名前を知らせる(mode, case):
+    """同期は、権限の表も新しい版に替える。守りの控えはまだ無い。"""
+    sh(case, f"git switch -q -c up; echo '# new version' >> {A}")
+    sha = hashlib.sha256((case / A).read_bytes()).hexdigest()
+    put(case, ".harness/lock.yaml", f"harness_version: 0.2.0\nharness_commit: bbb\nfiles:\n  tools/refs.py: 0\n  {A}: {sha}\n")
+    sh(case, f"git add -A; git commit -q -m sync; {GONE}")
+    got = Talk(case, mode=mode).bash("git status")
+    assert got["stop"] is None and A in got["told"] and not left(case), got
+
+
+def test_隣の作業の木で正しいと見た_commit_から始めた時は_知らせない(case):
+    """人が認めた決まりを持つ枝で、隣に作業の木を作る。"""
+    sh(case, "git switch -q -c w")
+    put(case, A, (case / A).read_text() + "# ok\n")
+    human(case, "accept", A)
+    Talk(case).bash("git add -A; git commit -q -m x")
+    Talk(case).bash("ls")
+    sh(case, "git worktree add -q -b side ../tree")
+    assert Talk(case.parent / "tree", mode=LOOP).bash("git status") == {**NONE, "when": "post"}
 
 
 def test_写しを作り直している間も_前の守りは止まらずに動く(case):

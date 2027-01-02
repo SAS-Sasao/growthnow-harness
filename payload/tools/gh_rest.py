@@ -161,16 +161,26 @@ def pr_checks(root: pathlib.Path, n: int, run=sh, sha: str | None = None) -> lis
     return list(latest.values())
 
 
+def _with_rest(root: pathlib.Path, body: str) -> str:
+    """守る物に残っている違いを、本文の終わりに付ける（tools/after_guard.py）。見られなければ、本文のまま。"""
+    try:
+        import after_guard
+        return after_guard.pr_body(root, body)
+    except Exception as e:
+        print(f"gh_rest: 守る物の違いを本文に付けられなかった（{type(e).__name__}）", file=sys.stderr)
+        return body
+
+
 def pr_create(root: pathlib.Path, run=sh, *, title: str, body: str, head: str | None = None, base: str | None = None,
               draft: bool = False) -> dict:
     p = api(root, run, "repos/{repo}/pulls", "POST",
-            {"head": head or current_branch(root, run), "base": base or default_branch(root, run), "title": title, "body": body},
+            {"head": head or current_branch(root, run), "base": base or default_branch(root, run), "title": title, "body": _with_rest(root, body)},
             {"draft": bool(draft)})
     return {"number": p.get("number"), "url": p.get("html_url")}
 
 
 def pr_edit(root: pathlib.Path, n: int, run=sh, *, title: str | None = None, body: str | None = None) -> dict:
-    f = {k: v for k, v in (("title", title), ("body", body)) if v is not None}
+    f = {k: v for k, v in (("title", title), ("body", body if body is None else _with_rest(root, body))) if v is not None}
     if not f:
         raise GhError("直す中身（--title か --body）が無い")
     return _pr(api(root, run, f"repos/{{repo}}/pulls/{n}", "PATCH", f))

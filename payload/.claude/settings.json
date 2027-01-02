@@ -97,11 +97,20 @@
         ]
       },
       {
-        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Agent|Task",
+        "matcher": "Bash|Agent|Task",
         "hooks": [
           {
             "type": "command",
-            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+            "command": "i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "w=1; i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
           }
         ]
       }
@@ -130,7 +139,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+            "command": "w=1; i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
           }
         ]
       }
@@ -141,7 +150,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+            "command": "w=1; i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
           }
         ]
       }
@@ -160,7 +169,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+            "command": "i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
           }
         ]
       }
@@ -179,7 +188,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+            "command": "i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
           }
         ]
       }
@@ -198,7 +207,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+            "command": "i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
           }
         ]
       }
@@ -219,7 +228,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "c=\"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\"; [ -f \"$c/.claude/hooks/run.sh\" ] || c=\"$CLAUDE_PROJECT_DIR\"; o=\"$([ -f \"$c/.claude/hooks/run.sh\" ] && bash \"$c\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; echo \"実行の後の守り（after_bash）が動かず、確かめられなかったので止めた。人を呼ぶ（人が .claude/hooks と tools/after_guard.py の変更を見て戻す）\" >&2; exit 2"
+            "command": "i=\"$(cat)\"; t=\"$(command -v timeout)\"; for d in \"$(git -C \"$CLAUDE_PROJECT_DIR\" rev-parse --absolute-git-dir 2>/dev/null)/growthnow-after/code\" \"$CLAUDE_PROJECT_DIR\"; do [ -f \"$d/.claude/hooks/run.sh\" ] || continue; o=\"$(printf %s \"$i\" | ${t:+timeout 60} bash \"$d\"/.claude/hooks/run.sh after_bash.py)\"; r=$?; case \"$r$o\" in [02]\"{\"*) printf '%s\\n' \"$o\"; exit $r;; esac; done; m=\"実行の後の守り（after_bash）が動かない。人が .claude/hooks と tools の変更を見て直す（守りの写しは .git/growthnow-after/code。フォルダごと消せば、案件の側から作り直す）\"; if [ -z \"$w\" ] && { [ -n \"$GROWTHNOW_LEAD$GROWTHNOW_LOOP\" ] || [ -e \"$CLAUDE_PROJECT_DIR/.claude/state/lead/active\" ]; }; then echo \"$m\" >&2; exit 2; fi; printf '{\"systemMessage\":\"%s\"}\\n' \"$m\""
           }
         ]
       }

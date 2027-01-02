@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""実行の後に結果で見る守り — 命令が終わった後に、確定したテスト・確定の一覧・守りの設定が変わったままなら、戻るまで次の命令・書き込み・終わりを止める。
+"""実行の後に結果で見る守り — 命令が終わった後に、確定したテスト・確定の一覧・守りの設定が変わっていれば、1 度止めて、人に聞かせる。
 
 命令の書き方は読まず、守る物の指紋で見る。本体は tools/after_guard.py。
 
 動く時: Bash の後（失敗した命令の後も）・次の Bash と Edit と担当を起こす前・終わる時・設定の読み直し。
 ここは速い道だけを持つ: 前に見た時から、守る物の stat（ctime を含む）が 1 つも変わっていなければ、中身を読まずに通す。
-落ちたとき・何も出さずに終わったときは、起動口の run.sh と settings.json の文が止める。通すときも必ず {} を出す。"""
+落ちたとき・何も出さずに終わったときは、settings.json の文が案件の側の物で見直し、それも動かなければ人に知らせる（無人なら止める）。通すときも必ず {} を出す。"""
 import json
 import os
 import stat
@@ -70,7 +70,7 @@ def note(kept: str, inp: dict, start: bool) -> None:
         return
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump({"agent": inp.get("agent_id") or "", "at": time.time(), "tool": inp.get("tool_name"),
+        json.dump({"agent": inp.get("agent_id") or "", "session": inp.get("session_id"), "at": time.time(), "tool": inp.get("tool_name"),
                    "path": (inp.get("tool_input") or {}).get("file_path") or (inp.get("tool_input") or {}).get("notebook_path") or ""}, f)
 
 
@@ -80,7 +80,9 @@ def main() -> int:
     os.chdir(root)
     kept, event = place(root), inp.get("hook_event_name")
     acts = inp.get("tool_name") not in ("Agent", "Task")
-    if same(kept):
+    if event in ("PostToolUse", "PostToolUseFailure"):
+        note(kept, inp, False)
+    if event != "Probe" and same(kept):
         out = {}
     else:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools"))
@@ -89,8 +91,6 @@ def main() -> int:
     stopped = (out.get("hookSpecificOutput") or {}).get("permissionDecision") == "deny"
     if event == "PreToolUse" and acts and not stopped:
         note(kept, inp, True)
-    elif event in ("PostToolUse", "PostToolUseFailure"):
-        note(kept, inp, False)
     print(json.dumps(out))
     if event == "TaskCompleted" and out.get("reason"):            # この時だけは、終了コード 2 と標準エラーで止める（公式の決まり）
         print(out["reason"], file=sys.stderr)

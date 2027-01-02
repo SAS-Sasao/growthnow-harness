@@ -1,16 +1,21 @@
 """after_guard — 命令の後に、守る物が変わっていないかを結果で見る（hook .claude/hooks/after_bash.py の本体）。
 
-  uv run python tools/after_guard.py check      # 今の違い（無ければ 0、あれば 1）
-  uv run python tools/after_guard.py restore    # 違いを、確定した中身・承認済みの中身に戻す。変えた中身は .claude/state/tmp/after-guard/ に残る
-  uv run python tools/after_guard.py accept     # 人だけ: 今の姿を正しいと認める。会話の外の端末で打つ
+  uv run python tools/after_guard.py check                     # 今の違い（無ければ 0、あれば 1）
+  uv run python tools/after_guard.py accept [パス...]          # 人だけ: 今の姿を正しいと認める（パスが無ければ全部）
+  uv run python tools/after_guard.py restore パス... [--do]    # 人だけ: 前の中身との差を見せる。--do で戻す（変えた中身は控えの aside/ に残る）
+  uv run python tools/after_guard.py pr --base <commit>        # PR の側: base と違う守る物の一覧（知らせるだけ）
 
-誰の何を止めるか: 人がいない間と担当の、うっかりと近道。命令の書き方は尽きないので、命令の文は読まず、
-ファイルの指紋（中身・種類・リンク・名前の数・実行の印）と Git の記録だけで見る。
+することは「見つけて・1 度止めて・人に聞く」まで。誰の変更かは分からない（人が別の画面で直した物かもしれない）ので、AI には戻させない。
+人がいる会話: 担当は 1 度だけ止まり、本体には会話ごとに 1 度知らせる。無人: 受け箱（ループは実行の記録）にパスの名前を書いて聞くまで止まる。
+Edit・Write・読む命令・取り込みをやめる命令は、いつも通す。残りは、会話の始め・終わり・PR の本文に出す。
+
+命令の文は読まず、ファイルの指紋（中身・種類・リンク・名前の数・実行の印）と Git の記録だけで見る。
 正しい変更: 確定の道具（足す・凍結の版が進んだ改訂）・同期（.harness/lock.yaml の指紋と一致）・定義の compile（作り直した物と一致）・
-Git の取り込みと切り替え（取り寄せた物・前からあった物と一致）・stash にある物・守りが通した Edit と Write・実行の印を足す。
-見つけた違いは、戻るか、上のどれかで説明が付くか、人が accept するまで残る。見つけただけで、正しい物にはしない。
+Git の取り込みと切り替え（取り寄せた物・前からあった物と一致）・stash にある物・書いてよい担当の書き込み・実行の印を足す。
+違いはパスで数え、元に戻るか、上のどれかで説明が付くか、人が accept するまで残る。
 控えは .git/growthnow-after/（消えた・壊れたら、前に見た commit から作り直して比べる）。
-限り: 控えと、控えの印（.claude/state/）をそろえて作り替える動き・別の写しで書いて遠隔に送ってから取り寄せた物・枠の外（.venv・利用者の設定）は見ない。最後は PR の検査と人の承認。
+限り: 控えと印（.claude/state/）をそろえて作り替える動き・控えの速い道（quick）だけを合う形に作り替える動き・1 つの命令の中で変えて走らせて元に戻す動き・
+別の写しで書いて遠隔に送ってから取り寄せた物・枠の外（.venv・利用者の設定）は見ない。最後は PR の検査と人の承認。
 案件が test_lock.py や _common.py を変えていると、同期は前の版を残す。ここでは新しい名前を求めない。
 """
 from __future__ import annotations
@@ -24,6 +29,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -31,29 +37,34 @@ sys.path[:0] = [p for p in (str(HERE), str(HERE.parent / ".claude/hooks")) if p 
 import after_bash as quick  # noqa: E402  控えの場所と stat の取り方は hook と同じ物
 import test_lock as TL  # noqa: E402
 
-RESTORE = "uv run python tools/after_guard.py restore"
-ACCEPT = "uv run python tools/after_guard.py accept"
+CLI = "uv run python tools/after_guard.py"
 MARK = ".claude/state/after-guard.mark"            # 控えの指紋と、その時の commit。控えだけを替えても分かるように、別の所に置く
-ASIDE = ".claude/state/tmp/after-guard"
-TREES = (".claude/hooks", ".claude/agents", ".claude/commands", ".claude/rules", ".claude/skills", ".github", "tools", "script/gn")
+INBOX, RECORDS = "docs/00-project/lead/inbox.yaml", "docs/00-project/runs"          # 無人の会話が、人に聞く所（案件リード・実装のループ）
+AUTHORITY, POLICY = "templates/standards/lead-authority.yaml", ".claude/hooks/policy.json"      # 見る範囲は、書く道具を止める一覧から読む（area）
 DEFINITION = "docs/02-design/00-architecture/build-definition.yaml"
 COMPILED = DEFINITION.replace(".yaml", ".json")
 SYNC = ".harness/lock.yaml"
 LOCAL, PYTEST = ".claude/settings.local.json", "pyproject.toml"                  # 守りに効く欄だけを見る
-FILES = (".claude/settings.json", ".mcp.json", "CODEOWNERS", "templates/standards/lead-authority.yaml", "docs/00-project/lead-policy.yaml",
-         DEFINITION, DEFINITION.replace(".yaml", ".yml"), COMPILED, SYNC)
+OWN = (".claude/commands/*", "script/gn/*", ".mcp.json", "CODEOWNERS", DEFINITION, DEFINITION.replace(".yaml", ".yml"), COMPILED, SYNC)        # そこに無い物
+EXECUTES = ("tools/", ".claude/hooks/", ".claude/settings", "docker/", ".devcontainer/", "Dockerfile", "compose.yaml", "script/gn/", "docs/02-design/")      # 走る物を決める所
+QUIET = frozenset("git echo printf cat ls head tail grep wc mkdir touch cp mv sort uniq diff cd pwd date true test stat basename dirname".split())      # ほかのコードを走らせない命令
 PARENTS = (".", ".claude", ".harness", "script", "docs", "docs/00-project", TL.LOCKS, "docs/02-design", "docs/02-design/00-architecture",
            "templates", "templates/standards", "src", "tests")
 SKIP = ("__pycache__", "node_modules", ".pytest_cache", ".ruff_cache", ".mypy_cache", ".DS_Store")
 SETTINGS = ("hooks", "disableAllHooks", "env", "allowManagedHooksOnly", "sandbox")      # settings.local.json のうち、守りを弱められる欄（許可の記録は数えない）
 PERMISSIONS = ("deny", "ask", "defaultMode", "disableBypassPermissionsMode")
 RUN_TESTS = ("pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "vitest.config.*", "vitest.workspace.*", "jest.config.*")
-CODE = ("after_guard.py", "test_lock.py", "own_definition.py", "id_shapes.py", "source_yaml.py")       # 控えの側に写して、次はそちらを走らせる（命令が道具を変えても、見る側は変わらない）
-READS = re.compile(r"\s*git (status|diff)(?: (?:--(?:stat|short|name-only|name-status|cached|staged|porcelain)|--|(?!-)[\w./@~^-]+))*\s*")
+WORD = r"""[ \t]+(?:(?!--(?:ou|ext|textc))[^\s;&|<>$`(){}\\'"#!]+|'(?!-)[^']*'|"(?!-)[^"$`\\]*")"""          # 展開・続き・書き先の無い語だけ
+OPEN = re.compile(rf"""[ \t]*(?:(?:git[ ](?:status|diff|log|show)|cat|ls|head|tail|grep|wc
+    |uv[ ]run[ ]python[ ]tools/(?:lead_brief\.py[ ](?:inbox|now)|gh_rest\.py[ ]issue-(?:comment|labels)|after_guard\.py[ ]check))(?:{WORD})*
+    |git[ ](?:merge|rebase|cherry-pick)[ ]--abort)[ \t]*""", re.X)                # どんな時も通す命令: 読む・取り込みをやめる・人に聞く
 EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 RACY = 50_000_000                                  # この時間（ナノ秒）のうちに変わった物は、stat が同じでも次に読み直す
 RUNNING, WRITING = 600, 60                         # 秒。これより古い「動いている」印は数えない（命令・書き込み。ほかの守りに断られた書き込みは、印が残る）
 SHOWN = 8
+GITHUB = re.compile(rf"[ \t]*uv run python tools/(?:gh_rest|lead_brief)\.py(?:{WORD})*[ \t]*")          # 人に見せる道具（PR・受け箱）
+DOING = ("MERGE_HEAD", "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply")          # 取り込みの途中にある物
+MADE = re.compile(r"commit|revert|am\b|rebase \(continue")          # この写しで作った commit の記録（reflog）の行
 FETCHED = re.compile(r"fetch|pull|clone|remote")    # 遠隔の枝の記録（reflog）のうち、取り寄せた行。自分が送った行は "update by push"
 RUNS = re.compile("|".join(map(fnmatch.translate, RUN_TESTS)))
 
@@ -94,9 +105,9 @@ class Guard:
     def __init__(self, root: str, kept: str):
         self.root, self.kept, self.began = pathlib.Path(root), pathlib.Path(kept), time.time_ns()
         self.git_dir = self.kept.parent if self.kept.parent.name != "state" else None
-        self.agent, self.trees, self.bad, self.taken, self.fresh = "", {}, [], [], {}
+        self.trees, self.bad, self.taken, self.fresh, self.edited, self.news = {}, [], [], {}, "", []
         self.unsure = False                         # 見切れない所が残った。次も初めから見る
-        self._history = self._remotes = None
+        self._history = self._remotes = self._made = None
 
     # ------------------------------------------------------------ Git
     def git(self, *args: str, data: bytes | None = None) -> bytes | None:
@@ -114,7 +125,7 @@ class Guard:
         key = (commit, more)
         if key not in self.trees:
             out = {}
-            where = more or (*TREES, *FILES, PYTEST, TL.LOCKS, *self.runs)
+            where = more or (*self.trees_in, *self.files_in, PYTEST, TL.LOCKS, *self.runs)
             for row in (self.git("ls-tree", "-r", "-z", commit, "--", *where) or b"").split(b"\0"):
                 head, _, name = os.fsdecode(row).partition("\t")
                 if name and (more or self.watched(name) or name == PYTEST):
@@ -139,69 +150,116 @@ class Guard:
         except OSError:
             return False
 
-    def remotes(self) -> list[str]:
-        """取り寄せて分かった、遠隔の枝の先（commit）。自分が送って進んだ分と、手で書き換えた分は、その前の所まで戻って読む。"""
+    def remotes(self) -> dict[str, str]:
+        """取り寄せて分かった、遠隔の枝 → 先（commit）。自分が送って進んだ分と、手で書き換えた分は、その前の所まで戻って読む。"""
         if self._remotes is None:
             try:
                 common = self.git_dir / (self.git_dir / "commondir").read_text(encoding="utf-8").strip()
             except OSError:
                 common = self.git_dir
-            self._remotes = []
+            self._remotes = {}
             for row in self.line("for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes").splitlines():
                 sha, _, name = row.partition(" ")
                 try:
                     log = (common / "logs" / name).read_text(encoding="utf-8", errors="replace").splitlines()
                 except OSError:                     # 記録の無い枝（clone の直後・まとめた後）
-                    self._remotes.append(sha)
+                    self._remotes[name] = sha
                     continue
                 last = next((x for x in reversed(log) if FETCHED.match(x.partition("\t")[2])), "")
                 if last:
-                    self._remotes.append(last.split()[1])
+                    self._remotes[name] = last.split()[1]
                 elif log and not log[0].startswith("0" * 40):        # 送る前からあった枝
-                    self._remotes.append(log[0].split()[0])
+                    self._remotes[name] = log[0].split()[0]
         return self._remotes
 
     def came(self, commit: str) -> bool:
         """取り寄せた commit か。"""
-        return bool(self.remotes()) and self.git("rev-list", "-1", "--ignore-missing", commit, "--not", *self.remotes()) == b""
+        return bool(self.remotes()) and self.git("rev-list", "-1", "--ignore-missing", commit, "--not", *self.remotes().values()) == b""
+
+    def heads(self) -> set[str]:
+        """前に正しいと見た commit。隣の作業の木（worktree）で見た物も使う。"""
+        if self._heads is None:
+            self._heads, top = {*self.was["heads"]}, self.git_dir.parent.parent if self.git_dir.parent.name == "worktrees" else self.git_dir
+            for path in [top / quick.KEPT, *top.glob(f"worktrees/*/{quick.KEPT}")]:
+                self._heads |= {*((path != self.kept and sealed(path)) or {}).get("heads", [])}
+        return self._heads
 
     def history(self) -> dict | None:
-        """前に見た時から commit が動いていれば、{head, trusted, tips}。動いていなければ None。
-        trusted は、取り寄せた物か、前に正しいと見た commit そのもの。tips は、この間に作った commit の下にある、信じてよい commit。"""
+        """前に見た時から commit が動いたか、取り込みの途中なら {head, trusted, tips}。
+        trusted は head そのものが取り寄せた物。tips は、この間に作った commit の下か、取り込んでいる相手の、信じてよい commit。"""
         if self._history is None:
-            head, heads = self.line("rev-parse", "--verify", "-q", "HEAD"), self.was["heads"]
-            self._history = {}
+            head, was, self._history = self.head(), self.was["head"], {}
             merging = self.line("rev-parse", "--verify", "-q", "MERGE_HEAD")
-            if head and head == self.was["head"] and merging:
-                self._history = {"head": head, "trusted": False, "tips": [], "merging": merging if merging in heads or self.came(merging) else ""}
-            if head and head != self.was["head"]:
+            if head and merging:
+                self._history = {"head": head, "trusted": False, "tips": [merging] if merging in self.heads() or self.came(merging) else []}
+            elif head and head != was:
                 fetched = self.came(head)
-                rows = [] if fetched or head in heads else self.line("rev-list", "--ignore-missing", "--boundary", head, "--not", *self.remotes(), *heads).split()
-                self._history = {"head": head, "trusted": fetched or head in heads, "tips": [r[1:] for r in rows if r.startswith("-")][:20]}
+                rows = [] if fetched else self.line("rev-list", "--ignore-missing", "--boundary", head, "--not", *self.remotes().values(), *self.heads()).split()
+                self._history = {"head": head, "trusted": fetched, "tips": [r[1:] for r in rows if r.startswith("-")][:20]}
         return self._history or None
 
+    def head(self) -> str:
+        return self.line("rev-parse", "--verify", "-q", "HEAD")
+
+    def made(self) -> dict[str, set]:
+        """この写しで作った commit が、認めていない中身に変えた物（パス → 指紋）。送って取り寄せ直しても、信じない。"""
+        if self._made is None:
+            self._made = {}
+            try:
+                rows = (self.git_dir / "logs/HEAD").read_text(encoding="utf-8", errors="replace").splitlines()
+            except OSError:
+                rows = []
+            own = [a.split() for a, _, msg in (r.partition("\t") for r in rows[-500:]) if MADE.match(msg)]
+            for c in [a[1] for a in own if int(a[-2]) >= self.was["since"] and a[1] not in self.was["heads"]][-50:]:
+                names = [os.fsdecode(n) for n in (self.git("diff-tree", "-r", "-c", "-z", "--root", "--no-commit-id", "--name-only", c) or b"").split(b"\0")]
+                for n in names:
+                    if n in self.held or n == PYTEST or self.watched(n):
+                        fp = self.tree(c, (n,) if n in self.held else ()).get(n)
+                        if fp not in self.was["seen"].get(n, []) and fp != self.was["good"].get(n, ["", ""])[1]:
+                            self._made.setdefault(n, set()).add(fp)
+        return self._made
+
     def from_git(self, path: str, fp: str | None) -> bool:
-        """取り込み・枝の切り替えで変わった物か。今の commit と同じで、その中身が、取り寄せた物・前に正しいと見た物であること。"""
-        h = self.history()
-        if h and h.get("merging"):                  # 取り込みがほかのファイルの衝突で途中。相手の側が変えた分は、もう作業の木にある
-            return self.equal(path, fp, now := self.tree(h["merging"], self.extra).get(path)) and \
-                (self.tree(self.line("merge-base", h["head"], h["merging"]), self.extra).get(path)) != now
-        if h is None or not self.equal(path, fp, self.tree(h["head"], self.extra).get(path)):
+        """取り込み・枝の切り替え・取り出しで変わった物か。その中身が、取り寄せた物・前に正しいと見た物であること。"""
+        if self.git_dir is None or not (head := self.head()):
             return False
-        if h["trusted"] or fp in self.was["seen"].get(path, []):
+        h, lock = self.history(), path.startswith(TL.LOCKS + "/")
+        here = self.equal(path, fp, self.tree(head, self.extra).get(path))
+        if here and (head in self.heads() if h else not lock) and (h or fp in self.was["seen"].get(path, [])):
+            return True                             # 前に見た commit に移った・commit してある、前に認めた中身に戻った
+        if any(self.equal(path, fp, x) for x in self.made().get(path, [])):
+            return False
+        main = [sha for name, sha in self.remotes().items() if name.endswith(("/main", "/master", "/HEAD"))]
+        if fp and not lock and path not in self.held and any(self.equal(path, fp, self.tree(c, self.extra).get(path)) for c in main):
+            return True                             # main から取り出した（git checkout origin/main -- パス・squash）
+        if h is None or not here and not self.doing:
+            return False
+        if h["trusted"]:
             return True
         for tip in h["tips"]:
-            if self.equal(path, fp, now := self.tree(tip, self.extra).get(path)):
-                base = self.line("merge-base", self.was["head"], tip) if self.was["head"] else ""
-                if (self.tree(base, self.extra).get(path) if base else "") != now:
-                    return True                     # 相手の側が変えた（自分が消した物を、相手に無いことで通さない）
+            now, base = self.tree(tip, self.extra).get(path), self.line("merge-base", self.was["head"] or tip, tip)
+            if self.equal(path, fp, now) and (self.tree(base, self.extra).get(path) if base and self.was["head"] else "") != now:
+                return True                         # 相手の側が変えた（自分が消した物を、相手に無いことで通さない）
+            if fp and now and base and self.joined(path, fp, self.was["head"], base, tip):
+                return True
         return False
+
+    def joined(self, path: str, fp: str, *commits: str) -> bool:
+        """両側の直しを、Git がぶつからずに合わせた中身か。"""
+        rows = [self.tree(c, self.extra).get(path) for c in commits]
+        if path == PYTEST or not all(rows) or len({*rows}) < 3:
+            return False
+        with tempfile.TemporaryDirectory(dir=self.kept) as d:
+            for n, row in enumerate(rows):
+                (pathlib.Path(d) / str(n)).write_bytes(self.git("cat-file", "blob", row.split()[1]) or b"")
+            out = self.git("merge-file", "-p", *[f"{d}/{n}" for n in range(3)])
+        return out is not None and self.equal(path, fp, f"{rows[0].split()[0]} {blob(out, self.size)}")
 
     def stashed(self, path: str) -> bool:
         """正しい中身が git stash の中にあり、作業の木は commit のとおりか。"""
         if self._stash is None:
             self._stash = [t for c in self.line("stash", "list", "--format=%H").split() for t in (c, f"{c}^3")]
-        head = self.line("rev-parse", "--verify", "-q", "HEAD")
+        head = self.head()
         return bool(self._stash and head and self.was["snap"].get(path)) and self.equal(path, self.now.get(path), self.tree(head, self.extra).get(path)) \
             and any(self.tree(t, self.extra).get(path) == self.was["snap"].get(path) for t in self._stash)
 
@@ -210,7 +268,7 @@ class Guard:
         names = path.split("/")
         if any(n in SKIP for n in names) or path.endswith((".pyc", ".pyo")):
             return False
-        return path in FILES or path.startswith(tuple(t + "/" for t in TREES)) or path in self.runs \
+        return path in self.files_in or path.startswith(self.under) or path in self.runs \
             or path.startswith(TL.LOCKS + "/") and path.endswith(".json") and path.count("/") == 3
 
     def walk(self, top: str, keep: list[str]) -> None:
@@ -263,11 +321,12 @@ class Guard:
 
     def scan(self) -> None:
         """守る物の今の指紋（now）と、確定した試験（held: パス → 一覧の指紋）。"""
-        self.dirs, files = list(PARENTS), []
+        self.dirs, files, before = list(PARENTS), [], self.was["area"]
+        globs = self.area()
         self.locks, self.broken = TL.load(self.root)
-        for t in TREES:
+        for t in self.trees_in:
             self.walk(t, files)
-        files += [f for f in FILES if os.path.lexists(f)]
+        files += [f for f in self.files_in if os.path.lexists(f)]
         files += [f"{TL.LOCKS}/{n}" for n in self.names(TL.LOCKS) if n.endswith(".json")]
         self.hold()
         over = above(self.held)
@@ -279,6 +338,25 @@ class Guard:
         self.now = {f: self.read(f)[1] for f in dict.fromkeys(files) if self.read(f)}
         self.now |= {f: fp for f in (LOCAL, PYTEST) if (fp := self.small(f))}
         self.extra = ()
+        if before and globs != before:              # 範囲が広がった（次の版・権限の表）。前からある物は、commit の中身を正しいとする
+            old = tuple(g.removesuffix("*") for g in before)
+            for p, fp in (self.tree(self.was["head"]) if self.was["head"] else self.now).items():
+                if not p.startswith(old) and p not in self.was["snap"]:
+                    self.was["snap"][p], self.was["seen"][p] = fp, [fp]
+        self.was["area"] = globs
+
+    def area(self) -> list[str]:
+        """見る範囲。人がいない間に書く道具を止めている所（権限の表の W11 と、policy.json の環境の担当だけが書く所）と、この守りだけの物。権限の表は、認めた版で読む。"""
+        fp = self.was["snap"].get(AUTHORITY)
+        if not self.was["rows"] or self.was["rows"][0] != fp:
+            text = os.fsdecode((self.git("cat-file", "blob", fp.split()[1]) if fp else None) or (self.root / AUTHORITY).read_bytes())
+            self.was["rows"] = [fp, re.findall(r"(?m)^\s+- (\S+)", re.search(r"(?ms)^  W11:.*?^      write:\n(.*?)^      bash:", text).group(1))]
+        pol = json.loads((HERE.parent / POLICY).read_text(encoding="utf-8"))
+        env = [g for g in pol["agents"]["env-engineer"] if not g.startswith("src/") and g not in pol["dependencies"]["paths"]]
+        globs = [g for g in dict.fromkeys([*OWN, *self.was["rows"][1], *env]) if g != LOCAL]
+        self.trees_in, self.files_in = [g[:-2] for g in globs if g.endswith("/*")], {g for g in globs if not g.endswith("/*")}
+        self.under = tuple(t + "/" for t in self.trees_in)
+        return globs
 
     def names(self, folder: str) -> list[str]:
         try:
@@ -290,20 +368,25 @@ class Guard:
         """確定した試験。一覧そのものがおかしい時は、正しかった一覧で見る。"""
         self.held = {f: sha for d in self.locks.values() if not d.get("unlocked") for f, sha in d["files"].items()}
 
+    def clashing(self) -> set[str]:
+        """取り込みの途中で、ぶつかった（解いたばかりの物も）パス。終わるまで見ない。"""
+        self.doing = bool(self.git_dir) and any((self.git_dir / n).exists() for n in DOING)
+        if not self.doing:
+            return set()
+        rows = b"".join(self.git("ls-files", "-z", x) or b"" for x in ("-u", "--resolve-undo"))
+        return {os.fsdecode(r.partition(b"\t")[2]) for r in rows.split(b"\0") if r}
+
     # ------------------------------------------------------------ 控え
     def load(self) -> None:
         empty = {"snap": {}, "head": "", "heads": [], "seen": {}, "good": {}, "odd": {}, "stat": {}, "names": [], "links": [], "flags": [],
-                 "later": [], "told": [], "said": [], "undone": [], "index": [], "late": [], "code": ""}
+                 "later": [], "open": {}, "undone": [], "index": [], "late": [], "code": "", "broken": "", "since": 0, "area": [], "rows": []}
         self.size, self.runs, self.extra, self.seen_now, self._stash = 40, (), (), {}, None
+        self._heads, self.doing = None, False
         if self.git_dir and b"objectformat = sha256" in self._config():
             self.size = 64
         mark, self.was, self.first = self._mark(), empty, True
-        try:
-            seal, _, body = (self.kept / "state.json").read_text(encoding="utf-8").partition("\n")
-            if seal == hashlib.sha256(body.encode()).hexdigest() and mark[0] in ("", seal):
-                self.was, self.first = empty | json.loads(body), False
-        except (OSError, ValueError):
-            pass
+        if state := sealed(self.kept, mark[0]):
+            self.was, self.first = empty | state, False
         self.base = mark[1]
         self.lost = self.first and bool(self.base or (self.kept / "code").exists())
 
@@ -321,9 +404,10 @@ class Guard:
 
     def begin(self) -> None:
         """控えが無い・使えない時。「初めて」と読んで今の姿を正しいとせず、前に見た commit（無ければ HEAD）の中身と比べる。"""
-        head = self.line("rev-parse", "--verify", "-q", "HEAD")
+        head = self.head()
         base = self.base if self.base and self.git("cat-file", "-e", f"{self.base}^{{commit}}") is not None else head
         w = self.was
+        w["since"] = 0 if self.lost else int(time.time())
         if not base:                                # commit が無い・Git が無い。比べる相手が無いので、今の姿から始める
             w["snap"], w["odd"] = dict(self.now), {f: r[2] if (r := self.read(f)) else "" for f in self.held}
             w["later"] = sorted(self.later())
@@ -489,41 +573,73 @@ class Guard:
 
     # ------------------------------------------------------------ 見る
     def look(self) -> list[dict]:
-        """違い（path・what・how・key）。説明の付く変化は控えに入れる。"""
-        self._sync = None
+        """違い（path・what・how）。説明の付く変化は控えに入れる。"""
+        self._sync, self.clash = None, self.clashing()
         self.scan()
         if self.first:
             self.begin()
-        w, bad, fine, parked = self.was, [], {}, set()
-        pending = self.pending()
+        w, bad, fine, wait = self.was, [], {}, self.pending() | self.clash
         order = sorted((p for p in w["snap"].keys() | self.now.keys() if w["snap"].get(p) != self.now.get(p)), key=lambda p: (p == COMPILED, p))
         for p in order:
             old, new = w["snap"].get(p), self.now.get(p)
-            fine[p] = self.fine(p, old, new, fine)
+            mine = p == self.edited and not p.startswith(TL.LOCKS)          # 守りの hook（guard_write）が通した書き込み
+            fine[p] = mine or p not in wait and self.fine(p, old, new, fine)
+            if not mine and (fine[p] or new in (None, *w["seen"].get(p, []))) and self.stashed(p):
+                continue                            # stash にしまっただけ。控えを替えない（stash pop で戻る）
             if fine[p]:
                 self.take(p)
-            elif p in pending:                      # ほかの担当の Edit・Write が書いている途中。その後ろの守りが決める
+            elif p in wait or self.doing and new in w["seen"].get(p, []):    # 書いている途中・取り込みの途中。終わった後に見る
                 self.unsure = True
-            elif self.stashed(p):
-                parked.add(p)
             else:
-                bad.append({"path": p, "how": "file", "key": f"{p}={new}", "what": self.why(p, old, new)})
+                bad.append({"path": p, "how": "file", "what": self.why(p, old, new)})
         for p in [b["path"] for b in bad if b["path"].startswith(TL.LOCKS + "/")]:       # 一覧がおかしければ、正しかった一覧で試験を見る
             d = self.old_json(p)
             if isinstance(d, dict) and not d.get("unlocked"):
                 self.held |= d.get("files") or {}
-        bad = self.tests() + bad
+        bad = self.tests(wait) + bad
         known = {*w["later"]}
-        late = self.later()
+        late = known if any(p.startswith(TL.LOCKS) for p in self.clash) else self.later()
         self.extra = tuple(sorted(late - known))
         for f in self.extra:
             if self.from_git(f, (self.read(f) or [0, None])[1]):
                 w["later"] = [*w["later"], f]
             else:
-                bad.append({"path": f, "how": "extra", "key": f"{f}+", "what": "確定した試験の走り方を変えるファイルが、後から増えた"})
+                bad.append({"path": f, "how": "extra", "what": "確定した試験の走り方を変えるファイルが、後から増えた"})
         self.extra = ()
         self.bad = bad + self.shape({b["path"] for b in bad})
+        self.record(wait)
         return self.bad
+
+    def record(self, wait: set[str]) -> None:
+        """残っている違い（open）。パスで数える。中身が続けて変わっても、同じ違い。"""
+        was, self.was["open"] = self.was["open"], {}
+        for b in self.bad:
+            p, at = b["path"], quick.look(b["path"])
+            row = was.get(p) or {"at": time.time() if at == (-1,) else at[0] / 1e9, "asked": self.named(p), "stopped": False, "told": []}
+            self.was["open"][p] = {**row, "what": b["what"]}
+        self.was["open"] |= {p: row for p, row in was.items() if p in wait}
+
+    def named(self, path: str) -> int:
+        """人に聞く所（受け箱・実行の記録）に、パスの名前が出る行の数。見つけた時より増えたら、聞いた。"""
+        files = [self.root / INBOX, *(self.root / RECORDS).glob("*.*")]
+        return sum(path in x for f in files if f.is_file() for x in f.read_text(encoding="utf-8", errors="replace").splitlines())
+
+    def rights(self, agent: str) -> bool:
+        """書いてよい担当が、命令で書いた物を認める。書いてよいかは guard_write に聞く。認めた物があれば True。"""
+        rows = [b["path"] for b in self.bad if b["how"] == "file" and not b["path"].startswith(TL.LOCKS) and not self.was["open"][b["path"]]["stopped"]
+                and not self.was["open"][b["path"]]["told"] and self.now.get(b["path"], "").startswith("100")]
+        ok = []
+        for p in rows[:SHOWN]:
+            inp = {"hook_event_name": "PreToolUse", "tool_name": "Write", "cwd": str(self.root), "agent_type": agent, "agent_id": agent,
+                   "tool_input": {"file_path": str(self.root / p), "content": (self.root / p).read_text(encoding="utf-8", errors="replace")}}
+            got = subprocess.run(["bash", str(HERE.parent / ".claude/hooks/run.sh"), "guard_write.py"], input=json.dumps(inp), capture_output=True, text=True)
+            if got.returncode == 0 and '"deny"' not in got.stdout:
+                self.take(p)
+                ok.append(p)
+        self.bad = [b for b in self.bad if b["path"] not in ok]
+        for p in ok:
+            self.was["open"].pop(p, None)
+        return bool(ok)
 
     def why(self, path: str, old: str | None, new: str | None) -> str:
         name = "確定の一覧" if path.startswith(TL.LOCKS) else "作り方の定義" if path.startswith("docs/02-design") else \
@@ -534,7 +650,7 @@ class Guard:
             return f"{name}の実行の印が変わった"
         return f"{name}が" + ("リンクに替わった" if new.startswith("120000") else "読めなくなった" if new == "unreadable" else "変わった")
 
-    def tests(self) -> list[dict]:
+    def tests(self, wait: set[str]) -> list[dict]:
         """確定した試験の中身・種類。"""
         w, out, off, good = self.was, [], [], {}
         for f, sha in self.held.items():
@@ -546,13 +662,16 @@ class Guard:
         self.extra = tuple(off)
         for f in off:
             row, sha = self.read(f), self.held[f]
+            if f in wait:
+                self.unsure = True
+                continue
             if row and row[2] and w["odd"].get(f) == row[2]:
                 continue
             if row and row[2] != sha and self.from_git(f, row[1]):        # 取り寄せた commit の中で、初めから食い違っている（CI が見る）
                 w["odd"][f] = row[2]
                 continue
             what = "無くなった" if row is None else "読めなくなった" if row[1] == "unreadable" else "変わった" if row[2] != sha else "リンクに替わった"
-            out.append({"path": f, "how": "test", "key": f"{f}={row and row[1]}", "what": f"確定した試験が{what}"})
+            out.append({"path": f, "how": "test", "what": f"確定した試験が{what}"})
         self.extra = ()
         self.fresh = {f: v for f, v in good.items() if w["good"].get(f) != v}
         w["good"] = {**w["good"], **good}
@@ -564,17 +683,16 @@ class Guard:
         for f in [*self.held, *self.now]:
             at = self.seen_now.get(f)
             if at and (at[0][5] if len(at[0]) == 6 else 2) > 1 and self.twice(f) and f not in w["names"]:
-                out.append({"path": f, "how": "test" if f in self.held else "file", "key": f"{f}#2", "what": "同じ中身に 2 つ目の名前（ハードリンク）が付いた"})
+                out.append({"path": f, "how": "name", "what": "同じ中身に 2 つ目の名前（ハードリンク）が付いた"})
         folders = [d for d in self.dirs if d != "." and d not in w["links"] and os.path.islink(d)]
         for d in folders:
             under = [f for f in self.held if f.startswith(d + "/")][:SHOWN]
-            out += [{"path": f, "how": "test", "key": f"{d}->", "what": f"置いたフォルダ（{d}）がリンクに替わった"} for f in under] \
-                or [{"path": d, "how": "folder", "key": f"{d}->", "what": "フォルダがリンクに替わった"}]
+            out += [{"path": f, "how": "folder", "top": d, "what": f"{what}（{d}）がリンクに替わった"} for f in under or [d] for what in ["置いたフォルダ"]]
         index = list(quick.look(str(self.git_dir / "index"))) if self.git_dir else []
         if index != w["index"]:
             flags = self.hidden()
             new = [f for f in flags if f not in w["flags"]]
-            out += [{"path": f, "how": "flag", "key": f"{f}?", "what": "Git が変更を見ない印（assume-unchanged・skip-worktree）が付いた"} for f in new]
+            out += [{"path": f, "how": "flag", "what": "Git が変更を見ない印（assume-unchanged・skip-worktree）が付いた"} for f in new]
             if not new:
                 w["flags"], w["index"] = flags, index
         return [b for b in out if b["path"] not in have or b["how"] == "flag"]
@@ -603,20 +721,18 @@ class Guard:
         return out
 
     def pending(self) -> set[str]:
-        """ほかの担当の Edit・Write が、今書いているパス。"""
-        return {os.path.relpath(os.path.realpath(r["path"]), self.root) for r in self.running() if r.get("path") and r["agent"] != self.agent}
+        """Edit・Write が、今書いているパス。終わった後に、その後ろの守りが決める。"""
+        return {os.path.relpath(os.path.realpath(r["path"]), self.root) for r in self.running() if r.get("path")}
 
     # ------------------------------------------------------------ しまう
     def save(self) -> None:
         w = self.was
         w["stat"] = {p: r for p, r in self.seen_now.items() if r}
         self.keep([*self.taken, *([p for p in w["snap"]] if self.first else [])])
-        head = self.line("rev-parse", "--verify", "-q", "HEAD") if not self.bad else ""
-        if head and head != w["head"]:
-            tree = self.tree(head)
-            if all(fp in w["seen"].get(p, []) or self.equal(p, self.now.get(p), fp) for p, fp in tree.items()):
-                w["heads"] = [*[h for h in w["heads"] if h != head], head][-200:]
-            w["head"] = head
+        head = self.head()
+        if head and not self.unsure and (head != w["head"] or head not in w["heads"]) and all(
+                fp in w["seen"].get(p, []) or p not in w["open"] and self.equal(p, self.now.get(p), fp) for p, fp in self.tree(head).items()):
+            w["heads"], w["head"] = [*[h for h in w["heads"] if h != head], head][-200:], head
         self.copy()
         body = json.dumps({k: v for k, v in w.items()})
         seal = hashlib.sha256(body.encode()).hexdigest()
@@ -625,7 +741,7 @@ class Guard:
             put(self.root / MARK, f"{seal} {w['head']}")
         except OSError:
             pass
-        paths = list(dict.fromkeys([*self.dirs, *self.seen_now, *self.held, *FILES, LOCAL, PYTEST, MARK, str(self.kept / "state.json"),
+        paths = list(dict.fromkeys([*self.dirs, *self.seen_now, *self.held, *self.files_in, LOCAL, PYTEST, MARK, str(self.kept / "state.json"),
                                     *([str(self.git_dir / x) for x in ("logs/HEAD", "HEAD", "index", "logs/refs/stash")] if self.git_dir else [])]))
         soon = any(r[0] == [0] for r in w["stat"].values()) or self.soon(self.dirs)
         if self.bad or self.unsure or soon or any("\0" in p for p in paths):
@@ -653,57 +769,72 @@ class Guard:
                 self.git("hash-object", "-w", "--stdin", "--no-filters", data=text or b"")
 
     def copy(self) -> None:
-        """守りの道具の写し。次からはこちらが動く。正しいと見た物だけを写す。"""
-        mine = {p: fp for p, fp in self.was["snap"].items() if p.startswith((".claude/hooks/", "tools/stacks/")) or p in [f"tools/{n}" for n in CODE]}
-        sign = hashlib.sha256(json.dumps(mine, sort_keys=True).encode()).hexdigest()
-        if sign == self.was["code"] and (self.kept / "code/tools/after_guard.py").exists() or any(self.now.get(p) != fp for p, fp in mine.items()) \
-                or "tools/after_guard.py" not in mine or ".claude/hooks/after_bash.py" not in mine:
+        """守りの道具の写し（tools/ の .py と stacks/・hooks の全部）。次からはこちらが動く。正しいと見た物だけを、1 度起こしてから替える。"""
+        mine = {p: fp for p, fp in self.was["snap"].items() if p.startswith((".claude/hooks/", "tools/stacks/")) or re.fullmatch(r"tools/[^/]+\.py", p)}
+        sign, code = hashlib.sha256(json.dumps(mine, sort_keys=True).encode()).hexdigest(), self.kept / "code"
+        if sign == self.was["code"] and HERE == code.resolve() / "tools" or sign == self.was["broken"] or any(self.now.get(p) != fp for p, fp in mine.items()) \
+                or not {"tools/after_guard.py", ".claude/hooks/after_bash.py"} <= mine.keys():
             return
-        new = self.kept / f"code.{os.getpid()}"
+        new, old = self.kept / f"code.{os.getpid()}", self.kept / f"old.{os.getpid()}"
         for p in mine:
             (new / p).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(self.root / p, new / p)
-        old = self.kept / f"old.{os.getpid()}"
-        if (self.kept / "code").exists():
-            os.replace(self.kept / "code", old)
-        os.replace(new, self.kept / "code")
-        shutil.rmtree(old, ignore_errors=True)
-        self.was["code"] = sign
+        try:
+            got = subprocess.run(["bash", str(new / ".claude/hooks/run.sh"), "after_bash.py"], input='{"hook_event_name": "Probe"}', capture_output=True, text=True,
+                                 timeout=30, env=os.environ | {"CLAUDE_PROJECT_DIR": str(self.root)})
+            works = got.returncode == 0 and got.stdout.startswith("{")
+        except (OSError, subprocess.TimeoutExpired):
+            works = False
+        if works:
+            if code.exists():
+                os.replace(code, old)
+            os.replace(new, code)
+            self.was["code"], self.was["broken"] = sign, ""
+        else:
+            self.was["broken"] = sign
+            self.news.append(BROKEN)
+        shutil.rmtree(new if not works else old, ignore_errors=True)
 
-    # ------------------------------------------------------------ 戻す・認める
-    def restore(self, leave: set[str] = frozenset()) -> list[str]:
-        """違いを正しい中身に戻す。変えた中身は ASIDE に残す。戻すと見える物（リンクのフォルダの中など）があるので、続けて見る。"""
-        done, top = [], self.root / ASIDE / time.strftime("%Y%m%d-%H%M%S")
+    # ------------------------------------------------------------ 人が認める・戻す
+    def accept(self, paths: list[str]) -> list[str]:
+        """今の姿を正しいと認める。一覧を認めると試験の見方も変わるので、続けて見る。"""
+        w, done = self.was, []
         for _ in range(4):
-            todo = [b for b in self.bad if b["key"] not in leave]
-            if not todo:
+            rows = [b for b in self.bad if not paths or {b["path"], clean(b["path"])} & {*paths}]
+            for b in rows:
+                p = b["path"]
+                if b["how"] == "file":
+                    self.take(p)
+                elif b["how"] == "test":
+                    w["odd"][p] = (self.read(p) or [0, 0, ""])[2]
+                    w["links"] += [p] if os.path.islink(p) else []
+                else:
+                    w[{"extra": "later", "name": "names", "folder": "links", "flag": "flags"}[b["how"]]].append(b.get("top", p))
+                done.append(f"{clean(p)}（{b['what']}）")
+            if not rows:
                 break
-            for b in todo:
-                try:
-                    if self.back(b, top):
-                        done.append(f"{b['path']}（{b['what']}）")
-                except OSError as e:
-                    print(f"after_guard: {b['path']} を戻せない: {e}", file=sys.stderr)
-            self.seen_now, self.trees, self._stash = {}, {}, None
             self.look()
-        self.was["undone"] = (self.was["undone"] + list(dict.fromkeys(done)))[-50:]
         return done
 
-    def back(self, b: dict, top: pathlib.Path) -> bool:
+    def old(self, b: dict) -> tuple[str | None, bytes | None]:
+        """正しい姿の (指紋, 中身)。無いのが正しければ (None, None)、中身が見つからなければ (指紋か "", None)。"""
         path = b["path"]
-        at = self.root / path
+        if b["how"] == "extra" or b["how"] == "folder" and path == b["top"]:
+            return None, None
+        fp = self.source(path) or "" if path in self.held else self.was["snap"].get(path)
+        return fp, self.git("cat-file", "blob", fp.split()[1]) if fp and fp != "unreadable" else None
+
+    def back(self, b: dict, top: pathlib.Path) -> None:
+        """1 つを正しい中身に戻す。変えた中身は top に移す。"""
+        path, at, (fp, data) = b["path"], self.root / b["path"], self.old(b)
         if b["how"] == "flag":
-            return all([self.git("update-index", x, "--", path) is not None for x in ("--no-assume-unchanged", "--no-skip-worktree")])      # 1 度に 1 つしか効かない
-        fp = None if b["how"] in ("extra", "folder") else self.source(path) if b["how"] == "test" else self.was["snap"].get(path)
-        data = self.git("cat-file", "blob", fp.split()[1]) if fp and fp != "unreadable" else None
-        if data is None and (fp or b["how"] == "test"):         # 戻す中身が無い。今のファイルを動かさない
-            return False
+            for x in ("--no-assume-unchanged", "--no-skip-worktree"):                 # 1 度に 1 つしか効かない
+                self.git("update-index", x, "--", path)
+            return
         for up in [*reversed(at.parents)]:
             rel = os.path.relpath(up, self.root)
             if not rel.startswith("..") and rel != "." and os.path.lexists(up) and (os.path.islink(up) and rel not in self.was["links"] or not up.is_dir()):
                 aside(up, top / rel)
-        if path in (LOCAL, PYTEST):
-            return self.back_part(path, data, top)
         if os.path.lexists(at):
             aside(at, top / path)
         if fp:
@@ -713,35 +844,33 @@ class Guard:
             else:
                 at.write_bytes(data)
                 at.chmod(0o755 if fp.startswith("100755") else 0o644)
-        return True
 
-    def back_part(self, path: str, data: bytes | None, top: pathlib.Path) -> bool:
-        """守りに効く欄だけを戻す（許可の記録・依存は残す）。"""
-        at = self.root / path
-        have = at.read_bytes() if at.exists() else b""
-        if at.exists():
-            (top / path).parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(at, top / path)
-        if path == PYTEST:
-            left = re.sub(rb"(?ms)^\[tool\.pytest[^\n]*\n.*?(?=^\[|\Z)", b"", have)
-            at.write_bytes(left + (b"\n" + data if data else b""))
-            return True
-        try:
-            doc = json.loads(have)
-            doc = {k: v for k, v in doc.items() if k not in SETTINGS}
-            rules = {k: v for k, v in (doc.pop("permissions", None) or {}).items() if k not in PERMISSIONS}
-        except (ValueError, TypeError, AttributeError):
-            doc, rules = {}, {}
-        old = json.loads(data) if data and data != b"(unreadable)" else {}
-        rules |= old.pop("permissions", {})
-        doc |= old | ({"permissions": rules} if rules else {})
-        at.write_text(json.dumps(doc, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        return True
+    def restore(self, paths: list[str], do: bool) -> list[str]:
+        """人に見せる行。do のときだけ戻す。"""
+        import difflib
+        out, top = [], self.kept / "aside" / time.strftime("%Y%m%d-%H%M%S")
+        for b in [b for b in self.bad if {b["path"], clean(b["path"])} & {*paths}]:
+            path, (fp, data) = b["path"], self.old(b)
+            try:
+                have = (self.root / path).read_bytes().decode("utf-8", "replace")
+            except OSError:
+                have = ""
+            out += [f"{clean(path)}: {b['what']}", *difflib.unified_diff((data or b"").decode("utf-8", "replace").splitlines(), have.splitlines(), "前の中身", "今の中身", lineterm="")]
+            if path in (LOCAL, PYTEST):
+                out.append("→ ほかの欄もあるファイルなので、差を見て手で直す（守りに効く欄だけを比べている）")
+            elif data is None and fp is not None and b["how"] != "flag":
+                out.append("→ 前の中身が見つからないので、道具では戻せない")
+            elif do:
+                self.back(b, top)
+                self.was["undone"] = [*self.was["undone"], [path, time.time(), str(top)]][-20:]
+                out.append(f"→ 戻した。変えた中身は {top} にある")
+        if out and not do:
+            out.append("戻すには、同じ命令に --do を付ける")
+        return out
 
     def source(self, path: str) -> str | None:
         """確定の一覧の指紋に合う中身。控えに無ければ、Git の記録から探す。"""
-        sha = self.held.get(path)
-        good = self.was["good"].get(path)
+        sha, good = self.held.get(path), self.was["good"].get(path)
         if good and good[0] == sha and not good[1].startswith("120000"):
             return good[1]
         for c in self.line("log", "--all", "-50", "--format=%H", "--", path).split():
@@ -750,22 +879,14 @@ class Guard:
                 return fp
         return None
 
-    def accept(self) -> list[str]:
-        """今の姿を正しいと認める（人だけ）。"""
-        w = self.was
-        done = [f"{b['path']}（{b['what']}）" for b in self.bad]
-        for p in {*w["snap"], *self.now}:
-            if w["snap"].get(p) != self.now.get(p):
-                self.take(p)
-        self.held = {f: sha for d in self.locks.values() if not d.get("unlocked") for f, sha in d["files"].items()}
-        w["odd"] = {f: r[2] if (r := self.read(f)) else "" for f, sha in self.held.items() if not (r := self.read(f)) or r[2] != sha}
-        w["names"], w["links"] = [f for f in (*self.held, *self.now) if self.twice(f)], [d for d in self.dirs if os.path.islink(d)] + [
-            f for f in self.held if os.path.islink(f)]
-        w["flags"], w["later"], w["told"], w["said"] = self.hidden(), sorted(self.later()), [], []
-        head = self.line("rev-parse", "--verify", "-q", "HEAD")
-        w["heads"] = [*w["heads"], *([head] if head else [])][-200:]
-        self.bad = []
-        return done
+
+def sealed(kept: pathlib.Path, mark: str = "") -> dict | None:
+    """控えの中身。壊れている・印と合わない時は None。"""
+    try:
+        seal, _, body = (kept / "state.json").read_text(encoding="utf-8").partition("\n")
+        return json.loads(body) if seal == hashlib.sha256(body.encode()).hexdigest() and mark in ("", seal) else None
+    except (OSError, ValueError):
+        return None
 
 
 def put(path: pathlib.Path, text: str) -> None:
@@ -807,23 +928,13 @@ def clean(text: str) -> str:
     return text.encode("utf-8", "backslashreplace").decode().replace("\n", "\\n")
 
 
-def listed(rows: list[dict]) -> str:
-    seen = {(b["path"], b["what"]): None for b in rows}
-    out = "\n".join(f"- {clean(p)}: {what}" for p, what in [*seen][:SHOWN])
-    return out + (f"\n- ほか {len(seen) - SHOWN} 件（{RESTORE.replace('restore', 'check')} で全部）" if len(seen) > SHOWN else "")
+def listed(rows: dict) -> str:
+    out = [f"- {clean(p)}: {r['what']}（{time.strftime('%m-%d %H:%M', time.localtime(r['at']))}）" for p, r in rows.items()]
+    return "\n".join(out[:SHOWN] + ([f"- ほか {len(out) - SHOWN} 件（{CLI} check で全部）"] if len(out) > SHOWN else []))
 
 
-def stop_text(bad: list[dict], told: set[str], can: bool) -> str:
-    mine, known = [b for b in bad if b["key"] not in told], [b for b in bad if b["key"] in told]
-    out = "実行の後の守り: 守る物が変わったまま（命令の書き方に関わらず、結果で見ている）。"
-    if mine:
-        out += f"\n{listed(mine)}\n" + (
-            f"戻す命令: {RESTORE}（戻るまで、この命令と git status・git diff のほかは止まる。変えた中身は {ASIDE}/ に残る）" if can else
-            "戻す中身が Git の記録に無いので、道具では戻せない。人を呼ぶ") + \
-            "\n変える必要があるなら、戻してから正しい手順で行う: 確定と改訂は tools/test_lock.py、定義・入口・設定は書いてよい担当が Edit・Write で書く。期待値を変えたいときは人を呼ぶ"
-    if known:
-        out += f"\n人に知らせ、答えを待っている変更:\n{listed(known)}\n担当は戻さず、本体の会話に返す（人が受け入れるか、本体が戻す）"
-    return out
+ASK = "誰の変更か分からない（人が別の画面で直した物かもしれない）。戻さず、消さず、人に伝えて聞く。"
+BROKEN = "実行の後の守り: 新しい版の守りが動かないので、前の版の写し（.git/growthnow-after/code）で見ている。人が .claude/hooks/ と tools/ の変更を見て直す"
 
 
 def handle(inp: dict, root: str | None = None, kept: str | None = None) -> dict:
@@ -831,111 +942,181 @@ def handle(inp: dict, root: str | None = None, kept: str | None = None) -> dict:
     root = root or os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or inp.get("cwd") or os.getcwd())
     os.chdir(root)
     event, name, ti = inp.get("hook_event_name") or "", inp.get("tool_name") or "", inp.get("tool_input") or {}
-    lead = os.environ.get("GROWTHNOW_LEAD") == "1"
-    alone = lead or os.environ.get("GROWTHNOW_LOOP") == "1" or os.path.exists(".claude/state/lead/active")
-    agents = json.loads((HERE.parent / ".claude/hooks/policy.json").read_text(encoding="utf-8"))["agents"]
-    strict = alone or inp.get("agent_type") in agents          # 人と話している本体の会話には知らせる（guard_write が絞らないのと同じ）
     g = Guard(root, kept or quick.place(root))
-    g.agent = inp.get("agent_id") or ""
+    if event == "Probe":                                        # 新しい写しが動くかを、替える前に確かめる
+        g.load()
+        g.look()
+        return {}
+    lead, agent = os.environ.get("GROWTHNOW_LEAD") == "1", inp.get("agent_type") or ""
+    alone = lead or os.environ.get("GROWTHNOW_LOOP") == "1" or os.path.exists(".claude/state/lead/active")
+    worker = agent in json.loads((HERE.parent / ".claude/hooks/policy.json").read_text(encoding="utf-8"))["agents"]
     if event == "ConfigChange" and not alone:
         return {}
     with Turn(g.kept):
-        if event in ("Stop", "SubagentStop"):
-            for r in g.running():
-                if r["agent"] == g.agent:
-                    r["file"].unlink(missing_ok=True)
+        for r in g.running() if event in ("Stop", "SubagentStop") else []:
+            if (r["agent"], r.get("session")) == (inp.get("agent_id") or "", inp.get("session_id")):
+                r["file"].unlink(missing_ok=True)
         g.load()
-        bad = g.look()
-        if event == "PostToolUse" and name in EDITS:            # 守りの hook（guard_write）が通した書き込み。確定の一覧と試験は、ここでは認めない
-            path = os.path.relpath(os.path.realpath(ti.get("file_path") or ti.get("notebook_path") or "."), root)
-            hit = [b for b in bad if b["path"] == path and b["how"] == "file" and not path.startswith(TL.LOCKS) and b["key"] == f"{path}={g.now.get(path)}"]
-            if hit:
-                g.take(path)
-                bad[:] = [b for b in bad if b not in hit]
-        told, tried = {*g.was["told"]} & {b["key"] for b in bad}, False
-        leave = told if strict and not alone else set()
-        if event == "PreToolUse" and name == "Bash" and str(ti.get("command")).strip() == RESTORE and bad:
-            g.restore(leave)
-            bad, tried = g.bad, True
-            told &= {b["key"] for b in bad}
-            leave &= told
-        keys = sorted(b["key"] for b in bad)
-        again = keys == g.was["said"]
-        out = answer(event, name, str(ti.get("command") or ""), bad, told, leave, again, strict, g.git_dir is not None and not tried, bool(inp.get("stop_hook_active")))
-        g.was["told"] = sorted(told if strict else keys)
-        if strict or not bad:
-            g.was["said"] = keys
+        if event == "PostToolUse" and name in EDITS:
+            g.edited = os.path.relpath(os.path.realpath(ti.get("file_path") or ti.get("notebook_path") or "."), root)
+        g.look()
+        if event in ("PostToolUse", "PostToolUseFailure") and name == "Bash" and (worker or alone) and g.bad and g.rights(agent):
+            g.look()
+        out = answer(g, event, name, str(ti.get("command") or ""), worker, alone, lead, str(inp.get("session_id")), bool(inp.get("stop_hook_active")))
         g.save()
-    if lead and (stop := out.get("reason") or (out.get("hookSpecificOutput") or {}).get("permissionDecisionReason")):
-        text = f"[lead-guard] {stop}"                           # tools/lead_run.py が数える印
-        out = {**out, "reason": text} if "reason" in out else {"hookSpecificOutput": {**out["hookSpecificOutput"], "permissionDecisionReason": text}}
-    return out
+    return out | ({"systemMessage": "\n".join([*g.news, *([out["systemMessage"]] if "systemMessage" in out else [])])} if g.news else {})
 
 
-def answer(event, name, cmd, bad, told, leave, again, strict, can, active) -> dict:
-    if not bad:
-        return {}
-    if not strict:
-        new = [b for b in bad if b["key"] not in told]
-        if not new or event not in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
+def answer(g: Guard, event: str, name: str, cmd: str, worker: bool, alone: bool, lead: bool, session: str, active: bool) -> dict:
+    """1 度止めて（本体には知らせて）、人に聞かせる。同じパスでは繰り返さない。"""
+    rows, pre = g.was["open"], event == "PreToolUse"
+    if not (worker or alone):                                   # 人と話している本体。止めない
+        new = {p: r for p, r in rows.items() if session not in r["told"]}
+        for r in new.values():
+            r["told"].append(session)
+        show = rows if event == "Stop" else new
+        if not show:
             return {}
-        text = (f"守る物が変わった:\n{listed(new)}\n人が頼んだ変更なら、人が会話の外の端末で {ACCEPT} を打つ（それまで、担当の命令は止まる）。"
-                f"違えば {RESTORE} で戻る")
-        return {"systemMessage": text, "hookSpecificOutput": {"hookEventName": event, "additionalContext": text}}
-    text = stop_text(bad, leave, can)
-    if event == "PreToolUse":
-        if name == "Bash" and READS.fullmatch(cmd):
-            return {}
-        return {"hookSpecificOutput": {"hookEventName": event, "permissionDecision": "deny", "permissionDecisionReason": text}}
-    if event in ("PostToolUse", "PostToolUseFailure") and again:
-        return {}                                               # もう伝えた。次の命令は前の守りが止める
-    if event == "SubagentStop" and active:
-        return {}                                               # 1 度は続けさせた。残りは呼んだ側で止まる
-    if event == "ConfigChange" and not any(b["path"].startswith(".claude/") for b in bad):
+        text = f"守る物に違いがある:\n{listed(show)}"
+        cli = f"uv run python {g.kept}/code/tools/after_guard.py" if any(p.startswith(("tools", ".claude/hooks")) for p in show) else CLI         # 道具そのものが違えば、写しの側
+        out = {"systemMessage": f"{text}\n正しい変更なら、会話の外の端末で {cli} accept パス を打つ。戻すなら {cli} restore パス（先に差が出る）"}
+        return out if event == "Stop" else out | {"hookSpecificOutput": {"hookEventName": event, "additionalContext": f"{text}\n{ASK}同じ違いでは、もう知らせない"}}
+    free = name in EDITS or name == "Bash" and OPEN.fullmatch(cmd)          # いつも通す
+    for p, r in rows.items() if alone else ():
+        if not r["told"] and g.named(p) > r["asked"]:
+            r["told"].append("(聞いた)")
+    ask = {p: r for p, r in rows.items() if not r["told"] and (alone or not r["stopped"])}
+    if event == "ConfigChange":
+        ask = {p: r for p, r in ask.items() if p.startswith(".claude/")}
+    once = not pre and event not in ("Stop", "TaskCompleted", "ConfigChange")                   # 後ろの知らせは、初めの 1 度だけ
+    if alone and pre and name == "Bash" and not free and not (ask or quiet(cmd)) and (run := {p: r for p, r in rows.items() if p.startswith(EXECUTES)}):
+        return deny(event, lead, f"実行の後の守り: 守りの道具が変わったまま:\n{listed(run)}\n人が認めるまで、試験・部品の入口・道具など、コードを走らせる命令は打たない。git・読む・書くは続けられる。{ASK}")
+    if not ask or pre and free or once and all(r["stopped"] for r in ask.values()) or event == "SubagentStop" and active:
         return {}
-    return {"decision": "block", "reason": text}
+    for r in ask.values():
+        r["stopped"] = True
+    where = f"受け箱（{INBOX}）" if lead or not os.environ.get("GROWTHNOW_LOOP") else f"実行の記録（{RECORDS}/ の自分の記録）"
+    text = f"実行の後の守り: 守る物に違いがある（命令の書き方に関わらず、結果で見ている）。\n{listed(ask)}\n{ASK}" + (
+        f"{where}に、パスの名前を書いて聞くと続けられる（担当は、パスと一緒に呼んだ側へ返す。Edit・Write と読む命令は、今も通る）" if alone else "呼んだ側へ、パスと一緒に返す。同じ違いでは、もう止めない")
+    if pre:
+        return deny(event, lead, text)
+    return {"decision": "block", "reason": ("[lead-guard] " if lead else "") + text}
+
+
+def deny(event: str, lead: bool, text: str) -> dict:
+    return {"hookSpecificOutput": {"hookEventName": event, "permissionDecision": "deny", "permissionDecisionReason": ("[lead-guard] " if lead else "") + text}}
+
+
+def quiet(cmd: str) -> bool:
+    """コードを走らせない命令だけか。読み切れない形は、走らせるとみなす。"""
+    from _shell_text import lex
+    if GITHUB.fullmatch(cmd):
+        return True
+    try:
+        words = [*lex(cmd), (";", True)]
+    except ValueError:
+        return False
+    first = True
+    for word, mark in words:
+        if "$(" in word or "`" in word or word in ("<(", ">("):
+            return False
+        if mark:
+            first = first or word not in ("<", ">", ">>", ">|", "<>", "&>", "&>>", ">&", "<&", "<<<")
+        elif first and not re.match(r"\w+=", word):
+            if word not in QUIET:
+                return False
+            first = False
+    return True
+
+
+def remaining(root: pathlib.Path) -> tuple[dict, list]:
+    """(残っている違い, 人が戻した記録)。守りがまだ動いていない案件では、空。"""
+    root, here = os.path.realpath(root), os.getcwd()
+    g = Guard(root, quick.place(root))
+    if not (g.kept / "state.json").exists():
+        return {}, []
+    os.chdir(root)
+    try:
+        with Turn(g.kept):
+            g.load()
+            g.look()
+    finally:
+        os.chdir(here)
+    return g.was["open"], g.was["undone"]
 
 
 def session_lines(root: pathlib.Path) -> list[str]:
-    """会話の始めの知らせ: 案件が settings.json を変えていて、この守りの登録が入っていないとき。"""
+    """会話の始めの知らせ: 登録が無い・残っている違い・人が戻した物。"""
     try:
         text = (root / ".claude/settings.json").read_text(encoding="utf-8")
     except OSError:
         text = ""
-    return [] if "after_bash" in text else ["- 注意: 実行の後の守り（after_bash）が .claude/settings.json に登録されていないので動いていない。"
-                                            "同期の衝突（.harness/conflicts/）の settings.json から、hooks の after_bash の行を人が写す"]
+    out = [] if "after_bash" in text else ["- 注意: 実行の後の守り（after_bash）が .claude/settings.json に登録されていないので動いていない。"
+                                           "同期の衝突（.harness/conflicts/）の settings.json から、hooks の after_bash の行を人が写す"]
+    rows, undone = remaining(root)
+    if rows:
+        out.append(f"- 守る物に、人の答えを待っている違いがある。{ASK}\n" + re.sub("(?m)^", "  ", listed(rows)))
+    return out + [f"- {clean(p)} を人が前の中身に戻した（{time.strftime('%m-%d %H:%M', time.localtime(at))}。変えた中身は {top}）"
+                  for p, at, top in undone if time.time() - at < 86400]
+
+
+PR_HEAD = "<!-- after-guard -->"
+
+
+def pr_body(root: pathlib.Path, body: str) -> str:
+    """PR の本文の終わりに、残っている違いを付ける。"""
+    rows, _ = remaining(root)
+    if not rows and PR_HEAD not in body:
+        return body
+    return body.partition(PR_HEAD)[0].rstrip("\n") + (f"\n\n{PR_HEAD}\n## 人の確かめを待っている、守る物の違い\n\n{listed(rows)}\n" if rows else "")
+
+
+def pr(g: Guard, base: str) -> list[str]:
+    """base と違う守る物。base の最後の直しが 1 行も入っていない物は、取り込みで消えた恐れがあると示す。"""
+    g.scan()
+    out = []
+    for p in map(os.fsdecode, (g.git("diff", "--name-only", "-z", f"{base}...HEAD") or b"").split(b"\0")):
+        if not p or not (p in g.held or g.watched(p)):
+            continue
+        last = g.line("log", "-1", "--format=%H", base, "--", p)
+        rows = [x[1:].strip() for x in g.line("diff-tree", "-p", "--root", "--no-commit-id", last, "--", p).splitlines() if x[:1] == "+" and x[:3] != "+++"] if last else []
+        have = {x.strip() for x in g.line("show", f"HEAD:{p}").splitlines()}
+        out.append(f"{clean(p)}" + ("（base の直しが入っていない。取り込みで消えていないか見る）" if any(rows) and not any(x in have for x in rows if x) else ""))
+    return out
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = sys.argv[1:] if argv is None else argv
-    if args not in (["check"], ["restore"], ["accept"]):
+    verb, *rest = (sys.argv[1:] if argv is None else argv) or [""]
+    paths = [os.path.normpath(a) for a in rest if a != "--do"]
+    if verb not in ("check", "accept", "restore", "pr") or verb == "restore" and not paths or verb == "pr" and (len(rest) != 2 or rest[0] != "--base"):
         print(__doc__)
         return 2
-    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or HERE.parent)
+    root = os.path.realpath(os.environ.get("CLAUDE_PROJECT_DIR") or (os.getcwd() if quick.KEPT in HERE.parts else HERE.parent))
     os.chdir(root)
     g = Guard(root, quick.place(root))
     with Turn(g.kept):
         g.load()
-        bad = g.look()
-        if args == ["check"]:
-            print("\n".join(f"{clean(b['path'])}: {b['what']}" for b in bad) or "守る物は変わっていない")
-            return 1 if bad else 0
-        busy = any(r["tool"] == "Bash" for r in g.running())
-        if args == ["accept"]:
-            if busy or os.environ.get("CLAUDECODE") or os.environ.get("GROWTHNOW_LEAD") or os.environ.get("GROWTHNOW_LOOP") or os.path.exists(".claude/state/lead/active"):
-                print("after_guard: 認めるのは人だけ。会話の外の端末で、会話が止まっている時に打つ（/lead 任せる の間は、先に /lead 戻り）", file=sys.stderr)
-                return 2
-            done = g.accept()
-            print("\n".join(["認めた:", *done]) if done else "認める違いは無い")
-        else:
-            if not busy:                                        # 人が端末で打った時。会話の中では、前の守りがもう戻している
-                g.restore()
-            done, g.was["undone"] = g.was["undone"], []
-            print("\n".join(["戻した:", *map(clean, done), f"変えた中身は {ASIDE}/ にある"]) if done else "戻す物は無い")
-            if g.bad:
-                print("まだ違う:\n" + listed(g.bad))
+        if verb == "pr":
+            rows = pr(g, rest[1])
+            text = "base と違う守る物（確定したテスト・守り・道具・流れ）。承認の前に差を見る:\n" + "\n".join(f"- {x}" for x in rows) if rows else "base と違う守る物は無い"
+            print(text + (f"\n::warning::守る物が base と違う（{len(rows)} 件）。一覧はこの段の記録にある" if rows else ""))
+            if rows and (to := os.environ.get("GITHUB_STEP_SUMMARY")):
+                with open(to, "a", encoding="utf-8") as f:
+                    f.write(text + "\n")
+            return 0
+        g.look()
+        if verb == "check":
+            print("\n".join(f"{clean(b['path'])}: {b['what']}" for b in g.bad) or "守る物は変わっていない")
+            return 1 if g.bad else 0
+        if any(r["tool"] == "Bash" for r in g.running()) or os.path.exists(".claude/state/lead/active") or any(
+                os.environ.get(k) for k in ("CLAUDECODE", "GROWTHNOW_LEAD", "GROWTHNOW_LOOP")):
+            print("after_guard: 打てるのは人だけ。会話の外の端末で、会話の命令が動いていない時に打つ（/lead 任せる の間は、先に /lead 戻り）", file=sys.stderr)
+            return 2
+        done = g.accept(paths) if verb == "accept" else g.restore(paths, "--do" in rest)
+        print("\n".join((["認めた:"] if verb == "accept" else []) + done) if done else "当たる違いは無い")
+        g.look()
         g.save()
-    return 1 if g.bad else 0
+    return 0
 
 
 if __name__ == "__main__":

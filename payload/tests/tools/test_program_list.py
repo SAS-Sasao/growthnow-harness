@@ -227,6 +227,22 @@ def test_読み手は_その部品の入口の置き場の_本物のファイル
         assert code == 1 and "script/gn/api/ の下" in out, (command, out)
 
 
+@pytest.mark.parametrize("command", ["check", "write", "size", "book"])
+def test_人がいない間は_承認の無い読み手を走らせない(tmp_path, monkeypatch, command):
+    """起こすのは tools/stacks/launch.py だけで、そこが main の記録と照らす。"""
+    root, mark = project(tmp_path / "case"), tmp_path / "ran"
+    put(root, {"script/gn/api/programs": f"#!/bin/sh\ntouch {mark}\necho '{{}}'\n"})
+    (root / "script/gn/api/programs").chmod(0o755)
+    define(root, {"schema": 1, "components": [{"id": "api", "roots": ["src/app"], "files": {"source": ["src/app/**"]}, "entry": {"programs": "script/gn/api/programs"}}]})
+    commit(root)
+    assert tool(root, command)[0] == 1 and mark.exists()                                  # 人がいる時は走る（答えの形が違うので 1）
+    mark.unlink()
+    monkeypatch.setenv("GROWTHNOW_LOOP", "1")
+    code, out = tool(root, command)
+    assert not mark.exists(), out
+    assert code == 1 and "script/gn/api/programs" in out and "承認" in out, out
+
+
 # ---------------------------------------------------------------- 測った値
 def test_業務機能ごとの規模を_見積の道具が読める表で出す(tmp_path):
     root = project(tmp_path)

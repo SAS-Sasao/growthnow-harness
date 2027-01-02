@@ -52,6 +52,8 @@ jobs:
             exit 1
           fi
       - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.14.0"   # 汎用版の .tool-versions と同じ
       - run: uv sync --frozen || uv sync
       - name: 承認を記録して、変更の確認依頼を出す
         env:

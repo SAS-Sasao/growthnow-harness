@@ -363,6 +363,8 @@ def rules_text(s: Standard) -> str:
            f"- 当てた技術: {'・'.join(s.techs) or '無し（共通の決まりだけ）'}", "- 「止」は検査が止める。「知」は検査が件数だけを知らせる。「見」は人がレビューで見る",
            "- 「止見」「知見」は、検査が見るのが一部だけの決まり。検査が通っても守れたとは限らない。残りは本の点検表で確かめる",
            f"- 外す・変える・足すのは、案件の決め（`{EDITS}`）だけで行う"]
+    if "Python" in s.techs:
+        out.append(f"- {FIXTURE_RULE}")
     if s.missing:
         out.append(f"- {'・'.join(s.missing)} の決まりはまだ無い。書き方に迷ったら、決めずに返す")
     if s.undecided:
@@ -534,6 +536,9 @@ def drift(root: pathlib.Path, s: Standard, base: str | None = None) -> tuple[str
 
 
 # ---------------------------------------------------------------- 命令
+FIXTURE_RULE = "テストの下ごしらえ（fixture）は conftest.py に置き、テストのファイルに名前で読み込まない"
+
+
 def _check(root: pathlib.Path, s: Standard, a) -> int:
     import coding_check
     state, bad = drift(root, s, a.base)
@@ -561,6 +566,8 @@ def _check(root: pathlib.Path, s: Standard, a) -> int:
             print(f"  ほか {len(r.stop) - 100} 件")
         if any(f.code == "format" for f in r.stop):
             print("  書式は uv run python tools/coding_std.py format で整う")
+        if any(f.code in ("F401", "F811") and pathlib.PurePosixPath(f.path).name.startswith("test_") for f in r.stop):   # 下ごしらえを名前で読み込む書き方
+            print(f"  {FIXTURE_RULE}（使わない読み込み F401・名前の上書き F811 になる）")
         if any(f.rule == "CS-401" for f in r.stop):
             print("  型は、引数に「x: int」、戻り値に「-> int」の形で書く。何も返さない関数は「-> None」")
     if r.held:

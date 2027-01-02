@@ -48,7 +48,7 @@ NO_HEAD = "、。，．・）」』】〉》〕｝!?！？ー々ぁぃぅぇぉ�
 @functools.lru_cache(maxsize=None)
 def px(text: str, bold: bool = False, pt: int = 10) -> float:
     """Excel での字の幅。1.024 は、本物の Excel の行の高さと 558 行で合わせた値（少なく見積もる行が 0 になる）。"""
-    return program_canvas.face(round(pt * 96 / 72 * 8), bold).getlength(text) / 8 * 1.024
+    return program_canvas.advance(text, round(pt * 96 / 72 * 8), bold) / 8 * 1.024
 
 
 @functools.lru_cache(maxsize=None)

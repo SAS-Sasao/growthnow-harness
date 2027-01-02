@@ -22,7 +22,7 @@ import threading
 
 import yaml as _yaml
 from yaml import (BaseLoader, CollectionEndEvent, CollectionStartEvent, MappingNode, NodeEvent, ScalarEvent, ScalarNode,  # noqa: F401
-                  SequenceNode, SequenceStartEvent, YAMLError, compose, load, parse, safe_dump)
+                  SafeDumper, SequenceNode, SequenceStartEvent, YAMLError, compose, load, parse, safe_dump, serialize)
 
 _BOOL, _STR = "tag:yaml.org,2002:bool", "tag:yaml.org,2002:str"
 

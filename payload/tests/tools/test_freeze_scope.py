@@ -226,3 +226,26 @@ def test_Y_の番号は_いつも止めるか_指す先の検査かを決めて�
     emitted = {m for p in (ROOT / "tools").glob("*.py") for m in re.findall(r'rep\.(?:err|warn)\("(Y\d+)"', p.read_text(encoding="utf-8"))}
     by_reference = {"Y3", "Y4"}   # 指す先の検査。ID から機能へたどって仕分ける
     assert emitted - by_reference - freeze_scope.ALWAYS == set()
+
+
+# 改版の記録は版の全体の物で、機能では分けられない（backlog 636）
+REVISIONS = "docs/00-project/revisions.yaml"
+
+
+def e4(rep, level: str = "error") -> list[str]:
+    return [i["msg"] for i in rep.items if i["code"] == "E4" and i["level"] == level]
+
+
+@pytest.mark.parametrize("row, want", [
+    (None, "spec/v2 の改版の記録が無い"),
+    ("{version: spec/v2, kind: 内容, approved_by: 顧客の部長}", "改訂の理由（reason）が無い"),
+    ("{version: spec/v2, kind: 内容, reason: 画面を足した}", "承認者（approved_by）が無い"),
+], ids=["記録が無い", "理由が無い", "承認者が無い"])
+def test_部分の凍結でも_その版の改版の記録の欠けでは止まる(tmp_path, row, want):
+    extra = dict(SCREENS)
+    if row:
+        extra[REVISIONS] = f"revisions:\n  - {row}\n"
+    root = repo(tmp_path, funcs(), extra=extra)
+    for features in (None, ["sales/order"]):
+        rep = spec_check.run(root, "spec", False, gate_name="spec/v2", features=features)
+        assert any(want in m for m in e4(rep)), (features, e4(rep), e4(rep, "warn"))

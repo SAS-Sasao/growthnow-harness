@@ -515,3 +515,34 @@ def test_役割不明の担当者の_effort_は知らせて_SE_に数え_SE_の�
     rows = {r["person"]: r for r in res["rows"]}
     assert rows["未割当（SE）"]["days"] == 18 and rows["SH-09"]["unknown_role"] and res["days"] == res["calc"]["days"] == 33
     assert any("役割の分からない担当者 12 人日を SE として数えた" in w and "SH-09" in w for w in res["warnings"]) and "役割不明（SE の単価）" in estimate.show_by_person(res)
+
+
+PLAN_STEPS = """
+wbs:
+  steps: [作成, 内部レビュー, 内部指摘の修正, 客先レビュー, 客先指摘の修正]
+  items:
+    - {deliverable: 方式の検討, steps: [現地の確認, {step: 客先レビュー（2 回目）}]}
+    - {deliverable: 会議, steps: []}
+"""
+
+
+def test_days_set_は_WBS_の作業の名前も受け_内訳の名前の一覧に足す(tmp_path, monkeypatch):
+    """検査 K3 は作業日数の内訳の名前を WBS の作業の名前にそろえるよう求めるのに、5 つの名前しか受けなかった（backlog 675）。"""
+    root = make(tmp_path, {EST: EST_BODY, "docs/01-requirements/04-plan/plan.yaml": PLAN_STEPS})
+    assert run(root, "days", "set", "基本設計-画面", "--step", "現地の確認=1", "--step", "作成=4", monkeypatch=monkeypatch) == 0
+    work = est_of(root)["work_days"]
+    t = next(x for x in work["types"] if x["key"] == "基本設計-画面")
+    assert t["per_unit"] == {"作成": 4, "現地の確認": 1} and list(t["per_unit"]) == ["作成", "現地の確認"]
+    assert work["steps"] == [*estimate.STEPS, "現地の確認"]
+    assert run(root, "days", "set", "基本設計-画面", "--step", "内部レビュー=0.5", monkeypatch=monkeypatch) == 0
+    t = next(x for x in est_of(root)["work_days"]["types"] if x["key"] == "基本設計-画面")
+    assert t["per_unit"] == {"作成": 4, "内部レビュー": 0.5, "現地の確認": 1}   # 前の内訳は消えない
+    with pytest.raises(SystemExit):
+        run(root, "days", "set", "基本設計-画面", "--step", "読み合わせ=1", monkeypatch=monkeypatch)   # どこにも無い名前
+
+
+@pytest.mark.parametrize("step", ["作成=-3", "作成=三"])
+def test_days_set_は_負の日数と数でない値を_言葉で断る(tmp_path, monkeypatch, step):
+    root = make(tmp_path, {EST: EST_BODY})
+    with pytest.raises(SystemExit, match="0 以上の数"):
+        run(root, "days", "set", "基本設計-画面", "--step", step, monkeypatch=monkeypatch)

@@ -384,10 +384,9 @@ class Environment:
         if not shutil.which("docker"):
             raise CannotRun(f"Docker が無いので、{'・'.join(self.files)} の DB を扱えない")
         said = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], capture_output=True, text=True)
-        for at in (os.environ.get("DOCKER_HOST") or said.stdout.strip(), said.stdout.strip()):
-            if said.returncode or not at.startswith(LOCAL):
-                raise CannotRun("つなぐ先の Docker が、この機械の物（unix://）でない。環境変数 DOCKER_HOST・DOCKER_CONTEXT と docker context を、この機械の物に戻す")
-        self._engine = said.stdout.strip()
+        if said.returncode or not said.stdout.startswith(LOCAL):    # DOCKER_HOST・DOCKER_CONTEXT の指す先も、ここに出る
+            raise CannotRun("つなぐ先の Docker が、この機械の物（unix://）でない。環境変数 DOCKER_HOST・DOCKER_CONTEXT と docker context を、この機械の物に戻す")
+        self._engine = said.stdout.strip()                          # この後は、どの命令も入口も、この Docker だけを使う
 
     def _setup(self, c: dict) -> None:
         tools = (c.get("env") or {}).get("tools") or []

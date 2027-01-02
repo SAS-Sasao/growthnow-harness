@@ -162,6 +162,7 @@ LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "re
 LABELS.update({"work": "作業", "maker": "作る担当がすること", "checker": "確認する担当がすること", "decide": "決める人", "deploy": "反映の仕方", "object": "発注元の異議"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）
 FILE_LABELS = {"migration-tools.yaml": {"process": "処理の手順"},
+               "integration-tests.yaml": {"where": "行を絞る条件", "evidence": "手順ごとに取る記録", "db": "前後を取る DB の表", "log": "ログを取るか"},   # evidence の DB の欄（backlog 350）
                # fit（置き場所で動くかを照らす値）は文書に出さないので、空の原本の書き方の説明だけに使う
                "tech-stack.yaml": {"tech": "技術の番号と版（java@21 の形。表に無ければ other）", "at": "その技術を置く場所の番号（aws-ecs など）",
                                    "place": "この行が表す置き場所の番号（技術の行には書かない）", "none": "技術でも置き場所でもない理由（ほかの欄と一緒に書かない）"}}
@@ -330,7 +331,7 @@ FILE_LABELS["user-manual.yaml"] = {"not_covered": "載せない画面", "why": "
 FILE_LABELS["handover.yaml"] = {"plan": "引継ぎの計画", "from": "渡す側", "to": "受け取る側", "how": "方法", "kind": "区分", "received": "受け取りの記録",
                                 "received_on": "受け取った日", "by": "受け取った人", "understood": "理解度の確認", "finished_on": "引継ぎを終えた日", "ref": "引き渡す物"}
 FILE_LABELS["test-results.yaml"] = {
-    "defect_source": "不具合を数える台帳", "stages": "テストの段", "level": "段", "verdict": "判定", "judged_on": "判定した日", "judged_by": "判定した人", "summary": "総評",
+    "defect_source": "不具合を数える台帳", "stages": "テストの段", "level": "段", "test_level": "テストの段（決まった値）", "verdict": "判定", "judged_on": "判定した日", "judged_by": "判定した人", "summary": "総評",
     "exit": "終了基準", "num": "番号", "accepted_by": "受け入れた人", "accepted_on": "受け入れた日", "counts": "件数", "planned": "計画した数", "done": "実施した数",
     "ok": "合格した数", "place": "台帳の場所", "counted_on": "集計した日", "counted_by": "集計した人", "external_defects": "外部の台帳の不具合", "total": "件数",
     "open": "残り", "remaining": "残る不具合", "defect": "不具合", "workaround": "回避策", "zero_check": "0 件のときの確かめ", "deviations": "計画との差", "plan": "計画",
@@ -2699,7 +2700,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             status, approved = str(d["status"]), ""
         elif tailor.excluded(d):   # 作らない文書は状態を持たない（作成の要否と理由の列で分かる）
             status, approved = "", ""
-        elif d.get("builtin") and (files or d.get("builtin") != "review"):
+        elif d.get("builtin") and (files or d.get("builtin") not in ("review", "evidence")):
             status, approved = "作成中", ""
         elif not files:
             status, approved = "未着手", ""
@@ -2722,6 +2723,7 @@ def deliverable_rows(root: pathlib.Path, catalog: dict, made: dict, rels_of: dic
             "id": did, "name": name, "summary": doc_summary(d), "stage": str(stages.get(letter, d.get("stage", ""))).split("（")[0],
             "formats": "・".join(d.get("formats") or []), "template": render_forms.human(d.get("template", "")),
             "sources": "\n".join(rels) if rels else ("（Excel の台帳。人が書く）" if d.get("builtin") == "review"
+                                                     else "（テストの実行の記録から作る）" if d.get("builtin") == "evidence"
                                                      else "（目録から作る）" if d.get("builtin") else "（元の YAML がまだ無い）"),
             "status": status, "approved": approved, "date": last_change(root, rels, today) if files else "",
             "refs": "・".join(map(str, d.get("refs") or [])), "files": "\n".join(files),
@@ -2927,6 +2929,13 @@ def made_record(root: pathlib.Path, out: pathlib.Path) -> dict[str, str] | None:
     return MF.read(root) if out.resolve() == (root / OUT).resolve() else None
 
 
+def made_elsewhere(root: pathlib.Path) -> tuple[str, ...]:
+    """render.py が作らない文書（テストの成績書: tools/evidence_book.py が作る）の名前の頭。人が成果物のフォルダに写した物は、
+    道具の印と名前の形を持っていても、ここでは作り直せないので消さない。"""
+    docs = render_forms.load_catalog(root)[0].get("documents") or []   # 目録の無い案件でも止まらない読み方
+    return tuple(f"{d['id']}_" for d in docs if isinstance(d, dict) and d.get("builtin") == "evidence" and d.get("id"))
+
+
 def made_places(root: pathlib.Path, catalog: dict | None = None, flat: bool = False) -> DP.MadePlaces:
     """今の目録（サブシステムごとに分けた版 catalog を含む）と、Git にある前の目録から、道具が作り得る置き場所と名前。"""
     def catalogs():
@@ -2940,7 +2949,9 @@ def split_others(root: pathlib.Path, out: pathlib.Path, keep, catalog: dict | No
     """いま作る物でないファイルを、（道具が作った古い物, 残す物）に分ける（見分け方は tools/made_files.py）。"""
     rest, record = others(out, keep), made_record(root, out)
     possible = made_places(root, catalog, flat=out in old_outs(root))
-    old = {x for x in rest if MF.own(out, x, record, possible)}
+    elsewhere = made_elsewhere(root)
+    old = {x for x in rest if not pathlib.PurePosixPath(x).name.startswith(elsewhere)
+           and MF.own(out, x, record, possible)}
     return sorted(old), [x for x in rest if x not in old]
 
 
@@ -3058,6 +3069,8 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
             continue
         if d.get("builtin") == "review":
             review_doc = d
+            continue
+        if d.get("builtin") == "evidence":   # テストの成績書は実行の記録から tools/evidence_book.py が作る（原本の YAML から作らない）
             continue
         if d.get("builtin") == "onboarding":   # 案件概要（社内向け）: 全部の原本から作る。中身は tools/onboarding.py。他の文書の後で作る
             onboarding_doc = d

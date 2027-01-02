@@ -269,6 +269,7 @@ SWALLOW = {
     "deliverable_paths.py": ["cat = yaml.safe_load(", "catalog = load_catalog("],   # 置き場所の一覧（親の処理）
     "design_trace.py": ["import data_std"],   # 設計の点検（tools/spec_check.py）だけが通る
     "doc_import.py": ["if path.suffix == '.pptx':", "import render_slides"],   # 取り込みの命令だけが通る
+    "evidence_capture.py": ["yield (rid or '')", "self._take("],   # 止まった印を記録に残して投げ直す（手順の例外が先にあれば、そちらが上がる）。素通しにすると、止まった手順が済みの記録になる
     "import_base.py": ["if path.suffix == '.html':"],   # 記録が読めなければ、スライドを作り直す側になる
     "intake.py": ["import render", "return names.prose("],   # 取り込みの案を出す命令だけが通る
     "kickoff.py": ["got = gh_rest.api("],   # リポジトリの公開の範囲を gh に聞く

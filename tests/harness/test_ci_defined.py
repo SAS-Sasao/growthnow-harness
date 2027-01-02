@@ -17,7 +17,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bin"))
 import ci_defined  # noqa: E402
 
-GUARDS = {f"tests/tools/test_{n}.py" for n in ("hooks", "lead_hooks", "guard_holes", "guard_targets", "local_only", "publish_keys", "stack_guards")}
+GUARDS = {f"tests/tools/test_{n}.py" for n in ("hooks", "lead_hooks", "guard_holes", "local_only", "publish_keys")}
 DEFINITION = "docs/02-design/00-architecture/build-definition.yaml"
 
 
@@ -43,8 +43,16 @@ def test_守りを打つ試験は_全部選ばれる():
     """名前の一覧を手で持たない。守りを打つ試験を足したら、次から一緒に回る。"""
     picked = set(ci_defined.files())
     assert GUARDS <= picked
-    direct = {p.relative_to(ROOT / "payload").as_posix() for p in (ROOT / "payload/tests/tools").glob("test_*.py") if ".claude/hooks" in p.read_text(encoding="utf-8")}
-    assert direct <= picked
+    direct = {p.relative_to(ROOT / "payload").as_posix() for p in (ROOT / "payload/tests/tools").glob("test_*.py") if "CLAUDE_PROJECT_DIR" in p.read_text(encoding="utf-8")}
+    late = {f"tests/tools/{n}.py" for n in ci_defined.NIGHTLY}
+    assert direct - late <= picked and not picked & late and all(ci_defined.NIGHTLY.values())
+
+
+@pytest.mark.parametrize("name", ci_defined.NIGHTLY)
+def test_毎晩に回す試験は_この木を案件として渡していない(name):
+    """PR から外してよいのは、どの試験も自分で案件を作るファイルだけ。この木を渡す物が入ったら、外さずに PR で回す。"""
+    text = (ROOT / "payload/tests/tools" / f"{name}.py").read_text(encoding="utf-8")
+    assert not re.search(r"CLAUDE_PROJECT_DIR[\"']?\s*[=:\]]+\s*(?:str\()?ROOT\b|root\s*=\s*ROOT\b|\basks?\(ROOT\b", text)
 
 
 def test_作った案件は_配った物がそろい_定義の検査に通る(case):

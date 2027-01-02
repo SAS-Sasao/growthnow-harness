@@ -2337,7 +2337,7 @@ def check_infra(repo: "Repo", rep: Report, release: str | None):
 def check_tech_fit(repo: "Repo", rep: Report, release: str | None):
     """TF1 設計で確定した技術の組が置き場所で使えない・fit の誤り / TF2 要件の案の同じ物と、止めない知らせ（tools/tech_fit.py の spec_findings）。"""
     import tech_fit
-    for level, code, where, msg in tech_fit.spec_findings(repo.root, rows=release == "spec"):
+    for level, code, where, msg in tech_fit.spec_findings(repo.root, freeze=release == "spec"):
         rep.add(level, code, where, msg)
 
 

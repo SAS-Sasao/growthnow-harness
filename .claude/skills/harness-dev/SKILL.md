@@ -61,6 +61,8 @@ hooks:
 - 数秒の処理は速い列（根の pytest でファイルを名指ししたものは heavy.sh が自動で、ほかは `HEAVY_FAST=1`）。根の pytest の全件（4〜5 分）は速い列に入れない。止める: heavy.sh（根の全件は重い列に並べる）
 - 本物の Office を使わない（`visual_check --engine libreoffice`・`render.py --office-fit off`）。止める: なし
 - テストは裏で回し、前で待つ（`until ! pgrep -f pytest >/dev/null; do sleep 30; done`）。終わったら出力の最後の「N passed」の行を自分で読み、報告に写す。止める: なし
+- 外の部品は版を固定して取る。版を決める所は根と payload の pyproject.toml・uv.lock と、uv 本体の .tool-versions だけ（payload の uv.lock は案件へ配らない）。止める: tests/harness/test_pinned_fetches.py
+- 版を上げるのは汎用版を直す担当で、版を出す前の区切りか不具合の知らせを受けたときに、上げるだけの PR で打つ: `uv lock --upgrade && uv lock --upgrade --project payload`（直に使う部品は pyproject.toml の `==` を直してから `uv lock`。uv 本体は .tool-versions を直す）。止める: tests/harness/test_pinned_fetches.py（版の食い違い）
 
 ## 6. 版・改版履歴・後でやること
 

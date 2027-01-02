@@ -41,7 +41,7 @@ def project(tmp_path, tests=TWO, frozen=None, locks=()):
     if frozen is not None:
         git(root, "tag", "-a", "spec/v1", "-m", "設計の承認 spec/v1", *(["-m", f"features: {frozen}"] if frozen else []))
     for name in locks:
-        test_lock.lock(root, name)
+        test_lock.lock(root, name, test_lock.unlisted(root))           # 置いた試験は全部この一覧の物と名指しする（フォルダの名前が機能でないため）
     return root
 
 
@@ -78,7 +78,7 @@ def test_全部の_feature_が対象なら_機能へたどれない_UT_も求め
     root = project(tmp_path, frozen="all", locks=["sales/order"])
     assert missing(root) == ["UT-133"]
     (root / "tests/unit/test_billing.py").write_text("def test_UT_002_請求():\n    pass\n", encoding="utf-8")
-    test_lock.lock(root, "sales/billing")                              # 周が進んで、全部の feature が確定した
+    test_lock.lock(root, "sales/billing", test_lock.unlisted(root))                              # 周が進んで、全部の feature が確定した
     assert missing(root) == ["UT-003", "UT-133"]
 
 

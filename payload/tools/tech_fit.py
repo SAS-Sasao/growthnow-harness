@@ -33,6 +33,7 @@ import unicodedata
 import urllib.parse
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import person_name  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 
 TABLE = "templates/standards/tech-fit.yaml"
@@ -847,7 +848,9 @@ def _marks(rep: Report, docs: list[dict]) -> None:
     if rep.required or not (said or offs):
         return
     good = [o for o in offs if isinstance(o, dict) and set(o) == set(OFF_KEYS) and all(isinstance(v, str) and not TBD.fullmatch(v.strip()) for v in o.values())]
-    if good and len(good) == len(offs):
+    if bad := next((o for o in good if person_name.problem(o["approved_by"], roles=True)), None):
+        rep.problems.append(f"{OFF} の approved_by「{_line(bad['approved_by'])}」は承認した人にならない（{person_name.problem(bad['approved_by'], roles=True)}）。承認した人の名前を書く")
+    elif good and len(good) == len(offs):
         rep.notices.append(f"全部の行に fit を求める印を外している（理由: {_line(good[0]['reason'])}。承認: {_line(good[0]['approved_by'])}）")
     else:
         rep.problems.append(f"{MARK} を外すときは、{OFF}: {{reason: 外した理由, approved_by: 承認した人の名前}} を書く")

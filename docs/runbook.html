@@ -989,7 +989,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-止まった-エラーが出た">止まった・エラーが出た</h2>
 <p>場面ごとの「困ったとき」に無い物を、ここで引く。時間切れ・<code class="nw">loop:blocked</code>・文書の崩れは、<a href="./guide-ops.html#s-困ったとき">困ったとき</a>にも症状ごとにある。</p>
 <div class="tbl stack">
-<table class="n3">
+<table>
 <thead>
 <tr>
 <th>症状</th>
@@ -1009,6 +1009,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="詳しい手順"><a href="./guide-ops.html#s-時間切れからの再開-ヘッドレス">時間切れからの再開</a></td>
 </tr>
 <tr>
+<td data-label="症状"><div class="cw">AI が「確定したテストを外したい」と申し出た・CI が <code class="nw">DL9</code> で止まった</div></td>
+<td data-label="すること"><div class="cw">理由を読み、よければ承認を <code class="nw">main</code> に入れる</div></td>
+<td data-label="詳しい手順"><a href="#s-確定したテストを外す承認を書く">確定したテストを外す承認を書く</a></td>
+</tr>
+<tr>
 <td data-label="症状"><div class="cw">検査（spec-check）のエラーが出た・hooks に止められた</div></td>
 <td data-label="すること"><div class="cw">表示された記号と理由を引く</div></td>
 <td data-label="詳しい手順"><a href="./guide-ops.html#s-困ったとき">困ったとき</a></td>
@@ -1016,6 +1021,81 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<h3 id="s-確定したテストを外す承認を書く">確定したテストを外す承認を書く</h3>
+<p class="scene">場面: AI が「確定したテストを外したい」と申し出た。仕様の改訂でなく外すとき（期待値が誤っていた・早く確定しすぎた・別の機能の一覧に載っていた）に使う。</p>
+<p>確定したテストを外せるのは人だけで、AI は理由を書いて申し出るだけである。</p>
+<ol>
+<li>
+<p>申し出を読む。リードの受け箱・Issue のコメント・会話のどれかに、外すテストと理由と、記録に貼る行が出ている。手元で出すときは次を打つ。</p>
+<p><code>bash 案件のリポジトリ
+uv run python tools/lock_release.py ask --feature sales/order --file tests/unit/order/test_order_limit.py --reason "締めの時刻が決まる前に確定した"</code></p>
+</li>
+<li>
+<p>理由を確かめる。仕様のほうが誤っているなら、外さずに仕様を改訂する。</p>
+</li>
+<li>
+<p>GitHub の画面で <code class="nw">main</code> の <code>docs/00-project/test-unlocks.yaml</code> を開き、申し出の行を貼って、自分の名前と日付を書く（ファイルが無ければ、同じ名前で作る）。</p>
+<p><code>yaml
+unlocks:
+  - feature: sales/order
+    files:
+      tests/unit/order/test_order_limit.py: （申し出に出た 64 字の指紋）
+    reason: 締めの時刻が決まる前に確定した
+    approved_by: ""                     # ここに、あなたの名前か GitHub のアカウント名を書く
+    approved_on: "2027-01-03"</code></p>
+</li>
+<li>
+<p>PR にして <code class="nw">main</code> に入れる。PR の CI に「承認の行がある」と知らせが出るので、本人が書いた行かを、マージする人が確かめる。</p>
+</li>
+<li>「承認を入れた」と AI に伝える。AI が記録にあるテストだけを外し、直して、確定し直す。</li>
+</ol>
+<p><strong>確かめる:</strong> 直した PR の CI が合格する。承認より多く外した・違うテストを外したときは、CI が <code class="nw">食い違う</code> と出して止まる。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>止まるもの</th>
+<th>出る所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">記録が無い・<code class="nw">main</code> に入っていない</div></td>
+<td><code class="nw">test_lock.py unlock</code>・PR の CI</td>
+</tr>
+<tr>
+<td><div class="cw">承認した人が空・見本のまま・未定・道具や AI の名前・役割の名前（PM・担当 など）</div></td>
+<td>同じ</td>
+</tr>
+<tr>
+<td><div class="cw">理由か日付が無い</div></td>
+<td>同じ</td>
+</tr>
+<tr>
+<td><div class="cw">一覧のファイルを消した・名前を変えた・別の一覧へ移した・中の値（版など）を書き換えた</div></td>
+<td>PR の CI</td>
+</tr>
+<tr>
+<td><div class="cw">一覧だけを先に commit し、実装の後に試験を入れた（承認では直らない。CI の表示の手順で、AI に枝を作り直させる）</div></td>
+<td>同じ</td>
+</tr>
+</tbody>
+</table>
+</div>
+<details class="note">
+<summary>補足: 機械で見分けられないこと</summary>
+<p>CI は、記録の行をだれが書いたかを見分けられない。人がいる会話の AI は、その人の権限で GitHub に書けるからである。人がいない間（Actions・案件リード）は、記録に書く命令を hooks が止めるが、文字の照合なので、見えない書き方が残る。次の 2 つを人が守る。</p>
+<ul>
+<li><code class="nw">main</code> への直接の push を止め、マージの前に承認を求める設定（ブランチの保護と CODEOWNERS の承認）を入れる。この設定が無いと、AI の書いた行が人の目を通らずに入り得る</li>
+<li>承認の行が増える PR は、自分が書いた物だけをマージする</li>
+</ul>
+<p>送る前の手元の履歴を書き直して（コミットのまとめ直しも）、確定のコミットを無かったことにした形も、CI からは見えない。</p>
+<p>仕様の新しい版を凍結すると、その改訂に関わらない試験も外せるようになる。PR の CI が「仕様の改訂で指紋が変わった試験」の名前と数を知らせるので、改訂に関わる試験かを差分で確かめる。</p>
+</details>
+<details class="note">
+<summary>補足: 仕様の改訂で機能をやめた・名前を変えたとき</summary>
+<p>承認は要らない。機能が無くなったことは、人が凍結した版に入っているからである。AI が試験と一覧のファイルを消し（名前を変えたときは、新しい名前で確定し直し）、PR の CI が合格する。残っている試験やデータの確定が外れるときは、CI が止める。</p>
+</details>
 <h2 id="s-ほかの頁にある手順">ほかの頁にある手順</h2>
 <div class="tbl stack">
 <table class="n4">

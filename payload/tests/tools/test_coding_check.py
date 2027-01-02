@@ -438,3 +438,11 @@ def test_CD_UT_230_汎用版の道具とその試験は_見ない(tmp_path):
     put(root, {p: UGLY_TEST for p in ("tests/tools/test_x.py", "tools/x.py", ".claude/hooks/x.py")})
     code, got = result(root, "--base", base)
     assert code == 0 and got["stop"] == [] and "CS-702" not in got["count"], got
+
+
+@pytest.mark.parametrize("place", D.HELD_PLACES)
+def test_CD_UT_230_試験の名前を変えただけでは_前からの違反で止めない(place, tmp_path):
+    root, base = built(tmp_path, {f"{place}/shared/test_old.py": UGLY_TEST})
+    subprocess.run(["git", "-C", str(root), "mv", f"{place}/shared/test_old.py", f"{place}/shared/test_renamed.py"], check=True)
+    code, got = result(root, "--base", base)
+    assert code == 0 and got["stop"] == [] and got["count"]["CS-702"] == 1, got

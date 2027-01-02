@@ -4,11 +4,14 @@
 書いていなくて当たらない段が残れば、どのテストのフェーズも「満たす」と言わない。
 """
 import itertools
+import sys
 
 import pytest
 import yaml
 
+import check_levels
 import phase_close as PC
+import spec_check
 import stage_report as SR
 
 STAGES = ["単体テスト", "内部結合テスト", "外部結合テスト", "総合テスト", "受入テスト"]
@@ -155,3 +158,29 @@ def test_test_level_を書くか_大日程がまだ無ければ_当たらない�
     rows = ["要件定義", {"name": "構築", "test_level": "単体テスト"}, {"name": "IT", "test_level": IT}, {"name": "ST", "test_level": "総合テスト"}, {"name": "UAT", "test_level": "受入テスト"}]
     assert _lone_warned(tmp_path, rows) == set()
     assert _lone_warned(tmp_path, []) == set()
+
+
+def test_当たらない段の知らせは_中の重さで出し_設計書の検査の終わりにも_1_行にまとめる(tmp_path, monkeypatch, capsys):
+    """表の多くの行に埋もれると、大日程を書く時に気付かない。"""
+    assert _lone_warned(tmp_path, ["要件定義", "構築", "IT", "ST", "UAT"]) == set(STAGES)
+    got = check_levels.grade_results(SR.check_plan(tmp_path), None, tmp_path)
+    assert got and all(level == "warn" for level, *_ in got), got
+    monkeypatch.setattr(sys, "argv", ["spec_check.py", "--root", str(tmp_path)])
+    spec_check.main()
+    lines = capsys.readouterr().out.strip().splitlines()
+    said = [x for x in lines if x.startswith("大日程のどのフェーズにも当たらないテストの段")]
+    assert len(said) == 1 and f"{len(STAGES)} 件" in said[0] and "受入テスト" in said[0] and "test_level" in said[0], lines[-5:]
+    assert lines.index(said[0]) == len(lines) - 2 and lines[-1].startswith("spec-check:"), lines[-3:]
+
+
+def test_当たらない段が無ければ_まとめの行は出さない(tmp_path, monkeypatch, capsys):
+    assert _lone_warned(tmp_path, ["要件定義", {"name": "構築", "test_level": STAGES}]) == set()
+    monkeypatch.setattr(sys, "argv", ["spec_check.py", "--root", str(tmp_path)])
+    spec_check.main()
+    assert "大日程のどのフェーズにも当たらない" not in capsys.readouterr().out
+
+
+def test_名前の無い段は_当たらない段として知らせない(tmp_path):
+    """空の名前で「test_level: [] と書く」と案内すると、書いた時に「終わる段が無い」の意味になる。"""
+    _lone_warned(tmp_path, [{"name": "構築", "test_level": STAGES}], [*STAGES, ""])
+    assert [m for *_, m in SR.check_plan(tmp_path) if "どのフェーズにも当たらない" in m] == []

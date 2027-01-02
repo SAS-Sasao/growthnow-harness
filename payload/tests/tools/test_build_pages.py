@@ -1,5 +1,6 @@
 import re
 import subprocess
+import os
 import zipfile
 from pathlib import Path
 from urllib.parse import quote
@@ -416,3 +417,59 @@ def test_BP_UT_13_確認依頼_1_本の壊れたリンクで_公開の全部を�
     said = capsys.readouterr().out
     assert "No.3" in said and "No.4" not in said, said
     assert 'href="pr/3/' not in (out / "index.html").read_text(encoding="utf-8")
+
+
+@pytest.mark.skipif(not hasattr(os, "geteuid") or os.geteuid() == 0, reason="書けないフォルダを作れる利用者でだけ確かめる")
+@pytest.mark.parametrize("why", ["壊れたリンク", "記録に無いリンク先"])
+def test_BP_UT_13_外した確認依頼のファイルが消せなくても_公開の木には入らない(tmp_path, capsys, why):
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    if why == "壊れたリンク":
+        bad = _site(tmp_path / "a", "deliverables", "壊れた")
+        (bad / "sub").mkdir()
+        (bad / "sub/ref.xlsx").symlink_to(bad / "nai.xlsx")
+    else:
+        bad, listed = _linked(tmp_path / "a", "共通/DOC-R02.html", f'href="../{TARGETS[0]}"', TARGETS[0])
+        _made(bad, *listed)
+    (bad / "ro").mkdir()
+    (bad / "ro/社内.xlsx").write_bytes(b"PK")
+    (bad / "ro").chmod(0o555)
+    out = tmp_path / "_site"
+    try:
+        assert build(main, [("3", bad, "題")], out) == 0
+        assert (out / "DOC-R01.docx").exists()
+        assert not (out / "pr/3").exists() and not list(out.rglob("社内.xlsx")), list(out.rglob("*"))
+        assert "No.3" in capsys.readouterr().out
+    finally:
+        for d in tmp_path.rglob("ro"):
+            d.chmod(0o755)
+
+
+def test_BP_UT_13_確認依頼の_UTF8_でない頁は_その依頼だけを外す(tmp_path, capsys):
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    bad = _site(tmp_path / "a", "deliverables", "壊れた")
+    good = _site(tmp_path / "b", "deliverables", "ほかの依頼")
+    (bad / "古い文字.html").write_bytes(b"<html><body>\x93\xfa</body></html>")
+    out = tmp_path / "_site"
+    assert build(main, [("3", bad, "題"), ("4", good, "題")], out) == 0
+    assert (out / "pr/4/DOC-R01.docx").exists() and not (out / "pr/3").exists()
+    said = capsys.readouterr().out
+    assert "No.3" in said and "No.4" not in said, said
+    assert 'href="pr/3/' not in (out / "index.html").read_text(encoding="utf-8")
+
+
+def test_BP_UT_13_確認依頼の_html_で終わる名前のフォルダで_公開を止めない(tmp_path, capsys):
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    pr = _site(tmp_path / "a", "deliverables", "フォルダ")
+    (pr / "x.html").mkdir()
+    (pr / "x.html/中.txt").write_text("x", encoding="utf-8")
+    out = tmp_path / "_site"
+    assert build(main, [("3", pr, "題")], out) == 0
+    assert "No.3" in (out / "pr/3/index.html").read_text(encoding="utf-8") and (out / "pr/3/x.html/中.txt").exists()
+    assert [p.name for p in tmp_path.iterdir() if p.name.startswith(".preview-")] == []   # 組み立ての作業の場所は残さない
+
+
+def test_BP_UT_12_止める文に_人が置いた物の直し方も書く(tmp_path, capsys):
+    main, listed = _linked(tmp_path, "共通/DOC-R02.html", 'href="../見た目.css"', "見た目.css", made=False)
+    _made(main, *listed)
+    assert build(main, [], tmp_path / "_site") == 1
+    assert "人が置いた物なら、リンクを消す" in capsys.readouterr().err

@@ -269,9 +269,12 @@ def test_数える段の無い記録は_設計書の検査でも止まる(tmp_pa
 
 # ---------------------------------------------------------------- コミットしていない直し: 何を数えるかと、直し方の文
 # 未追加のファイル 1 つだけを置いた時に、合格に数えるか。根の直下と文書の置き場の、人が読む文書・画像・事務の書類・編集の残りは、テストの結果に関わらない
-ASIDE = ["memo.md", "メモ.txt", "画面の控え.png", "docs/打合せ/メモ.md", "docs/見積 案.xlsx", "deliverables/報告.pdf", ".app.py.swp", "app.py.bak", "build.log"]
+ASIDE = ["memo.md", "画面の控え.png", "docs/打合せ/メモ.md", "deliverables/報告.pdf", ".app.py.swp", "app.py.bak", "build.log"]
 COUNTED = ["new.py", "新しい処理.py", "conftest.py", "data.csv", "setting.yaml", "Makefile", "知らない種類.dat", "requirements-dev.txt", "constraints.txt", "CMakeLists.txt",
-           "tests/data/期待.png", "src/web/logo.svg", "specs/unit/覚え.md", "backend/templates/mail.txt", "docs/new.yaml", ".env.local"]
+           "tests/data/期待.png", "src/web/logo.svg", "specs/unit/覚え.md", "backend/templates/mail.txt", "docs/new.yaml", ".env.local",
+           # テストやコードがデータとして読み得る種類は、根と文書の置き場でも数える
+           "期待値.txt", "メモ.txt", "master.xlsx", "旧.xls", "seed.zip", "logo.svg", "dev-requirements.txt", "docs/10-data/単価表.txt", "docs/見積 案.xlsx", "docs/様式.docx",
+           "deliverables/取り込み.pptx"]
 
 
 def _project(tmp: pathlib.Path, sub: str) -> pathlib.Path:
@@ -377,3 +380,31 @@ def test_コミットしてから回し直せば_直し方の文は消えて合�
     said = SR.collect(root)
     assert HOW not in said and not any(HOW in e for e in TG._stage_errors(root)), (said, TG._stage_errors(root))
     assert _row(root, "実装", ["要件定義", "実装"])[0] == PC.MET
+
+
+def test_数えなかった未追加のファイルは_合格にしたうえで_名前を出して知らせる(tmp_path):
+    root = _project(tmp_path, "")
+    TA._junit(root)
+    junit = root / "out/evidence/unit/junit.xml"
+    assert not any("数えなかった未追加" in m for m in EB.unit_results(root, junit)["warns"])   # 無ければ言わない
+    _put(root, "memo.md")
+    _put(root, "docs/打合せ/メモ.md")
+    TA._junit(root)
+    got = EB.unit_results(root, junit)
+    assert {g["result"] for g in got["got"].values()} == {"OK"} and got["unsaved"] == ""
+    said = [m for m in got["warns"] if "数えなかった未追加" in m]
+    assert len(said) == 1 and "memo.md" in said[0] and "docs/打合せ/メモ.md" in said[0] and HOW in said[0], got["warns"]
+    assert set(got["meta"]) & {"aside_files", "dirty_files"} == set()
+
+
+def test_回の頭の後に置いた数えないファイルも_テストの記録の印で名前が出る(tmp_path):
+    root = _project(tmp_path, "")
+    TA._junit(root)
+    _put(root, "後から.log")
+    marks = _xml_marks(root)
+    f = root / "out/evidence/unit/junit.xml"
+    extra = "".join(f'<property name="{k}" value="{v}"/>' for k, v in marks if k != "commit")
+    f.write_text(f.read_text(encoding="utf-8").replace("<properties>", "<properties>" + extra), encoding="utf-8")
+    got = EB.unit_results(root, f)
+    assert {g["result"] for g in got["got"].values()} == {"OK"}, got
+    assert any("数えなかった未追加" in m and "後から.log" in m for m in got["warns"]), got["warns"]

@@ -455,7 +455,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-ほかの言語を足す-読み手">ほかの言語を足す（読み手）</h2>
 <p>道具は言語の名前を知らない。作り方の定義の部品に <code class="nw">entry.programs</code> を書くと、その部品のファイルは案件の読み手（例: <code class="nw">script/gn/api/programs</code>）が読む。
 書かなければ、同梱の読み手（Python・TypeScript・JavaScript・CSS・HTML・SQL・シェル・設定のファイル）が読む。</p>
-<p>読み手は、<code class="nw">script/gn/&lt;部品の番号&gt;/</code> の下に置く（外の物・リンク・ほかの部品の物は走らせずに止める）。1 つ目の引数で渡されたファイルから JSON（<code class="nw">files</code> 読むファイル・<code class="nw">known</code> 一覧の全部のファイル・<code class="nw">tables</code> テーブルの名前・<code class="nw">test_files</code> 渡した中の試験のファイル・<code class="nw">scenarios</code> シナリオの題・<code class="nw">features</code> ファイルごとの題）を受け、
+<p>読み手は、<code class="nw">script/gn/&lt;部品の番号&gt;/</code> の下に置く（外の物・リンク・ほかの部品の物は走らせずに止める）。起こすのは <code class="nw">tools/stacks/launch.py</code> で、渡す環境変数と、人がいない間の承認の照らしは、ほかの入口と同じである。1 つ目の引数で渡されたファイルから JSON（<code class="nw">files</code> 読むファイル・<code class="nw">known</code> 一覧の全部のファイル・<code class="nw">tables</code> テーブルの名前・<code class="nw">test_files</code> 渡した中の試験のファイル・<code class="nw">scenarios</code> シナリオの題・<code class="nw">features</code> ファイルごとの題）を受け、
 標準出力に <code>{"files": {パス: 答え}, "unread": {パス: 数えられない訳}}</code> を返す。答えに無いファイルは「数えられない」になる。</p>
 <div class="tbl stack">
 <table class="n1">

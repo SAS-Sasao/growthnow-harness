@@ -22,6 +22,7 @@ import id_shapes
 import loop_check
 import source_yaml as yaml
 from stacks import definition as D
+from stacks import launch
 
 MAP = "docs/02-design/05-modules/program-map.yaml"
 READER = D.HERE / D.DEFAULT / "read_programs.py"                       # 同梱の読み手
@@ -245,22 +246,27 @@ def misplaced(root: pathlib.Path, part: str, entry: str) -> str | None:
     return f"読み手（{entry}）を走らせない。部品 {part} の entry.programs は、{home} の下の、リンクでないファイルにする（人の承認が要る場所）"
 
 
-def _call(root: pathlib.Path, command: list[str], name: str, order: dict) -> tuple[dict, dict]:
-    """(ファイル → 答え, ファイル → 数えられない訳)。頼む中身は、JSON のファイルの場所を 1 つ目の引数で渡す。"""
+def _call(root: pathlib.Path, part: dict | None, name: str, order: dict) -> tuple[dict, dict]:
+    """(ファイル → 答え, ファイル → 数えられない訳)。頼む中身は、JSON のファイルの場所を 1 つ目の引数で渡す。
+    part（作り方の定義の部品）が持つ読み手は launch が起こす。人がいない間の承認の照らしも、渡す環境変数も、そこで決まる。"""
+    utf8 = {"PYTHONIOENCODING": "utf-8"}
     with tempfile.TemporaryDirectory() as t:
         ask = pathlib.Path(t) / "order.json"
         ask.write_text(json.dumps(order, ensure_ascii=False), encoding="utf-8")
-        try:
-            r = subprocess.run([*command, str(ask)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", cwd=root, timeout=READER_SECONDS,
-                               env={**os.environ, "PYTHONIOENCODING": "utf-8"})
-        except subprocess.TimeoutExpired:
-            raise CannotMeasure(f"{name} が {READER_SECONDS} 秒で終わらない") from None
-        except OSError as e:
-            raise CannotMeasure(f"{name} を動かせない: {e}") from None
-    if r.returncode:
-        raise CannotMeasure(f"{name} が終わりの値 {r.returncode} で止まった: {r.stderr.strip()[-400:]}")
+        if part:
+            got = launch.run(root, part, "programs", [ask], seconds=READER_SECONDS, values=utf8, split=True)
+            said, why = got.out, None if got.ok else f"{got.why}\n{got.err.strip()[-400:]}".strip()
+        else:
+            try:
+                r = subprocess.run([sys.executable, str(READER), str(ask)], stdin=subprocess.DEVNULL, capture_output=True, text=True, encoding="utf-8", cwd=root, timeout=READER_SECONDS,
+                                   env={**os.environ, **utf8})
+                said, why = r.stdout, f"終わりの値 {r.returncode} で止まった: {r.stderr.strip()[-400:]}" if r.returncode else None
+            except subprocess.TimeoutExpired:
+                said, why = "", f"{READER_SECONDS} 秒で終わらない"
+    if why:
+        raise CannotMeasure(f"{name}: {why}")
     try:
-        answer = json.loads(r.stdout)
+        answer = json.loads(said)
         files, unread = answer["files"], answer.get("unread") or {}
         if not isinstance(files, dict) or not isinstance(unread, dict) or set(answer) - {"files", "unread"}:
             raise ValueError("files と unread の組でない")
@@ -311,6 +317,7 @@ def read_all(root: pathlib.Path, files: list[str], known: list[str], design: Des
     except D.DefinitionError as e:
         raise CannotMeasure(str(e)) from None
     parts: dict[tuple[str, str], list[str]] = collections.defaultdict(list)
+    datas = {c.id: c.data for c in d.components}
     for p in files:
         owner, _ = d.owner(p)
         entry = (owner.data.get("entry") or {}).get("programs") if owner else None
@@ -318,11 +325,11 @@ def read_all(root: pathlib.Path, files: list[str], known: list[str], design: Des
     if why := [w for part, entry in sorted(parts) if entry and (w := misplaced(root, part, entry))]:
         raise CannotMeasure(*why)
     out, unread, tables = {}, {}, set(design.tables)
-    for (_, entry), mine in sorted(parts.items()):
+    for (part, entry), mine in sorted(parts.items()):
         order = {"files": mine, "known": known, "tables": design.tables, "scenarios": sorted({t for ts in features.values() for t in ts}), "features": features,
                  "test_files": [p for p in mine if p in set(tests)]}
         name = entry or f"同じ組の読み手 {READER.name}"
-        got, left = _call(root, [str(root / entry)] if entry else [sys.executable, str(READER)], name, order)
+        got, left = _call(root, datas.get(part) if entry else None, name, order)
         unread.update({p: str(left.get(p) or "この種類の読み手が無い。作り方の定義の entry.programs に読み手を足す") for p in mine if p not in got})
         if why := [f"{name} の答えの誤り: {p}: {w}" for p, row in got.items() if (w := _wrong(p, row, order, set(known), tables, root))]:
             raise CannotMeasure(*why)

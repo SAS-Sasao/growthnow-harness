@@ -116,7 +116,7 @@ uv run python tools/program_list.py book    # Excel の本と、同じ集計の 
 道具は言語の名前を知らない。作り方の定義の部品に `entry.programs` を書くと、その部品のファイルは案件の読み手（例: `script/gn/api/programs`）が読む。
 書かなければ、同梱の読み手（Python・TypeScript・JavaScript・CSS・HTML・SQL・シェル・設定のファイル）が読む。
 
-読み手は、`script/gn/<部品の番号>/` の下に置く（外の物・リンク・ほかの部品の物は走らせずに止める）。1 つ目の引数で渡されたファイルから JSON（`files` 読むファイル・`known` 一覧の全部のファイル・`tables` テーブルの名前・`test_files` 渡した中の試験のファイル・`scenarios` シナリオの題・`features` ファイルごとの題）を受け、
+読み手は、`script/gn/<部品の番号>/` の下に置く（外の物・リンク・ほかの部品の物は走らせずに止める）。起こすのは `tools/stacks/launch.py` で、渡す環境変数と、人がいない間の承認の照らしは、ほかの入口と同じである。1 つ目の引数で渡されたファイルから JSON（`files` 読むファイル・`known` 一覧の全部のファイル・`tables` テーブルの名前・`test_files` 渡した中の試験のファイル・`scenarios` シナリオの題・`features` ファイルごとの題）を受け、
 標準出力に `{"files": {パス: 答え}, "unread": {パス: 数えられない訳}}` を返す。答えに無いファイルは「数えられない」になる。
 
 | 欄 | 意味 |

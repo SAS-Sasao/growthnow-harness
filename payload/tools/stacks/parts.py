@@ -83,17 +83,12 @@ def build(root, g, c) -> bool:
 
 
 def prepare(root, g, c) -> bool:
-    """道具・DB（env.services のある部品）をそろえ、組み立てる。"""
-    if results.environment_of(c):
+    """道具・DB（env.services のある部品）をそろえ、組み立てる。そろえる道具が無い版の汎用版では、入口 setup だけを打つ。"""
+    if results.environment():
         code, tail = results.environment_run(root, c, "prepare", WAIT)
         say(f"部品 {c.id} の道具と DB: " + ("そろった" if code == 0 else f"そろわない（終了コード {'無し' if code is None else code}）"))
         print(tail, flush=True)
         return code == 0 and build(root, g, c)
-    return install(root, g, c)
-
-
-def install(root, g, c) -> bool:
-    """道具と組み立てだけ。DB は起こさない。"""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         return entry(root, c, "setup", str(pathlib.Path(tmp).resolve())) and build(root, g, c)
 
@@ -159,7 +154,6 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("part", nargs="?")
     ap.add_argument("--all", action="store_true", help="自分で書いた部品の全部。1 つが落ちても残りを回す")
     ap.add_argument("--base", help="比べる元（PR の CI では base の先端）。replay には要る")
-    ap.add_argument("--no-db", action="store_true", help="prepare で DB を起こさない（ほかの DB が動く job で）")
     a = ap.parse_args(argv)
     root = a.root.resolve()
     for stream in (sys.stdout, sys.stderr):
@@ -200,8 +194,7 @@ def main(argv: list[str] | None = None) -> int:
         picked = mine if a.all else [g.parts[a.part]]
         if a.command == "replay":
             return 0 if replay(root, g, picked[0], a.base) else 1
-        step = install if a.command == "prepare" and a.no_db else STEPS[a.command]
-        done = [step(root, g, c) for c in picked]
+        done = [STEPS[a.command](root, g, c) for c in picked]
         if a.command == "test" and (shut := [c.id for c in picked if old.get(c.id) and c.id in held and not (c.data.get("entry") or {}).get("test")]):
             say(f"部品 {'・'.join(shut)} は、{a.base} では走っていた確定した試験を、この変更で走らせなくした。試験の入口を戻す")
             fine = False

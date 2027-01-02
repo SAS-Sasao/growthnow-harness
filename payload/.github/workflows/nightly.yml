@@ -101,8 +101,8 @@ jobs:
           n=0
           if [ -d tests/e2e ]; then n=$(find tests/e2e \( -name 'test_*.py' -o -name '*_test.py' \) | wc -l); fi   # pytest の既定の 2 つの名前
           echo "画面を通す試験: $n ファイル" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$n" -gt 0 ] && [ ! -f docker/e2e-up.sh ]; then
-            echo "::error title=画面の試験::tests/e2e/ があるのに docker/e2e-up.sh が無い。アプリを立ち上げ、見本データを入れて、画面が応えるまで待つ台本を置く（担当 env-engineer）"
+          if [ "$n" -gt 0 ] && [ ! -f docker/e2e-up.sh ] && ! { [ -f tools/stacks/e2e-up.sh ] && bash tools/stacks/e2e-up.sh --check; }; then
+            echo "::error title=画面の試験::tests/e2e/ があるのに、アプリの起こし方が無い。作り方の定義に起動の入口を書くか、アプリを立ち上げ、見本データを入れて、画面が応えるまで待つ台本 docker/e2e-up.sh を置く（担当 env-engineer）"
             exit 1
           fi
           echo "count=$n" >> "$GITHUB_OUTPUT"
@@ -112,9 +112,14 @@ jobs:
           set -euo pipefail
           bash tools/ci_apt.sh fonts
           uv run playwright install --with-deps chromium
+      - name: 部品の用意
+        if: steps.plan.outputs.count != '0'
+        run: |
+          # 台本を持つ案件は、台本が全部を用意する。部品の DB のつなぐ先は、後の段に渡さない（起こす道具が自分で聞く）
+          if [ ! -f docker/e2e-up.sh ]; then GITHUB_ENV= uv run python tools/stacks/parts.py prepare --all; fi
       - name: アプリを立ち上げる
         if: steps.plan.outputs.count != '0'
-        run: bash docker/e2e-up.sh
+        run: if [ -f docker/e2e-up.sh ]; then bash docker/e2e-up.sh; else bash tools/stacks/e2e-up.sh; fi
       - name: 画面を通す試験
         if: steps.plan.outputs.count != '0'
         run: |

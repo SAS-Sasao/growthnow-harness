@@ -178,10 +178,8 @@ def limit_of(c) -> int:
     return c.data.get("timeout") or 600
 
 
-def environment_of(c):
-    """部品の道具と DB をそろえる物（environment）。DB を使わない部品と、それが無い版の汎用版では None。"""
-    if not (c.data.get("env") or {}).get("services"):
-        return None
+def environment():
+    """部品の道具と DB をそろえる物（environment.py）。それが無い版の汎用版では None。"""
     try:
         from stacks import environment
     except ImportError:
@@ -189,10 +187,14 @@ def environment_of(c):
     return environment
 
 
+def environment_of(c):
+    """DB を使う部品の DB を戻す物。DB を使わない部品では None。"""
+    return environment() if (c.data.get("env") or {}).get("services") else None
+
+
 def environment_run(root: pathlib.Path, c, command: str, limit: float) -> tuple[int | None, str]:
     """そろえる物の命令を打つ。別の過程にするのは、出力が終わりの守りの返事に混ざらないようにするためである。"""
-    from stacks import environment
-    return launch(root, sys.executable, [str(environment.__file__), command, "--root", str(root), "--component", c.id], limit)
+    return launch(root, sys.executable, [str(environment().__file__), command, "--root", str(root), "--component", c.id], limit)
 
 
 def database(root: pathlib.Path, c, limit: float) -> tuple[dict, str]:

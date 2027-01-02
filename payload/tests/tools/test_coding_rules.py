@@ -125,3 +125,19 @@ def test_CD_UT_114_表の定義の照合と_仕様との照合は_今ある検�
     for old, new in ((names[0], "fk01"), ("stock_status", "stock_state")):
         put(root, {"db/schema.sql": sql.replace(old, new)})
         assert ddl("--check") == 1, old
+    import types
+    import spec_check
+    put(root, {"tests/unit/test_price.py": "def test_UT_999_版が違えば更新しない():\n    pass\n\n\ndef test_approve2():\n    pass\n"})
+    rep = spec_check.Report()
+    spec_check.check_unit_tests(types.SimpleNamespace(root=root, units=[]), rep)
+    said = " ".join(i["msg"] for i in rep.items if i["code"] == "U3" and i["level"] == "error")
+    assert "test_approve2 に UT 番号が無い" in said and "UT-999 が単体テスト仕様に無い" in said
+
+
+def test_CD_UT_115_秘密の値の照合は_よくある鍵の形を名前によらず見つける(tmp_path):
+    root = project(tmp_path)
+    keys = ["AKIA" + "ABCDEFGHIJKLMNOP", "ghp_" + "a1" * 18, "-----BEGIN RSA " + "PRIVATE KEY-----"]      # この試験のファイルに、鍵の形のままでは書かない
+    put(root, {f"src/app/k{n}.py": f'VALUE = "{k}"\n' for n, k in enumerate(keys)} | {"src/app/ok.py": 'VALUE = "AKIA"\nTEXT = "ghp_"\n'})
+    assert run(root, "build").returncode == 0
+    got = {f.path for f in check().scan(std().load(root), root).findings if f.rule == "CS-305"}
+    assert got == {f"src/app/k{n}.py" for n in range(len(keys))}

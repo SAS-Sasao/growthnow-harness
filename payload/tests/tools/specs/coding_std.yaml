@@ -4,8 +4,10 @@
 #   1. 決まりの元は templates/standards/coding/。案件の足し引きは docs/02-design/00-architecture/coding-standard.yaml
 #   2. 作る物は 4 つ: 担当が読む短い決まり（rules.md）・ruff.toml・biome.json・規約の本（Excel）。出る決まりの番号の集まりは、いつも同じ
 #   3. 技術は、案件の作り方の定義の部品から引く。定義の無い案件は、技術スタックに名前のある技術だけにする。どちらも無ければ共通だけ
-#   4. 「自動」と書くのは、その案件で実際に動く検査がある決まりだけ。検査の無い技術では「レビュー」になる
+#   4. 「自動検査」だけを書くのは、決まりの文の全部を、案件の全部の言語で道具が見るときだけ。一部しか見ない決まりは「自動検査とレビュー」とし、
+#      人が見る所を 1 行で書いて点検表に載せる。検査の無い技術では「レビュー」になる（ways と only がその表）
 #   5. 止めるのは、新しいファイルと中身を変えたファイルの「必須」の違反だけ。前からある違反・推奨の違反・確定した試験の違反は件数だけを知らせる
+#      名前だけを変えたファイルも、置き場所かファイル名で決まる決まりは止める。番号か理由の無い外しの印は止める
 #   6. 整形は実装のファイルだけに当てる。試験・道具が作る物・確定の一覧にある物には触らない
 stacks:      # 案件の形。files は案件に置くファイル
   empty: {}
@@ -50,14 +52,19 @@ stacks:      # 案件の形。files は案件に置くファイル
         - {id: api, roots: [apps/api], files: {source: ["apps/api/**/*.py"], test: ["apps/api/tests/**"]}}
         - {id: batch, roots: [apps/batch], files: {source: ["apps/batch/**/*.py"], test: ["apps/batch/tests/**"]}}
 pick:        # 技術の選び方。count は決まりの数、auto は自動で見る決まりの数
-  - {id: CD-UT-001, stack: sample, techs: [Python, FastAPI, TypeScript, React, CSS, PostgreSQL], missing: [], count: 46, auto: 28}
-  - {id: CD-UT-002, stack: empty, techs: [], missing: [], undecided: true, count: 20, auto: 0}
-  - {id: CD-UT-003, stack: java_no_def, techs: [PostgreSQL], missing: [Java], count: 27, auto: 2}
-  - {id: CD-UT-004, stack: java, techs: [], missing: [Java], count: 20, auto: 0}
-  - {id: CD-UT-005, stack: go, techs: [], missing: [Go], count: 20, auto: 0}
-  - {id: CD-UT-006, stack: wide, techs: [], missing: [Kotlin], count: 20, auto: 0}
-  - {id: CD-UT-007, stack: java_react, techs: [TypeScript, React, CSS], missing: [Java], count: 31, auto: 11}
-  - {id: CD-UT-008, stack: two_python, techs: [Python], missing: [], count: 26, auto: 15}
+  - {id: CD-UT-001, stack: sample, techs: [Python, FastAPI, TypeScript, React, CSS, PostgreSQL], missing: [], count: 46, auto: 28, only: 4}
+  - {id: CD-UT-002, stack: empty, techs: [], missing: [], undecided: true, count: 20, auto: 0, only: 0}
+  - {id: CD-UT-003, stack: java_no_def, techs: [PostgreSQL], missing: [Java], count: 27, auto: 2, only: 0}
+  - {id: CD-UT-004, stack: java, techs: [], missing: [Java], count: 20, auto: 0, only: 0}
+  - {id: CD-UT-005, stack: go, techs: [], missing: [Go], count: 20, auto: 0, only: 0}
+  - {id: CD-UT-006, stack: wide, techs: [], missing: [Kotlin], count: 20, auto: 0, only: 0}
+  - {id: CD-UT-007, stack: java_react, techs: [TypeScript, React, CSS], missing: [Java], count: 31, auto: 11, only: 2}
+  - {id: CD-UT-008, stack: two_python, techs: [Python], missing: [], count: 26, auto: 15, only: 2}
+ways:        # 決まり 46 件の確かめ方（sample の案件）。1 件ずつ、決まりの文の全部を道具が見るかを確かめて決めた
+  道具: [CS-301, CS-401, CS-506, CS-509]
+  道具と人: [CS-101, CS-102, CS-103, CS-202, CS-204, CS-206, CS-303, CS-304, CS-305, CS-306, CS-307, CS-308, CS-402, CS-403, CS-407, CS-501, CS-502, CS-503, CS-504,
+         CS-508, CS-601, CS-602, CS-701, CS-702]
+  人: [CS-104, CS-201, CS-203, CS-205, CS-207, CS-208, CS-302, CS-404, CS-405, CS-406, CS-408, CS-409, CS-410, CS-505, CS-507, CS-603, CS-604, CS-703]
 edits:       # 案件の足し引き。error があれば、何も作らずに止まる
   - {id: CD-UT-020, title: 理由のある外し, text: "drop: [{id: CS-509, reason: 画面の枠組みが既定の公開を求める}]", gone: [CS-509], count: 45}
   - {id: CD-UT-021, title: 理由の無い外し, text: "drop: [{id: CS-509}]", error: CS-509 を外す理由}
@@ -92,6 +99,9 @@ drift:       # 作った物と元のずれ。after に書いた変えた所ご�
   - {id: CD-UT-058, title: 本を手で直した, book: true, code: 1, say: コーディング規約.xlsx}
   - {id: CD-UT-059, title: 本を消した, edit: {deliverables/50-実装/コーディング規約/コーディング規約.xlsx: null}, code: 1, say: コーディング規約.xlsx}
   - {id: CD-UT-060, title: 作った記録を消した, edit: {docs/02-design/00-architecture/coding/made.json: null}, code: 1, say: made.json}
+  - {id: CD-UT-064, title: 汎用版が新しくなり、案件の決めも変えた, harness: true, edit: {docs/02-design/00-architecture/coding-standard.yaml: "values: {line_length: 100}\n"}, code: 1, say: 作り直す}
+  - {id: CD-UT-065, title: 汎用版が新しくなり、案件の技術も変えた, harness: true, edit: {docs/02-design/00-architecture/tech-stack.yaml: "items:\n  - {id: TS-01, layer: 言語, choice: Python 3.13}\n"}, code: 1, say: 作り直す}
+  - {id: CD-UT-066, title: 汎用版が新しくなり、決めに注記だけを足した, harness: true, edit: {docs/02-design/00-architecture/coding-standard.yaml: "# 注記\n"}, code: 0, say: 汎用版の決まりが新しくなった}
 # 変えた所の見分け。before を base に置き、after を変えて見る。code は check --base の終わりの値、stop は止める（番号, ファイル）、seen は件数だけの番号
 changes:
   - id: CD-UT-070
@@ -171,6 +181,134 @@ changes:
     before: {src/app/old.py: "def f(x):\n    return x\n"}
     after: {src/app/old.py: null}
     code: 0
+  - id: CD-UT-140
+    title: 検査の対象でない場所から移したファイルは、新しいファイルとして止める
+    before: {poc/x.py: "def f(x):\n    return x\n"}
+    after: {poc/x.py: null, src/app/x.py: "def f(x):\n    return x\n"}
+    code: 1
+    stop: [[CS-401, src/app/x.py]]
+  - id: CD-UT-141
+    title: 社内向けから社外向けへ移すと、置き場所で決まる違反を止める
+    before: {src/web/internal/src/a.ts: "import { b } from \"../../internal/src/b\";\n\nexport const a = b;\n"}
+    after: {src/web/internal/src/a.ts: null, src/web/portal/src/a.ts: "import { b } from \"../../internal/src/b\";\n\nexport const a = b;\n"}
+    code: 1
+    stop: [[CS-103, src/web/portal/src/a.ts]]
+  - id: CD-UT-142
+    title: 試験から実装へ移したファイルは、新しいファイルとして止める
+    before: {tests/unit/x.py: "def f(x):\n    return x\n"}
+    after: {tests/unit/x.py: null, src/app/x.py: "def f(x):\n    return x\n"}
+    code: 1
+    stop: [[CS-401, src/app/x.py]]
+  - id: CD-UT-143
+    title: 画面の共通から業務の画面へ移すと、直接の呼び出しを止める
+    before: {src/web/shared/a.ts: "export const read = (no: string) => fetch(no);\n"}
+    after: {src/web/shared/a.ts: null, src/web/internal/src/a.ts: "export const read = (no: string) => fetch(no);\n"}
+    code: 1
+    stop: [[CS-503, src/web/internal/src/a.ts]]
+  - id: CD-UT-144
+    title: 名前を変えて整形しただけのファイルは止めない
+    before: {src/app/old.py: "def f( x ):\n    return( x )\n"}
+    after: {src/app/old.py: null, src/app/moved.py: "def f(x):\n    return x\n"}
+    code: 0
+    seen: [CS-401]
+  - id: CD-UT-145
+    title: 決まりに合わないファイル名への変更を止める
+    before: {src/web/shared/orderData.ts: "export const a = 1;\n"}
+    after: {src/web/shared/orderData.ts: null, src/web/shared/order_data.ts: "export const a = 1;\n"}
+    code: 1
+    stop: [[CS-204, src/web/shared/order_data.ts]]
+  - id: CD-UT-146
+    title: 同じフォルダの中の改名では、前からある置き場所の違反を止めない
+    before: {src/web/internal/src/a.ts: "export const read = (no: string) => fetch(no);\n"}
+    after: {src/web/internal/src/a.ts: null, src/web/internal/src/b.ts: "export const read = (no: string) => fetch(no);\n"}
+    code: 0
+    seen: [CS-503]
+  - id: CD-UT-150
+    title: ファイルの全部を外す印を止める
+    after: {src/app/new.py: "# ruff: noqa\ndef f(x):\n    return x\n"}
+    code: 1
+    stop: [[外しの印, src/app/new.py]]
+  - id: CD-UT-151
+    title: 番号の無い外しの印を止める
+    after: {src/app/new.py: "def f(x) -> int:  # noqa\n    return x\n"}
+    code: 1
+    stop: [[外しの印, src/app/new.py]]
+  - id: CD-UT-152
+    title: 理由の無い外しの印を止める
+    after: {src/app/new.py: "def f(x) -> int:  # noqa: ANN001\n    return x\n"}
+    code: 1
+    stop: [[外しの印, src/app/new.py]]
+  - id: CD-UT-153
+    title: 画面のファイルの全部を外す印を止める
+    after: {src/web/shared/a.ts: "/* biome-ignore-all lint/suspicious/noExplicitAny: 外の型 */\nexport const read = (no: any) => no;\n"}
+    code: 1
+    stop: [[外しの印, src/web/shared/a.ts]]
+  - id: CD-UT-154
+    title: 画面の番号の無い外しの印を止める
+    after: {src/web/shared/a.ts: "// biome-ignore lint: 外の型\nexport const read = (no: any) => no;\n"}
+    code: 1
+    stop: [[外しの印, src/web/shared/a.ts]]
+  - id: CD-UT-155
+    title: 画面の 1 行の外しは、番号と理由を書けば通る
+    after: {src/web/shared/a.ts: "// biome-ignore lint/suspicious/noExplicitAny: 外の部品が決めた形\nexport const read = (no: any) => no;\n"}
+    code: 0
+    waived: {CS-501: 1}
+  - id: CD-UT-156
+    title: 文字の中の印と、この規約に無い番号の印は見ない
+    after: {src/app/new.py: "import os  # noqa: E402\n\nNOTE = \"# noqa\"\nHOME = os.sep\n"}
+    code: 0
+  - id: CD-UT-157
+    title: 前からある外しの印は件数だけ
+    before: {src/app/old.py: "# ruff: noqa\ndef f(x):\n    return x\n"}
+    after: {docs/memo.md: "x\n"}
+    code: 0
+    seen: [外しの印]
+  - id: CD-UT-158
+    title: 文字の照合の外しは、番号と理由を書けば通る
+    after: {src/web/shared/a.css: ".a {\n  color: #fff; /* coding-ignore CS-504: 印刷の様式の色 */\n}\n"}
+    code: 0
+    waived: {CS-504: 1}
+  - id: CD-UT-159
+    title: 文字の照合の理由の無い外しは効かない
+    after: {src/web/shared/a.css: ".a {\n  color: #fff; /* coding-ignore CS-504 */\n}\n"}
+    code: 1
+    stop: [[CS-504, src/web/shared/a.css], [外しの印, src/web/shared/a.css]]
+  - id: CD-UT-160
+    title: 雛形と自動で作る型だけのファイルは見ない
+    after: {src/web/vite-env.d.ts: "/// <reference types='vite/client' />\n", src/web/shared/api-types.d.ts: "export interface paths {\n    a_b: any\n}\n"}
+    code: 0
+    say: .d.ts
+  - id: CD-UT-161
+    title: 画面のほかの拡張子も見る
+    after: {src/web/shared/y.mts: "export const a = (x: any) => x;\n", src/web/shared/z.cts: "export const a = (x: any) => x;\n"}
+    code: 1
+    stop: [[CS-501, src/web/shared/y.mts], [CS-501, src/web/shared/z.cts]]
+  - id: CD-UT-170
+    title: 画面に書いた秘密の値を止める
+    after: {src/web/shared/a.ts: "export const apiToken = \"a1b2c3d4e5f6\";\n"}
+    code: 1
+    stop: [[CS-305, src/web/shared/a.ts]]
+  - id: CD-UT-171
+    title: 鍵と、接続先の文字の中の合言葉を止める
+    after: {src/app/a.py: "API_KEY = \"abcd1234efgh\"\n", src/app/b.py: "DB_URL = \"postgresql://app:secret9@db/prod\"\n", src/app/c.py: "connect(password=\"abc\")\n\n\ndef f(password: str = \"abc\") -> str:\n    return password\n"}
+    code: 1
+    stop: [[CS-305, src/app/a.py], [CS-305, src/app/b.py], [CS-303, src/app/c.py], [CS-305, src/app/c.py]]
+  - id: CD-UT-172
+    title: 秘密の値に似ているだけの文字は止めない
+    after:
+      src/app/a.py: "import os\n\nAPI_KEY = os.environ[\"API_KEY_2026\"]\nDB_URL = \"postgresql://app:{password}@db/prod\"\nSITE = \"https://example.com:8080/a@b\"\nSORT_KEY = \"order_no_2\"\nAPI_KEY_NAME = \"x-api-key-v1\"\n"
+      src/web/shared/a.ts: "export const passwordLabel = \"MSG-C31-001\";\nexport const kindOfToken = \"access_token\";\nexport const password = \"パスワード 2\";\nexport const apiToken = \"/api/v1/token\";\n"
+    code: 0
+  - id: CD-UT-173
+    title: 秘密の値の見誤りは、番号と理由を書けば通る
+    after: {src/web/shared/a.ts: "export const apiToken = \"a1b2c3d4e5f6\"; // coding-ignore CS-305: 公開してよい見本の値\n"}
+    code: 0
+    waived: {CS-305: 1}
+  - id: CD-UT-174
+    title: 型の書き漏れを、戻り値の無い関数と残りの引数でも止める
+    after: {src/app/a.py: "def _f(*args, **more):\n    return args, more\n"}
+    code: 1
+    stop: [[CS-401, src/app/a.py]]
 layers:      # 層の向き。modules は設計のモジュール構成、files は置いてあるプログラム。stop は出る番号
   modules: |
     items:
@@ -198,3 +336,7 @@ layers:      # 層の向き。modules は設計のモジュール構成、files 
     - {id: CD-UT-095, title: いちばん外の層は外の部品を読める, put: {src/app/adapter/web_api/db.py: "import sqlalchemy as sqlalchemy\n"}, stop: []}
     - {id: CD-UT-096, title: 前からある逆向きは件数だけ, put: {docs/memo.md: "x\n"}, before: {src/app/domain/order/rule.py: "from app.application import price_app as price_app\n"}, stop: [], seen: [CS-101]}
     - {id: CD-UT-097, title: 設計の依存が輪になっている, put: {src/app/domain/order/rule.py: "X = 1\n"}, modules: {MD-01: [MD-03]}, stop: [], say: 輪}
+    - {id: CD-UT-098, title: 依存を書いていない設計では、向きを推し量らない, modules: {MD-03: [], MD-04: [], MD-05: []}, put: {src/app/adapter/web_api/db.py: "import sqlalchemy as sqlalchemy\n", src/app/domain/order/rule.py: "import sqlalchemy as sqlalchemy\n"}, stop: [], say: depends_on}
+    - {id: CD-UT-099, title: 依存の書いていない層が 1 つあれば、正しい読み込みを止めない, more: [{id: MD-09, name: clock, layer: shared, depends_on: []}], put: {src/app/shared/clock/__init__.py: "", src/app/application/order_app/run.py: "from app.shared import clock as clock\n", src/app/adapter/web_api/db.py: "import sqlalchemy as sqlalchemy\n"}, stop: [], say: depends_on}
+    - {id: CD-UT-088, title: 層の順が決まらなくても、業務どうしの読み込みは止める, more: [{id: MD-09, name: clock, layer: shared, depends_on: []}], put: {src/app/application/order_app/run.py: "from app.application import price_app as price_app\n"}, stop: [[CS-102, src/app/application/order_app/run.py]], say: depends_on}
+    - {id: CD-UT-089, title: 外の部品を読むファイルを業務の決まりへ移すと止める, before: {src/app/adapter/web_api/q.py: "import sqlalchemy as sqlalchemy\n"}, put: {src/app/adapter/web_api/q.py: null, src/app/domain/order/q.py: "import sqlalchemy as sqlalchemy\n"}, stop: [[CS-101, src/app/domain/order/q.py]]}

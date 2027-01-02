@@ -51,6 +51,7 @@ def test_変えたファイルだけを止める(item, tmp_path):
         assert sorted({(f["rule"], f["path"]) for f in got["stop"]}) == sorted(map(tuple, item.get("stop", []))), got
         assert code == item["code"], got
         assert set(item.get("seen", [])) <= set(got["count"])
+        assert got["waived"] == item.get("waived", got["waived"]) and item.get("say", "") in " ".join(got["notes"])
         commit(root)
     assert again
 
@@ -58,6 +59,7 @@ def test_変えたファイルだけを止める(item, tmp_path):
 @pytest.mark.parametrize("item", [pytest.param(i, id=f"{i['id']}-{i['title']}") for i in SPEC["layers"]["cases"]])
 def test_層の向き(item, tmp_path):
     data = yaml.safe_load(SPEC["layers"]["modules"])
+    data["items"] = item.get("more", []) + data["items"]
     for m in data["items"]:
         m["depends_on"] = item.get("modules", {}).get(m["id"], m["depends_on"])
     files = {MODULES: yaml.safe_dump(data, allow_unicode=True), **SPEC["layers"]["files"], **item.get("before", {})}
@@ -86,6 +88,94 @@ def test_CD_UT_121_道具が無いときは_見ていないと出す(touched, co
     (empty / "git").symlink_to(subprocess.run(["which", "git"], capture_output=True, text=True).stdout.strip())
     got_code, got = result(root, "--base", base, env={**os.environ, "PATH": str(empty)})
     assert got_code == code and any("Ruff" in x for x in got["unseen"])
+
+
+def test_CD_UT_137_層の順は_1_つに決まるときだけ返す():
+    """3 つと 4 つの層で、依存の有り無しを総当たりし、依存に合う並びを全部並べた答えと比べる。"""
+    import itertools
+    import coding_check
+    for n in (3, 4):
+        names = [f"L{i}" for i in range(n)]
+        pairs = list(itertools.permutations(range(n), 2))
+        orders = list(itertools.permutations(range(n)))
+        for bits in range(2 ** len(pairs)):
+            edges = [p for k, p in enumerate(pairs) if bits >> k & 1]
+            fit = [o for o in orders if all(o.index(a) < o.index(b) for a, b in edges)]
+            mods = [{"id": f"MD-0{i}", "name": f"m{i}", "layer": names[i], "depends_on": [f"MD-0{b}" for a, b in edges if a == i]} for i in range(n)]
+            assert coding_check.layer_order(mods)[0] == ([names[i] for i in fit[0]] if len(fit) == 1 else None), edges
+
+
+BROKEN = {"ruff==": '[{"filename": "a', "import-linter==": "Contracts: 1 ke", "@biomejs/biome@": '{"summary":{"changed":0'}      # 途中で切れた出力
+NAMES = {"ruff==": "Ruff", "import-linter==": "import-linter", "@biomejs/biome@": "Biome"}
+
+
+def fake(tmp_path, tool, code, out):
+    """tool だけが code と out を返す偽の道具を、PATH の先頭に置いた環境。ほかの道具は本物を動かす。"""
+    import shutil
+    top = tmp_path / "fake"
+    top.mkdir()
+    (top / "out").write_text(out, encoding="utf-8")
+    for name in ("uvx", "npx"):
+        f = top / name
+        f.write_text(f'#!/bin/sh\ncase "$*" in *"{tool}"*) cat "{top}/out"; exit {code};; esac\nexec "{shutil.which(name)}" "$@"\n', encoding="utf-8")
+        f.chmod(0o755)
+    return {**os.environ, "PATH": f"{top}{os.pathsep}{os.environ['PATH']}"}
+
+
+@pytest.mark.parametrize("how", ["1 で空", "2 で空", "0 で空", "途中で切れる"])
+@pytest.mark.parametrize("tool", sorted(BROKEN))
+def test_CD_UT_138_道具の答えが読めないときは_0件と読まない(tool, how, tmp_path):
+    data = yaml.safe_load(SPEC["layers"]["modules"])
+    root, base = built(tmp_path, {MODULES: yaml.safe_dump(data, allow_unicode=True), **SPEC["layers"]["files"]})
+    ugly = {"src/app/domain/order/rule.py": "X = ( 1 )\n", "src/web/shared/a.ts": "export const a=( 1 )\n"}
+    put(root, ugly)
+    env = fake(tmp_path, tool, *{"1 で空": (1, ""), "2 で空": (2, ""), "0 で空": (0, ""), "途中で切れる": (1, BROKEN[tool])}[how])
+    code, got = result(root, "--base", base, env=env)
+    assert any(NAMES[tool] in x for x in got["unseen"]), got
+    assert code == (2 if not got["stop"] else 1)
+    if tool != "import-linter==":
+        p = subprocess.run([sys.executable, str(ROOT / "tools/coding_std.py"), "--root", str(root), "format"], capture_output=True, text=True, env=env)
+        mine = "src/web/shared/a.ts" if "biome" in tool else "src/app/domain/order/rule.py"
+        assert p.returncode == 2 and NAMES[tool] in p.stderr and (root / mine).read_text(encoding="utf-8") == ugly[mine]
+
+
+@pytest.mark.parametrize("code,out", [(1, ""), (2, ""), (0, ""), (1, "[]")])
+def test_CD_UT_139_試験のファイルだけを変えたときも_道具の答えを疑う(code, out, tmp_path):
+    root, base = built(tmp_path)
+    put(root, {"tests/unit/test_a.py": "import datetime as dt\n\n\ndef test_UT_1_今日():\n    assert dt.date.today()\n"})
+    got_code, got = result(root, "--base", base, env=fake(tmp_path, "ruff==", code, out))
+    assert got_code == 2 and any("Ruff" in x for x in got["unseen"])
+
+
+def test_CD_UT_147_比べる元の木が読めなければ_変えた物が無いと読まない(tmp_path):
+    root, base = built(tmp_path)
+    put(root, {"src/app/new.py": "def f(x):\n    return x\n"})
+    commit(root)
+    tree = git(root, "rev-parse", f"{base}^{{tree}}")
+    f = root / ".git/objects" / tree[:2] / tree[2:]
+    f.rename(f.with_suffix(".away"))
+    p = run(root, "check", "--base", base)
+    assert p.returncode == 2 and base in p.stderr
+
+
+def test_CD_UT_148_作った物を全部消す変更は_作っていない案件と読まない(tmp_path):
+    import shutil
+    from test_coding_std import BOOK
+    root, base = built(tmp_path)
+    shutil.rmtree(root / OUT)
+    (root / BOOK).unlink()
+    put(root, {"src/app/new.py": "def f(x):\n    return x\n"})
+    for _ in range(2):
+        code, got = result(root, "--base", base)
+        assert code == 1 and got["made"] == "ずれ" and any("消" in x for x in got["drift"])
+        commit(root)
+
+
+def test_CD_UT_149_道具の知らない新しい版の_Python_でも検査する(tmp_path):
+    root, base = built(tmp_path, {"pyproject.toml": "[project]\nname = \"a\"\nrequires-python = \">=3.99\"\n"})
+    put(root, {"src/app/new.py": "def f(x):\n    return x\n"})
+    code, got = result(root, "--base", base)
+    assert code == 1 and {f["rule"] for f in got["stop"]} == {"CS-401"} and got["unseen"] == []
 
 
 def test_CD_UT_122_比べる元が読めなければ止まる(tmp_path):
@@ -159,6 +249,8 @@ def test_CD_UT_132_確定した試験の違反は_件数だけ(tmp_path):
     lock.write_text(json.dumps({"files": {"tests/unit/test_a.py": test_lock.digest(root / "tests/unit/test_a.py")}}), encoding="utf-8")
     code, got = result(root, "--base", base)
     assert code == 0 and got["stop"] == [] and got["count"]["CS-702"] == 1
+    assert [(f["rule"], f["path"]) for f in got["held"]] == [("CS-702", "tests/unit/test_a.py")]      # この変更で足した分は、件数と分けて見せる
+    assert result(root, "--base", commit(root))[1]["held"] == []
 
 
 def test_CD_UT_133_案件の設定があっても_この規約の設定で見て整える(tmp_path):

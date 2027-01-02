@@ -96,6 +96,37 @@ def test_技術の選び方(item, tmp_path):
     assert s.undecided is item.get("undecided", False)
     assert len(s.rules) == item["count"]
     assert sum(r.auto for r in s.rules) == item["auto"]
+    assert sum(r.auto and not r.human for r in s.rules) == item["only"]
+
+
+def test_CD_UT_067_道具だけと書く決まりは_表で決めた物だけ(tmp_path):
+    """発注元に渡す本で、道具が一部しか見ない決まりを「自動」と書かない。"""
+    s = std().load(project(tmp_path))
+    have = {"道具": [r.id for r in s.rules if r.auto and not r.human], "道具と人": [r.id for r in s.rules if r.auto and r.human], "人": [r.id for r in s.rules if not r.auto]}
+    assert have == SPEC["ways"]
+
+
+@pytest.mark.parametrize("stack", ["sample", "java_react", "two_python", "java_no_def"])
+def test_CD_UT_068_人も見る決まりは_点検表に見る所が載る(stack, tmp_path):
+    import openpyxl
+    root = project(tmp_path, stack)
+    assert run(root, "build").returncode == 0
+    s = std().load(root)
+    wb = openpyxl.load_workbook(root / BOOK)
+    table = {str(r[0].value)[:6]: str(r[2].value) for r in wb["8.確かめ方"].iter_rows(min_col=1, max_col=3) if re.match(r"CS-\d{3} ", str(r[0].value or ""))}
+    listed = {str(r[0].value): str(r[6].value) for r in wb["決まり一覧"].iter_rows(min_row=5, max_col=8) if r[0].value}
+    short = dict(re.findall(r"^- (CS-\d{3}) (\S+) ", (root / OUT / "rules.md").read_text(encoding="utf-8"), re.M))
+    languages = {t for t in s.techs if t in ("Python", "TypeScript")} | set(s.missing)
+    for r in s.rules:
+        assert (r.id in table) == (not r.auto or bool(r.human)), r.id
+        assert short[r.id] == (("止" if r.level == "必須" else "知") if r.auto else "") + ("見" if r.id in table else ""), r.id
+        if r.auto and r.human:
+            assert len(r.human) >= 8 and "\n" not in r.human and table[r.id] == r.human and "レビュー" in listed[r.id]
+        elif r.auto:
+            assert "レビュー" not in listed[r.id]
+        if r.tech == "共通" and r.auto:      # 道具の例の無い言語があれば、人が見る
+            seen = {tech for i, tech, e in s.src.examples(s.techs) if i == r.id and e.get("check")}
+            assert seen >= languages or all(x in r.human for x in languages - seen), (r.id, languages - seen)
 
 
 @pytest.mark.parametrize("stack", ["java", "go", "wide", "java_no_def", "empty"])
@@ -157,7 +188,7 @@ def test_CD_UT_014_本と短い決まりと検査の番号がいつも同じ(sta
     found = set()
     if (root / OUT / "ruff.toml").exists():
         import tomllib
-        found |= set(tomllib.loads((root / OUT / "ruff.toml").read_text(encoding="utf-8"))["lint"]["select"]) - {"RUF100"}
+        found |= set(tomllib.loads((root / OUT / "ruff.toml").read_text(encoding="utf-8"))["lint"]["select"])
     if (root / OUT / "biome.json").exists():
         b = json.loads((root / OUT / "biome.json").read_text(encoding="utf-8"))
         for part in [b, *b.get("overrides", [])]:
@@ -199,6 +230,10 @@ def test_CD_UT_017_本に社内の語と_空の例と_壊れた文が無い(tmp_
         short = (root / OUT / "rules.md").read_text(encoding="utf-8")
         assert not re.search(r"汎用版|(?<![A-Za-z])(AI|PR|Claude|Skill)(?![A-Za-z])", text + short)      # 道具の端末の表示にはある語
         examples = {x.rstrip("\n") for r in std().load(root).rules for x in (r.good, r.bad)}      # 例のプログラムの None は正しい字
+        left = text
+        for x in sorted(examples, key=len, reverse=True):      # 本の字の全部から、例だけを除いて見る
+            left = left.replace(x, "") if "None" in x else left
+        assert "None" not in left
         cells = [str(c.value) for ws in openpyxl.load_workbook(root / BOOK) for row in ws.iter_rows() for c in row if c.value is not None]
         assert not [c for c in cells if "None" in c and c not in examples]
 

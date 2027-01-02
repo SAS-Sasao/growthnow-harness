@@ -17,7 +17,6 @@ import json
 import os
 import pathlib
 import re
-import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ET
@@ -34,7 +33,7 @@ GROUP = "（組）"                              # 試験の行に出ない失�
 NOT_RUN = (126, 127)                          # 入口の中の道具が無い・動かせない、の終了コード（POSIX の殻）
 OLD = 2                                       # 秒。ファイルの時刻と時計の粗さの分
 ZONE = 15 * 3600                              # 秒。時差の書かれていない時刻は、どの時差でも前の物と言えるときだけ前の物とする
-TOOL = pathlib.Path(__file__).with_stem("environment")      # 道具と DB をそろえる物。YAML を読むので、ここには読み込まず、別の過程で走らせる
+TOOL = "@environment"                         # 道具と DB をそろえる物の、launch での名前。YAML を読むので、ここには読み込まず、別の過程で走らせる
 WAIT = 1200                                   # 秒。道具の導入・DB の起動・初めの戻しの合わせた上限
 TAIL = 1500                                   # 字。入口の出力の終わり
 TOOL_TAIL = 8000                              # 字。そろえる物の出力の終わり。渡さなかった環境変数の名前が、落ちた理由の後ろに 2,000 字を超えて並ぶ
@@ -172,41 +171,23 @@ def has_database(c) -> bool:
     return bool((c.data.get("env") or {}).get("services"))
 
 
-def _tool(root: pathlib.Path, c, args, limit: float, **more: str) -> tuple[int | None, str]:
-    """道具と DB をそろえる物を、別の過程で走らせる（出力を、終わりの守りの返事に混ぜない）。
+def environment_run(root: pathlib.Path, c, command: str, limit: float, past: bool = False, args=(), **more: str) -> tuple[int | None, str]:
+    """道具と DB をそろえる物の命令（prepare・reset・down）を、別の過程で打つ（出力を、終わりの守りの返事に混ぜない）。
 
-    入口ではないので、手元の環境変数を全部渡す。入口に渡す物は、その道具が選ぶ。"""
-    got = launch.run(root, c.data, sys.executable, args, values={**os.environ, **more}, seconds=limit)
+    入口ではないので、手元の環境変数が全部渡る。more は上書きの分。入口に渡す物は、その道具が選ぶ。"""
+    words = [command, "--root", str(root), "--component", c.id, *(["--past"] if past else []), *args]
+    got = launch.run(root, c.data, TOOL, words, values=more, seconds=limit)
     tail = got.out.strip()[-TOOL_TAIL:]
-    return got.code, tail if got.code is not None else f"{limit:g} 秒で終わらないか、走らせられない。{tail}"
-
-
-def environment_run(root: pathlib.Path, c, command: str, limit: float, past: bool = False, **more: str) -> tuple[int | None, str]:
-    """そろえる物の命令（prepare・down）を打つ。"""
-    return _tool(root, c, [str(TOOL), command, "--root", str(root), "--component", c.id, *(["--past"] if past else [])], limit, **more)
-
-
-# 戻した物だけが、今のつなぐ先を知っている。戻した同じ過程から、値をファイルで受け取る
-RESET = """import importlib.util, json, sys
-path, root, part, out, past = sys.argv[1:]
-spec = importlib.util.spec_from_file_location("gn_environment", path)
-tool = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(tool)
-try:
-    env = tool.Environment(root, [part], past=past == "past")
-    env.reset()
-except (tool.Failed, tool.CannotRun) as e:
-    sys.exit(str(e))
-with open(out, "w", encoding="utf-8") as f:
-    json.dump(env.values, f)
-"""
+    return got.code, tail if got.code is not None else f"{limit:g} 秒で終わらないか、走らせられない。{got.why}\n{tail}"
 
 
 def database(root: pathlib.Path, c, limit: float, past: bool = False) -> tuple[dict, str]:
-    """(接続の値, 戻せない理由)。自分が起こした DB だけを戻す（手元の設定の、開発用の DB を消さない）。"""
+    """(接続の値, 戻せない理由)。自分が起こした DB だけを戻す（手元の設定の、開発用の DB を消さない）。
+
+    戻した物だけが、今のつなぐ先を知っている。値は、自分だけが読めるフォルダのファイルで受け取る。"""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         out = pathlib.Path(tmp) / "values.json"
-        code, tail = _tool(root, c, ["-c", RESET, str(TOOL), str(root), c.id, str(out), "past" if past else "now"], limit)
+        code, tail = environment_run(root, c, "reset", limit, past, ["--values", str(out)])
         if code != 0:
             return {}, f"試験の前に DB を戻せない（db_reset。終了コード {'無し' if code is None else code}）: {tail}"
         return json.loads(out.read_text(encoding="utf-8")), ""

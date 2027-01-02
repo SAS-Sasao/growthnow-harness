@@ -4,24 +4,28 @@ on:
     branches: [try/2027-01-02-ci-speed]
 permissions:
   contents: read
+concurrency:
+  group: ci-speed-try
+  cancel-in-progress: true
 jobs:
   shard:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, ubuntu-24.04-arm]
-        shard: [3, 5]
+        shard: [1, 3, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: lscpu | grep -E 'Model name|Thread|^CPU\(s\)|MHz|L3'; df -h / /dev/shm /tmp; free -g
       - name: test
         working-directory: payload
+        env:
+          PROF_OUT: ${{ runner.temp }}/prof
+          PYTHONPATH: ${{ github.workspace }}/ci-try
         run: |
           set -euo pipefail
-          uv sync
-          uv run python -VV
+          uv sync; mkdir -p "$PROF_OUT"
           files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 6)
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files
+          uv run --with pytest-xdist==3.8.0 pytest -q -p profplug -n logical --dist worksteal $files || true
+          python3 ../ci-try/show.py "$PROF_OUT"

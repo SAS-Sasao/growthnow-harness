@@ -311,6 +311,21 @@ def test_この案件で無人の会話が生きている間は_どう打って�
             assert not ran and f"無人の作業が動いている（sleep、番号 {p.pid}）" in said and "別の複製" in said, said
 
 
+def test_無人の会話が残した処理で止まった時は_止め方と_別の複製の作り方を言う(places):
+    """会話が起こした常駐の処理は、会話の後も目印を持って残る。待っても終わらない。命令に書かれた鍵は出さない。"""
+    ready("普通")
+    env = {k: v for k, v in os.environ.items() if k not in (*H.MODES, "CLAUDE_PROJECT_DIR")} | {"GROWTHNOW_LOOP": "1"}
+    for command, head in ((["sleep", "300"], "`sleep 300`"), (["sh", "-c", "sleep 300; :", "--token", "himitsu"], "`sh -c "), (["sh", "-c", "sleep 300; : TOKEN=himitsu"], "`sh -c …`")):
+        p = subprocess.Popen(command, cwd=places["案件"], env=env, start_new_session=True)
+        try:
+            ran, said = went(places["案件"], "普通")
+        finally:
+            os.killpg(p.pid, 9)
+            p.wait()
+        assert not ran and head in said and f"`kill {p.pid}`" in said and "終わっているなら" in said and "himitsu" not in said, said
+        assert "`git clone`" in said and "worktree は同じ案件" in said, said
+
+
 @pytest.mark.parametrize("way", WAYS)
 def test_無人の会話が無い時と_別の案件の会話と_終わった後は_今までどおり(places, way):
     ready(way)

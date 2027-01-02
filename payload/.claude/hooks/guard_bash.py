@@ -12,8 +12,9 @@ import shlex
 from _fail_closed import deny_unsure, fail_closed, read_strict
 
 fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
-from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy, rel,
+from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, nobody, policy, rel,
                      root, test_locks, who)
+from _answer import ANSWER, PLACE, answer_reason, record_reason
 from _lead_bash import (BLOCKS, PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, find_names, find_starts, gh_reason, inside, main_git, move, moved,
                         moving as moves_place, parse_git, placed, plan_reason, redirect_targets, root_reason, run_targets, shell_args,
                         signal_reason, strip_comments, tool_outputs, unread_reason, unwrap)
@@ -689,6 +690,12 @@ if agent in deps["agents"] and agent in DEFINED and (own := g or definition(
 if agent in pol["test_config"] and (bad := [t for t in targets + sources
                                              if match(pathlib.PurePosixPath(t).name, pol["test_config"][agent])]):
     deny(f"{agent} は試験の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
+
+
+# 実装の範囲に答えるラベル loop:ok は、人だけが付ける（付けた人の確かめは workflow build-loop がする。ここは、うっかり打つのを止める層）
+placed_answer = ANSWER if any(match(t, [PLACE]) for t in targets + sources) else None
+if (reason := answer_reason(cmd) or record_reason(cmd) or placed_answer) and (agent in pol["agents"] or nobody(inp)):
+    deny(reason)
 
 
 # テストの確定の一覧は tools/test_lock.py だけが書く

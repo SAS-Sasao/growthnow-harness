@@ -68,7 +68,8 @@ class Tool:
 
 
 # 道具を足すときは、ここに 1 行足す。中で起こす入口は、その道具が launch で起こす時に照らす
-TOOLS = {"environment": Tool("tools/stacks/environment", ("check", "prepare", "reset", "down"), ("--root", "--component", "--values"), ("--past",))}
+TOOLS = {"environment": Tool("tools/stacks/environment", ("check", "prepare", "reset", "down"), ("--root", "--component", "--values"), ("--past",)),
+         "outside": Tool("tools/stacks/outside", ("keep",), ("--root",))}
 
 
 class CannotStart(Exception):
@@ -169,12 +170,27 @@ def inside(root, at) -> bool:
     return any(at.is_relative_to(os.path.realpath(x)) or (_case(x)[0] and _case(at)[0] == _case(x)[0]) for x in (root, HOME))
 
 
+def _head(pid: str) -> str:
+    """その処理の命令の、初めの 3 語まで。鍵や接続の値になり得る語から先は出さない。"""
+    try:
+        words = (PROC / pid / "cmdline").read_bytes().decode("utf-8", "replace").rstrip("\0").split("\0")
+    except OSError:                                                 # /proc の無い機械（Mac）
+        words = subprocess.run(["ps", "-o", "command=", "-p", pid], capture_output=True, text=True, errors="replace").stdout.split()
+    out = []
+    for w in words:
+        if len(out) == 3 or len(w) > 60 or "=" in w or "://" in w or not w.isprintable() or SECRET.search(w.upper()):
+            return " ".join([*out, "…"])
+        out.append(w)
+    return " ".join(out)
+
+
 def working(root) -> str | None:
     """この案件（root と、この道具のある案件）で、無人の作業が今動いていれば、その説明。呼んだ側の環境変数・親・端末は見ない。"""
     cases = {c: top for c, top in map(_case, (root, HOME)) if c}
     for pid, name, at in _sessions():
         if _case(at)[0] in cases:
-            return f"この案件で無人の作業が動いている（{name}、番号 {pid}）"
+            return (f"この案件で無人の作業が動いている（{name}、番号 {pid}）。処理の命令は `{_head(pid)}`。"
+                    f"会話がもう終わっているなら、残った処理なので、中身を確かめて、人が端末で `kill {pid}` を打つ")
     for common, top in cases.items():
         trees = {top, common.parent}
         for f in common.glob("worktrees/*/gitdir"):
@@ -245,7 +261,7 @@ def unapproved(root: pathlib.Path, path: str, past: bool = False) -> str | None:
         return None
     why = (f"script/gn/ が、main に入った物と違う（人の承認の前。{off}）。入口の変更は、定義の PR で先に入れる" if known else
            "main の記録が読めないので、承認された入口かを照らせない。`git fetch origin main` をしてから回す")
-    now = (f"{busy}。終わるのを待つか、別の複製で試すか、承認して main に入れる" if busy else
+    now = (f"{busy}。会話が続いているなら、終わるのを待つか、別の複製（`git clone` で作る。worktree は同じ案件と見る）で試すか、承認して main に入れる" if busy else
            "人がいるなら、端末か会話から打つ（切り離した処理と定時の処理は、人がいないと見る）。GitHub の job なら、`container:` を使わない job で回す")
     return f"入口（{path}）を起こさない。{why}。{now}"
 
@@ -257,9 +273,10 @@ def _named(part: dict, entry: str) -> tuple[str, str]:
 
 
 def start(root: pathlib.Path, part: dict, entry: str, args=(), *, values: dict[str, str] | None = None, stdout=None, stderr=None, hold: bool = False,
-          past: bool = False) -> subprocess.Popen:
+          past: bool = False, grace: float | None = None) -> subprocess.Popen:
     """入口か、TOOLS の道具を、自分の組で起こす。止めるのは呼んだ側で、stop を使う。hold は、起こした側が急に止められても部品を残さない見張りを付ける。
-    past は、人がいない間でも、main が前に指した版の入口を通す（写しの中で、確定した時の赤を見直す時だけ）。"""
+    past は、人がいない間でも、main が前に指した版の入口を通す（写しの中で、確定した時の赤を見直す時だけ）。
+    grace は、stop が止める合図を送ってから止め切るまでの秒（無ければ GRACE）。片付けに時間のかかる、常駐する入口で延ばす。"""
     path, what = _named(part, entry)
     args = [*map(str, args)]
     if entry.startswith("@"):
@@ -284,12 +301,13 @@ def start(root: pathlib.Path, part: dict, entry: str, args=(), *, values: dict[s
                     raise OSError(8, "1 行目の終わりが CRLF")
             command = [sys.executable, str(pathlib.Path(__file__).resolve()), "hold"]
         p = subprocess.Popen(command, cwd=root, env=env, start_new_session=True, stdin=subprocess.PIPE if hold else subprocess.DEVNULL, stdout=stdout, stderr=stderr)
+        p.grace = grace
     except OSError as e:
         raise CannotStart(f"{what}（{path}）を走らせられない: {e.strerror or e}。実行の印（git update-index --chmod=+x）と、1 行目の #! に書いた道具と、"
                           "行の終わりが CRLF でない事を見る") from None
     if hold:                                                        # 起こす物は、引数でなく管で渡す。管は開けたままにし、閉じたら見張りが止める
         with contextlib.suppress(BrokenPipeError):
-            p.stdin.write(json.dumps({"path": path, "args": args, "grace": GRACE, "past": past}).encode() + b"\n")
+            p.stdin.write(json.dumps({"path": path, "args": args, "grace": GRACE if grace is None else grace, "past": past}).encode() + b"\n")
             p.stdin.flush()
     return p
 
@@ -384,9 +402,9 @@ def stop(p: subprocess.Popen) -> None:
         with contextlib.suppress(OSError):
             p.stdin.close()
         with contextlib.suppress(subprocess.TimeoutExpired):
-            p.wait(GRACE * 3)
+            p.wait((p.grace or GRACE) + GRACE * 2)
     if p.poll() is None or _alive(p.pid):
-        end(p.pid, p.poll)
+        end(p.pid, p.poll, p.grace)
     p.wait()
 
 

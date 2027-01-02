@@ -252,6 +252,18 @@ def test_下書きは_名前から決まる段にだけ_決まった値を入れ
     assert got == {"結合テスト": ["内部結合テスト", "外部結合テスト"], "結合試験": [], "総合テスト": ["総合テスト"]}
 
 
+@pytest.mark.parametrize("name", ["=1+1", "架空の案件 taro@example.com"])
+def test_共通の道具が書く表紙の値も_保存の前に見直す(tmp_path, name):
+    """表紙・目次・出典は共通の道具が書くので、成績書のセルに書く口を通らない。"""
+    root = TE.project(tmp_path)
+    TE.run_dir(root, "order", TE.good_records())
+    _write(root, "project.yaml", {"project": {"name": name}})
+    for made in EB.build_it(root, root / "b", today="2028-02-16"):
+        cells = [c for ws in load_workbook(made) for row in ws.iter_rows() for c in row if c.value is not None]
+        assert any(str(c.value).startswith(name[:4]) for c in cells)   # 案件の名前は表紙に出ている
+        assert not [c.coordinate for c in cells if c.data_type == "f" or "taro@" in str(c.value)]
+
+
 # ---------------------------------------------------------------- 落ちた時の文だけで抜けられる
 def _follow(root: pathlib.Path, rounds: int = 6) -> list[str]:
     """誤りの文に書いてある「次に打つ物」だけを、上から 1 つずつ行う。進まなくなったら、最後の手（未判定に戻す）を行う。"""

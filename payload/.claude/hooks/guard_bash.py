@@ -693,7 +693,7 @@ if agent in pol["test_config"] and (bad := [t for t in targets + sources
 
 
 # 実装の範囲に答えるラベル loop:ok は、人だけが付ける（付けた人の確かめは workflow build-loop がする。ここは、うっかり打つのを止める層）
-placed_answer = ANSWER if any(match(t, [PLACE]) for t in targets + move_sources(cmd)) else None
+placed_answer = ANSWER if any(match(t, [PLACE]) for t in targets + sources) else None
 if (reason := answer_reason(cmd) or record_reason(cmd) or placed_answer) and (agent in pol["agents"] or nobody(inp)):
     deny(reason)
 

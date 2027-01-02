@@ -471,3 +471,13 @@ def test_W6_同じフェーズ_同じ業務に人の行と作った行があれ�
     assert any("作業範囲「マスタの管理」" in m for m in w6)   # 「マスタ」の頭に当たる
     assert not any("移行" in m for m in w6)                  # 作った行の無い業務は出さない
     assert not any("共通" in m for m in w6)                  # 「共通」は業務でないので比べない
+
+
+def test_W6_移行のリハーサルの行は_リハーサルを書いた人の行とだけ比べる():
+    """リハーサルの回は移行の仕事の一部。人が書いた移行の計画・本番の移行・突き合わせは、別の作業なので二重と言わない。"""
+    rows = "".join(f'    - {{phase: "10", area: 共通, scope: 移行, task: {t}, deliverable: 記録, start: 2027-07-05, end: 2027-10-29{k}}}\n' for t, k in (
+        ("移行の計画", ""), ("本番の移行", ""), ("移したデータの突き合わせ", ""), ("移行のリハーサルの実施", ""),
+        ("移行のリハーサル", ', from: 目録, key: "mig:R1"')))
+    plan = yaml.safe_load('schedule:\n  - {wbs: "10", label: 移行, start: 2027-07-05, end: 2027-10-29}\nwbs:\n  items:\n' + rows)
+    w6 = [m for lv, code, m in D.check(plan) if code == "W6"]
+    assert len(w6) == 1 and "移行のリハーサルの実施" in w6[0], w6

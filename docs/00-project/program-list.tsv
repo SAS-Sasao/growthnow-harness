@@ -1,4 +1,8 @@
 区分	パス	業務機能	モジュール	種類	規模に数える	実コード	全部の行	単体	シナリオ	画面
 プログラム	apps/locker/package-lock.json	common		データ	数えない	45	45			
 プログラム	apps/locker/package.json	common		データ	数えない	9	9			
+プログラム	apps/locker/src/fee.ts	fee	fee	プログラム	数える	8	11			
+プログラム	apps/locker/src/main.ts	common	main	プログラム	数える	28	35			
 プログラム	apps/locker/tsconfig.json	common		データ	数えない	12	12			
+試験	apps/locker/test/fee.test.ts	fee						3		
+試験	tests/steps/fee/test_fee.py	common							2	

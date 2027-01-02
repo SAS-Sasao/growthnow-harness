@@ -394,3 +394,41 @@ def test_外部結合のテスト_tests_external_だけのコミットは赤の�
            "def test_30_分でログアウト():\n    pass\n")
     commit(repo, "test: 外部結合のシナリオを結び付ける", {"tests/external/access/test_access_partner.py": ext})
     assert "DL4" not in codes(LC.check(repo, "main"))
+
+
+def test_手元の_1_段の関数で結び付けたシナリオも読む(tmp_path):
+    """画面の試験は、印を付けるために scenario を呼ぶだけの関数を手元に置く。読めないと、結び付いた物を全部「結び付いていない」と出す。"""
+    (tmp_path / "tests/e2e").mkdir(parents=True)
+    (tmp_path / "tests/e2e/test_a.py").write_text('''from pytest_bdd import scenario
+F = "a.feature"
+
+
+def bind(name):
+    return pytest.mark.e2e(scenario(F, name))
+
+
+def bind_in(feature, name=None):
+    wrapped = scenario(feature, name)
+    return wrapped
+
+
+def check(name):
+    return name
+
+
+@bind("受注を登録する")
+def test_x():
+    pass
+
+
+test_y = bind_in("b.feature", name="取り消す")
+check("呼ぶだけの別の関数")
+table.bind("同じ名前の別の物の持ち物")
+
+
+@scenario(F, "直接")
+def test_z():
+    pass
+''', encoding="utf-8")
+    pairs, places = LC.bindings(tmp_path)
+    assert pairs == {("a.feature", "受注を登録する"), ("b.feature", "取り消す"), ("a.feature", "直接")} and places == []

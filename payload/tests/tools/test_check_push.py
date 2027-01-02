@@ -149,3 +149,20 @@ def test_設定に_hook_を載せている():
     cfg = json.loads((ROOT / ".claude/settings.json").read_text(encoding="utf-8"))
     commands = [h["command"] for g in cfg["hooks"]["PreToolUse"] if g["matcher"] == "Bash" for h in g["hooks"]]
     assert any("check_push.py" in c for c in commands)
+
+
+def test_今の枝を聞く書き方は_HEAD_と読み_ほかの読めない形は知らせて通す(repo, tmp_path):  # noqa: F811
+    """送る枝を $(git branch --show-current) で書くのは、よくある形。知らせて通すと、送る前に止める意味が無い。"""
+    project(repo)
+    mixed(repo)
+    forms = ["git push origin $(git branch --show-current)", 'git push origin "$(git branch --show-current)"',
+             'git push -u origin "$(git rev-parse --abbrev-ref HEAD)"', "git push origin $(git symbolic-ref --short HEAD)",
+             "git push origin HEAD:$(git branch --show-current)", "git push origin $( git branch --show-current ):refs/heads/x",
+             'git push origin "`git branch --show-current`"']
+    assert [c for c in forms if push(repo, c).returncode != 2] == []
+    other = beside(repo, tmp_path)
+    # 聞く場所と送る場所が違う（git -C）・別の中身を聞く形は、枝が分からないので通す
+    for command in (f"git -C {other} push origin $(git branch --show-current)", "git push origin $(git describe --tags)",
+                    'git push origin "$(git branch --show-current | tr a b)"'):
+        p = push(repo, command)
+        assert p.returncode == 0 and "見分けられない" in p.stderr, (command, p.returncode, p.stderr)

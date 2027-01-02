@@ -516,6 +516,11 @@ def evidence_blanks(catalog: dict, tmp: pathlib.Path, out: pathlib.Path) -> dict
     return made
 
 
+def strip_marks(path: pathlib.Path) -> None:
+    """空の見本は公開する物なので、公的な様式が持つ元の機関の機密ラベルの印と、印刷の足の「Confidential」を持ち込まない。"""
+    R.render_forms.strip_parts(path, (*R.render_forms.LABELS_IN_FILE, (rb"&amp;LConfidential(?=&amp;|<)", "xl/worksheets/")))
+
+
 def build(root: pathlib.Path, out: pathlib.Path) -> dict:
     """雛形の一式を out に作る。返すのは {"documents": [(目録の文書, [ファイル], 原本から作れたか)], "errors": [...]}。"""
     catalog = R.render_forms.load_catalog(root)[0]
@@ -526,6 +531,8 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
         with patched():
             res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
         ev_made = evidence_blanks(catalog, tmp, out)
+    for x in [p for p in out.rglob("*") if p.suffix in (".docx", ".xlsx")]:
+        strip_marks(x)
     for x in out.rglob(DP.REVIEW):   # 成果物ごとのレビュー指摘表の雛形は置かない（DOC-P15 の 1 冊だけを置く）
         shutil.rmtree(x)
     (out / R.TRACE).unlink(missing_ok=True)

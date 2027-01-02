@@ -17,6 +17,7 @@ import re
 import shutil
 import signal
 import subprocess
+import sys
 import time
 
 import pytest
@@ -385,14 +386,18 @@ def running(pid: int) -> bool:
         return False
 
 
-def left_after(tmp_path, seconds: float = 5) -> list[int]:
-    """seconds 待っても残っている処理。確かめた後に止める。"""
+def left_after(tmp_path, seconds: float = 15) -> list[int]:
+    """seconds 待っても残っている処理。確かめた後に止める。止めようとして相手がもういない物は、残っていなかったと数える。"""
     pids, end = [int(x) for x in (tmp_path / "pids").read_text().split()], time.monotonic() + seconds
     while time.monotonic() < end and any(map(running, pids)):
         time.sleep(0.05)
-    left = [p for p in pids if running(p)]
-    for p in left:
-        os.kill(p, signal.SIGKILL)
+    left = []
+    for p in [p for p in pids if running(p)]:
+        try:
+            os.kill(p, signal.SIGKILL)
+        except ProcessLookupError:   # 混んだ機械では、待ち時間を超えた片付けがここで終わる
+            continue
+        left.append(p)
     return left
 
 
@@ -699,3 +704,23 @@ def test_汎用版を直す担当の定義は_harness_dev_を前もって読む(
         assert sk.is_file(), name
         # 前もって読ませる Skill は、モデルが呼べない設定（disable-model-invocation）にしない
         assert not front(sk).get("disable-model-invocation"), name
+
+
+@pytest.mark.skipif(not pathlib.Path("/proc/self/stat").exists(), reason="残った処理を /proc で数える")
+def test_残りの数えは_止める瞬間に自分で終わった処理を数えない(tmp_path, monkeypatch):
+    """混んだ機械では片付けが待ち時間を超え、止めようとした瞬間に終わることがある。残っていなかったと数える。"""
+    (tmp_path / "pids").write_text("999999\n", encoding="utf-8")
+    monkeypatch.setattr(sys.modules[__name__], "running", lambda p: True)
+
+    def gone(pid, sig):
+        raise ProcessLookupError(pid)
+    monkeypatch.setattr(os, "kill", gone)
+    assert left_after(tmp_path, seconds=0.1) == []
+
+
+@pytest.mark.skipif(not pathlib.Path("/proc/self/stat").exists(), reason="残った処理を /proc で数える")
+def test_残りの数えは_本当に残る処理を返して止める(tmp_path):
+    p = subprocess.Popen(["sleep", "60"])
+    (tmp_path / "pids").write_text(f"{p.pid}\n", encoding="utf-8")
+    assert left_after(tmp_path, seconds=0.2) == [p.pid]
+    assert p.wait(timeout=10) == -signal.SIGKILL

@@ -3594,7 +3594,7 @@ def kept_lines(root: pathlib.Path, out: pathlib.Path, kept: list[str]) -> list[s
     if out.resolve() == (root / OUT).resolve():
         names += [(d / x).relative_to(root).as_posix() for d in old_outs(root) for x in split_others(root, d, ())[1]]
     return MF.listing(f"警告: {MF.KEPT_HEAD}", names,
-                      f"（要らなければ人が消す。Pages に出さない物は、名前が _ で始まるフォルダに置く。生成物を手で直した物は {OUT}/{DP.INCOMING}/ に置いて取り込む）")
+                      f"（要らなければ人が消す。道具が作った物の一覧がある案件では、ここに挙げた物は Pages に出ない。生成物を手で直した物は {OUT}/{DP.INCOMING}/ に置いて取り込む）")
 
 
 def left_lines(out: pathlib.Path, catalog: dict, told) -> list[str]:

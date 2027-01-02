@@ -307,3 +307,45 @@ def test_プロジェクト計画書テンプレートの_7_4_開発計画は_�
         assert "未記入" not in text[i + 1] and word in body, (head, body[:200])
     props = doc.core_properties
     assert "ハーネス" not in texts(path) + props.author + props.last_modified_by + (props.comments or "")
+
+
+def _label_parts(path: pathlib.Path) -> list[str]:
+    """Office のファイルに埋まった、元の機関の機密ラベルの印。"""
+    import zipfile
+    with zipfile.ZipFile(path) as z:
+        return [n for n in z.namelist()
+                if n == "docMetadata/LabelInfo.xml" or n.endswith((".xml", ".rels")) and (b"MSIP_Label" in z.read(n) or b"LabelInfo" in z.read(n))]
+
+
+def test_公的な様式の成果物は_元の機関の機密ラベルを持たず_足の_Confidential_は残す(tmp_path):
+    """埋まったラベルは様式を配る機関の組織のもので、案件の成果物に付けたままにすると、その機関の区分として扱われる。"""
+    import import_base
+    root = make(tmp_path)
+    assert render.render(root, root / "out", today="2026-12-19")["warnings"] == []
+    made = sorted(p for p in (root / "out").rglob("*") if p.suffix in (".docx", ".xlsx"))
+    assert {p.name.split("_")[0] for p in made} >= {"DOC-R00-DS", "DOC-P12-DS", "DOC-P13-DS"}
+    assert {p.name: _label_parts(p) for p in made if _label_parts(p)} == {}
+    for did in ("DOC-P12-DS", "DOC-P13-DS"):
+        ws = load_workbook(one(root / "out", did, "xlsx")).worksheets[0]
+        assert ws.oddFooter.left.text == "Confidential", did
+    assert import_base.read_stamp(one(root / "out", "DOC-R00-DS", "docx"))   # 作った時の指紋は残る
+
+
+def test_案件が置いた自前の様式の機密ラベルは_そのまま残す(tmp_path):
+    """docs/templates/ の様式は案件（や発注元）の物なので、付いているラベルは変えない。"""
+    import zipfile
+    root = make(tmp_path)
+    custom_forms(root)
+    tpl = next(p for p in sorted((root / "docs/templates").rglob("*.docx")))
+    with zipfile.ZipFile(tpl) as z:
+        items = {i.filename: z.read(i.filename) for i in z.infolist()}
+    items["docMetadata/LabelInfo.xml"] = b'<?xml version="1.0"?><clbl:labelList xmlns:clbl="http://schemas.microsoft.com/office/2020/mipLabelMetadata"/>'
+    items["_rels/.rels"] = items["_rels/.rels"].replace(b"</Relationships>", (
+        b'<Relationship Id="rId97" Type="http://schemas.microsoft.com/office/2020/02/relationships/classificationlabels" '
+        b'Target="docMetadata/LabelInfo.xml"/></Relationships>'))
+    with zipfile.ZipFile(tpl, "w") as z:
+        for name, data in items.items():
+            z.writestr(name, data)
+    render.render(root, root / "out", today="2026-12-19")
+    with zipfile.ZipFile(one(root / "out", "DOC-R03-C1", "docx")) as z:
+        assert "docMetadata/LabelInfo.xml" in z.namelist()

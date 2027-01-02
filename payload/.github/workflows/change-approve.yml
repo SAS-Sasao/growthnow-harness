@@ -73,7 +73,7 @@ jobs:
           git add docs/00-project/changes.yaml
           if [ -d deliverables ]; then      # 台帳の Excel と目次も作り直す（作り直さないと、この依頼の検査が止まる）
             uv run python tools/render.py
-            git add deliverables
+            git add deliverables .harness/made-files.txt
           fi
           git commit -m "docs: $CR の${VERDICT}を記録する（$SIDE）"
           git push origin "$branch"

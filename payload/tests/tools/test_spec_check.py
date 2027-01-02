@@ -680,3 +680,23 @@ def test_表の中身の縦棒は表を壊さない(tmp_path, capsys, monkeypatc
     assert spec_check.main() == 1
     row = next(line for line in capsys.readouterr().out.splitlines() if "| Y5 |" in line)
     assert "A\\|B, C" in row and "｜" not in row
+
+
+def test_単体テストのケースに題も出どころも無ければ知らせる(tmp_path):
+    """単体テスト仕様書の「ケース」の欄は name か from から作る。どちらも無いと「—」になり、何を確かめるかを入力と期待から読み取ることになる。
+    原本は機能ごとに分かれて数十本になるので、案件で 1 行にまとめる（1 本ずつ出すと、ほかの知らせが埋もれる）。"""
+    files = dict(OK_REQ)
+    files["specs/unit/main/a.yaml"] = "items:\n  - {id: UT-001, aspect: 排他の衝突, expected: b}\n  - {id: UT-002, name: 版が古い, expected: b}\n"
+    files["specs/unit/main/b.yaml"] = ("items:\n  - {id: UT-003, aspect: 排他の衝突, expected: b}\n"
+                                       "  - {id: UT-004, from: 'RL-01#R1', expected: b}\n")   # 出どころがあれば、欄はそこから作る
+    found = [i for i in spec_check.run(make(tmp_path, files), None, False).items if i["code"] == "U7"]
+    assert [i["level"] for i in found] == ["warn"] and found[0]["where"] == "specs/unit/"
+    assert "2 件（2 本の原本）" in found[0]["msg"] and "UT-001" in found[0]["msg"] and "UT-002" not in found[0]["msg"] and "UT-004" not in found[0]["msg"]
+
+
+def test_単体テストのケースの_name_の欄を_書き方と空の原本で案内する():
+    root = pathlib.Path(__file__).resolve().parents[2]
+    text = (root / ".claude/skills/design-docs/references/schemas.md").read_text(encoding="utf-8")
+    section = text.split("## specs/unit/{業務}/*.yaml（単体テスト仕様）")[1].split("\n## ")[0]
+    assert "\n    name: " in section
+    assert "\n  name: " in (root / "templates/blank/原本/specs/unit/main/units.yaml").read_text(encoding="utf-8")

@@ -246,6 +246,67 @@ def test_出す文に_一覧と問いと4つの答えがある(case):
     assert "おすすめのとおり" not in BS.to_text(plan(case, "在庫"))         # 足すおすすめが無ければ、その答えを出さない
 
 
+# ---------------------------------------------------------------- 削除した機能・業務機能（番号は使い回さないので、行は残る）
+def bury(root, rel, **gone):
+    """{番号: 置き換え先} の行を、削除にする。"""
+    doc = yaml.safe_load((root / rel).read_text(encoding="utf-8"))
+    for x in doc["items"]:
+        if (to := gone.get(x["id"].replace("-", "_"), False)) is not False:
+            x |= {"status": "削除", **({"replaced_by": to} if to else {})}
+    put(root, rel, doc)
+
+
+FUNCTIONS_YAML = "docs/02-design/01-functions/functions.yaml"
+
+
+def test_削除した機能は_作る一覧に入れず_残ったタグのシナリオを名前で出す(case):
+    put(case, "specs/features/sales/edi.feature", feature("edi", [("取り込む", "FN-006"), ("取込から登録する", "FN-001 FN-006")]))
+    put(case, "specs/features/sales/order.feature", feature("order", [*FEATURES["order"], ("取込の続き", "FN-006")]))
+    git(case, "add", "-A")
+    git(case, "commit", "-q", "-m", "spec")
+    freeze(case, 2)
+    bury(case, FUNCTIONS_YAML, FN_006="FN-001")
+    for words in (["受注"], ["FN-001"], ["sales/order"]):
+        p = plan(case, *words)
+        text = BS.listing(p)
+        every = {n for rows in p.scenarios.values() for n in rows}
+        assert not {"FN-006"} & {*ids(p.make), *ids(p.ask), *ids(p.needs)} and not {"取り込む", "取込の続き"} & every, words       # 削除した機能だけの物は作らない
+        line = next(x for x in text.split("\n") if x.startswith("削除した機能のタグが残っているシナリオ"))
+        assert "取込の続き" in line and "FN-006。今は FN-001" in line and "EDI 注文取込" not in text, words
+    assert "取込から登録する" in {n for rows in plan(case, "受注").scenarios.values() for n in rows}                           # 生きている機能のタグもある物は作る
+    assert "取り込む" in BS.listing(plan(case, "受注")) and "削除した機能" not in BS.listing(plan(case, "在庫"))
+
+
+@pytest.mark.parametrize("gone, word, say", [
+    ({"FN_006": "FN-001"}, "FN-006", "FN-006 は削除した機能（今は FN-001）"), ({"FN_006": "FN-001"}, "EDI 注文取込", "FN-006 は削除した機能（今は FN-001）"),
+    ({"FN_006": "FN-009", "FN_009": "FN-001"}, "fn-006", "FN-006 は削除した機能（今は FN-001）"),          # 置き換えの置き換え
+    ({"FN_006": ["FN-001", "FN-002"]}, "FN-006", "今は FN-001・FN-002"), ({"FN_006": None}, "FN-006", "FN-006 は削除した機能（置き換え先は書かれていない）"),
+    ({"FN_006": "FN-009", "FN_009": "FN-006"}, "FN-006", "FN-006 は削除した機能"),                         # 輪になっていても止まる
+])
+def test_削除した機能を呼ぶと_今の番号を出して止める(case, gone, word, say):
+    bury(case, FUNCTIONS_YAML, **gone)
+    for kw in ({"add": [word]}, {"drop": [word]}):
+        with pytest.raises(BS.ScopeError, match=re.escape(say)):
+            plan(case, "受注", **kw)
+    with pytest.raises(BS.ScopeError, match=re.escape(say)):
+        plan(case, word)
+    got = gate(case, "loop:run", body(units=word))
+    assert got["go"] is False and "削除した機能" in got["comment"] and "設計で書いて" not in got["comment"]
+
+
+def test_削除した業務機能は_選べる名前に出さず_呼ばれたら止める(case):
+    bury(case, MODULES_YAML, MD_03="MD-01")
+    for word in ("請求", "MD-03"):
+        with pytest.raises(BS.ScopeError, match=re.escape("MD-03 は削除した業務機能（今は MD-01）")):
+            plan(case, word)
+    with pytest.raises(BS.ScopeError) as e:
+        plan(case, "経理")
+    assert "受注・在庫・利用者と権限" in str(e.value) and "請求" not in str(e.value)
+    put(case, MODULES_YAML, {"items": [*yaml.safe_load((case / MODULES_YAML).read_text(encoding="utf-8"))["items"],
+                                       {"id": "MD-09", "name": "billing2", "label": "請求", "layer": "domain", "fn": ["FN-004"]}]})
+    assert ids(plan(case, "請求").make) == ["FN-004"]                       # 同じ名前の今の物があれば、そちら
+
+
 # ---------------------------------------------------------------- 設計が欠けている案件
 LACKS = {
     "モジュールの表が無い": lambda r: (r / MODULES_YAML).unlink(),
@@ -501,6 +562,45 @@ def test_範囲も_Issue_の番号も書いたら_指示の文は_Issue_から�
     monkeypatch.setattr(BS.gh_rest, "api", dead)
     assert BS.main([*root, "show", "12", "受注"]) == 1                           # 読めない指示を、無い物として進めない
     assert "番号を外" in capsys.readouterr().err
+
+
+def show(case, capsys, *words):
+    assert BS.main(["--root", str(case), "show", *words, "--json"]) == 0
+    got = json.loads(capsys.readouterr().out)
+    assert BS.main(["--root", str(case), "show", *words]) == 0
+    return got, capsys.readouterr().out
+
+
+def test_番号と業務を両方書いても_Issue_の足す外す入口を使う(case, capsys, monkeypatch):
+    issue = {"body": body("受注", mode="改訂", add="FN-009", drop="FN-006")}
+    monkeypatch.setattr(BS.gh_rest, "api", lambda *a, **k: issue)
+    got, text = show(case, capsys, "12", "受注")
+    assert [r["id"] for r in got["make"]] == ["FN-001", "FN-002", "FN-009"] and got["mode"] == "改訂" and "引数の「" not in text
+    assert got["seen"] == show(case, capsys, "12")[0]["seen"]                     # 番号だけで呼んだ時と同じ
+    assert BS.main(["--root", str(case), "record", "12", "受注", "--run", RUN, "--by", "hanako", "--seen", got["seen"]]) == 0
+
+
+@pytest.mark.parametrize("words, say, make, mode, deploy", [
+    (["12", "在庫"], "範囲は、引数の「在庫」を使う（Issue の「受注」は使わない）", ["FN-003"], "初回", "local"),
+    (["12", "受注", "--mode", "改訂"], "入口は、引数の「改訂」を使う（Issue の「初回」は使わない）", ["FN-001", "FN-002"], "改訂", "local"),
+    (["12", "--deploy", "poc"], "デプロイ先は、引数の「poc」を使う（Issue の「local」は使わない）", ["FN-001", "FN-002"], "初回", "poc"),
+    (["12", "受注", "--add", "FN-006"], "引数で足す「FN-006」を使う（Issue の外す機能は使わない）", ["FN-001", "FN-002", "FN-006"], "初回", "local"),
+])
+def test_引数と_Issue_が食い違えば_どちらを使ったかを出す(case, capsys, monkeypatch, words, say, make, mode, deploy):
+    monkeypatch.setattr(BS.gh_rest, "api", lambda *a, **k: {"body": body("受注", drop="FN-006")})
+    got, text = show(case, capsys, *words)
+    assert say in text and ([r["id"] for r in got["make"]], got["mode"], got["deploy"]) == (make, mode, deploy)
+    flags = [w for w in words if w != "12"]
+    assert BS.main(["--root", str(case), "record", "12", *flags, "--run", RUN, "--by", "hanako", "--seen", got["seen"]]) == 0
+    capsys.readouterr()
+    assert BS.main(["--root", str(case), "todo", "--run", RUN]) == 0
+    assert say in capsys.readouterr().out                                         # 作る側も、指示の文と範囲の食い違いが分かる
+
+
+def test_引数で外す物は_Issue_の足す機能より強い(case, capsys, monkeypatch):
+    monkeypatch.setattr(BS.gh_rest, "api", lambda *a, **k: {"body": body("受注", add="FN-009、在庫照会")})
+    got, text = show(case, capsys, "12", "--drop", "受注一覧")
+    assert [r["id"] for r in got["make"]] == ["FN-001", "FN-002", "FN-003", "FN-006"] and "引数で外す「受注一覧」を使う（Issue の足す機能は使わない）" in text
 
 
 @pytest.mark.parametrize("inner", ["\n", "# 人の注記\n", "\n\n# 注記\n\n"])

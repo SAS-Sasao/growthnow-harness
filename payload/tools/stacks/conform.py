@@ -128,7 +128,7 @@ def last(text: str, size: int) -> str:
     """道具の出力の終わり。渡さなかった環境変数の名前は長く並んで理由を押し出すので、外して最後に言う。"""
     lines = text.splitlines()
     told = [x for x in lines if not x.startswith(launch.LEFT)]
-    return "\n".join(told)[-size:] + ("" if len(told) == len(lines) else "（入口に渡さなかった環境変数がある。名前は parts.py で同じ入口を打つと出る）")
+    return "\n".join(told)[-size:] + ("" if len(told) == len(lines) else "（入口に渡さなかった環境変数がある。名前は、tools/stacks/parts で同じ入口を打つと出る）")
 
 
 # ---------------------------------------------------------------- 例

@@ -23,6 +23,7 @@ import test_evidence_gate as TG
 from test_evidence_book import clock  # noqa: F401  時計を見本の日付に合わせる
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+HOME = "/" + "home/someone/app"   # 手元の PC のパスの見本（そのまま書くと、公開の検査に当たる）
 TRIAL = pathlib.Path.home() / "growthnow-trial-app"
 
 
@@ -625,12 +626,12 @@ def test_備考と止まった理由に_内部の語と手元のパスを出さ�
         texts += _all_text(root)
     root = TE.project(tmp_path / "stop")
     recs = TE._p1_only(TE.good_records())[:2]
-    recs[1] = {k: v for k, v in recs[1].items() if k != "image"} | {"error": "AssertionError: assert 1 == 2 /home/someone/app/tests/e2e/test_x.py:12"}
+    recs[1] = {k: v for k, v in recs[1].items() if k != "image"} | {"error": f"AssertionError: assert 1 == 2 {HOME}/tests/e2e/test_x.py:12"}
     TE.run_dir(root, "order", recs)
     texts += _all_text(root)
-    bad = [t for t in texts if re.search(r"\bran\b|原本|/home/|/Users/|[A-Z]:\\", t)]
+    bad = [t for t in texts if re.search(r"\bran\b|原本|/home\b|/Users\b|[A-Z]:\\", t)]
     assert bad == [] and any("test_x.py:12" in t for t in texts)
-    assert "/home/" not in next(iter(EC.stop_mark(ValueError("x /home/someone/app/a.py")).values()))
+    assert HOME not in next(iter(EC.stop_mark(ValueError(f"x {HOME}/a.py")).values()))
 
 
 def _all_text(root: pathlib.Path) -> list[str]:

@@ -1,0 +1,149 @@
+"""プログラム一覧の本（Excel）の試験。作った本を読み直し、本数がソース・一覧・シートの合計で同じこと、同じソースから同じ物ができることを見る。"""
+from __future__ import annotations
+
+import pathlib
+import re
+import subprocess
+import sys
+import warnings
+
+import customer_words
+import doc_layout
+import doc_map
+import openpyxl
+import program_list
+import program_scan
+import pytest
+import xlsx_figures
+import yaml
+from test_program_list import MAP, SPEC, project, put, tool
+
+pytestmark = pytest.mark.skipif(not doc_map._font_file("BIZ UDPGothic"), reason="和文の字体が無い")
+NAMES = {"短い": "f{}", "200 字": "n" * 190 + "{}", "日本語と空白": "受注 の 部品 {}", "同じ名前": "{}/same"}
+FIXED = ("読み方", "サマリ", "関連図", "関連の表", "設計とのずれ", "関連の表（ファイル）", "改版履歴")
+
+
+def load(path: pathlib.Path):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return openpyxl.load_workbook(path)
+
+
+def many(tmp_path, count: int, name: str) -> pathlib.Path:
+    """同じ形のソースを count 本持つ案件。10 本に 1 本は前のファイルを呼ぶ。"""
+    root = project(tmp_path)
+    put(root, {rel: None for rel in SPEC["base"]["files"] if rel.startswith("src/")})
+    put(root, {f"src/app/domain/g{i % 9}/{name.format(i)}.py": f'"""部品 {i}。"""\nX = {i}\n' + ("from g0.f0 import X as Y\n" if i % 10 == 1 and name == "f{}" else "") for i in range(count)})
+    return root
+
+
+def shown(wb, m: dict) -> dict[str, list[tuple]]:
+    """業務機能のシート → 表の行。"""
+    out = {}
+    for a in m["areas"]:
+        ws = wb[a["name"]]
+        top = next(r for r in range(1, 9) if ws.cell(r, 1).value == "No.")
+        out[a["id"]] = [tuple(c.value for c in row) for row in ws.iter_rows(min_row=top + 1, max_col=11) if row[0].value]
+    return out
+
+
+@pytest.mark.parametrize("name", NAMES)
+@pytest.mark.parametrize("count", [0, 1, 40])
+def test_本の本数は_ソースと一覧とシートの合計で同じ(tmp_path, count, name):
+    root = many(tmp_path, count, NAMES[name])
+    assert tool(root, "write")[0] == 0
+    code, out = tool(root, "book")
+    assert code == 0, out
+    m = program_scan.measure(root)
+    wb = load(root / program_list.BOOK)
+    rows = shown(wb, m)
+    assert sum(len(x) for x in rows.values()) == len(m["rows"]) == len((root / program_list.TABLE).read_text(encoding="utf-8").splitlines()) - 1 - len(m["tests"])
+    counted = [r for r in m["rows"] if r["counted"]]
+    total = next(row for row in wb["サマリ"].iter_rows(values_only=True) if row[0] == "合計")
+    assert total[2:4] == (len(counted), sum(r["code"] for r in counted))
+    assert len(wb.sheetnames) == len(set(x.lower() for x in wb.sheetnames)) and all(len(x) <= 31 for x in wb.sheetnames)
+    assert all((d.height or 0) <= 409 for ws in wb for d in ws.row_dimensions.values())
+    assert tool(root, "check", "--book")[0] == 0
+
+
+@pytest.fixture(scope="module")
+def made(tmp_path_factory):
+    root = project(tmp_path_factory.mktemp("book"))
+    put(root, {"src/app/domain/broken.py": "def (:\n"})
+    assert tool(root, "write")[0] == 0
+    code, out = tool(root, "book")
+    assert code == 0, out
+    return root, program_scan.measure(root), load(root / program_list.BOOK)
+
+
+def test_シートの並びと_リンクの行き先(made):
+    _, m, wb = made
+    names = [a["name"] for a in m["areas"]]
+    drawn = [f"{a['name']}の関連図" for a in m["areas"] if any(r["area"] == a["id"] and r["counted"] for r in m["rows"])]
+    assert wb.sheetnames == ["読み方", "サマリ", "関連図", *drawn, "関連の表", "設計とのずれ", "関連の表（ファイル）", *names, "改版履歴"]
+    links = [(ws.title, c.hyperlink.location or c.hyperlink.target) for ws in wb for row in ws.iter_rows() for c in row if c.hyperlink]
+    assert len(links) > len(names)
+    for at, to in links:
+        got = re.fullmatch(r"#?'(.+)'!([A-Z]+\d+)(:[A-Z]+\d+)?", to)
+        assert got and got[1] in wb.sheetnames, (at, to)
+
+
+def test_数えていないファイルは_0_行でなく_数えられないと出し_合計に本数を付ける(made):
+    _, m, wb = made
+    cell = next(x for x in shown(wb, m)["order"] if x[3] == "broken.py")
+    assert cell[5] == "数えられない"
+    said = " ".join(str(c.value) for ws in (wb["サマリ"], wb["読み方"]) for row in ws.iter_rows() for c in row if c.value)
+    assert said.count("ほかに 2 本は数えていない") >= 2, said[:900]                       # 読み手の無い .java と、文の読めない broken.py
+
+
+def test_一覧の表は四方の線_図は表に重ならず_社内の語が無い(made):
+    root, _, wb = made
+    path = root / program_list.BOOK
+    assert xlsx_figures.overlaps(path) == [] and xlsx_figures.missing(path) == []
+    assert [(ws.title, *g) for ws in wb for g in doc_layout.line_gaps(ws, path.name)] == []
+    assert customer_words.scan(root / "deliverables", root=root) == {}
+    assert min(c.font.sz for ws in wb for row in ws.iter_rows() for c in row if c.value not in (None, "")) >= 10
+
+
+def test_同じソースからは_別の言語の設定でも_同じバイトの本ができる(made, tmp_path):
+    root, _, _ = made
+    tools = pathlib.Path(program_list.__file__)
+    r = subprocess.run([sys.executable, str(tools), "--root", str(root), "book", "--out", str(tmp_path / "x.xlsx")], capture_output=True, text=True,
+                       env={"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C", "PYTHONHASHSEED": "7", "HOME": str(tmp_path)})
+    assert r.returncode == 0, r.stderr
+    assert (tmp_path / "x.xlsx").read_bytes() == (root / program_list.BOOK).read_bytes()
+
+
+def test_古い本は知らせ_納める前の確かめでは止める(tmp_path):
+    root = project(tmp_path)
+    assert tool(root, "write")[0] == 0
+    assert tool(root, "check", "--book")[0] == 1                                          # 本が無い
+    assert tool(root, "book")[0] == 0 and tool(root, "check", "--book")[0] == 0
+    put(root, {"src/app/domain/order.py": '"""受注。"""\nLIMIT = 1\nMORE = 2\n'})
+    assert tool(root, "write")[0] == 0
+    code, out = tool(root, "check")
+    assert code == 0 and "一覧より古い" in out
+    assert tool(root, "check", "--book")[0] == 1
+
+
+def test_集計の表は_本と一緒に出る(made):
+    root, _, _ = made
+    book = root / program_list.BOOK
+    assert book.with_name(book.stem + "_規模.tsv").read_text(encoding="utf-8") == tool(root, "size")[1]
+
+
+def test_3000_本の案件でも_一覧と集計が時間の内に出る(tmp_path):
+    root = many(tmp_path, 3000, "f{}")
+    assert tool(root, "write")[0] == 0
+    total = tool(root, "size")[1].splitlines()[-1].split("\t")
+    assert total[2] == "3000"
+
+
+@pytest.mark.parametrize("name", ["あ" * 27, "a/b", "受注", "サマリ"])
+def test_シートの名前にできない業務機能は_作る前に止める(tmp_path, name):
+    root = project(tmp_path)
+    data = yaml.safe_load((root / MAP).read_text(encoding="utf-8"))
+    data["areas"][1]["name"] = name
+    put(root, {MAP: yaml.safe_dump(data, allow_unicode=True, sort_keys=False)})
+    code, out = tool(root, "write")
+    assert code == 1 and "areas" in out and "シート" in out

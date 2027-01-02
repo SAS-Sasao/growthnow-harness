@@ -106,18 +106,46 @@ def test_CD_UT_067_道具だけと書く決まりは_表で決めた物だけ(tm
     assert have == SPEC["ways"]
 
 
-MORE = "道具が見る形のほかの全部。"
+ALL = "道具が見ない形の全部を人が見る"
 
 
 @pytest.mark.listing
-@pytest.mark.parametrize("stack", ["sample", "java_react", "two_python"])
-def test_CD_UT_214_人が見る所は_道具が見る形のほかの全部と書く(stack, tmp_path):
-    """道具の見ない形を 1 つずつ書き足すと、必ず漏れる。全部と書いてから、特に見る所を挙げる。文は 1 か所で組み立てる。"""
-    s = std().load(project(tmp_path, stack))
-    both = [r for r in s.rules if r.auto and r.human and "決まりの全部" not in r.human.split("。")[0]]
-    assert both and not [(r.id, r.human) for r in both if not re.match(re.escape(MORE) + "とくに、", r.human)]
-    for f in (ROOT / SOURCE).glob("*.yaml"):
-        assert "道具が見る形のほか" not in f.read_text(encoding="utf-8"), f.name
+@pytest.mark.parametrize("stack,times", [("sample", 1), ("java_react", 1), ("two_python", 1), ("java_no_def", 1), ("java", 0), ("empty", 0)])
+def test_CD_UT_214_道具が見ない形の全部を人が見ると_表の上に_1_回だけ書く(stack, times, tmp_path):
+    """人が見る所の文だけを読むと、ほかは道具が全部見ていると読み違える。行ごとに書くと大事な所が埋もれるので、決まり一覧と点検表の上に 1 回ずつ書く。"""
+    import openpyxl
+    root = project(tmp_path, stack)
+    assert run(root, "build").returncode == 0
+    s = std().load(root)
+    assert any(r.auto and r.human for r in s.rules) == bool(times)
+    wb = openpyxl.load_workbook(root / BOOK)
+    at = {ws.title: [c.row for row in ws.iter_rows() for c in row if ALL in str(c.value or "")] for ws in wb}
+    assert {k: len(v) for k, v in at.items() if v} == ({"決まり一覧": 1, "8.確かめ方": 1} if times else {})
+    if times:
+        ws = wb["8.確かめ方"]
+        assert str(ws.cell(at[ws.title][0] - 1, 1).value).endswith("レビューの点検表") and ws.cell(at[ws.title][0] + 1, 1).value == "番号と名前"
+        assert "とくに見る所" in ws.cell(at[ws.title][0], 1).value and ws["A4"].value == "表 1 自動で見る道具"
+        assert at["決まり一覧"] == [2] and "とくに見る所" in wb["決まり一覧"]["A2"].value
+    own = {i: e["human"] for i, _, e in s.src.examples(s.techs) if e.get("human")}
+    for r in s.rules:      # 行の文は、元に書いた短い文のまま（道具の例の無い言語があれば、後ろに足す）
+        assert not r.human or r.human.startswith(own.get(r.id, "")) and "ほかの全部" not in r.human, (r.id, r.human)
+
+
+@pytest.mark.listing
+def test_CD_UT_218_担当が読む決まりにも_検査が見るのは一部だけと_1_回書く():
+    text = (ROOT / ".claude/rules/coding.md").read_text(encoding="utf-8")
+    assert text.count("検査が見ない形の全部") == 1
+    line = next(x for x in text.splitlines() if "検査が見ない形の全部" in x)
+    assert "止見" in line and "とくに見る所" in line
+
+
+def test_CD_UT_219_道具の表に_文字の照合が見る物を全部書く(tmp_path):
+    import openpyxl
+    root = project(tmp_path)
+    assert run(root, "build").returncode == 0
+    row = next(r for r in openpyxl.load_workbook(root / BOOK)["8.確かめ方"].iter_rows(values_only=True) if r[0] == "文字の照合")
+    assert {i for i in re.findall(r"CS-\d{3}", row[2])} == {"CS-305", "CS-503", "CS-504"}
+    assert all(x in row[1] for x in ("色と寸法", "秘密の値", "通信")) and all(x in row[4] for x in ("色と寸法", "秘密の値", "通信"))
 
 
 @pytest.mark.parametrize("stack,head", [("sample", "Python と TypeScript のプログラムの字下げ"), ("two_python", "Python のプログラムの字下げ"), ("java_react", "プログラムの字下げ"), ("java", "プログラムの字下げ")])

@@ -34,6 +34,7 @@ INTERNAL_TOOLS = {
     "gh_rest.py",           # GitHub の PR と Issue を REST で扱う端末の道具（案件の文書には出ない）
     "feedback_ledger.py",   # 人の指摘の台帳の検査の端末の表示（案件の文書には出ない。案件から汎用版への要望を扱う）
     "lead_brief.py",        # 開いたときの表示
+    "lock_release.py",      # 確定した試験を外す申し出と承認の照らしの、端末と CI の表示（案件の文書には出ない）
     "methods.py",           # 方法の台帳（汎用版の頁と担当の定義に出す。案件の文書には出ない）
     "publish_keys.py",      # 鍵の確かめの表示
     "usage_report.py",      # 利用量の社内向けの頁

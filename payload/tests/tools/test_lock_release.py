@@ -475,4 +475,5 @@ def test_手順と担当の定義が_同じ決まりを書く(path):
 
 def test_ひな形の記録は空で_読める():
     import lock_release
+    assert lock_release.FILE == test_lock.UNLOCKS == UNLOCKS
     assert lock_release.parse((ROOT / UNLOCKS).read_text(encoding="utf-8"), ROOT) == ([], [])

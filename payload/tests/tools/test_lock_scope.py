@@ -65,10 +65,11 @@ def test_どの機能の物か読めない試験があれば_何も書かずに�
 def test_フォルダから読めない試験は_UTの番号の受け持ちで決める(case):
     put(case, "specs/unit/sales/a.yaml", "items:\n  - {id: UT-001, fn: [FN-001], expected: a}\n  - {id: UT-002, fn: [FN-002], expected: b}\n")
     put(case, "tests/unit/test_a.py", UT.format(n=1))
-    put(case, "tests/unit/test_b.py", UT.format(n=2))
+    put(case, "tests/unit/test_b.py", "# UT-001 の次に見る\n" + UT.format(n=2))
+    put(case, "src/web/parts/Box.test.tsx", 'it("UT-002 の幅", () => {})\n')
     p = tool(case, "lock", "--feature", "order")
     assert p.returncode == 0, p.stderr
-    assert files(case, "order") == ["tests/unit/test_a.py"] and "tests/unit/test_b.py" in p.stdout
+    assert files(case, "order") == ["tests/unit/test_a.py"] and "tests/unit/test_b.py" in p.stdout and "src/web/parts/Box.test.tsx" in p.stdout
     put(case, "tests/unit/test_c.py", UT.format(n=1) + UT.format(n=2))       # 1 つのファイルに 2 つの機能の番号
     assert tool(case, "lock", "--feature", "order").returncode == 1
 

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import contextlib
+import functools
 import importlib
 import json
 import os
@@ -22,10 +23,36 @@ import xml.etree.ElementTree as ET
 
 import pytest
 import source_yaml as yaml
+from own_tools import own
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]       # 汎用版では payload、案件では案件の根
-TOOLS = ROOT / "tools"
 DEF = "docs/02-design/00-architecture/build-definition.yaml"
+
+
+
+@functools.cache
+def tools() -> pathlib.Path:
+    """打つ道具の置き場。この木の道具を打つと、隣で回る試験まで無人の作業に見えるので、写しを使う（own_tools.py）。
+    案件の conftest が読む図の道具のために、体裁と命名の決まりも写す。"""
+    for f in ("style.yaml", "standards/naming.yaml"):
+        (own() / "templates/standards").mkdir(parents=True, exist_ok=True)
+        shutil.copy(ROOT / "templates" / f, own() / "templates" / f)
+    return own() / "tools"
+
+
+@pytest.fixture(scope="module", autouse=True)
+def _own_stacks():
+    """この過程の中で読む stacks も、写しの物にする。終わりに元へ戻し、ほかのファイルの試験に混ぜない。"""
+    def take() -> dict:
+        return {k: sys.modules.pop(k) for k in list(sys.modules) if k.split(".")[0] == "stacks"}
+    was, paths = take(), [*sys.path]
+    sys.modules["stacks"] = package = types.ModuleType("stacks")
+    package.__path__ = [str(tools() / "stacks")]
+    yield
+    take()
+    sys.modules.update(was)
+    sys.path[:] = paths
+
 
 # ---------------------------------------------------------------- 同じ働きのアプリを、違う言語で
 # GET /health → 200。POST /orders → 枠の中なら 201 と「確定」、超えたら 201 と「保留」
@@ -179,7 +206,7 @@ def app(root: pathlib.Path, state: str, lang: str = "python") -> None:
 
 def define(root: pathlib.Path, components: list[dict]) -> None:
     write(root, DEF, yaml.safe_dump({"schema": 1, "components": components}, allow_unicode=True, sort_keys=False))
-    p = subprocess.run([sys.executable, str(TOOLS / "stacks/stack.py"), "--root", str(root), "compile"], capture_output=True, text=True)
+    p = subprocess.run([sys.executable, str(tools() / "stacks/stack.py"), "--root", str(root), "compile"], capture_output=True, text=True)
     assert p.returncode == 0, p.stdout + p.stderr
 
 
@@ -227,18 +254,18 @@ sys.modules["stacks.environment"] = m
 
 def env(**more) -> dict:
     keep = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_") and k != "CI_SKIP_E2E"}
-    return {**keep, "PYTHONPATH": str(TOOLS), **more}
+    return {**keep, "PYTHONPATH": str(tools()), **more}
 
 
 def pytest_in(root: pathlib.Path, *args, db: bool = False, **more) -> subprocess.CompletedProcess:
     write(root, "fakes/fake_db.py", FAKE_DB)
     return subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", *(["-p", "fake_db"] if db else []), *(args or [TEST])], cwd=root,
-                          env=env(**{"PYTHONPATH": os.pathsep.join([str(TOOLS), str(root / "fakes")]), **more}),
+                          env=env(**{"PYTHONPATH": os.pathsep.join([str(tools()), str(root / "fakes")]), **more}),
                           capture_output=True, text=True, timeout=120)
 
 
 def red(root: pathlib.Path) -> dict:
-    p = subprocess.run([sys.executable, str(TOOLS / "red_check.py"), "--root", str(root), "--json", TEST], capture_output=True, text=True, env=env(), timeout=120)
+    p = subprocess.run([sys.executable, str(tools() / "red_check.py"), "--root", str(root), "--json", TEST], capture_output=True, text=True, env=env(), timeout=120)
     assert p.returncode in (0, 1), p.stderr
     return json.loads(p.stdout)
 
@@ -914,7 +941,7 @@ def test_定義の無い案件で頼むと_何を書くかを言って止まる(
 
 # ---------------------------------------------------------------- 画面の試験の起動と見本データ
 def up_command(root: pathlib.Path, *args) -> list[str]:
-    return [sys.executable, str(TOOLS / "stacks/outside.py"), "--root", str(root), *args]
+    return [sys.executable, str(tools() / "stacks/outside.py"), "--root", str(root), *args]
 
 
 def up_env(root: pathlib.Path, **more) -> dict:
@@ -947,19 +974,30 @@ def test_up_は_起きた後に見本データを入れ_起こしたまま終わ
 
 @pytest.mark.parametrize("marked", [False, True], ids=["人がいる", "人がいない"])
 def test_承認していない入口は_人がいる時だけ_up_で起きて動き続ける(tmp_path, marked):
-    """up が終わると、見張りは切り離された処理になり、承認していない入口を新しく起こせない。起きた部品はそのまま動き、down で止まる。"""
-    port = with_db(tmp_path, seed="#!/bin/sh\n: > seeded\n")           # 入口は、どこの main にも入っていない
-    there = {"GROWTHNOW_LOOP": "1" if marked else "0"}
-    p = subprocess.run(up_command(tmp_path, "up"), capture_output=True, text=True, env=up_env(tmp_path, **there), timeout=120)
+    """up が終わると、見張りは切り離された処理になり、承認していない入口を新しく起こせない。起きた部品はそのまま動き、down で止まる。
+    案件は、自分の道具と main の記録を持つ、本物と同じ形にする。"""
+    port = with_db(tmp_path, build="#!/bin/sh\n", seed="#!/bin/sh\n: > seeded\n")
+    for d in ("tools", ".claude/hooks"):
+        shutil.copytree(ROOT / d, tmp_path / d, dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    git = ["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.invalid"]
+    for args in (["add", "-A"], ["commit", "-q", "-m", "x"], ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run([*git, *args], check=True)
+    script(tmp_path, "script/gn/api/build", "#!/bin/sh\n: > built\n")      # main に入っていない入口
+
+    def go(name: str) -> subprocess.CompletedProcess:
+        command = [sys.executable, str(tmp_path / "tools/stacks/outside.py"), name]
+        return subprocess.run(command, capture_output=True, text=True, env=up_env(tmp_path, GROWTHNOW_LOOP="1" if marked else "0"), timeout=120)
+    p = go("up")
+    if marked:
+        assert p.returncode == 1 and "人の承認の前" in p.stderr and "無人の作業" in p.stderr, p.stdout + p.stderr
+        assert not (tmp_path / "built").exists() and not used(port)
+        return
     try:
-        if marked:
-            assert p.returncode == 1 and "人の承認の前" in p.stderr and "端末か会話から打つ" in p.stderr and not used(port), p.stdout + p.stderr
-            return
-        assert p.returncode == 0 and (tmp_path / "seeded").exists(), p.stdout + p.stderr
+        assert p.returncode == 0 and (tmp_path / "built").exists() and (tmp_path / "seeded").exists(), p.stdout + p.stderr
         time.sleep(2)
         assert used(port)
     finally:
-        q = cli(tmp_path, "down")
+        q = go("down")
     assert q.returncode == 0 and gone(port, 0), q.stdout + q.stderr
 
 
@@ -1147,7 +1185,7 @@ def test_up_は_起こさない部品の名前と理由を出す(tmp_path):
 
 def e2e_up(root: pathlib.Path, *args) -> subprocess.CompletedProcess:
     """案件に写した形で打つ。uv は、渡された道具をこの試験の Python で走らせる物に替える。"""
-    shutil.copytree(TOOLS, root / "tools", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(ROOT / "tools", root / "tools", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
     script(root, "bin/uv", f"#!/bin/sh\nshift 2\nexec '{sys.executable}' \"$@\"\n")
     return subprocess.run(["bash", str(root / "tools/stacks/e2e-up.sh"), *args], capture_output=True, text=True, cwd="/", timeout=120,
                           env=env(PATH=f"{root / 'bin'}{os.pathsep}{os.environ['PATH']}"))

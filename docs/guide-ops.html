@@ -1000,7 +1000,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">after_bash</code></td>
-<td><div class="cw"><code class="nw">PreToolUse</code>・<code class="nw">PostToolUse</code>・<code class="nw">PostToolUseFailure</code>・<code class="nw">Stop</code>・<code class="nw">SubagentStop</code>・<code class="nw">TaskCompleted</code>・<code class="nw">ConfigChange</code></div></td>
+<td><div class="cw"><code class="nw">PreToolUse</code>・<code class="nw">PostToolUse</code>・<code class="nw">PostToolUseFailure</code>・<code class="nw">Stop</code>・<code class="nw">SubagentStop</code>・<code class="nw">TaskCompleted</code>・<code class="nw">ConfigChange</code>・<code class="nw">UserPromptSubmit</code>・<code class="nw">Interrupt</code></div></td>
 <td><div class="cw xl"><strong>止める</strong>: 命令が終わった後に、確定したテスト・確定の一覧・守りの設定が変わっている。1 度止めて、人に聞かせる</div></td>
 <td>○</td>
 <td>—</td>
@@ -1052,7 +1052,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>書いてよい場所は <code class="nw">.claude/hooks/policy.json</code> が決める。作り方の定義を書いた案件では、実装・試験・環境の担当の場所を定義の分類が決める（<a href="./stack-definition.html">作り方の定義</a>）。<code class="nw">guard_bash</code> はコマンドの文字列を見るので、見分けられない形が残る。<code class="nw">after_bash</code> は、書き方に関わらず、変わった結果を見て知らせる。1 つの命令の中で変えて、走らせて、元に戻す形は見えない。最後の守りは main の枝の保護である（<a href="./guide-lead.html#s-守りの限界">守りの限界</a>）。</p>
 <h3 id="s-守る物に違いがある-と出たとき">「守る物に違いがある」と出たとき</h3>
-<p><code class="nw">after_bash</code> は、確定したテスト・確定の一覧・作り方の定義・部品の入口（<code class="nw">script/gn/</code>）と、人がいない間に書く道具を止めている所（<code class="nw">.claude/</code>・<code class="nw">tools/</code>・<code class="nw">.github/</code>・<code class="nw">docker/</code>・compose など）を見る。この範囲は、権限の表（<code>templates/standards/lead-authority.yaml</code>）と <code class="nw">policy.json</code> から読む。誰の変更かは分からないので、<strong>見つけて、1 度止めて、人に聞く</strong>所までをする。AI には戻させない。人が別の画面で直した物を、AI が消さないためである。</p>
+<p><code class="nw">after_bash</code> は、確定したテスト・確定の一覧・作り方の定義・部品の入口（<code class="nw">script/gn/</code>）と、人がいない間に書く道具を止めている所（<code class="nw">.claude/</code>・<code class="nw">tools/</code>・<code class="nw">.github/</code> など）を見る。この範囲は、権限の表（<code>templates/standards/lead-authority.yaml</code>）から読む。誰の変更かは分からないので、<strong>見つけて、1 度止めて、人に聞く</strong>所までをする。AI には戻させない。人が別の画面で直した物を、AI が消さないためである。</p>
 <div class="tbl stack">
 <table>
 <thead>
@@ -1072,13 +1072,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>案件リード・実装のループ（人がいない間）</td>
-<td><div class="cw xl"><span class="s">受け箱（ループは <code class="nw">docs/00-project/runs/</code> の自分の記録）にファイルの名前を書いて聞くまで、命令が止まる。</span><span class="s">Edit・Write・読む命令・<code class="nw">git merge --abort</code> などは、その間も通る。</span><span class="s"><code class="nw">tools/</code>・hooks・設定・<code class="nw">docker/</code>・部品の入口が変わったときは、聞いた後も、人が認めるまで試験と入口を走らせない</span></div></td>
+<td><div class="cw xl"><span class="s">受け箱（ループは <code class="nw">docs/00-project/runs/</code> の自分の記録）にファイルの名前を書いて聞くまで、命令が止まる。</span><span class="s">Edit・Write・読む命令・<code class="nw">git merge --abort</code> などは、その間も通る。</span><span class="s"><code class="nw">tools/</code>・<code class="nw">.claude/</code>・作り方の定義・部品の入口が変わったときは、聞いた後も、人が認めるまで試験と入口を走らせない。</span><span class="s">受け箱や PR を書く道具（とその部品）が変わったときは、その道具も走らせない。</span><span class="s">受け箱は Edit で書ける</span></div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>会話の中で任せた印（<code class="nw">.claude/state/lead/active</code>）が、命令の間に消えた・変わったときも、止めて人に聞く。人が認めるまで、人がいない間の守りは続く。任せるのを終えるときは、命令が動いていない時に、人が <code>! rm .claude/state/lead/active</code> を打つ。これでは止まらず、外れたことを 1 度知らせる。</p>
-<p>残っている違いは、会話の始め・終わり・PR の本文に出る。PR の検査も、base と違う守る物の一覧を出す（知らせるだけで、認めるのは PR の承認）。</p>
+<p><code class="nw">docker/</code>・<code class="nw">Dockerfile</code>・根の compose・<code class="nw">.devcontainer/</code> は、人がいない間に変わっても止めない（外の相手の模擬を、手順どおりに作れるようにするため）。取り込み先と違うファイルの名前を、会話の終わりと PR の本文に出すので、人が差を見る。</p>
+<p>会話の中で任せた印（<code class="nw">.claude/state/lead/active</code>）が消えた・変わったときも、止めて人に聞く。人が戻るまで、人がいない間の守りは続く。任せるのを終えるときは、Esc で止めるか、<code class="cc nw">/lead 戻り</code>・<code class="cc nw">/lead 止める</code> のどちらかを打ち、<code>! rm .claude/state/lead/active</code> を打つ（順は逆でもよい）。これでは止まらず、外れたことを 1 度知らせる。ほかの言葉を打っただけでは、人が戻ったとはみなさない。予定の作業や裏の担当の報告も、会話には入力として届くためである。</p>
+<p>残っている違いと、人が打つ命令は、会話の始め・終わり・受け箱・PR の本文に出る。PR の検査も、base と違う守る物の一覧を出す（知らせるだけで、認めるのは PR の承認）。</p>
 <p>人は、会話の外の端末で次を打つ。AI の命令からは動かない。</p>
 <div class="tbl stack">
 <table class="n1">
@@ -1128,6 +1129,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p>Claude Code が 2.1.335 より古いと、<code class="nw">Interrupt</code> が無い。起動した時に「知らない hook」の知らせが出て、Esc では人が戻ったと分からないので、<code class="cc nw">/lead 戻り</code> と打つ。</p>
 <p>確定の道具（<code class="nw">tools/test_lock.py</code>）・汎用版の同期・<code class="nw">stack.py compile</code>・Git の取り込みと枝の切り替え・<code class="nw">git stash</code> による変化は、正しい変更として通る。</p>
 <h2 id="s-AI-の利用量と費用-usage-report">AI の利用量と費用（<code class="cc nw">/usage-report</code>）</h2>
 <p class="scene">場面: チームを回した。何にいくら掛かったかを残して、頁で見たい。</p>
@@ -1184,7 +1186,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">[lead-guard]</code> で止められた</div></td>
-<td><div class="cw xl">人がいない間の守りである。受け箱に聞くか、人が対話で打つ。対話のセッションで出るなら、<code>! rm .claude/state/lead/active</code> で残った印を消す</div></td>
+<td><div class="cw xl">人がいない間の守りである。受け箱に聞くか、人が対話で打つ。対話のセッションで出るなら、<code class="cc nw">/lead 戻り</code> と打ち、<code>! rm .claude/state/lead/active</code> で残った印を消す</div></td>
 </tr>
 <tr>
 <td><div class="cw">検査（spec-check）でエラーが出た</div></td>

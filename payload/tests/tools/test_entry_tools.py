@@ -88,7 +88,7 @@ def case(request, tmp_path_factory):
 
 RUNS = [f"{RUN} prepare", f"{RUN} reset", f"{RUN} --component api prepare", f"{RUN} prepare --component api", f"{RUN} --component=api reset", f"{RUN} --root . prepare", f"python {TOOL} reset", f"uv run {TOOL} reset",
         f"{TOOL} prepare", f"timeout 60 {RUN} prepare", f"bash -c '{RUN} reset'", f"{RUN} check && {RUN} reset", f"x=$({RUN} reset)", f"for c in check reset; do {RUN} $c; done", f"C=reset; {RUN} $C",
-        "cd tools/stacks && uv run python environment.py reset", "cd tools && uv run python stacks/environment.py prepare", f"{RUN} --component check reset", f"{RUN} --quiet reset", f"{RUN} new-command", f"echo reset | xargs {TOOL}"]
+        "cd tools/stacks && uv run python environment.py reset", "cd tools && uv run python stacks/environment.py prepare", f"{RUN} --component check reset", f"{RUN} --quiet reset", f"{RUN} new-command", f"echo reset | xargs {TOOL}", RUN]
 READS = [f"{RUN} check", f"{RUN} --component api check", f"{RUN} check --component prepare", f"{RUN} down", f"{RUN} --help", f"cat {TOOL}", f"grep -n prepare {TOOL}", f"git log -- {TOOL}", "uv run python tools/stacks/stack.py check"]
 
 

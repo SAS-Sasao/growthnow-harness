@@ -648,7 +648,8 @@ def test_W7_は_括弧が作業範囲の名前で始まる行を_章の指定と
         return W.deliverable_ref({"scope": scope, "task": "作成", "deliverable": f"業務要件定義書（{paren}）"}, docs)["problems"]
     assert problems("受注", "受注の章") == [] and problems("在庫と預託在庫", "在庫と預託在庫の機能") == []
     assert W.deliverable_ref({"scope": "受注", "deliverable": "業務要件定義書（受注の章）"}, docs)["target"] == "受注の章"
-    for scope, paren in (("受注", "出荷の章"), ("受注", "受注の 9 章"), ("共通", "共通の章"), ("", "受注の章")):
+    assert problems("外部 IF", "外部 IF の章") == [] and problems("受注", "受注・出荷の章") == []
+    for scope, paren in (("受注", "出荷の章"), ("受注", "受注の 9 章"), ("共通", "共通の章"), ("", "受注の章"), ("受", "受注の章"), ("受注", "受注管理の章")):
         assert problems(scope, paren), (scope, paren)
 
 

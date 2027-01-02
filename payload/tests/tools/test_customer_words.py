@@ -490,6 +490,10 @@ def test_同期の枝では_足した語も警告にする(tmp_path, monkeypatch
     _commit(root)
     monkeypatch.setenv("GITHUB_BASE_REF", "main")
     monkeypatch.setenv("GITHUB_HEAD_REF", "chore/harness-sync-0.12.0-1a2b3c4")
+    assert _levels(root)["DOC-R02_システム要件定義書.html"] == "error"   # 名前だけで、同期の記録を変えていない枝は、普段の枝と同じ
+    (root / ".harness").mkdir(exist_ok=True)
+    (root / ".harness/lock.yaml").write_text("version: 0.12.0\n", encoding="utf-8")   # 同期は記録も書き換える
+    _commit(root)
     assert set(_levels(root).values()) == {"warn"}
     assert "spec_check" in _n5(root)["DOC-R02_システム要件定義書.html"][1]
     monkeypatch.setenv("GITHUB_HEAD_REF", "feature/harness-sync-note")

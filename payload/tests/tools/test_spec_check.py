@@ -687,10 +687,11 @@ def test_単体テストのケースに題も出どころも無ければ知ら�
     原本は機能ごとに分かれて数十本になるので、案件で 1 行にまとめる（1 本ずつ出すと、ほかの知らせが埋もれる）。"""
     files = dict(OK_REQ)
     files["specs/unit/main/a.yaml"] = "items:\n  - {id: UT-001, aspect: 排他の衝突, expected: b}\n  - {id: UT-002, name: 版が古い, expected: b}\n"
-    files["specs/unit/main/b.yaml"] = "items:\n  - {id: UT-003, aspect: 排他の衝突, expected: b}\n"
+    files["specs/unit/main/b.yaml"] = ("items:\n  - {id: UT-003, aspect: 排他の衝突, expected: b}\n"
+                                       "  - {id: UT-004, from: 'RL-01#R1', expected: b}\n")   # 出どころがあれば、欄はそこから作る
     found = [i for i in spec_check.run(make(tmp_path, files), None, False).items if i["code"] == "U7"]
     assert [i["level"] for i in found] == ["warn"] and found[0]["where"] == "specs/unit/"
-    assert "2 件（2 本の原本）" in found[0]["msg"] and "UT-001" in found[0]["msg"] and "UT-002" not in found[0]["msg"]
+    assert "2 件（2 本の原本）" in found[0]["msg"] and "UT-001" in found[0]["msg"] and "UT-002" not in found[0]["msg"] and "UT-004" not in found[0]["msg"]
 
 
 def test_単体テストのケースの_name_の欄を_書き方と空の原本で案内する():

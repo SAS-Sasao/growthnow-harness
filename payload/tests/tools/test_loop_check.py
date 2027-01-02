@@ -423,6 +423,7 @@ def test_x():
 
 test_y = bind_in("b.feature", name="取り消す")
 check("呼ぶだけの別の関数")
+table.bind("同じ名前の別の物の持ち物")
 
 
 @scenario(F, "直接")

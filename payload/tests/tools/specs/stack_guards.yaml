@@ -150,7 +150,7 @@ bash:
       "find apps/api/order -name '*.go' ! -name '*_test.go' -exec sed -i 's/a/b/' {} +", "script/gn/api/test .claude/state/tmp/r UT-001", "echo x > .claude/state/tmp/a"]}
   - {tech: go, agent: implementer, want: deny, cmds: [
       "echo x > apps/api/order/price_test.go", "rm apps/api/order/price_test.go", "rm apps/api/order/*", "sed -i 's/a/b/' apps/api/order/*.go", "rm -r apps/api/order", "rm -rf apps",
-      "mv apps/api/order/price_test.go .claude/state/tmp/a", "git mv apps/api/order apps/api/old", "find apps/api -name '*_test.go' -delete", "find apps/api -type f -delete",
+      "mv apps/api/order/price_test.go .claude/state/tmp/a", "ln apps/api/order/price_test.go apps/api/order/z.go", "git mv apps/api/order apps/api/old", "find apps/api -name '*_test.go' -delete", "find apps/api -type f -delete",
       "for f in price_test other; do echo x > apps/api/order/$f.go; done", "echo x > apps/api/gen/api.go", "echo x > apps/api/memo.txt", "echo x > lib/a.go", "echo x > src/app/a.py",
       "echo x > tests/steps/order/test_order.py", "echo x > tests/support/app.py", "rm tests/support/*", "echo x > script/gn/api/test", "rm -r script/gn", "echo x > seeds/a.csv",
       "echo x > docs/02-design/00-architecture/build-definition.json", "mv docs/02-design/00-architecture/build-definition.json .claude/state/tmp/a",

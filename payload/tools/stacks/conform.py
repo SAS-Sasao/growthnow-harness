@@ -35,6 +35,9 @@ import loop_check  # noqa: E402
 import red_check  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 import test_lock  # noqa: E402
+if __name__ == "__main__" and not hasattr(test_lock, "OUTER"):       # 同期は、案件が変えた道具を前の版のまま残す
+    print(f"conform: tools/{pathlib.Path(test_lock.__file__).name} が前の版。/sync-projects の差分を取り込む", file=sys.stderr)
+    sys.exit(2)
 from stacks import definition as D  # noqa: E402
 from stacks import guards, launch, parts, red, results, rows, stack  # noqa: E402
 
@@ -979,6 +982,8 @@ def main(argv: list[str] | None = None) -> int:
             raise RuntimeError("部品の名前か --all のどちらかを書く")
         g = guards.load(root)
         mine = {c.id: c for c in g.d.components if "bundle" not in c.data} if g else {}
+        if mine and not hasattr(test_lock, "own"):
+            raise RuntimeError(f"tools/{pathlib.Path(test_lock.__file__).name} が前の版で、定義の試験を確定できない。/sync-projects の差分を取り込む")
         only = [x.strip() for x in a.only.split(",")] if a.only is not None else []
         if a.only is not None and (odd := [x for x in only if x not in CASES and x not in LATER]):
             raise RuntimeError(f"走らせられる件でない: {'・'.join(x or '（空）' for x in odd)}")

@@ -33,6 +33,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import id_shapes  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 import test_lock  # noqa: E402
+if __name__ == "__main__" and not hasattr(test_lock, "OUTER"):       # 同期は、案件が変えた道具を前の版のまま残す
+    print(f"stack: tools/{pathlib.Path(test_lock.__file__).name} が前の版。/sync-projects の差分を取り込む", file=sys.stderr)
+    sys.exit(2)
 from stacks import definition as D  # noqa: E402
 from stacks import launch  # noqa: E402
 from stacks.unit_numbers import Numbers as _Numbers  # noqa: E402
@@ -895,6 +898,8 @@ def main(argv: list[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         stream.reconfigure(errors="backslashreplace")         # 名前が UTF-8 でないファイルも、落ちずに出す
     try:
+        if (a.root / D.DEFINITION).is_file() and not hasattr(test_lock, "own"):
+            raise CannotRun(f"tools/{pathlib.Path(test_lock.__file__).name} が前の版で、定義の試験を確定できない。/sync-projects の差分を取り込む")
         if a.cmd == "compile":
             return _compile(a.root, a.bundled)
         if a.cmd == "check":

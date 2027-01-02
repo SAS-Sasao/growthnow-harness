@@ -212,12 +212,10 @@ def quick(monkeypatch, tmp_path):
         def fresh(self):
             pass
 
-        close = fresh
-
     def good(b):
         yield conform.Step("x", [])
 
-    def go(change=lambda text: text, limit: float = 1500, take: float = 0) -> dict:
+    def go(change=lambda text: text, limit: float = 1500, take: float = 0, close=lambda self: None) -> dict:
         now = [0.0]
 
         def clock() -> float:
@@ -229,7 +227,7 @@ def quick(monkeypatch, tmp_path):
         (here / "conform-cases.yaml").write_text(change(was), encoding="utf-8")
         monkeypatch.setattr(conform.D, "HERE", here)
         monkeypatch.setattr(conform, "time", types.SimpleNamespace(monotonic=clock))
-        monkeypatch.setattr(conform, "Box", Box)
+        monkeypatch.setattr(conform, "Box", type("Box", (Box,), {"close": close}))
         monkeypatch.setattr(conform, "CASES", dict.fromkeys(conform.CASES, good))
         part = types.SimpleNamespace(parts={"api": types.SimpleNamespace(data={"stack": ["TS-01"]})})
         res = conform.trial(ROOT, part, "api", [], [], limit)
@@ -275,6 +273,20 @@ def test_1件終わるたびに_1行出す(quick, capsys):
 
 
 # ---------------------------------------------------------------- 止める合図
+def test_片付けの途中で止められても_片付けをやり直してから終わる(quick):
+    """DB を消している間に合図が来ると、消しかけで終わり、次の回も片付けない。"""
+    from stacks import conform
+    closed = []
+
+    def close(self):
+        closed.append(len(closed))
+        if len(closed) == 1:
+            raise conform.Stopped(signal.SIGTERM)
+    with pytest.raises(conform.Stopped):
+        quick(close=close)
+    assert len(closed) == 2
+
+
 @pytest.mark.parametrize("name", ["SIGTERM", "SIGHUP"])
 def test_止める合図で_写しも起こした物も残さない(bench, tmp_path, name):
     """CI の時間切れと、端末を閉じた時。"""

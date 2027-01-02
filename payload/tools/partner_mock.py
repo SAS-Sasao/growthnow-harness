@@ -37,6 +37,7 @@ import sys
 import unicodedata
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import id_shapes  # noqa: E402
 import level_cover as LC  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 
@@ -639,7 +640,7 @@ def drift(repo) -> list[tuple[str, str]]:
     out, compose = repo.root / OUT, repo.root / COMPOSE
     now = {f for f in out.rglob("*") if f.is_symlink() or f.is_file()}
     dirs = {"wiremock", *(_s(x.get("id")) for x in _rows_of(repo))}
-    if not compose.exists() and not any(f.relative_to(out).parts[0] in dirs or re.match(r"IF-\d", f.relative_to(out).parts[0]) or f.name in (MADE, "toxiproxy.json") for f in now):
+    if not compose.exists() and not any(f.relative_to(out).parts[0] in dirs or re.fullmatch(id_shapes.of("IF"), f.relative_to(out).parts[0]) or f.name in (MADE, "toxiproxy.json") for f in now):
         return []      # 手で README だけを置いた案件も、作っていないと見る
     again = "原本（interfaces.yaml）から作り直した物と違う模擬。手で直さず、原本を直して uv run python tools/partner_mock.py write で作り直す"
     try:

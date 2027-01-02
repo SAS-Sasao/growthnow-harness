@@ -488,7 +488,7 @@ GitHub の枝の保護で、`main` に「コードオーナーのレビューを
 |---|---|---|
 | プログラムを置く構成要素が分かれる（API と画面、夜間の処理など） | `modules.yaml` の全部の行の `container` | モジュール設計書の「構成要素」の列 |
 | 外とのつなぎに、項目の形を決めるファイルがある（gRPC・メッセージ・SOAP など） | `interfaces.yaml` の行の `agreement` | IF 詳細設計書の「取り決めのファイル」「設計書との照合」の 2 行 |
-| システムの API が HTTP でない | `architecture.yaml` の `http_api: false` | API 一覧の表の下の、示し先の 1 文 |
+| システムの API が HTTP でない | `architecture.yaml` の `http_api: false` | API 一覧の表の「該当なし」。取り決めのファイルがあるつなぎがあれば、示し先の 1 文も出る |
 
 欄の書き方は、配られる `design-docs` の `schemas.md` にある。書き忘れと食い違いは、仕様の検査（D5・D26）が知らせる。
 

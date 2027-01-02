@@ -29,7 +29,7 @@ color: purple
 - 全体図は人が読む図になる（`tools/render.py`）。層は 3〜6、部品は 1 層 6 つまでに絞り、流れにはラベルを付ける
 - 諸元の数字には出典（NF の ID）を付ける
 - 全体図の各 AR に種類 `kind`（user・user_ext・screen・app・api・batch・db・storage・queue・document・external・auth・monitor・network）を書く。図で形を描き分ける（DB は円柱、バッチは二重の縁、帳票は波の下辺など）
-- システムの API が HTTP でない（gRPC・メッセージなどだけ）案件は、`architecture.yaml` に `http_api: false` を書き、その API は外部 IF に書く（API 一覧に、示し先の 1 文が出る）
+- システムの API が HTTP でない（gRPC・メッセージなどだけ）案件は、`architecture.yaml` に `http_api: false` を書き、その API は外部 IF に書く（API 一覧は「該当なし」になる。取り決めのファイルがある IF があれば、示し先の 1 文も出る）
 - 使う技術は名前を正しく書く（`templates/icons/icons.yaml` の名前か別名に当たると、図に技術のアイコンが出る）
 - 費用の元になる構成と利用量（台数・容量・転送量・利用者数）を AR に書き、estimator が費用の行を起こせるようにする
 - 図の箱になる行（手順・AR・SH・会議・リスク・WBS など）で文が 20 字を超えるときは、図に出す短い名前 `label`（20 字まで）も書く。全文は元の項目に残す（図では文字を切らない。長い文は図が読みにくくなる）

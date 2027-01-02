@@ -572,7 +572,7 @@ class Model:
         # 任意の欄が効く案件だけ、足す元の原本（欄の無い案件の版と改版履歴は変えない）
         if "modules" in views and any(as_list(x.get("container")) for x in self.items("modules")):
             stems.add("architecture")
-        if "apis" in views and (self.y.get("architecture") or {}).get("http_api") is False:
+        if {"apis", "api_defs"} & set(views) and (self.y.get("architecture") or {}).get("http_api") is False:
             stems |= {"architecture", "interfaces"}
         stems |= {a for k, aux in MIG.AUX_SOURCES.items() if k in stems and k in self.paths for a in aux}
         out = [self.paths[x] for x in sorted(stems) if x in self.paths]
@@ -1118,7 +1118,7 @@ def view_rows(m: Model, view: str) -> tuple[list[tuple[str, float, str]], list[l
                  "\n".join(m.name(f.get("id")) for f in m.items("functions") if s(f.get("module")) == s(x.get("id"))) or "—", s(x.get("id"))]
                 for x in m.items("modules")]
         placed = [container_names(m.y.get("architecture"), x) for x in m.items("modules")]
-        if len({n for names in placed for n in names}) > 1:   # 入る先が 1 つだけ・書いていない案件は、列を出さない
+        if len({n for names in placed for n in names} & known_containers(m.y.get("architecture"))) > 1:   # 入る先が 1 つだけ・書いていない案件は、列を出さない
             cols.insert(2, ("構成要素", 16, "text"))
             for r, names in zip(rows, placed):
                 r.insert(2, name_list(names) or "—")
@@ -1230,11 +1230,25 @@ def container_names(architecture, module: dict) -> list[str]:
     return list(dict.fromkeys(shown.get(s(v), s(v)) for v in as_list(module.get("container")) if s(v)))
 
 
-def no_http_api_note(m: Model) -> str:
-    """HTTP の API が無い案件の API 一覧の 1 文。書いてある印（architecture.yaml の http_api: false）があるときだけ出す。
-    操作が 1 つでもある・示し先の外部 IF が無いときは、事実と合わないので出さない（spec_check の D26）。"""
+def known_containers(architecture) -> set[str]:
+    """方式設計書 1 章の構成要素の、表に出す名前。列の数はこの中の名前だけで数える（打ち間違いで列を出さない）。"""
+    rows = (architecture or {}).get("containers") if isinstance(architecture, dict) else None
+    return {s(c.get("label") or c.get("name")) for c in rows or [] if isinstance(c, dict) and s(c.get("label") or c.get("name"))}
+
+
+API_VIEWS = ("apis", "api_defs")   # API 一覧の 2 つの章
+
+
+def no_http_api(m: Model) -> bool:
+    """HTTP の API が無い案件（architecture.yaml の http_api: false で、操作も無い）。API 一覧の章は「該当なし」。"""
     arch = m.y.get("architecture") or {}
-    if arch.get("http_api") is not False or m.apis or not m.items("interfaces"):
+    return arch.get("http_api") is False and not m.apis
+
+
+def no_http_api_note(m: Model) -> str:
+    """HTTP の API が無い案件の API 一覧の 1 文。取り決めのファイル（agreement）があるつなぎが 1 つ以上あるときだけ出す。
+    CSV の受け渡しと夜間の処理だけの案件に「HTTP のほかの方式でやり取りする」と書くと、事実と合わないことがある。"""
+    if not no_http_api(m) or not any(agreement_pairs(m, i) for i in m.items("interfaces")):
         return ""
     listed = re.sub(r"（.*?）", "", str((m.view_doc.get("interfaces") or {}).get("name") or "外部 IF 一覧")).strip()
     return ("このシステムの API は HTTP のほかの方式でやり取りする。"
@@ -1250,7 +1264,8 @@ def agreement_pairs(m: Model, i: dict) -> list[tuple[str, str]]:
     a = i.get("agreement")
     if not isinstance(a, dict) or not s(a.get("file")).strip():
         return []
-    version, owner = s(a.get("version")), m.who(a.get("owner"))
+    people_ids = {s(x.get("id")) for x in m.items("req:stakeholders")}   # 居ない関係者の番号は客先の文書に出さない（spec_check の D5）
+    version, owner = s(a.get("version")), m.who([x for x in as_list(a.get("owner")) if not s(x).startswith("SH-") or s(x) in people_ids])
     value = pathlib.PurePosixPath(s(a.get("file"))).name + (f" {version}" if version else "") + (f"（{owner}が管理）" if owner else "")
     return [("取り決めのファイル", value), ("設計書との照合", s(a.get("check")) or AGREEMENT_CHECK)]
 
@@ -1301,7 +1316,7 @@ def view_html(m: Model, view: str, at: str) -> str:
         return "".join(f"<h3>{html.escape(t)}</h3>" + (f"<p>{html.escape(lead)}</p>" if t == "画面の型" and lead else "")
                        + _table_html(cols, rows, f"v-{view}-{k}", t, at) for k, (t, cols, rows) in enumerate(blocks, 1))
     cols, rows, note = view_rows(m, view)
-    if not rows and not (view == "apis" and note):   # HTTP の API が無い案件は、見出しだけの表と 1 文を出す
+    if not rows and not (view in API_VIEWS and no_http_api(m)):   # HTTP の API が無い案件は、見出しと「該当なし」の表を出す
         return '<p class="empty">この章はまだ書いていない</p>'
     out = _table_html(cols, rows, f"v-{view}", view_title(m, view), at)
     if not rows:   # 見出しの下に、全部の列をまたぐ 1 行
@@ -1946,7 +1961,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
               project_name: str = "") -> list[str]:
     """一覧の文書の Excel（章ごとのシート。HTML の章と同じ番号と名前）。rel は deliverables/ からのこのファイルのパス。"""
     parts = [p for p in d.get("parts") or [] if isinstance(p, dict) and p.get("view")]
-    if not any(view_rows(m, str(p["view"]))[1] or (p["view"] == "apis" and no_http_api_note(m)) for p in parts):
+    if not any(view_rows(m, str(p["view"]))[1] or (p["view"] in API_VIEWS and no_http_api(m)) for p in parts):
         return [f"{d['name']}の Excel: 元になる原本が無い（作らなかった）"]
     bk = Book(d["name"], [("案件", project_name or "—"), ("成果物", f"{d['name']}（{d['id']}）"), ("版", ver), ("更新日", today)],
               about_pairs(d), position_of(m, d, map_model))
@@ -1965,7 +1980,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
         if p["view"] in RECORD_COLS:   # テストの時に記入する列（成績）
             cols = cols + RECORD_COLS[p["view"]]
             rows = [r + [""] * len(RECORD_COLS[p["view"]]) for r in rows]
-        bk.table(name, lead, cols, rows, note=note, base=rel, whole=NONE_HERE if p["view"] == "apis" and note else "")
+        bk.table(name, lead, cols, rows, note=note, base=rel, whole=NONE_HERE if p["view"] in API_VIEWS and no_http_api(m) else "")
     bk.finish(path, today, f"本表（{d['name']}）は、基本設計と詳細の設計の内容から作った。個別の設計書はリンクの列から開く。")
     return []
 

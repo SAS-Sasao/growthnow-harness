@@ -982,9 +982,13 @@ def check_common(repo: Repo, rep: Report, build: bool = False):
         (rep.err if level == "error" else rep.warn)(code, where or repo.dp(common_scan.STEM + ".yaml"), msg)
 
 
+AGREEMENT_KEYS = ("file", "version", "owner", "check")   # interfaces.yaml の agreement に書ける欄
+
+
 def check_interface_details(repo: Repo, rep: Report):
     """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。
     入出力の項目（fields）は必須（オーナー指摘 2026-12-21「IF 情報足りなくね？」）。"""
+    people_ids = {str(p.get("id")) for p in items_of(repo.r("stakeholders.yaml")) if str(p.get("status") or "") != "削除"}
     for itf in items_of(repo.d("interfaces.yaml")):
         iid = itf.get("id")
         if not itf.get("fields"):
@@ -1001,6 +1005,13 @@ def check_interface_details(repo: Repo, rep: Report):
         if "agreement" in itf:
             a = itf["agreement"]
             file = str(a.get("file") or "").strip() if isinstance(a, dict) else ""
+            unknown = sorted(str(k) for k in a if k not in AGREEMENT_KEYS) if isinstance(a, dict) else []
+            if unknown:
+                rep.err("D5", repo.dp("interfaces.yaml"), f"{iid} の agreement に知らない欄がある: {'・'.join(unknown)}（書けるのは {'・'.join(AGREEMENT_KEYS)}）")
+            owners = as_list(a.get("owner")) if isinstance(a, dict) else []
+            gone = [str(x) for x in owners if str(x).startswith("SH-") and str(x) not in people_ids]
+            if gone:
+                rep.err("D5", repo.dp("interfaces.yaml"), f"{iid} の agreement の owner {'・'.join(gone)} が関係者（stakeholders.yaml）に無い")
             if not file:
                 rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の agreement（取り決めのファイル）に file（リポジトリの直下からの場所）が無い")
             elif pathlib.PurePosixPath(file).is_absolute() or not (repo.root / file).is_file():
@@ -1049,8 +1060,9 @@ def check_design_components(repo: Repo, rep: Report):
         rep.warn("D26", at, f"http_api が false なのに、API の定義に操作がある（{'・'.join(ops[:5])}）")
     elif flag is False and not items_of(repo.d("interfaces.yaml")):
         rep.warn("D26", at, "http_api が false なのに外部 IF が無い。API の一覧と項目は外部 IF（interfaces.yaml）に書く")
-    elif flag is None and not ops:
-        rep.warn("D26.未記入", at, "API の定義に操作が 1 つも無い。HTTP の API が無いシステムなら http_api: false を書く（API 一覧にその旨の 1 文が出る）")
+    elif flag is not False and not ops:
+        rep.warn("D26.未記入", at, "API の定義に操作が 1 つも無い。HTTP の API が無いシステムなら http_api: false を書く"
+                                 "（API 一覧が「該当なし」になる。取り決めのファイルがあるつなぎがあれば、示し先の 1 文も出る）")
 
 
 def check_integration_tests(repo: Repo, rep: Report):

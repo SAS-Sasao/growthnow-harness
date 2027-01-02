@@ -29,3 +29,18 @@ jobs:
           files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 6)
           uv run --with pytest-xdist==3.8.0 pytest -q -p profplug -n logical --dist worksteal $files || true
           python3 ../ci-try/show.py "$PROF_OUT"
+
+  bench:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - working-directory: payload
+        run: |
+          uv sync
+          lscpu | grep 'Model name'
+          uv run python ../ci-try/bench.py

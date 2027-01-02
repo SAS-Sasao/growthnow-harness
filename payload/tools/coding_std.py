@@ -98,8 +98,8 @@ class Rule:
 
 
 def human_text(human: str, rest: list[str]) -> str:
-    """人が見る所の文。道具が一部を見る決まりは、見ない形を数え上げずに「ほかの全部」と書き、特に見る所を挙げる。rest は、道具の例の無い言語。"""
-    return "。".join(([f"道具が見る形のほかの全部。とくに、{human}"] if human else []) + ([f"{'・'.join(rest)} は道具が見ないので、決まりの全部"] if rest else []))
+    """人が見る所の文。とくに見る所だけを短く書く。道具が見ない形の全部を人が見る事は、本の表の上に 1 回だけ書く（coding_book の ALL）。rest は、道具の例の無い言語。"""
+    return "。".join(([human] if human else []) + ([f"{'・'.join(rest)} は道具が見ないので、決まりの全部"] if rest else []))
 
 
 class Source:

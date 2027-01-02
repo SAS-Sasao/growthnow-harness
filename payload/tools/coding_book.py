@@ -27,6 +27,7 @@ MONO = "BIZ UDゴシック"
 WIDTHS, HEAD = [10, 31, 7, 40, 47, 52, 34], ["番号", "決まり", "強さ", "理由", "良い例", "悪い例", "確かめ方"]
 SPANS = [(1, 2), (3, 4), (5, 5), (6, 6), (7, 7)]            # 置き場所の表と名前の表の列（章の表の列を結合して使う）
 CHECKS = "8.確かめ方"
+ALL = "道具が見ない形の全部を人が見る。"      # 行ごとに書くと大事な所が埋もれるので、表の上に 1 回だけ書く
 
 
 def _wide(text: str) -> int:
@@ -308,10 +309,16 @@ def _chapters(b: Book, root: pathlib.Path) -> dict[str, tuple[str, int]]:
     return at
 
 
+def _both(s) -> bool:
+    """道具と人の両方で見る決まりがあるか。"""
+    return any(r.auto and r.human for r in s.rules)
+
+
 def _listing(b: Book) -> None:
     s = b.s
     ws = b.sheet("決まり一覧", [10, 24, 92, 7, 13, 12, 28, 50], "決まり一覧")
-    b.para(ws, 2, "全部の決まりを 1 行ずつ並べる。守る品質は、JIS X 25010（ソフトウェアの品質の分け方）の言葉で、その決まりが主に何を守るかを示す。理由と例は、番号を選ぶと開く。", 8)
+    b.para(ws, 2, "全部の決まりを 1 行ずつ並べる。守る品質は、JIS X 25010（ソフトウェアの品質の分け方）の言葉で、その決まりが主に何を守るかを示す。理由と例は、番号を選ぶと開く。"
+           + (f"確かめ方が「自動検査とレビュー」の決まりでは、{ALL}各章の「確かめ方」の「人」は、その中でとくに見る所である。" if _both(s) else ""), 8)
     b.table(ws, 4, ["番号", "名前", "決まり", "強さ", "対象", "守る品質", "確かめ方", "もとにした決め・規約"],
             [(x.id, x.name, x.title, x.level, x.tech, x.quality, x.way + (f"（{'・'.join(x.checks)}）" if x.checks else ""), x.basis) for x in s.rules], id_col=1, center=(4,))
     ws.page_setup.fitToHeight, ws.freeze_panes, ws.print_title_rows = 1, "D5", "4:4"
@@ -334,7 +341,7 @@ def _checks(b: Book) -> None:
         b.subtitle(ws, r, f"表 {n} 自動で見る道具")
         r, n = b.table(ws, r + 1, ["確かめる道具", "何を見るか", "当たる決まり", "いつ動かすか", "止まったときにすること"], rows) + 2, n + 1
     b.subtitle(ws, r, f"表 {n} レビューの点検表")
-    b.para(ws, r + 1, "変えた所に当たる行だけを見る。結果は「良・直す・対象外」から選ぶ。", 5)
+    b.para(ws, r + 1, "変えた所に当たる行だけを見る。結果は「良・直す・対象外」から選ぶ。" + (f"表 1 の道具も見る決まりでは、{ALL}「見る所」は、その中でとくに見る所である。" if _both(s) else ""), 5)
     top = r + 2
     r = b.table(ws, top, ["番号と名前", "決まり", "見る所", "結果（良・直す・対象外）", "直す所・メモ"], [(f"{x.id} {x.name}", x.title, x.eye, None, None) for x in s.rules if x.eye])
     ws.print_title_rows = f"{top}:{top}"      # 点検表は 2 頁にまたがるので、見出しを次の頁にも出す

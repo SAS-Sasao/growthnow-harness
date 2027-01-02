@@ -1,7 +1,8 @@
 """部品の入口を走らせる共通の部品（tools/stacks/launch.py）の単体の試験（内の輪）。仕様は specs/stack_launch.yaml。"""
 from __future__ import annotations
 
-import importlib
+import functools
+import importlib.util
 import pathlib
 import signal
 import subprocess
@@ -10,19 +11,24 @@ import time
 
 import pytest
 import source_yaml as yaml
+from own_tools import own
 from test_stack import SPEC as STACK_SPEC
 from test_stack import change, put
 
 HERE = pathlib.Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
 SPEC = yaml.safe_load((HERE / "specs/stack_launch.yaml").read_text(encoding="utf-8"))
 ITEMS = {i["id"]: i for i in SPEC["items"]}
 NAMES = ITEMS["SL-UT-01"]
 PART = {"id": "api", "entry": {"test": "script/gn/api/test"}}
 
 
+@functools.cache
 def tool():
-    return importlib.import_module("stacks.launch")
+    """写しの launch。見張りは別の過程なので、写しの側で起こさないと、隣の試験を無人の作業と見る（own_tools.py）。"""
+    spec = importlib.util.spec_from_file_location("own_launch", own() / "tools/stacks/launch.py")
+    sys.modules["own_launch"] = module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def entry(root: pathlib.Path, text: str) -> pathlib.Path:
@@ -53,7 +59,6 @@ def here(monkeypatch):
     """人がいる間として回す。人がいない間の照らしは test_entry_tools.py が見る。"""
     for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
         monkeypatch.delenv(k, raising=False)
-    monkeypatch.setattr(tool(), "working", lambda root: None)       # 隣の試験を、無人の作業と見ない（own_tools.py）
 
 
 @pytest.fixture
@@ -139,7 +144,7 @@ def test_SL_UT_09_走りながら見せる(tmp_path):
     code = ("import sys, pathlib; sys.path.insert(0, sys.argv[1]); from stacks import launch\n"
             "launch.run(pathlib.Path(sys.argv[2]), {'id': 'api', 'entry': {'test': 'script/gn/api/test'}}, 'test', seconds=20, show=True)")
     root = entry(tmp_path, "echo 初め\nwhile [ ! -f go ]; do sleep 0.02; done\nprintf 終わり\n")
-    p = subprocess.Popen([sys.executable, "-c", code, str(ROOT / "tools"), str(root)], stdout=subprocess.PIPE, text=True, encoding="utf-8")
+    p = subprocess.Popen([sys.executable, "-c", code, str(own() / "tools"), str(root)], stdout=subprocess.PIPE, text=True, encoding="utf-8")
     assert p.stdout.readline() == "初め\n"
     (root / "go").touch()
     assert p.stdout.read() == "終わり" and p.wait(10) == 0
@@ -176,7 +181,7 @@ print(p.pid, flush=True); time.sleep(60)"""
 
 def test_SL_UT_13_起こした側が止められる(tmp_path):
     root = entry(tmp_path, "echo $$ > me\n" + CHILD + "touch ready\nsleep 60\n")
-    p = subprocess.Popen([sys.executable, "-c", HOLDER, str(ROOT / "tools"), str(root)], stdout=subprocess.PIPE, text=True)
+    p = subprocess.Popen([sys.executable, "-c", HOLDER, str(own() / "tools"), str(root)], stdout=subprocess.PIPE, text=True)
     limit = time.monotonic() + 10
     while not (root / "ready").exists() and time.monotonic() < limit:
         time.sleep(0.05)

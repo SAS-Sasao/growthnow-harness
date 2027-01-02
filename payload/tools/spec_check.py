@@ -65,7 +65,8 @@
      N3 生成した成果物一覧（DOC-X01）で作成する顧客提示の成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
-     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml と、案件の tailoring.yaml の words。目録の向き先が社内の文書と内部管理は見ない）
+     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml と、案件の tailoring.yaml の words。目録の向き先が社内の文書と内部管理は見ない。
+     PR の CI で、その PR が変えた文書の分はエラー）
      N7 成果物の関連の図の更新漏れ: 図に箱が出るのに線が 1 本も無い文書・相手の箱も理由（map_reason）も無い map: false（エラー。
      tools/map_lint.py。統括 2026-12-25）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
@@ -179,8 +180,10 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import pathlib
 import re
+import subprocess
 import sys
 import unicodedata
 import zipfile
@@ -2600,6 +2603,19 @@ def check_map_lint(repo: Repo, rep: Report):
         rep.err("N7", CATALOG, f"{did}: {msg}")
 
 
+def pr_changed(root: pathlib.Path, rel: str) -> set[str]:
+    """PR の CI（GITHUB_BASE_REF がある）で、この PR が足した・変えた rel の下のファイル（root からの名前）。比べる枝が無ければ空。"""
+    base = os.environ.get("GITHUB_BASE_REF")
+    if not base:
+        return set()
+    try:
+        p = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=false", "diff", "--name-only", "--relative", "--diff-filter=d",
+                            f"origin/{base}...HEAD", "--", rel], capture_output=True, encoding="utf-8", timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return set()
+    return set(p.stdout.splitlines()) if p.returncode == 0 else set()
+
+
 def check_customer_words(repo: Repo, rep: Report):
     """N5 客先向けの生成物に社内の語か壊れた文がある（tools/customer_words.py）。"""
     out = repo.root / DP.OUT
@@ -2610,12 +2626,15 @@ def check_customer_words(repo: Repo, rep: Report):
     internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
                 if (tailor.info(d).get("show") == "内部管理" or tailor.internal(d))
                 and not (tailor.internal(d) and tailor.published(d))}   # 公開に出す社内向けの文書は語を見る（rev107 の (f)）
+    changed = pr_changed(repo.root, DP.OUT)   # PR で変えた文書の分は、仕様の確定を待たずに止める（前からある分は警告のまま）
     for rel, words in customer_words.scan(out, internal, repo.root).items():
+        where = f"{DP.OUT}/{rel}"
+        say, why = (rep.err, "この PR で変えた文書。") if where in changed else (rep.warn, "")
         if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
-            rep.warn("N5", f"{DP.OUT}/{rel}", f"案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
-                                               "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")
+            say("N5", where, f"{why}案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
+                             "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")
             continue
-        rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語か、番号を消した跡の壊れた文がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す。この案件で出してよい語は {tailor.FILE} の words の allow に書く")
+        say("N5", where, f"{why}客先向けの文書に社内の語か、番号を消した跡の壊れた文がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す。この案件で出してよい語は {tailor.FILE} の words の allow に書く")
 
 
 def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None,

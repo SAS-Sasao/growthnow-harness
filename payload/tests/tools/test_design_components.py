@@ -41,7 +41,9 @@ def project(containers=None, modules=None, interface=None, http_api=None, ops=Tr
     rows = []
     for k, c in enumerate(modules if modules is not None else [None], 1):
         row = {"id": f"MD-{k:02d}", "name": f"mod{k}", "label": f"まとまり{k}", "layer": "domain", "depends_on": [], "classes": []}
-        if c is not None:
+        if c == "削除":
+            row["status"] = "削除"
+        elif c is not None:
             row["container"] = c
         rows.append(row)
     files[MODULES] = dump({"meta": {"title": "モジュール構成", "renders_to": [{"doc": "DOC-D02", "part": "1"}]}, "items": rows})
@@ -109,30 +111,40 @@ def test_取り決めのファイルの行(tmp_path, case):
     assert dict(pairs)["ファイル・電文の形"] == case["fields"].get("format", "—")
 
 
-# ---------------------------------------------------------------- API 一覧の 1 文
+# ---------------------------------------------------------------- API 一覧の「該当なし」と 1 文
+AGREED = {"method": "gRPC", "agreement": {"file": "specs/contracts/stock.proto"}}
+
+
 @pytest.mark.parametrize("case", cases("no_http"))
-def test_HTTP_の無い案件の_API_一覧の1文(tmp_path, case):
-    root = make(tmp_path, project(http_api=case["http_api"], ops=case["ops"], interfaces=case["interfaces"]))
+def test_HTTP_の無い案件の_API_一覧(tmp_path, case):
+    root = make(tmp_path, project(http_api=case["http_api"], ops=case["ops"], interfaces=case["interfaces"],
+                                  interface=AGREED if case["agreement"] else None))
     out = root / "deliverables"
     render.render(root, out, today="2026-12-20", office_fit="off")
     pages = list(out.rglob("DOC-D16_*.html"))
     books = list(out.rglob("DOC-D16_*.xlsx"))
     html = pages[0].read_text(encoding="utf-8") if pages else ""
     cells = [str(c.value) for p in books for ws in load_workbook(p).worksheets for row in ws.iter_rows() for c in row if c.value]
-    said = [t for t in cells if "HTTP のほかの方式" in t]
-    if not case["note"]:
-        assert "HTTP のほかの方式" not in html and said == []
+    said = [re.sub(r"\s", "", t) for t in cells if "HTTP のほかの方式" in t]
+    want = re.sub(r"\s", "", SPEC["note"])
+    assert said == ([want] if case["note"] else [])
+    assert ("HTTP のほかの方式" in html) == case["note"]
+    empty = r'<td[^>]*colspan="6"[^>]*>該当なし</td>'
+    if not case["none"]:
+        assert not re.search(empty, html) and "該当なし" not in cells
         return
     assert books, "HTTP の API が無くても Excel を作る"
-    want = re.sub(r"\s", "", SPEC["note"])
-    assert [re.sub(r"\s", "", t) for t in said] == [want]
-    first = html[html.index('id="p1"'):html.index('id="p2"')]
-    assert "<table" in first and "まだ書いていない" not in first and first.index("<table") < first.index("HTTP のほかの方式")
-    assert want in re.sub(r"\s", "", re.sub(r"<[^>]+>", "", first))
-    ws = load_workbook(books[0])["1.API 一覧"]
-    assert [c.value for c in ws[4]] == ["No.", "API", "操作", "受け持つ機能", "業務のエラー", "ID"]
-    assert ws["A5"].value == "該当なし" and "A5:F5" in [str(x) for x in ws.merged_cells.ranges]   # 細い No. の列で折り返さない
-    assert re.search(r'<td[^>]*colspan="6"[^>]*>該当なし</td>', first)
+    first, second = html[html.index('id="p1"'):html.index('id="p2"')], html[html.index('id="p2"'):]
+    for part in (first, second):
+        assert re.search(empty, part) and "まだ書いていない" not in part
+    if case["note"]:
+        assert first.index("<table") < first.index("HTTP のほかの方式")
+        assert want in re.sub(r"\s", "", re.sub(r"<[^>]+>", "", first))
+    wb = load_workbook(books[0])
+    for name in ("1.API 一覧", "2.API の定義"):
+        ws = wb[name]
+        assert ws["A5"].value == "該当なし" and "A5:F5" in [str(x) for x in ws.merged_cells.ranges], name   # 細い列で折り返さない
+    assert [c.value for c in wb["1.API 一覧"][4]] == ["No.", "API", "操作", "受け持つ機能", "業務のエラー", "ID"]
 
 
 # ---------------------------------------------------------------- 文書の元の原本（版と改版履歴・作り直しの判定）
@@ -154,6 +166,7 @@ def test_欄が効く案件だけ_方式と外部_IF_が元の原本に入る(tm
 def check_files(name) -> dict:
     two = ["業務の API", "夜間の処理"]
     places = ("api", "batch", "db")   # プログラムを置く構成要素が 2 つ
+    proto = {"specs/contracts/stock.proto": 'syntax = "proto3";\n'}
     grpc = {"method": "gRPC", "agreement": {"file": "specs/contracts/stock.proto", "version": "第 3 版"}}
     return {
         None: lambda: dict(DESIGN),
@@ -169,6 +182,14 @@ def check_files(name) -> dict:
         "http_word": lambda: project(http_api="無し"),
         "api_empty": lambda: project(ops=False),
         "http_false": lambda: project(http_api=False, ops=False),
+        "api_empty_true": lambda: project(http_api=True, ops=False),
+        "unknown_key": lambda: {**project(interface={**grpc, "agreement": {**grpc["agreement"], "versoin": "第 3 版"}}), **proto},
+        "unknown_owner": lambda: {**project(interface={**grpc, "agreement": {**grpc["agreement"], "owner": "SH-99"}}), **proto},
+        "kind_screen": lambda: project(containers=two, modules=[None, None], kinds=("api", "screen")),
+        "kind_app": lambda: project(containers=two, modules=[None, None], kinds=("api", "app")),
+        "kind_queue": lambda: project(containers=two, modules=[None, None], kinds=("api", "queue")),
+        "by_label": lambda: project(containers=[{"name": "api", "label": "業務の API"}, {"name": "job", "label": "夜間の処理"}], modules=two, kinds=places),
+        "removed_module": lambda: project(containers=two, modules=["業務の API", "夜間の処理", "削除"], kinds=places),
     }[name]()
 
 
@@ -190,6 +211,13 @@ def test_検査(tmp_path, case):
 def test_取り決めのファイルが無いと設計の承認では誤りになる(tmp_path):
     got = findings(make(tmp_path, check_files("missing_file")), "spec")
     assert [(i["code"], i["level"]) for i in got] == [("D5", "error")], got
+
+
+def test_取り決めのファイルの場所が絶対パスなら知らせる(tmp_path):
+    root = make(tmp_path, {**check_files("file")})
+    p = root / IFS
+    p.write_text(p.read_text(encoding="utf-8").replace("specs/contracts/stock.proto", str(root / "specs/contracts/stock.proto")), encoding="utf-8")
+    assert [(i["code"], i["level"]) for i in findings(root)] == [("D5", "warn")]
 
 
 @pytest.mark.parametrize("name", ["unfilled", "api_empty"])

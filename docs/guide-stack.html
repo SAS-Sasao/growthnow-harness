@@ -242,7 +242,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li><strong>呼び方は変わらない</strong>: <code class="cc nw">/new-project</code>・<code class="cc nw">/env-setup</code>・<code class="cc nw">/build-loop</code> を、今までと同じに打つ。</li>
 <li><strong>足す物は 2 つ</strong>: 作り方の定義 1 枚と、部品ごとの入口（決まった名前の台本）。書くのは AI の担当で、人は承認する。</li>
-<li><strong>限り</strong>: 部品ごとの試験を CI が回す仕組みは、まだ入っていない。今そろうのは、置き場所の守り・試験の確定・順の確かめ・環境の用意までである。</li>
+<li><strong>CI</strong>: 部品ごとに、用意・点検・試験・赤の見直しを回す。足す設定は無い。</li>
+<li><strong>限り</strong>: 守りがその技術で本当に止めるかを確かめる段（適合の試し）は、まだ無い。初めて使う技術では、最初の機能の PR を人が細かく見る。</li>
 </ul>
 <p>欄の 1 つずつの意味と、入口の細かい約束は<a href="./stack-definition.html">作り方の定義</a>にある。</p>
 <h2 id="s-全体の順">全体の順</h2>
@@ -488,7 +489,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">業務のシナリオは Gherkin で書き、手順は Python のまま</div></td>
 </tr>
 <tr>
-<td><div class="cw">単体テストを、入口 <code class="nw">test</code> で走らせる</div></td>
+<td><div class="cw">単体テストを、<code>uv run python tools/stacks/parts.py test &lt;部品&gt;</code> で走らせる</div></td>
 <td><div class="cw">試験を先に書き、確定してから実装する</div></td>
 </tr>
 <tr>
@@ -542,6 +543,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>「人の承認を待っている」と出て終わらない</td>
 <td><div class="cw">入口が main の物と違う。環境の PR を承認して main に入れる</div></td>
+</tr>
+<tr>
+<td>赤の確かめで「未確認」と出る</td>
+<td><div class="cw">未実装の印まで届かずに落ちている。試験の書き間違いか、骨組みが印を返していないかを見る</div></td>
 </tr>
 <tr>
 <td>試験が 1 件も走っていないと出る</td>

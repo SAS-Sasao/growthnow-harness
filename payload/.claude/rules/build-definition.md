@@ -32,9 +32,10 @@ paths:
 | `conftest.py`・`pytest.ini`・`vitest.config.*`（試験の走り方） | 分類 `control` に当たる所。`env-engineer` だけが書く |
 | `pyproject.toml`・`package.json` と lock（依存） | 分類 `depends` に当たる所。`env-engineer` だけが書く |
 | 生成した物・説明など | 分類 `generated`（手で書かない）・`other` に当たる所 |
-| `uv run pytest` の単体テスト・`npm test` | `script/gn/<部品>/test <空のフォルダの絶対パス> [UT-001 …]` |
-| `npm run build`・型の確かめ | `script/gn/<部品>/build` |
-| 整形と点検の道具（ruff など） | `script/gn/<部品>/lint` |
+| `uv run pytest` の単体テスト・`npm test` | `uv run python tools/stacks/parts.py test <部品>`。入口を打ち、確定した UT が全部走って通ったかまで見る |
+| 赤を見る `red_check.py tests/unit/…` | `uv run python tools/red_check.py <その部品の試験のファイル> --trailer`。未実装の印で落ちた物だけを赤と認める |
+| `npm run build`・型の確かめ | `uv run python tools/stacks/parts.py prepare <部品>`（道具と依存・DB・組み立て） |
+| 整形と点検の道具（ruff など） | `uv run python tools/stacks/parts.py lint <部品>` |
 | `docker compose up -d` でアプリを起こす | シナリオの試験は、頼んだ部品を道具が起こす（`outside`）。画面の試験の前は `bash tools/stacks/e2e-up.sh` |
 | `uv add`・`npm install` | 定義の `dependency_commands`。打てるのは `env-engineer` だけ |
 | 名前 `test_UT_001_…` | その言語の書き方で、名前の中に `UT-001`・`UT_001`・`UT001` のどれか |

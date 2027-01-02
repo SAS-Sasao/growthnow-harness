@@ -41,7 +41,7 @@ color: green
 - force push・タグを打つ・本番の操作をしない
 
 ## 終わりの条件
-- 単体テスト（同梱の組み合わせでは `uv run pytest -q`、定義のある部品では入口 `test`）と、`uv run python tools/spec_check.py --build` が通る
+- 単体テスト（同梱の組み合わせでは `uv run pytest -q`、定義のある部品では `uv run python tools/stacks/parts.py test <部品>`）と、`uv run python tools/spec_check.py --build` が通る
 - `uv run python tools/loop_check.py --base origin/main` の誤りが 0 件（二重の輪の順・赤の記録・題の形）
 
 ## 返し方

@@ -38,6 +38,7 @@ import sys
 import unicodedata
 
 from lxml import etree
+from PIL import Image as PILImage
 from pptx import Presentation
 from pptx.dml.color import RGBColor
 from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
@@ -1034,6 +1035,8 @@ class Deck:
         self.path = [None, None, None]   # いまの章・節・項
         self.front = True     # 目次より前の枚（この文書について・位置づけ・改版履歴）は見出しを出さない
         self.lead = None      # いまの節の冒頭の文
+        self.warns = []       # 作れたが、人に知らせる事（{kind, text}。画面の写しを載せられなかった手順など）
+        self.shot_refs = []   # 載せた画面の写しの番号（次に作る時に、置き場から消えていないかを見る）
 
     # ------------------------------------------------------------ 目次の項目
     @staticmethod
@@ -3926,6 +3929,12 @@ def index_names(root: pathlib.Path) -> None:
         if pid in found and i not in found:
             found[i] = (f"{found[pid][0]}の要件", rel)
     NAMES.update(found)
+    # 画面の名前は画面一覧を正にする（同じ番号は要件の想定の画面にもあり、先に読んだ方の古い名前が出ないようにする）
+    listed = rootp / "docs/02-design/02-screens/screens.yaml"
+    d = yaml.safe_load(listed.read_text(encoding="utf-8")) if listed.is_file() else None
+    for r in (d.get("items") if isinstance(d, dict) else None) or []:
+        if isinstance(r, dict) and isinstance(r.get("id"), str) and str(r.get("name") or "").strip():
+            NAMES[r["id"]] = (str(r["name"]), listed.relative_to(rootp).as_posix())
 
 
 def named(v):
@@ -4177,7 +4186,7 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     path = out / (file_name or f"{doc['id']}_{doc.get('file_name', 'slides')}.pptx")
     prs.save(path)
     covers = sorted({c for x in deck.slides for c in x["covers"]})
-    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "byline": by, "catalog": cat, "doc": own, "points": points}
+    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "byline": by, "catalog": cat, "doc": own, "points": points, "warnings": deck.warns, "shot_refs": deck.shot_refs}
 
 
 # ---------------------------------------------------------------- 文書の作り（オーナー 2026-12-20）
@@ -5439,6 +5448,18 @@ def r_master_schedule(deck, root, sec):
                     [[m["name"], m["date"] or _ym_text(m["m"])] for m in ov], widths=[4, 1.5], detail=sec.get("detail"), source=sec.get("source_label"))
 
 
+def _has_steps(m: dict) -> bool:
+    return any(isinstance(sl, dict) and sl.get("type") == "item_tables" and sl.get("style") == "sentences" for sl in m.get("slides") or [])
+
+
+def _shots_digest(root: pathlib.Path, mapping_path: pathlib.Path) -> str | None:
+    """手順の頁に載る画面の写しの控え（原本の置き場の物なので、どの場所で比べても同じ）。写しを使わない対応表は None（比べない）。"""
+    if not _has_steps(yaml.safe_load(pathlib.Path(mapping_path).read_text(encoding="utf-8"))):
+        return None
+    import manual_shots as MS
+    return MS.digest(pathlib.Path(root))
+
+
 def select_items(root, sec):
     """表・集計の行を原本から取り出す。path（点で区切る）か parts（[{path, tag}]: 複数の欄を 1 つの表に。_tag に区分の名前）。
     where（{key: 正規表現}）で絞り、sort（[{key, order}]）で並べる。文字列の行は {"_": 文字列} にする（key "." で読む）。"""
@@ -5528,7 +5549,10 @@ def r_table(deck, root, sec):
 
 def r_item_tables(deck, root, sec):
     """1 件に 1 つの表（操作マニュアルの、したいことごとの操作）。題は title の {欄} をその件の値にし、above の欄を表の上に「見出し: 値」で出す。
-    rows は件の中の並びの欄。列の _no は件の中の番号。"""
+    rows は件の中の並びの欄。列の _no は件の中の番号。style: sentences は、表にせず番号つきの文と画面の写しで出す（r_item_steps）。"""
+    if sec.get("style") == "sentences":
+        r_item_steps(deck, root, sec)
+        return
     cell = lambda it, k: str(it["_no"]) if k == "_no" else (value_text(k, _get(it, k)) or fmt_cell(named(_get(it, k))))   # noqa: E731
     for it in select_items(root, sec):
         rows = [r if isinstance(r, dict) else {"_": r} for r in it.get(sec["rows"]) or []]
@@ -5538,6 +5562,219 @@ def r_item_tables(deck, root, sec):
                     [[cell({**r, "_no": n}, c["key"]) for c in sec["columns"]] for n, r in enumerate(rows, 1)],
                     [c.get("width", 1) for c in sec["columns"]], covers_of=lambda ch: sec.get("covers", []), detail=sec.get("detail"),
                     note=sec.get("note"), source=sec.get("source_label"), top_note=above or None)
+
+
+# ---------------------------------------------------------------- 操作マニュアルの手順（番号つきの文と、画面の写し）
+STEP_PT, TALL_PT = 14, 18          # 画面の写しと並べる頁の字・画面の無い手順だけの頁の字
+STEP_MOST = 6                      # 1 枚の手順の数の上限（超える分は、同じ画面をもう一度出して番号を続ける。字を小さくして詰めない）
+STEP_X, STEP_W, STEP_GAP, STEP_RIGHT = Inches(0.4), Inches(4.0), Inches(0.28), Inches(0.35)
+STEP_BOTTOM = Inches(6.98)
+STEP_RED = RGBColor(0xE0, 0x00, 0x1B)   # 写しの上の印。画面の色と重ならない赤
+MARK_D = Inches(0.26)
+STEP_NONE = ("", "—", "-", "なし", "特になし")
+
+
+def _step_no(n: int) -> str:
+    return chr(0x2775 + n) if n <= 10 else (chr(0x24EB + n - 11) if n <= 20 else f"{n}.")
+
+
+def _step_lines(v) -> list[str]:
+    """原本の値（文・文の並び・改行のある文）を、客先向けに整えた行にする（内の番号と道具の字は表と同じ整え方で外す）。"""
+    parts = v if isinstance(v, list) else str(v or "").split("\n")
+    return [t for t in (fmt_cell(str(x).strip()).strip() for x in parts if str(x).strip()) if t not in STEP_NONE]
+
+
+def _step_text(r: dict) -> tuple[str, str]:
+    """手順の文（すること。どうなるか。）と注意。並びと改行は、段落の中の改行（\v）で 1 行ずつにする。"""
+    do, expect, note = (_step_lines(r.get(k)) for k in ("do", "expect", "note"))
+    sep = "\v" if len(do) > 1 or len(expect) > 1 else ""
+    return sep.join(x.rstrip("。") + "。" for x in (*do, *expect)), "\v".join(note)
+
+
+def _step_h(r: dict, width, pt, gap) -> int:
+    inner = width - Inches(0.46)
+    text, note = _step_text(r)
+    h = est_lines(text, inner, pt) * Pt(pt * 1.3) + Pt(gap)
+    if note:
+        h += est_lines("注意: " + note, inner, pt - 2) * Pt((pt - 2) * 1.3)
+    return int(h)
+
+
+def _step_pages(rows: list, width, room, pt, gap) -> list[list]:
+    """rows は [(番号, 手順)]。高さと数の上限で頁に分ける。"""
+    out, cur, used = [], [], 0
+    for n, r in rows:
+        h = _step_h(r, width, pt, gap)
+        if cur and (used + h > room or len(cur) >= STEP_MOST):
+            out.append(cur)
+            cur, used = [], 0
+        cur.append((n, r))
+        used += h
+    return out + [cur] if cur else out
+
+
+def _step_box(slide, rows: list, x, y, w, h, pt, gap) -> None:
+    tb = slide.shapes.add_textbox(x, y, w, h)
+    tb.name = "手順の文"
+    tf = tb.text_frame
+    tf.word_wrap = True
+    tf.margin_left = tf.margin_right = Inches(0.04)
+    tf.margin_top = tf.margin_bottom = 0
+    hang = Inches(0.36)
+
+    def paragraph(first: bool, indent):
+        p = tf.paragraphs[0] if first else tf.add_paragraph()
+        pPr = p._p.get_or_add_pPr()
+        pPr.set("marL", str(int(hang)))
+        pPr.set("indent", str(int(-indent)))
+        return p
+    for k, (n, r) in enumerate(rows):
+        text, note = _step_text(r)
+        p = paragraph(k == 0, hang)
+        tabs = etree.SubElement(p._p.get_or_add_pPr(), qn("a:tabLst"))
+        etree.SubElement(tabs, qn("a:tab")).set("pos", str(int(hang)))
+        head = p.add_run()
+        head.text = _step_no(n) + "\t"
+        _font(head, pt + 2, False, STEP_RED)
+        _put_runs(p, text, w - Inches(0.46), pt, False, INK)
+        p.space_after = Pt(2 if note else gap)
+        if note:
+            q = paragraph(False, 0)
+            _put_runs(q, "注意: " + note, w - Inches(0.46), pt - 2, False, MUTED)
+            q.space_after = Pt(gap)
+
+
+def _mark_spots(image, frames: list, d: float) -> list[tuple[float, float]]:
+    """番号の丸の左上（写しの画素）。枠の周りのうち、字や線にも、ほかの枠や丸にも掛からない所を選ぶ。"""
+    side = int(d) + 2                  # 写しの左右の外にも置ける
+    pad = PILImage.new("L", (image.width + 2 * side, image.height), 255)
+    pad.paste(image.convert("L"), (side, 0))
+    px = pad.load()
+
+    def ink(x0: int, y0: int, n: int) -> float:
+        if x0 < 0 or y0 < 0 or x0 + n > pad.width or y0 + n > pad.height:
+            return 10.0
+        c = sum(abs(px[i, j] - px[i + 1, j]) > 20 or abs(px[i, j] - px[i, j + 1]) > 20 for j in range(y0, y0 + n - 1) for i in range(x0, x0 + n - 1))
+        return c / ((n - 1) ** 2)
+    taken: list = []
+    for k, (x0, y0, x1, y1) in enumerate(frames):
+        cx, cy, g = (x0 + x1) / 2, (y0 + y1) / 2, 3
+        spots = [(x0 - d - g, cy - d / 2, 0), (x1 + g, cy - d / 2, 0), (x0 - d * 0.7, y0 - d * 0.7, 0.005), (cx - d / 2, y1 + g, 0.005),
+                 (cx - d / 2, y0 - d - g, 0.005), (x1 + g + d * 0.6, cy - d / 2, 0.008), (x1 - d - g, cy - d / 2, 0.02),
+                 (x1 - d * 0.3, y0 - d * 0.7, 0.01), (x0 + g, y1 + g, 0.01)]
+
+        def score(c, k=k):
+            b = (c[0] + 4, c[1] + 4, c[0] + d - 4, c[1] + d - 4)
+            hit = any(b[0] < o[2] and b[2] > o[0] and b[1] < o[3] and b[3] > o[1] for i, o in enumerate(frames) if i != k)
+            hit = hit or any((c[0] - tx) ** 2 + (c[1] - ty) ** 2 < (d * 0.97) ** 2 for tx, ty in taken)
+            e = ink(int(c[0]) + side, int(c[1]), int(d))
+            return e + (0.3 if e > 0.01 else 0.0) + c[2] + (1.0 if hit else 0.0)
+        best = min(spots, key=score)
+        taken.append((best[0], best[1]))
+    return taken
+
+
+def _shot_picture(slide, path: pathlib.Path, marks: list, x, y, w, h, alt: str) -> None:
+    """写しを幅と高さに収めて置き、marks [(番号, [x, y, 幅, 高さ])]（写しの画素）に枠と番号を描く。画像には焼き込まない。"""
+    with PILImage.open(path) as opened:
+        image = opened.convert("RGB")
+    scale = min(w / image.width, h / image.height)
+    pw, ph = int(image.width * scale), int(image.height * scale)
+    left = int(x + (w - pw) / 2)
+    pic = slide.shapes.add_picture(str(path), left, int(y), pw, ph)
+    pic.name = "画面の写し"
+    pic._element.nvPicPr.cNvPr.set("descr", alt)   # 代替テキスト。指定しないと、写しのファイルの名前（内の番号）が出る
+    pic.line.color.rgb = RGBColor(0x8A, 0x8F, 0x98)
+    pic.line.width = Pt(0.75)
+    frames = [(max(0, bx - 4), max(0, by - 3), min(image.width, bx + bw + 4), min(image.height, by + bh + 3)) for _, (bx, by, bw, bh) in marks]
+    for (n, _), (x0, y0, x1, y1), (sx, sy) in zip(marks, frames, _mark_spots(image, frames, MARK_D / scale)):
+        fr = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, int(left + x0 * scale), int(y + y0 * scale), int((x1 - x0) * scale), int((y1 - y0) * scale))
+        fr.name = f"印の枠 {n}"
+        fr.fill.background()
+        fr.line.color.rgb = STEP_RED
+        fr.line.width = Pt(1.75)
+        fr.shadow.inherit = False
+        dot = slide.shapes.add_shape(MSO_SHAPE.OVAL, int(left + sx * scale), int(y + sy * scale), MARK_D, MARK_D)
+        dot.name = f"印 {n}"
+        dot.fill.solid()
+        dot.fill.fore_color.rgb = STEP_RED
+        dot.line.color.rgb = RGBColor(0xFF, 0xFF, 0xFF)
+        dot.line.width = Pt(1)
+        dot.shadow.inherit = False
+        tf = dot.text_frame
+        tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+        tf.word_wrap = False
+        tf.vertical_anchor = MSO_ANCHOR.MIDDLE
+        p = tf.paragraphs[0]
+        p.alignment = PP_ALIGN.CENTER
+        r = p.add_run()
+        r.text = str(n)
+        _font(r, 11, True, RGBColor(0xFF, 0xFF, 0xFF))
+
+
+def r_item_steps(deck, root, sec):
+    """1 件の操作を番号つきの短い文で左に書き、右に画面の写しと印を置く（操作マニュアル DOC-O03）。
+    写しは手順が指した物だけ（tools/manual_shots.py）。同じ写しを指す続きの手順は 1 枚にまとめ、写しの無い手順は、
+    同じ画面なら前の写しの頁に続け、そうでなければ文だけの頁にする。"""
+    import evidence_capture as EC
+    import manual_shots as MS
+    items = select_items(root, sec)
+    shots, found = MS.resolve(root, items)
+    deck.warns += [{"kind": "画面の写し", "text": msg} for _, _, _, msg in found]
+    if old := MS.behind(root, items):
+        deck.warns.append({"kind": "画面の写し", "text": f"撮り直した写しを原本の置き場へ写していない（{len(old)} 件: {'・'.join(old[:8])}）。{MS.KEEP}"})
+    deck.shot_refs += MS.placed(items, shots)
+    if shots:
+        deck.warns.append({"kind": "画面の写しの大きさ", "text": MS.total(v["image"] for v in shots.values())})
+    listed = load_yaml(root, EC.SCREEN_LIST) or {}
+    screens = {str(x.get("id")): str(x.get("name") or "") for x in listed.get("items") or [] if isinstance(x, dict)}
+    for it in items:
+        rows = [(n, r if isinstance(r, dict) else {"do": str(r)}) for n, r in enumerate(it.get(sec["rows"]) or [], 1)]
+        name = re.sub(r"\{(\w+)\}", lambda m_, it=it: fmt_cell(named(_get(it, m_[1]))), sec["title"])
+        above = "\n".join(f"{a['label']}: {value_text(a['key'], _get(it, a['key'])) or fmt_cell(named(_get(it, a['key'])))}"
+                          for a in sec.get("above") or [] if _get(it, a["key"]))
+        groups: list = []   # [(写し | None, 画面の番号, [(番号, 手順)])]
+        for n, r in rows:
+            pic = shots.get((str(it.get("id") or ""), n))
+            image, screen = pic and pic["image"], str(r.get("screen") or "")
+            last = groups[-1] if groups else None
+            if last and (last[0] == image if image else last[0] is None or (screen != "" and last[1] == screen)):
+                last[2].append((n, r))
+            else:
+                groups.append((image, screen, [(n, r)]))
+        top = BODY_TOP - Inches(0.05)
+        bottom = NOTE_TOP - Inches(0.06) if sec.get("note") else STEP_BOTTOM
+        # 題が長いときは、行う人と使う画面を題の横に置かず、1 枚目の文の上に置く
+        beside = MARGIN + Pt(text_width_em(name + "（00/00）") * SIZES["title"]) < Inches(7.3)
+        head_h = 0 if beside or not above else int(est_lines(above, STEP_W - Inches(0.08), SIZES["note"]) * Pt(SIZES["note"] * 1.3) + Pt(10))
+        pages: list = []    # [(写し | None, [(番号, 手順)])]
+        for image, _, mine in groups:
+            room = bottom - top - (0 if pages else head_h)
+            if image:
+                pages += [(image, p) for p in _step_pages(mine, STEP_W, room - Inches(0.05), STEP_PT, 10)]
+            else:
+                pages += [(None, p) for p in _step_pages(mine, Inches(10.5), room - Inches(0.2), TALL_PT, 30)]
+        for k, (image, mine) in enumerate(pages or [(None, [])], 1):
+            title = name if len(pages) <= 1 else f"{name}（{k}/{len(pages)}）"
+            s = deck.add("図・表", title, covers=sec.get("covers", []), note=sec.get("note"))
+            down = 0
+            if k == 1 and above:
+                if beside:
+                    textbox(s, Inches(7.4), Inches(0.3), W - Inches(7.9), Inches(0.66), above, pt=SIZES["note"], color=MUTED,
+                            align=PP_ALIGN.RIGHT, anchor=MSO_ANCHOR.MIDDLE, name="行う人と画面")
+                else:
+                    textbox(s, STEP_X, top, STEP_W, head_h, above, pt=SIZES["note"], color=MUTED, name="行う人と画面")
+                    down = head_h
+            if not image:
+                if mine:
+                    _step_box(s, mine, STEP_X, top + down + Inches(0.2), Inches(10.5), bottom - top - down - Inches(0.2), TALL_PT, 30)
+                continue
+            _step_box(s, mine, STEP_X, top + down + Inches(0.05), STEP_W, bottom - top - down - Inches(0.05), STEP_PT, 10)
+            at = STEP_X + STEP_W + STEP_GAP
+            marks = [(n, box) for n, _ in mine for box in (shots.get((str(it.get("id") or ""), n)) or {}).get("marks", [])]
+            nums = f"{mine[0][0]}" if len(mine) == 1 else f"{mine[0][0]}〜{mine[-1][0]}"
+            screen = screens.get(str(mine[0][1].get("screen") or ""), "")
+            _shot_picture(s, image, marks, at, top, int(W - at - STEP_RIGHT), bottom - top, f"{fmt_cell(screen) if screen else '操作'}の画面（手順 {nums}）")
 
 
 def _get(it, key):
@@ -8502,6 +8739,8 @@ def generator_digest(mapping_path: pathlib.Path, template: pathlib.Path = TEMPLA
     files += [CHECKLISTS / c["file"] for c in m.get("checklists", [])]
     files += [pathlib.Path(RM.__file__).resolve(), RM.COMMON_SCREENS]   # 機能要件の業務単位・画面の遷移の組み立て
     files.append(pathlib.Path(screen_table.__file__).resolve())            # 画面と使う人の表の組み立て
+    if _has_steps(m):
+        files.append(pathlib.Path(__file__).resolve().parent / "manual_shots.py")   # 手順と画面の写しのつなぎ
     if variant:
         files.append(pathlib.Path(__file__).resolve().parent / "subsystems.py")
     if any(isinstance(sl, dict) and sl.get("type") == "manage" for sl in m.get("slides") or []):
@@ -8576,6 +8815,9 @@ def stale_reasons(root: pathlib.Path, path: pathlib.Path, mapping_path: pathlib.
         out.append("改版履歴（承認のタグ・改版の記録）か表紙の人が、作った後に変わった")
     if st.get("generator") != generator_digest(mapping_path, template, variant):
         out.append("生成器・様式・対応表・記載事項の一覧のどれかが、作った後に変わった")
+    shots = _shots_digest(root, mapping_path)
+    if shots is not None and st.get("shots", "") != shots:
+        out.append("画面の写しが、作った後に変わった")
     if catalog is not None and st.get("map") != map_digest(root, catalog):
         out.append("成果物の関連（位置づけの図）が、作った後に変わった")
     for rel, h in sorted((st.get("sources") or {}).items()):
@@ -8597,6 +8839,15 @@ def stale_reasons(root: pathlib.Path, path: pathlib.Path, mapping_path: pathlib.
     return out
 
 
+def _lost_shots(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path) -> list:
+    """前に作った文書が載せた写しのうち、原本がまだ指しているのに置き場に無い物（黙って写しの無い文書にしない）。"""
+    st = read_stamp(out_file) if pathlib.Path(out_file).is_file() else None
+    if not st or not st.get("shot_refs") or not _has_steps(yaml.safe_load(pathlib.Path(mapping_path).read_text(encoding="utf-8"))):
+        return []
+    import manual_shots as MS
+    return MS.lost(pathlib.Path(root), st["shot_refs"])
+
+
 def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path, office_fit: str = "off", template: pathlib.Path = TEMPLATE,
           variant: dict | None = None) -> dict:
     """対応表 1 つから pptx を作り、Office で測って直し（auto で Office があるときだけ）、網羅と崩れを検査し、作った元を記録する。
@@ -8605,6 +8856,10 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
     ROW_SCALE = ROW_SCALE_BASE   # 前の対応表で上げた倍率を持ち越さない
     out_file = pathlib.Path(out_file)
     out_file.parent.mkdir(parents=True, exist_ok=True)
+    if gone := _lost_shots(root, out_file, mapping_path):
+        return {"path": str(out_file), "slides": len(Presentation(str(out_file)).slides), "coverage": {}, "missing": 0, "issues": [],
+                "fit": {"office": False, "issues": []}, "points": {"empty": [], "bad": []}, "kept_old": gone,
+                "warnings": [{"kind": "画面の写し", "text": f"原本が指す画面の写しが置き場に無いので、前に作った物を残した（{'・'.join(gone[:8])}）。撮り直して写す"}]}
     res = render(root, out_file.parent, pathlib.Path(mapping_path), template, file_name=out_file.name, variant=variant)
     fit = {"office": False, "issues": []}
     if office_fit == "auto":
@@ -8620,11 +8875,12 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
                            "revisions": revisions_digest(res.get("revisions"), byline=res.get("byline")),
                            "revisions_strict": revisions_digest(res.get("revisions"), True, res.get("byline")),
                            "map": map_digest(root, res.get("catalog") or {}),
+                           "shots": _shots_digest(root, mapping_path) or "", "shot_refs": res.get("shot_refs") or [],
                            "points": {"digest": SP.digest(root, points_docs(mapping_path, variant)), "bad": res["points"]["bad"]},
                            "base": IB.item_base(root, [r for r in read if (pathlib.Path(root) / r).exists()]),   # 取り込みの前の確かめ（import_base）
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})
     return {"path": str(out_file), "slides": res["slides"], "coverage": cov, "missing": missing, "issues": issues, "fit": fit, "points": res["points"],
-            "warnings": pptx_warnings(out_file, flow_fatal)
+            "warnings": res.get("warnings", []) + pptx_warnings(out_file, flow_fatal)
             + [{"kind": "上部の文の書き直し・誤り（render.py --check で止まる）", "text": b} for b in res["points"]["bad"]]}
 
 

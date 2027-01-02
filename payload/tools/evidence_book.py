@@ -62,7 +62,7 @@ VERDICTS = ("OK", "NG", "保留", "未実施")
 RUN_KEYS = EC.RUN_KEYS
 RUN_ALL_KEYS = RUN_KEYS + ("feature", "env", "finished", "reviewer", "reviewed_on", "review_no", "with")   # これ以外は書き間違いとして注意に出す
 REC_KEYS = ("kind", "it", "pattern", "no", "at", "image", "log", "db", "error", "capture_error", "aborted", "skipped", "scenario",
-            "sha256", "spec_sha", "run_sha", "action", "expected", "actual", "result", "defect", "_line")
+            "sha256", "spec_sha", "run_sha", "action", "expected", "actual", "result", "defect", "_line", "screen", "screen_sha", "guide", "test_words")
 _SID = id_shapes.of(*(LC.PREFIX[lv] for lv in IT_LEVELS))   # シナリオの番号（IT-NN・XT-NN）
 IMG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
 LOG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)
@@ -658,8 +658,10 @@ def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, n
     out = []
     want = (it, int(pat[1:]) if pat[1:].isdigit() else -1, "S" if kind == "step" else "E", no)
     sums = r.get("sha256") if isinstance(r.get("sha256"), dict) else {}
-    for key, (rx, label) in FILE_RX.items():
-        f = str(r.get(key) or "")
+    guide = r.get("guide") if isinstance(r.get("guide"), dict) else {}   # 操作の前の写し（操作マニュアルの印）
+    files = [(key, str(r.get(key) or "")) for key in FILE_RX] + [("image", str(guide.get("image") or ""))]
+    for key, f in files:
+        rx, label = FILE_RX[key]
         if not f:
             continue
         m = rx.match(f)
@@ -675,7 +677,7 @@ def _file_errors(run_dir: pathlib.Path, r: dict, it: str, pat: str, kind: str, n
             out.append(("error", f"{f} の sha256 が記録に無い（撮った後に差し替えていないかを照らせない。evidence_capture で取り直す）", "ファイルの控えが無い"))
         elif EC.sha256(path) != str(sums[f]):
             out.append(("error", f"{f} の sha256 が記録と合わない（撮った後に差し替えたか壊れた。取り直す）", f"{label}が差し替えられたか壊れた"))
-        if key == "image" and evidence_file(run_dir, r, key) is None:
+        if key == "image" and evidence_file(run_dir, {key: f}, key) is None:
             out.append(("error", f"画像 {f} を開けない（0 バイトか途中で切れた。取り直す）", "画像を開けない"))
         if key == "log":
             text = path.read_text(encoding="utf-8", errors="replace")

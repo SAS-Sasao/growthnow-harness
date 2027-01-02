@@ -19,6 +19,8 @@
   OM6 引継ぎを終えたのに、受け取りの記録と理解度の確認がそろっていない
   OM7 操作マニュアルの項目に、したいこと・行う人・操作・画面の動きが無い
   OM8 操作マニュアルのどこにも出てこない画面がある（警告。載せない画面は not_covered に理由を書く）
+  OM9〜OM12・OM14 操作マニュアルの手順と、テストで撮った画面の写しのつなぎ・印と手順の文の照らし・写しに写った試験用の字（tools/manual_shots.py）
+  OM13 操作マニュアルの利用者が読む文が です・ます でない（警告）
 """
 from __future__ import annotations
 
@@ -119,6 +121,28 @@ def check_operations(ops: dict, proc: dict, gone: set[str] = frozenset()) -> lis
 
 
 # ---------------------------------------------------------------- 操作マニュアル
+POLITE = ("ます", "ません", "ください", "です", "でした", "でしょう", "ましょう", "ました")
+
+
+def _impolite(text: str) -> bool:
+    """です・ます で終わらない文があるか。末尾のかっこの補いは除いて見る。"""
+    sentences = (re.sub(r"（[^（）]*）$|\([^()]*\)$", "", x.strip()) for x in text.split("。"))
+    return any(x and not x.endswith(POLITE) for x in sentences)
+
+
+def check_manual_style(man: dict) -> list[tuple[str, str, str, str]]:
+    """利用者が読む文（手順の操作・画面の動き・注意と、質問の答え）は です・ます で書く。道具は文を言い換えず、そのまま載せる。"""
+    out = []
+    for i in _rows(man.get("items")):
+        bad = [f"手順 {n} の{label}" for n, s in enumerate(_rows(i.get("steps")), 1) for k, label in (("do", "操作"), ("expect", "画面の動き"), ("note", "注意"))
+               if _s(s.get(k)) not in ("—", "-", "なし", "特になし") and _impolite(_s(s.get(k)))]
+        if bad:
+            out.append(("warn", "OM13", f"{MANUAL} {_s(i.get('id'))}", f"{_s(i.get('id'))} の{'・'.join(bad[:6])}{' ほか' if len(bad) > 6 else ''} が です・ます の文でない（利用者が読む文は です・ます で書く）"))
+    if late := [_s(r.get("question")) for r in _rows(man.get("faq")) if _impolite(_s(r.get("answer")))]:
+        out.append(("warn", "OM13", f"{MANUAL} faq", f"質問の答えが です・ます の文でないものが {len(late)} 件ある（{'・'.join(late[:4])}{' ほか' if len(late) > 4 else ''}）"))
+    return out
+
+
 def check_manual(man: dict, screens: dict) -> list[tuple[str, str, str, str]]:
     items = _rows(man.get("items"))
     if not items:
@@ -209,7 +233,11 @@ def check(root: pathlib.Path, catalog: dict | None = None) -> list[tuple[str, st
     out += check_handover(hand, catalog, _load(root, RISKS))
     if (root / OPERATIONS).exists() or (root / PROCEDURES).exists():
         out += check_operations(_load(root, OPERATIONS), _load(root, PROCEDURES), tailor.uncreated(catalog or {}))
-    out += check_manual(_load(root, MANUAL), _load(root, SCREENS))
+    man = _load(root, MANUAL)
+    out += check_manual(man, _load(root, SCREENS)) + check_manual_style(man)
+    if _rows(man.get("items")):
+        import manual_shots   # 撮った記録の読み方はエビデンスの道具と同じ（読み込みが重いので、使うときだけ）
+        out += manual_shots.check(root)
     return out
 
 

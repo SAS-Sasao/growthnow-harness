@@ -50,6 +50,7 @@ slides:
   source: docs/03-operations/user-manual.yaml
   path: items
   rows: steps
+  style: sentences   # 表にせず、番号つきの短い文と画面の写しで出す（写しは手順の shot が指した物だけ）
   title: '{name}'
   label: したいことごとの手順
   above:

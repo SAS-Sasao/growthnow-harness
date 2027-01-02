@@ -591,11 +591,12 @@ def keep(root: pathlib.Path) -> None:
         new.write_text(_json.dumps({"ready": ready, "running": rows}), encoding="utf-8")
         new.replace(record)                                # 読む側に、書きかけを見せない
 
-    ready = False
+    noted = ready = False
     signal.signal(signal.SIGTERM, stop)
     try:
         apps.open()
         note(False)                                        # 起こす前に書く。up が途中で止め切られても、down で止められる
+        noted = True
         apps.build()
         apps.reset()
         apps.start()
@@ -612,13 +613,12 @@ def keep(root: pathlib.Path) -> None:
         while not all(p.fallen() for p in apps.residents):
             time.sleep(0.2)
     finally:
-        mine = bool(apps.locks.held)                       # 鍵を取れなかった時の記録は、ほかの up の物
         try:
             apps.stop()
         except StackError as e:                            # 初めの理由を隠さない。番号が空かない事は、down も見る
             print(f"outside: {e}", file=sys.stderr)
         else:
-            if mine and not ready:
+            if noted and not ready:                        # 断られて書いていない時の記録は、前の回かほかの up の物
                 record.unlink(missing_ok=True)
 
 

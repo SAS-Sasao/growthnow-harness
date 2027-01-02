@@ -60,3 +60,8 @@ def test_関係図は会議を線にせず箱の番号の札_同じ組のやり�
 @pytest.mark.parametrize("count", ["TBD", "未定"])
 def test_人数が未定の行は_TBD_人と書かない(count):
     assert O.count_text({"count": count}) == "人数未定"
+
+
+@pytest.mark.parametrize("count, said", [("tbd", "人数未定"), ("未確認", "人数未定"), ("未定（INQ-001）", "人数未定"), ("若干名", "若干名"), ("約 80", "約 80 人")])
+def test_数でない人数に_人_を重ねない(count, said):
+    assert O.count_text({"count": count}) == said

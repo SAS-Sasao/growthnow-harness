@@ -539,3 +539,10 @@ def test_days_set_は_WBS_の作業の名前も受け_内訳の名前の一覧�
     assert t["per_unit"] == {"作成": 4, "内部レビュー": 0.5, "現地の確認": 1}   # 前の内訳は消えない
     with pytest.raises(SystemExit):
         run(root, "days", "set", "基本設計-画面", "--step", "読み合わせ=1", monkeypatch=monkeypatch)   # どこにも無い名前
+
+
+@pytest.mark.parametrize("step", ["作成=-3", "作成=三"])
+def test_days_set_は_負の日数と数でない値を_言葉で断る(tmp_path, monkeypatch, step):
+    root = make(tmp_path, {EST: EST_BODY})
+    with pytest.raises(SystemExit, match="0 以上の数"):
+        run(root, "days", "set", "基本設計-画面", "--step", step, monkeypatch=monkeypatch)

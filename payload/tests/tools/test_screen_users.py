@@ -64,3 +64,8 @@ def test_設計の画面の権限の役割が_要件の使う人に無いと知�
         """
     got = v6(repo(tmp_path, [], design))
     assert len(got) == 1 and "SC-09" in got[0] and "SH-90" in got[0] and "SH-01" not in got[0], got
+
+
+@pytest.mark.parametrize("name", ["取込エラー一覧", "エラーデータの修正", "ヘルプデスクの受付一覧", "初期パスワードの発行"])
+def test_名前に_エラー_ヘルプ_パスワード_があるだけの業務の画面は知らせない(tmp_path, name):
+    assert v6(repo(tmp_path, [screen(1, name, "一覧", PEOPLE[:4])])) == []

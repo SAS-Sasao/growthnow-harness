@@ -136,3 +136,12 @@ def test_ID_の後ろに同じ名前が括弧で並ぶときは_名前を_2_回�
     assert pp.prose("一覧は設計の DOC-D14（帳票一覧）、レイアウトは帳票詳細設計書で確定") == "一覧は設計の帳票一覧、レイアウトは帳票詳細設計書で確定"
     assert pp.prose("BP-01（受注）の後で出荷する") == "受注の後で出荷する"
     assert pp.prose("BP-01（出荷の前の段）の後") == "受注（出荷の前の段）の後"
+
+
+def test_名前に括弧がある物や_かぎ括弧_コロンで書いた名前も_1_回だけ(tmp_path):
+    root = _root(tmp_path)
+    (root / "docs/x.yaml").write_text("items:\n  - {id: FN-007, name: 受注の登録（新規）}\n", encoding="utf-8")
+    n = people.load_names(root)
+    for text in ("FN-007（受注の登録（新規））を使う", "FN-007「受注の登録（新規）」を使う", "FN-007: 受注の登録（新規）を使う", "FN-007：受注の登録（新規）を使う"):
+        assert n.prose(text) == "受注の登録（新規）を使う", text
+    assert n.prose("FN-007「別の名前」を使う") != "「別の名前」を使う"   # 違う名前のときは、番号の置き換えを残す

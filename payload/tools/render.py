@@ -327,7 +327,8 @@ FILE_LABELS["operations.yaml"] = {
 FILE_LABELS["ops-procedures.yaml"] = {
     "task": "作業", "before": "事前条件", "done": "完了条件", "minutes": "目安の時間（分）", "caution": "注意", "do": "操作", "expect": "期待値", "danger": "取り返せない操作",
     "on_fail": "失敗のときの対応", "rehearsed_on": "通しで確かめた日", "rehearsed_by": "確かめた人"}
-FILE_LABELS["user-manual.yaml"] = {"not_covered": "載せない画面", "why": "理由", "screen": "画面", "intro": "はじめに", "what": "項目", "text": "内容", "do": "操作", "expect": "画面の動き",
+FILE_LABELS["user-manual.yaml"] = {"shot": "画面の写し", "mark": "写しの印", "shot_ng_words": "写しに出さない字",   # 客先の頁には出さない（manual_hidden）
+    "not_covered": "載せない画面", "why": "理由", "screen": "画面", "intro": "はじめに", "what": "項目", "text": "内容", "do": "操作", "expect": "画面の動き",
                                    "faq": "よくある質問", "who": "行う人", "name": "したいこと", "question": "質問"}
 FILE_LABELS["handover.yaml"] = {"plan": "引継ぎの計画", "from": "渡す側", "to": "受け取る側", "how": "方法", "kind": "区分", "received": "受け取りの記録",
                                 "received_on": "受け取った日", "by": "受け取った人", "understood": "理解度の確認", "finished_on": "引継ぎを終えた日", "ref": "引き渡す物"}
@@ -555,6 +556,17 @@ def load(path: pathlib.Path):
         return {"_broken": True}
 
 
+def manual_hidden(doc: dict) -> dict:
+    """操作マニュアルの原本のうち、写しをつなぐための欄（shot・mark・shot_ng_words）は客先の頁に出さない。"""
+    if not isinstance(doc, dict):
+        return doc
+    doc = {k: v for k, v in doc.items() if k != "shot_ng_words"}
+    for it in doc.get("items") or []:
+        if isinstance(it, dict) and isinstance(it.get("steps"), list):
+            it["steps"] = [{k: v for k, v in s_.items() if k not in ("shot", "mark")} if isinstance(s_, dict) else s_ for s_ in it["steps"]]
+    return doc
+
+
 def sources(root: pathlib.Path) -> dict[str, dict]:
     out = {}
     for d in SOURCE_DIRS:
@@ -563,7 +575,7 @@ def sources(root: pathlib.Path) -> dict[str, dict]:
             for p in sorted(base.rglob("*.yaml")):
                 rel = str(p.relative_to(root))
                 if not rel.startswith("docs/00-project/runs/") and rel not in (REV.FILE, ENV_RECORD, tailor.FILE, REVIEW_ANALYSIS, "docs/02-design/common-candidates.yaml"):   # 実行の記録・改版の記録・環境の記録・テーラリング・レビュー指摘の社内の記録は文書の元ではない（改版履歴は全部の文書に出す。環境の記録はデプロイのフェーズゲートが読む。テーラリングは成果物一覧の列。共通の候補の採否は社内向けの作業の記録）
-                    out[rel] = wbs_uid.hidden(REV.gate_words(load(p))) if p.name == "plan.yaml" else tech_fit.hidden(load(p)) if p.name == "tech-stack.yaml" else load(p)   # フェーズゲートの版は呼び名で出し、変わらない印は出さない。技術スタックの照らす欄（fit）も出さない
+                    out[rel] = wbs_uid.hidden(REV.gate_words(load(p))) if p.name == "plan.yaml" else tech_fit.hidden(load(p)) if p.name == "tech-stack.yaml" else manual_hidden(load(p)) if p.name == "user-manual.yaml" else load(p)   # フェーズゲートの版は呼び名で出し、変わらない印は出さない。技術スタックの照らす欄（fit）も出さない
     return kickoff.attach(out)   # PJ 開始前の取り決めを PJ 計画の原本に添える（PJ 計画書のコミュニケーションの節。tools/kickoff.py）
 
 

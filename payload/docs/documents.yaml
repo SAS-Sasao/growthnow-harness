@@ -2584,7 +2584,7 @@ documents:
     template: 自前の様式（templates/slides/o03.yaml）
     parts:
       - {part: "1", name: はじめに, lead: "この本で分かることと、画面の入り方・問い合わせの窓口を示す。", expects: [docs/03-operations/user-manual.yaml], keys: [intro], figures: [], no_figure: "使い方の説明"}
-      - {part: "2", name: したいことごとの操作, lead: "業務でしたいことごとに、操作とその後の画面の動きを順に示す。", expects: [docs/03-operations/user-manual.yaml], keys: [items], figures: [], no_figure: "操作の表。画面の絵は画面詳細設計書（DOC-D23）"}
+      - {part: "2", name: したいことごとの操作, lead: "業務でしたいことごとに、操作とその後の画面の動きを順に示す。", expects: [docs/03-operations/user-manual.yaml], keys: [items], figures: [], no_figure: "操作の文。画面の写しはスライドに載せる"}
       - {part: "3", name: 困ったとき, lead: "よくある質問と答えを示す。", expects: [docs/03-operations/user-manual.yaml], keys: [faq], figures: [], no_figure: "質問と答えの一覧"}
 
   - id: DOC-O11

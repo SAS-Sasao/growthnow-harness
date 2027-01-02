@@ -9015,6 +9015,11 @@ no_method:
 - {target_kind: check, target: P3, category: 汎用版の作りの決め, ref: 状態遷移図の任意の欄（main_path・label）が無いときに推した並びと長い字を知らせ、関わる機能の空きを数える（変更の断片 2026-12-31-state-diagram）}
 - {target_kind: check, target: P3.食い違い, category: 内部の整合, ref: 同じ対象の状態を 2 つの業務に書いたときの遷移と普段の流れの突き合わせ（変更の断片 2026-12-31-state-diagram）}
 - {target_kind: check, target: OM8, category: 汎用版の作りの決め, ref: 利用者の画面が操作マニュアルに載っているかを画面一覧と照らす（後でやること 225）}
+- {target_kind: check, target: OM9, category: 汎用版の作りの決め, ref: 画面のある手順が画面の写しを指しているかを知らせる（後でやること 399。docs/changes/2027-01-03-manual-pictures.md）}
+- {target_kind: check, target: OM10, category: 内部の整合, ref: 手順が指した写しが、今の画面の定義と撮った記録で使えるかを照らす（docs/changes/2027-01-03-manual-pictures.md）}
+- {target_kind: check, target: OM11, category: 内部の整合, ref: 手順と写しの番号・画面の番号・印の名前の食い違いを照らす（docs/changes/2027-01-03-manual-pictures.md）}
+- {target_kind: check, target: OM12, category: 汎用版の作りの決め, ref: 操作マニュアルの写しに試験用の字が写っていないかを撮った時の控えで知らせる（docs/changes/2027-01-03-manual-pictures.md）}
+- {target_kind: check, target: OM13, category: 汎用版の作りの決め, ref: 利用者が読む文を です・ます で書く決め（docs/changes/2027-01-03-manual-pictures.md）}
 - {target_kind: check, target: DU1, category: 汎用版の作りの決め, ref: 作る時期の来ていない文書を「無い」と言わない（後でやること 378）}
 - {target_kind: check, target: Y7, category: 内部の整合, ref: 前の版の道具が原本の yes・no のキーを書き換えて保存した跡を知らせる（docs/changes/2026-12-25-yaml-bool-keys.md）}
 - {target_kind: check, target: FA1, category: 汎用版の作りの決め, ref: 機能ごとに、誰が・いつ・何のために行う作業かを業務フローと業務要件から引く（docs/changes/2026-12-31-function-anchor-sheet.md）}

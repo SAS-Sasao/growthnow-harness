@@ -18,6 +18,8 @@ E2E（pytest + Playwright）からの使い方:
 - 取る物（どの手順でどの表を取るか）は結合テスト仕様の原本の evidence の欄から決める（evidence_book.capture_plan）
 - 操作マニュアルに載せる手順は screen（画面の番号）と mark（印を付ける所）を渡す。操作の前の写し（…_before.png）と、印の場所を記録に残す。
   写しには印を描かない（描くのは文書を作る tools/render_slides.py）
+- 撮った画面に試験用の字（TEST_WORDS と、案件の user-manual.yaml の shot_ng_words）があれば、字の種類だけを test_words に記録する（画面の文は残さない）。
+  説明書の写しは説明書向けのデータで撮り、out/manual-shots/<回>/ に説明書の番号（UM-01）で記録する（tools/manual_shots.py）
 """
 from __future__ import annotations
 

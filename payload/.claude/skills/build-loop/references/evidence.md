@@ -94,6 +94,22 @@ Gherkin のシナリオから回したときは `"scenario": "<feature のシナ
 - ライトの表示で撮る。ダーク・スマホ幅は見かけの検査（段 5、`visual-check`）用で、エビデンスには入れない
 - 個人の情報・本物の顧客の名前を写さない（テストの架空のデータだけ）
 
+### 操作マニュアル（DOC-O03）に載せる写し
+
+操作マニュアルは、手順の `shot` が指した写しだけを載せる（`tools/manual_shots.py`。画面の番号だけから写しを選ばない）。
+
+- 撮る手順に `screen`（画面の番号）を渡す。印を付ける所は `mark`（locator 1 つ・一覧・`{名前: locator}`）で渡すと、操作の**前**の写し（`…_before.png`）と、印の場所を記録する。手順の `mark` はこの名前を書く
+- **説明書の写しは、試験のデータでなく説明書向けのデータで撮る**。実在しないが客先が読んで自然な名前・メール（`佐藤 花子`・`sato@example.co.jp`・`東京第一営業所`）を使う。`e2e`・`.invalid`・`架空`・`ダミー`・`開発用`・`試験用`・開発のサーバだけに出る「部品の見本」の入口を写さない（道具が撮った画面の字を見て OM12 で知らせる。案件で足す字は user-manual.yaml の `shot_ng_words`）
+- 説明書向けのデータで撮る回は、テストのエビデンスと分けて `out/manual-shots/<回>/` に置き、**説明書の番号**で記録する（成績書と判定には数えない）。手順の `shot` は `UM-02_P01_S03` の形（項目・通し番号・手順）。そのシナリオを撮った直近の回が失敗していれば使わない
+- 確定した E2E のテストは直さない。撮る試験は別のファイルに書き、本番の組み立てで消える開発用の表示は撮る側で隠す
+
+```python
+rec = Recorder(root, root / "out/manual-shots" / run_name, run_meta)   # spec_tag・commit・executor・started は同じ決まり
+field = page.get_by_label("ログイン ID")
+with rec.step("UM-01", "P1", 1, page=page, log=False, screen="SC-31", mark={"ログインID": field}):
+    field.fill("yamada.hanako@example.co.jp")
+```
+
 ## 5-2. ログと DB（道具が取る。手で貼らない）
 
 要る所のログと DB の記録も、手でなく道具が取る。E2E は `tools/evidence_capture.py` の `Recorder` で手順を包み、画面・ログ・DB の前後を道具に取らせる。

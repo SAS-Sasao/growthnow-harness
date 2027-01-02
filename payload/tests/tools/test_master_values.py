@@ -73,12 +73,12 @@ def project(root, case: dict):
         dump(root, "docs/02-design/03-interfaces/interfaces.yaml",
              {"items": [{"id": "IF-01", "name": "倉庫への出荷指示", "direction": case.get("direction", "送る"), "fields": marked(fields(case["interface"], "to"))}]})
     if "api" in case:
-        props = lambda rows: {"type": "object", "properties": {f"p{k}": {"type": "string", "title": t.split(" ")[0], "x-maps-to": t.split(" ")[-1]} for k, t in enumerate(rows)}}   # noqa: E731
+        props = lambda rows: {"type": "object", "properties": {f"p{k}": {"type": "string", "title": t.split(" ")[0], "x-maps-to": t.split(" ")[-1], **({"x-master-live": case["api_why"]} if "api_why" in case else {})} for k, t in enumerate(rows)}}   # noqa: E731
         op = {"x-id": "API-001", "summary": "受注照会", "responses": {
             "200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/Order"}}}}, "400": {"description": "x"}}}
         if "request" in case:
             op["requestBody"] = {"content": {"application/json": {"schema": props(case["request"])}}}
-        dump(root, "specs/design/main/openapi.yaml", {"openapi": "3.1.0", "paths": {"/orders": {"get": op}}, "components": {"schemas": {"Order": props(case["api"])}}})
+        dump(root, "specs/design/main/openapi.yaml", {"openapi": "3.1.0", "paths": {case.get("path", "/orders"): {case.get("method", "get"): op}}, "components": {"schemas": {"Order": props(case["api"])}}})
     return root
 
 
@@ -135,6 +135,33 @@ def test_残すと決めた値を今のマスタから出す所(tmp_path, case):
     got = [i for i in check(project(tmp_path, case)) if i["code"] == "D34"]
     assert [i["rule"] for i in got] == case["expect"], got
     assert case.get("say", "") in "".join(i["msg"] for i in got)
+
+
+@pytest.mark.parametrize("why", ["", " ", ".", "—", "TODO", "todo: 後で書く", "TBD", "なし", "未定", "（未定）", "要確認", "理由"])
+def test_中身の無い理由では外れない(tmp_path, why):
+    got = check(project(tmp_path, {"set": {"受注ヘッダ.医療機関": SPEC["decisions"]["名前を残す"]}, "why": why,
+                                   "screen": ["受注番号 受注ヘッダ.受注番号", "医療機関名 医療機関.医療機関名"]}))
+    assert [i["rule"] for i in got if i["code"] == "D34"] == ["D34"]
+
+
+def shown(root, *args) -> str:
+    return subprocess.run([sys.executable, str(HERE.parents[1] / "tools/spec_check.py"), "--root", str(root), *args], capture_output=True, text=True).stdout
+
+
+@pytest.mark.parametrize("args", [(), ("--release", "spec")])
+@pytest.mark.parametrize("more, want", [
+    ({"why": "承認の前の受注だけを出すため", "screen": ["受注番号 受注ヘッダ.受注番号", "医療機関名 医療機関.医療機関名"]}, ["理由を書いて外した項目: 1", "「医療機関名」", "承認の前の受注だけ"]),
+    ({"format": "コードと医療機関名を並べて出す", "screen": ["医療機関 受注ヘッダ.医療機関"]}, ["書式の文にだけ名前がある項目: 1", "「医療機関」"]),
+    ({"screen": ["医療機関 受注ヘッダ.医療機関 入力", "受注日 受注ヘッダ.受注日", "医療機関名 医療機関.医療機関名"]}, ["登録する所の項目: 1", "「医療機関名」"])])
+def test_止めていない項目は_結果の一番上に_数と名前で出す(tmp_path, args, more, want):
+    """凍結を承認する人が、何百行の表の前に見る。"""
+    text = shown(project(tmp_path, {"set": {"受注ヘッダ.医療機関": SPEC["decisions"]["名前を残す"]}, **more}), *args)
+    head = text[:text.index("| 重さ |")]
+    assert text.startswith("### 人が見る") and all(x in head for x in [*want, "受注一覧"]), head
+
+
+def test_止めていない項目が無ければ_何も足さない(tmp_path):
+    assert shown(project(tmp_path, {})).startswith("| 重さ |")
 
 
 def test_決めと出し方の組を総当たりにしても_指摘は決まりの表のとおり(tmp_path):

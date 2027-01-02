@@ -3,6 +3,7 @@
 仕様は specs/change_start.yaml で、表の 1 行が試験 1 件になる。案件は change_case.py の架空の販売管理。
 """
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -11,7 +12,7 @@ import change_log as CL
 import pytest
 import yaml
 from anchor_case import git
-from change_case import BODY, CR, LEDGER, approved, case, commit, dump, read, second, sign
+from change_case import BODY, CR, LEDGER, approved, case, commit, dump, read, reflect, second, sign
 
 HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE.parents[1] / "tools/change_log.py"
@@ -61,6 +62,60 @@ def test_起こした件は_そのまま雛形を作れる(tmp_path):
     assert r.returncode == 0 and (root / CR).exists(), r.stderr
 
 
+def start_add(root, n):
+    return subprocess.Popen([sys.executable, str(TOOL), "add", "--root", str(root), "--title", f"依頼 {n}", "--by", "営業事務", "--content", "c", "--reason", "r", "--kind", "変更"],
+                            stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def test_同時に起こしても_1_件も消えず_番号も重ならない(tmp_path):
+    root = case(tmp_path, file=False)
+    runs = [start_add(root, n) for n in range(6)]
+    said = [p.communicate()[0] for p in runs]
+    assert [p.returncode for p in runs] == [0] * 6
+    rows = read(root, LEDGER)["items"]
+    assert [r["id"] for r in rows] == [f"CR-{n:03d}" for n in range(1, 8)]
+    assert {r["title"] for r in rows[1:]} == {f"依頼 {n}" for n in range(6)}
+    assert {re.search(r"CR-\d+", x).group() for x in said} == {r["id"] for r in rows[1:]}
+    assert [p.name for p in (root / LEDGER).parent.iterdir() if "changes" in p.name] == ["changes.yaml"]      # 鍵と書きかけを残さない
+
+
+ADD = dict(title="定期の注文", by="営業事務", content="c", reason="r", kind="変更")
+
+
+@pytest.mark.parametrize("text", ["items: {CR-001: {title: 前の件}}\n", "- {id: CR-001, title: 前の件}\n", "rows:\n  - {id: CR-001, title: 前の件}\n",
+                                  "items:\n  - 前の件\n", "items: 前の件\n"])
+def test_形の違う台帳は_書き換えずに断る(tmp_path, text):
+    root = case(tmp_path, ledger=False, file=False)
+    (root / LEDGER).parent.mkdir(parents=True, exist_ok=True)
+    (root / LEDGER).write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match="台帳の形"):
+        CL.add(root, **ADD)
+    assert (root / LEDGER).read_text(encoding="utf-8") == text
+
+
+@pytest.mark.parametrize("items", ["items: []   # まだ無い\n", "items:\n", "items: []\n"])
+def test_件の無い台帳は_注記とほかの欄を残して足す(tmp_path, items):
+    root = case(tmp_path, ledger=False, file=False)
+    (root / LEDGER).parent.mkdir(parents=True, exist_ok=True)
+    (root / LEDGER).write_text(f"# 社内の注記\nmeta: {{title: 私たちの台帳}}\n{items}note: 後ろの欄\n", encoding="utf-8")
+    CL.add(root, **ADD)
+    text = (root / LEDGER).read_text(encoding="utf-8")
+    got = yaml.safe_load(text)
+    assert got["meta"] == {"title": "私たちの台帳"} and got["note"] == "後ろの欄" and [r["id"] for r in got["items"]] == ["CR-001"]
+    assert "# 社内の注記" in text and ("# まだ無い" in text) == ("まだ無い" in items)
+
+
+def test_台帳に無い中身のファイルの番号は使わない(tmp_path):
+    root = case(tmp_path, ledger=False)
+    assert CL.add(root, **ADD)["id"] == "CR-002"
+
+
+def test_理由の無い依頼は_起こしたことと一緒に_理由が無いと言う(tmp_path):
+    root = case(tmp_path, file=False)
+    r = subprocess.run([sys.executable, str(TOOL), "add", "--root", str(root), "--title", "x", "--by", "a", "--content", "c", "--kind", "変更"], capture_output=True, text=True)
+    assert r.returncode == 0 and "理由が無い" in r.stdout
+
+
 # ---------------------------------------------------------------- 雛形の基準の版
 @pytest.mark.parametrize("spec", cases("base"))
 def test_雛形の基準の版(tmp_path, spec):
@@ -80,9 +135,12 @@ def test_残す先はそのマスタを指している(tmp_path, spec):
     root = case(tmp_path, body={"master_values": [keep], "changes": [*BODY["changes"], *add]})
     if "entity" in spec:
         dump(root, "specs/design/main/entities/EN-009.yaml", {"id": at, "table": "t9", "kind": "トランザクション", **spec["entity"]})
+    if spec.get("bare"):
+        doc = read(root, ITEM)
+        dump(root, ITEM, doc | {"attributes": [{k: v for k, v in a.items() if k != "pk"} for a in doc["attributes"]]})
     if "other" in spec:
         commit(root, "起票", main=True)
-        second(root, changes=[{"at": at, "field": "attributes", "after": "商品"}], acceptance=BODY["acceptance"])
+        second(root, changes=[{"at": at, "field": "attributes", "after": spec.get("text", "商品")}], acceptance=BODY["acceptance"])
         if spec["other"] == "承認":
             approved(root, cid="CR-002")
     found = [x for x in CF.check(root) if "指していない" in x[3] and x[3].startswith("CR-001")]
@@ -90,6 +148,26 @@ def test_残す先はそのマスタを指している(tmp_path, spec):
     got = [m for *_, m in found]
     assert bool(got) is not spec["ok"], got
     assert all("商品" in m and spec["entity"]["name"] in m for m in got)
+
+
+FAULTS = {      # main に前からある、承認の前の変更の中身の誤りと知らせ
+    "残す先がマスタを指していない": {"master_values": [{**BODY["master_values"][0], "at": "EN-009", "into": ["確定時の商品名"]}]},
+    "変えない所の番号が無い": {"unchanged": [{"at": ["SC-99"], "reason": "r"}]},
+    "残す先の項目の名前が無い": {"master_values": [{k: v for k, v in BODY["master_values"][0].items() if k != "into"}]},
+}
+
+
+@pytest.mark.parametrize("fault", FAULTS)
+@pytest.mark.parametrize("release", [None, "spec"])
+def test_1_つの誤りや知らせの後も_承認の前の文が原本に入ったことを止める(tmp_path, fault, release):
+    """前からある誤りを知らせて終わると、承認の無い文が、そのまま凍結を通る。"""
+    root = case(tmp_path, body=FAULTS[fault])
+    dump(root, "specs/design/main/entities/EN-009.yaml", {"id": "EN-009", "name": "営業日カレンダー", "table": "t9", "kind": "トランザクション",
+                                                          "attributes": [{"name": "日付", "column": "calendar_date", "pk": True}]})
+    commit(root, "起票", main=True)
+    assert not [x for x in CF.check(root, release) if x[0] == "error"]
+    reflect(root, only=1)
+    assert ("error", "CH11") in {(lv, c) for lv, c, *_ in CF.check(root, release)}
 
 
 def test_残す先の知らせは_重さの表にある():

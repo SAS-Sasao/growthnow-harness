@@ -14,6 +14,7 @@ add:
   - {id: CS-UT-06, what: 件名が無ければ断る, tags: [], args: {by: a, content: c, kind: 変更}, say: 件名}
   - {id: CS-UT-07, what: 依頼元が無ければ断る, tags: [], args: {title: x, content: c, kind: 変更}, say: 依頼元}
   - {id: CS-UT-08, what: 選べない種類は断る, tags: [], args: {title: x, by: a, content: c, kind: 改造}, say: 種類}
+  - {id: CS-UT-10, what: 中身が無ければ断る, tags: [], args: {title: x, by: a, kind: 変更}, say: 中身}
   - {id: CS-UT-09, what: 日付でない起票日は断る, tags: [], args: {title: x, by: a, content: c, kind: 変更, "on": きのう}, say: 起票日}
 base:
   - {id: CS-UT-11, what: 設計の凍結の版があればそのタグ, tags: [spec/v1, req/v4], expect: spec/v1}
@@ -28,7 +29,9 @@ reach:
   - {id: CS-UT-26, what: 番号は持たず、残した名前だけを移した保管用のデータ, entity: {name: 保管出荷実績, attributes: [{name: 番号, column: no, pk: true}, {name: 商品名, column: product_name}]}, ok: true}
   - {id: CS-UT-25, what: 指す項目もこの変更で足す, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, adds: true, ok: true}
   - {id: CS-UT-27, what: 指す項目を、先に承認した別の変更で足す（まだ反映していない）, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, other: 承認, ok: true}
-  - {id: CS-UT-28, what: 指す項目を足す別の変更が、まだ承認の前, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, other: 起票, ok: false}
+  - {id: CS-UT-28, what: 指す項目を、同じ枝の別の変更（承認の前）で足す, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, other: 起票, ok: true}
+  - {id: CS-UT-29, what: マスタに主キーが書かれていなければ、判定できないので言わない, entity: {name: 営業日カレンダー, attributes: [{name: 日付}]}, bare: true, ok: true}
+  - {id: CS-UT-30, what: 別の変更が足すのが、そのマスタと関わりの無い項目（備考）, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, other: 起票, text: 備考, ok: false}
 cut:
   - {id: CS-UT-41, what: 理由が読点で切れた, row: "{at: EN-001, fk: 商品, keep: [商品名], into: [確定時の商品名], when: w, reason: 過去の受注を, 当時の名前で確かめるため}", say: 切れている}
   - {id: CS-UT-42, what: 時点が読点で切れた, row: "{at: EN-001, fk: 商品, keep: [商品名], into: [確定時の商品名], when: 受注が確定, または出荷した時, reason: r}", say: 切れている}

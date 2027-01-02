@@ -22,6 +22,7 @@ entities:
   EN-15: {name: 保管出荷実績, kind: T, items: [保管番号 archive_no pk, 医療機関コード institution_code, 医療機関名 institution_name, 納品先名 destination_name, 納品先住所 kept_address]}
   EN-16: {name: 請求税額, kind: T, items: [請求番号 invoice_no pk, 税区分 tax_code, 税率 rate]}
   EN-17: {name: 預託在庫, kind: T, items: [預託番号 stock_no pk, 医療機関 institution_code >EN-02, ロット lot_id >EN-04, 預託数量 quantity]}
+  EN-18: {name: 回収, kind: T, items: [回収番号 recall_no pk, 受注 order_no >EN-11, 医療機関 institution_code >EN-02, 回収数量 quantity]}
 places:
   - 受注ヘッダ.医療機関 → 医療機関
   - 受注ヘッダ.納品先 → 納品先
@@ -32,6 +33,7 @@ places:
   - 請求税額.税区分 → 税区分
   - 預託在庫.医療機関 → 医療機関
   - 預託在庫.ロット → ロット
+  - 回収.医療機関 → 医療機関
 decisions:      # 下の表で名前で使う決め
   名前を残す: &name {keep: [医療機関名], into: [確定時の医療機関名], when: 受注が確定した時, reason: 売った相手の当時の名前を確かめるため}
   商品名を残す: &product {keep: [商品名], into: [商品名], when: 受注が確定した時, reason: 納品した品を当時の名前で確かめるため}
@@ -64,6 +66,10 @@ form:
   - {id: MV-UT-27, what: 正しい決めはエラーにしない（伝票を通して引くマスタ・マスタを通して引くマスタ）, set: {出荷指示.受注: *dest, 返品.ロット: {master: 商品, live: [商品名], reason: r}, 受注明細.商品: [*product, {live: [規格], reason: r}]}, say: null}
   - {id: MV-UT-28, what: 番号は持たず、名前だけを移した保管用のデータにも、そのマスタの決めを書ける, set: {保管出荷実績.医療機関コード: {master: 納品先, keep: [納品先名], into: [納品先名], when: 保管用へ移す時, reason: r}}, say: null}
   - {id: MV-UT-29, what: 名前も番号も無いマスタは、指していない, set: {保管出荷実績.医療機関コード: {master: 商品, keep: [商品名], into: [納品先名], when: w, reason: r}}, say: 指していない}
+  - {id: MV-UT-71, what: 理由が、決めていない印だけ, set: {受注明細.商品: {live: true, reason: TODO}}, say: reason}
+  - {id: MV-UT-72, what: 2 つの値を同じ残す先に書いた, set: {受注明細.商品: {keep: [商品名, 規格], into: [商品名, 商品名], when: w, reason: r}}, say: 同じ項目}
+  - {id: MV-UT-73, what: 別の決めの残す先と重なる, set: {出荷指示.受注: [*dest, {master: 医療機関, keep: [医療機関名], into: [納品先名], when: w, reason: r}]}, say: 同じ項目}
+  - {id: MV-UT-74, what: 残す先が伝票の番号, set: {受注明細.商品: {keep: [商品名], into: [行番号], when: w, reason: r}}, say: 主キー}
 current:
   - {id: MV-UT-31, what: 決めが無ければ何も言わない, set: {}, screen: [受注番号 受注ヘッダ.受注番号, 医療機関名 医療機関.医療機関名], expect: []}
   - {id: MV-UT-32, what: 残すと決めた値を今のマスタから出す画面は止める, set: {受注ヘッダ.医療機関: *name}, screen: [受注番号 受注ヘッダ.受注番号, 医療機関名 医療機関.医療機関名], expect: [D34], say: 受注ヘッダ.確定時の医療機関名}
@@ -92,3 +98,9 @@ current:
   - {id: MV-UT-55, what: 明細だけを入れ、伝票の番号を出さない画面は、ヘッダも登録している, set: {受注ヘッダ.医療機関: *name}, screen: [数量 受注明細.数量 入力, 商品 受注明細.商品, 医療機関名 医療機関.医療機関名], expect: [D34.登録中]}
   - {id: MV-UT-56, what: 明細を直し、伝票の番号も出す画面のヘッダは、済んだ伝票, set: {受注ヘッダ.医療機関: *name}, screen: [受注番号 受注ヘッダ.受注番号, 数量 受注明細.数量 入力, 商品 受注明細.商品, 医療機関名 医療機関.医療機関名], expect: [D34]}
   - {id: MV-UT-57, what: ヘッダだけを入れ、伝票の番号を出さない画面は、明細も登録している, set: {受注明細.商品: *product}, screen: [受注日 受注ヘッダ.受注日 入力, 数量 受注明細.数量, 商品名 商品.商品名], expect: [D34.登録中]}
+  - {id: MV-UT-58, what: 自分でもマスタを指し決めの無い伝票は、元の伝票の決めを使わない, set: {受注ヘッダ.医療機関: *name}, screen: [回収数量 回収.回収数量, 医療機関名 医療機関.医療機関名], expect: []}
+  - {id: MV-UT-59, what: API の項目も、理由を書けば外せる, set: {受注明細.商品: *product}, api: [数量 受注明細.数量, 商品名 商品.商品名], api_why: 確定の前の受注だけを返すため, expect: [D34.外した], say: 確定の前の受注だけ}
+  - {id: MV-UT-60, what: 直す API（PUT）は、済んだ伝票を出すので登録とみなさない, set: {受注明細.商品: *product}, method: put, request: [受注明細.商品], api: [数量 受注明細.数量, 商品名 商品.商品名], expect: [D34]}
+  - {id: MV-UT-61, what: 一部を直す API（PATCH）も同じ, set: {受注明細.商品: *product}, method: patch, request: [受注明細.商品], api: [数量 受注明細.数量, 商品名 商品.商品名], expect: [D34]}
+  - {id: MV-UT-62, what: 道に伝票の番号がある API も、済んだ伝票を出す, set: {受注明細.商品: *product}, method: post, path: "/orders/{order_no}/confirm", request: [受注明細.数量], api: [数量 受注明細.数量, 商品名 商品.商品名], expect: [D34]}
+  - {id: MV-UT-63, what: 道の番号が伝票の番号でなければ、登録のまま, set: {受注明細.商品: *product}, method: post, path: "/institutions/{institution_code}/orders", request: [受注明細.商品], api: [数量 受注明細.数量, 商品名 商品.商品名], expect: [D34.登録中]}

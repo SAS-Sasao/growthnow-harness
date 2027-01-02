@@ -560,6 +560,54 @@ def test_後の版に送った件は_間の凍結で終わったことになら�
     assert ("CH10", "CR-001") in gate(3) and "CR-001" in CF.unreflected(root)[1]
 
 
+NEXT = lambda root: [(c, m.split(":")[0]) for lv, c, _, m in CF.check(root, "spec", "spec/v2") if lv == "error"]   # noqa: E731
+
+
+def test_やめた件の文が残ったまま_後の版に入れる件が続いても_次の凍結と締めは止まる(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    approved(root)
+    done(root, "CR-001", OLD, B)
+    raise_(root, "CR-002", withdraws=["CR-001"])
+    approved(root, cid="CR-002")
+    assert NEXT(root), "やめた件の文が残っている"
+    raise_(root, "CR-003", rule(OLD, D))
+    set_row(root, cid="CR-003", target_version="spec/v3")
+    approved(root, cid="CR-003")
+    assert ("CH12", "CR-001") in NEXT(root) and CF.unreflected(root)[1] == ["CR-001"]
+    move(root, B, OLD)                      # 元の文へ戻せば、後の版の件は待たずに通る
+    assert NEXT(root) == [] == CF.unreflected(root)[1]
+
+
+def test_後の版に入れる件の_1_行だけが原本に見えていれば_残りの行も要る(tmp_path):
+    root = first(tmp_path, rule(OLD, B), rule(None, D))
+    set_row(root, target_version="spec/v3")
+    approved(root)
+    assert NEXT(root) == []
+    move(root, OLD, B)
+    assert ("CH12", "CR-001") in NEXT(root) and CF.unreflected(root)[1] == ["CR-001"]
+    move(root, "", D)
+    record(root, "CR-001")
+    assert NEXT(root) == [] == CF.unreflected(root)[1]
+
+
+def test_後の版に入れる件の後の文を_前の文を残したまま足すと_次の凍結も止まる(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    set_row(root, target_version="spec/v3")
+    approved(root)
+    move(root, "", B, main=False)
+    assert ("CH10", "CR-001") in stops(root), "足す依頼"
+    to_main(root)
+    assert "CR-001" in [c for _, c in NEXT(root)] and CF.unreflected(root)[1] == ["CR-001"]
+
+
+def test_待つ件は_次の凍結で_求めていない変更を知らせる(tmp_path):
+    root = first(tmp_path, rule(OLD, B))
+    set_row(root, target_version="spec/v3")
+    approved(root)
+    assert NEXT(root) == [] and [lv for lv, m in said(root, "CH12.後の版", "spec", "spec/v2") if "変更 1" in m] == ["info"]
+    assert said(root, "CH12.後の版", "spec", "spec/v3") == []
+
+
 def test_止めるときの文は_後の版に回す書き方を言う(tmp_path):
     root = first(tmp_path, rule(OLD, B))
     approved(root)

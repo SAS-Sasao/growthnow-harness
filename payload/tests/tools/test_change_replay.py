@@ -1,10 +1,10 @@
 """追加開発の反映の見方の総当たり。正解は、道具の関数を使わずに決まりから作る（change_world.py の Story）。
 
-操作を長さ 3 まで全部並べ、操作ごとに「すぐ反映する・後で反映する」を分ける。どの段でも、次の 2 つが 0 件であることを見る。
+操作を長さ 3 まで全部並べ、操作ごとに「すぐ反映する・後で反映する・後の版の件を除いて反映する」を分ける。どの段でも、次の 2 つが 0 件であることを見る。
   （ア）違うのに通る    （イ）正しいのに止まる
 見る所は、起票の依頼・承認の後の関係の無い依頼・反映の依頼・反映した版を書く依頼・確かめの記録・設計の凍結・フェーズの締め。
 ふつうは、長さ 2 までの全部の並びで正しい道を、一部で間違った依頼も回し、長さ 3 は一部だけを回す（1 分の内）。
-環境変数 CHANGE_REPLAY=all なら、長さ 3 も間違った依頼も省かずに回す。CHANGE_REPLAY=2/8 なら、長さ 3 を 8 つに分けた 2 つめを省かずに回す。
+環境変数 CHANGE_REPLAY=all なら、長さ 3 も間違った依頼も省かずに回す。CHANGE_REPLAY=2/20 なら、長さ 3 を 20 に分けた 2 つめを省かずに回す。
 """
 import collections
 import os
@@ -16,7 +16,7 @@ from change_world import SECOND, WRONG, Story, World, errors, reviewed, warned
 NUMBERS = (5, 2, 7, 1, 6, 3, 9, 4, 8)      # 番号の順と、承認の順を違える
 MODE = os.environ.get("CHANGE_REPLAY", "")
 PART, PARTS = map(int, MODE.split("/")) if "/" in MODE else (1, 1)
-EVERY = 1 if MODE else 197                  # 長さ 3 は、何本に 1 本を回すか
+EVERY = 1 if MODE else 797                  # 長さ 3 は、何本に 1 本を回すか
 WRONG_EVERY = 1 if MODE else 6              # 間違った依頼は、何本に 1 本で試すか
 
 
@@ -121,9 +121,10 @@ def two_changes(s):
     return usable(s) and s.want(s.focus) and [dict(lines=change(s, s.focus, s.text())), dict(lines=change(s, "B", f"{s.want('B')}。{len(s.crs)} 回目"), first=True)]
 
 
-def later(s):
-    """次の次の凍結に入れる件。"""
-    return fix(s, target=s.version + 2)
+def later(s, op=None):
+    """次の次の凍結に入れる件。op は、起こす件の操作（無ければ、文を直す件）。"""
+    made = (op or fix)(s)
+    return made and [{**m, "target": s.version + 2} for m in made]
 
 
 KEPT = ("EN-003", "attributes")
@@ -190,14 +191,20 @@ def freeze(s):
     return [] if s.clear() and s.order and {k["id"] for k in s.order} - s.frozen else None
 
 
+LATER = {"2 行": two_lines, "消す": remove, "足す": add, "残す項目 2 つ": lambda s: keep(s, 2), "やめて直す": redo, "新しい機能": new_function, "機能ごと消す": remove_function}
 OPS = {"直す": fix, "消す": remove, "足す": add, "戻す": restore, "戻す（番号の書き忘れ）": restore_bare, "やめて直す": redo, "やめる": drop, "やめる件をやめる": drop_drop,
        **{f"{fate}の{name}": (lambda s, f=f, fate=fate: f(s, fate)) for fate in ("却下", "起票", "片方") for name, f in (("直す", fix), ("消す", remove), ("足す", add))},
        "機能ごと消す": remove_function, "名前を変える": rename, "新しい機能": new_function, "前の名前で作る": same_name, "2 行の件": two_lines, "2 件を逆の順に承認": two_changes,
        "後の版に入れる": later, "残す項目": keep, "残す項目 2 つ": lambda s: keep(s, 2), "残す項目を起こし直す": keep_again,
        "断る: 前からある項目": keep_known, "断る: 2 つを 1 つで済ませる": keep_one, "断る: ほかの件の項目": keep_taken, "先に入れて承認": fix,
        "断る: 同じ文に寄せる 2 行": lambda s: one_text(s, False), "同じ文に寄せる 2 件": lambda s: one_text(s, True),
+       **{f"後の版に入れる {name}": (lambda s, f=f: later(s, f)) for name, f in LATER.items()},
        "小さな直し": small, "ほかの文の小さな直し": small_other, "凍結": freeze}
 QUIET = ("却下", "起票", "片方", "同じ文", "断る", "先に", "小さな", "ほかの", "凍結")       # 反映する物が無い操作
+
+
+DUE = "後の版の件を除いて反映"                # 次の凍結に要る物だけを入れる
+HOW = {True: "", False: "（後で反映）", DUE: f"（{DUE}）"}
 
 
 # ---------------------------------------------------------------- 1 つの操作を、段ごとに確かめる
@@ -254,7 +261,7 @@ class Walk:
         if self.turn % WRONG_EVERY:
             return
         self.versions(s)
-        want = s.target()
+        want, due_now = s.target(), s.target(s.waiting(s.version + 1))
         wait = {a for k in s.crs if k["fate"] in ("起票", "片方") for a, _ in k["lines"].values()}
         alive = {k["id"] for k in s.effective()}
         dead = [k for k in s.crs if k["id"] not in alive]
@@ -265,7 +272,7 @@ class Walk:
                 continue
             bad = s.touched(cell)
             # まだ反映していない効く件の、後の文（None は消す）。その件を先に反映する依頼なので、間違いに数えない
-            due = {b for k in s.effective() if k["id"] for c, (_, b) in k["lines"].items() if s.cells.get(c) == s.cells[cell] and (k["id"], c) not in s.entered}
+            due = {b for k in s.effective() if k["id"] for c, (_, b) in k["lines"].items() if s.cells.get(c) == s.cells[cell] and not ((k["id"], c) in s.entered and s.stands(k, c))}
             if bad or now not in wait and cell != "P":
                 trials.append(("別の文にする", bad, {cell: WRONG}))
             if want[cell] is not None and not (bad and None in due) and (bad or now not in wait and cell != "P"):
@@ -289,6 +296,8 @@ class Walk:
         for name, bad, moved in trials:
             src = {**s.src, **moved}
             if s.files(src) == s.files():        # 同じ文が別の所から入っていて、原本は何も変わらない
+                continue
+            if bad and all(b == due_now[c] != s.src[c] for c, b in moved.items()):      # 後の版の件を除いた、正しい反映になっている
                 continue
             self.pr(s, f"反映の依頼 {name}", not bad, src)
             self.frozen(s, "違う原本の凍結" if bad else "小さな直しの後の凍結", not bad and s.clear(), moved)
@@ -316,7 +325,7 @@ class Walk:
         if next(x for x in s.crs if x["id"] == k["id"])["fate"] == "却下":
             return False
         self.pr(s, "承認の前に入れる依頼", False, after)
-        s.entered |= {(x["id"], c) for x in [*s.asked(), k] for c in x["lines"] if s.moved(c, after)}
+        s.arrive(after, [k])
         s.src = after
         s.commit()
         self.frozen(s, "承認の前に入れた後の凍結", False)
@@ -357,12 +366,14 @@ class Walk:
             if k["fate"] != "起票":
                 s.decide(k, k["fate"])
                 s.commit()
+        if now == DUE and not s.waiting(s.version + 1):
+            return None                                    # 除く件が無ければ、すぐ反映するのと同じ
         self.reject_stale(s, s.target()) if raised else None
         self.pr(s, "関係の無い依頼")
         self.gates(s, "反映の前")
         self.wrong(s)
         if now and not name.startswith(QUIET):
-            want = s.target()
+            want = s.target(s.waiting(s.version + 1) if now == DUE else ())
             self.pr(s, "正しい反映の依頼", True, want)
             s.merge(want)
             self.gates(s, "反映の後")
@@ -373,8 +384,10 @@ class Walk:
         """並びを深さ優先で全部たどる。長さ 3 は、pick が選んだ物だけ。"""
         mark = (len(self.w.commits), dict(self.w.tags))
         for name in only or OPS:
-            for now in (True,) if name.startswith(QUIET) else (True, False):
-                here = (*trail, name + ("" if now else "（後で反映）"))
+            for now in (True,) if name.startswith(QUIET) else (True, False, DUE):
+                if now == DUE and not name.startswith("後の版") and not any(k["target"] for k in story.crs):
+                    continue                               # 除く件が無い
+                here = (*trail, name + HOW[now])
                 if len(here) == 3 and not pick(here):
                     continue
                 self.path = here
@@ -384,6 +397,15 @@ class Walk:
                     if depth > 1:
                         self.run(s, depth - 1, pick, here)
                 self.w.back(*mark)
+
+
+    def follow(self, story, line):
+        """決まった 1 本の並びをたどる。"""
+        for name in line.split("・"):
+            self.path = (*self.path, name)
+            now = next(k for k, x in reversed(HOW.items()) if name.endswith(x))
+            story = self.play(story, name.removesuffix(HOW[now]), now)
+            assert story is not None, f"できない操作: {name}"
 
 
 def told(found):
@@ -407,6 +429,53 @@ def test_承認した順に当て直した正解と_どの並びでも同じ答�
     got = walk(tmp_path, monkeypatch, focus, list(OPS)[part::4] if focus == "A" else None)
     print(dict(got.count))
     assert got.count["並び"] > 200
+    assert not got.missed and not got.stopped, f"\n（ア）違うのに通る\n{told(got.missed)}\n（イ）正しいのに止まる\n{told(got.stopped)}"
+
+
+# 長さ 3 を全部回して見つけた並び。ふつうの CI は長さ 3 の一部しか回さないので、ここで毎回回す
+FOUND = [
+    # やめた件の文（か、消した形）が原本に残ったまま、後の版に入れる件が続く。次の凍結は止まる
+    *(f"{name}・やめる（後で反映）・後の版に入れる（後で反映）" for name in ("直す", "消す", "先に入れて承認", "2 件を逆の順に承認", "後の版に入れる")),
+    "残す項目・やめる（後で反映）・後の版に入れる（後で反映）",
+    "直す・後の版に入れる やめて直す（後で反映）",
+    "直す・やめる（後で反映）・後の版に入れる 機能ごと消す（後で反映）",
+    "直す・やめる（後で反映）・後の版に入れる（後の版の件を除いて反映）",
+    # 後の版に入れる件を、やめて取り除いた後に、また効かせる。取り除いた後は今の原本に無いので、次の凍結は待たない
+    *(f"後の版に入れる・やめる・やめる件をやめる{how}" for how in ("", "（後で反映）")),
+    # 後の版に入れる件が重なっても、原本に見えている件からは待たない。見えていない件は、その上の件の反映を妨げない
+    "後の版に入れる 新しい機能・後の版に入れる 消す",
+    "後の版に入れる 足す・後の版に入れる 消す",
+    "消す（後で反映）・後の版に入れる 新しい機能・後の版に入れる 消す",
+    *(f"後の版に入れる 2 行（後で反映）・2 行の件{how}" for how in ("", "（後の版の件を除いて反映）")),
+    "後の版に入れる 2 行・やめて直す・やめる件をやめる（後の版の件を除いて反映）",
+    "残す項目・後の版に入れる 足す（後の版の件を除いて反映）・後の版に入れる 消す（後の版の件を除いて反映）",
+    # 元へ戻す件の上に、後の版に入れる件が重なっても、戻す件の確かめの記録は書ける
+    *(f"{name}・戻す（後で反映）・後の版に入れる（後の版の件を除いて反映）" for name in ("直す", "先に入れて承認", "2 行の件")),
+    "直す（後で反映）・後の版に入れる 消す（後で反映）・戻す（番号の書き忘れ）（後の版の件を除いて反映）",
+    # 後の版に入れる件を待つ間も、凍結した文の小さな直しは止めない。下に重なって文を決めない件は、待つ件に数えない
+    *(f"後の版に入れる{name}（後で反映）・足す（後の版の件を除いて反映）・凍結" for name in ("", " 足す", " 消す", " 2 行")),
+    *(f"後の版に入れる 足す{how}・2 行の件・凍結" for how in ("", "（後で反映）")),
+    # 上の件の起票より前に変わった文は、上の件の反映ではない。下の件も入ったことにならない
+    *(f"直す・後の版に入れる やめて直す（後の版の件を除いて反映）・戻す（番号の書き忘れ）{how}" for how in ("", "（後で反映）")),
+    "足す・後の版に入れる やめて直す（後の版の件を除いて反映）・消す",
+    "足す・後の版に入れる やめて直す（後で反映）・後の版に入れる 消す",
+    # 同じ文は、原本に 1 つしか残らない
+    "後の版に入れる 消す（後で反映）・戻す（番号の書き忘れ）・やめる",
+    "後の版に入れる 消す・戻す・後の版に入れる やめて直す",
+    *(f"後の版に入れる 消す・戻す（番号の書き忘れ）・{last}" for last in ("やめる", "直す（後の版の件を除いて反映）", "後の版に入れる 2 行（後の版の件を除いて反映）", "後の版に入れる やめて直す（後の版の件を除いて反映）")),
+    # やめられている間に入った文も、起票の後に入った文である。また効いたら、確かめの記録を書ける
+    *(f"{name}（後で反映）・残す項目を起こし直す・{last}" for name in ("残す項目", "残す項目 2 つ") for last in ("やめる", "やめる件をやめる", "残す項目を起こし直す")),
+    # 差し引き 0 で残っていた文が、承認の前に入れた変更で無くなる。そのとき、消す件が入る
+    "消す（後で反映）・戻す（番号の書き忘れ）・先に入れて承認",
+]
+
+
+@pytest.mark.parametrize("line", FOUND)
+def test_長さ_3_で見つけた並びは_毎回回す(tmp_path, monkeypatch, line):
+    monkeypatch.setitem(globals(), "WRONG_EVERY", 1)
+    w = World(tmp_path / "p", monkeypatch)
+    got = Walk(w)
+    got.follow(Story(w, NUMBERS), line)
     assert not got.missed and not got.stopped, f"\n（ア）違うのに通る\n{told(got.missed)}\n（イ）正しいのに止まる\n{told(got.stopped)}"
 
 

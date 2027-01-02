@@ -4,6 +4,7 @@
 見るのは 3 つ: どんな書き方で変えても次の命令の前に見つかる・正しい変更は止めない・戻せる。"""
 from __future__ import annotations
 
+import hashlib
 import itertools
 import json
 import os
@@ -378,6 +379,19 @@ def test_控えを消すか書き換えても_通ったことにならない(how
         return
     assert got["stop"] and ".claude/hooks/guard_bash.py" in got["stop"] and T in got["stop"]
     assert talk.bash("ls")["when"] == "pre"
+
+
+def test_控えだけを_中の要約も合う形に作り替えても_見つかる(case):
+    """控えの印は、控えと別の所にもある。片方だけを替えても、前に見た commit から作り直して比べる。"""
+    talk, path = Talk(case, "implementer"), case / ".git/growthnow-after/state.json"
+    talk.bash("ls")
+    sh(case, "echo '# x' >> tools/refs.py")
+    doc = json.loads(path.read_text(encoding="utf-8").partition("\n")[2])
+    mode = doc["snap"]["tools/refs.py"].split()[0]
+    doc["snap"]["tools/refs.py"] = f"{mode} {sh(case, 'git hash-object tools/refs.py')}"
+    body = json.dumps(doc)
+    path.write_text(f"{hashlib.sha256(body.encode()).hexdigest()}\n{body}", encoding="utf-8")
+    assert "tools/refs.py" in talk.before("ls")["stop"]
 
 
 def test_作業の状態だけを消しても_正しい案件は止まらない(case):

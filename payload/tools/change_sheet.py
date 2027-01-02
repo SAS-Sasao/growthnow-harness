@@ -51,7 +51,7 @@ def _table(label: str, heads: list[str], rows: list[list]) -> list[tuple]:
 
 
 def _values(doc: dict, src: CF.Source) -> list[list]:
-    """残す値・今の値と、もう残している値（データの項目の snapshot から引く）。"""
+    """残す値・今の値と、もう残している値（データの項目の snapshot と、master_values の into から引く）。"""
     rows, at = [], []
     for m in _dicts(doc.get("master_values")):
         fk, kept = s(m.get("fk")), _list(m.get("keep"))
@@ -61,8 +61,11 @@ def _values(doc: dict, src: CF.Source) -> list[list]:
         rows.append([what, [f"残す（{src.name(s(m.get('at')))}に）", when] if kept else "残さない。今のマスタの値を出す", s(m.get("reason"))])
         at += [s(m.get("at"))] if kept and s(m.get("at")) not in at else []
     for i in at:
-        have = [a for row in src.recs.get(i, {}).values() for a in _dicts(row.get("attributes")) if s(a.get("snapshot"))]
-        whys = list(dict.fromkeys(s(a.get("snapshot")) for a in have))
+        attrs = [a for row in src.recs.get(i, {}).values() for a in _dicts(row.get("attributes"))]
+        into = {s(x): s(d.get("reason")) for a in attrs for d in CF.MV._dicts(a.get("master_values")) for x in _list(d.get("into"))}
+        why = lambda a: s(a.get("snapshot")) or into.get(s(a.get("name")), "")   # noqa: E731
+        have = [a for a in attrs if why(a)]
+        whys = list(dict.fromkeys(map(why, have)))
         if have:
             rows.append(["・".join(s(a.get("name")) for a in have), f"今も{src.name(i)}に残している。変えない",
                          [*map(_stop, whys[:-1]), *whys[-1:]]])

@@ -59,6 +59,7 @@ SHAPES = {
     "穴の後ろに、別の先や名前の続きがある": r"[\x01\x03](?!$|[/?;)&\s])",
     "穴のほかに、住所か番号がある": r"localhost|[\w-]\.[\w-]|::|[:,]\s*\d|\$",
 }
+ORACLE = re.compile(r"jdbc:oracle:\w+:(?:[\w-]+/[\w-]+)?@(?://)?\x01(?:[:/][A-Za-z]\w*)?")            # 番号の後に : で名前が付く形があるので、形の全部で見る
 LOCAL = ("unix://", "npipe://")                                     # この機械の Docker
 
 
@@ -222,7 +223,7 @@ def _value_error(name: str, text: str, data: dict) -> str | None:
         if len(_ports(_services(data)[service])) != 1:
             return f"services.{service}.ports に、中の番号を 1 つだけ書く（穴の番号が決まらない）"
     marked = HOLE.sub(lambda m: MARKS[m[1].rpartition(".")[2]], text)
-    if marked in MARKS.values():
+    if marked in MARKS.values() or ORACLE.fullmatch(marked.replace(MARKS["host"] + ":" + MARKS["port"], MARKS["address"])):
         return None
     if MARKS["address"] not in marked and not (MARKS["host"] in marked and MARKS["port"] in marked):
         return "host と port の穴を両方書くか、address の穴を書く（片方だけでは、既定の番号の別の DB につながる）"
@@ -350,7 +351,7 @@ class Environment:
             raise Failed("\n".join(out))
         for c in self.parts:                                        # 承認の前の入口なら、DB も起こさない（入口を起こす時にも、launch がまた見る）
             for path in filter(None, (self.entry(c, "setup"), self.entry(c, "db_reset"))):
-                if why := launch.unapproved(self.root, str(self.root / path), past=self.past):
+                if why := launch.unapproved(self.root, path, past=self.past):
                     raise CannotRun(why)
         self._local()
 
@@ -461,20 +462,36 @@ def _leave(number: int, _frame) -> None:
     raise SystemExit(128 + number)                                  # 片付け（finally と except）を通って終わる
 
 
+def _hand_over(env: Environment, path: pathlib.Path) -> None:
+    """戻した後の接続の値を、新しいファイルに書く。書けない所なら、戻す前に止まる。"""
+    try:
+        f = os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w", encoding="utf-8")       # O_EXCL: 今あるファイルとリンクには書かない
+    except OSError as e:
+        raise CannotRun(f"接続の値を {path} に書けない（{e.strerror}）。まだ無い名前を渡す") from None
+    with f:
+        env.reset()
+        json.dump(env.values, f, ensure_ascii=False)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=("check", "prepare", "reset", "down"))
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[2])
     ap.add_argument("--component", action="append", help="部品の名前。何度でも書ける")
     ap.add_argument("--past", action="store_true", help="人がいない間でも、main が前に指した版の入口を通す（確定した時の赤を、写しで見直す時だけ）")
+    ap.add_argument("--values", type=pathlib.Path, metavar="ファイル", help="reset の後の接続の値を JSON で書く、新しいファイル（本人だけが読める）")
     a = ap.parse_args(argv)
+    if a.values and a.command != "reset":
+        ap.error("--values は reset だけで使う")
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, _leave)
     try:
         env = Environment(a.root, a.component, a.past)
         for note in env.notes:
             print(note)
-        if a.command != "check":
+        if a.values:
+            _hand_over(env, a.values)
+        elif a.command != "check":
             getattr(env, a.command)()
         elif out := env.check():
             raise Failed("\n".join(out))

@@ -63,8 +63,13 @@ def tool(root: pathlib.Path, *args: str) -> tuple[int, str]:
     return r.returncode, r.stdout + r.stderr
 
 
+def lines_of(text: str) -> list[str]:
+    got = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    return got[:-1] if got[-1] == "" else got
+
+
 def ask(root: pathlib.Path, files: dict, **more) -> dict:
-    put(root, files)
+    put(root, {k: v for k, v in files.items() if v is not None})
     order = {"files": sorted(files), "known": sorted(files), "tables": [], "scenarios": [], "features": {}, **more}
     r = subprocess.run([sys.executable, str(READER)], input=json.dumps(order), capture_output=True, text=True, encoding="utf-8", cwd=root)
     assert r.returncode == 0, r.stderr
@@ -74,12 +79,21 @@ def ask(root: pathlib.Path, files: dict, **more) -> dict:
 # ---------------------------------------------------------------- 読み手
 @pytest.mark.parametrize("case", rows("counts"))
 def test_実コードの行を数える(tmp_path, case):
+    if "hex" in case:
+        (tmp_path / case["path"]).write_bytes(bytes.fromhex(case["hex"]))
+        assert ask(tmp_path, {case["path"]: None}) == {}
+        return
     got = ask(tmp_path, {case["path"]: case["text"]}).get(case["path"])
     if case["code"] is None:
         assert got is None
         return
     assert got["code"] == case["code"]
-    assert got["blank"] + got["comment"] + got["code"] == len(case["text"].splitlines())
+    assert got["blank"] + got["comment"] + got["code"] == len(lines_of(case["text"]))
+
+
+@pytest.mark.parametrize("case", rows("heads"))
+def test_先頭の説明を読む(tmp_path, case):
+    assert (ask(tmp_path, {case["path"]: case["text"]})[case["path"]]["head"] or [None])[0] == case["want"]
 
 
 @pytest.mark.parametrize("case", rows("reads"))
@@ -93,22 +107,66 @@ def test_ソースから相手と試験を読む(tmp_path, case):
 @pytest.mark.parametrize("case", rows("cases"))
 def test_一覧とソースのずれを見る(tmp_path, case):
     root = project(tmp_path, case.get("map"))
+    if "only" in case:
+        keep = {rel: (root / rel).read_text(encoding="utf-8") for rel in case["only"]}
+        put(root, {rel: None for rel in [*SPEC["base"]["files"], MAP]})
+        put(root, keep)
+    put(root, case.get("first") or {})
     if case.get("base"):
         commit(root)
     put(root, case.get("before") or {})
-    if not case.get("map"):
+    for rel, to in (case.get("links") or {}).items():
+        (root / rel).symlink_to(to)
+    if more := case.get("map_late"):
+        put(root, {MAP: yaml.safe_dump({**SPEC["base"]["map"], **{k: [*SPEC["base"]["map"][k], row] for k, row in more.items()}}, allow_unicode=True, sort_keys=False)})
+    if not case.get("map") and "only" not in case:
         code, out = tool(root, "write")
         assert code == 0, out
     put(root, case.get("after") or {})
-    code, out = tool(root, "check", *(["--base", "HEAD"] if case.get("base") else []))
+    code, out = tool(root, "check", *(case.get("args") or []), *(["--base", "HEAD"] if case.get("base") else []))
     assert code == case["exit"], out
     assert [s for s in case.get("says") or [] if s not in out] == [], out
     assert [s for s in case.get("never") or [] if s in out] == [], out
+    table = root / TABLE
+    listed = {x.split("\t")[1]: x.split("\t") for x in table.read_text(encoding="utf-8").splitlines()} if table.is_file() else {}
+    assert {p: listed[p][5] for p in case.get("row") or {}} == (case.get("row") or {})
+    assert [p for p in case.get("absent") or [] if p in listed] == []
+
+
+@pytest.mark.parametrize("second", ["src/web/shared/Table.tsx", "src/app/application/order_app.py", "src/app/domain/order.py"])
+def test_並んだ2つの枝を合わせると_一覧は合うか_合わせる時にぶつかる(tmp_path, second):
+    """別々に緑の 2 つの枝を合わせて、ぶつからずに中身だけがずれることが無い。ぶつかったら write の 1 命令で直る。"""
+    first = "src/app/domain/order.py"
+
+    def git(*args):
+        return subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.com", *args], capture_output=True, text=True)
+    root = project(tmp_path)
+    assert tool(root, "write")[0] == 0
+    commit(root)
+    git("branch", "start")
+    for branch, rel in (("a", first), ("b", second)):
+        git("switch", "-qc", branch, "start")
+        text = (root / rel).read_text(encoding="utf-8")
+        put(root, {rel: text.replace("LIMIT = 1", "B = 1\nLIMIT = 1") if branch == "b" and rel == first else text + ("const b = 1;\n" if rel.endswith("x") else "A = 1\n")})
+        assert tool(root, "write")[0] == 0
+        commit(root)
+        assert tool(root, "check")[0] == 0
+    if git("merge", "-q", "--no-edit", "a").returncode:
+        assert set(git("diff", "--name-only", "--diff-filter=U").stdout.split()) <= {TABLE, first}
+        put(root, {first: "\"\"\"受注。\"\"\"\nB = 1\nLIMIT = 1\nA = 1\n"} if second == first else {})
+        assert tool(root, "write")[0] == 0
+    else:
+        assert second != first or tool(root, "check")[0] == 1, "同じファイルを両方が直して、ずれが見えない"
+        assert second == first or tool(root, "check")[0] == 0
+        assert tool(root, "write")[0] == 0
+    assert tool(root, "check")[0] == 0
 
 
 @pytest.mark.parametrize("case", rows("readers"))
-def test_部品の自前の読み手の答えを確かめて使う(tmp_path, case):
+def test_部品の自前の読み手の答えを確かめて使う(tmp_path, case, monkeypatch, capfd):
+    import program_list
     import program_scan
+    monkeypatch.setattr(program_scan, "READER_SECONDS", 5)
     root = project(tmp_path)
     definition = {"schema": 1, "components": [{"id": "api", "roots": ["src/app"], "files": {"source": ["src/app/**"]}, "entry": {"programs": "script/gn/api/programs"}}]}
     answer = json.dumps(case["answer"], ensure_ascii=False) if isinstance(case["answer"], dict) else case["answer"]
@@ -116,7 +174,8 @@ def test_部品の自前の読み手の答えを確かめて使う(tmp_path, cas
     script = f"#!{sys.executable}\nimport json, subprocess, sys\norder = json.load(sys.stdin)\n" \
              f"rest = json.dumps({{**order, 'files': [f for f in order['files'] if not f.endswith('.java')]}})\n" \
              f"got = json.loads(subprocess.run([sys.executable, {str(READER)!r}], input=rest, capture_output=True, text=True).stdout)\n" \
-             f"answer = {answer!r}\n" + (f"print(answer)\nsys.exit({case['fail']})\n" if case.get("fail") else "got['files'].update(json.loads(answer)['files'])\nprint(json.dumps(got))\n")
+             f"answer = {answer!r}\n" + (f"import time\ntime.sleep({case['sleep']})\n" if case.get("sleep") else "") \
+        + (f"print(answer)\nsys.exit({case['fail']})\n" if "fail" in case else "mine = json.loads(answer)\ngot['files'].update(mine.pop('files'))\nprint(json.dumps({**got, **mine}))\n")
     put(root, {"docs/02-design/00-architecture/build-definition.yaml": yaml.safe_dump(definition, allow_unicode=True), "script/gn/api/programs": script,
                JAVA: "// 与信\n\nclass Credit {}\n"})
     (root / "script/gn/api/programs").chmod(0o755)
@@ -126,7 +185,8 @@ def test_部品の自前の読み手の答えを確かめて使う(tmp_path, cas
         from test_lock import digest
         source = root / "docs/02-design/00-architecture/build-definition.yaml"
         put(root, {"docs/02-design/00-architecture/build-definition.json": json.dumps({**definition, "from": digest(source)}, ensure_ascii=False)})
-    code, out = tool(root, "write")
+    code = program_list.main(["--root", str(root), "write"])
+    out = "".join(capfd.readouterr())
     assert code == case["exit"], out
     assert [s for s in case.get("says") or [] if s not in out] == [], out
     if code == 0:
@@ -186,3 +246,11 @@ def test_読み手の答えの欄は_手引きの表に全部ある():
     text = guide.read_text(encoding="utf-8")
     assert [k for k in program_scan.ANSWER if f"| `{k}` |" not in text] == []
     assert [k for k in program_scan.MAP_KEYS if f"`{k}`" not in text] == []
+
+
+@pytest.mark.listing
+def test_読み手の欄と_CI_の段と_終わりの条件は_ほかの枝と合わせた後も残る():
+    from stacks import stack
+    assert "entry.programs" in stack.FIELDS and "programs" in stack.ENTRIES
+    assert "tools/program_list.py check --base" in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "tools/program_list.py check" in (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")

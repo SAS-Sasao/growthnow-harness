@@ -120,8 +120,9 @@ def test_SL_UT_07_残した子(tmp_path):
 def test_SL_UT_08_出力の上限(tmp_path, monkeypatch):
     L = tool()
     monkeypatch.setattr(L, "OUTPUT", 100_000)
-    got = L.run(entry(tmp_path, "while :; do echo 0123456789012345678901234567890123456789; done\n"), PART, "test", seconds=30)
+    got = L.run(entry(tmp_path, "echo 初め; while :; do echo 0123456789012345678901234567890123456789; done\n"), PART, "test", seconds=30)
     assert got.code is None and "出力" in got.why and len(got.out) <= 100_000
+    assert "初め" not in got.out                                         # 残すのは、終わりの方
     got = L.run(entry(tmp_path, "i=0; while [ $i -lt 2000 ]; do echo line-$i; i=$((i+1)); done\n"), PART, "test", seconds=30)
     assert got.ok and got.out.splitlines() == [f"line-{i}" for i in range(2000)]
 

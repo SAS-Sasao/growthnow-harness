@@ -328,11 +328,11 @@ items:
 
 | いつ | workflow | 回すもの |
 |---|---|---|
-| PR（コードを含む） | `ci.yml` | 決まりの見張り（`quick` の job。`bin/ci_quick.py` の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと `spec_check`（`root` の job）・`payload/tests`（9 組に分けて同時に）・Chromium が要るテスト（`html` の job） |
+| PR（コードを含む） | `ci.yml` | 決まりの見張り（`quick` の job。`bin/ci_quick.py` の一覧を先に回し、違反を早く知らせる）・根の tests と手引きの HTML の確かめと `spec_check`（`root` の job）・`payload/tests`（9 組に分けて同時に）・Chromium が要るテスト（`html` の job）・作り方の定義のある小さな案件の中で回す守りの試験と、その PR で変わった試験（`defined` の job。案件は `bin/ci_defined.py` が手引きの例から作る） |
 | PR（md と docs/ だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす。`payload`・`payload-infra`・`bin`・`tests`・`.github` の下と、入口の頁と図（`docs/index.html`・`docs/img/guide-entry*`）を変えた PR は全部を回す |
 | main への push（PR のマージ） | `ci.yml` | PR と同じもの。取り込みなしで並べてマージした PR どうしの意味の衝突を拾う。落ちたら並べてのマージを止め、直す PR を先に入れる |
 | 版を出すだけの PR（版・改版履歴・断片の削除だけ） | `ci.yml` | 根の tests と手引きの HTML の確かめ。`payload/tests` は飛ばす（中身は前の main への push で回っている） |
-| 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。落ちたら Issue を立てる（同じ題の open があればコメント） |
+| 毎晩（JST 2:37）と手で起動 | `nightly.yml` | 全部。LibreOffice・日本語のフォント・Chromium・公開の試しの案件を入れる。作り方の定義のある小さな案件の中でも、配る道具の試験を全部回す。落ちたら Issue を立てる（同じ題の open があればコメント） |
 | 毎週日曜（JST 22:17）と手で起動 | `tech-fit-recheck.yml` | 技術と置き場所の対応の表を、公式の頁と見直す。引用が消えた・頁が変わった・「未確認」へ落ちる 30 日前になったら Issue を立てる（同じ題の open があればコメント。前と同じ中身なら足さない）。頁が取れないだけなら赤にせず「確かめられなかった」と出す。汎用版だけで回す |
 | 手で起動と、ラベル `run-e2e` を付けた PR | `relayout-e2e.yml` | 成果物の置き場所を組み替える道具の E2E。公開の試しの案件を clone し、コミット済みの成果物と、PR の版で作り直した物を比べる。長いので、ふだんの PR では回らない |
 
@@ -343,7 +343,7 @@ items:
 
 ### 13.1 環境に依るテスト
 
-`payload/tests` の目印と、回る場所は次のとおりである。飛んだ理由は `pytest -rs` で出る。
+`payload/tests` の目印と、回る場所は次のとおりである。飛んだ理由は、CI が付ける `pytest -rfEs` で、落ちた試験の一覧と一緒に出る。
 
 | 目印 | 要るもの | 回る場所 |
 |---|---|---|

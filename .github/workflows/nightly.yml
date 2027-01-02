@@ -19,7 +19,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 4   # 同時に動く job は 1 つの持ち主で 20 まで。PR の CI が待たないよう残す
+      max-parallel: 3   # 同時に動く job は 1 つの持ち主で 20 まで。PR の CI が待たないよう残す
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           uv sync --locked
-          uv run pytest -q -rs -n logical --dist worksteal tests
+          uv run pytest -q -rfEs -n logical --dist worksteal tests
           uv run python bin/build_docs.py --check
       - name: 配るもの（payload）のテスト
         working-directory: payload
@@ -58,7 +58,7 @@ jobs:
           set -euo pipefail
           files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 6)
           # LibreOffice が要るテストを同時に起動しすぎないよう、PR の CI（-n logical --dist worksteal）より控えめに並べる
-          uv run pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 $files
+          uv run pytest -q -rfEs -n auto --dist loadfile --durations=0 --durations-min=1 $files
       - name: 配るもの（payload）の検査
         if: matrix.shard == 1
         working-directory: payload
@@ -84,6 +84,28 @@ jobs:
           uv sync --locked
           # xargs は 1 つでも落ちれば 0 以外で終わる
           echo ${{ matrix.parts }} | xargs -n 1 | xargs -P 4 -I{} env CHANGE_REPLAY={}/20 uv run --no-sync pytest -q -s tests/tools/test_change_replay.py
+
+  defined:            # 作り方の定義のある小さな案件の中で、配る道具の試験を全部回す。PR の CI は守りの試験だけを回す
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
+      - name: 定義のある小さな案件を作り、定義と原本を検査する
+        run: |
+          set -euo pipefail
+          uv sync --locked --project payload
+          uv run --no-sync --project payload python bin/ci_defined.py make "$RUNNER_TEMP/defined"
+          cd "$RUNNER_TEMP/defined/defined-app"
+          uv run --no-sync --project "$GITHUB_WORKSPACE/payload" python tools/stacks/stack.py check
+          uv run --no-sync --project "$GITHUB_WORKSPACE/payload" python tools/spec_check.py --build
+      - name: 配る道具の試験を、その案件の中で全部回す
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/defined/defined-app"
+          uv run --no-sync --project "$GITHUB_WORKSPACE/payload" pytest -q -rfEs -n logical --dist worksteal --durations=20 tests/tools
 
   partner-mock:       # 外部結合の相手の模擬を Docker で本当に起こす。案件でも同じ台本（payload/tools/partner_mock_try.py）を打てる
     name: 外部結合の相手の模擬
@@ -117,8 +139,8 @@ jobs:
           if [ -n "$left" ]; then docker rm -f $left; echo "::error::模擬が止まらずに残っていた"; exit 1; fi
 
   report:
-    needs: [full, change-replay, partner-mock]
-    if: ${{ !cancelled() && (needs.full.result != 'success' || needs.change-replay.result != 'success' || needs.partner-mock.result != 'success') }}   # 時間の上限で止まった場合も含める
+    needs: [full, change-replay, partner-mock, defined]
+    if: ${{ !cancelled() && (needs.full.result != 'success' || needs.change-replay.result != 'success' || needs.partner-mock.result != 'success' || needs.defined.result != 'success') }}   # 時間の上限で止まった場合も含める
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

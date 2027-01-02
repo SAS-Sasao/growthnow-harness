@@ -12,6 +12,7 @@ import pytest
 import yaml
 
 import deploy_gate as dg
+from own_tools import plain
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".claude/hooks"
@@ -91,7 +92,8 @@ def bash(cmd, root, agent="", env=None) -> tuple[str, str]:
     return out.get("permissionDecision", "allow"), out.get("permissionDecisionReason", "")
 
 
-def write(agent, path, root=ROOT, env=None) -> tuple[str, str]:
+def write(agent, path, root=None, env=None) -> tuple[str, str]:
+    root = root or plain()
     out = hook("guard_write.py", {"hook_event_name": "PreToolUse", "tool_name": "Write", "agent_type": agent,
                                   "tool_input": {"file_path": str(pathlib.Path(root) / path), "content": "x"}}, root, env)
     return out.get("permissionDecision", "allow"), out.get("permissionDecisionReason", "")

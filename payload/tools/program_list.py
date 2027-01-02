@@ -143,6 +143,34 @@ def outward(m: dict) -> list[dict]:
     return [r for r in m["rows"] if r["counted"] or not r["path"].startswith(INWARD)]
 
 
+def _gaps(root: pathlib.Path, now: str) -> list[str]:
+    """一覧と、今のソースから作った now のずれ。ずれていなければ空。"""
+    path = root / TABLE
+    if not path.is_file():
+        bad = [f"{TABLE} が無い"]
+    elif (old := path.read_text(encoding="utf-8")) != now:
+        gaps = differences(old, now)
+        bad = [f"{TABLE} とソースがずれている（{len(gaps)} 件）", *(f"  {x}" for x in gaps[:SHOWN]), *([f"  ほか {len(gaps) - SHOWN} 件"] if len(gaps) > SHOWN else [])]
+    else:
+        return []
+    return [*bad, "直し方: uv run python tools/program_list.py write を打ち、変わった一覧を一緒に commit する"]
+
+
+def _measure(root: pathlib.Path) -> dict:
+    """check が使う値。どこにも数えていないソースがあれば、残りの物のずれと分け方の抜けも一緒に言って止まる（1 つ直すたびに次が出る形にしない）。"""
+    try:
+        return S.measure(root)
+    except S.CannotMeasure as e:
+        if e.code != 2:
+            raise
+        lost = []
+        try:
+            more = _gaps(root, table(S.measure(root, lost)))
+        except S.CannotMeasure as also:
+            more = also.why
+        raise S.CannotMeasure(*lost, *more, code=2) from None
+
+
 def check(root: pathlib.Path, base: str | None, book: bool) -> int:
     if not (root / S.MAP).is_file():
         if not (n := len(S.sources_without_plan(root))):
@@ -151,19 +179,11 @@ def check(root: pathlib.Path, base: str | None, book: bool) -> int:
         print(f"program_list: {S.MAP} が無いので、プログラム一覧は見ていない（ソースは {n} 本ある）。templates/program-map.yaml を写して分け方を書き、write を打つ",
               file=sys.stderr if book else sys.stdout)
         return 1 if book else 0
-    m = S.measure(root)
-    bad, now = [], table(m)
-    path = root / TABLE
-    if not m["rows"] and not path.is_file() and not book:
+    m = _measure(root)
+    if not m["rows"] and not (root / TABLE).is_file() and not book:
         print("program_list: 分け方に当たるソースがまだ無い")
         return 0
-    if not path.is_file():
-        bad.append(f"{TABLE} が無い")
-    elif (old := path.read_text(encoding="utf-8")) != now:
-        gaps = differences(old, now)
-        bad += [f"{TABLE} とソースがずれている（{len(gaps)} 件）", *(f"  {x}" for x in gaps[:SHOWN]), *([f"  ほか {len(gaps) - SHOWN} 件"] if len(gaps) > SHOWN else [])]
-    if bad:
-        bad.append("直し方: uv run python tools/program_list.py write を打ち、変わった一覧を一緒に commit する")
+    bad = _gaps(root, table(m))
     bare = [r["path"] for r in m["rows"] if r["counted"] and not r["head"] and r["code"]]
     new = added(root, base) if base else set()
     if new is None:

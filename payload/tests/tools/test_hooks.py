@@ -4,6 +4,8 @@ import pathlib
 import subprocess
 import sys
 
+from own_tools import plain
+
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 HOOKS = ROOT / ".claude/hooks"
 
@@ -19,7 +21,7 @@ def poc_project(root):
 
 def run(script, payload, env=None):
     import os
-    e = dict(os.environ, CLAUDE_PROJECT_DIR=str(ROOT))
+    e = dict(os.environ, CLAUDE_PROJECT_DIR=str(plain()))
     e.pop("GROWTHNOW_LOOP", None)
     e.pop("GROWTHNOW_LEAD", None)
     e.update(env or {})
@@ -29,7 +31,7 @@ def run(script, payload, env=None):
 
 def write(agent, path, env=None):
     out = run("guard_write.py", {"hook_event_name": "PreToolUse", "tool_name": "Write", "agent_type": agent,
-                                 "tool_input": {"file_path": str(ROOT / path), "content": "x"}}, env)
+                                 "tool_input": {"file_path": str(plain() / path), "content": "x"}}, env)
     return (out.get("hookSpecificOutput") or {}).get("permissionDecision", "allow")
 
 

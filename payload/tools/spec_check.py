@@ -636,6 +636,14 @@ def check_bool_keys(repo: "Repo", rep: Report):
 
 
 # ---------------------------------------------------------------- 検査
+def _without_reasons(doc):
+    """作り方の定義の absent（書かない欄 → 無くてよい理由）を除いた物。欄の名前が参照の項目（screens など）と同じでも、値は理由の文である。"""
+    parts = doc.get("components") if isinstance(doc, dict) else None
+    if not isinstance(parts, list):
+        return doc
+    return {**doc, "components": [{k: v for k, v in c.items() if k != "absent"} if isinstance(c, dict) else c for c in parts]}
+
+
 def check_refs(repo: Repo, rep: Report):
     """どの文書でも、外部キーの ID が実在するか。"""
     sources = [(repo.rp(n), d) for n, d in repo.req.items()]
@@ -645,7 +653,7 @@ def check_refs(repo: Repo, rep: Report):
     sources += [(e["_file"], e) for e in list(repo.entities.values()) + list(repo.rules.values()) + list(repo.screens.values())]
     sources += [(w, u) for w, u in repo.units]
     for where, doc in sources:
-        for key, val in walk(doc):
+        for key, val in walk(_without_reasons(doc) if where.endswith("/build-definition.yaml") else doc):
             if key not in REF_KEYS:
                 continue
             for i in ID_RE.findall(val):

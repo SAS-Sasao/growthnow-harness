@@ -26,6 +26,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -283,30 +284,33 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
     for number, src, title in previews:
         if not src.is_dir():
             continue
-        dst = out / "pr" / number
         try:
-            shutil.copytree(src, dst, ignore=INTERNAL)
-            _c, s_ = _copy_listed(src, dst, private)
-            bad, old = gate_files(dst, src.resolve().parent)
-            got = drop_unlisted(dst, src.resolve().parent)
+            # 組み立ては公開の木の外でする。外す依頼のファイルが消せなくても、公開の木には入らない
+            with tempfile.TemporaryDirectory(prefix=".preview-", dir=out.parent, ignore_cleanup_errors=True) as tmp:
+                stage = Path(tmp) / "pr"
+                shutil.copytree(src, stage, ignore=INTERNAL)
+                _c, s_ = _copy_listed(src, stage, private)
+                bad, old = gate_files(stage, src.resolve().parent)
+                got = drop_unlisted(stage, src.resolve().parent)
+                stale += [(f"pr/{number}/{r}", w) for r, w in old]
+                gone, missing = got or ([], [])
+                unlisted += [f"pr/{number}/{r}" for r in gone]
+                if bad or s_ or missing:   # 1 本の確認依頼の誤りで、承認済みの文書とほかの確認依頼の配信を止めない。このプレビューだけを外して知らせる
+                    why = _say(bad + [(x, "公開のサイトに出せない社内向けの文書に「出す」の行がある") for x in s_]
+                               + [(x, "公開するページからリンクがあるのに、.harness/made-files.txt に無い") for x in missing])
+                    print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: {why}")
+                    continue
+                for page in stage.rglob("*.html"):
+                    if page.is_file():
+                        depth = len(page.relative_to(stage).parts) - 1
+                        _inject(page, preview_bar(number, title, "../" * (depth + 2)))
+                (out / "pr").mkdir(exist_ok=True)
+                stage.rename(out / "pr" / number)
         except MemoryError:
             raise
-        except Exception as e:   # 壊れたリンクなど。1 本の確認依頼の誤りで、公開の全部を止めない
-            shutil.rmtree(dst, ignore_errors=True)
-            print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: 文書を組み立てられない（{_broken(e, src)}）。deliverables/ の壊れたリンクなどを直す")
+        except Exception as e:   # 壊れたリンク・UTF-8 でない頁など。1 本の確認依頼の誤りで、公開の全部を止めない
+            print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: 文書を組み立てられない（{_broken(e, src)}）。deliverables/ の壊れたリンクや UTF-8 でない頁などを直す")
             continue
-        stale += [(f"pr/{number}/{r}", w) for r, w in old]
-        gone, missing = got or ([], [])
-        unlisted += [f"pr/{number}/{r}" for r in gone]
-        if bad or s_ or missing:   # 1 本の確認依頼の誤りで、承認済みの文書とほかの確認依頼の配信を止めない。このプレビューだけを外して知らせる
-            shutil.rmtree(dst)
-            why = _say(bad + [(x, "公開のサイトに出せない社内向けの文書に「出す」の行がある") for x in s_]
-                       + [(x, "公開するページからリンクがあるのに、.harness/made-files.txt に無い") for x in missing])
-            print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: {why}")
-            continue
-        for page in dst.rglob("*.html"):
-            depth = len(page.relative_to(dst).parts) - 1
-            _inject(page, preview_bar(number, title, "../" * (depth + 2)))
         listed.append((number, title))
     index = out / "index.html"
     if not index.exists():
@@ -334,7 +338,7 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
         return 1
     if cut:
         print(f"build_pages: 入口の頁か公開するページからリンクのあるファイル {len(cut)} 件が、道具が作った物の記録（.harness/made-files.txt）に無いので、公開を止める"
-              f"（前に配信した版が残る）: {'・'.join(cut)}。tools/render.py で作り直し、記録を成果物と同じコミットに入れる", file=sys.stderr)
+              f"（前に配信した版が残る）: {'・'.join(cut)}。tools/render.py で作り直し、記録を成果物と同じコミットに入れる（人が置いた物なら、リンクを消す）", file=sys.stderr)
         return 1
     print(f"build_pages: main={'あり' if main and main.is_dir() else 'なし'}・プレビュー {len(listed)} 件"
           f"・非公開のサイトでだけ載せる社内向けの頁 {len(main_private)} 件 → {out}")

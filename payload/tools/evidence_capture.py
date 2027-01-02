@@ -173,21 +173,20 @@ def unit_shas(root: pathlib.Path) -> dict[str, str]:
     return out
 
 
-# 未追加のファイルのうち、テストの結果に関わらないと言える物: 根の直下と文書の置き場にある、人が読む文書・画像・事務の書類・編集の残り。
-# 置き場所か種類のどちらかがここに無い物は数える（分からない物は、直しがある側にする）
+# 未追加のファイルのうち、テストの結果に関わらないと言える物: 根の直下と文書の置き場にある、人が読む文書・画像・編集の残り。
+# テストやコードがデータとして読み得る種類（.txt・表計算・圧縮・.svg など）と、置き場所がここに無い物は数える（分からない物は、直しがある側にする）
 ASIDE_DIRS = ("docs", "deliverables")
-ASIDE_SUFFIXES = (".md", ".txt", ".log", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".svg", ".pdf",
-                  ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip", ".bak", ".swp", ".tmp", ".orig", ".rej")
-NEEDED_TEXT = re.compile(r"(requirements|constraints)[^/]*\.txt|CMakeLists\.txt", re.I)   # 拡張子は文書でも、動きを決める物
+ASIDE_SUFFIXES = (".md", ".pdf", ".log", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".bak", ".swp", ".tmp", ".orig", ".rej")
 
 
 def _aside(rel: str) -> bool:
     p = pathlib.PurePosixPath(rel)
-    return (len(p.parts) == 1 or p.parts[0] in ASIDE_DIRS) and p.suffix.lower() in ASIDE_SUFFIXES and not NEEDED_TEXT.fullmatch(p.name)
+    return (len(p.parts) == 1 or p.parts[0] in ASIDE_DIRS) and p.suffix.lower() in ASIDE_SUFFIXES
 
 
-def unsaved_files(root: pathlib.Path) -> list[str]:
-    """コミットしていない直しのあるファイル（案件の根からの相対の名前）。Git に入れたファイルの直しは全部、未追加の物は _aside でない物。
+def worktree(root: pathlib.Path) -> tuple[list[str], list[str]]:
+    """(コミットしていない直しのあるファイル, 直しに数えなかった未追加のファイル)。名前は案件の根からの相対。
+    直しは、Git に入れたファイルの直しの全部と、未追加の物は _aside でない物。数えなかった物は、読むテストがあるかもしれないので名前を出す。
     実行の記録 out/ と、集計などの管理の記録 docs/00-project/ は数えない。Git でない所は分からないので空。"""
     def git(*args: str) -> str | None:
         try:
@@ -199,17 +198,20 @@ def unsaved_files(root: pathlib.Path) -> list[str]:
     prefix = git("rev-parse", "--show-prefix")   # status の名前はリポジトリの頭からなので、案件の根からに直す
     out = git("status", "--porcelain", "-z", "--untracked-files=all", "--", ".", ":(exclude)out", ":(exclude)docs/00-project")
     if prefix is None or out is None:
-        return []
-    got, rows = [], iter(out.split("\0"))
+        return [], []
+    got, aside, rows = [], [], iter(out.split("\0"))
     for row in rows:
         if not row:
             continue
         state, rel = row[:2], row[3:].removeprefix(prefix.rstrip("\n"))
         if "R" in state or "C" in state:
             next(rows, None)   # 名前を変えた行の、前の名前
-        if not (state == "??" and _aside(rel)):
-            got.append(rel)
-    return got
+        (aside if state == "??" and _aside(rel) else got).append(rel)
+    return got, aside
+
+
+def unsaved_files(root: pathlib.Path) -> list[str]:
+    return worktree(root)[0]
 
 
 def dirty(root: pathlib.Path) -> bool:
@@ -221,8 +223,8 @@ def unit_head(root: pathlib.Path, meta: dict) -> pathlib.Path:
     _head_check(meta)
     d = root / "out/evidence/unit"
     d.mkdir(parents=True, exist_ok=True)
-    left = unsaved_files(root)
-    put_json(d / "run.json", {**meta, "units": unit_shas(root), **({"dirty": True, "dirty_files": left} if left else {})})
+    left, aside = worktree(root)
+    put_json(d / "run.json", {**meta, "units": unit_shas(root), **({"dirty": True, "dirty_files": left} if left else {}), **({"aside_files": aside} if aside else {})})
     return d / "run.json"
 
 

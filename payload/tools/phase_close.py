@@ -449,7 +449,7 @@ def _phase_stages(root: pathlib.Path, plan: dict, phase: dict) -> tuple[dict, li
 
     every = master_phases(plan)
     got = {id(p): of(p) for p in [*every, phase]}
-    lone = [n for n in kinds if not any(n in got[id(p)]["levels"] for p in every or [phase])]
+    lone = [n for n in kinds if n and not any(n in got[id(p)]["levels"] for p in every or [phase])]   # 名前の無い段は、書き方を案内できない
     own = got[id(phase)]
     shown = own["says"]
     if lone and not shown and every and _s(every[-1]["id"]) == _s(phase.get("id")):   # 最後のフェーズ。ここで言わないと、誰も言わずに終わる

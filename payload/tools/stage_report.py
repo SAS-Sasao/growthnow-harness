@@ -544,7 +544,7 @@ def check_plan(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
     あわせて、大日程のどのフェーズにも当たらないテストの段を知らせる（フェーズの完了まで待つと、その段の終わりを見るフェーズが後ろに回る）。"""
     import phase_close as PC
     begun = (root / FILE).is_file()
-    loose = [("warn", "TR3", f"{PLAN} {name}", f"このテストの段は、大日程のどのフェーズにも当たらない（このままだと、この段が済んだかを確かめるフェーズが無い）。"
+    loose = [("warn", "TR3.段", f"{PLAN} {name}", f"このテストの段は、大日程のどのフェーズにも当たらない（このままだと、この段が済んだかを確かめるフェーズが無い）。"
               f"{PC.PLAN} の大日程の、この段が終わるフェーズの行に `test_level: [{', '.join(level_names(root, name)[0] or [name])}]` のように書く")
              for name in PC.unplaced_levels(root)]
     return loose + [("error", "TR3", PLAN, f"{lv}の{'実行の記録' if ran else '仕様'}があるのに、計画に数える段が無い（仕様 {n} 件{'。不合格の記録がある' if ng else ''}）"
@@ -692,7 +692,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     got = check(a.root) + check_plan(a.root)
     for lv, code, where, msg in got:
-        print(f"{'エラー' if lv == 'error' else '警告'} {code} {where}: {msg}")
+        print(f"{'エラー' if lv == 'error' else '警告'} {code.split('.')[0]} {where}: {msg}")
     print(f"stage_report: 指摘 {len(got)} 件")
     return 1 if any(g[0] == "error" for g in got) else 0
 

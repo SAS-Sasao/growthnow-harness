@@ -34,6 +34,9 @@ items:
   - {id: SE-UT-19, what: 外の番号が毎回変わる・幅で書いてある, compose: {services.db.ports: ["3306", "3300-3310:3306"]}, says: [services.db.ports]}
   - {id: SE-UT-20, what: URL・コンマ区切り・組で書いた番号は通る, compose: {services.db.ports: [{target: 1433, published: 11433}], x-env: {A_URL: "x://u:p@localhost:11433/app", B: "Server=127.0.0.1,11433;User=sa"}}, says: []}
   - {id: SE-UT-21, what: services が無い, compose: {services: null}, says: [services]}
+  - {id: SE-UT-22, what: 切る書き方の healthcheck, compose: {services.db.healthcheck: {test: [NONE]}}, says: [services.db.healthcheck]}
+  - {id: SE-UT-23, what: つなぐ先の名前の、ほかの書き方, compose: {x-env.DBHOST: 10.0.0.5, x-env.DB_HOSTNAME: db.example.com}, says: [x-env.DBHOST, x-env.DB_HOSTNAME]}
+  - {id: SE-UT-24, what: PORT で終わるだけの、番号でない値, compose: {x-env.TRANSPORT: tcp}, says: []}
   # ---- 入った版の照らし
   - {id: SE-UT-30, what: 点で区切った単位で、書いた分だけを照らす, versions: {tools: [{name: java, version: "21"}, {name: go, version: "3.1"}], text: "java\t21.0.5\ngo\t3.1.4\nextra\t1\n"}, says: []}
   - {id: SE-UT-31, what: 3.1 は 3.10 に当たらない, versions: {tools: [{name: go, version: "3.1"}], text: "go\t3.10.0\n"}, says: [go, "3.1", "3.10.0"]}

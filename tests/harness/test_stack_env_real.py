@@ -42,7 +42,7 @@ def project(root: pathlib.Path, files: dict[str, str]) -> pathlib.Path:
     shutil.copy(ROOT / "payload/pyproject.toml", root)
     entry = {pathlib.Path(rel).name: rel for rel in files if rel.startswith("script/gn/api/") and not rel.endswith(".sh")}
     env = {"services": "docker/services.compose.yaml", **({"tools": [{"name": "go", "version": "1.27"}]} if "setup" in entry else {})}
-    files = {**files, "apps/api/go.mod": "module example.com/api\n\ngo 1.27\n", "db/tables.sql": TABLES, "db/seed.sql": SEED,
+    files = {**files, "apps/api/go.mod": "module example.com/api\n\ngo 1.27\n", "db/mysql/tables.sql": TABLES, "db/schema.sql": TABLES, "db/seed.sql": SEED,
              "docs/02-design/00-architecture/build-definition.yaml": yaml.safe_dump(definition(entry, env), allow_unicode=True)}
     for rel, text in files.items():
         p = root / rel

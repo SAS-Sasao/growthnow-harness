@@ -569,6 +569,11 @@ class Model:
         for v in views + ([f"each:{ea.get('of')}"] if ea else []):
             stems |= set(VIEW_SOURCES.get(v, ((), ()))[0])
             spec |= set(VIEW_SOURCES.get(v, ((), ()))[1])
+        # 任意の欄が効く案件だけ、足す元の原本（欄の無い案件の版と改版履歴は変えない）
+        if "modules" in views and any(as_list(x.get("container")) for x in self.items("modules")):
+            stems.add("architecture")
+        if "apis" in views and (self.y.get("architecture") or {}).get("http_api") is False:
+            stems |= {"architecture", "interfaces"}
         stems |= {a for k, aux in MIG.AUX_SOURCES.items() if k in stems and k in self.paths for a in aux}
         out = [self.paths[x] for x in sorted(stems) if x in self.paths]
         for k in sorted(spec):

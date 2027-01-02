@@ -1,5 +1,6 @@
 """客先が読む文書に、道具の操作の語が出ない（tools/customer_words.py・spec_check の N5）。"""
 import pathlib
+import subprocess
 
 import pytest
 import yaml
@@ -390,3 +391,87 @@ def test_壊れた文も_案件の許す語で外せる(tmp_path):
                                   "契約書の原本から、写しを作る", "application.yaml と deployment.yaml", "template.yaml を直す", "docs/api/ に置く", "templates/deployment.yaml"])
 def test_客先の業務と構成の普通の言葉は当てない(text):
     assert CW.find(text) == []
+
+
+def _git(root: pathlib.Path, *args: str) -> None:
+    subprocess.run(["git", "-C", str(root), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.hooksPath=/dev/null", *args],
+                   check=True, capture_output=True)
+
+
+def _pr_repo(tmp_path) -> pathlib.Path:
+    """崩した見本を main に置き、作業の枝に移った案件。"""
+    root = broken(tmp_path)
+    _git(root, "init", "-q", "-b", "main")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "base")
+    _git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    _git(root, "switch", "-qc", "work")
+    return root
+
+
+def _commit(root: pathlib.Path) -> None:
+    _git(root, "add", "-A")
+    _git(root, "commit", "-qm", "change")
+
+
+def _n5(root: pathlib.Path) -> dict:
+    rep = spec_check.Report()
+    spec_check.check_customer_words(spec_check.Repo(root, rep), rep)
+    return {i["where"].removeprefix("deliverables/"): (i["level"], i["msg"]) for i in rep.items if i["code"] == "N5"}
+
+
+def _levels(root: pathlib.Path) -> dict:
+    return {k: v[0] for k, v in _n5(root).items()}
+
+
+def test_PR_の_CI_では_比べる枝に無かった語だけがエラー_前からある分は警告(tmp_path, monkeypatch):
+    """PR では警告だけで通り、仕様の確定の時に初めてエラーになった（backlog 655）。"""
+    root = _pr_repo(tmp_path)
+    (root / "deliverables" / DECISIONS).write_text("<p>承認のタグを打つ。spec_check で確かめる。</p>", encoding="utf-8")   # 語を足した
+    (root / "deliverables/DOC-R02_システム要件定義書.html").write_text("<p>spec_check で確かめる</p>", encoding="utf-8")   # 足した文書
+    _commit(root)
+    monkeypatch.delenv("GITHUB_BASE_REF", raising=False)
+    assert set(_levels(root).values()) == {"warn"}   # PR の外
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    assert _levels(root) == {DECISIONS: "error", "DOC-R02_システム要件定義書.html": "error",
+                             "DOC-R01_業務要件定義書.pptx": "warn", "DOC-X01_成果物一覧.xlsx": "warn"}
+    new = _n5(root)[DECISIONS][1].split("。")[0]   # エラーの文は、今回足した語を先に言う
+    assert "spec_check" in new and "承認のタグ" not in new
+
+
+def test_作り直しや改名だけでは_前からある語でエラーにしない(tmp_path, monkeypatch):
+    """道具の同期は文書を作り直して同じ PR に足す。前からある語で、その PR を落とさない。"""
+    root = _pr_repo(tmp_path)
+    out = root / "deliverables"
+    (out / DECISIONS).write_text("<p>まだ版が無い。承認の&#12479;&#12464;を打つ<b>か</b>、記録に書く。</p><footer>次の版</footer>", encoding="utf-8")
+    (out / "DOC-R01_業務要件定義書.pptx").rename(out / "DOC-R01_業務要件の定義書.pptx")   # 名前を変え、
+    deck = Presentation(out / "DOC-R01_業務要件の定義書.pptx")                          # 中身も作り直す
+    for n in range(3):
+        deck.slides.add_slide(deck.slide_layouts[6]).shapes.add_textbox(Inches(1), Inches(1), Inches(6), Inches(1)).text_frame.text = f"足した頁 {n}"
+    deck.save(out / "DOC-R01_業務要件の定義書.pptx")
+    (out / "DOC-R01_業務要件定義書.html").write_text("<p>spec_check で確かめる</p>", encoding="utf-8")   # 同じ文書の別の形を初めて作る
+    _commit(root)
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    assert set(_levels(root).values()) == {"warn"}
+
+
+def test_同じ文書で前からある語の数が増えたらエラー(tmp_path, monkeypatch):
+    root = _pr_repo(tmp_path)
+    (root / "deliverables" / DECISIONS).write_text("<p>承認のタグを打つ。</p><p>次も承認のタグを打つ。</p>", encoding="utf-8")
+    _commit(root)
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    assert _levels(root)[DECISIONS] == "error"
+
+
+def test_比べる枝が読めなければ_分けられないと_1_件知らせる(tmp_path, monkeypatch):
+    root = _pr_repo(tmp_path)
+    monkeypatch.setenv("GITHUB_BASE_REF", "nothing")
+    got = _n5(root)
+    assert {v[0] for v in got.values()} == {"warn"} and "origin/nothing" in got["deliverables"][1]
+
+
+def test_git_の無い場所では_比べる枝のことを言わない(tmp_path, monkeypatch):
+    """PR の CI は GITHUB_BASE_REF を全部の試験と道具に渡す。案件のリポジトリでない場所にまで知らせを足さない。"""
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    got = _n5(broken(tmp_path))
+    assert "deliverables" not in got and len(got) == 3

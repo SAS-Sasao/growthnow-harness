@@ -680,7 +680,8 @@ DUP_CODE = "W6"
 
 def overlaps(plan: dict, nodes: list[Node]) -> list[str]:
     """W6: 同じフェーズ・同じ作業範囲（業務）に、人が書いた行と wbs_plan が作った行（key が impl: など）の両方がある → 二重に数えている疑い。
-    作業範囲は同じ名前か、片方がもう片方の頭に当たるもの（「マスタ」と「マスタの管理」）。「共通」は比べない。人の行を消すかまとめるのは人が決める。"""
+    作業範囲は同じ名前か、片方がもう片方の頭に当たるもの（「マスタ」と「マスタの管理」）。「共通」は比べない。人の行を消すかまとめるのは人が決める。
+    人の行と作った行の間に after を書いてあれば、役割を分けてあるので数えない。"""
     import wbs_plan as WP
     label = {no: name for no, name, _, _ in WS.phases_of(plan)}
     tool: dict[str, list[Node]] = {}
@@ -695,10 +696,15 @@ def overlaps(plan: dict, nodes: list[Node]) -> list[str]:
         for h in human[ph]:
             a = s(h.raw.get("scope"))
             same = [x for x in tool[ph] if (b := s(x.raw.get("scope"))) == a or a.startswith(b) or b.startswith(a)]
-            if same:
+            if same and not any(_ordered(h, x) for x in same):   # after で前後を書いた行は、役割を分けてある
                 out.append(f"フェーズ {ph}「{label.get(ph, ph)}」の作業範囲「{a}」に、人が書いた行「{h.label()}」と、wbs_plan が設計の原本から作った行"
                            f" {len(same)} 行（「{same[0].label()}」など）の両方がある。同じ作業を二重に数えている疑い（人の行を消すか、after で役割を分ける）")
     return out
+
+
+def _ordered(a: Node, b: Node) -> bool:
+    """人が書いた先行（after）で、a と b の前後が決まっている。"""
+    return any(q.raw.get("key") and s(q.raw.get("key")) in [s(r) for r in as_list(p.raw.get("after"))] for p, q in ((a, b), (b, a)))
 
 
 def above(q: Node, p: Node) -> bool:

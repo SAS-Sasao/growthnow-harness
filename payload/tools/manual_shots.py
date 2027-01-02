@@ -8,6 +8,7 @@
   OM9  画面の写しを指していない手順がある（警告）
   OM10 指した写しを載せられない: 撮った記録が無い・合格していない・撮った後に画面の定義が変わった・画面の番号や印を照らせない（警告）
   OM11 手順と写しが食い違う: 番号の形・テストの原本に無い番号・画面の番号の違い・写しに無い印の名前（誤り）
+  OM12 載せる写しに試験用の字（e2e・架空など）が写っている。説明書向けのデータで撮り直す（警告）
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ import id_shapes
 import level_cover as LC
 import source_yaml as yaml
 
-MANUAL = "docs/03-operations/user-manual.yaml"
+MANUAL = EC.MANUAL
 REF = re.compile(rf"^({id_shapes.of(*(LC.PREFIX[lv] for lv in EB.IT_LEVELS))})_P(\d+)_([SE])(\d+)$")
 NO_MARK = "なし"
 
@@ -123,6 +124,13 @@ def resolve(root: pathlib.Path, items: list) -> tuple[dict, list[tuple[str, str,
             say("OM10", item, f"{who} と同じ写し {ref} を指す手順がほかにもあるので、印を付けない。手順の mark に印の名前を書く（ある印: {'・'.join(marks)}）")
         else:
             boxes = list(marks.values())
+        seen = guide if guide else rec   # 載せる写しを撮った時の、試験用の字の控え
+        if "test_words" in seen:
+            words = seen["test_words"]
+            if words is None:
+                say("OM12", item, f"{who} の写し {ref} は、撮った時に画面の字を読めず、試験用の字が写っていないかを確かめていない")
+            elif words:
+                say("OM12", item, f"{who} の写し {ref} に試験用の字（{'・'.join(map(str, words))}）が写っている。説明書向けのデータで撮り直す")
         pictures[(item, n)] = {"image": image, "marks": boxes}
     return pictures, found
 

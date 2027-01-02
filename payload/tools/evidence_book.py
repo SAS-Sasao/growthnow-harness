@@ -62,7 +62,7 @@ VERDICTS = ("OK", "NG", "保留", "未実施")
 RUN_KEYS = EC.RUN_KEYS
 RUN_ALL_KEYS = RUN_KEYS + ("feature", "env", "finished", "reviewer", "reviewed_on", "review_no", "with")   # これ以外は書き間違いとして注意に出す
 REC_KEYS = ("kind", "it", "pattern", "no", "at", "image", "log", "db", "error", "capture_error", "aborted", "skipped", "scenario",
-            "sha256", "spec_sha", "run_sha", "action", "expected", "actual", "result", "defect", "_line", "screen", "screen_sha", "guide")
+            "sha256", "spec_sha", "run_sha", "action", "expected", "actual", "result", "defect", "_line", "screen", "screen_sha", "guide", "test_words")
 _SID = id_shapes.of(*(LC.PREFIX[lv] for lv in IT_LEVELS))   # シナリオの番号（IT-NN・XT-NN）
 IMG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.(png|jpe?g)$", re.I)
 LOG_RE = re.compile(rf"^({_SID})_P(\d+)_(S|E)(\d+)(?:_.*)?\.log$", re.I)

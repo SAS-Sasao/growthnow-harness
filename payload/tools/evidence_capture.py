@@ -84,6 +84,17 @@ SHOT = {"full_page": False, "animations": "disabled", "caret": "hide"}
 SCREEN_LIST = "docs/02-design/02-screens/screens.yaml"
 SCREEN_DETAIL = "specs/design/*/screens/{}.yaml"
 UNSEEN = ("meta", "note", "notes", "decided_by", "inquiry", "pending")   # 画面の定義のうち、画面に出ない欄（直しても写しは古くならない）
+MANUAL = "docs/03-operations/user-manual.yaml"   # 案件が足す試験用の字は shot_ng_words
+# 操作マニュアルに載せる写しに出てはいけない試験用の字 (呼び名, 形)。説明書の写しは、説明書向けのデータで撮る
+TEST_WORDS = (("e2e", r"(?<![0-9a-z])e2e(?![0-9a-z])"), (".invalid", r"\.invalid(?![\w-])"), (".test", r"@[\w.\-]+\.test(?![\w-])"),
+              ("架空", "架空"), ("ダミー", "ダミー"), ("開発用", "開発用"), ("試験用", "試験用"), ("テスト用", "テスト用"), ("部品の見本", "部品の見本"))
+# 写しに見えている字（本文と、入力欄に入っている値か案内の字）。パスワードの欄は読まない
+WORDS_JS = """() => {
+  const seen = e => e.getClientRects().length > 0;
+  const fields = Array.from(document.querySelectorAll('input:not([type=password]):not([type=hidden]), textarea, select')).filter(seen)
+    .map(e => e.tagName === 'SELECT' ? Array.from(e.selectedOptions, o => o.text).join(' ') : (e.value || e.placeholder || ''));
+  return [document.body.innerText, ...fields].join('\\n');
+}"""
 
 
 def _run(args: list[str]) -> str:
@@ -694,6 +705,20 @@ class Recorder:
         page.screenshot(path=str(self.dir / name), **SHOT, **kw, **({"mask": list(mask)} if mask else {}))
         return name
 
+    def _words(self, page) -> dict:
+        """撮った画面の試験用の字。字の種類だけを記録し、画面の文は残さない。読めなかった時は null（確かめていないことを残す）。"""
+        if not callable(getattr(page, "evaluate", None)):
+            return {}
+        try:
+            text = str(page.evaluate(WORDS_JS))
+        except Exception:   # 画面の移り変わりの途中などで読めなくても、試験は落とさない
+            return {"test_words": None}
+        p = self.root / MANUAL
+        d = yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
+        more = d.get("shot_ng_words") if isinstance(d, dict) else None
+        words = [*TEST_WORDS, *((str(w), re.escape(str(w))) for w in (more if isinstance(more, list) else []) if str(w).strip())]
+        return {"test_words": [name for name, shape in words if re.search(shape, text, re.I)]}
+
     def _screen(self, screen: str) -> dict:
         """記録に足す画面の番号と定義の控え。画面一覧に無い番号は、書き間違いとして止める。"""
         if not screen:
@@ -719,7 +744,7 @@ class Recorder:
             x, y, bw, bh = m["box"]
             if x < -1 or y < -1 or x + bw > w + 1 or y + bh > h + 1:
                 raise ValueError(f"印を付ける所「{m['mark']}」が写し（{w}×{h}）の外にある（1 枚の写しに収まる所を指すか、手順を分ける）")
-        return {"image": image, "marks": got}
+        return {"image": image, "marks": got, **self._words(page)}
 
     def _seal(self, rec: dict) -> None:
         """記録の行に、指すファイル（画像・ログ・DB の記録）の sha256 を書く。撮った後の差し替えを check が見つける（レビューの指摘 8）。"""
@@ -797,6 +822,7 @@ class Recorder:
         img = self._shot(page, f"{name}.png", mask)
         if img:
             rec["image"] = img
+            rec.update(self._words(page))
         if log:
             lines = self.logs(start, end, rid)
             put_log(self.dir / f"{name}.log", lines)
@@ -833,6 +859,7 @@ class Recorder:
         img = self._shot(page, f"{self._free(request_id(it, pattern, no, 'E'))}.png", mask)
         if img:
             rec["image"] = img
+            rec.update(self._words(page))
         self._seal(rec)
         self._append(rec)
 

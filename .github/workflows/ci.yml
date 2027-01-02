@@ -1,183 +1,27 @@
-# 汎用版のテスト（PR と main への push で回す。毎晩の nightly.yml が全件を回す）。
-# 目標: 普段の PR は 10 分以内に終わる。超えてきたら --durations の重いものを直すか、payload/tools/ci_shard.py の目安の秒と組の数を見直す。
-#
-# PR は取り込み直さずに並べてマージする（main の守りは strict でない）。PR ごとの CI は他の PR と合わせた形を見ていないので、
-# main への push でも同じものを回して、合わせて初めて落ちるもの（意味の衝突）を拾う。main の実行は打ち切らない
-# （走っている間に来た push は待ちに入り、待ちの古いものは新しいものに置き換わる。最後の push の形は必ず回る）。
-#
-# - changes: 改版履歴の断片と版の決まりを見る（bin/release.py check。docs/changes/README.md）。
-#   変わったのが md と docs/ だけ、または版を出すだけの PR なら、テストの組を飛ばして根の tests と手順書の HTML の確かめだけにする（決め方は bin/ci_changes.py）
-# - quick: 決まりの見張り（番号の形・項目の日本語名・置き場所の直書きなど。一覧は bin/ci_quick.py）を先に回し、違反を早く知らせる。
-#   ほかの job はこれを待たない。同じテストは後の全件（root と shard）でも回る
-# - root: 根の tests・手順書の HTML の確かめ・payload の検査（spec_check・methods）
-# - shard: payload のテストはファイル単位で 6 組に分けて同時に回す（分け方は payload/tools/ci_shard.py。案件へ配る CI と同じ物）。組の中でも pytest-xdist で
-#   テスト単位に並べる（手の空いたプロセスが残りを取る）。実測が目安の秒と大きくずれたら、実行の頁に知らせを出す
-# - html: Chromium が要るテスト（HTML の見た目の確かめ）。表の列が潰れる等は、撮らないと分からないので PR で止める
-# - test: 結果をまとめる。どの場合も必ず結果を返す。組を飛ばしたときは、ここで根の tests と手順書の HTML の確かめを回す
-#
-# 組（shard）には LibreOffice・Chromium・試しの案件を入れていないので、それが要るテストは飛ぶ（理由は -rs で出る）。
-# Chromium が要るものは html の job が、残りは nightly.yml が回す
-name: ci
-
+name: ci-speed-try
 on:
-  pull_request:
   push:
-    branches: [main]
-
+    branches: [try/2027-01-02-ci-speed]
 permissions:
   contents: read
-
-concurrency:
-  group: ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  changes:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      docs_only: ${{ steps.judge.outputs.docs_only }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 2   # HEAD は PR を base に入れた形のコミット。1 つ目の親との差が PR の変更
-      - id: judge
-        name: 断片と版の決まりを見て、文書だけの変更かを決める
-        run: |
-          set -euo pipefail
-          git -c core.quotepath=false diff --name-only --no-renames HEAD^1 HEAD | tee "$RUNNER_TEMP/changed.txt"
-          # HEAD^1 は、PR では base の先、main への push では 1 つ前の main（merge commit の 1 つ目の親）
-          python3 bin/release.py check --base HEAD^1 --head HEAD | tee "$RUNNER_TEMP/release.txt"
-          docs_only=$(python3 bin/ci_changes.py < "$RUNNER_TEMP/changed.txt" | cut -d= -f2)
-          # 版を出すだけの PR（harness.yaml の版・改版履歴・断片の削除だけ）は、payload のテストの組を飛ばす。中身は前の push で回っている
-          if grep -qx 'release_only=true' "$RUNNER_TEMP/release.txt"; then docs_only=true; fi
-          echo "docs_only=$docs_only" | tee -a "$GITHUB_OUTPUT"
-
-  quick:
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: 決まりの見張り（配るもの）
-        working-directory: payload
-        run: |
-          set -euo pipefail
-          uv sync
-          files=$(python3 ../bin/ci_quick.py payload)
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal $files
-      - name: 決まりの見張り（汎用版の根）
-        if: ${{ !cancelled() }}   # 上が落ちても回し、違反を 1 度に全部知らせる
-        run: |
-          set -euo pipefail
-          uv sync
-          files=$(python3 bin/ci_quick.py root)
-          uv run pytest -q -rs $files
-
-  root:
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: 管理コマンドのテストと手順書の HTML
-        run: |
-          set -euo pipefail
-          uv sync
-          uv run pytest -q -rs tests
-          uv run python bin/build_docs.py --check
-      - name: 配るもの（payload）の検査
-        working-directory: payload
-        run: |
-          set -euo pipefail
-          uv sync
-          uv run python tools/spec_check.py
-          uv run python tools/methods.py --check
-
   shard:
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        os: [ubuntu-latest, ubuntu-24.04-arm]
+        shard: [3, 5]
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: 配るもの（payload）のテスト
+      - run: lscpu | grep -E 'Model name|Thread|^CPU\(s\)|MHz|L3'; df -h / /dev/shm /tmp; free -g
+      - name: test
         working-directory: payload
         run: |
           set -euo pipefail
           uv sync
+          uv run python -VV
           files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 6)
-          # -n logical: auto は psutil があると物理コアの数になり、GitHub の実行環境（4 vCPU）で 2 本しか並ばない
-          # worksteal: loadfile は重いファイル 1 本が最後に残り、組の時間を決めてしまう
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files | tee "$RUNNER_TEMP/pytest.txt"
-      - name: 組分けの目安とのずれ
-        working-directory: payload
-        run: python3 tools/ci_shard.py --measured "$RUNNER_TEMP/pytest.txt"
-
-  html:
-    needs: changes
-    if: needs.changes.outputs.docs_only != 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
-      - name: 日本語のフォント
-        run: bash payload/tools/ci_apt.sh fonts
-      - name: Chromium（Playwright）
-        working-directory: payload
-        run: |
-          set -euo pipefail
-          uv sync
-          uv run playwright install chromium
-          # 起動できないとテストは飛んで緑になるので、ここで落とす
-          uv run python -c "from playwright.sync_api import sync_playwright as p; c = p().start(); c.chromium.launch().close(); c.stop()"
-      - name: Chromium が要るテスト
-        working-directory: payload
-        run: uv run pytest -q -rs -m needs_chromium --durations=0 --durations-min=1 tests
-      - name: 手引きの入口の図が、開いた 1 画面目にあるか
-        run: uv run --project payload pytest -q -rs tests/harness/test_guide_screen.py
-
-  test:
-    needs: [changes, quick, root, shard, html]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - name: 結果をまとめる
-        env:
-          CHANGES: ${{ needs.changes.result }}
-          DOCS_ONLY: ${{ needs.changes.outputs.docs_only }}
-          QUICK: ${{ needs.quick.result }}
-          ROOT: ${{ needs.root.result }}
-          SHARD: ${{ needs.shard.result }}
-          HTML: ${{ needs.html.result }}
-        run: |
-          set -euo pipefail
-          echo "changes=$CHANGES docs_only=$DOCS_ONLY quick=$QUICK root=$ROOT shard=$SHARD html=$HTML"
-          test "$CHANGES" = success
-          if [ "$DOCS_ONLY" = true ]; then
-            test "$QUICK" = skipped; test "$ROOT" = skipped; test "$SHARD" = skipped; test "$HTML" = skipped
-          else
-            test "$QUICK" = success; test "$ROOT" = success; test "$SHARD" = success; test "$HTML" = success
-          fi
-      - uses: actions/checkout@v4
-        if: needs.changes.outputs.docs_only == 'true'
-      - uses: astral-sh/setup-uv@v6
-        if: needs.changes.outputs.docs_only == 'true'
-      - name: 根のテストと手順書の HTML（文書だけの変更）
-        if: needs.changes.outputs.docs_only == 'true'
-        run: |
-          set -euo pipefail
-          uv sync
-          uv run pytest -q -rs tests
-          uv run python bin/build_docs.py --check
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal --durations=0 --durations-min=1 $files

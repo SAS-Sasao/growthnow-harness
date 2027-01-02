@@ -6,6 +6,7 @@ import datetime
 import importlib
 import itertools
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -573,7 +574,6 @@ def test_TF_UT_142_新しい案件の雛形の原本に_印と_fit_がある():
 @pytest.mark.listing
 def test_TF_UT_143_版の期限の引用は_版と年の両方を含む():
     """日付だけの引用は、頁の版と期限の組が入れ替わっても当たり、見直しで気づけない。"""
-    import re
     bad = []
     for r in real().data["rows"]:
         quotes = [q for e in r["evidence"] for q in (e["quote"] if isinstance(e["quote"], list) else [e["quote"]])]
@@ -599,7 +599,7 @@ def test_TF_UT_145_照らす欄は_客先の文書に出ない(tmp_path):
     for rel in (STACK, DRAFT):
         for doc in ({"items": [row]}, {"fit_required": True, "items": [{**row, "fit": {"tech": ["other"], "name": "fit の中の名前"}}]}):
             put(tmp_path, rel, doc)
-            shown.append(render.body_html(rel, render.sources(tmp_path)[rel]))
+            shown.append(re.sub(r'id="t\d+"', "", render.body_html(rel, render.sources(tmp_path)[rel])))      # 表の通し番号は、呼ぶたびに進む
         assert shown[-1] == shown[-2] and "捨てた案の文" in shown[-1], rel
 
 

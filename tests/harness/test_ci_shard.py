@@ -73,6 +73,12 @@ def test_nightly_は組の全部と根のテストを回す():
     assert "pytest -q -rs tests" in runs(job)
 
 
+def test_nightly_は_PR_の_CI_が使う実行環境を残す():
+    """同時に動く job は 1 つの持ち主で 20 まで。枝で nightly を起こすと 27 の job が先に枠を埋め、PR の CI が始まらなかった。"""
+    widths = [job["strategy"].get("max-parallel", 99) if "strategy" in job else 1 for name, job in NIGHTLY["jobs"].items() if name != "report"]
+    assert sum(widths) <= 10
+
+
 @pytest.mark.parametrize("workflow", [WORKFLOW, NIGHTLY], ids=["ci", "nightly"])
 def test_全部の_job_に時間の上限がある(workflow):
     assert all(job.get("timeout-minutes") for job in workflow["jobs"].values())

@@ -17,6 +17,7 @@ import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
+WORKERS = str(os.cpu_count() or 2) if os.environ.get("CI") else "2"   # 根の job で最後まで残る 1 本なので、CI では空いた CPU を全部使う
 READS_PROJECT_ROOT = ("test_lead_brief.py", "test_docstruct.py", "test_mig_check.py", "test_common_check.py", "test_deploy_gate.py",
                       "test_local_only.py", "test_blank_templates.py", "test_wbs_sheet.py", "test_flow_sheet.py", "test_review_sheet.py",
                       "test_visual_check.py", "test_visual_check_triggers.py",
@@ -63,7 +64,7 @@ def test_配るテストは_案件の設定と原本を変えても通る(tmp_pa
     case = ship(tmp_path)
     env = {k: v for k, v in os.environ.items() if k != "VIRTUAL_ENV"}       # 写しの中の依存で回す（案件の CI と同じ）
     subprocess.run(["uv", "run", "python", "-c", SETUP, str(FIRST_LISTS), *ADDED_LATER], cwd=case, env=env, check=True)
-    r = subprocess.run(["uv", "run", "--with", "pytest-xdist", "pytest", "-q", "-n", "2", "-p", "no:cacheprovider", "-m", "not needs_office",
+    r = subprocess.run(["uv", "run", "--with", "pytest-xdist", "pytest", "-q", "-n", WORKERS, "-p", "no:cacheprovider", "-m", "not needs_office",
                         *[f"tests/tools/{f}" for f in READS_PROJECT_ROOT]], cwd=case, env=env, capture_output=True, text=True, timeout=900)
     assert r.returncode == 0, "\n".join(x for x in r.stdout.splitlines() if x.startswith(("FAILED", "ERROR")) or " passed" in x)
 

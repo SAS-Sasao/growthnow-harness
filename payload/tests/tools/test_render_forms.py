@@ -242,6 +242,41 @@ def test_spec_check_の_X1_は様式と対応表の食い違いを警告する(t
     assert "DOC-R00-DS" not in msgs                                          # 公的な様式は対応表と合っている
 
 
+def test_様式の照合は_同じ中身の様式を_1_回だけ読み_中身が変われば読み直す(tmp_path, monkeypatch):
+    """様式は変わらないのに、原本を検査するたびに全部の様式を開いて見出しを数え直し、検査の時間の 9 割を使っていた。"""
+    import docx
+    import openpyxl
+    root = make(tmp_path)
+    custom_forms(root)
+    tool_root = pathlib.Path(render_forms.__file__).resolve().parents[1]
+    first = render_forms.validate(root, tool_root)
+    opened = []
+    for module, name in ((docx, "Document"), (openpyxl, "load_workbook")):
+        real = getattr(module, name)
+        monkeypatch.setattr(module, name, lambda *a, _real=real, **k: opened.append(a) or _real(*a, **k))
+    assert render_forms.validate(root, tool_root) == first and opened == []
+    form = root / "docs/templates/customer-issues.xlsx"
+    wb = load_workbook(form)
+    opened.clear()
+    wb.active.title = "名前を変えたシート"
+    wb.save(form)
+    again = render_forms.validate(root, tool_root)
+    assert len(opened) == 1 and again != first and "名前を変えたシート" in str(again)
+
+
+def test_見出しを数えるときに_体裁の一覧を段落ごとに探し直さない(monkeypatch):
+    from docx import Document
+    from docx.oxml.styles import CT_Styles
+    doc = Document()
+    for i in range(60):
+        doc.add_heading(f"章 {i}", 1)
+        doc.add_paragraph("本文")
+    calls, real = [], CT_Styles.default_for
+    monkeypatch.setattr(CT_Styles, "default_for", lambda self, kind: calls.append(1) or real(self, kind))
+    heads = render_forms.headings(doc, {})
+    assert [h["num"] for h in heads] == [str(i) for i in range(1, 61)] and len(calls) <= 2
+
+
 def test_目録の重ね合わせ_同じ_id_は上書き_新しい_id_は足す(tmp_path):
     root = make(tmp_path)
     custom_forms(root)

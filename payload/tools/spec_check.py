@@ -21,6 +21,8 @@
      D11 エンティティの名前（「の」はエラー・ヘッダと明細の名前・D11.物理名 テーブルの物理名の決まり）/ D12 網羅（概念のエンティティ・業務の状態 → 状態の列）/
      D13 正規化（繰り返しの列・マスタの属性の写し）/ D14 ER（主キー・外部キーの先・孤立）/ D15 規模の目安 / D25 時期で変わる値（税率・単価など）を持つマスタの適用期間。
      D26 任意の欄の書き忘れと食い違い（モジュールの container・方式の http_api。一部のモジュールだけの container はエラー）。
+     D33 伝票がマスタを指すのに、その時点の値を残すか今の値を出すかの決めが無い（知らせ）・決めの書き方の誤り（エラー）/
+     D34 残すと決めた値を、画面・帳票・連携・API が今のマスタから出している（tools/master_values.py。決めの無い所には効かない）。
      形の誤りはエラー、ほかは警告 /
      D16〜D18（オーナー指摘 2026-12-21。tools/func_design.py）: D16 異常とデータの保護（方式設計書のトランザクションの境界・
      排他（楽観ロックか悲観ロックか）・途中で止まったとき・バッチの再開・二重登録の防止）/ D17 画面の入出力（検索条件が
@@ -207,6 +209,7 @@ import revisions  # noqa: E402  （改版の記録。文書と同じ読み方）
 import naming  # noqa: E402  （名前の決まり。オーナー指摘 102）
 import legacy  # noqa: E402  （現行の引き継ぎの原本の検査。LG1〜LG5）
 import mig_check  # noqa: E402  （現行の引き継ぎの対応の原本の検査。MG1）
+import master_values  # noqa: E402  （伝票に残す時点の値と、今のマスタから引く値の決め。D33・D34）
 import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
 import common_scan  # noqa: E402  （画面の型と共通部品。UI1〜UI15。オーナー指摘 2026-12-24）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
@@ -2924,6 +2927,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     mig_check.check(repo, rep)
     data_std.check(repo, rep, release)
     data_std.check_refs(repo, rep, release)
+    master_values.check(repo, rep)
     check_func_design(repo, rep, release)
     check_operations(repo, rep)
     check_design_trace(repo, rep, release)
@@ -3011,13 +3015,15 @@ def main() -> int:
     if a.json:
         print(json.dumps({"errors": rep.errors, "warnings": rep.warnings, "infos": rep.infos}, ensure_ascii=False))
     else:
+        if text := master_values.notice(rep.items):      # 表は何百行にもなるので、人が見る物を先に出す
+            print(text)
         if rep.items:
             order = {"error": 0, "warn": 1, "info": 2}
             label = {"error": "エラー", "warn": "警告", "info": "情報"}
             print("| 重さ | 検査 | 優先度 | 場所 | 中身 |\n|---|---|---|---|---|")
             for i in sorted(rep.items, key=lambda x: (order[x["level"]], x["code"])):
                 msg = i["msg"].replace("|", "\\|")   # 表の中の縦棒は逃がす（直し方の文は中身を変えない）
-                print(f"| {label[i['level']]} | {i['code']} | {i.get('priority') or '—'} | {i['where']} | {msg} |")
+                print(f"| {label[i['level']]} | {i.get('rule') or i['code']} | {i.get('priority') or '—'} | {i['where']} | {msg} |")
             print()
         _tell_loose_levels(rep.items)
         print(f"spec-check: エラー {len(rep.errors)} 件 / 警告 {len(rep.warnings)} 件 / 情報 {len(rep.infos)} 件")

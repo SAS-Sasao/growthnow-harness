@@ -828,6 +828,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-追加開発-合意した後の変更の要求">追加開発（合意した後の変更の要求）</h2>
 <p class="scene">場面: 合意した後に、範囲・日程・費用か、機能の決まりを変えたい。</p>
 <p>変更の番号（<code class="nw">CR-NNN</code>）1 つから、理由・前と後・影響・承認・反映した版までたどれる。人がするのは、日程と費用の合意と承認である。</p>
+<p>先に確かめること: GitHub の Actions に「変更の承認」がある。無い案件は、汎用版の 0.12.0 より前の形なので、<a href="./guide-ops.html#s-汎用版を直したとき-sync-projects">汎用版を同期して</a>から始める。無いままでは 3 と 4 の承認を記録できない。</p>
 <p class="step"><span class="no">1</span><strong>変更を起こし、中身を書いてもらう</strong></p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="この変更を変更管理台帳に起こして、中身のファイルを書いて: {変えたいこと}">この変更を変更管理台帳に起こして、中身のファイルを書いて: <span class="ph">{変えたいこと}</span></span></code></pre></figure>
 
@@ -854,51 +855,59 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><div class="cw">承認が <code class="nw">main</code> に入る前に、中身を原本へ移した</div></td>
-<td><div class="cw">承認していない変更が仕様に入る（CH11）</div></td>
+<td><div class="cw xl">承認していない変更が仕様に入る（CH11）</div></td>
 </tr>
 <tr>
 <td><div class="cw">承認した変更が原本に無いか、影響の確かめの記録が無いまま、凍結かフェーズの締めをした</div></td>
-<td><div class="cw">承認した中身が作られない（CH12）</div></td>
+<td><div class="cw xl">承認した中身が作られない（CH12）</div></td>
 </tr>
 <tr>
 <td><div class="cw">反映のときに、承認した変更が触る文を別の文にしたか、同じ欄に文を足すか消した</div></td>
-<td><div class="cw">承認していない文が仕様に入る（CH10）</div></td>
+<td><div class="cw xl">承認していない文が仕様に入る（CH10）</div></td>
 </tr>
 <tr>
 <td><div class="cw">台帳の反映した版か入れる版を、<code class="nw">spec/v3</code> の形でない字で書いた</div></td>
-<td><div class="cw">どの版かが決まらない（CH12）</div></td>
+<td><div class="cw xl">どの版かが決まらない（CH12）</div></td>
 </tr>
 <tr>
 <td><div class="cw">残す値の、残す先の項目の名前が、前からある項目か、ほかの残す項目と重なる</div></td>
-<td><div class="cw">足していないのに、反映したことになる（CH10）</div></td>
+<td><div class="cw xl">足していないのに、反映したことになる（CH10）</div></td>
+</tr>
+<tr>
+<td><div class="cw">中身のファイルで、読点（,）のある文を引用符で囲まずに書いた</div></td>
+<td><div class="cw xl">文がそこで切れ、切れた文のまま承認を受けることになる（CH10）</div></td>
+</tr>
+<tr>
+<td><div class="cw">残すと決めた値を、画面・帳票・連携・API が今のマスタから出したまま、凍結した</div></td>
+<td><div class="cw xl">済んだ取引の表示が、マスタの変更で変わる（D34。今の値でよい項目には理由を書く。伝票を登録する所と、書式の文にだけ名前がある所は止まらず、検査の結果の一番上に出る）</div></td>
 </tr>
 <tr>
 <td><div class="cw">割り当てた機能の番号を、別の機能が先に使った</div></td>
-<td><div class="cw">承認した機能の番号が決まらない（CH10。後から来た機能の番号を付け替える）</div></td>
+<td><div class="cw xl">承認した機能の番号が決まらない（CH10。後から来た機能の番号を付け替える）</div></td>
 </tr>
 <tr>
 <td><div class="cw">確かめの記録を、承認した変更が全部入る前に残そうとした</div></td>
-<td><div class="cw">入っていない変更を、反映したことにしてしまう</div></td>
+<td><div class="cw xl">入っていない変更を、反映したことにしてしまう</div></td>
 </tr>
 <tr>
 <td><div class="cw"><code class="nw">main</code> に入った承認の欄・費用・日程・契約の扱い・中身を変えた</div></td>
-<td><div class="cw">承認した物と作る物が違う（CH13）</div></td>
+<td><div class="cw xl">承認した物と作る物が違う（CH13）</div></td>
 </tr>
 <tr>
 <td><div class="cw">「変更の承認」のほかの PR で承認の欄を変えた。または、承認の PR に commit を足した</div></td>
-<td><div class="cw">人の承認を通っていない</div></td>
+<td><div class="cw xl">人の承認を通っていない</div></td>
 </tr>
 <tr>
 <td><div class="cw">先に承認を受けた件と、同じ文を直す件を承認しようとした</div></td>
-<td><div class="cw">先の件を反映すると、前の文が原本に無くなる（先の件の反映を待つか、先の件をやめる）</div></td>
+<td><div class="cw xl">先の件を反映すると、前の文が原本に無くなる（先の件の反映を待つか、先の件をやめる）</div></td>
 </tr>
 <tr>
 <td><div class="cw">理由・案・後の文などに、工数・人日・PR・AI などの社内の語がある件を承認しようとした</div></td>
-<td><div class="cw">承認の後は直せず、そのまま発注元の台帳に出る</div></td>
+<td><div class="cw xl">承認の後は直せず、そのまま発注元の台帳に出る</div></td>
 </tr>
 <tr>
 <td><div class="cw">変更の記録なしで守る原則を変えたまま、凍結した</div></td>
-<td><div class="cw">原則が、人の承認を通らずに変わる（CH14）</div></td>
+<td><div class="cw xl">原則が、人の承認を通らずに変わる（CH14）</div></td>
 </tr>
 </tbody>
 </table>
@@ -951,7 +960,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <summary>補足: 手元で雛形と 1 件の全体を出すとき</summary>
 <figure aria-label="ターミナル（案件のリポジトリ）で実行する" class="term term-shell">
 <div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div>
-<pre><code><span class="ln cmd" data-text="uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules:2">uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules:2       <span class="cm"> # 前の文を原本から写した雛形</span></span><span class="ln cmd" data-text="uv run python tools/change_log.py draft --cr CR-002 --at FN-010:principles:1">uv run python tools/change_log.py draft --cr CR-002 --at FN-010:principles:1  <span class="cm"> # 守る原則を変える件</span></span><span class="ln cmd" data-text="uv run python tools/change_log.py show CR-001">uv run python tools/change_log.py show CR-001                                 <span class="cm"> # 理由・前と後・影響・承認・反映した版</span></span><span class="ln cmd" data-text="uv run python tools/change_log.py reviewed CR-001 --by 設計の担当">uv run python tools/change_log.py reviewed CR-001 --by 設計の担当             <span class="cm"> # 影響を確かめ終えた記録</span></span></code></pre>
+<pre><code><span class="ln cmd" data-text="uv run python tools/change_log.py add --title 件名 --by 依頼元 --content 中身 --reason 理由 --kind 変更">uv run python tools/change_log.py add --title 件名 --by 依頼元 --content 中身 --reason 理由 --kind 変更  <span class="cm"> # 依頼を台帳に起こす</span></span><span class="ln cmd" data-text="uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules:2">uv run python tools/change_log.py draft --cr CR-001 --at FN-010:rules:2       <span class="cm"> # 前の文を原本から写した雛形</span></span><span class="ln cmd" data-text="uv run python tools/change_log.py draft --cr CR-002 --at FN-010:principles:1">uv run python tools/change_log.py draft --cr CR-002 --at FN-010:principles:1  <span class="cm"> # 守る原則を変える件</span></span><span class="ln cmd" data-text="uv run python tools/change_log.py show CR-001">uv run python tools/change_log.py show CR-001                                 <span class="cm"> # 理由・前と後・影響・承認・反映した版</span></span><span class="ln cmd" data-text="uv run python tools/change_log.py reviewed CR-001 --by 設計の担当">uv run python tools/change_log.py reviewed CR-001 --by 設計の担当             <span class="cm"> # 影響を確かめ終えた記録</span></span></code></pre>
 </figure>
 </details>
 <details class="note">

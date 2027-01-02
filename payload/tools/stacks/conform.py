@@ -286,8 +286,9 @@ class Box:
             raise RuntimeError(f"確定できない: {e}") from None
 
     # ------------------------------------------------------------ 起動する部品
-    def stage(self, **more) -> tuple[Feature, dict[str, str]]:
-        """この部品のアプリを起こせる所まで置く（ほかの部品のアプリとシナリオは main にあり、骨組みは commit 済み）。返すのは機能と、手順のファイル。"""
+    def stage(self, *scenarios: dict[str, str]) -> tuple[Feature, dict[str, str]]:
+        """この部品のアプリを起こせる所まで置く（ほかの部品のアプリとシナリオは main にあり、骨組みは commit 済み）。返すのは機能と、手順のファイル。
+        scenarios は、置くシナリオごとの、穴に入れる値の差。"""
         f = self.a()
         if f.part not in self.started:
             raise NotHere("起動の入口（entry.start）の無い部品")
@@ -297,7 +298,7 @@ class Box:
             raise Unseen("骨組みを使わない定義では、実装の前にアプリが起きないので、シナリオの赤を見られない（red.skeleton: true にする）")
         self.vacant()
         others = [self.examples[p] for p in self.started if p != f.part]
-        scenario = self.example("scenario", f, **more)
+        scenario = {k: v for more in scenarios for k, v in self.example("scenario", f, **more).items()}
         self.spec(f, more={k: v for e in others for kind in e.files if kind in ("app", "impl") for k, v in e.render(kind, dataclasses.replace(f, part=e.c.id)).items()}
                   | {k: v for k, v in scenario.items() if k.startswith(f"{FEATURES}/")})
         self.put(self.example("app", f) | self.example("skeleton", f))
@@ -937,22 +938,21 @@ def _(b: Box):
 
 @case("K91")
 def _(b: Box):
-    f, steps = b.stage()
+    odd = f"{b.a().name}z"                                                     # 同じ処理を呼び、期待値だけをずらしたシナリオ。一緒に走らせ、実装の後はこちらだけが落ちる事を見る
+    f, steps = b.stage({}, {"name": odd, "route": b.a().name, **b.shifted(b.a())})
     b.put(steps)
-    yield Step("シナリオの赤の確かめ", b.reds(steps, 1))
+    yield Step("シナリオの赤の確かめ", b.reds(steps, 2))
     b.commit(f"test: 赤 シナリオ {f.name}", RECORD)
     b.tests(f)
     b.impl(f)
     yield Step("静的・確定・順", b.always())
-    yield Step("シナリオ", b.scenario_result())
     yield Step("結果", b.result())
-    b.put(b.example("scenario", f, **b.shifted(f)))
-    yield Step("期待値をずらしたシナリオは落ちる", b.scenario_result(), need={"シナリオ"})
+    yield Step("正しいシナリオは通り、期待値をずらした物だけが落ちる", b.scenario_result(), need={"シナリオ"}, proof=lambda got: all(odd in s.where for s in got))
 
 
 @case("K93")
 def _(b: Box):
-    f, steps = b.stage(route=f"{b.a().name}x")
+    f, steps = b.stage({"route": f"{b.a().name}x"})
     b.put(steps)
     # アプリが起きない時も「テストの誤り」になる。それは、道筋の打ち間違いを止めた事にしない
     yield Step("シナリオの赤の確かめ", b.reds(steps, 1), some={rows.BROKEN, rows.UNSURE}, proof=lambda got: not any("StackError" in s.message for s in got))

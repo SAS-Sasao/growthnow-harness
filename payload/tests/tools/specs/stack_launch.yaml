@@ -1,4 +1,5 @@
 # 部品の入口（script/gn/<部品>/）を走らせる共通の部品（tools/stacks/launch.py）の単体の仕様（内の輪）。試験は tests/tools/test_stack_launch.py
+# 入口を起こす所がここだけである事と、人がいない間の承認の照らしは tests/tools/test_entry_tools.py
 target: tools/stacks/launch.py
 items:
   - id: SL-UT-01
@@ -23,4 +24,3 @@ items:
   - {id: SL-UT-12, what: 入力を待つ入口は、待ち続けない}
   - {id: SL-UT-13, what: 常駐する入口は、起こした側が急に止められても、子ごと止まる}
   - {id: SL-UT-14, what: 常駐する入口を止める時は、先に止める合図を送り、聞かなければ止め切る}
-  - {id: SL-UT-15, what: 組を分けて走らせる所は、この部品の 1 か所だけである}

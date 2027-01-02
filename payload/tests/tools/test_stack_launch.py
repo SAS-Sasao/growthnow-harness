@@ -48,6 +48,13 @@ def gone(path: pathlib.Path, seconds: float = 3) -> bool:
     return False
 
 
+@pytest.fixture(autouse=True)
+def here(monkeypatch):
+    """人がいる間として回す。人がいない間の照らしは test_entry_tools.py が見る。"""
+    for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
+        monkeypatch.delenv(k, raising=False)
+
+
 @pytest.fixture
 def mine(monkeypatch):
     """手元の環境変数。どれにも、名前と同じ印の値を入れる。"""
@@ -190,12 +197,6 @@ def test_SL_UT_14_止め方(deaf, hold, tmp_path, monkeypatch):
         time.sleep(0.05)
     L.stop(p)
     assert p.poll() is not None and gone(root / "me") and (root / "bye").exists() != deaf
-
-
-@pytest.mark.listing
-def test_SL_UT_15_走らせる所は1か所():
-    marks = ("start_new_session", "os.setsid", "process_group=")
-    assert sorted({p.name for p in (ROOT / "tools/stacks").glob("*.py") for m in marks if m in p.read_text(encoding="utf-8")}) == ["launch.py"]
 
 
 def test_仕様の行に試験がある():

@@ -255,3 +255,18 @@ def test_CD_UT_061_案件の決めは同期の対象でない():
     sync = yaml.safe_load(top.read_text(encoding="utf-8"))["payloads"]["app"]["sync"]
     assert "templates/**" in sync and "tools/**" in sync
     assert not any(x.startswith(("docs/02", "docs/**", "deliverables")) for x in sync)
+
+
+def test_CD_UT_062_本は_ほかの文書の作り直しで消されない(tmp_path):
+    """本は文書の目録に無い。生成物の片付け（tools/render.py）が、道具の古い物と見分けて消さないことを見る。"""
+    import render
+    root = project(tmp_path)
+    assert run(root, "build").returncode == 0
+    old, kept = render.split_others(root, root / "deliverables", ())
+    assert old == [] and [f"deliverables/{x}" for x in kept] == [BOOK]
+
+
+def test_CD_UT_063_案件の決めの置き場所が_目録にある():
+    """目録に無い原本は、仕様の検査が「目録に無いファイル」と知らせ続ける。"""
+    layout = yaml.safe_load((ROOT / "docs/documents.yaml").read_text(encoding="utf-8"))["layout"]
+    assert "coding-standard.yaml" in json.dumps(layout)

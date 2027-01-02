@@ -444,7 +444,7 @@ def test_見る範囲が次の版で広がっても_前からある物を違い�
     sh(case, "git add -A; git commit -q -m extra")
     assert talk.bash("ls")["stop"] is None
     path.write_text(path.read_text(encoding="utf-8").replace("        - .github/*\n", "        - .github/*\n        - extra/*\n", 1), encoding="utf-8")
-    human(case, "accept")
+    human(case, "accept", "templates/standards/lead-authority.yaml")        # 権限の表だけを認める
     assert talk.bash("ls") == {**NONE, "when": "post"} and not left(case)
     assert "extra/old.txt" in talk.bash("echo y >> extra/old.txt")["stop"]
 

@@ -1231,8 +1231,8 @@ def check_unit_spec(repo: Repo, rep: Report):
         if empty(ut.get("name")) and empty(ut.get("from")):
             untitled.append((where, str(ut.get("id"))))
     if untitled:
-        rep.warn("U7", "specs/unit/", f"題（name）も出どころ（from）も無いケースが {len(untitled)} 件（{len({w for w, _ in untitled})} 本の原本。"
-                                      f"{'・'.join(i for _, i in untitled[:5])}{' ほか' if len(untitled) > 5 else ''}）。"
+        rep.warn("U7", "specs/unit/", f"題（name）も出どころ（from）も無いケースが {len(untitled)} 件（{len({w for w, _ in untitled})} 本の原本）。"
+                                      f"{'・'.join(i for _, i in untitled[:5])}{' ほか' if len(untitled) > 5 else ''}。"
                                       "単体テスト仕様書の「ケース」の欄が「—」になる。name に何を確かめるかを 1 行で書く")
     for src, n in sorted(need.items()):
         if have.get(src, 0) < n:

@@ -188,7 +188,6 @@ import pathlib
 import re
 import subprocess
 import sys
-import tempfile
 import unicodedata
 import zipfile
 from typing import NamedTuple
@@ -2685,20 +2684,16 @@ def _new_words(root: pathlib.Path, where: str, before: tuple) -> list[str]:
     old = changed[where]
     names = [old] if old else [x for x in tree if customer_words.doc_key(pathlib.PurePath(x).name) == customer_words.doc_key(pathlib.PurePath(where).name)]
     had: dict[str, int] = {}
-    with tempfile.TemporaryDirectory() as tmp:
-        for i, name in enumerate(names):
-            blob = _git_out(root, "show", f"{sha}:./{name}")
-            if blob is None:
-                continue
-            path = pathlib.Path(tmp) / str(i) / pathlib.PurePath(name).name
-            path.parent.mkdir()
-            path.write_bytes(blob)
-            try:
-                counts = customer_words.tally(path, root)
-            except (OSError, ValueError, KeyError, zipfile.BadZipFile, ElementTree.ParseError):   # 前の版が読めないときは、その版に語は無かったとする
-                continue
-            for w, n in counts.items():
-                had[w] = max(had.get(w, 0), n)
+    for name in names:
+        blob = _git_out(root, "show", f"{sha}:./{name}")
+        if blob is None:
+            continue
+        try:
+            counts = customer_words.tally(pathlib.Path(name), root, blob)
+        except (ValueError, KeyError, zipfile.BadZipFile, ElementTree.ParseError):   # 前の版が読めないときは、その版に語は無かったとする
+            continue
+        for w, n in counts.items():
+            had[w] = max(had.get(w, 0), n)
     return sorted(w for w, n in customer_words.tally(root / where, root).items() if n > had.get(w, 0))
 
 
@@ -2714,7 +2709,7 @@ def check_customer_words(repo: Repo, rep: Report):
                 and not (tailor.internal(d) and tailor.published(d))}   # 公開に出す社内向けの文書は語を見る（rev107 の (f)）
     before = pr_changed(repo.root, DP.OUT)   # PR で足した語は、仕様の確定を待たずに止める（前からある分は警告のまま）
     hits = customer_words.scan(out, internal, repo.root)
-    if hits and before is None and os.environ.get("GITHUB_BASE_REF"):
+    if hits and before is None and os.environ.get("GITHUB_BASE_REF") and _git_out(repo.root, "rev-parse", "--is-inside-work-tree") is not None:
         rep.warn("N5", DP.OUT, f"比べる枝 origin/{os.environ['GITHUB_BASE_REF']} が読めないので、今回足した語を分けられなかった（全部を警告にした）")
     for rel, words in hits.items():
         where = f"{DP.OUT}/{rel}"

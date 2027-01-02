@@ -484,6 +484,7 @@ def test_SD_UT_179_消えた走り方のファイル(tmp_path):
 # 欄 → 今の定義と違う値。欄の一覧（FIELDS）から、ここに無い欄が見つかれば落ちる
 OTHER_VALUES = {
     "stack": ["TS-02"], "roots": ["apps/api", "b"], "entry.setup": None, "entry.build": None, "entry.lint": None, "entry.start": None, "entry.test": None,
+    "entry.programs": "script/gn/api/test",
     "red.skeleton": False, "red.marker": "NOT_YET", "red.isolate": True, "alive.url": "http://127.0.0.1:8081/health", "alive.expect": 204,
     "env.tools": [{"name": "java", "version": "24"}], "env.services": "docker/a.yaml", "dependency_commands": ["mvn versions:use"],
     "screens": {"shared": "apps/api/src/main/shared"}, "unit_id": r"CASE-(\d+)", "timeout": 5, "absent": {"screens": "画面は別の部品"}}

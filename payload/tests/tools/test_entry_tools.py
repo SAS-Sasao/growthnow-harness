@@ -111,6 +111,19 @@ def test_承認の前の入口は_道具を通しても走らせない(case, mod
         entry.write_bytes(was)
 
 
+@pytest.mark.parametrize("command", ["write", "check", "check --base origin/main", "size", "book"])
+def test_プログラム一覧の道具も_承認の前の読み手を走らせない(case, command):
+    """どの副命令も、案件が書いた読み手（entry.programs）を走らせる。"""
+    cmd, entry = f"uv run python tools/program_list.py {command}", case / "script/gn/api/test"
+    was = entry.read_bytes()
+    assert H.bash(case, "implementer", cmd, "GROWTHNOW_LOOP") is None
+    try:
+        entry.write_bytes(was + b"# x\n")
+        assert "script/gn/api/test" in (H.bash(case, "implementer", cmd, "GROWTHNOW_LOOP") or "")
+    finally:
+        entry.write_bytes(was)
+
+
 def test_人がいる時は止めない(case):
     put(case, {"script/gn/api/more": "x"})
     try:

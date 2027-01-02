@@ -166,6 +166,18 @@ def test_リードも_移った先の契約の試験を動かせない(made):
     assert H.bash(made("cs"), "release-engineer", f"cd {DEF.rpartition('/')[0]} && mv build-definition.json /opt/a")
 
 
+def test_確定した試験に効く走り方のファイルは_動かして無くすこともできない(made):
+    """一覧に載っていない走り方のファイル（確定の後に足した物）も、消すのと同じに見る。"""
+    root = project(made("elixir").parent / "helper", "elixir")
+    lock(root, "order")
+    path = next((root / TL.LOCKS).glob("*.json"))
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert doc["files"].pop("test/test_helper.exs", None)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    for cmd in ("rm test/test_helper.exs", "mv test/test_helper.exs .claude/state/tmp/a", "git mv test/test_helper.exs .claude/state/tmp/a"):
+        assert "確定したテストに効く" in (H.bash(root, "env-engineer", cmd) or ""), cmd
+
+
 def test_根がtestsのunitにある部品の細部の試験は_どちらの道具でも書ける(tmp_path):
     d = copy.deepcopy(SPEC["techs"]["go"]["definition"])
     d["components"][0]["roots"].append("tests/unit/api")

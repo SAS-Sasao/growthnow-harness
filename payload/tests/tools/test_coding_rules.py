@@ -79,6 +79,7 @@ def test_CD_UT_110_例(n, judged):
     assert got, f"{i} の悪い例で、{i} の検査が止まらない: {judged[i, tech, 'bad']}"
 
 
+@pytest.mark.listing
 def test_CD_UT_111_自動と書いた決まりは_全部どこかで確かめている():
     src = std().source(ROOT)
     auto = {i for i, _, e in src.examples() if (e.get("check") or {}).get("tool")}

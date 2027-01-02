@@ -127,7 +127,7 @@ def test_実行の記録の件数は_成績書の道具の口から数える(tmp
     monkeypatch.setitem(sys.modules, "evidence_book", None)
     assert SR.record_counts(tmp_path, "結合テスト") is None
     eb = types.SimpleNamespace(
-        EVIDENCE="out/evidence", load_spec=lambda root: [{"id": "IT-01"}], load_runs=lambda d: [{"name": "回1"}],
+        EVIDENCE="out/evidence", load_spec=lambda root, level: [{"id": "IT-01"}] if level == "内部結合" else [], load_runs=lambda d: [{"name": "回1"}],
         results=lambda root, spec, runs: {("IT-01", "P1"): {"verdict": "OK", "run": {}}, ("IT-01", "P2"): {"verdict": "NG", "run": {}},
                                           ("IT-01", "P3"): {"verdict": "未実施", "run": None}, ("IT-01", "P4"): {"verdict": "保留", "run": {}}})
     monkeypatch.setitem(sys.modules, "evidence_book", eb)

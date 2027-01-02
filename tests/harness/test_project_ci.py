@@ -166,8 +166,11 @@ def test_まとめの_job_は_全部の_job_の結果を道具に渡し_時間�
     assert total["if"] == "always()" and total["permissions"] == {"contents": "read", "actions": "read"}
     step = next(s for s in total["steps"] if "tools/ci_result.py" in s.get("run", ""))
     assert step["env"]["NEEDS"] == "${{ toJSON(needs) }}" and "if" not in step and "continue-on-error" not in step
-    assert json.loads(step["env"]["LIMITS"]) == {k: j["timeout-minutes"] for k, j in jobs.items() if k != "test"}
-    assert max(j["timeout-minutes"] for j in jobs.values()) <= 30   # 上限を延ばして直したことにしない
+    usual = lambda v: int(v) if str(v).isdigit() else json.loads(re.sub(r"\$\{\{ (?:fromJSON\()?vars\.CONFORM_MINUTES \|\| '(\d+)'\)? \}\}", r"\1", v))  # noqa: E731  案件の変数を決めていない時の値
+    limits = {k: usual(j["timeout-minutes"]) for k, j in jobs.items()}
+    assert usual(step["env"]["LIMITS"]) == {k: n for k, n in limits.items() if k != "test"}
+    assert max(limits.values()) <= 30                               # 上限を延ばして直したことにしない
+    assert [k for k, j in jobs.items() if not isinstance(j["timeout-minutes"], int)] == ["conform"]      # 案件が延ばせるのは、技術の速さで決まる適合の試しだけ
 
 
 def test_まとめの道具が壊れても_前の_job_が成功でなければ_test_は落ちる():

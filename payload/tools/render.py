@@ -3734,14 +3734,17 @@ def main(argv=None) -> int:
     for did, r_ in res["slide_results"].items():
         if r_.get("kept"):
             print(f"  スライド {did}: 原本と生成器が作った時のままなので作り直さなかった")
+        elif r_.get("kept_old"):
+            for w_ in r_["warnings"]:
+                print(f"  警告: スライド {did}: {w_['text']}")
         else:
             cov = "・".join(f"{f} 残り {len(v['missing'])}" if not v.get("owner") else f"{f} 受け持ち {v['owner']}" for f, v in r_["coverage"].items())
             print(f"  スライド {did}: {r_['slides']} 枚・崩れ {len(r_['issues'])} 件・PowerPoint で測った {'はい' if r_['fit'].get('office') else 'いいえ'}"
                   + (f"・網羅 {cov}" if cov else "") + f"・上部の文の無い枚 {len(r_['points']['empty'])}")
             for b in r_["points"]["bad"]:
                 print(f"    警告: 上部の文（--check で止まる） {b}")
-            for w_ in [x for x in r_.get("warnings") or [] if x.get("kind") == "画面の写し"]:
-                print(f"    警告: {w_['text']}")
+            for w_ in [x for x in r_.get("warnings") or [] if str(x.get("kind")).startswith("画面の写し")]:
+                print(f"    {'' if w_['kind'].endswith('大きさ') else '警告: '}{w_['text']}")
     for e in res["errors"]:
         print(f"  エラー: {e}")
     return 1 if res["errors"] else 0

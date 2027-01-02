@@ -1036,6 +1036,7 @@ class Deck:
         self.front = True     # 目次より前の枚（この文書について・位置づけ・改版履歴）は見出しを出さない
         self.lead = None      # いまの節の冒頭の文
         self.warns = []       # 作れたが、人に知らせる事（{kind, text}。画面の写しを載せられなかった手順など）
+        self.shot_refs = []   # 載せた画面の写しの番号（次に作る時に、置き場から消えていないかを見る）
 
     # ------------------------------------------------------------ 目次の項目
     @staticmethod
@@ -4185,7 +4186,7 @@ def _render(root, out, m, mapping_path, template, file_name, variant) -> dict:
     path = out / (file_name or f"{doc['id']}_{doc.get('file_name', 'slides')}.pptx")
     prs.save(path)
     covers = sorted({c for x in deck.slides for c in x["covers"]})
-    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "byline": by, "catalog": cat, "doc": own, "points": points, "warnings": deck.warns}
+    return {"path": str(path), "slides": len(prs.slides), "covers": covers, "revisions": revs, "byline": by, "catalog": cat, "doc": own, "points": points, "warnings": deck.warns, "shot_refs": deck.shot_refs}
 
 
 # ---------------------------------------------------------------- 文書の作り（オーナー 2026-12-20）
@@ -5452,13 +5453,10 @@ def _has_steps(m: dict) -> bool:
 
 
 def _shots_digest(root: pathlib.Path, mapping_path: pathlib.Path) -> str | None:
-    """手順の頁に載る画面の写しの控え。写しを使わない対応表と、撮った記録がこの場所に無いときは None（比べない）。"""
+    """手順の頁に載る画面の写しの控え（原本の置き場の物なので、どの場所で比べても同じ）。写しを使わない対応表は None（比べない）。"""
     if not _has_steps(yaml.safe_load(pathlib.Path(mapping_path).read_text(encoding="utf-8"))):
         return None
-    import evidence_book as EB
     import manual_shots as MS
-    if not any((pathlib.Path(root) / d).is_dir() for d in (EB.EVIDENCE, MS.SHOTS)):
-        return None
     return MS.digest(pathlib.Path(root))
 
 
@@ -5580,10 +5578,17 @@ def _step_no(n: int) -> str:
     return chr(0x2775 + n) if n <= 10 else (chr(0x24EB + n - 11) if n <= 20 else f"{n}.")
 
 
+def _step_lines(v) -> list[str]:
+    """原本の値（文・文の並び・改行のある文）を、客先向けに整えた行にする（内の番号と道具の字は表と同じ整え方で外す）。"""
+    parts = v if isinstance(v, list) else str(v or "").split("\n")
+    return [t for t in (fmt_cell(str(x).strip()).strip() for x in parts if str(x).strip()) if t not in STEP_NONE]
+
+
 def _step_text(r: dict) -> tuple[str, str]:
-    """手順の文（すること。どうなるか。）と注意。原本の文は言い換えない。"""
-    do, expect, note = (str(r.get(k) or "").strip() for k in ("do", "expect", "note"))
-    return "".join(x.rstrip("。") + "。" for x in (do, expect) if x not in STEP_NONE), "" if note in STEP_NONE else note
+    """手順の文（すること。どうなるか。）と注意。並びと改行は、段落の中の改行（\v）で 1 行ずつにする。"""
+    do, expect, note = (_step_lines(r.get(k)) for k in ("do", "expect", "note"))
+    sep = "\v" if len(do) > 1 or len(expect) > 1 else ""
+    return sep.join(x.rstrip("。") + "。" for x in (*do, *expect)), "\v".join(note)
 
 
 def _step_h(r: dict, width, pt, gap) -> int:
@@ -5669,7 +5674,7 @@ def _mark_spots(image, frames: list, d: float) -> list[tuple[float, float]]:
     return taken
 
 
-def _shot_picture(slide, path: pathlib.Path, marks: list, x, y, w, h) -> None:
+def _shot_picture(slide, path: pathlib.Path, marks: list, x, y, w, h, alt: str) -> None:
     """写しを幅と高さに収めて置き、marks [(番号, [x, y, 幅, 高さ])]（写しの画素）に枠と番号を描く。画像には焼き込まない。"""
     with PILImage.open(path) as opened:
         image = opened.convert("RGB")
@@ -5678,6 +5683,7 @@ def _shot_picture(slide, path: pathlib.Path, marks: list, x, y, w, h) -> None:
     left = int(x + (w - pw) / 2)
     pic = slide.shapes.add_picture(str(path), left, int(y), pw, ph)
     pic.name = "画面の写し"
+    pic._element.nvPicPr.cNvPr.set("descr", alt)   # 代替テキスト。指定しないと、写しのファイルの名前（内の番号）が出る
     pic.line.color.rgb = RGBColor(0x8A, 0x8F, 0x98)
     pic.line.width = Pt(0.75)
     frames = [(max(0, bx - 4), max(0, by - 3), min(image.width, bx + bw + 4), min(image.height, by + bh + 3)) for _, (bx, by, bw, bh) in marks]
@@ -5710,10 +5716,18 @@ def r_item_steps(deck, root, sec):
     """1 件の操作を番号つきの短い文で左に書き、右に画面の写しと印を置く（操作マニュアル DOC-O03）。
     写しは手順が指した物だけ（tools/manual_shots.py）。同じ写しを指す続きの手順は 1 枚にまとめ、写しの無い手順は、
     同じ画面なら前の写しの頁に続け、そうでなければ文だけの頁にする。"""
+    import evidence_capture as EC
     import manual_shots as MS
     items = select_items(root, sec)
     shots, found = MS.resolve(root, items)
     deck.warns += [{"kind": "画面の写し", "text": msg} for _, _, _, msg in found]
+    if old := MS.behind(root, items):
+        deck.warns.append({"kind": "画面の写し", "text": f"撮り直した写しを原本の置き場へ写していない（{len(old)} 件: {'・'.join(old[:8])}）。{MS.KEEP}"})
+    deck.shot_refs += MS.placed(items, shots)
+    if shots:
+        deck.warns.append({"kind": "画面の写しの大きさ", "text": MS.total(v["image"] for v in shots.values())})
+    listed = load_yaml(root, EC.SCREEN_LIST) or {}
+    screens = {str(x.get("id")): str(x.get("name") or "") for x in listed.get("items") or [] if isinstance(x, dict)}
     for it in items:
         rows = [(n, r if isinstance(r, dict) else {"do": str(r)}) for n, r in enumerate(it.get(sec["rows"]) or [], 1)]
         name = re.sub(r"\{(\w+)\}", lambda m_, it=it: fmt_cell(named(_get(it, m_[1]))), sec["title"])
@@ -5758,7 +5772,9 @@ def r_item_steps(deck, root, sec):
             _step_box(s, mine, STEP_X, top + down + Inches(0.05), STEP_W, bottom - top - down - Inches(0.05), STEP_PT, 10)
             at = STEP_X + STEP_W + STEP_GAP
             marks = [(n, box) for n, _ in mine for box in (shots.get((str(it.get("id") or ""), n)) or {}).get("marks", [])]
-            _shot_picture(s, image, marks, at, top, int(W - at - STEP_RIGHT), bottom - top)
+            nums = f"{mine[0][0]}" if len(mine) == 1 else f"{mine[0][0]}〜{mine[-1][0]}"
+            screen = screens.get(str(mine[0][1].get("screen") or ""), "")
+            _shot_picture(s, image, marks, at, top, int(W - at - STEP_RIGHT), bottom - top, f"{fmt_cell(screen) if screen else '操作'}の画面（手順 {nums}）")
 
 
 def _get(it, key):
@@ -8823,6 +8839,15 @@ def stale_reasons(root: pathlib.Path, path: pathlib.Path, mapping_path: pathlib.
     return out
 
 
+def _lost_shots(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path) -> list:
+    """前に作った文書が載せた写しのうち、原本がまだ指しているのに置き場に無い物（黙って写しの無い文書にしない）。"""
+    st = read_stamp(out_file) if pathlib.Path(out_file).is_file() else None
+    if not st or not st.get("shot_refs") or not _has_steps(yaml.safe_load(pathlib.Path(mapping_path).read_text(encoding="utf-8"))):
+        return []
+    import manual_shots as MS
+    return MS.lost(pathlib.Path(root), st["shot_refs"])
+
+
 def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path, office_fit: str = "off", template: pathlib.Path = TEMPLATE,
           variant: dict | None = None) -> dict:
     """対応表 1 つから pptx を作り、Office で測って直し（auto で Office があるときだけ）、網羅と崩れを検査し、作った元を記録する。
@@ -8831,6 +8856,10 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
     ROW_SCALE = ROW_SCALE_BASE   # 前の対応表で上げた倍率を持ち越さない
     out_file = pathlib.Path(out_file)
     out_file.parent.mkdir(parents=True, exist_ok=True)
+    if gone := _lost_shots(root, out_file, mapping_path):
+        return {"path": str(out_file), "slides": len(Presentation(str(out_file)).slides), "coverage": {}, "missing": 0, "issues": [],
+                "fit": {"office": False, "issues": []}, "points": {"empty": [], "bad": []}, "kept_old": gone,
+                "warnings": [{"kind": "画面の写し", "text": f"原本が指す画面の写しが置き場に無いので、前に作った物を残した（{'・'.join(gone[:8])}）。撮り直して写す"}]}
     res = render(root, out_file.parent, pathlib.Path(mapping_path), template, file_name=out_file.name, variant=variant)
     fit = {"office": False, "issues": []}
     if office_fit == "auto":
@@ -8846,7 +8875,7 @@ def build(root: pathlib.Path, out_file: pathlib.Path, mapping_path: pathlib.Path
                            "revisions": revisions_digest(res.get("revisions"), byline=res.get("byline")),
                            "revisions_strict": revisions_digest(res.get("revisions"), True, res.get("byline")),
                            "map": map_digest(root, res.get("catalog") or {}),
-                           "shots": _shots_digest(root, mapping_path) or "",
+                           "shots": _shots_digest(root, mapping_path) or "", "shot_refs": res.get("shot_refs") or [],
                            "points": {"digest": SP.digest(root, points_docs(mapping_path, variant)), "bad": res["points"]["bad"]},
                            "base": IB.item_base(root, [r for r in read if (pathlib.Path(root) / r).exists()]),   # 取り込みの前の確かめ（import_base）
                            "sources": {r: _sha(pathlib.Path(root) / r) for r in read if (pathlib.Path(root) / r).exists()}})

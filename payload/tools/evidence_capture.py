@@ -183,6 +183,44 @@ def _marks(mark) -> list[tuple[str, object]]:
     return [(str(n), v) for n, v in enumerate(mark if isinstance(mark, (list, tuple)) else [mark], 1)]
 
 
+# 印を付ける部品の名前（ボタンや欄の字）と種類と、見えているか。表の行の字はデータなので控えない
+PART_JS = """e => {
+  const t = s => (s || "").replace(/\\s+/g, " ").trim();
+  const tag = e.tagName.toLowerCase(), type = (e.getAttribute("type") || "").toLowerCase(), role = e.getAttribute("role") || "";
+  const words = n => {
+    if (!n) return "";
+    const c = n.cloneNode(true);
+    c.querySelectorAll("input,select,textarea,option,kbd,svg,script,style").forEach(x => x.remove());
+    return t(c.textContent);
+  };
+  let kind = "other";
+  if (["checkbox", "radio"].includes(type) || ["checkbox", "radio", "switch"].includes(role)) kind = "check";
+  else if (["button", "a", "summary"].includes(tag) || ["button", "submit", "reset", "image"].includes(type) || ["button", "link", "tab", "menuitem"].includes(role)) kind = "press";
+  else if (tag === "select" || ["combobox", "listbox"].includes(role)) kind = "choose";
+  else if (tag === "input" || tag === "textarea" || e.isContentEditable) kind = "type";
+  else if (tag === "tr" || role === "row") kind = "row";
+  else if (e.querySelector("input[type=checkbox],input[type=radio]")) kind = "group";
+  const root = e.getRootNode();
+  let name = "";
+  if (!["row", "group", "other"].includes(kind)) {
+    const by = (e.getAttribute("aria-labelledby") || "").split(" ").filter(Boolean).map(i => words(root.getElementById(i))).join(" ");
+    name = t(e.getAttribute("aria-label")) || t(by);
+    if (!name && e.labels && e.labels.length) name = words(e.labels[0]);
+    if (!name && kind === "press") name = tag === "input" ? t(e.value || e.alt) : words(e) || t(e.title);
+    if (!name && kind !== "press") name = t(e.placeholder || e.title);
+  }
+  const r = e.getBoundingClientRect(), hit = root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  const seen = !!hit && (hit === e || e.contains(hit) || Array.from(e.labels || []).some(l => l.contains(hit)));
+  return { name: name, kind: kind, hidden: !seen };
+}"""
+
+
+def step_sha(do) -> str:
+    """手順の文（すること）の指紋。撮った後に文が変われば合わなくなる。字の間の空きは見ない。"""
+    text = "".join(map(str, do)) if isinstance(do, list) else str(do or "")
+    return _digest(re.sub(r"\s+", "", text))
+
+
 def external_ids(root: pathlib.Path) -> set[str]:
     """外部結合のシナリオの ID（段を決めるのは level_cover.scenario_levels だけ）。"""
     docs = [yaml.safe_load(p.read_text(encoding="utf-8")) if (p := root / "docs/02-design/06-tests" / LC.SOURCE[lv]).is_file() else None for lv in ("内部結合", "外部結合")]
@@ -707,17 +745,33 @@ class Recorder:
         page.screenshot(path=str(self.dir / name), **SHOT, **kw, **({"mask": list(mask)} if mask else {}))
         return name
 
+    def _manual(self) -> dict:
+        """操作マニュアルの原本。無い・読めないときは空（書きかけの原本で、画面の試験を落とさない。形の誤りは spec_check が出す）。"""
+        p = self.root / MANUAL
+        try:
+            d = yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
+        except yaml.YAMLError:
+            return {}
+        return d if isinstance(d, dict) else {}
+
+    def _texts(self, it: str, pattern: str, no: int, mark: str) -> list[str]:
+        """この写しのこの印を指している手順の文の指紋。原本がまだ指していなければ空。"""
+        ref = re.compile(rf"{re.escape(it)}_P0*{pattern[1:]}_S0*{no}")
+        steps = [s for i in self._manual().get("items") or [] if isinstance(i, dict) for s in i.get("steps") or [] if isinstance(s, dict)]
+        return sorted({step_sha(s.get("do")) for s in steps
+                       if ref.fullmatch(str(s.get("shot") or "").strip()) and str(s.get("mark") or "").strip() in ("", mark)})
+
     def _words(self, page) -> dict:
         """撮った画面の試験用の字。字の種類だけを記録し、画面の文は残さない。読めなかった時は null（確かめていないことを残す）。"""
         if not callable(getattr(page, "evaluate", None)):
             return {}
         try:
             text = str(page.evaluate(WORDS_JS))
+        except MemoryError:
+            raise
         except Exception:   # 画面の移り変わりの途中などで読めなくても、試験は落とさない
             return {"test_words": None}
-        p = self.root / MANUAL
-        d = yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
-        more = d.get("shot_ng_words") if isinstance(d, dict) else None
+        more = self._manual().get("shot_ng_words")
         words = [*TEST_WORDS, *((str(w), re.escape(str(w))) for w in (more if isinstance(more, list) else []) if str(w).strip())]
         return {"test_words": [name for name, shape in words if re.search(shape, text, re.I)]}
 
@@ -730,7 +784,7 @@ class Recorder:
             raise ValueError(f"screen の {screen} が画面一覧（{SCREEN_LIST}）にも画面詳細にも無い")
         return {"screen": screen, "screen_sha": sha}
 
-    def _guide(self, page, name: str, marks: list, mask: list | None) -> dict:
+    def _guide(self, page, name: str, marks: list, mask: list | None, step: tuple[str, str, int]) -> dict:
         """操作の前の写しと、印を付ける所の場所（写しの画素。css の 1 px = 写しの 1 画素）。"""
         marks[0][1].scroll_into_view_if_needed()
         got = []
@@ -738,12 +792,22 @@ class Recorder:
             box = locator.bounding_box()
             if not box:
                 raise ValueError(f"印を付ける所「{label}」が画面に見えない（操作の前の画面で見える所を指す）")
-            got.append({"mark": label, "box": [round(box[k]) for k in ("x", "y", "width", "height")]})
+            one = {"mark": label, "box": [round(box[k]) for k in ("x", "y", "width", "height")]}
+            if callable(getattr(locator, "evaluate", None)):
+                part = locator.evaluate(PART_JS)
+                one.update(part=str(part.get("name") or ""), kind=str(part.get("kind") or ""))   # 欄の名前を name にすると、伏せ字の対象になる
+                if part.get("hidden"):
+                    one["hidden"] = True
+            if texts := self._texts(*step, label):
+                one["texts"] = texts
+            got.append(one)
         image = f"{name}_before.png"
         self._shot(page, image, mask, scale="css")
         w, h = _png_size(self.dir / image)
         for m in got:
             x, y, bw, bh = m["box"]
+            if m.get("hidden"):   # 隠れた部品は、撮影を止めずに控える（印は付けずに知らせる）
+                continue
             if x < -1 or y < -1 or x + bw > w + 1 or y + bh > h + 1:
                 raise ValueError(f"印を付ける所「{m['mark']}」が写し（{w}×{h}）の外にある（1 枚の写しに収まる所を指すか、手順を分ける）")
         return {"image": image, "marks": got, **self._words(page)}
@@ -782,7 +846,7 @@ class Recorder:
             if page is None or not screen:
                 raise ValueError("mark を渡すときは page と screen（画面の番号）も渡す")
             fixed = self._free(name)
-            extra["guide"] = self._guide(page, fixed, marks, mask)
+            extra["guide"] = self._guide(page, fixed, marks, mask, (it, pattern, no))
         self._append({"kind": "begin", "it": it, "pattern": pattern, "no": no, "at": _now()})   # 終わりの行が無ければ、途中で落ちたと分かる
         before = {i: self.select(str(d["table"]), str(d.get("where") or ""), d.get("newest")) for i, d in enumerate(db)}
         start = self.clock()

@@ -398,6 +398,12 @@ def _git(root: pathlib.Path, *args: str) -> None:
                    check=True, capture_output=True)
 
 
+@pytest.fixture(autouse=True)
+def _どの枝の_CI_でも同じに(monkeypatch):
+    """CI は PR の枝の名前を GITHUB_HEAD_REF で渡す。案件の同期の PR でこの試験を回しても、同じ結果にする。"""
+    monkeypatch.delenv("GITHUB_HEAD_REF", raising=False)
+
+
 def _pr_repo(tmp_path) -> pathlib.Path:
     """崩した見本を main に置き、作業の枝に移った案件。"""
     root = broken(tmp_path)
@@ -475,3 +481,16 @@ def test_git_の無い場所では_比べる枝のことを言わない(tmp_path
     monkeypatch.setenv("GITHUB_BASE_REF", "main")
     got = _n5(broken(tmp_path))
     assert "deliverables" not in got and len(got) == 3
+
+
+def test_同期の枝では_足した語も警告にする(tmp_path, monkeypatch):
+    """同期は様式の変わった文書と新しい文書を作る。原本に前からある語で、案件の同期の PR を落とさない（同期の枝の名前は tools/ci_scope.py）。"""
+    root = _pr_repo(tmp_path)
+    (root / "deliverables/DOC-R02_システム要件定義書.html").write_text("<p>spec_check で確かめる</p>", encoding="utf-8")   # 新しい文書
+    _commit(root)
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    monkeypatch.setenv("GITHUB_HEAD_REF", "chore/harness-sync-0.12.0-1a2b3c4")
+    assert set(_levels(root).values()) == {"warn"}
+    assert "spec_check" in _n5(root)["DOC-R02_システム要件定義書.html"][1]
+    monkeypatch.setenv("GITHUB_HEAD_REF", "feature/harness-sync-note")
+    assert _levels(root)["DOC-R02_システム要件定義書.html"] == "error"

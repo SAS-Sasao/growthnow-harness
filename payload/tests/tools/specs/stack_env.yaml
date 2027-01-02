@@ -20,6 +20,7 @@ items:
   - {id: SE-UT-05, what: 指紋で固定したイメージと、自分で組み立てるイメージは通る, compose: {services.db.image: "mysql@sha256:0a", services.b: {build: ./b, healthcheck: {test: [CMD, x]}}}, says: []}
   - {id: SE-UT-06, what: healthcheck が無い（起きる前に試験が始まる）, compose: {services.db.healthcheck: null}, says: [services.db.healthcheck]}
   - {id: SE-UT-07, what: healthcheck を切っている, compose: {services.db.healthcheck: {disable: true}}, says: [services.db.healthcheck]}
+  - {id: SE-UT-25, what: 確かめ方を書いたまま切っている, compose: {services.db.healthcheck.disable: true}, says: [services.db.healthcheck]}
   - {id: SE-UT-08, what: 決まった入れ物の名前（ほかの作業場所の物とぶつかる）, compose: {services.db.container_name: db}, says: [services.db.container_name]}
   - {id: SE-UT-09, what: ほかと共有する入れ物（止めるときにデータを消してしまう）, compose: {volumes: {a: {external: true}, b: {name: shared}, c: null}}, says: [volumes.a, volumes.b]}
   - {id: SE-UT-10, what: ほかのファイルを取り込む書き方は、確かめられない, compose: {include: [a.yaml], services.db.extends: {file: b.yaml, service: db}}, says: [include, services.db.extends]}
@@ -61,3 +62,4 @@ items:
   - {id: SE-UT-54, what: 試験の間に何度呼んでも、動いているかの確かめは 1 度}
   - {id: SE-UT-55, what: CI から呼ぶ部品（tools/stacks/env/action.yml）は、この道具の prepare だけを打つ}
   - {id: SE-UT-56, what: 同梱の compose のファイルは自分の確かめを通り、接続の値が今の CI と同じ}
+  - {id: SE-UT-57, what: DB のファイルに誤りがあれば、道具も入れずに止まる}

@@ -110,13 +110,19 @@ def test_入った版の照らし(item):
 
 
 # ---------------------------------------------------------------- 順とやりとり
+def test_SE_UT_57_書き間違いは始める前に止まる(home, sh):
+    p = sh(project(home, compose={"x-env.DB_PORT": "3307"}), "prepare")
+    assert p.returncode == 1 and "3307" in p.stderr and sh.words() == []
+
+
 def test_SE_UT_40_そろえる順(home, sh):
     root = project(home)
     p = sh(root, "prepare", GITHUB_ENV=str(sh.ci))
     assert p.returncode == 0, p.stdout + p.stderr
     assert sh.words() == ["setup api", "docker up", "docker ps", "db_reset api", "db_reset api"]
     up = sh.lines()[1]
-    assert "-d" in up and "--wait" in up and "--wait-timeout" in up
+    assert {"-d", "--wait", "--wait-timeout"} <= set(up.split())
+    assert {x.split()[-1] for x in sh.lines() if x.startswith("db_reset")} == {up.split("@")[1]}      # 入口にも、起こした組の名前が渡る
     assert sh.ci.read_text(encoding="utf-8").splitlines() == ["DB_HOST=127.0.0.1", "DB_PASSWORD=ci-only", "DB_PORT=3306"]
     assert "java 21.0.5" in p.stdout
 

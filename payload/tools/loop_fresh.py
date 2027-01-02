@@ -7,10 +7,12 @@
 """
 from __future__ import annotations
 
+import functools
 import pathlib
 import re
 import subprocess
 
+import id_shapes
 import test_lock
 
 GREEN = re.compile(r"^(feat|fix): 緑[ 　]")
@@ -24,14 +26,22 @@ def _git(root: pathlib.Path, *args: str) -> str:
 
 
 def _has(text: str, n: int) -> bool:
-    """試験のファイルの中身に、UT の番号 n の試験があるか。"""
-    return bool(re.search(rf"(?<![A-Za-z])UT[-_]?0*{n}(?!\d)", text, re.I))
+    """題か、試験のファイルの中身に、UT の番号 n があるか（test_UT_012_… も UT-012 も読む）。"""
+    return any(int(x) == n for shape in (id_shapes.UT_IN_CODE, id_shapes.TEST_NAME_UT) for x in re.findall(shape, text))
+
+
+@functools.lru_cache(maxsize=8)
+def _greens(root: pathlib.Path, rev: str) -> list[tuple[str, str]]:
+    """rev までの緑のコミット（新しい順）の (番号, 題)。"""
+    return [(sha, title) for line in _git(root, "log", "-E", "--format=%H%x09%s", "--grep=^(feat|fix): 緑", rev).splitlines()
+            for sha, _, title in [line.partition("\t")] if GREEN.match(title)]
 
 
 def _tests(root: pathlib.Path, rev: str, n: int, is_test) -> dict[str, str]:
     """rev にある、UT の番号 n の試験のファイルと、その中身の番号。"""
-    said = _git(root, "grep", "-l", "-z", "-I", "-i", "-E", f"UT[-_]?0*{n}([^0-9]|$)", rev).split("\0")
-    return {f: _git(root, "rev-parse", f"{rev}:{f}").strip() for x in said if (f := x.partition(":")[2]) and is_test(f)}
+    said = _git(root, "grep", "-l", "-z", "-I", "-F", "-e", str(n), rev).split("\0")
+    return {f: _git(root, "rev-parse", f"{rev}:{f}").strip() for x in said
+            if (f := x.partition(":")[2]) and is_test(f) and _has(_git(root, "show", f"{rev}:{f}"), n)}
 
 
 def again(root: pathlib.Path, base: str, cs: list[dict], i: int, ids: list[int], impl, is_test) -> list[str]:
@@ -43,8 +53,8 @@ def again(root: pathlib.Path, base: str, cs: list[dict], i: int, ids: list[int],
     if not new or not ids:
         return []
     for n in ids:
-        green = next((c["sha"] for c in reversed(cs[:i]) if GREEN.match(c["title"]) and _has(c["title"], n)), None) or _git(
-            root, "log", "-1", "-i", "-E", "--format=%H", f"--grep=^(feat|fix): 緑.*UT[-_]?0*{n}([^0-9]|$)", base).strip()
+        before = [(c["sha"], c["title"]) for c in reversed(cs[:i]) if GREEN.match(c["title"])] + _greens(root, _git(root, "rev-parse", base).strip())
+        green = next((s for s, title in before if _has(title, n)), None)
         if not green or _tests(root, f"{sha}^", n, is_test) != _tests(root, green, n, is_test):
             return []
     return new

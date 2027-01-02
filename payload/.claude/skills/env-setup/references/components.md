@@ -2,7 +2,7 @@
 
 `docs/02-design/00-architecture/build-definition.yaml`（作り方の定義）がある案件で、部品の試験に要る道具と DB をそろえるための手本。定義の無い案件と、同梱の部品（`bundle`）は、この頁の対象でない（SKILL.md の 1 のとおりに作る）。
 
-道具の入れ方は技術で違う。**先に [setup-types.md](setup-types.md) の表で型を決める。** この頁の例は、圧縮ファイルを置く型（Go）である。Docker の中だけで動かす型と、人の用意（同意・契約・OS の部品）を待つ型の例は、そちらにある。
+道具の入れ方は技術で違う。**先に [setup-types.md](setup-types.md) の表で型を決める。** この頁の例は、圧縮ファイルを置く型（Go と Node）である。Docker の中だけで動かす型と、人の用意（同意・契約・OS の部品）を待つ型の例は、そちらにある。
 
 ## 作る順
 
@@ -112,7 +112,8 @@ if ! works "$GO_HOME"; then
   if [ -e "$GO_HOME" ]; then mv "$GO_HOME" "$work/old"; fi                   # 前に置いた、動かない物
   mv "$work/go" "$GO_HOME"
 fi
-(cd apps/api && go mod download)
+(cd apps/api && go mod download) ||
+  stop "依存を入れられない" "見る所: 上の go の文、外に出られるか、代理（HTTPS_PROXY）。外に出られない網なら、社内の置き場を人に聞く"
 printf 'go\t%s\n' "$(go env GOVERSION | sed 's/^go//')" > "$1/versions.txt"
 ```
 
@@ -208,6 +209,8 @@ components:
 ```bash
 # どの入口も始めに読む。手元の Node でなく、setup が置いた版を使う
 NODE_VERSION=24.16.0
+NODE_FROM=https://nodejs.org/dist                                            # 社内の置き場に写した物を使うなら、ここだけを直す。指紋は公式の値のまま
+NODE_MB=500                                                                  # 取った物と展開した物に要る空き
 case "$(uname -s)-$(uname -m)" in                                            # この機械用の物の名前と、nodejs.org/dist にある指紋（SHASUMS256.txt の .tar.gz の行）
   Linux-x86_64)               NODE_FOR=linux-x64    NODE_SHA256=2faf6a387e9b62b888e21c54f01249fb27537ffecf1842f29f4c919d0a59a0ff ;;
   Linux-aarch64|Linux-arm64)  NODE_FOR=linux-arm64  NODE_SHA256=589f5b6dd4fcfee4dfda73013903c966abaa8abd93dbc9d436544e472b4f0e74 ;;
@@ -226,17 +229,29 @@ export PATH="$NODE_HOME/bin:$PATH"
 set -euo pipefail
 . script/gn/api/env.sh
 works() { [ "$("$1/bin/node" --version 2>/dev/null)" = "v$NODE_VERSION" ]; }   # 起こして聞く。動かない物・違う版は偽になる
+stop() { printf '%s\n' "$@" "直したら、同じ命令を打ち直す" >&2; exit 1; }
 if ! works "$NODE_HOME"; then
-  work=$(mktemp -d) name=node-v$NODE_VERSION-$NODE_FOR
-  curl -fsSL --retry 3 -o "$work/node.tar.gz" "https://nodejs.org/dist/v$NODE_VERSION/$name.tar.gz"
-  echo "$NODE_SHA256  $work/node.tar.gz" | shasum -a 256 -c - > /dev/null      # shasum は Linux と Mac の両方にある
-  tar -C "$work" -xzf "$work/node.tar.gz"
-  works "$work/$name" || { echo "取り寄せた Node が $NODE_VERSION（$NODE_FOR）として動かないので、置かない" >&2; exit 1; }
-  mkdir -p "$(dirname "$NODE_HOME")"
+  name="node-v$NODE_VERSION-$NODE_FOR" work="$1/work"                        # 渡されたフォルダは、落ちても時間切れでも、道具が片付ける
+  url="$NODE_FROM/v$NODE_VERSION/$name.tar.gz"
+  mkdir -p "$work" "$(dirname "$NODE_HOME")"
+  for at in "$work" "$(dirname "$NODE_HOME")"; do
+    free=$(df -Pk "$at" | awk 'NR == 2 { print int($4 / 1024) }')
+    [ "$free" -ge "$NODE_MB" ] || stop "空きが足りない: $at に $NODE_MB MB 要る（今 $free MB）"
+  done
+  curl -fsSL --connect-timeout 20 --retry 3 -o "$work/node.tar.gz" "$url" ||
+    stop "Node $NODE_VERSION を取り寄せられない: $url" \
+         "見る所: 上の curl の文、外に出られるか、代理（HTTPS_PROXY）、社内の証明書（CURL_CA_BUNDLE）。外に出られない網なら、社内の置き場を人に聞く"
+  echo "$NODE_SHA256  $work/node.tar.gz" | shasum -a 256 -c - > /dev/null ||   # shasum は Linux と Mac の両方にある
+    stop "指紋が合わないので置かない: $url" \
+         "見る所: 途中で切れたか、社内の網が別の頁を返したか、env.sh の値の写し間違い。取れた物に合わせて指紋を書き換えない。公式の頁の値と違えば、人に見せる"
+  tar --no-same-owner -C "$work" -xzf "$work/node.tar.gz"
+  works "$work/$name" || { "$work/$name/bin/node" --version >&2 || true      # 道具の言い分を隠さない
+    stop "取り寄せた Node が $NODE_VERSION（$NODE_FOR）として動かないので、置かない" "見る所: 上の道具の文。OS の部品が足りないと出るなら、PC の管理者に頼むか、Docker の中だけで動かす型に替える"; }
   if [ -e "$NODE_HOME" ]; then mv "$NODE_HOME" "$work/old"; fi               # 前に置いた、動かない物
   mv "$work/$name" "$NODE_HOME"
 fi
-(cd apps/api && npm ci --no-audit --no-fund)
+(cd apps/api && npm ci --no-audit --no-fund) ||
+  stop "依存を入れられない" "見る所: 上の npm の文、package-lock.json があり package.json と合うか、外に出られるか、代理（HTTPS_PROXY）。外に出られない網なら、社内の置き場を人に聞く"
 printf 'node\t%s\n' "$(node --version | tr -d v)" > "$1/versions.txt"
 ```
 

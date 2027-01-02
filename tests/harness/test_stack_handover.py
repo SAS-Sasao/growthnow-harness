@@ -5,6 +5,8 @@
 """
 from __future__ import annotations
 
+import fnmatch
+import json
 import pathlib
 import re
 import subprocess
@@ -118,8 +120,14 @@ def test_手引きの例の定義は_道具を通り_例のファイルは書い
     assert made.returncode == 0, made.stdout + made.stderr
     bad = [ln for ln in run("check").stdout.splitlines() if ln.startswith("誤り")]
     assert bad and [ln for ln in bad if not re.search(r"^誤り S2 \| .*(入口が無いか|が無い$)", ln)] == []
+    from stacks import guards as reader
+    policy = json.loads(read(CLAUDE / "hooks/policy.json"))["agents"]
+    guards, in_table = reader.load(tmp_path), lambda agent, path: any(fnmatch.fnmatch(path, x) for x in policy[agent])
     said = table(text, "置く物")
     assert len(said) >= 4
     for _, path, kind in said:
         path, kind = path.strip("`"), kind.strip("`")
         assert run("classify", path).stdout.split("\t")[2].strip() == kind, path
+        assert guards.writer(path, in_table), f"{path} を書ける担当がいない"
+    ddl = re.search(r'(?m)^own_ddl: \{glob: "([^"*]+)\*\*"', block).group(1) + "tables.sql"
+    assert guards.writer(ddl, in_table) == "env-engineer", f"{ddl} を書ける担当がいない"

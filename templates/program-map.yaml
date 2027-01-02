@@ -1,0 +1,41 @@
+# プログラム一覧の分け方のひな形。docs/02-design/05-modules/program-map.yaml に写し、<…> の所を案件に合わせて直す。
+# 人が書くのはこの 1 ファイルだけ。本数・実コードの行・呼ぶ相手・試験の数は、ソースから tools/program_list.py が出す。
+# どの並びも、上から見て先に当たった行を使う。どの行にも当たらないファイルと、roots の外にあってどこにも数えていないソースは、検査が名前を出して止める。
+schema: 1
+roots: [src, db]                      # 一覧に載せるフォルダ
+trim: [src/]                          # 表でパスの頭から省く文字
+skip:                                 # 載せない物（理由を書く。roots の外のソースを外すときもここに書く）
+  - {glob: "**/.gitkeep", reason: 空のフォルダを残すための印}
+layers:                               # 図の横の段（上から呼ぶ順）。column は業務機能ごとの図の列の題
+  - {name: 画面, column: 画面}
+  - {name: 外とのつなぎ, column: API}
+  - {name: 処理の流れ, column: 処理}
+  - {name: 業務の中心, column: 業務の中心・DB の読み書き}
+areas:                                # 業務機能。見積はこの単位で数える。common: true は、どの業務機能からも使う共通の部分
+  - {id: order, name: 受注, about: 受注の登録と照会}
+  - {id: common, name: 共通, about: どの業務機能からも使う部品, common: true}
+files:                                # ファイル → 業務機能
+  - {glob: "src/**/*order*", area: order}
+  - {glob: ["src/**", "db/**"], area: common}
+modules:                              # ファイル → モジュール。md は設計のモジュールの番号。role は entry（入口）・store（保存）・wiring（組み立て）
+  - {glob: "src/web/**", key: web, name: 画面, layer: 画面}
+  - {glob: "src/*/adapter/web_api/**", key: web_api, name: API, layer: 外とのつなぎ, role: entry}
+  - {glob: "src/*/application/**", key: application, name: 業務の処理, layer: 処理の流れ}
+  - {glob: "src/*/adapter/persistence/**", key: persistence, name: DB の読み書き, layer: 業務の中心, role: store}
+  - {glob: "src/*/domain/**", key: domain, name: 業務の決まり, layer: 業務の中心}
+  - {glob: "src/**", key: null, reason: 図に出さない物}
+kinds:                                # ファイル → 種類。count: false は一覧に載せるが、規模に数えない
+  - {glob: "**/*.{json,csv,svg,txt}", kind: データ, count: false}
+  - {glob: "**/*.sql", kind: SQL, count: true}
+  - {glob: "**/*.{css,html}", kind: 画面の見た目, count: true}
+  - {glob: "**", kind: プログラム, count: true}
+tests:
+  kinds:                              # 試験のファイル → 種類（単体・シナリオ・画面）
+    - {glob: "tests/e2e/**", kind: 画面}
+    - {glob: "tests/steps/**", kind: シナリオ}
+    - {glob: "tests/**", kind: 単体}
+    - {glob: "src/web/**", kind: 画面}          # 実装のフォルダに置いた試験（Order.test.tsx など）。試験かどうかは道具が名前で見分けるので、ここは種類だけを決める
+    - {glob: "src/**", kind: 単体}
+  areas:                              # 試験の番号やシナリオのタグから業務機能が決まらない物の置き場所。無い物は files の業務機能になる。first: true は番号より場所を先に見る
+    - {glob: "tests/**", area: common}
+figures: []                           # 業務機能ごとの図を分けるときだけ書く（1 枚に入らなければ、道具が自動で分ける）

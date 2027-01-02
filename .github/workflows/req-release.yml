@@ -1,0 +1,41 @@
+name: req-release
+# 要件の承認（任意。客先の承認の記録を残したいときに打つ。設計チームはこのタグを待たない。2026-12-21）: 検査を通したときだけタグ req/vN を打つ。タグはこの workflow だけが打つ（人と AI は打たない）
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "版の番号（req/v に続く数字）"
+        required: true
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 検査（--release req）
+        env:
+          GH_TOKEN: ${{ github.token }}   # 参画者の名前の検査（PK6）が、event に repository が無いとき gh で公開・非公開を確かめる
+          VERSION: ${{ inputs.version }}
+        # --gate-name: このゲートの記録（docs/00-project/gate-log.yaml）は、中の警告の格上げに数えない
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+$ ]] || { echo "版は数字で指定する"; exit 1; }
+          uv run python tools/spec_check.py --release req --gate-name "req/v$VERSION"
+      - name: タグを打つ
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+$ ]] || { echo "版は数字で指定する"; exit 1; }
+          tag="req/v$VERSION"
+          if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then echo "$tag は既にある"; exit 1; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$tag" -m "要件の承認 $tag"
+          git push origin "$tag"

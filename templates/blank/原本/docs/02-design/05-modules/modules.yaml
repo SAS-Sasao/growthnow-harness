@@ -1,0 +1,20 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: MD-01
+  name: ここに名前を書く
+  layer: domain   # domain / application / adapter
+  container: ここに名前を書く   # 任意。このモジュールが入る構成要素（方式の containers の name か label）。2 つ以上なら並び
+  depends_on: []   # 依存の向き（domain は何にも依存しない）
+  classes:
+  - name: ここに名前を書く
+    kind: 集約
+    term: TM-001
+- id: MD-02
+  name: ここに名前を書く
+  layer: domain
+  container: ここに別の名前を書く
+  depends_on: []
+  classes:
+  - name: ここに名前を書く
+    kind: 集約
+    term: TM-001

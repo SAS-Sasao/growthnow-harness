@@ -1,0 +1,115 @@
+# 生成した文書（deliverables/）を GitHub Pages に出す。
+# - main の文書をサイトの直下、開いている PR の文書を pr/{番号}/ にプレビューとして置く
+# - PR の更新では、main の上でこの workflow を呼び直す（github-pages の環境は main からしか出せないため）
+# - 非公開のリポジトリでも、Pages のサイトは公開になることがある（GitHub のプランによる）。顧客の情報を出してよいかを先に決める
+# - AI の利用量と費用の頁（usage/）は、記録（docs/00-project/usage/*.jsonl。Skill usage-report が足す）が main にあるときに出す。
+#   毎日 6:30（日本時間）にも組み直す。出したくないときは、リポジトリの変数 USAGE_PAGES を off にする
+name: docs-pages
+on:
+  push:
+    branches: [main]
+    paths: ["deliverables/**", ".harness/made-files.txt", "docs/00-project/usage/**"]
+  schedule:
+    - cron: "30 21 * * *"
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+    paths: ["deliverables/**", ".harness/made-files.txt"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  request:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: main の上で出し直しを頼む
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run docs-pages.yml --ref "${{ github.event.repository.default_branch }}" -R "$GITHUB_REPOSITORY"
+
+  build:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    concurrency:
+      group: docs-pages
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      pull-requests: read
+      pages: read   # build_pages.py --repo が Pages のサイトの公開の範囲（repos/{r}/pages の public）を読む
+    outputs:
+      publish: ${{ steps.usage.outputs.publish }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: main
+      - name: 利用量の記録があるか（定時の実行は、記録が無ければ何も出さない）
+        id: usage
+        env:
+          USAGE_PAGES: ${{ vars.USAGE_PAGES }}
+        run: |
+          records=no
+          if [ "$USAGE_PAGES" != "off" ] && compgen -G "main/docs/00-project/usage/*.jsonl" > /dev/null; then records=yes; fi
+          publish=true
+          if [ "$GITHUB_EVENT_NAME" = "schedule" ] && [ "$records" = "no" ]; then publish=false; fi
+          { echo "records=$records"; echo "publish=$publish"; } >> "$GITHUB_OUTPUT"
+      - uses: astral-sh/setup-uv@v6   # 組み立て（公開の関門が原本の YAML を読む）と利用量の頁が使う
+        if: steps.usage.outputs.publish == 'true'
+      - name: 開いている PR の文書を集める
+        if: steps.usage.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          args=()
+          gh pr list -R "$GITHUB_REPOSITORY" --state open --limit 50 \
+            --json number,headRefName,isCrossRepository,title \
+            --jq '.[] | select(.isCrossRepository | not) | [.number, .headRefName, .title] | @tsv' > prs.tsv
+          while IFS=$'\t' read -r num ref title; do
+            [ -n "$num" ] || continue
+            dir="pr-$num"
+            git -C main fetch --depth 1 origin "$ref"
+            mkdir -p "$dir"
+            # docs は、案件概要の本文の金額をその PR の原本と比べるために取る（サイトには載せない）
+            if git -C main archive FETCH_HEAD deliverables docs > "$dir.tar" 2>/dev/null; then
+              tar -xf "$dir.tar" -C "$dir"
+              # 道具が作った物の記録（無い枝もある）。一覧に無いファイルは公開に出さない
+              if git -C main show FETCH_HEAD:.harness/made-files.txt > "$dir.made" 2>/dev/null; then
+                mkdir -p "$dir/.harness" && cp "$dir.made" "$dir/.harness/made-files.txt"
+              fi
+              args+=(--preview "$num=$dir/deliverables:$title")
+            fi
+          done < prs.tsv
+          # --repo: 公開の範囲を確かめ、リポジトリも Pages のサイトも非公開のときだけ社内向けの一覧の頁を載せる（tools/build_pages.py）
+          # 止まった PR はプレビューだけを外して知らせ（::warning）、main で止まったときだけ失敗する
+          uv run --no-project --with pyyaml==6.0.5 python main/tools/build_pages.py --main main/deliverables "${args[@]}" --out _site --repo "$GITHUB_REPOSITORY"
+      - name: AI の利用量と費用の頁（build_pages の後。build_pages は出力先を作り直す）
+        if: steps.usage.outputs.records == 'yes'
+        run: uv run --no-project --with pyyaml==6.0.5 python main/tools/usage_report.py build --root main --out _site/usage/index.html
+      - uses: actions/configure-pages@v6
+        if: steps.usage.outputs.publish == 'true'
+      - uses: actions/upload-pages-artifact@v5
+        if: steps.usage.outputs.publish == 'true'
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    if: needs.build.outputs.publish == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

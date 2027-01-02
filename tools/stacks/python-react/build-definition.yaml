@@ -1,0 +1,43 @@
+# 同梱の作り方の定義: 裏側が Python、画面が React。定義を持たない案件はこれで動く。
+# 今の道具の決め打ち（tools/loop_check.py の実装・tools/test_lock.py の契約の試験・.claude/hooks/policy.json の書く場所）と同じ分けにする。
+# 直したら uv run python tools/stacks/stack.py compile --bundled で JSON を作り直す。欄の意味は汎用版の手引き「作り方の定義」
+schema: 1
+components:
+  - id: python-api
+    roots: [src, tests, tests/steps]      # シナリオの手順（tests/steps）の UT の番号も、契約の試験として読む
+    files:
+      source: ["src/**/*.py"]
+      test: ["tests/**", "!tests/unit/internal/**", "!**/.*"]      # 今の確定と同じ。tests/ の下の全部
+      internal: ["tests/unit/internal/**"]
+      control: ["{conftest,__init__}.py", "tests/{conftest,__init__}.py", "{pytest.ini,.pytest.ini,pytest.toml,.pytest.toml,tox.ini,setup.cfg}"]
+      depends: ["{pyproject.toml,uv.lock,package.json,package-lock.json}", "src/**/{pyproject.toml,uv.lock,package.json,package-lock.json}"]
+      other: [{glob: "{src,tests}/**/.gitkeep", reason: 空のフォルダを残すための目印}]
+    env:
+      tools: [{name: node, version: "24"}]                                # 画面の計算を、Python の試験から動かす。Python の版は pyproject.toml
+      services: tools/stacks/python-react/services.compose.yaml
+    dependency_commands: [uv add, uv remove, uv lock, uv pip, pip install]
+    absent:
+      setup: 依存は今の手順（uv sync と npm ci）で入れる
+      build: 組み立てが要らない
+      test: 今の道具（tools/contract_tests.py と tools/red_check.py）が走らせ、例外の種類まで見て分ける
+      lint: 今の CI の段が見る
+      start: 今の compose.yaml が起こす
+      db_reset: 今の CI の「DB に表を作る」段が、まっさらな DB に作る
+      screens: 画面が無い
+  - id: react-web
+    roots: [src/web]
+    files:
+      source: ["src/web/**/*.{ts,tsx,js,jsx,css,html,json,svg,png,jpg,jpeg,gif,webp,ico,woff,woff2}"]
+      test: ["src/web/**/*.{test,spec}.{ts,tsx,js,jsx,mts,cts,mjs,cjs}", "src/web/**/__tests__/**", "src/web/**/*.snap", "!src/web/{dist,coverage}/**", "!src/web/**/node_modules/**"]   # 画面の単体の試験（tools/test_lock.py の WEB_TESTS と同じ）
+      depends: ["src/web/**/{pyproject.toml,uv.lock,package.json,package-lock.json}"]
+      other: [{glob: "src/web/**/.gitkeep", reason: 空のフォルダを残すための目印}]
+    env:
+      tools: [{name: node, version: "24"}]
+    dependency_commands: [npm install, npm i, npm uninstall, npm update]
+    screens: {shared: src/web/shared, internal: src/web/internal, external: src/web/portal}
+    absent:
+      setup: 依存は今の手順（npm ci）で入れる
+      build: 今の CI の段が型の確かめと組み立てをする
+      test: 画面の単体の試験は、今の道具（tools/web_tests.py）が npm test で走らせ、裏側の部品の試験（tests/unit）からも動かす
+      lint: 今の CI の段が見る
+      start: 今の compose.yaml が起こす

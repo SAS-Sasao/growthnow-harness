@@ -1,0 +1,14 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: MAP-001
+  set: MS-01
+  old_table: ここに現行のテーブルを書く
+  old_field: ここに現行の項目を書く
+  old_name: ここに現行の名前を書く
+  entity: EN-001
+  attr: ここに属性を書く
+  rule: ここに決まりを書く
+  default: ここに既定を書く
+  rules:
+  - MR-01
+  unmapped: ここに対応しない項目を書く

@@ -1,0 +1,14 @@
+# 案件リードの受け箱（IB-NNNN）。人がいない間に決めたこと・聞きたいこと・止まったこと。書くのは案件リード（答えは人）。
+# 読む: uv run python tools/lead_brief.py inbox
+# 答えとして取り込むのは、対話で人が打ったものと、lead-policy.yaml の approvers が PR に書いたコメント（`IB-0001: 答え`）だけ。
+# 形:
+#   - id: IB-0001
+#     kind: 聞きたいこと           # 決めたこと | 聞きたいこと | 止まったこと
+#     summary: 1 件 1 行（60 字まで）
+#     refs: [JD-0001, "PR #1"]
+#     blocks: []                   # 聞きたいことで、答えが無いと進めない作業
+#     since: "YYYY-MM-DDTHH:MM:SS+09:00"
+#     status: 未読                 # 未読 | 回答済 | 反映済 | 取り下げ
+#     answer: null
+#     answered_by: null            # 答えた人の役割と場所（対話・PR のコメントの URL）
+items: []

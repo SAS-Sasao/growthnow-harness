@@ -1,0 +1,51 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 変更管理台帳   # 件名
+  renders_to:
+  - doc: DOC-P18
+    part: '1'
+items:
+- id: CR-001
+  raised_on: YYYY-MM-DD   # 起票日
+  requested_by: SH-01   # 依頼元（SH の ID か言葉）
+  title: ここに題名を書く
+  content: ''   # 依頼の内容
+  reason: ''   # 変える理由
+  kind: 追加   # 追加 / 変更 / 削除
+  priority: ''   # 高 / 中 / 低
+  baseline: ''   # 基準にした版（例: 要件定義書 1.0）。影響はこの版との差で調べる
+  impact:
+    requirements:
+    - FN-001
+    documents:
+    - DOC-R01
+    effort_days: 0   # 工数（人日。社内だけ。客先に渡す台帳の Excel には出さない）
+    schedule_effect: ''   # 有 / 無
+    schedule: ここに日程を書く
+    cost_effect: ''   # 有 / 無
+    cost_amount: ''   # 費用の額（円。数だけ）
+    cost: ここにコストの方針を書く   # 費用の内訳
+    quality: ''   # 品質への影響（試験のやり直し・移行への影響など）
+  decision: ''   # 手で書くのは 保留 だけ。承認と却下は、下の記録から道具が導く（前の形の記録は、手で書いた物をそのまま読む）
+  decided_by: ''   # 判断者（書かない。道具が導く）
+  decided_on: ''   # 判断日（書かない。道具が導く）
+  meeting: ''   # 会議体
+  approved_vendor_by: ''   # 受託側の責任者の承認（人）。approved_*・rejected_* は workflow だけが書く
+  approved_vendor_on: ''   # 受託側の承認日
+  approved_client_by: ''   # 発注元の責任者の承認（人）
+  approved_client_on: ''   # 発注元の承認日
+  contract: ''   # 範囲内 / 追加費用
+  contract_change: ''   # 要 / 不要（契約の条件〈納期・委託料・条項〉に影響するか）
+  contract_signed_on: ''   # 変更契約の締結日（要のとき）
+  target_version: ''   # 入れる版（spec/v3 の形だけ。空なら次の版）。これより前の版の凍結は、反映を待たない（1 行でも原本に入れれば、残りと確かめの記録も要る）。withdraws は入れる版に関わらず承認で効くので、間の版も今の文のまま使うなら withdraws を書かず、今の文から直す件を起こす（今の文をすぐやめるなら書き、次の凍結までに原本を前の文へ戻す）。Excel には出さない
+  fixed_version: ''   # 反映した版（承認した変更だけ。spec/v3 の形だけ。Excel には「設計の第 3 版」と出る）
+  approved_file: ''   # 承認した中身の指紋（中身のファイルと、台帳の件名・理由・版・日程・費用・品質・契約の扱い・影響する要件）
+  approved_commit: ''   # 承認した時点の commit。承認の後、影響する所はこの版の原本から出す
+  new_ids: ''   # 新しい機能の番号の並び（中身の「新規」の順。例 [FN-012]）。初めの承認のときに workflow が割り当てる
+  approved_vendor_login: ''   # 受託側の承認の workflow を起動した人の GitHub の名前
+  approved_client_login: ''   # 発注元の承認の workflow を起動した人の GitHub の名前
+  rejected_side: ''   # 却下した側（受託側 / 発注元）
+  rejected_by: ''   # 却下した人
+  rejected_on: ''   # 却下した日
+  rejected_login: ''   # 却下の workflow を起動した人の GitHub の名前
+  source: ''   # 起票の元（指摘表の指摘・問合せ）

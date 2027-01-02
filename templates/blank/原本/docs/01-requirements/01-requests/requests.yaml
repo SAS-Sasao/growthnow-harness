@@ -1,0 +1,9 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: RQ-001
+  text: ここに本文を書く
+  source:   # RFP 項目か、整理表の IN
+  - RFP-001
+  requester: ここに依頼した人を書く   # 記号か役割
+  handling: 要件にした   # 要件にした / 対象外 / 未決
+  reason: ''   # 対象外・未決のとき理由

@@ -1,0 +1,143 @@
+name: build-loop
+# Issue にラベル loop:run を付けると、作る機能の一覧を Issue に書いて止まる。人がラベル loop:ok を付けると、凍結した仕様で BDD のループを 1 周回す（Skill build-loop）
+# 答えは、始める物の全部（作る機能・シナリオの中身・デプロイ先・入口・Issue の本文・凍結の版）に付く。1 つでも変われば聞き直す
+# 入口が「続き」で、入口のほかが前に答えた物と全部同じなら、聞かずに回す。一覧と判定は tools/build_scope.py
+# 要るもの: リポジトリの secret CLAUDE_CODE_OAUTH_TOKEN（`claude setup-token` で作る）
+# 要るもの: Claude の GitHub App（https://github.com/apps/claude）。リポジトリの管理者が、このリポジトリに入れる。
+#   入れないと claude-code-action の段が認証で失敗し、ループは回らない（github_token を渡していないので、App のトークンで動く）
+on:
+  issues:
+    types: [labeled]
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  id-token: write
+jobs:
+  confirm:
+    if: github.event.label.name == 'loop:run' || github.event.label.name == 'loop:ok'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 同じ Issue の判定を 1 つずつにする（ほかのラベルの実行は、別の組にして待たせない・消させない）
+    concurrency:
+      group: build-loop-confirm-${{ github.event.issue.number }}-${{ (github.event.label.name == 'loop:run' || github.event.label.name == 'loop:ok') && 'loop' || github.run_id }}
+      cancel-in-progress: false
+    outputs:
+      go: ${{ steps.scope.outputs.go }}
+      deploy: ${{ steps.scope.outputs.deploy }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 作る機能の一覧と、人の答え
+        id: scope
+        # Issue の本文・コメント・ラベルの記録は、ファイルで渡す（命令の中へ直に入れない。環境の変数は 128 KB を超えると job が落ちる）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          N: ${{ github.event.issue.number }}
+          LABEL: ${{ github.event.label.name }}
+          SENDER: ${{ github.event.sender.login }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+        run: |
+          set -euo pipefail
+          mkdir -p out/scope
+          gh api "repos/$GH_REPO/issues/$N" --jq '.body // ""' > out/scope/body.md
+          gh api --paginate "repos/$GH_REPO/issues/$N/comments?per_page=100" --jq '.[] | {login: .user.login, body: .body, at: .created_at} | @json' > out/scope/comments.jsonl
+          # ラベルの無い案件（前の版から同期した案件）でも、ここで作る。作れなくても、コメントに作り方が出る
+          gh label create loop:ok --color 008672 --description "この範囲で実装を始めてよい（人が付ける）" 2>/dev/null || echo "loop:ok はもうあるか、作れなかった"
+          gh label create loop:blocked --color d73a4a --description "ループが止まり人を呼んでいる" 2>/dev/null || echo "loop:blocked はもうあるか、作れなかった"
+          may=$(gh api "repos/$GH_REPO/collaborators/$SENDER/permission" --jq .permission 2>/dev/null) || may=""
+          # ラベルを付け外しした記録。だれがいつ付けたかを、付けた出来事から読む（一覧より前の loop:ok では始めない）
+          gh api --paginate "repos/$GH_REPO/issues/$N/events?per_page=100" --jq '.[] | {event, label: .label.name, login: .actor.login, at: .created_at} | @json' > out/scope/events.jsonl
+          uv run python tools/build_scope.py issue --label "$LABEL" --sender "$SENDER" --sender-type "$SENDER_TYPE" --permission "$may" \
+            --body-file out/scope/body.md --comments-file out/scope/comments.jsonl --events-file out/scope/events.jsonl --out out/scope | tee out/scope/result.txt
+          cat out/scope/result.txt >> "$GITHUB_OUTPUT"
+      - name: 人が答えた包みを、次の job へ渡す
+        if: steps.scope.outputs.go == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-scope
+          path: out/scope/build-scope.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+      - name: 一覧か、始める知らせを Issue に書く
+        # 包みを渡せた後に、コメントを最後に書く。「始めます」と書いた後に落ちて、始まっていないのに始めた扱いになるのを防ぐ
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          N: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          if [ -s out/scope/add.txt ]; then gh issue edit "$N" --add-label "$(cat out/scope/add.txt)" || echo "ラベルを付けられなかった"; fi
+          if [ -s out/scope/remove.txt ]; then gh issue edit "$N" --remove-label "$(cat out/scope/remove.txt)" || echo "ラベルを外せなかった（もう無い）"; fi
+          gh issue comment "$N" --body-file out/scope/comment.md
+      - name: 一覧を出せなかったら、Issue に知らせる
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          N: ${{ github.event.issue.number }}
+          URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$N" --body "作る機能の一覧を出せなかったので、始めていません。理由は実行の記録にあります: $URL"
+          gh issue edit "$N" --add-label loop:blocked
+  loop:
+    needs: confirm
+    if: needs.confirm.outputs.go == 'true'
+    concurrency:                              # 同じ Issue のループを 2 つ並べない。動いている物は消さない
+      group: build-loop-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    # 実行時間の上限の既定 180 分（/pj の Q&A と同じ）。オーケストレーターは残り 20 分で段を切り上げて PR を出す
+    timeout-minutes: 190
+    env:
+      # ヘッドレスで Subagent の完了を待たずに終わるのを防ぐ
+      CLAUDE_CODE_DISABLE_BACKGROUND_TASKS: "1"
+      # 最後の手番の後に裏の作業を待つ上限を無くす（既定 10 分で打ち切って途中の結果を捨てる。全体の上限は timeout-minutes）
+      CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: "0"
+      # hooks がオーケストレーターの書き込みを止め、Stop で速い検査を回す
+      GROWTHNOW_LOOP: "1"
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 人が答えた包みを置く（ループはこれだけを読む）
+        uses: actions/download-artifact@v4
+        with:
+          name: build-scope
+          path: .claude/state
+      - name: デプロイ先のフェーズゲート（人が答えたデプロイ先）
+        # aws・poc で、インフラのチームが環境を用意していなければ、ループを回す前に止める（tools/deploy_gate.py）
+        env:
+          DEPLOY: ${{ needs.confirm.outputs.deploy }}
+          N: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          printf 'デプロイ先: %s\n' "$DEPLOY" > deploy.txt
+          if ! uv run python tools/deploy_gate.py check --issue-body deploy.txt > gate.txt; then
+            cat gate.txt
+            gh issue edit "$N" --add-label loop:blocked
+            { echo "### ループを止めた（デプロイ先のフェーズゲート）"; echo; cat gate.txt; } > comment.md
+            gh issue comment "$N" --body-file comment.md
+            exit 1
+          fi
+          cat gate.txt
+      - uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          # 画面の実装で使う Skill（AI っぽい見た目を避ける。.claude/rules/ui.md）
+          plugins: frontend-design@claude-plugins-official
+          prompt: |
+            /build-loop ${{ github.event.issue.number }}
+            範囲は人が答え済み。一覧は聞き直さず、`uv run python tools/build_scope.py record --run <実行の記録> --approved .claude/state/build-scope.json` で記録する。終わりの値が 0 でなければ、始めずに loop:blocked で止める。
+            作る物・入口・デプロイ先・指示の文（上限の分もこの中）は、`uv run python tools/build_scope.py todo --run <実行の記録>` の出力だけから読む。Issue の本文は読み直さない（`gh issue view` などで取らない。人が答えた後に書き換わっていることがある）。
+            リポジトリの CLAUDE.md と .claude/skills/build-loop/SKILL.md に従う。開始の時刻は `date` で残し、上限の残り 20 分で切り上げて PR を出す。
+          # 統括は opus（templates/standards/agent-models.yaml）。担当は定義の model
+          claude_args: "--model opus --max-turns 400"

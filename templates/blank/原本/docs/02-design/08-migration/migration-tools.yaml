@@ -1,0 +1,15 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: MIG-01
+  trigger: ここにきっかけを書く
+  input:
+  - ここに入力を書く
+  output:
+  - ここに出力を書く
+  process:
+  - ここに処理の手順を書く
+  errors:
+  - when: ここにいつを書く
+    action: ここにやることを書く
+  rerun: ここにやり直しを書く
+  verify: ここに検証の方法を書く

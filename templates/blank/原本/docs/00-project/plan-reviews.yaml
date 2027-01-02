@@ -1,0 +1,65 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 計画の見直し
+  renders_to:
+  - doc: DOC-P21
+    part: '1'
+  - doc: DOC-P21
+    part: '2'
+thresholds:   # 見直しの線。始めの値であり、広い出典は無い。案件ごとに変えてよい。緩める直しは、次の版の承認から効く
+  delay_business_days: 10   # 作業か里程標の 1 つの遅れ（営業日。この日数から）
+  progress_ratio: 0.8   # 今日までに終わるはずの作業の日数のうち、終わった割合（これを下回ったら）
+  progress_notice: 0.9   # 知らせる線。notice_weeks の週だけ続けて下回ったら
+  notice_weeks: 2   # 遅れの見直しを起こした後、この週を過ぎてまだ越えていれば、また知らせる
+reviews:
+- id: '2'   # 見直しの番号（行は複数行で書く。道具が値を書き換えるため）
+  version: 2   # 計画の版。変えない見直しは空
+  trigger: ここにきっかけを書く   # 契約（第 1 版だけ）/ フェーズの終わり / 変更 / 遅れ / 範囲か体制の変化 / リスクか課題 / 制度か方針
+  refs:   # きっかけの元の番号（フェーズ・リスク・決定など）
+  - PH-2
+  changes: []   # 任意。変更管理台帳の番号（追加開発・変更）
+  raised_on: '2027-05-31'
+  reason: ここに見直した理由を書く
+  result: 見直す   # 見直す / 変えない
+  asks:   # 発注元に決めてほしいこと。{費用の差} は、写しから出した額「16,729（千円）」に置き換わる
+  - ask: ここに決めることを書く
+    proposal: ここに開発側の案を書く
+    otherwise: ここに選ばないとを書く
+    due: '2027-06-11'
+  notes:   # 差の理由。part は 範囲 / 日程 / 費用 / 体制 / リスク / 成果物の一覧 / ほかの動き。理由の要る物の行は、道具が mark（物ごとの印）を付けて置く。変わらない物も、行を足せば「変わらない」と出る
+  - part: ここに節を書く
+    item: ここに対象を書く
+    mark: ここに物ごとの印を書く
+    why: ここに理由を書く
+  added:   # 足した作業の元。行は道具が置く。from だけを、1 件も空けずに書く
+  - uid: ここに作業かフェーズの印を書く   # 足した作業の行の uid（道具が書く）
+    name: ここに作業かフェーズの名前を書く
+    phase: ここに足した先のフェーズを書く   # 足した先のフェーズ（道具が書く）
+    from:   # 前の作業の残りなら、その行の uid ["w-3fa9c1d2"]。元の作業が一覧に無ければ、フェーズの番号 [PH-3]。残りでなければ 新しい作業
+    - w-3fa9c1d2
+  alternatives:   # 選ばなかった案。cost_diff は円
+  - plan: ここに案を書く
+    cost_diff: 0
+    cost_note: ここに費用の補足を書く
+    go_live: '2028-01-11'
+    why_not: ここに選ばなかった理由を書く
+  meeting: ここに承認する会議体を書く   # 発注元が承認する会議体
+  approved_vendor_by: ''   # ここから下の承認の欄は approve・sign が書く
+  approved_vendor_on: ''
+  approved_client_by: ''
+  approved_client_on: ''
+  contract_change: ''   # 要 / 不要。承認の前に人が書く
+  contract_signed_on: ''
+  based_on: ''   # 比べる元になった日
+  copy_sha: ''   # 承認した写しの指紋（始めの承認で取る）
+  added_sha: ''   # 承認した「足した作業の元」の指紋（始めの承認で取る）
+  withdrawn_by: ''   # 取り下げの記録は withdraw が書く
+  withdrawn_on: ''
+  withdrawn_reason: ''
+  crossed: []   # 遅れの見直しを起こしたときに、線を越えていた項目。道具が書く
+  seen: {}   # 起こしたときの画面・機能などの数
+  work: {}   # 起こしたときの工数の合計の指紋。道具が書く（数のままは書かない）
+dropped: []   # 任意。承認した変更で減らした作業と手順。承認したかは変更管理の側の決まりで見る（判断の欄に手で書いただけの物・ほかの変更でやめた物は使えない）。drop が {version, works: [印], by, on, change} の行を書く
+moved_phases: []   # 任意。無くなったフェーズの行き先。propose が空の行を置き、人が to を書く {version, uid, name, to, why}
+moved_milestones: []   # 任意。無くなった区切りの行き先と理由。同じく {version, uid, name, to, why}
+renamed_steps: []   # 任意。無くなった手順の今の名前。同じく {version, step, works: [印], to, change}

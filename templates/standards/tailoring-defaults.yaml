@@ -1,0 +1,46 @@
+# テーラリングの初期値の表。tools/tailor.py が読む（docs/00-project/tailoring.yaml を作るときと、行の無い文書の値）。
+# 行を足すだけで増やせる。上から順に当て、後の行が勝つ。どの行にも当たらない文書は base の値（目録で社内向けの文書の顧客提示は内部管理）。
+#
+# - docs / activities: 対象の文書の ID / 文書でない作業の名前（activities の一覧にあるもの）
+# - when: この条件のときだけ当てる（data_migration: 有 / 無、kind: [スクラッチ, マイグレ, 混在, 未定]）。書かなければいつも
+# - wait: true は、新しい版で目録に増えた成果物。案件が作ると決める（tailor.py set DOC-… 作成=作成する）まで作らず、ほかの文書の表と図にも載せない。
+#   決めていないことは、情報（N6.新しい）で知らせるだけにする。版を上げただけの案件の検査を落とさないため、足した成果物には必ず付ける
+# - create: 作成する / 作成しない / ほかで代える。only: その文書で作る節（目録の章の sections）。pages: 出す / 出さない
+base: {create: 作成する, show: 顧客提示}
+activities: [データの照合, 移行リハーサル]   # 文書を持たない移行の作業（WBS の行）
+# 作業に当たる WBS の行。key: from-catalog が起こす行の key（工程 mig:）。covers: この作業の行とみなす key の形（* は任意の並び）。
+# 案件で行を足すときは、テーラリングの作業の行に rows: [key] を書く
+activity_rows:
+  データの照合: {key: reconcile, covers: ["mig:reconcile"]}
+  移行リハーサル: {key: rehearsal, covers: ["mig:rehearsal", "mig:R[0-9]*"]}
+# 目録にまだ無い移行の文書（WBS には名前だけの行と仮の key で起こす。目録に入ったら from-catalog が key を直して引き継ぐ。DOC-P06 は目録に
+# 入ったので、仮の key の行を引き継ぐためだけに残す）
+planned:
+  DOC-P06: {name: 移行手順書, stage: 要件定義, wbs_phase: 移行, wbs_key: P06, wbs_team: [要件, インフラ]}
+rules:
+  - {docs: [DOC-P06], create: 作成する}                     # 移行手順書は、種別にもデータ移行の有無にも関わらず作る
+  - {docs: [DOC-P21], create: 作成しない, wait: true, reason: 作るかをまだ決めていない}   # 計画の見直し（tools/plan_review.py）
+  - {docs: [DOC-B10], create: 作成しない, wait: true, reason: 作るかをまだ決めていない}   # プログラム一覧（tools/program_book.py。分け方 program-map.yaml を書いた案件が作ると決める）
+  - {docs: [DOC-T06, DOC-T07], create: 作成しない, wait: true, reason: 作るかをまだ決めていない}   # テストの成績書（tools/evidence_book.py）
+  - {docs: [DOC-P04], pages: 出さない}                      # 提案書は提出の前に外に見せない
+  - {when: {data_migration: 無}, docs: [DOC-D04, DOC-D10, DOC-D27, DOC-P07], create: 作成しない, reason: データ移行が無い}
+  - {when: {data_migration: 無}, activities: [データの照合, 移行リハーサル], create: 作成しない, reason: データ移行が無い}
+  # parts: only で節を絞ったときに替える章の名前と冒頭の文（章の番号ごと）
+  - when: {data_migration: 無}
+    docs: [DOC-P03]
+    only: [cutover, fallback]
+    reason: データ移行が無いので切り替えと切り戻しの節だけ
+    parts:
+      "3":
+        name: 切り替え・切り戻し
+        lead: "切り替えの当日のタイムラインと判断の時刻、うまく行かないときに戻す条件と手順を示す。図で時刻の順と判断の時刻をつかみ、表で段ごとの担当と基準を確かめる。"
+  # ── マイグレ（/mig-team）──  R05・R06・R14・R15・R16・P17・D05・T05 はマイグレのまとまりがあるとき。D06・T11 はデータ移行か、マイグレのまとまりがあるとき
+  - {docs: [DOC-R16], create: 作成しない, reason: 製品への置き換えのまとまりのときだけ作る}   # 方式（scopes の method: replace）を確定したら tailor.py set で作成するにする
+  - {when: {kind: [スクラッチ]}, docs: [DOC-R05, DOC-R06, DOC-R14, DOC-R15, DOC-R16, DOC-P17, DOC-D05, DOC-T05], create: 作成しない, reason: マイグレのまとまりが無い}
+  - {when: {data_migration: 無, kind: [スクラッチ]}, docs: [DOC-D06, DOC-T11], create: 作成しない, reason: データ移行もマイグレのまとまりも無い}
+# 現行仕様書の根拠の行の範囲の目安（tools/legacy.py の LG3.広い。当たった根拠は、復元していない率の覆った行にも数えない）。
+# 1 つの行（業務ルール 1 つ）の根拠を全部合わせて max_lines 行を超えるか、同じ資産の根拠を合わせて min_lines 行を超えて
+# 資産の max_percent % を超えると広い
+legacy_evidence: {max_percent: 50, max_lines: 40, min_lines: 10}
+# 現行仕様書（DOC-R05）の Excel を業務ごとのファイルに分ける目安（業務ルールの行がこれを超えたら。tools/mig_books.py）
+legacy_spec_split: {max_rules: 200}

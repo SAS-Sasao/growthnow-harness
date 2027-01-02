@@ -1,0 +1,35 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 操作マニュアル
+  renders_to:
+  - doc: DOC-O03
+    part: '1'
+  - doc: DOC-O03
+    part: '2'
+  - doc: DOC-O03
+    part: '3'
+intro:   # この本の使い方。項目は足してよい
+- what: ここに項目を書く
+  text: ここに内容を書く
+items:
+- id: UM-01
+  name: ここにしたいことを書く   # 利用者がしたいこと
+  who:
+  - ここに行う人を書く
+  process:   # 業務フロー
+  - BP-01
+  screens:
+  - SC-01
+  steps:
+  - do: ここに操作を書く
+    expect: ここに画面の動きを書く
+    screen: SC-01
+    note: ''
+faq:
+- question: ここに質問を書く
+  answer: ここに回答を書く
+  screens:
+  - SC-01
+not_covered:   # 載せない画面と理由。画面一覧の画面は、items・faq・ここのどれかに出す（OM8）
+- screen: SC-01
+  why: ここに理由を書く

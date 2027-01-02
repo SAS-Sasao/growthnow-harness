@@ -1,0 +1,235 @@
+{
+  "_doc": "担当（Subagent の name = hooks の agent_type）ごとに書いてよいパス。fnmatch の形（* は / をまたぐ）。守りの hooks の H3・H12。作り方の定義（build-definition.yaml）のある案件では、implementer・test-writer・env-engineer の場所は定義の分類が決め、この表は同梱の部品の中にだけ使う（tools/stacks/guards.py）。docs/00-project/ は決定の記録と実行の記録（harness-design §6）",
+  "generated": [
+    "db/schema.sql",
+    "db/migrations/*"
+  ],
+  "protected": {
+    "paths": [
+      "specs/*",
+      "tests/golden/*"
+    ],
+    "agents": [
+      "env-engineer",
+      "evidence-reporter",
+      "implementer",
+      "poc-builder",
+      "release-engineer",
+      "review-quality",
+      "review-security",
+      "review-spec"
+    ]
+  },
+  "test_config": {
+    "implementer": ["conftest.py", "pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml",
+                    "vitest.config.*", "vitest.workspace.*", "jest.config.*"],
+    "test-writer": ["pytest.ini", ".pytest.ini", "pytest.toml", ".pytest.toml", "tox.ini", "setup.cfg", "pyproject.toml",
+                    "vitest.config.*", "vitest.workspace.*", "jest.config.*"]
+  },
+  "dependencies": {
+    "paths": [
+      "pyproject.toml",
+      "uv.lock",
+      "package.json",
+      "package-lock.json",
+      ".npmrc",
+      "*/pyproject.toml",
+      "*/uv.lock",
+      "*/package.json",
+      "*/package-lock.json",
+      "*/.npmrc"
+    ],
+    "agents": [
+      "implementer",
+      "test-writer",
+      "loop-main"
+    ],
+    "hint": "足したいライブラリの名前・版の案・理由を返し、env-engineer に頼む（呼ぶのはオーケストレーター）"
+  },
+  "loop_main": [
+    ".claude/state/*",
+    "docs/00-project/runs/*"
+  ],
+  "lead": [
+    "docs/00-project/runs/*",
+    "docs/00-project/lead/*",
+    "docs/00-project/decisions.yaml",
+    "docs/00-project/harness-feedback.yaml",
+    "docs/01-requirements/shared/inquiries.yaml",
+    ".claude/state/lead/*",
+    ".claude/state/tmp/*"
+  ],
+  "agents": {
+    "req-elicitor": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "stakeholder-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "scope-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "biz-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "fr-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "nfr-analyst": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "pm-planner": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "risk-manager": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "estimator": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "infra-planner": [
+      "docs/01-requirements/04-plan/infra-policy.yaml",
+      "docs/02-design/07-infra/*",
+      "docs/01-requirements/shared/candidates/*",
+      "docs/00-project/decisions.yaml"
+    ],
+    "test-planner": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "migration-planner": [
+      "docs/01-requirements/*",
+      "docs/00-project/*"
+    ],
+    "migration-mapper": [
+      "docs/01-requirements/00-input/legacy-assets.yaml",
+      "docs/01-requirements/03-system/traceability.yaml",
+      "docs/01-requirements/03-system/fit-gap.yaml",
+      "docs/02-design/08-migration/incompatibilities.yaml",
+      "docs/02-design/08-migration/conversion.yaml",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "system-architect": [
+      "docs/01-requirements/*",
+      "docs/02-design/*",
+      "docs/00-project/*"
+    ],
+    "data-architect": [
+      "docs/02-design/*",
+      "specs/design/*/entities/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*",
+      "docs/01-requirements/03-system/data-model.yaml"
+    ],
+    "function-designer": [
+      "docs/02-design/*",
+      "specs/design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "ux-designer": [
+      "docs/02-design/*",
+      "specs/design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "interface-designer": [
+      "docs/02-design/*",
+      "specs/design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "legacy-analyst": [
+      "docs/01-requirements/00-input/legacy-assets.yaml",
+      "docs/01-requirements/00-input/legacy-spec.yaml",
+      "docs/01-requirements/04-plan/compare-policy.yaml",
+      "docs/00-project/legacy-changes.yaml",
+      "docs/00-project/migration-results.yaml",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "module-designer": [
+      "docs/02-design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "spec-writer": [
+      "specs/features/*",
+      "specs/design/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "test-designer": [
+      "specs/unit/*",
+      "docs/02-design/06-tests/*",
+      "docs/00-project/*",
+      "docs/01-requirements/shared/candidates/*"
+    ],
+    "test-writer": [
+      "tests/*",
+      "src/web/*.test.[jt]s",
+      "src/web/*.test.[jt]sx",
+      "src/web/*.test.[cm][jt]s",
+      "src/web/*.spec.[jt]s",
+      "src/web/*.spec.[jt]sx",
+      "src/web/*.spec.[cm][jt]s",
+      "src/web/__tests__/*",
+      "src/web/*/__tests__/*",
+      "src/web/*.snap"
+    ],
+    "implementer": [
+      "src/*",
+      "tests/unit/internal/*"
+    ],
+    "release-engineer": [
+      ".github/workflows/*",
+      "deploy/*"
+    ],
+    "spec-challenger": [],
+    "req-reviewer": [],
+    "design-reviewer": [],
+    "review-spec": [],
+    "review-security": [],
+    "review-quality": [],
+    "evidence-reporter": [],
+    "env-engineer": [
+      "Dockerfile",
+      "docker/*",
+      ".dockerignore",
+      "compose.yaml",
+      ".devcontainer/*",
+      "pyproject.toml",
+      "uv.lock",
+      "package.json",
+      "package-lock.json",
+      "src/package.json",
+      "src/package-lock.json",
+      "src/*/package.json",
+      "src/*/package-lock.json",
+      ".npmrc",
+      "src/.npmrc",
+      "src/*/.npmrc",
+      "src/*/vitest.config.*",
+      "src/*/vitest.workspace.*",
+      "src/*/jest.config.*"
+    ],
+    "poc-builder": [
+      "poc/*"
+    ],
+    "doc-visualizer": [
+      "docs/documents.yaml",
+      "docs/templates/*",
+      "docs/01-requirements/shared/candidates/*",
+      "deliverables/*",
+      "docs/00-project/runs/*"
+    ]
+  }
+}

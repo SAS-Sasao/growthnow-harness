@@ -1,0 +1,42 @@
+# 案件の定義。AI と検査のスクリプトがここを読む
+project:
+  name: "{{PROJECT_NAME}}"
+  customer: "{{CUSTOMER}}"       # 記号か役割でもよい（公開のリポジトリでは実名を書かない）
+  domain: ""                     # 例: 販売管理（受注・出荷・在庫・請求）
+  project_type: "{{PROJECT_TYPE}}" # standard（スクラッチ） / migration（マイグレ・混在）
+  # 混在（スクラッチとマイグレが混ざる）のとき、まとまりごとの種別を書く。混在でなければ空
+  #   - {area: 受注, type: マイグレ, method: "", data_migration: 有, basis: [RFP-003]}
+  #   type: スクラッチ / マイグレ。method（マイグレの段 0 の後に人が確定）: rehost / rewrite / rebuild / replace / platform
+  scopes: []
+  data_migration: 有            # 有 / 無（既定は有。無にするのは人だけで、理由を決定の記録 DC に残す）
+  # timezone: Asia/Tokyo         # テストの成績書に出す時刻の時間帯。書かなければ日本時間（記録は時差つきで残る）
+  # 機能要件（誰が・いつ・何のためにと守る原則）の形にする業務の名前。例: [受注]。空なら、基本設計書も検査も今までどおり
+  # （決まりは .claude/rules/spec-anchor.md。1 つの業務から始め、原則を人が選んでから広げる）
+  anchor_businesses: []
+  business: main                 # specs/{features,design,unit}/{業務}/ の業務の名前
+  repo: "example/defined-app"
+  infra_repo: "{{INFRA_REPO}}"   # 空ならインフラのリポジトリはまだ無い
+# 検査の強さ
+checks:
+  glossary: warn               # 用語の検査を止めるか警告か
+  flow_line_overlap: error     # 業務フローのスライドで、出る所も入る所も違う線の重なりを止める（error）か警告（warn）か
+  ambiguous_words: [適切に, 柔軟に, 迅速に, 快適に, 必要に応じて, 随時, 容易に, リアルタイム, 別途, など, 等]
+# 実行の既定（/pj の Q&A の既定。答えは docs/00-project/runs/ に残る）
+run:
+  limit_minutes: 180
+  deploy: local                # 実装チームのデプロイのモードの既定（local = ローカルで実施まで / poc = Vercel + Neon / aws = AWS）
+                               # local の間は、AI が外へ公開・反映するコマンドを守りが止める（変えるのは人。PR で）
+# 案件の入力の文書（RFP など）。根拠の表し方（「RFP §1.3」）と、成果物の関連の図の「入力」の列に使う
+# label: 根拠に出す短い名前。name: 文書の正式な名前（各文書の「この文書について」に出す）。file: 原本の source.file と同じパス
+# feeds: この入力を受ける成果物（[{to: DOC-X03, what: 何を受けるか}]）
+inputs: []
+#  - {id: RFP, label: RFP, name: 提案依頼書の題, file: samples/rfp/rfp.md, feeds: [{to: DOC-X03, what: RFP の項目を写して行き先を決める}]}
+# 知見の索引（方法の洗い出しの最初に tools/knowledge.py が引く。1 件 1 行の JSON Lines。形は tools/knowledge.py の頭）
+# 既定は空。案件ごとに、使ってよい蓄え（社内の記事の索引・公開の索引など）を足す。index は索引のファイル・URL・リポジトリの写しのフォルダ
+# （その下の docs/knowledge/index.jsonl を読む。相対のパスはこのファイルの置き場から）。環境変数 HARNESS_KNOWLEDGE_SOURCES が先に立つ。源は読むだけ
+knowledge:
+  sources: []
+#  - name: 実務の記事の蓄え（同じ環境に読むだけで付けたリポジトリ）
+#    index: ../REPO
+#  - name: 実務の記事の蓄え（公開の索引）
+#    index: https://raw.githubusercontent.com/OWNER/REPO/main/docs/knowledge/index.jsonl

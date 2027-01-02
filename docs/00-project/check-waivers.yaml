@@ -1,0 +1,12 @@
+# 残す理由。中の警告をフェーズゲート（--release req / spec）で直さずに通すときだけ書く（tools/check_levels.py）。
+# 高の警告は直す。低の警告は書かなくても止まらない。どの番号が高・中・低かは templates/standards/check-levels.yaml。
+# 承認するのは人（approved_by に AI の名前を書かない・AI が埋めない）。期限が切れた行と形の誤った行はエラー。
+# 中の警告は、フェーズゲートの記録（gate-log.yaml）に 2 回残るか、直した後に再び出ると高に格上げし、ここに書いても通らない。
+# 形:
+#   - code: D2                                  # 検査の番号（spec_check の出力の「検査」）
+#     where: docs/02-design/04-data/crud.yaml   # 出力の「場所」（行番号は書かなくてよい）
+#     about: 税区分                              # 任意。同じ番号・場所の警告のうち、中身にこの文字を含むものだけ
+#     reason: 移行と初期データで入れるので、画面からは作らない
+#     approved_by: 業務の担当                     # 承認した人の役割
+#     until: "YYYY-MM-DD"                       # この日まで有効
+waivers: []

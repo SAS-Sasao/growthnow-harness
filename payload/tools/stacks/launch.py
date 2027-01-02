@@ -131,7 +131,6 @@ def run(root: pathlib.Path, part: dict, entry: str, args=(), *, seconds: float, 
                     why, code = f"{what} の出力が多すぎる（上限 {OUTPUT} バイト）", None
         finally:
             _kill(p)
-        tell()
         texts = [_read(f) for f in (out, err)]
     if code:
         why = f"{what} が {code} で終わった"

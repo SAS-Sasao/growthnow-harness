@@ -2,6 +2,8 @@
 
 手順と写しは、原本の手順に書いた写しの番号（shot: IT-01_P01_S02）でつなぐ。画面の番号だけから写しを選ばない。
 使ってよい写しは、テストのエビデンスの判定が OK の回の物だけ。指していない手順・使えない写し・古い写しは知らせる。
+文書に使う写しと印の控えは、`manual_shots.py keep` で原本の置き場（docs/03-operations/manual-shots/）へ写し、文書はそこから作る。
+印は、撮った時に控えた部品の名前が、手順の文の「」の名前と合う時だけ付ける（tests/tools/test_manual_pictures_guard.py）。
 """
 import datetime as dt
 import json
@@ -76,6 +78,21 @@ class Loc:
         return None if self.box is None else dict(zip(("x", "y", "width", "height"), self.box))
 
 
+class Part(Loc):
+    """部品の名前と種類を返せる、画面の部品の代わり。"""
+    def __init__(self, box, name="", kind="press", hidden=False):
+        super().__init__(box)
+        self.part = {"name": name, "kind": kind, "hidden": hidden}
+
+    def evaluate(self, script: str):
+        return dict(self.part)
+
+
+def keep(root: pathlib.Path) -> list[str]:
+    import manual_shots as MS
+    return MS.keep(root)
+
+
 def records(d: pathlib.Path) -> list[dict]:
     return [json.loads(x) for x in (d / "results.jsonl").read_text(encoding="utf-8").splitlines()]
 
@@ -87,7 +104,7 @@ def capture(root: pathlib.Path, name: str = "run1", result: str = "OK", page: Pa
     rec = EC.Recorder(root, d, RUN, runner=lambda args: "")
     with rec.step("IT-01", "P1", 1, page=page, log=False, screen="SC-21"):
         pass
-    with rec.step("IT-01", "P1", 2, page=page, log=False, screen=screen, mark=mark if mark is not None else {"登録": Loc((100, 700, 120, 40))}, **kw):
+    with rec.step("IT-01", "P1", 2, page=page, log=False, screen=screen, mark=mark if mark is not None else {"登録": Part((100, 700, 120, 40), "登録")}, **kw):
         page.calls.append(("body",))
     rec.expect("IT-01", "P1", 1, actual="登録の画面が開いた", result=result, page=page)
     return d
@@ -101,11 +118,12 @@ def manual(root: pathlib.Path, *steps) -> dict:
     return data
 
 
-GOOD = ({"screen": "SC-21", "shot": "IT-01_P01_S01"}, {"screen": "SC-06", "shot": "IT-01_P01_S02"})
+GOOD = ({"screen": "SC-21", "shot": "IT-01_P01_S01"}, {"screen": "SC-06", "shot": "IT-01_P01_S02", "do": "「登録」を押します"})
 
 
 def found(root: pathlib.Path) -> list[tuple[str, str, str]]:
     import manual_shots as MS
+    keep(root)
     return [(lv, code, msg) for lv, code, _, msg in MS.check(root)]
 
 
@@ -197,9 +215,12 @@ def test_手順が指した写しだけを使う_印のある記録は操作の�
     root = project(tmp_path)
     d = capture(root)
     data = manual(root, *GOOD)
+    keep(root)
     got = MS.pictures(root, data["items"])
-    assert got["UM-01", 1] == {"image": d / "IT-01_P01_S01.png", "marks": []}
-    assert got["UM-01", 2] == {"image": d / "IT-01_P01_S02_before.png", "marks": [[100, 700, 120, 40]]}
+    assert got["UM-01", 1] == {"image": root / MS.STORE / "IT-01_P01_S01.png", "marks": []}
+    assert got["UM-01", 2] == {"image": root / MS.STORE / "IT-01_P01_S02.png", "marks": [[100, 700, 120, 40]]}
+    assert got["UM-01", 1]["image"].read_bytes() == (d / "IT-01_P01_S01.png").read_bytes()
+    assert got["UM-01", 2]["image"].read_bytes() == (d / "IT-01_P01_S02_before.png").read_bytes()
     assert found(root) == []
 
 
@@ -208,6 +229,7 @@ def test_写しの番号を書いていない手順は_画面が合っても載�
     root = project(tmp_path)
     capture(root)
     data = manual(root, GOOD[0], {"screen": "SC-06"})
+    keep(root)
     assert ("UM-01", 2) not in MS.pictures(root, data["items"])
     (lv, code, msg), = found(root)
     assert (lv, code) == ("warn", "OM9") and "UM-01" in msg and "手順 2" in msg and "1 件" in msg
@@ -217,6 +239,7 @@ def test_撮った記録が無い写しと_合格していない回の写しは�
     import manual_shots as MS
     root = project(tmp_path)
     data = manual(root, {"screen": "SC-06", "shot": "IT-01_P01_E1"})
+    keep(root)
     capture(root, result="NG")
     assert MS.pictures(root, data["items"]) == {}
     (lv, code, msg), = found(root)
@@ -234,6 +257,7 @@ def test_新しい回が落ちていたら_前の回の写しを使わない(tmp
     rec = EC.Recorder(root, later, {**RUN, "started": "2028-02-15T10:01:00+09:00"}, runner=lambda a: "")
     rec.expect("IT-01", "P1", 1, actual="開かない", result="NG")
     data = manual(root, GOOD[1])
+    keep(root)
     assert MS.pictures(root, data["items"]) == {}
     assert [c for _, c, _ in found(root)] == ["OM10"]
 
@@ -243,6 +267,7 @@ def test_仕様の手順が変わった後の写しは古いと知らせ_載せ�
     root = project(tmp_path)
     capture(root)
     data = manual(root, GOOD[1])
+    keep(root)
     spec = yaml.safe_load((root / SPEC).read_text(encoding="utf-8"))
     spec["items"][0]["patterns"][0]["steps"][1] = "確定を押す"
     put(root, SPEC, spec)
@@ -256,6 +281,7 @@ def test_画面の定義が変わった後の写しは古いと知らせ_載せ�
     root = project(tmp_path)
     capture(root)
     data = manual(root, GOOD[1])
+    keep(root)
     detail(root, fields=[{"name": "医療機関コード"}, {"name": "担当営業所"}])
     assert MS.pictures(root, data["items"]) == {}
     (lv, code, msg), = found(root)
@@ -273,6 +299,7 @@ def test_手順と写しの食い違いは誤りにする(tmp_path, step, word):
     root = project(tmp_path)
     capture(root)
     data = manual(root, step)
+    keep(root)
     assert MS.pictures(root, data["items"]) == {}
     (lv, code, msg), = found(root)
     assert (lv, code) == ("error", "OM11") and word in msg
@@ -283,6 +310,7 @@ def test_画面の番号が手順か写しに無ければ_載せずに知らせ�
     root = project(tmp_path)
     capture(root)
     data = manual(root, {"shot": "IT-01_P01_S02"})
+    keep(root)
     assert MS.pictures(root, data["items"]) == {}
     assert [(lv, c) for lv, c, _ in found(root)] == [("warn", "OM10")]
     rec = EC.Recorder(root, root / "out/evidence/run3", {**RUN, "started": "2028-02-15T10:02:00+09:00"}, runner=lambda a: "")
@@ -299,8 +327,9 @@ def test_画面の番号が手順か写しに無ければ_載せずに知らせ�
 def test_同じ写しを2つの手順が指すときは_印を手順ごとに選ぶ(tmp_path):
     import manual_shots as MS
     root = project(tmp_path)
-    capture(root, mark={"欄": Loc((1, 2, 3, 4)), "登録": Loc((5, 6, 7, 8))})
-    data = manual(root, {**GOOD[1], "mark": "欄"}, {**GOOD[1], "mark": "登録"})
+    capture(root, mark={"欄": Part((1, 2, 3, 4), "欄", "type"), "登録": Part((5, 6, 7, 8), "登録")})
+    data = manual(root, {**GOOD[1], "do": "「欄」に入力します", "mark": "欄"}, {**GOOD[1], "mark": "登録"})
+    keep(root)
     got = MS.pictures(root, data["items"])
     assert [got["UM-01", n]["marks"] for n in (1, 2)] == [[[1, 2, 3, 4]], [[5, 6, 7, 8]]] and found(root) == []
     data = manual(root, GOOD[1], {**GOOD[1], "mark": "登録"})
@@ -325,7 +354,7 @@ def test_写しも撮った記録も使わない案件には何も言わない(t
 def test_運用保守の検査から_写しの検査も回る(tmp_path):
     root = project(tmp_path)
     capture(root)
-    manual(root, {"screen": "SC-06"})
+    manual(root, GOOD[0], {"screen": "SC-06"})
     assert "OM9" in [c for _, c, _, _ in OP.check(root)]
 
 
@@ -371,6 +400,7 @@ def test_試験用の字が写った写しを説明書が指すと知らせる(t
     root = project(tmp_path)
     capture(root, page=WordsPage(BAD))
     data = manual(root, GOOD[1])
+    keep(root)
     assert ("UM-01", 1) in MS.pictures(root, data["items"]), "知らせるだけで、写しは載せる"
     (lv, code, msg), = found(root)
     assert (lv, code) == ("warn", "OM12") and "架空" in msg and "説明書向けのデータ" in msg
@@ -382,7 +412,7 @@ def shoot(root: pathlib.Path, name: str = "1", started: str = "2028-02-16T10:00:
     d = root / "out/manual-shots" / name
     rec = EC.Recorder(root, d, {**RUN, "started": started}, runner=lambda args: "")
     try:
-        with rec.step("UM-01", "P1", 1, page=page or Page(), log=False, screen="SC-06", mark={"登録": Loc((100, 700, 120, 40))}):
+        with rec.step("UM-01", "P1", 1, page=page or Page(), log=False, screen="SC-06", mark={"登録": Part((100, 700, 120, 40), "登録")}):
             if fail:
                 raise AssertionError("画面が開かない")
     except AssertionError:
@@ -390,7 +420,7 @@ def shoot(root: pathlib.Path, name: str = "1", started: str = "2028-02-16T10:00:
     return d
 
 
-OWN = {"screen": "SC-06", "shot": "UM-01_P01_S01"}
+OWN = {"screen": "SC-06", "shot": "UM-01_P01_S01", "do": "「登録」を押します"}
 
 
 def test_説明書向けに撮った写しは_説明書の番号で指して載せる_テストの成績には混ぜない(tmp_path):
@@ -398,8 +428,10 @@ def test_説明書向けに撮った写しは_説明書の番号で指して載�
     root = project(tmp_path)
     d = shoot(root)
     data = manual(root, OWN)
+    keep(root)
     got = MS.pictures(root, data["items"])
-    assert got["UM-01", 1] == {"image": d / "UM-01_P01_S01_before.png", "marks": [[100, 700, 120, 40]]}
+    assert got["UM-01", 1] == {"image": root / MS.STORE / "UM-01_P01_S01.png", "marks": [[100, 700, 120, 40]]}
+    assert got["UM-01", 1]["image"].read_bytes() == (d / "UM-01_P01_S01_before.png").read_bytes()
     assert found(root) == [] and EB.load_runs(root / EB.EVIDENCE) == []
 
 
@@ -409,6 +441,7 @@ def test_説明書向けの撮影が新しい回で落ちたら_前の写しを�
     shoot(root)
     shoot(root, "2", "2028-02-16T11:00:00+09:00", fail=True)
     data = manual(root, OWN)
+    keep(root)
     assert MS.pictures(root, data["items"]) == {}
     (lv, code, msg), = found(root)
     assert (lv, code) == ("warn", "OM10") and "UM-01_P01_S01" in msg
@@ -420,8 +453,10 @@ def test_説明書向けの写しも_画面の定義の違いと差し替えと�
     d = shoot(root)
     data = manual(root, OWN)
     png(d / "UM-01_P01_S01_before.png", (1, 2, 3))
+    keep(root)
     assert MS.pictures(root, data["items"]) == {} and [c for _, c, _ in found(root)] == ["OM10"]
     shoot(root, "2", "2028-02-16T11:00:00+09:00")
+    keep(root)
     assert MS.pictures(root, data["items"]) != {}
     detail(root, fields=[])
     assert MS.pictures(root, data["items"]) == {} and "画面の定義が変わった" in found(root)[0][2]
@@ -466,6 +501,7 @@ NUMBERS = "❶❷❸❹❺❻❼❽❾❿⓫⓬⓭⓮⓯⓰⓱⓲⓳⓴"
 def deck(root: pathlib.Path):
     rs = pytest.importorskip("render_slides")
     from pptx import Presentation
+    keep(root)
     res = rs.render(root, root / "out/slides", ROOT / "templates/slides/o03.yaml", rs.build_template(root / "t.pptx"))
     prs = Presentation(res["path"])
     mine = [s for s in prs.slides if any(sh.has_text_frame and sh.text_frame.text.startswith("医療機関を登録する") for sh in s.shapes)]
@@ -502,8 +538,8 @@ def inside(rs, prs, slide):
 
 def test_手順は番号つきの文で書き_右に写しと印を載せ_番号がそろう(tmp_path):
     root = project(tmp_path)
-    d = capture(root, mark={"欄": Loc((100, 100, 300, 40)), "登録": Loc((100, 700, 120, 40))})
-    manual(root, GOOD[0], {**GOOD[1], "mark": "欄", "note": "必須の欄があります"}, {**GOOD[1], "mark": "登録"}, {"screen": "SC-06"},
+    d = capture(root, mark={"欄": Part((100, 100, 300, 40), "欄", "type"), "登録": Part((100, 700, 120, 40), "登録")})
+    manual(root, GOOD[0], {**GOOD[1], "do": "「欄」に入力します", "mark": "欄", "note": "必須の欄があります"}, {**GOOD[1], "mark": "登録"}, {"screen": "SC-06"},
            {"do": "申請書を保管します", "expect": "—"})
     rs, res, prs, mine = deck(root)
     assert [len(pictures_of(s)) for s in mine] == [1, 1, 0], "同じ画面の写しの無い手順は前の頁に続け、画面の無い手順は文だけの頁"
@@ -528,8 +564,8 @@ def test_手順は番号つきの文で書き_右に写しと印を載せ_番号
 
 def test_1つの画面に操作が10個あるときは_同じ画面をもう一度出して番号を続ける(tmp_path):
     root = project(tmp_path)
-    capture(root, mark={str(i): Loc((40 + i * 100, 300, 60, 30)) for i in range(10)})
-    data = manual(root, *[{**GOOD[1], "mark": str(i)} for i in range(10)])
+    capture(root, mark={str(i): Part((40 + i * 100, 300, 60, 30), f"項目{i}") for i in range(10)})
+    data = manual(root, *[{**GOOD[1], "do": f"「項目{i}」を押します", "mark": str(i)} for i in range(10)])
     data["items"][0]["name"] = "医療機関を登録する（支払の条件と請求の宛先もあわせて決める場合の手順）"
     put(root, MANUAL, data)
     rs, res, prs, mine = deck(root)

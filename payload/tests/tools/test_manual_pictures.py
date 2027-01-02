@@ -397,3 +397,10 @@ def test_画面の名前は_要件の想定の画面でなく画面一覧の名�
     manual(root, {"screen": "SC-06"})
     _, _, _, mine = deck(root)
     assert "医療機関マスタ登録" in texts(mine[0])
+
+
+def test_HTML_の画面の名前も_画面一覧の名前を出す():
+    import render
+    got = render.build_names({"docs/01-requirements/03-system/functional-requirements.yaml": {"screens": [{"id": "SC-06", "name": "医療機関マスタ"}]},
+                              SCREENS: {"items": [{"id": "SC-06", "name": "医療機関マスタ登録"}]}})
+    assert got["SC-06"] == "医療機関マスタ登録"

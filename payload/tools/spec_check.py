@@ -80,6 +80,7 @@
      V4 アプリとして要る機能（templates/checklists/common-functions.yaml。パスワードの再設定・ロック・ログアウト・一覧の出力・
      同時の更新 など）が機能要件・画面・非機能要件に無い・除外（functions_excluded）に理由が無い（警告。オーナー指摘 2026-12-20 夕）。
      V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に、画面の代わりの種類（no_screen）が無い（TBD を含む。警告。画面一覧があるときだけ） /
+     V6 全員が使う画面（ログイン・メニュー・パスワード・エラー・ヘルプ）に社内の役割が 1 つか 2 つだけ無い・設計の画面の権限の役割が要件の使う人に無い（警告） /
      V3・V4 の抜けは tools/common_check.py propose で問合せの候補（種類「提案」）にでき、出した提案の状態も添える
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
@@ -2398,7 +2399,7 @@ def check_screens(repo: "Repo", rep: Report):
     """V1 想定の画面（functional-requirements の screens）が原本に無い機能・人・業務・遷移先を指す（エラー）/
     V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告）/
     V3 種類「画面」の機能要件が残っている・共通の画面の点検表の画面が無い（警告。オーナー指摘 2026-12-20）/
-    V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に no_screen が無い・TBD（警告）。"""
+    V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に no_screen が無い・TBD（警告）/ V6 使う人の足し忘れ（check_screen_users）。"""
     where = repo.rp("functional-requirements.yaml")
     doc = repo.r("functional-requirements.yaml")
     if not isinstance(doc, dict) or not items_of(doc):
@@ -2477,6 +2478,38 @@ def check_screens(repo: "Repo", rep: Report):
         rep.warn("V3", where, f"共通の画面 {g['id']}「{g['name']}」が画面一覧に無い{at}。{g['why']}。足し方: {g['hint']}。"
                               f"要らなければ screens_excluded に id と理由を書く。{_proposal_note(proposed.get(g['id']))}")
     check_common_functions(repo, rep, doc, proposed)
+    check_screen_users(repo, rep, where, screens)
+
+
+# 全員が使う画面（V6）: ログイン・メニューの種類と、名前で分かるもの
+EVERYONE_TYPES, EVERYONE_NAMES = ("ログイン・認証", "メニュー"), re.compile(r"パスワード|エラー|ヘルプ")
+
+
+def check_screen_users(repo: "Repo", rep: Report, where: str, screens: list[dict]) -> None:
+    """V6 使う人の足し忘れ: 全員が使う画面に社内の役割が 1 つか 2 つだけ無い・設計の画面の権限（roles）の役割が要件の使う人に無い（警告）。
+    使う人が未定（TBD）の画面は見ない。"""
+    import org_layout
+    people = {str(i.get("id")): i for i in items_of(repo.r("stakeholders.yaml"))}
+    users = {}
+    for sc in screens:
+        got = [_s(u) for u in as_list(sc.get("users"))]
+        if got and all(u in people for u in got):
+            users[_s(sc.get("id"))] = got
+    inner = [u for u in people if org_layout.side_or_guess(people[u]) not in org_layout.EXT_SIDES and any(u in v for v in users.values())]
+    for sc in screens:
+        sid, name = _s(sc.get("id")), _s(sc.get("name"))
+        if sid not in users or not (_s(sc.get("type")) in EVERYONE_TYPES or EVERYONE_NAMES.search(name)):
+            continue
+        lack = [u for u in inner if u not in users[sid]]
+        if 1 <= len(lack) <= 2 and len(inner) - len(lack) >= 2:
+            rep.warn("V6", where, f"全員が使う画面 {sid}「{name}」の使う人に、社内の {'・'.join(lack)} だけが無い。足し忘れなら users に足す"
+                                  "（無いままだと、画面と使う人の表で社内の画面に数えられ、表の形が変わる）")
+    for sc in items_of(repo.d("screens.yaml")):
+        sid = _s(sc.get("id"))
+        if sid not in users:
+            continue
+        if lack := [r for r in (_s(x) for x in as_list(sc.get("roles"))) if r in people and r not in users[sid]]:
+            rep.warn("V6", where, f"設計の画面 {sid} の権限（roles）にある {'・'.join(lack)} が、要件の画面の使う人（users）に無い。どちらが正しいかを決めてそろえる")
 
 
 def _proposed_checks(repo: "Repo") -> dict:

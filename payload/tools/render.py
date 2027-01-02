@@ -157,7 +157,7 @@ LABELS = {
 }
 # 移行ツールの設計（migration-tools.yaml）を meta.renders_to で章に出したときの見出し（0.4.4）
 LABELS.update({"dev_total": "開発費"})
-LABELS.update({"fit": "置き場所で動くかの照らし", "fit_required": "照らしを全部の行に求める印"})   # tech-stack.yaml。文書には出さない（tech_fit.hidden）
+LABELS.update({"fit": "置き場所で動くかの照らし", "fit_required": "照らしを全部の行に求める印", "fit_off": "照らしを求めない理由と承認"})   # tech-stack.yaml。文書には出さない（tech_fit.hidden）
 LABELS.update({"input": "入力", "output": "出力", "errors": "エラー", "rerun": "やり直し", "verify": "検証の方法"})
 LABELS.update({"work": "作業", "maker": "作る担当がすること", "checker": "確認する担当がすること", "decide": "決める人", "deploy": "反映の仕方", "object": "発注元の異議"})
 # 原本のファイルごとの見出し（同じ項目名でも意味が違うもの。process は業務要件では業務フロー）

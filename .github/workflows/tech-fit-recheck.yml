@@ -1,7 +1,7 @@
 # 技術と置き場所の対応の表（payload/templates/standards/tech-fit.yaml）を、公式の頁と見直す（週 1 回と手で起動）。汎用版だけで回し、案件には配らない。
-# - 引用した文が消えた・頁の日付が変わった・頁が無くなった・「未確認」へ落ちる 30 日前になった → Issue を立てる（同じ題の open があればコメント）
+# - 引用した文が消えた・頁の日付が変わった・頁が無くなった・「未確認」へ落ちる 30 日前になった → Issue を立てる（同じ題の open があればコメント。前の知らせと同じ中身なら何もしない）
 # - 頁が取れないだけ → 赤にも Issue にもせず、実行の頁に「確かめられなかった」と出す
-# - 道具が動かない・表が壊れている → 赤
+# - 道具が動かない（例外で落ちた・結果の行が無い）・表が壊れている → 赤
 name: tech-fit-recheck
 
 on:
@@ -34,10 +34,16 @@ jobs:
           out="$RUNNER_TEMP/recheck.txt"
           code=0
           uv run --no-sync python tools/tech_fit.py recheck > "$out" || code=$?
+          # 外から来た字の改行（CR など）と制御文字を落とす。囲みの外へ出さないため
+          python3 -c 'import re, sys; p = sys.argv[1]; t = open(p, encoding="utf-8", errors="replace", newline="").read(); open(p, "w", encoding="utf-8").write(re.sub(r"[\x00-\x09\x0b-\x1f\x7f-\x9f\u2028\u2029]+", " ", t))' "$out"
           cat "$out"
           { echo '~~~~~~~~'; cat "$out"; echo '~~~~~~~~'; } >> "$GITHUB_STEP_SUMMARY"
+          if ! grep -q '^見直す行' "$out"; then
+            echo "::error::見直しの道具が途中で落ちた（終わりの値 $code。結果の行が無い）"
+            exit 1
+          fi
           case "$code" in
-            0 | 1) ;;
+            0 | 4) ;;
             3)
               echo "確かめられなかった頁がある。変わったかは分からないので、次の回にもう一度読む" >> "$GITHUB_STEP_SUMMARY"
               echo "::warning::確かめられなかった頁がある（上の一覧）" ;;
@@ -53,7 +59,7 @@ jobs:
 
   report:
     needs: recheck
-    if: ${{ needs.recheck.outputs.code == '1' }}
+    if: ${{ needs.recheck.outputs.code == '4' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -67,7 +73,9 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           set -euo pipefail
+          if [ -z "${TEXT//[[:space:]]/}" ]; then echo "::error::知らせる中身が無い"; exit 1; fi
           body="$RUNNER_TEMP/body.md"
+          mark="<!-- tech-fit-recheck $(printf '%s' "$TEXT" | sha256sum | cut -d' ' -f1) -->"   # 中身の印。前の知らせと同じかを見る
           fence='~~~~~~~~~~~~~~~~'
           {
             echo "公式の頁を読み、\`payload/templates/standards/tech-fit.yaml\` の行と \`checked\` を直す。直し方は手引き（設計）の「技術が置き場所で動くかを確かめる」にある。"
@@ -77,10 +85,14 @@ jobs:
             echo "$fence"
             echo
             echo "$RUN_URL"
+            echo "$mark"
           } > "$body"
           number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 500 --json number,title \
             --jq 'map(select(.title == env.TITLE)) | .[0].number // empty')
           if [ -n "$number" ]; then
+            last=$(gh issue view "$number" --repo "$GITHUB_REPOSITORY" --json body,comments \
+              --jq '[.body, .comments[].body] | map(select(contains("<!-- tech-fit-recheck "))) | last // ""')
+            if [[ "$last" == *"$mark"* ]]; then echo "前の知らせと同じ中身なので、足さない（#$number）"; exit 0; fi
             gh issue comment "$number" --repo "$GITHUB_REPOSITORY" --body-file "$body"
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file "$body"

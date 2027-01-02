@@ -10,17 +10,21 @@
   表   templates/standards/tech-fit.yaml（汎用版の標準）と docs/00-project/tech-fit.yaml（案件が自分で確かめた行。同じ形）
   止める・通すは fit の欄だけで決め、文から読んだ名前では決めない（文と fit が食い違いそうなときは知らせる）。
   止める物は、設計の段の「使えない」と fit の誤り。使えない組は、決定の記録（DC）の番号を fit.accept に書けば通す。
-  原本の先頭に fit_required: true があれば、fit の無い行も誤りにする。無い案件（前の版から来た物）では、件数を知らせるだけ。
+  要件の案か設計の確定の、どちらかの原本の先頭に fit_required: true があれば、fit の無い行も誤りにする。どちらにも無い案件（前の版から
+  来た物）では、件数を知らせるだけ。外すときは両方を false にし、fit_off に理由と承認した人の名前を書く。
+  凍結の検査には、全部の行の扱い（文・書いた番号・照らした結果・照らさない理由）を 1 行ずつ出す。推した知らせに漏れがあっても、人が見て分かる。
   spec_check は同じ照らしを TF1（設計の確定。凍結で止まる）と TF2（要件の案と、止めない知らせ）で出す。
 
 終了コード: 0 = 止める物が無い・要件の案 / 1 = 設計の段に使えない組か fit の誤りがある / 2 = 走らせられない（原本や表が読めない）。
-  recheck は 0 = 変わりなし / 1 = 見直す行があるか、未確認に落ちる期限が近い / 2 = 走らせられない / 3 = 変わった行は無いが、読めない頁があった。
+  recheck は 0 = 変わりなし / 4 = 見直す行があるか、未確認に落ちる期限が近い / 3 = 変わった行は無いが、読めない頁があった / 2 = 走らせられない
+  （1 は使わない。Python が例外で落ちたときの値と区別するため）。
 """
 from __future__ import annotations
 
 import argparse
 import dataclasses
 import datetime
+import difflib
 import html
 import pathlib
 import re
@@ -49,12 +53,16 @@ ROW_KEYS = {"tech", "at", "state", "versions", "min", "others", "beta", "conditi
 TABLE_KEYS = {"schema", "stale_days", "near_days", "exact", "techs", "places", "rows"}
 OWN_KEYS = {"schema", "techs", "places", "hosts", "rows"}
 FIT_KEYS = ("tech", "at", "place", "name", "accept", "none")
+MARK, OFF = "fit_required", "fit_off"          # 原本の先頭の欄: 全部の行に fit を求める印・外した理由と承認
+OFF_KEYS = ("reason", "approved_by")
 TBD = re.compile(r"(TBD|未定|未決)?", re.I)
 NUMBER = re.compile(r"\d+(?:\.\d+)*")
 VERSION = re.compile(r"v?(\d+(?:\.\d+)*)(?:\.x)?(?:\s*LTS)?", re.I)
 AFTER = re.compile(r"\s*[(:]?\s*v?(\d+(?:\.\d+)*)", re.I)       # 名前のすぐ後ろの版
 LOOSE = re.compile(r"(?:\.x)?\s*(?:以上|以降|以下|未満|より|または|もしくは|or\b|[〜~+<>^]|[/・、,-]\s*v?\d|か\s*v?\d)", re.I)   # 版が 1 つに決まらない書き方
 WORD = re.compile(r"[A-Za-z][\w+#.]*(?:[ /-][A-Za-z0-9][\w+#.]*)*", re.A)
+WRITTEN = re.compile(r"(?<![\d.])\d+(?:\.\d+)*")                # 文に出る番号
+CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]+")       # 改行と見られる字・端末の制御
 PAGE_DATE = re.compile(r"last ?updated:\s*(\d{4}-\d{2}-\d{2})", re.I)
 
 
@@ -511,12 +519,14 @@ class Use:
 
 
 class Report:
-    def __init__(self, table: Table, required: bool = False):
-        self.table, self.required = table, required
+    def __init__(self, table: Table):
+        self.table, self.required = table, False     # required: fit の無い行を誤りにする案件か
         self.results: list[Result] = []
         self.places: list[tuple[str, str]] = []      # (行の番号, 置き場所)
         self.away: list[tuple[str, str]] = []        # (行の番号, 表に無い置き場所の名前)
         self.nones: list[tuple[str, str]] = []       # (行の番号, 照らさない理由)
+        self.rows: list[str] = []                    # 行ごとの扱い。fit の無い行も、1 行ずつ
+        self.missing: list[str] = []                 # fit の無い行の番号
         self.problems: list[str] = []                # 欄の誤り。設計の段で止める
         self.notices: list[str] = []                 # 止めない知らせ
 
@@ -531,6 +541,8 @@ class Report:
             names = list(dict.fromkeys(r.label for r in self.results if r.state == state))
             if names:
                 out.append(f"{state} {len(names)} 件" + ("" if state == OK else f"（{'、'.join(names)}）"))
+        if self.nones:
+            out.append(f"照らさない行 {len(self.nones)} 件（{'・'.join(i for i, _ in self.nones)}）")
         return "・".join(out)
 
     def text(self) -> str:
@@ -548,8 +560,8 @@ class Report:
                     own = "案件が確かめた行。" if (r.tech, r.place) in self.table.own else ""
                     urls = "・".join(dict.fromkeys(e["url"] for e in r.row["evidence"]))
                     out.append(f"    {own}根拠: {urls}（{r.row['checked']} に確かめた）")
-        if self.nones:
-            out.append(f"照らさない行（{len(self.nones)} 件）: " + "、".join(f"{i}（{why}）" for i, why in self.nones))
+        if self.rows:
+            out += ["行ごとの扱い（文と、書いた番号を見比べる）", *(f"  {r}" for r in self.rows)]
         notes = [(p, n) for p in dict.fromkeys(self._shown_places()) for n in self.table.data["places"][p].get("notes") or []]
         if notes:
             out.append("置き場所の注意（組によらない）")
@@ -753,24 +765,62 @@ def _conform(r: Result, conform: dict) -> None:
         r.why.insert(0, "適合の試しに落ちている" if False in got else "公式の頁では使える。適合の試しの合格の記録がまだ無い")
 
 
+def _versions_differ(rep: Report, item: dict, rid: str, mine: list[Use]) -> None:
+    """fit の版が、choice・version の文に出る番号のどれとも合わないときに知らせる。名前は読まない（名前の読み違いで黙らないため）。"""
+    text = " ".join(str(item[k]) for k in ("choice", "version") if item.get(k) is not None)
+    told = WRITTEN.findall(_nfkc(text))
+    out = [f"{u.tech}@{u.version}" for u in mine if u.version and told and not any(_under(n, u.version) or _under(u.version, n) for n in told)]
+    if out:
+        rep.notices.append(f"{rid}: fit の {'・'.join(out)} の版が、文「{_short(text)}」に出てこない")
+
+
+def _short(value, size: int = 80) -> str:
+    text = CONTROL.sub(" ", str(value)).strip()
+    return text if len(text) <= size else text[:size] + "…"
+
+
+def _row_line(rep: Report, item: dict, rid: str) -> str:
+    """1 行の扱い。文の読み取りを使わず、書いてある物と結果だけを並べる。"""
+    head = f"{rid}「{_short(item.get('choice'))}」" + (f"・版「{_short(item['version'])}」" if item.get("version") is not None else "") + " → "
+    if "fit" not in item:
+        return head + "fit が無い。照らしていない"
+    fit = item["fit"] if isinstance(item["fit"], dict) else {}
+    out = []
+    if "none" in fit:
+        out.append(f"照らさない: {_short(fit['none'])}")
+    if fit.get("name"):
+        out.append(f"表に無い: {_short(fit['name'])}")
+    for key, label in (("tech", "技術"), ("at", "置く場所"), ("place", "置き場所")):
+        if fit.get(key):
+            out.append(f"{label} {_short('・'.join(str(x) for x in _list(fit[key])))}")
+    for state in (NG, COND, UNKNOWN, OK):
+        names = [r.label for r in rep.results if rid in r.rows and r.state == state]
+        if names:
+            out.append(f"{state}（{'、'.join(names)}）")
+    if any(p.startswith(f"{rid}: ") for p in rep.problems):
+        out.append("fit の誤りがある")
+    return head + "・".join(out)
+
+
 def _mismatch(rep: Report, item: dict, rid: str, uses: list[Use]) -> None:
-    """choice・version の文に出る表の名前が、fit に無いときに知らせる（読み違いもあるので、止めない）。"""
+    """文（choice・version・name・none の理由）に出る表の名前が、fit に無いときに知らせる（読み違いもあるので、止めない）。"""
     t = rep.table
     mine = {p for i, p in rep.places if i == rid}
     places = mine or {p for _, p in rep.places}
     out = []
-    for h in dict.fromkeys(t.read(item.get("choice")) + t.read(item.get("version"))):
+    fit = item["fit"] if isinstance(item["fit"], dict) else {}
+    texts = (item.get("choice"), item.get("version"), fit.get("name"), fit.get("none"))
+    for h in {h.id: h for text in texts for h in t.read(text)}.values():
         name = t.name(h.kind, h.id)
         if h.kind == "places":
             v = t.data["places"][h.id]
             if not places & {h.id, *(v.get("members") or []), *(v.get("also") or [])}:
                 out.append(name)
             continue
-        told = [u.version for u in uses if u.tech == h.id]
-        if not told or h.version and not any(v is None or _under(v, h.version) or _under(h.version, v) for v in told):
-            out.append(f"{name} {h.version}" if h.version else name)
+        if not any(u.tech == h.id for u in uses):
+            out.append(name)
     if out:
-        rep.notices.append(f"{rid}: choice・version の文に出る {'・'.join(dict.fromkeys(out))} が、fit に無い。使う物なら fit に足す（使わない物ならこのままでよい）")
+        rep.notices.append(f"{rid}: 文に出る {'・'.join(dict.fromkeys(out))} が、fit に無い。使う物なら fit に足す（使わない物ならこのままでよい）")
 
 
 def _live(doc) -> list[tuple[str, dict]]:
@@ -778,25 +828,45 @@ def _live(doc) -> list[tuple[str, dict]]:
     return [(str(i.get("id") or "?"), i) for i in _list(doc.get("items")) if isinstance(i, dict) and str(i.get("status") or "").strip() != "削除"]
 
 
-def check_stack(doc, table: Table, decisions=None, conform: dict | None = None) -> Report:
-    """tech-stack.yaml の中身を照らす。decisions は決定の記録か、それを読む関数。conform は {行の番号: 適合の試しに通ったか}。None なら見ない（要件の段）。"""
+def _marks(rep: Report, docs: list[dict]) -> None:
+    """印（fit_required）を、要件の案と設計の確定の両方から読む。1 行の書き忘れで守りが外れないよう、どちらかにあれば効かせる。"""
+    said = [d[MARK] for d in docs if MARK in d]
+    for d in docs:
+        rep.problems += [f"先頭の欄 {k} は {MARK}（全部の行に fit を求める印）の書き間違いではないか。書けるのは {MARK} と {OFF}" for k in d
+                         if k not in (MARK, OFF) and (str(k).lower().startswith("fit") or difflib.SequenceMatcher(None, str(k).lower(), MARK).ratio() > 0.8)]
+    rep.problems += [f"{MARK} は true か false で書く（{v}）" for v in said if not isinstance(v, bool)]
+    rep.required = any(v is not False for v in said)
+    offs = [d[OFF] for d in docs if OFF in d]
+    if rep.required or not (said or offs):
+        return
+    good = [o for o in offs if isinstance(o, dict) and set(o) == set(OFF_KEYS) and all(isinstance(v, str) and not TBD.fullmatch(v.strip()) for v in o.values())]
+    if good and len(good) == len(offs):
+        rep.notices.append(f"全部の行に fit を求める印を外している（理由: {_short(good[0]['reason'])}。承認: {_short(good[0]['approved_by'])}）")
+    else:
+        rep.problems.append(f"{MARK} を外すときは、{OFF}: {{reason: 外した理由, approved_by: 承認した人の名前}} を書く")
+
+
+def check_stack(doc, table: Table, decisions=None, conform: dict | None = None, other=None) -> Report:
+    """tech-stack.yaml の中身を照らす。other はもう一方の段の原本（印だけを読む）。decisions は決定の記録か、それを読む関数。conform は {行の番号: 適合の試しに通ったか}。None なら見ない（要件の段）。"""
     doc = {} if doc is None else doc
     if not isinstance(doc, dict):
         raise CannotRun("tech-stack.yaml の形が違う（items: の付いた欄の組でない）")
-    flag = doc.get("fit_required")
-    rep = Report(table, flag not in (None, False))
-    if flag is not None and not isinstance(flag, bool):
-        rep.problems.append(f"fit_required は true か false で書く（{flag}）")
+    rep = Report(table)
+    _marks(rep, [d for d in (doc, other) if isinstance(d, dict)])
+    if rep.required and not _live(doc):
+        rep.problems.append("照らす行が 1 つも無い。使う技術と置き場所を items に書く")
     if not isinstance(doc.get("items") or [], list) or any(not isinstance(i, dict) for i in doc.get("items") or []):
         (rep.problems if rep.required else rep.notices).append("items に、行（{id: …, choice: …}）の形でない物がある。照らしていない")
     uses: list[Use] = []
-    missing, told = [], []
+    missing, told = rep.missing, []
     for rid, item in _live(doc):
         if "fit" not in item:
             missing.append(rid)
             continue
+        mine = _read_fit(rid, item["fit"], rep)
         told.append((rid, item))
-        for u in _read_fit(rid, item["fit"], rep):
+        _versions_differ(rep, item, rid, mine)
+        for u in mine:
             same = next((x for x in uses if (x.tech, x.version, x.on, x.away, x.accept, x.name) == (u.tech, u.version, u.on, u.away, u.accept, u.name)), None)
             if same:
                 same.rows += u.rows
@@ -811,6 +881,7 @@ def check_stack(doc, table: Table, decisions=None, conform: dict | None = None) 
     _check_decisions(rep, uses, decisions)
     _pair(rep, uses, conform)
     _table_notices(rep)
+    rep.rows = [_row_line(rep, item, rid) for rid, item in _live(doc)]
     return rep
 
 
@@ -842,11 +913,11 @@ def check_text(text: str, table: Table) -> tuple[Report, list[tuple[int, str]]]:
 
 
 def hidden(doc):
-    """照らす欄（fit・fit_required）を除いた中身。道具が読む値なので、文書には出さない（tools/render.py が使う）。"""
+    """照らす欄（fit・fit_required・fit_off）を除いた中身。道具が読む値なので、文書には出さない（tools/render.py が使う）。"""
     if not isinstance(doc, dict) or not isinstance(doc.get("items"), list):
         return doc
     rows = [{k: v for k, v in i.items() if k != "fit"} if isinstance(i, dict) else i for i in doc["items"]]
-    return {k: rows if k == "items" else v for k, v in doc.items() if k != "fit_required"}
+    return {k: rows if k == "items" else v for k, v in doc.items() if k not in (MARK, OFF)}
 
 
 # ---------------------------------------------------------------- fit の下書き
@@ -899,11 +970,14 @@ def _stage(root: pathlib.Path) -> str | None:
 def _stage_report(root: pathlib.Path, stage: str, today: datetime.date) -> Report:
     dec = root / DECISIONS
     # 適合の試しの記録の形はまだ決まっていない。決まるまで設計の段は「記録が無い」として扱う
-    return check_stack(_yaml(root / SOURCES[stage]), load(root, today), lambda: _yaml(dec) if dec.exists() else {}, {} if stage == "design" else None)
+    other = root / SOURCES["req" if stage == "design" else "design"]
+    return check_stack(_yaml(root / SOURCES[stage]), load(root, today), lambda: _yaml(dec) if dec.exists() else {}, {} if stage == "design" else None,
+                       _yaml(other) if other.exists() else None)
 
 
-def spec_findings(root: pathlib.Path, today: datetime.date | None = None) -> list[tuple[str, str, str, str]]:
-    """（重さ, 番号, 場所, 知らせ）。設計の確定があればそれだけを、無ければ要件の案を見る。重さ info は、凍結でも止めない知らせ。"""
+def spec_findings(root: pathlib.Path, today: datetime.date | None = None, rows: bool = False) -> list[tuple[str, str, str, str]]:
+    """（重さ, 番号, 場所, 知らせ）。設計の確定があればそれだけを、無ければ要件の案を見る。重さ info は、凍結でも止めない知らせ。
+    rows は、行ごとの扱いも出すか（凍結の時）。fit を求めない案件の fit の無い行は、件数の知らせに番号が出るので、ここでは省く。"""
     stage = _stage(root)
     if not stage:
         return []
@@ -917,7 +991,8 @@ def spec_findings(root: pathlib.Path, today: datetime.date | None = None) -> lis
         return [(hard, code, where, str(e))]
     out = [f"{'・'.join(r.rows)} {r.label} は使えない（{r.text()}）。技術か置き場所を変える。そこに置かない技術なら fit の at に置く場所を書く。"
            "使うと決めたら、決定の記録を起こして fit の accept に番号を書く" for r in rep.stops()]
-    return [("warn", code, where, m) for m in out + rep.problems] + [("info", "TF2", where, m) for m in [rep.summary(), *rep.notices]]
+    shown = [r for r in rep.rows if rep.required or not any(r.startswith(f"{i}「") for i in rep.missing)] if rows else []
+    return [("warn", code, where, m) for m in out + rep.problems] + [("info", "TF2", where, m) for m in [rep.summary(), *rep.notices, *shown]]
 
 
 # ---------------------------------------------------------------- 表の見直し
@@ -1021,7 +1096,7 @@ def _recheck(root: pathlib.Path, today: datetime.date) -> int:
     table = load(root, today)
     found = list(recheck(table))
     for row, why in found:
-        print(f"{row['tech']} × {row['at']}: {why}")
+        print(CONTROL.sub(" ", f"{row['tech']} × {row['at']}: {why}"))      # 頁の側から来た字で、行を割らせない
     lost = sum(why.startswith(UNREAD) for _, why in found)
     ends = [r["checked"] + datetime.timedelta(days=table.data["stale_days"]) for r in table.rows.values() if r["state"] != NG]
     near = [d for d in ends if (d - today).days <= SOON]
@@ -1029,7 +1104,7 @@ def _recheck(root: pathlib.Path, today: datetime.date) -> int:
     if near:
         past = sum(d < today for d in near)
         print(f"期限: {len(near) - past} 行が {SOON} 日以内に「{UNKNOWN}」へ落ちる（早い物は {min((d for d in near if d >= today), default='無し')} まで）。すでに落ちた行 {past} 件")
-    return 1 if len(found) > lost or near else 3 if lost else 0
+    return 4 if len(found) > lost or near else 3 if lost else 0
 
 
 def main(argv: list[str] | None = None) -> int:

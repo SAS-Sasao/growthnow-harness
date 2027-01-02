@@ -575,7 +575,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/tech_fit.py draft">uv run python tools/tech_fit.py draft</span></code></pre></figure>
 
 <p>起きること: 設計の原本があれば設計の、無ければ要件の案の <code class="nw">tech-stack.yaml</code> を読み、<code class="nw">fit</code> の無い行の下書きと、読めなかった語が出る。原本は書き換えない。下書きは文から名前を読んだだけなので、<code class="nw">choice</code> と見比べてから行に書く。</p>
-<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="fit_required: true                     # 新しい案件の原本には、初めから入っている">fit_required: true                     # 新しい案件の原本には、初めから入っている</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: TS-01, layer: API, choice: Spring Boot 4.2（Java 21）, fit: {tech: [spring-boot@4.2, java@21], at: [aws-ecs]}}">  - {id: TS-01, layer: API, choice: Spring Boot 4.2（Java 21）, fit: {tech: [spring-boot@4.2, java@21], at: [aws-ecs]}}</span><span class="ln" data-text="  - {id: TS-02, layer: 認証, choice: 社内の認証の仕組み, fit: {none: 認証の仕組み}}">  - {id: TS-02, layer: 認証, choice: 社内の認証の仕組み, fit: {none: 認証の仕組み}}</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="fit_required: true                     # 新しい案件の原本には、要件の案と設計の両方に初めから入っている">fit_required: true                     # 新しい案件の原本には、要件の案と設計の両方に初めから入っている</span><span class="ln" data-text="items:">items:</span><span class="ln" data-text="  - {id: TS-01, layer: API, choice: Spring Boot 4.2（Java 21）, fit: {tech: [spring-boot@4.2, java@21], at: [aws-ecs]}}">  - {id: TS-01, layer: API, choice: Spring Boot 4.2（Java 21）, fit: {tech: [spring-boot@4.2, java@21], at: [aws-ecs]}}</span><span class="ln" data-text="  - {id: TS-02, layer: 認証, choice: 社内の認証の仕組み, fit: {none: 認証の仕組み}}">  - {id: TS-02, layer: 認証, choice: 社内の認証の仕組み, fit: {none: 認証の仕組み}}</span></code></pre></figure>
 
 <p>版は 1 つに決めて、<code class="nw">番号@版</code> の形で書く。番号は <code>templates/standards/tech-fit.yaml</code> にある。</p>
 <p class="step"><span class="no">3</span><strong>照らす</strong></p>
@@ -624,7 +624,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>条件つきの条件を、発注元か設計の担当が知っているか</li>
 <li>「照らした組 … 件」の数が、思った数と合うか。0 件なら何も照らしていない</li>
-<li>「choice・version の文に出る … が、fit に無い」の知らせに、実際に使う物が残っていないか</li>
+<li>「行ごとの扱い」を 1 行ずつ見て、文と、書いた番号・版が合うか。使う技術を「照らさない」にしていないか（凍結の検査にも同じ一覧が出る）</li>
 </ul>
 </div>
 <div class="tbl stack">
@@ -646,7 +646,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw">前の版から来た案件で「fit の無い行 … 件」と出る</div></td>
-<td><div class="cw xl">止まらない。照らすときは全部の行に <code class="nw">fit</code> を書き、原本の先頭に <code class="nw">fit_required: true</code> を足す。以後は、書き忘れた行が凍結で止まる</div></td>
+<td><div class="cw xl"><span class="s">止まらない。</span><span class="s">照らすときは全部の行に <code class="nw">fit</code> を書き、要件の案と設計の原本の先頭に <code class="nw">fit_required: true</code> を足す。</span><span class="s">以後は、書き忘れた行が凍結で止まる。</span><span class="s">やめるときは両方を <code class="nw">false</code> にし、<code class="nw">fit_off</code> に理由と承認した人の名前を書く</span></div></td>
 </tr>
 <tr>
 <td><div class="cw">「使えない」（TF1）で凍結できないが、使うと決めた</div></td>

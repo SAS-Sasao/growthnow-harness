@@ -651,7 +651,9 @@ items:
 | `other` と `fit.name` | 表に無い技術・置き場所と、その名前。結果は必ず未確認になる | `fit: {tech: [other], name: COBOL 2014}` |
 | `fit.accept` | 使えない組を、決定の記録で通す。後の決定の `supersedes` で取り消された番号では通らない | `fit: {tech: [sqlite], at: [vercel], accept: [{tech: sqlite, at: vercel, decision: DC-012}]}` |
 
-`fit` の無い行・空の `fit`・表に無い番号・知らない欄は、設計の凍結で止まる（TF1）。原本に `fit_required: true` が無い案件（前の版から来た物）では、`fit` の無い行は件数を知らせるだけで、止めない。使うときは全部の行に `fit` を書いてから、この印を足す。
+`fit` の無い行・空の `fit`・表に無い番号・知らない欄は、設計の凍結で止まる（TF1）。要件の案と設計の確定の**どちらかに** `fit_required: true` があれば、全部の行に `fit` が要る（片方で書き忘れても外れない）。どちらにも無い案件（前の版から来た物）では、`fit` の無い行は件数を知らせるだけで、止めない。使うときは全部の行に `fit` を書いてから、両方の原本にこの印を足す。
+
+求めるのをやめるときは、両方を `fit_required: false` にし、どちらかに `fit_off: {reason: 外した理由, approved_by: 承認した人の名前}` を書く。書かないと、`false` にしただけで凍結が止まる。
 
 ## entities/*.yaml（エンティティ定義。DDL はここから生成する）
 

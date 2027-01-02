@@ -987,7 +987,7 @@ subsystems_common:                    # 共通の部分（任意）
 meta:
   title: 技術スタックの案
   renders_to: [{doc: DOC-R02, part: "5"}]
-fit_required: true                     # 全部の行に fit（置き場所で動くかを照らす値）を求める印。新しい案件では消さない。形は design-docs の schemas.md
+fit_required: true                     # 全部の行に fit（置き場所で動くかを照らす値）を求める印。設計の原本と両方に書く。新しい案件では消さない。形は design-docs の schemas.md
 items:
   - id: TS-01
     layer: 開発の環境                  # 開発の環境 / 言語 / 画面 / API / RDB / バッチ / 認証 / 帳票 / 監視 / 実行の基盤 など

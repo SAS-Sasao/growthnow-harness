@@ -121,7 +121,7 @@ def broken(was: str, text) -> str:
     return now
 
 
-@pytest.mark.parametrize("name,cases,state,says", [("静的", "K01", "未確認", "土台に指摘"), ("順", "K01,K04", "使えない", "違う")])
+@pytest.mark.parametrize("name,cases,state,says", [("静的", "K01", "未確認", "土台に指摘"), ("順", "K04", "使えない", "違う")])
 def test_命令から打っても_何でも止める守りに気づいて_落ちる(tmp_path, name, cases, state, says):
     root = project(tmp_path / "p", toy("api"))
     at = root / OVER[name][0]

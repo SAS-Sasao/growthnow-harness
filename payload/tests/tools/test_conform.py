@@ -207,7 +207,7 @@ SILENT = {"何もしない": OK, "0 件の結果を書く": "#!/bin/sh\necho '<t
 
 @pytest.mark.parametrize("name", SILENT)
 def test_試験が走っていない入口は_使えるにならない(tried, name):
-    code, res, said = tried(lambda f: {**f, "script/gn/api/test": SILENT[name]}, "K01,K21")
+    code, res, said = tried(lambda f: {**f, "script/gn/api/test": SILENT[name]}, "K21")
     assert code == 1 and res["parts"]["api"]["state"] == "使えない" and res["rows"] == {"TS-01": False}, said
     assert states(res)["K21"] == "違う", said
 
@@ -399,7 +399,7 @@ def test_甘いアプリと手順は_違うになる(tried, change, cases):
     (lambda f: swap(f, "impl", "arg + 1", "arg + 2"), {"K01"})],
     ids=["期待値を見ない試験", "答えの入った骨組み", "書き間違いでない書き間違い", "飛ばさない飛ばす試験", "誤った実装"])
 def test_甘い例は_違うになる(tried, change, cases):
-    code, res, said = tried(change, ",".join(["K01", *cases]))
+    code, res, said = tried(change, ",".join(sorted(cases)))
     assert code == 1 and cases <= of(states(res), "違う") and res["parts"]["api"]["state"] == "使えない", said
 
 

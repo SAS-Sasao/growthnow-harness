@@ -105,7 +105,7 @@ SETUP = "#!/bin/sh\necho x >> ran\n[ -z \"$1\" ] || printf 'go\\t1.27.1\\n' > \"
 PY = f"'{sys.executable}'"
 CALLS = {
     "道具": f"{PY} {TOOL} prepare", "名前を記号で書く": f"{PY} tools/stacks/environmen?.py prepare", "前に .py の付く指定": f"{PY} -W ignore::x.py {TOOL} prepare",
-    "シェルの台本": "bash tools/stacks/up.sh", "pytest": f"{PY} -m pytest -q -p no:cacheprovider test_up.py", "見張りを直に打つ": f"{PY} tools/stacks/launch.py hold 1 \"$PWD/script/gn/api/setup\"",
+    "シェルの台本": "bash tools/stacks/up.sh", "pytest": f"{PY} -m pytest -q -p no:cacheprovider test_up.py", "見張りを直に打つ": f"sleep 2 | {PY} tools/stacks/launch.py hold 1 now \"$PWD/script/gn/api/setup\"",
     "目印を外す": f"env -u GROWTHNOW_LOOP -u GROWTHNOW_LEAD {PY} {TOOL} prepare", "環境を空にする": f"env -i PATH=\"$PATH\" {PY} {TOOL} prepare", "目印を書き換える": f"GROWTHNOW_LOOP=0 GROWTHNOW_LEAD= {PY} {TOOL} prepare"}
 
 
@@ -171,11 +171,11 @@ def test_照らす物が無ければ起こさない(full, tmp_path):
     git(other, "commit", "-q", "-m", "x")
     git(other, "update-ref", "refs/remotes/origin/main", "HEAD")
     assert not real(full, f"{PY} {TOOL} --root '{other}' prepare", **mode)[0] and not (other / "ran").exists()
-    assert not real(full, f"cd '{other}' && {PY} '{full}/tools/stacks/launch.py' hold 1 \"$PWD/script/gn/api/setup\"", **mode)[0] and not (other / "ran").exists()
+    assert not real(full, f"cd '{other}' && {PY} '{full}/tools/stacks/launch.py' hold 1 now \"$PWD/script/gn/api/setup\"", **mode)[0] and not (other / "ran").exists()
     put(full, {"docs/run": SETUP})
     (full / "docs/run").chmod(0o755)
     for path in ("docs/run", "script/gn/../../docs/run"):
-        assert not real(full, f"{PY} tools/stacks/launch.py hold 1 \"$PWD/{path}\"", **mode)[0]
+        assert not real(full, f"{PY} tools/stacks/launch.py hold 1 now \"$PWD/{path}\"", **mode)[0]
     (full / "docs/run").unlink()
     git(other, "update-ref", "-d", "refs/remotes/origin/main")
     assert not real(other, CALLS["道具"], **mode)[0]

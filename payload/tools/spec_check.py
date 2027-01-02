@@ -65,7 +65,8 @@
      N3 生成した成果物一覧（DOC-X01）で作成する顧客提示の成果物と、成果物定義書（DOC-X04）の一覧表の成果物が食い違う（エラー。
      render.py で作り直す） / N4 成果物定義書の記載の定義（docs/00-project/deliverable-definitions.yaml）が目録に無い成果物・章を指す、
      形が違う（エラー）、定義書に載る成果物の章に定義が無い（警告）
-     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml と、案件の tailoring.yaml の words。目録の向き先が社内の文書と内部管理は見ない）
+     N5 客先向けの生成物に社内の語がある（語は templates/standards/customer-words.yaml と、案件の tailoring.yaml の words。目録の向き先が社内の文書と内部管理は見ない。
+     PR の CI で、その PR が変えた文書の分はエラー）
      N7 成果物の関連の図の更新漏れ: 図に箱が出るのに線が 1 本も無い文書・相手の箱も理由（map_reason）も無い map: false（エラー。
      tools/map_lint.py。統括 2026-12-25）
   F  図: HTML の文書の章に figures（図）も no_figure（図が要らない理由）も無い・知らない図の種類
@@ -79,6 +80,7 @@
      V4 アプリとして要る機能（templates/checklists/common-functions.yaml。パスワードの再設定・ロック・ログアウト・一覧の出力・
      同時の更新 など）が機能要件・画面・非機能要件に無い・除外（functions_excluded）に理由が無い（警告。オーナー指摘 2026-12-20 夕）。
      V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に、画面の代わりの種類（no_screen）が無い（TBD を含む。警告。画面一覧があるときだけ） /
+     V6 全員が使う画面（ログイン・メニュー・パスワード・エラー・ヘルプ）に社内の役割が 1 つか 2 つだけ無い・設計の画面の権限の役割が要件の使う人に無い（警告） /
      V3・V4 の抜けは tools/common_check.py propose で問合せの候補（種類「提案」）にでき、出した提案の状態も添える
   J  大日程（plan の master_schedule）: J1 始めが終わりより後・WBS に無いフェーズ / J2 表の範囲の外・TBD に問合せが無い
   W  詳細な WBS（plan の wbs）: W1 フェーズ・タスクが無い・schedule に無いフェーズ・日付の前後が逆 /
@@ -181,12 +183,15 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import pathlib
 import re
+import subprocess
 import sys
 import unicodedata
 import zipfile
 from typing import NamedTuple
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
@@ -2181,17 +2186,7 @@ def check_estimate_basis(repo: "Repo", rep: Report):
     l1_rows = [r for r in sched if "." not in _s(r.get("wbs")) and _s(r.get("wbs"))]
     l1 = [_s(r.get("task")) for r in l1_rows]
     l1_no = {_s(r.get("task")): _s(r.get("wbs")) for r in l1_rows}   # 作業の種類の phase は L1 の名前（前方一致）か番号で受ける
-    # WBS の L6 の名前: plan.yaml の wbs.steps と、成果物の行（wbs.items）の steps（文字か {step: …}）
-    wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
-    l5 = {_s(x) for x in wbs.get("steps") or [] if _s(x)}
-    for it in wbs.get("items") or []:
-        for st in (it.get("steps") or []) if isinstance(it, dict) and isinstance(it.get("steps"), list) else []:
-            name = _s(st.get("step")) if isinstance(st, dict) else _s(st)
-            if name:
-                l5.add(name)
-    # 2 回目のレビューなどの括弧書き（「客先レビュー（2 回目）」）は外して数える（WBS の割り振りの比の引き方と同じ）。
-    # 「一括」は steps: [] の行（L6 に分けない）なので突き合わせない
-    l5 = {re.split(r"[（(]", s, maxsplit=1)[0].strip() for s in l5} - {"一括", ""}
+    l5 = set(estimate.l6_names(plan))
     phases = {_s(t.get("phase")) for t in types if _s(t.get("phase"))}
     if l1:
         for ph in sorted(phases):
@@ -2414,7 +2409,7 @@ def check_screens(repo: "Repo", rep: Report):
     """V1 想定の画面（functional-requirements の screens）が原本に無い機能・人・業務・遷移先を指す（エラー）/
     V2 人が画面で使う機能がどの画面にも無い・screens が無い（警告）/
     V3 種類「画面」の機能要件が残っている・共通の画面の点検表の画面が無い（警告。オーナー指摘 2026-12-20）/
-    V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に no_screen が無い・TBD（警告）。"""
+    V5 画面を持たない機能要件（種類が 外部IF・データ のほか）に no_screen が無い・TBD（警告）/ V6 使う人の足し忘れ（check_screen_users）。"""
     where = repo.rp("functional-requirements.yaml")
     doc = repo.r("functional-requirements.yaml")
     if not isinstance(doc, dict) or not items_of(doc):
@@ -2493,6 +2488,40 @@ def check_screens(repo: "Repo", rep: Report):
         rep.warn("V3", where, f"共通の画面 {g['id']}「{g['name']}」が画面一覧に無い{at}。{g['why']}。足し方: {g['hint']}。"
                               f"要らなければ screens_excluded に id と理由を書く。{_proposal_note(proposed.get(g['id']))}")
     check_common_functions(repo, rep, doc, proposed)
+    check_screen_users(repo, rep, where, screens)
+
+
+# 全員が使う画面（V6）: ログイン・メニューの種類と、名前で分かるもの
+EVERYONE_TYPES = ("ログイン・認証", "メニュー")
+# 名前の形で見る（「取込エラー一覧」「ヘルプデスクの受付」のような業務の画面は当てない）
+EVERYONE_NAMES = re.compile(r"パスワードの?(変更|再設定|再発行)|^(共通の?|システム)?エラー(の?(画面|案内|表示))?$|^(操作の?)?ヘルプ(の?(画面|表示))?$")
+
+
+def check_screen_users(repo: "Repo", rep: Report, where: str, screens: list[dict]) -> None:
+    """V6 使う人の足し忘れ: 全員が使う画面に社内の役割が 1 つか 2 つだけ無い・設計の画面の権限（roles）の役割が要件の使う人に無い（警告）。
+    使う人が未定（TBD）の画面は見ない。"""
+    import org_layout
+    people = {str(i.get("id")): i for i in items_of(repo.r("stakeholders.yaml"))}
+    users = {}
+    for sc in screens:
+        got = [_s(u) for u in as_list(sc.get("users"))]
+        if got and all(u in people for u in got):
+            users[_s(sc.get("id"))] = got
+    inner = [u for u in people if org_layout.side_or_guess(people[u]) not in org_layout.EXT_SIDES and any(u in v for v in users.values())]
+    for sc in screens:
+        sid, name = _s(sc.get("id")), _s(sc.get("name"))
+        if sid not in users or not (_s(sc.get("type")) in EVERYONE_TYPES or EVERYONE_NAMES.search(name)):
+            continue
+        lack = [u for u in inner if u not in users[sid]]
+        if 1 <= len(lack) <= 2 and len(inner) - len(lack) >= 2:
+            rep.warn("V6", where, f"全員が使う画面 {sid}「{name}」の使う人に、社内の {'・'.join(lack)} だけが無い。足し忘れなら users に足す"
+                                  "（無いままだと、画面と使う人の表で社内の画面に数えられ、表の形が変わる）")
+    for sc in items_of(repo.d("screens.yaml")):
+        sid = _s(sc.get("id"))
+        if sid not in users:
+            continue
+        if lack := [r for r in (_s(x) for x in as_list(sc.get("roles"))) if r in people and r not in users[sid]]:
+            rep.warn("V6", where, f"設計の画面 {sid} の権限（roles）にある {'・'.join(lack)} が、要件の画面の使う人（users）に無い。どちらが正しいかを決めてそろえる")
 
 
 def _proposed_checks(repo: "Repo") -> dict:
@@ -2619,6 +2648,55 @@ def check_map_lint(repo: Repo, rep: Report):
         rep.err("N7", CATALOG, f"{did}: {msg}")
 
 
+def _git_out(root: pathlib.Path, *args: str) -> bytes | None:
+    try:
+        p = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=false", *args], capture_output=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return p.stdout if p.returncode == 0 else None
+
+
+def pr_changed(root: pathlib.Path, rel: str) -> tuple[str, dict[str, str | None], list[str]] | None:
+    """PR の CI（GITHUB_BASE_REF がある）の、(分かれた所のコミット, 足した・変えた rel の下のファイル → 前の名前（新しい物は None）, 前からあるファイル)。
+    名前は root から。PR の外・比べる枝が読めないときは None。"""
+    base = os.environ.get("GITHUB_BASE_REF")
+    sha = base and (_git_out(root, "merge-base", f"origin/{base}", "HEAD") or b"").decode().strip()
+    if not sha:
+        return None
+    diff = _git_out(root, "diff", "--name-status", "-M", "--relative", "-z", "--diff-filter=d", sha, "HEAD", "--", rel)
+    tree = _git_out(root, "ls-tree", "-r", "--name-only", "-z", sha, "--", rel)
+    if diff is None or tree is None:
+        return None
+    fields, changed = iter(diff.decode("utf-8", "replace").split("\0")), {}
+    for status in fields:
+        if not status:
+            break
+        old = next(fields)
+        new = next(fields) if status[0] in "RC" else old
+        changed[new] = None if status[0] == "A" else old
+    return sha, changed, [x for x in tree.decode("utf-8", "replace").split("\0") if x]
+
+
+def _new_words(root: pathlib.Path, where: str, before: tuple) -> list[str]:
+    """where の社内の語のうち、分かれた所の同じ文書に無かった物と、数が増えた物。"""
+    import customer_words
+    sha, changed, tree = before
+    old = changed[where]
+    names = [old] if old else [x for x in tree if customer_words.doc_key(pathlib.PurePath(x).name) == customer_words.doc_key(pathlib.PurePath(where).name)]
+    had: dict[str, int] = {}
+    for name in names:
+        blob = _git_out(root, "show", f"{sha}:./{name}")
+        if blob is None:
+            continue
+        try:
+            counts = customer_words.tally(pathlib.Path(name), root, blob)
+        except (ValueError, KeyError, zipfile.BadZipFile, ElementTree.ParseError):   # 前の版が読めないときは、その版に語は無かったとする
+            continue
+        for w, n in counts.items():
+            had[w] = max(had.get(w, 0), n)
+    return sorted(w for w, n in customer_words.tally(root / where, root).items() if n > had.get(w, 0))
+
+
 def check_customer_words(repo: Repo, rep: Report):
     """N5 客先向けの生成物に社内の語か壊れた文がある（tools/customer_words.py）。"""
     out = repo.root / DP.OUT
@@ -2629,12 +2707,19 @@ def check_customer_words(repo: Repo, rep: Report):
     internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
                 if (tailor.info(d).get("show") == "内部管理" or tailor.internal(d))
                 and not (tailor.internal(d) and tailor.published(d))}   # 公開に出す社内向けの文書は語を見る（rev107 の (f)）
-    for rel, words in customer_words.scan(out, internal, repo.root).items():
+    before = pr_changed(repo.root, DP.OUT)   # PR で足した語は、仕様の確定を待たずに止める（前からある分は警告のまま）
+    hits = customer_words.scan(out, internal, repo.root)
+    if hits and before is None and os.environ.get("GITHUB_BASE_REF") and _git_out(repo.root, "rev-parse", "--is-inside-work-tree") is not None:
+        rep.warn("N5", DP.OUT, f"比べる枝 origin/{os.environ['GITHUB_BASE_REF']} が読めないので、今回足した語を分けられなかった（全部を警告にした）")
+    for rel, words in hits.items():
+        where = f"{DP.OUT}/{rel}"
+        new = _new_words(repo.root, where, before) if before and where in before[1] else []
+        say, why = (rep.err, f"この変更で足した語がある（{'・'.join(new[:8])}）。") if new else (rep.warn, "")
         if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
-            rep.warn("N5", f"{DP.OUT}/{rel}", f"案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
-                                               "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")
+            say("N5", where, f"{why}案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
+                             "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")
             continue
-        rep.warn("N5", f"{DP.OUT}/{rel}", f"客先向けの文書に社内の語か、番号を消した跡の壊れた文がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す。この案件で出してよい語は {tailor.FILE} の words の allow に書く")
+        say("N5", where, f"{why}客先向けの文書に社内の語か、番号を消した跡の壊れた文がある（{'・'.join(words[:8])}）。原本の文を、客先の言葉（役割の名前・文書の状態・中身）に直す。この案件で出してよい語は {tailor.FILE} の words の allow に書く")
 
 
 def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | None = None,

@@ -34,6 +34,7 @@ import id_shapes  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 import test_lock  # noqa: E402
 from stacks import definition as D  # noqa: E402
+from stacks import launch  # noqa: E402
 from stacks.unit_numbers import Numbers as _Numbers  # noqa: E402
 
 TECH = "docs/02-design/00-architecture/tech-stack.yaml"
@@ -100,6 +101,7 @@ FIELDS = {
     "env": Field(dict, REASON, "CI", "試験に要る道具の版と DB。案件の側が用意する"),
     "env.tools": Field(list, "任意", "CI", "`{name, version}` の並び。version は引用符で囲む。入った版の頭と照らす（\"24\" なら 24 の中のどれでもよい）"),
     "env.services": Field(str, "任意", "CI", "DB などを起こす compose のファイル。CI が起こし、healthcheck の合格まで待つ"),
+    "env.pass": Field(list, "任意", "入口を走らせる所", "入口に渡す、手元の環境変数の名前の並び（JAVA_HOME など）。`PATH`・`HOME`・言語・証明書・代理の設定は、書かなくても渡る。つなぐ先と鍵になり得る名前は書けない"),
     "dependency_commands": Field(list, REASON, "守り", "依存を変える命令の頭の並び。実装と試験の担当には打たせない。包みの命令（`./mvnw` など）も書く"),
     "screens": Field(dict, REASON, "画面の共通化の確かめ", "画面の置き場所。根の下のフォルダ"),
     "screens.shared": Field(str, "組の中", "画面の共通化の確かめ", "共通の部品"),
@@ -364,6 +366,10 @@ class _Form:
                     and not (self.bundle and field == "stack"):       # 同梱の部品は、案件の技術の行を知らない
                 self.bad(f"{at}.{field}", f"空。無いのが正しければ absent の {name} に理由を書く")
 
+        if (reset := entry.get("db_reset")) and not (c.get("env") or {}).get("services") and not {"env", "env.services"} & wrong \
+                and not self.home(str(reset), f"{D.ENTRY}/{c.get('id')}/"):       # 場所の誤りは、別に出る
+            self.bad(f"{at}.entry.db_reset", "env.services の無い部品は、DB を戻す入口を持てない（どの DB に打つかを確かめられない）。ファイルだけの DB は、試験が自分の一時のフォルダに作る")
+
     def rows(self, c: dict, at: str) -> None:
         for s in c.get("stack") or []:
             if not re.fullmatch(id_shapes.of("TS"), str(s)):
@@ -402,6 +408,9 @@ class _Form:
         for t in (c.get("env") or {}).get("tools") or []:
             if not isinstance(t, dict) or set(t) != {"name", "version"} or not all(map(_filled, t.values())):
                 self.bad(f"{at}.env.tools", f"{{name: 道具, version: \"版\"}} の組で書く。版は引用符で囲む（3.10 が 3.1 になる）: {t}")
+        for x in (c.get("env") or {}).get("pass") or []:
+            if why := launch.pass_error(x):
+                self.bad(f"{at}.env.pass", f"{x}: {why}")
         for x in c.get("dependency_commands") or []:
             if not _filled(x):
                 self.bad(f"{at}.dependency_commands", f"命令の頭を文字で書く: {x}")

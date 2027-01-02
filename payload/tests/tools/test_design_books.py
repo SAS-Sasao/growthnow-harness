@@ -646,3 +646,17 @@ def test_段の仕様書の版と状態は_表紙と_html_の頭と改版履歴�
     out = _approved_case(tmp_path / "b", only_inner)
     st, ap, heads, cover, revs = _four_places(out, "43-外部結合テスト", "DOC-T08", "外部結合テスト仕様書")
     assert (st, ap, heads, revs) == ("未着手", None, ["v2案（未着手）"], []) and "v1" not in cover
+
+
+def test_設計の画面遷移図は_長い名前の箱が下の箱と重ならない():
+    import design_figs
+    import figure_lint
+    long_ = "受注の内容を確かめて在庫を引き当てる画面（取引先ごとの例外があるときは、営業の担当が内容を確かめてから登録する）"
+    items = [{"id": "SC-01", "name": "ログイン", "type": "ログイン・認証"}, {"id": "SC-02", "name": long_, "type": "検索と一覧", "to": ["SC-04"]},
+             {"id": "SC-03", "name": "出荷の一覧", "type": "検索と一覧", "to": ["SC-04"]}, {"id": "SC-04", "name": "受注の登録", "type": "登録・更新"}]
+    model = type("M", (), {"fr_screens": {}, "items": lambda self, kind: items if kind == "screens" else []})()
+    for x in items:
+        x["next"] = x.pop("to", [])
+    html = design_figs.fig_design_screen_flow({"_design": model}, doc_id="DOC-D02")
+    assert "取引先ごとの例外" in html
+    assert figure_lint.lint_svg(html) == []

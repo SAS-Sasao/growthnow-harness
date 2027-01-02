@@ -1,0 +1,119 @@
+# 部品の道具と DB をそろえる道具（tools/stacks/environment.py）の単体の仕様（内の輪）。試験は tests/tools/test_stack_env.py が、この表から 1 行 1 件で作る。
+#   compose  … 下の base.compose に手を入れて（set。null は消す）静的な確かめを回し、says の文字が全部出るか。says が空なら指摘 0 件
+#   filled   … 正しい書き方に、起きた DB の番号 41001 を入れた値（want）
+#   versions … 入口 setup が書いた versions.txt（text）を env.tools（tools）と照らし、says の文字が全部出るか
+# 順・終了コード・Docker とのやりとりは test_stack_env.py に直に書き、id を試験の名前に入れる（Docker は偽の物。本物は汎用版の tests/harness/test_stack_env_real.py）
+target: tools/stacks/environment.py
+base:
+  compose:
+    services:
+      db:
+        image: mysql:8.4
+        ports: ["3306"]
+        healthcheck: {test: [CMD, mysqladmin, ping]}
+    x-env: {DB_HOST: "${db.host}", DB_PORT: "${db.port}", DB_USER: app, DB_PASSWORD: ci-only}
+items:
+  # ---- DB を起こす compose のファイル。書ける物だけを決め、ほかは全部止める
+  - {id: SE-UT-01, what: 正しい書き方, compose: {}, says: []}
+  - {id: SE-UT-02, what: 版の無いイメージ, compose: {services.db.image: mysql}, says: [services.db.image, 版]}
+  - {id: SE-UT-03, what: latest と、外から変わる版, compose: {services.db.image: "mysql:latest", services.b: {image: "redis:${V:-7}", healthcheck: {test: [CMD, x]}}}, says: [services.db.image, services.b.image]}
+  - {id: SE-UT-04, what: 番号つきの置き場所の名前は、版ではない, compose: {services.db.image: "127.0.0.1:5000/mysql"}, says: [services.db.image]}
+  - {id: SE-UT-05, what: 指紋で固定したイメージと、自分で組み立てるイメージは通る, compose: {services.db.image: "mysql@sha256:0a", services.b: {build: ./b, healthcheck: {test: [CMD, x]}}}, says: []}
+  - {id: SE-UT-06, what: healthcheck が無い（起きる前に試験が始まる）, compose: {services.db.healthcheck: null}, says: [services.db.healthcheck]}
+  - {id: SE-UT-07, what: healthcheck を切っている, compose: {services.db.healthcheck: {disable: true}}, says: [services.db.healthcheck]}
+  - {id: SE-UT-25, what: 確かめ方を書いたまま切っている, compose: {services.db.healthcheck.disable: true}, says: [services.db.healthcheck]}
+  - {id: SE-UT-22, what: 切る書き方の healthcheck, compose: {services.db.healthcheck: {test: [NONE]}}, says: [services.db.healthcheck]}
+  - {id: SE-UT-08, what: 書ける欄の外（ほかの組・機械・ファイルに手が届く物、起きない物）, compose: {services.db.container_name: db, services.db.network_mode: host, services.db.extends: {file: b.yaml, service: db}, services.db.env_file: [.env], services.db.profiles: [x], services.db.volumes_from: ["container:dev"], include: [a.yaml]}, says: [services.db.container_name, services.db.network_mode, services.db.extends, services.db.env_file, services.db.profiles, services.db.volumes_from, include]}
+  - {id: SE-UT-09, what: ほかと共有する入れ物・場所を指す入れ物（止めるときにデータを消してしまう）, compose: {volumes: {a: {external: true}, b: {name: shared}, c: null, d: {driver_opts: {type: none, o: bind, device: /srv/dev}}}}, says: [volumes.a, volumes.b, volumes.d]}
+  - {id: SE-UT-10, what: 手元のフォルダを付けるのは、読むだけの時だけ, compose: {services.db.volumes: ["../.data/mysql:/var/lib/mysql", "/srv/dev:/var/lib/mysql:rw", "~/d:/x", "${D}:/x", {type: bind, source: ./a, target: /x}]}, says: [../.data/mysql, /srv/dev, ~/d, "${D}", ./a]}
+  - {id: SE-UT-26, what: 読むだけのフォルダと、この組だけの入れ物は通る, compose: {services.db.volumes: ["./init:/docker-entrypoint-initdb.d:ro", "data:/var/lib/mysql", /var/tmp/x, {type: bind, source: ./a, target: /x, read_only: true}, {type: volume, source: data, target: /y}, {type: tmpfs, target: /z}], volumes: {data: null}}, says: []}
+  - {id: SE-UT-19, what: 外の番号・住所・別の種類を書いている（外の番号は道具が決める）, compose: {services.db.ports: ["127.0.0.1:3306:3306", "3307:3306", "3300-3310", "3306/udp", {target: 3306, published: 3306}, {target: 3308, protocol: udp}]}, says: ["3308", "127.0.0.1:3306:3306", "3307:3306", 3300-3310, 3306/udp, published]}
+  - id: SE-UT-71
+    what: 手元の環境変数を DB に入れる書き方（変数の穴・値の無い環境変数）。手元と CI で違う DB になる
+    compose: {services.db.environment: {A: "${DATABASE_URL}", B: $HOME, C: null, D: "a$$b"}, services.b: {image: "a:1", healthcheck: {test: [CMD, "x-${E}"]}, environment: [F, "G=1", "H=$$x"]}}
+    says: [services.db.environment.A, services.db.environment.B, services.db.environment.C, services.b.healthcheck.test, services.b.environment.F]
+  - {id: SE-UT-72, what: 入れ物の中で読む変数（$$）と、値のある環境変数は通る, compose: {services.db.environment: ["G=1", "H=", "I=$$x"], services.db.healthcheck.test: [CMD-SHELL, "ping -u$$USER"]}, says: []}
+  - {id: SE-UT-21, what: services が無い, compose: {services: null}, says: [services]}
+  - {id: SE-UT-27, what: 形の違い（並びでない・組でない）, compose: {services.db.ports: 3306, services.db.volumes: a, services.b: x, volumes: [a]}, says: [services.db.ports, services.db.volumes, services.b, volumes]}
+  # ---- 接続の値。つなぐ先は穴（${db.host} など）だけで書く
+  - {id: SE-UT-11, what: 接続の値が無い, compose: {x-env: null}, says: [x-env]}
+  - {id: SE-UT-18, what: つなぐ先の穴が 1 つも無い, compose: {x-env: {DB_USER: app}}, says: [x-env, 穴]}
+  - {id: SE-UT-12, what: 接続の値に使えない名前, compose: {x-env.PATH: x, x-env.GITHUB_ENV: x, x-env.GN_RESULTS: x, x-env.db_name: x, x-env.COMPOSE_FILE: x}, says: [x-env.PATH, x-env.GITHUB_ENV, x-env.GN_RESULTS, x-env.db_name, x-env.COMPOSE_FILE]}
+  - {id: SE-UT-13, what: 接続の値の形（真偽値・改行・空）, compose: {x-env.A: true, x-env.B: "a\nC=d", x-env.C: ""}, says: [x-env.A, x-env.B, x-env.C]}
+  - {id: SE-UT-14, what: 無い部品の穴・番号の無い部品の穴・番号が 2 つある部品の穴・知らない穴, compose: {services.b: {image: "b:1", healthcheck: {test: [CMD, x]}}, services.c: {image: "c:1", ports: [1, 2], healthcheck: {test: [CMD, x]}}, x-env.A: "${nai.port}", x-env.B: "${b.port}", x-env.C: "${c.port}", x-env.D: "${db.user}", x-env.E: "${DB}"}, says: [x-env.A, x-env.B, x-env.C, x-env.D, x-env.E]}
+  - id: SE-UT-15
+    what: つなぐ先になりうる書き方は、全部止める（1 つずつ、正しい DB_HOST と DB_PORT に足す）
+    refused:
+      DB_HOST: [localhost, 127.0.0.1, db, db.example.com]
+      DB_PORT: ["3306", 3306]
+      DBHOST: [dev]
+      PGHOSTADDR: [10.0.0.5]
+      DB_SERVER: [dev]
+      DB_ADDR: [dev, "db.example.com:3306"]
+      DATABASE_URL: ["mysql://app:x@127.0.0.1/app", dev, "mysql://db.example.com/app?x=${db.address}", "mysql://app@${db.host}/app", "mysql://${db.address},other/app", "mysql://${db.address},other:3306/app",
+                     "mysql://${db.host}:3306/app", "mysql://localhost:${db.port}/app", "mysql://${db.address}.example.com/app", "mysql://app@dev@${db.address}/app", "x${db.address}", "mysql://dev/app${db.address}", "mysql://${db.address}/app\nX=1", "mysql://${db.host} port=${db.port}", "mysql://${db.address}/app?alt=localhost", "mysql://${db.address}/app?alt=db.example.com",
+                     "mysql://${db.address}/app?alt=fe80::a", "mysql://${db.address}/app?alt=dev:3306", "mysql://${db.address}/app?alt=$DEV"]
+      DB_DSN: ["host=db.example.com port=5432", "host=db.example.com port=${db.port}", "host=${db.host} port=5432", "host=${db.host} user=app", "host=${db.host} port=${db.port} hostaddr=dev", "host=${db.host} port=${db.port} port=3306", "host=${db.host},dev port=${db.port}",  "app:x@tcp(10.0.0.5:3306)/app", "app:x@tcp(dev)/app?a=${db.address}", "app@/app"]
+      CONN: ["Host=db.example.com;Port=5432", "Server=db.example.com,1433", "Server=${db.host},1433", "Server=${db.host};Data Source=dev", "Server = dev;Port=${db.port}", "jdbc:oracle:thin:@db.example.com:1521/x", "jdbc:oracle:thin:@dev:1521:XE", "jdbc:oracle:thin:@//${db.host}:1521/XE", "jdbc:oracle:thin:@//${db.address}/XE,dev", "jdbc:oracle:thin:@${db.address}:XE@dev", "jdbc:oracle:thin:@${db.address}:1521", "::1", "[::1]:${db.port}", "db.example.com"]
+      DB_TARGET: [localhost, "3306", 10.0.0.5, "a b"]
+      PGSERVICE: [dev]
+      MYSQL_UNIX_PORT: [/var/run/mysqld/mysqld.sock]
+      DB_SOCKET: [dev]
+  - id: SE-UT-20
+    what: 穴で書いたつなぐ先は通り、今の番号が入る
+    filled:
+      A_URL: ["jdbc:mysql://${db.address}/app?useSSL=false", "jdbc:mysql://127.0.0.1:41001/app?useSSL=false"]
+      B_URL: ["postgres://app:ci-only@${db.host}:${db.port}/app", "postgres://app:ci-only@127.0.0.1:41001/app"]
+      C_DSN: ["app:ci-only@tcp(${db.address})/app", "app:ci-only@tcp(127.0.0.1:41001)/app"]
+      D_DSN: ["host=${db.host} port=${db.port} user=app dbname=app", "host=127.0.0.1 port=41001 user=app dbname=app"]
+      E: ["Server=${db.host},${db.port};User=sa;Database=app", "Server=127.0.0.1,41001;User=sa;Database=app"]
+      F: ["jdbc:oracle:thin:@${db.address}/x", "jdbc:oracle:thin:@127.0.0.1:41001/x"]
+      ORA_A: ["jdbc:oracle:thin:@//${db.address}/XEPDB1", "jdbc:oracle:thin:@//127.0.0.1:41001/XEPDB1"]
+      ORA_B: ["jdbc:oracle:thin:@${db.address}:XE", "jdbc:oracle:thin:@127.0.0.1:41001:XE"]
+      ORA_C: ["jdbc:oracle:thin:app/ci-only@//${db.host}:${db.port}/XEPDB1", "jdbc:oracle:thin:app/ci-only@//127.0.0.1:41001/XEPDB1"]
+      ORA_D: ["jdbc:oracle:thin:@${db.host}:${db.port}:XE", "jdbc:oracle:thin:@127.0.0.1:41001:XE"]
+      G: ["Host=${db.host};Port=${db.port};Username=app", "Host=127.0.0.1;Port=41001;Username=app"]
+      DB_HOST: ["${db.host}", 127.0.0.1]
+      DB_NAME: [app_test-1, app_test-1]
+  # ---- 入った版の照らし
+  - {id: SE-UT-30, what: 点で区切った単位で、書いた分だけを照らす, versions: {tools: [{name: java, version: "21"}, {name: go, version: "3.1"}], text: "java\t21.0.5\ngo\t3.1.4\nextra\t1\n"}, says: []}
+  - {id: SE-UT-31, what: 3.1 は 3.10 に当たらない, versions: {tools: [{name: go, version: "3.1"}], text: "go\t3.10.0\n"}, says: [go, "3.1", "3.10.0"]}
+  - {id: SE-UT-32, what: 頭の v は読み飛ばす, versions: {tools: [{name: a, version: "24"}], text: "a\tv24.16.0\n"}, says: []}
+  - {id: SE-UT-33, what: 書いていない道具・読めない行, versions: {tools: [{name: a, version: "1"}, {name: b, version: "2"}], text: "a 1.0\n"}, says: [a 1.0, b]}
+  - {id: SE-UT-34, what: 同じ道具を 2 度書いた（どちらが使われるか分からない）, versions: {tools: [{name: a, version: "1"}], text: "a\t1.0\na\t2.0\n"}, says: [a, 2 度]}
+  - {id: SE-UT-35, what: 行の終わりが CRLF・頭に印（BOM）のあるファイル, versions: {tools: [{name: a, version: "1"}, {name: b, version: "2"}], text: "\uFEFFa\t1.0\r\nb\t2.0\r\n"}, says: []}
+  - {id: SE-UT-36, what: 空のファイル, versions: {tools: [{name: a, version: "1"}], text: ""}, says: [a]}
+  # ---- 順とやりとり
+  - {id: SE-UT-40, what: "道具 → 版の照らし → DB を起こして待つ → db_reset を 2 度、の順に打ち、接続の値を後の段へ渡す"}
+  - {id: SE-UT-41, what: 手元の接続の設定は、db_reset に 1 つも渡らない}
+  - {id: SE-UT-42, what: 定義の無い案件と、同梱の部品では、何も起こさずに 0 で終わる}
+  - {id: SE-UT-43, what: 版が合わなければ、DB を起こす前に止まる}
+  - {id: SE-UT-44, what: 2 度目の db_reset が落ちたら止まる}
+  - {id: SE-UT-45, what: この道具が起こした DB が動いていなければ、db_reset を打たない}
+  - {id: SE-UT-46, what: 止めるのは自分の組だけで、作業場所ごとに組の名前が違う}
+  - {id: SE-UT-47, what: "同じ DB を使う部品の片方だけを選んでも、DB を戻す部品の道具と db_reset が動く"}
+  - {id: SE-UT-48, what: Docker が無い・定義が壊れている・知らない部品は、読める文と 2}
+  - {id: SE-UT-49, what: DB が起きなければ記録を見せ（合言葉は伏せる）、起こした物を片付けて 1}
+  - {id: SE-UT-50, what: 終わらない入口は、子ごと止める}
+  - {id: SE-UT-51, what: setup が無い部品の版は「照らしていない」と出す}
+  - {id: SE-UT-52, what: "2 つのファイルで、同じ名前の接続の値が違う物を指せば止まり、同じなら通る"}
+  - {id: SE-UT-53, what: env.services の無い部品は、db_reset を持てない（定義の確かめで止まる）}
+  - {id: SE-UT-54, what: 試験の間に呼ぶたびに、今の番号を聞き直す}
+  - {id: SE-UT-55, what: CI から呼ぶ部品（tools/stacks/env/action.yml）は、この道具の prepare だけを打つ}
+  - {id: SE-UT-56, what: 同梱の compose のファイルは自分の確かめを通り、版と値が今の CI と同じ}
+  - {id: SE-UT-57, what: DB のファイルに誤りがあれば、道具も入れずに止まる}
+  - {id: SE-UT-58, what: "別の DB に 1 度も届かない（番号の変化 × つなぐ先の Docker × 接続の値の書き方 × 部品の選び方の総当たり）"}
+  - {id: SE-UT-59, what: つなぐ先の Docker がこの機械の物でなければ、prepare・reset・down を 2 で止める}
+  - {id: SE-UT-60, what: 戻す部品が無い DB は「戻していない」と理由を出し、reset は 2}
+  - {id: SE-UT-61, what: どこで止められても・落ちても、起こした物と入口を残さない}
+  - {id: SE-UT-62, what: 定義の置き方の誤りとフォルダの間違いは、どの命令も 2（0 は、本当に定義が無い時だけ）}
+  - {id: SE-UT-63, what: 実行の印が無い・CRLF の入口は、部品の名前と直し方を出して 2}
+  - {id: SE-UT-64, what: 手元の COMPOSE_ で始まる設定と .env は、起こす物を変えない}
+  - {id: SE-UT-65, what: Docker に渡す物は、外の番号が空きまかせ・この機械だけで、x-env が無く、ほかの書き方は元のまま}
+  - {id: SE-UT-66, what: 組の名前は、リンクで入っても同じで、同じ名前の別のフォルダなら違う}
+  - {id: SE-UT-67, what: 消えたかを見ていない事を、prepare が出す}
+  - {id: SE-UT-68, what: 入口は案件の直下で走り、DB の組だけを指す compose のファイルを受け取る。1 でない失敗も止まる}
+  - {id: SE-UT-69, what: DB が 2 つのファイルにある時、片方でも動いていなければ打たない。down の失敗は 1}
+  - {id: SE-UT-70, what: 合言葉は、どの出力にも出ない}
+  - {id: SE-UT-73, what: 戻した後の接続の値を、本人だけが読めるファイルに書ける。今あるファイルとリンクには書かず、戻しもしない}
+  - {id: SE-UT-74, what: 接続の値のファイルは案件の中（リンクをたどった先も）に作らない。戻しが落ちたら、空のファイルも残さない}

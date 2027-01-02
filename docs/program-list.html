@@ -254,7 +254,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-全部のソースは-5-つのどれか-1-つに入る">全部のソースは、5 つのどれか 1 つに入る</h2>
 <p>数えなかったファイルが黙って消えると、見積の根拠が狂う。そこで、Git が見ている全部のソースを、次の 5 つのどれか 1 つに必ず入れる。
 どれにも入らないソースが 1 つでもあれば、名前を出して止める（終わりの値 2。一覧・集計・本も作らない）。</p>
-<p><strong>全部のソース ＝ 実コード ＋ 試験 ＋ 自動で作った物 ＋ 数えられない ＋ 外すと決めた物</strong>（<code class="nw">check</code> の終わりと、本の「読み方」に、本数と、外した理由ごとの本数が出る）</p>
+<p><strong>全部のソース ＝ 実コード ＋ 試験 ＋ 自動で作った物 ＋ 数えられない ＋ 外すと決めた物</strong>（<code class="nw">check</code> が、本数と、実コードに入れなかった理由ごとの本数を出す。本の「読み方」には、本数と外した理由が出る）</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -270,7 +270,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>試験</td>
-<td><div class="cw xl">作り方の定義が試験とする場所と名前の物。定義が決めていなければ、言語ごとの名前の形（<code class="nw">*.test.*</code>・<code class="nw">*.spec.*</code>・<code class="nw">test_*.py</code>・<code class="nw">*_test.*</code>・<code class="nw">*Test.java</code> など）。<code class="nw">src</code> の中にあっても試験に数える</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">tests/</code> の下・作り方の定義が試験とする置き場所・名前の形の、どれかに当たる物。</span><span class="s"><code class="nw">tests.kinds</code> には頼らない。</span><span class="s">名前の形は言語ごとに決まっている（<code class="nw">*.test.*</code>・<code class="nw">*.spec.*</code>・<code class="nw">test_*.py</code>・<code class="nw">*_test.*</code>・<code class="nw">*Test.java</code> など）。</span><span class="s"><code class="nw">src</code> の中にあっても試験に数える</span></div></td>
 </tr>
 <tr>
 <td>自動で作った物</td>
@@ -282,13 +282,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>外すと決めた物</td>
-<td><div class="cw xl"><code class="nw">skip</code>（理由を書く）・定義の <code class="nw">other</code> と <code class="nw">outside</code>・取り寄せる部品の指定（<code class="nw">depends</code>）・配った道具・文書と設計と開発の道具のフォルダ・規模に数えない種類（データなど）</div></td>
+<td><div class="cw xl"><code class="nw">skip</code>（理由を書く）・定義の <code class="nw">other</code> と <code class="nw">outside</code>・取り寄せる部品の指定（<code class="nw">depends</code>）・配った道具・文書と設計と開発の道具のフォルダ・規模に数えない種類（データなど）・試験の走り方を決めるファイル</div></td>
 </tr>
 </tbody>
 </table>
 </div>
 <p>ソースとは、言語の分かるファイル（拡張子・名前・先頭の <code class="nw">#!</code> で見分ける。数え方の決まりが無い言語も入る）と、<code class="nw">roots</code> の中の全部のファイルと、作り方の定義がソースか試験とするファイルである。
-<code class="nw">roots</code> の外にある設定とデータの形（YAML・JSON・CSV など）と文書は、見ていない。</p>
+<code class="nw">roots</code> の外にある設定とデータの形（YAML・JSON・CSV など）・文書・画像は、見ていない。それ以外の種類の分からないファイルは、本数と名前を知らせる（止めない）。</p>
 <h2 id="s-終わりの値と-止まる物-知らせる物">終わりの値と、止まる物・知らせる物</h2>
 <div class="tbl stack">
 <table>
@@ -455,7 +455,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-ほかの言語を足す-読み手">ほかの言語を足す（読み手）</h2>
 <p>道具は言語の名前を知らない。作り方の定義の部品に <code class="nw">entry.programs</code> を書くと、その部品のファイルは案件の読み手（例: <code class="nw">script/gn/api/programs</code>）が読む。
 書かなければ、同梱の読み手（Python・TypeScript・JavaScript・CSS・HTML・SQL・シェル・設定のファイル）が読む。</p>
-<p>読み手は、標準入力から JSON（<code class="nw">files</code> 読むファイル・<code class="nw">known</code> 一覧の全部のファイル・<code class="nw">tables</code> テーブルの名前・<code class="nw">test_files</code> 渡した中の試験のファイル・<code class="nw">scenarios</code> シナリオの題・<code class="nw">features</code> ファイルごとの題）を受け、
+<p>読み手は、<code class="nw">script/gn/&lt;部品の番号&gt;/</code> の下に置く（外の物・リンク・ほかの部品の物は走らせずに止める）。1 つ目の引数で渡されたファイルから JSON（<code class="nw">files</code> 読むファイル・<code class="nw">known</code> 一覧の全部のファイル・<code class="nw">tables</code> テーブルの名前・<code class="nw">test_files</code> 渡した中の試験のファイル・<code class="nw">scenarios</code> シナリオの題・<code class="nw">features</code> ファイルごとの題）を受け、
 標準出力に <code>{"files": {パス: 答え}, "unread": {パス: 数えられない訳}}</code> を返す。答えに無いファイルは「数えられない」になる。</p>
 <div class="tbl stack">
 <table class="n1">

@@ -51,12 +51,12 @@ except Exception as e:                    # 定義が使えなければ、どの
     if not type(e).__module__.startswith("stacks"):
         raise
     block(f"作り方の定義が使えない: {e}。直してから終える")
-for name, cmd, limit in [*([("単体テスト", [sys.executable, "-m", "pytest", "-q", "tests/unit", "-x"], 300)]
+for name, cmd, limit in [*([("単体テスト", ["-m", "pytest", "-q", "tests/unit", "-x"], 300)]
                            if g is None or g.given("tests/unit/a/test_a.py") else []),
-                         ("テストの確定", [sys.executable, "tools/test_lock.py", "check", "--require-all"], 30),
-                         ("spec-check", [sys.executable, "tools/spec_check.py", "--build"], 480)]:
+                         ("テストの確定", ["tools/test_lock.py", "check", "--require-all"], 30),
+                         ("spec-check", ["tools/spec_check.py", "--build"], 480)]:
     try:
-        p = subprocess.run(cmd, cwd=base, capture_output=True, text=True, timeout=limit)
+        p = subprocess.run([sys.executable, *cmd], cwd=base, capture_output=True, text=True, timeout=limit)
     except subprocess.TimeoutExpired:     # 時間切れは「通った」にしない
         fails.append(f"{name} が {limit} 秒で終わらない")
         continue
@@ -67,8 +67,11 @@ for name, cmd, limit in [*([("単体テスト", [sys.executable, "-m", "pytest",
 if g:
     locked = g.locked_parts(f for lock in test_locks().load(base)[0].values() for f in lock["files"])
     (base / ".claude/state/tmp").mkdir(parents=True, exist_ok=True)
+    from stacks import launch            # 入口を起こすのは、ここだけ（渡す環境変数・止め方・承認の照らし）
+    parts = {c.id: c.data for c in g.d.components}
+    ran = {c.id for c in [g.component("tests/unit/a/test_a.py")] if c and g.given("tests/unit/a/test_a.py")}      # 上の pytest で走らせた部品
     suites = g.suites()
-    if left := sorted(locked - {part for part, _, _ in suites}):
+    if left := sorted(locked - ran - {part for part, _, _ in suites}):
         tell.append(f"部品 {'・'.join(left)} は、確定した試験があるのに試験の入口（entry.test）が定義に無い。終わりの確かめでは走らせていない")
     if suites and (off := entry_changed(base)):        # 承認の前の入口は走らせない。走らせられる形にするのは人
         fails.append(f"部品の試験を確かめていない。入口（script/gn/）が main に入った物と違い、人の承認を待っている（{off}）。入口の変更は、定義の PR で先に入れる。"
@@ -80,16 +83,9 @@ if g:
             fails.append(f"{name} を走らせる時間が残っていない（全部で {WHOLE} 秒まで）")
             continue
         with tempfile.TemporaryDirectory(dir=base / ".claude/state/tmp", ignore_cleanup_errors=True) as out:
-            try:
-                p = subprocess.run([str(base / entry), out], cwd=base, capture_output=True, text=True, errors="replace", timeout=limit)
-            except subprocess.TimeoutExpired:
-                fails.append(f"{name} が {limit} 秒で終わらない")
-                continue
-            except OSError as e:
-                fails.append(f"{name} を走らせられない: {e}")
-                continue
-            if p.returncode:
-                fails.append(f"{name} が落ちている:\n{(p.stdout + p.stderr)[-1500:]}")
+            got = launch.run(base, {"id": part, **parts[part]}, "test", [out], seconds=limit)
+            if not got.ok:
+                fails.append(f"{name} が落ちている: {got.why}\n{got.out[-1500:]}")
             elif part in locked and not any(pathlib.Path(out).rglob("*.xml")):
                 fails.append(f"{name} が結果のファイル（渡したフォルダの *.xml）を書かずに終わった。走っていない試験は通ったと見ない")
 if fails:

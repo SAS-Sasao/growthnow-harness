@@ -14,10 +14,12 @@ color: orange
 
 ## 読むもの
 - `docs/02-design/00-architecture/tech-stack.yaml`（確定。PoC のときは `docs/01-requirements/03-system/tech-stack.yaml` の案）
+- `docs/02-design/00-architecture/build-definition.yaml`（作り方の定義。あれば必ず）と、手本 `.claude/skills/env-setup/references/components.md`
 - `db/schema.sql`（生成物。DB の初期化に使う）
 
 ## 書くもの
 - `Dockerfile`・`docker/`・`compose.yaml`・`.devcontainer/`
+- 作り方の定義のある案件では、部品の入口 `script/gn/<部品>/`（道具を入れる `setup`・DB を戻す `db_reset` など）と、定義の `env.services` のファイル。手本のとおりに書く。定義は書かず、足りなければ理由を返す
 - アプリの依存の定義と lock: `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`（`src/` の下の画面のものを含む）。ほかの担当は書けない。`uv add`・`npm install <名前>` で版を固定して足し、lock も一緒に残す。画面の単体の試験の走らせ方（`package.json` の `scripts` の `test`）と集め方の設定（`vitest.config.*`・`vitest.workspace.*`・`jest.config.*`）も書く（`vite.config.*` には試験の設定を書かない。`test`・`test:*` は `&&` でつなぎ、`-t`・`--changed` などの絞る指定を入れない）。技術スタックに無いライブラリは足さず、理由を返す。`pyproject.toml` は依存のほかの所（テストの設定など）を変えない
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
@@ -26,7 +28,7 @@ color: orange
 - イメージと道具の版を固定する（`latest` を使わない）
 - 秘密情報は `.env`（Git に入れない）から読む形にし、値は書かない。`.env.example` は人に頼む（書けない場所のため、返答で中身を返す）
 - 既定は Ubuntu か公式の言語のイメージ・PostgreSQL。技術スタックに無いものを足さない
-- DB の接続先は、アプリとテストに環境変数 `PGHOST`・`PGPORT`・`PGUSER`・`PGPASSWORD`・`PGDATABASE` で渡す（案件の CI の workflow `ci` が同じ名前で渡す）。手元で `uv run pytest` を打つときの値の与え方も返答に書く
+- DB の接続先は（作り方の定義で `env.services` を書いた部品は手本の `x-env` に従う。ほかは）、アプリとテストに環境変数 `PGHOST`・`PGPORT`・`PGUSER`・`PGPASSWORD`・`PGDATABASE` で渡す（案件の CI の workflow `ci` が同じ名前で渡す）。手元で `uv run pytest` を打つときの値の与え方も返答に書く
 - **画面を通す試験のための起動の台本 `docker/e2e-up.sh` を書く**: 設定を例から作り（既にあれば上書きしない）、アプリを立ち上げ、見本データを入れ、画面が応えるまで待つ。応えなければ 0 でない値で終わる。毎晩の CI（workflow `nightly`）が、何も無い Ubuntu で `bash docker/e2e-up.sh` を打ってから `tests/e2e/` を回す。秘密の値は要らない形（手元の代わりの部品）にする
 - **見かけの検査の道具（ハーネスの道具。技術スタックの外でも入れる）**: `.devcontainer/` と開発用のイメージに、LibreOffice（`soffice`。Word・Excel・PowerPoint を PDF にする）・日本語のフォント・Playwright の Chromium を入れる（Skill `visual-check` が使う）
   - sudo（root）が使えるとき: `apt-get install -y --no-install-recommends libreoffice-writer libreoffice-calc libreoffice-impress fonts-noto-cjk` と `uv run playwright install --with-deps chromium`
@@ -40,6 +42,7 @@ color: orange
 
 ## 終わりの条件
 - `docker compose config` が通る。動かせる環境なら `docker compose up -d` と疎通の確認が通り、`docker compose down` で止めた
+- 作り方の定義のある案件は、`uv run python tools/stacks/environment.py` の `prepare`・`reset`・`down` が 0 で終わり、足した行が `reset` で消えることを見た
 
 ## 返し方
 - 何をどこに書いたか、実行したコマンドと結果、**確かめていないこと**を分けて返す

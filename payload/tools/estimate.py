@@ -940,13 +940,31 @@ def cmd_rates(root, a) -> int:
     return 0
 
 
-def parse_steps(vals: list[str]) -> dict[str, float]:
+def l6_names(plan) -> list[str]:
+    """WBS の L6 の作業の名前（plan.yaml の wbs.steps と、成果物の行の steps。出た順）。2 回目のレビューなどの括弧書きは外して数え
+    （WBS の割り振りの比の引き方と同じ）、「一括」は L6 に分けない行なので入れない。作業日数の内訳の名前は、これにそろえる（検査 K3）。"""
+    wbs = plan.get("wbs") if isinstance(plan, dict) and isinstance(plan.get("wbs"), dict) else {}
+    found = [str(x) for x in wbs.get("steps") or []]
+    for it in wbs.get("items") or []:
+        for st in (it.get("steps") or []) if isinstance(it, dict) and isinstance(it.get("steps"), list) else []:
+            found.append(str(st.get("step") or "") if isinstance(st, dict) else str(st))
+    names = (re.split(r"[（(]", s.strip(), maxsplit=1)[0].strip() for s in found)
+    return [s for s in dict.fromkeys(names) if s not in ("", "一括")]
+
+
+def parse_steps(vals: list[str], names: list[str] = STEPS) -> dict[str, float]:
     out = {}
     for v in vals or []:
         k, _, n = v.partition("=")
-        if k not in STEPS:
-            raise SystemExit(f"--step の名前「{k}」は L6 の名前（{'・'.join(STEPS)}）でない")
-        out[k] = float(n)
+        if k not in names:
+            raise SystemExit(f"--step の名前「{k}」は L6 の名前（{'・'.join(names)}）でない")
+        try:
+            days = float(n)
+        except ValueError:
+            days = -1.0
+        if not 0 <= days < float("inf"):
+            raise SystemExit(f"--step「{v}」の日数は 0 以上の数で書く")
+        out[k] = days
     return out
 
 
@@ -974,9 +992,14 @@ def cmd_days(root, a) -> int:
         if a.days is not None:
             t["per_unit"] = a.days
         if a.step:
+            known = list(dict.fromkeys(str(x) for x in wd.get("steps") or STEPS))
+            names = list(dict.fromkeys([*known, *STEPS, *l6_names(load(find(root, "plan.yaml")))]))
+            given = parse_steps(a.step, names)
             pu = dict(t.get("per_unit")) if isinstance(t.get("per_unit"), dict) else {}
-            pu.update(parse_steps(a.step))
-            t["per_unit"] = {s: pu[s] for s in STEPS if s in pu}
+            pu.update(given)
+            t["per_unit"] = {s: pu[s] for s in [*names, *(k for k in pu if k not in names)] if s in pu}
+            if new := [s for s in given if s not in known]:   # 内訳の名前の一覧に無い名前は、検査 K3 が突き合わせられない
+                wd["steps"] = known + new
         if a.wbs:
             t["wbs"] = a.wbs
         wd["types"] = types

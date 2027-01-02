@@ -41,8 +41,13 @@ def test_打ち方の例は全部_道具が読める形(tmp_path):
     spec.write_text("機能: 受注\n  @FN-001\n  シナリオ: a\n", encoding="utf-8")
     calls = re.findall(r"^/build-loop (.+)$", GUIDE, re.M)
     assert len(calls) >= 6
-    for c in calls:
-        words = c.split("#")[0].replace("{Issue 番号}", "12").split()
+    pages = [*(ROOT / "docs").glob("*.md"), *(ROOT / "payload").rglob("*.md"), ROOT / "README.md"]      # 手引き・Skill・ひな形のどこに書いた呼び方も
+    written = [c for p in pages if p.name != "changelog.md" and ".venv" not in p.parts
+               for c in re.findall(r"(?:^|`)/build-loop ([^`\n]+)", p.read_text(encoding="utf-8"), re.M)]
+    assert len(written) > len(calls)
+    for c in written:
+        words = re.sub(r"<[^>]*>", "受注", c.split("#")[0].replace("{Issue 番号}", "12").replace("local|poc|aws", "local")).split()
+        words += ["local"] if words[-1] == "--deploy" else []                 # 引数の名前だけを指した文
         build_scope.parse(tmp_path, words)
     used = " ".join(calls)
     for a in build_scope.ARGS:                            # どの引数にも、打ち方の例が 1 つある
@@ -55,6 +60,11 @@ def test_ラベルは_新しい案件に作られ_手引きと手順書に書い
     runbook = (ROOT / "docs/runbook.md").read_text(encoding="utf-8")
     for label in ("loop:run", "loop:ok", "loop:blocked"):
         assert f"`{label}`" in SECTION and f"`{label}`" in runbook, label
+
+
+def test_残る穴を手引きに書いてある():
+    """人の鍵で動く AI が loop:ok を付けたとき、付けたのが人かは GitHub の記録では見分けられない。"""
+    assert re.search(r"loop:ok.*人の鍵|人の鍵.*loop:ok", SECTION)
 
 
 def test_Issue_のひな形に業務機能の欄がある():

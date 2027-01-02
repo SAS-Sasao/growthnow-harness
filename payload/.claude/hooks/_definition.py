@@ -34,19 +34,17 @@ def own(base: pathlib.Path):
     return g
 
 
-def entry_changed(base: pathlib.Path) -> str | None:
-    """入口の置き場所が main の記録（人が承認した物）と違えば、その 1 つ。同じなら None。
+def entry_changed(base: pathlib.Path, record: pathlib.Path | None = None, past: bool = False) -> str | None:
+    """base の入口の置き場所が main の記録（人が承認した物）と違えば、その 1 つ。同じなら None。
+    record は記録を読む案件。base が別の場所に作った写しなら、写しの側の記録は信じず、元の案件を渡す。
+    past なら、main が前に指した版の置き場所と丸ごと同じ物も通す（確定した時の赤を見直す時だけ）。版をまたいだ混ぜ合わせは通さない。
     Git の差分は使わない。索引の印（assume-unchanged など）や、比べる前に中身を替える設定で、違いが消えるため。"""
-    tree = record_git(base, "ls-tree", "-r", "-z", RECORD, "--", ENTRY)
-    if tree is None:
+    record = record or base
+    want = entry_tree(record, RECORD)
+    if want is None:
         return "main の記録が読めない"
-    want, have = {}, {}
-    for row in filter(None, tree.split("\0")):
-        head, _, path = row.partition("\t")
-        mode, _, number = head.split()
-        want[path] = (mode, number)
     size = len(next(iter(want.values()))[1]) if want else 40
-    top = base / ENTRY
+    have, top = {}, base / ENTRY
     if top.is_symlink() or top.parent.is_symlink():
         return f"{ENTRY}（リンク）"
     for at, dirs, names in os.walk(top):
@@ -56,7 +54,19 @@ def entry_changed(base: pathlib.Path) -> str | None:
             data = os.fsencode(os.readlink(p)) if link else p.read_bytes()
             number = (hashlib.sha256 if size == 64 else hashlib.sha1)(b"blob %d\0" % len(data) + data).hexdigest()
             have[p.relative_to(base).as_posix()] = ("120000" if link else "100755" if p.stat().st_mode & 0o100 else "100644", number)
+    if want != have and past:                                       # --first-parent: PR の途中だけにあった版は、承認されていない
+        older = record_git(record, "rev-list", "--first-parent", RECORD, "--", ENTRY) or ""
+        if any(entry_tree(record, commit) == have for commit in older.split()):
+            return None
     return next((p for p in sorted({*want, *have}) if want.get(p) != have.get(p)), None)
+
+
+def entry_tree(record: pathlib.Path, commit: str) -> dict | None:
+    """その時点の、入口の置き場所の中身（場所 → 実行の印と中身の番号）。読めなければ None。"""
+    rows = record_git(record, "ls-tree", "-r", "-z", commit, "--", ENTRY)
+    if rows is None:
+        return None
+    return {path: (head.split()[0], head.split()[2]) for head, _, path in (row.partition("\t") for row in rows.split("\0") if row)}
 
 
 def definition(base: pathlib.Path, unknown=lambda: True):

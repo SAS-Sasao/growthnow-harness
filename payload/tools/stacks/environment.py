@@ -258,8 +258,8 @@ def group(root: pathlib.Path, services: str) -> str:
 class Environment:
     """選んだ部品の道具と DB。定義の無い案件と同梱の部品だけなら、何も持たない（どの命令も何もしない）。"""
 
-    def __init__(self, root: pathlib.Path, names: list[str] | None = None):
-        self.root, self.notes = pathlib.Path(root).resolve(), []
+    def __init__(self, root: pathlib.Path, names: list[str] | None = None, past: bool = False):
+        self.root, self.notes, self.past = pathlib.Path(root).resolve(), [], past        # past は launch と同じ
         self.parts: list[dict] = []
         self.files: dict[str, dict] = {}                            # env.services のファイル → 中身
         self.values: dict[str, str] = {}                            # 部品と試験に環境変数で渡す、接続の値。reset と prepare が、今の番号で入れ直す
@@ -348,6 +348,10 @@ class Environment:
         """書き間違いと、つなぐ先の Docker を、何も起こさないうちに見る。"""
         if out := self.check():
             raise Failed("\n".join(out))
+        for c in self.parts:                                        # 承認の前の入口なら、DB も起こさない（入口を起こす時にも、launch がまた見る）
+            for path in filter(None, (self.entry(c, "setup"), self.entry(c, "db_reset"))):
+                if why := launch.unapproved(self.root, str(self.root / path), past=self.past):
+                    raise CannotRun(why)
         self._local()
 
     def unreset(self) -> list[str]:
@@ -442,7 +446,7 @@ class Environment:
                 only = pathlib.Path(tmp, "compose.yaml")
                 only.write_text(json.dumps({"services": {s: {"image": "already-up"} for s in _services(self.files[services])}}), encoding="utf-8")
                 values = {**values, "COMPOSE_PROJECT_NAME": group(self.root, services), "COMPOSE_FILE": str(only)}
-            got = launch.run(self.root, c, name, args, values=values, seconds=SECONDS[name], show=True)
+            got = launch.run(self.root, c, name, args, values=values, seconds=SECONDS[name], show=True, past=self.past)
         if not got.started:
             raise CannotRun(got.why)
         if not got.ok:
@@ -462,11 +466,12 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("command", choices=("check", "prepare", "reset", "down"))
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[2])
     ap.add_argument("--component", action="append", help="部品の名前。何度でも書ける")
+    ap.add_argument("--past", action="store_true", help="人がいない間でも、main が前に指した版の入口を通す（確定した時の赤を、写しで見直す時だけ）")
     a = ap.parse_args(argv)
     for number in (signal.SIGTERM, signal.SIGINT):
         signal.signal(number, _leave)
     try:
-        env = Environment(a.root, a.component)
+        env = Environment(a.root, a.component, a.past)
         for note in env.notes:
             print(note)
         if a.command != "check":

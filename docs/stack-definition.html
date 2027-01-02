@@ -301,259 +301,266 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>整数</td>
 <td>必須</td>
 <td>全部</td>
-<td><div class="cw">形の版。今は 1。知らない番号は読まない</div></td>
+<td><div class="cw xl">形の版。今は 1。知らない番号は読まない</div></td>
 </tr>
 <tr>
 <td><code class="nw">components</code></td>
 <td>並び</td>
 <td>必須</td>
 <td>全部</td>
-<td><div class="cw">部品の並び。1 つ以上</div></td>
+<td><div class="cw xl">部品の並び。1 つ以上</div></td>
 </tr>
 <tr>
 <td><code class="nw">outside</code></td>
 <td>並び</td>
 <td>任意</td>
 <td>静的な確かめ</td>
-<td><div class="cw">部品でも汎用版の置き場所でもないファイル。<code class="nw">{glob, reason}</code> の並び</div></td>
+<td><div class="cw xl">部品でも汎用版の置き場所でもないファイル。<code class="nw">{glob, reason}</code> の並び</div></td>
 </tr>
 <tr>
 <td><code class="nw">own_ddl</code></td>
 <td>欄の組</td>
 <td>任意</td>
 <td>表の作成の確かめ</td>
-<td><div class="cw">表の作成の文を案件が自分で持つ印。<code class="nw">{glob, reason}</code>。<code class="nw">glob</code> に当たる分だけを設計と照らさず、「照らしていない」と出す。ほかの分は照らす</div></td>
+<td><div class="cw xl">表の作成の文を案件が自分で持つ印。<code class="nw">{glob, reason}</code>。<code class="nw">glob</code> に当たる分だけを設計と照らさず、「照らしていない」と出す。ほかの分は照らす</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.id</code></td>
 <td>文字</td>
 <td>必須</td>
 <td>全部</td>
-<td><div class="cw">部品の名前。小文字の英字から始まる英数字とハイフン。入口のフォルダ・modules.yaml の <code class="nw">component</code>・確定の一覧が、この名前で指す</div></td>
+<td><div class="cw xl">部品の名前。小文字の英字から始まる英数字とハイフン。入口のフォルダ・modules.yaml の <code class="nw">component</code>・確定の一覧が、この名前で指す</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.bundle</code></td>
 <td>文字</td>
 <td>任意</td>
 <td>全部</td>
-<td><div class="cw">同梱の部品の名前。書いたら、ほかに書けるのは <code class="nw">id</code>・<code class="nw">stack</code> と、<code class="nw">files</code> の追加だけ（<code class="nw">!</code> は書けない。同梱の分類と重なれば誤り）</div></td>
+<td><div class="cw xl">同梱の部品の名前。書いたら、ほかに書けるのは <code class="nw">id</code>・<code class="nw">stack</code> と、<code class="nw">files</code> の追加だけ（<code class="nw">!</code> は書けない。同梱の分類と重なれば誤り）</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.stack</code></td>
 <td>並び</td>
 <td>書くか理由</td>
 <td>技術の組の確かめ・承認の表</td>
-<td><div class="cw">tech-stack.yaml の行の番号（TS-01）の並び</div></td>
+<td><div class="cw xl">tech-stack.yaml の行の番号（TS-01）の並び</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.roots</code></td>
 <td>並び</td>
 <td>必須</td>
 <td>全部</td>
-<td><div class="cw">部品のフォルダ。複数書ける。入れ子なら内側の部品が勝つ。<code class="nw">.</code> は直下（汎用版の置き場所を除いた全部）</div></td>
+<td><div class="cw xl">部品のフォルダ。複数書ける。入れ子なら内側の部品が勝つ。<code class="nw">.</code> は直下（汎用版の置き場所を除いた全部）</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.files</code></td>
 <td>欄の組</td>
 <td>必須</td>
 <td>守り・確定・順の確かめ</td>
-<td><div class="cw">分類ごとの glob。根の下の全部のファイルが、どれか 1 つに当たる</div></td>
+<td><div class="cw xl">分類ごとの glob。根の下の全部のファイルが、どれか 1 つに当たる</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.entry</code></td>
 <td>欄の組</td>
 <td>任意</td>
 <td>CI・担当</td>
-<td><div class="cw">入口。<code class="nw">script/gn/&lt;部品&gt;/</code> の下の、実行できるファイル</div></td>
+<td><div class="cw xl">入口。<code class="nw">script/gn/&lt;部品&gt;/</code> の下の、実行できるファイル</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.entry.setup</code></td>
 <td>文字</td>
 <td>書くか理由</td>
 <td>CI</td>
-<td><div class="cw">道具と依存を、<code class="nw">env.tools</code> に書いた版で入れる</div></td>
+<td><div class="cw xl">道具と依存を、<code class="nw">env.tools</code> に書いた版で入れる</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.entry.build</code></td>
 <td>文字</td>
 <td>書くか理由</td>
 <td>CI</td>
-<td><div class="cw">組み立てる</div></td>
+<td><div class="cw xl">組み立てる</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.entry.test</code></td>
 <td>文字</td>
 <td>書くか理由</td>
 <td>CI・赤の確かめ</td>
-<td><div class="cw">契約の試験と細部の試験を走らせ、渡されたフォルダに結果を書く</div></td>
+<td><div class="cw xl">契約の試験と細部の試験を走らせ、渡されたフォルダに結果を書く</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.entry.lint</code></td>
 <td>文字</td>
 <td>書くか理由</td>
 <td>CI</td>
-<td><div class="cw">点検の道具を走らせる</div></td>
+<td><div class="cw xl">点検の道具を走らせる</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.entry.start</code></td>
 <td>文字</td>
 <td>書くか理由</td>
 <td>シナリオの試験</td>
-<td><div class="cw">部品を起こす。常駐する物は前に出たまま動き、止める合図で終わる。終わる物は処理をして終わる</div></td>
+<td><div class="cw xl">部品を起こす。常駐する物は前に出たまま動き、止める合図で終わる。終わる物は処理をして終わる</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.entry.db_reset</code></td>
 <td>文字</td>
 <td>書くか理由</td>
 <td>CI・シナリオの試験</td>
-<td><div class="cw">DB を、表と決まった初期の値だけがある状態に戻す。<code class="nw">env.services</code> が無ければ要らない</div></td>
+<td><div class="cw xl">DB を、表と決まった初期の値だけがある状態に戻す。<code class="nw">env.services</code> が無ければ要らない</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.results</code></td>
 <td>欄の組</td>
 <td>書くか理由</td>
 <td>CI・赤の確かめ</td>
-<td><div class="cw">試験の結果の形。<code class="nw">entry.test</code> が無ければ要らない</div></td>
+<td><div class="cw xl">試験の結果の形。<code class="nw">entry.test</code> が無ければ要らない</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.results.unit</code></td>
 <td>文字</td>
 <td>組の中</td>
 <td>CI・赤の確かめ</td>
-<td><div class="cw">junit-xml のどれか</div></td>
+<td><div class="cw xl">junit-xml のどれか</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.red</code></td>
 <td>欄の組</td>
 <td>書くか理由</td>
 <td>赤の確かめ・順の確かめ</td>
-<td><div class="cw">実装の前の赤の見分け方。<code class="nw">entry.test</code> が無ければ要らない</div></td>
+<td><div class="cw xl">実装の前の赤の見分け方。<code class="nw">entry.test</code> が無ければ要らない</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.red.skeleton</code></td>
 <td>true か false</td>
 <td>任意</td>
 <td>順の確かめ</td>
-<td><div class="cw">骨組み（署名と印だけの実装）を、試験の確定より前に置く技術か。書かなければ false</div></td>
+<td><div class="cw xl">骨組み（署名と印だけの実装）を、試験の確定より前に置く技術か。書かなければ false</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.red.marker</code></td>
 <td>文字か並び</td>
 <td>組の中</td>
 <td>赤の確かめ</td>
-<td><div class="cw">未実装の印。落ちた試験の知らせにこの文字があるときだけ、正しい赤と認める。文字か、文字の並び（どれか 1 つでよい）。1 つ 4 文字以上</div></td>
+<td><div class="cw xl">未実装の印。落ちた試験の知らせにこの文字があるときだけ、正しい赤と認める。文字か、文字の並び（どれか 1 つでよい）。1 つ 4 文字以上</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.red.isolate</code></td>
 <td>true か false</td>
 <td>任意</td>
 <td>赤の確かめ</td>
-<td><div class="cw">1 件の中断が残りの試験を止める技術か。true なら、足りない番号だけを 1 件ずつ走らせ直す。書かなければ false</div></td>
+<td><div class="cw xl">1 件の中断が残りの試験を止める技術か。true なら、足りない番号だけを 1 件ずつ走らせ直す。書かなければ false</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.alive</code></td>
 <td>欄の組</td>
 <td>書くか理由</td>
 <td>シナリオの試験</td>
-<td><div class="cw">起きたことの確かめ方。常駐する物は <code class="nw">url</code> と <code class="nw">expect</code>、終わる物は <code class="nw">exit</code> だけ。<code class="nw">entry.start</code> が無ければ要らない</div></td>
+<td><div class="cw xl">起きたことの確かめ方。常駐する物は <code class="nw">url</code> と <code class="nw">expect</code>、終わる物は <code class="nw">exit</code> だけ。<code class="nw">entry.start</code> が無ければ要らない</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.alive.url</code></td>
 <td>文字</td>
 <td>組の中</td>
 <td>シナリオの試験</td>
-<td><div class="cw">応答を見る URL。<code class="nw">http://127.0.0.1:番号/道筋</code> の形で全部書く。番号は部品ごとに変える</div></td>
+<td><div class="cw xl">応答を見る URL。<code class="nw">http://127.0.0.1:番号/道筋</code> の形で全部書く。番号は部品ごとに変える</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.alive.expect</code></td>
 <td>整数</td>
 <td>組の中</td>
 <td>シナリオの試験</td>
-<td><div class="cw">応答の番号（100 から 599。例は 200）</div></td>
+<td><div class="cw xl">応答の番号（100 から 599。例は 200）</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.alive.exit</code></td>
 <td>整数</td>
 <td>組の中</td>
 <td>シナリオの試験</td>
-<td><div class="cw">終了コード（0 から 255。例は 0）</div></td>
+<td><div class="cw xl">終了コード（0 から 255。例は 0）</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.env</code></td>
 <td>欄の組</td>
 <td>書くか理由</td>
 <td>CI</td>
-<td><div class="cw">試験に要る道具の版と DB。案件の側が用意する</div></td>
+<td><div class="cw xl">試験に要る道具の版と DB。案件の側が用意する</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.env.tools</code></td>
 <td>並び</td>
 <td>任意</td>
 <td>CI</td>
-<td><div class="cw"><code class="nw">{name, version}</code> の並び。version は引用符で囲む。入った版の頭と照らす（"24" なら 24 の中のどれでもよい）</div></td>
+<td><div class="cw xl"><code class="nw">{name, version}</code> の並び。version は引用符で囲む。入った版の頭と照らす（"24" なら 24 の中のどれでもよい）</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.env.services</code></td>
 <td>文字</td>
 <td>任意</td>
 <td>CI</td>
-<td><div class="cw">DB などを起こす compose のファイル。CI が起こし、healthcheck の合格まで待つ</div></td>
+<td><div class="cw xl">DB などを起こす compose のファイル。CI が起こし、healthcheck の合格まで待つ</div></td>
+</tr>
+<tr>
+<td><code class="nw">部品.env.pass</code></td>
+<td>並び</td>
+<td>任意</td>
+<td>入口を走らせる所</td>
+<td><div class="cw xl">入口に渡す、手元の環境変数の名前の並び（JAVA_HOME など）。<code class="nw">PATH</code>・<code class="nw">HOME</code>・言語・証明書・代理の設定は、書かなくても渡る。つなぐ先と鍵になり得る名前は書けない</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.dependency_commands</code></td>
 <td>並び</td>
 <td>書くか理由</td>
 <td>守り</td>
-<td><div class="cw">依存を変える命令の頭の並び。実装と試験の担当には打たせない</div></td>
+<td><div class="cw xl">依存を変える命令の頭の並び。実装と試験の担当には打たせない</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.screens</code></td>
 <td>欄の組</td>
 <td>書くか理由</td>
 <td>画面の共通化の確かめ</td>
-<td><div class="cw">画面の置き場所。根の下のフォルダ</div></td>
+<td><div class="cw xl">画面の置き場所。根の下のフォルダ</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.screens.shared</code></td>
 <td>文字</td>
 <td>組の中</td>
 <td>画面の共通化の確かめ</td>
-<td><div class="cw">共通の部品</div></td>
+<td><div class="cw xl">共通の部品</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.screens.internal</code></td>
 <td>文字</td>
 <td>任意</td>
 <td>画面の共通化の確かめ</td>
-<td><div class="cw">社内向けの画面</div></td>
+<td><div class="cw xl">社内向けの画面</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.screens.external</code></td>
 <td>文字</td>
 <td>任意</td>
 <td>画面の共通化の確かめ</td>
-<td><div class="cw">社外向けの画面</div></td>
+<td><div class="cw xl">社外向けの画面</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.unit_id</code></td>
 <td>文字</td>
 <td>任意</td>
 <td>静的な確かめ・結果の読み取り</td>
-<td><div class="cw">試験の名前の中の番号の形。番号の所だけを ( ) で囲んだ正規表現。書かなければ UT-001・UT_001・UT001</div></td>
+<td><div class="cw xl">試験の名前の中の番号の形。番号の所だけを ( ) で囲んだ正規表現。書かなければ UT-001・UT_001・UT001</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.timeout</code></td>
 <td>整数</td>
 <td>任意</td>
 <td>CI・赤の確かめ</td>
-<td><div class="cw">試験の入口を 1 回走らせて待つ秒。書かなければ 600</div></td>
+<td><div class="cw xl">試験の入口を 1 回走らせて待つ秒。書かなければ 600</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.absent</code></td>
 <td>欄の組</td>
 <td>任意</td>
 <td>承認の表</td>
-<td><div class="cw">書かない欄 → 無くてよい理由。入口は <code class="nw">entry.</code> を付けずに書く。層の向き（<code class="nw">layers</code>）はどの技術でもまだ見ないので、代わりの確かめ方を書ける</div></td>
+<td><div class="cw xl">書かない欄 → 無くてよい理由。入口は <code class="nw">entry.</code> を付けずに書く。層の向き（<code class="nw">layers</code>）はどの技術でもまだ見ないので、代わりの確かめ方を書ける</div></td>
 </tr>
 </tbody>
 </table>
@@ -744,6 +751,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>結果のフォルダは引数だけで渡る。環境変数で試験に渡してはいけない。試験の中で動く実装から、結果の置き場所が見えるためである</li>
 <li>失敗を飲み込まない。1 件でも落ちたら 0 以外で終わる</li>
+<li>手元の環境変数は、動くのに要る物（<code class="nw">PATH</code>・<code class="nw">HOME</code>・<code class="nw">USER</code>・<code class="nw">SHELL</code>・<code class="nw">LANG</code>・<code class="nw">LC_*</code>・<code class="nw">TZ</code>・<code class="nw">TMPDIR</code>・<code class="nw">CI</code>・証明書・代理の設定）だけが渡る。ほかに要る物は <code class="nw">env.pass</code> に名前を書く。落ちた時は、渡さなかった名前が知らせに出る</li>
+<li>入口が終わると、残した子も組ごと止める。入口の中で、動かし続ける物を起こさない（起こすのは <code class="nw">start</code> だけ）</li>
 <li>入った版は、点で区切った単位で <code class="nw">env.tools</code> の版と照らす。<code class="nw">3.1</code> と書けば <code class="nw">3.1.4</code> は合い、<code class="nw">3.10</code> は合わない</li>
 <li><code class="nw">db_reset</code> は、試験の前と、シナリオの 1 本ごとの間に呼ばれる。2 つの部品が同じ DB を使うなら、片方に書き、もう片方は <code class="nw">absent</code> に理由を書く</li>
 <li>部品は一緒に起こされるので、<code class="nw">alive.url</code> の番号は部品ごとに変える</li>

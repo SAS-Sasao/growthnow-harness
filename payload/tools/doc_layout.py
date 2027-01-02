@@ -729,6 +729,13 @@ def page_starts(ws, last: int, room: float) -> list[int]:
     return starts
 
 
+def sort_breaks(ws) -> None:
+    """行と列の改頁を番号の小さい順に並べ、重なりを除く。本物の Excel は、小さい番号へ戻る改頁を読み飛ばし、頁の境がずれる
+    （2027-01-02 に実測。51・79・23 の順で保存すると 23 が効かず、表の見出しだけが前の頁に残った）。"""
+    for pages in (ws.row_breaks, ws.col_breaks):
+        pages.brk = [b for _, b in sorted({int(b.id): b for b in pages.brk}.items())]
+
+
 def keep_block(ws, first: int, last: int, room: float) -> str:
     """first〜last 行の塊（見出しと表。目次など）を頁で割らない。1 頁に入る塊は、またぐなら塊ごと次の頁から始める。
     1 頁に入らない長い塊は、最後の頁に ORPHAN_ROWS 行以下しか残らないとき、その前で頁を改めて残る行を増やす。

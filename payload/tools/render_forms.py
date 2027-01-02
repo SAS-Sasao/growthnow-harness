@@ -1035,8 +1035,10 @@ def source_sheet(wb, note: str, ctx: dict, items: list | None = None, width: flo
 
 
 def finish_book(wb, lay: dict) -> None:
-    """流し込まなかった様式のシートも印刷が横に割れないようにし、選択肢のシートを最後に隠して置く。"""
+    """流し込まなかった様式のシートも印刷が横に割れないようにし、選択肢のシートを最後に隠して置く。
+    どの本も保存の直前にここを通る（test_page_break_order）。改頁もここで番号順にする。"""
     for other in wb.worksheets:
+        DL.sort_breaks(other)
         pr = other.sheet_properties.pageSetUpPr
         if other.sheet_state != "visible" or other.title == DL.LIST_SHEET:
             continue

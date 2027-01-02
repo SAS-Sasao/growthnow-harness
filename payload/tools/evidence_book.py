@@ -1565,6 +1565,8 @@ def _db_block(ws, row: int, label: str, t: dict, ncol: int, fname: str = "") -> 
                 cell.alignment = Alignment(wrap_text=True, vertical="top")
             ws.merge_cells(start_row=row, end_row=row, start_column=4, end_column=ncol)
         ST.excel_table(ws, head, 1, row, ncol, id_col=1)
+        for y in range(head + 1, row + 1):   # 列の名前。共通の体裁は字下げを文字列にだけ付け、字体を混ぜた名前には付けないので、ここでそろえる
+            ws.cell(row=y, column=2).alignment = Alignment(wrap_text=True, vertical="top", horizontal="left", indent=ST.excel_pad())
         for y in range(head + 1, row + 1):   # 変わったセル（後の値。消えた行は前の値）に色。色だけに頼らず「差」の列にも書く
             if ws.cell(row=y, column=1).value:   # 値の字は前と後で同じ字体・太さにする（太字の英数字だけ大きく見えた。見た目の 5）
                 for x in (4,) if kind != "消えた行" else (3,):

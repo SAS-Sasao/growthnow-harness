@@ -34,7 +34,7 @@ def lengthen(x, seen: list) -> None:
 def test_長い文と短い文が混ざっても_HTML_の表の列は潰れない(tmp_path):
     root = many_business_project(tmp_path)
     seen = []
-    for p in (root / "docs").rglob("*.yaml"):
+    for p in sorted((root / "docs").rglob("*.yaml")):   # 順を決める（どの文を長くするかが、置き場所の読み順で変わらない）
         if p.name == "documents.yaml":
             continue
         data = yaml.safe_load(p.read_text(encoding="utf-8"))

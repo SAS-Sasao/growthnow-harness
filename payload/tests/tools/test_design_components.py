@@ -224,3 +224,12 @@ def test_取り決めのファイルの場所が絶対パスなら知らせる(t
 def test_知らせるだけの指摘は設計の承認でも止めない(tmp_path, name):
     got = findings(make(tmp_path, check_files(name)), "spec")
     assert [(i["code"], i["level"]) for i in got] == [("D26", "info")], got
+
+
+def test_空の見本は_構成要素の列が出る形で_名前が方式と合う():
+    base = pathlib.Path(__file__).resolve().parents[2] / "templates/blank/原本/docs/02-design"
+    arch = yaml.safe_load((base / "00-architecture/architecture.yaml").read_text(encoding="utf-8"))
+    mods = yaml.safe_load((base / "05-modules/modules.yaml").read_text(encoding="utf-8"))
+    known = {c["name"] for c in arch["containers"]}
+    written = {m["container"] for m in mods["items"]}
+    assert written <= known and len(written) >= 2

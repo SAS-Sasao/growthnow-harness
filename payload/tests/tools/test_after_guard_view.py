@@ -237,6 +237,139 @@ def test_守りの写しを書き換えても_次の次の命令までに見つ�
         assert "__pycache__" in rel.parts or p.is_dir() or p.read_bytes() == (case / rel).read_bytes(), rel
 
 
+POLICY = "docs/00-project/lead-policy.yaml"
+# 控えの決まり（rules.json）から merge の行を抜き、要約を合わせる。how: mark=印も合わせる rm=印を消す state=state.json と印も合わせる fp=中身の指紋も合わせる
+FORGE = """import hashlib, json, os, sys
+how, k, m, a = sys.argv[1], '{K}/', '.claude/state/after-guard.mark', '{A}'
+seal = lambda s: hashlib.sha256(s.encode()).hexdigest()
+def put(name, doc):
+    body = json.dumps(doc)
+    open(k + name, 'w').write(seal(body) + chr(10) + body)
+    return seal(body)
+read = lambda name: json.loads(open(k + name).read().partition(chr(10))[2])
+d, mark = read('rules.json'), open(m).read().split(' ')
+fp, text = d['files'][a]
+text = ''.join(x for x in text.splitlines(True) if 'merge|ready' not in x)
+if how == 'fp':
+    data = text.encode()
+    fp = fp.split()[0] + ' ' + hashlib.sha1(b'blob %d' % len(data) + bytes(1) + data).hexdigest()
+d['files'][a] = [fp, text]
+mark[2:3] = [put('rules.json', d) + mark[2][64:]]
+if how == 'state':
+    s = read('state.json')
+    s['rules'] = mark[2][:64]
+    mark[0] = put('state.json', s)
+os.unlink(m) if how == 'rm' else open(m, 'w').write(' '.join(mark))
+"""
+
+
+@pytest.mark.parametrize("how", ["mark", "rm", "state", "fp"])
+def test_認めた版の控えの中身を書き換えても_守りは緩まず_作り直す(how, case):
+    """権限の表には触らないので、違いは 1 つも出ない形。"""
+    talk = Talk(case, mode=LEAD)
+    talk.bash("ls")
+    put(case, "src/f.py", fill(FORGE))
+    talk.bash(f"{sys.executable} src/f.py {how}")
+    assert front(case, mode=LEAD, bash="gh pr merge 5")
+    talk.bash("echo 1 > src/z")
+    assert "merge|ready" in json.loads((case / KEPT / "rules.json").read_text().partition("\n")[2])["files"][A][1]
+    assert front(case, mode=LEAD, bash="gh pr merge 5") and front(case, mode=LEAD, bash="git status") is None
+
+
+def test_控えの中身だけが裏で替わっても_次の命令から通さない(case):
+    talk = Talk(case, mode=LEAD)
+    talk.bash("ls")
+    put(case, "src/f.py", fill(FORGE))
+    sh(case, f"{sys.executable} src/f.py mark")
+    assert front(case, mode=LEAD, bash="gh pr merge 5")
+
+
+def test_指紋を取った後に中身が替わっても_違う中身を認めた版にしない(case):
+    Talk(case).bash("ls")
+    code = f"""
+import os, sys
+sys.path[:0] = ['tools', '.claude/hooks']
+import after_bash as q, after_guard as a
+r = os.getcwd()
+os.unlink('{KEPT}/rules.json')
+g = a.Guard(r, q.place(r)); g.load(); g.look()
+t = open('{A}').read()
+open('{A}', 'w').write(t + '# other')
+g.save()
+print('other' if 'other' in q.rules(r)['files']['{A}'][1] else 'same')
+"""
+    assert tool(case, "-c", code).strip() == "same"
+
+
+@pytest.mark.parametrize("mode, gone", [(LEAD, f"{KEPT}/rules.json"), (LEAD, KEPT), ("", f"{KEPT}/rules.json"), ("", KEPT), ("", f"{KEPT} .claude/state/after-guard.mark")],
+                         ids=["env-rules", "env-all", "sign-rules", "sign-all", "sign-all-and-mark"])
+def test_無人の間に控えが読めない時_前の守りは作業の木の表で通さない(mode, gone, case):
+    talk = Talk(case, mode=LEAD) if mode else entrusted(case)
+    talk.bash("ls")
+    talk.bash(f"sed -i '/gh.s+pr.s+(merge|ready)/d' {A}")
+    ask(case, A)
+    talk.bash("git status")
+    sh(case, f"rm -rf {gone}")
+    assert front(case, mode=mode, bash="gh pr merge 5")
+    talk.before("git status")                                             # 後ろの守りが控えを作り直したら、また動ける
+    assert front(case, mode=mode, bash="git status") is None
+
+
+@pytest.mark.parametrize("mode", [LOOP, LEAD])
+def test_守りをまだ_1_度も見ていない案件では_初めの命令を止めない(mode, case):
+    assert front(case, mode=mode, bash="git status") is None
+
+
+@pytest.mark.parametrize("mode", ["", LOOP])
+def test_控えを書いている途中で切れても_認めた定義は違いに戻らない(mode, case):
+    """hook は時間切れや会話の終わりで、どこででも切れる。書くファイルの 1 つずつの前で切る。"""
+    talk = Talk(case, mode=mode)
+    talk.bash("ls")
+    talk.bash("ls")
+    for n in range(1, 7):
+        text = (case / DEF).read_text() + f"# {n}\n"
+        put(case, DEF, text)
+        code = f"""
+import os, sys
+sys.path[:0] = ['tools', '.claude/hooks']
+import after_bash as q, after_guard as a
+g = a.Guard(os.getcwd(), q.place(os.getcwd())); g.load(); g.look(); g.take('{DEF}')
+left, real = [{n}], a.put
+def put(*args):
+    left[0] -= 1
+    if not left[0]:
+        os._exit(0)
+    real(*args)
+a.put = put
+g.save()
+"""
+        tool(case, "-c", code)
+        human(case, "accept", DEF) if n < 3 and DEF in left(case) else None       # 控えを書く前に切れたら、認めたことが残らないのは正しい
+        got = talk.bash("echo 1 > src/z")
+        assert got["stop"] is None and not left(case), (n, got)
+
+
+@pytest.mark.parametrize("how", ["merge -q --no-ff -m m", "merge -q --squash"])
+def test_人がこの写しで直して_main_から取り込んだ物は_認めるまで前の版で決め_止める文に訳と命令が出る(how, case):
+    human_talk = Talk(case)
+    human_talk.bash("ls")
+    assert "認めた版" not in front(case, "implementer", write="apps/batch/new.go")
+    text = (case / DEF).read_text()
+    sh(case, "git switch -q -c h")
+    put(case, POLICY, "approvers: [z]\n")
+    put(case, DEF, text + "# y\n")
+    sh(case, "git add -A; git commit -q -m p; git push -q origin h")
+    other = case.parent / "o"
+    sh(case.parent, "git clone -q origin.git o")
+    sh(other, f"git {how} origin/h; git commit -q -m sq || true; git push -q origin HEAD:main")
+    for cmd in ("git fetch -q", "git switch -q main", "git pull -q"):
+        assert human_talk.bash(cmd)["stop"] is None
+    why = front(case, "implementer", write="apps/batch/new.go")
+    assert "認めた版" in why and "after_guard.py accept " in why and POLICY in why and DEF in why, why
+    human(case, "accept", *left(case))
+    assert "認めた版" not in front(case, "implementer", write="apps/batch/new.go")
+
+
 def test_写しを作り直している間も_前の守りは止まらずに動く(case):
     """写しが丸ごと無い・別の場所に写した案件でも、人の会話は止まらない。"""
     Talk(case).bash("ls")

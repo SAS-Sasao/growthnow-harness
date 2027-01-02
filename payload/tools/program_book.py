@@ -296,7 +296,7 @@ class Book:
     def reading(self) -> None:
         m, areas = self.m, [a["name"] for a in self.m["areas"]]
         some = next((a["name"] for a in m["areas"] if self.figures[a["id"]]), areas[0])
-        why = collections.Counter(m["sources"]["外すと決めた物"].values())
+        why = program_list.put_aside(m)
         missed = [*([f"数えられないファイル {len(self.unknown)} 本（{self._some([r['path'] for r in self.unknown])}）。文が読めないか、数え方の決まりが無い。0 行とはみなさず、本数にだけ入れた"] if self.unknown else []),
                   *([f"数えられない試験 {sum(map(len, lost.values()))} 本（{self._some(lost)}）。書き方が読めないので、試験の本数に入れていない"] if (lost := m["unknown_tests"]) else []),
                   *([f"1 本も読めない試験のファイル {len(m['unread_tests'])} 本（{self._some([p for p, _ in m['unread_tests']])}）"] if m["unread_tests"] else [])]
@@ -308,7 +308,7 @@ class Book:
             ["使い方 3: 見積に使う", "似た業務機能の本数・実コード・試験の本数を、追加する機能の規模の目安にする。同じ数は、隣の「規模」の表（タブ区切り）にもある。"],
             ["実コードの数え方", "空行・コメントだけの行・説明の文字列（先頭と途中の説明）を除いた行。コードと同じ行にあるコメントは、その行を実コードに数える。1 キロライン（KL）は、実コード 1,000 行。"],
             ["数えていないファイル", "。".join(missed) or "無し"],
-            ["全部のソースの内訳", program_list.whole(m) + "。" + (f"外すと決めた物は、{'・'.join(f'{w} {n:,}' for w, n in why.most_common())}。" if why else "") + "どれにも入らないソースがあると、この本は作れない"],
+            ["全部のソースの内訳", program_list.whole(m) + "。" + (f"外すと決めた物は、{why}。" if why else "") + "どれにも入らないソースがあると、この本は作れない"],
             ["規模に数えない物", "自動で作るファイル・データ・設定は、空行とコメントを除いた行を載せるが、本数とキロラインの合計には足さない。"],
             ["載せない物", "文書・設計・試験のソース・開発の道具。試験は本数だけをサマリに載せる。"],
             ["フォルダ", f"先頭の {'・'.join(self.plan.data.get('trim') or [])} は省いた。" if self.plan.data.get("trim") else "一番上のフォルダから書いた。"],

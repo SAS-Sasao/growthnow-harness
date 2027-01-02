@@ -14,6 +14,7 @@ Excel は一覧より古くなる。check は古いことを知らせ、--book �
 from __future__ import annotations
 
 import argparse
+import collections
 import hashlib
 import json
 import os
@@ -132,6 +133,11 @@ def whole(m: dict) -> str:
     return f"全部のソース {sum(n.values()):,} 本 ＝ " + " ＋ ".join(f"{k} {v:,}" for k, v in n.items())
 
 
+def put_aside(m: dict) -> str:
+    """外すと決めた物の、理由ごとの本数（多い順）。無ければ空。"""
+    return "・".join(f"{why} {n:,}" for why, n in collections.Counter(m["sources"]["外すと決めた物"].values()).most_common())
+
+
 def outward(m: dict) -> list[dict]:
     """客先に渡す本に載せる行。開発の仕組みのファイルは、文字の一覧にだけ載せる。"""
     return [r for r in m["rows"] if r["counted"] or not r["path"].startswith(INWARD)]
@@ -185,6 +191,9 @@ def check(root: pathlib.Path, base: str | None, book: bool) -> int:
         bad.append(f"{BOOK} が無い。作る: uv run python tools/program_list.py book")
     for x in notes:
         print(f"知らせ: {x}")
+    print(f"program_list: {whole(m)}")
+    if why := put_aside(m):
+        print(f"program_list: 外すと決めた物の理由: {why}")
     for x in bad:
         print(x, file=sys.stderr)
     if bad:
@@ -192,7 +201,6 @@ def check(root: pathlib.Path, base: str | None, book: bool) -> int:
     counted = [r for r in m["rows"] if r["counted"]]
     print(f"program_list: 一覧とソースのずれは{'無い' if new is not None else '見つからない'}（{len(counted)} 本" + (f"。うち {len(unknown)} 本は数えられない" if unknown else "")
           + f"・実コード {sum(r['code'] or 0 for r in counted):,} 行）")
-    print(f"program_list: {whole(m)}")
     return 2 if new is None else 0
 
 

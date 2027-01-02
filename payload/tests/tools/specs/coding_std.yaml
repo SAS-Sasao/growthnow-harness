@@ -345,6 +345,101 @@ changes:
     after: {src/web/shared/a.ts: "export const password = \"hunter2\";\n"}
     code: 1
     stop: [[CS-305, src/web/shared/a.ts]]
+  - id: CD-UT-185
+    title: ファイルの全部を外す別の書き方の印も、外れた件数を出して止める
+    after: {src/app/a.py: "# ruff: file-ignore[ANN001, ANN201]\ndef f(x):\n    return x\n"}
+    code: 1
+    stop: [[外しの印, src/app/a.py]]
+    told: 2 件
+  - id: CD-UT-186
+    title: 範囲を外す印を止める
+    after: {src/app/a.py: "# ruff: disable[ANN001, ANN201]\ndef f(x):\n    return x\n\n\n# ruff: enable[ANN001, ANN201]\n"}
+    code: 1
+    stop: [[外しの印, src/app/a.py]]
+    told: 2 件
+  - id: CD-UT-187
+    title: 次の行を外す別の書き方の印を止める
+    after: {src/app/a.py: "# ruff: ignore[ANN001, ANN201]\ndef f(x):\n    return x\n"}
+    code: 1
+    stop: [[外しの印, src/app/a.py]]
+    told: 2 件
+  - id: CD-UT-188
+    title: 複数行の注記の中にある、ファイルの全部を外す印を止める
+    after: {src/web/shared/a.ts: "/*\n * biome-ignore-all lint: 外の型\n */\nexport const read = (no: any) => no;\n"}
+    code: 1
+    stop: [[外しの印, src/web/shared/a.ts]]
+  - id: CD-UT-189
+    title: 複数行の注記の中にある、次の行を外す印を止める
+    after: {src/web/shared/a.ts: "/**\n * biome-ignore lint/suspicious/noExplicitAny: 外の型\n */\nexport const read = (no: any) => no;\n"}
+    code: 1
+    stop: [[外しの印, src/web/shared/a.ts]]
+    told: 1 件
+  - id: CD-UT-190
+    title: 番号と理由のある外しが混ざっていても、印の読めない外しを止める
+    after: {src/app/a.py: "def g(x) -> int:  # noqa: ANN001  外の部品が決めた形\n    return x\n\n\n# ruff: disable[ANN001]\ndef f(x) -> int:\n    return x\n"}
+    code: 1
+    stop: [[外しの印, src/app/a.py]]
+    told: 1 件
+    waived: {CS-401: 1}
+  - id: CD-UT-191
+    title: 番号と理由のある外しは、1 行に 2 つの印があっても通る
+    after: {src/app/a.py: "def f(x,y) -> int: return x  # noqa: ANN001  外の部品が決めた形  # fmt: skip # 表の形のまま読む\n"}
+    code: 0
+    waived: {CS-301: 1, CS-401: 1}
+  - id: CD-UT-192
+    title: 前からある別の書き方の外しは件数だけ
+    before: {src/app/old.py: "# ruff: file-ignore[ANN001, ANN201]\ndef f(x):\n    return x\n"}
+    after: {docs/memo.md: "x\n"}
+    code: 0
+    seen: [外しの印]
+  - id: CD-UT-193
+    title: 環境の変数の予備の値と、辞書に書いた秘密の値を止める
+    after: {src/app/a.py: "import os\n\nA = os.getenv(\"PGPASSWORD\", \"hunter2x\")\n", src/app/b.py: "import os\n\nA = os.environ.get(\"API_KEY\", \"abcd1234efgh\")\n", src/app/c.py: "A = {\"password\": \"hunter2x\"}\n"}
+    code: 1
+    stop: [[CS-305, src/app/a.py], [CS-305, src/app/b.py], [CS-305, src/app/c.py]]
+  - id: CD-UT-194
+    title: 予備の値と辞書でも、秘密でない値は止めない
+    after: {src/app/a.py: "import os\n\nA = os.getenv(\"PGPASSWORD\", \"\")\nB = os.getenv(\"PGHOST\", \"db-01.local\")\nC = {\"password\": \"MSG-C012\", \"label\": \"password\"}\nD = {\"password\": os.environ[\"PGPASSWORD_2\"]}\n"}
+    code: 0
+  - id: CD-UT-195
+    title: 画面の場所では、窓の名前を付けた通信の直接の呼び出しも止める
+    after: {src/web/internal/src/a.ts: "export const read = (no: string) => window.fetch(no);\n", src/web/portal/src/b.ts: "export const read = (no: string) => globalThis.fetch(no);\n", src/web/shared/c.ts: "export const read = (no: string) => window.fetch(no);\n",
+            src/web/internal/src/d.ts: "// window.fetch は使わない\nexport const a = 1;\n"}
+    code: 1
+    stop: [[CS-503, src/web/internal/src/a.ts], [CS-503, src/web/portal/src/b.ts]]
+  - id: CD-UT-196
+    title: 画面の共通から業務の画面へ移すと、窓の名前を付けた呼び出しも止める
+    before: {src/web/shared/a.ts: "export const read = (no: string) => window.fetch(no);\n"}
+    after: {src/web/shared/a.ts: null, src/web/internal/src/a.ts: "export const read = (no: string) => window.fetch(no);\n"}
+    code: 1
+    stop: [[CS-503, src/web/internal/src/a.ts]]
+  - id: CD-UT-197
+    title: 番号と、小文字の語と数字をつないだだけの値は、秘密の値と読まない
+    after:
+      src/web/shared/errors.ts: "export const errorNo = { password: \"MSG-C012\", apiKey: \"MSG-C012\", token: \"SCR-0012\" };\nexport const mark = { token: \"gray-500\" };\nexport const field = { password: \"password2-input\" };\n"
+      src/app/a.py: "ERRORS = {\"api_key\": \"MSG-C31-001\"}\n"
+    code: 0
+  - id: CD-UT-198
+    title: 番号に似た形でも、秘密の値は前と同じに止める
+    after:
+      src/web/shared/a.ts: "export const apiKey = \"ABCD1234EFGH\";\n"
+      src/web/shared/b.ts: "export const password = \"hunter2\";\n"
+      src/web/shared/c.ts: "export const apiToken = \"550e8400-e29b-41d4-a716-446655440000\";\n"
+      src/web/shared/d.ts: "export const password = \"admin-2026\";\n"
+      src/web/shared/e.ts: "export const apiToken = \"A1B2C-3D4E5-F6G7H\";\n"
+      src/web/shared/f.ts: "export const password = \"Summer-2026\";\n"
+      src/web/shared/g.ts: "export const apiToken = \"live-a1b2c3d4e5f6\";\n"
+    code: 1
+    stop: [[CS-305, src/web/shared/a.ts], [CS-305, src/web/shared/b.ts], [CS-305, src/web/shared/c.ts], [CS-305, src/web/shared/d.ts], [CS-305, src/web/shared/e.ts], [CS-305, src/web/shared/f.ts], [CS-305, src/web/shared/g.ts]]
+  - id: CD-UT-199
+    title: 選ぶ側の名前を、色の番号と読まない
+    after: {src/web/shared/a.css: "li:hover #add {\n  color: var(--x);\n}\n\n.b:hover #fade, .c:focus #bed {\n  color: var(--x);\n}\n"}
+    code: 0
+  - id: CD-UT-200
+    title: 入れ子の中と、終わりの印の無い色の番号は止める
+    after: {src/web/shared/a.css: "li {\n  &:hover #add {\n    color: #add;\n  }\n}\n", src/web/shared/b.css: ".a { border: 1px solid var(--x) }\n"}
+    code: 1
+    stop: [[CS-504, src/web/shared/a.css], [CS-504, src/web/shared/b.css]]
 layers:      # 層の向き。modules は設計のモジュール構成、files は置いてあるプログラム。stop は出る番号
   modules: |
     items:
@@ -376,3 +471,29 @@ layers:      # 層の向き。modules は設計のモジュール構成、files 
     - {id: CD-UT-099, title: 依存の書いていない層が 1 つあれば、正しい読み込みを止めない, more: [{id: MD-09, name: clock, layer: shared, depends_on: []}], put: {src/app/shared/clock/__init__.py: "", src/app/application/order_app/run.py: "from app.shared import clock as clock\n", src/app/adapter/web_api/db.py: "import sqlalchemy as sqlalchemy\n"}, stop: [], say: depends_on}
     - {id: CD-UT-088, title: 層の順が決まらなくても、業務どうしの読み込みは止める, more: [{id: MD-09, name: clock, layer: shared, depends_on: []}], put: {src/app/application/order_app/run.py: "from app.application import price_app as price_app\n"}, stop: [[CS-102, src/app/application/order_app/run.py]], say: depends_on}
     - {id: CD-UT-089, title: 外の部品を読むファイルを業務の決まりへ移すと止める, before: {src/app/adapter/web_api/q.py: "import sqlalchemy as sqlalchemy\n"}, put: {src/app/adapter/web_api/q.py: null, src/app/domain/order/q.py: "import sqlalchemy as sqlalchemy\n"}, stop: [[CS-101, src/app/domain/order/q.py]]}
+    - {id: CD-UT-201, title: 依存の書いていない共通の層があっても、書いてある向きは見る, more: [{id: MD-09, name: clock, layer: shared, depends_on: []}], put: {src/app/shared/clock/__init__.py: "", src/app/domain/order/rule.py: "from app.application import price_app as price_app\n", src/app/application/order_app/q.py: "import sqlalchemy as sqlalchemy\n"}, stop: [[CS-101, src/app/application/order_app/q.py], [CS-101, src/app/domain/order/rule.py]], say: shared}
+    - {id: CD-UT-202, title: どこからも使われていない共通の層の、外の部品と読み込みは止めない, more: [{id: MD-09, name: clock, layer: shared, depends_on: []}], put: {src/app/shared/clock/__init__.py: "import sqlalchemy as sqlalchemy\nfrom app.domain import order as order\n"}, stop: [], say: shared}
+four:        # よくある 4 層。presentation と infrastructure の間には、書く依存が無い
+  modules: |
+    items:
+      - {id: MD-01, name: order, layer: domain, depends_on: []}
+      - {id: MD-02, name: price, layer: domain, depends_on: []}
+      - {id: MD-03, name: order_app, layer: application, depends_on: [MD-01]}
+      - {id: MD-04, name: web, layer: presentation, depends_on: [MD-03]}
+      - {id: MD-05, name: db, layer: infrastructure, depends_on: [MD-03, MD-01]}
+  files:
+    src/app/domain/order/__init__.py: ""
+    src/app/domain/price/__init__.py: ""
+    src/app/application/order_app/__init__.py: "from app.domain import order as order\n"
+    src/app/presentation/web/__init__.py: "from app.application import order_app as order_app\n"
+    src/app/infrastructure/db/__init__.py: "from app.application import order_app as order_app\n"
+  cases:
+    - {id: CD-UT-203, title: 設計どおり, stop: [], say: presentation と infrastructure}
+    - {id: CD-UT-204, title: 業務の決まりから処理の流れを読む, put: {src/app/domain/order/r.py: "from app.application import order_app as order_app\n"}, stop: [[CS-101, src/app/domain/order/r.py]]}
+    - {id: CD-UT-205, title: 業務の決まりから外の部品を読む, put: {src/app/domain/price/s.py: "import sqlalchemy as sqlalchemy\n"}, stop: [[CS-101, src/app/domain/price/s.py]]}
+    - {id: CD-UT-206, title: 処理の流れから外部との接続を読む, put: {src/app/application/order_app/t.py: "from app.infrastructure import db as db\n"}, stop: [[CS-101, src/app/application/order_app/t.py]]}
+    - {id: CD-UT-207, title: 外側の 2 つの層は、外の部品を読める, put: {src/app/infrastructure/db/q.py: "import sqlalchemy as sqlalchemy\n", src/app/presentation/web/r.py: "import fastapi as fastapi\n"}, stop: []}
+    - {id: CD-UT-208, title: 向きの決まらない 2 つの層の間は止めない, put: {src/app/presentation/web/r.py: "from app.infrastructure import db as db\n"}, stop: [], say: presentation と infrastructure}
+    - {id: CD-UT-209, title: 業務の決まりから外部との接続を読むと、正しい向きの読み込みまでは止めない, put: {src/app/domain/order/r.py: "from app.infrastructure import db as db\n"}, stop: [[CS-101, src/app/domain/order/r.py]]}
+    - {id: CD-UT-210, title: 層でない所を通した逆向き, before: {src/app/util.py: "from app.application import order_app as order_app\n"}, put: {src/app/domain/order/r.py: "from app import util as util\n"}, stop: [[CS-101, src/app/domain/order/r.py]]}
+    - {id: CD-UT-211, title: 業務どうしの読み込み, put: {src/app/domain/price/u.py: "from app.domain import order as order\n"}, stop: [[CS-102, src/app/domain/price/u.py]]}

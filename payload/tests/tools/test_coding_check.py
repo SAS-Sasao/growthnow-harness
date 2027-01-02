@@ -51,18 +51,19 @@ def test_変えたファイルだけを止める(item, tmp_path):
         assert sorted({(f["rule"], f["path"]) for f in got["stop"]}) == sorted(map(tuple, item.get("stop", []))), got
         assert code == item["code"], got
         assert set(item.get("seen", [])) <= set(got["count"])
+        assert item.get("told", "") in " ".join(f["message"] for f in got["stop"]), got
         assert got["waived"] == item.get("waived", got["waived"]) and item.get("say", "") in " ".join(got["notes"])
         commit(root)
     assert again
 
 
-@pytest.mark.parametrize("item", [pytest.param(i, id=f"{i['id']}-{i['title']}") for i in SPEC["layers"]["cases"]])
-def test_層の向き(item, tmp_path):
-    data = yaml.safe_load(SPEC["layers"]["modules"])
+@pytest.mark.parametrize("form,item", [pytest.param(k, i, id=f"{i['id']}-{i['title']}") for k in ("layers", "four") for i in SPEC[k]["cases"]])
+def test_層の向き(form, item, tmp_path):
+    data = yaml.safe_load(SPEC[form]["modules"])
     data["items"] = item.get("more", []) + data["items"]
     for m in data["items"]:
         m["depends_on"] = item.get("modules", {}).get(m["id"], m["depends_on"])
-    files = {MODULES: yaml.safe_dump(data, allow_unicode=True), **SPEC["layers"]["files"], **item.get("before", {})}
+    files = {MODULES: yaml.safe_dump(data, allow_unicode=True), **SPEC[form]["files"], **item.get("before", {})}
     root, base = built(tmp_path, files)
     put(root, item.get("put", {}))
     code, got = result(root, "--base", base)
@@ -299,3 +300,98 @@ def test_CD_UT_180_大きいファイルが_1_本あっても_ほかを見る(tm
     code, got = result(root, "--base", base)
     assert got["unseen"] == [] and code == 1
     assert {(f["rule"], f["path"]) for f in got["stop"]} == {("CS-501", "src/web/shared/a.ts"), ("CS-501", "src/web/shared/big.ts")}
+
+
+# ---------------------------------------------------------------- 1 本の事情で、ほかを見なくならない
+SJIS = "# -*- coding: cp932 -*-\nNAME = \"受注\"\n".encode("cp932")      # Python としては正しく動く
+ODD = {"文字コード": ("src/app/domain/order/old.py", SJIS), "文法": ("src/app/domain/order/old.py", b"def f(:\n"),
+       "画面の文字コード": ("src/web/shared/old.ts", "export const a = \"受注\";\n".encode("cp932")), "画面の文法": ("src/web/shared/old.ts", b"export const = ;\n")}
+
+
+@pytest.mark.parametrize("how", ODD)
+def test_CD_UT_182_読めない_1_本が前からあっても_ほかを変えた_PR_は止まらない(how, tmp_path):
+    rel, data = ODD[how]
+    root = project(tmp_path)
+    put(root, {MODULES: SPEC["layers"]["modules"], **SPEC["layers"]["files"], "src/app/x.py": "X = 1\n", "src/web/shared/x.ts": "export const x = 1;\n"})
+    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / rel).write_bytes(data)
+    assert run(root, "build").returncode == 0
+    base = commit(root)
+    put(root, {"src/app/x.py": "X = 2\n", "src/web/shared/x.ts": "export const x = 2;\n"})
+    code, got = result(root, "--base", base)
+    assert (code, got["stop"], got["unseen"], got["count"]) == (0, [], [], {"読めない": 1}), got
+    put(root, {"src/app/x.py": "def f(x) -> int:\n    return x\n", "src/web/shared/x.ts": "export const x = ( 2 );\n",
+               "src/app/domain/order/rule.py": "from app.application import price_app as price_app\n"})      # ほかのファイルの違反は、止まったまま
+    code, got = result(root, "--base", base)
+    assert code == 1 and got["unseen"] == []
+    assert {(f["rule"], f["path"]) for f in got["stop"]} == {("CS-401", "src/app/x.py"), ("CS-301", "src/web/shared/x.ts"), ("CS-101", "src/app/domain/order/rule.py")}, got
+    p = run(root, "format")
+    assert p.returncode == 0 and rel in p.stdout and (root / rel).read_bytes() == data, p.stdout + p.stderr
+    assert (root / "src/web/shared/x.ts").read_text(encoding="utf-8") == "export const x = 2;\n"
+    (root / rel).write_bytes(data + b"\n")
+    code, got = result(root, "--base", base)
+    assert code == 1 and ("読めない", rel) in {(f["rule"], f["path"]) for f in got["stop"]}, got
+
+
+STRANGE = {      # 中身か名前が変わっているが、あってよいファイル
+    "src/app/empty.py": b"", "src/app/my-script.py": b"X = 1\n", "src/app/v1.2.py": b"X = 1\n", "src/app/受注 1.py": b"X = 1\n", "src/app/bom.py": b"\xef\xbb\xbfX = 1\n",
+    "src/app/crlf.py": b"X = 1\r\nY = 2\r\n", "src/app/class.py": b"X = 1\n", "src/app/twin.py": b"X = 1\n", "src/app/twin/__init__.py": b"", "src/app/deep.py": b"X = " + b"(" * 150 + b"1" + b")" * 150 + b"\n",
+    "src/web/shared/empty.ts": b"", "src/web/shared/[id].tsx": b"export const a = 1;\n", "src/web/shared/bom.ts": b"\xef\xbb\xbfexport const a = 1;\n", "src/web/shared/受注 1.ts": b"export const a = 1;\n",
+    "src/web/shared/crlf.ts": b"export const a = 1;\r\n"}
+BROKEN_ONES = {"src/app/nul.py": b"X = 1\x00\n", "src/app/utf16.py": "X = 1\n".encode("utf-16"), "src/app/tab.py": b"if True:\n\tX = 1\n        Y = 2\n", "src/app/open.py": b"X = (\n", "src/web/shared/utf16.ts": "export const a = 1;\n".encode("utf-16"),
+               "src/web/shared/open.ts": b"export const a = {\n", "src/web/shared/nul.ts": b"export const a = \x00;\n"}
+
+
+@pytest.mark.parametrize("files", [STRANGE, BROKEN_ONES], ids=["変わった名前と中身", "壊れた中身"])
+def test_CD_UT_183_変わったファイルが前からあっても_ほかを全部見る(files, tmp_path):
+    root = project(tmp_path)
+    put(root, {MODULES: SPEC["layers"]["modules"], **SPEC["layers"]["files"]})
+    for rel, data in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_bytes(data)
+    assert run(root, "build").returncode == 0
+    base = commit(root)
+    put(root, {"src/app/domain/order/rule.py": "from app.application import price_app as price_app\n\n\ndef f(x) -> int:\n    return( x )\n", "src/web/shared/x.ts": "export const x = ( 2 as any );\n"})
+    code, got = result(root, "--base", base)
+    assert code == 1 and got["unseen"] == [], got["unseen"]
+    assert {(f["rule"], f["path"]) for f in got["stop"]} == {("CS-101", "src/app/domain/order/rule.py"), ("CS-401", "src/app/domain/order/rule.py"), ("CS-301", "src/app/domain/order/rule.py"),
+                                                            ("CS-501", "src/web/shared/x.ts"), ("CS-301", "src/web/shared/x.ts")}
+
+
+def test_CD_UT_184_道具が飛ばしたと言うファイルを_違反が無いと読まない(tmp_path):
+    """道具の終わりの値が 0 でも、飛ばしたと書いてあれば、そのファイルは「読めない」。"""
+    import coding_check
+    import coding_std
+    root, _ = built(tmp_path, {"tests/unit/test_x.py": "X = 1\n"})
+    (root / "tests/unit/test_old.py").write_bytes(SJIS)      # 試験は整形をしないので、検査の側だけで見つける
+    got = coding_check.scan(coding_std.load(root), root)
+    assert {(f.rule, f.path) for f in got.findings} == {("読めない", "tests/unit/test_old.py")} and not got.unseen
+
+
+def test_CD_UT_212_型の違反には_直し方を_1_行添える(tmp_path):
+    root, base = built(tmp_path)
+    put(root, {"src/app/a.py": "class A:\n    def __init__(self, x: int):\n        self.x = x\n"})
+    p = run(root, "check", "--base", base)
+    assert p.returncode == 1 and "「-> None」" in p.stdout
+    put(root, {"src/app/a.py": "def f() -> None:\n    import os\n"})
+    p = run(root, "check", "--base", base)
+    assert p.returncode == 1 and "「-> None」" not in p.stdout
+
+
+def test_CD_UT_213_違反が多くても_数える手間が件数の_2_乗にならない(tmp_path, monkeypatch):
+    import coding_check
+    import coding_std
+    root, base = built(tmp_path)
+    put(root, {"src/app/a.py": "X = 1\n"})
+    n, calls = 2000, [0]
+    plain = coding_check.Finding.__hash__
+
+    def counted(self):
+        calls[0] += 1
+        return plain(self)
+
+    many = [coding_check.Finding("CS-401", "ANN001", "src/app/a.py", i, "x") for i in range(n)]
+    monkeypatch.setattr(coding_check, "scan", lambda *a: coding_check.Scan(findings=many))
+    monkeypatch.setattr(coding_check.Finding, "__hash__", counted)
+    got = coding_check.judge(coding_std.load(root), root, base)
+    assert len(got.stop) == n and got.count == {} and calls[0] <= 10 * n

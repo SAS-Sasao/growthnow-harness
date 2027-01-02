@@ -106,6 +106,27 @@ def test_CD_UT_067_道具だけと書く決まりは_表で決めた物だけ(tm
     assert have == SPEC["ways"]
 
 
+MORE = "道具が見る形のほかの全部。"
+
+
+@pytest.mark.parametrize("stack", ["sample", "java_react", "two_python"])
+def test_CD_UT_214_人が見る所は_道具が見る形のほかの全部と書く(stack, tmp_path):
+    """道具の見ない形を 1 つずつ書き足すと、必ず漏れる。全部と書いてから、特に見る所を挙げる。文は 1 か所で組み立てる。"""
+    s = std().load(project(tmp_path, stack))
+    both = [r for r in s.rules if r.auto and r.human and "決まりの全部" not in r.human.split("。")[0]]
+    assert both and not [(r.id, r.human) for r in both if not re.match(re.escape(MORE) + "とくに、", r.human)]
+    for f in (ROOT / SOURCE).glob("*.yaml"):
+        assert "道具が見る形のほか" not in f.read_text(encoding="utf-8"), f.name
+
+
+@pytest.mark.parametrize("stack,head", [("sample", "Python と TypeScript のプログラムの字下げ"), ("two_python", "Python のプログラムの字下げ"), ("java_react", "プログラムの字下げ"), ("java", "プログラムの字下げ")])
+def test_CD_UT_215_自動整形の題は_道具の当たる言語だけを言う(stack, head, tmp_path):
+    """道具の当たらない言語がある案件では、言語を絞らない（その言語は人が見る）。"""
+    s = std().load(project(tmp_path, stack))
+    rule = next(r for r in s.rules if r.id == "CS-301")
+    assert rule.title.startswith(head), rule.title
+
+
 @pytest.mark.parametrize("stack", ["sample", "java_react", "two_python", "java_no_def"])
 def test_CD_UT_068_人も見る決まりは_点検表に見る所が載る(stack, tmp_path):
     import openpyxl
@@ -282,6 +303,27 @@ def test_作った物と元のずれ(item, tmp_path):
     p = run(root, "--source", str(tools), "check", "--only-made")
     assert p.returncode == item["code"], p.stdout + p.stderr
     assert item["say"] in p.stdout
+
+
+@pytest.mark.parametrize("own,state", [(False, "新しい"), (True, "ずれ")])
+def test_CD_UT_216_同梱の部品が同期で変わっただけなら_案件の側が変わったと読まない(own, state, tmp_path, monkeypatch):
+    """案件の定義が bundle: で同梱の部品を使うとき。案件の定義も変えていれば、作り直すまで止める。"""
+    C = std()
+    root = project(tmp_path, "java_react")
+    tools = tmp_path / "harness"
+    shutil.copytree(ROOT / SOURCE, tools / SOURCE)
+    C.build(root, C.load(root, tools))
+    f = tools / SOURCE / "common.yaml"
+    f.write_text(f.read_text(encoding="utf-8").replace("name: コメント\n", "name: 注記\n"), encoding="utf-8")
+    have = json.loads(json.dumps(C.D.bundles()))
+    have["react-web"]["files"]["source"].append("src/web/**/*.mts")
+    monkeypatch.setattr(C.D, "bundles", lambda: have)
+    if own:
+        src = root / C.D.DEFINITION
+        src.write_text(src.read_text(encoding="utf-8").replace("apps/api/src/test/**", "apps/api/src/tests/**"), encoding="utf-8")
+        from stacks import stack as S
+        (root / C.D.COMPILED).write_text(json.dumps(S.compiled(yaml.safe_load(src.read_text(encoding="utf-8")), src), ensure_ascii=False), encoding="utf-8")
+    assert C.drift(root, C.load(root, tools))[0] == state
 
 
 def test_CD_UT_061_案件の決めは同期の対象でない():

@@ -35,7 +35,7 @@ def run(root, bindir):
 
 def project(tmp_path):
     root = tmp_path / "p"
-    root.mkdir()
+    root.mkdir(parents=True)
     return make(root, **{f"{D}/03-interfaces/interfaces.yaml": ifs(FILE_RECV, API_SEND)})
 
 
@@ -75,6 +75,16 @@ def test_止める命令が通っても_残った物があれば不合格(tmp_pa
     monkeypatch.setenv("PATH", f"{d}:{os.environ['PATH']}")
     pair = TRY.groups(project(tmp_path), tmp_path / "w")
     assert TRY.stop(pair) == [pair[1].name]
+
+
+def test_確かめが全部合っても_止め残りがあれば不合格で終わる(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(TRY.shutil, "which", lambda x: x)
+    monkeypatch.setattr(TRY.signal, "signal", lambda *_: None)
+    monkeypatch.setattr(TRY.Try, "run", lambda *_: None)
+    for left, rc in (([], 0), (["x-b"], 1)):
+        monkeypatch.setattr(TRY, "stop", lambda up: left)
+        assert TRY.main(["--root", str(project(tmp_path / str(rc)))]) == rc
+    assert "x-b" in capsys.readouterr().out.splitlines()[-1]
 
 
 def test_画面に出せなくなっても_2_組とも止める(tmp_path, monkeypatch):

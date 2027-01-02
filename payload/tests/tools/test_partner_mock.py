@@ -488,6 +488,17 @@ def test_置き場の中のフォルダを外へのリンクに替えた物も�
     assert drift(root)
 
 
+def test_受ける_IF_の置き場の中のリンクと_compose_だけ残る形もエラー(tmp_path):
+    for n in ("a", "b"):
+        (tmp_path / n).mkdir()
+    root = mocked(tmp_path / "a")
+    (root / PM.OUT / "IF-03/done").symlink_to(tmp_path)
+    assert "IF-03/done" in drift(root)[0]
+    root = mocked(tmp_path / "b")
+    (root / PM.OUT).rename(tmp_path / "gone")
+    assert drift(root)
+
+
 def test_作った跡をどう消しても_残った見本と対応を照らす(tmp_path):
     """印・README・compose・口の設定・手引きのどれを消しても（全部の組み合わせ）、模擬が残る限りエラー。"""
     marks = [PM.OUT + "/.made", PM.OUT + "/README.md", PM.COMPOSE, PM.OUT + "/toxiproxy.json", PM.OUT + "/.gitignore", PM.OUT + "/.gitattributes"]

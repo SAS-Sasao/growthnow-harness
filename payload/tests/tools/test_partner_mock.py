@@ -744,6 +744,12 @@ def test_読んだ値を_元の文と並べて_plan_と_README_に出す(tmp_pat
     assert "| 改行コード | CRLF | 改行は CRLF |" in part      # IF ごとの節に、項目・読んだ値・元の文
 
 
+def test_WireMock_が自分で作る置き場を_先に作っておく(tmp_path):
+    """起こした WireMock は __files が無ければ自分で作り、Git に入る置き場に余計な物が残る（夜の試験で起こして分かった）。"""
+    PM.write(tmp_path, [API_SEND])
+    assert (tmp_path / "wiremock/__files/.keep").exists() and "wiremock/__files/.keep" in (tmp_path / ".made").read_text(encoding="utf-8").splitlines()
+
+
 # ── 見本の中身 ──
 def test_外字の見本は文字の項目にだけ入れ_桁に収める(tmp_path):
     f = [{"name": "氏名", "type": "string(2)"}, {"name": "数", "type": "int"}]

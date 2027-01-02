@@ -66,13 +66,13 @@ def test_docker_が無ければ_何もせずに知らせる(tmp_path):
     assert p.returncode == 2 and "docker" in p.stdout
 
 
-@pytest.mark.parametrize("path, url, other", [
-    ("/a", "/a", "/a/x-other"), ("/a/{id}/b", "/a/v1/b", "/a/v1/w/b"), ("/a/{id}?k=1&d={d}", "/a/v1?k=1&d=v1", "/a/v1")])
-def test_対応から_当たる要求と当たらない要求を作る(path, url, other):
+@pytest.mark.parametrize("path, url, others", [
+    ("/a", "/a", ["/a/x-other"]), ("/a/{id}/b", "/a/v1/b", ["/a/v1/w/b"]), ("/a/{id}?k=1&d={d}", "/a/v1?k=1&d=v1", ["/a/v1", "/a/v1/w?k=1&d=v1"])])
+def test_対応から_当たる要求と当たらない要求を作る(path, url, others):
     itf = dict(API_SEND, path=path)
     req = {"method": "ANY", **PM._path(itf)[0]}
-    assert TRY.hit(req) == url and TRY.miss(req) == other
-    assert TRY.matches(req, url) and not TRY.matches(req, other)
+    assert TRY.hit(req) == url and TRY.misses(req) == others
+    assert TRY.matches(req, url) and not any(TRY.matches(req, x) for x in others)
 
 
 def test_手引きに_台本の打ち方が_1_か所だけある():

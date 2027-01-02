@@ -619,8 +619,8 @@ def later_reason(words: list[str]) -> str | None:
     return None
 
 
-# 部品の入口を中で走らせる道具 → 入口を走らせない副命令。ほかの副命令は、入口を直に打つのと同じ承認の照らしを通す（知らない副命令も）。
-# 入口を走らせる道具を足したら、ここに足す（tests/tools/test_entry_tools.py が、載っていない道具を見つけて赤になる）
+# 早めの止め: 部品の入口を中で走らせる道具 → 入口を走らせない副命令。打つ前に、直し方の分かる知らせを出すためにある。
+# 止める壁は tools/stacks/launch.py（起こす直前に同じ照らしをする）なので、道具を足しても、ここに足さなくてよい
 ENTRY_TOOLS = {"tools/stacks/environment.py": ("check", "down")}
 
 
@@ -652,6 +652,8 @@ def tool_reason(words: list[str], at: At) -> str | None:
     tool = None if i is None else names.get(re.split(r"[/.]", words[i].removesuffix(".py"))[-1])
     if tool is None:
         return None
+    if any(len(a) > 2 and "--past".startswith(a) for a in words[i + 1:]):
+        return f"{tool} の --past は、赤の見直しの道具が中で付ける指定なので、直に打たない"
     args, given, roots = words[i + 1:], [], []
     while args:
         a = args.pop(0)

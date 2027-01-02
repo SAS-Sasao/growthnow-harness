@@ -27,7 +27,12 @@ items:
   - {id: SE-UT-09, what: ほかと共有する入れ物・場所を指す入れ物（止めるときにデータを消してしまう）, compose: {volumes: {a: {external: true}, b: {name: shared}, c: null, d: {driver_opts: {type: none, o: bind, device: /srv/dev}}}}, says: [volumes.a, volumes.b, volumes.d]}
   - {id: SE-UT-10, what: 手元のフォルダを付けるのは、読むだけの時だけ, compose: {services.db.volumes: ["../.data/mysql:/var/lib/mysql", "/srv/dev:/var/lib/mysql:rw", "~/d:/x", "${D}:/x", {type: bind, source: ./a, target: /x}]}, says: [../.data/mysql, /srv/dev, ~/d, "${D}", ./a]}
   - {id: SE-UT-26, what: 読むだけのフォルダと、この組だけの入れ物は通る, compose: {services.db.volumes: ["./init:/docker-entrypoint-initdb.d:ro", "data:/var/lib/mysql", /var/tmp/x, {type: bind, source: ./a, target: /x, read_only: true}, {type: volume, source: data, target: /y}, {type: tmpfs, target: /z}], volumes: {data: null}}, says: []}
-  - {id: SE-UT-19, what: 外の番号・住所・別の種類を書いている（外の番号は道具が決める）, compose: {services.db.ports: ["127.0.0.1:3306:3306", "3307:3306", "3300-3310", "3306/udp", {target: 3306, published: 3306}]}, says: ["127.0.0.1:3306:3306", "3307:3306", 3300-3310, 3306/udp, published]}
+  - {id: SE-UT-19, what: 外の番号・住所・別の種類を書いている（外の番号は道具が決める）, compose: {services.db.ports: ["127.0.0.1:3306:3306", "3307:3306", "3300-3310", "3306/udp", {target: 3306, published: 3306}, {target: 3308, protocol: udp}]}, says: ["3308", "127.0.0.1:3306:3306", "3307:3306", 3300-3310, 3306/udp, published]}
+  - id: SE-UT-71
+    what: 手元の環境変数を DB に入れる書き方（変数の穴・値の無い環境変数）。手元と CI で違う DB になる
+    compose: {services.db.environment: {A: "${DATABASE_URL}", B: $HOME, C: null, D: "a$$b"}, services.b: {image: "a:1", healthcheck: {test: [CMD, "x-${E}"]}, environment: [F, "G=1", "H=$$x"]}}
+    says: [services.db.environment.A, services.db.environment.B, services.db.environment.C, services.b.healthcheck.test, services.b.environment.F]
+  - {id: SE-UT-72, what: 入れ物の中で読む変数（$$）と、値のある環境変数は通る, compose: {services.db.environment: ["G=1", "H=", "I=$$x"], services.db.healthcheck.test: [CMD-SHELL, "ping -u$$USER"]}, says: []}
   - {id: SE-UT-21, what: services が無い, compose: {services: null}, says: [services]}
   - {id: SE-UT-27, what: 形の違い（並びでない・組でない）, compose: {services.db.ports: 3306, services.db.volumes: a, services.b: x, volumes: [a]}, says: [services.db.ports, services.db.volumes, services.b, volumes]}
   # ---- 接続の値。つなぐ先は穴（${db.host} など）だけで書く
@@ -46,8 +51,9 @@ items:
       DB_SERVER: [dev]
       DB_ADDR: [dev, "db.example.com:3306"]
       DATABASE_URL: ["mysql://app:x@127.0.0.1/app", dev, "mysql://db.example.com/app?x=${db.address}", "mysql://app@${db.host}/app", "mysql://${db.address},other/app", "mysql://${db.address},other:3306/app",
-                     "mysql://${db.host}:3306/app", "mysql://localhost:${db.port}/app", "mysql://${db.address}.example.com/app", "mysql://app@dev@${db.address}/app", "x${db.address}", "mysql://dev/app${db.address}"]
-      DB_DSN: ["host=db.example.com port=5432", "host=db.example.com port=${db.port}", "host=${db.host} port=5432", "host=${db.host} user=app", "app:x@tcp(10.0.0.5:3306)/app", "app:x@tcp(dev)/app?a=${db.address}", "app@/app"]
+                     "mysql://${db.host}:3306/app", "mysql://localhost:${db.port}/app", "mysql://${db.address}.example.com/app", "mysql://app@dev@${db.address}/app", "x${db.address}", "mysql://dev/app${db.address}", "mysql://${db.address}/app\nX=1", "mysql://${db.host} port=${db.port}", "mysql://${db.address}/app?alt=localhost", "mysql://${db.address}/app?alt=db.example.com",
+                     "mysql://${db.address}/app?alt=fe80::a", "mysql://${db.address}/app?alt=dev:3306", "mysql://${db.address}/app?alt=$DEV"]
+      DB_DSN: ["host=db.example.com port=5432", "host=db.example.com port=${db.port}", "host=${db.host} port=5432", "host=${db.host} user=app", "host=${db.host} port=${db.port} hostaddr=dev", "host=${db.host} port=${db.port} port=3306", "host=${db.host},dev port=${db.port}",  "app:x@tcp(10.0.0.5:3306)/app", "app:x@tcp(dev)/app?a=${db.address}", "app@/app"]
       CONN: ["Host=db.example.com;Port=5432", "Server=db.example.com,1433", "Server=${db.host},1433", "Server=${db.host};Data Source=dev", "Server = dev;Port=${db.port}", "jdbc:oracle:thin:@db.example.com:1521/x", "::1", "[::1]:${db.port}", "db.example.com"]
       DB_TARGET: [localhost, "3306", 10.0.0.5, "a b"]
       PGSERVICE: [dev]

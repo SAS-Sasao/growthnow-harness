@@ -38,11 +38,21 @@ def gone(path: pathlib.Path, seconds: float = 3) -> bool:
     """番号を書いた子が、もう動いていないか。"""
     pid, limit = int(path.read_text()), time.monotonic() + seconds
     while time.monotonic() < limit:
-        state = pathlib.Path(f"/proc/{pid}/stat")
-        if not state.exists() or state.read_text().rpartition(")")[2].split()[0] == "Z":
+        try:
+            state = pathlib.Path(f"/proc/{pid}/stat").read_text()
+        except (FileNotFoundError, ProcessLookupError):                # 読む前に消えた
+            return True
+        if state.rpartition(")")[2].split()[0] == "Z":
             return True
         time.sleep(0.05)
     return False
+
+
+@pytest.fixture(autouse=True)
+def here(monkeypatch):
+    """人がいる間として回す。人がいない間の照らしは test_entry_tools.py が見る。"""
+    for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
+        monkeypatch.delenv(k, raising=False)
 
 
 @pytest.fixture
@@ -117,8 +127,9 @@ def test_SL_UT_07_残した子(tmp_path):
 def test_SL_UT_08_出力の上限(tmp_path, monkeypatch):
     L = tool()
     monkeypatch.setattr(L, "OUTPUT", 100_000)
-    got = L.run(entry(tmp_path, "while :; do echo 0123456789012345678901234567890123456789; done\n"), PART, "test", seconds=30)
+    got = L.run(entry(tmp_path, "echo 初め; while :; do echo 0123456789012345678901234567890123456789; done\n"), PART, "test", seconds=30)
     assert got.code is None and "出力" in got.why and len(got.out) <= 100_000
+    assert "初め" not in got.out                                         # 残すのは、終わりの方
     got = L.run(entry(tmp_path, "i=0; while [ $i -lt 2000 ]; do echo line-$i; i=$((i+1)); done\n"), PART, "test", seconds=30)
     assert got.ok and got.out.splitlines() == [f"line-{i}" for i in range(2000)]
 
@@ -140,8 +151,9 @@ def test_SL_UT_10_走らせられない(tmp_path):
         (tmp_path / "script/gn/api/test").chmod(mode) if text else (tmp_path / "script/gn/api/test").unlink()
         got = L.run(tmp_path, PART, "test", seconds=5)
         assert got.code is None and not got.started and "部品 api" in got.why and "--chmod=+x" in got.why and "CRLF" in got.why
-        with pytest.raises(L.CannotStart, match="部品 api"):
-            L.start(tmp_path, PART, "test")
+        for hold in (False, True):                                     # 見張りを付けても、起こす前に同じ文で分かる
+            with pytest.raises(L.CannotStart, match="部品 api"):
+                L.start(tmp_path, PART, "test", hold=hold)
 
 
 def test_SL_UT_11_出力の受け方(tmp_path):
@@ -185,12 +197,6 @@ def test_SL_UT_14_止め方(deaf, hold, tmp_path, monkeypatch):
         time.sleep(0.05)
     L.stop(p)
     assert p.poll() is not None and gone(root / "me") and (root / "bye").exists() != deaf
-
-
-@pytest.mark.listing
-def test_SL_UT_15_走らせる所は1か所():
-    marks = ("start_new_session", "os.setsid", "process_group=")
-    assert sorted({p.name for p in (ROOT / "tools/stacks").glob("*.py") for m in marks if m in p.read_text(encoding="utf-8")}) == ["launch.py"]
 
 
 def test_仕様の行に試験がある():

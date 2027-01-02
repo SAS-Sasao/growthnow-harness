@@ -18,6 +18,8 @@
 |---|---|
 | `setup` | 道具を `env.tools` の版で入れ、依存を lock のとおりに入れる。渡されたフォルダの `versions.txt` に「名前・タブ・版」を書く。版は、入った道具に聞いた値を書く（決めた値を写さない）。取った物は、公式の指紋（sha256）と照らす |
 | 道具の場所 | 手元の別の版を使わないよう、`PATH` を足す文を `script/gn/<部品>/env.sh` に 1 度だけ書き、どの入口も始めに読む |
+| 機械の種類 | 取り寄せる物は、OS と機械の種類（`uname -s` と `uname -m`）で選ぶ。作る人の Mac・arm の機械・CI で種類が違う。種類ごとの名前と指紋は `env.sh` の `case` の 1 か所に書き、決めていない種類は、取り寄せる前に「この機械用の物を決めていない」と出して止まる。置き場所の名前に種類を入れ、置く前に 1 度起こして版を確かめる。arm には、`x86_64` と違う名前が 2 つある（Linux は `aarch64`、Mac は `arm64`）。DB のイメージも、両方の種類がある物を選ぶ |
+| 手元の環境変数 | 入口には、動くのに要る物（`PATH`・`HOME`・言語・証明書・代理の設定）だけが渡る。ほかに要る物（`JAVA_HOME` など）は、定義の `env.pass` に名前を書く。つなぐ先と鍵の名前は書けない。入口が落ちると、渡さなかった名前が出る |
 | DB のファイル | 開発用の `compose.yaml` とは別のファイルにする。試験のたびに中身を消すため。イメージの版と `healthcheck` を必ず書く。`ports` は DB の中の番号だけを書く（`"3306"`）。外の番号は、道具が空いている物から取るので、開発用の DB と同時に起きてよい |
 | 接続の値 | DB のファイルの一番外の `x-env` に「名前: 値」で書く。つなぐ先は穴で書く: `${db.host}`・`${db.port}`・`${db.address}`（`住所:番号`）。`db` は `services` の名前。道具が今の値を入れ、入口・試験・アプリに同じ名前の環境変数で渡す。穴の無い値（利用者・合言葉・DB の名前）は英数字と `_` と `-` だけ。合言葉は試験の間だけの値にし、ほかで使う値を書かない |
 | `db_reset` | 表を消してから作り、決まった初期の値を入れる。まっさらな DB からも、表とデータのある DB からも、同じ状態になる。つなぐ先は、渡された環境変数だけを使う（番号は起こすたびに変わる）。`docker compose exec` は、組の名前を書かずに打てる（道具が渡す）。直に打たず、必ず `environment.py reset` から打つ。手元の接続の設定（`PGSERVICE` など）は渡らない |
@@ -67,8 +69,14 @@ x-env:
 ```bash
 # どの入口も始めに読む。手元の Go でなく、setup が入れた版を使う
 GO_VERSION=1.27.5
-GO_SHA256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91   # go.dev/dl の linux-amd64 の値
-GO_HOME="${XDG_CACHE_HOME:-$HOME/.cache}/project-tools/go-$GO_VERSION"
+case "$(uname -s)-$(uname -m)" in                                            # この機械用の物の名前と、go.dev/dl にある指紋
+  Linux-x86_64)               GO_FOR=linux-amd64  GO_SHA256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91 ;;
+  Linux-aarch64|Linux-arm64)  GO_FOR=linux-arm64  GO_SHA256=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb ;;
+  Darwin-x86_64)              GO_FOR=darwin-amd64 GO_SHA256=830cfc7aa9cac957f03908131bee2a0e0e5d5b22f1596e2b5dcdd8740e1ee597 ;;
+  Darwin-arm64)               GO_FOR=darwin-arm64 GO_SHA256=fc3e42ad253316ca380b8c79650e5949a2070035240bcba14020400eef19d2b0 ;;
+  *) echo "Go $GO_VERSION: この機械（$(uname -s) $(uname -m)）用の物を決めていない。公式に有れば script/gn/api/env.sh に 1 行足す" >&2; exit 1 ;;
+esac
+GO_HOME="$HOME/.cache/project-tools/go-$GO_VERSION-$GO_FOR"                  # 機械の種類ごとに分け、別の種類の物を使い回さない
 export PATH="$GO_HOME/bin:$PATH" GOTOOLCHAIN=local                           # local: go.mod を見て別の版を取りに行かない
 ```
 
@@ -78,12 +86,15 @@ export PATH="$GO_HOME/bin:$PATH" GOTOOLCHAIN=local                           # l
 #!/usr/bin/env bash
 set -euo pipefail
 . script/gn/api/env.sh
-if [ ! -x "$GO_HOME/bin/go" ]; then
+works() { [ "$("$1/bin/go" env GOVERSION 2>/dev/null)" = "go$GO_VERSION" ]; }   # 起こして聞く。動かない物・違う版は偽になる
+if ! works "$GO_HOME"; then
   work=$(mktemp -d)
-  curl -fsSL --retry 3 -o "$work/go.tar.gz" "https://go.dev/dl/go$GO_VERSION.linux-amd64.tar.gz"
-  echo "$GO_SHA256  $work/go.tar.gz" | sha256sum --check --quiet
+  curl -fsSL --retry 3 -o "$work/go.tar.gz" "https://go.dev/dl/go$GO_VERSION.$GO_FOR.tar.gz"
+  echo "$GO_SHA256  $work/go.tar.gz" | shasum -a 256 -c - > /dev/null        # shasum は Linux と Mac の両方にある
   tar -C "$work" -xzf "$work/go.tar.gz"
+  works "$work/go" || { echo "取り寄せた Go が $GO_VERSION（$GO_FOR）として動かないので、置かない" >&2; exit 1; }
   mkdir -p "$(dirname "$GO_HOME")"
+  if [ -e "$GO_HOME" ]; then mv "$GO_HOME" "$work/old"; fi                   # 前に置いた、動かない物
   mv "$work/go" "$GO_HOME"
 fi
 (cd apps/api && go mod download)

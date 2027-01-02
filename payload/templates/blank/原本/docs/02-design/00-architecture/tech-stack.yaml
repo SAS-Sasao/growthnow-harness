@@ -4,12 +4,19 @@ meta:
   renders_to:
   - doc: DOC-D01
     part: '2'
+fit_required: true   # 全部の行に fit を求める印。新しい案件では消さない
 items:
 - id: TS-03   # 新しく決めたもの（新しい ID）
   layer: ここに層を書く
   choice: ここに選んだものを書く
   status: 確定
   version: '17'
+  fit:
+    tech:
+    - ここに技術の番号と版（java@21 の形。表に無ければ other）を書く
+    at:
+    - ここにその技術を置く場所の番号（aws-ecs など）を書く
+    none: ここに技術でも置き場所でもない理由（ほかの欄と一緒に書かない）を書く
   decided_by:
   - DC-001
   nf:

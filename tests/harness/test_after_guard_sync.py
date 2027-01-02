@@ -118,6 +118,7 @@ def test_案件が変えた前の版の確定の道具が残っても_動いて�
     assert TEST in hook(p, "PostToolUse") and TEST in hook(p, "PreToolUse")
 
 
+@pytest.mark.listing
 def test_控えに写す道具は_読む部品を全部持つ():
     """次の回からは控えの写しが動く。足りない部品があると、全部の命令が止まる。"""
     import ast

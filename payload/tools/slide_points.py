@@ -36,6 +36,7 @@ import unicodedata
 from collections import Counter
 from dataclasses import dataclass, field
 
+import office_speed  # noqa: F401  （読み込むと、図形の読み方が速くなる。中身は変わらない）
 import id_shapes
 import source_yaml as yaml
 

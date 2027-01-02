@@ -23,31 +23,33 @@ import ci_scope
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 PATTERNS = ("test_*.py", "*_test.py")   # pytest の既定の python_files
-SHARDS = 6   # 全部を回すときの組の数。増やすと同時に使う実行環境が増える（ほかの PR の待ちになる）
+SHARDS = 6   # 案件の CI で全部を回すときの組の数（汎用版の CI は .github/workflows/ci.yml の matrix の数）。増やすと同時に使う実行環境が増える（ほかの PR の待ちになる）
 GROUP_SECONDS = 1200   # ふだんの PR の 1 組の量（目安の秒の合計。4 本並べて 5 分、混む日で 12 分ほど）
 DEFAULT = 3
 DRIFT_RATIO, DRIFT_SECONDS = 2, 60   # 目安の見直しを知らせるずれ（2 倍以上で、差が 60 秒以上）
 DURATION = re.compile(r"^\s*([\d.]+)s (?:call|setup|teardown)\s+(\S+?\.py)::", re.M)
-SECONDS = {   # 目安（10 秒以上のファイル。2027-01-01 の汎用版の CI の成功した 4 回の、--durations の合計の中央値。
-    # test_migrate.py だけは、台帳を使い回した後の 1 回。test_render_jobs.py と test_cloud_routes.py は手元の 1 回）
-    "test_design_books.py": 745, "test_render.py": 745, "test_internal_pages.py": 541, "test_doc_import.py": 479,
-    "test_keep_human_files.py": 449, "test_func_design.py": 376, "test_roundtrip.py": 349, "test_doc_map_fit.py": 339,
-    "test_er_sheets.py": 337, "test_onboarding.py": 293, "test_render_forms.py": 282, "test_migrate.py": 250,
-    "test_spec_check.py": 248, "test_data_std.py": 235, "test_system_flow.py": 230, "test_test_lock.py": 223,
-    "test_review_sheet.py": 219, "test_anchor_sheet.py": 203, "test_function_anchor.py": 191,
-    "test_cloud_figure.py": 170, "test_blank_templates.py": 151, "test_common_scan.py": 122, "test_relayout.py": 113, "test_render_jobs.py": 230,
-    "test_cloud_routes.py": 14, "test_change_matrix.py": 294, "test_change_replay.py": 165, "test_change_chain.py": 92, "test_change_cases.py": 71,
-    "test_plan_review_trace.py": 65, "test_plan_review_judge.py": 64, "test_plan_review_cases.py": 31, "test_plan_review_moves.py": 25, "test_plan_review_added.py": 15, "test_plan_review_matrix.py": 55, "test_plan_review_history.py": 35, "test_plan_review_origin.py": 15, "test_phase_report.py": 25,
-    "test_acceptance_tests.py": 96, "test_subsystems.py": 96, "test_xlsx_heads.py": 85, "test_render_human.py": 83,
-    "test_mig_design.py": 81, "test_source_yaml.py": 70, "test_pj_dev.py": 69, "test_estimate.py": 62,
-    "test_wbs_sheet.py": 61, "test_byname_flow.py": 53, "test_docstruct.py": 53, "test_mig_books.py": 51,
-    "test_business_overview.py": 50, "test_flow_detour.py": 43, "test_pm_team_flow.py": 37,
-    "test_screen_table.py": 36, "test_id_shapes.py": 35, "test_red_check.py": 33, "test_open_points.py": 32,
-    "test_org_fit.py": 30, "test_doc_style.py": 29, "test_impact.py": 29, "test_render_slides.py": 25,
-    "test_design_trace.py": 24, "test_deliverable_spec.py": 23, "test_visual_check.py": 22, "test_flow_sheet.py": 21,
-    "test_pj_documents.py": 18, "test_er_diagram.py": 17, "test_gen_fingerprint.py": 17, "test_review_summary.py": 17,
-    "test_infra_docs.py": 15, "test_xlsx_grid.py": 15, "test_slide_points.py": 14, "test_import_base.py": 13,
-    "test_render_prose.py": 13, "test_data_model.py": 12, "test_pj_manage.py": 11,
+SECONDS = {   # 目安（10 秒以上のファイル。2027-01-02 の汎用版の CI の成功した 7 回の、--durations の合計の中央値）
+    "test_internal_pages.py": 491, "test_doc_import.py": 410, "test_render.py": 356, "test_doc_map_fit.py": 328,
+    "test_test_lock.py": 294, "test_change_matrix.py": 292, "test_function_anchor.py": 269, "test_data_std.py": 261,
+    "test_design_books.py": 261, "test_system_flow.py": 230, "test_roundtrip.py": 218, "test_keep_human_files.py": 201,
+    "test_spec_check.py": 187, "test_func_design.py": 185, "test_plan_review_history.py": 161, "test_render_forms.py": 153,
+    "test_change_replay.py": 142, "test_onboarding.py": 141, "test_er_sheets.py": 139, "test_render_jobs.py": 137,
+    "test_plan_review_trace.py": 123, "test_anchor_sheet.py": 104, "test_money_thousand.py": 102, "test_blank_templates.py": 95,
+    "test_common_scan.py": 94, "test_change_chain.py": 91, "test_plan_review_judge.py": 81, "test_relayout.py": 80,
+    "test_guard_targets.py": 78, "test_plan_review_matrix.py": 77, "test_docstruct.py": 65, "test_migrate.py": 64,
+    "test_review_sheet.py": 64, "test_subsystems.py": 62, "test_screen_table.py": 60, "test_byname_flow.py": 59,
+    "test_cloud_figure.py": 59, "test_acceptance_tests.py": 55, "test_change_cases.py": 53, "test_change_request.py": 49,
+    "test_pj_dev.py": 49, "test_render_human.py": 49, "test_source_yaml.py": 42, "test_business_overview.py": 41,
+    "test_impact.py": 40, "test_plan_review_moves.py": 39, "test_estimate.py": 37, "test_flow_detour.py": 35,
+    "test_deliverable_spec.py": 34, "test_id_shapes.py": 31, "test_open_points.py": 30, "test_wbs_sheet.py": 30,
+    "test_render_slides.py": 29, "test_pm_team_flow.py": 28, "test_doc_style.py": 27, "test_xlsx_heads.py": 27,
+    "test_mig_books.py": 26, "test_design_trace.py": 25, "test_mig_design.py": 25, "test_state_fig.py": 23,
+    "test_visual_check.py": 22, "test_org_fit.py": 21, "test_import_base.py": 20, "test_plan_review_cases.py": 19,
+    "test_red_check.py": 19, "test_data_model.py": 18, "test_gen_fingerprint.py": 16, "test_no_phase_lists.py": 16,
+    "test_partner_mock.py": 15, "test_req_model.py": 15, "test_pj_documents.py": 14, "test_er_diagram.py": 13,
+    "test_no_legacy_paths.py": 13, "test_render_prose.py": 13, "test_slide_points.py": 13, "test_change_file.py": 12,
+    "test_change_gate.py": 12, "test_change_sheet.py": 12, "test_infra_docs.py": 12, "test_pj_manage.py": 12,
+    "test_plan_review_leaves.py": 12,
 }
 
 

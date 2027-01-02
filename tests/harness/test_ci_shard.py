@@ -38,7 +38,7 @@ def test_拾う名前は_pytest_の集め方と合っている():
 
 
 def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ちる():
-    assert MATRIX == list(range(1, ci_shard.SHARDS + 1))
+    assert MATRIX == list(range(1, len(MATRIX) + 1))   # 組の数は、案件へ配る CI（ci_shard.SHARDS）と別に決める
     assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(WORKFLOW["jobs"]["shard"])
     assert "-n logical --dist worksteal" in runs(WORKFLOW["jobs"]["shard"])   # 案件へ配る CI と同じ並べ方（ここで先に測れる）
     total = WORKFLOW["jobs"]["test"]
@@ -52,19 +52,43 @@ def test_CI_は組の数だけ並べて_1_つでも落ちれば_test_が落ち�
     assert "bin/ci_changes.py" in runs(WORKFLOW["jobs"]["changes"])
 
 
+def test_一番重い組でも_目安が_3_分に収まる():
+    """一番遅い組が PR の待ちを決める。テストが増えて越えたら、重いテストを速くするか組を増やす。"""
+    assert WORKFLOW["jobs"]["shard"]["runs-on"] == "ubuntu-24.04-arm"
+    heaviest = max(sum(map(ci_shard.seconds, g)) for g in ci_shard.split(len(MATRIX), ci_shard.files()))
+    wall = heaviest / 4 * 0.9   # CPU は 4 つ。目安は x86 の実行環境の秒で、arm は 2 組を測って 0.83 倍と 0.94 倍
+    assert wall <= 180, f"一番重い組が {wall:.0f} 秒"
+
+
 def test_PR_の_CI_は_Chromium_が要るテストも回し_起動できないと落ちる():
     """組の job には Chromium が無く、見た目のテストは飛んで緑になる。回す job が無いと、表の列の潰れは試しの案件で初めて見つかる。"""
     job = WORKFLOW["jobs"]["html"]
-    assert "pytest -q -rs -m needs_chromium" in runs(job) and "chromium.launch()" in runs(job)
+    assert "pytest -q -rs -n logical --dist worksteal -m needs_chromium" in runs(job) and "chromium.launch()" in runs(job)
     assert job["if"] == "needs.changes.outputs.docs_only != 'true'"
     assert 'test "$HTML" = success' in WORKFLOW["jobs"]["test"]["steps"][0]["run"]
 
 
 def test_nightly_は組の全部と根のテストを回す():
     job = NIGHTLY["jobs"]["full"]
-    assert job["strategy"]["matrix"]["shard"] == MATRIX
-    assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(MATRIX)})" in runs(job)
-    assert "pytest -q -rs tests" in runs(job)
+    shards = job["strategy"]["matrix"]["shard"]   # PR の CI と別の数（組ごとに LibreOffice を入れる時間がかかるので、多く割らない）
+    assert shards == list(range(1, len(shards) + 1)) and all(ci_shard.split(len(shards), ci_shard.files()))
+    assert f"tools/ci_shard.py ${{{{ matrix.shard }}}} {len(shards)})" in runs(job)
+    assert "pytest -q -rs -n logical --dist worksteal tests\n" in runs(job)
+
+
+def test_nightly_は_PR_の_CI_が使う実行環境を残す():
+    """同時に動く job は 1 つの持ち主で 20 まで。枝で nightly を起こすと 27 の job が先に枠を埋め、PR の CI が始まらなかった。"""
+    widths = [job["strategy"].get("max-parallel", 99) if "strategy" in job else 1 for name, job in NIGHTLY["jobs"].items() if name != "report"]
+    assert sum(widths) <= 10
+
+
+def test_追加開発の総当たりは_20_に分けた全部を_1_台で_4_つずつ回す():
+    """1 つの job で 1 つだけ回すと、CPU が 3 つ空いたまま 20 の job が実行環境を埋める。"""
+    job = NIGHTLY["jobs"]["change-replay"]
+    numbers = [n for line in job["strategy"]["matrix"]["parts"] for n in line.split()]
+    assert sorted(map(int, numbers)) == list(range(1, 21)) and len(job["strategy"]["matrix"]["parts"]) == 5
+    run = runs(job)
+    assert "xargs -P 4 " in run and "CHANGE_REPLAY={}/20" in run and "tests/tools/test_change_replay.py" in run   # xargs は 1 つでも落ちれば 0 以外で終わる
 
 
 @pytest.mark.parametrize("workflow", [WORKFLOW, NIGHTLY], ids=["ci", "nightly"])
@@ -103,13 +127,15 @@ def test_CLAUDE_md_や_Skill_や_docs_だけを変えても根のテストは回
     assert ci_changes.docs_only([path])   # payload の組は飛ぶ
     docs_runs = [s.get("run", "") for s in WORKFLOW["jobs"]["test"]["steps"]
                  if s.get("if") == "needs.changes.outputs.docs_only == 'true'"]
-    assert any("uv run pytest -q -rs tests" in r for r in docs_runs)
+    assert any("pytest -q -rs -n logical --dist worksteal tests" in r for r in docs_runs)
 
 
 def test_根のテストは組と別の_job_で回し_一番遅い組に載せない():
     jobs = WORKFLOW["jobs"]
     root = runs(jobs["root"])
-    assert "uv run pytest -q -rs tests\n" in root + "\n" and "bin/build_docs.py --check" in root
+    whole = "pytest -q -rs -n logical --dist worksteal tests\n"   # 1 本ずつ回すと 5 分かかり、CPU が 3 つ空く
+    assert whole in root + "\n" and "bin/build_docs.py --check" in root
+    assert whole in runs(jobs["test"]) + "\n"   # 文書だけの変更でも同じ物を回す
     assert "tools/spec_check.py" in root and "tools/methods.py --check" in root
     assert jobs["root"]["needs"] == "changes" and jobs["root"]["if"] == jobs["shard"]["if"]
     assert "pytest -q -rs tests\n" not in runs(jobs["shard"]) and "matrix.shard == 1" not in str(jobs["shard"]["steps"])

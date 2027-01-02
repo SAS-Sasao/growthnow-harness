@@ -246,7 +246,7 @@ git push origin HEAD
 
 ## 案件の CI と毎晩の検査
 
-PR のテストは `ci.yml`、毎晩の検査は `nightly.yml` が回す。必須の検査は、まとめの `test` だけでよい。作り方の定義（[stack-definition.md](stack-definition.md)）を書いた案件では、`test` がまとめる job に、部品ごとの `parts` が加わる。
+PR のテストは `ci.yml`、毎晩の検査は `nightly.yml` が回す。必須の検査は、まとめの `test` だけでよい。作り方の定義（[stack-definition.md](stack-definition.md)）を書いた案件では、`test` がまとめる job に、部品ごとの `parts` と `conform`（適合の試し）が加わる。
 
 PR では、ほかに 2 つが回る。
 

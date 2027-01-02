@@ -87,7 +87,7 @@ TECHS = {
         "red": {"skeleton": True, "marker": MARK},
         "entry": {
             "setup": '#!/bin/sh\nprintf "node\\t%s\\n" "$(node --version | tr -d v)" > "$1/versions.txt"\n',
-            "lint": "#!/bin/sh\nfind apps/credit -name '*.mjs' -exec node --check {} \\;\n",
+            "lint": "#!/bin/sh\nfind apps/credit -name '*.mjs' -print0 | xargs -0 -n 1 node --check\n",
             "start": '#!/bin/sh\nexec node apps/credit/src/main.mjs "$@"\n',
             "test": '#!/bin/sh\nout=$1; shift\nonly=$(echo "$*" | tr " " "|")\n'
                     'exec node --test --test-reporter=junit --test-reporter-destination="$out/unit.xml" ${only:+--test-name-pattern="$only"} $(find apps/credit/test -name "*.test.mjs")\n'},

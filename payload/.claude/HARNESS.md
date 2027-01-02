@@ -203,6 +203,7 @@ uv run pytest -q                                # テスト（同梱の組み合
 uv run python tools/red_check.py <テストのファイル> # 実装より先のテストが正しい理由で落ちたか（テストの誤り・未確認・実装の前から通るテストがあれば終了コード 1。build-loop の段 1）
 python3 tools/web_tests.py                       # 画面の単体の試験（同梱の組み合わせの src/web）を npm test で回し、全部のファイルが走って通ったと道具の記録にあるかまで見る（PR の CI の web が回す）
 uv run python tools/gen_ddl.py --check          # DDL が YAML と合っているか
+uv run python tools/program_list.py check       # プログラム一覧（docs/00-project/program-list.tsv）とソースのずれ。write で書き直し、size で業務機能ごとの本数・実コード・試験の数、book で Excel の本
 uv run python tools/data_std.py                 # データ設計の標準の検査だけ（spec_check の D9〜D15。共通カラム・履歴・名前・網羅・正規化・ER・規模）
 uv run python tools/render.py --office-fit off  # 人が読む形（deliverables/ に文書の HTML・Word・Excel・PowerPoint。Git で管理する）。既定は off。`--office-fit auto` は Windows の PowerPoint があると起動して高さを測るので、人が指定したときだけ。メモリーの空きに合わせて 4 本まで並べて作る（`RENDER_JOBS=1` なら並べない）
 uv run python tools/render.py --check           # deliverables/ が原本の YAML と合っているか（業務ごとの基本設計書と 1 件 1 ファイルの詳細設計書も）。スライドは無い・古い・網羅の残りもエラー（spec-check の workflow でも見る）

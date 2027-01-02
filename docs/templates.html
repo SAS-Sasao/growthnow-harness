@@ -226,11 +226,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-要件定義">要件定義</a></li>
 <li><a href="#s-設計">設計</a></li>
 <li><a href="#s-テスト">テスト</a></li>
+<li><a href="#s-実装">実装</a></li>
 <li><a href="#s-移行">移行</a></li>
 <li><a href="#s-運用保守">運用保守</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./guide-stack.html">ほかの技術で作るとき</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./guide-stack.html">ほかの技術で作るとき</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./program-list.html">プログラム一覧</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -267,7 +268,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>工程から探す: <a href="#s-共通">共通</a>・<a href="#s-PJ管理">PJ管理</a>・<a href="#s-要件定義">要件定義</a>・<a href="#s-設計">設計</a>・<a href="#s-テスト">テスト</a>・<a href="#s-移行">移行</a>・<a href="#s-運用保守">運用保守</a></p>
+<p>工程から探す: <a href="#s-共通">共通</a>・<a href="#s-PJ管理">PJ管理</a>・<a href="#s-要件定義">要件定義</a>・<a href="#s-設計">設計</a>・<a href="#s-テスト">テスト</a>・<a href="#s-実装">実装</a>・<a href="#s-移行">移行</a>・<a href="#s-運用保守">運用保守</a></p>
 <p>案件のリポジトリで <code>uv run python tools/blank_templates.py</code> を回すと、同じ見本が <code class="nw">tmp/blank/</code> にできる。原本の YAML の空の形は <a href="https://github.com/SAS-Sasao/growthnow-harness/tree/main/payload/templates/blank/%E5%8E%9F%E6%9C%AC">原本/</a> にある（項目の説明は注記）。この頁は <code class="nw">tools/blank_templates.py</code> が、文書の目録と原本の形から作る（手で直さない）。</p>
 <h2 id="s-共通">共通</h2>
 <div class="tbl stack">
@@ -766,6 +767,27 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="名前">テスト結果報告書</td>
 <td data-label="見本（形式）"><a href="./templates/blank/40-%E3%83%86%E3%82%B9%E3%83%88/DOC-T21_%E3%83%86%E3%82%B9%E3%83%88%E7%B5%90%E6%9E%9C%E5%A0%B1%E5%91%8A%E6%9B%B8/DOC-T21_%E3%83%86%E3%82%B9%E3%83%88%E7%B5%90%E6%9E%9C%E5%A0%B1%E5%91%8A%E6%9B%B8_%E3%81%93%E3%81%93%E3%81%AB%E5%90%8D%E5%89%8D%E3%82%92%E6%9B%B8%E3%81%8F.xlsx">Excel</a></td>
 <td data-label="使う場面"><div class="cw xl">テストの段ごとの結果。完了の判定、終了基準ごとの結果と根拠、実施と合格の数、不具合の件数と残る不具合の扱い、計画との差、教訓</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-実装">実装</h2>
+<div class="tbl stack">
+<table class="n1 n2 n3">
+<thead>
+<tr>
+<th>文書 ID</th>
+<th>名前</th>
+<th>見本（形式）</th>
+<th>使う場面</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="文書 ID">DOC-B10</td>
+<td data-label="名前">プログラム一覧</td>
+<td data-label="見本（形式）"><a href="./templates/blank/50-%E5%AE%9F%E8%A3%85/DOC-B10_%E3%83%97%E3%83%AD%E3%82%B0%E3%83%A9%E3%83%A0%E4%B8%80%E8%A6%A7/DOC-B10_%E3%83%97%E3%83%AD%E3%82%B0%E3%83%A9%E3%83%A0%E4%B8%80%E8%A6%A7.xlsx">Excel</a></td>
+<td data-label="使う場面"><div class="cw xl">ソースのファイルの全件と規模。業務機能ごとの本数・実コードの行数・試験の数、ファイルごとの処理の概要・使うテーブル・呼ぶ相手、呼び合いの関連図</div></td>
 </tr>
 </tbody>
 </table>

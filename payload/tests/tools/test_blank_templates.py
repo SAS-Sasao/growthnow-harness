@@ -374,6 +374,53 @@ def test_全部の見本の_Excel_の_出典と生成の行は_列の幅に入�
     assert seen >= 40 and not wide, (seen, wide)
 
 
+NO_FONT = pytest.mark.skipif(not B.doc_map._font_file("BIZ UDPGothic"), reason="和文の字体が無い")
+
+
+@NO_FONT
+def test_プログラム一覧の見本は_分け方のひな形と小さいソースから_毎回同じ本を作る(tmp_path):
+    """本は render.py が作らないので（tools/program_list.py だけが作る）、見本もここで作る。"""
+    from openpyxl import load_workbook
+    d = next(d for d in catalog()["documents"] if d["id"] == "DOC-B10")
+    made = [B.OWN_TOOL["DOC-B10"](d, ROOT, tmp_path / n / "work", tmp_path / n / "out") for n in "ab"]
+    assert [[p.suffix for p in x] for x in made] == [[".xlsx"]] * 2 and made[0][0].read_bytes() == made[1][0].read_bytes()
+    assert [p.name for p in made[0][0].parent.iterdir()] == [made[0][0].name]
+    wb = load_workbook(made[0][0])
+    text = "\n".join(str(c.value) for ws in wb for row in ws.iter_rows() for c in row if c.value)
+    assert {"読み方", "サマリ", "関連図", "受注"} <= set(wb.sheetnames) and "ここに処理の概要を書く" in text and str(tmp_path) not in text
+
+
+@NO_FONT
+def test_別の道具が本を作る文書は_対応の表の番号が目録にあり_表から外すと見本が足りない(tmp_path, monkeypatch):
+    """次に同じ形の文書が増えて表に書き忘れると、章立てだけの HTML になり、雛形集の試験（形式ごとの見本がある）が赤になる。"""
+    docs = {d["id"]: d for d in catalog()["documents"]}
+    assert set(B.OWN_TOOL) <= set(docs)
+    monkeypatch.setattr(B.R.render_forms, "load_catalog", lambda root: ({**catalog(), "documents": [docs["DOC-B10"]]}, {}))
+    monkeypatch.setattr(B, "write_sources", lambda *a: {})
+    monkeypatch.setattr(B, "project_dir", lambda *a: None)
+    monkeypatch.setattr(B.R, "render", lambda *a, **k: {"documents": [], "errors": []})
+    kinds = lambda out: sorted(pathlib.Path(f).suffix for _, files, _ in B.build(ROOT, out)["documents"] for f in files)  # noqa: E731
+    assert kinds(tmp_path / "a") == [".xlsx"]
+    monkeypatch.setattr(B, "OWN_TOOL", {})
+    assert kinds(tmp_path / "b") == [".html"]
+
+
+@pytest.mark.parametrize("placed", [True, False], ids=["見本が置いてある", "まだ無い"])
+def test_字体が無くて作れない見本は_止めずに_置いてある物を残して知らせる(tmp_path, monkeypatch, placed):
+    """字体の無い機械（CI の一部・案件のコンテナ）でも、ほかの文書の見本の照合と作り直しは続ける。"""
+    _font(monkeypatch, False)
+    d = next(d for d in catalog()["documents"] if d["id"] == "DOC-B10")
+    at = tmp_path / "blank" / B.DP.doc_file(d, "xlsx")
+    if placed:
+        at.parent.mkdir(parents=True)
+        _figure(at, None)
+    monkeypatch.setattr(B, "places", lambda root: {"blank": tmp_path / "blank", "sources": tmp_path / "sources"})
+    kept: list[str] = []
+    made = B.own_blanks({"documents": [d]}, ROOT, tmp_path / "work", tmp_path / "out", kept)
+    assert [p.read_bytes() for p in made["DOC-B10"]] == ([at.read_bytes()] if placed else [])
+    assert kept == ([at.name] if placed else [])
+
+
 # ---------------------------------------------------------------- 公的な様式から引き継ぐ、元の機関の印
 LABEL_XML = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?><clbl:labelList xmlns:clbl="http://schemas.microsoft.com/office/2020/mipLabelMetadata">'
              '<clbl:label id="{00000000-0000-0000-0000-000000000000}" enabled="1" method="Standard" siteId="{00000000-0000-0000-0000-000000000000}"/></clbl:labelList>')

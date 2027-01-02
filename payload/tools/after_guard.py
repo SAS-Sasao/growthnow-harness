@@ -10,7 +10,7 @@
 Git の取り込みと切り替え（取り寄せた物・前からあった物と一致）・stash にある物・守りが通した Edit と Write・実行の印を足す。
 見つけた違いは、戻るか、上のどれかで説明が付くか、人が accept するまで残る。見つけただけで、正しい物にはしない。
 控えは .git/growthnow-after/（消えた・壊れたら、前に見た commit から作り直して比べる）。
-限り: 控えと、控えの印（.claude/state/）をそろえて作り替える動き・枠の外（.venv・利用者の設定）は見ない。最後は PR の検査と人の承認。
+限り: 控えと、控えの印（.claude/state/）をそろえて作り替える動き・別の写しで書いて遠隔に送ってから取り寄せた物・枠の外（.venv・利用者の設定）は見ない。最後は PR の検査と人の承認。
 案件が test_lock.py や _common.py を変えていると、同期は前の版を残す。ここでは新しい名前を求めない。
 """
 from __future__ import annotations
@@ -54,6 +54,7 @@ EDITS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 RACY = 50_000_000                                  # この時間（ナノ秒）のうちに変わった物は、stat が同じでも次に読み直す
 RUNNING = 600                                      # 秒。これより古い「動いている」印は数えない
 SHOWN = 8
+FETCHED = re.compile(r"fetch|pull|clone|remote")    # 遠隔の枝の記録（reflog）のうち、取り寄せた行。自分が送った行は "update by push"
 RUNS = re.compile("|".join(map(fnmatch.translate, RUN_TESTS)))
 
 
@@ -95,7 +96,7 @@ class Guard:
         self.git_dir = self.kept.parent if self.kept.parent.name != "state" else None
         self.agent, self.trees, self.bad, self.taken, self.fresh = "", {}, [], [], {}
         self.unsure = False                         # 見切れない所が残った。次も初めから見る
-        self._history = None
+        self._history = self._remotes = None
 
     # ------------------------------------------------------------ Git
     def git(self, *args: str, data: bytes | None = None) -> bytes | None:
@@ -138,6 +139,32 @@ class Guard:
         except OSError:
             return False
 
+    def remotes(self) -> list[str]:
+        """取り寄せて分かった、遠隔の枝の先（commit）。自分が送って進んだ分と、手で書き換えた分は、その前の所まで戻って読む。"""
+        if self._remotes is None:
+            try:
+                common = self.git_dir / (self.git_dir / "commondir").read_text(encoding="utf-8").strip()
+            except OSError:
+                common = self.git_dir
+            self._remotes = []
+            for row in self.line("for-each-ref", "--format=%(objectname) %(refname)", "refs/remotes").splitlines():
+                sha, _, name = row.partition(" ")
+                try:
+                    log = (common / "logs" / name).read_text(encoding="utf-8", errors="replace").splitlines()
+                except OSError:                     # 記録の無い枝（clone の直後・まとめた後）
+                    self._remotes.append(sha)
+                    continue
+                last = next((x for x in reversed(log) if FETCHED.match(x.partition("\t")[2])), "")
+                if last:
+                    self._remotes.append(last.split()[1])
+                elif log and not log[0].startswith("0" * 40):        # 送る前からあった枝
+                    self._remotes.append(log[0].split()[0])
+        return self._remotes
+
+    def came(self, commit: str) -> bool:
+        """取り寄せた commit か。"""
+        return bool(self.remotes()) and self.git("rev-list", "-1", "--ignore-missing", commit, "--not", *self.remotes()) == b""
+
     def history(self) -> dict | None:
         """前に見た時から commit が動いていれば、{head, trusted, tips}。動いていなければ None。
         trusted は、取り寄せた物か、前に正しいと見た commit そのもの。tips は、この間に作った commit の下にある、信じてよい commit。"""
@@ -146,11 +173,10 @@ class Guard:
             self._history = {}
             merging = self.line("rev-parse", "--verify", "-q", "MERGE_HEAD")
             if head and head == self.was["head"] and merging:
-                self._history = {"head": head, "trusted": False, "tips": [], "merging": merging if merging in heads or not self.line(
-                    "rev-list", "-1", merging, "--not", "--remotes") else ""}
+                self._history = {"head": head, "trusted": False, "tips": [], "merging": merging if merging in heads or self.came(merging) else ""}
             if head and head != self.was["head"]:
-                fetched = not self.line("rev-list", "-1", head, "--not", "--remotes")
-                rows = [] if fetched or head in heads else self.line("rev-list", "--ignore-missing", "--boundary", head, "--not", "--remotes", *heads).split()
+                fetched = self.came(head)
+                rows = [] if fetched or head in heads else self.line("rev-list", "--ignore-missing", "--boundary", head, "--not", *self.remotes(), *heads).split()
                 self._history = {"head": head, "trusted": fetched or head in heads, "tips": [r[1:] for r in rows if r.startswith("-")][:20]}
         return self._history or None
 
@@ -312,7 +338,7 @@ class Guard:
             self.extra = tuple(sorted(late))
             w["later"] = sorted(set(self.tree(base, self.extra)) & late) if late else []
             self.extra = ()
-            if not self.line("rev-list", "-1", base, "--not", "--remotes"):      # main に入った物の食い違いは、この会話の物でない（CI が見る）
+            if self.came(base):      # main に入った物の食い違いは、この会話の物でない（CI が見る）
                 off = tuple(f for f, sha in self.held.items() if (r := self.read(f)) and r[2] != sha)
                 there = self.tree(base, off) if off else {}
                 w["odd"] = {f: self.read(f)[2] for f in off if self.equal(f, self.read(f)[1], there.get(f))}

@@ -3,8 +3,10 @@
 どれも、記録の無い PC（CI など）でも止まることを見る。
 """
 import pathlib
+import subprocess
 
 import pytest
+import yaml
 
 import evidence_book as EB
 import phase_close as PC
@@ -108,3 +110,75 @@ def test_フェーズ完了の文にも_古い回に戻ったことが出る(tmp
     SR.collect(root)
     row = TG._phase(root, LV)
     assert row[0] == PC.UNMET and "前に集計した回より古い" in row[1], row
+
+
+# ---------------------------------------------------------------- フェーズの完了: 決まらない段の名前・テストでないフェーズ
+def _row(root: pathlib.Path, name: str, names: list[str]):
+    """大日程に names のフェーズがある案件で、name のフェーズの「テストの段が終わっている」の行（無ければ None）。"""
+    plan = {"master_schedule": {"phases": [{"id": f"PH-{i}", "name": n} for i, n in enumerate(names)]}}
+    (root / PC.PLAN).parent.mkdir(parents=True, exist_ok=True)
+    (root / PC.PLAN).write_text(yaml.safe_dump(plan, allow_unicode=True), encoding="utf-8")
+    _, _, results, _ = PC.evaluate(root, {"id": f"PH-{names.index(name)}", "name": name}, [], None)
+    return next(((r, why) for c, r, why in results.values() if c.get("check") == "テストの結果"), None)
+
+
+@pytest.mark.parametrize("phase", ["結合テスト", "内部結合テスト"])
+@pytest.mark.parametrize("verdict", ["不合格", "", "合格"])
+def test_段の決まらないテストが残るうちは_満たすと言わず_名前と直し方を出す(tmp_path, phase, verdict):
+    root = TG.staged(tmp_path, levels=(LV, "連携テスト"))
+    TG._stage(root, n=1, verdict=verdict)
+    SR.collect(root)
+    r, why = _row(root, phase, [phase])
+    assert r != PC.MET and "連携テスト" in why and "test_level" in why, (r, why)
+
+
+def test_決まらない段に_test_level_を書けば_その段の判定で決まる(tmp_path):
+    root = TG.staged(tmp_path, levels=(LV, "連携テスト"))
+    TG._stage(root, n=1, test_level="外部結合テスト")
+    SR.collect(root)
+    assert _row(root, "結合テスト", ["結合テスト"])[0] == PC.MET
+    TG._stage(root, n=1, verdict="不合格")
+    assert _row(root, "結合テスト", ["結合テスト"])[0] == PC.UNMET
+
+
+def test_どのフェーズにも当たらない段は_テストのフェーズの根拠に出す(tmp_path):
+    root = TG.staged(tmp_path, levels=(LV, "性能テスト"))
+    TG._stage(root, n=1, test_level="総合テスト", verdict="不合格")
+    SR.collect(root)
+    r, why = _row(root, LV, ["要件定義", LV])
+    assert r == PC.MET and "どのフェーズにも当たらない段" in why and "性能テスト（不合格）" in why, why
+    r, why = _row(root, LV, ["要件定義", LV, "総合テスト"])
+    assert "性能テスト" not in why, why
+
+
+PLANS = [["準備", "要件定義", "実装", "結合試験", "総合試験", "受入試験", "保守"], ["準備", "要件定義", "実装", "内部結合テスト", "総合テスト", "本番稼働"]]
+
+
+@pytest.mark.parametrize("names", PLANS)
+def test_テストでないフェーズには_テストの行を出さず_テストのフェーズには必ず出す(tmp_path, names):
+    root = TG.staged(tmp_path, levels=(LV, "連携テスト"))
+    SR.collect(root)
+    got = {n: _row(root, n, names) for n in names}
+    assert [n for n in ("準備", "要件定義", "保守", "本番稼働") if got.get(n)] == []
+    assert [n for n in names if "試験" in n or "テスト" in n if not got[n]] == []
+
+
+def test_テストの名前のフェーズが_1_つも無い大日程では_関門の行を黙って消さない(tmp_path):
+    root = TG.staged(tmp_path, levels=(LV, "連携テスト"))
+    SR.collect(root)
+    assert _row(root, "つなぎの確認", ["準備", "つなぎの確認"]) is not None
+
+
+def test_段と同じ名前のフェーズには_テストの語が無くても行を出す(tmp_path):
+    root = TG.staged(tmp_path, levels=("ITa",))
+    assert _row(root, "ITa", ["準備", "ITa", "総合テスト"]) is not None
+    assert _row(root, "準備", ["準備", "ITa", "総合テスト"]) is None
+
+
+def test_Git_に無い版の理由の文は_空白で始まらない(tmp_path):
+    root = TE.project(tmp_path)
+    TE.run_dir(root, "order", TE.good_records(), dict(TE.LATE, commit="0000000"))
+    for args in (["init", "-q"], ["-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "--allow-empty", "-m", "x"], ["tag", TE.LATE["spec_tag"]]):
+        subprocess.run(["git", "-C", str(root), *args], check=True)
+    whys = [f["why"] for f in EB.inspect(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE)) if "Git に無い" in str(f["why"])]
+    assert whys and [w for w in whys if w != w.strip()] == [], whys

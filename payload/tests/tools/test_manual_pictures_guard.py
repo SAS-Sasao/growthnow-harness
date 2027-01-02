@@ -541,18 +541,178 @@ def test_写しを正しく使う案件は_撮った記録が無い場所でも�
     assert graded(root, gate) == []
 
 
-def test_食い違いと欠けは_設計の凍結で止める(tmp_path):
-    root = project(tmp_path)
+def _broken(root: pathlib.Path, tmp_path: pathlib.Path, how: str) -> str:
+    """写しを使う案件を、1 通り崩す。返すのは出るはずの番号。"""
     base = _two(root)
-    write(root, [{**base[0], "do": "「削除」を押します"}, base[1]])
-    assert graded(root, None) == [("warn", "OM14")] and graded(root, "spec") == [("error", "OM14")]
+    if how == "文の違い":
+        write(root, [{**base[0], "do": "「削除」を押します"}, base[1]])
+        return "OM14"
+    if how == "置き場の欠け":
+        shutil.move(root / MS.STORE, tmp_path / "away")
+        shutil.move(root / "out", tmp_path / "away2")
+        return "OM10"
+    if how == "画面の定義の変更":
+        detail(root, fields=[{"name": "担当営業所"}])
+        return "OM10"
+    if how == "番号の誤り":
+        write(root, [{**base[0], "shot": "UM-1"}, base[1]])
+        return "OM11"
+    write(root, _two_words(root))
+    return "OM12"
+
+
+def _two_words(root: pathlib.Path) -> list:
+    base = [step("氏名", R(1)), step("登録", R(2))]
     write(root, base)
-    shutil.move(root / MS.STORE, tmp_path / "away")
-    assert set(graded(root, "spec")) == {("error", "OM10")}
+    take(root, [part("氏名"), part("登録")], run="3", minute=3, page=T.WordsPage("架空の医療機関"))
+    T.keep(root)
+    return base
+
+
+@pytest.mark.parametrize("gate", [None, "req", "spec"])
+@pytest.mark.parametrize("how", ["文の違い", "置き場の欠け", "画面の定義の変更", "番号の誤り", "試験用の字"])
+def test_操作マニュアルの絵のことでは_凍結を止めず_名前つきで知らせる(tmp_path, how, gate):
+    root = project(tmp_path)
+    code = _broken(root, tmp_path, how)
+    got = graded(root, gate)
+    assert got and code in {c for _, c in got} and {lv for lv, _ in got} == {"info"}, got
+    assert [m for _, c, m in found(root) if c == code and "UM-01" in m or c == code and R(1) in m]
+
+
+def test_写しの検査は_どれも低で_誤りを出さない(tmp_path):
+    table = CL.load_table(ROOT)["levels"]
+    assert {table[f"OM{n}"]["level"] for n in range(9, 15)} == {"低"}
 
 
 def test_撮った記録が無い場所でも_原本だけで分かる誤りは出す(tmp_path):
     root = project(tmp_path)
     one = {"do": "「登録」を押します", "expect": "—", "screen": "SC-06"}
     write(root, [{**one, "shot": "UM-1"}, {**one, "shot": "IT-99_P01_S01"}, {**one, "shot": "UM-09_P01_S01"}, {**one, "shot": "IT-01_P09_S01"}])
-    assert [(lv, c) for lv, c, _ in found(root) if c == "OM11"] == [("error", "OM11")] * 4
+    assert [(lv, c) for lv, c, _ in found(root) if c == "OM11"] == [("warn", "OM11")] * 4
+
+
+# ---------------------------------------------------------------- 見分けられない部品（同じ名前が 2 つ以上・名前が無い）
+A, B = (100, 300, 80, 30), (100, 500, 80, 30)
+
+
+def add(box) -> Part:
+    p = Part(box, "追加", "press")
+    p.part["same"] = 2          # 画面に「追加」が 2 つある
+    return p
+
+
+def row(box) -> Part:
+    return Part(box, "", "row")
+
+
+def pick(ref: str, mark: str, do: str) -> dict:
+    return {"do": do, "expect": "—", "screen": "SC-06", "shot": ref, **({"mark": mark} if mark else {})}
+
+
+def _placed(root: pathlib.Path, steps: list, runs: list, written_first: bool = True) -> dict:
+    """runs は撮影（手順ごとの mark の並び）を順に。返すのは手順ごとに付いた印。"""
+    if written_first:
+        write(root, steps)
+    for k, marks in enumerate(runs):
+        take(root, marks, run=str(k + 1), minute=k)
+        write(root, steps)
+        T.keep(root)
+    got, findings = marks_by_step(root, write(root, steps))
+    for n in range(1, len(steps) + 1):
+        if not got.get(n):
+            assert any(f"手順 {n} " in m for _, _, _, m in findings), f"手順 {n} の印が無いのに知らせが無い: {findings}"
+    return got
+
+
+def test_同じ名前の部品も_呼び名が文にあり撮影の中で1つで_撮った時の文のままなら付ける(tmp_path):
+    steps = [pick(R(1), "担当営業所の追加", "担当営業所の「追加」を押します"), pick(R(2), "連絡先の追加", "連絡先の「追加」を押します")]
+    got = _placed(project(tmp_path), steps, [[{"担当営業所の追加": add(A)}, {"連絡先の追加": add(B)}]])
+    assert got == {1: [list(A)], 2: [list(B)]}
+
+
+@pytest.mark.parametrize("labels", [True, False], ids=["呼び名つき", "呼び名なし"])
+def test_撮る側だけ手順を足して撮り直しても_同じ名前の別の部品に印を付けない(tmp_path, labels):
+    one = (lambda label, p: {label: p}) if labels else (lambda label, p: p)
+    mark = (lambda label: label) if labels else (lambda label: "")
+    steps = [pick(R(1), mark("追加"), "担当営業所の「追加」を押します")]
+    root = project(tmp_path)
+    got = _placed(root, steps, [[one("追加", add(A))], [one("追加", add(B)), one("追加", add(A))]])
+    assert got.get(1, []) in ([], [list(A)]), "別の部品に印が付いた"
+
+
+def test_名前の無い行は_撮る側だけ足して撮り直しても_別の行に印を付けない(tmp_path):
+    steps = [pick(R(1), "行", "一覧で、止める利用者の行を押します")]
+    got = _placed(project(tmp_path), steps, [[{"行": row(A)}], [{"行": row(B)}, {"行": row(A)}]])
+    assert got.get(1, []) == []
+
+
+@pytest.mark.parametrize("written_first", [True, False], ids=["原本が先", "撮ってから原本"])
+@pytest.mark.parametrize("texts", [("担当営業所の「追加」を押します", "連絡先の「追加」を押します"), ("「追加」を押します", "「追加」を押します")], ids=["文が違う", "文が同じ"])
+def test_同じ名前の2つの番号を取り違えても_逆の印を付けない(tmp_path, texts, written_first):
+    root = project(tmp_path)
+    right = [pick(R(1), "担当営業所の追加", texts[0]), pick(R(2), "連絡先の追加", texts[1])]
+    swapped = [{**right[0], "shot": R(2), "mark": ""}, {**right[1], "shot": R(1), "mark": ""}]
+    if written_first:
+        write(root, right)
+    take(root, [{"担当営業所の追加": add(A)}, {"連絡先の追加": add(B)}])
+    write(root, right)
+    T.keep(root)
+    got, _ = marks_by_step(root, write(root, swapped))
+    assert got.get(1, []) == [] and got.get(2, []) == [], got
+
+
+def test_本物のブラウザーで_同じ名前の部品が2つあることを控える(tmp_path):
+    api = pytest.importorskip("playwright.sync_api")
+    with api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch()
+        except api.Error as e:
+            pytest.skip(f"ブラウザーが無い: {str(e).splitlines()[0]}")
+        page = browser.new_page(viewport={"width": 1280, "height": 800})
+        page.set_content('<button id=a>追加</button> <button id=b>追加</button> <a href="#" hidden>削除</a> <button id=c>削除</button>'
+                         '<label>氏名 <input id=d></label> <label>氏名 必須 <input></label>')
+        take(project(tmp_path), [{"a": page.locator("#a"), "c": page.locator("#c"), "d": page.locator("#d")}], page=page)
+        browser.close()
+    got = {m["mark"]: m.get("same", 1) for m in records(tmp_path / "out/manual-shots/1")[-1]["guide"]["marks"]}
+    assert got == {"a": 2, "c": 1, "d": 2}
+
+
+# ---------------------------------------------------------------- 照らすのは、手順の最初の文（すること）
+@pytest.mark.parametrize("do", [
+    "「登録」を押して、入力の画面に進みます",
+    "「登録」を押すと、入力した内容が保存されます",
+    "「登録」を押し、一覧で選び直します",
+    "「登録」を押します。確認の窓で「はい」を選びます",
+    ["「登録」を押します", "「はい」を入力します"],
+])
+def test_結果や注意の文の名前と操作では_印を落とさない(tmp_path, do):
+    assert _one(project(tmp_path), Part((10, 10, 80, 30), "登録", "press"), do) == ([[10, 10, 80, 30]], [])
+
+
+# ---------------------------------------------------------------- 画面の定義のうち、画面に出る物だけで古さを決める
+def test_画面に出ない欄を直しても_写しは落ちない(tmp_path):
+    root = project(tmp_path)
+    items = write(root, _two(root))
+    first = EC.screen_sha(root, "SC-06")
+    detail(root, basis=["根拠を足した"], purpose="目的を書き直した", updated="2027-01-03", roles=["営業事務"], events=[{"trigger": "登録", "action": "登録する"}])
+    assert EC.screen_sha(root, "SC-06") == first and marks_by_step(root, items)[1] == []
+    for change in ({"fields": [{"name": "担当営業所"}]}, {"layout": {"areas": [{"name": "見出し", "items": ["戻る"]}]}}, {"actions": [{"label": "登録"}]}):
+        detail(root, **change)
+        assert EC.screen_sha(root, "SC-06") != first, change
+
+
+# ---------------------------------------------------------------- 置き場へ写す時に知らせる
+def test_大きすぎる写し_試験用の字_外した写しは_写す時に知らせる(tmp_path):
+    class Huge(T.WordsPage):
+        def screenshot(self, path: str, **kw) -> None:
+            from PIL import Image
+            pathlib.Path(path).parent.mkdir(parents=True, exist_ok=True)
+            Image.frombytes("RGB", (1280, 800), random.Random(1).randbytes(1280 * 800 * 3)).save(path)
+    root = project(tmp_path)
+    base = [step("登録", R(1)), step("氏名", R(2))]
+    write(root, base)
+    take(root, [part("登録"), part("氏名")], page=Huge("架空"))
+    lines = T.keep(root)
+    assert [x for x in lines if R(1) in x and "150KB" in x] and [x for x in lines if R(1) in x and "架空" in x], lines
+    write(root, base[:1])
+    assert [x for x in T.keep(root) if R(2) in x and "外した" in x]

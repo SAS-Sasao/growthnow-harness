@@ -294,7 +294,7 @@ def test_画面の定義が変わった後の写しは古いと知らせ_載せ�
     ({"screen": "SC-06", "shot": "IT-09_P01_S01"}, "IT-09"),          # 結合テストの原本に無い
     ({"screen": "SC-06", "shot": "IT-01_P01_S02", "mark": "取消"}, "取消"),
 ])
-def test_手順と写しの食い違いは誤りにする(tmp_path, step, word):
+def test_手順と写しの食い違いは知らせて_載せない(tmp_path, step, word):
     import manual_shots as MS
     root = project(tmp_path)
     capture(root)
@@ -302,7 +302,7 @@ def test_手順と写しの食い違いは誤りにする(tmp_path, step, word):
     keep(root)
     assert MS.pictures(root, data["items"]) == {}
     (lv, code, msg), = found(root)
-    assert (lv, code) == ("error", "OM11") and word in msg
+    assert (lv, code) == ("warn", "OM11") and word in msg
 
 
 def test_画面の番号が手順か写しに無ければ_載せずに知らせる(tmp_path):
@@ -462,7 +462,7 @@ def test_説明書向けの写しも_画面の定義の違いと差し替えと�
     detail(root, fields=[])
     assert MS.pictures(root, data["items"]) == {} and "画面の定義が変わった" in found(root)[0][2]
     data = manual(root, {"screen": "SC-06", "shot": "UM-09_P01_S01"})
-    assert [(lv, c) for lv, c, _ in found(root)] == [("error", "OM11")]
+    assert [(lv, c) for lv, c, _ in found(root)] == [("warn", "OM11")]
 
 
 def test_説明書向けの撮影の記録が無ければ_置き場所を知らせる(tmp_path):

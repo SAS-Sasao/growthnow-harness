@@ -2,8 +2,10 @@
 
 仕様は specs/change_start.yaml で、表の 1 行が試験 1 件になる。案件は change_case.py の架空の販売管理。
 """
+import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
 
@@ -77,6 +79,42 @@ def test_同時に起こしても_1_件も消えず_番号も重ならない(tmp
     assert {r["title"] for r in rows[1:]} == {f"依頼 {n}" for n in range(6)}
     assert {re.search(r"CR-\d+", x).group() for x in said} == {r["id"] for r in rows[1:]}
     assert [p.name for p in (root / LEDGER).parent.iterdir() if "changes" in p.name] == ["changes.yaml"]      # 鍵と書きかけを残さない
+
+
+def test_書いている途中で強制終了しても_次が打て_Git_に入る所に何も残らない(tmp_path):
+    root = case(tmp_path, file=False)
+    code = (f"import sys, os, signal, pathlib; sys.path.insert(0, {str(TOOL.parent)!r}); import change_log as CL\n"
+            "with CL.locked(pathlib.Path(sys.argv[1])): os.kill(os.getpid(), signal.SIGKILL)")
+    assert subprocess.run([sys.executable, "-c", code, str(root)]).returncode == -signal.SIGKILL
+    p = start_add(root, 1)
+    assert p.communicate(timeout=10) and p.returncode == 0
+    assert [r["id"] for r in read(root, LEDGER)["items"]] == ["CR-001", "CR-002"]
+    assert [x.name for x in (root / LEDGER).parent.iterdir() if "changes" in x.name] == ["changes.yaml"]
+
+
+@pytest.mark.parametrize("age, ok", [(3600, True), (0, False)])
+def test_OS_の鍵が無い機械では_古い鍵だけを外して続ける(tmp_path, monkeypatch, age, ok):
+    root = case(tmp_path, file=False)
+    monkeypatch.setattr(CL, "fcntl", None)
+    with CL.locked(root):
+        held = [p for p in (root / ".claude/state").rglob("*") if p.is_file()]
+    assert len(held) == 1 and not held[0].exists()
+    held[0].write_text("")
+    os.utime(held[0], (held[0].stat().st_atime - age, held[0].stat().st_mtime - age))
+    if ok:
+        with CL.locked(root, wait=1):
+            pass
+    else:
+        with pytest.raises(ValueError, match="ほかの処理が書いている"), CL.locked(root, wait=0.2):
+            pass
+
+
+def test_形の違う台帳に_起票の案を足すときも_1_文で断る(tmp_path):
+    root = case(tmp_path, ledger=False, file=False)
+    dump(root, LEDGER, {"rows": [{"id": "CR-001"}]})
+    dump(root, CL.INQUIRIES, {"items": [{"id": "Q-001", "question": "返品も画面で受けるか", "scope_change": True, "answer": {"text": "受ける", "by": "営業", "answered_on": "2027-01-04"}}]})
+    r = subprocess.run([sys.executable, str(TOOL), "draft", "--apply", "--root", str(root)], capture_output=True, text=True)
+    assert r.returncode == 2 and "台帳の形" in r.stderr and "Traceback" not in r.stderr and len(r.stderr.strip().splitlines()) == 1
 
 
 ADD = dict(title="定期の注文", by="営業事務", content="c", reason="r", kind="変更")

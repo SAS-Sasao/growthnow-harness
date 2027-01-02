@@ -137,7 +137,7 @@ def test_残すと決めた値を今のマスタから出す所(tmp_path, case):
     assert case.get("say", "") in "".join(i["msg"] for i in got)
 
 
-@pytest.mark.parametrize("why", ["", " ", ".", "—", "TODO", "todo: 後で書く", "TBD", "なし", "未定", "（未定）", "要確認", "理由"])
+@pytest.mark.parametrize("why", ["", " ", ".", "—", "TODO", "todo: 後で書く", "TBD", "なし", "未定", "（未定）", "要確認", "理由", "未定です", "特になし", "不明"])
 def test_中身の無い理由では外れない(tmp_path, why):
     got = check(project(tmp_path, {"set": {"受注ヘッダ.医療機関": SPEC["decisions"]["名前を残す"]}, "why": why,
                                    "screen": ["受注番号 受注ヘッダ.受注番号", "医療機関名 医療機関.医療機関名"]}))
@@ -158,6 +158,26 @@ def test_止めていない項目は_結果の一番上に_数と名前で出す
     text = shown(project(tmp_path, {"set": {"受注ヘッダ.医療機関": SPEC["decisions"]["名前を残す"]}, **more}), *args)
     head = text[:text.index("| 重さ |")]
     assert text.startswith("### 人が見る") and all(x in head for x in [*want, "受注一覧"]), head
+
+
+def test_止めていない項目が多ければ_数と先頭の_20_件と_全部を出す命令を書く(tmp_path):
+    names = [f"医療機関名{n}" for n in range(25)]
+    root = project(tmp_path, {"set": {"受注ヘッダ.医療機関": SPEC["decisions"]["名前を残す"]}, "why": "承認の前の受注だけを出すため",
+                              "screen": ["受注番号 受注ヘッダ.受注番号", *(f"{n} 医療機関.医療機関名" for n in names)]})
+    text = shown(root)
+    head = text[:text.index("| 重さ |")]
+    assert "理由を書いて外した項目: 25" in head and [n for n in names if f"「{n}」" in head] == names[:20]
+    assert "ほか 5 件。全部は `uv run python tools/master_values.py`" in head
+    out = subprocess.run([sys.executable, str(TOOL), "--root", str(root)], capture_output=True, text=True).stdout
+    assert all(f"「{n}」" in out for n in names)
+
+
+@pytest.mark.parametrize("more", [{"format": "コードと医療機関名を並べて出す", "screen": ["医療機関 受注ヘッダ.医療機関"]},
+                                  {"screen": ["医療機関 受注ヘッダ.医療機関 入力", "受注日 受注ヘッダ.受注日", "医療機関名 医療機関.医療機関名"]}])
+def test_一覧の命令は_書式の文と登録する所の項目も全部出す(tmp_path, more):
+    root = project(tmp_path, {"set": {"受注ヘッダ.医療機関": SPEC["decisions"]["名前を残す"]}, **more})
+    out = subprocess.run([sys.executable, str(TOOL), "--root", str(root)], capture_output=True, text=True).stdout
+    assert "SC-01（受注一覧）「医療機関" in out
 
 
 def test_止めていない項目が無ければ_何も足さない(tmp_path):

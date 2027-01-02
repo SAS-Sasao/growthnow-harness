@@ -1,8 +1,9 @@
 # Python の決まりと例。when の拡張子の実装を持つ部品があれば当たる（決め方は tools/coding_std.py の techs）
 tech: Python
+language: true      # 共通の決まりを道具が見るかを、この言語ごとに確かめる
 when: {ext: [py]}
 names_in_stack: [Python]
-tests_free: [N802, PLR2004, S105, S106, ANN001, ANN201]      # 試験のファイルでは見ない検査（試験の名前は日本語で長く、期待する値は数のまま書くため）
+tests_free: [N802, PLR2004, S105, S106, S107, ANN001, ANN002, ANN003, ANN201, ANN202, ANN204, ANN205, ANN206]      # 試験のファイルでは見ない検査（試験の名前は日本語で長く、期待する値は数のまま書くため）
 outside: [fastapi, flask, django, starlette, sqlalchemy, psycopg, psycopg2, requests, httpx, boto3]      # いちばん外の層だけが読み込んでよい部品（CS-101）
 places:      # 置き場所の表（1 章）。[区分, 場所, 置く物, 例, 読み込んでよい相手]
   - [業務の決まり, src/（案件の名前）/domain/業務の名前/, 単価の選び方・期限の判定・状態の移り方など、業務の決まりだけ, domain/order/shipping_date.py（出荷日の決め方）, 同じ業務の決まりだけ]
@@ -24,6 +25,7 @@ rules:
     see: 層の向きと、業務の層での外部の部品の読み込み
     basis: モジュール設計書のモジュール構成（層）
     check: {tool: import-linter, codes: [layers, outside]}
+    human: 業務の決まり（単価の選び方・期限の判定など）を、外部との接続の層に書いていないか。設計に層の依存の向きが書かれていないときは、読み込みの向きの全部
     lang: python
     prelude: "import datetime as dt"
     good: |
@@ -47,9 +49,10 @@ rules:
     level: 必須
     quality: 保守性
     why: 受注の処理が単価のプログラムを直接使うと、単価の直しで受注が止まる。窓口を 1 つにすると、直しの影響を窓口で止められる。
-    see: 業務のフォルダどうしの読み込み
+    see: 同じ層の中の、業務のフォルダどうしの読み込み
     basis: モジュール設計書のモジュール構成（依存の向き）
     check: {tool: import-linter, codes: [modules]}
+    human: 違う層をまたぐ読み込みと、外部との接続の中で、ほかの業務を直接使っていないか
     lang: python
     good: |
       # application/order/apply_price.py
@@ -73,6 +76,7 @@ rules:
     see: 名前の形
     basis: PEP 8（Python の標準の書き方）
     check: {tool: Ruff, codes: [N801, N802, N803, N806, N815, N816]}
+    human: 変わらない値の名前が、全部大文字になっているか
     lang: python
     good: |
       SCREEN_LIMIT = 1000
@@ -89,9 +93,10 @@ rules:
     level: 必須
     quality: 信頼性
     why: 普通の小数（float）は 0.1 を正しく持てず、請求書の合計が 1 円ずれる。切り捨てか四捨五入かは業務の決めなので、計算の部品に 1 つだけ置く。
-    see: 小数から作った Decimal は道具、端数の扱いの位置は人が見る
+    see: 小数から作った Decimal
     basis: 業務ルールの一覧（端数の扱い）
-    check: {tool: Ruff, codes: [RUF032], human: true}
+    check: {tool: Ruff, codes: [RUF032]}
+    human: 金額と単価を小数（float）のまま計算していないか。端数の扱いが 1 つの部品にあるか
     lang: python
     prelude: "from decimal import ROUND_DOWN, Decimal"
     good: |
@@ -105,13 +110,13 @@ rules:
       amount = round(float(unit_price) * quantity)
   - id: CS-401
     name: 型
-    title: 関数の引数と戻り値に型を書く
+    title: 関数の引数と戻り値に型を書く（テストのプログラムは除く）
     level: 必須
     quality: 信頼性
     why: 得意先コードと商品コードの渡し違いや、値が無い場合の考え漏れを、動かす前に見つけられる。
-    see: 型の書き漏れ（テストのプログラムは除く）
+    see: 型の書き漏れ
     basis: Google の Python の規約（型の書き方の節）
-    check: {tool: Ruff, codes: [ANN001, ANN201]}
+    check: {tool: Ruff, codes: [ANN001, ANN002, ANN003, ANN201, ANN202, ANN204, ANN205, ANN206]}
     lang: python
     prelude: |
       import datetime as dt
@@ -131,6 +136,7 @@ rules:
     see: 全部を受ける書き方と、何もしない受け方
     basis: Google の Python の規約（例外の節）
     check: {tool: Ruff, codes: [BLE001, E722, S110]}
+    human: 種類を決めて受けた後に、記録も対処もせずに続けていないか
     lang: python
     good: |
       try:
@@ -184,8 +190,9 @@ examples:    # 共通の決まりの、Python の例と自動の検査
       expiring = contracts.latest_expiring(limit, None)
   CS-303:
     lang: python
-    check: {tool: Ruff, codes: [F], human: true}
-    see: 使っていない名前は道具、コメントにして残した処理は人が見る
+    check: {tool: Ruff, codes: [F]}
+    human: コメントにして残した古い処理が無いか
+    see: 使っていない名前
     prelude: "from decimal import Decimal"
     good: |
       def choose(
@@ -203,6 +210,7 @@ examples:    # 共通の決まりの、Python の例と自動の検査
   CS-304:
     lang: python
     check: {tool: Ruff, codes: [PLR2004]}
+    human: 計算の式や引数に、業務の意味がある数を直接書いていないか
     see: 比べる式の中の数
     good: |
       NOTICE_DAYS = 60  # 契約の期限を知らせる日数
@@ -214,8 +222,10 @@ examples:    # 共通の決まりの、Python の例と自動の検査
           notify(contract)
   CS-305:
     lang: python
-    check: {tool: Ruff, codes: [S105, S106]}
-    see: 秘密の値らしい文字の直書き
+    check: {tool: Ruff, codes: [S105, S106, S107]}
+    also: {tool: 文字の照合, codes: [秘密の値の直書き]}
+    human: 接続先の名前と番地・名前から秘密と分からない値を、直接書いていないか
+    see: 秘密の値らしい名前の変数と引数、よくある鍵の形、接続先の文字の中のパスワード
     prelude: "import os"
     good: |
       password = os.environ["PGPASSWORD"]
@@ -224,6 +234,7 @@ examples:    # 共通の決まりの、Python の例と自動の検査
   CS-306:
     lang: python
     check: {tool: Ruff, codes: [DTZ]}
+    human: 時計の部品を通さずに今の日時を取っていないか。日付を日本時間で決めているか
     see: 時差を決めていない日時の作り方
     prelude: "import datetime as dt"
     good: |
@@ -233,8 +244,9 @@ examples:    # 共通の決まりの、Python の例と自動の検査
       received_at = dt.datetime.now()
   CS-308:
     lang: python
-    check: {tool: Ruff, codes: [C901], human: true}
-    see: 分岐の数は道具、入れ子の深さは人が見る
+    check: {tool: Ruff, codes: [C901]}
+    human: 入れ子が深くないか。当てはまらない場合を先に返しているか
+    see: 分岐の数
     good: |
       def contract_state(row: Contract, on: dt.date) -> str:
           if row.suspended:
@@ -273,8 +285,9 @@ examples:    # 共通の決まりの、Python の例と自動の検査
       contracts.update(contract)
   CS-407:
     lang: python
-    check: {tool: Ruff, codes: [G004, T201], human: true}
-    see: 文への値の埋め込みと print は道具、中身は人が見る
+    check: {tool: Ruff, codes: [G004, T201]}
+    human: 氏名・連絡先・入力された値が、記録の中身に入っていないか
+    see: 文への値の埋め込みと print
     prelude: "import logging\n\nlog = logging.getLogger(__name__)"
     good: |
       log.error("受注登録に失敗した（%s）", request_id)
@@ -299,7 +312,9 @@ examples:    # 共通の決まりの、Python の例と自動の検査
       contracts.search(conditions)
   CS-701:
     lang: python
+    see: テスト仕様書の番号の書き漏れと、仕様書に無い番号
     check: {tool: 仕様との照合}
+    human: 番号の後が、場面と結果の順になっているか
     file: tests/unit/test_price.py
     good: |
       def test_UT_101_版が違えば更新しない(contracts):
@@ -310,8 +325,9 @@ examples:    # 共通の決まりの、Python の例と自動の検査
           assert contracts.approve("C-001", version=1)
   CS-702:
     lang: python
-    check: {tool: Ruff, codes: [DTZ], human: true, where: tests}
-    see: 今日の日付の利用は道具、テストどうしの依存は人が見る
+    check: {tool: Ruff, codes: [DTZ], where: tests}
+    human: 並び順やほかのテストの結果に頼っていないか
+    see: 今日の日付の利用
     file: tests/unit/test_contract.py
     prelude: "import datetime as dt"
     good: |

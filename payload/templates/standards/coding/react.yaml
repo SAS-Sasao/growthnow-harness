@@ -15,6 +15,7 @@ rules:
     basis: 画面一覧の「画面の型と共通部品」
     needs: [shared]
     check: {tool: Biome, codes: [correctness/noRestrictedElements]}
+    human: 複数行の入力欄・確認の窓を、ブラウザの機能や外の部品で直接作っていないか
     lang: tsx
     file: "{internal}/src/screens/OrderList.tsx"
     good: |
@@ -76,6 +77,7 @@ rules:
     see: button でない押せる所
     basis: 使いやすさの決まり（WCAG 2.2 の 2.1.1 キーボード）
     check: {tool: Biome, codes: [a11y/noStaticElementInteractions, a11y/useKeyWithClickEvents]}
+    human: キーボードだけで、画面の操作を終わりまでできるか
     lang: tsx
     file: "{internal}/src/screens/ApproveAction.tsx"
     good: |

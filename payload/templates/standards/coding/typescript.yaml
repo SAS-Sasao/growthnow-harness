@@ -1,6 +1,7 @@
 # TypeScript の決まりと例
 tech: TypeScript
-when: {ext: [ts, tsx, js, jsx]}
+language: true      # 共通の決まりを道具が見るかを、この言語ごとに確かめる
+when: {ext: [ts, tsx, mts, cts, js, jsx, mjs, cjs]}
 names_in_stack: [TypeScript, JavaScript]
 places:
   - [画面（社内向け）, "{internal}", 社内向けの画面。1 画面 1 部品, screens/ContractPrice.tsx（契約単価の登録）, 画面の共通だけ]
@@ -20,6 +21,7 @@ rules:
     basis: 方式設計書の画面の配り方
     applies: [internal, external]      # 社内向けと社外向けの画面が両方ある案件だけに当たる
     check: {tool: Biome, codes: [style/noRestrictedImports]}
+    human: 2 つの画面で同じ部品を、それぞれの場所に作っていないか
     lang: tsx
     file: "{external}/src/screens/OrderEntry.tsx"
     good: |
@@ -34,9 +36,10 @@ rules:
     level: 必須
     quality: 保守性
     why: 画面の部品と普通の関数を形で見分けられ、ファイルの一覧から部品をすぐ開ける。API の項目名は API の定義のまま使う。
-    see: 名前とファイル名の形
+    see: 名前の形と、ファイル名の形
     basis: Google の TypeScript の規約の名前の節
     check: {tool: Biome, codes: [style/useNamingConvention, style/useFilenamingConvention]}
+    human: 部品のファイル名が、部品の名前と同じか
     lang: tsx
     file: "{internal}/src/screens/CreditLimit.tsx"
     bad_file: "{internal}/src/screens/credit_limit.tsx"
@@ -61,6 +64,7 @@ rules:
     see: any の利用。型の食い違いは組み立てのときに止まる
     basis: Google の TypeScript の規約（any の節）
     check: {tool: Biome, codes: [suspicious/noExplicitAny]}
+    human: 形の分からない値を、確かめずに as で決めつけていないか
     lang: tsx
     good: |
       export interface ContractRow {
@@ -81,6 +85,7 @@ rules:
     basis: 画面一覧の「画面の型と共通部品」
     needs: [shared]
     check: {tool: Biome, codes: [style/noRestrictedGlobals]}
+    human: fetch のほかの方法（外の部品など）で、API を直接呼んでいないか
     lang: tsx
     file: "{internal}/src/screens/orderData.ts"
     good: |
@@ -121,6 +126,15 @@ rules:
         return null;
       }
 examples:
+  CS-305:
+    lang: tsx
+    see: 秘密の値らしい名前の変数、よくある鍵の形、接続先の文字の中のパスワード
+    check: {tool: 文字の照合, codes: [秘密の値の直書き]}
+    human: 接続先の名前と番地・名前から秘密と分からない値を、直接書いていないか
+    good: |
+      export const mapKey = readSetting("MAP_KEY");
+    bad: |
+      export const mapApiKey = "k3v9x2m7q1w8";
   CS-301:
     lang: tsx
     check: {tool: Biome, codes: [format]}
@@ -132,7 +146,6 @@ examples:
               12 )
   CS-701:
     lang: tsx
-    check: {tool: 仕様との照合}
     good: |
       test("UT-104 金額が空なら横線を出す", () => {
         assert.equal(formatMoney(null), "—");

@@ -68,7 +68,7 @@ class Rule:
     tech: str
     how: str = ""                                   # 道具で見ない決まりの確かめ方。書かなければレビュー
     checks: dict = dataclasses.field(default_factory=dict)      # 道具 → 検査の番号
-    human: bool = False                             # 道具のほかに、人も見る
+    human: str = ""                                 # 道具が見ない所。人がレビューで見る。空は、決まりの文の全部を道具が見るときだけ
     tests_only: bool = False                        # 検査の番号を、試験のファイルだけでこの決まりに数える
     lang: str = ""
     good: str = ""
@@ -85,6 +85,16 @@ class Rule:
             return self.how or "レビュー"
         kind = "自動整形" if all(c == ["format"] for c in self.checks.values()) else "自動検査"
         return kind + ("とレビュー" if self.human else "")
+
+    @property
+    def eye(self) -> str:
+        """点検表に載せる、人が見る所。道具だけで見る決まりは空。"""
+        return self.human if self.checks else self.see
+
+    @property
+    def mark(self) -> str:
+        """短い決まりに付ける印。"""
+        return (("止" if self.level == "必須" else "知") if self.checks else "") + ("見" if self.eye else "")
 
 
 class Source:
@@ -293,18 +303,24 @@ def load(root: pathlib.Path, src_root: pathlib.Path | None = None) -> Standard:
     examples = collections.defaultdict(list)
     for i, tech, e in src.examples(t.names):
         examples[i].append((tech, e))
+    languages = [p["tech"] for p in src.packs if p.get("language") and p["tech"] in t.names] + t.missing
     rules, notes = [], []
     for r in src.rules:
         if r["tech"] != COMMON and r["tech"] not in t.names or any(k not in t.screens for k in r.get("applies", [])):
             continue
+        watched: set[str] = set()
         rule = Rule(**{k: r.get(k, "") for k in ("id", "name", "title", "level", "quality", "why", "see", "basis", "tech", "how")}, chapter=int(r["id"][3]))
-        for n, (_, e) in enumerate(examples[r["id"]]):
+        for n, (tech, e) in enumerate(examples[r["id"]]):
             if n == 0:
                 rule.lang, rule.good, rule.bad, rule.see = e["lang"], e["good"], e["bad"], e.get("see", rule.see)
-            c = e.get("check") or {}
-            if c and all(k in t.screens for k in e.get("needs", [])):      # 見る場所が分からない検査は動かないので、自動と書かない
-                rule.checks[c["tool"]] = list(c.get("codes", []))
-                rule.human, rule.tests_only = rule.human or c.get("human", False), c.get("where") == "tests"
+            rule.human = rule.human or e.get("human", "")
+            for c in (e.get("check"), e.get("also")):
+                if c and all(k in t.screens for k in e.get("needs", [])):      # 見る場所が分からない検査は動かないので、自動と書かない
+                    rule.checks[c["tool"]] = list(dict.fromkeys([*rule.checks.get(c["tool"], []), *c.get("codes", [])]))
+                    rule.tests_only = c.get("where") == "tests"
+                    watched.add(tech)
+        if r["tech"] == COMMON and rule.checks and (rest := [x for x in languages if x not in watched]):      # 道具の例の無い言語は、人が見る
+            rule.human = (rule.human + "。" if rule.human else "") + f"{'・'.join(rest)} は道具が見ないので、決まりの全部"
         rules.append(rule)
     here = {r.id for r in rules}
     if not problems:
@@ -337,7 +353,8 @@ def load(root: pathlib.Path, src_root: pathlib.Path | None = None) -> Standard:
 def rules_text(s: Standard) -> str:
     """担当が毎回読む文。番号と 1 行だけにし、理由と例は本に置く（長いと、ほかの決まりが読まれなくなる）。"""
     out = ["# コーディング規約の要点", "", f"`{BUILD}` が作る。手で直さない。理由と例は規約の本（`{BOOK}`）にある。", "",
-           f"- 当てた技術: {'・'.join(s.techs) or '無し（共通の決まりだけ）'}", "- 「止」は検査が止める。「知」は検査が件数だけを知らせる。「見」はレビューで見る",
+           f"- 当てた技術: {'・'.join(s.techs) or '無し（共通の決まりだけ）'}", "- 「止」は検査が止める。「知」は検査が件数だけを知らせる。「見」は人がレビューで見る",
+           "- 「止見」「知見」は、検査が見るのが一部だけの決まり。検査が通っても守れたとは限らない。残りは本の点検表で確かめる",
            f"- 外す・変える・足すのは、案件の決め（`{EDITS}`）だけで行う"]
     if s.missing:
         out.append(f"- {'・'.join(s.missing)} の決まりはまだ無い。書き方に迷ったら、決めずに返す")
@@ -346,7 +363,7 @@ def rules_text(s: Standard) -> str:
     for c in s.src.chapters:
         mine = [r for r in s.rules if r.chapter == c["num"]]
         if mine:
-            out += ["", f"## {c['num']}. {c['name']}", ""] + [f"- {r.id} {('止' if r.level == '必須' else '知') if r.auto else '見'} {r.title}" for r in mine]
+            out += ["", f"## {c['num']}. {c['name']}", ""] + [f"- {r.id} {r.mark} {r.title}" for r in mine]
     return "\n".join(out) + "\n"
 
 
@@ -381,6 +398,7 @@ def biome_data(s: Standard) -> dict:
     """画面の検査の設定。案件の根に置いたときの相対の場所で書く（検査は写しの根に置いて走らせる）。"""
     use, rules = codes(s, "Biome"), {}
     by_place = {"style/noRestrictedImports", "correctness/noRestrictedElements", "style/noRestrictedGlobals"}      # 業務の画面の場所だけに当てる
+    kinds = ("ts", "tsx", "mts", "cts", "js", "jsx", "mjs", "cjs")
     for c in use:
         if c not in by_place:
             g, n = c.split("/")
@@ -406,8 +424,8 @@ def biome_data(s: Standard) -> dict:
             mine["correctness"] = {"noRestrictedElements": {"level": "error", "options": {"elements": {e: "CS-502 共通部品を使う" for e in ("table", "input", "select", "dialog")}}}}
         over.append({"includes": [f"{s.screens[me]}/**"], "linter": {"rules": mine}})
     if "style/noDefaultExport" in use:
-        over.append({"includes": ["**/*.config.ts", "**/*.config.js"], "linter": {"rules": {"style": {"noDefaultExport": "off"}}}})      # 道具の設定は、既定の公開で読まれる
-    return {"files": {"includes": ["**/*.ts", "**/*.tsx", "**/*.js", "**/*.jsx"]}, "formatter": {"lineWidth": s.values["line_length"], "indentStyle": "space"},
+        over.append({"includes": [f"**/*.config.{k}" for k in kinds], "linter": {"rules": {"style": {"noDefaultExport": "off"}}}})      # 道具の設定は、既定の公開で読まれる
+    return {"files": {"includes": [f"**/*.{k}" for k in kinds]}, "formatter": {"lineWidth": s.values["line_length"], "indentStyle": "space"},
             "linter": {"rules": {"preset": "none", **rules}}, "assist": {"enabled": False}, "overrides": over}
 
 
@@ -448,6 +466,15 @@ def digest(data: bytes) -> str:
     return hashlib.sha256(data.replace(b"\r\n", b"\n")).hexdigest()[:16]
 
 
+def inputs(root: pathlib.Path, s: Standard) -> str:
+    """規約を決める、案件の側の書き込みの指紋（案件の決め・技術スタック・作り方の定義・案件の名前）。注記や並びの空白の違いは数えない。
+    汎用版が新しくなったときに、案件の側も変わったかを分ける。"""
+    import coding_book
+    rows = [[str(r.get(k) or "") for k in ("layer", "choice", "version")] for r in _stack_rows(root)]
+    own = s.definition.data if s.definition.own else None
+    return hashlib.sha256(json.dumps([_edits(root)[0], rows, own, coding_book.project_name(root)], ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
 def build(root: pathlib.Path, s: Standard) -> list[str]:
     import coding_book
     if not (root / EDITS).is_file():
@@ -462,20 +489,24 @@ def build(root: pathlib.Path, s: Standard) -> list[str]:
             (root / OUT / name).unlink(missing_ok=True)
     (root / BOOK).parent.mkdir(parents=True, exist_ok=True)
     coding_book.write(s, root, root / BOOK)
-    made = {"harness": s.src.fingerprint(), "files": {**{r: digest(t.encode()) for r, t in new.items()}, BOOK: coding_book.digest(root / BOOK)}}
+    made = {"harness": s.src.fingerprint(), "project": inputs(root, s), "files": {**{r: digest(t.encode()) for r, t in new.items()}, BOOK: coding_book.digest(root / BOOK)}}
     (root / MADE).write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
     return [*new, MADE, BOOK]
 
 
-def drift(root: pathlib.Path, s: Standard) -> tuple[str, list[str]]:
+def drift(root: pathlib.Path, s: Standard, base: str | None = None) -> tuple[str, list[str]]:
     """作った物と元のずれ。(状態, 止める文)。状態は まだ / 合う / 新しい（汎用版の決まりが新しくなっただけ）/ ずれ。"""
     import coding_book
     have = [r for r in (f"{OUT}/rules.md", f"{OUT}/ruff.toml", f"{OUT}/biome.json", BOOK) if (root / r).is_file()]
+    if not (root / MADE).is_file() and base:
+        import coding_check
+        if coding_check.was_there(root, base, MADE):      # 規約を消すと、検査が全部外れる
+            return "ずれ", [f"{MADE} を消している。消すと検査が外れるので、戻すか作り直す: {BUILD}"]
     if not (root / MADE).is_file():
         return ("ずれ", [f"{MADE} が無い。作り直す: {BUILD}"]) if have else ("まだ", [])
     try:
         made = json.loads((root / MADE).read_text(encoding="utf-8"))
-        was, harness = dict(made["files"]), made["harness"]
+        was, harness, project = dict(made["files"]), made["harness"], made["project"]
     except (OSError, ValueError, KeyError, TypeError):
         return "ずれ", [f"{MADE} が読めない。作り直す: {BUILD}"]
     bad = []
@@ -490,7 +521,7 @@ def drift(root: pathlib.Path, s: Standard) -> tuple[str, list[str]]:
         return "ずれ", bad
     if now == was:
         return "合う", []
-    if harness != s.src.fingerprint():
+    if harness != s.src.fingerprint() and project == inputs(root, s):
         return "新しい", []
     return "ずれ", [f"規約の元（{EDITS} か、技術の決め）が変わったのに、作り直していない（{'・'.join(sorted(pathlib.PurePath(r).name for r in {*now, *was} if now.get(r) != was.get(r)))}）。作り直す: {BUILD}"]
 
@@ -498,13 +529,14 @@ def drift(root: pathlib.Path, s: Standard) -> tuple[str, list[str]]:
 # ---------------------------------------------------------------- 命令
 def _check(root: pathlib.Path, s: Standard, a) -> int:
     import coding_check
-    state, bad = drift(root, s)
+    state, bad = drift(root, s, a.base)
     say = {"まだ": f"規約をまだ作っていない。検査はしていない。作る: {BUILD}", "合う": "作った物と元のずれは無い",
            "新しい": f"汎用版の決まりが新しくなった。作り直すと入る（止めない）: {BUILD}", "ずれ": "作った物と元がずれている"}[state]
     r = coding_check.Judged() if a.only_made or state == "まだ" else coding_check.judge(s, root, a.base)
     code = 1 if bad or r.stop else 2 if r.blind else 0
     if a.json:
-        print(json.dumps({"made": state, "drift": bad, "stop": [dataclasses.asdict(f) for f in r.stop], "count": r.count, "unseen": r.unseen, "notes": [*s.notes, *r.notes]}, ensure_ascii=False))
+        print(json.dumps({"made": state, "drift": bad, "stop": [dataclasses.asdict(f) for f in r.stop], "count": r.count,
+                          "held": [dataclasses.asdict(f) for f in r.held], "waived": r.waived, "unseen": r.unseen, "notes": [*s.notes, *r.notes]}, ensure_ascii=False))
         return code
     print(f"コーディング規約: 決まり {len(s.rules)} 件（{'・'.join(s.techs) or '共通だけ'}）。{say}")
     names = {x.id: x.name for x in s.rules}
@@ -522,8 +554,14 @@ def _check(root: pathlib.Path, s: Standard, a) -> int:
             print(f"  ほか {len(r.stop) - 100} 件")
         if any(f.code == "format" for f in r.stop):
             print("  書式は uv run python tools/coding_std.py format で整う")
+    if r.held:
+        print(f"確定した試験の違反（この変更で足したか変えたファイル。直すと確定がやり直しになるので止めない）: {len(r.held)} 件")
+        for f in r.held[:20]:
+            print(f"  {f.path}:{f.line} {f.rule} {names.get(f.rule, '')}（{f.code}）{f.message}")
+    if r.waived:
+        print("番号と理由を書いて外した所: " + "・".join(f"{i} {names.get(i, '')} {n}" for i, n in sorted(r.waived.items())))
     if r.count:
-        print("件数だけ（前からある所・推奨・確定した試験。止めない）: " + "・".join(f"{i} {names.get(i, '')} {n}" for i, n in sorted(r.count.items())))
+        print("件数だけ（前からある所・推奨・確定した試験。止めない）: " + "・".join(" ".join(filter(None, (i, names.get(i), str(n)))) for i, n in sorted(r.count.items())))
     return code
 
 

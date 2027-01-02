@@ -13,6 +13,7 @@ rules:
     see: HTTPException の直接の利用
     basis: 方式設計書のエラーの扱い
     check: {tool: Ruff, codes: [TID251]}
+    human: 返すコードが、API の定義にある物か。共通の型を使っているか
     lang: python
     good: |
       if not contract.is_pending:

@@ -133,7 +133,7 @@ def _by(s, pp, key: str) -> str:
     return "・".join(pp.byname(x) for x in (ids if isinstance(ids, list) else [ids])) if ids else EMPTY
 
 
-def _project(root: pathlib.Path) -> str:
+def project_name(root: pathlib.Path) -> str:
     import source_yaml as yaml
     try:
         name = ((yaml.safe_load((root / "project.yaml").read_text(encoding="utf-8")) or {}).get("project") or {}).get("name")
@@ -146,7 +146,8 @@ def _how(r) -> str:
     """確かめ方の欄。検査の番号は、止まった知らせと照らせるように書く。"""
     tools = "・".join(r.checks)
     nums = [c.split("/")[-1] + (" で始まる番号" if t == "Ruff" and not any(x.isdigit() for x in c) else "") for t, cs in r.checks.items() if t in ("Ruff", "Biome") for c in cs if c != "format"]
-    return r.way + (f"（{tools}）" if tools else "") + f"\n{r.see}" + (f"\n検査の番号: {'、'.join(nums)}" if nums else "")
+    see = f"道具: {r.see}\n人: {r.human}" if r.checks and r.human else r.see
+    return r.way + (f"（{tools}）" if tools else "") + f"\n{see}" + (f"\n検査の番号: {'、'.join(nums)}" if nums else "")
 
 
 def _tables(s, key: str) -> list[list[str]]:
@@ -163,13 +164,13 @@ def _tables(s, key: str) -> list[list[str]]:
 def _cover(b: Book, root: pathlib.Path, sheets: list[tuple[str, str]]) -> None:
     s, pp = b.s, people.load(root)
     must, auto = sum(r.level == "必須" for r in s.rules), [r for r in s.rules if r.auto]
-    both, n = sum(r.human for r in auto), len(s.rules)
+    both, n = sum(bool(r.human) for r in auto), len(s.rules)
     ws = b.sheet("表紙", [22, 46, 92], TITLE, paper=9)
-    r = b.pairs(ws, 3, [("案件", _project(root)), ("成果物", TITLE), ("対象の技術", "・".join(s.techs) or "決まっていない"), ("版", str(s.book.get("version") or EMPTY)),
+    r = b.pairs(ws, 3, [("案件", project_name(root)), ("成果物", TITLE), ("対象の技術", "・".join(s.techs) or "決まっていない"), ("版", str(s.book.get("version") or EMPTY)),
                         ("更新日", str(s.book.get("updated") or EMPTY)), *((h, _by(s, pp, k)) for h, k in zip(NAMES, ("author", "reviewer", "approver")))]) + 1
     about = [("目的", "誰が書いても同じ書き方・同じ名前・同じ置き場所になるようにし、\n引き継いだ人が探さずに直せるプログラムにする。"),
              ("概要", f"決まりは {n} 件（必須 {must} 件・推奨 {n - must} 件）。\n1 件ごとに、理由・良い例と悪い例・確かめ方を書く。\n"
-                    + (f"{len(auto)} 件は道具が自動で見つける（うち {both} 件は人も見る）。\n残りの {n - len(auto)} 件は、人がレビューの点検表で見る。" if auto else "すべて、人がレビューの点検表で見る。")),
+                    + (f"{len(auto) - both} 件は、道具が決まりの全部を見る。{both} 件は、道具が一部を見て、残りを人が見る。\n{n - len(auto)} 件は、人だけが見る。人が見る所は、レビューの点検表（8 章）に並べる。" if auto else "すべて、人がレビューの点検表で見る。")),
              ("読む人", "開発の担当は、実装に入る前に全体を読み、迷ったときに番号で引く。\nレビューの担当は、点検表（8 章）を使う。\n発注元は、納品されるプログラムの品質の決め方を確かめる。"),
              ("決まりの強さ", "必須: 守る。外すときは 8 章の手順で理由を残す。\n推奨: 特に理由が無ければ守る。外しても理由は書かなくてよい。"),
              ("例の読み方", "良い例と悪い例は、受注・単価などの業務で書いた説明のための物である。\n説明に要る所だけを抜き出している。")]
@@ -321,7 +322,7 @@ def _checks(b: Book) -> None:
     from openpyxl.worksheet.datavalidation import DataValidation
     s, n = b.s, 1
     ws = b.sheet(CHECKS, [30, 66, 50, 48, 50], "8. 確かめ方")
-    b.para(ws, 2, "決まりは、道具が見つける物と、人がレビューで見る物に分ける。道具で見つかる物は、レビューで指摘しない。", 5)
+    b.para(ws, 2, "決まりは、道具が見つける物と、人がレビューで見る物に分ける。道具が一部しか見ない決まりは、人が見る所をレビューの点検表に載せる。", 5)
     label = lambda xs: "、".join(f"{x.id} {x.name}" for x in xs)      # noqa: E731
     rows, r = [], 4
     for name, what, when, then in s.src.common["checks"]:
@@ -335,7 +336,7 @@ def _checks(b: Book) -> None:
     b.subtitle(ws, r, f"表 {n} レビューの点検表")
     b.para(ws, r + 1, "変えた所に当たる行だけを見る。結果は「良・直す・対象外」から選ぶ。", 5)
     top = r + 2
-    r = b.table(ws, top, ["番号と名前", "決まり", "見る所", "結果（良・直す・対象外）", "直す所・メモ"], [(f"{x.id} {x.name}", x.title, x.see, None, None) for x in s.rules if not x.auto or x.human])
+    r = b.table(ws, top, ["番号と名前", "決まり", "見る所", "結果（良・直す・対象外）", "直す所・メモ"], [(f"{x.id} {x.name}", x.title, x.eye, None, None) for x in s.rules if x.eye])
     dv = DataValidation(type="list", formula1='"良,直す,対象外"', allow_blank=True)
     ws.add_data_validation(dv)
     dv.add(f"D{top + 1}:D{r}")

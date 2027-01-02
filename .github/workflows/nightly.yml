@@ -19,6 +19,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 4   # 同時に動く job は 1 つの持ち主で 20 まで。PR の CI が待たないよう残す
       matrix:
         shard: [1, 2, 3, 4, 5, 6]
     steps:
@@ -47,7 +48,7 @@ jobs:
         run: |
           set -euo pipefail
           uv sync
-          uv run pytest -q -rs tests
+          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal tests
           uv run python bin/build_docs.py --check
       - name: 配るもの（payload）のテスト
         working-directory: payload
@@ -62,20 +63,23 @@ jobs:
         run: uv run python tools/spec_check.py
 
   change-replay:      # 追加開発の反映の見方の総当たり。PR の CI は一部だけを回すので、ここで長さ 3 を省かずに回す
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
-        part: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        parts: ["1 6 11 16", "2 7 12 17", "3 8 13 18", "4 9 14 19", "5 10 15 20"]   # 20 に分けた番号。1 台の 4 つの CPU で 4 つずつ回す
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - name: 総当たり（20 に分けた 1 つ）
+      - name: 総当たり（20 に分けた 4 つを同時に）
         working-directory: payload
-        env:
-          CHANGE_REPLAY: ${{ matrix.part }}/20
-        run: uv run pytest -q -s tests/tools/test_change_replay.py
+        run: |
+          set -euo pipefail
+          uv sync
+          # xargs は 1 つでも落ちれば 0 以外で終わる
+          echo ${{ matrix.parts }} | xargs -n 1 | xargs -P 4 -I{} env CHANGE_REPLAY={}/20 uv run --no-sync pytest -q -s tests/tools/test_change_replay.py
 
   partner-mock:       # 外部結合の相手の模擬を Docker で本当に起こす。案件でも同じ台本（payload/tools/partner_mock_try.py）を打てる
     name: 外部結合の相手の模擬

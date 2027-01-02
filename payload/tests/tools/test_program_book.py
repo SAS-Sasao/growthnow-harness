@@ -148,3 +148,14 @@ def test_シートの名前にできない業務機能は_作る前に止める(
     put(root, {MAP: yaml.safe_dump(data, allow_unicode=True, sort_keys=False)})
     code, out = tool(root, "write")
     assert code == 1 and "areas" in out and "シート" in out
+
+
+def test_サマリの_10_本の表は_説明を省かず_見出しの行が上の表より高くない(tmp_path):
+    """10 本の表には設計書の列が無い。番号を省くと、どの設計の物か分からなくなる。"""
+    root = project(tmp_path)
+    put(root, {"src/app/domain/big.py": '"""受注の大きな部品（MD-01）。"""\n' + "".join(f"X{i} = {i}\n" for i in range(90))})
+    assert tool(root, "write")[0] == 0 and tool(root, "book")[0] == 0
+    ws = load(root / program_list.BOOK)["サマリ"]
+    heads = [r for r in range(1, ws.max_row + 1) if ws.cell(r, 1).value == "業務機能"]
+    assert len(heads) == 2 and ws.row_dimensions[heads[1]].height <= ws.row_dimensions[heads[0]].height
+    assert ws.cell(heads[1] + 1, 6).value == "受注の大きな部品（MD-01）。"

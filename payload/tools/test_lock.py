@@ -43,18 +43,17 @@ WEB_TESTS = ("src/web/*.test.[jt]s", "src/web/*.test.[jt]sx", "src/web/*.test.[c
 WEB_MADE = ("dist", "coverage")                  # 作った物の置き場。src/web の直下だけ（画面の名前と重なるので、深い所の同じ名前は試験として数える）
 WEB_LOOSE = "node_modules"                       # 取り寄せた物。どの深さでも数えない
 MOCKS = "tests/external/mocks/"                   # 外部結合の相手の模擬の置き場（tools/partner_mock.py が原本から作る）
-DEFINITIONS = tuple(f"docs/02-design/00-architecture/build-definition.{x}" for x in ("yaml", "yml", "json"))      # 作り方の定義。どれかがあれば tools/stacks/ が読む
 SYNCED = ("tests/conftest.py",)                  # 一覧に載るファイルのうち、汎用版の同期が書き換えるもの
 
 
 def own(root: pathlib.Path):
-    """案件が作り方の定義を持てば、それで答える読み手（tools/stacks/guards.py の Guards）。無ければ None（このファイルの決めで動く）。
-    使えない定義（古い・壊れた・名前の誤り）は例外にする（呼ぶ側は止める側に倒す）。"""
-    if not any(os.path.lexists(root / d) for d in DEFINITIONS):
+    """案件の作り方の定義の読み手。無ければ None（このファイルの決めで動く）。使えない定義は例外にする。
+    隣の own_definition.py は、定義らしいファイルがある時だけ読む（このファイルだけを写した案件でも、今までのとおり動く）。"""
+    if not any((root / "docs/02-design/00-architecture").glob("build-definition.*")):
         return None
     sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-    from stacks import guards
-    return guards.load(root)
+    import own_definition
+    return own_definition.own(root)
 
 
 def is_web_test(rel: str) -> bool:

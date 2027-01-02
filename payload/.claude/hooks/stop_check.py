@@ -10,6 +10,7 @@ import sys
 import time
 
 from _common import HOOKS, lead_session, read_input, root, test_locks
+from _definition import entry_changed, own
 from _fail_closed import fail_closed
 
 LIMIT = 120   # 秒。案件リードの記録の確かめ
@@ -41,9 +42,9 @@ if os.environ.get("GROWTHNOW_LOOP") != "1":
         elif p.returncode != 0:
             unsure(f"案件リードの記録を確かめられなかった（終了コード {p.returncode}: {p.stderr[-300:]}）")
     raise SystemExit(0)
-fails, until = [], time.monotonic() + WHOLE
+fails, tell, until = [], [], time.monotonic() + WHOLE
 try:
-    g = test_locks().own(base)
+    g = own(base)
 except Exception as e:                    # 定義が使えなければ、どの試験を走らせるかが決まらない
     if not type(e).__module__.startswith("stacks"):
         raise
@@ -61,21 +62,26 @@ for name, cmd, limit in [*([("単体テスト", [sys.executable, "-m", "pytest",
         out = p.stdout + p.stderr
         rows = "\n".join(x for x in out.splitlines() if x.startswith("| エラー"))[:1500]   # 表は後ろを切ると重い行が落ちる
         fails.append(f"{name} が落ちている:\n{rows or out[-1500:]}")
-told = []
 if g:
     from stacks import results            # 結果のファイルを読み、確定した UT と照らす（0 件・飛ばし・失敗の印・壊れた結果・前の結果を通さない）
-    for c in g.d.components:
-        if "bundle" in c.data:
-            continue
-        name, limit = f"部品 {c.id} の試験", min(results.limit_of(c), int(until - time.monotonic()))
+    locked = g.locked_parts(f for lock in test_locks().load(base)[0].values() for f in lock["files"])
+    (base / ".claude/state/tmp").mkdir(parents=True, exist_ok=True)
+    suites = g.suites()
+    if left := sorted(locked - {part for part, _, _ in suites}):
+        tell.append(f"部品 {'・'.join(left)} は、確定した試験があるのに試験の入口（entry.test）が定義に無い。終わりの確かめでは走らせていない")
+    if suites and (off := entry_changed(base)):        # 承認の前の入口は走らせない。走らせられる形にするのは人
+        fails.append(f"部品の試験を確かめていない。入口（script/gn/）が main に入った物と違い、人の承認を待っている（{off}）。入口の変更は、定義の PR で先に入れる。"
+                     "人がいれば、中身を読んでから手で打てる: " + "、".join(f"`! {entry} .claude/state/tmp`" for _, entry, _ in suites))
+        suites = []
+    for part, entry, limit in suites:
+        name, limit = f"部品 {part} の試験（{entry}）", min(limit, int(until - time.monotonic()))
         if limit < 1:
             fails.append(f"{name} を走らせる時間が残っていない（全部で {WHOLE} 秒まで）")
             continue
-        found, notes = results.check(base, g, c.id, limit)
-        told += [x for x in notes if x.startswith("部品") and "見ていない" in x]
+        found, _ = results.check(base, g, part, limit)
         if found:
-            fails.append(f"{name}（{c.data['entry']['test']}）が通っていない:\n{results.report(found)}")
+            fails.append(f"{name}が通っていない:\n{results.report(found)}")
 if fails:
-    block("\n\n".join(fails) + "\n\n直してから終える。テストと仕様は直さない（直したくなったら loop:blocked で人を呼ぶ）")
-if told:
-    print(json.dumps({"systemMessage": "。".join(told)}, ensure_ascii=False))
+    block("\n\n".join(fails + tell) + "\n\n直してから終える。テストと仕様は直さない（直したくなったら loop:blocked で人を呼ぶ）")
+if tell:
+    print(json.dumps({"systemMessage": "\n".join(tell)}, ensure_ascii=False))

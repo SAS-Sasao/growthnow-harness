@@ -66,6 +66,32 @@ techs:
       test/detail/order_test.exs: "test \"丸め\" do\nend"
       test/test_helper.exs: "ExUnit.start()"
       script/gn/shop/test: "#!/bin/sh\nexit 0\n"
+  cs:                                             # 直下を根にし、実装をファイルの種類だけで指す
+    definition:
+      schema: 1
+      components:
+        - id: app
+          stack: [TS-01]
+          roots: ["."]
+          files:
+            source: ["**/*.cs"]
+            test: ["test/**", "!test/Detail/**"]
+            internal: ["test/Detail/**"]
+            depends: ["**/*.csproj"]
+          entry: {setup: script/gn/app/setup, build: script/gn/app/build, test: script/gn/app/test, lint: script/gn/app/lint, start: script/gn/app/start}
+          results: {unit: junit-xml}
+          red: {skeleton: true, marker: NotImplementedException}
+          alive: {exit: 0}
+          env: {tools: [{name: dotnet, version: "10"}]}
+          dependency_commands: [dotnet add]
+          absent: {screens: 画面が無い}
+    files:
+      app.csproj: "x"
+      src/Order.cs: "class Order {}"
+      src/Stock/Stock.cs: "class Stock {}"
+      test/Order/OrderTests.cs: "void UT001_Total() {}"
+      test/Detail/RoundTests.cs: "void Round() {}"
+      script/gn/app/test: "#!/bin/sh\nexit 0\n"
   two:
     definition:
       schema: 1
@@ -135,6 +161,14 @@ write:
     script/gn/shop/test: [env-engineer]
     Dockerfile: [env-engineer]
     .npmrc: [env-engineer]
+  cs:
+    src/Order.cs: [implementer]
+    Program.cs: [implementer]
+    test/Order/OrderTests.cs: [test-writer]
+    test/Detail/RoundTests.cs: [implementer]
+    src/app.csproj: [env-engineer]
+    src/a.txt: []
+    tests/unit/a/A.cs: [test-writer]              # 直下の広い glob では、tests/ の下は試験のまま
   two:
     apps/api/order/price.go: [implementer]
     src/web/shared/money.ts: [implementer]

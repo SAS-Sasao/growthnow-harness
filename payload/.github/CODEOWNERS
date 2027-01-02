@@ -25,6 +25,8 @@
 /compose.yaml                             @SAS-Sasao
 /Dockerfile                               @SAS-Sasao
 /docker/                                  @SAS-Sasao
+# 部品の入口（作り方の定義が指す台本。main に入った物だけを AI が打てる）→ 設計の担当
+/script/gn/                               @SAS-Sasao
 # ハーネス（hooks・権限・検査。汎用版が持つ）
 /.claude/                                 @SAS-Sasao
 /tools/                                   @SAS-Sasao

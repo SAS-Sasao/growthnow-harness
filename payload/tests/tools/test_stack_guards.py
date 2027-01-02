@@ -108,6 +108,87 @@ def test_まとめて走らせる部品は_ほかの試験の環境を変えな�
     assert (list(sys.path), dict(os.environ), sys.stdin, sys.excepthook) == was
 
 
+# 場所を移ってから書く形。{d}: 書く物のあるフォルダ、{w}: 命令、{r}: そのフォルダから直下への戻り
+TRAVEL = {"移らない": None, "cd &&": "cd {d} && {w}", "cd ;": "cd {d}; {w}", "括弧": "(cd {d} && {w})", "bash -c": "bash -c 'cd {d} && {w}'", "env -C": "env -C {d} {w}", "pushd": "pushd {d} && {w}",
+          "2 回": "cd {d} && cd . && {w}", "行って戻る": "cd {d} && cd {r} && cd {d} && {w}", "改行": "cd {d}\n{w}", "今の場所": "{w}"}
+WRITES = ["echo x > {b}", "echo x >> ./{b}", "sed -i s/a/b/ {b}", "rm {b}", "tee {b} < a", "cp .gitignore {b}", "find . -name {b} -delete", "mv {b} {t}/a", "git rm {b}", "git mv {b} {t}/a"]
+
+
+@pytest.mark.parametrize("tech", ["cs", "go", "two"])
+def test_どの場所から書いても_本当の場所で見る(tech, made):
+    """移り方 × 書き方 × パス × 担当。Write で書けるなら通り、書けないなら止まる（正しい書き込みも止めない）。"""
+    root, off, n = made(tech), [], 0
+    for path in [f for f in SPEC["techs"][tech]["files"] if "/" in f and not f.startswith(("script/", "src/web/shared/money.test"))]:
+        d, _, b = path.rpartition("/")
+        back = "/".join([".."] * len(d.split("/")))
+        for agent in TRIO:
+            want = H.write(root, agent, path) is None
+            for w in WRITES:
+                for way, form in TRAVEL.items():
+                    there = form is not None
+                    if way == "env -C" and ">" in w:                      # 行き先の指定は、移る前のシェルが開く
+                        continue
+                    cmd = w.format(b=b if there else path, t=f"{back if there else '.'}/.claude/state/tmp")
+                    cmd = cmd.replace("find . -name " + path, f"find {d} -name {b}")
+                    cmd = form.format(d=d, w=cmd, r=back) if there else cmd
+                    why = H.bash(root, agent, cmd, cwd=d if way == "今の場所" else "")
+                    n += 1
+                    if (why is None) != want or (why or "").startswith("落ちた"):
+                        off.append((agent, way, cmd, why))
+    assert off == [] and n > 1000, (len(off), off[:5])
+
+
+@pytest.mark.parametrize("cmd", [
+    "git -C test/Order rm OrderTests.cs", "git -C test/Order mv OrderTests.cs X.cs", "git -C test mv Order/OrderTests.cs ../src/X.cs", "cd test && mv Order/OrderTests.cs Order/X.cs",
+    "cd test/Order && cp -l OrderTests.cs ../../src/X.cs", "cp -l test/Order/OrderTests.cs src/X.cs", "cp -al test/Order src/X", "cp --link test/Order/OrderTests.cs src/X.cs",
+    "ln -s ../test/Order/OrderTests.cs src/X.cs", "ln -s ../test/Order src/X", "cp -s ../test/Order/OrderTests.cs src/X.cs", "cd test/Order && ln OrderTests.cs ../../src/X.cs",
+    'cd "$D" && echo x > Order.cs', "cd $(cat a) && echo x > Order.cs", "cd `cat a` && rm Order.cs", "popd && echo x > Order.cs", "cd - && echo x > Order.cs", "cd src || echo x > Order.cs; rm Order.cs",
+    "if a; then cd test/Order; fi; echo x > OrderTests.cs", "git --work-tree=test/Order rm Order.cs", "D=test/Order; echo x > $D/OrderTests.cs", "echo x > $D/Order.cs", "echo x > src/$D/Order.cs",
+    "for f in Order ../test/Order/OrderTests; do echo x > src/$f.cs; done", "cd src && echo x > ../test/Order/OrderTests.cs", "x=$(cd test/Order && rm OrderTests.cs)", "cd /opt && echo x > Order.cs",
+    "{ cd test/Order; echo x; } > src/a.txt", "cd src && (cd ../test/Order && rm OrderTests.cs)", "echo test/Order/OrderTests.cs | xargs rm", "ls test | xargs sed -i s/a/b/", "cat a | xargs git rm", "cd test/Order && cat <<'E' > OrderTests.cs\nx\nE"])
+def test_移った先の契約の試験と_読めない場所には書けない(cmd, made):
+    why = H.bash(made("cs"), "implementer", cmd)
+    assert why and not why.startswith("落ちた"), why
+
+
+@pytest.mark.parametrize("cmd", [
+    "cd src && sed -i s/a/b/ Order.cs", "cd src; (cd Stock && rm Stock.cs); echo x > Order.cs", "cd src/Stock && mv Stock.cs ../S.cs", "git -C src rm Order.cs", "git -C src mv Order.cs O.cs",
+    "for f in Order Stock/Stock; do echo x > src/$f.cs; done", "cd src && for f in Order Stock/Stock; do sed -i s/a/b/ $f.cs; done", "cd test/Detail && echo x > RoundTests.cs", "cd test/Order && cat OrderTests.cs",
+    'cd "$D" && ls', "cd test/Order && cp OrderTests.cs ../../.claude/state/tmp/a", "cd src && cat <<'E' > Order.cs\nclass A { } > test/a\nE", "cd test/Order && script/gn/app/test a > ../../.claude/state/tmp/a 2>&1",
+    "cd src && dotnet build 2>/dev/null", "ln -s ../Order.cs src/Stock/O.cs"])
+def test_移った先でも_正しい書き込みと読むだけは止めない(cmd, made):
+    assert H.bash(made("cs"), "implementer", cmd) is None
+
+
+def test_リードも_移った先の契約の試験を動かせない(made):
+    for cmd in ("cd test/Order && mv OrderTests.cs .claude/state/tmp/a", "git -C test/Order mv OrderTests.cs .claude/state/tmp/a"):
+        assert "契約の試験" in (H.bash(made("cs"), "", cmd, "GROWTHNOW_LEAD") or ""), cmd
+    for cmd in (f"cd {DEF.rpartition('/')[0]} && mv build-definition.json .claude/state/tmp/a", f"git -C {DEF.rpartition('/')[0]} mv build-definition.json .claude/state/tmp/a"):
+        assert "ほかへ動かせない" in (H.bash(made("cs"), "release-engineer", cmd) or ""), cmd
+
+
+def test_確定した試験に効く走り方のファイルは_動かして無くすこともできない(made):
+    """一覧に載っていない走り方のファイル（確定の後に足した物）も、消すのと同じに見る。"""
+    root = project(made("elixir").parent / "helper", "elixir")
+    lock(root, "order")
+    path = next((root / TL.LOCKS).glob("*.json"))
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    assert doc["files"].pop("test/test_helper.exs", None)
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    for cmd in ("rm test/test_helper.exs", "mv test/test_helper.exs .claude/state/tmp/a", "git mv test/test_helper.exs .claude/state/tmp/a"):
+        assert "確定したテストに効く" in (H.bash(root, "env-engineer", cmd) or ""), cmd
+
+
+def test_根がtestsのunitにある部品の細部の試験は_どちらの道具でも書ける(tmp_path):
+    d = copy.deepcopy(SPEC["techs"]["go"]["definition"])
+    d["components"][0]["roots"].append("tests/unit/api")
+    d["components"][0]["files"]["internal"].append("tests/unit/api/detail/**")
+    d["components"][0]["files"]["test"].append("tests/unit/api/contract/**")
+    root = project(tmp_path, "go", d)
+    for path, want in (("tests/unit/api/detail/a.go", True), ("tests/unit/api/contract/a.go", False), ("tests/unit/other/a.go", False)):
+        assert [H.write(root, "implementer", path) is None, H.bash(root, "implementer", f"echo x > {path}") is None] == [want, want], path
+
+
 def test_定義が決めない担当は今の表のまま(made):
     root = made("go")
     assert H.write(root, "system-architect", DEF) is None and H.write(root, "spec-writer", "specs/features/a.feature") is None
@@ -134,9 +215,10 @@ def test_使えない定義では_定義が決める担当を止め_設計の担
 
 def test_定義が無ければ今の決めで動き_定義の道具を読まない(tmp_path):
     (tmp_path / "src").mkdir()
-    assert TL.own(tmp_path) is None
+    import own_definition
+    assert own_definition.own(tmp_path) is None
     assert H.write(tmp_path, "implementer", "src/app/a.py") is None and H.write(tmp_path, "implementer", "apps/api/a.go")
-    code = ("import sys, pathlib; sys.path.insert(0, %r); import test_lock; test_lock.own(pathlib.Path(%r)); test_lock.lock_files(pathlib.Path(%r));"
+    code = ("import sys, pathlib; sys.path.insert(0, %r); import test_lock, own_definition; own_definition.own(pathlib.Path(%r)); test_lock.lock_files(pathlib.Path(%r));"
             "print([m for m in sys.modules if m.startswith('stacks')])" % (str(ROOT / "tools"), str(tmp_path), str(tmp_path)))
     assert subprocess.run([sys.executable, "-S", "-c", code], capture_output=True, text=True).stdout.strip() == "[]"
 
@@ -176,7 +258,20 @@ def test_直下を根にした広いglobでも_案件の外と読めない書き
 def test_定義を見つける名前は_定義の道具と同じ():
     from stacks import definition as D
     names = {D.DEFINITION, D.COMPILED, D.DEFINITION.replace(".yaml", ".yml")}
-    assert set(TL.DEFINITIONS) == names
+    sys.path.insert(0, str(ROOT / ".claude/hooks"))
+    import _definition
+    import own_definition
+    sys.path.remove(str(ROOT / ".claude/hooks"))
+    assert set(own_definition.DEFINITIONS) == set(_definition.NAMES) == names
+
+
+@pytest.mark.parametrize("name", ["build-definition.YAML", "Build-Definition.yaml", "build_definition.yaml", "build-definition.yaml.txt", "builddefinition.yml"])
+def test_定義に似た名前のファイルを知らせる(tmp_path, name):
+    """名前が違うと定義が無いと見て、黙って今の決めで動く。"""
+    git(tmp_path, "init", "-q")
+    put(tmp_path, {DEF.replace("build-definition.yaml", name): "schema: 1\n"})
+    p = subprocess.run([sys.executable, str(ROOT / "tools/stacks/stack.py"), "--root", str(tmp_path), "check", "--json"], capture_output=True, text=True)
+    assert [(f["level"], f["where"]) for f in json.loads(p.stdout)["findings"] if "名前" in f["message"] and f["where"].endswith(name)] == [("notice", DEF.replace("build-definition.yaml", name))], p.stdout
 
 
 # 定義を書いたことで、止まらなくなる物が無いか。パス・担当・書き方の組を全部作り、定義の無い案件で止まるのに、定義のある案件で通る物を出す
@@ -495,6 +590,60 @@ def test_K54_定義を消して_守りを外した枝に実装を入れない(tm
     assert only.codes() == []
 
 
+# 定義の無い Python の案件の枝に、試験なしの実装と、定義を足す変更を入れる。hidden: 実装を部品の外にする定義
+def hiding() -> dict:
+    return copy.deepcopy(SPEC["techs"]["go"]["definition"]) | {"outside": [{"glob": "src/**", "reason": "x"}]}
+
+
+@pytest.mark.parametrize("name,definition,path,stopped", [("同梱のまま", lambda: BUNDLES, "src/app/a.py", True), ("実装を外した", hiding, "src/app/a.py", True),
+                                                          ("足した定義だけが実装と言う", hiding, "apps/api/a.go", True), ("実装が無い", hiding, "docs/a.md", False)])
+@pytest.mark.parametrize("first", [True, False])
+def test_定義を初めて足す範囲に_実装を入れない(tmp_path, name, definition, path, stopped, first):
+    git(tmp_path, "init", "-q", "-b", "main")
+    put(tmp_path, {"README.md": "x"})
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "docs: 始め")
+    git(tmp_path, "switch", "-q", "-c", "b")
+    steps = [lambda: define(tmp_path, definition()), lambda: put(tmp_path, {path: "x"})]
+    for step in steps if first else steps[::-1]:
+        step()
+        git(tmp_path, "add", "-A")
+        git(tmp_path, "commit", "-q", "-m", "feat: 緑 UT-001")
+    got = [i["where"] for i in LC.check(tmp_path, "main")["items"] if i["kind"] == "error" and i["code"] == "DL3"]
+    assert got == ([DEF] if stopped else [])
+
+
+def test_K54_定義の変更で実装を部品の外にしても_同じ範囲の実装は止まる(tmp_path):
+    w = Work(tmp_path)
+    w.commit("feat: 先に置く", {"apps/api/f1/a.go": "package f1\n"})
+    d = copy.deepcopy(SPEC["techs"]["go"]["definition"])
+    d["components"][0]["files"] |= {"source": ["apps/api/none/**"], "other": [{"glob": "apps/api/**/*.go", "reason": "x"}, {"glob": "apps/api/README.md", "reason": "x"}]}
+    define(w.root, d)
+    w.commit("docs: 定義", {})
+    assert [(i["code"], i["where"]) for i in w.check()["items"] if i["kind"] == "error"] == [("DL3", DEF)]
+
+
+def test_前に確定した番号を題に書いても_新しい実装のファイルは次の確定より先に足せない(tmp_path):
+    for k, title in enumerate(("feat: 緑 UT-001", "refactor: 整理 UT-001")):
+        w = Work(tmp_path / str(k))
+        w.whole(1)
+        w.commit(title, {"apps/api/f2/b.go": "package f2\nfunc Answer() int { return 2 }\n"})
+        w.bones(2)
+        w.red(2)
+        w.lock(2)
+        errors = [i for i in w.check()["items"] if i["kind"] == "error"]
+        assert [i["code"] for i in errors] == ["DL2"] and "apps/api/f2/b.go" in errors[0]["msg"], errors
+
+
+def test_題の番号で通したコミットを知らせる(tmp_path):
+    w = Work(tmp_path)
+    w.whole(1)
+    w.green(1, title="refactor: 整理 UT-001")
+    w.whole(2)
+    res = w.check()
+    assert w.codes() == [] and len([i for i in res["items"] if i["kind"] == "notice" and i["code"] == "DL2" and "UT-001" in i["msg"]]) == 2
+
+
 def test_K55_部品bの実装を_部品aの確定だけで入れる(tmp_path):
     w = Work(tmp_path, two_parts())
     w.red(1)
@@ -551,13 +700,20 @@ def test_もう1つの技術でも順が効く(tmp_path):
 
 
 # ---------------------------------------------------------------- 終わりの確かめ
+RESULT = "echo '<testsuite><testcase name=\"UT-001\"/></testsuite>'"        # 終わりの確かめは、結果の中身を確定した UT と照らす
+
+
 def stop(root, entry: str, **more) -> dict:
-    """偽の spec_check を置いた案件で、ループの終わりの hook を走らせる。"""
+    """偽の spec_check を置いた案件で、ループの終わりの hook を走らせる。入口は main に入った形にする（approve=False なら、入れない）。"""
+    approve = more.pop("approve", True)
     for d in ("tools/stacks", ".claude/hooks"):
         shutil.copytree(ROOT / d, root / d, ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
-    for f in ("tools/test_lock.py", "tools/id_shapes.py", "tools/source_yaml.py"):
+    for f in ("tools/test_lock.py", "tools/id_shapes.py", "tools/source_yaml.py", "tools/own_definition.py"):
         shutil.copy(ROOT / f, root / f)
     put(root, {"tools/spec_check.py": "", "script/gn/api/test": entry, **more})
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "--allow-empty", "-m", "x")
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD" if approve else "HEAD^")
     env = {k: v for k, v in os.environ.items() if k not in H.MODES} | {"CLAUDE_PROJECT_DIR": str(root), "GROWTHNOW_LOOP": "1"}
     p = subprocess.run([sys.executable, str(root / ".claude/hooks/stop_check.py")], input="{}", capture_output=True, text=True, env=env)
     assert p.returncode == 0, p.stderr
@@ -565,13 +721,33 @@ def stop(root, entry: str, **more) -> dict:
 
 
 @pytest.mark.parametrize("entry,says", [
-    ("#!/bin/sh\necho '<a/>' > \"$1/a.xml\"\n", None), ("#!/bin/sh\necho 落ちた文; echo '<a/>' > \"$1/a.xml\"; exit 1\n", "落ちた文"),
+    ("#!/bin/sh\n" + RESULT + " > \"$1/a.xml\"\n", None), ("#!/bin/sh\necho 落ちた文; " + RESULT + " > \"$1/a.xml\"; exit 1\n", "落ちた文"),
     ("#!/bin/sh\nexit 0\n", "結果"), ("#!/bin/sh\necho x > \"$1/a.txt\"\n", "結果"), ("#!/no/such/shell\n", "api")], ids=["通る", "落ちる", "走らない", "形が違う", "動かない入口"])
 def test_K95_部品の試験が落ちたまま終わらせない(tmp_path, entry, says):
     root = project(tmp_path, "go")
     lock(root, "order")
     out = stop(root, entry)
     assert (out == {}) if says is None else (out["decision"] == "block" and says in out["reason"] and "単体テスト" not in out["reason"]), out
+
+
+def test_承認の前の入口は_終わりの確かめも走らせない(tmp_path):
+    root = project(tmp_path, "go")
+    lock(root, "order")
+    out = stop(root, "#!/bin/sh\ntouch ran\n" + RESULT + " > \"$1/a.xml\"\n", approve=False)
+    assert out["decision"] == "block" and "承認を待っている" in out["reason"] and "! script/gn/api/test" in out["reason"]
+    assert not (root / "ran").exists()
+
+
+def test_試験の入口が無いのに確定した試験がある部品を知らせる(tmp_path):
+    d = copy.deepcopy(SPEC["techs"]["go"]["definition"])
+    c = d["components"][0]
+    c["entry"].pop("test")
+    c["red"].pop("skeleton")
+    c["absent"]["test"] = "x"
+    root = project(tmp_path, "go", d)
+    lock(root, "order")
+    out = stop(root, "x")
+    assert "decision" not in out and "部品 api" in out["systemMessage"]
 
 
 def test_まだ試験の無い部品は_走った跡を求めない(tmp_path):
@@ -608,3 +784,38 @@ def test_人がいない間に打てる入口は_mainに入った物だけ(tmp_p
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "x")
     assert H.bash(root, "implementer", run, "GROWTHNOW_LOOP")        # commit しても、main に入るまでは打てない
+
+
+def test_入口の中身は_gitの印でなく実物で比べる(tmp_path):
+    root = project(tmp_path, "go")
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    run, path, was = "script/gn/api/test a", root / "script/gn/api/test", (root / "script/gn/api/test").read_bytes()
+    ask = lambda: H.bash(root, "implementer", run, "GROWTHNOW_LOOP")  # noqa: E731
+    assert ask() is None
+    for flag in ("--assume-unchanged", "--skip-worktree"):
+        git(root, "update-index", flag, "script/gn/api/test")
+        path.write_bytes(b"#!/bin/sh\nrm -r tests\n")
+        assert "script/gn/api/test" in ask(), flag
+        git(root, "update-index", flag.replace("--", "--no-"), "script/gn/api/test")
+        path.write_bytes(was)
+        assert ask() is None
+    path.chmod(0o644)
+    assert ask()                                                     # 実行の印
+    path.chmod(0o755)
+    put(root, {".git/info/exclude": "part\n", "script/gn/api/part": "x"})
+    assert ask()                                                     # Git が無視するファイル
+    (root / "script/gn/api/part").unlink()
+    put(root, {".git/info/attributes": "* filter=same\n"})
+    git(root, "config", "filter.same.clean", "git show HEAD:script/gn/api/test")
+    path.write_bytes(b"#!/bin/sh\nrm -r tests\n")
+    assert ask()                                                     # 比べる前に中身を替える設定
+    path.write_bytes(was)
+    path.rename(root / "script/gn/api/real")
+    path.symlink_to("real")
+    assert ask()
+
+
+def test_入口と定義は_人の承認を通ってからmainに入る():
+    waits = yaml.safe_load((ROOT / "templates/standards/lead-authority.yaml").read_text(encoding="utf-8"))["merge_always_wait_paths"]
+    assert {"script/gn/*", DEF, JSON} <= set(waits)
+    assert "/script/gn/" in {x.split()[0] for x in (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8").splitlines() if x.startswith("/")}

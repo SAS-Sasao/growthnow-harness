@@ -48,6 +48,7 @@ import subprocess
 import sys
 
 import id_shapes
+import own_definition
 import test_lock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -322,6 +323,7 @@ class Order:
 
     def __init__(self, root: pathlib.Path, g, cs: list[dict]):
         self.root, self.g, self.cs, self._locks = root, g, cs, {}
+        self.passed: dict[str, str] = {}                  # 題の番号で通したコミット → その中身（知らせに出す）
 
     def parts(self, c: dict) -> set[str]:
         """コミットが実装を変えた部品。"""
@@ -376,11 +378,16 @@ class Order:
                 continue
             if not any(part in x["parts"] for x in before.values()):
                 return f"の時点で、部品 {part} の試験の確定が無い"
+            if not (later := sorted({x[part][0] for d in self.cs[i + 1:] if part in (x := self.gained(d))})):
+                continue
+            after = f"{'・'.join(later)} のテスト（部品 {part}）の確定より前に"
             uts = {u for x in before.values() for u in x["uts"]}
-            if ids and ids <= {n for n, _ in uts} and any((n, part) in uts for n in ids):
-                continue                                  # 題の UT は全部、先に確定してある
-            if later := sorted({x[part][0] for d in self.cs[i + 1:] if part in (x := self.gained(d))}):
-                return f"が、{'・'.join(later)} のテスト（部品 {part}）の確定より前に実装を変えた（先に確定した UT の直しなら、題に UT の番号を書く）"
+            if not (ids and ids <= {n for n, _ in uts} and any((n, part) in uts for n in ids)):
+                return f"が、{after}実装を変えた（先に確定した UT の直しなら、題に UT の番号を書く）"
+            # 題の UT は全部、先に確定してある。今ある実装の直しだけを通す（新しいファイルは、次の機能の実装を先に置いた物と見分けられない）
+            if new := [f for f, st in c["files"].items() if st not in ("M", "D") and self.g.impl(f) and self.g.component(f).id == part]:
+                return f"が、{after}実装のファイル（{new[0]}{' ほか' if len(new) > 1 else ''}）を足した（題の UT の番号で通るのは、今ある実装の直しだけ）"
+            self.passed[c["sha"]] = after
         return None
 
     def skeleton(self, i: int) -> dict | str | None:
@@ -412,15 +419,29 @@ class Order:
 
 def definition_of(root: pathlib.Path):
     """案件の作り方の定義の読み手。無ければ None。原本と写しの中身・形まで確かめ、だめなら例外。"""
-    if (g := test_lock.own(root)) is None:
+    if (g := own_definition.own(root)) is None:
         return None
     from stacks import definition as D, stack
+    if not hasattr(test_lock, "own"):                     # 同期が残した前の版は、定義の試験を確定しない
+        raise D.DefinitionError("tools/test_lock.py が前の版。/sync-projects の差分を取り込む")
     data, bad = stack.read(root / D.DEFINITION)
     if bad:
         raise D.DefinitionError(f"{D.DEFINITION} の形に誤りがある（{bad[0].where}: {bad[0].message}）。直して作り直す: {D.COMPILE}")
     if json.loads((root / D.COMPILED).read_text(encoding="utf-8")) != stack.compiled(data, root / D.DEFINITION):
         raise D.DefinitionError(f"{D.COMPILED} の中身が原本と合わない。作り直す: {D.COMPILE}")
     return g
+
+
+def hidden_impl(root: pathlib.Path, base: str, g, had: list[str]):
+    """定義を変えた範囲で、実装かどうかを見る決め。足した・変えた定義が実装を外しても見えるように、比べる元の決めか今の定義のどちらかが実装と言えば実装と見る。"""
+    from stacks import definition as D, guards
+    if not had:
+        return lambda p: _is_impl(p) or g.impl(p)
+    try:
+        was = guards.Guards(root, D.Definition(D.expand(D.parse(_git(root, "show", f"{base}:{D.COMPILED}"), "比べる元の定義"))))
+    except (GitError, D.DefinitionError, KeyError, TypeError):      # 元の定義が読めなければ、文書と入口のほかは全部、実装と見る
+        return lambda p: not p.startswith(("docs/", "script/gn/"))
+    return lambda p: was.impl(p) or g.impl(p)
 
 
 # ---------------------------------------------------------------- 本体
@@ -492,13 +513,14 @@ def check(root: pathlib.Path, base: str) -> dict:
             add("DL2", c["sha"][:7], f"{short(c)}「{c['title']}」が、{'・'.join(sorted(later))} のテストの確定より前に実装を変えた", c["sha"])
 
     names = [n for f in sorted((root / FEATURES).rglob("*.feature")) for n in scenarios_in(f.read_text(encoding="utf-8"))] if g else []
-    had = _tree_has(root, base, test_lock.DEFINITIONS[0].rpartition("/")[0], r"/build-definition\.ya?ml$")
-    moved = [p for p in test_lock.DEFINITIONS if any(p in c["files"] for c in cs)] if g else []
+    had = _tree_has(root, base, own_definition.DEFINITIONS[0].rpartition("/")[0], r"/build-definition\.ya?ml$")
+    moved = [p for p in own_definition.DEFINITIONS if any(p in c["files"] for c in cs)] if g else []
     if had and g is None and (beside := [(c, p) for c in cs for p in c["files"] if not p.startswith(("docs/", "script/gn/"))]):
         add("DL3", had[0], f"作り方の定義を消した範囲で、ほかのファイル（{short(beside[0][0])} の {beside[0][1]}{' ほか' if len(beside) > 1 else ''}）も変えた。"
             "定義が無くなると、どれが実装かを見分けられない。定義を消す変更だけを先に PR にして、人の承認を得る", target=had[0])
-    if moved and src_commits and had:
-        add("DL3", moved[0], f"作り方の定義の変更と実装の変更（{short(src_commits[0])}{' ほか' if len(src_commits) > 1 else ''}）が同じ範囲にある。"
+    counts = hidden_impl(root, base, g, had) if moved else None
+    if moved and (beside := [c for c in cs if any(counts(p) for p in c["files"])]):
+        add("DL3", moved[0], f"作り方の定義の変更と実装の変更（{short(beside[0])}{' ほか' if len(beside) > 1 else ''}）が同じ範囲にある。"
             "分類を変えると、どの守りが効くかが変わる。定義の変更だけを先に PR にして、人の承認を得る", target=moved[0])
 
     for c in cs:
@@ -559,6 +581,9 @@ def check(root: pathlib.Path, base: str) -> dict:
             if items[-1]["kind"] == ERROR:
                 items[-1]["kind"] = NOTICE
 
+    for sha, after in order.passed.items() if g else []:
+        items.append({"code": "DL2", "where": sha[:7], "kind": NOTICE, "msg": f"{sha[:7]}「{next(c['title'] for c in cs if c['sha'] == sha)}」は、{after}実装を変えている。"
+                      "題の UT が先に確定してあるので通した。次の機能の実装が混ざっていないかを差分で読む"})
     for sha, b in bones.items():
         if b["rows"]:
             items.append({"code": "DL8", "where": sha[:7], "kind": NOTICE, "msg": f"{sha[:7]} は試験の確定より前に置いた骨組み（部品 {'・'.join(r['component'] for r in b['rows'])}。実装の {b['lines']} 行を足した）。"

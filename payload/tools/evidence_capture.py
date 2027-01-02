@@ -35,6 +35,7 @@ import urllib.parse
 from typing import Callable, Iterator
 
 import evidence_leaks as EL
+import id_shapes as ID
 import level_cover as LC
 import source_yaml as yaml
 
@@ -59,15 +60,14 @@ THING_RE = re.compile(r"(^|_)(product|item|goods|material|institution|hospital|c
                       r"file|table|column|screen|report|job|system|role)_?name(_?(kana|kanji))?(?=_|$)|^zip_?file|"
                       r"(商品|品目|製品|施設|医療機関|病院|会社|企業|部署|部門|営業所|拠点|倉庫|センター|画面|帳票|ファイル|表|列|項目|機能|役割)の?名(前|称)?の?(カナ|フリガナ|ふりがな)?", re.I)
 # 伏せる語を含んでも、値が件数・真偽・日時・区分・番号なら残す名前の終わり（値の形も PLAIN で見る。合言葉の入った token_count は伏せる）
-_NUM, _ID = r"^-?[0-9]+(\.[0-9]+)?$", r"^([A-Z]{0,4}-?[0-9]{1,12}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$"
+_NUM = r"^-?[0-9]+(\.[0-9]+)?$"
 _WORD = r"^[^\W\d_]{1,12}$"
 PLAIN = [(re.compile(rx, re.I), re.compile(val, re.I)) for rx, val in (
     (r"_(count|cnt|total|length|len|size|limit|flg|flag|sec|seconds|minutes|days|ttl|timeout|expires_in)$|(件数|回数|個数|の数|文字数|桁数)$", _NUM),
     (r"_(at|timestamp)$|日時$|期限$", r"^[0-9]{4}[-/][0-9]{1,2}[-/][0-9]{1,2}([T ][0-9:.]+(Z|[+-][0-9:]+)?)?$"),
     (r"_(type|kind|status|state|result)$|(状態|区分|種別|結果|要否|有無|可否|済み?|フラグ)$", _WORD),
 )]
-MACHINE_RE = re.compile(r"^([0-9]{1,9}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$", re.I)   # 機械が付けた利用者の番号
-ID_NAME_RE, ID_RE = re.compile(r"(mail|address|addr|phone|tel)(_[a-z]+)?_id$", re.I), re.compile(_ID, re.I)
+ID_NAME_RE = re.compile(r"(mail|address|addr|phone|tel)(_[a-z]+)?_id$", re.I)
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do)\b", re.I)
 ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超えたら切り捨てを記録し、check の誤りにする（条件を絞り直す）
@@ -249,9 +249,9 @@ def hides(name, v, personal: list[str] | tuple = ()) -> bool:
     text, snake = urllib.parse.unquote(str(v)).strip("\\\"' "), _snake(name)
     if text.lower() in ("true", "false"):
         return False
-    if kind == "user" and MACHINE_RE.match(text):
+    if kind == "user" and ID.MACHINE_VALUE.match(text):
         return False
-    if kind == "pii" and ID_NAME_RE.search(snake) and ID_RE.match(text):
+    if kind == "pii" and ID_NAME_RE.search(snake) and ID.CODE_VALUE.match(text):
         return False
     return not any(rx.search(snake) and val.match(text) for rx, val in PLAIN)
 

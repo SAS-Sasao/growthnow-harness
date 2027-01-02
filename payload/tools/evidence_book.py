@@ -1714,40 +1714,33 @@ FLAT = 0.75   # つぶした空きの行の高さ（pt）
 def _is_lead(ws, r: int) -> bool:
     """証跡の題（藍の太字）か、表の見出しの行か。"""
     c = ws.cell(row=r, column=1)
-    return c.value is not None and (ST.is_excel_header(c) or bool(c.font.b) and ST._rgb(c.font.color) == ST.color("indigo").upper())
+    if c.value is None:
+        return False
+    if ST.in_own_table(c):   # 左の項目名の列も見出しの色なので、隣のセルも見出しのときだけ
+        return ST.is_excel_header(c) and ST.is_excel_header(ws.cell(row=r, column=2))
+    return bool(c.font.b) and ST._rgb(c.font.color) == ST.color("indigo").upper()
 
 
-def _lead_top(ws, s: int, top: int) -> int:
-    """行 s の前で頁を改めると、題や見出しだけが前の頁に残るとき、その一番上の行。残らなければ s。top は前の頁の最初の行。"""
-    up = r = s
-    pics = {int(re.sub(r"\D", "", i.anchor)) if isinstance(i.anchor, str) else i.anchor._from.row + 1 for i in ws._images}   # 書き出す前は "A3" の形
-    while (r := r - 1) > top:
-        if r in pics:   # 写しの行は文字が無い。その上の題は写しの物なので、上げない
-            break
-        if _is_lead(ws, r):
-            up = r
-        elif any(ws.cell(row=r, column=c).value is not None for c in range(1, 6)):
-            break
-    return up
+def _lead_pt(ws, first: int, last: int) -> float:
+    """first からの題・見出しと、その下の中身の 1 行目までの高さ。これが頁の残りに入らなければ、題や見出しだけが残る。"""
+    r = first
+    while r < last and (_is_lead(ws, r) or ws.cell(row=r, column=1).value is None):
+        r += 1
+    return DL.rows_pt(ws, first, r)
 
 
 def _fix_breaks(ws, last: int) -> None:
     """高さで決まる頁の切れ目を、全部、手で入れた改頁にする。本物の Excel は見込みより少し多く入るので、
-    自動に任せると切れ目が下にずれ、次の頁に置いたつもりの画面の写しが 2 つに切れた。
-    1 頁に入らない表（列の多い DB の行）が頁の下の端から始まる所では、題と見出しごと次の頁へ送る。"""
+    自動に任せると切れ目が下にずれ、次の頁に置いたつもりの画面の写しが 2 つに切れた。"""
     from openpyxl.worksheet.pagebreak import Break
     room = DL.page_room_pt(ws, PRINT_SCALE)
-    have, at = {int(b.id) for b in ws.row_breaks.brk}, 1
-    while s := next((x for x in DL.page_starts(ws, last, room) if x > at), 0):   # 切れ目を上げると後ろの頁が変わるので、1 つずつ決める
+    have = {int(b.id) for b in ws.row_breaks.brk}
+    for s in DL.page_starts(ws, last, room):
         end = min((b for b in have if b >= s), default=last)
-        if s - 1 not in have and all((ws.row_dimensions[r].height or DL.DEFAULT_ROW_PT) <= FLAT for r in range(s, end + 1)):
-            at = s   # つぶした空きの行だけの頁（白紙）になる所では切らない
-            continue
-        if s - 1 not in have:
-            s = _lead_top(ws, s, at)
+        if all((ws.row_dimensions[r].height or DL.DEFAULT_ROW_PT) <= FLAT for r in range(s, end + 1)):
+            continue   # つぶした空きの行だけの頁（白紙）になる所では切らない
+        if s > 1 and s - 1 not in have:
             ws.row_breaks.append(Break(id=s - 1))
-            have.add(s - 1)
-        at = s
 
 
 def _break_before(ws, row: int, gap: int, room: float) -> None:
@@ -1799,7 +1792,7 @@ def _page_groups(ws, groups: list[tuple[tuple, list[tuple[str, int, int, int]]]]
         at = first
         for a, c, b in (u for span in spans for u in _units(ws, *span)):
             h = DL.rows_pt(ws, a, c)
-            if used > 0 and h <= room < used + h:
+            if used > 0 and (h <= room < used + h or h > room and used + _lead_pt(ws, a, c) > room):   # 1 頁に入らない表も、題と見出しと 1 行目は続けて置く
                 _break_before(ws, a, at, room)
             at = c + 1
             used = DL.rows_pt(ws, DL.page_starts(ws, b, room)[-1], b)

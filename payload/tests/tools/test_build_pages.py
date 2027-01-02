@@ -1,6 +1,8 @@
+import re
 import subprocess
 from pathlib import Path
 
+import pytest
 import yaml
 
 import build_pages
@@ -186,3 +188,127 @@ def test_仕様のidが全部試験にある():
     names = Path(__file__).read_text(encoding="utf-8")
     for it in spec["items"]:
         assert f"test_{it['id'].replace('-', '_')}_" in names, it["id"]
+
+
+def _made(main: Path, *names: str) -> None:
+    """道具が作った物の記録（.harness/made-files.txt）を、deliverables の隣の案件の根に置く。"""
+    p = main.parent / ".harness/made-files.txt"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("# 記録\n" + "".join(f"0123456789abcdef  {n}\n" for n in names), encoding="utf-8")
+
+
+def test_道具が作った物の一覧に無いファイルは公開に出さず_名前を知らせる(tmp_path, capsys, monkeypatch):
+    """社内向けの印が付かないファイル（改名した控え・pptx・xlsx）は中身で見分けられないので、許す一覧の側で守る（backlog 640）。"""
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    (main / "見積の控え.xlsx").write_bytes(b"PK")
+    (main / "sub").mkdir()
+    (main / "sub/memo.pptx").write_bytes(b"PK")
+    _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx")
+    pr = _site(tmp_path / "p", "deliverables", "レビュー中")
+    (pr / "控え.docx").write_bytes(b"PK")
+    _made(pr, "index.html", "DOC-R01.html", "DOC-R01.docx")
+    out = tmp_path / "_site"
+    assert build(main, [("2", pr, "題")], out) == 0
+    published = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
+    assert published == [".nojekyll", "DOC-R01.docx", "DOC-R01.html", "index.html",
+                         "pr/2/DOC-R01.docx", "pr/2/DOC-R01.html", "pr/2/index.html"]
+    said = capsys.readouterr().out
+    for name in ("見積の控え.xlsx", "sub/memo.pptx", "pr/2/控え.docx"):
+        assert name in said and name in summary.read_text(encoding="utf-8"), name
+
+
+def test_作った物の一覧が無い案件は_今までどおり出して知らせる(tmp_path, capsys):
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    (main / "手で置いた資料.pptx").write_bytes(b"PK")
+    out = tmp_path / "_site"
+    assert build(main, [], out) == 0
+    assert (out / "手で置いた資料.pptx").exists()
+    assert "made-files" in capsys.readouterr().out
+
+
+def _collect_one_pr(tmp: Path) -> Path:
+    """docs-pages の「開いている確認依頼の文書を集める」手順のうち、1 件分の shell を本物の git で走らせる。返すのは集めた先。"""
+    text = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/docs-pages.yml").read_text(encoding="utf-8"))
+    script = next(st["run"] for job in text["jobs"].values() for st in job["steps"] if "prs.tsv" in st.get("run", ""))
+    one = script[script.index('if git -C main archive'):script.index('done < prs.tsv')]
+    main = tmp / "main"
+    main.mkdir()
+    for rel in ("deliverables/index.html", "docs/a.yaml", ".harness/made-files.txt"):
+        (main / rel).parent.mkdir(parents=True, exist_ok=True)
+        (main / rel).write_text("x\n", encoding="utf-8")
+    git = ["git", "-C", str(main), "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "core.hooksPath=/dev/null"]
+    for args in (["init", "-q"], ["add", "-A"], ["commit", "-qm", "x"], ["fetch", "-q", ".", "HEAD"]):
+        subprocess.run([*git, *args], check=True, capture_output=True)
+    subprocess.run(["bash", "-euc", f'num=1; title=t; dir="pr-1"; args=(); mkdir -p "$dir"\n{one}'], cwd=tmp, check=True, capture_output=True)
+    return tmp / "pr-1"
+
+
+def test_確認依頼の枝からは_作った物の一覧も取り出して置く(tmp_path):
+    """置けていないと、プレビューは一覧が無い扱いになり、全部出てしまう。"""
+    got = _collect_one_pr(tmp_path)
+    assert (got / ".harness/made-files.txt").read_text(encoding="utf-8") == "x\n"
+    assert (got / "deliverables/index.html").is_file()
+
+
+def test_一覧だけを直したコミットでも_公開を回す():
+    on = yaml.safe_load((Path(__file__).resolve().parents[2] / ".github/workflows/docs-pages.yml").read_text(encoding="utf-8"))[True]
+    assert ".harness/made-files.txt" in on["push"]["paths"] and ".harness/made-files.txt" in on["pull_request"]["paths"]
+
+
+def test_BP_UT_10_フォルダへのリンクの中身も_一覧に無ければ出さない(tmp_path, capsys):
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    (main / "_secret").mkdir()
+    (main / "_secret/memo.xlsx").write_bytes(b"PK")
+    (main / "ref").symlink_to(main / "_secret", target_is_directory=True)
+    _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx")
+    out = tmp_path / "_site"
+    assert build(main, [], out) == 0
+    assert not (out / "ref/memo.xlsx").exists() and "ref/memo.xlsx" in capsys.readouterr().out
+
+
+def test_BP_UT_11_入口の頁からリンクのあるファイルが一覧に無ければ_公開を止める(tmp_path, capsys):
+    """記録を同じコミットに入れ忘れた形。黙って外すと、出ていた文書が消える。止めれば、前に配信した版が残る。"""
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    (main / "00-共通").mkdir()
+    (main / "00-共通/DOC-R01_業務要件定義書.html").write_text("<html><body>x</body></html>", encoding="utf-8")
+    (main / "index.html").write_text('<html><body><a href="00-%E5%85%B1%E9%80%9A/DOC-R01_%E6%A5%AD%E5%8B%99%E8%A6%81%E4%BB%B6%E5%AE%9A%E7%BE%A9%E6%9B%B8.html#a">要件</a></body></html>',
+                                     encoding="utf-8")
+    _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx")
+    assert build(main, [], tmp_path / "_site") == 1
+    said = capsys.readouterr()
+    assert "00-共通/DOC-R01_業務要件定義書.html" in said.err and "made-files" in said.err
+    _made(main, "DOC-R01.html", "DOC-R01.docx", "00-共通/DOC-R01_業務要件定義書.html")   # 入口の頁そのものが一覧に無い
+    assert build(main, [], tmp_path / "_site2") == 1
+    _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx", "00-共通/DOC-R01_業務要件定義書.html")
+    assert build(main, [], tmp_path / "_site3") == 0
+
+
+def test_プレビューは_リンクのある文書が外れるなら載せず_一覧が無ければ全部を出す(tmp_path, capsys):
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx")
+    broken = _site(tmp_path / "a", "deliverables", "足した")
+    (broken / "index.html").write_text('<html><body><a href="DOC-R01.html">d</a></body></html>', encoding="utf-8")
+    _made(broken, "index.html")
+    bare = _site(tmp_path / "b", "deliverables", "一覧の無い枝")
+    out = tmp_path / "_site"
+    assert build(main, [("3", broken, "題"), ("4", bare, "題")], out) == 0
+    assert not (out / "pr/3").exists() and (out / "pr/4/DOC-R01.docx").exists()
+    said = capsys.readouterr().out
+    assert "No.3" in said and "made-files" in said
+
+
+@pytest.mark.listing
+def test_成果物を_git_add_する手順は_作った物の一覧も載せる():
+    """一覧を載せ忘れると、足した文書が公開の頁に出ない。手順書・Skill・workflow を全部読む。"""
+    root = Path(__file__).resolve().parents[2]
+    says = re.compile(r"git add[^`\n]*deliverables|deliverables[^\n]*(?:名指しして add|コミットに入れ)|コミットに入れ[^\n]*deliverables")
+    seen, missing = 0, []
+    for p in [*sorted((root / ".claude").rglob("*.md")), *sorted((root / ".github/workflows").glob("*.yml"))]:
+        for n, line in enumerate(p.read_text(encoding="utf-8").splitlines(), 1):
+            if says.search(line):
+                seen += 1
+                if "made-files" not in line:
+                    missing.append(f"{p.relative_to(root)}:{n}")
+    assert seen >= 8 and missing == [], (seen, missing)

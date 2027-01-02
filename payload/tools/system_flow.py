@@ -1585,11 +1585,21 @@ def _layout_overview(m: dict, max_h: float | None, max_w: float, lead_w: float =
         ends = lambda way, part=part, i=i: any(unit_of[b] == unit_of[part[0 if way < 0 else -1]] and (k - i) * way > 0 for b, k in page_of.items())   # noqa: E731
         page.update(page=i + 1, pages=len(pages), bps=part, cause=p["cause"],
                     say={"flow": [name[b] for b in part if b in linked], "free": [name[b] for b in part if b not in linked],
-                         "flows": len({unit_of[b] for b in part if b in linked}), "before": ends(-1), "after": ends(1)})
+                         "flows": _flows(p["m"], part), "before": ends(-1), "after": ends(1)})
     return pages
 
 
 O_TITLE_MAX = 21.0   # 分けた枚の題に入れる業務の名前の長さの上限（全角の字の数。越えると題が 2 行になる）
+
+
+def _flows(m: dict, part: list[str]) -> int:
+    """この枚で実際につながる業務のまとまりの数（続く業務だけ）。並びが流れの順でなければ、1 つの流れが枚の中で切れる。"""
+    group = {b: frozenset([b]) for b in part if b in m["linked"]}
+    for a, b, _ in m["edges"]:   # 同じ業務の続きの段は、足すと 1 枚を超えるので分けた物。同じ枚には載らない
+        if a in group and b in group and group[a] is not group[b]:
+            both = group[a] | group[b]
+            group.update(dict.fromkeys(both, both))
+    return len(set(group.values()))
 
 
 def page_words(m: dict, page: dict) -> tuple[str, str]:

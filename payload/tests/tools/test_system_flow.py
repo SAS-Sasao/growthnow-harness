@@ -3,6 +3,7 @@
 手順と画面・機能・データの対応、全体（業務の単位）と業務ごと（手順の粒度）の配置、線が箱の文字を横切らないこと、
 PowerPoint・Excel・HTML への出し方。
 """
+import random
 import pathlib
 import re
 import zipfile
@@ -1796,3 +1797,24 @@ def test_CRUDで書くのに_どの操作にも出ない組を知らせる():
     d["crud"]["items"].append({"fn": "FN-002", "entity": "受注明細", "ops": "C"})
     got = [x for x in sf.operation_problems(d, ents, screens) if "どの手順の操作にも出ない組" in x[1]]
     assert len(got) == 1 and got[0][0] == "SF2" and "FN-002 → 受注明細" in got[0][1], got
+
+
+def test_分けた枚の_流れの数は_その枚で実際につながるまとまりの数():
+    """業務の並びが流れの順でない案件では、1 つの流れが枚の中で切れる。切れた物を「1 つの続く流れ」と言わない。"""
+    rnd = random.Random(7)
+    for n in range(40):
+        flows, steps = rnd.choice([(1, 8), (2, 6), (2, 4), (3, 4), (4, 2)])
+        d = _large(flows=flows, free=rnd.choice([0, 2]), steps=steps, fns=rnd.choice([3, 6, 9]))
+        processes = d["business-requirements"]["processes"]
+        rnd.shuffle(processes)
+        edges = [(p["id"], x) for p in processes for x in p.get("next_process") or []]
+        for page in _overview(d, sf.OVERVIEW_H):
+            if "say" not in page:
+                continue
+            here = {b.split("~")[0] for b in page["bps"]} & {x for e in edges for x in e}
+            group = {b: {b} for b in here}
+            for a, b in edges:
+                if a in here and b in here and group[a] is not group[b]:
+                    joined = group[a] | group[b]
+                    group.update(dict.fromkeys(joined, joined))
+            assert page["say"]["flows"] == len({frozenset(g) for g in group.values()}), (n, page["page"], page["bps"])

@@ -1178,6 +1178,22 @@ def test_6000_ファイルでも_1_回が_100_ミリ秒に収まる(big):
         assert got < 0.1 + 2 * plain, (event, got, plain)
 
 
+def test_違いが残っている間も_確定した試験の数だけ_git_を起こさない(case, monkeypatch):
+    """試験をまとめて確定して commit した後に、別の違いが残っている形。命令のたびに見直すので、数に比例すると重くなる。"""
+    sys.path[:0] = [] if str(ROOT / "tools") in sys.path else [str(ROOT / "tools")]
+    import after_guard
+    for i in range(60):
+        put(case, f"tests/unit/many/test_{i}.py", f"def test_UT{i + 1000}():\n    assert {i} == {i}\n")
+    tool(case, "tools/test_lock.py", "lock", "--feature", "many")
+    put(case, CI, "# 人が直した\n")
+    sh(case, "git add -A; git commit -q -m many")
+    monkeypatch.chdir(case)
+    g, count, git = after_guard.Guard(str(case), str(case / ".git/growthnow-after")), [], after_guard.Guard.git
+    monkeypatch.setattr(after_guard.Guard, "git", lambda self, *a, **k: count.append(a) or git(self, *a, **k))
+    g.load()
+    assert [b["path"] for b in g.look()] == [CI] and len(count) < 50, len(count)
+
+
 def test_6000_ファイルの中の_1_つの変更も見つかる(big):
     talk = Talk(big, "implementer")
     talk.bash("ls")

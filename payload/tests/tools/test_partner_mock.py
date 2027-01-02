@@ -268,7 +268,7 @@ def test_呼ぶ_API_の_IF_で原本に無い値だけを仮と出す_全部の�
         itf = {"id": "IF-09", "name": "x", "direction": "送る", "method": "API（HTTPS" + ("・POST" if verb else "") + ("・JSON" if js else "") + "）",
                "note": "1 回の上限 500 件" if limit else NOISE, "retry": {"times": 2} if times else {"interval": "1 分"},
                "fields": [{"name": "A", "type": "int"}] if fields else []} | ({"path": "/a"} if path else {})
-        want = {"エラーの番号", "時間切れの長さ"} | {k for k, v in {"パス": path, "メソッド": verb, "本文の形": js, "再送の回数": times,
+        want = {"エラーの番号", "時間切れの長さ", "応答の項目"} | {k for k, v in {"パス": path, "メソッド": verb, "本文の形": js, "再送の回数": times,
                                                          "件数の上限": limit, "項目": fields}.items() if not v}
         assert assumed(itf) == want, itf
 
@@ -410,3 +410,362 @@ def test_手引きの_docker_compose_の置き場は_道具の置き場と同じ
 
 def test_像の版は道具の中でなく表に持つ():
     assert "@sha256:" not in pathlib.Path(PM.__file__).read_text(encoding="utf-8")
+
+
+# ── 作った模擬は、原本から作り直した物と同じか（手で期待に合わせて書き換えた模擬を通さない） ──
+def mocked(tmp_path, *more):
+    root = make(tmp_path, **{f"{D}/03-interfaces/interfaces.yaml": ifs(*(more or (FILE_RECV, API_SEND)))})
+    assert PM.main(["--root", str(root), "write"]) == 0
+    return root
+
+
+def drift(root):
+    """案件の検査（spec_check。CI と、担当が終わるときの検査が回す）が出す、模擬の食い違いのエラー。"""
+    import spec_check
+    rep = spec_check.run(root, None, False)
+    return [i["msg"] for i in rep.items if i["level"] == "error" and "模擬" in i["msg"] and "作り直" in i["msg"]]
+
+
+def test_作ったままの模擬は検査を通り_模擬を作っていない案件には何も言わない(tmp_path):
+    (tmp_path / "a").mkdir()
+    assert drift(make(tmp_path / "a")) == []
+    (tmp_path / "b").mkdir()
+    root = mocked(tmp_path / "b")
+    assert drift(root) == [] and PM.main(["--root", str(root), "check"]) == 0
+
+
+@pytest.mark.parametrize("rel", ["IF-03/normal.csv", "IF-03/many.csv", "wiremock/mappings/IF-04-normal.json", "toxiproxy.json", "README.md", ".made",
+                                 ".gitignore", ".gitattributes", "compose"])
+def test_手で書き換えた模擬はエラー(tmp_path, rel):
+    root = mocked(tmp_path)
+    f = root / PM.COMPOSE if rel == "compose" else root / PM.OUT / rel
+    f.write_bytes(f.read_bytes().replace(b"\n", b"\nX", 1) if f.read_bytes().count(b"\n") > 1 else f.read_bytes() + b"X\n")
+    got = drift(root)
+    assert len(got) == 1 and f.name in got[0], got
+    assert PM.main(["--root", str(root), "check"]) == 1
+
+
+def test_模擬の一覧に手の物を足しても消しても通さない(tmp_path):
+    """一覧に載った物は指紋から外れるので、一覧そのものも原本と照らす。"""
+    root = mocked(tmp_path)
+    made = root / PM.OUT / ".made"
+    keep = made.read_text(encoding="utf-8")
+    made.write_text(keep + "IF-03/hand.csv\n", encoding="utf-8")
+    assert drift(root)
+    made.write_text(keep.replace("IF-03/normal.csv\n", ""), encoding="utf-8")
+    assert drift(root)
+    made.unlink()
+    assert drift(root)
+
+
+def test_アプリが取り込んで消した見本は通し_対応や口の設定が無ければエラー(tmp_path):
+    root = mocked(tmp_path)
+    (root / PM.OUT / "IF-03/normal.csv").unlink()
+    assert drift(root) == []
+    (root / PM.OUT / "wiremock/mappings/IF-04-normal.json").unlink()
+    assert drift(root)
+
+
+def test_原本を変えたら_作り直すまでエラー(tmp_path):
+    root = mocked(tmp_path)
+    f = root / D / "03-interfaces/interfaces.yaml"
+    f.write_text(yaml.safe_dump(ifs(dict(FILE_RECV, format="Shift_JIS の CSV。見出しの行なし"), API_SEND), allow_unicode=True), encoding="utf-8")
+    assert drift(root)
+    assert PM.main(["--root", str(root), "write"]) == 0
+    assert drift(root) == []
+
+
+def test_送る_IF_の置き場にアプリが置いた物は_Git_にも確定にも入れない(tmp_path):
+    import test_lock
+    root = mocked(tmp_path)
+    subprocess.run(["git", "init", "-q", str(root)], check=True)
+    for rel in ("IF-01/out_20270102.csv", "IF-03/hand.csv"):
+        (root / PM.OUT / rel).write_text("x\n", encoding="utf-8")
+    got = [f for f in test_lock.lock_files(root) if f.startswith(PM.OUT)]
+    assert got == [f"{PM.OUT}/IF-03/hand.csv"]     # 人が足した見本は指紋に残す
+
+
+# ── compose はほかの案件とぶつからない ──
+def compose_of(tmp_path, project, name="c"):
+    d = tmp_path / name
+    PM.write(d, ifs(FILE_RECV, API_SEND)["items"], project=project)
+    return yaml.safe_load((d / "compose.yaml").read_text(encoding="utf-8"))
+
+
+def test_compose_の組の名前は案件ごとに違い_口は案件で変えられ_127_0_0_1_は変えられない(tmp_path):
+    rows = [{"name": "販売管理", "repo": "a/sales"}, {"name": "在庫管理", "repo": "a/stock"}, {"name": "販売管理"}, {"name": "在庫管理"}, {"name": "販売管理", "repo": "b/sales"}]
+    names = [compose_of(tmp_path, x, f"c{i}")["name"] for i, x in enumerate(rows)]
+    assert len(set(names)) == len(rows) and all(re.fullmatch(r"[a-z0-9][a-z0-9_-]*", n) for n in names), names
+    assert compose_of(tmp_path, rows[0], "again")["name"] == names[0]
+    ports = [x for s in compose_of(tmp_path, rows[0], "p")["services"].values() for x in s["ports"]]
+    got = [re.fullmatch(r"127\.0\.0\.1:\$\{(MOCK_PORT_\w+):-(\d+)\}:\d+", x) for x in ports]
+    assert ports and all(got), ports
+    assert len({m.group(1) for m in got}) == len({m.group(2) for m in got}) == len(ports)
+    readme = (tmp_path / "p/README.md").read_text(encoding="utf-8")
+    assert all(m.group(1) in readme for m in got)
+
+
+def test_外部_IF_を削除にしても_後ろの口の番号は変わらない():
+    rows = [DECIDED, dict(DECIDED, id="IF-07"), dict(DECIDED, id="IF-08")]
+    before = {p["id"]: p["port"] for p in PM.plan(rows)}
+    after = {p["id"]: p["port"] for p in PM.plan([rows[0], dict(rows[1], status="削除"), rows[2]])}
+    assert after == {k: v for k, v in before.items() if k != "IF-07"}
+
+
+# ── API のパスは、WireMock の対応の書き方に合わせる ──
+def request_of(tmp_path, path, **more):
+    PM.write(tmp_path, [dict(API_SEND, path=path, **more)])
+    return json.loads((tmp_path / "wiremock/mappings/IF-04-normal.json").read_text(encoding="utf-8"))["request"]
+
+
+@pytest.mark.parametrize("path, want", [
+    ("/orders", {"urlPath": "/orders"}),
+    ("/v1/orders:cancel", {"urlPath": "/v1/orders:cancel"}),
+    ("/orders/{id}", {"urlPathTemplate": "/orders/{id}"}),
+    ("/orders/{order-id}/lines/{注文番号}", {"urlPathTemplate": "/orders/{order-id}/lines/{注文番号}"}),
+    ("/orders/{id}.json", {"urlPathTemplate": "/orders/{id}.json"}),
+    ("/x?kind=1", {"urlPath": "/x", "queryParameters": {"kind": {"equalTo": "1"}}}),
+    ("/x/{id}?kind=1&day={day}", {"urlPathTemplate": "/x/{id}", "queryParameters": {"kind": {"equalTo": "1"}, "day": {"matches": ".+"}}}),
+    ("https://api.example.com/v1/x", {"urlPath": "/v1/x"}),
+    ("GET /a", {"urlPath": "/a", "method": "GET"}),
+])
+def test_読めるパスは_WireMock_の対応に直す(tmp_path, path, want):
+    got = request_of(tmp_path, path)
+    assert got == {"method": "ANY"} | want
+    assert "パス" not in assumed(dict(API_SEND, path=path))
+
+
+@pytest.mark.parametrize("path", ["/orders/:id", "/orders/<id>", "/orders/[id]", "/a*", "/a/**", "/a/{+rest}", "/a{?q}", "/a/{x*}", "/a/{b", "/a/b}", "/a/{}", "orders",
+                                  "/a と /b", "/a, /b", "/a（仮）", "未定", "/a#b", "/a//b", "/a?x", "/a?x=1&x=2", "/a?x=%20", "https://api.example.com", "/a b", "/a/../b"])
+def test_読めないパスは仮と出し_そのままの字を対応に入れない(tmp_path, path):
+    assert "パス" in assumed(dict(API_SEND, path=path))
+    assert request_of(tmp_path, path) == {"method": "ANY", "urlPath": "/IF-04"}
+
+
+def test_パスの前のメソッドが方式と食い違えば仮():
+    assert "メソッド" in assumed(dict(API_SEND, method="API（HTTPS・POST・JSON）", path="GET /a"))
+    assert "メソッド" not in assumed(dict(API_SEND, method="API（HTTPS・GET・JSON）", path="GET /a"))
+
+
+def test_同じ要求になる_API_が_2_本あれば_見分けられないと出す():
+    def two(a, b):
+        return [{x["item"] for x in p["assumed"]} for p in PM.plan([dict(API_SEND, path=a), dict(API_SEND, id="IF-05", path=b)])]
+    for a, b in (("/a", "/a"), ("/a/{id}", "/a/b"), ("/a/{x}", "/a/{y}")):
+        assert all("要求の見分け" in x for x in two(a, b)), (a, b)
+    for a, b in (("/a", "/b"), ("/a/{id}", "/a"), ("GET /a", "POST /a")):
+        assert not any("要求の見分け" in x for x in two(a, b)), (a, b)
+
+
+# ── 読んだ値と仮の値は、合わせて漏れも重なりも無い。原本の値を機械で変えて、黙って決める所が 0 であることを照らす（K182） ──
+FILE_ITEMS = {"模擬の種類", "向き", "受け渡しの手段", "文字コード", "ファイルの形", "見出しの行", "改行コード", "項目", "項目の型", "件数の上限"}
+API_ITEMS = {"模擬の種類", "向き", "呼ぶ側", "文字コード", "本文の形", "項目", "項目の型"}
+
+
+def values(itf):
+    """(読んだ値 {項目: 値}, 仮の項目の集まり)。同じ項目が両方に出たら失敗。"""
+    p = PM.plan([itf])[0]
+    got, kari = {x["item"]: x["value"] for x in p["read"]}, {x["item"] for x in p["assumed"]}
+    assert not set(got) & kari, (itf, set(got) & kari)
+    assert all(x["source"] for x in p["read"]), p["read"]
+    return got, kari
+
+
+def check(itf, item, truth, items):
+    """truth が None なら仮。値なら、その値を読んだか、仮と出したか。黙って違う値に決めていれば失敗。"""
+    got, kari = values(itf)
+    assert items <= set(got) | kari, (itf, items - set(got) - kari)
+    if truth is None:
+        assert item in kari, (itf, item, got.get(item))
+    else:
+        assert got.get(item) == truth, (itf, item, got.get(item), truth)
+
+
+# 項目 → [(原本の書き方, 読むべき値。1 つに決まらない・道具で作れない物は None)]
+WAYS = {
+    "文字コード": [("Shift_JIS", "shift_jis"), ("SJIS", "shift_jis"), ("Shift-JIS", "shift_jis"), ("Ｓｈｉｆｔ＿ＪＩＳ", "shift_jis"), ("CP932", "cp932"), ("EUC-JP", "euc_jp"),
+              ("UTF-8（BOM なし）", "utf-8"), ("UTF-8（BOM あり）", "utf-8-sig"), ("UTF-8 BOM つき", "utf-8-sig"), ("BOM 付きの UTF-8", "utf-8-sig"),
+              ("UTF-8", None), ("UTF-8 BOM", None), ("UTF-16", None), ("EBCDIC", None), ("EUC-KR", None), ("EUC", None), ("Shift_JIS-2004", None), ("Shift_JISX0213", None),
+              ("ISO-2022-JP", None), ("Shift_JIS か UTF-8", None), ("Shift_JIS または CP932", None), ("Shift_JIS 以外", None), ("Shift_JIS ではない", None),
+              ("Shift_JIS（BOM あり）", None), ("文字コードは相手に合わせる", None)],
+    "ファイルの形": [("CSV", "CSV"), ("TSV", "TSV"), ("CSV（区切りはタブ）", "CSV（区切りはタブ）"), ("タブ区切りの CSV", "CSV（区切りはタブ）"), ("カンマ区切りの CSV", "CSV"),
+               ("ＣＳＶ", "CSV"), ("CSV（区切りはセミコロン）", None), ("CSV（区切りは |）", None), ("パイプ区切りの CSV", None), ("CSV か TSV", None), ("CSV（月末だけ TSV）", None),
+               ("TSV（区切りはカンマ）", None), ("固定長", None), ("XML", None), ("CSV を ZIP で固めた物", None), ("CSV ではない", None), ("Excel", None)],
+    "見出しの行": [("見出しの行あり", "あり"), ("見出しの行なし", "なし"), ("ヘッダーあり", "あり"), ("ヘッダ行は無い", "なし"), ("見出し付き", "あり"), ("見出しの行は 2 行あり", None),
+              ("見出しの行は付けない", None), ("締め日だけ見出しの行あり", None), ("見出しの行ありとは限らない", None), ("見出しの行あり、見出しの行なし", None), ("見出しの行は相手に合わせる", None)],
+    "改行コード": [("改行は CRLF", "CRLF"), ("改行は CR+LF", "CRLF"), ("改行は CR/LF", "CRLF"), ("改行は CR LF", "CRLF"), ("改行は CR＋LF", "CRLF"), ("改行は LF", "LF"), ("改行コード: LF", "LF"),
+              ("改行は CR", "CR"), ("改行は CRLF か LF", None), ("改行は LF ではない", None), ("改行は LF 以外", None), ("改行なし", None), ("改行は Windows の形", None), ("CREDIT の区分", None)],
+    "件数の上限": [("1 回の上限 5 件", "5 件"), ("最大 1,000 件", "1,000 件"), ("1 ファイル 5 件まで", "5 件"), ("5 行以内", "5 件"), ("件数の上限は 5 件", "5 件"), ("上限 １０ 件", "10 件"),
+              ("1 日の上限 5 件", None), ("毎月の上限 5 件", None), ("1 万 500 件まで", None), ("上限 1 万件", None), ("上限 5〜10 件", None), ("約 5 件まで", None), ("許すエラーは 5 件まで", None),
+              ("上限 5 件、上限 9 件", None), ("上限 0 件", None), ("上限 2,000,000 件", None), ("1 日平均 60 件", None), ("上限は 5 MB", None)],
+}
+BASE = {"文字コード": "Shift_JIS", "ファイルの形": "CSV", "見出しの行": "見出しの行あり", "改行コード": "改行は CRLF", "件数の上限": "1 回の上限 500 件"}
+
+
+def file_if(parts, key="format"):
+    return {"id": "IF-03", "name": "在庫受信", "direction": "受ける", "method": "ファイル（SFTP）", "fields": FILE_RECV["fields"], key: "。".join(parts)}
+
+
+@pytest.mark.parametrize("item", list(WAYS))
+def test_ファイルの_IF_の書き方を機械で変えても_違う値を黙って決めない(item):
+    for way, truth in WAYS[item]:
+        for where in ("中", "頭", "備考", "未定の欄"):
+            rest = [v for k, v in BASE.items() if k != item]
+            itf = file_if([way, *rest] if where == "頭" else [*rest, way])
+            want = truth
+            if where == "備考":
+                itf = file_if(rest) | {"note": way}
+            if where == "未定の欄":
+                itf, want = file_if(["仮", *rest, way]), None
+            check(itf, item, want, FILE_ITEMS)
+
+
+def test_決まった形の文に_知らない語を_1_つ足すと_どこに足しても必ず仮が出る():
+    """読み手の知らない語を読み飛ばして「決まっている」と言わない。足す所は全部の字の間、足す語は打ち消し・条件・別の形。"""
+    itf = file_if(BASE.values())
+    assert values(itf)[1] == set()
+    text, seen = itf["format"], 0
+    for junk in ("ではない", "だけ", "月末", "以外", "予定", "ZIP", "囲みは二重引用符", "か"):
+        for i in range(len(text) + 1):
+            got = values(dict(itf, format=text[:i] + junk + text[i:]))[1]
+            assert got, (junk, text[:i] + junk + text[i:])
+            seen += 1
+    assert seen > 300
+
+
+def test_決まった形の文から_1_字落としても_違う値を黙って決めない():
+    itf = file_if(BASE.values())
+    base = values(itf)[0]
+    for i, ch in enumerate(itf["format"]):
+        if not ch.isdigit():      # 数の字を落とした物は、別の正しい数
+            got, _ = values(dict(itf, format=itf["format"][:i] + itf["format"][i + 1:]))
+            assert all(base[k] == v for k, v in got.items()), (i, ch, got)
+
+
+def test_読んだ値のとおりの_bytes_を作る_全部の組み合わせ(tmp_path):
+    codes = {"Shift_JIS": ("shift_jis", b""), "CP932": ("cp932", b""), "EUC-JP": ("euc_jp", b""), "UTF-8（BOM なし）": ("utf-8", b""), "UTF-8（BOM あり）": ("utf-8", b"\xef\xbb\xbf")}
+    forms = {"CSV": ("csv", ","), "TSV": ("tsv", "\t"), "CSV（区切りはタブ）": ("csv", "\t")}
+    eols = {"改行は CR+LF": "\r\n", "改行は LF": "\n", "改行は CR": "\r"}
+    for n, (code, form, eol, head) in enumerate(itertools.product(codes, forms, eols, (True, False))):
+        itf = file_if([code, form, eol, "見出しの行" + ("あり" if head else "なし"), "上限 3 件"]) | {"fields": [{"name": "品目", "type": "string(8)"}, {"name": "数", "type": "int"}]}
+        assert values(itf)[1] == set(), itf
+        PM.write(tmp_path / str(n), [itf])
+        (codec, bom), (ext, sep), end = codes[code], forms[form], eols[eol]
+        for name, rows in (("normal", 3), ("empty", 0), ("many", 4)):
+            lines = ([f"品目{sep}数"] if head else []) + [f"T{i:05d}{sep}{i}" for i in range(1, rows + 1)]
+            assert (tmp_path / str(n) / f"IF-03/{name}.{ext}").read_bytes() == bom + "".join(x + end for x in lines).encode(codec), (itf, name)
+
+
+@pytest.mark.parametrize("method, ok", [
+    ("ファイル（SFTP）", True), ("CSV のファイル（SFTP の口から取る）", True), ("CSV のファイル", False), ("ファイル（FTP）", False), ("ファイル（FTPS）", False), ("ファイル（SFTP か HULFT）", False),
+    ("共有フォルダに置くファイル", False), ("メールに付けるファイル", False), ("相手がこちらのサーバーに SFTP で置くファイル", False)])
+def test_ファイルの受け渡しの手段が_SFTP_と読めなければ仮(method, ok):
+    for way in ("受ける", "送る"):
+        got, kari = values(DECIDED | {"method": method, "direction": way})
+        assert ("受け渡しの手段" in got) is ok and ("受け渡しの手段" in kari) is not ok, method
+
+
+@pytest.mark.parametrize("way, text, mock, ok", [
+    ("送る", "", "wiremock", True), ("受ける", "", "caller", False),
+    ("受ける", "こちらから 15 分ごとに GET で取りに行く", "wiremock", True), ("受ける", "こちらから呼ぶ", "wiremock", True),
+    ("受ける", "相手から呼ばれる", "caller", True), ("受ける", "相手が POST で送る", "caller", True), ("受ける", "Webhook", "caller", True),
+    ("送る", "相手がこちらの口を呼んで取りに来る", "caller", False), ("受ける", "相手から GET で取る", "wiremock", False), ("受ける", "GET", "wiremock", False),
+    ("受ける", "こちらからは呼ばない", None, False), ("受ける", "こちらから呼ぶか相手から呼ばれる", None, False)])
+def test_API_をどちらが呼ぶかは_書いてあるとおりに読み_書いていなければ仮(way, text, mock, ok):
+    itf = {"id": "IF-09", "name": "x", "direction": way, "method": "API（REST・JSON）" + (f"。{text}" if text else ""), "fields": [{"name": "A", "type": "int"}]}
+    got, kari = values(itf)
+    assert ("呼ぶ側" in kari) is not ok, (got, kari)
+    assert mock is None or PM.plan([itf])[0]["mock"] == mock
+
+
+API_WAYS = {
+    "本文の形": [("JSON", "JSON"), ("XML", None), ("JSON か XML", None), ("JSON ではない", None), ("SOAP", None), ("CSV", None), ("フォーム", None), ("", None)],
+    "メソッド": [("GET", "GET"), ("GETで取る", "GET"), ("POST", "POST"), ("GET か POST", None), ("GET 以外", None), ("get", None), ("", None)],
+    "文字コード": [("UTF-8", "utf-8"), ("", "utf-8"), ("Shift_JIS", None), ("UTF-8（BOM あり）", None), ("UTF-8 か Shift_JIS", None)],
+}
+
+
+@pytest.mark.parametrize("item", list(API_WAYS))
+def test_呼ぶ_API_の書き方を機械で変えても_違う値を黙って決めない(item):
+    base = {"本文の形": "JSON", "メソッド": "GET", "文字コード": ""}
+    for way, truth in API_WAYS[item]:
+        rest = [v for k, v in base.items() if k != item and v]
+        for key in ("method", "format", "note"):
+            itf = {"id": "IF-09", "name": "x", "direction": "送る", "method": "API（HTTPS）", "path": "/a", "fields": [{"name": "A", "type": "int"}]}
+            itf["method"] += "。" + "。".join(rest)
+            itf[key] = "。".join(x for x in (itf.get(key), way) if x)
+            check(itf, item, truth, API_ITEMS | {"パス", "メソッド", "エラーの番号", "時間切れの長さ", "応答の項目"})
+
+
+@pytest.mark.parametrize("field, ok", [
+    ({"type": "string(5)"}, True), ({"type": "int"}, True), ({"type": "int(3)"}, True), ({"type": "decimal(5,2)"}, True), ({"type": "enum(登録,確定)"}, True),
+    ({"type": "string"}, False), ({"type": "string(0)"}, False), ({"type": "string(最大 10)"}, False), ({"type": "decimal"}, False), ({"type": "enum(登録・確定)"}, False),
+    ({"type": "enum(1:登録,2:確定)"}, False), ({"type": "enum(登録,確定など)"}, False), ({"type": "varchar2(5)"}, False), ({"type": "整数(5)"}, False), ({}, False),
+    ({"type": "string(5)", "format": "0 埋め"}, False), ({"type": "string(5)", "convert": "相手のコードへ置き換える", "to": "受注.番号", "required": True}, True)])
+def test_項目の型は_桁と値の並びが決まる書き方だけを読む(field, ok):
+    got, kari = values(DECIDED | {"fields": [{"name": "A"} | field]})
+    assert ("項目の型" in got) is ok and ("項目の型" in kari) is not ok
+
+
+def test_同じ名前の項目が_2_つあれば仮():
+    assert "項目" in assumed(DECIDED | {"fields": [{"name": "A", "type": "int"}, {"name": "A", "type": "int"}]})
+
+
+@pytest.mark.parametrize("times, want", [(3, 3), ("3", 3), ("3 回", 3), ("３回", 3), ("3 回まで", None), ("2〜3", None), (0, None), (1000, None), ("無制限", None)])
+def test_再送の回数は_1_つの数だけを読む(times, want):
+    got, kari = values(dict(API_SEND, retry={"times": times, "interval": "1 分"}))
+    assert got.get("再送の回数") == (f"{want} 回失敗した後に通る" if want else None) and ("再送の回数" in kari) is (want is None)
+
+
+def test_読んだ値を_元の文と並べて_plan_と_README_に出す(tmp_path, capsys):
+    root = mocked(tmp_path, dict(DECIDED, note="1 行目は合計の行"))
+    readme = (root / PM.OUT / "README.md").read_text(encoding="utf-8")
+    capsys.readouterr()
+    assert PM.main(["--root", str(root), "plan"]) == 0
+    out = capsys.readouterr().out
+    for text in (readme, out):
+        assert "改行は CRLF" in text and "1 行目は合計の行" in text
+    assert re.search(r"\| IF-03 \| 改行コード \| CRLF \| 改行は CRLF \|", readme)
+
+
+# ── 見本の中身 ──
+def test_外字の見本は文字の項目にだけ入れ_桁に収める(tmp_path):
+    f = [{"name": "氏名", "type": "string(2)"}, {"name": "数", "type": "int"}]
+    PM.write(tmp_path, [dict(API_SEND, fields=f), dict(API_SEND, id="IF-08", direction="受ける", fields=f)])
+    for got in (json.loads((tmp_path / "wiremock/mappings/IF-04-charset.json").read_text(encoding="utf-8"))["response"]["jsonBody"],
+                json.loads((tmp_path / "IF-08/request-charset.json").read_text(encoding="utf-8"))):
+        assert got == {"氏名": "髙﨑", "数": "1"}
+
+
+def test_上限が大きすぎる_IF_の見本は_大きさを抑えて仮と出す(tmp_path):
+    itf = file_if([*list(BASE.values())[:4], "上限 2,000,000 件"])
+    assert "件数の上限" in assumed(itf)
+    PM.write(tmp_path, [itf])
+    assert len((tmp_path / "IF-03/many.csv").read_bytes().splitlines()) - 1 == PM.MANY_MAX
+
+
+def test_再送の回を戻す命令を_README_と手引きに書く(tmp_path):
+    PM.write(tmp_path, [API_SEND])
+    guide = pathlib.Path(__file__).resolve().parents[2] / ".claude/skills/design-docs/references/schemas.md"
+    for f in (tmp_path / "README.md", guide):
+        assert "/__admin/scenarios/reset" in f.read_text(encoding="utf-8"), f
+
+
+def test_ID_が置き場の外を指す外部_IF_は書かない(tmp_path):
+    with pytest.raises(SystemExit):
+        PM.write(tmp_path / "m", [dict(DECIDED, id="../x")])
+    assert not (tmp_path / "x").exists()
+
+
+# ── 環境の行が 2 つある外部 IF は、どちらが正か決まるまで済みにしない ──
+@pytest.mark.parametrize("envs", [("模擬", "相手の検証環境"), ("相手の検証環境", "模擬"), ("相手の検証環境", "相手の検証環境"), ("相手の検証環境", "本番の相手")])
+def test_同じ_IF_の環境の行が_2_つあればエラーにし_済みに数えない(tmp_path, envs):
+    xts = copy.deepcopy(XTS)
+    row = next(x for x in xts["partners"] if x["interface"] == "IF-01")
+    xts["partners"] = [x for x in xts["partners"] if x is not row] + [row | {"environment": e} for e in envs]
+    for ran_on in (False, True):
+        xts["items"][0]["patterns"][0]["ran"] = ran("本物") if ran_on else []
+        (tmp_path / str(ran_on)).mkdir()
+        root = make(tmp_path / str(ran_on), **{f"{D}/06-tests/external-tests.yaml": xts})
+        got = [m for m in found(root, "LV2", level="error") if "IF-01" in m and "2 行" in m]
+        assert got, ran_on
+        assert not LC.run_states(repo(root))["済み"]

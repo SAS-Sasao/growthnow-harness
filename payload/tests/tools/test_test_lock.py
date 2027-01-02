@@ -849,9 +849,38 @@ def test_書いてよい場所の表と_試験の置き場所の決まりがそ�
 
 def test_外部結合のテストは確定で指紋を取るが_契約のテストの範囲には入れない(tmp_path):
     """tests/external は相手が無いと飛ぶので、契約のテスト（U4 が結果を数える）に入れると飛ばしを数えてしまう。
-    確定の後に書き換えられないよう、指紋（lock_files）には入れる。"""
-    for rel in ("tests/unit/a/test_a.py", "tests/external/a/test_a_partner.py", "tests/external/mocks/IF-01/normal.csv"):
+    確定の後に書き換えられないよう、指紋（lock_files）には入れる。道具が作った模擬（.made の一覧に載る物）だけは外し、人が足した見本は残す。"""
+    made = put(tmp_path, "tests/external/mocks/.made", "IF-01/normal.csv\nIF-01/test_x.py\nIF-01/conftest.py\n../a/expected.json\n")
+    for rel in ("tests/unit/a/test_a.py", "tests/external/a/test_a_partner.py", "tests/external/a/expected.json", "tests/external/mocks/IF-01/normal.csv",
+                "tests/external/mocks/IF-01/hand.csv", "tests/external/mocks/IF-01/test_x.py", "tests/external/mocks/IF-01/conftest.py"):
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         (tmp_path / rel).write_text("x\n", encoding="utf-8")
     assert not any(f.startswith("tests/external/") for f in test_lock.contract_files(tmp_path))
-    assert {"tests/external/a/test_a_partner.py", "tests/external/mocks/IF-01/normal.csv"} <= set(test_lock.lock_files(tmp_path))
+    got = set(test_lock.lock_files(tmp_path))
+    assert "tests/external/mocks/IF-01/normal.csv" not in got
+    assert {"tests/external/a/test_a_partner.py", "tests/external/a/expected.json", "tests/external/mocks/IF-01/hand.csv",
+            "tests/external/mocks/IF-01/test_x.py", "tests/external/mocks/IF-01/conftest.py"} <= got      # 一覧に書き足しても、試験と置き場の外は外れない
+    made.unlink()
+    assert "tests/external/mocks/IF-01/normal.csv" in test_lock.lock_files(tmp_path)
+
+
+IF_RECV = {"id": "IF-03", "name": "在庫受信", "direction": "受ける", "method": "ファイル（SFTP）", "format": "CSV。Shift_JIS", "fields": [{"name": "A", "type": "int"}]}
+
+
+def mock_write(root, **change):
+    put(root, "docs/02-design/03-interfaces/interfaces.yaml", json.dumps({"items": [IF_RECV | change]}, ensure_ascii=False))
+    p = subprocess.run([sys.executable, str(ROOT / "tools/partner_mock.py"), "--root", str(root), "write"], capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout + p.stderr
+
+
+def test_確定の後に_仮の値を決めて模擬を作り直しても_アプリが見本を取り込んで消しても_確定の検査は通る(tmp_path):
+    root = project(tmp_path, {"tests/unit/test_a.py": FAIL, "tests/external/a/test_a_partner.py": FAIL})
+    mock_write(root)
+    lock(root, "order")
+    mock_write(root, format="CSV。Shift_JIS。見出しの行なし。改行は LF。1 回の上限 20 件")
+    assert tool(root, "check", "--require-all").returncode == 0, tool(root, "check", "--require-all").stdout
+    (root / "tests/external/mocks/IF-03/normal.csv").unlink()
+    assert tool(root, "check", "--require-all").returncode == 0
+    lock(root, "ship")                                              # 次の feature の確定もできる
+    put(root, "tests/external/a/test_a_partner.py", PASSING)        # 試験そのものは、今までどおり変えられない
+    assert tool(root, "check").returncode != 0

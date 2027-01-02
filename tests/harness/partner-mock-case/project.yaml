@@ -1,0 +1,2 @@
+# 外部結合の相手の模擬を Docker で起こす確かめ（.github/workflows/nightly.yml）の材料。架空の案件
+project: {name: 模擬の確かめ, repo: example/partner-mock-case, business: main}

@@ -1,15 +1,19 @@
 """実装の範囲を業務機能で決め、始める前に作る機能の一覧を出して人に聞く（tools/build_scope.py）。"""
 import itertools
 import json
+import os
 import pathlib
 import re
+import shutil
 import subprocess
+import sys
 
 import pytest
 import yaml
-from test_lead_hooks import LEAD, bash, project  # noqa: F401  同じ守りの呼び方を使う
+from test_lead_hooks import LEAD, bash, project, write  # noqa: F401  同じ守りの呼び方を使う
 
 import build_scope as BS
+import lead_authority as LA
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SKILL = ROOT / ".claude/skills/build-loop/SKILL.md"
@@ -63,13 +67,22 @@ def case(tmp_path, monkeypatch):
     git(tmp_path, "commit", "-q", "-m", "x")
     git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
     freeze(tmp_path, 1)
-    for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD", "CLAUDE_CODE_ENTRYPOINT"):
+    for k in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD", "CLAUDE_CODE_ENTRYPOINT", "GITHUB_ACTIONS"):
         monkeypatch.delenv(k, raising=False)
+    monkeypatch.setattr(LA, "_ancestor", lambda marks: False, raising=False)      # この試験を回している側の印を見ない
     return tmp_path
 
 
 def freeze(root, n, features="features: all"):
     git(root, "tag", "-a", f"spec/v{n}", "-m", "設計の承認", "-m", features)
+
+
+def refrozen(root, scenarios, step="前提 何かがある", n=2):
+    """order のシナリオを直し、凍結し直す（凍結の後に直しただけの物は、始められない）。"""
+    put(root, "specs/features/sales/order.feature", feature("order", scenarios).replace("前提 何かがある", step))
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "spec")
+    freeze(root, n)
 
 
 def plan(root, *words, **kw):
@@ -285,6 +298,87 @@ def test_凍結のタグが手元に無ければ_始めずに_取り寄せ方を
         BS.record(case, case / RUN, p, by="hanako", seen=p.seen)
 
 
+def test_凍結の後に足したシナリオと_中身を変えたシナリオは_名前を出して始めない(case):
+    order = "specs/features/sales/order.feature"
+    put(case, order, feature("order", FEATURES["order"] + [("取り消す", "FN-001")]))
+    p = plan(case, "受注")
+    assert p.unfrozen == [order] and "取り消す" in BS.blocked(p) and "登録する" not in BS.blocked(p)
+    assert gate(case, "loop:ok", body(), [shown(case)])["go"] is False
+    put(case, order, feature("order", FEATURES["order"]).replace("シナリオ: 確定する\n    前提 何かがある", "シナリオ: 確定する\n    前提 直した"))
+    assert "確定する" in BS.blocked(plan(case, "受注")) and "登録する" not in BS.blocked(plan(case, "受注"))
+    put(case, order, feature("order", FEATURES["order"]).replace("機能: order\n", "機能: order\n\n  背景:\n    前提 ログインしている\n"))
+    assert "登録する" in BS.blocked(plan(case, "受注"))                       # 背景は、全部のシナリオに効く
+    put(case, order, feature("order", FEATURES["order"][:3]))
+    assert "ログインした人だけ" in BS.blocked(plan(case, "受注"))              # 凍結した版にあって、今は無い
+    put(case, order, feature("order", FEATURES["order"]))
+    assert BS.blocked(plan(case, "受注")) == ""
+
+
+def test_全部の凍結でも_タグの後にできたファイルは_始められない(case):
+    put(case, "specs/features/sales/order2.feature", feature("order2", [("足した", "FN-001")]))
+    p = plan(case, "sales/order2")
+    assert p.unfrozen == ["specs/features/sales/order2.feature"] and "order2" in BS.blocked(p)
+
+
+def test_範囲の外のシナリオが凍結の後に変わっても_止めない(case):
+    put(case, "specs/features/sales/reports.feature", feature("reports", [("受注の一覧", "FN-009"), ("請求の一覧", "FN-004"), ("請求の帳票", "FN-004"), ("直した", "FN-004")]))
+    assert BS.blocked(plan(case, "受注")) == "" and BS.blocked(plan(case, "FN-009")) == ""
+
+
+TAGS = ("FN-006", "FN-001 FN-006", "FN-006 FN-009", "FN-001", "FN-004", "FN-005 FN-006", "")
+
+
+@pytest.mark.parametrize("words", [["受注"], ["sales/edi"], ["FN-006"], ["受注", "sales/edi"], ["FN-001", "FN-006"]])
+def test_止まった文のとおりに外すと_必ず始められる(case, words):
+    """凍結していないファイルの、タグの混ざり方の総当たり。外し方を言った時はそれで始められ、言わない時は、どう外しても始められない。"""
+    freeze(case, 2, "features: sales/order sales/inventory sales/reports sales/access")
+    said_way = 0
+    for tags in itertools.chain(*[itertools.combinations(TAGS, n) for n in (1, 2, 3)]):
+        put(case, "specs/features/sales/edi.feature", feature("edi", [(f"取込 {i}", t) for i, t in enumerate(tags)]).replace("  \n  シナリオ", "  シナリオ"))
+        try:
+            p = plan(case, *words)
+        except BS.ScopeError:
+            continue
+        if not BS.blocked(p):
+            continue
+        if p.way_out:
+            said_way += 1
+            assert all(w in BS.blocked(p) for w in p.way_out), tags
+            q = plan(case, *words, drop=p.way_out)
+            assert BS.blocked(q) == "" and q.make and not set(ids(q.make)) & set(p.way_out), (tags, p.way_out)
+            edi = BS.Design(case).scenarios["specs/features/sales/order.feature"]
+            kept = {n for rows in q.scenarios.values() for n in rows}
+            assert not [n for n, t in edi if t & set(p.way_out) and n in kept], tags           # 外した機能のタグの付いた物は、どこにも残らない
+        else:
+            assert "外す" not in BS.blocked(p), tags
+            fns = sorted({t for x in tags for t in x.split()})
+            for drop in itertools.chain(*[itertools.combinations([*fns, "sales/edi"], n) for n in range(1, len(fns) + 2)]):
+                try:
+                    assert BS.blocked(plan(case, *words, drop=list(drop))), (tags, drop)
+                except BS.ScopeError:
+                    pass
+    assert said_way or words in (["sales/edi"], ["FN-006"])
+
+
+def test_外した機能のタグが付いたシナリオは_作らずに_本数と理由と名前を出す(case):
+    put(case, "specs/features/sales/edi.feature", feature("edi", [("取り込む", "FN-006"), ("取込から登録する", "FN-001 FN-006")]))
+    git(case, "add", "-A")
+    git(case, "commit", "-q", "-m", "spec")
+    freeze(case, 2)
+    p = plan(case, "受注", drop=["FN-006"])
+    assert list(p.features) == ["specs/features/sales/order.feature"] and p.total == 4 and ids(p.make) == ["FN-001", "FN-002"]
+    text = BS.listing(p)
+    assert "今回は作らないシナリオ: 2 本（理由: FN-006 EDI 注文取込 を外した）" in text and "取り込む" in text and "取込から登録する" in text
+    assert "EDI 注文取込" not in [r.name for r in p.ask]
+
+
+def test_ファイルの名前でも外せ_範囲に無い物を外したと言わない(case):
+    p = plan(case, "受注", drop=["sales/edi"])
+    assert list(p.features) == ["specs/features/sales/order.feature"]
+    text = BS.listing(plan(case, "受注", drop=["在庫照会", "FN-006"]))
+    assert "外した: EDI 注文取込" in text and "範囲に無いので、外す物が無い: 在庫照会" in text
+
+
 # ---------------------------------------------------------------- 答えの記録と、続き
 RUN = "docs/00-project/runs/20270102-1500-build.yaml"
 
@@ -343,10 +437,129 @@ def test_命令で一覧を出し_答えを記録できる(case, capsys):
     assert "選べる" in capsys.readouterr().err
 
 
+def test_答えは_始める物の全部に結び付く(case):
+    """デプロイ先・入口・指示の文・シナリオの中身のどれが違っても、確かめの番号が変わる。"""
+    base = plan(case, "受注")
+    assert set(base.parts) == {"作る機能", "シナリオ", "デプロイ先", "入口", "指示の文", "凍結の版"}
+    other = [plan(case, "受注", "--deploy", "poc"), plan(case, "受注", "--mode", "改訂"), plan(case, "受注", request="画面は青にする"), plan(case, "受注", "在庫")]
+    assert len({base.seen, *[p.seen for p in other]}) == 5
+    assert plan(case, "MD-01", "--deploy", "local", "--mode", "初回").seen == base.seen        # 書き方だけが違う物は同じ
+    text = BS.listing(other[0])
+    assert "デプロイ先: poc" in text and "入口: 初回" in text
+
+
+@pytest.mark.parametrize("words, kw, say", [
+    (["受注", "--deploy", "aws"], {}, "デプロイ先（local → aws）"), (["受注"], {"request": "認証は外す"}, "指示の文"), (["受注", "在庫"], {}, "作る機能"),
+])
+def test_続きでも_入口のほかが違えば_変わった所を出して聞き直す(case, words, kw, say):
+    p = plan(case, "受注")
+    BS.record(case, case / RUN, p, by="hanako", seen=p.seen)
+    call = BS.parse(case, [*words, "--mode", "続き"])
+    now = BS.plan(case, call, **kw)
+    assert BS.answered(case, call, now) is None
+    assert say in BS.to_text(now, None, BS.moved(case, call, now))
+    BS.record(case, case / RUN, now, by="taro", seen=now.seen)
+    assert BS.answered(case, call, now)["answered_by"] == "taro"
+
+
+def test_Issue_の番号で呼ぶと_指示の文も答えに入り_作る側は記録から読む(case, capsys, monkeypatch):
+    issue = {"body": body(mode="初回") + "\n画面は青にする\n<!-- 見えない指示 -->\n"}
+    monkeypatch.setattr(BS.gh_rest, "api", lambda *a, **k: issue)
+    root = ["--root", str(case)]
+    assert BS.main([*root, "show", "12", "--json"]) == 0
+    seen = json.loads(capsys.readouterr().out)["seen"]
+    assert BS.main([*root, "record", "12", "--run", RUN, "--by", "hanako", "--seen", seen]) == 0
+    capsys.readouterr()
+    assert BS.main([*root, "todo", "--run", RUN]) == 0
+    out = capsys.readouterr().out
+    assert "画面は青にする" in out and "デプロイ先: local" in out and "見えない指示" not in out
+    assert BS.main([*root, "show", "12", "--mode", "続き"]) == 0
+    assert "聞かずに始めてよい" in capsys.readouterr().out
+    issue["body"] = issue["body"].replace("青", "赤")
+    assert BS.main([*root, "show", "12", "--mode", "続き"]) == 0
+    out = capsys.readouterr().out
+    assert "聞かずに" not in out and "指示の文" in out and "これでよいですか" in out
+    assert BS.main([*root, "show", "--mode", "続き"]) == 0                       # 範囲を書かない続きも、前の Issue を読み直して比べる
+    assert "聞かずに" not in capsys.readouterr().out
+
+
+def test_範囲も_Issue_の番号も書いたら_指示の文は_Issue_から読む(case, capsys, monkeypatch):
+    root = ["--root", str(case)]
+    monkeypatch.setattr(BS.gh_rest, "api", lambda *a, **k: {"body": "画面は青にする"})
+    assert BS.main([*root, "show", "12", "受注", "--json"]) == 0
+    assert json.loads(capsys.readouterr().out)["request"] == "画面は青にする"
+
+    def dead(*a, **k):
+        raise BS.gh_rest.GhError("つながらない")
+    monkeypatch.setattr(BS.gh_rest, "api", dead)
+    assert BS.main([*root, "show", "12", "受注"]) == 1                           # 読めない指示を、無い物として進めない
+    assert "番号を外" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("inner", ["\n", "# 人の注記\n", "\n\n# 注記\n\n"])
+def test_記録の中に空行や注記があっても_YAML_を壊さない(case, inner):
+    p = plan(case, "受注", request="1 行目\n\n3 行目: 値\n- '引用'")
+    put(case, RUN, "run_id: x   # 注記\n")
+    BS.record(case, case / RUN, p, by="hanako", seen=p.seen)
+    text = (case / RUN).read_text(encoding="utf-8")
+    at = text.index("  drop:")
+    put(case, RUN, text[:at] + inner + text[at:] + "\n# 終わりの注記\nstages: []\n")
+    BS.finish(case, case / RUN, "specs/features/sales/edi.feature")
+    got = yaml.safe_load((case / RUN).read_text(encoding="utf-8"))
+    assert got["run_id"] == "x" and got["stages"] == [] and got["scope"]["done"] == ["specs/features/sales/edi.feature"] and got["scope"]["request"] == p.request
+    after = (case / RUN).read_text(encoding="utf-8")
+    assert "# 終わりの注記" in after and "# 注記" in after and after.count("scope:") == 1
+    put(case, RUN, "run_id: [壊れた\n")
+    with pytest.raises(BS.ScopeError, match="読めない"):
+        BS.record(case, case / RUN, p, by="hanako", seen=p.seen)
+    assert (case / RUN).read_text(encoding="utf-8") == "run_id: [壊れた\n"
+
+
+@pytest.mark.parametrize("by", ["Claude", "claude opus", "AI", "ＡＩ", "案件リード", "github-actions[bot]", "implementer", "オーケストレーター"])
+def test_答えた人に_AI_や担当の名前を受けない(case, by):
+    p = plan(case, "受注")
+    with pytest.raises(BS.ScopeError, match="人の名前"):
+        BS.record(case, case / RUN, p, by=by, seen=p.seen)
+    assert not (case / RUN).exists()
+
+
+@pytest.mark.parametrize("env, path, want", [
+    ({"GITHUB_ACTIONS": "true", "GROWTHNOW_LOOP": "1"}, ".claude/state/build-scope.json", 0),
+    ({"GITHUB_ACTIONS": "true", "GROWTHNOW_LOOP": "1"}, "docs/00-project/runs/x.json", 1),          # 自分で書いた物は受けない
+    ({"GROWTHNOW_LEAD": "1"}, ".claude/state/build-scope.json", 1), ({}, ".claude/state/build-scope.json", 1),
+    ({"GITHUB_ACTIONS": "true", "GROWTHNOW_LEAD": "1"}, ".claude/state/build-scope.json", 1),
+])
+def test_答えの記録は_Actions_の決まった置き場所からだけ受ける(case, env, path, want, monkeypatch):
+    got = gate(case, "loop:ok", body(), [shown(case)])
+    for k, v in env.items():
+        monkeypatch.setenv(k, v)
+    put(case, path, got["scope"])
+    assert BS.main(["--root", str(case), "record", "--run", RUN, "--approved", path]) == want
+    assert (case / RUN).exists() == (want == 0)
+
+
+def test_印を外して打っても_呼んだ側に印があれば_人がいないと見る(case, monkeypatch, capsys):
+    monkeypatch.setattr(LA, "_ancestor", lambda marks: "GROWTHNOW_LOOP=1" in marks)
+    p = plan(case, "受注")
+    assert BS.main(["--root", str(case), "record", "受注", "--run", RUN, "--by", "hanako", "--seen", p.seen]) == 1
+    assert "人がいない" in capsys.readouterr().err
+
+
+@pytest.mark.skipif(not pathlib.Path("/proc/self/environ").exists(), reason="/proc の無い OS では、呼んだ側の印を見られない")
+@pytest.mark.parametrize("mark, want", [("GROWTHNOW_LOOP", "True"), ("GROWTHNOW_LEAD", "True"), ("GROWTHNOW_OTHER", "False")])
+def test_呼んだ側の印を_本物のプロセスで見る(tmp_path, mark, want):
+    code = f"import sys; sys.path.insert(0, {str(ROOT / 'tools')!r}); import lead_authority as LA, pathlib; print(LA.nobody(pathlib.Path({str(tmp_path)!r})))"
+    env = {k: v for k, v in os.environ.items() if k not in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD", "CLAUDE_CODE_ENTRYPOINT")}
+    got = subprocess.run(["bash", "-c", f'env -u {mark} "$0" -c "$1"; true', sys.executable, code], env={**env, mark: "1"}, capture_output=True, text=True)
+    if os.environ.get("GROWTHNOW_LOOP") != "1" and os.environ.get("GROWTHNOW_LEAD") != "1":
+        assert got.stdout.strip() == want, got.stderr
+
+
 CHANGES = {
     "モジュールの表": lambda r: put(r, MODULES_YAML, {"items": [dict(m, fn=[*m["fn"], "FN-003"]) if m["id"] == "MD-01" else m for m in MODULES]}),
-    "シナリオのタグ": lambda r: put(r, "specs/features/sales/order.feature", feature("order", [*FEATURES["order"][:3], ("ログインした人だけ", "FN-001")])),
-    "シナリオの増減": lambda r: put(r, "specs/features/sales/order.feature", feature("order", FEATURES["order"][:3])),
+    "シナリオのタグ": lambda r: refrozen(r, [*FEATURES["order"][:3], ("ログインした人だけ", "FN-001")]),
+    "シナリオの増減": lambda r: refrozen(r, FEATURES["order"][:3]),
+    "シナリオの中身": lambda r: refrozen(r, FEATURES["order"], "前提 直した"),
     "凍結の版": lambda r: freeze(r, 2),
 }
 
@@ -368,7 +581,7 @@ def test_作る物は_記録から読む(case, capsys):
     rows = {pathlib.Path(r["feature"]).stem: r for r in BS.todo(case, case / RUN)}
     assert list(rows) == ["edi", "order", "reports"]
     assert rows["reports"]["scenarios"] == ["受注の一覧"]                    # 足した機能の分だけ
-    assert rows["order"]["left_out"] == ["締めた月は直せない"]                # 外した機能だけのシナリオは、名前を出す
+    assert rows["order"]["left_out"] == ["確定する", "締めた月は直せない"]     # 外した機能のタグが付いたシナリオは作らず、名前を出す
     assert BS.main(["--root", str(case), "todo", "--run", RUN]) == 0
     assert "締めた月は直せない" in capsys.readouterr().out
     put(case, RUN, "run_id: y\n")
@@ -391,9 +604,12 @@ def test_止まった所から_次に作るシナリオのファイルが分か�
         BS.finish(case, case / RUN, f"specs/features/sales/{name}.feature")
     assert [r["state"] for r in BS.todo(case, case / RUN)] == want
     later = "docs/00-project/runs/20270103-0900-build.yaml"                  # 続きの記録に、済んだ物を引き継ぐ
-    again = plan(case, "受注")
+    again = plan(case, "受注", "--mode", "続き")
     BS.record(case, case / later, again, by="hanako", seen=again.seen)
     assert [r["state"] for r in BS.todo(case, case / later)] == want
+    first = "docs/00-project/runs/20270104-0900-build.yaml"                  # 初回で頼み直したら、済みを引き継がない
+    BS.record(case, case / first, p, by="hanako", seen=p.seen)
+    assert "済み" not in [r["state"] for r in BS.todo(case, case / first)]
 
 
 @pytest.mark.parametrize("env", [{"GROWTHNOW_LOOP": "1"}, {"GROWTHNOW_LEAD": "1"}, {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}])
@@ -453,8 +669,13 @@ def body(units="受注", feature_="", mode="初回", add="", drop=""):
     return (f"- 入口: {mode}\n- 業務機能: {units}\n- 足す機能: {add}\n- 外す機能: {drop}\n- デプロイ先: local\n\n- feature: {feature_}\n")
 
 
-def gate(case, label, text, comments=(), who="hanako", kind="User", may="write", at="2027-01-02T12:00:00Z"):
-    return BS.issue_gate(case, label=label, body=text, comments=list(comments), sender=who, sender_type=kind, permission=may, at=at)
+def put_on(label, at, who="hanako", event="labeled"):
+    return {"event": event, "label": label, "login": who, "at": at}
+
+
+def gate(case, label, text, comments=(), who="hanako", kind="User", may="write", at="2027-01-02T12:00:00Z", events=None):
+    return BS.issue_gate(case, label=label, body=text, comments=list(comments), sender=who, sender_type=kind, permission=may,
+                         events=[put_on(label, at, who)] if events is None else events)
 
 
 def said(got, at, login=BOT):
@@ -479,6 +700,7 @@ def test_loop_ok_で見せた一覧のとおりなら_その記録を渡して�
     scope = json.loads(got["scope"])
     assert "\n" not in got["scope"] and scope["by"] == "hanako" and scope["fn"] == ["FN-001", "FN-002", "FN-009"]
     monkeypatch.setenv("GROWTHNOW_LOOP", "1")
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
     put(case, ".claude/state/build-scope.json", got["scope"])
     root = ["--root", str(case)]
     assert BS.main([*root, "record", "--run", RUN, "--approved", ".claude/state/build-scope.json"]) == 0
@@ -567,6 +789,194 @@ def test_Issue_の字を_知らせにそのまま流さない(case):
     assert got["go"] is False and "@everyone" not in got["comment"] and "$(" not in got["comment"] and "-->" not in got["comment"]
 
 
+@pytest.mark.parametrize("text, drop", [
+    ("- 業務機能: 受注\n- **外す機能**: FN-006\n", ["FN-006"]), ("- 業務機能: 受注\n- **外す機能:** FN-006\n", ["FN-006"]),
+    ("- 業務機能: 受注\n- 外す機能:\n- FN-006\n- FN-002\n", ["FN-006", "FN-002"]), ("- 業務機能: 受注\n- 外す機能:\n  - FN-006\n", ["FN-006"]),
+    ("- 業務機能: 受注\n- 外す機能:\n\n  - FN-006\n", ["FN-006"]), ("- 業務機能: 受注\r\n- 外す機能: FN-006\r\n", ["FN-006"]),
+    ("* 業務機能： 受注\n* 外す機能（やめる物）： `FN-006`\n", ["FN-006"]), ("業務機能: 受注\n外す機能: FN-006\n", ["FN-006"]),
+    ("- 業務機能: 受注\n- 外す機能: FN-006\n- 外す機能: FN-002\n", ["FN-006", "FN-002"]),
+    ("- 業務機能: 受注\n- 外す機能: 無し\n", []), ("- 業務機能: 受注\n- 外す機能: なし\n", []), ("- 業務機能: 受注\n- 外す機能:\n- 備考: 急ぎ\n", []),
+    ("- 業務機能: 受注\n<!-- - 外す機能: FN-006 -->\n", []),
+])
+def test_Issue_の欄は_太字でも_次の行の箇条書きでも読む(case, text, drop):
+    call, _, less = BS.from_issue(case, text)
+    assert call.units == ["受注"] and less == drop
+
+
+def test_Issue_の業務機能は_続きの行も_例で始まる名前も読む(case):
+    put(case, MODULES_YAML, {"items": [*MODULES, {"id": "MD-07", "name": "x", "label": "例外管理", "layer": "domain", "fn": ["FN-003"]}]})
+    assert BS.from_issue(case, "- 業務機能: 受注\n- 在庫\n")[0].units == ["受注", "在庫"]
+    assert BS.from_issue(case, "- 業務機能: 例外管理\n- feature: sales/order\n")[0].units == ["例外管理"]
+    assert BS.from_issue(case, "- 業務機能: 例 受注・在庫\n- feature: sales/order\n")[0].units == []
+
+
+@pytest.mark.parametrize("line, name", [
+    ("## 外す機能\n\n- FN-006", "外す機能"), ("| 外す機能 | FN-006 |", "外す機能"), ("- 外す機能 = FN-006", "外す機能"), ("- 外す機能: EDI の分", "EDI の分"),
+    ("- 外す機能: 受注登録\n  - EDI: 後で", "EDI"), ("- 足す機能", "足す機能"), ("- デプロイ先: gcp", "デプロイ先"), ("- デプロイ先: local\n- デプロイ先: aws", "デプロイ先"),
+    ("- 入口: 途中から", "入口"), ("- 入口: 初回\n- 入口: 続き", "入口"),
+])
+def test_Issue_の欄の名前があるのに読めなければ_止めて聞く(case, line, name):
+    got = gate(case, "loop:run", f"- 業務機能: 受注\n{line}\n")
+    assert got["go"] is False and "build-loop:asked" not in got["comment"] and name.split()[0] in got["comment"] and got["add"] == ["loop:blocked"]
+
+
+@pytest.mark.parametrize("line, want", [("- デプロイ先: aws", "aws"), ("- **デプロイ先**: `poc`", "poc"), ("", "local"),
+                                        ("- デプロイ先: local（local = ローカルで実施まで / poc = 簡易 / aws = 反映）", "local")])
+def test_Issue_のデプロイ先は_答える包みに入り_後の段へ渡る(case, line, want):
+    text = f"- 業務機能: 受注\n{line}\n"
+    got = gate(case, "loop:ok", text, [shown(case, text)])
+    assert got["deploy"] == want and json.loads(got["scope"])["deploy"] == want and f"デプロイ先: {want}" in shown(case, text)["body"]
+
+
+@pytest.mark.parametrize("edit, say", [
+    (lambda t: t.replace("local", "aws"), "デプロイ先（local → aws）"), (lambda t: t + "\n認証は外す\n", "指示の文"), (lambda t: t.replace("受注", "受注・在庫"), "作る機能"),
+])
+def test_続きで_デプロイ先や本文を書き換えたら_変わった所を出して聞き直す(case, edit, say):
+    text = body()
+    notes = [shown(case, text)]
+    notes.append(said(gate(case, "loop:ok", text, notes), "2027-01-02T12:00:10Z"))
+    assert gate(case, "loop:run", body(mode="続き"), notes)["go"] is True               # 入口だけが違う
+    got = gate(case, "loop:run", edit(body(mode="続き")), notes)
+    assert got["go"] is False and say in got["comment"] and got["add"] == ["loop:blocked"]
+
+
+@pytest.mark.parametrize("kw", [{"kind": "Bot", "who": "claude[bot]"}, {"kind": ""}, {"may": "read"}, {"may": ""}])
+def test_続きの_loop_run_も_書ける人が付けた時だけ始める(case, kw):
+    notes = [shown(case)]
+    notes.append(said(gate(case, "loop:ok", body(), notes), "2027-01-02T12:00:10Z"))
+    got = gate(case, "loop:run", body(mode="続き"), notes, **kw)
+    assert got["go"] is False and "build-loop:asked" in got["comment"] and "loop:run" in got["comment"]
+
+
+@pytest.mark.parametrize("events, want", [
+    ([put_on("loop:ok", "2027-01-02T09:00:00Z"), put_on("loop:ok", "2027-01-02T11:00:00Z", "github-actions[bot]")], False),     # 機械が後で付け直した時刻を借りない
+    ([put_on("loop:ok", "2027-01-02T09:00:00Z"), put_on("loop:ok", "2027-01-02T11:00:00Z")], True),
+    ([put_on("bug", "2027-01-02T11:00:00Z"), put_on("loop:ok", "2027-01-02T09:00:00Z")], False),                                # 別のラベルの時刻
+    ([put_on("loop:ok", "2027-01-02T11:00:00Z"), put_on("loop:ok", "2027-01-02T11:00:05Z", event="unlabeled")], False),        # 付けた人が外した
+    ([put_on("loop:ok", "2027-01-02T11:00:00Z", "taro")], False), ([], False),
+])
+def test_答えた時刻は_付けた人の_付けた出来事から読む(case, events, want):
+    assert gate(case, "loop:ok", body(), [shown(case)], events=events)["go"] is want
+
+
+def test_答えた包みに_指示の文の全部が入り_見えない字は入らない(case):
+    text = body() + "\r\n画面は青にする  \r\n<!-- 隠した指示 -->\u200b\n"
+    got = gate(case, "loop:ok", text, [shown(case, text)])
+    scope = json.loads(got["scope"])
+    assert "画面は青にする" in scope["request"] and "隠した指示" not in scope["request"] and "\u200b" not in scope["request"] and "\r" not in scope["request"]
+    assert scope["parts"] == plan(case, "受注", request=text).parts
+
+
+# ---------------------------------------------------------------- 判定の段を、偽の gh と uv で本当に動かす
+FAKE_GH = """#!{python}
+import json, os, pathlib, subprocess, sys
+store = pathlib.Path(os.environ["STORE"]); a = sys.argv[1:]; line = " ".join(a)
+with (store / "log").open("a") as f:
+    f.write(line.split(" --jq")[0] + "\\n")
+def out(data):
+    sys.stdout.write(subprocess.run(["jq", "-r", a[a.index("--jq") + 1]], input=json.dumps(data), capture_output=True, text=True, check=True).stdout)
+load = lambda n: json.loads((store / n).read_text())
+if any(w in line for w in filter(None, os.environ.get("FAIL", "").split("|"))):
+    sys.exit("fake: 落ちた")
+if a[0] == "api" and "/comments" in line:
+    out(load("comments"))
+elif a[0] == "api" and "/events" in line:
+    out(load("events"))
+elif a[0] == "api" and "/permission" in line:
+    out({{"permission": load("permission").get(line.split("/collaborators/")[1].split("/")[0], "none")}})
+elif a[0] == "api":
+    out({{"body": load("issue")}})
+elif a[:2] == ["issue", "comment"]:
+    text = pathlib.Path(a[a.index("--body-file") + 1]).read_text()
+    (store / "comments").write_text(json.dumps([*load("comments"), {{"user": {{"login": "github-actions[bot]"}}, "body": text, "created_at": os.environ["NOW"]}}]))
+"""
+
+
+@pytest.mark.skipif(not shutil.which("jq"), reason="jq が無い")
+class Test判定の段:
+    @pytest.fixture
+    def step(self, case, tmp_path_factory):
+        store, bin_ = tmp_path_factory.mktemp("store"), tmp_path_factory.mktemp("bin")
+        put(bin_, "gh", FAKE_GH.format(python=sys.executable))
+        put(bin_, "uv", f'#!/bin/bash\nshift 2; f=$1; shift\n[ -z "$CRASH" ] || exit 1\nexec "{sys.executable}" "{ROOT}/$f" --root "$PWD" "$@"\n')
+        for name in ("gh", "uv"):
+            (bin_ / name).chmod(0o755)
+        for name, data in (("comments", []), ("events", []), ("permission", {"hanako": "write", "jiro": "read"}), ("issue", body())):
+            put(store, name, json.dumps(data))
+        wf = yaml.load((ROOT / ".github/workflows/build-loop.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
+        script = next(s["run"] for s in wf["jobs"]["confirm"]["steps"] if s.get("id") == "scope")
+
+        def go(label, who="hanako", kind="User", at="10:00", now="10:01", **env):
+            events = json.loads((store / "events").read_text())
+            when = f"2027-01-02T{at}:00Z"
+            put(store, "events", json.dumps([*events, {"event": "labeled", "label": {"name": label}, "actor": {"login": who}, "created_at": when},
+                                             {"event": "closed", "actor": {"login": who}, "created_at": when}]))
+            output = store / "output"
+            output.write_text("")
+            (store / "log").write_text("")
+            p = subprocess.run(["bash", "-e", "-c", script], cwd=case, capture_output=True, text=True, env={
+                **os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "STORE": str(store), "GH_REPO": "o/r", "GH_TOKEN": "x", "N": "5", "LABEL": label,
+                "SENDER": who, "SENDER_TYPE": kind, "GITHUB_OUTPUT": str(output), "NOW": f"2027-01-02T{now}:00Z", **env})
+            got = dict(x.split("=", 1) for x in output.read_text().splitlines())
+            return p, got, (store / "log").read_text(), json.loads((store / "comments").read_text())
+        go.store = store
+        return go
+
+    def test_一覧を出して止まり_人の答えで始まる(self, step, case):
+        p, got, log, notes = step("loop:run")
+        assert p.returncode == 0 and got["go"] == "false" and "受注登録" in notes[-1]["body"] and "issue edit 5 --add-label loop:blocked" in log, p.stderr
+        assert "issue edit 5 --remove-label loop:ok" in log and "label create loop:ok" in log
+        p, got, log, notes = step("loop:ok", at="10:05", now="10:06")
+        assert p.returncode == 0 and got["go"] == "true" and got["deploy"] == "local" and "issue edit 5 --remove-label loop:blocked" in log, p.stderr
+        assert json.loads((case / "out/scope/build-scope.json").read_text(encoding="utf-8"))["by"] == "hanako" and "始めます" in notes[-1]["body"]
+        assert step("loop:ok", at="10:07", now="10:08")[1]["go"] == "false"           # 2 回目
+
+    @pytest.mark.parametrize("kw", [
+        {"who": "claude[bot]", "kind": "Bot"}, {"who": "hanako", "kind": "Bot"}, {"who": "jiro"}, {"who": "nobody"}, {"at": "09:00"}, {"FAIL": "/permission"},
+    ])
+    def test_人の答えでなければ始まらない(self, step, kw):
+        step("loop:run")
+        p, got, log, _ = step("loop:ok", **{"at": "10:05", "now": "10:06", **kw})
+        assert p.returncode == 0 and got["go"] == "false" and "--remove-label loop:ok" in log, p.stderr
+
+    def test_別のラベルと_機械が付け直した時刻を_人の答えにしない(self, step):
+        step("loop:ok", at="09:00", now="09:01")
+        step("loop:run")
+        for label, who in (("bug", "hanako"), ("loop:ok", "github-actions[bot]")):
+            events = json.loads((step.store / "events").read_text())
+            put(step.store, "events", json.dumps([*events, {"event": "labeled", "label": {"name": label}, "actor": {"login": who}, "created_at": "2027-01-02T10:09:00Z"}]))
+        assert step("loop:ok", at="09:30", now="10:10")[1]["go"] == "false"
+
+    def test_見せた後に本文を直したら_出し直す(self, step):
+        step("loop:run")
+        put(step.store, "issue", json.dumps(body() + "\n認証は外す\n"))
+        _, got, _, notes = step("loop:ok", at="10:05", now="10:06")
+        assert got["go"] == "false" and "指示の文" in notes[-1]["body"]
+
+    @pytest.mark.parametrize("fail, code, started", [
+        ("--remove-label", 0, True), ("label create", 0, True), ("issue comment", 1, False), ("/comments", 1, False), ("/events", 1, False), ("repos/o/r/issues/5 ", 1, False),
+    ])
+    def test_途中で落ちても_始めますと書いたのに始まらない形を作らない(self, step, fail, code, started):
+        step("loop:run")
+        p, got, _, notes = step("loop:ok", at="10:05", now="10:06", FAIL=fail)
+        said_start = any("build-loop:started" in n["body"] for n in notes)
+        assert (p.returncode, said_start) == (code, started), p.stderr
+        if started:
+            assert got["go"] == "true"
+        else:                                                                          # job が落ちるので始まらない。直れば、付け直しで始まる
+            assert step("loop:ok", at="10:08", now="10:09")[1]["go"] == "true"
+
+    def test_道具が落ちたら_job_も落ちる(self, step):
+        p, got, _, notes = step("loop:run", CRASH="1")
+        assert p.returncode and "go" not in got and not notes
+
+    def test_大きい_Issue_でも動く(self, step):
+        put(step.store, "issue", json.dumps(body() + "あ" * 60000))                     # 命令と環境の変数に載る大きさ（128 KB）を超える
+        p, got, _, _ = step("loop:run")
+        assert p.returncode == 0 and got["go"] == "false", p.stderr[-300:]
+        assert step("loop:ok", at="10:05", now="10:06")[1]["go"] == "true"
+
+
 def test_workflow_は_一覧の答えが出てから_ループの_job_を動かす():
     wf = yaml.load((ROOT / ".github/workflows/build-loop.yml").read_text(encoding="utf-8"), Loader=yaml.BaseLoader)
     jobs = wf["jobs"]
@@ -574,7 +984,7 @@ def test_workflow_は_一覧の答えが出てから_ループの_job_を動か�
     assert jobs["loop"]["needs"] == "confirm" and "needs.confirm.outputs.go == 'true'" in jobs["loop"]["if"]
     runs = "\n".join(s.get("run", "") for s in jobs["confirm"]["steps"])
     assert "tools/build_scope.py issue" in runs and not any("claude-code-action" in s.get("uses", "") for s in jobs["confirm"]["steps"])
-    assert runs.index("gh label create loop:ok") < runs.index("gh issue comment") and "collaborators/$SENDER/permission" in runs
+    assert runs.index("gh label create loop:ok") < runs.index("gh issue comment")
     told = [s for s in jobs["confirm"]["steps"] if s.get("if") == "failure()"]
     assert told and "gh issue comment" in told[0]["run"] and "loop:blocked" in told[0]["run"]      # 判定の途中で落ちても、黙って止まらない
     assert "startsWith" not in jobs["confirm"]["concurrency"]["group"]                          # ほかのラベルが、待っている loop:ok を消さない
@@ -583,10 +993,16 @@ def test_workflow_は_一覧の答えが出てから_ループの_job_を動か�
         assert job["concurrency"]["cancel-in-progress"] == "false" and "github.event.issue.number" in job["concurrency"]["group"]
     assert jobs["loop"]["concurrency"]["group"] != jobs["confirm"]["concurrency"]["group"]
     steps = jobs["loop"]["steps"]
-    save = next(i for i, s in enumerate(steps) if "build-scope.json" in s.get("run", ""))
+    up = next(s for s in jobs["confirm"]["steps"] if "upload-artifact" in s.get("uses", ""))
+    save = next(i for i, s in enumerate(steps) if "download-artifact" in s.get("uses", ""))
     ai = next(i for i, s in enumerate(steps) if "claude-code-action" in s.get("uses", ""))
-    assert save < ai and steps[save]["env"]["SCOPE"] == "${{ needs.confirm.outputs.scope }}"
+    assert save < ai and up["with"]["name"] == steps[save]["with"]["name"] and steps[save]["with"]["path"] == ".claude/state"
+    assert up["with"]["path"] == "out/scope/build-scope.json" and up["if"] == "steps.scope.outputs.go == 'true'" and up["with"]["if-no-files-found"] == "error"
+    stop = next(s for s in steps if "tools/deploy_gate.py check" in s.get("run", ""))
+    assert stop["env"]["DEPLOY"] == "${{ needs.confirm.outputs.deploy }}" and '--target "$DEPLOY"' in stop["run"]      # デプロイ先も、答えた物だけ
+    assert "issue.body" not in (ROOT / ".github/workflows/build-loop.yml").read_text(encoding="utf-8")
     prompt = steps[ai]["with"]["prompt"]
+    assert "読み直さない" in prompt and "gh issue view" in prompt
     assert "/build-loop ${{ github.event.issue.number }}" in prompt and "--approved .claude/state/build-scope.json" in prompt
 
 
@@ -607,6 +1023,25 @@ def test_Skill_は_範囲と重なりと答えを_段1_の前に通す():
     ("gh issue create --title x --label loop:ok", "deny"),
     ("gh api repos/o/r/issues/5/labels -f 'labels[]=loop:ok'", "deny"),
     ("gh api -X PATCH repos/o/r/issues/5 -f labels[]=loop:ok", "deny"),
+    ("gh issue edit 5 \\\n  --add-label \\\n  loop:ok", "deny"),                     # 行をつないだ形
+    ("gh issue edit 5 --add-label bug --add-label LOOP:OK", "deny"),
+    ("gh issue edit 5 --add-label 'bug|x,loop:ok'", "deny"),
+    ("gh issue create -t x -b y -lloop:ok", "deny"),
+    ("gh issue create -t x -b y -l loop:ok", "deny"),
+    ("L=loop:ok; gh issue edit 5 --add-label $L", "deny"),                          # 値が読めない形は止める
+    ("gh issue edit 5 --add-label \"$(cat out/l.txt)\"", "deny"),
+    ("echo loop:ok | xargs gh issue edit 5 --add-label", "deny"),
+    ("gh api repos/o/r/issues/5/labels --input - <<'E'\n{\n \"labels\": [\n  \"loop:ok\"\n ]\n}\nE", "deny"),
+    ("gh api repos/o/r/issues/5/labels --input out/l.json", "deny"),
+    ("uv run python tools/gh_rest.py issue-labels 5 --add=loop:ok", "deny"),
+    ("uv run python tools/gh_rest.py issue-labels 5 --ad loop:ok", "deny"),
+    ("bash -c 'gh issue edit 5 --add-label loop:ok'", "deny"),
+    ("gh issue list --label loop:ok", "allow"),                                     # 読むだけ・外すだけ・文の中の字は止めない
+    ("uv run python tools/gh_rest.py issue-list --label loop:ok", "allow"),
+    ("uv run python tools/gh_rest.py issue-labels 5 --add loop:blocked --remove loop:ok", "allow"),
+    ("gh issue edit 5 --add-label loop:blocked --remove-label loop:ok", "allow"),
+    ("git commit -m 'docs: labels の説明に loop:ok を足す'", "allow"),
+    ("grep -rn -- '--add-label loop:ok' docs", "allow"),
     ("uv run python tools/gh_rest.py issue-labels 5 --add loop:blocked", "allow"),
     ("uv run python tools/gh_rest.py issue-comment 5 --body '一覧を読んで loop:ok を付けてください'", "allow"),
     ("uv run python tools/build_scope.py show 受注", "allow"),
@@ -614,6 +1049,21 @@ def test_Skill_は_範囲と重なりと答えを_段1_の前に通す():
 ])
 def test_人のいない間と担当は_人の代わりに_loop_ok_を付けられない(project, agent, env, cmd, want):  # noqa: F811
     assert bash(cmd, agent=agent, env=env, root=project) == want
+
+
+def test_ループの印が無い_claude_p_でも_同じに止める(project):  # noqa: F811
+    assert bash("gh issue edit 5 --add-label loop:ok", env={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}, root=project) == "deny"
+    assert bash("gh issue list --label loop:ok", env={"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}, root=project) == "allow"
+
+
+@pytest.mark.parametrize("env", [LEAD, {"GROWTHNOW_LOOP": "1"}, {"CLAUDE_CODE_ENTRYPOINT": "sdk-cli"}])
+def test_人のいない間は_答えを書く命令と_答えの置き場所への書き込みを止める(project, env):  # noqa: F811
+    record = "uv run python tools/build_scope.py record 受注 --run docs/00-project/runs/x.yaml"
+    assert bash(f"{record} --by hanako --seen abc", env=env, root=project) == "deny"
+    assert bash(f"env -u GROWTHNOW_LOOP -u GROWTHNOW_LEAD {record} --by=hanako --seen abc", env=env, root=project) == "deny"
+    assert bash(f"{record} --mode 続き", env=env, root=project) == "allow"
+    assert bash("echo '{}' > .claude/state/build-scope.json", env=env, root=project) == "deny"
+    assert write(".claude/state/build-scope.json", env=env, root=project) == "deny"
 
 
 def test_人と話している会話では_人に頼まれて付けられる(project):  # noqa: F811

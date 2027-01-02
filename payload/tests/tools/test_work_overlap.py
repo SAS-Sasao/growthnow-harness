@@ -1,12 +1,13 @@
 """ほかの人の変更との重なりを、止めずに知らせる（tools/work_overlap.py）。GitHub は偽の答えで、git は本物で確かめる。"""
 import json
+import os
 import pathlib
 import re
 import subprocess
 
 import pytest
 import yaml
-from test_build_scope import case, git, plan, put  # noqa: F401  同じ架空の案件を使う
+from test_build_scope import MODULES, MODULES_YAML, case, git, plan, put  # noqa: F401  同じ架空の案件を使う
 
 import build_scope as BS
 import work_overlap as WO
@@ -113,6 +114,55 @@ def test_同じ業務機能を宣言していれば_ファイルがまだ無く�
     got = WO.start(repo, plan(repo, "受注", "在庫"), run=Hub([{"n": 5, "files": [], "body": f"始めます\n{marker}\n"}]))
     assert len(got.heavy) == 1 and "業務機能「受注」が同じ" in WO.to_text(got) and "分ける" in WO.to_text(got)
     assert not WO.start(repo, plan(repo, "在庫"), run=Hub([{"n": 5, "files": [], "body": marker}])).heavy
+
+
+def test_名前に中黒がある業務でも_名前を変えた業務でも_同じ宣言が分かる(repo):
+    mods = [dict(m, label="受注・発注") if m["id"] == "MD-01" else m for m in MODULES]
+    put(repo, MODULES_YAML, {"items": mods})
+    p = plan(repo, "受注・発注")
+    got = WO.start(repo, p, run=Hub([{"n": 5, "files": [], "body": BS.marker(p)}]))
+    assert len(got.heavy) == 1 and "受注・発注" in got.heavy[0].why
+    put(repo, MODULES_YAML, {"items": MODULES})
+    assert WO.start(repo, plan(repo, "受注"), run=Hub([{"n": 5, "files": [], "body": BS.marker(p)}])).heavy      # 相手の枝で名前が違っても、番号で比べる
+    assert not WO.start(repo, plan(repo, "在庫"), run=Hub([{"n": 5, "files": [], "body": BS.marker(p)}])).heavy
+
+
+@pytest.mark.parametrize("dead", ["for-each-ref", "--no-renames"])
+def test_PR_の無い枝を読めなければ_無しと言わない(repo, dead):
+    other(repo, 7, {CHANGE: edit(3, "相手")}, ref="feat/no-pr")
+    git(repo, "fetch", "-q", "origin")
+
+    class NoBranch(Hub):
+        def __call__(self, cmd, cwd, timeout=60):
+            return None if dead in cmd else super().__call__(cmd, cwd, timeout)
+    got = WO.start(repo, plan(repo, "受注"), run=NoBranch())
+    for text in (WO.to_text(got), WO.to_markdown(got)):
+        assert "PR の無い枝は、見ていません" in text and "重なり: 無し" not in text
+    with_pr = WO.start(repo, plan(repo, "受注"), run=NoBranch([{"n": 5, "files": [CHANGE]}]))
+    assert "PR の無い枝は、見ていません" in WO.to_text(with_pr) and "PR の無い枝は、見ていません" in WO.to_markdown(with_pr)
+
+
+def test_リンクは_中身を行で合わせずに_ぶつかると出す(repo):
+    link = "src/app/domain/order/l.py"
+    git(repo, "switch", "-q", "main")
+    (repo / "src/app/domain/order").mkdir(parents=True, exist_ok=True)
+    (repo / link).symlink_to("a.py")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "link")
+    git(repo, "push", "-q", "origin", "main")
+    git(repo, "fetch", "-q", "origin")
+
+    def work(text):
+        (repo / link).unlink()
+        put(repo, link, text)
+    raw(repo, 5, lambda: work("a.py"))                                     # 相手は、同じ字の普通のファイルに変えた
+    git(repo, "switch", "-q", "-c", "build/mine", "origin/main")
+    (repo / link).unlink()
+    (repo / link).symlink_to("b.py")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "mine")
+    got = WO.push(repo, run=Hub([{"n": 5, "files": [link]}]))
+    assert got.heavy and got.heavy[0].files == [link]
 
 
 def test_共通の所だけなら軽く_作る物と台帳は数だけ(repo):
@@ -413,11 +463,17 @@ def test_案件は置き場所を足せる(case):  # noqa: F811
     assert WO.Places(case).kind("src/app/domain/money/yen.py") == "shared" and WO.Places(case).kind("db/a.sql") == "shared"
 
 
-def test_案件の_PR_の検査が_紙に書き足し_落ちても止めない():
+def test_案件の_PR_の検査が_紙に書き足し_落ちても止めない(tmp_path):
     wf = yaml.safe_load((ROOT / ".github/workflows/spec-check.yml").read_text(encoding="utf-8"))
     steps = wf["jobs"]["spec-check"]["steps"]
     at = next(i for i, s in enumerate(steps) if "tools/work_overlap.py pr" in (s.get("run") or ""))
     step = steps[at]
     assert step["if"] == "always()" and "report.md" in step["run"] and "GITHUB_STEP_SUMMARY" in step["run"]
+    bin_ = tmp_path / "bin"
+    put(bin_, "uv", "#!/bin/bash\necho 途中まで; exit 1\n")                # 道具が読み込みで落ちる形
+    (bin_ / "uv").chmod(0o755)
+    got = subprocess.run(["bash", "-e", "-c", step["run"]], cwd=tmp_path, capture_output=True, text=True,
+                         env={**os.environ, "PATH": f"{bin_}:{os.environ['PATH']}", "N": "5", "BASE": "origin/main", "GITHUB_STEP_SUMMARY": str(tmp_path / "sum")})
+    assert got.returncode == 0 and "確かめていません" in (tmp_path / "report.md").read_text(encoding="utf-8"), got.stderr
     assert "${{" not in step["run"]
     assert at < next(i for i, s in enumerate(steps) if "gh pr comment" in (s.get("run") or ""))

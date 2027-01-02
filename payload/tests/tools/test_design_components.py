@@ -135,6 +135,21 @@ def test_HTTP_の無い案件の_API_一覧の1文(tmp_path, case):
     assert re.search(r'<td[^>]*colspan="6"[^>]*>該当なし</td>', first)
 
 
+# ---------------------------------------------------------------- 文書の元の原本（版と改版履歴・作り直しの判定）
+def doc_sources(tmp_path, doc_id, **kw) -> list[str]:
+    m = model(tmp_path, project(**kw))
+    d = next(x for x in m.catalog["documents"] if x["id"] == doc_id)
+    return [pathlib.PurePosixPath(p).name for p in m.sources_of(d)]
+
+
+def test_欄が効く案件だけ_方式と外部_IF_が元の原本に入る(tmp_path):
+    two = ["業務の API", "夜間の処理"]
+    assert "architecture.yaml" in doc_sources(tmp_path / "a", "DOC-D02", containers=two, modules=two)
+    assert "architecture.yaml" not in doc_sources(tmp_path / "b", "DOC-D02", containers=two, modules=[None, None])
+    assert {"architecture.yaml", "interfaces.yaml"} <= set(doc_sources(tmp_path / "c", "DOC-D16", http_api=False, ops=False))
+    assert not {"architecture.yaml", "interfaces.yaml"} & set(doc_sources(tmp_path / "d", "DOC-D16"))
+
+
 # ---------------------------------------------------------------- 検査
 def check_files(name) -> dict:
     two = ["業務の API", "夜間の処理"]

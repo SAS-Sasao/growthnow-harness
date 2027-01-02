@@ -51,8 +51,9 @@ def again(root: pathlib.Path, base: str, cs: list[dict], i: int, ids: list[int],
 
 
 def _names(path: str) -> set[str]:
+    """そのファイルを読む側が書く名前。Go はファイルでなくフォルダ（package）の名前で読む。"""
     p = pathlib.PurePosixPath(path)
-    return {p.parent.name if p.name.split(".")[0] in PLACE else p.name.split(".")[0]}
+    return {p.parent.name if p.name.split(".")[0] in PLACE or p.suffix == ".go" else p.name.split(".")[0]}
 
 
 def unread(root: pathlib.Path, base: str, cs: list[dict], impl) -> list[str]:
@@ -65,7 +66,8 @@ def unread(root: pathlib.Path, base: str, cs: list[dict], impl) -> list[str]:
     old = [f for f in _git(root, "ls-tree", "-r", "-z", "--name-only", base).split("\0") if f.endswith(CODE) and impl(f) and f not in new and (root / f).is_file()]
     words = lambda f: set(re.findall(r"[\w-]+", (root / f).read_text(encoding="utf-8", errors="replace")))  # noqa: E731
     seen = set().union(*map(words, [*held, *old]))
-    left = {f: _names(f) for f in new}
+    beside = {f.rpartition("/")[0] for f in held if f.endswith(".go")}              # Go は、同じフォルダの試験が名前を書かずに読む
+    left = {f: _names(f) for f in new if not (f.endswith(".go") and f.rpartition("/")[0] in beside)}
     while hit := [f for f, names in left.items() if names & seen]:
         for f in hit:
             del left[f]

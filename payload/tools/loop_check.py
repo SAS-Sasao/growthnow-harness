@@ -598,7 +598,8 @@ def check(root: pathlib.Path, base: str) -> dict:
                 for n in ids:
                     if not _grep_tree(root, f"{c['sha']}^", UNIT, rf"def test_UT_0*{int(n)}(_|\()") and not (g and order.red_before(c["sha"], int(n))):
                         add("DL6", short(c), f"{short(c)}「{c['title']}」: UT-{n} の赤のテスト（test_UT_{n}_…）が、このコミットより前に無い", c["sha"])
-                if more := loop_fresh.again(root, base, cs, cs.index(c), [int(n) for n in ids], impl, is_case):
+                told = any(x["code"] == "DL2" and x["where"] == short(c) for x in items)           # 確定より前に足したと言った物は、重ねて言わない
+                if not told and (more := loop_fresh.again(root, base, cs, cs.index(c), [int(n) for n in ids], impl, is_case)):
                     add("DL6", short(c), f"{short(c)}「{c['title']}」が、もう緑の番号だけを題に書いて、新しい実装のファイル（{more[0]}{' ほか' if len(more) > 1 else ''}）を足した。"
                         "新しい動きなら、先に試験を書いて「test: 赤 …」の commit を置く。動きを変えずに分けただけなら、題を「refactor: …」にする", c["sha"])
         elif red_files and not RED_TITLE.match(c["title"]):

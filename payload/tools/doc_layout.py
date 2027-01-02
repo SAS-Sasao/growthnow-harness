@@ -753,6 +753,28 @@ def keep_block(ws, first: int, last: int, room: float) -> str:
     return ""
 
 
+def keep_table_tail(ws, head_row: int, last: int, room: float) -> None:
+    """見出しの行（head_row）を各頁に繰り返す一覧の表: 頁の切れ目を全部手で入れ、最後の頁に ORPHAN_ROWS 行以下だけを残さない。
+    本物の Excel は見込みより少し多く入るので、自動の切れ目に任せると、見込みで 2 行の最後の頁が 1 行になる。room は page_room_pt。"""
+    from openpyxl.worksheet.pagebreak import Break
+    rest = room - rows_pt(ws, head_row, head_row)   # 2 頁目からは、繰り返す見出しの分だけ狭い
+    starts, used = [1], 0.0
+    for r in range(1, last + 1):
+        h = ws.row_dimensions[r].height or DEFAULT_ROW_PT
+        if used > 0 and used + h > (rest if len(starts) > 1 else room):
+            starts.append(r)
+            used = 0.0
+        used += h
+    if len(starts) == 1:
+        return
+    if last - starts[-1] < ORPHAN_ROWS:
+        starts[-1] = max(last - ORPHAN_ROWS, starts[-2] + 1)
+        while starts[-1] < last and rows_pt(ws, starts[-1], last) > rest:   # 背の高い行は 3 行が 1 頁に入らないことがある
+            starts[-1] += 1
+    for s in starts[1:]:
+        ws.row_breaks.append(Break(id=s - 1))
+
+
 def print_setup(ws, header_rows: tuple[int, int] | None, lay: dict | None = None, freeze: str | None = None) -> None:
     """印刷: 横 1 ページに収める・幅が広ければ横向き・見出しの行を各ページに出す。画面: 見出しの行を固定する。"""
     lay = lay or {}

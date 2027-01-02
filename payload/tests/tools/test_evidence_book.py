@@ -2720,3 +2720,56 @@ def test_シナリオの名前に井桁とパーセントがあっても_一覧�
     made = EB.build_it(root, root / "book", today="2028-02-16")
     links = [c.hyperlink.target for _, c in _cells(made[-1]) if c.hyperlink and c.hyperlink.target]
     assert links and all((made[-1].parent / unquote(urlsplit(x).path)).is_file() for x in links), links
+
+
+# ---------------------------------------------------------------- 一覧の表の改頁と、目次の文（本物の Excel で見た崩れ）
+@pytest.mark.parametrize("heights", [(15,), (43,), (56,), (43, 56, 34), (95, 15)])
+def test_一覧の表は_最後の頁に_1_2_行だけ残さない(heights):
+    """本物の Excel は見込みより少し多く入るので、自動の切れ目に任せると、見込みでは 2 行の最後の頁が 1 行になる。
+    切れ目は全部手で入れ、2 頁目からは繰り返す見出しの分を引き、最後の頁には 3 行以上を残す。"""
+    from openpyxl import Workbook
+    head, room = 4, 437.0
+    for n in range(1, 81):
+        ws = Workbook().active
+        for r in range(1, head + n + 1):
+            ws.row_dimensions[r].height = 34 if r <= head else heights[r % len(heights)]
+        DL.keep_table_tail(ws, head, head + n, room)
+        starts = [1] + sorted(b.id + 1 for b in ws.row_breaks.brk)
+        pages = list(zip(starts, [s - 1 for s in starts[1:]] + [head + n]))
+        for k, (a, b) in enumerate(pages):
+            assert DL.rows_pt(ws, a, b) + (DL.rows_pt(ws, head, head) if k else 0) <= room, (n, pages)
+        if len(pages) > 1:
+            assert pages[-1][1] - pages[-1][0] + 1 >= DL.ORPHAN_ROWS + 1 and pages[1][0] > head + 1, (n, pages)
+        else:
+            assert DL.rows_pt(ws, 1, head + n) <= room, (n, pages)
+
+
+def test_結果の一覧は_改頁を手で入れて_最後の頁に_3_行以上を残す(tmp_path):
+    spec = copy.deepcopy(SPEC)
+    spec["items"] = [spec["items"][0]]
+    spec["items"][0]["patterns"] = [{"id": f"P{i}", "name": "数量 0 の明細で登録すると入力の誤りになる", "aspect": "入力の誤り",
+                                     "steps": ["数量 0 の明細で登録する"], "expected": ["受注は 0 件のまま"]} for i in range(1, 24)]
+    root = project(tmp_path / "p")
+    (root / "docs/02-design/06-tests/integration-tests.yaml").write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    made = EB.build_it(root, tmp_path / "book", today="2028-02-16")
+    wb = load_workbook(next(p for p in made if "_IT-01_" in p.name))
+    ws = wb[next(n for n in wb.sheetnames if "結果の一覧" in n)]
+    breaks = sorted(b.id for b in ws.row_breaks.brk)
+    assert breaks and ws.max_row - breaks[-1] >= DL.ORPHAN_ROWS + 1, (breaks, ws.max_row)
+
+
+def _toc_line(path: pathlib.Path) -> str:
+    ws = load_workbook(path)["表紙"]
+    said = (str(c.value or "").replace("\n", "") for row in ws.iter_rows() for c in row)   # セルの中の折り返しは外して比べる
+    return next(x for x in said if "の手順・期待値・結果" in x)
+
+
+def test_目次の文は_記録にある証跡の種類だけを言う(tmp_path):
+    """ログと DB の記録が 1 件も無い成績書の表紙が「画面・ログ・DB の前後を示す」と言うと、読む人は無い物を探す。"""
+    root = project(tmp_path / "p")
+    run_dir(root, "order", good_records())
+    made = EB.build_it(root, tmp_path / "book", today="2028-02-16")
+    line = _toc_line(next(p for p in made if "_IT-01_" in p.name))
+    assert "画面を示す" in line and "ログ" not in line and "DB" not in line, line
+    full = _toc_line(_look_book(tmp_path / "full"))
+    assert "画面・ログ・DB の前後を示す" in full, full

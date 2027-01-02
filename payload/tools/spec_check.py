@@ -55,7 +55,7 @@
   LV テストの段ごとのシナリオの網羅（tools/level_cover.py。結合テストは内部結合と外部結合に分ける）:
      LV1 内部結合（画面の遷移・業務フローの機能の受け渡し）/ LV2 外部結合（外部 IF ごとのシナリオと要る観点・相手と環境）/
      LV3 総合（業務フロー・終わり・総合テストの観点）/ LV4 Gherkin の段のタグ（@外部結合・@総合）と仕様の段の食い違い
-  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / U7 題も出どころも無いケース / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
+  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / U7 ケースの題（checks.unit_case_title） / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
      U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
      U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.12）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
@@ -212,6 +212,7 @@ import mig_check  # noqa: E402  （現行の引き継ぎの対応の原本の検
 import master_values  # noqa: E402  （伝票に残す時点の値と、今のマスタから引く値の決め。D33・D34）
 import data_std  # noqa: E402  （データ設計の標準。D9〜D15・D25。オーナー指摘 2026-12-21）
 import common_scan  # noqa: E402  （画面の型と共通部品。UI1〜UI15。オーナー指摘 2026-12-24）
+import unit_title  # noqa: E402  （単体テストのケースの題の決まり。仕様書の冊の分け方もここ）
 import check_levels  # noqa: E402  （警告の優先度・残す理由・ゲートの記録と格上げ。オーナー承認 2026-12-22）
 
 # 参照として読む ID の形（定義は tools/id_shapes.py の 1 か所。桁は決めない。無い ID は Y3 が見つける）
@@ -1328,13 +1329,54 @@ def own_screens(root: pathlib.Path) -> list[str]:
     return [c.id for c in g.d.components if "bundle" not in c.data and (c.data.get("screens") or {}).get("shared")] if g else []
 
 
-def check_unit_spec(repo: Repo, rep: Report):
+def _some(ids: list[str], limit: int = 10) -> str:
+    return "・".join(ids[:limit]) + (f" ほか（全部で {len(ids)} 件）" if len(ids) > limit else "")
+
+
+def check_unit_titles(repo: Repo, rep: Report) -> tuple[bool, str]:
+    """U7 ケースの題（tools/unit_title.py）。checks.unit_case_title が error の案件は原本ごとに誤りにする（止めない案件は
+    直す件数を 1 行にまとめて返す）。返すのは (止める案件か, 知らせる文)。"""
+    mode = str(repo.checks.get(unit_title.KEY, "warn"))
+    if mode not in ("error", "warn"):
+        rep.err("U7", "project.yaml", f"checks.{unit_title.KEY} は error か warn を書く（今は {mode}）")
+    strict = mode != "warn"          # 書き間違いは、止める側に倒す
+    names = {str(m.get("id")): str(m.get("name") or "") for m in items_of(repo.d("modules.yaml"))}
+    module = lambda ut: names.get(str((ut.get("target") if isinstance(ut.get("target"), dict) else {}).get("module")), "")  # noqa: E731
+    found: dict[tuple[str, str], list[str]] = {}
+    mixed: list[str] = []
+    for where, ut in repo.units:
+        for kind in unit_title.faults(ut, module(ut)):
+            found.setdefault((kind, where), []).append(str(ut.get("id")))
+        if not unit_title.faults(ut, module(ut)) and unit_title.mentions(ut, module(ut)):
+            mixed.append(str(ut.get("id")))
+    same = unit_title.duplicates(repo.units)
+    if mixed and strict:
+        rep.add("info", "U7", "specs/unit/", f"題に番号やエラーの記号・部品の名前が混ざるケースが {len(mixed)} 件（{_some(mixed, 5)}）。題は業務の言葉で書く")
+    if strict:
+        for (kind, where), ids in sorted(found.items(), key=lambda x: (x[0][1], x[0][0])):
+            said = "が無い" if kind == unit_title.MISSING else f"が{unit_title.SAYS[kind]}"
+            rep.err("U7", where, f"ケースの題（name）{said}: {_some(ids)}（書き方は .claude/skills/test-plan の「ケースの題」）")
+        for rows in same:
+            rep.err("U7", rows[0][0], f"同じ冊でケースの題（name）が重なる: {_some([str(u.get('id')) for _, u in rows])}「{rows[0][1]['name']}」")
+    note = ""
+    # project.yaml の無い場所（部品だけの確かめ）には、切り替えの欄が無いので知らせない
+    if not strict and (found or same) and (repo.root / "project.yaml").is_file():
+        count = {kind: sum(len(v) for (k, _), v in found.items() if k == kind) for kind in unit_title.SAYS}
+        count[unit_title.SAME] = sum(len(rows) for rows in same)
+        parts = "・".join(f"{unit_title.SAYS[k]} {n} 件" for k, n in count.items() if n)
+        note = (f"単体テスト仕様のケースの題（name）に直す所がある: {parts}。書き終えたら project.yaml の checks に "
+                f"{unit_title.KEY}: error を足すと、検査が止める")
+    return strict, note
+
+
+def check_unit_spec(repo: Repo, rep: Report, release: str | None = None):
     need = required_patterns(repo)
     if not need and not repo.units:
         return
     shared = shared_part_ids(repo)
     have: dict[str, int] = {}
     untitled: list[tuple[str, str]] = []
+    strict, note = check_unit_titles(repo, rep)
     for where, ut in repo.units:
         src = ut.get("from", "")
         have[src] = have.get(src, 0) + 1
@@ -1344,10 +1386,14 @@ def check_unit_spec(repo: Repo, rep: Report):
             rep.err("U2", where, f"{ut.get('id')} に期待値が無い")
         if empty(ut.get("name")) and empty(ut.get("from")):
             untitled.append((where, str(ut.get("id"))))
-    if untitled:
-        rep.warn("U7", "specs/unit/", f"題（name）も出どころ（from）も無いケースが {len(untitled)} 件（{len({w for w, _ in untitled})} 本の原本）。"
+    if untitled and not strict:      # 止める案件は、題が無いことを check_unit_titles が誤りにする
+        # 止めない案件は、版のタグを打つ検査（--release）では知らせるだけにする（中の警告はここで誤りに変わる）
+        (rep.warn if not release else lambda *a: rep.add("info", *a))("U7", "specs/unit/", f"題（name）も出どころ（from）も無いケースが {len(untitled)} 件（{len({w for w, _ in untitled})} 本の原本）。"
                                       f"{'・'.join(i for _, i in untitled[:5])}{' ほか' if len(untitled) > 5 else ''}。"
-                                      "単体テスト仕様書の「ケース」の欄が「—」になる。name に何を確かめるかを 1 行で書く")
+                                      "単体テスト仕様書の「ケース」の欄が「—」になる。name に何を確かめるかを 1 行で書く"
+                                      + (f"（{note}）" if note else ""))   # かっこの中は、ゲートの記録と比べる鍵に入らない
+    elif note:
+        rep.add("info", "U7", "specs/unit/", note)
     for src, n in sorted(need.items()):
         if have.get(src, 0) < n:
             (rep.err if repo.units else rep.warn)(
@@ -2935,7 +2981,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_design_conflicts(repo, rep, release)
     check_changes(repo, rep, release, gate_name)
     check_gherkin(repo, rep, release)
-    check_unit_spec(repo, rep)
+    check_unit_spec(repo, rep, release)
     check_test_trace(repo, rep, release)
     check_operation_docs(repo, rep)
     check_level_cover(repo, rep, release)

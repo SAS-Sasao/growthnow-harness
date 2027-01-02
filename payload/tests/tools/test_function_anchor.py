@@ -1102,3 +1102,15 @@ def test_2_つの枝の記録を両方残したら_どちらの文でも要確�
         assert all(impacts(root, None, stage)[1] == 0 for stage in AFTER)   # 確かめたら戻らない
     impact._write_ledger(root, [], mine + mine)   # 同じ指紋が 2 つなら、1 つと同じ
     assert impacts(root, None) == ({"FN-001": impact.ADDED}, 0)
+
+
+# ---------------------------------------------------------------- 確かめるシナリオの単体テストの出し方
+@pytest.mark.parametrize("field, want", [
+    ("name: 数量 0 の注文は受け付けない, ", "UT-001 数量 0 の注文は受け付けない（単体テスト）"),
+    ("name: TBD, ", "UT-001（単体テスト）"),
+    ("", "UT-001（単体テスト）")], ids=["題あり", "題が未定", "題なし"])
+def test_確かめるシナリオの単体テストは_番号を残して題を足す(tmp_path, field, want):
+    """番号は、単体テスト仕様書の行を引く手がかり。題を書いても番号は消さない。"""
+    root = project(tmp_path)
+    edit(root, "specs/unit/main/order.yaml", ("{id: UT-001, ", "{id: UT-001, " + field))
+    assert row(root, "FN-001")["principles"][1]["tests"][-1] == want

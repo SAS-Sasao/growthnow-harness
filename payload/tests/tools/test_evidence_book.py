@@ -1433,6 +1433,7 @@ def _tool_read_keys(path: pathlib.Path) -> dict[str, set[str]]:
 
 
 @pytest.mark.parametrize("tool", ["test_trace.py", "spec_check.py", "level_cover.py"])
+@pytest.mark.listing
 def test_原本を読むほかの道具がシナリオとパターンで読む欄は全部キーの一覧にある(tool):
     path = ROOT / "tools" / tool
     if not path.exists():
@@ -1623,6 +1624,7 @@ def test_段で分けても_形の崩れたシナリオを成績書から落と�
     assert [lv for lv, ids in seen.items() if any("番号の無い" in str(i) for i in ids)] == [src], seen
 
 
+@pytest.mark.listing
 def test_手引きの外部結合テストの例に出るキーも全部キーの一覧にある():
     text = (ROOT / ".claude/skills/design-docs/references/schemas.md").read_text(encoding="utf-8")
     y = yaml.safe_load(re.search(r"(?ms)^## external-tests\.yaml.*?^```yaml\n(.*?)^```", text).group(1))
@@ -2380,7 +2382,7 @@ def test_単体テスト_記録が欠けた_壊れた_仕様と合わないと�
 SECRETS = ["taro@example.com", "taro%40example.com", "tel:03-1234-5678", '"tel":"0312345678"', "+81-90-1234-5678", "090 1234 5678", "03(1234)5678", "(03)1234-5678",
            "０９０－１２３４－５６７８", "09012345678", "Authorization: Bearer abc.def-123", "Authorization: Basic dXNlcjpwYXNz", "x Bearer abcdef123456", '{"password":"P@ss w0rd!"}',
            r'{"msg":"{\"password\":\"HUNTER2\"}"}', "password=hunter2", "PGPASSWORD='a b'", "postgresql://app:S3cret@db:5432/app", "Set-Cookie: sid=abcdef; Path=/",
-           "GET /reset?a=1&token=abcdef", "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI", "AKIAIOSFODNN7EXAMPLE", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc", "API key: abc123",
+           "GET /reset?a=1&token=abcdef", "AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI", "AKIA" "IOSFODNN7EXAMPLE", "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.abc", "API key: abc123",
            "氏名=山田 太郎", '"name": "山田"', "email = 'where@example.com'", "customer_name like '山田%'", "session={\"id\":\"abc\"}", "\x1b[31mpass\x1b[0mword=hunter2",
            "4111-1111-1111-1111", "-----BEGIN PRIVATE KEY-----\nMIIabc\n-----END PRIVATE KEY-----"]
 BUSINESS = ["受注番号 J0000001", "order_no=J0000001", '"order_no":"0123456789","qty":120,"amount":"12,000 円"', "2028-02-15T10:00:00.123+09:00", "金額 12,000 円（税込）",

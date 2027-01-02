@@ -9,9 +9,6 @@ import fnmatch
 import json
 import pathlib
 import re
-import shutil
-import subprocess
-import sys
 import subprocess
 import sys
 
@@ -214,19 +211,6 @@ def test_名前の標準は_PostgreSQL_のほかの_DB_での直し方を言う(
     assert len(re.findall(r"https://\S+", note)) >= 2
     for path in (RULE, CLAUDE / "agents/data-architect.md", CLAUDE / "skills/env-setup/SKILL.md"):
         assert "reserved_words" in read(path), path.name
-
-
-def test_DB_の値に直した案件でも_配る試験は通る(tmp_path):
-    """手引きどおりに data.yaml を直すと、標準の値を決め打ちした試験が案件の CI で落ち、どの道でも進めなくなる。"""
-    root = tmp_path / "case"
-    shutil.copytree(ROOT / "payload", root, ignore=shutil.ignore_patterns(".venv", "node_modules", "out", "__pycache__"), symlinks=True)
-    at = root / "templates/standards/data.yaml"
-    text, n = re.subn(r"reserved_words: \[[^\]]*\]", "reserved_words: [access, comment, number, rowid]", at.read_text(encoding="utf-8"))
-    text, m = re.subn(r"max_bytes: \d+", "max_bytes: 128", text)
-    assert (n, m) == (1, 1)
-    at.write_text(text, encoding="utf-8")
-    p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/tools/test_data_std.py", "-k", "D11 or 標準"], cwd=root, capture_output=True, text=True)
-    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-500:]
 
 
 def test_共有の部品にも_設計の段で_UT_を書くと決まっている():

@@ -4,7 +4,11 @@
 「共通のカラムはどのテーブルでも持つべき」「履歴が必要なテーブルは絶対ある」「『受注の明細』はない、名詞にするべき」
 「第 3 正規化まで考えるとテーブル数明確に足りなくね？」「ER 図の作図本当に出来る？」
 """
+import pathlib
 import re
+import shutil
+import subprocess
+import sys
 
 import pytest
 import yaml
@@ -506,3 +510,20 @@ def test_D25_伝票の写しと取引の単価は見ない(tmp_path):
     assert _d25(tmp_path / "a", tran) == []
     snap = _swap(TAX, attributes=[TAX["attributes"][0], {**TAX["attributes"][1], "snapshot": "取引の時点の率"}])
     assert _d25(tmp_path / "b", snap) == []
+
+
+def test_DB_の値に直した案件でも_ここの試験は通る(tmp_path):
+    """PostgreSQL のほかの DB の案件は、標準の予約語と長さを直す。試験が配った値を決め打ちしていると、その案件の CI が落ちて進めなくなる。"""
+    home, root = pathlib.Path(DS.HERE), tmp_path / "case"
+    for name in ("tools", "templates", "docs", ".claude", "tests/tools"):
+        shutil.copytree(home / name, root / name, ignore=shutil.ignore_patterns("node_modules", "__pycache__", "state", "worktrees"), symlinks=True)
+    shutil.copy(home / "pyproject.toml", root)                # 道具の置き場所の設定（pythonpath）
+    at = root / "templates/standards/data.yaml"
+    text, n = re.subn(r"reserved_words: \[[^\]]*\]", "reserved_words: [access, comment, number, rowid]", at.read_text(encoding="utf-8"))
+    text, m = re.subn(r"max_bytes: \d+", "max_bytes: 128", text)
+    assert (n, m) == (1, 1)
+    at.write_text(text, encoding="utf-8")
+    p = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests/tools/test_data_std.py", "-k",
+                        "(長すぎる or 予約語 or 命名規則表) and not DB_の値"], cwd=root, capture_output=True, text=True)
+    assert p.returncode == 0, p.stdout[-3000:] + p.stderr[-500:]
+

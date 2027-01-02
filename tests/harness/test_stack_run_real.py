@@ -45,21 +45,19 @@ FEATURE = """# language: ja
     もし "{args}" で判定する
     ならば "{want}" と出る
 """
-STEPS = '''import subprocess
-
-from pytest_bdd import parsers, scenarios, then, when
+STEPS = '''from pytest_bdd import parsers, scenarios, then, when
 
 scenarios("{feature}.feature")
 
 
 @when(parsers.parse('"{{args}}" で判定する'), target_fixture="got")
-def run(args):
-    return subprocess.run(["script/gn/credit/start", *args.split()], capture_output=True, text=True)
+def run(outside, args):
+    return outside.run("credit", *args.split())
 
 
 @then(parsers.parse('"{{want}}" と出る'))
 def see(got, want):
-    assert got.stdout.strip() == want, got.stdout + got.stderr
+    assert got.ok and got.out.strip() == want, got.out + got.err
 '''
 JUNIT = '''import json, pathlib, sys
 from xml.sax.saxutils import quoteattr as q

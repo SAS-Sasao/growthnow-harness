@@ -170,12 +170,27 @@ def inside(root, at) -> bool:
     return any(at.is_relative_to(os.path.realpath(x)) or (_case(x)[0] and _case(at)[0] == _case(x)[0]) for x in (root, HOME))
 
 
+def _head(pid: str) -> str:
+    """その処理の命令の、初めの 3 語まで。鍵や接続の値になり得る語から先は出さない。"""
+    try:
+        words = (PROC / pid / "cmdline").read_bytes().decode("utf-8", "replace").rstrip("\0").split("\0")
+    except OSError:                                                 # /proc の無い機械（Mac）
+        words = subprocess.run(["ps", "-o", "command=", "-p", pid], capture_output=True, text=True, errors="replace").stdout.split()
+    out = []
+    for w in words:
+        if len(out) == 3 or len(w) > 60 or "=" in w or "://" in w or not w.isprintable() or SECRET.search(w.upper()):
+            return " ".join([*out, "…"])
+        out.append(w)
+    return " ".join(out)
+
+
 def working(root) -> str | None:
     """この案件（root と、この道具のある案件）で、無人の作業が今動いていれば、その説明。呼んだ側の環境変数・親・端末は見ない。"""
     cases = {c: top for c, top in map(_case, (root, HOME)) if c}
     for pid, name, at in _sessions():
         if _case(at)[0] in cases:
-            return f"この案件で無人の作業が動いている（{name}、番号 {pid}）"
+            return (f"この案件で無人の作業が動いている（{name}、番号 {pid}）。処理の命令は `{_head(pid)}`。"
+                    f"会話がもう終わっているなら、残った処理なので、中身を確かめて、人が端末で `kill {pid}` を打つ")
     for common, top in cases.items():
         trees = {top, common.parent}
         for f in common.glob("worktrees/*/gitdir"):
@@ -246,7 +261,7 @@ def unapproved(root: pathlib.Path, path: str, past: bool = False) -> str | None:
         return None
     why = (f"script/gn/ が、main に入った物と違う（人の承認の前。{off}）。入口の変更は、定義の PR で先に入れる" if known else
            "main の記録が読めないので、承認された入口かを照らせない。`git fetch origin main` をしてから回す")
-    now = (f"{busy}。終わるのを待つか、別の複製で試すか、承認して main に入れる" if busy else
+    now = (f"{busy}。会話が続いているなら、終わるのを待つか、別の複製（`git clone` で作る。worktree は同じ案件と見る）で試すか、承認して main に入れる" if busy else
            "人がいるなら、端末か会話から打つ（切り離した処理と定時の処理は、人がいないと見る）。GitHub の job なら、`container:` を使わない job で回す")
     return f"入口（{path}）を起こさない。{why}。{now}"
 

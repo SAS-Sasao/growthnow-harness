@@ -687,7 +687,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>人がいない間に打てる命令</td>
-<td><div class="cw xl"><span class="s"><code class="nw">script/gn/&lt;部品&gt;/</code> の入口は、中身・実行の印・ファイルの一覧が main の記録と同じときだけ打てる。</span><span class="s">入口の変更は、先に PR にして人の承認を得る（<code class="nw">CODEOWNERS</code> と、案件リードが人を待つ一覧に入っている）。</span><span class="s">入口を中で走らせる道具（環境をそろえる道具など）も、同じ照らしを通す。</span><span class="s">人がいる時は、承認の前でも、人が中身を読んで <code>! script/gn/&lt;部品&gt;/test &lt;結果のフォルダ&gt;</code> を打てる。</span><span class="s">同じ照らしを、入口を起こす直前にも <code class="nw">tools/stacks/launch.py</code> がする。</span><span class="s">道具・シェルの台本・pytest のどこから呼んでも止まる（台本に <code class="nw">script/gn/</code> の入口を直に書いた分は見えないので、入口は必ず道具から打つ）。</span><span class="s">人が打ったと見るのは、端末・Claude Code の会話・GitHub の job から打った時だけで、切り離した処理（<code class="nw">setsid -f</code> など）・定時の処理・コンテナの job では、承認された入口だけが動く。</span><span class="s">同じ案件（worktree も）のどこかで無人の作業が動いている間は、人が別の端末で打っても、承認の前の入口は動かない。</span><span class="s">終わるのを待つか、別の複製で試す。</span><span class="s">人がいない間の目印（<code class="nw">GROWTHNOW_</code> の環境変数）を外す・書き換える命令は止める</span></div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">script/gn/&lt;部品&gt;/</code> の入口は、中身・実行の印・ファイルの一覧が main の記録と同じときだけ打てる。</span><span class="s">入口の変更は、先に PR にして人の承認を得る（<code class="nw">CODEOWNERS</code> と、案件リードが人を待つ一覧に入っている）。</span><span class="s">入口を中で走らせる道具（環境をそろえる道具など）も、同じ照らしを通す。</span><span class="s">人がいる時は、承認の前でも、人が中身を読んで <code>! script/gn/&lt;部品&gt;/test &lt;結果のフォルダ&gt;</code> を打てる。</span><span class="s">同じ照らしを、入口を起こす直前にも <code class="nw">tools/stacks/launch.py</code> がする。</span><span class="s">道具・シェルの台本・pytest のどこから呼んでも止まる（台本に <code class="nw">script/gn/</code> の入口を直に書いた分は見えないので、入口は必ず道具から打つ）。</span><span class="s">人が打ったと見るのは、端末・Claude Code の会話・GitHub の job から打った時だけで、切り離した処理（<code class="nw">setsid -f</code> など）・定時の処理・コンテナの job では、承認された入口だけが動く。</span><span class="s">同じ案件（worktree も）のどこかで無人の作業が動いている間は、人が別の端末で打っても、承認の前の入口は動かない。</span><span class="s">終わるのを待つか、別の複製（<code class="nw">git clone</code> で作る。worktree は同じ案件と見る）で試す。</span><span class="s">会話が終わっても、会話が起こした常駐の処理が残っていると止まるので、止まる文に出た処理の中身を確かめて <code class="nw">kill 番号</code> で止める。</span><span class="s">人がいない間の目印（<code class="nw">GROWTHNOW_</code> の環境変数）を外す・書き換える命令は止める</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -1113,7 +1113,7 @@ def _(box, state):
 </div>
 <ul>
 <li>DB を使う案件では、先に <code>uv run python tools/stacks/environment.py prepare</code> で道具と DB をそろえる</li>
-<li>承認の前の入口を <code class="nw">up</code> で起こせるのは、人が端末か会話から打った時だけである。起きた部品は、<code class="nw">up</code> が終わった後も動き続ける</li>
+<li>承認の前の入口を <code class="nw">up</code> で起こせるのは、人が端末か会話から打ち、この案件で無人の作業が動いていない時だけである。起きた部品は、<code class="nw">up</code> が終わった後も動き続ける</li>
 <li><code class="nw">up</code> は <code class="nw">db_reset</code> を打つので、<code class="nw">env.services</code> の DB の中身は消える</li>
 <li><code class="nw">db_reset</code> と <code class="nw">seed</code> は、道具が起こした DB（<code class="nw">env.services</code>）のある案件でだけ書ける。無い案件で打つと、手元の設定が指す開発用や外の DB に届くためである</li>
 <li>部品の記録は <code class="nw">out/nightly/app/</code> に残る。<code class="nw">up</code> の記録は <code class="nw">up.log</code>。このフォルダを消すか、作業場所を動かすと、見張りが気づいて部品を止める</li>

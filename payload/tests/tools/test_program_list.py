@@ -315,7 +315,7 @@ def test_読み手の答えの欄は_手引きの表に全部ある():
 def test_読み手の欄と_CI_の段と_終わりの条件は_ほかの枝と合わせた後も残る():
     from stacks import stack
     assert "entry.programs" in stack.FIELDS and "programs" in stack.ENTRIES
-    assert "tools/program_list.py check --base" in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    assert "tools/program_list.py check ${{ github.event_name == 'pull_request' && '--base FETCH_HEAD' || '' }}" in (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     assert "tools/program_list.py check" in (ROOT / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
 
 

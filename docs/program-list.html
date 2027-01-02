@@ -222,9 +222,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./program-list.html" aria-current="page">プログラム一覧</a><div class="toc">
 <ul>
 <li><a href="#s-使い方">使い方</a></li>
+<li><a href="#s-全部のソースは-5-つのどれか-1-つに入る">全部のソースは、5 つのどれか 1 つに入る</a></li>
 <li><a href="#s-終わりの値と-止まる物-知らせる物">終わりの値と、止まる物・知らせる物</a></li>
 <li><a href="#s-Excel-の本">Excel の本</a></li>
 <li><a href="#s-実コードの数え方">実コードの数え方</a></li>
+<li><a href="#s-試験の数え方">試験の数え方</a></li>
 <li><a href="#s-分け方の欄">分け方の欄</a></li>
 <li><a href="#s-ほかの言語を足す-読み手">ほかの言語を足す（読み手）</a></li>
 </ul>
@@ -243,12 +245,50 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="nw">templates/program-map.yaml</code> を <code>docs/02-design/05-modules/program-map.yaml</code> に写し、業務機能とモジュールの分け方を書く</li>
 <li>一覧を書く</li>
 </ol>
-<figure class="term term-shell" aria-label="ターミナルで実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/program_list.py write">uv run python tools/program_list.py write  <span class="cm"> # docs/00-project/program-list.tsv をソースから書き直す</span></span><span class="ln cmd" data-text="uv run python tools/program_list.py check">uv run python tools/program_list.py check  <span class="cm"> # 一覧とソースのずれ・分け方に無いファイルで止める</span></span><span class="ln cmd" data-text="uv run python tools/program_list.py size">uv run python tools/program_list.py size   <span class="cm"> # 業務機能ごとの本数・実コード・試験の数（タブ区切り）</span></span><span class="ln cmd" data-text="uv run python tools/program_list.py book">uv run python tools/program_list.py book   <span class="cm"> # Excel の本と、同じ集計の TSV を deliverables/50-実装/プログラム一覧/ に作る</span></span></code></pre></figure>
+<figure class="term term-shell" aria-label="ターミナルで実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/program_list.py write">uv run python tools/program_list.py write  <span class="cm"> # docs/00-project/program-list.tsv をソースから書き直す</span></span><span class="ln cmd" data-text="uv run python tools/program_list.py check">uv run python tools/program_list.py check  <span class="cm"> # 一覧とソースのずれ・分け方に無いファイルで止める</span></span><span class="ln cmd" data-text="uv run python tools/program_list.py size">uv run python tools/program_list.py size   <span class="cm"> # 業務機能ごとの本数・実コード・試験の数（タブ区切り）</span></span><span class="ln cmd" data-text="uv run python tools/program_list.py book">uv run python tools/program_list.py book   <span class="cm"> # Excel の本と、同じ集計の TSV を deliverables/50-実装/DOC-B10_プログラム一覧/ に作る</span></span></code></pre></figure>
 
 <ol start="3">
 <li>ソースを直したら <code class="nw">write</code> を打ち、変わった一覧を一緒に commit する。CI は <code class="nw">check</code> で、一覧とソースのずれを止める</li>
 </ol>
 <p>一覧は 1 行 1 ファイルなので、別のファイルを直した 2 つの枝は、ほとんどの場合そのまま合わさる。隣り合う行でぶつかったときは、どちらの側を選んでもよく、<code class="nw">write</code> を 1 回打てば正しい一覧に戻る。</p>
+<h2 id="s-全部のソースは-5-つのどれか-1-つに入る">全部のソースは、5 つのどれか 1 つに入る</h2>
+<p>数えなかったファイルが黙って消えると、見積の根拠が狂う。そこで、Git が見ている全部のソースを、次の 5 つのどれか 1 つに必ず入れる。
+どれにも入らないソースが 1 つでもあれば、名前を出して止める（終わりの値 2。一覧・集計・本も作らない）。</p>
+<p><strong>全部のソース ＝ 実コード ＋ 試験 ＋ 自動で作った物 ＋ 数えられない ＋ 外すと決めた物</strong>（<code class="nw">check</code> の終わりと、本の「読み方」に本数が出る）</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>分け</th>
+<th>入る物</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>実コード</td>
+<td><div class="cw xl">分け方が「数える」とした種類で、行を数えられたファイル</div></td>
+</tr>
+<tr>
+<td>試験</td>
+<td><div class="cw xl">作り方の定義が試験とする場所と名前の物。定義が決めていなければ、言語ごとの名前の形（<code class="nw">*.test.*</code>・<code class="nw">*.spec.*</code>・<code class="nw">test_*.py</code>・<code class="nw">*_test.*</code>・<code class="nw">*Test.java</code> など）。<code class="nw">src</code> の中にあっても試験に数える</div></td>
+</tr>
+<tr>
+<td>自動で作った物</td>
+<td><div class="cw xl">定義の <code class="nw">generated</code>・<code class="nw">db/schema.sql</code>・<code class="nw">db/migrations/</code></div></td>
+</tr>
+<tr>
+<td>数えられない</td>
+<td><div class="cw xl">文が閉じていない・文字コードが違う・読み手の無い種類のファイル</div></td>
+</tr>
+<tr>
+<td>外すと決めた物</td>
+<td><div class="cw xl"><code class="nw">skip</code>（理由を書く）・定義の <code class="nw">other</code> と <code class="nw">outside</code>・取り寄せる部品の指定（<code class="nw">depends</code>）・配った道具・文書と設計と開発の道具のフォルダ・規模に数えない種類（データなど）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ソースとは、言語の分かるファイル（拡張子・名前・先頭の <code class="nw">#!</code> で見分ける。数え方の決まりが無い言語も入る）と、<code class="nw">roots</code> の中の全部のファイルと、作り方の定義がソースか試験とするファイルである。
+<code class="nw">roots</code> の外にある設定とデータの形（YAML・JSON・CSV など）と文書は、見ていない。</p>
 <h2 id="s-終わりの値と-止まる物-知らせる物">終わりの値と、止まる物・知らせる物</h2>
 <div class="tbl stack">
 <table>
@@ -264,7 +304,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>止める（1）</td>
 </tr>
 <tr>
-<td><div class="cw xl">新しく足したソースに、先頭の説明が無い（<code class="nw">--base</code> を付けたとき。名前を変えた・動かしただけの物は除く）</div></td>
+<td><div class="cw xl">どこにも数えていないソースがある（<code class="nw">roots</code> の外で、<code class="nw">skip</code> にも無い）</div></td>
+<td>止める（2）</td>
+</tr>
+<tr>
+<td><div class="cw xl">新しく足したソースに、先頭の説明が無い（<code class="nw">--base</code> を付けたとき）</div></td>
 <td>止める（1）</td>
 </tr>
 <tr>
@@ -272,7 +316,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>確かめていないと知らせる（2）</td>
 </tr>
 <tr>
-<td><div class="cw xl">前からあるソースに説明が無い・数えられないファイル・行き先の分からない読み込み・当たるファイルの無い分け方の行・説明の中の社内の語・Excel がソースより古い（説明や呼び合いだけが変わったときも）</div></td>
+<td><div class="cw xl">前からあるソースに説明が無い・数えられないファイル・数えられない試験・試験の名前なのに試験が読めないファイル・実コードがあるのに試験が 1 本も無い業務機能・行き先の分からない読み込み・当たるファイルの無い分け方の行・説明の中の社内の語・Excel がソースより古い（説明や呼び合いだけが変わったときも）</div></td>
 <td>知らせる（0）</td>
 </tr>
 <tr>
@@ -282,9 +326,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p><code class="nw">check --book</code> は納める前に使う。分け方か Excel が無い・Excel が一覧より古いときも止める。</p>
+<p>名前を変えた・動かしただけのファイルは、新しいとみなさない。動かして中身を半分より多く書き直した物は、新しく足した物として説明を求める（Git の名前の変更の見分け方と同じ）。
+説明を書けない形（CSV・JSON など）には求めない。</p>
+<p><code class="nw">check --book</code> は納める前に使う。分け方か Excel が無い・Excel が一覧より古い・<strong>本に社内の語が残っている</strong>ときも止める。</p>
 <h2 id="s-Excel-の本">Excel の本</h2>
-<p><code class="nw">book</code> は、一覧と同じソースから <code>deliverables/50-実装/プログラム一覧/プログラム一覧.xlsx</code> を作る。同じソースからは、いつ・どこで作っても同じバイトの本になる。</p>
+<p><code class="nw">book</code> は、一覧と同じソースから、文書の目録の DOC-B10 の置き場所に本を作る。案件がこの文書を「作成する」と決めると（<code>docs/00-project/tailoring.yaml</code>）、文書一式の生成（<code class="nw">render.py</code>）からも同じ本が出る。中身が前の本と同じなら作り直さない。同じソースからは、いつ・どこで作っても同じバイトの本になる。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -324,9 +370,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>図の箱と線の置き場所は計算で決まる。人が決めるのは、どのファイルを 1 枚にまとめるか（分け方の <code class="nw">figures</code>）だけである</li>
 <li>線が箱や字を横切る図は出さない。避けて引けない線は図から外し、外した組と数を図の下に書く</li>
-<li>隣に出る <code class="nw">プログラム一覧_規模.tsv</code> は、見積の道具が読むための同じ集計である</li>
+<li>隣に出る <code class="nw">DOC-B10_プログラム一覧_規模.tsv</code> は、見積の道具が読むための同じ集計である</li>
 <li>和文の字体（BIZ UDPGothic か Noto Sans CJK JP）が要る。無いときは作らずに止める</li>
-<li>説明の文はソースから写す。説明に社内の語があると本にも出るので、<code class="nw">check</code> が知らせた所をソースで直してから作る</li>
+<li>客先に渡す物である。<code class="nw">.github</code> と <code class="nw">.devcontainer</code> の下のファイルは、文字の一覧にだけ載せ、本からは外す。ソースの控えの番号も載せない</li>
+<li>説明の文はソースから写す。説明かファイルの名前に社内の語があると本にも出るので、<code class="nw">check</code> が知らせた所をソースで直してから作る。案件で出してよい語は <code class="nw">tailoring.yaml</code> の <code class="nw">words.allow</code> に書く</li>
 </ul>
 <h2 id="s-実コードの数え方">実コードの数え方</h2>
 <p>実コードは、空行・コメントだけの行・説明の文字列（先頭と途中の docstring）を除いた行である。空行＋コメント＋実コードは、いつも全部の行になる。</p>
@@ -334,10 +381,18 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>コードと同じ行にあるコメントは、その行を実コードに数える</li>
 <li>文字列の中の <code class="nw">//</code> や <code class="nw">#</code> はコメントではない。画面の地の文（<code class="nw">&lt;p&gt;</code> の中）の <code class="nw">//</code> も字である</li>
 <li>HTML の <code class="nw">script</code> と <code class="nw">style</code> の中は、それぞれの言語のコメントで数える</li>
-<li>YAML・TOML・Dockerfile は、<code class="nw">#</code> で始まる行をコメントとする。埋め込んだ手順（<code class="nw">run: |</code> など）の中の <code class="nw">#</code> の行も同じにする</li>
+<li>YAML・TOML・Dockerfile は、<code class="nw">#</code> で始まる行をコメントとする。埋め込んだ手順（<code class="nw">run: |</code> など）の中の <code class="nw">#</code> の行も同じにする。手順の中の読み込みの文（<code class="nw">&lt;&lt;EOF</code>）と、TOML の引用符 3 つの文字の中の <code class="nw">#</code> は字である</li>
+<li>先頭の <code class="nw">#!</code> の行は、どの言語でもコメントに数える</li>
 <li>JSON・CSV は空行だけを除く</li>
 <li>文が閉じていない・文字コードが違う・読み手の無い種類のファイルは「数えられない」とし、<strong>0 行にしない</strong>。合計には、数えていない本数を必ず付ける</li>
 <li>道具が作る物（作り方の定義の <code class="nw">generated</code>・<code class="nw">db/schema.sql</code>・<code class="nw">db/migrations/</code>）と、取り寄せた物（<code class="nw">depends</code>）・配った物は、分け方に書いてあっても規模に数えない</li>
+</ul>
+<h2 id="s-試験の数え方">試験の数え方</h2>
+<ul>
+<li>Python は、<code class="nw">test</code> で始まる関数を 1 本と数える。クラスの中（入れ子も）と、<code class="nw">if</code>・<code class="nw">try</code>・<code class="nw">with</code> の中も数える</li>
+<li>画面は、<code class="nw">it("題", …)</code>・<code class="nw">test("題", …)</code> を 1 本と数える。表で回す試験（<code class="nw">it.each</code>）は、題の付いた 1 つを 1 本とする。組（<code class="nw">describe</code>）・段（<code class="nw">step</code>）・前後の処理は数えない</li>
+<li>題が文字でない・知らない書き方の試験は、0 本にせず「数えられない試験」として、ファイルと行と本数を知らせる。本の「読み方」にも出る</li>
+<li>シナリオに結び付けた関数は、シナリオ 1 本と数える</li>
 </ul>
 <h2 id="s-分け方の欄">分け方の欄</h2>
 <p>どの並びも、上から見て先に当たった行を使う。glob の書き方は <a href="stack-definition.html">作り方の定義</a> と同じ。</p>
@@ -388,7 +443,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><code class="nw">tests</code></td>
-<td><div class="cw xl"><code class="nw">kinds</code> は試験の種類（単体・シナリオ・画面）、<code class="nw">areas</code> は番号やタグから業務機能が決まらない試験の置き場所。<code class="nw">first: true</code> は番号より場所を先に見る</div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">kinds</code> は試験の種類（単体・シナリオ・画面）、<code class="nw">areas</code> は番号やタグから業務機能が決まらない試験の置き場所（無ければ <code class="nw">files</code> の業務機能）。</span><span class="s">どのファイルが試験かは道具が見分けるので、ここには書かない。</span><span class="s"><code class="nw">first: true</code> は番号より場所を先に見る</span></div></td>
 </tr>
 <tr>
 <td><code class="nw">figures</code></td>
@@ -400,7 +455,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-ほかの言語を足す-読み手">ほかの言語を足す（読み手）</h2>
 <p>道具は言語の名前を知らない。作り方の定義の部品に <code class="nw">entry.programs</code> を書くと、その部品のファイルは案件の読み手（例: <code class="nw">script/gn/api/programs</code>）が読む。
 書かなければ、同梱の読み手（Python・TypeScript・JavaScript・CSS・HTML・SQL・シェル・設定のファイル）が読む。</p>
-<p>読み手は、標準入力から JSON（<code class="nw">files</code> 読むファイル・<code class="nw">known</code> 一覧の全部のファイル・<code class="nw">tables</code> テーブルの名前・<code class="nw">scenarios</code> シナリオの題・<code class="nw">features</code> ファイルごとの題）を受け、
+<p>読み手は、標準入力から JSON（<code class="nw">files</code> 読むファイル・<code class="nw">known</code> 一覧の全部のファイル・<code class="nw">tables</code> テーブルの名前・<code class="nw">test_files</code> 渡した中の試験のファイル・<code class="nw">scenarios</code> シナリオの題・<code class="nw">features</code> ファイルごとの題）を受け、
 標準出力に <code>{"files": {パス: 答え}, "unread": {パス: 数えられない訳}}</code> を返す。答えに無いファイルは「数えられない」になる。</p>
 <div class="tbl stack">
 <table class="n1">
@@ -462,6 +517,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td><code class="nw">tests</code></td>
 <td><div class="cw">試験の並び。{name} か {scenario}</div></td>
+</tr>
+<tr>
+<td><code class="nw">unknown_tests</code></td>
+<td><div class="cw">試験らしいが、数えられない書き方の行</div></td>
+</tr>
+<tr>
+<td><code class="nw">no_head</code></td>
+<td><div class="cw">先頭の説明を書けない形か</div></td>
 </tr>
 </tbody>
 </table>

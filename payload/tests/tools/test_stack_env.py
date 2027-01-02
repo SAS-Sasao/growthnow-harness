@@ -517,8 +517,9 @@ def test_SE_UT_67_見ていない事を言う(home, sh):
 def test_SE_UT_68_入口に渡る物(home, sh):
     look = '#!/bin/sh\n[ "$PWD" = "$(cd "$(dirname "$0")/../../.." && pwd)" ] || exit 7\ncat "$COMPOSE_FILE" > ../file || exit 8\n'
     root = project(home, files={"script/gn/api/db_reset": look + RESET})
-    p = sh(root, "prepare")
+    p = sh(root, "prepare", DOCKER_HOST="unix:///run/user/1/docker.sock")      # 入口の docker も、DB を起こした Docker に当たる
     assert p.returncode == 0, p
+    assert sh.seen.read_text(encoding="utf-8").count("DOCKER_HOST=unix:///run/user/1/docker.sock\n") == 2
     assert list(yaml.safe_load((root.parent / "file").read_text(encoding="utf-8"))["services"]) == ["db"]
     put(root, {"script/gn/api/db_reset": "#!/bin/sh\nexit 9\n"})
     assert sh(root, "reset").returncode == 1

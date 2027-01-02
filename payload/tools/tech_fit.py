@@ -14,7 +14,7 @@
   spec_check は同じ照らしを TF1（設計の確定。凍結で止まる）と TF2（要件の案と、止めない知らせ）で出す。
 
 終了コード: 0 = 止める物が無い・要件の案 / 1 = 設計の段に使えない組か fit の誤りがある / 2 = 走らせられない（原本や表が読めない）。
-  recheck は 0 = 変わりなし / 1 = 見直す行がある / 2 = 変わった行は無いが、読めない頁があった。
+  recheck は 0 = 変わりなし / 1 = 見直す行があるか、未確認に落ちる期限が近い / 2 = 走らせられない / 3 = 変わった行は無いが、読めない頁があった。
 """
 from __future__ import annotations
 
@@ -42,6 +42,7 @@ EMBED = "組み込みDB"                          # アプリに入る DB。版�
 KINDS = (*RUNS, "DB", EMBED)
 OTHER = "other"                               # 表に無い技術・置き場所を表す番号。name に名前を書く
 UNREAD = "読めなかった: "
+GONE = ""                                      # 無くなった頁の中身
 UNSEEN = "見ていない物: 使用許諾・アプリの大きさと実行時間（上限を出すだけで、比べない）・地域とデータの持ち出し"
 SOON = 30                                     # 古くなる何日前から知らせるか
 ROW_KEYS = {"tech", "at", "state", "versions", "min", "others", "beta", "condition", "checked", "evidence"}
@@ -932,11 +933,16 @@ def _quoted(quote: str, page: str) -> bool:
 
 def _fetch(url: str) -> str:
     import http.client
+    import urllib.error
     import urllib.request
     req = urllib.request.Request(url, headers={"User-Agent": "generic-docs-fetcher/1.0"})
     try:
         with urllib.request.urlopen(req, timeout=60) as res:
             return res.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as e:
+        if e.code in (404, 410):                 # 読めないのでなく、根拠の頁が無くなった
+            return GONE
+        raise
     except http.client.HTTPException as e:       # 途中で切れた・壊れた返事。OSError でないので、読めない頁に揃える
         raise OSError(f"{type(e).__name__}: {e}") from e
 
@@ -959,6 +965,9 @@ def recheck(table: Table, fetch=_fetch):
             got = pages[url]
             if isinstance(got, OSError):
                 lost.append(f"{url} を読めない（{got}）")
+                continue
+            if got[0] == GONE:
+                why.append(f"{url} の頁が無くなった（404・410 か、中身が空）")
                 continue
             why += [f"{url} に引用の文が無い: {q}" for q in _quotes(e) if not _quoted(q, got[1])]
             m = PAGE_DATE.search(got[0])
@@ -1014,8 +1023,13 @@ def _recheck(root: pathlib.Path, today: datetime.date) -> int:
     for row, why in found:
         print(f"{row['tech']} × {row['at']}: {why}")
     lost = sum(why.startswith(UNREAD) for _, why in found)
+    ends = [r["checked"] + datetime.timedelta(days=table.data["stale_days"]) for r in table.rows.values() if r["state"] != NG]
+    near = [d for d in ends if (d - today).days <= SOON]
     print(f"見直す行 {len(found) - lost} 件（頁を読み、行と checked を直す）。読めなかった行 {lost} 件（変わったかは分からない。後でもう一度打つ）")
-    return 1 if len(found) > lost else 2 if lost else 0
+    if near:
+        past = sum(d < today for d in near)
+        print(f"期限: {len(near) - past} 行が {SOON} 日以内に「{UNKNOWN}」へ落ちる（早い物は {min((d for d in near if d >= today), default='無し')} まで）。すでに落ちた行 {past} 件")
+    return 1 if len(found) > lost or near else 3 if lost else 0
 
 
 def main(argv: list[str] | None = None) -> int:

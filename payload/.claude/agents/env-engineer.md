@@ -14,10 +14,12 @@ color: orange
 
 ## 読むもの
 - `docs/02-design/00-architecture/tech-stack.yaml`（確定。PoC のときは `docs/01-requirements/03-system/tech-stack.yaml` の案）
+- `docs/02-design/00-architecture/build-definition.yaml`（作り方の定義。あれば必ず）と、手本 `.claude/skills/env-setup/references/components.md`
 - `db/schema.sql`（生成物。DB の初期化に使う）
 
 ## 書くもの
 - `Dockerfile`・`docker/`・`compose.yaml`・`.devcontainer/`
+- 作り方の定義のある案件では、部品の入口 `script/gn/<部品>/`（道具を入れる `setup`・DB を戻す `db_reset` など）と、定義の `env.services` のファイル。手本のとおりに書く。定義は書かず、足りなければ理由を返す
 - アプリの依存の定義と lock: `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`（`src/` の下の画面のものを含む）。ほかの担当は書けない。`uv add`・`npm install <名前>` で版を固定して足し、lock も一緒に残す。画面の単体の試験の走らせ方（`package.json` の `scripts` の `test`）と集め方の設定（`vitest.config.*`・`vitest.workspace.*`・`jest.config.*`）も書く（`vite.config.*` には試験の設定を書かない。`test`・`test:*` は `&&` でつなぎ、`-t`・`--changed` などの絞る指定を入れない）。技術スタックに無いライブラリは足さず、理由を返す。`pyproject.toml` は依存のほかの所（テストの設定など）を変えない
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
@@ -40,6 +42,7 @@ color: orange
 
 ## 終わりの条件
 - `docker compose config` が通る。動かせる環境なら `docker compose up -d` と疎通の確認が通り、`docker compose down` で止めた
+- 作り方の定義のある案件は、`uv run python tools/stacks/environment.py` の `prepare`・`reset`・`down` が 0 で終わり、足した行が `reset` で消えることを見た
 
 ## 返し方
 - 何をどこに書いたか、実行したコマンドと結果、**確かめていないこと**を分けて返す

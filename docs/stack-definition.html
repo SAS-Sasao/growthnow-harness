@@ -227,6 +227,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-分類と-glob">分類と glob</a></li>
 <li><a href="#s-指摘">指摘</a></li>
 <li><a href="#s-入口の約束">入口の約束</a></li>
+<li><a href="#s-道具と-DB-をそろえる">道具と DB をそろえる</a></li>
 <li><a href="#s-結果の読み取りの約束">結果の読み取りの約束</a></li>
 <li><a href="#s-確定の一覧の形">確定の一覧の形</a></li>
 <li><a href="#s-UT-と部品の対応">UT と部品の対応</a></li>
@@ -747,6 +748,76 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><code class="nw">db_reset</code> は、試験の前と、シナリオの 1 本ごとの間に呼ばれる。2 つの部品が同じ DB を使うなら、片方に書き、もう片方は <code class="nw">absent</code> に理由を書く</li>
 <li>部品は一緒に起こされるので、<code class="nw">alive.url</code> の番号は部品ごとに変える</li>
 </ul>
+<h2 id="s-道具と-DB-をそろえる">道具と DB をそろえる</h2>
+<p><code class="nw">env.tools</code> と <code class="nw">env.services</code> を書いた部品の道具と DB は、<code class="nw">tools/stacks/environment.py</code> が手元でも CI でも同じ手順でそろえる。定義の無い案件と同梱の部品では、何もせずに 0 で終わる。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code>uv run python tools/stacks/environment.py check</code></div></td>
+<td><div class="cw xl">DB を起こす compose のファイルを確かめる。Docker は要らない</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code>uv run python tools/stacks/environment.py prepare</code></div></td>
+<td><div class="cw xl"><code class="nw">check</code> → <code class="nw">setup</code> と版の照らし → DB を起こして healthcheck の合格まで待つ → <code class="nw">db_reset</code> を 2 度。2 度目で、表のある DB からも戻せることを見る</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code>uv run python tools/stacks/environment.py reset</code></div></td>
+<td><div class="cw xl"><code class="nw">db_reset</code> を打つ。この道具が起こした DB が動いている時だけ打つ</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code>uv run python tools/stacks/environment.py down</code></div></td>
+<td><div class="cw xl">この道具が起こした DB を、データごと消す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>どの命令も <code class="nw">--component 部品</code> で部品を選べる。同じ DB を使う別の部品が <code class="nw">db_reset</code> を持つときは、その部品もそろえる</li>
+<li>CI では、checkout と <code class="nw">uv sync</code> の後に <code class="nw">uses: ./tools/stacks/env</code> と書いて呼ぶ（<code class="nw">with: {component: 部品}</code>）。接続の値は、後の段に環境変数で渡る</li>
+<li>試験の間に戻す道具は、<code>environment.Environment(root)</code> を 1 度作り、試験ごとに <code class="nw">reset()</code> を呼ぶ。同じ DB を取り合うので、試験は 1 本ずつ回す</li>
+<li>終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無い・DB をまだ起こしていない）</li>
+</ul>
+<p>DB のファイルには、次を必ず書く。<code class="nw">db_reset</code> はデータを消すので、開発用や本番の DB につながる書き方は <code class="nw">check</code> が止める。</p>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>書く物</th>
+<th>決まり</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">x-env</code>（一番外）</td>
+<td><div class="cw xl">接続の値を「名前: 値」で書く。入口・試験・アプリに、同じ名前の環境変数で渡る。つなぐ先は <code class="nw">127.0.0.1</code> だけで、番号はこのファイルの <code class="nw">ports</code> が出す物だけ</div></td>
+</tr>
+<tr>
+<td><code class="nw">image</code></td>
+<td><div class="cw xl">版を固定する。<code class="nw">latest</code>・版なし・変数は誤り</div></td>
+</tr>
+<tr>
+<td><code class="nw">healthcheck</code></td>
+<td><div class="cw xl">起きたことの確かめ方。無いと、起きる前に試験が始まる</div></td>
+</tr>
+<tr>
+<td><code class="nw">ports</code></td>
+<td><div class="cw xl">外の番号を 1 つずつ決めて書く</div></td>
+</tr>
+<tr>
+<td>書けない物</td>
+<td><div class="cw xl"><code class="nw">container_name</code>・<code class="nw">include</code>・<code class="nw">extends</code>・共有のデータの置き場所（<code class="nw">volumes</code> の <code class="nw">external</code> と <code class="nw">name</code>）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>入口と DB のファイルの例は、案件の <code>.claude/skills/env-setup/references/components.md</code> にある。</p>
 <h2 id="s-結果の読み取りの約束">結果の読み取りの約束</h2>
 <ul>
 <li>判定は結果のファイルでする。渡したフォルダの下の全部の <code class="nw">*.xml</code> を読む。壊れた XML があるとき、<code class="nw">*.xml</code> が無くほかの拡張子のファイルだけがあるときは不合格である</li>
@@ -781,6 +852,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <h2 id="s-まだ決まっていないこと-見ていない物">まだ決まっていないこと・見ていない物</h2>
 <ul>
 <li>PostgreSQL 以外の表の作成の文（<code class="nw">own_ddl</code> の <code class="nw">glob</code> に当たる分。当たらない分は今までどおり照らす）と、OpenAPI 以外の IF は、設計と照らさない。層の向きも見ない</li>
+<li><code class="nw">db_reset</code> が本当に前のデータを消したかは、どの DB にも効く確かめ方が無いので、機械では見ない。環境の担当が、足した行の消えることを見て返す</li>
 <li>画面越しにしか確かめられない製品（ローコードなど）は、単体の試験と、試験を先に書く順を守れない。受けるときは、守れないことを承認の表に書く</li>
 <li>適合の件（守りが本当に止めるかを確かめる件）の一覧は <code>tools/stacks/conform-cases.yaml</code> にあり、走らせる道具はまだ無い</li>
 </ul>

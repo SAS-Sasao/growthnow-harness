@@ -162,6 +162,34 @@ outside: [{glob: "seeds/**", reason: 見本データ}]
 - `db_reset` は、試験の前と、シナリオの 1 本ごとの間に呼ばれる。2 つの部品が同じ DB を使うなら、片方に書き、もう片方は `absent` に理由を書く
 - 部品は一緒に起こされるので、`alive.url` の番号は部品ごとに変える
 
+## 道具と DB をそろえる
+
+`env.tools` と `env.services` を書いた部品の道具と DB は、`tools/stacks/environment.py` が手元でも CI でも同じ手順でそろえる。定義の無い案件と同梱の部品では、何もせずに 0 で終わる。
+
+| 命令 | すること |
+|---|---|
+| `uv run python tools/stacks/environment.py check` | DB を起こす compose のファイルを確かめる。Docker は要らない |
+| `uv run python tools/stacks/environment.py prepare` | `check` → `setup` と版の照らし → DB を起こして healthcheck の合格まで待つ → `db_reset` を 2 度。2 度目で、表のある DB からも戻せることを見る |
+| `uv run python tools/stacks/environment.py reset` | `db_reset` を打つ。この道具が起こした DB が動いている時だけ打つ |
+| `uv run python tools/stacks/environment.py down` | この道具が起こした DB を、データごと消す |
+
+- どの命令も `--component 部品` で部品を選べる。同じ DB を使う別の部品が `db_reset` を持つときは、その部品もそろえる
+- CI では、checkout と `uv sync` の後に `uses: ./tools/stacks/env` と書いて呼ぶ（`with: {component: 部品}`）。接続の値は、後の段に環境変数で渡る
+- 試験の間に戻す道具は、`environment.Environment(root)` を 1 度作り、試験ごとに `reset()` を呼ぶ。同じ DB を取り合うので、試験は 1 本ずつ回す
+- 終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無い・DB をまだ起こしていない）
+
+DB のファイルには、次を必ず書く。`db_reset` はデータを消すので、開発用や本番の DB につながる書き方は `check` が止める。
+
+| 書く物 | 決まり |
+|---|---|
+| `x-env`（一番外） | 接続の値を「名前: 値」で書く。入口・試験・アプリに、同じ名前の環境変数で渡る。つなぐ先は `127.0.0.1` だけで、番号はこのファイルの `ports` が出す物だけ |
+| `image` | 版を固定する。`latest`・版なし・変数は誤り |
+| `healthcheck` | 起きたことの確かめ方。無いと、起きる前に試験が始まる |
+| `ports` | 外の番号を 1 つずつ決めて書く |
+| 書けない物 | `container_name`・`include`・`extends`・共有のデータの置き場所（`volumes` の `external` と `name`） |
+
+入口と DB のファイルの例は、案件の `.claude/skills/env-setup/references/components.md` にある。
+
 ## 結果の読み取りの約束
 
 - 判定は結果のファイルでする。渡したフォルダの下の全部の `*.xml` を読む。壊れた XML があるとき、`*.xml` が無くほかの拡張子のファイルだけがあるときは不合格である
@@ -201,5 +229,6 @@ outside: [{glob: "seeds/**", reason: 見本データ}]
 ## まだ決まっていないこと・見ていない物
 
 - PostgreSQL 以外の表の作成の文（`own_ddl` の `glob` に当たる分。当たらない分は今までどおり照らす）と、OpenAPI 以外の IF は、設計と照らさない。層の向きも見ない
+- `db_reset` が本当に前のデータを消したかは、どの DB にも効く確かめ方が無いので、機械では見ない。環境の担当が、足した行の消えることを見て返す
 - 画面越しにしか確かめられない製品（ローコードなど）は、単体の試験と、試験を先に書く順を守れない。受けるときは、守れないことを承認の表に書く
 - 適合の件（守りが本当に止めるかを確かめる件）の一覧は `tools/stacks/conform-cases.yaml` にあり、走らせる道具はまだ無い

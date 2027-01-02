@@ -120,7 +120,9 @@ def test_前の検査が落ちても_後の検査を全部回し_job_は赤の�
     for s in checks[1:]:                                                                 # 条件は、許した文との一致で見る。足すと、いつも飛ぶ段や、片方の起動だけの段が作れる
         only = [" && github.event_name == 'pull_request'"] if re.search("FETCH_HEAD|--base", s["run"].replace(BASE_IF_PR, "")) and "parts.py test" not in s["run"] else [""]
         assert s.get("if") in [f"${{{{ !cancelled(){x}{y} }}}}" for x in ("", *(f" && steps.{i}.outcome == 'success'" for i in ("ready", "prepare"))) for y in only] \
-            + ["always()"] * (name == "spec-check.yml" and "report.md" in s["run"] and re.findall(r"tools/\S+", s["run"]) in ([], ["tools/work_overlap.py"])), s.get("name")
+            + ["always()"] * (name == "spec-check.yml" and "report.md" in s["run"] and re.findall(r"tools/\S+", s["run"]) in ([], ["tools/work_overlap.py"], ["tools/fit_comment.py"])), s.get("name")
+    for s in checks:                                                                     # 長さを収める道具が動かなくても（用意が落ちた時も）、結果は PR に書く
+        assert "tools/fit_comment.py" not in s["run"] or re.search(r'tools/fit_comment\.py .*\|\| head -c "\$max" full\.md', s["run"]), s.get("name")
     # GitHub は、落ちた段が 1 つでもあれば job を不合格にする。それを消す書き方が無いことを見る
     assert "continue-on-error" not in data and not [s for s in steps if "continue-on-error" in s]
     for s in checks:                                                                     # 失敗を飲む書き方。許すのは、試験が 0 件の終わりの値と、PR へ書く 2 通り目と、知らせるだけの「重なり」の断りだけ

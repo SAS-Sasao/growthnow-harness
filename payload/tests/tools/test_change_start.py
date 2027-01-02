@@ -11,7 +11,7 @@ import change_log as CL
 import pytest
 import yaml
 from anchor_case import git
-from change_case import BODY, CR, LEDGER, case, dump, read
+from change_case import BODY, CR, LEDGER, approved, case, commit, dump, read, second, sign
 
 HERE = pathlib.Path(__file__).resolve().parent
 TOOL = HERE.parents[1] / "tools/change_log.py"
@@ -80,9 +80,40 @@ def test_残す先はそのマスタを指している(tmp_path, spec):
     root = case(tmp_path, body={"master_values": [keep], "changes": [*BODY["changes"], *add]})
     if "entity" in spec:
         dump(root, "specs/design/main/entities/EN-009.yaml", {"id": at, "table": "t9", "kind": "トランザクション", **spec["entity"]})
-    got = [m for lv, c, _, m in CF.check(root) if (lv, c) == ("error", "CH10") and "指していない" in m]
+    if "other" in spec:
+        commit(root, "起票", main=True)
+        second(root, changes=[{"at": at, "field": "attributes", "after": "商品"}], acceptance=BODY["acceptance"])
+        if spec["other"] == "承認":
+            approved(root, cid="CR-002")
+    found = [x for x in CF.check(root) if "指していない" in x[3] and x[3].startswith("CR-001")]
+    assert {(lv, c) for lv, c, *_ in found} <= {("warn", "CH10.残す先")}      # 前の版で通っていた依頼を、急に止めない
+    got = [m for *_, m in found]
     assert bool(got) is not spec["ok"], got
     assert all("商品" in m and spec["entity"]["name"] in m for m in got)
+
+
+def test_残す先の知らせは_重さの表にある():
+    levels = yaml.safe_load((HERE.parents[1] / "templates/standards/check-levels.yaml").read_text(encoding="utf-8"))["levels"]
+    assert levels["CH10.残す先"]["level"] == "中"
+
+
+# ---------------------------------------------------------------- 読点で切れた値
+@pytest.mark.parametrize("spec", cases("cut"))
+def test_読点で切れた値を_黙って受けない(tmp_path, spec):
+    """切れた理由のまま承認を受けると、承認の後は直せず、発注元の台帳にも切れた文が出る。"""
+    root = case(tmp_path, body={"master_values": []})
+    p = root / CR
+    text = p.read_text(encoding="utf-8")
+    assert text.count("master_values: []\n") == 1
+    p.write_text(text.replace("master_values: []\n", f"master_values:\n  - {spec['row']}\n"), encoding="utf-8")
+    commit(root, "起票", main=True)
+    got = [m for lv, c, _, m in CF.check(root) if lv == "error" or c == "CH10"]
+    if not spec["say"]:
+        assert got == []
+        return
+    assert [m for m in got if spec["say"] in m and "引用符" in m], got
+    with pytest.raises(ValueError, match="引用符"):
+        sign(root)
 
 
 # ---------------------------------------------------------------- 影響の一覧

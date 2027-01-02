@@ -170,6 +170,7 @@ def test_今の枝を聞く書き方は_HEAD_と読み_ほかの読めない形�
 
 def test_日本語の名前だけを変えた枝でも_順の誤りを止める(repo):  # noqa: F811
     project(repo)
+    shutil.copytree(ROOT / "templates", repo / "templates")      # 実装だけを変えた枝では、機能要件の範囲も読む
     commit(repo, "feat: 直した", {"src/受注.py": "X = 1\n"})
     p = push(repo)
     assert p.returncode == 2 and "DL2" in p.stderr, p.stderr

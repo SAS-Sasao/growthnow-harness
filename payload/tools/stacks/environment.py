@@ -2,21 +2,27 @@
 
   <命令> [--root 案件] [--component 部品]…    部品を書かなければ全部。打ち方の例は汎用版の手引き「作り方の定義」
     check      DB を起こす compose のファイル（env.services）の静的な確かめ。Docker は要らない
-    prepare    check → 入口 setup と版の照らし → DB を起こし、healthcheck の合格まで待つ → db_reset を 2 度 → 接続の値を CI の後の段へ渡す
+    prepare    check → 入口 setup と版の照らし → DB を起こし、healthcheck の合格まで待つ → db_reset を 2 度 → 接続の値を CI の後の段へ渡す。
+               途中で落ちるか止められたら、起こした DB を片付ける
     reset      db_reset を打つ。この道具が起こした DB が動いている時だけ
     down       この道具が起こした DB を、データごと消す
 
-試験の間に戻すとき（シナリオの 1 本ごと）は、初めに 1 度だけ作って何度も呼ぶ。試験を並べて回すと同じ DB を取り合うので、1 本ずつ回す。
+db_reset はデータを消すので、つなぐ先は人に書かせない。DB のファイルは中の番号だけを持ち、外の番号は Docker が空いている物から取る。
+接続の値（一番外の x-env）は ${db.host}・${db.port}・${db.address} の穴で書き、道具が今動いている自分の組に聞いて埋める。
+db_reset には、手元の接続の設定（環境変数）を渡さない。つなぐ先の Docker がこの機械の物でなければ、起こす・戻す・止めるのどれもしない。
+
+試験の間に戻すとき（シナリオの 1 本ごと）は、次の形で呼ぶ。同じ DB を取り合うので、試験は 1 本ずつ回す。
   env = environment.Environment(root); env.reset(); env.values      # values は接続の値（部品と試験に環境変数で渡す）
 
-接続の値は compose のファイルの一番外の x-env に書く。手元の設定より勝つので、開発用や本番の DB につながらない。
 定義の無い案件と同梱の部品は、今の CI と compose.yaml が用意するので、何もしない。
-終了コード: 0 = そろった / 1 = 確かめの誤り・入口か DB の失敗 / 2 = 始められない（定義が使えない・Docker が無い・DB をまだ起こしていない）。
+終了コード: 0 = そろった / 1 = 確かめの誤り・入口か DB の失敗 / 2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・
+戻す入口が無い・入口を走らせられない）。
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import os
 import pathlib
 import re
@@ -31,11 +37,31 @@ import source_yaml as yaml  # noqa: E402
 from stacks import definition as D  # noqa: E402
 
 SECONDS = {"setup": 900, "up": 180, "db_reset": 120}                # 待つ秒の上限
-LOCAL = ("127.0.0.1", "localhost", "[::1]", "::1")
+# DB のファイルに書ける欄。ほかの組・機械・ファイルに手が届く欄と、起きない・2 つ起きる欄は、ここに入れない
+TOP = ("services", "volumes", "x-env")
+SERVICE = ("image", "build", "platform", "environment", "ports", "healthcheck", "volumes", "tmpfs", "command", "entrypoint", "user", "depends_on", "init",
+           "shm_size", "ulimits", "mem_limit", "cap_add", "stop_grace_period")
+# ---- 接続の値
 NAME = re.compile(r"[A-Z][A-Z0-9_]*")
 TAKEN = re.compile(r"(?:GITHUB|RUNNER|ACTIONS|GN|GROWTHNOW|HARNESS|COMPOSE|DOCKER|LD|GIT|CI)_.*|PATH|HOME|SHELL|USER|CI|IFS|ENV|BASH_ENV|TMPDIR")    # 道具と箱が使う名前
-ADDRESS = re.compile(r"(?:127\.0\.0\.1|localhost|\[::1\])[:,](\d+)")                  # 値の中の、この機械の番号
-REMOTE = re.compile(r"(?:://(?:[^/\s]*@)?|@tcp\()(\[[^\]]*\]|[^/:?;,)\s]*)")          # 値の中の、つなぐ先の名前
+BOUND = re.compile(r"HOST|ADDR|SERVER|PORT|URL|URI|DSN|SERVICE|SOCKET|ENDPOINT")      # 名前がつなぐ先を表す。穴で書く
+PLAIN = re.compile(r"(?!\d+$|localhost$)[A-Za-z0-9_-]+", re.I)                         # 穴の無い値
+SECRET = re.compile(r"PASS|PWD|SECRET|TOKEN|KEY")
+HOLE = re.compile(r"\$\{([^${}]*)\}")
+MARKS = {"address": "\x01", "host": "\x02", "port": "\x03"}         # 穴を 1 文字に置き換えて、前後の形を見る
+# 穴のある値の形の決まり。どれかに当たれば止める
+SHAPES = {
+    "つなぐ先の名前（:// @ host= server= の後）が穴でない":
+        r"(?:://(?:[^/@\x01-\x03]*@)?+|@(?:\w+\()?+|(?:host|hostaddr|server|data source|addr|address)\s*=\s*+)(?![\x01\x02])",
+    "番号（port= の後）が穴でない": r"port\s*=\s*+(?!\x03)",
+    "穴の前に、つなぐ先の区切り（/ @ ( =）が無い": r"(?:^|[^/@(=\s])\s*[\x01\x02]",
+    "host の穴の後に port の穴が無い": r"(?<![=\s])\x02(?![:,]\x03)|\x02(?![:,]\x03|$|[;&\s])",
+    "穴の後ろに、別の先や名前の続きがある": r"[\x01\x03](?!$|[/?;)&\s])",
+    "穴のほかに、住所か番号がある": r"localhost|[\w-]\.[\w-]|::|[:,]\s*\d|\$",
+}
+# db_reset に渡してよい手元の環境変数。接続の設定（PGSERVICE・DATABASE_URL など）は数え切れないので、渡す物の方を決める
+KEPT = re.compile(r"PATH|HOME|USER|LOGNAME|SHELL|LANG|LANGUAGE|LC_\w+|TZ|TMPDIR|TERM|XDG_\w+|CI|(?:GITHUB|RUNNER)_\w+|(?:https?|no|all)_proxy|SSL_CERT_\w+|DOCKER_CONFIG", re.I)
+LOCAL = ("unix://", "npipe://")                                     # この機械の Docker
 
 
 class Failed(Exception):
@@ -46,38 +72,65 @@ class CannotRun(Exception):
     """始められない（終了コード 2）。"""
 
 
-# ---------------------------------------------------------------- 静的な確かめ
+# ---------------------------------------------------------------- DB のファイル
 def _pinned(image) -> bool:
     if not isinstance(image, str) or "$" in image:
         return False
-    tag = image.rpartition("/")[2].partition(":")[2]
-    return tag not in ("", "latest")                                # 指紋（名前@sha256:…）も、: の後ろがあるので通る
+    return image.rpartition("/")[2].partition(":")[2] not in ("", "latest")                       # 指紋（名前@sha256:…）も、: の後ろがあるので通る
 
 
-def _published(rows) -> tuple[set[str], list[str]]:
-    """(外から見える番号, 番号の決まらない書き方)。"""
-    ports, odd = set(), []
-    for row in rows or []:
-        text = str(row.get("published", "")) if isinstance(row, dict) else str(row).partition("/")[0].rpartition(":")[0].rpartition(":")[2]
-        if text.isdigit():
-            ports.add(text)
-        else:
-            odd.append(str(row))
-    return ports, odd
+def _inner(row) -> str | None:
+    """ports の 1 行の、中の番号。外の番号や住所まで書いた行は None。"""
+    if isinstance(row, dict):
+        row = row.get("target") if set(row) <= {"target", "protocol"} and row.get("protocol", "tcp") == "tcp" else None
+    m = re.fullmatch(r"(\d{1,5})(?:/tcp)?", str(row)) if isinstance(row, (int, str)) and not isinstance(row, bool) else None
+    return m[1] if m else None
 
 
-def _services(data: dict) -> dict:
-    have = data.get("services")
-    return {k: v if isinstance(v, dict) else {} for k, v in have.items()} if isinstance(have, dict) else {}
+def _borrowed(row) -> bool:
+    """手元のフォルダを、書ける形で付けているか。"""
+    if isinstance(row, dict):
+        return row.get("type") not in ("volume", "tmpfs") and row.get("read_only") is not True
+    source, colon, rest = str(row).partition(":")
+    return bool(colon) and not re.fullmatch(r"[A-Za-z0-9][\w.-]*", source) and "ro" not in rest.partition(":")[2].split(",")
 
 
-def ports_of(data: dict) -> set[str]:
-    return set().union(*(_published(s.get("ports"))[0] for s in _services(data).values()))
+def _services(data) -> dict[str, dict]:
+    have = data.get("services") if isinstance(data, dict) else None
+    return {str(k): v if isinstance(v, dict) else {} for k, v in have.items()} if isinstance(have, dict) else {}
 
 
-def values_of(data: dict) -> dict[str, str]:
+def _ports(service: dict) -> list[str]:
+    rows = service.get("ports")
+    return [p for p in map(_inner, rows) if p] if isinstance(rows, list) else []
+
+
+def _values(data: dict) -> dict[str, str]:
     have = data.get("x-env")
     return {str(k): str(v) for k, v in have.items()} if isinstance(have, dict) else {}
+
+
+def _holes(text: str) -> list[tuple[str, str]]:
+    """値の中の穴（services の名前, host か port か address）。"""
+    return [(h.rpartition(".")[0], h.rpartition(".")[2]) for h in HOLE.findall(text)]
+
+
+def fill(data: dict, ports: dict[str, str]) -> dict[str, str]:
+    """接続の値。ports は、services の名前 → 今の外の番号。"""
+    at = {k: {"host": "127.0.0.1", "port": p, "address": f"127.0.0.1:{p}"} for k, p in ports.items()}
+    return {k: HOLE.sub(lambda m: at[m[1].rpartition(".")[0]][m[1].rpartition(".")[2]], v) for k, v in _values(data).items()}
+
+
+def served(text: str) -> str:
+    """Docker に渡す中身。x-env を除き、外の番号を空きまかせ・この機械だけ（127.0.0.1）にする。ほかは書かれた字のまま渡す。"""
+    data, top = yaml.safe_load(text), yaml.compose(text, Loader=yaml.SafeLoader)
+    top.value = [(k, v) for k, v in top.value if k.value != "x-env"]
+    for name, service in next(v for k, v in top.value if k.value == "services").value:
+        ports = [yaml.ScalarNode("tag:yaml.org,2002:str", f"127.0.0.1::{p}", style='"') for p in _ports(_services(data)[name.value])]
+        service.value = [(k, v) for k, v in service.value if k.value != "ports"]
+        if ports:
+            service.value.append((yaml.ScalarNode("tag:yaml.org,2002:str", "ports"), yaml.SequenceNode("tag:yaml.org,2002:seq", ports)))
+    return yaml.serialize(top, Dumper=yaml.SafeDumper, allow_unicode=True)
 
 
 def check_services(data, name: str) -> list[str]:
@@ -87,60 +140,83 @@ def check_services(data, name: str) -> list[str]:
     def bad(where: str, why: str) -> None:
         out.append(f"{name} の {where}: {why}")
 
-    if not isinstance(data, dict) or not _services(data):
+    def known(at: str, have, names: tuple[str, ...]) -> None:
+        for k in have:
+            if k not in names:
+                bad(f"{at}{k}", f"ここには書けない（書けるのは {'・'.join(names)}）")
+
+    if not _services(data):
         bad("services", "起こす物が 1 つも無い")
         return out
-    if "include" in data:
-        bad("include", "ほかのファイルを取り込まず、1 つのファイルに書く（取り込んだ先を確かめられない）")
-    for key, s in _services(data).items():
+    known("", data, TOP)
+    for key, s in data["services"].items():
         at = f"services.{key}"
-        if "extends" in s:
-            bad(f"{at}.extends", "ほかの定義を引かず、1 つのファイルに書く（引いた先を確かめられない）")
+        if not isinstance(s, dict):
+            bad(at, "欄の組で書く")
+            continue
+        known(f"{at}.", s, SERVICE)
         if "build" not in s and not _pinned(s.get("image")):
             bad(f"{at}.image", "版を固定する（mysql:8.4 の形。latest・版なし・変数は、手元と CI で違う物が起きる）")
         health = s.get("healthcheck")
         if not isinstance(health, dict) or health.get("test") in (None, "", [], ["NONE"]) or health.get("disable"):
             bad(f"{at}.healthcheck", "起きたことの確かめ方を書く（無いと、起きる前に試験が始まる）")
-        if "container_name" in s:
-            bad(f"{at}.container_name", "名前を決めない（同じ機械のほかの作業場所とぶつかる）")
-        if odd := _published(s.get("ports"))[1]:
-            bad(f"{at}.ports", f"外の番号を 1 つずつ決めて書く（\"127.0.0.1:3306:3306\" の形）: {'・'.join(odd)}")
-    for key, v in (data.get("volumes") or {}).items():
-        if isinstance(v, dict) and (v.get("external") or v.get("name")):
-            bad(f"volumes.{key}", "external と name を書かない（止めるときに、ほかと共有するデータまで消す）")
+        for field in ("ports", "volumes"):
+            if not isinstance(s.get(field) or [], list):
+                bad(f"{at}.{field}", "並びで書く")
+        if isinstance(s.get("ports"), list) and (odd := [str(p) for p in s["ports"] if not _inner(p)]):
+            bad(f"{at}.ports", f"DB の中の番号だけを書く（\"3306\" の形）。外の番号は道具が決める: {'・'.join(odd)}")
+        if isinstance(s.get("volumes"), list) and (odd := [str(v) for v in s["volumes"] if _borrowed(v)]):
+            bad(f"{at}.volumes", f"手元のフォルダを付けるのは、読むだけ（:ro）の時だけ。開発用のデータの上で db_reset が走る: {'・'.join(odd)}")
+    volumes = data.get("volumes") or {}
+    if not isinstance(volumes, dict):
+        bad("volumes", "名前だけの組で書く")
+    for key in [k for k, v in volumes.items() if v] if isinstance(volumes, dict) else []:
+        bad(f"volumes.{key}", "名前だけを書く（external・name・driver_opts は、止めるときに、ほかと共有するデータまで消す）")
     _check_values(data, bad)
     return out
 
 
 def _check_values(data: dict, bad) -> None:
-    values, ports, used = data.get("x-env"), ports_of(data), 0
+    """接続の値。値そのものは出さない（合言葉が入る）。"""
+    values = data.get("x-env")
     if not isinstance(values, dict) or not values:
-        bad("x-env", "接続の値を「名前: 値」で書く（無いと、db_reset が手元の設定の DB につなぐ）")
+        bad("x-env", "接続の値を「名前: 値」で書く")
         return
     for k, v in values.items():
         at = f"x-env.{k}"
         if not isinstance(k, str) or not NAME.fullmatch(k) or TAKEN.fullmatch(k):
             bad(at, "使えない名前（大文字の英字から始まる英数字と _ 。PATH や GITHUB_ などの、機械と汎用版が使う名前は書けない）")
-            continue
-        if isinstance(v, bool) or not isinstance(v, (str, int)) or not str(v).strip() or not str(v).isprintable():
-            bad(at, "空でない 1 行の文字で書く（数や true は引用符で囲む）")
-            continue
-        text = str(v)
-        hosts = [text] if re.search(r"HOST(?:NAME)?$", k) else REMOTE.findall(text)
-        if far := [h for h in hosts if h not in LOCAL]:
-            bad(at, f"つなぐ先は、この機械（127.0.0.1）だけ。db_reset がデータを消すので、外の DB を書かない: {'・'.join(far)}")
-        mine = ([text] if k.endswith("PORT") and text.isdigit() else []) + ADDRESS.findall(text)
-        used += len(mine)
-        if lost := [p for p in mine if p not in ports]:
-            bad(at, f"番号 {'・'.join(lost)} を、このファイルの ports が出していない。同じ機械の別の DB（開発用など）につながる")
-    if not used:
-        bad("x-env", "つなぐ番号（ポート）をどこにも書いていない。既定の番号は、同じ機械の別の DB につながりうる")
+        elif isinstance(v, bool) or not isinstance(v, (str, int)) or not str(v).strip() or not str(v).isprintable():
+            bad(at, "空でない 1 行の文字で書く（true などは引用符で囲む）")
+        elif why := _value_error(k, str(v), data):
+            bad(at, why)
+    if not any(_holes(str(v)) for v in values.values()):
+        bad("x-env", "つなぐ先の穴（${db.host}・${db.port}・${db.address}。db は services の名前）が 1 つも無い")
+
+
+def _value_error(name: str, text: str, data: dict) -> str | None:
+    holes = _holes(text)
+    if not holes:
+        if BOUND.search(name):
+            return "つなぐ先を表す名前なので、穴（${db.host}・${db.port}・${db.address}）で書く。番号は起こすたびに変わり、直に書くと別の DB につながる"
+        return None if PLAIN.fullmatch(text) else "穴の無い値は、英数字と _ と - だけで書く（数字だけと localhost は書けない）。つなぐ先は穴で書く"
+    for service, part in holes:
+        if part not in MARKS or service not in _services(data):
+            return f"知らない穴 {service}.{part}（書けるのは、services の名前に .host・.port・.address を付けた物）"
+        if len(_ports(_services(data)[service])) != 1:
+            return f"services.{service}.ports に、中の番号を 1 つだけ書く（穴の番号が決まらない）"
+    marked = HOLE.sub(lambda m: MARKS[m[1].rpartition(".")[2]], text)
+    if marked in MARKS.values():
+        return None
+    if MARKS["address"] not in marked and not (MARKS["host"] in marked and MARKS["port"] in marked):
+        return "host と port の穴を両方書くか、address の穴を書く（片方だけでは、既定の番号の別の DB につながる）"
+    return next((f"{why}。つなぐ先は穴だけで書く" for why, shape in SHAPES.items() if re.search(shape, marked, re.I)), None)
 
 
 def check_versions(tools: list[dict], text: str) -> list[str]:
     """入口 setup が書いた「名前・タブ・版」と env.tools の照らし。版は点で区切った単位で、書いた分だけを見る。"""
     out, have = [], {}
-    for line in filter(str.strip, text.splitlines()):
+    for line in filter(str.strip, text.removeprefix("\ufeff").splitlines()):
         name, _, version = (x.strip() for x in line.partition("\t"))
         if not name or not version:
             out.append(f"versions.txt の行が「名前・タブ・版」でない: {line}")
@@ -158,7 +234,7 @@ def check_versions(tools: list[dict], text: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- 走らせる
-def _group(root: pathlib.Path, services: str) -> str:
+def group(root: pathlib.Path, services: str) -> str:
     """compose の組の名前。作業場所とファイルごとに変え、ほかの組を止めたり戻したりしない。"""
     return "gn-env-" + hashlib.sha256(f"{root.resolve()}\0{services}".encode()).hexdigest()[:12]
 
@@ -170,7 +246,11 @@ class Environment:
         self.root, self.notes = pathlib.Path(root).resolve(), []
         self.parts: list[dict] = []
         self.files: dict[str, dict] = {}                            # env.services のファイル → 中身
-        self._seen = False                                          # 起こした DB が動いていると確かめたか
+        self.values: dict[str, str] = {}                            # 部品と試験に環境変数で渡す、接続の値。reset と prepare が、今の番号で入れ直す
+        self._texts: dict[str, str] = {}
+        self._engine = ""                                           # つなぐ先の Docker
+        if not self.root.is_dir():
+            raise CannotRun(f"案件のフォルダが無い: {root}")
         d = D.load(self.root)
         if not d.own:
             self.notes.append("作り方の定義が無い案件。道具と DB は今の CI と compose.yaml が用意するので、何もしない")
@@ -187,7 +267,7 @@ class Environment:
         self.parts = [c for c in have.values() if c in chosen]
         for s in filter(None, map(self.services, self.parts)):
             if s not in self.files:
-                self.files[s] = self.read(s)
+                self._read(s)
 
     @staticmethod
     def services(c: dict) -> str | None:
@@ -197,68 +277,117 @@ class Environment:
     def entry(c: dict, name: str) -> str | None:
         return (c.get("entry") or {}).get(name)
 
-    def read(self, name: str) -> dict:
+    def _read(self, name: str) -> None:
         try:
-            return yaml.safe_load((self.root / name).read_text(encoding="utf-8"))
+            self._texts[name] = (self.root / name).read_text(encoding="utf-8")
+            self.files[name] = yaml.safe_load(self._texts[name])
         except (OSError, UnicodeDecodeError, yaml.YAMLError) as e:
             raise CannotRun(f"{name} が読めない: {' '.join(str(e).split())[:300]}") from None
-
-    @property
-    def values(self) -> dict[str, str]:
-        """部品と試験に環境変数で渡す、接続の値。"""
-        return {k: v for data in self.files.values() for k, v in values_of(data).items()}
 
     # ---- 命令
     def check(self) -> list[str]:
         out = [line for name, data in self.files.items() for line in check_services(data, name)]
         if out:
             return out
-        values, ports = {}, {}
+        seen: dict[str, tuple[str, str]] = {}
         for name, data in self.files.items():
-            for k, v in values_of(data).items():
-                if values.setdefault(k, (v, name))[0] != v:
-                    out.append(f"接続の値 {k} が、{values[k][1]} と {name} で違う。名前を分ける")
-            out += [f"外の番号 {p} が、{ports[p]} と {name} の両方にある。一緒に起こせない" for p in sorted(ports_of(data)) if ports.setdefault(p, name) != name]
+            for k, v in _values(data).items():
+                value, first = seen.setdefault(k, (v, name))
+                if first != name and (value != v or any(part != "host" for _, part in _holes(v))):
+                    out.append(f"接続の値 {k} が、{first} と {name} で違う DB を指す。名前を分ける")
         return out
 
     def prepare(self) -> None:
-        self._sound()
+        self.start()
         for c in self.parts:
             self._setup(c)
-        for name in self.files:
-            self._up(name)
-        for turn in ("", "2 度目の "):                                # 空の DB と、表のある DB の両方から戻せるか
-            try:
-                self.reset()
-            except Failed as e:
-                raise Failed(f"{turn}{e}" + ("。表のある DB からも戻せる形にする（作る前に消す）" if turn else "")) from None
+        begun: list[str] = []
+        try:
+            for name in self.files:
+                begun.append(name)
+                self._up(name)
+            self._twice()
+        except BaseException:                                       # 止められた時も、次の回に前の行を残さない
+            left = [n for n in begun if self._docker(n, "down", "-v", "--remove-orphans").returncode]
+            print(f"起こした DB を片付けられない: {'・'.join(left)}" if left else "起こした DB は片付けた", file=sys.stderr, flush=True)
+            raise
         if self.values and (later := os.environ.get("GITHUB_ENV")):  # GitHub の後の段に渡す
             with open(later, "a", encoding="utf-8") as f:
                 f.writelines(f"{k}={v}\n" for k, v in sorted(self.values.items()))
 
     def reset(self) -> None:
-        """全部の db_reset を 1 度ずつ。データを消すので、自分が起こした DB にだけ打つ。"""
-        if not self._seen:
-            self._sound()
-            for name, data in self.files.items():
-                up = self._docker(name, "ps", "--services", "--status", "running", quiet=True)
-                if up.returncode or not set(_services(data)) <= set(up.stdout.split()):
-                    raise CannotRun(f"{name} の DB が動いていないので、db_reset を打たない（別の DB のデータを消さない）。先に prepare を打つ")
-            self._seen = True
-        for c in self.parts:
-            if self.entry(c, "db_reset"):
-                self._run(c, "db_reset")
+        """全部の db_reset を 1 度ずつ。つなぐ先は、呼ばれるたびに自分の組に聞く。"""
+        self.start()
+        if lost := self.unreset():
+            raise CannotRun("\n".join(lost))
+        self._reset()
 
     def down(self) -> None:
-        self._seen = False
+        self._local()
         for name in self.files:
             if self._docker(name, "down", "-v", "--remove-orphans").returncode:
                 raise Failed(f"{name} の DB を止められない")
 
-    # ---- 中身
-    def _sound(self) -> None:
+    def start(self) -> None:
+        """書き間違いと、つなぐ先の Docker を、何も起こさないうちに見る。"""
         if out := self.check():
             raise Failed("\n".join(out))
+        self._local()
+
+    def unreset(self) -> list[str]:
+        """戻す部品が 1 つも無い DB と、その理由。"""
+        out = []
+        for name in self.files:
+            users = [c for c in self.parts if self.services(c) == name]
+            if not any(self.entry(c, "db_reset") for c in users):
+                out.append(f"{name} の DB は戻していない。db_reset が無い理由: " + "・".join(f"{c['id']}（{(c.get('absent') or {}).get('db_reset')}）" for c in users))
+        return out
+
+    # ---- 中身
+    def _twice(self) -> None:
+        for line in self.unreset():
+            print(line, flush=True)
+        for turn in ("", "2 度目の "):                                # 空の DB と、表のある DB の両方から戻せるか
+            try:
+                self._reset()
+            except Failed as e:
+                raise Failed(f"{turn}{e}" + ("。表のある DB からも戻せる形にする（作る前に消す）" if turn else "")) from None
+        if done := [c["id"] for c in self.parts if self.entry(c, "db_reset")]:
+            print(f"db_reset を 2 度打った（{'・'.join(done)}）。前のデータが消えたかは見ていない", flush=True)
+
+    def _reset(self) -> None:
+        at = {name: self._connect(name) for name in self.files}     # 1 つでも動いていなければ、どれも打たない
+        self.values = {k: v for values in at.values() for k, v in values.items()}
+        for c in self.parts:
+            if self.entry(c, "db_reset"):
+                self._run(c, "db_reset", env={**{k: v for k, v in os.environ.items() if KEPT.fullmatch(k)}, "DOCKER_HOST": self._engine, **at[self.services(c)]})
+
+    def _connect(self, name: str) -> dict[str, str]:
+        """今動いている自分の組に番号を聞いて、接続の値を作る。"""
+        data, ports = self.files[name], {}
+        up = self._docker(name, "ps", "--services", "--status", "running", quiet=True)
+        if up.returncode or not set(_services(data)) <= set(up.stdout.split()):
+            raise CannotRun(f"{name} の DB が動いていないので、db_reset を打たない。先に prepare を打つ")
+        for service in dict.fromkeys(s for v in _values(data).values() for s, _ in _holes(v)):
+            inner = _ports(_services(data)[service])[0]
+            said = self._docker(name, "port", service, inner, quiet=True)
+            m = re.fullmatch(r"127\.0\.0\.1:([1-9]\d*)", said.stdout.strip())
+            if said.returncode or not m:
+                raise CannotRun(f"{name} の {service} が、番号 {inner} を出していない（起こした後にファイルが変わった）。prepare を打ち直す")
+            ports[service] = m[1]
+        return fill(data, ports)
+
+    def _local(self) -> None:
+        """Docker がこの機械の物か。違えば、起こす所と db_reset の打つ先が別の機械になる。"""
+        if not self.files or self._engine:
+            return
+        if not shutil.which("docker"):
+            raise CannotRun(f"Docker が無いので、{'・'.join(self.files)} の DB を扱えない")
+        said = subprocess.run(["docker", "context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], capture_output=True, text=True)
+        for at in (os.environ.get("DOCKER_HOST") or said.stdout.strip(), said.stdout.strip()):
+            if said.returncode or not at.startswith(LOCAL):
+                raise CannotRun("つなぐ先の Docker が、この機械の物（unix://）でない。環境変数 DOCKER_HOST・DOCKER_CONTEXT と docker context を、この機械の物に戻す")
+        self._engine = said.stdout.strip()
 
     def _setup(self, c: dict) -> None:
         tools = (c.get("env") or {}).get("tools") or []
@@ -268,7 +397,7 @@ class Environment:
                 print(f"部品 {c['id']}: 道具の版（{_names(tools)}）は照らしていない。setup が無い理由: {why}", flush=True)
             return
         with tempfile.TemporaryDirectory(prefix="gn-env-") as tmp:
-            self._run(c, "setup", tmp)
+            self._run(c, "setup", tmp, env=dict(os.environ))
             text = pathlib.Path(tmp, "versions.txt")
             have = text.read_text(encoding="utf-8", errors="replace") if text.is_file() else ""
         if out := check_versions(tools, have):
@@ -276,34 +405,39 @@ class Environment:
         print(f"部品 {c['id']}: 道具をそろえた（{'・'.join(' '.join(x.split()) for x in have.splitlines()) or '版の決めなし'}）", flush=True)
 
     def _up(self, name: str) -> None:
-        self._seen = False
         if self._docker(name, "up", "-d", "--wait", "--wait-timeout", str(SECONDS["up"])).returncode:
-            self._docker(name, "logs", "--no-color", "--tail", "100")
-            self._docker(name, "down", "-v", "--remove-orphans")
-            raise Failed(f"{name} の DB が起きない（上の記録を見る。番号がふさがっているときは、使っている物を止めるか、ports と x-env の番号を一緒に変える）")
-        print(f"{name}: DB が起きた（組 {_group(self.root, name)}）", flush=True)
+            log = self._docker(name, "logs", "--no-color", "--tail", "100", quiet=True).stdout
+            for word in (v for k, v in _values(self.files[name]).items() if SECRET.search(k)):
+                log = log.replace(word, "***")
+            print(log, flush=True)
+            raise Failed(f"{name} の DB が起きない（上の記録を見る）")
+        print(f"{name}: DB が起きた（組 {group(self.root, name)}）", flush=True)
 
     def _docker(self, name: str, *args: str, quiet: bool = False) -> subprocess.CompletedProcess:
-        if not shutil.which("docker"):
-            raise CannotRun(f"Docker が無いので、{name} の DB を扱えない")
-        return subprocess.run(["docker", "compose", "-p", _group(self.root, name), "-f", str(self.root / name), *args], cwd=self.root,
-                              stdout=subprocess.PIPE if quiet else None, text=True)
+        """自分の組に docker compose を打つ。手元の COMPOSE_ の設定と .env は読ませない。"""
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("COMPOSE_", "DOCKER_")) or k == "DOCKER_CONFIG"}
+        return subprocess.run(["docker", "compose", "-p", group(self.root, name), "--env-file", os.devnull, "--project-directory", str((self.root / name).parent),
+                               "-f", "-", *args], cwd=self.root, env={**env, "DOCKER_HOST": self._engine}, input=served(self._texts[name]), text=True,
+                              encoding="utf-8", errors="replace", stdout=subprocess.PIPE if quiet else None, stderr=subprocess.STDOUT if quiet else None)
 
-    def _run(self, c: dict, name: str, *args: str) -> None:
-        """入口を打つ。docker compose を名前だけで打てるように、組とファイルも渡す。"""
+    def _run(self, c: dict, name: str, *args: str, env: dict[str, str]) -> None:
+        """入口を打つ。db_reset が docker compose を名前だけで打てるように、自分の組と、services の名前だけのファイルも渡す。"""
         path, what, services = self.entry(c, name), f"部品 {c['id']} の {name}", self.services(c)
-        more = {"COMPOSE_PROJECT_NAME": _group(self.root, services), "COMPOSE_FILE": str(self.root / services)} if services else {}
-        try:
-            p = subprocess.Popen([str(self.root / path), *args], cwd=self.root, env={**os.environ, **self.values, **more},
-                                 stdin=subprocess.DEVNULL, start_new_session=True)
-        except OSError as e:
-            raise Failed(f"{what}（{path}）を走らせられない: {e.strerror}。実行の印と、1 行目の #! を見る") from None
-        try:
-            code = p.wait(SECONDS[name])
-        except subprocess.TimeoutExpired:
-            raise Failed(f"{what} が {SECONDS[name]} 秒で終わらない") from None
-        finally:
-            _stop(p)
+        with tempfile.TemporaryDirectory(prefix="gn-env-") as tmp:
+            if services:
+                only = pathlib.Path(tmp, "compose.yaml")
+                only.write_text(json.dumps({"services": {s: {"image": "already-up"} for s in _services(self.files[services])}}), encoding="utf-8")
+                env = {**env, "COMPOSE_PROJECT_NAME": group(self.root, services), "COMPOSE_FILE": str(only)}
+            try:
+                p = subprocess.Popen([str(self.root / path), *args], cwd=self.root, env=env, stdin=subprocess.DEVNULL, start_new_session=True)
+            except OSError as e:
+                raise CannotRun(f"{what}（{path}）を走らせられない: {e.strerror}。実行の印（git update-index --chmod=+x）と、1 行目の #! と、行の終わりが CRLF でない事を見る") from None
+            try:
+                code = p.wait(SECONDS[name])
+            except subprocess.TimeoutExpired:
+                raise Failed(f"{what} が {SECONDS[name]} 秒で終わらない") from None
+            finally:
+                _stop(p)
         if code:
             raise Failed(f"{what} が {code} で終わった")
 
@@ -321,20 +455,26 @@ def _stop(p: subprocess.Popen) -> None:
     p.wait()
 
 
+def _leave(number: int, _frame) -> None:
+    raise SystemExit(128 + number)                                  # 片付け（finally と except）を通って終わる
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("command", choices=("check", "prepare", "reset", "down"))
     ap.add_argument("--root", type=pathlib.Path, default=pathlib.Path(__file__).resolve().parents[2])
     ap.add_argument("--component", action="append", help="部品の名前。何度でも書ける")
     a = ap.parse_args(argv)
+    for number in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(number, _leave)
     try:
         env = Environment(a.root, a.component)
         for note in env.notes:
             print(note)
-        if a.command == "check":
-            env._sound()
-        else:
+        if a.command != "check":
             getattr(env, a.command)()
+        elif out := env.check():
+            raise Failed("\n".join(out))
         if env.parts:
             print(f"{a.command}: 部品 {'・'.join(c['id'] for c in env.parts)}。DB のファイル {len(env.files)} 件")
         return 0

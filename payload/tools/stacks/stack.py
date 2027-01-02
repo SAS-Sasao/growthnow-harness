@@ -363,6 +363,9 @@ class _Form:
                     and not (self.bundle and field == "stack"):       # 同梱の部品は、案件の技術の行を知らない
                 self.bad(f"{at}.{field}", f"空。無いのが正しければ absent の {name} に理由を書く")
 
+        if entry.get("db_reset") and not (c.get("env") or {}).get("services") and not {"env", "env.services"} & wrong:
+            self.bad(f"{at}.entry.db_reset", "env.services の無い部品は、DB を戻す入口を持てない（どの DB に打つかを確かめられない）。ファイルだけの DB は、試験が自分の一時のフォルダに作る")
+
     def rows(self, c: dict, at: str) -> None:
         for s in c.get("stack") or []:
             if not re.fullmatch(id_shapes.of("TS"), str(s)):

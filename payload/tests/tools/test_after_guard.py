@@ -489,7 +489,7 @@ SAVE = "git add -A; git commit -q -m wip; true"
 def merge(t):
     yield SAVE
     upstream(t)
-    yield "git fetch -q origin && git merge -q --no-edit origin/main"
+    yield "git fetch -q origin && git merge -q --no-edit -X ours origin/main"
 
 
 def pull_ff(t):
@@ -502,7 +502,30 @@ def pull_ff(t):
 def rebase(t):
     yield SAVE
     upstream(t)
-    yield "git fetch -q origin && git rebase -q origin/main"
+    yield "git fetch -q origin && git rebase -q -X theirs origin/main"
+
+
+def conflict(t, how):
+    """文書がぶつかって途中で止まる取り込み。守る物は、相手の側の分がもう作業の木にある。"""
+    yield "git fetch -q origin && git switch -q -c c$RANDOM$RANDOM origin/main"
+    upstream(t)
+    n, other = clone(t)
+    put(other, "docs/memo.md", f"theirs {n}\n")
+    sh(other, "git add -A && git commit -q -m memo && git push -q origin main")
+    yield f"echo mine {n} > docs/memo.md; git add -A; git commit -q -m mine"
+    yield f"git fetch -q origin; git {how} origin/main"
+    assert "<<<<" in (t.root / "docs/memo.md").read_text()
+    yield f"echo both {n} > docs/memo.md; git add docs/memo.md; GIT_EDITOR=true git {how.split()[0]} --continue"
+
+
+def merge_conflict(t):
+    yield SAVE
+    yield from conflict(t, "merge --no-edit")
+
+
+def rebase_conflict(t):
+    yield SAVE
+    yield from conflict(t, "rebase")
 
 
 def other_branch(t):
@@ -554,7 +577,7 @@ def definition(t):
 
 
 def workflow(t):
-    assert Talk(t.root, "release-engineer", t.mode).write(".github/workflows/ci.yml", f"# {next(COUNT)}\n") == NONE
+    assert Talk(t.root, "release-engineer", t.mode).write(".github/workflows/deploy.yml", f"# {next(COUNT)}\n") == NONE
     yield "ls"
 
 
@@ -569,7 +592,7 @@ def made(t):
     yield "rm -r tests/external/mocks"
 
 
-STEPS = [revise, merge, pull_ff, rebase, other_branch, lock_new, stash, commit, branch, entry, definition, workflow, made]
+STEPS = [revise, merge, pull_ff, rebase, merge_conflict, rebase_conflict, other_branch, lock_new, stash, commit, branch, entry, definition, workflow, made]
 
 
 def walk(size):
@@ -589,6 +612,8 @@ def go(talk, step):
         t = Talk(talk.root, agent, talk.mode)
         got = t.bash(cmd)
         assert got == {**NONE, "when": "post"}, (step.__name__, cmd, got, t.out)
+    left = [n for n in ("MERGE_HEAD", "rebase-merge", "rebase-apply") if (talk.root / ".git" / n).exists()]
+    assert not left, (step.__name__, left, t.out)                        # 取り込みが途中のまま次の手順へ進まない
 
 
 @pytest.mark.parametrize("step", STEPS, ids=lambda s: s.__name__)

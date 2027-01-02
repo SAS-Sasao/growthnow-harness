@@ -492,8 +492,12 @@ def check(root: pathlib.Path, base: str) -> dict:
             add("DL2", c["sha"][:7], f"{short(c)}「{c['title']}」が、{'・'.join(sorted(later))} のテストの確定より前に実装を変えた", c["sha"])
 
     names = [n for f in sorted((root / FEATURES).rglob("*.feature")) for n in scenarios_in(f.read_text(encoding="utf-8"))] if g else []
+    had = _tree_has(root, base, test_lock.DEFINITIONS[0].rpartition("/")[0], r"/build-definition\.ya?ml$")
     moved = [p for p in test_lock.DEFINITIONS if any(p in c["files"] for c in cs)] if g else []
-    if moved and src_commits and _tree_has(root, base, moved[0].rpartition("/")[0], r"/build-definition\.ya?ml$"):
+    if had and g is None and (beside := [(c, p) for c in cs for p in c["files"] if not p.startswith(("docs/", "script/gn/"))]):
+        add("DL3", had[0], f"作り方の定義を消した範囲で、ほかのファイル（{short(beside[0][0])} の {beside[0][1]}{' ほか' if len(beside) > 1 else ''}）も変えた。"
+            "定義が無くなると、どれが実装かを見分けられない。定義を消す変更だけを先に PR にして、人の承認を得る", target=had[0])
+    if moved and src_commits and had:
         add("DL3", moved[0], f"作り方の定義の変更と実装の変更（{short(src_commits[0])}{' ほか' if len(src_commits) > 1 else ''}）が同じ範囲にある。"
             "分類を変えると、どの守りが効くかが変わる。定義の変更だけを先に PR にして、人の承認を得る", target=moved[0])
 

@@ -497,14 +497,15 @@ def move_sources(c: str, links: bool = True) -> list[str]:
 
 
 # 守りの設定と試験。ここから動かすのは、消すのと同じ
-GUARDED = ("tests/", ".claude/", ".github/", "tools/", "CODEOWNERS", "docs/00-project/test-locks/", "script/gn/",
-           "docs/02-design/00-architecture/build-definition.")
+GUARDED = ("tests/", ".claude/", ".github/", "tools/", "CODEOWNERS", "docs/00-project/test-locks/")
 
 
 def taken(c: str, allowed: list[str]) -> list[str]:
-    """試験と守りの設定のうち、書いてよい場所でない所から動かす物。"""
+    """試験と守りの設定のうち、書いてよい場所でない所から動かす物。作り方の定義のある案件では、定義（動かすと、無い案件に見える）と入口も。"""
+    own = [d for d in test_locks().DEFINITIONS if os.path.lexists(root(inp) / d)]
+    guarded = (*GUARDED, *own, *["script/gn/"] * bool(own))
     return [s for s in move_sources(c, links=False) if not match(s, allowed) and not s.startswith(".claude/state/")
-            and any((s + "/").startswith(g) or s == g or g.startswith(s + "/") for g in GUARDED)]
+            and any((s + "/").startswith(g) or s == g or g.startswith(s + "/") for g in guarded)]
 
 
 def web_tests_hit(paths: list[str]) -> str | None:

@@ -14,3 +14,11 @@ services:
       interval: 3s
       timeout: 3s
       retries: 30
+# 接続の値。tools/stacks/environment.py が、入口と後の段に環境変数で渡す
+x-env:
+  PGHOST: 127.0.0.1
+  PGPORT: "5432"
+  PGUSER: app
+  PGPASSWORD: ci-only-password
+  PGDATABASE: growthnow
+  PGTZ: Asia/Tokyo

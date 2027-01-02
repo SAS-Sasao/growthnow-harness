@@ -141,6 +141,16 @@ items:
     what: 捨てた案は照らさない
     rows: [{id: TS-01, layer: RDB, choice: PostgreSQL 17, rejected: ["MySQL: 理由"], candidates: [MySQL]}, {id: TS-02, layer: x, choice: PgHost}]
     expect: [postgresql 17 @ pg = 使える]
+  - id: TF-UT-65
+    what: on に動かす場所だけを書いても、つなぐ DB の照らしを落とさない
+    rows: [{id: TS-01, layer: 裏側, choice: Java 21, fit: {tech: [java], on: [fn]}}, {id: TS-02, layer: x, choice: Cloud Box と PgHost}]
+    expect: [java 21 @ fn = 使える, java 21 @ pg = 未確認]
+  - id: TF-UT-66
+    what: 決定で通すのは、書いた組だけ
+    rows: [{id: TS-01, layer: RDB, choice: MySQL 8, fit: {tech: [mysql], accept: [{tech: go, on: edge, decision: DC-007}]}}, {id: TS-02, layer: x, choice: PgHost}]
+    decisions: [DC-007]
+    expect: [mysql 8 @ pg = 使えない]
+    stops: 1
   # ---- 表の誤り
   - {id: TF-UT-80, what: 出典の無い行, broken: {rows.0.evidence: []}, says: evidence}
   - {id: TF-UT-81, what: 引用の無い出典, broken: {rows.0.evidence.0.quote: ""}, says: quote}

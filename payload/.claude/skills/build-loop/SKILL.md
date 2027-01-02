@@ -1,7 +1,7 @@
 ---
 name: build-loop
-description: 実装チームのオーケストレーター。凍結した仕様（spec/vN）の 1 つの feature について、環境を確かめ、受け入れのシナリオ（BDD・外の輪）と単体テスト（TDD・内の輪）を先に書いて赤を見てから 1 件ずつ実装し、レビューし、エビデンスをまとめる二重の輪を回す。デプロイのモード（local・poc・aws）で、ローカルで実施まで・Vercel + Neon の簡易デプロイまで・AWS へのデプロイまでを決める。仕様の改訂で直す feature にも使う。Issue のラベル loop:run で Actions が起動する。手元でも試せる。
-argument-hint: "[Issue 番号] [feature のファイル] [--mode 初回|改訂|続き] [--deploy local|poc|aws] [--limit 分]"
+description: 実装チームのオーケストレーター。凍結した仕様（spec/vN）の業務機能か feature について、作る機能の一覧を出して人に確かめてから、環境を確かめ、受け入れのシナリオ（BDD・外の輪）と単体テスト（TDD・内の輪）を先に書いて赤を見てから 1 件ずつ実装し、レビューし、エビデンスをまとめる二重の輪を回す。デプロイのモード（local・poc・aws）で、ローカルで実施まで・Vercel + Neon の簡易デプロイまで・AWS へのデプロイまでを決める。仕様の改訂で直す feature にも使う。Issue のラベル loop:run で Actions が一覧を出し、loop:ok で始める。手元でも試せる。
+argument-hint: "[業務機能 …] [機能の番号 …] [feature のファイル] [Issue 番号] [--mode 初回|改訂|続き] [--deploy local|poc|aws] [--limit 分]"
 disable-model-invocation: true
 model: opus
 ---
@@ -12,7 +12,7 @@ model: opus
 
 **モデル**: 統括（あなた）は opus で回し、担当は定義の `model` のまま呼ぶ。同じ検査に 3 回落ちたら段を上げる（`.claude/HARNESS.md`「担当のモデルと段上げ」。`model` を上書きして呼ぶのはこのときだけ）。
 
-入力: `$ARGUMENTS`（Issue 番号と、対象の feature）
+入力: `$ARGUMENTS`（業務機能・機能の番号・feature のファイル・Issue 番号と、入口・デプロイ先・上限）
 
 **ヘッドレス（`claude -p`）で回すとき**: `CLAUDE_CODE_DISABLE_BACKGROUND_TASKS=1 CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 timeout 10800 claude -p …` のように 2 つの環境変数を付ける。付けないと、統括の手番が終わってから 10 分で裏の担当が打ち切られ、途中の変更が残る（2026-12-25 試しの案件の実装の周で、担当 2 人が止まり 45 ファイルが残った。公式の資料の headless「終了時のバックグラウンドタスク」と環境変数の頁）。待ちの上限を無くすので、全体の上限は外の `timeout` で持つ。終わったら stderr に `Background tasks still running` の行が無いかを見る
 
@@ -38,9 +38,18 @@ model: opus
 
 `project.yaml` の `run.deploy` が `local`（未設定も同じ）の案件では、守りが外へ公開・反映するコマンドを止める（引数や Issue の「デプロイ先」が `poc`・`aws` でも同じ）。出す段階になったら、人が `run.deploy` を変えて PR にする（AI は書き換えない）。push・PR・CI はふだんどおり。
 
-1. `uv run python tools/deploy_gate.py check --target <モード>` を回す（Actions の build-loop も、ループの前に Issue の本文で同じ検査を回す）
+1. `uv run python tools/deploy_gate.py check --target <モード>` を回す（Actions の build-loop も、ループの前に、人が答えたデプロイ先で同じ検査を回す）
 2. **終了コードが 1 なら、その場で止める。** 出力の「足りないもの」と「先にやること」をそのまま人に見せ、Issue があれば `loop:blocked` を付けて同じ文をコメントする。`aws` で止まったときは、**先にインフラのリポジトリで `/infra-team --env aws` を回して AWS の環境を構築する**よう促す。モードを `local` に落として黙って続けない（人が `local` を選び直したときだけ続ける）
 3. 判定の材料は `docs/00-project/environments.yaml`（環境の記録。インフラのチームが反映のたびに書く）と `project.yaml` の `infra_repo`。Actions（`--ci`）ではさらに、vars・secrets（`poc` は `VERCEL_TOKEN`・`NEON_API_KEY` など）と道具（`poc` は Node.js 22 以上と npx で、Vercel CLI は `vercel@` の固定の版。`aws` は AWS CLI v2）の有無を見る。この 2 つを AI が書き足して通してはいけない（環境の記録はインフラのチームだけが書く）
+
+## 0.7 範囲の確認（作る前に。答えるまで進まない）
+
+1. `uv run python tools/build_scope.py show <引数>` の一覧と、`uv run python tools/work_overlap.py start <引数>` の重なりを、そのまま人に見せて聞く。答えで足す・外すなら `--add`・`--drop` を付けて出し直し、もう一度聞く。「聞かずに始めてよい」と出たとき（続きで、入口のほかが前に答えた物と全部同じ）だけ、聞かずに進む
+2. 答えを `uv run python tools/build_scope.py record <引数> --run <実行の記録> --by <答えた人> --seen <確かめの番号>` で残す。作る物・デプロイ先・指示の文は `uv run python tools/build_scope.py todo --run <実行の記録>` の出力で読み、引数や Issue の本文から読み直さない（答えた後に書き換わっていることがある）。作業のブランチで実行の記録を commit・push して、`uv run python tools/gh_rest.py pr-create --draft` で下書きの PR を先に出す（本文の始めは record の出力。ほかの会社に、作業中だと見せるため）
+3. 人がいないとき（Actions・案件リード・AskUserQuestion が使えない）は、答えを自分で作らない。Actions では、人が `loop:ok` で答えた範囲の記録を `record --run <実行の記録> --approved .claude/state/build-scope.json` で使う。答えが無ければ（終わりの値 3）、一覧を Issue か受け箱に出して止める。「おすすめ」を答えの代わりにしない。`loop:ok` を AI が付けない
+4. シナリオのファイルが複数なら、1 章から 3 章までを 1 本ずつ順に回し、1 本が終わるたびに `uv run python tools/build_scope.py done --run <実行の記録> --feature <シナリオのファイル>` を打つ（続きは、ここから次を決める）。push の前に `uv run python tools/work_overlap.py push` を回す。重なりは止めずに知らせる。範囲の外を変えたら、実行の記録の `scope_allow: [{path, reason}]` に理由を書く
+
+答えの受け方・重なりが出たときの動き・続き・Issue の詳しい手順は [references/scope.md](references/scope.md)。
 
 ## 1. 読む
 
@@ -121,7 +130,7 @@ BDD（受け入れのシナリオ）と TDD（単体の 赤・緑・リファク
 
 1. `uv run pytest -q`・`uv run python tools/spec_check.py --build`（U4: 契約のテストの飛ばし・除外・収集の失敗が 0 件。U5・U6: 確定の一覧と合っていて、漏れが無い）・`uv run python tools/loop_check.py --base origin/main`（DL1〜DL6: 二重の輪の順・赤の記録・シナリオの結び付け・題の形。PR の CI でも回る）
    プログラム一覧: 分け方（`docs/02-design/05-modules/program-map.yaml`）のある案件は `uv run python tools/program_list.py write` を打って一覧を一緒に commit し、`uv run python tools/program_list.py check --base origin/main` が 0 で終わる（CI でも止まる。新しいソースには先頭の説明を 1 文で書く）
-2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → `uv run python tools/gh_rest.py pr-create --draft --title "…" --body-file <本文のファイル>`（マージは人）
+2. ブランチ `build/{YYYY-MM-DD}-{feature}` で commit → `git push origin <ブランチ>` → 0.7 で出した下書きの PR の本文を `uv run python tools/gh_rest.py pr-edit <番号> --body-file <本文のファイル>` で直す（無ければ `pr-create --draft`。始めの作業の宣言の行は残す。マージは人）
 3. 本文: 仕様のタグとコミット・入口・**デプロイのモード**・周の数・テストの結果・**二重の輪の検査の結果**（`loop_check.py` の表。許したものと理由も）・レビューの点・エビデンスの対応表・成績書の件数（OK・NG・保留・未実施。`evidence_book.py check` の行）と置き場所（非公開のリポジトリなら Actions の成果物。`evidence_book.py attach-check` で確かめる）・見かけの検査の結果（残った崩れ）・**デプロイのエビデンス**（`poc`・`aws`: URL・アプリの版・インフラの版・疎通の結果。`local`: 「ローカルで実施まで」と、手元のテストのエビデンスの置き場所）・**確かめていないこと**
 4. 実行の記録を閉じて同じ PR に push する
 

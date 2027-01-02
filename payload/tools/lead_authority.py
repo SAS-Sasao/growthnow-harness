@@ -30,7 +30,7 @@ DECISIONS = "docs/00-project/decisions.yaml"
 BASE_ENV = "GROWTHNOW_LEAD_BASE"          # tick を始めたときのコミット（lead_run.py が渡す）
 BASE_FILE = ".claude/state/lead/base"     # 対話で任せるときの同じ値
 ANSWERS_ENV = "GROWTHNOW_LEAD_ANSWERS"   # tick の始めに済んでいた人の答え（lead_run.py が渡す。リードは変えられない）
-ACTIVE = ".claude/state/lead/active"     # hooks/_common.py の LEAD_ACTIVE と同じ
+ACTIVE = ".claude/state/lead/active"     # hooks/after_bash.py の ACTIVE と同じ
 RECORDS_BRANCH = "lead/records"
 COMMENT_BY = re.compile(r"PR のコメント \S+#issuecomment-(\d+)")
 ORDER = {"self": 0, "notify": 1, "wait": 2}
@@ -142,9 +142,19 @@ def _ancestor_lead() -> bool:
     return False
 
 
+def marked(root: pathlib.Path) -> bool:
+    """会話の中で任せている印があるか。命令が印を消した跡（hooks の after_bash）も数える。"""
+    try:
+        sys.path.insert(0, str(ROOT / ".claude/hooks"))
+        import after_bash
+        return after_bash.entrusted(str(root))
+    except ImportError:                     # hooks の無い所（道具だけを写した場所）
+        return (pathlib.Path(root) / ACTIVE).exists()
+
+
 def unattended(root: pathlib.Path) -> bool:
     """案件リードに任せている間か（環境変数・印のファイル・呼んだ側の環境変数）。"""
-    return (os.environ.get("GROWTHNOW_LEAD") == "1" or (pathlib.Path(root) / ACTIVE).exists() or (ROOT / ACTIVE).exists()
+    return (os.environ.get("GROWTHNOW_LEAD") == "1" or marked(root) or marked(ROOT)
             or _ancestor_lead())
 
 
@@ -258,7 +268,7 @@ def verify(root: pathlib.Path, base: str | None = None, trusted: dict | None = N
     base = base or os.environ.get(BASE_ENV) or (state.read_text(encoding="utf-8").strip() if state.exists() else "") or "HEAD"
     committed = _git(root, "rev-parse", "--verify", "--quiet", base + "^{commit}") is not None
     answered = set(answers(inbox))
-    if trusted is not None or os.environ.get("GROWTHNOW_LEAD") == "1" or (root / ACTIVE).exists():
+    if trusted is not None or os.environ.get("GROWTHNOW_LEAD") == "1" or marked(root):
         if trusted is None:
             given = os.environ.get(ANSWERS_ENV)
             trusted = json.loads(given) if given else known_answers(root, base) if committed else {}

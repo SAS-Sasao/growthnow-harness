@@ -8,7 +8,6 @@ import subprocess
 import sys
 
 HOOKS = pathlib.Path(__file__).resolve().parent
-LEAD_ACTIVE = ".claude/state/lead/active"   # 対話で /lead 任せる と言われた印（/lead 戻り で消す）
 LEAD_MARK = "[lead-guard]"                  # 案件リードの守りで止めた印（tools/lead_run.py が数える）
 
 
@@ -167,7 +166,8 @@ def test_locks():
 
 def lead_session(inp: dict) -> bool:
     """人がいない間の案件リードのセッションか（担当を含む）。人と話しているふつうのセッションは絞らない。"""
-    return os.environ.get("GROWTHNOW_LEAD") == "1" or (root(inp) / LEAD_ACTIVE).exists()
+    import after_bash
+    return os.environ.get("GROWTHNOW_LEAD") == "1" or after_bash.entrusted(str(root(inp)))
 
 
 def lead_config(inp: dict):

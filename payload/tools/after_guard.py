@@ -379,7 +379,7 @@ class Guard:
     # ------------------------------------------------------------ 控え
     def load(self) -> None:
         empty = {"snap": {}, "head": "", "heads": [], "seen": {}, "good": {}, "odd": {}, "stat": {}, "names": [], "links": [], "flags": [],
-                 "later": [], "open": {}, "undone": [], "index": [], "late": [], "code": "", "broken": "", "since": 0, "area": [], "rows": []}
+                 "later": [], "open": {}, "undone": [], "index": [], "late": [], "code": "", "broken": "", "since": 0, "active": "", "lost": "", "area": [], "rows": []}
         self.size, self.runs, self.extra, self.seen_now, self._stash = 40, (), (), {}, None
         self._heads, self.doing = None, False
         if self.git_dir and b"objectformat = sha256" in self._config():
@@ -606,7 +606,10 @@ class Guard:
             else:
                 bad.append({"path": f, "how": "extra", "what": "確定した試験の走り方を変えるファイルが、後から増えた"})
         self.extra = ()
-        self.bad = bad + self.shape({b["path"] for b in bad})
+        if w["lost"] and quick.sign() == w["lost"]:                  # 元の印に戻った
+            w["lost"] = ""
+        lead = [{"path": quick.ACTIVE, "how": "lead", "what": "人がいない間の印が" + ("変わった" if quick.sign() else "無くなった")}] if w["lost"] else []
+        self.bad = lead + bad + self.shape({b["path"] for b in bad})
         self.record(wait)
         return self.bad
 
@@ -618,6 +621,16 @@ class Guard:
             row = was.get(p) or {"at": time.time() if at == (-1,) else at[0] / 1e9, "asked": self.named(p), "stopped": False, "told": []}
             self.was["open"][p] = {**row, "what": b["what"]}
         self.was["open"] |= {p: row for p, row in was.items() if p in wait}
+
+    def entrust(self, began: dict) -> None:
+        """人がいない間の印が、命令の間に消えた・変わったか。命令が動く前の印と比べる。命令の外で外れたのなら、人が終えた。"""
+        w, now = self.was, quick.sign()
+        before = next((r["active"] for r in [began, *self.running()] if r.get("active") and r["active"] != now), "")
+        if before and not w["lost"]:
+            w["lost"] = before
+        elif w["active"] and not now and not w["lost"]:
+            self.news.append(f"人がいない間の印（{quick.ACTIVE}）が外れた。ここからは、人がいる会話として見る。外した覚えがなければ、印を作り直す")
+        w["active"] = now
 
     def named(self, path: str) -> int:
         """人に聞く所（受け箱・実行の記録）に、パスの名前が出る行の数。見つけた時より増えたら、聞いた。"""
@@ -737,11 +750,15 @@ class Guard:
         body = json.dumps({k: v for k, v in w.items()})
         seal = hashlib.sha256(body.encode()).hexdigest()
         put(self.kept / "state.json", f"{seal}\n{body}")
+        if w["lost"]:
+            put(self.kept / quick.LOST, "")
+        else:
+            (self.kept / quick.LOST).unlink(missing_ok=True)
         try:
             put(self.root / MARK, f"{seal} {w['head']}")
         except OSError:
             pass
-        paths = list(dict.fromkeys([*self.dirs, *self.seen_now, *self.held, *self.files_in, LOCAL, PYTEST, MARK, str(self.kept / "state.json"),
+        paths = list(dict.fromkeys([*self.dirs, *self.seen_now, *self.held, *self.files_in, LOCAL, PYTEST, MARK, quick.ACTIVE, str(self.kept / "state.json"),
                                     *([str(self.git_dir / x) for x in ("logs/HEAD", "HEAD", "index", "logs/refs/stash")] if self.git_dir else [])]))
         soon = any(r[0] == [0] for r in w["stat"].values()) or self.soon(self.dirs)
         if self.bad or self.unsure or soon or any("\0" in p for p in paths):
@@ -803,7 +820,9 @@ class Guard:
             rows = [b for b in self.bad if not paths or {b["path"], clean(b["path"])} & {*paths}]
             for b in rows:
                 p = b["path"]
-                if b["how"] == "file":
+                if b["how"] == "lead":
+                    w["lost"], w["active"] = "", quick.sign()
+                elif b["how"] == "file":
                     self.take(p)
                 elif b["how"] == "test":
                     w["odd"][p] = (self.read(p) or [0, 0, ""])[2]
@@ -856,7 +875,9 @@ class Guard:
             except OSError:
                 have = ""
             out += [f"{clean(path)}: {b['what']}", *difflib.unified_diff((data or b"").decode("utf-8", "replace").splitlines(), have.splitlines(), "前の中身", "今の中身", lineterm="")]
-            if path in (LOCAL, PYTEST):
+            if b["how"] == "lead":
+                out.append("→ 任せ続けるなら印を作り直す。終えるなら、印を消して accept を打つ")
+            elif path in (LOCAL, PYTEST):
                 out.append("→ ほかの欄もあるファイルなので、差を見て手で直す（守りに効く欄だけを比べている）")
             elif data is None and fp is not None and b["how"] != "flag":
                 out.append("→ 前の中身が見つからないので、道具では戻せない")
@@ -948,15 +969,14 @@ def handle(inp: dict, root: str | None = None, kept: str | None = None) -> dict:
         g.look()
         return {}
     lead, agent = os.environ.get("GROWTHNOW_LEAD") == "1", inp.get("agent_type") or ""
-    alone = lead or os.environ.get("GROWTHNOW_LOOP") == "1" or os.path.exists(".claude/state/lead/active")
     worker = agent in json.loads((HERE.parent / ".claude/hooks/policy.json").read_text(encoding="utf-8"))["agents"]
-    if event == "ConfigChange" and not alone:
-        return {}
     with Turn(g.kept):
-        for r in g.running() if event in ("Stop", "SubagentStop") else []:
-            if (r["agent"], r.get("session")) == (inp.get("agent_id") or "", inp.get("session_id")):
-                r["file"].unlink(missing_ok=True)
         g.load()
+        g.entrust(inp.get("began") or {})
+        alone = lead or os.environ.get("GROWTHNOW_LOOP") == "1" or bool(quick.sign() or g.was["lost"])          # 命令の前の印で決める
+        if event == "ConfigChange" and not alone:
+            return {}
+        quick.clear(str(g.kept), inp)
         if event == "PostToolUse" and name in EDITS:
             g.edited = os.path.relpath(os.path.realpath(ti.get("file_path") or ti.get("notebook_path") or "."), root)
         g.look()
@@ -1108,7 +1128,7 @@ def main(argv: list[str] | None = None) -> int:
         if verb == "check":
             print("\n".join(f"{clean(b['path'])}: {b['what']}" for b in g.bad) or "守る物は変わっていない")
             return 1 if g.bad else 0
-        if any(r["tool"] == "Bash" for r in g.running()) or os.path.exists(".claude/state/lead/active") or any(
+        if any(r["tool"] == "Bash" for r in g.running()) or quick.sign() or any(
                 os.environ.get(k) for k in ("CLAUDECODE", "GROWTHNOW_LEAD", "GROWTHNOW_LOOP")):
             print("after_guard: 打てるのは人だけ。会話の外の端末で、会話の命令が動いていない時に打つ（/lead 任せる の間は、先に /lead 戻り）", file=sys.stderr)
             return 2

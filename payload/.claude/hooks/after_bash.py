@@ -14,6 +14,8 @@ import time
 
 KEPT = "growthnow-after"                     # 控えの置き場（.git の下。担当が書く場所の外）
 SEAL = 680
+ACTIVE = ".claude/state/lead/active"         # 会話の中で任せている（人がいない）間の印
+LOST = "unattended"                          # 控えの側の跡。命令が印を消した・変えたら置き、人が認めるまで無人のままとみなす
 
 
 def place(root: str) -> str:
@@ -29,6 +31,19 @@ def place(root: str) -> str:
         if os.path.dirname(at) == at:
             return os.path.join(root, ".claude/state", KEPT)
         at = os.path.dirname(at)
+
+
+def entrusted(root: str) -> bool:
+    """人がいない間か（印か、印が命令で消えた跡がある）。環境変数で始めた分は、呼ぶ側が見る。"""
+    return os.path.lexists(os.path.join(root, ACTIVE)) or os.path.exists(os.path.join(place(root), LOST))
+
+
+def sign(path: str = ACTIVE) -> str:
+    """印の今の姿。無ければ空。"""
+    try:
+        return "-> " + os.readlink(path) if os.path.islink(path) else ascii(open(path, "rb").read(4096))
+    except OSError:
+        return ""
 
 
 def look(path: str) -> tuple:
@@ -61,17 +76,37 @@ def same(kept: str) -> bool:
     return bool(paths) and total(paths) == want
 
 
-def note(kept: str, inp: dict, start: bool) -> None:
-    """動いている命令と書き込みの印（run/）。前に置き、後で消す。"""
+def note(kept: str, inp: dict, start: bool) -> dict:
+    """動いている命令と書き込みの印（run/）。前に置き、後で消して、置いた時の中身を返す。"""
     path = os.path.join(kept, "run", "".join(c for c in str(inp.get("tool_use_id") or "none") if c.isalnum() or c in "_-")[:80])
     if not start:
-        if os.path.exists(path):
+        try:
+            with open(path, encoding="utf-8") as f:
+                row = json.load(f)
             os.unlink(path)
-        return
+            return row
+        except (OSError, ValueError):
+            return {}
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        json.dump({"agent": inp.get("agent_id") or "", "session": inp.get("session_id"), "at": time.time(), "tool": inp.get("tool_name"),
-                   "path": (inp.get("tool_input") or {}).get("file_path") or (inp.get("tool_input") or {}).get("notebook_path") or ""}, f)
+        row = {"agent": inp.get("agent_id") or "", "session": inp.get("session_id"), "at": time.time(), "tool": inp.get("tool_name"),
+                   "path": (inp.get("tool_input") or {}).get("file_path") or (inp.get("tool_input") or {}).get("notebook_path") or "", "active": sign()}
+        json.dump(row, f)
+    return row
+
+
+def clear(kept: str, inp: dict) -> None:
+    """終わる会話・担当が残した印を消す（ほかの守りに断られた命令と、取り消した命令には、後の知らせが来ない）。"""
+    if inp.get("hook_event_name") not in ("Stop", "SubagentStop") or not os.path.isdir(os.path.join(kept, "run")):
+        return
+    for e in os.scandir(os.path.join(kept, "run")):
+        try:
+            with open(e.path, encoding="utf-8") as f:
+                row = json.load(f)
+            if (row["agent"], row["session"]) == (inp.get("agent_id") or "", inp.get("session_id")):
+                os.unlink(e.path)
+        except (OSError, ValueError, KeyError):
+            continue
 
 
 def main() -> int:
@@ -81,9 +116,10 @@ def main() -> int:
     kept, event = place(root), inp.get("hook_event_name")
     acts = inp.get("tool_name") not in ("Agent", "Task")
     if event in ("PostToolUse", "PostToolUseFailure"):
-        note(kept, inp, False)
+        inp["began"] = note(kept, inp, False)
     if event != "Probe" and same(kept):
         out = {}
+        clear(kept, inp)
     else:
         sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "../../tools"))
         import after_guard

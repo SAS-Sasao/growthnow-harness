@@ -40,11 +40,11 @@ paths:
 | `uv add`・`npm install` | 定義の `dependency_commands`。打てるのは `env-engineer` だけ |
 | 名前 `test_UT_001_…` | その言語の書き方で、名前の中に `UT-001`・`UT_001`・`UT001` のどれか |
 | `PGHOST` などの接続の値 | `env.services` のファイルの `x-env` に書いた名前 |
-| `src/web/shared/`・`internal/`・`portal/` | 定義の `screens` の 3 つの場所。既存の画面をそのまま使う部品は `screens` を `absent` にし、共有の部品を新しく作らず、今ある画面の作りに合わせる |
+| `src/web/shared/`・`internal/`・`portal/` | 定義の `screens` の `shared`・`internal`・`external`（社外向け）。既存の画面をそのまま使う部品は `screens` を `absent` にし、共有の部品を新しく作らず、今ある画面の作りに合わせる |
 
 - **変わらない物**: シナリオの手順（`tests/steps/`）・画面を通す試験（`tests/e2e/`）・外部結合（`tests/external/`）は、どの技術でも同じ場所に Python で書く。`uv run python tools/…` は検査の道具で、アプリの技術によらない
 - **確定の後に変えられない物**: その機能の `test`、全部の部品の `control`、`tests/steps/`・`tests/e2e/`・`tests/external/`・`tests/golden/`
-- 置き場所に迷ったら `uv run python tools/stacks/stack.py classify <パス>` で、部品と分類を見る。分類が出ない所には書かない
+- 置き場所に迷ったら `uv run python tools/stacks/stack.py classify <パス>` で、部品と分類を見る。分類が出ない所には、どの担当も書けない。組み立ての台本（`mvnw` など）・画面の入り口の HTML・道具の設定も、定義を書く時にどれかの分類に当てる
 - 呼び方は変わらない。環境は `/env-setup`、実装は `/build-loop` から始める
 
 ## 書く順
@@ -65,6 +65,10 @@ paths:
 - 書くのは `implementer`。起動して `alive` に答える所は、部品ごとに初めの 1 回だけ作る。次の機能からは、その機能の操作と関数の署名に印を付けて足すだけにする
 - 業務の処理と値を書かない。中身は、試験の確定の後に `implementer` が 1 件ずつ入れる
 - どの道筋にも印を返す形にしない。道筋の打ち間違いが、未実装に見える
+
+### 既存の画面やプログラムを取り込むとき
+
+今あるファイルをそのまま部品に入れる変更は、実装だけの PR に分け、環境の PR の後、実装のループの前に main に入れる。試験より先に実装が入るので、順の検査（`loop_check.py`）が DL2 と DL6 で止める。実行の記録の `loop_allow` に、コミットごとに 2 つの理由を書く。動きを変える直しは、この PR に混ぜない。
 
 ## 人の承認
 

@@ -81,12 +81,12 @@ def test_作り方の定義の部品ごとに_用意_点検_試験_生成物_赤
     """部品の無い案件でも「-」の 1 組が回って合格する。組が 0 個だと job が飛び、まとめの「飛ばしは不合格」と食い違う。"""
     jobs = load("ci.yml")["jobs"]
     (plan,) = [s for s in jobs["plan"]["steps"] if s.get("id") == "parts"]
-    assert "tools/stacks/parts.py list" in plan["run"] and "pipefail" in plan["run"] and "if" not in plan       # 定義が使えないときは、部品が無いと読まずに落ちる
+    assert "tools/stacks/parts.py list" in plan["run"] and "--base" in plan["run"] and "pipefail" in plan["run"] and "if" not in plan       # 定義が使えないときは、部品が無いと読まずに落ちる
     job = jobs["parts"]
     assert job["needs"] == "plan" and "if" not in job
     assert job["strategy"] == {"fail-fast": False, "matrix": {"part": "${{ fromJSON(needs.plan.outputs.parts) }}"}}
     assert job["env"] == {"PART": "${{ matrix.part }}"} and job["steps"][0]["with"]["fetch-depth"] == 0
-    assert "${{" not in runs(job)
+    assert "${{" not in runs(job) and "services" not in job                # DB は部品の定義が起こす。同じ番号の DB を並べない
     want = [f'tools/stacks/parts.py {c} "$PART"' for c in ("prepare", "lint", "test", "generate", "replay")]
     at = [next(i for i, s in enumerate(job["steps"]) if w in s.get("run", "")) for w in want]
     assert at == sorted(at) and len(set(at)) == len(at)

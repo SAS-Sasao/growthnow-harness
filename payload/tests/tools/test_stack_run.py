@@ -4,12 +4,16 @@
 定義の無い案件の動きが変わらないことは、今ある試験（test_red_check・test_web_tests・test_u3_scope など）が見る。"""
 from __future__ import annotations
 
+import collections
+import itertools
 import json
 import os
 import pathlib
 import re
+import signal
 import subprocess
 import sys
+import time
 
 import pytest
 import red_check as RC
@@ -156,7 +160,26 @@ def test_入口が無い_動かせないときも_止まる側に倒す(tmp_path
     root = project(tmp_path, SPECS)
     lock(root, "f1")
     (root / "script/gn/api/test").chmod(0o644)
-    assert [p.code for p in results.check(root, guards.load(root), "api")[0]] == ["R1"]
+    (found,) = results.check(root, guards.load(root), "api")[0]
+    assert found.code == "R0" and "実行の印" in found.message and "部品 api" in found.where
+    for text in (TEST.replace("\n", "\r\n"), "exit 0\n"):                       # 改行が CRLF・1 行目が無い
+        put(root, {"script/gn/api/test": text})
+        (found,) = results.check(root, guards.load(root), "api")[0]
+        assert found.code == "R0" and "1 行目" in found.message, found
+
+
+@pytest.mark.parametrize("wait, limit, code", [("", 20, []), ("sleep 50\n", 1, ["R0"])], ids=["終わった後", "時間切れの後"])
+def test_入口が起こした孫は_組ごと止める(tmp_path, wait, limit, code):
+    """残った孫が DB や番号をつかみ続けると、次の部品が古いアプリに当たる。"""
+    from stacks import guards, results
+    root = project(tmp_path, {**SPECS, "made/pid": ""})
+    lock(root, "f1")
+    put(root, {"script/gn/api/test": "#!/bin/sh\nsh -c 'sleep 60' &\necho $! > made/pid\n" + wait +
+               "cat > \"$1/r.xml\" <<'X'\n<testsuite><testcase name='UT-001'/><testcase name='UT-002'/></testsuite>\nX\n"})
+    assert [p.code for p in results.check(root, guards.load(root), "api", limit)[0]] == code
+    state = pathlib.Path(f"/proc/{(root / 'made/pid').read_text().strip()}/stat")
+    time.sleep(0.2)
+    assert not state.exists() or state.read_text().rpartition(")")[2].split()[0] == "Z"
 
 
 def test_入口が起こしたままの子がいても_待ち続けない(tmp_path):
@@ -187,14 +210,19 @@ def test_試験の前に_DB_を戻す入口を打ち_落ちたら試験を走ら
     assert results.check(root, guards.load(root), "api")[0] == [] and (root / "made/log").read_text() == "戻した\n"
     put(root, {"script/gn/api/db_reset": "#!/bin/sh\necho つながらない; exit 3\n"})
     (found,) = results.check(root, guards.load(root), "api")[0]
-    assert found.code == "R1" and "db_reset" in found.message and "つながらない" in found.message
+    assert found.code == "R0" and "db_reset" in found.message and "つながらない" in found.message
 
 
 def test_まだ試験が無い部品は_まだ無いと言って通し_1件でも確定した後の0件は落とす(tmp_path):
     from stacks import guards, results
     root = project(tmp_path, {"apps/api/f1/a.zz": "a=NO\n"})
-    found, told = results.check(root, guards.load(root), "api")
-    assert found == [] and "まだ無い" in told[0]
+    for text in (TEST.replace("apps/@", "apps/api"), "#!/bin/sh\nexit 1\n"):              # 試験が無いと 0 以外で終わる道具でも、始めたばかりの案件を止めない
+        put(root, {"script/gn/api/test": text})
+        found, told = results.check(root, guards.load(root), "api")
+        assert found == [] and "まだ無い" in told[0]
+    put(root, {"script/gn/api/test": TEST.replace("apps/@", "apps/api"), "apps/api/f1/a_detail.zz": zz("丸め r 1")})
+    assert [p.code for p in results.check(root, guards.load(root), "api")[0]] == ["R4"]      # 契約の試験が無くても、落ちた細部の試験は見逃さない
+    put(root, {"apps/api/f1/a_detail.zz": None})
     put(root, SPECS)
     lock(root, "f1")
     put(root, {"apps/api/f1/a_spec.zz": None})
@@ -213,6 +241,45 @@ def test_uts_の無い前の形の一覧も_確定したファイルの番号で
     assert results.check(root, guards.load(root), "api")[0] == []
 
 
+# ---- 総当たり。答えは実装の関数を呼ばずに、次の 1 行から作る:
+# 終わりの値 0、かつ求めた UT が全部 1 回以上出て、全部の testcase に印が無い（まだ試験の無い部品の 0 件だけは通す）
+MARKS = {"通る": "", "failure": "<failure/>", "error": "<error/>", "skipped": "<skipped/>", "知らない子": "<sonota/>"}
+LAYOUTS = ("無い", "1 本", "2 本", "壊れた 1 本と", "拡張子だけ違う", "フォルダ")
+RELATIONS = {"同じ": [1, 2], "足りない": [1], "多い": [1, 2, 3], "2 回": [1, 2, 1], "0 件": []}
+
+
+@pytest.mark.parametrize("locked", [True, False], ids=["確定あり", "まだ無い"])
+def test_終わりの値_置き方_印_番号の総当たり(tmp_path, monkeypatch, locked):
+    from stacks import guards, results
+    root = project(tmp_path, SPECS if locked else {})
+    if locked:
+        lock(root, "f1")
+    g, off, seen = guards.load(root), [], collections.Counter()
+    for code, layout, mark, relation in itertools.product((0, 1, 5, None), LAYOUTS, MARKS, RELATIONS):
+        ids = RELATIONS[relation]
+        # 印は最後の 1 件にだけ付ける（2 回のときは「通った後に落ちる」、ほかは 1 件だけが違う形）
+        rows = [f"<testcase name='UT-{n:03}'>{MARKS[mark] if i == len(ids) - 1 else ''}</testcase>" for i, n in enumerate(ids)]
+        whole = lambda x: "<testsuite>" + "".join(x) + "</testsuite>"  # noqa: E731
+        files = {"無い": {}, "1 本": {"a.xml": whole(rows)}, "2 本": {"a.xml": whole(rows[:1]), "b/c.xml": whole(rows[1:])},
+                 "壊れた 1 本と": {"a.xml": whole(rows), "b.xml": "<testsuite>"}, "拡張子だけ違う": {"a.txt": whole(rows)}, "フォルダ": {"a.xml/b": whole(rows)}}[layout]
+
+        def launch(root, entry, args=(), limit=None, files=files, code=code):
+            put(pathlib.Path(args[0]), files)
+            return code, "出力"
+
+        monkeypatch.setattr(results, "launch", launch)
+        found, _ = results.check(root, g, "api")
+        read = layout in ("1 本", "2 本")
+        ran = ids if read else []
+        right = code == 0 and read and bool(ran) and (not locked or {1, 2} <= set(ran)) and mark == "通る"
+        if not locked and not ran and layout != "壊れた 1 本と" and code is not None:
+            right = True
+        seen[right] += 1
+        if right != (not found):
+            off.append((code, layout, mark, relation, [str(p) for p in found]))
+    assert off == [] and seen[True] >= 6 and seen[False] > 400
+
+
 # ---------------------------------------------------------------- 赤
 def kinds(res: dict) -> dict:
     return {r["test"].partition("::")[2].split(" ")[0]: r["kind"] for r in res["rows"]}
@@ -222,6 +289,12 @@ def kinds(res: dict) -> dict:
 def test_赤は_未実装の印で落ちた試験だけ(row, tmp_path):
     root = project(tmp_path, {"apps/api/f1/a.zz": row["impl"], "apps/api/f1/a_spec.zz": zz(row["test"])},
                    part(red={**PART["red"], "isolate": row.get("isolate", False)}))
+    if "raises" in row:
+        with pytest.raises(RuntimeError, match=f"確かめていない.*{row['raises']}"):
+            RC.check(root, ["apps/api/f1/a_spec.zz"])
+        p = red(root, "apps/api/f1", "--trailer")
+        assert p.returncode == 2 and "Red-Check:" not in p.stdout                       # 赤の記録の行を出さない
+        return
     res = RC.check(root, ["apps/api/f1/a_spec.zz"])
     assert (kinds(res), res["ok"]) == (row["want"], row["ok"]), res["rows"]
 
@@ -238,6 +311,45 @@ def test_赤の確かめは_今と同じ命令と同じ記録の行で使える(
     p = red(root, "apps/api/f1", "-k", "UT_002")
     assert p.returncode == 0 and "対象 1 件" in p.stdout
     assert red(root, "apps/web").returncode == 2 and red(root, "apps/api/f1/a.zz").returncode == 2          # 無い場所・試験でない物
+
+
+@pytest.mark.parametrize("place", ["理由", "出力", "名前"])
+@pytest.mark.parametrize("fall", ["印", "期待の違い", "接続", "組み立て", "時間切れ", "0 件"])
+def test_印は_落ちた試験の理由の中だけで見る(tmp_path, fall, place):
+    """落ち方 6 × 印の場所 3。赤と言うのは、落ちた testcase の理由に印がある時だけ。"""
+    mark = "GN_NOT_IMPLEMENTED"
+    why = {"印": "panic", "期待の違い": "3 != 4", "接続": "connection refused"}.get(fall, "")
+    case = (f"<testcase name='UT-001 {mark if place == '名前' else 'a'}'><failure message='{why} {mark if place == '理由' else ''}'/>"
+            f"<system-out>{mark if place == '出力' else ''}</system-out></testcase>")
+    row = {"cases": case if why else "", "code": 1, **({"raw": {}} if fall == "組み立て" else {}), **({"sleep": 30} if fall == "時間切れ" else {})}
+    root = project(tmp_path, {"apps/api/f1/a.zz": "a=NO", "apps/api/f1/a_spec.zz": zz("UT-001 a 1")}, part(timeout=1) if fall == "時間切れ" else part())
+    put(root, {"script/gn/api/test": writer(row).replace("time.sleep(", f"print({mark!r}); time.sleep(")})     # 入口の出力には、いつも印がある
+    if fall in ("組み立て", "時間切れ"):
+        with pytest.raises(RuntimeError, match="確かめていない"):
+            RC.check(root, ["apps/api/f1"])
+        return
+    res = RC.check(root, ["apps/api/f1"])
+    assert res["ok"] == (bool(why) and place == "理由"), res["rows"]
+
+
+def test_番号で絞る引数を無視する入口でも_赤の答えは変わらない(tmp_path):
+    for iso in (False, True):
+        root = project(tmp_path / str(iso), {**SPECS, "apps/api/f2/b.zz": "c=NO\nd=NO", "apps/api/f2/b_spec.zz": zz("UT-003 c 3\nUT-004 d 4")}, part(red={**PART["red"], "isolate": iso}))
+        put(root, {"script/gn/api/test": TEST.replace("apps/@", "apps/api").replace("sys.argv[2:]", "[]")})
+        lock_only(root, "f1")
+        res = RC.check(root, ["apps/api/f2"])
+        assert res["ok"] and kinds(res) == {"UT-003": "未実装", "UT-004": "未実装"}
+
+
+def lock_only(root, feature: str) -> None:
+    """その機能のファイルだけを確定した形（ほかの機能の試験は、まだ確定していない）。"""
+    lock(root, feature)
+    path = root / LOCKS / f"{feature}.json"
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    doc["files"] = {f: s for f, s in doc["files"].items() if f"/{feature}/" in f}
+    have = {int(n) for f in doc["files"] for n in re.findall(r"UT-(\d+)", (root / f).read_text(encoding="utf-8"))}
+    doc["uts"] = [u for u in doc["uts"] if int(u["id"][3:]) in have]
+    path.write_text(json.dumps(doc), encoding="utf-8")
 
 
 def test_赤の確かめは_確定済みの機能の上で_足した分だけを見る(tmp_path):
@@ -374,6 +486,38 @@ def test_赤を見ずに写した記録は_見直しで止まる(tmp_path):
     assert p.returncode == 0 and "前からある動きの確かめ" in p.stdout, p.stdout + p.stderr
 
 
+def test_道具が無くて走らせられない時は_確かめていないと言い_赤とも答えがあるとも言わない(tmp_path):
+    w = Work(tmp_path)
+    w.bones(1)
+    w.red(1)
+    good = {f"script/gn/api/{x}": (w.root / f"script/gn/api/{x}").read_text(encoding="utf-8") for x in ("setup", "test")}
+    for entry, text in (("setup", "#!/bin/sh\necho 取り寄せられない; exit 1\n"), ("test", "#!/bin/sh\necho 道具が無い; exit 127\n")):
+        put(w.root, {f"script/gn/api/{entry}": text})
+        git(w.root, "commit", "-q", "--amend", "-a", "--no-edit")
+        p = w.replay()
+        assert p.returncode == 1 and "確かめていない" in p.stdout and "確かめた" not in p.stdout.replace("確かめていない", ""), p.stdout + p.stderr
+        put(w.root, {f"script/gn/api/{entry}": good[f"script/gn/api/{entry}"]})
+        git(w.root, "commit", "-q", "--amend", "-a", "--no-edit")
+    assert w.replay().returncode == 0
+
+
+def test_見直しの途中で止めても_作業の木と枝は変わらない(tmp_path):
+    w = Work(tmp_path)
+    put(w.root, {"script/gn/api/test": "#!/bin/sh\nsleep 60\n"})
+    commit(w.root, "chore: 遅い入口")
+    w.bones(1)
+    w.red(1)
+    put(w.root, {"apps/api/f1/a.zz": "書きかけ\n"})
+    look = lambda: [git(w.root, *a) for a in (("status", "--porcelain"), ("rev-parse", "HEAD"), ("worktree", "list"), ("branch", "-a"))]  # noqa: E731
+    was = look()
+    p = subprocess.Popen([sys.executable, str(ROOT / "tools/stacks/parts.py"), "--root", str(w.root), "replay", "api", "--base", "main"], stdout=subprocess.DEVNULL, start_new_session=True)
+    time.sleep(3)
+    assert p.poll() is None
+    os.killpg(p.pid, signal.SIGKILL)
+    p.wait()
+    assert look() == was
+
+
 def test_見直しは_部品ごとに_その部品の確定だけを見る(tmp_path):
     w = Work(tmp_path, part("api"), part("job"))
     w.bones(1, at="api")
@@ -405,6 +549,84 @@ def test_部品の一覧は_自分の定義の部品だけを出し_無ければ
 def test_定義の無い案件では_どの段も何もせずに通る(tmp_path, cmd):
     p = tool(tmp_path, *cmd)
     assert p.returncode == 0 and "部品は無い" in p.stdout and p.stderr == ""
+
+
+def test_定義から消えた部品も_確定した試験が残っていれば組に入れ_不合格にする(tmp_path):
+    """組を PR の定義だけから作ると、消した部品・名前を変えた部品・試験の入口を無くした部品の試験が、黙って CI から消える。"""
+    root = project(tmp_path, {**SPECS, "apps/job/f2/a.zz": "c=3\n"}, part("api"), part("job"))
+    lock(root, "f1")
+    commit(root, "docs: 設計")
+    git(root, "switch", "-q", "-c", "a")
+    assert tool(root, "list", "--base", "main").stdout == 'parts=["api", "job"]\n'
+    define(root, {"schema": 1, "components": [part("job")]})                                 # 確定した試験のある部品を消す
+    assert tool(root, "list", "--base", "main").stdout == tool(root, "list").stdout == 'parts=["api", "job"]\n'
+    for cmd in (["prepare", "api"], ["lint", "api"], ["test", "api"]):
+        p = tool(root, *cmd, "--base", "main")
+        assert p.returncode == (1 if cmd[0] == "test" else 0) and "定義に無い" in p.stdout, (cmd, p)
+    define(root, {"schema": 1, "components": [part("api")]})                                 # 確定した試験の無い部品を消す
+    p = tool(root, "test", "job", "--base", "main")
+    assert p.returncode == 0 and "定義に無い" in p.stdout
+    renamed = {**part("api"), "id": "core"}
+    define(root, {"schema": 1, "components": [renamed]})
+    assert json.loads(tool(root, "list", "--base", "main").stdout[6:]) == ["core", "api", "job"]
+    assert tool(root, "test", "api", "--base", "main").returncode == 1
+    p = part("api")
+    del p["entry"]["test"], p["results"], p["red"]
+    p["absent"]["test"] = "いらない"
+    define(root, {"schema": 1, "components": [p]})
+    got = tool(root, "test", "api", "--base", "main")
+    assert got.returncode == 1 and "見ていない" in got.stdout                                  # 前は走っていた試験を、この変更で止めた
+    put(root, {DEF: None, DEF.replace(".yaml", ".json"): None})
+    assert tool(root, "list", "--base", "main").stdout == 'parts=["api", "job"]\n' and tool(root, "test", "api", "--base", "main").returncode == 1
+
+
+def workflow() -> dict:
+    return yaml.safe_load((ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"]
+
+
+def ci(root, here: pathlib.Path) -> tuple[list[str], list[str]]:
+    """ci.yml の plan と parts の段を手元で走らせる。(組, まとめの job が落とす理由)。道具は汎用版の物を指す。"""
+    import ci_result
+    jobs, out = workflow(), here / "out"
+    bins = here / "bin"
+    put(here, {"bin/uv": '#!/bin/sh\n[ "$1" = run ] && shift && exec "$@"\nexit 0\n', "bin/python3": f'#!/bin/sh\nexec {sys.executable} "$@"\n',
+               "bin/python": f'#!/bin/sh\nexec {sys.executable} "$@"\n'})
+    for f in bins.iterdir():
+        f.chmod(0o755)
+    if not (root / "tools").exists():
+        (root / "tools").symlink_to(ROOT / "tools")
+    env = {"PATH": f"{bins}:{os.environ['PATH']}", "GITHUB_OUTPUT": str(out), "HOME": os.environ.get("HOME", "")}
+
+    def sh(step, **more):
+        return subprocess.run(["bash", "-e", "-o", "pipefail", "-c", step["run"].replace("tools/stacks/parts.py", f"tools/stacks/parts.py --root {root}")],
+                              cwd=root, capture_output=True, text=True, env={**env, **more})
+
+    (step,) = [s for s in jobs["plan"]["steps"] if s.get("id") == "parts"]
+    plan = sh(step)
+    made = re.findall(r"^parts=(.*)$", out.read_text(encoding="utf-8") if out.exists() else "", re.M)
+    parts = json.loads(made[-1]) if plan.returncode == 0 and made else []
+    good = {"result": "success"}
+    bad = [p for p in parts for s in jobs["parts"]["steps"] if "parts.py" in s.get("run", "") and "replay" not in s["run"] and sh(s, PART=p).returncode]
+    needs = {**{n: good for n in ("tools", "app", "web")}, "plan": good if parts else {"result": "failure"},
+             "parts": {"result": "failure" if bad else "success" if parts else "skipped"}}
+    return parts, ci_result.judge(needs)
+
+
+def test_部品の無い案件でも_組は空にならず_必須の検査は合格を返す(tmp_path):
+    """「飛ばした」は不合格なので、組が 0 個だと全部の案件の必須の検査が赤になる。"""
+    none = tmp_path / "none"
+    put(none, {"docs/a.md": "x"})
+    git(none, "init", "-q", "-b", "main")
+    assert ci(none, tmp_path / "w1") == (["-"], [])
+    given = project(tmp_path / "given", {}, {"id": "python-api", "stack": ["TS-01"], "bundle": "python-api"}, {"id": "react-web", "stack": ["TS-02"], "bundle": "react-web"})
+    assert ci(given, tmp_path / "w2") == (["-"], [])
+    own = project(tmp_path / "own", SPECS)
+    lock(own, "f1")
+    assert ci(own, tmp_path / "w3") == (["api"], [])
+    put(own, {"apps/api/f1/a.zz": "a=1\nb=9\n"})
+    assert ci(own, tmp_path / "w4")[1] == ["parts: 失敗"]
+    put(given, {DEF: "schema: 1\ncomponents: []\n"})                     # 読めない・部品 0 の定義で、部品が無いと言わない
+    assert ci(given, tmp_path / "w5") == ([], ["plan: 失敗", "parts: 飛ばした"])
 
 
 def test_知らない部品と_抜けた引数は止まる(tmp_path):
@@ -449,6 +671,16 @@ def test_全部の部品を回すと_1つが落ちても残りを回す(tmp_path
     assert p.returncode == 1 and "部品 api" in p.stdout and "部品 job" in p.stdout and p.stdout.count("R4") == 1
 
 
+def test_1つの部品の入口が壊れていても_ほかの部品の結果は出る(tmp_path):
+    root = project(tmp_path / "空白 と 日本語", {**SPECS, "apps/job/f2/a.zz": "c=3\n", "apps/job/f2/a_spec.zz": zz("UT-003 c 3\n")}, part("api"), part("job"))
+    lock(root, "f1")
+    (root / "script/gn/api/test").chmod(0o644)
+    p = tool(root, "test", "--all")
+    assert p.returncode == 1 and "R0 部品 api" in p.stdout and "部品 job: 試験 1 件" in p.stdout and "Traceback" not in p.stderr
+    (root / "script/gn/api/test").chmod(0o755)
+    assert tool(root, "test", "--all").returncode == 0                                        # 道に空白と日本語があっても通る
+
+
 def test_生成物は_作り直して差があれば止める(tmp_path):
     root = project(tmp_path, {"apps/api/gen/a.zz": "x=1\n", "script/gn/api/generate": "#!/bin/sh\nmkdir -p apps/api/gen\necho x=1 > apps/api/gen/a.zz\n"})
     assert tool(root, "generate", "api").returncode == 0
@@ -491,6 +723,38 @@ def test_U3_の抜けは_ほかの技術の部品の試験があれば出ない(
     assert [r[2].split(" ")[0] for r in built(root)] == ["UT-002"]
 
 
+MODULES = "docs/02-design/05-modules/modules.yaml"
+
+
+@pytest.mark.parametrize("two", [False, True], ids=["K04 部品 1 つ", "K05 部品 2 つ"])
+def test_U3_は_まだ確定していない機能の_UT_を求めない(tmp_path, two):
+    unit = "items:\n  - {id: UT-001, title: a, fn: [FN-001], target: {module: MD-01}}\n  - {id: UT-002, title: b, fn: [FN-001], target: {module: MD-01}}\n" \
+        "  - {id: UT-003, title: c, fn: [FN-002], target: {module: MD-02}}\n"
+    files = {**SPECS, "specs/unit/all.yaml": unit, "specs/features/f1.feature": "@FN-001\n" + FEATURE, "specs/features/f2.feature": "@FN-002\n" + FEATURE,
+             MODULES: f"items:\n  - {{id: MD-01, component: api}}\n  - {{id: MD-02, component: {'job' if two else 'api'}}}\n"}
+    root = project(tmp_path, files, *([part("api"), part("job")] if two else [part("api")]))
+    commit(root, "docs: 仕様")
+    git(root, "tag", "-a", "spec/v1", "-m", "features: all")
+    lock(root, "f1")
+    assert built(root) == []                                     # 1 つ目の機能だけを確定した
+    at = "apps/job/f2/b_spec.zz" if two else "apps/api/f2/b_spec.zz"
+    put(root, {at: zz("UT-003 c 3\n")})
+    lock(root, "f2")
+    assert built(root) == []
+    put(root, {at: None})
+    assert [r[2].split(" ")[0] for r in built(root)] == ["UT-003"]
+
+
+def test_U4_は_見ていない部品の名前を出す(tmp_path):
+    import spec_check
+    root = project(tmp_path, SPECS)
+    lock(root, "f1")
+    rep = spec_check.Report()
+    spec_check.check_contract_tests(spec_check.Repo(root, rep), rep)
+    told = [i["msg"] for i in rep.items if i["code"] == "U4"]
+    assert len(told) == 1 and "部品 api" in told[0] and "走らせない" in told[0]
+
+
 def test_U4_は_自分の定義の部品の試験を_汎用版の道具では走らせない(tmp_path):
     import contract_tests
     p = part()
@@ -505,6 +769,13 @@ def test_画面の試験の道具は_自分の定義の画面の部品には手�
     root = project(tmp_path, {"src/web/a_spec.zz": zz("UT-001 a 1\n"), "src/web/package.json": "{}", "src/web/a.test.ts": ""}, p)
     got = subprocess.run([sys.executable, str(ROOT / "tools/web_tests.py"), "--root", str(root)], capture_output=True, text=True)
     assert got.returncode == 0 and "部品 web" in got.stdout, got.stdout + got.stderr
+
+
+def test_パスの持ち主は_自分で書いた部品だけを答える(tmp_path):
+    root = project(tmp_path / "own", {}, part("api"), {"id": "web", "stack": ["TS-02"], "bundle": "react-web"})
+    assert [tool(root, "owner", f).stdout for f in ("apps/api/go", "src/web/package.json", "docs/a.md")] == ["api\n", "", ""]
+    put(tmp_path / "no", {"a": ""})
+    assert tool(tmp_path / "no", "owner", "src/web/package.json").stdout == ""
 
 
 # ---------------------------------------------------------------- 終わりの守り

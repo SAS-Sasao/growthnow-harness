@@ -99,7 +99,7 @@ def test_案件のテストの前に_定義の照らしと部品の用意をす�
     """シナリオは部品を外から叩くので、案件のテストの実行環境にも部品の道具が要る。"""
     steps = load("ci.yml")["jobs"]["app"]["steps"]
     at = lambda word: next(i for i, s in enumerate(steps) if word in s.get("run", ""))  # noqa: E731
-    assert at("tools/stacks/parts.py prepare --all") < at("uv run pytest")
+    assert at("tools/stacks/parts.py prepare --all --no-db") < at("uv run pytest")       # この job の DB と、部品の DB の番号がぶつかる
     assert "tools/stacks/stack.py check" in runs({"steps": steps}) and "if" not in steps[at("tools/stacks/stack.py check")]
 
 

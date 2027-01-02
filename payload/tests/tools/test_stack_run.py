@@ -213,6 +213,63 @@ def test_試験の前に_DB_を戻す入口を打ち_落ちたら試験を走ら
     assert found.code == "R0" and "db_reset" in found.message and "つながらない" in found.message
 
 
+def with_database(tmp_path, monkeypatch):
+    """env.services のある部品と、DB をそろえる道具（stacks/environment）の身代わり。道具が無い版とも組むので、ある時だけ使う。"""
+    import types
+
+    import stacks
+    p = part()
+    p["entry"]["db_reset"] = "script/gn/api/db_reset"
+    p["env"]["services"] = "docker/api.yaml"
+    root = project(tmp_path, {**SPECS, "docker/api.yaml": "services: {}\n", "made/log": "", "script/gn/api/db_reset": "#!/bin/sh\necho \"入口 $DB_URL $COMPOSE_PROJECT_NAME\" >> \"$LOG\"\n"}, p)
+    put(root, {"script/gn/api/test": "#!/bin/sh\necho \"試験 $DB_URL\" >> \"$LOG\"\n" + "exec " + sys.executable + " script/gn/api/real.py \"$@\"\n", "script/gn/api/real.py": entries("api")["script/gn/api/test"]})
+    tool = tmp_path / "environment.py"
+    tool.write_text("import os, sys\nopen(os.environ['LOG'], 'a').write('道具 ' + ' '.join(sys.argv[1:]) + '\\n')\nprint('DB が無い')\nsys.exit(int(os.environ.get('TOOL_CODE', 0)))\n", encoding="utf-8")
+    Env = type("Environment", (), {"__init__": lambda self, root, names=None: None, "values": {"DB_URL": "db-1"}})
+    monkeypatch.setattr(stacks, "environment", types.SimpleNamespace(__file__=str(tool), Environment=Env, _group=lambda root, services: f"組-{pathlib.Path(root).name}"), raising=False)
+    log = root / "made/log"
+    monkeypatch.setenv("LOG", str(log))
+
+    def lines():
+        out = log.read_text(encoding="utf-8").splitlines()
+        log.write_text("", encoding="utf-8")
+        return out
+
+    return root, lines
+
+
+def test_DB_のある部品は_そろえる道具で戻し_接続の値を試験に渡す(tmp_path, monkeypatch, capfd):
+    """手元の設定のつなぐ先（開発用の DB）を、試験の前に消さない。道具の出力は、終わりの守りの返事に混ぜない。"""
+    from stacks import guards, parts, results
+    root, lines = with_database(tmp_path / "x", monkeypatch)
+    monkeypatch.setenv("DB_URL", "開発用")
+    lock(root, "f1")
+    assert results.check(root, guards.load(root), "api")[0] == []
+    at = f"--root {root} --component api"
+    assert lines() == [f"道具 reset {at}", "試験 db-1"] and capfd.readouterr().out == ""
+    assert parts.main(["--root", str(root), "prepare", "api"]) == 0 and lines() == [f"道具 prepare {at}"]
+    assert parts.main(["--root", str(root), "prepare", "--all", "--no-db"]) == 0 and lines() == []      # setup と build だけ
+    monkeypatch.setenv("TOOL_CODE", "2")
+    (found,) = results.check(root, guards.load(root), "api")[0]
+    assert found.code == "R0" and "DB が無い" in found.message and len(lines()) == 1
+    assert parts.main(["--root", str(root), "prepare", "api"]) == 1
+
+
+def test_赤の見直しは_起こしてある_DB_を確かめてから_確定の時点の入口で戻す(tmp_path, monkeypatch):
+    from stacks import red
+    root, lines = with_database(tmp_path / "x", monkeypatch)
+    put(root, {"apps/api/f1/a.zz": "a=NO\nb=NO\n"})
+    commit(root, "test: 確定")
+    sha = git(root, "rev-parse", "HEAD").strip()
+    found = red.at_commit(root, sha, "api", {1, 2})
+    assert {r["kind"] for r in found} == {"未実装"}
+    assert lines() == [f"道具 reset --root {root} --component api", f"入口 db-1 組-{root.name}", "試験 db-1"]
+    monkeypatch.setenv("TOOL_CODE", "2")
+    with pytest.raises(red.Unchecked, match="DB が無い"):
+        red.at_commit(root, sha, "api", {1, 2})
+    assert len(lines()) == 1
+
+
 def test_まだ試験が無い部品は_まだ無いと言って通し_1件でも確定した後の0件は落とす(tmp_path):
     from stacks import guards, results
     root = project(tmp_path, {"apps/api/f1/a.zz": "a=NO\n"})
@@ -578,6 +635,7 @@ def test_定義から消えた部品も_確定した試験が残っていれば�
     got = tool(root, "test", "api", "--base", "main")
     assert got.returncode == 1 and "見ていない" in got.stdout                                  # 前は走っていた試験を、この変更で止めた
     put(root, {DEF: None, DEF.replace(".yaml", ".json"): None})
+    assert tool(root, "test", "-").returncode == 2                                            # 組が古くても、部品が無いとは言わない
     assert tool(root, "list", "--base", "main").stdout == 'parts=["api", "job"]\n' and tool(root, "test", "api", "--base", "main").returncode == 1
 
 

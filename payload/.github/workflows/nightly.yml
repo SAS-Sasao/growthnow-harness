@@ -127,6 +127,15 @@ jobs:
             echo "- $dir: $result" | tee -a "$GITHUB_STEP_SUMMARY"
           done
           exit "$failed"
+      - name: 公開のリポジトリかを見る
+        id: seen
+        if: (failure() || cancelled()) && steps.plan.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          private=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .private 2>/dev/null) || private=false
+          [ "$private" = true ] || private=false   # 取れなければ公開とみなす
+          echo "private=$private" >> "$GITHUB_OUTPUT"
       - name: 落ちたときのアプリの記録
         if: (failure() || cancelled()) && steps.plan.outputs.count != '0'   # cancelled は時間の上限
         run: |
@@ -134,12 +143,6 @@ jobs:
           docker compose ps -a > out/nightly/app-ps.txt 2>&1 || echo "アプリの状態を取れなかった" | tee -a out/nightly/app-ps.txt
           docker compose logs --no-color --timestamps > out/nightly/app.log 2>&1 || echo "アプリの記録を取れなかった" | tee -a out/nightly/app.log
           tail -n 300 out/nightly/app.log
-      - name: 公開のリポジトリかを見る
-        id: seen
-        if: (failure() || cancelled()) && steps.plan.outputs.count != '0'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: echo "private=$(gh api "repos/${GITHUB_REPOSITORY}" --jq .private || echo false)" >> "$GITHUB_OUTPUT"   # 取れなければ公開とみなす
       - name: 落ちたときの画面の写しと記録を残す
         # 非公開のときだけ。公開のリポジトリの成果物は、サインインした誰でも取れる
         if: (failure() || cancelled()) && steps.plan.outputs.count != '0' && (github.event.repository.private || steps.seen.outputs.private == 'true')

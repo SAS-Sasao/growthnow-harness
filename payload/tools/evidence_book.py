@@ -1085,7 +1085,7 @@ def _landscape(bk: "Book") -> None:
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
 
 
-def _review(metas: list[dict]) -> list[tuple[str, str]]:
+def _sign_rows(metas: list[dict]) -> list[tuple[str, str]]:
     """確認と承認の欄（レビューの指摘 6）。回の頭（run.json）の reviewer・reviewed_on・review_no の、新しい回の値。
     無ければ未記入と出す（承認はレビュー指摘表 DOC-P15 に記録し、その番号を回の頭に書いて作り直す）。"""
     out = []
@@ -1098,7 +1098,7 @@ def _review(metas: list[dict]) -> list[tuple[str, str]]:
 def _cover(did: str, target: str, run_text: str, period: str, c: dict, today: str, project: str,
            metas: list[dict] | None = None) -> list[tuple[str, str]]:
     return [("案件", project or "—"), ("成果物", f"{DOCS[did]['name']}（{did}）"), ("対象", target), ("版", run_text),
-            ("実施日", period or "—"), ("判定", count_text(c))] + _review(metas or []) + [("更新日", today)]
+            ("実施日", period or "—"), ("判定", count_text(c))] + _sign_rows(metas or []) + [("更新日", today)]
 
 
 def _run_text(metas: list[dict]) -> str:

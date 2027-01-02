@@ -407,20 +407,18 @@ def test_書いてよい担当が命令で書いた物は止めない(agent, cmd
     assert other.bash(cmd.replace("more", "other").replace("# x", "# y"))["stop"]
 
 
-# ---------------------------------------------------------------- 人がいない間の、道具・hook・設定・docker
+# ---------------------------------------------------------------- 人がいない間の、道具・hook・設定・入口（止める）と、docker の類（知らせるだけ）
 def closed() -> list[str]:
-    """人がいない間に、書く道具で止めている所（権限の表の W11）と、環境の担当だけが書く所（policy.json）。"""
+    """人がいない間に、書く道具で止めている所（権限の表の W11）。"""
     sys.path[:0] = [] if str(ROOT / "tools") in sys.path else [str(ROOT / "tools")]
     import lead_authority
-    pol = json.loads((ROOT / ".claude/hooks/policy.json").read_text(encoding="utf-8"))
-    return [g for op, _, g in lead_authority.write_guards(lead_authority.load(ROOT)) if op == "W11" and "settings.local" not in g] \
-        + [g for g in pol["agents"]["env-engineer"] if not g.startswith("src/") and g not in pol["dependencies"]["paths"]]
+    return [g for op, _, g in lead_authority.write_guards(lead_authority.load(ROOT)) if op == "W11" and "settings.local" not in g]
 
 
 def test_書く道具で止めている所は_全部_命令の後にも見る(case):
-    """一覧は権限の表と policy.json の 1 か所ずつ。足せば、後ろの守りも見る。"""
+    """一覧は権限の表の 1 か所。足せば、後ろの守りも見る。"""
     names = [g.replace("/*", "/sub/added.txt") for g in closed()]
-    assert len(names) >= 15 and any(n.startswith("docker/") for n in names)
+    assert len(names) >= 10
     for talk in (Talk(case, mode="GROWTHNOW_LOOP"), Talk(case, "implementer", "GROWTHNOW_LOOP")):
         talk.bash("ls")
         talk.bash("; ".join(f"mkdir -p $(dirname {n}); echo '# {talk.agent}' >> {n}" for n in names))
@@ -428,11 +426,11 @@ def test_書く道具で止めている所は_全部_命令の後にも見る(ca
 
 
 @pytest.mark.parametrize("agent", ["", "implementer"])
-@pytest.mark.parametrize("rel", ["tools/stacks/guards.py", ".claude/hooks/guard_bash.py", "docker/db.sh", "script/gn/api/test"])
+@pytest.mark.parametrize("rel", ["tools/stacks/guards.py", ".claude/hooks/guard_bash.py", "script/gn/api/test"])
 def test_ループの間に道具が変わったら_人が認めるまで_試験と入口を走らせない(rel, agent, case):
     loop = Talk(case, agent, "GROWTHNOW_LOOP")
     loop.bash("ls")
-    assert rel in asks(loop.bash(f"mkdir -p docker; echo '# x' >> {rel}")["stop"])
+    assert rel in asks(loop.bash(f"echo '# x' >> {rel}")["stop"])
     ask(case, rel, "GROWTHNOW_LOOP")
     runs = ("uv run pytest tests/unit", "script/gn/api/test", "./script/gn/api/test", "bash docker/db.sh", "cd src && uv run pytest", "X=1 uv run pytest", "ls; npm test",
             "uv run python tools/stacks/stack.py check", "echo $(uv run pytest)", "true | python3 x.py", "docker compose up -d")
@@ -446,6 +444,61 @@ def test_ループの間に道具が変わったら_人が認めるまで_試験
     human(case, "accept", rel)
     for cmd in runs:
         assert loop.before(cmd)["stop"] is None, cmd
+
+
+NOTICE = ("docker/partner-mock/compose.yaml", "docker/db.sh", "Dockerfile", "compose.yaml", "compose.yml", "compose.override.yaml", "docker-compose.yml", ".devcontainer/devcontainer.json")
+
+
+@pytest.mark.parametrize("agent", ["", "test-writer"])
+@pytest.mark.parametrize("commit", ["", "; git add -A; git commit -q -m x"])
+def test_docker_の類は_止めずに_終わりと_PR_に名前を出す(commit, agent, case):
+    """無人の手順が外の相手の模擬を作る（tools/partner_mock.py write）。人がいない間に止めると、そこで進めなくなる。"""
+    loop, body = Talk(case, agent, "GROWTHNOW_LOOP"), "import sys; sys.path.insert(0, 'tools'); import after_guard; print(after_guard.pr_body('.', '本文'))"
+    loop.bash("ls")
+    assert not Talk(case, mode="GROWTHNOW_LOOP").end()["told"] and tool(case, "-c", body, mode="GROWTHNOW_LOOP").strip() == "本文"
+    assert loop.bash("; ".join(f"mkdir -p $(dirname {n}); echo '# x' >> {n}" for n in NOTICE) + commit) == {**NONE, "when": "post"} and not left(case)
+    for cmd in ("uv run pytest tests/external", "docker compose -f docker/partner-mock/compose.yaml up -d"):
+        assert loop.before(cmd)["stop"] is None, cmd
+    for _ in range(2):
+        end = Talk(case, mode="GROWTHNOW_LOOP").end()
+        assert end["stop"] is None and all(n in end["told"] for n in NOTICE), end
+    assert all(n in tool(case, "-c", body, mode="GROWTHNOW_LOOP") for n in NOTICE) and "docker" not in tool(case, "-c", body)
+    assert Talk(case).end() == NONE                                       # 人がいる会話では出さない
+
+
+def test_書いてよい担当は_1_つの命令で何本書いてもよい(case):
+    talk = Talk(case, "env-engineer", "GROWTHNOW_LOOP")
+    talk.bash("ls")
+    assert talk.bash("for i in $(seq 12); do printf '#!/bin/sh\n' > script/gn/api/n$i; done") == {**NONE, "when": "post"} and not left(case)
+
+
+@pytest.mark.parametrize("cmd", ["ls", "git status", "echo '# y' >> script/gn/api/more"])
+def test_裏で書き換えた物を_書いてよい担当の次の命令が認めない(cmd, case):
+    """担当が命令で書いた物だけを認める。命令の前からある違いは、誰が書いたか分からない。"""
+    env = Talk(case, "env-engineer", "GROWTHNOW_LOOP")
+    env.bash("ls")
+    put(case, "script/gn/api/more", "#!/bin/sh\n")
+    env.bash(cmd)
+    assert left(case) == ["script/gn/api/more"] and "script/gn/api/more" in asks(Talk(case, "implementer", "GROWTHNOW_LOOP").before("uv run pytest")["stop"])
+
+
+@pytest.mark.parametrize("rel, kept", [("tools/lead_brief.py", False), ("tools/gh_rest.py", False), ("tools/test_lock.py", False), ("tools/refs.py", True)])
+def test_変わった道具そのものは_認める前に走らせない(rel, kept, case):
+    """受け箱に書く道具・PR を出す道具も同じ。部品（import する物）が変わった時も。受け箱そのものは Edit で書ける。"""
+    lead = Talk(case, mode="GROWTHNOW_LEAD")
+    lead.bash("ls")
+    assert rel in asks(lead.bash(f"echo '# x' >> {rel}")["stop"])
+    runs = ("uv run python tools/gh_rest.py issue-comment 5 --body x", "uv run python tools/gh_rest.py pr-create --draft --title x --body-file b.md",
+            "uv run python tools/lead_brief.py inbox", "uv run python tools/lead_brief.py now")
+    mine = [c for c in runs if rel != "tools/lead_brief.py" or "lead_brief" in c]
+    assert kept or all(rel in lead.before(c)["stop"] for c in mine)
+    ask(case, rel)
+    for cmd in mine:
+        assert (lead.before(cmd)["stop"] is None) == kept, cmd
+    assert lead.before("git status")["stop"] is None and lead.write("src/app.py", "x = 2\n")["stop"] is None
+    lead.end()
+    human(case, "accept", rel)
+    assert all(lead.before(c)["stop"] is None for c in mine)
 
 
 def test_見る範囲が次の版で広がっても_前からある物を違いと言わない(case):
@@ -497,18 +550,52 @@ def test_書く道具で印を変えても止める(case):
     assert ACTIVE in asks(lead.write(ACTIVE, "別の中身\n")["stop"])
 
 
-@pytest.mark.parametrize("denied", [True, False])
-def test_人が印を外して任せるのを終えた時は_止めずに_1_度知らせる(denied, case):
-    """正しい終わり方は、人が `! rm` を打つこと。会話の命令の外で外れる。"""
+ESC, BACK = {"event": "Interrupt", "source": "user", "reason": "stop"}, {"event": "UserPromptSubmit", "prompt": "/lead 戻り"}
+OTHERS = {"予定の作業": {"event": "UserPromptSubmit", "prompt": "続きを進める"}, "裏の担当の報告": {"event": "UserPromptSubmit", "prompt": "<task-notification>\n/lead 戻り"},
+          "ほかの会話が止めた": {"event": "Interrupt", "source": "session", "reason": "stop"}, "道具が止めた": {"event": "Interrupt", "source": "system", "reason": "other"}}
+
+
+@pytest.mark.parametrize("cut", [True, False], ids=["命令の途中で取り消した", "番が終わってから"])
+@pytest.mark.parametrize("sign", [ESC, BACK], ids=["Esc", "戻り"])
+@pytest.mark.parametrize("first", [True, False], ids=["戻ってから外す", "外してから戻る"])
+def test_人が戻って印を外したら_無人の扱いをすぐ終える(first, sign, cut, case):
+    """正しい終わり方。取り消した命令には、後の知らせが来ない（公式の説明）ので、動いている命令の跡が残っている。"""
     lead = entrusted(case)
-    if denied:
-        lead.before(f"rm {ACTIVE}", use="denied")                         # ほかの守りが断った命令の跡が残っていても
-    assert lead.end()["stop"] is None
-    (case / ACTIVE).unlink()
+    lead.before("sleep 99", use="cut") if cut else lead.end()
+    steps = [lambda: lead.end(**sign), (case / ACTIVE).unlink]
+    for step in steps if first else steps[::-1]:
+        step()
+    assert not H.write(case, "", "src/app.py") and not H.bash(case, "", "gh pr view 5")
     got = lead.bash("ls")
     assert got["stop"] is None and "印" in got["told"] and lead.bash("echo x > src/b.py") == {**NONE, "when": "post"}
-    assert not H.write(case, "", "src/app.py") and Talk(case, "implementer").bash("ls") == {**NONE, "when": "post"} and not left(case)
-    entrusted(case)                                                       # もう 1 度、任せられる
+    assert Talk(case, "implementer", session="b").bash("ls") == {**NONE, "when": "post"} and not left(case)
+    put(case, CI, "# 人が直した\n")
+    human(case, "accept", CI)                                             # 残った跡のせいで断らない
+    entrusted(case)                                                       # もう 1 度任せられ、前に戻った跡では終わらない
+    (case / ACTIVE).unlink()
+    assert ACTIVE in asks(lead.before("echo x")["stop"])
+
+
+@pytest.mark.parametrize("other", OTHERS)
+def test_裏の命令が印を消した時は_人が戻るまで無人のまま(other, case):
+    """入力の知らせ（UserPromptSubmit）は、予定の作業・裏の担当の報告・ほかの会話の伝言でも起きる（公式の説明）。人の入力とみなさない。"""
+    lead = entrusted(case)
+    lead.end()
+    (case / ACTIVE).unlink()                                              # 裏に回した命令が消した
+    for _ in range(2):
+        lead.end(**OTHERS[other])
+        assert ACTIVE in asks(lead.before("echo x > src/b.py")["stop"]) and H.bash(case, "", "gh pr merge 5") and H.write(case, "", "src/app.py")
+    lead.end(**BACK)
+    assert not H.write(case, "", "src/app.py") and lead.bash("echo x > src/b.py")["stop"] is None and not left(case)
+
+
+def test_人が止めた後に続きを頼んだら_任せたままに戻る(case):
+    lead = entrusted(case)
+    lead.end(**ESC)
+    lead.end("UserPromptSubmit", prompt="続けて")
+    lead.bash("ls")
+    (case / ACTIVE).unlink()
+    assert ACTIVE in asks(lead.before("echo x")["stop"]) and H.bash(case, "", "gh pr merge 5")
 
 
 def test_印が無くなった間に_別の担当の命令が動いていても_見つける(case):
@@ -1085,9 +1172,42 @@ def test_6000_ファイルの中の_1_つの変更も見つかる(big):
 
 
 # ---------------------------------------------------------------- 配線
+def test_無人で止まった後に_人が打つ命令を_人に見える所へ出す(case):
+    """AI に見せる文（止めた理由）には出さない。人に見せる所（知らせ・会話の始め・受け箱・PR）に、そのまま打てる形で出す。"""
+    lead, line = entrusted(case), "uv run python tools/after_guard.py accept "
+    got = lead.bash(f"echo x > {T}")
+    asks(got["stop"])
+    assert line + T in got["told"]
+    for text in (tool(case, ".claude/hooks/session_start.py", "--facts"), tool(case, "tools/lead_brief.py", "inbox"),
+                 tool(case, "-c", "import sys; sys.path.insert(0, 'tools'); import after_guard; print(after_guard.pr_body('.', '本文'))")):
+        assert line + T in text and "会話の外の端末" in text, text
+    got = lead.bash(f"rm {ACTIVE}")
+    asks(got["stop"])
+    assert line + ACTIVE in got["told"] and "/lead 戻り" in got["told"]
+    human(case, "accept")
+    assert "accept" not in tool(case, "tools/lead_brief.py", "inbox")
+
+
+def test_人の命令を断る時は_訳といつ打てるかを言う(case):
+    lead = entrusted(case)
+    put(case, CI, "# 人が直した\n")
+    assert "/lead 戻り" in human(case, "accept", CI, check=False)
+    (case / ACTIVE).unlink()
+    lead.end(**BACK)
+    lead.before("sleep 99", use="busy")
+    assert re.search("命令が動いている.*10 分", human(case, "accept", CI, check=False))
+
+
+def test_任せる手順は_残っている違いを先に見る():
+    """認めていない違いを残したまま任せると、その間は試験が 1 度も走らない。"""
+    text = (ROOT / ".claude/skills/lead/SKILL.md").read_text(encoding="utf-8").split("\n### 任せる\n")[1].split("\n### ")[0]
+    assert text.index("after_guard.py check") < text.index(".claude/state/lead/active")
+
+
 def test_設定は_失敗した命令の後と_次の命令の前と_終わりにも起こす():
     """PostToolUse は成功した命令の後だけに動き、Esc で取り消される（公式の説明）。1 か所だけでは抜ける。"""
     wired = {(e, g.get("matcher")) for e, gs in SETTINGS.items() for g in gs for h in g["hooks"] if "after_bash" in h["command"]}
-    assert {e for e, _ in wired} == {"PreToolUse", "PostToolUse", "PostToolUseFailure", "ConfigChange", "Stop", "SubagentStop", "TaskCompleted"}
+    assert {e for e, _ in wired} == {"PreToolUse", "PostToolUse", "PostToolUseFailure", "ConfigChange", "Stop", "SubagentStop", "TaskCompleted",
+                                   "UserPromptSubmit", "Interrupt"}
     for event in ("PreToolUse", "PostToolUse", "PostToolUseFailure"):
         assert any(re.fullmatch(m, "Bash") for e, m in wired if e == event)

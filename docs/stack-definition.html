@@ -230,6 +230,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-指摘">指摘</a></li>
 <li><a href="#s-入口の約束">入口の約束</a></li>
 <li><a href="#s-道具と-DB-をそろえる">道具と DB をそろえる</a></li>
+<li><a href="#s-シナリオを外から叩く">シナリオを外から叩く</a></li>
+<li><a href="#s-画面の試験の起動と見本データ">画面の試験の起動と見本データ</a></li>
 <li><a href="#s-結果の読み取りの約束">結果の読み取りの約束</a></li>
 <li><a href="#s-確定の一覧の形">確定の一覧の形</a></li>
 <li><a href="#s-UT-と部品の対応">UT と部品の対応</a></li>
@@ -253,7 +255,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>定義を書いた案件では、書く場所の守り・確定の一覧・赤の確かめ・順の確かめ・終わりの確かめ・毎晩の検査を含む CI が、この定義で動く（「守りが見る物」「CI が部品ごとに走らせる物」）。定義の無い案件は、どれも今までどおりに動く。</p>
 <h2 id="s-例">例</h2>
 <p>裏側が Java、画面が同梱の React の案件。</p>
-<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="components:">components:</span><span class="ln" data-text="  - id: api">  - id: api</span><span class="ln" data-text="    stack: [TS-01, TS-14]">    stack: [TS-01, TS-14]</span><span class="ln" data-text="    roots: [apps/api]">    roots: [apps/api]</span><span class="ln" data-text="    files:">    files:</span><span class="ln" data-text="      source:    [&quot;apps/api/src/main/**&quot;]">      source:    [&quot;apps/api/src/main/**&quot;]</span><span class="ln" data-text="      test:      [&quot;apps/api/src/test/java/**&quot;, &quot;!**/*DetailTest.java&quot;]">      test:      [&quot;apps/api/src/test/java/**&quot;, &quot;!**/*DetailTest.java&quot;]</span><span class="ln" data-text="      internal:  [&quot;apps/api/src/test/java/**/*DetailTest.java&quot;]">      internal:  [&quot;apps/api/src/test/java/**/*DetailTest.java&quot;]</span><span class="ln" data-text="      control:   [&quot;apps/api/src/test/resources/junit-platform.properties&quot;]">      control:   [&quot;apps/api/src/test/resources/junit-platform.properties&quot;]</span><span class="ln" data-text="      depends:   [&quot;apps/api/pom.xml&quot;]">      depends:   [&quot;apps/api/pom.xml&quot;]</span><span class="ln" data-text="      generated: [{glob: &quot;apps/api/src/gen/**&quot;, from: [&quot;specs/design/main/openapi.yaml&quot;], command: script/gn/api/generate}]">      generated: [{glob: &quot;apps/api/src/gen/**&quot;, from: [&quot;specs/design/main/openapi.yaml&quot;], command: script/gn/api/generate}]</span><span class="ln" data-text="      other:     [{glob: apps/api/README.md, reason: 説明だけ}]">      other:     [{glob: apps/api/README.md, reason: 説明だけ}]</span><span class="ln" data-text="    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start, db_reset: script/gn/api/db_reset}">    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start, db_reset: script/gn/api/db_reset}</span><span class="ln" data-text="    results: {unit: junit-xml}">    results: {unit: junit-xml}</span><span class="ln" data-text="    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}">    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}</span><span class="ln" data-text="    alive:   {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}">    alive:   {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}</span><span class="ln" data-text="    env:     {tools: [{name: java, version: &quot;21&quot;}], services: docker/services.compose.yaml}">    env:     {tools: [{name: java, version: &quot;21&quot;}], services: docker/services.compose.yaml}</span><span class="ln" data-text="    dependency_commands: [mvn versions:set]">    dependency_commands: [mvn versions:set]</span><span class="ln" data-text="    absent:  {screens: 画面が無い, layers: レビューで見る}">    absent:  {screens: 画面が無い, layers: レビューで見る}</span><span class="ln" data-text="  - id: web">  - id: web</span><span class="ln" data-text="    stack: [TS-05]">    stack: [TS-05]</span><span class="ln" data-text="    bundle: react-web">    bundle: react-web</span><span class="ln" data-text="    files: {source: [&quot;src/web/**/*.scss&quot;]}      # 同梱の分類に無い種類のファイルだけを足す">    files: {source: [&quot;src/web/**/*.scss&quot;]}      # 同梱の分類に無い種類のファイルだけを足す</span><span class="ln" data-text="outside: [{glob: &quot;seeds/**&quot;, reason: 見本データ}]">outside: [{glob: &quot;seeds/**&quot;, reason: 見本データ}]</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="components:">components:</span><span class="ln" data-text="  - id: api">  - id: api</span><span class="ln" data-text="    stack: [TS-01, TS-14]">    stack: [TS-01, TS-14]</span><span class="ln" data-text="    roots: [apps/api]">    roots: [apps/api]</span><span class="ln" data-text="    files:">    files:</span><span class="ln" data-text="      source:    [&quot;apps/api/src/main/**&quot;]">      source:    [&quot;apps/api/src/main/**&quot;]</span><span class="ln" data-text="      test:      [&quot;apps/api/src/test/java/**&quot;, &quot;!**/*DetailTest.java&quot;]">      test:      [&quot;apps/api/src/test/java/**&quot;, &quot;!**/*DetailTest.java&quot;]</span><span class="ln" data-text="      internal:  [&quot;apps/api/src/test/java/**/*DetailTest.java&quot;]">      internal:  [&quot;apps/api/src/test/java/**/*DetailTest.java&quot;]</span><span class="ln" data-text="      control:   [&quot;apps/api/src/test/resources/junit-platform.properties&quot;]">      control:   [&quot;apps/api/src/test/resources/junit-platform.properties&quot;]</span><span class="ln" data-text="      depends:   [&quot;apps/api/pom.xml&quot;]">      depends:   [&quot;apps/api/pom.xml&quot;]</span><span class="ln" data-text="      generated: [{glob: &quot;apps/api/src/gen/**&quot;, from: [&quot;specs/design/main/openapi.yaml&quot;], command: script/gn/api/generate}]">      generated: [{glob: &quot;apps/api/src/gen/**&quot;, from: [&quot;specs/design/main/openapi.yaml&quot;], command: script/gn/api/generate}]</span><span class="ln" data-text="      other:     [{glob: apps/api/README.md, reason: 説明だけ}]">      other:     [{glob: apps/api/README.md, reason: 説明だけ}]</span><span class="ln" data-text="    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start, db_reset: script/gn/api/db_reset, seed: script/gn/api/seed}">    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start, db_reset: script/gn/api/db_reset, seed: script/gn/api/seed}</span><span class="ln" data-text="    results: {unit: junit-xml}">    results: {unit: junit-xml}</span><span class="ln" data-text="    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}">    red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}</span><span class="ln" data-text="    alive:   {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}">    alive:   {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}</span><span class="ln" data-text="    env:     {tools: [{name: java, version: &quot;21&quot;}], services: docker/services.compose.yaml}">    env:     {tools: [{name: java, version: &quot;21&quot;}], services: docker/services.compose.yaml}</span><span class="ln" data-text="    dependency_commands: [mvn versions:set]">    dependency_commands: [mvn versions:set]</span><span class="ln" data-text="    absent:  {screens: 画面が無い, layers: レビューで見る}">    absent:  {screens: 画面が無い, layers: レビューで見る}</span><span class="ln" data-text="  - id: web">  - id: web</span><span class="ln" data-text="    stack: [TS-05]">    stack: [TS-05]</span><span class="ln" data-text="    bundle: react-web">    bundle: react-web</span><span class="ln" data-text="    files: {source: [&quot;src/web/**/*.scss&quot;]}      # 同梱の分類に無い種類のファイルだけを足す">    files: {source: [&quot;src/web/**/*.scss&quot;]}      # 同梱の分類に無い種類のファイルだけを足す</span><span class="ln" data-text="outside: [{glob: &quot;seeds/**&quot;, reason: 見本データ}]">outside: [{glob: &quot;seeds/**&quot;, reason: 見本データ}]</span></code></pre></figure>
 
 <h2 id="s-打つ命令">打つ命令</h2>
 <div class="tbl stack">
@@ -409,6 +411,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>書くか理由</td>
 <td>CI・シナリオの試験</td>
 <td><div class="cw xl">DB を、表と決まった初期の値だけがある状態に戻す。<code class="nw">env.services</code> が無ければ要らない</div></td>
+</tr>
+<tr>
+<td><code class="nw">部品.entry.seed</code></td>
+<td>文字</td>
+<td>任意</td>
+<td>画面の試験</td>
+<td><div class="cw xl">見本データを入れる。部品が全部起きた後に呼ばれる。無ければ、見本データは空のままと知らせる</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.results</code></td>
@@ -852,6 +861,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="すること"><div class="cw xl"><code class="nw">env.services</code> が起きた後に呼ばれる。DB を、表と決まった初期の値だけがある状態に戻す。何度打っても同じ状態になる</div></td>
 </tr>
 <tr>
+<td data-label="入口"><code class="nw">seed</code></td>
+<td data-label="渡される引数"><div class="cw">なし</div></td>
+<td data-label="すること"><div class="cw xl"><span class="s">画面の試験のための見本データを入れる。</span><span class="s"><code class="nw">env.services</code> のある案件だけが書ける。</span><span class="s"><code class="nw">db_reset</code> の後の DB と、起きた後の部品に対して呼ばれる。</span><span class="s">アプリの API から入れても、DB に直に入れてもよい</span></div></td>
+</tr>
+<tr>
 <td data-label="入口"><code class="nw">generated</code> の <code class="nw">command</code></td>
 <td data-label="渡される引数"><div class="cw">なし</div></td>
 <td data-label="すること"><div class="cw xl">生成物を元の場所に作り直す。CI が差分の無いことを見る</div></td>
@@ -955,6 +969,142 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p><code class="nw">check</code> が見るのは上の形だけで、別の DB につながる書き方の全部は見切れない。次は人の承認で見る: 入口の台本に直に書いたつなぐ先・手元の設定のファイル（<code class="nw">~/.my.cnf</code> など）を読む入口・つなぐ先だと名前から分からない値。</p>
 <p><code class="nw">env.services</code> の無い部品は <code class="nw">db_reset</code> を持てない。ファイルだけの DB（SQLite など）は、試験が自分の一時のフォルダに作る。</p>
 <p>入口と DB のファイルの例は、案件の <code>.claude/skills/env-setup/references/components.md</code> にある。</p>
+<h2 id="s-シナリオを外から叩く">シナリオを外から叩く</h2>
+<p>受け入れのシナリオ（<code class="nw">specs/features/</code>）と手順（<code class="nw">tests/steps/</code>）は、部品を何の技術で作っても同じ書き方にする。手順は部品の中を呼ばず、起こしたアプリに HTTP を送るか、コマンドを打って、返ってきた物だけを見る。</p>
+<pre><code class="language-python">@when(parsers.parse(&quot;金額 {amount:d} の受注を登録する&quot;))
+def _(box, outside, amount):
+    box[&quot;reply&quot;] = outside.http(&quot;POST&quot;, &quot;/orders&quot;, json={&quot;amount&quot;: amount})
+
+@then(parsers.parse('受注の状態は &quot;{state}&quot; になる'))
+def _(box, state):
+    assert box[&quot;reply&quot;].status == 201, box[&quot;reply&quot;].text
+    assert box[&quot;reply&quot;].json()[&quot;state&quot;] == state
+</code></pre>
+<p><code class="nw">outside</code> は <code class="nw">tests/conftest.py</code> が配る fixture で、頼んだ試験でだけ動く。頼まない試験と、定義の無い案件の動きは変わらない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>書き方</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code>outside.http(方法, 道筋, json=, data=, headers=, component=, timeout=30)</code></div></td>
+<td><div class="cw xl">常駐する部品に送る。返り値は <code class="nw">status</code>・<code class="nw">headers</code>・<code class="nw">text</code>・<code class="nw">body</code>・<code class="nw">json()</code>。4xx と 5xx も返り値で受ける。転送（3xx）は追わない。常駐する部品が 1 つなら <code class="nw">component</code> は要らない</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">outside.run(部品, 引数…)</code></div></td>
+<td><div class="cw xl">終わる部品に引数を渡して走らせる。返り値は <code class="nw">code</code>・<code class="nw">out</code>・<code class="nw">err</code>・<code class="nw">ok</code>（<code class="nw">alive.exit</code> と同じ終了コードか）</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code class="nw">outside.url(部品)</code></div></td>
+<td><div class="cw xl">部品の URL の頭（<code class="nw">http://127.0.0.1:番号</code>）</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<h3 id="s-起こす順">起こす順</h3>
+<ol>
+<li>この案件と、使う番号（ポート）の鍵を取る。ほかの実行が使っているか、番号がふさがっていれば、ここで止まる。鍵は部品を止めるまで持つ</li>
+<li>起動の入口がある部品を全部 <code class="nw">build</code> する（1 回の実行で 1 度だけ。古い組み立てを試さないため）</li>
+<li><code class="nw">db_reset</code> を打つ。<code class="nw">env.services</code> を書いた案件では、DB をそろえる道具（<code class="nw">tools/stacks/environment.py</code>）に打たせ、接続の値を部品に渡す。その道具が起こした DB でなければ、データを消さずに止まる</li>
+<li>常駐する部品を全部 <code class="nw">start</code> し、どれも <code class="nw">alive.url</code> が <code class="nw">alive.expect</code> を返すまで待つ。上限は 120 秒。応えた相手が、起こした部品のプロセスかも見る</li>
+<li>シナリオを 1 本走らせる。次のシナリオの前に、また <code class="nw">db_reset</code> を打つ</li>
+<li>全部終わったら止める合図を送り、5 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない</li>
+</ol>
+<ul>
+<li>同じ案件を 2 つ同時に走らせることと、同じ番号を使う 2 つの作業場所を同時に走らせることはできない。後から始めた方が止まる。ほかのアプリに当たって合格と読まないことと、動いている側の DB を途中で消さないことのためである</li>
+<li>番号を開いたプロセスを見分けられないとき（入れ物で動かす入口・<code class="cc nw">/proc</code> の無い OS）は、そう出して鍵だけで守る</li>
+<li>シナリオの途中で部品が落ちれば、そのシナリオが落ちる。どのシナリオの終わりにも、部品が応えるかを見る。合間に落ちていれば、次のシナリオが落ちる。どちらも、その次の前に起こし直す</li>
+<li><code class="nw">db_reset</code> が戻すのは DB だけである。アプリのメモリーやファイルに残る物は戻らない</li>
+<li>DB の接続の値は、<code class="nw">db_reset</code> の後に打つ <code class="nw">start</code>・<code class="nw">seed</code> と終わる部品に渡る。初めの <code class="nw">build</code> には渡らない</li>
+<li>部品に渡る環境変数は「入口の約束」のとおりで、手元の接続の値・鍵・試験の道具の物（結果の置き場所など）は渡らない</li>
+</ul>
+<h3 id="s-未実装と-誤りの見分け">未実装と、誤りの見分け</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>起きたこと</th>
+<th>出る物</th>
+<th>読み方</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="起きたこと"><div class="cw">応答（404 と 405 を除く）か出力に <code class="nw">red.marker</code> の印がある</div></td>
+<td data-label="出る物"><code class="nw">Unimplemented</code>（<code class="nw">AssertionError</code> の仲間）</td>
+<td data-label="読み方"><div class="cw">未実装</div></td>
+</tr>
+<tr>
+<td data-label="起きたこと"><div class="cw">印が無く、手順の <code class="nw">assert</code> が落ちた</div></td>
+<td data-label="出る物"><code class="nw">AssertionError</code></td>
+<td data-label="読み方"><div class="cw">実装の前なら、URL や項目の名前の打ち間違いを疑う</div></td>
+</tr>
+<tr>
+<td data-label="起きたこと"><div class="cw">起きない・応えない・入口が落ちた・番号が使われている</div></td>
+<td data-label="出る物"><code class="nw">StackError</code></td>
+<td data-label="読み方"><div class="cw">環境か入口の誤り。部品の記録の終わりも出す</div></td>
+</tr>
+<tr>
+<td data-label="起きたこと"><div class="cw"><code class="nw">outside</code> を使う手順が、起動の入口を持つ部品の中を import した</div></td>
+<td data-label="出る物"><code class="nw">StackError</code></td>
+<td data-label="読み方"><div class="cw">手順を、外から叩く形に直す</div></td>
+</tr>
+<tr>
+<td data-label="起きたこと"><div class="cw">手順が <code class="nw">Unimplemented</code> を <code class="nw">except</code> や <code class="nw">pytest.raises</code> で受けた</div></td>
+<td data-label="出る物"><code class="nw">StackError</code></td>
+<td data-label="読み方"><div class="cw">受けない形に直す。実装の前から通って見えるためである</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>骨組みを置く段では、アプリが起きて <code class="nw">alive.url</code> に応え、まだ無い機能には印を含む応答（HTTP なら 501）を返す所まで作る。起きないと、赤でなく環境の誤りになる。どの道筋にも印を返す骨組みにしない。道筋の打ち間違いが、未実装に見えるためである。</p>
+<p><code class="nw">outside</code> を使った試験には、結果の記録に印（<code class="nw">outside</code>）が付く。</p>
+<ul>
+<li>部品の中の import は、手順のファイルと <code class="nw">conftest.py</code>、そこから import する <code class="nw">tests/</code> の下のファイルまでたどって見る</li>
+<li>手順が部品のファイルをコマンドで直に打つ形は、機械では見ない。レビューで見る</li>
+<li>「fixture 'outside' not found」と出たら、<code class="nw">tests/conftest.py</code> が前の版のままである。案件で直していると、同期で入れ替わらない。汎用版の物に合わせる</li>
+</ul>
+<h2 id="s-画面の試験の起動と見本データ">画面の試験の起動と見本データ</h2>
+<p>毎晩の画面の試験（<code class="nw">tests/e2e/</code>）の前に、部品を起こして見本データを入れる。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>命令</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw"><code class="nw">bash tools/stacks/e2e-up.sh</code></div></td>
+<td><div class="cw xl"><code class="nw">docker/e2e-up.sh</code> があれば、それを打つ。無ければ次の <code class="nw">up</code> を打つ。<code class="nw">--check</code> を付けると、起こし方があるかだけを見る</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code>uv run python tools/stacks/outside.py up</code></div></td>
+<td><div class="cw xl"><code class="nw">build</code> → <code class="nw">db_reset</code> → <code class="nw">start</code> → <code class="nw">seed</code> の順に打ち、部品を起こしたまま終わる（見張りのプロセスが 1 つ残る）。途中で落ちるかやめたら、起こした物を止めて 0 以外で終わる</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code>uv run python tools/stacks/outside.py down</code></div></td>
+<td><div class="cw xl"><code class="nw">up</code> が起こした部品だけを止める。DB は止めない。番号（ポート）が空かなければ 1 で終わり、記録を残す</div></td>
+</tr>
+<tr>
+<td><div class="cw"><code>uv run python tools/stacks/outside.py url 部品</code></div></td>
+<td><div class="cw xl">部品の URL の頭を出す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>DB を使う案件では、先に <code>uv run python tools/stacks/environment.py prepare</code> で道具と DB をそろえる</li>
+<li><code class="nw">up</code> は <code class="nw">db_reset</code> を打つので、<code class="nw">env.services</code> の DB の中身は消える</li>
+<li><code class="nw">db_reset</code> と <code class="nw">seed</code> は、道具が起こした DB（<code class="nw">env.services</code>）のある案件でだけ書ける。無い案件で打つと、手元の設定が指す開発用や外の DB に届くためである</li>
+<li>部品の記録は <code class="nw">out/nightly/app/</code> に残る。<code class="nw">up</code> の記録は <code class="nw">up.log</code></li>
+<li>起動の入口が無い部品（同梱の <code class="nw">python-api</code> と <code class="nw">react-web</code> など）は起こさず、名前と理由を出す。その部品も要る画面の試験は、今までどおり <code class="nw">docker/e2e-up.sh</code> を書く</li>
+</ul>
 <h2 id="s-結果の読み取りの約束">結果の読み取りの約束</h2>
 <p><strong>合格の条件</strong>: 入口の終わりの値が 0 で、確定した UT が全部 1 回以上走り、全部の試験に印（落ちた・誤り・飛ばした・知らない物）が無い。CI と終わりの確かめは、この 1 つで決める。</p>
 <div class="tbl stack">

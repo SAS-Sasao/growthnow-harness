@@ -487,7 +487,7 @@ OTHER_VALUES = {
     "red.skeleton": False, "red.marker": "NOT_YET", "red.isolate": True, "alive.url": "http://127.0.0.1:8081/health", "alive.expect": 204,
     "env.tools": [{"name": "java", "version": "24"}], "env.services": "docker/a.yaml", "env.pass": ["JAVA_HOME"], "dependency_commands": ["mvn versions:use"],
     "screens": {"shared": "apps/api/src/main/shared"}, "unit_id": r"CASE-(\d+)", "timeout": 5, "absent": {"screens": "画面は別の部品"}}
-NOT_ALONE = {"id", "bundle", "files", "entry", "entry.db_reset", "results", "results.unit", "red", "alive", "alive.exit", "env",      # 別の欄か、別の試験で見る
+NOT_ALONE = {"id", "bundle", "files", "entry", "entry.db_reset", "entry.seed", "results", "results.unit", "red", "alive", "alive.exit", "env",      # 別の欄か、別の試験で見る
              "screens.shared", "screens.internal", "screens.external"}
 
 

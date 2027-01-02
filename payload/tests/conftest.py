@@ -72,6 +72,26 @@ def pytest_terminal_summary(terminalreporter):
             f.write(f"- {line}\n")
 
 
+@pytest.fixture(scope="session")
+def _stack_apps():
+    """作り方の定義の部品を起こす口（tools/stacks/outside.py）。outside を頼んだ試験があるときだけ読み込む。"""
+    from stacks.outside import Apps
+    apps = Apps(pathlib.Path(__file__).resolve().parents[1])
+    yield apps
+    apps.stop()
+
+
+@pytest.fixture
+def outside(request, _stack_apps):
+    """起こしたアプリを外から叩く口（outside.http・outside.run・outside.url）。1 本ごとに DB を初期の状態に戻す。
+    使った試験には印を付ける（赤の確かめが、未実装の印の無い落ち方を、打ち間違いの疑いと読めるように）。"""
+    request.node.user_properties.append(("outside", "1"))
+    here, top = request.node.path, pathlib.Path(__file__).resolve().parent
+    before = request.session.testsfailed                 # 手順の結果は、後始末より先に数えられる
+    with _stack_apps.scenario([here, *(d / "conftest.py" for d in here.parents if top in d.parents)], lambda: request.session.testsfailed > before):
+        yield _stack_apps
+
+
 @pytest.fixture(autouse=True)
 def _lint_every_figure(monkeypatch):
     """テストで描いた図は全部、図の部品の検査（tools/figure_lint.py）に通す。箱の半端な重なりと、箱の中を通る矢印で落ちる。"""

@@ -26,7 +26,7 @@ components:
       depends:   ["apps/api/pom.xml"]
       generated: [{glob: "apps/api/src/gen/**", from: ["specs/design/main/openapi.yaml"], command: script/gn/api/generate}]
       other:     [{glob: apps/api/README.md, reason: 説明だけ}]
-    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start, db_reset: script/gn/api/db_reset}
+    entry:   {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start, db_reset: script/gn/api/db_reset, seed: script/gn/api/seed}
     results: {unit: junit-xml}
     red:     {skeleton: true, marker: GN_NOT_IMPLEMENTED}
     alive:   {url: "http://127.0.0.1:8080/health", expect: 200}
@@ -71,6 +71,7 @@ outside: [{glob: "seeds/**", reason: 見本データ}]
 | `部品.entry.lint` | 文字 | 書くか理由 | CI | 点検の道具を走らせる |
 | `部品.entry.start` | 文字 | 書くか理由 | シナリオの試験 | 部品を起こす。常駐する物は前に出たまま動き、止める合図で終わる。終わる物は処理をして終わる |
 | `部品.entry.db_reset` | 文字 | 書くか理由 | CI・シナリオの試験 | DB を、表と決まった初期の値だけがある状態に戻す。`env.services` が無ければ要らない |
+| `部品.entry.seed` | 文字 | 任意 | 画面の試験 | 見本データを入れる。部品が全部起きた後に呼ばれる。無ければ、見本データは空のままと知らせる |
 | `部品.results` | 欄の組 | 書くか理由 | CI・赤の確かめ | 試験の結果の形。`entry.test` が無ければ要らない |
 | `部品.results.unit` | 文字 | 組の中 | CI・赤の確かめ | junit-xml のどれか |
 | `部品.red` | 欄の組 | 書くか理由 | 赤の確かめ・順の確かめ | 実装の前の赤の見分け方。`entry.test` が無ければ要らない |
@@ -208,6 +209,7 @@ PR の CI は、UT を新しく確定したコミットを全部取り出し、�
 | `start`（常駐する物） | なし | `alive.url` に書いた番号（ポート）で起き、止める合図まで前に出たまま動く |
 | `start`（終わる物） | 処理に渡す引数（ジョブの名前・対象の日など。中身は案件が決める） | 引数をそのまま処理に渡し、処理の成否を終了コードで返す |
 | `db_reset` | なし | `env.services` が起きた後に呼ばれる。DB を、表と決まった初期の値だけがある状態に戻す。何度打っても同じ状態になる |
+| `seed` | なし | 画面の試験のための見本データを入れる。`env.services` のある案件だけが書ける。`db_reset` の後の DB と、起きた後の部品に対して呼ばれる。アプリの API から入れても、DB に直に入れてもよい |
 | `generated` の `command` | なし | 生成物を元の場所に作り直す。CI が差分の無いことを見る |
 
 - 結果のフォルダは引数だけで渡る。環境変数で試験に渡してはいけない。試験の中で動く実装から、結果の置き場所が見えるためである
@@ -256,6 +258,80 @@ DB のファイルの決まり。`check` が見る。
 `env.services` の無い部品は `db_reset` を持てない。ファイルだけの DB（SQLite など）は、試験が自分の一時のフォルダに作る。
 
 入口と DB のファイルの例は、案件の `.claude/skills/env-setup/references/components.md` にある。
+
+## シナリオを外から叩く
+
+受け入れのシナリオ（`specs/features/`）と手順（`tests/steps/`）は、部品を何の技術で作っても同じ書き方にする。手順は部品の中を呼ばず、起こしたアプリに HTTP を送るか、コマンドを打って、返ってきた物だけを見る。
+
+```python
+@when(parsers.parse("金額 {amount:d} の受注を登録する"))
+def _(box, outside, amount):
+    box["reply"] = outside.http("POST", "/orders", json={"amount": amount})
+
+@then(parsers.parse('受注の状態は "{state}" になる'))
+def _(box, state):
+    assert box["reply"].status == 201, box["reply"].text
+    assert box["reply"].json()["state"] == state
+```
+
+`outside` は `tests/conftest.py` が配る fixture で、頼んだ試験でだけ動く。頼まない試験と、定義の無い案件の動きは変わらない。
+
+| 書き方 | すること |
+|---|---|
+| `outside.http(方法, 道筋, json=, data=, headers=, component=, timeout=30)` | 常駐する部品に送る。返り値は `status`・`headers`・`text`・`body`・`json()`。4xx と 5xx も返り値で受ける。転送（3xx）は追わない。常駐する部品が 1 つなら `component` は要らない |
+| `outside.run(部品, 引数…)` | 終わる部品に引数を渡して走らせる。返り値は `code`・`out`・`err`・`ok`（`alive.exit` と同じ終了コードか） |
+| `outside.url(部品)` | 部品の URL の頭（`http://127.0.0.1:番号`） |
+
+### 起こす順
+
+1. この案件と、使う番号（ポート）の鍵を取る。ほかの実行が使っているか、番号がふさがっていれば、ここで止まる。鍵は部品を止めるまで持つ
+2. 起動の入口がある部品を全部 `build` する（1 回の実行で 1 度だけ。古い組み立てを試さないため）
+3. `db_reset` を打つ。`env.services` を書いた案件では、DB をそろえる道具（`tools/stacks/environment.py`）に打たせ、接続の値を部品に渡す。その道具が起こした DB でなければ、データを消さずに止まる
+4. 常駐する部品を全部 `start` し、どれも `alive.url` が `alive.expect` を返すまで待つ。上限は 120 秒。応えた相手が、起こした部品のプロセスかも見る
+5. シナリオを 1 本走らせる。次のシナリオの前に、また `db_reset` を打つ
+6. 全部終わったら止める合図を送り、5 秒で終わらなければ止め切る。止めた後に番号（ポート）が空かなければ、落ちる。試験が途中で止められても、部品は残らない
+
+- 同じ案件を 2 つ同時に走らせることと、同じ番号を使う 2 つの作業場所を同時に走らせることはできない。後から始めた方が止まる。ほかのアプリに当たって合格と読まないことと、動いている側の DB を途中で消さないことのためである
+- 番号を開いたプロセスを見分けられないとき（入れ物で動かす入口・`/proc` の無い OS）は、そう出して鍵だけで守る
+- シナリオの途中で部品が落ちれば、そのシナリオが落ちる。どのシナリオの終わりにも、部品が応えるかを見る。合間に落ちていれば、次のシナリオが落ちる。どちらも、その次の前に起こし直す
+- `db_reset` が戻すのは DB だけである。アプリのメモリーやファイルに残る物は戻らない
+- DB の接続の値は、`db_reset` の後に打つ `start`・`seed` と終わる部品に渡る。初めの `build` には渡らない
+- 部品に渡る環境変数は「入口の約束」のとおりで、手元の接続の値・鍵・試験の道具の物（結果の置き場所など）は渡らない
+
+### 未実装と、誤りの見分け
+
+| 起きたこと | 出る物 | 読み方 |
+|---|---|---|
+| 応答（404 と 405 を除く）か出力に `red.marker` の印がある | `Unimplemented`（`AssertionError` の仲間） | 未実装 |
+| 印が無く、手順の `assert` が落ちた | `AssertionError` | 実装の前なら、URL や項目の名前の打ち間違いを疑う |
+| 起きない・応えない・入口が落ちた・番号が使われている | `StackError` | 環境か入口の誤り。部品の記録の終わりも出す |
+| `outside` を使う手順が、起動の入口を持つ部品の中を import した | `StackError` | 手順を、外から叩く形に直す |
+| 手順が `Unimplemented` を `except` や `pytest.raises` で受けた | `StackError` | 受けない形に直す。実装の前から通って見えるためである |
+
+骨組みを置く段では、アプリが起きて `alive.url` に応え、まだ無い機能には印を含む応答（HTTP なら 501）を返す所まで作る。起きないと、赤でなく環境の誤りになる。どの道筋にも印を返す骨組みにしない。道筋の打ち間違いが、未実装に見えるためである。
+
+`outside` を使った試験には、結果の記録に印（`outside`）が付く。
+
+- 部品の中の import は、手順のファイルと `conftest.py`、そこから import する `tests/` の下のファイルまでたどって見る
+- 手順が部品のファイルをコマンドで直に打つ形は、機械では見ない。レビューで見る
+- 「fixture 'outside' not found」と出たら、`tests/conftest.py` が前の版のままである。案件で直していると、同期で入れ替わらない。汎用版の物に合わせる
+
+## 画面の試験の起動と見本データ
+
+毎晩の画面の試験（`tests/e2e/`）の前に、部品を起こして見本データを入れる。
+
+| 命令 | すること |
+|---|---|
+| `bash tools/stacks/e2e-up.sh` | `docker/e2e-up.sh` があれば、それを打つ。無ければ次の `up` を打つ。`--check` を付けると、起こし方があるかだけを見る |
+| `uv run python tools/stacks/outside.py up` | `build` → `db_reset` → `start` → `seed` の順に打ち、部品を起こしたまま終わる（見張りのプロセスが 1 つ残る）。途中で落ちるかやめたら、起こした物を止めて 0 以外で終わる |
+| `uv run python tools/stacks/outside.py down` | `up` が起こした部品だけを止める。DB は止めない。番号（ポート）が空かなければ 1 で終わり、記録を残す |
+| `uv run python tools/stacks/outside.py url 部品` | 部品の URL の頭を出す |
+
+- DB を使う案件では、先に `uv run python tools/stacks/environment.py prepare` で道具と DB をそろえる
+- `up` は `db_reset` を打つので、`env.services` の DB の中身は消える
+- `db_reset` と `seed` は、道具が起こした DB（`env.services`）のある案件でだけ書ける。無い案件で打つと、手元の設定が指す開発用や外の DB に届くためである
+- 部品の記録は `out/nightly/app/` に残る。`up` の記録は `up.log`
+- 起動の入口が無い部品（同梱の `python-api` と `react-web` など）は起こさず、名前と理由を出す。その部品も要る画面の試験は、今までどおり `docker/e2e-up.sh` を書く
 
 ## 結果の読み取りの約束
 

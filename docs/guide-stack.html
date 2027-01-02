@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ほかの技術で作るとき — GrowthNow ハーネス</title>
+<style>
+:root{--bg:#ffffff;--text:#1b2430;--muted:#5a6472;--rule:#d4dae1;--head:#f3f5f8;--accent:#1f5c7a;--code:#f2f4f7;--mark:#fff4d6;
+--human:#a8321f;--human-bg:#fdf3f1;--ai:#2f6b4f;--ai-bg:#f1f7f4;--cc:#8a5a00}
+@media (prefers-color-scheme:dark){:root{--bg:#14181e;--text:#e4e8ee;--muted:#9aa4b1;--rule:#2f3743;--head:#1b212a;--accent:#8cc0dd;--code:#1f2630;--mark:#3a3220;
+--human:#f39a8d;--human-bg:#291c1d;--ai:#8ccfab;--ai-bg:#17231e;--cc:#e3b866}}
+*{box-sizing:border-box}
+html{font-size:16px;scroll-padding-top:1rem}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"BIZ UDPGothic","BIZ UDPゴシック","Noto Sans JP","Hiragino Sans","Yu Gothic UI",sans-serif;line-height:1.8;line-break:strict;overflow-wrap:break-word}
+a{color:var(--accent);text-underline-offset:.2em}
+a:focus-visible,summary:focus-visible,.tbl:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:14rem minmax(0,1fr);gap:2.5rem;max-width:86rem;margin:0 auto;padding:2rem 1.5rem 5rem}
+.side{position:sticky;top:1.5rem;align-self:start;min-width:0}
+nav{position:relative;font-size:.875rem;line-height:1.55;max-height:calc(100vh - 8rem);overflow-y:auto;overscroll-behavior:contain}
+.bar{display:none}
+.skip{position:absolute;left:-999rem;top:.5rem;z-index:30;background:var(--bg);border:2px solid var(--accent);border-radius:4px;padding:.4rem .9rem}
+.skip:focus{left:.5rem}
+.search{position:relative;margin-bottom:1rem;font-size:.875rem;line-height:1.5}
+.search label{display:block;color:var(--muted);font-size:.75rem;margin-bottom:.25rem}
+.search input{width:100%;font:inherit;font-size:1rem;color:var(--text);background:var(--bg);border:1px solid var(--muted);border-radius:4px;padding:.35rem .6rem}
+.search input:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.search-panel{position:absolute;z-index:10;left:0;top:100%;width:min(28rem,calc(100vw - 3rem));max-height:70vh;overflow-y:auto;margin-top:.25rem;background:var(--bg);border:1px solid var(--muted);border-radius:4px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.search-status{margin:0;padding:.4rem .75rem;color:var(--muted);font-size:.75rem}
+.search-panel ul{list-style:none;margin:0;padding:0}
+.search-panel li{margin:0;max-width:none;border-top:1px solid var(--rule)}
+.search-panel a{display:block;padding:.5rem .75rem;text-decoration:none;color:var(--text)}
+.search-panel a:hover,.search-panel a[aria-selected="true"]{background:var(--code)}
+.search-panel a[aria-selected="true"]{box-shadow:inset 3px 0 0 var(--accent)}
+.search-page{display:block;color:var(--muted);font-size:.75rem}
+.search-head{display:block;font-weight:700;color:var(--accent)}
+.search-text{display:block;font-size:.8125rem;overflow-wrap:anywhere}
+.search mark{background:var(--mark);color:inherit;font-weight:700}
+details{margin:2rem 0 1rem;padding-top:.75rem;border-top:1px solid var(--rule)}
+summary{cursor:pointer;font-weight:700}
+/* 左のメニュー。区分ごとの頁の一覧。今いる頁だけ開いて見出しを出す */
+nav ul{list-style:none;margin:0;padding:0}
+nav li{margin:0;max-width:none}
+nav a{display:block;text-decoration:none;color:var(--text);padding:.2rem .5rem .2rem .7rem;border-left:3px solid transparent}
+nav a:hover{color:var(--accent);background:var(--head)}
+nav a:focus-visible{outline-offset:-2px}
+nav .home{font-weight:700}
+nav .group{margin-top:.9rem}
+nav .group-name{margin:0;padding:0 0 .2rem;font-weight:700;color:var(--accent);border-bottom:2px solid var(--accent)}
+nav .sub{margin:.65rem 0 .1rem;padding-left:.7rem;font-size:.75rem;color:var(--muted)}
+nav .makers{margin-top:1.75rem}
+nav .makers .group-name{color:var(--muted);border-bottom-color:var(--rule);margin-bottom:.35rem}
+nav .makers a{color:var(--muted)}
+nav a[aria-current="page"]{border-left-color:var(--accent);background:var(--head);color:var(--accent);font-weight:700}
+nav .toc{margin:.15rem 0 .6rem .7rem;border-left:1px solid var(--rule);font-size:.8125rem}
+nav .toc a{color:var(--muted);border-left:0;padding:.18rem .4rem .18rem .65rem}
+/* トップ頁の入口。図は 2 枚を持ち、図の幅が足りないときは縦に組んだ方を出す（隠れた方は、読み上げと Tab の順からも外れる） */
+.pick{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 1rem;margin:.25rem 0 .5rem}
+main .pick h2{font-size:1.125rem;margin:0;padding:0;border:0}
+.pick p{margin:0;color:var(--muted);font-size:.9375rem}
+.maps{container-type:inline-size;margin:0 0 1.5rem}
+@media (min-width:52.01rem){.maps .fig-zoom{margin:-2.2rem 0 .45rem auto}}
+.maps svg{display:block;margin:0 auto;max-width:100%;height:auto}
+.maps .narrow{display:none}
+@container (max-width:46rem){.maps .wide{display:none}.maps .narrow{display:block}}
+.guide-list{width:100%;max-width:60rem;table-layout:fixed}
+.guide-list th,.guide-list td{padding:.35rem .75rem}
+.guide-list th{background:none;border-bottom:1px solid var(--rule)}
+.guide-list .name{width:14rem}
+.guide-list th[scope=row]{font-weight:400;white-space:normal}
+.guide-list th[scope=rowgroup]{background:var(--head);color:var(--muted);font-size:.8125rem}
+.guide-list tbody tr:last-child>*{border-bottom:0}
+@media (max-width:40rem){.guide-list .name{width:9rem}.guide-list th[scope=row],.guide-list td{padding:.5rem .4rem}}
+.makers-entry{margin-top:2.5rem;font-size:.9375rem}
+main .makers-entry h2{font-size:1.125rem;color:var(--muted);margin-bottom:.5rem}
+main{min-width:0}
+main:focus{outline:none}
+main h1{font-size:1.75rem;line-height:1.4;margin:0 0 1rem}
+main h2{font-size:1.375rem;line-height:1.45;margin:3rem 0 1rem;padding-top:1.25rem;border-top:2px solid var(--rule)}
+main h3{font-size:1.1875rem;line-height:1.5;margin:2.5rem 0 .75rem}
+main h4{font-size:1rem;line-height:1.5;margin:1.75rem 0 .5rem}
+h1,h2,h3,h4,th{word-break:auto-phrase}
+p,li{max-width:42em}
+/* 表は本文の幅より広く使う。短い列は折り返さず、文の列に幅を与え、入らなければ横にスクロールする */
+.tbl{overflow-x:auto;margin:1rem 0 1.5rem}
+table{border-collapse:collapse;width:auto;min-width:min(100%,42rem);font-size:.9375rem;line-height:1.65}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .75rem;text-align:left;vertical-align:top}
+th{background:var(--head);border-bottom:2px solid var(--muted);white-space:nowrap}
+td li,td p{max-width:none}
+.cw{min-width:15em}
+.cw.xl{min-width:24em}
+.n1 tr>:nth-child(1),.n2 tr>:nth-child(2),.n3 tr>:nth-child(3),.n4 tr>:nth-child(4),.n5 tr>:nth-child(5),.n6 tr>:nth-child(6){white-space:nowrap}
+code{font-family:"BIZ UDGothic","BIZ UDゴシック","Noto Sans Mono CJK JP",ui-monospace,monospace;font-size:.875em;background:var(--code);padding:.1em .35em;border-radius:3px;overflow-wrap:anywhere}
+code.nw{white-space:nowrap}
+code.cc{color:var(--cc);font-weight:700}
+pre{background:var(--code);padding:1rem 1.25rem;overflow-x:auto;line-height:1.55;border-radius:4px}
+pre code{background:none;padding:0;overflow-wrap:normal}
+blockquote{margin:1rem 0;padding:.75rem 1rem;background:var(--mark);border-left:3px solid var(--accent)}
+/* 手順。順番のある作業だけに番号の線を使う */
+.steps>ol{list-style:none;counter-reset:step;margin:1rem 0 1.25rem;padding:0}
+.steps>ol>li{counter-increment:step;position:relative;padding:.1rem 0 .85rem 2.75rem;max-width:48em}
+.steps>ol>li::before{content:counter(step);position:absolute;left:0;top:.1rem;width:1.75rem;height:1.75rem;display:flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+.steps>ol>li:not(:last-child)::after{content:"";position:absolute;left:calc(.875rem - 1px);top:2rem;bottom:.1rem;width:2px;background:var(--rule)}
+/* 間に打つ物の枠や表が入る手順。番号の丸は、番号つきの一覧とそろえる */
+.step{display:flex;gap:.75rem;align-items:baseline;margin:1.5rem 0 .5rem;max-width:48em}
+.step+p,.step+.term,.step+.tbl{margin-top:.25rem}
+.step+.term{margin-bottom:.75rem}
+.step .no{flex:none;width:1.75rem;height:1.75rem;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--accent);border-radius:50%;color:var(--accent);font-size:.875rem;font-weight:700;line-height:1}
+/* 人が確かめること（赤）と AI が自動でやること（緑）。色の意味は構成の図とそろえる */
+.check,.auto{margin:1rem 0;max-width:48em;padding:.7rem 1rem;border-radius:6px}
+.check{border:2px solid var(--human);background:var(--human-bg)}
+.auto{border-left:3px solid var(--ai);border-radius:0;background:var(--ai-bg);font-size:.9375rem}
+.box-title{margin:0;font-size:.875rem;font-weight:700}
+.check .box-title{color:var(--human)}
+.auto .box-title{color:var(--ai)}
+.check ul,.auto ul{margin:.25rem 0 0;padding-left:1.25rem}
+.check p:not(.box-title),.auto p:not(.box-title){margin:.25rem 0 0}
+.scene{color:var(--muted);margin:.25rem 0 .75rem}
+td .s{display:block}td .s+.s{margin-top:.4rem}
+.scene-end{max-width:none;margin:1.5rem 0 0;padding-top:.5rem;border-top:1px dashed var(--rule);color:var(--muted);font-size:.875rem}
+.lead{font-size:1.0625rem}
+/* 補足と経緯は、手順の本文より小さく、閉じておく */
+details.note,details.history{margin:.75rem 0;padding:0;border:0;font-size:.875rem}
+details.note>summary,details.history>summary{font-weight:400;color:var(--muted)}
+details.note[open],details.history[open]{border-left:2px solid var(--rule);padding-left:.9rem}
+.note pre,.note .term pre{font-size:.8125rem}
+.th-human{color:var(--human)}.th-ai{color:var(--ai)}
+.meta{color:var(--muted);font-size:.875rem;margin-bottom:2rem}
+@media (max-width:52rem){
+.wrap{display:block;padding:0 1rem 4rem}
+.side{position:static;margin:0 -1rem 1.5rem;padding:0 1rem;background:var(--bg);border-bottom:1px solid var(--rule)}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:1rem;height:3.25rem}
+.brand{font-weight:700;text-decoration:none;color:var(--text)}
+.menu-btn{display:none;font:inherit;font-size:.875rem;font-weight:700;color:var(--accent);background:var(--bg);border:1px solid var(--accent);border-radius:4px;padding:.3rem .9rem;min-height:2.5rem;cursor:pointer}
+.menu-btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.search-panel{position:static;width:100%;max-height:none}
+nav{max-height:none;overflow:visible}
+nav .home{display:none}
+nav a{padding-top:.45rem;padding-bottom:.45rem}
+/* JavaScript が動くときだけ畳み、上の帯のボタンで開く */
+.js{scroll-padding-top:4rem}
+.js .side{position:sticky;top:0;z-index:20}
+.js .menu-btn{display:block}
+.js .drawer{display:none;position:absolute;left:0;right:0;top:100%;max-height:calc(100vh - 3.25rem);max-height:calc(100dvh - 3.25rem);overflow-y:auto;overscroll-behavior:contain;padding:.75rem 1rem 1.5rem;background:var(--bg);border-bottom:2px solid var(--accent);box-shadow:0 8px 20px rgba(0,0,0,.25)}
+.js .side.open .drawer{display:block}
+}
+/* 狭い画面: 4 列までの表は 1 行を縦に積む。それより多い列は横にスクロールする */
+@media (max-width:40rem){
+.cw,.cw.xl{min-width:13em}
+.tbl.stack table,.tbl.stack tbody,.tbl.stack tr,.tbl.stack td{display:block;width:auto;min-width:0}
+.tbl.stack thead{display:none}
+.tbl.stack tr{border-bottom:2px solid var(--rule);padding:.6rem 0}
+.tbl.stack td{border:0;padding:.1rem 0;white-space:normal}
+.tbl.stack td:first-child{font-weight:700}
+.tbl.stack td[data-label]:not(:first-child)::before{content:attr(data-label);display:block;margin-top:.35rem;font-size:.75rem;font-weight:700;color:var(--muted)}
+.tbl.stack .cw,.tbl.stack .cw.xl{min-width:0}
+.tbl.stack code.nw{white-space:normal}
+}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+
+.term{margin:1.25rem 0 1.5rem;border-radius:6px;overflow:hidden;border:1px solid #232a33;background:#11161c;color:#d8dee6}
+.term-bar{display:flex;align-items:center;gap:.6rem;padding:.4rem .75rem;background:#1a2129;border-bottom:1px solid #232a33;font-size:.75rem;line-height:1.4}
+.term-kind{flex:none;font-weight:700;letter-spacing:.02em}
+.term-shell .term-kind{color:#8fb8de}
+.term-claude .term-kind{color:#e3b866}
+.term-where{color:#8b96a3}
+.term-copy{flex:none;margin-left:auto;font:inherit;font-size:.75rem;color:#c3ccd6;background:transparent;border:1px solid #3a4452;border-radius:4px;padding:.15rem .6rem;cursor:pointer}
+.term-copy:hover{border-color:#8b96a3;color:#fff}
+.term-copy:focus-visible{outline:2px solid #8fb8de;outline-offset:1px}
+.term-copy.done{color:#9fd3a6;border-color:#5d8f66}
+.term pre{margin:0;background:transparent;border-radius:0;padding:.85rem 1rem;line-height:1.65;font-size:.875rem}
+.term code{background:none;padding:0;color:inherit;font-size:inherit}
+.term .ln,.file .ln{display:block;white-space:pre}
+.term-shell .cmd::before{content:"$ ";color:#8fb8de;user-select:none}
+.term-claude .cmd::before{content:"> ";color:#e3b866;font-weight:700;user-select:none}
+.term .cont{padding-left:1.15em}
+.term .cm{color:#7d8794}
+.term .ph{color:#f0c987}
+.file{margin:1.25rem 0 1.5rem;border:1px solid var(--rule);border-radius:6px;overflow:hidden}
+.file-bar{display:flex;align-items:center;gap:.6rem;padding:.35rem .75rem;border-bottom:1px solid var(--rule);font-size:.75rem;color:var(--muted);background:var(--code)}
+.file-bar .term-copy{color:var(--muted);border-color:var(--rule)}
+.file pre{margin:0;border-radius:0}
+.legend{display:flex;flex-wrap:wrap;gap:1rem;font-size:.8125rem;color:var(--muted);margin:-.5rem 0 1.5rem}
+.legend span::before{content:"";display:inline-block;width:.7rem;height:.7rem;border-radius:2px;margin-right:.35rem;vertical-align:-1px}
+.legend .k-shell::before{background:#8fb8de}
+.legend .k-claude::before{background:#e3b866}
+@media print{.term-copy,.search,.side,.skip{display:none}.wrap{display:block}}
+.fig{max-width:none;margin:1.25rem 0 1.75rem}
+.fig img{display:block;margin:0 auto;width:auto !important;max-width:100%;height:auto}
+/* 図の拡大・縮小: 右上のボタンか図を押すと全画面で開く。
+   ボタンは図の上の行の右端に置く（図に重ねない。重ねると図の右上の見出しを隠した。2026-12-21） */
+.fig{position:relative}
+.fig-zoom{display:block;width:max-content;margin:-.3rem 0 .35rem auto;cursor:pointer;font:inherit;font-size:12px;font-weight:700;
+background:var(--head);border:1px solid var(--rule);color:var(--muted);border-radius:4px;padding:.15rem .6rem}
+.fig-zoom:hover,.fig-zoom:focus-visible{border-color:var(--accent);color:var(--accent)}
+.zoomable{cursor:zoom-in}
+#figOverlay{position:fixed;inset:46px 0 0 0;z-index:9999;display:none;background:var(--bg);overflow:auto;padding:16px 20px}
+#figOverlay.on{display:block}
+#figOverlay svg,#figOverlay img{display:block;margin:0 auto;height:auto;max-width:none !important}
+#figBar{position:fixed;top:0;left:0;right:0;height:46px;z-index:10000;display:none;align-items:center;gap:.5rem;
+padding:0 1rem;background:#1f5c7a;color:#fff}
+#figBar.on{display:flex}
+#figBar button{white-space:nowrap;background:transparent;border:1px solid rgba(255,255,255,.45);color:#fff;border-radius:4px;padding:.2rem .7rem;
+font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+#figBar button:hover,#figBar button:focus-visible{background:rgba(255,255,255,.16)}
+#figBar .t{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+#figBar .sp{flex:1}#figBar .hint{font-size:11.5px;opacity:.8}
+#figPct{font-size:12.5px;font-weight:700;min-width:3.2rem;text-align:center}
+@media (max-width:640px){#figBar .hint,#figBar .t,#figBar .l{display:none}#figBar{gap:.35rem;padding:0 .5rem}#figBar button{padding:.2rem .55rem;font-size:15px}}
+@media print{.fig-zoom,#figOverlay,#figBar{display:none !important}}
+</style>
+<script>document.documentElement.className='js'</script>
+</head>
+<body>
+<a class="skip" href="#main">本文へ移る</a>
+<div class="wrap">
+<div class="side">
+<div class="bar"><a class="brand" href="./index.html">GrowthNow ハーネス</a><button type="button" class="menu-btn" aria-expanded="false" aria-controls="menu">メニュー・検索</button></div>
+<div class="drawer" id="menu">
+<div class="search" role="search"><label for="q">文書内検索</label><input id="q" type="search" placeholder="例: 改訂・議事録" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="q-list"><div class="search-panel" hidden><p class="search-status" role="status"></p><ul id="q-list" role="listbox" aria-label="検索の結果"></ul></div></div>
+<nav aria-label="サイトの目次">
+<a class="home" href="./index.html">GrowthNow ハーネス</a>
+<div class="group"><p class="group-name">使う人向け</p><p class="sub">最初に読む</p><ul><li><a href="./guide-start.html">はじめに</a></li><li><a href="./runbook.html">実行手順書</a></li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./guide-stack.html" aria-current="page">ほかの技術で作るとき</a><div class="toc">
+<ul>
+<li><a href="#s-全体の順">全体の順</a></li>
+<li><a href="#s-1-決める">1. 決める</a></li>
+<li><a href="#s-2-定義を書く">2. 定義を書く</a></li>
+<li><a href="#s-3-入口を書く">3. 入口を書く</a></li>
+<li><a href="#s-4-承認する">4. 承認する</a></li>
+<li><a href="#s-5-回す">5. 回す</a></li>
+<li><a href="#s-6-止まったとき">6. 止まったとき</a></li>
+</ul>
+</div>
+</li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./program-list.html">プログラム一覧</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+<div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
+</nav>
+</div>
+</div>
+<main id="main" tabindex="-1">
+<h1 id="s-ほかの技術で作るとき">ほかの技術で作るとき</h1>
+<p class="lead">裏側が Python でない、画面が React でない、DB が PostgreSQL でない案件で、作り始める前に足す物と、人が承認する物の順を示す。</p>
+
+<ul>
+<li><strong>呼び方は変わらない</strong>: <code class="cc nw">/new-project</code>・<code class="cc nw">/env-setup</code>・<code class="cc nw">/build-loop</code> を、今までと同じに打つ。</li>
+<li><strong>足す物は 2 つ</strong>: 作り方の定義 1 枚と、部品ごとの入口（決まった名前の台本）。書くのは AI の担当で、人は承認する。</li>
+<li><strong>CI</strong>: 部品ごとに、用意・点検・試験・赤の見直しを回す。足す設定は無い。</li>
+<li><strong>限り</strong>: 守りがその技術で本当に止めるかを確かめる段（適合の試し）は、まだ無い。初めて使う技術では、最初の機能の PR を人が細かく見る。</li>
+</ul>
+<p>欄の 1 つずつの意味と、入口の細かい約束は<a href="./stack-definition.html">作り方の定義</a>にある。</p>
+<h2 id="s-全体の順">全体の順</h2>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>順</th>
+<th>すること</th>
+<th>書く担当</th>
+<th>人がすること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="順">1</td>
+<td data-label="すること"><a href="#s-1-決める">決める</a></td>
+<td data-label="書く担当"><div class="cw"><code class="nw">system-architect</code></div></td>
+<td data-label="人がすること">技術スタックを読む</td>
+</tr>
+<tr>
+<td data-label="順">2</td>
+<td data-label="すること"><a href="#s-2-定義を書く">定義を書く</a></td>
+<td data-label="書く担当"><div class="cw"><code class="nw">system-architect</code></div></td>
+<td data-label="人がすること">なし</td>
+</tr>
+<tr>
+<td data-label="順">3</td>
+<td data-label="すること">設計の承認</td>
+<td data-label="書く担当"><div class="cw">なし</div></td>
+<td data-label="人がすること"><a href="#s-4-承認する">承認する</a></td>
+</tr>
+<tr>
+<td data-label="順">4</td>
+<td data-label="すること"><a href="#s-3-入口を書く">入口を書く</a></td>
+<td data-label="書く担当"><div class="cw"><code class="nw">env-engineer</code></div></td>
+<td data-label="人がすること">なし</td>
+</tr>
+<tr>
+<td data-label="順">5</td>
+<td data-label="すること">適合の試し（道具が入るまで飛ばす）</td>
+<td data-label="書く担当"><div class="cw"><code class="nw">env-engineer</code></div></td>
+<td data-label="人がすること">なし</td>
+</tr>
+<tr>
+<td data-label="順">6</td>
+<td data-label="すること">環境の PR の承認</td>
+<td data-label="書く担当"><div class="cw">なし</div></td>
+<td data-label="人がすること"><a href="#s-4-承認する">承認する</a></td>
+</tr>
+<tr>
+<td data-label="順">7</td>
+<td data-label="すること"><a href="#s-5-回す">回す</a></td>
+<td data-label="書く担当"><div class="cw"><code class="nw">implementer</code>（骨組みと中身）・<code class="nw">test-writer</code>（試験）</div></td>
+<td data-label="人がすること">今までの PR の確認と同じ</td>
+</tr>
+</tbody>
+</table>
+</div>
+<h2 id="s-1-決める">1. 決める</h2>
+<p>設計チーム（<code class="cc nw">/design-team</code>）が、最初の段で技術スタックを確定する。その時に、作り方の定義が要るかも決める。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>確かめること</th>
+<th>定義</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">裏側が Python、画面が React と TypeScript、DB が PostgreSQL で、置き場所も <code class="nw">src/</code>・<code class="nw">src/web/</code> のまま</div></td>
+<td><div class="cw">要らない</div></td>
+</tr>
+<tr>
+<td><div class="cw">どれか 1 つでも違う</div></td>
+<td><div class="cw">要る。違う部品だけ全部の欄を書き、同じ部品は <code class="nw">bundle</code> の 1 行で済む</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>試験を自動で走らせる道具が無い技術（画面の中で編集する製品など）は、ここで分かる。試験を先に書く順は守れないので、その技術を選び直すか、守れないことを承認の表に書いて人が受け入れる。</p>
+<p>DB が PostgreSQL でなければ、テーブルの名前を決める前に、<code>templates/standards/data.yaml</code> の予約語（<code class="nw">reserved_words</code>）と長さ（<code class="nw">max_bytes</code>）を、その DB の値に人が直す。直さないと、その DB で使えない名前が検査を通る。公式の頁の場所は、そのファイルに書いてある。</p>
+<h2 id="s-2-定義を書く">2. 定義を書く</h2>
+<p><code>docs/02-design/00-architecture/build-definition.yaml</code> に書く。次は、裏側が Go と MySQL、画面が同梱の React の例である。</p>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="components:">components:</span><span class="ln" data-text="  - id: api">  - id: api</span><span class="ln" data-text="    roots: [apps/api]">    roots: [apps/api]</span><span class="ln" data-text="    files:">    files:</span><span class="ln" data-text="      source:   [&quot;apps/api/**/*.go&quot;]">      source:   [&quot;apps/api/**/*.go&quot;]</span><span class="ln" data-text="      test:     [&quot;apps/api/contract/**/*_test.go&quot;]">      test:     [&quot;apps/api/contract/**/*_test.go&quot;]</span><span class="ln" data-text="      internal: [&quot;apps/api/detail/**/*_test.go&quot;]">      internal: [&quot;apps/api/detail/**/*_test.go&quot;]</span><span class="ln" data-text="      depends:  [&quot;apps/api/go.{mod,sum}&quot;]">      depends:  [&quot;apps/api/go.{mod,sum}&quot;]</span><span class="ln" data-text="      other:    [{glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文}]">      other:    [{glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文}]</span><span class="ln" data-text="    entry:">    entry:</span><span class="ln" data-text="      setup: script/gn/api/setup">      setup: script/gn/api/setup</span><span class="ln" data-text="      build: script/gn/api/build">      build: script/gn/api/build</span><span class="ln" data-text="      test: script/gn/api/test">      test: script/gn/api/test</span><span class="ln" data-text="      lint: script/gn/api/lint">      lint: script/gn/api/lint</span><span class="ln" data-text="      start: script/gn/api/start">      start: script/gn/api/start</span><span class="ln" data-text="      db_reset: script/gn/api/db_reset">      db_reset: script/gn/api/db_reset</span><span class="ln" data-text="    results: {unit: junit-xml}">    results: {unit: junit-xml}</span><span class="ln" data-text="    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED, isolate: true}">    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED, isolate: true}</span><span class="ln" data-text="    alive: {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}">    alive: {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}</span><span class="ln" data-text="    env: {tools: [{name: go, version: &quot;1.27&quot;}], services: docker/services.compose.yaml}">    env: {tools: [{name: go, version: &quot;1.27&quot;}], services: docker/services.compose.yaml}</span><span class="ln" data-text="    dependency_commands: [go get, go mod]">    dependency_commands: [go get, go mod]</span><span class="ln" data-text="    absent: {stack: 例なので書いていない, screens: 画面が無い, layers: レビューで見る}">    absent: {stack: 例なので書いていない, screens: 画面が無い, layers: レビューで見る}</span><span class="ln" data-text="  - id: web">  - id: web</span><span class="ln" data-text="    bundle: react-web">    bundle: react-web</span><span class="ln" data-text="own_ddl: {glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文は案件が持つ}">own_ddl: {glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文は案件が持つ}</span></code></pre></figure>
+
+<p>この例では、次のように分かれる。</p>
+<div class="tbl stack">
+<table class="n3">
+<thead>
+<tr>
+<th>置く物</th>
+<th>場所の例</th>
+<th>分類</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="置く物">裏側の実装</td>
+<td data-label="場所の例"><code class="nw">apps/api/order/credit.go</code></td>
+<td data-label="分類"><code class="nw">source</code></td>
+</tr>
+<tr>
+<td data-label="置く物">仕様の番号（UT）のある試験</td>
+<td data-label="場所の例"><code>apps/api/contract/credit_test.go</code></td>
+<td data-label="分類"><code class="nw">test</code></td>
+</tr>
+<tr>
+<td data-label="置く物">細部の試験</td>
+<td data-label="場所の例"><code>apps/api/detail/round_test.go</code></td>
+<td data-label="分類"><code class="nw">internal</code></td>
+</tr>
+<tr>
+<td data-label="置く物">依存の定義</td>
+<td data-label="場所の例"><code class="nw">apps/api/go.mod</code></td>
+<td data-label="分類"><code class="nw">depends</code></td>
+</tr>
+<tr>
+<td data-label="置く物">表の作成の文</td>
+<td data-label="場所の例"><code class="nw">apps/api/ddl/tables.sql</code></td>
+<td data-label="分類"><code class="nw">other</code></td>
+</tr>
+<tr>
+<td data-label="置く物">画面の実装</td>
+<td data-label="場所の例"><code class="nw">src/web/order/Entry.tsx</code></td>
+<td data-label="分類"><code class="nw">source</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>書いたら、担当が 2 つを打つ。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/stacks/stack.py compile">uv run python tools/stacks/stack.py compile</span><span class="ln cmd" data-text="uv run python tools/stacks/stack.py check">uv run python tools/stacks/stack.py check</span></code></pre></figure>
+
+<p><code class="nw">compile</code> は、守りが読む <code class="nw">build-definition.json</code> を隣に作る。両方を残す。表の作成の文は、部品の中に置いて <code class="nw">other</code> と書く。<code class="nw">db/</code> の下に置くと、担当が書けない。<code class="nw">check</code> の誤りは、入口・DB のファイル・表の作成の文がまだ無い <code class="nw">S2</code> だけになればよい。</p>
+<h2 id="s-3-入口を書く">3. 入口を書く</h2>
+<p>設計の承認の後に、<code class="cc nw">/env-setup</code> を打つ。担当が、定義の <code class="nw">entry</code> に書いた入口を <code class="nw">script/gn/&lt;部品&gt;/</code> に作る。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>入口</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code class="nw">script/gn/&lt;部品&gt;/setup</code></td>
+<td>道具と依存を、決めた版で入れる</td>
+</tr>
+<tr>
+<td><code class="nw">script/gn/&lt;部品&gt;/build</code></td>
+<td>組み立てる</td>
+</tr>
+<tr>
+<td><code class="nw">script/gn/&lt;部品&gt;/test</code></td>
+<td>試験を走らせ、結果を渡されたフォルダに書く</td>
+</tr>
+<tr>
+<td><code class="nw">script/gn/&lt;部品&gt;/lint</code></td>
+<td>点検の道具を走らせる</td>
+</tr>
+<tr>
+<td><code class="nw">script/gn/&lt;部品&gt;/start</code></td>
+<td>アプリを起こす</td>
+</tr>
+<tr>
+<td><code class="nw">script/gn/&lt;部品&gt;/db_reset</code></td>
+<td>試験の DB を、決まった初期の状態に戻す</td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>担当は、<code class="nw">check</code> の誤りを 0 件にし、<code>uv run python tools/stacks/environment.py prepare</code>・<code class="nw">reset</code>・<code class="nw">down</code> が通ることを見てから、PR を出す。この PR に実装は入れない。</p>
+<p>適合の試しは、守りがこの技術で本当に止めるかを、小さな例で確かめる段である。走らせる道具がまだ無いので、入るまでは飛ばし、PR に「適合の試しはしていない」と書く。</p>
+<h2 id="s-4-承認する">4. 承認する</h2>
+<p>承認は、人が PR を読んで main に入れることである。担当や案件リードの「よい」は、承認にならない。</p>
+<div class="tbl stack">
+<table class="n2">
+<thead>
+<tr>
+<th>承認する物</th>
+<th>承認する人</th>
+<th>いつ</th>
+<th>見る所</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="承認する物"><div class="cw">作り方の定義（<code class="nw">build-definition.yaml</code> と <code class="nw">.json</code>）</div></td>
+<td data-label="承認する人">設計を承認する人</td>
+<td data-label="いつ">設計の承認。変えるときは定義だけの PR</td>
+<td data-label="見る所"><div class="cw">実装と試験の分けが逆でないか。「無い」とした理由を受け入れてよいか</div></td>
+</tr>
+<tr>
+<td data-label="承認する物"><div class="cw">道具と版（定義の <code class="nw">env.tools</code>・<code class="nw">dependency_commands</code>）</div></td>
+<td data-label="承認する人">設計を承認する人</td>
+<td data-label="いつ">定義と同じ</td>
+<td data-label="見る所"><div class="cw">技術スタックの版と合うか</div></td>
+</tr>
+<tr>
+<td data-label="承認する物"><div class="cw">入口（<code class="nw">script/gn/</code>）</div></td>
+<td data-label="承認する人">設計を承認する人</td>
+<td data-label="いつ">環境の PR。実装より前</td>
+<td data-label="見る所"><div class="cw">失敗を飲み込まないか。取り寄せる元と指紋。つなぐ先を直に書いていないか</div></td>
+</tr>
+<tr>
+<td data-label="承認する物"><div class="cw">試験の DB（定義の <code class="nw">env.services</code> のファイル）</div></td>
+<td data-label="承認する人">設計を承認する人</td>
+<td data-label="いつ">入口と同じ PR</td>
+<td data-label="見る所"><div class="cw">イメージの版と、本番の版との差</div></td>
+</tr>
+<tr>
+<td data-label="承認する物"><div class="cw">表の作成の文（定義の <code class="nw">own_ddl</code> が指す所）</div></td>
+<td data-label="承認する人">設計を承認する人</td>
+<td data-label="いつ">入口と同じ PR</td>
+<td data-label="見る所"><div class="cw">設計のエンティティと、列・型・制約が合うか（機械は照らさない）</div></td>
+</tr>
+<tr>
+<td data-label="承認する物"><div class="cw">DB の初期化（入口の <code class="nw">db_reset</code>）</div></td>
+<td data-label="承認する人">設計を承認する人</td>
+<td data-label="いつ">入口と同じ PR</td>
+<td data-label="見る所"><div class="cw">消すのが試験の DB だけか。初期の値に本番のデータが無いか</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>設計を承認する人の名前は、案件の <code class="nw">.github/CODEOWNERS</code> の <code class="cc nw">/docs/02-design/</code> の行に書く。表の作成の文が <code class="cc nw">/db/</code>・<code class="cc nw">/docker/</code> の外にあるとき（上の例では <code class="cc nw">/apps/api/ddl/</code>）は、その場所の行も足す。</p>
+<p>承認の前でも、人が中身を読んだ上で、端末から入口を試せる。AI が人のいない間に打てるのは、main に入った入口だけである。</p>
+<h2 id="s-5-回す">5. 回す</h2>
+<p><code class="cc nw">/build-loop</code> を、今までと同じに打つ。担当は、定義を見て置き場所と走らせ方を決める。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>変わること</th>
+<th>変わらないこと</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><div class="cw">単体テストを、その言語で書く</div></td>
+<td><div class="cw">業務のシナリオは Gherkin で書き、手順は Python のまま</div></td>
+</tr>
+<tr>
+<td><div class="cw">単体テストを、<code>uv run python tools/stacks/parts.py test &lt;部品&gt;</code> で走らせる</div></td>
+<td><div class="cw">試験を先に書き、確定してから実装する</div></td>
+</tr>
+<tr>
+<td><div class="cw">初めに、起動して「まだ作っていない」と答えるだけの骨組みを <code class="nw">implementer</code> が置く</div></td>
+<td><div class="cw">確定した試験と期待値は、担当が変えられない</div></td>
+</tr>
+<tr>
+<td><div class="cw">DB は、試験の間だけ起こす物を使う</div></td>
+<td><div class="cw">レビューの観点・証跡・PR の確認</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<ul>
+<li>後の機能で表が増えるときは、その機能を始める前に <code class="cc nw">/env-setup</code> を打ち、表の作成の文を環境の PR で承認する</li>
+<li>画面を自分で定義した案件では、共有の画面の部品にも、設計の段で UT を書く。無いと、最初の周（共通部品）で試験を確定できない</li>
+</ul>
+<p>骨組みには、業務の処理と値を書かない。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で <code class="nw">screens</code> を <code class="nw">absent</code> にした部品）では、共有の画面の部品を作る周は回らない。</p>
+<p>次は機械が見ない。PR で人が見る。</p>
+<ul>
+<li>PostgreSQL のほかの DB の、表の作成の文と設計の違い</li>
+<li>HTTP と JSON のほかの、外とのつなぎの形</li>
+<li>層と依存の向き・画面の共通化</li>
+</ul>
+<h2 id="s-6-止まったとき">6. 止まったとき</h2>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>出た文・起きたこと</th>
+<th>すること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>「作り方の定義が使えないので書かない」</td>
+<td><div class="cw">定義を直した後の <code class="nw">compile</code> を忘れている。<code class="nw">system-architect</code> に <code>uv run python tools/stacks/stack.py compile</code> を打たせ、<code class="nw">.json</code> も残す</div></td>
+</tr>
+<tr>
+<td><code class="nw">S2</code> で入口が無いと出る</td>
+<td><div class="cw">設計の段なら、そのままでよい。環境の PR の後なら、実行の印が付いているかを見る（<code>git update-index --chmod=+x &lt;入口&gt;</code>）</div></td>
+</tr>
+<tr>
+<td><code class="nw">S3</code>・<code class="nw">S4</code> で止まる</td>
+<td><div class="cw">ファイルの置き場所が定義に無い。<code>uv run python tools/stacks/stack.py classify &lt;パス&gt;</code> で見て、置き場所を直すか、定義に足す</div></td>
+</tr>
+<tr>
+<td><code class="nw">S5</code> で止まる</td>
+<td><div class="cw">2 つの分類に当たっている。片方の glob から <code class="nw">!</code> で除く</div></td>
+</tr>
+<tr>
+<td>既存の画面を取り込む PR が <code class="nw">DL2</code>・<code class="nw">DL6</code> で止まる</td>
+<td><div class="cw">取り込みだけの PR に分け、実行の記録の <code class="nw">loop_allow</code> に、コミットごとに理由を書く。動きを変える直しは混ぜない</div></td>
+</tr>
+<tr>
+<td>実装の PR が <code class="nw">DL3</code> で止まる</td>
+<td><div class="cw">定義か入口の変更が混ざっている。定義と入口だけの PR に分け、先に main に入れる</div></td>
+</tr>
+<tr>
+<td>「人の承認を待っている」と出て終わらない</td>
+<td><div class="cw">入口が main の物と違う。環境の PR を承認して main に入れる</div></td>
+</tr>
+<tr>
+<td>赤の確かめで「未確認」と出る</td>
+<td><div class="cw">未実装の印まで届かずに落ちている。試験の書き間違いか、骨組みが印を返していないかを見る</div></td>
+</tr>
+<tr>
+<td>「UT の番号が読めないので確定しない」と出る</td>
+<td><div class="cw">試験の名前に番号が無い。共有の画面の部品で出たら、単体テスト仕様に UT が無いので、設計に戻して足す</div></td>
+</tr>
+<tr>
+<td>試験が 1 件も走っていないと出る</td>
+<td><div class="cw">試験の名前に <code class="nw">UT-001</code>・<code class="nw">UT_001</code>・<code class="nw">UT001</code> のどれかがあるか、<code class="nw">test</code> の glob に当たるかを見る</div></td>
+</tr>
+<tr>
+<td>環境の用意が終了コード 2 で終わる</td>
+<td><div class="cw">Docker が無い、別の機械の Docker につながっている、定義が使えない、のどれか。出た文のとおりに直す</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>ほかの符号は<a href="./stack-definition.html#s-指摘">作り方の定義の「指摘」</a>にある。</p>
+</main>
+</div>
+<script>
+document.querySelectorAll('[data-copy]').forEach(function (b) {
+  b.addEventListener('click', function () {
+    var box = b.closest('.term, .file');
+    var lines = Array.prototype.map.call(box.querySelectorAll('.ln'), function (l) { return l.getAttribute('data-text'); });
+    var text = lines.filter(function (t) { return t !== null; }).join('\n');
+    var done = function () { b.textContent = 'コピーした'; b.classList.add('done');
+      setTimeout(function () { b.textContent = 'コピー'; b.classList.remove('done'); }, 1600); };
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(done); }
+    else { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
+      document.execCommand('copy'); t.remove(); done(); }
+  });
+});
+
+(function () {
+  var box = document.querySelector('.search');
+  if (!box) return;
+  var input = box.querySelector('input'), panel = box.querySelector('.search-panel');
+  var status = box.querySelector('.search-status'), list = box.querySelector('ul');
+  var index = null, loading = null, active = -1, MAX = 20;
+  function fold(s) { return s.normalize('NFKC').toLowerCase(); }
+  function load() {
+    if (!loading) loading = fetch('./search-index.json')
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { index = d; render(); })
+      .catch(function () { loading = null; panel.hidden = false; status.textContent = '索引を読めない。公開の頁か、HTTP で開いた頁で使う。'; });
+  }
+  // text を el に入れ、q に当たる所を <mark> にする
+  function put(el, text, q) {
+    var i = fold(text).indexOf(q);
+    if (i < 0 || fold(text).length !== text.length) { el.textContent = text; return el; }
+    var m = document.createElement('mark'); m.textContent = text.slice(i, i + q.length);
+    el.append(text.slice(0, i), m, text.slice(i + q.length));
+    return el;
+  }
+  function span(cls, text, q) { var s = document.createElement('span'); s.className = cls; return put(s, text, q); }
+  function around(text, q) {
+    var i = fold(text).indexOf(q), from = i > 30 ? i - 30 : 0;
+    return (from ? '…' : '') + text.slice(from, from + 90) + (text.length > from + 90 ? '…' : '');
+  }
+  function close() { panel.hidden = true; active = -1; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); }
+  function select(n) {
+    var links = list.querySelectorAll('a');
+    if (!links.length) return;
+    active = (n + links.length) % links.length;
+    links.forEach(function (a, i) { a.setAttribute('aria-selected', i === active ? 'true' : 'false'); });
+    input.setAttribute('aria-activedescendant', links[active].id);
+    links[active].scrollIntoView({ block: 'nearest' });
+  }
+  function render() {
+    var q = fold(input.value.trim());
+    list.textContent = ''; active = -1;
+    if (!q || !index) { close(); return; }
+    var hits = [];
+    index.forEach(function (e, n) {
+      var rank = fold(e.h).indexOf(q) >= 0 ? 0 : fold(e.t).indexOf(q) >= 0 ? 1 : fold(e.x).indexOf(q) >= 0 ? 2 : -1;
+      if (rank >= 0) hits.push({ e: e, rank: rank, n: n });
+    });
+    // 使う人向けの頁（g が無い）を先に出す。作る人向けの当たりも 5 件までは残す
+    hits.sort(function (a, b) { return (a.e.g || 0) - (b.e.g || 0) || a.rank - b.rank || a.n - b.n; });
+    var users = hits.filter(function (h) { return !h.e.g; }), makers = hits.filter(function (h) { return h.e.g; });
+    users.slice(0, MAX - Math.min(makers.length, 5)).concat(makers).slice(0, MAX).forEach(function (h, i) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      li.setAttribute('role', 'presentation');
+      a.id = 'q-hit-' + i; a.setAttribute('role', 'option'); a.setAttribute('aria-selected', 'false');
+      a.href = './' + h.e.p + '.html' + (h.e.a ? '#' + encodeURIComponent(h.e.a) : '');
+      a.append(span('search-page', h.e.t + (h.e.g ? '（作る人・オーナー向け）' : ''), q), span('search-head', h.e.h || '（頁の冒頭）', q), span('search-text', around(h.e.x, q), q));
+      a.addEventListener('click', close);
+      li.append(a); list.append(li);
+    });
+    status.textContent = !hits.length ? '一致なし' : hits.length > MAX ? '一致 ' + hits.length + ' 件（' + MAX + ' 件を表示）' : '一致 ' + hits.length + ' 件';
+    panel.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  input.addEventListener('focus', function () { load(); render(); });
+  input.addEventListener('input', function () { load(); render(); });
+  input.addEventListener('keydown', function (ev) {
+    if (ev.isComposing || ev.keyCode === 229) return;  // 日本語の変換の確定では飛ばない
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); select(active + 1); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); select(active < 0 ? -1 : active - 1); }
+    else if (ev.key === 'Enter') { var links = list.querySelectorAll('a'); if (links.length) { ev.preventDefault(); links[active < 0 ? 0 : active].click(); } }
+    else if (ev.key === 'Escape') { if (!panel.hidden) ev.preventDefault(); close(); }
+  });
+  document.addEventListener('click', function (ev) { if (!box.contains(ev.target)) close(); });
+  box.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !box.contains(ev.relatedTarget)) close(); });
+})();
+// 折りたたみ（details）の中を指すアンカーで来たら開く
+(function () {
+  function openTarget() {
+    var el = document.getElementById(decodeURIComponent(location.hash.slice(1))), found = false;
+    for (var p = el; p; p = p.parentElement) { if (p.tagName === 'DETAILS') { p.open = true; found = true; } }
+    if (found) el.scrollIntoView();
+  }
+  window.addEventListener('hashchange', openTarget);
+  openTarget();
+})();
+// はみ出す表はキーボードで横に動かせるようにする
+document.querySelectorAll('.tbl').forEach(function (t) {
+  if (t.scrollWidth > t.clientWidth) { t.tabIndex = 0; t.setAttribute('role', 'region'); t.setAttribute('aria-label', '横にスクロールできる表'); }
+});
+
+(function () {
+  var side = document.querySelector('.side'), btn = side.querySelector('.menu-btn'), nav = side.querySelector('nav');
+  var here = nav.querySelector('a[aria-current="page"]');
+  function show() {
+    if (!here) return;
+    var li = here.closest('li');
+    if (!li) return;
+    var bottom = li.offsetTop + li.offsetHeight;
+    if (bottom > nav.clientHeight) nav.scrollTop = Math.min(li.offsetTop - 8, bottom - nav.clientHeight + 8);
+  }
+  function set(open) {
+    side.classList.toggle('open', open);
+    btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    btn.textContent = open ? '閉じる' : 'メニュー・検索';
+  }
+  btn.addEventListener('click', function () { set(!side.classList.contains('open')); });
+  side.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape' && !ev.defaultPrevented && side.classList.contains('open')) { set(false); btn.focus(); }
+  });
+  side.addEventListener('click', function (ev) { if (ev.target.closest('a')) set(false); });
+  side.addEventListener('focusout', function (ev) { if (ev.relatedTarget && !side.contains(ev.relatedTarget)) set(false); });
+  document.addEventListener('click', function (ev) { if (!side.contains(ev.target)) set(false); });
+  show();
+})();
+// 図の拡大・縮小（tools/fig_zoom.py）。図の中の ID のリンクは押せるまま
+(function () {
+  // 図の入れ物: .fig（案件の文書の figure・手引きの画像の段落）と .cfig（手引きのインラインの SVG）。入れ物ではない svg.fig は中に図が無いので飛ばす
+  var figs = document.querySelectorAll('.fig, .cfig');
+  if (!figs.length) return;
+  var bar = document.createElement('div'), ov = document.createElement('div');
+  bar.id = 'figBar'; ov.id = 'figOverlay';
+  bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', '図の拡大・縮小');
+  bar.innerHTML = '<span class="t" id="figTitle"></span>' +
+    '<button type="button" data-z="-" aria-label="縮小">−<span class="l"> 縮小</span></button>' +
+    '<button type="button" data-z="+" aria-label="拡大">＋<span class="l"> 拡大</span></button>' +
+    '<button type="button" data-z="fit" aria-label="画面に合わせる">↔<span class="l"> 画面に合わせる</span></button>' +
+    '<button type="button" data-z="1" aria-label="等倍">1:1<span class="l"> 等倍</span></button>' +
+    '<span id="figPct">100%</span><span class="sp"></span>' +
+    '<span class="hint">Esc・背景で閉じる / ＋・−・0 キー / Ctrl＋ホイール</span>' +
+    '<button type="button" id="figClose" aria-label="閉じる">×<span class="l"> 閉じる</span></button>';
+  document.body.appendChild(bar); document.body.appendChild(ov);
+  var pct = bar.querySelector('#figPct'), ttl = bar.querySelector('#figTitle'), z = 100, base = 1000, cur = null, back = null;
+  function natural(el) {
+    var vb = el.viewBox && el.viewBox.baseVal;
+    if (vb && vb.width) return vb.width;
+    return el.naturalWidth || el.getBoundingClientRect().width || 1000;
+  }
+  function apply() {
+    if (!cur) return;
+    cur.style.width = Math.round(base * z / 100) + 'px';
+    pct.textContent = z + '%';
+  }
+  function fitz() { return Math.max(25, Math.min(400, Math.floor((ov.clientWidth - 40) / base * 100))); }
+  function fit() { z = fitz(); apply(); }
+  function open(el, fig, opener) {
+    ov.innerHTML = '';
+    cur = el.cloneNode(true);
+    cur.removeAttribute('style'); cur.removeAttribute('width'); cur.removeAttribute('height');
+    cur.classList.remove('zoomable');
+    // 図の色を入れ物の class の下に書いた頁（手引きの .cfig）でも同じ色で見えるよう、入れ物の class（.fig を除く）を写した箱に入れる
+    var box = document.createElement('div');
+    box.className = Array.prototype.filter.call(fig.classList, function (c) { return c !== 'fig'; }).join(' ');
+    box.appendChild(cur);
+    ov.appendChild(box);
+    base = natural(el);
+    var cap = fig.querySelector('figcaption, .fig-title');
+    ttl.textContent = cap ? cap.textContent.replace(/^この図で分かること: */, '') : (el.getAttribute('alt') || el.getAttribute('aria-label') || '');
+    ov.classList.add('on'); bar.classList.add('on');
+    document.body.style.overflow = 'hidden';
+    back = opener || null;
+    z = fitz(); if (z < 60) z = 100;   // 狭い画面で合わせると字が読めないので、等倍で開いて横に送る
+    if (z > 200) z = 200;              // 幅の狭い縦長の図（手引きのクラウドの章は幅 350）を幅いっぱいにすると 3 倍を超え、全体が見えない。開くときは 2 倍まで（「画面に合わせる」は幅いっぱい）
+    apply();
+    bar.querySelector('#figClose').focus();
+  }
+  function close() {
+    if (!cur) return;
+    ov.classList.remove('on'); bar.classList.remove('on');
+    ov.innerHTML = ''; cur = null; document.body.style.overflow = '';
+    if (back) back.focus();
+  }
+  function step(d) { z = d > 0 ? Math.min(z + 15, 400) : Math.max(z - 15, 25); apply(); }
+  figs.forEach(function (f) {
+    var el = f.querySelector('svg:not([aria-hidden="true"]), img');   // 記号だけを持つ隠れた svg は図ではない
+    if (!el) return;
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'fig-zoom'; b.textContent = '⤢ 拡大';
+    b.setAttribute('aria-label', '図を拡大して開く');
+    b.addEventListener('click', function (e) { e.stopPropagation(); open(el, f, b); });
+    f.insertBefore(b, f.firstChild);   // 図の上の行（図の外）。図に重ねない
+    el.classList.add('zoomable');
+    el.addEventListener('click', function (e) {
+      var a = e.target.closest('a');
+      if (a && el.contains(a)) return;   // 図の中の ID のリンクはそのまま飛ぶ
+      e.preventDefault();                // 図を包むリンク（手引きの画像）は飛ばずに拡大を開く
+      open(el, f, b);
+    });
+  });
+  bar.addEventListener('click', function (e) {
+    var t = e.target.closest('button');
+    if (!t) return;
+    if (t.id === 'figClose') { close(); return; }
+    var d = t.getAttribute('data-z');
+    if (d === '+') step(1); else if (d === '-') step(-1); else if (d === 'fit') fit(); else { z = 100; apply(); }
+  });
+  ov.addEventListener('click', function (e) {
+    if (e.target === ov) { close(); return; }
+    if (e.target.closest('a')) close();   // 拡大の中のリンク: 閉じてから飛ぶ
+  });
+  ov.addEventListener('wheel', function (e) {
+    if (!e.ctrlKey) return;
+    e.preventDefault(); step(e.deltaY < 0 ? 1 : -1);
+  }, { passive: false });
+  document.addEventListener('keydown', function (e) {
+    if (!cur) return;
+    if (e.key === 'Escape') close();
+    else if (e.key === '+' || e.key === '=') step(1);
+    else if (e.key === '-') step(-1);
+    else if (e.key === '0') { z = 100; apply(); }
+  });
+})();
+</script>
+</body>
+</html>

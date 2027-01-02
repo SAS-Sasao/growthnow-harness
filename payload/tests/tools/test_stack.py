@@ -654,3 +654,58 @@ def test_仕様の行に試験がある():
     table = {p.id for p in having("globs", "case", "place", "edits", "numbers", "held")} | {"SD-UT-09"}
     assert len(ITEMS) == len(SPEC["items"])
     assert [i for i in ITEMS if i not in table and f"test_{i.replace('-', '_')}_" not in text] == []
+
+
+# ---------------------------------------------------------------- 画面を自分で定義した案件の、共有の部品の UT（spec_check の U1・U2）
+def shared_case(tmp_path, units: str, screens=True):
+    import spec_check
+    own = {"screens": {"shared": "apps/front/src/shared"}, "absent": {}} if screens else {"absent": {"screens": "既存の画面を使う"}}
+    at = tmp_path / "docs/02-design/00-architecture"
+    at.mkdir(parents=True)
+    d = {"schema": 1, "components": [{"id": "front", "roots": ["apps/front"], "files": {"source": ["apps/front/src/**/*.ts"]}, **own}]}
+    (at / "build-definition.yaml").write_text(yaml.safe_dump(d, allow_unicode=True), encoding="utf-8")
+    (at / "build-definition.json").write_text(json.dumps(mod("stack").compiled(d, at / "build-definition.yaml"), ensure_ascii=False), encoding="utf-8")
+    (tmp_path / "docs/02-design/02-screens").mkdir()
+    (tmp_path / "docs/02-design/02-screens/ui-parts.yaml").write_text(
+        "patterns: [{id: PT-01, name: 一覧}]\nparts: [{id: PA-07, name: 金額の欄}]\nmessages: [{id: MSG-C01, text: x}]\n", encoding="utf-8")
+    (tmp_path / "specs/unit").mkdir(parents=True)
+    (tmp_path / "specs/unit/a.yaml").write_text("items:\n" + units, encoding="utf-8")
+    rep = spec_check.Report()
+    repo = spec_check.Repo(tmp_path, rep)
+    before = len(rep.items)
+    spec_check.check_unit_spec(repo, rep)
+    return [(i["level"], i["code"], i["msg"]) for i in rep.items[before:]]
+
+
+@pytest.mark.parametrize("src", ["PA-07", "MSG-C01", "PT-01"])
+def test_単体テストの出どころに_共通部品と共通メッセージを書ける(tmp_path, src):
+    assert shared_case(tmp_path, f"  - {{id: UT-001, from: {src}, expected: a}}\n") == []
+
+
+def test_無い共通部品を出どころにしたら_U2(tmp_path):
+    assert [r[:2] for r in shared_case(tmp_path, "  - {id: UT-001, from: PA-07, expected: a}\n  - {id: UT-002, from: PA-99, expected: a}\n")] == [("error", "U2")]
+
+
+def test_画面を自分で定義した案件で_共有の部品の_UT_が_1_件も無ければ知らせる(tmp_path):
+    (row,) = shared_case(tmp_path, "  - {id: UT-001, name: 受注の合計, expected: a}\n")
+    assert row[:2] == ("warn", "U1") and "front" in row[2] and "共有の部品" in row[2]
+
+
+def test_既存の画面を使う案件には_共有の部品の_UT_を求めない(tmp_path):
+    assert shared_case(tmp_path, "  - {id: UT-001, name: 受注の合計, expected: a}\n", screens=False) == []
+
+
+def test_画面の部品を探す時_使えない定義だけを受け止める(tmp_path, monkeypatch):
+    import own_definition
+    import spec_check
+    at = tmp_path / "docs/02-design/00-architecture"
+    at.mkdir(parents=True)
+    (at / "build-definition.yaml").write_text("schema: 1\n", encoding="utf-8")          # 写しの無い定義
+    assert spec_check.own_screens(tmp_path) == []
+
+    def short(root):
+        raise MemoryError("足りない")
+    monkeypatch.setattr(own_definition, "own", short)
+    with pytest.raises(MemoryError):
+        spec_check.own_screens(tmp_path)
+

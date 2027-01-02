@@ -82,6 +82,15 @@ naming:
     # 論理名の末尾の語 → 物理名の末尾の語
     name_words: {区分: type, 種別: kind, 分類: category, 記録: log}
     replaceable_words: [type, kind, category, class, classification, division, log, record, run]   # name_words の語に置き換える語
+    # PostgreSQL のほかの DB では、下の 2 つ（max_bytes・reserved_words）を、テーブルの名前を決める前に、その DB の値に直す。
+    #   このファイルは汎用版の同期で毎回ぶつかるので、直した 2 つは案件の値を残す。
+    #   reserved_words は英小文字で書く。長さの数え方（バイトか文字か）も DB で違う。版ごとに変わるので、使う版の公式の頁で確かめる（2027-01-02 に見た頁）
+    #   Oracle 19c: 予約語 https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Oracle-SQL-Reserved-Words.html
+    #     長さ 128 バイト（COMPATIBLE が 12.2 より低ければ 30 バイト） https://docs.oracle.com/en/database/oracle/oracle-database/19/sqlrf/Database-Object-Names-and-Qualifiers.html
+    #   MySQL 8.4: 予約語（(R) の付いた語） https://dev.mysql.com/doc/refman/8.4/en/keywords.html
+    #     長さ 64 文字 https://dev.mysql.com/doc/refman/8.4/en/identifier-length.html
+    #   SQL Server: 予約語 https://learn.microsoft.com/en-us/sql/t-sql/language-elements/reserved-keywords-transact-sql
+    #     長さ 128 文字 https://learn.microsoft.com/en-us/sql/relational-databases/databases/database-identifiers
     max_bytes: 63                                 # PostgreSQL の名前の長さの上限
     # PostgreSQL 17 の予約語（公式の付録「SQL Key Words」の reserved と reserved〈関数名・型名には使える〉の 101 語）
     reserved_words: [all, analyse, analyze, and, any, array, as, asc, asymmetric, authorization, binary, both, case, cast, check, collate, collation, column, concurrently, constraint, create, cross, current_catalog, current_date, current_role, current_schema, current_time, current_timestamp, current_user, default, deferrable, desc, distinct, do, else, end, except, "false", fetch, for, foreign, freeze, from, full, grant, group, having, ilike, in, initially, inner, intersect, into, is, isnull, join, lateral, leading, left, like, limit, localtime, localtimestamp, natural, not, notnull, "null", offset, "on", only, or, order, outer, overlaps, placing, primary, references, returning, right, select, session_user, similar, some, symmetric, system_user, table, tablesample, then, to, trailing, "true", union, unique, user, using, variadic, verbose, when, where, window, with]

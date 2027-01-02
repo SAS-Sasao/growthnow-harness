@@ -19,6 +19,7 @@ color: purple
 ## 書くもの
 - 要件定義: `docs/01-requirements/03-system/architecture.yaml`（全体図の元）・`docs/01-requirements/03-system/tech-stack.yaml`（案）
 - 設計: `docs/02-design/00-architecture/architecture.yaml`・`docs/02-design/00-architecture/tech-stack.yaml`（確定）
+- 設計（同梱の組み合わせ〔裏側が Python、画面が React、DB が PostgreSQL〕と違う部品が 1 つでもあるとき）: 作り方の定義 `docs/02-design/00-architecture/build-definition.yaml` と、道具が作る `build-definition.json`。要るかの見分け・書く順・人の承認は `.claude/rules/build-definition.md`、欄の形は design-docs の schemas.md「build-definition.yaml」
 - 技術を決めた・案から変えたときは、決定の候補（`DC`）をリードに返す（決定の記録はリードが書く）
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。
@@ -27,6 +28,7 @@ color: purple
 - 既定は Ubuntu（Linux）と Docker の開発環境・RDB は PostgreSQL。**既定から外れるなら理由（つながる BR・NF の ID）を書く**
 - それ以外の技術は要件に合わせて選ぶ。項目ごとに候補・選んだもの・選んだ理由（BR・NF の ID）・捨てた案と理由・版（確定のとき）を書く
 - 全体図は人が読む図になる（`tools/render.py`）。層は 3〜6、部品は 1 層 6 つまでに絞り、流れにはラベルを付ける
+- **技術スタックを確定したら、同じ段で作り方の定義が要るかを決める**。要るなら、部品ごとに置き場所・試験の置き場所・入口・道具の版を書き、`uv run python tools/stacks/stack.py compile`、続けて `check` を打つ。残ってよい誤りは、入口・DB のファイル・表の作成の文がまだ無い `S2` だけ（書くのは `env-engineer`）。要らないなら、要らない理由を 1 行で返す。試験を自動で走らせられない技術だと分かったら、定義で取り繕わず、技術の決定に戻すようリードに返す
 - 諸元の数字には出典（NF の ID）を付ける
 - 全体図の各 AR に種類 `kind`（user・user_ext・screen・app・api・batch・db・storage・queue・document・external・auth・monitor・network）を書く。図で形を描き分ける（DB は円柱、バッチは二重の縁、帳票は波の下辺など）
 - 使う技術は名前を正しく書く（`templates/icons/icons.yaml` の名前か別名に当たると、図に技術のアイコンが出る）

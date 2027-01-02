@@ -11,21 +11,23 @@
 /docs/00-project/changes/                 @SAS-Sasao
 # 案件リードの権限の案件の値 → PM
 /docs/00-project/lead-policy.yaml         @SAS-Sasao
-# 設計書・技術スタックの確定 → 設計の担当
+# 設計書・技術スタックの確定 → 設計を承認する人
 /docs/02-design/                          @SAS-Sasao
 # 受け入れの条件とその細部 → PM と業務の担当
 /specs/features/                          @SAS-Sasao
 /specs/design/                            @SAS-Sasao
-# 単体テスト仕様（期待値）→ 設計の担当と業務の担当
+# 単体テスト仕様（期待値）→ 設計を承認する人と業務の担当
 /specs/unit/                              @SAS-Sasao
 # データ → データスチュワード
 /specs/design/*/entities/                 @SAS-Sasao
 /db/                                      @SAS-Sasao
-# 環境 → 設計の担当
+# 環境 → 設計を承認する人
 /compose.yaml                             @SAS-Sasao
 /Dockerfile                               @SAS-Sasao
 /docker/                                  @SAS-Sasao
-# 部品の入口（作り方の定義が指す台本。main に入った物だけを AI が打てる）→ 設計の担当
+# 試験の DB のファイルと、PostgreSQL のほかの DB の表の作成の文（作り方の定義の env.services と own_ddl）が /docker/・/db/ の外にある案件は、その場所の行を足す → 設計を承認する人
+# 例: /apps/api/ddl/  @（承認する人）
+# 部品の入口（作り方の定義が指す台本。main に入った物だけを AI が打てる）→ 設計を承認する人
 /script/gn/                               @SAS-Sasao
 # ハーネス（hooks・権限・検査。汎用版が持つ）
 /.claude/                                 @SAS-Sasao

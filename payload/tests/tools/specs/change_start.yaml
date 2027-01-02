@@ -24,6 +24,7 @@ reach:
   - {id: CS-UT-22, what: 伝票を通して指している（出荷指示 → 受注明細 → 商品）, entity: {name: 出荷指示, attributes: [{name: 番号, column: no, pk: true}, {name: 受注, column: order_no, fk: EN-001.order_no}]}, ok: true}
   - {id: CS-UT-23, what: 外部キーは無いが、マスタの番号を持つ, entity: {name: 保管出荷実績, attributes: [{name: 番号, column: no, pk: true}, {name: 商品コード, column: product_code}]}, ok: true}
   - {id: CS-UT-24, what: どこからも指していない, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, ok: false}
+  - {id: CS-UT-26, what: 番号は持たず、残した名前だけを移した保管用のデータ, entity: {name: 保管出荷実績, attributes: [{name: 番号, column: no, pk: true}, {name: 商品名, column: product_name}]}, ok: true}
   - {id: CS-UT-25, what: 指す項目もこの変更で足す, entity: {name: 営業日カレンダー, attributes: [{name: 日付, column: calendar_date, pk: true}]}, adds: true, ok: true}
 values:
   - {id: CS-UT-31, what: 残す先の伝票の数量に付ける単位は、残した値から出す, field: {name: 数量, maps_to: 受注明細.数量, format: 最小単位をつけて出す}, hit: true}

@@ -120,6 +120,14 @@ def test_決めの書き方の誤りは止める(tmp_path, case):
         assert len(got) == 1 and case["say"] in got[0], got
 
 
+def test_2_つのマスタにある列の名前だけでは_そのマスタの値を持つとは言わない():
+    a = lambda *cols: {"attributes": [{"name": c, "column": c} for c in cols]}   # noqa: E731
+    ents = {"EN-1": {"kind": "マスタ", **a("code_a", "address", "clinic_name")}, "EN-2": {"kind": "マスタ", **a("code_b", "address")},
+            "EN-3": {"kind": "トランザクション", **a("address")}, "EN-4": {"kind": "トランザクション", **a("clinic_name")}}
+    assert not MV.reaches(ents, "EN-3", "EN-1") and not MV.reaches(ents, "EN-3", "EN-2")
+    assert MV.reaches(ents, "EN-4", "EN-1") and not MV.reaches(ents, "EN-4", "EN-2")
+
+
 # ---------------------------------------------------------------- D34
 @pytest.mark.parametrize("case", cases("current"))
 def test_残すと決めた値を今のマスタから出す所(tmp_path, case):

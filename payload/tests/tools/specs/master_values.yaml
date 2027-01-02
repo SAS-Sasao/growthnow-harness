@@ -19,7 +19,7 @@ entities:
   EN-12: {name: 受注明細, kind: T, items: [受注番号 order_no pk >EN-11, 行番号 line_no pk, 商品 product_code >EN-01, 数量 quantity, 商品名 product_name]}
   EN-13: {name: 出荷指示, kind: T, items: [出荷指示番号 instruction_no pk, 受注 order_no >EN-11, 納品先名 destination_name, 送信日時 sent_at]}
   EN-14: {name: 返品, kind: T, items: [返品番号 return_no pk, 受注番号 order_no >EN-12, ロット lot_id >EN-04, 返品数量 quantity]}
-  EN-15: {name: 保管出荷実績, kind: T, items: [保管番号 archive_no pk, 医療機関コード institution_code, 医療機関名 institution_name]}
+  EN-15: {name: 保管出荷実績, kind: T, items: [保管番号 archive_no pk, 医療機関コード institution_code, 医療機関名 institution_name, 納品先名 destination_name, 納品先住所 kept_address]}
   EN-16: {name: 請求税額, kind: T, items: [請求番号 invoice_no pk, 税区分 tax_code, 税率 rate]}
   EN-17: {name: 預託在庫, kind: T, items: [預託番号 stock_no pk, 医療機関 institution_code >EN-02, ロット lot_id >EN-04, 預託数量 quantity]}
 places:
@@ -62,6 +62,8 @@ form:
   - {id: MV-UT-25, what: マスタの項目には書けない, set: {ロット.商品: *live}, say: 伝票}
   - {id: MV-UT-26, what: どこも指していない項目には書けない, set: {受注明細.数量: *live}, say: 指していない}
   - {id: MV-UT-27, what: 正しい決めはエラーにしない（伝票を通して引くマスタ・マスタを通して引くマスタ）, set: {出荷指示.受注: *dest, 返品.ロット: {master: 商品, live: [商品名], reason: r}, 受注明細.商品: [*product, {live: [規格], reason: r}]}, say: null}
+  - {id: MV-UT-28, what: 番号は持たず、名前だけを移した保管用のデータにも、そのマスタの決めを書ける, set: {保管出荷実績.医療機関コード: {master: 納品先, keep: [納品先名], into: [納品先名], when: 保管用へ移す時, reason: r}}, say: null}
+  - {id: MV-UT-29, what: 名前も番号も無いマスタは、指していない, set: {保管出荷実績.医療機関コード: {master: 商品, keep: [商品名], into: [納品先名], when: w, reason: r}}, say: 指していない}
 current:
   - {id: MV-UT-31, what: 決めが無ければ何も言わない, set: {}, screen: [受注番号 受注ヘッダ.受注番号, 医療機関名 医療機関.医療機関名], expect: []}
   - {id: MV-UT-32, what: 残すと決めた値を今のマスタから出す画面は止める, set: {受注ヘッダ.医療機関: *name}, screen: [受注番号 受注ヘッダ.受注番号, 医療機関名 医療機関.医療機関名], expect: [D34], say: 受注ヘッダ.確定時の医療機関名}

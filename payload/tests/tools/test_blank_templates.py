@@ -377,9 +377,24 @@ def test_全部の見本の_Excel_の_出典と生成の行は_列の幅に入�
 def test_プログラム一覧の見本は_分け方のひな形と小さいソースから_毎回同じ本を作る(tmp_path):
     """本は render.py が作らないので（tools/program_list.py だけが作る）、見本もここで作る。"""
     from openpyxl import load_workbook
-    made = [B.program_blanks(ROOT, catalog(), tmp_path / n / "work", tmp_path / n / "out")["DOC-B10"] for n in "ab"]
+    d = next(d for d in catalog()["documents"] if d["id"] == "DOC-B10")
+    made = [B.OWN_TOOL["DOC-B10"](d, ROOT, tmp_path / n / "work", tmp_path / n / "out") for n in "ab"]
     assert [[p.suffix for p in x] for x in made] == [[".xlsx"]] * 2 and made[0][0].read_bytes() == made[1][0].read_bytes()
     assert [p.name for p in made[0][0].parent.iterdir()] == [made[0][0].name]
     wb = load_workbook(made[0][0])
     text = "\n".join(str(c.value) for ws in wb for row in ws.iter_rows() for c in row if c.value)
     assert {"読み方", "サマリ", "関連図", "受注"} <= set(wb.sheetnames) and "ここに処理の概要を書く" in text and str(tmp_path) not in text
+
+
+def test_別の道具が本を作る文書は_対応の表の番号が目録にあり_表から外すと見本が足りない(tmp_path, monkeypatch):
+    """次に同じ形の文書が増えて表に書き忘れると、章立てだけの HTML になり、雛形集の試験（形式ごとの見本がある）が赤になる。"""
+    docs = {d["id"]: d for d in catalog()["documents"]}
+    assert set(B.OWN_TOOL) <= set(docs)
+    monkeypatch.setattr(B.R.render_forms, "load_catalog", lambda root: ({**catalog(), "documents": [docs["DOC-B10"]]}, {}))
+    monkeypatch.setattr(B, "write_sources", lambda *a: {})
+    monkeypatch.setattr(B, "project_dir", lambda *a: None)
+    monkeypatch.setattr(B.R, "render", lambda *a, **k: {"documents": [], "errors": []})
+    kinds = lambda out: sorted(pathlib.Path(f).suffix for _, files, _ in B.build(ROOT, out)["documents"] for f in files)  # noqa: E731
+    assert kinds(tmp_path / "a") == [".xlsx"]
+    monkeypatch.setattr(B, "OWN_TOOL", {})
+    assert kinds(tmp_path / "b") == [".html"]

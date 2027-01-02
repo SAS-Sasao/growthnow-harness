@@ -99,7 +99,7 @@ FIELDS = {
     "env": Field(dict, REASON, "CI", "試験に要る道具の版と DB。案件の側が用意する"),
     "env.tools": Field(list, "任意", "CI", "`{name, version}` の並び。version は引用符で囲む。入った版の頭と照らす（\"24\" なら 24 の中のどれでもよい）"),
     "env.services": Field(str, "任意", "CI", "DB などを起こす compose のファイル。CI が起こし、healthcheck の合格まで待つ"),
-    "dependency_commands": Field(list, REASON, "守り", "依存を変える命令の頭の並び。実装と試験の担当には打たせない"),
+    "dependency_commands": Field(list, REASON, "守り", "依存を変える命令の頭の並び。実装と試験の担当には打たせない。包みの命令（`./mvnw` など）も書く"),
     "screens": Field(dict, REASON, "画面の共通化の確かめ", "画面の置き場所。根の下のフォルダ"),
     "screens.shared": Field(str, "組の中", "画面の共通化の確かめ", "共通の部品"),
     "screens.internal": Field(str, "任意", "画面の共通化の確かめ", "社内向けの画面"),

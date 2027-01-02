@@ -544,6 +544,12 @@ if agent in pol["test_config"] and (bad := [t for t in targets + move_sources(cm
     deny(f"{agent} は試験の集め方・飛ばし方を変えるファイル（{', '.join(bad)}）を Bash でも書けない")
 
 
+# 実装の範囲に答えるラベル loop:ok は、人だけが付ける（付けた人の確かめは workflow build-loop がする。ここは、うっかり打つのを止める層）
+if (agent in pol["agents"] or agent in ("loop-main", "lead")) and re.search(
+        r"(--add(-label)?\b|--label\b|\s-l\b|\blabels\b)[^;&|\n]*loop(:|%3A)ok\b", re.sub(r"[\"'\\]", "", cmd), re.I):
+    deny("ラベル loop:ok は、作る機能の一覧を読んだ人が付ける。一覧を Issue か受け箱に出して、答えを待つ")
+
+
 # テストの確定の一覧は tools/test_lock.py だけが書く
 if agent in pol["agents"] or agent in ("loop-main", "lead"):
     locks = test_locks().LOCKS

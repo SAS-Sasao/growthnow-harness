@@ -1,5 +1,6 @@
 name: build-loop
-# Issue にラベル loop:run を付けると、凍結した仕様で BDD のループを 1 周回す（Skill build-loop）
+# Issue にラベル loop:run を付けると、作る機能の一覧を Issue に書いて止まる。人がラベル loop:ok を付けると、凍結した仕様で BDD のループを 1 周回す（Skill build-loop）
+# 入口が「続き」で、前に答えた範囲と同じなら、聞かずに回す。一覧と判定は tools/build_scope.py
 # 要るもの: リポジトリの secret CLAUDE_CODE_OAUTH_TOKEN（`claude setup-token` で作る）
 # 要るもの: Claude の GitHub App（https://github.com/apps/claude）。リポジトリの管理者が、このリポジトリに入れる。
 #   入れないと claude-code-action の段が認証で失敗し、ループは回らない（github_token を渡していないので、App のトークンで動く）
@@ -12,8 +13,56 @@ permissions:
   issues: write
   id-token: write
 jobs:
+  confirm:
+    if: github.event.label.name == 'loop:run' || github.event.label.name == 'loop:ok'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # 同じ Issue の判定を 1 つずつにする（ほかのラベルの実行は、別の組にして待たせない・消させない）
+    concurrency:
+      group: build-loop-confirm-${{ github.event.issue.number }}-${{ startsWith(github.event.label.name, 'loop:') && 'loop' || github.run_id }}
+      cancel-in-progress: false
+    outputs:
+      go: ${{ steps.scope.outputs.go }}
+      scope: ${{ steps.scope.outputs.scope }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --frozen || uv sync
+      - name: 作る機能の一覧と、人の答え
+        id: scope
+        # Issue の本文・題・コメントは、ファイルか環境の変数で渡す（命令の中へ直に入れない）
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          BODY: ${{ github.event.issue.body }}
+          N: ${{ github.event.issue.number }}
+          LABEL: ${{ github.event.label.name }}
+          SENDER: ${{ github.event.sender.login }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          AT: ${{ github.event.issue.updated_at }}   # ラベルが付いた時刻
+        run: |
+          set -euo pipefail
+          mkdir -p out/scope
+          printf '%s\n' "$BODY" > out/scope/body.md
+          gh api --paginate "repos/$GH_REPO/issues/$N/comments?per_page=100" --jq '.[] | {login: .user.login, body: .body, at: .created_at} | @json' > out/scope/comments.jsonl
+          # ラベルの無い案件（前の版から同期した案件）でも、ここで作る。作れなくても、コメントに作り方が出る
+          gh label create loop:ok --color 008672 --description "この範囲で実装を始めてよい（人が付ける）" 2>/dev/null || echo "loop:ok はもうあるか、作れなかった"
+          gh label create loop:blocked --color d73a4a --description "ループが止まり人を呼んでいる" 2>/dev/null || echo "loop:blocked はもうあるか、作れなかった"
+          may=$(gh api "repos/$GH_REPO/collaborators/$SENDER/permission" --jq .permission 2>/dev/null) || may=""
+          uv run python tools/build_scope.py issue --label "$LABEL" --sender "$SENDER" --sender-type "$SENDER_TYPE" --permission "$may" --at "$AT" \
+            --body-file out/scope/body.md --comments-file out/scope/comments.jsonl --out out/scope | tee out/scope/result.txt
+          gh issue comment "$N" --body-file out/scope/comment.md
+          if [ -s out/scope/add.txt ]; then gh issue edit "$N" --add-label "$(cat out/scope/add.txt)"; fi
+          if [ -s out/scope/remove.txt ]; then gh issue edit "$N" --remove-label "$(cat out/scope/remove.txt)"; fi
+          cat out/scope/result.txt >> "$GITHUB_OUTPUT"
   loop:
-    if: github.event.label.name == 'loop:run'
+    needs: confirm
+    if: needs.confirm.outputs.go == 'true'
+    concurrency:                              # 同じ Issue のループを 2 つ並べない。動いている物は消さない
+      group: build-loop-${{ github.event.issue.number }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # 実行時間の上限の既定 180 分（/pj の Q&A と同じ）。オーケストレーターは残り 20 分で段を切り上げて PR を出す
     timeout-minutes: 190
@@ -47,6 +96,12 @@ jobs:
             exit 1
           fi
           cat gate.txt
+      - name: 人が答えた範囲の記録を置く（ループはこれだけを読む）
+        env:
+          SCOPE: ${{ needs.confirm.outputs.scope }}
+        run: |
+          mkdir -p .claude/state
+          printf '%s\n' "$SCOPE" > .claude/state/build-scope.json
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -54,7 +109,8 @@ jobs:
           plugins: frontend-design@claude-plugins-official
           prompt: |
             /build-loop ${{ github.event.issue.number }}
-            Issue の本文に、入口・対象の feature・上限（分）・デプロイ先（local / poc / aws。無ければ local）が書いてある。足りなければ聞かずに止め、loop:blocked を付けて足りない項目を書く。
+            範囲は人が答え済み。一覧は聞き直さず、`uv run python tools/build_scope.py record --run <実行の記録> --approved .claude/state/build-scope.json` で記録し、作る物は `tools/build_scope.py todo --run <実行の記録>` で読む（Issue の本文から範囲を読み直さない）。終わりの値が 0 でなければ、始めずに loop:blocked で止める。
+            Issue の本文に、入口・対象の業務機能か feature・上限（分）・デプロイ先（local / poc / aws。無ければ local）が書いてある。足りなければ聞かずに止め、loop:blocked を付けて足りない項目を書く。
             リポジトリの CLAUDE.md と .claude/skills/build-loop/SKILL.md に従う。開始の時刻は `date` で残し、上限の残り 20 分で切り上げて PR を出す。
           # 統括は opus（templates/standards/agent-models.yaml）。担当は定義の model
           claude_args: "--model opus --max-turns 400"

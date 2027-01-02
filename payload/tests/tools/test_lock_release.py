@@ -631,7 +631,8 @@ SEND = [f"gh api -X PUT repos/o/r/contents/{UNLOCKS} -f message=x -f content=eA=
         f"python3 -c \"open('{UNLOCKS}','w').write('x')\"", f"python3 - <<'X'\nimport pathlib\npathlib.Path('{UNLOCKS}').write_text('x')\nX",
         f"node -e \"require('fs').writeFileSync('{UNLOCKS}','x')\"", f"perl -e 'open(F,\">{UNLOCKS}\")'", f"bash -c 'dd if=/tmp/a of={UNLOCKS}'",
         f"dd of={UNLOCKS} if=/tmp/x", f"install /tmp/x {UNLOCKS}", f"rsync /tmp/x {UNLOCKS}", f"ln -sf /tmp/x {UNLOCKS}", f"git checkout other -- {UNLOCKS}", f"git restore -s other {UNLOCKS}",
-        f"git apply <<'X'\n--- a/{UNLOCKS}\n+++ b/{UNLOCKS}\n@@ -1 +1 @@\n-a\n+b\nX", f"patch -p1 <<'X'\n+++ b/{UNLOCKS}\nX"]
+        f"git apply <<'X'\n--- a/{UNLOCKS}\n+++ b/{UNLOCKS}\n@@ -1 +1 @@\n-a\n+b\nX", f"patch -p1 <<'X'\n+++ b/{UNLOCKS}\nX",
+        f"F={RECORD}; echo x >> docs/00-project/$F", f"for f in {UNLOCKS}; do sed -i s/a/b/ $f; done", f"echo {UNLOCKS} | xargs sed -i s/a/b/", f"gh api -XPUT repos/o/r/contents/{UNLOCKS}"]
 READ = [f"cat {UNLOCKS}", f"grep -n feature {UNLOCKS} | head -3", f"sed -n 1,5p {UNLOCKS}", f"git show origin/main:{UNLOCKS}", f"git log --oneline -- {UNLOCKS}", f"git diff origin/main -- {UNLOCKS}",
         f"gh api repos/o/r/contents/{UNLOCKS}", f"cd docs/00-project && cat {RECORD} 2>/dev/null",
         f"cat >> docs/00-project/runs/20270103-0100-build.yaml <<'X'\nasked: 記録は {UNLOCKS}\nX",

@@ -60,7 +60,7 @@ def test_残す理由の検査は_同じ表で承認した人を見る(tmp_path)
 def test_照らしを外す承認も_同じ表で見る():
     import tech_fit
     for name, ok in (("佐藤 花子", True), ("開発側の責任者", True), ("Claude", False), ("（承認した人の名前）", False), ("未定", False)):
-        rep = tech_fit.Report()
+        rep = tech_fit.Report(None)
         tech_fit._marks(rep, [{"fit_required": False, "fit_off": {"reason": "試しに作るだけのため", "approved_by": name}}])
         assert bool(rep.notices) is ok and bool(rep.problems) is not ok, name
         assert ok or "approved_by" in rep.problems[0]

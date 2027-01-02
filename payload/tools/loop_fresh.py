@@ -28,25 +28,25 @@ def _has(text: str, n: int) -> bool:
     return bool(re.search(rf"(?<![A-Za-z])UT[-_]?0*{n}(?!\d)", text, re.I))
 
 
-def _tests(root: pathlib.Path, rev: str, n: int, is_test) -> list[str]:
+def _tests(root: pathlib.Path, rev: str, n: int, is_test) -> dict[str, str]:
+    """rev にある、UT の番号 n の試験のファイルと、その中身の番号。"""
     said = _git(root, "grep", "-l", "-z", "-I", "-i", "-E", f"UT[-_]?0*{n}([^0-9]|$)", rev).split("\0")
-    return [f for x in said if (f := x.partition(":")[2]) and is_test(f)]
+    return {f: _git(root, "rev-parse", f"{rev}:{f}").strip() for x in said if (f := x.partition(":")[2]) and is_test(f)}
 
 
 def again(root: pathlib.Path, base: str, cs: list[dict], i: int, ids: list[int], impl, is_test) -> list[str]:
-    """i 番目の緑のコミットが足した実装のファイル。題の番号のどれかに新しい赤があるか、初めての緑なら空。"""
-    new = [f for f, st in cs[i]["files"].items() if st == "A" and impl(f) and f.endswith(CODE) and _git(root, "show", f"{cs[i]['sha']}:{f}").strip()]
+    """i 番目の緑のコミットが足した実装のファイル。題の番号のどれかが初めての緑か、直前の緑の後に試験が変わっていれば空。
+    赤のコミットの数でなく、緑の時と今の試験の中身を比べる（変えて元に戻しただけの赤を、新しい赤に数えない）。"""
+    sha = cs[i]["sha"]
+    new = [f for f, st in cs[i]["files"].items() if st != "D" and impl(f) and f.endswith(CODE)
+           and _git(root, "show", f"{sha}:{f}").strip() and not _git(root, "show", f"{sha}^:{f}").strip()]
     if not new or not ids:
         return []
     for n in ids:
-        last = max((j for j in range(i) if GREEN.match(cs[j]["title"]) and _has(cs[j]["title"], n)), default=None)
-        if any(is_test(f) and st != "D" and _has(_git(root, "show", f"{c['sha']}:{f}"), n) for c in cs[0 if last is None else last + 1:i] for f, st in c["files"].items()):
-            return []                                             # 直前の緑より後に、この番号の赤がある
-        if last is None:
-            green = _git(root, "log", "-1", "-i", "-E", "--format=%H", f"--grep=^(feat|fix): 緑.*UT[-_]?0*{n}([^0-9]|$)", base).strip()
-            tests = _tests(root, base, n, is_test)
-            if not green or tests and _git(root, "log", "-1", "--format=%H", f"{green}..{base}", "--", *tests).strip():
-                return []                                         # まだ 1 度も緑になっていないか、比べる元の中で赤を足してある
+        green = next((c["sha"] for c in reversed(cs[:i]) if GREEN.match(c["title"]) and _has(c["title"], n)), None) or _git(
+            root, "log", "-1", "-i", "-E", "--format=%H", f"--grep=^(feat|fix): 緑.*UT[-_]?0*{n}([^0-9]|$)", base).strip()
+        if not green or _tests(root, f"{sha}^", n, is_test) != _tests(root, green, n, is_test):
+            return []
     return new
 
 

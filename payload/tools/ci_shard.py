@@ -29,7 +29,7 @@ DEFAULT = 3
 DRIFT_RATIO, DRIFT_SECONDS = 2, 60   # 目安の見直しを知らせるずれ（2 倍以上で、差が 60 秒以上）
 DURATION = re.compile(r"^\s*([\d.]+)s (?:call|setup|teardown)\s+(\S+?\.py)::", re.M)
 SECONDS = {   # 目安（10 秒以上のファイル。2027-01-02 の汎用版の CI の 2 回の、--durations の合計の平均。案件の CI の実行環境（x86）に合わせて 1.24 倍）
-    "test_doc_map_fit.py": 326, "test_internal_pages.py": 293, "test_render.py": 238, "test_design_books.py": 210,
+    "test_doc_map_fit.py": 326, "test_internal_pages.py": 293, "test_after_guard.py": 460, "test_after_guard_view.py": 115, "test_render.py": 238, "test_design_books.py": 210,
     "test_doc_import.py": 161, "test_keep_human_files.py": 152, "test_change_replay.py": 136, "test_system_flow.py": 124,
     "test_plan_review_trace.py": 94, "test_plan_review_history.py": 92, "test_roundtrip.py": 89, "test_change_chain.py": 87,
     "test_render_forms.py": 83, "test_anchor_sheet.py": 80, "test_er_sheets.py": 78, "test_test_lock.py": 78,

@@ -192,6 +192,13 @@ def inbox_markdown(root: pathlib.Path) -> str:
         out.append("")
     out.append("答え方: この PR に `IB-0001: 答え` の形でコメントする（取り込むのは承認者のコメントだけ）。"
                "手元なら `claude` で `/lead 戻り`。")
+    try:
+        import after_guard
+        rest, _, notes = after_guard.remaining(root)
+        out += ["", "### 守る物に残っている違い", after_guard.listed(rest), "", after_guard.hand(root, rest)] if rest else []
+        out += ["", f"### {after_guard.DOCKERS}", *[f"- {after_guard.clean(p)}" for p in notes]] if notes else []
+    except (ImportError, OSError, ValueError, KeyError) as e:          # 守りが見られなくても、受け箱は見せる
+        print(f"lead_brief: 守る物の違いを見られなかった（{type(e).__name__}）", file=sys.stderr)
     return "\n".join(out) + "\n"
 
 

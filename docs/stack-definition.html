@@ -834,6 +834,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw xl">この組だけの入れ物は名前だけを書く。手元のフォルダは、読むだけ（<code class="nw">:ro</code>）の時だけ付けられる</div></td>
 </tr>
 <tr>
+<td>変数</td>
+<td><div class="cw xl"><code class="nw">${名前}</code> と、値の無い環境変数は誤り。手元の環境変数が DB に入り、手元と CI で違う物になる。入れ物の中で読む変数は <code class="nw">$$</code> と書く</div></td>
+</tr>
+<tr>
 <td>書ける欄</td>
 <td><div class="cw xl"><span class="s">上のほかは <code class="nw">build</code>・<code class="nw">platform</code>・<code class="nw">environment</code>・<code class="nw">tmpfs</code>・<code class="nw">command</code>・<code class="nw">entrypoint</code>・<code class="nw">user</code>・<code class="nw">depends_on</code> など。</span><span class="s"><code class="nw">container_name</code>・<code class="nw">network_mode</code>・<code class="nw">env_file</code>・<code class="nw">profiles</code>・<code class="nw">extends</code>・<code class="nw">include</code> は書けない</span></div></td>
 </tr>

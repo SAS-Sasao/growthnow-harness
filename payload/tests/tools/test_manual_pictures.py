@@ -329,19 +329,86 @@ def test_運用保守の検査から_写しの検査も回る(tmp_path):
     assert "OM9" in [c for _, c, _, _ in OP.check(root)]
 
 
-# ---------------------------------------------------------------- 文書
+# ---------------------------------------------------------------- 試験用の字（説明書の写しは、説明書向けのデータで撮る）
+class WordsPage(Page):
+    """画面に見えている字を返せる、画面の代わり。"""
+    def __init__(self, text: str):
+        super().__init__()
+        self.text = text
+
+    def evaluate(self, script: str):
+        return self.text
+
+
+BAD = "架空 結合　e2e-a7a56846@example.invalid　手元の開発用の営業所　部品の見本"
+FINE = "佐藤 花子　sato@example.co.jp　東京第一営業所　部品番号 A1E2E9"
+
+
+def test_撮った画面に試験用の字があれば_字の種類だけを記録し_画面の文は残さない(tmp_path):
+    root = project(tmp_path)
+    d = capture(root, page=WordsPage(BAD))
+    got = records(d)
+    step = [r for r in got if r["kind"] == "step" and r["no"] == 2][0]
+    assert set(step["test_words"]) == set(step["guide"]["test_words"]) == {"架空", "e2e", ".invalid", "開発用", "部品の見本"}
+    assert set(got[-1]["test_words"]) == set(step["test_words"]), "期待値の写しも見る"
+    assert "a7a56846" not in (d / "results.jsonl").read_text(encoding="utf-8")
+
+
+def test_説明書向けのデータの画面は_試験用の字なしと記録する(tmp_path):
+    rec = records(capture(project(tmp_path), page=WordsPage(FINE)))[-2]
+    assert rec["test_words"] == rec["guide"]["test_words"] == []
+
+
+def test_案件は_写しに出してはいけない字を足せる(tmp_path):
+    root = project(tmp_path)
+    put(root, MANUAL, {"shot_ng_words": ["見本支店"], "items": []})
+    rec = records(capture(root, page=WordsPage("見本支店の一覧")))[-2]
+    assert rec["guide"]["test_words"] == ["見本支店"]
+
+
+def test_試験用の字が写った写しを説明書が指すと知らせる(tmp_path):
+    import manual_shots as MS
+    root = project(tmp_path)
+    capture(root, page=WordsPage(BAD))
+    data = manual(root, GOOD[1])
+    assert ("UM-01", 1) in MS.pictures(root, data["items"]), "知らせるだけで、写しは載せる"
+    (lv, code, msg), = found(root)
+    assert (lv, code) == ("warn", "OM12") and "架空" in msg and "説明書向けのデータ" in msg
+
+
+# ---------------------------------------------------------------- 利用者が読む文は です・ます
+def style(root: pathlib.Path, **data) -> list[str]:
+    put(root, MANUAL, {"items": [{"id": "UM-01", "name": "受注を登録する", "who": ["営業の担当"], "screens": ["SC-06", "SC-21"], "steps": data.pop("steps")}], **data})
+    return [m for lv, c, _, m in OP.check(root) if c == "OM13" and lv == "warn"]
+
+
+def test_手順と質問の答えが_です_ます_なら何も言わない(tmp_path):
+    assert style(project(tmp_path), steps=[{"do": "「登録」を押します（F9 キー）", "expect": "番号が出ます。", "note": "必須の欄を入れてください。"},
+                                          {"do": "書類を保管します", "expect": "—"}],
+                 faq=[{"question": "取り消したい", "answer": "照会の画面から取り消せます。消した受注は戻せません"}]) == []
+
+
+@pytest.mark.parametrize("data", [
+    {"steps": [{"do": "登録を押す", "expect": "番号が出ます"}]},
+    {"steps": [{"do": "登録を押します", "expect": "番号が出る"}]},
+    {"steps": [{"do": "登録を押します", "expect": "番号が出ます", "note": "取り消しはできない。よく確かめます"}]},
+    {"steps": [{"do": "登録を押します", "expect": "番号が出ます"}], "faq": [{"question": "取り消したい", "answer": "照会の画面から取り消す"}]},
+])
+def test_利用者が読む文が_である調なら知らせる(tmp_path, data):
+    got = style(project(tmp_path), **data)
+    assert len(got) == 1 and "です・ます" in got[0]
+
+
+# ---------------------------------------------------------------- 文書（左に番号つきの文、右に画面）
+NUMBERS = "❶❷❸❹❺❻❼❽❾❿⓫⓬⓭⓮⓯⓰⓱⓲⓳⓴"
+
+
 def deck(root: pathlib.Path):
     rs = pytest.importorskip("render_slides")
     from pptx import Presentation
-    put(root, "map.yaml", {"document": {"id": "DOC-O03", "title": "操作マニュアル", "file_name": "操作マニュアル"}, "slides": [
-        {"type": "item_tables", "source": MANUAL, "path": "items", "rows": "steps", "title": "{name}",
-         "above": [{"key": "who", "label": "行う人"}, {"key": "screens", "label": "使う画面"}],
-         "columns": [{"key": "_no", "label": "番号", "width": 1}, {"key": "do", "label": "操作", "width": 5},
-                     {"key": "expect", "label": "画面の動き", "width": 5}, {"key": "note", "label": "注意", "width": 2}]}]})
-    res = rs.render(root, root / "out/slides", root / "map.yaml", rs.build_template(root / "t.pptx"))
+    res = rs.render(root, root / "out/slides", ROOT / "templates/slides/o03.yaml", rs.build_template(root / "t.pptx"))
     prs = Presentation(res["path"])
-    mine = [s for s in prs.slides if any(sh.has_text_frame and "医療機関を登録する" in sh.text_frame.text for sh in s.shapes)
-            and any(sh.has_table for sh in s.shapes)]
+    mine = [s for s in prs.slides if any(sh.has_text_frame and sh.text_frame.text.startswith("医療機関を登録する") for sh in s.shapes)]
     return rs, res, prs, mine
 
 
@@ -349,45 +416,82 @@ def pictures_of(slide):
     return [sh for sh in slide.shapes if sh.shape_type == 13]
 
 
-def rows_of(slide):
-    return [[c.text_frame.text for c in r.cells] for sh in slide.shapes if sh.has_table for r in sh.table.rows][1:]
-
-
 def texts(slide):
     return "\n".join(sh.text_frame.text for sh in slide.shapes if sh.has_text_frame)
 
 
-def test_写しのある手順は_写しと印を載せ_表の番号と印の番号がそろう(tmp_path):
+def steps_of(slide):
+    """手順の文の段落のうち、番号で始まる物の (番号, 字の大きさ)。"""
+    return [(p.runs[0].text.strip(), p.runs[1].font.size.pt) for sh in slide.shapes if sh.name == "手順の文"
+            for p in sh.text_frame.paragraphs if p.runs and p.runs[0].text.strip() and p.runs[0].text.strip() in NUMBERS]
+
+
+def numbers(slide):
+    return [NUMBERS.index(n) + 1 for n, _ in steps_of(slide)]
+
+
+def marks_of(slide):
+    return {sh.name for sh in slide.shapes if sh.name.startswith("印")}
+
+
+def inside(rs, prs, slide):
+    p = pictures_of(slide)[0]
+    assert p.left >= 0 and p.left + p.width <= prs.slide_width and p.top + p.height <= rs.FOOT_TOP
+    assert p.width >= prs.slide_width * 0.6, "画面の字が読める大きさ"
+
+
+def test_手順は番号つきの文で書き_右に写しと印を載せ_番号がそろう(tmp_path):
     root = project(tmp_path)
     d = capture(root, mark={"欄": Loc((100, 100, 300, 40)), "登録": Loc((100, 700, 120, 40))})
-    manual(root, GOOD[0], {**GOOD[1], "mark": "欄", "note": "必須の欄がある"}, {**GOOD[1], "mark": "登録"}, {"screen": "SC-06"})
+    manual(root, GOOD[0], {**GOOD[1], "mark": "欄", "note": "必須の欄があります"}, {**GOOD[1], "mark": "登録"}, {"screen": "SC-06"},
+           {"do": "申請書を保管します", "expect": "—"})
     rs, res, prs, mine = deck(root)
-    assert len(mine) == 3, "写し 2 枚分の頁と、写しの無い手順の表の頁"
-    assert [len(pictures_of(s)) for s in mine] == [1, 1, 0]
+    assert [len(pictures_of(s)) for s in mine] == [1, 1, 0], "同じ画面の写しの無い手順は前の頁に続け、画面の無い手順は文だけの頁"
     assert [pictures_of(s)[0].image.blob for s in mine[:2]] == [(d / n).read_bytes() for n in ("IT-01_P01_S01.png", "IT-01_P01_S02_before.png")]
-    assert [[r[0] for r in rows_of(s)] for s in mine] == [["❶"], ["❷", "❸"], ["❹"]]
-    assert {sh.name for sh in mine[1].shapes if sh.name.startswith("印")} == {"印の枠 2", "印 2", "印の枠 3", "印 3"}
-    assert "必須の欄がある" in texts(mine[1]) + str(rows_of(mine[1]))
+    assert [numbers(s) for s in mine] == [[1], [2, 3, 4], [5]]
+    assert not any(sh.has_table for s in mine for sh in s.shapes), "操作の説明は表にしない"
+    assert "操作 1。動き 1。" in texts(mine[0]).replace("\v", "").replace("\n", "")
+    assert "申請書を保管します。" in texts(mine[2]) and "—" not in texts(mine[2])
+    assert "注意: 必須の欄があります" in texts(mine[1]).replace("\v", "")
+    assert [f"（{k}/3）" in texts(s) for k, s in enumerate(mine, 1)] == [True] * 3
+    assert marks_of(mine[1]) == {"印の枠 2", "印 2", "印の枠 3", "印 3"}
     assert "営業事務" in texts(mine[0]) and "医療機関マスタ登録" in texts(mine[0])
     pic = pictures_of(mine[1])[0]
     box = next(sh for sh in mine[1].shapes if sh.name == "印の枠 3")
-    scale = pic.width / 1280
-    assert abs(box.left - (pic.left + 100 * scale)) < 20000 and abs(box.top - (pic.top + 700 * scale)) < 20000
+    px = pic.width / 1280
+    assert 0 <= pic.left + 100 * px - box.left <= 8 * px and 0 <= pic.top + 700 * px - box.top <= 8 * px, "枠は部品のすぐ外"
+    assert box.width >= 120 * px and box.height >= 40 * px
     for s in mine[:2]:
-        p = pictures_of(s)[0]
-        assert p.left >= 0 and p.left + p.width <= prs.slide_width and p.top + p.height <= rs.FOOT_TOP
-        assert p.width >= prs.slide_width * 0.6, "画面の字が読める大きさ"
+        inside(rs, prs, s)
     assert rs.check_pptx(pathlib.Path(res["path"])) == []
 
 
-def test_使えない写しは載せず_これまでの表にする(tmp_path):
+def test_1つの画面に操作が10個あるときは_同じ画面をもう一度出して番号を続ける(tmp_path):
+    root = project(tmp_path)
+    capture(root, mark={str(i): Loc((40 + i * 100, 300, 60, 30)) for i in range(10)})
+    data = manual(root, *[{**GOOD[1], "mark": str(i)} for i in range(10)])
+    data["items"][0]["name"] = "医療機関を登録する（支払の条件と請求の宛先もあわせて決める場合の手順）"
+    put(root, MANUAL, data)
+    rs, res, prs, mine = deck(root)
+    assert [numbers(s) for s in mine] == [[1, 2, 3, 4, 5, 6], [7, 8, 9, 10]]
+    assert [len(pictures_of(s)) for s in mine] == [1, 1] and pictures_of(mine[0])[0].image.blob == pictures_of(mine[1])[0].image.blob
+    assert marks_of(mine[1]) == {f"印{w} {n}" for n in (7, 8, 9, 10) for w in ("", "の枠")}
+    assert {pt for s in mine for _, pt in steps_of(s)} == {14.0}, "字を小さくして詰めない"
+    info = next(sh for sh in mine[0].shapes if sh.has_text_frame and "行う人" in sh.text_frame.text)
+    assert info.top >= 914400, "長い題の時は、行う人と使う画面を題の横に置かない"
+    for s in mine:
+        inside(rs, prs, s)
+    assert rs.check_pptx(pathlib.Path(res["path"])) == []
+
+
+def test_使えない写しは載せず_文だけの頁にして知らせる(tmp_path):
     root = project(tmp_path)
     capture(root)
     manual(root, *GOOD)
     detail(root, fields=[])
     put(root, SCREENS, {"items": [{"id": "SC-06", "name": "医療機関の登録"}, {"id": "SC-21", "name": "一覧"}]})
-    rs, res, _, mine = deck(root)
-    assert len(mine) == 1 and not pictures_of(mine[0]) and [r[0] for r in rows_of(mine[0])] == ["1", "2"]
+    _, res, _, mine = deck(root)
+    assert len(mine) == 1 and not pictures_of(mine[0]) and numbers(mine[0]) == [1, 2]
     assert [w for w in res["warnings"] if "写し" in w["kind"]]
 
 

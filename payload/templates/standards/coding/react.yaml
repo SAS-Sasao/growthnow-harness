@@ -50,6 +50,7 @@ rules:
     see: 呼ぶ場所と依存の書き漏れ
     basis: React の公式の決まり（Rules of React）
     check: {tool: Biome, codes: [correctness/useHookAtTopLevel, correctness/useExhaustiveDependencies]}
+    human: 自作のフックに渡す依存の一覧に、書き漏れが無いか
     lang: tsx
     file: "{internal}/src/screens/PricePane.tsx"
     prelude: 'import { useEffect } from "react";'

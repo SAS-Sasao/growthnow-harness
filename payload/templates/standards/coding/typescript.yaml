@@ -116,6 +116,7 @@ rules:
     see: export default の利用
     basis: Google の TypeScript の規約（公開の節）
     check: {tool: Biome, codes: [style/noDefaultExport]}
+    human: ほかのファイルの既定の公開を、そのまま出し直していないか
     lang: tsx
     good: |
       export function OrderStatusMark() {

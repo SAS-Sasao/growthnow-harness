@@ -244,7 +244,8 @@ def _secrets(root, files, out: Scan) -> None:
 
 # ---------------------------------------------------------------- 外しの印
 NOQA = re.compile(r"#\s*noqa(?P<codes>\s*:\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?(?P<why>.*)", re.I)
-WHOLE = re.compile(r"#\s*(?:ruff|flake8)\s*:\s*noqa|biome-ignore-(?:all|start)", re.I)
+WHOLE = re.compile(r"#\s*(?:ruff|flake8)\s*:\s*noqa|#\s*(?:fmt:\s*off|yapf:\s*disable)|biome-ignore-(?:all|start)", re.I)
+SKIP = re.compile(r"#\s*fmt:\s*skip(?P<why>.*)", re.I)
 BIOME = re.compile(r"(?://|/\*)\s*biome-ignore\s+(?P<kind>\w+)(?P<code>(?:/\w+)*)\s*(?:\([^)]*\))?\s*:?(?P<why>.*)")
 OURS = re.compile(r"(?:#|//|/\*)\s*coding-ignore\s*(?P<code>(?:CS|PJ)-\d+)?\s*:?(?P<why>.*)")
 
@@ -266,6 +267,7 @@ def _comments(f: str, text: str) -> list[tuple[int, str]]:
 def _marks(s: C.Standard, root: pathlib.Path, kinds: dict[str, str]) -> tuple[list[Finding], collections.Counter, set[tuple[str, int, str]]]:
     """(止める外しの印, 番号と理由のある外しの数, 文字の照合で外す所)。この規約に無い番号の印は見ない。"""
     bad, count, skip = [], collections.Counter(), set()
+    shape = [r.id for r in s.rules if any("format" in c for c in r.checks.values())]
     for f, kind in kinds.items():
         if not f.lower().endswith((*PY, *WEB, *CSS)):
             continue
@@ -274,6 +276,11 @@ def _marks(s: C.Standard, root: pathlib.Path, kinds: dict[str, str]) -> tuple[li
             no = lambda text: bad.append(Finding(MARK, MARK, f, n, text))      # noqa: B023, E731  その場で使い切る
             if WHOLE.search(x):
                 no("ファイルの全部か範囲を外す印は使わない。外す行に、番号と理由を書く")
+            elif f.lower().endswith(PY) and (m := SKIP.search(x)):
+                if why(m).strip("#"):
+                    count.update(shape)
+                else:
+                    no("整形を止める理由が無い。「# fmt: skip # 理由」と書く")
             elif f.lower().endswith(PY) and (m := NOQA.search(x)):
                 codes = re.findall(r"[A-Z]+\d+", (m["codes"] or "").upper())
                 mine = [r.id for c in codes if (r := s.rule_of("Ruff", c, kind in TESTS))]
@@ -289,8 +296,8 @@ def _marks(s: C.Standard, root: pathlib.Path, kinds: dict[str, str]) -> tuple[li
                     no("外す番号が無い。「// biome-ignore lint/分類/番号: 理由」と書く")
                 elif not why(m):
                     no("外す理由が無い。印の後に「: 理由」を書く")
-                elif r:
-                    count[r.id] += 1
+                else:
+                    count.update([r.id] if r else shape if m["kind"] == "format" else [])
             elif m := OURS.search(x):
                 if not m["code"] or not why(m):
                     no("外す番号か理由が無い。「coding-ignore CS-番号: 理由」と書く")

@@ -13,6 +13,7 @@ import math
 import pathlib
 import unicodedata
 
+import coding_check
 import doc_style as ST
 import people
 import render_forms
@@ -201,10 +202,11 @@ def figure(s, root: pathlib.Path) -> bytes | None:
     doc = fitz.open()
     page = doc.new_page(width=1240 if web and server else 592, height=520)
     font = fitz.Font("japan")
+    page.insert_font(fontname="jp", fontbuffer=font.buffer)      # 組み込みの名前（japan）で書くと、英字の幅が全角になる
 
     def text(x, y, t, size=17, bold=False, middle=True, color=ink):
         x = x + shift - (font.text_length(t, size) / 2 if middle else 0)
-        page.insert_text((x, y), t, fontsize=size, fontname="japan", color=color, fill=color, render_mode=2 if bold else 0, border_width=.035 if bold else 0)
+        page.insert_text((x, y), t, fontsize=size, fontname="jp", color=color, fill=color, render_mode=2 if bold else 0, border_width=.035 if bold else 0)
 
     def box(x, y, w, h, title, *more):
         page.draw_rect(fitz.Rect(x + shift, y, x + w + shift, y + h), color=line, fill=fill, width=1)
@@ -242,8 +244,10 @@ def figure(s, root: pathlib.Path) -> bytes | None:
         cross(296, 122)
     if server:
         frame(664, "サーバ")
-        for y, title, more in ((64, "外部との接続", "API の入口・データベース・ファイル"), (194, "処理の流れ", "1 つの操作の始めから終わりまで"), (324, "業務の決まり", "単価の選び方・期限の判定・状態")):
-            box(700, y, 360, 92, title, more)
+        order = coding_check.order(root) or []
+        names = order if len(order) == 3 else []      # 設計の層の名前。3 つの層と読めるときだけ添える
+        for n, (y, title, more) in enumerate(((64, "外部との接続", "API の入口・データベース・ファイル"), (194, "処理の流れ", "1 つの操作の始めから終わりまで"), (324, "業務の決まり", "単価の選び方・期限の判定・状態"))):
+            box(700, y, 360, 92, title + (f"（{names[n]}）" if names else ""), more)
         arrow([(880, 156), (880, 192)])
         arrow([(880, 286), (880, 322)])
         arrow([(1060, 370), (1130, 370), (1130, 110), (1063, 110)], red, "[6 5] 0")

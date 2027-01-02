@@ -205,6 +205,11 @@ def _order(mods: list[dict]) -> list[str] | None:
     return out
 
 
+def order(root: pathlib.Path) -> list[str] | None:
+    """設計のモジュール構成にある層の名前を、外から中への順に返す。"""
+    return _order(_modules(root))
+
+
 def _bases(files: list[str], layers: set[str]) -> list[tuple[str, str]]:
     """層のフォルダを持つ所。(読み込みの起点のフォルダ, その下のパッケージ)。"""
     out = set()
@@ -225,25 +230,25 @@ def _layers(s, root, files, out: Scan) -> None:
         why = f"設計のモジュール構成（{S.MODULES}）が無い" if not mods else "設計の層の名前のフォルダが無い"
         out.notes.append(f"層の向き（CS-101・CS-102）は見ていない。{why}")
         return
-    order = _order(mods)
-    if order is None:
+    rank = _order(mods)
+    if rank is None:
         out.notes.append(f"{S.MODULES} の依存の向きが、層の間で輪になっている。層の向き（CS-101）は見ていない。設計を直す")
     outside = C.pack(s, "Python").get("outside", [])
     for top, pkg in bases:
         home = f"{top}/{pkg}" if top else pkg
         mine = [f for f in files if f.startswith(home + "/")]
         here = {f[len(home) + 1:].split("/")[0].removesuffix(".py") for f in mine}
-        have = [x for x in order or [] if x in here]
+        have = [x for x in rank or [] if x in here]
         where = {m["id"]: f"{pkg}.{m['layer']}.{m['name']}" for m in mods if any(f.startswith((f"{home}/{m['layer']}/{m['name']}/", f"{home}/{m['layer']}/{m['name']}.py")) for f in mine)}
         out.notes += [f"設計のモジュール {len(mods)} 件のうち {len(mods) - len(where)} 件は、{home}/ に同じ名前の場所が無い（CS-102 は見ていない）"] if len(where) < len(mods) else []
         rows: list[tuple[str, str, list[str]]] = []                     # (見る物, 種類, 設定の行)
         if len(have) > 1:
             rows.append(("layers", "layers", ["layers =", *(f"    {pkg}.{x}" for x in have)]))
-        inner = [x for x in (order[1:] if order else []) if x in here]  # いちばん外の層だけが、外の部品を読み込んでよい
+        inner = [x for x in (rank[1:] if rank else []) if x in here]  # いちばん外の層だけが、外の部品を読み込んでよい
         if inner and (used := _used(root, [f for f in mine if f[len(home) + 1:].split("/")[0] in inner], outside)):
             rows.append(("outside", "forbidden", ["source_modules =", *(f"    {pkg}.{x}" for x in inner), "forbidden_modules =", *(f"    {x}" for x in used), "allow_indirect_imports = True"]))
         for m in mods:
-            if order and m["layer"] == order[0] or m["id"] not in where:
+            if rank and m["layer"] == rank[0] or m["id"] not in where:
                 continue                                                # いちばん外の層は、業務ごとに分かれていない
             deny = [where[x["id"]] for x in mods if x["id"] in where and x["layer"] == m["layer"] and x["id"] != m["id"] and x["id"] not in (m.get("depends_on") or [])]
             if deny:
@@ -276,16 +281,16 @@ def _lint_imports(s, root, top, pkg, files, rows, out: Scan) -> None:
                 d = d.parent
         text = ["[importlinter]", f"root_package = {pkg}", "include_external_packages = True"]
         for n, (what, kind, lines) in enumerate(rows):
-            text += ["", f"[importlinter:contract:c{n}]", f"name = {what}-{n}", f"type = {kind}", *lines]
+            text += ["", f"[importlinter:contract:c{n}]", f"name = {what}/{n}", f"type = {kind}", *lines]
         (work / "il.ini").write_text("\n".join(text) + "\n", encoding="utf-8")
         p = tool(s, "import-linter", "--config", "il.ini", "--no-cache", cwd=work, env={"PYTHONPATH": "src", "COLUMNS": "400", "NO_COLOR": "1", "PYTHONDONTWRITEBYTECODE": "1"})
-        broken = set(re.findall(r"^(\w+-\d+)\b.*\bBROKEN\b", p.stdout, re.M))
+        broken = set(re.findall(r"^(\w+/\d+)\b.*\bBROKEN\b", p.stdout, re.M))
         if p.returncode and not broken or "Contracts:" not in p.stdout:
             raise NoTool(f"import-linter の結果が読めない: {' '.join((p.stdout + p.stderr).split())[-300:]}")
         part = p.stdout.split("Broken contracts", 1)[-1] if broken else ""
         now, told = None, set()
         for line in part.splitlines():
-            if m := re.fullmatch(r"(\w+)-(\d+)\s*", line):
+            if m := re.fullmatch(r"(\w+)/(\d+)\s*", line):
                 now = m
             elif now and (m := re.search(r"([\w.]+) -> ([\w.]+) \(l\.(\d+)", line)):
                 rel = _file(base, m[1])

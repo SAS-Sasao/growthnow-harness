@@ -265,3 +265,115 @@ def test_数える段の無い記録は_設計書の検査でも止まる(tmp_pa
     rep = SC.Report()
     SC.check_operation_docs(SC.Repo(root, rep), rep)
     assert "数える段が無い" in str(vars(rep))
+
+
+# ---------------------------------------------------------------- コミットしていない直し: 何を数えるかと、直し方の文
+# 未追加のファイル 1 つだけを置いた時に、合格に数えるか。根の直下と文書の置き場の、人が読む文書・画像・事務の書類・編集の残りは、テストの結果に関わらない
+ASIDE = ["memo.md", "メモ.txt", "画面の控え.png", "docs/打合せ/メモ.md", "docs/見積 案.xlsx", "deliverables/報告.pdf", ".app.py.swp", "app.py.bak", "build.log"]
+COUNTED = ["new.py", "新しい処理.py", "conftest.py", "data.csv", "setting.yaml", "Makefile", "知らない種類.dat", "requirements-dev.txt", "constraints.txt", "CMakeLists.txt",
+           "tests/data/期待.png", "src/web/logo.svg", "specs/unit/覚え.md", "backend/templates/mail.txt", "docs/new.yaml", ".env.local"]
+
+
+def _project(tmp: pathlib.Path, sub: str) -> pathlib.Path:
+    """コミット済みの単体テストの案件。sub があれば、リポジトリの中のフォルダに置く。"""
+    root = TA._unit_stage(tmp / "repo" / sub, junit=False)
+    (root / "app.py").write_text("x = 1\n", encoding="utf-8")
+    top = tmp / "repo" if sub else root
+    for args in (["init", "-q"], ["add", "-A"], ["-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "x"]):
+        subprocess.run(["git", "-C", str(top), *args], check=True)
+    return root
+
+
+def _put(root: pathlib.Path, rel: str, text: str = "x = 2\n") -> None:
+    (root / rel).parent.mkdir(parents=True, exist_ok=True)
+    (root / rel).write_text(text, encoding="utf-8")
+
+
+def _xml_marks(root: pathlib.Path) -> list[tuple[str, str]]:
+    """案件の tests/conftest.py が、結果の XML に書く印。"""
+    import importlib.util
+    from types import SimpleNamespace
+    from _pytest.junitxml import xml_key
+    spec = importlib.util.spec_from_file_location("pj_conftest", pathlib.Path(__file__).resolve().parents[1] / "conftest.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    got: list[tuple[str, str]] = []
+    mod._xml_commit(SimpleNamespace(stash={xml_key: SimpleNamespace(add_global_property=lambda k, v: got.append((k, v)))}, rootpath=root))
+    return got
+
+
+@pytest.mark.parametrize("sub", ["", "pj"], ids=["根", "中のフォルダ"])
+def test_テストに関わらない未追加のファイルだけでは_単体テストの合格を数える(tmp_path, sub):
+    root = _project(tmp_path, sub)
+    wrong = []
+    for rel, counted in [(r, False) for r in ASIDE] + [(r, True) for r in COUNTED]:
+        _put(root, rel)
+        TA._junit(root)
+        got = {g["result"] for g in EB.unit_results(root, root / "out/evidence/unit/junit.xml")["got"].values()}
+        marked = any(k == "dirty" for k, _ in _xml_marks(root))
+        if got != ({"未実施"} if counted else {"OK"}) or marked != counted:
+            wrong.append((rel, got, marked))
+        (root / rel).unlink()
+    assert wrong == []
+
+
+def test_コミット済みのファイルの直しは_文書でも数えない側に回さない(tmp_path):
+    root = _project(tmp_path, "")
+    _put(root, "README.md", "a\n")
+    for args in (["add", "-A"], ["-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "y"]):
+        subprocess.run(["git", "-C", str(root), *args], check=True)
+    _put(root, "README.md", "b\n")
+    TA._junit(root)
+    assert {g["result"] for g in EB.unit_results(root, root / "out/evidence/unit/junit.xml")["got"].values()} == {"未実施"}
+
+
+HOW = "コミットしてから unit-head と pytest を回し直"
+
+
+def test_コミット前で数えなかった時は_集計と検査とフェーズ完了の文に_ファイルの名前と直し方が出る(tmp_path):
+    root = _project(tmp_path, "")
+    _put(root, "新しい処理.py")
+    TA._junit(root)
+    warns = EB.unit_results(root, root / "out/evidence/unit/junit.xml")["warns"]
+    assert any("新しい処理.py" in m and HOW in m for m in warns), warns
+    said = SR.collect(root)
+    assert "新しい処理.py" in said and HOW in said, said
+    errors = TG._stage_errors(root)
+    assert any("合格していないテスト" in e and "新しい処理.py" in e and HOW in e for e in errors), errors
+    assert not any("unpassed" in e for e in errors), errors   # 回し直せば数えられる物を、理由を書いて抜ける方へ導かない
+    r, why = _row(root, "実装", ["要件定義", "実装"])
+    assert r == PC.UNMET and "新しい処理.py" in why and HOW in why, why
+
+
+def test_コミット前の_XML_の印だけでも_名前が出る(tmp_path):
+    root = _project(tmp_path, "")
+    TA._junit(root)
+    _put(root, "後から足した.py")
+    marks = _xml_marks(root)
+    f = root / "out/evidence/unit/junit.xml"
+    extra = "".join(f'<property name="{k}" value="{v}"/>' for k, v in marks if k.startswith("dirty"))
+    f.write_text(f.read_text(encoding="utf-8").replace("<properties>", "<properties>" + extra), encoding="utf-8")
+    warns = EB.unit_results(root, f)["warns"]
+    assert any("後から足した.py" in m for m in warns), warns
+
+
+def test_たくさんある時は_先頭の数件と残りの件数を出す(tmp_path):
+    root = _project(tmp_path, "")
+    for i in range(12):
+        _put(root, f"new_{i:02d}.py")
+    TA._junit(root)
+    warns = EB.unit_results(root, root / "out/evidence/unit/junit.xml")["warns"]
+    assert any("new_00.py" in m and "ほか 7 件" in m and "new_11.py" not in m for m in warns), warns
+
+
+def test_コミットしてから回し直せば_直し方の文は消えて合格する(tmp_path):
+    root = _project(tmp_path, "")
+    _put(root, "新しい処理.py")
+    TA._junit(root)
+    SR.collect(root)
+    for args in (["add", "新しい処理.py"], ["-c", "user.name=x", "-c", "user.email=x@example.com", "commit", "-q", "-m", "y"]):
+        subprocess.run(["git", "-C", str(root), *args], check=True)
+    TA._junit(root, stamp="2028-02-15T10:06:00+09:00")
+    said = SR.collect(root)
+    assert HOW not in said and not any(HOW in e for e in TG._stage_errors(root)), (said, TG._stage_errors(root))
+    assert _row(root, "実装", ["要件定義", "実装"])[0] == PC.MET

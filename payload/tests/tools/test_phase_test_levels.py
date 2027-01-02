@@ -122,3 +122,36 @@ def test_段の名前が決まらない時は_その段の名前をそのまま�
     assert r == PC.UNKNOWN and "`test_level: [移行リハーサル]`" in why, why
     got = judge([*rows[:-1], {"name": rows[-1], "test_level": ["移行リハーサル"]}], have)
     assert got["受入テスト"][0] == PC.MET and "移行リハーサル" in got["移行のリハーサル"][1]
+
+
+# ---------------------------------------------------------------- 当たらない段は、フェーズの完了まで待たずに、計画の検査で知らせる
+def _lone_warned(root, phases, levels=STAGES) -> set[str]:
+    """計画の検査（check_plan）が「どのフェーズにも当たらない」と知らせた段。"""
+    rows = [{"id": f"PH-{i}", **(p if isinstance(p, dict) else {"name": p})} for i, p in enumerate(phases)]
+    docs = [(SR.PLAN, {"levels": [{"name": n} for n in levels]})] + ([(PC.PLAN, {"master_schedule": {"phases": rows}})] if phases else [])
+    for rel in (SR.PLAN, PC.PLAN):
+        (root / rel).unlink(missing_ok=True)
+    for rel, d in docs:
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(yaml.safe_dump(d, allow_unicode=True), encoding="utf-8")
+    got = SR.check_plan(root)
+    assert {lv for lv, *_ in got} <= {"warn"}, got   # 知らせるだけ。計画の途中の案件を止めない
+    return {where.split()[-1] for _, _, where, msg in got if "どのフェーズにも当たらない" in msg and "test_level" in msg}
+
+
+@pytest.mark.parametrize("names", [n for n, lone in NAMES.items() if lone is not None], ids="・".join)
+@pytest.mark.parametrize("impl", ["実装", "構築"])
+def test_どのフェーズにも当たらない段は_計画の検査が段の名前で知らせる(tmp_path, names, impl):
+    want = set(NAMES[names]) | ({"単体テスト"} if impl == "構築" else set())
+    for tail in TAILS:
+        assert _lone_warned(tmp_path, ["準備", "要件定義", impl, *names, *tail]) == want, (names, impl, tail)
+
+
+def test_実装もテストも名前の当たらない大日程では_全部の段を計画の時から知らせる(tmp_path):
+    assert _lone_warned(tmp_path, ["要件定義", "設計", "構築", "IT", "ST", "UAT", "本番稼働", "保守"]) == set(STAGES)
+
+
+def test_test_level_を書くか_大日程がまだ無ければ_当たらない段は知らせない(tmp_path):
+    rows = ["要件定義", {"name": "構築", "test_level": "単体テスト"}, {"name": "IT", "test_level": IT}, {"name": "ST", "test_level": "総合テスト"}, {"name": "UAT", "test_level": "受入テスト"}]
+    assert _lone_warned(tmp_path, rows) == set()
+    assert _lone_warned(tmp_path, []) == set()

@@ -229,6 +229,12 @@ heads:
   - {name: "sh 点検の道具への指示だけ", path: a.sh, text: "# shellcheck disable=SC2086\nx=1\n", want: null}
   - {name: "sh #! の後", path: a.sh, text: "#!/usr/bin/env x\n# 受注の登録\nx=1\n", want: "受注の登録"}
   - {name: "py 使用許諾を扱う業務の説明", path: a.py, text: "\"\"\"使用許諾の一覧を返す。\"\"\"\nx = 1\n", want: "使用許諾の一覧を返す。"}
+  - {name: "py 規約の外しの印は説明でない", path: a.py, text: "# coding-ignore CS-304: 幅\nx = 1\n", want: null}
+  - {name: "py 規約の外しの印の次の行の説明", path: a.py, text: "# coding-ignore CS-304: 幅\n# 受注の登録\nx = 1\n", want: "受注の登録"}
+  - {name: "ts 規約の外しの印は説明でない", path: a.ts, text: "// coding-ignore CS-304: 幅\nconst x = 1;\n", want: null}
+  - {name: "css 規約の外しの印は説明でない", path: a.css, text: "/* coding-ignore CS-304: 幅 */\na { color: red; }\n", want: null}
+  - {name: "sql 規約の外しの印は説明でない", path: a.sql, text: "-- coding-ignore CS-304: 幅\nSELECT 1;\n", want: null}
+  - {name: "sh 規約の外しの印は説明でない", path: a.sh, text: "# coding-ignore CS-304: 幅\nx=1\n", want: null}
   - {name: "ts 型の読み込みの指示は説明でない", path: a.ts, text: "/// <reference types=\"vite/client\" />\n// 受注の登録\nconst x = 1;\n", want: "受注の登録"}
   - {name: "ts 斜線 3 本の説明", path: a.ts, text: "/// 受注の登録\nconst x = 1;\n", want: "受注の登録"}
   - {name: "ts Type で始まる説明", path: a.ts, text: "// Type definitions for orders\nconst x = 1;\n", want: "Type definitions for orders"}

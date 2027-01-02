@@ -10,6 +10,7 @@ import re
 import signal
 import subprocess
 import sys
+import types
 import time
 
 import pytest
@@ -585,6 +586,17 @@ def test_SE_UT_74_接続の値のファイルは_案件の中に作らず_落ち
     (root / "script/gn/api/db_reset").write_text("#!/bin/sh\nexit 3\n", encoding="utf-8")
     p = sh(root, "reset", "--values", str(out))
     assert p.returncode != 0 and not out.exists(), p
+
+
+@pytest.mark.parametrize("stop", [SystemExit(143), KeyboardInterrupt(), OSError("x")], ids=["終了の合図", "Ctrl-C", "誤り"])
+def test_戻す途中で止められても_接続の値のファイルを残さない(tmp_path, stop):
+    def reset():
+        raise stop
+
+    out = tmp_path / "values.json"
+    with pytest.raises(type(stop)):
+        tool()._hand_over(types.SimpleNamespace(root=tmp_path / "案件", reset=reset, values={}), out)
+    assert not out.exists()
 
 
 def test_仕様の行に試験がある():

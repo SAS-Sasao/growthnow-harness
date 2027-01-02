@@ -192,7 +192,7 @@ examples:    # 共通の決まりの、Python の例と自動の検査
     lang: python
     check: {tool: Ruff, codes: [F]}
     human: コメントにして残した古い処理が無いか
-    see: 使っていない名前
+    see: 使っていない名前。テストの下ごしらえ（fixture）は conftest.py に置き、テストのファイルに名前で読み込まない
     prelude: "from decimal import Decimal"
     good: |
       def choose(

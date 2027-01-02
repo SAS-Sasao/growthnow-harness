@@ -1,0 +1,142 @@
+"""manual_shots — 操作マニュアル（DOC-O03）の手順と、テストで撮った画面の写しをつなぐ（後でやること 399）。
+
+手順の shot に写しの番号（IT-01_P01_S02。エビデンスの画像の名前の頭と同じ）を書いた所だけに載せる。画面の番号だけから写しを選ばない。
+使う写しは、エビデンスの判定が OK の回の物だけ（判定は tools/evidence_book.py。仕様を直した後の記録・差し替えた画像は OK にならない）。
+撮る側の約束（screen・mark）は .claude/skills/build-loop/references/evidence.md。
+
+検査（tools/ops_docs.py の check から回る）:
+  OM9  画面の写しを指していない手順がある（警告）
+  OM10 指した写しを載せられない: 撮った記録が無い・合格していない・撮った後に画面の定義が変わった・画面の番号や印を照らせない（警告）
+  OM11 手順と写しが食い違う: 番号の形・テストの原本に無い番号・画面の番号の違い・写しに無い印の名前（誤り）
+"""
+from __future__ import annotations
+
+import collections
+import pathlib
+import re
+
+import evidence_book as EB
+import evidence_capture as EC
+import id_shapes
+import level_cover as LC
+import source_yaml as yaml
+
+MANUAL = "docs/03-operations/user-manual.yaml"
+REF = re.compile(rf"^({id_shapes.of(*(LC.PREFIX[lv] for lv in EB.IT_LEVELS))})_P(\d+)_([SE])(\d+)$")
+NO_MARK = "なし"
+
+
+def _s(v) -> str:
+    return "" if v is None else str(v).strip()
+
+
+def _steps(items: list) -> list[tuple[str, int, dict]]:
+    """(項目の ID, 手順の番号, 手順)。番号は表の番号と同じで、項目の中の並び。"""
+    return [(_s(i.get("id")), n, s if isinstance(s, dict) else {}) for i in items if isinstance(i, dict)
+            for n, s in enumerate(i.get("steps") or [], 1)]
+
+
+def _items(root: pathlib.Path) -> list:
+    p = root / MANUAL
+    d = yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
+    return [i for i in (d.get("items") if isinstance(d, dict) else None) or [] if isinstance(i, dict)]
+
+
+def _parse(ref: str) -> tuple[str, int, str, int] | None:
+    m = REF.match(ref)
+    return (m.group(1), int(m.group(2)), m.group(3), int(m.group(4))) if m else None
+
+
+def _label(item: str, n: int) -> str:
+    return f"{item} 手順 {n}"
+
+
+def resolve(root: pathlib.Path, items: list) -> tuple[dict, list[tuple[str, str, str, str]]]:
+    """手順ごとの載せる写し {(項目の ID, 手順の番号): {image, marks}} と、指摘。image はファイル、marks は印を付ける所 [x, y, 幅, 高さ]（写しの画素）。"""
+    root = pathlib.Path(root)
+    steps = _steps(items)
+    refs = [(i, n, s, _s(s.get("shot"))) for i, n, s in steps if _s(s.get("shot"))]
+    runs = EB.load_runs(root / EB.EVIDENCE)
+    pictures: dict = {}
+    found: list[tuple[str, str, str, str]] = []
+
+    def say(code: str, item: str, msg: str) -> None:
+        found.append(("error" if code == "OM11" else "warn", code, f"{MANUAL} {item}", msg))
+
+    if not refs and not runs:   # 写しも撮った記録も使わない案件には何も言わない
+        return pictures, found
+    if bare := [_label(i, n) for i, n, s in steps if not _s(s.get("shot"))]:
+        found.append(("warn", "OM9", MANUAL, f"画面の写しを指していない手順が {len(bare)} 件ある（{'・'.join(bare[:8])}{' ほか' if len(bare) > 8 else ''}）。"
+                                             "載せるなら、手順の shot に写しの番号（IT-01_P01_S02 の形）を書く"))
+    if not runs:
+        if refs:
+            found.append(("warn", "OM10", MANUAL, f"撮った記録（{EB.EVIDENCE}）がこの場所に無いので、画面の写しを載せられない（{len(refs)} 件）。画面の試験を回してから作る"))
+        return pictures, found
+    spec = EB.load_spec(root)
+    patterns = {(it, int(p[1:])): p for it, p in EB._pat_index(spec) if p[1:].isdigit()}
+    judged = EB.results(root, spec, runs)
+    used = collections.Counter(_parse(ref) for _, _, _, ref in refs)
+    for item, n, step, ref in refs:
+        who, key = _label(item, n), _parse(ref)
+        if key is None:
+            say("OM11", item, f"{who} の shot「{ref}」が写しの番号の形でない（IT-01_P01_S02。期待値を確かめた写しは IT-01_P01_E1）")
+            continue
+        it, pat, kind, no = key
+        if (it, pat) not in patterns:
+            say("OM11", item, f"{who} が指す写し {ref} のシナリオとパターンが、結合テストの原本に無い")
+            continue
+        got = judged[(it, patterns[(it, pat)])]
+        rec = got["steps" if kind == "S" else "expects"].get(no)
+        if got["dir"] is None or (rec is None and got["verdict"] == "OK"):
+            say("OM10", item, f"{who} が指す写し {ref} の撮った記録が無い")
+            continue
+        if got["verdict"] != "OK":
+            say("OM10", item, f"{who} が指す写し {ref} は、直近の回の判定が {got['verdict']} なので使わない（{got['note']}）")
+            continue
+        screen, want = _s(rec.get("screen")), _s(step.get("screen"))
+        if not screen:
+            say("OM10", item, f"{who} が指す写し {ref} に画面の番号が無い（撮る手順に screen を渡して撮り直す）")
+            continue
+        if not want:
+            say("OM10", item, f"{who} に画面の番号（screen）が無いので、写し {ref}（{screen}）を照らせない")
+            continue
+        if want != screen:
+            say("OM11", item, f"{who} の画面は {want} だが、指した写し {ref} は {screen} の写しである")
+            continue
+        if _s(rec.get("screen_sha")) != EC.screen_sha(root, screen):
+            say("OM10", item, f"{who} が指す写し {ref} は古い: 撮った後に画面の定義が変わった（{screen}）。画面の試験を回して撮り直す")
+            continue
+        guide = rec.get("guide") if isinstance(rec.get("guide"), dict) else {}
+        image = EB.evidence_file(got["dir"], {"image": guide.get("image") if guide else rec.get("image")}, "image")
+        if image is None:
+            say("OM10", item, f"{who} が指す写し {ref} の画像が無いか開けない")
+            continue
+        marks = {_s(m.get("mark")): m.get("box") for m in guide.get("marks") or [] if isinstance(m, dict)}
+        sel = _s(step.get("mark"))
+        if sel and sel != NO_MARK and sel not in marks:
+            say("OM11", item, f"{who} の mark「{sel}」が写し {ref} に無い（ある印: {'・'.join(marks) or '無し'}）")
+            continue
+        if sel:
+            boxes = [] if sel == NO_MARK else [marks[sel]]
+        elif marks and used[key] > 1:
+            boxes = []
+            say("OM10", item, f"{who} と同じ写し {ref} を指す手順がほかにもあるので、印を付けない。手順の mark に印の名前を書く（ある印: {'・'.join(marks)}）")
+        else:
+            boxes = list(marks.values())
+        pictures[(item, n)] = {"image": image, "marks": boxes}
+    return pictures, found
+
+
+def pictures(root: pathlib.Path, items: list) -> dict:
+    return resolve(root, items)[0]
+
+
+def check(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
+    items = _items(pathlib.Path(root))
+    return resolve(root, items)[1] if items else []
+
+
+def digest(root: pathlib.Path) -> str:
+    """いま載る写しの控え（画像の中身と印）。作った後に撮り直したら、文書を作り直す（render_slides.stale_reasons）。載る写しが無ければ空。"""
+    got = pictures(root, _items(pathlib.Path(root)))
+    return EC._digest([[*k, EC.sha256(v["image"]), v["marks"]] for k, v in sorted(got.items())]) if got else ""

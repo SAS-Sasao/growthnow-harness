@@ -19,6 +19,7 @@
   OM6 引継ぎを終えたのに、受け取りの記録と理解度の確認がそろっていない
   OM7 操作マニュアルの項目に、したいこと・行う人・操作・画面の動きが無い
   OM8 操作マニュアルのどこにも出てこない画面がある（警告。載せない画面は not_covered に理由を書く）
+  OM9〜OM11 操作マニュアルの手順と、テストで撮った画面の写しのつなぎ（tools/manual_shots.py）
 """
 from __future__ import annotations
 
@@ -209,7 +210,11 @@ def check(root: pathlib.Path, catalog: dict | None = None) -> list[tuple[str, st
     out += check_handover(hand, catalog, _load(root, RISKS))
     if (root / OPERATIONS).exists() or (root / PROCEDURES).exists():
         out += check_operations(_load(root, OPERATIONS), _load(root, PROCEDURES), tailor.uncreated(catalog or {}))
-    out += check_manual(_load(root, MANUAL), _load(root, SCREENS))
+    man = _load(root, MANUAL)
+    out += check_manual(man, _load(root, SCREENS))
+    if _rows(man.get("items")):
+        import manual_shots   # 撮った記録の読み方はエビデンスの道具と同じ（読み込みが重いので、使うときだけ）
+        out += manual_shots.check(root)
     return out
 
 

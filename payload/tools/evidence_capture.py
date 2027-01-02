@@ -16,6 +16,8 @@ E2E（pytest + Playwright）からの使い方:
   要求の ID を持たない処理（バッチ）は request_id=None で時刻の範囲だけで絞る
 - DB: 手順の前と後に、表ごとに SELECT（docker compose exec の psql。読むだけの取引）。個人の情報らしい列は書く前に伏せる
 - 取る物（どの手順でどの表を取るか）は結合テスト仕様の原本の evidence の欄から決める（evidence_book.capture_plan）
+- 操作マニュアルに載せる手順は screen（画面の番号）と mark（印を付ける所）を渡す。操作の前の写し（…_before.png）と、印の場所を記録に残す。
+  写しには印を描かない（描くのは文書を作る tools/render_slides.py）
 """
 from __future__ import annotations
 
@@ -79,6 +81,9 @@ SPEC_TAG_RE, COMMIT_RE = re.compile(r"^spec/v\d+(\.\d+)*$"), re.compile(r"^[0-9a
 REAL, MOCK = LC.REAL, LC.MOCK   # 外部結合の相手（回の頭の with）。値は原本の回した記録 ran の with と同じ物（level_cover が持つ）
 MODES = {"partner": REAL, "mock": MOCK}   # 環境変数 EXTERNAL_IF_MODE の値 → 相手
 SHOT = {"full_page": False, "animations": "disabled", "caret": "hide"}
+SCREEN_LIST = "docs/02-design/02-screens/screens.yaml"
+SCREEN_DETAIL = "specs/design/*/screens/{}.yaml"
+UNSEEN = ("meta", "note", "notes", "decided_by", "inquiry", "pending")   # 画面の定義のうち、画面に出ない欄（直しても写しは古くならない）
 
 
 def _run(args: list[str]) -> str:
@@ -130,6 +135,39 @@ def spec_pattern(root: pathlib.Path, it: str, pattern: str) -> tuple[dict, dict]
                     if isinstance(pt, dict) and str(pt.get("id")) == pattern:
                         return x, pt
     return None
+
+
+def _shown(v):
+    if isinstance(v, dict):
+        return {k: _shown(x) for k, x in v.items() if k not in UNSEEN}
+    return [_shown(x) for x in v] if isinstance(v, list) else v
+
+
+def screen_sha(root: pathlib.Path, screen: str) -> str:
+    """画面の定義（画面一覧の名前と、画面詳細の原本）の控え。撮った後に画面の定義が変われば合わなくなる。定義の無い番号は空。"""
+    if not re.fullmatch(ID.of("SC"), screen or ""):
+        return ""
+    p = root / SCREEN_LIST
+    y = yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
+    item = next((x for x in (y.get("items") if isinstance(y, dict) else None) or [] if isinstance(x, dict) and str(x.get("id")) == screen), None)
+    details = [_shown(yaml.safe_load(f.read_text(encoding="utf-8"))) for f in sorted(root.glob(SCREEN_DETAIL.format(screen)))]
+    if item is None and not details:
+        return ""
+    return _digest([str((item or {}).get("name") or ""), details])
+
+
+def _png_size(path: pathlib.Path) -> tuple[int, int]:
+    head = path.read_bytes()[:24]
+    return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+
+
+def _marks(mark) -> list[tuple[str, object]]:
+    """mark（locator 1 つ・一覧・{名前: locator}）→ [(名前, locator)]。名前の無い物は 1 からの番号。"""
+    if mark is None:
+        return []
+    if isinstance(mark, dict):
+        return [(str(k), v) for k, v in mark.items()]
+    return [(str(n), v) for n, v in enumerate(mark if isinstance(mark, (list, tuple)) else [mark], 1)]
 
 
 def external_ids(root: pathlib.Path) -> set[str]:
@@ -649,31 +687,60 @@ class Recorder:
         rec = {**rec, "run_sha": run_sha(self.meta), **({"spec_sha": self._spec[k]} if self._spec[k] else {})}
         put_json(self.dir / "results.jsonl", rec, append=True)
 
-    def _shot(self, page, name: str, mask: list | None = None) -> str | None:
+    def _shot(self, page, name: str, mask: list | None = None, **kw) -> str | None:
         """画面を撮る。mask は Playwright の locator の一覧（その所を塗って撮る。架空でないデータが映る所に使う）。"""
         if page is None:
             return None
-        page.screenshot(path=str(self.dir / name), **SHOT, **({"mask": list(mask)} if mask else {}))
+        page.screenshot(path=str(self.dir / name), **SHOT, **kw, **({"mask": list(mask)} if mask else {}))
         return name
+
+    def _screen(self, screen: str) -> dict:
+        """記録に足す画面の番号と定義の控え。画面一覧に無い番号は、書き間違いとして止める。"""
+        if not screen:
+            return {}
+        sha = screen_sha(self.root, screen)
+        if not sha:
+            raise ValueError(f"screen の {screen} が画面一覧（{SCREEN_LIST}）にも画面詳細にも無い")
+        return {"screen": screen, "screen_sha": sha}
+
+    def _guide(self, page, name: str, marks: list, mask: list | None) -> dict:
+        """操作の前の写しと、印を付ける所の場所（写しの画素。css の 1 px = 写しの 1 画素）。"""
+        marks[0][1].scroll_into_view_if_needed()
+        got = []
+        for label, locator in marks:
+            box = locator.bounding_box()
+            if not box:
+                raise ValueError(f"印を付ける所「{label}」が画面に見えない（操作の前の画面で見える所を指す）")
+            got.append({"mark": label, "box": [round(box[k]) for k in ("x", "y", "width", "height")]})
+        image = f"{name}_before.png"
+        self._shot(page, image, mask, scale="css")
+        w, h = _png_size(self.dir / image)
+        for m in got:
+            x, y, bw, bh = m["box"]
+            if x < -1 or y < -1 or x + bw > w + 1 or y + bh > h + 1:
+                raise ValueError(f"印を付ける所「{m['mark']}」が写し（{w}×{h}）の外にある（1 枚の写しに収まる所を指すか、手順を分ける）")
+        return {"image": image, "marks": got}
 
     def _seal(self, rec: dict) -> None:
         """記録の行に、指すファイル（画像・ログ・DB の記録）の sha256 を書く。撮った後の差し替えを check が見つける（レビューの指摘 8）。"""
-        sums = {str(rec[k]): sha256(self.dir / str(rec[k])) for k in ("image", "log", "db") if rec.get(k) and (self.dir / str(rec[k])).is_file()}
+        names = [str(rec[k]) for k in ("image", "log", "db") if rec.get(k)] + ([str(rec["guide"]["image"])] if rec.get("guide") else [])
+        sums = {f: sha256(self.dir / f) for f in names if (self.dir / f).is_file()}
         if sums:
             rec["sha256"] = sums
 
     def _free(self, name: str) -> str:
         """この回でまだ使っていないファイルの名前（拡張子なし）。同じ手順を撮り直しても、前の画像・ログ・DB を上書きしない。"""
         n, out = 1, name
-        while any((self.dir / f"{out}{x}").exists() for x in (".png", ".log", ".db.json")):
+        while any((self.dir / f"{out}{x}").exists() for x in (".png", ".log", ".db.json", "_before.png")):
             n += 1
             out = f"{name}_{n}回目"
         return out
 
     @contextlib.contextmanager
     def step(self, it: str, pattern: str, no: int, page=None, db: list[dict] | None = None, log: bool = True,
-             rid: str | None = "auto", scenario: str = "", mask: list | None = None) -> Iterator[str]:
-        """手順 no の前に DB を取り、手順（with の中）の後に画面・ログ・DB を取って記録に 1 行足す。yield は要求の ID。"""
+             rid: str | None = "auto", scenario: str = "", mask: list | None = None, screen: str = "", mark=None) -> Iterator[str]:
+        """手順 no の前に DB を取り、手順（with の中）の後に画面・ログ・DB を取って記録に 1 行足す。yield は要求の ID。
+        screen はマニュアルに載る写し（mark があれば操作の前、無ければ操作の後）の画面の番号。mark は操作の前の画面で印を付ける所。"""
         self._partner(it)
         name = request_id(it, pattern, no, "S")
         rid = name if rid == "auto" else rid
@@ -683,28 +750,35 @@ class Recorder:
                 raise ValueError(f"取る表の指定は table・where・newest で書く: {d!r}")
             if not IDENT_RE.match(str(d.get("table") or "")) or (d.get("where") and BAD_WHERE_RE.search(str(d["where"]))):
                 raise ValueError(f"取る表の指定が正しくない: {d!r}")
+        extra, marks, fixed = self._screen(screen), _marks(mark), None
+        if marks:
+            if page is None or not screen:
+                raise ValueError("mark を渡すときは page と screen（画面の番号）も渡す")
+            fixed = self._free(name)
+            extra["guide"] = self._guide(page, fixed, marks, mask)
         self._append({"kind": "begin", "it": it, "pattern": pattern, "no": no, "at": _now()})   # 終わりの行が無ければ、途中で落ちたと分かる
         before = {i: self.select(str(d["table"]), str(d.get("where") or ""), d.get("newest")) for i, d in enumerate(db)}
         start = self.clock()
-        mark: dict = {}
+        stop: dict = {}
         try:
             yield rid or ""
         except BaseException as e:   # 手順で止まっても記録の行は残す（指摘 2）。例外はどれも投げ直す
-            mark = stop_mark(e)
+            stop = stop_mark(e)
             raise
         finally:
-            self._after(it, pattern, no, self._free(name), rid, start, page, db, log, before, scenario, mark, mask)
+            self._after(it, pattern, no, fixed or self._free(name), rid, start, page, db, log, before, scenario, stop, mask, extra)
 
     def _after(self, it: str, pattern: str, no: int, name: str, rid: str | None, start: str, page, db: list[dict], log: bool,
-               before: dict, scenario: str, mark: dict, mask: list | None = None) -> None:
+               before: dict, scenario: str, stop: dict, mask: list | None = None, extra: dict | None = None) -> None:
         """手順の後に取る物。止まった手順（error あり）では、取るのに失敗しても元の例外を隠さず、失敗を記録に書く。
         中断（aborted）と飛ばし（skipped）では画面・ログ・DB を取りにいかない（Ctrl-C の後に待たせない）。印だけ残す。"""
         end = self.clock()
-        rec: dict = {"kind": "step", "it": it, "pattern": pattern, "no": no, "at": end, **mark}
+        rec: dict = {"kind": "step", "it": it, "pattern": pattern, "no": no, "at": end, **stop, **(extra or {})}
         if scenario:
             rec["scenario"] = scenario
-        error = mark.get("error", "")
-        if mark and not error:
+        error = stop.get("error", "")
+        if stop and not error:
+            self._seal(rec)
             self._append(rec)
             return
         try:
@@ -748,14 +822,14 @@ class Recorder:
             put_json(self.dir / f"{name}.db.json", {"tables": tables, "masked": sorted(masked)})
             rec["db"] = f"{name}.db.json"
 
-    def expect(self, it: str, pattern: str, no: int, actual: str, result: str, page=None, mask: list | None = None) -> None:
-        """期待値 no の確かめ（actual と OK・NG）。page を渡すと確かめた画面も残す。"""
+    def expect(self, it: str, pattern: str, no: int, actual: str, result: str, page=None, mask: list | None = None, screen: str = "") -> None:
+        """期待値 no の確かめ（actual と OK・NG）。page を渡すと確かめた画面も残す。screen はその画面の番号（操作マニュアルに載せる写し）。"""
         if result not in ("OK", "NG"):
             raise ValueError("result は OK か NG")
         if no_actual(actual):
             raise ValueError("actual（実際の値）が空。画面・API・DB で見た値を入れる（何を見て OK としたか分からない記録は成績書で OK にならない）")
         self._partner(it)
-        rec = {"kind": "expect", "it": it, "pattern": pattern, "no": no, "actual": actual, "result": result, "at": self.clock()}
+        rec = {"kind": "expect", "it": it, "pattern": pattern, "no": no, "actual": actual, "result": result, "at": self.clock(), **self._screen(screen)}
         img = self._shot(page, f"{self._free(request_id(it, pattern, no, 'E'))}.png", mask)
         if img:
             rec["image"] = img

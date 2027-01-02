@@ -313,7 +313,7 @@ def classify_outside(root: pathlib.Path, t: dict, tg: dict, marks: list[str]) ->
     （「期待の値と違う」だけでは、呼ぶ道筋の打ち間違いと見分けられない）。"""
     kind, reason = classify_failure(root, t["exc"], t["when"], tg)
     mro = set(t["exc"]["mro"])
-    if t["exc"].get("marked") and t["when"] == "call" and not mro & {"NameError", "SyntaxError", "ImportError", "StepDefinitionNotFoundError", "FixtureLookupError"}:
+    if t["exc"].get("marked") and t["when"] == "call" and not mro & {"NameError", "SyntaxError", "ImportError", "StepDefinitionNotFoundError", "FixtureLookupError", "StackError"}:      # StackError は環境か入口の誤り。文に部品の記録が付くので、印が混ざる
         return MISSING, f"未実装の印が返った: {t['exc']['msg'].splitlines()[0][:200] if t['exc']['msg'] else ''}"
     if kind == MISSING and "AssertionError" in mro:
         return UNSURE, f"{reason}。未実装の印（{'・'.join(marks)}）が文に無い（呼ぶ道筋の打ち間違いかもしれない。assert の文に、応答の本文を入れる）"

@@ -10,6 +10,8 @@ collect は `docs/00-project/usage/{開始の日時}-{セッションのハッ�
 
 - リード（メインの会話）は「呼び出し」が無いので、1 時間 × 作業の分け方 × モデル ごとに 1 行にする
 - 対話の記録を取り込むときは、そのセッションの行を丸ごと作り直す（同じ呼び出しは 2 度足さない）
+- 対話の記録からは、会話の読み直し・始まりの前置きの量・知らせで起きた回数・保持時間（5 分と 1 時間）の比べの数も足す
+  （行に v = 2 が付く）。どれも量と回数だけで、時刻の間隔・記録の種類の印から数える。文は読まない
 - stream-json は応答ごとの出力トークンが途中の値しか無い。最後の result の合計との差を、書いた量（文字数）の
   割合で割り当て、行に est を付ける。同じセッションの対話の記録があれば、対話の記録を使う
 """
@@ -35,6 +37,9 @@ PAGE = "templates/usage/page.html"
 SUMMARIES = "templates/usage/agents.yaml"
 KEYS = ("in", "out", "read", "w5", "w1")
 BIG_CONTEXT = 200_000
+REREAD_MIN = 10_000                  # これより小さい会話の読み直しは数えない（始めの共通の部分の出入りで揺れる）
+TTL_SHORT, TTL_LONG = 300, 3600      # キャッシュの保持時間（秒）
+NOTICE_KINDS = {"task-notification": "task", "coordinator": "lead", "peer": "peer"}   # 記録の origin.kind → 知らせの種類
 BUILTIN_AGENTS = {"general-purpose", "Explore", "Plan", "claude"}
 OTHER_AGENT = "その他の担当"
 NOT_TEAM_SKILLS = {"pj", "status", "usage-report"}  # 入口・表示・集計の Skill は回の区切りにしない
@@ -146,8 +151,8 @@ def viewpoint_of(label: str, names: list[str]) -> str:
 
 
 # ---------------------------------------------------------------- 記録を読む
-def read_jsonl(path: Path) -> list[dict]:
-    rows = []
+def iter_jsonl(path: Path):
+    """1 行ずつ読む。会話の記録は数 GB になるので、行をためずに、要る数と印だけを残して捨てる。"""
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             try:
@@ -155,8 +160,12 @@ def read_jsonl(path: Path) -> list[dict]:
             except json.JSONDecodeError:
                 continue  # 書きかけの最後の行
             if isinstance(row, dict):
-                rows.append(row)
-    return rows
+                yield row
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    """全部を読み込む。この道具が書いた数の記録（小さい）にだけ使う。"""
+    return list(iter_jsonl(path))
 
 
 def stamp(s: str | None) -> float:
@@ -180,33 +189,45 @@ def tokens(u: dict) -> dict:
             "read": u.get("cache_read_input_tokens") or 0, "w5": w5, "w1": w1}
 
 
-def responses(rows: list[dict]) -> list[dict]:
-    """応答を message id で 1 件にまとめる（出力は最後の値 = 最大）。"""
-    out: dict[str, dict] = {}
-    for j in rows:
-        if j.get("type") != "assistant":
+def _add_response(out: dict, j: dict, chars: bool = True) -> str | None:
+    """応答の記録 1 行を、message id の 1 件にまとめる（出力は最後の値 = 最大）。数えた応答の id を返す。
+    chars は、ブロックごとの文字の数（stream-json の出力の割り当てにだけ使う）。"""
+    m = j.get("message") or {}
+    if m.get("model") == "<synthetic>" or "usage" not in m or not m.get("id"):
+        return None
+    t = tokens(m["usage"])
+    when = stamp(j.get("timestamp"))
+    r = out.get(m["id"])
+    if r is None:
+        r = out[m["id"]] = {"id": m["id"], "ts": when, "end": when, "model": sys.intern(model_name(m.get("model", ""))),
+                            "tok": t, "tools": {}, "chars": {}, "compact": False}
+    if t["out"] >= r["tok"]["out"]:
+        r["tok"] = t
+    r["stop"] = m.get("stop_reason") or r.get("stop")
+    r["end"] = max(r["end"], when)
+    for n, c in enumerate(m.get("content") or []):
+        if not isinstance(c, dict):
             continue
-        m = j.get("message") or {}
-        if m.get("model") == "<synthetic>" or "usage" not in m or not m.get("id"):
-            continue
-        t = tokens(m["usage"])
-        r = out.get(m["id"])
-        if r is None:
-            r = out[m["id"]] = {"id": m["id"], "ts": stamp(j.get("timestamp")), "end": stamp(j.get("timestamp")),
-                                "model": model_name(m.get("model", "")), "tok": t, "tools": {}, "chars": {},
-                                "compact": False}
-        if t["out"] >= r["tok"]["out"]:
-            r["tok"] = t
-        r["end"] = max(r["end"], stamp(j.get("timestamp")))
-        for n, c in enumerate(m.get("content") or []):
-            if not isinstance(c, dict):
-                continue
+        if chars:
             body = c.get("text") or c.get("thinking") or (json.dumps(c.get("input"), ensure_ascii=False) if c.get("input") else "")
             r["chars"][c.get("id") or f"{c.get('type')}{n}{len(body)}"] = len(body)
-            if c.get("type") == "tool_use":
-                cmd = (c.get("input") or {}).get("command", "") if c.get("name") == "Bash" else ""
-                r["tools"][c.get("id")] = (c.get("name", ""), _bash_kind(cmd))
+        if c.get("type") == "tool_use":
+            cmd = (c.get("input") or {}).get("command", "") if c.get("name") == "Bash" else ""
+            r["tools"][c.get("id")] = (sys.intern(str(c.get("name", ""))), _bash_kind(cmd))
+    return m["id"]
+
+
+def _sorted(out: dict) -> list[dict]:
     return sorted(out.values(), key=lambda r: r["ts"])
+
+
+def responses(rows) -> list[dict]:
+    """応答を message id で 1 件にまとめる。"""
+    out: dict[str, dict] = {}
+    for j in rows:
+        if j.get("type") == "assistant":
+            _add_response(out, j)
+    return _sorted(out)
 
 
 def _bash_kind(cmd: str) -> str | None:
@@ -234,57 +255,139 @@ def activity(r: dict) -> str:
     return "read" if names else "reply"
 
 
-def team_marks(rows: list[dict], teams: dict) -> list[tuple[float, str]]:
+def _add_mark(marks: list, j: dict, teams: dict) -> None:
     """チームを起動した所（/design-team と打った・Skill で呼んだ）。名前と時刻だけを取る。"""
-    marks = []
-    for j in rows:
-        m = j.get("message")
-        if not isinstance(m, dict) or j.get("parent_tool_use_id") or j.get("isSidechain"):
+    m = j.get("message")
+    if not isinstance(m, dict) or j.get("parent_tool_use_id") or j.get("isSidechain"):
+        return
+    content = m.get("content")
+    if j.get("type") == "user" and isinstance(content, str):
+        names = re.findall(r"<command-name>/([\w-]+)</command-name>", content)
+    elif j.get("type") == "assistant" and isinstance(content, list):
+        names = [(c.get("input") or {}).get("skill") for c in content
+                 if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill"]
+    else:
+        return
+    when = stamp(j.get("timestamp"))
+    for n in names:
+        if n in teams and (not marks or marks[-1][1] != n):
+            marks.append((when, n))
+
+
+# ---------------------------------------------------------------- 読み直し・始まり・知らせ・保持時間（数と記録の印だけを見る）
+def _notice_kind(j: dict) -> str | None:
+    """知らせの記録の種類。道具の結果と、人の入力は知らせでない。"""
+    content = (j.get("message") or {}).get("content")
+    if isinstance(content, list) and any(isinstance(c, dict) and c.get("type") == "tool_result" for c in content):
+        return None
+    origin = j.get("origin")
+    kind = NOTICE_KINDS.get(origin.get("kind")) if isinstance(origin, dict) else None
+    if kind:
+        return kind
+    return "peer" if isinstance(content, str) and content.startswith("<teammate-message") else None
+
+
+class _Talk:
+    """1 つの会話の記録を 1 行ずつ受け取り、応答の数と印だけを残す。
+
+    知らせで起きた所: 回を終えて待っていた会話が知らせで次の回を始めたら、その回の最初の応答に種類を付ける。
+    直前の応答が道具を呼んで止まっている間に届いた知らせは、回の途中なので数えない。"""
+
+    def __init__(self):
+        self.by_id: dict[str, dict] = {}
+        self.cuts: list[float] = []          # 圧縮の境目の時刻
+        self._stop, self._pending = None, None
+
+    def add(self, j: dict) -> None:
+        kind, t = None, j.get("type")
+        if t == "assistant":
+            new = (j.get("message") or {}).get("id") not in self.by_id
+            mid = _add_response(self.by_id, j, chars=False)
+            if mid is None:
+                return
+            if new and self._pending:
+                self.by_id[mid]["wake"] = {self._pending: 1}
+                self._pending = None
+            self._stop = (j.get("message") or {}).get("stop_reason") or self._stop
+        elif t == "user":
+            kind = _notice_kind(j)
+        elif t == "system":
+            if j.get("subtype") == "compact_boundary":
+                self.cuts.append(stamp(j.get("timestamp")))
+            elif j.get("subtype") == "scheduled_task_fire":
+                kind = "timer"
+        if kind and self.by_id and self._stop != "tool_use" and not self._pending:
+            self._pending = kind
+
+
+def _mark_idle(msgs: list[dict], boundaries: list[float]) -> None:
+    """1 つの会話の応答の並びに、始まりの前置きの量・読み直し・保持時間の比べの数を付ける。
+
+    読み直し = 前の応答まで持っていた文脈の半分以上がキャッシュから読めず、文脈は半分より小さくなっていない応答。
+    圧縮をはさんだ所は、作り直しが圧縮の分なので数えない。
+    g は、間が 5 分超〜1 時間で「5 分の保持なら書き直し、1 時間の保持なら読み」になる量（gw はそのうち実際に書き直した量）。"""
+    real = [r for r in msgs if not r["compact"]]
+    if not real:
+        return
+    real[0]["start"] = context_of(real[0])
+    cuts = boundaries + [r["ts"] for r in msgs if r["compact"]]
+    long_kept = sum(r["tok"]["w1"] for r in real) > sum(r["tok"]["w5"] for r in real)   # この会話が 1 時間の保持で書いたか
+    for prev, r in zip(real, real[1:]):
+        if any(prev["end"] < c <= r["ts"] for c in cuts):
             continue
-        content = m.get("content")
-        if j.get("type") == "user" and isinstance(content, str):
-            names = re.findall(r"<command-name>/([\w-]+)</command-name>", content)
-        elif j.get("type") == "assistant" and isinstance(content, list):
-            names = [(c.get("input") or {}).get("skill") for c in content
-                     if isinstance(c, dict) and c.get("type") == "tool_use" and c.get("name") == "Skill"]
-        else:
-            continue
-        when = stamp(j.get("timestamp"))
-        marks += [(when, n) for n in names if n in teams and (not marks or marks[-1][1] != n)]
-    return marks
+        gap, had, tok = r["ts"] - prev["end"], context_of(prev), r["tok"]
+        missed = had - tok["read"]
+        again = 0
+        if had >= REREAD_MIN and missed * 2 >= had and context_of(r) * 2 >= had:
+            again = min(missed, tok["in"] + tok["w5"] + tok["w1"])
+            r["re"] = {"5m" if gap <= TTL_SHORT else "1h" if gap <= TTL_LONG else "over": again}
+        if TTL_SHORT < gap <= TTL_LONG:
+            if again and not long_kept:
+                r["g"], r["gw"] = again, again
+            elif not again and long_kept:
+                r["g"], r["gw"] = min(tok["read"], had), 0
 
 
 def read_transcript(path: Path, defs: dict) -> dict:
     """対話の記録 1 セッション分（本体 + subagents/）。"""
-    rows = read_jsonl(path)
     root = path.with_suffix("")
-    sid = next((j["sessionId"] for j in rows if j.get("sessionId")), root.name)
-    files = {"main": responses(rows)}
-    meta, subs = {}, {}
-    for p in sorted(glob.glob(str(root / "subagents" / "agent-*.jsonl"))):
-        aid = os.path.basename(p)[len("agent-"):-len(".jsonl")]
-        subs[aid] = read_jsonl(Path(p))
-        files[aid] = responses(subs[aid])
+    subagents = sorted(glob.glob(str(root / "subagents" / "agent-*.jsonl")))
+    meta = {}
+    for p in subagents:
         mp = Path(p[:-len(".jsonl")] + ".meta.json")
-        meta[aid] = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
-    _add_compactions(root, files, [("main", rows)] + list(subs.items()))
-
+        meta[os.path.basename(p)[len("agent-"):-len(".jsonl")]] = json.loads(mp.read_text(encoding="utf-8")) if mp.exists() else {}
     by_name = {m.get("name"): aid for aid, m in meta.items() if m.get("name")}
+    wanted = {m.get("toolUseId") for m in meta.values()} - {None}
+
+    sid, talks, marks = None, {"main": _Talk()}, []
     sends: dict[str, list[tuple[float, str]]] = {}
     spawned_at, seen = {}, set()
-    for j in rows:
+    for j in iter_jsonl(path):
+        sid = sid or j.get("sessionId")
+        talks["main"].add(j)
+        _add_mark(marks, j, defs["teams"])
         if j.get("type") != "assistant":
             continue
         for c in (j.get("message") or {}).get("content") or []:
-            if not isinstance(c, dict) or c.get("type") != "tool_use" or c.get("id") in seen:
+            if not isinstance(c, dict) or c.get("type") != "tool_use":
                 continue
-            seen.add(c.get("id"))
-            spawned_at[c.get("id")] = stamp(j.get("timestamp"))
-            if c.get("name") == "SendMessage":
+            if c.get("id") in wanted:
+                spawned_at.setdefault(c.get("id"), stamp(j.get("timestamp")))
+            if c.get("name") == "SendMessage" and c.get("id") not in seen:
+                seen.add(c.get("id"))
                 to = (c.get("input") or {}).get("to")
                 aid = to if to in meta else by_name.get(to)
                 if aid:
                     sends.setdefault(aid, []).append((stamp(j.get("timestamp")), (c.get("input") or {}).get("summary") or ""))
+    sid = sid or root.name
+    for p, aid in zip(subagents, meta):
+        talks[aid] = _Talk()
+        for j in iter_jsonl(Path(p)):
+            talks[aid].add(j)
+    files = {aid: _sorted(t.by_id) for aid, t in talks.items()}
+    _add_compactions(root, files, [(c, aid) for aid, t in talks.items() for c in t.cuts])
+    for aid, t in talks.items():
+        _mark_idle(sorted(files[aid], key=lambda r: r["ts"]), t.cuts)
 
     invs = []
     for aid, msgs in files.items():
@@ -302,15 +405,14 @@ def read_transcript(path: Path, defs: dict) -> dict:
                          "finished": bool(meta[aid].get("finished", True))})
     if not any(files.values()):
         raise ValueError("usage を持つ応答が無い")
-    return {"sid": sid, "src": "t", "main": files["main"], "invs": invs, "marks": team_marks(rows, defs["teams"])}
+    return {"sid": sid, "src": "t", "main": files["main"], "invs": invs, "marks": marks}
 
 
-def _add_compactions(root: Path, files: dict, owners: list) -> None:
+def _add_compactions(root: Path, files: dict, marks: list[tuple[float, str]]) -> None:
     """自動圧縮の呼び出し（本体の記録に usage が出ない）を、同じ時刻の境目を持つ担当に足す。"""
-    marks = [(stamp(j.get("timestamp")), aid) for aid, rs in owners for j in rs if j.get("subtype") == "compact_boundary"]
     main_model = files["main"][0]["model"] if files["main"] else "unknown"
     for p in sorted(glob.glob(str(root / "subagents" / "model-calls" / "*"))):
-        for j in read_jsonl(Path(p)):
+        for j in iter_jsonl(Path(p)):
             a = j.get("attachment") or {}
             came = a.get("came") or {}
             if a.get("type") != "model_call" or not came.get("usage"):
@@ -342,19 +444,20 @@ def is_stream(path: Path) -> bool:
 
 def read_stream(path: Path, defs: dict) -> dict:
     """ヘッドレス実行の stream-json。"""
-    rows = read_jsonl(path)
-    sid = next((j["session_id"] for j in rows if j.get("session_id")), None)
-    if not sid:
-        raise ValueError("stream-json ではない（session_id が無い）")
+    sid, result, marks = None, None, []
     current: dict[str, int] = {}  # 担当の ID → いまの呼び出しの番号
-    buckets: dict[tuple, list] = {}
+    buckets: dict[tuple, dict] = {}   # (担当の ID, 呼び出し) → message id ごとの応答
     info: dict[tuple, dict] = {}
     labels: dict[str, str] = {}
     started: dict[str, float] = {}
     summaries: dict[str, str] = {}
     last_ts = 0.0
-    for j in rows:
+    for j in iter_jsonl(path):
+        sid = sid or j.get("session_id")
+        _add_mark(marks, j, defs["teams"])
         last_ts = stamp(j.get("timestamp")) or last_ts
+        if j.get("type") == "result" and j.get("modelUsage"):
+            result = {"modelUsage": j["modelUsage"]}
         if j.get("type") == "system" and j.get("subtype") == "task_started" and j.get("task_id"):
             current[j["task_id"]] = current.get(j["task_id"], 0) + 1
             started[f"{j['task_id']}/{current[j['task_id']]}"] = last_ts
@@ -367,20 +470,21 @@ def read_stream(path: Path, defs: dict) -> dict:
         parent = j.get("parent_tool_use_id")
         aid = (j.get("agent_id") or parent) if parent else None
         key = ("main", 1) if aid is None else (aid, max(current.get(aid, 1), 1))
-        buckets.setdefault(key, []).append(j)
+        _add_response(buckets.setdefault(key, {}), j)
         info.setdefault(key, {"agent": j.get("subagent_type"), "text": j.get("task_description") or ""})
-    main = responses(buckets.pop(("main", 1), []))
+    if not sid:
+        raise ValueError("stream-json ではない（session_id が無い）")
+    main = _sorted(buckets.pop(("main", 1), {}))
     invs = []
     for (aid, call), rs in buckets.items():
-        msgs = responses(rs)
+        msgs = _sorted(rs)
         if msgs:
             invs.append({"aid": aid, "agent": info[(aid, call)]["agent"], "call": call, "msgs": msgs,
                          "text": labels.get(f"{aid}/{call}") or info[(aid, call)]["text"],
                          "spawned": started.get(f"{aid}/{call}"), "finished": True})
     if not main and not invs:
         raise ValueError("usage を持つ応答が無い")
-    result = next((j for j in reversed(rows) if j.get("type") == "result" and j.get("modelUsage")), None)
-    parsed = {"sid": sid, "src": "s", "main": main, "invs": invs, "marks": team_marks(rows, defs["teams"]), "estimated": False}
+    parsed = {"sid": sid, "src": "s", "main": main, "invs": invs, "marks": marks, "estimated": False}
     if result:
         _spread_residual(parsed, result["modelUsage"])
     return parsed
@@ -475,12 +579,15 @@ def make_rows(parsed: dict, defs: dict, limits: dict) -> list[dict]:
                                 **dict.fromkeys(KEYS, 0), n=0, compact=0, sec=0, n200=0)
             if parsed.get("estimated"):
                 row["est"] = 1
+            if parsed["src"] == "t":
+                row["v"] = 2                     # 読み直し・始まり・知らせを数えた行
         for name in KEYS:
             row[name] += r["tok"][name]
         if r["compact"] or r.get("extra"):
             row["compact"] += int(r["compact"])
             return row
         row["n"] += 1
+        _add_watch(row, r)
         if context_of(r) > BIG_CONTEXT:
             row["n200"] += 1
             big = row.setdefault("t200", dict.fromkeys(KEYS, 0))
@@ -489,6 +596,20 @@ def make_rows(parsed: dict, defs: dict, limits: dict) -> list[dict]:
         if first and base["call"] > 1:
             row["w0"] = {"w5": r["tok"]["w5"], "w1": r["tok"]["w1"]}
         return row
+
+    def _add_watch(row: dict, r: dict) -> None:
+        if "start" in r:
+            row["starts"] = row.get("starts", 0) + 1
+            row["start"] = row.get("start", 0) + r["start"]
+        for cls, amount in r.get("re", {}).items():
+            have = row.setdefault("re", {}).setdefault(cls, [0, 0])
+            have[0] += 1
+            have[1] += amount
+        for kind, n in r.get("wake", {}).items():
+            row.setdefault("wake", {})[kind] = row.get("wake", {}).get(kind, 0) + n
+        for name in ("g", "gw"):
+            if r.get(name):
+                row[name] = row.get(name, 0) + r[name]
 
     done: set[tuple] = set()
     reached: dict[int, int] = {}
@@ -662,6 +783,23 @@ def usd(tok: dict, model: str, prices: dict) -> float | None:
     return sum(tok.get(k, 0) * p[k] for k in KEYS) / 1e6
 
 
+def _watch_data(r: dict, p: dict | None) -> dict:
+    """読み直し・始まり・知らせと、保持時間ごとの費用（作成の分と、間が 5 分超〜1 時間で読みか書き直しになる分）。"""
+    seen = r.get("v", 0) >= 2
+    again = r.get("re") or {}
+    out = {"v": 2 if seen else 0, "start": r.get("start", 0), "starts": r.get("starts", 0), "wake": r.get("wake") or {},
+           "re": again, "re_n": sum(n for n, _ in again.values()), "re_usd": 0, "t5": 0, "t1": 0}
+    if seen and p is None:
+        out.update(re_usd=None, t5=None, t1=None)      # 単価が無い分は、0 円にしないで数なし
+    elif seen:
+        g, base = r.get("g", 0), r.get("w5", 0) + r.get("w1", 0) - r.get("gw", 0)
+        write = p["w1"] if r.get("w1", 0) > r.get("w5", 0) else p["w5"]
+        out["re_usd"] = round(sum(t for _, t in again.values()) * write / 1e6, 9)
+        out["t5"] = round((base + g) * p["w5"] / 1e6, 9)
+        out["t1"] = round((base * p["w1"] + g * p["read"]) / 1e6, 9)
+    return out
+
+
 def page_data(rows: list[dict], defs: dict, prices: dict, summaries: dict) -> dict:
     out = []
     for r in rows:
@@ -672,6 +810,7 @@ def page_data(rows: list[dict], defs: dict, prices: dict, summaries: dict) -> di
         x["usd200"] = round(usd(r.get("t200") or {}, r["model"], prices) or 0, 6)
         x["uw0"] = round(usd(r.get("w0") or {}, r["model"], prices) or 0, 6)
         x["est"] = r.get("est", 0)
+        x.update(_watch_data(r, prices["models"].get(r["model"])))
         out.append(x)
     return {"teams": {**defs["teams"], "other": "チーム外の作業"}, "rows": out,
             "agents": {a: summaries[a] for a in sorted({r["agent"] for r in rows}) if a in summaries},
@@ -724,10 +863,14 @@ def cmd_collect(a: argparse.Namespace) -> int:
         word = save_session(records, rows, a.force)
         note = "・出力などは result の合計から割り当て（目安）" if parsed.get("estimated") else ""
         print(f"  {rows[0]['at'][:10]} {rows[0]['s']} {len(rows)} 行: {word}{note}")
+        del parsed, rows   # 次のセッションを読む前に手放す
     total = load_records(records)
     prices = load_prices(a.prices or root / PRICES)
     money = sum(usd(r, r["model"], prices) or 0 for r in total)
     missing = sorted({r["model"] for r in total if r["model"] not in prices["models"]})
+    again = sum(n for r in total for n, _ in (r.get("re") or {}).values())
+    woke = sum(n for r in total for n in (r.get("wake") or {}).values())
+    print(f"usage_report: 会話の読み直し {again} 回・知らせで起きた {woke} 回（対話の記録から数えた分）")
     print(f"usage_report: 記録 {len(total)} 行・定価の換算 {money:.2f} USD"
           + (f"（単価が無く入れていないモデル: {', '.join(missing)}）" if missing else ""))
     return 1 if failed else 0

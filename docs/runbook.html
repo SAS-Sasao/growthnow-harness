@@ -229,7 +229,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-ほかの頁にある手順">ほかの頁にある手順</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./guide-lead.html">案件リード</a></li></ul><p class="sub">チームごとの手順</p><ul><li><a href="./guide-pj.html">PJ 管理</a></li><li><a href="./guide-req.html">要件定義</a></li><li><a href="./guide-design.html">設計</a></li><li><a href="./guide-build.html">実装</a></li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -858,6 +858,18 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">改訂のときだけ書く。例 <code class="nw">spec/v1 → spec/v2</code></div></td>
 </tr>
 <tr>
+<td>業務機能</td>
+<td><div class="cw">作る業務の名前。例 <code class="nw">受注・在庫</code>。これか feature のどちらかを書く</div></td>
+</tr>
+<tr>
+<td>足す機能</td>
+<td><div class="cw">一覧を見て足すときに、番号を書く。例 <code class="nw">FN-038</code></div></td>
+</tr>
+<tr>
+<td>外す機能</td>
+<td><div class="cw">一覧を見て外すときに、番号を書く</div></td>
+</tr>
+<tr>
 <td>feature</td>
 <td><div class="cw">実装する機能のファイル。例 <code>specs/features/sales/order.feature</code></div></td>
 </tr>
@@ -873,8 +885,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p class="step"><span class="no">4</span><strong>Issue にラベル <code class="nw">loop:run</code> を付ける</strong></p>
+<p>起きること: 作る予定の機能の一覧が、Issue のコメントに出て止まる。ラベル <code class="nw">loop:blocked</code> は、答えを待つ印である。</p>
+<p>一覧を読み、これでよければラベル <code class="nw">loop:ok</code> を付ける。足す・外すときは、Issue の欄に番号を書き、<code class="nw">loop:run</code> を外して付け直す。</p>
 <p>起きること: Actions が環境を用意し、テストを先に書いて確定してから実装する。3 つの観点のレビューがどれも 0.85 以上になるまで回し、エビデンスとドラフトの PR を出す。</p>
-<p>手元で回すなら、ラベルの代わりに次を打つ。</p>
+<p>手元で回すなら、ラベルの代わりに次を打つ。一覧は画面に出て、その場で答える（<a href="./guide-build.html#s-ビルドループの使い方">ビルドループの使い方</a>）。</p>
 <figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/build-loop {Issue 番号}">/build-loop {Issue 番号}</span></code></pre></figure>
 
 <p class="step"><span class="no">5</span><strong>PR を読み、承認してマージする（受入）</strong></p>

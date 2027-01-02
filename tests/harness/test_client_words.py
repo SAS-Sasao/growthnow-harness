@@ -39,6 +39,8 @@ INTERNAL_TOOLS = {
     "usage_report.py",      # 利用量の社内向けの頁
 }
 ALLOWED_LITERALS = {("diagrams.py", "AI"),   # 図で折らない英字の語の一覧
+                    # 規約の検査の端末と CI の記録の表示。本と短い決まりには出さない（本の字は test_coding_std.py の CD-UT-017 が見る）
+                    ("coding_std.py", "汎用版の決まりが新しくなった。作り直すと入る（止めない）: "),
                     ("phase_close.py", "PR"),   # 条件の check の値（識別子。台帳の表には出さない）
                     # 0.7 の途中までの生成物に入っている作成者の名前。古い生成物を見分ける比較だけに使い、どこにも書き出さない
                     # （test_keep_human_files.py の「昔の版の作成者の名前は_知らせにも成果物にも出ない」で確かめる）
@@ -49,7 +51,8 @@ REQUEST_WORDS = re.compile(r"プル・?リクエスト|(?<![A-Za-z0-9_])PR(?![A-
 REQUEST_MAPPING = "変更の確認依頼（GitHub のプルリクエスト）"   # PJ 計画書の開発環境の節に 1 回だけ書く対応
 # 文字列が開発する側だけに届く道具（端末・実行の記録・案件リードの受け箱・PR の本文の材料）
 REQUEST_INTERNAL_TOOLS = {"gh_rest.py", "intake.py", "lead_authority.py", "lead_merge.py", "lead_run.py",
-                          "loop_check.py"}   # 二重の輪の検査（案件の CI の PR の段と端末の表示。客先の文書に出ない）
+                          "loop_check.py",    # 二重の輪の検査（案件の CI の PR の段と端末の表示。客先の文書に出ない）
+                          "work_overlap.py"}  # ほかの作業との重なりの知らせ（端末と、案件の CI が PR に出す紙だけ。客先の文書に出ない）
 
 
 def found(text: str, request_words: bool = True) -> list[str]:

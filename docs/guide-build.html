@@ -223,6 +223,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li><a href="#s-場面から探す">場面から探す</a></li>
 <li><a href="#s-チームの構成図">チームの構成図</a></li>
+<li><a href="#s-ビルドループの使い方">ビルドループの使い方</a></li>
 <li><a href="#s-人が決めること">人が決めること</a></li>
 <li><a href="#s-段と担当">段と担当</a></li>
 <li><a href="#s-検査">検査</a></li>
@@ -232,7 +233,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-確かめていないこと">確かめていないこと</a></li>
 </ul>
 </div>
-</li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./guide-infra.html">インフラ</a></li><li><a href="./guide-migration.html">マイグレーション</a></li></ul><p class="sub">手元で引く</p><ul><li><a href="./rules.html">書き方の決まり</a></li><li><a href="./deliverable-specs.html">成果物の形</a></li><li><a href="./templates.html">雛形集</a></li><li><a href="./guide-ops.html">同期・困ったとき</a></li><li><a href="./guide-cloud.html">クラウドで動かす</a></li><li><a href="./stack-definition.html">作り方の定義</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -263,6 +264,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td data-label="終わると">テスト済みの実装と証拠が、PR に出る</td>
 </tr>
 <tr>
+<td data-label="今の場面"><a href="#s-ビルドループの使い方">業務機能を選んで、手元で作る</a></td>
+<td data-label="打つ物"><div class="cw"><code class="cc nw">/build-loop 受注 在庫</code></div></td>
+<td data-label="終わると">作る機能の一覧が出て、答えると実装が始まる</td>
+</tr>
+<tr>
 <td data-label="今の場面"><a href="#s-開発の環境を先に作る">開発の環境だけを先に作る</a></td>
 <td data-label="打つ物"><div class="cw"><code class="cc nw">/env-setup</code></div></td>
 <td data-label="終わると">テストを回せる環境ができる</td>
@@ -291,6 +297,141 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p class="fig"><a href="./img/team-build.svg"><img src="./img/team-build.svg" alt="実装チームが、テスト・実装・レビュー・エビデンスの順に回し、人が受け入れる流れの図" style="width:100%;height:auto"></a></p>
 
 <p>図をクリックすると原寸で開く。</p>
+<h2 id="s-ビルドループの使い方">ビルドループの使い方</h2>
+<h3 id="s-何をするか">何をするか</h3>
+<p>作る業務を書くと、作る予定の機能の一覧と、ほかの人の作業との重なりが出る。人が「これでよい」と答えるまで、作り始めない。答えると、テスト・実装・レビュー・証拠の順に、シナリオのファイルを 1 本ずつ回す。</p>
+<p class="fig"><a href="./img/build-loop-use.svg"><img src="./img/build-loop-use.svg" alt="範囲を書く、一覧を出す、人がこれでよいか決める、作る、人が受け入れる、の順に進む図" style="width:100%;height:auto"></a></p>
+
+<h3 id="s-始める前に要る物">始める前に要る物</h3>
+<ul>
+<li>凍結した仕様書（タグ <code class="nw">spec/vN</code>）。入っていないシナリオと、凍結の後に中身を変えたシナリオは、一覧に名前が出て、始まらない</li>
+<li>先に要る機能。一覧の下に「作成済み」か「これから作る」が出る</li>
+<li>Actions で回すときだけ、<a href="./runbook.html#s-特定の機能を実装して-テストする">鍵と GitHub App</a></li>
+</ul>
+<h3 id="s-手元で回す">手元で回す</h3>
+<figure class="term term-claude" aria-label="Claude Code（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">Claude Code</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="/build-loop 受注 在庫">/build-loop 受注 在庫</span><span class="ln cmd" data-text="/build-loop FN-001">/build-loop FN-001</span><span class="ln cmd" data-text="/build-loop specs/features/sales/order.feature">/build-loop specs/features/sales/order.feature</span><span class="ln cmd" data-text="/build-loop {Issue 番号}">/build-loop {Issue 番号}</span><span class="ln cmd" data-text="/build-loop {Issue 番号} --mode 続き">/build-loop {Issue 番号} --mode 続き</span><span class="ln cmd" data-text="/build-loop 受注 --deploy poc --limit 90">/build-loop 受注 --deploy poc --limit 90</span></code></pre></figure>
+
+<p>一覧が出たら、次のどれかを答える。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>答え</th>
+<th>起きること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>このまま始める</td>
+<td><div class="cw">作業の宣言を下書きの PR に出して、作り始める</div></td>
+</tr>
+<tr>
+<td>おすすめのとおり足して始める</td>
+<td><div class="cw">同じ業務で、シナリオが別の所にある機能も作る</div></td>
+</tr>
+<tr>
+<td>自分で選んで足す・外す</td>
+<td><div class="cw">例「在庫照会を足して、EDI の 2 件は外して」。直した一覧をもう一度出して聞く</div></td>
+</tr>
+<tr>
+<td>やめる</td>
+<td><div class="cw">何も作らない</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>外した機能のシナリオは作らない。ほかの機能と一緒に確かめるシナリオも作らないので、一覧の「今回は作らないシナリオ」で本数と名前を見る。</p>
+<p>答えは、作る機能・シナリオの中身・デプロイ先・Issue の本文・凍結の版の全部に付く。1 つでも変われば、変わった所を出してもう一度聞く。</p>
+<p>人がいない所（<code class="nw">claude -p</code>）で回すときは、先に会話で一覧に答えてから、<code class="nw">--mode 続き</code> を付けて回す。</p>
+<h3 id="s-GitHub-の-Actions-で回す">GitHub の Actions で回す</h3>
+<ol>
+<li>Issue をひな形「実装のループ」で作り、業務機能か feature を書く</li>
+<li>ラベル <code class="nw">loop:run</code> を付ける。一覧が Issue のコメントに出て止まり、<code class="nw">loop:blocked</code> が付く</li>
+<li>一覧を読み、よければラベル <code class="nw">loop:ok</code> を付ける。足す・外すなら、Issue の欄に番号を書き、<code class="nw">loop:run</code> を外して付け直す</li>
+</ol>
+<p><code class="nw">loop:ok</code> で始まるのは、このリポジトリに書ける人が、一覧が出た後に付けたときだけである。一覧が出た後に Issue の本文・デプロイ先・設計が変わっていれば、変わった所を出して止まる。作る側は、答えた時の本文だけを読む。</p>
+<p>Issue の欄は「外す機能: FN-006」のように、名前の後ろに書く。名前があるのに値を読めなければ、止まって聞く。</p>
+<p>AI が人の鍵で <code class="nw">loop:ok</code> を付けると、GitHub の記録では人が付けた物と見分けられない。命令を止める守りはあるが、完全ではない。実行の記録の「答えた人」も、手で書き換えた物は見分けられない。</p>
+<h3 id="s-引数">引数</h3>
+<div class="tbl stack">
+<table class="n1">
+<thead>
+<tr>
+<th>引数</th>
+<th>意味</th>
+<th>例</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="引数"><code class="nw">業務機能</code></td>
+<td data-label="意味"><div class="cw">作る業務の名前。いくつでも並べられる</div></td>
+<td data-label="例"><code class="nw">受注 在庫</code></td>
+</tr>
+<tr>
+<td data-label="引数"><code class="nw">機能の番号</code></td>
+<td data-label="意味"><div class="cw">機能の一覧の番号か名前。1 つだけ作るとき</div></td>
+<td data-label="例"><code class="nw">FN-001</code></td>
+</tr>
+<tr>
+<td data-label="引数"><code class="nw">feature のファイル</code></td>
+<td data-label="意味"><div class="cw">シナリオのファイル。画面の共通の動きなど、業務をまたぐ物</div></td>
+<td data-label="例"><code>specs/features/sales/order.feature</code></td>
+</tr>
+<tr>
+<td data-label="引数"><code class="nw">Issue 番号</code></td>
+<td data-label="意味"><div class="cw">Issue に書いた範囲・入口・デプロイ先を使う</div></td>
+<td data-label="例"><code class="nw">12</code></td>
+</tr>
+<tr>
+<td data-label="引数"><code class="nw">--mode</code></td>
+<td data-label="意味"><div class="cw">入口。<code class="nw">初回</code>・<code class="nw">改訂</code>・<code class="nw">続き</code>。書かなければ初回</div></td>
+<td data-label="例"><code class="nw">--mode 続き</code></td>
+</tr>
+<tr>
+<td data-label="引数"><code class="nw">--deploy</code></td>
+<td data-label="意味"><div class="cw">どこまで出すか。<code class="nw">local</code>・<code class="nw">poc</code>・<code class="nw">aws</code>。書かなければ <code class="nw">local</code></div></td>
+<td data-label="例"><code class="nw">--deploy poc</code></td>
+</tr>
+<tr>
+<td data-label="引数"><code class="nw">--limit</code></td>
+<td data-label="意味"><div class="cw">実行時間の上限（分）。書かなければ 180</div></td>
+<td data-label="例"><code class="nw">--limit 90</code></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>選べる業務機能は、モジュールの表（<code class="nw">modules.yaml</code>）の名前である。無い名前を書くと、選べる名前が出る。</p>
+<h3 id="s-途中で見る物">途中で見る物</h3>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>見る物</th>
+<th>分かること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>下書きの PR</td>
+<td><div class="cw">範囲、答えた人、周ごとの残りと結果</div></td>
+</tr>
+<tr>
+<td>重なりの知らせ（始め・push の前・PR の紙）</td>
+<td><div class="cw">ほかの人が、同じ所を触っているか。作業もマージも止めない</div></td>
+</tr>
+<tr>
+<td>実行の記録（<code class="nw">docs/00-project/runs/</code>）</td>
+<td><div class="cw">決めた範囲、済んだシナリオのファイル、範囲の外を変えた理由</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>重なりの「重い」は、先に相談して、分けるか順番を決める。「軽い」は、共通の所を触るときだけ気をつける。「確かめていません」は、重なりが無いという意味ではない。</p>
+<h3 id="s-止まったときの続け方">止まったときの続け方</h3>
+<p><code class="cc">/build-loop {Issue 番号} --mode 続き</code> を打つ。済んだ物は飛ばし、確定したテストは書き直さない。前に答えた時と何も変わっていなければ、一覧への答えは要らない。機能・シナリオ・デプロイ先・Issue の本文のどれかが変わっていれば、変わった所を出してもう一度聞く。止まった理由ごとの直し方は<a href="#s-実装が止まった">実装が止まった</a>にある。</p>
+<h3 id="s-終わると出る物">終わると出る物</h3>
+<p>テスト済みの実装、レビューの点、要件とテストの対応と証拠が、PR に出る。置き場所は<a href="#s-作る成果物">作る成果物</a>にある。</p>
 <h2 id="s-人が決めること">人が決めること</h2>
 <p><span id="s-PM-が見る要点"></span></p>
 <div class="tbl stack">
@@ -303,6 +444,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 </thead>
 <tbody>
+<tr>
+<td data-label="決めること">作る範囲</td>
+<td data-label="いつ">始める前</td>
+<td data-label="気をつけること"><div class="cw">一覧を読み、足すか外すかを答える。Actions ではラベル <code class="nw">loop:ok</code></div></td>
+</tr>
 <tr>
 <td data-label="決めること">どこまで出すか（<code class="nw">local</code>・<code class="nw">poc</code>・<code class="nw">aws</code>）</td>
 <td data-label="いつ">Issue を作るとき</td>
@@ -523,8 +669,12 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><a href="#s-動く環境へ出すと決めた">準備</a>を済ませる</td>
 </tr>
 <tr>
+<td><div class="cw">一覧への答えを待っている</div></td>
+<td>一覧を読み、ラベル <code class="nw">loop:ok</code> を付ける</td>
+</tr>
+<tr>
 <td><div class="cw">Issue の欄が足りない</div></td>
-<td>欄を埋める</td>
+<td>欄を埋め、ラベル <code class="nw">loop:run</code> を付け直す</td>
 </tr>
 <tr>
 <td><div class="cw">feature が、凍結した版に入っていない</div></td>
@@ -766,6 +916,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>PoC とデプロイの見本は無い。</p>
 <h2 id="s-確かめていないこと">確かめていないこと</h2>
 <ul>
+<li>複数の会社が並んで作るときの、重なりの知らせの当たり具合。測ったのは、1 つの組織の過去 2 週の PR である</li>
 <li>Actions で回す実装（<code class="nw">build-loop</code>）と、PoC の反映（<code class="nw">poc-deploy</code>）。どちらも一度も動かしていない</li>
 <li>Actions の <code class="nw">deploy</code> と、Vercel・AWS への実際の反映</li>
 <li><code class="nw">deploy/aws.sh</code> の中身</li>

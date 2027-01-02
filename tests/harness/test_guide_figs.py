@@ -15,6 +15,7 @@ import guide_figs as G
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 NAMES = [
+    "build-loop-use",
     "guide-cloud-day",
     "guide-cloud-day-narrow",
     "guide-cloud-map",
@@ -66,6 +67,7 @@ def test_図に書いた入口と担当と道具が_実物にある(figs, name):
     ("harness-overview", "設計の承認"), ("harness-overview", "受入"), ("harness-overview", "本番の反映"),
     ("team-lead", "設計の承認"), ("team-lead", "受入"), ("team-lead", "本番の反映"),
     ("team-design", "設計を承認する"), ("team-build", "受け入れる"), ("team-infra", "本番を承認する"),
+    ("build-loop-use", "これでよいか決める"),
 ])
 def test_人の承認で止まる_3_か所が_図にある(figs, name, gate):
     """HARNESS.md「人のフェーズゲート」の、設計の承認・受入・本番への反映。"""

@@ -109,6 +109,7 @@ def test_CD_UT_067_道具だけと書く決まりは_表で決めた物だけ(tm
 MORE = "道具が見る形のほかの全部。"
 
 
+@pytest.mark.listing
 @pytest.mark.parametrize("stack", ["sample", "java_react", "two_python"])
 def test_CD_UT_214_人が見る所は_道具が見る形のほかの全部と書く(stack, tmp_path):
     """道具の見ない形を 1 つずつ書き足すと、必ず漏れる。全部と書いてから、特に見る所を挙げる。文は 1 か所で組み立てる。"""

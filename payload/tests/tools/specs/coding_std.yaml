@@ -429,8 +429,9 @@ changes:
       src/web/shared/e.ts: "export const apiToken = \"A1B2C-3D4E5-F6G7H\";\n"
       src/web/shared/f.ts: "export const password = \"Summer-2026\";\n"
       src/web/shared/g.ts: "export const apiToken = \"live-a1b2c3d4e5f6\";\n"
+      src/web/shared/h.ts: "export const apiToken = \"ABCD-1234-EFGH-5678\";\n"
     code: 1
-    stop: [[CS-305, src/web/shared/a.ts], [CS-305, src/web/shared/b.ts], [CS-305, src/web/shared/c.ts], [CS-305, src/web/shared/d.ts], [CS-305, src/web/shared/e.ts], [CS-305, src/web/shared/f.ts], [CS-305, src/web/shared/g.ts]]
+    stop: [[CS-305, src/web/shared/a.ts], [CS-305, src/web/shared/b.ts], [CS-305, src/web/shared/c.ts], [CS-305, src/web/shared/d.ts], [CS-305, src/web/shared/e.ts], [CS-305, src/web/shared/f.ts], [CS-305, src/web/shared/g.ts], [CS-305, src/web/shared/h.ts]]
   - id: CD-UT-199
     title: 選ぶ側の名前を、色の番号と読まない
     after: {src/web/shared/a.css: "li:hover #add {\n  color: var(--x);\n}\n\n.b:hover #fade, .c:focus #bed {\n  color: var(--x);\n}\n"}

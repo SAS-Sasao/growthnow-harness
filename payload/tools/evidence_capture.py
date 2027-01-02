@@ -19,6 +19,7 @@ E2E（pytest + Playwright）からの使い方:
 """
 from __future__ import annotations
 
+import ast
 import contextlib
 import datetime as dt
 import functools
@@ -29,23 +30,26 @@ import pathlib
 import re
 import subprocess
 import sys
+import urllib.parse
 from typing import Callable, Iterator
 
+import evidence_leaks as EL
 import level_cover as LC
 import source_yaml as yaml
 
 MASK = "＊伏せ＊"
 # 伏せる名前（列・JSON のキー・k=v の k）。キャメルケースは _ でつないだ形にしてから見る。業務の名前（商品名・医療機関名・受注番号・金額）は伏せない
 PII_RE = re.compile(r"mail|(?<!ho)(?<!in)tel(?!emetry|l)|phone|fax|mobile|address|addr|birth|kana|person_name|employee_name|contact_name|user_name|login_name|my_number|postal|zip|"
-                    r"氏名|名前|フリガナ|ふりがな|電話|携帯|メール|住所|郵便番号|生年月日|誕生日|口座番号|カード番号|マイナンバー|"
+                    r"(?<![a-z])(ju+sho|denwa|keitai|yu+bin|seinengappi|s(h)?imei)|氏名|名前|フリガナ|ふりがな|電話|携帯|メール|住所|郵便番号|生年月日|誕生日|口座番号|カード番号|マイナンバー|"
                     r"(顧客|患者|担当者?|利用者|社員|従業員|会員|申請者|承認者|連絡先|受取人|代表者)(の)?(氏)?名", re.I)
-SECRET_RE = re.compile(r"passw|pwd|pass_?phrase|secret|token|credential|(api|access|private|encryption|signing)[_ -]?key|session|jwt|cookie|authorization|"
+SECRET_RE = re.compile(r"passw|pwd|pass_?phrase|secret|token|credential|(api|access|private|encryption|signing|account|auth|shared|master)[_ -]?key|sess(ion|_?id)|jwt|cookie|authorization|signature|"
                        r"パスワード|暗証番号|トークン|認証キー|秘密", re.I)
 # 名前の全体か、_ で区切った語が当たるときだけ伏せる物（短い語。shipping の中の pin などを巻き込まない）
-WORD_RE = re.compile(r"^(name|name_(kanji|kana|first|last)|shimei|contact|cell)$|(^|_)(pin|otp|cvv|cvc)(_|$)|(^|_)(card|account|insurance|insured|my|passport)_?(no|num|number)$", re.I)
+WORD_RE = re.compile(r"^(names?|name_(kanji|kana|first|last)|shimei|contact|cell)$|(^|_)(pin|otp|cvv|cvc)(_|$)|(^|[_.])(sid|sig)$|(^|_)(card|account|insurance|insured|my|passport)_?(no|num|number)$", re.I)
 # 人名らしい _name の列（業務の名前 product_name・institution_name 等は伏せない。レビューの指摘 10）
 PERSON_NAME_RE = re.compile(r"(^|_)(last|first|full|family|given|middle|customer|patient|doctor|staff|contact|person|user|employee|member|"
-                            r"owner|recipient|sender|applicant|approver|requester|guardian|representative)_?name$", re.I)
+                            r"owner|recipient|sender|applicant|approver|requester|guardian|representative|"
+                            r"tanto(sha)?|kokyaku|kanja|riyo(u)?sha|shain|ju(u)?gyo(u)?in|kaiin|shinsei(sha)?|sho(u)?nin(sha)?|daihyo(u)?(sha)?|renrakusaki|uketorinin)_?(name|nm|mei)$", re.I)
 IDENT_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*(\.[A-Za-z_][A-Za-z0-9_]*)?$")
 BAD_WHERE_RE = re.compile(r";|--|/\*|\b(insert|update|delete|drop|alter|create|truncate|grant|revoke|copy|call|do)\b", re.I)
 ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超えたら切り捨てを記録し、check の誤りにする（条件を絞り直す）
@@ -158,12 +162,29 @@ def unit_head(root: pathlib.Path, meta: dict) -> pathlib.Path:
     return d / "run.json"
 
 
+HOME_RE = re.compile(r"(?<![\w./])/(?:home|Users|root|tmp|mnt|var|opt|private|workspaces?|builds?)(?:/[^\s/:,;\"'()<>]+)*/([^\s/:,;\"'()<>]+)|(?<![\w])[A-Za-z]:\\(?:[^\s\\:*?\"<>|]+\\)*([^\s\\:*?\"<>|]+)")
+
+
+def no_paths(text: str) -> str:
+    """手元の PC のパス（/home/…・C:\\…）を、ファイルの名前だけにする（冊は発注元が読む。どのファイルかは残す）。"""
+    return HOME_RE.sub(lambda m: m.group(1) or m.group(2), text)
+
+
+def short(text: str, most: int = 300) -> str:
+    """例外の文を記録に入れる形。伏せてから切る（切ってから伏せると、切れ目で形の壊れた値が残る）。伏せ字の途中では切らない。"""
+    text = no_paths(scrub(text))
+    if len(text) <= most:
+        return text
+    cut = next((most - k for k in range(len(MASK) - 1, 0, -1) if text[most - k:].startswith(MASK)), most)
+    return text[:cut]
+
+
 def stop_mark(e: BaseException) -> dict:
     """手順を止めた例外の印。NG（error）は Exception と pytest の Failed（pytest.fail）だけ。
     KeyboardInterrupt・SystemExit などは中断（aborted）、pytest.skip・pytest.xfail は飛ばし（skipped）で、どちらも判定は未実施
     （最後の見直し F1。飛ばした試験や Ctrl-C で止めた回を不合格と出さない）。"""
     first = str(e).strip().splitlines()[0] if str(e).strip() else ""
-    text = f"{type(e).__name__}: {first}"[:300]
+    text = short(f"{type(e).__name__}: {first}")
     names = {c.__name__ for c in type(e).__mro__}   # pytest の例外は __module__ が builtins に見えるので、祖先の名前で見る
     pytest_outcome = "OutcomeException" in names
     if pytest_outcome and names & {"Skipped", "XFailed"}:   # XFailed は Failed の子なので先に見る
@@ -200,7 +221,10 @@ _D, _H = "[0-9０-９]", "[-－‐‑–−]"
 # 値の形で分かる物（名前が付いていなくても伏せる）。(形, 置き換え)
 SHAPES = [(re.compile(rx, re.I), to) for rx, to in (
     (r"-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----.*?(?:-----END [A-Z ]{0,40}PRIVATE KEY-----|\Z)", MASK),
-    (r"(\b(?:proxy-)?authorization|\b(?:set-)?cookie)([\"']?[ \t]*[:=][ \t]*)(?![\"'\\{\[])[^\n\"']+", r"\1\2" + MASK),   # HTTP の見出しは行の終わりまで
+    (r"(\b(?:proxy-)?authorization|\b(?:set-)?cookie)([\"']?[ \t]*[:=][ \t]*)(?![ \t\"'\\{\[])(?:=\"[^\"\n]*\"|='[^'\n]*'|[^\n\"'])+", r"\1\2" + MASK),   # HTTP の見出しは行の終わりまで
+    (r"([?&]code=)[^&\s\"'<>]+(?=[^\s\"'<>]*&state=)|(?<=[?&])(state=[^&\s\"'<>]*&(?:[^\s\"'<>]*&)?code=)[^&\s\"'<>]+", lambda m: (m.group(1) or m.group(2)) + MASK),   # OAuth の戻り（業務の code=… は伏せない）
+    (r"(?<![\w-])(--?(?:password|passwd|pass|token|secret|api-key)[ =])(?![-\"'])(?!＊伏せ＊)\S+", r"\1" + MASK),   # コマンドの引数
+    (r"%7B(?:%22|%27)[^\s&\"'<>]+", lambda m: _encoded(m.group(0))),   # URL に入れた JSON
     (r"\b(bearer)[ \t]+(?!＊伏せ＊)[A-Za-z0-9._~+/=-]{6,}", r"\1 " + MASK),
     (r"\b(basic|digest|token)[ \t]+(?=[A-Za-z._~+/=-]{0,200}[0-9=])[A-Za-z0-9._~+/=-]{8,}", r"\1 " + MASK),
     (r"\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]*)?", MASK),   # JWT
@@ -225,6 +249,92 @@ DONE_RE = re.compile(r"^[\\\"']*＊伏せ＊(（[^）]{0,12}）?)?[\\\"']*$")
 NOT_VALUE_RE = re.compile(r"^(必須|任意|あり|なし|有|無|空|未入力|null|none|true|false|undefined)$|^[0-9]+(文字|桁|分|秒|日|時間|回|件|個|字).*$", re.I)
 
 
+def _encoded(text: str) -> str:
+    raw = urllib.parse.unquote(text)
+    return text if scrub(raw) == raw else MASK
+
+
+def _close(text: str, at: int, most: int = 20000) -> int:
+    """at の括弧に対になる、閉じ括弧の次の位置。引用符の中の括弧は数えない。無ければ -1。"""
+    stack, quote, i, end = [], "", at, min(len(text), at + most)
+    while i < end:
+        c = text[i]
+        if c == "\\":
+            i += 2
+            continue
+        if quote:
+            quote = "" if c == quote or c == "\n" else quote
+        elif c == '"' or c == "'" and text[i - 1:i] in tuple("[{(,: b"):
+            quote = c
+        elif c in "[{(":
+            stack.append({"[": "]", "{": "}", "(": ")"}[c])
+        elif c in "]})":
+            if c != stack.pop():
+                return -1
+            if not stack:
+                return i + 1
+        i += 1
+    return -1
+
+
+MORE_LINE_RE = re.compile(r"""\n(?:[\w.\-]{1,40}[ \t]*\|)?(?=[ \t\]}"'])[^\n]*""")   # 閉じていない括弧の続きの行（字下げ・引用符・閉じ括弧で始まる行。ログの行の頭の「api-1  | 」は飛ばす）
+OPEN_RE = re.compile(r"[\[{(]")
+RAW_NUM = "\ue000"   # JSON の小数は、書いてある桁のまま戻す（9000.00 を 9000.0 にしない）
+
+
+def _read(text: str, at: int) -> tuple[object, int, Callable[[object], str]] | None:
+    """at の括弧から始まる JSON か Python の値を読む。(値, 終わりの次の位置, 書き戻す関数)。読めなければ None。"""
+    if text[at] != "(":
+        try:
+            v, end = JSON_IN.raw_decode(text, at)
+        except (ValueError, RecursionError):
+            pass
+        else:
+            raw = text[at:end]
+            step = re.match(r"[\[{][ \t]*\n([ \t]*)", raw)
+            form = {"indent": len(step.group(1))} if step else {"separators": (", " if re.search(r",[ ]", raw) else ",", ": " if re.search(r'"[ ]*:[ ]', raw) else ":")}
+            return v, end, lambda x: re.sub(f'"{RAW_NUM}([^"]*)"', r"\1", json.dumps(x, ensure_ascii=False, **form))
+    line = text.find("\n", at)
+    if "'" not in text[at:line if line >= 0 else None] or (end := _close(text, at, 5000)) < 0 or "'" not in text[at:end]:
+        return None
+    try:
+        return ast.literal_eval(text[at:end]), end, repr
+    except (ValueError, SyntaxError, TypeError, RecursionError):
+        return None
+
+
+JSON_IN = json.JSONDecoder(parse_float=lambda s: RAW_NUM + s, strict=False)
+
+
+def _structs(text: str) -> str:
+    """文の中の JSON（字下げ・入れ子も）と Python の値は、読んで、名前と値の組として伏せる（字面の置き換えは、書き方が変わると外れる）。"""
+    out, at = [], 0
+    while m := OPEN_RE.search(text, at):
+        got = _read(text, m.start())
+        if got is None:
+            out.append(text[at:m.end()])
+            at = m.end()
+            continue
+        v, end, back = got
+        hidden = scrub(v)
+        out += [text[at:m.start()], text[m.start():end] if hidden == v else back(hidden)]
+        at = end
+    return "".join(out) + text[at:]
+
+
+INSERT_RE = re.compile(r"(insert[ \t]+into[ \t]+[\w.\"]+[ \t]*)\(([^()]*)\)(\s*values\s*)((?:\((?:'(?:[^']|'')*'|[^()'])*\)[ \t]*,?\s*)+)", re.I)
+
+
+def _insert(m: re.Match) -> str:
+    """INSERT 文: 列の並びで伏せる列の位置を決め、その位置の値を伏せる。"""
+    hide = {i for i, c in enumerate(m.group(2).split(",")) if is_personal(c.strip(' "'))}
+
+    def row(r: re.Match) -> str:
+        vals = re.findall(r"(?:'(?:[^']|'')*'|[^,'])+", r.group(1))
+        return "(" + ",".join(re.sub(r"\S.*", f"'{MASK}'", v, flags=re.S) if i in hide and v.strip().lower() not in ("null", "''", f"'{MASK}'") else v for i, v in enumerate(vals)) + ")"
+    return f"{m.group(1)}({m.group(2)}){m.group(3)}" + re.sub(r"\(((?:'(?:[^']|'')*'|[^()'])*)\)", row, m.group(4))
+
+
 def _quoted(v: str) -> tuple[str, str]:
     """値の前後の引用符（JSON の中の JSON の \\" も）。"""
     m = re.match(r"^(\\*[\"'])", v)
@@ -242,8 +352,17 @@ def _pairs(text: str) -> str:
         if not got:   # 伏せる名前でなければ、値の中を続けて見る（入れ子の JSON・URL の問合せ）
             continue
         v, at = got.group(0), got.end()
+        if v[:1] in tuple("[{"):   # 括弧の値は、対になる閉じ括弧まで（入れ子と、次の行に続く形も）。閉じていなければ続きの行まで
+            at = _close(text, got.start())
+            if at < 0:
+                at = text.find("\n", got.start())
+                at = len(text) if at < 0 else at
+                while more := MORE_LINE_RE.match(text, at):
+                    at = more.end()
+            out.append(MASK)
+            continue
         unit = re.match(r"[ \t]*(文字|桁|分|秒|日|時間|回|件|個|字)", text[at:at + 6]) if v.isdigit() and len(v) <= 3 else None
-        if DONE_RE.match(v) or NOT_VALUE_RE.match(v) or unit:
+        if DONE_RE.match(v) or NOT_VALUE_RE.match(v) or unit or not v.strip("\\\"'"):
             out.append(v)
             continue
         q, end = _quoted(v)
@@ -253,8 +372,23 @@ def _pairs(text: str) -> str:
     return "".join(out) + text[at:]
 
 
+WHOLE = MASK + "（伏せきれない値があるので、行ごと伏せた）"
+
+
 def _text(text: str) -> str:
-    text = clean(text)
+    """文字を伏せる。変わらなくなるまで通し、それでも見つける側（evidence_leaks）が鳴る行は、行ごと伏せる（値の一部を残さない・直しようの無い誤りにしない）。"""
+    for _ in range(4):
+        done, text = text, _once(text)
+        if text == done:
+            break
+    if not EL.in_text(text):
+        return text
+    text = "\n".join(WHOLE if EL.in_text(ln) else ln for ln in text.split("\n"))
+    return WHOLE if EL.in_text(text) else text
+
+
+def _once(text: str) -> str:
+    text = INSERT_RE.sub(_insert, _structs(clean(text)))
     for rx, to in SHAPES:
         text = rx.sub(to, text)
 
@@ -271,10 +405,27 @@ def scrub(v, personal: list[str] | tuple = ()):
     if isinstance(v, str):
         return _text(v)
     if isinstance(v, dict):
-        return {k: (x if x in (None, "", MASK) else MASK) if is_personal(k, personal) else scrub(x, personal) for k, x in v.items()}
+        out: dict = {}
+        said = next((str(v[k]) for k in ("name", "key", "header", "field") if isinstance(v.get(k), str) and _hidden_name(v[k])), "")   # {"name": "Cookie", "value": "…"}
+        for k, x in v.items():
+            hide = is_personal(k, personal) or said and k in ("value", "values", "val")
+            name = scrub(k) if isinstance(k, str) else k
+            out[name if name not in out else f"{name}（{len(out) + 1}）"] = (x if x in (None, "", MASK) else MASK) if hide else scrub(x, personal)
+        return out
     if isinstance(v, (list, tuple)):
-        return [scrub(x, personal) for x in v]
+        pairs = isinstance(v, list) and len(v) > 0 and all(isinstance(x, (list, tuple)) and len(x) == 2 and isinstance(x[0], (str, bytes)) for x in v)   # [["cookie", "…"], …]
+        return type(v)(_pair(x) if pairs else scrub(x, personal) for x in v) if type(v) is list or not _is_pair(v) else _pair(v)
     return v
+
+
+def _is_pair(v) -> bool:
+    return len(v) == 2 and isinstance(v[0], (str, bytes)) and isinstance(v[1], (str, bytes))
+
+
+def _pair(v):
+    """名前と値の組。名前が伏せる物なら値を伏せる。"""
+    name = v[0].decode("utf-8", "replace") if isinstance(v[0], bytes) else v[0]
+    return type(v)((v[0], v[1] if v[1] in (None, "", b"", MASK) else MASK)) if _hidden_name(name) else type(v)(scrub(x) for x in v)
 
 
 def mask_log(line: str) -> str:
@@ -283,12 +434,13 @@ def mask_log(line: str) -> str:
 
 
 def _cleaned(v):
-    return clean(v) if isinstance(v, str) else {k: _cleaned(x) for k, x in v.items()} if isinstance(v, dict) else [_cleaned(x) for x in v] if isinstance(v, (list, tuple)) else v
+    return clean(v) if isinstance(v, str) else {k: _cleaned(x) for k, x in v.items()} if isinstance(v, dict) else type(v)(_cleaned(x) for x in v) if type(v) in (list, tuple) else v
 
 
 def leaks(v, personal: list[str] | tuple = ()) -> bool:
-    """伏せていない値が残っているか（端末の色や制御文字だけの違いは数えない）。"""
-    return scrub(v, personal) != _cleaned(v)
+    """伏せていない値が残っているか（端末の色や制御文字だけの違いは数えない）。
+    伏せ直して変わる物のほかに、別の作りの見つける側（evidence_leaks）でも見る（伏せる側の漏れは、伏せ直しても変わらないので見つからない）。"""
+    return EL.found(_cleaned(v)) or scrub(v, personal) != _cleaned(v)
 
 
 def scrub_table(t: dict, personal: list[str] | tuple = ()) -> dict:
@@ -327,7 +479,7 @@ def entities(root: pathlib.Path) -> dict[str, dict]:
             continue
         attrs = [a for a in d.get("attributes") or [] if isinstance(a, dict)]
         out[str(d["table"])] = {"name": str(d.get("name") or ""), "key": [str(a["column"]) for a in attrs if a.get("pk") and a.get("column")],
-                                "personal": [str(a["column"]) for a in attrs if a.get("personal") and a.get("column")],
+                                "personal": [str(a["column"]) for a in attrs if a.get("column") and (a.get("personal") or is_personal(str(a.get("name") or "")))],   # 略した列の名前（tanto_nm・col_07）は、論理名で分かる
                                 "labels": {str(a["column"]): str(a.get("name") or "") for a in attrs if a.get("column") and a.get("name")}}
     return out
 
@@ -351,6 +503,11 @@ def row_marks(before: list[dict], after: list[dict], key: list[str]) -> dict:
         if cols:
             changed[str(n)] = cols
     return {"ids": ids, "changed": changed}
+
+
+def no_actual(v) -> bool:
+    """実際の値が無い・空か（0 と False は値）。"""
+    return v is None or v in ([], {}) or not str(v).strip()
 
 
 def request_id(it: str, pattern: str, no: int, kind: str = "S") -> str:
@@ -486,7 +643,7 @@ class Recorder:
         try:
             self._take(rec, name, rid, start, end, page, db, log, before, mask)
         except Exception as e:
-            rec["capture_error"] = f"{type(e).__name__}: {e}"[:300]
+            rec["capture_error"] = short(f"{type(e).__name__}: {e}")
             if not error:   # 行は残してから投げ直す（行が無いと、前の回の結果が出てしまう）
                 self._seal(rec)
                 self._append(rec)
@@ -528,6 +685,8 @@ class Recorder:
         """期待値 no の確かめ（actual と OK・NG）。page を渡すと確かめた画面も残す。"""
         if result not in ("OK", "NG"):
             raise ValueError("result は OK か NG")
+        if no_actual(actual):
+            raise ValueError("actual（実際の値）が空。画面・API・DB で見た値を入れる（何を見て OK としたか分からない記録は成績書で OK にならない）")
         self._partner(it)
         rec = {"kind": "expect", "it": it, "pattern": pattern, "no": no, "actual": actual, "result": result, "at": self.clock()}
         img = self._shot(page, f"{self._free(request_id(it, pattern, no, 'E'))}.png", mask)

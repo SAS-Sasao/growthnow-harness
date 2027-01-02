@@ -51,6 +51,11 @@ stacks:      # 案件の形。files は案件に置くファイル
       components:
         - {id: api, roots: [apps/api], files: {source: ["apps/api/**/*.py"], test: ["apps/api/tests/**"]}}
         - {id: batch, roots: [apps/batch], files: {source: ["apps/batch/**/*.py"], test: ["apps/batch/tests/**"]}}
+  front_mts:
+    docs/02-design/00-architecture/build-definition.yaml: |
+      schema: 1
+      components:
+        - {id: front, roots: [front], files: {source: ["front/**/*.{ts,mts,cts}"], test: ["front/**/*.test.ts"]}}
 pick:        # 技術の選び方。count は決まりの数、auto は自動で見る決まりの数
   - {id: CD-UT-001, stack: sample, techs: [Python, FastAPI, TypeScript, React, CSS, PostgreSQL], missing: [], count: 46, auto: 28, only: 4}
   - {id: CD-UT-002, stack: empty, techs: [], missing: [], undecided: true, count: 20, auto: 0, only: 0}
@@ -279,10 +284,16 @@ changes:
     code: 0
     say: .d.ts
   - id: CD-UT-161
-    title: 画面のほかの拡張子も見る
-    after: {src/web/shared/y.mts: "export const a = (x: any) => x;\n", src/web/shared/z.cts: "export const a = (x: any) => x;\n"}
+    title: 定義の分け方に当たらない拡張子のファイルは、見ていないと知らせる
+    after: {src/web/shared/y.mts: "export const a = (x: any) => x;\n"}
+    code: 0
+    say: src/web/shared/y.mts
+  - id: CD-UT-176
+    title: 定義に書いてあれば、画面のほかの拡張子も見る
+    stack: front_mts
+    after: {front/y.mts: "export const a = (x: any) => x;\n", front/z.cts: "export const a = (x: any) => x;\n"}
     code: 1
-    stop: [[CS-501, src/web/shared/y.mts], [CS-501, src/web/shared/z.cts]]
+    stop: [[CS-501, front/y.mts], [CS-501, front/z.cts]]
   - id: CD-UT-170
     title: 画面に書いた秘密の値を止める
     after: {src/web/shared/a.ts: "export const apiToken = \"a1b2c3d4e5f6\";\n"}
@@ -309,6 +320,11 @@ changes:
     after: {src/app/a.py: "def _f(*args, **more):\n    return args, more\n"}
     code: 1
     stop: [[CS-401, src/app/a.py]]
+  - id: CD-UT-175
+    title: 道具が初めから飛ばす名前のフォルダの中も見る
+    after: {src/app/build/a.py: "def f(x):\n    return x\n", src/app/dist/b.py: "def f( x: int ) -> int:\n    return( x )\n", src/web/shared/dist/a.ts: "export const read = (no: any) => no;\n"}
+    code: 1
+    stop: [[CS-401, src/app/build/a.py], [CS-301, src/app/dist/b.py], [CS-501, src/web/shared/dist/a.ts]]
 layers:      # 層の向き。modules は設計のモジュール構成、files は置いてあるプログラム。stop は出る番号
   modules: |
     items:

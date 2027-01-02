@@ -44,7 +44,7 @@ def built(tmp_path, files=None, **more):
 
 @pytest.mark.parametrize("item", rows("changes"))
 def test_変えたファイルだけを止める(item, tmp_path):
-    root, base = built(tmp_path, item.get("before"))
+    root, base = built(tmp_path, item.get("before"), stack=item.get("stack", "sample"))
     put(root, item["after"])
     for again in (False, True):      # commit の前（手元）と後（CI）で、同じ結果になる
         code, got = result(root, "--base", base)

@@ -56,7 +56,7 @@ PERSON_NAME_RE = re.compile(r"(^|_)(last|first|full|family|given|middle|customer
 LOGIN_RE = re.compile(r"(^|_)(log_?in|sign_?in)_?(id|user|account|name|cd)(_|$)|(ログイン|サインイン)の?[ _]?(ID|名|アカウント)", re.I)
 USER_RE = re.compile(r"(^|_)user_?(id|account|cd)(_|$)|^user$|(^|_)(employee|staff|emp)_?id(_|$)|(ユーザー?|利用者)の?[ _]?(ID|名|アカウント)|(社員|従業員|職員|スタッフ)の?[ _]?ID", re.I)
 # 社員番号。人と結び付くので、数だけの番号でも伏せる（承認者などの列 approved_by は、業務の記録として残す）
-STAFF_RE = re.compile(r"(^|_)(employee|staff|emp)_?(no|num|number|code|cd)(_|$)|(社員|従業員|職員|スタッフ)の?[ _]?(番号|コード)", re.I)
+STAFF_RE = re.compile(r"(^|_)(employee|staff|emp|shain|tanto)_?(no|num|number|code|cd)(_|$)|((社員|従業員|職員|スタッフ)の?|(?<![一-龥])担当者の?)[ _]?(番号|コード|(No|CD)(?![a-z]))", re.I)
 # 商品・施設・画面などの名前。人の名前ではないので、読みがなが付いても伏せない
 THING_RE = re.compile(r"(^|_)(product|item|goods|material|institution|hospital|clinic|facility|department|section|office|branch|warehouse|center|maker|manufacturer|supplier|category|company|shop|store|bank|"
                       r"file|table|column|screen|report|job|system|role)_?name(_?(kana|kanji))?(?=_|$)|^zip_?file|"
@@ -173,12 +173,21 @@ def unit_shas(root: pathlib.Path) -> dict[str, str]:
     return out
 
 
+def dirty(root: pathlib.Path) -> bool:
+    """コミットしていない直しがあるか（実行の記録 out/ と、集計などの管理の記録 docs/00-project/ は数えない）。Git でない所は分からないので False。"""
+    try:
+        r = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", ".", ":(exclude)out", ":(exclude)docs/00-project"], capture_output=True, text=True)
+    except OSError:
+        return False
+    return r.returncode == 0 and bool(r.stdout.strip())
+
+
 def unit_head(root: pathlib.Path, meta: dict) -> pathlib.Path:
     """単体テストの回の頭 out/evidence/unit/run.json を、pytest を回す直前に書く（今の仕様のケースの控えを入れる）。"""
     _head_check(meta)
     d = root / "out/evidence/unit"
     d.mkdir(parents=True, exist_ok=True)
-    put_json(d / "run.json", {**meta, "units": unit_shas(root)})
+    put_json(d / "run.json", {**meta, "units": unit_shas(root), **({"dirty": True} if dirty(root) else {})})
     return d / "run.json"
 
 
@@ -292,7 +301,7 @@ SHAPES = [(re.compile(rx, re.I), to) for rx, to in (
 )]
 SHAPES[0] = (re.compile(SHAPES[0][0].pattern, re.S), MASK)
 # 名前と値の組（JSON・k=v・URL の問合せ・見出し・YAML）。名前が伏せる物なら値を伏せ、違えば値の中をもう一度見る（入れ子の JSON）
-_KEY = r"((?:(?:api|access|private|secret|pass|credit|session|(?:ログイン|サインイン|ユーザー?|利用者|社員|従業員|職員|スタッフ)の?)[ 　])?[\w.\-]{1,60}(?:\[\])?\\*[\"']?)"
+_KEY = r"((?:(?:api|access|private|secret|pass|credit|session|(?:ログイン|サインイン|ユーザー?|利用者|社員|従業員|職員|スタッフ|担当者)の?)[ 　])?[\w.\-]{1,60}(?:\[\])?\\*[\"']?)"
 PAIR_RE = re.compile(_KEY + r"([ \t]*(?:=>|:=|[:=：＝])[ \t]*)", re.I)
 VALUE_RE = re.compile(r"(?:\\+\"(?:(?!\\+\").)*(?:\\+\"|$)|\"(?:\\.|[^\"\\\n])*(?:\"|$)|'(?:''|\\.|[^'\\\n])*(?:'|$)|\[[^\]\n]*\]?|\{[^{}\n]*\}?|(?:[^\s,;&\"'}\])、。・]|・(?![\w.\-]{1,60}[=:]))+)", re.I | re.M)
 SQL_RE = re.compile(r"([\w.]{1,60})([ \t]+(?:not[ \t]+)?(?:i?like|in|~~?\*?|<>|!=)[ \t]*)(\((?:'(?:[^'\n]|'')*'|[^)'\n])*\)|'(?:[^'\n]|'')*')", re.I)

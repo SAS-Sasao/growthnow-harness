@@ -2061,6 +2061,9 @@ def _other_commit(jpath: pathlib.Path, head: str) -> str:
     return f"回の頭の commit（{head[:12]}）と、結果を作った時の commit（{'・'.join(other)}）が違う（回の頭を使い回している。{again}）" if other else ""
 
 
+UNSAVED = "未確認（コミットしていない直しがある）"
+
+
 def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     """単体テストの判定 {got: {UT: …}, meta, errors: [文], loose: 仕様のケースに結べないテスト}。check も成績書もここを通る。
     OK は、今の仕様のケースの控えを持つ回の頭と、その後に回った JUnit の記録がそろったときだけ。"""
@@ -2107,8 +2110,13 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
         errors.append(f"ケースの番号が重なっている（{'・'.join(dup[:10])}。どちらの結果か分からない）")
     if changed and not why:
         errors.append(f"実施の後に仕様が変わったか、控えの無いケース {len(changed)} 件（{'・'.join(changed[:10])}。unit-head から回し直す）")
+    unsaved = bool(meta.pop("dirty", False))
+    try:
+        unsaved |= any(x.get("name") == "dirty" for x in ET.parse(jpath).getroot().iter("property")) if jpath.exists() else False
+    except ET.ParseError:
+        pass
     for u, g in got.items():
-        w = why or ("ケースの番号が重なっている" if u in dup else "実施の後に仕様が変わった" if u in changed else "")
+        w = why or (UNSAVED if unsaved else "") or ("ケースの番号が重なっている" if u in dup else "実施の後に仕様が変わった" if u in changed else "")
         if w and g["result"] == "OK":
             got[u] = {**g, "result": "未実施", "message": w}
     lost = [c["test"] for c in loose if c["result"] == "NG"]
@@ -2119,6 +2127,8 @@ def unit_results(root: pathlib.Path, jpath: pathlib.Path) -> dict:
     except ET.ParseError:
         n_leak = 0
     warns = [f"junit.xml の {n_leak} 件のテストに、伏せていない値（メール・電話・認証の情報らしい形）がある。成績書には伏せて出した。junit.xml は渡さない"] if n_leak else []
+    if unsaved:
+        warns.append(f"単体テストは{UNSAVED}。合格した {sum(g.get('message') == UNSAVED for g in got.values())} 件は、どの版の結果か決まらないので合格に数えない（コミットしてから unit-head と pytest を回し直す）")
     return {"got": got, "meta": EC.scrub(meta), "errors": errors, "warns": warns, "loose": loose}
 
 

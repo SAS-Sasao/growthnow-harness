@@ -18,10 +18,11 @@ SECRET_WORDS = {"password", "passwd", "passphrase", "pwd", "secret", "token", "c
 SECRET_PAIRS = {("api", "key"), ("access", "key"), ("private", "key"), ("account", "key"), ("auth", "key"), ("signing", "key"), ("encryption", "key"), ("connect", "sid"),
                 ("login", "id"), ("login", "name"), ("login", "user"), ("user", "id"), ("user", "name"), ("user", "account"),
                 *((who, what) for who in ("employee", "staff", "emp") for what in ("no", "number", "code", "cd", "id")),
+                *((who, what) for who in ("shain", "tanto") for what in ("no", "number", "code", "cd")),
                 ("recovery", "code"), ("verification", "code"), ("security", "code")}
 ALONE = {"refresh", "bearer"}   # その名前だけのときに秘密（refresh_interval は違う）
 ENDS = ("token", "secret", "password", "csrf", "cookie")   # 区切り無しでつないだ名前（accesstoken）の終わり
-JAPANESE = re.compile(r"(?:ログイン|サインイン|ユーザー?|利用者)の?[ 　]?(?:ID|ＩＤ|名|アカウント)|(?:社員|従業員|職員|スタッフ)の?[ 　]?(?:番号|コード|ID|ＩＤ)|パスワード|暗証番号|(?:認証|確認)コード")
+JAPANESE = re.compile(r"(?:ログイン|サインイン|ユーザー?|利用者)の?[ 　]?(?:ID|ＩＤ|名|アカウント)|(?:社員|従業員|職員|スタッフ)の?[ 　]?(?:番号|コード|ID|ＩＤ)|(?:(?:社員|従業員|職員|スタッフ)の?|(?<![一-龥])担当者の?)[ 　]?(?:番号|コード|(?:[NnＮ][OoＯｏ]|[CcＣ][DdＤ])(?![A-Za-z]))|パスワード|暗証番号|(?:認証|確認)コード")
 # 秘密の名前の語を含んでも、値が件数・日時・区分・利用者の番号なら漏れではない（名前の終わりの語, 値の形）
 HARMLESS = [(frozenset(ws), re.compile(rx)) for ws, rx in (
     ("count cnt total length len size limit flg flag sec seconds minutes days ttl timeout in".split(), r"-?[0-9]+(?:\.[0-9]+)?$"),

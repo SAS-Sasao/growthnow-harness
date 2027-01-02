@@ -423,50 +423,87 @@ def _phase_of(plan: dict, row: dict) -> dict:
     return next((p for p in master_phases(plan) if _s(p["id"]) == _s(row.get("id"))), {"id": row.get("id"), "name": row.get("name"), "gate": row.get("gate")})
 
 
-def tests_result(root: pathlib.Path, plan: dict, phase: dict) -> tuple[str, str, str] | None:
-    """テストの段を持つフェーズの (結果, 根拠, 手で数えた段の出どころ)。段の無いフェーズは None。
-    判定と件数はテスト結果報告書（tools/stage_report.py）から出し、件数の出どころ（実行の記録・手で記入）を段ごとに言う。報告書に誤りがあれば満たさない。"""
+def _phase_stages(root: pathlib.Path, plan: dict, phase: dict) -> tuple[dict, list[str], bool]:
+    """フェーズで終わるテストの段。({levels: 段, lack: 計画に無い段, odd: 決まっていない値}, どのフェーズにも当たらない段, テストの行を出すか)。
+    フェーズの行に test_level（複数可）があれば、それだけで決める。無ければ名前・下の作業の名前を、フェーズの原本の名前と別名に当てる。
+    名前の一覧は全部の言い方を覚えられないので、当たらない段は必ず返し、呼ぶ側が黙って捨てない。"""
     import stage_report as SR
     import wbs_phases as WPH
     phases = WPH.load_phases(root)
-    tests = {p["name"] for p in phases if p.get("test")}
-    of = lambda p: {x for n in [_s(p.get("name"))] + [_s(r.get("task")) for r in plan.get("schedule") or [] if isinstance(r, dict) and _s(r.get("wbs")) in _numbers(p)] for x in WPH.match(n, phases)}   # noqa: E731
-    mine = of(phase)
-    at = {n: {x for lv in SR.level_names(root, n)[0] for x in WPH.match(lv, phases)}   # 単体テストの段は、実装のフェーズに当たる
-          for n in (_s(x.get("name")) for x in SR._rows(_load(root, SR.PLAN).get("levels")))}
+    tests, known = {p["name"] for p in phases if p.get("test")}, SR.test_levels(root)
+    kinds = {n: SR.level_names(root, n)[0] for n in (_s(x.get("name")) for x in SR._rows(_load(root, SR.PLAN).get("levels")))}
+    at = {n: {x for lv in lvs for x in WPH.match(lv, phases)} for n, lvs in kinds.items()}   # 単体テストの段は、実装のフェーズに当たる
+
+    def of(p: dict) -> dict:
+        name = _s(p.get("name"))
+        if "test_level" in p:
+            v = p["test_level"]
+            want = [_s(x) for x in (v if isinstance(v, list) else [v]) if _s(x)]
+            return {"levels": [n for n, lvs in kinds.items() if n in want or set(lvs) & set(want)], "says": bool(want),
+                    "lack": [w for w in want if w in known and w not in kinds and not any(w in lvs for lvs in kinds.values())],
+                    "odd": [w for w in want if w not in known and w not in kinds]}
+        said = [name] + [_s(r.get("task")) for r in plan.get("schedule") or [] if isinstance(r, dict) and _s(r.get("wbs")) in _numbers(p)]
+        mine = {x for n in said for x in WPH.match(n, phases)}
+        levels = [n for n, to in at.items() if mine & to or n == name]
+        return {"levels": levels, "says": bool(levels or mine & tests or re.search("テスト|試験", name)), "lack": [], "odd": []}
+
     every = master_phases(plan)
-    lone = [n for n, to in at.items() if not to & set().union(*(of(p) for p in every))]   # どのフェーズにも当たらないテストの段
-    says = lambda p: bool(of(p) & tests) or _s(p.get("name")) in at or bool(re.search("テスト|試験", _s(p.get("name"))))   # noqa: E731
-    levels = [n for n, to in at.items() if mine & to]
-    if not mine and (says(phase) or not any(map(says, every))):   # 名前から段の決まらないテストのフェーズ（「結合試験」など）。「準備」などには出さない
-        levels = lone
-    if not levels and not says(phase):
+    got = {id(p): of(p) for p in [*every, phase]}
+    lone = [n for n in kinds if not any(n in got[id(p)]["levels"] for p in every or [phase])]
+    own = got[id(phase)]
+    shown = own["says"]
+    if lone and not shown and every and _s(every[-1]["id"]) == _s(phase.get("id")):   # 最後のフェーズ。ここで言わないと、誰も言わずに終わる
+        rows = {_s(r.get("level")): _s(r.get("verdict")) for r in SR._rows(_load(root, SR.FILE).get("stages"))}
+        shown = not any(got[id(p)]["says"] for p in every) or any(rows.get(n) not in SR.PASSED for n in lone)
+    return own, lone, shown
+
+
+def tests_result(root: pathlib.Path, plan: dict, phase: dict) -> tuple[str, str, str] | None:
+    """テストの段を持つフェーズの (結果, 根拠, 手で数えた段の出どころ)。段の無いフェーズは None。
+    判定と件数はテスト結果報告書（tools/stage_report.py）から出し、件数の出どころ（実行の記録・手で記入）を段ごとに言う。報告書に誤りがあれば満たさない。
+    「満たす」は、計画の全部の段がどれかのフェーズに当たる時だけ。当たらない段が残れば、不合格なら満たさない、ほかは未確認にして、書き方を出す。"""
+    import stage_report as SR
+    own, lone, shown = _phase_stages(root, plan, phase)
+    if not shown:
         return None
+    levels, known = own["levels"], SR.test_levels(root)
+    if own["odd"]:
+        return UNKNOWN, f"{PLAN} の大日程の、このフェーズの test_level の {'・'.join(own['odd'])} は決まった値でない（書ける値: {'・'.join(known)}。計画の段の名前でもよい）", ""
     doc = _load(root, SR.FILE)
-    if not levels or not doc:
-        return UNKNOWN, "テスト結果報告書に、このフェーズのテストの段が無い（stage_report.py init・collect で作る）", ""
     rows, counts = {_s(r.get("level")): r for r in SR._rows(doc.get("stages"))}, SR.counted(root)[0]
+    verdict = lambda n: _s((rows.get(n) or {}).get("verdict"))   # noqa: E731
+    left = ""
+    if lone:
+        ask = list(dict.fromkeys(x for n in lone for x in SR.level_names(root, n)[0] or [n]))
+        left = (f"どのフェーズにも当たらない段がある: {'・'.join(f'{n}（{verdict(n) or "未判定"}）' for n in lone)}。{PLAN} の大日程の、その段が終わるフェーズの行に"
+                f" `test_level: [{', '.join(ask)}]` のように書く（書ける値: {'・'.join(known)}）" + "".join(f"。{w}" for n in lone if (w := SR.level_names(root, n)[1])))
+    lost = any(verdict(n) and verdict(n) not in SR.PASSED for n in lone)
+    if not levels or not doc:
+        none = f"計画に段が無い: {'・'.join(own['lack'])}（{SR.PLAN} の levels に足す）" if own["lack"] else "テスト結果報告書に、このフェーズのテストの段が無い（stage_report.py init・collect で作る）"
+        return UNMET if lost else UNKNOWN, "。".join(x for x in (none, left) if x), ""
     got = {n: counts.get(n) or (rows.get(n) or {}).get("counts") or {} for n in levels}
     total = lambda k: sum(c[k] for c in got.values() if SR._int(c.get(k)))   # noqa: E731
-    verdict = {n: _s((rows.get(n) or {}).get("verdict")) for n in at}
-    unclear = {n: why for n in at if n not in levels and (why := SR.level_names(root, n)[1])}
-    rest = [f"{n}（{verdict[n] or '未判定'}）" for n in lone if n not in levels and n not in unclear]
-    said = f"計画 {total('planned')}・合格 {total('ok')}" + (f"。どのフェーズにも当たらない段: {'・'.join(rest)}" if rest else "")
+    said = f"計画 {total('planned')}・合格 {total('ok')}"
     bad = [msg for lv, _, where, msg in SR.check(root) if lv == "error" and (where in (SR.FILE, SR.COUNTS) or where in {f"{SR.FILE} {n}" for n in levels})]
     if bad:
-        return UNMET, f"{said}。テスト結果報告書の誤り {len(bad)} 件（{bad[0]}）", ""
-    verdict = {n: verdict[n] for n in levels}
-    if failed := [n for n, v in verdict.items() if v and v not in SR.PASSED]:
-        return UNMET, f"{said}。合格でない段: {'・'.join(failed)}", ""
-    if empty := [n for n, v in verdict.items() if not v]:
-        return UNKNOWN, f"{said}。まだ判定していない段: {'・'.join(empty)}", ""
+        return UNMET, f"{said}。テスト結果報告書の誤り {len(bad)} 件（{bad[0]}）" + (f"。{left}" if left else ""), ""
+    if ng := [lv for lv, _, _, ng in SR.uncounted(root) if ng]:
+        return UNMET, f"{said}。不合格の記録があるのに、計画に数える段が無い: {'・'.join(ng)}（{SR.PLAN} の levels に足す）", ""
+    if failed := [n for n in levels if verdict(n) and verdict(n) not in SR.PASSED]:
+        return UNMET, f"{said}。合格でない段: {'・'.join(failed)}" + (f"。{left}" if left else ""), ""
+    if lost:
+        return UNMET, f"{said}。{left}", ""
+    if empty := [n for n in levels if not verdict(n)]:
+        return UNKNOWN, f"{said}。まだ判定していない段: {'・'.join(empty)}" + (f"。{left}" if left else ""), ""
     hand = {n: SR.source_text(c) for n, c in got.items() if n not in counts}
     if unsaid := [n for n, src in hand.items() if not src]:
         return UNMET, f"{said}。数えた場所・日・人のそろわない段: {'・'.join(unsaid)}", ""
-    if unclear:   # このフェーズの段かもしれない。黙って外すと、不合格の段があっても満たすになる
-        return UNKNOWN, f"{said}。どのテストの段か決まらない物がある: {'・'.join(f'{n}（{_s((rows.get(n) or {}).get("verdict")) or "未判定"}）' for n in unclear)}。{next(iter(unclear.values()))}", ""
+    if own["lack"]:
+        return UNKNOWN, f"{said}。計画に段が無い: {'・'.join(own['lack'])}（{SR.PLAN} の levels に足す）", ""
+    if left:
+        return UNKNOWN, f"{said}。{left}", ""
     vers = {n: v for n, c in got.items() if len(v := c.get("versions") or []) > 1}
-    parts = [f"{n} {v}・{'手で記入' if n in hand else '実行の記録から数えた'}" + (f"・違う版の結果が混ざる {'、'.join(vers[n])}" if n in vers else "") for n, v in verdict.items()]
+    parts = [f"{n} {verdict(n)}・{'手で記入' if n in hand else '実行の記録から数えた'}" + (f"・違う版の結果が混ざる {'、'.join(vers[n])}" if n in vers else "") for n in levels]
     return MET, f"{said}（{'。'.join(parts)}）", "。".join(dict.fromkeys(hand.values()))
 
 

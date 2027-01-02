@@ -506,6 +506,36 @@ def check(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
     return ([("error", "TR3", COUNTS, bad)] if bad else []) + out + check_records(root, doc, counts)
 
 
+def uncounted(root: pathlib.Path) -> list[tuple[str, int, bool, bool]]:
+    """仕様か実行の記録があるのに、計画のどの段も数えない単体・結合の段 [(段, 仕様の件数, 記録があるか, NG があるか)]。段の名前でなく、数える段の有無で見る。"""
+    names = [_s(x.get("name")) for x in _rows((_load(root, PLAN) or {}).get("levels"))]
+    have = {x for n in names for x in level_names(root, n)[0]}
+    lost = [lv for lv in by_record(test_levels(root)) if lv not in have]
+    if not names or not lost:
+        return []
+    import evidence_book as EB
+    runs, out = EB.load_runs(root / EB.EVIDENCE), []
+    for lv in lost:
+        if lv == UNIT:
+            units, path = EB.load_units(root), root / EB.EVIDENCE / EB.UNIT_DIR / "junit.xml"
+            got = [x["result"] for x in EB.unit_results(root, path)["got"].values()] if path.exists() else []
+            out.append((lv, len(units), path.exists(), "NG" in got))
+            continue
+        spec = EB.load_spec(root, lv.removesuffix("テスト"))
+        ids = {str(it["id"]) for it in spec}
+        ran = any(str(x.get("it")) in ids for r in runs for x in r.get("records") or [])
+        out.append((lv, sum(len(it["patterns"]) for it in spec), ran, ran and any(r["verdict"] == "NG" for r in EB.results(root, spec, runs).values())))
+    return [x for x in out if x[1] or x[2]]
+
+
+def check_plan(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
+    """単体・結合の仕様や記録を数える段が、計画にあるか。無いと、不合格の記録があっても誰も見ない。仕様だけの間は、報告書を起こしてから言う。"""
+    begun = (root / FILE).is_file()
+    return [("error", "TR3", PLAN, f"{lv}の{'実行の記録' if ran else '仕様'}があるのに、計画に数える段が無い（仕様 {n} 件{'。不合格の記録がある' if ng else ''}）"
+             + _next(f"{PLAN} の levels に {lv} の段を足す", f"段の名前が決まった名前でなければ、{FILE} のその段に `test_level: {lv}` を書く", COLLECT))
+            for lv, n, ran, ng in uncounted(root) if ran or begun]
+
+
 # ---------------------------------------------------------------- 書く
 def init(root: pathlib.Path) -> str:
     p = root / FILE
@@ -541,6 +571,10 @@ def collect(root: pathlib.Path) -> str:
     tail = f"。段の決まらない物は数えていない（{'・'.join(unclear)}。{FILE} のその段に test_level を書く）" if unclear else ""
     if gone:
         tail += f"。前に集計した回の記録が手元に無い（{_some(gone)}）。今ある回だけで数えた"
+    if lost := [lv for lv, _, ran, _ in uncounted(root) if ran]:
+        tail += f"。実行の記録があるのに、計画に数える段が無い（{'・'.join(lost)}。{PLAN} の levels に段を足す）"
+    if not rows and lost:
+        return f"件数は未集計のまま{tail}"
     if not rows:
         return f"実行の記録が無い（件数は未集計のまま）{tail}{_next(f'テストを回して、記録を out/evidence/ に取る（取り方は {GUIDE}）', COLLECT)}"
     out = [rows[n] for n in names if n in rows]
@@ -638,7 +672,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd != "check":
         print(f"stage_report: {(init if a.cmd == 'init' else collect)(a.root)}")
         return 0
-    got = check(a.root)
+    got = check(a.root) + check_plan(a.root)
     for lv, code, where, msg in got:
         print(f"{'エラー' if lv == 'error' else '警告'} {code} {where}: {msg}")
     print(f"stage_report: 指摘 {len(got)} 件")

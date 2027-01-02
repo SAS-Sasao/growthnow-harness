@@ -39,6 +39,11 @@ def normalized(title: str) -> str:
     return "".join(unicodedata.normalize("NFKC", title).split())
 
 
+def not_yet(title: str) -> bool:
+    """仮の題か。句点・かっこ・大文字と小文字の違いは見ない（「未定。」「（未定）」「tbd」も同じ）。"""
+    return normalized(title).strip("()[]【】「」。.、").casefold() in {x.casefold() for x in NOT_YET}
+
+
 def width(title: str) -> float:
     """題の長さ。全角（East Asian Width の W・F・A）は 1、半角は 0.5 と数える。"""
     return sum(1 if unicodedata.east_asian_width(c) in "WFA" else 0.5 for c in title)
@@ -55,7 +60,7 @@ def _parts(ut: dict, module_name: str) -> list[str]:
 def faults(ut: dict, module_name: str = "") -> list[str]:
     """この題を止める理由の種類。重なりは 1 件では分からないので duplicates で見る。"""
     title = ut.get("name")
-    if title is None or (isinstance(title, str) and title.strip() in NOT_YET):
+    if title is None or (isinstance(title, str) and not_yet(title)):
         return [MISSING]
     if not isinstance(title, str) or "\n" in title.strip():
         return [SHAPE]
@@ -83,6 +88,6 @@ def duplicates(units: list[tuple[str, dict]]) -> list[list[tuple[str, dict]]]:
     seen: dict[tuple[str, str], list[tuple[str, dict]]] = {}
     for where, ut in units:
         title = ut.get("name")
-        if isinstance(title, str) and title.strip() not in NOT_YET:
+        if isinstance(title, str) and not not_yet(title):
             seen.setdefault((book_key(ut), normalized(title)), []).append((where, ut))
     return [rows for rows in seen.values() if len(rows) > 1]

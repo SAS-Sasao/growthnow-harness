@@ -19,7 +19,7 @@ project:
 # 検査の強さ
 checks:
   glossary: warn               # 用語の検査を止めるか警告か
-  unit_case_title: error       # 単体テスト仕様のケースの題（name）が無い・40 字超・重なる・記号だけを止める（error）か、件数を知らせる（warn）か
+  unit_case_title: error       # 単体テスト仕様のケースの題（name）が無い・全角 40 字超（半角は 0.5 字）・重なる・記号だけを止める（error）か、件数を知らせる（warn）か
   flow_line_overlap: error     # 業務フローのスライドで、出る所も入る所も違う線の重なりを止める（error）か警告（warn）か
   ambiguous_words: [適切に, 柔軟に, 迅速に, 快適に, 必要に応じて, 随時, 容易に, リアルタイム, 別途, など, 等]
 # 実行の既定（/pj の Q&A の既定。答えは docs/00-project/runs/ に残る）

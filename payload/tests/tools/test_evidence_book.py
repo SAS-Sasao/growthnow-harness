@@ -1034,7 +1034,7 @@ def test_欄に書いた表が記録の_DB_に全部無ければ未実施にし_
     recs = _p1_only(good_records())
     recs[1] = dict(recs[1], db="IT-01_P01_S02.db.json")
     d = run_dir(root, "order", recs)
-    (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{"table": "order_header", "where": "", "key": ["order_no"],
+    (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{"table": "order_header", "where": "order_no = 'J0000001'", "key": ["order_no"],
                                                                      "before": [], "after": [{"order_no": "J0000001"}]}], "masked": []}), encoding="utf-8")
     r = EB.results(root, EB.load_spec(root), EB.load_runs(root / EB.EVIDENCE))[("IT-01", "P1")]
     assert r["verdict"] == "未実施" and "order_detail" in r["note"], r
@@ -1121,7 +1121,7 @@ def _db_ok_project(tmp: pathlib.Path) -> tuple[pathlib.Path, dict]:
     recs = _p1_only(good_records())
     recs[1] = dict(recs[1], db="IT-01_P01_S02.db.json")
     d = run_dir(root, "order", recs)
-    (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{"table": "order_header", "where": "", "key": ["order_no"],
+    (d / "IT-01_P01_S02.db.json").write_text(json.dumps({"tables": [{"table": "order_header", "where": "order_no = 'J0000001'", "key": ["order_no"],
                                                                      "before": [], "after": [{"order_no": "J0000001"}]}], "masked": []}),
                                              encoding="utf-8")
     seal(root, d)
@@ -2637,12 +2637,12 @@ def test_シナリオの名前を変えて作り直したら_前の名前の冊�
     root = project(tmp_path)
     run_dir(root, "order", _p1_only(good_records()))
     assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
-    assert "前の名前" not in capsys.readouterr().out
+    assert "前の名前の成績書" not in capsys.readouterr().out
     _rename(root, "受注の登録")
     assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
     out = capsys.readouterr().out
     left = [p.name for p in (root / EB.OUT).rglob("DOC-T06_*_IT-01_電話*.xlsx")]
-    assert len(left) == 1 and "前の名前" in out and left[0] in out
+    assert len(left) == 1 and "前の名前の成績書" in out and left[0] in out
     assert [lv for lv, _, m in EB.check(root) if left[0] in m] == ["warn"] and [lv for lv, _, m in EB.check(root, strict=True) if left[0] in m] == ["error"]
 
 

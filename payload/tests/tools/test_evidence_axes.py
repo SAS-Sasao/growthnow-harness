@@ -221,6 +221,30 @@ def test_決まっていない値と_名前に合わない値と_数え方の違
     assert _passes(root, name) == (False, False)
 
 
+@pytest.mark.parametrize("value", [["内部結合テスト", "総合テスト"], ["単体テスト", "内部結合テスト"], ["単体テスト", "総合テスト"]])
+def test_数え方の違う段を束ねたら_片方の記録を集計しても_通さない(tmp_path, value):
+    """片方だけの件数で、両方の段が済んだように見えるのを止める。"""
+    root = _unit_stage(tmp_path)
+    _edit(root, SR.PLAN, lambda d: d["levels"][0].update(name="まとめの確認"))
+    _edit(root, SR.FILE, lambda d: d["stages"][0].update(level="まとめの確認", test_level=value))
+    SR.collect(root)
+    assert any("数え方が違う" in e for e in TG._stage_errors(root)), TG._stage_errors(root)
+    assert _passes(root, "まとめの確認") == (False, False)
+
+
+@pytest.mark.parametrize("verdict, want", [("合格", PC.MET), ("条件付き合格", PC.MET), ("不合格", PC.UNMET), ("", PC.UNKNOWN)])
+def test_フェーズ完了は_件数がそろっていても_段の判定が合格でなければ満たすにしない(tmp_path, verdict, want):
+    root = TG.staged(tmp_path, levels=("内部結合テスト",))
+    SR.collect(root)
+    TG._stage(root, verdict=verdict, **({"summary": "残る不具合は無い"} if verdict == "条件付き合格" else {}))
+    if verdict == "不合格":
+        _edit(root, SR.FILE, lambda d: d["stages"][0]["exit"][0].update(result="満たさない"))
+    row = TG._phase(root, "内部結合テスト")
+    assert row[0] == want, (row, TG._stage_errors(root))
+    if verdict == "不合格":
+        assert "合格でない段: 内部結合テスト" in row[1], row   # ほかの誤りで落ちたのではない
+
+
 def test_下書きは_名前から決まる段にだけ_決まった値を入れる(tmp_path):
     _write(tmp_path, SR.PLAN, {"levels": [{"name": n, "exit": ["x"]} for n in ("結合テスト", "結合試験", "総合テスト")]})
     SR.init(tmp_path)

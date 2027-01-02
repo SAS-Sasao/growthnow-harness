@@ -8,12 +8,12 @@ name: docs-pages
 on:
   push:
     branches: [main]
-    paths: ["deliverables/**", "docs/00-project/usage/**"]
+    paths: ["deliverables/**", ".harness/made-files.txt", "docs/00-project/usage/**"]
   schedule:
     - cron: "30 21 * * *"
   pull_request:
     types: [opened, synchronize, reopened, closed]
-    paths: ["deliverables/**"]
+    paths: ["deliverables/**", ".harness/made-files.txt"]
   workflow_dispatch:
 
 permissions:

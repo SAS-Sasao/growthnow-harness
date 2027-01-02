@@ -1595,8 +1595,7 @@ O_TITLE_MAX = 21.0   # 分けた枚の題に入れる業務の名前の長さの
 def _flows(m: dict, part: list[str]) -> int:
     """この枚で実際につながる業務のまとまりの数（続く業務だけ）。並びが流れの順でなければ、1 つの流れが枚の中で切れる。"""
     group = {b: frozenset([b]) for b in part if b in m["linked"]}
-    same = [(a, b) for a in group for b in group if a != b and _bp_of(a) == _bp_of(b)]   # 同じ業務の続きの段
-    for a, b in [(a, b) for a, b, _ in m["edges"]] + same:
+    for a, b, _ in m["edges"]:   # 同じ業務の続きの段は、足すと 1 枚を超えるので分けた物。同じ枚には載らない
         if a in group and b in group and group[a] is not group[b]:
             both = group[a] | group[b]
             group.update(dict.fromkeys(both, both))

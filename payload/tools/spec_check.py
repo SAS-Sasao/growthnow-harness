@@ -2720,7 +2720,9 @@ def check_customer_words(repo: Repo, rep: Report):
         rep.warn("N5", DP.OUT, f"比べる枝 origin/{os.environ['GITHUB_BASE_REF']} が読めないので、今回足した語を分けられなかった（全部を警告にした）")
     import ci_scope
     # 同期の枝は、様式の変わった文書と新しい文書を作るので、前からある語でも「足した」に見える。止めずに知らせる
-    sync = os.environ.get("GITHUB_HEAD_REF", "").startswith(ci_scope.SYNC_PREFIX)
+    # 名前だけでは偽れるので、同期の記録（.harness/lock.yaml）を変えていることも条件にする
+    sync = bool(before and os.environ.get("GITHUB_HEAD_REF", "").startswith(ci_scope.SYNC_PREFIX)
+                and (_git_out(repo.root, "diff", "--name-only", "--relative", before[0], "HEAD", "--", ".harness/lock.yaml") or b"").strip())
     for rel, words in hits.items():
         where = f"{DP.OUT}/{rel}"
         new = _new_words(repo.root, where, before) if before and where in before[1] else []

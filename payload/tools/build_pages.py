@@ -21,11 +21,13 @@ from __future__ import annotations
 import argparse
 import html
 import os
+import posixpath
 import re
 import shutil
 import subprocess
 import sys
 from pathlib import Path
+from urllib.parse import unquote
 
 STYLE = (
     "position:sticky;top:0;z-index:50;margin:0;padding:.5rem 1rem;font:14px/1.5 system-ui,sans-serif;"
@@ -128,20 +130,29 @@ def gate_files(tree: Path, root: Path) -> tuple[list[tuple[str, str]], list[tupl
     return stop, stale
 
 
-def drop_unlisted(src: Path, dst: Path, root: Path) -> list[str] | None:
-    """src から dst に写したファイルのうち、道具が作った物の記録（made_files.RECORD）に無い物を外し、その名前を返す。記録の無い案件は None（何も外さない）。
-    社内向けの印が付かないファイル（改名した控え・pptx・xlsx）は中身で見分けられないので、許す一覧の側で守る。"""
+def _entry_links(tree: Path) -> set[str]:
+    """入口の頁（index.html）が指すファイル（tree からのパス）。"""
+    p = tree / "index.html"
+    text = p.read_text(encoding="utf-8", errors="ignore") if p.is_file() else ""
+    refs = (unquote(html.unescape(x)).partition("#")[0].partition("?")[0] for x in re.findall(r'(?:href|src)="([^"]+)"', text))
+    return {posixpath.normpath(x) for x in refs if x and "://" not in x}
+
+
+def drop_unlisted(tree: Path, root: Path) -> tuple[list[str], list[str]] | None:
+    """公開の木 tree のうち、道具が作った物の記録（made_files.RECORD）に無い物を外す。(外した物, うち入口の頁かそこからリンクのある物)。
+    記録の無い案件は None（何も外さない）。社内向けの印が付かないファイル（改名した控え・pptx・xlsx）は中身で見分けられないので、
+    許す一覧の側で守る。写した先を数える（フォルダへのリンクの中身も、写した先では普通のファイルになる）。"""
     import made_files
     made = made_files.read(root)
     if made is None:
         return None
-    gone = []
-    for p in sorted(src.rglob("*")):
-        rel = p.relative_to(src)
-        if p.is_file() and not any(x.startswith("_") for x in rel.parts) and rel.as_posix() not in made and (dst / rel).is_file():
-            (dst / rel).unlink()
+    links, gone = _entry_links(tree), []
+    for p in sorted(tree.rglob("*")):
+        rel = p.relative_to(tree)
+        if p.is_file() and rel.as_posix() != ".nojekyll" and not any(x.startswith("_") for x in rel.parts) and rel.as_posix() not in made:
+            p.unlink()
             gone.append(rel.as_posix())
-    return gone
+    return gone, [x for x in gone if x == "index.html" or x in links]
 
 
 def _tell_unlisted(names: list[str]) -> None:
@@ -236,15 +247,17 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
     blocked: list[tuple[str, str]] = []
     stale: list[tuple[str, str]] = []
     unlisted: list[str] = []
+    cut: list[str] = []   # main で、入口の頁からリンクがあるのに記録に無くて外した物
     # 公開の関門（tools/tailor.py の public_file_gate）。非公開のサイトでも、名前が _ で無い物は公開の扱いで見る
     if main and main.is_dir():
         shutil.copytree(main, out, dirs_exist_ok=True, ignore=INTERNAL)
         main_private, stops = _copy_listed(main, out, private)
         blocked, stale = gate_files(out, main.resolve().parent)
-        gone = drop_unlisted(main, out, main.resolve().parent)
-        if gone is None:
+        got = drop_unlisted(out, main.resolve().parent)
+        if got is None:
             print("build_pages: 道具が作った物の記録（.harness/made-files.txt）が無いので、一覧に無いファイルは外していない。tools/render.py で作り直すと記録ができる")
-        unlisted += gone or []
+        else:
+            unlisted, cut = got
     listed: list[tuple[str, str]] = []
     for number, src, title in previews:
         if not src.is_dir():
@@ -254,10 +267,13 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
         _c, s_ = _copy_listed(src, dst, private)
         bad, old = gate_files(dst, src.resolve().parent)
         stale += [(f"pr/{number}/{r}", w) for r, w in old]
-        unlisted += [f"pr/{number}/{r}" for r in drop_unlisted(src, dst, src.resolve().parent) or []]
-        if bad or s_:   # 1 本の確認依頼の誤りで、承認済みの文書とほかの確認依頼の配信を止めない。このプレビューだけを外して知らせる
+        got = drop_unlisted(dst, src.resolve().parent)
+        gone, missing = got or ([], [])
+        unlisted += [f"pr/{number}/{r}" for r in gone]
+        if bad or s_ or missing:   # 1 本の確認依頼の誤りで、承認済みの文書とほかの確認依頼の配信を止めない。このプレビューだけを外して知らせる
             shutil.rmtree(dst)
-            why = _say(bad + [(x, "公開のサイトに出せない社内向けの文書に「出す」の行がある") for x in s_])
+            why = _say(bad + [(x, "公開のサイトに出せない社内向けの文書に「出す」の行がある") for x in s_]
+                       + [(x, "入口の頁からリンクがあるのに、.harness/made-files.txt に無い") for x in missing])
             print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: {why}")
             continue
         for page in dst.rglob("*.html"):
@@ -287,6 +303,10 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
               file=sys.stderr)
         return 1
     if blocked:
+        return 1
+    if cut:
+        print(f"build_pages: 入口の頁かそこからリンクのあるファイル {len(cut)} 件が、道具が作った物の記録（.harness/made-files.txt）に無いので、公開を止める"
+              f"（前に配信した版が残る）: {'・'.join(cut)}。tools/render.py で作り直し、記録を成果物と同じコミットに入れる", file=sys.stderr)
         return 1
     print(f"build_pages: main={'あり' if main and main.is_dir() else 'なし'}・プレビュー {len(listed)} 件"
           f"・非公開のサイトでだけ載せる社内向けの頁 {len(main_private)} 件 → {out}")

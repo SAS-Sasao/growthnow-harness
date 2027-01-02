@@ -265,7 +265,7 @@ def bindings(root: pathlib.Path, dirs: tuple[str, ...] = BIND_DIRS) -> tuple[set
             if not isinstance(n, ast.Call):
                 continue
             name = getattr(n.func, "id", getattr(n.func, "attr", ""))
-            if name in helpers:
+            if name in helpers and isinstance(n.func, ast.Name):   # 同じ名前の持ち物（table.bind）は別の物
                 f, s = (_arg(_passed(n, slot), consts) if isinstance(slot, tuple) else _arg(slot, consts) for slot in helpers[name])
                 if f and s:
                     pairs.add((f.strip("./"), s.strip()))

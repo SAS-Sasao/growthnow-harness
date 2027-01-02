@@ -166,7 +166,7 @@ HOME_RE = re.compile(r"(?<![\w./])/(?:home|Users|root|tmp|mnt|var|opt|private|wo
 
 
 def no_paths(text: str) -> str:
-    """手元の PC のパス（/home/…・C:\\…）を、ファイルの名前だけにする（冊は発注元が読む。どのファイルかは残す）。"""
+    """手元の PC のパス（利用者のフォルダ・一時フォルダ・C:\\…）を、ファイルの名前だけにする（冊は発注元が読む。どのファイルかは残す）。"""
     return HOME_RE.sub(lambda m: m.group(1) or m.group(2), text)
 
 

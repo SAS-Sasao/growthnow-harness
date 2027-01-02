@@ -2,7 +2,7 @@
 """ci_defined — 作り方の定義のある小さな案件を作り、その中で回す道具の試験を選ぶ（ci.yml と nightly.yml の defined の job）。
 
     uv run --project payload python bin/ci_defined.py make <置き場所>    # 案件を作り、場所を最後の行に出す
-    python3 bin/ci_defined.py files                                     # 守りの hooks を打つ試験（案件の根から見たパス）
+    python3 bin/ci_defined.py files [--base <比べる元>]                 # 守りの hooks を打つ試験と、元から変わった試験（案件の根から見たパス）
 
 配る道具の試験は、案件の CI でも回る。汎用版の中だけで回すと、案件に定義があるときだけ落ちる試験に、案件で初めて気づく。
 案件の中身は手引きの例を読んで置く（docs/stack-definition.md「最小の案件」・env-setup と build-loop の references）。例が古くなると、ここでも落ちる。
@@ -73,10 +73,25 @@ def files() -> list[str]:
     return [f"tests/tools/{n}.py" for n in sorted(found) if n.startswith("test_") and n not in NIGHTLY]
 
 
-if __name__ == "__main__":
-    if sys.argv[1:] == ["files"]:
-        print("\n".join(files()))
-    elif sys.argv[1:2] == ["make"] and len(sys.argv) == 3:
-        print(make(pathlib.Path(sys.argv[2])))
+def changed(base: str, root: pathlib.Path = ROOT) -> list[str]:
+    """base から足したか変えた、配る道具の試験（NIGHTLY は毎晩に任せる）。base が読めなければ落ちる。"""
+    said = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=false", "diff", "--name-only", "--no-renames", "--diff-filter=d", "-z", base, "HEAD", "--",
+                           "payload/tests/tools/test_*.py"], capture_output=True, text=True, check=True).stdout
+    return sorted(p.removeprefix("payload/") for p in said.split("\0") if p and pathlib.PurePosixPath(p).stem not in NIGHTLY)
+
+
+def main(argv: list[str]) -> int:
+    if argv == ["files"] or argv[:2] == ["files", "--base"] and len(argv) == 3:
+        always, more = files(), changed(argv[2]) if len(argv) == 3 else []
+        print(f"ci_defined: 守りの試験 {len(always)} 本と、変わった試験 {len(more)} 本（{'・'.join(more) or 'なし'}）", file=sys.stderr)
+        print("\n".join(sorted({*always, *more})))
+    elif argv[:1] == ["make"] and len(argv) == 2:
+        print(make(pathlib.Path(argv[1])))
     else:
-        sys.exit(__doc__)
+        print(__doc__, file=sys.stderr)
+        return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

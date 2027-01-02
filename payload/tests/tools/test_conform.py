@@ -403,3 +403,29 @@ def test_消えた部品は_比べる元にあったと分かる時だけ_試す
     assert code == 0 and res["parts"] == {} and res["rows"] == {} and "batch" in said and "今の定義に無い" in said, said
     for args in (("batch",), ("bach", "--base", "main"), ("batch", "--base", "no-such")):                # 比べる元が無い・書き間違い・読めない
         assert run(root, *args)[0] == 2, args
+
+
+OLD_LOCK = {"own の無い前の版": ("def own(", "def _own("), "OUTER の無い前の版": ("OUTER", "_OUTER")}
+
+
+@pytest.mark.parametrize("name", OLD_LOCK)
+@pytest.mark.parametrize("args", [("stack.py", "check"), ("conform.py", "run", "api", "--only", "K01")], ids=["check", "conform"])
+def test_確定の道具が前の版なら_直し方を言って止まる(args, name, tmp_path):
+    """同期は、案件が変えた test_lock.py を前の版のまま残す。無い名前を読んで落ちるのでなく、次にする事を出す。"""
+    root = project(tmp_path / "p", toy("api"))
+    at = root / "tools/test_lock.py"
+    was = at.read_text(encoding="utf-8")
+    at.write_text(was.replace(*OLD_LOCK[name]), encoding="utf-8")
+    assert at.read_text(encoding="utf-8") != was
+    p = subprocess.run([sys.executable, str(root / "tools/stacks" / args[0]), *args[1:]], cwd=root, capture_output=True, text=True, encoding="utf-8")
+    assert p.returncode == 2 and "tools/test_lock.py が前の版" in p.stderr and "/sync-projects" in p.stderr and "Traceback" not in p.stderr, p.stdout + p.stderr
+
+
+def test_定義の無い案件は_確定の道具が前の版でも_定義の検査が今までどおり通る(tmp_path):
+    root = project(tmp_path / "p", toy("api"))
+    for f in (DEF, DEF.replace(".yaml", ".json")):
+        (root / f).unlink()
+    at = root / "tools/test_lock.py"
+    at.write_text(at.read_text(encoding="utf-8").replace(*OLD_LOCK["own の無い前の版"]), encoding="utf-8")
+    p = subprocess.run([sys.executable, str(root / "tools/stacks/stack.py"), "check"], cwd=root, capture_output=True, text=True, encoding="utf-8")
+    assert p.returncode == 0, p.stdout + p.stderr

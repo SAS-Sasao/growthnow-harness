@@ -17,8 +17,6 @@ import json
 import os
 import pathlib
 import re
-import signal
-import subprocess
 import sys
 import tempfile
 import time
@@ -26,6 +24,7 @@ import xml.etree.ElementTree as ET
 
 import id_shapes
 import test_lock
+from stacks import launch
 from stacks.unit_numbers import Numbers
 
 PASS, FAIL, SKIP, ODD = "合格", "落ちた", "飛ばした", "合格と言えない"
@@ -33,6 +32,7 @@ GOOD = {"passed", "pass", "success", "successful", "succeeded", "ok", "run", "co
 QUIET = {"properties", "property", "system-out", "system-err", "attachments", "output"}       # 合否を表さない中身
 OLD = 2                                       # 秒。ファイルの時刻と時計の粗さの分
 ZONE = 15 * 3600                              # 秒。時差の書かれていない時刻は、どの時差でも前の物と言えるときだけ前の物とする
+TOOL = pathlib.Path(__file__).with_stem("environment")      # 道具と DB をそろえる物。YAML を読むので、ここには読み込まず、別の過程で走らせる
 WAIT = 1200                                   # 秒。道具の導入・DB の起動・初めの戻しの合わせた上限
 TAIL = 1500                                   # 字。入口の出力の終わり
 SCRATCH = ".claude/state/tmp"                 # 結果の置き場を作る所（Git は無視する）
@@ -151,57 +151,35 @@ def read(folder: pathlib.Path, numbers: Numbers, since: float) -> tuple[list[Cas
 
 
 # ---------------------------------------------------------------- 走らせる
-def launch(root: pathlib.Path, entry: str, args=(), limit: float | None = None, env: dict | None = None) -> tuple[int | None, str]:
-    """入口を 1 回走らせる。入口を起こすのは、どの段もここだけを通る。"""
-    return start([str(root / entry), *args], root, entry, limit, env)
+def enter(root: pathlib.Path, c, entry: str, args=(), limit: float | None = None, values: dict | None = None) -> tuple[int | None, str]:
+    """部品 c の入口を 1 回走らせる。(終了コード, 出力の終わり)。終了コードが None なら、走らせられなかった・時間切れ・出力が多すぎた。
 
-
-def start(argv: list[str], root: pathlib.Path, entry: str, limit: float | None = None, env: dict | None = None) -> tuple[int | None, str]:
-    """(終了コード, 出力の終わり)。終了コードが None なら、走らせられなかった・時間切れ。
-
-    出力は一時のファイルで受ける（入口が起こしたままの子が出力を持ち続けても、待ち続けない）。時間切れは、起こした組ごと止める。"""
-    with tempfile.TemporaryFile() as out:
-        try:
-            p = subprocess.Popen(argv, cwd=root, env={**os.environ, **(env or {})}, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-        except OSError as e:
-            return None, f"{entry} を走らせられない（{e.strerror or e}）。実行の印・1 行目（#! で始まる行）・改行（LF）・1 行目に書いた道具があるかを見る"
-        try:
-            code = p.wait(limit)
-        except subprocess.TimeoutExpired:
-            code = None
-        finally:
-            try:
-                os.killpg(p.pid, signal.SIGKILL)             # 終わった後も、入口が残した子（起こしたアプリなど）を組ごと止める
-            except OSError:
-                pass                                         # もう誰もいない
-            p.wait()
-        size = out.seek(0, os.SEEK_END)
-        out.seek(max(0, size - TAIL * 4))
-        text = out.read().decode("utf-8", "replace").strip()[-TAIL:]
-    return code, text if code is not None else f"{entry} が {limit:g} 秒で終わらない\n{text}".strip()
+    入口は entry の名前（test など）か場所。うまくいかなければ、訳と、渡さなかった環境変数の名前も出力に足す。"""
+    got = launch.run(root, c.data, entry, args, values=values, seconds=limit or limit_of(c))
+    tail = got.out.strip()[-TAIL:]
+    return got.code, "\n".join(filter(None, [got.why, tail] if got.code is None else [tail, got.why]))
 
 
 def limit_of(c) -> int:
     return c.data.get("timeout") or 600
 
 
-def environment():
-    """部品の道具と DB をそろえる物（environment）。それが無い版の汎用版では None。"""
-    try:
-        from stacks import environment
-    except ImportError:
-        return None
-    return environment
+def has_database(c) -> bool:
+    return bool((c.data.get("env") or {}).get("services"))
 
 
-def environment_of(c):
-    """DB を使う部品の DB を戻す物。DB を使わない部品では None。"""
-    return environment() if (c.data.get("env") or {}).get("services") else None
+def _tool(root: pathlib.Path, c, args, limit: float, **more: str) -> tuple[int | None, str]:
+    """道具と DB をそろえる物を、別の過程で走らせる（出力を、終わりの守りの返事に混ぜない）。
+
+    入口ではないので、手元の環境変数を全部渡す。入口に渡す物は、その道具が選ぶ。"""
+    got = launch.run(root, c.data, sys.executable, args, values={**os.environ, **more}, seconds=limit)
+    tail = got.out.strip()[-TAIL:]
+    return got.code, tail if got.code is not None else f"{limit:g} 秒で終わらないか、走らせられない。{tail}"
 
 
-def environment_run(root: pathlib.Path, c, command: str, limit: float, env: dict | None = None) -> tuple[int | None, str]:
-    """そろえる物の命令（prepare・down）を打つ。別の過程にするのは、出力が終わりの守りの返事に混ざらないようにするためである。"""
-    return start([sys.executable, str(environment().__file__), command, "--root", str(root), "--component", c.id], root, f"部品 {c.id} の道具と DB の {command}", limit, env)
+def environment_run(root: pathlib.Path, c, command: str, limit: float, **more: str) -> tuple[int | None, str]:
+    """そろえる物の命令（prepare・down）を打つ。"""
+    return _tool(root, c, [str(TOOL), command, "--root", str(root), "--component", c.id], limit, **more)
 
 
 # 戻した物だけが、今のつなぐ先を知っている。戻した同じ過程から、値をファイルで受け取る
@@ -224,7 +202,7 @@ def database(root: pathlib.Path, c, limit: float) -> tuple[dict, str]:
     """(接続の値, 戻せない理由)。自分が起こした DB だけを戻す（手元の設定の、開発用の DB を消さない）。"""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         out = pathlib.Path(tmp) / "values.json"
-        code, tail = start([sys.executable, "-c", RESET, str(environment().__file__), str(root), c.id, str(out)], root, f"部品 {c.id} の DB の戻し", limit)
+        code, tail = _tool(root, c, ["-c", RESET, str(TOOL), str(root), c.id, str(out)], limit)
         if code != 0:
             return {}, f"試験の前に DB を戻せない（db_reset。終了コード {'無し' if code is None else code}）: {tail}"
         return json.loads(out.read_text(encoding="utf-8")), ""
@@ -232,21 +210,17 @@ def database(root: pathlib.Path, c, limit: float) -> tuple[dict, str]:
 
 def run(root: pathlib.Path, c, ids=(), limit: float | None = None) -> Run:
     """部品 c の試験の入口を 1 回走らせ、結果を読む。ids は UT-001 の形の番号（無ければ全部）。"""
-    entry, limit = c.data["entry"], limit or limit_of(c)
+    limit = limit or limit_of(c)
     until = time.monotonic() + limit
-    env = None
-    if environment_of(c):
-        env, why = database(root, c, limit)
+    values = None
+    if has_database(c):
+        values, why = database(root, c, limit)
         if why:
             return Run(None, [], [why], why)
-    elif reset := entry.get("db_reset"):
-        code, tail = launch(root, reset, limit=limit)
-        if code != 0:
-            return Run(None, [], [f"試験の前に DB を戻せない（入口 db_reset、終了コード {'無し' if code is None else code}）: {tail}"], tail)
     (root / SCRATCH).mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root / SCRATCH, ignore_cleanup_errors=True) as out:
         folder, since = pathlib.Path(out).resolve(), time.time()
-        code, tail = launch(root, entry["test"], [str(folder), *ids], max(1, until - time.monotonic()), env)
+        code, tail = enter(root, c, "test", [str(folder), *ids], max(1, until - time.monotonic()), values)
         if code is None:
             return Run(None, [], [tail], tail)
         return Run(code, *read(folder, Numbers(c), since), tail, not any(p.is_file() for p in folder.rglob("*.xml")))

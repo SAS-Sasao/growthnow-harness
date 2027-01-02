@@ -20,7 +20,6 @@ import os
 import pathlib
 import subprocess
 import sys
-import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent.parent))
 import test_lock  # noqa: E402
@@ -70,7 +69,7 @@ def entry(root: pathlib.Path, c, name: str, *args: str) -> bool:
     if not path:
         say(f"見ていない: {at} は入口が無い（{results.absent(c, name)}）")
         return True
-    code, tail = results.launch(root, path, args, results.limit_of(c))
+    code, tail = results.enter(root, c, name, args)
     say(f"{at}: " + ("通った" if code == 0 else f"落ちた（終了コード {'無し' if code is None else code}）"))
     if code != 0:
         print(tail, flush=True)
@@ -82,14 +81,11 @@ def build(root, g, c) -> bool:
 
 
 def prepare(root, g, c) -> bool:
-    """道具・DB（env.services のある部品）をそろえ、組み立てる。そろえる道具が無い版の汎用版では、入口 setup だけを打つ。"""
-    if results.environment():
-        code, tail = results.environment_run(root, c, "prepare", results.WAIT)
-        say(f"部品 {c.id} の道具と DB: " + ("そろった" if code == 0 else f"そろわない（終了コード {'無し' if code is None else code}）"))
-        print(tail, flush=True)
-        return code == 0 and build(root, g, c)
-    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
-        return entry(root, c, "setup", str(pathlib.Path(tmp).resolve())) and build(root, g, c)
+    """道具・DB（env.services のある部品）をそろえ、組み立てる。"""
+    code, tail = results.environment_run(root, c, "prepare", results.WAIT)
+    say(f"部品 {c.id} の道具と DB: " + ("そろった" if code == 0 else f"そろわない（終了コード {'無し' if code is None else code}）"))
+    print(tail, flush=True)
+    return code == 0 and build(root, g, c)
 
 
 def lint(root, g, c) -> bool:
@@ -116,7 +112,7 @@ def generate(root, g, c) -> bool:
             return {f: test_lock.digest(root / f) for f in guards.Guards(root, g.d).files() if D.hit((row["glob"],), f)}
 
         before = snap()
-        code, tail = results.launch(root, row["command"], limit=results.limit_of(c))
+        code, tail = results.enter(root, c, row["command"])
         after = snap()
         moved = sorted(f for f in before.keys() | after.keys() if before.get(f) != after.get(f))
         if code != 0:

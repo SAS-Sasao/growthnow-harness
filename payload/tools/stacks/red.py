@@ -140,24 +140,21 @@ def at_commit(root: pathlib.Path, sha: str, part: str, uts: set[int], limit: flo
         if c is None:
             raise Unchecked(f"確かめていない（部品 {part}）: {sha[:7]} の時点の定義に、試験の入口を持つこの部品が無い")
         try:
-            _ready(there, c, pathlib.Path(tmp) / "setup", limit or results.limit_of(c))
+            _ready(there, c, limit or results.limit_of(c))
             return check_part(there, g, c, [], uts, limit)
         finally:
-            if results.environment_of(c):                          # DB は写しのために別に起こした物なので、データごと消す
+            if results.has_database(c):                          # DB は写しのために別に起こした物なので、データごと消す
                 code, tail = results.environment_run(there, c, "down", 120)
                 if code != 0:
                     print(f"赤の見直しで起こした DB を片付けられない: {results._short(tail)}")
 
 
-def _ready(there: pathlib.Path, c, place: pathlib.Path, limit: float) -> None:
+def _ready(there: pathlib.Path, c, limit: float) -> None:
     """取り出した案件の道具と DB をそろえ、組み立てる。GITHUB_ENV を空にするのは、片付ける DB のつなぐ先を後の段に渡さないためである。"""
-    entry = c.data["entry"]
-    steps = [("setup", lambda: results.environment_run(there, c, "prepare", results.WAIT, {"GITHUB_ENV": ""}))] if results.environment() else \
-        [("setup", lambda: results.launch(there, entry["setup"], [str(place)], limit))] if entry.get("setup") else []
-    if entry.get("build"):
-        steps.append(("build", lambda: results.launch(there, entry["build"], limit=limit)))
-    place.mkdir()
-    for name, step in steps:
+    steps = {"setup": lambda: results.environment_run(there, c, "prepare", results.WAIT, GITHUB_ENV="")}
+    if c.data["entry"].get("build"):
+        steps["build"] = lambda: results.enter(there, c, "build", limit=limit)
+    for name, step in steps.items():
         code, tail = step()
         if code != 0:
             raise Unchecked(f"確かめていない（部品 {c.id}）: 用意（{name}）が落ちた: {results._short(tail)}")

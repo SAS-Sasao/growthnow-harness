@@ -622,7 +622,7 @@ def later_reason(words: list[str]) -> str | None:
 # 部品の入口を中で走らせる道具 → 入口を走らせない副命令。ほかの副命令は、入口を直に打つのと同じ承認の照らしを通す（知らない副命令も）。
 # 入口を走らせる道具を足したら、ここに足す（tests/tools/test_entry_tools.py が、載っていない道具を見つけて赤になる）
 ENTRY_TOOLS = {"tools/stacks/environment.py": ("check", "down"), "tools/stacks/parts.py": ("list",), "tools/red_check.py": (),
-               "tools/stacks/results.py": (), "tools/stacks/red.py": ()}
+               "tools/stacks/results.py": (), "tools/stacks/red.py": (), "tools/stacks/launch.py": ()}
 
 
 def approved(root: pathlib.Path, head: str, runs) -> str | None:

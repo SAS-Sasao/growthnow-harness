@@ -376,6 +376,66 @@ def test_試験用の字が写った写しを説明書が指すと知らせる(t
     assert (lv, code) == ("warn", "OM12") and "架空" in msg and "説明書向けのデータ" in msg
 
 
+# ---------------------------------------------------------------- 説明書向けのデータで撮る回（out/manual-shots）
+def shoot(root: pathlib.Path, name: str = "1", started: str = "2028-02-16T10:00:00+09:00", fail: bool = False, page: Page | None = None) -> pathlib.Path:
+    """説明書向けに、説明書の手順をなぞって撮る回。結合テストの番号でなく、説明書の番号で記録する。"""
+    d = root / "out/manual-shots" / name
+    rec = EC.Recorder(root, d, {**RUN, "started": started}, runner=lambda args: "")
+    try:
+        with rec.step("UM-01", "P1", 1, page=page or Page(), log=False, screen="SC-06", mark={"登録": Loc((100, 700, 120, 40))}):
+            if fail:
+                raise AssertionError("画面が開かない")
+    except AssertionError:
+        pass
+    return d
+
+
+OWN = {"screen": "SC-06", "shot": "UM-01_P01_S01"}
+
+
+def test_説明書向けに撮った写しは_説明書の番号で指して載せる_テストの成績には混ぜない(tmp_path):
+    import manual_shots as MS
+    root = project(tmp_path)
+    d = shoot(root)
+    data = manual(root, OWN)
+    got = MS.pictures(root, data["items"])
+    assert got["UM-01", 1] == {"image": d / "UM-01_P01_S01_before.png", "marks": [[100, 700, 120, 40]]}
+    assert found(root) == [] and EB.load_runs(root / EB.EVIDENCE) == []
+
+
+def test_説明書向けの撮影が新しい回で落ちたら_前の写しを使わない(tmp_path):
+    import manual_shots as MS
+    root = project(tmp_path)
+    shoot(root)
+    shoot(root, "2", "2028-02-16T11:00:00+09:00", fail=True)
+    data = manual(root, OWN)
+    assert MS.pictures(root, data["items"]) == {}
+    (lv, code, msg), = found(root)
+    assert (lv, code) == ("warn", "OM10") and "UM-01_P01_S01" in msg
+
+
+def test_説明書向けの写しも_画面の定義の違いと差し替えと無い番号は載せない(tmp_path):
+    import manual_shots as MS
+    root = project(tmp_path)
+    d = shoot(root)
+    data = manual(root, OWN)
+    png(d / "UM-01_P01_S01_before.png", (1, 2, 3))
+    assert MS.pictures(root, data["items"]) == {} and [c for _, c, _ in found(root)] == ["OM10"]
+    shoot(root, "2", "2028-02-16T11:00:00+09:00")
+    assert MS.pictures(root, data["items"]) != {}
+    detail(root, fields=[])
+    assert MS.pictures(root, data["items"]) == {} and "画面の定義が変わった" in found(root)[0][2]
+    data = manual(root, {"screen": "SC-06", "shot": "UM-09_P01_S01"})
+    assert [(lv, c) for lv, c, _ in found(root)] == [("error", "OM11")]
+
+
+def test_説明書向けの撮影の記録が無ければ_置き場所を知らせる(tmp_path):
+    root = project(tmp_path)
+    manual(root, OWN)
+    (lv, code, msg), = found(root)
+    assert (lv, code) == ("warn", "OM10") and "out/manual-shots" in msg
+
+
 # ---------------------------------------------------------------- 利用者が読む文は です・ます
 def style(root: pathlib.Path, **data) -> list[str]:
     put(root, MANUAL, {"items": [{"id": "UM-01", "name": "受注を登録する", "who": ["営業の担当"], "screens": ["SC-06", "SC-21"], "steps": data.pop("steps")}], **data})

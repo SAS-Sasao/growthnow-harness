@@ -42,8 +42,8 @@ def made(tmp_path):
     skip = shutil.ignore_patterns("__pycache__")
     shutil.copytree(ROOT / "payload/.claude/hooks", h / "payload/.claude/hooks", ignore=skip)
     shutil.copy(ROOT / "payload/.claude/settings.json", h / "payload/.claude/settings.json")
-    for name in ("after_guard.py", "test_lock.py", "id_shapes.py", "source_yaml.py"):
-        shutil.copy(ROOT / "payload/tools" / name, h / "payload/tools" / name)
+    for path in (ROOT / "payload/tools").glob("*.py"):
+        shutil.copy(path, h / "payload/tools" / path.name)
     shutil.copytree(ROOT / "payload/tools/stacks", h / "payload/tools/stacks", ignore=skip)
     keep(h)
     p = create(h, tmp_path)
@@ -105,3 +105,26 @@ def test_同期と同じ命令に混ぜた書き換えは見つける(made, rel)
         f.write("# x\n")
     said = hook(p, "PostToolUse")
     assert rel in said and "guard_mcp.py" not in said and "ci.yml" not in said
+
+
+@pytest.mark.parametrize("old", sorted((pathlib.Path(__file__).parent / "fixtures/test_lock").glob("*.txt")), ids=lambda p: p.stem)
+def test_案件が変えた前の版の確定の道具が残っても_動いて見つける(made, old):
+    """同期は、案件が変えた tools/test_lock.py を前の版のまま残す。新しい名前を求めると、全部の命令が止まる。"""
+    h, p = made
+    shutil.copy(old, p / "tools/test_lock.py")
+    git(p, "commit", "-qam", "old")
+    assert hook(p, "PreToolUse") == "" and hook(p, "PostToolUse") == ""
+    write(p, TEST, "x\n")
+    assert TEST in hook(p, "PostToolUse") and TEST in hook(p, "PreToolUse")
+
+
+def test_控えに写す道具は_読む部品を全部持つ():
+    """次の回からは控えの写しが動く。足りない部品があると、全部の命令が止まる。"""
+    import ast
+    sys.path[:0] = [str(ROOT / "payload/tools"), str(ROOT / "payload/.claude/hooks")]
+    import after_guard
+    tools = ROOT / "payload/tools"
+    have = [tools / n for n in after_guard.CODE] + sorted((tools / "stacks").rglob("*.py"))
+    need = {n.split(".")[0] for f in have for x in ast.walk(ast.parse(f.read_text(encoding="utf-8")))
+            for n in ([a.name for a in x.names] if isinstance(x, ast.Import) else [x.module or ""] if isinstance(x, ast.ImportFrom) else [])}
+    assert {n for n in need if (tools / f"{n}.py").exists()} <= {n.removesuffix(".py") for n in after_guard.CODE}

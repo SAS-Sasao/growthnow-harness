@@ -79,7 +79,7 @@ def test_承認の表は_決まりと手引きで同じ物を_同じ人と時に
     rule, guide = (table(read(p), "承認する物") for p in (RULE, GUIDE))
     assert [r[:3] for r in rule] == [r[:3] for r in guide]
     said = " ".join(" ".join(r) for r in rule)
-    for word in ("build-definition.yaml", "script/gn/", "env.tools", "env.services", "db_reset"):
+    for word in ("build-definition.yaml", "script/gn/", "env.tools", "env.services", "db_reset", "own_ddl"):
         assert word in said, word
 
 
@@ -131,3 +131,84 @@ def test_手引きの例の定義は_道具を通り_例のファイルは書い
         assert guards.writer(path, in_table), f"{path} を書ける担当がいない"
     ddl = re.search(r'(?m)^own_ddl: \{glob: "([^"*]+)\*\*"', block).group(1) + "tables.sql"
     assert guards.writer(ddl, in_table) == "env-engineer", f"{ddl} を書ける担当がいない"
+
+
+# 作り方の定義の話をする文。書く AI（担当の名前）と、承認する人を書き分ける
+STACK_TEXTS = [RULE, GUIDE, ROOT / "docs/stack-definition.md", ROOT / "payload/.github/CODEOWNERS", CLAUDE / "hooks/_definition.py", CLAUDE / "HARNESS.md",
+               *(CLAUDE / x for x in READERS if x.startswith(("agents/", "skills/env-setup/", "skills/build-loop/"))),
+               CLAUDE / "skills/env-setup/references/components.md"]
+APPROVER = "設計を承認する人"
+
+
+@pytest.mark.parametrize("path", STACK_TEXTS, ids=lambda p: p.name)
+def test_書く担当と承認する人のどちらにも_設計の担当と言わない(path):
+    bad = [n for n, ln in enumerate(read(path).splitlines(), 1) if "設計の担当" in ln]
+    assert bad == [], "書く AI は担当の名前（system-architect など）、承認するのは「設計を承認する人」と書く"
+
+
+def test_承認の表の承認する人は_人だけである():
+    names = {p.stem for p in (CLAUDE / "agents").glob("*.md")}
+    for row in table(read(RULE), "承認する物"):
+        assert row[1] == APPROVER and not [n for n in names if n in row[1]], row
+
+
+def section(text, start, end):
+    return text.split(start, 1)[1].split(end, 1)[0]
+
+
+def test_骨組みは_外の輪の赤より前に_書ける担当が置く():
+    """起動しないアプリを外から叩くと、赤でなく環境の誤りになる。書ける担当は、守りの表で分類 source を持つ担当だけ。"""
+    from stacks import definition
+    writer = definition.WRITERS["source"]
+    loop = read(CLAUDE / "skills/build-loop/SKILL.md")
+    rings = section(loop, "## 2.5", "\n## 3.")
+    assert -1 < rings.find("0. **骨組み**") < rings.find("1. **外の輪の赤**")
+    step = section(rings, "0. **骨組み**", "\n1. ")
+    for word in (writer, "red.skeleton", "alive", "red.marker", "業務の処理と値を書かない", "DL8"):
+        assert word in step, word
+    assert re.search(r"(?m)^\| 骨組み \| `feat: 骨組み ", rings)
+    stages = section(loop, "## 3. 1 周", "\n## 3.5")
+    assert re.search(rf"(?m)^\| 0 \| 骨組み.*\| {writer} \|", stages)
+    assert "feat: 骨組み" in read(CLAUDE / f"agents/{writer}.md")
+    assert "骨組みに業務の処理" in read(CLAUDE / "agents/review-quality.md")
+
+
+def test_環境の_PR_には骨組みを入れないと_順の説明が言う():
+    for path in (RULE, GUIDE):
+        text = read(path)
+        assert "適合の試し" in text and "骨組み" in text, path.name
+    assert "骨組み" in read(CLAUDE / "skills/env-setup/SKILL.md")
+
+
+def test_表の作成の文と試験の_DB_は_書く担当の定義と環境の手順にもある():
+    writes = section(read(CLAUDE / "agents/env-engineer.md"), "## 書くもの", "\n## ")
+    made = section(read(CLAUDE / "skills/env-setup/SKILL.md"), "### 1.1", "\n## ")
+    for word in ("own_ddl", "env.services"):
+        assert word in writes and word in made, word
+    assert "own_ddl" in read(ROOT / "payload/.github/CODEOWNERS")
+
+
+def test_既存の画面を使う部品では_共有の部品を作る周を回さない():
+    loop = section(read(CLAUDE / "skills/build-loop/SKILL.md"), "**画面のある案件の最初の feature は共通部品**", "\n\n")
+    worker = next(ln for ln in read(CLAUDE / "agents/implementer.md").splitlines() if ln.startswith("- **画面は共通部品で組む**"))
+    for text in (loop, worker, read(RULE)):
+        assert re.search(r"`screens` を `absent`", text)
+
+
+def test_入口が無い時は_書く担当を呼んでから_承認を待つ():
+    """まだ誰も書いていない時に待つと、承認する PR が無いまま止まる。"""
+    loop = read(CLAUDE / "skills/build-loop/SKILL.md")
+    assert "loop:blocked" not in section(loop, "## 1. 読む", "\n1. ")
+    step = section(loop, "## 2. 環境", "\n**依存を足すとき**")
+    assert -1 < step.find("`env-engineer` を呼") < step.find("人の承認を待つ") and "loop:blocked" in step
+
+
+def test_名前の標準は_PostgreSQL_のほかの_DB_での直し方を言う():
+    text = read(ROOT / "payload/templates/standards/data.yaml")
+    for word in ("reserved_words", "max_bytes"):
+        assert word in text
+    note = section(text, "# PostgreSQL のほかの DB", "\n    max_bytes")
+    assert len(re.findall(r"https://\S+", note)) >= 2
+    for path in (RULE, CLAUDE / "agents/data-architect.md", CLAUDE / "skills/env-setup/SKILL.md"):
+        assert "reserved_words" in read(path), path.name
+

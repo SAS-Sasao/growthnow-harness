@@ -55,7 +55,7 @@ def test_2_組の名前と口は重ならない(tmp_path):
     a, b = TRY.groups(root, tmp_path / "w")
     assert a.env["COMPOSE_PROJECT_NAME"] != b.env["COMPOSE_PROJECT_NAME"]
     ports = [v for g in (a, b) for k, v in g.env.items() if k.startswith("MOCK_PORT_")]
-    assert len(ports) == len(set(ports)) == 2 * (3 + 4)      # 固定の口 3 つと、IF の口 4 つ
+    assert len(ports) == len(set(ports)) == 2 * (3 + 3)      # 固定の口 3 つと、IF の口 3 つ（相手から呼ばれる IF-02 に口は無い）
     for g in (a, b):
         assert (g.root / PM.COMPOSE).exists() and (g.root / PM.OUT / "IF-03/normal.csv").exists()
 

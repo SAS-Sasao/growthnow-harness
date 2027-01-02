@@ -326,7 +326,7 @@ FILE_LABELS["user-manual.yaml"] = {"not_covered": "載せない画面", "why": "
 FILE_LABELS["handover.yaml"] = {"plan": "引継ぎの計画", "from": "渡す側", "to": "受け取る側", "how": "方法", "kind": "区分", "received": "受け取りの記録",
                                 "received_on": "受け取った日", "by": "受け取った人", "understood": "理解度の確認", "finished_on": "引継ぎを終えた日", "ref": "引き渡す物"}
 FILE_LABELS["test-results.yaml"] = {
-    "defect_source": "不具合を数える台帳", "stages": "テストの段", "level": "段", "verdict": "判定", "judged_on": "判定した日", "judged_by": "判定した人", "summary": "総評",
+    "defect_source": "不具合を数える台帳", "stages": "テストの段", "level": "段", "test_level": "テストの段（決まった値）", "verdict": "判定", "judged_on": "判定した日", "judged_by": "判定した人", "summary": "総評",
     "exit": "終了基準", "num": "番号", "accepted_by": "受け入れた人", "accepted_on": "受け入れた日", "counts": "件数", "planned": "計画した数", "done": "実施した数",
     "ok": "合格した数", "place": "台帳の場所", "counted_on": "集計した日", "counted_by": "集計した人", "external_defects": "外部の台帳の不具合", "total": "件数",
     "open": "残り", "remaining": "残る不具合", "defect": "不具合", "workaround": "回避策", "zero_check": "0 件のときの確かめ", "deviations": "計画との差", "plan": "計画",

@@ -54,11 +54,7 @@ jobs:
           gh api --paginate "repos/$GH_REPO/issues/$N/events?per_page=100" --jq '.[] | {event, label: .label.name, login: .actor.login, at: .created_at} | @json' > out/scope/events.jsonl
           uv run python tools/build_scope.py issue --label "$LABEL" --sender "$SENDER" --sender-type "$SENDER_TYPE" --permission "$may" \
             --body-file out/scope/body.md --comments-file out/scope/comments.jsonl --events-file out/scope/events.jsonl --out out/scope | tee out/scope/result.txt
-          # コメントを最後にする。「始めます」と書いた後に落ちて、始まっていないのに始めた扱いになるのを防ぐ
           cat out/scope/result.txt >> "$GITHUB_OUTPUT"
-          if [ -s out/scope/add.txt ]; then gh issue edit "$N" --add-label "$(cat out/scope/add.txt)" || echo "ラベルを付けられなかった"; fi
-          if [ -s out/scope/remove.txt ]; then gh issue edit "$N" --remove-label "$(cat out/scope/remove.txt)" || echo "ラベルを外せなかった（もう無い）"; fi
-          gh issue comment "$N" --body-file out/scope/comment.md
       - name: 人が答えた包みを、次の job へ渡す
         if: steps.scope.outputs.go == 'true'
         uses: actions/upload-artifact@v4
@@ -68,6 +64,17 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 7
+      - name: 一覧か、始める知らせを Issue に書く
+        # 包みを渡せた後に、コメントを最後に書く。「始めます」と書いた後に落ちて、始まっていないのに始めた扱いになるのを防ぐ
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          N: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          if [ -s out/scope/add.txt ]; then gh issue edit "$N" --add-label "$(cat out/scope/add.txt)" || echo "ラベルを付けられなかった"; fi
+          if [ -s out/scope/remove.txt ]; then gh issue edit "$N" --remove-label "$(cat out/scope/remove.txt)" || echo "ラベルを外せなかった（もう無い）"; fi
+          gh issue comment "$N" --body-file out/scope/comment.md
       - name: 一覧を出せなかったら、Issue に知らせる
         if: failure()
         env:
@@ -113,7 +120,8 @@ jobs:
           N: ${{ github.event.issue.number }}
         run: |
           set -euo pipefail
-          if ! uv run python tools/deploy_gate.py check --target "$DEPLOY" > gate.txt; then
+          printf 'デプロイ先: %s\n' "$DEPLOY" > deploy.txt
+          if ! uv run python tools/deploy_gate.py check --issue-body deploy.txt > gate.txt; then
             cat gate.txt
             gh issue edit "$N" --add-label loop:blocked
             { echo "### ループを止めた（デプロイ先のフェーズゲート）"; echo; cat gate.txt; } > comment.md

@@ -639,7 +639,34 @@ def test_試験が途中で止め切られても_起こした物が残らない(
     assert gone(port)
 
 
+SLOW_END = f"""#!/bin/sh
+setsid '{sys.executable}' apps/NAME/app.py & app=$!
+trap 'sleep 7; kill $app; exit 0' TERM
+wait
+"""
+
+
+def test_片付けに時間のかかる入口を_途中で止め切らず_部品の数だけ長く待たない(tmp_path):
+    """入れ物（コンテナ）を前に出たまま動かす入口は、片付けに 10 秒ほどかかることがある。途中で止め切ると、中のアプリが残る。"""
+    ports = two(tmp_path, **{n: SLOW_END.replace("NAME", n) for n in ("api", "web")})
+    a = outside().Apps(tmp_path)
+    with a.scenario():
+        pass
+    began = time.monotonic()
+    a.stop()
+    assert time.monotonic() - began < 12 and all(gone(p, 0) for p in ports.values())
+
+
+def test_up_でも_片付けに時間のかかる入口を待つ(tmp_path):
+    port = project(tmp_path, start=SLOW_END.replace("NAME", "api"))
+    with watched(tmp_path) as pid:
+        os.kill(pid, signal.SIGKILL)                     # 見張りが先に止め切られ、部品が片付けの途中の形
+        p = cli(tmp_path, "down")
+        assert p.returncode == 0 and gone(port, 0), p.stdout + p.stderr
+
+
 def test_止める合図を無視する部品も_止め切る(apps, monkeypatch):
+    monkeypatch.setattr(outside(), "GRACE", 2)
     a, port = apps(start=f"#!/bin/sh\ntrap '' TERM\n'{sys.executable}' apps/api/app.py\n")
     with a.scenario():
         assert a.http("GET", "/health").status == 200

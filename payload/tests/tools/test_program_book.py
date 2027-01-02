@@ -165,12 +165,16 @@ def test_サマリの_10_本の表は_説明を省かず_見出しの行が上�
     ("説明", {"src/app/domain/order.py": '"""受注(MD-01)。別の決まり。"""\nLIMIT = 1\n'}),
     ("書くテーブル", {"src/app/adapter/persistence.py": '"""受注の保存。"""\nfrom app.application.order_app import run\n\nSAVE = "DELETE FROM orders"\n'}),
     ("呼び合い", {"src/app/adapter/persistence.py": '"""受注の保存。"""\nfrom app.domain.order import LIMIT\n\nSAVE = "INSERT INTO orders SELECT id FROM items"\n'}),
-    ("分け方の業務機能の説明", {"docs/02-design/05-modules/program-map.yaml": yaml.safe_dump({**MAP, "areas": [{**a, "about": "別の説明"} for a in MAP["areas"]]}, allow_unicode=True)}),
+    ("分け方の業務機能の説明", {MAP: None}),
 ])
 def test_行数が同じでも_本に出る中身が変われば_古いと知らせる(tmp_path, part, after):
     """一覧（TSV）には説明と呼び合いが無いので、一覧だけを比べると、古い本を見逃す。"""
     root = project(tmp_path)
     assert tool(root, "write")[0] == 0 and tool(root, "book")[0] == 0
+    if MAP in after:
+        plan = yaml.safe_load((root / MAP).read_text(encoding="utf-8"))
+        plan["areas"][0]["about"] = "別の説明"
+        after = {MAP: yaml.safe_dump(plan, allow_unicode=True)}
     put(root, after)
     code, out = tool(root, "check")
     assert code == 0 and "古い" in out, (part, out)

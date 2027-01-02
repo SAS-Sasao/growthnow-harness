@@ -327,6 +327,61 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>試験を自動で走らせる道具が無い技術（画面の中で編集する製品など）は、ここで分かる。試験を先に書く順は守れないので、その技術を選び直すか、守れないことを承認の表に書いて人が受け入れる。</p>
 <p>DB が PostgreSQL でなければ、テーブルの名前を決める前に、<code>templates/standards/data.yaml</code> の予約語（<code class="nw">reserved_words</code>）と長さ（<code class="nw">max_bytes</code>）を、その DB の値に人が直す。直さないと、その DB で使えない名前が検査を通る。公式の頁の場所は、そのファイルに書いてある。</p>
+<h3 id="s-環境を作れるかを-決める前に見る">環境を作れるかを、決める前に見る</h3>
+<p>PC に入っていない言語の道具や製品を使うときは、確定の前に、担当が「作業する PC・CI・客先の網で環境を作れるか」を型で答える。型ごとの入れ方と、答える表の形は、案件の <code>.claude/skills/env-setup/references/setup-types.md</code> にある。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>型</th>
+<th>例</th>
+<th>人がすること</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="型">圧縮ファイルを置く・配布元の台本で入る</td>
+<td data-label="例">Go・.NET の SDK・Rust</td>
+<td data-label="人がすること"><div class="cw">なし</div></td>
+</tr>
+<tr>
+<td data-label="型">Docker の中だけで動かす</td>
+<td data-label="例">PHP</td>
+<td data-label="人がすること"><div class="cw">Docker を入れる（無ければ）</div></td>
+</tr>
+<tr>
+<td data-label="型">OS の部品が要る</td>
+<td data-label="例">Ruby（PC で組み立てるとき）</td>
+<td data-label="人がすること"><div class="cw">PC の管理者に頼む。Docker の中で動かす形に替えられれば、なし</div></td>
+</tr>
+<tr>
+<td data-label="型">同意・契約・ログインが要る</td>
+<td data-label="例">商用の DB・帳票の製品</td>
+<td data-label="人がすること"><div class="cw">使用許諾に同意し、取った物と鍵のファイルを決めた場所に置く。CI で使ってよい契約かを確かめる</div></td>
+</tr>
+<tr>
+<td data-label="型">Windows だけ・画面の中で編集する</td>
+<td data-label="例">.NET Framework</td>
+<td data-label="人がすること"><div class="cw">技術を選び直すか、機械が確かめない所を受け入れる</div></td>
+</tr>
+<tr>
+<td data-label="型">大きい・時間がかかる</td>
+<td data-label="例">モバイルの開発の道具</td>
+<td data-label="人がすること"><div class="cw">始める前に 1 度だけ取っておく。用意の入口は 15 分で打ち切られる</div></td>
+</tr>
+<tr>
+<td data-label="型">外に出られない網</td>
+<td data-label="例">客先の PC・閉じた網</td>
+<td data-label="人がすること"><div class="cw">網の担当から、通してよい先・証明書・社内の置き場を聞く</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>「できない」が残る技術は確定しない。人がする事は、担当が設計の PR の本文に表で出す。「未確認」の所は、承認の前に答えを決める。</p>
+<p>環境を作る段では、次の命令が、足りない物・する事・聞く先を、全部の部品の分まとめて出す。そろえたら、同じ命令を打ち直す。</p>
+<figure class="term term-shell" aria-label="ターミナル（案件のリポジトリ）で実行する"><div class="term-bar"><span class="term-kind">ターミナル</span><span class="term-where">案件のリポジトリ</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln cmd" data-text="uv run python tools/stacks/environment.py prepare">uv run python tools/stacks/environment.py prepare</span></code></pre></figure>
+
+<p>同意と契約は、担当が代わりにしない。指紋が合わないと出たら、指紋を直さずに、取り寄せた元を人が確かめる。</p>
 <h2 id="s-2-定義を書く">2. 定義を書く</h2>
 <p><code>docs/02-design/00-architecture/build-definition.yaml</code> に書く。次は、裏側が Go と MySQL、画面が同梱の React の例である。</p>
 <figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="components:">components:</span><span class="ln" data-text="  - id: api">  - id: api</span><span class="ln" data-text="    roots: [apps/api]">    roots: [apps/api]</span><span class="ln" data-text="    files:">    files:</span><span class="ln" data-text="      source:   [&quot;apps/api/**/*.go&quot;]">      source:   [&quot;apps/api/**/*.go&quot;]</span><span class="ln" data-text="      test:     [&quot;apps/api/contract/**/*_test.go&quot;]">      test:     [&quot;apps/api/contract/**/*_test.go&quot;]</span><span class="ln" data-text="      internal: [&quot;apps/api/detail/**/*_test.go&quot;]">      internal: [&quot;apps/api/detail/**/*_test.go&quot;]</span><span class="ln" data-text="      depends:  [&quot;apps/api/go.{mod,sum}&quot;]">      depends:  [&quot;apps/api/go.{mod,sum}&quot;]</span><span class="ln" data-text="      other:    [{glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文}]">      other:    [{glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文}]</span><span class="ln" data-text="    entry:">    entry:</span><span class="ln" data-text="      setup: script/gn/api/setup">      setup: script/gn/api/setup</span><span class="ln" data-text="      build: script/gn/api/build">      build: script/gn/api/build</span><span class="ln" data-text="      test: script/gn/api/test">      test: script/gn/api/test</span><span class="ln" data-text="      lint: script/gn/api/lint">      lint: script/gn/api/lint</span><span class="ln" data-text="      start: script/gn/api/start">      start: script/gn/api/start</span><span class="ln" data-text="      db_reset: script/gn/api/db_reset">      db_reset: script/gn/api/db_reset</span><span class="ln" data-text="    results: {unit: junit-xml}">    results: {unit: junit-xml}</span><span class="ln" data-text="    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED, isolate: true}">    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED, isolate: true}</span><span class="ln" data-text="    alive: {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}">    alive: {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}</span><span class="ln" data-text="    env: {tools: [{name: go, version: &quot;1.27&quot;}], services: docker/services.compose.yaml}">    env: {tools: [{name: go, version: &quot;1.27&quot;}], services: docker/services.compose.yaml}</span><span class="ln" data-text="    dependency_commands: [go get, go mod]">    dependency_commands: [go get, go mod]</span><span class="ln" data-text="    absent: {stack: 例なので書いていない, screens: 画面が無い, layers: レビューで見る}">    absent: {stack: 例なので書いていない, screens: 画面が無い, layers: レビューで見る}</span><span class="ln" data-text="  - id: web">  - id: web</span><span class="ln" data-text="    bundle: react-web">    bundle: react-web</span><span class="ln" data-text="own_ddl: {glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文は案件が持つ}">own_ddl: {glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文は案件が持つ}</span></code></pre></figure>
@@ -563,6 +618,14 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td>試験が 1 件も走っていないと出る</td>
 <td><div class="cw">試験の名前に <code class="nw">UT-001</code>・<code class="nw">UT_001</code>・<code class="nw">UT001</code> のどれかがあるか、<code class="nw">test</code> の glob に当たるかを見る</div></td>
+</tr>
+<tr>
+<td>用意の入口が「900 秒で終わらない」と出る</td>
+<td><div class="cw">取る物が大きいか、網が遅い。量を測り、人が 1 度だけ先に取っておく形に替える（上の「環境を作れるかを、決める前に見る」）</div></td>
+</tr>
+<tr>
+<td>「人の用意が要る」と出て終わる</td>
+<td><div class="cw">出た物を全部そろえ、同じ命令を打ち直す。1 つずつ打ち直さなくてよい</div></td>
 </tr>
 <tr>
 <td>環境の用意が終了コード 2 で終わる</td>

@@ -38,7 +38,7 @@ model: opus
 
 ### 1.1 作り方の定義のある案件
 
-`env-engineer` に [references/components.md](references/components.md) を渡し、そのとおりに作らせる。対象は、同梱（`bundle`）でない部品だけ。
+`env-engineer` に [references/components.md](references/components.md) と、道具の入れ方の型 [references/setup-types.md](references/setup-types.md) を渡し、そのとおりに作らせる。PC に無い道具の型は、設計の PR の本文にある「決める前の問い」の表で見る。表が無ければ、`system-architect` に返して埋めさせる。対象は、同梱（`bundle`）でない部品だけ。
 
 | ファイル | 中身 |
 |---|---|
@@ -55,7 +55,8 @@ model: opus
 1. `docker compose config`（書き方の誤り）
 2. `docker compose up -d` → アプリのヘルスチェック・DB への接続 → `docker compose down`
 3. 作り方の定義のある案件は、`uv run python tools/stacks/environment.py prepare` → `reset` → `down` が全部 0 で終わる。`prepare` は、道具の版の照らし・DB の起動・`db_reset` を 2 度まで行う
-4. 動かせない環境（Docker が無いなど）なら、確かめていないこととして返す
+4. `prepare` が「人の用意が要る」で止まったら、出た物をそのまま人に渡し、そろうまで待つ。代わりの物を入れない・同意を代わりにしない・`setup` の確かめを外さない
+5. 動かせない環境（Docker が無いなど）なら、確かめていないこととして返す
 
 ## 3. 終わり方
 

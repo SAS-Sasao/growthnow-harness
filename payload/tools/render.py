@@ -1357,6 +1357,9 @@ def build_names(srcs: dict) -> dict[str, str]:
                     nm = r.get("label") or r.get("name") or r.get("role") or r.get("term")
                     if nm:
                         out.setdefault(r["id"], str(nm))
+    for rel, doc in srcs.items():   # 画面の名前は画面一覧を正にする（要件の想定の画面の古い名前を出さない）
+        if str(rel).endswith("02-screens/screens.yaml") and isinstance(doc, dict):
+            out.update({r["id"]: str(r["name"]) for r in doc.get("items") or [] if isinstance(r, dict) and isinstance(r.get("id"), str) and r.get("name")})
     return out
 
 
@@ -3724,6 +3727,8 @@ def main(argv=None) -> int:
                   + (f"・網羅 {cov}" if cov else "") + f"・上部の文の無い枚 {len(r_['points']['empty'])}")
             for b in r_["points"]["bad"]:
                 print(f"    警告: 上部の文（--check で止まる） {b}")
+            for w_ in [x for x in r_.get("warnings") or [] if x.get("kind") == "画面の写し"]:
+                print(f"    警告: {w_['text']}")
     for e in res["errors"]:
         print(f"  エラー: {e}")
     return 1 if res["errors"] else 0

@@ -7,7 +7,7 @@
         そのシナリオの直近の回が失敗していないこと・撮った後に画像が変わっていないことを見る
 
 検査（tools/ops_docs.py の check から回る）:
-  OM9  画面の写しを指していない手順がある（警告）
+  OM9  画面の番号（screen）があるのに、画面の写しを指していない手順がある（警告）
   OM10 指した写しを載せられない: 撮った記録が無い・合格していない・撮った後に画面の定義が変わった・画面の番号や印を照らせない（警告）
   OM11 手順と写しが食い違う: 番号の形・テストの原本に無い番号・画面の番号の違い・写しに無い印の名前（誤り）
   OM12 載せる写しに試験用の字（e2e・架空など）が写っている。説明書向けのデータで撮り直す（警告）
@@ -82,8 +82,8 @@ def resolve(root: pathlib.Path, items: list) -> tuple[dict, list[tuple[str, str,
 
     if not refs and not runs and not shots:   # 写しも撮った記録も使わない案件には何も言わない
         return pictures, found
-    if bare := [_label(i, n) for i, n, s in steps if not _s(s.get("shot"))]:
-        found.append(("warn", "OM9", MANUAL, f"画面の写しを指していない手順が {len(bare)} 件ある（{'・'.join(bare[:8])}{' ほか' if len(bare) > 8 else ''}）。"
+    if bare := [_label(i, n) for i, n, s in steps if _s(s.get("screen")) and not _s(s.get("shot"))]:   # 画面の無い手順（システムの外の作業）は数えない
+        found.append(("warn", "OM9", MANUAL, f"画面の番号があるのに、画面の写しを指していない手順が {len(bare)} 件ある（{'・'.join(bare[:8])}{' ほか' if len(bare) > 8 else ''}）。"
                                              "載せるなら、手順の shot に写しの番号（IT-01_P01_S02 か UM-01_P01_S02 の形）を書く"))
     mine = [r for r in refs if r[3].startswith("UM-")]
     for at, have, group, how in ((EB.EVIDENCE, runs, [r for r in refs if r not in mine], "画面の試験"), (SHOTS, shots, mine, "説明書向けの撮影")):

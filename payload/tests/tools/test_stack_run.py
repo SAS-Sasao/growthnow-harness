@@ -320,7 +320,7 @@ def test_終わりの値_置き方_印_番号の総当たり(tmp_path, monkeypat
         files = {"無い": {}, "1 本": {"a.xml": whole(rows)}, "2 本": {"a.xml": whole(rows[:1]), "b/c.xml": whole(rows[1:])},
                  "壊れた 1 本と": {"a.xml": whole(rows), "b.xml": "<testsuite>"}, "拡張子だけ違う": {"a.txt": whole(rows)}, "フォルダ": {"a.xml/b": whole(rows)}}[layout]
 
-        def launch(root, entry, args=(), limit=None, files=files, code=code):
+        def launch(root, entry, args=(), limit=None, env=None, files=files, code=code):
             put(pathlib.Path(args[0]), files)
             return code, "出力"
 

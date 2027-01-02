@@ -148,7 +148,7 @@ def test_撮った時に部品の名前と種類を控え_原本が指してい�
     write(root, [step("登録", R(1), "登録"), step("氏名", R(1), "氏名")])
     take(root, [{"登録": part("登録"), "氏名": part("氏名")}])
     marks = records(root / "out/manual-shots/1")[-1]["guide"]["marks"]
-    assert [(m["mark"], m["name"], m["kind"]) for m in marks] == [("登録", "登録", "press"), ("氏名", "氏名", "type")]
+    assert [(m["mark"], m["part"], m["kind"]) for m in marks] == [("登録", "登録", "press"), ("氏名", "氏名", "type")]
     assert [m["texts"] for m in marks] == [[EC.step_sha("「登録」を押します")], [EC.step_sha("「氏名」に値を入れます")]]
 
 
@@ -469,7 +469,7 @@ def test_壊れた原本があっても_撮影は落ちない(tmp_path):
     (root / T.MANUAL).parent.mkdir(parents=True, exist_ok=True)
     (root / T.MANUAL).write_text("items: [", encoding="utf-8")
     take(root, [part("登録")], page=T.WordsPage("画面"))
-    assert records(root / "out/manual-shots/1")[-1]["guide"]["marks"][0]["name"] == "登録"
+    assert records(root / "out/manual-shots/1")[-1]["guide"]["marks"][0]["part"] == "登録"
 
 
 PAGE = """<body style="margin:0;font:16px sans-serif">
@@ -497,7 +497,7 @@ def test_本物のブラウザーで_部品の名前と種類を読み_隠れた
         take(project(tmp_path), [marks], page=page)
         browser.close()
     got = {m["mark"]: m for m in records(tmp_path / "out/manual-shots/1")[-1]["guide"]["marks"]}
-    assert {k: (v["name"], v["kind"]) for k, v in got.items() if k != "下"} == {
+    assert {k: (v["part"], v["kind"]) for k, v in got.items() if k != "下"} == {
         "id": ("ログイン ID 必須", "type"), "状態": ("在籍状態", "choose"), "変更": ("利用者を変更", "press"), "入口": ("利用者・権限管理", "press"),
         "行": ("", "row"), "役割": ("", "group"), "削除": ("削除", "press")}
     assert [k for k, v in got.items() if v.get("hidden")] == ["下"]

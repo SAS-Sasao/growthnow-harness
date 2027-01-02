@@ -586,6 +586,21 @@ def test_道具が無くて走らせられない時は_確かめていないと�
     assert w.replay().returncode == 0
 
 
+def test_確定の時点に定義か入口が無ければ_確かめていないと言う(tmp_path):
+    from stacks import red
+    root = project(tmp_path, SPECS)
+    put(root, {DEF: None, DEF.replace(".yaml", ".json"): None})
+    none = commit(root, "test: 定義が無い")
+    define(root, {"schema": 1, "components": [part()]})
+    put(root, {"script/gn/api/test": None})
+    gone = commit(root, "test: 入口が無い")
+    put(root, entries("api"))
+    commit(root, "chore: 入口")
+    for sha in (none, gone):
+        with pytest.raises(red.Unchecked, match="確かめていない（部品 api）"):
+            red.at_commit(root, sha.strip(), "api", {1})
+
+
 def test_見直しの途中で止めても_作業の木と枝は変わらない(tmp_path):
     w = Work(tmp_path)
     put(w.root, {"script/gn/api/test": "#!/bin/sh\nsleep 60\n"})

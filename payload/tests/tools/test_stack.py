@@ -501,7 +501,7 @@ def test_SD_UT_183_どの欄の差も出す(tmp_path):
     silent = []
     for field, value in OTHER_VALUES.items():
         edits = {f"components.0.{field}": value}
-        if field.startswith("entry."):                        # 入口を消すなら、要らなくなる欄も消して理由を書く
+        if field.startswith("entry.") and value is None:      # 入口を消すなら、要らなくなる欄も消して理由を書く
             name = field.split(".")[1]
             edits[f"components.0.absent.{name}"] = "無い"
             edits |= {"test": {"components.0.results": None, "components.0.red": None}, "start": {"components.0.alive": None}}.get(name, {})

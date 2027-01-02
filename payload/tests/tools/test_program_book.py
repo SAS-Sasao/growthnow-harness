@@ -127,6 +127,15 @@ def test_古い本は知らせ_納める前の確かめでは止める(tmp_path)
     assert tool(root, "check", "--book")[0] == 1
 
 
+def test_文書や配った道具が増えただけでは_古いと言わない(tmp_path):
+    """本の中身（ソースと試験）は変わらない。文書を作るたびに本が古くなると、知らせが読まれなくなる。"""
+    root = project(tmp_path)
+    assert tool(root, "write")[0] == 0 and tool(root, "book")[0] == 0
+    put(root, {"deliverables/index.html": "<p>x</p>\n", "docs/figs/a.js": "1\n", "tests/tools/test_x.py": "x = 1\n", "tools/new.py": "x = 1\n", ".harness/lock.yaml": yaml.safe_dump({"files": {"tools/new.py": "x"}})})
+    code, out = tool(root, "check", "--book")
+    assert code == 0 and "古い" not in out, out
+
+
 def test_集計の表は_本と一緒に出る(made):
     root, _, _ = made
     book = root / program_list.BOOK
@@ -250,7 +259,8 @@ def test_文書一式には_できている本を載せるだけで_ソースの
     assert book.is_file() and book.with_name(book.stem + "_規模.tsv").is_file()          # 古い生成物として消さない
     assert [x for x in render.check(root, out) if "B10" in x] == []
     monkeypatch.undo()
-    assert tool(root, "write")[0] == 0 and tool(root, "check", "--book")[0] == 0         # 文書一式の側が書く印を足しても、指紋が読める
+    assert tool(root, "write")[0] == 0
+    assert tool(root, "check", "--book")[0] == 0, tool(root, "check", "--book")[1]         # 文書一式の側が書く印を足しても、指紋が読める
     book.unlink()
     res = render.render(root, out, today="2028-04-01")
     assert any("DOC-B10" in w and "program_list.py book" in w for w in res["warnings"]), "無い本は、作り方を知らせる"

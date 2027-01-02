@@ -105,8 +105,11 @@ def test_案件のテストの前に_定義の照らしと部品の用意をす�
     assert "tools/stacks/stack.py check" in runs({"steps": steps}) and "pull_request" not in steps[at("tools/stacks/stack.py check")].get("if", "")
 
 
+BASE_IF_PR = "${{ github.event_name == 'pull_request' && '--base FETCH_HEAD' || '' }}"   # PR のときだけ、比べる元を渡す式（PR でなくても段は回す）
+
+
 @pytest.mark.parametrize("name, job, first, count", [
-    ("ci.yml", "app", "tools/stacks/stack.py check", 7), ("ci.yml", "web", "npm run typecheck", 2), ("ci.yml", "parts", "parts.py prepare", 5),
+    ("ci.yml", "app", "tools/stacks/stack.py check", 8), ("ci.yml", "web", "npm run typecheck", 2), ("ci.yml", "parts", "parts.py prepare", 5),
     ("spec-check.yml", "spec-check", "change_log.py guard", 7), ("nightly.yml", "checks", "tools/spec_check.py", 4)])
 def test_前の検査が落ちても_後の検査を全部回し_job_は赤のまま(name, job, first, count):
     """1 つ直すたびに次の違反が見つかると、回し直しが段の数だけ要る。用意（道具を入れる段）が落ちたときだけ飛ばす。"""
@@ -115,13 +118,13 @@ def test_前の検査が落ちても_後の検査を全部回し_job_は赤の�
     checks = steps[next(i for i, s in enumerate(steps) if first in s.get("run", "")):]
     assert len(checks) == count                                                          # 段を足したら、ここと条件を見直す
     for s in checks[1:]:                                                                 # 条件は、許した文との一致で見る。足すと、いつも飛ぶ段や、片方の起動だけの段が作れる
-        only = [" && github.event_name == 'pull_request'"] if re.search("FETCH_HEAD|--base", s["run"]) and "parts.py test" not in s["run"] else [""]
+        only = [" && github.event_name == 'pull_request'"] if re.search("FETCH_HEAD|--base", s["run"].replace(BASE_IF_PR, "")) and "parts.py test" not in s["run"] else [""]
         assert s.get("if") in [f"${{{{ !cancelled(){x}{y} }}}}" for x in ("", *(f" && steps.{i}.outcome == 'success'" for i in ("ready", "prepare"))) for y in only] \
             + ["always()"] * (name == "spec-check.yml" and "report.md" in s["run"] and re.findall(r"tools/\S+", s["run"]) in ([], ["tools/work_overlap.py"])), s.get("name")
     # GitHub は、落ちた段が 1 つでもあれば job を不合格にする。それを消す書き方が無いことを見る
     assert "continue-on-error" not in data and not [s for s in steps if "continue-on-error" in s]
     for s in checks:                                                                     # 失敗を飲む書き方。許すのは、試験が 0 件の終わりの値と、PR へ書く 2 通り目と、知らせるだけの「重なり」の断りだけ
-        left = s["run"].replace("|| [ $? -eq 5 ]", "").replace('tools/work_overlap.py pr "$N" --base "$BASE" || echo "ほかの作業との重なり: 確かめていません', "", 1)
+        left = s["run"].replace(BASE_IF_PR, "").replace("|| [ $? -eq 5 ]", "").replace('tools/work_overlap.py pr "$N" --base "$BASE" || echo "ほかの作業との重なり: 確かめていません', "", 1)
         assert not re.search(r"\|\||&&\s*false|;\s*(true|:)\s*$|set \+e", left if "gh pr comment" not in left else ""), s.get("name")
     ready = {m for s in checks for m in re.findall(r"steps\.(\w+)\.outcome", str(s.get("if", "")))}
     assert ready <= {s.get("id") for s in steps}                                          # 名前を書き間違えると、いつも飛ぶ

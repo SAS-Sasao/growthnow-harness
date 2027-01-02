@@ -17,6 +17,7 @@ meta:
 defect_source: 外部の台帳   # こちらの台帳 / 外部の台帳。1 つの案件で混ぜない
 stages:
 - level: ここに名前を書く   # 全体テスト計画の段の名前
+  test_level: ここにtest_levelを書く   # どのテストの段か（決まった値。2 つにまたがる段は [内部結合テスト, 外部結合テスト]）。名前が原本の段の名前と同じなら省ける
   verdict: 条件付き合格   # 合格 / 条件付き合格 / 不合格。空なら未判定
   judged_on: '2028-03-10'
   judged_by:
@@ -30,7 +31,7 @@ stages:
     accepted_by:
     - SH-01
     accepted_on: '2028-03-10'
-  counts:   # 実行の記録が無い段だけ
+  counts:   # 人がするテストの段（総合・受入・移行）だけ
     planned: 0
     done: 0
     ok: 0

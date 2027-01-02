@@ -24,7 +24,7 @@ color: cyan
 ## 手順
 1. `uv run python tools/evidence_book.py check --feature <この周の feature>` を回し、誤りが 0 件か確かめる。誤りは記録の撮り方の誤りなので、直す担当（テストを書いた担当）と誤りの文を返す
 2. `uv run python tools/evidence_book.py it` と `uv run python tools/evidence_book.py unit` で成績書を作る
-3. テスト結果報告書の原本（`docs/00-project/test-results.yaml`）がある案件では `uv run python tools/stage_report.py collect` で段ごとの件数を集計する（件数を手で書かない）
+3. テスト結果報告書の原本（`docs/00-project/test-results.yaml`）がある案件では `uv run python tools/stage_report.py collect` で段ごとの件数を集計する（単体・結合の件数は手で書かない。総合・受入は人が数え、場所・日・人を添える）
 4. 成績書の件数（OK・NG・保留・未実施）と、NG と未実施のパターンの一覧（シナリオ No.・パターン・理由）を PR の本文の案に入れる
 
 書いてよい場所は `.claude/hooks/policy.json` で決まっていて、外に書こうとすると hooks が止める。

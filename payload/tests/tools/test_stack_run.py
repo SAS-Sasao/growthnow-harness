@@ -10,6 +10,7 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -20,6 +21,7 @@ import red_check as RC
 import source_yaml as yaml
 import test_lock as TL
 from test_stack_guards import DEF, RED, define, git, put
+from test_stack_guards import stop as guard_stop
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
@@ -228,7 +230,7 @@ def log(x): open(os.environ['LOG'], 'a').write(x + chr(10))
 class Failed(Exception): pass
 class CannotRun(Exception): pass
 class Environment:
-    def __init__(self, root, names=None): self.at, self.values = f"{root} {' '.join(names)}", {}
+    def __init__(self, root, names=None, past=False): self.at, self.values = f"{root} {' '.join(names)}{' 前の版も' * past}", {}
     def reset(self):
         log(f"戻す {self.at}")
         print("道具の出力", flush=True)
@@ -306,7 +308,7 @@ def test_赤の見直しは_取り出した写しの側で_DB_を起こして片
     assert not (tmp_path / "later").exists()                       # 片付けた DB のつなぐ先を、後の段に渡さない
     (there,) = {re.search(r"(?:戻す|--root) (\S+)", x)[1] for x in got if "試験" not in x}
     assert there != str(root) and not pathlib.Path(there).exists()
-    assert [x.replace(there, "写し") for x in got] == ["道具 prepare --root 写し --component api", *([] if fail else ["戻す 写し api", "試験 db-1"]), "道具 down --root 写し --component api"]
+    assert [x.replace(there, "写し") for x in got] == ["道具 prepare --root 写し --component api --past", *([] if fail else ["戻す 写し api 前の版も", "試験 db-1"]), "道具 down --root 写し --component api --past"]
 
 
 def test_赤の見直しは_試験の前に組み立てる(tmp_path):
@@ -393,7 +395,7 @@ def test_終わりの値_置き方_印_番号の総当たり(tmp_path, monkeypat
         files = {"無い": {}, "1 本": {"a.xml": whole(rows)}, "2 本": {"a.xml": whole(rows[:1]), "b/c.xml": whole(rows[1:])},
                  "壊れた 1 本と": {"a.xml": whole(rows), "b.xml": "<testsuite>"}, "拡張子だけ違う": {"a.txt": whole(rows)}, "フォルダ": {"a.xml/b": whole(rows)}}[layout]
 
-        def enter(root, c, entry, args=(), limit=None, values=None, files=files, code=code):
+        def enter(root, c, entry, args=(), limit=None, values=None, past=False, files=files, code=code):
             put(pathlib.Path(args[0]), files)
             return code, "出力"
 
@@ -528,8 +530,19 @@ def test_契約の試験に混ざった_番号の無い試験も_赤の確かめ
         assert (kinds(res), res["ok"]) == ({"UT-003": "未実装", test.split()[0]: want}, want == "未実装"), (name, res["rows"])
 
 
+@pytest.mark.parametrize("name, group, ours", [
+    ("other", "", True), ("Other > 端数を 切る", "", True), ("TestOther/小さい値", "", True), ("other[1-2]", "", True), ("[1] 100", "com.x.OtherTest", True),
+    ("丸め", "", False), ("Detail > 丸め", "", False), ("正しい", "a.DetailTest", False), ("正しい", "", None), ("どこにも無い", "", None)])
+def test_番号の無い試験の出どころは_名前か入れ物が片方の文にだけあるかで決める(name, group, ours):
+    from stacks import red
+    from stacks.results import PASS, Case
+    here, there = ["other; '端数を 切る'; func TestOther(; class OtherTest; '正しい'"], ["'丸め'; class DetailTest; '正しい'"]
+    assert red._from(Case(name, group, PASS, "", frozenset()), here, there) is ours
+    assert red._from(Case("どこにも無い", "", PASS, "", frozenset()), here, []) is True      # 番号の無い試験を持つファイルが、ほかに無い
+
+
 @pytest.mark.parametrize("rows, name, kind", [
-    (f"<testcase name='UT-003 c'>{MARK}</testcase><error message='teardown broke'/>", "（組）r.xml", "テストの誤り"),      # 読み込みや後始末の失敗
+    (f"<testcase name='UT-003 c'>{MARK}</testcase><testcase name='UT-001 a'/><error message='teardown broke'/>", "（組）r.xml", "テストの誤り"),      # 読み込みや後始末の失敗
     (f"<testcase name='UT-003 c'>{MARK}</testcase>", "UT-001", "テストの誤り"),                                         # 前に確定した UT が走らない
     (f"<testcase name='UT-003 c'>{MARK}</testcase><testcase name='UT-001 a'><skipped/></testcase>", "UT-001", "テストの誤り"),
     (f"<testcase name='UT-003 c'>{MARK}</testcase><testcase name='UT-001 a'/><testcase name='UT-009 x'/>", "UT-009", "テストの誤り"),   # ファイルから読めない番号
@@ -793,6 +806,63 @@ def test_写しの_main_の記録は_元の案件の物に合わせる(tmp_path,
 
 def R_kinds(rows):
     return [r["kind"] for r in rows]
+
+
+@pytest.fixture(scope="module")
+def approved(tmp_path_factory):
+    """道具の写しがあり、入口が main に 2 回承認されて変わった案件。1 回目の版の時に確定した試験がある。"""
+    w = Work(tmp_path_factory.mktemp("approved"))
+    root = w.root
+    for d in ("tools", ".claude/hooks"):
+        shutil.copytree(ROOT / d, root / d, ignore=shutil.ignore_patterns("__pycache__"), dirs_exist_ok=True)
+    git(root, "switch", "-q", "main")
+    put(root, {".gitignore": ".claude/state/\nmade/\n__pycache__/\nran\n"})
+    first = commit(root, "chore: 道具")
+    record = lambda: git(root, "update-ref", "-m", "fetch origin: fast-forward", "refs/remotes/origin/main", "main")  # noqa: E731
+    record()
+    git(root, "switch", "-q", "-C", "build/a")
+    w.bones(1)
+    w.red(1)
+    old = git(root, "rev-parse", "HEAD").strip()
+    git(root, "switch", "-q", "main")
+    commit(root, "chore: 入口を直す", {"script/gn/api/lint": OK + "# 2 回目\n"})
+    record()
+    git(root, "switch", "-q", "build/a")
+    git(root, "merge", "-q", "--no-edit", "main")
+    return root, first.strip(), old
+
+
+def looked(root, base: str) -> tuple[int, str]:
+    """人がいない間に、その案件の道具で赤を見直す。"""
+    p = subprocess.run([sys.executable, str(root / "tools/stacks/parts.py"), "--root", str(root), "replay", "api", "--base", base], capture_output=True, text=True,
+                       env={**{k: v for k, v in os.environ.items() if k != "GITHUB_STEP_SUMMARY"}, "GROWTHNOW_LOOP": "1"})
+    return p.returncode, p.stdout + p.stderr
+
+
+@pytest.mark.parametrize("main", ["そのまま", "動かした", "無い"])
+def test_人がいない間の見直しは_前に承認された入口で走り_承認の前の入口では走らない(approved, tmp_path, main):
+    root, first, old = approved
+    here = tmp_path / "p"
+    shutil.copytree(root, here, symlinks=True)
+    good, bad = here, tmp_path / "bad"
+    shutil.copytree(root, bad, symlinks=True)
+    # 承認の前の入口を、試験の確定と一緒に commit し、後で元に戻す
+    was = (bad / "script/gn/api/test").read_text(encoding="utf-8")
+    Work.bones(type("W", (), {"root": bad})(), 2)
+    put(bad, {"script/gn/api/test": was.replace("import html", f"open({str(tmp_path / 'ran')!r}, 'w').close()\nimport html"), "apps/api/f2/a_spec.zz": zz("UT-002 c2 2\n")})
+    commit(bad, "test: 赤 UT-002", body=RED)
+    lock(bad, "f2")
+    evil = commit(bad, "test: 確定 f2").strip()
+    commit(bad, "chore: 戻す", {"script/gn/api/test": was})
+    for at, tip in ((good, old), (bad, evil)):
+        if main == "動かした":                                    # 手元の main の枝は誰でも動かせる。承認の記録ではない
+            git(at, "branch", "-f", "main", tip)
+        elif main == "無い":
+            git(at, "branch", "-D", "main")
+    code, said = looked(good, first)
+    assert code == 0 and "未実装 1" in said, said
+    code, said = looked(bad, old)
+    assert code == 1 and "承認" in said and "確かめていない" in said and not (tmp_path / "ran").exists(), said
 
 
 def test_履歴の浅い案件では_見直さずに_直し方を言って止まる(tmp_path):
@@ -1121,17 +1191,9 @@ def test_パスの持ち主は_自分で書いた部品だけを答える(tmp_pa
 
 
 # ---------------------------------------------------------------- 終わりの守り
-STUBS = {"tools/test_lock.py": "", "tools/spec_check.py": ""}
-
-
 def stop(root) -> str:
-    """終わりの守りの答え（止めなければ空）。ほかの検査は、落ちない台本に替え、入口は main に入った形にする。"""
-    commit(root, "chore: 入口")
-    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
-    env = {**os.environ, "GROWTHNOW_LOOP": "1", "CLAUDE_PROJECT_DIR": str(root)}
-    p = subprocess.run([sys.executable, str(ROOT / ".claude/hooks/stop_check.py")], input=json.dumps({"cwd": str(root)}), cwd=root, capture_output=True, text=True, env=env)
-    assert p.returncode == 0, p.stderr
-    out = json.loads(p.stdout) if p.stdout.strip() else {}
+    """終わりの守りの答え（止めなければ空）。道具と hook の写しがある案件で走らせ、入口は main に入った形にする。"""
+    out = guard_stop(root, (root / "script/gn/api/test").read_text(encoding="utf-8"))
     return out.get("reason", "") or out.get("systemMessage", "")
 
 
@@ -1141,7 +1203,7 @@ M5 = ["0 件", "落ちたのに 0", "途中で切れた XML", "空の XML", "別
 @pytest.mark.parametrize("name", M5)
 def test_終わりの守りは_入口が0で終わっても結果の中身で止める(name, tmp_path):
     row = next(r for r in SPEC["results"]["rows"] if r["id"] == name)
-    root = project(tmp_path, {**SPECS, **STUBS})
+    root = project(tmp_path, SPECS)
     lock(root, "f1")
     assert stop(root) == ""
     put(root, {"script/gn/api/test": writer(row)})
@@ -1154,7 +1216,7 @@ def test_試験の入口が無い部品に確定した試験があれば_見て�
     for x in ("test", "results", "red"):
         p["entry"].pop(x, None) if x == "test" else p.pop(x)
     p["absent"]["test"] = "走らせる道具が無い"
-    root = project(tmp_path, {**SPECS, **STUBS}, p)
+    root = project(tmp_path, SPECS, p)
     lock(root, "f1")
     told = stop(root)
     assert "部品 api" in told and ("見ていない" in told or "走らせていない" in told)

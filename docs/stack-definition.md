@@ -301,13 +301,13 @@ def _(box, state):
 |---|---|
 | `bash tools/stacks/e2e-up.sh` | `docker/e2e-up.sh` があれば、それを打つ。無ければ次の `up` を打つ。`--check` を付けると、起こし方があるかだけを見る |
 | `uv run python tools/stacks/outside.py up` | `build` → `db_reset` → `start` → `seed` の順に打ち、部品を起こしたまま終わる（見張りのプロセスが 1 つ残る）。途中で落ちるかやめたら、起こした物を止めて 0 以外で終わる |
-| `uv run python tools/stacks/outside.py down` | `up` が起こした部品だけを止める。DB は止めない。番号（ポート）が空かなければ 1 で終わり、記録を残す |
+| `uv run python tools/stacks/outside.py down` | `up` が起こした部品だけを止める。DB は止めない。番号（ポート）が空かなければ 1 で終わり、記録を残す。`up` の記録が無ければ、そう言う |
 | `uv run python tools/stacks/outside.py url 部品` | 部品の URL の頭を出す |
 
 - DB を使う案件では、先に `uv run python tools/stacks/environment.py prepare` で道具と DB をそろえる
 - `up` は `db_reset` を打つので、`env.services` の DB の中身は消える
 - `db_reset` と `seed` は、道具が起こした DB（`env.services`）のある案件でだけ書ける。無い案件で打つと、手元の設定が指す開発用や外の DB に届くためである
-- 部品の記録は `out/nightly/app/` に残る。`up` の記録は `up.log`
+- 部品の記録は `out/nightly/app/` に残る。`up` の記録は `up.log`。このフォルダを消すか、作業場所を動かすと、見張りが気づいて部品を止める
 - 起動の入口が無い部品（同梱の `python-api` と `react-web` など）は起こさず、名前と理由を出す。その部品も要る画面の試験は、今までどおり `docker/e2e-up.sh` を書く
 
 ## 結果の読み取りの約束

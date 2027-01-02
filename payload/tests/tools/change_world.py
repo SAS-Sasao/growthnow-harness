@@ -146,9 +146,11 @@ class Story:
     def waiting(self, gate):
         """gate 番目の凍結より後の版に入れると書いてあり、今の原本に見えている行が無い件の番号。見えている行とは、後の版の件を除いて当て直した文と違う、その件の後の文。"""
         late = [k for k in self.effective() if k["target"] > gate]
+        rows = lambda c: {self.shown(x) for x, at in self.cells.items() if at == self.cells[c]}   # noqa: E731
         while True:                  # 見えている件は待たないので、その件は入れた形で、もう一度比べる
             plain = self.target({k["id"] for k in late})
-            rest = [k for k in late if not any(self.shown(c) == b != self.shown(c, plain) for c, (_, b) in k["lines"].items())]
+            # 消す行が見えているのは、消す文がその欄に 1 つも無いとき（同じ文は原本に 1 つしか残らない）
+            rest = [k for k in late if not any(self.shown(c) == b != self.shown(c, plain) and (b or self.shown(c, plain) not in rows(c)) for c, (_, b) in k["lines"].items())]
             if rest == late:
                 return {k["id"] for k in late}
             late = rest
@@ -172,12 +174,21 @@ class Story:
         return (src or self.src)[cell] if self.there(cell, src) else None
 
     def same(self, src, out=()):
-        want = self.target(out)
-        return all(self.shown(c, src) == self.shown(c, want) for c in self.cells)
+        """原本が、期待する文のとおりか。同じ欄の同じ文は原本に 1 つしか残らないので、升ごとでなく、欄ごとの文の集まりで比べる。"""
+        rows = lambda x: {(at, self.shown(c, x)) for c, at in self.cells.items()} - {(at, None) for at in self.cells.values()}   # noqa: E731
+        return rows(src) == rows(self.target(out))
+
+    def stands(self, k, cell):
+        """件の行が、今も入ったままか: 升の文が、その件の後の文か、その後に承認した件の後の文である（取り除かれていない）。"""
+        alive = self.effective()
+        at = next(n for n, x in enumerate(alive) if x["id"] == k["id"])
+        return not self.there(cell) or self.shown(cell) in {x["lines"][cell][1] for x in alive[at:] if cell in x["lines"]}
 
     def touched(self, cell):
-        """凍結の後に効いた件が触ったか、期待する文とまだ違う升か（小さな直しをしてはいけない升）。"""
-        return any(cell in k["lines"] and k["id"] and k["id"] not in self.frozen for k in self.effective()) or self.src[cell] != self.want(cell)
+        """期待する文を決める、いちばん上の件がまだ凍結されていないか、期待する文とまだ違う升か（小さな直しをしてはいけない升）。
+        下に重なった件は、後の版に入れる物でも、もう文を決めないので数えない。"""
+        top = next((k for k in reversed(self.effective()) if cell in k["lines"]), None)
+        return bool(top and top["id"] and top["id"] not in self.frozen) or self.src[cell] != self.want(cell)
 
     def asked(self):
         """効く件のうち、原本を変える件（確かめの記録が要る）。"""
@@ -189,9 +200,8 @@ class Story:
         return self.same(self.src, out) and all(k["id"] in self.seen for k in self.asked() if k["id"] not in out)
 
     def may_review(self, k):
-        """確かめの記録を残してよいか: 原本が期待する文（その件は、入れる版が後でも入れた形で見る）と同じで、その件の変更が、起票の後に本当に入っている。"""
-        out = self.waiting(self.version + 1) - {k["id"]}
-        return self.same(self.src, out) and all((k["id"], c) in self.entered for c in k["lines"])
+        """確かめの記録を残してよいか: 原本が期待する文と同じで、その件の変更が、起票の後に本当に入り、取り除かれていない。"""
+        return self.same(self.src, self.waiting(self.version + 1)) and all((k["id"], c) in self.entered and self.stands(k, c) for c in k["lines"])
 
     # ---- 原本と台帳を書く
     def files(self, src=None, extra=()):

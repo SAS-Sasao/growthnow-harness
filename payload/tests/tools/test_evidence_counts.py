@@ -263,5 +263,5 @@ def test_数える段の無い記録は_設計書の検査でも止まる(tmp_pa
     root = TG.staged(tmp_path, levels=("総合テスト",))
     TG._stage(root, counts=TG.HAND)
     rep = SC.Report()
-    SC.check_operation_docs(SC.Repo(root), rep)
+    SC.check_operation_docs(SC.Repo(root, rep), rep)
     assert "数える段が無い" in str(vars(rep))

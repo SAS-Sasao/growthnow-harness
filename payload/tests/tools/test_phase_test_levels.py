@@ -113,3 +113,12 @@ def test_計画に無い段は_ほかのフェーズを止めない(judge):
 def test_テストの段が終わらないフェーズには_空の_test_level_を書ける(judge):
     got = judge(["実装", "結合テスト", {"name": "テスト計画", "test_level": []}, "総合テスト", "受入テスト"], dict.fromkeys(STAGES, "合格"))
     assert got["テスト計画"] is None and got["総合テスト"][0] == PC.MET
+
+
+def test_段の名前が決まらない時は_その段の名前をそのまま書く例を出し_書けば通る(judge):
+    have = {**dict.fromkeys(STAGES, "合格"), "移行リハーサル": "合格"}
+    rows = ["実装", "結合テスト", "総合テスト", "受入テスト", "移行のリハーサル"]
+    r, why, _ = judge(rows, have)["受入テスト"]
+    assert r == PC.UNKNOWN and "`test_level: [移行リハーサル]`" in why, why
+    got = judge([*rows[:-1], {"name": rows[-1], "test_level": ["移行リハーサル"]}], have)
+    assert got["受入テスト"][0] == PC.MET and "移行リハーサル" in got["移行のリハーサル"][1]

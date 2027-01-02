@@ -69,6 +69,7 @@ def test_仕上げの関数は_行と列の改頁を番号順に並べ_重なり
     assert [b[1:] for b in breaks(tmp_path / "a.xlsx")] == [("rowBreaks", [23, 51, 79]), ("colBreaks", [3, 7])] * 2
 
 
+@pytest.mark.listing
 def test_本を保存する所は_全部_仕上げの関数を通る():
     """新しい本を作る道具が増えても、並べ直しを通さずに保存できないようにする。"""
     missed = []

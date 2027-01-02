@@ -196,6 +196,7 @@ levels:
   D3: {level: 高, from: spec, what: 画面・IF の項目の行き先の属性が無い, why: 参照先が無い}
   D4: {level: 高, from: spec, what: 画面の詳細（項目・型・動き）の欠け, why: 画面を実装できない}
   D5: {level: 高, from: spec, what: 外部 IF の項目の対応・型・エラー・再送の欠け, why: 相手との受け渡しを作り間違える}
+  D5.打ち間違い: {level: 低, from: spec, what: 取り決めのファイルの欄の名前（agreement）の打ち間違い, why: 名前の形から推し量るので、止めずに知らせる}
   D6: {level: 中, from: spec, what: 結合テストのシナリオ・手順の欠け・またがないシナリオ, why: 何をまとめて確かめるかの説明が足りない}
   D7: {level: 高, from: spec, what: 機能・バッチの入力・処理・出力・失敗の扱いの欠け, why: 実装できない}
   D8: {level: 低, from: spec, what: 業務に入らず共通の基本設計書に入る機能・画面, why: 文書の分け方の揃え}

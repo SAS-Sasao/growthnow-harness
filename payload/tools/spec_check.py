@@ -985,6 +985,24 @@ def check_common(repo: Repo, rep: Report, build: bool = False):
 AGREEMENT_KEYS = ("file", "version", "owner", "check")   # interfaces.yaml の agreement に書ける欄
 
 
+def near_agreement(key: str) -> bool:
+    """欄の名前が agreement の打ち間違いか（大文字と小文字の違い、または 2 字までの抜け・余り・書き違い・隣の入れ替え）。
+    名前の形から推し量るので、知らせるだけに使う。"""
+    want, got = "agreement", key.lower()
+    if key == want or abs(len(got) - len(want)) > 2:
+        return False
+    rows = [list(range(len(want) + 1))]
+    for i, c in enumerate(got, 1):
+        row = [i]
+        for j, w in enumerate(want, 1):
+            cost = min(rows[-1][j] + 1, row[j - 1] + 1, rows[-1][j - 1] + (c != w))
+            if i > 1 and j > 1 and c == want[j - 2] and got[i - 2] == w:
+                cost = min(cost, rows[-2][j - 2] + 1)
+            row.append(cost)
+        rows.append(row)
+    return rows[-1][-1] <= 2
+
+
 def check_interface_details(repo: Repo, rep: Report):
     """D5 IF 詳細設計書の中身: 項目の対応・エラーの扱い・再送。相手の担当と合意する表なので、欠けは警告で出す。
     入出力の項目（fields）は必須（オーナー指摘 2026-12-21「IF 情報足りなくね？」）。"""
@@ -1002,6 +1020,10 @@ def check_interface_details(repo: Repo, rep: Report):
             rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} にエラーの扱い（errors）が無い")
         if not itf.get("retry"):
             rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} に再送の決め（retry: 回数・間隔・止めた後）が無い")
+        for k in itf:
+            if near_agreement(str(k)):
+                rep.warn("D5.打ち間違い", repo.dp("interfaces.yaml"), f"{iid} の欄「{k}」は agreement（取り決めのファイル）の打ち間違いに見える。"
+                                                              "このままでは設計書に「取り決めのファイル」「設計書との照合」の 2 行が出ない")
         if "agreement" in itf:
             a = itf["agreement"]
             file = str(a.get("file") or "").strip() if isinstance(a, dict) else ""

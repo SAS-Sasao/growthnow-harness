@@ -18,6 +18,9 @@ containers:
 - name: ここに名前を書く
   tech: ここに技術を書く
   responsibility: ここに責任を書く
+- name: ここに別の名前を書く
+  tech: ここに技術を書く
+  responsibility: ここに責任を書く
 crosscutting:
 - topic: ここに議題を書く
   decision: ''

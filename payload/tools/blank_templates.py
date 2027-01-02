@@ -268,10 +268,13 @@ def point_refs(value, ids: dict[str, str]):
 ROWS_PER_KIND = (("functional-requirements", "items", "kind", ("帳票", "データ", "外部IF")),
                  ("nonfunctional-requirements", "items", "category", ("移行性",)),
                  ("operations", "tasks", "area", ("保守",)),
-                 ("modules", "items", "container", ("ここに別の構成要素を書く",)))   # 2 種類あるとモジュール設計書に列が出る形を見本にする
+                 ("architecture", "containers", "name", ("ここに別の名前を書く",)),   # 構成要素が 2 つあると、モジュール設計書に列が出る形を見本にする
+                 ("modules", "items", "container", ("ここに別の名前を書く",)))
 
 
 def rows_per_kind(stem: str, data: dict) -> dict:
+    if stem == "modules" and (data.get("items") or [{}])[0].get("container"):
+        data["items"][0]["container"] = "ここに名前を書く"   # 方式の構成要素の名前と同じ字にする（方式に無い名前は列の数に入らない）
     for name, key, field, values in ROWS_PER_KIND:
         rows = data.get(key)
         if stem != name or not rows or not isinstance(rows[0], dict):
@@ -387,7 +390,7 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに関数の名前を書く", "ここに機能を書く"))
         if rel.endswith("/test-results.yaml"):   # 段の名前は、全体テスト計画の段（levels の name）と同じ字にする
             data = json.loads(json.dumps(data, ensure_ascii=False, default=str).replace("ここに段を書く", "ここに名前を書く"))
-        if rel.startswith(("docs/01", "docs/02-design/05-modules", "docs/02-design/06-tests", "docs/03")):
+        if rel.startswith(("docs/01", "docs/02-design/00-architecture", "docs/02-design/05-modules", "docs/02-design/06-tests", "docs/03")):
             data = rows_per_kind(pathlib.PurePosixPath(rel).stem, data)
         out[rel] = dump(data, comments)
     out[f"specs/design/{BIZ}/openapi.yaml"] = OPENAPI

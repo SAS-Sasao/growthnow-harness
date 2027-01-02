@@ -695,8 +695,8 @@ class Guard:
         if b["how"] == "flag":
             return all([self.git("update-index", x, "--", path) is not None for x in ("--no-assume-unchanged", "--no-skip-worktree")])      # 1 度に 1 つしか効かない
         fp = None if b["how"] in ("extra", "folder") else self.source(path) if b["how"] == "test" else self.was["snap"].get(path)
-        data = self.git("cat-file", "blob", fp.split()[1]) if fp else None
-        if fp and data is None:
+        data = self.git("cat-file", "blob", fp.split()[1]) if fp and fp != "unreadable" else None
+        if data is None and (fp or b["how"] == "test"):         # 戻す中身が無い。今のファイルを動かさない
             return False
         for up in [*reversed(at.parents)]:
             rel = os.path.relpath(up, self.root)
@@ -819,7 +819,7 @@ def stop_text(bad: list[dict], told: set[str], can: bool) -> str:
     if mine:
         out += f"\n{listed(mine)}\n" + (
             f"戻す命令: {RESTORE}（戻るまで、この命令と git status・git diff のほかは止まる。変えた中身は {ASIDE}/ に残る）" if can else
-            "Git の記録が無いので、道具では戻せない。人を呼ぶ") + \
+            "戻す中身が Git の記録に無いので、道具では戻せない。人を呼ぶ") + \
             "\n変える必要があるなら、戻してから正しい手順で行う: 確定と改訂は tools/test_lock.py、定義・入口・設定は書いてよい担当が Edit・Write で書く。期待値を変えたいときは人を呼ぶ"
     if known:
         out += f"\n人に知らせ、答えを待っている変更:\n{listed(known)}\n担当は戻さず、本体の会話に返す（人が受け入れるか、本体が戻す）"
@@ -852,16 +852,16 @@ def handle(inp: dict, root: str | None = None, kept: str | None = None) -> dict:
             if hit:
                 g.take(path)
                 bad[:] = [b for b in bad if b not in hit]
-        told = {*g.was["told"]} & {b["key"] for b in bad}
+        told, tried = {*g.was["told"]} & {b["key"] for b in bad}, False
         leave = told if strict and not alone else set()
         if event == "PreToolUse" and name == "Bash" and str(ti.get("command")).strip() == RESTORE and bad:
             g.restore(leave)
-            bad = g.bad
+            bad, tried = g.bad, True
             told &= {b["key"] for b in bad}
             leave &= told
         keys = sorted(b["key"] for b in bad)
         again = keys == g.was["said"]
-        out = answer(event, name, str(ti.get("command") or ""), bad, told, leave, again, strict, g.git_dir is not None, bool(inp.get("stop_hook_active")))
+        out = answer(event, name, str(ti.get("command") or ""), bad, told, leave, again, strict, g.git_dir is not None and not tried, bool(inp.get("stop_hook_active")))
         g.was["told"] = sorted(told if strict else keys)
         if strict or not bad:
             g.was["said"] = keys

@@ -52,7 +52,7 @@
   LV テストの段ごとのシナリオの網羅（tools/level_cover.py。結合テストは内部結合と外部結合に分ける）:
      LV1 内部結合（画面の遷移・業務フローの機能の受け渡し）/ LV2 外部結合（外部 IF ごとのシナリオと要る観点・相手と環境）/
      LV3 総合（業務フロー・終わり・総合テストの観点）/ LV4 Gherkin の段のタグ（@外部結合・@総合）と仕様の段の食い違い
-  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
+  U  単体テストと実装の側: U1 パターンの不足 / U2 出どころ・期待値 / U7 題も出どころも無いケース / 以下は --build だけ: U3 UT とテストの対応（テストの抜けは、凍結して確定した feature の分だけ） /
      U4 契約のテストの飛ばし・除外・収集の失敗・失敗（tools/contract_tests.py）/ U5 確定の一覧との食い違い /
      U6 確定の一覧に無い契約のテスト（tools/test_lock.py。一覧が 1 つでもあればエラー。汎用版 0.7.12）
   M  原本の YAML の置き場所と meta（どの文書の元か。docs/documents.yaml）
@@ -1220,6 +1220,7 @@ def check_unit_spec(repo: Repo, rep: Report):
     if not need and not repo.units:
         return
     have: dict[str, int] = {}
+    untitled: dict[str, list[str]] = {}
     for where, ut in repo.units:
         src = ut.get("from", "")
         have[src] = have.get(src, 0) + 1
@@ -1227,6 +1228,11 @@ def check_unit_spec(repo: Repo, rep: Report):
             rep.err("U2", where, f"{ut.get('id')} の出どころ {src} が設計に無い")
         if empty(ut.get("expected")):
             rep.err("U2", where, f"{ut.get('id')} に期待値が無い")
+        if empty(ut.get("name")) and empty(ut.get("from")):
+            untitled.setdefault(where, []).append(str(ut.get("id")))
+    for where, ids in untitled.items():
+        rep.warn("U7", where, f"題（name）も出どころ（from）も無いケースが {len(ids)} 件（{'・'.join(ids[:5])}{' ほか' if len(ids) > 5 else ''}）。"
+                              "単体テスト仕様書の「ケース」の欄が「—」になる。name に何を確かめるかを 1 行で書く")
     for src, n in sorted(need.items()):
         if have.get(src, 0) < n:
             (rep.err if repo.units else rep.warn)(

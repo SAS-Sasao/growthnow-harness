@@ -9026,3 +9026,4 @@ no_method:
 - {target_kind: check, target: TF1, category: 汎用版の作りの決め, ref: 技術と置き場所の組を公式の頁から作った表と照らし、設計で確定した使えない組を凍結で止める（docs/changes/2027-01-02-tech-fit.md）}
 - {target_kind: check, target: TF2, category: 汎用版の作りの決め, ref: 要件の案の使えない組と、条件つき・未確認の組は、止めずに知らせる（docs/changes/2027-01-02-tech-fit.md）}
 - {target_kind: check, target: V5, category: オーナー指摘, ref: 画面を持たない機能要件は、画面の代わりに何で作るかを書く（画面と使う人の表と一緒に出す、機能要件と画面の対応の表）}
+- {target_kind: check, target: U7, category: 汎用版の作りの決め, ref: 成果物の欄が空（「—」）になる原本の書き漏らしを知らせる（後でやること 639）}

@@ -132,6 +132,28 @@ def test_定義が無ければ今の決めで動き_定義の道具を読まな�
     assert subprocess.run([sys.executable, "-S", "-c", code], capture_output=True, text=True).stdout.strip() == "[]"
 
 
+def test_定義の無い案件では_入口も_設計のフォルダの移し替えも_今までと同じ(tmp_path):
+    git(tmp_path, "init", "-q", "-b", "main")
+    put(tmp_path, {"script/gn/api/test": "x", "docs/02-design/a.yaml": "x", ".gitignore": ".claude/state/\n"})
+    git(tmp_path, "add", "-A")
+    git(tmp_path, "commit", "-q", "-m", "x")
+    git(tmp_path, "update-ref", "refs/remotes/origin/main", "HEAD")
+    assert "tools/ の中の道具だけ" in H.bash(tmp_path, "implementer", "script/gn/api/test a", "GROWTHNOW_LOOP")
+    for cmd in ("mv docs/02-design .claude/state/tmp/a", "mv script .claude/state/tmp/a"):
+        assert H.bash(tmp_path, "system-architect", cmd) is None, cmd
+    put(tmp_path, {JSON: "{}"})
+    for cmd in ("mv docs/02-design .claude/state/tmp/a", "mv script .claude/state/tmp/a", f"mv {JSON} .claude/state/tmp/a"):
+        assert H.bash(tmp_path, "release-engineer", cmd), cmd                                                # 定義があれば、動かして無い物にできない
+    assert H.bash(tmp_path, "implementer", "script/gn/api/test a", "GROWTHNOW_LOOP")                       # 使えない定義では打てない
+
+
+def test_定義のファイルは_outsideに書いても_3つの担当が書けない(tmp_path):
+    from stacks import definition as D, guards
+    d = copy.deepcopy(SPEC["techs"]["go"]["definition"]) | {"outside": [{"glob": "docs/**", "reason": "x"}]}
+    g = guards.Guards(tmp_path, D.Definition(D.expand(d)))
+    assert [g.writer(p, lambda a, p: True) for p in (DEF, JSON)] == [None, None]
+
+
 def test_定義を見つける名前は_定義の道具と同じ():
     from stacks import definition as D
     names = {D.DEFINITION, D.COMPILED, D.DEFINITION.replace(".yaml", ".yml")}
@@ -444,6 +466,16 @@ def test_K54_定義の変更と実装は同じ枝に入れない(tmp_path):
     assert only.codes() == []
 
 
+def test_K54_定義を消して_守りを外した枝に実装を入れない(tmp_path):
+    w = Work(tmp_path)
+    w.whole(1)
+    w.commit("docs: 定義を消す", {DEF: None, JSON: None})
+    assert [(i["code"], i["where"]) for i in w.check()["items"] if i["kind"] == "error"] == [("DL3", DEF)]
+    only = Work(tmp_path / "only")
+    only.commit("docs: 定義を消す", {DEF: None, JSON: None, "docs/a.md": "x", "script/gn/api/test": None})
+    assert only.codes() == []
+
+
 def test_K55_部品bの実装を_部品aの確定だけで入れる(tmp_path):
     w = Work(tmp_path, two_parts())
     w.red(1)
@@ -546,6 +578,7 @@ def test_人がいない間に打てる入口は_mainに入った物だけ(tmp_p
     for mode in ("GROWTHNOW_LEAD", "GROWTHNOW_LOOP"):
         assert H.bash(root, "implementer", run, mode) is None, mode
         assert H.bash(root, "implementer", "./" + run, mode) is None
+        assert H.bash(root, "implementer", "script/gn/other/test a", mode), mode                     # 定義に無い部品の入口
         assert H.bash(root, "implementer", "cd apps/api && ../../script/gn/api/test /opt/r", mode) is None
         assert H.bash(root, "implementer", "LD_PRELOAD=a " + run, mode) and H.bash(root, "implementer", "apps/api/run", mode) and H.bash(root, "implementer", "go test ./...", mode)
     put(root, {"script/gn/api/part": "x"})                           # 入口が読む、承認の無いファイル

@@ -31,6 +31,7 @@ import subprocess
 import sys
 from typing import Callable, Iterator
 
+import level_cover as LC
 import source_yaml as yaml
 
 MASK = "＊伏せ＊"
@@ -51,7 +52,7 @@ ROW_LIMIT = 200   # 条件（where）のある表で取る行の上限。超え�
 NEWEST = 20       # 条件の無い表（既定の取り方）で取る、主キーの新しい順の行の数。古い行の変化は見えないので check で知らせる
 RUN_KEYS = ("spec_tag", "commit", "executor", "started")   # 回の頭に必ず要る欄（どれかが欠けた回の記録は OK にしない）
 SPEC_TAG_RE, COMMIT_RE = re.compile(r"^spec/v\d+(\.\d+)*$"), re.compile(r"^[0-9a-f]{7,40}$")   # 版は決まった形の値だけ（「最新」「unknown」では、どの版か分からない）
-REAL, MOCK = "本物", "模擬"   # 外部結合の相手（回の頭の with。原本の回した記録 ran の with と同じ値）
+REAL, MOCK = LC.REAL, LC.MOCK   # 外部結合の相手（回の頭の with）。値は原本の回した記録 ran の with と同じ物（level_cover が持つ）
 MODES = {"partner": REAL, "mock": MOCK}   # 環境変数 EXTERNAL_IF_MODE の値 → 相手
 SHOT = {"full_page": False, "animations": "disabled", "caret": "hide"}
 
@@ -93,7 +94,6 @@ def spec_sha(item: dict, pattern: dict) -> str:
 
 def spec_pattern(root: pathlib.Path, it: str, pattern: str) -> tuple[dict, dict] | None:
     """結合テストの原本の (シナリオ, パターン)。無ければ None。"""
-    import level_cover as LC
     for lv, src in LC.SOURCE.items():
         p = root / "docs/02-design/06-tests" / src
         if not lv.endswith("結合") or not p.is_file():
@@ -110,7 +110,6 @@ def spec_pattern(root: pathlib.Path, it: str, pattern: str) -> tuple[dict, dict]
 
 def external_ids(root: pathlib.Path) -> set[str]:
     """外部結合のシナリオの ID（段を決めるのは level_cover.scenario_levels だけ）。"""
-    import level_cover as LC
     docs = [yaml.safe_load(p.read_text(encoding="utf-8")) if (p := root / "docs/02-design/06-tests" / LC.SOURCE[lv]).is_file() else None for lv in ("内部結合", "外部結合")]
     return {str(x.get("id")) for x in LC.scenario_levels(*docs)["外部結合"]}
 

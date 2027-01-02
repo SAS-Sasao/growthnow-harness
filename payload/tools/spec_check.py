@@ -1351,11 +1351,12 @@ def check_unit_titles(repo: Repo, rep: Report) -> tuple[bool, str]:
         rep.add("info", "U7", "specs/unit/", f"題に番号やエラーの記号・部品の名前が混ざるケースが {len(mixed)} 件（{_some(mixed, 5)}）。題は業務の言葉で書く")
     if strict:
         for (kind, where), ids in sorted(found.items(), key=lambda x: (x[0][1], x[0][0])):
-            rep.err("U7", where, f"ケースの題（name）が{unit_title.SAYS[kind]}: {_some(ids)}（書き方は Skill test-plan の「ケースの題」）")
+            rep.err("U7", where, f"ケースの題（name）が{unit_title.SAYS[kind]}: {_some(ids)}（書き方は .claude/skills/test-plan の「ケースの題」）")
         for rows in same:
             rep.err("U7", rows[0][0], f"同じ冊でケースの題（name）が重なる: {_some([str(u.get('id')) for _, u in rows])}「{rows[0][1]['name']}」")
     note = ""
-    if not strict and (found or same):
+    # project.yaml の無い場所（部品だけの確かめ）には、切り替えの欄が無いので知らせない
+    if not strict and (found or same) and (repo.root / "project.yaml").is_file():
         count = {kind: sum(len(v) for (k, _), v in found.items() if k == kind) for kind in unit_title.SAYS}
         count[unit_title.SAME] = sum(len(rows) for rows in same)
         parts = "・".join(f"{unit_title.SAYS[k]} {n} 件" for k, n in count.items() if n)

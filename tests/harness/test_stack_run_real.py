@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -142,6 +143,12 @@ def python() -> str:
     return p.stdout.strip().splitlines()[-1]
 
 
+def version(tech: str) -> str:
+    """この機械に入っている版の頭。setup は道具を入れないので、定義の版をそろえる。"""
+    said = subprocess.run({"node": ["node", "--version"], "go": ["go", "env", "GOVERSION"]}[tech], capture_output=True, text=True, check=True).stdout
+    return ".".join(re.findall(r"\d+", said)[:1 if tech == "node" else 2])
+
+
 class Case:
     def __init__(self, at: pathlib.Path, tech: str, python: str):
         self.t, self.root, self.python = TECHS[tech], at / "case", python
@@ -158,7 +165,7 @@ class Case:
         entry = {k: f"script/gn/credit/{k}" for k in ("setup", "lint", "start", "test")}
         definition = {"schema": 1, "components": [{
             "id": "credit", "stack": ["TS-01"], "roots": ["apps/credit"], "files": self.t["files"], "entry": entry, "results": {"unit": "junit-xml"}, "red": self.t["red"],
-            "alive": {"exit": 0}, "env": {"tools": [{"name": tech, "version": "1"}]}, "dependency_commands": ["npm install", "go get"],
+            "alive": {"exit": 0}, "env": {"tools": [{"name": tech, "version": version(tech)}]}, "dependency_commands": ["npm install", "go get"],
             "absent": {"build": "試験と起動の入口が組み立ても兼ねる", "screens": "画面が無い"}}]}
         self.put({DEF: yaml.safe_dump(definition, allow_unicode=True, sort_keys=False), **self.t["base"], **{f"script/gn/credit/{k}": v for k, v in self.t["entry"].items()},
                   **REQUIREMENTS, "specs/unit/credit.yaml": UNIT, "docs/02-design/05-modules/modules.yaml": "items:\n  - {id: MD-01, name: credit, fn: [FN-001, FN-002], component: credit}\n",

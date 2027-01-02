@@ -680,7 +680,7 @@ DUP_CODE = "W6"
 
 def overlaps(plan: dict, nodes: list[Node]) -> list[str]:
     """W6: 同じフェーズ・同じ作業範囲（業務）に、人が書いた行と wbs_plan が作った行（key が impl: など）の両方がある → 二重に数えている疑い。
-    作業範囲は同じ名前か、片方がもう片方の頭に当たるもの（「マスタ」と「マスタの管理」）。「共通」は比べない。人の行を消すかまとめるのは人が決める。"""
+    作業範囲は同じ名前か、片方がもう片方の頭に当たるもの（「マスタ」と「マスタの管理」）。移行のリハーサルの回は、リハーサルと書いた人の行とだけ比べる。「共通」は比べない。人の行を消すかまとめるのは人が決める。"""
     import wbs_plan as WP
     label = {no: name for no, name, _, _ in WS.phases_of(plan)}
     tool: dict[str, list[Node]] = {}
@@ -694,7 +694,9 @@ def overlaps(plan: dict, nodes: list[Node]) -> list[str]:
     for ph in sorted(set(tool) & set(human)):
         for h in human[ph]:
             a = s(h.raw.get("scope"))
-            same = [x for x in tool[ph] if (b := s(x.raw.get("scope"))) == a or a.startswith(b) or b.startswith(a)]
+            same = [x for x in tool[ph] if ((b := s(x.raw.get("scope"))) == a or a.startswith(b) or b.startswith(a))
+                    # リハーサルの回は移行の仕事の一部。計画・本番の移行・突き合わせは別の作業なので、リハーサルと書いた行とだけ比べる
+                    and (not WP.REHEARSAL.match(s(x.raw.get("key"))) or "リハーサル" in s(h.raw.get("task")))]
             if same:
                 out.append(f"フェーズ {ph}「{label.get(ph, ph)}」の作業範囲「{a}」に、人が書いた行「{h.label()}」と、wbs_plan が設計の原本から作った行"
                            f" {len(same)} 行（「{same[0].label()}」など）の両方がある。同じ作業を二重に数えている疑い（人の行を消すか、after で役割を分ける）")

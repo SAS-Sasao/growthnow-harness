@@ -240,7 +240,10 @@ def deliverable_ref(it: dict, docs: dict[str, dict]) -> dict:
             if ranges is None:
                 out["target"] = paren
                 # 道具（wbs_plan）が作った行の括弧は対象の名前（シナリオ名など）。人の行の括弧は章の指定として目録と合わせる
-                if d.get("parts") and ("章" in paren or not _s(it.get("from"))):
+                # 作業範囲の名前で始まる括弧（「受注の章」「移行の要件」）は担当分の指し方で、章の指定ではない（番号を書けば章と読む）
+                scope = _s(it.get("scope"))
+                own = scope not in ("", "共通") and paren.startswith(scope) and not re.search(r"\d", paren)
+                if d.get("parts") and not own and ("章" in paren or not _s(it.get("from"))):
                     out["problems"].append(f"「{paren}」は {out['doc']} の章（目録の parts）に無い")
     order = [str(p.get("part")) for p in d.get("parts") or [] if isinstance(p, dict)]
     for a, b in ranges or []:

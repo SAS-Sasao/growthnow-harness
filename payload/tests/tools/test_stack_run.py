@@ -34,6 +34,7 @@ PART = {
     "env": {"tools": [{"name": "zz", "version": "1"}]}, "dependency_commands": ["zz get"],
     "absent": {"start": "外から呼ばない", "screens": "画面が無い"},
 }
+SETUP = "#!/bin/sh\nprintf 'zz\\t1\\n' > \"$1/versions.txt\"\n"
 # 作り物の言語の入口。試験の 1 行は「"番号" 関数 期待値」、実装の 1 行は「関数=値」。NO は未実装の印、! で終われば、残りの試験を道連れに止まる
 TEST = f"""#!{sys.executable}
 import html, pathlib, sys
@@ -72,7 +73,7 @@ OK = "#!/bin/sh\nexit 0\n"
 
 
 def entries(part: str = "api") -> dict:
-    return {**{f"script/gn/{part}/{x}": OK for x in ("setup", "build", "lint", "generate")}, f"script/gn/{part}/test": TEST.replace("apps/@", f"apps/{part}")}
+    return {**{f"script/gn/{part}/{x}": OK for x in ("build", "lint", "generate")}, f"script/gn/{part}/setup": SETUP, f"script/gn/{part}/test": TEST.replace("apps/@", f"apps/{part}")}
 
 
 def part(name: str = "api", **more) -> dict:
@@ -190,12 +191,21 @@ def test_入口が起こしたままの子がいても_待ち続けない(tmp_pa
     assert results.check(root, guards.load(root), "api", 20)[0] == []
 
 
+def test_終わりの守りが読む所は_標準の部品だけで動く():
+    """hooks は案件の依存を入れる前にも走る。"""
+    p = subprocess.run([sys.executable, "-S", "-c", f"import sys; sys.path.insert(0, {str(ROOT / 'tools')!r}); from stacks import results"], capture_output=True, text=True)
+    assert p.returncode == 0, p.stderr
+
+
 def test_入口の出力が大きくても_終わりだけを持つ(tmp_path):
-    from stacks import results
-    root = project(tmp_path, {"script/gn/api/big": "#!/bin/sh\nhead -c 60000000 /dev/zero | tr '\\0' a\necho 終わりの行\n"})
+    from stacks import guards, results
+    root = project(tmp_path, {"script/gn/api/big": "#!/bin/sh\nhead -c ${1:-40000000} /dev/zero | tr '\\0' a\necho 終わりの行\n"})
     (root / "script/gn/api/big").chmod(0o755)
-    code, tail = results.launch(root, "script/gn/api/big", limit=60)
+    c = guards.load(root).parts["api"]
+    code, tail = results.enter(root, c, "script/gn/api/big")
     assert code == 0 and tail.endswith("終わりの行") and len(tail) <= results.TAIL
+    code, tail = results.enter(root, c, "script/gn/api/big", ["60000000"])            # 上限を超えたら、確かめていないとする
+    assert code is None and "多すぎる" in tail
 
 
 def test_入口に渡す物は_結果の空のフォルダの絶対パスと番号だけ(tmp_path):
@@ -207,18 +217,6 @@ def test_入口に渡す物は_結果の空のフォルダの絶対パスと番�
     lines = r.tail.split("\n")
     assert [x.strip() for x in lines[:3]] == ["0", "0", str(root)] and lines[3].split()[1:] == ["UT-001", "UT-002"]
     assert pathlib.Path(lines[3].split()[0]).is_absolute() and not pathlib.Path(lines[3].split()[0]).exists()
-
-
-def test_試験の前に_DB_を戻す入口を打ち_落ちたら試験を走らせない(tmp_path):
-    from stacks import guards, results
-    p = part()
-    p["entry"]["db_reset"] = "script/gn/api/db_reset"
-    root = project(tmp_path, {**SPECS, "script/gn/api/db_reset": "#!/bin/sh\necho 戻した >> made/log\n", "made/log": ""}, p)
-    lock(root, "f1")
-    assert results.check(root, guards.load(root), "api")[0] == [] and (root / "made/log").read_text() == "戻した\n"
-    put(root, {"script/gn/api/db_reset": "#!/bin/sh\necho つながらない; exit 3\n"})
-    (found,) = results.check(root, guards.load(root), "api")[0]
-    assert found.code == "R0" and "db_reset" in found.message and "つながらない" in found.message
 
 
 FAKE = """import os, sys
@@ -242,17 +240,15 @@ if __name__ == "__main__":
 
 def with_database(tmp_path, monkeypatch):
     """env.services のある部品と、DB をそろえる道具（stacks/environment）の身代わり。接続の値は、戻した物だけが知っている。"""
-    import types
-
-    import stacks
+    from stacks import results
     p = part()
     p["entry"]["db_reset"] = "script/gn/api/db_reset"
     p["env"]["services"] = "docker/api.yaml"
-    root = project(tmp_path, {**SPECS, "docker/api.yaml": "services: {}\n", "made/log": "", "script/gn/api/db_reset": "#!/bin/sh\necho 直に打った >> \"$LOG\"\n"}, p)
-    put(root, {"script/gn/api/test": "#!/bin/sh\necho \"試験 $DB_URL\" >> \"$LOG\"\n" + "exec " + sys.executable + " script/gn/api/real.py \"$@\"\n", "script/gn/api/real.py": entries("api")["script/gn/api/test"]})
+    root = project(tmp_path, {**SPECS, "docker/api.yaml": "services: {}\n", "made/log": "", "script/gn/api/db_reset": "#!/bin/sh\nexit 9\n"}, p)
+    put(root, {"script/gn/api/test": "#!/bin/sh\necho \"試験 $DB_URL\" >> '" + str(root / "made/log") + "'\n" + "exec " + sys.executable + " script/gn/api/real.py \"$@\"\n", "script/gn/api/real.py": entries("api")["script/gn/api/test"]})
     tool = tmp_path / "environment.py"
     tool.write_text(FAKE, encoding="utf-8")
-    monkeypatch.setattr(stacks, "environment", types.SimpleNamespace(__file__=str(tool)), raising=False)
+    monkeypatch.setattr(results, "TOOL", tool)
     log = root / "made/log"
     monkeypatch.setenv("LOG", str(log))
 
@@ -383,11 +379,11 @@ def test_終わりの値_置き方_印_番号の総当たり(tmp_path, monkeypat
         files = {"無い": {}, "1 本": {"a.xml": whole(rows)}, "2 本": {"a.xml": whole(rows[:1]), "b/c.xml": whole(rows[1:])},
                  "壊れた 1 本と": {"a.xml": whole(rows), "b.xml": "<testsuite>"}, "拡張子だけ違う": {"a.txt": whole(rows)}, "フォルダ": {"a.xml/b": whole(rows)}}[layout]
 
-        def launch(root, entry, args=(), limit=None, env=None, files=files, code=code):
+        def enter(root, c, entry, args=(), limit=None, values=None, files=files, code=code):
             put(pathlib.Path(args[0]), files)
             return code, "出力"
 
-        monkeypatch.setattr(results, "launch", launch)
+        monkeypatch.setattr(results, "enter", enter)
         found, _ = results.check(root, g, "api")
         read = layout in ("1 本", "2 本")
         ran = ids if read else []
@@ -793,6 +789,7 @@ def test_知らない部品と_抜けた引数は止まる(tmp_path):
 
 def test_用意は_入口を順に打ち_落ちた所で止まる(tmp_path):
     log = {f"script/gn/api/{x}": f"#!/bin/sh\necho {x} $# >> made/log\n" for x in ("setup", "build", "lint")}
+    log["script/gn/api/setup"] += SETUP.split("\n", 1)[1]                                 # 入った版を書く（定義の版と照らす）
     root = project(tmp_path, {**log, "made/log": ""})
     assert tool(root, "prepare", "api").returncode == 0 and tool(root, "lint", "api").returncode == 0
     assert (root / "made/log").read_text().split("\n")[:3] == ["setup 1", "build 0", "lint 0"]

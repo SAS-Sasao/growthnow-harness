@@ -4,6 +4,7 @@
 import ast
 import json
 import pathlib
+import re
 import subprocess
 import sys
 
@@ -37,6 +38,8 @@ def carriers(tools: pathlib.Path) -> set[str]:
             elif isinstance(n, ast.ImportFrom):
                 names |= {f"{n.module or ''}.{a.name}".strip(".") for a in n.names} | {n.module or ""}
         uses[rel] = {x.rpartition(".")[2] for x in names}
+        if not re.search(r"\blaunch\.(?:run|start)\(", text):        # 名前の確かめ（taken など）だけに使う物は、入口を走らせない
+            uses[rel].discard("launch")
         reads = rel.startswith("tools/stacks/") or any(x.split(".")[0] == "stacks" for x in names) or "script/gn" in text
 
         def fixed(a) -> bool:
@@ -70,6 +73,7 @@ def test_入口を走らせる道具は_全部が一覧にある():
     ("tools/stacks/new.py", "import os\ndef go(cmd): os.execv(cmd, [cmd])\n", True),
     ("tools/red.py", "import subprocess\nfrom stacks import guards\ndef go(g): subprocess.run(g.suites()[0][1])\n", True),
     ("tools/stacks/new.py", "import subprocess, sys\nsubprocess.run(['git', 'x'] + [])\nsubprocess.run([sys.executable, 'x'])\n", False),
+    ("tools/stacks/new.py", "from stacks import launch\nlaunch.taken('A')\n", False),
     ("tools/other.py", "import subprocess\ndef go(cmd): subprocess.run(cmd)\n", False)])
 def test_一覧に無い道具を見つける(tmp_path, name, text, runs):
     put(tmp_path, {name: text, "tools/uses.py": f"from stacks import {pathlib.PurePosixPath(name).stem}\n"})

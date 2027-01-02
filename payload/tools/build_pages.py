@@ -130,29 +130,42 @@ def gate_files(tree: Path, root: Path) -> tuple[list[tuple[str, str]], list[tupl
     return stop, stale
 
 
-def _entry_links(tree: Path) -> set[str]:
-    """入口の頁（index.html）が指すファイル（tree からのパス）。"""
-    p = tree / "index.html"
-    text = p.read_text(encoding="utf-8", errors="ignore") if p.is_file() else ""
-    refs = (unquote(html.unescape(x)).partition("#")[0].partition("?")[0] for x in re.findall(r'(?:href|src)="([^"]+)"', text))
-    return {posixpath.normpath(x) for x in refs if x and "://" not in x}
+def _links(tree: Path, pages) -> set[str]:
+    """pages のリンクが指すファイル（tree からのパス）。フォルダを指すリンクは、その中の index.html も。"""
+    got: set[str] = set()
+    for page in pages:
+        if not page.is_file():
+            continue
+        base = page.parent.relative_to(tree).as_posix()
+        for x in re.findall(r'(?:href|src)="([^"]+)"', page.read_text(encoding="utf-8", errors="ignore")):
+            ref = unquote(html.unescape(x)).partition("#")[0].partition("?")[0]
+            if ref and "://" not in ref:
+                to = posixpath.normpath(posixpath.join(base, ref))
+                got |= {to, posixpath.normpath(posixpath.join(to, "index.html"))}
+    return got
 
 
 def drop_unlisted(tree: Path, root: Path) -> tuple[list[str], list[str]] | None:
-    """公開の木 tree のうち、道具が作った物の記録（made_files.RECORD）に無い物を外す。(外した物, うち入口の頁かそこからリンクのある物)。
+    """公開の木 tree のうち、道具が作った物の記録（made_files.RECORD）に無い物を外す。(外した物, うち外すと公開する物が欠ける物)。
     記録の無い案件は None（何も外さない）。社内向けの印が付かないファイル（改名した控え・pptx・xlsx）は中身で見分けられないので、
-    許す一覧の側で守る。写した先を数える（フォルダへのリンクの中身も、写した先では普通のファイルになる）。"""
+    許す一覧の側で守る。写した先を数える（フォルダへのリンクの中身も、写した先では普通のファイルになる）。
+    欠ける物は、入口の頁かそこからリンクのある物と、残るページからリンクのある道具の物（道具の印があるか、印を持てない css・js）。
+    人が置いた物は、ページからリンクがあっても外すだけにする（人が置いた物で公開を止めない）。"""
     import made_files
     made = made_files.read(root)
     if made is None:
         return None
-    links, gone = _entry_links(tree), []
+    entry, gone, tool = _links(tree, [tree / "index.html"]), [], set()
     for p in sorted(tree.rglob("*")):
         rel = p.relative_to(tree)
         if p.is_file() and rel.as_posix() != ".nojekyll" and not any(x.startswith("_") for x in rel.parts) and rel.as_posix() not in made:
-            p.unlink()
+            if p.suffix in (".css", ".js") or made_files.marked(p):
+                tool.add(rel.as_posix())
             gone.append(rel.as_posix())
-    return gone, [x for x in gone if x == "index.html" or x in links]
+    for x in gone:
+        (tree / x).unlink()
+    linked = _links(tree, tree.rglob("*.html"))   # 外した後なので、公開に残るページだけ
+    return gone, [x for x in gone if x == "index.html" or x in entry or x in tool and x in linked]
 
 
 def _tell_unlisted(names: list[str]) -> None:
@@ -237,6 +250,14 @@ def private_bar(files: list[str]) -> str:
     return f'<div role="note" style="{STYLE}">{PRIVATE_HEAD}: {items}</div>'
 
 
+def _broken(e: Exception, src: Path) -> str:
+    """組み立てられなかった理由。写せなかったファイルは名前を出す（手元のパスは出さない）。"""
+    if isinstance(e, shutil.Error) and e.args and isinstance(e.args[0], list):
+        names = [os.path.relpath(row[0], src) for row in e.args[0][:5]]
+        return f"写せないファイル: {'・'.join(names)}"
+    return type(e).__name__
+
+
 def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, private: bool = False) -> int:
     if out.exists():
         shutil.rmtree(out)
@@ -247,7 +268,7 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
     blocked: list[tuple[str, str]] = []
     stale: list[tuple[str, str]] = []
     unlisted: list[str] = []
-    cut: list[str] = []   # main で、入口の頁からリンクがあるのに記録に無くて外した物
+    cut: list[str] = []   # main で、公開するページからリンクがあるのに記録に無くて外した物
     # 公開の関門（tools/tailor.py の public_file_gate）。非公開のサイトでも、名前が _ で無い物は公開の扱いで見る
     if main and main.is_dir():
         shutil.copytree(main, out, dirs_exist_ok=True, ignore=INTERNAL)
@@ -263,17 +284,22 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
         if not src.is_dir():
             continue
         dst = out / "pr" / number
-        shutil.copytree(src, dst, ignore=INTERNAL)
-        _c, s_ = _copy_listed(src, dst, private)
-        bad, old = gate_files(dst, src.resolve().parent)
+        try:
+            shutil.copytree(src, dst, ignore=INTERNAL)
+            _c, s_ = _copy_listed(src, dst, private)
+            bad, old = gate_files(dst, src.resolve().parent)
+            got = drop_unlisted(dst, src.resolve().parent)
+        except Exception as e:   # 壊れたリンクなど。1 本の確認依頼の誤りで、公開の全部を止めない
+            shutil.rmtree(dst, ignore_errors=True)
+            print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: 文書を組み立てられない（{_broken(e, src)}）。deliverables/ の壊れたリンクなどを直す")
+            continue
         stale += [(f"pr/{number}/{r}", w) for r, w in old]
-        got = drop_unlisted(dst, src.resolve().parent)
         gone, missing = got or ([], [])
         unlisted += [f"pr/{number}/{r}" for r in gone]
         if bad or s_ or missing:   # 1 本の確認依頼の誤りで、承認済みの文書とほかの確認依頼の配信を止めない。このプレビューだけを外して知らせる
             shutil.rmtree(dst)
             why = _say(bad + [(x, "公開のサイトに出せない社内向けの文書に「出す」の行がある") for x in s_]
-                       + [(x, "入口の頁からリンクがあるのに、.harness/made-files.txt に無い") for x in missing])
+                       + [(x, "公開するページからリンクがあるのに、.harness/made-files.txt に無い") for x in missing])
             print(f"::warning title=プレビューを載せなかった::変更の確認依頼 No.{number}: {why}")
             continue
         for page in dst.rglob("*.html"):
@@ -305,7 +331,7 @@ def build(main: Path | None, previews: list[tuple[str, Path, str]], out: Path, p
     if blocked:
         return 1
     if cut:
-        print(f"build_pages: 入口の頁かそこからリンクのあるファイル {len(cut)} 件が、道具が作った物の記録（.harness/made-files.txt）に無いので、公開を止める"
+        print(f"build_pages: 入口の頁か公開するページからリンクのあるファイル {len(cut)} 件が、道具が作った物の記録（.harness/made-files.txt）に無いので、公開を止める"
               f"（前に配信した版が残る）: {'・'.join(cut)}。tools/render.py で作り直し、記録を成果物と同じコミットに入れる", file=sys.stderr)
         return 1
     print(f"build_pages: main={'あり' if main and main.is_dir() else 'なし'}・プレビュー {len(listed)} 件"

@@ -11,6 +11,7 @@ meta:
 intro:   # この本の使い方。項目は足してよい
 - what: ここに項目を書く
   text: ここに内容を書く
+shot_ng_words: []   # 写しに出てはいけない字を案件で足す（OM12。e2e・架空などは道具が持つ）
 items:
 - id: UM-01
   name: ここにしたいことを書く   # 利用者がしたいこと
@@ -21,9 +22,11 @@ items:
   screens:
   - SC-01
   steps:
-  - do: ここに操作を書く
+  - do: ここに操作を書く   # shot は UM-01_P01_S01 の形・mark は撮る時に付けた印の名前
     expect: ここに画面の動きを書く
     screen: SC-01
+    shot: ''
+    mark: ''
     note: ''
 faq:
 - question: ここに質問を書く

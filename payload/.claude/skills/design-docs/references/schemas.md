@@ -1205,7 +1205,7 @@ items:
     process: [BP-01]         # 業務フロー
     screens: [SC-01]
     steps:
-      - {do: 得意先を選びます, expect: 得意先の名前と与信の残りが出ます, screen: SC-01, shot: UM-01_P01_S01, mark: 得意先, note: ""}
+      - {do: 得意先を選びます, expect: 得意先の名前と与信の残りが出ます, screen: SC-01, shot: "", mark: "", note: ""}   # shot は UM-01_P01_S01 の形・mark は撮る時に付けた印の名前
 faq:
   - {question: 登録した受注を取り消したい, answer: 受注の照会の画面から取り消します, screens: [SC-02]}
 not_covered:                 # 載せない画面と理由。画面一覧の画面は、items・faq・ここのどれかに出す（OM8）

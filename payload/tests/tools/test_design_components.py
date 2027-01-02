@@ -28,7 +28,8 @@ def dump(data) -> str:
     return yaml.safe_dump(data, allow_unicode=True, sort_keys=False)
 
 
-def project(containers=None, modules=None, interface=None, http_api=None, ops=True, interfaces=True, kinds=("api", "batch", "db")) -> dict:
+def project(containers=None, modules=None, interface=None, http_api=None, ops=True, interfaces=True, kinds=("api", "db")) -> dict:
+    """kinds は方式の図の要素。既定はプログラムを置く構成要素が 1 つ（書き忘れの知らせを、ほかの確かめに混ぜない）。"""
     files = dict(DESIGN)
     arch = {"meta": {"title": "方式", "renders_to": [{"doc": "DOC-D01", "part": "1"}]},
             "diagram": {"layers": [{"id": "L1", "name": "アプリ", "components":
@@ -135,21 +136,22 @@ def test_HTTP_の無い案件の_API_一覧の1文(tmp_path, case):
 # ---------------------------------------------------------------- 検査
 def check_files(name) -> dict:
     two = ["業務の API", "夜間の処理"]
+    places = ("api", "batch", "db")   # プログラムを置く構成要素が 2 つ
     grpc = {"method": "gRPC", "agreement": {"file": "specs/contracts/stock.proto", "version": "第 3 版"}}
     return {
         None: lambda: dict(DESIGN),
         "missing_file": lambda: project(interface=grpc),
         "file": lambda: {**project(interface=grpc), "specs/contracts/stock.proto": 'syntax = "proto3";\n'},
         "no_file_key": lambda: project(interface={"agreement": {"version": "第 3 版"}}),
-        "unknown_container": lambda: project(containers=two, modules=["業務の API", "夜の処理"]),
-        "unfilled": lambda: project(containers=two, modules=[None, None]),
-        "partial": lambda: project(containers=two, modules=["業務の API", None]),
+        "unknown_container": lambda: project(containers=two, modules=["業務の API", "夜の処理"], kinds=places),
+        "unfilled": lambda: project(containers=two, modules=[None, None], kinds=places),
+        "partial": lambda: project(containers=two, modules=["業務の API", None], kinds=places),
         "one_program": lambda: project(containers=["業務の API", "業務の DB"], modules=[None, None], kinds=("api", "db", "auth", "external")),
         "http_with_ops": lambda: project(http_api=False, ops=True),
         "http_without_if": lambda: project(http_api=False, ops=False, interfaces=False),
         "http_word": lambda: project(http_api="無し"),
-        "api_empty": lambda: project(ops=False, kinds=("api", "db")),
-        "http_false": lambda: project(http_api=False, ops=False, kinds=("api", "db")),
+        "api_empty": lambda: project(ops=False),
+        "http_false": lambda: project(http_api=False, ops=False),
     }[name]()
 
 

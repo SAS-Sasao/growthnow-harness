@@ -1465,13 +1465,14 @@ def _two_levels(tmp: pathlib.Path, extra_outer: int = 0, shape: str = "新しい
     inner, outer = spec["items"][0], spec["items"][1]
     inner.pop("interfaces", None)
     outer["interfaces"] = ["IF-01"]
+    outer["patterns"][0]["ran"] = [{"with": "本物", "date": "2028-02-15", "result": "合格"}]   # 本物の相手と回した記録（無ければ済みに数えない）
     if shape == "新しい形":
         outer["id"] = "XT-01"
         outs = [outer] + [{**outer, "id": f"XT-{n:02d}", "name": f"外部結合の {n} 本目"} for n in range(2, 2 + extra_outer)]
         spec["items"] = [inner]
-        (root / XT).write_text(yaml.safe_dump({"items": outs}, allow_unicode=True, sort_keys=False), encoding="utf-8")
+        (root / XT).write_text(yaml.safe_dump({"items": outs, "partners": [{"interface": "IF-01", "environment": "相手の検証環境"}]}, allow_unicode=True, sort_keys=False), encoding="utf-8")
     (root / EB.SPEC).write_text(yaml.safe_dump(spec, allow_unicode=True, sort_keys=False), encoding="utf-8")
-    run_dir(root, "order", good_records() + _outer_records(str(outer["id"])))
+    run_dir(root, "order", good_records() + _outer_records(str(outer["id"])), dict(RUN, **{"with": "本物"}))
     return root
 
 
@@ -2527,3 +2528,157 @@ def test_書き出しの口は_伏せる関数を通る所だけ():
     assert {f for f, _ in calls("evidence_book.py")} <= {"_cell", "_guard", "_nums"}, calls("evidence_book.py")
     src = (ROOT / "tools/evidence_book.py").read_text(encoding="utf-8")
     assert "= DB.Book(" not in src   # 冊は必ず Book（表・表紙・保存の前の見直しを通る）で作る
+
+
+# ---------------------------------------------------------------- 独立のレビュー（2 回目）: セルの値（式・制御文字・長さ）と名前
+def _cells(path: pathlib.Path) -> list:
+    return [(ws, c) for ws in load_workbook(path) for row in ws.iter_rows() for c in row if c.value is not None]
+
+
+def _it_book(root: pathlib.Path) -> pathlib.Path:
+    return next(p for p in EB.build_it(root, root / "book", today="2028-02-16") if "_IT-01_" in p.name)
+
+
+def _full_run(root: pathlib.Path, actual: str = "値", log: str = "x\n", db: dict | None = None, error: str = "") -> pathlib.Path:
+    """実際・ログ・DB の値・止まった手順の文を渡した P1 の回。"""
+    recs = _p1_only(good_records())
+    recs[3]["actual"] = actual
+    recs[0] |= {"log": "IT-01_P01_S01.log", "db": "IT-01_P01_S01.db.json"}
+    if error:
+        recs[2]["error"] = error
+    d = run_dir(root, "order", recs)
+    (d / "IT-01_P01_S01.log").write_text(log, encoding="utf-8")
+    (d / "IT-01_P01_S01.db.json").write_text(json.dumps({"tables": [{"table": "t", "key": ["id"], "before": [], "after": [{"id": 1, **(db or {})}]}]}), encoding="utf-8")
+    seal(root, d)
+    return d
+
+
+def test_イコールで始まる値を式にせず_文字のまま入れる(tmp_path):
+    root = project(tmp_path)
+    _edit_spec(root, lambda p: p.update(precondition="=A1", input=["=B1"]))
+    _full_run(root, actual='=HYPERLINK("http://evil","x")', log="=cmd|calc\n", db={"a": "=1+1", "b": "+81", "c": "-3", "d": "=壊れた式("})
+    got = _cells(_it_book(root))
+    assert not [(ws.title, c.coordinate) for ws, c in got if c.data_type == "f"]
+    assert {'=HYPERLINK("http://evil","x")', "=cmd|calc", "=1+1", "+81", "-3", "=壊れた式(", "=A1", "=B1"} <= {str(c.value) for _, c in got}
+
+
+def test_端末の色と制御文字があっても_成績書を作れて_字が読める(tmp_path):
+    root = project(tmp_path)
+    _full_run(root, actual="a\x00b", log="api | \x1b[32mINFO\x1b[0m ok\x08\n", db={"v": "a\x0bb\ud800"}, error="Error: \x1b[31mexpect\x1b[0m failed")
+    text = "\n".join(str(c.value) for _, c in _cells(_it_book(root)))
+    assert "api | INFO ok␈" in text and "a␋b\ufffd" in text and "a␀b" in text and "Error: expect failed" in text.replace("\n", "").replace("Error:expect", "Error: expect") and "[32m" not in text and "[31m" not in text
+    assert EC.clean("#x1B[31mE   assert#x1B[0m") == "E   assert"   # pytest が junit.xml に書く形
+
+
+def test_長い値は_見せられる長さで切って_残りの字数と全文の在りかを書く(tmp_path):
+    root = project(tmp_path)
+    long = "あ" * 40000
+    _full_run(root, actual=long, log=long + "\n", db={"v": long})
+    book = load_workbook(_it_book(root))
+    seen = 0
+    for ws in book:
+        for row in ws.iter_rows():
+            for c in row:
+                if isinstance(c.value, str) and "ああああ" in c.value:
+                    flat = c.value.replace("\n", "")
+                    n = int(re.search(r"…ほか([\d,]+)字（全文は", flat.replace(" ", "")).group(1).replace(",", ""))
+                    assert flat.count("あ") + n == 40000, (ws.title, c.coordinate)
+                    assert ws.row_dimensions[c.row].height < DL.MAX_ROW_PT, (ws.title, c.coordinate)
+                    seen += 1
+    assert seen == 3
+    assert EB._clip("短い文", 10) == "短い文"
+
+
+def test_長いシナリオの名前でも_ファイルを作れて_一覧からのリンクが切れない(tmp_path):
+    root = project(tmp_path)
+    f = root / EB.SPEC
+    y = yaml.safe_load(f.read_text(encoding="utf-8"))
+    y["items"][0]["name"] = "受注の登録" * 40 + "\n2 行目"
+    f.write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+    run_dir(root, "order", _p1_only(good_records()))
+    made = EB.build_it(root, root / "book", today="2028-02-16")
+    assert all(len(p.name.encode("utf-8")) <= 255 for p in made)
+    links = [c.hyperlink.target for _, c in _cells(made[-1]) if c.hyperlink and c.hyperlink.target]
+    assert links and all((made[-1].parent / x).is_file() for x in links), links
+
+
+def test_引用符のあるパターンの名前でも_シートへのリンクが正しい(tmp_path):
+    root = project(tmp_path)
+    _edit_spec(root, lambda p: p.__setitem__("name", "営業's の受注'''''''''''''''''''''''''''''"))
+    run_dir(root, "order", _p1_only(good_records()))
+    wb = load_workbook(_it_book(root))
+    locs = [c.hyperlink.location for ws in wb for row in ws.iter_rows() for c in row if c.hyperlink and c.hyperlink.location]
+    assert any("''s" in x for x in locs)
+    for x in locs:
+        name = x[:x.rindex("!")]
+        assert name[0] == name[-1] == "'" and "'" not in name[1:-1].replace("''", "") and name[1:-1].replace("''", "'") in wb.sheetnames, x
+    assert not [n for n in wb.sheetnames if n.endswith("'")]
+
+
+def test_承認が無い表紙は_未記入とだけ書く():
+    assert EB._review([{}]) == [("確認者", "未記入"), ("確認日", "未記入"), ("承認（レビュー記録表の番号）", "未記入")]
+
+
+def test_手引きの_Release_に添える手順は_承認の番号を書いて作り直してから_zip_にする():
+    t = (ROOT / ".claude/skills/build-loop/references/evidence.md").read_text(encoding="utf-8")
+    assert t.index("に書いて成績書を作り直す") < t.index("1 つの zip にまとめる") < t.index("gh release upload")
+    assert "配る workflow に、この記録を成果物に上げる段はまだ無い" in t
+
+
+# ---------------------------------------------------------------- 独立のレビュー（2 回目）の後でよい分（F8・L1〜L4）
+def _rename(root: pathlib.Path, name: str) -> None:
+    f = root / EB.SPEC
+    y = yaml.safe_load(f.read_text(encoding="utf-8"))
+    y["items"][0]["name"] = name
+    f.write_text(yaml.safe_dump(y, allow_unicode=True, sort_keys=False), encoding="utf-8")
+
+
+def test_シナリオの名前を変えて作り直したら_前の名前の冊が残ったことを知らせ_厳しい検査では誤りにする(tmp_path, capsys):
+    root = project(tmp_path)
+    run_dir(root, "order", _p1_only(good_records()))
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    assert "前の名前" not in capsys.readouterr().out
+    _rename(root, "受注の登録")
+    assert EB.main(["it", "--root", str(root), "--date", "2028-02-16"]) == 0
+    out = capsys.readouterr().out
+    left = [p.name for p in (root / EB.OUT).rglob("DOC-T06_*_IT-01_電話*.xlsx")]
+    assert len(left) == 1 and "前の名前" in out and left[0] in out
+    assert [lv for lv, _, m in EB.check(root) if left[0] in m] == ["warn"] and [lv for lv, _, m in EB.check(root, strict=True) if left[0] in m] == ["error"]
+
+
+def test_DB_の変わった行が多いときは_決めた数まで出し_残りの行の数と全文の在りかを書く(tmp_path):
+    root = project(tmp_path)
+    recs = _p1_only(good_records())
+    recs[0]["db"] = "IT-01_P01_S01.db.json"
+    d = run_dir(root, "order", recs)
+    rows = [{"id": n, **{f"c{k}": "x" for k in range(5)}} for n in range(200)]
+    (d / "IT-01_P01_S01.db.json").write_text(json.dumps({"tables": [{"table": "t", "key": ["id"], "before": [], "after": rows}]}), encoding="utf-8")
+    seal(root, d)
+    text = [str(c.value) for _, c in _cells(_it_book(root))]
+    assert sum("（新しい行）" in t for t in text) == EB.DB_SHOW < 200
+    assert any(f"ほか {200 - EB.DB_SHOW} 行" in t and "IT-01_P01_S01.db.json" in t for t in text)
+
+
+def test_1_冊に違う版の結果が混ざったら_注意に出す(tmp_path):
+    root = project(tmp_path)
+    run_dir(root, "a", [r for r in good_records() if r["pattern"] == "P1"])
+    assert not [m for _, _, m in EB.check(root) if "違う版" in m]
+    run_dir(root, "b", [r for r in good_records() if r["pattern"] == "P3"], LATE)
+    got = [(lv, m) for lv, _, m in EB.check(root) if "違う版" in m]
+    assert len(got) == 1 and got[0][0] == "warn" and all(x in got[0][1] for x in ("IT-01", "abc1234", "def5678")), got
+
+
+@pytest.mark.parametrize("cmd", ["it", "unit"])
+def test_シナリオやケースが_0_件なら_作らなかったと出して_1_で終わる(tmp_path, capsys, cmd):
+    assert EB.main([cmd, "--root", str(tmp_path), "--date", "2028-02-16"]) == 1
+    assert "0 件" in capsys.readouterr().out
+
+
+def test_シナリオの名前に井桁とパーセントがあっても_一覧からのリンクがファイルに当たる(tmp_path):
+    from urllib.parse import unquote, urlsplit
+    root = project(tmp_path)
+    _rename(root, "受注 #1 の 50%引き %20")
+    run_dir(root, "order", _p1_only(good_records()))
+    made = EB.build_it(root, root / "book", today="2028-02-16")
+    links = [c.hyperlink.target for _, c in _cells(made[-1]) if c.hyperlink and c.hyperlink.target]
+    assert links and all((made[-1].parent / unquote(urlsplit(x).path)).is_file() for x in links), links

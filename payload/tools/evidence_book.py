@@ -1873,8 +1873,8 @@ def build_it(root: pathlib.Path, out: pathlib.Path, today: str = "", evdir: path
             "パターンの名前から各シートへ移る。" if not n_none else f"記録のあるパターンは名前から各シートへ移る。記録の無い {n_none} 件はシートを作らない。")
         place = _spec_place(sdid)
         bk.table("結果の一覧", f"{lead}\n手順と期待値の全部は {sref}を見る" + (f"（置き場所 {place}）。" if place else "。"),
-                 [("No.", 5, "id"), ("パターン", 20, "link"), ("観点", 7, "short"), ("判定", 6, "short"), ("実施日時", 12, "text"),
-                  ("実施者", 12, "text"), ("実施の回", 7, "short"), ("不具合 No.", 8, "text"), ("備考", 11, "text")], lst_rows)
+                 [("No.", 5, "id"), ("パターン", 17, "link"), ("観点", 7, "short"), ("判定", 6, "short"), ("実施日時", 12, "text"),
+                  ("実施者", 12, "text"), ("実施の回", 7, "short"), ("不具合 No.", 8, "text"), ("備考", 14, "text")], lst_rows)
         _landscape(bk)
         _nums(bk)
         _center(bk, 7)   # 実施の回

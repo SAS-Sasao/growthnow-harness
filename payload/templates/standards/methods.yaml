@@ -9033,3 +9033,6 @@ no_method:
 - {target_kind: check, target: V5, category: オーナー指摘, ref: 画面を持たない機能要件は、画面の代わりに何で作るかを書く（画面と使う人の表と一緒に出す、機能要件と画面の対応の表）}
 - {target_kind: check, target: U7, category: 汎用版の作りの決め, ref: 成果物の欄が空（「—」）になる原本の書き漏らしを知らせる（後でやること 639）}
 - {target_kind: check, target: V6, category: 内部の整合, ref: 画面と使う人の表は、使う人の足し忘れで共通の画面が社内の画面に数えられる。要件の画面の使う人と設計の画面の権限をそろえる}
+- {target_kind: check, target: D26, category: 内部の整合, ref: 原本の任意の欄（モジュールの container・方式の http_api）が、方式の構成要素・API の定義・外部 IF と食い違うと、客先の設計書に事実と違う内容が出るため}
+- {target_kind: check, target: D26.未記入, category: 内部の整合, ref: 任意の欄の書き忘れは、設計書の列や 1 文が出ないだけで気づけないため、止めずに知らせる}
+- {target_kind: check, target: D5.打ち間違い, category: 内部の整合, ref: 任意の欄の名前を打ち間違えると、設計書の 2 行が指摘なしに抜けるため、名前の形が近い欄を止めずに知らせる}

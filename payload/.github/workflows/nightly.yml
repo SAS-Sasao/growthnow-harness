@@ -4,7 +4,8 @@ name: nightly
 #   人が起動した・前の晩が成功でない・記録が無い・全件の合格が 1 週間より前・記録が読めないときは回す
 # - tools: 道具の試験の全件（ふだんの PR と main では、重いファイルを外している）。LibreOffice と Chromium は入れないので、
 #   LibreOffice・Chromium が要る試験は毎晩も飛ぶ（-rs で理由が出る）
-# - checks: 原本の検査・DDL・人が読む形が原本と合っているか（spec-check は PR でしか回らない）
+# - checks: 原本の検査・DDL・人が読む形が原本と合っているか（spec-check は PR でしか回らない）と、作り方の定義で案件が自分で書いた
+#   部品の試験（道具と依存は毎晩入れ直すので、新しい版で動かなくなったことが分かる）
 # - screen: 画面を通す試験（tests/e2e/）。アプリを docker/e2e-up.sh（案件が持つ）で立ち上げてから回す。落ちたときは、
 #   開いていた画面の写し（tools/e2e_capture.py）・アプリの記録の全部・試験が残した物を、artifact nightly-screen-failure に 14 日残す
 # - report: どれかが落ちたら Issue を立てる（同じ題の開いた Issue があればコメントを足す）
@@ -78,6 +79,12 @@ jobs:
       - name: 人が読む形（deliverables/）が原本の YAML と合っているか
         if: ${{ !cancelled() }}
         run: uv run python tools/render.py --check
+      - name: 案件が自分で書いた部品の試験（無ければ何もしない）
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          uv run python tools/stacks/parts.py prepare --all
+          uv run python tools/stacks/parts.py test --all
 
   screen:   # アプリの動きと見本データは日付で変わりうるので、毎晩回す
     name: nightly (画面)

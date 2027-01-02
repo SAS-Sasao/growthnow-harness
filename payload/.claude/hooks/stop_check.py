@@ -5,10 +5,8 @@
 公式の決まりで、続けさせるのは連続 8 回で打ち切られる。"""
 import json
 import os
-import pathlib
 import subprocess
 import sys
-import tempfile
 import time
 
 from _common import HOOKS, lead_session, read_input, root, test_locks
@@ -63,26 +61,21 @@ for name, cmd, limit in [*([("単体テスト", [sys.executable, "-m", "pytest",
         out = p.stdout + p.stderr
         rows = "\n".join(x for x in out.splitlines() if x.startswith("| エラー"))[:1500]   # 表は後ろを切ると重い行が落ちる
         fails.append(f"{name} が落ちている:\n{rows or out[-1500:]}")
+told = []
 if g:
-    locked = g.locked_parts(f for lock in test_locks().load(base)[0].values() for f in lock["files"])
-    (base / ".claude/state/tmp").mkdir(parents=True, exist_ok=True)
-    for part, entry, limit in g.suites():
-        name, limit = f"部品 {part} の試験（{entry}）", min(limit, int(until - time.monotonic()))
+    from stacks import results            # 結果のファイルを読み、確定した UT と照らす（0 件・飛ばし・失敗の印・壊れた結果・前の結果を通さない）
+    for c in g.d.components:
+        if "bundle" in c.data:
+            continue
+        name, limit = f"部品 {c.id} の試験", min(results.limit_of(c), int(until - time.monotonic()))
         if limit < 1:
             fails.append(f"{name} を走らせる時間が残っていない（全部で {WHOLE} 秒まで）")
             continue
-        with tempfile.TemporaryDirectory(dir=base / ".claude/state/tmp", ignore_cleanup_errors=True) as out:
-            try:
-                p = subprocess.run([str(base / entry), out], cwd=base, capture_output=True, text=True, errors="replace", timeout=limit)
-            except subprocess.TimeoutExpired:
-                fails.append(f"{name} が {limit} 秒で終わらない")
-                continue
-            except OSError as e:
-                fails.append(f"{name} を走らせられない: {e}")
-                continue
-            if p.returncode:
-                fails.append(f"{name} が落ちている:\n{(p.stdout + p.stderr)[-1500:]}")
-            elif part in locked and not any(pathlib.Path(out).rglob("*.xml")):
-                fails.append(f"{name} が結果のファイル（渡したフォルダの *.xml）を書かずに終わった。走っていない試験は通ったと見ない")
+        found, notes = results.check(base, g, c.id, limit)
+        told += [x for x in notes if x.startswith("部品") and "見ていない" in x]
+        if found:
+            fails.append(f"{name}（{c.data['entry']['test']}）が通っていない:\n{results.report(found)}")
 if fails:
     block("\n\n".join(fails) + "\n\n直してから終える。テストと仕様は直さない（直したくなったら loop:blocked で人を呼ぶ）")
+if told:
+    print(json.dumps({"systemMessage": "。".join(told)}, ensure_ascii=False))

@@ -372,3 +372,14 @@ def test_全部の見本の_Excel_の_出典と生成の行は_列の幅に入�
                          if (DL.dwidth(line) > 88 if over is None
                              else DL.text_lines(line, DL.text_width_pt(ws, over), DL.font_size(cell)) > 1)]
     assert seen >= 40 and not wide, (seen, wide)
+
+
+def test_プログラム一覧の見本は_分け方のひな形と小さいソースから_毎回同じ本を作る(tmp_path):
+    """本は render.py が作らないので（tools/program_list.py だけが作る）、見本もここで作る。"""
+    from openpyxl import load_workbook
+    made = [B.program_blanks(ROOT, catalog(), tmp_path / n / "work", tmp_path / n / "out")["DOC-B10"] for n in "ab"]
+    assert [[p.suffix for p in x] for x in made] == [[".xlsx"]] * 2 and made[0][0].read_bytes() == made[1][0].read_bytes()
+    assert [p.name for p in made[0][0].parent.iterdir()] == [made[0][0].name]
+    wb = load_workbook(made[0][0])
+    text = "\n".join(str(c.value) for ws in wb for row in ws.iter_rows() for c in row if c.value)
+    assert {"読み方", "サマリ", "関連図", "受注"} <= set(wb.sheetnames) and "ここに処理の概要を書く" in text and str(tmp_path) not in text

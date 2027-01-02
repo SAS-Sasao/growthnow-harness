@@ -105,7 +105,7 @@ places:
 rows:
   # ---- ローカル（Docker の公式の画像と、版ごとのサポートの終わり）
   - tech: java
-    on: local
+    at: local
     state: 使える
     versions: &java {"25": 2033-09-01, "21": 2031-09-01, "17": 2029-01-01, "11": 2032-01-01, "8": 2032-12-01}
     checked: 2027-01-02
@@ -113,7 +113,7 @@ rows:
       - &java-image {url: "https://raw.githubusercontent.com/docker-library/docs/master/eclipse-temurin/README.md", quote: ["`25-jdk`", "`21-jdk`", "`17-jdk`", "`11-jdk`", "`8-jdk`"]}
       - &java-life {url: "https://adoptium.net/support/", quote: [At least Sep 2033, At least Sep 2031, At least Jan 2029, At least Jan 2032, At least Dec 2032]}
   - tech: dotnet
-    on: local
+    at: local
     state: 使える
     versions: &dotnet {"11": 2028-11-14, "10": 2028-11-14, "9": 2026-11-10, "8": 2026-11-10}
     checked: 2027-01-02
@@ -121,7 +121,7 @@ rows:
       - &dotnet-image {url: "https://raw.githubusercontent.com/dotnet/dotnet-docker/main/README.sdk.md", quote: ["docker pull mcr.microsoft.com/dotnet/sdk:11.0", "docker pull mcr.microsoft.com/dotnet/sdk:10.0"]}
       - &dotnet-life {url: "https://raw.githubusercontent.com/dotnet/core/main/release-notes/README.md", quote: ["| [.NET 11.0](./11.0/README.md) | November 10, 2026 | [STS][policies] | Active | [11.0.1][11.0.1] | November 14, 2028 |", "| November 14, 2028 |", "| November 10, 2026 |"]}
   - tech: python
-    on: local
+    at: local
     state: 使える
     versions: &python {"3.15": 2031-10-01, "3.14": 2030-10-01, "3.13": 2029-10-01, "3.12": 2028-10-01, "3.11": 2027-10-01}
     checked: 2027-01-02
@@ -129,7 +129,7 @@ rows:
       - &python-image {url: "https://raw.githubusercontent.com/docker-library/docs/master/python/README.md", quote: ["`3.15-bookworm`", "`3.14-bookworm`", "`3.13-bookworm`", "`3.12-bookworm`", "`3.11-bookworm`"]}
       - &python-life {url: "https://devguide.python.org/versions/", quote: [2031-10, 2030-10, 2029-10, 2028-10, 2027-10]}
   - tech: node
-    on: local
+    at: local
     state: 使える
     versions: &node {"26": 2029-04-30, "24": 2028-04-30, "22": 2027-04-30}
     checked: 2027-01-02
@@ -137,7 +137,7 @@ rows:
       - &node-image {url: "https://raw.githubusercontent.com/docker-library/docs/master/node/README.md", quote: ["`26-bookworm`", "`24-bookworm`", "`22-bookworm`"]}
       - &node-life {url: "https://raw.githubusercontent.com/nodejs/Release/main/README.md", quote: [2026-10-28 | 2027-10-20 | 2029-04-30, 2025-10-28 | 2026-10-20 | 2028-04-30, 2024-10-29 | 2025-10-21 | 2027-04-30]}
   - tech: go
-    on: local
+    at: local
     state: 使える
     versions: &go {"1.27": null, "1.26": null}
     condition: 期限の日付は決まっていない。2 つ新しい版が出るとサポートが終わる（年に 2 回ほど上げる前提で計画する）
@@ -146,7 +146,7 @@ rows:
       - &go-image {url: "https://raw.githubusercontent.com/docker-library/docs/master/golang/README.md", quote: ["`1.27-bookworm`", "`1.26-bookworm`"]}
       - &go-life {url: "https://go.dev/doc/devel/release", quote: Each major Go release is supported until there are two newer major releases.}
   - tech: spring-boot
-    on: local
+    at: local
     state: 使える
     versions: &spring {"4.2": null}
     condition: Java 17 以上
@@ -155,7 +155,7 @@ rows:
       - &spring-java {url: "https://docs.spring.io/spring-boot/system-requirements.html", quote: Spring Boot 4.2.1 requires at least Java 17 and is compatible with versions up to and including Java 27.}
       - &spring-image {url: "https://docs.spring.io/spring-boot/reference/packaging/container-images/dockerfiles.html", quote: it is possible to convert a Spring Boot uber jar into a Docker image}
   - tech: aspnet-core
-    on: local
+    at: local
     state: 使える
     versions: &aspnet {"11": 2028-11-14, "10": 2028-11-14}
     checked: 2027-01-02
@@ -163,19 +163,19 @@ rows:
       - &aspnet-image {url: "https://raw.githubusercontent.com/dotnet/dotnet-docker/main/README.aspnet.md", quote: is optimized for running ASP.NET Core apps in production.}
       - *dotnet-life
   - tech: fastapi
-    on: local
+    at: local
     state: 使える
     checked: 2027-01-02
     evidence:
       - &fastapi-image {url: "https://raw.githubusercontent.com/fastapi/fastapi/master/docs/en/docs/deployment/docker.md", quote: When deploying FastAPI applications a common approach is to build a Linux container image.}
   - tech: nextjs
-    on: local
+    at: local
     state: 使える
     checked: 2027-01-02
     evidence:
       - &nextjs-image {url: "https://nextjs.org/docs/app/getting-started/deploying.md", page: 2026-08-06, quote: Docker deployments support all Next.js features.}
   - tech: postgresql
-    on: local
+    at: local
     state: 使える
     versions: {"19": 2031-11-19, "18": 2030-11-14, "17": 2029-11-08, "16": 2028-11-09, "15": 2027-11-11}
     checked: 2027-01-02
@@ -183,7 +183,7 @@ rows:
       - {url: "https://raw.githubusercontent.com/docker-library/docs/master/postgres/README.md", quote: ["`19-bookworm`", "`18-bookworm`", "`17-bookworm`", "`16-bookworm`", "`15-bookworm`"]}
       - &pg-life {url: "https://www.postgresql.org/support/versioning/", quote: ["November 19, 2031", "November 14, 2030", "November 8, 2029", "November 9, 2028", "November 11, 2027"]}
   - tech: mysql
-    on: local
+    at: local
     state: 使える
     versions: {"26.10": null, "9.7": null, "8.4": null}
     condition: サポートの終わりの日は、この頁に無い
@@ -192,27 +192,27 @@ rows:
 
   # ---- Vercel
   - tech: node
-    on: vercel
+    at: vercel
     state: 使える
     versions: {"26": null, "24": null, "22": null}
     condition: 選べるのは大きい版だけで、細かい版は Vercel が上げる
     checked: 2027-01-02
     evidence: [{url: "https://vercel.com/docs/functions/runtimes/node-js/node-js-versions.md", page: 2026-10-29, quote: ["- 26.x (default)", "- 24.x", "- 22.x", Only major versions are available.]}]
   - tech: python
-    on: vercel
+    at: vercel
     state: 使える
     versions: {"3.15": null, "3.14": null, "3.13": null, "3.12": null}
     checked: 2027-01-02
     evidence: [{url: "https://vercel.com/docs/functions/runtimes/python.md", page: 2026-12-15, quote: ["- 3.12 (default)", "- 3.13", "- 3.14", "- 3.15"]}]
   - tech: go
-    on: vercel
+    at: vercel
     state: 条件つき
     beta: true
     condition: 本番に使ってよいかを決める
     checked: 2027-01-02
     evidence: [{url: "https://vercel.com/docs/functions/runtimes/go.md", page: 2026-08-11, quote: "The Go runtime is available in [Beta](/docs/release-phases#beta) on [all plans](/docs/plans)"}]
   - tech: java
-    on: vercel
+    at: vercel
     state: 条件つき
     beta: true
     condition: 専用の実行環境は一覧に無い。コンテナの画像（HTTP のサーバ）にして出す
@@ -221,40 +221,40 @@ rows:
       - {url: "https://vercel.com/docs/functions/runtimes.md", page: 2026-11-18, quote: "Run an HTTP server from an OCI image built from a `Dockerfile` or `Containerfile` (beta)."}
       - {url: "https://vercel.com/docs/functions/runtimes/container.md", page: 2026-12-05, quote: "Container Runtime is available in [Beta](/docs/release-phases#beta) on [all plans](/docs/plans)"}
   - tech: dotnet
-    on: vercel
+    at: vercel
     state: 条件つき
     beta: true
     condition: 専用の実行環境は一覧に無い。コンテナの画像（HTTP のサーバ）にして出す
     checked: 2027-01-02
     evidence: *vercel-container
   - tech: nextjs
-    on: vercel
+    at: vercel
     state: 使える
     checked: 2027-01-02
     evidence: [{url: "https://vercel.com/docs/frameworks/full-stack/nextjs.md", page: 2026-12-16, quote: deploying to Vercel is zero-configuration}]
   - tech: react
-    on: vercel
+    at: vercel
     state: 使える
     condition: Vite で組み立てる画面の場合
     checked: 2027-01-02
     evidence: [{url: "https://vercel.com/docs/frameworks/frontend/vite.md", page: 2026-12-16, quote: "[React](/docs/frameworks/frontend#deploy-a-react-app)"}]
   - tech: fastapi
-    on: vercel
+    at: vercel
     state: 使える
     checked: 2027-01-02
     evidence: [{url: "https://vercel.com/docs/frameworks/backend/fastapi.md", page: 2026-12-16, quote: Vercel runs your ASGI app as a single}]
   - tech: django
-    on: vercel
+    at: vercel
     state: 使える
     checked: 2027-01-02
     evidence: [{url: "https://vercel.com/docs/frameworks/backend/django.md", page: 2026-11-14, quote: Deploy a Django app to Vercel with the Python runtime and Vercel Functions.}]
   - tech: express
-    on: vercel
+    at: vercel
     state: 使える
     checked: 2027-01-02
     evidence: [{url: "https://vercel.com/docs/frameworks/backend/express.md", page: 2026-12-16, quote: Vercel runs the entire app as one}]
   - tech: sqlite
-    on: vercel
+    at: vercel
     state: 使えない
     condition: 書き込めるのは関数の instance ごとの /tmp だけで、止まると消える。DB のデータを残せない
     checked: 2027-01-02
@@ -262,7 +262,7 @@ rows:
 
   # ---- AWS Lambda
   - tech: java
-    on: aws-lambda
+    at: aws-lambda
     state: 使える
     versions: {"25": 2029-06-30, "21": 2029-06-30, "17": 2029-06-30, "11": 2029-06-30, "8": 2029-06-30}
     condition: 17・11・8 は、番号の後ろに .al2023 の付く実行環境を選ぶ（付かない方は 2027-06-30 に終わる）
@@ -271,7 +271,7 @@ rows:
       - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md
         quote: ["| Java 25 | `java25` | Amazon Linux 2023 | Jun 30, 2029 |", "| Java 21 | `java21` | Amazon Linux 2023 | Jun 30, 2029 |", "| Java 17 | `java17.al2023` | Amazon Linux 2023 | Jun 30, 2029 |", "| Java 11 | `java11.al2023` | Amazon Linux 2023 | Jun 30, 2029 |", "| Java 8 | `java8.al2023` | Amazon Linux 2023 | Jun 30, 2029 |"]
   - tech: dotnet
-    on: aws-lambda
+    at: aws-lambda
     state: 使える
     versions: {"10": 2028-11-14, "9": 2026-11-10, "8": 2026-11-10}
     condition: 9 はコンテナの画像だけ
@@ -280,7 +280,7 @@ rows:
       - {url: "https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md", quote: "| .NET 10 | `dotnet10` | Amazon Linux 2023 | Nov 14, 2028 |"}
       - {url: "https://docs.aws.amazon.com/lambda/latest/dg/runtime-support-policy.md", quote: ["| .NET 8 | dotnet8 | Amazon Linux 2023 | Nov 10, 2026 |", "| .NET 9 (container only) | dotnet9 | Amazon Linux 2023 | Nov 10, 2026 |"]}
   - tech: python
-    on: aws-lambda
+    at: aws-lambda
     state: 使える
     versions: {"3.15": 2029-06-30, "3.14": 2029-06-30, "3.13": 2029-06-30, "3.12": 2028-10-31, "3.11": 2027-06-30}
     checked: 2027-01-02
@@ -288,7 +288,7 @@ rows:
       - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md
         quote: ["| Python 3.15 | `python3.15` | Amazon Linux 2023 | Jun 30, 2029 |", "| Python 3.14 | `python3.14` | Amazon Linux 2023 | Jun 30, 2029 |", "| Python 3.13 | `python3.13` | Amazon Linux 2023 | Jun 30, 2029 |", "| Python 3.12 | `python3.12` | Amazon Linux 2023 | Oct 31, 2028 |", "| Python 3.11 | `python3.11` | Amazon Linux 2 | Jun 30, 2027 |"]
   - tech: node
-    on: aws-lambda
+    at: aws-lambda
     state: 使える
     versions: {"26": 2029-04-30, "24": 2028-04-30, "22": 2027-05-30}
     checked: 2027-01-02
@@ -296,7 +296,7 @@ rows:
       - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md
         quote: ["| Node.js 26 | `nodejs26.x` | Amazon Linux 2023 | Apr 30, 2029 |", "| Node.js 24 | `nodejs24.x` | Amazon Linux 2023 | Apr 30, 2028 |", "| Node.js 22 | `nodejs22.x` | Amazon Linux 2023 | May 30, 2027 |"]
   - tech: go
-    on: aws-lambda
+    at: aws-lambda
     state: 条件つき
     condition: Go 専用の実行環境は終わっている。組み立てた実行ファイルを、OS だけの実行環境 provided.al2023（2029-06-30 まで）に置く
     checked: 2027-01-02
@@ -306,7 +306,7 @@ rows:
 
   # ---- Amazon ECS（コンテナの画像を動かす。言語は選ばないので、根拠は ECS の頁と、言語の公式の画像の 2 つ）
   - tech: java
-    on: aws-ecs
+    at: aws-ecs
     state: 使える
     versions: *java
     checked: 2027-01-02
@@ -314,18 +314,18 @@ rows:
       - &ecs {url: "https://docs.aws.amazon.com/AmazonECS/latest/developerguide/create-container-image.md", quote: Amazon ECS uses Docker images in task definitions to launch containers.}
       - *java-image
       - *java-life
-  - {tech: dotnet, on: aws-ecs, state: 使える, versions: *dotnet, checked: 2027-01-02, evidence: [*ecs, *dotnet-image, *dotnet-life]}
-  - {tech: python, on: aws-ecs, state: 使える, versions: *python, checked: 2027-01-02, evidence: [*ecs, *python-image, *python-life]}
-  - {tech: node, on: aws-ecs, state: 使える, versions: *node, checked: 2027-01-02, evidence: [*ecs, *node-image, *node-life]}
-  - {tech: go, on: aws-ecs, state: 使える, versions: *go, condition: 2 つ新しい版が出るとサポートが終わる, checked: 2027-01-02, evidence: [*ecs, *go-image, *go-life]}
-  - {tech: spring-boot, on: aws-ecs, state: 使える, versions: *spring, condition: Java 17 以上, checked: 2027-01-02, evidence: [*ecs, *spring-java, *spring-image]}
-  - {tech: aspnet-core, on: aws-ecs, state: 使える, versions: *aspnet, checked: 2027-01-02, evidence: [*ecs, *aspnet-image, *dotnet-life]}
-  - {tech: fastapi, on: aws-ecs, state: 使える, checked: 2027-01-02, evidence: [*ecs, *fastapi-image]}
-  - {tech: nextjs, on: aws-ecs, state: 使える, checked: 2027-01-02, evidence: [*ecs, *nextjs-image]}
+  - {tech: dotnet, at: aws-ecs, state: 使える, versions: *dotnet, checked: 2027-01-02, evidence: [*ecs, *dotnet-image, *dotnet-life]}
+  - {tech: python, at: aws-ecs, state: 使える, versions: *python, checked: 2027-01-02, evidence: [*ecs, *python-image, *python-life]}
+  - {tech: node, at: aws-ecs, state: 使える, versions: *node, checked: 2027-01-02, evidence: [*ecs, *node-image, *node-life]}
+  - {tech: go, at: aws-ecs, state: 使える, versions: *go, condition: 2 つ新しい版が出るとサポートが終わる, checked: 2027-01-02, evidence: [*ecs, *go-image, *go-life]}
+  - {tech: spring-boot, at: aws-ecs, state: 使える, versions: *spring, condition: Java 17 以上, checked: 2027-01-02, evidence: [*ecs, *spring-java, *spring-image]}
+  - {tech: aspnet-core, at: aws-ecs, state: 使える, versions: *aspnet, checked: 2027-01-02, evidence: [*ecs, *aspnet-image, *dotnet-life]}
+  - {tech: fastapi, at: aws-ecs, state: 使える, checked: 2027-01-02, evidence: [*ecs, *fastapi-image]}
+  - {tech: nextjs, at: aws-ecs, state: 使える, checked: 2027-01-02, evidence: [*ecs, *nextjs-image]}
 
   # ---- AWS の DB（期限は標準のサポートの終わり。過ぎると追加の料金で続く）
   - tech: postgresql
-    on: aws-rds
+    at: aws-rds
     state: 使える
     versions: {"18": 2031-02-28, "17": 2030-02-28, "16": 2029-02-28, "15": 2028-02-29, "14": 2027-02-28, "13": 2026-02-28}
     checked: 2027-01-02
@@ -333,7 +333,7 @@ rows:
       - url: https://docs.aws.amazon.com/AmazonRDS/latest/PostgreSQLReleaseNotes/postgresql-release-calendar.md
         quote: ["November 2030 | 28 February 2031 |", "November 2029 | 28 February 2030 |", "November 2028 | 28 February 2029 |", "November 2027 | 29 February 2028 |", "12 November 2026 | 28 February 2027 |", "13 November 2025 | 28 February 2026 |", You can continue running a major version past its RDS end of standard support date for a fee.]
   - tech: postgresql
-    on: aws-aurora
+    at: aws-aurora
     state: 使える
     versions: {"18": 2031-02-28, "17": 2030-02-28, "16": 2029-02-28, "15": 2028-02-29, "14": 2027-02-28}
     checked: 2027-01-02
@@ -341,7 +341,7 @@ rows:
       - url: https://docs.aws.amazon.com/AmazonRDS/latest/AuroraPostgreSQLReleaseNotes/aurorapostgresql-release-calendar.md
         quote: [28 February 2031, 28 February 2030, 28 February 2029, 29 February 2028, 28 February 2027]
   - tech: mysql
-    on: aws-rds
+    at: aws-rds
     state: 使える
     versions: {"9.7": 2031-07-31, "8.4": 2029-07-31, "8.0": 2026-07-31, "5.7": 2024-02-29}
     checked: 2027-01-02
@@ -351,7 +351,7 @@ rows:
 
   # ---- Neon（言語の行は、DB につなぐ部品が公式の案内にあるか）
   - tech: postgresql
-    on: neon
+    at: neon
     state: 使える
     versions: {"19": 2031-11-19, "18": 2030-11-14, "17": 2029-11-08, "16": 2028-11-09, "15": 2027-11-11, "14": 2026-11-12}
     others: 使えない
@@ -360,37 +360,37 @@ rows:
       - {url: "https://neon.com/docs/reference/compatibility.md", page: 2026-12-22, quote: ["Neon supports Postgres 14, 15, 16, 17, 18, and 19.", Postgres 14 has reached community end of life]}
       - *pg-life
   - tech: mysql
-    on: neon
+    at: neon
     state: 使えない
     condition: Neon は Postgres だけの DB である
     checked: 2027-01-02
     evidence: [{url: "https://neon.com/docs/reference/compatibility.md", page: 2026-12-22, quote: ["Neon is Postgres.", "Neon supports Postgres 14, 15, 16, 17, 18, and 19."]}]
   - tech: java
-    on: neon
+    at: neon
     state: 使える
     condition: つなぐ部品は Postgres の JDBC ドライバ（pgJDBC）
     checked: 2027-01-02
     evidence: [{url: "https://neon.com/docs/guides/java.md", page: 2026-11-20, quote: query Lakebase Postgres from Java with the Postgres JDBC driver}]
   - tech: dotnet
-    on: neon
+    at: neon
     state: 使える
     condition: つなぐ部品は Npgsql
     checked: 2027-01-02
     evidence: [{url: "https://neon.com/docs/guides/dotnet-npgsql.md", page: 2026-11-20, quote: "query Lakebase Postgres from C# with Npgsql"}]
   - tech: python
-    on: neon
+    at: neon
     state: 使える
     condition: つなぐ部品は psycopg 3（Python 3.10 以上）
     checked: 2027-01-02
     evidence: [{url: "https://neon.com/docs/guides/python.md", page: 2026-11-20, quote: ["query Lakebase Postgres from Python with psycopg 3", "You need Python 3.10 or later, the minimum for psycopg 3."]}]
   - tech: node
-    on: neon
+    at: neon
     state: 使える
     condition: つなぐ部品は node-postgres・postgres.js・Neon の serverless driver のどれか
     checked: 2027-01-02
     evidence: [{url: "https://neon.com/docs/guides/node.md", page: 2026-11-20, quote: "query Lakebase Postgres from Node.js with node-postgres, postgres.js, or the Neon serverless driver"}]
   - tech: go
-    on: neon
+    at: neon
     state: 使える
     condition: つなぐ部品は pgx（v5.13 は Go 1.25 以上）
     checked: 2027-01-02

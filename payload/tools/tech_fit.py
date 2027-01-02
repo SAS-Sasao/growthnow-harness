@@ -32,8 +32,8 @@ SOURCES = {"design": "docs/02-design/00-architecture/tech-stack.yaml", "req": "d
 DECISIONS = "docs/00-project/decisions.yaml"
 SCHEMA = 1
 OK, COND, NG, UNKNOWN = STATES = ("使える", "条件つき", "使えない", "未確認")
-ROW_KEYS = {"tech", "on", "state", "versions", "others", "beta", "condition", "checked", "evidence"}
-FIT_KEYS = {"tech", "place", "on", "accept"}
+ROW_KEYS = {"tech", "at", "state", "versions", "others", "beta", "condition", "checked", "evidence"}
+FIT_KEYS = {"tech", "place", "at", "accept"}
 RUNS = ("言語", "枠組み")                     # 適合の試しの対象になる種類（案件の部品の技術）
 TBD = re.compile(r"(TBD|未定|未決)?")
 VERSION = re.compile(r"v?(\d+(?:\.\d+)*)(?:\.x)?(?:\s*LTS)?", re.I)
@@ -118,15 +118,15 @@ def table_errors(data: dict, today: datetime.date) -> list[str]:
         for n in _list(p.get("notes")):
             out += _evidence_errors(f"places.{pid}.notes", n, today)
     for r in _list(data.get("rows")):
-        where = f"{r.get('tech')} × {r.get('on')}"
+        where = f"{r.get('tech')} × {r.get('at')}"
         out += [f"{where}: 知らない欄 {k}" for k in r if k not in ROW_KEYS]
         if r.get("tech") not in techs:
             out.append(f"{where}: tech が techs に無い")
-        if r.get("on") not in places or places[r["on"]].get("members"):
-            out.append(f"{where}: on が places に無いか、まとめの置き場所")
-        if (r.get("tech"), r.get("on")) in seen:
+        if r.get("at") not in places or places[r["at"]].get("members"):
+            out.append(f"{where}: at が places に無いか、まとめの置き場所")
+        if (r.get("tech"), r.get("at")) in seen:
             out.append(f"{where}: 同じ組が 2 行ある")
-        seen.add((r.get("tech"), r.get("on")))
+        seen.add((r.get("tech"), r.get("at")))
         if r.get("state") not in STATES or r.get("others", UNKNOWN) not in (UNKNOWN, NG):
             out.append(f"{where}: state は {'・'.join(STATES)}、others は {UNKNOWN}・{NG} のどれか")
         if r.get("beta") and r.get("state") == OK:
@@ -154,9 +154,9 @@ class Table:
             errors += [f"{OWN}: {e}" for e in table_errors({**self.data, "rows": _list(own.get("rows"))}, today)]
         if errors:
             raise TableError("対応の表の誤り:\n  " + "\n  ".join(errors))
-        self.rows = {(r["tech"], r["on"]): r for r in self.data["rows"]}
-        self.own = {(r["tech"], r["on"]) for r in _list((own or {}).get("rows"))}
-        self.rows.update({(r["tech"], r["on"]): r for r in _list((own or {}).get("rows"))})     # 案件が確かめた行が勝つ
+        self.rows = {(r["tech"], r["at"]): r for r in self.data["rows"]}
+        self.own = {(r["tech"], r["at"]) for r in _list((own or {}).get("rows"))}
+        self.rows.update({(r["tech"], r["at"]): r for r in _list((own or {}).get("rows"))})     # 案件が確かめた行が勝つ
         names = []
         for kind in ("techs", "places"):
             for key, v in self.data[kind].items():
@@ -295,7 +295,7 @@ class Report:
                 if r.accepted:
                     out.append(f"    決定 {r.accepted} で通した")
                 elif r.state == NG and r.guessed:
-                    out.append(f"    名前から読んだ結果。読み違いなら、行に fit: {{tech: [{r.tech}], on: [置き場所の番号]}} の形で決まった値を書く")
+                    out.append(f"    名前から読んだ結果。読み違いなら、行に fit: {{tech: [{r.tech}], at: [置き場所の番号]}} の形で決まった値を書く")
                 if r.row:
                     own = "案件が確かめた行。" if (r.tech, r.place) in self.table.own else ""
                     urls = "・".join(dict.fromkeys(e["url"] for e in r.row["evidence"]))
@@ -342,7 +342,7 @@ def _read_item(item: dict, rep: Report) -> tuple[list[Use], dict]:
             uses = [Hit(uses[0].id, "techs", version)]
         return [Use(h.id, h.version, (rid,)) for h in uses], {}
     if not isinstance(fit, dict):
-        rep.problems.append(f"{rid}: fit は {{tech: [..], place: [..], on: [..]}} の形で書く")
+        rep.problems.append(f"{rid}: fit は {{tech: [..], place: [..], at: [..]}} の形で書く")
         return [], {}
     rep.problems += [f"{rid}: fit に知らない欄 {k}（書けるのは {'・'.join(sorted(FIT_KEYS))}）" for k in fit if k not in FIT_KEYS]
 
@@ -350,15 +350,15 @@ def _read_item(item: dict, rep: Report) -> tuple[list[Use], dict]:
         vals = [str(x) for x in _list(fit.get(key))]
         rep.problems.extend(f"{rid}: fit の {key} の {x} が対応の表に無い" for x in vals if x not in t.data[kind])
         return [x for x in vals if x in t.data[kind]]
-    techs, on = known("tech", "techs"), tuple(known("on", "places"))
+    techs, on = known("tech", "techs"), tuple(known("at", "places"))
     rep.places += [(rid, p) for p in dict.fromkeys([*known("place", "places"), *on])]
     read = {h.id: h.version for h in hits}
     accept = {}
     for a in _list(fit.get("accept")):
-        if isinstance(a, dict) and a.get("tech") and a.get("on") and a.get("decision"):
-            accept[str(a["tech"]), str(a["on"])] = str(a["decision"])
+        if isinstance(a, dict) and a.get("tech") and a.get("at") and a.get("decision"):
+            accept[str(a["tech"]), str(a["at"])] = str(a["decision"])
         else:
-            rep.problems.append(f"{rid}: fit の accept は {{tech: 技術, on: 置き場所, decision: DC-NNN}} の形で書く")
+            rep.problems.append(f"{rid}: fit の accept は {{tech: 技術, at: 置き場所, decision: DC-NNN}} の形で書く")
     return [Use(x, version if version and len(techs) == 1 else read.get(x), (rid,), on, False) for x in techs], accept
 
 
@@ -383,7 +383,7 @@ def _pair(rep: Report, uses: list[Use], accept: dict, conform: dict | None) -> N
     for u in uses:
         kind = t.data["techs"][u.tech]["kind"]
         here = _places_for(t, kind, list(u.on)) or _places_for(t, kind, everywhere)
-        if kind in RUNS:                       # on は動かす場所とつなぐ DB を別々に絞る。動かす場所だけを書いても、DB の照らしを落とさない
+        if kind in RUNS:                       # at は動かす場所とつなぐ DB を別々に絞る。動かす場所だけを書いても、DB の照らしを落とさない
             every = _places_for(t, kind, everywhere)
             here = [p for db in (False, True) for p in ([x for x in here if _is_db(t, x) is db] or [x for x in every if _is_db(t, x) is db])]
         if not here:
@@ -503,7 +503,7 @@ def _fetch(url: str) -> str:
 def recheck(table: Table, fetch=_fetch):
     """（行, 理由）を返す。表は書き換えない（人が頁を読み、行と checked を直す）。"""
     pages: dict[str, tuple[str, str] | OSError] = {}
-    targets = list(table.data["rows"]) + [{"tech": "（注意）", "on": p, "evidence": n["evidence"]}
+    targets = list(table.data["rows"]) + [{"tech": "（注意）", "at": p, "evidence": n["evidence"]}
                                           for p, v in table.data["places"].items() for n in _list(v.get("notes"))]
     for row in targets:
         why = []
@@ -557,7 +557,7 @@ def _recheck(root: pathlib.Path, today: datetime.date) -> int:
     table = load(root, today)
     found = list(recheck(table))
     for row, why in found:
-        print(f"{row['tech']} × {row['on']}: {why}")
+        print(f"{row['tech']} × {row['at']}: {why}")
     print(f"見直す行 {len(found)} 件。頁を読み、行と checked を直す")
     return 1 if found else 0
 

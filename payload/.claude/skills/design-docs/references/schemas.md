@@ -644,9 +644,9 @@ items:
 | 欄 | 意味 | 例 |
 |---|---|---|
 | `fit.tech` | この行の技術 | `fit: {tech: [java]}` |
-| `fit.on` | この行の技術を置く場所。書かなければ、原本に出る置き場所の全部と照らす | `fit: {tech: [java], on: [aws-ecs]}` |
+| `fit.at` | この行の技術を置く場所。書かなければ、原本に出る置き場所の全部と照らす | `fit: {tech: [java], at: [aws-ecs]}` |
 | `fit.place` | この行が表す置き場所 | `fit: {place: [aws-ecs, aws-rds]}` |
-| `fit.accept` | 使えない組を、決定の記録で通す | `fit: {tech: [sqlite], accept: [{tech: sqlite, on: vercel, decision: DC-012}]}` |
+| `fit.accept` | 使えない組を、決定の記録で通す | `fit: {tech: [sqlite], accept: [{tech: sqlite, at: vercel, decision: DC-012}]}` |
 
 ## entities/*.yaml（エンティティ定義。DDL はここから生成する）
 

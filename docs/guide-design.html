@@ -610,7 +610,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p class="step"><span class="no">3</span><strong>未確認の組を確かめて、案件の表に足す</strong></p>
 <p>道具が出す公式の頁を読み、<code>docs/00-project/tech-fit.yaml</code> に書いて、2 をもう一度打つ。</p>
-<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="rows:">rows:</span><span class="ln" data-text="  - tech: ruby">  - tech: ruby</span><span class="ln" data-text="    on: aws-lambda">    on: aws-lambda</span><span class="ln" data-text="    state: 使える">    state: 使える</span><span class="ln" data-text="    versions: {&quot;4.0&quot;: 2029-03-31}      # 版: サポートの終わり。頁に無ければ null">    versions: {&quot;4.0&quot;: 2029-03-31}      # 版: サポートの終わり。頁に無ければ null</span><span class="ln" data-text="    checked: 2027-01-02                # 頁を読んだ日">    checked: 2027-01-02                # 頁を読んだ日</span><span class="ln" data-text="    evidence:">    evidence:</span><span class="ln" data-text="      - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md">      - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md</span><span class="ln" data-text="        quote: &quot;| Ruby 4.0 | `ruby4.0` | Amazon Linux 2023 | Mar 31, 2029 |&quot;   # 頁の文の写し">        quote: &quot;| Ruby 4.0 | `ruby4.0` | Amazon Linux 2023 | Mar 31, 2029 |&quot;   # 頁の文の写し</span></code></pre></figure>
+<figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="rows:">rows:</span><span class="ln" data-text="  - tech: ruby">  - tech: ruby</span><span class="ln" data-text="    at: aws-lambda">    at: aws-lambda</span><span class="ln" data-text="    state: 使える">    state: 使える</span><span class="ln" data-text="    versions: {&quot;4.0&quot;: 2029-03-31}      # 版: サポートの終わり。頁に無ければ null">    versions: {&quot;4.0&quot;: 2029-03-31}      # 版: サポートの終わり。頁に無ければ null</span><span class="ln" data-text="    checked: 2027-01-02                # 頁を読んだ日">    checked: 2027-01-02                # 頁を読んだ日</span><span class="ln" data-text="    evidence:">    evidence:</span><span class="ln" data-text="      - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md">      - url: https://docs.aws.amazon.com/lambda/latest/dg/lambda-runtimes.md</span><span class="ln" data-text="        quote: &quot;| Ruby 4.0 | `ruby4.0` | Amazon Linux 2023 | Mar 31, 2029 |&quot;   # 頁の文の写し">        quote: &quot;| Ruby 4.0 | `ruby4.0` | Amazon Linux 2023 | Mar 31, 2029 |&quot;   # 頁の文の写し</span></code></pre></figure>
 
 <div class="check">
 <p class="box-title">人が確かめること</p>
@@ -630,11 +630,11 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><div class="cw">名前の読み違い・部品ごとに置き場所が違う</div></td>
-<td><div class="cw">技術スタックの行に <code>fit: {tech: [java], on: [aws-ecs]}</code> の形で書く。その行は、名前を読まずにこの値だけを使う</div></td>
+<td><div class="cw">技術スタックの行に <code>fit: {tech: [java], at: [aws-ecs]}</code> の形で書く。その行は、名前を読まずにこの値だけを使う</div></td>
 </tr>
 <tr>
 <td><div class="cw">「使えない」（TF1）で凍結できないが、使うと決めた</div></td>
-<td><div class="cw">決定の記録を起こし、行に <code>fit: {tech: [sqlite], accept: [{tech: sqlite, on: vercel, decision: DC-012}]}</code> の形で番号を書く</div></td>
+<td><div class="cw">決定の記録を起こし、行に <code>fit: {tech: [sqlite], accept: [{tech: sqlite, at: vercel, decision: DC-012}]}</code> の形で番号を書く</div></td>
 </tr>
 <tr>
 <td><div class="cw">設計の段で、どの言語も「条件つき」になる</div></td>

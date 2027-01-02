@@ -171,7 +171,7 @@ uv run python tools/tech_fit.py check
 ```yaml
 rows:
   - tech: ruby
-    on: aws-lambda
+    at: aws-lambda
     state: 使える
     versions: {"4.0": 2029-03-31}      # 版: サポートの終わり。頁に無ければ null
     checked: 2027-01-02                # 頁を読んだ日
@@ -189,8 +189,8 @@ rows:
 
 | 困ったとき | すること |
 |---|---|
-| 名前の読み違い・部品ごとに置き場所が違う | 技術スタックの行に `fit: {tech: [java], on: [aws-ecs]}` の形で書く。その行は、名前を読まずにこの値だけを使う |
-| 「使えない」（TF1）で凍結できないが、使うと決めた | 決定の記録を起こし、行に `fit: {tech: [sqlite], accept: [{tech: sqlite, on: vercel, decision: DC-012}]}` の形で番号を書く |
+| 名前の読み違い・部品ごとに置き場所が違う | 技術スタックの行に `fit: {tech: [java], at: [aws-ecs]}` の形で書く。その行は、名前を読まずにこの値だけを使う |
+| 「使えない」（TF1）で凍結できないが、使うと決めた | 決定の記録を起こし、行に `fit: {tech: [sqlite], accept: [{tech: sqlite, at: vercel, decision: DC-012}]}` の形で番号を書く |
 | 設計の段で、どの言語も「条件つき」になる | 「適合の試しの合格の記録がまだ無い」だけなら、公式の頁では使える。守りがその技術で効くかの試しの記録が無い間は、使えると数えない |
 | 表が古い | `uv run python tools/tech_fit.py recheck` を打つ。引用した文が消えた行と、頁の日付が変わった行が出る。公式の頁へつなぐ |
 

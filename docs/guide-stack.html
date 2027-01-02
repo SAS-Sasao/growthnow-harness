@@ -243,7 +243,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><strong>呼び方は変わらない</strong>: <code class="cc nw">/new-project</code>・<code class="cc nw">/env-setup</code>・<code class="cc nw">/build-loop</code> を、今までと同じに打つ。</li>
 <li><strong>足す物は 2 つ</strong>: 作り方の定義 1 枚と、部品ごとの入口（決まった名前の台本）。書くのは AI の担当で、人は承認する。</li>
 <li><strong>CI</strong>: 部品ごとに、用意・点検・試験・赤の見直しを回す。足す設定は無い。</li>
-<li><strong>限り</strong>: 守りがその技術で本当に止めるかを確かめる段（適合の試し）は、まだ無い。初めて使う技術では、最初の機能の PR を人が細かく見る。</li>
+<li><strong>限り</strong>: 守りがその技術で本当に止めるかは、適合の試し（3 章）が小さな例で確かめる。小さな例で見ない所は残るので、初めて使う技術では、最初の機能の PR を人が細かく見る。</li>
 </ul>
 <p>欄の 1 つずつの意味と、入口の細かい約束は<a href="./stack-definition.html">作り方の定義</a>にある。</p>
 <h2 id="s-全体の順">全体の順</h2>
@@ -284,7 +284,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td data-label="順">5</td>
-<td data-label="すること">適合の試し（道具が入るまで飛ばす）</td>
+<td data-label="すること">適合の例を書き、適合の試しを通す</td>
 <td data-label="書く担当"><div class="cw"><code class="nw">env-engineer</code></div></td>
 <td data-label="人がすること">なし</td>
 </tr>
@@ -418,7 +418,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>担当は、<code class="nw">check</code> の誤りを 0 件にし、<code>uv run python tools/stacks/environment.py prepare</code>・<code class="nw">reset</code>・<code class="nw">down</code> が通ることを見てから、PR を出す。この PR に実装は入れない。</p>
-<p>適合の試しは、守りがこの技術で本当に止めるかを、小さな例で確かめる段である。走らせる道具がまだ無いので、入るまでは飛ばし、PR に「適合の試しはしていない」と書く。</p>
+<p>適合の試しは、守りがこの技術で本当に止めるかを、小さな例で確かめる段である。担当は、例を <code class="nw">script/gn/&lt;部品&gt;/conform/</code> に書き（書き方は <a href="stack-definition.html">作り方の定義</a> の「適合の試し」）、<code>uv run python tools/stacks/conform.py run &lt;部品&gt;</code> を打つ。「使えない」と「未確認」は、直してから PR を出す。「条件つき」は、確かめていない件の名前と理由を PR に書く。CI も同じ試しを部品ごとに回す。</p>
 <h2 id="s-4-承認する">4. 承認する</h2>
 <p>承認は、人が PR を読んで main に入れることである。担当や案件リードの「よい」は、承認にならない。</p>
 <div class="tbl stack">

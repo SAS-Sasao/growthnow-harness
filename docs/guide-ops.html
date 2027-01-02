@@ -618,7 +618,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <p class="step"><span class="no">6</span><strong>PR の CI に合格したら、マージする</strong></p>
 <h2 id="s-案件の-CI-と毎晩の検査">案件の CI と毎晩の検査</h2>
-<p>PR のテストは <code class="nw">ci.yml</code>、毎晩の検査は <code class="nw">nightly.yml</code> が回す。必須の検査は、まとめの <code class="nw">test</code> だけでよい。作り方の定義（<a href="stack-definition.html">stack-definition.md</a>）を書いた案件では、<code class="nw">test</code> がまとめる job に、部品ごとの <code class="nw">parts</code> が加わる。</p>
+<p>PR のテストは <code class="nw">ci.yml</code>、毎晩の検査は <code class="nw">nightly.yml</code> が回す。必須の検査は、まとめの <code class="nw">test</code> だけでよい。作り方の定義（<a href="stack-definition.html">stack-definition.md</a>）を書いた案件では、<code class="nw">test</code> がまとめる job に、部品ごとの <code class="nw">parts</code> と <code class="nw">conform</code>（適合の試し）が加わる。</p>
 <p>PR では、ほかに 2 つが回る。</p>
 <ul>
 <li><code class="nw">spec-check.yml</code>: 全部の PR。原本のつながりと、成果物が原本と合うかを見る</li>

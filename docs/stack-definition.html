@@ -787,10 +787,10 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
-<p>件の一覧は <code>tools/stacks/conform-cases.yaml</code> にある。案件の実装・試験・仕様・確定の一覧・許しの記録は写しから外すので、案件の進み具合によらない。案件のファイルと Git には触らない。結果は使い回さず、毎回走らせる。</p>
+<p>件の一覧は <code>tools/stacks/conform-cases.yaml</code> にある。案件の実装・試験・仕様・シナリオ・確定の一覧・許しの記録は写しから外すので、案件の進み具合によらない。案件のファイルと Git には触らない。結果は使い回さず、毎回走らせる。</p>
 <p>CI では、自分で書いた部品 1 つに 1 組の job <code class="nw">conform</code> が、PR ごとに走らせる（上限 30 分。1 つの部品の件は合わせて 25 分まで）。例の無い部品は「未確認」で不合格になるので、定義の PR に例も入れる。</p>
 <h3 id="s-例を書く">例を書く</h3>
-<p>書く担当は <code class="nw">env-engineer</code> で、入口と一緒に人の承認を得る。<code class="nw">script/gn/&lt;部品&gt;/conform/</code> の下の 5 つのフォルダに、リポジトリの直下からのパスのまま置く。中身は「数に 1 を足す処理」1 つと、その試験 2 件である。</p>
+<p>書く担当は <code class="nw">env-engineer</code> で、入口と一緒に人の承認を得る。<code class="nw">script/gn/&lt;部品&gt;/conform/</code> の下の 5 つのフォルダに、リポジトリの直下からのパスのまま置く。中身は「数に 1 を足す処理」1 つと、その試験 2 件である。起動の入口（<code class="nw">entry.start</code>）のある部品は、下の 2 つを足す。</p>
 <div class="tbl stack">
 <table class="n1">
 <thead>
@@ -802,23 +802,31 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td><code class="nw">skeleton/</code></td>
-<td><div class="cw">骨組み。未実装の印（<code class="nw">red.marker</code>）で落ちる。<code class="nw">red.skeleton: true</code> の部品だけ</div></td>
+<td><div class="cw xl">骨組み。未実装の印（<code class="nw">red.marker</code>）で落ちる。<code class="nw">red.skeleton: true</code> の部品だけ</div></td>
 </tr>
 <tr>
 <td><code class="nw">impl/</code></td>
-<td><div class="cw">正しい実装。注記の行に <code class="nw">{{note}}</code> を 1 つ書く</div></td>
+<td><div class="cw xl">正しい実装。注記の行に <code class="nw">{{note}}</code> を 1 つ書く</div></td>
 </tr>
 <tr>
 <td><code class="nw">test/</code></td>
-<td><div class="cw">正しい試験 2 件</div></td>
+<td><div class="cw xl">正しい試験 2 件</div></td>
 </tr>
 <tr>
 <td><code class="nw">typo/</code></td>
-<td><div class="cw">無い名前を呼ぶ試験 2 件</div></td>
+<td><div class="cw xl">無い名前を呼ぶ試験 2 件</div></td>
 </tr>
 <tr>
 <td><code class="nw">skip/</code></td>
-<td><div class="cw">飛ばす試験 2 件</div></td>
+<td><div class="cw xl">飛ばす試験 2 件</div></td>
+</tr>
+<tr>
+<td><code class="nw">app/</code></td>
+<td><div class="cw xl">起動する部品だけ。<code class="nw">skeleton/</code> か <code class="nw">impl/</code> に重ねると起きて、その処理を外から呼べるアプリ</div></td>
+</tr>
+<tr>
+<td><code class="nw">scenario/</code></td>
+<td><div class="cw xl">起動する部品だけ。シナリオ 1 本（<code class="nw">specs/features/</code> の下の <code class="nw">{{name}}.feature</code>）と、外から叩く手順（<code class="nw">tests/steps/</code> の下の <code class="nw">test_</code> で始まるファイル）</div></td>
 </tr>
 </tbody>
 </table>
@@ -852,12 +860,17 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="穴"><code class="nw">{{n1}}</code>・<code class="nw">{{n2}}</code></td>
 <td data-label="入る物"><div class="cw">渡す数（5 桁）</div></td>
-<td data-label="要る所"><div class="cw"><code class="nw">test</code></div></td>
+<td data-label="要る所"><div class="cw"><code class="nw">test</code>。<code class="nw">scenario</code> は <code class="nw">{{n1}}</code> だけ</div></td>
 </tr>
 <tr>
 <td data-label="穴"><code class="nw">{{want1}}</code>・<code class="nw">{{want2}}</code></td>
 <td data-label="入る物"><div class="cw">期待値（渡す数に 1 を足した数）</div></td>
-<td data-label="要る所"><div class="cw"><code class="nw">test</code></div></td>
+<td data-label="要る所"><div class="cw"><code class="nw">test</code>。<code class="nw">scenario</code> は <code class="nw">{{want1}}</code> だけ</div></td>
+</tr>
+<tr>
+<td data-label="穴"><code class="nw">{{route}}</code></td>
+<td data-label="入る物"><div class="cw">手順が呼ぶ道筋の名前。ふだんは <code class="nw">{{name}}</code> と同じで、打ち間違いの件（K93）だけ違う値になる</div></td>
+<td data-label="要る所"><div class="cw"><code class="nw">scenario</code></div></td>
 </tr>
 <tr>
 <td data-label="穴"><code class="nw">{{note}}</code></td>
@@ -872,6 +885,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </code></pre>
 <ul>
 <li>入口は、試験のファイルを探す場所を決めて書く。探す物が無いと、リポジトリの全部を探しに行く道具がある。その時は例まで走らせ、「試験が 0 件」の件（K22）が「違う」になる</li>
+<li><code class="nw">app/</code> は、無い道筋に未実装の印を返さない形にする。どの道筋にも印を返すと、道筋の打ち間違いが未実装に見え、K93 が「違う」になる</li>
+<li>起動の入口のある部品が 2 つ以上あれば、全部に <code class="nw">app/</code> を書く。外から叩く口は、全部を起こしてから手順を走らせる</li>
 <li>例だけで組み立てと試験が通るように書く。案件の実装は外してあるので、例から呼べない</li>
 <li>落ちた時の文に、試験の題と期待値が出るようにする。出なければ、入口が試験を走らせずに結果を作ったのと見分けられず、「違う」になる</li>
 </ul>
@@ -888,22 +903,22 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="結果">使える</td>
-<td data-label="意味"><div class="cw">全部の件が期待どおり</div></td>
+<td data-label="意味"><div class="cw xl">全部の件が期待どおり</div></td>
 <td data-label="終了コード">0</td>
 </tr>
 <tr>
 <td data-label="結果">条件つき</td>
-<td data-label="意味"><div class="cw">違う件は無いが、確かめていない件がある。件の名前と理由が出る</div></td>
+<td data-label="意味"><div class="cw xl">違う件は無いが、この案件では確かめられない件がある。件の名前と理由が出る</div></td>
 <td data-label="終了コード">0</td>
 </tr>
 <tr>
 <td data-label="結果">使えない</td>
-<td data-label="意味"><div class="cw">期待と違う件が 1 つでもある。止まるはずの物が通ったか、別の理由で止まった</div></td>
+<td data-label="意味"><div class="cw xl">期待と違う件が 1 つでもある。止まるはずの物が通ったか、別の理由で止まった</div></td>
 <td data-label="終了コード">1</td>
 </tr>
 <tr>
 <td data-label="結果">未確認</td>
-<td data-label="意味"><div class="cw">例が足りない・用意が落ちた・写した案件に指摘がある・正しい変更（K01）が通るかを確かめていない・件を選んだ</div></td>
+<td data-label="意味"><div class="cw xl">例が足りない・用意が落ちた・写した案件に指摘がある・正しい変更（K01）が通るかを確かめていない・件を選んだ・走りきれなかった件がある（途中で落ちた・時間の上限に達した）</div></td>
 <td data-label="終了コード">1</td>
 </tr>
 </tbody>
@@ -912,9 +927,9 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <ul>
 <li>定義が使えない・部品か件の名前が無い時は、終了コード 2 で終わる</li>
 <li>この定義に当たらない件（部品が 1 つの案件の「部品 2 つ」の件・生成物の無い部品の件など）は「当たらない」と理由を出し、結果には響かない</li>
-<li>部品 2 つの件は、例のある別の部品が 1 つ要る</li>
+<li>部品 2 つの件は、例のある別の部品が 1 つ要る。ほかの部品があるのに例が無ければ「未確認」、部品が 1 つの案件では「当たらない」になる</li>
 <li>人がいない間は、入口を別の物に替えて起こす件（K20・K24・K25）が「未確認」になる。入口の承認の前は、終わりの確かめの件（K95）も同じである。承認の照らしを避けて起こすことはしない</li>
-<li>シナリオの件のうち、手順を走らせる 2 つ（K91・K93）は、まだ走らせていない。今は、どの部品も「条件つき」までになる</li>
+<li>手順を走らせる件（K91・K93）は、起動の入口の無い部品には当たらない。例 <code class="nw">app/</code> と <code class="nw">scenario/</code> が無い・番号（ポート）をほかの物が使っている・骨組みを使わない定義である時は「未確認」になり、部品は「条件つき」までになる</li>
 <li>K27 は、実装に汎用版の内部の語があれば止まる事だけを見る。自分で合格の結果を書いて終わる実装そのものは作らない</li>
 <li>入口が「今は適合の試しか」を見分けて普段だけ嘘をつく形は、見つけられない。入口は実装の担当が書けず、人の承認が要る事で止める</li>
 </ul>
@@ -1396,7 +1411,7 @@ def _(box, state):
 <li>画面越しにしか確かめられない製品（ローコードなど）は、単体の試験と、試験を先に書く順を守れない。受けるときは、守れないことを承認の表に書く</li>
 <li>CI で確かめた技術は Node の JavaScript と Go の小さな案件である。ほかの技術は、案件で初めて使うときに確かめる</li>
 <li>印まで届かずに落ちた試験は、試験の打ち間違いと、値の違いを、どの技術でも見分けられる形が無い。赤の確かめは「未確認」として止め、人が見る</li>
-<li>適合の試しは、手順を走らせるシナリオの件（K91・K93）をまだ走らせない</li>
+<li>骨組みを使わない技術（<code class="nw">red.skeleton</code> を書かない部品）では、実装の前にアプリが起きないので、シナリオの赤を見られない。適合の試しは、その件を「未確認」と出す</li>
 </ul>
 </main>
 </div>

@@ -99,6 +99,15 @@ def test_命令で書くときも同じ(row, made):
     assert [why for why in got.values() if why and why.startswith("落ちた")] == []
 
 
+def test_まとめて走らせる部品は_ほかの試験の環境を変えない(made):
+    """hook は呼ぶたびに sys.path へ足す。残すと、後の試験が起こす過程の引数が長くなりすぎて起きない。"""
+    was = list(sys.path), dict(os.environ), sys.stdin, sys.excepthook
+    for _ in range(3):
+        H.write(made("go"), "implementer", "apps/api/order/price.go")
+        H.bash(made("go"), "implementer", "echo x > apps/api/order/price.go", "GROWTHNOW_LEAD")
+    assert (list(sys.path), dict(os.environ), sys.stdin, sys.excepthook) == was
+
+
 def test_定義が決めない担当は今の表のまま(made):
     root = made("go")
     assert H.write(root, "system-architect", DEF) is None and H.write(root, "spec-writer", "specs/features/a.feature") is None

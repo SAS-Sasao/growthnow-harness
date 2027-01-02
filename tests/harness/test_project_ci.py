@@ -106,7 +106,7 @@ def test_案件のテストの前に_定義の照らしと部品の用意をす�
 
 
 @pytest.mark.parametrize("name, job, first, count", [
-    ("ci.yml", "app", "tools/stacks/stack.py check", 7), ("ci.yml", "web", "npm run typecheck", 2), ("ci.yml", "parts", "parts.py prepare", 5),
+    ("ci.yml", "app", "tools/stacks/stack.py check", 8), ("ci.yml", "web", "npm run typecheck", 2), ("ci.yml", "parts", "parts.py prepare", 5),
     ("spec-check.yml", "spec-check", "change_log.py guard", 7), ("nightly.yml", "checks", "tools/spec_check.py", 4)])
 def test_前の検査が落ちても_後の検査を全部回し_job_は赤のまま(name, job, first, count):
     """1 つ直すたびに次の違反が見つかると、回し直しが段の数だけ要る。用意（道具を入れる段）が落ちたときだけ飛ばす。"""

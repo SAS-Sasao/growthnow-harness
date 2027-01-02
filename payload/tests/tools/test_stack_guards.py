@@ -761,7 +761,7 @@ def test_部品の試験の入口に_手元の環境変数を全部は渡さな�
     root = project(tmp_path, "go")
     lock(root, "order")
     monkeypatch.setenv("DATABASE_URL", "x")
-    out = stop(root, "#!/bin/sh\n[ -z \"$DATABASE_URL\" ] || { echo 渡った; exit 1; }\necho '<a/>' > \"$1/a.xml\"\n")
+    out = stop(root, "#!/bin/sh\n[ -z \"$DATABASE_URL\" ] || { echo 渡った; exit 1; }\n" + RESULT + " > \"$1/a.xml\"\n")
     assert out == {}, out
 
 

@@ -231,7 +231,7 @@ PR の CI は、UT を新しく確定したコミットを全部取り出し、�
 | `uv run python tools/stacks/environment.py down` | この道具が起こした DB を、データごと消す |
 
 - どの命令も `--component 部品` で部品を選べる。同じ DB を使う別の部品が `db_reset` を持つときは、その部品もそろえる
-- CI では、checkout と `uv sync` の後に `uses: ./tools/stacks/env` と書いて呼ぶ（`with: {component: 部品}`）。接続の値は、後の段に環境変数で渡る
+- 配る `ci.yml` と `nightly.yml` は、`parts.py prepare` からこの道具を呼ぶ。案件が足す job では、checkout と `uv sync` の後に `uses: ./tools/stacks/env` と書いて呼ぶ（`with: {component: 部品}`）。接続の値は、後の段に環境変数で渡る
 - 試験の間に戻す道具は、`environment.Environment(root)` を 1 度作り、試験ごとに `reset()` を呼ぶ。接続の値は、その後の `values` にある。同じ DB を取り合うので、試験は 1 本ずつ回す
 - 終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・戻す入口が無い・入口を走らせられない）
 - `versions.txt` は `setup` の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ `PATH` の文を読む

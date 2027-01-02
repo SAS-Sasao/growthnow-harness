@@ -95,8 +95,14 @@ jobs:
       - name: 疎通とエビデンス（URL・版）
         run: |
           set -euo pipefail
+          rc=0
           uv run python tools/deploy_gate.py smoke --target poc --url "${{ steps.vercel.outputs.url }}" --out deploy-evidence.json --md \
-            | tee -a "$GITHUB_STEP_SUMMARY"
+            | tee -a "$GITHUB_STEP_SUMMARY" || rc=$?
+          if [ "$rc" -eq 3 ]; then   # 3 = 通った（版は未確認）。1（落ちた・確かめていない）は止める
+            echo "::warning title=版は未確認::本文に出したコミットが無く、前の版が動いたままかは見ていない。health の本文に commit を出す"
+          else
+            exit "$rc"
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

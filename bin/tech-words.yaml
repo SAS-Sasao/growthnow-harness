@@ -57,7 +57,7 @@ entries:
   - {file: payload/.claude/agents/system-architect.md, kind: そのまま, why: 既定の DB。外すときは理由を書く決まりの文, counts: {PostgreSQL: 1}}
   - {file: payload/.claude/agents/test-planner.md, kind: そのまま, why: 出典の条件の断りに出る言語の名前, counts: {ほかの言語と DB: 1}}
   - {file: payload/.claude/agents/test-writer.md, kind: そのまま, why: シナリオの手順は、どの技術でも Python で書く, counts: {Python: 2}}
-  - {file: payload/.claude/rules/coding.md, kind: 後で直す, why: コードの決まり。コーディング規約の変更の後に、置き場所を定義から読む文にする, counts: {置き場所: 3}}
+  - {file: payload/.claude/rules/coding.md, kind: そのまま, why: 決まりを自動で読む場所（paths）。ほかの技術の部品では当たらないので、implementer が最初に読む物に入れてある, counts: {置き場所: 1}}
   - {file: payload/.claude/rules/requirements.md, kind: そのまま, why: 既定の DB。外すときは理由を書く決まりの文, counts: {PostgreSQL: 1}}
   - {file: payload/.claude/rules/spec-anchor.md, kind: そのまま, why: 決まりを読み込む条件。同梱の置き場所だけに効き、ほかの技術では担当が決まりを名指しで読む, counts: {置き場所: 1}}
   - {file: payload/.claude/rules/tech-stack.md, kind: そのまま, why: 既定の DB。外すときは理由を書く決まりの文, counts: {PostgreSQL: 2}}

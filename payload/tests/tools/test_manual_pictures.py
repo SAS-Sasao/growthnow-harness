@@ -319,6 +319,7 @@ def test_画面の番号が手順か写しに無ければ_載せずに知らせ�
             pass
     rec.expect("IT-01", "P1", 1, actual="開いた", result="OK")
     data = manual(root, GOOD[1])
+    keep(root)
     assert MS.pictures(root, data["items"]) == {}
     (_, _, msg), = found(root)
     assert "画面の番号" in msg

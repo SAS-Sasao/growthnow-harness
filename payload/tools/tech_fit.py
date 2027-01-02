@@ -14,6 +14,7 @@
   spec_check は同じ照らしを TF1（設計の確定。凍結で止まる）と TF2（要件の案と、止めない知らせ）で出す。
 
 終了コード: 0 = 止める物が無い・要件の案 / 1 = 設計の段に使えない組か fit の誤りがある / 2 = 走らせられない（原本や表が読めない）。
+  recheck は 0 = 変わりなし / 1 = 見直す行がある / 2 = 変わった行は無いが、読めない頁があった。
 """
 from __future__ import annotations
 
@@ -40,6 +41,8 @@ RUNS = ("言語", "枠組み")                     # 適合の試しの対象に
 EMBED = "組み込みDB"                          # アプリに入る DB。版を別に選ばない
 KINDS = (*RUNS, "DB", EMBED)
 OTHER = "other"                               # 表に無い技術・置き場所を表す番号。name に名前を書く
+UNREAD = "読めなかった: "
+UNSEEN = "見ていない物: 使用許諾・アプリの大きさと実行時間（上限を出すだけで、比べない）・地域とデータの持ち出し"
 SOON = 30                                     # 古くなる何日前から知らせるか
 ROW_KEYS = {"tech", "at", "state", "versions", "min", "others", "beta", "condition", "checked", "evidence"}
 TABLE_KEYS = {"schema", "stale_days", "near_days", "exact", "techs", "places", "rows"}
@@ -556,7 +559,7 @@ class Report:
             out.append(f"未確認の確かめ方: (1) 上の頁で、技術の名前と版を探す (2) 見つけた文・URL・日付を {OWN} の rows に書く（形は {TABLE} と同じ） "
                        "(3) もう一度打つ。頁に無ければ、小さな物を実際に置いて動かし、結果を決定の記録に残す")
         out += [f"知らせ: {n}" for n in self.notices] + [f"欄の誤り: {p}" for p in self.problems]
-        return "\n".join([*out, self.summary()])
+        return "\n".join([*out, *([UNSEEN] if self.results else []), self.summary()])
 
     def _shown_places(self):
         for _, p in self.places:
@@ -668,8 +671,10 @@ def _check_decisions(rep: Report, uses: list[Use], source) -> None:
     try:
         told, dead = _decisions(source)
     except CannotRun as e:
-        told, dead = set(), set()
         rep.problems.append(str(e))
+        for u in uses:
+            u.accept.clear()
+        return
     for who, accept, key in asked:
         dc = accept.get(key) if accept is not None else key
         if dc is None or dc in told - dead:
@@ -926,19 +931,23 @@ def _quoted(quote: str, page: str) -> bool:
 
 
 def _fetch(url: str) -> str:
+    import http.client
     import urllib.request
     req = urllib.request.Request(url, headers={"User-Agent": "generic-docs-fetcher/1.0"})
-    with urllib.request.urlopen(req, timeout=60) as res:
-        return res.read().decode("utf-8", errors="replace")
+    try:
+        with urllib.request.urlopen(req, timeout=60) as res:
+            return res.read().decode("utf-8", errors="replace")
+    except http.client.HTTPException as e:       # 途中で切れた・壊れた返事。OSError でないので、読めない頁に揃える
+        raise OSError(f"{type(e).__name__}: {e}") from e
 
 
 def recheck(table: Table, fetch=_fetch):
-    """（行, 理由）を返す。表は書き換えない（人が頁を読み、行と checked を直す）。"""
+    """（行, 理由）を返す。表は書き換えない（人が頁を読み、行と checked を直す）。読めた頁に変わりが無く、読めない頁があるだけの行は、理由が UNREAD で始まる。"""
     pages: dict[str, tuple[str, str] | OSError] = {}
     targets = [*table.data["rows"], *table.own.values()] + [{"tech": "（注意）", "at": p, "evidence": n["evidence"]}
                                           for p, v in table.data["places"].items() for n in v.get("notes") or []]
     for row in targets:
-        why = []
+        why, lost = [], []
         for e in row["evidence"]:
             url = e["url"]
             if url not in pages:
@@ -949,14 +958,14 @@ def recheck(table: Table, fetch=_fetch):
                     pages[url] = err
             got = pages[url]
             if isinstance(got, OSError):
-                why.append(f"{url} を読めない（{got}）")
+                lost.append(f"{url} を読めない（{got}）")
                 continue
             why += [f"{url} に引用の文が無い: {q}" for q in _quotes(e) if not _quoted(q, got[1])]
             m = PAGE_DATE.search(got[0])
             if m and e.get("page") and m.group(1) != str(e["page"]):
                 why.append(f"{url} の頁の日付が {e['page']} から {m.group(1)} に変わった")
-        if why:
-            yield row, "。".join(dict.fromkeys(why))
+        if why or lost:
+            yield row, ("" if why else UNREAD) + "。".join(dict.fromkeys([*why, *lost]))
 
 
 # ---------------------------------------------------------------- 命令
@@ -1004,8 +1013,9 @@ def _recheck(root: pathlib.Path, today: datetime.date) -> int:
     found = list(recheck(table))
     for row, why in found:
         print(f"{row['tech']} × {row['at']}: {why}")
-    print(f"見直す行 {len(found)} 件。頁を読み、行と checked を直す")
-    return 1 if found else 0
+    lost = sum(why.startswith(UNREAD) for _, why in found)
+    print(f"見直す行 {len(found) - lost} 件（頁を読み、行と checked を直す）。読めなかった行 {lost} 件（変わったかは分からない。後でもう一度打つ）")
+    return 1 if len(found) > lost else 2 if lost else 0
 
 
 def main(argv: list[str] | None = None) -> int:

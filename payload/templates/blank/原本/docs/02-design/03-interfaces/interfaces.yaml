@@ -6,7 +6,7 @@ items:
   direction: 送る   # 送る / 受ける
   method: ここに方法を書く
   frequency: ここに頻度を書く
-  format: ここに形式を書く
+  format: ここに形式を書く   # 取り決めのファイルがあるつなぎは、形の名前だけを書く
   fields:   # 入出力の項目の対応（相手の項目 → こちらのエンティティ.属性）。必須: 無いと D5 の警告（設計の承認 --release spec ではエラー）。型が無い項目も D5
   - name: ここに名前を書く
     type: string(20)
@@ -22,3 +22,7 @@ items:
     then: ここに結果を書く
   fn:
   - FN-001
+  agreement:   # 任意。取り決めのファイルがあるつなぎだけ
+    file: ここにファイルを書く
+    version: ここに版を書く
+    owner: ここに管理する人を書く

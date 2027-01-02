@@ -1046,6 +1046,37 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<h3 id="s-書くと設計書に出る任意の欄">書くと設計書に出る任意の欄</h3>
+<p>当てはまる案件だけが書く。書かない案件の設計書は変わらない。</p>
+<div class="tbl stack">
+<table>
+<thead>
+<tr>
+<th>案件の形</th>
+<th>原本に書く欄</th>
+<th>設計書に出る物</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td data-label="案件の形"><div class="cw">プログラムを置く構成要素が分かれる（API と画面、夜間の処理など）</div></td>
+<td data-label="原本に書く欄"><code class="nw">modules.yaml</code> の全部の行の <code class="nw">container</code></td>
+<td data-label="設計書に出る物"><div class="cw">モジュール設計書の「構成要素」の列</div></td>
+</tr>
+<tr>
+<td data-label="案件の形"><div class="cw">外とのつなぎに、項目の形を決めるファイルがある（gRPC・メッセージ・SOAP など）</div></td>
+<td data-label="原本に書く欄"><code class="nw">interfaces.yaml</code> の行の <code class="nw">agreement</code></td>
+<td data-label="設計書に出る物"><div class="cw">IF 詳細設計書の「取り決めのファイル」「設計書との照合」の 2 行</div></td>
+</tr>
+<tr>
+<td data-label="案件の形"><div class="cw">システムの API が HTTP でない</div></td>
+<td data-label="原本に書く欄"><code class="nw">architecture.yaml</code> の <code class="nw">http_api: false</code></td>
+<td data-label="設計書に出る物"><div class="cw">API 一覧の表の下の、示し先の 1 文</div></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>欄の書き方は、配られる <code class="nw">design-docs</code> の <code class="nw">schemas.md</code> にある。書き忘れと食い違いは、仕様の検査（D5・D26）が知らせる。</p>
 <h2 id="s-見本">見本</h2>
 <p>試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。HTML は<a href="https://sas-sasao.github.io/growthnow-trial-app/">試しの案件のサイト</a>、ほかは GitHub のファイル画面で開く。</p>
 <div class="tbl stack">

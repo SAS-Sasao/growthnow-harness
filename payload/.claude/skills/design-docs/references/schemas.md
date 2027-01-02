@@ -203,7 +203,17 @@ items:
     errors: [{when: 相手のフォルダに置けない, action: 次の回に置き直す}]   # 無いと D5 の警告
     retry: {times: 3, interval: 10 分, then: 運用の担当へ知らせる}         # 無いと D5 の警告
     fn: [FN-004]
+  - id: IF-02
+    name: 在庫照会
+    partner: 倉庫システム（架空）
+    direction: 受ける
+    method: gRPC
+    format: Protocol Buffers         # 取り決めのファイルがあるつなぎは、形の名前だけを書く
+    agreement: {file: specs/contracts/stock.proto, version: 第 3 版, owner: 倉庫システムの担当}   # 任意。取り決めのファイルがあるつなぎだけ
 ```
+
+**取り決めのファイル**（`agreement`）: 相手との間に、項目の正しい形を決めるファイル（gRPC の proto・WSDL・メッセージのスキーマなど）があるつなぎだけに書く。CSV のようにファイルの無いつなぎには書かない（方式の名前からは推し量らない）。
+`file` はリポジトリの直下からの場所で、ファイルが無いと D5 の警告。`version`・`owner`（管理する人。役割の名前か SH の番号）は任意。書くと、IF 詳細設計書の概要の「ファイル・電文の形」の下に「取り決めのファイル」（ファイルの名前・版・管理する人）と「設計書との照合」の 2 行が出る。照合の仕方が「取り決めのファイルが変わるたびに、項目の対応の表と見比べる」と違う案件は `check` に書く（日付は書かない）。
 
 ## テストの段（内部結合・外部結合・総合）
 
@@ -578,11 +588,12 @@ er_layout:                           # 任意（無ければ道具が並べる�
 ```yaml
 # architecture.yaml（全体図の diagram は要件の architecture.yaml と同じ形。設計に合わせて描き直す）
 meta: {title: 方式, renders_to: [{doc: DOC-D01, part: "1"}]}
+http_api: true                      # 任意。システムの API が HTTP でない案件（gRPC・メッセージなどだけ）は false
 diagram:
   layers: [{id: L1, name: アプリ, components: [{id: api, name: 業務の API, tech: TS-02}]}]
   flows: []
 containers:
-  - {name: api, tech: FastAPI, responsibility: 受注の API}
+  - {name: 業務の API, tech: FastAPI, responsibility: 受注の API}
 crosscutting: [{topic: 認証, decision: ""}, {topic: ログ, decision: ""}]
 data_protection: []                 # 異常とデータの保護（下の節。DOC-D01 の 6 章）
 sizing: [{item: 受注の件数, value: "1 日 300 件", nf: NF-02}]
@@ -593,10 +604,18 @@ items:
   - id: MD-01
     name: order
     layer: domain                   # domain / application / adapter
+    container: 業務の API            # 任意。このモジュールが入る構成要素（方式の containers の name か label）。2 つ以上なら並び
     # component: api                # 任意。作り方の定義（build-definition.yaml）の部品の id。単体テストを持つ部品が 2 つ以上あるときだけ書く
     depends_on: []                  # 依存の向き（domain は何にも依存しない）
     classes: [{name: Order, kind: 集約, term: TM-001}]
 ```
+
+**構成要素**（modules.yaml の `container`）: 書いた名前が 2 種類以上あると、モジュール設計書 1 章の「モジュール」の次に「構成要素」の列が出る（名前は方式設計書 1 章と同じ字。1 つだけの案件には出ない）。
+書くなら全部の行に書く。一部の行だけに書くと D26 のエラー、構成要素に無い名前は D26 の警告。方式の図の `kind` が screen・app・api・batch・queue の要素が 2 つ以上あるのに 1 つも書いていないと、D26 の知らせが出る（止めない）。
+`component`（作り方の定義の部品の id）とは別の欄で、`component` はテストの部品を決め、`container` は客先の設計書に出る名前を決める。
+
+**HTTP の API が無い案件**（architecture.yaml の `http_api: false`）: API 一覧（DOC-D16）1 章の表の下に、一覧は外部 IF 一覧・項目は IF 詳細設計書に示す旨の 1 文が出る。その API は外部 IF（`interfaces.yaml`）に書く。
+API の定義に操作が 1 つも無いのに `http_api` を書いていないと D26 の知らせ（止めない）、false なのに操作がある・外部 IF が無いと D26 の警告（1 文は出ない）。
 
 ## 異常とデータの保護（architecture.yaml の data_protection。2026-12-21 追記。オーナー指摘「楽観ロックするの？悲観ロックするの？」）
 

@@ -4,6 +4,7 @@ meta:
   renders_to:
   - doc: DOC-D01
     part: '1'
+http_api: true   # 任意。システムの API が HTTP でない案件（gRPC・メッセージなどだけ）は false
 diagram:
   layers:
   - id: L1

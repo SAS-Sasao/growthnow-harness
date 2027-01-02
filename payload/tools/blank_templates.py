@@ -267,7 +267,8 @@ def point_refs(value, ids: dict[str, str]):
 # 種類ごとに別の表・別の枚になる項目は、種類ごとに 1 行の例を置く（(原本, 並び, 項目, 足す値)）
 ROWS_PER_KIND = (("functional-requirements", "items", "kind", ("帳票", "データ", "外部IF")),
                  ("nonfunctional-requirements", "items", "category", ("移行性",)),
-                 ("operations", "tasks", "area", ("保守",)))
+                 ("operations", "tasks", "area", ("保守",)),
+                 ("modules", "items", "container", ("ここに別の構成要素を書く",)))   # 2 種類あるとモジュール設計書に列が出る形を見本にする
 
 
 def rows_per_kind(stem: str, data: dict) -> dict:
@@ -386,7 +387,7 @@ def write_sources(root: pathlib.Path, catalog: dict, dest: pathlib.Path) -> dict
             data = json.loads(json.dumps(data, ensure_ascii=False).replace("ここに関数の名前を書く", "ここに機能を書く"))
         if rel.endswith("/test-results.yaml"):   # 段の名前は、全体テスト計画の段（levels の name）と同じ字にする
             data = json.loads(json.dumps(data, ensure_ascii=False, default=str).replace("ここに段を書く", "ここに名前を書く"))
-        if rel.startswith(("docs/01", "docs/02-design/06-tests", "docs/03")):
+        if rel.startswith(("docs/01", "docs/02-design/05-modules", "docs/02-design/06-tests", "docs/03")):
             data = rows_per_kind(pathlib.PurePosixPath(rel).stem, data)
         out[rel] = dump(data, comments)
     out[f"specs/design/{BIZ}/openapi.yaml"] = OPENAPI

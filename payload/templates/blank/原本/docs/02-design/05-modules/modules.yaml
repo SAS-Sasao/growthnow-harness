@@ -3,7 +3,17 @@ items:
 - id: MD-01
   name: ここに名前を書く
   layer: domain   # domain / application / adapter
+  container: ここに構成要素を書く   # 任意。このモジュールが入る構成要素（方式の containers の name か label）。2 つ以上なら並び
   depends_on: []   # 依存の向き（domain は何にも依存しない）
+  classes:
+  - name: ここに名前を書く
+    kind: 集約
+    term: TM-001
+- id: MD-02
+  name: ここに名前を書く
+  layer: domain
+  container: ここに別の構成要素を書く
+  depends_on: []
   classes:
   - name: ここに名前を書く
     kind: 集約

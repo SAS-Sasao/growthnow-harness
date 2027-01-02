@@ -480,6 +480,18 @@ GitHub の枝の保護で、`main` に「コードオーナーのレビューを
 | エンティティ・API・画面・決定表 | `specs/design/main/` |
 | 受け入れのシナリオと、単体テストの仕様 | `specs/features/`・`specs/unit/` |
 
+### 書くと設計書に出る任意の欄
+
+当てはまる案件だけが書く。書かない案件の設計書は変わらない。
+
+| 案件の形 | 原本に書く欄 | 設計書に出る物 |
+|---|---|---|
+| プログラムを置く構成要素が分かれる（API と画面、夜間の処理など） | `modules.yaml` の全部の行の `container` | モジュール設計書の「構成要素」の列 |
+| 外とのつなぎに、項目の形を決めるファイルがある（gRPC・メッセージ・SOAP など） | `interfaces.yaml` の行の `agreement` | IF 詳細設計書の「取り決めのファイル」「設計書との照合」の 2 行 |
+| システムの API が HTTP でない | `architecture.yaml` の `http_api: false` | API 一覧の表の下の、示し先の 1 文 |
+
+欄の書き方は、配られる `design-docs` の `schemas.md` にある。書き忘れと食い違いは、仕様の検査（D5・D26）が知らせる。
+
 ## 見本
 
 試しの案件（架空の医療機器の卸の販売管理。公開リポジトリ）の成果物である。HTML は[試しの案件のサイト](https://sas-sasao.github.io/growthnow-trial-app/)、ほかは GitHub のファイル画面で開く。

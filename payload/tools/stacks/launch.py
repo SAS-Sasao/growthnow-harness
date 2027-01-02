@@ -130,9 +130,10 @@ def _named(part: dict, entry: str) -> tuple[str, str]:
 
 
 def start(root: pathlib.Path, part: dict, entry: str, args=(), *, values: dict[str, str] | None = None, stdout=None, stderr=None, hold: bool = False,
-          past: bool = False) -> subprocess.Popen:
+          past: bool = False, grace: float | None = None) -> subprocess.Popen:
     """入口を、自分の組で起こす。止めるのは呼んだ側で、stop を使う。hold は、起こした側が急に止められても部品を残さない見張りを付ける。
-    past は、人がいない間でも、main が前に指した版の入口を通す（写しの中で、確定した時の赤を見直す時だけ）。"""
+    past は、人がいない間でも、main が前に指した版の入口を通す（写しの中で、確定した時の赤を見直す時だけ）。
+    grace は、stop が止める合図を送ってから止め切るまでの秒（無ければ GRACE）。片付けに時間のかかる、常駐する入口で延ばす。"""
     path, what = _named(part, entry)
     command = [str(pathlib.Path(root) / path), *map(str, args)]
     if why := unapproved(root, *command, past=past):
@@ -145,9 +146,11 @@ def start(root: pathlib.Path, part: dict, entry: str, args=(), *, values: dict[s
             with open(command[0], "rb") as f:
                 if f.readline(200).endswith(b"\r\n"):
                     raise OSError(8, "1 行目の終わりが CRLF")
-            command = [sys.executable, str(pathlib.Path(__file__).resolve()), "hold", str(GRACE), "past" if past else "now", *command]
-        return subprocess.Popen(command, cwd=root, env=child_env(part, values), start_new_session=True, stdin=subprocess.PIPE if hold else subprocess.DEVNULL,
-                                stdout=stdout, stderr=stderr)
+            command = [sys.executable, str(pathlib.Path(__file__).resolve()), "hold", str(GRACE if grace is None else grace), "past" if past else "now", *command]
+        p = subprocess.Popen(command, cwd=root, env=child_env(part, values), start_new_session=True, stdin=subprocess.PIPE if hold else subprocess.DEVNULL,
+                             stdout=stdout, stderr=stderr)
+        p.grace = grace
+        return p
     except OSError as e:
         raise CannotStart(f"{what}（{path}）を走らせられない: {e.strerror or e}。実行の印（git update-index --chmod=+x）と、1 行目の #! に書いた道具と、"
                           "行の終わりが CRLF でない事を見る") from None
@@ -243,9 +246,9 @@ def stop(p: subprocess.Popen) -> None:
         with contextlib.suppress(OSError):
             p.stdin.close()
         with contextlib.suppress(subprocess.TimeoutExpired):
-            p.wait(GRACE * 3)
+            p.wait((p.grace or GRACE) + GRACE * 2)
     if p.poll() is None or _alive(p.pid):
-        end(p.pid, p.poll)
+        end(p.pid, p.poll, p.grace)
     p.wait()
 
 

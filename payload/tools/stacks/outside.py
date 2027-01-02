@@ -14,6 +14,7 @@ import argparse
 import ast
 import contextlib
 import dataclasses
+import errno
 import fcntl
 import functools
 import hashlib
@@ -37,8 +38,9 @@ from stacks import definition as D, launch  # noqa: E402
 ROOT = HERE.parents[2]
 SELF = f"{D.COMPILE.rpartition('/')[0]}/{HERE.name}"     # 知らせに書く命令の頭
 WAIT = 120           # 秒。起こしてから alive の応答を待つ上限
+GRACE = 20           # 秒。常駐する部品に止める合図を送ってから、止め切るまで。入れ物（コンテナ）を前に出たまま動かす入口は、片付けに 10 秒ほどかかる
 LIMIT = 600          # 秒。入口 1 回の上限（定義の timeout が無いとき）
-STOP = 60            # 秒。up の見張りが、部品を全部止め終わるのを待つ上限
+STOP = GRACE * 3     # 秒。up の見張りが、部品を全部止め終わるのを待つ上限。部品には一度に合図を送るので、数によらない
 BODY = 50 << 20      # 応答の本文の上限
 LOGS = "out/nightly/app"                                 # up が起こした部品の記録。毎晩の実行が、落ちたときに out/nightly を残す
 RECORD = "up.json"
@@ -60,10 +62,10 @@ class Unimplemented(AssertionError):
 
 # ---------------------------------------------------------------- 番号（ポート）と鍵
 def taken(port: int) -> bool:
-    """番号に、答える相手がいるか。"""
+    """番号を握っている相手がいるか。断られた時だけ、空いていると読む（固まったアプリは、接続に応えないまま握っている）。"""
     with socket.socket() as s:
         s.settimeout(1)
-        return s.connect_ex(("127.0.0.1", port)) == 0
+        return s.connect_ex(("127.0.0.1", port)) != errno.ECONNREFUSED
 
 
 def _look(port: int) -> str:
@@ -250,7 +252,7 @@ class Part:
         self.given = self.values()
         with open(self.log, "wb") as log:
             try:
-                self.proc = launch.start(self.root, self.data, "start", values=self.given, stdout=log, stderr=log, hold=True)
+                self.proc = launch.start(self.root, self.data, "start", values=self.given, stdout=log, stderr=log, hold=True, grace=GRACE)
             except launch.CannotStart as e:
                 raise StackError(str(e)) from None
 
@@ -312,7 +314,7 @@ class Part:
         while (held := taken(self.port)) and time.monotonic() < limit:
             time.sleep(0.1)
         if held:
-            raise StackError(f"部品 {self.id} の番号 {self.port} が、止めた後も使われている。start が、別の組へ移る子を残している（止める合図が届かない）。"
+            raise StackError(f"部品 {self.id} の番号 {self.port} が、止めた後も使われている。start が、別の組へ移る子を残している（止める合図が届かない）か、片付けに {GRACE} 秒より長くかかっている。"
                              f"{_look(self.port)}。止めてから、start を前に出たまま動く形にする")
 
 
@@ -388,6 +390,10 @@ class Apps:
     def stop(self) -> None:
         """全部を止める。止めきれない物があっても、ほかを止めてから言う。"""
         left = []
+        for p in self.residents:                           # 先に全部へ合図を送る。部品の数だけ待たない
+            if p.proc and p.proc.stdin:
+                with contextlib.suppress(OSError):
+                    p.proc.stdin.close()
         for p in self.residents:
             try:
                 p.stop()
@@ -689,7 +695,7 @@ def down(root: pathlib.Path) -> None:
                 break
         print("止めた: " + "・".join(x["id"] for x in rows))
         break
-    limit = time.monotonic() + launch.GRACE + 3            # 見張りが先に止め切られていれば、部品はまだ終わりかけている
+    limit = time.monotonic() + GRACE + 3                   # 見張りが先に止め切られていれば、部品はまだ終わりかけている
     for r in rows:
         mark = Locks(root, [r["port"]])
         try:

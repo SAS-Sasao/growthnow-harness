@@ -16,6 +16,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import xml.etree.ElementTree as ET
 
 import pytest
@@ -338,12 +339,24 @@ def test_止める合図を無視する部品も_止め切る(apps, monkeypatch)
 
 
 def test_途中で落ちた部品は_そのシナリオを落とし_次の前に起こし直す(apps):
-    a, _ = apps()
+    a, port = apps()
     with pytest.raises(outside().StackError, match="終了コード 3"), a.scenario():
         assert a.http("GET", "/die").text == "bye"
-        time.sleep(0.5)
+        assert gone(port)
+        time.sleep(2)                    # 見張りが落ちたことに気づくまで
     with a.scenario():
         assert a.http("GET", "/health").status == 200
+
+
+def test_シナリオの合間に落ちた部品も_黙って起こし直さない(apps):
+    a, port = apps()
+    with a.scenario():
+        pass
+    with urllib.request.urlopen(f"http://127.0.0.1:{port}/die") as r:       # シナリオの後で落ちる
+        assert r.read() == b"bye"
+    a.residents[0].proc.wait(15)
+    with pytest.raises(outside().StackError, match="前のシナリオの後"), a.scenario():
+        pass
 
 
 def test_部品に_試験の道具の環境変数を渡さない(apps, monkeypatch):
@@ -484,6 +497,18 @@ def test_down_は_番号の使い回された別のプロセスを止めない(t
     finally:
         other.kill()
         other.wait()
+
+
+def test_up_が途中で止め切られても_down_が起こした物を止める(tmp_path):
+    port = project(tmp_path, seed="#!/bin/sh\n: > seeding\nsleep 5\n")
+    p = subprocess.Popen([sys.executable, str(OUTSIDE), "--root", str(tmp_path), "up"], env=env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    end = time.monotonic() + 30
+    while not (tmp_path / "seeding").exists() and time.monotonic() < end:
+        time.sleep(0.1)
+    p.send_signal(signal.SIGKILL)
+    p.wait()
+    assert used(port)
+    assert cli(tmp_path, "down").returncode == 0 and gone(port)
 
 
 def test_見本データの入口が無ければ知らせ_落ちれば_起こした物を止めて落ちる(tmp_path):

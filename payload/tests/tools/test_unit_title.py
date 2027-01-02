@@ -166,7 +166,7 @@ def test_止めない案件は_凍結に掛けても題の不足で止まらな�
     assert "UT-001" in messages(u7(rep, "info"))
 
 
-@pytest.mark.parametrize("title", ["ここに名前を書く", "未定"])
+@pytest.mark.parametrize("title", ["ここに名前を書く", "未定", "未定。", "（未定）", "tbd"])
 def test_仮の題は_題が無いと数える(tmp_path, title):
     rep = run(tmp_path, STRICT, {"specs/unit/main/a.yaml": units(case("UT-001", title))})
     assert "UT-001" in messages(u7(rep, "error"))

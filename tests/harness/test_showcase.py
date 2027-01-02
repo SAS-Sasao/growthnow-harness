@@ -121,6 +121,7 @@ def test_数え直す台本は_頁の数と日と粒の元の数を一度に直�
     assert tool.rewrite(made, {"agents": 41, "documents": 82, "tests": 12345, "stages": [1, 2, 3, 4, 0, 5, 6], "day": "2031年2月3日"}) == made
 
 
+@pytest.mark.listing
 def test_工程ごとの文書の数は_今ある文書を全部_どれか_1_か所に数える():
     import importlib.util
 

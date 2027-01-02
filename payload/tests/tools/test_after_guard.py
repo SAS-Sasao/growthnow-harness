@@ -471,7 +471,7 @@ def test_人がいない間の印を_命令が消すか変えたら_止めて人
     lead = entrusted(case, agent)
     assert ACTIVE in asks(lead.bash(filled(LOSE[how], case))["stop"])
     for talk in (lead, Talk(case), Talk(case, "implementer", session="b")):
-        assert talk.before("echo x > src/b.py")["stop"] and talk.before("git status")["stop"] is None
+        assert talk.before("echo x > src/b.py")["stop"] and talk.bash("git status")["stop"] is None
     assert H.bash(case, "", "gh pr merge 5") and H.write(case, "", "src/app.py")      # ほかの守りも、無人のまま
     ask(case, ACTIVE)
     assert lead.bash("echo x > src/b.py")["stop"] is None

@@ -85,6 +85,7 @@ outside: [{glob: "seeds/**", reason: 見本データ}]
 | `部品.env` | 欄の組 | 書くか理由 | CI | 試験に要る道具の版と DB。案件の側が用意する |
 | `部品.env.tools` | 並び | 任意 | CI | `{name, version}` の並び。version は引用符で囲む。入った版の頭と照らす（"24" なら 24 の中のどれでもよい） |
 | `部品.env.services` | 文字 | 任意 | CI | DB などを起こす compose のファイル。CI が起こし、healthcheck の合格まで待つ |
+| `部品.env.pass` | 並び | 任意 | 入口を走らせる所 | 入口に渡す、手元の環境変数の名前の並び（JAVA_HOME など）。`PATH`・`HOME`・言語・証明書・代理の設定は、書かなくても渡る。つなぐ先と鍵になり得る名前は書けない |
 | `部品.dependency_commands` | 並び | 書くか理由 | 守り | 依存を変える命令の頭の並び。実装と試験の担当には打たせない |
 | `部品.screens` | 欄の組 | 書くか理由 | 画面の共通化の確かめ | 画面の置き場所。根の下のフォルダ |
 | `部品.screens.shared` | 文字 | 組の中 | 画面の共通化の確かめ | 共通の部品 |
@@ -160,9 +161,49 @@ outside: [{glob: "seeds/**", reason: 見本データ}]
 
 - 結果のフォルダは引数だけで渡る。環境変数で試験に渡してはいけない。試験の中で動く実装から、結果の置き場所が見えるためである
 - 失敗を飲み込まない。1 件でも落ちたら 0 以外で終わる
+- 手元の環境変数は、動くのに要る物（`PATH`・`HOME`・`USER`・`SHELL`・`LANG`・`LC_*`・`TZ`・`TMPDIR`・`CI`・証明書・代理の設定）だけが渡る。ほかに要る物は `env.pass` に名前を書く。落ちた時は、渡さなかった名前が知らせに出る
+- 入口が終わると、残した子も組ごと止める。入口の中で、動かし続ける物を起こさない（起こすのは `start` だけ）
 - 入った版は、点で区切った単位で `env.tools` の版と照らす。`3.1` と書けば `3.1.4` は合い、`3.10` は合わない
 - `db_reset` は、試験の前と、シナリオの 1 本ごとの間に呼ばれる。2 つの部品が同じ DB を使うなら、片方に書き、もう片方は `absent` に理由を書く
 - 部品は一緒に起こされるので、`alive.url` の番号は部品ごとに変える
+
+## 道具と DB をそろえる
+
+`env.tools` と `env.services` を書いた部品の道具と DB は、`tools/stacks/environment.py` が手元でも CI でも同じ手順でそろえる。定義の無い案件と同梱の部品では、何もせずに 0 で終わる。
+
+| 命令 | すること |
+|---|---|
+| `uv run python tools/stacks/environment.py check` | DB を起こす compose のファイルを確かめる。Docker は要らない |
+| `uv run python tools/stacks/environment.py prepare` | `check` → `setup` と版の照らし → DB を起こして healthcheck の合格まで待つ → `db_reset` を 2 度。2 度目で、表のある DB からも戻せることを見る。途中で落ちるか止められたら、起こした DB を片付ける |
+| `uv run python tools/stacks/environment.py reset` | `db_reset` を打つ。この道具が起こした DB が動いている時だけ打つ |
+| `uv run python tools/stacks/environment.py down` | この道具が起こした DB を、データごと消す |
+
+- どの命令も `--component 部品` で部品を選べる。同じ DB を使う別の部品が `db_reset` を持つときは、その部品もそろえる
+- CI では、checkout と `uv sync` の後に `uses: ./tools/stacks/env` と書いて呼ぶ（`with: {component: 部品}`）。接続の値は、後の段に環境変数で渡る
+- 試験の間に戻す道具は、`environment.Environment(root)` を 1 度作り、試験ごとに `reset()` を呼ぶ。接続の値は、その後の `values` にある。同じ DB を取り合うので、試験は 1 本ずつ回す
+- 終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・戻す入口が無い・入口を走らせられない）
+- `versions.txt` は `setup` の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ `PATH` の文を読む
+
+`db_reset` はデータを消すので、つなぐ先は人が書かず、道具が決める。外の番号は Docker が空いている物から取り、`prepare` と `reset` のたびに、今動いている自分の組に番号を聞いて渡す。手元の接続の設定は `db_reset` に渡さない。つなぐ先の Docker がこの機械の物でなければ（`DOCKER_HOST`・`DOCKER_CONTEXT`・`docker context`）、起こす・戻す・止めるのどれもしない。
+
+DB のファイルの決まり。`check` が見る。
+
+| 書く物 | 決まり |
+|---|---|
+| `x-env`（一番外） | 接続の値を「名前: 値」で書く。入口・試験・アプリに、同じ名前の環境変数で渡る |
+| `x-env` のつなぐ先 | 穴で書く: `${db.host}`・`${db.port}`・`${db.address}`（`住所:番号`）。`db` は `services` の名前。URL なら `mysql://app:合言葉@${db.address}/app`。名前に HOST・ADDR・SERVER・PORT・URL・DSN などのある値は、穴が無ければ誤り |
+| `x-env` のほかの値 | 利用者・合言葉・DB の名前。英数字と `_` と `-` だけ |
+| `image` | 版を固定する。`latest`・版なし・変数は誤り |
+| `healthcheck` | 起きたことの確かめ方。無いと、起きる前に試験が始まる |
+| `ports` | DB の中の番号だけを書く（`"3306"`）。穴を使う物は 1 つだけ |
+| `volumes` | この組だけの入れ物は名前だけを書く。手元のフォルダは、読むだけ（`:ro`）の時だけ付けられる |
+| 書ける欄 | 上のほかは `build`・`platform`・`environment`・`tmpfs`・`command`・`entrypoint`・`user`・`depends_on` など。`container_name`・`network_mode`・`env_file`・`profiles`・`extends`・`include` は書けない |
+
+`check` が見るのは上の形だけで、別の DB につながる書き方の全部は見切れない。次は人の承認で見る: 入口の台本に直に書いたつなぐ先・手元の設定のファイル（`~/.my.cnf` など）を読む入口・つなぐ先だと名前から分からない値。
+
+`env.services` の無い部品は `db_reset` を持てない。ファイルだけの DB（SQLite など）は、試験が自分の一時のフォルダに作る。
+
+入口と DB のファイルの例は、案件の `.claude/skills/env-setup/references/components.md` にある。
 
 ## シナリオを外から叩く
 
@@ -276,5 +317,6 @@ def _(box, state):
 ## まだ決まっていないこと・見ていない物
 
 - PostgreSQL 以外の表の作成の文（`own_ddl` の `glob` に当たる分。当たらない分は今までどおり照らす）と、OpenAPI 以外の IF は、設計と照らさない。層の向きも見ない
+- `db_reset` が本当に前のデータを消したかは、どの DB にも効く確かめ方が無いので、機械では見ない。環境の担当が、足した行の消えることを見て返す
 - 画面越しにしか確かめられない製品（ローコードなど）は、単体の試験と、試験を先に書く順を守れない。受けるときは、守れないことを承認の表に書く
 - 適合の件（守りが本当に止めるかを確かめる件）の一覧は `tools/stacks/conform-cases.yaml` にあり、走らせる道具はまだ無い

@@ -684,7 +684,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <ul>
-<li>定義が使えない（写しが古い・壊れている・名前の書き間違い）間は、3 つの担当の書き込みと、確定・順・終わりの確かめを止める。設計の担当は定義を直せる</li>
+<li>定義が使えない（写しが古い・壊れている・名前の書き間違い）間は、3 つの担当の書き込みと、確定・順・終わりの確かめを止める。定義を書く <code class="nw">system-architect</code> は止まらず、直せる</li>
 <li>確定した UT の番号を題に書いた実装のコミット（<code class="nw">feat: 緑 UT-001 …</code>・<code class="nw">refactor: … UT-001</code>）は、同じ部品の別の機能を後から確定しても、今ある実装の直しなら DL2 に当たらない。新しい実装のファイルを足していれば DL2 で止める。通したコミットは知らせに出す</li>
 <li>入口が呼ぶ台本は <code class="nw">script/gn/</code> の下に置く。ほかの場所の台本は、main の記録と比べる対象にも、人の承認の対象にも入らない</li>
 <li><code class="nw">dependency_commands</code> には、包みの命令（<code class="nw">./mvnw</code>・<code class="nw">./gradlew</code> など）も書く。書いた名前の命令だけを止めるため、<code class="nw">mvn</code> だけを書くと <code class="nw">./mvnw</code> は止まらない</li>

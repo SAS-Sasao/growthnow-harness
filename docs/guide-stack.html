@@ -247,7 +247,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <p>欄の 1 つずつの意味と、入口の細かい約束は<a href="./stack-definition.html">作り方の定義</a>にある。</p>
 <h2 id="s-全体の順">全体の順</h2>
 <div class="tbl stack">
-<table class="n1 n2">
+<table class="n1">
 <thead>
 <tr>
 <th>順</th>
@@ -260,31 +260,43 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tr>
 <td data-label="順">1</td>
 <td data-label="すること"><a href="#s-1-決める">決める</a></td>
-<td data-label="書く担当"><code class="nw">system-architect</code></td>
+<td data-label="書く担当"><div class="cw"><code class="nw">system-architect</code></div></td>
 <td data-label="人がすること">技術スタックを読む</td>
 </tr>
 <tr>
 <td data-label="順">2</td>
 <td data-label="すること"><a href="#s-2-定義を書く">定義を書く</a></td>
-<td data-label="書く担当"><code class="nw">system-architect</code></td>
+<td data-label="書く担当"><div class="cw"><code class="nw">system-architect</code></div></td>
 <td data-label="人がすること">なし</td>
 </tr>
 <tr>
 <td data-label="順">3</td>
 <td data-label="すること">設計の承認</td>
-<td data-label="書く担当">なし</td>
+<td data-label="書く担当"><div class="cw">なし</div></td>
 <td data-label="人がすること"><a href="#s-4-承認する">承認する</a></td>
 </tr>
 <tr>
 <td data-label="順">4</td>
 <td data-label="すること"><a href="#s-3-入口を書く">入口を書く</a></td>
-<td data-label="書く担当"><code class="nw">env-engineer</code></td>
-<td data-label="人がすること"><a href="#s-4-承認する">承認する</a></td>
+<td data-label="書く担当"><div class="cw"><code class="nw">env-engineer</code></div></td>
+<td data-label="人がすること">なし</td>
 </tr>
 <tr>
 <td data-label="順">5</td>
+<td data-label="すること">適合の試し（道具が入るまで飛ばす）</td>
+<td data-label="書く担当"><div class="cw"><code class="nw">env-engineer</code></div></td>
+<td data-label="人がすること">なし</td>
+</tr>
+<tr>
+<td data-label="順">6</td>
+<td data-label="すること">環境の PR の承認</td>
+<td data-label="書く担当"><div class="cw">なし</div></td>
+<td data-label="人がすること"><a href="#s-4-承認する">承認する</a></td>
+</tr>
+<tr>
+<td data-label="順">7</td>
 <td data-label="すること"><a href="#s-5-回す">回す</a></td>
-<td data-label="書く担当"><code class="nw">test-writer</code>・<code class="nw">implementer</code></td>
+<td data-label="書く担当"><div class="cw"><code class="nw">implementer</code>（骨組みと中身）・<code class="nw">test-writer</code>（試験）</div></td>
 <td data-label="人がすること">今までの PR の確認と同じ</td>
 </tr>
 </tbody>
@@ -313,6 +325,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>試験を自動で走らせる道具が無い技術（画面の中で編集する製品など）は、ここで分かる。試験を先に書く順は守れないので、その技術を選び直すか、守れないことを承認の表に書いて人が受け入れる。</p>
+<p>DB が PostgreSQL でなければ、テーブルの名前を決める前に、<code>templates/standards/data.yaml</code> の予約語（<code class="nw">reserved_words</code>）と長さ（<code class="nw">max_bytes</code>）を、その DB の値に人が直す。直さないと、その DB で使えない名前が検査を通る。公式の頁の場所は、そのファイルに書いてある。</p>
 <h2 id="s-2-定義を書く">2. 定義を書く</h2>
 <p><code>docs/02-design/00-architecture/build-definition.yaml</code> に書く。次は、裏側が Go と MySQL、画面が同梱の React の例である。</p>
 <figure class="file"><div class="file-bar"><span>yaml</span><button type="button" class="term-copy" data-copy>コピー</button></div><pre><code><span class="ln" data-text="schema: 1">schema: 1</span><span class="ln" data-text="components:">components:</span><span class="ln" data-text="  - id: api">  - id: api</span><span class="ln" data-text="    roots: [apps/api]">    roots: [apps/api]</span><span class="ln" data-text="    files:">    files:</span><span class="ln" data-text="      source:   [&quot;apps/api/**/*.go&quot;]">      source:   [&quot;apps/api/**/*.go&quot;]</span><span class="ln" data-text="      test:     [&quot;apps/api/contract/**/*_test.go&quot;]">      test:     [&quot;apps/api/contract/**/*_test.go&quot;]</span><span class="ln" data-text="      internal: [&quot;apps/api/detail/**/*_test.go&quot;]">      internal: [&quot;apps/api/detail/**/*_test.go&quot;]</span><span class="ln" data-text="      depends:  [&quot;apps/api/go.{mod,sum}&quot;]">      depends:  [&quot;apps/api/go.{mod,sum}&quot;]</span><span class="ln" data-text="      other:    [{glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文}]">      other:    [{glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文}]</span><span class="ln" data-text="    entry:">    entry:</span><span class="ln" data-text="      setup: script/gn/api/setup">      setup: script/gn/api/setup</span><span class="ln" data-text="      build: script/gn/api/build">      build: script/gn/api/build</span><span class="ln" data-text="      test: script/gn/api/test">      test: script/gn/api/test</span><span class="ln" data-text="      lint: script/gn/api/lint">      lint: script/gn/api/lint</span><span class="ln" data-text="      start: script/gn/api/start">      start: script/gn/api/start</span><span class="ln" data-text="      db_reset: script/gn/api/db_reset">      db_reset: script/gn/api/db_reset</span><span class="ln" data-text="    results: {unit: junit-xml}">    results: {unit: junit-xml}</span><span class="ln" data-text="    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED, isolate: true}">    red: {skeleton: true, marker: GN_NOT_IMPLEMENTED, isolate: true}</span><span class="ln" data-text="    alive: {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}">    alive: {url: &quot;http://127.0.0.1:8080/health&quot;, expect: 200}</span><span class="ln" data-text="    env: {tools: [{name: go, version: &quot;1.27&quot;}], services: docker/services.compose.yaml}">    env: {tools: [{name: go, version: &quot;1.27&quot;}], services: docker/services.compose.yaml}</span><span class="ln" data-text="    dependency_commands: [go get, go mod]">    dependency_commands: [go get, go mod]</span><span class="ln" data-text="    absent: {stack: 例なので書いていない, screens: 画面が無い, layers: レビューで見る}">    absent: {stack: 例なので書いていない, screens: 画面が無い, layers: レビューで見る}</span><span class="ln" data-text="  - id: web">  - id: web</span><span class="ln" data-text="    bundle: react-web">    bundle: react-web</span><span class="ln" data-text="own_ddl: {glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文は案件が持つ}">own_ddl: {glob: &quot;apps/api/ddl/**&quot;, reason: MySQL の表の作成の文は案件が持つ}</span></code></pre></figure>
@@ -404,6 +417,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </table>
 </div>
 <p>担当は、<code class="nw">check</code> の誤りを 0 件にし、<code>uv run python tools/stacks/environment.py prepare</code>・<code class="nw">reset</code>・<code class="nw">down</code> が通ることを見てから、PR を出す。この PR に実装は入れない。</p>
+<p>適合の試しは、守りがこの技術で本当に止めるかを、小さな例で確かめる段である。走らせる道具がまだ無いので、入るまでは飛ばし、PR に「適合の試しはしていない」と書く。</p>
 <h2 id="s-4-承認する">4. 承認する</h2>
 <p>承認は、人が PR を読んで main に入れることである。担当や案件リードの「よい」は、承認にならない。</p>
 <div class="tbl stack">
@@ -419,38 +433,44 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td data-label="承認する物"><div class="cw">作り方の定義（<code class="nw">build-definition.yaml</code> と <code class="nw">.json</code>）</div></td>
-<td data-label="承認する人">設計の担当</td>
+<td data-label="承認する人">設計を承認する人</td>
 <td data-label="いつ">設計の承認。変えるときは定義だけの PR</td>
 <td data-label="見る所"><div class="cw">実装と試験の分けが逆でないか。「無い」とした理由を受け入れてよいか</div></td>
 </tr>
 <tr>
 <td data-label="承認する物"><div class="cw">道具と版（定義の <code class="nw">env.tools</code>・<code class="nw">dependency_commands</code>）</div></td>
-<td data-label="承認する人">設計の担当</td>
+<td data-label="承認する人">設計を承認する人</td>
 <td data-label="いつ">定義と同じ</td>
 <td data-label="見る所"><div class="cw">技術スタックの版と合うか</div></td>
 </tr>
 <tr>
 <td data-label="承認する物"><div class="cw">入口（<code class="nw">script/gn/</code>）</div></td>
-<td data-label="承認する人">設計の担当</td>
+<td data-label="承認する人">設計を承認する人</td>
 <td data-label="いつ">環境の PR。実装より前</td>
 <td data-label="見る所"><div class="cw">失敗を飲み込まないか。取り寄せる元と指紋。つなぐ先を直に書いていないか</div></td>
 </tr>
 <tr>
 <td data-label="承認する物"><div class="cw">試験の DB（定義の <code class="nw">env.services</code> のファイル）</div></td>
-<td data-label="承認する人">設計の担当</td>
+<td data-label="承認する人">設計を承認する人</td>
 <td data-label="いつ">入口と同じ PR</td>
 <td data-label="見る所"><div class="cw">イメージの版と、本番の版との差</div></td>
 </tr>
 <tr>
+<td data-label="承認する物"><div class="cw">表の作成の文（定義の <code class="nw">own_ddl</code> が指す所）</div></td>
+<td data-label="承認する人">設計を承認する人</td>
+<td data-label="いつ">入口と同じ PR</td>
+<td data-label="見る所"><div class="cw">設計のエンティティと、列・型・制約が合うか（機械は照らさない）</div></td>
+</tr>
+<tr>
 <td data-label="承認する物"><div class="cw">DB の初期化（入口の <code class="nw">db_reset</code>）</div></td>
-<td data-label="承認する人">設計の担当</td>
+<td data-label="承認する人">設計を承認する人</td>
 <td data-label="いつ">入口と同じ PR</td>
 <td data-label="見る所"><div class="cw">消すのが試験の DB だけか。初期の値に本番のデータが無いか</div></td>
 </tr>
 </tbody>
 </table>
 </div>
-<p>承認する人の名前は、案件の <code class="nw">.github/CODEOWNERS</code> に書く。</p>
+<p>設計を承認する人の名前は、案件の <code class="nw">.github/CODEOWNERS</code> の <code class="cc nw">/docs/02-design/</code> の行に書く。表の作成の文が <code class="cc nw">/db/</code>・<code class="cc nw">/docker/</code> の外にあるとき（上の例では <code class="cc nw">/apps/api/ddl/</code>）は、その場所の行も足す。</p>
 <p>承認の前でも、人が中身を読んだ上で、端末から入口を試せる。AI が人のいない間に打てるのは、main に入った入口だけである。</p>
 <h2 id="s-5-回す">5. 回す</h2>
 <p><code class="cc nw">/build-loop</code> を、今までと同じに打つ。担当は、定義を見て置き場所と走らせ方を決める。</p>
@@ -472,7 +492,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td><div class="cw">試験を先に書き、確定してから実装する</div></td>
 </tr>
 <tr>
-<td><div class="cw">組み立ての要る言語では、中身の無い骨組みを先に置く</div></td>
+<td><div class="cw">初めに、起動して「まだ作っていない」と答えるだけの骨組みを <code class="nw">implementer</code> が置く</div></td>
 <td><div class="cw">確定した試験と期待値は、担当が変えられない</div></td>
 </tr>
 <tr>
@@ -482,6 +502,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p>骨組みには、業務の処理と値を書かない。中身は、試験を確定した後に 1 件ずつ入れる。既存の画面をそのまま使う部品（定義で <code class="nw">screens</code> を <code class="nw">absent</code> にした部品）では、共有の画面の部品を作る周は回らない。</p>
 <p>次は機械が見ない。PR で人が見る。</p>
 <ul>
 <li>PostgreSQL のほかの DB の、表の作成の文と設計の違い</li>
@@ -500,7 +521,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <tbody>
 <tr>
 <td>「作り方の定義が使えないので書かない」</td>
-<td><div class="cw">定義を直した後の <code class="nw">compile</code> を忘れている。設計の担当に <code>uv run python tools/stacks/stack.py compile</code> を打たせ、<code class="nw">.json</code> も残す</div></td>
+<td><div class="cw">定義を直した後の <code class="nw">compile</code> を忘れている。<code class="nw">system-architect</code> に <code>uv run python tools/stacks/stack.py compile</code> を打たせ、<code class="nw">.json</code> も残す</div></td>
 </tr>
 <tr>
 <td><code class="nw">S2</code> で入口が無いと出る</td>

@@ -186,3 +186,47 @@ def test_仕様のidが全部試験にある():
     names = Path(__file__).read_text(encoding="utf-8")
     for it in spec["items"]:
         assert f"test_{it['id'].replace('-', '_')}_" in names, it["id"]
+
+
+def _made(main: Path, *names: str) -> None:
+    """道具が作った物の記録（.harness/made-files.txt）を、deliverables の隣の案件の根に置く。"""
+    p = main.parent / ".harness/made-files.txt"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text("# 記録\n" + "".join(f"0123456789abcdef  {n}\n" for n in names), encoding="utf-8")
+
+
+def test_道具が作った物の一覧に無いファイルは公開に出さず_名前を知らせる(tmp_path, capsys, monkeypatch):
+    """社内向けの印が付かないファイル（改名した控え・pptx・xlsx）は中身で見分けられないので、許す一覧の側で守る（backlog 640）。"""
+    summary = tmp_path / "summary.md"
+    monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    (main / "見積の控え.xlsx").write_bytes(b"PK")
+    (main / "sub").mkdir()
+    (main / "sub/memo.pptx").write_bytes(b"PK")
+    _made(main, "index.html", "DOC-R01.html", "DOC-R01.docx")
+    pr = _site(tmp_path / "p", "deliverables", "レビュー中")
+    (pr / "控え.docx").write_bytes(b"PK")
+    _made(pr, "index.html", "DOC-R01.html", "DOC-R01.docx")
+    out = tmp_path / "_site"
+    assert build(main, [("2", pr, "題")], out) == 0
+    published = sorted(p.relative_to(out).as_posix() for p in out.rglob("*") if p.is_file())
+    assert published == [".nojekyll", "DOC-R01.docx", "DOC-R01.html", "index.html",
+                         "pr/2/DOC-R01.docx", "pr/2/DOC-R01.html", "pr/2/index.html"]
+    said = capsys.readouterr().out
+    for name in ("見積の控え.xlsx", "sub/memo.pptx", "pr/2/控え.docx"):
+        assert name in said and name in summary.read_text(encoding="utf-8"), name
+
+
+def test_作った物の一覧が無い案件は_今までどおり出して知らせる(tmp_path, capsys):
+    main = _site(tmp_path / "m", "deliverables", "承認済み")
+    (main / "手で置いた資料.pptx").write_bytes(b"PK")
+    out = tmp_path / "_site"
+    assert build(main, [], out) == 0
+    assert (out / "手で置いた資料.pptx").exists()
+    assert "made-files" in capsys.readouterr().out
+
+
+def test_確認依頼の枝からは_作った物の一覧も取り出す():
+    """取り出さないと、プレビューは一覧が無い扱いになり、全部出てしまう。"""
+    text = (Path(__file__).resolve().parents[2] / ".github/workflows/docs-pages.yml").read_text(encoding="utf-8")
+    assert "FETCH_HEAD:.harness/made-files.txt" in text

@@ -41,7 +41,6 @@ MARK = "program-list "                                  # 指紋の前に付け�
 SHORT_KIND = {"TypeScript": "TS", "JavaScript": "JS", "自動で作る物": "自動"}
 HEAD = ("No.", "モジュール", "フォルダ", "ファイル", "種類", "実コード", "処理の概要", "使うテーブル", "呼ぶ相手", "使われる数", "対応する設計書")
 NO_HEAD = "、。，．・）」』】〉》〕｝!?！？ー々ぁぃぅぇぉっゃゅょァィゥェォッャュョ:;,.)]}"
-TAIL = re.compile(rf"\s*[(（](?:{id_shapes.of(*S.NAMED)}|[\d・〜。、,~ -]|(?:{'|'.join(S.NAMED)})-)+[)）](?=。?$)")
 
 
 # ---------------------------------------------------------------- 字の幅と行の数
@@ -223,7 +222,7 @@ class Book:
 
     def said(self, r: dict) -> str:
         """ソースの先頭の説明。「対応する設計書」の列と重なる所（末尾の番号だけの括弧・先頭の「番号 名前。」）は省く。"""
-        t = TAIL.sub("", r["desc"] or NO_TEXT)
+        t = id_shapes.without_tail(r["desc"] or NO_TEXT, S.NAMED)
         for x in self.each(r):
             if t.startswith(x + "。") and len(t) > len(x) + 12:
                 t = t[len(x) + 1:]

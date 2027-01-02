@@ -190,6 +190,11 @@ def opened(text: str, kinds: tuple[str, ...]) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def without_tail(text: str, kinds: tuple[str, ...]) -> str:
+    """文の終わりにある、番号だけの括弧（「受注の登録（FN-001・SC-02〜04）。」）を除く。"""
+    return re.sub(rf"\s*[(（](?:(?:{'|'.join(kinds)})-\d+|[\d・〜。、,~ ])+[)）](?=。?$)", "", text)
+
+
 def malformed(value: str, id_only: bool) -> bool:
     """参照の項目の値が、ID の形に合わないのに黙って通るものか。
 

@@ -103,7 +103,7 @@ def test_行の見出しは_残してよい番号と区分を伏せない(tmp_pa
 
 
 @pytest.mark.parametrize("text", ["行 ログイン ID=tanaka01（新しい行）", "行 利用者 ID=tanaka01・役割コード=CLERK（新しい行）",
-                                  "行 メール=a@example.com（新しい行）", "password=abc（def）ghi"])
+                                  "行 メール=a@example.com（新しい行）", "password=abc（def）ghi", "password=abc（新しい行）ghi"])
 def test_見出しの直しの後も_人を指す値は伏せる(text):
     """伏せすぎを直す時に、伏せる物まで残さないための対照（今も通る）。"""
     got = EC.scrub(text)

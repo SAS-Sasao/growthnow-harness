@@ -133,9 +133,9 @@ def whole(m: dict) -> str:
     return f"全部のソース {sum(n.values()):,} 本 ＝ " + " ＋ ".join(f"{k} {v:,}" for k, v in n.items())
 
 
-def put_aside(m: dict) -> str:
-    """外すと決めた物の、理由ごとの本数（多い順）。無ければ空。"""
-    return "・".join(f"{why} {n:,}" for why, n in collections.Counter(m["sources"]["外すと決めた物"].values()).most_common())
+def reasons(m: dict, group: str) -> str:
+    """その分けに入れた理由ごとの本数（多い順）。無ければ空。"""
+    return "・".join(f"{why} {n:,}" for why, n in collections.Counter(m["sources"][group].values()).most_common() if why)
 
 
 def outward(m: dict) -> list[dict]:
@@ -178,6 +178,8 @@ def check(root: pathlib.Path, base: str | None, book: bool) -> int:
     notes += [f"{p}: 数えられない試験 {len(n)} 本（{'・'.join(map(str, n[:9]))}{' ほか' if len(n) > 9 else ''} 行目。題を文字で書くと数えられる）" for p, n in m["unknown_tests"].items()]
     tests = S.tests_by_area(m)
     notes += [f"{a['name']}（{a['id']}）: 実コードがあるのに、試験が 1 本も無い" for a in m["areas"] if not sum(tests[a["id"]].values()) and any(r["counted"] and r["code"] for r in m["rows"] if r["area"] == a["id"])]
+    if odd := m["unfamiliar"]:
+        notes.append(f"roots の外に、種類の分からないファイル {len(odd):,} 本（{'・'.join(odd[:5])}{f' ほか {len(odd) - 5:,} 本' if len(odd) > 5 else ''}）。ソースなら {S.MAP} の roots に入れる")
     notes += [f"{S.MAP} の {x}" for x in m["stale"]]
     wrong = [f"{r['path']}: 説明か名前に社内の語がある（{'・'.join(w)}）。本にそのまま出るので書き換える" for r in outward(m) if (w := customer_words.program_words(f"{r['path']}\n{r['desc']}", root))]
     notes += wrong
@@ -192,8 +194,9 @@ def check(root: pathlib.Path, base: str | None, book: bool) -> int:
     for x in notes:
         print(f"知らせ: {x}")
     print(f"program_list: {whole(m)}")
-    if why := put_aside(m):
-        print(f"program_list: 外すと決めた物の理由: {why}")
+    for group in S.SOURCES:                                             # 実コードに入れなかったファイルは、いつも本数と理由を出す
+        if why := reasons(m, group):
+            print(f"program_list: {group}の理由: {why}")
     for x in bad:
         print(x, file=sys.stderr)
     if bad:

@@ -296,7 +296,7 @@ class Book:
     def reading(self) -> None:
         m, areas = self.m, [a["name"] for a in self.m["areas"]]
         some = next((a["name"] for a in m["areas"] if self.figures[a["id"]]), areas[0])
-        why = program_list.put_aside(m)
+        why = program_list.reasons(m, "外すと決めた物")
         missed = [*([f"数えられないファイル {len(self.unknown)} 本（{self._some([r['path'] for r in self.unknown])}）。文が読めないか、数え方の決まりが無い。0 行とはみなさず、本数にだけ入れた"] if self.unknown else []),
                   *([f"数えられない試験 {sum(map(len, lost.values()))} 本（{self._some(lost)}）。書き方が読めないので、試験の本数に入れていない"] if (lost := m["unknown_tests"]) else []),
                   *([f"1 本も読めない試験のファイル {len(m['unread_tests'])} 本（{self._some([p for p, _ in m['unread_tests']])}）"] if m["unread_tests"] else [])]

@@ -1,6 +1,6 @@
 """read_programs — 同梱の読み手。ソースの実コードの行を数え、呼ぶ相手・使うテーブル・API の宛先・試験を読む。
 
-tools/program_scan.py が起こし、JSON を標準入力で渡し、JSON を標準出力で受ける（案件の部品が自分で持つ読み手も同じ約束。
+tools/program_scan.py が起こし、JSON のファイルの場所を 1 つ目の引数で渡し、JSON を標準出力で受ける（案件の部品が自分で持つ読み手も同じ約束。
 作り方の定義の entry.programs）。拡張子で読み方を選び、読み方の無いファイルは答えに入れない（呼んだ側が「数えられない」と出す）。
 
   渡す物: files（読むファイル）・known（一覧の全部のファイル）・tables（テーブルの名前）・scenarios（シナリオの題）・features（ファイル → 題）
@@ -833,8 +833,10 @@ def read(order: dict) -> dict:
 
 def main() -> int:
     try:
-        print(json.dumps(read(json.load(sys.stdin)), ensure_ascii=False))
-    except (ValueError, OSError) as e:
+        with open(sys.argv[1], encoding="utf-8") as f:
+            order = json.load(f)
+        print(json.dumps(read(order), ensure_ascii=False))
+    except (IndexError, ValueError, OSError) as e:
         print(f"read_programs: {e}", file=sys.stderr)
         return 1
     return 0

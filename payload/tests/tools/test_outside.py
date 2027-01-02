@@ -5,6 +5,7 @@
 """
 from __future__ import annotations
 
+import contextlib
 import importlib
 import json
 import os
@@ -475,6 +476,20 @@ def test_つなぐ値は_起こすたびに読む(tmp_path, monkeypatch):
         a.stop()
 
 
+def test_動いている間に_DB_が起こし直されたら_部品も起こし直す(tmp_path, monkeypatch):
+    """そのままだと、戻したのは新しい DB、部品がつながるのは前の DB になる。"""
+    with_db(tmp_path)
+    calls = database(monkeypatch, tmp_path)
+    fake = sys.modules["stacks.environment"].Environment
+    monkeypatch.setattr(fake, "values", property(lambda self: {"PGPORT": "50001" if len(calls) < 3 else "50002"}))
+    a, seen = outside().Apps(tmp_path), []
+    for _ in range(3):
+        with a.scenario():
+            seen.append((a.http("GET", "/env").json()["PGPORT"], a.parts["api"].proc.pid))
+    a.stop()
+    assert [x for x, _ in seen] == ["50001", "50001", "50002"] and seen[0][1] == seen[1][1] != seen[2][1]
+
+
 def test_DB_がまだ無いときのつなぐ値の誤りは_環境の誤りとして言い_起こし方の確かめは通す(tmp_path, monkeypatch):
     with_db(tmp_path)
     database(monkeypatch, tmp_path)
@@ -543,6 +558,26 @@ def test_鍵を使わないほかの物が_後から番号を開いても_その
     finally:
         os.killpg(other.pid, signal.SIGKILL)
         other.wait()
+
+
+@pytest.mark.parametrize("name, passes", [("docker-proxy", True), ("com.docker.backend", True), ("pasta.avx2", True), ("my-proxy", False)])
+def test_入れ物の番号を中継する物なら_ほかのプロセスでも通す(tmp_path, capsys, name, passes):
+    """中継のプロセスは、起こした部品の子にならない。名前は機械が 15 文字で切る。"""
+    if not os.path.exists("/proc/net/tcp"):
+        pytest.skip("番号を開いているプロセスを調べる /proc が無い OS")
+    port = project(tmp_path, start="#!/bin/sh\nsleep 60\n")
+    write(tmp_path, "other.py", PY.replace("PORT", str(port)).replace("BODY", "pass"))
+    (tmp_path / name).symlink_to(os.path.realpath(sys.executable))
+    other = subprocess.Popen(["sh", "-c", f"sleep 2; exec ./{name} other.py"], cwd=tmp_path, start_new_session=True)
+    a = outside().Apps(tmp_path)
+    try:
+        with contextlib.nullcontext() if passes else pytest.raises(outside().StackError, match="起こした物でない"), a.scenario():
+            pass
+        assert ("鍵だけで守る" in capsys.readouterr().out) == passes
+    finally:
+        os.killpg(other.pid, signal.SIGKILL)
+        other.wait()
+        a.stop()
 
 
 def test_番号を開いた相手を見分けられなければ_そう出して通す(apps, monkeypatch, capsys):
@@ -783,6 +818,7 @@ INNER_PATHS = {          # 置き方 → (足すファイル, 手順の先頭に
     "手伝いの手伝い": ({"tests/steps/credit/steps_helper.py": "from deeper import x\n", "tests/steps/credit/deeper.py": "from api.core import credit as x\n"},
                 "from steps_helper import x\n"),
     "conftest": ({"tests/steps/credit/conftest.py": "import api.core\n"}, ""),
+    "部品の並び": ({"tests/steps/credit/steps_common.py": "import api.core\n"}, 'pytest_plugins = ["steps_common"]\n'),
     "文字で渡す": ({}, "import importlib\nimportlib.import_module('api.core')\n"),
 }
 
@@ -954,6 +990,78 @@ def test_up_の見張りが止め切られても_部品は残らず_down_で片�
     os.kill(json.loads(record.read_text())["running"][0]["pid"], signal.SIGKILL)
     p = cli(tmp_path, "down")
     assert p.returncode == 0 and not record.exists() and gone(port, 0), p.stdout + p.stderr
+
+
+@contextlib.contextmanager
+def watched(root: pathlib.Path):
+    """up を打ち、試験が落ちても見張りを残さない。見張りが終われば、部品も止まる。"""
+    assert cli(root, "up").returncode == 0
+    pid = json.loads((root / "out/nightly/app/up.json").read_text())["running"][0]["pid"]
+    try:
+        yield pid
+    finally:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(pid, signal.SIGTERM)
+
+
+@pytest.mark.parametrize("how", ["記録を消す", "案件を動かす"])
+def test_up_の記録が消えたら_見張りが部品を止めて終わる(tmp_path, how):
+    """掃除（git clean など）や作業場所の引っ越しで記録が消えると、down では止められない。"""
+    root = tmp_path / "case"
+    port = project(root)
+    with watched(root):
+        if how == "案件を動かす":
+            root.rename(tmp_path / "moved")
+        else:
+            shutil.rmtree(root / "out")
+        assert gone(port)
+    if how == "記録を消す":
+        p = cli(root, "down")
+        assert p.returncode == 0 and "記録が無い" in p.stdout, p.stdout + p.stderr
+        assert cli(root, "up").returncode == 0 and cli(root, "down").returncode == 0
+
+
+def test_記録の無い_down_は_見張りが終わるのを待ち_試験が使っている間は_0_で終わらない(tmp_path):
+    port = project(tmp_path)
+    with watched(tmp_path):
+        shutil.rmtree(tmp_path / "out")
+        p = cli(tmp_path, "down")
+        assert p.returncode == 0 and "記録が無い" in p.stdout and gone(port, 0), p.stdout + p.stderr
+    a = outside().Apps(tmp_path)
+    with a.scenario():
+        p = cli(tmp_path, "down")
+        assert p.returncode == 1 and "記録が無い" in p.stderr and str(os.getpid()) in p.stderr and used(port), p.stdout + p.stderr
+    a.stop()
+
+
+def test_down_は_見張りが先に終わっていれば_番号を使う相手を自分の物と言わない(tmp_path):
+    port = project(tmp_path)
+    record = tmp_path / "out/nightly/app/up.json"
+    assert cli(tmp_path, "up").returncode == 0
+    os.kill(json.loads(record.read_text())["running"][0]["pid"], signal.SIGKILL)
+    assert gone(port)
+    with socket.socket() as other:
+        other.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        other.bind(("127.0.0.1", port))
+        other.listen()
+        p = cli(tmp_path, "down")
+        assert p.returncode == 1 and "起こした物かは分からない" in p.stderr and "残っている" not in p.stderr and str(port) in p.stderr, p.stdout + p.stderr
+        kept = json.loads(record.read_text())
+        for row in kept["running"]:
+            row["born"] = "前の回:1"                                         # 機械を入れ直した後なら、起こした物は残っていない
+        record.write_text(json.dumps(kept))
+        p = cli(tmp_path, "down")
+        assert p.returncode == 0 and not record.exists(), p.stdout + p.stderr
+
+
+def test_同時に打った_up_は_負けた方も理由を言う(tmp_path):
+    project(tmp_path, build="#!/bin/sh\nsleep 1\n")
+    try:
+        two = [subprocess.Popen(up_command(tmp_path, "up"), env=up_env(tmp_path), stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in range(2)]
+        ends = sorted((p.communicate(timeout=60), p.returncode) for p in two)
+        assert sorted(c for _, c in ends) == [0, 1] and all("起こした" in out if c == 0 else "ほかの実行" in err for (out, err), c in ends), ends
+    finally:
+        cli(tmp_path, "down")
 
 
 def test_見本データの入口が無ければ知らせ_落ちれば_起こした物を止めて落ちる(tmp_path):

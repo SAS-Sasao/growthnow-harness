@@ -10,6 +10,8 @@ import sys
 
 import pytest
 import source_yaml as yaml
+import test_lock
+from stacks import definition as D
 
 from test_coding_std import EDITS, OUT, ROOT, SPEC, project, put, rows, run
 
@@ -412,3 +414,27 @@ def test_CD_UT_213_違反が多くても_数える手間が件数の_2_乗にな
     monkeypatch.setattr(coding_check.Finding, "__hash__", counted)
     got = coding_check.judge(coding_std.load(root), root, base)
     assert len(got.stop) == n and got.count == {} and calls[0] <= 10 * n
+
+
+# ---------------------------------------------------------------- 汎用版が置き方を決める試験の場所も、案件の試験として見る（710）
+UGLY_TEST = "import datetime as dt\n\n\ndef test_UT_1_今日():\n    assert dt.date.today()\n"      # CS-702
+
+
+@pytest.mark.parametrize("place", D.HELD_PLACES)
+def test_CD_UT_230_試験の場所は_どの部品の物でなくても見る(place, tmp_path):
+    """画面を通す結合（tests/e2e）・外部結合（tests/external）などは、部品の根に入らない。見ないと、黙って対象から落ちる。"""
+    old, new = f"{place}/shared/test_old.py", f"{place}/shared/test_new.py"
+    root, base = built(tmp_path, {old: UGLY_TEST})
+    put(root, {new: UGLY_TEST})
+    code, got = result(root, "--base", base)
+    assert [(f["rule"], f["path"]) for f in got["stop"]] == [("CS-702", new)] and code == 1, got
+    assert got["count"]["CS-702"] == 1      # 前からある試験は、件数だけ
+    before = test_lock.digest(root / old)
+    assert run(root, "format").returncode == 0 and test_lock.digest(root / old) == before      # 整形は試験に当てない
+
+
+def test_CD_UT_230_汎用版の道具とその試験は_見ない(tmp_path):
+    root, base = built(tmp_path)
+    put(root, {p: UGLY_TEST for p in ("tests/tools/test_x.py", "tools/x.py", ".claude/hooks/x.py")})
+    code, got = result(root, "--base", base)
+    assert code == 0 and got["stop"] == [] and "CS-702" not in got["count"], got

@@ -314,6 +314,18 @@ def test_uts_の無い前の形の一覧も_確定したファイルの番号で
     assert results.check(root, guards.load(root), "api")[0] == []
 
 
+def test_仕様の改訂で解いている一覧の_UT_は求めない(tmp_path):
+    """解いている間は、期待値を書き直している。解いたまま終わることは、確定の確かめ（test_lock check --require-all）が止める。"""
+    from stacks import guards, results
+    root = project(tmp_path, {**SPECS, "apps/api/f1/a_spec.zz": zz("UT-001 a 1\nUT-002 b 2")})
+    lock(root, "f1")
+    put(root, {"apps/api/f1/a_spec.zz": zz("UT-001 a 1")})
+    assert [p.code for p in results.check(root, guards.load(root), "api")[0]] == ["R6"]
+    path = root / LOCKS / "f1.json"
+    path.write_text(json.dumps({**json.loads(path.read_text(encoding="utf-8")), "unlocked": {"reason": "改訂"}}), encoding="utf-8")
+    assert results.check(root, guards.load(root), "api")[0] == []
+
+
 # ---- 総当たり。答えは実装の関数を呼ばずに、次の 1 行から作る:
 # 終わりの値 0、かつ求めた UT が全部 1 回以上出て、全部の testcase に印が無い（まだ試験の無い部品の 0 件だけは通す）
 MARKS = {"通る": "", "failure": "<failure/>", "error": "<error/>", "skipped": "<skipped/>", "知らない子": "<sonota/>"}

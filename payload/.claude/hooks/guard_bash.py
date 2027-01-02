@@ -11,11 +11,12 @@ import shlex
 from _fail_closed import deny_unsure, fail_closed, read_strict
 
 fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
-from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, policy, rel,
+from _common import (LEAD_MARK, LOCAL_MODE, SWITCH, deny, lead_config, lead_session, local_source, match, nobody, policy, rel,
                      root, test_locks, who)
 from _lead_bash import (PLAN_TOOLS, SHELLS, UNREADABLE, Git, expand, find_names, find_starts, gh_reason, main_git, move, moved,
                         plan_reason, redirect_targets, root_reason, run_targets, shell_args, signal_reason, tool_outputs, unread_reason,
                         unwrap)
+from _answer import ANSWER, PLACE, answer_reason, record_reason
 from _unattended import unknown_reason
 from _project_guards import (CURL_VALUE, approval_reason, change_approval_reason, dependency_reason, git_override, mode_file_write, moves_remote_record,
                              publish_reason, tunnel_reason, unreadable_workflow, user_config_write, writes_git_record)
@@ -545,9 +546,9 @@ if agent in pol["test_config"] and (bad := [t for t in targets + move_sources(cm
 
 
 # 実装の範囲に答えるラベル loop:ok は、人だけが付ける（付けた人の確かめは workflow build-loop がする。ここは、うっかり打つのを止める層）
-if (agent in pol["agents"] or agent in ("loop-main", "lead")) and re.search(
-        r"(--add(-label)?\b|--label\b|\s-l\b|\blabels\b)[^;&|\n]*loop(:|%3A)ok\b", re.sub(r"[\"'\\]", "", cmd), re.I):
-    deny("ラベル loop:ok は、作る機能の一覧を読んだ人が付ける。一覧を Issue か受け箱に出して、答えを待つ")
+placed_answer = ANSWER if any(match(t, [PLACE]) for t in targets + move_sources(cmd)) else None
+if (reason := answer_reason(cmd) or record_reason(cmd) or placed_answer) and (agent in pol["agents"] or nobody(inp)):
+    deny(reason)
 
 
 # テストの確定の一覧は tools/test_lock.py だけが書く

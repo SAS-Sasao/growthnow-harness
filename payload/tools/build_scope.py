@@ -11,9 +11,11 @@
 一覧は設計の原本（modules.yaml・functions.yaml・screens.yaml）とシナリオの @FN のタグから作る。手で書かない。
 - 業務機能の名前は modules.yaml の layer: domain の label。機能は、その fn と、fn が重なる application の fn を合わせた物
 - シナリオのファイルは、付いた @FN の半分以上が範囲の機能の物を採る。機能の受け持ちは、その @FN を一番多く付けたファイル
-- 確かめの番号は、作る機能・シナリオとそのタグ・入っていない機能・凍結の版から作る。record と todo は、見せた一覧と今の一覧の番号が同じときだけ通す。
-  違えば、出し直して聞く。見せた範囲と作る範囲は、同じ記録（機能の番号の並びと確かめの番号）から読む
-- 人がいないとき（GROWTHNOW_LOOP・GROWTHNOW_LEAD・claude -p）は、答えを引数で受け取らない。Actions の loop:ok で人が答えた記録（--approved）だけを使う
+- 外した機能のタグが付いたシナリオは作らず、「今回は作らないシナリオ」に数えて出す
+- 答えは、始める物の全部（作る機能・シナリオの中身・デプロイ先・入口・指示の文・凍結の版）に結び付く。確かめの番号は、その全部の指紋である。
+  record と todo は、見せた時と今の番号が同じときだけ通す。続きで聞かないのは、入口のほかが全部同じときだけ。違えば、変わった所を出して聞き直す
+- 作る側は、答えた包み（実行の記録の scope）だけを読む。Issue の本文は読み直さない
+- 人がいないとき（tools/lead_authority.py の nobody）は、答えを引数で受け取らない。Actions の loop:ok で人が答えた記録（--approved）だけを使う
 終了コード: 0 = 出した・書いた / 1 = 範囲が読めない・答えと合わない（理由を標準エラーに出す）/ 3 = 人がいないのに、まだ答えが無い
 """
 from __future__ import annotations
@@ -31,9 +33,11 @@ import re
 import sys
 import unicodedata
 
+import deploy_gate
 import freeze_scope
 import gh_rest
 import id_shapes
+import lead_authority
 import loop_check
 import source_yaml as yaml
 import test_lock
@@ -47,8 +51,11 @@ PLACES = ("templates/standards/overlap-places.yaml", "docs/00-project/overlap-pl
 MODES, DEPLOYS = ("初回", "改訂", "続き"), ("local", "poc", "aws")
 FROM_PJ = ("--until", "--env", "--input")                                # /pj の答え。付いてきても範囲には使わない
 APPROVED = ".claude/state/build-scope.json"                              # Actions で人が答えた範囲。workflow が AI の前に置く
+NAMES = 30                                                               # 一覧に名前を出すシナリオの数
 DONE, HALF, NEW = "作成済み", "途中", "これから作る"
 FN = re.compile(id_shapes.of("FN"))
+NOT_PERSON = re.compile(r"claude.*|.*\[bot\]|ai|bot|assistant|lead|loop-main|(案件)?リード|担当|統括|オーケストレーター", re.I)     # 答えた人に書けない名前
+AGENTS = ".claude/agents"
 LOGIN = re.compile(r"[A-Za-z0-9][A-Za-z0-9-]{0,38}")
 BOT = "github-actions[bot]"                                              # 一覧を Issue に書く側。ほかの人のコメントは一覧と数えない
 
@@ -91,9 +98,15 @@ def plain(text) -> str:
     return re.sub(r"\s+", "", re.sub(r"(?<=[A-Za-z])[‐‑‒–—―−ー](?=\d)", "-", unicodedata.normalize("NFKC", str(text))))
 
 
-def unattended() -> bool:
-    """人が答えられない実行か。"""
-    return "1" in (os.environ.get("GROWTHNOW_LOOP"), os.environ.get("GROWTHNOW_LEAD")) or os.environ.get("CLAUDE_CODE_ENTRYPOINT", "").startswith("sdk")
+def digest(data, n: int = 16) -> str:
+    return hashlib.sha256(json.dumps(data, ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:n]
+
+
+def tidy(text) -> str:
+    """指示の文を比べる形。改行・行末の空白をそろえ、画面に出ない物（注記・幅の無い字）を落とす。人が見た物だけを、答えた物とする。"""
+    t = re.sub(r"<!--.*?(?:-->|\Z)", "", str(text or "").replace("\r\n", "\n").replace("\r", "\n"), flags=re.S)
+    t = re.sub(r"[\x00-\x08\x0b-\x1f\x7f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]", "", t)
+    return re.sub(r"\n{3,}", "\n\n", "\n".join(line.rstrip() for line in t.split("\n"))).strip()
 
 
 # ---------------------------------------------------------------- 置き場所の分け方
@@ -140,6 +153,7 @@ class Call:
     mode: str | None = None
     deploy: str | None = None
     limit: int | None = None
+    request: str = ""                       # Issue の指示の文
 
     def words(self) -> list[str]:
         return [*self.units, *self.fns, *self.features]
@@ -158,12 +172,22 @@ class Plan:
     needs: list[Row]
     features: dict[str, list[str] | None]   # シナリオのファイル → None は全部、並びはその機能の分だけ
     total: int
-    seen: str                               # 確かめの番号（見せた一覧と、答えた一覧が同じかを見る）
+    seen: str                               # 確かめの番号（parts の指紋。見せた物と、答えた物が同じかを見る）
+    parts: dict[str, str]                   # 始める物の全部。名前 → 指紋か値
+    mode: str
+    deploy: str
+    request: str
+    unit_ids: list[str]                     # 業務機能の番号（作業の宣言に使う）
     paths: list[str]
     scenarios: dict[str, list[str]]         # シナリオのファイル → 作るシナリオの名前
     left_out: dict[str, list[str]]          # 同じファイルの中で、今回は作らないシナリオ
+    cut: list[tuple[str, list[str]]]        # 外した機能のタグが付いているので作らないシナリオ → その機能
+    names: dict[str, str]                   # 機能の番号 → 名前（外した物の分）
+    missed: list[str]                       # 外すと書かれたが、範囲に無かった物
     frozen: str                             # 凍結した版のタグ（手元に無ければ空）
-    unfrozen: list[str]                     # その版に入っていないシナリオのファイル
+    unfrozen: list[str]                     # その版と違うシナリオのあるファイル
+    changed: dict[str, list[str]]           # そのうち、版に入っているファイルで、中身が違うシナリオの名前
+    way_out: list[str]                      # これを外せば始められる、という機能かファイル。無ければ空
 
 
 def _items(root: pathlib.Path, rel: str) -> list[dict]:
@@ -185,9 +209,11 @@ class Design:
         self.screens = {str(x["id"]): str(x.get("name") or x["id"]) for x in _items(root, SCREENS)}
         units = [m for m in self.modules if m.get("layer") == "domain" and str(m.get("label") or "").strip()]
         same = collections.Counter(plain(m["label"]) for m in units)     # 同じ名前が 2 つあれば、番号を添えて分ける
+        self.unit_ids: dict[str, str] = {}
         self.labels = {str(m["label"]) + (f"（{m['id']}）" if same[plain(m["label"])] > 1 else ""): self._unit(m) for m in units}
         self.words: dict[str, list[tuple[str, str, str]]] = collections.defaultdict(list)     # 比べる形 → [(種類, 名前, 見せる形)]
         for key, m in zip(self.labels, units):
+            self.unit_ids[key] = str(m["id"])
             for word in {plain(m["label"]), plain(m["id"])}:
                 self.words[word].append(("units", key, f"業務機能 {m['id']} {m['label']}"))
         for i, name in self.functions.items():
@@ -235,7 +261,7 @@ class Design:
             return None
         try:
             return "features", freeze_scope._feature_files(self.root, [path])
-        except ValueError:
+        except (ValueError, OSError):                                     # OSError は、長すぎて名前にならない語
             return None
 
     @functools.cached_property
@@ -254,6 +280,20 @@ class Design:
             except ValueError:
                 continue                                                 # 凍結の後に消えたシナリオのファイル
         return tag, out
+
+    @functools.cached_property
+    def texts(self) -> dict[str, list[str]]:
+        """シナリオのファイル → そのファイルの各シナリオの中身の指紋（scenarios と同じ並び）。"""
+        return {f: prints((self.root / f).read_text(encoding="utf-8")) for f in self.scenarios}
+
+    def frozen_rows(self, feature: str) -> list[tuple[str, set[str], str]] | None:
+        """凍結した版での (シナリオの名前, 機能, 中身の指紋)。その版に無いか、承認した一覧に入っていなければ None。"""
+        tag, listed = self.freeze
+        got = test_lock.git(self.root, "show", f"{tag}:{feature}") if tag and (listed is None or feature in listed) else None
+        if got is None or got.returncode:
+            return None
+        rows = loop_check.scenario_tags(got.stdout)
+        return [(name, {t[1:] for t in tags if FN.fullmatch(t[1:])}, mark) for (name, tags), mark in zip(rows, prints(got.stdout))]
 
     @functools.cached_property
     def _bound(self) -> tuple[set[str], set[str], set[tuple[str, str]]]:
@@ -279,6 +319,24 @@ class Design:
 
     def row(self, fn: str, scenarios: int, **more) -> Row:
         return Row(fn, self.functions.get(fn, fn), [self.screens.get(s, s) for s in self.function_screens.get(fn, [])], scenarios, self.state(fn), **more)
+
+
+def prints(text: str) -> list[str]:
+    """シナリオごとの中身の指紋（loop_check.scenario_tags と同じ並び）。背景・ルール・機能の説明は全部のシナリオに効くので、全部に混ぜる。"""
+    common, blocks, tags, into = [], [], [], None
+    for line in text.splitlines():
+        s = line.strip()
+        if loop_check.scenarios_in(s):
+            blocks.append([*tags, line.rstrip()])
+            into, tags = blocks[-1], []
+        elif s.startswith("@"):
+            tags.append(line.rstrip())
+        elif re.match(r"(機能|背景|ルール|Feature|Background|Rule)\s*[:：]", s):
+            common += [*tags, line.rstrip()]
+            into, tags = common, []
+        elif s:
+            (common if into is None else into).append(line.rstrip())
+    return [digest([common, b]) for b in blocks]
 
 
 # ---------------------------------------------------------------- 呼び方
@@ -338,24 +396,73 @@ def parse(root: pathlib.Path, words: list[str], design: Design | None = None) ->
     return call
 
 
-def _field(body: str, name: str) -> str:
-    """Issue の本文の「- 名前（注記）: 値」。例のままの値と「無し」は空とみなす。"""
-    m = re.search(rf"^[ \t]*[-*][ \t]*{re.escape(name)}(?:（[^）\n]*）)?[ \t]*[:：][ \t]*(.*)$", body, re.M)
-    value = m.group(1).replace("`", "").strip() if m else ""
-    return "" if value.startswith("例") or "xxx" in value or value in ("無し", "なし") else value
+FIELDS = ("入口", "上限", "デプロイ先", "きっかけ", "業務機能", "足す機能", "外す機能", "feature", "仕様の版", "単体テスト仕様")       # ひな形の欄
+LEAD_IN = r"[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?[*_`]{0,3}"                                              # 箇条書き・太字の印
+NOTE = r"(?:[ \t]*(?:（[^）\n]*）|\([^)\n]*\)))?"                                                                          # 名前の後ろの注記
+
+
+def _values(body: str, name: str) -> list[str]:
+    """Issue の欄「- 名前（注記）: 値」の値。次の行からの箇条書き・字下げも読む。例のままの値と「無し」は落とす。
+    欄の名前があるのに、値を読める形になっていなければ、黙って捨てずに止める。"""
+    lines, out, i = body.split("\n"), [], 0
+    head = re.compile(rf"{LEAD_IN}{re.escape(name)}{NOTE}[*_`]{{0,3}}[ \t]*[:：][*_`]{{0,3}}(.*)$", re.I)
+    other = re.compile(rf"(?:[-*+][ \t]+)?[*_`]{{0,3}}[^\s:：][^:：]*[:：]|{LEAD_IN}(?:{'|'.join(FIELDS)}){NOTE}[*_`]{{0,3}}[ \t]*[:：]|#|\|", re.I)
+    odd = re.compile(rf"[ \t>]*(?:#{{1,6}}[ \t]+|\|[ \t]*)?{LEAD_IN}{re.escape(name)}{NOTE}[*_`]{{0,3}}[ \t]*(?:$|[|=＝→])"
+                     + (rf"|[ \t>]*[-*+][ \t]+[*_`]{{0,3}}{re.escape(name)}[^:：]{{1,12}}[:：]" if name.endswith("機能") else ""), re.I)
+    while i < len(lines):
+        m, i = head.match(lines[i]), i + 1
+        if not m:
+            if odd.match(lines[i - 1]):
+                raise ScopeError(f"Issue の「{name}」の欄が読めない。「- {name}: 値」の形で、1 行に書く")
+            continue
+        got = [m[1]]
+        while i < len(lines):
+            line = lines[i]
+            if not line.strip():                                         # 空行の後ろは、値がまだ無いか、字下げのあるときだけ続きと見る
+                after = next((x for x in lines[i:] if x.strip()), "")
+                if not after or not (after[:1] in " \t" or not "".join(got).strip() and re.match(r"[-*+][ \t]", after)) or other.match(after):
+                    break
+            elif other.match(line):
+                break
+            else:
+                got.append(re.sub(r"^[ \t>]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?", "", line))
+            i += 1
+        out += [v for x in got if (v := re.sub(r"[`*]", "", x).strip()) and not re.match(r"例[ 　:：]", v) and v not in ("無し", "なし", "specs/features/main/xxx.feature")]
+    return out
+
+
+def _one(body: str, name: str, allowed: tuple[str, ...]) -> str | None:
+    """決まった値から 1 つを選ぶ欄。欄が無いか空なら None。ひな形のまま全部並んでいる時も None。"""
+    found = set()
+    for v in _values(body, name):
+        m = re.match(rf"({'|'.join(allowed)})(?![A-Za-z0-9])(?=$|[ \t　（(、。,/／])", v, re.I)
+        if re.fullmatch(r"[ \t]*[/／][ \t]*".join(allowed), v):
+            continue
+        rest = re.sub(r"（[^）]*）|\([^)]*\)", "", v[m.end():]) if m else ""
+        if not m or any(w in rest.lower() for w in allowed):
+            raise ScopeError(f"Issue の「{name}」の欄の「{clean(v)}」が読めない。{'・'.join(allowed)} のどれか 1 つを書く")
+        found.add(m[1].lower())
+    if len(found) > 1:
+        raise ScopeError(f"Issue の「{name}」の欄が {len(found)} つあり、値が違う（{'・'.join(sorted(found))}）。1 つにする")
+    return next(iter(found), None)
+
+
+def _request(text: str) -> str:
+    """指示の文から、入口の値だけを除いた物。入口は別に比べるので、続きに書き換えただけでは変わらない。"""
+    line = rf"^({LEAD_IN}入口{NOTE}[*_`]{{0,3}}[ \t]*[:：])[*_` \t]*(?:(?:{'|'.join(MODES)})[ \t/／`]*)+"
+    return tidy(re.sub(line, r"\1", tidy(text), flags=re.M))
 
 
 def from_issue(root: pathlib.Path, body: str, design: Design | None = None) -> tuple[Call, list[str], list[str]]:
     """(呼び方, 足す機能, 外す機能)。"""
-    call = Call()
-    _targets(design or Design(root), [x for name in ("業務機能", "feature") if (x := _field(body, name))], call)
-    mode = _field(body, "入口")
-    call.mode = mode if mode in MODES else None                          # 3 つ並んだままなら初回とみなす（いつも聞く）
-    return call, *([x for x in re.split(r"[、,，]", _field(body, name)) if x.strip()] for name in ("足す機能", "外す機能"))
+    text, call = tidy(body), Call()
+    _targets(design or Design(root), [x for name in ("業務機能", "feature") for x in _values(text, name)], call)
+    call.mode, call.deploy, call.request = _one(text, "入口", MODES), _one(text, "デプロイ先", DEPLOYS), text
+    return call, *([x.strip() for v in _values(text, name) for x in re.split(r"[、,，]", v) if x.strip()] for name in ("足す機能", "外す機能"))
 
 
 # ---------------------------------------------------------------- 一覧
-def plan(root: pathlib.Path, call: Call, add=(), drop=(), design: Design | None = None) -> Plan:
+def plan(root: pathlib.Path, call: Call, add=(), drop=(), design: Design | None = None, request: str | None = None, advise: bool = True) -> Plan:
     d = design or Design(root)
     if not call.words():
         raise ScopeError(f"範囲が無い。業務機能・機能の番号・シナリオのファイルのどれかを書く。{d.names()}")
@@ -377,7 +484,7 @@ def plan(root: pathlib.Path, call: Call, add=(), drop=(), design: Design | None 
     features: dict[str, list[str] | None] = dict.fromkeys([*call.features, *more.features])
     if units or named:
         for f, c in d.tags.items():
-            if c and sum(n for fn, n in c.items() if fn in wide) * 2 >= c.total() and any(c[fn] for fn in wanted):
+            if c and sum(n for fn, n in c.items() if fn in wide) * 2 >= c.total() and any(c[fn] for fn in wide):
                 features[f] = None
     for fn in sorted(named):
         home = d.owner(fn)
@@ -385,20 +492,31 @@ def plan(root: pathlib.Path, call: Call, add=(), drop=(), design: Design | None 
             features[home] = []
         if features[home] is not None:
             features[home].append(fn)
-    make = {fn for fn in wanted if fn in named or d.owner(fn) in features and features[d.owner(fn)] is None}
+    for f in less.features:
+        features.pop(f, None)
+    make = {fn for fn in wanted if d.owner(fn) in features and (fn in named or features[d.owner(fn)] is None)}
 
-    def inside(f: str, tags: set[str]) -> bool:
-        part = features[f]
-        return bool(tags & set(part)) if part is not None else bool(tags & make) or not tags & out
+    def part(f: str, tags: set[str]) -> bool:
+        """そのシナリオが、範囲の機能の物か（外した機能は、まだ見ない）。"""
+        return features[f] is None or bool(tags & set(features[f]))
 
-    chosen = {f: [(name, tags) for name, tags in d.scenarios[f] if inside(f, tags)] for f in sorted(features)}
-    left_out = {f: [name for name, tags in d.scenarios[f] if not inside(f, tags)] for f in sorted(features) if chosen[f]}
-    features = {f: features[f] for f, rows in chosen.items() if rows}
+    inside = {f: [part(f, tags) and not tags & out for _, tags in d.scenarios[f]] for f in features}
+    chosen = {f: [x for x, ok in zip(d.scenarios[f], inside[f]) if ok] for f in sorted(features)}
+    by_hand = {*call.features, *more.features}                            # 名指ししたファイルのほかは、範囲の機能のシナリオが残らなければ外れる
+    chosen = {f: rows for f, rows in chosen.items() if rows and (f in by_hand or any(tags & wanted for _, tags in rows))}
+    cut = [(name, sorted(tags & out)) for f in sorted(features) for name, tags in d.scenarios[f] if part(f, tags) and tags & out]
+    left_out = {f: [name for (name, _), ok in zip(d.scenarios[f], inside[f]) if not ok] for f in chosen}
+    features = {f: features[f] for f in chosen}
     if not features or not make and (units or named):                     # シナリオのファイルで呼んだときは、機能のタグが無くても作れる
         raise ScopeError(f"作る機能が無い。外しすぎていないかを見る。{d.names()}")
     count = collections.Counter(t for rows in chosen.values() for _, tags in rows for t in tags)
+    lost, make = {fn for fn in make if not count[fn]}, {fn for fn in make if count[fn]}
+    if not make and (units or named):
+        raise ScopeError(f"作る機能が無い。外しすぎていないかを見る。{d.names()}")
     ask, needs = [], []
-    for fn in sorted(wanted - make):
+    for fn in sorted(lost):
+        ask.append(d.row(fn, 0, why="シナリオが全部、外した機能と一緒に確かめる物なので、今回は作れない"))
+    for fn in sorted(wanted - make - lost):
         home = d.owner(fn)
         unit = next((u for u in units if fn in d.labels[u]), "")
         if home:
@@ -413,15 +531,51 @@ def plan(root: pathlib.Path, call: Call, add=(), drop=(), design: Design | None 
             ask.append(d.row(fn, count[fn], why=f"まだ無いので、範囲のシナリオ {count[fn]} 本が確かめられない"))
     stems = make | {pathlib.PurePosixPath(f).stem for f in features}     # 単体テスト仕様は機能の番号の名前（specs/unit/…/FN-001.yaml）
     stems |= {str(m["name"]) for m in d.modules if m.get("layer") != "adapter" and m.get("name") and d._fn(m) & make}
-    frozen, inside_freeze = d.freeze
-    seen = hashlib.sha256(json.dumps([sorted(make), sorted(wanted - make), {f: sorted([n, *sorted(t)] for n, t in rows) for f, rows in chosen.items() if rows}, frozen],
-                                     ensure_ascii=False, sort_keys=True).encode()).hexdigest()[:12]
-    return Plan(call, list(add), list(drop),
-                [*more.units, *[d.functions[x] for x in more.fns], *more.features], [*less.units, *[d.functions[x] for x in less.fns], *less.features],
-                units or [u for u, fns in d.labels.items() if fns & make], [d.row(fn, count[fn]) for fn in sorted(make)], ask, needs,
-                features, sum(map(len, chosen.values())), seen, [g for s in sorted(stems) for g in (f"**/{s}/**", f"**/{s}.*")],
-                {f: [n for n, _ in chosen[f]] for f in features}, {f: left_out[f] for f in features if left_out[f]},
-                frozen, [f for f in features if inside_freeze is not None and f not in inside_freeze])
+    changed, unfrozen = {}, []
+    for f in features:
+        then = d.frozen_rows(f)
+        if then is None:
+            unfrozen.append(f)
+            continue
+        now = collections.Counter((name, mark) for (name, _), mark, ok in zip(d.scenarios[f], d.texts[f], inside[f]) if ok)
+        was = collections.Counter((name, mark) for name, tags, mark in then if part(f, tags) and not tags & out)
+        if now != was:
+            unfrozen.append(f)
+            changed[f] = list(dict.fromkeys(name for name, _ in [*(now - was), *(was - now)]))
+    mode, deploy, text = call.mode or MODES[0], call.deploy or deploy_gate.default_mode(root), tidy(call.request if request is None else request)
+    parts = {"作る機能": digest([sorted(make), sorted(wanted - make)]),
+             "シナリオ": digest({f: [[name, sorted(tags), mark] for (name, tags), mark, ok in zip(d.scenarios[f], d.texts[f], inside[f]) if ok] for f in features}),
+             "デプロイ先": deploy, "入口": mode, "指示の文": digest(_request(text)) if text else "", "凍結の版": d.freeze[0]}
+    shown_units = units or [u for u, fns in d.labels.items() if fns & make]
+    inscope = wide | {t for f in features for t in d.tags[f]} | {t for _, fns in cut for t in fns}
+    dropped = [(d.functions[x], x in inscope) for x in less.fns] + [(u, bool(d.labels[u] & inscope)) for u in less.units] + [(f, bool(d.owned(f) & inscope)) for f in less.features]
+    p = Plan(call=call, added=list(add), dropped=list(drop),
+             add_names=[*more.units, *[d.functions[x] for x in more.fns], *more.features], drop_names=[n for n, hit in dropped if hit],
+             units=shown_units, make=[d.row(fn, count[fn]) for fn in sorted(make)], ask=ask, needs=needs, features=features,
+             total=sum(map(len, chosen.values())), seen=digest(parts, 12), parts=parts, mode=mode, deploy=deploy, request=text,
+             unit_ids=[d.unit_ids[u] for u in shown_units], paths=[g for x in sorted(stems) for g in (f"**/{x}/**", f"**/{x}.*")],
+             scenarios={f: [n for n, _ in chosen[f]] for f in features}, left_out={f: rows for f, rows in left_out.items() if rows}, cut=cut,
+             names={fn: d.functions.get(fn, "") for _, fns in cut for fn in fns},
+             missed=[n for n, hit in dropped if not hit], frozen=d.freeze[0], unfrozen=unfrozen, changed=changed, way_out=[])
+    return dataclasses.replace(p, way_out=_way_out(root, d, p)) if p.frozen and unfrozen and advise else p
+
+
+def _way_out(root: pathlib.Path, d: Design, p: Plan) -> list[str]:
+    """何を外せば始められるか。機能で外し、足りなければファイルで外す。作り直して確かめた物だけを返す。無ければ空。"""
+    def free(drop: list[str]) -> bool:
+        try:
+            return not blocked(plan(root, p.call, p.added, [*p.dropped, *drop], d, p.request, advise=False))
+        except ScopeError:
+            return False
+
+    bad = [tags for f in p.unfrozen for name, tags in d.scenarios[f]
+           if name in p.scenarios[f] and (f not in p.changed or name in p.changed[f])]
+    bad += [tags for f, names in p.changed.items() for name, tags, _ in d.frozen_rows(f) or [] if name in names]
+    drop: list[str] = []
+    while rest := [tags for tags in bad if tags and not tags & set(drop)]:
+        most = collections.Counter(t for tags in rest for t in tags)
+        drop.append(max(sorted(most), key=lambda t: (d.owner(t) in p.unfrozen, most[t])))     # そのファイルの機能から、多く効く順に
+    return next((x for x in (sorted(drop), [*p.unfrozen]) if x and free(x)), [])
 
 
 def _table(head: list[str], rows: list[list]) -> list[str]:
@@ -432,7 +586,7 @@ def _table(head: list[str], rows: list[list]) -> list[str]:
 def listing(p: Plan) -> str:
     """一覧の中身（端末にも Issue にも同じ物を出す）。"""
     out = [f"作る予定の機能: {len(p.make)} 件（シナリオ {p.total} 本）"]
-    changed = [f"{k}: {'・'.join(v)}" for k, v in (("足した", p.add_names), ("外した", p.drop_names)) if v]
+    changed = [f"{k}: {'・'.join(v)}" for k, v in (("足した", p.add_names), ("外した", p.drop_names), ("範囲に無いので、外す物が無い", p.missed)) if v]
     out += [f"（{'／'.join(changed)}）"] if changed else []
     table = _table(["番号", "機能", "使う画面", "シナリオ", "今の状態"],
                    [[r.id, r.name, "、".join(r.screens) or "（画面なし）", r.scenarios, r.state] for r in p.make])
@@ -445,31 +599,41 @@ def listing(p: Plan) -> str:
                         [[r.id, r.name, r.why, "足す" if r.add else "足さない" + (f"。その {r.scenarios} 本は後に回す" if r.scenarios else "")] for r in p.ask])]
     if p.needs:
         out += ["", f"先に要る機能: {'、'.join(f'{r.name}（{r.state}）' for r in p.needs)}"]
-    if p.left_out:
-        names = [n for rows in p.left_out.values() for n in rows]
-        out += ["", f"同じファイルの中で、今回は作らないシナリオ: {len(names)} 本（{'、'.join(names[:5])}{' ほか' if len(names) > 5 else ''}）"]
+    if p.cut:
+        why = "・".join(" ".join(x) for x in sorted({(fn, p.names.get(fn, "")) for _, fns in p.cut for fn in fns}))
+        names = [n for n, _ in p.cut]
+        out += ["", f"今回は作らないシナリオ: {len(names)} 本（理由: {why.strip()} を外した）: {'、'.join(names[:NAMES])}{f' ほか {len(names) - NAMES} 本' if len(names) > NAMES else ''}"]
+    cut = {n for n, _ in p.cut}
+    if names := [n for rows in p.left_out.values() for n in rows if n not in cut]:
+        out += ["", f"同じファイルの中で、範囲に無い機能のシナリオ: {len(names)} 本（{'、'.join(names[:5])}{' ほか' if len(names) > 5 else ''}）"]
     if blocked(p):
         out += ["", f"**{blocked(p)}**"]
     files = [pathlib.PurePosixPath(f).stem + (f"（{'・'.join(part)} の分だけ）" if part else "") for f, part in p.features.items()]
-    return "\n".join([*out, "", f"シナリオのファイル: {'・'.join(files)}（1 本ずつ順に作る）", f"確かめの番号: {p.seen}"])
+    return "\n".join([*out, "", f"シナリオのファイル: {'・'.join(files)}（1 本ずつ順に作る）", "", f"入口: {p.mode}／デプロイ先: {p.deploy}／指示の文: "
+                      + (f"Issue の本文のとおり（{len(p.request)} 字）" if p.request else "無し"), "", f"確かめの番号: {p.seen}（ここまでの全部と、シナリオの中身に付く番号）"])
 
 
 def blocked(p: Plan) -> str:
     """凍結の側で始められない理由。無ければ空。"""
     if not p.frozen:
         return "凍結した版のタグ（spec/vN）が手元に無いので、始められない。git fetch --tags で取り寄せる。1 つも無ければ、設計の凍結を待つ"
-    if p.unfrozen:
-        names = "・".join(pathlib.PurePosixPath(f).stem for f in p.unfrozen)
-        return f"凍結した版（{p.frozen}）に入っていないので、始められないシナリオのファイル: {names}。凍結するか、その機能を外す"
-    return ""
+    if not p.unfrozen:
+        return ""
+    stem = lambda f: pathlib.PurePosixPath(f).stem  # noqa: E731
+    out = []
+    if names := [stem(f) for f in p.unfrozen if f not in p.changed]:
+        out.append(f"凍結した版（{p.frozen}）に入っていないので、始められないシナリオのファイル: {'・'.join(names)}。")
+    for f, names in p.changed.items():
+        out.append(f"凍結した版（{p.frozen}）と中身が違うので、始められない {stem(f)} のシナリオ: {'、'.join(names[:NAMES])}{f' ほか {len(names) - NAMES} 本' if len(names) > NAMES else ''}。")
+    return "".join(out) + ("凍結するか、" + "、".join(p.way_out) + " を外す" if p.way_out else "凍結するまで待つ")
 
 
-def to_text(p: Plan, answer: dict | None = None) -> str:
+def to_text(p: Plan, answer: dict | None = None, differs: str = "") -> str:
     if answer:
         return listing(p) + f"\n\n前に答えた範囲と同じなので、聞かずに始めてよい（答えた人: {answer['answered_by']}・{answer['answered_at']}）。"
     offer = "・".join(r.name for r in p.ask if r.add)
     choices = ["このまま始める", *([f"おすすめのとおり足して始める（{offer}）"] if offer else []), "自分で選んで足す・外す", "やめる"]
-    return "\n".join([listing(p), "", "これでよいですか。追加しますか。", *[f"{i}. {c}" for i, c in enumerate(choices, 1)], "答えるまで始めない。"])
+    return "\n".join([listing(p), *(["", differs] if differs else []), "", "これでよいですか。追加しますか。", *[f"{i}. {c}" for i, c in enumerate(choices, 1)], "答えるまで始めない。"])
 
 
 # ---------------------------------------------------------------- 答えの記録
@@ -486,39 +650,69 @@ def _records(root: pathlib.Path) -> list[tuple[str, dict]]:
     return out
 
 
+def _differs(now: dict, before: dict, but: tuple[str, ...] = ()) -> list[str]:
+    """答えた時から変わった所の名前。人が読める値なら、前と今を添える。"""
+    plain_value = ("デプロイ先", "入口", "凍結の版")
+    return [f"{k}（{clean(before.get(k)) or '無し'} → {clean(now[k]) or '無し'}）" if k in plain_value else k
+            for k in now if k not in but and now[k] != before.get(k)]
+
+
 def answered(root: pathlib.Path, call: Call, p: Plan) -> dict | None:
-    """続きのとき、同じ一覧に人が答えた記録。無ければ None（聞く）。"""
+    """続きのとき、入口のほかが全部同じ物に、人が答えた記録。無ければ None（聞く）。"""
     if call.mode != "続き":
         return None
-    return next((d["scope"] for _, d in _records(root) if d["scope"].get("seen") == p.seen and d["scope"].get("answered_by")), None)
+    return next((d["scope"] for _, d in _records(root) if isinstance(d["scope"].get("parts"), dict) and d["scope"].get("answered_by")
+                 and not _differs(p.parts, d["scope"]["parts"], ("入口",))), None)
+
+
+def moved(root: pathlib.Path, call: Call, p: Plan) -> str:
+    """続きなのに聞くとき、最後に答えた物から変わった所。"""
+    last = next((d["scope"] for _, d in _records(root) if isinstance(d["scope"].get("parts"), dict)), None) if call.mode == "続き" else None
+    names = _differs(p.parts, last["parts"], ("入口",)) if last else []
+    return f"前に答えた物から変わった所: {'・'.join(names)}" if names else ""
 
 
 def marker(p: Plan) -> str:
     """PR の本文に入れる、作業の宣言（tools/work_overlap.py が、同じ業務機能かを見る）。"""
-    return f"<!-- build-scope: {'・'.join(p.units)} -->"
+    return f"<!-- build-scope: {' '.join(p.unit_ids)} -->"                # 名前は「・」を含み得るので、番号で書く
 
 
 def _write(path: pathlib.Path, scope: dict) -> None:
-    """実行の記録の scope の欄だけを書き直す。ほかの行と注記は変えない。"""
+    """実行の記録の scope の欄だけを書き直す。ほかの行と注記は変えない。書く前に読み直して、ほかの欄が変わっていないことを確かめる。"""
     block = yaml.safe_dump({"scope": scope}, allow_unicode=True, sort_keys=False, width=200)
-    text = path.read_text(encoding="utf-8") if path.is_file() else ""
-    text = re.sub(r"^scope:.*\n(?:[ \t-].*\n)*", "", text, flags=re.M)
+    old = path.read_text(encoding="utf-8") if path.is_file() else ""
+    # scope の中の行: 字下げか「- 」で始まる行と、その間にある空行・注記
+    text = re.sub(r"^scope:.*(?:\n|\Z)(?:(?:[ \t]*\n|#.*\n)*(?:[ \t]+\S|- ).*(?:\n|\Z))*", "", old, flags=re.M)
+    text += ("" if not text or text.endswith("\n") else "\n") + block
+    try:
+        have, got = yaml.safe_load(old) or {}, yaml.safe_load(text)
+    except yaml.YAMLError as e:
+        raise ScopeError(f"実行の記録 {path.name} が YAML として読めない。直してから、もう一度打つ") from e
+    if not isinstance(have, dict) or got != {**have, "scope": scope}:
+        raise ScopeError(f"実行の記録 {path.name} の scope の欄を書き直せない。scope の欄を消してから、もう一度打つ")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text + ("" if not text or text.endswith("\n") else "\n") + block, encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
 
 
 def record(root: pathlib.Path, path: pathlib.Path, p: Plan, by: str, seen: str) -> None:
     by = " ".join(by.split())
     if not by:
         raise ScopeError("答えた人（--by）が無い。一覧を人に見せ、答えた人の名前を書く")
+    if NOT_PERSON.fullmatch(plain(by)) or plain(by).lower() in {x.stem for x in (ROOT / AGENTS).glob("*.md")}:
+        raise ScopeError(f"答えた人（--by）には、人の名前を書く。「{clean(by)}」は答えた人にならない")
     if blocked(p):
         raise ScopeError(blocked(p))
     if seen != p.seen:
         raise ScopeError(f"見せた一覧（{clean(seen)}）と今の一覧（{p.seen}）が違う。もう一度出して聞く")
-    done = next((d["scope"].get("done") or [] for _, d in _records(root) if d["scope"].get("seen") == p.seen), [])     # 続きに、済んだ物を引き継ぐ
-    _write(path, {"call": p.call.words(), "add": p.added, "drop": p.dropped, "units": p.units, "fn": [r.id for r in p.make], "features": list(p.features),
-                  "paths": p.paths, "seen": p.seen, "answered_by": by, "answered_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
-                  "done": done})
+    old = (answered(root, Call(mode="続き"), p) or {}) if p.mode == "続き" else {}              # 済んだ物を引き継ぐのは、続きだけ
+    _write(path, {**pack(p), "units": p.units, "paths": p.paths, "answered_by": by, "answered_at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                  "done": old.get("done") or []})
+
+
+def pack(p: Plan) -> dict:
+    """答えた包み。作り直して照らすのに要る物と、作る側が読む物の全部。"""
+    return {"call": p.call.words(), "add": p.added, "drop": p.dropped, "issue": p.call.issue, "mode": p.mode, "deploy": p.deploy, "request": p.request,
+            "fn": [r.id for r in p.make], "features": list(p.features), "parts": p.parts, "seen": p.seen}
 
 
 def approved(root: pathlib.Path, path: pathlib.Path) -> tuple[Plan, str]:
@@ -537,10 +731,12 @@ def _again(root: pathlib.Path, have: dict) -> tuple[Plan, bool]:
     """記録の指定から範囲を作り直し、記録した機能・シナリオのファイル・番号と同じかを返す。"""
     design = Design(root)
     words = {k: [str(x) for x in have.get(k) or []] for k in ("call", "add", "drop")}
-    call = Call()
+    if have.get("mode") not in MODES or have.get("deploy") not in DEPLOYS:
+        raise ScopeError("答えた範囲の記録に、入口かデプロイ先が無い。もう一度出して聞く")
+    call = Call(mode=have["mode"], deploy=have["deploy"], issue=have.get("issue"), request=str(have.get("request") or ""))
     _targets(design, words["call"], call)
     p = plan(root, call, words["add"], words["drop"], design)
-    return p, (have.get("fn"), have.get("features"), have.get("seen")) == ([r.id for r in p.make], list(p.features), p.seen)
+    return p, all(have.get(k) == v for k, v in pack(p).items() if k in ("fn", "features", "parts", "seen"))
 
 
 def _scope(path: pathlib.Path) -> dict:
@@ -579,6 +775,12 @@ def todo_text(rows: list[dict]) -> str:
         if r["left_out"]:
             out += ["", f"{r['feature']} のうち今回は作らないシナリオ（実行の記録の loop_allow に DL5 の理由を書く）:", *[f"- {n}" for n in r["left_out"]]]
     return "\n".join([*out, "", "「続きから」は確定した試験があるので、書き直さずに続ける。"])
+
+
+def order_text(scope: dict) -> str:
+    """答えた包みのうち、作る側が読む指示。Issue の本文の代わりに、これを読む。"""
+    head = f"入口: {scope.get('mode')}\nデプロイ先: {scope.get('deploy')}"
+    return f"{head}\n指示の文（人が答えた時の Issue の本文。ここだけを読み、Issue は読み直さない）:\n\n{scope['request']}" if scope.get("request") else head
 
 
 def pr_text(p: Plan, by: str) -> str:
@@ -645,83 +847,103 @@ def _notes(comments: list[dict]) -> list[tuple[str, str, dict]]:
     return out
 
 
-def issue_gate(root: pathlib.Path, *, label: str, body: str, comments: list[dict], sender: str, sender_type: str, permission: str, at: str) -> dict:
-    """ラベルが付いたときに、始めてよいか（go）と、ループへ渡す範囲の記録（scope）・Issue に書く文・付け外しするラベルを返す。
-    始めるのは、今の一覧と同じ番号の一覧に、書く権限のある人が、その後で loop:ok を付けたときだけ。例外は、続きで前に答えた範囲と同じとき。"""
-    stop = {"go": False, "scope": "", "add": ["loop:blocked"], "remove": ["loop:ok"]}
+def _answer_time(events: list[dict], label: str, sender: str) -> str:
+    """その人が label を付けた、最後の時刻。その後で自分で外していれば空。ほかの人や機械が付けた時刻は使わない。"""
+    own = [e for e in events if e.get("label") == label and e.get("login") == sender and e.get("event") in ("labeled", "unlabeled")]
+    last = max(own, key=lambda e: str(e.get("at") or ""), default={})
+    return str(last.get("at") or "") if last.get("event") == "labeled" else ""
+
+
+def issue_gate(root: pathlib.Path, *, label: str, body: str, comments: list[dict], sender: str, sender_type: str, permission: str, events: list[dict]) -> dict:
+    """ラベルが付いたときに、始めてよいか（go）と、ループへ渡す答えた包み（scope）・Issue に書く文・付け外しするラベルを返す。
+    始めるのは、今の包みと同じ番号の一覧に、書く権限のある人が、その後で loop:ok を付けたときだけ。
+    例外は続きで、入口のほかが全部、前に答えて始めた物と同じとき。その時も、loop:run を付けた人の種類と権限を見る。"""
+    stop = {"go": False, "scope": "", "deploy": "", "add": ["loop:blocked"], "remove": ["loop:ok"]}
     try:
         design = Design(root)
         call, add, drop = from_issue(root, body, design)
         p = plan(root, call, add, drop, design)
     except ScopeError as e:
         return {**stop, "comment": f"### 実装を始める前に、範囲を決めてください\n\n{e}\n\n"
-                                   "Issue の「業務機能」か「feature」の欄を直し、ラベル `loop:run` を外して付け直すと、もう一度一覧を出します。"}
-    now = {"call": p.call.words(), "add": p.added, "drop": p.dropped, "fn": [r.id for r in p.make], "features": list(p.features), "seen": p.seen,
-           "body": hashlib.sha256(body.strip().encode()).hexdigest()[:12]}
-    notes = _notes(comments)
+                                   "Issue の欄を直し、ラベル `loop:run` を外して付け直すと、もう一度一覧を出します。"}
+    notes = [n for n in _notes(comments) if isinstance(n[2].get("parts"), dict)]
     asked = [(i, when, d) for i, (kind, when, d) in enumerate(notes) if kind == ASKED]
+    begun = [d for kind, _, d in notes if kind == STARTED and LOGIN.fullmatch(str(d.get("by") or ""))]
     last = asked[-1] if asked else None
-    same = bool(last) and last[2] == now
     used = bool(last) and any(kind == STARTED and d.get("seen") == p.seen for kind, _, d in notes[last[0]:])
     person = sender_type == "User" and bool(LOGIN.fullmatch(sender or "")) and permission in ("admin", "maintain", "write")
-    before = [d for kind, _, d in notes if kind == STARTED and d.get("seen") == p.seen and LOGIN.fullmatch(str(d.get("by") or ""))]
-    by = ""
+    not_person = f"`{label}` を付けたのが、このリポジトリに書く権限のある人だと確かめられなかったので、始めていません。"
+    by, why = "", ""
     if blocked(p):
-        why = blocked(p)
+        pass                                                              # 理由は一覧の中に出る
     elif label == "loop:run":
-        by, why = (str(before[-1]["by"]), "") if call.mode == "続き" and before else ("", "")
+        same = [d for d in begun if not _differs(p.parts, d["parts"], ("入口",))]
+        if call.mode == "続き" and same and person:
+            by = str(same[-1]["by"])
+        elif call.mode == "続き" and same:
+            why = not_person
+        elif call.mode == "続き" and begun:
+            why = f"前に答えた物から変わった所があるので、聞き直します: {'・'.join(_differs(p.parts, begun[-1]['parts'], ('入口',)))}"
     elif not last:
         why = "一覧を出す前に `loop:ok` が付いたので、始めていません。"
-    elif not same:
-        why = "一覧を出した後に、Issue の本文か設計が変わったので、出し直します。"
+    elif last[2].get("seen") != p.seen:
+        why = f"一覧を出した後に変わった所があるので、出し直します: {'・'.join(_differs(p.parts, last[2]['parts'])) or '番号'}"
     elif used:
-        return {"go": False, "scope": "", "add": [], "remove": [], "comment": "この一覧の範囲は、もう始めているので、二重には始めません。続きを頼むときは、入口を「続き」にして `loop:run` を付け直します。"}
+        return {**stop, "add": [], "remove": [], "comment": "この一覧の範囲は、もう始めているので、二重には始めません。続きを頼むときは、入口を「続き」にして `loop:run` を付け直します。"}
     elif not person:
-        why = "`loop:ok` を付けたのが、このリポジトリに書く権限のある人だと確かめられなかったので、始めていません。"
-    elif not last[1] or not at or at <= last[1]:
-        why = "`loop:ok` が一覧より先に付いていたので、始めていません。"
+        why = not_person
+    elif not last[1] or _answer_time(events, label, sender) <= last[1]:
+        why = "`loop:ok` が一覧より先に付いていたか、外されていたので、始めていません。"
     else:
-        by, why = sender, ""
+        by = sender
     if by:
-        scope = {**{k: v for k, v in now.items() if k != "body"}, "by": by}
-        return {"go": True, "scope": json.dumps(scope, ensure_ascii=False, separators=(",", ":")), "add": [], "remove": ["loop:blocked"],
-                "comment": f"{_note(STARTED, {'seen': p.seen, 'by': by})}\nこの範囲で始めます（答えた人: {by}・機能 {len(p.make)} 件・シナリオ {p.total} 本）。"}
+        return {"go": True, "scope": json.dumps({**pack(p), "by": by}, ensure_ascii=False, separators=(",", ":")), "deploy": p.deploy, "add": [], "remove": ["loop:blocked"],
+                "comment": f"{_note(STARTED, {'seen': p.seen, 'parts': p.parts, 'by': by})}\nこの範囲で始めます（答えた人: {by}・機能 {len(p.make)} 件・シナリオ {p.total} 本・デプロイ先 {p.deploy}）。"}
     return {**stop, "comment": "\n".join([
-        _note(ASKED, now), "### この機能を作ります。これでよいですか", *(["", why] if why else []), "", listing(p), "",
+        _note(ASKED, {"seen": p.seen, "parts": p.parts}), "### この機能を作ります。これでよいですか", *(["", why] if why else []), "", listing(p), "",
         "- **このまま始める**: ラベル `loop:ok` を付ける（このリポジトリに書ける人）",
         "- **足す・外す**: Issue の「足す機能」「外す機能」に番号を書き、ラベル `loop:run` を外して付け直す（一覧を出し直す）",
         "- **やめる**: Issue を閉じる", "",
-        "`loop:ok` が付くまで始めません。ラベルが無いときは、Issues の Labels の画面で `loop:ok` という名前のラベルを作ります。"])}
+        "`loop:ok` が付くまで始めません。答えは、今の Issue の本文の全部に付きます。本文・設計・デプロイ先を変えたら、もう一度聞きます。"
+        "ラベルが無いときは、Issues の Labels の画面で `loop:ok` という名前のラベルを作ります。"])}
 
 
 # ---------------------------------------------------------------- コマンドの口
+def _issue_body(root: pathlib.Path, number: int, run=None) -> str:
+    try:
+        return (gh_rest.api(root, run or gh_rest.sh, f"repos/{{repo}}/issues/{number}") or {}).get("body") or ""
+    except gh_rest.GhError as e:
+        raise ScopeError(f"Issue #{number} が読めない（{e}）。番号を外して、業務機能だけを引数に書いても始められる（Issue の指示の文は使わない）") from e
+
+
 def resolve(root: pathlib.Path, words: list[str], add: list[str], drop: list[str], run=None) -> tuple[Call, Plan]:
-    """引数から一覧まで。範囲を書かず Issue の番号だけなら Issue の本文、続きだけなら前の記録の範囲を使う。"""
+    """引数から一覧まで。範囲を書かず Issue の番号だけなら Issue の欄、続きだけなら前の記録の範囲を使う。Issue の番号があれば、本文を指示の文として答えに入れる。"""
     design = Design(root)
     call = parse(root, words, design)
-    target = call
-    if not call.words() and call.issue:
-        try:
-            body = (gh_rest.api(root, run or gh_rest.sh, f"repos/{{repo}}/issues/{call.issue}") or {}).get("body") or ""
-        except gh_rest.GhError as e:
-            raise ScopeError(f"Issue #{call.issue} が読めない（{e}）。業務機能を引数に書いても始められる") from e
-        target, more, less = from_issue(root, body, design)
-        add, drop = [*more, *add], [*less, *drop]
-        call.mode = call.mode or target.mode
-    elif not call.words() and call.mode == "続き":
+    if not call.words() and not call.issue and call.mode == "続き":
         last = next((d["scope"] for _, d in _records(root)), None)
         if last:
-            target = parse(root, [str(x) for x in last.get("call") or []], design)
+            _targets(design, [str(x) for x in last.get("call") or []], call)
             add, drop = [*map(str, last.get("add") or []), *add], [*map(str, last.get("drop") or []), *drop]
-    return call, plan(root, target, add, drop, design)
+            call.issue = last.get("issue") if isinstance(last.get("issue"), int) else None
+            call.deploy = call.deploy or (last.get("deploy") if last.get("deploy") in DEPLOYS else None)
+    if call.issue:
+        body = _issue_body(root, call.issue, run)
+        if call.words():
+            call.deploy, call.request = call.deploy or _one(tidy(body), "デプロイ先", DEPLOYS), tidy(body)
+        else:
+            had, more, less = from_issue(root, body, design)
+            add, drop = [*more, *add], [*less, *drop]
+            call = dataclasses.replace(had, issue=call.issue, mode=call.mode or had.mode, deploy=call.deploy or had.deploy, limit=call.limit)
+    return call, plan(root, call, add, drop, design)
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
     ap.add_argument("--root", type=pathlib.Path, default=ROOT)
     sub = ap.add_subparsers(dest="cmd", required=True)
     for name in ("show", "record"):
-        s = sub.add_parser(name, usage=f"build_scope.py {name} {hint()} [--add 機能] [--drop 機能]")
+        s = sub.add_parser(name, allow_abbrev=False, usage=f"build_scope.py {name} {hint()} [--add 機能] [--drop 機能]")
         s.add_argument("--add", action="append", default=[], help="足す機能・業務機能（何回でも）")
         s.add_argument("--drop", action="append", default=[], help="外す機能・業務機能（何回でも）")
         if name == "show":
@@ -739,22 +961,24 @@ def main(argv: list[str] | None = None) -> int:
     s = sub.add_parser("outside")
     s.add_argument("--base", default="origin/main")
     s = sub.add_parser("issue", help="Actions の build-loop が使う")
-    for flag in ("--label", "--sender", "--sender-type", "--permission", "--at"):
+    for flag in ("--label", "--sender", "--sender-type", "--permission"):
         s.add_argument(flag, required=True)
-    for flag in ("--body-file", "--comments-file", "--out"):
+    for flag in ("--body-file", "--comments-file", "--events-file", "--out"):
         s.add_argument(flag, type=pathlib.Path, required=True)
     a, rest = ap.parse_known_args(argv)
     root = a.root.resolve()
     try:
         if a.cmd == "record":
             if a.approved:
+                if a.approved.as_posix() != APPROVED or os.environ.get("GITHUB_ACTIONS") != "true" or lead_authority.unattended(root):
+                    raise ScopeError(f"--approved は、Actions の build-loop が {APPROVED} に置いた記録だけを受ける")
                 p, a.by = approved(root, root / a.approved)
                 a.seen = p.seen
             else:
                 call, p = resolve(root, rest, a.add, a.drop)
                 if before := answered(root, call, p):                     # 続きで範囲が同じなら、前に答えた人を写す
                     a.by, a.seen = str(before["answered_by"]), p.seen
-                elif unattended():
+                elif lead_authority.nobody(root):
                     raise ScopeError("人がいない実行では、答えを引数で受け取らない。一覧を Issue か受け箱に出して止める")
             record(root, root / a.run, p, a.by, a.seen)
             print(pr_text(p, a.by))
@@ -765,15 +989,15 @@ def main(argv: list[str] | None = None) -> int:
             if a.json:
                 print(json.dumps({**dataclasses.asdict(p), "ask_person": answer is None}, ensure_ascii=False, indent=1))
             else:
-                print(to_text(p, answer))
-            if answer is None and unattended():
+                print(to_text(p, answer, moved(root, call, p)))
+            if answer is None and lead_authority.nobody(root):
                 print("人がいない実行なので、ここで止まる。自分で答えない。", file=sys.stderr if a.json else sys.stdout)
                 return 3
             return 0
         if rest:
             raise ScopeError(f"知らない引数 {clean(' '.join(rest))}")
         if a.cmd == "todo":
-            print(todo_text(todo(root, root / a.run)))
+            print(todo_text(todo(root, root / a.run)) + "\n\n" + order_text(_scope(root / a.run)))
             return 0
         if a.cmd == "done":
             finish(root, root / a.run, a.feature)
@@ -782,14 +1006,16 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "outside":
             print(outside_text(outside(root, a.base)) or "範囲の記録が無い変更なので、範囲の外は見ていない")
             return 0
-        comments = [json.loads(x) for x in a.comments_file.read_text(encoding="utf-8").splitlines() if x.strip()]
+        comments, events = ([json.loads(x) for x in f.read_text(encoding="utf-8").split("\n") if x.strip()] for f in (a.comments_file, a.events_file))
         got = issue_gate(root, label=a.label, body=a.body_file.read_text(encoding="utf-8"), comments=comments, sender=a.sender, sender_type=a.sender_type,
-                         permission=a.permission, at=a.at)
+                         permission=a.permission, events=events)
         a.out.mkdir(parents=True, exist_ok=True)
         (a.out / "comment.md").write_text(got["comment"] + "\n", encoding="utf-8")
         for k in ("add", "remove"):
             (a.out / f"{k}.txt").write_text(",".join(got[k]), encoding="utf-8")
-        print(f"go={'true' if got['go'] else 'false'}\nscope={got['scope']}")
+        if got["go"]:
+            (a.out / pathlib.PurePosixPath(APPROVED).name).write_text(got["scope"] + "\n", encoding="utf-8")
+        print(f"go={'true' if got['go'] else 'false'}\ndeploy={got['deploy']}")
         return 0
     except ScopeError as e:
         print(f"build_scope: {e}", file=sys.stderr)

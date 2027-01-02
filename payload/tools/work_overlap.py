@@ -63,6 +63,7 @@ class Result:
     light: list[Hit] = dataclasses.field(default_factory=list)
     made: int = 0
     partial: list[str] = dataclasses.field(default_factory=list)     # 全部は見られなかった物
+    branches: bool = True                                            # PR の無い枝まで見られたか
     outside: str = ""
 
 
@@ -123,17 +124,21 @@ def _others(root: pathlib.Path, run, res: Result, skip) -> list[tuple[dict, dict
     return [(p, fs) for p, (fs, _) in zip(prs, files)]
 
 
-def _branches(root: pathlib.Path, run, base: str, prs: list[dict], days: int) -> list[tuple[str, set[str]]]:
-    """PR の無い枝のうち、days 日以内に動いた物と、そのファイル。手元に取り寄せてある遠隔の枝から読む。"""
+def _branches(root: pathlib.Path, run, res: Result, base: str, prs: list[dict], days: int) -> list[tuple[str, set[str]]]:
+    """PR の無い枝のうち、days 日以内に動いた物と、そのファイル。手元に取り寄せてある遠隔の枝から読む。読めなければ res.branches を偽にする。"""
     remote = base.split("/")[0] if "/" in base else "origin"
     known = {p["headRefName"] for p in prs} | set(_lines(run, root, "branch", "--show-current") or []) | {base.removeprefix(remote + "/"), "HEAD"}
     known |= {os.environ.get("GITHUB_HEAD_REF", "")}
     out, since = [], time.time() - days * 86400
-    for line in _lines(run, root, "for-each-ref", f"--no-merged={base}", "--format=%(committerdate:unix) %(refname)", f"refs/remotes/{remote}") or []:
+    refs = _lines(run, root, "for-each-ref", f"--no-merged={base}", "--format=%(committerdate:unix) %(refname)", f"refs/remotes/{remote}")
+    res.branches = res.branches and refs is not None
+    for line in refs or []:
         when, ref = line.split(" ", 1)
         name = ref.removeprefix(f"refs/remotes/{remote}/")
         if name not in known and int(when) >= since:
-            out.append((name, set(_lines(run, root, "diff", "--name-only", "--no-renames", f"{base}...{ref}") or [])))
+            files = _lines(run, root, "diff", "--name-only", "--no-renames", f"{base}...{ref}")
+            res.branches = res.branches and files is not None
+            out.append((name, set(files or [])))
     return out
 
 
@@ -172,14 +177,14 @@ def start(root: pathlib.Path, p: BS.Plan, run=None, limit: float = LIMIT, days: 
             mine = pick(lambda f, k: k == "own" and definition.hit(p.paths, f))
             common = pick(lambda f, k: k == "shared")
             said = re.search(r"<!-- build-scope: ([^\n>]*?) -->", pr["body"])
-            units = [u for u in p.units if said and u in said.group(1).split("・")]        # 自分の範囲の名前だけを出す
+            units = [u for u, i in zip(p.units, p.unit_ids) if said and i in said.group(1).split()]      # 番号で比べ、自分の側の名前だけを出す
             if units:
                 res.heavy.append(_hit(pr, mine, f"業務機能「{'・'.join(units)}」が同じ", SAME_UNIT))
             elif mine:
                 res.heavy.append(_hit(pr, mine, "範囲の中のファイルを触っている", SAME_FILE))
             elif common:
                 res.light.append(_hit(pr, common, "共通の所", COMMON))
-        for name, files in _branches(root, clock, base, [pr for pr, _ in others], days):
+        for name, files in _branches(root, clock, res, base, [pr for pr, _ in others], days):
             mine = sorted(f for f in files if places.kind(f) == "own" and definition.hit(p.paths, f))
             if mine:
                 res.light.append(Hit(clean(name), "", None, False, mine, "PR の無い枝", SAME_FILE))
@@ -277,7 +282,7 @@ def _compare(root: pathlib.Path, base: str, skip, run, limit: float, days: int) 
             else:
                 unsure = f"#{n}" in res.partial
                 res.light.append(_hit(pr, {names[n][f] for f in real[n]}, "同じファイル。ぶつかるかは見ていない" if unsure else "同じファイルの別の行。今は合わさる", SAME_FILE))
-        for name, files in _branches(root, clock, base, [pr for pr, _ in others], days):
+        for name, files in _branches(root, clock, res, base, [pr for pr, _ in others], days):
             hit = sorted(f for f in files & mine if places.kind(f) in ("own", "shared"))
             if hit:
                 res.light.append(Hit(clean(name), "", None, False, hit, "PR の無い枝", SAME_FILE))
@@ -310,7 +315,8 @@ def _place(h: Hit) -> str:
 
 def _unseen(res: Result) -> str:
     names = list(dict.fromkeys(res.partial))
-    return f"全部は見ていません（{'・'.join(names[:5])}{' ほか' if len(names) > 5 else ''} のファイルを読み切れなかった）。" if names else ""
+    out = f"全部は見ていません（{'・'.join(names[:5])}{' ほか' if len(names) > 5 else ''} のファイルを読み切れなかった）。" if names else ""
+    return out + ("" if res.branches else "PR の無い枝は、見ていません（枝の一覧か差分を読めなかった）。")
 
 
 def _tops(res: Result) -> list[Hit]:
@@ -333,7 +339,7 @@ def to_text(res: Result) -> str:
                f"直し方: {_fix(res.reason)}"]
         return "\n".join([*out, *([res.outside] if res.outside else [])])
     if not res.heavy and not res.light:
-        head = f"重なり: {_unseen(res)}見た分には無し" if res.partial else f"重なり: 無し（開いている PR {res.prs} 件を確かめた）"
+        head = f"重なり: {_unseen(res)}見た分には無し" if _unseen(res) else f"重なり: 無し（開いている PR {res.prs} 件を確かめた）"
         return "\n".join([head, *([res.outside] if res.outside else [])])
     out = [f"重なり: {_count(res)}。" + ("止めませんが、先に読んでください。" if res.heavy else "このまま進めます。") + _unseen(res)]
     for h in _tops(res):

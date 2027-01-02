@@ -295,6 +295,7 @@ def locked(root: pathlib.Path, wait: float = 20):
     OS の鍵（flock）なので、途中で落ちても外れる。鍵のファイルは残るが、次の処理を止めない。"""
     lock, end = root / STATE / "lock", time.monotonic() + wait
     lock.parent.mkdir(parents=True, exist_ok=True)
+    (lock.parent / ".gitignore").write_text("*\n", encoding="utf-8")      # 案件の .gitignore に頼らず、この場所ごと Git に入れない
     fd = None
     while fd is None:
         try:

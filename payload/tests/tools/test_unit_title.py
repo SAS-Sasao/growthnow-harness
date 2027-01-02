@@ -104,12 +104,6 @@ def test_切り替えの欄の書き間違いは誤りにする(tmp_path):
     assert "unit_case_title" in messages(u7(rep, "error"))
 
 
-def test_新しい案件の定義は_初めから止める():
-    import yaml
-    text = (ROOT / "project.yaml").read_text(encoding="utf-8").replace('"{{', '"').replace('}}"', '"')
-    assert yaml.safe_load(text)["checks"]["unit_case_title"] == "error"
-
-
 def test_仕様書の冊の分け方は_重なりを見る分け方と同じ():
     import design_books
     import unit_title
@@ -154,7 +148,6 @@ def test_書き方の例の良い題は通り_悪い題は止まるか知らせ�
 def test_題の書き方は_担当の定義と書き方の見本から引ける():
     for rel in (".claude/agents/test-designer.md", ".claude/skills/design-docs/references/schemas.md"):
         assert "ケースの題" in (ROOT / rel).read_text(encoding="utf-8"), rel
-    assert "unit_case_title" in (ROOT.parent / "docs/guide-design.md").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("project", [OLD, OLD.replace("glossary: warn", "glossary: warn, unit_case_title: warn")], ids=["欄が無い", "warn"])

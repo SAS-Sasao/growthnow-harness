@@ -3,6 +3,7 @@
 前の半分は、起こす所がほかに無い事（ファイルを読んで見る）。次は、どこから呼んでも launch で止まる事（本当に打つ）。
 後の半分は、hook の早めの止め（コマンドの文を見て、打つ前に分かる知らせを出す。見逃しても launch で止まる）。"""
 import ast
+import json
 import os
 import pathlib
 import shutil
@@ -165,8 +166,12 @@ def test_照らす物が無ければ起こさない(full, tmp_path):
     other = tmp_path / "other"
     shutil.copytree(full, other, symlinks=True, ignore=shutil.ignore_patterns("ran"))
     mode = {"GROWTHNOW_LOOP": "1"}
+    put(other, {"script/gn/api/more": "x"})                                  # 違う入口を持つほかの場所。そこの記録では承認済みに見える
+    git(other, "add", "-A")
+    git(other, "commit", "-q", "-m", "x")
+    git(other, "update-ref", "refs/remotes/origin/main", "HEAD")
     assert not real(full, f"{PY} {TOOL} --root '{other}' prepare", **mode)[0] and not (other / "ran").exists()
-    assert not real(full, f"{PY} tools/stacks/launch.py hold 1 '{other}/script/gn/api/setup'", **mode)[0] and not (other / "ran").exists()
+    assert not real(full, f"cd '{other}' && {PY} '{full}/tools/stacks/launch.py' hold 1 \"$PWD/script/gn/api/setup\"", **mode)[0] and not (other / "ran").exists()
     put(full, {"docs/run": SETUP})
     (full / "docs/run").chmod(0o755)
     for path in ("docs/run", "script/gn/../../docs/run"):
@@ -178,6 +183,103 @@ def test_照らす物が無ければ起こさない(full, tmp_path):
     assert real(other, CALLS["道具"], **mode)[0]
     (other / ".claude/hooks/_definition.py").unlink()
     assert not real(other, CALLS["道具"], **mode)[0] and real(other, CALLS["道具"])[0]
+
+
+# ---------------------------------------------------------------- 写しの中の入口（確定した時の赤を、後から見直す形）
+VERSIONS = {"今の版": ("B", "B"), "前に承認された版": ("A", "A"), "承認の前": ("C", "C"), "2 つの版の混ぜ合わせ": ("A", "B"), "PR の途中だけにあった版": ("X", "X"), "足りない版": ("B", None)}
+TRY = """import json, pathlib, sys
+sys.path.insert(0, "tools")
+from stacks import launch
+out = {}
+for at in sys.argv[1:]:
+    for past in (False, True):
+        part = {"id": "api", "entry": {"test": "script/gn/api/test"}}
+        got = launch.run(pathlib.Path(at), part, "test", seconds=20, past=past)
+        out[f"{at} {past}"] = [got.ok, got.why]
+print(json.dumps(out))
+"""
+
+
+def entries(build: str, test: str | None) -> dict:
+    return {"script/gn/api/build": f"#!/bin/sh\n# {build}\n", **({"script/gn/api/test": f"#!/bin/sh\necho {test} >> ran\n"} if test else {})}
+
+
+@pytest.fixture(scope="module")
+def history(full, tmp_path_factory):
+    """(案件, 版の名前 → 写し)。main には A、B の順に入った。B の枝の途中に X があり、C はまだ main に無い。写しの側の記録は、どれも自分の版を承認済みと言う。"""
+    root, copies = tmp_path_factory.mktemp("past") / "case", {}
+    shutil.copytree(full, root, symlinks=True, ignore=shutil.ignore_patterns("ran"))
+
+    def commit(v: str) -> None:
+        put(root, entries(v, v))
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", v)
+
+    commit("A")
+    git(root, "checkout", "-q", "-b", "b")
+    commit("X")
+    commit("B")
+    git(root, "checkout", "-q", "main")
+    git(root, "merge", "-q", "--no-ff", "-m", "B を入れる", "b")
+    git(root, "update-ref", "refs/remotes/origin/main", "HEAD")
+    for name, (build, test) in VERSIONS.items():
+        at = copies[name] = tmp_path_factory.mktemp("copy") / "w"
+        shutil.copytree(root, at, symlinks=True)
+        (at / "script/gn/api/test").unlink()
+        put(at, entries(build, test))
+        git(at, "add", "-A")
+        git(at, "commit", "-q", "--allow-empty", "-m", "x")
+        git(at, "update-ref", "refs/remotes/origin/main", "HEAD")
+    return root, copies
+
+
+@pytest.mark.parametrize("local", ["そのまま", "動かした", "無い"])
+def test_写しの入口は_案件の記録と比べる(history, local):
+    root, copies = history
+    was = git(root, "rev-parse", "main")
+    git(root, "checkout", "-q", "--detach")
+    try:
+        if local == "動かした":                                        # 手元の main を、承認の前の版へ動かす
+            git(root, "fetch", "-q", str(copies["承認の前"]), "main")
+            git(root, "update-ref", "refs/heads/main", "FETCH_HEAD")
+        if local == "無い":
+            git(root, "update-ref", "-d", "refs/heads/main")
+        env = {k: v for k, v in os.environ.items() if k not in H.MODES} | {"GROWTHNOW_LOOP": "1"}
+        p = subprocess.run([sys.executable, "-c", TRY, *map(str, copies.values())], cwd=root, capture_output=True, text=True, env=env, timeout=120)
+        assert p.returncode == 0, p.stderr
+        got = json.loads(p.stdout)
+    finally:
+        git(root, "update-ref", "refs/heads/main", was)
+        git(root, "checkout", "-q", "main")
+    ok = {(name, past) for name, at in copies.items() for past in (False, True) if got[f"{at} {past}"][0]}
+    assert ok == {("今の版", False), ("今の版", True), ("前に承認された版", True)}, got
+    assert all("承認" in why for done, why in got.values() if not done)
+    for name, at in copies.items():
+        assert len((at / "ran").read_text().split() if (at / "ran").exists() else []) == len([n for n, _ in ok if n == name])
+        (at / "ran").unlink(missing_ok=True)
+
+
+def test_写しの道具をそろえる時も_過去の版は指定した時だけ(history):
+    root, copies = history
+    old, mode = copies["前に承認された版"], {"GROWTHNOW_LOOP": "1"}
+    run = f"{PY} {TOOL} prepare --root '{old}'"
+    (old / "ran").unlink(missing_ok=True)
+    assert real(root, run, **mode)[1].startswith("2 ") and not (old / "ran").exists()
+    said = real(root, run + " --past", **mode)[1]
+    assert said.startswith("0 ") and (old / "ran").exists(), said
+    (old / "ran").unlink()
+    assert real(root, f"{PY} {TOOL} prepare --past --root '{copies['承認の前']}'", **mode)[1].startswith("2 ")
+
+
+def test_見張りを付けて起こす時も_過去の版を通す(history):
+    root, copies = history
+    code = ("import pathlib, sys, time\nsys.path.insert(0, 'tools')\nfrom stacks import launch\n"
+            "p = launch.start(pathlib.Path(sys.argv[1]), {'id': 'api'}, 'script/gn/api/test', hold=True, past=True)\nsys.exit(p.wait(20))")
+    at = copies["前に承認された版"]
+    (at / "ran").unlink(missing_ok=True)
+    said = real(root, f"{PY} -c \"{code}\" '{at}'", GROWTHNOW_LOOP="1")[1]
+    assert said.startswith("0 ") and (at / "ran").exists(), said
+    (at / "ran").unlink()
 
 
 # ---------------------------------------------------------------- hook の早めの止め
@@ -214,6 +316,14 @@ def test_承認の前の入口は_道具を通しても走らせない(case, mod
         assert {c: ask(c) for c in READS} == {c: None for c in READS}
     finally:
         entry.write_bytes(was)
+
+
+@pytest.mark.parametrize("cmd", [f"{RUN} prepare --past", f"{RUN} --past reset", f"{RUN} prepare --root . --pas", f"bash -c '{RUN} prepare --past'"])
+def test_過去の版の指定は_直に打たせない(case, cmd):
+    """赤の見直しの道具が、中で付ける指定である。"""
+    for mode in ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD"):
+        assert "--past" in (H.bash(case, "implementer", cmd, mode) or ""), cmd
+    assert H.bash(case, "implementer", cmd) is None
 
 
 def test_人がいる時は止めない(case):

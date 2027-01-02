@@ -49,13 +49,15 @@ def test_共有のデータと補助のファイルは_今までどおり載せ�
     assert len(files(case, "order")) == 6
 
 
-@pytest.mark.parametrize("path", ["tests/unit/test_x.py", "tests/unit/api_common/test_x.py", "tests/steps/test_x.py", "tests/e2e/shared/test_x.py",
+@pytest.mark.parametrize("path", ["tests/unit/test_x.py", "tests/unit/api_common/test_x.py", "tests/steps/test_x.py",
                                   "src/web/parts/Box.test.tsx", "tests/unit/order/screen_operation/test_x.py"])
 def test_どの機能の物か読めない試験があれば_何も書かずに止めて聞く(case, path):
     put(case, "tests/unit/order/test_a.py", PASSING)
     put(case, path, "def test_x():\n    assert 1 == 1\n")
     p = tool(case, "lock", "--feature", "order")
-    assert p.returncode == 1 and path in p.stderr and "--with" in p.stderr
+    assert p.returncode == 1 and path in p.stderr
+    for told in (f"lock --feature order --with {path}", f"lock --feature <その機能> --with {path}", f"lock --feature shared --with {path}"):       # 3 つの答えのどれにも、次に打つ命令がある
+        assert told in p.stderr, told
     assert not (case / LOCKS / "order.json").exists()
     p = tool(case, "lock", "--feature", "order", "--with", path)
     assert p.returncode == 0, p.stderr
@@ -129,3 +131,55 @@ def test_前に載ったほかの機能の試験は_改訂で確定し直して�
     assert tool(case, "unlock", "--feature", "screen_operation").returncode == 0
     assert tool(case, "lock", "--feature", "screen_operation").returncode == 0
     assert files(case, "screen_operation") == ["tests/unit/order/test_a.py", "tests/unit/screen_operation/test_b.py"]
+
+
+LOOSE = ["tests/env/test_report.py", "tests/env/a5/test_reader.py", "tests/web/test_targets.py", "tests/docs/test_names.py", "tests/e2e/shared/test_parts.py",
+         "tests/external/common/test_x.py"]
+
+
+def test_契約の試験でない物は_どの機能の物か決まらなくても止めずに載せ_名前を知らせる(case):
+    """起動の台本や共通の画面の試験は、どの機能の物でもない。既にある案件の次の確定を止めない。"""
+    put(case, "tests/unit/order/test_a.py", PASSING)
+    put(case, "tests/e2e/screen_operation/test_e.py", PASSING)              # ほかの機能と分かる物は、契約の試験でなくても載せない
+    for f in LOOSE:
+        put(case, f, PASSING)
+    p = tool(case, "lock", "--feature", "order")
+    assert p.returncode == 0, p.stderr
+    assert files(case, "order") == sorted(["tests/unit/order/test_a.py", *LOOSE])
+    assert all(f in p.stdout for f in LOOSE) and "lock --feature <その機能> --with" in p.stdout
+
+
+def test_機能の名前でない一覧には_どの機能の物とも決まらない契約の試験を載せる(case):
+    """機能をまたぐ試験の一覧（画面の共通部品・サーバーの共通の動き）。"""
+    for f in ("tests/unit/api_common/test_x.py", "src/web/shared/Button.test.tsx", "tests/unit/order/test_a.py"):
+        put(case, f, PASSING)
+    p = tool(case, "lock", "--feature", "shared-parts")
+    assert p.returncode == 0, p.stderr
+    assert files(case, "shared-parts") == ["src/web/shared/Button.test.tsx", "tests/unit/api_common/test_x.py"]
+    assert "tests/unit/api_common/test_x.py" in p.stdout and "--feature order" in p.stdout
+
+
+@pytest.mark.parametrize("path", ["tests/e2e/test_flow.py", "tests/steps/test_flow.py"])
+@pytest.mark.parametrize("body", ["@scenario('sales/screen_operation.feature', 'screen_operationの筋')\ndef test_x():\n    pass\n", "scenarios('sales/screen_operation.feature')\n"])
+def test_シナリオに結び付いた試験は_その機能の物と読む(case, path, body):
+    """段の試験は、機能のフォルダを作らず tests/e2e/ の直下に置いてよい（手引きの置き方）。"""
+    put(case, "tests/unit/order/test_a.py", PASSING)
+    put(case, path, "from pytest_bdd import scenario, scenarios\n" + body)
+    p = tool(case, "lock", "--feature", "order")
+    assert p.returncode == 0 and files(case, "order") == ["tests/unit/order/test_a.py"] and "lock --feature screen_operation" in p.stdout
+    put(case, "tests/unit/screen_operation/test_b.py", PASSING)
+    assert tool(case, "lock", "--feature", "screen_operation").returncode == 0
+    assert path in files(case, "screen_operation")
+
+
+def test_手引きの共通部品の打ち方は_置き場のフォルダの名前と合う():
+    import pathlib
+    text = (pathlib.Path(__file__).resolve().parents[2] / ".claude/skills/build-loop/SKILL.md").read_text(encoding="utf-8")
+    assert "lock --feature shared`" in text and "shared-parts" not in text
+
+
+def test_空白の入る名前の機能は_次に打つ命令を引用符で包む(case):
+    feature(case, "与信 限度")
+    put(case, "tests/unit/order/test_a.py", PASSING)
+    put(case, "tests/unit/与信 限度/test_b.py", PASSING)
+    assert "lock --feature '与信 限度'" in tool(case, "lock", "--feature", "order").stdout

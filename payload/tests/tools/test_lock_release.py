@@ -437,6 +437,173 @@ def test_日本語の名前の機能と試験も外せる(case):
     assert pr_check(case).returncode == 0 and order(case) == []
 
 
+# ── 表示のとおりに進めて終わる ──
+
+def revise(root, tag="spec/v2", files=None):
+    """人が main の上で仕様を改訂して凍結し、作業の枝に取り込んだ形。"""
+    here = git_in(root, "branch", "--show-current").strip()
+    git_in(root, "switch", "-q", "-C", "revision", "origin/main")
+    for rel, text in (files or {"specs/unit/a.yaml": f"items: [{tag!r}]\n"}).items():
+        put(root, rel, text) if text is not None else (root / rel).unlink()
+    commit(root, "docs: 改訂", "")
+    git_in(root, "tag", tag)
+    to_main(root)
+    git_in(root, "switch", "-q", here)
+    git_in(root, "merge", "-q", "--no-edit", "origin/main")
+
+
+def asked(p):
+    """申し出の出力から、記録に貼る行を取り出して、人が名前と日付を書いた形にする。"""
+    assert p.returncode == 0, p.stderr
+    rows = yaml.safe_load(p.stdout.split("```yaml\n")[1].split("```")[0])["unlocks"]
+    return [{**r, "approved_by": "佐藤 花子", "approved_on": TODAY} for r in rows]
+
+
+@pytest.mark.parametrize("relock", [False, True], ids=["外しただけ", "直して確定した後"])
+@pytest.mark.parametrize("where", ["main の一覧", "この枝の一覧"])
+def test_外した後に_表示のとおり申し出て承認が入れば_検査が通る(case, where, relock):
+    """外した物の指紋（検査が照らす物）を申し出に出す。今の一覧の指紋を出すと、人の承認が無駄になる。"""
+    name, path = ("order", A) if where.startswith("main") else ("sales", "tests/unit/sales/test_s.py")
+    if name == "sales":
+        put(case, path, FAIL)
+        assert tool(case, "lock", "--feature", name).returncode == 0
+        commit(case, "test: 赤 UT-002")
+    drop(case, path, name=name)
+    commit(case, "test: 整理")
+    if relock:
+        put(case, path, PASSING + "# 直した\n")
+        assert tool(case, "lock", "--feature", name).returncode == 0
+        commit(case, "test: 赤 UT-002")
+    assert "lock_release.py ask --feature " + name in order(case)[0]["msg"]
+    approve(case, *asked(release(case, "ask", "--feature", name, "--file", path, "--reason", "締めの時刻が違う")))
+    assert order(case) == [] and pr_check(case).returncode == 0
+
+
+def test_一覧を消した後でも_表示のとおり申し出られる(case):
+    (case / LOCKS / "order.json").unlink()
+    commit(case, "test: 整理")
+    approve(case, *asked(release(case, "ask", "--feature", "order", "--file", A, "--file", B, "--reason", "早く確定しすぎた")))
+    assert order(case) == [] and pr_check(case).returncode == 0
+
+
+def test_まだ記録していない外し方でも_外した物の指紋で申し出る(case):
+    held = read(case, "order")["files"][A]
+    drop(case, A)
+    assert asked(release(case, "ask", "--feature", "order", "--file", A, "--reason", "締めの時刻が違う"))[0]["files"] == {A: held}
+
+
+def test_外していない試験の申し出は_今の一覧の指紋を出す(case):
+    assert asked(release(case, "ask", "--feature", "order", "--file", A, "--reason", "締めの時刻が違う"))[0]["files"] == {A: read(case, "order")["files"][A]}
+
+
+def feature_file(name):
+    return f"specs/features/sales/{name}.feature", f"# language: ja\n機能: {name}\n  シナリオ: 筋\n    もし 動かす\n"
+
+
+@pytest.fixture
+def featured(case):
+    """order の .feature が凍結した版（spec/v2）にある案件。"""
+    revise(case, files=dict([feature_file("order"), feature_file("stock")]))
+    assert tool(case, "unlock", "--feature", "order").returncode == 0
+    put(case, "tests/data/common.json", "{}")
+    assert tool(case, "lock", "--feature", "order").returncode == 0
+    commit(case, "test: 確定 order")
+    to_main(case)
+    return case
+
+
+def test_改訂で機能をやめたら_一覧も消せる(featured):
+    """機能をやめることは、人が凍結した版に入っている。試験と一覧を消しても承認を求めない。"""
+    revise(featured, "spec/v3", {feature_file("order")[0]: None})
+    assert tool(featured, "unlock", "--feature", "order").returncode == 0
+    commit(featured, "test: 解く order")
+    for f in (A, B, "tests/data/common.json", f"{LOCKS}/order.json"):
+        (featured / f).unlink()
+    commit(featured, "test: order をやめる")
+    assert order(featured) == [] and pr_check(featured).returncode == 0
+
+
+def test_改訂で機能の名前を変えたら_新しい名前で確定し直せる(featured):
+    """ほかの試験も読むファイルは、新しい一覧に移れば外したことにならない。"""
+    revise(featured, "spec/v3", dict([(feature_file("order")[0], None), feature_file("juchu")]))
+    (featured / LOCKS / "order.json").unlink()
+    (featured / "tests/unit/juchu").mkdir()
+    for f in (A, B):
+        (featured / f).rename(featured / f.replace("/order/", "/juchu/"))
+    assert tool(featured, "lock", "--feature", "juchu").returncode == 0
+    commit(featured, "test: 確定 juchu")
+    assert order(featured) == [] and pr_check(featured).returncode == 0
+
+
+@pytest.mark.parametrize("act", ["共有のファイルを残す", "作業の枝だけで .feature を消す", "ほかの機能をやめた"])
+def test_機能をやめた形を借りて_残っている物の確定は外せない(featured, act):
+    if act == "共有のファイルを残す":
+        revise(featured, "spec/v3", {feature_file("order")[0]: None})
+        left = "tests/data/common.json"
+    else:
+        left = A
+        if act == "ほかの機能をやめた":
+            revise(featured, "spec/v3", {feature_file("stock")[0]: None})
+        else:
+            (featured / feature_file("order")[0]).unlink()
+    for f in (A, B, f"{LOCKS}/order.json"):
+        (featured / f).unlink()
+    commit(featured, "test: order をやめる")
+    assert left in order(featured)[0]["msg"] and left in pr_check(featured).stdout
+
+
+def test_改訂で指紋が変わった試験は_名前と数を知らせる(case):
+    """関わらない改訂でも一覧は解ける。止めないが、人が差分を見られるようにする。"""
+    revise(case, files={"specs/unit/other.yaml": "items: [1]\n"})
+    p = tool(case, "unlock", "--feature", "order")
+    assert p.returncode == 0 and "2 件" in p.stdout and A in p.stdout
+    put(case, A, PASSING + "# 弱めた\n")
+    assert tool(case, "lock", "--feature", "order").returncode == 0
+    commit(case, "test: 赤 UT-001")
+    p = pr_check(case)
+    assert p.returncode == 0 and "知らせ" in p.stdout and "1 件" in p.stdout and A in p.stdout and B not in p.stdout and "spec/v2" in p.stdout
+
+
+# ── マージ・取り込み ──
+
+def test_mainで前に消えた一覧を取り込むマージは止めない(case):
+    """前の版の決まりで、人が差分を見て main の一覧を消した形。古い枝が取り込んでも、その枝が外したのではない。"""
+    commit(case, "docs: 枝の仕事", "")
+    git_in(case, "switch", "-q", "-C", "m", "origin/main")
+    git_in(case, "rm", "-q", f"{LOCKS}/order.json", A, B)
+    commit(case, "test: 人が消した", "")
+    to_main(case)
+    git_in(case, "switch", "-q", "fix/order")
+    git_in(case, "merge", "-q", "--no-edit", "origin/main")
+    assert order(case) == [] and pr_check(case).returncode == 0
+
+
+def test_親を入れ替えたマージで_この枝の確定を落としても止まる(case):
+    new = "tests/unit/sales/test_c.py"
+    put(case, new, FAIL)
+    assert tool(case, "lock", "--feature", "sales").returncode == 0
+    commit(case, "test: 赤 UT-002")
+    git_in(case, "switch", "-q", "-c", "other", "origin/main")
+    put(case, "README.md", "x")
+    commit(case, "docs: x", "")
+    git_in(case, "merge", "-q", "-s", "ours", "--no-edit", "fix/order")
+    assert new in order(case)[0]["msg"]
+
+
+def test_mainを取り込む前の枝では_先に取り込むように言う(case):
+    git_in(case, "switch", "-q", "-C", "m", "origin/main")
+    put(case, "tests/unit/sales/test_s.py", PASSING)
+    assert tool(case, "lock", "--feature", "sales").returncode == 0
+    commit(case, "test: 確定 sales")
+    to_main(case)
+    git_in(case, "switch", "-q", "fix/order")
+    put(case, "README.md", "x")
+    commit(case, "docs: x", "")
+    assert "先に origin/main を取り込む" in pr_check(case).stdout
+    git_in(case, "merge", "-q", "--no-edit", "origin/main")
+    assert pr_check(case).returncode == 0
+
+
 # ── 書く所の守り ──
 
 LEAD, LOOP = {"GROWTHNOW_LEAD": "1"}, {"GROWTHNOW_LOOP": "1"}
@@ -452,6 +619,49 @@ def test_人がいない間と担当は_承認の記録を書けない(tmp_path,
     assert write(tmp_path, agent, UNLOCKS, env) == "deny"
     for cmd in (f"echo x >> {UNLOCKS}", f"cp a.yaml {UNLOCKS}", f"sed -i s/a/b/ {UNLOCKS}"):
         assert bash(tmp_path, agent, cmd, env) == "deny", cmd
+
+
+RECORD = UNLOCKS.rpartition("/")[2]
+SEND = [f"gh api -X PUT repos/o/r/contents/{UNLOCKS} -f message=x -f content=eA==",
+        "gh api --method PUT repos/o/r/contents/docs%2F00-project%2Ftest%2Dunlocks.yaml -f message=x",
+        f"gh api repos/o/r/contents/{UNLOCKS} --input body.json", f"gh api repos/o/r/git/trees -f 'tree[][path]={UNLOCKS}'",
+        f"gh api graphql -f query='mutation {{ createCommitOnBranch(path: \"{UNLOCKS}\") }}'",
+        f"curl -X PUT https://api.github.com/repos/o/r/contents/{UNLOCKS} -d @b.json", f"wget --method=PUT https://api.github.com/repos/o/r/contents/{UNLOCKS}",
+        f"cd docs/00-project && echo x >> {RECORD}", f"cd docs/00-project; cp /tmp/a {RECORD}", f"cd docs && tee 00-project/{RECORD} < /tmp/a",
+        f"python3 -c \"open('{UNLOCKS}','w').write('x')\"", f"python3 - <<'X'\nimport pathlib\npathlib.Path('{UNLOCKS}').write_text('x')\nX",
+        f"node -e \"require('fs').writeFileSync('{UNLOCKS}','x')\"", f"perl -e 'open(F,\">{UNLOCKS}\")'", f"bash -c 'dd if=/tmp/a of={UNLOCKS}'",
+        f"dd of={UNLOCKS} if=/tmp/x", f"install /tmp/x {UNLOCKS}", f"rsync /tmp/x {UNLOCKS}", f"ln -sf /tmp/x {UNLOCKS}", f"git checkout other -- {UNLOCKS}", f"git restore -s other {UNLOCKS}",
+        f"git apply <<'X'\n--- a/{UNLOCKS}\n+++ b/{UNLOCKS}\n@@ -1 +1 @@\n-a\n+b\nX", f"patch -p1 <<'X'\n+++ b/{UNLOCKS}\nX"]
+READ = [f"cat {UNLOCKS}", f"grep -n feature {UNLOCKS} | head -3", f"sed -n 1,5p {UNLOCKS}", f"git show origin/main:{UNLOCKS}", f"git log --oneline -- {UNLOCKS}", f"git diff origin/main -- {UNLOCKS}",
+        f"gh api repos/o/r/contents/{UNLOCKS}", f"cd docs/00-project && cat {RECORD} 2>/dev/null",
+        f"cat >> docs/00-project/runs/20270103-0100-build.yaml <<'X'\nasked: 記録は {UNLOCKS}\nX",
+        f"uv run python tools/gh_rest.py issue-comment 3 --body '記録は {UNLOCKS} に書く'", f"git commit -m 'docs: {UNLOCKS} の申し出'",
+        f"uv run python tools/lock_release.py ask --feature order --file {A} --reason '{UNLOCKS} の前の行と同じ理由'"]
+
+
+@pytest.fixture(scope="module")
+def hooked(tmp_path_factory):
+    import shutil
+    root = tmp_path_factory.mktemp("hooked")
+    for d in ("templates/standards", "docs/00-project"):
+        shutil.copytree(ROOT / d, root / d)
+    shutil.copytree(ROOT / "tools", root / "tools", ignore=shutil.ignore_patterns("__pycache__"))
+    return root
+
+
+@pytest.mark.parametrize("cmd", SEND)
+@pytest.mark.parametrize("agent, env", [("", LOOP), ("test-writer", {})], ids=["無人", "担当"])
+def test_人がいない間と担当は_別の書き方でも承認の記録を書けない(hooked, agent, env, cmd):
+    """GitHub の API は main に直に入るので、手元のファイルに書く形と同じに止める。"""
+    assert bash(hooked, agent, cmd, env) == "deny"
+
+
+@pytest.mark.parametrize("cmd", READ)
+def test_承認の記録を読む命令と_申し出の文の中の名前は止めない(hooked, cmd):
+    from test_test_lock import hook
+    for agent, env in (("", LOOP), ("test-writer", {})):
+        out = hook("guard_bash.py", {"hook_event_name": "PreToolUse", "tool_name": "Bash", "agent_type": agent, "tool_input": {"command": cmd}, "cwd": str(hooked)}, hooked, env)
+        assert "確定した試験を外す承認の記録" not in json.dumps(out, ensure_ascii=False), cmd
 
 
 def test_人がいる会話の統括は書ける(tmp_path):

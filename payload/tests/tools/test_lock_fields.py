@@ -184,6 +184,7 @@ def test_確定の後に_新しい版を取り込んだ枝は_止めず_改訂�
     assert not stopped(root)
 
 
+@pytest.mark.listing
 def test_使う道具はどれも_一覧の版の欄をそのまま信じない():
     """版の欄（spec）を読む所は、求め直す関数の中だけにする。"""
     import ast

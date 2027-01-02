@@ -121,7 +121,7 @@ def generate(root, g, c) -> bool:
         elif moved:
             say(f"部品 {c.id} の生成物が、作り直した物と違う: {'・'.join(moved[:5])}{' ほか' if len(moved) > 5 else ''}。手で直さず、{row['command']} で作り直して commit する")
         else:
-            say(f"部品 {c.id} の生成物 {row['glob']}: {len(after)} 件を作り直し、差は無い")
+            say(f"部品 {c.id} の生成物 {row['glob']}: " + (f"{len(after)} 件を作り直し、差は無い" if after else "当たるファイルが 0 件（glob の書き間違いでないかを見る）"))
         fine = fine and code == 0 and not moved
     return fine
 

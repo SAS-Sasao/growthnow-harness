@@ -30,6 +30,8 @@ from stacks.unit_numbers import Numbers
 PASS, FAIL, SKIP, ODD = "合格", "落ちた", "飛ばした", "合格と言えない"
 GOOD = {"passed", "pass", "success", "successful", "succeeded", "ok", "run", "completed"}      # status と result の、合格を表す値。ほかの値は合格にしない
 QUIET = {"properties", "property", "system-out", "system-err", "attachments", "output"}       # 合否を表さない中身
+GROUP = "（組）"                              # 試験の行に出ない失敗の名前の頭
+NOT_RUN = (126, 127)                          # 入口の中の道具が無い・動かせない、の終了コード（POSIX の殻）
 OLD = 2                                       # 秒。ファイルの時刻と時計の粗さの分
 ZONE = 15 * 3600                              # 秒。時差の書かれていない時刻は、どの時差でも前の物と言えるときだけ前の物とする
 TOOL = pathlib.Path(__file__).with_stem("environment")      # 道具と DB をそろえる物。YAML を読むので、ここには読み込まず、別の過程で走らせる
@@ -147,16 +149,17 @@ def read(folder: pathlib.Path, numbers: Numbers, since: float) -> tuple[list[Cas
         said = max((_count(e, "failures") + _count(e, "errors") for e in suites), default=0)
         if loose or said and not any(c.state == FAIL for c in mine):       # 試験の行に出ない失敗（読み込みや後始末で落ちた）
             why = " ".join(filter(None, [loose[0].get("message"), "".join(loose[0].itertext())])).strip() if loose else f"組の失敗の数が {said}"
-            cases.append(Case(f"（組）{rel}", "", FAIL, why, frozenset()))
+            cases.append(Case(f"{GROUP}{rel}", "", FAIL, why, frozenset()))
     return cases, bad
 
 
 # ---------------------------------------------------------------- 走らせる
-def enter(root: pathlib.Path, c, entry: str, args=(), limit: float | None = None, values: dict | None = None) -> tuple[int | None, str]:
+def enter(root: pathlib.Path, c, entry: str, args=(), limit: float | None = None, values: dict | None = None, past: bool = False) -> tuple[int | None, str]:
     """部品 c の入口を 1 回走らせる。(終了コード, 出力の終わり)。終了コードが None なら、走らせられなかった・時間切れ・出力が多すぎた。
 
-    入口は entry の名前（test など）か場所。うまくいかなければ、訳と、渡さなかった環境変数の名前も出力に足す。"""
-    got = launch.run(root, c.data, entry, args, values=values, seconds=limit or limit_of(c))
+    入口は entry の名前（test など）か場所。うまくいかなければ、訳と、渡さなかった環境変数の名前も出力に足す。
+    past は launch と同じ（人がいない間でも、main が前に指した版の入口を通す。赤の見直しの写しの中だけで使う）。"""
+    got = launch.run(root, c.data, entry, args, values=values, seconds=limit or limit_of(c), past=past)
     tail = got.out.strip()[-TAIL:]
     return got.code, "\n".join(filter(None, [got.why, tail] if got.code is None else [tail, got.why]))
 
@@ -178,19 +181,19 @@ def _tool(root: pathlib.Path, c, args, limit: float, **more: str) -> tuple[int |
     return got.code, tail if got.code is not None else f"{limit:g} 秒で終わらないか、走らせられない。{tail}"
 
 
-def environment_run(root: pathlib.Path, c, command: str, limit: float, **more: str) -> tuple[int | None, str]:
+def environment_run(root: pathlib.Path, c, command: str, limit: float, past: bool = False, **more: str) -> tuple[int | None, str]:
     """そろえる物の命令（prepare・down）を打つ。"""
-    return _tool(root, c, [str(TOOL), command, "--root", str(root), "--component", c.id], limit, **more)
+    return _tool(root, c, [str(TOOL), command, "--root", str(root), "--component", c.id, *(["--past"] if past else [])], limit, **more)
 
 
 # 戻した物だけが、今のつなぐ先を知っている。戻した同じ過程から、値をファイルで受け取る
 RESET = """import importlib.util, json, sys
-path, root, part, out = sys.argv[1:]
+path, root, part, out, past = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("gn_environment", path)
 tool = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tool)
 try:
-    env = tool.Environment(root, [part])
+    env = tool.Environment(root, [part], past=past == "past")
     env.reset()
 except (tool.Failed, tool.CannotRun) as e:
     sys.exit(str(e))
@@ -199,29 +202,29 @@ with open(out, "w", encoding="utf-8") as f:
 """
 
 
-def database(root: pathlib.Path, c, limit: float) -> tuple[dict, str]:
+def database(root: pathlib.Path, c, limit: float, past: bool = False) -> tuple[dict, str]:
     """(接続の値, 戻せない理由)。自分が起こした DB だけを戻す（手元の設定の、開発用の DB を消さない）。"""
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
         out = pathlib.Path(tmp) / "values.json"
-        code, tail = _tool(root, c, ["-c", RESET, str(TOOL), str(root), c.id, str(out)], limit)
+        code, tail = _tool(root, c, ["-c", RESET, str(TOOL), str(root), c.id, str(out), "past" if past else "now"], limit)
         if code != 0:
             return {}, f"試験の前に DB を戻せない（db_reset。終了コード {'無し' if code is None else code}）: {tail}"
         return json.loads(out.read_text(encoding="utf-8")), ""
 
 
-def run(root: pathlib.Path, c, ids=(), limit: float | None = None) -> Run:
+def run(root: pathlib.Path, c, ids=(), limit: float | None = None, past: bool = False) -> Run:
     """部品 c の試験の入口を 1 回走らせ、結果を読む。ids は UT-001 の形の番号（無ければ全部）。"""
     limit = limit or limit_of(c)
     until = time.monotonic() + limit
     values = None
     if has_database(c):
-        values, why = database(root, c, limit)
+        values, why = database(root, c, limit, past)
         if why:
             return Run(None, [], [why], why)
     (root / SCRATCH).mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=root / SCRATCH, ignore_cleanup_errors=True) as out:
         folder, since = pathlib.Path(out).resolve(), time.time()
-        code, tail = enter(root, c, "test", [str(folder), *ids], max(1, until - time.monotonic()), values)
+        code, tail = enter(root, c, "test", [str(folder), *ids], max(1, until - time.monotonic()), values, past)
         if code is None:
             return Run(None, [], [tail], tail)
         return Run(code, *read(folder, Numbers(c), since), tail, not any(p.is_file() for p in folder.rglob("*.xml")))
@@ -285,13 +288,16 @@ def absent(c, entry: str) -> str:
 def check(root: pathlib.Path, g, part: str, limit: float | None = None) -> tuple[list[Problem], list[str]]:
     """部品 part の試験を全部走らせて照らす。(指摘, 知らせ)。"""
     c, want = g.parts[part], locked(root, g).get(part, set())
-    files = [f for f in g.files() if g.kind(f) == "test" and g.component(f) is c]
+    have = {g.kind(f) for f in g.files() if g.component(f) is c}
     if not (c.data.get("entry") or {}).get("test"):
         return [], [f"部品 {part} の試験は走らせる入口が無いので、見ていない（{absent(c, 'test')}。確定した UT {len(want)} 件）"]
     r = run(root, c, limit=limit)
-    fresh = not want and not files and part not in g.locked_parts(f for x in test_lock.load(root)[0].values() for f in x["files"])
-    if fresh and r.code is not None and not r.cases and (not r.bad or r.empty):     # 始めたばかりの部品。試験が無いと 0 以外で終わる道具もある
-        return [], [f"まだ無い: 部品 {part} は、契約の試験が 1 件も無く、確定もしていない"]
+    fresh = not want and "test" not in have and part not in g.locked_parts(f for x in test_lock.load(root)[0].values() for f in x["files"])
+    if fresh and r.code is not None and not r.cases and (not r.bad or r.empty):     # 契約の試験をまだ書いていない部品
+        if r.code == 0 or r.code not in NOT_RUN and not have & {"source", "internal"}:      # 試験が無いと 0 以外で終わる道具もある。実装か細部の試験があれば、組み立ての失敗と見分けられない
+            return [], [f"まだ無い: 部品 {part} は、契約の試験が 1 件も無く、確定もしていない"]
+        why = "入口の中の道具が無いか、動かせない" if r.code in NOT_RUN else "実装か細部の試験があるのに、試験が 1 件も走っていない。組み立ての失敗か、試験が無いと 0 以外で終わる道具（入口で 0 に直す）"
+        return [Problem("R2", f"部品 {part}", f"入口が {r.code} で終わった（{why}）: {_short(r.tail)}")], []
     found, told = judge(c, r, want)
     return found, [*told, f"部品 {part}: 試験 {len(r.cases)} 件・確定した UT {len(want)} 件"]
 

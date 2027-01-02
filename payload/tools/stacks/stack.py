@@ -594,7 +594,7 @@ def _insides(root: pathlib.Path, d: D.Definition, kept: list[tuple[str, D.Place]
         text = _text(root / f)
         if at.kind == "test":
             real |= numbers[at.component].all(text)
-            if not d.own and _ext(f) not in spoken[at.component] | PLAIN and numbers[at.component].named(text):
+            if not d.own and _ext(f) not in spoken[at.component] | PLAIN and numbers[at.component].titled(text):
                 out.append(Finding("S3", f, f"部品 {at.component} の実装と違う拡張子の、契約の試験。同梱の道具では走らない。作り方の定義が要る"))
             continue
         if at.kind not in ("source", "internal"):             # 走りもせず、実装の担当の目にも触れない所
@@ -664,7 +664,7 @@ def locked_units(root: pathlib.Path, d: D.Definition, names: dict[int, str], by_
                 for f in lock["files"] if not d.held(f)]
         texts = [(at.component, _text(root / f)) for f in lock["files"] if (at := d.place(f)).kind == "test" and (root / f).is_file()]
         found = {(names.get(n, f"UT-{n:03}"), c) for c, text in texts for n in numbers[c].stated(text)}
-        heads[name] = {names.get(n, f"UT-{n:03}") for c, text in texts for n in numbers[c].named(text)}
+        heads[name] = {names.get(n, f"UT-{n:03}") for c, text in texts for n in numbers[c].titled(text)}
         there |= found
         if "uts" not in lock:
             out[name] = sorted(found)

@@ -353,22 +353,22 @@ def test_files(root: pathlib.Path, paths: list[str]) -> list[str]:
 
 
 def run_pytest(root: pathlib.Path, paths: list[str], kexpr: str | None, timeout: int, marks: list[str] = ()) -> tuple[dict | None, int, str]:
-    cmd = [sys.executable, "-m", "pytest", "-q", "-p", "red_check", "-p", "no:cacheprovider",
+    args = ["-m", "pytest", "-q", "-p", "red_check", "-p", "no:cacheprovider",
            "--continue-on-collection-errors", "--maxfail=0", f"--rootdir={root}"]
     conf = root / "pyproject.toml"
     if conf.is_file() and "[tool.pytest" in conf.read_text(encoding="utf-8"):
-        cmd += ["-c", str(conf)]
+        args += ["-c", str(conf)]
     if not any(p.startswith(INTERNAL) for p in paths):
-        cmd.append(f"--ignore={INTERNAL}")
+        args.append(f"--ignore={INTERNAL}")
     if kexpr:
-        cmd += ["-k", kexpr]
-    cmd += paths
+        args += ["-k", kexpr]
+    args += paths
     with tempfile.TemporaryDirectory() as tmp:
         report = pathlib.Path(tmp) / "report.json"
         env = dict(os.environ, RED_CHECK_REPORT=str(report), RED_CHECK_MARKS=json.dumps(list(marks)),
                    PYTHONPATH=os.pathsep.join(p for p in (str(TOOLS), os.environ.get("PYTHONPATH")) if p))
         try:
-            p = subprocess.run(cmd, cwd=root, env=env, capture_output=True, text=True, timeout=timeout)
+            p = subprocess.run([sys.executable, *args], cwd=root, env=env, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired:
             now = pathlib.Path(f"{report}.now")
             at = f"止まっていたテスト: {now.read_text(encoding='utf-8')}" if now.is_file() else "テストを集めている途中"

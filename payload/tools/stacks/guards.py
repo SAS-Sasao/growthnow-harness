@@ -155,7 +155,7 @@ class Guards:
     def units(self, path: str, text: str) -> set[tuple[int, str]]:
         """契約の試験のファイルにある（UT の番号, 部品）。"""
         c = self.component(path)
-        return {(n, c.id) for n in Numbers(c).named(text)} if c and self.kind(path) == "test" else set()
+        return {(n, c.id) for n in Numbers(c).titled(text)} if c and self.kind(path) == "test" else set()
 
     def tested(self, component: str) -> bool:
         """契約の試験を持てる部品か。"""

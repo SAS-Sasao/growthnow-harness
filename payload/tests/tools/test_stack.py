@@ -693,3 +693,18 @@ def test_画面を自分で定義した案件で_共有の部品の_UT_が_1_件
 def test_既存の画面を使う案件には_共有の部品の_UT_を求めない(tmp_path):
     assert shared_case(tmp_path, "  - {id: UT-001, name: 受注の合計, expected: a}\n", screens=False) == []
 
+
+def test_画面の部品を探す時_使えない定義だけを受け止める(tmp_path, monkeypatch):
+    import own_definition
+    import spec_check
+    at = tmp_path / "docs/02-design/00-architecture"
+    at.mkdir(parents=True)
+    (at / "build-definition.yaml").write_text("schema: 1\n", encoding="utf-8")          # 写しの無い定義
+    assert spec_check.own_screens(tmp_path) == []
+
+    def short(root):
+        raise MemoryError("足りない")
+    monkeypatch.setattr(own_definition, "own", short)
+    with pytest.raises(MemoryError):
+        spec_check.own_screens(tmp_path)
+

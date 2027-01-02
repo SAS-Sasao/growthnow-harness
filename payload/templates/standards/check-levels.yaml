@@ -228,6 +228,8 @@ levels:
   D23.決定表: {level: 中, from: spec, what: 決定表の状態・理由の語と遷移の食い違い, why: 語の突き合わせで見るので、外れは理由を残せる}
   D24: {level: 高, from: spec, what: 操作した人の列の参照先（外部キー）, why: 参照先が無い・誰を指すかが決まらない}
   D25: {level: 高, from: spec, what: 税率・単価のような時期で変わる値を持つマスタに適用期間が無い, why: 改定の前後の伝票の計算を作り間違える}
+  D26: {level: 高, from: spec, what: モジュールの container・方式の http_api が、構成要素・API の定義・外部 IF と食い違う, why: 参照先が無い・客先の文書に事実と違う内容が出る}
+  D26.未記入: {level: 低, from: spec, what: container・http_api の書き忘れ, why: 任意の欄で、書くと客先の文書の列や 1 文が出る}
   # ── テスト ──
   G3: {level: 高, from: spec, what: 要件に受け入れのシナリオが無い, why: 作ったものが要件に合うかを確かめられない}
   G4: {level: 低, from: spec, what: 1 つのシナリオに「もし」が 2 つ以上, why: シナリオの書き方の揃い}

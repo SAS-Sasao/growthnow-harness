@@ -20,6 +20,7 @@
      データ設計の標準（templates/standards/data.yaml。tools/data_std.py。オーナー指摘 2026-12-21）: D9 共通カラム / D10 履歴の持ち方 /
      D11 エンティティの名前（「の」はエラー・ヘッダと明細の名前・D11.物理名 テーブルの物理名の決まり）/ D12 網羅（概念のエンティティ・業務の状態 → 状態の列）/
      D13 正規化（繰り返しの列・マスタの属性の写し）/ D14 ER（主キー・外部キーの先・孤立）/ D15 規模の目安 / D25 時期で変わる値（税率・単価など）を持つマスタの適用期間。
+     D26 任意の欄の書き忘れと食い違い（モジュールの container・方式の http_api。一部のモジュールだけの container はエラー）。
      形の誤りはエラー、ほかは警告 /
      D16〜D18（オーナー指摘 2026-12-21。tools/func_design.py）: D16 異常とデータの保護（方式設計書のトランザクションの境界・
      排他（楽観ロックか悲観ロックか）・途中で止まったとき・バッチの再開・二重登録の防止）/ D17 画面の入出力（検索条件が
@@ -997,6 +998,59 @@ def check_interface_details(repo: Repo, rep: Report):
             rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} にエラーの扱い（errors）が無い")
         if not itf.get("retry"):
             rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} に再送の決め（retry: 回数・間隔・止めた後）が無い")
+        if "agreement" in itf:
+            a = itf["agreement"]
+            file = str(a.get("file") or "").strip() if isinstance(a, dict) else ""
+            if not file:
+                rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の agreement（取り決めのファイル）に file（リポジトリの直下からの場所）が無い")
+            elif pathlib.PurePosixPath(file).is_absolute() or not (repo.root / file).is_file():
+                rep.warn("D5", repo.dp("interfaces.yaml"), f"{iid} の取り決めのファイル {file} が無い（場所はリポジトリの直下から書く）")
+
+
+PROGRAM_KINDS = {"screen", "app", "api", "batch", "queue"}   # 方式の図の kind のうち、プログラムを置く構成要素（DB・認証・外のサービスは除く）
+
+
+def check_design_components(repo: Repo, rep: Report):
+    """D26 任意の欄の書き忘れと食い違い: モジュールの container（モジュール設計書の「構成要素」の列）と、
+    architecture.yaml の http_api（API 一覧の「HTTP のほかの方式」の 1 文）。"""
+    arch = repo.d("architecture.yaml")
+    if not isinstance(arch, dict) or not arch:
+        return
+    rows = [c for c in arch.get("containers") or [] if isinstance(c, dict)]
+    known = {str(c[k]) for c in rows for k in ("name", "label") if c.get(k)}
+    mods = [m for m in items_of(repo.d("modules.yaml")) if str(m.get("status") or "") != "削除"]
+    where = repo.dp("modules.yaml")
+
+    def named(list_: list) -> str:
+        hits = [f"{m.get('label') or m.get('name')}（{m.get('id')}）" for m in list_]
+        return "・".join(hits[:8]) + (f" ほか {len(hits) - 8} 件" if len(hits) > 8 else "")
+
+    written = [m for m in mods if as_list(m.get("container"))]
+    missing = [m for m in mods if not as_list(m.get("container"))]
+    for m in written:
+        for v in as_list(m.get("container")):
+            if str(v) not in known:
+                rep.warn("D26", where, f"{m.get('id')} の container「{v}」が方式設計書の構成要素（architecture.yaml の containers）に無い")
+    if written and missing:
+        rep.err("D26", where, f"container があるモジュールと無いモジュールが混じっている。無いのは {named(missing)}")
+    elif missing:
+        diagram = arch.get("diagram") if isinstance(arch.get("diagram"), dict) else {}
+        places = [c for layer in diagram.get("layers") or [] if isinstance(layer, dict)
+                  for c in layer.get("components") or [] if isinstance(c, dict) and c.get("kind") in PROGRAM_KINDS]
+        if len(places) > 1:
+            rep.warn("D26.未記入", where, f"プログラムを置く構成要素が {len(places)} あるのに、container の無いモジュールがある: {named(missing)}"
+                                       "（書くと、モジュール設計書に「構成要素」の列が出る）")
+
+    at = repo.dp("architecture.yaml")
+    flag, ops = arch.get("http_api"), [str(i) for i, _ in repo.api_ops()]
+    if flag is not None and not isinstance(flag, bool):
+        rep.warn("D26", at, f"http_api は true か false で書く（今は「{flag}」）")
+    elif flag is False and ops:
+        rep.warn("D26", at, f"http_api が false なのに、API の定義に操作がある（{'・'.join(ops[:5])}）")
+    elif flag is False and not items_of(repo.d("interfaces.yaml")):
+        rep.warn("D26", at, "http_api が false なのに外部 IF が無い。API の一覧と項目は外部 IF（interfaces.yaml）に書く")
+    elif flag is None and not ops:
+        rep.warn("D26.未記入", at, "API の定義に操作が 1 つも無い。HTTP の API が無いシステムなら http_api: false を書く（API 一覧にその旨の 1 文が出る）")
 
 
 def check_integration_tests(repo: Repo, rep: Report):
@@ -2779,6 +2833,7 @@ def run(root: pathlib.Path, release: str | None, build: bool, gate_name: str | N
     check_screen_details(repo, rep)
     check_common(repo, rep, build and not release)   # 凍結の検査は、凍結の後に作る物を求めない
     check_interface_details(repo, rep)
+    check_design_components(repo, rep)
     check_integration_tests(repo, rep)
     check_function_details(repo, rep)
     check_business_groups(repo, rep)

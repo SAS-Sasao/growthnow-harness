@@ -173,6 +173,7 @@ FILE_LABELS["acceptance-tests.yaml"] = {"policy": "受入テストの進め方",
 FILE_LABELS["plan.yaml"] = {"staffing": "計画の人数", "development": "開発計画", "stages": "工程", "progress": "進捗管理", "delay": "遅れと行き詰まりの扱い", "escalate": "上に上げる基準", "release": "引き渡し", "merge": "反映の条件", "optional": "必要なときだけ"}
 FILE_LABELS["glossary.yaml"] = {"yes": "当てはまる例", "no": "当てはまらない例"}   # no は、ほかの原本では番号
 FILE_LABELS["migration-design.yaml"] = {"no": "段"}
+FILE_LABELS["interfaces.yaml"] = {"owner": "管理する人", "check": "照合の仕方"}   # 取り決めのファイル（agreement）の欄
 FILE_LABELS["impact-reviews.yaml"] = {"on": "確かめた日", "added": "初めて書いた欄"}   # 影響の確かめの記録
 # フェーズ完了台帳（tools/phase_close.py）。phases は業務要件では「業務の区分」なので、このファイルでは別の見出し
 FILE_LABELS["functional-requirements.yaml"] = {"summary": "できること", "group": "業務の組", "no_screen": "画面が無い理由"}   # 画面と使う人の表の任意の欄
@@ -240,7 +241,7 @@ SCHEMA_LABELS = {
     "channels": "連絡の手段", "check": "確認すること", "classes": "クラス", "cleansing": "データの整備", "code": "コード",
     "codes": "コードの読み替え", "column": "列の名前", "columns": "列", "common": "共通の画面との対応", "concept": "概念エンティティ",
     "condition": "条件", "conditions": "条件", "confidence": "確度", "configuration": "構成管理", "consequences": "決定の影響",
-    "contact": "連絡の窓口", "contacts": "連絡先", "containers": "コンテナ", "content": "内容", "contracts": "契約",
+    "contact": "連絡の窓口", "contacts": "連絡先", "containers": "コンテナ", "container": "構成要素", "agreement": "取り決めのファイル", "http_api": "HTTP の API の有無", "content": "内容", "contracts": "契約",
     "convert": "変換方法", "counting": "算出方法", "criteria": "基準", "crosscutting": "横断の方針", "customer": "発注元",
     "cutover": "本番切り替え", "data_policy": "データの扱いの方針", "data_protection": "データの保護", "deadline": "期限",
     "defect_rate": "障害の割合と密度", "defects": "障害管理", "delay_days": "遅延日数", "density": "密度", "diagram": "図",

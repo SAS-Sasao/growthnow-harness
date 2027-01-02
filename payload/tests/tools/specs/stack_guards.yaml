@@ -1,0 +1,166 @@
+# 守り（hooks・確定の一覧・順の確かめ・終わりの確かめ）が作り方の定義を読むことの仕様。試験は tests/tools/test_stack_guards.py が、この表から作る。
+# techs … 汎用版が名前を知らない技術の小さな案件（定義とファイル）。守りのどこにも、この技術の名前は無い
+#   go: 試験が実装の隣にあり、骨組みを先に置く / elixir: 直下が根で、骨組みを置かない / two: go と同梱の画面の 2 つの部品
+# write … パスごとに、書いてよい担当（by）。定義が場所を決める 3 つの担当のうち、by に無い担当は止まる
+# bash … 担当が打つ命令ごとに、止まるか（deny）通るか（allow）
+techs:
+  go:
+    definition: &go
+      schema: 1
+      components:
+        - &api
+          id: api
+          stack: [TS-01]
+          roots: [apps/api]
+          files:
+            source: ["apps/api/**/*.go"]
+            test: ["apps/api/**/*_test.go", "apps/api/**/testdata/**", "!**/*_detail_test.go"]
+            internal: ["apps/api/**/*_detail_test.go"]
+            control: [apps/api/.gotestsum.yaml]
+            depends: ["apps/api/go.{mod,sum}"]
+            generated: [{glob: "apps/api/gen/**", from: [specs/design/main/openapi.yaml], command: script/gn/api/generate}]
+            other: [{glob: apps/api/README.md, reason: 説明だけ}]
+          entry: {setup: script/gn/api/setup, build: script/gn/api/build, test: script/gn/api/test, lint: script/gn/api/lint, start: script/gn/api/start}
+          results: {unit: junit-xml}
+          red: {skeleton: true, marker: GN_NOT_IMPLEMENTED}
+          alive: {url: "http://127.0.0.1:8080/health", expect: 200}
+          env: {tools: [{name: go, version: "1.27"}]}
+          dependency_commands: [go get, go mod tidy]
+          absent: {screens: 画面が無い}
+      outside: [{glob: "seeds/**", reason: 見本データ}]
+    files: &gofiles
+      apps/api/go.mod: "module example.invalid/api"
+      apps/api/README.md: "x"
+      apps/api/order/price.go: "package order"
+      apps/api/order/price_test.go: "package order\nfunc TestUT001Total(t *testing.T) {}"
+      apps/api/order/price_detail_test.go: "package order\nfunc TestRounding(t *testing.T) {}"
+      apps/api/stock/stock.go: "package stock"
+      apps/api/gen/api.go: "package gen"
+      tests/steps/order/test_order.py: "def test_s(): pass"
+      tests/support/app.py: "URL = 1"
+      script/gn/api/test: "#!/bin/sh\nexit 0\n"
+  elixir:
+    definition:
+      schema: 1
+      components:
+        - id: shop
+          stack: [TS-01]
+          roots: ["."]
+          files:
+            source: ["lib/**", "priv/**"]
+            test: ["test/**", "!test/detail/**", "!test/test_helper.exs"]
+            internal: ["test/detail/**"]
+            control: [test/test_helper.exs, .formatter.exs]
+            depends: [mix.exs, mix.lock]
+          entry: {setup: script/gn/shop/setup, build: script/gn/shop/build, test: script/gn/shop/test, lint: script/gn/shop/lint, start: script/gn/shop/start}
+          results: {unit: junit-xml}
+          red: {marker: GN_NOT_IMPLEMENTED}
+          alive: {exit: 0}
+          env: {tools: [{name: elixir, version: "1.19"}]}
+          dependency_commands: [mix deps.get, mix deps.update]
+          absent: {screens: 画面が無い}
+    files:
+      mix.exs: "x"
+      lib/shop/order.ex: "defmodule Shop.Order do\nend"
+      test/order_test.exs: "test \"UT-001 合計\" do\nend"
+      test/detail/order_test.exs: "test \"丸め\" do\nend"
+      test/test_helper.exs: "ExUnit.start()"
+      script/gn/shop/test: "#!/bin/sh\nexit 0\n"
+  two:
+    definition:
+      schema: 1
+      components:
+        - *api
+        - {id: react-web, bundle: react-web, stack: [TS-02]}
+      outside: [{glob: "seeds/**", reason: 見本データ}]
+    files:
+      <<: *gofiles
+      src/web/shared/money.ts: "export const f = 1"
+      src/web/shared/money.test.ts: "it('UT-002 x', f)"
+
+write:
+  go:
+    apps/api/order/price.go: [implementer]
+    apps/api/order/deep/new/x.go: [implementer]
+    apps/api/order/price_test.go: [test-writer]
+    apps/api/order/testdata/a.json: [test-writer]
+    apps/api/order/price_detail_test.go: [implementer]
+    apps/api/.gotestsum.yaml: [env-engineer]
+    apps/api/go.mod: [env-engineer]
+    apps/api/gen/api.go: []                       # 入口の命令だけが作る
+    apps/api/README.md: [env-engineer]
+    apps/api/memo.txt: []                         # どの分類にも当たらない
+    seeds/a.csv: [env-engineer]                   # outside
+    lib/x.go: []                                  # 部品でも汎用版の場所でもない
+    main.go: []
+    src/app/a.py: []                              # この案件の部品でない
+    src/web/a.test.ts: []
+    tests/unit/a/test_a.py: [test-writer]
+    tests/unit/internal/test_a.py: [test-writer]
+    tests/steps/order/test_order.py: [test-writer]
+    tests/support/app.py: [test-writer]
+    tests/golden/a.txt: [test-writer]
+    tests/tools/test_x.py: []
+    tests/conftest.py: []
+    script/gn/api/test: [env-engineer]
+    script/gn/api/conform/a.go: [env-engineer]
+    docs/02-design/00-architecture/build-definition.yaml: []
+    docs/02-design/00-architecture/build-definition.json: []
+    docs/00-project/test-locks/a.json: []
+    specs/unit/a.yaml: []
+    Dockerfile: [env-engineer]
+    docker/a.sh: [env-engineer]
+    package.json: [env-engineer]
+    .github/workflows/a.yml: []
+    .claude/hooks/policy.json: []
+    tools/a.py: []
+    project.yaml: []
+    apps/api/../../tools/a.py: []
+  elixir:
+    lib/shop/order.ex: [implementer]
+    priv/a.sql: [implementer]
+    test/order_test.exs: [test-writer]
+    test/support/a.ex: [test-writer]
+    test/detail/order_test.exs: [implementer]
+    test/test_helper.exs: [env-engineer]
+    .formatter.exs: [env-engineer]
+    mix.exs: [env-engineer]
+    config/a.exs: []
+    README.md: []
+    project.yaml: []
+    .husky/pre-commit: []
+    tests/steps/order/test_order.py: [test-writer]
+    tests/unit/internal/test_a.py: [test-writer]
+    tests/tools/test_x.py: []
+    script/gn/shop/test: [env-engineer]
+    Dockerfile: [env-engineer]
+    .npmrc: [env-engineer]
+  two:
+    apps/api/order/price.go: [implementer]
+    src/web/shared/money.ts: [implementer]
+    src/web/shared/money.test.ts: [test-writer]
+    src/web/package.json: [env-engineer]
+    src/web/vitest.config.ts: []                  # 名前の決まりが実装の担当を、分類が環境の担当を止める
+    src/app/a.py: []
+
+bash:
+  - {tech: go, agent: implementer, want: allow, cmds: [
+      "echo x > apps/api/order/price.go", "sed -i 's/a/b/' apps/api/order/price.go", "mv apps/api/order/price.go apps/api/order/cost.go", "rm -r apps/api/stock",
+      "rm apps/api/stock/*", "cp apps/api/order/price_test.go .claude/state/tmp/a", "cat apps/api/order/price_test.go", "go test ./...", "go build ./...",
+      "find apps/api/order -name '*.go' ! -name '*_test.go' -exec sed -i 's/a/b/' {} +", "script/gn/api/test .claude/state/tmp/r UT-001", "echo x > .claude/state/tmp/a"]}
+  - {tech: go, agent: implementer, want: deny, cmds: [
+      "echo x > apps/api/order/price_test.go", "rm apps/api/order/price_test.go", "rm apps/api/order/*", "sed -i 's/a/b/' apps/api/order/*.go", "rm -r apps/api/order", "rm -rf apps",
+      "mv apps/api/order/price_test.go .claude/state/tmp/a", "git mv apps/api/order apps/api/old", "find apps/api -name '*_test.go' -delete", "find apps/api -type f -delete",
+      "for f in price_test other; do echo x > apps/api/order/$f.go; done", "echo x > apps/api/gen/api.go", "echo x > apps/api/memo.txt", "echo x > lib/a.go", "echo x > src/app/a.py",
+      "echo x > tests/steps/order/test_order.py", "echo x > tests/support/app.py", "rm tests/support/*", "echo x > script/gn/api/test", "rm -r script/gn", "echo x > seeds/a.csv",
+      "echo x > docs/02-design/00-architecture/build-definition.json", "mv docs/02-design/00-architecture/build-definition.json .claude/state/tmp/a",
+      "mv docs/02-design/00-architecture .claude/state/tmp/a", "echo x > ../other/apps/api/order/a.go", "echo x > /etc/apps/api/a.go",
+      "echo x > apps/api/go.mod", "go get example.invalid/x", "go -C apps/api get example.invalid/x", "cd apps/api && go mod tidy", "/usr/local/go/bin/go get x"]}
+  - {tech: go, agent: test-writer, want: allow, cmds: ["echo x > apps/api/order/new_test.go", "echo x > tests/steps/order/test_b.py", "rm apps/api/order/price_test.go"]}
+  - {tech: go, agent: test-writer, want: deny, cmds: ["echo x > apps/api/order/price.go", "echo x > apps/api/.gotestsum.yaml", "rm apps/api/order/*", "mv apps/api/order/price.go apps/api/order/a_test.go", "go get x"]}
+  - {tech: go, agent: env-engineer, want: allow, cmds: ["echo x > apps/api/go.mod", "go get x", "echo x > script/gn/api/build", "cp a docker/b", "echo x > apps/api/.gotestsum.yaml"]}
+  - {tech: go, agent: env-engineer, want: deny, cmds: ["echo x > apps/api/order/price.go", "mv apps/api/order/price.go docker/a", "mv apps/api/order/price_test.go docker/a", "echo x > apps/api/order/a_test.go"]}
+  - {tech: elixir, agent: implementer, want: allow, cmds: ["echo x > lib/a.ex", "rm lib/shop/*", "mix test", "sed -i 's/a/b/' test/detail/order_test.exs"]}
+  - {tech: elixir, agent: implementer, want: deny, cmds: ["echo x > test/order_test.exs", "rm -r test", "rm *", "find . -name '*.exs' -delete", "echo x > mix.exs", "mix deps.get", "echo x > README.md", "echo x > /tmp/lib/a.ex", "echo x > ../lib/a.ex", "echo x > .husky/pre-commit"]}
+  - {tech: two, agent: implementer, want: allow, cmds: ["echo x > src/web/shared/money.ts", "echo x > apps/api/order/a.go", "npm ci"]}
+  - {tech: two, agent: implementer, want: deny, cmds: ["echo x > src/web/shared/money.test.ts", "rm src/web/shared/*", "npm install left-pad", "go get x", "echo x > src/app/a.py"]}

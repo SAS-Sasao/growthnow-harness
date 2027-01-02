@@ -15,6 +15,17 @@ import spec_check
 import test_spec_check as T
 
 STD = DS.load_standard()
+# DB で違う値（予約語・長さ）は、案件がその DB の値に直す。試験はここに固定した値で見て、案件の値に左右されない
+FIXED = {"max_bytes": 63, "reserved_words": ["all", "column", "group", "order", "select", "table", "user", "when", "where"]}
+
+
+@pytest.fixture(autouse=True)
+def fixed_names(tmp_path_factory, monkeypatch):
+    std = DS.load_standard()
+    std["naming"]["table"].update(FIXED)
+    at = tmp_path_factory.mktemp("std") / "data.yaml"
+    at.write_text(yaml.safe_dump(std, allow_unicode=True), encoding="utf-8")
+    monkeypatch.setattr(DS, "STANDARD", at)
 COMMON = [c["column"] for c in STD["common_columns"]]
 
 ORDER = {"id": "EN-001", "name": "受注ヘッダ", "table": "order_header", "concept": "CE-012", "history": {"way": "履歴テーブル"},
@@ -188,7 +199,7 @@ def _tbl(tmp_path, ents, release=None):
 def test_命名規則表は標準のファイルにあり_決まりと例と予約語を持つ():
     rule = STD["naming"]["table"]
     assert rule["header_suffix"] == "_header" and rule["detail_suffix"] == "_detail"
-    assert {"order", "user", "group", "table"} <= set(rule["reserved_words"])
+    assert rule["reserved_words"] and all(w == w.lower() for w in rule["reserved_words"]) and rule["max_bytes"] > 0      # 中身は DB で違う
     rows = rule["rules"]
     assert all(r["item"] and r["rule"] and r["example"] for r in rows)
     assert {"論理名", "文字種", "単数", "区切り", "ヘッダと明細", "略語", "予約語", "論理名との対応"} <= {r["item"] for r in rows}

@@ -27,6 +27,7 @@ import os
 import pathlib
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import zipfile
@@ -482,36 +483,66 @@ def outline(d: dict, folder: pathlib.Path) -> str:
     return name
 
 
-def review_blank(d: dict, folder: pathlib.Path, lists: dict) -> None:
+def review_blank(d: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.Path) -> list[pathlib.Path]:
     """レビュー指摘表（成果物ごとに作る台帳）は、対象を空にした 1 冊を置く。"""
     import review_sheet
+    folder = out / DP.doc_dir(d)
     folder.mkdir(parents=True, exist_ok=True)
     target = {"id": "DOC-○○", "name": "（対象の成果物の名前）", "file_name": "対象"}
-    review_sheet.build(folder / f'{d["id"]}_{DP.short_name(d)}.xlsx', target, [], lists, TODAY)
+    book = folder / f'{d["id"]}_{DP.short_name(d)}.xlsx'
+    review_sheet.build(book, target, [], R.DL.load_lists(root)[0], TODAY)
+    return [book]
 
 
-def evidence_blanks(catalog: dict, tmp: pathlib.Path, out: pathlib.Path) -> dict[str, list[pathlib.Path]]:
-    """テストの成績書（builtin: evidence。backlog 350）は、空の原本から記録の無い（全部が未実施の）1 冊を作る。"""
+def evidence_blank(d: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.Path) -> list[pathlib.Path]:
+    """テストの成績書（backlog 350）は、空の原本から記録の無い（全部が未実施の）1 冊を作る。"""
     import evidence_book as EB
-    made: dict[str, list[pathlib.Path]] = {}
+    none = tmp / "_no_evidence"   # 記録の置き場を空にする（未実施だけの見本）
+    if d["id"] == "DOC-T07":
+        return EB.build_unit(tmp, out / DP.doc_dir(d), today=TODAY, junit=none / "junit.xml")
+    files = []
+    for lv in EB.IT_LEVELS:   # シナリオの段ごとに、その段のフォルダへ（内部結合と外部結合を混ぜない。同じ DOC-T06 のまま）
+        if EB.load_spec(tmp, lv):
+            where = out / DP.STAGES["T"] / (EB.level_folder(lv) or lv) / DP.dir_name(d)
+            shutil.rmtree(where, ignore_errors=True)
+            files += EB.build_it(tmp, where, today=TODAY, evdir=none, level=lv, form=True)
+    return files
+
+
+SAID = "ここに処理の概要を書く（ソースの先頭の説明が入る）"
+PROGRAMS = {"src/app/adapter/web_api/order_api.py": f'"""{SAID}"""\nfrom app.application import order_entry\n\nadd = order_entry.add\n',
+            "src/app/application/order_entry.py": f'"""{SAID}"""\nfrom app.adapter.persistence import order_store\nfrom app.domain import order\n\n\ndef add(x):\n    order.check(x)\n    order_store.save(x)\n',
+            "src/app/adapter/persistence/order_store.py": f'"""{SAID}"""\n\n\ndef save(x):\n    return x\n',
+            "src/app/domain/order.py": f'"""{SAID}"""\n\n\ndef check(x):\n    return x\n',
+            "src/app/domain/clock.py": f'"""{SAID}"""\n\n\ndef now():\n    return None\n',
+            "src/web/internal/OrderEntry.tsx": f"// {SAID}\nexport const OrderEntry = () => null;\n",
+            "tests/unit/test_order.py": "def test_add():\n    pass\n"}
+
+
+def program_blank(d: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.Path) -> list[pathlib.Path]:
+    """プログラム一覧は、分け方のひな形と小さいソース（PROGRAMS）から 1 冊を作る。"""
+    import program_book
+    import program_scan
+    work, book = tmp / "_programs", out / DP.doc_file(d, "xlsx")
+    for rel, text in {**PROGRAMS, program_scan.MAP: (root / "templates/program-map.yaml").read_text(encoding="utf-8")}.items():
+        (work / rel).parent.mkdir(parents=True, exist_ok=True)
+        (work / rel).write_text(text, encoding="utf-8")
+    subprocess.run(["git", "init", "-q", str(work)], check=True)   # 道具は、Git が見ているファイルを数える
+    program_book.build({**program_scan.measure(work), "date": TODAY}, book, "")
+    return [book]
+
+
+# render.py でない道具が本を作る文書 → 空の見本を作る関数。同じ形の文書を目録に足したら、ここに足す
+# （書き忘れると章立てだけの HTML になり、雛形集の試験「目録の全部の文書に、形式ごとの見本がある」が赤になる）
+OWN_TOOL = {"DOC-P15": review_blank, "DOC-T06": evidence_blank, "DOC-T07": evidence_blank, "DOC-B10": program_blank}
+
+
+def own_blanks(catalog: dict, root: pathlib.Path, tmp: pathlib.Path, out: pathlib.Path) -> dict[str, list[pathlib.Path]]:
+    made = {}
     for d in active(catalog):
-        if d.get("builtin") != "evidence":
-            continue
-        folder = out / DP.doc_dir(d)
-        shutil.rmtree(folder, ignore_errors=True)
-        none = tmp / "_no_evidence"   # 記録の置き場を空にする（未実施だけの見本）
-        if d["id"] == "DOC-T06":   # シナリオの段ごとに、その段のフォルダへ（内部結合と外部結合を混ぜない。同じ DOC-T06 のまま）
-            files = []
-            for lv in EB.IT_LEVELS:
-                if EB.load_spec(tmp, lv):
-                    where = out / DP.STAGES["T"] / (EB.level_folder(lv) or lv) / DP.dir_name(d)
-                    shutil.rmtree(where, ignore_errors=True)
-                    files += EB.build_it(tmp, where, today=TODAY, evdir=none, level=lv, form=True)
-        elif d["id"] == "DOC-T07":
-            files = EB.build_unit(tmp, folder, today=TODAY, junit=none / "junit.xml")
-        else:
-            files = []
-        made[d["id"]] = files
+        if d["id"] in OWN_TOOL:
+            shutil.rmtree(out / DP.doc_dir(d), ignore_errors=True)   # 集計の README などは置かない
+            made[d["id"]] = OWN_TOOL[d["id"]](d, root, tmp, out)
     return made
 
 
@@ -524,24 +555,20 @@ def build(root: pathlib.Path, out: pathlib.Path) -> dict:
         project_dir(root, catalog, tmp, sources)
         with patched():
             res = R.render(tmp, out, today=TODAY, office_fit="off", base_stamp=False)   # 空の見本は取り込まないので刻印を持たない
-        ev_made = evidence_blanks(catalog, tmp, out)
+        own = own_blanks(catalog, root, tmp, out)
     for x in out.rglob(DP.REVIEW):   # 成果物ごとのレビュー指摘表の雛形は置かない（DOC-P15 の 1 冊だけを置く）
         shutil.rmtree(x)
     (out / R.TRACE).unlink(missing_ok=True)
     made = dict(res["documents"])
-    lists = R.DL.load_lists(root)[0]
     rows = []
     for d in active(catalog):
         rel = DP.doc_dir(d)
         folder = out / rel if rel else out
         ok = True
-        if d.get("builtin") == "review":
-            shutil.rmtree(folder, ignore_errors=True)   # 集計の README などは置かない
-            review_blank(d, folder, lists)
+        if own.get(d["id"]):
+            pass   # 別の道具の本（OWN_TOOL）
         elif d.get("builtin") == "deliverables":
             files = list(made.get(d["id"]) or [])
-        elif d.get("builtin") == "evidence" and ev_made.get(d["id"]):
-            pass   # 成績書は evidence_blanks が作った（記録の無い、全部が未実施の 1 冊）
         elif not made.get(d["id"]):
             outline(d, folder)
             ok = False

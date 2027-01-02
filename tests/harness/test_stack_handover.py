@@ -45,7 +45,7 @@ def table(text: str, head: str) -> list[list[str]]:
 # 定義を書く・読む・承認の材料にする担当と手順
 READERS = ["agents/system-architect.md", "agents/module-designer.md", "agents/interface-designer.md", "agents/design-reviewer.md", "agents/env-engineer.md",
            "agents/implementer.md", "agents/test-writer.md", "agents/review-quality.md", "skills/design-team/SKILL.md", "skills/env-setup/SKILL.md", "skills/build-loop/SKILL.md",
-           "rules/tech-stack.md", "rules/testing.md", "HARNESS.md"]
+           "rules/coding.md", "rules/tech-stack.md", "rules/testing.md", "HARNESS.md"]
 
 
 @pytest.mark.parametrize("name", READERS)

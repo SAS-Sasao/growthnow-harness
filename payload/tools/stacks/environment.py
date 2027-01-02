@@ -99,7 +99,7 @@ def check_services(data, name: str) -> list[str]:
         if "build" not in s and not _pinned(s.get("image")):
             bad(f"{at}.image", "版を固定する（mysql:8.4 の形。latest・版なし・変数は、手元と CI で違う物が起きる）")
         health = s.get("healthcheck")
-        if not isinstance(health, dict) or not health.get("test") or health.get("disable"):
+        if not isinstance(health, dict) or health.get("test") in (None, "", [], ["NONE"]) or health.get("disable"):
             bad(f"{at}.healthcheck", "起きたことの確かめ方を書く（無いと、起きる前に試験が始まる）")
         if "container_name" in s:
             bad(f"{at}.container_name", "名前を決めない（同じ機械のほかの作業場所とぶつかる）")
@@ -126,10 +126,10 @@ def _check_values(data: dict, bad) -> None:
             bad(at, "空でない 1 行の文字で書く（数や true は引用符で囲む）")
             continue
         text = str(v)
-        hosts = [text] if re.search(r"(?:^|_|PG)HOST$", k) else REMOTE.findall(text)
+        hosts = [text] if re.search(r"HOST(?:NAME)?$", k) else REMOTE.findall(text)
         if far := [h for h in hosts if h not in LOCAL]:
             bad(at, f"つなぐ先は、この機械（127.0.0.1）だけ。db_reset がデータを消すので、外の DB を書かない: {'・'.join(far)}")
-        mine = ([text] if re.search(r"PORT$", k) else []) + ADDRESS.findall(text)
+        mine = ([text] if k.endswith("PORT") and text.isdigit() else []) + ADDRESS.findall(text)
         used += len(mine)
         if lost := [p for p in mine if p not in ports]:
             bad(at, f"番号 {'・'.join(lost)} を、このファイルの ports が出していない。同じ機械の別の DB（開発用など）につながる")

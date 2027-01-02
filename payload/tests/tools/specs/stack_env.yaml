@@ -28,6 +28,11 @@ items:
   - {id: SE-UT-10, what: 手元のフォルダを付けるのは、読むだけの時だけ, compose: {services.db.volumes: ["../.data/mysql:/var/lib/mysql", "/srv/dev:/var/lib/mysql:rw", "~/d:/x", "${D}:/x", {type: bind, source: ./a, target: /x}]}, says: [../.data/mysql, /srv/dev, ~/d, "${D}", ./a]}
   - {id: SE-UT-26, what: 読むだけのフォルダと、この組だけの入れ物は通る, compose: {services.db.volumes: ["./init:/docker-entrypoint-initdb.d:ro", "data:/var/lib/mysql", /var/tmp/x, {type: bind, source: ./a, target: /x, read_only: true}, {type: volume, source: data, target: /y}, {type: tmpfs, target: /z}], volumes: {data: null}}, says: []}
   - {id: SE-UT-19, what: 外の番号・住所・別の種類を書いている（外の番号は道具が決める）, compose: {services.db.ports: ["127.0.0.1:3306:3306", "3307:3306", "3300-3310", "3306/udp", {target: 3306, published: 3306}]}, says: ["127.0.0.1:3306:3306", "3307:3306", 3300-3310, 3306/udp, published]}
+  - id: SE-UT-71
+    what: 手元の環境変数を DB に入れる書き方（変数の穴・値の無い環境変数）。手元と CI で違う DB になる
+    compose: {services.db.environment: {A: "${DATABASE_URL}", B: $HOME, C: null, D: "a$$b"}, services.b: {image: "a:1", healthcheck: {test: [CMD, "x-${E}"]}, environment: [F, "G=1", "H=$$x"]}}
+    says: [services.db.environment.A, services.db.environment.B, services.db.environment.C, services.b.healthcheck.test, services.b.environment.F]
+  - {id: SE-UT-72, what: 入れ物の中で読む変数（$$）と、値のある環境変数は通る, compose: {services.db.environment: ["G=1", "H=", "I=$$x"], services.db.healthcheck.test: [CMD-SHELL, "ping -u$$USER"]}, says: []}
   - {id: SE-UT-21, what: services が無い, compose: {services: null}, says: [services]}
   - {id: SE-UT-27, what: 形の違い（並びでない・組でない）, compose: {services.db.ports: 3306, services.db.volumes: a, services.b: x, volumes: [a]}, says: [services.db.ports, services.db.volumes, services.b, volumes]}
   # ---- 接続の値。つなぐ先は穴（${db.host} など）だけで書く

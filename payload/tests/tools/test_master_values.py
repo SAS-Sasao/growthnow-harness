@@ -165,12 +165,18 @@ def test_残すと決めた値の食い違いは_作業中は警告_設計の凍
 
 # ---------------------------------------------------------------- ほかの検査・一覧
 def test_残す先と書いた項目は_写しの理由を二重に書かなくてよい(tmp_path):
-    def copied(root):
+    def copied(root, decision=None):
+        project(root, {})
+        rel = f"{ENTITIES}/{NUMBER['受注ヘッダ']}.yaml"
+        doc = yaml.safe_load((root / rel).read_text(encoding="utf-8"))
+        doc["attributes"].append({"name": "納品先住所", "column": "destination_address", "type": "string(100)"})
+        next(a for a in doc["attributes"] if a["name"] == "納品先").update({"master_values": decision} if decision else {})
+        dump(root, rel, doc)
         rep = spec_check.Report()
         DS.check(spec_check.Repo(root, rep), rep)
-        return [i["msg"] for i in rep.items if i["code"] == "D13" and "受注明細" in i["msg"]]
-    assert copied(project(tmp_path / "a", {}))
-    assert copied(project(tmp_path / "b", {"set": {"受注明細.商品": SPEC["decisions"]["商品名を残す"]}})) == []
+        return [i["msg"] for i in rep.items if i["code"] == "D13" and "納品先住所" in i["msg"]]
+    assert len(copied(tmp_path / "a")) == 1
+    assert copied(tmp_path / "b", {"keep": ["住所"], "into": ["納品先住所"], "when": "受注が確定した時", "reason": "送った先を確かめるため"}) == []
 
 
 def test_一覧は_全部の所の決めと_外した理由を出す(tmp_path):

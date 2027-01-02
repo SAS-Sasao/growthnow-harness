@@ -5,7 +5,7 @@
 #   values … 影響の一覧に「残した値から出す」と出る画面・帳票。field は、受注一覧の帳票に足す 1 項目
 target: tools/change_log.py
 add:
-  - {id: CS-UT-01, what: 台帳の無い案件で 1 件目を起こす, tags: [spec/v1], args: {title: 定期の注文を足す, by: 営業事務, content: 毎月の注文を自動で作る, reason: 手で入れる手間を減らす, kind: 追加, on: 2027-01-05}, expect: {id: CR-001, title: 定期の注文を足す, requested_by: 営業事務, raised_on: "2027-01-05", kind: 追加, baseline: 設計の第 1 版, decision: ""}}
+  - {id: CS-UT-01, what: 台帳の無い案件で 1 件目を起こす, tags: [spec/v1], args: {title: 定期の注文を足す, by: 営業事務, content: 毎月の注文を自動で作る, reason: 手で入れる手間を減らす, kind: 追加, "on": "2027-01-05"}, expect: {id: CR-001, title: 定期の注文を足す, requested_by: 営業事務, raised_on: "2027-01-05", kind: 追加, baseline: 設計の第 1 版, decision: ""}}
   - {id: CS-UT-02, what: 台帳があれば次の番号で足し、前の行は変えない, tags: [spec/v1], have: true, args: {title: x, by: 営業事務, content: c, reason: r, kind: 変更}, expect: {id: CR-002}}
   - {id: CS-UT-03, what: 基準の版は一番新しい凍結の版, tags: [spec/v1, spec/v2, spec/v10], args: {title: x, by: a, content: c, reason: r, kind: 変更}, expect: {baseline: 設計の第 10 版}}
   - {id: CS-UT-04, what: 設計の凍結の前なら要件の版, tags: [req/v3], args: {title: x, by: a, content: c, reason: r, kind: 変更}, expect: {baseline: 要件の第 3 版}}
@@ -13,7 +13,7 @@ add:
   - {id: CS-UT-06, what: 件名が無ければ断る, tags: [], args: {by: a, content: c, kind: 変更}, say: 件名}
   - {id: CS-UT-07, what: 依頼元が無ければ断る, tags: [], args: {title: x, content: c, kind: 変更}, say: 依頼元}
   - {id: CS-UT-08, what: 選べない種類は断る, tags: [], args: {title: x, by: a, content: c, kind: 改造}, say: 種類}
-  - {id: CS-UT-09, what: 日付でない起票日は断る, tags: [], args: {title: x, by: a, content: c, kind: 変更, on: きのう}, say: 起票日}
+  - {id: CS-UT-09, what: 日付でない起票日は断る, tags: [], args: {title: x, by: a, content: c, kind: 変更, "on": きのう}, say: 起票日}
 base:
   - {id: CS-UT-11, what: 設計の凍結の版があればそのタグ, tags: [spec/v1, req/v4], expect: spec/v1}
   - {id: CS-UT-12, what: 番号の大きい版を採る, tags: [spec/v2, spec/v10], expect: spec/v10}

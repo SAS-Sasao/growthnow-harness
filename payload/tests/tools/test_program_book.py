@@ -233,22 +233,30 @@ def test_本の置き場所は_文書の目録の番号と名前から決まる(
     assert program_list.BOOK == "deliverables/" + deliverable_paths.doc_file(doc, "xlsx")
 
 
-def test_文書一式の生成からも同じ本が出て_中身が同じなら作り直さない(tmp_path):
+def test_文書一式の生成からも同じ本が出て_中身が同じなら作り直さない(tmp_path, monkeypatch):
     import render
-    root = project(tmp_path)
+    made = []
+    build = program_list.make_book
+    monkeypatch.setattr(program_list, "make_book", lambda m, out: (made.append(out.name), build(m, out)))
+    root, out = project(tmp_path), tmp_path / "deliverables"
     doc = {"id": "DOC-B10", "name": "プログラム一覧", "stage": "実装", "phase": "実装", "file_name": "プログラム一覧", "formats": ["xlsx"], "xlsx": "programs", "purpose": "規模を示す。",
            "parts": [{"part": "1", "name": "一覧", "expects": [MAP]}]}
     put(root, {"docs/documents.yaml": yaml.safe_dump({"documents": [doc]}, allow_unicode=True), "project.yaml": "project: {name: 試し, business: main}\n"})
-    res = render.render(root, root / "deliverables", today="2028-04-01")
+    assert "DOC-B10" not in dict(render.render(root, out, today="2028-04-01")["documents"]), "作ると決めるまでは作らない"
+    put(root, {"docs/00-project/tailoring.yaml": yaml.safe_dump({"items": [{"doc": "DOC-B10", "create": "作成する", "reason": "保守に渡す", "decided_on": "2028-04-01"}]}, allow_unicode=True)})
+    res = render.render(root, out, today="2028-04-01")
     assert res["errors"] == [] and dict(res["documents"])["DOC-B10"] == [program_list.BOOK.removeprefix("deliverables/")], res["warnings"]
     book = root / program_list.BOOK
-    made = book.stat().st_mtime_ns
-    assert book.with_name(book.stem + "_規模.tsv").is_file()
-    render.render(root, root / "deliverables", today="2028-04-02")
-    assert book.stat().st_mtime_ns == made, "中身が同じなのに作り直した"
+    assert book.with_name(book.stem + "_規模.tsv").is_file() and len(made) == 1
+    assert program_list.BOOK.removeprefix("deliverables/").replace(".xlsx", "_規模.tsv") in res["keep"]
+    assert tool(root, "write")[0] == 0 and tool(root, "check", "--book")[0] == 0         # 文書一式の側が書く印を足しても、指紋が読める
+    render.render(root, out, today="2028-04-02")
+    assert len(made) == 1, "中身が同じなのに作り直した"
     put(root, {"src/app/domain/order.py": '"""受注。"""\nLIMIT = 1\nMORE = 2\n'})
-    render.render(root, root / "deliverables", today="2028-04-02")
-    assert book.stat().st_mtime_ns != made
-    put(root, {"scripts/run.sh": "echo 1\n"})                                             # 測れないときは、古い本を残して知らせる
-    res = render.render(root, root / "deliverables", today="2028-04-02")
-    assert any("scripts/run.sh" in w for w in res["warnings"]) and book.is_file()
+    assert [x for x in render.check(root, out) if "B10" in x] == [], "本とソースのずれは program_list の check が見る。原本との照合では作り直さない"
+    assert len(made) == 1
+    render.render(root, out, today="2028-04-02")
+    assert len(made) == 2
+    put(root, {"scripts/run.sh": "echo 1\n"})                                             # 測れないときは、前の本を残して知らせる
+    res = render.render(root, out, today="2028-04-02")
+    assert any("scripts/run.sh" in w for w in res["warnings"]) and book.is_file() and len(made) == 2

@@ -38,22 +38,22 @@ def test_どのソースも_5_つのどれか_1_つに入るか_名前を出し�
     root = project(tmp_path)
     here = {f"{place}/{n}".lstrip("/"): t for n, t in NAMES.items()}
     put(root, here)
-    try:
-        m = S.measure(root)
-    except S.CannotMeasure as e:
-        said = "\n".join(e.why)
-        lost = [p for p in here if any(w.startswith(f"{p}: ") for w in e.why)]
-        assert lost, said
-        put(root, {p: None for p in lost})
-        here = {p: t for p, t in here.items() if p not in lost}
-        m = S.measure(root)
+    m = None
+    while m is None:                                                   # 止まった物は、名前が出たことを確かめて外し、残りをもう一度測る
+        try:
+            m = S.measure(root)
+        except S.CannotMeasure as e:
+            lost = [p for p in here if any(w.startswith(f"{p}: ") for w in e.why)]
+            assert lost, e.why
+            put(root, {p: None for p in lost})
+            here = {p: t for p, t in here.items() if p not in lost}
     assert tuple(m["sources"]) == CLASSES
     assert {p: classes_of(m, p) for p in here if len(classes_of(m, p)) != 1} == {}
 
 
 def test_全部のソースは_5_つの和になり_検査と本の両方に出る(tmp_path):
     """合計の式: 全部のソース ＝ 実コード ＋ 試験 ＋ 自動で作った物 ＋ 数えられない ＋ 外すと決めた物。"""
-    root = project(tmp_path)
+    root = project(tmp_path, {"kinds.0.glob": "db/**"})
     put(root, {"src/app/domain/Credit.java": "class Credit {}\n", "src/web/internal/Orders.test.tsx": "it(\"a\", () => {});\n", "db/migrations/0001.sql": "SELECT 1;\n",
                "tools/mine.py": "X = 1\n"})
     m = S.measure(root)

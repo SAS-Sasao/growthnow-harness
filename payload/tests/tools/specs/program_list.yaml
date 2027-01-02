@@ -277,6 +277,8 @@ base:
         - {glob: "tests/steps/**", kind: シナリオ}
         - {glob: "tests/e2e/**", kind: 画面}
         - {glob: "tests/**", kind: 単体}
+        - {glob: "src/web/**", kind: 画面}
+        - {glob: "src/**", kind: 単体}
       areas:
         - {glob: "tests/e2e/shared/**", area: common, first: true}
         - {glob: "tests/**", area: order}
@@ -347,7 +349,7 @@ sources:
   - {name: 試験の名前なのに試験が読めない物は知らせる, path: src/app/domain/test_data.py, text: "X = 1\n", class: 試験, says: [src/app/domain/test_data.py, 試験が 1 本も読めない]}
   - {name: 名前が似ているだけの物は試験でない, path: src/app/domain/latest.py, text: "\"\"\"最新。\"\"\"\nX = 1\n", class: 実コード}
   - {name: 名前が似ているだけの Java, path: src/app/domain/Latest.java, text: "class Latest {}\n", class: 数えられない}
-  - {name: 定義が試験とする場所の、名前の決まっていない試験, path: apps/checks/a.py, text: "def test_a(): ...\n", define: {source: ["apps/**/*.py"], test: ["apps/checks/**"]}, map: {tests.kinds.2.glob: "**"}, class: 試験}
+  - {name: 定義が試験とする場所の、名前の決まっていない試験, path: apps/checks/a.py, text: "def test_a(): ...\n", define: {source: ["apps/**/*.py"], test: ["apps/checks/**"]}, map: {tests.kinds.2.glob: "**", tests.areas.1.glob: "**"}, class: 試験}
   - {name: 定義が試験とする物の業務機能が決まらなければ止める, path: apps/checks/a.py, text: "def test_a(): ...\n", define: {source: ["apps/**/*.py"], test: ["apps/checks/**"]}, exit: 1, says: ["apps/checks/a.py: test_a", 決まらない]}
   - {name: 定義がソースとするのに roots の外, path: apps/main.py, define: {source: ["apps/**/*.py"]}, exit: 2, says: ["apps/main.py", roots, skip]}
   - {name: 定義に無い場所の、言語の分かるファイル, path: scripts/run.sh, text: "echo 1\n", exit: 2, says: [scripts/run.sh, roots]}
@@ -356,9 +358,9 @@ sources:
   - {name: 読み手の無い言語でも、外にあれば止める, path: batch/A.cbl, text: "       STOP RUN.\n", exit: 2, says: [batch/A.cbl]}
   - {name: roots の外でも skip に理由があれば外す, path: scripts/run.sh, text: "echo 1\n", map: {skip: [{glob: "**/.gitkeep", reason: 空のフォルダを残すための印}, {glob: "scripts/**", reason: 手元だけで使う}]}, class: 外すと決めた物, why: 手元だけで使う}
   - {name: 定義が生成物とする物, path: apps/gen/a.py, define: {source: ["apps/**/*.py"], generated: [{glob: "apps/gen/**", command: make}]}, class: 自動で作った物}
-  - {name: 道具が作る表の文, path: db/migrations/0001.sql, text: "SELECT 1;\n", class: 自動で作った物}
+  - {name: 道具が作る表の文, path: db/migrations/0001.sql, text: "SELECT 1;\n", map: {kinds.0.glob: "db/**"}, class: 自動で作った物}
   - {name: 定義が依存とする物, path: src/web/package.json, text: "{}\n", map: {kinds.1.glob: "**/*.{py,json}"}, class: 外すと決めた物, why: 取り寄せる}
-  - {name: 規模に数えない種類, path: src/app/domain/a.csv, text: "a\n", map: {kinds.3: {glob: "**/*.csv", kind: データ, count: false}}, class: 外すと決めた物, why: データ}
+  - {name: 規模に数えない種類, path: src/app/domain/a.csv, text: "a\n", map: {kinds.3.glob: "**/*.csv", kinds.3.kind: データ, kinds.3.count: false}, class: 外すと決めた物, why: データ}
   - {name: 配ったファイル, path: scripts/given.sh, text: "echo 1\n", more: {.harness/lock.yaml: "files:\n  scripts/given.sh: abc\n"}, class: 外すと決めた物, why: 配った}
   - {name: 開発の道具のフォルダ, path: tools/mine.py, class: 外すと決めた物, why: 道具}
   - {name: 実コードがあるのに試験の無い業務機能は、名前を出して知らせる, path: src/web/shared/a.ts, text: "// a\nexport const a = 1;\n", more: {tests/e2e/shared/test_table.py: ""}, class: 実コード, says: [共通, 試験が 1 本も無い]}

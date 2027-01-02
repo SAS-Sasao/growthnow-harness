@@ -8,7 +8,7 @@
 マージの条件: 権限の表の段（main へは W12、作業の枝どうしは N03）が人を待つでない・ドラフトでない・
 CI の検査を先に読んで全部合格・レビュー合格の記録（PR が足した実行の記録の review が pass）。
 main へはさらに、承認者（lead-policy.yaml の approvers）の合格（PR の Approve か、コメント「レビュー合格 <head の 7 桁>」。
-実行の記録は案件リードが書けるので、それだけでは main へマージしない）と、merge_always_wait_paths（ハーネス・仕様・権限の表など）に触っていないこと。
+実行の記録は案件リードが書けるので、それだけでは main へマージしない）と、merge_always_wait_paths（ハーネス・仕様・権限の表など）と、作り方の定義が指す表の作成の文・試験の DB に触っていないこと。
 権限の表と案件の値は、作業中の枝でなく、fetch した後の既定の枝（refs/remotes/origin/main）の中身を読む。fetch に失敗したら何もしない。
 終了コード: 0 = マージした（閉じた） / 1 = 条件を満たさない（人を待つ）か失敗
 """
@@ -26,6 +26,7 @@ import lead_authority as LA  # noqa: E402
 import gh_rest as GR  # noqa: E402
 import lead_brief as LB  # noqa: E402
 import source_yaml as yaml  # noqa: E402
+from stacks import definition as D  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 RECORDS = ("docs/00-project/lead/", "docs/00-project/runs/")
@@ -61,6 +62,24 @@ def authority(root: pathlib.Path, run) -> tuple[dict, str]:
     except ValueError as e:
         raise Refused(f"既定の枝の権限の表が読めない（{e}）") from e
     return cfg, default
+
+
+def defined(root: pathlib.Path, ref: str) -> list[str]:
+    """作り方の定義が指す、人が承認する所（own_ddl の表の作成の文・env.services の試験の DB）。機械が設計と照らさないので、人が見る。
+    場所は案件ごとに違うため、表に書き写さず、既定の枝の定義から読む（定義そのものの変更は、表の側で人を待つ）。"""
+    text = LA._read(root, D.COMPILED, ref)
+    if text is None:
+        return []
+    try:
+        doc = D.parse(text, D.COMPILED)
+        own = doc.get("own_ddl")
+        found = [own["glob"]] if own is not None else []
+        found += [s for c in doc["components"] if (s := (c.get("env") or {}).get("services")) is not None]
+        if not all(isinstance(g, str) and g for g in found):
+            raise TypeError("場所が文字でない")
+        return found
+    except (D.DefinitionError, KeyError, TypeError, AttributeError) as e:
+        raise Refused(f"既定の枝の作り方の定義が読めないので、人を待つ（{e}）") from e
 
 
 def view(root: pathlib.Path, run, pr: int) -> dict:
@@ -151,6 +170,8 @@ def judge(root: pathlib.Path, run, pr: int) -> dict:
         why.append("CI が合格でない: " + ", ".join(bad[:5]))
     if op == "W12":
         hit = [f for f in files if any(fnmatch.fnmatch(f, g) for g in cfg["merge_always_wait_paths"])]
+        if own := defined(root, f"refs/remotes/origin/{default}"):
+            hit += [f for f in files if f not in hit and D.hit(own, f)]
         if hit:
             why.append("main へは人を待つファイルに触っている: " + ", ".join(hit[:5]))
         if not approved(root, run, pr, info["headRefOid"], cfg["approvers"]):

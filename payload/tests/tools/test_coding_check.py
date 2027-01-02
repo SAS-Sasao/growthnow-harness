@@ -288,3 +288,14 @@ def test_CD_UT_136_担当の案内から_短い決まりに届く():
     assert "coding_std.py check" in (ROOT / ".claude/agents/implementer.md").read_text(encoding="utf-8")
     assert EDITS in (ROOT / ".claude/rules/coding.md").read_text(encoding="utf-8")
     assert re.search(r"coding_std\.py check", (ROOT / ".claude/agents/test-writer.md").read_text(encoding="utf-8"))
+
+
+def test_CD_UT_180_大きいファイルが_1_本あっても_ほかを見る(tmp_path):
+    """道具は 1MB を超えるファイルを初めから飛ばす。データを並べた大きいファイルがあっても、そのファイルもほかのファイルも見る。"""
+    root, base = built(tmp_path)
+    put(root, {"src/web/shared/big.ts": "export const rows = [\n" + "".join(f'  {{ a: {i}, b: "x" }},\n' for i in range(60000)) + "] as any;\n",
+               "src/web/shared/a.ts": "export const read = (no: any) => no;\n"})
+    assert (root / "src/web/shared/big.ts").stat().st_size > 1024 * 1024
+    code, got = result(root, "--base", base)
+    assert got["unseen"] == [] and code == 1
+    assert {(f["rule"], f["path"]) for f in got["stop"]} == {("CS-501", "src/web/shared/a.ts"), ("CS-501", "src/web/shared/big.ts")}

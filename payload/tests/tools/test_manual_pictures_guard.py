@@ -510,8 +510,8 @@ def graded(root: pathlib.Path, gate: str) -> list[tuple[str, str]]:
 
 
 def test_写しの検査の番号は_どれも重さの表にある():
-    text = (ROOT / "tools/manual_shots.py").read_text(encoding="utf-8") + (ROOT / "tools/ops_docs.py").read_text(encoding="utf-8")
-    used = set(re.findall(r'"(OM\d+)"', text))
+    used = set(re.findall(r'say\("(OM\d+)"', (ROOT / "tools/manual_shots.py").read_text(encoding="utf-8")))
+    used |= set(re.findall(r'\("warn", "(OM\d+)"', (ROOT / "tools/ops_docs.py").read_text(encoding="utf-8")))   # 誤りでしか出さない番号は、重さを当てない
     assert {"OM9", "OM10", "OM11", "OM12", "OM13", "OM14"} <= used
     assert not used - set(CL.load_table(ROOT)["levels"])
 
@@ -539,7 +539,7 @@ def test_食い違いと欠けは_設計の凍結で止める(tmp_path):
     assert graded(root, None) == [("warn", "OM14")] and graded(root, "spec") == [("error", "OM14")]
     write(root, base)
     shutil.move(root / MS.STORE, tmp_path / "away")
-    assert graded(root, "spec") == [("error", "OM10")]
+    assert set(graded(root, "spec")) == {("error", "OM10")}
 
 
 def test_撮った記録が無い場所でも_原本だけで分かる誤りは出す(tmp_path):

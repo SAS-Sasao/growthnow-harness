@@ -2,7 +2,7 @@
 
   <命令> [--root 案件] [--component 部品]…    部品を書かなければ全部。打ち方の例は汎用版の手引き「作り方の定義」
     check      DB を起こす compose のファイル（env.services）の静的な確かめ。Docker は要らない
-    prepare    check → 入口 setup と版の照らし → DB を起こし、healthcheck の合格まで待つ → db_reset を 2 度 → 接続の値を CI の後の段へ渡す。
+    prepare    check → 入口 setup と版の照らし（全部の部品。落ちた訳は最後にまとめて出す）→ DB を起こし、healthcheck の合格まで待つ → db_reset を 2 度 → 接続の値を CI の後の段へ渡す。
                途中で落ちるか止められたら、起こした DB を片付ける
     reset      db_reset を打つ。この道具が起こした DB が動いている時だけ
     down       この道具が起こした DB を、データごと消す
@@ -316,8 +316,14 @@ class Environment:
 
     def prepare(self) -> None:
         self.start()
-        for c in self.parts:
-            self._setup(c)
+        lacks = []
+        for c in self.parts:                                        # 人に頼む物を 1 度に出す。1 つ目で止まると、頼み直しが部品の数だけ起きる
+            try:
+                self._setup(c)
+            except Failed as e:
+                lacks.append(str(e))
+        if lacks:
+            raise Failed("\n".join(lacks))
         begun: list[str] = []
         try:
             for name in self.files:

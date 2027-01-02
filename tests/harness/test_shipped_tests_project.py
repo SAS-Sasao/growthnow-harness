@@ -25,7 +25,7 @@ READS_PROJECT_ROOT = ("test_lead_brief.py", "test_docstruct.py", "test_mig_check
 # 前に作った案件: docs/** と .gitignore は同期しないので、最初の版の一覧のままで、後から足した原本が無い
 FIRST_LISTS = ROOT / "tests/harness/fixtures/first-release-lists.yaml"
 ADDED_LATER = ("docs/00-project/check-waivers.yaml", "docs/00-project/environments.yaml", "docs/00-project/lead-policy.yaml",
-               "docs/00-project/lead/inbox.yaml", "docs/00-project/revisions.yaml")
+               "docs/00-project/lead/inbox.yaml", "docs/00-project/revisions.yaml", "docs/00-project/test-unlocks.yaml")
 
 SETUP = textwrap.dedent("""\
     import pathlib, sys, yaml

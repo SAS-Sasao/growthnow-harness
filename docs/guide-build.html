@@ -304,7 +304,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 
 <h3 id="s-始める前に要る物">始める前に要る物</h3>
 <ul>
-<li>凍結した仕様書（タグ <code class="nw">spec/vN</code>）。入っていないシナリオは、一覧に名前が出て、始まらない</li>
+<li>凍結した仕様書（タグ <code class="nw">spec/vN</code>）。入っていないシナリオと、凍結の後に中身を変えたシナリオは、一覧に名前が出て、始まらない</li>
 <li>先に要る機能。一覧の下に「作成済み」か「これから作る」が出る</li>
 <li>Actions で回すときだけ、<a href="./runbook.html#s-特定の機能を実装して-テストする">鍵と GitHub App</a></li>
 </ul>
@@ -340,6 +340,8 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tbody>
 </table>
 </div>
+<p>外した機能のシナリオは作らない。ほかの機能と一緒に確かめるシナリオも作らないので、一覧の「今回は作らないシナリオ」で本数と名前を見る。</p>
+<p>答えは、作る機能・シナリオの中身・デプロイ先・Issue の本文・凍結の版の全部に付く。1 つでも変われば、変わった所を出してもう一度聞く。</p>
 <p>人がいない所（<code class="nw">claude -p</code>）で回すときは、先に会話で一覧に答えてから、<code class="nw">--mode 続き</code> を付けて回す。</p>
 <h3 id="s-GitHub-の-Actions-で回す">GitHub の Actions で回す</h3>
 <ol>
@@ -347,8 +349,9 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>ラベル <code class="nw">loop:run</code> を付ける。一覧が Issue のコメントに出て止まり、<code class="nw">loop:blocked</code> が付く</li>
 <li>一覧を読み、よければラベル <code class="nw">loop:ok</code> を付ける。足す・外すなら、Issue の欄に番号を書き、<code class="nw">loop:run</code> を外して付け直す</li>
 </ol>
-<p><code class="nw">loop:ok</code> で始まるのは、このリポジトリに書ける人が、一覧が出た後に付けたときだけである。一覧が出た後に Issue の本文や設計が変わっていれば、出し直して止まる。</p>
-<p>AI が人の鍵で <code class="nw">loop:ok</code> を付けると、GitHub の記録では人が付けた物と見分けられない。命令を止める守りはあるが、完全ではない。</p>
+<p><code class="nw">loop:ok</code> で始まるのは、このリポジトリに書ける人が、一覧が出た後に付けたときだけである。一覧が出た後に Issue の本文・デプロイ先・設計が変わっていれば、変わった所を出して止まる。作る側は、答えた時の本文だけを読む。</p>
+<p>Issue の欄は「外す機能: FN-006」のように、名前の後ろに書く。名前があるのに値を読めなければ、止まって聞く。</p>
+<p>AI が人の鍵で <code class="nw">loop:ok</code> を付けると、GitHub の記録では人が付けた物と見分けられない。命令を止める守りはあるが、完全ではない。実行の記録の「答えた人」も、手で書き換えた物は見分けられない。</p>
 <h3 id="s-引数">引数</h3>
 <div class="tbl stack">
 <table class="n1">
@@ -426,7 +429,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </div>
 <p>重なりの「重い」は、先に相談して、分けるか順番を決める。「軽い」は、共通の所を触るときだけ気をつける。「確かめていません」は、重なりが無いという意味ではない。</p>
 <h3 id="s-止まったときの続け方">止まったときの続け方</h3>
-<p><code class="cc">/build-loop {Issue 番号} --mode 続き</code> を打つ。済んだ物は飛ばし、確定したテストは書き直さない。範囲が前と同じなら、一覧への答えは要らない。機能かシナリオが増減していれば、もう一度聞く。止まった理由ごとの直し方は<a href="#s-実装が止まった">実装が止まった</a>にある。</p>
+<p><code class="cc">/build-loop {Issue 番号} --mode 続き</code> を打つ。済んだ物は飛ばし、確定したテストは書き直さない。前に答えた時と何も変わっていなければ、一覧への答えは要らない。機能・シナリオ・デプロイ先・Issue の本文のどれかが変わっていれば、変わった所を出してもう一度聞く。止まった理由ごとの直し方は<a href="#s-実装が止まった">実装が止まった</a>にある。</p>
 <h3 id="s-終わると出る物">終わると出る物</h3>
 <p>テスト済みの実装、レビューの点、要件とテストの対応と証拠が、PR に出る。置き場所は<a href="#s-作る成果物">作る成果物</a>にある。</p>
 <h2 id="s-人が決めること">人が決めること</h2>

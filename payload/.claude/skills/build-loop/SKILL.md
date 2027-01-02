@@ -38,14 +38,14 @@ model: opus
 
 `project.yaml` の `run.deploy` が `local`（未設定も同じ）の案件では、守りが外へ公開・反映するコマンドを止める（引数や Issue の「デプロイ先」が `poc`・`aws` でも同じ）。出す段階になったら、人が `run.deploy` を変えて PR にする（AI は書き換えない）。push・PR・CI はふだんどおり。
 
-1. `uv run python tools/deploy_gate.py check --target <モード>` を回す（Actions の build-loop も、ループの前に Issue の本文で同じ検査を回す）
+1. `uv run python tools/deploy_gate.py check --target <モード>` を回す（Actions の build-loop も、ループの前に、人が答えたデプロイ先で同じ検査を回す）
 2. **終了コードが 1 なら、その場で止める。** 出力の「足りないもの」と「先にやること」をそのまま人に見せ、Issue があれば `loop:blocked` を付けて同じ文をコメントする。`aws` で止まったときは、**先にインフラのリポジトリで `/infra-team --env aws` を回して AWS の環境を構築する**よう促す。モードを `local` に落として黙って続けない（人が `local` を選び直したときだけ続ける）
 3. 判定の材料は `docs/00-project/environments.yaml`（環境の記録。インフラのチームが反映のたびに書く）と `project.yaml` の `infra_repo`。Actions（`--ci`）ではさらに、vars・secrets（`poc` は `VERCEL_TOKEN`・`NEON_API_KEY` など）と道具（`poc` は Node.js 22 以上と npx で、Vercel CLI は `vercel@` の固定の版。`aws` は AWS CLI v2）の有無を見る。この 2 つを AI が書き足して通してはいけない（環境の記録はインフラのチームだけが書く）
 
 ## 0.7 範囲の確認（作る前に。答えるまで進まない）
 
-1. `uv run python tools/build_scope.py show <引数>` の一覧と、`uv run python tools/work_overlap.py start <引数>` の重なりを、そのまま人に見せて聞く。答えで足す・外すなら `--add`・`--drop` を付けて出し直し、もう一度聞く。「聞かずに始めてよい」と出たとき（続きで範囲が同じ）だけ、聞かずに進む
-2. 答えを `uv run python tools/build_scope.py record <引数> --run <実行の記録> --by <答えた人> --seen <確かめの番号>` で残す。作る物は `uv run python tools/build_scope.py todo --run <実行の記録>` で読み、引数や Issue の文から読み直さない。作業のブランチで実行の記録を commit・push して、`uv run python tools/gh_rest.py pr-create --draft` で下書きの PR を先に出す（本文の始めは record の出力。ほかの会社に、作業中だと見せるため）
+1. `uv run python tools/build_scope.py show <引数>` の一覧と、`uv run python tools/work_overlap.py start <引数>` の重なりを、そのまま人に見せて聞く。答えで足す・外すなら `--add`・`--drop` を付けて出し直し、もう一度聞く。「聞かずに始めてよい」と出たとき（続きで、入口のほかが前に答えた物と全部同じ）だけ、聞かずに進む
+2. 答えを `uv run python tools/build_scope.py record <引数> --run <実行の記録> --by <答えた人> --seen <確かめの番号>` で残す。作る物・デプロイ先・指示の文は `uv run python tools/build_scope.py todo --run <実行の記録>` の出力で読み、引数や Issue の本文から読み直さない（答えた後に書き換わっていることがある）。作業のブランチで実行の記録を commit・push して、`uv run python tools/gh_rest.py pr-create --draft` で下書きの PR を先に出す（本文の始めは record の出力。ほかの会社に、作業中だと見せるため）
 3. 人がいないとき（Actions・案件リード・AskUserQuestion が使えない）は、答えを自分で作らない。Actions では、人が `loop:ok` で答えた範囲の記録を `record --run <実行の記録> --approved .claude/state/build-scope.json` で使う。答えが無ければ（終わりの値 3）、一覧を Issue か受け箱に出して止める。「おすすめ」を答えの代わりにしない。`loop:ok` を AI が付けない
 4. シナリオのファイルが複数なら、1 章から 3 章までを 1 本ずつ順に回し、1 本が終わるたびに `uv run python tools/build_scope.py done --run <実行の記録> --feature <シナリオのファイル>` を打つ（続きは、ここから次を決める）。push の前に `uv run python tools/work_overlap.py push` を回す。重なりは止めずに知らせる。範囲の外を変えたら、実行の記録の `scope_allow: [{path, reason}]` に理由を書く
 

@@ -40,6 +40,10 @@ paths:
 - 確定していない技術を、設計・コード・環境に持ち込まない
 - 版は確定のときに固定する（`latest` を使わない）。`version` は引用符で囲む（囲まないと 3.10 が 3.1 になる）
 
+## 環境を作れるかの確かめ
+
+確定の前に、PC に無い道具か製品（言語の SDK・商用の DB など）があれば、`.claude/skills/env-setup/references/setup-types.md` の型の表で「作業する PC・CI・客先の網で環境を作れるか」に答える。答えは作り方の定義の `env.tools` の上の注記に残す。「できない」が残るなら確定せず、人に出す。環境を作る段で初めて分かると、設計をやり直すことになる。
+
 ## 置き場所で動くかの照らし
 
 技術を選んだら、行に `fit`（表の番号と版。形は design-docs の schemas.md）を書き、`uv run python tools/tech_fit.py check` で、公式の頁から作った対応の表（`templates/standards/tech-fit.yaml`）と照らす。結果は 使える・条件つき・使えない・未確認 の 4 つ。

@@ -35,6 +35,8 @@ model: opus
 | 4 計画 | pm-planner・risk-manager・estimator・test-planner・migration-planner・infra-planner | `04-plan/` の PJ 計画・WBS（pm-planner が持つ）・課題とリスク・見積もり・**全体テスト計画と総合テストの観点（test-planner）・移行計画（migration-planner）・インフラ方針（infra-policy.yaml。infra-planner。環境の役割と段階・クラウドの選定・可用性・バックアップと DR・セキュリティ・運用・コスト・IaC と変更管理を、非機能要件を根拠に）** | 仮置きの問合せごとにリスクがある（仮置きが無ければ不要）。見積もりの各行の WBS が plan にある。テストの段と移行の日程が WBS と合う。Z1〜Z3 の残りを PM に見せる（要件の承認ではエラー）。I1 が 0 件（インフラ方針の記載事項 `templates/checklists/infra-policy.yaml` の空きが無い。フェーズゲートの要件の承認 `--release req` ではエラー）。成果物一覧と成果物定義書（DOC-X04。作成する成果物の章ごとの記載項目と範囲・粒度）は `render.py` が同じ回で作るので、作成の要否（テーラリング）を PM に確かめてから生成し、N3・N4 が 0 件であることを見る |
 | 5 図解（見せる層） | doc-visualizer | 目録の章ごとの図とキャプション、生成した文書（`deliverables/`） | 全章に図か「要らない理由」がある。図だけで全体が掴める。図と詳細の表が食い違わない（PNG を見て確かめる）。体制図・アーキテクチャ全体図・業務フロー・ガントチャート・見積の内訳は必ず図にする |
 
+段 3 の技術の案に、PC に無い道具か製品があれば（RFP で技術が決まっている時も）、案に書く前に `.claude/skills/env-setup/references/setup-types.md` の型の表を見て、型と「できない」の有無だけを system-architect に答えさせる。結果は実行の記録の `notes` に残す。「できない」があれば、承認と見積の前に PM に出す。
+
 段 3 の fr-analyst は、機能要件と画面一覧を起こした後に**アプリとして要る機能の点検**を回す（`tools/common_check.py list` → 言えるものは原本に足し、言えないものは `propose` で種類「提案」の問合せの候補 `C-CC-NN` にする。点検表は `templates/checklists/common-functions.yaml`（パスワードの再設定・ロック・ログアウト・一覧の出力・エラーの画面 など）と `common-screens.yaml`。オーナー指摘 2026-12-20 夕）。リードは段の終わりに V3・V4 の残りが「足した・除外した・提案した」のどれかになっているかを見る。
 段 3 の data-architect は fr-analyst の機能要件が書けてから立ててよい（エンティティの根拠に機能要件を引くため）。基本設計のエンティティ定義は、このデータモデル（概念）を分けて属性を足す（`concept: CE-NNN` でつなぐ）。
 段 4 は 5 人になる。上限の 3〜5 人に収めるため、test-planner と migration-planner は pm-planner の WBS が書けてから立ててよい（テストの段と移行の日程を WBS に合わせるため）。テストは V 字で上流から作る: 要件定義で全体テスト計画と総合テストの観点、基本設計で結合テスト仕様書、詳細設計で単体テスト仕様書（設計チーム）。

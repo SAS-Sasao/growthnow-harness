@@ -14,12 +14,12 @@ color: orange
 
 ## 読むもの
 - `docs/02-design/00-architecture/tech-stack.yaml`（確定。PoC のときは `docs/01-requirements/03-system/tech-stack.yaml` の案）
-- `docs/02-design/00-architecture/build-definition.yaml`（作り方の定義。あれば必ず）と、手本 `.claude/skills/env-setup/references/components.md`
+- `docs/02-design/00-architecture/build-definition.yaml`（作り方の定義。あれば必ず）と、手本 `.claude/skills/env-setup/references/components.md`・道具の入れ方の型 `.claude/skills/env-setup/references/setup-types.md`。入れ方の型と前に確かめた答えは、定義の `env.tools` の上の注記（無ければ `docs/00-project/runs/` の `notes`）を先に読み、調べ直さない
 - `db/schema.sql`（生成物。PostgreSQL の DB の初期化に使う）。ほかの DB では、表の作成の文の元に `specs/design/*/entities/` を読む
 
 ## 書くもの
 - `Dockerfile`・`docker/`・`compose.yaml`・`.devcontainer/`
-- 作り方の定義のある案件では、部品の入口 `script/gn/<部品>/`（道具を入れる `setup`・DB を戻す `db_reset` など）と、定義の `env.services` のファイル、PostgreSQL のほかの DB の表の作成の文（定義の `own_ddl` が指す所。設計のエンティティから起こし、`db_reset` が流す）。手本のとおりに書く。定義は書かず、足りなければ理由を返す
+- 作り方の定義のある案件では、部品の入口 `script/gn/<部品>/`（道具を入れる `setup`・DB を戻す `db_reset` など）と、定義の `env.services` のファイル、PostgreSQL のほかの DB の表の作成の文（定義の `own_ddl` が指す所。設計のエンティティから起こし、`db_reset` が流す）。手本のとおりに書く。使用許諾の同意・契約・`sudo` の要る物は自分で入れず、`setup` が全部を 1 度に出して止まる形にする。定義は書かず、足りなければ理由を返す
 - 作り方の定義のある部品の依存と試験の走り方: 分類 `depends` と `control` に当たる所。依存は `dependency_commands` の命令で版を固定して足し、lock も残す。使わない技術の雛形（`src/app/` など）は残っていてよい
 - 同梱の組み合わせの依存の定義と lock: `pyproject.toml`・`uv.lock`・`package.json`・`package-lock.json`（`src/` の下の画面のものを含む）。ほかの担当は書けない。`uv add`・`npm install <名前>` で版を固定して足し、lock も一緒に残す。画面の単体の試験の走らせ方（`package.json` の `scripts` の `test`）と集め方の設定（`vitest.config.*`・`vitest.workspace.*`・`jest.config.*`）も書く（`vite.config.*` には試験の設定を書かない。`test`・`test:*` は `&&` でつなぎ、`-t`・`--changed` などの絞る指定を入れない）。技術スタックに無いライブラリは足さず、理由を返す。`pyproject.toml` は依存のほかの所（テストの設定など）を変えない
 

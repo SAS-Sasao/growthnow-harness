@@ -1092,7 +1092,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/environment.py prepare</code></div></td>
-<td><div class="cw xl"><span class="s"><code class="nw">check</code> → <code class="nw">setup</code> と版の照らし → DB を起こして healthcheck の合格まで待つ → <code class="nw">db_reset</code> を 2 度。</span><span class="s">2 度目で、表のある DB からも戻せることを見る。</span><span class="s">途中で落ちるか止められたら、起こした DB を片付ける</span></div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">check</code> → <code class="nw">setup</code> と版の照らし（Docker が無くても全部の部品を見て、足りない物を最後にまとめて出す）→ DB を起こして healthcheck の合格まで待つ → <code class="nw">db_reset</code> を 2 度。</span><span class="s">2 度目で、表のある DB からも戻せることを見る。</span><span class="s">途中で落ちるか止められたら、起こした DB を片付ける</span></div></td>
 </tr>
 <tr>
 <td><div class="cw"><code>uv run python tools/stacks/environment.py reset</code></div></td>

@@ -36,7 +36,10 @@ class Machine:
             p.write_text(text, encoding="utf-8")
             p.chmod(0o755)
 
-    def setup(self, system: str, machine: str, gets: str = "") -> subprocess.CompletedProcess:
+    def setup(self, system: str, machine: str, gets: str = "", **fakes: str) -> subprocess.CompletedProcess:
+        for name, text in fakes.items():
+            (self.tmp / "bin" / name).write_text(text, encoding="utf-8")
+            (self.tmp / "bin" / name).chmod(0o755)
         (self.tmp / "out/versions.txt").unlink(missing_ok=True)
         return subprocess.run([str(self.tmp / "script/gn/api/setup"), str(self.tmp / "out")], cwd=self.tmp, capture_output=True, text=True, timeout=30,
                               env={"PATH": f"{self.tmp / 'bin'}:{os.environ['PATH']}", "HOME": str(self.home), "LOG": str(self.tmp / "log"), "OS": system, "MACHINE": machine, "GETS": gets})
@@ -91,6 +94,40 @@ def test_置いてある物が動かなければ_取り直す(box):
     p = box.setup("Linux", "x86_64")
     assert p.returncode == 0 and box.read("out/versions.txt") == ["go\t1.27.5"] and len(box.placed()) == 1, p.stderr
     assert len(box.read("log.get")) == 2
+
+
+CURL = FAKES["curl"]
+
+
+def test_取り寄せられなければ_訳と見る所を出して止まる(box):
+    p = box.setup("Linux", "x86_64", curl='#!/bin/sh\necho "curl: (7) Failed to connect" >&2\nexit 7\n')
+    assert p.returncode == 1 and [w for w in ("curl: (7)", "https://go.dev/dl/go1.27.5", "HTTPS_PROXY", "CURL_CA_BUNDLE", "社内の置き場", "打ち直す") if w not in p.stderr] == [], p.stderr
+    assert box.placed() == []
+    assert box.setup("Linux", "x86_64", curl=CURL).returncode == 0               # 直したら、同じ命令で続けられる
+
+
+def test_指紋が合わなければ_置かず_書き換えないと言う(box):
+    p = box.setup("Linux", "x86_64", shasum="#!/bin/sh\ncat > /dev/null\nexit 1\n")
+    assert p.returncode == 1 and box.placed() == [] and "指紋が合わない" in p.stderr and "書き換えない" in p.stderr, p.stderr
+
+
+def test_空きが足りなければ_取り寄せる前に止まる(box):
+    p = box.setup("Linux", "x86_64", df='#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "tmpfs 307200 0 307200 0% /x"\n')
+    assert p.returncode == 1 and "500 MB 要る（今 300 MB）" in p.stderr and box.read("log.get") == [], p.stderr
+
+
+def test_取り寄せた物は_道具が片付けるフォルダの中だけに置く(box):
+    """落ちても時間切れでも、数百 MB の物が一時の場所に残らない。"""
+    assert box.setup("Linux", "x86_64").returncode == 0
+    assert [str(p.relative_to(box.tmp)).split("/")[0] for p in box.tmp.rglob("go.tar.gz")] == ["out"]
+
+
+def test_置いた物が動かない訳を出す(box):
+    """OS の部品が足りないと、取り寄せた物は正しくても動かない。道具の言い分を隠すと、版の違いに見える。"""
+    broken = CURL.replace("#!/bin/sh\\necho go%s\\n", "#!/bin/sh\\necho libfoo.so is missing >&2; exit 1 #%s\\n")
+    assert broken != CURL
+    p = box.setup("Linux", "x86_64", curl=broken)
+    assert p.returncode == 1 and "libfoo.so is missing" in p.stderr and "OS の部品" in p.stderr and box.placed() == [], p.stderr
 
 
 # ---------------------------------------------------------------- TypeScript と Node の例
@@ -163,3 +200,59 @@ def test_試験のファイルが無い間は_Node_に試験を探させない(n
     assert node.enter("test", str(node.tmp / "out"), "UT-001", "UT-003").returncode == 0
     (said,) = node.read("log.node")
     assert "--test-name-pattern=UT-001|UT-003" in said and said.endswith(" apps/api/test/fee.test.ts") and f"{node.tmp}/out/unit.xml" in said
+
+
+# ---------------------------------------------------------------- 取り寄せる例の全部に当てる、止まり方の決まり
+FETCHING = {"Go と MySQL": (Machine, "https://go.dev/dl/go1.27.5", "go.tar.gz"), "TypeScript と Node": (NodeMachine, "https://nodejs.org/dist/v24.16.0/node-v24.16.0", "node.tar.gz")}
+
+
+@pytest.fixture(params=FETCHING)
+def fetch(request, tmp_path):
+    make, url, name = FETCHING[request.param]
+    return make(tmp_path), url, name
+
+
+@pytest.mark.listing
+def test_取り寄せる例は_全部が止まり方の試験に当たる():
+    assert {k for k, v in examples().items() if "curl " in v.get("script/gn/api/setup", "")} == set(FETCHING)
+
+
+def test_取り寄せる例は_取れない時に訳と見る所を出す(fetch):
+    box, url, _ = fetch
+    good = (box.tmp / "bin/curl").read_text(encoding="utf-8")
+    p = box.setup("Linux", "x86_64", curl='#!/bin/sh\necho "curl: (7) Failed to connect" >&2\nexit 7\n')
+    assert p.returncode == 1 and [w for w in ("curl: (7)", url, "HTTPS_PROXY", "CURL_CA_BUNDLE", "社内の置き場", "打ち直す") if w not in p.stderr] == [], p.stderr
+    assert box.placed() == [] and box.setup("Linux", "x86_64", curl=good).returncode == 0
+
+
+def test_取り寄せる例は_指紋違いで訳を出し_書き換えさせない(fetch):
+    box, url, _ = fetch
+    p = box.setup("Linux", "x86_64", shasum="#!/bin/sh\ncat > /dev/null\nexit 1\n")
+    assert p.returncode == 1 and box.placed() == [] and [w for w in ("指紋が合わない", url, "書き換えない", "打ち直す") if w not in p.stderr] == [], p.stderr
+
+
+def test_取り寄せる例は_空きが足りなければ取る前に止まる(fetch):
+    box, *_ = fetch
+    p = box.setup("Linux", "x86_64", df='#!/bin/sh\necho "Filesystem 1024-blocks Used Available Capacity Mounted"\necho "tmpfs 102400 0 102400 0% /x"\n')
+    assert p.returncode == 1 and "MB 要る（今 100 MB）" in p.stderr and box.read("log.get") == [], p.stderr
+
+
+def test_取り寄せる例は_動かない訳を出し_取った物を片付くフォルダにだけ置く(fetch):
+    box, _, name = fetch
+    good = (box.tmp / "bin/curl").read_text(encoding="utf-8")
+    broken = good.replace("'#!/bin/sh\\n", "'#!/bin/sh\\necho libfoo.so is missing >&2; exit 1\\n")
+    assert broken != good
+    p = box.setup("Linux", "x86_64", curl=broken)
+    assert p.returncode == 1 and "libfoo.so is missing" in p.stderr and "OS の部品" in p.stderr and box.placed() == [], p.stderr
+    assert {str(x.relative_to(box.tmp)).split("/")[0] for x in box.tmp.rglob(name)} == {"out"}
+
+
+def test_取り寄せる例は_依存が取れない時も見る所を出す(fetch):
+    box, _, name = fetch
+    curl = (box.tmp / "bin/curl").read_text(encoding="utf-8")
+    if name.startswith("go"):                                                 # 依存を取るのは、取り寄せた go そのもの
+        p = box.setup("Linux", "x86_64", curl=curl.replace("'#!/bin/sh\\n", "'#!/bin/sh\\n[ \"$1\" = mod ] && { echo no such host >&2; exit 1; }\\n"))
+    else:
+        p = box.setup("Linux", "x86_64", npm='#!/bin/sh\necho "no such host" >&2\nexit 1\n')
+    assert p.returncode == 1 and [w for w in ("no such host", "依存を入れられない", "社内の置き場", "打ち直す") if w not in p.stderr] == [], p.stderr
+    assert box.read("out/versions.txt") == []

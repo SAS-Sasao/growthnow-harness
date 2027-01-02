@@ -307,7 +307,7 @@ CI では、自分で書いた部品 1 つに 1 組の job `conform` が、PR �
 | 命令 | すること |
 |---|---|
 | `uv run python tools/stacks/environment.py check` | DB を起こす compose のファイルを確かめる。Docker は要らない |
-| `uv run python tools/stacks/environment.py prepare` | `check` → `setup` と版の照らし → DB を起こして healthcheck の合格まで待つ → `db_reset` を 2 度。2 度目で、表のある DB からも戻せることを見る。途中で落ちるか止められたら、起こした DB を片付ける |
+| `uv run python tools/stacks/environment.py prepare` | `check` → `setup` と版の照らし（Docker が無くても全部の部品を見て、足りない物を最後にまとめて出す）→ DB を起こして healthcheck の合格まで待つ → `db_reset` を 2 度。2 度目で、表のある DB からも戻せることを見る。途中で落ちるか止められたら、起こした DB を片付ける |
 | `uv run python tools/stacks/environment.py reset` | `db_reset` を打つ。この道具が起こした DB が動いている時だけ打つ |
 | `uv run python tools/stacks/environment.py down` | この道具が起こした DB を、データごと消す |
 

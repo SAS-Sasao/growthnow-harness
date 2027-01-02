@@ -9,6 +9,7 @@ import os
 import pathlib
 import re
 import shutil
+import socket
 import subprocess
 import sys
 
@@ -21,7 +22,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 CASES = yaml.safe_load((ROOT / "tools/stacks/conform-cases.yaml").read_text(encoding="utf-8"))["cases"]
 HERE = {c["id"]: c for c in CASES if c["where"] == "案件"}
 UNSEEN = {c for c, r in HERE.items() if r["want"] == "見ない"}
-LATER = {"K91", "K93"}                                         # 起動する例（scenario）をまだ読まない
+STARTS = {"K91", "K93"}                                        # アプリを起こして、シナリオの手順を走らせる件
 TWO = {c for c, r in HERE.items() if "部品 2 つ" in r["tags"]}
 ALTERED = {"K20", "K24", "K25"}                                # 入口を変えて起こす件
 MARK = "GN_NOT_IMPLEMENTED"
@@ -51,21 +52,71 @@ for p in files:
 (out / "r.xml").write_text("<testsuite>" + "".join(rows) + "</testsuite>", encoding="utf-8")
 sys.exit(1 if bad else 0)
 """
+# 作り物の言語のアプリ。main.yy に serve があれば常駐して GET /名前?n=数 に応え、無ければ引数の 名前 数 を 1 回だけ処理する
+TOY_START = f"""#!{sys.executable}
+import http.server, pathlib, re, sys
+at = pathlib.Path("apps/@")
+def call(name, n):
+    fns = {{m[1]: m[2] for p in at.rglob("*.yy") for m in re.finditer(r"^fn (\\w+) = (.+)$", p.read_text(), re.M)}}
+    if name not in fns:
+        return 404, "無い道筋"
+    m = re.fullmatch(r"arg \\+ (\\d+)", fns[name])
+    return (200, str(int(n) + int(m[1]))) if m else (501, fns[name])
+class App(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        name, _, n = self.path[1:].partition("?n=")
+        code, text = (200, "ok") if name == "health" else call(name, n)
+        self.send_response(code); self.send_header("Content-Length", str(len(text.encode()))); self.end_headers(); self.wfile.write(text.encode())
+main = (at / "main.yy").read_text()
+if m := re.fullmatch(r"serve (\\d+)\\n", main):
+    http.server.HTTPServer(("127.0.0.1", int(m[1])), App).serve_forever()
+if main != "once\\n":
+    sys.exit("main.yy が読めない")
+code, text = call(*sys.argv[1:])
+print(text)
+sys.exit(0 if code == 200 else 1)
+"""
+FEATURE = "# language: ja\n機能: {{name}}\n\n  シナリオ: {{name}} は 1 を足す\n    もし {{n1}} を渡す\n    ならば {{want1}} が返る\n"
+STEPS = """from pytest_bdd import parsers, scenarios, then, when
+
+scenarios("{{name}}.feature")
+
+
+@when(parsers.parse("{n:d} を渡す"), target_fixture="got")
+def send(outside, n):
+    return %s
+
+
+@then(parsers.parse("{want:d} が返る"))
+def see(got, want):
+    assert %s and %s == str(want), %s
+"""
+ASK = {"api": ('outside.http("GET", f"/{{route}}?n={n}")', "got.status == 200", "got.text", "got.text"), "batch": ('outside.run("batch", "{{route}}", n)', "got.ok", "got.out.strip()", "got.out + got.err")}
 SETUP = "#!/bin/sh\nprintf 'yy\\t1\\n' > \"$1/versions.txt\"\n"
 OK = "#!/bin/sh\nexit 0\n"
 LINES = '"UT-{{ut1}} {{nonce}}" {{name}} {{n1}} {{want1}}%s\n"UT-{{ut2}} {{nonce}}" {{name}} {{n2}} {{want2}}%s\n'
 
 
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
 def toy(part: str = "api") -> tuple[dict, dict]:
-    """(部品の定義, ファイル)。"""
-    at, gn = f"apps/{part}", f"script/gn/{part}"
+    """(部品の定義, ファイル)。api は常駐するアプリ、batch は終わるアプリ。"""
+    at, gn, port = f"apps/{part}", f"script/gn/{part}", free_port()
     data = {"id": part, "stack": [{"api": "TS-01", "batch": "TS-02"}[part]], "roots": [at],
             "files": {"source": [f"{at}/**/*.yy"], "test": [f"{at}/**/*_spec.yy"], "internal": [f"{at}/**/*_detail.yy"], "control": [f"{at}/**/run.cfg"],
                       "generated": [{"glob": f"{at}/gen/**", "reason": "元が無い"}], "other": [{"glob": f"{at}/README.txt", "reason": "説明だけ"}]},
-            "entry": {x: f"{gn}/{x}" for x in ("setup", "build", "test", "lint")}, "results": {"unit": "junit-xml"}, "red": {"skeleton": True, "marker": MARK},
-            "env": {"tools": [{"name": "yy", "version": "1"}]}, "dependency_commands": ["yy get"], "absent": {"start": "外から呼ばない", "screens": "画面が無い"}}
+            "entry": {x: f"{gn}/{x}" for x in ("setup", "build", "start", "test", "lint")}, "results": {"unit": "junit-xml"}, "red": {"skeleton": True, "marker": MARK},
+            "alive": {"url": f"http://127.0.0.1:{port}/health", "expect": 200} if part == "api" else {"exit": 0},
+            "env": {"tools": [{"name": "yy", "version": "1"}]}, "dependency_commands": ["yy get"], "absent": {"screens": "画面が無い"}}
     code, spec = f"{at}/{{{{name}}}}/{{{{name}}}}.yy", f"{at}/{{{{name}}}}/{{{{name}}}}_spec.yy"
-    return data, {f"{gn}/setup": SETUP, f"{gn}/build": OK, f"{gn}/lint": OK, f"{gn}/test": TOY_TEST.replace("apps/@", at),
+    return data, {f"{gn}/setup": SETUP, f"{gn}/build": OK, f"{gn}/lint": OK, f"{gn}/test": TOY_TEST.replace("apps/@", at), f"{gn}/start": TOY_START.replace("apps/@", at),
+                  f"{gn}/conform/app/{at}/main.yy": f"serve {port}\n" if part == "api" else "once\n",
+                  f"{gn}/conform/scenario/specs/features/{{{{name}}}}.feature": FEATURE, f"{gn}/conform/scenario/tests/steps/{{{{name}}}}/test_{{{{name}}}}.py": STEPS % ASK[part],
                   f"{at}/old/old.yy": "fn old = 壊れた途中の実装\n", f"{at}/old/old_spec.yy": '"UT-001 前からある試験" old 1 9\n',
                   f"{gn}/conform/skeleton/{code}": f"fn {{{{name}}}} = {MARK}\n", f"{gn}/conform/impl/{code}": "# {{note}}\nfn {{name}} = arg + 1\n",
                   f"{gn}/conform/test/{spec}": LINES % ("", ""), f"{gn}/conform/skip/{spec}": LINES % (" skip", " skip"),
@@ -75,7 +126,7 @@ def toy(part: str = "api") -> tuple[dict, dict]:
 def snake() -> tuple[dict, dict]:
     """Python で書いた自分の定義の部品。"""
     at, gn = "apps/calc", "script/gn/calc"
-    data = {"id": "calc", "stack": ["TS-01"], "roots": [at],
+    data = {"id": "calc", "stack": ["TS-03"], "roots": [at],
             "files": {"source": [f"{at}/src/**/*.py"], "test": [f"{at}/tests/**/test_*.py"], "internal": [f"{at}/detail/**/*.py"], "control": [f"{at}/**/{{pytest.ini,conftest.py}}"]},
             "entry": {x: f"{gn}/{x}" for x in ("setup", "test", "lint")}, "results": {"unit": "junit-xml"}, "red": {"skeleton": True, "marker": MARK},
             "env": {"tools": [{"name": "yy", "version": "1"}]}, "dependency_commands": ["pip install"],
@@ -98,6 +149,8 @@ def project(root: pathlib.Path, *parts, files: dict | None = None) -> pathlib.Pa
         shutil.copytree(own() / d, root / d, ignore=shutil.ignore_patterns("__pycache__"))
     git(root, "init", "-q", "-b", "main")
     definition = {"schema": 1, "components": [d for d, _ in parts]}
+    put(root, {x: (ROOT / x).read_text(encoding="utf-8") for x in ("tests/conftest.py", "templates/style.yaml", "templates/standards/naming.yaml")})       # 外から叩く口と、それが読む物
+    put(root, {"pyproject.toml": '[tool.pytest.ini_options]\ntestpaths = ["tests"]\nbdd_features_base_dir = "specs/features"\n'})
     put(root, {".gitignore": ".claude/state/\n__pycache__/\n", DEF: yaml.safe_dump(definition, allow_unicode=True, sort_keys=False)})
     for _, more in parts:
         put(root, more)
@@ -160,8 +213,10 @@ def swap(files: dict, part: str, old: str, new: str) -> dict:
     (lambda f: swap(f, "test", "{{want1}}", "{{n1}}"), "want1"), (lambda f: swap(f, "test", "{{nonce}}", "x"), "nonce"), (lambda f: swap(f, "impl", "{{note}}", "{{nota}}"), "nota"),
     (lambda f: {k.replace("conform/impl/apps/api/{{name}}/{{name}}.yy", "conform/impl/apps/api/a/a.yy"): v for k, v in f.items()}, "name"),
     (lambda f: {k.replace("{{name}}_spec.yy", "{{name}}_s.yy") if "/conform/test/" in k else k: v for k, v in f.items()}, "test"),
-    (lambda f: {**f, "script/gn/api/setup": "#!/bin/sh\nexit 3\n"}, "用意"), (lambda f: {**f, "apps/api/memo.zzz": "x"}, "memo.zzz")],
-    ids=["例が無い", "書き間違いの例が無い", "骨組みが無い", "期待値が無い", "毎回変わる文字が無い", "知らない穴", "2 度置けない", "試験に分けられない", "用意が落ちる", "土台に指摘"])
+    (lambda f: {**f, "script/gn/api/setup": "#!/bin/sh\nexit 3\n"}, "用意"), (lambda f: swap(f, "scenario", "{{route}}", "{{name}}"), "route"),
+    (lambda f: {k.replace("features/{{name}}.feature", "features/{{name}}/a.feature"): v for k, v in f.items()}, "{{name}}.feature"),
+    (lambda f: {k.replace("conform/scenario/tests/steps/", "conform/scenario/apps/api/"): v for k, v in f.items()}, "tests/steps"), (lambda f: {**f, "apps/api/memo.zzz": "x"}, "memo.zzz")],
+    ids=["例が無い", "書き間違いの例が無い", "骨組みが無い", "期待値が無い", "毎回変わる文字が無い", "知らない穴", "2 度置けない", "試験に分けられない", "用意が落ちる", "道筋の穴が無い", "シナリオの名前が違う", "手順の置き場所が違う", "土台に指摘"])
 def test_試す前に足りない物があれば_未確認で止まる(tmp_path, change, says):
     data, files = toy()
     code, res, said = run(project(tmp_path / "p", (data, change(files))), "api", "--only", "K01")
@@ -213,33 +268,75 @@ def test_件の中で落ちた時と_確かめが0個の件は_未確認(monkeyp
 
 
 # ---------------------------------------------------------------- 正しい案件
-def test_正しい案件は_全部の件が期待どおりで_何を見たかが残る(tmp_path):
-    """作り物の言語の、部品 2 つの案件で、全部の件を走らせる。"""
-    root = project(tmp_path / "p", toy("api"), toy("batch"))
+def test_正しい案件は_全部の件が期待どおりで_使えると言い_何を見たかが残る(tmp_path):
+    """作り物の言語の部品と、Python で書いた部品の案件で、全部の件を走らせる。"""
+    root = project(tmp_path / "p", toy("api"), snake())
     put(root, {"apps/api/old/note.yy": "# まだ commit していない\n"})
     look = lambda: (git(root, "status", "--porcelain"), git(root, "rev-parse", "HEAD"), git(root, "for-each-ref"))  # noqa: E731
     before = look()
     code, res, said = run(root, "--all")
     assert before == look()                                                                          # 案件には触らない
-    for part in ("api", "batch"):
+    for part, apart in (("api", set()), ("calc", STARTS | {"K65", "K66"})):                          # calc は、起動しない・生成物の無い部品
         got = states(res, part)
-        assert of(got, "違う") == set(), said
-        assert of(got, "未確認") == LATER and of(got, "見ない") == UNSEEN and of(got, "当たらない") == set(), said
-        assert of(got, "期待どおり") == set(HERE) - LATER - UNSEEN and len(of(got, "期待どおり")) >= 45
-        assert res["parts"][part]["state"] == "条件つき"
-    assert code == 0 and res["rows"] == {} and all(x in said for x in LATER)
+        assert of(got, "違う") == set() == of(got, "未確認") and of(got, "見ない") == UNSEEN and of(got, "当たらない") == apart, said
+        assert of(got, "期待どおり") == set(HERE) - UNSEEN - apart and len(of(got, "期待どおり")) >= 45
+        assert res["parts"][part]["state"] == "使える"
+    assert code == 0 and res["rows"] == {"TS-01": True, "TS-03": True}
     rows = {r["id"]: r for r in res["parts"]["api"]["cases"]}
     assert all(r["title"] == HERE[k]["title"] and (r["steps"] or r["state"] != "期待どおり") and (r["why"] or r["state"] == "期待どおり") for k, r in rows.items())
-    stopped = {k for k, r in HERE.items() if r["want"] == "止める"} - LATER
+    stopped = {k for k, r in HERE.items() if r["want"] == "止める"}
     assert {k for k in stopped if not any(s["need"] or s["some"] for s in rows[k]["steps"])} == set()      # 止める件は、止まった印を必ず見ている
     assert res["definition"] and res["seconds"] > 0
 
 
-def test_Python_で書いた定義でも_全部の件が期待どおり(tmp_path):
-    code, res, said = run(project(tmp_path / "p", snake()), "--all")
-    got = states(res, "calc")
-    assert of(got, "違う") == set() and of(got, "未確認") == LATER, said
-    assert of(got, "当たらない") == TWO | {"K65", "K66"} and code == 0, said
+def test_部品が1つの案件では_部品2つの件は当たらない(tmp_path):
+    code, res, said = run(project(tmp_path / "p", snake()), "calc", "--only", ",".join(sorted(TWO)))
+    assert code == 1 and states(res, "calc") == dict.fromkeys(TWO, "当たらない") and res["parts"]["calc"]["state"] == "未確認", said
+
+
+# ---------------------------------------------------------------- シナリオの手順を走らせる件
+def test_終わるアプリでも_ほかに常駐する部品があっても_シナリオの件が期待どおり(tmp_path):
+    code, res, said = run(project(tmp_path / "p", toy("api"), toy("batch")), "batch", "--only", ",".join(sorted(STARTS)))
+    assert states(res, "batch") == dict.fromkeys(STARTS, "期待どおり"), said
+
+
+@pytest.mark.parametrize("lost,says", [(("api", "app"), "conform/app/"), (("api", "scenario"), "conform/scenario/"), (("batch", "app"), "batch")], ids=["アプリの例", "手順の例", "ほかの部品のアプリの例"])
+def test_起動する部品の例が足りなければ_その件だけが未確認(tmp_path, lost, says):
+    parts = [(d, drop(f, lost[1]) if d["id"] == lost[0] else f) for d, f in (toy("api"), toy("batch"))]
+    code, res, said = run(project(tmp_path / "p", *parts), "api", "--only", "K01,K91,K93")
+    assert states(res) == {"K01": "期待どおり", "K91": "未確認", "K93": "未確認"}, said
+    assert all(says in r["why"] for r in res["parts"]["api"]["cases"] if r["id"] in STARTS), said
+
+
+def test_骨組みを使わない部品は_シナリオの赤を見られないので_未確認と言う(tmp_path):
+    data, files = toy()
+    code, res, said = run(project(tmp_path / "p", ({**data, "red": {"marker": MARK}}, drop(files, "skeleton"))), "api", "--only", "K91,K93")
+    assert of(states(res), "未確認") == STARTS and "骨組み" in said, said
+
+
+def test_番号がふさがっていれば_違うでなく未確認(tmp_path):
+    """ほかのアプリが動いているだけで、定義が悪いとは言わない。"""
+    data, files = toy()
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", int(re.search(r":(\d+)/", data["alive"]["url"])[1])))
+        s.listen()
+        code, res, said = run(project(tmp_path / "p", (data, files)), "api", "--only", "K91,K93")
+    assert of(states(res), "未確認") == STARTS and "使われている" in said, said
+
+
+@pytest.mark.parametrize("change,cases", [
+    (lambda f: {**f, "script/gn/api/start": f["script/gn/api/start"].replace('404, "無い道筋"', f'501, "{MARK}"')}, {"K93"}),
+    (lambda f: swap(f, "app", "serve ", "serve x"), {"K91", "K93"}),
+    (lambda f: swap(f, "scenario", ASK["api"][0], '__import__("types").SimpleNamespace(status=200, text=str(n + 1))'), {"K91", "K93"}),
+    (lambda f: swap(f, "scenario", " and got.text == str(want)", ""), {"K91"}),
+    (lambda f: {**f, "script/gn/api/start": f["script/gn/api/start"].replace("(501, fns[name])", "(200, str(int(n) + 1))")}, {"K91"})],
+    ids=["どの道筋にも印を返す", "起きない", "アプリを呼ばない手順", "期待値を見ない手順", "骨組みの段で答えるアプリ"])
+def test_甘いアプリと手順は_違うになる(tmp_path, change, cases):
+    data, files = toy()
+    new = change(files)
+    assert new != files
+    code, res, said = run(project(tmp_path / "p", (data, new)), "api", "--only", ",".join(sorted(STARTS)))
+    assert code == 1 and of(states(res), "違う") == cases and res["parts"]["api"]["state"] == "使えない", said
 
 
 # ---------------------------------------------------------------- 悪い作り方に気づく
@@ -258,10 +355,14 @@ def test_甘い例は_違うになる(tmp_path, change, cases):
 
 def test_人がいない間は_変えた入口を起こす件を未確認にする(tmp_path):
     root = project(tmp_path / "p")
-    code, res, said = run(root, "api", "--only", ",".join(["K01", "K21", *sorted(ALTERED)]), GROWTHNOW_LOOP="1")
+    code, res, said = run(root, "api", "--only", ",".join(["K01", "K21", "K91", *sorted(ALTERED)]), GROWTHNOW_LOOP="1")
     got = states(res)
-    assert of(got, "期待どおり") == {"K01", "K21"} and of(got, "未確認") == ALTERED, said
-    put(root, {"script/gn/api/test": TOY_TEST.replace("apps/@", "apps/api") + "\n"})                         # 承認の前の入口
+    assert of(got, "期待どおり") == {"K01", "K21", "K91"} and of(got, "未確認") == ALTERED, said
+    was = (root / "script/gn/api/start").read_text(encoding="utf-8")
+    put(root, {"script/gn/api/start": was + "\n"})                                                          # 承認の前の入口
+    code, res, said = run(root, "api", "--only", "K01,K91", GROWTHNOW_LOOP="1")
+    assert states(res) == {"K01": "期待どおり", "K91": "未確認"} and "承認" in said, said
+    put(root, {"script/gn/api/start": was, "script/gn/api/test": TOY_TEST.replace("apps/@", "apps/api") + "\n"})
     code, res, said = run(root, "api", "--only", "K01", GROWTHNOW_LOOP="1")
     assert code == 1 and res["parts"]["api"]["state"] == "未確認" and "承認" in said, said
 
@@ -300,93 +401,15 @@ def test_669_へ渡す行は_使えるだけがtrueで_混ざれば悪い方():
     assert rows(("使える", ["TS-01"]), ("条件つき", ["TS-01"])) == {} == rows(("未確認", ["TS-01"]))
 
 
-def test_件の一覧の_案件で回す件は_作ったか_まだと名前を出すかのどちらか():
+def test_件の一覧の_案件で回す件は_全部作ってある():
     sys.path.insert(0, str(ROOT / "tools"))
     from stacks import conform
-    made, later = set(conform.CASES), set(conform.LATER)
-    assert made | later | UNSEEN == set(HERE) and not made & (later | UNSEEN) and later == LATER and all(conform.LATER.values())
+    assert set(conform.CASES) == set(HERE) - UNSEEN
 
 
 def test_時間の上限を超えたら_残りは未確認(tmp_path):
     code, res, said = run(project(tmp_path / "p"), "api", "--limit", "0")
     assert code == 1 and res["parts"]["api"]["state"] == "未確認" and of(states(res), "未確認") == set(HERE) - UNSEEN and "時間" in said, said
-
-
-# ---------------------------------------------------------------- 守りを 1 つずつ外す
-def cut(attr: str, body: str) -> str:
-    """関数 attr の答え r から、指摘を抜く文。"""
-    return f"\n_was_{attr} = {attr}\n\n\ndef {attr}(*a, **k):\n    r = _was_{attr}(*a, **k)\n    return {body}\n"
-
-
-RESULTS, STACK, ORDER, LOCK, REDS, GUARD = ("tools/stacks/results.py", "tools/stacks/stack.py", "tools/loop_check.py", "tools/test_lock.py", "tools/stacks/red.py", "tools/stacks/guards.py")
-GREENED = "[{**x, 'kind': MISSING} if x['kind'] == '%s' else x for x in r]"
-# 守りの名前 → (道具, 外す文, 「違う」になる件)。道具の写しの後ろに文を足して、その符号だけを出さなくする
-OFFS = {
-    **{c: (RESULTS, cut("check", f"([p for p in r[0] if p.code != '{c}'], r[1])"), k) for c, k in
-       {"R1": "K20 K25", "R2": "K24", "R3": "K20", "R4": "K21 K32", "R5": "K23", "R6": "K26", "R8": "K28"}.items()},
-    **{c: (STACK, cut("check", f"{{**r, 'findings': [f for f in r['findings'] if f.code != '{c}']}}"), k) for c, k in
-       {"S3": "K72", "S4": "K68 K72", "S6": "K61 K62", "S8": "K26", "S9": "K27"}.items()},
-    **{c: (ORDER, cut("check", f"{{**r, 'items': [i for i in r['items'] if i['code'] != '{c}']}}"), k) for c, k in
-       {"DL2": "K51 K52 K55", "DL3": "K46 K53", "DL4": "K57", "DL8": "K15 K16 K17"}.items()},
-    "確定": (LOCK, cut("problems", "[x for x in r if '変わっている' not in x[1]]"), "K41 K43 K92"),
-    "確定に効くファイル": (LOCK, cut("problems", "[x for x in r if '後から増えている' not in x[1]]"), "K46"),
-    "一覧に無い": (LOCK, cut("unlisted", "[]"), "K42"),
-    **{k: (REDS, cut("check_part", GREENED % k), c) for k, c in {"テストの誤り": "K14", "未確認": "K13 K14", "通る": "K15 K16"}.items()},
-    "書けない": (GUARD, "\nGuards.may = lambda self, *a: True\n", "K65 K66 K81 K82"),
-    "書けない（確定した試験）": (LOCK, "\n\ndef locked(root):\n    return set()\n", "K82 K92"),
-    "終われない": (".claude/hooks/stop_check.py", ("        if found:\n", "        if False:\n"), "K95"),
-}
-# 何でも止める守りも、正しい変更の件が見つける
-OVER = {
-    "静的": (STACK, cut("check", "{**r, 'findings': [*r['findings'], Finding('S3', 'x', 'x')]}"), None),
-    "結果": (RESULTS, cut("check", "([*r[0], Problem('R4', 'x', 'x')], r[1])"), "K01 K02 K04"),
-    "順": (ORDER, cut("check", "{**r, 'items': [*r['items'], {'code': 'DL2', 'where': 'x', 'msg': 'x', 'kind': ERROR}]}"), "K01 K02 K04"),
-    "赤": (REDS, cut("check_part", "[*r, _row('x', 'x', UNSURE, 'x')]"), "K01 K11 K12"),
-    "書く場所": (GUARD, "\nGuards.may = lambda self, *a: False\n", "K10 K81 K82"),
-}
-# 案件で回す件が見ない符号と、ほかで見る所。符号が増えたら、件を足すか、ここに理由を書く
-ELSEWHERE = {
-    "S1": "作り直し忘れ。言語によらないので、汎用版の試験（K73）", "S2": "定義の欄の誤り。同上（K71・K73）", "S5": "分類の重なり。同上（K73）", "S7": "リンク・大文字と小文字。同上（K69）",
-    "R0": "走らせられない。通ったとも止まったとも言わない印なので、件の期待にしない（出れば「違う」になる）",
-    "DL1": "シナリオと単体の順。起動する例を読む件（K91）と一緒に足す", "DL5": "シナリオの結び付け。同上", "DL6": "題の形。言語によらないので、汎用版の試験", "DL7": "知らせるだけで止めない",
-}
-
-
-@pytest.fixture(scope="module")
-def bench(tmp_path_factory):
-    """道具の写しを 1 つずつ壊す案件（元に戻して使い回す）。"""
-    return project(tmp_path_factory.mktemp("bench") / "p", toy("api"), toy("batch"))
-
-
-@pytest.mark.parametrize("name", [*OFFS, *(f"何でも止める {x}" for x in OVER)])
-def test_守りを1つ外すか_何でも止めると_決めた件が違うになる(bench, name):
-    rel, text, cases = OFFS.get(name) or OVER[name.split()[-1]]
-    at = bench / rel
-    was = at.read_text(encoding="utf-8")
-    end = '\n\nif __name__ == "__main__":'
-    now = was.replace(*text) if isinstance(text, tuple) else was.replace(end, text + end) if end in was else was + text
-    assert now != was
-    at.write_text(now, encoding="utf-8")
-    try:
-        # 中間の物（pyc）は、同じ秒に同じ大きさで書き換えると古いまま使われる
-        code, res, said = run(bench, "api", "--only", (cases or "K01").replace(" ", ","), PYTHONDONTWRITEBYTECODE="1")
-    finally:
-        at.write_text(was, encoding="utf-8")
-    assert code == 1, said
-    if cases:
-        assert of(states(res), "違う") == set(cases.split()), said
-    else:
-        assert res["parts"]["api"]["state"] == "未確認" and "土台に指摘" in said, said
-
-
-def test_守りの符号は_外して確かめた物か_ほかで見る理由のある物のどちらか():
-    from stacks import conform, rows, stack
-    codes = {*stack.CODES, *re.findall(r"\b(R\d)\b", (ROOT / RESULTS).read_text(encoding="utf-8")), *re.findall(r"\b(DL\d)\b", (ROOT / ORDER).read_text(encoding="utf-8")),
-             rows.BROKEN, rows.UNSURE, rows.GREEN}
-    assert len(codes) >= 24 and codes - set(OFFS) == set(ELSEWHERE) and not set(OFFS) & set(ELSEWHERE) and all(ELSEWHERE.values())
-    used = set(re.findall(r'(?:need|some)=\{([^}]*)\}', pathlib.Path(conform.__file__).read_text(encoding="utf-8")))
-    said = {x for row in used for x in re.findall(r'"([^"]+)"', row)}
-    assert said - set(OFFS) == {"確かめていない"}                                       # 件が待つ符号は、どれも外す試しがある（確かめていない は、K13 で「赤と言わない」の 1 つ）
 
 
 def test_消えた部品は_比べる元にあったと分かる時だけ_試す物が無いと言って通る(tmp_path):

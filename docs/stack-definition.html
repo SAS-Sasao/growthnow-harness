@@ -669,7 +669,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 </tr>
 <tr>
 <td>人がいない間に打てる命令</td>
-<td><div class="cw xl"><span class="s"><code class="nw">script/gn/&lt;部品&gt;/</code> の入口は、中身・実行の印・ファイルの一覧が main の記録と同じときだけ打てる。</span><span class="s">入口の変更は、先に PR にして人の承認を得る（<code class="nw">CODEOWNERS</code> と、案件リードが人を待つ一覧に入っている）。</span><span class="s">入口を中で走らせる道具（環境をそろえる道具など）も、同じ照らしを通す。</span><span class="s">人がいる時は、承認の前でも、人が中身を読んで <code>! script/gn/&lt;部品&gt;/test &lt;結果のフォルダ&gt;</code> を打てる。</span><span class="s">同じ照らしを、入口を起こす直前にも <code class="nw">tools/stacks/launch.py</code> がする。</span><span class="s">道具・シェルの台本・pytest のどこから呼んでも止まる（台本に <code class="nw">script/gn/</code> の入口を直に書いた分は見えないので、入口は必ず道具から打つ）。</span><span class="s">人が打ったと見るのは、端末・Claude Code の会話・GitHub の job から打った時だけで、切り離した処理（<code class="nw">setsid -f</code> など）・定時の処理・コンテナの job では、承認された入口だけが動く。</span><span class="s">人がいない間の目印（<code class="nw">GROWTHNOW_</code> の環境変数）を外す・書き換える命令は止める</span></div></td>
+<td><div class="cw xl"><span class="s"><code class="nw">script/gn/&lt;部品&gt;/</code> の入口は、中身・実行の印・ファイルの一覧が main の記録と同じときだけ打てる。</span><span class="s">入口の変更は、先に PR にして人の承認を得る（<code class="nw">CODEOWNERS</code> と、案件リードが人を待つ一覧に入っている）。</span><span class="s">入口を中で走らせる道具（環境をそろえる道具など）も、同じ照らしを通す。</span><span class="s">人がいる時は、承認の前でも、人が中身を読んで <code>! script/gn/&lt;部品&gt;/test &lt;結果のフォルダ&gt;</code> を打てる。</span><span class="s">同じ照らしを、入口を起こす直前にも <code class="nw">tools/stacks/launch.py</code> がする。</span><span class="s">道具・シェルの台本・pytest のどこから呼んでも止まる（台本に <code class="nw">script/gn/</code> の入口を直に書いた分は見えないので、入口は必ず道具から打つ）。</span><span class="s">人が打ったと見るのは、端末・Claude Code の会話・GitHub の job から打った時だけで、切り離した処理（<code class="nw">setsid -f</code> など）・定時の処理・コンテナの job では、承認された入口だけが動く。</span><span class="s">同じ案件（worktree も）のどこかで無人の作業が動いている間は、人が別の端末で打っても、承認の前の入口は動かない。</span><span class="s">終わるのを待つか、別の複製で試す。</span><span class="s">人がいない間の目印（<code class="nw">GROWTHNOW_</code> の環境変数）を外す・書き換える命令は止める</span></div></td>
 </tr>
 </tbody>
 </table>
@@ -847,7 +847,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li>試験の間に戻す道具は、<code>environment.Environment(root)</code> を 1 度作り、試験ごとに <code class="nw">reset()</code> を呼ぶ。接続の値は、その後の <code class="nw">values</code> にある。同じ DB を取り合うので、試験は 1 本ずつ回す</li>
 <li>終了コードは 0 = そろった、1 = 確かめの誤りか入口・DB の失敗、2 = 始められない（定義が使えない・Docker が無いか別の機械の物・DB をまだ起こしていない・戻す入口が無い・入口を走らせられない）</li>
 <li><code class="nw">setup</code> が取り寄せる物は、OS と機械の種類（<code class="nw">uname -s</code>・<code class="nw">uname -m</code>）で選ぶ。用意の無い種類なら、取り寄せる前に止まる。書き方は手本の「機械の種類」</li>
-<li><code class="nw">reset --values &lt;ファイル&gt;</code> は、戻した後の接続の値を JSON で書く。まだ無いファイルだけに、本人だけが読める形で書く</li>
+<li>人がいない間の照らしには限りが 3 つある。後から見る守りと、PR での人の承認で補う<ul>
+<li>無人の作業が終わった後に動き出す処理と、別の利用者（<code class="nw">sudo</code>・<code class="nw">su</code>）で動かす処理は、見分けられない</li>
+<li>会話の途中で任せた時の印（<code class="nw">.claude/state/lead/active</code>）はファイルなので、消されれば外れる。古い印が残っていると人の入口も止まるので、止まった文にある <code class="nw">rm</code> を人が端末で打って外す</li>
+<li>目印を付けずに始めた <code class="nw">claude -p</code> は、人がいると見る。<code class="cc nw">/proc</code> の無い機械（Mac）では、<code class="nw">ps</code> が環境を出さない処理を見落とす</li>
+</ul>
+</li>
+<li><code class="nw">reset --values &lt;ファイル&gt;</code> は、戻した後の接続の値を JSON で書く。案件の外の、まだ無いファイルだけに、本人だけが読める形で書く。戻しが落ちたら残さない</li>
 <li><code class="nw">--past</code> は、赤の見直しの道具が、別の場所に作った写しに付ける指定である。人がいない間でも、main が前に指した版の入口と丸ごと同じなら打てる。手で付けるものではない</li>
 <li><code class="nw">versions.txt</code> は <code class="nw">setup</code> の申告である。道具は、書かれた版を定義と照らすだけで、入口がその道具を使うかは見ない。どの入口も、始めに同じ <code class="nw">PATH</code> の文を読む</li>
 </ul>

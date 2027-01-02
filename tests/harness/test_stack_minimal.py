@@ -53,16 +53,13 @@ def test_手で作る順に_規約の_build_とプログラム一覧と消す物
 
 class Docs(Case):
     """手引きの物だけで作った案件。"""
+    part = "api"
 
     def __init__(self, at: pathlib.Path, python: str):  # noqa: F811
         super().__init__(at, "node", python)                       # CI の段を走らせる環境だけを使う
         self.root = ci_defined.make(at / "docs", python)
         self.git("remote", "add", "origin", str(at / "origin2"))
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(at / "origin2")], check=True)
-
-    def part(self, job: str, name: str) -> subprocess.CompletedProcess:
-        self.env["PART"] = "api"
-        return self.step(job, name)
 
 
 def test_手引きの案件は_道具の検査に通る(tmp_path, python):  # noqa: F811
@@ -87,7 +84,7 @@ def test_手引きのとおりに_骨組みから緑まで通る(tmp_path, pytho
     case.commit("docs: 設計")
     case.git("push", "-q", "origin", "main")
     case.git("switch", "-q", "-c", "build/fee")
-    case.ok(case.part("parts", "道具と依存・組み立て"))
+    case.ok(case.step("parts", "道具と依存・組み立て"))
 
     case.put(bones)
     case.commit("feat: 骨組み fee")
@@ -102,5 +99,5 @@ def test_手引きのとおりに_骨組みから緑まで通る(tmp_path, pytho
     case.commit("feat: 緑 UT-001・UT-002・UT-003")
     todo = [("app", "作り方の定義と実物の照らし"), ("app", "案件のテスト"), ("app", "確定したテストの一覧"), ("app", "二重の輪"), ("parts", "点検"),
             ("parts", "試験と、確定した試験との照らし"), ("parts", "赤の見直し")]
-    bad = {k: p for k in todo if (p := case.part(*k)).returncode}
+    bad = {k: p for k in todo if (p := case.step(*k)).returncode}
     assert bad == {}, show(bad)

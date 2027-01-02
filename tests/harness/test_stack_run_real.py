@@ -148,6 +148,8 @@ def version(tech: str) -> str:
 
 
 class Case:
+    part = "credit"
+
     def __init__(self, at: pathlib.Path, tech: str, python: str):
         self.t, self.root, self.python = TECHS[tech], at / "case", python
         shutil.copytree(PAYLOAD, self.root, ignore=lambda d, names: [n for n in names if n in (".venv", "__pycache__", ".pytest_cache", "out", "node_modules")
@@ -206,7 +208,7 @@ class Case:
         """ci.yml の段の run を、PR の環境の変数でそのまま走らせる。"""
         steps = yaml.safe_load((self.root / ".github/workflows/ci.yml").read_text(encoding="utf-8"))["jobs"][job]["steps"]
         (found,) = [s for s in steps if s.get("name", "").startswith(name)]
-        return self.sh(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", found["run"]], GITHUB_BASE_REF="main", PART="credit")
+        return self.sh(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", found["run"]], GITHUB_BASE_REF="main", PART=self.part)
 
     def stop(self) -> str:
         p = subprocess.run([self.python, ".claude/hooks/stop_check.py"], cwd=self.root, input='{"cwd": "%s"}' % self.root, capture_output=True, text=True, timeout=600,

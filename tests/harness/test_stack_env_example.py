@@ -96,8 +96,8 @@ def test_置いてある物が動かなければ_取り直す(box):
 # ---------------------------------------------------------------- TypeScript と Node の例
 NODE_FILES = {k: v for k, v in examples().get("TypeScript と Node", {}).items() if k.startswith("script/gn/")}
 # nodejs.org/dist/v24.16.0/SHASUMS256.txt の値
-NODE_SUMS = {"linux-x64": "d804845d34eddc21dc1092b519d643ef40b1f58ec5dec5c22b1f4bd8fabde6c9", "linux-arm64": "524659219d6a207a7400f2bde15d19ba060ffbe0d32a8643319ad67e3bb64c78",
-             "darwin-x64": "6b144acbcfdbca75a1366100ff96e6bf6a4fe666b88a4bda7bfbd0299c82cca2", "darwin-arm64": "e28ad5531b2aafe0ea555a51b2412c42fdc0f91a6a53fbd03ac93e3847e91389"}
+NODE_SUMS = {"linux-x64": "2faf6a387e9b62b888e21c54f01249fb27537ffecf1842f29f4c919d0a59a0ff", "linux-arm64": "589f5b6dd4fcfee4dfda73013903c966abaa8abd93dbc9d436544e472b4f0e74",
+             "darwin-x64": "298b4c7b3cb80765c8703e42b90324a4ece3b6634947b89e769c3c980ab55185", "darwin-arm64": "39189dab4eeb15706c424af0ac08a3044c9e48f7db12a7d77f6b7aafc7dd5df6"}
 NODE_FAKES = {
     "curl": r"""#!/bin/sh
 while [ $# -gt 1 ]; do if [ "$1" = -o ]; then to=$2; fi; shift; done

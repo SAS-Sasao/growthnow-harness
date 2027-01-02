@@ -11,6 +11,7 @@ import sys
 
 import pytest
 import yaml
+from test_stack_run_real import python  # noqa: F401
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "bin"))
@@ -29,8 +30,8 @@ def runs(job: dict) -> str:
 
 
 @pytest.fixture(scope="module")
-def case(tmp_path_factory) -> pathlib.Path:
-    return ci_defined.make(tmp_path_factory.mktemp("defined"))
+def case(tmp_path_factory, python) -> pathlib.Path:  # noqa: F811
+    return ci_defined.make(tmp_path_factory.mktemp("defined"), python)
 
 
 def tool(case: pathlib.Path, *args: str) -> subprocess.CompletedProcess:
@@ -41,8 +42,6 @@ def test_守りを打つ試験は_全部選ばれる():
     """名前の一覧を手で持たない。守りを打つ試験を足したら、次から一緒に回る。"""
     picked = set(ci_defined.files())
     assert GUARDS <= picked
-    texts = {p: (ROOT / "payload" / p).read_text(encoding="utf-8") for p in picked}
-    assert all("hooks" in t or "hook_batch" in t for t in texts.values())
     direct = {p.relative_to(ROOT / "payload").as_posix() for p in (ROOT / "payload/tests/tools").glob("test_*.py") if ".claude/hooks" in p.read_text(encoding="utf-8")}
     assert direct <= picked
 

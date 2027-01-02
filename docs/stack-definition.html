@@ -239,7 +239,7 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <li><a href="#s-まだ決まっていないこと-見ていない物">まだ決まっていないこと・見ていない物</a></li>
 </ul>
 </div>
-</li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
+</li><li><a href="./program-list.html">プログラム一覧</a></li><li><a href="./coding-standard.html">コーディング規約</a></li><li><a href="./methods.html">方法の台帳</a></li><li><a href="./sources.html">出典の一覧</a></li></ul></div>
 <div class="group makers"><p class="group-name">作る人・オーナー向け</p><ul><li><a href="./harness-design.html">ハーネスの設計</a></li><li><a href="./owner-decisions.html">決定の一覧</a></li><li><a href="./backlog.html">後でやること</a></li><li><a href="./lessons.html">知見集</a></li><li><a href="./onboarding-design.html">案件概要の設計</a></li><li><a href="./changelog.html">改版履歴</a></li><li><a href="./trial-usage/index.html">試しの案件の利用量（試しの段階だけ）</a></li></ul></div>
 </nav>
 </div>
@@ -418,6 +418,13 @@ font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 <td>任意</td>
 <td>画面の試験</td>
 <td><div class="cw xl">見本データを入れる。部品が全部起きた後に呼ばれる。無ければ、見本データは空のままと知らせる</div></td>
+</tr>
+<tr>
+<td><code class="nw">部品.entry.programs</code></td>
+<td>文字</td>
+<td>任意</td>
+<td>プログラム一覧</td>
+<td><div class="cw xl">実装のファイルを読み、実コードの行数と呼ぶ相手を JSON で答える読み手。無ければ同梱の読み手が読める種類だけを数える</div></td>
 </tr>
 <tr>
 <td><code class="nw">部品.results</code></td>

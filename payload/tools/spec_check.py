@@ -239,7 +239,7 @@ CATALOG = "docs/documents.yaml"
 CANDIDATES = "docs/01-requirements/shared/candidates/"
 QUOTE_RE = re.compile(r"「[^「」]*」")
 # 設計の側で、要件の ID を引き継いで広げるファイル（新しい ID だけを定義として数える）
-NOT_RENDERED = {"build-definition.yaml", "coding-standard.yaml"}   # どの文書の元でもない原本（道具が読む定義。tools/stacks・tools/coding_std.py）。meta を求めない
+NOT_RENDERED = {"build-definition.yaml", "program-map.yaml", "coding-standard.yaml"}   # どの文書の元でもない原本（道具が読む定義。tools/stacks・tools/program_scan.py・tools/coding_std.py）。meta を求めない
 EXTENDS = {"functions.yaml", "tech-stack.yaml", "architecture.yaml"}
 DONE_INQ = {"回答済", "反映済", "仮置き"}   # 比べる前に naming.sumi で前の「済み」をそろえる
 

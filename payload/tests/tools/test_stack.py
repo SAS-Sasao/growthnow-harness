@@ -484,6 +484,7 @@ def test_SD_UT_179_消えた走り方のファイル(tmp_path):
 # 欄 → 今の定義と違う値。欄の一覧（FIELDS）から、ここに無い欄が見つかれば落ちる
 OTHER_VALUES = {
     "stack": ["TS-02"], "roots": ["apps/api", "b"], "entry.setup": None, "entry.build": None, "entry.lint": None, "entry.start": None, "entry.test": None,
+    "entry.programs": "script/gn/api/test",
     "red.skeleton": False, "red.marker": "NOT_YET", "red.isolate": True, "alive.url": "http://127.0.0.1:8081/health", "alive.expect": 204,
     "env.tools": [{"name": "java", "version": "24"}], "env.pass": ["JAVA_HOME"], "env.services": "docker/a.yaml", "dependency_commands": ["mvn versions:use"],
     "screens": {"shared": "apps/api/src/main/shared"}, "unit_id": r"CASE-(\d+)", "timeout": 5, "absent": {"screens": "画面は別の部品"}}
@@ -500,7 +501,7 @@ def test_SD_UT_183_どの欄の差も出す(tmp_path):
     silent = []
     for field, value in OTHER_VALUES.items():
         edits = {f"components.0.{field}": value}
-        if field.startswith("entry."):                        # 入口を消すなら、要らなくなる欄も消して理由を書く
+        if field.startswith("entry.") and value is None:      # 入口を消すなら、要らなくなる欄も消して理由を書く
             name = field.split(".")[1]
             edits[f"components.0.absent.{name}"] = "無い"
             edits |= {"test": {"components.0.results": None, "components.0.red": None}, "start": {"components.0.alive": None}}.get(name, {})

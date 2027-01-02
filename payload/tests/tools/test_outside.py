@@ -456,6 +456,7 @@ def test_DB_をそろえる道具が断るか無ければ_何も消さず起こ�
 def test_DB_をそろえる道具に_ここで使う名前がある(tmp_path):
     """上の代わりの道具が、実物と違う形にならないように照らす。"""
     with_db(tmp_path)
+    write(tmp_path, "docker/services.yaml", "services: {}\n")
     e = importlib.import_module("stacks.environment")
     made = e.Environment(tmp_path)
     assert callable(made.reset) and made.values == {} and issubclass(e.Failed, Exception) and issubclass(e.CannotRun, Exception)
@@ -474,7 +475,7 @@ def test_つなぐ値は_起こすたびに読む(tmp_path, monkeypatch):
         a.stop()
 
 
-def test_DB_がまだ無いときのつなぐ値の誤りは_環境の誤りとして言い_起こし方の確かめは通す(tmp_path, monkeypatch, capsys):
+def test_DB_がまだ無いときのつなぐ値の誤りは_環境の誤りとして言い_起こし方の確かめは通す(tmp_path, monkeypatch):
     with_db(tmp_path)
     database(monkeypatch, tmp_path)
     fake = sys.modules["stacks.environment"]
@@ -484,10 +485,11 @@ def test_DB_がまだ無いときのつなぐ値の誤りは_環境の誤りと�
     monkeypatch.setattr(fake.Environment, "values", property(values))
     with pytest.raises(outside().StackError, match="先に prepare を打つ"), outside().Apps(tmp_path).scenario():
         pass
-    for args, code in ((["up", "--check"], 0), (["url", "api"], 0), (["up"], 1)):
+    for args in (["up", "--check"], ["url", "api"]):
         monkeypatch.setattr(sys, "argv", ["outside", "--root", str(tmp_path), *args])
-        assert outside().main() == code
-    assert "先に prepare を打つ" in capsys.readouterr().err
+        assert outside().main() == 0
+    p = subprocess.run(up_command(tmp_path, "up"), capture_output=True, text=True, env=env(), timeout=120)      # 本物の道具。DB のファイルが無い
+    assert p.returncode == 1 and "DB をそろえられない" in p.stderr and "Traceback" not in p.stderr, p.stderr
 
 
 @pytest.mark.parametrize("name", ["db_reset", "seed"])
@@ -835,14 +837,17 @@ def test_定義の無い案件で頼むと_何を書くかを言って止まる(
 
 # ---------------------------------------------------------------- 画面の試験の起動と見本データ
 def up_command(root: pathlib.Path, *args) -> list[str]:
-    """DB の道具だけを代わりにして、命令を打つ。"""
-    write(root, "fakes/fake_db.py", FAKE_DB)
-    code = f"import sys; sys.path[:0] = [{str(TOOLS)!r}, {str(root / 'fakes')!r}]; import fake_db; from stacks import outside; sys.exit(outside.main())"
-    return [sys.executable, "-c", code, "--root", str(root), *args]
+    return [sys.executable, str(TOOLS / "stacks/outside.py"), "--root", str(root), *args]
+
+
+def up_env(root: pathlib.Path, **more) -> dict:
+    """DB の道具だけを代わりにする。命令が起こす見張りのプロセスにも効くように、起きる時に読まれるファイルで差し替える。"""
+    write(root, "fakes/up/sitecustomize.py", FAKE_DB)
+    return env(**{"PYTHONPATH": str(root / "fakes/up"), **more})
 
 
 def cli(root: pathlib.Path, *args, **more) -> subprocess.CompletedProcess:
-    return subprocess.run(up_command(root, *args), capture_output=True, text=True, env=env(**more), timeout=120)
+    return subprocess.run(up_command(root, *args), capture_output=True, text=True, env=up_env(root, **more), timeout=120)
 
 
 def test_up_は_起きた後に見本データを入れ_起こしたまま終わり_down_が止める(tmp_path):
@@ -920,7 +925,7 @@ def test_down_は_番号の使い回された別のプロセスを止めない(t
 
 def test_up_が途中で止め切られても_down_が起こした物を止める(tmp_path):
     port = with_db(tmp_path, seed="#!/bin/sh\n: > seeding\nsleep 5\n")
-    p = subprocess.Popen(up_command(tmp_path, "up"), env=env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(up_command(tmp_path, "up"), env=up_env(tmp_path), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     end = time.monotonic() + 30
     while not (tmp_path / "seeding").exists() and time.monotonic() < end:
         time.sleep(0.1)
@@ -932,12 +937,22 @@ def test_up_が途中で止め切られても_down_が起こした物を止め�
 
 def test_up_を途中でやめれば_起こした物を止める(tmp_path):
     port = with_db(tmp_path, seed="#!/bin/sh\n: > seeding\nsleep 30\n")
-    p = subprocess.Popen(up_command(tmp_path, "up"), env=env(), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = subprocess.Popen(up_command(tmp_path, "up"), env=up_env(tmp_path), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     end = time.monotonic() + 30
     while not (tmp_path / "seeding").exists() and time.monotonic() < end:
         time.sleep(0.1)
     p.send_signal(signal.SIGINT)
     assert p.wait(30) != 0 and gone(port, 0)
+    assert "Traceback" not in (tmp_path / "out/nightly/app/up.log").read_text()
+
+
+def test_up_の見張りが止め切られても_部品は残らず_down_で片付く(tmp_path):
+    port = project(tmp_path)
+    record = tmp_path / "out/nightly/app/up.json"
+    assert cli(tmp_path, "up").returncode == 0
+    os.kill(json.loads(record.read_text())["running"][0]["pid"], signal.SIGKILL)
+    p = cli(tmp_path, "down")
+    assert p.returncode == 0 and not record.exists() and gone(port, 0), p.stdout + p.stderr
 
 
 def test_見本データの入口が無ければ知らせ_落ちれば_起こした物を止めて落ちる(tmp_path):

@@ -2,6 +2,7 @@
 import pathlib
 import sys
 
+import pytest
 import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -21,6 +22,7 @@ def test_模擬を起こす_job_は_10_分以内で_案件と同じ台本を打�
     assert "partner-mock" in report["needs"] and "needs.partner-mock.result" in report["if"]
 
 
+@pytest.mark.listing
 def test_材料の案件は_模擬の種類を全部通す(tmp_path):
     sys.path.insert(0, str(ROOT / "payload/tools"))
     try:

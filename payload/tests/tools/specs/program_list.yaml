@@ -229,6 +229,8 @@ heads:
   - {name: "sh 点検の道具への指示だけ", path: a.sh, text: "# shellcheck disable=SC2086\nx=1\n", want: null}
   - {name: "sh #! の後", path: a.sh, text: "#!/usr/bin/env x\n# 受注の登録\nx=1\n", want: "受注の登録"}
   - {name: "py 使用許諾を扱う業務の説明", path: a.py, text: "\"\"\"使用許諾の一覧を返す。\"\"\"\nx = 1\n", want: "使用許諾の一覧を返す。"}
+  - {name: "ts 型の読み込みの指示は説明でない", path: a.ts, text: "/// <reference types=\"vite/client\" />\n// 受注の登録\nconst x = 1;\n", want: "受注の登録"}
+  - {name: "ts 斜線 3 本の説明", path: a.ts, text: "/// 受注の登録\nconst x = 1;\n", want: "受注の登録"}
   - {name: "ts Type で始まる説明", path: a.ts, text: "// Type definitions for orders\nconst x = 1;\n", want: "Type definitions for orders"}
   - {name: "ts License で始まる説明", path: a.ts, text: "// License の管理画面\nconst x = 1;\n", want: "License の管理画面"}
   - {name: "ts 著作権を扱う業務の説明", path: a.ts, text: "/* 著作権の管理 */\nconst x = 1;\n", want: "著作権の管理"}

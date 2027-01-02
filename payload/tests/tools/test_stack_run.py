@@ -190,6 +190,14 @@ def test_入口が起こしたままの子がいても_待ち続けない(tmp_pa
     assert results.check(root, guards.load(root), "api", 20)[0] == []
 
 
+def test_入口の出力が大きくても_終わりだけを持つ(tmp_path):
+    from stacks import results
+    root = project(tmp_path, {"script/gn/api/big": "#!/bin/sh\nhead -c 60000000 /dev/zero | tr '\\0' a\necho 終わりの行\n"})
+    (root / "script/gn/api/big").chmod(0o755)
+    code, tail = results.launch(root, "script/gn/api/big", limit=60)
+    assert code == 0 and tail.endswith("終わりの行") and len(tail) <= results.TAIL
+
+
 def test_入口に渡す物は_結果の空のフォルダの絶対パスと番号だけ(tmp_path):
     from stacks import guards, results
     root = project(tmp_path, SPECS)
@@ -592,6 +600,25 @@ def test_確定の無い範囲の見直しは_見る物が無いと言って通�
 
 
 # ---------------------------------------------------------------- 部品ごとの組
+@pytest.mark.parametrize("name", ["loop_check.py", "red_check.py", "contract_tests.py"])
+def test_案件が直した前の版の道具が残っていても_黙って通さない(tmp_path, name):
+    """同期は、案件が直した道具を前の版のまま残す。部品の側が動くか、混ざっていると言って止まるかのどちらかにする。"""
+    import shutil
+    w = Work(tmp_path / "x")
+    w.bones(1)
+    w.red(1)
+    tools = tmp_path / "tools"
+    shutil.copytree(ROOT / "tools", tools, ignore=shutil.ignore_patterns("__pycache__"))
+    (tools / name).write_text('"""前の版。"""\n', encoding="utf-8")
+    run = lambda *a: subprocess.run([sys.executable, str(tools / "stacks/parts.py"), "--root", str(w.root), *a], capture_output=True, text=True)  # noqa: E731
+    p = run("replay", "api", "--base", "main")
+    if name == "loop_check.py":
+        assert p.returncode == 2 and "混ざって" in p.stderr and "Traceback" not in p.stderr
+    else:
+        assert p.returncode == 0 and "未実装 1" in p.stdout, p.stdout + p.stderr
+    assert run("list").returncode == 0
+
+
 def test_部品の一覧は_自分の定義の部品だけを出し_無ければ印だけを返す(tmp_path):
     put(tmp_path / "no", {"a": ""})
     assert tool(tmp_path / "no", "list").stdout == 'parts=["-"]\n'

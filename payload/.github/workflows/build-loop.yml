@@ -41,7 +41,6 @@ jobs:
           LABEL: ${{ github.event.label.name }}
           SENDER: ${{ github.event.sender.login }}
           SENDER_TYPE: ${{ github.event.sender.type }}
-          AT: ${{ github.event.issue.updated_at }}   # ラベルが付いた時刻
         run: |
           set -euo pipefail
           mkdir -p out/scope
@@ -51,7 +50,9 @@ jobs:
           gh label create loop:ok --color 008672 --description "この範囲で実装を始めてよい（人が付ける）" 2>/dev/null || echo "loop:ok はもうあるか、作れなかった"
           gh label create loop:blocked --color d73a4a --description "ループが止まり人を呼んでいる" 2>/dev/null || echo "loop:blocked はもうあるか、作れなかった"
           may=$(gh api "repos/$GH_REPO/collaborators/$SENDER/permission" --jq .permission 2>/dev/null) || may=""
-          uv run python tools/build_scope.py issue --label "$LABEL" --sender "$SENDER" --sender-type "$SENDER_TYPE" --permission "$may" --at "$AT" \
+          # ラベルが付いた時刻。一覧より前に付いた loop:ok では始めない
+          at=$(gh api --paginate "repos/$GH_REPO/issues/$N/events?per_page=100" --jq '.[] | select(.event == "labeled" and .label.name == env.LABEL) | .created_at' | tail -n 1)
+          uv run python tools/build_scope.py issue --label "$LABEL" --sender "$SENDER" --sender-type "$SENDER_TYPE" --permission "$may" --at "$at" \
             --body-file out/scope/body.md --comments-file out/scope/comments.jsonl --out out/scope | tee out/scope/result.txt
           gh issue comment "$N" --body-file out/scope/comment.md
           if [ -s out/scope/add.txt ]; then gh issue edit "$N" --add-label "$(cat out/scope/add.txt)"; fi

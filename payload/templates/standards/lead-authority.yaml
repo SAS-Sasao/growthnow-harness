@@ -34,7 +34,7 @@ ops:
 
   # ── 決めて進め、記録して知らせる ──
   N01: {level: notify, what: 決まりに既定の案がある選択をする, why: 既定の案で始め、人が覆せる形にする}
-  N02: {level: notify, what: 実装のループを起動する（凍結済みの feature の Issue に loop:run）, why: Actions の時間を使う}
+  N02: {level: notify, what: 作る機能の一覧を出させる（凍結済みの範囲の Issue に loop:run。始めてよいかは人が loop:ok で答える）, why: Actions の時間を使う}
   N03: {level: notify, what: 作業の枝どうしの PR をマージする（main 以外。CI 合格・レビュー合格のときだけ）, why: 試しの案件の PR の形}
   N04: {level: notify, what: 時間の上限を超えた Actions の実行を知らせる（取り消しの gh run cancel は人がする）, why: 止まったまま費用を使わない}
   N05: {level: notify, what: PoC の反映（workflow poc-deploy の起動。environment poc の承認は人。無料の枠の中。run.deploy が local の間は守りが止める。人が project.yaml の run.deploy を poc にして main にマージするまで待つ）, why: PoC は自律で反映まで進めてよい}

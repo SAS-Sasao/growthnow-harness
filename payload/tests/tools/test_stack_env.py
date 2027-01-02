@@ -41,7 +41,7 @@ echo "docker $verb $* @$P" >> "$LOG"
 env | grep -E '^(DOCKER_|COMPOSE_)' | sort >> "$LOG.env"
 case $verb in
   up) cat > "$S/$P.yaml"; n=$(($(cat "$S/n" 2>/dev/null || echo 41000) + 1)); echo $n > "$S/n"; echo $n > "$S/$P.port"
-      if [ "$SLOW" = up ]; then sleep 30; fi
+      if [ "$SLOW" = up ]; then exec sleep 30; fi
       if [ -n "$UP_FAILS" ]; then exit 1; fi;;
   down) if [ -n "$DOWN_FAILS" ]; then exit 1; fi; rm -f "${S:?}/${P:?}.port";;
   logs) echo "disk full. password is ci-only";;

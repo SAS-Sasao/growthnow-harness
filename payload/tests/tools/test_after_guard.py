@@ -85,6 +85,7 @@ def template(tmp_path_factory):
     tool(root, "tools/test_lock.py", "lock", "--feature", "f1")
     sh(root, f"git add -A && git commit -q -m two && git clone -q --bare . {top}/origin.git && git remote add origin {top}/origin.git "
              "&& git fetch -q origin && git branch -q -u origin/main")
+    Talk(root).bash("ls")                                                  # 守りの写しは、ここで 1 度だけ作る（初めて動く時の試験は new を使う）
     return top
 
 
@@ -95,6 +96,14 @@ def case(template, tmp_path):
     (tmp_path / "s").mkdir()
     sh(tmp_path / "case", f"git remote set-url origin {tmp_path}/origin.git && git fetch -q origin")
     return tmp_path / "case"
+
+
+@pytest.fixture
+def new(case):
+    """守りがまだ 1 度も動いていない案件。"""
+    shutil.rmtree(case / ".git/growthnow-after")
+    (case / ".claude/state/after-guard.mark").unlink()
+    return case
 
 
 # ---------------------------------------------------------------- 会話のまね
@@ -363,7 +372,8 @@ def test_頼んだ変更を知らせた後は_任せても_続けて保存して
     assert (case / CI).read_text() == "# 人が続けて保存した 2\n"
 
 
-def test_守りが初めて動く時に_人の直しがもうあっても_残る(case):
+def test_守りが初めて動く時に_人の直しがもうあっても_残る(new):
+    case = new
     put(case, CI, "# 人が直していた\n")
     put(case, ".claude/skills/memo/SKILL.md", "人の新しい Skill\n")
     worker, now = Talk(case, "implementer"), seen(case)
@@ -598,7 +608,8 @@ def test_作業の状態だけを消しても_正しい案件は止まらない(
 
 @pytest.mark.parametrize("broken", ["", "raise SystemExit(0)\n", "<<<<<<< HEAD\n", None])
 @pytest.mark.parametrize("name", ["after_bash.py", "run.sh"])
-def test_守り自身が動かない時は_人の会話は止めずに知らせ_無人だけ止める(name, broken, case):
+def test_守り自身が動かない時は_人の会話は止めずに知らせ_無人だけ止める(name, broken, new):
+    case = new
     path = case / ".claude/hooks" / name                                  # 控えがまだ無い時（初めから壊れている）
     path.unlink() if broken is None else path.write_text(broken)
     for agent in ("", "implementer"):
@@ -639,14 +650,16 @@ def test_次の版で部品が増えても_前の版の写しが新しい版へ�
 
 
 # ---------------------------------------------------------------- 案件の形
-def test_Git_の無い場所でも止める(case):
+def test_Git_の無い場所でも止める(new):
+    case = new
     shutil.rmtree(case / ".git")
     talk = Talk(case, "implementer")
     assert talk.bash("ls")["stop"] is None
     assert talk.bash(f"echo x > {T}")["stop"]
 
 
-def test_まだ_commit_の無い案件と_一覧の無い案件(case):
+def test_まだ_commit_の無い案件と_一覧の無い案件(new):
+    case = new
     shutil.rmtree(case / ".git")
     shutil.rmtree(case / "docs/00-project/test-locks")
     sh(case, "git init -q -b main .")
@@ -656,7 +669,8 @@ def test_まだ_commit_の無い案件と_一覧の無い案件(case):
     assert talk.bash("rm .claude/hooks/guard_bash.py")["stop"]
 
 
-def test_一覧が初めから壊れている案件は_ほかの守りだけで動く(case):
+def test_一覧が初めから壊れている案件は_ほかの守りだけで動く(new):
+    case = new
     put(case, LOCK, "{")
     sh(case, "git commit -q -am x")
     talk = Talk(case, "implementer")
@@ -674,7 +688,8 @@ def test_別の作業の木の変化を_自分の木の物と言わない(case):
 
 
 @pytest.mark.parametrize("olds", [c for n in range(4) for c in itertools.combinations(("test_lock", "common", "settings"), n)], ids="-".join)
-def test_案件が変えた古い部品が残っても_動き_登録が無ければ知らせる(olds, case):
+def test_案件が変えた古い部品が残っても_動き_登録が無ければ知らせる(olds, new):
+    case = new
     """同期は、案件が変えたファイルを前の版のまま残す。新しい名前を求めると、全部の命令が止まる。"""
     if "test_lock" in olds:
         text = (case / "tools/test_lock.py").read_text()

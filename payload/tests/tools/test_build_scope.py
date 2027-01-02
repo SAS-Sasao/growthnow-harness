@@ -1008,7 +1008,7 @@ def test_workflow_は_一覧の答えが出てから_ループの_job_を動か�
     tell = next(i for i, s in enumerate(sure) if "comment.md" in s.get("run", ""))
     assert sure.index(up) < tell and "tools/build_scope.py issue" not in sure[tell]["run"]      # 「始めます」と書くのは、包みを渡せた後
     stop = next(s for s in steps if "tools/deploy_gate.py check" in s.get("run", ""))
-    assert stop["env"]["DEPLOY"] == "${{ needs.confirm.outputs.deploy }}" and '--target "$DEPLOY"' in stop["run"]      # デプロイ先も、答えた物だけ
+    assert stop["env"]["DEPLOY"] == "${{ needs.confirm.outputs.deploy }}" and 'デプロイ先: %s' in stop["run"] and '"$DEPLOY" > ' in stop["run"]      # デプロイ先も、答えた物だけ
     assert "issue.body" not in (ROOT / ".github/workflows/build-loop.yml").read_text(encoding="utf-8")
     prompt = steps[ai]["with"]["prompt"]
     assert "読み直さない" in prompt and "gh issue view" in prompt

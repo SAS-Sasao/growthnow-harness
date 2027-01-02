@@ -85,6 +85,7 @@ MODES = {"partner": REAL, "mock": MOCK}   # 環境変数 EXTERNAL_IF_MODE の値
 SHOT = {"full_page": False, "animations": "disabled", "caret": "hide"}
 SCREEN_LIST = "docs/02-design/02-screens/screens.yaml"
 SCREEN_DETAIL = "specs/design/*/screens/{}.yaml"
+SHOWN = ("pattern", "slots", "layout", "actions", "search", "list", "fields", "messages")   # 画面詳細のうち、画面に出る物（根拠・目的・更新の日では古くしない）
 UNSEEN = ("meta", "note", "notes", "decided_by", "inquiry", "pending")   # 画面の定義のうち、画面に出ない欄（直しても写しは古くならない）
 MANUAL = "docs/03-operations/user-manual.yaml"   # 案件が足す試験用の字は shot_ng_words
 # 操作マニュアルに載せる写しに出てはいけない試験用の字 (呼び名, 形)。説明書の写しは、説明書向けのデータで撮る
@@ -163,7 +164,8 @@ def screen_sha(root: pathlib.Path, screen: str) -> str:
     p = root / SCREEN_LIST
     y = yaml.safe_load(p.read_text(encoding="utf-8")) if p.is_file() else None
     item = next((x for x in (y.get("items") if isinstance(y, dict) else None) or [] if isinstance(x, dict) and str(x.get("id")) == screen), None)
-    details = [_shown(yaml.safe_load(f.read_text(encoding="utf-8"))) for f in sorted(root.glob(SCREEN_DETAIL.format(screen)))]
+    found = [yaml.safe_load(f.read_text(encoding="utf-8")) for f in sorted(root.glob(SCREEN_DETAIL.format(screen)))]
+    details = [{k: _shown(v) for k, v in y.items() if k in SHOWN} for y in found if isinstance(y, dict)]
     if item is None and not details:
         return ""
     return _digest([str((item or {}).get("name") or ""), details])
@@ -183,35 +185,42 @@ def _marks(mark) -> list[tuple[str, object]]:
     return [(str(n), v) for n, v in enumerate(mark if isinstance(mark, (list, tuple)) else [mark], 1)]
 
 
-# 印を付ける部品の名前（ボタンや欄の字）と種類と、見えているか。表の行の字はデータなので控えない
-PART_JS = """e => {
-  const t = s => (s || "").replace(/\\s+/g, " ").trim();
-  const tag = e.tagName.toLowerCase(), type = (e.getAttribute("type") || "").toLowerCase(), role = e.getAttribute("role") || "";
+# 印を付ける部品の名前（ボタンや欄の字）と種類と、見えているかと、同じ名前・種類の部品が幾つ見えているか。表の行の字はデータなので控えない
+PART_JS = r"""e => {
+  const t = s => (s || "").replace(/\s+/g, " ").trim();
+  const root = e.getRootNode();
   const words = n => {
     if (!n) return "";
     const c = n.cloneNode(true);
     c.querySelectorAll("input,select,textarea,option,kbd,svg,script,style").forEach(x => x.remove());
     return t(c.textContent);
   };
-  let kind = "other";
-  if (["checkbox", "radio"].includes(type) || ["checkbox", "radio", "switch"].includes(role)) kind = "check";
-  else if (["button", "a", "summary"].includes(tag) || ["button", "submit", "reset", "image"].includes(type) || ["button", "link", "tab", "menuitem"].includes(role)) kind = "press";
-  else if (tag === "select" || ["combobox", "listbox"].includes(role)) kind = "choose";
-  else if (tag === "input" || tag === "textarea" || e.isContentEditable) kind = "type";
-  else if (tag === "tr" || role === "row") kind = "row";
-  else if (e.querySelector("input[type=checkbox],input[type=radio]")) kind = "group";
-  const root = e.getRootNode();
-  let name = "";
-  if (!["row", "group", "other"].includes(kind)) {
-    const by = (e.getAttribute("aria-labelledby") || "").split(" ").filter(Boolean).map(i => words(root.getElementById(i))).join(" ");
-    name = t(e.getAttribute("aria-label")) || t(by);
-    if (!name && e.labels && e.labels.length) name = words(e.labels[0]);
-    if (!name && kind === "press") name = tag === "input" ? t(e.value || e.alt) : words(e) || t(e.title);
-    if (!name && kind !== "press") name = t(e.placeholder || e.title);
-  }
+  const kindOf = x => {
+    const tag = x.tagName.toLowerCase(), type = (x.getAttribute("type") || "").toLowerCase(), role = x.getAttribute("role") || "";
+    if (["checkbox", "radio"].includes(type) || ["checkbox", "radio", "switch"].includes(role)) return "check";
+    if (["button", "a", "summary"].includes(tag) || ["button", "submit", "reset", "image"].includes(type) || ["button", "link", "tab", "menuitem"].includes(role)) return "press";
+    if (tag === "select" || ["combobox", "listbox"].includes(role)) return "choose";
+    if (tag === "input" || tag === "textarea" || x.isContentEditable) return "type";
+    if (tag === "tr" || role === "row") return "row";
+    return x.querySelector("input[type=checkbox],input[type=radio]") ? "group" : "other";
+  };
+  const nameOf = (x, kind) => {
+    if (["row", "group", "other"].includes(kind)) return "";
+    const by = (x.getAttribute("aria-labelledby") || "").split(" ").filter(Boolean).map(i => words(root.getElementById(i))).join(" ");
+    let name = t(x.getAttribute("aria-label")) || t(by);
+    if (!name && x.labels && x.labels.length) name = words(x.labels[0]);
+    if (!name && kind === "press") name = x.tagName === "INPUT" ? t(x.value || x.alt) : words(x) || t(x.title);
+    if (!name && kind !== "press") name = t(x.placeholder || x.title);
+    return name;
+  };
+  const kind = kindOf(e), name = nameOf(e, kind);
+  const key = s => s.replace(/必須|任意|[\s*＊()（）]/g, "");
+  const shown = x => x.getClientRects().length > 0 && getComputedStyle(x).visibility !== "hidden";
+  const same = !name ? 1 : 1 + Array.from(root.querySelectorAll("button,a,summary,input,select,textarea,[role],[contenteditable]"))
+    .filter(x => x !== e && !e.contains(x) && !x.contains(e) && shown(x) && kindOf(x) === kind && key(nameOf(x, kind)) === key(name)).length;
   const r = e.getBoundingClientRect(), hit = root.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   const seen = !!hit && (hit === e || e.contains(hit) || Array.from(e.labels || []).some(l => l.contains(hit)));
-  return { name: name, kind: kind, hidden: !seen };
+  return { name: name, kind: kind, hidden: !seen, same: same };
 }"""
 
 
@@ -835,6 +844,8 @@ class Recorder:
                 one.update(part=str(part.get("name") or ""), kind=str(part.get("kind") or ""))   # 欄の名前を name にすると、伏せ字の対象になる
                 if part.get("hidden"):
                     one["hidden"] = True
+                if (same := int(part.get("same") or 1)) > 1:
+                    one["same"] = same
             if texts := self._texts(*step, label):
                 one["texts"] = texts
             got.append(one)

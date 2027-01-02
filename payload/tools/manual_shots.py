@@ -10,15 +10,16 @@
 out/ は Git に入らないので、文書はそこから作らない。文書に使う写しと印の控えを原本の置き場（docs/03-operations/manual-shots/。Git に入る）へ写し、
 そこから作る。撮った後に 1 回打つ:  uv run python tools/manual_shots.py keep
 
-印は、撮った時に控えた部品の名前と種類が、手順の文の「」の名前と操作に合う時だけ付ける。撮った後に手順の文が変われば付けない。
+印は、撮った時に控えた部品の名前と種類が、手順の最初の文の「」の名前と操作に合う時だけ付ける。撮る前に原本が写しを指していれば、撮った後に手順の文が変われば付けない。
+どれか見分けられない部品（名前が無い・同じ名前が画面に 2 つ以上ある）は、呼び名が文にあり、撮影の中で 1 つだけで、撮った時の文のままの時だけ付ける。
 合わない時は印の無い写しにして知らせる（誤った印より、印の無い方がよい）。
 
-検査（tools/ops_docs.py の check から回る。shot を 1 つも書いていない案件には何も言わない）:
-  OM9  画面の番号（screen）があるのに、画面の写しを指していない手順がある（情報）
-  OM10 指した写しを載せられない: 置き場に写しが無い・写した後に変わった・撮った後に画面の定義か仕様が変わった・画面の番号や印を照らせない（警告）
-  OM11 手順と写しが食い違う: 番号の形・原本に無い番号・画面の番号の違い・写しに無い印の名前（誤り。撮った記録が無い場所でも出す）
-  OM12 載せる写しに試験用の字（e2e・架空など）が写っている。説明書向けのデータで撮り直す（警告）
-  OM14 手順の文と印が合わないので、印を付けていない（警告）
+検査（tools/ops_docs.py の check から回る。shot を 1 つも書いていない案件には何も言わない。どれも知らせるだけで、凍結と CI を止めない）:
+  OM9  画面の番号（screen）があるのに、画面の写しを指していない手順がある
+  OM10 指した写しを載せられない: 置き場に写しが無い・写した後に変わった・撮った後に画面の定義か仕様が変わった・画面の番号や印を照らせない
+  OM11 手順と写しが食い違う: 番号の形・原本に無い番号・画面の番号の違い・写しに無い印の名前（撮った記録が無い場所でも出す）
+  OM12 載せる写しに試験用の字（e2e・架空など）が写っている。説明書向けのデータで撮り直す
+  OM14 手順の文と印が合わないので、印を付けていない
 """
 from __future__ import annotations
 
@@ -126,8 +127,11 @@ class _Records:
         runs = self.own if it.startswith("UM-") else self.tests
         head = next((r.get("meta") or {} for r in runs if r["dir"] == folder), {})
         seen = guide if guide else rec   # 載せる写しを撮った時の、試験用の字の控え
+        mine = {(r.get("pattern"), r.get("no")): r["guide"] for run in (self.own if it.startswith("UM-") else self.tests) if run["dir"] == folder
+                for r in run["records"] if r.get("it") == it and isinstance(r.get("guide"), dict)}
+        labels = collections.Counter(_s(m.get("mark")) for g in mine.values() for m in g.get("marks") or [] if isinstance(m, dict))
         entry = {"screen": screen, "screen_sha": _s(rec.get("screen_sha")), "from": where,
-                 "marks": [m for m in guide.get("marks") or [] if isinstance(m, dict)],
+                 "marks": [{**m, **({"dup": True} if labels[_s(m.get("mark"))] > 1 else {})} for m in guide.get("marks") or [] if isinstance(m, dict)],
                  **{k: _s(head.get(k)) for k in ("spec_tag", "commit", "started")},
                  **({"test_words": seen["test_words"]} if "test_words" in seen else {}),
                  **({"spec_sha": rec["spec_sha"]} if not it.startswith("UM-") and rec.get("spec_sha") else {})}
@@ -199,6 +203,10 @@ def keep(root: pathlib.Path) -> list[str]:
             if not dest.is_file() or dest.read_bytes() != data:
                 dest.write_bytes(data)
             new[ref] = {**entry, "image": dest.name, "sha256": EC.sha256(dest)}
+            if len(data) > SIZE_AIM:
+                lines.append(f"{ref}: 色を減らしても 150KB を超える（{round(len(data) / 1024)} KB）。撮る画面の大きさを見直す")
+            if words := entry.get("test_words"):
+                lines.append(f"{ref}: 試験用の字（{'・'.join(map(str, words))}）が写っている。Git に入れる前に、説明書向けのデータで撮り直す")
         elif ref in old and _stored(root, old[ref])[0]:
             new[ref] = old[ref]
             lines.append(f"{ref}: 前に写した控えを残した（{why}）")
@@ -208,6 +216,7 @@ def keep(root: pathlib.Path) -> list[str]:
         name = _s(entry.get("image"))
         if name and name not in {e["image"] for e in new.values()} and pathlib.PurePath(name).name == name:
             (root / STORE / name).unlink(missing_ok=True)
+            lines.append(f"{ref}: 原本が指さなくなった（か写せない）ので、置き場の画像を外した。打ち間違いなら Git から戻す")
     (root / STORE).mkdir(parents=True, exist_ok=True)
     (root / INDEX).write_text(json.dumps({"shots": new}, ensure_ascii=False, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     return lines + [f"{total(root / STORE / e['image'] for e in new.values())}（{STORE}/ に写した。Git に入れる）"]
@@ -255,12 +264,12 @@ def _norm(name: str) -> str:
 
 
 def _verb(text: str) -> str:
-    """手順の文の操作。「」の中は名前なので見ない。最後に出た操作を取る。"""
-    t = re.sub(r"「[^「」]*」", "", text)
+    """手順の文の操作。最初の「」の後で、初めに出る動詞（「」が無ければ文の初めから）。取れなければ見ない。"""
+    t = re.sub(r"「[^「」]*」", "", text[text.find("「"):] if "「" in text else text)
     if re.search(r"チェックを(?:入れ|付け|つけ|外)", t):
         return "check"
-    got = [(m.end(), verb) for verb, shape in VERBS for m in re.finditer(shape, t)]
-    return max(got)[1] if got else ""
+    got = [(m.start(), verb) for verb, shape in VERBS for m in re.finditer(shape, t)]
+    return min(got)[1] if got else ""
 
 
 def _box_ok(box, size: tuple[int, int]) -> bool:
@@ -268,6 +277,17 @@ def _box_ok(box, size: tuple[int, int]) -> bool:
         return False
     x, y, w, h = box
     return x >= -1 and y >= -1 and w > 0 and h > 0 and x + w <= size[0] + 1 and y + h <= size[1] + 1
+
+
+def _first(do) -> str:
+    """手順の最初の文（すること）。結果や注意の文の名前・操作は照らさない。"""
+    text = str((do[0] if do else "") if isinstance(do, list) else do or "")
+    return text.split("\n")[0].split("。")[0]
+
+
+def _unsure(mark: dict) -> bool:
+    """名前だけではどれか分からない部品（名前が無い・同じ名前が画面に 2 つ以上ある）。"""
+    return not _norm(str(mark.get("part") or "")) or int(mark.get("same") or 1) > 1
 
 
 def _mismatch(do, picked: list[dict], size: tuple[int, int]) -> str:
@@ -281,17 +301,25 @@ def _mismatch(do, picked: list[dict], size: tuple[int, int]) -> str:
         return "撮った後に手順の文が変わった（撮り直して写す）"
     if not all(isinstance(m.get("part"), str) for m in picked):
         return "撮った記録に部品の名前が無い（撮り直す）"
-    text = "".join(map(str, do)) if isinstance(do, list) else str(do or "")
+    text = _first(do)
     names = {_norm(x): x for x in re.findall(r"「([^「」]*)」", text) if x.strip()}
+    for m in picked:   # どれか分からない部品は、呼び名が文にあり、撮影の中で 1 つだけで、撮った時の文のままの時だけ付ける
+        if not _unsure(m):
+            continue
+        label, what = _s(m.get("mark")), f"「{m['part']}」" if m.get("part") else "名前の無い部品"
+        if label.isdigit() or not label:
+            return f"{what}はどれか見分けられないのに、印の呼び名が番号だけ（撮る時と手順の mark に呼び名を付ける）"
+        if m.get("dup"):
+            return f"{what}はどれか見分けられないのに、撮影の中に呼び名「{label}」が 2 つ以上ある（呼び名を分けて撮る）"
+        if _norm(label) not in _norm(re.sub(r"[「」]", "", text)):
+            return f"{what}はどれか見分けられないので、呼び名「{label}」が手順の文に要る（例: 担当営業所の「追加」）"
+        if sha not in (m.get("texts") or []):
+            return f"{what}はどれか見分けられず、撮った時の手順の文の控えが合わない（原本に手順と mark を書いてから撮る）"
     parts = [_norm(m["part"]) for m in picked]
     named = [x for x in parts if x]
     if len(named) != len(parts):
         if names:
             return "名前の無い部品なのに、文に「」の名前がある"
-        if not all(m.get("texts") for m in picked):
-            return "名前の無い部品で、撮った時の手順の文の控えが無い（原本に手順と mark を書いてから撮る）"
-        if any(_s(m.get("mark")).isdigit() for m in picked):
-            return "名前の無い部品なのに、印の呼び名が番号だけ（撮る時と手順の mark に呼び名を付ける）"
     elif len(names) != len(parts) or set(names) != set(named):
         have = "・".join(f"「{m['part']}」" for m in picked)
         return f"文の「」の名前（{'・'.join(f'「{x}」' for x in names.values()) or '無し'}）と、印の部品の名前（{have}）が合わない。「」には押す・入れる部品の名前だけを書く"
@@ -310,7 +338,7 @@ def resolve(root: pathlib.Path, items: list) -> tuple[dict, list[tuple[str, str,
     found: list[tuple[str, str, str, str]] = []
 
     def say(code: str, item: str, msg: str) -> None:
-        found.append(("error" if code == "OM11" else "warn", code, f"{MANUAL} {item}".rstrip(), msg))
+        found.append(("warn", code, f"{MANUAL} {item}".rstrip(), msg))   # 絵のことで凍結と CI は止めない（名前つきで知らせる）
 
     if not refs:   # 写しを使い始めていない案件には何も言わない
         return pictures, found

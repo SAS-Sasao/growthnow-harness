@@ -1,0 +1,32 @@
+# ほかの人の変更との重なりを知らせるときの、置き場所の分け方。汎用版が持つ既定で、同期で上書きされる。
+# 案件で足すときは docs/00-project/overlap-places.yaml に、同じ形（shared・made・ledger）で足す分だけを書く。
+#
+# 読むもの: tools/work_overlap.py（重なりの強さ）・tools/build_scope.py（範囲の外を変えたかを見るとき、ここに当たる物は外に数えない）
+# 上から順に当て、どれにも当たらない物は「受け持ちのファイル」になる。依存の定義と試験の設定は、作り方の定義（tools/stacks/）から引いて shared に足す。
+# 書き方は作り方の定義と同じ glob（** はいくつでものフォルダ、! は除く物）
+
+# 作り直せば済む物。件数だけを出す
+made:
+  - "deliverables/**"
+  - ".harness/**"
+  - "docs/rendered/**"
+  - "**/__snapshots__/**"
+
+# 足していく記録の台帳。件数だけを出す
+ledger:
+  - "docs/00-project/**"
+  - "!docs/00-project/test-locks/**"      # 確定の一覧は feature ごとの受け持ち
+  - "docs/changes/**"
+
+# だれでも触る共通の所。軽い重なりとして短く出す
+shared:
+  - "docs/01-requirements/**"
+  - "docs/02-design/**"
+  - "docs/*.yaml"
+  - "docs/templates/**"
+  - "specs/design/**"
+  - "{db,seeds}/**"
+  - "src/**/{adapter,adapters,common,shared,jobs}/**"
+  - "**/__init__.py"
+  - "{tools,templates,.claude,.github,.devcontainer,docker}/**"
+  - "{compose.yaml,Dockerfile,project.yaml,CLAUDE.md,README.md,.env.example,.gitignore}"

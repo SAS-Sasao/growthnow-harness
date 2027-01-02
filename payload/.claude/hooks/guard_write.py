@@ -6,8 +6,9 @@ import re
 from _fail_closed import deny_unsure, fail_closed, read_strict
 
 fail_closed(deny_unsure)   # 下の部品の読み込みで落ちても止める
+from _answer import ANSWER, PLACE
 from _common import (LEAD_MARK, SWITCH, deny, deploy_mode, lead_config, lead_session, local_source, match, mode_in,
-                     policy, rel, root, test_locks, who)
+                     nobody, policy, rel, root, test_locks, who)
 from _definition import DEFINED, definition, place_reason, table
 from _web_tests import is_web_test
 from _project_guards import LEDGER, approval_marks, is_user_config
@@ -66,6 +67,9 @@ if r is not None and match(r, pol["generated"]):
 
 if r is not None and (agent in pol["agents"] or agent in ("loop-main", "lead")) and match(r, [test_locks().LOCKS + "/*"]):
     deny(f"{r}（テストの確定の一覧）は tools/test_lock.py だけが書く。人が期待値を直すときは人が一覧を消す")
+
+if r == PLACE and (agent in pol["agents"] or nobody(inp)):
+    deny(ANSWER)
 
 if lead_session(inp):
     try:

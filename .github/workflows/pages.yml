@@ -21,10 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: HTML が MD と合っているか
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           uv run python bin/build_docs.py --check
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

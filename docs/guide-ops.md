@@ -213,7 +213,7 @@ git switch {同期のブランチ}
 版は、汎用版の `payload/pyproject.toml` と同じにする。もう入っている物は、打っても変わらない。案件で版を変えた物は、並びから外す。
 
 ```bash 案件のリポジトリ
-uv add --dev pytest==9.2.0 pytest-bdd==9.0.1 pyyaml==6.0.5 openpyxl==3.1.5 \
+uv add --dev pytest==9.2.0 pytest-xdist==3.8.0 pytest-bdd==9.0.1 pyyaml==6.0.5 openpyxl==3.1.5 \
   gherkin-official==43.1.1 python-docx==1.2.0 xlrd==2.0.2 playwright==1.66.1 \
   pymupdf==2.3 python-pptx==1.0.2 budoux==0.11.0
 uv run playwright install chromium

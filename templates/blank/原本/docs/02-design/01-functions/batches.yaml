@@ -1,0 +1,18 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: BT-01
+  name: ここに名前を書く
+  fn:
+  - FN-001
+  trigger: ここにきっかけを書く
+  summary: ここに記載概要を書く
+  input:
+  - ここに入力を書く
+  output:
+  - ここに出力を書く
+  process:
+  - ここに業務フローを書く
+  errors:
+  - when: ここにいつを書く
+    action: ここにやることを書く
+  rerun: ここにやり直しを書く   # 無いと D7 の警告

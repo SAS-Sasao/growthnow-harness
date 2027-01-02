@@ -1,0 +1,17 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+items:
+- id: RP-01
+  name: ここに名前を書く
+  fn:
+  - FN-001
+  trigger: ここにきっかけを書く
+  format: ここに形式を書く
+  paper: ここに紙の扱いを書く
+  fields:
+  - name: ここに名前を書く
+    maps_to: ここに対応するものを書く
+  layout:
+    areas:
+    - name: ここに名前を書く
+      items:
+      - ここに項目を書く

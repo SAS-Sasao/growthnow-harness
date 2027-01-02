@@ -1,0 +1,18 @@
+# 空の見本。値を書き換えて使う。注記は項目の説明（tools/blank_templates.py が原本の形から作った。手で直さない）
+meta:
+  title: 入力の整理表
+  renders_to:
+  - doc: DOC-X03
+    part: '2'
+items:
+- id: IN-001
+  source:
+    system: ここにシステムを書く
+    ref: ここに参照を書く
+    at: '2026-12-19'
+  kind: 要望   # 要望 / 課題 / 決定 / 質問 / 前提
+  text: ここに本文を書く   # 元の言葉は「」で写す
+  who: SH-01   # 誰の発言か（役割）
+  to:   # 行き先（要望・決定・問合せの候補・未決）。行き先が無ければ reason
+  - RQ-001
+  reason: ''

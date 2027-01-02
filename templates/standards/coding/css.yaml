@@ -1,0 +1,25 @@
+# CSS の決まり
+tech: CSS
+when: {ext: [css]}
+rules:
+  - id: CS-504
+    name: 色と寸法
+    title: 色・字の大きさ・余白は、意味の名前（トークン）で指定する。値を直接書かない
+    level: 必須
+    quality: 保守性
+    why: 「エラー」の色を変えるときに 1 か所で済む。見やすさの確認（文字と地の色の差）も、トークンだけを見ればよい。
+    see: トークンを決める行（-- で始まる名前）のほかに、色の番号と px が無いか（画面の幅の切り替えは除く）
+    basis: 画面一覧の「画面の型と共通部品」
+    check: {tool: 文字の照合, codes: [色と px の直書き]}
+    human: 色の名前（red など）・px のほかの単位・画面のプログラムの中の見た目の指定に、値を直接書いていないか
+    lang: css
+    good: |
+      .over {
+        color: var(--color-error);
+        padding: var(--space-m);
+      }
+    bad: |
+      .over {
+        color: #9e2f1f;
+        padding: 8px;
+      }

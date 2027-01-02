@@ -1,0 +1,4 @@
+//STKJ01   JOB  (ACCT),'STOCK',CLASS=A
+//* 架空の見本。受注の並べ替えの後に在庫の引き当てを回す。
+//STEP010  EXEC PGM=SORT
+//STEP020  EXEC PGM=ORD002

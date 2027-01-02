@@ -1,0 +1,25 @@
+# 金額の型（ランニングの費用・総額）の見本に使う、小さな架空の費用（数はすべて仮）
+# estimate.yaml の costs・assumptions の書き方の例でもある（形は schemas.md の estimate にそろえる。図の担当が定義する）
+# - costs[].kind: 初期・月額・年額 / env: 本番・検証・開発・PoC / currency: JPY（既定）・USD（assumptions.fx で円にする）
+# - amount を書けばそれを使い、無ければ unit_price × quantity。どちらも無い・TBD の行は合計に入れず「未計上」と数える
+# - basis: 根拠（料金表や AWS Pricing Calculator の URL・取得日・前提の利用量）。表では注の番号にし、別の表に全文を出す
+# 以下の URL と単価は見本の書き方を示すための仮の値で、料金表で確かめたものではない
+assumptions:
+  years: 5                     # 総額（TCO）を何年で見るか
+  tax_rate: 0.10
+  fx: {usd_jpy: 150, date: "2026-12-01", note: 仮の率}
+  running_from_year: 1         # ランニングの費用が何年目から掛かるか
+  dev_total: 30000000          # 開発費（円・税抜）。見積の工数 × 単価が決まるまでは null
+  status: 仮
+costs:
+  - {id: CT-01, category: 初期費用, item: AWS の環境の構築, env: 本番, kind: 初期, amount: 1200000, basis: 構築の工数 8 人日 × 単価の仮置き, status: 仮}
+  - {id: CT-02, category: クラウド利用料, item: AWS ECS（Fargate）, env: 本番, kind: 月額, unit_price: 60, currency: USD, quantity: 2, unit: タスク・月, basis: "https://aws.amazon.com/fargate/pricing/（取得日 2026-12-01）0.5 vCPU・1GB × 730 時間", status: 仮, ar: AR-03}
+  - {id: CT-03, category: クラウド利用料, item: AWS RDS for PostgreSQL, env: 本番, kind: 月額, unit_price: 180, currency: USD, quantity: 1, unit: 台・月, basis: "https://calculator.aws/（取得日 2026-12-01）db.t4g.medium・Multi-AZ・100GB", status: 仮, ar: AR-06}
+  - {id: CT-04, category: クラウド利用料, item: AWS S3, env: 本番, kind: 月額, unit_price: 0.025, currency: USD, quantity: 500, unit: GB・月, basis: "https://aws.amazon.com/s3/pricing/（取得日 2026-12-01）標準・500GB", status: 仮, ar: AR-07}
+  - {id: CT-05, category: クラウド利用料, item: データ転送（外向き）, env: 本番, kind: 月額, unit_price: 0.114, currency: USD, quantity: TBD, unit: GB・月, basis: 外向きの量が未定（INQ-010 で確認）, status: TBD, inquiry: INQ-010}
+  - {id: CT-06, category: クラウド利用料, item: AWS 一式（縮小構成）, env: 検証, kind: 月額, unit_price: 120, currency: USD, quantity: 1, unit: 式・月, basis: 本番の 3 割の規模を仮置き, status: 仮}
+  - {id: CT-07, category: SaaS・ライセンス, item: Vercel Pro, env: 開発, kind: 月額, unit_price: 20, currency: USD, quantity: 3, unit: 人・月, basis: "https://vercel.com/pricing（取得日 2026-12-01）", status: 仮}
+  - {id: CT-08, category: SaaS・ライセンス, item: Neon（PoC の DB）, env: PoC, kind: 月額, unit_price: 19, currency: USD, quantity: 1, unit: 式・月, basis: "https://neon.tech/pricing（取得日 2026-12-01）", status: 仮}
+  - {id: CT-09, category: 保守・運用, item: 監視の SaaS, env: 本番, kind: 年額, amount: 360000, basis: 監視の対象 10 台を仮置き, status: 仮}
+  - {id: CT-10, category: 保守・運用, item: 保守の契約, env: 本番, kind: 年額, amount: TBD, basis: 保守の範囲が未定（INQ-011）, status: TBD, inquiry: INQ-011}
+  - {id: CT-11, category: 回線・通信, item: 専用線（倉庫との連携）, env: 本番, kind: 月額, amount: 50000, unit: 回線・月, basis: 回線の事業者の見積の前の仮置き, status: 仮}

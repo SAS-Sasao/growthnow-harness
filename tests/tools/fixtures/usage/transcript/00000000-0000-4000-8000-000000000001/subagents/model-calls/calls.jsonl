@@ -1,0 +1,1 @@
+{"timestamp": "2026-01-05T00:04:00.000Z", "attachment": {"type": "model_call", "sent": {"model": "claude-opus-5-5"}, "came": {"usage": {"input_tokens": 7, "output_tokens": 70, "cache_read_input_tokens": 9000, "cache_creation_input_tokens": 0, "cache_creation": {"ephemeral_5m_input_tokens": 0, "ephemeral_1h_input_tokens": 0}}}}}

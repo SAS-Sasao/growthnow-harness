@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# 手元の設定（Agent Teams の有効化など）
+.claude/settings.local.json
+# ループの途中の状態・実行の記録（PR とログに残す）
+.claude/state/
+.claude/run-log/
+# render --out で手元に出した試しの生成物（人が読む形の本体は deliverables/。Git で管理する）
+out/
+# 手元で作り直せるもの（blank_templates の雛形など）
+/tmp/
+.env
+.env.*
+# PoC と環境の生成物
+poc/node_modules/
+poc/.next/
+poc/.vercel/
+node_modules/

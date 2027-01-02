@@ -1,0 +1,1915 @@
+meta:
+  title: ユーザのための要件定義ガイド 第2版 7 章の主要ドキュメントと主な記載項目
+  source: 独立行政法人情報処理推進機構（IPA）社会基盤センター「ユーザのための要件定義ガイド 第2版 要件定義を成功に導く128の勘どころ」（2019-12-20 発行、第2版2刷の PDF）。表 3.2「主要な要件定義ドキュメントと記載箇所」と 7 章の各「主な記載項目」の表
+  url: https://www.ipa.go.jp/archive/publish/tn20191220.html
+  pdf: https://www.ipa.go.jp/archive/publish/qv6pgp0000000wrt-att/000079352.pdf
+  retrieved: '2026-12-19'
+  terms: PDF の「本書の内容に関して」（PDF 10 ページ）に「本書の一部あるいは全部について、著者、発行人の許諾を得ずに無断で転載、複写複製、電子データ化することは禁じられています」とある。そのため本一覧には各記載項目の説明文を入れず、項番・分類・項目名・ページだけを置く（記載内容は原本を参照）。項目名の一覧（説明の文は入れない）を汎用版に入れることはオーナーが判断した（2026-12-19）。IPA への確認はしていない
+  status: 採用
+  status_note: 2026-12-19 オーナーの判断で汎用版に入れる。パワポの様式（templates/slides/）の網羅の対象
+  processed_by: GrowthNow ハーネス（PDF のしおりと表を機械で抽出。項番は本文と全件突き合わせた。改行の継ぎ目は詰めた）
+  pages: pdf_page は PDF のページ番号、page は紙面のページ番号
+  counts:
+    documents: 36
+    documents_with_item_table: 34
+    items: 294
+  known_issues:
+  - 表 7.4 の最後の項番は原本で「2.0」（誤記の可能性）。そのまま写した
+  - 表 7.6 の 1.2「要求種類」の説明は原本で「画面の名称」（誤記の可能性）。そのまま写した
+documents:
+- id: DD.1.1
+  section: 7.1.1
+  name: ビジネスコンセプト確認ドキュメント
+  pdf_page: 364
+  page: 353
+  group: ビジネスコンセプトを確認する
+  item_table: null
+  items: []
+  note: 主な記載項目の表は無い（SWOT・バランススコアカード・ビジネスモデルキャンバスを例示）。
+- id: DD.2.1
+  section: 7.2.1
+  name: ステークホルダ関連図
+  pdf_page: 368
+  page: 357
+  group: ステークホルダを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.1
+    caption: ステークホルダ関連図の主な記載項目
+    pdf_page: 369
+    page: 358
+  items:
+  - id: DD.2.1-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: ステークホルダ名
+    pdf_page: 369
+  - id: DD.2.1-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: 組織、役割など
+    pdf_page: 369
+  - id: DD.2.1-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: ステークホルダ間の関係
+    pdf_page: 369
+- id: DD.2.2
+  section: 7.2.2
+  name: ステークホルダ一覧
+  pdf_page: 370
+  page: 359
+  group: ステークホルダを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.2
+    caption: ステークホルダ一覧の主な記載項目
+    pdf_page: 370
+    page: 359
+  items:
+  - id: DD.2.2-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: プロフィール
+    pdf_page: 370
+  - id: DD.2.2-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: プロジェクトへの関与（承認権限）
+    pdf_page: 370
+  - id: DD.2.2-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: プロジェクトへの関与（影響度）
+    pdf_page: 370
+  - id: DD.2.2-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: プロジェクトへの関与（位置付け）
+    pdf_page: 370
+  - id: DD.2.2-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: プロジェクトへの関与（重要度）
+    pdf_page: 370
+- id: DD.2.3
+  section: 7.2.3
+  name: リッチピクチャ
+  pdf_page: 372
+  page: 361
+  group: ステークホルダを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.3
+    caption: リッチピクチャの主な記載項目
+    pdf_page: 372
+    page: 361
+  items:
+  - id: DD.2.3-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: リッチピクチャのID
+    pdf_page: 372
+  - id: DD.2.3-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: リッチピクチャの名称
+    pdf_page: 372
+  - id: DD.2.3-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 372
+  - id: DD.2.3-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: ステークホルダ
+    pdf_page: 372
+  - id: DD.2.3-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 思いや意見
+    pdf_page: 372
+  - id: DD.2.3-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 課題
+    pdf_page: 372
+  - id: DD.2.3-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 依存関係
+    pdf_page: 372
+- id: DD.3.1
+  section: 7.3.1
+  name: 問題・ニーズ・課題一覧
+  pdf_page: 374
+  page: 363
+  group: 重要な要求を漏らさず、正確に記述する
+  item_table:
+    table: 表 7.4
+    caption: 問題・ニーズ・課題一覧の主な記載項目
+    pdf_page: 375
+    page: 364
+  items:
+  - id: DD.3.1-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: No.
+    pdf_page: 375
+  - id: DD.3.1-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: 問題抽出テーマ
+    pdf_page: 375
+  - id: DD.3.1-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 問題分類
+    pdf_page: 375
+  - id: DD.3.1-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: 提起者
+    pdf_page: 375
+  - id: DD.3.1-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: 問題
+    pdf_page: 375
+  - id: DD.3.1-1.6
+    'no': '1.6'
+    category: 1.構成要素
+    name: 影響
+    pdf_page: 375
+  - id: DD.3.1-1.7
+    'no': '1.7'
+    category: 1.構成要素
+    name: 原因
+    pdf_page: 375
+  - id: DD.3.1-1.8
+    'no': '1.8'
+    category: 1.構成要素
+    name: ニーズ
+    pdf_page: 375
+  - id: DD.3.1-1.9
+    'no': '1.9'
+    category: 1.構成要素
+    name: 課題
+    pdf_page: 375
+  - id: DD.3.1-2.0
+    'no': '2.0'
+    category: 1.構成要素
+    name: 備考
+    pdf_page: 375
+- id: DD.3.2
+  section: 7.3.2
+  name: 問題原因分析図
+  pdf_page: 376
+  page: 365
+  group: 重要な要求を漏らさず、正確に記述する
+  item_table:
+    table: 表 7.5
+    caption: 問題原因分析図の主な記載項目
+    pdf_page: 376
+    page: 365
+  items:
+  - id: DD.3.2-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 問題原因分析図のID
+    pdf_page: 376
+  - id: DD.3.2-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 問題原因分析図の名称
+    pdf_page: 376
+  - id: DD.3.2-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 376
+  - id: DD.3.2-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 問題
+    pdf_page: 376
+  - id: DD.3.2-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 因果関係
+    pdf_page: 376
+  - id: DD.3.2-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 解決ポイント
+    pdf_page: 376
+- id: DD.3.3
+  section: 7.3.3
+  name: 要求構造図
+  pdf_page: 378
+  page: 367
+  group: 重要な要求を漏らさず、正確に記述する
+  item_table:
+    table: 表 7.6
+    caption: 要求構造図の主な記載項目
+    pdf_page: 378
+    page: 367
+  items:
+  - id: DD.3.3-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: No.
+    pdf_page: 378
+  - id: DD.3.3-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: 要求種類
+    pdf_page: 378
+  - id: DD.3.3-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 要求
+    pdf_page: 378
+  - id: DD.3.3-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: 関連
+    pdf_page: 378
+  - id: DD.3.3-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: AND/OR 区分
+    pdf_page: 378
+  - id: DD.3.3-1.6
+    'no': '1.6'
+    category: 1.構成要素
+    name: 備考
+    pdf_page: 378
+- id: DD.3.4
+  section: 7.3.4
+  name: 要求一覧
+  pdf_page: 380
+  page: 369
+  group: 重要な要求を漏らさず、正確に記述する
+  item_table:
+    table: 表 7.7
+    caption: 要求一覧の主な記載項目
+    pdf_page: 381
+    page: 370
+  items:
+  - id: DD.3.4-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: 要求ID.
+    pdf_page: 381
+  - id: DD.3.4-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: 内容
+    pdf_page: 381
+  - id: DD.3.4-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 経営目的・経営施策の属性
+    pdf_page: 381
+  - id: DD.3.4-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: 業務目的の属性
+    pdf_page: 381
+  - id: DD.3.4-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: 実現手段の属性
+    pdf_page: 381
+  - id: DD.3.4-1.6
+    'no': '1.6'
+    category: 1.構成要素
+    name: システム機能の属性
+    pdf_page: 381
+- id: DD.4.1
+  section: 7.4.1
+  name: 管理対象分類図
+  pdf_page: 383
+  page: 372
+  group: データ構造を漏れなく、正確に記述する
+  item_table:
+    table: 表 7.8
+    caption: 管理対象分類図の主な記載項目
+    pdf_page: 384
+    page: 373
+  items:
+  - id: DD.4.1-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 管理対象分類図のID
+    pdf_page: 384
+  - id: DD.4.1-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 管理対象分類図の名称
+    pdf_page: 384
+  - id: DD.4.1-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 384
+  - id: DD.4.1-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 管理対象名
+    pdf_page: 384
+  - id: DD.4.1-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 分類観点
+    pdf_page: 384
+  - id: DD.4.1-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 補足コメント
+    pdf_page: 384
+  - id: DD.4.1-2.9
+    'no': '2.9'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 384
+- id: DD.4.2
+  section: 7.4.2
+  name: 概念データモデル（ER図）
+  pdf_page: 385
+  page: 374
+  group: データ構造を漏れなく、正確に記述する
+  item_table:
+    table: 表 7.10
+    caption: 概念データモデルの主な記載項目
+    pdf_page: 388
+    page: 377
+  items:
+  - id: DD.4.2-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 概念データモデルのID
+    pdf_page: 388
+  - id: DD.4.2-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 概念データモデルの名称
+    pdf_page: 388
+  - id: DD.4.2-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 388
+  - id: DD.4.2-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: エンティティ名
+    pdf_page: 388
+  - id: DD.4.2-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 識別子属性
+    pdf_page: 388
+  - id: DD.4.2-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: リレーション名カージナリティオプショナリティ
+    pdf_page: 388
+  - id: DD.4.2-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 分類観点
+    pdf_page: 388
+  - id: DD.4.2-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 補足説明
+    pdf_page: 388
+  - id: DD.4.2-2.9
+    'no': '2.9'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 388
+- id: DD.5.1
+  section: 7.5.1
+  name: ビジネスプロセス関連図
+  pdf_page: 393
+  page: 382
+  group: ビジネスプロセスを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.11
+    caption: ビジネスプロセス関連図の主な記載項目
+    pdf_page: 394
+    page: 383
+  items:
+  - id: DD.5.1-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: ビジネスプロセス関連図のID
+    pdf_page: 394
+  - id: DD.5.1-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: ビジネスプロセス関連図の名称
+    pdf_page: 394
+  - id: DD.5.1-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 394
+  - id: DD.5.1-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: ビジネスプロセス 三階層で業務を表現したときの一階層目、二階
+    pdf_page: 394
+  - id: DD.5.1-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 処理の流れ
+    pdf_page: 394
+  - id: DD.5.1-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 情報の流れ
+    pdf_page: 394
+  - id: DD.5.1-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: スコープ
+    pdf_page: 394
+  - id: DD.5.1-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 他業務連携
+    pdf_page: 394
+  - id: DD.5.1-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 組織など
+    pdf_page: 394
+  - id: DD.5.1-2.7
+    'no': '2.7'
+    category: 2.構成要素
+    name: 補足説明
+    pdf_page: 394
+  - id: DD.5.1-2.8
+    'no': '2.8'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 394
+- id: DD.5.2
+  section: 7.5.2
+  name: 業務機能構成表
+  pdf_page: 396
+  page: 385
+  group: ビジネスプロセスを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.12
+    caption: 業務機能構成表の主な記載項目
+    pdf_page: 397
+    page: 386
+  items:
+  - id: DD.5.2-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 業務機能構成表のID
+    pdf_page: 397
+  - id: DD.5.2-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 業務機能構成表の名称
+    pdf_page: 397
+  - id: DD.5.2-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 397
+  - id: DD.5.2-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: ビジネスプロセス1
+    pdf_page: 397
+  - id: DD.5.2-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: ビジネスプロセス2
+    pdf_page: 397
+  - id: DD.5.2-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 作業/システム利用作業 三階層で業務を表現したときの三階層目業務機能概要利用者
+    pdf_page: 397
+  - id: DD.5.2-2.9
+    'no': '2.9'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 397
+- id: DD.5.3
+  section: 7.5.3
+  name: ビジネスプロセスフロー（業務フロー）
+  pdf_page: 398
+  page: 387
+  group: ビジネスプロセスを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.14
+    caption: 業務フローの主な記載事項
+    pdf_page: 401
+    page: 390
+  items:
+  - id: DD.5.3-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 業務フローのID
+    pdf_page: 401
+  - id: DD.5.3-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 業務フローの名称
+    pdf_page: 401
+  - id: DD.5.3-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 401
+  - id: DD.5.3-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: ビジネスプロセス
+    pdf_page: 401
+  - id: DD.5.3-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 情報の流れ
+    pdf_page: 401
+  - id: DD.5.3-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 順序
+    pdf_page: 401
+  - id: DD.5.3-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 合流／分岐
+    pdf_page: 401
+  - id: DD.5.3-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 補足説明
+    pdf_page: 401
+  - id: DD.5.3-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 401
+- id: DD.5.4
+  section: 7.5.4
+  name: ビジネスプロセスフロー（システム化業務フロー）
+  pdf_page: 402
+  page: 391
+  group: ビジネスプロセスを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.15
+    caption: システム化業務フローの主な記載項目
+    pdf_page: 404
+    page: 393
+  items:
+  - id: DD.5.4-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: システム化業務フローのID
+    pdf_page: 404
+  - id: DD.5.4-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: システム化業務フローの名称
+    pdf_page: 404
+  - id: DD.5.4-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 404
+  - id: DD.5.4-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: ビジネスプロセス
+    pdf_page: 404
+  - id: DD.5.4-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 作業
+    pdf_page: 404
+  - id: DD.5.4-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: システム利用作業
+    pdf_page: 404
+  - id: DD.5.4-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: システム機能
+    pdf_page: 404
+  - id: DD.5.4-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: ユーザインターフェース
+    pdf_page: 404
+  - id: DD.5.4-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 業務データ
+    pdf_page: 404
+  - id: DD.5.4-2.7
+    'no': '2.7'
+    category: 2.構成要素
+    name: 情報の流れ
+    pdf_page: 404
+  - id: DD.5.4-2.8
+    'no': '2.8'
+    category: 2.構成要素
+    name: 作業の流れ
+    pdf_page: 404
+  - id: DD.5.4-2.9
+    'no': '2.9'
+    category: 2.構成要素
+    name: 合流／分岐
+    pdf_page: 404
+  - id: DD.5.4-2.10
+    'no': '2.10'
+    category: 2.構成要素
+    name: 補足説明
+    pdf_page: 404
+  - id: DD.5.4-2.11
+    'no': '2.11'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 404
+- id: DD.5.5
+  section: 7.5.5
+  name: 業務処理定義
+  pdf_page: 406
+  page: 395
+  group: ビジネスプロセスを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.18
+    caption: 業務処理定義の主な記載項目
+    pdf_page: 408
+    page: 397
+  items:
+  - id: DD.5.5-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 業務処理定義のID
+    pdf_page: 408
+  - id: DD.5.5-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 業務処理定義の名称
+    pdf_page: 408
+  - id: DD.5.5-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 概要
+    pdf_page: 408
+  - id: DD.5.5-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 業務処理説明
+    pdf_page: 408
+  - id: DD.5.5-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 補足説明
+    pdf_page: 408
+  - id: DD.5.5-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 408
+- id: DD.6.1
+  section: 7.6.1
+  name: 状態遷移図
+  pdf_page: 410
+  page: 399
+  group: 相互作用のモデルを漏れなく、正確に記述する
+  item_table:
+    table: 表 7.19
+    caption: 状態遷移図の主な記載項目
+    pdf_page: 411
+    page: 400
+  items:
+  - id: DD.6.1-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 状態遷移図のID
+    pdf_page: 411
+  - id: DD.6.1-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 状態遷移図の名称
+    pdf_page: 411
+  - id: DD.6.1-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 開始/終了
+    pdf_page: 411
+  - id: DD.6.1-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 状態
+    pdf_page: 411
+  - id: DD.6.1-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 遷移
+    pdf_page: 411
+  - id: DD.6.1-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 分岐
+    pdf_page: 411
+  - id: DD.6.1-2.9
+    'no': '2.9'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 411
+- id: DD.7.1
+  section: 7.7.1
+  name: 業務用語定義
+  pdf_page: 412
+  page: 401
+  group: コミュニケーション資料を作成する
+  item_table:
+    table: 表 7.20
+    caption: 業務用語定義の主な記載項目
+    pdf_page: 413
+    page: 402
+  items:
+  - id: DD.7.1-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: No.
+    pdf_page: 413
+  - id: DD.7.1-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: 構造
+    pdf_page: 413
+  - id: DD.7.1-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 業務用語
+    pdf_page: 413
+  - id: DD.7.1-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: 読み仮名
+    pdf_page: 413
+  - id: DD.7.1-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: 説明
+    pdf_page: 413
+  - id: DD.7.1-1.6
+    'no': '1.6'
+    category: 1.構成要素
+    name: 異音同義語
+    pdf_page: 413
+  - id: DD.7.1-1.7
+    'no': '1.7'
+    category: 1.構成要素
+    name: 同音異義語
+    pdf_page: 413
+  - id: DD.7.1-1.8
+    'no': '1.8'
+    category: 1.構成要素
+    name: カテゴリ
+    pdf_page: 413
+  - id: DD.7.1-1.9
+    'no': '1.9'
+    category: 1.構成要素
+    name: 備考
+    pdf_page: 413
+- id: DD.7.2
+  section: 7.7.2
+  name: ビフォーアフター図
+  pdf_page: 414
+  page: 403
+  group: コミュニケーション資料を作成する
+  item_table:
+    table: 表 7.21
+    caption: ビフォーアフター図の主な記載項目
+    pdf_page: 414
+    page: 403
+  items:
+  - id: DD.7.2-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: ビフォーアフター図のID
+    pdf_page: 414
+  - id: DD.7.2-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: ビフォーアフター図の名称
+    pdf_page: 414
+  - id: DD.7.2-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 対象プロセス
+    pdf_page: 414
+  - id: DD.7.2-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 狙い
+    pdf_page: 414
+  - id: DD.7.2-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 現状業務
+    pdf_page: 414
+  - id: DD.7.2-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 現状の問題点
+    pdf_page: 414
+  - id: DD.7.2-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 新規業務
+    pdf_page: 414
+  - id: DD.7.2-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 予測効果
+    pdf_page: 414
+  - id: DD.7.2-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 前提条件/検討事項
+    pdf_page: 414
+- id: DD.8.1
+  section: 7.8.1
+  name: システム化業務一覧
+  pdf_page: 416
+  page: 405
+  group: 一覧系成果物で要求の抜け漏れを防ぐ
+  item_table:
+    table: 表 7.22
+    caption: システム化業務一覧の主な記載項目
+    pdf_page: 417
+    page: 406
+  items:
+  - id: DD.8.1-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: システム化業務一覧のID
+    pdf_page: 417
+  - id: DD.8.1-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: システム化業務一覧の名称
+    pdf_page: 417
+  - id: DD.8.1-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 417
+  - id: DD.8.1-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: ID
+    pdf_page: 417
+  - id: DD.8.1-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: システム化業務名
+    pdf_page: 417
+  - id: DD.8.1-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 概要
+    pdf_page: 417
+  - id: DD.8.1-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 分類
+    pdf_page: 417
+  - id: DD.8.1-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 利用者
+    pdf_page: 417
+  - id: DD.8.1-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 417
+- id: DD.8.2
+  section: 7.8.2
+  name: 画面一覧
+  pdf_page: 419
+  page: 408
+  group: 一覧系成果物で要求の抜け漏れを防ぐ
+  item_table:
+    table: 表 7.23
+    caption: 画面一覧の主な記載項目
+    pdf_page: 420
+    page: 409
+  items:
+  - id: DD.8.2-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 画面一覧のID
+    pdf_page: 420
+  - id: DD.8.2-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 画面一覧の名称
+    pdf_page: 420
+  - id: DD.8.2-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 420
+  - id: DD.8.2-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: No.
+    pdf_page: 420
+  - id: DD.8.2-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 画面名
+    pdf_page: 420
+  - id: DD.8.2-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 画面ID
+    pdf_page: 420
+  - id: DD.8.2-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 分類
+    pdf_page: 420
+  - id: DD.8.2-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 階層
+    pdf_page: 420
+  - id: DD.8.2-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 説明
+    pdf_page: 420
+  - id: DD.8.2-2.7
+    'no': '2.7'
+    category: 2.構成要素
+    name: 機能名
+    pdf_page: 420
+  - id: DD.8.2-2.8
+    'no': '2.8'
+    category: 2.構成要素
+    name: 機能ID
+    pdf_page: 420
+  - id: DD.8.2-2.9
+    'no': '2.9'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 420
+- id: DD.8.3
+  section: 7.8.3
+  name: 帳票一覧
+  pdf_page: 422
+  page: 411
+  group: 一覧系成果物で要求の抜け漏れを防ぐ
+  item_table:
+    table: 表 7.24
+    caption: 帳票一覧の主な記載項目
+    pdf_page: 422
+    page: 411
+  items:
+  - id: DD.8.3-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: 帳票ID／名称
+    pdf_page: 422
+  - id: DD.8.3-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: 出力タイミング
+    pdf_page: 422
+  - id: DD.8.3-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 出力様式
+    pdf_page: 422
+  - id: DD.8.3-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: 用紙サイズ
+    pdf_page: 422
+  - id: DD.8.3-2.1
+    'no': '2.1'
+    category: 2.任意項目
+    name: 帳票利用業務
+    pdf_page: 422
+  - id: DD.8.3-2.2
+    'no': '2.2'
+    category: 2.任意項目
+    name: 帳票出力システム機能
+    pdf_page: 422
+  - id: DD.8.3-2.3
+    'no': '2.3'
+    category: 2.任意項目
+    name: 帳票形式の識別
+    pdf_page: 422
+  - id: DD.8.3-2.4
+    'no': '2.4'
+    category: 2.任意項目
+    name: 帳票データの作成方法
+    pdf_page: 422
+  - id: DD.8.3-2.5
+    'no': '2.5'
+    category: 2.任意項目
+    name: 改ページ条件
+    pdf_page: 422
+  - id: DD.8.3-2.6
+    'no': '2.6'
+    category: 2.任意項目
+    name: 出力制約条件
+    pdf_page: 422
+- id: DD.8.4
+  section: 7.8.4
+  name: 外部インターフェース一覧
+  pdf_page: 423
+  page: 412
+  group: 一覧系成果物で要求の抜け漏れを防ぐ
+  item_table:
+    table: 表 7.25
+    caption: 外部インターフェース一覧の主な記載項目
+    pdf_page: 424
+    page: 413
+  items:
+  - id: DD.8.4-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: 外部インターフェースID／ 外部インターフェース名称
+    pdf_page: 424
+  - id: DD.8.4-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: 接続先相手システム名
+    pdf_page: 424
+  - id: DD.8.4-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 出力／入力の識別
+    pdf_page: 424
+  - id: DD.8.4-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: 既存／新規の識別
+    pdf_page: 424
+  - id: DD.8.4-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: 接続方式
+    pdf_page: 424
+  - id: DD.8.4-1.6
+    'no': '1.6'
+    category: 1.構成要素
+    name: 処理タイミング
+    pdf_page: 424
+- id: DD.8.5
+  section: 7.8.5
+  name: エンティティ一覧
+  pdf_page: 425
+  page: 414
+  group: 一覧系成果物で要求の抜け漏れを防ぐ
+  item_table:
+    table: 表 7.26
+    caption: エンティティ一覧の主な記載項目
+    pdf_page: 425
+    page: 414
+  items:
+  - id: DD.8.5-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: エンティティ一覧のID
+    pdf_page: 425
+  - id: DD.8.5-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: エンティティ一覧の名称
+    pdf_page: 425
+  - id: DD.8.5-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 425
+  - id: DD.8.5-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: エンティティ名
+    pdf_page: 425
+  - id: DD.8.5-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: エンティティ種別
+    pdf_page: 425
+  - id: DD.8.5-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 定義
+    pdf_page: 425
+  - id: DD.8.5-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 425
+- id: DD.9.1
+  section: 7.9.1
+  name: システム化要求仕様
+  pdf_page: 427
+  page: 416
+  group: インターフェースの確認を中心に要求の妥当性、実現性を確認する
+  item_table:
+    table: 表 7.27
+    caption: システム化要求仕様の主な記載項目
+    pdf_page: 428
+    page: 417
+  items:
+  - id: DD.9.1-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: システム化業務説明のID
+    pdf_page: 428
+  - id: DD.9.1-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: システム化業務説明の名称
+    pdf_page: 428
+  - id: DD.9.1-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 428
+  - id: DD.9.1-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 入力データ
+    pdf_page: 428
+  - id: DD.9.1-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 出力データ
+    pdf_page: 428
+  - id: DD.9.1-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: システム化業務の振舞い
+    pdf_page: 428
+  - id: DD.9.1-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 事前条件
+    pdf_page: 428
+  - id: DD.9.1-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 事後条件
+    pdf_page: 428
+  - id: DD.9.1-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 428
+- id: DD.9.2
+  section: 7.9.2
+  name: UI標準
+  pdf_page: 430
+  page: 419
+  group: インターフェースの確認を中心に要求の妥当性、実現性を確認する
+  item_table:
+    table: 表 7.28
+    caption: UI 標準の主な記載項目
+    pdf_page: 431
+    page: 420
+  items:
+  - id: DD.9.2-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 共通ルールID
+    pdf_page: 431
+  - id: DD.9.2-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 共通ルールの名称
+    pdf_page: 431
+  - id: DD.9.2-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 431
+  - id: DD.9.2-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: ページの構成要素
+    pdf_page: 431
+  - id: DD.9.2-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: ページの表示イメージ
+    pdf_page: 431
+  - id: DD.9.2-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 配色
+    pdf_page: 431
+  - id: DD.9.2-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 文字フォント・サイズ
+    pdf_page: 431
+  - id: DD.9.2-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 全体構造とナビゲーション
+    pdf_page: 431
+  - id: DD.9.2-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 画面遷移パターン
+    pdf_page: 431
+  - id: DD.9.2-2.7
+    'no': '2.7'
+    category: 2.構成要素
+    name: エラー表示方法、エラーメッセージ
+    pdf_page: 431
+  - id: DD.9.2-2.8
+    'no': '2.8'
+    category: 2.構成要素
+    name: ユーザの定義
+    pdf_page: 431
+  - id: DD.9.2-2.9
+    'no': '2.9'
+    category: 2.構成要素
+    name: 制約事項
+    pdf_page: 431
+- id: DD.9.3
+  section: 7.9.3
+  name: 画面遷移図
+  pdf_page: 436
+  page: 425
+  group: インターフェースの確認を中心に要求の妥当性、実現性を確認する
+  item_table:
+    table: 表 7.29
+    caption: 画面遷移図の主な記載項目
+    pdf_page: 437
+    page: 426
+  items:
+  - id: DD.9.3-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 画面遷移ID
+    pdf_page: 437
+  - id: DD.9.3-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 画面遷移の名称
+    pdf_page: 437
+  - id: DD.9.3-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 437
+  - id: DD.9.3-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 画面
+    pdf_page: 437
+  - id: DD.9.3-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 遷移矢線
+    pdf_page: 437
+  - id: DD.9.3-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: アクション
+    pdf_page: 437
+  - id: DD.9.3-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: イベント
+    pdf_page: 437
+  - id: DD.9.3-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 条件分岐／合流
+    pdf_page: 437
+  - id: DD.9.3-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 開始点
+    pdf_page: 437
+  - id: DD.9.3-2.7
+    'no': '2.7'
+    category: 2.構成要素
+    name: 終了点
+    pdf_page: 437
+  - id: DD.9.3-2.8
+    'no': '2.8'
+    category: 2.構成要素
+    name: 他画面遷移への接続
+    pdf_page: 437
+  - id: DD.9.3-2.9
+    'no': '2.9'
+    category: 2.構成要素
+    name: 下位画面
+    pdf_page: 437
+  - id: DD.9.3-2.10
+    'no': '2.10'
+    category: 2.構成要素
+    name: 遷移動作
+    pdf_page: 438
+  - id: DD.9.3-2.11
+    'no': '2.11'
+    category: 2.構成要素
+    name: 異常系
+    pdf_page: 438
+  - id: DD.9.3-2.12
+    'no': '2.12'
+    category: 2.構成要素
+    name: 注釈
+    pdf_page: 438
+- id: DD.9.4
+  section: 7.9.4
+  name: 画面レイアウト
+  pdf_page: 439
+  page: 428
+  group: インターフェースの確認を中心に要求の妥当性、実現性を確認する
+  item_table:
+    table: 表 7.30
+    caption: 画面レイアウトの主な記載項目
+    pdf_page: 441
+    page: 430
+  items:
+  - id: DD.9.4-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: 画面ID
+    pdf_page: 441
+  - id: DD.9.4-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: 画面の名称
+    pdf_page: 441
+  - id: DD.9.4-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 441
+  - id: DD.9.4-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 画面レイアウト
+    pdf_page: 441
+  - id: DD.9.4-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 識別ID
+    pdf_page: 441
+  - id: DD.9.4-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: ラベル
+    pdf_page: 441
+  - id: DD.9.4-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 画面部品の種類
+    pdf_page: 441
+  - id: DD.9.4-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 表示範囲
+    pdf_page: 441
+  - id: DD.9.4-2.6
+    'no': '2.6'
+    category: 2.構成要素
+    name: 画面部品の説明
+    pdf_page: 441
+  - id: DD.9.4-2.7
+    'no': '2.7'
+    category: 2.構成要素
+    name: 操作手順
+    pdf_page: 441
+- id: DD.9.5
+  section: 7.9.5
+  name: 帳票レイアウト
+  pdf_page: 443
+  page: 432
+  group: インターフェースの確認を中心に要求の妥当性、実現性を確認する
+  item_table:
+    table: 表 7.31
+    caption: 帳票レイアウトの主な記載項目
+    pdf_page: 444
+    page: 433
+  items:
+  - id: DD.9.5-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: 帳票ID／名称
+    pdf_page: 444
+  - id: DD.9.5-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: レイアウト情報
+    pdf_page: 444
+- id: DD.10.1
+  section: 7.10.1
+  name: エンティティ定義書／データ項目定義書
+  pdf_page: 446
+  page: 435
+  group: データの洗い出しだけでなく、標準化や管理方法も含めて仕様化する
+  item_table:
+    table: 表 7.32
+    caption: エンティティ定義書／データ項目定義書の主な記載項目
+    pdf_page: 448
+    page: 437
+  items:
+  - id: DD.10.1-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: エンティティ定義のID
+    pdf_page: 448
+  - id: DD.10.1-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: エンティティ定義の名称
+    pdf_page: 448
+  - id: DD.10.1-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 448
+  - id: DD.10.1-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 属性名
+    pdf_page: 448
+  - id: DD.10.1-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 型
+    pdf_page: 448
+  - id: DD.10.1-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 属性説明
+    pdf_page: 448
+  - id: DD.10.1-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 備考
+    pdf_page: 448
+- id: DD.10.2
+  section: 7.10.2
+  name: ドメイン定義書
+  pdf_page: 449
+  page: 438
+  group: データの洗い出しだけでなく、標準化や管理方法も含めて仕様化する
+  item_table:
+    table: 表 7.33
+    caption: ドメイン定義書の主な記載項目
+    pdf_page: 449
+    page: 438
+  items:
+  - id: DD.10.2-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: ドメイン定義のID
+    pdf_page: 449
+  - id: DD.10.2-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: コード／非コード
+    pdf_page: 449
+  - id: DD.10.2-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 分類
+    pdf_page: 449
+  - id: DD.10.2-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: ドメイン名
+    pdf_page: 449
+  - id: DD.10.2-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: 型
+    pdf_page: 449
+  - id: DD.10.2-1.6
+    'no': '1.6'
+    category: 1.構成要素
+    name: 説明
+    pdf_page: 449
+  - id: DD.10.2-1.7
+    'no': '1.7'
+    category: 1.構成要素
+    name: 記述形式
+    pdf_page: 449
+  - id: DD.10.2-1.8
+    'no': '1.8'
+    category: 1.構成要素
+    name: 最小値
+    pdf_page: 449
+  - id: DD.10.2-1.9
+    'no': '1.9'
+    category: 1.構成要素
+    name: 最大値
+    pdf_page: 449
+  - id: DD.10.2-1.10
+    'no': '1.10'
+    category: 1.構成要素
+    name: 既定値
+    pdf_page: 449
+- id: DD.10.3
+  section: 7.10.3
+  name: コード体系定義書／コード内容定義書
+  pdf_page: 451
+  page: 440
+  group: データの洗い出しだけでなく、標準化や管理方法も含めて仕様化する
+  item_table:
+    table: 表 7.34
+    caption: コード体系定義書／コード内容定義書の主な記載項目
+    pdf_page: 451
+    page: 440
+  items:
+  - id: DD.10.3-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: ドメインID
+    pdf_page: 451
+  - id: DD.10.3-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: ドメイン名
+    pdf_page: 451
+  - id: DD.10.3-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: コード説明
+    pdf_page: 451
+  - id: DD.10.3-1.4
+    'no': '1.4'
+    category: 1.書誌情報
+    name: 構成
+    pdf_page: 451
+  - id: DD.10.3-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: 項番
+    pdf_page: 451
+  - id: DD.10.3-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: 内容
+    pdf_page: 451
+  - id: DD.10.3-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: 文字種別
+    pdf_page: 451
+  - id: DD.10.3-2.4
+    'no': '2.4'
+    category: 2.構成要素
+    name: 桁数
+    pdf_page: 451
+  - id: DD.10.3-2.5
+    'no': '2.5'
+    category: 2.構成要素
+    name: 桁説明およびコード値
+    pdf_page: 451
+- id: DD.11.1
+  section: 7.11.1
+  name: CRUD図
+  pdf_page: 454
+  page: 443
+  group: 機能とデータとの間の整合性を検証する
+  item_table:
+    table: 表 7.36
+    caption: CRUD 図の主な記載項目
+    pdf_page: 455
+    page: 444
+  items:
+  - id: DD.11.1-1.1
+    'no': '1.1'
+    category: 1.書誌情報
+    name: CRUD 図のID
+    pdf_page: 455
+  - id: DD.11.1-1.2
+    'no': '1.2'
+    category: 1.書誌情報
+    name: CRUD 図の名称
+    pdf_page: 455
+  - id: DD.11.1-1.3
+    'no': '1.3'
+    category: 1.書誌情報
+    name: 概要
+    pdf_page: 455
+  - id: DD.11.1-2.1
+    'no': '2.1'
+    category: 2.構成要素
+    name: エンティティ
+    pdf_page: 455
+  - id: DD.11.1-2.2
+    'no': '2.2'
+    category: 2.構成要素
+    name: システム化業務
+    pdf_page: 455
+  - id: DD.11.1-2.3
+    'no': '2.3'
+    category: 2.構成要素
+    name: CRUD
+    pdf_page: 455
+- id: DD.12.1
+  section: 7.12.1
+  name: 非機能要件書
+  pdf_page: 458
+  page: 447
+  group: 十分で妥当な非機能要求を定義する
+  item_table: null
+  items: []
+  note: 主な記載項目の表は無い。非機能要求の定義は IPA 非機能要求グレード（ipa-nfr-grade-2018.yaml）を用いる前提で説明されている。
+- id: DD.13.1
+  section: 7.13.1
+  name: 運用要件書
+  pdf_page: 474
+  page: 463
+  group: 運用や移行、総合テストの要求も定義する
+  item_table:
+    table: 表 7.40
+    caption: 運用要件書の主な記載項目
+    pdf_page: 475
+    page: 464
+  items:
+  - id: DD.13.1-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: 運用範囲
+    pdf_page: 475
+  - id: DD.13.1-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: サービスレベル目標
+    pdf_page: 475
+  - id: DD.13.1-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 運用体制
+    pdf_page: 475
+  - id: DD.13.1-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: 運用・保守作業
+    pdf_page: 475
+  - id: DD.13.1-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: IT サービス管理方針
+    pdf_page: 475
+- id: DD.13.2
+  section: 7.13.2
+  name: 全体移行計画書
+  pdf_page: 476
+  page: 465
+  group: 運用や移行、総合テストの要求も定義する
+  item_table:
+    table: 表 7.41
+    caption: 全体移行計画書の主な記載項目
+    pdf_page: 477
+    page: 466
+  items:
+  - id: DD.13.2-1.1
+    'no': '1.1'
+    category: 1.構成要素
+    name: 移行範囲
+    pdf_page: 477
+  - id: DD.13.2-1.2
+    'no': '1.2'
+    category: 1.構成要素
+    name: 移行実施概要スケジュール
+    pdf_page: 477
+  - id: DD.13.2-1.3
+    'no': '1.3'
+    category: 1.構成要素
+    name: 移行方式
+    pdf_page: 477
+  - id: DD.13.2-1.4
+    'no': '1.4'
+    category: 1.構成要素
+    name: 移行作業概要
+    pdf_page: 477
+  - id: DD.13.2-1.5
+    'no': '1.5'
+    category: 1.構成要素
+    name: 移行支援ツール作成範囲
+    pdf_page: 477
+  - id: DD.13.2-1.6
+    'no': '1.6'
+    category: 1.構成要素
+    name: 移行準備スケジュール
+    pdf_page: 477
+  - id: DD.13.2-1.7
+    'no': '1.7'
+    category: 1.構成要素
+    name: 移行作業に関する作成ドキュメント一覧
+    pdf_page: 477
+  - id: DD.13.2-1.8
+    'no': '1.8'
+    category: 1.構成要素
+    name: 移行テスト方針
+    pdf_page: 478
+  - id: DD.13.2-1.9
+    'no': '1.9'
+    category: 1.構成要素
+    name: 移行結果業務部門確認項目一覧
+    pdf_page: 478
+  - id: DD.13.2-1.10
+    'no': '1.10'
+    category: 1.構成要素
+    name: 移行実施体制
+    pdf_page: 478
+  - id: DD.13.2-1.11
+    'no': '1.11'
+    category: 1.構成要素
+    name: 会議体系
+    pdf_page: 478
+  - id: DD.13.2-1.12
+    'no': '1.12'
+    category: 1.構成要素
+    name: 移行対象外データの扱い
+    pdf_page: 478
+  - id: DD.13.2-1.13
+    'no': '1.13'
+    category: 1.構成要素
+    name: 移行異常時の対応方針
+    pdf_page: 478
+  - id: DD.13.2-1.14
+    'no': '1.14'
+    category: 1.構成要素
+    name: 移行期間中のシステム運用条件
+    pdf_page: 478
+  - id: DD.13.2-1.15
+    'no': '1.15'
+    category: 1.構成要素
+    name: 移行終了時の現行システムの扱い
+    pdf_page: 478
+  - id: DD.13.2-1.16
+    'no': '1.16'
+    category: 1.構成要素
+    name: 移行セキュリティ方針
+    pdf_page: 478
+  - id: DD.13.2-1.17
+    'no': '1.17'
+    category: 1.構成要素
+    name: 移行処理／データ量定義
+    pdf_page: 478
+  - id: DD.13.2-1.18
+    'no': '1.18'
+    category: 1.構成要素
+    name: 移行バックアップ方針
+    pdf_page: 478
+  - id: DD.13.2-1.19
+    'no': '1.19'
+    category: 1.構成要素
+    name: 移行ハードウェア一覧
+    pdf_page: 478
+  - id: DD.13.2-1.20
+    'no': '1.20'
+    category: 1.構成要素
+    name: データクレンジング方針
+    pdf_page: 478
+  - id: DD.13.2-1.21
+    'no': '1.21'
+    category: 1.構成要素
+    name: エンドユーザ教育・訓練方針
+    pdf_page: 478
+  - id: DD.13.2-1.22
+    'no': '1.22'
+    category: 1.構成要素
+    name: 運用部門教育・訓練方針
+    pdf_page: 478
+- id: DD.13.3
+  section: 7.13.3
+  name: 総合テスト計画書
+  pdf_page: 479
+  page: 468
+  group: 運用や移行、総合テストの要求も定義する
+  item_table:
+    table: 表 7.42
+    caption: 総合テスト計画書の主な記載項目
+    pdf_page: 481
+    page: 470
+  items:
+  - id: DD.13.3-1.1
+    'no': '1.1'
+    category: 1.目的
+    name: 総合テストの目的
+    pdf_page: 481
+  - id: DD.13.3-2.1
+    'no': '2.1'
+    category: 2.概要
+    name: 対象、範囲
+    pdf_page: 481
+  - id: DD.13.3-2.2
+    'no': '2.2'
+    category: 2.概要
+    name: 前提条件
+    pdf_page: 481
+  - id: DD.13.3-2.3
+    'no': '2.3'
+    category: 2.概要
+    name: 環境
+    pdf_page: 481
+  - id: DD.13.3-2.4
+    'no': '2.4'
+    category: 2.概要
+    name: 期間、スケジュール
+    pdf_page: 481
+  - id: DD.13.3-2.5
+    'no': '2.5'
+    category: 2.概要
+    name: 体制
+    pdf_page: 481
+  - id: DD.13.3-3.1
+    'no': '3.1'
+    category: 3.テスト方針
+    name: 業務間連動テスト方針
+    pdf_page: 481
+  - id: DD.13.3-3.2
+    'no': '3.2'
+    category: 3.テスト方針
+    name: サイクルテスト方針
+    pdf_page: 481
+  - id: DD.13.3-3.3
+    'no': '3.3'
+    category: 3.テスト方針
+    name: 業務運用テスト
+    pdf_page: 481
+  - id: DD.13.3-3.4
+    'no': '3.4'
+    category: 3.テスト方針
+    name: システム間連動テスト方針
+    pdf_page: 481
+  - id: DD.13.3-3.5
+    'no': '3.5'
+    category: 3.テスト方針
+    name: 非機能テスト方針 非機能要件定義書で定義した非機能要求に対するテ
+    pdf_page: 481
+  - id: DD.13.3-3.6
+    'no': '3.6'
+    category: 3.テスト方針
+    name: ユーザテスト方針
+    pdf_page: 481

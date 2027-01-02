@@ -1,0 +1,61 @@
+#!/usr/bin/env python3
+"""screen_build（雛形）— 画面の詳細と型から、画面の骨組みを作る。tools/screen_build.py に写し、技術スタックに合わせて書き足す。
+
+  uv run python tools/screen_build.py SC-01            # 画面 1 つを作る
+  uv run python tools/screen_build.py --check          # 作り直して差があれば 1 で終わる（CI）
+
+測り方と、広げるかの判断は templates/ui/screen-build.md。
+"""
+from __future__ import annotations
+
+import pathlib
+import sys
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import common_scan  # noqa: E402
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TARGETS = ("検索と一覧", "検索と一覧と選んだ 1 件")   # 測ってから広げる
+HEADER = "// 道具が作った（手で直さない）。元: 画面の詳細と ui-parts.yaml。手で足す処理は別のファイルに置く\n"
+
+
+def screen_model(sid: str, det: dict, ui: common_scan.UI) -> dict:
+    """画面の骨組みに要る情報だけを、定義から取り出す（技術スタックに依らない部分）。"""
+    return {"id": sid, "pattern": str(det.get("pattern") or ""),
+            "search": common_scan._dicts(det.get("search") if isinstance(det.get("search"), list) else (det.get("search") or {}).get("conditions")),
+            "list": common_scan.effective_list(det, ui), "actions": common_scan._dicts(det.get("actions")),
+            "messages": common_scan.resolve_messages(det, ui), "apis": common_scan.apis_of(det)}
+
+
+def render(model: dict) -> str:
+    """技術スタックに合わせて書く（共有の部品を呼ぶだけにし、見た目は持たない）。"""
+    raise NotImplementedError("確定した技術スタックに合わせて、共有の部品を呼ぶコードを作る")
+
+
+def main(argv: list[str]) -> int:
+    check = "--check" in argv
+    ids = [a for a in argv if not a.startswith("--")]
+    screens, ui_doc, _openapi, _entities, _recorded = common_scan.load(ROOT)
+    ui = common_scan.UI(ui_doc)
+    stale = []
+    for sid, det in screens.items():
+        if ids and sid not in ids:
+            continue
+        name = str((ui.patterns.get(str(det.get("pattern"))) or {}).get("name") or "")
+        if name not in TARGETS:
+            continue
+        out = ROOT / "src/web/generated" / f"{sid}.tsx"   # 置き場所と拡張子は技術スタックに合わせる
+        text = HEADER + render(screen_model(sid, det, ui))
+        if check:
+            if not out.exists() or out.read_text(encoding="utf-8") != text:
+                stale.append(sid)
+        else:
+            out.parent.mkdir(parents=True, exist_ok=True)
+            out.write_text(text, encoding="utf-8")
+    if stale:
+        print("作り直しが要る: " + "・".join(stale), file=sys.stderr)
+    return 1 if stale else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

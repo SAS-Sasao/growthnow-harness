@@ -5,13 +5,13 @@
     compile --bundled    同梱の定義の JSON を作る（汎用版を直すとき）
     check [--json]       定義と実物の静的な確かめ（下の S1〜S9）と、まだ試験の無い部品・見ていない物の知らせ
     classify <パス>…     パスの部品と分類を、タブ区切りで 1 行ずつ出す。まだ無いファイルでもよい
-    moved --base <ref>   <ref> の定義で分け直し、実装・契約の試験・試験の走り方から外れたファイルと、消えた契約の試験と、定義の glob の差を
+    moved --base <ref>   <ref> の定義で分け直し、実装・契約の試験・試験の走り方から外れたファイルと、消えた契約の試験と、定義の欄の差を
                          1 行ずつ出す（PR で人が見る）
     fields               欄の表と分類の表（手引きに貼る物）
 
   S1 JSON が原本と合わない / S2 定義の欄の誤り・理由の無い空・入口の実物が無い / S3 部品の中の、どの分類にも当たらないファイル /
   S4 部品でも汎用版の置き場所でもないファイル・同期の記録に無い道具のファイル（汎用版の場所にある実装らしいファイルは知らせるだけ）/ S5 2 つ以上の分類か部品に当たるファイル・確定の対象の場所（tests/steps など）にある実装 /
-  S6 実装の担当が書ける分類のファイルに、契約の試験の番号（UT）がある / S7 1 つの実体に 2 つの名前（大文字と小文字だけの違い・リンク）/
+  S6 契約の試験でない分類と outside のファイルに、契約の試験の番号（UT）がある / S7 1 つの実体に 2 つの名前（大文字と小文字だけの違い・リンク）/
   S8 単体テスト仕様と確定の一覧の UT の部品が決まらない・確定の一覧が仕様やファイルと合わない / S9 実装に汎用版の内部の語がある
 
 案件が定義を持たなければ同梱の定義で見て、指摘は知らせるだけにする（動いている案件を同期で止めない）。
@@ -34,13 +34,14 @@ import id_shapes  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 import test_lock  # noqa: E402
 from stacks import definition as D  # noqa: E402
+from stacks.unit_numbers import Numbers as _Numbers  # noqa: E402
 
 TECH = "docs/02-design/00-architecture/tech-stack.yaml"
 MODULES = "docs/02-design/05-modules/modules.yaml"
 UNITS = "specs/unit"
 SYNC = ".harness/lock.yaml"
 CODES = {"S1": "JSON が原本と合わない", "S2": "定義の欄の誤り", "S3": "分類に当たらない", "S4": "置き場所が分からない", "S5": "2 つに当たる・確定の対象の場所が実装",
-         "S6": "実装の側に契約の試験の番号", "S7": "1 つの実体に 2 つの名前", "S8": "UT の部品が決まらない・確定の一覧と合わない", "S9": "実装に汎用版の内部の語"}
+         "S6": "契約の試験でない所に契約の試験の番号", "S7": "1 つの実体に 2 つの名前", "S8": "UT の部品が決まらない・確定の一覧と合わない", "S9": "実装に汎用版の内部の語"}
 ENTRIES = ("setup", "build", "test", "lint", "start", "db_reset", "programs")
 FORMATS = ("junit-xml",)                                      # results に書ける結果の形
 SYNCED = ("templates", "tests/tools", "tools")                # 同期の記録に無いファイルを置けない場所（.claude と .github は案件も足す）
@@ -49,7 +50,6 @@ CLOSED = tuple(p for p in D.HARNESS_PLACES if p not in ("db", "docker", "tests/s
 INNER_NAMES = ("GROWTHNOW_LEAD", "GROWTHNOW_LOOP", "GROWTHNOW_MASK_DICT", "HARNESS_SCRATCH_DIR", "RED_CHECK_REPORT", "CONTRACT_REPORT", "CI_SCOPE", "CI_SKIP_E2E",
                "DEPLOY_APPROVAL", "E2E_CAPTURE_DIR", "GN_NOT_IMPLEMENTED", "GN_RESULTS")
 INNER = re.compile(rf"(?<![A-Za-z0-9_])(?:{'|'.join(INNER_NAMES)})(?![A-Za-z0-9_])|{re.escape(D.ENTRY)}/|{re.escape(test_lock.LOCKS)}")
-REMARK = re.compile(r"^\s*(?://|#(?!\[)|\*|/\*|--|<!--).*$", re.M)   # 1 行の注記に見える行（#[ で始まる行は属性）
 URL = re.compile(r"http://127\.0\.0\.1:(\d{1,5})/\S*")
 # 実装の言語を表さない拡張子（文書・データ・画面の材料）
 PLAIN = frozenset("md txt csv tsv json yaml yml toml xml html css svg png jpg jpeg gif webp ico woff woff2 pdf xlsx".split())
@@ -100,7 +100,7 @@ FIELDS = {
     "env": Field(dict, REASON, "CI", "試験に要る道具の版と DB。案件の側が用意する"),
     "env.tools": Field(list, "任意", "CI", "`{name, version}` の並び。version は引用符で囲む。入った版の頭と照らす（\"24\" なら 24 の中のどれでもよい）"),
     "env.services": Field(str, "任意", "CI", "DB などを起こす compose のファイル。CI が起こし、healthcheck の合格まで待つ"),
-    "dependency_commands": Field(list, REASON, "守り", "依存を変える命令の頭の並び。実装と試験の担当には打たせない"),
+    "dependency_commands": Field(list, REASON, "守り", "依存を変える命令の頭の並び。実装と試験の担当には打たせない。包みの命令（`./mvnw` など）も書く"),
     "screens": Field(dict, REASON, "画面の共通化の確かめ", "画面の置き場所。根の下のフォルダ"),
     "screens.shared": Field(str, "組の中", "画面の共通化の確かめ", "共通の部品"),
     "screens.internal": Field(str, "任意", "画面の共通化の確かめ", "社内向けの画面"),
@@ -467,34 +467,6 @@ def _text(path: pathlib.Path) -> str:
     return "" if b"\0" in data else data.decode("utf-8", errors="replace")
 
 
-class _Numbers:
-    """部品の試験の番号の読み方。"""
-
-    def __init__(self, c: D.Component):
-        unit = f"(?:{c.data.get('unit_id') or id_shapes.UT_IN_CODE})"
-        self.anywhere, self.hint = re.compile(unit), "" if c.data.get("unit_id") else "ut"      # hint の無い文は正規表現に掛けない（速くするため）
-        self.forms = [re.compile(x) for x in (
-            rf"(?<![\"'`])[\"'`]{unit}",                                                       # 題と表示の名前: 引用符か逆引用符の直後
-            rf"(?<![A-Za-z0-9_])(?:def|func?|fun|fn|function|sub)\s+(?:\([^()\n]*\)\s*)?\w*?{unit}",       # 関数を作る語の後の名前
-            rf"(?<![A-Za-z0-9_])(?:[Tt]est\w*?|\w*_)?{unit}\w*\s*\(",                          # 型の後の名前と括弧。途中で始まる名前（defaultUT1）は読まない
-            rf"\(\s*\w+\s*,\s*(?:\w*_)?{unit}\w*\s*\)\s*\{{")]                                 # 組の名前と試験の名前を渡して中身を書く形
-
-    @staticmethod
-    def _read(shape: re.Pattern, text: str) -> set[int]:
-        return {int(m[1]) for m in shape.finditer(text) if m[1] and m[1].isdecimal()}
-
-    def all(self, text: str) -> set[int]:
-        return self._read(self.anywhere, text) if self.hint in text.lower() else set()
-
-    def stated(self, text: str) -> set[int]:
-        """注記の行を除いた、どこかにある番号（細部の試験で使う）。"""
-        return self.all(REMARK.sub("", text))
-
-    def named(self, text: str) -> set[int]:
-        """題の頭か関数の名前の形で出た番号だけ（実装で使う。注記・途中の文字・ただの呼び出しは読まない）。"""
-        return set().union(*(self._read(x, REMARK.sub("", text)) for x in self.forms)) if self.all(text) else set()
-
-
 def _link(root: pathlib.Path, d: D.Definition, rel: str) -> str | None:
     """リンクの名前と実体で分けが変わる（片方の名前で、もう片方の守りを抜けられる）理由。部品に関わらないリンクは None。"""
     mine, (owner, _) = d.place(rel), d.owner(rel)
@@ -537,21 +509,22 @@ def _nowhere(d: D.Definition, f: str, harness: bool, given: set[str] | None) -> 
     return "部品の根の下でも汎用版の置き場所でもない。部品に入れるか、outside に理由を書く"
 
 
+def _ext(path: str) -> str:
+    return pathlib.PurePosixPath(path).suffix.lower().lstrip(".")
+
+
 def _lookalike(d: D.Definition, kept: list[tuple[str, D.Place]], closed: list[str], given: set[str] | None) -> list[Finding]:
     """汎用版と人の場所にある、部品の実装と同じ拡張子のファイル（守りの外に置いた実装かもしれない物）。場所ごとに 1 件で知らせる。"""
-    def ext(f: str) -> str:
-        return pathlib.PurePosixPath(f).suffix.lower().lstrip(".")
-
-    kinds = {ext(f): at.component for f, at in kept if at.kind == "source" and ext(f) and ext(f) not in PLAIN}
+    kinds = {_ext(f): at.component for f, at in kept if at.kind == "source" and _ext(f) and _ext(f) not in PLAIN}
     examples = tuple(f"{D.ENTRY}/{c.id}/conform/" for c in d.components)
     found = collections.defaultdict(list)
     for f in closed:
         place = next(p for p in D.HARNESS_PLACES if _under(f, p))
         unknown = given is None and place in (*SYNCED, ".claude", ".github")         # 同期の記録が無ければ、配った物と見分けられない
-        if ext(f) in kinds and not unknown and not d.held(f) and not f.startswith(examples) \
+        if _ext(f) in kinds and not unknown and not d.held(f) and not f.startswith(examples) \
                 and f not in (given or ()) and not D.hit(d.outside, f):
             found[place].append(f)
-    return [Finding("S4", place, f"部品 {kinds[ext(fs[0])]} の実装と同じ拡張子のファイルが {len(fs)} 件ある（{_line(fs[0])} など）。実装なら部品の根の下へ動かす。"
+    return [Finding("S4", place, f"部品 {kinds[_ext(fs[0])]} の実装と同じ拡張子のファイルが {len(fs)} 件ある（{_line(fs[0])} など）。実装なら部品の根の下へ動かす。"
                                  "実装でなければ outside に理由を書く", "notice") for place, fs in found.items()]
 
 
@@ -566,6 +539,8 @@ def sort_files(root: pathlib.Path, d: D.Definition, specified: set[int], files: 
             out.append(Finding("S7", f, why))
             continue
         if not at.claims and (owner is None or "/" not in f and D.hit(D.HARNESS_FILES, f)):
+            if not link and path.is_file() and _ext(f) not in PLAIN and D.hit(d.outside, f):
+                kept.append((f, D.Place(None, "outside")))
             if why := _nowhere(d, f, harness, given):
                 out.append(Finding("S4", f, why))
             elif harness:
@@ -586,7 +561,7 @@ def sort_files(root: pathlib.Path, d: D.Definition, specified: set[int], files: 
             out.append(Finding("S5", f, f"確定の対象の場所なのに、分類が {at.kind}。test か control にする"))
         else:
             counts[at.component][at.kind] += 1
-            if not link and at.kind in ("source", "internal", "test"):
+            if not link and (at.kind in ("source", "internal", "test") or _ext(f) not in PLAIN):
                 kept.append((f, at))
     return out + _lookalike(d, kept, closed, given) + _insides(root, d, kept, specified), counts
 
@@ -595,11 +570,18 @@ def _insides(root: pathlib.Path, d: D.Definition, kept: list[tuple[str, D.Place]
     """中身の確かめ（S6・S9）。"""
     numbers = {c.id: _Numbers(c) for c in d.components}
     marks = {c.id: _marks(c.data) for c in d.components}
+    spoken = {c.id: {x for g in c.globs["source"] for x in re.findall(r"\w+", g.rpartition("*.")[2])} for c in d.components}     # 実装の glob が名指しする拡張子
     out, real, written = [], set(specified), []
     for f, at in kept:
         text = _text(root / f)
         if at.kind == "test":
             real |= numbers[at.component].all(text)
+            if not d.own and _ext(f) not in spoken[at.component] | PLAIN and numbers[at.component].named(text):
+                out.append(Finding("S3", f, f"部品 {at.component} の実装と違う拡張子の、契約の試験。同梱の道具では走らない。作り方の定義が要る"))
+            continue
+        if at.kind not in ("source", "internal"):             # 走りもせず、実装の担当の目にも触れない所
+            found = set().union(*(numbers[c].named(text) for c in ([at.component] if at.component else numbers)))
+            written += [(f, at.kind, found)] if found else []
             continue
         if found := numbers[at.component].stated(text) if at.kind == "internal" else numbers[at.component].named(text):
             written.append((f, at.kind, found))
@@ -663,7 +645,7 @@ def locked_units(root: pathlib.Path, d: D.Definition, names: dict[int, str], by_
         bad += [Finding("S8", f, f"確定した試験（{name}）なのに、定義では確定の対象でない（分類は {d.place(f).kind or '無し'}）。試験の glob を直す")
                 for f in lock["files"] if not d.held(f)]
         texts = [(at.component, _text(root / f)) for f in lock["files"] if (at := d.place(f)).kind == "test" and (root / f).is_file()]
-        found = {(names.get(n, f"UT-{n:03}"), c) for c, text in texts for n in numbers[c].all(text)}
+        found = {(names.get(n, f"UT-{n:03}"), c) for c, text in texts for n in numbers[c].stated(text)}
         heads[name] = {names.get(n, f"UT-{n:03}") for c, text in texts for n in numbers[c].named(text)}
         there |= found
         if "uts" not in lock:
@@ -745,6 +727,12 @@ def _against(root: pathlib.Path, d: D.Definition, files: list[str]) -> list[Find
     return out
 
 
+def misnamed(files: list[str]) -> list[Finding]:
+    """定義に似た名前のファイル。名前が違うと定義が無いと見て、同梱の定義で動く。"""
+    like = [f for f in files if f not in (D.DEFINITION, D.COMPILED) and re.sub(r"[\W_]", "", f.rpartition("/")[2]).lower().startswith("builddefinition")]
+    return [Finding("S1", f, f"作り方の定義に似た名前だが、定義として読んでいない。定義なら名前を {D.DEFINITION} にする", "notice") for f in like]
+
+
 def check(root: pathlib.Path) -> dict:
     """確かめの全部。"""
     own, out, files = D.has_own(root), [], listing(root)
@@ -761,6 +749,7 @@ def check(root: pathlib.Path) -> dict:
         out += _against(root, d, files)
     else:
         d = D.bundled()
+    out += misnamed(files)
     by_ut, lost, names = units(root, d)
     found, counts = sort_files(root, d, set(names), files)
     locked, wrong = locked_units(root, d, names, by_ut)
@@ -770,16 +759,34 @@ def check(root: pathlib.Path) -> dict:
             "locked": locked, "wanted": want, "unseen": unseen(d, counts), "findings": out if own else [dataclasses.replace(f, level="notice") for f in out]}
 
 
-def _globs(d: D.Definition) -> dict[tuple[str, str], str]:
-    """（部品, 分類か根）→ glob の並び。"""
-    return {(c.id, k): " ".join(v) for c in d.components for k, v in (("根", c.roots), *c.globs.items())}
+def _rows(d: D.Definition) -> dict[str, dict[str, str]]:
+    """部品（定義の全体は空の名前）→ 欄 → 値の文。欄は数え上げず、定義にある物を全部出す（欄を足しても、差に出し忘れない）。"""
+    def text(value) -> str:
+        if isinstance(value, list) and all(isinstance(x, (str, dict)) and (isinstance(x, str) or "glob" in x) for x in value):
+            return " ".join(x if isinstance(x, str) else x["glob"] for x in value)
+        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+
+    def flat(data: dict) -> dict[str, str]:
+        out = {}
+        for k, v in data.items():
+            if isinstance(v, dict) and k in ("entry", "results", "red", "alive", "env"):
+                out |= {f"{k}.{x}": text(y) for x, y in v.items()}
+            else:
+                out[k] = text(v)
+        return out
+
+    out = {"": flat({k: v for k, v in d.data.items() if k not in ("schema", "components", "from")})}
+    for c in d.components:
+        data = {k: v for k, v in c.data.items() if k not in ("id", "bundle", "roots", "files", "added")}
+        out[c.id] = {"の根": " ".join(c.roots), **{f"の {k}": " ".join(v) for k, v in c.globs.items()}, **{f"の {k}": v for k, v in flat(data).items()}}
+    return out
 
 
 def moved(root: pathlib.Path, base: str) -> list[tuple[str, str, str]]:
     """base の定義で分け直し、守りの対象から外れた物を（パス, 前の分け, 今の分け）で返す。
 
     実装・契約の試験・試験の走り方から別の分類になったファイル、消えた契約の試験（同じ変更で動かすと、分けの差には出ない）、
-    定義の glob と根の差（まだファイルの無い所の変更は、ファイルの差には出ない）。"""
+    定義のどの欄の差も（まだファイルの無い所の変更は、ファイルの差には出ない）。"""
     if _git(root, "rev-parse", "--verify", "--quiet", f"{base}^{{commit}}") is None:
         raise CannotRun(f"比べる元 {base} が無い")
     text = _git(root, "show", f"{base}:./{D.DEFINITION}")
@@ -801,12 +808,15 @@ def moved(root: pathlib.Path, base: str) -> list[tuple[str, str, str]]:
         if (a := old.place(f)).kind in ("test", "control"):
             rows.append((f, f"{a.component} {a.kind}", "消えた"))
     if text is not None:                                      # 初めて定義を書く変更では、全部が差になるので出さない
-        a, b = _globs(old), _globs(new)
-        for c in dict.fromkeys(c for c, _ in a):
-            if (c, "根") not in b:
+        a, b = _rows(old), _rows(new)
+        for c in [*(c for c in b if c not in a), *a]:
+            if c not in b:
                 rows.append((f"（定義）部品 {c}", "ある", "無い"))
                 continue
-            rows += [(f"（定義）{c} の{k if k == '根' else ' ' + k}", a[c, k] or "-", b[c, k] or "-") for k in ("根", *D.CLASSES) if a[c, k] != b[c, k]]
+            rows += [(f"（定義）部品 {c}", "無い", "ある")] if c not in a else []
+            was, now_ = a.get(c, {}), b[c]
+            rows += [(f"（定義）{c} {k}" if c else f"（定義）{k}", was.get(k) or "-", now_.get(k) or "-")
+                     for k in dict.fromkeys([*now_, *was]) if (was.get(k) or "-") != (now_.get(k) or "-")]
     return rows
 
 

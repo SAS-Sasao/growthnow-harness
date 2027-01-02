@@ -726,6 +726,12 @@ def _against(root: pathlib.Path, d: D.Definition, files: list[str]) -> list[Find
     return out
 
 
+def misnamed(files: list[str]) -> list[Finding]:
+    """定義に似た名前のファイル。名前が違うと定義が無いと見て、同梱の定義で動く。"""
+    like = [f for f in files if f not in (D.DEFINITION, D.COMPILED) and re.sub(r"[\W_]", "", f.rpartition("/")[2]).lower().startswith("builddefinition")]
+    return [Finding("S1", f, f"作り方の定義に似た名前だが、定義として読んでいない。定義なら名前を {D.DEFINITION} にする", "notice") for f in like]
+
+
 def check(root: pathlib.Path) -> dict:
     """確かめの全部。"""
     own, out, files = D.has_own(root), [], listing(root)
@@ -742,6 +748,7 @@ def check(root: pathlib.Path) -> dict:
         out += _against(root, d, files)
     else:
         d = D.bundled()
+    out += misnamed(files)
     by_ut, lost, names = units(root, d)
     found, counts = sort_files(root, d, set(names), files)
     locked, wrong = locked_units(root, d, names, by_ut)

@@ -622,18 +622,16 @@ def later_reason(words: list[str]) -> str | None:
 def entry_reason(head: str, where: pathlib.Path, root: pathlib.Path) -> str | None:
     """部品の入口を打ってよければ空の文、だめならその理由。作り方の定義の無い案件と、定義に無い部品の入口なら None（ほかの台本と同じに見る）。
     中身が main の記録（人が承認した物）と同じ時だけ打てる。入口が読む隣のファイルもあるので、置き場所の全部で見る。"""
-    from _common import RECORD, record_git, test_locks
+    from _definition import entry_changed, own
     try:
-        g = test_locks().own(root)
+        g = own(root)
     except Exception as e:
         return f"作り方の定義が使えないので、入口を打たない（{e}）"
     if g is None or not g.entry((where / head).resolve().relative_to(root.resolve()).as_posix()):
         return None
-    same = record_git(root, "diff", "--name-only", RECORD, "--", ENTRY)
-    added = record_git(root, "ls-files", "--others", "--", ENTRY)
-    if same == "" and added == "":
+    if (off := entry_changed(root)) is None:
         return ""
-    return f"{ENTRY}/ の入口（{shown(head)}）が、main に入った物と違う（人の承認の前）。入口の変更は、定義の PR で先に入れる"
+    return f"{ENTRY}/ の入口（{shown(head)}）が、main に入った物と違う（人の承認の前。{off}）。入口の変更は、定義の PR で先に入れる"
 
 
 def head_reason(env: list[str], words: list[str], at: At) -> str | None:

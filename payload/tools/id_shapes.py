@@ -211,3 +211,8 @@ def malformed(value: str, id_only: bool) -> bool:
     if not SHAPE_RE.search(v):
         return True
     return bool(LOOSE_RE.search(unicodedata.normalize("NFKC", SHAPE_RE.sub(" ", v))))
+
+# 値が番号だけか（テストの証跡で、伏せる語を含む名前の値を残すか決めるときに見る）。業務の番号（A000012・12）と、機械が付けた番号（数・UUID）
+_UUID = r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}"
+CODE_VALUE = re.compile(rf"^(?:[A-Z]{{0,4}}-?[0-9]{{1,12}}|{_UUID})$", re.I)
+MACHINE_VALUE = re.compile(rf"^(?:[0-9]{{1,9}}|{_UUID})$", re.I)

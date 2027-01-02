@@ -24,6 +24,7 @@ import re
 import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import deliverable_paths as DP  # noqa: E402
 import source_yaml as yaml  # noqa: E402
 import test_lock  # noqa: E402
 from stacks import definition as D  # noqa: E402
@@ -33,7 +34,7 @@ HERE = pathlib.Path(__file__).resolve().parents[1]
 SOURCE = "templates/standards/coding"
 EDITS = "docs/02-design/00-architecture/coding-standard.yaml"
 OUT = "docs/02-design/00-architecture/coding"
-BOOK = "deliverables/50-実装/コーディング規約/コーディング規約.xlsx"
+BOOK = f"{DP.OUT}/{DP.STAGES['B']}/コーディング規約/コーディング規約.xlsx"
 MADE = f"{OUT}/made.json"
 BUILD = "uv run python tools/coding_std.py build"
 COMMON = "共通"
@@ -261,7 +262,7 @@ def _check_edits(data: dict, src: Source) -> list[str]:
         if n > 1:
             bad.append(f"{i} を 2 回以上足している")
         if not re.fullmatch(r"PJ-\d{3}", i):
-            bad.append(f"足す決まりの番号は PJ-001 の形で書く（CS- は汎用版の番号）: {i}")
+            bad.append(f"足す決まりの番号は PJ-001 の形で書く（CS- は、はじめからある決まりの番号）: {i}")
     for x in data.get("add") or []:
         if lack := [k for k in ADD_NEED if not str(x.get(k) or "").strip()]:
             bad.append(f"{x.get('id')} に足りない欄: {'・'.join(lack)}")
@@ -420,7 +421,7 @@ def texts(s: Standard) -> dict[str, str]:
     return out
 
 
-FRAME = """# コーディング規約の、案件の決め（汎用版の決まりとの足し引き）。同期では上書きされない。決まりの番号は規約の本（{book}）で引く。
+FRAME = """# コーディング規約の、案件の決め（はじめからある決まりとの足し引き）。同期では上書きされない。決まりの番号は規約の本（{book}）で引く。
 # 変えたら作り直す: {build}
 #
 # values: {{line_length: 100}}                       # 値を変える。書けるのは {values}
@@ -499,7 +500,7 @@ def _check(root: pathlib.Path, s: Standard, a) -> int:
     import coding_check
     state, bad = drift(root, s)
     say = {"まだ": f"規約をまだ作っていない。検査はしていない。作る: {BUILD}", "合う": "作った物と元のずれは無い",
-           "新しい": f"汎用版の決まりが新しくなった。作り直すと入る（止めない）: {BUILD}", "ずれ": "作った物と元がずれている"}[state]
+           "新しい": f"はじめからある決まりが新しくなった。作り直すと入る（止めない）: {BUILD}", "ずれ": "作った物と元がずれている"}[state]
     r = coding_check.Judged() if a.only_made or state == "まだ" else coding_check.judge(s, root, a.base)
     code = 1 if bad or r.stop else 2 if r.blind else 0
     if a.json:

@@ -15,6 +15,7 @@ import unicodedata
 
 import coding_check
 import doc_style as ST
+import pdf_guard
 import people
 import render_forms
 
@@ -189,6 +190,7 @@ def _cover(b: Book, root: pathlib.Path, sheets: list[tuple[str, str]]) -> None:
     ws.page_setup.fitToHeight = 1
 
 
+@pdf_guard.guard()
 def figure(s, root: pathlib.Path) -> bytes | None:
     """置き場所と読み込みの向きの図（PNG）。字は PyMuPDF が持つ日本語の字体で描くので、どの環境で作っても同じになる。"""
     import pymupdf as fitz

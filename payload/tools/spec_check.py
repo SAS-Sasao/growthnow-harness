@@ -186,9 +186,11 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 import unicodedata
 import zipfile
 from typing import NamedTuple
+from xml.etree import ElementTree
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import id_shapes  # noqa: E402
@@ -2636,17 +2638,57 @@ def check_map_lint(repo: Repo, rep: Report):
         rep.err("N7", CATALOG, f"{did}: {msg}")
 
 
-def pr_changed(root: pathlib.Path, rel: str) -> set[str]:
-    """PR の CI（GITHUB_BASE_REF がある）で、この PR が足した・変えた rel の下のファイル（root からの名前）。比べる枝が無ければ空。"""
-    base = os.environ.get("GITHUB_BASE_REF")
-    if not base:
-        return set()
+def _git_out(root: pathlib.Path, *args: str) -> bytes | None:
     try:
-        p = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=false", "diff", "--name-only", "--relative", "--diff-filter=d",
-                            f"origin/{base}...HEAD", "--", rel], capture_output=True, encoding="utf-8", timeout=120)
+        p = subprocess.run(["git", "-C", str(root), "-c", "core.quotepath=false", *args], capture_output=True, timeout=120)
     except (OSError, subprocess.SubprocessError):
-        return set()
-    return set(p.stdout.splitlines()) if p.returncode == 0 else set()
+        return None
+    return p.stdout if p.returncode == 0 else None
+
+
+def pr_changed(root: pathlib.Path, rel: str) -> tuple[str, dict[str, str | None], list[str]] | None:
+    """PR の CI（GITHUB_BASE_REF がある）の、(分かれた所のコミット, 足した・変えた rel の下のファイル → 前の名前（新しい物は None）, 前からあるファイル)。
+    名前は root から。PR の外・比べる枝が読めないときは None。"""
+    base = os.environ.get("GITHUB_BASE_REF")
+    sha = base and (_git_out(root, "merge-base", f"origin/{base}", "HEAD") or b"").decode().strip()
+    if not sha:
+        return None
+    diff = _git_out(root, "diff", "--name-status", "-M", "--relative", "-z", "--diff-filter=d", sha, "HEAD", "--", rel)
+    tree = _git_out(root, "ls-tree", "-r", "--name-only", "-z", sha, "--", rel)
+    if diff is None or tree is None:
+        return None
+    fields, changed = iter(diff.decode("utf-8", "replace").split("\0")), {}
+    for status in fields:
+        if not status:
+            break
+        old = next(fields)
+        new = next(fields) if status[0] in "RC" else old
+        changed[new] = None if status[0] == "A" else old
+    return sha, changed, [x for x in tree.decode("utf-8", "replace").split("\0") if x]
+
+
+def _new_words(root: pathlib.Path, where: str, before: tuple) -> list[str]:
+    """where の社内の語のうち、分かれた所の同じ文書に無かった物と、数が増えた物。"""
+    import customer_words
+    sha, changed, tree = before
+    old = changed[where]
+    names = [old] if old else [x for x in tree if customer_words.doc_key(pathlib.PurePath(x).name) == customer_words.doc_key(pathlib.PurePath(where).name)]
+    had: dict[str, int] = {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for i, name in enumerate(names):
+            blob = _git_out(root, "show", f"{sha}:./{name}")
+            if blob is None:
+                continue
+            path = pathlib.Path(tmp) / str(i) / pathlib.PurePath(name).name
+            path.parent.mkdir()
+            path.write_bytes(blob)
+            try:
+                counts = customer_words.tally(path, root)
+            except (OSError, ValueError, KeyError, zipfile.BadZipFile, ElementTree.ParseError):   # 前の版が読めないときは、その版に語は無かったとする
+                continue
+            for w, n in counts.items():
+                had[w] = max(had.get(w, 0), n)
+    return sorted(w for w, n in customer_words.tally(root / where, root).items() if n > had.get(w, 0))
 
 
 def check_customer_words(repo: Repo, rep: Report):
@@ -2659,10 +2701,14 @@ def check_customer_words(repo: Repo, rep: Report):
     internal = {str(d.get("id")) for d in (repo.catalog or {}).get("documents") or []
                 if (tailor.info(d).get("show") == "内部管理" or tailor.internal(d))
                 and not (tailor.internal(d) and tailor.published(d))}   # 公開に出す社内向けの文書は語を見る（rev107 の (f)）
-    changed = pr_changed(repo.root, DP.OUT)   # PR で変えた文書の分は、仕様の確定を待たずに止める（前からある分は警告のまま）
-    for rel, words in customer_words.scan(out, internal, repo.root).items():
+    before = pr_changed(repo.root, DP.OUT)   # PR で足した語は、仕様の確定を待たずに止める（前からある分は警告のまま）
+    hits = customer_words.scan(out, internal, repo.root)
+    if hits and before is None and os.environ.get("GITHUB_BASE_REF"):
+        rep.warn("N5", DP.OUT, f"比べる枝 origin/{os.environ['GITHUB_BASE_REF']} が読めないので、今回足した語を分けられなかった（全部を警告にした）")
+    for rel, words in hits.items():
         where = f"{DP.OUT}/{rel}"
-        say, why = (rep.err, "この変更で直した文書。") if where in changed else (rep.warn, "")
+        new = _new_words(repo.root, where, before) if before and where in before[1] else []
+        say, why = (rep.err, f"この変更で足した語がある（{'・'.join(new[:8])}）。") if new else (rep.warn, "")
         if rel.rsplit("/", 1)[-1].lstrip("_").startswith(customer_words.OVERVIEW_DOC):
             say("N5", where, f"{why}案件概要に、はじめて参画する人に通じない語がある（{'・'.join(words[:8])}）。"
                              "元の文（決定・改版の記録・課題など）を、文書の名前か中身の言葉に直す")

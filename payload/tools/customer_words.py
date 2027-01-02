@@ -10,6 +10,7 @@
 - 案件概要（DOC-X05）だけは、はじめて参画する人が最初に読む頁なので、どの版（社内向け・名前の頭が _ の版）にも overview の語（原本・YAML など）を当てる
 """
 import functools
+import collections
 import html
 import pathlib
 import re
@@ -217,6 +218,25 @@ def is_internal(rel: pathlib.PurePath, internal: set[str], inside: set[str]) -> 
     if doc in internal:
         return True
     return name.startswith("_") and (name == "_trace.html" or doc in inside or "社内" in name or "内部" in name)
+
+
+def doc_key(name: str) -> str:
+    """同じ文書を指す名前（文書 ID。番号の無いファイルは名前そのもの）。改名や形の違い（HTML と Office）をまたいで比べる。"""
+    return name.lstrip("_").split("_")[0].split(".")[0]
+
+
+def tally(path: pathlib.Path, root: pathlib.Path | None = None) -> collections.Counter:
+    """path にある社内の語と壊れた文の数（語 → 出る回数）。比べる前後で、増えた分を見分ける。"""
+    text, got = text_of(path), collections.Counter()
+    words = find(text, root, path.name.split("_")[0] == DEFINITION_DOC)
+    if path.suffix == ".html" and doc_key(path.name) == OVERVIEW_DOC:
+        words = [*words, *overview_words(text, root)]
+    for w in set(words):
+        got[w] = text.count(w)
+    allow = project_words(root)[1]
+    for ln in (allow.sub("…", text) if allow else text).split("\n"):
+        got.update(m.group(0) for m in _pats(root)["broken"].finditer(ln))
+    return got
 
 
 def scan(out: pathlib.Path, internal: set[str] = frozenset(), root: pathlib.Path | None = None) -> dict[str, list[str]]:

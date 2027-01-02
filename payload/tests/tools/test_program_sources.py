@@ -95,3 +95,14 @@ def test_ひな形の分け方でも_実装のフォルダに置いた画面の�
     assert tool(root, "write")[0] == 0
     last = tool(root, "size")[1].splitlines()[-1].split("\t")
     assert last[2:4] == ["1", "1"] and last[6:] == ["1", "0", "3"]
+
+
+def test_外した物は_理由ごとの本数を_check_がいつも出す(tmp_path):
+    root = project(tmp_path)
+    put(root, {"tools/a.py": "x = 1\n", "tools/b.py": "x = 1\n", ".harness/lock.yaml": yaml.safe_dump({"files": {"tools/a.py": "x", "tools/b.py": "x"}})})
+    assert tool(root, "write")[0] == 0
+    why = S.measure(root)["sources"]["外すと決めた物"]
+    code, out = tool(root, "check")
+    line = next((x for x in out.splitlines() if "外すと決めた物の理由" in x), "")
+    assert code == 0 and "開発の道具として配った物 2" in line, out
+    assert all(f"{w} {sum(1 for v in why.values() if v == w)}" in line for w in set(why.values())), (line, why)

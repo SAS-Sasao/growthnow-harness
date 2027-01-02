@@ -881,6 +881,7 @@ def test_確定の後に_仮の値を決めて模擬を作り直しても_アプ
     assert tool(root, "check", "--require-all").returncode == 0, tool(root, "check", "--require-all").stdout
     (root / "tests/external/mocks/IF-03/normal.csv").unlink()
     assert tool(root, "check", "--require-all").returncode == 0
+    put(root, "tests/unit/test_b.py", FAIL)
     lock(root, "ship")                                              # 次の feature の確定もできる
     put(root, "tests/external/a/test_a_partner.py", PASSING)        # 試験そのものは、今までどおり変えられない
     assert tool(root, "check").returncode != 0

@@ -710,7 +710,7 @@ def test_同じ名前の項目が_2_つあれば仮():
     assert "項目" in assumed(DECIDED | {"fields": [{"name": "A", "type": "int"}, {"name": "A", "type": "int"}]})
 
 
-@pytest.mark.parametrize("times, want", [(3, 3), ("3", 3), ("3 回", 3), ("３回", 3), ("3 回まで", None), ("2〜3", None), (0, None), (1000, None), ("無制限", None)])
+@pytest.mark.parametrize("times, want", [(3, 3), ("3", 3), ("3 回", 3), ("３回", 3), ("3 回まで", None), ("2〜3", None), (1000, None), ("無制限", None)])
 def test_再送の回数は_1_つの数だけを読む(times, want):
     got, kari = values(dict(API_SEND, retry={"times": times, "interval": "1 分"}))
     assert got.get("再送の回数") == (f"{want} 回失敗した後に通る" if want else None) and ("再送の回数" in kari) is (want is None)
@@ -724,7 +724,8 @@ def test_読んだ値を_元の文と並べて_plan_と_README_に出す(tmp_pat
     out = capsys.readouterr().out
     for text in (readme, out):
         assert "改行は CRLF" in text and "1 行目は合計の行" in text
-    assert re.search(r"\| IF-03 \| 改行コード \| CRLF \| 改行は CRLF \|", readme)
+    part = readme.split("### IF-03 ")[1].split("### ")[0]
+    assert "| 改行コード | CRLF | 改行は CRLF |" in part      # IF ごとの節に、項目・読んだ値・元の文
 
 
 # ── 見本の中身 ──

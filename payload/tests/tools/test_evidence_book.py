@@ -5,6 +5,7 @@
 実行の記録（out/evidence/<回>/run.json・results.jsonl）と画面の画像を 1 対 1 に結ぶ。
 """
 import copy
+import datetime as dt
 import json
 import pathlib
 import re
@@ -67,8 +68,25 @@ def project(tmp: pathlib.Path) -> pathlib.Path:
     return tmp
 
 
+@pytest.fixture(autouse=True)
+def clock(monkeypatch):
+    """見本の回は 2028 年の日付で書いてある。検査の「今」と記録係の時計を、その日付に合わせる。"""
+    monkeypatch.setattr(EB, "_clock", lambda: dt.datetime.fromisoformat("2028-03-31T00:00:00+09:00"), raising=False)
+    monkeypatch.setattr(EC, "_now", lambda: "2028-02-15T10:05:00.000+09:00")
+
+
+def _moved(records: list[dict], run: dict) -> list[dict]:
+    """見本の記録（10 時に始めた回の時刻）を、回の頭の始まりに合わせてずらす。時刻を別に決めた記録は、そのまま使う。"""
+    a, b = EC.started_at(RUN), EC.started_at(run)
+    own = {r["at"] for r in good_records() + _outer_records("XT-01")}
+    if b is None or a == b:
+        return records
+    return [dict(r, at=(dt.datetime.fromisoformat(r["at"]) + (b - a)).isoformat()) if r.get("at") in own else r for r in records]
+
+
 def run_dir(root: pathlib.Path, name: str, records: list[dict], run: dict | None = None, images: bool = True) -> pathlib.Path:
     d = root / "out/evidence" / name
+    records = _moved(records, run or RUN)
     d.mkdir(parents=True, exist_ok=True)
     (d / "run.json").write_text(json.dumps(run or RUN, ensure_ascii=False), encoding="utf-8")
     if images:
@@ -215,7 +233,7 @@ def test_featureを渡すとそのfeatureのシナリオに結ぶシナリオだ
 
 def test_コマンドの終了コードは誤りがあれば1(tmp_path):
     root = project(tmp_path)
-    run_dir(root, "order", good_records())
+    run_dir(root, "order", good_records(), dict(RUN, started="2026-02-15T10:00:00+09:00", finished="2026-02-15T10:20:00+09:00"))   # 別のプロセスは本物の時計で見る
     ok = subprocess.run([sys.executable, str(ROOT / "tools/evidence_book.py"), "check", "--root", str(root)], capture_output=True, text=True)
     assert ok.returncode == 0, ok.stdout + ok.stderr
     ng = subprocess.run([sys.executable, str(ROOT / "tools/evidence_book.py"), "check", "--root", str(root), "--strict"],
@@ -329,6 +347,7 @@ def test_同じ記録からは同じバイト列のExcelになる(tmp_path):
 # ---------------------------------------------------------------- 単体テスト成績書
 def junit(path: pathlib.Path) -> None:
     suite = ET.Element("testsuite", name="pytest", tests="3", failures="1", timestamp="2028-02-15T09:00:00.000000+09:00")
+    ET.SubElement(ET.SubElement(suite, "properties"), "property", name="commit", value=RUN["commit"])   # tests/conftest.py が書く、回した時の版
     ET.SubElement(suite, "testcase", classname="tests.unit.test_fn001", name="test_ut_001_数量1は登録できる", time="0.012")
     tc = ET.SubElement(suite, "testcase", classname="tests.unit.test_fn001", name="test_ut_002_数量0は拒否する", time="0.020")
     ET.SubElement(tc, "failure", message="AssertionError: assert 201 == 400").text = "def test_ut_002...\n>   assert r.status == 400\nE   assert 201 == 400"
@@ -2329,7 +2348,7 @@ def _unit_project(tmp: pathlib.Path, cases: str, head: dict | None = None, stamp
     u.mkdir(parents=True)
     (u / "FN-001.yaml").write_text(yaml.safe_dump({"items": [{"id": f"UT-00{i}", "expected": f"値 {i}"} for i in (1, 2, 3)]}, allow_unicode=True), encoding="utf-8")
     EC.unit_head(root, head or RUN)
-    (root / "out/evidence/unit/junit.xml").write_text(f'<testsuites><testsuite timestamp="{stamp}">{cases}</testsuite></testsuites>', encoding="utf-8")
+    (root / "out/evidence/unit/junit.xml").write_text(f'<testsuites><testsuite timestamp="{stamp}"><properties><property name="commit" value="{RUN["commit"]}"/></properties>{cases}</testsuite></testsuites>', encoding="utf-8")
     return root
 
 

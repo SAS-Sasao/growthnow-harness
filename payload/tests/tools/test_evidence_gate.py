@@ -15,6 +15,7 @@ import evidence_capture as EC
 import phase_close as PC
 import stage_report as SR
 import test_evidence_book as TE
+from test_evidence_book import clock  # noqa: F401  時計を見本の日付に合わせる
 
 XT = "docs/02-design/06-tests/external-tests.yaml"
 STEP, WHERE = 2, "order_no = 'J0000001'"

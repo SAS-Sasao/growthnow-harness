@@ -677,6 +677,18 @@ def test_2_つの担当が並んでも_鳴るのは正しくない物だけ(bad,
         assert b.bash("ls")["stop"] is None
 
 
+def test_別の守りに断られた_Write_の印は_1_分で消え_別の担当の書き換えを隠さない(case):
+    """Write が断られると、後ろの hook は動かない。書いている途中の印が残る。"""
+    a, b = Talk(case, "env-engineer"), Talk(case, "implementer")
+    b.bash("ls")
+    a.fire("PreToolUse", "Write", {"file_path": str(case / "tools/refs.py"), "content": "x"}, use="denied")
+    assert b.bash("echo '# x' >> tools/refs.py")["stop"] is None          # まだ、a が書いている途中かもしれない
+    marks = list((case / ".git/growthnow-after/run").glob("denied"))
+    row = json.loads(marks[0].read_text())
+    marks[0].write_text(json.dumps({**row, "at": row["at"] - 61}))
+    assert "tools/refs.py" in b.before("ls")["stop"]
+
+
 # ---------------------------------------------------------------- 時間
 @pytest.fixture(scope="module")
 def big(template, tmp_path_factory):

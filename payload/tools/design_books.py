@@ -1236,6 +1236,7 @@ def no_http_api_note(m: Model) -> str:
             f"一覧は「{listed}」、項目は「{m.set_name('interfaces', 'IF 詳細設計書')}」に示す。")
 
 
+NONE_HERE = "該当なし"   # HTTP の API が無い案件の一覧の、空の行
 AGREEMENT_CHECK = "取り決めのファイルが変わるたびに、項目の対応の表と見比べる"
 
 
@@ -1298,6 +1299,8 @@ def view_html(m: Model, view: str, at: str) -> str:
     if not rows and not (view == "apis" and note):   # HTTP の API が無い案件は、見出しだけの表と 1 文を出す
         return '<p class="empty">この章はまだ書いていない</p>'
     out = _table_html(cols, rows, f"v-{view}", view_title(m, view), at)
+    if not rows:   # 見出しの下に、全部の列をまたぐ 1 行
+        out = out.replace("</table>", f'<tbody class="rec"><tr><td class="c-text" colspan="{len(cols)}">{NONE_HERE}</td></tr></tbody></table>', 1)
     if note:
         out += f'<p class="fig-note">{html.escape(note)}</p>'
     return out
@@ -1368,13 +1371,14 @@ class Book:
         return ws, lead
 
     def table(self, name: str, lead: str, cols: list[tuple[str, float, str]], rows: list[list], note: str = "",
-              base: str = "", freeze: bool = True, sub: int = 0) -> None:
+              base: str = "", freeze: bool = True, sub: int = 0, whole: str = "") -> None:
         """表のシート。1 行目 見出し・2 行目 冒頭の文・4 行目 表の見出し・5 行目から本体。base は deliverables/ からのこのブックのパス（リンクを相対にする）。"""
         from openpyxl.styles import Alignment, Font
         from openpyxl.utils import get_column_letter
         ws, lead = self._new(name, lead, sub)
+        whole = "" if rows else whole   # 行が無いとき、全部の列をまたいで出す字（先頭の細い列に入れると折り返す）
         if not rows:
-            rows = [[EMPTY] + [""] * (len(cols) - 1)]
+            rows = [["" if whole else EMPTY] + [""] * (len(cols) - 1)]
         widths = DL.number_widths(ws, [(h, w) for h, w, _ in cols], [[cell_text(v) for v in r] for r in rows])
         cols = [(h, w, kind) for (h, _, kind), w in zip(cols, widths)]
         if len(cols) == 2:
@@ -1416,6 +1420,9 @@ class Book:
                     ws.cell(row=i, column=j).font = Font(name=f.name, sz=f.sz, color=ST.color("indigo"), underline="single")
         ws.auto_filter.ref = f"A4:{get_column_letter(len(cols))}{last}"
         DL.fit_rows(ws, 5, last)
+        if whole:
+            ws.cell(row=5, column=1, value=whole).alignment = Alignment(vertical="top", horizontal="center")
+            ws.merge_cells(start_row=5, end_row=5, start_column=1, end_column=len(cols))
         if note:   # 1 行の高さの上限に入らない長い注は、次の行に続ける（切れて読めない額を作らない）
             size = ST.pt("note", "excel")
             most = int((DL.MAX_ROW_PT - DL.PAD_PT) / (size * DL.LINE))
@@ -1953,7 +1960,7 @@ def list_book(m: Model, d: dict, path: pathlib.Path, rel: str, today: str, ver: 
         if p["view"] in RECORD_COLS:   # テストの時に記入する列（成績）
             cols = cols + RECORD_COLS[p["view"]]
             rows = [r + [""] * len(RECORD_COLS[p["view"]]) for r in rows]
-        bk.table(name, lead, cols, rows, note=note, base=rel)
+        bk.table(name, lead, cols, rows, note=note, base=rel, whole=NONE_HERE if p["view"] == "apis" and note else "")
     bk.finish(path, today, f"本表（{d['name']}）は、基本設計と詳細の設計の内容から作った。個別の設計書はリンクの列から開く。")
     return []
 

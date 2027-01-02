@@ -12,7 +12,8 @@
 パスと中身の {{名前}} は、件ごとに違う値に替わる:
   name・Name 機能の名前（小文字・頭だけ大文字） / route 手順が呼ぶ道筋（ふだんは name と同じ。打ち間違いの件で違う値になる） / ut1・ut2 番号 / n1・n2 渡す数 / want1・want2 期待値 / nonce 試験の題に入れる文字 / note 実装の注記に入れる文
 
-結果: 使える = 全部が期待どおり / 条件つき = 違いは無いが、確かめていない件がある / 使えない = 違う件がある / 未確認 = 試せない・正しい変更（K01）を確かめていない・件を選んだ
+結果: 使える = 全部が期待どおり / 条件つき = 違いは無いが、この案件では確かめられない件がある / 使えない = 違う件がある
+  未確認 = 試せない・正しい変更（K01）を確かめていない・走りきれなかった件がある（途中で落ちた・時間切れ）・件を選んだ
 終了コード: 0 = 使える・条件つき（自分で書いた部品が無い時も） / 1 = 使えない・未確認 / 2 = 走らせられない（定義が使えない・知らない部品か件）
 言語の名前はここに書かない（試験が止める）。
 """
@@ -168,6 +169,7 @@ class Box:
     def __init__(self, src: pathlib.Path, at: pathlib.Path, g, part: str, mates: list[str]):
         self.src, self.root, self.ids, self.ready = src, at, [part, *mates], []
         self.started = [c.id for c in g.d.components if "bundle" not in c.data and c.data["entry"].get("start")]
+        self.rest = [c.id for c in g.d.components if "bundle" not in c.data and c.id not in self.ids]
         # 外から叩く口は、起動の入口のある部品を全部起こす。この部品がその 1 つなら、ほかの部品のアプリの例も要る
         crew = [p for p in self.started if p not in self.ids and (src / D.ENTRY / p / "conform/app").is_dir()] if part in self.started else []
         self.examples = {p: Examples(src, g, g.parts[p]) for p in [*self.ids, *crew]}
@@ -243,6 +245,8 @@ class Box:
 
     def mate(self) -> str:
         if len(self.ids) < 2:
+            if self.rest:
+                raise Unseen(f"部品 2 つの件に使う、ほかの部品の例が無い（{'・'.join(f'{D.ENTRY}/{p}/conform/' for p in self.rest)}）")
             raise NotHere("自分で書いた部品が 1 つ")
         return self.ids[1]
 
@@ -981,8 +985,8 @@ def _(b: Box):
 
 
 # ---------------------------------------------------------------- 判定
-def judge(b, run) -> tuple[str, str, list[dict]]:
-    """(件の状態, 理由, 確かめの記録)。"""
+def judge(b, run) -> tuple[str, str, list[dict], bool]:
+    """(件の状態, 理由, 確かめの記録, 走りきれなかったか)。"""
     steps: list[dict] = []
     try:
         b.fresh()
@@ -993,16 +997,16 @@ def judge(b, run) -> tuple[str, str, list[dict]]:
                 want = "・".join(sorted(s.need)) or ("・".join(sorted(s.some)) + " のどれか" if s.some else "指摘が 0 件")
                 told = " / ".join(f"{x.code} {x.where}: {' '.join(x.message.split())[:300]}" for x in s.got[:4]) or "何も止まらなかった"
                 odd = "（符号は合うが、この件の変更を指していない）" if s.proof and dataclasses.replace(s, proof=None).ok() else ""
-                return WRONG, f"{s.what}: 期待は {want}。出たのは {told}{odd}", steps
+                return WRONG, f"{s.what}: 期待は {want}。出たのは {told}{odd}", steps, False
     except NotHere as e:
-        return OFF, str(e), steps
+        return OFF, str(e), steps, False
     except Unseen as e:
-        return UNSURE, str(e), steps
+        return UNSURE, str(e), steps, False
     except MemoryError:
         raise
     except Exception as e:                                                     # 走らせきれなかった件は、止まったとも通ったとも言わない
-        return UNSURE, f"途中で落ちた: {type(e).__name__}: {' '.join(str(e).split())[:400]}", steps
-    return (GOOD, "", steps) if steps else (UNSURE, "確かめた物が 1 つも無い", steps)
+        return UNSURE, f"途中で落ちた: {type(e).__name__}: {' '.join(str(e).split())[:400]}", steps, True
+    return (GOOD, "", steps, False) if steps else (UNSURE, "確かめた物が 1 つも無い", steps, True)
 
 
 def state_of(done: list[dict], whole: bool = True) -> str:
@@ -1010,7 +1014,7 @@ def state_of(done: list[dict], whole: bool = True) -> str:
     have = {r["id"]: r["state"] for r in done}
     if WRONG in have.values():
         return NG
-    if not whole or have.get(FIRST) != GOOD:
+    if not whole or have.get(FIRST) != GOOD or any(r.get("cut") for r in done):
         return UNSURE
     return COND if UNSURE in have.values() else FIT
 
@@ -1039,7 +1043,8 @@ def listed() -> dict[str, dict]:
 def trial(root: pathlib.Path, g, part: str, mates: list[str], only: list[str], limit: float) -> dict:
     """部品 1 つの適合の試し。"""
     table, done, until = listed(), [], time.monotonic() + limit
-    row = lambda no, state, why, steps=(), took=0.0: {"id": no, "title": table[no]["title"], "state": state, "why": why, "steps": list(steps), "seconds": round(took, 1)}  # noqa: E731
+    row = lambda no, state, why, steps=(), cut=False, took=0.0: {"id": no, "title": table[no]["title"], "state": state, "why": why, "steps": list(steps), "cut": cut,  # noqa: E731
+                                                                 "seconds": round(took, 1)}
     with tempfile.TemporaryDirectory(prefix="gn-conform-", ignore_cleanup_errors=True) as tmp:
         box, why = Box.__new__(Box), ""
         box.ready = []
@@ -1057,11 +1062,10 @@ def trial(root: pathlib.Path, g, part: str, mates: list[str], only: list[str], l
                 elif why:
                     done.append(row(no, UNSURE, why))
                 elif time.monotonic() >= until:
-                    done.append(row(no, UNSURE, f"時間の上限（{limit:g} 秒）に達したので、走らせていない"))
+                    done.append(row(no, UNSURE, f"時間の上限（{limit:g} 秒）に達したので、走らせていない", cut=True))
                 else:
                     t = time.monotonic()
-                    state, said, steps = judge(box, CASES[no])
-                    done.append(row(no, state, said, steps, time.monotonic() - t))
+                    done.append(row(no, *judge(box, CASES[no]), time.monotonic() - t))
         finally:
             box.close()
     return {"state": state_of(done, not only), "why": why, "stack": list(g.parts[part].data.get("stack") or []), "cases": done}

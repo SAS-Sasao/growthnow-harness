@@ -471,7 +471,7 @@ def head(text: str, kind: str) -> list[str]:
             group, i = body.split("\n"), i + body.count("\n") + 1
         elif mark and line.startswith(mark) and not line.startswith("#!"):
             while i < len(lines) and lines[i].strip().startswith(mark):
-                group.append(lines[i].strip()[len(mark):])
+                group.append(re.sub(r"^/+(?:\s*<(?:reference|amd-)[^>]*>)?", "", lines[i].strip()[len(mark):]) if kind == "js" else lines[i].strip()[len(mark):])
                 i += 1
         elif not line or line.startswith("#!") or re.match(r"""(['"])use \w+\1;?$""", line) or kind in ("hash", "yaml") and re.match(r"name:|---$", line) \
                 or kind in ("html", "css") and re.match(r"<!doctype[^>]*>$|<\?xml[^>]*>$|@charset\b[^;]*;$", line, re.I):

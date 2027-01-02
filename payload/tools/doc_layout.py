@@ -349,7 +349,7 @@ def widen_tall(ws, first: int, last: int, cols: list[int], widths, anchors, inne
 def fit_rows(ws, first: int, last: int, cols: list[int] | None = None, lay: dict | None = None,
              grow_only: bool = False) -> None:
     """入れた行を折り返し、行の高さを中身から決める（様式の見本の行の高さを写すと文字が切れるため）。"""
-    from openpyxl.styles import Alignment, Font
+    from openpyxl.styles import Font
     lay = lay or {}
     wrap = lay.get("wrap", True)
     size = lay.get("font_size")
@@ -375,8 +375,8 @@ def fit_rows(ws, first: int, last: int, cols: list[int] | None = None, lay: dict
                 continue
             if wrap:
                 al = cell.alignment
-                cell.alignment = Alignment(horizontal=al.horizontal, vertical=al.vertical or "top", wrap_text=True,
-                                           indent=al.indent)
+                cell.alignment = ST.excel_align(horizontal=al.horizontal, vertical=al.vertical or "top", wrap_text=True,
+                                                indent=al.indent)
             sz = font_size(cell)
             tall = max(tall, sz)
             m = anchors.get((r, c))

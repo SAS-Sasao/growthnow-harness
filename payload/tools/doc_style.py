@@ -418,6 +418,14 @@ def quick_styles(wb) -> None:
     import style_index   # openpyxl を読むので、Excel を作るときだけ
     for table in ("_fonts", "_fills", "_borders", "_alignments", "_protections"):
         setattr(wb, table, style_index.StyleIndex(getattr(wb, table)))
+    for value in (*excel_fonts(), excel_grid()):   # どのセルにも同じ 1 つを使う物。中身を比べるのを 1 度で済ませる
+        style_index.share(value)
+
+
+def excel_align(**kw):
+    """そろえ方。同じ指定には同じ 1 つを返すので、書き換えない。"""
+    import style_index
+    return style_index.align(**kw)
 
 
 def excel_workbook(wb) -> None:
@@ -493,21 +501,29 @@ def excel_pad(width: float | None = None) -> int:
     return 0 if width is not None and width < rule["min_width"] else rule["indent"]
 
 
+def _make_edges(left: str | None, right: str | None, top: str | None, bottom: str | None):
+    """四方の細い線（色。None は引かない）。"""
+    from openpyxl.styles import Border, Side
+    import style_index
+    return style_index.share(Border(**{k: Side(style="thin", color=v) if v else Side()
+                                       for k, v in (("left", left), ("right", right), ("top", top), ("bottom", bottom))}))
+
+
+# 同じ指定には同じ 1 つを返す。飾り（@）で書くと、スライドの指紋（tools/gen_fingerprint.py）に入り、案件の PowerPoint が古い扱いになる
+_edges = functools.lru_cache(maxsize=None)(_make_edges)
+
+
 def excel_lines(ws, r1: int, c1: int, r2: int, c2: int, kind: str) -> None:
     """表の範囲に、種類ごとの線を引く。Excel の表の線の色と引き方を決めるのはここだけ。結合した範囲は、中のセルにも引いてよい（見えない）。"""
-    from openpyxl.styles import Border, Side
-    side = {p: Side(style="thin", color=x) if (x := line_color(kind, p)) else Side() for p in ("frame", "row", "col")}
+    side = {p: line_color(kind, p) for p in ("frame", "row", "col")}
     side["label"] = side["col"]
     if label := label_line(kind):
-        side["label"] = Side(style="thin", color=label[0]) if label[0] else Side()
-    made: dict[tuple, Border] = {}   # 四方の線の組は多くて十数とおりなので、セルごとに作らない
+        side["label"] = label[0]
     for r in range(r1, r2 + 1):
         for c in range(c1, c2 + 1):
             around = ("frame" if c == c1 else "label" if c == c1 + 1 else "col", "frame" if c == c2 else "label" if c == c1 else "col",
                       "frame" if r == r1 else "row", "frame" if r == r2 else "row")
-            if around not in made:
-                made[around] = Border(**{edge: side[k] for edge, k in zip(("left", "right", "top", "bottom"), around)})
-            ws.cell(row=r, column=c).border = made[around]
+            ws.cell(row=r, column=c).border = _edges(*[side[k] for k in around])   # 組は多くて十数とおり
 
 
 @functools.lru_cache(maxsize=None)
@@ -591,7 +607,8 @@ def excel_body(cell) -> None:
             cell.number_format = "#,##0" if float(v).is_integer() else "#,##0.###"
     elif isinstance(v, str) and is_num(v):
         horiz = "right"
-    cell.alignment = _body_align(True if al.wrap_text is None else al.wrap_text, horiz)
+    import style_index
+    cell.alignment = style_index.share(_body_align(True if al.wrap_text is None else al.wrap_text, horiz))
 
 
 def excel_table(ws, head_row: int, first_col: int, last_row: int, last_col: int, label_col: bool = False,

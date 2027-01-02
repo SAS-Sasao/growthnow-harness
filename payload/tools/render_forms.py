@@ -22,6 +22,8 @@ from __future__ import annotations
 
 import copy
 import datetime as dt
+import functools
+import io
 import pathlib
 import re
 import zipfile
@@ -262,11 +264,15 @@ def headings(doc, form: dict) -> list[dict]:
     top, depth = int(form.get("top", 1)), int(form.get("depth", 3))
     pat = re.compile(form.get("heading_style") or r"^Heading (\d+)$")
     heads, cnt, stack = [], [0] * 12, []
+    names: dict[str | None, str] = {}   # 段落の体裁の ID → 名前（python-docx は段落ごとに、文書の体裁の一覧を初めから探す）
     for el in doc.element.body.iterchildren():
         if el.tag != qn("w:p"):
             continue
         p = Paragraph(el, doc._body)
-        m = pat.match(p.style.name if p.style is not None else "")
+        sid = el.style
+        if sid not in names:
+            names[sid] = p.style.name if p.style is not None else ""
+        m = pat.match(names[sid])
         if not m or not p.text.strip():
             continue
         lv = int(m.group(1)) - top + 1
@@ -1155,6 +1161,23 @@ def fill(form: dict, tpl: pathlib.Path, d: dict, parts: dict, srcs: dict, no_met
 
 
 # ---------------------------------------------------------------- 様式と対応表の照合（spec_check の X1）
+def _read_heads(data: bytes, top: int, depth: int, style: str | None) -> list[dict]:
+    """様式の見出し。鍵は様式の中身なので、書き換えた様式には前の答えを返さない。呼ぶ側は書き換えない。"""
+    from docx import Document
+    return headings(Document(io.BytesIO(data)), {"top": top, "depth": depth, "heading_style": style})
+
+
+def _read_book(data: bytes):
+    """様式のブック（読むだけ。呼ぶ側は書き換えない）。"""
+    from openpyxl import load_workbook
+    return load_workbook(io.BytesIO(data), read_only=False)
+
+
+# 飾り（@）で書くと、スライドの指紋（tools/gen_fingerprint.py）がこのファイルの飾りの付いた定義を全部含め、案件の PowerPoint が古い扱いになる
+_form_heads = functools.lru_cache(maxsize=32)(_read_heads)
+_form_book = functools.lru_cache(maxsize=32)(_read_book)
+
+
 def validate(root: pathlib.Path, tool_root: pathlib.Path) -> list[tuple[str, str]]:
     """目録の form ごとに、様式のファイル・見出し・シート・列が対応表と合うかを確かめる。[(対応表のファイル, 何が合わないか)]"""
     catalog, notes = load_catalog(root)
@@ -1171,8 +1194,7 @@ def validate(root: pathlib.Path, tool_root: pathlib.Path) -> list[tuple[str, str
             continue
         try:
             if form.get("kind") == "docx":
-                from docx import Document
-                heads = headings(Document(str(tpl)), form)
+                heads = _form_heads(tpl.read_bytes(), int(form.get("top", 1)), int(form.get("depth", 3)), form.get("heading_style"))
                 if not heads:
                     out.append((d["id"], f"{tpl.name}: 見出しが無い（form.heading_style を確かめる）"))
                     continue
@@ -1186,8 +1208,7 @@ def validate(root: pathlib.Path, tool_root: pathlib.Path) -> list[tuple[str, str
                         if why:
                             out.append((d["id"], f"{key}: {why}"))
             elif form.get("kind") == "xlsx":
-                from openpyxl import load_workbook
-                wb = load_workbook(str(tpl), read_only=False)
+                wb = _form_book(tpl.read_bytes())
                 for spec in form.get("sheets") or []:
                     out += [(d["id"], w) for w in check_sheet(wb, spec)]
                 if form.get("writer") and form["writer"] not in WRITERS:

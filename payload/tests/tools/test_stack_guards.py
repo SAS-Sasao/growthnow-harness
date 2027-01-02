@@ -700,6 +700,9 @@ def test_もう1つの技術でも順が効く(tmp_path):
 
 
 # ---------------------------------------------------------------- 終わりの確かめ
+RESULT = "echo '<testsuite><testcase name=\"UT-001\"/></testsuite>'"        # 終わりの確かめは、結果の中身を確定した UT と照らす
+
+
 def stop(root, entry: str, **more) -> dict:
     """偽の spec_check を置いた案件で、ループの終わりの hook を走らせる。入口は main に入った形にする（approve=False なら、入れない）。"""
     approve = more.pop("approve", True)
@@ -718,7 +721,7 @@ def stop(root, entry: str, **more) -> dict:
 
 
 @pytest.mark.parametrize("entry,says", [
-    ("#!/bin/sh\necho '<a/>' > \"$1/a.xml\"\n", None), ("#!/bin/sh\necho 落ちた文; echo '<a/>' > \"$1/a.xml\"; exit 1\n", "落ちた文"),
+    ("#!/bin/sh\n" + RESULT + " > \"$1/a.xml\"\n", None), ("#!/bin/sh\necho 落ちた文; " + RESULT + " > \"$1/a.xml\"; exit 1\n", "落ちた文"),
     ("#!/bin/sh\nexit 0\n", "結果"), ("#!/bin/sh\necho x > \"$1/a.txt\"\n", "結果"), ("#!/no/such/shell\n", "api")], ids=["通る", "落ちる", "走らない", "形が違う", "動かない入口"])
 def test_K95_部品の試験が落ちたまま終わらせない(tmp_path, entry, says):
     root = project(tmp_path, "go")
@@ -730,7 +733,7 @@ def test_K95_部品の試験が落ちたまま終わらせない(tmp_path, entry
 def test_承認の前の入口は_終わりの確かめも走らせない(tmp_path):
     root = project(tmp_path, "go")
     lock(root, "order")
-    out = stop(root, "#!/bin/sh\ntouch ran\necho '<a/>' > \"$1/a.xml\"\n", approve=False)
+    out = stop(root, "#!/bin/sh\ntouch ran\n" + RESULT + " > \"$1/a.xml\"\n", approve=False)
     assert out["decision"] == "block" and "承認を待っている" in out["reason"] and "! script/gn/api/test" in out["reason"]
     assert not (root / "ran").exists()
 
@@ -758,7 +761,7 @@ def test_部品の試験の入口に_手元の環境変数を全部は渡さな�
     root = project(tmp_path, "go")
     lock(root, "order")
     monkeypatch.setenv("DATABASE_URL", "x")
-    out = stop(root, "#!/bin/sh\n[ -z \"$DATABASE_URL\" ] || { echo 渡った; exit 1; }\necho '<a/>' > \"$1/a.xml\"\n")
+    out = stop(root, "#!/bin/sh\n[ -z \"$DATABASE_URL\" ] || { echo 渡った; exit 1; }\n" + RESULT + " > \"$1/a.xml\"\n")
     assert out == {}, out
 
 

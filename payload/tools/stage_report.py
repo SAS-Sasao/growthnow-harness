@@ -156,7 +156,7 @@ def record_counts(root: pathlib.Path, level: str) -> dict | None:
             done = {str(ut["id"]): (st["got"].get(str(ut["id"])) or {}).get("result", "未実施") for _, ut in EB.load_units(root)}
             units = EB.load_units(root)
             got += [done[str(ut["id"])] for _, ut in units]
-            rows += [{"id": str(ut["id"]), "verdict": done[str(ut["id"])]} for _, ut in units]
+            rows += [{"id": str(ut["id"]), "verdict": done[str(ut["id"])], "at": _s(st["meta"].get("started"))} for _, ut in units]
             if path.exists():
                 used.append(EB.UNIT_DIR)
                 heads[EB.UNIT_DIR] = hashlib.sha256(path.read_bytes()).hexdigest()[:16]
@@ -169,7 +169,7 @@ def record_counts(root: pathlib.Path, level: str) -> dict | None:
         heads |= {_s(r["name"]): _head(r) for r in mine}
         res = EB.results(root, spec, runs) if spec else {}
         got += [r["verdict"] for r in res.values()]
-        rows += [{"id": " ".join(k), "verdict": r["verdict"]} for k, r in res.items()]
+        rows += [{"id": " ".join(k), "verdict": r["verdict"], "at": _s((r["run"] or {}).get("started"))} for k, r in res.items()]
         vers += [_version(r["run"]) for r in res.values() if r["run"] and r["verdict"] in ("OK", "NG")]
     if not used or not got:
         return None
@@ -190,6 +190,26 @@ def _version(meta: dict) -> str:
     return "・".join(x for x in (_s(meta.get("spec_tag")), _s(meta.get("commit"))) if x)
 
 
+def _judge_sha(item: dict, pattern: dict) -> str:
+    """判定を変える欄の控え。仕様の文のほかに、回答待ち（pending）と取る物（evidence）も入れる。文だけだと、集計の後に回答待ちを足しても、
+    記録の無い PC では前の合格のままになる。"""
+    import evidence_capture as EC
+    more = [item.get("pending") or None, pattern.get("pending") or None, pattern.get("evidence") or None]
+    return hashlib.sha256(json.dumps([EC.spec_sha(item, pattern), more], ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:16]
+
+
+def _later(*stamps: str) -> str:
+    """時刻（時差つき）のうち、いちばん後の物。読めない物は数えない。"""
+    import evidence_capture as EC
+    return max((x for x in stamps if x and EC.started_at({"started": x})), key=lambda x: EC.started_at({"started": x}), default="")
+
+
+def _with_last(rows: list[dict], before: dict | None) -> list[dict]:
+    """1 件ずつの控えに、前に集計した回の方が新しいときだけ、その時刻（last）を付ける。NG の回を除いて集計し直すと、前の回の OK に黙って戻るため。"""
+    had = {_s(r.get("id")): _later(_s(r.get("last")), _s(r.get("at")) if r.get("verdict") in ("OK", "NG", "保留") else "") for r in _rows((before or {}).get("items"))}
+    return [{**r, **({"last": had[r["id"]]} if had.get(r["id"]) and _later(had[r["id"]], r["at"]) != r["at"] else {})} for r in rows]
+
+
 def _spec_now(root: pathlib.Path, level: str) -> tuple[dict[str, str], set[str]]:
     """今の仕様の {番号: 文の控え} と、そのうち本物の相手で済んでいない外部結合の番号。"""
     import evidence_book as EB
@@ -200,7 +220,7 @@ def _spec_now(root: pathlib.Path, level: str) -> tuple[dict[str, str], set[str]]
         if lv == UNIT:
             now |= EC.unit_shas(root)
         else:
-            now |= {f"{it['id']} {p['id']}": EC.spec_sha(it, p) for it in EB.load_spec(root, lv) for p in it["patterns"]}
+            now |= {f"{it['id']} {p['id']}": _judge_sha(it, p) for it in EB.load_spec(root, lv) for p in it["patterns"]}
     return now, {k for k in now if k in ran and ran[k] != "済み"}
 
 
@@ -257,9 +277,12 @@ def check_records(root: pathlib.Path, doc: dict, counts: dict[str, dict]) -> lis
             say(f"集計の後に仕様の番号が変わった（仕様に足した: {_some(set(now) - set(old)) or 'なし'}。仕様から消えた: {_some(set(old) - set(now)) or 'なし'}）",
                 "変わった番号のテストを今の仕様で取り直す", COLLECT)
         elif changed:
-            say(f"集計の後に仕様の文が変わった（{_some(changed)}。前の結果は、今の仕様を確かめた物でない）", "変わった番号のテストを今の仕様で取り直す", COLLECT)
+            say(f"集計の後に仕様の文か、回答待ち・取る物（pending・evidence）の欄が変わった（{_some(changed)}。前の結果は、今の仕様を確かめた物でない）", "変わった番号のテストを今の仕様で取り直す", COLLECT)
         elif fake := {k for k in left if old[k].get("verdict") == "OK"}:
             say(f"本物の相手で済んでいないのに、集計では合格になっている（{_some(fake)}）", "本物の相手と回し、相手と日と結果を外部結合テストの原本（ran）に書く", COLLECT)
+        elif back := {k for k, r in old.items() if r.get("verdict") == "OK" and r.get("last")}:
+            say(f"前に集計した回より古い回の結果で合格になっている（{_some(back)}。後の回の記録が無くなった）",
+                "後の回のフォルダを out/evidence/ に戻すか、その番号のテストを今の版で取り直す", COLLECT)
         elif live and (new := {n for n, h in getattr(live, "heads", {}).items() if (rec.get("heads") or {}).get(n) != h}):
             say(f"集計に入っていない実行の記録が手元にある（{_some(new)}。集計は合格 {rec.get('ok')} 件・手元の記録は合格 {live['ok']} 件）", COLLECT)
         elif live and set(map(_s, rec.get("runs") or [])) <= set(live["runs"]) and any(rec.get(k) != v for k, v in live.items()):
@@ -483,6 +506,36 @@ def check(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
     return ([("error", "TR3", COUNTS, bad)] if bad else []) + out + check_records(root, doc, counts)
 
 
+def uncounted(root: pathlib.Path) -> list[tuple[str, int, bool, bool]]:
+    """仕様か実行の記録があるのに、計画のどの段も数えない単体・結合の段 [(段, 仕様の件数, 記録があるか, NG があるか)]。段の名前でなく、数える段の有無で見る。"""
+    names = [_s(x.get("name")) for x in _rows((_load(root, PLAN) or {}).get("levels"))]
+    have = {x for n in names for x in level_names(root, n)[0]}
+    lost = [lv for lv in by_record(test_levels(root)) if lv not in have]
+    if not names or not lost:
+        return []
+    import evidence_book as EB
+    runs, out = EB.load_runs(root / EB.EVIDENCE), []
+    for lv in lost:
+        if lv == UNIT:
+            units, path = EB.load_units(root), root / EB.EVIDENCE / EB.UNIT_DIR / "junit.xml"
+            got = [x["result"] for x in EB.unit_results(root, path)["got"].values()] if path.exists() else []
+            out.append((lv, len(units), path.exists(), "NG" in got))
+            continue
+        spec = EB.load_spec(root, lv.removesuffix("テスト"))
+        ids = {str(it["id"]) for it in spec}
+        ran = any(str(x.get("it")) in ids for r in runs for x in r.get("records") or [])
+        out.append((lv, sum(len(it["patterns"]) for it in spec), ran, ran and any(r["verdict"] == "NG" for r in EB.results(root, spec, runs).values())))
+    return [x for x in out if x[1] or x[2]]
+
+
+def check_plan(root: pathlib.Path) -> list[tuple[str, str, str, str]]:
+    """単体・結合の仕様や記録を数える段が、計画にあるか。無いと、不合格の記録があっても誰も見ない。仕様だけの間は、報告書を起こしてから言う。"""
+    begun = (root / FILE).is_file()
+    return [("error", "TR3", PLAN, f"{lv}の{'実行の記録' if ran else '仕様'}があるのに、計画に数える段が無い（仕様 {n} 件{'。不合格の記録がある' if ng else ''}）"
+             + _next(f"{PLAN} の levels に {lv} の段を足す", f"段の名前が決まった名前でなければ、{FILE} のその段に `test_level: {lv}` を書く", COLLECT))
+            for lv, n, ran, ng in uncounted(root) if ran or begun]
+
+
 # ---------------------------------------------------------------- 書く
 def init(root: pathlib.Path) -> str:
     p = root / FILE
@@ -507,12 +560,21 @@ def collect(root: pathlib.Path) -> str:
     rows = {} if bad else have
     names = [_s(x.get("name")) for x in _rows((_load(root, PLAN) or {}).get("levels"))]
     fresh = {n: c for n in names if (c := record_counts(root, n))}
+    gone: set[str] = set()
     for n, c in fresh.items():
+        before = rows.get(n) or {}
+        gone |= set(before.get("heads") or {}) - set(getattr(c, "heads", {}))
         rows[n] = {"level": n, **c}
         if now := _spec_now(root, n)[0] if getattr(c, "rows", None) else {}:   # 1 件ずつの番号・判定・仕様の文の控え。記録の無い PC でも、今の仕様と照らせる
-            rows[n] |= {"versions": c.versions, "heads": c.heads, "items": [{**r, "sha": now.get(r["id"], "")} for r in c.rows]}
+            rows[n] |= {"versions": c.versions, "heads": c.heads, "items": [{**r, "sha": now.get(r["id"], "")} for r in _with_last(c.rows, before)]}
     unclear = [n for n in names if level_names(root, n)[1]]
     tail = f"。段の決まらない物は数えていない（{'・'.join(unclear)}。{FILE} のその段に test_level を書く）" if unclear else ""
+    if gone:
+        tail += f"。前に集計した回の記録が手元に無い（{_some(gone)}）。今ある回だけで数えた"
+    if lost := [lv for lv, _, ran, _ in uncounted(root) if ran]:
+        tail += f"。実行の記録があるのに、計画に数える段が無い（{'・'.join(lost)}。{PLAN} の levels に段を足す）"
+    if not rows and lost:
+        return f"件数は未集計のまま{tail}"
     if not rows:
         return f"実行の記録が無い（件数は未集計のまま）{tail}{_next(f'テストを回して、記録を out/evidence/ に取る（取り方は {GUIDE}）', COLLECT)}"
     out = [rows[n] for n in names if n in rows]
@@ -610,7 +672,7 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd != "check":
         print(f"stage_report: {(init if a.cmd == 'init' else collect)(a.root)}")
         return 0
-    got = check(a.root)
+    got = check(a.root) + check_plan(a.root)
     for lv, code, where, msg in got:
         print(f"{'エラー' if lv == 'error' else '警告'} {code} {where}: {msg}")
     print(f"stage_report: 指摘 {len(got)} 件")

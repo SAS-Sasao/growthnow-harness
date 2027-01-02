@@ -240,7 +240,7 @@ CATALOG = "docs/documents.yaml"
 CANDIDATES = "docs/01-requirements/shared/candidates/"
 QUOTE_RE = re.compile(r"「[^「」]*」")
 # 設計の側で、要件の ID を引き継いで広げるファイル（新しい ID だけを定義として数える）
-NOT_RENDERED = {"build-definition.yaml", "coding-standard.yaml"}   # どの文書の元でもない原本（道具が読む定義。tools/stacks・tools/coding_std.py）。meta を求めない
+NOT_RENDERED = {"build-definition.yaml", "program-map.yaml", "coding-standard.yaml"}   # どの文書の元でもない原本（道具が読む定義。tools/stacks・tools/program_scan.py・tools/coding_std.py）。meta を求めない
 EXTENDS = {"functions.yaml", "tech-stack.yaml", "architecture.yaml"}
 DONE_INQ = {"回答済", "反映済", "仮置き"}   # 比べる前に naming.sumi で前の「済み」をそろえる
 
@@ -1286,16 +1286,34 @@ def required_patterns(repo: Repo) -> dict[str, int]:
     return need
 
 
+def shared_part_ids(repo: Repo) -> set[str]:
+    """画面の型・共通部品・共通メッセージの ID（ui-parts.yaml）。単体テストの出どころに書ける。"""
+    doc = repo.d("ui-parts.yaml") or {}
+    return {str(x["id"]) for key in ("patterns", "parts", "messages") for x in doc.get(key) or [] if isinstance(x, dict) and x.get("id")}
+
+
+def own_screens(root: pathlib.Path) -> list[str]:
+    """作り方の定義で、案件が自分で書いた画面の部品（共有の部品の置き場所を持つ物）。使えない定義は stack.py check が言う。"""
+    import own_definition
+    from stacks import definition
+    try:
+        g = own_definition.own(root)
+    except definition.DefinitionError:
+        return []
+    return [c.id for c in g.d.components if "bundle" not in c.data and (c.data.get("screens") or {}).get("shared")] if g else []
+
+
 def check_unit_spec(repo: Repo, rep: Report):
     need = required_patterns(repo)
     if not need and not repo.units:
         return
+    shared = shared_part_ids(repo)
     have: dict[str, int] = {}
     untitled: list[tuple[str, str]] = []
     for where, ut in repo.units:
         src = ut.get("from", "")
         have[src] = have.get(src, 0) + 1
-        if src and src.split("#")[0] not in repo.ids:
+        if src and src.split("#")[0] not in repo.ids and src.split("#")[0] not in shared:
             rep.err("U2", where, f"{ut.get('id')} の出どころ {src} が設計に無い")
         if empty(ut.get("expected")):
             rep.err("U2", where, f"{ut.get('id')} に期待値が無い")
@@ -1309,6 +1327,9 @@ def check_unit_spec(repo: Repo, rep: Report):
         if have.get(src, 0) < n:
             (rep.err if repo.units else rep.warn)(
                 "U1", "specs/unit/", f"{src} の単体テストのパターンが足りない（要る {n} / ある {have.get(src, 0)}）")
+    if repo.units and shared and (own := own_screens(repo.root)) and not any(src.split("#")[0] in shared for src in have):
+        rep.warn("U1", "specs/unit/", f"部品 {'・'.join(own)} の共有の部品の単体テストが 1 件も無い（出どころに PA-NN か MSG-CNN を書く。"
+                                      "番号の無い試験は確定できないので、共通部品の周が止まる）")
 
 
 def check_test_trace(repo: Repo, rep: Report, release: str | None):
@@ -1344,6 +1365,17 @@ def check_unit_tests(repo: Repo, rep: Report):
             for i in ids - spec_ids:
                 rep.err("U3", str(p.relative_to(repo.root)), f"{m.group(1)} の {i} が単体テスト仕様に無い")
             found |= ids
+    import test_lock
+    if g := test_lock.own(repo.root):          # 作り方の定義のある案件は、定義の契約の試験からも読む
+        from stacks import stack
+        names = stack.units(repo.root, g.d)[2]
+        for f in g.files():
+            if g.kind(f) != "test" or f.startswith("tests/unit/"):
+                continue
+            for n, _ in sorted(g.units(f, (repo.root / f).read_text(encoding="utf-8", errors="replace"))):
+                if n not in names:
+                    rep.err("U3", f, f"UT-{n:03} が単体テスト仕様に無い")
+                found.add(names.get(n, f"UT-{n:03}"))
     if not repo.units:
         return
     for i, why in sorted(unit_test_scope(repo, rep, found).items()):
@@ -1480,6 +1512,11 @@ def check_contract_tests(repo: Repo, rep: Report):
         report("U6", "tests/", f"確定の一覧に無い契約のテストが {len(rest)} 件（{', '.join(rest[:3])}{' ほか' if len(rest) > 3 else ''}）。"
                                  f"期待値が決まったら test_lock.py lock --feature <名前>{old}")
     bad = contract_tests.run(repo.root)
+    if g := test_lock.own(repo.root):
+        mine = [c.id for c in g.d.components if "bundle" not in c.data and c.globs["test"]]
+        if mine:
+            rep.add("info", "U4", "tests/", f"部品 {'・'.join(mine)} の試験は、ここでは走らせない（結果の照らしは、CI の parts の組と終わりの守りがする。"
+                                            "手元では uv run python tools/stacks/parts.py test --all）")
     for where, msg in bad[:20]:
         rep.err("U4", where, msg)
     if len(bad) > 20:
@@ -3039,7 +3076,7 @@ def check_operation_docs(repo: "Repo", rep: Report):
     import ops_docs
     import stage_report
     cat = repo.catalog or {}
-    for source, look in ((stage_report.FILE, lambda: stage_report.check(repo.root)), (OPS_DIR, lambda: ops_docs.check(repo.root, cat)),
+    for source, look in ((stage_report.FILE, lambda: stage_report.check(repo.root) + stage_report.check_plan(repo.root)), (OPS_DIR, lambda: ops_docs.check(repo.root, cat)),
                          (doc_due.PHASES, lambda: doc_due.check(repo.root, cat))):
         try:
             found = look()

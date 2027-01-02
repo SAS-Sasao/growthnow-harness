@@ -29,6 +29,10 @@ paths:
 | 設計 | system-architect | 確定（版まで決める） | `docs/02-design/00-architecture/tech-stack.yaml` |
 | 実装の前 | env-engineer | 環境にする | `Dockerfile`・`compose.yaml`・`.devcontainer/` |
 
+## 作り方の定義
+
+確定した技術スタックに、同梱の組み合わせ（裏側が Python、画面が React、DB が PostgreSQL）と違う部品が 1 つでもあれば、同じ段で `system-architect` が作り方の定義（`docs/02-design/00-architecture/build-definition.yaml`）を書く。担当・守り・検査は、技術の名前でなくこの定義を読む。要るかの見分け・書く順・人の承認の表は `.claude/rules/build-definition.md` にある。
+
 ## 書き方
 
 - 選んだ理由は、つながる要件の ID（BR・NF）で書く。「よく使われている」だけを理由にしない

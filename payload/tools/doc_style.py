@@ -534,6 +534,19 @@ def excel_grid():
     return Border(left=side, right=side, top=side, bottom=side)
 
 
+def excel_same(src, dst) -> None:
+    """src の体裁（字・網・線・位置）を、値を変えずに dst へ写す。"""
+    from copy import copy
+    dst._style = copy(src._style)
+
+
+def excel_close(cell, head) -> None:
+    """頁で切る表の、前の頁の最後の行の下に、表の外枠の線を引く（外枠は見出しの行の上の線と同じ）。"""
+    from openpyxl.styles import Border
+    b = cell.border
+    cell.border = Border(left=b.left, right=b.right, top=b.top, bottom=head.border.top)
+
+
 def excel_header(cell) -> None:
     from openpyxl.styles import Alignment, PatternFill
     tr = table_rule()

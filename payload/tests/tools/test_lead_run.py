@@ -417,6 +417,36 @@ def test_main_へは既定では人を待つ(tmp_path, capsys):
     assert "W12" in capsys.readouterr().err and not merged(calls)
 
 
+def with_definition(tmp_path, text=None):
+    """作り方の定義のある案件。表の作成の文は apps/api/ddl、試験の DB は ops/test-db.yaml。"""
+    root = project(tmp_path)
+    put(root, LA.POLICY, NOTIFY)
+    at = root / "docs/02-design/00-architecture/build-definition.json"
+    at.parent.mkdir(parents=True, exist_ok=True)
+    doc = {"schema": 1, "components": [{"id": "api", "roots": ["apps/api"], "env": {"services": "ops/test-db.yaml"}}, {"id": "web", "bundle": "react-web"}],
+           "own_ddl": {"glob": "apps/api/ddl/**", "reason": "x"}}
+    at.write_text(json.dumps(doc) if text is None else text, encoding="utf-8")
+    for a in (["init", "-q"], ["add", "-A"], ["-c", "user.email=t@example.invalid", "-c", "user.name=t", "commit", "-qm", "x"],
+              ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        subprocess.run(["git", *a], cwd=root, check=True)
+    return root
+
+
+@pytest.mark.parametrize("file, waits", [("apps/api/ddl/order/tables.sql", True), ("ops/test-db.yaml", True), ("apps/api/order.go", False)])
+def test_定義が指す_表の作成の文と試験の_DB_は_notify_でも人を待つ(tmp_path, capsys, file, waits):
+    calls = []
+    root = with_definition(tmp_path)
+    assert LM.main(["1", "--root", str(root), "--dry-run"], gh(tmp_path, files=(file,), calls=calls)) == int(waits), capsys.readouterr()
+    if waits:
+        assert file in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("text", ["{", "[]", '{"components": 1}', '{"own_ddl": {"glob": 3}}', '{"own_ddl": {"glob": ""}}'])
+def test_定義が読めなければ_人を待つ(tmp_path, capsys, text):
+    assert LM.main(["1", "--root", str(with_definition(tmp_path, text)), "--dry-run"], gh(tmp_path)) == 1
+    assert "作り方の定義" in capsys.readouterr().err
+
+
 def test_条件を満たせばマージして記録する(tmp_path):
     root, calls = repo(tmp_path, NOTIFY), []
     assert LM.main(["1", "--root", str(root)], gh(root, calls=calls)) == 0

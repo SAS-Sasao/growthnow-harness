@@ -4,7 +4,8 @@ name: nightly
 #   人が起動した・前の晩が成功でない・記録が無い・全件の合格が 1 週間より前・記録が読めないときは回す
 # - tools: 道具の試験の全件（ふだんの PR と main では、重いファイルを外している）。LibreOffice と Chromium は入れないので、
 #   LibreOffice・Chromium が要る試験は毎晩も飛ぶ（-rs で理由が出る）
-# - checks: 原本の検査・DDL・人が読む形が原本と合っているか（spec-check は PR でしか回らない）
+# - checks: 原本の検査・DDL・人が読む形が原本と合っているか（spec-check は PR でしか回らない）と、作り方の定義で案件が自分で書いた
+#   部品の試験（道具と依存は毎晩入れ直すので、新しい版で動かなくなったことが分かる）
 # - screen: 画面を通す試験（tests/e2e/）。アプリを docker/e2e-up.sh（案件が持つ）で立ち上げてから回す。落ちたときは、
 #   開いていた画面の写し（tools/e2e_capture.py）・アプリの記録の全部・試験が残した物を、artifact nightly-screen-failure に 14 日残す
 # - report: どれかが落ちたら Issue を立てる（同じ題の開いた Issue があればコメントを足す）
@@ -78,11 +79,20 @@ jobs:
       - name: 人が読む形（deliverables/）が原本の YAML と合っているか
         if: ${{ !cancelled() }}
         run: uv run python tools/render.py --check
+      - name: 案件が自分で書いた部品の試験（無ければ何もしない）
+        if: ${{ !cancelled() }}
+        run: |
+          set -euo pipefail
+          uv run python tools/stacks/parts.py prepare --all
+          uv run python tools/stacks/parts.py test --all
 
   screen:   # アプリの動きと見本データは日付で変わりうるので、毎晩回す
     name: nightly (画面)
     runs-on: ubuntu-latest
     timeout-minutes: 60   # 試しの案件の 382 件で約 21 分（手元。1 回）
+    env:   # 利用者の PC と同じ前提。日付の欄の並びはブラウザを起こした環境の言語で、試験の側の「今日」は TZ で決まる。違う案件はリポジトリの変数で替える
+      LANGUAGE: ${{ vars.SCREEN_LANGUAGE || 'ja_JP:ja' }}
+      TZ: ${{ vars.SCREEN_TZ || 'Asia/Tokyo' }}
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -94,8 +104,8 @@ jobs:
           n=0
           if [ -d tests/e2e ]; then n=$(find tests/e2e \( -name 'test_*.py' -o -name '*_test.py' \) | wc -l); fi   # pytest の既定の 2 つの名前
           echo "画面を通す試験: $n ファイル" | tee -a "$GITHUB_STEP_SUMMARY"
-          if [ "$n" -gt 0 ] && [ ! -f docker/e2e-up.sh ]; then
-            echo "::error title=画面の試験::tests/e2e/ があるのに docker/e2e-up.sh が無い。アプリを立ち上げ、見本データを入れて、画面が応えるまで待つ台本を置く（担当 env-engineer）"
+          if [ "$n" -gt 0 ] && [ ! -f docker/e2e-up.sh ] && ! { [ -f tools/stacks/e2e-up.sh ] && bash tools/stacks/e2e-up.sh --check; }; then
+            echo "::error title=画面の試験::tests/e2e/ があるのに、アプリの起こし方が無い。作り方の定義に起動の入口を書くか、アプリを立ち上げ、見本データを入れて、画面が応えるまで待つ台本 docker/e2e-up.sh を置く（担当 env-engineer）"
             exit 1
           fi
           echo "count=$n" >> "$GITHUB_OUTPUT"
@@ -103,11 +113,16 @@ jobs:
         if: steps.plan.outputs.count != '0'
         run: |
           set -euo pipefail
-          bash tools/ci_apt.sh fonts
+          bash tools/ci_apt.sh screen
           uv run playwright install --with-deps chromium
+      - name: 部品の用意
+        if: steps.plan.outputs.count != '0'
+        run: |
+          # 台本を持つ案件は、台本が全部を用意する。部品の DB のつなぐ先は、後の段に渡さない（起こす道具が自分で聞く）
+          if [ ! -f docker/e2e-up.sh ]; then GITHUB_ENV= uv run python tools/stacks/parts.py prepare --all; fi
       - name: アプリを立ち上げる
         if: steps.plan.outputs.count != '0'
-        run: bash docker/e2e-up.sh
+        run: if [ -f docker/e2e-up.sh ]; then bash docker/e2e-up.sh; else bash tools/stacks/e2e-up.sh; fi
       - name: 画面を通す試験
         if: steps.plan.outputs.count != '0'
         run: |

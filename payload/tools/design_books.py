@@ -2324,6 +2324,10 @@ def entity_book(m: Model, e: dict, path, rel, today, ver, d, map_model, project_
 def unit_from(m: Model, src: str) -> str:
     """単体テストの出どころ（RL-01#R1 など）を人が読む言葉に。"""
     src = s(src)
+    for key, kind in (("patterns", "画面の型"), ("parts", "共通部品"), ("messages", "共通メッセージ")):      # ui-parts.yaml
+        for x in m.items("ui-parts", key):
+            if s(x.get("id")) == src.partition("#")[0] and (nm := s(x.get("name")) or s(x.get("when"))):
+                return f"{kind}「{nm}」" + (f"（{src.partition('#')[2]}）" if "#" in src else "")
     if "#" not in src:
         return m.name(src) if src else "—"
     head, _, tail = src.partition("#")

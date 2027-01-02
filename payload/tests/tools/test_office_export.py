@@ -124,3 +124,14 @@ def test_スライドの画像化も_前の_PDF_を新しい結果にしない(t
     res = rs.visual(book(tmp_path, "deck.pptx"), out, soffice=fake_soffice(tmp_path), engine="libreoffice")
     assert res.get("error"), res
     assert not (out / "deck-009.png").exists()
+
+
+@pytest.mark.parametrize("said", ["", "\r\n"])
+def test_Windows_を呼べず返事が空なら_落ちずに_呼べないと言う(tmp_path, monkeypatch, said):
+    """WSL の空きメモリーが細切れになると、cmd.exe が何も返さない。添字の誤り（IndexError）では、本の不具合と見分けられない。"""
+    monkeypatch.setattr(OE.shutil, "which", lambda name: f"/x/{name}")
+    monkeypatch.setattr(OE, "_run", lambda args, **kw: subprocess.CompletedProcess(args, 1, said, ""))
+    for ext, call in ((".xlsx", lambda p: OE.export(p, tmp_path / "o")), (".pptx", OE.measure_pptx)):
+        src = tmp_path / f"a{ext}"
+        src.write_bytes(b"x")
+        assert "Windows を呼べない" in call(src)["error"]

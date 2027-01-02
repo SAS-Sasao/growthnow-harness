@@ -25,6 +25,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: LibreOffice と日本語のフォント
         run: |
           set -euo pipefail
@@ -41,14 +43,14 @@ jobs:
         working-directory: payload
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           uv run playwright install --with-deps chromium
       - name: 管理コマンドのテストと手順書の HTML
         if: matrix.shard == 1
         run: |
           set -euo pipefail
-          uv sync
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n logical --dist worksteal tests
+          uv sync --locked
+          uv run pytest -q -rs -n logical --dist worksteal tests
           uv run python bin/build_docs.py --check
       - name: 配るもの（payload）のテスト
         working-directory: payload
@@ -56,7 +58,7 @@ jobs:
           set -euo pipefail
           files=$(python3 tools/ci_shard.py ${{ matrix.shard }} 6)
           # LibreOffice が要るテストを同時に起動しすぎないよう、PR の CI（-n logical --dist worksteal）より控えめに並べる
-          uv run --with pytest-xdist==3.8.0 pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 $files
+          uv run pytest -q -rs -n auto --dist loadfile --durations=0 --durations-min=1 $files
       - name: 配るもの（payload）の検査
         if: matrix.shard == 1
         working-directory: payload
@@ -73,11 +75,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: 総当たり（20 に分けた 4 つを同時に）
         working-directory: payload
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           # xargs は 1 つでも落ちれば 0 以外で終わる
           echo ${{ matrix.parts }} | xargs -n 1 | xargs -P 4 -I{} env CHANGE_REPLAY={}/20 uv run --no-sync pytest -q -s tests/tools/test_change_replay.py
 
@@ -88,11 +92,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+        with:
+          version-file: .tool-versions   # uv 本体の版
       - name: 材料の案件から模擬を作る
         working-directory: payload
         run: |
           set -euo pipefail
-          uv sync
+          uv sync --locked
           cp -r ../tests/harness/partner-mock-case "$RUNNER_TEMP/case"
           uv run python tools/partner_mock.py --root "$RUNNER_TEMP/case" write
           uv run python tools/partner_mock.py --root "$RUNNER_TEMP/case" check

@@ -3245,6 +3245,13 @@ def render(root: pathlib.Path, out: pathlib.Path, today: str | None = None, slid
                                          folder=(lambda lv: out / DP.level_doc_dir(d, lv)) if d.get("per_level") else None)
             warnings += [f"{d['id']}: {x}" for x in w]
             files += [p.relative_to(out).as_posix() for p in books]
+        elif "xlsx" in fmts and not form and d.get("xlsx") == "programs":   # プログラム一覧。案件の書いた読み手を走らせるので、ここでは作らない（作るのは tools/program_list.py book だけ）
+            name = f"{stem}.xlsx"
+            if any((x / name).exists() for x in (out, root / OUT)):
+                files.append(name)
+                internal_files.append(f"{stem}{DP.SIZES}")   # 見積の道具が読む、同じ集計の文字の表
+            else:
+                warnings.append(f"{d['id']}: 本がまだ無い。uv run python tools/program_list.py book で作る（ソースから作るので、ここでは作らない）")
         elif "xlsx" in fmts and not form and d.get("xlsx") == "phases":   # フェーズ完了台帳（tools/phase_close.py）
             import phase_close
             name = f"{stem}.xlsx"

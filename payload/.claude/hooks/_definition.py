@@ -77,7 +77,7 @@ def definition(base: pathlib.Path, unknown=lambda: True):
     except Exception as e:
         if not unknown():
             return None
-        deny(f"作り方の定義が使えないので書かない（{e}）。設計の担当が定義を直し、uv run python tools/stacks/stack.py compile を打つ")
+        deny(f"作り方の定義が使えないので書かない（{e}）。system-architect が定義を直し、uv run python tools/stacks/stack.py compile を打つ")
 
 
 def table(agent: str, path: str) -> bool:

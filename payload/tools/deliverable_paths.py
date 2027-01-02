@@ -88,6 +88,7 @@ REVIEW = "_レビュー"
 REVIEW_TEMPLATE = "雛形"
 REVIEW_PREFIX = "DOC-P15_レビュー指摘表_"
 SUMMARY = "_集計"
+SIZES = "_規模.tsv"                                    # プログラム一覧の本の隣に置く、同じ集計の文字の表の名前の終わり
 REVIEW_SUMMARY_DIR = f"{STAGES['P']}/DOC-P15_レビュー指摘表/{SUMMARY}"   # 全シート集計と README
 REVIEW_PAST = "_前の形"   # 途中で新しい形へ移した成果物の、前の形の台帳の名前の終わり
 REVIEW_INNER_PREFIX = f"_{REVIEW_PREFIX}社内_"   # 社内（受託側の中）のレビューの台帳。客先に渡さない

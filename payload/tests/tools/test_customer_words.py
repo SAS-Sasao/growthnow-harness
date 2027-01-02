@@ -410,3 +410,10 @@ def test_比べる枝が読めなければ_分けられないと_1_件知らせ�
     monkeypatch.setenv("GITHUB_BASE_REF", "nothing")
     got = _n5(root)
     assert {v[0] for v in got.values()} == {"warn"} and "origin/nothing" in got["deliverables"][1]
+
+
+def test_git_の無い場所では_比べる枝のことを言わない(tmp_path, monkeypatch):
+    """PR の CI は GITHUB_BASE_REF を全部の試験と道具に渡す。案件のリポジトリでない場所にまで知らせを足さない。"""
+    monkeypatch.setenv("GITHUB_BASE_REF", "main")
+    got = _n5(broken(tmp_path))
+    assert "deliverables" not in got and len(got) == 3

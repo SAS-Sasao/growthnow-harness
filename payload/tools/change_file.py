@@ -196,17 +196,19 @@ def _target_errors(doc: dict, src: Source, view: View | None = None) -> list[str
     return out
 
 
-def _unlinked(doc: dict, src: Source, legit: list[dict]) -> list[str]:
+def _unlinked(doc: dict, src: Source, peers: list[dict]) -> list[str]:
     """残す先のデータが、そのマスタを指していない（外部キーとマスタの番号を、ほかのデータを通してたどっても着かない）残す値。
-    指す項目は後から足せるので、起票では知らせるだけにする。この件か、承認した別の件（legit）がそのデータに項目を足すなら見ない。"""
-    grows = {s(c.get("at")) for d in (doc, *legit) for c in _dicts(d.get("changes")) if s(c.get("field")) == "attributes"}
+    指す項目は後から足せるので、起票では知らせるだけにする。この件か別の件（peers）が、そのデータにマスタを指す項目を足すなら見ない。主キーの書かれていないマスタは、指しているかを判定できないので見ない。"""
+    adds = [(s(c.get("at")), s(c.get("after"))) for d in (doc, *peers) for c in _dicts(d.get("changes")) if s(c.get("field")) == "attributes"]
     ents = {i: row for i, fs in src.recs.items() if i.startswith("EN-") for row in fs.values() if isinstance(row.get("attributes"), list)}
     ids, out = {s(e.get("name")): i for i, e in ents.items()}, []
     for i, m in enumerate(_dicts(doc.get("master_values")), 1):
         at = s(m.get("at"))
-        if _list(m.get("keep")) and at in ents and at not in grows:
+        keys = {n: [a for a in _dicts(ents[ids[n]].get("attributes")) if a.get("pk")] for n in s(m.get("fk")).split("・") if n in ids}
+        grows = lambda n: any(i == at and any(w and w in t for w in (n, *(s(a.get(k)) for a in keys[n] for k in ("name", "column")))) for i, t in adds)   # noqa: B023,E731
+        if _list(m.get("keep")) and at in ents:
             out += [f"値 {i} の残す先「{src.name(at)}」は、マスタ「{n}」を指していない（外部キーをたどっても着かない）"
-                    for n in s(m.get("fk")).split("・") if n in ids and not MV.reaches(ents, at, ids[n])]
+                    for n in keys if keys[n] and not grows(n) and not MV.reaches(ents, at, ids[n])]
     return out
 
 
@@ -606,9 +608,8 @@ def check(root, release: str | None = None, gate_name: str | None = None) -> lis
             was = {*_target_errors(doc, view.main, view), *fixed} if errors + fixed and known else set()      # main に前からある誤りは、関係の無い依頼を止めない
             for msg in errors + fixed:
                 add("warn" if msg in was else "error", "CH10", at, cid, msg)
-            if errors + fixed:
-                continue
-            for msg in _unlinked(doc, src, legit):
+            peers = [d for c, d in docs.items() if c != cid and book[c].decision != REC.REJECTED and not book[c].dropped]
+            for msg in _unlinked(doc, src, peers):      # 誤りや知らせの後も、下の検査を続ける（承認の無い文が入った CH11 を見落とさない）
                 add("warn", "CH10.残す先", at, cid, f"{msg}。残す先（at）を直すか、指す項目を足す変更（field: attributes）を書く")
         if not ok:
             early, old = {}, {}
@@ -959,9 +960,10 @@ def _assign(root: pathlib.Path, names: list[str]) -> list[str]:
 
 def _record(root: pathlib.Path, cid: str, fields: dict) -> dict:
     p = root / CL.FILE
-    text = set_fields(p.read_text(encoding="utf-8"), "items", cid, fields)
-    yaml.safe_load(text)
-    p.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    with CL.locked(root):
+        text = set_fields(p.read_text(encoding="utf-8"), "items", cid, fields)
+        yaml.safe_load(text)
+        CL.save(p, text)
     return fields
 
 

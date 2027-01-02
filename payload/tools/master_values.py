@@ -28,6 +28,7 @@ import argparse
 import pathlib
 import re
 import sys
+import unicodedata
 from typing import NamedTuple
 
 HERE = pathlib.Path(__file__).resolve().parent.parent
@@ -39,6 +40,15 @@ KEYS = ("master", "keep", "into", "live", "when", "reason")
 REASON, API_REASON = "master_live", "x-master-live"
 SLIP, MASTERS = "トランザクション", ("マスタ", "コード")
 _s = DS._s
+
+
+BLANK = {"なし", "無し", "未定", "未記入", "未確認", "要確認", "確認中", "後で", "あとで", "理由", "reason", "na"}
+
+
+def reason_of(v) -> str:
+    """理由の文。文でない物（true など）・記号だけ・TODO や「未定」のように中身の無い物は、理由とみなさない。"""
+    word = re.sub(r"[\W_]+", "", unicodedata.normalize("NFKC", v)).lower() if isinstance(v, str) else ""
+    return "" if not word or word in BLANK or word.startswith(("todo", "tbd", "fixme")) else v.strip()
 
 
 def _list(v) -> list:
@@ -82,6 +92,7 @@ class Output(NamedTuple):
     title: str
     rows: list
     typed: set        # 入力の項目の行き先（探す条件は除く）
+    call: str = ""    # API の操作（PUT /orders/{order_no}）
 
 
 # ---------------------------------------------------------------- 指す先
@@ -152,11 +163,11 @@ class Book:
         self.errors: list[tuple[str, str]] = []      # (ファイル, 誤り)
         self.all_live: Decision | None = None         # 利用者の側に書いた、操作した人の決め
         self.decisions: list[Decision] = []
+        self.numbers = {i: {_s(a.get("name")) for a in DS.attrs(e) if a.get("pk")} for i, e in self.ents.items()}
         self._read()
         self.places = [p for i, e in self.ents.items() if self.kind(i) == SLIP for a in DS.attrs(e) if (p := self._place(i, a))]
         self.direct = {(p.eid, p.mid) for p in self.places}
         self.parents = {i: [t for a in DS.attrs(e) if (t := target(a, self.ents, self.keys, i)) and self.kind(t) == SLIP] for i, e in self.ents.items()}
-        self.numbers = {i: {_s(a.get("name")) for a in DS.attrs(e) if a.get("pk")} for i, e in self.ents.items()}
         self.heads = {i: p["id"] for i, e in self.ents.items() if self.kind(i) == SLIP and (p := DS._detail_parent(e, self.ents))}   # 明細 → ヘッダ
         self.kept = {(d.mid, v) for d in self.decisions for v in d.keep}
 
@@ -227,10 +238,13 @@ class Book:
             return no(f"の into（残す先の項目）が {len(into)} 個で、keep（{len(keep)} 個）と合わない。同じ順に 1 つずつ書く")
         if lost := [v for v in into if v not in self.items(i)]:
             return no(f"の残す先の項目 {'・'.join(lost)} が、{self.name(i)} に無い。項目を足すか、into を直す")
-        if keep and not _s(raw.get("when")):
+        if keep and not reason_of(raw.get("when")):
             return no("に、残す時点（when）が無い")
-        if not _s(raw.get("reason")):
-            return no("に、理由（reason）が無い")
+        if not reason_of(raw.get("reason")):
+            return no("に、理由（reason）が無い（「未定」や TODO は理由とみなさない）")
+        used = [*into, *(v for d in self.decisions if d.eid == i for v in d.keep.values())]
+        if lost := sorted({v for v in into if used.count(v) > 1}):
+            return no(f"の残す先（into）が、ほかの残す値と同じ項目 {'・'.join(lost)} を指している。1 つの項目には 1 つの値しか残らないので、項目を分ける")
         return "", Decision(i, item, mid, dict(zip(keep, into)), live, _s(raw.get("when")), _s(raw.get("reason")))
 
     def of(self, p: Place) -> list[Decision]:
@@ -268,13 +282,8 @@ def _walk(o):
             yield from _walk(v)
 
 
-def _why(v) -> str:
-    """理由の文。true などの、文でない物は理由とみなさない。"""
-    return v.strip() if isinstance(v, str) else ""
-
-
 def _row(x: dict) -> Row:
-    return Row(_s(x.get("name")), _s(x.get("maps_to") or x.get("to")), _s(x.get("format")), _why(x.get(REASON)))
+    return Row(_s(x.get("name")), _s(x.get("maps_to") or x.get("to")), _s(x.get("format")), reason_of(x.get(REASON)))
 
 
 def schema_rows(o, doc: dict, seen: tuple = ()) -> list[Row]:
@@ -290,7 +299,7 @@ def schema_rows(o, doc: dict, seen: tuple = ()) -> list[Row]:
             to = to.get(k.replace("~1", "/").replace("~0", "~")) if isinstance(to, dict) else None
         out += schema_rows(to, doc, (*seen, ref))
     if isinstance(o.get("x-maps-to"), str):
-        out.append(Row(_s(o.get("title")) or _s(o["x-maps-to"]).partition(".")[2], _s(o["x-maps-to"]), _s(o.get("format")), _why(o.get(API_REASON))))
+        out.append(Row(_s(o.get("title")) or _s(o["x-maps-to"]).partition(".")[2], _s(o["x-maps-to"]), _s(o.get("format")), reason_of(o.get(API_REASON))))
     return out + [r for v in o.values() for r in schema_rows(v, doc, seen)]
 
 
@@ -321,7 +330,7 @@ def outputs(repo) -> list[Output]:
                 out.append(Output(repo.dp(file), f"{_s(x.get('id'))}（{_s(x.get('name'))}）", [_row(f) for f in _walk(x.get("fields"))], set()))
     for i, op in repo.api_ops():
         typed = {r.to for r in schema_rows(op.get("requestBody"), repo.openapi)}
-        out.append(Output(repo.ids.get(i, "openapi.yaml"), f"{i}（{_s(op.get('summary'))}）", answers(op, repo.openapi), typed))
+        out.append(Output(repo.ids.get(i, "openapi.yaml"), f"{i}（{_s(op.get('summary'))}）", answers(op, repo.openapi), typed, _s(op.get("_path"))))
     return out
 
 
@@ -329,11 +338,17 @@ def entering(book: Book, o: Output) -> set[str]:
     """その画面か API が、新しく登録している伝票の番号。
 
     主キーのほかの項目を入れる伝票。主キーも入れるなら、済んだ伝票を呼び出しているので数えない。
-    ヘッダと明細の片方だけを入れ、どちらの主キーも出てこない所は、両方を登録しているとみる。"""
+    ヘッダと明細の片方だけを入れ、どちらの主キーも出てこない所は、両方を登録しているとみる。
+    直す API（PUT・PATCH）と、道に伝票の主キーがある API は、済んだ伝票を出すので数えない。"""
+    if o.call.startswith(("PUT ", "PATCH ")):
+        return set()
+    flat = lambda x: x.replace("_", "").lower()   # noqa: E731
+    asked = {flat(x) for x in re.findall(r"{(\w+)}", o.call)}
+    opened = {i for i, e in book.ents.items() if asked and any(a.get("pk") and flat(DS.col_of(a)) in asked for a in DS.attrs(e))}
     key = lambda to: (i := book.ids.get(_slip(to), "")) and book.kind(i) == SLIP and to.partition(".")[2] in book.numbers[i] and i   # noqa: E731
     slips = {i for to in o.typed if book.kind(i := book.ids.get(_slip(to), "")) == SLIP}
-    out = slips - {key(to) for to in o.typed}
-    shown = {key(to) for to in o.typed | {r.to for r in o.rows}}
+    out = slips - {key(to) for to in o.typed} - opened
+    shown = {key(to) for to in o.typed | {r.to for r in o.rows}} | opened
     for child, head in book.heads.items():
         if {child, head} & out and not {child, head} & shown:
             out |= {child, head}
@@ -371,6 +386,23 @@ def findings(book: Book) -> list[tuple[str, str, str]]:
                         out.append(("D34.文", o.where, f"{head}書式の文に「{v}」があるが、残した値か今の値かが分からない。"
                                                        f"{book.name(hit[0])}.{hit[1]} を出す項目を分けて書く"))
     return out
+
+
+NOTICES = (("D34.外した", "理由を書いて外した項目"), ("D34.文", "書式の文にだけ名前がある項目"), ("D34.登録中", "伝票を登録する所の項目"))
+
+
+def notice(items: list[dict]) -> str:
+    """spec_check の結果の一番上に出す、残すと決めた値を今のマスタから出していて（か、見分けられず）、止めていない項目。無ければ空。"""
+    out = []
+    for rule, label in NOTICES:
+        by: dict[str, list[str]] = {}
+        found = [(m.group(1), m.group(2), i["msg"]) for i in items if i.get("rule") == rule and (m := re.match(r"(.+?)の「(.+?)」は、", i["msg"]))]
+        for title, item, msg in found:
+            by.setdefault(title, []).append(f"「{item}」" + (f"（理由: {msg.partition('理由: ')[2]}）" if rule == "D34.外した" else ""))
+        if found:
+            out += [f"- {label}: {len(found)}", *(f"  - {title}{'・'.join(names)}" for title, names in by.items())]
+    return "\n".join(["### 人が見る: 残すと決めた値のうち、検査が止めていない項目（D34）", "",
+                      "済んだ取引の表示が、マスタの変更で変わってよいかを、仕様を承認する人が確かめる。", "", *out, ""]) if out else ""
 
 
 def check(repo, rep) -> None:

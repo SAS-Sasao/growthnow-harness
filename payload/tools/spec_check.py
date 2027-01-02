@@ -3006,13 +3006,15 @@ def main() -> int:
     if a.json:
         print(json.dumps({"errors": rep.errors, "warnings": rep.warnings, "infos": rep.infos}, ensure_ascii=False))
     else:
+        if text := master_values.notice(rep.items):      # 表は何百行にもなるので、人が見る物を先に出す
+            print(text)
         if rep.items:
             order = {"error": 0, "warn": 1, "info": 2}
             label = {"error": "エラー", "warn": "警告", "info": "情報"}
             print("| 重さ | 検査 | 優先度 | 場所 | 中身 |\n|---|---|---|---|---|")
             for i in sorted(rep.items, key=lambda x: (order[x["level"]], x["code"])):
                 msg = i["msg"].replace("|", "\\|")   # 表の中の縦棒は逃がす（直し方の文は中身を変えない）
-                print(f"| {label[i['level']]} | {i['code']} | {i.get('priority') or '—'} | {i['where']} | {msg} |")
+                print(f"| {label[i['level']]} | {i.get('rule') or i['code']} | {i.get('priority') or '—'} | {i['where']} | {msg} |")
             print()
         print(f"spec-check: エラー {len(rep.errors)} 件 / 警告 {len(rep.warnings)} 件 / 情報 {len(rep.infos)} 件")
     if a.record_gate and not rep.errors:

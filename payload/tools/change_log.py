@@ -28,10 +28,13 @@ guard は CI が打つ: 承認の欄が変わる依頼を、承認の workflow �
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
+import os
 import pathlib
 import re
 import sys
+import time
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import deliverable_paths as DP  # noqa: E402
@@ -277,16 +280,53 @@ def _dump(d: dict) -> str:
     return yaml.safe_dump(d, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=False)
 
 
-def _append(root: pathlib.Path, items: list[dict], rows: list[dict]) -> None:
-    """台帳の終わりに行を足す。items は今の行（無ければ台帳を作る）。"""
+@contextlib.contextmanager
+def locked(root: pathlib.Path, wait: float = 20):
+    """台帳を読んでから書き終わるまで、ほかの書き込みを待たせる。同時に起こした依頼を、後の書き込みが消さない。"""
+    lock = root / FILE
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock, end = lock.with_name(f".{lock.name}.lock"), time.monotonic() + wait
+    while True:
+        try:
+            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
+            break
+        except FileExistsError:
+            if time.monotonic() > end:
+                raise ValueError(f"台帳をほかの処理が書いている。終わっているのに続くなら、{lock.relative_to(root).as_posix()} を消してやり直す") from None
+            time.sleep(0.05)
+    try:
+        yield
+    finally:
+        lock.unlink(missing_ok=True)
+
+
+def save(path: pathlib.Path, text: str) -> None:
+    """別の名前に書いてから入れ替える（書きかけの台帳を残さない）。"""
+    tmp = path.with_name(f".{path.name}.writing")
+    tmp.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    os.replace(tmp, path)
+
+
+def _append(root: pathlib.Path, rows: list[dict]) -> None:
+    """台帳の終わりに行を足す（台帳が無ければ作る）。locked の中で呼ぶ。読めない形の台帳は、書き換えずに断る。"""
     path = root / FILE
-    if items:
-        text = append_rows(path.read_text(encoding="utf-8"), "items", rows)
-    else:
-        text = HEAD + _dump({"meta": META, "items": rows})
-    yaml.safe_load(text)   # 壊していないか
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
+    text = path.read_text(encoding="utf-8") if path.exists() else ""
+    doc = yaml.safe_load(text)
+    have = doc.get("items") if isinstance(doc, dict) else None
+    if doc is None:
+        new = text.rstrip("\n") + "\n" + _dump({"meta": META, "items": rows}) if text.strip() else HEAD + _dump({"meta": META, "items": rows})
+    elif not isinstance(doc, dict) or "items" not in doc or have is not None and not (isinstance(have, list) and all(isinstance(x, dict) for x in have)):
+        raise ValueError(f"台帳の形が違うので、書き換えない（{FILE}。items に、1 件ずつ項目の組を並べる）")
+    elif have:
+        new = append_rows(text, "items", rows)
+    else:            # 件がまだ無い。items の値だけを替え、注記とほかの欄は残す
+        new, n = re.subn(r"(?m)^items:[ \t]*(?:\[\s*\]|null|~)?(?P<rest>[ \t]*(?:#.*)?)$", lambda m: ("items:" + m["rest"]).rstrip() + "\n" + _dump({"items": rows}).partition("\n")[2].rstrip("\n"), text, count=1)
+        if not n:
+            raise ValueError(f"台帳の形が違うので、書き換えない（{FILE}。件の無い items は「items: []」と書く）")
+    got = yaml.safe_load(new)   # 前の件とほかの欄が、そのまま残っているか
+    if got["items"][:len(have or [])] != (have or []) or len(got["items"]) != len(have or []) + len(rows) or any(got.get(k) != v for k, v in (doc or {}).items() if k != "items"):
+        raise ValueError(f"台帳の前の件かほかの欄が変わるので、書かなかった（{FILE}）")
+    save(path, new)
 
 
 def add(root: pathlib.Path, title, by, content, reason, kind, on=None) -> dict:
@@ -300,25 +340,37 @@ def add(root: pathlib.Path, title, by, content, reason, kind, on=None) -> dict:
     day_ = _date(on) if _s(on) else dt.date.today()
     if day_ is None:
         raise ValueError(f"起票日（--on）「{_s(on)}」が日付（2027-01-08 の形）でない")
-    items = load(root)
-    row = _row(next_id(items), {"raised_on": day_.isoformat(), "requested_by": _s(by), "title": _s(title), "content": _s(content), "documents": [], "source": "依頼"})
-    row |= {"reason": _s(reason), "kind": _s(kind), "baseline": version_text(CF.last_tag(root))}
-    _append(root, items, [row])
+    with locked(root):
+        row = _row(next_id([*load(root), *_files(root)]), {"raised_on": day_.isoformat(), "requested_by": _s(by), "title": _s(title), "content": _s(content), "documents": [], "source": "依頼"})
+        row |= {"reason": _s(reason), "kind": _s(kind), "baseline": version_text(CF.last_tag(root))}
+        _append(root, [row])
     return row
+
+
+def _files(root: pathlib.Path) -> list[dict]:
+    """変更の中身のファイルの番号。台帳に行が無くても、その番号を別の依頼に使うと、他人の中身が付く。"""
+    return [{"id": p.stem} for p in (root / FILE).with_suffix("").glob("*.yaml")]
 
 
 def draft(root: pathlib.Path, apply: bool, today: dt.date | None = None) -> list[dict]:
     """起票の案（番号を振った行）。apply なら台帳に足し、問合せの原本に番号を書く。"""
-    items = load(root)
+    if apply:
+        with locked(root):
+            return _draft(root, True, today)
+    return _draft(root, False, today)
+
+
+def _draft(root: pathlib.Path, apply: bool, today: dt.date | None) -> list[dict]:
+    items, files = load(root), _files(root)
     rows, links = [], []
     for c in candidates(root, today):
-        cid = c["cr"] if c["cr"] and not any(_s(r.get("id")) == c["cr"] for r in items + rows) else next_id(items + rows)
+        cid = c["cr"] if c["cr"] and not any(_s(r.get("id")) == c["cr"] for r in items + rows) else next_id(items + files + rows)
         rows.append(_row(cid, c))
         if c["inquiry"]:
             links.append((c["inquiry"], cid))
     if not apply or not rows:
         return rows
-    _append(root, items, rows)
+    _append(root, rows)
     if links:
         q = root / INQUIRIES
         t = q.read_text(encoding="utf-8")
@@ -543,6 +595,7 @@ def main() -> int:
             print(f"change_log: {e}", file=sys.stderr)
             return 2
         print(f"add: {r['id']}「{r['title']}」を台帳に起こした（基準にした版: {r['baseline'] or 'まだ無い。人が書く'}）。優先度と影響は人が書く。"
+              + ("" if r["reason"] else "理由が無いので、台帳の reason に書く（承認の前に要る）。") +
               f"決まり・原則・データの残し方が変わる件は、続けて `draft --cr {r['id']} --at 番号:欄` で中身の雛形を作る")
         return 0
     if a.cmd in ("show", "approve", "reviewed") or a.cr:

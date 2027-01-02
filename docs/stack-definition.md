@@ -313,7 +313,7 @@ def _(box, state):
 | `uv run python tools/stacks/outside.py url 部品` | 部品の URL の頭を出す |
 
 - DB を使う案件では、先に `uv run python tools/stacks/environment.py prepare` で道具と DB をそろえる
-- 承認の前の入口を `up` で起こせるのは、人が端末か会話から打った時だけである。起きた部品は、`up` が終わった後も動き続ける
+- 承認の前の入口を `up` で起こせるのは、人が端末か会話から打ち、この案件で無人の作業が動いていない時だけである。起きた部品は、`up` が終わった後も動き続ける
 - `up` は `db_reset` を打つので、`env.services` の DB の中身は消える
 - `db_reset` と `seed` は、道具が起こした DB（`env.services`）のある案件でだけ書ける。無い案件で打つと、手元の設定が指す開発用や外の DB に届くためである
 - 部品の記録は `out/nightly/app/` に残る。`up` の記録は `up.log`。このフォルダを消すか、作業場所を動かすと、見張りが気づいて部品を止める

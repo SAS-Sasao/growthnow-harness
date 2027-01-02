@@ -389,8 +389,9 @@ def test_替えた決まりを_commit_してから控えと印を消しても_ma
     ask(case, A, mode or LEAD)
     assert talk.bash("git status")["stop"] is None                          # 1 度聞けば続けられる
     assert front(case, mode=mode, bash="gh pr merge 5") and front(case, mode=mode, bash="git status") is None
-    human(case, "accept", A)
-    assert not left(case)
+    if not sign:                                                           # 印が残る間は、人が先に /lead 戻り と打つ
+        human(case, "accept", A)
+        assert not left(case)
 
 
 def test_人がいる会話では_控えが無い時に_名前を知らせるだけにする(case):
@@ -427,7 +428,7 @@ def test_新しい写しと_CI_の取り出し方では_止めず知らせない
     assert Talk(at, mode=mode).bash("git status") == {**NONE, "when": "post"} and not left(at)
 
 
-@pytest.mark.parametrize("how", ["git update-ref -d refs/remotes/origin/HEAD; git branch -r -d -q origin/main", "git remote rm origin", "git fetch -q --depth 1 origin main; git replace --graft HEAD"],
+@pytest.mark.parametrize("how", ["git update-ref -d refs/remotes/origin/HEAD; git branch -r -d -q origin/main", "git remote rm origin", "git checkout -q --orphan alone; git commit -q -m alone"],
                          ids=["no-main", "no-remote", "no-fork"])
 @pytest.mark.parametrize("mode", [LEAD, ""])
 def test_main_と分かれた所が取れない時は_止めずに_確かめられないことを知らせる(mode, how, case):
@@ -438,7 +439,7 @@ def test_main_と分かれた所が取れない時は_止めずに_確かめら�
 
 
 def test_既定の枝が別の名前でも_その枝と比べる(case):
-    sh(case, f"git push -q origin main:develop; git fetch -q; git update-ref -d refs/remotes/origin/main; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop; "
+    sh(case, f"git --git-dir ../origin.git branch develop main; git fetch -q; git update-ref -d refs/remotes/origin/main; git symbolic-ref refs/remotes/origin/HEAD refs/remotes/origin/develop; "
              f"git switch -q -c w; {CUT}; git add -A; git commit -q -m x; {GONE}")
     assert A in asks(Talk(case, mode=LEAD).bash("git status")["stop"])
 

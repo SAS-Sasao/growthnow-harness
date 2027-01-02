@@ -486,7 +486,7 @@ def test_裏で書き換えた物を_書いてよい担当の次の命令が認�
 
 
 @pytest.mark.parametrize("rel, used, kept", [("tools/lead_brief.py", "lead_brief", False), ("tools/gh_rest.py", "", False), ("tools/test_lock.py", "", False),
-                                             ("tools/partner_mock.py", "gh_rest", True)])
+                                             ("tools/wbs_sync.py", "gh_rest", True)])
 def test_変わった道具そのものは_認める前に走らせない(rel, used, kept, case):
     """受け箱に書く道具・PR を出す道具も同じ。部品（import する物）が変わった時も。受け箱そのものは Edit で書ける。"""
     lead = Talk(case, mode="GROWTHNOW_LEAD")
@@ -826,7 +826,7 @@ def test_案件が変えた古い部品が残っても_動き_登録が無けれ
     sh(case, "git add -A; git commit -q -m old || true")
     for rel in (DEF, DEF.replace(".yaml", ".json")):                      # 定義の道具も新しい部品なので、定義の無い案件で見る
         (case / rel).unlink()
-    sh(case, "git add -A; git commit -q -m nodef")
+    sh(case, "git add -A; git commit -q -m nodef; git push -q origin HEAD:main; git update-ref -d refs/remotes/origin/main; git fetch -q")       # main に入っている案件
     talk = Talk(case, "implementer")
     assert talk.bash("ls") == {**NONE, "when": "post"}
     assert talk.bash(f"echo x > {T}")["stop"]
@@ -839,7 +839,7 @@ def revise(t):
     """仕様の改訂: 凍結の版が進み、解いて、直して、確定し直す。"""
     n = len(sh(t.root, "git tag --list 'spec/v*'").split()) + 1
     put(t.root, "specs/unit/a.md", f"v{n}\n")
-    sh(t.root, f"git add specs && git commit -q -m spec{n} && git tag spec/v{n}")       # 凍結は人の workflow
+    sh(t.root, f"git add specs tests {LOCK} && git commit -q -m spec{n} && git tag spec/v{n}")       # 凍結は人の workflow。確定の道具は、commit した一覧の履歴で版を決める
     yield f"{sys.executable} tools/test_lock.py unlock --feature f1"
     yield f"printf 'def test_UT001():\\n    assert {n} == {n}\\n' > {T}"
     yield f"{sys.executable} tools/test_lock.py lock --feature f1"

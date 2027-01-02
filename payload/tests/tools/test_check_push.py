@@ -18,9 +18,7 @@ HOOK = ROOT / ".claude/hooks/check_push.py"
 
 def project(root: pathlib.Path) -> pathlib.Path:
     """試しの履歴に、案件の道具を置く（追跡しない）。origin/main は枝を切った所。"""
-    (root / "tools").mkdir(exist_ok=True)
-    for name in ("loop_check.py", "test_lock.py", "id_shapes.py", "source_yaml.py"):
-        shutil.copy2(ROOT / "tools" / name, root / "tools" / name)
+    shutil.copytree(ROOT / "tools", root / "tools", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))   # 案件は道具を全部持つ
     git(root, "update-ref", "refs/remotes/origin/main", "main")
     return root
 

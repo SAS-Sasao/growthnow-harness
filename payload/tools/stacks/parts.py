@@ -27,7 +27,6 @@ import test_lock  # noqa: E402
 from stacks import definition as D  # noqa: E402
 from stacks import guards, results  # noqa: E402
 
-WAIT = 1200                                   # 秒。道具の導入・DB の起動・初めの戻しの合わせた上限
 NONE = "-"                                    # 部品の無い案件の組の名前
 
 
@@ -85,7 +84,7 @@ def build(root, g, c) -> bool:
 def prepare(root, g, c) -> bool:
     """道具・DB（env.services のある部品）をそろえ、組み立てる。そろえる道具が無い版の汎用版では、入口 setup だけを打つ。"""
     if results.environment():
-        code, tail = results.environment_run(root, c, "prepare", WAIT)
+        code, tail = results.environment_run(root, c, "prepare", results.WAIT)
         say(f"部品 {c.id} の道具と DB: " + ("そろった" if code == 0 else f"そろわない（終了コード {'無し' if code is None else code}）"))
         print(tail, flush=True)
         return code == 0 and build(root, g, c)

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import dataclasses
 import datetime
+import json
 import os
 import pathlib
 import re
@@ -32,6 +33,7 @@ GOOD = {"passed", "pass", "success", "successful", "succeeded", "ok", "run", "co
 QUIET = {"properties", "property", "system-out", "system-err", "attachments", "output"}       # 合否を表さない中身
 OLD = 2                                       # 秒。ファイルの時刻と時計の粗さの分
 ZONE = 15 * 3600                              # 秒。時差の書かれていない時刻は、どの時差でも前の物と言えるときだけ前の物とする
+WAIT = 1200                                   # 秒。道具の導入・DB の起動・初めの戻しの合わせた上限
 TAIL = 1500                                   # 字。入口の出力の終わり
 SCRATCH = ".claude/state/tmp"                 # 結果の置き場を作る所（Git は無視する）
 
@@ -197,34 +199,48 @@ def environment_of(c):
     return environment() if (c.data.get("env") or {}).get("services") else None
 
 
-def environment_run(root: pathlib.Path, c, command: str, limit: float) -> tuple[int | None, str]:
-    """そろえる物の命令を打つ。別の過程にするのは、出力が終わりの守りの返事に混ざらないようにするためである。"""
-    return start([sys.executable, str(environment().__file__), command, "--root", str(root), "--component", c.id], root, f"部品 {c.id} の道具と DB の {command}", limit)
+def environment_run(root: pathlib.Path, c, command: str, limit: float, env: dict | None = None) -> tuple[int | None, str]:
+    """そろえる物の命令（prepare・down）を打つ。別の過程にするのは、出力が終わりの守りの返事に混ざらないようにするためである。"""
+    return start([sys.executable, str(environment().__file__), command, "--root", str(root), "--component", c.id], root, f"部品 {c.id} の道具と DB の {command}", limit, env)
+
+
+# 戻した物だけが、今のつなぐ先を知っている。戻した同じ過程から、値をファイルで受け取る
+RESET = """import importlib.util, json, sys
+path, root, part, out = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("gn_environment", path)
+tool = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(tool)
+try:
+    env = tool.Environment(root, [part])
+    env.reset()
+except (tool.Failed, tool.CannotRun) as e:
+    sys.exit(str(e))
+with open(out, "w", encoding="utf-8") as f:
+    json.dump(env.values, f)
+"""
 
 
 def database(root: pathlib.Path, c, limit: float) -> tuple[dict, str]:
     """(接続の値, 戻せない理由)。自分が起こした DB だけを戻す（手元の設定の、開発用の DB を消さない）。"""
-    if not (tool := environment_of(c)):
-        return {}, ""
-    code, tail = environment_run(root, c, "reset", limit)
-    if code != 0:
-        return {}, f"試験の前に DB を戻せない（db_reset。終了コード {'無し' if code is None else code}）: {tail}"
-    services = c.data["env"]["services"]
-    return {**tool.Environment(root, [c.id]).values, "COMPOSE_PROJECT_NAME": tool._group(root, services), "COMPOSE_FILE": str(root / services)}, ""
+    with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as tmp:
+        out = pathlib.Path(tmp) / "values.json"
+        code, tail = start([sys.executable, "-c", RESET, str(environment().__file__), str(root), c.id, str(out)], root, f"部品 {c.id} の DB の戻し", limit)
+        if code != 0:
+            return {}, f"試験の前に DB を戻せない（db_reset。終了コード {'無し' if code is None else code}）: {tail}"
+        return json.loads(out.read_text(encoding="utf-8")), ""
 
 
-def run(root: pathlib.Path, c, ids=(), limit: float | None = None, env: dict | None = None) -> Run:
-    """部品 c の試験の入口を 1 回走らせ、結果を読む。ids は UT-001 の形の番号（無ければ全部）。
-
-    env は、確かめ済みの DB の接続の値（取り出した前の時点の案件を、今の DB で走らせるとき）。"""
+def run(root: pathlib.Path, c, ids=(), limit: float | None = None) -> Run:
+    """部品 c の試験の入口を 1 回走らせ、結果を読む。ids は UT-001 の形の番号（無ければ全部）。"""
     entry, limit = c.data["entry"], limit or limit_of(c)
     until = time.monotonic() + limit
-    if env is None and environment_of(c):
+    env = None
+    if environment_of(c):
         env, why = database(root, c, limit)
         if why:
             return Run(None, [], [why], why)
     elif reset := entry.get("db_reset"):
-        code, tail = launch(root, reset, limit=limit, env=env)
+        code, tail = launch(root, reset, limit=limit)
         if code != 0:
             return Run(None, [], [f"試験の前に DB を戻せない（入口 db_reset、終了コード {'無し' if code is None else code}）: {tail}"], tail)
     (root / SCRATCH).mkdir(parents=True, exist_ok=True)

@@ -331,6 +331,14 @@ def test_撮った記録が無い場所で作り直しても_写しは残り_大
     assert _pictures(out) == 2 and _stale(rs, root, out) == []
 
 
+def test_作った文書のどこにも_写しの番号を残さない(tmp_path):
+    root = project(tmp_path)
+    _two(root)
+    _, out, _ = _build(root)
+    with zipfile.ZipFile(out) as z:
+        assert not [n for n in z.namelist() if n.endswith((".xml", ".rels")) and re.search(rb"UM-01_P|_before", z.read(n))]
+
+
 def test_置き場の写しが無くなっていたら_前に作った文書を残して知らせる(tmp_path):
     root = project(tmp_path)
     base = _two(root)

@@ -1,0 +1,67 @@
+# 客先の設計書の 3 か所の仕様。試験は tests/tools/test_design_components.py が、この表から 1 行 1 件で作る。
+#   column  … モジュール設計書（DOC-D02）1 章の「構成要素」の列。containers は方式設計書の構成要素、modules は各モジュールの container の欄。
+#             expect はモジュールの順のセル。null は列そのものが無い
+#   agreement … IF 詳細設計書（DOC-D25）の概要。fields は interfaces.yaml の 1 行に足す欄。expect は足される行（項目と内容の順）。空は何も足されない
+#   no_http … API 一覧（DOC-D16）の「該当なし」（none。1 章と 2 章の表）と、1 章の表の下の 1 文（note）。agreement は、取り決めのファイルがあるつなぎの有無。http_api は architecture.yaml の欄、ops は OpenAPI の操作の有無、interfaces は外部 IF の有無。none の案件の表は、全部の列をまたぐ 1 行に「該当なし」（見本の空の行）
+#   check   … spec_check の指摘。level は作業中の重さ（error・warn・info）。code が無ければ指摘しない。
+#             プログラムを置く構成要素は、方式の図（diagram）の要素のうち kind が screen・app・api・batch・queue の物（名前からは推し量らない）
+target: tools/design_books.py
+column:
+  - {id: DC-UT-01, what: 方式の構成要素が 1 つの案件は列を出さない, containers: [業務の API], modules: [業務の API, 業務の API], expect: null}
+  - {id: DC-UT-02, what: モジュールの入る先が 2 つの案件は列を出す, containers: [業務の API, 夜間の処理, 業務の DB], modules: [業務の API, 夜間の処理], expect: [業務の API, 夜間の処理]}
+  - {id: DC-UT-03, what: 欄を書いていない今ある案件は列を出さない, containers: [業務の API, 業務の DB], modules: [null, null], expect: null}
+  - {id: DC-UT-04, what: 構成要素が 2 つでも入る先が 1 つなら列を出さない, containers: [業務の API, 業務の DB], modules: [業務の API, null], expect: null}
+  - {id: DC-UT-05, what: 書いていないモジュールは横線, containers: [業務の API, 夜間の処理], modules: [業務の API, 夜間の処理, null], expect: [業務の API, 夜間の処理, —]}
+  - {id: DC-UT-06, what: 2 つに入るモジュールは 1 つのセルに並べる, containers: [業務の API, 夜間の処理], modules: [[業務の API, 夜間の処理], 業務の API], expect: ["業務の API\n夜間の処理", 業務の API]}
+  - {id: DC-UT-07, what: 構成要素に短い名前があれば短い名前を出し英字の名前は出さない, containers: [{name: api, label: 業務の API}, {name: job, label: 夜間の処理}], modules: [api, 夜間の処理], expect: [業務の API, 夜間の処理]}
+  - {id: DC-UT-08, what: 方式の構成要素に無い名前は列の数に数えない（打ち間違いで列を出さない）, containers: [業務の API], modules: [業務の API, 業務のAPI], expect: null}
+agreement:
+  - id: DC-UT-11
+    what: 取り決めのファイルがあるつなぎは 2 行が出る
+    fields: {method: gRPC, format: Protocol Buffers, agreement: {file: specs/contracts/stock.proto, version: 第 3 版, owner: 倉庫システムの担当}}
+    expect: [[取り決めのファイル, stock.proto 第 3 版（倉庫システムの担当が管理）], [設計書との照合, 取り決めのファイルが変わるたびに、項目の対応の表と見比べる]]
+  - {id: DC-UT-12, what: 取り決めのファイルが無いつなぎは 2 行とも出さない, fields: {method: CSV のファイル}, expect: []}
+  - {id: DC-UT-13, what: 方式の名前からは推し量らない, fields: {method: gRPC, format: stock.proto 第 3 版}, expect: []}
+  - id: DC-UT-14
+    what: 版と管理する人が無ければファイルの名前だけ
+    fields: {method: SOAP, agreement: {file: specs/contracts/order.wsdl}}
+    expect: [[取り決めのファイル, order.wsdl], [設計書との照合, 取り決めのファイルが変わるたびに、項目の対応の表と見比べる]]
+  - id: DC-UT-15
+    what: 管理する人が関係者の番号なら役割の名前で出し、照合の仕方は案件が書き換えられる
+    fields: {method: メッセージ, agreement: {file: specs/contracts/event.json, owner: SH-01, check: 版が上がるときに、両社の担当が読み合わせる}}
+    expect: [[取り決めのファイル, event.json（営業事務が管理）], [設計書との照合, 版が上がるときに、両社の担当が読み合わせる]]
+  - id: DC-UT-16
+    what: 居ない関係者の番号は、番号のまま出さない
+    fields: {method: メッセージ, agreement: {file: specs/contracts/event.json, owner: SH-99}}
+    expect: [[取り決めのファイル, event.json], [設計書との照合, 取り決めのファイルが変わるたびに、項目の対応の表と見比べる]]
+no_http:
+  - {id: DC-UT-21, what: HTTP の API が無く取り決めのファイルがあるつなぎがある案件は該当なしと 1 文, http_api: false, ops: false, interfaces: true, agreement: true, none: true, note: true}
+  - {id: DC-UT-22, what: HTTP の API がある案件は出さない, http_api: null, ops: true, interfaces: true, agreement: true, none: false, note: false}
+  - {id: DC-UT-23, what: 欄が無ければ表が空でも出さない（書き忘れと区別する）, http_api: null, ops: false, interfaces: true, agreement: true, none: false, note: false}
+  - {id: DC-UT-24, what: 操作があるのに無いと書いた案件は出さない, http_api: false, ops: true, interfaces: true, agreement: true, none: false, note: false}
+  - {id: DC-UT-25, what: 外部 IF が無ければ該当なしだけ, http_api: false, ops: false, interfaces: false, agreement: false, none: true, note: false}
+  - {id: DC-UT-26, what: 取り決めのファイルがあるつなぎが無ければ該当なしだけ（CSV の受け渡しだけの案件に事実と違う文を出さない）, http_api: false, ops: false, interfaces: true, agreement: false, none: true, note: false}
+note: このシステムの API は HTTP のほかの方式でやり取りする。一覧は「外部 IF 一覧」、項目は「IF 詳細設計書」に示す。
+check:
+  - {id: DC-UT-31, what: 今ある原本の見本は指摘が出ない, code: null}
+  - {id: DC-UT-32, what: 取り決めのファイルの名前があるのにファイルが無い, case: missing_file, code: D5, level: warn, says: stock.proto}
+  - {id: DC-UT-33, what: 取り決めのファイルがあれば指摘しない, case: file, code: null}
+  - {id: DC-UT-34, what: agreement に file が無い, case: no_file_key, code: D5, level: warn, says: file}
+  - {id: DC-UT-35, what: 構成要素に無い名前, case: unknown_container, code: D26, level: warn, says: 夜の処理}
+  - {id: DC-UT-36, what: プログラムを置く構成要素が 2 つ以上あるのに 1 つも書いていなければ名前を出して知らせる, case: unfilled, code: D26, level: info, says: まとまり2}
+  - {id: DC-UT-37, what: 一部のモジュールだけに書いてあれば誤り, case: partial, code: D26, level: error, says: まとまり2}
+  - {id: DC-UT-38, what: プログラムを置く構成要素が 1 つ（ほかは DB・認証・外のサービス）なら知らせない, case: one_program, code: null}
+  - {id: DC-UT-39, what: 操作があるのに http_api が false, case: http_with_ops, code: D26, level: warn, says: API-001}
+  - {id: DC-UT-40, what: http_api が false なのに外部 IF が無い, case: http_without_if, code: D26, level: warn, says: 外部 IF}
+  - {id: DC-UT-41, what: http_api が true・false でない, case: http_word, code: D26, level: warn, says: http_api}
+  - {id: DC-UT-42, what: API の行が 1 つも無いのに http_api を書いていなければ知らせる, case: api_empty, code: D26, level: info, says: http_api}
+  - {id: DC-UT-43, what: HTTP の API が無いと書いてあれば知らせない, case: http_false, code: null}
+  - {id: DC-UT-44, what: http_api が true でも操作が 1 つも無ければ知らせる, case: api_empty_true, code: D26, level: info, says: http_api}
+  - {id: DC-UT-45, what: agreement の中の知らない欄は誤り, case: unknown_key, code: D5, level: error, says: versoin}
+  - {id: DC-UT-46, what: 居ない関係者の番号は誤り, case: unknown_owner, code: D5, level: error, says: SH-99}
+  - {id: DC-UT-47, what: 画面の要素もプログラムを置く構成要素に数える, case: kind_screen, code: D26, level: info, says: まとまり2}
+  - {id: DC-UT-48, what: アプリの要素も数える, case: kind_app, code: D26, level: info, says: まとまり2}
+  - {id: DC-UT-49, what: キューの要素も数える, case: kind_queue, code: D26, level: info, says: まとまり2}
+  - {id: DC-UT-50, what: 短い名前で書いた container は構成要素に当たる, case: by_label, code: null}
+  - {id: DC-UT-51, what: 削除のモジュールは書き忘れに数えない, case: removed_module, code: null}
+  - {id: DC-UT-52, what: 欄の名前 agreement の打ち間違いは知らせる（2 行が黙って抜けるため）, case: misspelled_key, code: D5, level: info, says: agreemnt}

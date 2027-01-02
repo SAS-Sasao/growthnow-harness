@@ -420,6 +420,15 @@ def test_TF_UT_134_読めない表と記録は_黙って消えず_指摘にな�
     assert got and all(c == "TF1" for c, _ in got) and any(says in m for _, m in got), got
 
 
+def test_TF_UT_149_壊れた案件の表は_凍結の時だけでなく_ふだんの検査でもエラーになる(tmp_path):
+    import spec_check
+    put(tmp_path, STACK, BAD)
+    levels = lambda: [i["level"] for i in spec_check.run(tmp_path, None, False).items if i["code"] == "TF1"]      # noqa: E731
+    assert levels() == ["warn"]
+    put(tmp_path, OWN, "rows: [ruby]\n")
+    assert levels() == ["error"]
+
+
 def nodes(at, way=()):
     yield way
     for k, v in at.items() if isinstance(at, dict) else enumerate(at) if isinstance(at, list) else ():

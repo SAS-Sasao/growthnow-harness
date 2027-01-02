@@ -31,7 +31,7 @@ table:
     fn: {name: Cloud Fn, names: [Cloud Fn, Fn], checks: [言語, 枠組み], docs: "https://example.com/fn"}
     box: {name: Cloud Box, names: [Cloud Box], checks: [言語, 枠組み], docs: "https://example.com/box"}
     pg: {name: PgHost, names: [PgHost], checks: [DB, 言語], docs: "https://example.com/pg"}
-    cloud: {name: Cloud, names: [Cloud], members: [fn, box]}
+    cloud: {name: Cloud, names: [Cloud], members: [fn, box], also: [edge]}
   rows:
     - {tech: spring, at: fn, state: 使える, versions: {"4": null}, min: {java: "17"}, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
     - {tech: node, at: pg, state: 使える, min: {node: "22.10"}, checked: 2027-01-01, evidence: [{url: "https://example.com/a", quote: q}]}
@@ -89,6 +89,7 @@ items:
   - {id: TF-UT-36, what: 同じ名前は版ごとに 1 回, read: Java 17 から Java 21 へ。Java は続ける, found: [java 17, java 21]}
   - {id: TF-UT-37, what: 大小・空白・点・ハイフンの揺れを吸う, read: "nextjs 16、spring-boot 4、mysql:8.4、cloud-fn", found: [next 16, spring 4, mysql 8.4, fn]}
   - {id: TF-UT-38, what: 普通の語と重なる名前は、大小が同じか、すぐ後ろに版があるときだけ読む, read: "go ahead、node の一覧、node 24、go 1.27", found: [node 24, go 1.27]}
+  - {id: TF-UT-38b, what: 普通の語だけの文からは、何も読まない, read: "go ahead、node の一覧", found: []}
   - {id: TF-UT-39, what: 版が 1 つに決まらない書き方からは、版を読まない, read: "Java 21 以上、Node.js 24 または 22、PostgreSQL 17〜18", found: [java, node, postgresql]}
   # ---- 技術スタックの行（fit の欄だけで決まる）
   - id: TF-UT-50
@@ -146,6 +147,10 @@ items:
     what: 個別の置き場所が書いてあれば、まとめの名前は照らさない
     rows: [{fit: {tech: [java@21]}}, {fit: {place: [cloud, fn]}}]
     expect: [java 21 @ fn = 使える]
+  - id: TF-UT-60b
+    what: まとめの外にある同じ会社の置き場所（also）が書いてあっても、まとめの名前は照らさない
+    rows: [{fit: {tech: [java@21]}}, {fit: {place: [cloud]}}, {fit: {place: [edge]}}]
+    expect: [java 21 @ edge = 条件つき]
   - id: TF-UT-61
     what: 表に無い番号と知らない欄は、1 つずつ誤りとして出す
     rows: [{fit: {tech: [jaba@1], at: [fnn], plase: [fn]}}]
@@ -254,6 +259,10 @@ items:
     rows: [{fit: {tech: [spring@4, java@11], at: [fn]}}, {fit: {tech: [java@21], at: [box]}}]
     expect: [spring 4 @ fn = 使えない, java 11 @ fn = 条件つき, java 21 @ box = 使える]
     stops: 1
+  - id: TF-UT-79d
+    what: 同じ置き場所に言語の版が 2 つあっても、同じ行に書いた版で照らす
+    rows: [{fit: {tech: [spring@4, java@21], at: [fn]}}, {fit: {tech: [java@11], at: [fn]}}]
+    expect: [spring 4 @ fn = 使える, java 21 @ fn = 使える, java 11 @ fn = 条件つき]
   - id: TF-UT-79c
     what: 文にまとめの名前があり、fit に中の置き場所があれば、食い違いと言わない
     rows: [{choice: Java 21 を Cloud で動かす, fit: {tech: [java@21], at: [fn]}}]

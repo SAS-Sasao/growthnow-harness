@@ -1,0 +1,25 @@
+{
+ "feature": "fee",
+ "spec": null,
+ "locked_at": "2027-01-02T23:06:14+09:00",
+ "unlocked": null,
+ "files": {
+  "apps/locker/test/fee.test.ts": "d95fa788c2c14662eb53cece126e5be7981d1470c2acef5c4b05fae564154068",
+  "tests/conftest.py": "f2067bd05b0dd96a9dea58957d53746a6af2fb1b5d62c70296a96f5d110429aa",
+  "tests/steps/fee/test_fee.py": "e37050673e037f61d892214442884ab8490b6da0203def922f9e50ea4c281889"
+ },
+ "uts": [
+  {
+   "id": "UT-001",
+   "component": "locker"
+  },
+  {
+   "id": "UT-002",
+   "component": "locker"
+  },
+  {
+   "id": "UT-003",
+   "component": "locker"
+  }
+ ]
+}

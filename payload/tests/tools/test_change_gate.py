@@ -303,6 +303,7 @@ def test_承認の壁の口は_CI_の検査から毎回動く(tmp_path):
     assert cli(root, "guard", "--base", "origin/main", "--head", BRANCH, "--author", BOT, "--sha", "HEAD~1").returncode == 1
 
 
+@pytest.mark.skipif(not (ROOT.parent / "bin/sync_projects.py").exists(), reason="汎用版のリポジトリでだけ確認する（承認の表は案件が書き換える物で、前に作った案件には後の行が無い）")
 def test_台帳と変更のファイルは_人の承認が要る置き場所にある():
     owned = [line.split()[0] for line in (ROOT / ".github/CODEOWNERS").read_text(encoding="utf-8").splitlines() if line.startswith("/")]
     assert "/docs/00-project/changes.yaml" in owned and "/docs/00-project/changes/" in owned

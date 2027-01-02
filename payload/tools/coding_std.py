@@ -97,6 +97,11 @@ class Rule:
         return (("止" if self.level == "必須" else "知") if self.checks else "") + ("見" if self.eye else "")
 
 
+def human_text(human: str, rest: list[str]) -> str:
+    """人が見る所の文。道具が一部を見る決まりは、見ない形を数え上げずに「ほかの全部」と書き、特に見る所を挙げる。rest は、道具の例の無い言語。"""
+    return "。".join(([f"道具が見る形のほかの全部。とくに、{human}"] if human else []) + ([f"{'・'.join(rest)} は道具が見ないので、決まりの全部"] if rest else []))
+
+
 class Source:
     """汎用版が持つ決まりの元（templates/standards/coding/）。"""
 
@@ -319,8 +324,10 @@ def load(root: pathlib.Path, src_root: pathlib.Path | None = None) -> Standard:
                     rule.checks[c["tool"]] = list(dict.fromkeys([*rule.checks.get(c["tool"], []), *c.get("codes", [])]))
                     rule.tests_only = c.get("where") == "tests"
                     watched.add(tech)
-        if r["tech"] == COMMON and rule.checks and (rest := [x for x in languages if x not in watched]):      # 道具の例の無い言語は、人が見る
-            rule.human = (rule.human + "。" if rule.human else "") + f"{'・'.join(rest)} は道具が見ないので、決まりの全部"
+        rest = [x for x in languages if x not in watched] if r["tech"] == COMMON and rule.checks else []      # 道具の例の無い言語は、人が見る
+        if rule.checks:
+            rule.human = human_text(rule.human, rest)
+        rule.title = rule.title.replace("{languages}", f"{' と '.join(x for x in languages if x in watched)} の" if watched and not rest else "")
         rules.append(rule)
     here = {r.id for r in rules}
     if not problems:
@@ -471,7 +478,7 @@ def inputs(root: pathlib.Path, s: Standard) -> str:
     汎用版が新しくなったときに、案件の側も変わったかを分ける。"""
     import coding_book
     rows = [[str(r.get(k) or "") for k in ("layer", "choice", "version")] for r in _stack_rows(root)]
-    own = s.definition.data if s.definition.own else None
+    own = {k: v for k, v in json.loads((root / D.COMPILED).read_text(encoding="utf-8")).items() if k != "from"} if s.definition.own else None      # 同梱の部品を入れる前の形で比べる
     return hashlib.sha256(json.dumps([_edits(root)[0], rows, own, coding_book.project_name(root)], ensure_ascii=False, sort_keys=True, default=str).encode()).hexdigest()[:16]
 
 
@@ -554,6 +561,8 @@ def _check(root: pathlib.Path, s: Standard, a) -> int:
             print(f"  ほか {len(r.stop) - 100} 件")
         if any(f.code == "format" for f in r.stop):
             print("  書式は uv run python tools/coding_std.py format で整う")
+        if any(f.rule == "CS-401" for f in r.stop):
+            print("  型は、引数に「x: int」、戻り値に「-> int」の形で書く。何も返さない関数は「-> None」")
     if r.held:
         print(f"確定した試験の違反（この変更で足したか変えたファイル。直すと確定がやり直しになるので止めない）: {len(r.held)} 件")
         for f in r.held[:20]:

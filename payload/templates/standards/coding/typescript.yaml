@@ -85,6 +85,7 @@ rules:
     basis: 画面一覧の「画面の型と共通部品」
     needs: [shared]
     check: {tool: Biome, codes: [style/noRestrictedGlobals]}
+    also: {tool: 文字の照合, codes: [窓の名前を付けた fetch]}
     human: fetch のほかの方法（外の部品など）で、API を直接呼んでいないか
     lang: tsx
     file: "{internal}/src/screens/orderData.ts"

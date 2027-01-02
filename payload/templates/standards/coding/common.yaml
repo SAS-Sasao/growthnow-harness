@@ -4,6 +4,8 @@
 #
 # - id は使い回さない。やめた決まりは消して retired に番号と名前を残す（番号の台帳: tests/tools/specs/coding_ids.yaml）
 # - {line_length} などは values の値に置き換わる。案件は values で変えられる
+# - {languages} は、道具がその案件の言語の全部を見るときだけ「Python と TypeScript の」のように入る
+# - human は、道具が見ない所のうち、特に見る所。本には、ほかの全部も見ると付けて出る（tools/coding_std.py の human_text）
 # - example: text の例は、どの技術でも同じ物を出す。プログラムの例と自動の検査は、技術のファイルの examples が持つ
 # - 例は説明のための作り物だけにする。実在の案件のプログラムを写さない
 techs: [python, fastapi, typescript, react, css, postgresql]      # 技術のファイルの名前。並びは、本に出す順
@@ -96,7 +98,7 @@ rules:
       記録   終了しました
   - id: CS-301
     name: 自動整形
-    title: プログラムの字下げ・改行・引用符・1 行の長さ（{line_length} 字）は自動整形に任せ、手でそろえない（テストのプログラムは除く）
+    title: "{languages}プログラムの字下げ・改行・引用符・1 行の長さ（{line_length} 字）は自動整形に任せ、手でそろえない（テストのプログラムは除く）"
     level: 必須
     quality: 保守性
     why: 書式の好みで直しが増えず、変更の差分に中身の違いだけが残る。文字コードは UTF-8、改行は LF にする。

@@ -4,7 +4,8 @@
   got = launch.run(root, c.data, "test", [結果のフォルダ], values=接続の値, seconds=600)     # 終わる入口。got.ok・got.code・got.out・got.why
   p = launch.start(root, c.data, "start", values=接続の値, stdout=記録, hold=True)          # 常駐する入口。止めるのは launch.stop(p)
 
-- 入口は、定義の entry の名前（test など）か、リポジトリの直下からの場所（generated の command）で指す
+- 入口は、定義の entry の名前（test など）か、リポジトリの直下からの場所（generated の command）で指す。起こせるのは script/gn/ の物だけ
+- 汎用版の道具は、TOOLS に載せた名前（@environment など）で指す。Python の文・ほかの命令は、受ける道が無い
 - 渡す環境変数は KEPT（動くのに要る物）と、定義の env.pass に書いた名前と、values（道具が決めた値）だけ。手元の接続の設定や鍵は、数え上げなくても渡らない
 - values は、起こす・打つたびに作って渡す（始めに写し取ると、DB を起こし直した後に古い番号を渡す）
 - 人がいない間は、起こす直前に、入口の置き場が main に入った物（人が承認した物）と同じかを照らし、違えば起こさない。どの道具・台本・試験から呼んでも、ここを通る
@@ -15,6 +16,7 @@ from __future__ import annotations
 import codecs
 import contextlib
 import dataclasses
+import json
 import os
 import pathlib
 import re
@@ -38,6 +40,33 @@ SECRET = re.compile(r"TOKEN|SECRET|KEY|PASS|PWD")
 
 
 HOME = pathlib.Path(__file__).resolve().parents[2]                  # この道具が入っている案件
+PROC = pathlib.Path("/proc")
+MARKS = ("GROWTHNOW_LOOP", "GROWTHNOW_LEAD")                        # 人がいない間の目印（値は 1）。.claude/hooks/_common.py の who・lead_session と同じ
+
+
+@dataclasses.dataclass(frozen=True)
+class Tool:
+    """名前で起こせる汎用版の道具と、受け付ける引数の形。命令は 1 つだけ。"""
+    path: str
+    commands: tuple[str, ...]
+    valued: tuple[str, ...] = ()                                    # 後ろに値を取る指定
+    flags: tuple[str, ...] = ()
+
+    def accepts(self, args: list[str]) -> bool:
+        left, commands = list(args), 0
+        while left:
+            a = left.pop(0)
+            if a in self.valued and left:
+                left.pop(0)
+            elif a in self.commands:
+                commands += 1
+            elif a not in self.flags:
+                return False
+        return commands == 1
+
+
+# 道具を足すときは、ここに 1 行足す。中で起こす入口は、その道具が launch で起こす時に照らす
+TOOLS = {"environment": Tool("tools/stacks/environment.py", ("check", "prepare", "reset", "down"), ("--root", "--component", "--values"), ("--past",))}
 
 
 class CannotStart(Exception):
@@ -89,38 +118,64 @@ def _left_out(part: dict, values: dict[str, str] | None) -> str:
 
 
 # ---------------------------------------------------------------- 承認
-def unattended() -> bool:
-    """人がいない間か。自分の環境変数は env -u などで外せるので、親のプロセスの物も見る（/proc のある機械だけ）。"""
-    marks = {b"GROWTHNOW_LOOP=1", b"GROWTHNOW_LEAD=1"}              # 守りの側の who・lead_session と同じ
-    if any(os.environ.get(m.decode()[:-2]) == "1" for m in marks) or os.path.lexists(HOME / ".claude/state/lead/active"):
-        return True
+def chain():
+    """自分から親へたどったプロセス。（名前, 端末を持つ会話の頭か, 環境変数）。読めない環境変数は空。"""
     pid = os.getpid()
-    with contextlib.suppress(OSError, ValueError, IndexError):      # ほかの人の物・もう無い物で終わる
-        while pid > 1:
-            if marks & set(pathlib.Path(f"/proc/{pid}/environ").read_bytes().split(b"\0")):
-                return True
-            pid = int(pathlib.Path(f"/proc/{pid}/stat").read_text(encoding="utf-8", errors="replace").rpartition(")")[2].split()[1])
-    return False
+    if (PROC / "self/stat").exists():
+        while pid > 0:
+            try:
+                name, _, rest = (PROC / str(pid) / "stat").read_text(encoding="utf-8", errors="replace").partition("(")[2].rpartition(")")
+            except OSError:                                         # たどる間に消えた
+                return
+            _, parent, _, session, tty = rest.split()[:5]
+            try:
+                raw = (PROC / str(pid) / "environ").read_bytes()
+            except OSError:                                         # ほかの人の物
+                raw = b""
+            yield name, tty != "0" and session == str(pid), dict(x.split("=", 1) for x in os.fsdecode(raw).split("\0") if "=" in x)
+            pid = int(parent)
+        return
+    with contextlib.suppress(OSError):                              # /proc の無い機械（Mac）。環境変数は見えない
+        said = subprocess.run(["ps", "-axo", "pid=,ppid=,tty=,stat=,comm="], capture_output=True, text=True, errors="replace").stdout
+        rows = {int(r[0]): r for r in (line.split(None, 4) for line in said.splitlines()) if len(r) == 5}
+        while r := rows.pop(pid, None):
+            yield r[4].rpartition("/")[2], r[2].strip("?-") != "" and "s" in r[3], {}
+            pid = int(r[1])
 
 
-def unapproved(root: pathlib.Path, *words: str, past: bool = False) -> str | None:
-    """人がいない間に起こしてはいけない入口なら、その理由。words は、起こす物と引数（root からの場所か絶対パス）。
+def unattended() -> bool:
+    """人がいない間か。目印は env -u などで外せるので、親のプロセスの物も見る。
+    目印が無くても、人が打ったと言えるのは、親をたどって端末の殻か、会話か、GitHub の job に行き着く時だけ。切り離された処理は、人がいないと見る。
+    GitHub の job は変数（GITHUB_ACTIONS など）で見ない。手元でも、切り離した後でも付けられる。"""
+    if any(os.environ.get(m) == "1" for m in MARKS) or os.path.lexists(HOME / ".claude/state/lead/active"):
+        return True
+    there = False
+    for name, leads, env in chain():
+        if any(env.get(m) == "1" for m in MARKS):
+            return True
+        there |= leads or name in ("claude", "Runner.Worker")
+    return not there
+
+
+def outside(root: pathlib.Path, path: str) -> bool:
+    """script/gn/ の外の物か。"""
+    top = os.path.abspath(root)
+    return not os.path.normpath(os.path.join(top, path)).startswith(os.path.join(top, "script/gn", ""))
+
+
+def unapproved(root: pathlib.Path, path: str, past: bool = False) -> str | None:
+    """人がいない間に起こしてはいけない入口なら、その理由。
     見る中身は root の入口、比べる記録はいつも HOME の物（別の場所に作った写しの記録は信じない）。past は、main が前に指した版も通す。"""
     if not unattended():
         return None
-    top = os.path.abspath(root)
-    inside = [os.path.normpath(os.path.join(top, w)).startswith(os.path.join(top, "script/gn", "")) for w in words]
-    if words[0] == sys.executable and not any(inside):              # 汎用版の道具。その中で起こす入口は、そこでまた照らす
-        return None
-    if not inside[0] and words[0] != sys.executable:
-        return f"{words[0]} は、script/gn/ の入口でないので、人がいない間は起こさない（承認された物と比べられない）"
     try:
         sys.path.insert(0, str(HOME / ".claude/hooks"))
         from _definition import entry_changed
-        off = entry_changed(pathlib.Path(top), record=HOME, past=past)
+        off = entry_changed(pathlib.Path(os.path.abspath(root)), record=HOME, past=past)
     except Exception as e:                                          # 照らせなければ、起こさない
         off = f"照らせない: {type(e).__name__} {e}"
-    return off and f"入口（{words[0]}）を起こさない。script/gn/ が、main に入った物と違う（人の承認の前。{off}）。入口の変更は、定義の PR で先に入れる"
+    return off and (f"入口（{path}）を起こさない。script/gn/ が、main に入った物と違う（人の承認の前。{off}）。入口の変更は、定義の PR で先に入れる。"
+                    "人がいるなら、端末か会話から打つ（切り離した処理と定時の処理は、人がいないと見る）")
 
 
 # ---------------------------------------------------------------- 走らせる
@@ -131,12 +186,22 @@ def _named(part: dict, entry: str) -> tuple[str, str]:
 
 def start(root: pathlib.Path, part: dict, entry: str, args=(), *, values: dict[str, str] | None = None, stdout=None, stderr=None, hold: bool = False,
           past: bool = False) -> subprocess.Popen:
-    """入口を、自分の組で起こす。止めるのは呼んだ側で、stop を使う。hold は、起こした側が急に止められても部品を残さない見張りを付ける。
+    """入口か、TOOLS の道具を、自分の組で起こす。止めるのは呼んだ側で、stop を使う。hold は、起こした側が急に止められても部品を残さない見張りを付ける。
     past は、人がいない間でも、main が前に指した版の入口を通す（写しの中で、確定した時の赤を見直す時だけ）。"""
     path, what = _named(part, entry)
-    command = [str(pathlib.Path(root) / path), *map(str, args)]
-    if why := unapproved(root, *command, past=past):
-        raise CannotStart(f"{what}: {why}")
+    args = [*map(str, args)]
+    if entry.startswith("@"):
+        tool = TOOLS.get(entry[1:])
+        if not tool or hold or not tool.accepts(args):
+            raise CannotStart(f"{entry} {' '.join(args)}: launch の TOOLS に無い道具か、受け付けない引数")
+        command, env = [sys.executable, str(HOME / tool.path), *args], {**os.environ, **(values or {})}      # 入口ではないので、手元の環境変数を全部渡す
+        env = {k: v for k, v in env.items() if k not in MARKS} | {k: os.environ[k] for k in MARKS if k in os.environ}       # 目印は、values で外せない
+    else:
+        command, env = [str(pathlib.Path(root) / path), *args], child_env(part, values)
+        if outside(root, path):
+            raise CannotStart(f"{what}（{path}）は、script/gn/ の入口でないので起こさない")
+        if why := unapproved(root, path, past=past):
+            raise CannotStart(f"{what}: {why}")
     try:
         if hold:
             os.stat(command[0])
@@ -145,12 +210,16 @@ def start(root: pathlib.Path, part: dict, entry: str, args=(), *, values: dict[s
             with open(command[0], "rb") as f:
                 if f.readline(200).endswith(b"\r\n"):
                     raise OSError(8, "1 行目の終わりが CRLF")
-            command = [sys.executable, str(pathlib.Path(__file__).resolve()), "hold", str(GRACE), "past" if past else "now", *command]
-        return subprocess.Popen(command, cwd=root, env=child_env(part, values), start_new_session=True, stdin=subprocess.PIPE if hold else subprocess.DEVNULL,
-                                stdout=stdout, stderr=stderr)
+            command = [sys.executable, str(pathlib.Path(__file__).resolve()), "hold"]
+        p = subprocess.Popen(command, cwd=root, env=env, start_new_session=True, stdin=subprocess.PIPE if hold else subprocess.DEVNULL, stdout=stdout, stderr=stderr)
     except OSError as e:
         raise CannotStart(f"{what}（{path}）を走らせられない: {e.strerror or e}。実行の印（git update-index --chmod=+x）と、1 行目の #! に書いた道具と、"
                           "行の終わりが CRLF でない事を見る") from None
+    if hold:                                                        # 起こす物は、引数でなく管で渡す。管は開けたままにし、閉じたら見張りが止める
+        with contextlib.suppress(BrokenPipeError):
+            p.stdin.write(json.dumps({"path": path, "args": args, "grace": GRACE, "past": past}).encode() + b"\n")
+            p.stdin.flush()
+    return p
 
 
 def run(root: pathlib.Path, part: dict, entry: str, args=(), *, seconds: float, values: dict[str, str] | None = None, split: bool = False, show: bool = False,
@@ -249,10 +318,21 @@ def stop(p: subprocess.Popen) -> None:
     p.wait()
 
 
-def _hold(grace: float, past: bool, command: list[str]) -> int:
-    """入口を走らせ、標準入力が閉じたら組ごと止める。起こした側は、管を持っているだけでよい。環境変数は、start が選んだ物だけが来ている。"""
-    if why := unapproved(pathlib.Path.cwd(), *command, past=past):             # この命令を直に打った時のため
+def _hold() -> int:
+    """start が管で渡した入口を走らせ、標準入力が閉じたら組ごと止める。起こした側は、管を持っているだけでよい。環境変数は、start が選んだ物だけが来ている。"""
+    line = b""
+    while not line.endswith(b"\n") and (c := os.read(0, 1)):        # 後ろは見張りが読むので、1 行だけを読む
+        line += c
+    try:
+        told = json.loads(line)
+        path, args, grace, past = told["path"], [*map(str, told["args"])], float(told["grace"]), told["past"] is True
+    except (ValueError, TypeError, KeyError):
+        sys.exit("launch hold は、launch.start が起こす。手で打つ物ではない")
+    if outside(pathlib.Path.cwd(), path):                           # start が見た事を、直に打たれた時のために、もう一度見る
+        sys.exit(f"{path} は、script/gn/ の入口でないので起こさない")
+    if why := unapproved(pathlib.Path.cwd(), path, past=past):
         sys.exit(why)
+    command = [os.path.abspath(path), *args]
     p = subprocess.Popen(command, stdin=subprocess.DEVNULL, start_new_session=True)
     closed = threading.Event()
 
@@ -269,6 +349,6 @@ def _hold(grace: float, past: bool, command: list[str]) -> int:
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] != ["hold"]:
+    if sys.argv[1:] != ["hold"]:
         sys.exit("launch は道具から使う。手で打つ命令は無い")
-    sys.exit(_hold(float(sys.argv[2]), sys.argv[3] == "past", sys.argv[4:]))
+    sys.exit(_hold())

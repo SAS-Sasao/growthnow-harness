@@ -10,7 +10,9 @@
 - 案件概要（DOC-X05）だけは、はじめて参画する人が最初に読む頁なので、どの版（社内向け・名前の頭が _ の版）にも overview の語（原本・YAML など）を当てる
 """
 import functools
+import collections
 import html
+import io
 import pathlib
 import re
 import zipfile
@@ -173,19 +175,22 @@ def comments_of(text: str) -> list[str]:
     return re.findall(r"(?s)/\*.*?\*/", text) + re.findall(r"(?m)^\s*//.*$", text)
 
 
-def text_of(path: pathlib.Path) -> str:
-    """画面に出る文字と、開けば読める文字（入力規則の文・コメント・ノート・説明の字）。書式で分かれた語はつなげる。"""
+def text_of(path: pathlib.Path, data: bytes | None = None) -> str:
+    """画面に出る文字と、開けば読める文字（入力規則の文・コメント・ノート・説明の字）。書式で分かれた語はつなげる。
+    data を渡すと、ファイルを開かずにその中身を読む（前の版の中身。path は名前と拡張子だけを使う）。"""
+    def words_in() -> str:
+        return path.read_text(encoding="utf-8", errors="replace") if data is None else data.decode("utf-8", "replace")
     if path.suffix in ASSETS:
-        return "\n".join(comments_of(path.read_text(encoding="utf-8", errors="replace")))
+        return "\n".join(comments_of(words_in()))
     if path.suffix == ".html":
-        raw = path.read_text(encoding="utf-8", errors="replace")
+        raw = words_in()
         raw = re.sub(r"(?is)<(script|style)[^>]*>.*?</\1>", " ", raw)
         notes = re.findall(r"(?s)<!--(.*?)-->", raw) + re.findall(r'\s(?:title|alt|aria-label|placeholder)="([^"]*)"', raw)
         body = re.sub(r"(?s)<!--.*?-->", "", raw)
         body = re.sub(r"<[^>]+>", "", re.sub(r"</(?:p|li|td|th|dt|dd|h\d|div|text|title|desc|option|summary|figcaption|caption)>|<br\s*/?>", "\n", body))
         return html.unescape("\n".join([body, *notes]))
     out = []
-    with zipfile.ZipFile(path) as z:
+    with zipfile.ZipFile(path if data is None else io.BytesIO(data)) as z:
         for name in z.namelist():
             if name.endswith(".xml") and name.startswith(PARTS[path.suffix]):
                 for block in ElementTree.fromstring(z.read(name)).iter():
@@ -217,6 +222,25 @@ def is_internal(rel: pathlib.PurePath, internal: set[str], inside: set[str]) -> 
     if doc in internal:
         return True
     return name.startswith("_") and (name == "_trace.html" or doc in inside or "社内" in name or "内部" in name)
+
+
+def doc_key(name: str) -> str:
+    """同じ文書を指す名前（文書 ID。番号の無いファイルは名前そのもの）。改名や形の違い（HTML と Office）をまたいで比べる。"""
+    return name.lstrip("_").split("_")[0].split(".")[0]
+
+
+def tally(path: pathlib.Path, root: pathlib.Path | None = None, data: bytes | None = None) -> collections.Counter:
+    """path にある社内の語と壊れた文の数（語 → 出る回数）。比べる前後で、増えた分を見分ける。"""
+    text, got = text_of(path, data), collections.Counter()
+    words = find(text, root, path.name.split("_")[0] == DEFINITION_DOC)
+    if path.suffix == ".html" and doc_key(path.name) == OVERVIEW_DOC:
+        words = [*words, *overview_words(text, root)]
+    for w in set(words):
+        got[w] = text.count(w)
+    allow = project_words(root)[1]
+    for ln in (allow.sub("…", text) if allow else text).split("\n"):
+        got.update(m.group(0) for m in _pats(root)["broken"].finditer(ln))
+    return got
 
 
 def scan(out: pathlib.Path, internal: set[str] = frozenset(), root: pathlib.Path | None = None) -> dict[str, list[str]]:

@@ -1,0 +1,17 @@
+name: 部品の道具と DB
+description: 作り方の定義のとおりに、部品の試験に要る道具と DB をそろえる。checkout と uv sync の後に、uses ./tools/stacks/env で呼ぶ。接続の値は、後の段に環境変数で渡る
+inputs:
+  component:
+    description: 部品の名前。空なら全部の部品
+    required: false
+    default: ""
+runs:
+  using: composite
+  steps:
+    - name: 道具と DB をそろえる
+      shell: bash
+      env:
+        COMPONENT: ${{ inputs.component }}
+      run: |
+        set -euo pipefail
+        uv run python tools/stacks/environment.py prepare ${COMPONENT:+--component "$COMPONENT"}
